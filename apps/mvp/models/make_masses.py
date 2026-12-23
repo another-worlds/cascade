@@ -454,7 +454,7 @@ def strelka():
                     if not any(r[4] > y1 and r[0] < e - .01 and r[3] > a + .01 and r[2] < d - .01 and r[5] > c + .01 for r in rooms):
                         m.box((a, y1 - .5, c), (e, y1, d), 'm_hull')
         roof(m, x0, z0, x1, z1, y1, busy, int((x1 - x0) * (z1 - z0) / 85))
-    # A parapet round the lift's well (the court over «Двор 7» has its own: make_court.py).
+    # A parapet round the lift's well (the court over «Двор 7» has its own: make_court.py); its panels and lamps are in make_house.py.
     for r in rooms:
         if r[4] > 12 and r[0] > 60:
             for a, b in (((r[0] - .5, r[2] - .5), (r[3] + .5, r[2])), ((r[0] - .5, r[5]), (r[3] + .5, r[5] + .5)), ((r[3], r[2]), (r[3] + .5, r[5]))):
@@ -464,9 +464,6 @@ def strelka():
     m.box((x0, 0, z1), (x1 + .5, y1, z1 + .5), 'm_dark')
     m.box((x1, 0, z0), (x1 + .5, y1, z1), 'm_hull')
     m.box((x0, -.3, z0), (x1, 0, z1), 'm_dark')
-    for y in (2.4, 5.4, 8.4):
-        m.box((x1 - .1, y, z0 + 1), (x1, y + .2, z1 - 1), 'm_cold')
-        m.box((x0 + 3.6, y + 1.1, z0 - .1), (x1, y + 1.7, z0 + .3), 'm_steel')
     for i, q in enumerate(v):
         m.box(q[:3], q[3:], 'm_hull', 1.2)
         W = (q[3] - q[0], q[5] - q[2])

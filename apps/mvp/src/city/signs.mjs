@@ -13,11 +13,12 @@
 //   c-lines   the big yellow lightbox of a crossing: {text, sub, arrow, note}
 //   c-dep     the board of departures: {text, sub: rows «time~where~pad~state» with «|» between them}
 //   c-jobs    the head of the contract board: {text, sub: rows «what~where» with «|» between them}
+//   c-news    a wide screen in a room: {text, sub}
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 const BLACK = '#0d0c0a', YELLOW = '#dd9a22', WHITE = '#e9e2d3', DIM = '#b39f78', RED = '#ff6a35';
 
 /** The styles as lorville.mjs knows them: background, letters, the smaller line, a frame. */
-export const CITY_SIGNS = Object.fromEntries(['c-name', 'c-board', 'c-food', 'c-menu', 'c-poster', 'c-shop', 'c-led', 'c-lines', 'c-dep', 'c-jobs'].map((k) => [k, [BLACK, WHITE, DIM, null]]));
+export const CITY_SIGNS = Object.fromEntries(['c-name', 'c-board', 'c-food', 'c-menu', 'c-poster', 'c-shop', 'c-led', 'c-lines', 'c-dep', 'c-jobs', 'c-news'].map((k) => [k, [BLACK, WHITE, DIM, null]]));
 /** Pixels in a metre: these are read from nearer than the rest. */
 export const CITY_PX = 300;
 
@@ -105,6 +106,36 @@ const MARK = {
   ship(g, s, c, b) {
     g.fillStyle = c; g.beginPath(); g.moveTo(0, -s * 0.46); g.lineTo(s * 0.11, -s * 0.16); g.lineTo(s * 0.42, s * 0.20); g.lineTo(s * 0.42, s * 0.34); g.lineTo(s * 0.13, s * 0.25); g.lineTo(s * 0.10, s * 0.42); g.lineTo(-s * 0.10, s * 0.42); g.lineTo(-s * 0.13, s * 0.25); g.lineTo(-s * 0.42, s * 0.34); g.lineTo(-s * 0.42, s * 0.20); g.lineTo(-s * 0.11, -s * 0.16); g.closePath(); g.fill();
     g.fillStyle = b; g.beginPath(); g.moveTo(0, -s * 0.30); g.lineTo(s * 0.045, -s * 0.12); g.lineTo(-s * 0.045, -s * 0.12); g.closePath(); g.fill();
+  },
+  // The front of a train on its rails.
+  train(g, s, c, b) {
+    g.fillStyle = c; g.beginPath(); g.roundRect(-s * 0.31, -s * 0.44, s * 0.62, s * 0.70, s * 0.13); g.fill();
+    g.fillStyle = b; g.beginPath(); g.roundRect(-s * 0.21, -s * 0.31, s * 0.42, s * 0.25, s * 0.05); g.fill();
+    for (const q of [-1, 1]) {
+      g.fillStyle = b; g.beginPath(); g.arc(q * s * 0.18, s * 0.11, s * 0.055, 0, 7); g.fill();
+      g.fillStyle = c; g.beginPath(); g.moveTo(q * s * 0.12, s * 0.30); g.lineTo(q * s * 0.22, s * 0.30); g.lineTo(q * s * 0.38, s * 0.48); g.lineTo(q * s * 0.26, s * 0.48); g.closePath(); g.fill();
+    }
+    g.fillStyle = c; g.fillRect(-s * 0.24, s * 0.355, s * 0.48, s * 0.055);
+  },
+  // Up and down between two posts.
+  lift(g, s, c) {
+    g.fillStyle = c; for (const q of [-1, 1]) g.fillRect(q * s * 0.42 - s * 0.035, -s * 0.44, s * 0.07, s * 0.88);
+    for (const q of [-1, 1]) { g.beginPath(); g.moveTo(-s * 0.24, q * s * 0.08); g.lineTo(s * 0.24, q * s * 0.08); g.lineTo(0, q * s * 0.42); g.closePath(); g.fill(); }
+  },
+  // A half mask with two filters.
+  mask(g, s, c, b) {
+    g.fillStyle = c; g.beginPath(); g.moveTo(-s * 0.12, -s * 0.40); g.lineTo(s * 0.12, -s * 0.40); g.lineTo(s * 0.30, s * 0.08); g.quadraticCurveTo(s * 0.24, s * 0.40, 0, s * 0.42); g.quadraticCurveTo(-s * 0.24, s * 0.40, -s * 0.30, s * 0.08); g.closePath(); g.fill();
+    for (const q of [-1, 1]) { g.fillStyle = b; g.beginPath(); g.arc(q * s * 0.30, s * 0.14, s * 0.21, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(q * s * 0.30, s * 0.14, s * 0.165, 0, 7); g.fill(); g.fillStyle = b; g.beginPath(); g.arc(q * s * 0.30, s * 0.14, s * 0.07, 0, 7); g.fill(); }
+    g.fillStyle = b; g.fillRect(-s * 0.07, s * 0.20, s * 0.14, s * 0.05);
+  },
+  // A box with a band.
+  parcel(g, s, c, b) {
+    g.fillStyle = c; g.fillRect(-s * 0.40, -s * 0.18, s * 0.80, s * 0.56); g.beginPath(); g.moveTo(-s * 0.40, -s * 0.22); g.lineTo(-s * 0.28, -s * 0.42); g.lineTo(s * 0.28, -s * 0.42); g.lineTo(s * 0.40, -s * 0.22); g.closePath(); g.fill();
+    g.fillStyle = b; g.fillRect(-s * 0.07, -s * 0.42, s * 0.14, s * 0.44);
+  },
+  key(g, s, c, b) {
+    g.save(); g.rotate(-Math.PI / 4); g.fillStyle = c; g.beginPath(); g.arc(-s * 0.24, 0, s * 0.22, 0, 7); g.fill(); g.fillRect(-s * 0.10, -s * 0.055, s * 0.58, s * 0.11); g.fillRect(s * 0.24, 0, s * 0.08, s * 0.19); g.fillRect(s * 0.38, 0, s * 0.08, s * 0.16);
+    g.fillStyle = b; g.beginPath(); g.arc(-s * 0.27, 0, s * 0.085, 0, 7); g.fill(); g.restore();
   },
   // A container under a hook.
   freight(g, s, c, b) {
@@ -288,6 +319,28 @@ const PAINT = {
       if (b) words(g, b, w - m, y, z * 0.40, w * 0.32, YELLOW, {weight: 700, align: 'right', space: 0.02});
       if (i) { g.fillStyle = '#4a3c1f'; g.fillRect(m, y - z * 0.54, w - 2 * m, Math.max(1, h * 0.006)); }
     });
+  },
+  'c-news'(g, w, h, s) {
+    // The ring of the main station over the rim of a planet; the words of the hour on a dark band.
+    const f = g.createLinearGradient(0, 0, 0, h); f.addColorStop(0, '#0a1626'); f.addColorStop(1, '#1d466b');
+    g.fillStyle = f; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#d6e8ff';
+    for (let i = 0; i < 70; i++) { g.globalAlpha = 0.25 + 0.6 * ((i * 0.37) % 1); g.fillRect(((i * 0.61803) % 1) * w, ((i * 0.7549) % 1) * h * 0.7, h * 0.006, h * 0.006); }
+    g.globalAlpha = 1;
+    const p = g.createRadialGradient(w * 0.20, h * 1.30, h * 0.5, w * 0.20, h * 1.30, h * 0.95); p.addColorStop(0, '#0f3a57'); p.addColorStop(0.9, '#4f9cc4'); p.addColorStop(1, '#bfe6f5');
+    g.fillStyle = p; g.beginPath(); g.arc(w * 0.20, h * 1.30, h * 0.95, 0, 7); g.fill();
+    g.save(); g.translate(w * 0.62, h * 0.36); g.rotate(-0.22);
+    g.strokeStyle = '#5b6d7e'; g.lineWidth = h * 0.016; for (const a of [0.5, 2.1, 3.7, 5.3]) { g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * w * 0.24, Math.sin(a) * h * 0.13); g.stroke(); }
+    g.strokeStyle = '#33424f'; g.lineWidth = h * 0.085; g.beginPath(); g.ellipse(0, 0, w * 0.25, h * 0.145, 0, 0, 7); g.stroke();
+    g.strokeStyle = '#dbe6ef'; g.lineWidth = h * 0.050; g.beginPath(); g.ellipse(0, -h * 0.008, w * 0.25, h * 0.145, 0, 0, 7); g.stroke();
+    g.fillStyle = '#ffcf7a'; for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2; if (i % 5) g.fillRect(Math.cos(a) * w * 0.25 - h * 0.005, Math.sin(a) * h * 0.145 - h * 0.008, h * 0.010, h * 0.010); }
+    g.fillStyle = '#c3d2de'; g.beginPath(); g.ellipse(0, 0, w * 0.045, h * 0.05, 0, 0, 7); g.fill(); g.restore();
+    const y = h * 0.70;
+    g.fillStyle = 'rgba(8,10,14,0.88)'; g.fillRect(0, y, w, h - y);
+    g.fillStyle = YELLOW; cut(g, w * 0.03, y - h * 0.075, w * 0.23, h * 0.13, h * 0.03, [1, 0, 1, 0]); g.fill();
+    words(g, 'НОВОСТИ', w * 0.05, y - h * 0.006, h * 0.082, w * 0.19, BLACK, {weight: 900, space: 0.05});
+    words(g, s.text, w * 0.03, y + h * 0.13, h * 0.115, w * 0.94, WHITE, {weight: 900, space: 0.02});
+    if (s.sub) words(g, s.sub, w * 0.03, y + h * 0.235, h * 0.052, w * 0.94, '#9fd4ee', {weight: 700, space: 0.03});
   },
   'c-poster'(g, w, h, s) {
     const name = s.tag in PICTURE ? s.tag : 'crane', [a, b] = GROUND[name];

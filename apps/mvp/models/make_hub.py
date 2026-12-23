@@ -8,9 +8,9 @@ So the way from the flat to the ship is a chain of small rooms inside the
 port's body: passages 5 to 7 m wide, ceilings of 3 to 5 m, something to look
 at every 2 to 4 m, a turn before 35 m; the big things (the shaft, the engine
 hall) are seen from its edge. The plan is hub.json, which the colliders are
-made from too. The walk from «Двор 7» to the ship and the berth have models of
-their own (src/city/kits.mjs). Writes hub_parts.bin, hub_parts.json and
-hub_light.webp.
+made from too. The main walk has models of its own now (src/city/kits.mjs, city
+stages 1 to 6): here are the engine hall behind the glass and the service ways
+to the hangars. Writes hub_parts.bin, hub_parts.json and hub_light.webp.
 """
 import json
 import math
@@ -47,43 +47,6 @@ def into(k, name, dens=16):
 def down(k, p, color, bright=1.3, floor=0.0, angle=80, **o):
     """A lamp that hangs at p and lights a patch under it, `bright` times white paper."""
     k.spot(p, (p[0], floor, p[2]), color, bright * math.pi * (p[1] - floor) ** 2, angle=angle, **o)
-
-
-def house(k):
-    b, _, w = k.lined('house', 'x', {'-x': ('panel', 'panel'), '-z': ('light', 'panel', 'door', 'panel', 'light'), '+z': ('panel', 'door', 'panel'), '+x': ('panel',)}, ('warm', 'warm', 'cold', 'warm', 'warm'), near=('house_south',), power=.95)
-    k.portal('x', 65.75, -69, -66.4, 2.6, .5, strip='cold')
-    k.sign(w['-z'], 54.8, 3.35, -.03, 3.6, .5, 'ЖИЛОЙ БЛОК 7', 'house', 'Лифт · квартиры 7-001…7-240')
-    k.sign(w['-z'], 59.3, 3.36, -.03, 2.9, .46, 'К ПОЕЗДАМ', 'door', tint='warm')
-    b, _, w = k.lined('house_south', 'z', {'-x': ('light', 'panel', 'pipes'), '+x': ('panel', 'cabinet', 'panel')}, 'warm', near=('house', 'house_door'), skip=('-z',), power=1.0, every=2)
-    k.room('house_door', 16, eyes=k.eyes('house_south', 'court', step=3))
-    k.floor(R['house_door']['box'], 'z', 0)
-    k.portal('z', -49.75, 45.7, 48.7, 2.8, .5)
-    k.portal('z', -48.25, 45.7, 48.7, 2.8, .5, strip='amber')
-    k.box((45.4, 2.8, -49.6), (49, 3.4, -48.4), 'dark', 0)
-    for x in (45.55, 48.7):
-        k.box((x, 0, -49.5), (x + .15, 2.8, -48.5), 'wall', .02)
-
-
-def to_train(k):
-    """The way from the house to the platform of «Кольцо 1»: narrow, along the pipes of the block, the line's stripe leads."""
-    b, _, w = k.lined('to_train', 'z', {'-x': ('pipes', 'light', 'panel', 'pipes', 'cabinet', 'panel'), '+x': ('panel', 'vpipes', 'pipes', 'light', 'panel', 'vent')}, ('warm', 'cold', 'warm', 'warm', 'amber', 'warm'), near=('house', 'to_train_door'), power=.5, step=4.25, side=.6, skip=('-z',), every=3)
-    for s in ('-x', '+x'):
-        w[s].box(b[2] + .3, b[5] - .3, 1.30, 1.40, -.035, -.005, 'orange', 0)
-    for i, z in enumerate((-78.9, -87.4)):
-        k.portal('z', z, 57.6, 61, 3.2, .45, strip=('warm', 'cold')[i])
-    for z, c in ((-74.6, SODIUM), (-83.2, COLD), (-91.6, SODIUM)):
-        k.tube((59.3, 3.2, z), (59.3, 2.98, z), .1, 'dark', n=16, r2=.26)
-        k.tube((59.3, 3.0, z), (59.3, 2.96, z), .22, 'cold' if c == COLD else 'warm', n=16)
-        down(k, (59.3, 2.93, z), c, 1.25, angle=88, radius=.2)
-    k.sign(w['-x'], -73.2, 2.35, -.05, 2.6, .5, 'ПЛАТФОРМА', 'place', 'Кольцо 1 · ворота «Каскад»')
-    k.sign(w['+x'], -93.4, 2.35, -.05, 2.6, .5, 'ЖИЛОЙ БЛОК 7', 'place', 'Лифт · двор · порт')
-    k.jet((60.7, .05, -85.0), (-.4, 2.2, .1), .12, .46, (.30, .22, .15), 1.2, speed=1.0)
-    # The lit platform beyond the end.
-    k.area((59.3, 2.1, -96.3), (0, -.25, 1), 3, 1.6, SODIUM, 26)
-    d = R['to_train_door']['box']
-    k.room('to_train_door', 14, eyes=k.eyes('house', 'to_train', step=3))
-    k.floor(d, 'z', 0)
-    k.portal('z', -70.5, d[0], d[3], d[4], .5, strip='amber')
 
 
 def engine(k):
@@ -210,8 +173,6 @@ def service(k):
 
 def main():
     k = Dress('hub', 7, PLAN['rooms'], paint=PAINT, glow=GLOW, pools=True)
-    house(k)
-    to_train(k)
     engine(k)
     service(k)
     # The things of the plan go to the room they stand in.
@@ -223,7 +184,6 @@ def main():
         k.group, k.dens = home, 20
         k.thing(t)
     # The walk from «Двор 7» to the ship has kits of its own: here only their light, at the mouths that open into them.
-    k.area((47.2, 1.5, -48.0), (0, -.2, -1), 2.7, 2.4, 0x9ccdf5, 9)
     k.area((-31.25, 1.7, -10.4), (0, -.12, 1), 3.2, 2.8, 0x9fd8cc, 12)
     # The light of the spots where people stand and walk.
     stuff = PLAN['things']

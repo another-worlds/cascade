@@ -80,6 +80,11 @@ Object.assign(VOICES, {
 
 /** Where it sounds, in the city's metres: the voice, the point, the metres of full level and of silence, the level; room: the kind of room it stands in (a yard if not said, 'open' under the sky). */
 const POINTS = [
+  // The house: the fan in the gable, the voices on the benches, the screen of the common room, the pumps of the water works.
+  {voice: 'fans', at: [44.6, 27.1, -67.0], ref: 5, far: 30, gain: 0.08, room: 'home_lobby'},
+  {voice: 'murmur', at: [52.6, 21.3, -62.0], ref: 3.5, far: 20, gain: 0.045, room: 'home_lobby'},
+  {voice: 'murmur', at: [42.6, 21.6, -55.4], ref: 1.6, far: 11, gain: 0.05, room: 'home_lobby'},
+  {voice: 'pumps', at: [56.0, 20.8, -83.0], ref: 4, far: 26, gain: 0.12, room: 'passage'},
   // «Двор 7»: the noodle bar, its tables, the laundry, the intakes of the tower.
   {voice: 'kitchen', at: [50.9, 22.1, -33.6], ref: 2.2, far: 24, gain: 0.085},
   {voice: 'murmur', at: [45.6, 22.0, -34.4], ref: 3, far: 18, gain: 0.05},
@@ -114,6 +119,9 @@ const POINTS = [
 ];
 /** What is heard now and then: a one-shot, where, the seconds between two of them. */
 const NOW_AND_THEN = [
+  // The doors of the parcels' lockers; the voice of the house over the lift.
+  {shot: 'clunk', at: [50.2, 21.1, -61.0], ref: 3, far: 20, gain: 0.12, every: [12, 28], room: 'home_lobby'},
+  {shot: 'pa', at: [62.0, 24.6, -67.0], ref: 5, far: 30, gain: 0.16, every: [58, 95], then: ['announce', 2.0, 0.12], room: 'home_lobby'},
   {shot: 'clink', at: [50.4, 21.9, -33.4], ref: 2.5, far: 20, gain: 0.5, every: [3.5, 8]},
   {shot: 'clunk', at: [45.5, 26.6, -37.7], ref: 5, far: 40, gain: 0.16, every: [11, 26]},
   {shot: 'clunk', at: [9.3, 19.0, -34.0], ref: 6, far: 40, gain: 0.20, every: [9, 21], room: 'works'},

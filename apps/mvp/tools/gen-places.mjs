@@ -338,8 +338,8 @@ const MASSES = JSON.parse(readFileSync(resolve(here, '../models/masses.json'), '
 // The walk from the flat to the ship, rooms inside the port's body (Alex,
 // 22.12: dense and intimate): one plan for the colliders and the model.
 const HUB = JSON.parse(readFileSync(resolve(here, '../models/hub.json'), 'utf8'));
-// What stands in the main places besides hub.json: decks, stairs, galleries, rails, frames (city stages 1 to 5).
-const [COURT, WELL, MARKET, CROSS, TERMINAL, CUSTOMS, BERTH_1] = ['court', 'well', 'market', 'cross', 'terminal', 'customs', 'pad'].map((n) => JSON.parse(readFileSync(resolve(here, `../models/${n}.json`), 'utf8')));
+// What stands in the main places besides hub.json: decks, stairs, galleries, rails, frames (city stages 1 to 6).
+const [COURT, WELL, MARKET, CROSS, TERMINAL, CUSTOMS, BERTH_1, HOUSE] = ['court', 'well', 'market', 'cross', 'terminal', 'customs', 'pad', 'house'].map((n) => JSON.parse(readFileSync(resolve(here, `../models/${n}.json`), 'utf8')));
 const HOME = JSON.parse(readFileSync(resolve(here, '../models/home.json'), 'utf8'));
 // The line round the port and its stops (showcase stage 10): the way is kept clear, the stops are boxes with rooms.
 const {comment: _, ...LINE} = JSON.parse(readFileSync(resolve(here, '../models/line.json'), 'utf8'));
@@ -354,8 +354,11 @@ function levels(L) {
   const out = [...(L.deck ? [L.deck] : []), ...L.decks, ...L.solid];
   for (const {box: [x0, y0, z0, x1, y1, z1], to, n, foot = y0} of L.flights) {
     // The last rise is the floor above, as in City.flight (models/city.py).
-    const run = (z1 - z0) / (n - 1), rise = (y1 - y0) / n;
-    for (let i = 0; i < n - 1; i++) out.push([x0, foot, to === '+z' ? z0 + i * run : z1 - (i + 1) * run, x1, y0 + rise * (i + 1), to === '+z' ? z0 + (i + 1) * run : z1 - i * run]);
+    const x = to.endsWith('x'), [a, b] = x ? [x0, x1] : [z0, z1], run = (b - a) / (n - 1), rise = (y1 - y0) / n;
+    for (let i = 0; i < n - 1; i++) {
+      const [p, q] = to[0] === '+' ? [a + i * run, a + (i + 1) * run] : [b - (i + 1) * run, b - i * run], h = y0 + rise * (i + 1);
+      out.push(x ? [p, foot, z0, q, h, z1] : [x0, foot, p, x1, h, q]);
+    }
   }
   for (const [a, b] of L.rails) {
     // A rail on a stair goes up in pieces.
@@ -463,9 +466,10 @@ function buildCity(rng) {
   const flat = HOME.rooms.map((r) => ({...r, ...up(r.box)}));
   for (const r of flat) if (!r.door && r.dress !== false) P.room(`city_${r.id}`, r.kind, r.min, r.max, r.name ? {name: r.name} : {});
   for (const r of hub) if (!r.door && r.dress !== false) P.room(`city_${r.id}`, r.kind ?? 'passage', r.min, r.max, r.name ? {name: r.name} : {});
-  // Below, the walls of the walk's rooms stand behind the colliders: the tower is drawn clear of them.
+  // Below, the walls of the walk's rooms stand behind the colliders: the tower is drawn clear of them and of the rooms one only looks into.
+  const nooks = Object.values(HOUSE.nooks).map(([x0, y0, z0, x1, y1, z1]) => grown([x0, Y + y0, z0], [x1, Y + y1, z1], 0.3));
   for (const b of carveBlock({min: [T.x0, Y, T.z0], max: [T.x1, Y + 8, T.z1]}, hub)) P.solid('mass', b.min, b.max, {hidden: true});
-  for (const b of carveBlock({min: [T.x0, Y, T.z0], max: [T.x1, Y + 8, T.z1]}, hub.map((r) => grown(r.min, r.max, 1.2)))) P.solid('hab', b.min, b.max, {style: 'hab7'});
+  for (const b of carveBlock({min: [T.x0, Y, T.z0], max: [T.x1, Y + 8, T.z1]}, [...hub.map((r) => grown(r.min, r.max, 1.2)), ...nooks])) P.solid('hab', b.min, b.max, {style: 'hab7'});
   // Above, the flat's works stand behind its colliders too; the tower's face stays whole round the windows.
   const over = {min: [T.x0, Y + 8, T.z0], max: [T.x1, Y + T.h, T.z1]};
   for (const b of carveBlock(over, [...flat, ...hub])) P.solid('mass', b.min, b.max, {hidden: true});
@@ -518,7 +522,7 @@ function buildCity(rng) {
   const level = new Set(P.solids.slice(before));
   // What stands in the rooms and on the berth's deck.
   for (const t of HUB.things) box6('thing', t.box);
-  for (const b of [COURT, WELL, MARKET, CROSS, TERMINAL, CUSTOMS, BERTH_1].flatMap(levels)) box6('mass', b);
+  for (const b of [HOUSE, COURT, WELL, MARKET, CROSS, TERMINAL, CUSTOMS, BERTH_1].flatMap(levels)) box6('mass', b);
   P.solid('glass', [HUB.sight.window[0], Y, -21.6], [HUB.sight.window[3], Y + 5, -21.2], {id: 'city_engine_window', hidden: true});
   P.terminal('city_rent', 'rent', [53.7, Y + 1.3, -45.3], [-1, 0, 0], 'Аренда');
   // The contract board in Терминал 1, facing the people who come in.
@@ -731,6 +735,7 @@ function buildCity(rng) {
     ]},
     // The hub first: the people take its light.
     {kind: 'kit', name: 'hub', y: Y, cut: [tipX, -100, SX1, 100]},
+    {kind: 'kit', name: 'house', y: Y},
     {kind: 'kit', name: 'court', y: Y},
     {kind: 'kit', name: 'lane', y: Y},
     {kind: 'kit', name: 'well', y: Y},
@@ -740,16 +745,16 @@ function buildCity(rng) {
     {kind: 'kit', name: 'customs', y: Y},
     {kind: 'kit', name: 'pad', y: Y},
     {kind: 'people', y: Y, kit: 'hub', stand: [
-      // the house
-      [51.4, -63.84, 0, 'sit', 'woman'], [48.55, -56.4, -1.57, 'work', 'coat'],
-      // on the way to the trains
-      [58.3, -88.4, -1.57, 'folded', 'woman'], [60.3, -77.4, 1.5, 'lean', 'stoker'],
       // the service way
       [-31.9, 20.5, 1.57, 'work', 'mechanic'],
-    ], walk: [
-      {a: [59.6, -94], b: [59.6, -72.4], n: 1, v: 1.3},
-      {a: [-31.6, -8], b: [-31.6, 10], n: 1, v: 1.3},
-    ]},
+    ], walk: [{a: [-31.6, -8], b: [-31.6, 10], n: 1, v: 1.3}]},
+    // The house: on the benches, at the duty desk and behind it, in the common room, at the rail over the hall, on the gallery; on the way to the trains.
+    {kind: 'people', y: Y, kit: 'house', stand: [
+      [51.6, -63.84, 0, 'sit', 'woman'], [54.2, -63.84, 0.1, 'sit', 'stoker'], [51.35, -55.6, 1.57, 'work', 'clerk'], [49.1, -55.0, -1.57, 'lean', 'coat'],
+      [42.5, -57.9, 3.14, 'sit', 'mechanic'], [42.45, -60.95, 1.57, 'work', 'docker'],
+      [62.75, -67.3, 1.57, 'lean', 'traveller', 3.4], [62.75, -66.4, 1.5, 'lean', 'woman', 3.4], [50.2, -69.9, 0, 'tablet', 'docker', 3.4],
+      [58.0, -86.5, 1.57, 'lean', 'woman'], [60.68, -89.5, 1.57, 'sit', 'coat'],
+    ], walk: [{a: [59.6, -94], b: [59.6, -72.4], n: 1, v: 1.3}, {a: [45, -69.7], b: [61.8, -69.7], n: 1, v: 1.1, up: 3.4}]},
     // «Двор 7» on three levels: the last number is the height of the floor under them.
     {kind: 'people', y: Y, kit: 'court', stand: [
       // at the counter, behind it, on the bench of the deck

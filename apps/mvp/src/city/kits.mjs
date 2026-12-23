@@ -2,6 +2,9 @@
 // is a kit of its own, with its own baked light, so one place is changed and
 // baked without the others. kit.mjs spreads CITY_FILES into its list, looks.mjs
 // CITY_ROOMS into its looks.
+import houseParts from '../../models/house_parts.bin';
+import houseLight from '../../models/house_light.webp';
+import houseHead from '../../models/house_parts.json';
 import courtParts from '../../models/court_parts.bin';
 import courtLight from '../../models/court_light.webp';
 import courtHead from '../../models/court_parts.json';
@@ -28,6 +31,7 @@ import padLight from '../../models/pad_light.webp';
 import padHead from '../../models/pad_parts.json';
 
 export const CITY_FILES = {
+  house: [houseParts, houseLight, houseHead],
   court: [courtParts, courtLight, courtHead],
   lane: [laneParts, laneLight, laneHead],
   well: [wellParts, wellLight, wellHead],
@@ -38,8 +42,12 @@ export const CITY_FILES = {
   pad: [padParts, padLight, padHead],
 };
 
-/** How the air and the picture look in these places (game/looks.mjs says what the numbers are). */
+/** How the air and the picture look in these places (game/looks.mjs says what the numbers are); 'kit/room': one room of a kit has an air of its own. */
 export const CITY_ROOMS = {
+  // The house: olive gold from the lamps of the flats' numbers, the day in one window.
+  house: {dust: 0.017, air: [0.165, 0.126, 0.066], lampAir: 0.030, bloom: 0.12, shade: [1.0, 0.99, 0.96], contrast: 1.12, vignette: 0.30, exposure: 1.05},
+  // The way to the trains: the light of the water.
+  'house/to_train': {dust: 0.020, air: [0.062, 0.128, 0.122], lampAir: 0.030, bloom: 0.12, shade: [0.98, 1.0, 1.0], contrast: 1.12, vignette: 0.30, exposure: 1.05},
   court: {dust: 0.012, air: [0.17, 0.118, 0.076], lampAir: 0.030, bloom: 0.11, shade: [0.98, 0.985, 1.02], contrast: 1.12, vignette: 0.28, exposure: 1.05},
   // «Проход 1»: two orange pools in brown-grey air, the mouths at both ends are pale in it.
   lane: {dust: 0.009, air: [0.170, 0.108, 0.078], lampAir: 0.028, bloom: 0.12, shade: [1.0, 0.985, 0.99], contrast: 1.12, vignette: 0.32, exposure: 1.05},
