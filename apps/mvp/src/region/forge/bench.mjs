@@ -302,7 +302,7 @@ export function createBench(R) {
       }
       case 'take': {
         const card = st().bench.result, r = R.act('forge_take', {}, at, 2.7);
-        if (r.ok) { took = {t: 0, geo: card && wholeOf(data, card.module), from: [...base(o)]}; R.sfx('holster', {gain: 0.5}); R.toast(card?.name ?? 'Готово', r.old ? 'прежнее убрано в рюкзак' : '', 4); }
+        if (r.ok) { took = {t: 0, geo: card && wholeOf(data, card.module), from: [...base(o)]}; R.sfx('holster', {gain: 0.5}); R.toast(card?.name ?? 'Готово', r.old ? 'прежнее убрано в рюкзак' : {carbine: 'ЛКМ — поднять, G — на ремень', pistol: 'ЛКМ — огонь, G — убрать'}[card?.module?.weapon] ?? '', 4); }
         return true;
       }
       default: return false;
