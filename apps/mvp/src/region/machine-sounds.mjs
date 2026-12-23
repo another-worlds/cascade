@@ -63,6 +63,14 @@ export function addMachineSounds() {
     /** The lid on its hinges: a short creak, or a heavy shut and four snaps. */
     lid_open(E, t, o) { const d = out(E, t, o); burst(E, d, t, 'white', 'highpass', 2600, 4200, 0.7, 0.25, 0.22, 0.01); tone(E, d, t + 0.03, 'sawtooth', 210, 330, 0.28, 0.045, 0.06); tone(E, d, t + 0.2, 'sawtooth', 300, 240, 0.22, 0.03, 0.05); tone(E, d, t + 0.5, 'sine', 84, 60, 0.12, 0.35, 0.004); metal(E, d, t + 0.5, 260, 0.3, 0.07, [1, 2.1, 3.4]); },
     lid_shut(E, t, o) { const d = out(E, t, {...o, wet: 0.15}); burst(E, d, t, 'pink', 'bandpass', 700, 400, 1, 0.22, 0.12, 0.08); tone(E, d, t + 0.28, 'sine', 96, 40, 0.28, 1.0, 0.002); burst(E, d, t + 0.28, 'brown', 'lowpass', 1100, 240, 0.7, 0.16, 0.9, 0.002); metal(E, d, t + 0.285, 230, 0.4, 0.13, [1, 1.83, 2.9, 4.2]); for (let i = 0; i < 4; i++) { burst(E, d, t + 0.46 + i * 0.075, 'white', 'highpass', 2800, 2200, 0.8, 0.018, 0.4, 0.001); tone(E, d, t + 0.46 + i * 0.075, 'sine', 230, 140, 0.04, 0.35, 0.001); } },
+    /** Knuckles on a glass pipe: a dull one is full, a ringing one is empty. */
+    knock(E, t, o) {
+      const d = out(E, t, o), f = o.full ?? 0;
+      for (const [x, k] of [[0, 1], [0.17, 0.8]]) {
+        tone(E, d, t + x, 'sine', 210 - 70 * f, 120 - 40 * f, 0.05 + 0.05 * f, 0.7 * k, 0.001); burst(E, d, t + x, 'white', 'bandpass', 2100 - 900 * f, 1200, 1.4, 0.02, 0.4 * k, 0.001);
+        metal(E, d, t + x, 1180 - 320 * f, 0.75 - 0.6 * f, (0.2 - 0.16 * f) * k, [1, 2.31, 3.87]);
+      }
+    },
     /** The node slides into its seat and locks; or out of it. */
     node_in(E, t, o) { const d = out(E, t, o); burst(E, d, t, 'pink', 'bandpass', 900, 1700, 1.5, 0.2, 0.28, 0.05); tone(E, d, t + 0.2, 'sine', 130, 58, 0.16, 0.9, 0.002); burst(E, d, t + 0.2, 'white', 'bandpass', 1700, 800, 1.2, 0.05, 0.6, 0.001); metal(E, d, t + 0.21, 640, 0.35, 0.12, [1, 2.4, 3.7]); burst(E, d, t + 0.33, 'white', 'highpass', 3000, 3000, 0.8, 0.014, 0.6, 0.001); tone(E, d, t + 0.33, 'sine', 310, 200, 0.04, 0.4, 0.001); beep(E, d, t + 0.42, 988, 0.06, 0.05); beep(E, d, t + 0.51, 1318, 0.09, 0.05); },
     node_out(E, t, o) { const d = out(E, t, o); burst(E, d, t, 'white', 'highpass', 2600, 2000, 0.8, 0.016, 0.5, 0.001); tone(E, d, t, 'sine', 180, 110, 0.06, 0.4, 0.002); burst(E, d, t + 0.06, 'pink', 'bandpass', 1500, 700, 1.4, 0.28, 0.3, 0.04); metal(E, d, t + 0.1, 420, 0.3, 0.07, [1, 2.2, 3.6]); if (o.broken) for (let i = 0; i < 5; i++) burst(E, d, t + 0.18 + i * 0.07 * (0.7 + 0.6 * Math.random()), 'white', 'bandpass', 2600 + 900 * Math.random(), 1600, 3, 0.03, 0.16, 0.001); },
