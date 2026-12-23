@@ -283,8 +283,8 @@ function pad(S, at) {
   for (const [x, s] of [[a, -1], [b, 1]]) { w.dashes(x, x + s * 0.1, c + 0.2, 33.5, 0.9, 0.5, 'mark_g'); w.dashes(x + s * g, x + s * g + s * 0.1, c + 0.2, 33.5, 0.9, 0.5, 'mark_g'); }
   for (const z of [10, 26]) for (const x of [a - g / 2, b + g / 2]) w.ink(x, 0, z, 0.7, 1.0, 'floor', walker, {ppm: 180, turn: x < 0 ? 0 : 2});
   // A line without a word is only guessed (the blind look, 2026-12-23): the way out and the red line say what they are.
-  for (const z of [10, 26]) for (const x of [a - g / 2, b + g / 2]) w.ink(x, 0, z + (x < 0 ? 0.95 : -0.95), 1.0, 0.34, 'floor', words('ВЫХОД', 0.24, {color: INK.green, weight: 700}), {ppm: 220, turn: x < 0 ? 0 : 2});
-  for (const [x, t] of [[R.x0 + 0.3, 1], [R.x1 - 0.3, 3]]) for (const z of [10.2, 21]) w.ink(x, 0, z, 4.2, 0.26, 'floor', words('КОРАБЛЬ ДВИЖЕТСЯ: НЕ ВХОДИТЬ', 0.19, {color: INK.red, weight: 700}), {ppm: 220, turn: t});
+  for (const z of [10, 26]) for (const x of [a - g / 2, b + g / 2]) w.ink(x, 0, z + (x < 0 ? 0.95 : -0.95), 1.0, 0.34, 'floor', words('ВЫХОД', 0.21, {color: INK.green, weight: 700}), {ppm: 220, turn: x < 0 ? 0 : 2});
+  for (const [x, t] of [[R.x0 + 0.3, 1], [R.x1 - 0.3, 3]]) for (const z of [10.2, 21]) w.ink(x, 0, z, 4.2, 0.26, 'floor', (p, l, h) => { p.fill(0, 0, l, h, INK.red); p.text(l / 2, h / 2, 'КОРАБЛЬ ДВИЖЕТСЯ: НЕ ВХОДИТЬ', 0.17, {align: 'center', color: INK.white, weight: 700, track: 0.05, max: l * 0.94}); }, {ppm: 220, turn: t});
   // Places of service: a box at each port of the hull, its number and what is done there.
   const zones = [['1', 'УЗЛЫ', R.x0 + 0.25, -5.25, 15.0, 19.2, 3], ['2', 'ГРУЗ', -2.6, 2.6, R.z0 + 0.25, 8.6, 0], ['3', 'ЗАПРАВКА', 5.25, R.x1 - 0.25, 11.8, 16.2, 1], ['4', 'ПИТАНИЕ', 5.25, R.x1 - 0.25, 22.4, 25.6, 1], ['5', 'ЭКИПАЖ', -1.6, 1.6, 27.45, R.z1 - 0.25, 2]];
   for (const [n, s, x0, x1, z0, z1, turn] of zones) {
@@ -298,7 +298,7 @@ function pad(S, at) {
   for (const e of [-1.55, 1.55]) w.line(e - 0.05, e + 0.05, 0.3, R.z0 - 0.75, 'mark_w');
   w.ink(0, 0, 2.6, 1.0, 1.8, 'floor', arrow(INK.white, -Math.PI / 2), {ppm: 140});
   // Hoses come out of the floor at the port they serve: pits, not hoses across the hall.
-  for (const [x, z, m, s] of [[7.4, 13.1, 'pipe_fuel', 'Т'], [7.4, 14.0, 'pipe_air', 'К'], [7.4, 14.9, 'pipe_wtr', 'О'], [7.4, 24.0, 'mark_y', 'П']]) { w.box(x - 0.34, x + 0.34, 0, 0.02, z - 0.34, z + 0.34, 'steel', 0.004); w.box(x - 0.28, x + 0.28, 0.02, 0.026, z - 0.28, z + 0.28, m, 0.003); w.ink(x, 0.026, z, 0.34, 0.34, 'floor', words(s, 0.22), {ppm: 260, turn: 1}); }
+  for (const [x, z, m, s] of [[7.4, 13.1, 'pipe_fuel', 'Т'], [7.4, 14.0, 'pipe_air', 'К'], [7.4, 14.9, 'pipe_wtr', 'О'], [7.4, 24.0, 'mark_y', 'П']]) { w.box(x - 0.34, x + 0.34, 0, 0.02, z - 0.34, z + 0.34, 'steel', 0.004); w.box(x - 0.28, x + 0.28, 0.02, 0.026, z - 0.28, z + 0.28, m, 0.003); w.ink(x, 0.026, z, 0.34, 0.34, 'floor', (p, a, b) => p.text(a / 2, b / 2, s, 0.22, {align: 'center', color: INK.white, weight: 600, turn: Math.PI}), {ppm: 260, turn: 1}); }
   // The hall's name, the axes on the floor at the gate.
   w.ink(-17.5, 0, 32.6, 5.6, 2.3, 'floor', words('7', 1.7, {weight: 700}), {ppm: 90, turn: 2, dens: 10});
 }
