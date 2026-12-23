@@ -92,7 +92,7 @@ async function open(jump) {
   await ev((j) => { __mvp.debug.jump(j); __mvp.advance(0.5); }, jump);
 }
 /** The next place in the same page, as one who plays with the debugger goes there. */
-const go = (jump) => ev((j) => { __mvp.debug.jump(j); __mvp.advance(0.5); }, jump);
+const go = (jump) => (page ? ev((j) => { __mvp.debug.jump(j); __mvp.advance(0.5); }, jump) : open(jump));
 /** Mend a unit by the moves that its mechanism asks for; `at`: pictures at its stages, `wrong`: a motion out of order first. */
 async function mend(id, {at = {}, wrong = false} = {}) {
   const moves = [], shown = new Set(), pic = async (k) => { if (at[k] && !shown.has(k)) { shown.add(k); await shot(at[k]); } };
@@ -262,7 +262,7 @@ try {
     report.pass.ship = on.fitted.length === 1 && on.bonus?.ship?.thrust > 1.1 && Math.abs(s.sum) < 1e-6 && s.far.length === 0;
   }
   if (want('garage')) {
-    await open('forge_garage');
+    await go('forge_garage');
     await bot('at the customer', 'advance', 0.6);
     const l = await bot('what is broken', 'repairs');
     const id = l.list.map((x) => x.split(' ')[0]).find((x) => x.endsWith('wheel_rl'));
@@ -282,10 +282,10 @@ try {
   }
   if (want('nodes')) {
     // Every kind of a broken unit, mended by the moves that its tester asks for.
-    const kinds = one1 ?? (await (async () => { await open('forge_node_wheel'); return Object.keys((await bot('the kinds', 'eval', 'F.data.nodes.kinds'))); })());
+    const kinds = one1 ?? (await (async () => { await go('forge_node_wheel'); return Object.keys((await bot('the kinds', 'eval', 'F.data.nodes.kinds'))); })());
     report.nodes = {};
     for (const kind of kinds) {
-      await (kind === kinds[0] && one1 ? open : go)(`forge_node_${kind}`);
+      await go(`forge_node_${kind}`);
       await bot(`${kind}: before it`, 'advance', 0.6);
       const l = await bot('what is broken', 'repairs'), id = l.list.find((x) => x.split(' ')[1] === kind)?.split(' ')[0];
       if (!id) throw new Error(`no broken ${kind} near`);
@@ -306,7 +306,7 @@ try {
     report.pass.held = h.did.filter((x) => x.startsWith('step')).length >= 1 && h.did.filter((x) => x.startsWith('measure')).length === 2 && h.did.every((x) => x.endsWith(' ok'));
   }
   if (want('truck')) {
-    await open('forge_truck');
+    await go('forge_truck');
     await bot('at the truck', 'advance', 0.6);
     const l = await bot('what is broken', 'repairs');
     const id = l.list.map((x) => x.split(' ')[0]).find((x) => x.endsWith('wheel_ml'));
