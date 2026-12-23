@@ -38,7 +38,7 @@ import binEye from './bp_eye_parts.bin';
 import webpEye from './bp_eye_light.webp';
 import headEye from './bp_eye_parts.json';
 
-const Q = new URLSearchParams(location.search), rad = Math.PI / 180;
+const Q = new URLSearchParams(location.search), rad = Math.PI / 180, still0 = Q.has('t') ? Number(Q.get('t')) : null;
 const SUN = new THREE.Vector3(0.55, 0.42, 0.72).normalize();
 const note = Q.has('perf') ? (s) => console.log(`perf: ${s} ${(performance.now() / 1000).toFixed(2)} s`) : () => {};
 note('script starts');
@@ -85,7 +85,7 @@ for (const [id, slot] of Object.entries(plan.at)) {
 }
 const env0 = plainEnv(renderer);
 scene.environment = env0; scene.environmentIntensity = 0.9;
-const hall = buildBaked(kit, world, {inks: S.inks, boxes, env: env0});
+const hall = buildBaked(kit, world, {inks: S.inks, boxes, env: env0, px: card.weak ? 3072 : 4096});
 note('hall built');
 
 // Where the plan cuts the walls they are filled, as on any plan.
@@ -290,7 +290,10 @@ function move(dt) {
 
 // ---------- the drawing: off, over the picture, the sheet ----------
 
-const draw = {want: Number(Q.get('draw') ?? 0), open: 0, full: 0};
+const draw = {want: Number(Q.get('draw') ?? (Q.get('view') === 'city' ? 2 : 0)), open: 0, full: 0};
+// The general plan is a drawing: its view opens with the drawing on, and gives it back when left.
+let lent = !Q.has('draw') && draw.want > 0;
+function visit(n) { go(n); panel.set({view: n}); const l = lent; if (n === 'city' && !draw.want) { panel.act.draw(2); lent = true; } else if (n !== 'city' && l) panel.act.draw(0); }
 let marks = Q.get('marks') !== '0';
 const setMarks = (v) => { marks = v; for (const r of hall.rooms) for (const q of [r.words, r.lines]) if (q) q.visible = v; skin.show(v); };
 setMarks(marks);
@@ -299,17 +302,17 @@ if (draw.want) { draw.open = REACH; draw.full = draw.want === 2 ? 1 : 0; }
 
 if (town) { const o = {}; for (const k of ['hour', 'cargo', 'years', 'day']) if (Q.has(k)) o[k] = Number(Q.get(k)); for (const k of ['shifts', 'layer', 'good', 'event']) if (Q.has(k)) o[k] = Q.get(k); if (Q.has('closed')) o.closed = Q.get('closed') !== '0'; if (Object.keys(o).length) town.show.set(o); }
 panel = createPanel({
-  board: town && createBoard(town.show, {onLayer: (v) => { if (v === 'price') { go('city'); panel.set({view: 'city'}); panel.act.draw(2); } }}),
+  board: town && createBoard(town.show, {onLayer: (v) => { if (v === 'price') { visit('city'); if (draw.want !== 2) panel.act.draw(2); } }}),
   views: VIEWS, plan: found, game: {...cost(BY_EYE), at: BY_EYE}, eye: EYE, swap: () => { Q.set('set', EYE ? 'plan' : 'eye'); Q.set('view', panel.now.view ?? 'hangar'); Q.set('draw', draw.want); location.search = Q; }, count: S.count, inks: S.inks.length, draw: S.draw, norms: N,
   flow, worlds: WORLDS, chain: port && (() => port.now.P.c), setFlow: (o) => { Object.assign(flow, o); port.set(flow); seat(); panel.calc(); },
   speed: () => `Рисует ${card.name}, ${quality.now().lines} строк.${card.weak ? ' Это слабая карта. Если в ноутбуке есть вторая, быстрая: Параметры Windows → Система → Дисплей → Графика → добавить браузер → «Высокая производительность», потом перезапустить браузер.' : ''}`,
-  states: STATES, state: state.now, setState: (s) => { state.set(s); }, go: (n) => go(n), setDraw: (v) => { if (v && !draw.want) draw.open = 0; draw.want = v; panel.set({draw: v}); }, setMarks: (v) => { setMarks(v); panel.set({marks: v}); },
+  states: STATES, state: state.now, setState: (s) => { state.set(s); }, go: (n) => visit(n), setDraw: (v) => { lent = false; if (v && !draw.want) draw.open = 0; draw.want = v; panel.set({draw: v}); }, setMarks: (v) => { setMarks(v); panel.set({marks: v}); },
 });
 if (Q.get('ui') === '0') { panel.root.style.display = 'none'; document.querySelector('.tip').style.display = 'none'; }
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const n = /^\d$/.test(e.key) ? Object.keys(VIEWS)[(Number(e.key) || 10) - 1] : null;
-  if (n) { go(n); panel.set({view: n}); } else if (e.code === 'Minus') { go(YARD ? 'general' : 'city'); panel.set({view: YARD ? 'general' : 'city'}); } else if (e.code === 'KeyB') panel.act.draw((draw.want + 1) % 3); else if (e.code === 'KeyM') panel.act.marks(!marks);
+  if (n) visit(n); else if (e.code === 'Minus') visit(YARD ? 'general' : 'city'); else if (e.code === 'KeyB') panel.act.draw((draw.want + 1) % 3); else if (e.code === 'KeyM') panel.act.marks(!marks);
   else { keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); }
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -353,18 +356,21 @@ function readRule() {
   const on = (S.rules ?? []).filter((q) => q.r && eye.x > q.r[0] && eye.x < q.r[2] && eye.z > q.r[1] && eye.z < q.r[3]).sort((a, b) => (a.r[2] - a.r[0]) * (a.r[3] - a.r[1]) - (b.r[2] - b.r[0]) * (b.r[3] - b.r[1]))[0];
   return on ? {say: on.name, rule: on.says, from: null} : null;
 }
+// The page opens with the hall alone when the eyes are in it: the city is a hundred programs and buffers more, and comes a little later.
+const LATE = !!town && still0 === null && !VIEWS[view]?.city && eye.y < HALL.h && Math.abs(eye.x) < 35 && eye.z < HALL.z1 && cut > 100; let townUp = !LATE;
+if (LATE) world.remove(town.root);
 /** Nothing of the city is in sight: the eyes are inside and the gate is not in the picture. */
 const GATE = new THREE.Box3(), sight = new THREE.Frustum(), toEye = new THREE.Matrix4();
 const shut = () => { if (eye.z > HALL.z1 || eye.y > HALL.h || eye.y < 0 || eye.z < -11 || Math.abs(eye.x) > 35) return false; GATE.min.set(-12.3, -1, 37).sub(eye); GATE.max.set(12.3, 11, 38).sub(eye); return !sight.setFromProjectionMatrix(toEye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth).intersectsBox(GATE); };
 // What is out of sight still throws its shadow in through the gate.
-if (town) { const draw_ = renderer.shadowMap.render.bind(renderer.shadowMap); renderer.shadowMap.render = (...a) => { const v = town.root.visible; town.root.visible = cut > 100; draw_(...a); town.root.visible = v; }; }
-let hold = false, last = null, frames = 0, still = Q.has('t') ? Number(Q.get('t')) : null;
+if (town) { const draw_ = renderer.shadowMap.render.bind(renderer.shadowMap); renderer.shadowMap.render = (...a) => { const v = town.root.visible; town.root.visible = townUp && cut > 100; draw_(...a); town.root.visible = v; }; }
+let hold = false, last = null, frames = 0, still = still0;
 function place(t, dt) {
   camera.quaternion.setFromAxisAngle(ay, look.yaw).multiply(quat.setFromAxisAngle(ax, look.pitch)); camera.updateMatrixWorld();
   world.position.copy(eye).negate(); world.updateMatrixWorld(true);
   const e = eye.toArray(), room = hall.at(...e), inHall = !room || room.sun;
   people.update(t, e); state.update(dt, t, still !== null); town?.update(dt, e, t, still !== null);
-  if (town) town.root.visible = cut > 100 && !shut();
+  if (town) town.root.visible = townUp && cut > 100 && !shut();
   for (const r of hall.rooms) { const u = [r.mesh].map((q) => q.material.userData.own.uKitEye.value); u.forEach((v) => v.copy(eye)); }
   lamps.update();
   const c = hall.light(e[0], 1.4, e[2])?.c ?? [0.2, 0.2, 0.2], out = eye.z > HALL.z1 + 1 || eye.z < -11 || eye.y > HALL.h + 2 || Math.abs(eye.x) > 35, up = cut < 100;
@@ -380,8 +386,8 @@ function place(t, dt) {
   shadows.update(e, Math.min(e[1], 190), t);
 }
 function tick(now) {
-  const dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000), t = still ?? now / 1000;
-  last = now;
+  const dt = last === null ? 0 : Math.max(0, Math.min(0.1, (now - last) / 1000)), t = still ?? now / 1000;
+  last = Math.max(last ?? 0, now);      // the browser's time of a frame may lie behind the clock the first frames took
   move(dt);
   const D2 = draw.want ? 1 : 0;
   if (draw.want) draw.open = Math.min(REACH, draw.open + dt * (3 + draw.open * 2.2)); else draw.open = Math.max(0, draw.open - dt * (6 + draw.open * 4));
@@ -397,10 +403,10 @@ function tick(now) {
   if (!wide) sheet.render(renderer, camera, eye.toArray(), draw.open, on, t, cut < 100 ? 1e4 : 40);
   if (port && (wide || both)) port.now.sheet.render(renderer, camera, eye.toArray(), draw.open, on, t, high ? 1e4 : 400);
   frames++;
-  if (frames % 6 === 0) panel.tip(told ?? readRule());
+  if (frames % 6 === 0) panel.tip(!townUp && (eye.z > HALL.z1 || eye.y > HALL.h) ? {say: 'Город ещё собирается', rule: 'Несколько секунд, и он появится'} : told ?? readRule());
   if (frames < 6) note(`frame ${frames}`);
-  if (shots.length && (frames % 4 === 0 || still !== null)) { capture(shots.shift()); if (!shots.length) { cube.dispose(); pm.dispose(); note('reflections captured'); } }
-  if (!hold) { quality.frame(shots.length ? 0 : dt * 1000); requestAnimationFrame(tick); }
+  if (shots.length && townUp && (frames % 4 === 0 || still !== null)) { capture(shots.shift()); if (!shots.length) { cube.dispose(); pm.dispose(); note('reflections captured'); } }
+  if (!hold) { quality.frame(shots.length || !townUp ? 0 : dt * 1000); requestAnimationFrame(tick); }
 }
 renderer.info.autoReset = false;
 place(still ?? 0, 0);
@@ -431,7 +437,19 @@ const warmTri = new THREE.BufferGeometry(); warmTri.setAttribute('position', new
   renderer.shadowMap.autoUpdate = true;
   note('sent to the card');
 }
-window.__bp = {tick, town, show: town?.show, quality, card, air, tri: warmTri, set hold(v) { hold = v; if (!v) requestAnimationFrame(tick); }, port, flow, eye, look, go, draw, setMarks, hall, S, plan, renderer, get frames() { return frames; }, info: () => ({calls: renderer.info.render.calls, tris: renderer.info.render.triangles, scale: hall.sheet.scale}), sheet: hall.sheet, scene, camera, set cut(v) { cut = v; }};
+/** The city after the first pictures: a program at a time, then a few things a frame, so the page never stands still. */
+async function bringTown() {
+  const seen = new Set(), jobs = [], rest = () => new Promise((q) => setTimeout(q, 12)), list = [];
+  town.root.traverse((o) => { if (!o.isMesh) return; if (o.visible) list.push(o); const k = [].concat(o.material).map((m) => m.uuid).join() + o.isInstancedMesh + !!o.instanceColor + !!o.geometry.attributes.color + o.receiveShadow; if (!seen.has(k)) { seen.add(k); jobs.push(o); } });
+  const done = []; for (const o of jobs) { renderer.setRenderTarget(air.target); done.push(renderer.compileAsync(o, camera, scene)); renderer.setRenderTarget(null); await rest(); }
+  await Promise.all(done); note(`city programs ready: ${renderer.info.programs.length}`);
+  for (const o of list) o.visible = false; world.add(town.root); townUp = true; 
+  // Off the picture, a thing at a time: the card gets its buffers.
+  while (list.length) { for (let i = 0; i < 14 && list.length; i++) { list.pop().visible = true; } await new Promise((q) => requestAnimationFrame(q)); }
+  note('city stands');
+}
+window.__bp = {tick, visit, walk, skin, ship, tip: () => readRule(), get cityUp() { return townUp; }, town, show: town?.show, quality, card, air, tri: warmTri, set hold(v) { hold = v; if (!v) requestAnimationFrame(tick); }, port, flow, eye, look, go, draw, setMarks, hall, S, plan, renderer, get frames() { return frames; }, info: () => ({calls: renderer.info.render.calls, tris: renderer.info.render.triangles, scale: hall.sheet.scale}), sheet: hall.sheet, scene, camera, set cut(v) { cut = v; }};
 if (still !== null) while (shots.length) tick(performance.now());
 document.body.dataset.ready = '1'; if (still !== null) document.body.dataset.still = '1';
 requestAnimationFrame(tick);
+if (LATE) bringTown();

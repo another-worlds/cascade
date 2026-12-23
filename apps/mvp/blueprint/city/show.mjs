@@ -21,7 +21,7 @@ export function createCityShow({place, weak = false}) {
   const arms = plan.rift, rift = (x, z) => { let d = 1e9; for (const [half, P] of arms) for (let i = 0; i + 1 < P.length; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1], L2 = (bx - ax) ** 2 + (bz - az) ** 2, t = clamp(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / L2, 0, 1); d = Math.min(d, Math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az)) - half); } return d; };
   const zones = zonePicture(plan), ground = buildGround(plan, zones), decks = buildDecks(city), cars = buildCars(city), things = buildThings(city, weak);
   const line = place.decor.find((d) => d.kind === 'line'), stops = (line?.stops ?? []).map((s) => ({x: s.at[0], z: s.at[1], name: s.name})); stops.line = line?.points.map((p) => [p[0], p[2]]);
-  const sheet = createGeneral(city, {stops});
+  const sheet = createGeneral(city, {stops, weak});
   root.add(ground, decks, buildPiers(city, rift), buildMouths(city), ...cars.meshes, things.root, sheet.mesh);
   const bridges = city.links.filter((l) => l.bridge && !l.spur);
 

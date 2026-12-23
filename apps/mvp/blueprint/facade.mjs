@@ -3,6 +3,7 @@
 // whether the place is taken.
 import * as THREE from 'three';
 import {HALL} from './hangar.mjs';
+import {spend} from './bkit.mjs';
 
 const W = 68, H = 16.2, HALF = 12.2, TOP = 10.9, Z = HALL.z1 + 1.45, FONT = 'Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif';
 /** СП 18.13330, п. 5.37: ворота шире самой широкой машины на 1,5 м; для корабля берём столько с двух сторон вместе, вниз до целого метра. */
@@ -25,7 +26,7 @@ export function buildFacade({world, taken = true, weak = false}) {
   const e = document.createElement('canvas'); e.width = c.width >> 1; e.height = c.height >> 1; const q = e.getContext('2d'), LAMPS = [-31, -25, -19, -14.4, 14.4, 19, 25, 31]; q.drawImage(c, 0, 0, e.width, e.height); q.globalCompositeOperation = 'multiply';
   const m = document.createElement('canvas'); m.width = e.width >> 2; m.height = e.height >> 2; const h = m.getContext('2d'), kk = k / 8; h.fillStyle = '#0a0908'; h.fillRect(0, 0, m.width, m.height); h.globalCompositeOperation = 'lighter';
   for (const x of LAMPS) { h.save(); h.translate((x + W / 2) * kk, (H - 14.6) * kk); h.scale(1, 2.6); const r = h.createRadialGradient(0, 0, 0, 0, 0, 4.4 * kk); r.addColorStop(0, 'rgba(255,222,180,1)'); r.addColorStop(0.5, 'rgba(255,200,145,.5)'); r.addColorStop(1, 'rgba(255,180,120,0)'); h.fillStyle = r; h.fillRect(-6 * kk, 0, 12 * kk, 6 * kk); h.restore(); } q.drawImage(m, 0, 0, e.width, e.height);
-  const tex = (n) => { const t = new THREE.CanvasTexture(n); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const tex = (n) => { const t = spend(new THREE.CanvasTexture(n)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const P = [], uv = [], quad = (x0, y0, x1, y1) => { for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y0], [x1, y1], [x0, y1]]) { P.push(x, y, Z); uv.push((x + W / 2) / W, y / H); } }; quad(-34, 0, -HALF, H); quad(HALF, 0, 34, H); quad(-HALF, TOP, HALF, H);
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
   const root = new THREE.Group(); root.name = 'facade'; const wall = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({map: tex(c), emissiveMap: tex(e), emissive: 0xffffff, emissiveIntensity: 2.4, roughness: 0.8, metalness: 0.1})); root.add(wall);

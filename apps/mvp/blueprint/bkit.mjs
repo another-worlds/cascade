@@ -20,6 +20,9 @@ export async function loadBaked(binUrl, webpUrl, head) {
 
 // ---------- the paint ----------
 
+/** A canvas is needed until the card has its picture; after that it is only memory. */
+export const spend = (t) => { t.onUpdate = () => { t.image.width = t.image.height = 0; t.onUpdate = null; }; return t; };
+
 /** Every ink of the drawing on one sheet (`SHEET` texels wide): the texture and a table that says where each lies. */
 export function paintSheet(inks, SHEET = 4096) {
   let k = 1, place;
@@ -45,11 +48,11 @@ export function paintSheet(inks, SHEET = 4096) {
     g.restore();
     data.set([...q.p0, q.glow, ...q.u.map((v) => v / q.w), q.rough, ...q.v.map((v) => v / q.h), 0, (x + 0.5) / SHEET, (y + 0.5) / SHEET, (x + w - 0.5) / SHEET, (y + h - 0.5) / SHEET], i * 16);
   });
-  const map = new THREE.CanvasTexture(c);
+  const map = spend(new THREE.CanvasTexture(c));
   map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 16; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter;
   const table = new THREE.DataTexture(data, 4, Math.max(1, inks.length), THREE.RGBAFormat, THREE.FloatType);
   table.needsUpdate = true;
-  return {map, table, scale: k, canvas: c};
+  return {map, table, scale: k};
 }
 
 // ---------- the material ----------
@@ -179,11 +182,11 @@ function inkMaterial(kit, room, sheet) {
 // ---------- the place ----------
 
 /** @param boxes {room name: {lo, hi, at}} the box and the point its reflections are taken in; rooms without one take 'hall'. */
-export function buildBaked(kit, group, {inks, boxes, env = null}) {
+export function buildBaked(kit, group, {inks, boxes, env = null, px = 4096}) {
   const {head} = kit, root = new THREE.Group();
   kit.gloss = {value: 1}; kit.cut = {value: 1e3};
   root.name = `bp:${head.rooms[0].name}`;
-  const ink = head.names.indexOf('ink'), sheet = paintSheet(inks), mats = {};
+  const ink = head.names.indexOf('ink'), sheet = paintSheet(inks, px), mats = {};
   const matsOf = (name) => { const key = boxes[name] ? name : 'hall', b = boxes[key]; if (!mats[key]) { const M = mats[key] = {solid: solidMaterial(kit, b), ink: inkMaterial(kit, b, sheet), key}; M.solid.envMap = M.ink.envMap = env; } return mats[key]; };
   const rooms = head.rooms.map((r, i) => {
     const g = geometryOf(kit, i), M = matsOf(r.name), a = g.attributes.aMat.array, idx = g.index.array, pos = g.attributes.position.array, solid = [], paint = [], lines = [];

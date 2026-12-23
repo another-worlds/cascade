@@ -9,7 +9,7 @@ const {chromium} = await import(pathToFileURL(resolve(process.env.PLAYWRIGHT)).h
 const card = opt('card', 'intel'), [w, h] = opt('size', '1920x1200').split('x').map(Number);
 const browser = await chromium.launch({headless: true, executablePath: process.env.CHROME, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu', ...(card === 'nvidia' ? ['--force_high_performance_gpu'] : [])]});
 // Its own deadline: a killed Node would leave its browser running.
-setTimeout(async () => { console.log('deadline'); await Promise.race([browser.close(), new Promise((q) => setTimeout(q, 4000))]); process.exit(1); }, Number(opt('limit', 300)) * 1000).unref();
+setTimeout(async () => { console.log('deadline'); await Promise.race([browser.close(), new Promise((q) => setTimeout(q, 20000))]); process.exit(1); }, Number(opt('limit', 300)) * 1000).unref();
 const page = await browser.newPage({viewport: {width: w, height: h}, deviceScaleFactor: Number(opt('dpr', 2))});
 page.setDefaultTimeout(400_000); page.setDefaultNavigationTimeout(400_000);
 page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
@@ -20,6 +20,7 @@ await page.goto(`${opt('url', 'http://127.0.0.1:8150/')}?${opt('query', '')}`);
 await page.waitForFunction(() => document.body.dataset.ready === '1');
 console.log(`ready ${at()} s ·`, await page.evaluate(() => { const gl = __bp.renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return `${gl.getParameter(x.UNMASKED_RENDERER_WEBGL)} · ${gl.drawingBufferWidth}×${gl.drawingBufferHeight}`; }));
 await page.waitForFunction(() => __bp.frames > 2);
+if (!process.argv.includes('--hall')) { await page.waitForFunction(() => __bp.cityUp !== false); console.log(`city ${at()} s`); }
 console.log(`third frame ${at()} s`);
 await page.evaluate(() => { __bp.hold = true; });
 const N = Number(opt('frames', 40));
@@ -33,5 +34,5 @@ for (const v of opt('views', 'bench,hangar,above,gate,tower').split(',')) {
   }, {v, N});
   console.log(`${v.padEnd(9)} ${r.mid.toFixed(1).padStart(6)} ms · p95 ${r.p95.toFixed(1).padStart(6)} · ${r.calls} calls · ${(r.tris / 1000).toFixed(0)}k tris${r.lost ? ' · CONTEXT LOST' : ''} · ${at()} s`);
 }
-await Promise.race([browser.close(), new Promise((q) => setTimeout(q, 4000))]);
+await Promise.race([browser.close(), new Promise((q) => setTimeout(q, 20000))]);
 process.exit();

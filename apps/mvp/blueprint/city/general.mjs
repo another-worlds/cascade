@@ -7,8 +7,8 @@ import {USE} from './ground.mjs';
 const SPAN = 23600, FONT = 'Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif';
 const INK = '#9fd0f2', PAPER = '#06182a';
 
-export function createGeneral(city, {stops = []} = {}) {
-  const px = 4096, k = px / SPAN, X = (v) => (v + SPAN / 2) * k, c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d');
+export function createGeneral(city, {stops = [], weak = false} = {}) {
+  const px = weak ? 2560 : 4096, M = px / 4096, k = 4096 / SPAN, X = (v) => (v + SPAN / 2) * k, c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d');
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const mat = new THREE.MeshBasicMaterial({map: tex, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false}), mesh = new THREE.Mesh(new THREE.PlaneGeometry(SPAN, SPAN).rotateX(-Math.PI / 2), mat);
   mesh.position.y = 2400; mesh.renderOrder = 50; mesh.visible = false; mesh.userData.noCast = true; mesh.name = 'city:general';
@@ -17,8 +17,8 @@ export function createGeneral(city, {stops = []} = {}) {
   const line = (P, w, col, dash = []) => { g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(X(p[0]), X(p[1])) : g.moveTo(X(p[0]), X(p[1])))); g.lineWidth = w; g.strokeStyle = col; g.setLineDash(dash); g.stroke(); g.setLineDash([]); };
   const text = (s, x, y, size, col = '#e8f4ff', align = 'center', weight = 600) => { g.font = `${weight} ${size}px ${FONT}`; g.textAlign = align; g.textBaseline = 'middle'; g.lineWidth = size * 0.28; g.strokeStyle = PAPER; g.lineJoin = 'round'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); };
   const GRADE = (u) => (u < 0.55 ? '#46c98a' : u < 0.85 ? '#d8c83c' : u < 0.98 ? '#f08a2c' : '#f0402c');
-  function draw(hour, {layer = 'zones', districts = [], price = null} = {}) {
-    g.globalAlpha = 1; g.fillStyle = PAPER; g.fillRect(0, 0, px, px); const plan = city.plan;
+  function paint(hour, {layer = 'zones', districts = [], price = null} = {}) {
+    c.width = c.height = px; g.setTransform(M, 0, 0, M, 0, 0); g.fillStyle = PAPER; g.fillRect(0, 0, 4096, 4096); const plan = city.plan;
     // The grid of the sheet, a kilometre a square.
     for (let v = -11; v <= 11; v++) { line([[v * 1000, -SPAN / 2], [v * 1000, SPAN / 2]], 1, 'rgba(120,170,210,.14)'); line([[-SPAN / 2, v * 1000], [SPAN / 2, v * 1000]], 1, 'rgba(120,170,210,.14)'); }
     // Gaps, the works, the bodies by their use.
@@ -41,5 +41,8 @@ export function createGeneral(city, {stops = []} = {}) {
     line([[-11000, 11200], [-9000, 11200]], 4, '#e8f4ff'); for (const v of [-11000, -10000, -9000]) line([[v, 11120], [v, 11280]], 3, '#e8f4ff'); text('0', X(-11000), X(10980), 44); text('2 км', X(-9000), X(10980), 44);
     tex.needsUpdate = true;
   }
-  return {mesh, draw, set(v) { mesh.visible = v > 0.01; mat.opacity = v; mesh.children[0].material.opacity = v; }};
+  // The sheet is painted when somebody looks at it, and its canvas goes when the card has the picture.
+  let todo = null; tex.onUpdate = () => { if (c.width > 1) c.width = c.height = 1; };
+  const now = () => { if (todo && mesh.visible) { const [h, o] = todo; todo = null; tex.dispose(); paint(h, o); } };
+  return {mesh, draw(hour, o) { todo = [hour, o]; now(); }, set(v) { mesh.visible = v > 0.01; now(); mat.opacity = v; mesh.children[0].material.opacity = v; }};
 }

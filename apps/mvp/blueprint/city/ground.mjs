@@ -1,6 +1,7 @@
 // The ground between the masses, and the layers of the plan painted on it and
 // on the bodies themselves. The rift is cut out of it.
 import * as THREE from 'three';
+import {spend} from '../bkit.mjs';
 
 export const USE = {
   port: {name: 'Порт', c: '#2fb7c4'}, gate: {name: 'Мегадок', c: '#7f8fa6'}, desk: {name: 'Деловая', c: '#3f7be0'}, trade: {name: 'Торговая на мостах', c: '#e0488f'}, home: {name: 'Жилая', c: '#f0b429'},
@@ -18,7 +19,7 @@ export function zonePicture(plan, px = 2048) {
   for (const p of plan.parcels) if (p.dirty) gap(...p.box, 500); for (const [x, z, h, heavy] of plan.tiles) gap(x - h, z - h, x + h, z + h, heavy ? 300 : 100);
   g.fillStyle = USE.yard.c; for (const [x, z, h] of plan.tiles) g.fillRect(X(x - h), X(z - h), 2 * h * k + 0.5, 2 * h * k + 0.5);
   for (const p of plan.parcels) { g.fillStyle = USE[p.use].c; g.globalAlpha = 0.5; const [a, b, d, e] = p.box; g.fillRect(X(a - 90), X(b - 90), (d - a + 180) * k, (e - b + 180) * k); g.globalAlpha = 1; g.fillRect(X(a), X(b), (d - a) * k, (e - b) * k); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return t;
+  const t = spend(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return t;
 }
 
 export function buildGround(plan, zones) {

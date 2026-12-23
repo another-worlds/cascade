@@ -7,6 +7,7 @@
 //                       what stands behind a wall is drawn faint, as hidden lines
 import * as THREE from 'three';
 import {FACE} from './pen.mjs';
+import {spend} from './bkit.mjs';
 
 const KIND = { // colour, how wide a way is for one trip, m
   unit: '#ffb038', cargo: '#e8edf0', fluid: '#ff8a5c', power: '#ffe14d', people: '#58e08a', gear: '#b9a4ff', waste: '#ff5f52',
@@ -204,7 +205,7 @@ export function createSheet(air, draw, {axes = [], norms = {}} = {}) {
     for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { A.aA[0].push(...t.a); A.aB[0].push(...t.b); A.aK[0].push((i - 0.5) * w, (j - 0.5) * h, w, t.dim ? 1 : 0); A.aT[0].push((r.x + i * r.W) / S, (r.y + (1 - j) * r.H) / S, t.up, t.plan); A.aC[0].push(...t.c); }
   }
   A.position = [new Array(T.length * 12).fill(0), 3];
-  const map = new THREE.CanvasTexture(cv); map.flipY = false; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter; map.premultiplyAlpha = false;
+  const map = spend(new THREE.CanvasTexture(cv)); map.flipY = false; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter; map.premultiplyAlpha = false;
   mesh(geo(A, T.length, quads(T.length)), mat(TEXT_VS, TEXT_FS, {uMap: {value: map}}), 3);
 
   const size = new THREE.Vector2();

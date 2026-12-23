@@ -17,10 +17,12 @@ export function createWalk({S, ship, more = []}) {
   function refresh() { const s = ship.state, k = `${s.stair > 0.99}${s.cargoDoor > 0.99}${s.bayDoor > 0.99}`; if (k === stamp) return; stamp = k; own = ship.activeColliders().filter((c) => c.type !== 'floor' || c.id !== 'cockpit-nose').map(inHall); }
   /** The floor under a point: the highest top a foot can still step on. */
   function floorAt(x, z, foot) { let y = 0; for (const c of [...own, ...hall]) if (c.hi[1] <= foot + STEP && c.hi[1] > y && x > c.lo[0] && x < c.hi[0] && z > c.lo[2] && z < c.hi[2]) y = c.hi[1]; return y; }
+  /** The feet stand on a floor at once; only the eyes come after them, so a stair is not lost on the way up. */
+  const feet = new WeakMap(), footOf = (eye) => { const y = eye.y - EYE, g = feet.get(eye); return g !== undefined && Math.abs(y - g) < 0.6 ? g : y; };
   /** One step of a person whose eyes are at `eye`: moves them. */
   function step(eye, dx, dz) {
     refresh();
-    const foot = eye.y - EYE; let x = eye.x + dx, z = eye.z + dz;
+    const foot = footOf(eye); let x = eye.x + dx, z = eye.z + dz;
     for (let n = 0; n < 3; n++) for (const c of [...own, ...hall]) {
       if (c.floor || c.hi[1] <= foot + STEP || c.lo[1] >= foot + TALL) continue;
       const px = Math.max(c.lo[0], Math.min(c.hi[0], x)), pz = Math.max(c.lo[2], Math.min(c.hi[2], z)), ux = x - px, uz = z - pz, r = Math.hypot(ux, uz);
@@ -31,6 +33,6 @@ export function createWalk({S, ship, more = []}) {
     eye.x = x; eye.z = z;
   }
   /** The eyes come to their height over the floor, as on a stair. */
-  const settle = (eye, dt) => { refresh(); const y = floorAt(eye.x, eye.z, eye.y - EYE) + EYE; eye.y += (y - eye.y) * Math.min(1, dt * 9); };
+  const settle = (eye, dt) => { refresh(); const g = floorAt(eye.x, eye.z, footOf(eye)), y = g + EYE; feet.set(eye, g); eye.y += (y - eye.y) * Math.min(1, dt * 9); };
   return {step, settle, floorAt: (x, z, foot) => { refresh(); return floorAt(x, z, foot); }};
 }
