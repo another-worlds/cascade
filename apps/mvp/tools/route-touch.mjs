@@ -7,7 +7,9 @@
 //   → the wash: hands, a whole shower → a note, read and put back → a dry
 //   geranium gets water → the radio round → the bell → dice → a drawer: what
 //   is in it is somebody's → a burning rover is put out, the extinguisher
-//   back on its hook
+//   back on its hook → a rail, a counter, a crate, a sill, a vehicle's side to
+//   lean on, a back to a wall → every seat and every bed of the district: down,
+//   the pack opens, it shuts, up on free floor
 //
 // Usage: node tools/route-touch.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=canteen,wash,note,plant,radio,bell,dice,drawer,fire,lean,seats,beds,knock]
 import {runBot} from './region-bot.mjs';
@@ -34,6 +36,31 @@ function installTouch() {
     },
     /** Eyes on it, E, the hands come to rest; the log of the core's answers. */
     use: (x, p, code = 'KeyE') => { const said = B.see(x, p), n = R.log.length; B.key(code); B.idle(); B.wait(0.15); return {said, visor: M.visorLines(), log: R.log.slice(n).map((l) => `${l.kind}${l.ok ? '' : ': ' + l.reason}`)}; },
+    /** Feet somewhere in a place, the eyes on a point of it (a start of the debugger). */
+    stand: (place, feet, look) => { start.at = () => ({place, x: feet[0], z: feet[2], look, hint: feet[1]}); B.jump('touch_note'); B.wait(0.25); g.toast = null; },
+    /** Is there room for a body at the feet `p` of frame `f`? */
+    free: (f, p) => !(f.colliders(p[0] - 1, p[2] - 1, p[0] + 1, p[2] + 1) ?? []).some((c) => {
+      const y0 = c.type === 'box' ? c.min[1] : c.y0, y1 = c.type === 'box' ? c.max[1] : c.y1, r = 0.27;
+      if (c.type === 'floor' || y1 < p[1] + 0.37 || y0 > p[1] + 1.76) return false;
+      if (c.type === 'obb') { const dx = p[0] - c.x, dz = p[2] - c.z; return Math.abs(dx * c.cos - dz * c.sin) < c.hx + r && Math.abs(dx * c.sin + dz * c.cos) < c.hz + r; }
+      return p[0] + r > c.min[0] && p[0] - r < c.max[0] && p[2] + r > c.min[2] && p[2] - r < c.max[2];
+    }),
+    /** Where to stand before an edge of a solid: {feet, look}. */
+    edgeOf: (place, id) => {
+      const s = R.places[place].solids.find((q) => q.id === id), f = R.frameOf(place), c = [(s.min[0] + s.max[0]) / 2, (s.min[2] + s.max[2]) / 2], h = [(s.max[0] - s.min[0]) / 2, (s.max[2] - s.min[2]) / 2];
+      for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const k of [0, 1, -1, 2, -2, 4, -4, 6, -6, 8, -8, 11, -11, 14, -14, 18, -18, 22, -22, 26, -26]) {
+        const u = k * 0.5, w = nx ? h[1] : h[0]; if (Math.abs(u) > Math.max(0, w - 0.25)) continue;
+        const p = [c[0] + nx * (h[0] + 0.34) + nz * u, 0, c[1] + nz * (h[1] + 0.34) + nx * u];
+        for (const T of [0.76, 0.85, 0.9, 1.0, 1.05, 1.1, 1.2]) { p[1] = s.max[1] - T; const fl = (f.colliders(p[0], p[2], p[0], p[2]) ?? []).some((q) => q.type === 'floor' && Math.abs(q.y - p[1]) < 0.06 && p[0] > q.min[0] && p[0] < q.max[0] && p[2] > q.min[1] && p[2] < q.max[1]) || Math.abs((f.ground?.(p[0], p[2]) ?? 99) - p[1]) < 0.06; if (!fl || !B.free(f, p)) continue; if (R.lean.find(f, p, Math.atan2(nx, nz))?.c.id === id) return {feet: p.slice(), look: [p[0] - nx * 0.8, s.max[1] - 0.1, p[2] - nz * 0.8]}; }
+      }
+      return null;
+    },
+    /** How far each wrist is from the line of the edge that one leans on, m. */
+    onEdge: () => {
+      M.settle(1); // the arms are put where they are when a picture is drawn
+      const e = R.lean.st.edge, rig = H.rig, q = rig.camQ, eye = rig.eye;
+      return [rig.R, rig.L].map((a) => { const v = a.w.clone().applyQuaternion(q), l = g.frame.toLocal([eye[0] + v.x, eye[1] + v.y, eye[2] + v.z]), d = [l[0] - e.p[0], l[2] - e.p[2]]; return +Math.hypot(l[1] - e.p[1], d[0] * e.n[0] + d[1] * e.n[2]).toFixed(3); });
+    },
     /** Everything in the pack or on the belt of a kind, into the hand: G's quick key would only know the last. */
     fromPack: (kind) => { const r = R.act('thing_draw', {thing: [...R.st.person.belt.filter(Boolean), ...(R.st.person.back?.items ?? [])].find((t) => t.kind === kind)?.id}); H.sync(); B.wait(0.2); return r.ok; },
   });
@@ -218,5 +245,115 @@ await runBot('route-touch', async ({opt, log, check, shot, ev}) => {
       return {...r, held: B.held(), on: B.D.items(x).length};
     });
     check('and the extinguisher hangs on its hook again', !hang.held && hang.on === 1, hang);
+  }
+
+  if (part('lean')) {
+    const rail = await ev(() => {
+      const B = __bot, {R, g, G, M} = B, rig = B.H.rig;
+      B.jump('lean_tower'); g.toast = null; B.wait(1.3);
+      const said = M.visorLines(), stood = G.eyeWorld(); B.key('KeyE'); B.wait(1.0);
+      const on = {state: R.lean.state, visor: M.visorLines(), hands: B.onEdge()}, e0 = g.frame.toLocal(G.eyeWorld()), over = e0[2] - R.lean.st.edge.p[2];
+      const u = G.frameUp(g.frame), eye = G.eyeWorld(), f = g.frame.dirToSys([0, 0, -1]);
+      B.look(eye.map((v, i) => v + f[i] * 0.6 - u[i] * 2)); B.wait(0.9);
+      const e1 = g.frame.toLocal(G.eyeWorld()), down = {pitch: g.head.pitch, over: e1[2] - R.lean.st.edge.p[2], hands: B.onEdge()};
+      void stood; void rig;
+      B.key('KeyS'); B.until(() => !g.pose, 2, 'a step ends it'); B.wait(0.3);
+      return {said, on, over, down, feet: g.frame.toLocal(G.eyeWorld())};
+    });
+    check('a rail: E brings the hands onto it, the eyes over it', /Вышка/.test(rail.said[0]) && /облокотиться/.test(rail.said[1]) && rail.on.state === 'edge' && rail.over < 0.02 && rail.on.hands.every((d) => d < 0.16), rail);
+    check('looking down one leans over further, the hands stay', rail.down.pitch < -0.9 && rail.down.over < rail.over - 0.08 && rail.down.hands.every((d) => d < 0.16), rail.down);
+    const many = await ev(() => {
+      const B = __bot, {R, g, M} = B, out = [];
+      for (const [place, id, what] of [['hub', 'hub_counter', 'a counter'], ['hub', 'hub_diner1_table_top', 'a table'], ['hub', 'out_a_1_1', 'a crate'], ['smelter', 'smelter_office_w3', 'a window sill'], ['garage', 'garage_bench_top', 'a bench'], ['works', 'range_rest', 'the rest of the range'], ['camp', 'camp_stove', 'a stove'], ['icework', 'pump_desk', 'a desk']]) {
+        const s = B.edgeOf(place, id);
+        if (!s) { out.push([what, 'nobody can stand before it']); continue; }
+        B.stand(place, s.feet, s.look); B.wait(1.1);
+        const said = M.visorLines()[1] || M.visorLines()[0]; R.lean.on(R.lean.at()); B.wait(1.0);
+        out.push([what, R.lean.state, said, R.lean.state ? Math.max(...B.onEdge()) : null]);
+        B.key('KeyS'); B.wait(0.5); if (g.pose) B.stop(`a step does not end leaning on ${what}`);
+      }
+      return out;
+    });
+    check('a counter, a table, a crate, a sill, a bench, a desk: one can lean on each', many.every((m) => m[1] === 'edge' && m[3] < 0.2), many);
+    const views = await ev(() => {
+      const B = __bot, {R, g, M} = B, out = [];
+      for (const {place, spot} of R.spots('lean')) {
+        const a = spot.yaw * Math.PI / 180, o = [Math.sin(a), Math.cos(a)];
+        B.stand(place, [spot.pos[0] + o[0] * 0.42, spot.pos[1] - 1.1, spot.pos[2] + o[1] * 0.42], [spot.pos[0] - o[0] * 6, spot.pos[1] - 0.6, spot.pos[2] - o[1] * 6]); B.wait(1.2);
+        const l = M.visorLines(); B.key('KeyE'); B.wait(0.9); out.push([spot.id, l[0], R.lean.state]); B.key('KeyS'); B.wait(0.5);
+      }
+      return out;
+    });
+    check('every place with a view says so and lets one lean', views.length >= 8 && views.every((v) => v[1] && v[2] === 'edge'), views);
+    const car = await ev(() => {
+      const B = __bot, {R, g, M} = B, out = [];
+      for (const c of R.vehicles.cars) {
+        if (!c || out.length >= 2) continue;
+        const pl = R.ground.placeAt(c.pos, -6); if (!pl) continue;
+        const f = pl.frame, at = f.toLocal(c.pos), y = at[1];
+        B.stand(pl.id, [at[0], at[1], at[2] - 5], at); // near it: a far one stops nobody
+        for (let a = 0; a < 48 && out.length < 2; a++) for (const r of [1.5, 1.8, 2.1, 2.4, 2.8]) {
+          const p = [at[0] + Math.sin(a / 48 * 6.2832) * r, y, at[2] + Math.cos(a / 48 * 6.2832) * r], e = R.lean.find(f, p, a / 48 * 6.2832);
+          if (!e || !String(e.c.id).startsWith('car:') || !B.free(f, p)) continue;
+          B.stand(pl.id, p, at); B.wait(1.1); const l = M.visorLines(); R.lean.on(R.lean.at()); B.wait(1.0);
+          out.push([c.id, R.lean.state, l, R.lean.state ? Math.max(...B.onEdge()) : null, +e.T.toFixed(2)]); B.key('KeyS'); B.wait(0.5); break;
+        }
+      }
+      return out;
+    });
+    check('the side of a vehicle holds one too', car.length > 0 && car.every((c) => c[1] === 'edge'), car);
+    const wall = await ev(() => {
+      const B = __bot, {R, g, M} = B, x = B.before('hub', 'hub_lobby_note', 0.31);
+      g.body.yaw += Math.PI; g.body.pitch = -0.1; B.wait(2.0);
+      const said = M.visorLines(); B.key('KeyE'); B.wait(1.0); const s = R.lean.state; B.key('KeyW'); B.wait(0.5); void x;
+      return {said, s, after: g.pose};
+    });
+    check('a back to a wall, the arms folded', /стене/.test(wall.said[1]) && wall.s === 'wall' && !wall.after, wall);
+    const past = await ev(() => {
+      const B = __bot, {g, M} = B, s = B.edgeOf('hub', 'hub_counter');
+      B.stand('hub', s.feet, s.look); const n = [s.look[2] - s.feet[2], s.feet[0] - s.look[0]], L = Math.hypot(...n), lines = [];
+      g.body.yaw = Math.atan2(-n[0] / L, -n[1] / L); B.M.input({KeyW: true});
+      for (let i = 0; i < 12; i++) { B.wait(0.1); lines.push(M.visorLines().join('|')); }
+      B.M.input({KeyW: false}); return lines.filter((l) => /облокот/.test(l)).length;
+    });
+    check('who walks past an edge is told nothing', past === 0, past);
+  }
+
+  for (const kind of ['seat', 'bed']) if (part(kind + 's')) {
+    const all = await ev((kind) => {
+      const B = __bot, {R, g, G, M} = B, H = B.H, bad = [], how = {}; let n = 0, taken = 0;
+      for (const {place, spot, sys} of R.spots(kind)) {
+        const id = `${place}/${spot.id}`;
+        B.stand(place, spot.exit, spot.pos); H.empty();
+        if (H.ctx.occupied.has(spot.id)) { taken++; B.look(sys); if (H.focus?.id === spot.id) bad.push([id, 'offers a place where somebody sits']); continue; }
+        n++;
+        for (let i = 0; i < 4 && H.focus?.id !== spot.id; i++) B.look(sys.map((v, k) => v + G.frameUp(g.frame)[k] * (i * 0.05)));
+        if (H.focus?.id !== spot.id) { bad.push([id, 'the dot does not find it', H.focus?.kind, H.focus?.id ?? H.focus?.e?.kind]); continue; }
+        B.key('KeyE');
+        const want = kind === 'bed' ? 'lie' : 'sit';
+        for (let t = 0; t < 3.2 && R.rest.state !== want; t += 0.1) B.wait(0.1);
+        if (R.rest.state !== want) { bad.push([id, 'does not ' + want]); continue; }
+        B.key('KeyI');
+        for (let t = 0; t < 2.5 && H.pack.st.phase !== 'on'; t += 0.1) B.wait(0.1);
+        const st = H.pack.st;
+        if (!H.pack.on || st.phase !== 'on') { bad.push([id, 'the pack does not open', M.visorLines()]); continue; }
+        B.wait(0.2); how[st.how] = (how[st.how] ?? 0) + 1;
+        // It is before the eyes, and not in a wall or a table.
+        const {eye, dir} = R.eyeDir(), c = g.frame.toSys(st.end), v = c.map((q, i) => q - eye[i]), L = Math.hypot(...v), a = Math.acos(v.reduce((s, q, i) => s + q * dir[i], 0) / L) * 57.3;
+        if (a > 32) bad.push([id, `the pack is ${a.toFixed(0)}° off the look`]);
+        const p = st.end, hit = (g.frame.colliders(p[0] - 1, p[2] - 1, p[0] + 1, p[2] + 1) ?? []).filter((q) => q.type === 'box' && q.max[1] > p[1] + 0.05 && q.min[1] < p[1] + 0.13 && p[0] > q.min[0] - 0.16 && p[0] < q.max[0] + 0.16 && p[2] > q.min[2] - 0.16 && p[2] < q.max[2] + 0.16).map((q) => q.id);
+        if (hit.length) bad.push([id, `the pack stands in ${hit}`]);
+        B.key('KeyI');
+        for (let t = 0; t < 1.5 && H.pack.on; t += 0.1) B.wait(0.1);
+        if (H.pack.on) { bad.push([id, 'the pack does not shut']); continue; }
+        B.key('KeyW');
+        for (let t = 0; t < 3 && g.pose; t += 0.1) B.wait(0.1);
+        if (g.pose) { bad.push([id, 'does not stand up']); continue; }
+        if (!B.free(g.frame, g.body.pos)) bad.push([id, 'the feet are in a solid']);
+        if (Math.hypot(g.body.pos[0] - spot.pos[0], g.body.pos[2] - spot.pos[2]) > Math.max(1.5, Math.hypot(spot.exit[0] - spot.pos[0], spot.exit[2] - spot.pos[2]) + 0.1)) bad.push([id, 'thrown away from it']);
+      }
+      return {n, taken, how, bad};
+    }, kind);
+    check(kind === 'bed' ? 'every bed: lie down, the pack opens over the knees, it shuts, up on free floor' : 'every seat: sit down, the pack opens, it shuts, up on free floor', all.n > 30 && !all.bad.length, {...all, bad: all.bad.slice(0, 20)});
   }
 });

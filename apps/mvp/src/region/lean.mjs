@@ -19,23 +19,30 @@ import {eyeOf} from '../body.mjs';
 
 /** The heights of an edge over the feet, m; under PALMS the palms lie on it, over it the forearms. */
 const LOW = 0.70, HIGH = 1.26, PALMS = 0.96;
+/** What nobody leans on: it runs, turns, burns, grows, or one walks on it. */
+const NOT = new Set(['belt', 'arm', 'hopper', 'machine', 'stairs', 'drums', 'bed_plants', 'plants', 'furnace', 'fort']);
 const WALK = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC'];
 const easeIO = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const near = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const QT = (q, o = new THREE.Quaternion()) => o.set(q[1], q[2], q[3], q[0]);
 
-/** The hands on an edge: right hand, [along to the right, up, toward the body] from the middle of the edge. */
+/**
+ * The hands on an edge: the wrist of the right hand, [along to the right, up,
+ * toward the body] from the middle of the edge; `s` the shoulder from the eyes
+ * (down and back with the body: no open end of a sleeve comes into the view),
+ * `pole` the side of the elbow.
+ */
 const ON = {
   /** Forearms on it, the hands one over the other. */
-  arms: {R: {w: [0.050, 0.088, -0.142], q: handQ([-0.80, -0.16, -0.58], [0.06, 0.97, -0.24])}, L: {w: [0.078, 0.052, -0.112], q: handQ([-0.78, -0.10, -0.62], [0.05, 0.98, -0.14])}, pole: [0.62, -0.58, 0.45], pose: POSES.rest},
+  arms: {R: {w: [0.050, 0.088, -0.142], q: handQ([-0.80, -0.16, -0.58], [0.06, 0.97, -0.24])}, L: {w: [0.078, 0.052, -0.112], q: handQ([-0.78, -0.10, -0.62], [0.05, 0.98, -0.14])}, s: [0.25, -0.17, 0.30], pole: [0.46, -0.85, 0.26], pose: POSES.rest},
   /** The same where the glass is close: the forearms along the sill. */
-  sill: {R: {w: [0.030, 0.088, -0.030], q: handQ([-0.97, -0.08, -0.22], [0.02, 0.98, -0.18])}, L: {w: [0.060, 0.052, -0.012], q: handQ([-0.97, -0.05, -0.22], [0.02, 0.99, -0.12])}, pole: [0.70, -0.45, 0.55], pose: POSES.rest},
+  sill: {R: {w: [0.030, 0.088, -0.030], q: handQ([-0.97, -0.08, -0.22], [0.02, 0.98, -0.18])}, L: {w: [0.060, 0.052, -0.012], q: handQ([-0.97, -0.05, -0.22], [0.02, 0.99, -0.12])}, s: [0.25, -0.20, 0.27], pole: [0.72, -0.70, -0.06], pose: POSES.rest},
   /** Palms flat on a table. */
-  palms: {R: {w: [0.235, 0.030, -0.040], q: handQ([0.16, -0.10, -0.98], [0.06, 0.99, -0.10])}, pole: [0.75, 0.05, 0.65], pose: POSES.flat},
+  palms: {R: {w: [0.225, 0.030, -0.130], q: handQ([0.16, -0.10, -0.98], [0.06, 0.99, -0.10])}, s: [0.21, -0.24, 0.16], pole: [0.80, 0.05, 0.60], pose: POSES.flat},
   /** Round a thin bar. */
-  bar: {R: {w: [0.255, 0.030, 0.052], q: handQ([0.05, -0.24, -0.97], [0.04, 0.96, -0.26])}, pole: [0.75, 0.0, 0.65], pose: grip(0.022)},
+  bar: {R: {w: [0.255, 0.030, 0.052], q: handQ([0.05, -0.24, -0.97], [0.04, 0.96, -0.26])}, s: [0.21, -0.24, 0.16], pole: [0.75, 0.0, 0.65], pose: grip(0.022)},
   /** Folded, for the wall: from the eyes. */
-  folded: {R: {w: [-0.085, -0.440, -0.168], q: handQ([-0.90, 0.34, 0.26], [0.28, 0.42, -0.86])}, L: {w: [-0.070, -0.462, -0.128], q: handQ([-0.93, 0.10, 0.34], [0.10, 0.52, -0.85])}, pole: [0.62, -0.78, 0.10], pose: POSES.rest},
+  folded: {R: {w: [-0.055, -0.425, -0.185], q: handQ([-0.80, -0.10, 0.58], [-0.25, 0.62, -0.74])}, L: {w: [-0.045, -0.485, -0.130], q: handQ([-0.88, -0.10, 0.46], [-0.10, 0.85, -0.50])}, s: [0.20, -0.25, 0.10], pole: [0.72, -0.66, 0.20], pose: grip(0.045)},
 };
 
 export function createLean(R) {
@@ -43,6 +50,8 @@ export function createLean(R) {
   const st = {on: false, kind: null, phase: 'in', t: 0, s: 0.5, k: 0, over: 0, edge: null, eye0: null, yaw: 0, held: null, due: 0};
 
   // ---------- what one can lean on ----------
+  const never = new Set();
+  for (const P of Object.values(R.places)) for (const s of P?.solids ?? []) if (NOT.has(s.kind)) never.add(s.id);
   const top = (c) => (c.type === 'box' ? c.max[1] : c.y1), foot = (c) => (c.type === 'box' ? c.min[1] : c.y0);
   /** Is a point (with `r` round it, between the heights) inside something? */
   function full(cols, x, z, r, y0, y1, but = null) {
@@ -61,7 +70,7 @@ export function createLean(R) {
       const s = l[a] > 0 ? 1 : -1, d = s * l[a] - h[a], w = h[1 - a];
       if (d < 0.05 || d > 0.75 || Math.abs(l[1 - a]) > w + 0.12) continue;
       const m = w > 0.27 ? clamp(l[1 - a], -(w - 0.27), w - 0.27) : 0, q = a ? [m, s * h[1]] : [s * h[0], m], n = a ? [0, s] : [s, 0];
-      out.push({c, d, w, deep: h[a] * 2, n: [n[0] * cos + n[1] * sin, 0, -n[0] * sin + n[1] * cos], p: [cx + q[0] * cos + q[1] * sin, top(c), cz - q[0] * sin + q[1] * cos]});
+      out.push({c, d, w, m: a ? s * m : -s * m, deep: h[a] * 2, n: [n[0] * cos + n[1] * sin, 0, -n[0] * sin + n[1] * cos], p: [cx + q[0] * cos + q[1] * sin, top(c), cz - q[0] * sin + q[1] * cos]});
     }
   }
   const list = [];
@@ -70,7 +79,7 @@ export function createLean(R) {
     const [x, y, z] = pos, cols = f.colliders?.(x - 1.3, z - 1.3, x + 1.3, z + 1.3) ?? [];
     let best = null;
     list.length = 0;
-    for (const c of cols) if (c.type !== 'floor' && top(c) - y >= LOW && top(c) - y <= HIGH && top(c) - foot(c) > 0.02) faces(c, x, z, list);
+    for (const c of cols) if (c.type !== 'floor' && top(c) - y >= LOW && top(c) - y <= HIGH && top(c) - foot(c) > 0.02 && !never.has(c.id)) faces(c, x, z, list);
     for (const e of list) {
       const look = Math.sin(yaw) * e.n[0] + Math.cos(yaw) * e.n[2];
       if (e.w < 0.17 || look < 0.62) continue;
@@ -82,11 +91,11 @@ export function createLean(R) {
       if (full(cols, mid[0], mid[1], 0.10, y + 0.45, e.p[1] + 0.3, e.c)) continue;
       const eyeY = rise(T) + e.p[1];
       let off = null;
-      for (const o of [0.05, 0, -0.06, -0.12, -0.18, -0.25]) { const q = a(o); if (!full(cols, q[0], q[1], 0.11, e.p[1] + 0.10, eyeY + 0.12, e.c)) { off = o; break; } }
+      for (const o of T < PALMS ? [-0.04, -0.10, -0.16, -0.22, -0.28] : [0.05, 0, -0.06, -0.12, -0.18, -0.25]) { const q = a(o); if (!full(cols, q[0], q[1], 0.11, e.p[1] + 0.10, eyeY + 0.12, e.c)) { off = o; break; } }
       if (off == null) continue;
       let deep = 0; for (let o = 0.04; o <= 0.36; o += 0.04) { const q = a(o), l = a(o, -0.2), r = a(o, 0.2); if (full(cols, q[0], q[1], 0.01, e.p[1] + 0.02, e.p[1] + 0.16, e.c) || full(cols, l[0], l[1], 0.01, e.p[1] + 0.02, e.p[1] + 0.16, e.c) || full(cols, r[0], r[1], 0.01, e.p[1] + 0.02, e.p[1] + 0.16, e.c)) break; deep = o; }
       if (deep < 0.08) continue;
-      const far = a(0.22), more = off >= 0.05 && !full(cols, far[0], far[1], 0.11, e.p[1] + 0.10, eyeY + 0.12, e.c) ? 0.15 : 0;
+      const far = a(0.22), more = off >= -0.04 && !full(cols, far[0], far[1], 0.11, e.p[1] + 0.10, eyeY + 0.12, e.c) ? 0.15 : 0;
       best = {...e, score, T, off, air: deep, more, eye: [e.p[0] - e.n[0] * off, eyeY, e.p[2] - e.n[2] * off], yaw: Math.atan2(e.n[0], e.n[2]), look, frame: f};
     }
     return best;
@@ -120,8 +129,19 @@ export function createLean(R) {
   /** E is somebody else's here: a screen, a button of the ship, a hatch. */
   const taken = () => !!R.hands.focus || !!R.work?.terminals?.focus || !!R.screens.focus || !!game.gazeTarget?.() || !!R.work?.prompt?.();
   function at() { return free() ? find(g.frame, g.body.pos, g.body.yaw) : null; }
+  /** A little along the edge where something stands under the hands. */
+  function aside(e) {
+    const t = [e.n[2], 0, -e.n[0]], f = e.frame, near = [], span = (e.T < PALMS ? [[-0.225, 0.09], [0.225, 0.09]] : [[0, 0.17]]);
+    const see = (sys, r) => { const l = f.toLocal(sys), d = [l[0] - e.p[0], l[2] - e.p[2]], u = d[0] * t[0] + d[1] * t[2], o = -(d[0] * e.n[0] + d[1] * e.n[2]); if (Math.abs(u) < 0.9 && o > -0.05 - r && o < 0.30 + r && Math.abs(l[1] - e.p[1]) < 0.12) near.push([u, r]); };
+    for (const x of R.hands.store.list) if (x.sys && !x.fly) see(x.sys, Math.max(x.size[0], x.size[2]) / 2);
+    for (const x of R.daily?.list ?? []) if (x.top && x.place === f.id) see(x.sysOf([0, 0.02, 0]), {bell: 0.07, tea: 0.16, stove: 0.27, radio: 0.13, dice: 0.18}[x.use] ?? 0.08);
+    const ok = (s) => !near.some(([u, r]) => span.some(([c, w]) => Math.abs(u - s - c) < r + w)) && Math.abs(e.m + s) < e.w - 0.18 && !full(f.colliders(e.eye[0] - 1, e.eye[2] - 1, e.eye[0] + 1, e.eye[2] + 1) ?? [], e.eye[0] + t[0] * s, e.eye[2] + t[2] * s, 0.16, e.p[1] + 0.10, e.eye[1] + 0.12, e.c);
+    const s = ok(0) ? 0 : [0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4, 0.5, -0.5].find(ok) ?? 0;
+    return s ? {...e, p0: e.p, p: mad(e.p, t, s), eye: mad(e.eye, t, s)} : {...e, p0: e.p};
+  }
   function on(e) {
     if (!e || !free()) return false;
+    if (!e.wall) e = aside(e);
     const eye0 = eyeOf(g.body);
     if (g.lean) for (let i = 0; i < 3; i++) eye0[i] += g.lean[i];
     Object.assign(st, {on: true, kind: e.wall ? 'wall' : 'edge', phase: 'in', t: 0, s: e.wall ? 0.62 : 0.52, k: 0, over: 0, edge: e, eye0, yaw: e.yaw, due: 0.3, landed: false, since: g.t});
@@ -163,8 +183,7 @@ export function createLean(R) {
     o.w.set(h.w[0] * side + ex, h.w[1] + dy + up, h.w[2] + ez).applyQuaternion(un);
     if (side > 0) o.q.copy(h.q); else mirrorQ(h.q, o.q);
     o.q.premultiply(un);
-    // The shoulders go down and back with the body: no open end of a sleeve comes into the view.
-    o.s.set(0.23 * side, e.wall ? -0.24 : -0.27, e.wall ? 0.12 : 0.20).applyQuaternion(un);
+    o.s.set(H.s[0] * side, H.s[1], H.s[2]).applyQuaternion(un);
     o.pole.set(H.pole[0] * side, H.pole[1], H.pole[2]).applyQuaternion(un);
     return o;
   }
@@ -236,7 +255,7 @@ export function createLean(R) {
         st.over += (want - st.over) * (1 - Math.exp(-dt * 5));
         p.eye[0] = e.eye[0] - (e.n?.[0] ?? 0) * st.over; p.eye[2] = e.eye[2] - (e.n?.[2] ?? 0) * st.over; p.eye[1] = e.eye[1] + b - st.over * 0.35;
         // What one leans on drove away or was taken.
-        if ((st.due -= dt) <= 0) { st.due = 0.3; if (!e.wall) { const n = find(e.frame, g.body.pos, st.yaw); if (!n || dist(n.p, e.p) > 0.06) off(); } }
+        if ((st.due -= dt) <= 0) { st.due = 0.3; if (!e.wall) { const n = find(e.frame, g.body.pos, st.yaw); if (!n || dist(n.p, e.p0) > 0.06) off(); } }
         return;
       }
       const m = easeIO(x), up = eyeOf({...g.body, crouch: 0});
