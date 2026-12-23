@@ -82,6 +82,11 @@ pub enum TLoc {
         pos: V3,
         yaw: f64,
     },
+    /// Lying in the ship, in its own frame: it flies with it (hab.rs).
+    Aboard {
+        pos: V3,
+        yaw: f64,
+    },
     /// In a locker of a place.
     Locker {
         place: String,
@@ -279,6 +284,10 @@ impl Person {
                     );
                 }
             }
+        }
+        // What lies in the ship.
+        for (kind, loc) in super::super::hab::first_things() {
+            put(r, &kind, &Value::Null, loc);
         }
         p
     }
@@ -598,6 +607,7 @@ impl World {
     pub(crate) fn thing_pos(&self, t: &Thing) -> Option<V3> {
         match &t.loc {
             TLoc::World { pos, .. } => Some(*pos),
+            TLoc::Aboard { pos, .. } => Some(self.ship.to_system(*pos)),
             TLoc::Locker { place, id } | TLoc::Spot { place, id } => {
                 self.spot(place, id).map(|s| s.1)
             }
@@ -1004,8 +1014,12 @@ impl World {
         } else {
             aim
         };
-        let s = self.surface_under(aim, 0.12);
         let yaw = a["yaw"].as_f64().unwrap_or(0.0);
+        if let Some(loc) = self.hab_rest(aim, yaw) {
+            self.thing_move(&t.id, loc);
+            return Ok(json!({"thing": t.id, "place": super::super::hab::SHIP}));
+        }
+        let s = self.surface_under(aim, 0.12);
         self.thing_move(&t.id, TLoc::World { pos: s.pos, yaw });
         Ok(json!({"thing": t.id, "pos": s.pos, "place": s.place}))
     }
@@ -1028,12 +1042,17 @@ impl World {
         let x = local3(&a["pos"])
             .filter(|q| dist(*q, p) < 1.2)
             .unwrap_or_else(|| mad(p, norm(v), 0.4));
+        let dt = super::toss::DT;
+        if let Some((path, pos)) = self.hab_toss(x, v, dt) {
+            let yaw = a["yaw"].as_f64().unwrap_or(0.0);
+            self.thing_move(&t.id, TLoc::Aboard { pos, yaw });
+            return Ok(json!({"thing": t.id, "path": path, "dt": dt, "place": super::super::hab::SHIP}));
+        }
         // The way it goes: an arc, a bounce, a roll (toss.rs).
         let super::toss::Flight { path, rest } = self.toss(x, v, &t.kind);
         let yaw = a["yaw"].as_f64().unwrap_or(0.0);
         self.thing_move(&t.id, TLoc::World { pos: rest.pos, yaw });
         self.toss_among(&t, &path);
-        let dt = super::toss::DT;
         Ok(json!({"thing": t.id, "path": path, "dt": dt, "pos": rest.pos, "place": rest.place}))
     }
 
@@ -1196,6 +1215,9 @@ impl World {
 
     /// Does the tap of a place run now? The node's name for a refusal.
     pub(crate) fn tap_runs(&self, place: &str) -> Res<String> {
+        if place == super::super::hab::SHIP {
+            return self.hab_runs();
+        }
         let node = self.node_of_place(place).ok_or("здесь нет воды")?;
         let cap = self
             .region
@@ -1214,6 +1236,9 @@ impl World {
     /// Water out of a node's tank, millilitres; the tank counts thousandths
     /// of a unit, the rest is owed until it makes one.
     pub(crate) fn tap_take(&mut self, node: &str, ml: i64) {
+        if node == super::super::hab::SHIP {
+            return self.hab_take(ml);
+        }
         // A thousandth of a unit is unit_kg grams of water (1 g = 1 ml).
         let per = self
             .region
@@ -1266,10 +1291,15 @@ impl World {
         if s["kind"].as_str() != Some("tap") || dist(at, p) > REACH {
             return None;
         }
-        self.node_of_place(&place)?;
+        let town = place != super::super::hab::SHIP;
+        if town {
+            self.node_of_place(&place)?;
+        }
         let reason = self.tap_runs(&place).err()?;
         self.fact("tap_dry", json!({"place": place, "tap": id}));
-        self.story_done("tap_dry");
+        if town {
+            self.story_done("tap_dry");
+        }
         Some(json!({"dry": true, "text": reason}))
     }
 
@@ -1311,7 +1341,9 @@ impl World {
         let full = t.ml + ml >= max;
         if full {
             self.fact("filled", json!({"thing": t.id, "tap": tap, "ml": max}));
-            self.story_done("tap_runs");
+            if node != super::super::hab::SHIP {
+                self.story_done("tap_runs");
+            }
         }
         Ok(json!({"thing": t.id, "ml": t.ml + ml, "max": max, "full": full}))
     }
@@ -1335,7 +1367,9 @@ impl World {
         p.water = (p.water + sip as f64 / per as f64).min(100.0);
         let water = p.water;
         self.fact("drink", json!({"tap": tap, "ml": sip, "water": water}));
-        self.story_done("tap_runs");
+        if node != super::super::hab::SHIP {
+            self.story_done("tap_runs");
+        }
         Ok(json!({"water": water, "ml": sip}))
     }
 
@@ -1518,6 +1552,7 @@ impl World {
             v["pos"] = json!(pos);
             v["yaw"] = json!(yaw);
         }
+        self.hab_mark(t, &mut v);
         v
     }
 
@@ -1555,9 +1590,12 @@ impl World {
         let mut world: Vec<Value> = Vec::new();
         if let Some(e) = p.eyes {
             for t in &p.things {
-                if let TLoc::World { pos, .. } = &t.loc
-                    && dist(*pos, e) < 70.0
-                {
+                let at = match &t.loc {
+                    TLoc::World { pos, .. } => Some(*pos),
+                    TLoc::Aboard { .. } => self.thing_pos(t),
+                    _ => None,
+                };
+                if at.is_some_and(|q| dist(q, e) < 70.0) {
                     let mut v = self.thing_json(t);
                     if v["cap"].is_number() {
                         v["items"] = json!(of(&|l| matches!(l, TLoc::Box { id } if *id == t.id)));
@@ -1590,6 +1628,9 @@ impl World {
                 let runs = self.tap_runs(&place).is_ok();
                 taps.insert(place, json!(runs));
             }
+        }
+        if p.aboard {
+            taps.insert(super::super::hab::SHIP.into(), json!(self.hab_runs().is_ok()));
         }
         let mut hands = one(TLoc::Hands);
         if hands.is_object() && hands["cap"].is_number() {

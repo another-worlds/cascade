@@ -122,6 +122,9 @@ pub(crate) fn litres_of(s: &Value) -> Option<f64> {
 /// Why a thing does not go into this spot, if so.
 pub(crate) fn not_here(s: &Value, t: &Thing) -> Option<String> {
     let own = t.kind == "extinguisher";
+    if let Some(k) = s["holds"].as_str().filter(|k| *k != t.kind) {
+        return Some(super::super::hab::holds(k));
+    }
     match s["use"].as_str() {
         Some("fire") if !own => Some("здесь висит огнетушитель".into()),
         Some("medkit") if t.kind != "medpen" => Some("сюда кладут аптечки".into()),

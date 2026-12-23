@@ -22,6 +22,7 @@ pub mod economy;
 pub mod fight;
 pub mod flight;
 pub mod guard;
+pub mod hab;
 pub mod impact;
 pub mod math;
 pub mod near;
@@ -87,6 +88,8 @@ pub struct World {
     pub assist: Option<assist::Assist>,
     /// What stands near the hull and how the ship keeps off it.
     pub near: near::Near,
+    /// What the ship keeps for the people in it: water, oxygen.
+    pub hab: hab::Hab,
     /// The moon's district: its trade, roads, vehicles, law and stories.
     pub region: region::Region,
     /// World time, seconds (one world second per real second).
@@ -141,6 +144,7 @@ impl World {
             systems: systems::Systems::default(),
             assist: None,
             near: near::Near::default(),
+            hab: hab::Hab::default(),
             region,
             t: 0.0,
             real: 0.0,

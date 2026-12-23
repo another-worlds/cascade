@@ -130,6 +130,7 @@ impl World {
         }
         self.person_tick(dt);
         self.daily_tick(dt);
+        self.hab_tick();
         self.toss_tick();
         self.vehicle_tick(dt);
         self.net_tick(dt);
@@ -161,6 +162,7 @@ impl World {
             .or_else(|| self.squads_act(kind, a))
             .or_else(|| self.story_act(kind, a))
             .or_else(|| self.daily_act(kind, a))
+            .or_else(|| self.hab_act(kind, a))
     }
 
     /// The district's fixed part for the page: the data file and the roads.
@@ -183,6 +185,7 @@ impl World {
             ("squads", squads::fixed()),
             ("story", story::fixed()),
             ("daily", daily::fixed()),
+            ("hab", super::hab::fixed()),
         ] {
             v[k] = x;
         }
@@ -207,6 +210,7 @@ impl World {
             "squads": self.squads_json(),
             "story": self.story_json(),
             "daily": self.daily_json(),
+            "hab": self.hab_json(),
         })
     }
 
@@ -392,6 +396,9 @@ impl World {
 
     /// A spot of a place by its id: (its data, its system position).
     pub(crate) fn spot(&self, place: &str, id: &str) -> Option<(Value, V3)> {
+        if place == super::hab::SHIP {
+            return self.hab_spot(id);
+        }
         let p = self.places.get(place)?;
         let s = p.spots.iter().find(|s| s["id"].as_str() == Some(id))?;
         let q = local3(&s["pos"])?;
