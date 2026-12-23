@@ -10,7 +10,9 @@
 //! ([`guards`]) walk known circles, see in a cone and hear a run; who is
 //! caught walks back. Outside begins the chase ([`chase`]).
 mod chase;
+mod day;
 mod guards;
+mod next;
 
 use super::super::World;
 use super::super::economy::Res;
@@ -27,7 +29,8 @@ use std::sync::Arc;
 /// The debugger's starts of this story: `start` is the law's (a crime that
 /// is about to be seen), the others are the prison's.
 pub const STAGES: &[&str] = &[
-    "start", "intake", "cell", "grate", "tunnel", "office", "yard", "chase", "stash", "served",
+    "start", "intake", "cell", "grate", "tunnel", "office", "yard", "caught", "day", "chase",
+    "stash", "served",
 ];
 
 const PRISON_JSON: &str = include_str!("../../../data/mvp-prison.json");
@@ -49,6 +52,7 @@ struct Cfg {
     air_s: f64,
     pump: PumpCfg,
     grate: GrateCfg,
+    peek: PeekCfg,
     lever: HoldCfg,
     mend: HoldCfg,
     kiosk: Vec<Ware>,
@@ -66,6 +70,7 @@ struct Cfg {
     talk: Vec<Talk>,
     note: Note,
     stash: StashCfg,
+    day: day::DayCfg,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -92,6 +97,22 @@ struct HoldCfg {
     hold_s: f64,
     merit_s: i64,
     every_s: f64,
+}
+
+/// The guard who looks into the showers when the pump falls silent, once
+/// somebody has tried the grate.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+struct PeekCfg {
+    guard: String,
+    /// Where he stands then, the seconds he looks, his step.
+    at: V3,
+    s: f64,
+    v: f64,
+    /// So far from there the door opens before him.
+    door_m: f64,
+    /// Who is this near to the grate then is caught at it.
+    near_m: f64,
 }
 
 /// Something the stall sells for seconds of the sentence.
@@ -211,6 +232,8 @@ struct StashCfg {
     place: String,
     terminal: String,
     suit: String,
+    /// The box with a key of the register.
+    keys: String,
 }
 
 // ----- the state -----
@@ -290,6 +313,14 @@ pub struct Prison {
     guide: Option<usize>,
     pub hinted: bool,
     pub note: bool,
+    /// How often the player was caught on the way out or got out, and whether
+    /// they know the way: both outlive a term.
+    pub tries: u32,
+    known: bool,
+    /// Seconds that the one who is led back runs from the one who leads.
+    stray: f64,
+    /// Where the staff's card and the register's keys lie at first.
+    homes: BTreeMap<String, TLoc>,
     things_back: bool,
     /// The keycard and where it lies when nobody has it.
     card: Option<(String, TLoc)>,
@@ -310,6 +341,8 @@ pub struct Prison {
     /// Things given at the intake: a bag, a mug.
     kit: Vec<String>,
     said: BTreeMap<String, usize>,
+    /// The meal, the count, the guard who looks away.
+    day: day::Day,
     /// The last change of the sentence: {t, s, why}.
     last: Value,
     /// Free to walk the prison until the player leaves it.
@@ -374,6 +407,15 @@ impl Prison {
         }
     }
 
+    /// The grate in its frame, screwed on: once somebody tried it, with a
+    /// screw in the fourth hole too.
+    fn grate_shut(&mut self) {
+        let n = self.cfg.grate.screws + usize::from(self.tries > 0);
+        self.screws = vec![0.0; n];
+        self.off = 0.0;
+        self.grate_open = false;
+    }
+
     fn section(&self, l: V3) -> Option<&Section> {
         self.cfg
             .sections
@@ -400,6 +442,14 @@ pub fn fixed() -> Value {
     serde_json::from_str(PRISON_JSON).unwrap_or(Value::Null)
 }
 
+/// Is this room one where a convict may be (the sentence runs there)?
+fn inside(here: &str) -> bool {
+    matches!(
+        here,
+        "cell" | "corridor" | "mess" | "wash" | "gallery" | "far_lock" | "far"
+    )
+}
+
 /// Is a place-local point outside the walls of the yard?
 fn outside(p: V3) -> bool {
     let over = p[1] > -1.0 && (p[0].abs() > 52.0 || p[2] < -56.0 || p[2] > 50.0);
@@ -417,8 +467,11 @@ impl World {
             return;
         }
         let cfg = self.region.prison.cfg.clone();
-        self.prison_calm();
+        // Into the locker first: what is in the bag of an earlier term, too.
         let n = self.thing_drop_all_to(&cfg.place, &cfg.locker);
+        self.prison_calm();
+        self.prison_search();
+        self.prison_again();
         // The robe's helmet holds minutes, not an hour.
         let p = &mut self.region.person;
         p.air_max_s = cfg.air_s;
@@ -446,11 +499,12 @@ impl World {
         if let Some(i) = s.guide {
             s.guards[i].lead();
         }
+        let again = s.tries > 0;
         self.fact(
             "prison_begin",
-            json!({"sentence_s": left, "things": n, "locker": cfg.locker}),
+            json!({"sentence_s": left, "things": n, "locker": cfg.locker, "again": again}),
         );
-        self.prison_say("begin");
+        self.prison_say(if again { "begin_again" } else { "begin" });
     }
 
     /// Work in the prison takes seconds off the sentence.
@@ -495,13 +549,6 @@ impl World {
         self.prison_keeps().filter(|_| there)
     }
 
-    /// The bed a prisoner wakes in after a death: (place, spot).
-    pub(crate) fn prison_wake(&self) -> Option<(String, String)> {
-        let c = &self.region.prison.cfg;
-        self.prison_holds()
-            .then(|| (c.place.clone(), c.bed.clone()))
-    }
-
     // ----- small helpers -----
 
     fn prison_say(&mut self, key: &str) {
@@ -533,9 +580,7 @@ impl World {
         for g in s.guards.iter_mut() {
             g.reset(health);
         }
-        s.screws = vec![0.0; s.cfg.grate.screws];
-        s.off = 0.0;
-        s.grate_open = false;
+        s.grate_shut();
         s.lever = 0.0;
         s.lock_open = false;
         s.mend = 0.0;
@@ -545,9 +590,10 @@ impl World {
         s.guide = None;
         s.motor = None;
         s.hack = None;
-        s.hinted = false;
-        s.note = false;
+        s.hinted = s.known;
+        s.stray = 0.0;
         s.said.clear();
+        s.day = day::Day::default();
         s.phase = Phase::None;
     }
 
@@ -555,7 +601,9 @@ impl World {
     /// term ends without a word, the own things and the own air are back.
     /// Else the next look of the guards would call it an escape.
     pub(crate) fn prison_forget(&mut self) {
-        if self.region.prison.phase == Phase::None {
+        let s = &mut self.region.prison;
+        (s.tries, s.known, s.note) = (0, false, false);
+        if s.phase == Phase::None {
             return;
         }
         self.prison_calm();
@@ -617,6 +665,15 @@ impl World {
             s.here = id.clone();
         }
         let here = s.here.clone();
+        // The old lock fills again behind who has left it: its inner door holds
+        // against an empty chamber, and the second way out would end there.
+        let by_lock = matches!(here.as_str(), "crawl" | "well" | "lock" | "tunnel");
+        if s.lock_open && !by_lock {
+            s.lock_open = false;
+            s.lever = 0.0;
+            self.fact("old_lock", json!({"open": false}));
+        }
+        let s = &mut self.region.prison;
         // The keycard's home is where it lies at first.
         if s.card.is_none() {
             let things = &self.region.person.things;
@@ -625,6 +682,7 @@ impl World {
                 .find(|t| t.kind == "keycard" && matches!(t.loc, TLoc::World { .. }))
                 .map(|t| (t.id.clone(), t.loc.clone()));
             self.region.prison.card = card;
+            self.prison_homes();
         }
         if far < 420.0 {
             let watch = !out && sec.is_some_and(|x| x.1);
@@ -638,8 +696,11 @@ impl World {
                 self.prison_alarm("ушёл из-под конвоя");
                 self.prison_out();
             }
-            Phase::Intake | Phase::Escort => self.prison_led(&here, feet),
-            Phase::Held => self.prison_serve(dt, &here, out),
+            Phase::Intake | Phase::Escort => self.prison_led(dt, &here, feet),
+            Phase::Held => {
+                self.prison_day(dt, &here, feet);
+                self.prison_serve(dt, &here, out);
+            }
             Phase::Served => {
                 if out || matches!(here.as_str(), "yard" | "gatehouse") {
                     self.prison_let_go();
@@ -669,17 +730,25 @@ impl World {
 
     /// On the way to the cell with a guard ahead: it ends at the cell's own
     /// door, or where the one led went to work without the guard.
-    fn prison_led(&mut self, here: &str, feet: V3) {
-        let cell = self.region.prison.cfg.nodes.get("corr_w");
-        let door = cell.is_some_and(|c| (c[0] - feet[0]).hypot(c[2] - feet[2]) < 4.0);
-        if !(door || matches!(here, "cell" | "mess" | "wash" | "gallery")) {
+    fn prison_led(&mut self, dt: f64, here: &str, feet: V3) {
+        if self.prison_strays(dt, feet) {
             return;
         }
+        let cell = self.region.prison.cfg.nodes.get("corr_w");
+        let door = cell.is_some_and(|c| (c[0] - feet[0]).hypot(c[2] - feet[2]) < 4.0);
         let first = self.region.prison.phase == Phase::Intake;
+        // Who is caught in the showers is led out of them.
+        if !(door || matches!(here, "cell" | "mess" | "gallery") || (first && here == "wash")) {
+            return;
+        }
         self.region.prison.phase = Phase::Held;
         self.fact("prison_cell", json!({"first": first}));
         if first {
-            self.prison_say("rules");
+            let again = self.region.prison.tries > 0;
+            self.prison_say(if again { "rules_again" } else { "rules" });
+        } else if self.region.prison.caught == 1 {
+            // What is different now is told once, by the one who made it so.
+            self.prison_say("back");
         }
         self.story_done("law_cell");
     }
@@ -692,10 +761,7 @@ impl World {
         }
         let cfg = self.region.prison.cfg.clone();
         let t = self.t;
-        let inside = matches!(
-            here,
-            "cell" | "corridor" | "mess" | "wash" | "gallery" | "far_lock" | "far"
-        );
+        let inside = inside(here);
         let s = &mut self.region.prison;
         if inside {
             s.left_s = (s.left_s - dt).max(0.0);
@@ -831,6 +897,9 @@ impl World {
             ];
         }
         if !slipped {
+            let s = &mut self.region.prison;
+            s.tries += 1;
+            s.known = true;
             self.story_done("law_out");
         }
         self.prison_say("out");
@@ -848,6 +917,8 @@ impl World {
             "prison_give" => self.a_prison_talk(a, true),
             "prison_note" => self.a_prison_note(a),
             "prison_kiosk" => self.a_prison_kiosk(a),
+            "prison_meal" => self.a_prison_meal(a),
+            "prison_under" => self.a_prison_under(a),
             "prison_things" => self.a_prison_things(a),
             "prison_suit" => self.a_prison_suit(a),
             "prison_hack" => self.a_prison_hack(a),
@@ -947,6 +1018,7 @@ impl World {
         let k = s.off;
         if k >= 1.0 {
             s.grate_open = true;
+            s.known = true;
             self.fact("grate_open", json!({}));
             self.story_done("law_grate");
         }
@@ -958,6 +1030,9 @@ impl World {
     fn a_prison_talk(&mut self, a: &Value, give: bool) -> Res<Value> {
         let cfg = self.region.prison.cfg.clone();
         let npc = a["npc"].as_str().ok_or("нет npc")?.to_string();
+        if npc.starts_with("guard_") {
+            return self.prison_guard_talk(a, give);
+        }
         let t = cfg.talk.iter().find(|t| t.npc == npc).ok_or("молчит")?;
         let place = if npc.starts_with("stash") {
             &cfg.stash.place
@@ -983,6 +1058,7 @@ impl World {
                 return Err("ему нужна вода или кусок руды".into());
             }
             self.region.prison.hinted = true;
+            self.region.prison.known = true;
             self.message(&who, &t.give, "prison");
             return Ok(json!({"who": who, "text": t.give, "hint": true}));
         }
@@ -1141,7 +1217,7 @@ impl World {
             "card": card, "hinted": s.hinted, "note": s.note, "things_back": s.things_back,
             "chase": self.chase_json(), "hack": self.hack_json(), "records": records, "erased": s.erased,
             "robe": self.prison_holds() || (s.on && p.air_max_s <= s.cfg.air_s + 1.0),
-            "last": s.last,
+            "last": s.last, "next": self.next_json(), "tries": s.tries, "peek": self.peek_json(), "day": self.day_json(),
         })
     }
 
@@ -1152,6 +1228,7 @@ impl World {
             return None;
         }
         self.fleet_player_out();
+        self.prison_forget();
         self.prison_calm();
         for i in 0..self.region.fleet.cars.len() {
             if self.region.fleet.cars[i].owner == "prison" {
@@ -1163,6 +1240,7 @@ impl World {
             self.thing_take_all_from("prison", l);
         }
         self.region.prison.erased = 0;
+        self.prison_homes();
         if let Some(i) = self.region.story.index("prison") {
             self.region.story.runs[i].status = "open".into();
         }
@@ -1189,16 +1267,22 @@ impl World {
         let p = &mut self.region.person;
         p.water = p.water.max(60.0);
         p.air_s = p.air_max_s;
-        if matches!(stage, "tunnel" | "office" | "yard" | "chase" | "stash") {
+        if matches!(
+            stage,
+            "tunnel" | "office" | "yard" | "caught" | "day" | "chase" | "stash"
+        ) {
             p.air_s = 240.0;
             let s = &mut self.region.prison;
             s.here = "tunnel".into();
             s.hinted = true;
+            s.known = true;
             s.screws = vec![1.0; s.cfg.grate.screws];
             s.off = 1.0;
             s.grate_open = true;
-            s.lever = 1.0;
-            s.lock_open = true;
+            if stage == "tunnel" {
+                s.lever = 1.0;
+                s.lock_open = true;
+            }
             self.story_done("law_grate");
         }
         if matches!(stage, "yard" | "chase") {
@@ -1211,6 +1295,7 @@ impl World {
         match stage {
             "grate" => {
                 self.region.prison.hinted = true;
+                self.region.prison.known = true;
                 Ok(json!({"place": "prison", "spot": "prison_grate"}))
             }
             "chase" => {
@@ -1225,6 +1310,25 @@ impl World {
                 self.region.prison.alarm = Some((self.t, "пропал вездеход".into()));
                 self.region.prison.within = true;
                 Ok(json!({"car": "v_rover3", "seat": 0, "idx": i}))
+            }
+            // As if the first try had ended in the yard: in the cell again.
+            "caught" => {
+                self.prison_find_card();
+                self.prison_taken();
+                let s = &mut self.region.prison;
+                s.here = "cell".into();
+                s.left_s = s.cfg.cap_s;
+                Ok(json!({"place": "prison", "bed": "prison_bed_1"}))
+            }
+            // The same, a few seconds before the meal, in the mess.
+            "day" => {
+                self.prison_find_card();
+                self.prison_taken();
+                self.prison_day_at(8.0);
+                let s = &mut self.region.prison;
+                s.here = "mess".into();
+                s.left_s = 600.0;
+                Ok(json!({"place": "prison", "spot": "prison_desk"}))
             }
             "stash" => {
                 self.prison_out();

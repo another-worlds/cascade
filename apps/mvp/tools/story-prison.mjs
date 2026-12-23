@@ -16,12 +16,15 @@
 //   led     from the gate after the guard to the cell; caught in the yard and
 //           led back on foot
 //   parts   every part of the escape from its own start of the debugger
+//   again   the second way out after a capture: four screws, the guard who
+//           looks into the showers, the old lock that stands open, then the
+//           rest of the way to a clean register
 //
 // `--from=story` begins the ways `escape` and `serve` at the card «Тишина» of
 // the start screen: the theft, the patrol, the ride and the intake are the
 // law's half (law-way.mjs), all in one world.
 //
-// Usage: node apps/mvp/tools/story-prison.mjs BUILD_DIR OUT_DIR [--way=escape|serve|led|parts] [--shots=0] [--from=JUMP] [--node]
+// Usage: node apps/mvp/tools/story-prison.mjs BUILD_DIR OUT_DIR [--way=escape|again|serve|led|parts] [--shots=0] [--from=JUMP] [--node]
 //   --node   without a browser and pictures (tools/node-page.mjs), faster than the clock
 // Writes OUT_DIR/*.png (1920 × 1080) and OUT_DIR/story-prison.json.
 import {createServer} from 'node:http';
@@ -32,6 +35,7 @@ import {launchBrowser} from './browser.mjs';
 import {openNodePage} from './node-page.mjs';
 import {storyToCell} from './law-way.mjs';
 import {installLabour} from './labour-kit.mjs';
+import {installPrison} from './prison-kit.mjs';
 
 const args = process.argv.slice(2);
 const [build, out] = args.filter((a) => !a.startsWith('--'));
@@ -66,89 +70,9 @@ async function shot(name) {
   await page.screenshot({path: join(out, `${way}-${String(++shots).padStart(2, '0')}-${name}.png`)});
 }
 
-/* eslint-disable no-undef */
-/** In the page: the body, the eyes, the keys. */
-function install() {
-  const M = window.__mvp, G = M.game, g = G.g, R = M.region;
-  const stop = (m) => { throw new Error(m); };
-  const S = () => R.st.prison ?? {}, F = () => g.frame, place = (id) => g.frames[id];
-  /** The world goes on for `s` seconds; the places move too (doors), though nothing is drawn. */
-  const go = (s) => { for (let t = s; t > 1e-6; t -= 0.1) { M.advance(Math.min(0.1, t)); const c = G.camera(); M.view.place(c.eye, c.q, G.ship, g.t); } };
-  const B = window.__bot = {
-    M, G, g, R, S, stop, go,
-    where: () => ({frame: g.frame.id, pos: g.body.pos.map((v) => +v.toFixed(2)), section: S().section, phase: S().phase, visor: M.visorLines?.()}),
-    key: (code, hold = 0.1) => { M.input({[code]: true}); go(hold); M.input({[code]: false}); go(0.08); },
-    /** The eyes on a point of a place. */
-    look: (p, frame = g.frame.id) => { const s = place(frame).toSys(p); B.eyes(s); return s; },
-    eyes: (s) => { M.lookAt(s); go(0.05); M.lookAt(s); go(0.05); },
-    walk: (pts, o = {}) => {
-      M.autopilot.walk(pts, {tol: 0.16, ...o});
-      const t0 = g.t;
-      while (!M.autopilot.done && g.t - t0 < (o.max ?? 120)) { go(0.05); if (o.stop?.()) { M.autopilot.stop(); return +(g.t - t0).toFixed(1); } }
-      const why = M.autopilot.status()?.failed;
-      if (why || !M.autopilot.done) stop(`walk to ${JSON.stringify(pts.at(-1))}: ${why ?? 'too long'}`);
-      return +(g.t - t0).toFixed(1);
-    },
-    until: (f, max = 60, what = 'wait') => { const t0 = g.t; while (!f()) { if (g.t - t0 > max) stop(`${what}: not in ${max} s`); go(0.05); } return +(g.t - t0).toFixed(2); },
-    /** Hold a key until a condition holds. */
-    holdE: (f, max = 30, what = 'hold') => { M.input({KeyE: true}); const t0 = g.t; try { while (!f()) { if (g.t - t0 > max) stop(`${what}: not in ${max} s, the visor says ${JSON.stringify(R.prompt?.())}`); go(0.05); } } finally { M.input({KeyE: false}); } go(0.1); return +(g.t - t0).toFixed(2); },
-    /** Take the thing of a kind that lies nearest: the eyes on it, E. */
-    take: (kind) => {
-      const e = G.eyeWorld(), d = (a) => Math.hypot(a[0] - e[0], a[1] - e[1], a[2] - e[2]);
-      const t = (R.st.person.world ?? []).filter((x) => x.kind === kind).sort((a, b) => d(a.pos) - d(b.pos))[0];
-      if (!t) stop(`no ${kind} lies here`);
-      B.eyes(t.pos);
-      B.key('KeyE', 0.1); go(1.0);
-      let by = 'hand';
-      // Where the hands do not take things yet (region/hands.mjs), the core does it at the same reach.
-      if (!B.has(kind)) { by = 'core'; const r = R.act('thing_take', {thing: t.id}, t.pos, 2.5, {quiet: true}); if (!r.ok) stop(`${kind}: ${r.reason}`); go(0.3); }
-      if (!B.has(kind)) stop(`${kind} not taken at ${d(t.pos).toFixed(2)} m, the visor says ${JSON.stringify(R.prompt?.())}`);
-      return {name: t.name, d: +d(t.pos).toFixed(2), by};
-    },
-    all: () => { const p = R.st.person; return [p.hand, p.hands, p.sling, p.hip, ...(p.belt ?? []), ...(p.back?.items ?? []), ...(p.pack?.items ?? (Array.isArray(p.pack) ? p.pack : []))].filter((x) => x?.kind); },
-    has: (kind) => B.all().some((x) => x.kind === kind),
-    /** Press a button of a terminal by its words: the eyes on it, E. */
-    button: (id, text) => {
-      const list = R.screens.buttons(id), i = list?.findIndex((x) => x.includes(text)) ?? -1;
-      if (i < 0) stop(`no button «${text}» on ${id}: ${list?.join(' | ')}`);
-      const t = R.screens.byId[id], hot = t.panel.hots[i], p = R.screens.pointOf(id, hot.id) ?? R.screens.pointOf(id, list[i]);
-      if (!p) stop(`no point of «${text}»`);
-      B.eyes(p);
-      B.key('KeyE');
-      return list[i];
-    },
-    /** Go after the guard who leads, in his own steps. */
-    follow: (f, max = 260, what = 'the guard') => {
-      const t0 = g.t, trail = [], q = () => S().guards.find((x) => x.id === S().guide), gaps = [];
-      let i = 0, on = false;
-      while (!f()) {
-        if (g.t - t0 > max) stop(`${what}: not in ${max} s`);
-        const a = q(), b = g.body.pos;
-        if (a) {
-          const l = trail.at(-1), gap = Math.hypot(a.pos[0] - b[0], a.pos[2] - b[2]);
-          gaps.push(gap);
-          // Beside him: from here on it is his new steps that count.
-          if (gap < 3.4) { trail.length = i = 0; if (on) { M.autopilot.stop(); on = false; } }
-          if (!l || Math.hypot(a.pos[0] - l[0], a.pos[2] - l[1]) > 0.6) trail.push([a.pos[0], a.pos[2]]);
-          if (gap > 3.6 && i < trail.length && (!on || M.autopilot.done)) { M.autopilot.walk([trail[i++]], {tol: 0.35}); on = true; }
-        }
-        go(0.1);
-      }
-      M.autopilot.stop();
-      return {t: +(g.t - t0).toFixed(1), farthest: +Math.max(0, ...gaps.slice(20)).toFixed(1)};
-    },
-    /** Out of the cell when the body is in it, else on along the corridor. */
-    corridor: () => { const [x, , z] = g.body.pos; if (z < -39.6) B.walk([[-33.3, -41.4], [-33.3, -38.1]]); else if (Math.abs(z + 38.1) > 0.4) B.walk([[x, -38.1]]); },
-    reach: () => R.log.filter((l) => l.ok && l.d != null && l.d > l.reach + 0.12),
-    act: (kind) => R.log.filter((l) => l.kind === kind && l.ok).length,
-    facts: () => R.facts?.map?.((f) => f.kind) ?? [],
-  };
-}
-/* eslint-enable no-undef */
-
 async function open(jump) {
   // Without a browser one page serves every start: the debugger begins a new world.
-  if (opt.node) { if (!page || !jump) { await page?.close(); page = await openNodePage(build); report.page = page.errors; await page.evaluate(install); } return jump && start(jump); }
+  if (opt.node) { if (!page || !jump) { await page?.close(); page = await openNodePage(build); report.page = page.errors; await page.evaluate(installPrison); } return jump && start(jump); }
   await page?.close();
   page = await browser.newPage({viewport: {width: 1920, height: 1080}});
   await page.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; });
@@ -156,7 +80,7 @@ async function open(jump) {
   page.on('pageerror', (e) => report.page.push(e.stack ?? e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1`);
   await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 120_000});
-  await page.evaluate(install);
+  await page.evaluate(installPrison);
   if (jump) await start(jump);
 }
 /** To the cell: from the debugger's start or, with --from=story, all the way from the start screen. */
@@ -174,9 +98,9 @@ const L = -8, O = -13;
 
 const ORDER = ['cell', 'grate', 'tunnel', 'office', 'yard', 'stash'];
 /** The escape from one of its starts to the end; `one`: only to the next start. */
-async function escape(from = opt.from ?? 'cell', one = false) {
+async function escape(from = opt.from ?? 'cell', one = false, again = false) {
   const k = Math.max(0, ORDER.indexOf(from)), on = (i) => (one ? i === k : i >= k);
-  if (k || one) await open(`prison-${from}`); else await toTheCell();
+  if (again) await open('prison-caught'); else if (k || one) await open(`prison-${from}`); else await toTheCell();
   const t0 = await page.evaluate(() => __mvp.game.g.t);
   if (on(0)) {
     await shot('cell');
@@ -210,7 +134,12 @@ async function escape(from = opt.from ?? 'cell', one = false) {
     await shot('hint');
     await step('to the grate', (B) => { B.walk([[-40.6, -39.6], [-44.5, -39.1]]); B.look([-46, -7.3, -39.2]); return {pump: B.S().pump}; });
   }
-  if (on(1)) {
+  if (again) {
+    await step('to the grate again', (B) => { const said = B.told(); B.corridor(); B.walk([[-33.3, -38.1], [-39, -38.1], [-41, -37]]); B.until(() => B.S().pump.loud && B.S().pump.left_s > 8, 60, 'the pump'); B.walk([[-42, -38.6], [-44.5, -39.1]]); B.look([-46, -7.3, -39.2]); return {...said, prompt: B.R.prompt?.()}; });
+    await shot('four-screws');
+    await step('four screws and the grate', (B) => B.grate());
+    await step('the crawl', (B) => B.crawl());
+  } else if (on(1)) {
     await step('the pump roars', (B) => { B.look([-46, -7.3, -39.2]); return {waited: B.until(() => B.S().pump.loud, 40, 'the pump')}; });
     await shot('grate');
     await step('three screws and the grate', (B) => ({held_s: B.holdE(() => B.S().grate.open, 80, 'the grate'), alarm: B.S().alarm}));
@@ -222,6 +151,8 @@ async function escape(from = opt.from ?? 'cell', one = false) {
     await shot('crawl');
     await step('the well', (B) => { B.walk([[-60.4, -39.1], [-62.5, -39.1]]); B.until(() => B.g.body.grounded && B.g.body.pos[1] < -12.5, 12, 'the bottom'); if (B.g.crouch) B.key('KeyC'); B.go(0.4); return B.where(); });
     await shot('well');
+  }
+  if (on(1)) {
     await step('the old lock', (B) => {
       B.walk([[-62.5, -38.2], [-62.5, -35.6]]);
       B.look([-61, -11.75, -35.6]);
@@ -416,7 +347,7 @@ for (way of WAYS) {
       const bad = [];
       for (const from of opt.from ? opt.from.split(',') : ORDER) try { console.log(`  · ${from}`); await escape(from, true); } catch (e) { bad.push(`${from}: ${String(e.message ?? e).split('\n')[0]}`); }
       if (bad.length) throw new Error(bad.join('\n'));
-    } else await (way === 'serve' ? serve() : way === 'led' ? led() : escape());
+    } else await (way === 'serve' ? serve() : way === 'led' ? led() : way === 'again' ? escape('grate', false, true) : escape());
     const far = await page.evaluate(() => window.__bot.reach());
     check('every accepted act was within reach (BODY-2)', !far.length, far);
     const sum = await page.evaluate(() => JSON.parse(__mvp.core.state()).money_sum);

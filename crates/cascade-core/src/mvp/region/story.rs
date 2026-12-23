@@ -145,10 +145,65 @@ impl World {
         Ok(())
     }
 
+    /// The world took back what the later steps of a story stand on (a
+    /// capture): the story is at `step` again and forgets these reports.
+    pub(crate) fn story_back(&mut self, id: &str, step: &str, forget: &[&str]) {
+        let Some(i) = self.region.story.index(id) else {
+            return;
+        };
+        let steps = &self.region.story.defs[i].steps;
+        let Some(k) = steps.iter().position(|s| s.id == step) else {
+            return;
+        };
+        let later: Vec<String> = steps[k..]
+            .iter()
+            .map(|s| format!("fact:{}", s.id))
+            .collect();
+        let r = &mut self.region.story.runs[i];
+        if r.status != "active" {
+            return;
+        }
+        r.keys
+            .retain(|x| !forget.contains(&x.as_str()) && !later.contains(x));
+        if r.step > k {
+            r.step = k;
+            self.fact("story_back", json!({"story": id, "step": step}));
+        }
+    }
+
+    /// A story that began by itself has nothing to go on with (the fine is paid
+    /// before the patrol came): it waits for its beginning again.
+    pub(crate) fn story_off(&mut self, id: &str) {
+        let Some(i) = self.region.story.index(id) else {
+            return;
+        };
+        let s = &mut self.region.story;
+        if s.runs[i].status != "active" {
+            return;
+        }
+        s.runs[i] = Run {
+            status: "open".into(),
+            ..Run::default()
+        };
+        if s.active == Some(i) {
+            s.active = s.runs.iter().position(|r| r.status == "active");
+        }
+        self.fact("story", json!({"story": id, "status": "open"}));
+    }
+
     /// Is this story running?
     pub(crate) fn story_active(&self, id: &str) -> bool {
         let s = &self.region.story;
         s.index(id).is_some_and(|i| s.runs[i].status == "active")
+    }
+
+    /// Does a running story stand at this step?
+    pub(crate) fn story_step_is(&self, id: &str, step: &str) -> bool {
+        let s = &self.region.story;
+        s.index(id).is_some_and(|i| {
+            let r = &s.runs[i];
+            r.status == "active" && s.defs[i].steps.get(r.step).is_some_and(|x| x.id == step)
+        })
     }
 
     fn story_say(&mut self, i: usize, step: usize) {
@@ -433,7 +488,15 @@ impl World {
                         let mut v = json!({"id": st.id, "text": st.text, "now": now,
                             "done": r.status == "done" || (r.status == "active" && k < r.step),
                             "target": st.target});
-                        if now {
+                        // In the prison the step is what is true this moment.
+                        let own = (now && d.id == "prison")
+                            .then(|| self.prison_next())
+                            .flatten();
+                        if let Some(n) = own {
+                            v["at"] = json!(n.at.or_else(|| self.story_target(&n.target)));
+                            v["text"] = json!(n.text);
+                            v["target"] = n.target;
+                        } else if now {
                             v["at"] = json!(self.story_target(&st.target));
                         }
                         v

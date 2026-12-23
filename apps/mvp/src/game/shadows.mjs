@@ -125,7 +125,7 @@ export function createShadows({renderer, scene, sun, SUN}) {
   const Y = [Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0]];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-  let on = true, farHalf = 0, at = null, atT = -1e9;
+  let on = true, farHalf = 0, at = null, atT = -1e9, last = null;
   const M0 = new THREE.Matrix4(), T = new THREE.Matrix4();
   let redraw = false;
 
@@ -143,6 +143,7 @@ export function createShadows({renderer, scene, sun, SUN}) {
   /** Each frame before the draw: `cam` the eyes (system frame, f64), `height` above the ground, m. */
   function update(cam, height, t) {
     if (!on) return;
+    last = [cam.slice(), height, t];
     aim(near, cam, NEAR_HALF, NEAR_SIZE);
     // The far box in steps, so the map keeps its texels while the eyes climb slowly.
     const want = height < 200 ? 600 : height < 1200 ? 1500 : height < 20_000 ? 4000 : 600;
@@ -171,6 +172,8 @@ export function createShadows({renderer, scene, sun, SUN}) {
       sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
     }
   }
+  /** Draw both maps anew in this frame: they were left alone for a while (region/seen.mjs). */
+  function renew() { if (!last) return; at = null; update(...last); }
   /** After the draw: the maps exist now, and a redrawn far map has its matrix. */
   function after() {
     if (!on) return;
@@ -202,5 +205,5 @@ export function createShadows({renderer, scene, sun, SUN}) {
     if (!on) { shadowUniforms.uShOn.value = 0; shadowUniforms.uShNear.value = shadowUniforms.uShFar.value = NO_MAP; }
     scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
   }
-  return {near, update, after, apply, set, get on() { return on; }};
+  return {near, update, renew, after, apply, set, get on() { return on; }};
 }

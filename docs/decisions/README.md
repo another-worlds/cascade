@@ -78,5 +78,6 @@ stay as a record.
 | [0069](0069-containers-with-character.md) | Containers with character: one size, seven ways to handle it | proposed, 2026-12-23 |
 | [0070](0070-the-air-and-the-picture.md) | The air has light in it, and the picture is made last | proposed, 2026-12-23 |
 | [0071](0071-everyday-things-and-a-found-edge.md) | Everyday things live in the core, and an edge to lean on is found, not placed | proposed, 2026-12-23 |
+| [0073](0073-rooms-that-no-opening-shows.md) | Rooms that no opening shows are not drawn | proposed, 2026-12-23 |
 | [0074](0074-weapons-of-the-hands.md) | Weapons of the hands: a class is what the hands do, a shop is a real rack, a price forgets | proposed, 2026-12-23 |
 | [0075](0075-the-start-at-once-and-panels-that-paint-what-changed.md) | The start screen is there at once, and a panel paints only what changed | proposed, 2026-12-23 |

@@ -623,7 +623,11 @@ fn a_name_has_its_price_in_the_shops_the_market_and_the_garage() {
         .unwrap();
     let rent = json!({"kind": "vehicle_rent", "car": car.id, "actor_pos": desk});
     let r = act(&mut w, rent.clone());
-    assert_eq!(r["reason"], "вы под подозрением: машину не дадут", "{r}");
+    // The refusal names the way back (amends.rs).
+    assert_eq!(
+        r["reason"], "не дадут: доверие −60. Отработать — на доске",
+        "{r}"
+    );
     // A good name takes the trader's part away, but there is no free money.
     w.law_rep("kupol", 2_000, "дела");
     run(&mut w, 0.3);
@@ -738,6 +742,21 @@ fn a_bullet_in_a_soldier_is_a_wound_of_the_second_level() {
     assert_eq!(seen, Some(("wound", "garrison", 2)), "{r:?}");
     assert_eq!(w.law_rep_of("garrison"), -100);
     assert!(w.region.squads.groups[k].hostile, "they fire back");
+}
+
+#[test]
+fn a_long_ride_counts_as_served() {
+    let mut w = World::new(205);
+    w.region.law.sentence_s = 480;
+    let mut road = |state: &str, t: f64| {
+        w.region.law.patrol.state = state.into();
+        w.region.law.patrol.t = t;
+        w.law_road()
+    };
+    assert_eq!(road("ride", 110.0), 0, "a common way changes nothing");
+    assert_eq!(road("ride", 200.5), 80);
+    assert_eq!(road("ride", 900.0), 240, "half of the term is served there");
+    assert_eq!(road("chase", 900.0), 0);
 }
 
 #[test]

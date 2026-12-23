@@ -16,6 +16,7 @@ import {createLightPool} from './lights.mjs';
 import {createPrepare, cardDone} from './prepare.mjs';
 import {lampLoop} from './lamp-loop.mjs';
 import {placeSeen} from './walk.mjs';
+import {createSeen} from '../region/seen.mjs';
 import {shipContact} from './contact.mjs';
 import {patchAir, markAdditive, airUniform, sunThroughHaze, NEAR} from './haze.mjs';
 import {createAir} from './air.mjs';
@@ -127,6 +128,9 @@ export async function createView(world, places, opts = {}) {
   scene.add(ship.group);
   const contact = shipContact(ship);
 
+  // What no opening shows to the eyes is left out of the picture (region/seen.mjs).
+  const seen = createSeen({renderer, scene, camera, built, ship: ship.group, sun, shadows});
+
   // ---- quantum marker on the canopy glass and speed streaks
   const marker = makeMarker();
   ship.group.add(marker.group);
@@ -235,6 +239,8 @@ export async function createView(world, places, opts = {}) {
   }
 
   function updateSky(cameraWorld, terrainBudget) {
+    // Under the ground, behind shut doors, nobody sees it; the first picture outside calls it again.
+    if (seen.info.dark && !terrainBudget) return;
     atmo.update(cameraWorld, camera);
     const o = terrainBudget ? {budget: terrainBudget, budgetMs: 1e9} : {};
     planet.update(cameraWorld, camera, o);
@@ -290,12 +296,16 @@ export async function createView(world, places, opts = {}) {
 
   function render() {
     renderer.info.reset();
+    seen.before();
+    if (seen.info.back) updateSky(lastCam);
     placeSeen(scene);
+    seen.crop();
     air.render(scene, {after: shadows.after});
+    seen.after();
   }
   return {
     renderer, camera, scene, atmo, planet, moon, clouds, stars, belt, built, ship, marker, streaks, sun,
-    place, updateSky, render, warm, lamps, prepare, air,
+    place, updateSky, render, warm, lamps, prepare, air, seen,
     setFov(f) { camera.fov = f; camera.updateProjectionMatrix(); },
     setLite(v) { if (!!v !== lite) shadows.set(!v); lite = !!v; clouds.group.visible = !lite; resize(); },
     shadows,

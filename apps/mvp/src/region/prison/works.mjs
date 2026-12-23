@@ -1,5 +1,5 @@
 // What the hands work on the way out of «Тишина», and what moves there: the
-// grate with its three screws, the pump and its clock on the wall, the lever
+// grate with its screws, the pump and its clock on the wall, the lever
 // of the old airlock, the convicts' air machine, the old fugitive's slate,
 // the searchlight on the tower, the red lamps of the alarm, the suit in the
 // stash. Everything shown here is read from region_state().prison.
@@ -13,7 +13,7 @@ const L = -8, O = -13;
 
 export function createWorks(R) {
   const {g, view} = R, D = R.data.prison, B = view.built.prison.look, T = B.T;
-  const root = new THREE.Group(); root.name = 'prison-works'; root.userData.keep = true;
+  const root = new THREE.Group(); root.name = 'prison-works'; root.userData.keep = true; root.userData.rooms = 'still';
   view.built.prison.group.add(root);
   const spot = (id) => g.places.prison.spots.find((s) => s.id === id);
 
@@ -48,8 +48,8 @@ export function createWorks(R) {
       for (let i = 0; i < 7; i++) { const z = -0.32 + i * 0.1067; k.cyl([0.004, 0.06, z], [0.004, 1.24, z], 0.011, 0.011, 8); }
     }, leaf);
     void p;
-    // The screws: their heads come out as they turn.
-    W.screws = [[1.245, -0.405], [1.245, 0.405], [0.055, 0.405]].map(([y, z], i) => {
+    // The screws: their heads come out as they turn. The fourth is put in once somebody has tried the grate.
+    W.screws = [[1.245, -0.405], [1.245, 0.405], [0.055, 0.405], [0.055, -0.405]].map(([y, z], i) => {
       const s = piece(`screw_${i}`, [0.035, y, z], (q, yy, zz, a, b, c, out) => wash(x + q, L + yy, zm + zz, a, b, c, out), (k) => {
         k.set({c: 0xcfd6db, r: 0.28, m: 0.8}).cyl([-0.05, 0, 0], [0, 0, 0], 0.011, 0.011, 10); k.cyl([0, 0, 0], [0.016, 0, 0], 0.03, 0.027, 14);
         k.set({c: 0x1a1d21, r: 0.7}).box([0.0162, -0.005, -0.022], [0.0172, 0.005, 0.022], {faces: 'NSEWTB'}); k.box([0.0162, -0.022, -0.005], [0.0172, 0.022, 0.005], {faces: 'NSEWTB'});
@@ -135,7 +135,7 @@ export function createWorks(R) {
     const beam = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 40, 1, true).translate(0, -0.5, 0).rotateX(Math.PI / 2), beamMaterial(1, 0xf2f6ff, 0.1));
     beam.position.set(...at); beam.renderOrder = 3; beam.userData.noCast = true; beam.userData.keep = true; root.add(beam);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(r * 1.12, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: {uC: {value: new THREE.Color(0.17, 0.17, 0.16)}},
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: {uC: {value: new THREE.Color(0.17, 0.17, 0.16)}},
       vertexShader: `varying vec2 vP;
 #include <common>
 #include <logdepthbuf_pars_vertex>
@@ -149,6 +149,7 @@ void main() {
 #include <logdepthbuf_fragment>
   float d = length(vP) / ${r.toFixed(2)}, a = (1.0 - smoothstep(0.80, 1.06, d)) * (0.8 + 0.2 * smoothstep(0.5, 0.86, d));
   gl_FragColor = vec4(uC * a, a);
+#include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`,
     }));
@@ -222,9 +223,9 @@ void main() {
     W.pumpLamp.material.color.setRGB(0.18 + 1.4 * on, 0.09 + 0.7 * on, 0.02 + 0.12 * on);
     W.pumpLight.intensity = on * 5;
     // The grate and its screws.
-    S.screws?.forEach((k, i) => {
-      const o = W.screws[i];
-      if (!o) return;
+    W.screws.forEach((o, i) => {
+      const k = S.screws?.[i];
+      if (k === undefined) { o.visible = false; return; }
       o.v = (o.v ?? k) + (k - (o.v ?? k)) * slow;
       o.position.x = 0.035 + 0.05 * Math.min(1, o.v); o.rotation.x = o.v * 5 * TAU; o.visible = o.v < 0.985;
     });

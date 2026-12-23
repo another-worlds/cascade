@@ -46,8 +46,10 @@ export function addScreens(R, P) {
       ui.text('Работа', x, 166, 40, COL.dim, {weight: 700});
       const rows = [['Кусок руды в бункер', `−${mmss(D.merit.near_s)}`, 'забой, за столовой'], ['Кусок дальней жилы', `−${mmss(D.merit.far_s)}`, 'за шлюзом, без воздуха'], [s.mend?.runs ? `Воздушная машина работает ${mmss(s.mend.left_s)}` : 'Завести воздушную машину', `−${mmss(D.mend.merit_s)}`, 'конец забоя']];
       rows.forEach(([a, b, c], i) => { const y = 192 + i * 108; ui.rect(x, y, 392, 98, COL.panel, 8); ui.text(a, x + 18, y + 42, 30, COL.text, {max: 262}); ui.text(b, x + 376, y + 42, 34, COL.green, {align: 'right', weight: 700}); ui.text(c, x + 18, y + 80, 26, COL.dim, {weight: 500, max: 356}); });
-      ui.text(`Мест в забое ${R.g.places.prison.spots.filter((q) => q.kind === 'face' && !q.rich).length}`, x, 560, 30, COL.faint, {weight: 500});
-      if (s.caught) ui.text(`Поимок ${s.caught}`, x, 600, 30, COL.red, {weight: 600});
+      // The day by the clock: the meal, the count.
+      const d = s.day, row = (y, what, on, wait, more) => { ui.text(what, x, y, 30, on ? COL.text : COL.dim, {weight: 600}); ui.text(on ? `ещё ${mmss(d.left_s)}` : `через ${mmss(wait)}`, x + 392, y, 30, on ? COL.green : COL.faint, {align: 'right', weight: 600}); if (more) ui.text(more, x + 190, y, 30, COL.green, {align: 'center', weight: 700}); };
+      if (d) { row(556, 'Обед', d.now === 'meal', d.meal_s); row(598, 'Поверка', d.now === 'count', d.count_s, `−${mmss(D.day.count.merit_s)}`); }
+      if (s.caught) ui.text(`Поимок ${s.caught}`, 240, 690, 30, COL.red, {align: 'center', weight: 600});
       ui.wrap(s.phase === 'served' ? 'Вещи выдают в приёмной. Двери открыты до ворот.' : 'Бур стоит у входа в забой. Срок идёт только в зоне.', x, 648, 392, 30, COL.dim);
       stall(ui, 910, 130, 330, held);
     },
