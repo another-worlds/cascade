@@ -88,6 +88,8 @@ stays free for the next ones.
 | [0084](0084-everyday-things-and-a-found-edge.md) | Everyday things live in the core, and an edge to lean on is found, not placed | proposed, 2026-12-23 |
 | [0085](0085-drivers-have-manners.md) | Drivers have manners, and a truck of others is a guest at the docks | proposed, 2026-12-23 |
 | [0086](0086-an-estimate-between-the-ports.md) | Between the ports the trade is an estimate, and every number of it leaves a trace that a player meets | proposed, 2026-12-23 |
+| [0088](0088-a-chamber-between-the-air-and-the-vacuum.md) | A chamber stands between the air and the vacuum, and it works by itself; curtains of air in the gates | proposed, 2026-12-24 |
 | [0089](0089-a-store-of-ones-own-at-every-large-place.md) | A store of one's own at every large place: a hatch, a belt to the vault, and a post that really travels | proposed, 2026-12-24 |
 | [0090](0090-nothing-is-part-of-the-player.md) | Nothing is part of the player: the carbine and the multitool are things, and a length decides where a thing goes | built, the scheme agreed with Alex, 2026-12-24 |
 | [0095](0095-nobody-is-immortal.md) | Nobody is immortal: everyone in a place has health, belongings and somebody who comes after them | built, the numbers not seen by Alex, 2026-12-24 |
+| [0096](0096-the-mine-lies-in-a-crater.md) | The mining outpost lies on the floor of a small crater: a place may have a wall of ground round it | built, not seen by Alex, 2026-12-24 |

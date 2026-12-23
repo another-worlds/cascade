@@ -15,8 +15,8 @@ import {installStory} from './story-kit.mjs';
 
 /** Metres of the outpost, [name, x, z]: the desk of the first bay, the scales, a vein, the drills, the corner of the works, the yard's gate, the pad. */
 export const WALK = [
-  ['the desk of the loader', 63.3, 64.6], ['the scales', 84.8, 51], ['a vein', 82.6, 64], ['the drills', 82.1, 72.25],
-  ['the cars by the road', 69.4, 30.4], ['the corner of the works', 43, 37.6], ['the gate of the yard', 1.1, 43], ['the pad', 0, 58],
+  ['the desk of the loader', 57.3, 64.6], ['the scales', 78.8, 51], ['a vein', 76.6, 64], ['the drills', 76.1, 72.25],
+  ['the cars by the road', 63.4, 30.4], ['the corner of the works', 41, 37.6], ['the gate of the yard', 1.1, 43], ['the pad', 0, 58],
 ];
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -63,7 +63,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     }
     if (opt.short) return;
     // Back to the truck: its door is on the side of the desk.
-    for (const at of [[43, 37.6], [69.4, 30.4], [63.6, 58]]) await ev((q) => { __bot.goTo(q, {near: 0.6, margin: 24}); }, at);
+    for (const at of [[41, 37.6], [63.4, 30.4], [57.6, 58]]) await ev((q) => { __bot.goTo(q, {near: 0.6, margin: 24}); }, at);
     await ev(() => { __bot.enter('v_truck1'); });
     const away = await drive({place: 'smelter', spot: 'dock_1'}, {place: 'outpost', spot: 'dock_1'});
     log('out of the first bay to the smelter', away);

@@ -20,6 +20,18 @@ export function createGround(R) {
     const P = places[id];
     near.push({id, frame: f, r: P.radius || (P.flatten ? P.flatten.radius * 0.96 : 200)});
   }
+  // The loose stones round a place were laid at the level of its floor: outside
+  // its flat ground (the wall of the outpost's crater) they lie on the relief.
+  for (const n of near) {
+    const flat = places[n.id].flatten?.radius, list = [];
+    if (flat) view.built[n.id]?.group.traverse((o) => { if (o.name === 'stones' && o.isInstancedMesh) list.push(o); });
+    for (const o of list) {
+      const M = o.instanceMatrix.array;
+      for (let i = 0; i < o.count * 16; i += 16) if (Math.hypot(M[i + 12], M[i + 14]) > flat) M[i + 13] += n.frame.ground(M[i + 12], M[i + 14]);
+      o.instanceMatrix.needsUpdate = true;
+      o.computeBoundingSphere();
+    }
+  }
   const dynamic = []; // functions (x0, z0, x1, z1, frame) → colliders: vehicles, things, rocks
   const onMoon = (p) => dist(p, MOON_C) < R_M + 6000;
 
