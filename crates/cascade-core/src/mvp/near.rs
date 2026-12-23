@@ -33,7 +33,8 @@
 use super::World;
 use super::atc::{SHUTTLE_HALF, SHUTTLE_SPEED, SHUTTLES};
 use super::flight::{
-    A_MAIN, A_SIDE, GEAR, GEAR_Y, HULL_HALF, HULL_SOLID_BOTTOM, Input, LAND_TILT_DEG, Mode, SINK_TOUCH, Ship,
+    A_MAIN, A_SIDE, GEAR, GEAR_Y, HULL_HALF, HULL_SOLID_BOTTOM, Input, LAND_TILT_DEG, Mode,
+    SINK_TOUCH, Ship,
 };
 use super::math::{V3, add, cross, dist, dot, len, mad, norm, scale, sub};
 use super::places::Frame;
@@ -271,13 +272,20 @@ impl Seen {
                     (p.t_out, p.k_out) = (z, k);
                 }
             }
-            if p.t_in.is_finite() { Ok(p) } else { Err(false) }
+            if p.t_in.is_finite() {
+                Ok(p)
+            } else {
+                Err(false)
+            }
         };
         let Some(worst) = self.worst.as_ref().filter(|_| turning) else {
             return slabs(&mut (0..15).filter(|k| self.now.sure[*k] > EDGES), None);
         };
         let t = slabs(&mut (0..3), None)?.t_in;
-        let i = TURNED.iter().position(|x| *x >= t).unwrap_or(TURNED.len() - 1);
+        let i = TURNED
+            .iter()
+            .position(|x| *x >= t)
+            .unwrap_or(TURNED.len() - 1);
         slabs(&mut (0..3), Some(&worst[i]))
     }
     /// The axes that separate boxes now, for contacts.

@@ -45,8 +45,8 @@
 //! origin at the hull centre, landing gear bottom at y = −3.5.
 use super::World;
 use super::beacons::nearest_body;
-use super::near::Hit;
 use super::math::{Quat, V3, add, cross, dist, dot, len, mad, norm, scale, sub};
+use super::near::Hit;
 use super::terrain::{ATMOSPHERE, MAX_HEIGHT, PLANET, bodies};
 use serde::Serialize;
 

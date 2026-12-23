@@ -47,7 +47,17 @@ fn pads(w: &World) -> Vec<(String, String)> {
 /// One pad of each kind: the other hangars of a place have the same walls
 /// (all of them, with every load, are flown by tools/route-near.mjs).
 fn kinds(w: &World) -> Vec<(String, String)> {
-    let twin = |p: &str| ["hangar_2", "hangar_3", "hangar_4", "belt_pad_2", "belt_pad_3"].iter().any(|x| p.contains(x));
+    let twin = |p: &str| {
+        [
+            "hangar_2",
+            "hangar_3",
+            "hangar_4",
+            "belt_pad_2",
+            "belt_pad_3",
+        ]
+        .iter()
+        .any(|x| p.contains(x))
+    };
     pads(w).into_iter().filter(|p| !twin(&p.1)).collect()
 }
 /// Six crates of a tonne in the hold.
@@ -88,7 +98,11 @@ fn full_thrust(place_like: &str, boost: bool, loaded: bool) {
             let at = format!("{place}/{pad} {} boost {boost} loaded {loaded}", NAMES[i]);
             assert!(w.put_on_pad(&place, &pad));
             // A little up first: on the pad only «up» moves the ship.
-            hold(&mut w, &stick([0.0, 1.0, 0.0], [0.0; 3], false, true, true), 0.6);
+            hold(
+                &mut w,
+                &stick([0.0, 1.0, 0.0], [0.0; 3], false, true, true),
+                0.6,
+            );
             hold(&mut w, &stick(side, [0.0; 3], boost, true, true), 5.0);
             assert!(unworn(&w), "{at}: hull {}", hull(&w));
             if w.near.free[i] < 6.0 {
@@ -105,7 +119,11 @@ fn full_thrust(place_like: &str, boost: bool, loaded: bool) {
             assert!(free > 0.25, "{at}: {free:.2} m left");
             // And back from there with the opposite key.
             let p0 = w.ship.pos;
-            hold(&mut w, &stick(scale(side, -1.0), [0.0; 3], false, true, true), 1.5);
+            hold(
+                &mut w,
+                &stick(scale(side, -1.0), [0.0; 3], false, true, true),
+                1.5,
+            );
             let went = dist(w.ship.pos, p0);
             assert!(
                 went > 1.5 || w.ship.mode == Mode::Landed,
@@ -138,7 +156,13 @@ fn full_thrust_from_the_pads_of_the_moon_strikes_nothing() {
 fn between(gap: f64) -> World {
     let mut w = World::new(1);
     let i = w.places.index("belt_station").unwrap();
-    let c = w.places.list[i].1.pads.iter().find(|p| p.id == "belt_pad_1").unwrap().center;
+    let c = w.places.list[i]
+        .1
+        .pads
+        .iter()
+        .find(|p| p.id == "belt_pad_1")
+        .unwrap()
+        .center;
     let mid = add(c, [0.0, 30.0, 200.0]);
     for up in [-1.0, 1.0] {
         let y = mid[1] + up * (gap * 0.5 + 1.0);
@@ -150,7 +174,11 @@ fn between(gap: f64) -> World {
         });
     }
     let f = w.places.list[i].1.frame.clone();
-    w.put_in_space(f.to_system(add(mid, [0.0, -0.15, 0.0])), scale(f.z, -1.0), f.y);
+    w.put_in_space(
+        f.to_system(add(mid, [0.0, -0.15, 0.0])),
+        scale(f.z, -1.0),
+        f.y,
+    );
     w
 }
 
@@ -163,14 +191,29 @@ fn a_wedged_ship_keeps_its_hull_and_gets_out() {
             let mut w = between(gap);
             for k in 0..30 {
                 let side = SIDES[2 + k % 2];
-                hold(&mut w, &stick(side, [0.0; 3], k % 3 == 0, coupled, false), 1.0);
-                hold(&mut w, &stick([0.0; 3], [0.0; 3], false, coupled, false), 1.0);
-                assert!(unworn(&w), "gap {gap}, coupled {coupled}, {k} s: hull {}", hull(&w));
+                hold(
+                    &mut w,
+                    &stick(side, [0.0; 3], k % 3 == 0, coupled, false),
+                    1.0,
+                );
+                hold(
+                    &mut w,
+                    &stick([0.0; 3], [0.0; 3], false, coupled, false),
+                    1.0,
+                );
+                assert!(
+                    unworn(&w),
+                    "gap {gap}, coupled {coupled}, {k} s: hull {}",
+                    hull(&w)
+                );
             }
             assert_eq!(w.near.wedged(), gap < 6.7, "gap {gap}: {:?}", w.near.touch);
             // Out: back, to the open side.
             let p0 = w.ship.pos;
-            println!("gap {gap}, coupled {coupled}: touch {}, free {:?}", w.near.touch, w.near.free);
+            println!(
+                "gap {gap}, coupled {coupled}: touch {}, free {:?}",
+                w.near.touch, w.near.free
+            );
             hold(&mut w, &stick(SIDES[4], [0.0; 3], false, true, false), 6.0);
             let out = dist(w.ship.pos, p0);
             assert!(out > 20.0, "gap {gap}, coupled {coupled}: {out:.1} m out");
@@ -186,7 +229,11 @@ fn a_wedged_ship_keeps_its_hull_and_gets_out() {
 fn decoupled_the_blow_wears_once() {
     let mut w = World::new(1);
     assert!(w.put_on_pad("belt_station", "belt_pad_1"));
-    hold(&mut w, &stick([0.0, 1.0, 0.0], [0.0; 3], false, true, true), 0.6);
+    hold(
+        &mut w,
+        &stick([0.0, 1.0, 0.0], [0.0; 3], false, true, true),
+        0.6,
+    );
     hold(&mut w, &HANDS_OFF, 1.0);
     let up = stick([0.0, 1.0, 0.0], [0.0; 3], false, false, false);
     let mut warned = 0.0_f64;
@@ -256,10 +303,15 @@ fn full_boost_at_a_wall_stops_before_it() {
     let p = &w0.places.list[i].1;
     // The largest box of the station: at its middle, from below.
     let size = |s: &Solid| (s.max[0] - s.min[0]) * (s.max[2] - s.min[2]);
-    let big = (p.solids.iter()).max_by(|a, b| size(a).total_cmp(&size(b))).unwrap();
+    let big = (p.solids.iter())
+        .max_by(|a, b| size(a).total_cmp(&size(b)))
+        .unwrap();
     let f = p.frame.clone();
     let mid = scale(add(big.min, big.max), 0.5);
-    for (from, up) in [([0.0, -1.0, 0.0], [0.0, 0.0, 1.0]), ([0.05, -1.0, 0.04], [0.0, 0.0, 1.0])] {
+    for (from, up) in [
+        ([0.0, -1.0, 0.0], [0.0, 0.0, 1.0]),
+        ([0.05, -1.0, 0.04], [0.0, 0.0, 1.0]),
+    ] {
         let mut w = World::new(1);
         let u = norm(from);
         let at = f.to_system(add([mid[0], big.min[1], mid[2]], scale(u, 2_500.0)));
@@ -271,7 +323,10 @@ fn full_boost_at_a_wall_stops_before_it() {
             top = top.max(len(w.ship.vel));
             worst = worst.min(w.near.gap);
         }
-        println!("top {top:.0} m/s, nearest {worst:.2} m, rest {:.3} m/s", len(w.ship.vel));
+        println!(
+            "top {top:.0} m/s, nearest {worst:.2} m, rest {:.3} m/s",
+            len(w.ship.vel)
+        );
         assert!(top > 180.0, "only {top:.0} m/s");
         assert!(unworn(&w), "hull {}", hull(&w));
         assert!(worst > 0.2, "{worst:.2} m");
@@ -286,10 +341,17 @@ fn full_boost_at_a_wall_stops_before_it() {
 /// late turn: no corner strikes.
 #[test]
 fn a_turn_in_a_hangar_strikes_nothing() {
-    for (place, pad) in [("belt_station", "belt_pad_2"), ("city", "city_hangar_1_pad")] {
+    for (place, pad) in [
+        ("belt_station", "belt_pad_2"),
+        ("city", "city_hangar_1_pad"),
+    ] {
         let mut w = World::new(1);
         assert!(w.put_on_pad(place, pad));
-        hold(&mut w, &stick([0.0, 1.0, 0.0], [0.0; 3], false, true, true), 0.8);
+        hold(
+            &mut w,
+            &stick([0.0, 1.0, 0.0], [0.0; 3], false, true, true),
+            0.8,
+        );
         // To the wall first, then all the turns there are.
         for (k, rot) in [
             [0.0, 1.0, 0.0],
@@ -304,7 +366,11 @@ fn a_turn_in_a_hangar_strikes_nothing() {
         {
             for t in [SIDES[k % 2], SIDES[2], [0.0; 3]] {
                 hold(&mut w, &stick(t, rot, false, true, false), 2.0);
-                assert!(unworn(&w), "{place}, turn {k}, thrust {t:?}: hull {}", hull(&w));
+                assert!(
+                    unworn(&w),
+                    "{place}, turn {k}, thrust {t:?}: hull {}",
+                    hull(&w)
+                );
             }
         }
         println!("{place}: turned, gap {:.2} m", w.near.gap);
@@ -321,7 +387,10 @@ fn a_take_off_is_soft() {
         let (p0, u) = (w.ship.pos, w.ship.up());
         let (mut way, mut most, mut v0) = (Vec::new(), 0.0_f64, 0.0);
         for _ in 0..90 {
-            w.step(&stick([0.0, 1.0, 0.0], [0.0; 3], boost, true, true), 1.0 / 60.0);
+            w.step(
+                &stick([0.0, 1.0, 0.0], [0.0; 3], boost, true, true),
+                1.0 / 60.0,
+            );
             let v = dot(w.ship.vel, u);
             most = most.max((v - v0) * 60.0);
             v0 = v;
@@ -331,7 +400,11 @@ fn a_take_off_is_soft() {
     };
     let (way, most) = up(false);
     assert!(way[0] < 0.002, "a hop of {:.3} m", way[0]);
-    assert!((0.5..1.4).contains(&way[59]), "{:.2} m in the first second", way[59]);
+    assert!(
+        (0.5..1.4).contains(&way[59]),
+        "{:.2} m in the first second",
+        way[59]
+    );
     assert!(most < 7.0, "{most:.1} m/s²");
     let (fast, _) = up(true);
     assert!(fast[59] > way[59] * 1.8, "the boost: {:.2} m", fast[59]);
@@ -343,7 +416,11 @@ fn every_pad_takes_the_ship_back() {
     let mut w = World::new(1);
     for (place, pad) in pads(&w) {
         assert!(w.put_on_pad(&place, &pad));
-        hold(&mut w, &stick([0.0, 1.0, 0.0], [0.0; 3], false, true, true), 2.0);
+        hold(
+            &mut w,
+            &stick([0.0, 1.0, 0.0], [0.0; 3], false, true, true),
+            2.0,
+        );
         hold(&mut w, &HANDS_OFF, 1.5);
         assert_eq!(w.ship.mode, Mode::Flight, "{place}/{pad}");
         let h = w.ship.clear;
@@ -353,7 +430,11 @@ fn every_pad_takes_the_ship_back() {
             w.step(&down, DT);
             t += DT;
         }
-        assert!(t < 40.0, "{place}/{pad}: never down, {:.2} m up", w.ship.clear);
+        assert!(
+            t < 40.0,
+            "{place}/{pad}: never down, {:.2} m up",
+            w.ship.clear
+        );
         assert!(unworn(&w), "{place}/{pad}");
         assert!(t < 3.0 + h, "{place}/{pad}: {t:.1} s from {h:.1} m");
     }
@@ -375,11 +456,19 @@ fn help_lands(place_like: &str) {
             .filter(|s| s.min[0] < c[0] + 90.0 && s.max[0] > c[0] - 90.0)
             .filter(|s| s.min[2] < c[2] + 140.0 && s.max[2] > c[2] - 140.0)
             .fold(c[1], |m, s| m.max(s.max[1]));
-        for (k, off) in [[0.0, 0.0, 70.0], [40.0, 0.0, -60.0]].into_iter().enumerate() {
+        for (k, off) in [[0.0, 0.0, 70.0], [40.0, 0.0, -60.0]]
+            .into_iter()
+            .enumerate()
+        {
             let at = add([c[0], top + 25.0, c[2]], off);
-            w.put_in_space(p.frame.to_system(at), p.frame.dir_to_system([0.6, 0.0, -0.8]), p.frame.y);
+            w.put_in_space(
+                p.frame.to_system(at),
+                p.frame.dir_to_system([0.6, 0.0, -0.8]),
+                p.frame.y,
+            );
             w.systems.boost = 100.0;
-            let r = w.act(&serde_json::json!({"kind": "autoland", "actor_pos": w.ship.pos, "on": true}));
+            let r = w
+                .act(&serde_json::json!({"kind": "autoland", "actor_pos": w.ship.pos, "on": true}));
             assert_eq!(r["ok"], true, "{place}/{pad}: {r}");
             let mine = r["pad"] == pad.as_str();
             let mut t = 0.0;
@@ -391,9 +480,20 @@ fn help_lands(place_like: &str) {
                     .map(|f| f.data.to_string());
                 let l = sub(p.frame.to_local(w.ship.pos), c);
                 if !unworn(&w) {
-                    let f = w.facts.iter().rev().take(6).map(|f| format!("{} {}", f.kind, f.data));
-                    let near = (w.atc.lane.points.iter()).map(|q| dist(*q, add(l, c)) as i64).min();
-                    panic!("{place}/{pad} from {k}: struck at {t:.1} s, {l:?}, lane {near:?} m, {:?} {:#?}", w.assist, f.collect::<Vec<_>>());
+                    let f = w
+                        .facts
+                        .iter()
+                        .rev()
+                        .take(6)
+                        .map(|f| format!("{} {}", f.kind, f.data));
+                    let near = (w.atc.lane.points.iter())
+                        .map(|q| dist(*q, add(l, c)) as i64)
+                        .min();
+                    panic!(
+                        "{place}/{pad} from {k}: struck at {t:.1} s, {l:?}, lane {near:?} m, {:?} {:#?}",
+                        w.assist,
+                        f.collect::<Vec<_>>()
+                    );
                 }
                 assert!(
                     w.assist.is_some() || w.ship.mode == Mode::Landed,
@@ -401,9 +501,16 @@ fn help_lands(place_like: &str) {
                 );
             }
             let l = sub(p.frame.to_local(w.ship.pos), c);
-            assert!(t < 90.0, "{place}/{pad} from {k}: not down, {l:?}, {:?}", w.assist);
+            assert!(
+                t < 90.0,
+                "{place}/{pad} from {k}: not down, {l:?}, {:?}",
+                w.assist
+            );
             assert!(unworn(&w), "{place}/{pad} from {k}: hull {}", hull(&w));
-            println!("{place}/{pad} from {k}: {t:.1} s, {:.2} m off, the asked pad: {mine}", l[0].hypot(l[2]));
+            println!(
+                "{place}/{pad} from {k}: {t:.1} s, {:.2} m off, the asked pad: {mine}",
+                l[0].hypot(l[2])
+            );
             w.assist = None;
         }
     }
@@ -428,7 +535,11 @@ fn down_beside_a_station_is_the_stations_own() {
         let f = w.places.get(place).unwrap().frame.clone();
         w.put_in_space(f.to_system([60.0, 900.0, 260.0]), scale(f.z, -1.0), f.y);
         let p0 = w.ship.pos;
-        hold(&mut w, &stick([0.0, -1.0, 0.0], [0.0; 3], false, true, true), 3.0);
+        hold(
+            &mut w,
+            &stick([0.0, -1.0, 0.0], [0.0; 3], false, true, true),
+            3.0,
+        );
         let went = f.dir_to_local(sub(w.ship.pos, p0));
         let aside = went[0].hypot(went[2]);
         assert!(went[1] < -20.0 && aside < 0.2, "{place}: {went:?}");

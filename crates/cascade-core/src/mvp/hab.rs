@@ -229,7 +229,9 @@ impl World {
         let was = self.hab.line.water_g;
         let due = (begun(was + water) - begun(was)) * price;
         if due > 0 {
-            let to = node.as_ref().map_or(super::atc::ORG.to_string(), |n| format!("n:{n}"));
+            let to = node
+                .as_ref()
+                .map_or(super::atc::ORG.to_string(), |n| format!("n:{n}"));
             self.pay("player", &to, due, "вода в бак судна")?;
         }
         if let Some(n) = &node {
@@ -248,7 +250,9 @@ impl World {
         if full {
             self.hab_line_end();
         }
-        Ok(json!({"water_g": self.hab.water_g, "oxy_g": self.hab.oxy_g, "got_g": got, "full": full}))
+        Ok(
+            json!({"water_g": self.hab.water_g, "oxy_g": self.hab.oxy_g, "got_g": got, "full": full}),
+        )
     }
 
     /// The line is shut: one fact for all that ran.
@@ -288,7 +292,10 @@ impl World {
         let p = &mut self.region.person;
         p.air_s = (p.air_s + g as f64 * per).min(p.air_max_s);
         let air = p.air_s;
-        self.fact("suit_filled", json!({"spot": id, "oxygen_g": g, "air_s": air}));
+        self.fact(
+            "suit_filled",
+            json!({"spot": id, "oxygen_g": g, "air_s": air}),
+        );
         Ok(json!({"air_s": air, "grams": g, "oxy_g": self.hab.oxy_g}))
     }
 
@@ -444,12 +451,19 @@ mod tests {
             .unwrap()
             .id
             .clone();
-        assert_eq!(act(&mut w, e, json!({"kind": "thing_draw", "slot": 0}))["ok"], true);
+        assert_eq!(
+            act(&mut w, e, json!({"kind": "thing_draw", "slot": 0}))["ok"],
+            true
+        );
         let (had, left) = (w.region.person.get(&id).unwrap().ml, w.hab.water_g);
         for _ in 0..40 {
             w.step(&[0.0; 11], 0.25);
             let e = before(&mut w, "ship_tap");
-            let r = act(&mut w, e, json!({"kind": "thing_fill", "place": "ship", "spot": "ship_tap", "thing": id}));
+            let r = act(
+                &mut w,
+                e,
+                json!({"kind": "thing_fill", "place": "ship", "spot": "ship_tap", "thing": id}),
+            );
             if r["full"] == true {
                 break;
             }
@@ -495,10 +509,19 @@ mod tests {
         assert_eq!(money - w.econ.accounts["player"], 6, "six times ten litres");
         assert_eq!(paid, 6, "and the town has them");
         assert_eq!(facts(&w, "ship_water"), 1);
-        let f = w.facts.iter().rev().find(|f| f.kind == "ship_water").unwrap();
+        let f = w
+            .facts
+            .iter()
+            .rev()
+            .find(|f| f.kind == "ship_water")
+            .unwrap();
         assert_eq!(f.data["grams"], 59_000);
         assert_eq!(f.data["oxygen_g"], int("oxy_g") - oxy);
-        assert_eq!(act(&mut w, [0.0; 3], hold.clone())["ok"], false, "from afar");
+        assert_eq!(
+            act(&mut w, [0.0; 3], hold.clone())["ok"],
+            false,
+            "from afar"
+        );
         let e = before(&mut w, "ship_valve");
         assert_eq!(act(&mut w, e, hold)["reason"], "бак полон");
     }
@@ -524,12 +547,20 @@ mod tests {
         w.region.person.air_s = 300.0;
         let e = before(&mut w, "ship_suit_1");
         let was = w.hab.oxy_g;
-        let r = act(&mut w, e, json!({"kind": "hab_suit", "spot": "ship_suit_1"}));
+        let r = act(
+            &mut w,
+            e,
+            json!({"kind": "hab_suit", "spot": "ship_suit_1"}),
+        );
         assert_eq!(r["ok"], true, "{r}");
         let p = &w.region.person;
         assert_eq!(p.air_s, p.air_max_s);
         assert_eq!(was - w.hab.oxy_g, 40, "2 400 s by 60 s a gram");
-        let r = act(&mut w, e, json!({"kind": "hab_suit", "spot": "ship_suit_1"}));
+        let r = act(
+            &mut w,
+            e,
+            json!({"kind": "hab_suit", "spot": "ship_suit_1"}),
+        );
         assert_eq!(r["ok"], false);
     }
 
@@ -542,11 +573,18 @@ mod tests {
             .unwrap()
             .id
             .clone();
-        assert_eq!(act(&mut w, e, json!({"kind": "thing_take", "thing": id}))["ok"], true);
+        assert_eq!(
+            act(&mut w, e, json!({"kind": "thing_take", "thing": id}))["ok"],
+            true
+        );
         // Down on the blanket of the bunk.
         let e = stand(&mut w, [0.35, 1.45, 0.3]);
         let aim = w.ship.to_system([-0.6, 0.45, 0.9]);
-        let r = act(&mut w, e, json!({"kind": "thing_drop", "pos": aim, "yaw": 0.4}));
+        let r = act(
+            &mut w,
+            e,
+            json!({"kind": "thing_drop", "pos": aim, "yaw": 0.4}),
+        );
         assert_eq!(r["ok"], true, "{r}");
         let loc = w.region.person.get(&id).unwrap().loc.clone();
         let TLoc::Aboard { pos, .. } = loc else {
@@ -557,22 +595,32 @@ mod tests {
         w.ship.landed = LandedOn::Nothing;
         w.ship.pos[1] += 5_000.0;
         w.ship.q = Quat::axis_angle([0.0, 0.0, 1.0], 1.1);
-        let at = w.thing_pos(&w.region.person.get(&id).unwrap().clone()).unwrap();
+        let at = w
+            .thing_pos(&w.region.person.get(&id).unwrap().clone())
+            .unwrap();
         assert!(dist(w.ship.to_local(at), pos) < 1e-6);
         let e = stand(&mut w, [0.35, 1.45, 0.3]);
         let world = w.person_json()["world"].clone();
         let seen = (world.as_array().unwrap().iter()).find(|t| t["id"] == json!(id));
         assert_eq!(seen.unwrap()["aboard"], json!(pos));
-        assert_eq!(act(&mut w, e, json!({"kind": "thing_take", "thing": id}))["ok"], true);
+        assert_eq!(
+            act(&mut w, e, json!({"kind": "thing_take", "thing": id}))["ok"],
+            true
+        );
     }
 
     #[test]
     fn a_throw_aboard_stays_aboard() {
         let mut w = on("station", "station_pad_1");
         let e = stand(&mut w, [0.4, 1.45, -4.0]);
-        for (k, v) in [[0.0, 1.0, 6.0], [5.0, 2.0, 0.0], [-6.0, 1.0, 3.0], [0.0, 3.0, -7.0]]
-            .into_iter()
-            .enumerate()
+        for (k, v) in [
+            [0.0, 1.0, 6.0],
+            [5.0, 2.0, 0.0],
+            [-6.0, 1.0, 3.0],
+            [0.0, 3.0, -7.0],
+        ]
+        .into_iter()
+        .enumerate()
         {
             let from = w.ship.to_system([0.4, 1.3, -4.1]);
             let o = w.ship.to_system([0.0; 3]);
@@ -581,7 +629,10 @@ mod tests {
             assert!(path.len() > 5 && path.len() < 190, "{k}: {}", path.len());
             assert!(deck_under(rest, 0.05).is_some(), "{k}: {rest:?}");
             for p in &path {
-                assert!(deck_under(*p, 0.2).is_some(), "{k}: {p:?} is out of the ship");
+                assert!(
+                    deck_under(*p, 0.2).is_some(),
+                    "{k}: {p:?} is out of the ship"
+                );
             }
         }
         w.set_person(&[e[0], e[1], e[2], 0.0, 0.0, 0.0, 0.0]);
@@ -594,11 +645,17 @@ mod tests {
         let mut w = on("station", "station_pad_1");
         let e = before(&mut w, "ship_locker_1");
         let id = (w.region.person.things.iter())
-            .find(|t| matches!(&t.loc, TLoc::Locker { place, .. } if place == "ship") && t.kind == "ration")
+            .find(|t| {
+                matches!(&t.loc, TLoc::Locker { place, .. } if place == "ship")
+                    && t.kind == "ration"
+            })
             .unwrap()
             .id
             .clone();
-        assert_eq!(act(&mut w, e, json!({"kind": "thing_take", "thing": id}))["ok"], true);
+        assert_eq!(
+            act(&mut w, e, json!({"kind": "thing_take", "thing": id}))["ok"],
+            true
+        );
         let stove = json!({"kind": "use_stove", "place": "ship", "spot": "ship_heater"});
         let e = before(&mut w, "ship_heater");
         assert_eq!(act(&mut w, e, stove.clone())["laid"], true);
@@ -611,7 +668,11 @@ mod tests {
         assert_eq!(act(&mut w, e, json!({"kind": "thing_use"}))["used"], "food");
         let was = w.hab.water_g;
         let e = before(&mut w, "ship_tea");
-        let r = act(&mut w, e, json!({"kind": "use_tea", "place": "ship", "spot": "ship_tea"}));
+        let r = act(
+            &mut w,
+            e,
+            json!({"kind": "use_tea", "place": "ship", "spot": "ship_tea"}),
+        );
         assert_eq!(r["ok"], true, "{r}");
         assert_eq!(was - w.hab.water_g, r["ml"].as_i64().unwrap());
         assert_eq!(r["price"], 0);
@@ -626,7 +687,10 @@ mod tests {
             .unwrap()
             .id
             .clone();
-        assert_eq!(act(&mut w, e, json!({"kind": "thing_take", "thing": id}))["ok"], true);
+        assert_eq!(
+            act(&mut w, e, json!({"kind": "thing_take", "thing": id}))["ok"],
+            true
+        );
         let put = |s: &str| json!({"kind": "thing_put", "place": "ship", "spot": s});
         assert_eq!(act(&mut w, e, put("ship_air_1"))["ok"], false);
         assert_eq!(act(&mut w, e, put("ship_fire_1"))["ok"], true);

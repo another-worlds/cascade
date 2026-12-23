@@ -1055,7 +1055,9 @@ impl World {
             self.thing_move(&t.id, TLoc::Aboard { pos, yaw });
             let ml = self.toss_tumbled(&t.id, path.len());
             let place = super::super::hab::SHIP;
-            return Ok(json!({"thing": t.id, "path": path, "dt": dt, "place": place, "spilled_ml": ml}));
+            return Ok(
+                json!({"thing": t.id, "path": path, "dt": dt, "place": place, "spilled_ml": ml}),
+            );
         }
         // The way it goes: an arc, a bounce, a roll (toss.rs).
         let super::toss::Flight { path, rest } = self.toss(x, v, &t.kind);
@@ -1642,7 +1644,10 @@ impl World {
             }
         }
         if p.aboard {
-            taps.insert(super::super::hab::SHIP.into(), json!(self.hab_runs().is_ok()));
+            taps.insert(
+                super::super::hab::SHIP.into(),
+                json!(self.hab_runs().is_ok()),
+            );
         }
         let mut hands = one(TLoc::Hands);
         if hands.is_object() && hands["cap"].is_number() {

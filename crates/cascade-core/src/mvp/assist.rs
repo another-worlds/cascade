@@ -101,7 +101,11 @@ fn way_to(p: &Place, pad: &Pad) -> Way {
             if !across || lo[1] > y[1] || hi[1] < y[0] {
                 continue;
             }
-            let near = if sign > 0.0 { lo[i] - c[i] } else { c[i] - hi[i] };
+            let near = if sign > 0.0 {
+                lo[i] - c[i]
+            } else {
+                c[i] - hi[i]
+            };
             if near > -half {
                 m = m.min(near.max(0.0) - long);
             }
@@ -117,7 +121,11 @@ fn way_to(p: &Place, pad: &Pad) -> Way {
             (d, free(i, sign).min(GATE))
         })
         .fold(None, |b: Option<(V3, f64)>, x| {
-            if b.is_none_or(|b| x.1 > b.1 + 1.0) { Some(x) } else { b }
+            if b.is_none_or(|b| x.1 > b.1 + 1.0) {
+                Some(x)
+            } else {
+                b
+            }
         })
         .filter(|x| x.1 > long);
     way
