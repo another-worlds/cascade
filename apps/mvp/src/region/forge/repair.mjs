@@ -49,7 +49,7 @@ export function createRepair(R) {
     const pivot = r.part.startsWith('wheel') ? car.m.parts?.[r.part]?.node : null, rig = makeNode(r.machine, m, r.guest ? hubOf(pivot) : placeOn(nodes, car.kind, r.part, pivot), r.more);
     if (!rig) return null;
     const M = motionsOf(node), n = done(r);
-    const x = {id: r.id, r, m, node, M, rig, root: rig.root, car: r.car, part: r.part, kind: r.machine, pivot, d: 99, speed: 0, done: null, tried: 0, wait: 0.4, junk: [], bands: [], kick: null, near: true, units: new Map(),
+    const x = {id: r.id, r, m, node, M, rig, root: rig.root, car: r.car, body: car.m.group, part: r.part, kind: r.machine, pivot, d: 99, speed: 0, done: null, tried: 0, wait: 0.4, junk: [], bands: [], kick: null, near: true, units: new Map(),
       S: {k: M.map((_, j) => (j < n ? 1 : 0)), on: r.live ? 1 : 0, l: rig.B.grip.locks.map((_, i) => (i < r.bolts ? 1 : 0)), u: {}, hurt: 1, live: r.live, t: Math.random() * 9, flow: 1}};
     // How many motions in a unit and a socket lie: the core counts them by steps.
     const upTo = (k) => node.steps.slice(0, k).reduce((q, e) => q + e.n, 0);
@@ -206,7 +206,7 @@ export function createRepair(R) {
         R.sfx('step', {surface: 'dust', gain: 0.3, k: 0.4});
         return;
       }
-    } else if (!cases.has(knee.x.id)) rise();
+    } else if (cases.get(knee.x.id) !== knee.x) rise();
     if (knee) g.fovAdd = Math.min(0, (knee.x.rig.def.view ?? VIEW) - knee.fov) * ease(knee.out ? 1 - knee.k : knee.k);
   }
   /** Where a point is for the eyes on the knee: [yaw, pitch, distance]. */
@@ -624,7 +624,8 @@ export function createRepair(R) {
     let best = null;
     for (const x of [...cases.values()]) {
       const c = carOf(x);
-      if (!c) { drop(x); continue; }
+      // A spare vehicle that comes back as another one is drawn anew (vehicles.mjs): what hung on its old body is hung on the new one in the next step.
+      if (!c || c.m.group !== x.body) { drop(x); continue; }
       if (x.pivot) stand(x.root, x.r.guest ? hubOf(x.pivot) : placeOn(nodes, c.kind, x.part, x.pivot));
       const p = lookSys(x), r = caseOf(x.id);
       x.d = Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]); x.speed = Math.abs(c.v ?? 0); x.vel = c.vel;

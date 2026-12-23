@@ -18,6 +18,7 @@
 //! the agent, Лёша не смотрел: the goods and the numbers.
 use super::super::World;
 use super::super::economy::Res;
+use super::super::flight::{LandedOn, Mode};
 use super::super::math::{V3, add, dist, scale};
 use super::arms::sales::Glut;
 use super::arms::shop::Unpaid;
@@ -1077,8 +1078,8 @@ impl World {
         rows.collect()
     }
 
-    /// Prepare a start of the debugger: money, and for `sell` a weapon in the
-    /// hand.
+    /// Prepare a start of the debugger: money, the ship in the station's port
+    /// for a shop there, and for `sell` a weapon in the hand.
     pub(crate) fn shops_setup(&mut self, scenario: &str, stage: &str) -> Option<Res<Value>> {
         if scenario != "shops" || !STAGES.contains(&stage) {
             return None;
@@ -1093,6 +1094,13 @@ impl World {
         } else {
             stage
         };
+        // The ship waits in the station's port; to the city's shops one comes as one is.
+        let at = (&self.ship.mode, &self.ship.landed);
+        let there = matches!(at, (Mode::Landed, LandedOn::Pad { place, .. }) if place == "station");
+        let def = self.region.shops.data.shop(shop);
+        if def.is_some_and(|s| s.place == "station") && !there {
+            self.debug_land("station");
+        }
         Some(Ok(json!({"shop": shop})))
     }
 }

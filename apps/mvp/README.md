@@ -1000,7 +1000,7 @@ node apps/mvp/tools/route-arms.mjs /tmp/mvp /tmp/arms --node --shots=0 --only=la
 | `route-law`, `route-amends`, `route-caught` | кража и погоня; отработать штраф; поимка на каждом шаге побега |
 | `raid-road` | налёт на дороге: `--side=help` помочь водителю, `--side=rob` грабить |
 
-Четыре проверки места, а не игрока:
+Пять проверок места, а не игрока:
 
 - `tools/check-bodies.mjs СБОРКА` ищет вещи, сквозь которые можно пройти: всё
   нарисованное крупнее полуметра должно останавливать. `--write` дописывает
@@ -1013,6 +1013,10 @@ node apps/mvp/tools/route-arms.mjs /tmp/mvp /tmp/arms --node --shots=0 --only=la
   человека с каждого свободного места рядом к вещи идёт луч, и нарисованное не
   должно закрывать её со всех сторон. Заодно видно, что повисло в воздухе.
   Запускать, когда поменялись места или их облик.
+- `tools/check-nodes.mjs` вешает каждый сломанный узел на каждую машину и смотрит
+  на него глазами игрока: ни ручка, ни гнездо, ни таблица не должны оказаться под
+  обшивкой. Сборка ей не нужна. Запускать, когда поменялись машины или места узлов
+  в `mvp-nodes.json` ([ADR 0093](../../docs/decisions/0093-every-unit-opens-in-its-own-way.md)).
 - `tools/gen-furniture.mjs СБОРКА` ищет, где можно сесть и лечь в местах витрины и где
   стоят автоматы: берёт мебель из списков моделей, считает отдельные места и доказывает
   каждое на собранной странице (сиденье или экран нарисованы, тело помещается, рядом
@@ -1300,5 +1304,5 @@ X — тормоз гасит скольжение до нуля (`keys_down_v_b
 | `src/kit.mjs`, `src/masses.mjs`, `src/people.mjs` | комнаты с запечённым светом, большие массы мест, люди |
 | `src/line.mjs`, `src/tram.mjs`, `src/line-walls.mjs`, `src/soup.mjs` | линия поезда и расписание, поездка, что стоит вдоль линии, простые тела одной сеткой |
 | `tools/story-*.mjs`, `tools/route-*.mjs`, `tools/raid-road.mjs`; `*-kit.mjs`, `region-bot.mjs`, `road-bot.mjs`, `forge-steps.mjs`, `law-way.mjs` | боты округа (раздел «Боты округа») и то, что у них общее |
-| `tools/gen-region.mjs`, `tools/region/`, `tools/check-bodies.mjs`, `tools/check-seen.mjs`, `tools/gen-furniture.mjs`, `tools/bake-looks.mjs`, `tools/start-pics.mjs` | места округа из описаний, проверка их тел и того, что вещи видно, где сесть и лечь вне округа, запечённый свет, картинки карточек |
+| `tools/gen-region.mjs`, `tools/region/`, `tools/check-bodies.mjs`, `tools/check-seen.mjs`, `tools/check-nodes.mjs`, `tools/gen-furniture.mjs`, `tools/bake-looks.mjs`, `tools/start-pics.mjs` | места округа из описаний, проверка их тел и того, что вещи видно, где сесть и лечь вне округа, запечённый свет, картинки карточек |
 | `tools/route.mjs`, `tools/route-work.mjs`, `tools/route-fight.mjs`, `tools/route-ship.mjs`, `tools/route-showcase.mjs`, `tools/train-ride.mjs`, `tools/jumps.mjs`, `tools/shot.mjs`, `tools/audio-check.mjs`, `tools/frame-time.mjs` | бот этапа 1, бот этапов 2–5, бот боя, бот судна, бот витрины, бот поезда, проверка отладчика, снимки, проверка звука, время кадра |

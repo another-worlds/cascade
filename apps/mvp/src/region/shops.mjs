@@ -221,7 +221,7 @@ export function createShops(R) {
   const jump = (id, label, stage, hint) => {
     const x = all.find((y) => y.s.id === stage), s = x?.s; if (!s) return null;
     const station = s.place === 'station', where = {place: s.place, x: s.stand.at[0], z: s.stand.at[1], look: s.stand.look, ...(hint != null ? {hint} : {})};
-    return {id, label, group: station ? 'station' : 'city', pad: station ? ['station', 'station_pad_1'] : null, at: () => where, after: () => R.act('debug_setup', {scenario: 'shops', stage: id === 'shop-sell' ? 'sell' : stage, name: id})};
+    return {id, label, group: station ? 'station' : 'city', scenario: 'shops', stage: id === 'shop-sell' ? 'sell' : stage, at: () => where};
   };
   return {
     ahead: 1, all, pages, eating, ways,

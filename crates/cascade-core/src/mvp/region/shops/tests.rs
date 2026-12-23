@@ -610,10 +610,18 @@ fn a_big_thing_is_paid_for_and_sent_into_ones_own_store() {
 fn every_start_of_the_debugger_names_a_shop() {
     let mut w = World::new(1);
     for stage in STAGES {
+        let warps = w.warps;
         let r = w.act(&json!({"kind": "debug_setup", "scenario": "shops", "stage": stage}));
         assert_eq!(r["ok"], true, "{stage}: {r}");
+        assert_eq!(w.warps, warps + 1, "{stage}: one start is one warp");
         let d = data(&w);
-        assert!(d.shop(r["shop"].as_str().unwrap()).is_some(), "{r}");
+        let shop = d.shop(r["shop"].as_str().unwrap()).expect("a shop");
+        // To a shop of the station one comes with the ship in its port.
+        let port = match &w.ship.landed {
+            LandedOn::Pad { place, .. } => place.as_str(),
+            _ => "",
+        };
+        assert!(shop.place != "station" || port == "station", "{stage}");
         assert!(w.econ.accounts["player"] >= 1_600);
     }
     assert_eq!(w.econ.money_sum(), 0);

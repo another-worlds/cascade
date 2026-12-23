@@ -108,7 +108,11 @@ Looked at on 2026-12-23 and 24. Nothing is copied, the shapes are our own.
 - Steering and the drive of the gun are parts of a vehicle now. A buggy with a broken
   rod turns worse, and an armoured car with a broken collar turns its gun slower.
 - The mechanisms stand proud of the baked body or in a shallow well of their own: the
-  mesh of a vehicle is not cut at run time.
+  mesh of a vehicle is not cut at run time. `apps/mvp/tools/check-nodes.mjs` hangs every
+  kind on every body that carries it and looks from the eyes at each handle, socket, unit
+  and table: none may be under the body's paint.
+- A spare vehicle comes back as another one and is drawn with a new body; what hung on the
+  old one is hung anew in the next step (`forge/repair.mjs`, `forge/fit.mjs`).
 - While the player kneels, the view narrows to 52° so that a label is read. The camera
   stays in his head (BODY-3, WORLD-3).
 - The geometry of all the mechanisms is made ahead, one small piece every third step

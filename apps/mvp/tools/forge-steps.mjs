@@ -63,7 +63,7 @@ export const BENCH = [
   ['check', 'use', 'whole'], ['lamps', 'advance', 0.8], ['shot', 'ready'],
   ['take', 'use', 'whole'],
 ];
-export const LANE = [['to the range', 'walk', [[66.4, 0, -46], [66.4, 0, -52.4], [38, 0, -52.6], [38, 0, -56], [39.35, 0, -58.2]], {tol: 0.15}], ['shot', 'range']];
+export const LANE = [['to the range', 'walk', [[64, 0, -46], [63, 0, -52.4], [38, 0, -52.6], [38, 0, -56], [39.35, 0, -58.2]], {tol: 0.15}], ['shot', 'range']];
 export const STAND = [
   ['to the stand', 'walk', [[38, 0, -56], [38, 0, -52.4], [56, 0, -52.0]], {tol: 0.15}],
   ['on the stand', 'stand'], ['the run', 'advance', 5], ['shot', 'stand-run'], ['to the end', 'advance', 6],

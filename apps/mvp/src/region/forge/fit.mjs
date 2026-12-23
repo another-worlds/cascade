@@ -35,8 +35,9 @@ export function createFit(R) {
         if (!geo) continue;
         const mesh = new THREE.Mesh(geo, solid());
         mesh.userData.noCast = true;
-        m = {mesh, car: id}; mounts.set(f.thing, m); car.m.group.add(mesh);
+        m = {mesh, car: id}; mounts.set(f.thing, m);
       }
+      if (m.mesh.parent !== car.m.group) car.m.group.add(m.mesh); // a spare vehicle that comes back as another one is drawn anew (vehicles.mjs)
       const q = place(car, n);
       m.at = q.pos; m.mesh.position.set(...q.pos);
       // The lid looks out: up of the module becomes the vehicle's side.
