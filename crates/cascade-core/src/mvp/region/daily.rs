@@ -119,6 +119,11 @@ pub(crate) fn litres_of(s: &Value) -> Option<f64> {
     }
 }
 
+/// The cups of a kettle: its own number of them, or the usual one.
+fn rack_of(s: &Value) -> i64 {
+    s["rack"].as_i64().unwrap_or_else(|| int("tea", "rack"))
+}
+
 /// Why a thing does not go into this spot, if so.
 pub(crate) fn not_here(s: &Value, t: &Thing) -> Option<String> {
     let own = t.kind == "extinguisher";
@@ -232,8 +237,9 @@ impl World {
         // The kitchen puts a cup back now and then; a door swings to when
         // nobody is near.
         let back = num("tea", "back_s");
-        for (n, t) in self.region.daily.cups.values_mut() {
-            if *n > 0 && now - *t > back {
+        for (k, (n, t)) in &mut self.region.daily.cups {
+            // Nobody else washes up aboard the ship.
+            if *n > 0 && now - *t > back && !k.starts_with("ship/") {
                 *n -= 1;
                 *t = now;
             }
@@ -471,7 +477,7 @@ impl World {
         let mine = hand.as_ref().filter(|t| {
             self.thing_def(&t.kind).is_some_and(|d| d.class == "drink") && t.ml < max(self, t)
         });
-        let left = int("tea", "rack") - self.region.daily.cups.get(&key).map_or(0, |c| c.0);
+        let left = rack_of(&s) - self.region.daily.cups.get(&key).map_or(0, |c| c.0);
         if mine.is_none() {
             if let Some(h) = &hand
                 && self.stow_place(h).is_none()
@@ -976,7 +982,11 @@ impl World {
         }
         let cups: serde_json::Map<String, Value> = (d.cups.iter())
             .filter(|(k, _)| near(k))
-            .map(|(k, c)| (k.clone(), json!((int("tea", "rack") - c.0).max(0))))
+            .map(|(k, c)| {
+                let own = k.split_once('/').and_then(|(p, id)| self.spot(p, id));
+                let all = own.map_or_else(|| int("tea", "rack"), |s| rack_of(&s.0));
+                (k.clone(), json!((all - c.0).max(0)))
+            })
             .collect();
         let fresh = num("plant", "fresh_s").max(1.0);
         let plants: serde_json::Map<String, Value> = (d.plants.iter())

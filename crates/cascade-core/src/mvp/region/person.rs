@@ -778,11 +778,14 @@ impl World {
             _ => 0.75,
         };
         p.water = (p.water - rate * k * dt).max(0.0);
-        // Air: the suit's bottle outside, filled again in a room.
+        // Air: the suit's bottle outside, filled again in a room; in the ship
+        // only at its rack, out of the ship's own oxygen (hab.rs).
         p.room = room;
         let mut choke = 0;
         if room {
-            p.air_s = (p.air_s + dt * 60.0).min(p.air_max_s);
+            if !p.aboard {
+                p.air_s = (p.air_s + dt * 60.0).min(p.air_max_s);
+            }
             p.choke = 0.0;
         } else {
             let k = if p.run { 1.6 } else { 1.0 };

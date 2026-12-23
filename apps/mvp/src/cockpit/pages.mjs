@@ -245,17 +245,18 @@ export function drawLanding(ctx, w, h, d) {
     }
     // The walls on the four sides: a line where each stands (at the edge when it is farther), its metres beside.
     const [right, left, top, , back, ahead] = d.free, tone = (m) => (m < 1.5 ? COL.amber : m < 4 ? COL.white : COL.cyan);
-    const wall = (m, x, y, half, across, tx, ty, align) => {
+    const wall = (m, x, y, half, across) => {
       if (m == null) return;
       const lim = size / 2 - 5, at = Math.min(half * k + m * k, lim), far = half * k + m * k > lim, q = (across ? 6 : 9) * k;
       c.strokeStyle = tone(m); c.globalAlpha = far ? 0.45 : 1; c.lineWidth = far ? 4 : m < 4 ? 11 : 7;
       c.beginPath();
       if (across) { c.moveTo(cx - q, cy + y * at); c.lineTo(cx + q, cy + y * at); } else { c.moveTo(cx + x * at, cy - q); c.lineTo(cx + x * at, cy + q); }
       c.stroke(); c.globalAlpha = 1;
-      text(c, m < 10 ? ru(m) : String(m), tx, ty, {size: 34, weight: 800, color: tone(m), align});
+      // The metres stand clear of their line: beside its end, or in the corner on its side.
+      const o = {size: 34, weight: 800, color: tone(m), align: x > 0 ? 'right' : 'left'}, s = m < 10 ? ru(m) : String(m);
+      if (across) text(c, s, cx + q + 9, clamp(cy + y * at + 12, 38, size - 4), o); else text(c, s, x > 0 ? size - 6 : 18, 46, o);
     };
-    wall(right, 1, 0, 5, false, 6 + size - 12, 46, 'right'); wall(left, -1, 0, 5, false, 18, 46, 'left');
-    wall(ahead, 0, -1, 9, true, cx, 40, 'center'); wall(back, 0, 1, 9, true, cx, size - 8, 'center');
+    wall(right, 1, 0, 5, false); wall(left, -1, 0, 5, false); wall(ahead, 0, -1, 9, true); wall(back, 0, 1, 9, true);
     // The feet and the hull's outline.
     c.strokeStyle = COL.white; c.lineWidth = 3;
     poly(c, [[-2, -9], [2, -9], [4.6, -4], [4.6, 8], [-4.6, 8], [-4.6, -4]].map(([x, z]) => [cx + x * k, cy + z * k])); c.stroke();
@@ -271,7 +272,7 @@ export function drawLanding(ctx, w, h, d) {
     const x = 352, sink = -d.vs, zone = sink <= Math.max(2, d.height / 6) ? COL.green : sink <= Math.max(4, d.height / 3) ? COL.amber : COL.red;
     text(c, d.height == null ? '—' : d.height < 10 ? ru(d.height) : String(Math.round(d.height)), MFD_W - 10, 70, {size: 74, weight: 700, align: 'right'});
     if (top == null) text(c, 'метров', MFD_W - 10, 104, {size: 28, align: 'right', color: COL.dim});
-    else { text(c, 'потолок', x, 106, {size: 28, color: COL.dim}); text(c, top < 10 ? ru(top) : String(top), MFD_W - 10, 106, {size: S, align: 'right', weight: 700, color: tone(top)}); }
+    else { text(c, 'верх', x, 106, {size: 28, color: COL.dim}); text(c, top < 10 ? ru(top) : String(top), MFD_W - 10, 106, {size: S, align: 'right', weight: 700, color: tone(top)}); }
     text(c, `${sink >= 0 ? '▼' : '▲'} ${ru(Math.abs(d.vs))}`, MFD_W - 10, 160, {size: SIZE.big, weight: 700, align: 'right', color: sink > 0 ? zone : COL.white});
     text(c, 'снос', x, 206, {size: 28, color: COL.dim}); text(c, ru(dr), MFD_W - 10, 206, {size: S, align: 'right', color: col});
     text(c, 'наклон', x, 246, {size: 28, color: COL.dim}); text(c, `${Math.round(d.tilt)}°`, MFD_W - 10, 246, {size: S, align: 'right', color: d.tilt < 10 ? COL.green : d.tilt < 15 ? COL.amber : COL.red});

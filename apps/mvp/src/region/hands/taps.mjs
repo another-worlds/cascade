@@ -85,11 +85,11 @@ export function createTaps(ctx) {
   function fill(tap) {
     const h = ctx.held, d = h.data;
     if ((d.ml ?? 0) >= d.ml_max) { R.toast('Полная'); return true; }
-    const q = qmul(tap.f.q, qYawPitch(tap.yaw, 0)), Q = new THREE.Quaternion(q[1], q[2], q[3], q[0]);
+    const turn = () => { const q = qmul(tap.f.q, qYawPitch(tap.yaw, 0)); return new THREE.Quaternion(q[1], q[2], q[3], q[0]); }; // again and again: a ship turns
     let clock = 0, over = false, dry = false;
     ctx.leanFor(tap.grate, 0.8);
     return ctx.play(placeMove(rig, {
-      clip: 'fill', kind: h.kind, data: d, s: 1.0, share: 0.45, to: () => ({p: tap.grate, q: Q}),
+      clip: 'fill', kind: h.kind, data: d, s: 1.0, share: 0.45, to: () => ({p: tap.grate, q: turn()}),
       loop: () => !over && g.keys.has('KeyE') && ctx.held === h,
       step: (p, dt) => {
         if (p < 0.44 || over) { if (over) open(tap, false); return; }

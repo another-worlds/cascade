@@ -38,8 +38,8 @@ export function createAlerts({W, game, C}) {
       if (S.strikeT >= 0 && S.strikeT < 6 && !out.some((x) => x.id === 'pull')) add('strike', `ПРЕГРАДА · ${Math.max(1, Math.ceil(S.strikeT))} С`, S.strikeT < 3 ? 2 : 1);
       // What holds the ship, and the way out in keys.
       const way = S.wedged || S.blocked >= 0 ? C.near.way() : '';
-      if (S.wedged) add('wedge', `КОРПУС ЗАЖАТ: ${SIDES.filter((x, i) => S.touch >> i & 1).map((x) => x.at).slice(0, 2).join(' И ')}${way ? ` · ВЫХОД ${way}` : ''}`, 1);
-      else if (S.blocked >= 0) add('block', `${SIDES[S.blocked].at} ПРЕГРАДА${way ? ` · МЕСТО ${way}` : ''}`, 1);
+      if (S.wedged) add('wedge', `ЗАЖАТ ${SIDES.filter((x, i) => S.touch >> i & 1).map((x) => x.at).slice(0, 2).join(' И ')}${way ? ` · ${way}` : ''}`, 1);
+      else if (S.blocked >= 0) add('block', `${SIDES[S.blocked].at} ПРЕГРАДА${way ? ` · ${way}` : ''}`, 1);
     }
     if (at?.phase === 'warned') add('lane', `КОРИДОР: ${Math.max(0, Math.ceil(at.deadline - t))} С`, 2);
     if (at && at.phase !== 'warned' && at.intrusion > 0.5) add('port', 'УЙДИТЕ ОТ ПРИЧАЛА', 2);

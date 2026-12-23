@@ -35,10 +35,10 @@
     {"id": "locker", "min": [1.45, -0.2, -0.3], "max": [1.95, 1.8, 0.9]}
   ],
   "spots": [
-    {"id": "ship_tap", "kind": "tap", "name": "Вода", "free": true, "pos": [1.9, 0.8, -3.037], "yaw": 90},
-    {"id": "ship_tea", "kind": "use", "use": "tea", "name": "Кружки", "price": 0, "pos": [2.0, 0.72, -2.06], "yaw": 90},
+    {"id": "ship_tap", "kind": "tap", "name": "Вода", "free": true, "pos": [1.87, 0.84, -3.037], "yaw": 90},
+    {"id": "ship_tea", "kind": "use", "use": "tea", "name": "Кружки", "price": 0, "rack": 4, "pos": [2.0, 0.72, -2.06], "yaw": 90},
     {"id": "ship_heater", "kind": "use", "use": "stove", "name": "Разогрев", "pos": [1.91, 0.78, -2.637], "yaw": 90},
-    {"id": "ship_valve", "kind": "valve", "name": "Бак воды", "pos": [1.96, 0.76, -1.61], "yaw": 90},
+    {"id": "ship_valve", "kind": "valve", "name": "Бак воды", "pos": [1.99, 0.82, -0.766], "yaw": 90},
     {"id": "ship_locker_1", "kind": "locker", "owner": "player", "name": "Шкаф, левая дверь", "pos": [1.45, 0.8, 0.0], "yaw": 90, "things": [{"kind": "ration"}, {"kind": "ration"}, {"kind": "medpen"}]},
     {"id": "ship_locker_2", "kind": "locker", "owner": "player", "name": "Шкаф, правая дверь", "pos": [1.45, 0.8, 0.6], "yaw": 90, "things": [{"kind": "battery"}]},
     {"id": "ship_suit_1", "kind": "suit", "name": "Стойка скафандра", "pos": [1.54, -1.24, -6.1825], "yaw": 90},
@@ -48,6 +48,6 @@
     {"id": "ship_air_1", "kind": "use", "use": "clamp", "store": 2, "holds": "air", "name": "Баллон воздуха", "pos": [2.0, 0.08, -5.68], "yaw": 90, "things": [{"kind": "air"}]},
     {"id": "ship_air_2", "kind": "use", "use": "clamp", "store": 2, "holds": "air", "name": "Баллон воздуха", "pos": [-2.0, 0.08, -5.68], "yaw": -90, "things": [{"kind": "air"}]},
     {"id": "ship_wrench", "kind": "use", "use": "clamp", "store": 1.5, "holds": "wrench", "name": "Силовой ключ", "pos": [1.55, -1.02, -1.896], "yaw": 90, "things": [{"kind": "wrench"}]},
-    {"id": "ship_tester", "kind": "use", "use": "clamp", "store": 1, "holds": "tester", "name": "Тестер", "pos": [1.49, -1.47, -2.41], "yaw": 90, "things": [{"kind": "tester"}]}
+    {"id": "ship_tester", "kind": "use", "use": "clamp", "store": 1, "holds": "tester", "name": "Тестер", "pos": [1.5, -1.55, -2.1], "yaw": 90, "things": [{"kind": "tester"}]}
   ]
 }

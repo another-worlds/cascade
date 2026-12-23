@@ -26,6 +26,14 @@ export function createStore(R) {
     return new THREE.Quaternion(q[1], q[2], q[3], q[0]);
   }
 
+  /** What is in a frame that moves (the ship) goes with it: `e.f` the frame, `e.l` {p, q, mid} its place there. */
+  function carry(e) {
+    const f = e.f;
+    e.sys = f.toSys(e.l.p); e.q.set(f.q[1], f.q[2], f.q[3], f.q[0]).multiply(e.l.q);
+    if (e.l.mid) e.mid = f.toSys(e.l.mid);
+  }
+  function follow() { for (const L of [S.list, S.placed]) for (const e of L) if (e.f) carry(e); }
+
   function entry(d) {
     let e = all.get(d.id);
     if (e && e.kind !== d.kind) { dropThing(e.group); all.delete(d.id); e = null; }
@@ -47,7 +55,7 @@ export function createStore(R) {
     list: [],
     /** Things inside something open: a pack, a locker, a box ({mid, r, take} more). */
     placed: [],
-    /** Show these things inside `tag`: [{d, p: system point, q, mid?, r?, take?, may?}] (`may`: not a theft although it is somebody's). What is gone is put away. */
+    /** Show these things inside `tag`: [{d, p: system point, q, mid?, r?, take?, may?}] (`may`: not a theft although it is somebody's; `f`: a frame that moves, then p, q and mid are its own). What is gone is put away. */
     place(tag, items) {
       const ids = new Set();
       for (const it of items) {
@@ -55,7 +63,7 @@ export function createStore(R) {
         const e = entry(it.d);
         if (e.where === 'hand') continue;
         ids.add(it.d.id);
-        e.where = 'placed'; e.tag = tag; e.sys = it.p; e.q.copy(it.q); e.mid = it.mid ?? null; e.r = it.r ?? null; e.take = it.take ?? null; e.may = !!it.may;
+        e.where = 'placed'; e.tag = tag; e.f = it.f ?? null; e.sys = it.p; e.q.copy(it.q); e.mid = it.mid ?? null; if (e.f) { e.l = {p: it.p, q: it.q.clone(), mid: it.mid ?? null}; carry(e); } e.r = it.r ?? null; e.take = it.take ?? null; e.may = !!it.may;
         if (e.group.parent !== root) { root.add(e.group); e.group.scale.set(1, 1, 1); }
       }
       for (const [id, e] of all) if (e.where === 'placed' && e.tag === tag && !ids.has(id)) { if (e.group.parent === root) { dropThing(e.group); all.delete(id); } }
@@ -72,8 +80,9 @@ export function createStore(R) {
       for (const d of p.world ?? []) {
         const e = entry(d);
         live.add(d.id);
-        if (e.where !== 'world' || !e.sys || e.yaw !== d.yaw || dist(e.sys, d.pos) > 1e-4) {
-          e.sys = d.pos; e.yaw = d.yaw; e.q.copy(turnAt(d.pos, d.yaw));
+        if (e.where !== 'world' || !e.sys || e.yaw !== d.yaw || e.f || d.aboard || dist(e.sys, d.pos) > 1e-4) {
+          e.f = d.aboard ? g.shipFrame : null; e.yaw = d.yaw; e.mid = null;
+          if (e.f) { const q = qYawPitch(d.yaw ?? 0, 0); e.l = {p: d.aboard, q: new THREE.Quaternion(q[1], q[2], q[3], q[0])}; carry(e); } else { e.sys = d.pos; e.q.copy(turnAt(d.pos, d.yaw)); }
           if (e.group.parent !== root) { root.add(e.group); e.group.scale.set(1, 1, 1); }
         }
         e.where = 'world';
@@ -94,9 +103,18 @@ export function createStore(R) {
       const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
       m.decompose(p, q, sc);
       const eye = R.game.camera().eye;
-      e.settle = {from: [p.x + eye[0], p.y + eye[1], p.z + eye[2]], q, k: sc.x, t: 0, s};
+      const from = [p.x + eye[0], p.y + eye[1], p.z + eye[2]], f = e.f;
+      e.settle = {from: f ? f.toLocal(from) : from, q: f ? new THREE.Quaternion(f.q[1], f.q[2], f.q[3], f.q[0]).invert().multiply(q) : q, k: sc.x, t: 0, s};
     },
-    /** It flies along these points, one every `dt` seconds; unseen before `wait` is over. */
+    follow,
+    /** A point and a turn that stay where they are in the frame of the body, though it flies: a function for a movement of the hand. */
+    still(p, q) {
+      const f = g.frame;
+      if (f !== g.shipFrame) return () => ({p, q});
+      const l = f.toLocal(p), k = new THREE.Quaternion(f.q[1], f.q[2], f.q[3], f.q[0]).invert().multiply(q);
+      return () => ({p: f.toSys(l), q: new THREE.Quaternion(f.q[1], f.q[2], f.q[3], f.q[0]).multiply(k)});
+    },
+    /** It flies along these points, one every `dt` seconds (aboard a ship: its own points); unseen before `wait` is over. */
     fly(id, path, dt, end, {wait = 0, spin = null} = {}) { const e = all.get(id); if (e) e.fly = {path, dt, t: -wait, end, axis: new THREE.Vector3(Math.random() - 0.5, 0.2, Math.random() - 0.5).normalize(), w: spin ?? 5 + Math.random() * 3}; },
     light(id) { for (const L of [S.list, S.placed]) for (const e of L) { const on = e.id === id; if (e.lit !== on) { e.lit = on; litThing(e.group, on); } } },
     step(dt) {
@@ -109,6 +127,7 @@ export function createStore(R) {
     },
     draw(eye) {
       const Q = tmpQ, up = R.game.frameUp(g.frame);
+      follow();
       for (const L of [S.list, S.placed]) for (const e of L) {
         const G = e.group;
         if (G.parent !== root) continue;
@@ -118,12 +137,14 @@ export function createStore(R) {
           if (e.fly.t < 0) { G.visible = false; continue; }
           const f = e.fly, x = Math.min(f.path.length - 1.0001, f.t / f.dt), i = Math.floor(x), k = x - i, a = f.path[i], b = f.path[i + 1];
           p = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+          if (e.f) p = e.f.toSys(p);
           const left = (f.path.length - 1) * f.dt - f.t;
           Q.multiply(tmpQ2.setFromAxisAngle(f.axis, f.w * left * Math.min(1, left * 2)));
         } else if (e.settle) {
-          const s = e.settle, k = easeIO(s.t / s.s);
-          p = [s.from[0] + (p[0] - s.from[0]) * k, s.from[1] + (p[1] - s.from[1]) * k, s.from[2] + (p[2] - s.from[2]) * k];
-          Q.copy(s.q).slerp(e.q, k);
+          const s = e.settle, k = easeIO(s.t / s.s), o = e.f ? e.f.toSys(s.from) : s.from;
+          p = [o[0] + (p[0] - o[0]) * k, o[1] + (p[1] - o[1]) * k, o[2] + (p[2] - o[2]) * k];
+          if (e.f) Q.set(e.f.q[1], e.f.q[2], e.f.q[3], e.f.q[0]).multiply(s.q); else Q.copy(s.q);
+          Q.slerp(e.q, k);
         }
         const x = p[0] - eye[0], y = p[1] - eye[1], z = p[2] - eye[2], d2 = x * x + y * y + z * z;
         G.visible = d2 < e.see * e.see;
