@@ -8,18 +8,21 @@
 // one instanced mesh a part, all of it built at the start (ADR 0057).
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import './sounds.mjs';
 import {Shape, material, P} from '../machine.mjs';
 import {dist} from '../../game/math.mjs';
 
 const TAKEN = 0.4; // of a crate's time: the clamp has it (region/net.rs)
 const HALF = 0.58; // a crate is 1.16 m
 const L = 3.3; // a link of the arm
-const GAP = 1.36, BELT_V = 4.6, LIFT_V = 2.6, SEE = 320;
+const GAP = 1.36, BELT_V = 4.6, LIFT_V = 2.6, ARM_V = 8.5, SEE = 320;
 const STAGES = 5, STAGE = 1.5;
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;
 const smooth = (x) => { const c = clamp(x); return c * c * c * (c * (c * 6 - 15) + 10); };
+/** Towards a point, at most `d` metres. */
+const near = (p, to, d) => { const v = p.map((x, i) => to[i] - x), l = Math.hypot(...v); return l <= d ? to : p.map((x, i) => x + v[i] * d / l); };
 /** From one point to another over the height `h`: up, across, down. */
 function over(a, b, h, e) {
   const up = smooth(e / 0.24), go = smooth((e - 0.1) / 0.64), dn = smooth((e - 0.68) / 0.32);
@@ -99,7 +102,7 @@ export function createArms(R, K) {
       const bay = PL.spots.find((x) => x.id === s.dock), at = (kind) => (PL.decor ?? []).find((x) => x.kind === kind && x.id === s.id);
       if (!bay) continue;
       const tail = Math.sign(s.tail[2] - bay.pos[2]) || -1, rail = at('loader'), arm = at('fillarm'), y0 = s.drop?.[1] ?? 0;
-      const d = {place, id: s.dock, spot: s, bay, tail, i: docks.length, seq: '', p: null, p0: null, holds: null, belt: [], open: 0, lift: {y: 0, good: null, up: true}, swing: 0, low: 0, jaw: 0, live: false, y0};
+      const d = {place, frame: g.frames[place], id: s.dock, spot: s, bay, tail, i: docks.length, seq: '', p: null, p0: null, holds: null, belt: [], open: 0, lift: {y: 0, good: null, up: true}, swing: 0, low: 0, jaw: 0, live: false, y0};
       if (s.type === 'filler') {
         if (!arm) continue;
         Object.assign(d, {kind: 'filler', joint: arm.pos, side: arm.side ?? 1});
@@ -222,12 +225,19 @@ export function createArms(R, K) {
 
   // ---------- one step of a dock ----------
 
+  /** A sound of a machine, where it is, for who stands near. */
+  function snd(S, p, name, gain) {
+    const at = S.frame.toSys(p), d = dist(at, R.game.eyeWorld());
+    if (d < 80) R.sfx(name, {at, gain: gain * Math.min(1, 6 / d)});
+  }
+
   function step(S, d, dt, fresh) {
     if (d.kind === 'filler') return fill(S, d, dt, fresh);
     const t = tasks.get(`${S.place}/${d.id}`) ?? null;
     const k = t ? (t.comes ? -1 : clamp(t.k + (g.t - R.stT) / t.T, -9, 1)) : 0, seq = t ? `${t.id}#${t.n}` : '';
     if (seq !== d.seq) {
       // The crate before this one is where it had to be: into the store it goes on by itself.
+      if (d.holds && !fresh) snd(S, d.p, 'dockSet', d.to === 'store' ? 0.5 : 0.8);
       if (d.holds && d.to === 'store') { if (d.kind === 'rail') d.belt.push({z: d.ze - 0.72, good: d.holds, dir: -1}); else Object.assign(d.lift, {good: d.holds, y: 0, up: false}); }
       d.holds = null; d.seq = seq; d.p0 = d.p.slice(); d.ab = null;
     }
@@ -238,11 +248,11 @@ export function createArms(R, K) {
       d.ab = [a ?? d.ab?.[0], b ?? d.ab?.[1]];
       const [A, B] = d.ab;
       if (A && k < TAKEN) {
-        if (k <= 0) { glide(d, [A[0], d.hover, A[2]], dt); d.p0 = d.p.slice(); } else d.p = over(d.p0, A, d.hover, k / TAKEN);
+        if (k <= 0) { glide(d, [A[0], d.hover, A[2]], dt); d.p0 = d.p.slice(); } else d.p = near(d.p, over(d.p0, A, d.hover, k / TAKEN), ARM_V * dt);
         d.jaw = Math.max(0, d.jaw - dt * 4 * (k > TAKEN - 0.06 ? -1 : 1));
       } else if (B && k >= TAKEN) {
-        if (!d.holds) { d.holds = t.good; d.to = t.to; if (t.from === 'store') taken(d); }
-        d.p = over(A ?? d.p, B, d.hover, (k - TAKEN) / (1 - TAKEN));
+        if (!d.holds) { d.holds = t.good; d.to = t.to; if (t.from === 'store') taken(d); if (!fresh) snd(S, d.p, 'dockGrab', 0.6); }
+        d.p = near(d.p, over(A ?? d.p, B, d.hover, (k - TAKEN) / (1 - TAKEN)), ARM_V * dt);
         d.jaw = Math.min(1, d.jaw + dt * 6);
       }
     } else {
@@ -275,8 +285,9 @@ export function createArms(R, K) {
       if (c.dir > 0) { const z = Math.min(to, c.z + BELT_V * dt); moves ||= z > c.z + 1e-4; c.z = Math.max(c.z, z); to = c.z - GAP; } else { c.z -= BELT_V * dt; moves = true; }
     }
     d.belt = d.belt.filter((c) => c.dir > 0 || c.z > zs);
-    const near = d.belt.some((c) => c.z < d.z0 + 2.6) || inn.length < want, o = clamp(d.open + (near ? 2.2 : -1.2) * dt);
-    moves ||= o !== d.open; d.open = fresh ? +near : o;
+    const wide = d.belt.some((c) => c.z < d.z0 + 2.6) || inn.length < want, o = clamp(d.open + (wide ? 2.2 : -1.2) * dt);
+    if (!fresh && ((d.open === 0 && o > 0) || (d.open === 1 && o < 1))) snd({frame: d.frame}, [d.x, d.sill + 1, d.z0], 'dockHatch', 0.45);
+    moves ||= o !== d.open; d.open = fresh ? +wide : o;
     return !moves && !want;
   }
   /** The lift of an open dock: down for a crate, up with it, and the other way round. */
@@ -295,6 +306,7 @@ export function createArms(R, K) {
     const t = tasks.get(`${S.place}/${d.id}`), on = !!t && !t.comes && t.good === 'water';
     if (on) { const h = R.vehicles.toSys(t.car, [0, 2.95, 1.45]); if (h) d.hatch = S.frame.toLocal(h); }
     const was = [d.swing, d.low];
+    if (on && !fresh && d.low > 0.96 && !d.sat) { d.sat = true; snd(S, d.hatch, 'dockValve', 0.7); } else if (!on) d.sat = false;
     if (fresh) { d.swing = d.low = +on; } else if (on) { d.swing = clamp(d.swing + dt / 1.2); if (d.swing > 0.98) d.low = clamp(d.low + dt / 0.9); } else { d.low = clamp(d.low - dt / 0.9); if (d.low < 0.02) d.swing = clamp(d.swing - dt / 1.4); }
     d.busy = on;
     return was[0] === d.swing && was[1] === d.low;
@@ -350,17 +362,31 @@ export function createArms(R, K) {
   }
   const WHITE = new THREE.Color(0xffffff);
 
+  /** The nearest arm and the nearest pipe at work are heard. */
+  function voices(T, ear) {
+    let arm = null, pipe = null;
+    for (const S of sites) for (const d of S.docks) {
+      if (!d.live || !d.busy) continue;
+      const at = S.frame.toSys(d.kind === 'filler' ? d.hatch ?? d.joint : d.p), far = dist(at, ear.eye);
+      if (d.kind === 'filler') { if (d.low > 0.9 && (!pipe || far < pipe.far)) pipe = {at, far, d, t: tasks.get(`${S.place}/${d.id}`)}; } else if (!arm || far < arm.far) arm = {at, far, d};
+    }
+    const ka = arm ? ear.fall(arm.far, 5, 110) : 0, kp = pipe ? ear.fall(pipe.far, 5, 90) : 0;
+    if (ka > 0.004) T.dock_arm = {gain: 0.16 * ka * (0.25 + Math.min(1, arm.d.v / 4)), pos: ear.toEar(arm.at), v: arm.d.v, load: arm.d.holds ? 1 : 0};
+    if (kp > 0.004) T.dock_water = {gain: 0.3 * kp, pos: ear.toEar(pipe.at), full: clamp((pipe.t?.k ?? 0) + (g.t - R.stT) / (pipe.t?.T ?? 4))};
+  }
+
   return {
-    sites,
+    sites, voices,
     step(dt) {
       read();
       const eye = R.game.eyeWorld();
       for (const S of sites) {
-        const near = dist(S.sys, eye) < SEE;
+        const seen = dist(S.sys, eye) < SEE;
         let moved = false;
         for (const d of S.docks) {
-          if (!near) { d.live = false; continue; }
-          const rest = step(S, d, dt, !d.live), was = d.rest;
+          if (!seen) { d.live = false; continue; }
+          const from = d.p, rest = step(S, d, dt, !d.live), was = d.rest;
+          if (from && dt > 0) d.v = (d.v ?? 0) * 0.7 + 0.3 * Math.hypot(d.p[0] - from[0], d.p[1] - from[1], d.p[2] - from[2]) / dt;
           d.rest = rest;
           if (!rest || !was || !d.live) { pose(S, d); moved = true; }
           d.live = true;

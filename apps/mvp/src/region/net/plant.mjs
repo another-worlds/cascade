@@ -5,7 +5,7 @@
 import {COL, icon, goodIcon, credits, clock, crates, metres} from './kit.mjs';
 
 const X0 = 24, TOP = 196, W = 1232;
-const STATE = {run: ['Работает', COL.green], no_input: ['Ждёт сырьё', COL.amber], full: ['Склад полон', COL.dim], broken: ['Сломано', COL.red], captured: ['Захвачено', COL.red]};
+const STATE = {run: ['Работает', COL.green], no_input: ['Ждёт сырьё', COL.amber], full: ['Ждёт заказ', COL.cyan], broken: ['Сломано', COL.red], captured: ['Захвачено', COL.red]};
 const TRUCK = {idle: ['ждёт рейса', COL.dim], drive: ['подъезжает', COL.cyan], load: ['грузят', COL.cyan], unload: ['разгружают', COL.green], stopped: ['остановлен', COL.red]};
 
 export function plantPage(R, K) {
@@ -25,8 +25,8 @@ export function plantPage(R, K) {
         if (Object.keys(r.in ?? {}).length) { cx += K.goodsRow(ui, r.in, cx, cy - 18, 34, per); icon(ui.ctx, 'right', cx + 14, cy - 30, 36, COL.dim, 2.4); cx += 48; }
         cx += K.goodsRow(ui, r.out, cx, cy - 18, 34, per);
         ui.text('в минуту', cx, cy - 18, 30, COL.dim, {weight: 500});
-        ui.text('Загрузка', x + 480, cy + 36, 32, COL.dim, {weight: 500});
-        ui.bar(x + 624, cy + 14, 420, 24, l.k, l.state === 'run' ? COL.green : l.state === 'broken' || l.state === 'captured' ? COL.red : COL.amber);
+        ui.text('Загрузка за час', x + 480, cy + 36, 32, COL.dim, {weight: 500});
+        ui.bar(x + 748, cy + 14, 296, 24, l.k, col);
         ui.text(`${Math.round(l.k * 100)} %`, x + 1064, cy + 37, 36, COL.text, {weight: 650});
       }
     });
@@ -90,10 +90,10 @@ export function plantPage(R, K) {
       const ids = [...(s.lines?.length ? ['lines'] : []), 'store', 'docks', 'trips'];
       if (!ids.includes(t.st.tab)) t.st.tab = t.id.includes('dock') ? 'docks' : ids[0];
       const n = (R.st.net.trucks ?? []).filter((q) => q.to === node.id && q.state === 'drive' && q.units).length;
-      ui.tabs(X0, 114, 800, 66, ids.map((id) => ({id, label: TABS[id]})), t.st.tab, (id) => { t.st.tab = id; }, 36);
+      ui.tabs(X0, 114, 760, 66, ids.map((id) => ({id, label: TABS[id]})), t.st.tab, (id) => { t.st.tab = id; }, 36);
       const [word, col] = K.status(node.id);
-      ui.circle(868, 148, 11, col);
-      ui.text(s.status === 'ok' ? (n ? `Работает, груз в пути: ${n}` : word) : s.why ? s.why[0].toUpperCase() + s.why.slice(1) : word, 890, 160, 32, col, {weight: 600, max: ui.w - 920});
+      ui.circle(826, 148, 11, col);
+      ui.text(s.status === 'ok' ? (n ? `Работает, сюда едут: ${n}` : word) : s.why ? s.why[0].toUpperCase() + s.why.slice(1) : word, 850, 160, 32, col, {weight: 600, max: ui.w - 874});
       ({lines, store, docks, trips})[t.st.tab](ui, node, s);
     },
   };
