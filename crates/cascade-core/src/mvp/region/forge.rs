@@ -636,6 +636,13 @@ impl World {
         };
         let (parts, need, buy) = self.forge_plan(&ids)?;
         let job = a["job"].as_str().map(str::to_string);
+        // Only what the taken job asks for is made out of the works' material.
+        if let Some(j) = &job {
+            let mut of = d.jobs.iter().zip(&self.region.forge.jobs);
+            if !of.any(|(x, run)| x.id == *j && x.module == id && run.status == "taken") {
+                return Err("по этому наряду делают другое".into());
+            }
+        }
         // The parts of a job come from the works.
         let cost: i64 = if job.is_some() {
             0
@@ -1166,6 +1173,9 @@ impl World {
                 if o.parts.iter().any(|p| p.id == CRYSTAL_BOARD) {
                     m["board"] = json!(CRYSTAL_BOARD);
                 }
+                if let Some(j) = &o.job {
+                    m["job"] = json!(j);
+                }
                 "module".to_string()
             }
             _ => {
@@ -1583,6 +1593,9 @@ impl World {
             .unwrap_or("")
             .to_string();
         let def = d.modules.get(&id).ok_or("это не модуль")?;
+        if t.module.as_ref().is_some_and(|m| m["job"].is_string()) {
+            return Err("сделано по наряду: сдайте на экране верстака".into());
+        }
         let target = self.fit_target(a["car"].as_str(), p, &def.target)?;
         let spot = TLoc::Spot {
             place: format!("fit:{target}"),

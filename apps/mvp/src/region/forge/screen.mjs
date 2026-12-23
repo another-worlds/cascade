@@ -89,12 +89,12 @@ export function createForgeScreen(R, bench) {
   // ---- what the bench can make
   function open(t, id) {
     const s = t.st;
-    s.recipe = id; s.opts = data.weapons[id] ? {...data.weapons[id].start} : {};
+    s.recipe = id; s.job = null; s.opts = data.weapons[id] ? {...data.weapons[id].start} : {};
   }
   function list(ui, t, C) {
     const W = 604, tile = (id, x, y, name, sub, right, accent) => ui.button({id: `r:${id}`, x, y, w: W, h: 98, text: name, sub, right, accent, size: 42, hint: `открыть: ${name}`, onPress: () => open(t, id)});
     const own = pieces('alloy').filter((p) => p.module?.by === 'player').length;
-    Object.entries(data.weapons).forEach(([id, w], i) => tile(id, 28 + i * (W + 16), 190, w.name, `${id === 'carbine' ? 'шесть узлов на выбор' : 'тихий, на бедре'}${own ? ' · из своих слитков' : ''}`, '', own > 1 && id === 'carbine'));
+    Object.entries(data.weapons).forEach(([id, w], i) => tile(id, 28 + i * (W + 16), 190, w.name, `${id === 'carbine' ? (own ? '6 узлов' : 'шесть узлов на выбор') : (own ? 'на бедре' : 'тихий, на бедре')}${own ? ' · из своих слитков' : ''}`, '', own > 1 && id === 'carbine'));
     ui.text('Модули', 34, 338, 40, C.dim, {weight: 700}); ui.rect(200, 324, ui.w - 228, 3, C.line);
     Object.entries(data.modules).forEach(([id, m], i) => {
       const v = Math.round((changesOf(data, {module: id})[0][1] - 1) * 100);

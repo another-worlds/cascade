@@ -645,6 +645,12 @@ fn the_works_give_the_material_of_their_own_job_and_get_it_back() {
     let r = act(&mut w, term, take);
     assert_eq!(r["ok"], true, "{r}");
     let order = json!({"kind": "forge_choose", "recipe": "plate", "job": "make_plate"});
+    let r = act(
+        &mut w,
+        eye,
+        json!({"kind": "forge_choose", "recipe": "carbine", "job": "make_plate"}),
+    );
+    assert_eq!(r["ok"], false, "not a carbine for the plate's job: {r}");
     let buy = json!({"kind": "forge_buy", "good": "alloy"});
     let r = act(&mut w, eye, order.clone());
     assert_eq!(r["ok"], true, "{r}");
