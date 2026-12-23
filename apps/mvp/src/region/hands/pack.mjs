@@ -1,7 +1,9 @@
 // The backpack, opened for real (key I): the body goes down on a knee, the
-// pack comes over the shoulder onto the lap and opens; the things in it are
-// the same things, seen from above. The world goes on (BODY-1, WORLD-3). Its
-// own small screen in the lid says litres and kilograms (BODY-3).
+// pack comes over the shoulder onto the lap and opens; who sits at a table
+// puts it on the table and leans over it, who sits on a bench has it on the
+// lap. The things in it are the same things, seen from above. The world goes
+// on (BODY-1, WORLD-3). Its own small screen in the lid says litres and
+// kilograms (BODY-3).
 import * as THREE from 'three';
 import {Kit, bbox, tube, solidMaterial, P} from '../things.mjs';
 import {placeMove} from './moves.mjs';
@@ -9,11 +11,13 @@ import {createLay} from './lay.mjs';
 import {FONT, COL} from '../../ui/panel.mjs';
 import {surfaceBelow} from './ray.mjs';
 import {eyeOf} from '../../body.mjs';
-import {add, clamp, qmul, qrot, qYawPitch, yawPitchOf} from '../../game/math.mjs';
+import {add, mad, clamp, qmul, qrot, qYawPitch, yawPitchOf} from '../../game/math.mjs';
 
 const W = 0.56, D = 0.40, H = 0.15, WALL = 0.018, TILT = 0.34;
 /** From the eyes to the middle of its floor: down, forward. */
 const DOWN = 0.56, AHEAD = 0.45, KNEEL = 1.02;
+/** Who sits at a table straightens up and leans over the pack: the eyes go up and forward. */
+const OVER = {up: 0.17, ahead: 0.19};
 const easeIO = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const F = {c: 0x434d58, r: 0.92}, F2 = {c: 0x37404a, r: 0.92}, IN = {c: 0x707b86, r: 0.95}, IN2 = {c: 0x5e6974, r: 0.95};
 
@@ -88,15 +92,44 @@ export function createPack(ctx) {
   void COL;
 
   const lay = createLay(W - 0.02, D - 0.02, {low: true, layers: 3});
-  const st = {on: false, k: 0, phase: 'shut', t: 0, eye: null, yaw: 0, own: false, from: null, lidK: 0};
+  const st = {on: false, k: 0, phase: 'shut', t: 0, eye: null, yaw: 0, own: false, from: null, lidK: 0, end: null, tilt: TILT, off: [0, 0, 0], head: null, table: false};
   let seen = null, frame = null;
 
   /** Where the pack's floor is for eyes at `eye` looking along `yaw` (the frame's own metres). */
   const spotOf = (eye, yaw) => add(eye, [-Math.sin(yaw) * AHEAD, -DOWN, -Math.cos(yaw) * AHEAD]);
-  function clear(eye, yaw) {
-    const p = spotOf(eye, yaw), r = 0.30;
-    return !(g.frame.colliders(p[0] - r, p[2] - r, p[0] + r, p[2] + r) ?? []).some((c) => (c.type === 'box' && c.min[1] < p[1] + 0.35 && c.max[1] > p[1] - 0.05) || (c.type === 'obb' && c.y0 < p[1] + 0.35 && c.y1 > p[1] - 0.05 && Math.hypot(c.x - p[0], c.z - p[2]) < Math.max(c.hx, c.hz) + r));
+  /** Does a solid cross this box? (`colliders` answers by its grid: more than what is there.) */
+  const crossed = (f, x0, z0, x1, z1, y0, y1) => (f.colliders(x0, z0, x1, z1) ?? []).some((c) => (c.type === 'box' && c.min[1] < y1 && c.max[1] > y0 && c.min[0] < x1 && c.max[0] > x0 && c.min[2] < z1 && c.max[2] > z0)
+    || (c.type === 'obb' && c.y0 < y1 && c.y1 > y0 && Math.hypot(c.x - (x0 + x1) / 2, c.z - (z0 + z1) / 2) < Math.max(c.hx, c.hz) + (x1 - x0) / 2));
+  const empty = (x, z, r, y0, y1) => !crossed(g.frame, x - r, z - r, x + r, z + r, y0, y1);
+  /** Is the floor of the pack free there, and (lid) the air where its lid stands? */
+  function clear(eye, yaw, lidToo) {
+    const p = spotOf(eye, yaw);
+    if (!empty(p[0], p[2], 0.30, p[1] - 0.05, p[1] + 0.35)) return false;
+    return !lidToo || empty(p[0] - Math.sin(yaw) * 0.36, p[2] - Math.cos(yaw) * 0.36, 0.22, p[1] + 0.12, p[1] + 0.55);
   }
+  /**
+   * A free place for it on the table before the one who sits: {at, yaw},
+   * {busy} when things stand there, null when there is no table.
+   */
+  function onTable(yaw) {
+    const f = g.frame, eye = g.pose.eye, fw = [-Math.sin(yaw), 0, -Math.cos(yaw)], rt = [Math.cos(yaw), 0, -Math.sin(yaw)];
+    const hw = W / 2 + WALL + 0.012, hd = D / 2 + WALL + 0.012;
+    let busy = false;
+    for (const s of [0, 0.16, -0.16, 0.32, -0.32]) for (const d of [0.48, 0.53, 0.58, 0.64, 0.70, 0.78]) {
+      const c = mad(mad(eye, fw, d), rt, s), h = surfaceBelow(f, c, -0.26, 0.5);
+      if (h == null) continue;
+      const corner = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => mad(mad(c, rt, a * hw), fw, b * hd));
+      if (corner.some((p) => { const y = surfaceBelow(f, p, -0.26, 0.5); return y == null || Math.abs(y - h) > 0.012; })) continue;
+      const xs = corner.map((p) => p[0]), zs = corner.map((p) => p[2]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+      const stands = crossed(f, x0, z0, x1, z1, h + 0.03, h + 0.4)
+        || R.st.person.world.some((t) => { if (!t.pos) return false; const p = f.toLocal(t.pos); if (Math.abs(p[1] - h) > 0.15) return false; const q = [p[0] - c[0], 0, p[2] - c[2]], z = store.get(t.id)?.size, r = z ? Math.max(z[0], z[2]) / 2 : 0.05; return Math.abs(q[0] * rt[0] + q[2] * rt[2]) < hw + r && Math.abs(q[0] * fw[0] + q[2] * fw[2]) < hd + r; });
+      if (stands) { busy = true; continue; }
+      return {at: [c[0], h + 0.028, c[2]], yaw};
+    }
+    return busy ? {busy} : null;
+  }
+  const no = (a, b) => { R.toast(a, b); R.sfx('ui', {kind: 'deny', gain: 0.3}); return true; };
+  const TURNS = [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI];
 
   function open() {
     if (st.on) return close();
@@ -106,21 +139,35 @@ export function createPack(ctx) {
     if (ctx.held && ctx.two(ctx.held.kind)) { R.toast('Руки заняты', 'X — поставить'); return true; }
     if (g.pose && g.pose.kind !== 'sit') { R.toast('Лёжа рюкзак не открыть', 'E — встать'); return true; }
     if (!g.pose && !g.body.grounded) return true;
+    // On the table of the one who sits there, on the lap where there is none,
+    // on the free side of the floor of the one who stands.
+    let yaw = g.body.yaw, table = null;
+    const low = [g.body.pos[0], g.body.pos[1] + KNEEL, g.body.pos[2]];
+    if (g.pose) {
+      yaw = yawPitchOf(qrot(g.pose.q, [0, 0, -1])).yaw;
+      table = onTable(yaw);
+      if (table?.busy) return no('На столе нет места', 'уберите вещи: рюкзаку нужно полметра');
+      if (!table && !clear(g.pose.eye, yaw, true)) return no('Здесь тесно', 'рюкзак некуда поставить');
+    } else {
+      const a = TURNS.find((x) => clear(low, g.body.yaw + x, true)) ?? TURNS.find((x) => clear(low, g.body.yaw + x));
+      if (a === undefined) return no('Здесь тесно', 'рюкзак некуда поставить: отойдите на шаг');
+      yaw += a;
+    }
     if (R.W.tool) R.W.tool = null;
     frame = g.frame;
     st.on = true; st.phase = 'in'; st.t = 0; seen = null;
+    st.table = !!table; st.tilt = table ? 0 : TILT; st.off = [0, 0, 0]; st.yaw = yaw;
     if (g.pose) {
-      // On the lap of the one who sits.
-      st.own = false; st.eye = g.pose.eye.slice(); st.yaw = Math.atan2(...yawOfLook());
+      if (table) st.off = [-Math.sin(yaw) * OVER.ahead, OVER.up, -Math.cos(yaw) * OVER.ahead];
+      st.own = false; st.eye = add(g.pose.eye, st.off); st.end = table ? table.at : spotOf(st.eye, yaw);
+      // The eyes turn to it; when it shuts they go back to where they looked.
+      const v0 = [st.end[0] - st.eye[0], 0, st.end[2] - st.eye[2]];
+      st.head = {from: {...g.head}, to: {yaw: near(Math.atan2(-v0[0], -v0[2]) - yaw), pitch: -0.78}, back: {...g.head}};
     } else {
-      const eye = eyeOf(g.body), f = g.frame, floor = g.body.pos[1];
-      const low = [g.body.pos[0], floor + KNEEL, g.body.pos[2]];
-      let yaw = g.body.yaw;
-      for (const a of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI]) if (clear(low, g.body.yaw + a)) { yaw = g.body.yaw + a; break; }
-      st.own = true; st.eye = low; st.yaw = yaw; st.from = {eye, q: qYawPitch(g.body.yaw, g.body.pitch)};
+      const eye = eyeOf(g.body);
+      st.own = true; st.eye = low; st.end = spotOf(low, yaw); st.from = {eye, q: qYawPitch(g.body.yaw, g.body.pitch)};
       g.head = {yaw: 0, pitch: 0}; g.crouch = false; g.body.vel = [0, 0, 0];
       g.pose = {kind: 'kneel', eye: eye.slice(), q: st.from.q, limits: {yaw: 0.6, up: 0.5, down: 0.5}};
-      void f; void surfaceBelow;
     }
     R.sfx('rustle', {gain: 0.4});
     // The right hand brings it over the shoulder, then draws the zip.
@@ -131,7 +178,6 @@ export function createPack(ctx) {
     }));
     return true;
   }
-  const yawOfLook = () => { const f = qrot(qmul(g.pose.q, qYawPitch(g.head.yaw, 0)), [0, 0, -1]); return [-f[0], -f[2]]; };
   const v = new THREE.Vector3();
   /** A point of the pack in the camera's frame. */
   const hand = (p) => rig.toCam(sysOf(p), v.clone()).add(new THREE.Vector3(0.02, 0.05, 0.10));
@@ -139,7 +185,7 @@ export function createPack(ctx) {
   function close() {
     if (!st.on || st.phase === 'out') return true;
     st.phase = 'out'; st.t = 0;
-    if (st.own) { const p = g.pose, q = qmul(p.q, qYawPitch(g.head.yaw, g.head.pitch)); st.from = {eye: p.eye.slice(), q}; g.head = {yaw: 0, pitch: 0}; p.q = q; }
+    if (st.own) { const p = g.pose, q = qmul(p.q, qYawPitch(g.head.yaw, g.head.pitch)); st.from = {eye: p.eye.slice(), q}; g.head = {yaw: 0, pitch: 0}; p.q = q; } else st.head.from = {...g.head};
     R.sfx('hand_zip', {gain: 0.3, s: 0.16, shut: true}); R.sfx('rustle', {gain: 0.35, delay: 0.12});
     return true;
   }
@@ -149,14 +195,14 @@ export function createPack(ctx) {
   const qx = new THREE.Quaternion(), qy = new THREE.Quaternion(), qf = new THREE.Quaternion(), qb = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
   function pose() {
     const f = frame ?? g.frame, k = easeIO(st.k), eye = st.eye, yaw = st.yaw;
-    const end = spotOf(eye, yaw);
-    // Behind the right shoulder → in an arc over it → the lap.
+    const end = st.end;
+    // Behind the right shoulder → in an arc over it → the lap or the table.
     const right = [Math.cos(yaw), 0, -Math.sin(yaw)], fw = [-Math.sin(yaw), 0, -Math.cos(yaw)];
     const a = add(eye, [right[0] * 0.42 - fw[0] * 0.30, -0.10, right[2] * 0.42 - fw[2] * 0.30]), b = add(eye, [right[0] * 0.52 + fw[0] * 0.30, -0.22, right[2] * 0.52 + fw[2] * 0.30]);
     const u = 1 - k, p = [0, 1, 2].map((i) => u * u * a[i] + 2 * u * k * b[i] + k * k * end[i]);
     at.p = f.toSys(p);
     qf.set(f.q[1], f.q[2], f.q[3], f.q[0]);
-    qb.setFromAxisAngle(Y, yaw).multiply(qx.setFromAxisAngle(X, TILT));
+    qb.setFromAxisAngle(Y, yaw).multiply(qx.setFromAxisAngle(X, st.tilt));
     at.q.copy(qf).multiply(qb).multiply(qy.setFromAxisAngle(X, u * 1.2));
   }
   const sysOf = (p) => { v.set(p[0], p[1], p[2]).applyQuaternion(at.q); return [at.p[0] + v.x, at.p[1] + v.y, at.p[2] + v.z]; };
@@ -214,10 +260,12 @@ export function createPack(ctx) {
       if (g.frame !== frame || g.pose?.kind !== (st.own ? 'kneel' : 'sit') || !R.st.person?.back) {
         // Taken away by something stronger (a jump, a death): it is on the back again.
         st.on = false; st.k = st.lidK = 0; store.unplace('pack'); root.visible = false;
+        R.rest.off = [0, 0, 0];
         if (g.pose?.kind === 'kneel') g.pose = null;
         return;
       }
       st.t += dt;
+      if (!st.own) sitting();
       if (st.phase === 'in') {
         st.k = clamp((st.t - 0.10) / 0.42, 0, 1); st.lidK = easeIO((st.t - 0.62) / 0.34);
         if (st.own) { const k = easeIO(st.t / 0.55); for (let i = 0; i < 3; i++) g.pose.eye[i] = st.from.eye[i] + (st.eye[i] - st.from.eye[i]) * k; Q(st.from.q, tq).slerp(Q(qYawPitch(st.yaw, -0.84), tq2), k); g.pose.q = [tq.w, tq.x, tq.y, tq.z]; }
@@ -238,5 +286,14 @@ export function createPack(ctx) {
       hinge.rotation.x = -st.lidK * 1.95;
     },
   };
+  /** Who sits: the eyes over the pack while it is open, back when it shuts. */
+  function sitting() {
+    const out = st.phase === 'out', k = out ? 1 - easeIO(st.t / 0.34) : st.phase === 'on' ? 1 : easeIO(st.t / 0.55);
+    R.rest.off = st.off.map((v) => v * k);
+    const h = st.head, m = out ? easeIO(st.t / 0.34) : st.t < 0.6 ? easeIO(st.t / 0.55) : -1;
+    if (m < 0 || (st.phase === 'on')) return;
+    const b = out ? h.back : h.to;
+    g.head = {yaw: h.from.yaw + (b.yaw - h.from.yaw) * m, pitch: h.from.pitch + (b.pitch - h.from.pitch) * m};
+  }
   function near(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
 }

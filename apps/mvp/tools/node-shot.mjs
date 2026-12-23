@@ -123,6 +123,7 @@ function draw(scene, camera) {
 
 // ---------- the plan ----------
 
+globalThis.keepPageCopies = true; // the pictures are drawn from the numbers of the geometry (src/region/slim.mjs)
 const page = await openNodePage(resolve(build), '?debug&fixed=1');
 const M = globalThis.__mvp;
 for (const s of plan) {

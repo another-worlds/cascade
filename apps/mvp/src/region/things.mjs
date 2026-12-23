@@ -448,9 +448,16 @@ const BUILD = {
   },
   handbox(k) {
     const B = {c: 0x5c6771, r: 0.55, m: 0.05}, D = {c: 0x3a434b, r: 0.6};
-    k.add(bbox(0.5, 0.265, 0.34, 0.014), B, {p: [0, 0.14, 0]});
-    k.add(bbox(0.52, 0.045, 0.36, 0.012), D, {p: [0, 0.2925, 0]});
-    k.add(bbox(0.44, 0.012, 0.28, 0.006), B, {p: [0, 0.317, 0]});
+    // A hollow body and a lid on a hinge at its far edge (hands/box.mjs opens it).
+    const I = {c: 0x8a959e, r: 0.7, m: 0.02}, lid = new Kit();
+    k.add(bbox(0.5, 0.016, 0.34, 0.006), B, {p: [0, 0.0155, 0]}); k.add(bbox(0.466, 0.004, 0.306, 0.0015), I, {p: [0, 0.0235, 0]});
+    for (const s of [-1, 1]) {
+      k.add(bbox(0.016, 0.262, 0.34, 0.006), B, {p: [s * 0.242, 0.139, 0]}); k.add(bbox(0.5, 0.262, 0.016, 0.006), B, {p: [0, 0.139, s * 0.162]});
+      k.add(bbox(0.0025, 0.24, 0.306, 0.001), I, {p: [s * 0.2328, 0.144, 0]}); k.add(bbox(0.466, 0.24, 0.0025, 0.001), I, {p: [0, 0.144, s * 0.1528]});
+      k.add(bbox(0.05, 0.02, 0.016, 0.004), P.steel, {p: [s * 0.15, 0.262, -0.174]});
+    }
+    lid.add(bbox(0.52, 0.040, 0.36, 0.012), D, {p: [0, 0.0225, 0.172]}); lid.add(bbox(0.44, 0.012, 0.28, 0.006), B, {p: [0, 0.045, 0.172]}); lid.add(bbox(0.462, 0.004, 0.302, 0.0015), I, {p: [0, 0.0015, 0.172]});
+    lid.add(bbox(0.10, 0.012, 0.022, 0.004), P.rubber, {p: [0, 0.012, 0.357]});
     for (const x of [-1, 1]) for (const z of [-1, 1]) { k.add(bbox(0.046, 0.262, 0.046, 0.008), D, {p: [x * 0.232, 0.139, z * 0.152]}); k.add(bbox(0.06, 0.02, 0.06, 0.007), P.rubber, {p: [x * 0.226, 0.01, z * 0.146]}); }
     for (const y of [0.075, 0.15]) for (const z of [-1, 1]) k.add(bbox(0.4, 0.014, 0.008, 0.003), D, {p: [0, y, z * 0.1705]});
     for (const s of [-1, 1]) {
@@ -461,7 +468,7 @@ const BUILD = {
       k.add(bbox(0.036, 0.024, 0.01, 0.003), P.orange, {p: [s * 0.13, 0.252, 0.188]});
     }
     k.label(CELL.box, 0.13, 0.0557, {p: [0, 0.2, 0.1712]});
-    return {size: [0.565, 0.325, 0.385], handles: {x: 0.272, y: 0.215}};
+    return {size: [0.565, 0.325, 0.385], handles: {x: 0.272, y: 0.215}, lid: {geo: lid.merge(), p: [0, 0.27, -0.172]}};
   },
   carbine(k) {
     // Modelled aiming at −z, then laid on its side.
@@ -718,7 +725,8 @@ export function thingMesh(kind, data = {}) {
   const body = new THREE.Mesh(m.solid, M.solid);
   body.name = `thing:${kind}:body`;
   g.add(body);
-  const u = {kind, key: m.key, size: m.size, body, water: null, glass: null, gauge: null, ml: 0, model: m};
+  const u = {kind, key: m.key, size: m.size, body, water: null, glass: null, gauge: null, lid: null, ml: 0, model: m};
+  if (m.lid) { u.lid = new THREE.Mesh(m.lid.geo, M.solid); u.lid.position.set(...m.lid.p); u.lid.castShadow = body.castShadow; g.add(u.lid); }
   if (m.water) {
     u.water = new THREE.Mesh(m.water.geo, waterMaterial());
     u.water.renderOrder = 1;
@@ -768,7 +776,7 @@ export function levelWater(group, up = null) {
 /** Light the thing under the dot (or stop). */
 export function litThing(group, on) {
   const u = group.userData.thing, M = mats();
-  if (u) u.body.material = on ? u.hi ?? M.hi : u.solid ?? M.solid;
+  if (u) { u.body.material = on ? u.hi ?? M.hi : u.solid ?? M.solid; if (u.lid) u.lid.material = u.body.material; }
 }
 /** Free what belongs to this copy alone (the water's material). */
 export function dropThing(group) { group.userData.thing?.water?.material.dispose(); group.removeFromParent(); }
