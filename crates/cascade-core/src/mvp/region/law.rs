@@ -1059,6 +1059,11 @@ impl World {
             "crime_seen",
             json!({"deed": d.id, "witness": w.id, "place": w.place, "name": w.name, "at": w.pos, "says": words, "s": w.total_s}),
         );
+        // The visor tells of the report that comes through first, not of every voice.
+        let earlier = |x: &Witness| x.state == "call" && x.left_s <= w.left_s;
+        if d.wits.iter().any(earlier) {
+            return;
+        }
         self.law_say(
             &w.name,
             &format!("{}: «{words}»", w.name),
@@ -1073,7 +1078,9 @@ impl World {
             "report_lost",
             json!({"deed": d.id, "witness": w.id, "why": why}),
         );
-        if d.kind != "seen" {
+        // While another voice still reports there is nothing to be glad of.
+        let more = |x: &Witness| x.id != w.id && matches!(x.state.as_str(), "call" | "wait");
+        if d.kind != "seen" && !d.wits.iter().any(more) {
             self.law_say("", a, b, "ok", Some(w.pos));
         }
     }
@@ -1648,6 +1655,7 @@ impl World {
         let w = &mut d.wits[k];
         w.state = "quiet".into();
         let (id, who, pos, deed) = (w.id.clone(), w.name.clone(), w.pos, d.id.clone());
+        let more = d.wits.iter().any(|x| x.state == "call");
         self.fact(
             "report_stopped",
             json!({"deed": deed, "witness": id, "how": how}),
@@ -1655,7 +1663,11 @@ impl World {
         self.law_say(
             &who,
             &format!("{who}: «{words}»"),
-            "доклада не будет",
+            if more {
+                "но докладывает ещё один"
+            } else {
+                "доклада не будет"
+            },
             "ok",
             Some(pos),
         );
