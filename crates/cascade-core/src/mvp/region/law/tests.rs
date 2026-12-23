@@ -645,6 +645,26 @@ fn a_passing_patrol_knows_who_owes_and_who_is_wanted() {
 }
 
 #[test]
+fn a_bullet_in_a_soldier_is_a_wound_of_the_second_level() {
+    let mut w = World::new(205);
+    let p = eyes(&w, "farm", YARD);
+    stand(&mut w, p);
+    run(&mut w, 0.3);
+    let at = w.region.geo.xz(p);
+    let id = w.squad_spawn("garrison", "apc", 4, [at[0] + 14.0, at[1]], 0.0, false);
+    run(&mut w, 0.3);
+    let k = w.region.squads.group(&id).unwrap();
+    let chest = w.region.squads.groups[k].men[3].pos;
+    w.region_hit(&format!("squad:{id}/3"), 12, chest, "player");
+    run(&mut w, 3.0);
+    let r = &w.region.law.records;
+    let seen = r.first().map(|r| (r.kind.as_str(), r.org.as_str(), r.level));
+    assert_eq!(seen, Some(("wound", "garrison", 2)), "{r:?}");
+    assert_eq!(w.law_rep_of("garrison"), -100);
+    assert!(w.region.squads.groups[k].hostile, "they fire back");
+}
+
+#[test]
 fn who_answered_for_it_gets_half_of_the_name_back() {
     let mut w = World::new(205);
     let p = eyes(&w, "farm", YARD);

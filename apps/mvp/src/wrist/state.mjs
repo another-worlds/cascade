@@ -235,7 +235,8 @@ export function createModel({core, game, work, region, places}) {
   }
   function shopTask(j) {
     const mend = j.kind === 'repair', to = mend ? (j.car ? {car: j.car, label: 'Вездеход заказчика'} : {node: j.node}) : {place: j.node, terminal: 'works_forge'};
-    const steps = mend ? [{id: 'find', text: 'Проверить машину заказчика тестером и найти причину', done: false}, {id: 'mend', text: 'Починить узел', done: false}] : [{id: 'make', text: 'Собрать на большом верстаке', done: false}, {id: 'give', text: j.min_q ? `Сдать здесь же, качество от ${j.min_q}` : 'Сдать здесь же', done: false}];
+    const steps = mend ? [{id: 'find', text: 'Проверить машину заказчика тестером и найти причину', done: false}, {id: 'mend', text: 'Починить узел', done: false}]
+      : j.kind === 'weapon' ? [{id: 'find', text: 'Найти мёртвый узел по приборам верстака', done: false}, {id: 'mend', text: 'Заменить узел и сдать карабин здесь же', done: false}] : [{id: 'make', text: 'Собрать на большом верстаке', done: false}, {id: 'give', text: j.min_q ? `Сдать здесь же, качество от ${j.min_q}` : 'Сдать здесь же', done: false}];
     if (j.status === 'taken') steps[0].now = true;
     return {src: 'shop', part: 'shop', icon: mend ? 'repair' : 'forge', kind: 'Заказ', steps, now: steps.find((s) => s.now) ?? null, target: m.resolve(to), take: j.act ?? null};
   }
