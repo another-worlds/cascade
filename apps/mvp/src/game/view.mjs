@@ -140,10 +140,13 @@ export function createView(world, places, opts = {}) {
         b.group.updateMatrix();
         const u = moon.material.uniforms;
         u.uCut.value.set(...b.cuts[0]); u.uCut2.value.set(...(b.cuts[1] ?? [0, 0, 0, 0]));
-        u.uCutM.value.copy(b.group.matrix).invert(); u.uUnder.value = b.under;
+        u.uCutM.value.copy(b.group.matrix).invert();
       }
       const F = b.frame;
       const r = [cameraWorld[0] - F.origin[0], cameraWorld[1] - F.origin[1], cameraWorld[2] - F.origin[2]];
+      // Only eyes that went down see where the ground's skirts would hang; from
+      // the yard a coarse patch that lies low is still ground, not a hole.
+      if (b === ways) moon.material.uniforms.uUnder.value = r[0] * F.y[0] + r[1] * F.y[1] + r[2] * F.y[2] < 0.6 ? b.under : 0;
       b.update(dt, [r[0] * F.x[0] + r[1] * F.x[1] + r[2] * F.x[2], r[0] * F.y[0] + r[1] * F.y[1] + r[2] * F.y[2], r[0] * F.z[0] + r[1] * F.z[1] + r[2] * F.z[2]]);
     }
     ship.group.position.set(shipPose.pos[0] - cameraWorld[0], shipPose.pos[1] - cameraWorld[1], shipPose.pos[2] - cameraWorld[2]);
