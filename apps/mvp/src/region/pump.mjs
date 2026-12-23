@@ -183,12 +183,12 @@ export function createPump(R, carry) {
   plates.add('БАК', [SG[0], SG[1] + 1.24, SG[2] - 0.13], Z, 0.3, 0.1, {bg: '#15191d', fg: '#4fd6ff', size: 0.72});
 
   // The window of the rotor in the motor's casing, over the desk.
-  const RW = [-32.1, 3.1, -18.86];
+  const RW = [-32.1, 3.05, -18.6];
   s.ring('metal', P.steel, RW, 0.36, 0.035, 'z', {seg: 56, tube: 14});
   s.cyl('paint', P.black, [RW[0], RW[1], RW[2] - 0.02], 0.35, 0.04, 'z', {seg: 48});
   for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2; s.bolt([RW[0] + Math.cos(a) * 0.36, RW[1] + Math.sin(a) * 0.36, RW[2] + 0.036], 0.014); }
-  s.box('paint', P.slate, [RW[0], RW[1] + 0.5, RW[2] - 0.03], [0.48, 0.16, 0.03], 0.008);
-  plates.add('РОТОР', [RW[0], RW[1] + 0.5, RW[2] - 0.0135], Z, 0.42, 0.11, {bg: '#e9edf0', size: 0.66});
+  s.box('paint', P.slate, [RW[0] - 0.98, RW[1], -18.785], [0.78, 0.28, 0.03], 0.008);
+  plates.add('РОТОР', [RW[0] - 0.98, RW[1], -18.7685], Z, 0.72, 0.22, {bg: '#e9edf0', size: 0.66});
 
   // The hatches: a chamber out of the casing, the seat, lamps, the tester's box.
   hatches.forEach((h, i) => {
