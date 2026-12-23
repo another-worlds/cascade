@@ -387,12 +387,25 @@ const BUILD = {
     return {size: [0.114, 0.095, 0.086], water: {geo: lathe([[0, 0.008], [0.032, 0.009], [0.0355, 0.017], [0.038, 0.05], [0.0387, 0.088], [0, 0.088]], 28), y0: 0.008, y1: 0.084, r: 0.037, ml: 300}};
   },
   ration(k) {
-    k.add(bbox(0.158, 0.034, 0.108, 0.01), P.olive, {p: [0, 0.017, 0]});
-    k.add(bbox(0.172, 0.005, 0.122, 0.0022), P.foil, {p: [0, 0.0355, 0]});
-    k.label(CELL.ration, 0.146, 0.0975, {p: [0, 0.0385, 0], r: [-PI / 2, 0, 0]});
-    k.add(bbox(0.03, 0.0022, 0.018, 0.001), P.orange, {p: [0.085, 0.036, 0.046], r: [0, 0, -0.12]});
-    for (const s of [-1, 1]) k.add(bbox(0.1, 0.02, 0.004, 0.002), {...P.olive, c: 0x5d634b}, {p: [0, 0.016, s * 0.0535]});
-    return {size: [0.18, 0.04, 0.124]};
+    // A tray of three dishes under a film with the label; the hands peel the film and take the bar (hands/uses.mjs).
+    const O = P.olive, I = {c: 0x6b7159, r: 0.6}, lid = new Kit(), bite = new Kit();
+    k.add(bbox(0.152, 0.006, 0.102, 0.0025), O, {p: [0, 0.003, 0]}); k.add(bbox(0.146, 0.002, 0.096, 0.0008), I, {p: [0, 0.0068, 0]});
+    for (const s of [-1, 1]) {
+      k.add(bbox(0.158, 0.033, 0.006, 0.0025), O, {p: [0, 0.0175, s * 0.051]}); k.add(bbox(0.006, 0.033, 0.108, 0.0025), O, {p: [s * 0.076, 0.0175, 0]});
+      k.add(bbox(0.172, 0.004, 0.0125, 0.0015), P.foil, {p: [0, 0.0342, s * 0.0545]}); k.add(bbox(0.0125, 0.004, 0.122, 0.0015), P.foil, {p: [s * 0.0798, 0.0342, 0]});
+      k.add(bbox(0.1, 0.02, 0.004, 0.002), {...O, c: 0x5d634b}, {p: [0, 0.016, s * 0.0535]});
+    }
+    k.add(bbox(0.004, 0.024, 0.098, 0.0012), O, {p: [-0.012, 0.018, 0]}); k.add(bbox(0.086, 0.024, 0.004, 0.0012), O, {p: [0.032, 0.018, 0.004]});
+    // Stew with pieces in it, green peas, two bars of bread.
+    k.add(bbox(0.080, 0.014, 0.044, 0.005), {c: 0x8a4422, r: 0.38}, {p: [0.031, 0.0145, -0.0215]});
+    for (let i = 0; i < 9; i++) k.add(bbox(0.011, 0.008, 0.010, 0.0025), i % 3 ? {c: 0x6d3218, r: 0.5} : {c: 0xc9772f, r: 0.5}, {p: [0.001 + (i % 5) * 0.0145, 0.0225, -0.034 + (i * 7 % 4) * 0.0085], r: [0.2, i * 1.3, 0.1]});
+    for (let i = 0; i < 32; i++) k.add(cyl(0.0043, 0.0076, 0.0028, 8), {c: i % 4 ? 0x6f9f3a : 0x86b548, r: 0.45}, {p: [-0.003 + (i % 8) * 0.0098 + (i >> 3) % 2 * 0.004, 0.0105 + (i * 5 % 3) * 0.0016, 0.0125 + (i >> 3) * 0.0097]});
+    const B = {c: 0xc08a4c, r: 0.8}, bar = (kk, x) => { kk.add(bbox(0.026, 0.017, 0.084, 0.0055), B, {p: [x, 0.0175, 0]}); for (let i = 0; i < 4; i++) kk.add(bbox(0.018, 0.0022, 0.004, 0.0009), {c: 0x8d5a28, r: 0.85}, {p: [x, 0.0262, -0.027 + i * 0.018], r: [0, 0.5, 0]}); };
+    bar(k, -0.0585); bar(bite, 0);
+    lid.add(bbox(0.170, 0.0016, 0.120, 0.0007), P.foil, {p: [0.085, 0.0008, 0]});
+    lid.label(CELL.ration, 0.146, 0.0975, {p: [0.086, 0.0022, 0], r: [-PI / 2, 0, 0]});
+    lid.add(bbox(0.03, 0.0022, 0.018, 0.001), P.orange, {p: [0.171, 0.0005, 0.046], r: [0, 0, -0.12]});
+    return {size: [0.18, 0.04, 0.124], lid: {geo: lid.merge(), p: [-0.085, 0.0366, 0]}, bite: {geo: bite.merge(), p: [-0.0285, 0, 0]}};
   },
   air(k) {
     k.add(lathe([[0, 0], [0.034, 0], [0.048, 0.006], [0.0545, 0.02], [0.0555, 0.034], [0.0555, 0.2], [0.053, 0.219], [0.043, 0.237], [0.026, 0.247], [0.018, 0.249], [0.018, 0.255], [0, 0.255]], 32), P.white);
@@ -727,6 +740,7 @@ export function thingMesh(kind, data = {}) {
   g.add(body);
   const u = {kind, key: m.key, size: m.size, body, water: null, glass: null, gauge: null, lid: null, ml: 0, model: m};
   if (m.lid) { u.lid = new THREE.Mesh(m.lid.geo, M.solid); u.lid.position.set(...m.lid.p); u.lid.castShadow = body.castShadow; g.add(u.lid); }
+  if (m.bite) { u.bite = new THREE.Mesh(m.bite.geo, M.solid); u.bite.position.set(...m.bite.p); g.add(u.bite); }
   if (m.water) {
     u.water = new THREE.Mesh(m.water.geo, waterMaterial());
     u.water.renderOrder = 1;
@@ -776,7 +790,7 @@ export function levelWater(group, up = null) {
 /** Light the thing under the dot (or stop). */
 export function litThing(group, on) {
   const u = group.userData.thing, M = mats();
-  if (u) { u.body.material = on ? u.hi ?? M.hi : u.solid ?? M.solid; if (u.lid) u.lid.material = u.body.material; }
+  if (u) { u.body.material = on ? u.hi ?? M.hi : u.solid ?? M.solid; if (u.lid) u.lid.material = u.body.material; if (u.bite) u.bite.material = u.body.material; }
 }
 /** Free what belongs to this copy alone (the water's material). */
 export function dropThing(group) { group.userData.thing?.water?.material.dispose(); group.removeFromParent(); }
