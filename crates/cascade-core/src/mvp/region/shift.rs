@@ -1510,7 +1510,7 @@ impl World {
                 .iter()
                 .filter(|p| p.counts && p.verdict != Some(true))
                 .count() as i64;
-            if l.ok + way >= d.norm + 1 {
+            if l.ok + way > d.norm {
                 l.spawn_in = 1.0;
                 return;
             }
@@ -2871,8 +2871,8 @@ mod tests {
             seen.push(print);
             // The tester: this hatch out of the norm, the others in it.
             hold(&mut w, "tester", None);
-            for h in 0..3 {
-                let r = pump(&mut w, FRONT[h], "probe", json!({"hatch": h}));
+            for (h, front) in FRONT.into_iter().enumerate() {
+                let r = pump(&mut w, front, "probe", json!({"hatch": h}));
                 assert_eq!(r["fits"], h != i, "{bad} {h}: {r}");
                 assert!(r["value"].is_number());
             }

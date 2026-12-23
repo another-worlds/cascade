@@ -63,6 +63,8 @@ export function addMachineSounds() {
     /** The lid on its hinges: a short creak, or a heavy shut and four snaps. */
     lid_open(E, t, o) { const d = out(E, t, o); burst(E, d, t, 'white', 'highpass', 2600, 4200, 0.7, 0.25, 0.22, 0.01); tone(E, d, t + 0.03, 'sawtooth', 210, 330, 0.28, 0.045, 0.06); tone(E, d, t + 0.2, 'sawtooth', 300, 240, 0.22, 0.03, 0.05); tone(E, d, t + 0.5, 'sine', 84, 60, 0.12, 0.35, 0.004); metal(E, d, t + 0.5, 260, 0.3, 0.07, [1, 2.1, 3.4]); },
     lid_shut(E, t, o) { const d = out(E, t, {...o, wet: 0.15}); burst(E, d, t, 'pink', 'bandpass', 700, 400, 1, 0.22, 0.12, 0.08); tone(E, d, t + 0.28, 'sine', 96, 40, 0.28, 1.0, 0.002); burst(E, d, t + 0.28, 'brown', 'lowpass', 1100, 240, 0.7, 0.16, 0.9, 0.002); metal(E, d, t + 0.285, 230, 0.4, 0.13, [1, 1.83, 2.9, 4.2]); for (let i = 0; i < 4; i++) { burst(E, d, t + 0.46 + i * 0.075, 'white', 'highpass', 2800, 2200, 0.8, 0.018, 0.4, 0.001); tone(E, d, t + 0.46 + i * 0.075, 'sine', 230, 140, 0.04, 0.35, 0.001); } },
+    /** One drop of a leaking parcel. */
+    drip(E, t, o) { const d = out(E, t, o), f = 780 + 520 * Math.random(); tone(E, d, t, 'sine', f, f * 1.9, 0.045, 0.5, 0.002); burst(E, d, t + 0.01, 'white', 'bandpass', 3200, 2200, 2, 0.012, 0.18, 0.001); },
     /** Knuckles on a glass pipe: a dull one is full, a ringing one is empty. */
     knock(E, t, o) {
       const d = out(E, t, o), f = o.full ?? 0;
