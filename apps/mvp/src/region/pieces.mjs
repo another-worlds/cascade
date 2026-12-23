@@ -24,6 +24,7 @@ import * as THREE from 'three';
 import {Kit, PAT, makeLight, placeMaterial, cuts, clamp, lerp, hash, rng, lin, mix, fixWords, dirOf} from './look.mjs';
 import {makePeople} from '../people.mjs';
 import {placeUniforms} from '../places.mjs';
+import {planRooms, splitByRoom, OUTSIDE} from './seen.mjs';
 
 export {Kit, PAT, makeLight, placeMaterial, cuts, clamp, lerp, hash, rng, lin, mix, dirOf};
 
@@ -480,7 +481,7 @@ export class Look {
       root.visible = !eye || this.near < 90;
       if (!root.visible) return;
       const t = placeUniforms.uTime.value;
-      for (const p of ups) p.update(t, eye);
+      for (const p of ups) p.update(t, eye, this.unseen);
       wear?.(eye);
     });
   }
@@ -621,6 +622,9 @@ export class Look {
     DRESS[this.id]?.(this, K);
     const chunks = K.build(this.group);
     fixWords(K, Object.values(chunks).flat().filter((m) => m.name.endsWith(':word')));
+    // One mesh a room: a room that is not seen is not drawn (seen.mjs).
+    const plan = planRooms(this.id, P);
+    if (plan) for (const k of ['in', 'deep', 'shell', 'out']) if (chunks[k]) chunks[k] = chunks[k].flatMap((m) => splitByRoom(m, plan, k === 'shell' || k === 'out'));
     this.chunks = chunks;
     if (P.paved?.length) this.pool(P.paved);
     this.makeDoors();
@@ -639,8 +643,14 @@ export class Look {
       for (const m of K.moving) if (this.far === undefined || this.far < 500) m(dt, eye);
     };
     void base;
-    return {group: this.group, colliders: this.colliders, anchors: this.anchors, doors: this.doors, people: this.people ?? null, look: this, update, dispose() {}};
+    return {group: this.group, colliders: this.colliders, anchors: this.anchors, doors: this.doors, people: this.people ?? null, look: this, update, dispose() {}, plan: plan?.hang(this.doors) ?? null, ...halves(chunks, this.pools)};
   }
+}
+
+/** What belongs to the rooms and what stands outside, for seen.mjs. */
+function halves(chunks, pools = []) {
+  const all = [...Object.values(chunks).flat(), ...pools], out = (m) => m.userData.room === OUTSIDE || m.userData.room === undefined && !/:(in|deep):/.test(m.name);
+  return {inner: all.filter((m) => !out(m)), outer: all.filter(out)};
 }
 
 /** Linear [r, g, b] → a hex the paint takes. */

@@ -14,6 +14,7 @@ import {dist, norm} from './math.mjs';
 import {createShadows} from './shadows.mjs';
 import {createLightPool} from './lights.mjs';
 import {placeSeen} from './walk.mjs';
+import {createSeen} from '../region/seen.mjs';
 import {shipContact} from './contact.mjs';
 
 const tq = (q) => new THREE.Quaternion(q[1], q[2], q[3], q[0]);
@@ -105,6 +106,9 @@ export function createView(world, places, opts = {}) {
   ship.cabin.material.envMap = scene.environment;
   scene.add(ship.group);
   const contact = shipContact(ship);
+
+  // What no opening shows to the eyes is left out of the picture (region/seen.mjs).
+  const seen = createSeen({renderer, scene, camera, built, ship: ship.group, sun, shadows});
 
   // Every lamp of the places and the ship shines through a fixed set of lights (lights.mjs).
   const lamps = createLightPool(scene);
@@ -206,6 +210,8 @@ export function createView(world, places, opts = {}) {
   }
 
   function updateSky(cameraWorld, terrainBudget) {
+    // Under the ground, behind shut doors, nobody sees it; the first picture outside calls it again.
+    if (seen.info.dark && !terrainBudget) return;
     atmo.update(cameraWorld, camera);
     const o = terrainBudget ? {budget: terrainBudget, budgetMs: 1e9} : {};
     planet.update(cameraWorld, camera, o);
@@ -241,15 +247,19 @@ export function createView(world, places, opts = {}) {
 
   function render() {
     renderer.info.reset();
+    seen.before();
+    if (seen.info.back) updateSky(lastCam);
     placeSeen(scene);
+    seen.crop();
     renderer.render(scene, camera);
     shadows.after();
+    seen.after();
   }
   if (lite) shadows.set(false);
 
   return {
     renderer, camera, scene, atmo, planet, moon, clouds, stars, belt, built, ship, marker, streaks, sun,
-    place, updateSky, render, warm, lamps,
+    place, updateSky, render, warm, lamps, seen,
     setFov(f) { camera.fov = f; camera.updateProjectionMatrix(); },
     setLite(v) { if (!!v !== lite) shadows.set(!v); lite = !!v; clouds.group.visible = !lite; resize(); },
     shadows,

@@ -66,7 +66,7 @@ const wrap = (a) => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TA
 
 export function createGuards(R) {
   const {g, view} = R, built = view.built.prison;
-  const root = new THREE.Group(); root.name = 'prison-guards'; root.visible = false; root.userData.keep = true;
+  const root = new THREE.Group(); root.name = 'prison-guards'; root.visible = false; root.userData.keep = true; root.userData.rooms = 'moving';
   built.group.add(root);
   const list = new Map();
   for (const s of g.places.prison.spots) {

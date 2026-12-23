@@ -13,7 +13,7 @@ const L = -8, O = -13;
 
 export function createWorks(R) {
   const {g, view} = R, D = R.data.prison, B = view.built.prison.look, T = B.T;
-  const root = new THREE.Group(); root.name = 'prison-works'; root.userData.keep = true;
+  const root = new THREE.Group(); root.name = 'prison-works'; root.userData.keep = true; root.userData.rooms = 'still';
   view.built.prison.group.add(root);
   const spot = (id) => g.places.prison.spots.find((s) => s.id === id);
 

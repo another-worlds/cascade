@@ -20,6 +20,7 @@ import {lookMaterial, groundMaterial, DOORS} from './looks/material.mjs';
 import {fileBytes} from '../files.mjs';
 import lightUrl from '../../models/looks_light.bin';
 import lightHead from '../../models/looks_light.json';
+import {planRooms} from './seen.mjs';
 
 let lightBin = null;
 /** Fetch the baked light, before the first place is built. */
@@ -261,7 +262,7 @@ function peopleOf(P, B, root, light) {
       if (p.way) { p.kept ??= p.way; p.way = on ? p.kept : {...p.kept, a: [1e6, 1e6], b: [1e6, 1e6 + p.L]}; } else if (!on) { p.kept ??= p.x; p.x = 1e6; } else if (p.kept !== undefined) p.x = p.kept;
       return true;
     },
-    update(t, eye) { for (const c of crowd) c.update(t, eye); },
+    update(t, eye, unseen) { for (const c of crowd) c.update(t, eye, unseen); },
   };
 }
 /** The baked light where somebody stands: the nearest points of the bake. */
@@ -417,7 +418,7 @@ export function buildLook2(id, P) {
     for (const q of meshes) q.m.visible = q.box.distanceToPoint(p) < q.near;
     doors.step(dt, eye);
     for (const s of spins) s.m.rotation[s.axis] = time * s.v;
-    people.update(placeUniforms.uTime.value, eye);
+    people.update(placeUniforms.uTime.value, eye, B.unseen);
     for (const f of B.tick) f(dt, time, eye);
   };
   // What the foot meets there, for the sound of the steps: a rug, a room's floor, a deck; null: ask the others.
@@ -427,7 +428,7 @@ export function buildLook2(id, P) {
     for (const r of P.rooms ?? []) if (p[0] > r.min[0] - 0.3 && p[0] < r.max[0] + 0.3 && p[2] > r.min[2] - 0.3 && p[2] < r.max[2] + 0.3 && p[1] > r.min[1] - 0.3 && p[1] < r.max[1]) return B.steps[r.id] ?? B.steps['*'] ?? null;
     return null;
   };
-  return {group, colliders, anchors, doors: doors.byId, people, look: B, underfoot, update, dispose() {}};
+  return {group, colliders, anchors, doors: doors.byId, people, look: B, underfoot, update, dispose() {}, plan: planRooms(id, P)?.hang(doors.byId) ?? null};
 }
 
 const view = (id, label, place, x, z, look) => ({id: `look-${id}`, label, group: 'district', at: {place, x, z, look}});
