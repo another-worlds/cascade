@@ -174,7 +174,9 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
   labour: { stations: [{place, spot, kind: 'intake'|'furnace'|'press'|'planter', state, …}],
             jobs: [{id, node, board, org, title, text, pay, rep, status: 'open'|'active'|'done', have, need, unit, steps, act, drop}],
             veins: {'place/spot': {rev, gone: [lump]}}, mined, held },   // rev: the face changed, ask `labour_look`
-  forge:  { benches: {…}, items: [{id, kind: 'module'|'weapon', …}], jobs: […], repairs: […] },
+  forge:  { bench: {order: {recipe, kind, phase, parts, need, job}, stock, prices, spares, result, gauge},
+            stand, range: {shots, hits, group_cm}, gun: {range, every, damage, …}, pistol, fitted, bonus,
+            items: [{id, kind: 'module'|'weapon', rows, module}], jobs: […], repairs: [{id: '<car>/<part>', a, b, live, open, units, …}] },
   law:    { rep: {org: n}, rank: {org: name}, wanted: {org: 0…3}, fine, crimes: […],
             status: 'free'|'wanted'|'arrest'|'transport'|'prison'|'escaped', sentence_s, left_s,
             price: {org: k}, moved: {org: {d, why, t}}, link, relay_off,       // k: the shops' price for this name
@@ -358,6 +360,23 @@ sources for the fixed pool (`game/lights.mjs`).
 | `R.rest.sit(place, spot)`, `.lie(…)`, `.up()`, `.state` | down and up with the body's movement; `'sit'`, `'lie'`, `'moving'` or null |
 | `R.rest.wakeIn(place, bed)`, `.sitIn(place, seat)` | at once and with free hands: a waking, a start |
 | `thingMesh(kind, data)`, `thingShell(group)` (`things.mjs`) | the model of a thing; one geometry of it for an outline |
+
+### What the big bench gives (`R.forge`, the acts `forge_…`)
+
+| Call | Meaning |
+| --- | --- |
+| `R.forge.bench.next()` | the next move at the bench in at most eight words: `{say, here, sub, at, slot}`; its wall, its screen and the lamps show the same |
+| `R.forge.bench.pointOf(what, slot, i)`, `.repair.pointOf(id, what, k)`, `.range.pointOf(…)`, `.fit.pointOf(…)` | the system point of what a hand touches there: the bots look at it |
+| `R.forge.busy()` | the dot is on a service box or a module's place: E belongs to it |
+| `forge_choose {recipe, opts, job?}`, `_buy {good}`, `_load`, `_start`, `_place {slot, off, turn}`, `_fasten {slot, k}`, `_arm`, `_check`, `_take`, `_cancel` | from the choice to the thing in the hand |
+| `forge_open`, `_strip {slot}`, `_spare {part}`, `_insert {thing?}` | a weapon in the cradle: a unit off, another one on |
+| `forge_fit {thing, car?}`, `_unfit {thing}`, `_stand`, `_stand_take`, `_target` | a module on the suit, a vehicle or the ship; the test stand; a clean target |
+| `forge_repair_look`, `_measure {at}`, `_power {on}`, `_open {open}`, `_bolt`, `_pull {unit}`, `_put {unit, how}`, `_test`, `_patch`, `_swap`, all with `{id}` | the deep repair of a vehicle's part (ADR 0066) |
+| `forge_job_take {id}`, `_job_hand {id}`, `_job_drop {id}` | the paid jobs of the bench; `kind`: `repair`, `module`, `weapon` |
+
+In the core others ask `forge_bonus(target, what)` (a factor, 1.0 without a module),
+`forge_gun(kind)` (the numbers of the player's weapon) and `forge_at_range(from, to)`
+(a shot inside the lane troubles nobody).
 
 ### What the vehicles, the roads and the dust give (`R.vehicles`, `R.roads`, `R.dust`)
 
