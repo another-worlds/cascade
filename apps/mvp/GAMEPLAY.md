@@ -57,6 +57,7 @@ are poses in the frame of the vehicle or the place.
 | `…/region/vehicle.rs` | ground vehicles |
 | `…/region/person.rs` | things, hands, belt, pack, water, air |
 | `…/region/daily.rs`, `toss.rs`, `data/mvp-daily.json` | the everyday things of the rooms (switches, sinks, tea, stoves, drawers, notes, foam); what falls, rolls and is knocked |
+| `…/region/locks.rs`, `data/mvp-locks.json` | the chambers between the air and the vacuum: pressure, pumps, two doors, the lever; the curtains of air (ADR 0088). The data is **generated** by `tools/gen-locks.mjs` |
 | `…/region/labour.rs` | work of the chain: mine face, intake, furnace, press, planter |
 | `…/region/shift.rs` | the pump at «Ледник» (find, mend, run) and the sorting shift at «Перевал» |
 | `…/region/forge.rs` | the big bench, modules, weapons, deep repair |
@@ -86,6 +87,7 @@ are poses in the frame of the vehicle or the place.
 | `…/src/region/rest.mjs`, `lean.mjs` | sit, lie, stand up; lean on an edge or against a wall |
 | `…/src/region/daily.mjs`, `daily/*.mjs`, `folk.mjs` | the everyday things under the hand; the still people stop the body |
 | `apps/mvp/tools/region/daily.mjs`, `bodies.mjs`, `bodies.json` | the generator's side: where an everyday thing hangs, hidden solids for what only the look draws |
+| `…/src/region/locks.mjs`, `locks/look.mjs`, `locks/sounds.mjs` | the chambers on the page: who opens a leaf, lamps, panels, vents, the hiss that dies with the air; the curtains of air |
 | `…/src/region/net.mjs`, `labour.mjs`, `shift.mjs`, `forge.mjs`, `law.mjs`, `prison.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
 | `…/src/region/arms.mjs`, `arms/*.mjs`, `forge/long.mjs`, `forge/targets.mjs` | the shotgun, the submachine gun and the rifle in the hands, throws, racks, the desk; their shapes; the targets of both lanes |
 | `…/src/region/dust.mjs`, `cars/driver.mjs`, `cars/sounds.mjs` | dust, smoke, steam and sparks for everybody; the bots' driver; the vehicles' sounds |
@@ -194,6 +196,8 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
   daily:  { off: ['place/room'], open: ['place/spot'], cups: {'place/spot': left on the rack}, stove: {'place/spot': [{thing, s}]},
             radio: {'place/spot': {station: 1…3, name, line}}, plants: {'place/spot': 0…1}, read: [note],
             fires: [{car, heat: 0…1, out, left_s}], mug, clean_s, warm_s },   // what is in a drawer: person.lockers
+  locks:  [{ place, id, p: 0…1, phase: 'air'|'vacuum'|'up'|'down', side: 0 rooms | 1 vacuum, k: [0…1, 0…1],   // chambers within 70 m; k: the two leaves
+             left, s, busy, ask: [bool, bool], call, dump, rush, blown, lack }],   // seconds to go; dump: the door the lever opens; lack: the air it cost
   tare:   { list: {<item id>: {pack, good, cond, why, g, full_g, n, open, side, share, mine, owner, next?,   // near ones and the player's own; n pieces, next: the one a hand takes
                                temp?, power_s?, fed?,  seal?, cut?,  juice?, car?,  fuse?}},   // cold (tenths of a degree) · sealed · rack · charge
             hand: {bags: {<thing id>: seconds of cold}, warm, short: {<place>: {k, pay}}} },   // short: whose taps want a canister of water
@@ -348,6 +352,19 @@ spot}` and the eyes within 2.6 m. A dry tank answers `{dry: true, text}`.
 A thing that is knocked by a throw, a shot or a foot tells its way: the fact
 `thing_fly {thing, path, dt, wait, by, spilled_ml}`; a holed one `thing_shot`. What
 came to rest on its side has `tip: true`.
+
+A chamber works by itself (`locks`, ADR 0088): who comes to a door calls it, who
+steps in is taken to the other side. By hand, with the eyes within 2.6 m of one of its
+three panels (`region().locks.at[place][].panels`):
+
+| Act | What the hands do |
+| --- | --- |
+| `lock_call {place, lock}` | the panel by a door brings the chamber to it (`wait: true`: somebody has to leave it first), the one inside sends it to the other side or turns it round: `{to: 'in'\|'out', s, wait}` |
+| `lock_lever {place, lock}` | the shut door opens at once, the air goes through it: `{door, air_g}` |
+
+Facts: `lock_cycle {place, lock, to, by, s}`, `lock_blown {place, lock, door, by,
+lost_g, drawn_g}`. `World::air_at` asks a chamber first: from half the pressure on one
+breathes the room's air.
 
 Containers by hand (`tare`, ADR 0069), within 2.6 m. A good names its container
 (`goods.<id>.pack`): `crate`, `bin`, `tank`, `cold`, `sealed`, `rack`, `charge`. It
@@ -533,6 +550,20 @@ sources for the fixed pool (`game/lights.mjs`).
 | `R.daily.byId('place/spot')`, `.use(x)`, `.stand(place, spot, d)`, `.dark(place, room)` | an everyday thing; what E does with it; where to stand before it (for a jump); how dark a room is, 0…1 |
 | `thingMesh(kind, data)`, `thingShell(group)` (`things.mjs`) | the model of a thing; one geometry of it for an outline |
 | `store.place(tag, [{d, p, q, f?, mid?, may?}])` (`R.hands.ctx.store`) | draws the things of a shelf, a locker or a clamp; with `f`, a frame, `p` and `q` are its own and fly with it |
+
+### What the chambers give (`R.locks`)
+
+| Call | Meaning |
+| --- | --- |
+| `R.locks.airAt(place, pos)` | the pressure 0…1 at a point of a place, if a chamber or a curtain knows it, else null: what a sound is carried by |
+| `R.locks.of('hub/lobby_lock')`, `.chambers`, `.curtains` | one chamber: `p`, `phase`, `side`, `left`, `doors`; all of them; the fields of air |
+| `R.locks.target(c, 'room' \| 'in' \| 'out')`, `.handle(c, at)` | the system point of a panel's button and of its lever, for a bot's eyes |
+| `R.locks.minds(door)` | does this part order that leaf? It alone sets `d.hold` and `d.tone` (0 red, 1 green, 2 amber, 3 dark) of a chamber's doors |
+| `g.waits` | the body stands before a leaf that is coming: a bot's walk is not stuck |
+
+A new building with `porch()` (`tools/region/kit.mjs`) gets its chamber by
+`node tools/gen-locks.mjs`; `node tools/check-air.mjs` floods every place of the moon from
+outside and names each room that is open to the vacuum and each door without a second one.
 
 ### What the ship gives (`R.aboard`, `cockpit.near`, `game.ship`)
 
@@ -739,4 +770,6 @@ after a change of a place's look (`--write`, then `gen-region.mjs`, a build of t
 core, and it again). `route-caught.mjs`: a capture or a death at every step of the
 escape and the true next step after it (`story-prison.mjs --way=again`: the second
 way out, to a clean register). `route-amends.mjs`: a fine and a bad name are worked
-off. `same-picture.mjs`: a place drawn whole and by what the openings show, compared.
+off. `route-locks.mjs`: through every chamber both ways, the panel, the lever, the
+curtains of air; `gen-locks.mjs --check` and `check-air.mjs`: is every room of the moon shut.
+`same-picture.mjs`: a place drawn whole and by what the openings show, compared.
