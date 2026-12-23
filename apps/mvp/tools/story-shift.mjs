@@ -29,7 +29,12 @@ await runBot('story-shift', async (bot) => {
     B.trust = () => B.R.st.law?.rep?.pereval ?? null;
   });
 
-  const first = await ev(() => { const B = __bot; B.jump('story-shift'); B.wait(1); return {t: B.g.t, step: B.step(), stage: B.l().stage, buttons: B.R.screens.buttons('hub_jobs'), said: B.said, wallet: B.R.wallet(), trust: B.trust(), pos: B.g.body.pos.map((v) => +v.toFixed(1)), frame: B.g.frame.id}; });
+  const first = await ev(() => {
+    const B = __bot, {start} = B.M;
+    // As a player begins it: the card of the start screen.
+    start.open(true); const card = start.pick('shift'), shut = !start.shown;
+    B.M.advance(0.4); B.R.refresh(); B.wait(1);
+    return {card, shut, t: B.g.t, step: B.step(), stage: B.l().stage, buttons: B.R.screens.buttons('hub_jobs'), said: B.said, wallet: B.R.wallet(), trust: B.trust(), pos: B.g.body.pos.map((v) => +v.toFixed(1)), frame: B.g.frame.id}; });
   log('at the board', first);
   check('the story begins before the board, the job is not taken yet', first.step === 'take' && first.stage === 'free' && first.frame === 'hub', first);
   await shot('board');

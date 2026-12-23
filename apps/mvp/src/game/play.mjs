@@ -496,7 +496,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     if (news) { a = news.a; b = news.b; }
     // When stuck on foot: one line toward the wristband (hints.mjs); a map
     // target: the arrow from the eyes (nav.mjs), on a free line.
-    if (g.nudge && !g.seated) { if (!a) a = g.nudge; else b = g.nudge; }
+    if (g.nudge && !g.seated) { if (!a) a = g.nudge; else if (!b || !rgp) b = g.nudge; } // never over the key of what the eyes are on
     const nl = extras.nav?.visorLine();
     if (nl && !g.awaitClick) { if (!a) a = nl; else if (!b) b = nl; }
     devices.visor.set(a, b);
