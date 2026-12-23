@@ -1,0 +1,18 @@
+{
+  "note": "Main station, a draft plan in numbers. Metres. x along the axis: the port is 0, minus is the cargo side, plus is the planet side; y up; z out of the front of the port. Proposed by the agent, Alex has not looked.",
+  "axis":  {"x0": -25000, "x1": 25000, "truss": 360, "bay": 500},
+  "star":  {"x": -22600, "arms": 4, "bays": 6, "bay": 450, "root": 350, "finger": 420, "berths": 48},
+  "bare":  {"x0": -21000, "x1": -13700},
+  "fuel":  {"x": [-12700, -11700], "around": 6, "d": 360, "r": 520},
+  "racks": {"x": [-10350, -9300, -8250, -7200, -6150, -4250, -3200], "around": 8, "len": 900, "side": 200, "r": 900},
+  "ring":  {"xA": -4750, "xB": 4750, "floor": 4100, "ceiling": 3600, "out": 4200, "in": 3550, "width": 2000, "inner_width": 1800, "segments": 54, "spokes": 6, "spoke_d": 120, "hub_r": 300, "hub_len": 900, "track_r": 150},
+  "port":  {"len": 2700, "h": 600, "half_depth": 400, "faces": 2, "groups": 20, "hall": [620, 262, 800], "niches": 8, "niche": [90, 50, 120], "group": [450, 300]},
+  "air":   {"x0": 1900, "x1": 4000, "around": 8, "d": 160, "len": 1000},
+  "water": {"x": 1450, "note": "between the port and ring B, too small for the pictures", "tanks": 4, "d": 16, "len": 40, "days_each": 10},
+  "tower": {"y0": 1000, "y1": 11000, "blade_w": 1060, "mast": 180, "sections": 20, "shield_y": 13000, "shield": [2500, 600], "reactor_y": 13400, "reactor_d": 300},
+  "docks": {"x": [-750, 0, 750], "len": 900, "side": 320, "y": -870},
+  "patrol": {"x": 7000, "berths": 12},
+  "pack":  {"x": [11000, 13200], "around": 4, "plates_each": 6},
+  "ringC": {"x": 16000, "machines": [6, 24, 42], "note": "clad in layers all the way round, never in sectors"},
+  "end":   {"x": 23500}
+}
