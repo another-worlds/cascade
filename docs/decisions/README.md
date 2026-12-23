@@ -66,3 +66,4 @@ stay as a record.
 | [0057](0057-a-fixed-set-of-lights-and-the-warm-up.md) | A fixed set of lights and a warm-up before the first frame | proposed, 2026-12-22 |
 | [0058](0058-dense-rooms-baked-in-blender.md) | Dense rooms inside a machine, their light baked in Blender | proposed, 2026-12-23 |
 | [0070](0070-the-air-and-the-picture.md) | The air has light in it, and the picture is made last | proposed, 2026-12-23 |
+| [0071](0071-the-train-is-the-clock.md) | The train is a function of the clock, and a car is a frame like the ship | proposed, 2026-12-23 |

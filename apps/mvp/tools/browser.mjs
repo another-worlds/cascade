@@ -30,7 +30,11 @@ const HARD = [`--use-angle=${process.platform === 'win32' ? 'd3d11' : 'default'}
 export async function launchBrowser(extra = []) {
   const {chromium} = await playwright();
   const chrome = process.env.CHROME ?? (existsSync('/tmp/chromium') ? '/tmp/chromium' : undefined);
-  return chromium.launch({headless: true, executablePath: chrome, args: [...(GPU ? HARD : SOFT), ...extra]});
+  const browser = await chromium.launch({headless: true, executablePath: chrome, args: [...(GPU ? HARD : SOFT), ...extra]});
+  // On a busy machine the page's 30 MB take longer than the 30 s Playwright gives them.
+  const open = browser.newPage.bind(browser);
+  browser.newPage = async (o) => { const page = await open(o); page.setDefaultNavigationTimeout(180_000); return page; };
+  return browser;
 }
 
 /** The name of the card (or of the software renderer) a page draws with. */

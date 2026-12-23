@@ -173,7 +173,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') report.errors.push({console: m.text()}); });
   page.on('pageerror', (e) => report.errors.push({pageerror: e.message}));
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1`);
-  await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 120000});
+  await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 300_000});
   const list = await page.evaluate(() => __mvp.debug.list());
   console.log(`${list.length} entries`);
   report.count = list.length;

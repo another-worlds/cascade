@@ -290,7 +290,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') report.errors.push('console: ' + m.text()); });
   page.on('pageerror', (e) => report.errors.push('page: ' + e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html${LIVE ? '' : '?fixed=1'}`);
-  await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 120_000});
+  await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 300_000});
   report.renderer = await rendererOf(page);
   await ev(helpers, {live: LIVE, fps: FPS});
   if (VIDEO) await startVideo();

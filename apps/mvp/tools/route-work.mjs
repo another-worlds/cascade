@@ -645,7 +645,7 @@ try {
   const from = opt.from ?? null;
   const q = from === 'risk' ? '&debug&start=belt-pad' : from === 'mining' ? '&debug&start=station-deck' : '';
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html?fixed=1${q}`);
-  await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 120000});
+  await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 300_000});
   await ev(installBot);
   let on = !from;
   for (const ph of phases) {

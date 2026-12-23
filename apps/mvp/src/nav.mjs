@@ -23,7 +23,7 @@ export function createNav({game, view, places, devices}) {
 
   /** The place whose plan the map shows: the body's place, or the place the ship stands at with the body aboard. */
   function placeNow() {
-    if (g.frame.kind === 'place') return g.frame.id;
+    if (g.frame.kind !== 'ship') return g.frame.place ?? g.frame.id;
     const S = game.ship;
     if (S.mode === MODE.landed && S.landedPlace >= 0) return g.order[S.landedPlace] ?? null;
     return null;
