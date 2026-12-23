@@ -33,8 +33,11 @@ import mineHead from '../models/mine_parts.json';
 import postParts from '../models/post_parts.bin';
 import postLight from '../models/post_light.webp';
 import postHead from '../models/post_parts.json';
+import cabinParts from '../models/cabin_parts.bin';
+import cabinLight from '../models/cabin_light.webp';
+import cabinHead from '../models/cabin_parts.json';
 
-const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead], dock: [dockParts, dockLight, dockHead], bay: [bayParts, bayLight, bayHead], belt: [beltParts, beltLight, beltHead], mine: [mineParts, mineLight, mineHead], post: [postParts, postLight, postHead]};
+const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead], dock: [dockParts, dockLight, dockHead], bay: [bayParts, bayLight, bayHead], belt: [beltParts, beltLight, beltHead], mine: [mineParts, mineLight, mineHead], post: [postParts, postLight, postHead], cabin: [cabinParts, cabinLight, cabinHead]};
 const kits = {};
 
 /** How bright the page shows a glowing material (the bake has its own strength for it). */
@@ -276,7 +279,7 @@ function kitMaterial(name, haze) {
   const id = (...l) => l.map((n) => `mk == ${N.indexOf(n)}`).join(' || ');
   const uniforms = {
     uKitEye: {value: new THREE.Vector3()}, uKitHaze: {value: new THREE.Vector4(...haze)},
-    uKitLight: {value: light}, uKitNoise: {value: noiseTexture()},
+    uKitLight: {value: light}, uKitDim: {value: 1}, uKitNoise: {value: noiseTexture()},
     uKitCol: {value: head.mats.map((m) => new THREE.Vector3(...m[0]))},
     uKitPar: {value: head.mats.map((m, i) => new THREE.Vector3(m[1], m[2], m[3] ? GLOW[N[i]] ?? 1 : 0))},
   };
@@ -294,11 +297,11 @@ varying vec3 vKp; varying vec2 vLuv; flat varying vec2 vLuvF; flat varying float
     vec2 lp = vLuv * vec2(textureSize(uKitLight, 0));
     float du = length(vec2(length(dFdx(lp)), length(dFdy(lp)))), dp = length(vec2(length(dFdx(vKp)), length(dFdy(vKp))));
     vec3 lm = texture2D(uKitLight, du > 90.0 * dp ? vLuvF : vLuv).rgb;
-    lm = lm * lm * ${head.range.toFixed(1)};`)
+    lm = lm * lm * ${head.range.toFixed(1)} * uKitDim;`)
       .replace('#include <common>', `#include <common>
 varying vec3 vKp; varying vec2 vLuv; flat varying vec2 vLuvF; flat varying float vKm; flat varying float vKsun;
 uniform sampler2D uKitLight; uniform sampler2D uKitNoise;
-uniform vec3 uKitEye; uniform vec4 uKitHaze;
+uniform vec3 uKitEye; uniform vec4 uKitHaze; uniform float uKitDim;
 /** A lit room behind a pane, drawn on the pane: the ray goes on into a box and takes the colour of what it hits. */
 vec3 kitRoom(vec3 p, vec3 d, vec3 n) {
   vec3 U = abs(n.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
@@ -322,22 +325,15 @@ vec3 kitRoom(vec3 p, vec3 d, vec3 n) {
   if (id.y > 0.55) shade = mix(shade, 0.42, step(0.35, fract(p.y / 0.07)) * step(1.0 - (id.y - 0.4) * 1.5, f.y));
   return tint * shade * mix(1.0, 0.55, h.z);
 }
-uniform vec3 uKitCol[${N.length}]; uniform vec3 uKitPar[${N.length}];
-vec3 kitBump(vec3 n, float h, float k) {
-  // The slope of a height field drawn on the surface, from the screen's differences.
-  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, n), r2 = cross(n, sx);
-  float det = dot(sx, r1);
-  vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-  return normalize(abs(det) * n - k * g);
-}`)
+uniform vec3 uKitCol[${N.length}]; uniform vec3 uKitPar[${N.length}];`)
       .replace('#include <color_fragment>', `#include <color_fragment>${HOLES[name] ? `
   if (all(greaterThan(vKp, vec3(${HOLES[name][0].map((v) => v.toFixed(3)).join(', ')}))) && all(lessThan(vKp, vec3(${HOLES[name][1].map((v) => v.toFixed(3)).join(', ')})))) discard;` : ''}
   int mk = int(vKm + 0.5);
   vec3 kn = abs(normalize(cross(dFdx(vKp), dFdy(vKp))));
   vec2 kq = kn.y > 0.6 ? vKp.xz : kn.x > kn.z ? vKp.zy : vKp.xy;
   float kfw = max(length(fwidth(kq)), 1e-5), kNear = 1.0 - smoothstep(0.004, 0.02, kfw);
-  vec4 kn1 = texture2D(uKitNoise, kq * 0.31), kn2 = texture2D(uKitNoise, kq * 1.9 + 0.37);
-  float kRough = uKitPar[mk].x, kBump = 0.0, kBumpK = 0.0;
+  vec4 kn1 = texture2D(uKitNoise, kq * 0.31);
+  float kRough = uKitPar[mk].x;
   vec3 kc = uKitCol[mk];
   if (${id('grate')}) {
     // Bars with holes between them; far away the holes melt into a darker sheet.
@@ -348,55 +344,41 @@ vec3 kitBump(vec3 n, float h, float k) {
     if (mix(bar, 1.0, far) < 0.5) discard;
     kc *= mix(1.0, 0.5, far);
   } else if (${id('plate')}) {
-    // A tread plate: short raised bars, turned by turns.
-    vec2 g = kq / 0.052, c = floor(g);
-    vec2 f = fract(g) - 0.5;
-    float odd = mod(c.x + c.y, 2.0);
-    vec2 r = odd > 0.5 ? vec2(f.x + f.y, f.x - f.y) : vec2(f.x - f.y, f.x + f.y);
-    float b = 1.0 - smoothstep(0.5, 1.0, length(r * vec2(0.95, 3.4)) / 0.62);
-    float nr = 1.0 - smoothstep(0.004, 0.014, kfw);
-    kBump = b * nr; kBumpK = 0.0022;
-    kc *= 0.95 + 0.08 * kn1.x + 0.10 * b * nr;
-    kRough += 0.12 * (kn1.y - 0.5) - 0.07 * b * nr;
+    // A floor plate: clean, a little matter than the metal round it.
+    kRough = max(kRough, 0.58);
   } else if (${id('hazard')}) {
     float s = (kq.x + kq.y) / 0.17, w = fwidth(s);
     float a = smoothstep(-w, w, abs(fract(s) - 0.5) - 0.25);
     kc = mix(vec3(0.02, 0.02, 0.022), kc, mix(a, 0.5, smoothstep(0.3, 1.0, w)));
   } else if (${id('concrete')}) {
-    kc *= 0.84 + 0.2 * kn1.x + 0.14 * kn2.y;
-    kBump = kn2.z; kBumpK = 0.0012 * kNear;
+    kc *= 0.97 + 0.05 * kn1.x;
   } else if (${id('steel', 'brass')}) {
-    float st = texture2D(uKitNoise, vec2(kq.x * 0.5, kq.y * 9.0)).z;
-    kRough += 0.20 * (st - 0.5) * kNear + 0.10 * (kn1.y - 0.5);
-    kc *= 0.93 + 0.14 * kn1.x;
+    // Clean metal: only its shine tells it from paint.
+    kRough = max(kRough, 0.40);
   } else if (${id('wood')}) {
     // Veneer: long soft bands and a fine streak, along the longer way of the boards of a place.
     float band = texture2D(uKitNoise, vec2(kq.x * 0.11, kq.y * 1.3)).y, st = texture2D(uKitNoise, vec2(kq.x * 0.7, kq.y * 14.0)).z;
-    kc *= 0.72 + 0.42 * band + 0.26 * (st - 0.5) * kNear;
-    kRough += 0.14 * (st - 0.5) * kNear;
+    kc *= 0.86 + 0.22 * band + 0.08 * (st - 0.5) * kNear;
   } else if (${id('cloth', 'linen', 'blanket')}) {
-    kc *= 0.8 + 0.4 * texture2D(uKitNoise, kq * 7.0).w;
-    kBump = kn2.w; kBumpK = 0.001 * kNear;
+    kRough = 0.95;
   } else if (${id('leaf')}) {
     kc *= 0.6 + 0.9 * kn1.y;
-  } else {
-    // Paint: a shade of its own for each part of the wall, a fine skin.
-    kc *= 0.97 + 0.06 * kn1.x;
-    kRough += 0.08 * (kn1.y - 0.5);
-    kBump = texture2D(uKitNoise, kq * 6.0).z; kBumpK = 0.00035 * kNear;
+  } else if (!(${id('black')})) {
+    // Paint is paint: one clean colour (Alex, 22.12: good textures or none).
+    kRough = max(kRough, 0.45);
   }
   diffuseColor.rgb = kc;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(kRough, 0.12, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uKitPar[mk].y;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (kBumpK > 0.0) normal = kitBump(normal, kBump, kBumpK);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   if (${id('window')}) { vec3 q = normalize(cross(dFdx(vKp), dFdy(vKp))); if (dot(q, uKitEye - vKp) < 0.0) q = -q; totalEmissiveRadiance += kitRoom(vKp, normalize(vKp - uKitEye), q); }
-  else totalEmissiveRadiance += uKitCol[mk] * uKitPar[mk].z;`)
+  else totalEmissiveRadiance += uKitCol[mk] * uKitPar[mk].z * uKitDim;`)
       // The air of a closed room: far walls fade into a warm haze.
       .replace('#include <opaque_fragment>', `{ float a = (1.0 - exp(-length(vViewPosition) * uKitHaze.w)) * (1.0 - vKsun); outgoingLight = mix(outgoingLight, uKitHaze.rgb, a); }
 #include <opaque_fragment>`);
   };
   m.userData.eye = uniforms.uKitEye.value;
+  m.userData.dim = uniforms.uKitDim;
   m.customProgramCacheKey = () => `kit:${name}`;
   return m;
 }

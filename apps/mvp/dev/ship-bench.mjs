@@ -10,6 +10,8 @@
 import * as THREE from 'three';
 import {buildShip, EYE, CELLS, SCU, GEAR_Y} from '../src/ship.mjs';
 import {MFD_H, SIZE} from '../src/mfd.mjs';
+import {loadModels} from '../src/models.mjs';
+import {loadKits} from '../src/kit.mjs';
 
 const q = new URLSearchParams(location.search);
 const view = q.get('view') ?? 'outside';
@@ -63,6 +65,7 @@ sun.shadow.normalBias = 0.02;
 scene.add(sun, sun.target);
 scene.add(new THREE.HemisphereLight(0xbcd4ef, 0x8a7f6c, 0.9));
 
+await Promise.all([loadModels(), loadKits()]);
 const ship = buildShip();
 scene.add(ship.group);
 ship.group.traverse((o) => {

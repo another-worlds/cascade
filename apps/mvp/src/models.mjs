@@ -2,7 +2,7 @@
 // interceptor «Скат» (stage 5, models/make_models.py), the big masses of the
 // places (stage 7, models/make_masses.py, make_station.py, make_works.py, make_town.py, make_rudny.py), the things you
 // use from half a metre: terminals, the bench, crates, the multitool
-// (make_items.py). Made by script in Blender, bundled into main.js as bytes, parsed once before
+// (make_items.py), the hull of the player's ship (make_ship.py). Made by script in Blender, bundled into main.js as bytes, parsed once before
 // the first frame. A file's nodes are the parts the page moves.
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -16,8 +16,9 @@ import works from '../models/works.glb';
 import town from '../models/town.glb';
 import rudny from '../models/rudny.glb';
 import items from '../models/items.glb';
+import ship from '../models/ship.glb';
 
-const FILES = {carbine, gunman, skat, city, station, works, town, rudny, items};
+const FILES = {carbine, gunman, skat, city, station, works, town, rudny, items, ship};
 const loaded = {};
 
 export async function loadModels() {

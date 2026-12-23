@@ -102,6 +102,7 @@ export function createView(world, places, opts = {}) {
 
   // ---- the ship
   const ship = buildShip();
+  ship.cabin.material.envMap = scene.environment;
   scene.add(ship.group);
   const contact = shipContact(ship);
 
@@ -163,6 +164,8 @@ export function createView(world, places, opts = {}) {
     }
     contact.set(shipPose.mode === MODE.landed);
     ship.group.quaternion.copy(tq(shipPose.q));
+    const inShip = ship.group.position.clone().negate().applyQuaternion(ship.group.quaternion.clone().invert());
+    ship.cabin.update(dt, inShip.toArray());
     // Light: the sun's colour where the eyes are, the sky's fill by daylight.
     const T = atmo.sunTransmittanceAt(cameraWorld);
     const vis = atmo.sunVisible ?? 1;
