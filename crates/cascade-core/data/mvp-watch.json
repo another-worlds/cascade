@@ -32,10 +32,11 @@
     {"id": "city_home", "place": "city", "name": "Ваша квартира", "rule": "free", "rooms": ["city_flat"]},
     {"id": "station_in", "place": "station", "name": "Внутренние ряды станции", "rule": "packed", "rooms": ["station_neck", "station_sort", "station_shop", "station_works", "station_quarters", "station_bunks", "station_to_line"]},
     {"id": "works_range", "place": "works", "name": "Слесарная и пристрелка", "rule": "free", "rooms": ["range_lock", "fitters", "range"], "boxes": [[34, -1, -100, 70, 8, -54]]},
-    {"id": "garrison_arms", "place": "garrison", "name": "Оружейная", "rule": "free", "rooms": ["armoury"]}
+    {"id": "garrison_arms", "place": "garrison", "name": "Оружейная", "rule": "free", "rooms": ["armoury"]},
+    {"id": "prison_visit", "place": "prison", "name": "Проходная каторги", "rule": "packed", "boxes": [[-19.4, -1, 41.75, -9.6, 4, 48]]}
   ],
   "cameras": [
-    {"id": "city_court", "place": "city", "name": "Двор 7", "at": [38, 24.95, -41.5], "wall": -90, "yaw": -90, "pitch": -17, "sweep": 40, "period": 15, "reach": 24, "fov": 62, "delay": 4, "accuracy": 0.95, "honesty": 1, "box": "city_box_court", "near": "court"},
+    {"id": "city_court", "place": "city", "name": "Двор 7", "at": [47.2, 23.75, -48], "wall": 180, "yaw": 170, "pitch": -15, "sweep": 44, "period": 15, "reach": 24, "fov": 62, "delay": 4, "accuracy": 0.95, "honesty": 1, "box": "city_box_court", "near": "court_n"},
     {"id": "city_pass", "place": "city", "name": "Проход 1", "at": [17.4, 23.7, -38.5], "wall": 0, "yaw": -68, "pitch": -11, "sweep": 18, "period": 13, "phase": 0.3, "reach": 23, "fov": 56, "delay": 4, "accuracy": 0.9, "honesty": 1, "box": "city_box_court", "near": "pass1_w"},
     {"id": "city_fork", "place": "city", "name": "Развилка", "at": [-26, 24.4, -20.8], "wall": 90, "yaw": 90, "pitch": -19, "sweep": 46, "period": 17, "phase": 0.6, "reach": 24, "fov": 60, "delay": 4, "accuracy": 0.95, "honesty": 1, "box": "city_box_service", "near": "fork"},
     {"id": "city_hall", "place": "city", "name": "Терминал 1", "at": [-52.2, 24.3, -11], "wall": 0, "yaw": 0, "pitch": -15, "sweep": 66, "period": 21, "phase": 0.1, "reach": 28, "fov": 58, "delay": 4, "accuracy": 0.9, "honesty": 1, "box": "city_box_hall", "near": "hall_m"},
@@ -49,7 +50,8 @@
     {"id": "town_lock", "place": "settlement", "name": "У шлюза", "at": [6.4, 3.05, 386], "wall": 180, "yaw": 133, "pitch": -12, "sweep": 34, "period": 13, "phase": 0.4, "reach": 18, "fov": 58, "delay": 4, "accuracy": 0.9, "honesty": 1, "box": "town_box"},
     {"id": "hub_front", "place": "hub", "name": "Двор проходной", "at": [-46.4, 5.2, -8], "wall": 180, "yaw": 172, "pitch": -14, "sweep": 46, "period": 18, "reach": 32, "fov": 58, "delay": 4, "accuracy": 0.9, "honesty": 1, "box": "hub_box"},
     {"id": "hub_lobby", "place": "hub", "name": "Проходная", "at": [-48.4, 3.05, -13], "wall": 90, "yaw": 84, "pitch": -12, "sweep": 42, "period": 16, "phase": 0.25, "reach": 17, "fov": 56, "delay": 3, "accuracy": 0.95, "honesty": 1, "box": "hub_box"},
-    {"id": "hub_hall", "place": "hub", "name": "Цех, у проходной", "at": [-47.4, 5.4, -12.4], "wall": -90, "yaw": -84, "pitch": -15, "sweep": 46, "period": 20, "phase": 0.7, "reach": 30, "fov": 58, "delay": 4, "accuracy": 0.9, "honesty": 1, "box": "hub_box"}
+    {"id": "hub_hall", "place": "hub", "name": "Цех, у проходной", "at": [-47.4, 5.4, -12.4], "wall": -90, "yaw": -84, "pitch": -15, "sweep": 46, "period": 20, "phase": 0.7, "reach": 30, "fov": 58, "delay": 4, "accuracy": 0.9, "honesty": 1, "box": "hub_box"},
+    {"id": "prison_visit", "place": "prison", "name": "Проходная каторги", "at": [-19.4, 2.65, 46.6], "wall": -90, "yaw": -44, "pitch": -15, "sweep": 28, "period": 15, "phase": 0.35, "reach": 14, "fov": 58, "delay": 2, "accuracy": 0.95, "honesty": 1}
   ],
   "boxes": [
     {"id": "city_box_court", "place": "city", "name": "Щит камер: двор и проход", "at": [18.6, 21.35, -44.5], "yaw": 180, "notice_s": 45, "near": "pass1_w"},
@@ -57,7 +59,7 @@
     {"id": "city_box_hall", "place": "city", "name": "Щит камер: терминал и досмотр", "at": [-35.9, 21.35, -11], "yaw": 0, "notice_s": 30, "near": "hall_e"},
     {"id": "station_box", "place": "station", "name": "Щит камер: вестибюль и зал", "at": [-2.8, 1.35, -55.6], "yaw": -90, "notice_s": 40, "near": "neck"},
     {"id": "town_box", "place": "settlement", "name": "Щит камер: зал и шлюз", "at": [12.7, 1.35, 386], "yaw": 180, "notice_s": 60},
-    {"id": "hub_box", "place": "hub", "name": "Щит камер: проходная", "at": [-66.4, 1.4, -8], "yaw": 180, "notice_s": 60}
+    {"id": "hub_box", "place": "hub", "name": "Щит камер: проходная", "at": [-64.6, 1.4, -8], "yaw": 180, "notice_s": 60}
   ],
   "frames": [
     {
@@ -77,20 +79,27 @@
       "minds": ["open", "blast", "stolen", "contraband"], "accuracy": 0.95, "false_alarm": 0.04, "delay": 0.4, "honesty": 1, "price": 0,
       "guard": {"duty": "station_duty", "name": "Охрана станции"}, "locker": "station_arms",
       "belts": [[-2.75, -52.75, -0.72, -52.75], [2.02, -52.75, 2.75, -52.75]]
+    },
+    {
+      "id": "prison_gate", "place": "prison", "name": "Рамка проходной каторги", "at": [-14.5, 0, 41.6], "yaw": 180, "w": 2.3, "line": [4.8, 4.8], "both": false,
+      "minds": ["open", "weapon", "blast", "stolen", "contraband"], "accuracy": 0.95, "false_alarm": 0.05, "delay": 0.4, "honesty": 1, "price": 0,
+      "guard": {"spot": "gate_clerk", "name": "Проходная, Отто Крамм"}, "locker": "prison_arms",
+      "belts": [[-16.1, 41.6, -19.2, 41.6], [-12.9, 41.6, -9.8, 41.6]]
     }
   ],
   "lockers": [
     {"id": "station_arms", "place": "station", "name": "Оружейный шкаф", "at": [-7, 0, -46.35], "yaw": -90, "w": 1.5, "h": 1.95, "d": 0.42},
-    {"id": "hub_arms", "place": "hub", "name": "Оружейный шкаф поста", "at": [-51.2, 0, -9], "yaw": 0, "w": 1.4, "h": 0.96, "d": 0.42}
+    {"id": "hub_arms", "place": "hub", "name": "Оружейный шкаф поста", "at": [-51.2, 0, -9], "yaw": 0, "w": 1.4, "h": 0.96, "d": 0.42},
+    {"id": "prison_arms", "place": "prison", "name": "Оружейный шкаф проходной", "at": [-11.6, 0, 38.6], "yaw": 180, "w": 1.4, "h": 1.9, "d": 0.42}
   ],
   "duty": [
     {
       "id": "city_duty", "place": "city", "name": "дежурный Лев Оман", "home": "post", "yaw": -120, "y": 20, "speed": 2.0, "fix_s": 5,
       "points": {
         "post": [-81.2, -18.5], "gate_e": [-78.6, -16.6], "hall_w": [-70, -16.6], "hall_m": [-52.2, -14.2], "hall_e": [-36.2, -12.4], "hall_x": [-36, -16.4], "fork": [-30.6, -20.4],
-        "fork_s": [-31.2, -11.4], "service_n": [-30.6, -6.6], "service_s": [-30.8, 32], "pass2_w": [-25.5, -25], "pass2_e": [1.6, -25.4], "well": [2.6, -34.5], "well_n": [3, -42.4], "pass1_w": [18.2, -42.6], "pass1_e": [37, -41.6], "court": [40.4, -42.6]
+        "fork_s": [-31.2, -11.4], "service_n": [-30.6, -6.6], "service_s": [-30.8, 32], "pass2_w": [-25.5, -25], "pass2_e": [1.6, -25.4], "well": [2.6, -34.5], "well_n": [3, -42.4], "pass1_w": [18.2, -42.6], "pass1_e": [37, -41.6], "court": [40.4, -42.6], "court_n": [46.4, -46.4]
       },
-      "ways": [["post", "gate_e"], ["gate_e", "hall_w"], ["hall_w", "hall_m"], ["hall_m", "hall_x"], ["hall_x", "hall_e"], ["hall_x", "fork"], ["fork", "fork_s"], ["fork_s", "service_n"], ["service_n", "service_s"], ["fork", "pass2_w"], ["pass2_w", "pass2_e"], ["pass2_e", "well"], ["well", "well_n"], ["well_n", "pass1_w"], ["pass1_w", "pass1_e"], ["pass1_e", "court"]]
+      "ways": [["post", "gate_e"], ["gate_e", "hall_w"], ["hall_w", "hall_m"], ["hall_m", "hall_x"], ["hall_x", "hall_e"], ["hall_x", "fork"], ["fork", "fork_s"], ["fork_s", "service_n"], ["service_n", "service_s"], ["fork", "pass2_w"], ["pass2_w", "pass2_e"], ["pass2_e", "well"], ["well", "well_n"], ["well_n", "pass1_w"], ["pass1_w", "pass1_e"], ["pass1_e", "court"], ["court", "court_n"]]
     },
     {
       "id": "station_duty", "place": "station", "name": "охранник Ида Штерн", "home": "post", "yaw": 170, "y": 0, "speed": 1.9, "fix_s": 5,
@@ -102,9 +111,9 @@
     {"id": "city_sign_court", "place": "city", "at": [44.8, 21.95, -48], "yaw": 180, "w": 0.95, "kind": "carried"},
     {"id": "city_sign_gate", "place": "city", "at": [-80, 21.95, -12.25], "yaw": -90, "w": 1.1, "kind": "carried", "frame": true},
     {"id": "station_sign_gate", "place": "station", "at": [0.65, 3.8, -52], "yaw": 180, "w": 3.2, "h": 0.62, "kind": "packed", "wide": true},
-    {"id": "station_sign_locker", "place": "station", "at": [-7, 2.45, -46.35], "yaw": -90, "w": 1.5, "h": 0.42, "kind": "locker", "wide": true},
     {"id": "town_sign", "place": "settlement", "at": [-3.6, 1.95, 386], "yaw": 180, "w": 0.95, "kind": "carried"},
-    {"id": "hub_sign", "place": "hub", "at": [-58.6, 2.0, -8], "yaw": 180, "w": 0.95, "kind": "carried", "frame": true}
+    {"id": "hub_sign", "place": "hub", "at": [-58.6, 2.0, -8], "yaw": 180, "w": 0.95, "kind": "carried", "frame": true},
+    {"id": "prison_sign", "place": "prison", "at": [-11.6, 1.95, 38], "yaw": 0, "w": 0.95, "kind": "packed", "frame": true}
   ],
   "cases": ["guncase", "gunpack", "guncrate", "hardcase"],
   "contraband": ["chip"],

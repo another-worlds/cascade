@@ -338,7 +338,7 @@ The facts: `watch_warn {place, kind, what, by, name, id, at, voice, says, s}`,
 `watch_locker {locker, in, things}`, `camera_off {id, how: 'power'|'cover'|
 'shot', at}`, `camera_on {id}`, `camera_silent {deed, id, place, why}`,
 `watch_duty {id, place, job, what, says, at}`. The starts are the scenario
-`watch`: `court`, `frame`, `round`, `gate`, `blind`, `station`.
+`watch`: `court`, `frame`, `round`, `gate`, `blind`, `station`, `prison`.
 
 The crimes of it (`mvp-law.json`): `brandish`, `open_arms`, `threat`,
 `hidden_arms`, `smuggle`, `dodge`, `blind`.

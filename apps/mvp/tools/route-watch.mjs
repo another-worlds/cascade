@@ -66,11 +66,15 @@ runBot('route-watch', async ({opt, log, check, shot, ev}) => {
   if (on('aim')) {
     const a = await ev(() => {
       const B = window.__bot, {M, R, g} = B; B.start('watch-court');
-      const p = R.watch.men.of('city').map((x) => x).filter((x) => Math.abs(x.y - 20) < 0.1 && !x.p.way).sort((q, w) => Math.hypot(q.p.x - 44, q.p.z + 42) - Math.hypot(w.p.x - 44, w.p.z + 42))[0];
-      B.arm(true);
-      const at = () => B.sys('city', [p.p.x, p.y + 1.35, p.p.z]);
-      M.input({Mouse2: true});
-      let k = 0; const t = B.until(() => B.said('watch_aimed').length, 8, () => { M.lookAt(at()); k = Math.max(k, B.w().aim?.k ?? 0); });
+      const near = R.watch.men.of('city').filter((x) => Math.abs(x.y - 20) < 0.1 && !x.p.way).sort((q, w) => Math.hypot(q.p.x - 44, q.p.z + 42) - Math.hypot(w.p.x - 44, w.p.z + 42)).slice(0, 8);
+      B.arm(true); M.input({Mouse2: true});
+      // Some of them stand behind the tank: the first one the sights rest on.
+      let k = 0, t = null, p = null, at = null;
+      for (const x of near) {
+        p = x; at = () => B.sys('city', [p.p.x, p.y + 1.35, p.p.z]);
+        const look = () => { M.lookAt(at()); k = Math.max(k, B.w().aim?.k ?? 0); };
+        if (B.until(() => B.w().aim || B.said('watch_aimed').length, 0.6, look) != null) { t = B.until(() => B.said('watch_aimed').length, 3, look); if (t != null) break; }
+      }
       const f = B.said('watch_aimed')[0], line = B.lines(); M.input({Mouse2: false}); M.advance(1.0);
       return {t, k, f, line, duck: +(p.p.duck ?? 0).toFixed(2), acts: R.watch.men.acts.size};
     });
@@ -142,12 +146,12 @@ runBot('route-watch', async ({opt, log, check, shot, ev}) => {
 
   if (on('blind')) {
     const a = await ev(() => {
-      const B = window.__bot, {M, R} = B; B.start('watch-blind'); const c = R.watch.eyes.byId('city_service'), t = B.until(() => c.see > 0, 14);
+      const B = window.__bot, {M, R} = B; B.start('watch-blind'); const c = R.watch.eyes.byId('city_service'), head = c.turnY.visible, t = B.until(() => c.see > 0, 14);
       B.walk([[-30.4, -3.6]]); B.look(c.sys); const line = B.own(); B.hold(1.5); M.advance(0.3);
-      return {t, line, off: c.off, cloth: c.cover.visible, crimes: B.crimes(), fact: B.said('camera_off')[0]?.how};
+      return {t, head, line, off: c.off, cloth: c.cover.visible, crimes: B.crimes(), fact: B.said('camera_off')[0]?.how};
     });
     log('a cloth on the lens', a);
-    check('the camera saw the player, then it is covered by hand', a.t != null && a.off === 'cover' && a.cloth, a);
+    check('the camera saw the player, then it is covered by hand', a.head && a.t != null && a.off === 'cover' && a.cloth, a);
     await shot('covered');
     const b = await ev(() => { const B = window.__bot, {M} = B; B.walk([[-31.4, 3]]); B.arm(true); M.advance(9); const r = {warned: B.said('watch_warn').length, breach: B.w().breach, crimes: B.crimes()}; B.arm(false); return r; });
     log('a weapon out before the dark lens', b);

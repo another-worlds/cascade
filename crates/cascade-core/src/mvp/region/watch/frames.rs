@@ -121,10 +121,7 @@ impl World {
             if dist(pl.frame.to_system(f.at), p) > 14.0 {
                 continue;
             }
-            let (a, b) = (
-                f.axes(pl.frame.to_local(q)),
-                f.axes(pl.frame.to_local(p)),
-            );
+            let (a, b) = (f.axes(pl.frame.to_local(q)), f.axes(pl.frame.to_local(p)));
             if !(0.3..3.0).contains(&b[2]) || (a[0] < 0.0) == (b[0] < 0.0) {
                 continue;
             }
@@ -342,7 +339,13 @@ impl World {
             json!({"frame": f.id, "place": f.place, "what": state, "name": w.name, "id": w.id, "at": w.pos, "says": says, "s": s}),
         );
         let tone = if state == "clean" { "ok" } else { "warn" };
-        self.law_say(&w.name, &format!("{}: «{says}»", w.name), b, tone, Some(w.pos));
+        self.law_say(
+            &w.name,
+            &format!("{}: «{says}»", w.name),
+            b,
+            tone,
+            Some(w.pos),
+        );
     }
 
     /// Past the arch, not through it.
@@ -361,7 +364,9 @@ impl World {
         let lit = self.law_lit(p);
         let n = self.region.watch.gates[i].passes;
         let post = self.watch_post(&f);
-        let seen = post.as_ref().is_some_and(|w| self.law_sees(w, p, lit, false))
+        let seen = post
+            .as_ref()
+            .is_some_and(|w| self.law_sees(w, p, lit, false))
             || (self.watch_eyes(p, 0.0).into_iter()).any(|(_, w)| {
                 w.kind == "camera"
                     && w.place == f.place
@@ -432,7 +437,13 @@ impl World {
             self.watch_gate(i, "", 0.0);
             self.fact("watch_back", json!({"frame": f.id, "says": says}));
             if g.state == "ask" {
-                self.law_say(&name, &format!("{name}: «{says}»"), "записи нет", "ok", None);
+                self.law_say(
+                    &name,
+                    &format!("{name}: «{says}»"),
+                    "записи нет",
+                    "ok",
+                    None,
+                );
             }
             return;
         }
@@ -475,7 +486,8 @@ impl World {
     }
 
     /// The bag is open on the desk: what may not be hidden is worn on view or
-    /// goes into the post's cupboard, what may not be here at all stays here.
+    /// goes into the post's cupboard (always, where nothing may be on view),
+    /// what may not be here at all stays here.
     fn watch_search(&mut self, i: usize) {
         let f = self.region.watch.data.frames[i].clone();
         let found = self.watch_feels(&f.minds);
@@ -493,13 +505,15 @@ impl World {
         let taken = found.of(&["stolen", "contraband"]);
         let arms = found.of(&["weapon", "blast"]);
         let more = found.of(&["ammo"]);
+        let open = found.of(&["open"]);
+        let strict = f.minds.iter().any(|m| m == "open");
         for (id, _) in &taken {
             self.thing_move(id, cupboard("seized"));
         }
         let mut worn = false;
-        for (id, _) in arms.iter().chain(&more) {
+        for (id, _) in arms.iter().chain(&more).chain(&open) {
             let on = (self.thing(id))
-                .filter(|t| self.is_weapon(&t.kind))
+                .filter(|t| !strict && self.is_weapon(&t.kind))
                 .and_then(|t| self.watch_on_body(&t));
             worn |= on.is_some();
             self.thing_move(id, on.unwrap_or_else(|| cupboard(&store)));
@@ -536,7 +550,13 @@ impl World {
             (_, true) => "теперь оно на виду: так можно",
             _ => "оно в шкафу поста: заберёте на выходе",
         };
-        self.law_say(&name, &format!("Записано: {how}, {fine} кр"), b, "warn", None);
+        self.law_say(
+            &name,
+            &format!("Записано: {how}, {fine} кр"),
+            b,
+            "warn",
+            None,
+        );
     }
 
     /// A free place on the body where a weapon is on view.

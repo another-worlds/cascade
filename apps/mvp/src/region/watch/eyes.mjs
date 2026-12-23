@@ -15,8 +15,8 @@ import {add, sub, mad, dist, len, dot, norm, D2R, clamp} from '../../game/math.m
 const OUT = 0.36, DOWN = 0.14;
 /** Farther than this a head is not drawn, its beam and its lamp's glow neither. */
 const FAR = 85, BEAM = 34;
-/** The beam: metres long; the box: its size and the angle of its open door. */
-const LONG = 3.4, BOX = [0.46, 0.62, 0.17], OPEN = 1.9;
+/** The beam: metres long, a share of the lens' angle; the box: its size and the angle of its open door. */
+const LONG = 2.7, NARROW = 0.6, BOX = [0.46, 0.62, 0.17], OPEN = 1.9;
 
 const SHELL = {c: 0xd9d6cc, r: 0.42, m: 0.02}, DARK = {c: 0x1a1e22, r: 0.4, m: 0.1}, STEEL = {c: 0x868f97, r: 0.4, m: 0.8}, CASE = {c: 0x59636b, r: 0.55, m: 0.25};
 const paint = (c, k = 1) => new THREE.MeshBasicMaterial({color: new THREE.Color(...c).multiplyScalar(k), toneMapped: false});
@@ -74,18 +74,45 @@ function crackGeometry() {
   for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3; k.add(bbox(0.004, 0.035 + 0.012 * (i % 3), 0.004, 0.001), {c: 0xbfd0da, r: 0.15}, {p: [Math.cos(a) * 0.036, 0.006 + Math.sin(a) * 0.036, -0.243], r: [0, 0, a - Math.PI / 2]}); }
   return k.merge();
 }
-/** The beam of a camera, colour that fades to nothing (added to the picture). */
+/** The beam of a camera: narrower than what it sees, it only says where it looks. */
 function beamGeometry(fov) {
-  const n = 28, m = 7, half = fov * 0.5 * D2R, pos = [], col = [], idx = [];
+  const n = 40, m = 8, h = fov * 0.5 * NARROW * D2R, from = 0.235, r0 = 0.036, pos = [], nor = [], uv = [], idx = [];
   for (let j = 0; j <= m; j++) {
-    const s = 0.24 + (LONG - 0.24) * (j / m) ** 1.4, r = Math.tan(half) * s * 0.94, k = Math.pow(1 - j / m, 1.7);
-    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; pos.push(Math.cos(a) * r, Math.sin(a) * r * 0.72, -s); col.push(k, k, k); }
+    const s = from + (LONG - from) * j / m, r = r0 + Math.tan(h) * (s - from);
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, c = Math.cos(a), d = Math.sin(a); pos.push(c * r, d * r + 0.006, -s); nor.push(c * Math.cos(h), d * Math.cos(h), Math.sin(h)); uv.push(i / n, 1 - j / m); }
   }
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; idx.push(a, a + n, b, b, a + n, b + n); }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   return g;
 }
+/** Its light: soft at the rim, gone at the end, as the cones under the lamps (dock.mjs). */
+const beamMaterial = (c) => new THREE.ShaderMaterial({
+  uniforms: {uC: {value: new THREE.Color(...c)}},
+  vertexShader: `
+    #include <common>
+    #include <logdepthbuf_pars_vertex>
+    varying float vT; varying vec3 vN; varying vec3 vV;
+    void main() {
+      vT = uv.y;
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
+      gl_Position = projectionMatrix * mv;
+      #include <logdepthbuf_vertex>
+    }`,
+  fragmentShader: `
+    #include <common>
+    #include <logdepthbuf_pars_fragment>
+    uniform vec3 uC; varying float vT; varying vec3 vN; varying vec3 vV;
+    void main() {
+      #include <logdepthbuf_fragment>
+      float rim = pow(abs(dot(normalize(vN), normalize(vV))), 1.7);
+      gl_FragColor = vec4(uC * rim * pow(max(vT, 0.0), 1.9), 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+});
 
 // ---- the box
 function boxGeometry() {
@@ -145,8 +172,7 @@ export function createEyes(R, D) {
   const {g, view} = R, cams = [], boxes = [], byPlace = {};
   const mat = solidMaterial({key: 'watch'});
   const glow = Object.fromEntries(Object.entries(LAMPS).map(([k, v]) => [k, paint(v)]));
-  const beams = {green: [0.05, 0.085, 0.10], amber: [0.21, 0.115, 0.03], red: [0.30, 0.05, 0.03]};
-  const beamMat = Object.fromEntries(Object.entries(beams).map(([k, v]) => [k, new THREE.MeshBasicMaterial({color: new THREE.Color(...v), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false})]));
+  const beamMat = Object.fromEntries(Object.entries({green: [0.07, 0.10, 0.11], amber: [0.26, 0.15, 0.04], red: [0.34, 0.06, 0.04]}).map(([k, v]) => [k, beamMaterial(v)]));
   const head = headGeometry(), yoke = yokeGeometry(), cloth = coverGeometry(), crack = crackGeometry(), bulb = new THREE.SphereGeometry(0.0135, 14, 10), cones = new Map();
   const statics = {};
   const put = (place, geo) => (statics[place] ??= []).push(geo);
@@ -262,11 +288,18 @@ export function createEyes(R, D) {
     for (const c of cams) if (c.d < max + 0.3) cands.push({p: c.sys, r: 0.2, reach: max, cam: c, bias: 0.1});
     return cands.length ? R.gaze(cands) : null;
   }
+  /** Where the hand takes the lever of a box: its red grip, wherever it is now. */
+  const V = new THREE.Vector3();
+  function grip(b) {
+    b.lever.updateMatrix(); b.root.updateMatrix();
+    V.set(0, 0, 0.125).applyMatrix4(b.lever.matrix).applyMatrix4(b.root.matrix);
+    return b.f.toSys([V.x, V.y, V.z]);
+  }
   /** The cameras that see the player now. */
   const sees = () => cams.filter((c) => c.there && c.see > 0 && c.off === '');
 
   return {
-    cams, boxes, byPlace, step, motor, aim, sees,
+    cams, boxes, byPlace, step, motor, aim, sees, grip,
     byId: (id) => cams.find((c) => c.id === id) ?? boxes.find((b) => b.id === id) ?? null,
     /** The debugger was here: heads stand at once where the core has them. */
     clear() { for (const c of cams) c.there = false; read = -1; for (const b of boxes) { b.open = b.k = 0; b.until = 0; } },

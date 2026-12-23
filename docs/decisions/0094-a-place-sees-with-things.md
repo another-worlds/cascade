@@ -54,7 +54,8 @@ What others do, and what we take or leave:
 1. **A place has a rule about weapons, and it is data.** `free` (raiders, the camp, the
    wild, a range), `carried` (on the back or at the hip, not in the hand: the city, the
    station's lobby, almost everything on the moon), `packed` (not on view at all: the
-   station's rooms behind its frame). A zone inside a place may have its own. The rule
+   station's rooms behind its frame, the counter of the prison). A zone inside a place
+   may have its own. The rule
    hangs on the wall at the entrance as two pictures; whoever comes armed reads it once
    on the visor.
 2. **A weapon is minded by who sees it.** Nobody sees it: nobody knows. A guard speaks
@@ -77,8 +78,9 @@ What others do, and what we take or leave:
    It is noticed after 25 to 60 seconds, and then the man on duty leaves his post, walks
    there, puts it right and walks back. While he is away his post is empty: that is a
    way past his frame.
-6. **A frame feels, a guard asks.** Three frames of the same kind: the gatehouse of
-   «Перевал», «Досмотр» in the city, the lobby of the station. A frame feels weapons,
+6. **A frame feels, a guard asks.** Four frames of the same kind: the gatehouse of
+   «Перевал», «Досмотр» in the city, the lobby of the station, the gate room of the
+   prison. A frame feels weapons,
    blasts, too many batteries, stolen and forbidden things, through the pack and through
    cases, with an accuracy of 0.85 to 0.95 and a false alarm once in twenty. It only
    rings. The guard at the post asks to open the bag, and there are four answers: show
@@ -86,8 +88,9 @@ What others do, and what we take or leave:
    forbidden things stay there), go back (no record), a word and money where somebody
    takes it, or run (a worse record and the drone). A weapon in its own case is seen and
    waved through. With nobody at the post it rings and nobody asks.
-7. **It is easy to obey.** The station has a cupboard before its frame and «Перевал» one
-   at the post: one key puts the weapons in, the same key gives them back.
+7. **It is easy to obey.** The station and the prison have a cupboard before the frame
+   and «Перевал» one at the post: one key puts the weapons in, the same key gives them
+   back.
 8. **There is a way round** where the place allows it: past the belts in the lobby of
    «Перевал», unseen when the cameras are dark and the guard looks the other way.
 9. **The hands of the law off the moon are the place's own guard** (`guard.rs`): it
@@ -113,7 +116,7 @@ The four knobs, in the data of every camera and every frame: *coverage* (`reach`
   `mvp-watch.json`. The test `everything_hangs_on_a_wall_that_is_there` says which of
   them hang in the air, look into a wall or cannot be reached.
 - Every number here (seconds, fines, accuracies) is a first guess and waits for play.
-- Not done: frames in the prison, scans of ships and trucks, a camera's film that one
+- Not done: scans of ships and trucks, a camera's film that one
   could read or steal, cameras in the smaller places.
 
 Links (the CrimeStat page and the standard were read whole, the rest as search

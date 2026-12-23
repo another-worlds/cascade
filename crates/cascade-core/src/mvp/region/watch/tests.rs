@@ -91,11 +91,19 @@ fn a_weapon_in_the_hand_is_asked_away_first() {
     let mut w = start(7, "court");
     stand(&mut w, "city", COURT);
     run(&mut w, 6.0);
-    assert_eq!(kinds(&w, "watch_warn"), 0, "on the back it is minded by nobody");
+    assert_eq!(
+        kinds(&w, "watch_warn"),
+        0,
+        "on the back it is minded by nobody"
+    );
     draw(&mut w, "carbine");
     run(&mut w, 2.0);
     let f = last(&w, "watch_warn");
-    assert_eq!((f["kind"].as_str(), f["place"].as_str()), (Some("drawn"), Some("city")), "{f}");
+    assert_eq!(
+        (f["kind"].as_str(), f["place"].as_str()),
+        (Some("drawn"), Some("city")),
+        "{f}"
+    );
     let j = w.watch_json();
     assert_eq!(j["breach"]["kind"], "drawn", "{j}");
     assert!(j["breach"]["left_s"].as_f64().unwrap() > 2.0);
@@ -111,7 +119,10 @@ fn a_weapon_that_stays_in_the_hand_costs_a_record_and_brings_the_drone() {
     stand(&mut w, "city", COURT);
     draw(&mut w, "carbine");
     run(&mut w, 22.0);
-    assert_eq!(records(&w), [("brandish".into(), "port".into(), "city".into())]);
+    assert_eq!(
+        records(&w),
+        [("brandish".into(), "port".into(), "city".into())]
+    );
     assert_eq!(w.region.law.level, 1, "a small one: pay");
     assert_eq!(w.guard.why, "weapon");
     assert_eq!(kinds(&w, "drone"), 1);
@@ -149,10 +160,24 @@ fn each_place_has_its_own_rule() {
     };
     assert_eq!(rule("city", COURT), "carried");
     assert_eq!(rule("station", [1.8, 1.65, -42.6]), "carried", "the lobby");
-    assert_eq!(rule("station", [0.6, 1.65, -63.4]), "packed", "behind the frame");
+    assert_eq!(
+        rule("station", [0.6, 1.65, -63.4]),
+        "packed",
+        "behind the frame"
+    );
     assert_eq!(rule("camp", [0.0, 1.65, 0.0]), "free");
     assert_eq!(rule("raiders", [0.0, 1.65, 0.0]), "free");
     assert_eq!(rule("hub", [-55.4, 1.65, -14.0]), "carried");
+    assert_eq!(
+        rule("prison", [-14.5, 1.65, 40.0]),
+        "carried",
+        "at the door"
+    );
+    assert_eq!(
+        rule("prison", [-14.5, 1.65, 43.0]),
+        "packed",
+        "at the counter"
+    );
     // Out in the open nobody minds anything.
     let far = w.region.geo.point(&w.terrain, 2_500.0, 1_500.0, 1.65);
     assert!(w.watch_here(far).is_none());
@@ -162,7 +187,11 @@ fn each_place_has_its_own_rule() {
 fn at_the_camp_and_in_a_fight_nobody_asks() {
     let mut w = start(7, "court");
     draw(&mut w, "carbine");
-    let camp = w.spots_of("npc").into_iter().find(|s| s.0 == "camp").unwrap();
+    let camp = w
+        .spots_of("npc")
+        .into_iter()
+        .find(|s| s.0 == "camp")
+        .unwrap();
     let l = w.places.get("camp").unwrap().frame.to_local(camp.2);
     stand(&mut w, "camp", add(l, [0.0, 1.65, -2.0]));
     run(&mut w, 10.0);
@@ -184,7 +213,10 @@ fn behind_the_frame_of_the_station_a_weapon_is_not_on_view() {
     // The deed is reported by what saw it: one small record a visit.
     run(&mut w, 30.0);
     let r = records(&w);
-    assert!(r.len() <= 1 && r.iter().all(|r| r.0 == "open_arms"), "{r:?}");
+    assert!(
+        r.len() <= 1 && r.iter().all(|r| r.0 == "open_arms"),
+        "{r:?}"
+    );
     // Folded into the pack it is nobody's business.
     let mut w = start(7, "station");
     let id = id_of(&w, "carbine");
@@ -243,7 +275,10 @@ fn a_frame_feels_a_pistol_in_the_pack_and_the_guard_asks() {
     run(&mut w, 1.0);
     let r = act(&mut w, json!({"kind": "watch_show"}));
     assert_eq!(r["ok"], true, "{r}");
-    assert_eq!(records(&w), [("hidden_arms".into(), "pereval".into(), "hub".into())]);
+    assert_eq!(
+        records(&w),
+        [("hidden_arms".into(), "pereval".into(), "hub".into())]
+    );
     let id = id_of(&w, "pistol");
     assert_eq!(w.thing(&id).unwrap().loc, TLoc::Hip);
     // At the hip it is not hidden: the frame has nothing to say.
@@ -282,7 +317,37 @@ fn a_weapon_in_its_own_bag_and_one_on_the_back_pass() {
     w.thing_make("chip", json!({}), TLoc::Box { id: case });
     let minds: Vec<String> = ["weapon", "contraband"].map(String::from).into();
     let found = w.watch_feels(&minds).0;
-    assert_eq!(found.iter().map(|x| x.0).collect::<Vec<_>>(), ["cased", "contraband"]);
+    assert_eq!(
+        found.iter().map(|x| x.0).collect::<Vec<_>>(),
+        ["cased", "contraband"]
+    );
+}
+
+#[test]
+fn into_the_gate_room_of_the_prison_goes_no_weapon() {
+    let (door, room) = ([-14.5, 1.65, 40.2], [-14.5, 1.65, 43.0]);
+    let enter = |stage: &str| {
+        let mut w = start(7, stage);
+        stand(&mut w, "prison", door);
+        w.watch_will_ring("prison_gate");
+        walk(&mut w, "prison", &[door, room]);
+        run(&mut w, 1.0);
+        w
+    };
+    // On the back: a word, and the cupboard at the door.
+    let w = enter("prison");
+    assert_eq!(last(&w, "watch_ask")["what"], "open");
+    assert!(w.region.law.records.is_empty());
+    // Hidden: written down, and it stays in the cupboard, not at the hip.
+    let mut w = enter("frame");
+    assert_eq!(last(&w, "watch_ask")["what"], "ask");
+    let r = act(&mut w, json!({"kind": "watch_show"}));
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(w.watch_json()["lockers"]["prison_arms"], json!(["pistol"]));
+    assert_eq!(
+        records(&w),
+        [("hidden_arms".into(), "garrison".into(), "prison".into())]
+    );
 }
 
 #[test]
@@ -291,7 +356,15 @@ fn round_the_frame_unseen_is_known_to_nobody() {
     let gap = [-61.2, 1.65, -9.6];
     let past = [-61.2, 1.65, -12.4];
     let mut w = start(7, "round");
-    let at = w.region.watch.data.boxes.iter().find(|b| b.id == "hub_box").unwrap().at;
+    let at = w
+        .region
+        .watch
+        .data
+        .boxes
+        .iter()
+        .find(|b| b.id == "hub_box")
+        .unwrap()
+        .at;
     stand(&mut w, "hub", add(at, [0.0, 0.3, 0.8]));
     let r = act(&mut w, json!({"kind": "watch_cut", "id": "hub_box"}));
     assert_eq!(r["ok"], true, "{r}");
@@ -393,11 +466,24 @@ fn a_locker_takes_the_weapon_and_gives_it_back() {
     let mut w = start(7, "station");
     let l = w.region.watch.data.lockers[0].clone();
     stand(&mut w, "station", add(l.hand(), [0.7, 0.4, 0.0]));
-    let r = act(&mut w, json!({"kind": "watch_locker", "id": "station_arms"}));
-    assert_eq!((r["ok"].as_bool(), r["in"].as_bool()), (Some(true), Some(true)), "{r}");
+    let r = act(
+        &mut w,
+        json!({"kind": "watch_locker", "id": "station_arms"}),
+    );
+    assert_eq!(
+        (r["ok"].as_bool(), r["in"].as_bool()),
+        (Some(true), Some(true)),
+        "{r}"
+    );
     assert!(w.watch_open().is_none());
-    assert_eq!(w.watch_json()["lockers"]["station_arms"], json!(["carbine"]));
-    let r = act(&mut w, json!({"kind": "watch_locker", "id": "station_arms"}));
+    assert_eq!(
+        w.watch_json()["lockers"]["station_arms"],
+        json!(["carbine"])
+    );
+    let r = act(
+        &mut w,
+        json!({"kind": "watch_locker", "id": "station_arms"}),
+    );
     assert_eq!(r["in"], false, "{r}");
     assert!(w.watch_open().is_some());
 }
@@ -471,7 +557,10 @@ fn everything_hangs_on_a_wall_that_is_there() {
             for y in [0.4, 1.2, 1.9] {
                 let o = add(mad(mad(f.at, right, x), go, -1.3), [0.0, y, 0.0]);
                 if let Some(t) = ray(&w, &f.place, o, go, 2.6) {
-                    bad.push(format!("{}: something stands in it at {x} {y}, {t:.1} m", f.id));
+                    bad.push(format!(
+                        "{}: something stands in it at {x} {y}, {t:.1} m",
+                        f.id
+                    ));
                 }
             }
         }

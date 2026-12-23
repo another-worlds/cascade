@@ -94,18 +94,31 @@ export function createBoards(R, D) {
     rows.forEach((t, i) => { fit(c, t, W - m * 2.4, Math.round(H * 0.05), 600); c.fillText(t, W / 2, H * (0.845 + i * 0.075)); });
     return cv;
   }
-  /** One line over a passage or over a cupboard. */
+  /** One line over a passage: not on view here, but in a bag. */
   function wide(s) {
     const {c, W, H, cv} = canvas(s.w, s.h, s.w > 2 ? 420 : 560), r = H * 0.43;
     c.fillStyle = '#0f1518'; c.fillRect(0, 0, W, H);
-    c.fillStyle = s.kind === 'locker' ? YES : NO; c.fillRect(0, H * 0.955, W, H * 0.045);
-    const two = s.kind === 'packed', x0 = two ? r * 4.5 : r * 2.5, w = W - x0 - r * 0.4;
-    if (two) { round(c, r * 1.18, H * 0.48, r, true, onBack); round(c, r * 3.3, H * 0.48, r, false, inBag); } else round(c, r * 1.18, H * 0.48, r, false, inBox);
+    c.fillStyle = NO; c.fillRect(0, H * 0.955, W, H * 0.045);
+    const x0 = r * 4.5, w = W - x0 - r * 0.4;
+    round(c, r * 1.18, H * 0.48, r, true, onBack); round(c, r * 3.3, H * 0.48, r, false, inBag);
     c.textAlign = 'left';
-    const [a, b] = two ? ['ДАЛЬШЕ — БЕЗ ОРУЖИЯ НА ВИДУ', 'в сумку, в чехол или в шкаф в вестибюле'] : ['ОРУЖЕЙНЫЙ ШКАФ', 'бесплатно: сдать и забрать — E'];
+    const a = 'ДАЛЬШЕ — БЕЗ ОРУЖИЯ НА ВИДУ', b = 'в сумку, в чехол или в шкаф в вестибюле';
     c.fillStyle = '#fff8ea'; fit(c, a, w, Math.round(H * 0.36), 900); c.fillText(a, x0, H * 0.34);
     c.fillStyle = COL.amber; fit(c, b, w, Math.round(H * 0.25), 700); c.fillText(b, x0, H * 0.70);
     return cv;
+  }
+  /** On the leaf of a cupboard (gates.mjs): what it is for. */
+  function plate(l) {
+    const leaf = l.w / 2 - 0.035, w = leaf - 0.19, h = Math.min(w * 1.2, l.h * 0.44), {c, W, H, cv} = canvas(w, h, 760);
+    c.fillStyle = PAPER; c.fillRect(0, 0, W, H);
+    c.strokeStyle = INK; c.lineWidth = W * 0.012; c.strokeRect(W * 0.03, W * 0.03, W * 0.94, H - W * 0.06);
+    round(c, W / 2, H * 0.36, Math.min(W * 0.36, H * 0.28), false, inBox);
+    c.fillStyle = INK; fit(c, 'ОРУЖИЕ', W * 0.84, Math.round(H * 0.17), 900); c.fillText('ОРУЖИЕ', W / 2, H * 0.755);
+    fit(c, 'сдать · забрать', W * 0.84, Math.round(H * 0.11), 700); c.fillText('сдать · забрать', W / 2, H * 0.885);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: t, color: new THREE.Color(0.7, 0.7, 0.7), toneMapped: false}));
+    m.position.set(-leaf / 2 + 0.035, l.h * 0.31 - h / 2 - 0.02, 0.0195); m.userData.noCast = true;
+    l.hinge.add(m);
   }
   for (const s0 of D.signs) {
     const b = view.built[s0.place]?.group;
@@ -120,5 +133,5 @@ export function createBoards(R, D) {
     face.userData.noCast = true;
     b.add(body, face); list.push({...s, body, face, sys: g.frames[s.place].toSys(s.at)});
   }
-  return {list};
+  return {list, plate};
 }

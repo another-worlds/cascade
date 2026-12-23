@@ -22,8 +22,10 @@ export function createMen(R, D) {
     if (!b?.group || !f) continue;
     const at = d.points[d.home], kits = b.anchors?.kits ?? [];
     const light = (x, h, z) => { for (const k of kits) { const l = k.light(x, h, z); if (l) return l; } return null; };
-    const crew = makePeople({stand: [[at[0], at[1], 0, 'stand', d.figure ?? 'stoker+suit']]}, b.group, {y: d.y, light});
+    const crew = makePeople({stand: [[at[0], at[1], 0, 'stand', 'mechanic']]}, b.group, {y: d.y, light});
     crew.root.name = `watch:${d.id}`;
+    // The port's guard: a cap, and one dark blue cloth from the collar to the boots.
+    crew.list[0].pal = [1, 1, ...crew.list[0].pal.slice(2)];
     men.push({...d, f, crew, p: crew.list[0], from: null, to: [at[0], at[1]], yaw0: 0, yaw1: 0, t0: 0, st: '', d: 1e9});
   }
   let read = -1, period = 0.2;

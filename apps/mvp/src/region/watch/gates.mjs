@@ -39,15 +39,15 @@ function archGeometry(w) {
   for (const z of [-0.33, 0.33]) for (let i = 0; i < 12; i++) k.add(bbox(w / 12 - 0.004, 0.0125, 0.05, 0.002), i % 2 ? P.yellow : DARK, {p: [-w / 2 + w / 24 + i * w / 12, 0.0065, z]});
   return k.merge();
 }
-/** The strips that carry its light: on the inner sides and towards both ways. */
+/** The strips that carry its light: on the inner sides and towards both ways. `model`: over the lit strips of the place's own arch (models/make_lobby.py, arch), which say nothing. */
 function lightGeometry(w, model) {
   const l = [], x = w / 2 + POST[0] / 2, put = (a, b, c, p) => { const g = new THREE.BoxGeometry(a, b, c); g.translate(...p); g.deleteAttribute('uv'); l.push(g); };
-  const z0 = POST[1] / 2 + (model ? 0.012 : 0.008);
+  const z0 = model ? 0.170 : POST[1] / 2 + 0.008;
   for (const s of [-1, 1]) {
-    for (const z of [-1, 1]) put(0.028, 1.72, 0.006, [s * x, 1.24, z * z0]);
-    put(0.006, 1.72, 0.022, [s * (w / 2 - (model ? 0.006 : 0.010)), 1.24, 0]);
+    for (const z of [-1, 1]) put(0.028, model ? 1.66 : 1.72, 0.006, [s * x, model ? 1.33 : 1.24, z * z0]);
+    if (model) put(0.008, 1.67, 0.078, [s * (w / 2 - 0.015), 1.375, 0]); else put(0.006, 1.72, 0.022, [s * (w / 2 - 0.010), 1.24, 0]);
   }
-  put(w - 0.1, 0.006, 0.03, [0, TALL - 0.004, 0]);
+  if (model) put(w - 0.02, 0.008, 0.088, [0, 2.303, 0]); else put(w - 0.1, 0.006, 0.03, [0, TALL - 0.004, 0]);
   return mergeGeometries(l);
 }
 /** Belts on their posts: `[x0, z0, x1, z1]` of the place. */
@@ -110,7 +110,7 @@ export function createGates(R, D) {
     const cv = document.createElement('canvas'); cv.width = 660; cv.height = 112;
     const pen = cv.getContext('2d', {willReadFrequently: true}), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const face = new THREE.MeshBasicMaterial({map: tex, toneMapped: false}), plate = new THREE.PlaneGeometry(1.30, 1.30 * 112 / 660);
-    for (const s of [-1, 1]) { const m = new THREE.Mesh(plate, face); m.position.set(0, (TOP + TALL) / 2, s * (POST[1] / 2 + (own ? 0.022 : 0.013))); m.rotation.y = s < 0 ? Math.PI : 0; m.userData.noCast = true; root.add(m); }
+    for (const s of [-1, 1]) { const m = new THREE.Mesh(plate, face); m.position.set(0, (TOP + TALL) / 2, s * (own ? 0.224 : POST[1] / 2 + 0.013)); m.rotation.y = s < 0 ? Math.PI : 0; m.userData.noCast = true; root.add(m); }
     const bg = beltsGeometry(f);
     if (bg) { const m = new THREE.Mesh(bg, mat); m.name = `watch:belts:${f.id}`; m.receiveShadow = true; b.add(m); }
     b.add(root);

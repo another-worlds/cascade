@@ -46,8 +46,11 @@ pub const WATCH_JSON: &str = include_str!("../../../data/mvp-watch.json");
 /// The debugger's starts of the scenario `watch`: with the carbine in the
 /// city's court; before the frame of «Перевал» with a pistol in the pack; at
 /// the box of its cameras round the corner; at the city's inspection with a
-/// forbidden key; at the box of the court's cameras; in the station's lobby.
-pub const STAGES: &[&str] = &["court", "frame", "round", "gate", "blind", "station"];
+/// forbidden key; at the box of the court's cameras; in the station's lobby; at
+/// the door of the prison's gate room.
+pub const STAGES: &[&str] = &[
+    "court", "frame", "round", "gate", "blind", "station", "prison",
+];
 
 /// Seconds between two looks of everything that watches.
 const LOOK: f64 = 0.2;
@@ -320,10 +323,7 @@ impl Watch {
             .map(|id| {
                 let l = places.raw[id.as_str()]["rooms"].as_array();
                 let of = |r: &Value| Some((r["id"].as_str()?.to_string(), r.clone()));
-                (
-                    id.clone(),
-                    l.into_iter().flatten().filter_map(of).collect(),
-                )
+                (id.clone(), l.into_iter().flatten().filter_map(of).collect())
             })
             .collect();
         let zones = (data.zones.iter())
@@ -1265,6 +1265,7 @@ impl World {
             "frame" | "round" => ("pistol", TLoc::Pack, "hub_gate"),
             "gate" => ("chip", TLoc::Pack, "city_gate"),
             "station" => ("carbine", TLoc::Sling, "station_gate"),
+            "prison" => ("carbine", TLoc::Sling, "prison_gate"),
             _ => ("carbine", TLoc::Sling, ""),
         };
         self.thing_make(kind, json!({}), loc);

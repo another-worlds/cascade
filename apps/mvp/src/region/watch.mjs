@@ -21,6 +21,8 @@ import './watch/sounds.mjs';
 
 /** Times a second the core hears of a weapon in the hand; seconds E is held to offer money, to put a box right. */
 const HAND = 5, OFFER = 1.1, REPAIR = 0.7;
+/** So long the line about a weapon on view stands before the lines of terminals and doors, and again when so little is left. */
+const FIRST = 5;
 
 export function createWatch(R) {
   const {g, game, core} = R, D = R.data.watch;
@@ -28,6 +30,7 @@ export function createWatch(R) {
   const N = D.numbers, W = () => R.st.watch ?? {}, crimes = R.data.law?.crimes ?? {};
   const fine = (id) => (Array.isArray(crimes) ? crimes.find((x) => x.id === id) : crimes[id])?.fine ?? 0;
   const eyes = createEyes(R, D), gates = createGates(R, D), boards = createBoards(R, D), men = createMen(R, D);
+  for (const l of gates.lockers) boards.plate(l);
   const S = {handT: -1, warnT: -1e9, askAt: null, rule: '', told: new Map(), at: null, atT: -1};
   const secs = (s) => Math.max(0, Math.ceil(s - 0.001));
   const onFeet = () => !g.seated && !g.anim && (!g.pose || g.pose.kind === 'lean');
@@ -72,20 +75,28 @@ export function createWatch(R) {
     R.act('watch_locker', {id: l.id}, l.sys, N.reach);
   }
 
+  /** The hand goes to a lever or to a lens and stays there while E is held. */
+  function lay(id, target) {
+    const on = () => R.holdState.id === id && !R.holdState.done && g.keys.has('KeyE');
+    R.hands?.play?.('hold', {target, s: 0.9, at: 0.42, loop: on, side: R.hands.held() ? -1 : 1});
+  }
+
   // ----- keys
   function press(code) {
     if (code !== 'KeyE' || !onFeet()) return false;
     const t = target(), q = W().ask;
     if (t?.locker) { locker(t.locker); return true; }
     if (t?.box) {
-      const b = t.box, keep = () => target()?.box === b;
-      if (!b.off) { R.sfx('watchDoor', {gain: 0.5, at: b.sys}); return R.hold(`watch-${b.id}`, N.cut_s, () => cut(b), {keep}); }
-      return R.hold(`watch-${b.id}`, REPAIR, () => cut(b), {keep});
+      const b = t.box, id = `watch-${b.id}`;
+      if (!b.off) R.sfx('watchDoor', {gain: 0.5, at: b.sys});
+      lay(id, () => eyes.grip(b));
+      return R.hold(id, b.off ? REPAIR : N.cut_s, () => cut(b), {keep: () => target()?.box === b});
     }
     if (t?.cam) {
-      const c = t.cam;
+      const c = t.cam, id = `watch-${c.id}`;
       if (c.off === 'shot' || c.off === 'power') return false;
-      return R.hold(`watch-${c.id}`, c.off === 'cover' ? REPAIR : N.cover_s, () => cover(c), {keep: () => target()?.cam === c});
+      lay(id, c.sys);
+      return R.hold(id, c.off === 'cover' ? REPAIR : N.cover_s, () => cover(c), {keep: () => target()?.cam === c});
     }
     if (q?.what === 'ask' && atPost(q)) {
       if (!q.price) { show(); return true; }
@@ -123,13 +134,13 @@ export function createWatch(R) {
       if (!atPost(q)) return ['Рамка звенит: подойдите к посту', `или уйдите назад, записи не будет · ${s} с`];
       return ['E — открыть сумку', `${q.price ? `E держать — ${q.price} кр за молчание · ` : ''}назад — без записи · ${s} с`];
     }
-    if (q.what === 'open') return ['Дальше — без оружия на виду', `в шкаф${q.locker === 'station_arms' ? ' в вестибюле' : ''}, в чехол или в сумку · штраф ${fine('open_arms')} кр`];
+    if (q.what === 'open') return q.total_s - q.left_s > FIRST ? null : ['Дальше — без оружия на виду', `в шкаф${q.locker === 'station_arms' ? ' в вестибюле' : q.locker ? ' у входа' : ''}, в чехол или в сумку · штраф ${fine('open_arms')} кр`];
     return [`Вернитесь и пройдите через рамку: ${s} с`, 'иначе запись и дрон'];
   }
   function seen(b) {
     const s = secs(b.left_s), who = b.by === 'camera' ? low(b.name) : b.name;
     if (b.done) return b.kind === 'drawn' ? [`Записано: оружие в руке, ${b.fine} кр`, 'G — убрать: охрана уже летит'] : null;
-    if (b.kind === 'open') return [`${b.what} на виду: ${s} с`, `в сумку, в чехол или в шкаф · потом ${b.fine} кр`];
+    if (b.kind === 'open') return b.left_s > FIRST && b.total_s - b.left_s > FIRST ? null : [`${b.what} на виду: ${s} с`, `в сумку, в чехол или в шкаф · потом ${b.fine} кр`];
     if (g.t - S.warnT < 1.7) return [`${S.warnWho}: «${b.says}»`, `G — убрать оружие: ${s} с`];
     return [b.seen ? `Оружие в руке: видит ${who}` : 'Оружие в руке: вас потеряли из виду', `G — убрать за ${s} с, потом ${b.fine} кр и охрана`];
   }
@@ -138,7 +149,7 @@ export function createWatch(R) {
     if (!onFeet()) return null;
     const t = target(), holding = R.holdState.id?.startsWith('watch-') && !R.holdState.done;
     if (t && holding) return hands(t);
-    if (w.ask && !(t?.locker)) return asked(w.ask);
+    if (w.ask && !(t?.locker)) { const l = asked(w.ask); if (l) return l; }
     if (w.breach && !(t?.locker)) { const l = seen(w.breach); if (l) return l; }
     if (w.aim && w.aim.k > 0.12) return ['Вы целитесь в человека', 'опустите ствол: это угроза'];
     return t ? hands(t) : null;
@@ -218,7 +229,8 @@ export function createWatch(R) {
     J('watch-blind', 'city', 'Охрана: технический ход, камера и её щит', 'blind', {place: 'city', x: -31.6, z: -1.2, look: [-29.7, 22.2, -5.6], hint: 20}),
     J('watch-station', 'station', 'Охрана: вестибюль станции, шкаф и рамка, карабин на спине', 'station', {place: 'station', x: -1.2, z: -46.8, look: [0.65, 1.7, -53], hint: 0}),
     J('watch-frame', 'district', 'Охрана: проходная «Перевала», пистолет в сумке, рамка', 'frame', {place: 'hub', x: -55.4, z: -9.7, look: [-55.4, 1.6, -16], hint: 0}),
-    J('watch-round', 'district', 'Охрана: щит камер проходной, обойти рамку', 'round', {place: 'hub', x: -66.4, z: -6.2, look: [-66.4, 1.45, -8], hint: 0}),
+    J('watch-round', 'district', 'Охрана: щит камер проходной, обойти рамку', 'round', {place: 'hub', x: -64.6, z: -6.2, look: [-64.6, 1.45, -8], hint: 0}),
+    J('watch-prison', 'district', 'Охрана: проходная каторги, карабин на спине, шкаф у двери', 'prison', {place: 'prison', x: -13.4, z: 32.4, look: [-13.0, 1.7, 38], hint: 0}),
   ];
 
   return {
