@@ -247,6 +247,9 @@ class Kit:
                 if max(np.linalg.norm(c[1] - c[0]), np.linalg.norm(c[3] - c[0])) > 3:
                     pts += [(m + q) / 2 + n * .004 for q in c] + [((c[k] + c[(k + 1) % 4]) / 2 - m) * .93 + m + n * .004 for k in range(4)]
                 L1, L2 = np.linalg.norm(c[1] - c[0]), np.linalg.norm(c[3] - c[0])
+                if L1 * L2 > .35 and p[3] >= 10:
+                    # A sign may cover the middle of a beam and the ceiling its corners.
+                    pts += [c[0] + (c[1] - c[0]) * a + (c[3] - c[0]) * b + n * .004 for a in (.12, .36, .64, .88) for b in (.2, .5, .8)]
                 if max(L1, L2) > self.NET:
                     # A long face shows in slits between the things before it: look at a net of points.
                     # What is only seen from far away (few texels a metre) takes a wider net.
