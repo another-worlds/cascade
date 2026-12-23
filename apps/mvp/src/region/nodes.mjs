@@ -42,8 +42,12 @@ export function makeNode(machine, m, place, more = null) {
   if (!def || !place) return null;
   const s = place.s ?? 1, root = new THREE.Group(), pitch = (place.pitch ?? 0) * DEG;
   root.scale.setScalar(s); root.rotation.set(def.flat ? pitch : -pitch, 0, 0, 'YXZ'); stand(root, place);
-  // The eyes kneel or stand before it, as high as a man can hold them.
-  const at = (v) => new THREE.Vector3(...v).applyMatrix4(root.matrix), eye = at(def.eye), look = at(def.look);
+  // The eyes kneel or stand before it, as high as a man can hold them, and as
+  // far to the tester's side as it takes to see the tester whole: that one is
+  // of the same size beside a small mechanism and a large one.
+  const T = def.tester, h = place.hang ?? T, side = T && h[0] < 0 ? -1 : 1, flip = T && side * T[0] < 0 ? -1 : 1;
+  const over = T ? side * Math.max(0, Math.abs(h[0]) - 0.2 + 0.37 / s - Math.abs(T[0]) - 0.17) : 0;
+  const at = ([x, y, z]) => new THREE.Vector3(x * flip + over, y, z).applyMatrix4(root.matrix), eye = at(def.eye), look = at(def.look);
   eye.y = clamp(eye.y, LOW, HIGH);
   const elev = Math.atan2(eye.y - look.y, Math.hypot(eye.x - look.x, eye.z - look.z)) + (def.flat ? 0 : -pitch);
   const B = new Build(machine, m, {elev, yaw: root.rotation.y, ...more}), rig = def.build(B);

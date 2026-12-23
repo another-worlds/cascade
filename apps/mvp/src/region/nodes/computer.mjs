@@ -17,7 +17,7 @@ function card(k, {bad = false, tab = false, n = 0} = {}) {
   if (tab) { k.box([-0.0075, 0.064, 0.106], [0.0075, 0.092, 0.127], bad ? C.ash : C.orange, 0.003); }
 }
 export default {
-  id: 'computer', eye: [0, 0.62, 0.84], look: [0, 0.07, 0.03], size: 0.26, tester: [0.50, 0.25, 0.02], flat: true,
+  id: 'computer', eye: [0.05, 0.62, 0.84], look: [0.05, 0.07, 0.03], size: 0.26, tester: [0.50, 0.25, 0.02], flat: true,
   tape: {w: 0.18, d: 0.07, at: [WELL, 0, 0]},
   feel: {handle: 'twist', drum: 'servo', power: 'snap', lock: 'ratchet'},
   build(B) {
