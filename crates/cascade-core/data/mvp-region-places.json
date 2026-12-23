@@ -33,7 +33,8 @@
     ],
     "terminals": [
       {"id":"settlement_jobs","kind":"jobs","pos":[-145,1.45,606.3],"facing":[0,0,1],"name":"Наряды","wall":true,"r":1},
-      {"id":"settlement_market","kind":"market","pos":[-140,1.45,606.3],"facing":[0,0,1],"name":"Биржа «Купола»","wall":true,"r":1}
+      {"id":"settlement_market","kind":"market","pos":[-140,1.45,606.3],"facing":[0,0,1],"name":"Биржа «Купола»","wall":true,"r":1},
+      {"id":"settlement_law","kind":"law","pos":[-147.05,1.45,606.3],"facing":[0,0,1],"name":"Гарнизон: штрафы","wall":true,"r":1}
     ],
     "spots": [
       {"id":"gate","kind":"gate","pos":[0,0,760],"yaw":34},
