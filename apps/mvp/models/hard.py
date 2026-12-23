@@ -24,12 +24,13 @@ OWN = {
     'duty': ((1, .40, .10), 6), 'dim': ((.40, .68, 1), 15), 'back': ((.26, .48, .78), 10), 'board': ((.33, .235, .155), 0), 'field': ((.30, .125, .026), 0),
     'grow': ((1, .44, .80), 15), 'seat': ((.27, .090, .030), 0), 'salad': ((.15, .33, .06), 0), 'stew': ((.46, .10, .028), 0), 'grain': ((.60, .40, .10), 0), 'white2': ((.62, .635, .63), 0),
     'mat': ((.020, .046, .078), 0), 'yell': ((.62, .33, .030), 0), 'red2': ((.42, .035, .022), 0),
-    'scr': ((.030, .095, .135), 1), 'scr2': ((.075, .26, .34), 1),
+    'scr': ((.030, .095, .135), 1), 'scr2': ((.075, .26, .34), 1), 'dull': ((.012, .014, .017), 0),
+    'enam': ((.045, .135, .105), 0), 'film': ((.80, .17, .028), 0), 'heat': ((.33, .19, .12), 0), 'neon': ((1, .17, .045), 5),
 }
 PAINT = {'cold': (.62, .80, 1), 'plate': (.070, .074, .080), 'dark': (.040, .044, .052), 'wall': (.205, .220, .240), 'pale': (.46, .48, .49), 'steel': (.24, .25, .265), 'concrete': (.15, .152, .15)}
 for name, (colour, glow) in OWN.items():
     if name not in kitlib.NAMES:
-        kitlib.MATS[name] = (colour, .7 if name in ('slab', 'bay', 'line', 'board', 'field') else .5, 0, glow)
+        kitlib.MATS[name] = (colour, .7 if name in ('slab', 'bay', 'line', 'board', 'field', 'dull', 'heat') else .5, 0, glow)
         kitlib.NAMES.append(name)
 
 
@@ -43,8 +44,10 @@ class Hard(Dress):
     def side(self, s):
         return Side(self, self.B, s)
 
-    def slant(self, w, t0, t1, a, b, thick, mat, cut=.012, dens=None):
-        """A plate whose face runs from a to b, each (y, d); its body lies behind the face."""
+    def slant(self, w, t0, t1, a, b, thick, mat, cut=.012, dens=None, front=False):
+        """A plate whose face runs from a to b, each (y, d); its body lies behind the face.
+        front: only that face, for a slit painted on a plate: its thin sides would catch the light as white lines."""
+        faces = 1 << {'-x': 0, '+x': 1, '-z': 4, '+z': 5}[w.s] if front else 63
         (y0, d0), (y1, d1) = a, b
         L = math.hypot(y1 - y0, d1 - d0)
         n = (-(d1 - d0) / L, (y1 - y0) / L)
@@ -53,9 +56,9 @@ class Hard(Dress):
         c = w.p((t0 + t1) / 2, (y0 + y1) / 2 + n[0] * thick / 2, (d0 + d1) / 2 + n[1] * thick / 2)
         q = math.atan2(d1 - d0, y1 - y0)
         if 'z' in w.s:
-            self.obox(c, (t1 - t0, L, thick), mat, rx=q if w.s == '+z' else -q, cut=cut, dens=dens)
+            self.obox(c, (t1 - t0, L, thick), mat, rx=q if w.s == '+z' else -q, cut=cut, dens=dens, faces=faces)
         else:
-            self.obox(c, (thick, L, t1 - t0), mat, rz=-q if w.s == '+x' else q, cut=cut, dens=dens)
+            self.obox(c, (thick, L, t1 - t0), mat, rz=-q if w.s == '+x' else q, cut=cut, dens=dens, faces=faces)
 
     def word(self, text, pos, facing, h, w, color='#e8e8e4', glow=0, yaw=0):
         """Letters the page writes on a finished face."""
@@ -81,8 +84,9 @@ class Hard(Dress):
             self.box((cx - hx + c, y0, a), (cx + hx - c, y1, b), mat, cut, dens=dens)
             for u in (-1, 1):
                 # The slanted edge: a hand lower than the slab, so that no two faces share a plane.
+                # Stripes are drawn along x or z: on a slanted face they fall to pieces, it is plain yellow.
                 k = c / math.sqrt(8)
-                self.obox((cx + u * (hx - c / 2 - k / math.sqrt(2)), (y0 + y1) / 2 - .001, cz + s * (hz - c / 2 - k / math.sqrt(2))), (c * math.sqrt(2), y1 - y0 - .002, 2 * k), mat, ry=u * s * math.pi / 4, cut=0, dens=dens)
+                self.obox((cx + u * (hx - c / 2 - k / math.sqrt(2)), (y0 + y1) / 2 - .001, cz + s * (hz - c / 2 - k / math.sqrt(2))), (c * math.sqrt(2), y1 - y0 - .002, 2 * k), 'yell' if mat == 'hazard' else mat, ry=u * s * math.pi / 4, cut=0, dens=dens)
 
     def blade(self, p, d, L, w, mat='leaf', dens=None):
         """A leaf: two faces, from p along d."""
