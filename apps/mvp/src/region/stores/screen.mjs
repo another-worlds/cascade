@@ -14,7 +14,7 @@ const TABS = 114, FOOT = 716;
 /** The filters: classes of things under one word. */
 const GROUPS = [
   ['gun', 'Оружие', ['weapon', 'ammo', 'throw']], ['care', 'Припасы', ['food', 'drink', 'med', 'air']], ['tool', 'Инструмент', ['tool', 'key']],
-  ['bag', 'Сумки', ['bag', 'box']], ['raw', 'Сырьё и детали', ['ore', 'ingot', 'part', 'module', 'goods']],
+  ['bag', 'Сумки', ['bag', 'box']], ['wear', 'Одежда', ['wear']], ['raw', 'Сырьё и детали', ['ore', 'ingot', 'part', 'module', 'goods']],
 ];
 const ORDER = GROUPS.flatMap(([, , l]) => l);
 const groupOf = (d) => GROUPS.find(([, , l]) => l.includes(d.class))?.[0] ?? 'raw';
@@ -98,10 +98,12 @@ export function createStoreScreen(R, X) {
     const groups = GROUPS.filter(([id]) => all.some((d) => groupOf(d) === id));
     let top = 190;
     if (all.length > 6 && groups.length > 1) {
-      let x = X0;
-      for (const [id, word] of [['all', 'Всё'], ...groups]) {
-        const w = ui.measure(word, 34, 600) + 44, on = (t.st.group ?? 'all') === id;
-        ui.button({id: `group:${id}`, x, y: 188, w, h: 56, text: word, size: 34, align: 'center', on, hint: `показать: ${word.toLowerCase()}`, onPress: () => { t.st.group = id; t.panel.resetScroll('here'); }});
+      const words = [['all', 'Всё'], ...groups];
+      let x = X0, size = 34, pad = 44;
+      while (size > 28 && words.reduce((s, [, word]) => s + ui.measure(word, size, 600) + pad + 10, -10) > 1280 - 2 * X0) { size -= 2; pad -= 6; }
+      for (const [id, word] of words) {
+        const w = ui.measure(word, size, 600) + pad, on = (t.st.group ?? 'all') === id;
+        ui.button({id: `group:${id}`, x, y: 188, w, h: 56, text: word, size, pad: 8, align: 'center', on, hint: `показать: ${word.toLowerCase()}`, onPress: () => { t.st.group = id; t.panel.resetScroll('here'); }});
         x += w + 10;
       }
       top = 254;
