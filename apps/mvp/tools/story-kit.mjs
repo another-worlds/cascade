@@ -94,8 +94,12 @@ export function installStory() {
     enter: (id, seat = 0) => {
       const c = B.car(id) ?? stop(`no vehicle ${id}`), e = c.def.seats[seat].exit;
       const at = (p) => add(c.pos, rot(c.q, p));
-      const far = [e[0] + Math.sign(e[0]) * 0.35, 0, e[2]];
-      B.walk([{sys: at(far)}], {tol: 0.35});
+      // A step off the door; where a post or a crate stands there, closer to it or a step along the side.
+      let no = null;
+      for (const [out, z] of [[0.35, 0], [-0.3, 0], [0, -0.6], [0, 0.6]]) {
+        try { B.walk([{sys: at([e[0] + Math.sign(e[0]) * out, 0, e[2] + z])}], {tol: 0.35}); no = null; break; } catch (err) { no ??= err; }
+      }
+      if (no) throw no;
       B.look(at([Math.sign(e[0]) * (c.def.wid / 2 + 0.02), c.kind === 'truck' ? 1.55 : 1.12, e[2]]));
       const said = M.visorLines();
       B.key('KeyE');
