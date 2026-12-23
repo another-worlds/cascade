@@ -89,7 +89,19 @@ function multiplySheet() {
     c.strokeStyle = grey(214, 0.75); c.lineWidth = 0.03; c.stroke();
     splat(c, r, 30, 0.4, 0.92, grey(12, 0.6), 0.01, 0.04);
   });
-  cell(x, 5, 4, pit(0.5, 30));
+  cell(x, 5, 4, (c, r) => { // a gun's crater: a wide burn, dark tongues, a bowl lit from one side
+    blob(c, 0.99, grey(22, 1), grey(128, 0));
+    for (let i = 0; i < 22; i++) crack(c, r, r() * 7, 0.4, 0.66 + r() * 0.32, 0.07, grey(34, 0.6));
+    const g = c.createLinearGradient(-0.3, -0.42, 0.3, 0.42);
+    g.addColorStop(0, grey(8, 1)); g.addColorStop(0.5, grey(46, 1)); g.addColorStop(1, grey(206, 1));
+    c.fillStyle = g; c.beginPath();
+    for (let i = 0; i <= 22; i++) { const a = i / 22 * Math.PI * 2, q = 0.4 + 0.05 * r(); c[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); }
+    c.closePath(); c.fill();
+    const g2 = c.createLinearGradient(-0.4, -0.5, 0.4, 0.5);
+    g2.addColorStop(0, grey(244, 1)); g2.addColorStop(0.6, grey(96, 0.8)); g2.addColorStop(1, grey(26, 0.9));
+    c.strokeStyle = g2; c.lineWidth = 0.085; c.stroke();
+    splat(c, r, 40, 0.5, 0.95, grey(30, 0.6), 0.01, 0.045);
+  });
   const t = new THREE.CanvasTexture(cv);
   t.generateMipmaps = true; t.anisotropy = 8;
   return t;
@@ -126,7 +138,7 @@ function paintSheet() {
 const VERT = /* glsl */`
   #include <common>
   #include <logdepthbuf_pars_vertex>
-  attribute vec3 iLook; // cell, columns, birth of the glow
+  attribute vec3 iLook; // cell, how much nearer it is drawn, birth of the glow
   varying vec2 vUv; varying float vBorn; varying float vDist;
   uniform vec2 uGrid;
   void main() {
@@ -138,7 +150,7 @@ const VERT = /* glsl */`
     gl_Position = projectionMatrix * mv;
     #include <logdepthbuf_vertex>
     #if defined(USE_LOGARITHMIC_DEPTH_BUFFER)
-      vFragDepth *= 0.9992; // a little nearer than the wall it lies on
+      vFragDepth *= 0.9992 - iLook.y; // a little nearer than the wall it lies on
     #endif
   }`;
 const FRAG = (kind) => /* glsl */`
@@ -163,7 +175,7 @@ function look(m) {
     case 'screen': return ['paint', 1, gun ? 1.2 : 0.14 * big, false];
     case 'lamp': return ['paint', 2, 0.5, false];
     case 'concrete': return gun ? ['multiply', 4, 1.7, true] : ['multiply', 1, 0.15 * big, true];
-    case 'regolith': case 'sand': return gun ? ['multiply', 5, 3.6, false] : ['multiply', 2, 0.3 * big, false];
+    case 'regolith': case 'sand': return gun ? ['multiply', 5, 3.8, true] : ['multiply', 2, 0.3 * big, false];
     case 'rock': return gun ? ['multiply', 4, 2.4, true] : ['multiply', 3, 0.17 * big, true];
     default: return gun ? ['multiply', 4, 1.5, true] : ['multiply', 0, 0.105 * big, true];
   }
@@ -195,7 +207,7 @@ export function createMarks(parent, max = 256, name = 'marks') {
   L.multiply.mesh.renderOrder = 2.1; L.paint.mesh.renderOrder = 2.2; L.hot.mesh.renderOrder = 2.4;
   let t0 = null;
   const m4 = new THREE.Matrix4(), z = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), a = new THREE.Vector3();
-  function put(l, cell, p, n, r, seed, born, lift) {
+  function put(l, cell, p, n, r, seed, born, lift, near = 0) {
     const i = l.next; l.next = (l.next + 1) % l.n;
     l.mesh.count = Math.max(l.mesh.count, i + 1);
     z.set(n[0], n[1], n[2]).normalize();
@@ -207,15 +219,18 @@ export function createMarks(parent, max = 256, name = 'marks') {
       x.y * c + y.y * s, y.y * c - x.y * s, z.y * r, p[1] + z.y * lift,
       x.z * c + y.z * s, y.z * c - x.z * s, z.z * r, p[2] + z.z * lift, 0, 0, 0, 1);
     l.mesh.setMatrixAt(i, m4); l.mesh.instanceMatrix.needsUpdate = true;
-    l.iLook.setXYZ(i, cell, 0, born); l.iLook.needsUpdate = true;
+    l.iLook.setXYZ(i, cell, near, born); l.iLook.needsUpdate = true;
   }
   return {
     /** A mark {n, mat, power} at p (this frame), normal n; `t` page time when it is fresh, or null; `lift` metres over the surface (the paint of a floor lies 3 cm over it). */
     add(m, p, normal, t = null, radius = 0, lift = 0.004) {
       const [sheet, cell, r0, hot] = look(m);
       const r = (radius || r0) * (0.85 + 0.3 * rng(m.n + 7)());
-      put(L[sheet], cell, p, normal, r, m.n, 0, lift);
-      if (hot && t != null) { t0 ??= t; put(L.hot, 3, p, normal, r * (m.power >= 3 ? 0.5 : 0.62), m.n, t - t0, lift); }
+      // Far ground is drawn by a coarse mesh, up to half a metre off: a crater
+      // seen from the ship's seat is drawn that much nearer.
+      const near = cell === 5 && sheet === 'multiply' ? 0.014 : 0;
+      put(L[sheet], cell, p, normal, r, m.n, 0, lift, near);
+      if (hot && t != null) { t0 ??= t; put(L.hot, 3, p, normal, r * (near ? 0.36 : m.power >= 3 ? 0.5 : 0.62), m.n, t - t0, lift, near); }
     },
     clear() { for (const l of Object.values(L)) { l.mesh.count = 0; l.next = 0; } },
     draw(t) { uT.value = t - (t0 ?? t); },
