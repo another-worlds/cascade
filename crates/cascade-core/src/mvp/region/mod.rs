@@ -214,6 +214,8 @@ impl World {
             return None;
         }
         self.law_before_setup(scenario, stage);
+        self.arms_leave();
+        self.region.arms.clouds.clear();
         self.person_setup(scenario, stage)
             .or_else(|| self.vehicle_setup(scenario, stage))
             .or_else(|| self.net_setup(scenario, stage))
@@ -235,6 +237,7 @@ impl World {
             return None;
         }
         self.law_wake();
+        self.arms_leave();
         let p = &mut self.region.person;
         p.water = p.water.max(55.0);
         p.air_s = p.air_max_s;

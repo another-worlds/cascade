@@ -296,6 +296,26 @@ impl World {
         d.of.get(kind).cloned().unwrap_or_else(|| "оружия".into())
     }
 
+    /// A weapon off a rack is only looked at until it is paid for.
+    pub(crate) fn arms_paid_for(&self, kind: &str) -> Res<()> {
+        let id = self.forge_gun_thing(kind).map(|t| t.id.clone());
+        match id.and_then(|id| self.region.arms.unpaid.get(&id)) {
+            Some(u) => Err(format!("сначала оплатите: {} кр у терминала", u.price)),
+            None => Ok(()),
+        }
+    }
+
+    /// The player is taken out of a room by something else than his feet (a
+    /// death, a jump of the debugger): what is not paid for hangs again, and
+    /// what was in the air or in the fist is over.
+    pub(crate) fn arms_leave(&mut self) {
+        self.shop_all_back();
+        let a = &mut self.region.arms;
+        a.cook = None;
+        a.stun = None;
+        a.flying.clear();
+    }
+
     // ----- heat -----
 
     /// How hot a weapon is now, 0…1.

@@ -271,6 +271,32 @@ fn who_walks_out_without_paying_has_stolen_it() {
     assert!(cheap * 3 < full * 2, "{cheap} of {full}");
 }
 
+#[test]
+fn an_unpaid_weapon_does_not_fire_and_hangs_again_after_a_death() {
+    let mut w = World::new(1);
+    w.law_rep("garrison", 80, "");
+    let eye = stand(&mut w, "garrison", [18.1, 1.65, -30.4]);
+    run(&mut w, 0.2);
+    let r = act(
+        &mut w,
+        eye,
+        json!({"kind": "arms_take", "rack": "armoury_rack", "i": 2}),
+    );
+    assert_eq!(r["ok"], true, "{r}");
+    let t = w.thing_in_hand().unwrap();
+    let to = mad(eye, aim(eye, at(&w, "garrison", [12.0, 1.65, -30.0])), 5.0);
+    let r = fire(&mut w, eye, &t.kind, to, false);
+    assert_eq!(r["ok"], false, "{r}");
+    assert!(r["reason"].as_str().unwrap().contains("оплатите"), "{r}");
+    // Killed with it in the hands: he wakes elsewhere and is no thief.
+    w.region_wake();
+    assert!(w.region.arms.unpaid.is_empty());
+    stand(&mut w, "hostel", [0.0, 1.65, 0.0]);
+    run(&mut w, 0.5);
+    assert!(!w.facts.iter().any(|f| f.kind == "arms_stolen"));
+    assert!(!w.thing(&t.id).unwrap().carried(), "it hangs on its hook");
+}
+
 /// A weapon of the factory's or better parts, not in the world.
 fn built(w: &mut World, kind: &str, q: i64) -> Thing {
     let parts = w.region.forge.data.weapons[kind].start.clone();

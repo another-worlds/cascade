@@ -170,6 +170,18 @@ impl World {
         self.fact("arms_back", json!({"thing": id, "shop": s.id}));
     }
 
+    /// Everything unpaid back on its hook, wherever it is.
+    pub(super) fn shop_all_back(&mut self) {
+        let d = self.adata();
+        for (id, u) in std::mem::take(&mut self.region.arms.unpaid) {
+            if let Some(s) = d.shop(&u.shop)
+                && self.thing(&id).is_some()
+            {
+                self.rack_back(s, &id, u.slot);
+            }
+        }
+    }
+
     /// The desk (a terminal of kind `arms`) that the hand reaches: its shop.
     pub(crate) fn arms_desk(&self, a: &Value) -> Res<ShopDef> {
         let p = self.actor_pos(a)?;
