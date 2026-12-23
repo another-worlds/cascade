@@ -60,7 +60,7 @@ runBot('route-amends', async ({opt, log, check, shot, ev}) => {
   if (on('garage') || on('board')) {
     const s = await ev(() => { const B = window.__bot, r = B.jump('law-amends'), l = B.law(); return {frame: B.g.frame.id, r: r?.result, rep: l.rep.kupol, way: l.way.kupol, crimes: l.crimes.map((c) => [c.kind, c.fine, c.status]), wallet: B.R.wallet()}; });
     log('at the board of «Оранжереи» with a theft on record', s);
-    check('the law says what is shut and what opens it', s.way?.shut?.length > 0 && /отработать/.test(s.way.back), s.way);
+    check('the law says what is shut and what opens it', s.way?.shut?.length > 0 && /кр деньгами или \d+ кр работой/.test(s.way.back), s.way);
     const no = await rent();
     log('at the garage', no);
     check('the garage refuses and names the way back in one short line', !no.mine && /доск/.test(no.why ?? '') && no.why.length <= 64, no);

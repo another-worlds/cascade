@@ -135,7 +135,7 @@ export function createWorks(R) {
     const beam = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 40, 1, true).translate(0, -0.5, 0).rotateX(Math.PI / 2), beamMaterial(1, 0xf2f6ff, 0.1));
     beam.position.set(...at); beam.renderOrder = 3; beam.userData.noCast = true; beam.userData.keep = true; root.add(beam);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(r * 1.12, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: {uC: {value: new THREE.Color(0.17, 0.17, 0.16)}},
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: {uC: {value: new THREE.Color(0.17, 0.17, 0.16)}},
       vertexShader: `varying vec2 vP;
 #include <common>
 #include <logdepthbuf_pars_vertex>
@@ -149,6 +149,7 @@ void main() {
 #include <logdepthbuf_fragment>
   float d = length(vP) / ${r.toFixed(2)}, a = (1.0 - smoothstep(0.80, 1.06, d)) * (0.8 + 0.2 * smoothstep(0.5, 0.86, d));
   gl_FragColor = vec4(uC * a, a);
+#include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`,
     }));
