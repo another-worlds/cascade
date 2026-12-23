@@ -138,7 +138,8 @@ export function createRepair(R) {
     if (r.patch || r.test) return all('wait');
     const shut = fresh(x, r), gone = x.m.units.some((u) => r.units[u.id] === 'out');
     if (!gone) {
-      if (n < M.length) put(G.steps[n], {what: 'step', j: n, bias: shut ? 0.1 : -0.04});
+      const s = M[n]?.step, barred = !!s && ((s.power === 'off' && r.live) || (s.power === 'on' && !r.live));
+      if (s) put(G.steps[n], {what: 'step', j: n, bias: shut ? 0.1 : barred ? 0.03 : -0.04});
       if (n > 0) put(G.steps[n - 1], {what: 'back', j: n - 1, bias: shut ? -0.04 : 0.1});
       if (n >= x.reads.a) put(G.a, {what: 'probe', which: 'a'});
       if (n >= x.reads.b) put(G.b, {what: 'probe', which: 'b'});
@@ -156,6 +157,9 @@ export function createRepair(R) {
       if (r.shop) on('swap', 'tag', 0.055);
       if (n === 0 && r.live) on('test', 'screen', 0.08);
     }
+    // Where two handles are close to each other the next move has the dot.
+    const q = plan(x, r);
+    if (!q.secret) for (const c of out) if (c.x === x && c.what === q.what && ['j', 'i', 'unit', 'which'].every((k) => c[k] === q[k])) c.bias = (c.bias ?? 0) - 0.08;
     return null;
   }
 

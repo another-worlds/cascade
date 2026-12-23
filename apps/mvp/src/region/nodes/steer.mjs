@@ -6,7 +6,7 @@ import {THREE, C, DEG, PI, Cord, slab, plateOf, heads, socket, name, lathe, cyl,
 
 const RZ = 0.082, SHUT = 0.125, OPEN = -0.225, HALF = 0.142;
 export default {
-  id: 'steer', eye: [0.02, 0.34, 0.86], look: [0.02, -0.05, 0.08], size: 0.27, tester: [0.46, -0.02, 0.13],
+  id: 'steer', eye: [0.17, 0.34, 0.88], look: [0.17, -0.05, 0.08], size: 0.27, tester: [0.61, -0.02, 0.13],
   tape: {w: 0.2, d: 0.15, at: [0.11, 0, 0]},
   feel: {stud: 'pull', sleeve: 'roll', power: 'screw', lock: 'ratchet'},
   build(B) {
@@ -82,7 +82,7 @@ export default {
         wb[0] = studG.position.x; wb[1] = studG.position.y + 0.012; wb[2] = studG.position.z; wire.set(wa, wb, [0.03, 0.012, 0.03], [0.01, 0.05, 0.012]);
         collars.forEach((g, i) => { g.rotation.x = 78 * DEG * (S.l[i] ?? 0); });
         const un = line(off, 0, 0.62), fall = part(off, 0.58, 1);
-        plugG.position.set(0.449 + un * 0.02 + fall * 0.035, -fall * 0.105, RZ + fall * 0.045); plugG.rotation.set(un * 3.4 * PI, 0, 0); plugG.rotation.z = -fall * 0.9;
+        plugG.position.set(0.449 + un * 0.02 - fall * 0.062, -fall * 0.135, RZ + fall * 0.02); plugG.rotation.set(un * 3.4 * PI, 0, 0); plugG.rotation.z = -fall * 1.3; // it hangs under the end of the rod, before no instrument
         const cz = Math.cos(plugG.rotation.z), sz = Math.sin(plugG.rotation.z); cb[0] = plugG.position.x + 0.058 * cz; cb[1] = plugG.position.y + 0.058 * sz; cb[2] = plugG.position.z;
         cord.set(ca, cb, [0.075, -0.06, 0.05], [0.055 * cz, 0.055 * sz, 0]);
       },

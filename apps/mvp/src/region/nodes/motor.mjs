@@ -7,7 +7,7 @@ import {THREE, C, DEG, PI, slab, plateOf, heads, socket, name, lathe, cyl, tube,
 const BX = 0.115, BY = 0, R = 0.135, D = 0.092;
 const sector = (r0, r1, a0, a1, n = 8) => { const p = []; for (let i = 0; i <= n; i++) { const a = lerp(a0, a1, i / n); p.push([r1 * Math.cos(a), r1 * Math.sin(a)]); } for (let i = n; i >= 0; i--) { const a = lerp(a0, a1, i / n); p.push([r0 * Math.cos(a), r0 * Math.sin(a)]); } return p; };
 export default {
-  id: 'motor', eye: [-0.02, 0.28, 0.98], look: [-0.02, -0.02, 0.08], size: 0.27, tester: [-0.54, 0.03, 0.05],
+  id: 'motor', eye: [-0.07, 0.28, 0.98], look: [-0.07, -0.02, 0.08], size: 0.27, tester: [-0.54, 0.03, 0.05],
   tape: {w: 0.34, d: 0.165},
   feel: {breech: 'twist', block: 'roll', power: 'snap', lock: 'twist'},
   build(B) {
