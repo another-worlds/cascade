@@ -1,0 +1,13 @@
+{
+  "comment": "A wagon of the line «Кольцо 1» (showcase stage 10). Local metres: x right, y 0 the floor, -z forward; the same at both ends. make_tram.py makes the picture, src/tram.mjs the colliders, the panes, the moving leaves and the people.",
+  "half": 8, "in": 1.5, "out": 1.6, "end": 7.86, "high": 2.45,
+  "doors": [-4, 4], "door_w": 1.9, "door_h": 2.12, "leaf": [1.535, 1.575],
+  "sill": 0.92, "head": 2.04,
+  "windows": [[-7.62, -5.1], [-2.9, 2.9], [5.1, 7.62]],
+  "front": [-1.18, 0.62, 1.18, 2.06],
+  "benches": [[-2.0, 2.0], [-7.2, -6.05], [6.05, 7.2]], "bench_d": 0.5, "bench_h": 0.46,
+  "people": [
+    [[1.22, -1.2, 1.5708, "sit"], [1.22, 0.9, 1.5708, "sit"], [-1.22, 0.2, -1.5708, "sit"], [-1.22, 6.6, -1.5708, "sit"], [1.16, -2.5, 1.5708, "folded"]],
+    [[-1.22, -1.1, -1.5708, "sit"], [1.22, 1.3, 1.5708, "sit"], [1.22, -6.6, 1.5708, "sit"], [-1.1, 2.5, -1.5708, "tablet"], [-0.95, -7.3, 0.3, "stand"]]
+  ]
+}

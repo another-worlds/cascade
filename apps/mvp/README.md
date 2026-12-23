@@ -658,6 +658,30 @@ Blender нужен, только чтобы менять места. Готов�
 - `?depth=log` возвращает старый буфер глубины, если на чьей-то карте новый покажет
   мерцание.
 
+## Витрина: поезд «Кольцо 1» (23.12, этап 10)
+
+По словам Лёши от 22.12: транспорт, лифты, платформы. Решение —
+[ADR 0071](../../docs/decisions/0071-the-train-is-the-clock.md), кадры —
+[shots/stage10](../../docs/plans/showcase/shots/stage10/README.md).
+
+- **Где поезд** (`src/line.mjs`): кривая через точки `models/line.json`, скорость на
+  каждом метре, расписание. Место поезда — функция времени ядра, ничего не хранится.
+- **Поездка** (`src/tram.mjs`): вагон — своя система отсчёта, как судно; двери
+  платформы, табло, люди, кто что слышит.
+- **Модели**: остановка `models/make_stop.py`, вагон `models/make_tram.py`, проход к
+  поездам — в `models/make_hub.py`.
+- **Вдоль линии** (`src/line-walls.mjs`): балка, опоры, фонари с пятнами света,
+  рёбра, трубы, мостики, надписи. Места для них нашёл лучами
+  `tools/line-dress.mjs`. После правки линии или больших блоков города запустить его
+  заново: `node apps/mvp/tools/line-dress.mjs <сборка>`.
+- **Робот** `tools/train-ride.mjs`: сам садится в поезд, едет до ворот и возвращается;
+  бегает на закрытые двери и стоит в проёме, когда они закрываются.
+
+```sh
+node apps/mvp/tools/train-ride.mjs /tmp/mvp /tmp/train            # 5 кадров + train-ride.json (~1 мин)
+node apps/mvp/tools/train-ride.mjs /tmp/mvp /tmp/train --fps=20   # как на медленном компьютере
+```
+
 ## Маршрут этапа 1
 
 Проснуться в квартире, кофе, лифт вниз → пройти по бульвару и через
@@ -730,7 +754,7 @@ N»). Боты маршрута падают, если в их дне есть �
 
 | Группа | id |
 | --- | --- |
-| Город | `city-hab` (квартира, у кровати), `city-home-wake` (проснуться на кровати заново), `city-home-window` (окно, вид на город), `city-lift-top` (в кабине лифта наверху: E — вниз), `city-home-kitchen`, `city-home-corridor`, `city-lobby` (вестибюль у лифта), `city-court` (двор 7), `city-shaft` (колодец), `city-passage`, `city-crossing` (развилка), `city-hall` (Терминал 1), `city-engine`, `city-gate` (досмотр), `city-berth` (выход к судну), `city-service` (технический ход), `city-contracts`, `city-shop`, `city-rent`, `city-repair` (у Ангара А1), `city-cargo` (лифт Площадки 1), `city-cargo-h1`, `city-cargo-h2`, `city-pad-1`, `city-pad-1-seat`, `city-hangar-1-pad`, `city-hangar-1-pad-seat`, `city-hangar-2-pad`, `city-hangar-2-pad-seat` |
+| Город | `city-hab` (квартира, у кровати), `city-home-wake` (проснуться на кровати заново), `city-home-window` (окно, вид на город), `city-lift-top` (в кабине лифта наверху: E — вниз), `city-home-kitchen`, `city-home-corridor`, `city-lobby` (вестибюль у лифта), `city-court` (двор 7), `city-shaft` (колодец), `city-passage`, `city-crossing` (развилка), `city-hall` (Терминал 1), `city-engine`, `city-gate` (досмотр), `city-berth` (выход к судну), `city-service` (технический ход), `city-to-train` (проход к поездам), `city-stop`, `city-lookout` (платформа и смотровая «Блок 7»), `city-stop-gate`, `city-lookout-gate` (они же у ворот), `city-tram` (в вагоне), `city-contracts`, `city-shop`, `city-rent`, `city-repair` (у Ангара А1), `city-cargo` (лифт Площадки 1), `city-cargo-h1`, `city-cargo-h2`, `city-pad-1`, `city-pad-1-seat`, `city-hangar-1-pad`, `city-hangar-1-pad-seat`, `city-hangar-2-pad`, `city-hangar-2-pad-seat` |
 | Главная станция | `station-hab`, `station-cargo` (лифт Д1), `station-cargo-h1`…`h4` (доки Д2–Д5), `station-repair` (Док Д2), `station-contracts`, `station-shop`, `station-rent`, `station-repair-shop` (цех ремонта), `station-pad-1` (Д1), `station-pad-1-seat`, `station-hangar-1-pad`…`station-hangar-4-pad` и `…-seat`, `station-deck-view` (палуба Д1, вид на планету), причал Д1: `station-d1-approach-3km`, `-500m`, `-150m`, `station-d1-flyby`, `station-d1-stair`, `station-d1-walkway`, `station-d1-gallery`, `station-d1-concourse` |
 | Станция пояса | `belt-station-hab`, `belt-cargo`, `belt-cargo-h2`, `belt-cargo-h3`, `belt-contracts`, `belt-shop`, `belt-refinery`, `belt-bench`, `belt-repair`, `belt-rent`, `belt-pad-1`…`belt-pad-3` и `…-seat`; комнаты: `belt-quarters`, `belt-crusher`, `belt-pit`, `belt-window` (окно в приёмку льда), `belt-refinery-hall`, `belt-workshop-hall`, `belt-lane` |
 | Посёлок на Луне | `settlement-hab`, `settlement-contracts`, `settlement-shop`, `settlement-rent`, `settlement-refinery`, `settlement-bench`, `settlement-repair`, `settlement-cargo`, `settlement-cargo-h1`, `settlement-cargo-h2`, `settlement-pad-1`, `settlement-hangar-1-pad`, `settlement-hangar-2-pad` и `…-seat`; комнаты: `moon-quarters`, `moon-shaft`, `moon-shaft-down` (вниз, в ствол), `moon-gallery`, `moon-drill`, `moon-lane`, `moon-lock`, `moon-refinery`, `moon-workshop` |
@@ -1172,6 +1196,7 @@ X — тормоз гасит скольжение до нуля (`keys_down_v_b
 | `src/work/fight.mjs`, `src/work/guns.mjs` | пеший бой с карабином, пушки судна |
 | `src/models.mjs`, `models/` | модели из Blender и скрипты, которые их пишут |
 | `src/kit.mjs`, `src/masses.mjs`, `src/people.mjs` | комнаты с запечённым светом, большие массы мест, люди |
+| `src/line.mjs`, `src/tram.mjs`, `src/line-walls.mjs`, `src/soup.mjs` | линия поезда и расписание, поездка, что стоит вдоль линии, простые тела одной сеткой |
 | `tools/story-*.mjs`, `tools/route-*.mjs`, `tools/raid-road.mjs`; `*-kit.mjs`, `region-bot.mjs`, `road-bot.mjs`, `forge-steps.mjs`, `law-way.mjs` | боты округа (раздел «Боты округа») и то, что у них общее |
 | `tools/gen-region.mjs`, `tools/region/`, `tools/check-bodies.mjs`, `tools/bake-looks.mjs`, `tools/start-pics.mjs` | места округа из описаний, проверка их тел, запечённый свет, картинки карточек |
-| `tools/route.mjs`, `tools/route-work.mjs`, `tools/route-fight.mjs`, `tools/route-ship.mjs`, `tools/route-showcase.mjs`, `tools/jumps.mjs`, `tools/shot.mjs`, `tools/audio-check.mjs`, `tools/frame-time.mjs` | бот этапа 1, бот этапов 2–5, бот боя, бот судна, бот витрины, проверка отладчика, снимки, проверка звука, время кадра |
+| `tools/route.mjs`, `tools/route-work.mjs`, `tools/route-fight.mjs`, `tools/route-ship.mjs`, `tools/route-showcase.mjs`, `tools/train-ride.mjs`, `tools/jumps.mjs`, `tools/shot.mjs`, `tools/audio-check.mjs`, `tools/frame-time.mjs` | бот этапа 1, бот этапов 2–5, бот боя, бот судна, бот витрины, бот поезда, проверка отладчика, снимки, проверка звука, время кадра |

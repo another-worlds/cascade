@@ -37,7 +37,7 @@ export const ALIASES = {
   'belt-pad': 'belt-pad-1', 'moon-pad': 'settlement-pad-1',
 };
 
-export function createDebug({core, game, view, work, devices, autopilot, home, region}) {
+export function createDebug({core, game, view, work, devices, autopilot, home, region, tram}) {
   const g = game.g;
   const places = g.places;
   const dash = (s) => s.replace(/_/g, '-');
@@ -238,6 +238,19 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
     at('city-engine', 'Терминал 1 · у окна, машинный зал', -57, -19.4, [-60, Y - 4, -36], {pitch: -0.2});
     at('city-gate', 'Досмотр · выход к судам', -80.5, -16.6, [-100, Y + 1.6, -16.5]);
     at('city-berth', 'Площадка 1 · причал у судна', -103.5, -16.4, [-140, Y + 3, 0]);
+    for (const q of tram?.line.stops ?? []) {
+      const [x, y, z] = q.origin, name = q.id === 'home' ? '' : `-${q.id}`;
+      at(`city-stop${name}`, `Кольцо 1 · платформа «${q.name}»`, x + 9.6, z + 3.4, [x - 12, y + 1.7, z + 1.2], {hint: y});
+      at(`city-lookout${name}`, `Кольцо 1 · смотровая «${q.name}»`, x - 20.6, z + 1.4, [x - 60, y - 14, z - 90], {hint: y, pitch: -0.12});
+    }
+    if (tram) at('city-to-train', 'Проход к поездам', 59.4, -71.6, [59.4, Y + 1.6, -96]);
+    if (tram) add_('city', 'city-tram', 'Кольцо 1 · в вагоне', () => {
+      shipNear('city', 'city-tram');
+      g.seated = false; g.anim = null;
+      tram.board(0, 0, [0, 0, -5.8]);
+      g.body.yaw = 0; g.body.pitch = -0.02; g.body.grounded = true;
+      return {frame: 'tram', pos: g.body.pos.slice(), seated: false};
+    });
     at('city-service', 'Технический ход · к ангарам А1 и А2', -31.2, -8.5, [-31.2, Y + 1.5, 30]);
   }
 

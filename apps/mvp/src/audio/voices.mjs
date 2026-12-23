@@ -22,6 +22,29 @@ function kit(E) {
 
 export {kit};
 
+/** An electric train on a beam; p: speed 0..1, pitch (doppler), lp. */
+function tramVoice(E, g) {
+  const k = kit(E);
+  const lp = k.filt('lowpass', 3000, 0.6);
+  lp.connect(g);
+  const hum = k.noise('brown'), low = k.gain(0.4), air = k.gain(0), sing = k.gain(0.05);
+  k.chain(hum, k.filt('lowpass', 190), low, lp);
+  k.chain(k.noise('pink'), k.filt('bandpass', 760, 0.6), air, lp);
+  const a = k.osc('triangle', 90), b = k.osc('sine', 181), tone = k.filt('lowpass', 1200, 0.8);
+  k.chain(a, tone); k.chain(b, k.gain(0.6), tone);
+  k.chain(tone, sing, lp);
+  k.lfo(5.3, 0.012, sing.gain);
+  return {sources: k.sources, set(p, t, last) {
+    const v = p.speed ?? 0, q = p.pitch ?? 1;
+    ramp(a.frequency, q * (62 + 300 * v), t, 0.15, last, 'a');
+    ramp(b.frequency, q * (125 + 604 * v), t, 0.15, last, 'b');
+    ramp(low.gain, 0.4 + 0.9 * v, t, 0.2, last, 'low');
+    ramp(air.gain, 0.55 * v * v, t, 0.25, last, 'air');
+    ramp(sing.gain, 0.05 + 0.05 * Math.sin(Math.PI * Math.min(1, v * 1.4)), t, 0.25, last, 'sing');
+    ramp(lp.frequency, p.lp ?? 3000, t, 0.2, last, 'lp');
+  }};
+}
+
 export const VOICES = {
   // ---- ambience (the «Музыка и эмбиент» bus)
   /** Apartment room tone: a soft air hush and the hab's 60 Hz hum. */
@@ -143,6 +166,10 @@ export const VOICES = {
       ramp(lp.frequency, p.lp ?? 4000, t, 0.15, last, 'lp');
     }};
   }},
+  /** A train of the line, inside: the motors' two tones that climb with the speed, the rollers' low hum, the air along the hull. */
+  tram: {bus: 'amb', make: tramVoice},
+  /** The same train going by. */
+  tramPass: {bus: 'sfx', spatial: true, make: tramVoice},
   /** A flying car passing over the roofs: a turbine whoosh with doppler. */
   car: {bus: 'sfx', spatial: true, make(E, g) {
     const k = kit(E);

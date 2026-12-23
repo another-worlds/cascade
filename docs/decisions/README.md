@@ -77,6 +77,7 @@ stay as a record.
 | [0068](0068-work-by-hand-in-grams.md) | Work by hand: every gram comes from a face or a stock, and the gauge is on the machine | proposed, 2026-12-23 |
 | [0069](0069-containers-with-character.md) | Containers with character: one size, seven ways to handle it | proposed, 2026-12-23 |
 | [0070](0070-the-air-and-the-picture.md) | The air has light in it, and the picture is made last | proposed, 2026-12-23 |
+| [0071](0071-the-train-is-the-clock.md) | The train is a function of the clock, and a car is a frame like the ship | proposed, 2026-12-23 |
 | [0072](0072-the-ship-keeps-off-walls-and-one-lives-in-it.md) | The ship keeps off walls by itself, a ship at rest never wears, and one lives in it | proposed, 2026-12-23 |
 | [0073](0073-rooms-that-no-opening-shows.md) | Rooms that no opening shows are not drawn | proposed, 2026-12-23 |
 | [0074](0074-weapons-of-the-hands.md) | Weapons of the hands: a class is what the hands do, a shop is a real rack, a price forgets | proposed, 2026-12-23 |

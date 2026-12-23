@@ -23,6 +23,7 @@ export function createNav({core, game, view, places, devices, work, region, sett
   /** The place the body is in, or the place the ship stands at with the body aboard. */
   function placeNow() {
     if (g.frame.kind === 'place') return g.frame.id;
+    if (g.frame.place) return g.frame.place; // a wagon of the city's line
     const S = game.ship;
     if (S.mode === MODE.landed && S.landedPlace >= 0) return g.order[S.landedPlace] ?? null;
     return null;

@@ -722,6 +722,7 @@ export function buildPlace(placeId, data) {
     buildLorville(place, group, batch, detailBatch, colliders, detail, animated, lvAnchors);
     anchors.home = lvAnchors.home ?? null;
     anchors.kits = lvAnchors.kits ?? null;
+    anchors.line = lvAnchors.line ?? null;
   }
   if (placeId === 'station') {
     buildStationExtras(place, group, batch, animated);

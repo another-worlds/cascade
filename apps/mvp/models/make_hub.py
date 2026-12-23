@@ -52,6 +52,7 @@ def house(k):
     b, _, w = k.lined('house', 'x', {'-x': ('panel', 'panel'), '-z': ('light', 'panel', 'door', 'panel', 'light'), '+z': ('panel', 'door', 'panel'), '+x': ('panel',)}, ('warm', 'warm', 'cold', 'warm', 'warm'), near=('house_south',), power=.95)
     k.portal('x', 65.75, -69, -66.4, 2.6, .5, strip='cold')
     k.sign(w['-z'], 54.8, 3.35, -.03, 3.6, .5, 'ЖИЛОЙ БЛОК 7', 'house', 'Лифт · квартиры 7-001…7-240')
+    k.sign(w['-z'], 59.3, 3.36, -.03, 2.9, .46, 'К ПОЕЗДАМ', 'door', tint='warm')
     b, _, w = k.lined('house_south', 'z', {'-x': ('light', 'panel', 'pipes'), '+x': ('panel', 'cabinet', 'panel')}, 'warm', near=('house', 'house_door'), skip=('-z',), power=1.0, every=2)
     k.room('house_door', 16, eyes=k.eyes('house_south', 'court', step=3))
     k.floor(R['house_door']['box'], 'z', 0)
@@ -60,6 +61,28 @@ def house(k):
     k.box((45.4, 2.8, -49.6), (49, 3.4, -48.4), 'dark', 0)
     for x in (45.55, 48.7):
         k.box((x, 0, -49.5), (x + .15, 2.8, -48.5), 'wall', .02)
+
+
+def to_train(k):
+    """The way from the house to the platform of «Кольцо 1»: narrow, along the pipes of the block, the line's stripe leads."""
+    b, _, w = k.lined('to_train', 'z', {'-x': ('pipes', 'light', 'panel', 'pipes', 'cabinet', 'panel'), '+x': ('panel', 'vpipes', 'pipes', 'light', 'panel', 'vent')}, ('warm', 'cold', 'warm', 'warm', 'amber', 'warm'), near=('house', 'to_train_door'), power=.5, step=4.25, side=.6, skip=('-z',), every=3)
+    for s in ('-x', '+x'):
+        w[s].box(b[2] + .3, b[5] - .3, 1.30, 1.40, -.035, -.005, 'orange', 0)
+    for i, z in enumerate((-78.9, -87.4)):
+        k.portal('z', z, 57.6, 61, 3.2, .45, strip=('warm', 'cold')[i])
+    for z, c in ((-74.6, SODIUM), (-83.2, COLD), (-91.6, SODIUM)):
+        k.tube((59.3, 3.2, z), (59.3, 2.98, z), .1, 'dark', n=16, r2=.26)
+        k.tube((59.3, 3.0, z), (59.3, 2.96, z), .22, 'cold' if c == COLD else 'warm', n=16)
+        down(k, (59.3, 2.93, z), c, 1.25, angle=88, radius=.2)
+    k.sign(w['-x'], -73.2, 2.35, -.05, 2.6, .5, 'ПЛАТФОРМА', 'place', 'Кольцо 1 · ворота «Каскад»')
+    k.sign(w['+x'], -93.4, 2.35, -.05, 2.6, .5, 'ЖИЛОЙ БЛОК 7', 'place', 'Лифт · двор · порт')
+    k.jet((60.7, .05, -85.0), (-.4, 2.2, .1), .12, .46, (.30, .22, .15), 1.2, speed=1.0)
+    # The lit platform beyond the end.
+    k.area((59.3, 2.1, -96.3), (0, -.25, 1), 3, 1.6, SODIUM, 26)
+    d = R['to_train_door']['box']
+    k.room('to_train_door', 14, eyes=k.eyes('house', 'to_train', step=3))
+    k.floor(d, 'z', 0)
+    k.portal('z', -70.5, d[0], d[3], d[4], .5, strip='amber')
 
 
 def wash(k, w, mat):
@@ -565,6 +588,7 @@ def berth(k):
 def main():
     k = Dress('hub', 7, PLAN['rooms'], paint=PAINT, glow=GLOW, pools=True)
     house(k)
+    to_train(k)
     court(k)
     passage1(k)
     well(k)
@@ -596,10 +620,10 @@ def main():
     if MODE != 'nocull':
         k.cull()
     k.pack(4096, 2048)
-    blocks = [[x0, y0, z0, x1, y1, z1] for x0, y0, z0, x1, y1, z1 in MASS['strelka']] + [[10, 12, -96, 66, 156, -48], [66, 0, -100, 112, 11.5, -72], [112, 0, -98, 340, 8, 98], PLAN['berth']['north'], PLAN['berth']['south']]
+    blocks = [[x0, y0, z0, x1, y1, z1] for x0, y0, z0, x1, y1, z1 in MASS['strelka']] + [[10, 12, -96, 66, 156, -48], [66, 0, -100, 112, 11.5, -72], [112, 0, -98, 340, 8, 98], PLAN['berth']['north'], PLAN['berth']['south'], [20, -2, -112, 66, 10, -97]]
     # The walls of the berth are dressed 0.7 m deep: the blocks behind them step back.
-    blocks[-2] = [-160, -14, -40, -100, 20, -24.75]
-    blocks[-1] = [-160, -14, 26.75, -100, 27, 42]
+    blocks[-3] = [-160, -14, -40, -100, 20, -24.75]
+    blocks[-2] = [-160, -14, 26.75, -100, 27, 42]
     k.bake(blocks, samples={'grey': 48, 'nocull': 32, 'draft': 256}.get(MODE, 1200), sky=(.16, .135, .110), sun=1.9)
     k.write(HERE)
 

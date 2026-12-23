@@ -16,7 +16,7 @@ const DEST_ORDER = ['station', 'city_approach', 'moon_ny', 'settlement', 'outpos
 
 export function createGame({core, places, view, devices, settings, params}) {
   let work = null;
-  const extras = {nav: null, home: null, region: null};
+  const extras = {nav: null, home: null, region: null, tram: null};
   const order = placeOrder(places);
   const frames = placeFrames(places, view.built, {planet: view.planet, moon: view.moon});
   const ship = view.ship;
@@ -147,6 +147,8 @@ export function createGame({core, places, view, devices, settings, params}) {
 
   function maybeSwitch() {
     if (g.seated || g.anim || g.pose) return;
+    // Through the doors of a wagon and back (tram.mjs).
+    if (extras.tram?.cross()) return;
     if (g.frame !== shipFrame) {
       const feet = g.frame.toSys(body.pos);
       if (S.mode === MODE.landed && inZone(shipLocal(feet))) { switchFrame(shipFrame); return; }
@@ -373,6 +375,8 @@ export function createGame({core, places, view, devices, settings, params}) {
 
     // The apartment's lift and door move (and the car carries the body).
     extras.home?.step(dt);
+    // The trains of the city go where the clock says (and carry the body).
+    extras.tram?.step(dt);
     // The body: seated, in a transition, or on its feet.
     if (g.anim) stepAnim(dt);
     else if (g.pose) { /* the frame carries the body: a seat, a bed, a vehicle */ }
@@ -406,7 +410,7 @@ export function createGame({core, places, view, devices, settings, params}) {
       const vShip = Math.max(prevSpeed, S.speed, prevQt, S.qtSpeed);
       const vRide = Math.max(g.rideSpeed ?? 0, g.ridePrev ?? 0);
       g.ridePrev = g.rideSpeed ?? 0;
-      const bound = (BODY.vMax + Math.max(vShip, vRide) * 1.02) * dt + 0.06;
+      const bound = (BODY.vMax + Math.max(vShip * 1.02, vRide * 1.02, g.frame.speed ?? 0)) * dt + 0.06;
       const r = d / Math.max(bound, 1e-9);
       g.checks.worstBody = Math.max(g.checks.worstBody, r);
       if (d > bound) { g.checks.world2Body++; g.checks.log.push({t: +g.t.toFixed(2), ev: 'world2-body', d, bound}); }
@@ -475,6 +479,8 @@ export function createGame({core, places, view, devices, settings, params}) {
       a = tgt.kind === 'seat' ? 'E — сесть в кресло пилота' : g.stairTarget > 0.5 ? 'E — поднять трап' : 'E — опустить трап';
     } else if (!g.seated && extras.home?.prompt()) {
       a = extras.home.prompt();
+    } else if (!g.seated && extras.tram?.prompt()) {
+      a = extras.tram.prompt();
     } else if (!g.seated && (rgp = extras.region?.prompt())) {
       [a, b] = rgp;
     } else if (wp && !(g.seated && s.mode >= MODE.spool && s.mode <= MODE.travel)) {
@@ -618,6 +624,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     setNav(n) { extras.nav = n; },
     setHome(h) { extras.home = h; },
     setRegion(r) { extras.region = r; },
+    setTram(t) { extras.tram = t; },
     shipCollidersIn,
   };
   return api;

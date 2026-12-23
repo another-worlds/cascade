@@ -394,7 +394,7 @@ export function createWork({core, game, view, devices}) {
     const S = game.ship;
     const st = W.st;
     const near = nearPlace();
-    const placeHere = g.frame.kind === 'place' ? g.frame.id : W.shipPlace();
+    const placeHere = g.frame.kind === 'place' ? g.frame.id : g.frame.place ?? W.shipPlace();
     const store = (st.items ?? []).filter((i) => i.loc?.at === 'storage' && i.loc.place === placeHere)
       .map((i) => `${i.name}${['metal', 'water', 'batch'].includes(i.kind) ? ` · ${Math.round(i.mass_g / 1000)} кг` : ''}`);
     const travel = S.mode === MODE.travel ? S.progress : 0;
@@ -413,7 +413,7 @@ export function createWork({core, game, view, devices}) {
 
   function nearPlace() {
     const S = game.ship;
-    const pos = g.frame.kind === 'place' ? g.frame.toSys(g.body.pos) : S.pos;
+    const pos = g.frame.kind === 'place' || g.frame.place ? g.frame.toSys(g.body.pos) : S.pos;
     let best = null, bd = Infinity;
     for (const [id, f] of Object.entries(g.frames)) { const d = dist(f.origin, pos); if (d < bd) { bd = d; best = id; } }
     if (S.mode !== MODE.travel) W.lastFrom = bd < 60_000 ? best : W.lastFrom;

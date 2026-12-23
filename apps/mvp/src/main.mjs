@@ -20,6 +20,7 @@ import {createHints} from './hints.mjs';
 import {createNav} from './nav.mjs';
 import {createSound} from './sound.mjs';
 import {createHome} from './home.mjs';
+import {createTram} from './tram.mjs';
 import {createRegion} from './region/index.mjs';
 import {createCockpit} from './cockpit/index.mjs';
 import {createStart} from './start.mjs';
@@ -123,9 +124,12 @@ game.setNav(nav);
 // bed, coffee, the lift down to the street (home.mjs).
 const home = createHome({game, view, places, work});
 game.setHome(home);
+// The train round the port (showcase stage 10, tram.mjs).
+const tram = createTram({game, view});
+game.setTram(tram);
 // Sound for the whole route and the work (showcase stage 4, sound.mjs,
 // audio/*): WebAudio only, started by the first click.
-sound = createSound(settings, {game, work, view, home, hints, devices, places});
+sound = createSound(settings, {game, work, view, home, tram, hints, devices, places});
 
 const menu = createMenu(settings, (key) => {
   if (key === 'hints-reset') { hints.reset(); return; }
@@ -137,7 +141,7 @@ const menu = createMenu(settings, (key) => {
 view.setFov(settings.fov);
 
 // ---- the debugger (ADR 0038): only behind ?debug; ?jump=<id> (or the older ?start=)
-const jumps = createDebug({core, game, view, work, devices, autopilot, home, region});
+const jumps = createDebug({core, game, view, work, devices, autopilot, home, region, tram});
 const debug = DEBUG ? jumps : null;
 function showMenu(v) {
   if (v && start.open) return;
@@ -431,7 +435,7 @@ window.__mvp = {
    */
   audioRender: ({seconds = 3, advance = true, dt = 1 / 30, sampleRate = 44100} = {}) =>
     sound.render({seconds, dt, sampleRate, step: advance ? (d) => frame(d, {render: false}) : null}),
-  autopilot, game, core, view, places, work, nav, hints, sound, home, region, cockpit,
+  autopilot, game, core, view, places, work, nav, hints, sound, home, tram, region, cockpit,
   wrist: (v) => { wrist.toggle(v); game.updateDevices(0, true); },
   menu: (v) => { showMenu(v); menuInfo(); },
   /** The start screen: open it, pick a card, play a story. */

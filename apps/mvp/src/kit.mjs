@@ -37,8 +37,14 @@ import postHead from '../models/post_parts.json';
 import cabinParts from '../models/cabin_parts.bin';
 import cabinLight from '../models/cabin_light.webp';
 import cabinHead from '../models/cabin_parts.json';
+import stopParts from '../models/stop_parts.bin';
+import stopLight from '../models/stop_light.webp';
+import stopHead from '../models/stop_parts.json';
+import tramParts from '../models/tram_parts.bin';
+import tramLight from '../models/tram_light.webp';
+import tramHead from '../models/tram_parts.json';
 
-const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead], dock: [dockParts, dockLight, dockHead], bay: [bayParts, bayLight, bayHead], belt: [beltParts, beltLight, beltHead], mine: [mineParts, mineLight, mineHead], post: [postParts, postLight, postHead], cabin: [cabinParts, cabinLight, cabinHead]};
+const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead], dock: [dockParts, dockLight, dockHead], bay: [bayParts, bayLight, bayHead], belt: [beltParts, beltLight, beltHead], mine: [mineParts, mineLight, mineHead], post: [postParts, postLight, postHead], cabin: [cabinParts, cabinLight, cabinHead], stop: [stopParts, stopLight, stopHead], tram: [tramParts, tramLight, tramHead]};
 const kits = {};
 
 /** How bright the page shows a glowing material (the bake has its own strength for it). */

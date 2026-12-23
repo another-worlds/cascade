@@ -115,7 +115,7 @@ export function createModel({core, game, work, region, places}) {
   m.where = () => {
     const eye = game.eyeWorld(), S = game.ship;
     const aboard = g.seated || g.frame === g.shipFrame;
-    let place = g.frame.kind === 'place' ? g.frame.id : null;
+    let place = g.frame.kind === 'place' ? g.frame.id : g.frame.place ?? null;
     if (aboard) place = S.mode === MODE.landed && S.landedPlace >= 0 ? g.order?.[S.landedPlace] ?? null : null;
     const xz = m.xz(eye);
     const out = {eye, aboard, place, xz, room: null, node: null, road: null, riding: g.pose?.kind === 'ride', title: '', sub: ''};

@@ -438,7 +438,12 @@ def strelka():
     busy = [(q[0] - 1, q[2] - 1, q[3] + 1, q[5] + 1) for q in v if q[1] < 18] + [lane, (10, -96, 66, -48), (39, -47.6, 52, -41), (65, -73, 73, -62.5)]
     for q in blocks:
         x0, y0, z0, x1, y1, z1 = q
-        if not any(r[0] < x1 and r[3] > x0 and r[2] < z1 and r[5] > z0 for r in rooms):
+        if (x0, z0) == (21, -100):
+            # The stop of the line hangs here (make_stop.py): the wall is under it and over it.
+            m.box((x0, y0 - 30, z0), (x1, -1.35, z1), 'm_hull', .4)
+            m.box((x0, 5.6, z0), (x1, y1, z1), 'm_hull', .4)
+            m.clad((x0, 5.6, z0, x1, y1, z1), ('-z',), ribs=11, band=19, lamps=2, y0=6)
+        elif not any(r[0] < x1 and r[3] > x0 and r[2] < z1 and r[5] > z0 for r in rooms):
             m.box((x0, y0 - 30 if min(abs(z0), abs(z1)) > 95 else y0, z0), (x1, y1, z1), 'm_hull', .4)
             m.clad(q, ('+z',) if z1 > 90 and x1 < 340 else ('-z',) if z0 < -90 and x1 < 340 else ('+x', '-z', '+z'), ribs=11, band=19, lamps=2, y0=.4)
         else:

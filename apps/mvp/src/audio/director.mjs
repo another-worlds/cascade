@@ -26,14 +26,14 @@ const SURFACE = {
 };
 /** Reverb sends (room, hall) by place and room kind. */
 const VERB = {
-  city: {apartment: [0.14, 0], home_corridor: [0.22, 0], home_lobby: [0.16, 0.06], hall: [0.08, 0.26], passage: [0.2, 0.05], works: [0.08, 0.3], lift: [0.05, 0.06], _: [0.02, 0.14]},
+  city: {apartment: [0.14, 0], home_corridor: [0.22, 0], home_lobby: [0.16, 0.06], hall: [0.08, 0.26], passage: [0.2, 0.05], works: [0.08, 0.3], lift: [0.05, 0.06], car: [0.12, 0], _: [0.02, 0.14]},
   station: {hab: [0.12, 0], corridor: [0.25, 0.02], hall: [0.1, 0.24], hangar: [0.04, 0.36], storage: [0.18, 0.05], _: [0.03, 0.26]},
   belt_station: {hab: [0.12, 0], hall: [0.1, 0.24], refinery: [0.12, 0.2], workshop: [0.16, 0.08], hangar: [0.04, 0.36], intake: [0.02, 0.3], _: [0.03, 0.26]},
   settlement: {refinery: [0.12, 0.2], workshop: [0.16, 0.08], hangar: [0.04, 0.3], hangar_rec: [0.04, 0.3], _: [0.02, 0.04]},
   outpost: {outpost_room: [0.2, 0.02], _: [0.01, 0.03]},
 };
 
-export function createDirector({game, work, view, home, hints, devices, places}) {
+export function createDirector({game, work, view, home, tram, hints, devices, places}) {
   const g = game.g;
   const W = work?.W;
   let eng = null;
@@ -55,7 +55,7 @@ export function createDirector({game, work, view, home, hints, devices, places})
     mode: null, speed: 0, sel: -1, qtMode: false, coupled: true, gear: 1, gearTarget: 1,
     nextTick: 0, nextWarn: 0, rcsIn: 0, lastPuff: -1e9,
     parts: null, wristOpen: false, wristPage: 0, hintRows: 0, nudge: null,
-    lift: null, door: 0, coffee: null, woke: false,
+    lift: null, door: 0, coffee: null, woke: false, trainDoors: {}, trainSaid: '',
     nextClank: 6, nextPa: -1, nextAnn: 20, inHall: false,
     mOn: false, pingT: null, power: null, firing: false, beam: null, collecting: null,
     hails: new Set(), bolts: new Set(), facts: [],
@@ -120,11 +120,13 @@ export function createDirector({game, work, view, home, hints, devices, places})
     const anim = g.anim?.kind ?? null;
     const inShip = f === g.shipFrame || seated || anim === 'sit' || anim === 'stand';
     const landedAt = S.mode === MODE.landed && S.landedPlace >= 0 ? g.order?.[S.landedPlace] : null;
-    const place = f.kind === 'place' ? f.id : f === g.shipFrame ? landedAt : null;
-    const eyeL = f.kind === 'place' ? game.eyeLocal() : null;
+    // A wagon of the line (tram.mjs) is a frame of its own that knows its place.
+    const place = f.kind === 'place' ? f.id : f === g.shipFrame ? landedAt : f.place ?? null;
+    const eyeL = f.kind === 'place' || f.place ? game.eyeLocal() : null;
     const inCar = !!home?.inCar?.();
     let room = eyeL ? roomAt(f.id, eyeL) : null;
     if (inCar) room = 'lift';
+    if (f.id === 'tram') room = 'car';
     st.place = place; st.room = inShip ? (seated ? 'cockpit' : 'ship') : room;
 
     // ---- the place's reverb
@@ -149,6 +151,9 @@ export function createDirector({game, work, view, home, hints, devices, places})
         const L = home?.st?.lift;
         const h = L ? clamp((L.y - 20) / 120, 0, 1) : 0;
         cityK = 0.55 + 0.45 * (1 - h); cityLp = 1300 + 4700 * (1 - h) ** 1.5;
+      } else if (room === 'car') {
+        const o = tram?.st.trains[tram.st.train]?.doors ?? 0;
+        cityK = 0.32 + 0.4 * o; cityLp = 480 + 2600 * o;
       } else if (room === 'home_lobby') { cityK = 0.35; cityLp = 650; }
       else if (room === 'hall') { cityK = 0.3; cityLp = 900; }
       // Inside the machine the city is a low hum in the walls; the court has a slit to the sky.
@@ -220,6 +225,34 @@ export function createDirector({game, work, view, home, hints, devices, places})
         const k = fall(d, 18, 900, 1.25) * (0.25 + 0.75 * sp) * cityK;
         const pit = doppler('train', d, dt);
         if (k > 1e-4) T.train = {gain: 0.32 * k, pos: toEar(p), pitch: pit, speed: sp, lp: Math.min(cityLp, 300 + 6000 * Math.min(1, 50 / Math.max(50, d))), d: Math.round(d)};
+      }
+      // The line: inside a wagon its own hum, outside the nearest train.
+      if (tram?.st.trains.length) {
+        const V = tram.line, top = 72;
+        if (room === 'car') {
+          const q = tram.st.trains[tram.st.train], sp = clamp(q.v / top, 0, 1);
+          T.tram = {gain: 0.05 + 0.17 * sp, speed: sp, lp: 1400 + 2200 * sp};
+        } else {
+          let best = null, bd = Infinity;
+          for (const q of tram.st.trains) { const p = cf.toSys(V.pose(q.s).p), d = dist(p, eye); if (d < bd) { bd = d; best = {q, p}; } }
+          const sp = clamp(best.q.v / top, 0, 1), k = fall(bd, 10, 500, 1.2) * (0.12 + 0.88 * sp) * cityK, pit = doppler('tram', bd, dt);
+          if (k > 1e-4) T.tramPass = {gain: 0.4 * k, pos: toEar(best.p), pitch: pit, speed: sp, lp: Math.min(cityLp, 400 + 5200 * Math.min(1, 40 / Math.max(40, bd))), d: Math.round(bd)};
+        }
+        // The doors and the words at the stop one stands at or rides to.
+        const mine = room === 'car' ? tram.st.trains[tram.st.train] : null;
+        for (const s of V.stops) {
+          const p = cf.toSys([s.origin[0], s.origin[1] + 2, s.origin[2]]), here = mine ? mine.stop === s.i : dist(p, eye) < 32;
+          const c = mine && here ? mine : tram.st.trains.find((q) => q.stop === s.i), open = c ? (c.doors > 0.02 ? (c.left < 3 ? 2 : 1) : 0) : 0, was = st.trainDoors[s.i];
+          if (here && was !== undefined && was !== open) {
+            const pos = mine ? null : toEar(p);
+            if (open === 1) { fire('chime', {gain: 0.3, wet: 0.3, pos}); fire('door', {gain: 0.4, dur: 0.9, pos}); }
+            if (open === 2) fire('chime', {gain: 0.35, wet: 0.3, pos});
+            if (open === 0 && was) fire('clunk', {gain: 0.3, pos});
+          }
+          st.trainDoors[s.i] = here ? open : undefined;
+        }
+        if (mine && tram.st.said !== st.trainSaid && !tram.st.said.startsWith('at')) { fire('pa', {gain: 0.2, wet: 0.15, bus: 'amb'}); fire('announce', {gain: 0.13, wet: 0.2, bus: 'amb', delay: 1.6}); }
+        st.trainSaid = mine ? tram.st.said : '';
       }
       const tf = cityLive?.traffic;
       if (tf) {
