@@ -363,6 +363,40 @@ fn the_press_makes_six_parts_and_scrap_of_a_crooked_blank() {
 }
 
 #[test]
+fn a_blank_comes_off_the_die_with_every_gram() {
+    let mut w = World::new(1);
+    let eye = at(&w, "works", [-13.0, 1.7, -44.0]);
+    stand(&mut w, eye);
+    w.labour_setup("story_forge", "press").unwrap().unwrap();
+    let base = json!({"kind": "labour_press", "place": "works", "spot": "works_press"});
+    ok(act(&mut w, eye, &base, json!({"do": "take"})));
+    let g = w.thing_in_hand().unwrap().g();
+    ok(act(
+        &mut w,
+        eye,
+        &base,
+        json!({"do": "set", "off": 20.0, "skew": 4.0}),
+    ));
+    assert!(w.thing_in_hand().is_none());
+    ok(act(&mut w, eye, &base, json!({"do": "guard", "on": true})));
+    let r = act(&mut w, eye, &base, json!({"do": "lift"}));
+    assert_eq!(r["ok"], false, "not through the guard");
+    ok(act(&mut w, eye, &base, json!({"do": "guard", "on": false})));
+    ok(act(&mut w, eye, &base, json!({"do": "lift"})));
+    let t = w.thing_in_hand().unwrap();
+    assert_eq!((t.kind.as_str(), t.g()), ("blank", g));
+    assert!(w.region.labour.presses[0].blank.is_none());
+    let r = act(&mut w, eye, &base, json!({"do": "lift"}));
+    assert_eq!(r["ok"], false, "the die is empty");
+    ok(act(
+        &mut w,
+        eye,
+        &base,
+        json!({"do": "set", "off": 1.0, "skew": 0.0}),
+    ));
+}
+
+#[test]
 fn a_tray_is_filled_to_the_mark_and_six_make_a_rack() {
     let mut w = World::new(1);
     let shelf = at(&w, "farm", [-1.9, 1.7, -21.8]);
@@ -374,8 +408,10 @@ fn a_tray_is_filled_to_the_mark_and_six_make_a_rack() {
     let money = w.econ.accounts["player"];
     let base = json!({"kind": "labour_plant", "place": "farm", "spot": "farm_planter"});
     let mut used = 0;
-    for _ in 0..6 {
-        ok(act(&mut w, shelf, &base, json!({"do": "take"})));
+    for n in 0..6 {
+        // From the shelf, or from the cart at the post.
+        let from = if n % 2 == 0 { shelf } else { bench };
+        ok(act(&mut w, from, &base, json!({"do": "take"})));
         ok(act(&mut w, bench, &base, json!({"do": "bench"})));
         for _ in 0..200 {
             let r = ok(act(
@@ -433,4 +469,20 @@ fn norms_are_taken_at_their_own_board() {
         (j["status"].as_str(), j["org"].as_str()),
         (Some("active"), Some("free"))
     );
+    // The board and the band show what to do and give it up.
+    let now = |v: &Value| {
+        let s = v["steps"].as_array().unwrap();
+        s.iter().position(|s| s["now"] == true)
+    };
+    assert_eq!(now(j), Some(0));
+    assert_eq!(j["steps"][1]["text"], "Сдать на весы: 0,0 из 20 кг");
+    let drop = j["drop"].clone();
+    ok(act(&mut w, camp, &drop, json!({})));
+    let v = w.labour_json();
+    let j = &v["jobs"][0];
+    assert_eq!(
+        (j["id"].as_str(), j["status"].as_str()),
+        (Some("camp_salt"), Some("open"))
+    );
+    assert!(j["steps"].as_array().unwrap().is_empty());
 }
