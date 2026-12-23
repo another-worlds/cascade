@@ -96,6 +96,7 @@ export function createView(world, places, opts = {}) {
     scene.add(b.group);
     built[id] = b;
   }
+  const pits = Object.values(built).filter((b) => b.cuts);
 
   // ---- the ship
   const ship = buildShip();
@@ -120,18 +121,22 @@ export function createView(world, places, opts = {}) {
     camera.quaternion.copy(camQuat);
     camera.updateMatrixWorld();
     lastCam[0] = cameraWorld[0]; lastCam[1] = cameraWorld[1]; lastCam[2] = cameraWorld[2];
+    // One place at a time has its ways down open in the moon's ground: the one
+    // the eyes are at, or the port while they are at none.
+    const ways = pits.find((b) => dist(b.origin, cameraWorld) < 1_000);
     for (const [id, b] of Object.entries(built)) {
       const d = dist(b.origin, cameraWorld);
       b.group.visible = d < 1_500_000;
       if (!b.group.visible) continue;
       b.group.position.set(b.origin[0] - cameraWorld[0], b.origin[1] - cameraWorld[1], b.origin[2] - cameraWorld[2]);
-      if (b.cut) {
+      if (b.cut && !(ways && id === 'settlement')) {
         b.group.updateMatrix();
         const u = (id === 'settlement' ? moon : planet).material.uniforms;
         u.uCut.value.set(...b.cut);
         u.uCutM.value.copy(b.group.matrix).invert();
+        if (u.uUnder) { u.uUnder.value = 0; u.uCut2.value.set(0, 0, 0, 0); }
       }
-      if (b.cuts && d < 2_000) {
+      if (b === ways) {
         b.group.updateMatrix();
         const u = moon.material.uniforms;
         u.uCut.value.set(...b.cuts[0]); u.uCut2.value.set(...(b.cuts[1] ?? [0, 0, 0, 0]));
