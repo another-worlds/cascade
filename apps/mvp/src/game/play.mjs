@@ -471,6 +471,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     const tgt = gazeTarget();
     const wp = work ? work.prompt() : null;
     const wm = work ? work.mfd() : null;
+    const nl = extras.nav?.visorLine(); // the way to the map's target: it takes a free line below
     let rgp = null;
     if (g.startOpen) { /* the start screen is over the view (start.mjs) */ }
     else if (g.awaitClick) { a = 'Щёлкните мышью по игре, чтобы начать'; b = 'WASD — идти · мышь — смотреть · E — действовать'; }
@@ -496,7 +497,7 @@ export function createGame({core, places, view, devices, settings, params}) {
       } else if (s.mode === MODE.landed && ship.state.stair > 0.01) { a = 'Трап поднимается'; }
     } else if (g.t < g.hintUntil && g.movedSinceStart < 25 && !extras.region?.vehicles.riding) {
       a = 'WASD — идти · мышь — смотреть · E — действовать';
-      b = '1 — мультитул · Tab — браслет · Esc — меню';
+      b = nl ? '' : '1 — мультитул · Tab — браслет · Esc — меню';
     }
     // News of a story, a voice on the radio: only where nothing else is written.
     const news = g.awaitClick || g.startOpen ? null : extras.region?.story.line?.(!a);
@@ -504,7 +505,6 @@ export function createGame({core, places, view, devices, settings, params}) {
     // When stuck on foot: one line toward the wristband (hints.mjs); a map
     // target: the arrow from the eyes (nav.mjs), on a free line.
     if (g.nudge && !g.seated) { if (!a) a = g.nudge; else if (!b || !rgp) b = g.nudge; } // never over the key of what the eyes are on
-    const nl = extras.nav?.visorLine();
     if (nl && !g.awaitClick) { if (!a) a = nl; else if (!b) b = nl; }
     devices.visor.set(a, b);
     const inSeat = g.seated || g.anim?.kind === 'sit';

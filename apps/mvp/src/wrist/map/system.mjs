@@ -67,10 +67,12 @@ export function createSystemMap({core}) {
     }
     b.row++;
   }
-  function paint(b) {
-    const img = b.g.createImageData(S, S), d = img.data;
+  /** The globe's picture from its ground, some rows at a time: a whole one is a long frame. */
+  function paint(b, until) {
+    const img = b.img ??= b.g.createImageData(S, S), d = img.data;
     const px = b.R * 1000 * 2 / S;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    for (let y = b.y ?? 0; y < S; b.y = ++y) for (let x = 0; x < S; x++) {
+      if (!x && !(y & 15) && performance.now() > until) return;
       const u = (x + 0.5) / S * 2 - 1, v = (y + 0.5) / S * 2 - 1, r2 = u * u + v * v;
       const i = (y * S + x) * 4;
       if (r2 >= 1) continue;
@@ -84,7 +86,7 @@ export function createSystemMap({core}) {
       for (let c = 0; c < 3; c++) d[i + c] = Math.min(255, (b.base[c] * 0.55 + p[c] * 0.45) * s);
       d[i + 3] = Math.round(255 * Math.min(1, (1 - Math.sqrt(r2)) * S / 2));
     }
-    b.g.putImageData(img, 0, 0);
+    b.g.putImageData(img, 0, 0); b.img = null;
     b.ink = b.canvas.version = b.row;
     version++;
   }
@@ -129,7 +131,7 @@ export function createSystemMap({core}) {
       if (!b) return false;
       const t0 = performance.now(), v0 = version;
       while (performance.now() - t0 < ms && b.row < S) sampleRow(b);
-      if (b.row >= S && b.ink < S) paint(b);
+      if (b.row >= S && b.ink < S) paint(b, t0 + ms);
       return version !== v0;
     },
     /** The body a map point belongs to: {n, x, y, R (km on the map)}. */

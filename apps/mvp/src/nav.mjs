@@ -2,9 +2,10 @@
 // (wrist/apps/map.mjs) and lives there; this shell keeps everything outside
 // the band in step with it: the guide signs of the target's place show a cyan
 // row with the arrow, the name and the distance; the visor's second line
-// keeps the arrow from the eyes (along the road when there is one); the way
-// is found again when the walker leaves it; arriving clears the target. A
-// target survives leaving its place.
+// keeps the arrow from the eyes (along the road, or the way through a town with
+// its lifts and its trains); the way is found again when the walker leaves it,
+// boards or gets off; arriving clears the target. A target survives leaving
+// its place, and from another place it leads to the ship first.
 import * as THREE from 'three';
 import {MODE} from './game/frames.mjs';
 import {dist as fmt} from './wrist/style.mjs';
@@ -13,12 +14,29 @@ const MAP_PAGE = 2;
 /** Arrived: closer than this to a point, a pad or a machine, the gate of a district place, m. */
 const ARRIVE = {point: 3.5, pad: 9, gate: 26};
 const WIDE = new Set(['pad', 'ship', 'vehicle']);
+/** Off the way by so much, m, for so long, s, it is found anew: over the district, in a town. */
+const LOST = {district: [80, 3], town: [9, 1.5]};
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export function createNav({core, game, view, places, devices, work, region, settings}) {
   const g = game.g, wrist = devices.wrist;
   wrist.attach({core, game, view, places, devices, work, region, settings});
   const m = wrist.model, map = wrist.map;
   let routeT = 0, taskT = -9;
+
+  // The debugger's entries of the map (debug.mjs reads the `jumps` of every part): a place, the band up on its map, a target on it.
+  const start = (id, label, group, place, pad, then = null) => {
+    const T = places[place]?.terminals ?? [], at = T.find((q) => q.kind === 'contracts') ?? T[0];
+    return at && {id, label, group, pad, at: {place, terminal: at.id}, after: () => { wrist.toggle(true); wrist.setPage(MAP_PAGE, {byKey: true}); then?.(); }};
+  };
+  const lead = (place, f) => () => { const T = wrist.X.towns.get(place); if (!T) return; for (let i = 0; i < 4000 && !T.ready; i++) T.step(8); const it = map.surface.points(place).filter(f).pop(); if (it) map.lead(it); };
+  region?.parts?.push({jumps: [
+    start('map_city', 'Карта города: модель вокруг и «вы здесь»', 'city', 'city', ['city', 'city_pad_1']),
+    start('map_train', 'Карта города: путь поездом до дальней остановки', 'city', 'city', ['city', 'city_pad_1'], lead('city', (q) => q.kind === 'stop')),
+    start('map_station', 'Карта станции: порт и ночной квартал', 'station', 'station', ['station', 'station_pad_1']),
+    start('map_belt', 'Карта станции пояса', 'belt', 'belt_station', ['belt_station', 'belt_pad_1']),
+    start('map_far', 'Карта: из города к магазину посёлка, сначала к судну', 'city', 'city', ['city', 'city_pad_1'], () => { const t = places.settlement?.terminals?.find((q) => q.kind === 'shop'); if (t) map.setTarget(m.resolve({place: 'settlement', terminal: t.id})); }),
+  ].filter(Boolean)});
 
   /** The place the body is in, or the place the ship stands at with the body aboard. */
   function placeNow() {
@@ -61,18 +79,21 @@ export function createNav({core, game, view, places, devices, work, region, sett
     // The target follows the ship and the machines it stands for.
     if (t?.id === 'ship') { const S = game.ship; if (S.mode === MODE.landed) { t.xz = m.xz(S.pos); if (t.place && g.frames[t.place]) t.pos = g.frames[t.place].toLocal(S.pos); } }
     if (t?.car) { const v = m.vehicles().find((x) => x.id === t.car); if (v?.xz) t.xz = v.xz; }
-    for (const [id, b] of Object.entries(view.built)) for (const w of b.anchors?.waysigns ?? []) w.set(t?.pos && t.place === id ? t : null);
+    const eye = game.eyeWorld(), here = t?.xz ? m.xz(eye) : null, place = placeNow();
+    // Along the way: how far we are, and a new one when we have left it, boarded a train or got off.
+    if (t) {
+      const r = m.route, p = wrist.X.at(r), town = wrist.X.towns.get(place), train = game.tram?.riding() ? game.tram.st.train : null;
+      if (r && p) {
+        const a = wrist.X.routes.along(r, p, r.at ?? 0), [far, late] = LOST[r.legs ? 'town' : 'district'];
+        r.at = a.i;
+        if ((r.legs && r.ride !== train) || (a.d > far && g.t - routeT > late)) { routeT = g.t; map.route(); }
+      } else if (g.t - routeT > 3 && !g.seated && (town ? town.ready : m.xz(eye) && (r || t.place !== place))) { routeT = g.t; map.route(); }
+    }
+    const next = signOf(t);
+    for (const [id, b] of Object.entries(view.built)) for (const w of b.anchors?.waysigns ?? []) w.set(next && next.place === id ? next : null);
     if (!t) return;
-    const eye = game.eyeWorld(), here = t.xz ? m.xz(eye) : null;
-    // Along the road: how far we are, and a new way when we have left it.
-    if (here && m.route) {
-      const a = wrist.X.routes.along(m.route, here, m.route.at ?? 0);
-      m.route.at = a.i;
-      if (a.d > 80 && g.t - routeT > 3) { routeT = g.t; map.route(); }
-    } else if (here && !m.route && g.t - routeT > 3 && !g.seated && t.place !== placeNow()) { routeT = g.t; map.route(); }
     // Arrived?
     if (g.seated || g.anim) return;
-    const place = placeNow();
     let d = Infinity, near = ARRIVE.gate;
     if (t.pos) {
       if (t.place !== place || !g.frames[place]) return;
@@ -86,21 +107,44 @@ export function createNav({core, game, view, places, devices, work, region, sett
     if (d < near) { map.clearTarget(true); game.toast(`На месте: ${t.name.replace(': ', ' · ')}`, ''); wrist.X.sfx('press'); }
   }
 
+  /** What the guide signs show: the target, or in a town what one goes to next (the lift, the train, the ship): {place, name, pos}. */
+  function signOf(t) {
+    const r = m.route, left = r?.legs ? wrist.X.rest() : null;
+    if (!left) return t?.pos ? t : null;
+    const leg = r.legs.slice(left.i).find((l) => l.kind === 'walk');
+    if (!leg) return null;
+    const e = r.pts[leg.i1], what = {lift: 'к лифту', stop: 'к поезду'}[leg.on];
+    return {place: r.base, name: what ? `${r.via ? 'Судно' : t.name}: ${what}` : r.via ? 'К судну' : t.name, pos: [e[0], e[2], e[1]]};
+  }
+  const arrowOf = (v, f) => { const fl = Math.hypot(f[0], f[1]) || 1, a = Math.atan2(v[0] * -f[1] / fl + v[1] * f[0] / fl, v[0] * f[0] / fl + v[1] * f[1] / fl); return ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8]; };
+  /** The line on a way through a town: «◎ ↗ Магазин · 240 м · к лифту 23 м», «◎ Магазин · поезд через 0:45». */
+  function townLine(t, r, p, f3) {
+    const X = wrist.X, a = X.routes.along(r, p, r.at ?? 0), left = X.rest(), {leg, next, near} = left, name = r.via ? 'К судну' : t.name, A = X.towns.get(r.base).line();
+    const train = game.tram?.riding() ? game.tram.st.train : null, ride = leg.kind === 'ride' ? leg : next?.kind === 'ride' && near < 5 ? next : null, lift = leg.kind === 'lift' ? leg : next?.kind === 'lift' && near < 3 ? next : null;
+    if (train !== null && ride) return `◎ ${name} · выйти через ${mmss(A.line.eta(g.S.t, train, ride.stop))}: ${ride.to}`;
+    if (ride) { const w = A.line.wait(g.S.t, ride.at ?? 0); return `◎ ${name} · ${w < 1 ? 'поезд стоит, входите' : `поезд через ${mmss(w)}`}`; }
+    if (lift) return `◎ ${name} · на лифте ${lift.rise > 0 ? 'вверх' : 'вниз'}`;
+    const to = X.routes.ahead(r, p, a.i, Math.max(1.5, Math.min(12, near))), l = g.frames[r.base].dirToLocal([f3.x, f3.y, f3.z]);
+    const on = {lift: ` · к лифту ${fmt(near)}`, stop: ` · к поезду ${fmt(near)}`}[leg.on] ?? (r.via ? `, затем ${map.elsewhere(t) ?? ''}` : '');
+    return `◎ ${arrowOf([to[0] - p[0], to[1] - p[1]], [l[0], l[2]])} ${name} · ${fmt(left.len)}${on}`;
+  }
   /** The visor's line toward the target, from the eyes: «◎ ↗ Переработка · 85 м». */
   function visorLine() {
     const t = m.target;
     if (!t || g.seated || g.anim) return null;
     const eye = game.eyeWorld();
     const cam = game.camera(), f3 = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.q);
+    const way = m.route, on = wrist.X.at(way);
+    if (way?.legs && on) return townLine(t, way, on, f3);
     let v, f, d;
     if (t.pos && t.place === placeNow() && g.frames[t.place]) {
       const fr = g.frames[t.place], p = fr.toLocal(eye), l = fr.dirToLocal([f3.x, f3.y, f3.z]);
       v = [t.pos[0] - p[0], t.pos[2] - p[2]]; f = [l[0], l[2]]; d = Math.hypot(v[0], v[1]);
     } else {
-      const here = t.xz ? m.xz(eye) : null;
-      if (!here) return null;
+      const here = m.xz(eye);
+      if (!here || (!t.xz && !way)) { const far = map.elsewhere(t); return far ? `◎ ${t.name} · ${far}` : null; }
       f = m.heading();
-      const r = m.route;
+      const r = way;
       if (r) {
         // The arrow looks along the road, some sixty metres ahead of the walker.
         const a = wrist.X.routes.along(r, here, r.at ?? 0);
@@ -109,9 +153,7 @@ export function createNav({core, game, view, places, devices, work, region, sett
         v = [r.pts[i][0] - here[0], r.pts[i][1] - here[1]]; d = a.left + a.d;
       } else { v = [t.xz[0] - here[0], t.xz[1] - here[1]]; d = Math.hypot(v[0], v[1]); }
     }
-    const fl = Math.hypot(f[0], f[1]) || 1, a = Math.atan2(v[0] * -f[1] / fl + v[1] * f[0] / fl, v[0] * f[0] / fl + v[1] * f[1] / fl);
-    const arrow = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
-    return `◎ ${arrow} ${t.name} · ${fmt(d)}`;
+    return `◎ ${arrowOf(v, f)} ${way?.via && on ? 'К судну' : t.name} · ${fmt(d)}`;
   }
 
   return {
