@@ -55,7 +55,7 @@ export function createStore(R) {
         const e = entry(it.d);
         if (e.where === 'hand') continue;
         ids.add(it.d.id);
-        e.where = 'placed'; e.tag = tag; e.sys = it.p; e.q.copy(it.q); e.mid = it.mid ?? null; e.r = it.r ?? null; e.take = it.take ?? null;
+        e.where = 'placed'; e.tag = tag; e.sys = it.p; e.q.copy(it.q); e.mid = it.mid ?? null; e.r = it.r ?? null; e.take = it.take ?? null; e.shut = it.shut ?? null; e.foreign = !!it.foreign;
         if (e.group.parent !== root) { root.add(e.group); e.group.scale.set(1, 1, 1); }
       }
       for (const [id, e] of all) if (e.where === 'placed' && e.tag === tag && !ids.has(id)) { if (e.group.parent === root) { dropThing(e.group); all.delete(id); } }
@@ -85,6 +85,8 @@ export function createStore(R) {
         if (e.group.parent === root) { dropThing(e.group); all.delete(id); } else e.where = null;
       }
     },
+    /** The core gave a drawn thing its real name (region/tare.mjs). */
+    rename(was, id) { const e = all.get(was); if (e && !all.has(id)) { all.delete(was); e.id = id; all.set(id, e); } },
     /** Free the drawn copy of a thing that nobody holds any more. */
     forget(id) { const e = all.get(id); if (e) { dropThing(e.group); all.delete(id); } },
     /** It was let go at this drawn place: it comes to rest by itself in `s` seconds. */

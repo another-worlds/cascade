@@ -71,6 +71,7 @@ export async function createHands(R) {
   /** An action that moves things, and the drawing right after it. */
   function send(kind, extraA, at, {slide = false, quiet = false} = {}) {
     const r = R.act(kind, extraA, at, 2.5, {quiet});
+    if (r.ok && extraA.was && r.thing) store.rename(extraA.was, r.thing); // out of a container: the drawn one goes on under its own name
     adopt(slide); store.sync();
     return r;
   }
@@ -389,7 +390,7 @@ export async function createHands(R) {
   function describe(d) {
     const bits = [d.name];
     if (d.ml_max > 0) bits.push(d.ml > 0 ? `${d.ml} мл` : d.kind === 'seedtray' ? 'сухая' : 'пусто');
-    if (d.quality) bits.push(`качество ${Math.round(d.quality)}`);
+    if (d.quality && !(d.quality >= 1000 && d.module?.from === 'crate')) bits.push(`качество ${Math.round(d.quality)}`);
     if (d.kind === 'battery' && d.charge != null) bits.push(`заряд ${Math.round(d.charge)} %`);
     bits.push(kg((d.items ?? []).reduce((s, x) => s + (x.g ?? 0), d.g ?? 0)));
     return bits.join(' · ');
@@ -440,6 +441,7 @@ export async function createHands(R) {
       }
       if (focus?.keys?.includes(code) && focus.press(code)) return true;
       if (code === 'KeyF' && !held && focus?.e?.tag === 'box') return boxes.shut();
+      if (code === 'KeyF' && !held && focus?.e?.shut) return focus.e.shut();
       if (code === 'KeyG') {
         if (focus?.kind === 'thing' && !isTwo(focus.e.kind) && !held) { const e = focus.e; return soon(() => takeThing(e, () => stow({}))); }
         if (held) return pack.on ? pack.putIn() : soon(() => stow({}));
@@ -466,10 +468,12 @@ export async function createHands(R) {
     prompt() {
       if (!free()) return null;
       if (rig.cur && rig.cur.clip === 'throw') return [`Бросок: ${R.squares(X.power)}`, 'отпустите X'];
+      const says = rig.cur?.says?.();
+      if (says) return says;
       if (focus && !rig.cur) {
         if (focus.lines) return focus.lines();
         const d = focus.e.data, two = isTwo(d.kind);
-        if (focus.e.where === 'placed') return [describe(d), focus.e.tag === 'box' ? 'E — взять · F — закрыть ящик' : 'E — взять'];
+        if (focus.e.where === 'placed') return [describe(d), `E — взять${focus.e.foreign ? ' (это кража)' : ''}${focus.e.tag === 'box' || focus.e.shut ? ' · F — закрыть' : ''}`];
         const own = d.owner && d.owner !== 'player' && !d.stolen;
         return [describe(d) + (own ? ' · чужое' : ''), own ? 'E — взять (это кража)' : two ? 'E — взять двумя руками' : `E — взять · G — ${placeFor(d) === 'pack' ? 'в рюкзак' : 'на пояс'}`];
       }

@@ -8,6 +8,9 @@ const T = {
   tone: (E, d, t, type, f0, f1, len, gain, att = 0.003) => tone(E, d, t, type, f0, f1, len, gain, att),
 };
 
+/** What is carried in both hands. */
+const HEAVY = ['handbox', 'module', 'canister', 'coolbag', 'hardcase'];
+
 export function addSounds() {
   if (SHOTS.hand_gulp) return;
   Object.assign(SHOTS, {
@@ -15,11 +18,11 @@ export function addSounds() {
     hand_grab(E, t, o) {
       const d = out(E, t, o);
       T.noise(E, d, t, 'bandpass', 900, 500, 1.1, 0.09, 0.30);
-      T.tone(E, d, t + 0.02, 'sine', o.kind === 'handbox' || o.kind === 'module' ? 110 : 190, 90, 0.07, 0.25);
+      T.tone(E, d, t + 0.02, 'sine', HEAVY.includes(o.kind) ? 110 : 190, 90, 0.07, 0.25);
     },
     /** Set down: soft for a light thing, a knock for a heavy one. */
     hand_set(E, t, o) {
-      const d = out(E, t, o), heavy = ['handbox', 'module', 'ingot', 'parcel', 'chunk', 'drill', 'carbine'].includes(o.kind), glass = ['bottle', 'cup', 'canteen'].includes(o.kind);
+      const d = out(E, t, o), heavy = HEAVY.includes(o.kind) || ['ingot', 'parcel', 'chunk', 'drill', 'carbine'].includes(o.kind), glass = ['bottle', 'cup', 'canteen'].includes(o.kind);
       T.tone(E, d, t, 'sine', heavy ? 95 : 210, heavy ? 48 : 120, heavy ? 0.16 : 0.08, heavy ? 0.7 : 0.4);
       T.noise(E, d, t, 'lowpass', heavy ? 900 : 1800, 300, 0.7, 0.06, 0.35);
       if (glass) { T.tone(E, d, t, 'triangle', 1450, 1380, 0.09, 0.10); T.tone(E, d, t, 'sine', 2630, 2600, 0.06, 0.05); }
