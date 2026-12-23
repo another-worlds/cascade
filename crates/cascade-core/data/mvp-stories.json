@@ -61,9 +61,9 @@
       "text": "За то, что увидели и записали, отвечают. Отработать срок или уйти через старую выработку.",
       "minutes": 25, "reward": {"credits": 0, "from": "world", "rep": {}},
       "steps": [
-        {"id": "crime", "text": "Нарушение записано", "when": {"key": "law_wanted"}},
-        {"id": "arrest", "text": "Патруль едет за вами", "when": {"key": "law_arrest"}},
-        {"id": "cell", "text": "Каторга «Тишина»", "when": {"key": "law_cell"}, "target": {"node": "prison"}},
+        {"id": "crime", "text": "Нарушить закон при свидетеле", "when": {"key": "law_wanted"}, "target": {"car": "v_farm1"}},
+        {"id": "arrest", "text": "Встретить патруль: сдаться или уходить", "when": {"key": "law_arrest"}},
+        {"id": "cell", "text": "Доехать до каторги «Тишина»", "when": {"key": "law_cell"}, "target": {"node": "prison"}},
         {"id": "choice", "text": "Отработать срок в забое или найти выход", "when": {"any": [{"key": "law_free"}, {"key": "law_grate"}]}, "target": {"place": "prison", "terminal": "prison_desk"}},
         {"id": "tunnel", "text": "Пройти старую выработку", "when": {"any": [{"key": "law_free"}, {"key": "law_out"}]}, "target": {"place": "prison", "spot": "office_desk"}},
         {"id": "ride", "text": "Уйти от погони", "when": {"any": [{"key": "law_free"}, {"key": "law_away"}]}, "target": {"place": "stash", "terminal": "stash_registry"}},
