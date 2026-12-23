@@ -33,7 +33,7 @@ export function createRacks(R) {
     for (const x of [-w, w]) k.box([x - 0.035, 0.96, 0], [x + 0.035, 2.3, 0.05], st.frame, 0.006);
     k.box([-w - 0.035, 2.24, 0], [w + 0.035, 2.3, 0.05], st.frame, 0.006); k.box([-w - 0.035, 2.3, 0], [w + 0.035, 2.315, 0.3], st.frame, 0.004);
     k.box([-w + 0.1, 2.285, 0.215], [w - 0.1, 2.3, 0.25], st.lamp, 0.002);
-    for (const x of [-w + 0.05, 0, w - 0.05]) k.add(pull([[0, 0], [0.28, 0], [0.28, -0.012], [0.02, -0.12], [0, -0.12]], 0.012, 0.0015), st.frame, {p: [x, 2.3, 0], r: [0, -Math.PI / 2, 0]});
+    for (const x of [-w + 0.05, w - 0.05]) k.add(pull([[0, 0], [0.28, 0], [0.28, -0.012], [0.02, -0.12], [0, -0.12]], 0.012, 0.0015), st.frame, {p: [x, 2.3, 0], r: [0, -Math.PI / 2, 0]});
     // Pairs of hooks with a soft lip, one pair to a weapon.
     for (const [u, y] of D.racks.guns) for (const x of [-0.24, 0.13]) {
       const off = D.racks.off;

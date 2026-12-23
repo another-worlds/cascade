@@ -6,7 +6,7 @@
 // empty cell out and brings a full one. The climb of a shot is always the
 // same and goes back by itself, so it can be learnt.
 import * as THREE from 'three';
-import {Kit, solid, plate, once, FONT} from '../forge/kit.mjs';
+import {Kit, solid, plate, once, FONT, tubeDark} from '../forge/kit.mjs';
 import {partGeo, seatOf, wholeGeo} from '../forge/parts.mjs';
 import {PUMP, foreEnd} from '../forge/long.mjs';
 import {holdOf, grip, handQ, PALM_Y} from '../hands/rig.mjs';
@@ -40,7 +40,7 @@ const HAND = V(0, 0, 0);
 function makeScope(name, marks) {
   const scope = new THREE.Group(); scope.visible = false; scope.name = name;
   const M = (color, opacity = 1) => new THREE.MeshBasicMaterial({color, transparent: true, opacity, toneMapped: false, depthTest: false, depthWrite: false});
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.078, 0.6, 96), M(0x030405)), rim = new THREE.Mesh(new THREE.RingGeometry(0.0745, 0.0785, 96), M(0x1c242a)), hair = new THREE.Mesh(new THREE.RingGeometry(0.0738, 0.0745, 96), M(0x6fa8d6, 0.7));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.078, 0.6, 96), tubeDark()), rim = new THREE.Mesh(new THREE.RingGeometry(0.0745, 0.0785, 96), M(0x1c242a)), hair = new THREE.Mesh(new THREE.RingGeometry(0.0738, 0.0745, 96), M(0x6fa8d6, 0.7));
   const k = M(0xeaf7ff, 0.92), red = M(0xff4a30);
   const bar = (w, h, x, y, m = k) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(x, y, 0.0005); scope.add(q); return q; };
   scope.add(ring, rim, hair); marks(bar, red);
