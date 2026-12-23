@@ -130,7 +130,11 @@ export function createPirates(W) {
   view.ship.group.add(contact.group);
 
   function step() {
+    const was = P.states;
     try { const all = JSON.parse(core.pirates()); P.list = all.pirates ?? []; P.guns = all.guns ?? null; } catch { P.list = []; }
+    P.states = P.list.map((p) => p.state).join();
+    // It bursts in the frame in which it is gone, not a fifth of a second later.
+    if (was != null && P.states !== was) W.hear();
     // A new interruption: the drop-out.
     const S = game.ship;
     const log = W.qtLog;

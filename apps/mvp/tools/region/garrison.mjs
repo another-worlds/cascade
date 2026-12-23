@@ -58,10 +58,10 @@ export function build() {
   P.solid('counter', [4.05, 0.95, -31.9], [4.55, 1.05, -28.1], {id: 'armoury_counter', style: 'counter'});
   P.npc('armourer', 6, -30, 90, 'folded', 'оружейник', 'старшина Брок');
   P.shelf('armoury_shelf', 19.2, -30, 90, {w: 5, d: 0.6, name: 'Стойка', things: [['carbine', 0, -1.8], ['carbine', 0, -0.9], ['pistol', 0, 0.3], ['battery', 0, 1.1], ['battery', 0, 1.6]]});
-  P.diner('garrison_diner1', -27, -30, {w: 1.7, d: 0.9, things: [['cup', 0.4, 0.1]]});
-  P.diner('garrison_diner2', -20, -30, {w: 1.7, d: 0.9, things: [['ration', -0.3, 0.1]]});
+  P.diner('garrison_diner1', -27, -31.2, {w: 1.7, d: 0.9, things: [['cup', 0.4, 0.1]]});
+  P.diner('garrison_diner2', -20, -31.2, {w: 1.7, d: 0.9, things: [['ration', -0.3, 0.1]]});
   P.tap('garrison_tap', -14.6, -33, 90, {price: 1});
-  P.npc('garrison_eater', -20.4, -30.79, 180, 'sit', 'боец', 'рядовой Чен', {seat: 'garrison_diner2_1'});
+  P.npc('garrison_eater', -20.4, -31.99, 180, 'sit', 'боец', 'рядовой Чен', {seat: 'garrison_diner2_1'});
   for (let i = 0; i < 6; i++) P.bed(`garrison_bed_${i + 1}`, -41.6 + i * 4, -46, 0, {side: i % 2 ? -1 : 1});
   for (let i = 0; i < 4; i++) P.locker(`garrison_locker_${i + 1}`, -43.2, -41.8 + i * 0.72, -90, i ? {} : {owner: 'player'});
   P.npc('garrison_rest', -16.6, -42, 100, 'lean', 'капрал', 'капрал Нуари');
@@ -69,6 +69,27 @@ export function build() {
   P.zone('cell', 'cell_zone', [-43.2, 0, -35], [-32.6, 3.2, -25]);
   P.zone('restricted', 'armoury_zone', [4.6, 0, -35], [19.2, 3.6, -25], {org: 'garrison'});
   P.crates('garrison_store', -11, -46, 8, 2, 2, ['ammo', 'food', 'meds', 'parts'], {seed: 4});
+  // What the look stands in these rooms (looks/garrison.mjs).
+  P.solid('table', [-0.9, 0, -32.1], [1.9, 0.92, -30.5], {id: 'duty_map', style: 'steel'});
+  P.solid('rack', [0.2, 0, -25.6], [2.4, 2.05, -25.02], {id: 'duty_armour', style: 'rack'});
+  P.solid('cabinet', [-14, 0, -34.6], [-13.45, 1.5, -31.5], {id: 'duty_files', style: 'steel'});
+  P.solid('table', [10, 0, -31], [14, 0.95, -29.6], {id: 'armoury_island', style: 'steel'});
+  for (const [id, x0, x1, z0, z1] of [['1', 5.2, 10.6, -35, -34.5], ['2', 14, 19, -35, -34.5], ['3', 5.6, 18, -25.5, -25]]) P.solid('rack', [x0, 0, z0], [x1, 2.3, z1], {id: `armoury_rifles_${id}`, style: 'rack'});
+  P.solid('counter', [-32, 0, -34.5], [-31.1, 0.94, -29.3], {id: 'mess_kitchen', style: 'counter'});
+  P.solid('cabinet', [-32, 0, -28.9], [-31.25, 2.0, -27.5], {id: 'mess_fridge', style: 'steel'});
+  P.diner('garrison_diner3', -27, -27.4, {w: 1.7, d: 0.9, things: [['cup', -0.5, 0.1]]});
+  P.diner('garrison_diner4', -20, -27.4, {w: 1.7, d: 0.9, things: [['ration', 0.4, -0.1]]});
+  P.solid('sofa', [-15.5, 0, -31.6], [-14.65, 0.84, -28.6], {id: 'mess_sofa', style: 'sofa'});
+  P.solid('bench', [-43.15, 0, -34.5], [-42.7, 0.46, -31.3], {id: 'cell_bench', style: 'bench'});
+  P.solid('table', [-39.0, 0, -28.6], [-37.6, 0.76, -27.8], {id: 'cell_table', style: 'steel'});
+  P.solid('lockers', [-41, 0, -39.15], [-31, 2, -38.62], {id: 'bunks_lockers', style: 'steel'});
+  P.diner('garrison_cards', -19.6, -41.3, {w: 1.3, d: 0.9, things: [['cup', 0.35, 0.1]]});
+  P.solid('sofa', [-14.95, 0, -46.4], [-14.05, 0.84, -43.6], {id: 'bunks_sofa', style: 'sofa'});
+  P.solid('bench', [-25.6, 0, -40.4], [-23.6, 1.1, -38.9], {id: 'bunks_weights', style: 'steel'});
+  P.solid('rack', [2.4, 0, -47.2], [15.8, 2.9, -46.35], {id: 'stores_racks_n', style: 'rack'});
+  P.solid('rack', [5.6, 0, -39.5], [18.8, 2.9, -38.62], {id: 'stores_racks_s', style: 'rack'});
+  P.solid('crate', [-9.6, 0, -41.7], [-7.2, 1.35, -40.1], {id: 'stores_pallet', style: 'crate'});
+  P.solid('table', [-3.0, 0, -40.0], [-1.0, 0.78, -39.0], {id: 'stores_desk', style: 'steel'});
 
   // ----- the shed of the armoured cars: open to the yard
   P.solid('canopy', [24, 5, -50.9], [46.9, 6, -26], {id: 'shed_roof', style: 'canopy'});

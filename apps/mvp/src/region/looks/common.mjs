@@ -280,8 +280,8 @@ export function sofa(B, p, yaw, w, {mat = ['blanket', {color: [.30, .09, .05]}],
   });
 }
 /** A pressure helmet with a dark visor that looks along +z of the frame. */
-export function helmet(B, p, {mat = 'white', visor = 'black', yaw = 0} = {}) {
-  B.at(p, yaw, () => { B.ball([mat, {rough: 0.2}], [0, 0, 0], [0.15, 0.17, 0.17], {n: 16, rows: 10}); B.ball([visor, {rough: 0.08}], [0, 0, 0.05], [0.115, 0.1, 0.14], {n: 14, rows: 8}); B.tube('dark', [0, -0.17, 0], [0, -0.13, 0], 0.12, {n: 14}); });
+export function helmet(B, p, {mat = 'white', visor = 'black', yaw = 0, n = 16} = {}) {
+  B.at(p, yaw, () => { B.ball([mat, {rough: 0.2}], [0, 0, 0], [0.15, 0.17, 0.17], {n, rows: Math.round(n * 0.62)}); B.ball([visor, {rough: 0.08}], [0, 0, 0.05], [0.115, 0.1, 0.14], {n: n - 2, rows: n >> 1}); B.tube('dark', [0, -0.17, 0], [0, -0.13, 0], 0.12, {n: n - 2}); });
 }
 /** A round stool. */
 export function stool(B, p, {mat = 'orange', leg = 'dark', h = 0.46, floor = 0} = {}) {

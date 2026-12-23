@@ -340,15 +340,35 @@ fn a_car_theft_calls_the_patrol_and_ends_at_the_prisons_gate() {
         was = now;
     }
     assert_eq!(w.region.law.status, "prison", "after {t} s");
-    assert!((90.0..190.0).contains(&t), "the ride took {t} s");
+    assert!((90.0..180.0).contains(&t), "the ride took {t} s");
     assert!(
         far < 25.0,
         "no jump on the way: {far:.1} m in half a second"
     );
-    let gate = w.region.data.node("prison").unwrap().gate;
-    let (xz, _) = w.fleet_at(car);
-    let d = (xz[0] - gate[0]).hypot(xz[1] - gate[1]);
-    assert!(d < 40.0, "{d:.0} m from the gate");
+    // In the yard, inside the walls, the rear door toward the prison.
+    let f = w.places.get("prison").unwrap().frame.clone();
+    let c = &w.region.fleet.cars[car];
+    let (at, look) = (f.to_local(c.pos), f.dir_to_local(c.fwd()));
+    assert!(
+        (at[0] - 11.4).abs() < 2.0 && (at[2] - 33.5).abs() < 3.0,
+        "{at:?}"
+    );
+    assert!(look[2] > 0.9, "{look:?}");
+    // The player gets out; the patrol goes home by the gate, not through a wall.
+    w.fleet_player_out();
+    let p = eyes(&w, "prison", [11.4, 0.0, 28.0]);
+    stand(&mut w, p);
+    let (mut t, mut out) = (0.0, false);
+    while t < 60.0 && !out {
+        run(&mut w, 0.1);
+        t += 0.1;
+        let at = f.to_local(w.region.fleet.cars[car].pos);
+        if (at[2] - 49.4).abs() < 1.5 {
+            assert!(at[0].abs() < 5.6, "through the gate's post: {at:?}");
+        }
+        out = at[2] > 64.0;
+    }
+    assert!(out, "the patrol is still in the yard after {t:.0} s");
     assert_eq!(kinds(&w, "delivered"), 1);
     let said = |f: &&crate::mvp::FactRec| {
         f.kind == "message" && matches!(f.data["who"].as_str(), Some("Сержант Рид" | "Рядовой Чен"))

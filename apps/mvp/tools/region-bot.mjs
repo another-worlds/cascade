@@ -51,7 +51,17 @@ export async function runBot(name, story) {
       await page.evaluate(() => __mvp.settle(6));
       await page.screenshot({path: join(out, `${String(++shots).padStart(2, '0')}-${file}.png`)});
     };
-    await story({page, opt, log, check, shot, ev: (fn, arg) => page.evaluate(fn, arg)});
+    /** The world goes on for `s` seconds and its mix is measured (as tools/audio-check.mjs does): `must` = [voices and one-shots that have to sound]. */
+    const sound = async (id, s, must = []) => {
+      if (node) { await page.evaluate((x) => { __mvp.advance(x); }, s); return null; }
+      const r = await page.evaluate((x) => __mvp.audioRender({seconds: x, sampleRate: 32000}), s);
+      const names = new Set((r.snaps ?? []).flatMap((q) => [...q.voices.filter((v) => v.gain > 0.0005).map((v) => v.name), ...q.events.map((e) => e.name)]));
+      const row = {peak: r.peak, rms: r.rms, clip: r.clip, nan: r.nan, sounds: [...names]};
+      log(`sound ${id}`, row);
+      check(`sound ${id}: no clipping, not silent, ${must.join(' ') || 'as it is'}`, !r.error && r.peak < 0.9 && !r.clip && !r.nan && r.rms > 0.002 && r.rms < 0.3 && must.every((x) => names.has(x)), {...row, error: r.error ?? null, step: r.errors?.slice(0, 2)});
+      return row;
+    };
+    await story({page, opt, log, check, shot, sound, ev: (fn, arg) => page.evaluate(fn, arg)});
     const reach = await page.evaluate(() => __bot.reach());
     check('every accepted act was within reach (BODY-2)', !reach.far.length, reach.far);
     const sum = await page.evaluate(() => JSON.parse(__mvp.core.state()).money_sum);

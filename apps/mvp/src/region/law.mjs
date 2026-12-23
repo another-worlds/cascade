@@ -29,6 +29,7 @@ export function createLaw(R) {
   const L = () => R.st.law ?? {};
   const cast = createCast(R);
   addDesk(R);
+  let seated = false; // the crew is given to the squads' people once they exist
   let saidN = L().said?.n ?? 0, state0 = '', stateT = 0, upT = 0, tick = 0, side = null, stuck = 0, slip = 0, slipDir = 1;
 
   const riding = () => R.vehicles?.riding ?? null;
@@ -160,6 +161,8 @@ export function createLaw(R) {
 
   function step(dt) {
     const l = L();
+    if (!seated && R.squads?.people) { seated = true; R.squads.people.guests = cast.guests; }
+    g.urgent = !!(l.patrol?.yield || l.report || l.status === 'arrest' || cuffed());
     if (l.said && l.said.n !== saidN) { const fresh = l.said.n > saidN; saidN = l.said.n; if (fresh) hear(l.said); }
     cast.step(l, dt);
     giveUp(l, dt);
@@ -178,6 +181,7 @@ export function createLaw(R) {
     patrol_shot: (d) => { cast.shot(d); if (d.hit && riding()) R.sfx('carHit', {gain: 0.7}); },
     transport: () => R.sfx('carDoor', {gain: 0.6, open: false}),
     delivered: () => R.sfx('lawRadio', {gain: 0.4}),
+    message: (d) => { if (cuffed() && d.story === 'prison') cast.speak(/Рид/.test(d.who) ? 1 : 0, 2.5 + (d.text ?? '').length * 0.05); },
   };
 
   /** The two nearest cars with the siren on; from the inside it is dull. */

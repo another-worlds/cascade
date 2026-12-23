@@ -15,20 +15,20 @@
 // Checks: the core's money sum stays 0, every accepted action was within its
 // reach (BODY-2), the story's keys come, no error on the page.
 //
-// Usage: node apps/mvp/tools/route-forge.mjs BUILD_DIR OUT_DIR [--shots=0] [--only=bench,range,stand,module,fit,truck,garage]
+// Usage: node apps/mvp/tools/route-forge.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=bench,range,stand,module,fit,truck,garage]
+// --node: the page in Node without a browser (node-page.mjs), no pictures.
 // Writes OUT_DIR/*.png (1920 × 1080) and OUT_DIR/route-forge.json.
 import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {resolve, sep, extname, join} from 'node:path';
-import {launchBrowser, rendererOf} from './browser.mjs';
 
 const args = process.argv.slice(2);
 const [build, outDir] = args.filter((a) => !a.startsWith('--'));
 if (!build || !outDir) { console.error('usage: node tools/route-forge.mjs BUILD_DIR OUT_DIR'); process.exit(2); }
 const only = args.find((a) => a.startsWith('--only='))?.slice(7).split(',') ?? null;
 const want = (k) => !only || only.includes(k);
-const SHOTS = !args.includes('--shots=0');
+const NODE = args.includes('--node'), SHOTS = !NODE && !args.includes('--shots=0');
 await mkdir(outDir, {recursive: true});
 const root = resolve(build);
 const types = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm'};
@@ -39,7 +39,8 @@ const server = createServer(async (req, res) => {
 });
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
-const browser = await launchBrowser();
+const {launchBrowser, rendererOf} = NODE ? {} : await import('./browser.mjs');
+const browser = NODE ? null : await launchBrowser();
 const report = {started: new Date().toISOString(), steps: [], shots: [], pass: {}, errors: []};
 const t0 = Date.now();
 let page;
@@ -59,6 +60,14 @@ async function shot(name) {
 }
 async function open(jump) {
   await page?.close();
+  if (NODE) {
+    const {openNodePage} = await import('./node-page.mjs');
+    page = await openNodePage(root, '?fixed=1&debug');
+    page.errors.length = 0;
+    await ev(installBot);
+    await ev((j) => { __mvp.debug.jump(j); __mvp.advance(0.5); }, jump);
+    return;
+  }
   page = await browser.newPage({viewport: {width: 1920, height: 1080}});
   await page.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; });
   page.on('pageerror', (e) => report.errors.push(e.message));
@@ -174,6 +183,9 @@ function installBot() {
     rows: () => ({rows: st().stand?.rows?.map((r) => `${r.name}: ${r.factory} → ${r.measured} ${r.unit}`)}),
     /** Press or hold E on a point of a service box until its work is done. */
     box: (id, what, k, hold = 0) => {
+      // Down on the knee first.
+      for (let i = 0; i < 60 && F.repair.knee && F.repair.knee.k < 1; i++) M.advance(0.05);
+      M.advance(0.05);
       const p = F.repair.pointOf(id, what, k);
       if (!p) return {failed: `no box ${id}: ${JSON.stringify([...F.repair.boxes.keys()])}`};
       M.lookAt(p); M.advance(0.12);
@@ -358,11 +370,13 @@ try {
     report.pass.truck = c.parts?.wheel_ml === 100 && Math.abs(s.sum) < 1e-6 && s.far.length === 0;
   }
 } catch (e) { failed = e.message; console.error('FAILED', e.message); try { await shot('failed'); } catch { /* the page is gone */ } } finally {
+  if (NODE) report.errors.push(...(page?.errors ?? []));
   report.failed = failed;
   report.ok = !failed && report.errors.length === 0 && Object.values(report.pass).every(Boolean);
   await writeFile(join(outDir, 'route-forge.json'), JSON.stringify(report, null, 1));
   console.log(report.ok ? 'PASS' : 'NOT PASSED', JSON.stringify(report.pass), report.errors.slice(0, 5));
-  await browser.close();
+  await browser?.close();
   server.close();
+  if (NODE) process.exit(report.ok ? 0 : 1);
   if (!report.ok) process.exitCode = 1;
 }

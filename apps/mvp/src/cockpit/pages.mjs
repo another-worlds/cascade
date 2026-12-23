@@ -262,6 +262,6 @@ export function drawLanding(ctx, w, h, d) {
     text(c, 'наклон', x, 246, {size: 28, color: COL.dim}); text(c, `${Math.round(d.tilt)}°`, MFD_W - 10, 246, {size: S, align: 'right', color: d.tilt < 10 ? COL.green : d.tilt < 15 ? COL.amber : COL.red});
     c.fillStyle = d.gear ? 'rgba(95,224,138,0.18)' : 'rgba(255,75,75,0.3)'; c.fillRect(x, 264, 150, 34);
     text(c, d.gear ? 'ШАССИ ▼' : 'ШАССИ ▲', x + 75, 291, {size: 29, align: 'center', weight: 700, color: d.gear ? COL.green : COL.red});
-    text(c, d.assist ? 'помощь' : 'G помощь', x + 75, 330, {size: 28, align: 'center', color: d.assist ? COL.green : COL.cyan});
+    if (!d.landed) text(c, d.assist ? 'помощь' : 'G помощь', x + 75, 330, {size: 28, align: 'center', color: d.assist ? COL.green : COL.cyan});
   });
 }
