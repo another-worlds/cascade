@@ -23,11 +23,17 @@ function install() {
     jumps: () => g.checks.world2Body,
     /** The world goes on for `s` seconds; doors move although nothing is drawn. */
     go: (s) => { for (let t = s; t > 1e-6; t -= 0.1) { M.advance(Math.min(0.1, t)); const c = G.camera(); M.view.place(c.eye, c.q, G.ship, g.t); } },
+    /** Some frames as the live loop draws them: the arms move only there. */
+    live: (n = 30) => { for (let i = 0; i < n; i++) M.liveFrame(1 / 60); },
+    /** What the player sees of their own arms now. */
+    arms: () => { const r = R.hands.rig; return {right: r.R.mesh.visible, left: r.L.mesh.visible, clip: r.cur?.clip ?? null, band: !!R.devices.wrist.peeking}; },
     /** Go on until `test()` holds: the seconds it took, or null after `max`. */
     until: (test, max, each = null) => { let t = 0; while (!test()) { if (t >= max) return null; each?.(t); W.go(0.1); t += 0.1; } return +t.toFixed(1); },
     key: (code, hold = 0.1) => { M.input({[code]: true}); W.go(hold); M.input({[code]: false}); W.go(0.08); },
     /** The two lines on the visor now. */
     lines: () => { G.updateDevices?.(0, true); return g.toast && g.t < g.toast.until ? [g.toast.a, g.toast.b] : R.prompt(); },
+    /** The eyes on a point `h` metres over somebody's feet. */
+    look: (p, h = 0) => { const up = R.geo.axes(...R.geo.xz(p))[1], q = p.map((v, i) => v + up[i] * h); M.lookAt(q); W.go(0.05); M.lookAt(q); W.go(0.05); },
     /** Turn the head in a seat by the mouse. */
     sitLook: (sys) => {
       for (let i = 0; i < 40; i++) {
@@ -43,8 +49,12 @@ function install() {
   };
 }
 
+/** The same bot, but before a picture the arms come to where they are now. */
+const live = (bot) => ({...bot, shot: async (name) => { await bot.ev(() => { window.__law.live(); }); await bot.shot(name); }});
+
 /** From «Оранжереи» to the record: the rover is taken before the loader's eyes. */
-export async function crime({ev, log, check, shot}, tag = 'story') {
+export async function crime(bot, tag = 'story') {
+  const {ev, log, check, shot} = live(bot);
   await ev(install);
   // What the first look says, then the door's own words.
   const first = await ev(() => { const W = window.__law; W.go(0.3); return {lines: W.lines(), status: W.law().status, story: W.story(), frame: W.g.frame.id}; });
@@ -82,7 +92,8 @@ export async function crime({ev, log, check, shot}, tag = 'story') {
 }
 
 /** Wait at the wheel for the patrol and give up with R. */
-export async function giveUp({ev, log, check, shot}, tag = 'story') {
+export async function giveUp(bot, tag = 'story') {
+  const {ev, log, check, shot} = live(bot);
   const d = await ev(() => {
     const W = window.__law, {R} = W, t = W.until(() => ['order', 'arrest'].includes(W.law().patrol?.state), 170);
     W.go(0.5);
@@ -102,8 +113,18 @@ export async function giveUp({ev, log, check, shot}, tag = 'story') {
 }
 
 /** From the arrest to the prison's yard: the same way after any arrest. */
-export async function toTheGate({ev, log, check, shot}, tag = 'story') {
+export async function toTheGate(bot, tag = 'story') {
+  const {ev, log, check, shot} = live(bot);
   await ev(install);
+  // The sergeant gets out and comes nearer.
+  await ev(() => {
+    const W = window.__law, {M, g, R} = W, o = () => W.law().patrol?.officer;
+    const out = () => { M.input({KeyY: !!R.vehicles.riding && o()?.act === 'out' && !g.anim}); };
+    W.until(() => o()?.pos && !R.vehicles.riding && !g.anim, 40, out);
+    M.input({KeyY: false});
+    if (o()?.pos) W.look(o().pos, 1.35);
+  });
+  await shot(`${tag}-officer`);
   const a = await ev(() => {
     const W = window.__law, {M, g, R} = W, w0 = W.jumps();
     const t = W.until(() => W.law().patrol?.state === 'board', 60, () => { if (R.vehicles.riding && W.law().patrol?.officer?.act === 'out' && !g.anim) M.input({KeyY: true}); else M.input({KeyY: false}); });
@@ -114,6 +135,8 @@ export async function toTheGate({ev, log, check, shot}, tag = 'story') {
   check(`${tag}: the officer walks up and cuffs`, a.t != null && a.mode === 'cuffed' && a.jumps === 0, a);
   await ev(() => { window.__law.go(1.2); });
   await shot(`${tag}-cuffed`);
+  await ev(() => { const W = window.__law; W.go(1.6); if (W.law().patrol?.door) W.look(W.law().patrol.door, 0.2); });
+  await shot(`${tag}-led`);
   const b = await ev(() => {
     const W = window.__law, {g, R} = W, w0 = W.jumps(), e0 = W.G.eyeWorld();
     const t = W.until(() => R.vehicles.riding?.seat === 2 && !g.anim, 50);
@@ -126,30 +149,46 @@ export async function toTheGate({ev, log, check, shot}, tag = 'story') {
   const no = await ev(() => { const W = window.__law; W.key('KeyY'); return {riding: !!W.R.vehicles.riding, last: W.R.log.at(-1)}; });
   check(`${tag}: the door is locked on the way`, no.riding && no.last.kind === 'vehicle_leave' && !no.last.ok, no);
   await shot(`${tag}-ride`);
-  const c = await ev(() => {
-    const W = window.__law, {R} = W, w0 = W.jumps();
-    let far = 0, was = R.vehicles.riding.car.pos.slice(), top = 0;
-    const t = W.until(() => W.law().status !== 'transport', 230, () => {
+  await ev(() => {
+    const W = window.__law, {R} = W;
+    Object.assign(W, {w0: W.jumps(), far: 0, was: R.vehicles.riding.car.pos.slice(), top: 0, t: 0});
+    W.ride = (test, max) => { const t = W.until(() => W.law().status !== 'transport' || test(), max, () => {
       const c = R.vehicles.riding?.car; if (!c) return;
-      far += Math.hypot(...c.pos.map((v, i) => v - was[i])); was = c.pos.slice(); top = Math.max(top, Math.abs(c.v));
-    });
-    return {t, metres: Math.round(far), top: +top.toFixed(1), status: W.law().status, state: W.law().patrol?.state, jumps: W.jumps() - w0};
+      W.far += Math.hypot(...c.pos.map((v, i) => v - W.was[i])); W.was = c.pos.slice(); W.top = Math.max(W.top, Math.abs(c.v));
+    }); W.t += t ?? max; return t; };
+    // The sergeant says what for and how long.
+    W.ride(() => W.M.visorLines?.()?.[0]?.startsWith?.('Сержант'), 30); W.ride(() => false, 1.5);
+  });
+  await shot(`${tag}-ride-word`);
+  // Out of the side window, then ahead to the gate.
+  await ev(() => { const W = window.__law; W.ride(() => false, 12); const c = W.R.vehicles.riding.car; W.sitLook(W.R.vehicles.toSys(c, [30, 0.6, -14])); });
+  await shot(`${tag}-window`);
+  await ev(() => { const W = window.__law; W.ride(() => W.law().patrol?.way_left_m < 105, 230); const c = W.R.vehicles.riding?.car; if (c) W.sitLook(W.R.vehicles.toSys(c, [0, 1.6, -30])); });
+  await shot(`${tag}-gate`);
+  const c = await ev(() => {
+    const W = window.__law;
+    W.ride(() => false, 230);
+    return {t: +W.t.toFixed(1), metres: Math.round(W.far), top: +W.top.toFixed(1), status: W.law().status, state: W.law().patrol?.state, jumps: W.jumps() - W.w0};
   });
   log(`${tag}: the ride`, c);
   check(`${tag}: a real ride by road to the prison`, c.t != null && c.t < 200 && c.metres > 200 && c.status === 'prison' && c.jumps === 0, c);
   const d = await ev(() => {
     const W = window.__law, {R, g} = W, w0 = W.jumps();
     const t = W.until(() => !R.vehicles.riding && !g.anim, 9);
-    W.go(1);
-    return {t, frame: g.frame.id, at: g.body.pos.map((v) => +v.toFixed(1)), prison: W.prison().phase, left: Math.round(W.prison().left_s ?? 0), jumps: W.jumps() - w0, mode: R.law.cast.mode, story: W.story()?.done, lines: W.lines()};
+    W.go(0.6); W.live(60);
+    // The guard who takes over stands in the first look out of the car.
+    const q = W.prison().guards?.find((x) => x.id === W.prison().guide), {eye, dir} = R.eyeDir(), to = q && g.frames.prison.toSys([q.pos[0], q.pos[1] + 1.5, q.pos[2]]).map((v, i) => v - eye[i]), L = to && Math.hypot(...to);
+    return {t, frame: g.frame.id, at: g.body.pos.map((v) => +v.toFixed(1)), prison: W.prison().phase, left: Math.round(W.prison().left_s ?? 0), jumps: W.jumps() - w0, mode: R.law.cast.mode, arms: W.arms(), guard: to && {d: +L.toFixed(1), off: Math.round(Math.acos(Math.min(1, to.reduce((s, v, i) => s + v * dir[i], 0) / L)) * 57.3)}, story: W.story()?.done, lines: W.lines()};
   });
   log(`${tag}: in the yard`, d);
   check(`${tag}: out in the yard, the prison takes over`, d.t != null && d.prison === 'intake' && d.jumps === 0 && !d.mode, d);
+  check(`${tag}: the hands are free again and the guard is in view`, !d.arms.left && !d.arms.right && d.guard?.off < 40, {arms: d.arms, guard: d.guard});
   await shot(`${tag}-yard`);
 }
 
 /** After the guard, in his own steps, through the intake to the cell. */
-export async function toTheCell({ev, log, check, shot}, tag = 'story') {
+export async function toTheCell(bot, tag = 'story') {
+  const {ev, log, check, shot} = live(bot);
   await ev(install);
   const a = await ev(() => {
     const W = window.__law, {M, g} = W, S = W.prison, w0 = W.jumps(), t0 = g.t, trail = [], gaps = [];

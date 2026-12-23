@@ -5,9 +5,9 @@
 //          the screen's own words → the loader puts it into the truck in the
 //          dock → on foot to the cab, the road, a dock at the buyer → on foot
 //          to its market → everything sold, more money than before
-//   water  the council's tanker under the filler of «Ледник» → six tanks →
-//          the road home → the freight yard of «Купол» drinks them → the taps
-//          run
+//   water  the council's tanker under the filler of «Ледник» → E at the panel,
+//          six tanks → the road home → the freight yard of «Купол» drinks them
+//          → the taps run
 //
 // Usage: node tools/route-trade.mjs BUILD_DIR OUT_DIR [--shots=0] [--only=trade|water]
 import {runBot} from './region-bot.mjs';
@@ -110,14 +110,21 @@ await runBot('route-trade', async ({opt, log, check, shot, ev}) => {
   if (!opt.only || opt.only === 'water') {
     const fill = await ev(() => {
       const B = __bot, {M, R} = B;
-      B.jump('net-filler'); M.advance(0.5);
+      B.jump('net-filler'); M.advance(1);
+      const before = B.crates('v_truck1'), p = R.net.loaders.panels.find((x) => x.place === 'icework' && x.dock === 'dock_1');
+      B.look(p.sys);
+      const said = M.visorLines();
+      B.key('KeyE');
+      B.until(() => B.net().ops.length, 3, `the filler starts, the visor said ${said}`);
       const s = B.until(() => B.crates('v_truck1') >= 6 && !B.net().ops.length, 90, 'filling');
+      M.advance(0.5);
       const story = R.st.story.list.find((x) => x.id === 'water');
-      return {s, tanks: B.crates('v_truck1'), steps: story.steps.map((x) => [x.text, x.done])};
+      return {before, said, s, tanks: B.crates('v_truck1'), after: M.visorLines(), steps: story.steps.map((x) => [x.text, x.done])};
     });
     log('the tanker is full', fill);
-    check('six tanks of water', fill.tanks === 6, fill);
+    check('six tanks of water, by the player\'s hand on the panel', fill.before === 0 && fill.tanks === 6, fill);
     await shot('filler');
+    await ev(() => { const B = __bot; B.walk([B.door('v_truck1')], {max: 60}); B.board('v_truck1'); });
     const way = await ev(() => { const B = __bot, dock = B.net().here?.dock ?? 'dock_1'; return B.drive({place: 'settlement', spot: 'dock_2'}, {via: B.out('icework', dock)}); });
     log('the road home', way);
     const home = await ev(() => {

@@ -15,6 +15,7 @@ import {buildOutpostExtras} from './outpost.mjs';
 import {buildLorville, buildWalk, lvLamp} from './lorville.mjs';
 import {buildDock} from './dock.mjs';
 import {buildMasses} from './masses.mjs';
+import {slimTexture} from './region/slim.mjs';
 import {model} from './models.mjs';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -300,7 +301,8 @@ export function canvasTexture(w, h, draw) {
   t.anisotropy = 8;
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;
-  return t;
+  // Painted once: the canvas goes when it is on the card. Small tiles stay, they are cloned.
+  return w * h > 256 * 256 ? slimTexture(t) : t;
 }
 
 /** Pictograms of the kit, the same at every place (ТЗ 03). */

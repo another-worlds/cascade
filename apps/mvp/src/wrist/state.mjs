@@ -185,7 +185,7 @@ export function createModel({core, game, work, region, places}) {
     if (t.place && !out.xz) out.dest = DEST_OF[t.place] ?? null;
     if (!out.xz && !out.pos && !out.dest) return null;
     out.id ??= t.id ?? `${t.place ?? ''}:${Math.round(out.xz?.[0] ?? 0)}:${Math.round(out.xz?.[1] ?? 0)}`;
-    if (!out.name) out.name = t.place ? m.placeShort(t.place) : 'Точка';
+    if (!out.name) out.name = n ? n.short ?? n.name : t.place ? m.placeShort(t.place) : 'Точка';
     return out;
   };
   /** The system point of a target. */
@@ -223,8 +223,9 @@ export function createModel({core, game, work, region, places}) {
     const face = def.kind === 'ore' ? (places[j.node]?.spots ?? []).find((x) => x.kind === 'face' && x.good === def.good) : null;
     const at = face ? {place: j.node, spot: face.id, label: `Жила: ${m.good(def.good).short}`} : st ? {place: j.node, spot: st.spot} : {node: j.node};
     const text = `${word}: ${String(have).replace('.', ',')} из ${need}${kilo ? ' кг' : ''}`, done = have >= need;
-    const steps = [{id: 'go', text: face ? `Наколоть руду в забое: ${m.placeShort(j.node)}` : `Встать к станку: ${m.placeShort(j.node)}`, done: have > 0, now: false}, {id: 'norm', text, done, now: false}];
-    if (j.status === 'active') (have > 0 ? steps[1] : steps[0]).now = true;
+    // A norm at work comes with its steps in the core's words; one on offer gets two of ours.
+    const own = !!j.steps?.length, steps = own ? j.steps : [{id: 'go', text: face ? `Наколоть руду в забое: ${m.placeShort(j.node)}` : `Встать к станку: ${m.placeShort(j.node)}`, done: have > 0, now: false}, {id: 'norm', text, done, now: false}];
+    if (j.status === 'active' && !own) (have > 0 ? steps[1] : steps[0]).now = true;
     return {src: 'norm', part: 'craft', icon, kind: 'Норма', steps, now: steps.find((s) => s.now) ?? null, target: m.resolve(at), k: need ? Math.min(1, have / need) : 0,
       take: {kind: 'labour_job', job: j.id}, drop: {kind: 'labour_job', job: j.id, quit: true}};
   }

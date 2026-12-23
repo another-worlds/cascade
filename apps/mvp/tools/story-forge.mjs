@@ -17,6 +17,8 @@ await runBot('story-forge', async (bot) => {
   const {log, check, shot, ev} = bot;
   await ev(installStory);
   await ev(installLabour);
+  // The labour kit walks in the metres of the place it works at.
+  await ev(() => { const B = __bot; for (const k of ['mine', 'gather', 'sell', 'melt']) { const f = B.labour[k]; B.labour[k] = (...a) => { const w = B.walk; B.walk = B.walkHere; try { return f(...a); } finally { B.walk = w; } }; } });
   await installForge(bot);
 
   await ev(() => { __bot.jump('story-forge'); __bot.wait(1); });
@@ -50,6 +52,8 @@ await runBot('story-forge', async (bot) => {
 
   const melt = await ev(() => {
     const B = __bot; B.leave(); B.wait(0.5);
+    // The lock, the office, the door of the hall, the gap in the rail.
+    B.goTo([41, 1]); B.goTo([41, -10]); B.goTo([26, -14.2]);
     const walk = B.goTo([0.75, -27.75], {near: 0.2});
     B.look(B.g.frames.smelter.toSys([0.4, 1.25, -29.1]));
     const m = B.labour.melt('smelter', 'smelter_2');
@@ -60,6 +64,7 @@ await runBot('story-forge', async (bot) => {
 
   const north = await ev(() => {
     const B = __bot, c = B.car('v_rover2'), f = B.g.frames.smelter.toLocal(c.pos);
+    B.goTo([26, -14.2]); B.goTo([41, -10]); B.goTo([41, 1]);
     B.goTo([f[0] + 2.6, f[2]], {near: 1.2}); B.enter('v_rover2');
     const s = B.drive({place: 'works', spot: 'park_2'});
     return {s, step: B.step(), charge: B.car('v_rover2').energy};

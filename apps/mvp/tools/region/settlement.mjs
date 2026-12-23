@@ -36,6 +36,7 @@ export function build() {
   for (const x of [-147.8, -137.4]) P.solid('column', [x - 0.15, 0, 610.6], [x + 0.15, 3.3, 610.9], {id: `yard_c_${x}`, style: 'column'});
   P.terminal('settlement_jobs', 'jobs', [-145, 1.45, 606.3], 'S', 'Наряды', {wall: true});
   P.terminal('settlement_market', 'market', [-140, 1.45, 606.3], 'S', 'Биржа «Купола»', {wall: true});
+  P.terminal('settlement_law', 'law', [-147.05, 1.45, 606.3], 'S', 'Гарнизон: штрафы', {wall: true});
   P.npc('yard_foreman', -142.4, 607.6, 160, 'tablet', 'начальник двора', 'Клим Садко', {suit: true});
   P.npc('yard_loader', -130.4, 597, -90, 'work', 'грузчик', 'Ася Дром', {suit: true});
   P.crates('yard_stock', -133.6, 588, 2, 5, 2, ['food', 'parts', 'meds', 'metal'], {seed: 33});

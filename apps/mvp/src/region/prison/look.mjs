@@ -371,11 +371,11 @@ function shaft(B, K) {
 }
 /** The lamps of the yard: a pool of light before every outer door, down the wall, on the ways of the carts. */
 function yardLamps(B) {
-  for (const s of B.P.spots ?? []) if (s.kind === 'door') { const f = [-Math.sin(s.yaw * Math.PI / 180), -Math.cos(s.yaw * Math.PI / 180)], p = [s.pos[0] + f[0] * 1.2, s.max[1] + 0.35, s.pos[2] + f[1] * 1.2]; if (!B.roomAt([p[0], s.min[1] + 1, p[2]], 0.2) && s.min[1] > -0.5) B.lamp(p, 1.6, {r: 9}); }
-  for (const x of [-45, -32, -19, 19, 32, 45]) { B.lamp([x, 5.3, 48.2], 6, {c: DAY, r: 13, d: [0, -1, 0]}); B.lamp([x, 5.3, -54.2], 6, {c: DAY, r: 13, d: [0, -1, 0]}); }
-  for (const z of [-42, -28, -14, 0, 14, 28]) for (const x of [-50.2, 50.2]) B.lamp([x, 5.3, z], 6, {c: DAY, r: 13, d: [0, -1, 0]});
-  for (const x of [-5, 0, 5]) B.lamp([x, 7.5, 49], 14, {c: DAY, r: 18, d: [0, -1, 0]});
-  for (const [p, n] of FLOODS) B.lamp([p[0], p[1] - 0.1, p[2] + n * 0.2], n < 0 ? 20 : 10, {c: DAY, r: 18, d: [0, -0.8, n * 0.6], point: n < 0 && p[0] < -15});
+  for (const s of B.P.spots ?? []) if (s.kind === 'door') { const f = [-Math.sin(s.yaw * Math.PI / 180), -Math.cos(s.yaw * Math.PI / 180)], p = [s.pos[0] + f[0] * 1.2, s.max[1] + 0.35, s.pos[2] + f[1] * 1.2]; if (!B.roomAt([p[0], s.min[1] + 1, p[2]], 0.2) && s.min[1] > -0.5) B.lamp(p, 3, {c: [1, 0.86, 0.66], r: 12}); }
+  for (const x of [-45, -32, -19, 19, 32, 45]) { B.lamp([x, 5.3, 48.2], 5, {c: DAY, r: 14, d: [0, -1, 0]}); B.lamp([x, 5.3, -54.2], 5, {c: DAY, r: 14, d: [0, -1, 0]}); }
+  for (const z of [-42, -28, -14, 0, 14, 28]) for (const x of [-50.2, 50.2]) B.lamp([x, 5.3, z], 5, {c: DAY, r: 14, d: [0, -1, 0]});
+  for (const x of [-5, 0, 5]) B.lamp([x, 7.5, 49], 12, {c: [1, 0.86, 0.66], r: 20, d: [0, -1, 0]});
+  for (const [p, n] of FLOODS) B.lamp([p[0], p[1] - 0.1, p[2] + n * 0.2], n < 0 ? 18 : 9, {c: DAY, r: 18, d: [0, -0.8, n * 0.6], point: n < 0 && p[0] < -15});
 }
 /** Openings that are no doors: what is inside them is drawn here. */
 const RAW = new Set(['well', 'shaft', 'crawl']);
@@ -415,7 +415,7 @@ register({
   styles: {...styles, ...roomStyles},
   themes: {
     prison: {
-      pool: 0.34, shell: 0x8f979d, shell2: 0x596168, trim: 0x252a2f, accent: ORANGE, second: 0xe0b43a, wall: 0xaeb6bb, wall2: 0x6d7880, floor: 0x5a6066, ceil: 0x6f777d, screen: 0x0e2a34, blanket: 0x8a5a34,
+      pool: 0.4, shell: 0x8f979d, shell2: 0x596168, trim: 0x252a2f, accent: ORANGE, second: 0xe0b43a, wall: 0xaeb6bb, wall2: 0x6d7880, floor: 0x5a6066, ceil: 0x6f777d, screen: 0x0e2a34, blanket: 0x8a5a34,
       shells: {under: {skip: true}, old: {skip: true}, up: {skip: true}, hut_under: {skip: true}, stairwell: {skip: true}, gatehouse: {line: true}},
       rooms: {
         old_way_1: old, old_pit: old, old_way_2: old, old_ledge: old, old_way_3: old, old_dead_end: old, old_way_4: old,

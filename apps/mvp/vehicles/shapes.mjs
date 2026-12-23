@@ -1,6 +1,7 @@
 // Outlines and dashboard pieces for the vehicles: cutting a door out of a
 // side, a strip body, a screen in its housing turned to the driver's eyes.
 import {add, sub, mul, mad, dot, cross, norm, len, rounded, rrect, newell} from './solid.mjs';
+import {SIGNS} from '../src/region/cars/signs.mjs';
 
 /** A face and its mirror. */
 export const both = (f) => [f, {...f, p: f.p.map((p) => [-p[0], p[1], p[2]]), out: f.out ? [-f.out[0], f.out[1], f.out[2]] : undefined, holes: f.holes?.map((h) => h.map((p) => [-p[0], p[1], p[2]]))}];
@@ -26,6 +27,25 @@ export function chain(poly, y, above) {
   const a = walk(1), b = walk(-1);
   return a.length > b.length ? a : b;
 }
+
+/**
+ * The rubber a door shuts against: a flat frame on the inside of the wall, over
+ * the gap round the leaf, so that no light comes in there. door: the outline
+ * [[u, h], …]; the wall stands at w = x up to the height y and leans in above it
+ * by k a metre; t: its thickness. put(u, h, w): a point, n(k): the way inside.
+ */
+export function doorstop(s, door, {y, x, k, t}, put, n) {
+  const d = t + 0.01, tilt = Math.hypot(1, k), ym = y - d * (tilt - 1) / k;
+  const big = offsetPoly(door, -0.022), hole = offsetPoly(door, 0.026);
+  s.into('int', () => s.small(() => {
+    for (const up of [true, false]) {
+      const W = (h) => (up ? x - (h - y) * k - d * tilt : x - d);
+      s.panel('grip', [...chain(big, ym, up), ...chain(hole, ym, up).reverse()].map(([u, h]) => put(u, h, W(h))), {out: n(up ? k : 0), t: 0.02, b: 0.003, back: false});
+    }
+  }));
+}
+/** The same for a door in the right (g = 1) or the left side; its outline is [[z, y], …]. */
+export const sidestop = (s, g, door, wall) => doorstop(s, door, wall, (z, y, w) => [g * w, y, z], (k) => [-g, -k, 0]);
 
 /** An outline moved inward by f (a number or one per edge), its corners rounded by r. */
 export function offsetPoly(pts, f, r = 0, seg = 3) {
@@ -70,7 +90,7 @@ export const gazeDir = (az, el) => [Math.sin(az * D) * Math.cos(el * D), Math.si
  * A screen in its housing: at `d` metres from the eye, facing it (turn 1) or
  * facing back (turn 0). `hood`: how far its visor stands out over it.
  */
-export function screenBox(s, id, {eye, az, el, d, w, h, hood = 0.04, turn = 1, rim = 0.016, deep = 0.045, mat = 'grip', keys = 0, tail = true}) {
+export function screenBox(s, id, {eye, az, el, d, w, h, hood = 0.04, turn = 1, rim = 0.016, deep = 0.045, mat = 'grip', keys = 0, tail = true, chin = null, pitch = 0.062}) {
   const g = gazeDir(az, el), c = mad(eye, g, d);
   const n = norm([-g[0] * turn, -g[1], -g[2]]);
   const x = norm(cross([0, 1, 0], n)), y = cross(n, x);
@@ -97,21 +117,36 @@ export function screenBox(s, id, {eye, az, el, d, w, h, hood = 0.04, turn = 1, r
     const r = [at(-W * 0.6, -H * 0.8, -deep - 0.09), at(W * 0.6, -H * 0.8, -deep - 0.09), at(W * 0.6, H * 0.3, -deep - 0.09), at(-W * 0.6, H * 0.3, -deep - 0.09)];
     s.hull([0, 1, 2, 3].map((i) => ({p: [q[i], q[(i + 1) % 4], r[(i + 1) % 4], r[i]], mat, out: sub(mul(add(q[i], q[(i + 1) % 4]), 0.5), at(0, 0, -deep))})), {b: 0.01});
   }
+  if (chin) switches(s, at(0, -H - rim - 0.031, 0.006), n, chin, pitch, {up: y});
   for (let i = 0; i < keys; i++) s.box('inmetal', at(-W + w * (i + 0.5) / keys, -H - rim * 0.45, 0.009), [w / keys * 0.5, 0.006, 0.004], 0.0015);
 }
 
-/** A row of toggles, each with its lamp: centre, facing, lamps' names. */
-export function switches(s, c, n, lamps, pitch = 0.05, {r = 0.0045, along = null, plate = true} = {}) {
+/** A card on a small board that faces the eye, with a clip on top. */
+export function card(s, {eye, az, el, d, h, item, paper = 'inink', ink = 'inkDark'}) {
+  s.small(() => {
+    const g = gazeDir(az, el), c = mad(eye, g, d), n = mul(g, -1), x = norm(cross([0, 1, 0], n)), y = cross(n, x), w = h * item.w / item.h;
+    const at = (a, b, z = 0) => add(add(mad(c, x, a), mul(y, b)), mul(n, z));
+    s.panel('dash', rrect(-w / 2 - 0.007, -h / 2 - 0.007, w / 2 + 0.007, h / 2 + 0.016, 0.008, 2).map(([a, b]) => at(a, b)), {out: n, t: 0.006, b: 0.002});
+    s.sign(SIGNS.solid, at(0, 0, 0.0005), n, y, h, paper, w / h); s.sign(item, at(0, 0, 0.0005), n, y, h, ink);
+    s.panel('inmetal', rrect(-0.022, h / 2 - 0.006, 0.022, h / 2 + 0.012, 0.004, 2).map(([a, b]) => at(a, b, 0.004)), {out: n, t: 0.004, b: 0.0015, back: false});
+  });
+}
+
+const MARK = {swLight: 'iLamp', swEngine: 'iPower', swBrake: 'iPark', swWarn: 'warn'};
+/** A row of toggles, each with its mark and its lamp: centre, facing, lamps' names. */
+export function switches(s, c, n, lamps, pitch = 0.05, {r = 0.0045, up = [0, 1, 0]} = {}) {
   s.small(() => {
     n = norm(n);
-    const x = along ? norm(along) : norm(cross([0, 1, 0], n)), y = cross(n, x), N = lamps.length;
+    const x = norm(cross(up, n)), y = cross(n, x), N = lamps.length;
     const at = (a, b, z) => add(add(mad(c, x, a), mul(y, b)), mul(n, z));
-    if (plate) s.panel('grip', rrect(-N * pitch / 2, -0.02, N * pitch / 2, 0.024, 0.008, 2).map(([a, b]) => at(a, b, 0)), {out: n, t: 0.006, lift: 0.005, b: 0.002, back: false});
+    s.panel('dash', rrect(-N * pitch / 2, -0.03, N * pitch / 2, 0.036, 0.01, 2).map(([a, b]) => at(a, b, 0)), {out: n, t: 0.035, lift: 0.005, b: 0.003, back: false});
     lamps.forEach((l, i) => {
       const a = (i - (N - 1) / 2) * pitch;
-      s.lathe('inmetal', [[0.0085, 0.0], [0.0085, 0.004], [0.0055, 0.0065], [0.004, 0.0065]], {p: at(a, -0.006, 0.005), d: n, seg: 12});
-      s.tube('inmetal', [at(a, -0.006, 0.008), at(a, 0.002, 0.026)], (t) => r * (0.8 + t * 0.4), {seg: 7});
-      s.panel(l, rrect(a - 0.009, 0.0125, a + 0.009, 0.0185, 0.002, 1).map(([p, q]) => at(p, q, 0.005)), {out: n, t: 0.003, lift: 0.0025, b: 0.0008, back: false});
+      const b = a - 0.013;
+      s.lathe('inmetal', [[0.0085, 0.0], [0.0085, 0.004], [0.0055, 0.0065], [0.004, 0.0065]], {p: at(b, -0.006, 0.005), d: n, seg: 12});
+      s.tube('inmetal', [at(b, -0.006, 0.008), at(b, 0.002, 0.026)], (t) => r * (0.8 + t * 0.4), {seg: 7});
+      s.panel(l, rrect(a - 0.024, 0.019, a + 0.024, 0.027, 0.003, 1).map(([p, q]) => at(p, q, 0.005)), {out: n, t: 0.003, lift: 0.0025, b: 0.0008, back: false});
+      s.sign(SIGNS[MARK[l]], at(a + 0.012, -0.007, 0.005), n, y, 0.019, 'inink');
     });
   });
 }
