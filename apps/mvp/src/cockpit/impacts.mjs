@@ -7,13 +7,14 @@
 // everything else comes with the core's facts.
 import * as THREE from 'three';
 import './noises.mjs';
-import {add, sub, dist, norm, dot, cross, mad, len, qrot, qunrot} from '../game/math.mjs';
+import {add, sub, dist, norm, dot, cross, mad, len, qrot, qunrot, clamp} from '../game/math.mjs';
 import {MOON_C} from '../game/frames.mjs';
 import {SUN_DIR} from '../planet.mjs';
 import {glowSprite} from '../outpost.mjs';
 import {crowds} from '../people.mjs';
 import {createParticles} from './particles.mjs';
 import {createMarks} from './marks.mjs';
+import {dustLight} from './plume.mjs';
 import {createDrones} from './drone.mjs';
 
 const SUN = norm(SUN_DIR);
@@ -40,6 +41,8 @@ export function createImpacts({core, game, view, work}) {
   root.name = 'impacts';
   view.scene.add(root);
   const P = createParticles(root, {name: 'impacts'});
+  // The ship's guns throw up the ground itself: big slow puffs, seen from the seat at 150 m.
+  const Big = createParticles(root, {name: 'blasts', streaks: 4, puffs: 1300, order: 2.9});
   const M = createMarks(root, 256, 'marks');
   const onShip = createMarks(view.ship.group, 64, 'ship-marks');
   let anchor = game.eyeWorld().slice();
@@ -82,6 +85,35 @@ export function createImpacts({core, game, view, work}) {
   }
   const tangents = (n) => { const a = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], x = norm(cross(a, n)); return [x, cross(n, x)]; };
 
+  // ---- a ship's bolt in soft ground
+  let blownAt = -9;
+  /** The ground thrown up: a curtain that opens like a cup, a jet in its
+   *  middle, clods, and a skirt that runs out over the ground. Most of it is
+   *  slow, so the fountain stands on the ground. Without air it all flies by
+   *  its own arc and is seen falling back; in air it hangs and drifts. */
+  function blast(p, n, x, y, up, pull, col, t) {
+    const air = pull > 5, v = air ? 1.5 : 1;
+    // Fewer puffs in a burst, and close by, where each one fills the glass.
+    const few = (t - blownAt < 0.4 ? 0.45 : 1) * clamp(dist(add(p, anchor), game.eyeWorld()) / 45, 0.35, 1);
+    blownAt = t;
+    const acc = up.map((q) => -q * pull * (air ? 0.7 : 1));
+    const way = (rise, speed) => { const a = rnd(0, 6.283), c = Math.cos(rise) * speed, s = Math.sin(rise) * speed; return add(n.map((q) => q * s), add(x.map((q) => q * Math.cos(a) * c), y.map((q) => q * Math.sin(a) * c))); };
+    // In flight until it is down again.
+    const fall = (d) => clamp(2 * dot(d, up) / pull, 0.7, 11) * 1.15;
+    const throwUp = (count, rise, speed, o) => {
+      for (let j = 0; j < count * few; j++) {
+        const d = way(rnd(...rise), (speed[0] + (speed[1] - speed[0]) * rnd(0, 1) ** (o.slow ?? 1)) * v), k = rnd(0.8, 1.12);
+        Big.puff(t + rnd(0, o.gush ?? 0.05), p, d, {life: o.life ? rnd(...o.life) : fall(d) * (air ? 1.3 : 1), size: rnd(...o.size), grow: o.grow, color: col.map((c) => c * o.tone * k), a: o.a, acc: o.flat ? acc.map((q) => q * 0.35) : acc, drag: air ? 1.1 : 0});
+      }
+    };
+    // The puffs grow until they touch: a veil, not balls. An alpha over one
+    // keeps the jet thick until it is down again.
+    throwUp(52, [0.85, 1.25], [1.8, 8], {size: [0.5, 0.95], grow: 5, tone: 0.92, a: 0.95, slow: 1.6, gush: 0.12});
+    throwUp(26, [1.38, 1.56], [2, 8.6], {size: [0.45, 0.8], grow: 3.6, tone: 1.02, a: 1.5, slow: 1.1, gush: 0.35});
+    throwUp(20, [0.7, 1.4], [4, 10], {size: [0.07, 0.2], grow: 0, tone: 0.45, a: 3});
+    throwUp(14, [0.06, 0.16], [4, 11], {size: [0.6, 1.1], grow: 3, tone: 0.95, a: 0.7, life: [1.3, 2.4], flat: true});
+  }
+
   // ---- one impact
   /** Draw impact i = {n, at, normal, mat, on, power, mark} at page time t. */
   function burst(i, t) {
@@ -92,6 +124,14 @@ export function createImpacts({core, game, view, work}) {
     const out = (side, along) => { const a = rnd(0, 6.283), s = rnd(0, 1) * side; return add(n.map((v) => v * along), add(x.map((v) => v * Math.cos(a) * s), y.map((v) => v * Math.sin(a) * s))); };
     const L = lightAt(i.mat, up), col = k.color.map((c) => c * L * 1.5);
     const sp = gun ? 3.2 : 1;
+    if (gun && k.soft) {
+      blast(p, n, x, y, up, pull || 1.62, k.color.map((c) => c * 1.2 * dustLight(up, view)), t);
+      flash(i.at, 9, [1, 0.8, 0.5], 0.24, t);
+      if (i.mark !== false) keep(i, t);
+      W.sfx?.(k.sound, {gain: 1, at: i.at, big: true});
+      S.shown++;
+      return;
+    }
     // Sparks: hot metal thrown off the wall.
     for (let j = 0; j < k.sparks * (gun ? 3 : 1); j++) P.streak(t + rnd(0, 0.02), p, out(3.4 * sp, rnd(1.2, 6.5) * sp), {life: rnd(0.18, 0.7) * (gun ? 1.7 : 1), size: gun ? 0.03 : 0.0042, long: 0.016, color: [1, 0.68, 0.28], a: rnd(1.4, 3), acc, drag: pull > 5 ? 1.4 : 0.2});
     for (let j = 0; j < (k.shards ?? 0) * (gun ? 2 : 1); j++) P.streak(t, p, out(1.8 * sp, rnd(0.3, 2.6) * sp), {life: rnd(0.5, 1.3), size: gun ? 0.03 : 0.006, long: 0.006, color: [0.75, 0.9, 1], a: 0.8, acc});
@@ -349,13 +389,13 @@ export function createImpacts({core, game, view, work}) {
     // The anchor follows the eyes in big steps.
     if (dist(eye, anchor) > 1_200) {
       const d = sub(eye, anchor);
-      P.shift(d);
+      P.shift(d); Big.shift(d);
       anchor = eye.slice();
       M.clear();
       for (const m of marks) if (dist(m.pos, anchor) < NEAR) M.add(m, sub(m.pos, anchor), m.normal, null, m.radius, m.lift);
     }
     root.position.set(anchor[0] - eye[0], anchor[1] - eye[1], anchor[2] - eye[2]);
-    P.draw(g.t); M.draw(g.t); onShip.draw(g.t);
+    P.draw(g.t); Big.draw(g.t); M.draw(g.t); onShip.draw(g.t);
     movePieces(dt);
     for (const f of flashes) {
       const a = (g.t - f.t0) / f.life;

@@ -33,7 +33,8 @@ is the way open, does the step close, is the money right.
 | --- | --- |
 | Rules, reach (BODY-2), ways, whole stories, the sum of money, errors of the page | bots in Node |
 | Does a thing stand where it should | `tools/node-shot.mjs`: a small renderer in Node draws the shapes in flat colours, without textures, shadows, screens and what our own shaders draw, the moon's ground too |
-| The look, shaders, light, texts on the screens | a browser: `pic.mjs`, `jumps.mjs`, `wrist-check.mjs` |
+| Does every shader compile and link | `tools/shaders.mjs` takes the texts of the page's programs in Node at the debugger's entries, `tools/shaders.py` compiles them with Mesa, without a window. A browser's own compiler may still be stricter |
+| The look, light, texts on the screens | a browser: `pic.mjs`, `jumps.mjs`, `wrist-check.mjs` |
 | Frame time, a stop on the way | a browser on a real card: `frame-time.mjs`, `route-showcase.mjs --live`, `live-start.mjs` |
 
 ## Consequences
@@ -41,7 +42,8 @@ is the way open, does the step close, is the money right.
 - Several bots run side by side on one machine, and they need no video card. The
   convoy, 391 s of play, took 177 s.
 - **A green bot in Node says nothing about the picture.** The stand-in calls every
-  shader good, so a shader that does not compile passes. Text is measured by a
+  shader good, so a shader that does not compile passes a bot: `tools/shaders.mjs`
+  with `shaders.py` is the check for that. Text is measured by a
   guess (0.56 of its height for a letter), so a word that is cut passes as well.
   Nobody hears the sound or takes the mouse.
 - So a story counts as checked when its bot passed in Node and somebody has looked

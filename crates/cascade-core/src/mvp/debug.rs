@@ -82,6 +82,7 @@ impl World {
         } else {
             json!({"body": true})
         };
+        self.law_before_warp();
         self.warps += 1;
         self.fact(
             "debug_warp",
@@ -110,6 +111,7 @@ impl World {
             return Err(format!("нет такого этапа: {sc}"));
         }
         self.debug_needs(&sc)?;
+        self.law_before_warp();
         let out = match sc.as_str() {
             "freight" => self.setup_freight(0),
             "freight_loaded" => self.setup_freight(1),
@@ -232,7 +234,7 @@ impl World {
     }
 
     /// The player's wallet at least `min` credits, topped up from `debug`.
-    fn debug_credits(&mut self, min: i64) {
+    pub(crate) fn debug_credits(&mut self, min: i64) {
         let have = self.econ.accounts.get("player").copied().unwrap_or(0);
         if have < min {
             let _ = self.pay("debug", "player", min - have, "отладка");

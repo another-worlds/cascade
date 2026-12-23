@@ -20,7 +20,9 @@ metal textures. The world must stay in the core; the page only draws (ADR 0001).
    script and the files are written again. No texture images: clean materials
    with bevels, by colour and roughness.
 2. **The models are inside the page's bundle** (`esbuild --loader:.glb=binary`),
-   so there is no second load and no loading screen.
+   so there is no second load and no loading screen. (Since
+   [ADR 0058](0058-dense-rooms-baked-in-blender.md) they are files beside it,
+   read before the first frame.)
 3. **The sun casts shadows by two maps** (`src/game/shadows.mjs`): a near one
    (±45 m, 2048 px) every frame, a far one (±600 to ±4 000 m, 4096 px) only
    when the camera has moved or every half second. The moon's own shader reads

@@ -71,11 +71,11 @@ only death ends in another bed (EX-4). The review
 
 ## How it was checked
 
-- 17 tests in `law/tests.rs`, among them
+- 19 tests in `law/tests.rs`, among them
   `a_wall_the_dark_and_the_back_hide_a_deed`,
   `a_report_is_stopped_by_money_a_threat_or_out_of_sight`,
   `a_car_theft_calls_the_patrol_and_ends_at_the_prisons_gate`,
-  `who_dies_on_the_run_wakes_a_prisoner`; 11 in `prison/tests.rs`, among them
+  `who_dies_on_the_run_wakes_a_prisoner`; 12 in `prison/tests.rs`, among them
   `a_guard_leads_from_the_gate_to_the_cell`, `the_way_out_goes_hand_by_hand`,
   `the_dark_ends_the_chase`, `lights_are_seen_from_afar_and_the_leash_ends_it`,
   `out_of_the_walls_a_chase_and_the_register_comes_clean`. An earlier test of the

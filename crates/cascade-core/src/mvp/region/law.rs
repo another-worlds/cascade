@@ -1929,6 +1929,7 @@ impl World {
     /// Before any start of the debugger: no patrol, nobody is held. For the
     /// prison's own starts there is a record that brought the player there.
     pub(crate) fn law_before_setup(&mut self, scenario: &str, stage: &str) {
+        self.prison_forget();
         let l = &self.region.law;
         if l.status != "free" || !l.patrol.state.is_empty() || !l.deeds.is_empty() {
             if self.law_holds() {
@@ -1949,6 +1950,14 @@ impl World {
             n: self.region.law.said.n,
             ..Said::default()
         };
+    }
+
+    /// Before any other jump of the debugger: who is held (the arrest, the
+    /// ride, a term) is free first. Who is wanted stays wanted.
+    pub(crate) fn law_before_warp(&mut self) {
+        if self.law_holds() || self.prison_holds() {
+            self.law_before_setup("", "");
+        }
     }
 
     pub(crate) fn law_setup(&mut self, scenario: &str, stage: &str) -> Option<Res<Value>> {
@@ -2033,6 +2042,7 @@ impl World {
             ..Said::default()
         };
         self.law_rep("garrison", 70, "помощь посту");
+        self.debug_credits(200);
         let desks = self.places.terminals_of("law");
         let desk = ["settlement", "garrison"]
             .iter()

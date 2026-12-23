@@ -306,7 +306,7 @@ export function createBench(R) {
       case 'strip': {
         const slot = look.slot, v = views.get(slot), n = data.parts[v.id].fix.length;
         if (live(o, slot)) { R.toast('Катушка под током', 'сначала снимите ячейку', 3); return true; }
-        return R.hold(`strip:${slot}`, 0.45 + 0.3 * n, () => { const r = R.act('forge_strip', {slot}, at, 2.7); if (r.ok) { R.sfx('forgeLatch', {gain: 0.8, at}); R.sfx('forgeTake', {gain: 0.7, at}); R.toast(data.parts[v.id].name, 'снято: в руке или в рюкзаке', 3); sync(); } }, {keep: () => look?.what === 'strip' && look.slot === slot});
+        return R.hold(`strip:${slot}`, 0.45 + 0.3 * n, () => { const r = R.act('forge_strip', {slot}, at, 2.7); if (r.ok) { R.sfx('forgeLatch', {gain: 0.8, at}); R.sfx('forgeTake', {gain: 0.7, at}); R.refresh(); const t = carried().find((x) => x.id === r.thing); R.toast(t?.name ?? data.parts[v.id].name, t?.module?.dead ? 'это он: новый — на экране справа' : 'снято: в руке или в рюкзаке', 3); sync(); } }, {keep: () => look?.what === 'strip' && look.slot === slot});
       }
       case 'mat': { const t = fitting(o), r = t && R.act('forge_insert', {thing: t.id}, at, 2.7); if (r?.ok) { R.sfx('forgeLay', {gain: 0.7, at}); sync(); } return true; }
       case 'arm': { const r = R.act('forge_arm', {}, at, 2.7); if (r.ok) R.sfx('ui', {kind: 'press', gain: 0.6}); return true; }
