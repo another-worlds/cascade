@@ -111,6 +111,7 @@ export function build() {
   P.npc('works_clerk', 45.2, -31, 200, 'tablet', 'нарядчица', 'Ида Вулф');
   P.npc('works_buyer', 59, -31, 160, 'stand', 'снабженец', 'Марк Теллер');
   P.tap('works_tap', 35, -28, -90, {price: 0.8});
+  P.store('works_store', 40.5, -32.2, 180, {way: 45, name: 'Бытовка'});
   P.diner('works_diner1', 41, -20, {things: [['cup', 0.4, 0.1], ['ration', -0.3, -0.1]]});
   P.diner('works_diner2', 41, -25.4, {things: [['bottle', 0.1, 0.1]]});
   P.npc('works_eater', 40.6, -19.26, 0, 'sit', 'токарь', 'Свен Аар', {seat: 'works_diner1_3'});

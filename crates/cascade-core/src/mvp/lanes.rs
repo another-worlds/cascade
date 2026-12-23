@@ -409,6 +409,10 @@ impl Lanes {
     pub fn good(&self, id: &str) -> Option<usize> {
         self.goods.iter().position(|g| g == id)
     }
+    /// Seconds of the flight between two ports, by their ids.
+    pub fn flight_s(&self, a: &str, b: &str) -> Option<i64> {
+        self.way[self.port(a)?][self.port(b)?].map(|w| w.0)
+    }
 
     /// Goods that are neither in a store nor in a hold nor in the books: 0.
     pub fn leak(&self, g: usize) -> i64 {
