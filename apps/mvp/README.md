@@ -62,6 +62,8 @@ copy index.html dist\
 npx --yes http-server dist -p 8000 -c-1
 ```
 
+То же без интернета, своим сервером: `node tools\serve.mjs dist 8000`.
+
 Открыть в Chrome или Edge адрес **http://localhost:8000/index.html** и
 щёлкнуть мышью по игре (захват указателя; Esc — меню). Окно PowerShell не
 закрывать, пока играете; Ctrl+C останавливает сервер. Нужна видеокарта
