@@ -28,7 +28,7 @@ import {createSquads} from './squads.mjs';
 import {createStory} from './story.mjs';
 import {createPlaceSounds} from './place-sounds.mjs';
 import {JUMPS as VIEWS} from './look2.mjs';
-import {JUMPS as HALLS} from './air.mjs';
+import {JUMPS as HALLS, dark as DARK_ROOMS} from './air.mjs';
 
 /** `pause(words)`: before each part, so the page answers while the world is being made (main.mjs). */
 export async function createRegion({core, game, view, devices, work, places, pause}) {
@@ -129,6 +129,8 @@ export async function createRegion({core, game, view, devices, work, places, pau
   R.rest = createRest(R);
   R.rest.bind?.();
   await part('daily', 'Быт', createDaily);
+  // The air of a room goes dark with its light.
+  if (R.daily) DARK_ROOMS.of = (id) => { const out = [], place = id.split(':')[0]; for (const r of R.daily.rooms.values()) if (r.k > 0.002 && r.place === place) out.push(r); return out; };
   R.lean = createLean(R);
   R.folk = createFolk(R);
   R.net = createNet(R);
