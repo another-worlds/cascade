@@ -5,7 +5,7 @@
 // where it is not. The light of the shop's own lamps is written into the
 // shapes once (`bake`): a room stays lit whatever other lamps are near.
 import * as THREE from 'three';
-import {Kit, P, box as bevel} from '../forge/kit.mjs';
+import {box as bevel} from '../forge/kit.mjs';
 import {signArrow} from '../../places.mjs';
 import {line, GLYPH} from './words.mjs';
 
@@ -67,7 +67,7 @@ function pane(k, glass, s, st) {
 }
 
 /** A counter: a kick, fronts by turns dark and coloured, a lit edge under a steel top. `yaw` looks at the buyer. */
-function counter(k, s, st, lamps) {
+function counter(k, s, st) {
   const t = thin(s), l = 2 - t, put = along(k, s), a0 = s.min[l], a1 = s.max[l], c0 = s.min[t], c1 = s.max[t], y0 = s.min[1], y1 = s.max[1];
   put(a0 + 0.03, a1 - 0.03, y0, y0 + 0.1, c0 + 0.05, c1 - 0.05, st.deep, 0.004);
   put(a0 + 0.012, a1 - 0.012, y0 + 0.1, y1 - 0.075, c0 + 0.018, c1 - 0.018, st.deep, 0.004);
@@ -79,7 +79,6 @@ function counter(k, s, st, lamps) {
   for (const e of [a0, a1]) { const o = e === a0 ? [a0 + 0.002, a0 + 0.016] : [a1 - 0.016, a1 - 0.002]; put(...o, y0 + 0.125, y1 - 0.1, c0 + 0.03, c1 - 0.03, st.low, 0.004); }
   put(a0 + 0.02, a1 - 0.02, y1 - 0.082, y1 - 0.062, c0 + 0.006, c1 - 0.006, st.lamp, 0.002);
   put(a0 - 0.012, a1 + 0.012, y1 - 0.052, y1, c0 - 0.014, c1 + 0.014, st.steel, 0.008);
-  void lamps;
 }
 
 /** What stands over a way in: a deep beam, a lamp under it, the name in light on the side of the hall. Under a large word on the roof the firm's name comes first. */
@@ -151,7 +150,7 @@ export function buildRoom(k, glass, words, shop, solids, st, lamps) {
   for (const s of solids) {
     if (s.look === 'wall') wall(k, s, st, /_back$/.test(s.id) ? Math.sign((s.min[thin(s)] + s.max[thin(s)]) / 2 - c[thin(s)]) : 0);
     if (s.look === 'window') pane(k, glass, s, st);
-    if (s.look === 'counter') counter(k, s, st, lamps);
+    if (s.look === 'counter') counter(k, s, st);
     if (s.look === 'front') { const t = thin(s); paints.push(front(k, s, st, Math.sign((s.min[t] + s.max[t]) / 2 - c[t]), words, shop)); }
   }
   return () => paints.forEach((f) => f());
@@ -223,4 +222,3 @@ export function buildWay(k, words, way, shops) {
     });
   });
 }
-export {Kit, P};

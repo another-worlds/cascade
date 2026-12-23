@@ -55,7 +55,7 @@ export function createShops(R) {
     const paints = [buildRoom(k, glass, words, s, solids, st, lamps)];
     for (const q of SIGNS) if (q.shop === s.id) paints.push(sign(k, words, q, st, s));
     const fixtures = s.fixtures.map((f) => buildFixture(R, k, glass, words, s, {...f, slots: f.slots ?? D.layouts[f.layout]}, st, lamps));
-    const till = buildTill(R, s, k, st, lamps, G);
+    const till = buildTill(R, s, k, st, G);
     if (k.list.length) { const m = new THREE.Mesh(bake(k.merge(), lamps, {sky: room ? 0.10 : 0.03, y: room ? floor : -1e9}), solid()); m.name = `shop:${s.id}:room`; m.receiveShadow = true; m.userData.noCast = true; G.add(m); }
     if (glass.length) { const m = new THREE.Mesh(mergeGeometries(glass), glassMat()); m.renderOrder = 2; m.name = `shop:${s.id}:glass`; m.userData.noCast = true; G.add(m); }
     G.add(words.done(`shop:${s.id}:words`));

@@ -21,7 +21,7 @@ import {leaveHome} from './home-walk.mjs';
 
 /* eslint-disable no-undef */
 function installShops() {
-  const B = window.__bot, {M, G, g, R} = B, S = R.shops, H = R.hands, D = R.data.shops;
+  const B = window.__bot, {M, g, R} = B, S = R.shops, H = R.hands, D = R.data.shops;
   const def = (id) => D.shops.find((s) => s.id === id) ?? B.stop(`no shop ${id}`), a = Math.PI / 180;
   Object.assign(B, {
     held: () => H.held(), idle: (max = 9) => B.until(() => !H.busy, max, 'the hands come to rest'),
@@ -61,7 +61,6 @@ function installShops() {
     count: (id) => B.shop(id).goods.length,
     money: () => ({wallet: R.wallet(), sum: JSON.parse(M.core.state()).money_sum}),
   });
-  void G;
 }
 /* eslint-enable no-undef */
 

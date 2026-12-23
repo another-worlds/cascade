@@ -5,7 +5,7 @@
 // asks, like every terminal of the page (region/screens.mjs).
 import * as THREE from 'three';
 import {createPanel} from '../../ui/panel.mjs';
-import {effectOf, numbersOf, TARGET} from '../forge/screen.mjs';
+import {effectOf, numbersOf} from '../forge/screen.mjs';
 import {Kit} from '../forge/kit.mjs';
 import {D2R} from '../../game/math.mjs';
 import {money} from './words.mjs';
@@ -16,7 +16,7 @@ const STORE = {parts: 'запчасти', modules: 'модули', cells: 'ба�
 const NONE = {arms: ['Возьмите с полки в руки', 'осмотрите, приложитесь · цена и оплата будут здесь'], modules: ['Возьмите модуль в руки', 'что он меняет, написано над ним · платить здесь'], food: ['Берите с подноса', 'и платите здесь']};
 
 /** The body of a till into `k` and its screen as a terminal of the place. */
-export function buildTill(R, shop, k, st, lamps, group) {
+export function buildTill(R, shop, k, st, group) {
   const small = shop.kind === 'food', W = shop.till.w ?? (small ? 0.30 : 0.72), H = W * (small ? 0.65 : 0.625), lean = small ? 0.5 : 0.34, yc = small ? H * 0.5 + 0.075 : H * 0.5 + 0.12;
   const own = new Kit(), M = new THREE.Matrix4().makeRotationY(shop.till.yaw * D2R + Math.PI).setPosition(...shop.till.at), L = new THREE.Matrix4().makeRotationX(-lean).setPosition(0, yc, 0);
   // A foot, a neck, the body behind the glass.
@@ -31,7 +31,6 @@ export function buildTill(R, shop, k, st, lamps, group) {
   own.take(body);
   for (const g of own.list) g.applyMatrix4(M);
   k.take(own);
-  void lamps;
 
   const [pw, ph] = small ? [640, 416] : [1280, 800], panel = createPanel({w: pw, h: ph});
   panel.sleep();
@@ -136,4 +135,3 @@ export function tillPages(R) {
   });
   return {live, unpaid, say, mine};
 }
-export {TARGET};
