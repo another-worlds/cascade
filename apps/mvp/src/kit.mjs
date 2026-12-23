@@ -60,7 +60,9 @@ const kits = {};
 export function addKit(name, files) { FILES[name] = files; }
 
 /** How bright the page shows a glowing material (the bake has its own strength for it). */
-const GLOW = {warm: 5, cold: 4.5, amber: 3, red: 2.6, cyan: 1.6, window: 0.8, furnace: 5, pink: 4, green: 2.4, blue: 4};
+const GLOW = {warm: 5, cold: 4.5, amber: 3, red: 2.6, cyan: 1.6, window: 0.8, furnace: 5, pink: 4, green: 2.4, blue: 4, frost: 1.3, signw: 0.85, signo: 1.1, signg: 0.9, signb: 1.1, duty: 2.6, dim: 0.9, back: 0.75, flood: 2.2, grow: 1.9};
+/** What a light switch puts out with the baked light; signs, screens and the duty lamps at the doors burn on. */
+const LAMPS = ['warm', 'cold', 'flood', 'dim', 'back', 'frost'];
 
 export async function loadKits() {
   await Promise.all(Object.entries(FILES).map(async ([name, [binUrl, webpUrl, head]]) => {
@@ -305,12 +307,12 @@ ${code}
 const HOLES = {mine: [[-12.95, 0.012, 349.7], [-11.05, 3.79, 350.8]]};
 
 /** @param turned the parts are drawn many times, turned: the eyes are found for each of them in the shader, not by the page. */
-function kitMaterial(name, turned = false, {rooms = 1, sun = 1} = {}) {
+function kitMaterial(name, turned = false, {rooms = 1, sun = 1, shine = 1e3} = {}) {
   const {head, light} = kits[name], N = head.names;
   const id = (...l) => l.map((n) => `mk == ${N.indexOf(n)}`).join(' || ');
   const uniforms = {
     uKitEye: {value: new THREE.Vector3()}, uKitStreet: {value: 1}, uKitRooms: {value: rooms}, uKitSun: {value: sun},
-    uKitLight: {value: light}, uKitDim: {value: 1}, uKitGloss: {value: 0.75}, uKitNoise: {value: noiseTexture()},
+    uKitLight: {value: light}, uKitDim: {value: 1}, uKitOff: {value: 0}, uKitMost: {value: shine}, uKitGloss: {value: 0.75}, uKitNoise: {value: noiseTexture()},
     uKitCol: {value: head.mats.map((m) => new THREE.Vector3(...m[0]))},
     uKitPar: {value: head.mats.map((m, i) => new THREE.Vector3(m[1], m[2], m[3] ? GLOW[N[i]] ?? 1 : 0))},
   };
@@ -328,11 +330,13 @@ varying vec3 vKp; varying vec2 vLuv; flat varying vec2 vLuvF; flat varying float
     vec2 lp = vLuv * vec2(textureSize(uKitLight, 0));
     float du = length(vec2(length(dFdx(lp)), length(dFdy(lp)))), dp = length(vec2(length(dFdx(vKp)), length(dFdy(vKp))));
     vec3 lm = texture2D(uKitLight, du > 90.0 * dp ? vLuvF : vLuv).rgb;
-    lm = lm * lm * ${head.range.toFixed(1)} * uKitDim;`, `(${id('plate', 'stone')}) ? 0.2 : 1.1`)
+    lm = lm * lm * ${head.range.toFixed(1)} * uKitDim * (1.0 - 0.89 * uKitOff);
+    // The lamps of the page's one mirror room stand in the east: a dark room is not lit by them.
+    radiance = min(radiance, vec3(uKitMost));`, `(${id('plate', 'stone', 'field')}) ? 0.2 : 1.1`)
       .replace('#include <common>', `#include <common>
 varying vec3 vKp; varying vec2 vLuv; flat varying vec2 vLuvF; flat varying float vKm; flat varying float vKsun;
 uniform sampler2D uKitLight; uniform sampler2D uKitNoise;
-${turned ? 'flat varying vec3 vKeye; uniform float uKitStreet;\n#define uKitEye vKeye\n' : 'uniform vec3 uKitEye;'} uniform float uKitDim; uniform float uKitGloss; uniform float uKitRooms; uniform float uKitSun;
+${turned ? 'flat varying vec3 vKeye; uniform float uKitStreet;\n#define uKitEye vKeye\n' : 'uniform vec3 uKitEye;'} uniform float uKitDim; uniform float uKitOff; uniform float uKitMost; uniform float uKitGloss; uniform float uKitRooms; uniform float uKitSun;
 /** A lit room behind a pane, drawn on the pane: the ray goes on into a box and takes the colour of what it hits. */
 vec3 kitRoom(vec3 p, vec3 d, vec3 n) {
   vec3 U = abs(n.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
@@ -377,7 +381,7 @@ uniform vec3 uKitCol[${N.length}]; uniform vec3 uKitPar[${N.length}];`)
     float far = smoothstep(0.35, 1.1, max(w.x, w.y));
     if (mix(bar, 1.0, far) < 0.5) discard;
     kc *= mix(1.0, 0.5, far);
-  } else if (${id('plate')}) {
+  } else if (${id('plate', 'field')}) {
     // A floor plate: clean, a little matter than the metal round it.
     kRough = max(kRough, 0.58);
   } else if (${id('hazard')}) {
@@ -411,16 +415,19 @@ uniform vec3 uKitCol[${N.length}]; uniform vec3 uKitPar[${N.length}];`)
     vec3 one = mix(vec3(1.0, 0.70, 0.40), vec3(0.72, 0.86, 1.0), step(0.62, rid.w)) * (rid.z > 0.35 ? 0.42 : 0.07);
     room = mix(mix(room, one, smoothstep(0.12, 0.4, kfw)), vec3(0.27, 0.20, 0.13), smoothstep(0.9, 2.2, kfw));` : ''}
     totalEmissiveRadiance += room * uKitRooms; }
-  else totalEmissiveRadiance += uKitCol[mk] * uKitPar[mk].z * uKitDim;${turned ? `
+  else totalEmissiveRadiance += uKitCol[mk] * uKitPar[mk].z * uKitDim * (${id(...LAMPS)} ? 1.0 - 0.97 * uKitOff : 1.0)${N.includes('frost') ? `
+    // Frosted glass: the light behind it is stronger at the top, and never even.
+    * (${id('frost')} ? (0.42 + 0.85 * smoothstep(0.2, 2.7, vKp.y)) * (0.72 + 0.6 * texture2D(uKitNoise, kq * vec2(0.037, 0.021) + 0.21).y) : 1.0)` : ''};${turned ? `
   // The streets are full of light and steam: it climbs the feet of the houses (y counts from the street).
   { vec4 sn = texture2D(uKitNoise, vKp.xz * 0.006 + 0.37); totalEmissiveRadiance += mix(vec3(0.215, 0.108, 0.050), vec3(0.165, 0.050, 0.110), smoothstep(0.42, 0.62, sn.x)) * (0.5 + 0.9 * sn.y) * exp(-max(vKp.y, 0.0) / 11.0) * uKitStreet; }` : ''}`)
       // A polished floor leaves its shine out of the alpha: the mirror pass finds it there (game/air.mjs).
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
-  if (${id('plate', 'stone')}) gl_FragColor.a = 1.0 - uKitGloss * smoothstep(0.9, 0.99, normalize(cross(dFdx(vKp), dFdy(vKp))).y * (gl_FrontFacing ? 1.0 : 1.0));`);
+  if (${id('plate', 'stone', 'field')}) gl_FragColor.a = 1.0 - uKitGloss * smoothstep(0.9, 0.99, normalize(cross(dFdx(vKp), dFdy(vKp))).y * (gl_FrontFacing ? 1.0 : 1.0));`);
 
   };
   m.userData.eye = uniforms.uKitEye.value;
   m.userData.dim = uniforms.uKitDim;
+  m.userData.off = uniforms.uKitOff;
   m.customProgramCacheKey = () => `kit:${name}`;
   return m;
 }
@@ -436,10 +443,10 @@ export function kitRooms(name, {turned = false} = {}) {
 /** The rooms seen from far away: only the ones under the open sky. */
 const SEEN = 90;
 
-/** rooms: how bright the rooms behind its panes are, sun: how much of the sun gets in. */
-export function buildKit(name, group, {at = [0, 0, 0], env = null, rooms: behind = 1, sun: open = 1} = {}) {
+/** rooms: how bright the rooms behind its panes are, sun: how much of the sun gets in, shine: the brightest thing its paint and metal mirror. */
+export function buildKit(name, group, {at = [0, 0, 0], env = null, rooms: behind = 1, sun: open = 1, shine} = {}) {
   const kit = kits[name], {head} = kit;
-  const mat = kitMaterial(name, false, {rooms: behind, sun: open});
+  const mat = kitMaterial(name, false, {rooms: behind, sun: open, shine});
   mat.envMap = env;
   const root = new THREE.Group();
   root.name = `kit:${name}`;

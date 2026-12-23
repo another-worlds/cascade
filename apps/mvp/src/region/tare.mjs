@@ -241,7 +241,6 @@ export function createTare(R) {
   const holds = (hid) => R.holdState.id === hid && !R.holdState.done && g.keys.has('KeyE');
   function open(c) {
     if (ctx.held && ctx.two(ctx.held.kind)) return deny('Руки заняты', 'X — поставить');
-    if (R.W.tool) R.W.tool = null;
     const hid = `tare-open:${c.id}`, at = toS(c, onSide(sideTo(c), [PULL.x, PULL.y, PULL.z])), cuts = c.s.pack === 'sealed' && !c.s.cut;
     ctx.leanFor(at, 0.8);
     const m = ctx.clip('hold', {target: at, s: 0.9, at: 0.42, loop: () => holds(hid), side: ctx.held ? -1 : 1});

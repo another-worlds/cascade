@@ -83,7 +83,7 @@ export function createRange(R) {
 
   // ------------------------------------------------------------ the dot and the keys
   let look = null, wasDone = null;
-  const carried = () => { const p = R.st.person ?? {}; return [p.hand, p.hands, p.sling, p.hip, ...(p.back?.items ?? []), ...(p.belt ?? [])].filter(Boolean); };
+  const carried = () => { const p = R.st.person ?? {}; return [p.hand, p.hands, p.sling, p.sling2, p.hip, ...(p.back?.items ?? []), ...(p.belt ?? [])].filter(Boolean); };
   /** What would go on the stand: as the core chooses it. */
   const candidate = () => {
     const p = R.st.person ?? {}, good = (t) => t && (data.weapons[t.kind] || t.module?.type === 'module');
