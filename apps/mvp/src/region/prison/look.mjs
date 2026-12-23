@@ -196,11 +196,13 @@ function sitter(K, x, y, z, yaw) {
 
 /** What lies behind the rock of the tunnels and the gallery: more rock, never the sky. */
 function behind(K) {
-  K.in(makeLight([], {amb: [0.004, 0.0042, 0.0046]}), 'in'); K.set({c: 0x3a3733, r: 0.95, p: PAT.rock, q: 0});
+  const none = makeLight([], {amb: [0.004, 0.0042, 0.0046]});
+  K.in(none, 'deep'); K.set({c: 0x3a3733, r: 0.95, p: PAT.rock, q: 0});
   backing(K, [
     {a: [-65, O, -34.4], b: [-61, O + 3, 31], open: 'N'}, {a: [-65, O - 4, -14], b: [-61, O + 3, -8]}, {a: [-65, O - 4, 2], b: [-61, O + 3, 11]},
     {a: [-80, O, 19], b: [-65, O + 2.8, 22]}, {a: [-61, O, 28], b: [-6, O + 3, 31], open: 'E'},
   ]);
+  K.in(none, 'in');
   backing(K, [
     {a: [-64, O, -40.6], b: [-61, L - 0.4, -36.8], open: 'S'}, {a: [-64, O, -40.6], b: [-61, L + 1.9, -37.6]}, {a: [-61, L, -39.55], b: [-46, L + 1.3, -38.65], open: 'E'},
   ]);
@@ -209,7 +211,7 @@ function behind(K) {
 
 function oldWorking(B, K) {
   const light = makeLight(LANTERNS.map((l) => ({...l, i: l.i * 1})), {amb: [0.0105, 0.011, 0.012]});
-  K.in(light, 'in');
+  K.in(light, 'deep');
   const c = [-65, -61], y = [O, O + 3], deep = [O - 4, O + 3], T = {ax: 'z', c, r: 0.9, bump: 0.2, step: 0.48, paints: ROCK, ground: DIRT};
   const holes = (id, side, ax, s, at) => B.holesOn(ax, s, at, B.rooms[id], {inside: true});
   // The miners painted on flat places of the wall.
@@ -385,7 +387,21 @@ function ownPrison(id, P, B) {
   B.drawAll();
 }
 
+/** What nobody can see is not drawn, and no shadow is cast where no sun comes down. */
+function spare(B) {
+  let done = false;
+  B.updates.push((dt, eye) => {
+    const {deep = [], in: rooms = []} = B.chunks;
+    // The old workings: from their own floor and from the crawl.
+    if (eye) for (const m of deep) m.visible = eye[1] < -9 || (eye[0] < -46.2 && eye[1] < -2);
+    if (done || !rooms[0]?.userData.shadowSet) return;
+    done = true;
+    for (const m of [...deep, ...rooms]) m.castShadow = false;
+  });
+}
+
 function dressPrison(B, K) {
+  spare(B);
   shaft(B, K);
   behind(K); oldWorking(B, K); crawlAndWell(B, K);
   const t = mine(B, K, 'gallery', [-18.2, -14.6, -9.1, -3.1, 3.7, 9.9, 14.9], {rock: ROCK, lamp: 0xfff0d8});

@@ -7,7 +7,9 @@ import {dist} from '../../game/math.mjs';
 import {createPanel} from '../../ui/panel.mjs';
 import {COL} from './kit.mjs';
 import {createArms} from './arms.mjs';
-import {Shape, P} from '../machine.mjs';
+import {P} from '../machine.mjs';
+import {Lean} from './lean.mjs';
+import {slimTexture} from '../slim.mjs';
 
 const PW = 640, PH = 400, SIZE = [0.56, 0.35];
 
@@ -20,7 +22,7 @@ export function createLoaders(R, K) {
     const tex = new THREE.CanvasTexture(p.canvas);
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const mat = new THREE.MeshBasicMaterial({map: tex, toneMapped: false});
-    if (draw) { p.draw(draw); tex.needsUpdate = true; }
+    if (draw) { p.draw(draw); slimTexture(tex); tex.needsUpdate = true; }
     return {p, tex, mat};
   };
   /** The pictures of the panels one is not at. */
@@ -36,7 +38,7 @@ export function createLoaders(R, K) {
   const live = face(null);
 
   for (const [place, PL] of Object.entries(places)) {
-    const body = new Shape();
+    const body = new Lean();
     for (const s of PL?.spots ?? []) {
       if (s.kind !== 'loader' || !view.built[place]) continue;
       const m = new THREE.Mesh(plane, (s.type === 'filler' ? pour : crane).idle), yaw = (s.yaw ?? 0) * RAD;

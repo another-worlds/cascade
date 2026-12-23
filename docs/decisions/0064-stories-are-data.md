@@ -47,8 +47,9 @@ it, and a bot has to be able to play every story to its end.
 - A new story made of known steps is an edit of data. A new kind of step needs one
   report from its part.
 - **What a story lends is still code** (`story_kit`): a truck, a rover or an armoured
-  car is unlocked, and for the forge a drill comes into the hands out of nowhere.
-  It belongs in the data, and the drill belongs on a shelf of the camp.
+  car is unlocked and charged to 90 %, and for the forge a drill comes into the
+  hands. The charge and the drill come out of nowhere. This belongs in the data,
+  and the drill on a shelf of the camp.
 - A story does not fail by itself, it waits. The convoy that loses all its crates
   opens its job again.
 - Nothing is saved. A card after play begins a new world.
@@ -65,5 +66,5 @@ it, and a bot has to be able to play every story to its end.
 | `convoy` | passed at 05:06, from the board to the pay, 391 s of play, 12 crates of 12 |
 | `forge` | passed at 05:43, from the board of the camp through the own melt and the bench to three hits on the range |
 | `prison` | the way `serve` passed at 04:53, from the cell to the gate; no result of the way `escape` seen |
-| `water` | **not passed yet.** At 04:57 all was green to the drive back with the full tank, then the body got stuck on foot in the settlement's yard. The runs of 05:32 and 05:43 stopped at the wheel of the truck by a fault of the page; commit `149db0f` of 05:45 is meant to mend it |
+| `water` | **not passed yet.** At 06:02 all was green up to the water in the settlement's tank, and on the last walk, to the tap, the body got stuck in the yard, near the same spot as at 04:57 |
 | `shift` | a bot for the whole story exists (`story-shift.mjs`), no result seen |

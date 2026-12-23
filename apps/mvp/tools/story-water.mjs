@@ -136,7 +136,7 @@ await runBot('story-water', async ({log, check, shot, ev}) => {
   const end = await ev(({TOWN, YARD}) => {
     const B = __bot;
     const w0 = B.person().water, c0 = B.R.wallet();
-    const s = B.walk([...YARD, ...TOWN.slice().reverse(), {in: 'hostel', at: [1.9, 3.4]}, {in: 'hostel', at: [2.2, 0.6]}, {in: 'hostel', at: [5.6, -4.2]}], {tol: 0.5});
+    const s = B.walk([...YARD, ...TOWN.slice().reverse(), {in: 'hostel', at: [1.9, 3.4]}, {in: 'hostel', at: [2.2, 0.6]}, {in: 'hostel', at: [2.2, -3.6]}, {in: 'hostel', at: [5.6, -4.2]}], {tol: 0.5});
     B.look(B.R.spot('hostel', 'hostel_tap').sys);
     B.key('KeyE'); B.wait(0.9);
     return {s, w0, c0};

@@ -26,10 +26,12 @@
 //! ship has weight (`tests/mvp_flight.rs`).
 //!
 //! Near the ground and over a pad the side and vertical speeds are capped by
-//! the height ([`NEAR`]), so a take-off is a climb and not a leap. With the
-//! gear out (the landing mode, index 11 of the input) every speed is finer,
-//! the sink is capped so that holding «down» ends in a soft touch, and with
-//! the stick at rest the ship levels itself to the pad under it.
+//! the height ([`NEAR`]), so a take-off is a climb and not a leap. Down the
+//! ship goes no faster than it can stop before the ground, a pad or a roof
+//! ([`sink_cap`]): holding «down» from any height ends in a soft touch, and
+//! letting it go stops the descent. With the gear out (the landing mode,
+//! index 11 of the input) every speed is finer, «down» is the pad's down, and
+//! with the stick at rest the ship levels itself to the pad under it.
 //!
 //! The space brake, separate from coupled and decoupled flight (Star
 //! Citizen's spacebrake, decided as SC, 2026-12-22): while it is held the
@@ -131,11 +133,25 @@ pub const DEPEN_SPEED: f64 = 6.0;
 
 /// Speed caps by the height of the gear over the ground or a pad, m/s at the
 /// touch and m/s per metre: on the side and vertical axes always, and in the
-/// landing mode forward, on the other axes, and down.
+/// landing mode forward and on the other axes.
 pub const NEAR: [f64; 2] = [20.0, 0.3];
 pub const LANDING_FORWARD: [f64; 2] = [30.0, 0.6];
 pub const LANDING_OTHER: [f64; 2] = [8.0, 0.2];
-pub const LANDING_DOWN: [f64; 2] = [2.2, 0.25];
+/// The sink that «down» asks for: the share of the thrust that the way down is
+/// planned with (the rest is the reserve and the thrusters' own delay), the
+/// speed per metre of height in the last metres, 1/s (under 1/(4·[`TAU_V`]),
+/// so the hold never overshoots), and the speed of the touch, m/s.
+pub const SINK_SHARE: f64 = 0.5;
+pub const SINK_GAIN: f64 = 0.6;
+pub const SINK_TOUCH: f64 = 1.6;
+/// Roofs and decks count for the sink within this under the gear, metres, and
+/// this far round the hull's centre; the city's own reach from its centre.
+pub const ROOF_UNDER: f64 = 600.0;
+pub const ROOF_ROUND: f64 = 7.0;
+const PLACE_REACH: f64 = 12_000.0;
+/// A foot that is this near the ground stands on it in a moment, metres: the
+/// hull's corners may pass over bumps that high (`collide_ground`).
+pub const LEG_REACH: f64 = 0.6;
 /// A pad is «under» the ship within this of its edges and this height, metres.
 pub const PAD_MARGIN: f64 = 14.0;
 pub const PAD_UNDER: f64 = 400.0;
@@ -499,7 +515,53 @@ fn angle_deg(a: V3, b: V3) -> f64 {
     (dot(norm(a), norm(b)).clamp(-1.0, 1.0)).acos().to_degrees()
 }
 
+/// The fastest sink, m/s, from which `a` m/s² of lift still brings the ship
+/// down softly from `h` metres of the gear's height: far up v = √(2·a·h) by the
+/// stopping distance, in the last metres in proportion to the height, and the
+/// touch itself at the end (the square root controller of ArduPilot's and
+/// PX4's landing).
+pub fn sink_cap(h: f64, a: f64) -> f64 {
+    let a = a.max(0.5) * SINK_SHARE;
+    let bend = a / (SINK_GAIN * SINK_GAIN);
+    let v = if h > bend {
+        (2.0 * a * (h - bend * 0.5)).sqrt()
+    } else {
+        SINK_GAIN * h.max(0.0)
+    };
+    v.max(SINK_TOUCH)
+}
+
 impl World {
+    /// The nearest roof or deck right under the ship: the gear's height over
+    /// it and the up of its place.
+    fn roof_under(&self) -> Option<(f64, V3)> {
+        let mut best: Option<(f64, V3)> = None;
+        for (_, p) in &self.places.list {
+            let reach = if p.region {
+                p.radius.max(60.0)
+            } else {
+                PLACE_REACH
+            };
+            if dist(self.ship.pos, p.frame.origin) > reach + ROOF_UNDER {
+                continue;
+            }
+            let l = p.frame.to_local(self.ship.pos);
+            for so in &p.solids {
+                let h = l[1] + GEAR_Y - so.max[1];
+                if h > -0.6
+                    && h < best.map_or(ROOF_UNDER, |b| b.0)
+                    && l[0] > so.min[0] - ROOF_ROUND
+                    && l[0] < so.max[0] + ROOF_ROUND
+                    && l[2] > so.min[2] - ROOF_ROUND
+                    && l[2] < so.max[2] + ROOF_ROUND
+                {
+                    best = Some((h, p.frame.y));
+                }
+            }
+        }
+        best
+    }
+
     /// Coupled speed limits now: (forward, other axes), and whether NAV is open.
     pub(crate) fn speed_limits(&self, input: &Input) -> (f64, f64, bool) {
         let s = &self.ship;
@@ -614,8 +676,25 @@ impl World {
             self.fact("take_off", serde_json::json!({"at": self.ship.pos}));
         }
         let (fwd_max, other_max, nav) = self.speed_limits(input);
+        let here_up = self.up_here();
         // In the landing mode «up» is the pad's (or the ground's).
-        let ground_up = input.landing.then(|| self.up_here());
+        let ground_up = input.landing.then_some(here_up);
+        // Down: no faster than the ship can stop, by the thrust that is sure
+        // (the boost may end on the way). Without the landing mode the key
+        // moves the ship along its own axis.
+        let sink = if input.coupled && !input.brake && input.thrust[1] < 0.0 {
+            let sure = self.systems.gain(false) * self.forge_bonus("ship", "thrust");
+            let a = A_SIDE * self.ship.thrust_factor() * sure * self.ship.manoeuvre();
+            let own = ground_up.unwrap_or_else(|| self.ship.up());
+            [Some((self.ship.clear, here_up)), self.roof_under()]
+                .into_iter()
+                .flatten()
+                .map(|(h, up)| (sink_cap(h, a), dot(own, up)))
+                .filter(|(_, k)| *k > 0.2)
+                .fold(f64::INFINITY, |m, (v, k)| m.min(v / k))
+        } else {
+            f64::INFINITY
+        };
         let level_up = ground_up
             .filter(|_| self.ship.clear < LEVEL_BELOW && input.rot.iter().all(|r| r.abs() < 0.02));
         // The pips and the boost, then a thrust governor of the big bench.
@@ -666,11 +745,11 @@ impl World {
             if input.limit > 0.0 && len(vd) > input.limit {
                 vd = scale(vd, input.limit / len(vd));
             }
+            let y = vd[1].max(-sink);
+            vd[1] = y;
             if let Some(up) = ground_up {
                 // Up and down go along the pad's up, also while the ship is
-                // still tilted; the sink dies away toward the deck.
-                let sink = LANDING_DOWN[0] + LANDING_DOWN[1] * s.clear.max(0.0);
-                let y = vd[1].max(-sink);
+                // still tilted.
                 vd[1] = 0.0;
                 vd = mad(vd, s.q.unrotate(up), y);
             }
@@ -865,39 +944,38 @@ impl World {
             return;
         }
         let up = norm(rel);
-        // The lowest of the gear feet and the hull corners over the ground.
-        let mut points: Vec<(V3, bool)> = GEAR.iter().map(|g| (*g, true)).collect();
+        // The lowest foot and the lowest corner of the hull over the ground:
+        // (height, the ground's radius there).
+        let over = |lp: V3| {
+            let pr = sub(s.to_system(lp), b.center);
+            let r = len(pr);
+            let ground = b.radius + self.terrain.solid_height(body, scale(pr, 1.0 / r));
+            (r - ground, ground)
+        };
+        let lower = |m: (f64, f64), x: (f64, f64)| if x.0 < m.0 { x } else { m };
+        let none = (f64::INFINITY, 0.0);
+        let foot = GEAR.iter().map(|g| over(*g)).fold(none, lower);
+        let mut hull = none;
         for sx in [-1.0, 1.0] {
-            for sy in [-1.0, 1.0] {
+            for y in [HULL_SOLID_BOTTOM, HULL_HALF[1]] {
                 for sz in [-1.0, 1.0] {
-                    points.push((
-                        [sx * HULL_HALF[0], sy * HULL_HALF[1], sz * HULL_HALF[2]],
-                        false,
-                    ));
+                    hull = lower(hull, over([sx * HULL_HALF[0], y, sz * HULL_HALF[2]]));
                 }
             }
         }
-        let mut lowest = (f64::INFINITY, false, [0.0; 3]);
-        for (lp, gear) in points {
-            let p = s.to_system(lp);
-            let pr = sub(p, b.center);
-            let r = len(pr);
-            let surf = self.terrain.solid_height(body, scale(pr, 1.0 / r));
-            let alt = r - b.radius - surf;
-            if alt < lowest.0 || (alt - lowest.0).abs() < 1e-9 && gear {
-                lowest = (alt, gear, mad(b.center, pr, (b.radius + surf) / r));
-            }
-        }
-        if lowest.0 > 0.0 {
+        let vs = dot(self.ship.vel, up);
+        let level = angle_deg(self.ship.up(), up) < LAND_TILT_DEG;
+        let soft = level && vs > -self.ship.land_speed();
+        // A bump under a corner does not hold up a ship that comes down softly
+        // on its legs: before this rule it hung over uneven ground for ever.
+        if foot.0 > 0.0 && (hull.0 > 0.0 || soft && foot.0 < LEG_REACH) {
             return;
         }
-        let vs = dot(self.ship.vel, up);
-        let tilt = angle_deg(self.ship.up(), up);
-        if lowest.1 && tilt < LAND_TILT_DEG && vs > -self.ship.land_speed() {
-            let ground = mad(b.center, up, len(sub(lowest.2, b.center)));
+        if soft && foot.0 <= 0.0 {
+            let ground = mad(b.center, up, foot.1);
             self.settle(up, ground, LandedOn::Ground { body });
         } else {
-            self.bounce(up, -lowest.0, lowest.1 && tilt < LAND_TILT_DEG);
+            self.bounce(up, -foot.0.min(hull.0), level && foot.0 <= 0.0);
         }
     }
 
