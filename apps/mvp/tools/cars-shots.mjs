@@ -5,8 +5,9 @@
 //   Without --plan it takes the standard set for each kind: from outside
 //   (three sides near, one far), the night side, every seat, the works under
 //   the bonnet, three states of damage. --only keeps the pictures whose name
-//   contains one of the words; --cost prints only draws and triangles;
-//   --check calls the whole API of every kind and livery and takes no picture.
+//   contains one of the words; --cost prints draws and triangles; --check calls
+//   the whole API of every kind and livery and looks for numbers cut on the
+//   screens. These two take pictures only of a --plan.
 // Environment: PLAYWRIGHT, CHROME, GPU (tools/browser.mjs). Always headless.
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -84,10 +85,10 @@ try {
       const f = await page.evaluate(() => window.__bench.fleet());
       console.log(`fleet: ${f.n} vehicles built in ${f.ms} ms, the longest ${f.most} ms`);
       const wrong = await page.evaluate(() => window.__bench.check());
-      console.log(wrong.length ? wrong.join('\n') : 'check: every kind and livery answers the whole API');
+      console.log(wrong.length ? wrong.slice(0, 30).join('\n') : 'check: every kind and livery answers the whole API, no number is cut on a screen');
       bad += wrong.length;
     }
-    if (!opt.cost && !opt.check) for (const s of plan) {
+    if (opt.plan || (!opt.cost && !opt.check)) for (const s of plan) {
       try {
         const r = await page.evaluate((o) => window.__bench.shot(o), s);
         await page.screenshot({path: join(out, s.name + '.png')});

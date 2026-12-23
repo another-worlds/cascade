@@ -1699,7 +1699,6 @@ fn full_box(need: f64, left: f64) -> String {
     )
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::super::super::World;

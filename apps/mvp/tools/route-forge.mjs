@@ -13,6 +13,8 @@
 //   module  a module with a crystal on its board, put together by the arm for
 //           the fee, worn in the suit; the carbine on the bench again, its
 //           barrel off, another one from the shelf
+//   weapon  a customer's carbine that does not fire: the two gauges, the dead
+//           unit off, a new one from the shelf, the check, the pay
 //   fit     a ready module onto the own rover and off again
 //   ship    a ready thrust governor into the ship's service hatch
 //   truck   a wounded truck: tester, power, hatch, the unit, the test run
@@ -21,7 +23,7 @@
 // Checks: the core's money sum stays 0, every accepted action was within its
 // reach (BODY-2), the story's keys come, no error on the page.
 //
-// Usage: node apps/mvp/tools/route-forge.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=texts,bench,range,stand,arrive,pistol,module,fit,ship,truck,garage]
+// Usage: node apps/mvp/tools/route-forge.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=texts,bench,range,stand,arrive,pistol,module,weapon,fit,ship,truck,garage]
 // --node: the page in Node without a browser (node-page.mjs), no pictures.
 // Writes OUT_DIR/*.png (1920 × 1080) and OUT_DIR/route-forge.json.
 import {createServer} from 'node:http';
@@ -184,6 +186,36 @@ try {
     const h = await bot('the short one in the hands', 'hands');
     const s = await bot('sums', 'sums');
     report.pass.module = !!m.hand && b.bonus?.suit?.thirst < 0.55 && b.bonus.suit.pack < 1 && h.gun?.range === 28 && Math.abs(s.sum) < 1e-6 && s.far.length === 0;
+  }
+  if (want('weapon')) {
+    await open('forge_make');
+    await bot('the orders', 'press', 'works_forge', 'tab:jobs');
+    await shot('orders');
+    await bot('the guard\'s carbine', 'press', 'works_forge', 'take:fix_carbine');
+    await shot('gauges');
+    const lines = await bot('its pages', 'texts', {service: {tab: 'make'}, jobs: {tab: 'jobs'}});
+    const was = (await bot('sums before', 'sums')).wallet;
+    const id = (await bot('what the gauges say', 'eval', '(() => { const g = R.st.forge.bench.gauge; return {id: F.data.machines.carbine.causes.find((c) => c.a === g.was[0] && c.b === g.was[1])?.id, a: g.a, b: g.b, symptom: g.symptom, next: F.bench.next()}; })()')).id;
+    const off = {coil: ['barrel', 'cell', 'coil'], cell: ['cell'], barrel: ['barrel']}[id];
+    await bot('to its cradle', 'walk', [[67.42, 0, -44.95]], {tol: 0.08});
+    for (const s of off) await bot(`${s} off`, 'hold', 'strip', s, 1.6);
+    await shot('dead-unit');
+    await bot('to the shelf on the screen', 'walk', [[67.5, 0, -41.4]], {tol: 0.12});
+    await shot('new-unit');
+    const free = await bot('its page now', 'texts', {free: {tab: 'make'}});
+    await bot('a new one', 'press', 'works_forge', `s:${id}:${id}_std`);
+    await bot('back to the cradle', 'walk', [[67.42, 0, -44.95]], {tol: 0.08});
+    await bot(`the new ${id}`, 'seat', id);
+    for (const s of off.filter((x) => x !== id)) { await bot(`${s} on the mat`, 'use', 'mat'); await bot(`${s} back`, 'seat', s); }
+    await shot('in-norm');
+    const ok = await bot('the gauges again', 'eval', '({...R.st.forge.bench.gauge, next: F.bench.next()})');
+    await bot('close it', 'use', 'whole');
+    await bot('its lamps', 'advance', 0.8);
+    await bot('to the screen for the pay', 'walk', [[67.5, 0, -41.4]], {tol: 0.12});
+    await shot('hand-in');
+    await bot('hand it in', 'press', 'works_forge', 'hand');
+    const s = await bot('sums', 'sums'), left = await bot('nothing stays', 'eval', '({order: R.st.forge.bench.order, job: R.st.forge.jobs.find((j) => j.id === "fix_carbine").status, items: R.st.forge.items.length})');
+    report.pass.weapon = ok.ok === true && left.order === null && left.job === 'done' && s.wallet > was + 60 && s.wallet < was + 160 && Math.abs(s.sum) < 1e-6 && s.far.length === 0 && !lines.bad.length && !free.bad.length;
   }
   if (want('fit')) {
     await open('forge_fit');

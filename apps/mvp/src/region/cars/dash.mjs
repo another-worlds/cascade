@@ -21,8 +21,10 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, Number.isFinite(v) ? 
 const health = (v) => (v >= 60 ? COL.green : v >= 25 ? COL.amber : COL.red);
 export const PART_RU = {wheel_fl: 'колесо ПЛ', wheel_fr: 'колесо ПП', wheel_rl: 'колесо ЗЛ', wheel_rr: 'колесо ЗП', wheel_ml: 'колесо СЛ', wheel_mr: 'колесо СП', battery: 'батарея', motor: 'мотор', computer: 'компьютер', cooler: 'охладитель'};
 
-/** Metres as the devices say them. */
-export const metres = (m) => (!Number.isFinite(m) ? '—' : m < 995 ? `${Math.round(m / 5) * 5} м` : `${(m / 1000).toFixed(1).replace('.', ',')} км`);
+/** Metres as the devices say them: the number and its unit. */
+const far = (m) => (!Number.isFinite(m) ? ['—', ''] : m < 995 ? [String(Math.round(m / 5) * 5), 'м'] : [m < 99500 ? (m / 1000).toFixed(1).replace('.', ',') : String(Math.round(m / 1000)), 'км']);
+/** Who stands in the gun's glass: {foe} true, false, or not known. A colour, a word. */
+const SIDE = (C, t) => (t.foe === true ? [C.red, 'ВРАГ'] : t.foe === false ? [C.green, 'СВОЙ'] : [C.amber, 'НЕЯСНО']);
 
 function pen(c) {
   const p = {
@@ -33,13 +35,28 @@ function pen(c) {
       s = String(s);
       let w = c.measureText(s).width;
       if (w > max) {
-        // First a little narrower, then cut.
-        if (w * 0.86 <= max) { c.save(); c.translate(x, y); c.scale(max / w, 1); c.fillText(s, 0, 0); c.restore(); return max; }
-        while (s.length > 1 && c.measureText(s + '…').width > max) s = s.slice(0, -1);
-        s = s.trimEnd() + '…'; w = c.measureText(s).width;
+        // First a little narrower, then smaller (words down to 36 px); only
+        // words are cut at last: a number with its tail cut off is a lie.
+        const words = !/\d/.test(s), k = max / w, sx = Math.max(k, 0.86), least = Math.min(1, 36 / size), sy = words ? Math.max(k / sx, least) : k / sx;
+        c.save(); c.translate(x, y); c.scale(sx * sy, sy);
+        const room = max / (sx * sy);
+        if (w > room + 0.5) { while (s.length > 1 && c.measureText(s + '…').width > room) s = s.slice(0, -1); s = s.trimEnd() + '…'; }
+        w = c.measureText(s).width * sx * sy;
+        c.fillText(s, 0, 0); c.restore();
+        return w;
       }
       c.fillText(s, x, y);
       return w;
+    },
+    /** A distance: a large number, a small unit, always whole within `max`. */
+    dist(m, x, y, size, color, max = 1e9, align = 'left') {
+      const [n, u] = far(m), us = Math.max(36, size * 0.56);
+      p.font(us, 600); const uw = u ? c.measureText(u).width + size * 0.16 : 0;
+      p.font(size, 700); const nw = c.measureText(n).width, k = Math.min(1, max / (nw + uw));
+      const x0 = align === 'right' ? x - (nw + uw) * k : x;
+      p.text(n, x0, y, size * k, color, {weight: 700});
+      if (u) p.text(u, x0 + (nw + size * 0.16) * k, y, us * k, color);
+      return (nw + uw) * k;
     },
     box(x, y, w, h, color, r = 6) { c.fillStyle = color; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); },
     frame(x, y, w, h, color, lw = 3, r = 6) { c.strokeStyle = color; c.lineWidth = lw; c.beginPath(); c.roundRect(x, y, w, h, r); c.stroke(); },
@@ -105,7 +122,7 @@ function drive(c, w, h, s, kind, C) {
     c.rotate(a);
     c.fillStyle = COL.cyan; c.beginPath(); c.moveTo(0, -46); c.lineTo(30, 25); c.lineTo(0, 9); c.lineTo(-30, 25); c.closePath(); c.fill();
     c.restore();
-    p.text(metres(d.dist), cx + 74, 106, 82, COL.text, {weight: 700, max: B1 - cx - 82});
+    p.dist(d.dist, cx + 74, 106, 82, COL.text, B1 - cx - 82);
     p.text(d.name ?? '', B0 + 4, 186 - low * 0.4, 44, COL.cyan, {max: B1 - B0 - 12});
     p.text(s.road || 'вне дороги', B0 + 4, 240 - low * 0.8, 40, COL.dim, {max: B1 - B0 - 12, weight: 500});
   } else {
@@ -125,7 +142,7 @@ function drive(c, w, h, s, kind, C) {
   row(140, 'Корпус', hu, health(hu * 100));
   const deg = Number.isFinite(s.temp) ? `${Math.round(s.temp)} °C` : '';
   if (kind === 'truck' || kind === 'tanker') p.text(`${(s.cargo_t ?? 0).toFixed(1).replace('.', ',')} т`, C0, 236 - low * 0.8, 42, COL.text);
-  else if (s.turret?.target) p.text(metres(s.turret.target.dist), C0, 236 - low * 0.8, 42, COL.red, {max: CW - 116});
+  else if (s.turret?.target) p.dist(s.turret.target.dist, C0, 236 - low * 0.8, 44, SIDE(COL, s.turret.target)[0], CW - 116);
   else if (s.turret) {
     const y = 236 - low * 0.8, hot = clamp(s.turret.heat ?? 0), col = hot > 0.85 ? COL.red : hot > 0.6 ? COL.amber : COL.cyan;
     p.box(C0, y - 27, 40, 26, COL.dim, 5); p.box(C0 + 40, y - 20, 62, 12, '#13222a', 3);
@@ -206,17 +223,22 @@ function plan(c, w, h, s, kind, C, yaw) {
 /** The gunner's glass: only lines and digits, the world is seen through it. */
 function sight(c, w, h, s, kind, C, yaw) {
   const p = pen(c), T = s.turret ?? {heat: 0}, X = w / 2, Y = h / 2;
-  const tg = T.target, col = tg ? COL.red : COL.green;
+  // His own are green, an enemy is red, a stranger yellow; the shape of the
+  // bracket and a word say the same for who does not tell the colours apart.
+  const tg = T.target, col = COL.green, [tc, word] = tg ? SIDE(COL, tg) : [];
   c.strokeStyle = col; c.lineWidth = 4; c.lineCap = 'butt';
   const l = (a, b, d, e) => { c.beginPath(); c.moveTo(X + a, Y + b); c.lineTo(X + d, Y + e); c.stroke(); };
   l(-120, 0, -30, 0); l(30, 0, 120, 0); l(0, 30, 0, 100); l(0, -30, 0, -56);
   for (let i = 1; i <= 3; i++) l(-12 + i * 1.5, 30 + i * 22, 12 - i * 1.5, 30 + i * 22);
   c.fillStyle = col; c.beginPath(); c.arc(X, Y, 4, 0, 7); c.fill();
   if (tg) {
-    const q = 74; c.lineWidth = 5;
-    for (const a of [-1, 1]) for (const b of [-1, 1]) { c.beginPath(); c.moveTo(X + a * q, Y + b * (q - 26)); c.lineTo(X + a * q, Y + b * q); c.lineTo(X + a * (q - 26), Y + b * q); c.stroke(); }
-    p.text(metres(tg.dist), X + 96, Y - 26, 52, COL.red, {weight: 700});
-    p.text(tg.name ?? '', X + 96, Y + 60, 42, COL.red, {max: w - X - 110});
+    const q = 74; c.lineWidth = 5; c.strokeStyle = tc;
+    if (tg.foe === false) { for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(X, Y, q + 8, (i + 0.18) * Math.PI / 2, (i + 0.82) * Math.PI / 2); c.stroke(); } }
+    else for (const a of [-1, 1]) for (const b of [-1, 1]) { c.beginPath(); c.moveTo(X + a * q, Y + b * (q - 26)); c.lineTo(X + a * q, Y + b * q); c.lineTo(X + a * (q - 26), Y + b * q); c.stroke(); }
+    const x = X + 104, room = w - 78 - x, name = tg.name ?? '';
+    p.dist(tg.dist, x, Y - 26, 54, tc, room);
+    p.text(word, x, Y + 52, 42, tc, {weight: 800, max: room});
+    if (name && name.toUpperCase() !== word) p.text(name, x, Y + 100, 42, tc, {max: room});
   }
   // The barrel's heat on the right, the course of the turret on top.
   const k = clamp(T.heat ?? 0), hc = k > 0.85 ? COL.red : k > 0.6 ? COL.amber : COL.green;
@@ -224,7 +246,7 @@ function sight(c, w, h, s, kind, C, yaw) {
   p.box(w - 60, h * 0.2 + 6 + (h * 0.6 - 12) * (1 - k), 18, Math.max(2, (h * 0.6 - 12) * k), hc, 3);
   p.text('НАГРЕВ', w - 24, h * 0.2 - 18, 40, hc, {align: 'right', weight: 700});
   p.text('ДАЛЬНОСТЬ', 24, h * 0.2 - 18, 40, col, {weight: 700});
-  p.text(tg ? metres(tg.dist) : '420 м', 24, h * 0.2 + 34, 52, col, {weight: 700});
+  p.dist(tg ? tg.dist : 420, 24, h * 0.2 + 36, 54, tc ?? col);
   // The hull under the gun: the barrel always looks up, the hull turns.
   c.save(); c.translate(82, h - 84); c.strokeStyle = col; c.lineWidth = 4;
   c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -52); c.stroke();
@@ -283,5 +305,5 @@ export function dashKey(s) {
   const near = s.dest ? (s.dest.dist < 995 ? Math.round(s.dest.dist / 5) : 1000 + Math.round(s.dest.dist / 100)) : -1;
   return [q(s.speed, 3.6), q(s.limit, 3.6), q(s.energy, 1), q(s.hull, 1), Object.values(s.parts ?? {}).map((v) => Math.round(v / 5)).join(), !!s.reverse, !!s.handbrake, !!s.lights, !!s.engine,
     q(s.pitch, 57.3), q(s.roll, 57.3), s.dest ? 0 : q(s.heading, 0.5), s.road, s.dest?.name, near, s.dest ? Math.round(s.dest.turn / 4) : 0, (s.cargo ?? []).join(), q(s.cargo_t, 10), q(s.temp, 0.5),
-    s.turret ? q(s.turret.heat, 25) + (s.turret.target ? `${s.turret.target.name}${Math.round(s.turret.target.dist / 5)}` : '') : '', (s.warn ?? []).join('|'), warn, sick(s) ? Math.floor((s.t ?? 0) * 7) : ''].join(';');
+    s.turret ? q(s.turret.heat, 25) + (s.turret.target ? `${s.turret.target.name}${s.turret.target.foe}${Math.round(s.turret.target.dist / 5)}` : '') : '', (s.warn ?? []).join('|'), warn, sick(s) ? Math.floor((s.t ?? 0) * 7) : ''].join(';');
 }
