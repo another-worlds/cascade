@@ -1131,7 +1131,7 @@ function buildCityExtras(place, group, batch, detailBatch, colliders, detail) {
   containerStacks(place, batch);
   // The contract board's big face: a wide screen over the kiosk.
   const board = (place.solids ?? []).find((s) => s.id === 'city_board');
-  if (board) {
+  if (board && !board.hidden) { // hidden: the kit of the place draws a board of its own (models/make_terminal.py)
     const tex = canvasTexture(1024, 400, (g, w, h) => {
       g.fillStyle = '#0c1820'; g.fillRect(0, 0, w, h);
       g.fillStyle = '#e8752a'; g.fillRect(0, 0, w, 10);

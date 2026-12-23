@@ -1,0 +1,21 @@
+{
+  "comment": "What stands in «Терминал 1» (city stage 4, ADR 0090), in the frame of hub.json: y 0 = the port's level, -z = north. The open air is cut in hub.json (terminal); here are the legs of the six big frames and the pillar between the two portals of «Досмотр» with the guard before it, that stop the body. The seats, the counter and the vending machine are things of hub.json. gen-places.mjs makes the colliders from this file, make_terminal.py the model: one source for both.",
+  "frames": [-38.9, -46.9, -54.9, -62.9, -70.9, -79.66],
+  "portals": {"a": [-19.1, -14.9], "b": [-13.9, -11.7], "top": 4.4},
+  "board": [-62, 0, -12.2, -57.5, 3.9, -11],
+  "decks": [],
+  "flights": [],
+  "rails": [],
+  "solid": [
+    [-39.26, 0, -21, -38.54, 5.4, -20.36], [-39.26, 0, -11.64, -38.54, 5.4, -11],
+    [-47.26, 0, -21, -46.54, 5.4, -20.36], [-47.26, 0, -11.64, -46.54, 5.4, -11],
+    [-55.26, 0, -21, -54.54, 5.4, -20.36], [-55.26, 0, -11.64, -54.54, 5.4, -11],
+    [-63.26, 0, -21, -62.54, 5.4, -20.36], [-63.26, 0, -11.64, -62.54, 5.4, -11],
+    [-71.26, 0, -21, -70.54, 5.4, -20.36], [-71.26, 0, -11.64, -70.54, 5.4, -11],
+    [-80.02, 0, -21, -79.3, 5.4, -20.36], [-80.02, 0, -11.64, -79.3, 5.4, -11],
+    [-83.2, 0, -14.9, -79.6, 5.4, -13.9], [-79.6, 0, -14.82, -78.72, 1.9, -13.98]
+  ],
+  "posts": [],
+  "kiosks": [],
+  "bollards": []
+}

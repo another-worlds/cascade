@@ -98,6 +98,14 @@ const POINTS = [
   // «Развилка»: the fan overhead, the transformers behind the mesh.
   {voice: 'fans', at: [-29.1, 27.6, -20.0], ref: 5, far: 30, gain: 0.12, room: 'works'},
   {voice: 'transformers', at: [-25.2, 21.2, -18.7], ref: 2, far: 16, gain: 0.07, room: 'works'},
+  // «Терминал 1»: the engine behind the glass, the voices at the desk, the claw under the ridge.
+  {voice: 'fans', at: [-57.0, 21.0, -28.0], ref: 9, far: 50, gain: 0.12, room: 'hall'},
+  {voice: 'murmur', at: [-43.0, 21.4, -12.5], ref: 4, far: 24, gain: 0.06, room: 'hall'},
+  {voice: 'murmur', at: [-66.0, 21.4, -19.0], ref: 4, far: 22, gain: 0.04, room: 'hall'},
+  {voice: 'winch', at: [-63.0, 28.0, -16.0], ref: 5, far: 26, gain: 0.05, room: 'hall'},
+  // «Досмотр»: the scanner hums, the air runs in the black ducts.
+  {voice: 'transformers', at: [-84.9, 22.4, -16.9], ref: 2, far: 15, gain: 0.08, room: 'passage'},
+  {voice: 'pumps', at: [-85.0, 20.9, -11.8], ref: 2, far: 14, gain: 0.05, room: 'passage'},
 ];
 /** What is heard now and then: a one-shot, where, the seconds between two of them. */
 const NOW_AND_THEN = [
@@ -106,6 +114,9 @@ const NOW_AND_THEN = [
   {shot: 'clunk', at: [9.3, 19.0, -34.0], ref: 6, far: 40, gain: 0.20, every: [9, 21], room: 'works'},
   // The dispatcher over the stair.
   {shot: 'pa', at: [52.2, 27.4, -40.3], ref: 6, far: 34, gain: 0.20, every: [42, 70], then: ['announce', 2.0, 0.15]},
+  // The dispatcher over the portals of «Терминал 1».
+  {shot: 'pa', at: [-78.6, 27.6, -16.0], ref: 9, far: 60, gain: 0.22, every: [46, 78], then: ['announce', 2.0, 0.17], room: 'hall'},
+  {shot: 'clunk', at: [-67.0, 21.4, -9.0], ref: 4, far: 26, gain: 0.14, every: [8, 19], room: 'hall'},
 ];
 
 /**

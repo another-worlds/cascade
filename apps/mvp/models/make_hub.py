@@ -85,42 +85,6 @@ def to_train(k):
     k.portal('z', -70.5, d[0], d[3], d[4], .5, strip='amber')
 
 
-def wash(k, w, mat):
-    n = max(1, round((w.t1 - w.t0) / 4))
-    for i in range(n):
-        a, c = w.t0 + (w.t1 - w.t0) * i / n + .5, w.t0 + (w.t1 - w.t0) * (i + 1) / n - .5
-        w.box(a, c, 4.92, 4.95, .02, .12, mat, 0)
-
-
-def terminal(k):
-    q = R['terminal']
-    b = q['box']
-    wx0, wy0, _, wx1, wy1, _ = PLAN['sight']['window']
-    b, holes, w = k.lined('terminal', 'x', {'+z': ('glass', 'panel', 'light', 'door', 'cabinet', 'panel', 'panel', 'glass', 'panel', 'vent', 'shutter'), '-x': ('panel',), '+x': ('panel',)}, ('cold', 'warm'), near=('gate', 'cross'), step=4.0, every=2, side=1.0, skip=('-z',), power=1.0)
-    # The long window over the engine hall: sill, posts on the ribs' step, a head with a line of light.
-    v = Side(k, b, '-z')
-    v.box(b[0], b[3], 0, wy0 - .12, .04, .9, 'wall', .04)
-    v.box(b[0], b[3], wy0 - .12, wy0, -.12, 1.0, 'dark', .03)
-    v.box(b[0], b[3], .2, .3, .0, .06, 'steel', 0)
-    v.box(b[0], b[3], wy1, 5.8, .04, 1.0, 'dark', .04)
-    v.box(b[0] + .4, b[3] - .4, wy1 + .1, wy1 + .16, .0, .05, 'amber', 0)
-    v.box(b[0], wx0, wy0, wy1, .04, 1.0, 'wall', 0)
-    v.box(wx1, b[3], wy0, wy1, .04, 1.0, 'wall', 0)
-    n = 10
-    for i in range(n + 1):
-        x = wx0 + (wx1 - wx0) * i / n
-        v.box(x - .14, x + .14, 0, 5.8, -.03, 1.0, 'dark', .04)
-        v.box(x - .05, x + .05, .4, 4.6, -.05, .0, 'steel', .01)
-        if i < n:
-            v.box(x + 1.94, x + 2.06, wy0, wy1, .4, .5, 'dark', .01)
-    v.tube((wx0, 1.06, -.16), (wx1, 1.06, -.16), .03, 'brass', n=10)
-    # The engine hall's fire comes in over the sill.
-    k.area((-57, 2.6, -21.6), (0, -.25, 1), 38, 3.2, 0xff8a3c, 150)
-    k.sign(w['+z'], -51, 3.9, -.02, 6.6, .72, 'ТЕРМИНАЛ 1', 'place', 'Космопорт Каскад')
-    k.sign(w['+z'], -42.7, 2.9, -.06, 3.2, .5, 'РЕГИСТРАЦИЯ', 'house')
-    k.portal('x', -80, -19.5, -13.5, 3.6, .6, strip='cold')
-
-
 def engine(k):
     """What the window looks at: the port's own engine, 39 m from its floor to its crane."""
     x0, y0, z0, x1, y1, z1 = PLAN['sight']['engine']
@@ -148,6 +112,9 @@ def engine(k):
                 c0 = r.random()
                 if c0 < .5:
                     v.box(a, c, y + .1, y + h - .1, .45, .9, r.choice(['wall', 'wall', 'pale', 'teal', 'dark']), .08)
+                    for j in range(5):  # ribs: from the terminal one looks straight at it
+                        v.box(a + (c - a) * (j + .5) / 5 - .09, a + (c - a) * (j + .5) / 5 + .09, y + .35, y + h - .35, .28, .5, 'dark', .03)
+                    v.box(a, c, y + h * .38 - .14, y + h * .38 + .14, .22, .5, 'orange', .03)
                 elif c0 < .75:
                     for j in range(4):
                         rr = r.choice([.18, .3, .4])
@@ -219,19 +186,6 @@ def engine(k):
             k.obox((cx + x, cy + math.cos(t) * rad * .97, cz + math.sin(t) * rad * .97), (1.9, .3, rad * .3), 'brass' if i % 6 else 'amber', rx=t, cut=.04)
         k.rooms[g]['moving'] = True
         k.moving.append({'room': g, 'kind': 'spin', 'at': [round(cx + x, 3), cy, cz], 'axis': [1, 0, 0], 'speed': .55 if x else -.4})
-
-
-def way_out(k):
-    b, _, w = k.lined('gate', 'x', {'-z': ('panel', 'glass', 'panel'), '+z': ('cabinet', 'glass', 'panel')}, 'cold', near=('terminal', 'gangway'), step=4.0, power=1.2, every=2)
-    k.area((-86.2, 2.4, -16.5), (0, -1, 0), .3, 5, 0xff3a22, 10)
-    k.sign(w['-z'], -81.7, 2.55, .02, 1.6, .5, 'ДОСМОТР', 'warn')
-    k.portal('x', -92, -19, -14, 3.4, .6, strip='amber')
-    s = Side(k, [-86.2, 0, -19.5, -86.2, 3.6, -13.5], '-x')
-    k.box((-86.5, 2.75, -19.5), (-86.3, 3.5, -13.5), 'dark', .02)
-    s = Side(k, [-86.3, 0, -19.5, -86.3, 3.6, -13.5], '-x')
-    k.sign(s, -16.5, 3.12, -.01, 3.8, .56, 'ПЛОЩАДКА 1', 'place', 'Выход к судам')
-    k.lined('gangway', 'x', ['panel', 'pipes'], ('red', 'warm', 'warm'), near=('gate',), step=2.7, power=.8, every=2, side=.6, skip=('-x',))
-    k.portal('x', -99.7, -19, -14, 3.4, .7, strip='warm')
 
 
 def service(k):
@@ -364,9 +318,7 @@ def main():
     k = Dress('hub', 7, PLAN['rooms'], paint=PAINT, glow=GLOW, pools=True)
     house(k)
     to_train(k)
-    terminal(k)
     engine(k)
-    way_out(k)
     service(k)
     berth(k)
     # The things of the plan go to the room they stand in.
@@ -374,12 +326,12 @@ def main():
         c = [(t['box'][i] + t['box'][i + 3]) / 2 for i in range(3)]
         home = next((i for i, q in enumerate(k.rooms) if q['name'] in R and all(R[q['name']]['box'][a] - .5 <= c[a] <= R[q['name']]['box'][a + 3] + .5 for a in (0, 2))), None)
         if home is None:
-            continue  # it stands in a place with a kit of its own (make_court.py, make_lane.py, make_well.py, make_market.py, make_cross.py)
+            continue  # it stands in a place with a kit of its own (make_court.py and the others that src/city/kits.mjs names)
         k.group, k.dens = home, 20
         k.thing(t)
-    # The walk from «Двор 7» to «Развилка» has kits of its own: here only their light, at the mouths that open into them.
+    # The walk from «Двор 7» to the ship has kits of its own: here only their light, at the mouths that open into them.
     k.area((47.2, 1.5, -48.0), (0, -.2, -1), 2.7, 2.4, 0x9ccdf5, 9)
-    k.area((-33.5, 2.7, -16.0), (-1, -.12, 0), 4.6, 8.4, 0x9fd8cc, 34)
+    k.area((-99.9, 1.7, -16.5), (-1, -.1, 0), 4.6, 2.8, 0xffc890, 12)
     k.area((-31.25, 1.7, -10.4), (0, -.12, 1), 3.2, 2.8, 0x9fd8cc, 12)
     # The light of the spots where people stand and walk.
     stuff = PLAN['things'] + PLAN['berth_things']

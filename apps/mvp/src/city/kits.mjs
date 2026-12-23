@@ -17,6 +17,12 @@ import marketHead from '../../models/market_parts.json';
 import crossParts from '../../models/cross_parts.bin';
 import crossLight from '../../models/cross_light.webp';
 import crossHead from '../../models/cross_parts.json';
+import terminalParts from '../../models/terminal_parts.bin';
+import terminalLight from '../../models/terminal_light.webp';
+import terminalHead from '../../models/terminal_parts.json';
+import customsParts from '../../models/customs_parts.bin';
+import customsLight from '../../models/customs_light.webp';
+import customsHead from '../../models/customs_parts.json';
 
 export const CITY_FILES = {
   court: [courtParts, courtLight, courtHead],
@@ -24,6 +30,8 @@ export const CITY_FILES = {
   well: [wellParts, wellLight, wellHead],
   market: [marketParts, marketLight, marketHead],
   cross: [crossParts, crossLight, crossHead],
+  terminal: [terminalParts, terminalLight, terminalHead],
+  customs: [customsParts, customsLight, customsHead],
 };
 
 /** How the air and the picture look in these places (game/looks.mjs says what the numbers are). */
@@ -35,6 +43,10 @@ export const CITY_ROOMS = {
   market: {dust: 0.008, air: [0.118, 0.108, 0.086], lampAir: 0.026, bloom: 0.12, shade: [1.0, 0.99, 0.98], contrast: 1.12, vignette: 0.28, exposure: 1.05},
   // «Развилка»: green daylight under the fan.
   cross: {dust: 0.012, air: [0.062, 0.112, 0.104], lampAir: 0.028, bloom: 0.12, shade: [0.98, 1.0, 1.0], contrast: 1.12, vignette: 0.28, exposure: 1.05},
+  // «Терминал 1»: the engine's fire in the air on one side, cold light at the end.
+  terminal: {dust: 0.010, air: [0.135, 0.084, 0.056], lampAir: 0.030, bloom: 0.13, shade: [1.0, 0.985, 0.98], contrast: 1.12, vignette: 0.30, exposure: 1.05},
+  // «Досмотр» and the sleeve to the ship: a cold haze.
+  customs: {dust: 0.011, air: [0.046, 0.080, 0.090], lampAir: 0.030, bloom: 0.14, shade: [0.98, 1.0, 1.01], contrast: 1.12, vignette: 0.30, exposure: 1.05},
   // «Колодец»: the day's grey haze from the hatch, warmer near the works below.
   well: {dust: 0.013, air: [0.105, 0.115, 0.115], lampAir: 0.028, bloom: 0.11, shade: [0.99, 0.99, 1.01], contrast: 1.12, vignette: 0.28, exposure: 1.05},
 };

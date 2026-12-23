@@ -11,11 +11,13 @@
 //   c-shop    a shop's coloured plate: {text?, sub?, tag: 'yellow|gear'}: the ground and the picture; no text: the picture alone
 //   c-led     a board of orange points: {text, sub: lines with «|» between them}
 //   c-lines   the big yellow lightbox of a crossing: {text, sub, arrow, note}
+//   c-dep     the board of departures: {text, sub: rows «time~where~pad~state» with «|» between them}
+//   c-jobs    the head of the contract board: {text, sub: rows «what~where» with «|» between them}
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 const BLACK = '#0d0c0a', YELLOW = '#dd9a22', WHITE = '#e9e2d3', DIM = '#b39f78', RED = '#ff6a35';
 
 /** The styles as lorville.mjs knows them: background, letters, the smaller line, a frame. */
-export const CITY_SIGNS = Object.fromEntries(['c-name', 'c-board', 'c-food', 'c-menu', 'c-poster', 'c-shop', 'c-led', 'c-lines'].map((k) => [k, [BLACK, WHITE, DIM, null]]));
+export const CITY_SIGNS = Object.fromEntries(['c-name', 'c-board', 'c-food', 'c-menu', 'c-poster', 'c-shop', 'c-led', 'c-lines', 'c-dep', 'c-jobs'].map((k) => [k, [BLACK, WHITE, DIM, null]]));
 /** Pixels in a metre: these are read from nearer than the rest. */
 export const CITY_PX = 300;
 
@@ -249,6 +251,41 @@ const PAINT = {
     words(g, s.text, way === '<' ? foot * 1.15 : foot * 0.3, top + foot * 0.54, foot * 0.62, w * 0.5, WHITE, {space: 0.03});
     if (s.note) words(g, s.note, way === '<' ? w - foot * 1.5 : w - foot * 1.3, top + foot * 0.54, foot * 0.46, w * 0.22, YELLOW, {weight: 700, align: 'right'});
     hatch(g, way === '<' ? w - foot * 1.2 : 0, top + foot * 0.18, foot * 0.95, foot * 0.66, YELLOW, foot * 0.44);
+  },
+  'c-dep'(g, w, h, s) {
+    // A yellow head with the word and the hall, then the rows: the hour, the place, the pad in a frame, the state in its colour.
+    g.fillStyle = BLACK; g.fillRect(0, 0, w, h);
+    const head = h * 0.23, m = h * 0.07, rows = String(s.sub ?? '').split('|'), z = (h - head - m * 0.6) / (rows.length + 0.55);
+    g.fillStyle = YELLOW; g.fillRect(0, 0, w, head);
+    g.fillStyle = BLACK; cut(g, m * 0.6, head * 0.14, head * 0.86, head * 0.72, head * 0.16, [1, 0, 1, 0]); g.fill();
+    g.save(); g.translate(m * 0.6 + head * 0.43, head * 0.5); g.rotate(Math.PI / 4); MARK.ship(g, head * 0.56, YELLOW, BLACK); g.restore();
+    words(g, s.text, m * 0.6 + head * 1.12, head * 0.54, head * 0.66, w * 0.5, BLACK, {weight: 900, space: 0.05});
+    words(g, 'ТЕРМИНАЛ 1', w - m, head * 0.54, head * 0.44, w * 0.3, BLACK, {weight: 800, align: 'right', space: 0.05});
+    const X = [m, w * 0.20, w * 0.56, w * 0.67];
+    ['ВРЕМЯ', 'КУДА', 'ПЛ.', 'СОСТОЯНИЕ'].forEach((t, i) => words(g, t, X[i], head + z * 0.32, z * 0.24, w * 0.24, DIM, {weight: 700, space: 0.08}));
+    rows.forEach((t, i) => {
+      const [hour, place, pad, state] = t.split('~'), y = head + z * (i + 1.02), c = i === 0 ? '#ffb347' : i === 1 ? '#9fe3e0' : WHITE;
+      if (i % 2 === 0) { g.fillStyle = 'rgba(221,154,34,0.10)'; g.fillRect(m * 0.5, y - z * 0.45, w - m, z * 0.9); }
+      words(g, hour, X[0], y, z * 0.60, w * 0.17, YELLOW, {weight: 800});
+      words(g, place, X[1], y, z * 0.60, w * 0.34, WHITE, {weight: 800, space: 0.02});
+      g.strokeStyle = YELLOW; g.lineWidth = z * 0.045; cut(g, X[2], y - z * 0.33, z * 0.66, z * 0.66, z * 0.14, [1, 0, 1, 0]); g.stroke();
+      words(g, pad, X[2] + z * 0.33, y + z * 0.02, z * 0.46, z * 0.6, YELLOW, {weight: 900, align: 'center'});
+      words(g, state, X[3], y, z * 0.46, w * 0.31, c, {weight: 700, space: 0.03});
+    });
+  },
+  'c-jobs'(g, w, h, s) {
+    g.fillStyle = BLACK; g.fillRect(0, 0, w, h);
+    const head = h * 0.36, m = h * 0.09, rows = String(s.sub ?? '').split('|'), z = (h - head - m * 0.5) / rows.length;
+    g.fillStyle = YELLOW; cut(g, 0, 0, w, head, head * 0.34, [0, 0, 1, 0]); g.fill();
+    words(g, s.text, m, head * 0.54, head * 0.58, w * 0.76, BLACK, {weight: 900, space: 0.03});
+    hatch(g, w * 0.82, head * 0.24, w * 0.12, head * 0.52, BLACK, head * 0.34);
+    rows.forEach((t, i) => {
+      const [a, b] = t.split('~'), y = head + z * (i + 0.56);
+      g.fillStyle = YELLOW; g.fillRect(m, y - z * 0.24, z * 0.12, z * 0.48);
+      words(g, a, m + z * 0.34, y, z * 0.50, w * 0.56, WHITE, {weight: 800, space: 0.02});
+      if (b) words(g, b, w - m, y, z * 0.40, w * 0.32, YELLOW, {weight: 700, align: 'right', space: 0.02});
+      if (i) { g.fillStyle = '#4a3c1f'; g.fillRect(m, y - z * 0.54, w - 2 * m, Math.max(1, h * 0.006)); }
+    });
   },
   'c-poster'(g, w, h, s) {
     const name = s.tag in PICTURE ? s.tag : 'crane', [a, b] = GROUND[name];
