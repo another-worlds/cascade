@@ -879,7 +879,7 @@ function waysignTarget(group, d, w, h) {
   const W = 1024, H = 128;
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
-  const g = cv.getContext('2d');
+  const g = cv.getContext('2d', {willReadFrequently: true}); // drawn by the processor (work/terminals.mjs)
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
