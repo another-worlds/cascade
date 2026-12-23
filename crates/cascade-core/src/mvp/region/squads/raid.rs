@@ -15,6 +15,9 @@ use super::convoy::WHEEL;
 use super::{Phase, SiteDef, SquadOrder, d2, round1};
 use serde_json::{Value, json};
 
+/// Whoever stands beside a raid for this long, s, is a foe too.
+const STOOD_S: f64 = 8.0;
+
 /// A raid, from the first dust on the horizon to the empty road.
 #[derive(Clone, Debug, Default)]
 pub struct Raid {
@@ -55,6 +58,11 @@ pub struct Raid {
     pub robbed: i64,
     /// What the player was paid for it.
     pub pay: i64,
+    /// The raiders have waved a passer-by on; how long he has stood beside
+    /// them since, s, and when that was looked at last.
+    pub waved: bool,
+    pub stood: f64,
+    pub seen_t: f64,
 }
 
 /// «1 ящик», «3 ящика», «6 ящиков».
@@ -558,20 +566,58 @@ impl World {
             .any(|k| self.region.squads.groups[k].state == "flee")
     }
 
-    /// The raiders let a passer-by pass, but not one who comes to them.
-    fn raid_mood(&mut self, r: &Raid) {
+    /// The raiders let a passer-by pass, but not one who comes to them: on
+    /// foot, with a gun on the roof, with freight, or who stands and looks.
+    fn raid_mood(&mut self, r: &mut Raid) {
+        let dt = (self.t - r.seen_t).clamp(0.0, 0.5);
+        r.seen_t = self.t;
         let Some(e) = self.squad_player().filter(|_| !r.ally) else {
             return;
         };
-        for id in &r.foes {
-            let Some(k) = self.region.squads.group(id) else {
-                continue;
-            };
-            let g = &self.region.squads.groups[k];
-            if !g.hostile && g.men.iter().any(|m| m.fights() && dist(m.pos, e) < 105.0) {
-                self.region.squads.groups[k].hostile = true;
+        let near: Vec<usize> = r
+            .foes
+            .iter()
+            .filter_map(|id| self.region.squads.group(id))
+            .filter(|k| {
+                let g = &self.region.squads.groups[*k];
+                g.men.iter().any(|m| m.fights() && dist(m.pos, e) < 105.0)
+            })
+            .collect();
+        if near.is_empty() {
+            return;
+        }
+        if let Some(v) = self.squad_passer() {
+            if !r.waved {
+                r.waved = true;
+                self.message_now(
+                    "«Ржавые»",
+                    "Пустой? Проезжай, это не твоё. Встанешь — пожалеешь.",
+                    "",
+                );
+            }
+            if v < 3.0 {
+                r.stood += dt;
+            }
+            if r.stood < STOOD_S {
+                return;
             }
         }
+        for k in near {
+            self.region.squads.groups[k].hostile = true;
+        }
+    }
+
+    /// The speed of the player's vehicle, m/s, when it is nobody's prey: no
+    /// gun and no crates on it.
+    pub(super) fn squad_passer(&self) -> Option<f64> {
+        let (i, _) = self
+            .region
+            .fleet
+            .player
+            .filter(|_| self.region.person.mode == 2)?;
+        let c = &self.region.fleet.cars[i];
+        (self.fleet_def(i)?.turret.is_none() && c.load.iter().all(Option::is_none))
+            .then_some(c.v.abs())
     }
 
     /// The living soldiers beside the truck.

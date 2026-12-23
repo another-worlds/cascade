@@ -393,11 +393,13 @@ impl World {
     fn squad_lie(&mut self, g: &mut Squad) {
         let t = self.t;
         let hit = t - g.alarm_t < 0.6;
-        let near = self.squad_player().is_some_and(|e| {
-            g.men
-                .iter()
-                .any(|m| m.fights() && dist(m.pos, e) < if m.seat.is_some() { 38.0 } else { 26.0 })
-        });
+        // Who drives by with nothing to take is let pass.
+        let near = self.squad_passer().is_none_or(|v| v < 3.0)
+            && self.squad_player().is_some_and(|e| {
+                g.men.iter().any(|m| {
+                    m.fights() && dist(m.pos, e) < if m.seat.is_some() { 38.0 } else { 26.0 }
+                })
+            });
         if !hit && !near {
             for m in g.men.iter_mut().filter(|m| m.seat.is_none() && m.fights()) {
                 m.pose = Pose::Crouch;

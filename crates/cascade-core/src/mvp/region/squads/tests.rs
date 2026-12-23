@@ -701,6 +701,81 @@ fn a_stray_bullet_makes_nobody_a_raider() {
     }
 }
 
+/// A rover without freight on the road of a raid, 260 m before the truck;
+/// `to` is how far it goes past it, metres. How the raid took it.
+fn drive_by(to: f64) -> (World, i64, bool) {
+    let mut w = World::new(SEED);
+    let (truck, r) = raid_near(&mut w);
+    let car = w.fleet_index("v_rover1").unwrap();
+    // No oncoming traffic: it goes round the truck by the other lane.
+    for i in 0..w.region.fleet.cars.len() {
+        if i != truck && w.region.fleet.cars[i].id.starts_with("tr") {
+            w.fleet_hide(i);
+        }
+    }
+    let mut way = Vec::new();
+    for k in 0..700 {
+        if let Some(p) = w.squad_on_road(&r.site.road, 4.0 * f64::from(k), -1.6) {
+            way.push([p[0], p[1]]);
+        }
+    }
+    let way = super::super::roads::smooth_line(&way, 3.0);
+    let near = |w: &World, i: usize| {
+        let at = w.fleet_at(i).0;
+        (0..way.len())
+            .min_by(|a, b| d2(way[*a], at).total_cmp(&d2(way[*b], at)))
+            .unwrap()
+    };
+    let mid = near(&w, truck);
+    let step = d2(way[mid], way[mid + 1]);
+    let from = mid - (260.0 / step) as usize;
+    w.fleet_place(
+        car,
+        way[from][0],
+        way[from][1],
+        yaw_to(way[from], way[from + 2]),
+    );
+    let e = w.region.fleet.cars[car].to_system([0.0, 1.4, 0.0]);
+    w.set_person(&[e[0], e[1], e[2], 0.0, 0.0, 0.0, 0.0]);
+    let e = act(
+        &mut w,
+        "vehicle_enter",
+        json!({"car": "v_rover1", "seat": 0, "force": true}),
+    );
+    assert_eq!(e["ok"], true, "{e}");
+    let end = mid as f64 + to / step;
+    for _ in 0..2400 {
+        let k = near(&w, car) as f64;
+        let e = w.region.fleet.cars[car].to_system([0.0, 1.4, 0.0]);
+        w.set_person(&[e[0], e[1], e[2], 2.0, 0.0, 0.0, 0.0]);
+        steer(&mut w, car, &way, if k < end { 15.0 } else { 0.0 });
+        tick(&mut w, 1.0 / 30.0);
+        if to > 200.0 && k >= end {
+            break;
+        }
+    }
+    let hostile = r.foes.iter().any(|id| {
+        w.region
+            .squads
+            .group(id)
+            .is_some_and(|k| w.region.squads.groups[k].hostile)
+    });
+    let hull = w.region.fleet.cars[car].hull;
+    (w, hull, hostile)
+}
+
+#[test]
+fn an_empty_rover_drives_past_a_raid_but_does_not_stand_beside_it() {
+    let (w, hull, hostile) = drive_by(260.0);
+    println!("past it: hull {hull}, {}", last_word(&w, "«Ржавые»"));
+    assert!(!hostile, "it only drove by");
+    assert!(hull >= 80, "a stray bullet at most: hull {hull}");
+    assert!(last_word(&w, "«Ржавые»").contains("Проезжай"));
+    let (_, hull, hostile) = drive_by(0.0);
+    println!("beside it: hull {hull}");
+    assert!(hostile, "who stands and looks is a foe");
+}
+
 #[test]
 fn a_truck_that_somebody_hides_behind_does_not_burn() {
     let mut w = World::new(SEED);
