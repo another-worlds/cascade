@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import {solid, lit, low} from './kit.mjs';
 import {wholeOf} from './parts.mjs';
+import {effectOf} from './screen.mjs';
 
 export function createFit(R) {
   const {g} = R, data = R.data.forge, HATCH = [4.6, 0, 1.0];
@@ -64,7 +65,7 @@ export function createFit(R) {
     prompt() {
       if (!look) return null;
       const k = R.holdK(key()), n = low(look.thing.name);
-      return [look.what === 'fit' ? `Держите E — поставить: ${n}` : `Держите E — снять: ${n}`, k ? R.squares(k) : look.what === 'fit' ? look.name : ''];
+      return [look.what === 'fit' ? `Держите E — поставить: ${n}` : `Держите E — снять: ${n}`, k ? R.squares(k) : look.what === 'fit' ? `${look.name}: ${effectOf(data, look.thing.module?.module, look.thing.module?.q, 1)}` : ''];
     },
     get look() { return look; },
     /** Where the next module of a vehicle goes: {center, normal} in its frame. */

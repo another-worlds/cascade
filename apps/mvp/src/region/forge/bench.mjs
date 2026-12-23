@@ -21,7 +21,7 @@ const MAT = {x0: 67.95, x1: 68.86, z0: -45.95, z1: -43.37, px: 760};
 const HOPPER = [68.06, 1.14, -46.17], BUTTON = [68.1, 1.32, -46.17], OUTLET = [68.55, 1.08, -45.86], CHUTE = [68.62, 1.1, -43.12], CHAMBER = [68.55, 1.13, -46.72];
 const BINS = {metal: [68.62, 1.98, -46.86], alloy: [68.62, 1.98, -46.54], crystal: [68.62, 1.98, -46.22]};
 const SHOULDER = [68.82, 2.04], LINK = 0.66, PARK = [68.7, 1.8, -43.3], ARM_BTN = [68.9, 1.36, -43.62];
-const SCREEN = [68.93, 1.71, -44.86];
+const SCREEN = [68.93, 1.665, -44.86];
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ease = (k) => k * k * (3 - 2 * k);
 const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const wrap = (d) => ((d + 180) % 360 + 360) % 360 - 180;
@@ -68,6 +68,9 @@ export function createBench(R) {
   button.position.set(68.115, BUTTON[1], BUTTON[2]);
   const buttonGlow = mesh(once('fb:bglow', () => { const k = new Kit(); k.x([[0.038, 0], [0.046, 0], [0.046, 0.004], [0.038, 0.004]], P.on, -0.004); return k.merge(); }));
   buttonGlow.position.copy(button.position);
+  const frameOf = (key, h, w, x) => { const m = mesh(once(key, () => { const k = new Kit(), t = 0.007; for (const y of [-h / 2, h / 2]) k.box([x - 0.004, y - t, -w / 2 - t], [x, y + t, w / 2 + t], P.cyan, 0.001); for (const z of [-w / 2, w / 2]) k.box([x - 0.004, -h / 2, z - t], [x, h / 2, z + t], P.cyan, 0.001); return k.merge(); })); m.visible = false; return m; };
+  const hopGlow = frameOf('fb:hopglow', 0.16, 0.32, 0); hopGlow.position.set(67.994, 1.14, HOPPER[2]);
+  const binGlow = frameOf('fb:binglow', 0.2, 0.31, 0); binGlow.position.set(68.54, 2.04, BINS.metal[2]);
   const armBtn = mesh(once('fb:arm', () => { const k = new Kit(); k.x([[0, 0], [0.03, 0], [0.033, 0.003], [0.033, 0.014], [0.03, 0.017], [0, 0.017]], P.orange, -0.017); return k.merge(); }));
   armBtn.position.set(...ARM_BTN);
   const head = mesh(once('fb:head', headGeo));
@@ -518,24 +521,46 @@ export function createBench(R) {
 
   // ------------------------------------------------------------ the screens
   const T = (c, s, x, y, px, col, w = 700, max = 1e9) => { c.font = `${w} ${px}px ${FONT}`; while (c.measureText(s).width > max && px > 20) { px -= 2; c.font = `${w} ${px}px ${FONT}`; } c.fillStyle = col; c.textBaseline = 'alphabetic'; c.fillText(s, x, y); return c.measureText(s).width; };
-  function steps(o) {
-    if (!o) return ['Верстак свободен', 'Выберите на экране справа,', 'что собрать'];
-    if (o.phase === 'load') { const n = lacking(o); if (!n) return [o.name, 'Материал загружен.', 'Нажмите зелёный пуск']; const s = data.stock[n.good]; return [o.name, `Вложите: ${low(s.name)}`, `${Math.round(n.have / s.g) + 1} из ${Math.round(n.g / s.g)}, приёмник слева`]; }
-    if (o.phase === 'ready') return [o.name, 'Готово. Возьмите', `качество ${st().bench.result?.module?.q ?? avgQ(st().bench.result)}`];
-    if (o.arm != null) return [o.name, 'Рука собирает,', 'обычное качество'];
-    const hold = held && o.parts.find((p) => p.slot === held.slot);
-    if (hold) return [o.name, `${data.parts[hold.id].name.split(',')[0]} — в гнездо`, held.turn > data.snap.deg ? `повернуть ещё ${Math.round(held.turn)}°` : 'поворот верный'];
+  const ACC = {body: 'корпус', barrel: 'ствол', muzzle: 'насадку', coil: 'катушку', cell: 'ячейку', sight: 'прицел', case: 'корпус', core: 'сердечник', board: 'плату', cover: 'крышку'};
+  const WHAT = {alloy: 'слиток сплава', metal: 'слиток стали', crystal: 'кристалл'};
+  /**
+   * The next move in at most eight words, a short line about it, and where it
+   * is: the wall over the vice, the bench's screen and the bots say the same.
+   */
+  function next() {
+    const o = order();
+    if (!o) {
+      const own = mine('alloy').filter((t) => t.module?.by === 'player').length;
+      return {say: 'Выберите на экране справа, что собрать', sub: own ? `своих слитков с вами: ${own}` : 'оружие или модуль', at: 'screen'};
+    }
+    if (o.phase === 'load') {
+      const n = lacking(o);
+      if (!n) return {say: 'Нажмите зелёную кнопку: станок начнёт', sub: 'материал загружен', at: 'start'};
+      const m = data.stock[n.good], of = Math.round(n.g / m.g), i = Math.min(of, Math.round(n.have / m.g) + 1), has = mine(n.good);
+      return {say: has.length ? `Вложите ${WHAT[n.good]} в приёмник слева` : `Возьмите ${WHAT[n.good]} на полке слева`, sub: `${i} из ${of}${has[0]?.module?.by === 'player' ? `, свой, качество ${has[0].quality}` : ''}`, at: has.length ? 'hopper' : 'bin', good: n.good};
+    }
+    if (o.phase === 'ready') return {say: 'Готово. Заберите с верстака', sub: `качество ${st().bench.result?.module?.q ?? avgQ(st().bench.result)}`, at: 'take'};
+    if (o.arm != null) return {say: 'Рука собирает сама, подождите', sub: 'обычное качество', at: 'arm'};
+    const short = (p) => data.parts[p.id].name.split(',')[0], hold = held && o.parts.find((p) => p.slot === held.slot);
+    if (hold && !ready(o, hold)) { const b = (data.parts[hold.id].needs ?? []).map((n) => o.parts.find((x) => x.slot === n)).find((x) => x && x.state !== 'fixed'); return {say: `Сначала закрепите ${ACC[b?.slot] ?? 'корпус'}`, sub: 'E — положить на место', at: 'part', slot: b?.slot}; }
+    if (hold && held.turn > data.snap.deg) return {say: `Крутите колесо: ещё ${Math.round(held.turn)}°`, sub: short(hold), at: 'seat', slot: hold.slot};
+    if (hold) return {say: `Ведите ${ACC[hold.slot]} к светящемуся гнезду`, sub: 'поворот верный', at: 'seat', slot: hold.slot};
     const pl = o.parts.find((p) => p.state === 'placed');
-    if (pl) return [o.name, `Закрепите: ${data.parts[pl.id].short}`, `${FIX[data.parts[pl.id].fix[Math.min(pl.fixed, pl.fix - 1)].k]}, ${pl.fixed + 1} из ${pl.fix}`];
+    if (pl) return {say: `Держите E: ${FIX[data.parts[pl.id].fix[Math.min(pl.fixed, pl.fix - 1)].k]}, отпустите в зелёном`, sub: `${SLOT[pl.slot]}: ${pl.fixed + 1} из ${pl.fix}`, at: 'fix', slot: pl.slot};
     const nx = o.parts.find((p) => p.state === 'tray' && ready(o, p));
-    if (nx) return [o.name, 'Возьмите с мата:', data.parts[nx.id].name.split(',')[0]];
-    const m = o.parts.find((p) => p.state === 'making' || p.state === 'wait');
-    if (m) return [o.name, 'Станок делает:', data.parts[m.id].name.split(',')[0]];
-    return [o.name, 'Всё закреплено.', 'E на сборке — проверка'];
+    if (nx) return {say: `Возьмите с мата ${ACC[nx.slot]}`, sub: short(nx), at: 'part', slot: nx.slot};
+    const m = o.parts.find((p) => p.state === 'making') ?? o.parts.find((p) => p.state === 'wait');
+    if (m) return {say: `Станок делает ${ACC[m.slot]}: ещё ${Math.max(0, Math.ceil(m.t1 - now()))} с`, sub: short(m), at: 'machine', slot: m.slot};
+    if (o.kind === 'service') {
+      const free = data.weapons[o.recipe].slots.find((q) => !q.opts.includes('') && !o.parts.some((p) => p.slot === q.slot));
+      return free ? {say: `Выберите ${ACC[free.slot]} на экране справа`, sub: 'или положите свой узел на мат', at: 'screen'} : {say: 'Держите E на узле, чтобы снять', sub: 'E на корпусе: проверить и закрыть', at: 'strip'};
+    }
+    return {say: 'Нажмите E на сборке: проверка', sub: 'всё закреплено', at: 'check'};
   }
   /** The mat shows where the parts of this order lie: lit while they are there. */
-  function drawMat(o) {
-    mat.draw(o ? `${o.recipe}|${o.parts.map((p) => p.id + p.state).join()}` : '', (c, w, h) => {
+  function drawMat(o, n) {
+    const nx = n.at === 'part' ? n.slot : '';
+    mat.draw(o ? `${o.recipe}|${nx}|${o.parts.map((p) => p.id + p.state).join()}` : '', (c, w, h) => {
       c.clearRect(0, 0, w, h);
       c.strokeStyle = 'rgba(120,160,180,0.28)'; c.lineWidth = 4; c.beginPath(); c.roundRect(10, 10, w - 20, h - 20, 18); c.stroke();
       if (!o) return;
@@ -544,36 +569,43 @@ export function createBench(R) {
         const r = restOf(p), X = (r.at[1] - MAT.z0) * MAT.px, Y = (MAT.x1 - r.at[0]) * MAT.px, L = (r.half[1] + 0.022) * MAT.px, B = (r.half[0] + 0.022) * MAT.px, on = p.state === 'tray';
         c.save(); c.translate(X, Y); c.rotate(-r.yaw * D);
         c.beginPath(); c.roundRect(-L, -B, L * 2, B * 2, 14);
-        c.fillStyle = on ? 'rgba(79,214,255,0.10)' : 'rgba(255,181,61,0.05)'; c.fill();
+        // The one to take now is the bright one.
+        const now1 = on && p.slot === nx;
+        c.fillStyle = now1 ? 'rgba(79,214,255,0.30)' : on ? 'rgba(79,214,255,0.06)' : 'rgba(255,181,61,0.05)'; c.fill();
         if (!on) c.setLineDash([16, 12]);
-        c.lineWidth = 5; c.strokeStyle = on ? 'rgba(79,214,255,0.85)' : 'rgba(255,181,61,0.6)'; c.stroke();
+        c.lineWidth = now1 ? 10 : 4; c.strokeStyle = now1 ? '#7fe4ff' : on ? 'rgba(110,170,190,0.6)' : 'rgba(255,181,61,0.6)'; c.stroke();
         c.restore();
         // Its name, on the player's side of the outline.
         const down = Math.abs(Math.sin(r.yaw * D)) * L + Math.abs(Math.cos(r.yaw * D)) * B;
         c.textAlign = 'center';
-        T(c, data.parts[p.id].shape === 'silencer' ? 'насадка' : SLOT[p.slot] ?? p.slot, X, Math.min(h - 22, Y + down + 44), 40, on ? '#bfe9f8' : '#d9b277', 700);
+        T(c, data.parts[p.id].shape === 'silencer' ? 'насадка' : SLOT[p.slot] ?? p.slot, X, Math.min(h - 22, Y + down + 44), 40, now1 ? '#ffffff' : on ? '#a9c6d2' : '#d9b277', 700);
         c.textAlign = 'left';
       }
     });
   }
+  /** Words into lines no wider than `max`. */
+  function fold(c, text, px, max) { c.font = `700 ${px}px ${FONT}`; const out = ['']; for (const w of text.split(' ')) { const l = out.at(-1), t = l ? `${l} ${w}` : w; if (l && c.measureText(t).width > max) out.push(w); else out[out.length - 1] = t; } return out; }
   function drawScreens(o, t) {
-    drawMat(o);
-    const L = steps(o), key = L.join('|') + (o?.parts.map((p) => p.state[0] + p.fixed).join('') ?? '') + (fine && g.t - fine.t < 2 ? 'f' : '') + (held ? 'h' : '');
+    const L = next(), good = fine && g.t - fine.t < 2;
+    drawMat(o, L);
+    glow(L);
+    const key = L.say + L.sub + (o?.parts.map((p) => p.state[0] + p.fixed).join('') ?? '') + (good ? 'f' : '') + (held ? 'h' : '');
     wall.draw(key, (c, w, h) => {
       c.fillStyle = '#071218'; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#10303c'; c.fillRect(0, 0, w, 104); c.fillStyle = '#e8752a'; c.fillRect(0, 104, w, 6);
-      T(c, L[0], 36, 74, 60, '#eaf6ff', 700, w - 72);
-      T(c, L[1], 36, 216, 78, '#eaf6ff', 700, w - 72); T(c, L[2] ?? '', 36, 308, 70, fine && g.t - fine.t < 2 ? '#5fe08a' : '#4fd6ff', 700, w - 72);
       if (o) {
-        const n = o.parts.length, k = (w - 72 + 14) / n;
+        const n = o.parts.length, k = (w - 56 + 12) / n;
         o.parts.forEach((p, i) => {
-          const x = 36 + i * k, W2 = k - 14, on = p.state === 'fixed', cur = p.state === 'placed' || held?.slot === p.slot;
-          c.fillStyle = on ? '#0f3a26' : cur ? '#123744' : '#0c1c24'; c.beginPath(); c.roundRect(x, 390, W2, 170, 12); c.fill();
+          const x = 28 + i * k, W2 = k - 12, on = p.state === 'fixed', cur = p.state === 'placed' || held?.slot === p.slot;
+          c.fillStyle = on ? '#0f3a26' : cur ? '#123744' : '#0c1c24'; c.beginPath(); c.roundRect(x, 26, W2, 150, 12); c.fill();
           c.strokeStyle = on ? '#5fe08a' : cur ? '#4fd6ff' : p.state === 'making' ? '#ffb53d' : '#28505e'; c.lineWidth = 5; c.stroke();
-          T(c, slotName(o, p), x + 16, 456, 42, on ? '#5fe08a' : cur ? '#4fd6ff' : '#c5d5dc', 700, W2 - 28);
-          T(c, on ? 'стоит' : p.state === 'placed' ? `крепёж ${p.fixed}/${p.fix}` : p.state === 'tray' ? 'на мате' : p.state === 'making' ? 'в станке' : 'ждёт', x + 16, 524, 36, on ? '#5fe08a' : p.state === 'making' ? '#ffb53d' : '#93a9b3', 600, W2 - 28);
+          T(c, slotName(o, p), x + 14, 90, 42, on ? '#5fe08a' : cur ? '#4fd6ff' : '#c5d5dc', 700, W2 - 26);
+          T(c, on ? 'стоит' : p.state === 'placed' ? `крепёж ${p.fixed}/${p.fix}` : p.state === 'tray' ? 'на мате' : p.state === 'making' ? 'в станке' : 'ждёт', x + 14, 148, 36, on ? '#5fe08a' : p.state === 'making' ? '#ffb53d' : '#93a9b3', 600, W2 - 26);
         });
-      }
+      } else T(c, 'Большой верстак', 36, 122, 72, '#93a9b3', 700, w - 72);
+      c.fillStyle = '#e8752a'; c.fillRect(0, 206, w, 7);
+      const ls = fold(c, L.say, 92, w - 72).slice(0, 2);
+      ls.forEach((l, i) => T(c, l, 36, (ls.length > 1 ? 316 : 356) + i * 104, 92, '#ffffff', 700, w - 72));
+      T(c, good ? 'Точно в зелёном' : L.sub, 36, 552, 62, good ? '#5fe08a' : '#4fd6ff', 700, w - 72);
     });
     const m = o?.parts.find((p) => p.t1 > p.t0 && t >= p.t0 && t < p.t1), need = o?.phase === 'load' ? lacking(o) : null, left = m ? Math.ceil(m.t1 - t) : 0;
     mach.draw(m ? `m${left}${m.id}` : need ? `n${need.have}${need.good}` : `${o?.phase}`, (c, w, h) => {
@@ -585,6 +617,13 @@ export function createBench(R) {
       c.fillStyle = '#071218'; c.fillRect(0, 0, w, h);
       ['Сталь', 'Сплав', 'Кристалл'].forEach((s, i) => { const x = i * w / 3; if (i) { c.fillStyle = '#28505e'; c.fillRect(x - 2, 14, 4, h - 28); } T(c, s, x + 22, 66, 58, '#eaf6ff', 700, w / 3 - 40); T(c, `${pr[i]} кр`, x + 22, 134, 58, '#5fe08a', 700, w / 3 - 40); });
     });
+  }
+  /** A thin lit frame round the place of the next move at the machine. */
+  function glow(L) {
+    const at = L.at === 'hopper' ? 'hopper' : L.at === 'bin' ? 'bin' : null, k = 0.5 + 0.5 * Math.sin(g.t * 5);
+    hopGlow.visible = at === 'hopper' && k > 0.25;
+    binGlow.visible = at === 'bin' && k > 0.25;
+    if (binGlow.visible) binGlow.position.z = BINS[L.good][2];
   }
   const slotName = (o, p) => { const w = data.weapons[o.recipe]?.slots.find((s) => s.slot === p.slot); return w ? w.name : {case: 'Корпус', core: 'Блок', board: 'Плата', cover: 'Крышка'}[p.slot] ?? data.parts[p.id].short; };
   function avgQ(card) { const ps = Object.values(card?.module?.parts ?? {}); return ps.length ? Math.round(ps.reduce((a, p) => a + p.q, 0) / ps.length) : 500; }
@@ -615,7 +654,7 @@ export function createBench(R) {
     for (let i = 0; i < 6; i++) for (const y of [1.18, 1.62]) k.mark(perf, 0.44, 0.44, [68.9435, y, -45.76 + i * 0.44], '-x', {c: 0xffffff, r: 0.6});
     for (const y of [0.968, 2.31]) k.box([68.925, y - 0.014, -47.12], [68.99, y + 0.014, -42.9], P.graph, 0.004);
     tools(k);
-    k.box([68.936, 1.45, -45.35], [68.952, 1.97, -44.37], P.dark, 0.006);
+    k.box([68.936, 1.405, -45.35], [68.952, 1.925, -44.37], P.dark, 0.006);
     // The dispenser at the right end: the ready parts come out of it.
     k.box([68.36, 0.952, -43.32], [68.94, 1.34, -42.92], P.white, 0.01); k.box([68.44, 0.985, -43.33], [68.8, 1.2, -43.31], P.dark, 0.003); k.box([68.42, 1.2, -43.335], [68.82, 1.216, -43.31], P.orange, 0.003); k.mark(print('ВЫДАЧА', {w: 260, h: 64, bg: '#e6eaed', fg: '#20262b', weight: 800}), 0.22, 0.054, [68.3585, 1.25, -43.12], '-x', P.white);
     // The arm's button with its price.
@@ -699,6 +738,6 @@ void main() {
       const l = what === 'hopper' ? HOPPER : what === 'start' ? BUTTON : what === 'arm' ? ARM_BTN : what === 'bin' ? BINS[slot] : what === 'part' ? (views.get(slot)?.state !== 'tray' || views.get(slot).path ? null : middle(views.get(slot))) : what === 'seat' ? seatPos(o, p.id) : what === 'fix' ? fixPos(o, p.id, i) : what === 'whole' ? [base(o)[0], base(o)[1] + 0.03, base(o)[2] - (o.kind === 'service' && o.phase === 'build' ? 0 : 0.15)] : what === 'strip' ? views.get(slot) && middle(views.get(slot)) : what === 'mat' ? [68.12, TOP, -44.6] : null;
       return l && toSys(l);
     },
-    get held() { return held; }, get look() { return look; }, get fast() { return fast; }, order, avgQ,
+    get held() { return held; }, get look() { return look; }, get fast() { return fast; }, order, avgQ, next,
   };
 }
