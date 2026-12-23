@@ -34,7 +34,7 @@ export function createHud({game, view, work, C}) {
 
   // ---- the device itself: glass, a foot on the dash, a thin frame, the lens
   const frameMat = new THREE.MeshStandardMaterial({color: 0x23282d, roughness: 0.5, metalness: 0.3});
-  const glassMat = new THREE.MeshBasicMaterial({color: 0xa8dcff, transparent: true, opacity: 0.032, depthWrite: false, side: THREE.DoubleSide});
+  const glassMat = new THREE.MeshBasicMaterial({color: 0xa8dcff, transparent: true, opacity: 0.0035, depthWrite: false, side: THREE.DoubleSide});
   const cut = 34 * PX, hx = (X + 6) * PX, y0 = (Y0 - 4) * PX, y1 = (Y1 + 4) * PX;
   const shape = new THREE.Shape([[-hx, y0], [hx, y0], [hx, y1 - cut], [hx - cut, y1], [-hx + cut, y1], [-hx, y1 - cut]].map((p) => new THREE.Vector2(...p)));
   const glass = new THREE.Mesh(new THREE.ShapeGeometry(shape), glassMat);

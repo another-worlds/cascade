@@ -12,10 +12,10 @@ import * as THREE from 'three';
 import {Kit, bbox, cyl, tube, ring, solidMaterial, syncThing, thingSize, P} from './things.mjs';
 import {takeMove, placeMove} from './hands/moves.mjs';
 import {createLay} from './hands/lay.mjs';
+import {createPanel} from '../ui/panel.mjs';
 import {V} from './hands/rig.mjs';
 import {dist, qYawPitch, clamp, D2R} from '../game/math.mjs';
 
-const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 const quat = (deg) => { const q = qYawPitch(deg * D2R, 0); return new THREE.Quaternion(q[1], q[2], q[3], q[0]); };
 /** A thing on the starboard and on the port wall looks into the room. */
 const STBD = quat(270), PORT = quat(90);
@@ -148,13 +148,11 @@ export function createAboard(R) {
   const clampGeo = (() => { const k = new Kit(); for (const y of [0.086, 0.296]) k.add(ring(0.062, 0.073, 0.028, 0.003, 24), P.dark, {p: [0, y, 0]}); k.add(bbox(0.020, 0.34, 0.050, 0.004), P.dark, {p: [0, 0.205, -0.080]}); return k.merge(); })();
 
   // ---------- the panel of the life support ----------
-  const W = 1002, H = 660, canvas = document.createElement('canvas');
-  canvas.width = W; canvas.height = H;
-  const c2 = canvas.getContext('2d', {willReadFrequently: true}), tex = new THREE.CanvasTexture(canvas);
+  const W = 1002, H = 660, desk = createPanel({w: W, h: H, bg: '#071015'}), tex = new THREE.CanvasTexture(desk.canvas);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.668, 0.44), new THREE.MeshBasicMaterial({map: tex, toneMapped: false}));
   panel.position.set(1.9635, 1.2, -0.946); panel.rotation.y = -Math.PI / 2; panel.name = 'aboard:panel'; panel.userData.noCast = true;
-  rooms.upper.add(panel);
+  rooms.upper.add(panel); desk.onto(panel, tex);
   let shown = '', wait = 0, inside = false;
   function drawPanel(dt) {
     wait -= dt;
@@ -165,19 +163,19 @@ export function createAboard(R) {
     const key = row.join('|');
     if (key === shown) return;
     shown = key;
-    const T = (t, x, y, px, color, weight = 600, align = 'left') => { c2.font = `${weight} ${px}px ${FONT}`; c2.fillStyle = color; c2.textAlign = align; c2.fillText(t, x, y); };
-    c2.fillStyle = '#071015'; c2.fillRect(0, 0, W, H);
-    c2.fillStyle = '#0e2831'; c2.fillRect(0, 0, W, 86);
-    T('ЖИЗНЕОБЕСПЕЧЕНИЕ', 34, 61, 50, '#9fdcee', 700);
-    const bar = (y, name, val, of, k, color) => {
-      T(name, 34, y, 46, '#8fa3ab'); T(val, 640, y + 6, 92, '#eef6f8', 700, 'right'); T(of, 658, y + 4, 46, '#8fa3ab');
-      c2.fillStyle = '#15252c'; c2.fillRect(34, y + 32, W - 68, 34); c2.fillStyle = k < 0.15 ? '#ffb53d' : color; c2.fillRect(34, y + 32, (W - 68) * clamp(k, 0, 1), 34);
-    };
-    bar(186, 'Вода', row[0], `из ${Math.round(D.tank_g / 1000)} л`, w * 1000 / D.tank_g, '#54d6ff');
-    bar(362, 'Кислород', row[1], `из ${comma(D.oxy_g / 1000)} кг`, o * 1000 / D.oxy_g, '#5fe08a');
-    c2.fillStyle = '#1b3038'; c2.fillRect(34, 470, W - 68, 3);
-    T(row[2], 34, 540, 43, l.price ? '#eef6f8' : '#ffb53d'); T(row[3], 34, 608, 43, valve.on ? '#5fe08a' : '#54d6ff', 700);
-    tex.needsUpdate = true;
+    desk.draw((ui) => {
+      const T = (t, x, y, px, color, weight = 600, align = 'left') => ui.text(t, x, y, px, color, {weight, align});
+      ui.rect(0, 0, W, 86, '#0e2831');
+      T('ЖИЗНЕОБЕСПЕЧЕНИЕ', 34, 61, 50, '#9fdcee', 700);
+      const bar = (y, name, val, of, k, color) => {
+        T(name, 34, y, 46, '#8fa3ab'); T(val, 640, y + 6, 92, '#eef6f8', 700, 'right'); T(of, 658, y + 4, 46, '#8fa3ab');
+        ui.rect(34, y + 32, W - 68, 34, '#15252c'); ui.rect(34, y + 32, (W - 68) * clamp(k, 0, 1), 34, k < 0.15 ? '#ffb53d' : color);
+      };
+      bar(186, 'Вода', row[0], `из ${Math.round(D.tank_g / 1000)} л`, w * 1000 / D.tank_g, '#54d6ff');
+      bar(362, 'Кислород', row[1], `из ${comma(D.oxy_g / 1000)} кг`, o * 1000 / D.oxy_g, '#5fe08a');
+      ui.rect(34, 470, W - 68, 3, '#1b3038');
+      ui.text(row[2], 34, 540, 43, l.price ? '#eef6f8' : '#ffb53d', {max: W - 68, min: 34}); T(row[3], 34, 608, 43, valve.on ? '#5fe08a' : '#54d6ff', 700);
+    });
   }
 
   // ---------- the tank: the toggle is held, the pad's line runs ----------

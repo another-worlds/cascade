@@ -66,14 +66,30 @@ function massMaterial(depth) {
         .replace('#include <common>', `#include <common>
 varying vec3 vMassP; flat varying float vMassId; flat varying float vMassM;
 uniform vec3 uMassCol[${NAMES.length}]; uniform vec3 uMassGlow[${NAMES.length}]; uniform vec2 uMassPar[${NAMES.length}]; uniform vec3 uMassSeam[${NAMES.length}];
-float massHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 24634.6345); }`)
+float massHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 24634.6345); }
+${depth ? `float massNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(massHash(i), massHash(i + vec2(1, 0)), f.x), mix(massHash(i + vec2(0, 1)), massHash(i + vec2(1, 1)), f.x), f.y); }
+float massBar(float x, float r, float w) { return clamp((r + 0.5 * w - abs(x)) / w, 0.0, 1.0) * min(1.0, 2.0 * r / w); }
+/** Small lamps on a wall: strings of them up a rib, slits of service decks. A kilometre reads by them. */
+vec3 massLamps(vec2 p, vec2 w, float id) {
+  float c = floor(p.x / 46.0), h = massHash(vec2(c, id * 97.0)), v = p.y / 9.0;
+  float x = p.x - (c + 0.2 + 0.6 * fract(h * 13.0)) * 46.0;
+  float from = 30.0 + 260.0 * fract(h * 31.0), len = 60.0 + 260.0 * fract(h * 57.0);
+  float a = step(h, 0.20) * step(from, p.y) * step(p.y, from + len) * massBar(x, 0.35, w.x) * massBar((fract(v) - 0.5) * 9.0, 0.55, w.y);
+  vec2 q = p / vec2(27.0, 14.0), i = floor(q);
+  float g = massHash(i + id * 311.0);
+  vec2 o = (fract(q) - 0.5) * vec2(27.0, 14.0);
+  float b = step(g, 0.045) * massBar(o.x - 8.0 * (fract(g * 91.0) - 0.5), 1.7, w.x) * massBar(o.y, 0.2, w.y);
+  vec3 warm = vec3(1.0, 0.60, 0.27), cold = vec3(0.70, 0.88, 1.0);
+  return mix(warm, cold, step(0.8, fract(h * 71.0))) * a * 9.0 + mix(warm, cold, step(0.75, fract(g * 171.0))) * b * 8.0;
+}` : ''}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
   int mk = int(vMassM + 0.5);
   {
     vec3 seam = uMassSeam[mk];
     vec3 gn = abs(normalize(cross(dFdx(vMassP), dFdy(vMassP))));
     // Seams between panels, and each panel a shade of its own; both melt into the mean with distance.
-    vec2 q = gn.y > 0.7 ? vMassP.xz / seam.xx : vec2((gn.x > gn.z ? vMassP.z : vMassP.x) / seam.x, vMassP.y / seam.y);
+    vec2 q = gn.y > 0.7 ? vMassP.xz / seam.xx : vec2((gn.x > gn.z * 1.1 ? vMassP.z : vMassP.x) / seam.x, vMassP.y / seam.y);
     q.x += floor(q.y) * 0.5;
     vec2 w = fwidth(q) + 1e-4;
     float near = 1.0 - smoothstep(0.12, 0.45, max(w.x, w.y));
@@ -82,11 +98,24 @@ float massHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 24634.634
     float tone = massHash(floor(q)) - 0.5;
     diffuseColor.rgb = uMassCol[mk] * (1.0 - seam.z * line * near) * (1.0 + 0.10 * tone * near) * (0.9 + 0.2 * vMassId);
     ${depth ? `// Down in the rift the sky is a narrow strip: it gets dark with depth.
-    diffuseColor.rgb *= mix(0.05, 1.0, smoothstep(-330.0, 25.0, vMassP.y));` : ''}
+    diffuseColor.rgb *= mix(0.05, 1.0, smoothstep(-330.0, 25.0, vMassP.y));
+    // Streaks of the weather down the big walls, darker at the foot.
+    diffuseColor.rgb *= gn.y > 0.7 ? 0.9 : mix(0.62, 1.0, smoothstep(18.0, 120.0, vMassP.y)) * (0.86 + 0.28 * massNoise(vec2((gn.x > gn.z * 1.1 ? vMassP.z : vMassP.x) / 17.0, vMassP.y / 130.0) + vMassId * 50.0));` : ''}
   }`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = uMassPar[mk].x;')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uMassPar[mk].y;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uMassGlow[mk];');
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  totalEmissiveRadiance += uMassGlow[mk];
+  ${depth ? `{
+    vec3 gn = abs(normalize(cross(dFdx(vMassP), dFdy(vMassP))));
+    vec2 p = vec2(gn.x > gn.z * 1.1 ? vMassP.z : vMassP.x, vMassP.y);
+    if (mk < 5 && gn.y < 0.5) {
+      totalEmissiveRadiance += massLamps(p, fwidth(p) + 1e-3, vMassId);
+      // The light of the works stands at the feet of the walls and comes up from the rift.
+      float spot = smoothstep(0.35, 0.9, massNoise(p.xx / vec2(90.0, 35.0) + vMassId * 30.0));
+      totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.44, 0.15) * (1.1 * spot * exp(-abs(vMassP.y - 20.0) / 42.0) + 0.5 * smoothstep(0.0, -260.0, vMassP.y));
+    }
+  }` : ''}`);
     };
     m.customProgramCacheKey = () => `mass:${depth}`;
     return m;

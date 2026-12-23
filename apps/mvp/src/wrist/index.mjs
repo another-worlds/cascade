@@ -8,9 +8,11 @@
 //   wrist.route              {to, pts: [[x, z], …], len, eta, …} or null
 //   wrist.guide()            {name, dist, turn} for the dashboards
 //
-// The panel's canvas is drawn only when something on it changed: hover, a
-// press, or the page's signature (`sig()`); the cursor and the arm are meshes.
+// A page is drawn only when something on it changed: hover, a press, or the
+// page's signature (`sig()`), and then only what differs is painted
+// (ui/sheet.mjs); the cursor and the arm are meshes.
 import {createPanel} from '../ui/panel.mjs';
+import {Shape} from '../ui/sheet.mjs';
 import {MODE} from '../game/frames.mjs';
 import {PW, PH, RAIL, HEAD, FOOT, BODY, C, T, icon, groups, alpha} from './style.mjs';
 import {buildBand, FACE_W, FACE_H} from './model.mjs';
@@ -26,6 +28,8 @@ import {createLawApp} from './apps/law.mjs';
 import {createCommApp} from './apps/comm.mjs';
 
 const FONT = 'Bahnschrift, "Segoe UI", Inter, Roboto, "DejaVu Sans", Arial, sans-serif';
+/** Milliseconds of a frame a changed page may take for painting. */
+const PAINT = 5;
 /** Panel units one step of the mouse moves the cursor. */
 const GAIN = 1.35;
 const RISE = 0.24, FALL = 0.2;
@@ -36,6 +40,7 @@ const ON_FOOT = new Set(['KeyG', 'KeyX', 'KeyQ', 'KeyI', 'KeyT', 'KeyB', 'KeyH',
 export function createWristband() {
   const panel = createPanel({w: PW, h: PH, bg: null, font: FONT});
   const band = buildBand(panel.canvas);
+  panel.onto(band.screen, band.tex);
   const X = {panel, holo: band.holo, dev: null, m: null, park: (id) => { parked = id; dirty = true; }, dirty: () => { dirty = true; }};
   let apps = [], page = 0, target = 0, k = 0, on = 0, pk = 0, peekOn = false, glance = 0, blink = 0, bob = 0;
   let dirty = true, parked = null, cursor = [PW * 0.55, PH * 0.45], hoverId = null, sig = '', drawnAt = 0, faceAt = -1, faceKey = '', closedAt = -1e9, tickAt = 0, history = [];
@@ -215,7 +220,8 @@ export function createWristband() {
     const s = signature();
     if (s !== sig) { sig = s; dirty = true; }
     const now = performance.now(), gap = dt === 0 ? 0 : quick ? 30 : app.fast ? 80 : 95;
-    if ((dirty || parked) && now - drawnAt >= gap) redraw();
+    // A page that moves is painted whole at once, or its parts would move apart; a new page comes in over a few frames.
+    if ((dirty || parked) && now - drawnAt >= gap) redraw(dt === 0 || quick); else if (panel.waits) panel.paint(dt === 0 ? Infinity : PAINT);
     band.cursorAt(want ? cursor : null);
   };
   /** What the visor has to say now goes to the footer, but not the law's line on a page that tells it itself. */
@@ -228,22 +234,24 @@ export function createWristband() {
     const m = X.m, t = word();
     return `${page}|${m.clock}|${m.wallet}|${m.unread}|${t ? t.a + t.b + turn() : ''}|${apps[page].sig?.() ?? Math.floor(m.t * 2)}`;
   }
-  function redraw() {
+  function redraw(whole = true) {
     drawnAt = performance.now(); dirty = false;
-    panel.draw(chrome, {cursor, t: X.m.t});
+    panel.draw(chrome, {cursor, t: X.m.t, lazy: true});
     if (parked) {
       const h = panel.hots.find((r) => r.id === parked);
       parked = null;
-      if (h) { cursor = [h.x + h.w / 2, h.y + h.h / 2]; panel.draw(chrome, {cursor, t: X.m.t}); }
+      if (h) { cursor = [h.x + h.w / 2, h.y + h.h / 2]; panel.draw(chrome, {cursor, t: X.m.t, lazy: true}); }
     }
     hoverId = panel.at(cursor)?.id ?? null;
-    band.tex.needsUpdate = true;
+    panel.paint(whole ? Infinity : PAINT);
     dev.draws = (dev.draws ?? 0) + 1;
   }
   dev.redraw = redraw;
+  /** For the checks: how many points of the open page differ from the same page painted whole. */
+  dev.compare = () => panel.compare(chrome, {cursor, t: X.m.t});
 
   // ---------------------------------------------------------------- the frame of every page
-  const glass = new Path2D(), inner = new Path2D();
+  const glass = new Shape(), inner = new Shape();
   glass.roundRect(5, 5, PW - 10, PH - 10, 30); inner.roundRect(10, 10, PW - 20, PH - 20, 26);
   function chrome(ui) {
     const c = ui.ctx, app = apps[page];
