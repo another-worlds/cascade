@@ -110,7 +110,7 @@ export function createCabinets({size: [W, H, D], open: [BED, OW, OH]}) {
     /** One cabinet: {root, leaf, bed, lamp, light}; its moving parts are set by `pose`. */
     make(name) {
       const root = new THREE.Group(), G = {root}, mesh = (g, m) => { const o = new THREE.Mesh(g, m); root.add(o); return o; };
-      root.name = `store:${name}`;
+      root.name = `store:${name}`; root.userData.rooms = 'still'; // behind a shut door it is not drawn (seen.mjs)
       G.body = mesh(geo.body, mat); G.body.castShadow = G.body.receiveShadow = true;
       G.leaf = mesh(geo.leaf, mat); G.leaf.receiveShadow = true;
       const pane = new THREE.Mesh(geo.pane, glass); pane.position.set(0, OH / 2 + 0.012, 0.002); G.leaf.add(pane);
