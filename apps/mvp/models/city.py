@@ -320,11 +320,12 @@ class City(Dress):
                 w.slab(p + c, q + c, wide, a - k, b + k, m, cut, more=(gap + wide) * .4142 + (.03 if slant else 0))
         ring(jamb, d0, d1, mat)
         if lip:
-            ring(.11, d0 - .05, d0 + .16, lip, gap=0, cut=.012, from_y=1.15 if hatch else 0)
+            # The lip and the hatching stand a few millimetres into the opening: in the jamb's own plane they would flicker.
+            ring(.11, d0 - .05, d0 + .16, lip, gap=-.006, cut=.012, from_y=1.15 if hatch else 0)
             ring(.05, d0 - .03, d0 + .02, 'sand', gap=jamb - .03, cut=.006)
         if hatch:
             for t, s in ((t0, -1), (t1, 1)):
-                w.box(t, t + s * .12, y0, y0 + 1.15, d0 - .06, d0 + .3, 'hazard', .01)
+                w.box(t - s * .008, t + s * .12, y0, y0 + 1.15, d0 - .06, d0 + .3, 'hazard', 0)
                 w.box(t + s * .02, t + s * (jamb + .1), y0, y0 + .34, d0 - .1, d1, mat, .04)
         if lit:
             c = (corner + .1) * 1.0
@@ -797,34 +798,138 @@ class City(Dress):
         w.tube((t, y + .64 * s, d - .05 * s), (t, y + .76 * s, d - .05 * s), .008, 'steel', n=6, caps=False)
 
     def suit(self, x, y, z, yaw=0.0, mat='pale', trim='mustard', visor='black'):
-        """A work suit on a stand: boots, legs, a chest piece, arms, a helmet. yaw 0 looks along -z, as people do."""
+        """A work suit for the outside on its stand: soles, guards on the shins and knees, a belt with pouches, a hard chest, hoses to the life support on the back, a helmet with two lamps. yaw 0 looks along -z, as people do."""
         c, s = math.cos(yaw), math.sin(yaw)
 
-        def P(a, b, e=0.0):
-            return (x + a * c - e * s, y + b, z - a * s - e * c)
+        def D(a, b, e=0.0):  # to the right, up, forward
+            return (a * c - e * s, b, -a * s - e * c)
 
-        def B(a, b, e, size, m, cut=.03):
+        def P(a, b, e=0.0):
+            d = D(a, b, e)
+            return (x + d[0], y + d[1], z + d[2])
+
+        def B(a, b, e, size, m, cut=.02):
             self.obox(P(a, b, e), size, m, ry=yaw, cut=cut)
-        self.tube(P(0, 0, -.2), P(0, 1.2, -.2), .02, 'steel', n=8, caps=False)
-        B(0, .012, -.05, (.5, .024, .5), 'dark', .008)
+
+        def R(p, q, wide, high, m, up, cut=.012):
+            self.bar(P(*p), P(*q), wide, high, m, up=D(*up), cut=cut)
+
+        def T(p, q, r, m, n=16, r2=None, caps=False):
+            self.tube(P(*p), P(*q), r, m, n=n, r2=r2, caps=caps)
+        # The stand: a plate, a post behind, a fork under the belt.
+        B(0, .012, -.08, (.54, .024, .60), 'dark', .008)
+        T((0, 0, -.33), (0, 1.0, -.33), .024, 'steel', 10, caps=True)
+        B(0, .985, -.24, (.10, .05, .22), 'steel', .01)
         for q in (-1, 1):
-            B(q * .11, .085, .03, (.13, .13, .30), 'dark')
-            self.tube(P(q * .11, .14), P(q * .10, .88), .088, mat, n=14, r2=.112, caps=False)
-            B(q * .11, .52, .075, (.14, .17, .08), trim)
-            self.ball(P(q * .27, 1.42), .105, mat)
-            self.tube(P(q * .29, 1.40), P(q * .355, 1.12, .02), .068, mat, n=12, caps=False)
-            self.ball(P(q * .355, 1.12, .02), .066, trim, n=10)
-            self.tube(P(q * .355, 1.12, .02), P(q * .36, .86, .08), .06, mat, n=12, caps=False)
-            self.ball(P(q * .36, .80, .09), .062, 'dark', n=10)
-        B(0, .93, 0, (.37, .20, .25), mat, .06)
-        B(0, 1.03, 0, (.39, .07, .27), 'dark', .02)
-        B(0, 1.25, 0, (.45, .42, .29), mat, .09)
-        B(0, 1.30, .14, (.29, .23, .07), trim)
-        B(.06, 1.35, .177, (.07, .03, .01), 'cyan', 0)
-        B(0, 1.24, -.19, (.35, .46, .15), 'slate')
-        self.tube(P(0, 1.45), P(0, 1.54), .135, 'dark', n=16)
-        self.ball(P(0, 1.67), (.152, .168, .158), mat, n=18)
-        self.ball(P(0, 1.665, .036), (.128, .112, .138), visor, n=18)
+            # Boots with a thick sole and a cap on the toes.
+            B(q * .115, .022, .045, (.135, .044, .33), 'soot', .012)
+            B(q * .115, .092, .072, (.124, .105, .245), 'dark', .035)
+            B(q * .115, .155, -.008, (.128, .20, .15), 'dark', .03)
+            B(q * .115, .078, .19, (.112, .072, .052), trim, .02)
+            T((q * .115, .225, -.005), (q * .115, .29, -.005), .088, trim)
+            # The shin and its guard, the knee.
+            T((q * .115, .26, -.01), (q * .110, .50, 0), .070, mat, r2=.080)
+            R((q * .115, .295, .070), (q * .110, .465, .082), .112, .034, trim, (0, 0, 1))
+            self.ball(P(q * .110, .535, .004), (.080, .078, .084), 'dark', n=14)
+            R((q * .110, .492, .080), (q * .110, .588, .088), .106, .05, mat, (0, 0, 1), .02)
+            # The thigh with a strap and a pocket.
+            T((q * .110, .565, 0), (q * .098, .885, -.005), .084, mat, 18, r2=.108)
+            T((q * .106, .70, 0), (q * .104, .735, 0), .102, 'dark', 18)
+            B(q * .208, .715, 0, (.045, .17, .13), 'slate', .015)
+        B(0, .925, -.005, (.335, .17, .225), mat, .05)
+        B(0, 1.005, -.005, (.365, .062, .255), 'dark', .015)
+        B(0, 1.005, .128, (.075, .05, .02), trim, .008)
+        for a in (-.135, .135):
+            B(a, .985, .135, (.085, .095, .05), 'slate', .012)
+        B(.200, .945, .02, (.05, .15, .11), 'slate', .015)
+        for h, wd in ((1.055, .300), (1.096, .285), (1.137, .296)):
+            B(0, h, 0, (wd, .032, .205), 'dark', .012)
+        # The chest: a hull, a yoke, the box with the screen; hoses run round to the back.
+        B(0, 1.285, 0, (.400, .30, .255), mat, .07)
+        B(0, 1.425, -.01, (.430, .085, .235), mat, .035)
+        B(0, 1.262, .128, (.250, .19, .05), 'slate', .02)
+        B(0, 1.372, .130, (.300, .022, .03), trim, .006)
+        B(-.045, 1.295, .156, (.110, .07, .008), 'black', .003)
+        B(-.060, 1.305, .162, (.060, .028, .004), 'cyan', 0)
+        for i, m in enumerate(('amber', 'cyan', 'red')):
+            B(.052 + .032 * i, 1.305, .157, (.018, .018, .012), m, 0)
+        for a in (-.075, 0, .075):
+            T((a, 1.205, .150), (a, 1.205, .174), .019, 'steel', 10, caps=True)
+        for q in (-1, 1):
+            H = [(q * .075, 1.205, .168), (q * .128, 1.162, .188), (q * .196, 1.150, .125), (q * .226, 1.175, .010), (q * .205, 1.225, -.110)]
+            for p0, p1 in zip(H, H[1:]):
+                T(p0, p1, .017, 'rubber', 8)
+            R((q * .125, 1.468, .100), (q * .125, 1.385, .134), .05, .014, 'dark', (0, 0, 1), .004)
+        # The life support: a pack, two bottles in bands, slots, a small light.
+        B(0, 1.27, -.195, (.335, .44, .125), 'slate', .03)
+        B(0, 1.47, -.175, (.270, .07, .11), trim, .02)
+        for q in (-1, 1):
+            T((q * .155, 1.075, -.245), (q * .155, 1.415, -.245), .052, mat, 18, caps=True)
+            self.ball(P(q * .155, 1.415, -.245), (.052, .045, .052), mat, n=12)
+            for h in (1.13, 1.35):
+                T((q * .155, h, -.245), (q * .155, h + .03, -.245), .056, 'dark', 18)
+            T((q * .155, 1.45, -.245), (q * .155, 1.49, -.245), .018, 'steel', 8, caps=True)
+        for i in range(4):
+            B(0, 1.13 + .045 * i, -.262, (.150, .02, .012), 'dark', .004)
+        B(0, 1.352, -.262, (.110, .012, .010), 'amber', 0)
+        for q in (-1, 1):
+            # The arm: a pauldron in two plates, an elbow, a guard on the forearm, a cuff, a glove.
+            self.ball(P(q * .235, 1.40, -.005), (.085, .088, .088), 'dark', n=16)
+            R((q * .172, 1.494, -.005), (q * .322, 1.438, -.005), .215, .040, trim, (0, 1, 0), .014)
+            R((q * .322, 1.448, -.005), (q * .350, 1.325, -.005), .190, .034, trim, (q, 0, 0), .012)
+            T((q * .262, 1.38, -.005), (q * .300, 1.155, 0), .070, mat, r2=.060)
+            T((q * .277, 1.29, -.003), (q * .282, 1.262, -.003), .072, 'dark')
+            self.ball(P(q * .303, 1.135, .003), .060, 'dark', n=14)
+            R((q * .302, 1.185, -.052), (q * .308, 1.085, -.052), .085, .035, trim, (0, 0, -1))
+            T((q * .304, 1.12, .008), (q * .312, .905, .062), .055, mat, r2=.062)
+            R((q * .350, 1.07, .024), (q * .362, .935, .056), .100, .032, 'slate', (q, 0, 0))
+            T((q * .3115, .915, .0595), (q * .313, .885, .067), .067, trim)
+            B(q * .314, .835, .078, (.055, .10, .095), 'dark', .018)
+            B(q * .306, .765, .092, (.045, .075, .088), 'dark', .016)
+            B(q * .288, .835, .125, (.03, .075, .03), 'dark', .01)
+        B(-.378, 1.005, .040, (.008, .05, .07), 'cyan', 0)
+        # The neck ring, the helmet: a hull, a deep visor in its frame, ear cups, two lamps, a crest.
+        T((0, 1.462, -.010), (0, 1.500, -.008), .150, 'steel', 24, caps=True)
+        T((0, 1.500, -.008), (0, 1.535, -.005), .128, 'dark', 24)
+        self.ball(P(0, 1.664, -.004), (.134, .158, .150), mat, n=24)
+        self.ball(P(0, 1.658, .030), (.120, .108, .134), 'dark', n=24)
+        self.ball(P(0, 1.658, .038), (.110, .095, .135), visor, n=24)
+        for q in (-1, 1):
+            T((q * .122, 1.635, -.02), (q * .150, 1.635, -.02), .042, trim, 16, caps=True)
+            B(q * .118, 1.752, .048, (.042, .032, .08), 'dark', .01)
+            B(q * .118, 1.752, .0895, (.032, .020, .004), 'cold', 0)
+        B(0, 1.812, -.02, (.044, .032, .19), trim, .012)
+        B(0, 1.60, -.140, (.150, .10, .05), 'slate', .02)
+
+    def marks(self, foot, top, wide, high, hs=(1.35, 1.75), band=.17, mat='soot', slope=.8, cut=.045):
+        """Black chevrons painted round a pillar from foot to top (`wide` along x, `high` along z): each lies on its own face, none sticks out."""
+        up = np.subtract(top, foot)
+        for n, t, half, off in ((0, 2, high / 2, wide / 2), (2, 0, wide / 2, high / 2)):
+            half -= cut
+            for q in (-1, 1):
+                into, along = np.zeros(3), np.zeros(3)
+                into[n], along[t] = -q, 1
+                o = np.asarray(foot, float) - into * off / max(.5, unit(up)[1] if n == 0 else 1)
+                w = Plane(self, o, along, up, into)
+                for h in hs:
+                    for a, b in ((-1, 0), (0, 1)):
+                        P = [(a * half, h - abs(a) * half * slope), (b * half, h - abs(b) * half * slope)]
+                        w.quad([(w.right * u, v) for u, v in P + [(b * half, P[1][1] + band), (a * half, P[0][1] + band)]], mat, -.005)
+
+    def grating(self, x0, z0, x1, z1, y=0.0, mat='steel', along='x', pitch=.105, deep=.045, wide=.018, rib=.6, dens=9):
+        """An open floor of bars set on edge: what lies under it is seen between them."""
+        a0, a1, c0, c1 = (x0, x1, z0, z1) if along == 'x' else (z0, z1, x0, x1)
+
+        def put(u0, u1, v0, v1, lo, hi, m):
+            self.box((u0, lo, v0) if along == 'x' else (v0, lo, u0), (u1, hi, v1) if along == 'x' else (v1, hi, u1), m, 0, dens=dens)
+        n = max(1, round((c1 - c0) / pitch))
+        for i in range(n):
+            c = c0 + (c1 - c0) * (i + .5) / n
+            put(a0, a1, c - wide / 2, c + wide / 2, y - deep, y - .002, mat)
+        n = max(1, round((a1 - a0) / rib))
+        for i in range(1, n):
+            a = a0 + (a1 - a0) * i / n
+            put(a - .012, a + .012, c0, c1, y - deep - .02, y - .008, mat)
 
     def banner(self, w, t, y1, wide=1.1, high=2.7, d=-.03, mark='С', mat='mustard'):
         """A cloth that hangs from y1: a pointed foot, two dark chevrons over it, a mark in a frame. Seen from both sides."""

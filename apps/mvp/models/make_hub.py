@@ -92,67 +92,6 @@ def wash(k, w, mat):
         w.box(a, c, 4.92, 4.95, .02, .12, mat, 0)
 
 
-def passage2(k):
-    b, _, w = k.lined('pass2', 'x', {'-z': ('shutter', 'glass', 'shutter', 'pipes', 'door', 'shutter', 'cabinet'), '+z': ('panel', 'shutter', 'panel', 'panel')}, ('warm', 'warm', 'warm', 'cold', 'warm', 'warm', 'warm'), near=('well', 'cross', 'shop'), step=3.7, light=2, every=3, power=.9)
-    k.portal('x', -13.2, -28, -22, 4.6, .5, strip='amber')
-    k.portal('x', -26, -28, -22, 4.6, .6)
-    k.sign(w['-z'], -1.9, 3.0, -.04, 2.6, .48, 'ЛОМБАРД', 'shop', tint='pink')
-    k.sign(w['-z'], -9.4, 3.0, -.04, 2.6, .48, 'ЗАПЧАСТИ', 'shop', tint='blue')
-    k.sign(w['-z'], -20.6, 3.0, -.04, 2.6, .48, 'ЧАЙ · ЛЁД', 'food', tint='amber')
-    k.jet((-15.2, .0, -27.6), (.2, 2.6, .4), .16, .60, (.36, .18, .26), 1.2, speed=.9)
-    k.jet((-24.6, 3.4, -22.2), (-.4, -.7, -1.6), .05, .40, (.20, .36, .28), 2.0, speed=2.2)
-    k.sign(w['+z'], -19, 3.0, -.04, 2.6, .48, 'АПТЕКА', 'cross', tint='green')
-    # The shop: shelves to the ceiling behind a counter.
-    q = R['shop']
-    k.room('shop', 18, eyes=k.eyes('pass2', step=1.8))
-    s = q['box']
-    k.floor(s, 'x', 0)
-    k.box((s[0] - .3, 3.2, s[2]), (s[3] + .3, 3.3, s[5] + .3), 'dark', 0)
-    k.box((s[0] + .4, 3.14, s[2] + .9), (s[3] - .4, 3.2, s[2] + 1.1), 'cold', 0)
-    k.box((s[0] + .4, 3.14, s[5] - 1.0), (s[3] - .4, 3.2, s[5] - .85), 'warm', 0)
-    r = k.r
-    for side in ('+z', '-x', '+x'):
-        v = Side(k, s, side)
-        v.box(v.t0, v.t1, 0, 3.2, .3, .36, 'wall', 0)
-        n = max(2, round((v.t1 - v.t0) / 1.25))
-        for i in range(n + 1):
-            t = v.t0 + (v.t1 - v.t0) * i / n
-            v.box(t - .025, t + .025, 0, 2.9, -.1, .3, 'dark', 0)
-        for y in (.12, .62, 1.12, 1.62, 2.12, 2.55):
-            v.box(v.t0, v.t1, y - .03, y, -.1, .3, 'steel', 0)
-            t = v.t0 + .1
-            while t < v.t1 - .25:
-                d = r.uniform(.12, .42)
-                h = r.uniform(.12, .4)
-                c = r.random()
-                if c < .6:
-                    v.box(t, t + d, y, y + h, r.uniform(-.06, .02), .24, r.choice(['orange', 'teal', 'pale', 'white', 'dark', 'steel', 'wall']), .012)
-                elif c < .85:
-                    v.tube((t + .08, y, .08), (t + .08, y + h, .08), .07, r.choice(['brass', 'steel', 'teal', 'orange', 'white']), n=10)
-                t += d + r.uniform(.03, .15)
-    k.portal('z', -22, s[0], s[3], 3.2, .5, strip='warm')
-    down(k, (-10.4, 3.1, -20.6), 0xffe2c0, 1.6, angle=110)
-    down(k, (-5.6, 3.1, -20.6), 0xffe2c0, 1.6, angle=110)
-    k.sign(w['+z'], -4.9, 3.95, -.04, 3.4, .5, 'СНАРЯЖЕНИЕ', 'shop')
-    k.sign(w['+z'], -11.1, 3.95, -.04, 3.4, .5, 'ИНСТРУМЕНТ', 'shop')
-
-
-def cross(k):
-    b, _, w = k.lined('cross', 'z', {'-x': ('vpipes', 'panel', 'light', 'panel'), '+x': ('panel', 'cabinet', 'glass', 'panel'), '-z': ('glass', 'vent'), '+z': ('door', 'panel')}, ('warm', 'cold'), near=('pass2', 'terminal', 'service'), power=0, step=4.0)
-    k.portal('x', -34, -21, -11, 5.4, .7, strip='warm')
-    k.portal('z', -10, -33, -29.5, 3.2, .5, strip='amber')
-    k.sign(w['+z'], -31.25, 3.72, -.02, 2.6, .42, 'К АНГАРАМ А1 · А2', 'door')
-    for z in (-26, -15):
-        k.tube((-30, 6.1, z), (-30, 5.0, z), .02, 'rubber', n=6, caps=False)
-        k.tube((-30, 5.0, z), (-30, 4.7, z), .14, 'dark', n=18, r2=.5)
-        k.tube((-30, 4.72, z), (-30, 4.68, z), .42, 'warm', n=18)
-        down(k, (-30, 4.64, z), SODIUM, 1.7, angle=92, radius=.3)
-    k.area((-30, 5.7, -20.5), DOWN, 2.6, 2.6, COLD, 70, spread=60)
-    k.box((-31.2, 5.93, -21.7), (-28.8, 5.98, -19.3), 'cold', 0)
-    k.beam([-31.2, .0, -21.7, -28.8, 5.9, -19.3], COLD, .034, soft=.4, foot=.3, blades=5, speed=-1.6)
-    k.jet((-33.4, .0, -17.0), (.4, 2.9, .2), .18, .60, (.26, .25, .24), 1.1, speed=1.0)
-
-
 def terminal(k):
     q = R['terminal']
     b = q['box']
@@ -425,8 +364,6 @@ def main():
     k = Dress('hub', 7, PLAN['rooms'], paint=PAINT, glow=GLOW, pools=True)
     house(k)
     to_train(k)
-    passage2(k)
-    cross(k)
     terminal(k)
     engine(k)
     way_out(k)
@@ -437,12 +374,13 @@ def main():
         c = [(t['box'][i] + t['box'][i + 3]) / 2 for i in range(3)]
         home = next((i for i, q in enumerate(k.rooms) if q['name'] in R and all(R[q['name']]['box'][a] - .5 <= c[a] <= R[q['name']]['box'][a + 3] + .5 for a in (0, 2))), None)
         if home is None:
-            continue  # it stands in a place with a kit of its own (make_court.py, make_lane.py, make_well.py)
+            continue  # it stands in a place with a kit of its own (make_court.py, make_lane.py, make_well.py, make_market.py, make_cross.py)
         k.group, k.dens = home, 20
         k.thing(t)
-    # «Двор 7» and «Колодец» have kits of their own: here only their light, at the mouths that open into them.
+    # The walk from «Двор 7» to «Развилка» has kits of its own: here only their light, at the mouths that open into them.
     k.area((47.2, 1.5, -48.0), (0, -.2, -1), 2.7, 2.4, 0x9ccdf5, 9)
-    k.area((.35, 2.2, -25.0), (-1, -.12, 0), 5.0, 3.6, 0xc2d9dc, 20)
+    k.area((-33.5, 2.7, -16.0), (-1, -.12, 0), 4.6, 8.4, 0x9fd8cc, 34)
+    k.area((-31.25, 1.7, -10.4), (0, -.12, 1), 3.2, 2.8, 0x9fd8cc, 12)
     # The light of the spots where people stand and walk.
     stuff = PLAN['things'] + PLAN['berth_things']
     for g, q in enumerate(k.rooms):

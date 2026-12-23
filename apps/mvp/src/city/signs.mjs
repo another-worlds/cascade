@@ -8,11 +8,14 @@
 //   c-board   a big board: {text, sub, tag, arrow, note}
 //   c-food, c-menu   a kitchen's name and its prices
 //   c-poster  a poster: {text, sub, tag: which picture}
+//   c-shop    a shop's coloured plate: {text?, sub?, tag: 'yellow|gear'}: the ground and the picture; no text: the picture alone
+//   c-led     a board of orange points: {text, sub: lines with «|» between them}
+//   c-lines   the big yellow lightbox of a crossing: {text, sub, arrow, note}
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 const BLACK = '#0d0c0a', YELLOW = '#dd9a22', WHITE = '#e9e2d3', DIM = '#b39f78', RED = '#ff6a35';
 
 /** The styles as lorville.mjs knows them: background, letters, the smaller line, a frame. */
-export const CITY_SIGNS = Object.fromEntries(['c-name', 'c-board', 'c-food', 'c-menu', 'c-poster'].map((k) => [k, [BLACK, WHITE, DIM, null]]));
+export const CITY_SIGNS = Object.fromEntries(['c-name', 'c-board', 'c-food', 'c-menu', 'c-poster', 'c-shop', 'c-led', 'c-lines'].map((k) => [k, [BLACK, WHITE, DIM, null]]));
 /** Pixels in a metre: these are read from nearer than the rest. */
 export const CITY_PX = 300;
 
@@ -56,6 +59,59 @@ function bowl(g, x, y, s, color) {
   g.fillRect(x - s * 0.18, y + s * 0.40, s * 0.36, s * 0.07);
   for (const q of [-0.18, 0, 0.18]) { g.beginPath(); g.moveTo(x + q * s, y - s * 0.10); g.bezierCurveTo(x + (q + 0.09) * s, y - s * 0.20, x + (q - 0.09) * s, y - s * 0.30, x + q * s, y - s * 0.42); g.stroke(); }
 }
+
+/** The pictures of the shops, in a square of side s about (x, y): c the shape, b what is cut out of it. */
+const MARK = {
+  gear(g, s, c, b) {
+    g.fillStyle = c;
+    for (let i = 0; i < 8; i++) { g.save(); g.rotate(i * Math.PI / 4); g.fillRect(-s * 0.10, -s * 0.48, s * 0.20, s * 0.2); g.restore(); }
+    g.beginPath(); g.arc(0, 0, s * 0.35, 0, 7); g.fill();
+    g.fillStyle = b; g.beginPath(); g.arc(0, 0, s * 0.15, 0, 7); g.fill();
+  },
+  // A cut stone: the pawnshop.
+  stone(g, s, c, b) {
+    g.fillStyle = c; g.beginPath(); g.moveTo(-s * 0.26, -s * 0.34); g.lineTo(s * 0.26, -s * 0.34); g.lineTo(s * 0.46, -s * 0.08); g.lineTo(0, s * 0.42); g.lineTo(-s * 0.46, -s * 0.08); g.closePath(); g.fill();
+    g.strokeStyle = b; g.lineWidth = s * 0.045; g.beginPath(); g.moveTo(-s * 0.46, -s * 0.08); g.lineTo(s * 0.46, -s * 0.08); g.moveTo(-s * 0.26, -s * 0.34); g.lineTo(-s * 0.14, -s * 0.08); g.lineTo(0, s * 0.42); g.lineTo(s * 0.14, -s * 0.08); g.lineTo(s * 0.26, -s * 0.34); g.stroke();
+  },
+  cup(g, s, c) {
+    g.fillStyle = g.strokeStyle = c; g.lineWidth = s * 0.08; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-s * 0.36, -s * 0.06); g.lineTo(s * 0.22, -s * 0.06); g.lineTo(s * 0.16, s * 0.34); g.quadraticCurveTo(s * 0.12, s * 0.42, s * 0.02, s * 0.42); g.lineTo(-s * 0.16, s * 0.42); g.quadraticCurveTo(-s * 0.26, s * 0.42, -s * 0.30, s * 0.34); g.closePath(); g.fill();
+    g.beginPath(); g.arc(s * 0.24, s * 0.12, s * 0.12, -1.3, 1.5); g.stroke();
+    g.lineWidth = s * 0.055;
+    for (const q of [-0.2, 0.0]) { g.beginPath(); g.moveTo(q * s, -s * 0.16); g.bezierCurveTo((q + 0.1) * s, -s * 0.26, (q - 0.1) * s, -s * 0.34, q * s, -s * 0.44); g.stroke(); }
+  },
+  tank(g, s, c, b) {
+    for (const q of [-0.2, 0.2]) {
+      g.fillStyle = c; g.beginPath(); g.roundRect(s * (q - 0.15), -s * 0.24, s * 0.30, s * 0.72, s * 0.13); g.fill();
+      g.fillRect(s * (q - 0.05), -s * 0.36, s * 0.10, s * 0.14); g.fillRect(s * (q - 0.11), -s * 0.44, s * 0.22, s * 0.09);
+      g.fillStyle = b; g.fillRect(s * (q - 0.15), s * 0.02, s * 0.30, s * 0.07);
+    }
+  },
+  cross(g, s, c) { g.fillStyle = c; g.fillRect(-s * 0.14, -s * 0.42, s * 0.28, s * 0.84); g.fillRect(-s * 0.42, -s * 0.14, s * 0.84, s * 0.28); },
+  // A helmet with its visor: suits and gear.
+  helmet(g, s, c, b) {
+    g.fillStyle = c; g.beginPath(); g.arc(0, -s * 0.04, s * 0.38, Math.PI * 0.86, Math.PI * 2.14); g.lineTo(s * 0.30, s * 0.34); g.lineTo(-s * 0.30, s * 0.34); g.closePath(); g.fill();
+    g.fillRect(-s * 0.40, s * 0.30, s * 0.80, s * 0.12);
+    g.fillStyle = b; g.beginPath(); g.moveTo(-s * 0.24, -s * 0.14); g.lineTo(s * 0.24, -s * 0.14); g.lineTo(s * 0.28, s * 0.04); g.lineTo(s * 0.16, s * 0.18); g.lineTo(-s * 0.16, s * 0.18); g.lineTo(-s * 0.28, s * 0.04); g.closePath(); g.fill();
+  },
+  wrench(g, s, c, b) {
+    g.save(); g.rotate(Math.PI / 4); g.fillStyle = c; g.fillRect(-s * 0.075, -s * 0.24, s * 0.15, s * 0.56);
+    for (const y of [-0.32, 0.36]) { g.beginPath(); g.arc(0, y * s, s * 0.17, 0, 7); g.fill(); }
+    g.fillStyle = b; g.fillRect(-s * 0.065, -s * 0.52, s * 0.13, s * 0.22); g.beginPath(); g.arc(0, s * 0.36, s * 0.075, 0, 7); g.fill(); g.restore();
+  },
+  // A ship from above, its nose up.
+  ship(g, s, c, b) {
+    g.fillStyle = c; g.beginPath(); g.moveTo(0, -s * 0.46); g.lineTo(s * 0.11, -s * 0.16); g.lineTo(s * 0.42, s * 0.20); g.lineTo(s * 0.42, s * 0.34); g.lineTo(s * 0.13, s * 0.25); g.lineTo(s * 0.10, s * 0.42); g.lineTo(-s * 0.10, s * 0.42); g.lineTo(-s * 0.13, s * 0.25); g.lineTo(-s * 0.42, s * 0.34); g.lineTo(-s * 0.42, s * 0.20); g.lineTo(-s * 0.11, -s * 0.16); g.closePath(); g.fill();
+    g.fillStyle = b; g.beginPath(); g.moveTo(0, -s * 0.30); g.lineTo(s * 0.045, -s * 0.12); g.lineTo(-s * 0.045, -s * 0.12); g.closePath(); g.fill();
+  },
+  // A container under a hook.
+  freight(g, s, c, b) {
+    g.fillStyle = c; g.fillRect(-s * 0.42, -s * 0.02, s * 0.84, s * 0.42);
+    g.fillStyle = b; for (let i = 0; i < 5; i++) g.fillRect(-s * 0.33 + i * s * 0.155, s * 0.06, s * 0.05, s * 0.26);
+    g.strokeStyle = c; g.lineWidth = s * 0.05; g.beginPath(); g.moveTo(-s * 0.36, -s * 0.02); g.lineTo(0, -s * 0.24); g.lineTo(s * 0.36, -s * 0.02); g.moveTo(0, -s * 0.24); g.lineTo(0, -s * 0.46); g.stroke();
+  },
+};
+const SHOP = {yellow: ['#d49b1b', BLACK], olive: ['#8c7a1f', '#fff0c4'], teal: ['#1c6a6d', '#eef3ea'], red: ['#a2301a', '#ffe9c8'], green: ['#25774a', '#f0f6e8'], white: ['#d9d2c0', BLACK], orange: ['#d36a19', BLACK], black: [BLACK, YELLOW]};
 
 /** The pictures of the posters: flat shapes, as on a stamp. */
 const PICTURE = {
@@ -133,6 +189,66 @@ const PAINT = {
       words(g, t.slice(k + 1), x + tw + h * 0.18, h * 0.52, h * 0.5, step * 0.3, YELLOW, {weight: 800});
       if (i) { g.fillStyle = '#5b4a24'; g.fillRect(x - h * 0.2, h * 0.22, h * 0.03, h * 0.6); }
     });
+  },
+  'c-shop'(g, w, h, s) {
+    const [ground, mark] = String(s.tag ?? 'black|gear').split('|'), [a, b] = SHOP[ground] ?? SHOP.black, draw = MARK[mark] ?? MARK.gear;
+    g.fillStyle = a; g.fillRect(0, 0, w, h);
+    // The lamps behind the plate: lighter in the middle.
+    const v = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.hypot(w, h) * 0.55); v.addColorStop(0, 'rgba(255,244,214,0.20)'); v.addColorStop(1, 'rgba(0,0,0,0.30)');
+    g.fillStyle = v; g.fillRect(0, 0, w, h);
+    if (!s.text) {
+      const m = Math.min(w, h);
+      g.strokeStyle = b; g.lineWidth = m * 0.03; cut(g, m * 0.07, m * 0.07, w - m * 0.14, h - m * 0.14, m * 0.14, [1, 0, 1, 0]); g.stroke();
+      g.save(); g.translate(w / 2, h / 2); draw(g, m * 0.66, b, a); g.restore();
+      return;
+    }
+    // The picture on a plate of its own, then the name; small type under it.
+    g.fillStyle = b; cut(g, h * 0.10, h * 0.10, h * 0.80, h * 0.80, h * 0.16, [1, 0, 1, 0]); g.fill();
+    g.save(); g.translate(h * 0.5, h * 0.5); draw(g, h * 0.62, a, b); g.restore();
+    const x = h * 1.08, max = w - x - h * 0.24;
+    words(g, s.text, x, h * (s.sub ? 0.40 : 0.53), h * (s.sub ? 0.46 : 0.56), max, b, {weight: 900, space: 0.03});
+    if (s.sub) words(g, s.sub, x, h * 0.78, h * 0.19, max, b, {weight: 700, space: 0.06});
+  },
+  'c-led'(g, w, h, s) {
+    g.fillStyle = '#0a0705'; g.fillRect(0, 0, w, h);
+    const lines = s.sub ? s.sub.split('|') : [], top = lines.length ? h * 0.46 : h, amber = '#ff8a2a';
+    g.save(); g.shadowColor = '#ff5a10'; g.shadowBlur = h * 0.05;
+    words(g, s.text, h * 0.10, top * 0.54, top * 0.78, (w - h * 0.2) * (s.note ? 0.62 : 1), amber, {weight: 900, space: 0.05});
+    if (s.note) words(g, s.note, w - h * 0.10, top * 0.54, top * 0.60, w * 0.32, amber, {weight: 800, align: 'right'});
+    lines.forEach((t, i) => {
+      const y = top + (h - top) * (i + 0.45) / lines.length, z = (h - top) / lines.length * 0.66, [a, b] = t.split('~');
+      words(g, a, h * 0.10, y, z, w * 0.68, amber, {weight: 700, space: 0.04});
+      if (b) words(g, b, w - h * 0.10, y, z, w * 0.24, '#ffd08a', {weight: 700, align: 'right'});
+    });
+    g.restore();
+    // The points of the board: a dark net over the words.
+    const q = Math.max(4, Math.round(h / 58));
+    g.fillStyle = 'rgba(8,5,3,0.62)';
+    for (let x = 0; x < w; x += q) g.fillRect(x, 0, Math.max(1, q * 0.3), h);
+    for (let y = 0; y < h; y += q) g.fillRect(0, y, w, Math.max(1, q * 0.3));
+  },
+  'c-lines'(g, w, h, s) {
+    // A yellow box of light over the whole wall: arrows at both sides, two framed pictures, a black foot with the way.
+    const f = g.createLinearGradient(0, 0, 0, h); f.addColorStop(0, '#f0b43a'); f.addColorStop(0.5, '#e3a02a'); f.addColorStop(1, '#c97f14');
+    g.fillStyle = f; g.fillRect(0, 0, w, h);
+    const foot = h * 0.27, top = h - foot, way = s.arrow ?? '<', sgn = way === '<' ? -1 : 1;
+    const chev = (x, y, z) => { g.fillStyle = BLACK; for (const d of [0, 1]) { const o = x + d * z * 0.52 * sgn; g.beginPath(); g.moveTo(o - sgn * z * 0.28, y - z * 0.5); g.lineTo(o - sgn * z * 0.02, y - z * 0.5); g.lineTo(o + sgn * z * 0.36, y); g.lineTo(o - sgn * z * 0.02, y + z * 0.5); g.lineTo(o - sgn * z * 0.28, y + z * 0.5); g.lineTo(o + sgn * z * 0.10, y); g.closePath(); g.fill(); } };
+    const side = Math.min(w * 0.17, h * 0.6), z = Math.min(top * 0.52, side * 0.72);
+    for (const x of [side * 0.5, w - side * 0.5]) chev(x - sgn * z * 0.30, top * 0.5, z);
+    const box = (x0, x1, mark, t) => {
+      g.strokeStyle = BLACK; g.lineWidth = h * 0.022; cut(g, x0, top * 0.12, x1 - x0, top * 0.76, h * 0.09, [1, 0, 1, 0]); g.stroke();
+      const z = top * 0.54; g.save(); g.translate(x0 + z * 0.72, top * 0.5); MARK[mark](g, z, BLACK, '#e3a02a'); g.restore();
+      const [a, b] = t.split('|');
+      words(g, a, x0 + z * 1.38, top * (b ? 0.41 : 0.51), top * 0.26, x1 - x0 - z * 1.52, BLACK, {weight: 900, space: 0.02});
+      if (b) words(g, b, x0 + z * 1.38, top * 0.67, top * 0.15, x1 - x0 - z * 1.52, BLACK, {weight: 800, space: 0.02});
+    };
+    const [a, b] = String(s.sub ?? 'СУДА|ПЛОЩАДКИ 1-9;ГРУЗ|АНГАРЫ А1 А2').split(';'), m = w * 0.5;
+    box(side + h * 0.02, m - h * 0.03, 'ship', a); box(m + h * 0.03, w - side - h * 0.02, 'freight', b);
+    g.fillStyle = BLACK; g.fillRect(0, top, w, foot);
+    arrow(g, way === '<' ? foot * 0.62 : w - foot * 0.62, top + foot * 0.52, foot * 0.62, way, YELLOW);
+    words(g, s.text, way === '<' ? foot * 1.15 : foot * 0.3, top + foot * 0.54, foot * 0.62, w * 0.5, WHITE, {space: 0.03});
+    if (s.note) words(g, s.note, way === '<' ? w - foot * 1.5 : w - foot * 1.3, top + foot * 0.54, foot * 0.46, w * 0.22, YELLOW, {weight: 700, align: 'right'});
+    hatch(g, way === '<' ? w - foot * 1.2 : 0, top + foot * 0.18, foot * 0.95, foot * 0.66, YELLOW, foot * 0.44);
   },
   'c-poster'(g, w, h, s) {
     const name = s.tag in PICTURE ? s.tag : 'crane', [a, b] = GROUND[name];

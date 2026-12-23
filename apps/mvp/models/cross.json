@@ -1,0 +1,17 @@
+{
+  "comment": "What stands in «Развилка» (city stage 3, ADR 0090), in the frame of hub.json: y 0 = the port's level, -z = north. The open air is cut in hub.json (cross); here are the jambs of the portal to «Терминал 1» and the crates in the corner that stop the body. gen-places.mjs makes the colliders from this file, make_cross.py the model: one source for both.",
+  "gate": {"z": [-20.35, -11.65], "top": 5.0},
+  "crates": [-27.7, 0, -11.7, -26.1, 1.25, -10.1],
+  "fan": {"at": [-29.1, 7.9, -20], "r": 2.2},
+  "grate": [-30.9, -21.8, -27.3, -18.2],
+  "decks": [],
+  "flights": [],
+  "rails": [],
+  "solid": [
+    [-34.4, 0, -21, -33.72, 5.4, -20.35], [-34.4, 0, -11.65, -33.72, 5.4, -11],
+    [-27.7, 0, -11.7, -26.1, 1.25, -10.1]
+  ],
+  "posts": [],
+  "kiosks": [],
+  "bollards": []
+}

@@ -56,6 +56,15 @@ Object.assign(VOICES, {
     k.lfo(1.31, 0.10, water.gain); k.lfo(0.23, 0.05, water.gain);
     return {sources: k.sources};
   }},
+  /** Transformers: the hum of the mains and its even harmonics, a breath of the cooling fins. */
+  transformers: {bus: 'sfx', spatial: true, make(E, g) {
+    const k = kit(E), am = k.gain(0.8);
+    for (const [f, a] of [[100, 0.30], [200, 0.12], [300.6, 0.05], [100.7, 0.16]]) k.chain(k.osc('sine', f), k.gain(a), am);
+    k.chain(am, g);
+    k.lfo(0.31, 0.16, am.gain);
+    k.chain(k.noise('pink'), k.filt('bandpass', 520, 1.1), k.gain(0.05), g);
+    return {sources: k.sources};
+  }},
   /** A winding engine: the motor's drone, the teeth of the gear, the rope on the drum. */
   winch: {bus: 'sfx', spatial: true, make(E, g) {
     const k = kit(E), teeth = k.gain(0.10), rope = k.gain(0.05);
@@ -82,6 +91,13 @@ const POINTS = [
   // «Колодец»: the winding engine in the wall, the works at the bottom of the shaft.
   {voice: 'winch', at: [-1.2, 22.1, -34.0], ref: 3, far: 28, gain: 0.10, room: 'works'},
   {voice: 'fans', at: [8.5, 13.0, -34.0], ref: 8, far: 36, gain: 0.11, room: 'works'},
+  // «Проход 2»: the tea stall, the voices of the shop, the water in the great main.
+  {voice: 'kitchen', at: [-14.8, 21.3, -28.6], ref: 1.8, far: 14, gain: 0.05, room: 'passage'},
+  {voice: 'murmur', at: [-8.5, 21.4, -17.5], ref: 3, far: 18, gain: 0.05, room: 'passage'},
+  {voice: 'pumps', at: [-20.0, 24.6, -26.3], ref: 4, far: 20, gain: 0.05, room: 'passage'},
+  // «Развилка»: the fan overhead, the transformers behind the mesh.
+  {voice: 'fans', at: [-29.1, 27.6, -20.0], ref: 5, far: 30, gain: 0.12, room: 'works'},
+  {voice: 'transformers', at: [-25.2, 21.2, -18.7], ref: 2, far: 16, gain: 0.07, room: 'works'},
 ];
 /** What is heard now and then: a one-shot, where, the seconds between two of them. */
 const NOW_AND_THEN = [
