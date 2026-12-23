@@ -207,7 +207,9 @@ reports; `law_surrender {}` while the patrol sees the player; `law_relay {}` at
 the box of the relay: no reports for ten minutes. A crime that nobody saw or
 reported leaves no record. The way from the first look at «Оранжереи» to the
 cell of «Тишина» is one function for every bot: `storyToCell(bot)` of
-`tools/law-way.mjs`.
+`tools/law-way.mjs`. A bolt of the player that goes through somebody of a
+town tells the fact `person_hit {place, spot, name, at, s}`: they sit on
+their heels for `s` seconds, and it is a crime `wound`.
 
 A `thing`: `{id, kind, name, g, ml?, ml_max?, charge?, good?, quality?, module?,
 loc: {at: 'hand'|'hands'|'belt'|'pack'|'sling'|'hip'|'back'|'world'|'locker'|'spot', …}, pos?}`.
