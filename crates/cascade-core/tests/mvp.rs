@@ -1478,7 +1478,7 @@ fn the_lift_is_worked_from_its_post_and_a_scan_can_be_stopped() {
 fn a_nose_up_take_off_never_moves_faster_than_its_speed() {
     let mut contacts = 0;
     // (seconds straight up first, up thrust, pitch, forward, roll, frame time)
-    for (lift, up, pitch, fwd, roll, dt) in [
+    let cases = [
         (0.4, 0.2, 1.0, 0.0, 0.0, 1.0 / 60.0),
         (0.6, 0.0, 1.0, 0.0, 0.0, 1.0 / 60.0),
         (0.8, 0.1, 1.0, -0.3, 0.0, 1.0 / 60.0),
@@ -1488,7 +1488,12 @@ fn a_nose_up_take_off_never_moves_faster_than_its_speed() {
         (1.0, -0.2, 1.0, 0.0, 0.0, 1.0 / 60.0),
         (0.6, -1.0, 1.0, 0.0, 0.0, 1.0 / 60.0),
         (0.9, -1.0, -0.6, 0.0, 0.5, 1.0 / 30.0),
-    ] {
+    ];
+    // Coupled, the ship keeps off the ground and the walls by itself (ADR
+    // 0072); decoupled, it strikes them.
+    for ((lift, up, pitch, fwd, roll, dt), coupled) in
+        (cases.iter().map(|c| (*c, 1.0))).chain(cases.iter().map(|c| (*c, 0.0)))
+    {
         let mut w = world();
         let mut prev_pos = w.ship.pos;
         let mut prev_v = len(w.ship.vel);
@@ -1497,9 +1502,9 @@ fn a_nose_up_take_off_never_moves_faster_than_its_speed() {
         for i in 0..n {
             let t = i as f64 * dt;
             let input = if t < lift {
-                [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+                [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, coupled, 0.0]
             } else {
-                [0.0, up, fwd, pitch, 0.0, roll, 0.0, 1.0, 0.0]
+                [0.0, up, fwd, pitch, 0.0, roll, 0.0, coupled, 0.0]
             };
             let wear = w.ship.component("hull").unwrap().history.len();
             w.step(&input, dt);
@@ -1512,7 +1517,7 @@ fn a_nose_up_take_off_never_moves_faster_than_its_speed() {
             worst = worst.max(d / bound);
             assert!(
                 d <= bound,
-                "lift {lift} pitch {pitch} roll {roll} dt {dt}: frame {i} moved {d:.3} m, bound {bound:.3} m (speed {prev_v:.2} → {v:.2}), mode {:?}",
+                "lift {lift} pitch {pitch} roll {roll} dt {dt} coupled {coupled}: frame {i} moved {d:.3} m, bound {bound:.3} m (speed {prev_v:.2} → {v:.2}), mode {:?}",
                 w.ship.mode
             );
             prev_pos = w.ship.pos;

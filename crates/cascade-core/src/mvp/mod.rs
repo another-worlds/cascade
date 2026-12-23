@@ -24,6 +24,7 @@ pub mod flight;
 pub mod guard;
 pub mod impact;
 pub mod math;
+pub mod near;
 pub mod noise;
 pub mod pirate;
 pub mod places;
@@ -55,7 +56,7 @@ pub struct FactRec {
 }
 
 /// Values of `ship()`, in order. See `cascade_web::MvpWorld::ship`.
-pub const SHIP_ARRAY_LEN: usize = 48;
+pub const SHIP_ARRAY_LEN: usize = 58;
 
 /// The whole MVP world.
 #[derive(Clone, Debug)]
@@ -84,6 +85,8 @@ pub struct World {
     pub systems: systems::Systems,
     /// The landing help while it flies.
     pub assist: Option<assist::Assist>,
+    /// What stands near the hull and how the ship keeps off it.
+    pub near: near::Near,
     /// The moon's district: its trade, roads, vehicles, law and stories.
     pub region: region::Region,
     /// World time, seconds (one world second per real second).
@@ -137,6 +140,7 @@ impl World {
             guard: guard::Guard::default(),
             systems: systems::Systems::default(),
             assist: None,
+            near: near::Near::default(),
             region,
             t: 0.0,
             real: 0.0,
@@ -309,6 +313,8 @@ impl World {
         };
         let [qw, qx, qy, qz] = s.q.0;
         let y = &self.systems;
+        let n = &self.near;
+        let free = |i: usize| n.free[i].min(999.0);
         let out = vec![
             s.pos[0],
             s.pos[1],
@@ -371,6 +377,20 @@ impl World {
             (y.power[0] * 100 + y.power[1] * 10 + y.power[2]) as f64,
             self.guns.energy,
             y.gain(false) * s.thrust_factor(),
+            // Near the hull (near.rs): the free way right, left, up, down (of
+            // the gear), back and ahead.
+            free(0),
+            free(1),
+            free(2),
+            free(3),
+            free(4),
+            free(5),
+            // Seconds to the strike ahead (−1: none) and its speed, the flags
+            // of the help, the nearest solid.
+            n.strike.map_or(-1.0, |x| x.t),
+            n.strike.map_or(0.0, |x| x.v),
+            n.flags(),
+            n.gap.min(999.0),
         ];
         debug_assert_eq!(out.len(), SHIP_ARRAY_LEN);
         out

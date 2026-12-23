@@ -4,6 +4,7 @@
 // What stays broken until the port (OLD) is said for eight seconds; then it
 // is a quiet line, and what is new comes before it.
 import {MODE} from '../game/frames.mjs';
+import {SIDES} from './near.mjs';
 
 const OLD = new Set(['power', 'hull', 'shield', 'fuel', 'boost']);
 /** The lift of a whole ship, m/s² (flight.rs, A_SIDE). */
@@ -31,6 +32,14 @@ export function createAlerts({W, game, C}) {
       else if (h < 60 && sink > 4 && h < stop * 1.5 + sink * 0.35) add('sink', `СНИЖЕНИЕ ${sink.toFixed(0)} М/С`, 1);
       if (h < 30 && S.speed < 30 && sink > 0.4 && g.gearTarget < 0.5) add('gear', 'ШАССИ УБРАНО', 2);
       if (h < 25 && g.gearTarget > 0.5 && F.tilt > 15) add('tilt', `НАКЛОН ${F.tilt.toFixed(0)}°`, 1);
+    }
+    if (S.mode === MODE.flight) {
+      // A solid on this line that the ship no longer stops before: the pilot flies decoupled, or came too fast.
+      if (S.strikeT >= 0 && S.strikeT < 6 && !out.some((x) => x.id === 'pull')) add('strike', `ПРЕГРАДА · ${Math.max(1, Math.ceil(S.strikeT))} С`, S.strikeT < 3 ? 2 : 1);
+      // What holds the ship, and the way out in keys.
+      const way = S.wedged || S.blocked >= 0 ? C.near.way() : '';
+      if (S.wedged) add('wedge', `КОРПУС ЗАЖАТ: ${SIDES.filter((x, i) => S.touch >> i & 1).map((x) => x.at).slice(0, 2).join(' И ')}${way ? ` · ВЫХОД ${way}` : ''}`, 1);
+      else if (S.blocked >= 0) add('block', `${SIDES[S.blocked].at} ПРЕГРАДА${way ? ` · МЕСТО ${way}` : ''}`, 1);
     }
     if (at?.phase === 'warned') add('lane', `КОРИДОР: ${Math.max(0, Math.ceil(at.deadline - t))} С`, 2);
     if (at && at.phase !== 'warned' && at.intrusion > 0.5) add('port', 'УЙДИТЕ ОТ ПРИЧАЛА', 2);

@@ -225,8 +225,9 @@ export function drawRadar3(ctx, w, h, d) {
 
 /** Setting down: the pad from above in the ship's frame, the drift and where it leads, the height. */
 export function drawLanding(ctx, w, h, d) {
-  drawPage(ctx, w, h, d.pad ? `ПОСАДКА · ${d.pad}` : 'ПОСАДКА', (c) => {
-    const size = 332, cx = 6 + size / 2, cy = 4 + size / 2, span = (d.height ?? 99) < 40 ? 44 : 130, k = size / span;
+  const tight = d.free.some((m) => m != null && m < 40);
+  drawPage(ctx, w, h, d.pad ? `ПОСАДКА · ${d.pad}` : !d.gear && tight ? 'ГАБАРИТ' : 'ПОСАДКА', (c) => {
+    const size = 332, cx = 6 + size / 2, cy = 4 + size / 2, span = tight || (d.height ?? 99) < 40 ? 44 : 130, k = size / span;
     c.save();
     c.beginPath(); c.rect(6, 4, size, size); c.clip();
     c.fillStyle = COL.panel; c.fillRect(6, 4, size, size);
@@ -242,6 +243,19 @@ export function drawLanding(ctx, w, h, d) {
       const m = d.outline.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4], [0, 0]);
       c.lineWidth = 3; c.beginPath(); c.arc(cx + m[0] * k, cy + m[1] * k, 10, 0, 7); c.moveTo(cx + m[0] * k - 18, cy + m[1] * k); c.lineTo(cx + m[0] * k + 18, cy + m[1] * k); c.moveTo(cx + m[0] * k, cy + m[1] * k - 18); c.lineTo(cx + m[0] * k, cy + m[1] * k + 18); c.stroke();
     }
+    // The walls on the four sides: a line where each stands (at the edge when it is farther), its metres beside.
+    const [right, left, top, , back, ahead] = d.free, tone = (m) => (m < 1.5 ? COL.amber : m < 4 ? COL.white : COL.cyan);
+    const wall = (m, x, y, half, across, tx, ty, align) => {
+      if (m == null) return;
+      const lim = size / 2 - 5, at = Math.min(half * k + m * k, lim), far = half * k + m * k > lim, q = (across ? 6 : 9) * k;
+      c.strokeStyle = tone(m); c.globalAlpha = far ? 0.45 : 1; c.lineWidth = far ? 4 : m < 4 ? 11 : 7;
+      c.beginPath();
+      if (across) { c.moveTo(cx - q, cy + y * at); c.lineTo(cx + q, cy + y * at); } else { c.moveTo(cx + x * at, cy - q); c.lineTo(cx + x * at, cy + q); }
+      c.stroke(); c.globalAlpha = 1;
+      text(c, m < 10 ? ru(m) : String(m), tx, ty, {size: 34, weight: 800, color: tone(m), align});
+    };
+    wall(right, 1, 0, 5, false, 6 + size - 12, 46, 'right'); wall(left, -1, 0, 5, false, 18, 46, 'left');
+    wall(ahead, 0, -1, 9, true, cx, 40, 'center'); wall(back, 0, 1, 9, true, cx, size - 8, 'center');
     // The feet and the hull's outline.
     c.strokeStyle = COL.white; c.lineWidth = 3;
     poly(c, [[-2, -9], [2, -9], [4.6, -4], [4.6, 8], [-4.6, 8], [-4.6, -4]].map(([x, z]) => [cx + x * k, cy + z * k])); c.stroke();
@@ -256,7 +270,8 @@ export function drawLanding(ctx, w, h, d) {
     // Height and sink at the right.
     const x = 352, sink = -d.vs, zone = sink <= Math.max(2, d.height / 6) ? COL.green : sink <= Math.max(4, d.height / 3) ? COL.amber : COL.red;
     text(c, d.height == null ? '—' : d.height < 10 ? ru(d.height) : String(Math.round(d.height)), MFD_W - 10, 70, {size: 74, weight: 700, align: 'right'});
-    text(c, 'метров', MFD_W - 10, 104, {size: 28, align: 'right', color: COL.dim});
+    if (top == null) text(c, 'метров', MFD_W - 10, 104, {size: 28, align: 'right', color: COL.dim});
+    else { text(c, 'потолок', x, 106, {size: 28, color: COL.dim}); text(c, top < 10 ? ru(top) : String(top), MFD_W - 10, 106, {size: S, align: 'right', weight: 700, color: tone(top)}); }
     text(c, `${sink >= 0 ? '▼' : '▲'} ${ru(Math.abs(d.vs))}`, MFD_W - 10, 160, {size: SIZE.big, weight: 700, align: 'right', color: sink > 0 ? zone : COL.white});
     text(c, 'снос', x, 206, {size: 28, color: COL.dim}); text(c, ru(dr), MFD_W - 10, 206, {size: S, align: 'right', color: col});
     text(c, 'наклон', x, 246, {size: 28, color: COL.dim}); text(c, `${Math.round(d.tilt)}°`, MFD_W - 10, 246, {size: S, align: 'right', color: d.tilt < 10 ? COL.green : d.tilt < 15 ? COL.amber : COL.red});

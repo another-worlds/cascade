@@ -45,6 +45,7 @@
 //! origin at the hull centre, landing gear bottom at y = −3.5.
 use super::World;
 use super::beacons::nearest_body;
+use super::near::Hit;
 use super::math::{Quat, V3, add, cross, dist, dot, len, mad, norm, scale, sub};
 use super::terrain::{ATMOSPHERE, MAX_HEIGHT, PLANET, bodies};
 use serde::Serialize;
@@ -136,8 +137,12 @@ pub const BOUNCE: f64 = 0.3;
 /// ship inside the ground or a solid gets an outward speed of its depth over
 /// this time, seconds…
 pub const DEPEN_TIME: f64 = 0.15;
-/// …but no more than this, m/s, so a deep contact resolves over a few frames.
-pub const DEPEN_SPEED: f64 = 6.0;
+/// …but no more than this, m/s: a deep contact resolves over some frames, and
+/// the way out is never a blow for the next wall (less than [`HIT_SPEED`] and
+/// the slowest [`LAND_SPEED_WORN`]). At 6 m/s it was one: a ship between a
+/// floor and a ceiling was thrown from one to the other until nothing was left
+/// of its hull (Лёша, 2026-12-23).
+pub const DEPEN_SPEED: f64 = 2.0;
 
 /// Speed caps by the height of the gear over the ground or a pad, m/s at the
 /// touch and m/s per metre: on the side and vertical axes always, and in the
@@ -674,16 +679,20 @@ impl World {
             self.ship.altitude = self.terrain.altitude(body, self.ship.pos).1;
             self.t += dt;
             self.mine_tick(input, dt);
+            self.near_stand(input);
             return;
         }
         let n = (dt / SUBSTEP).ceil().max(1.0) as usize;
         let h = dt / n as f64;
         for _ in 0..n {
+            self.near_look();
+            self.near_shuttles();
             let held = self.assisted(input);
             self.fly_substep(&held, h);
             self.t += h;
             self.mine_tick(input, h);
         }
+        self.near_tell(input);
     }
 
     fn fly_substep(&mut self, input: &Input, h: f64) {
@@ -716,14 +725,13 @@ impl World {
         // Down: no faster than the ship can stop, by the thrust that is sure
         // (the boost may end on the way). Without the landing mode the key
         // moves the ship along its own axis.
+        let a_sure = self.near_sure()[0];
         let sink = if input.coupled && !input.brake && input.thrust[1] < 0.0 {
-            let sure = self.systems.gain(false) * self.forge_bonus("ship", "thrust");
-            let a = A_SIDE * self.ship.thrust_factor() * sure * self.ship.manoeuvre();
             let own = ground_up.unwrap_or_else(|| self.ship.up());
             [Some((self.ship.clear, here_up)), self.roof_under()]
                 .into_iter()
                 .flatten()
-                .map(|(h, up)| (sink_cap(h, a), dot(own, up)))
+                .map(|(h, up)| (sink_cap(h, a_sure), dot(own, up)))
                 .filter(|(_, k)| *k > 0.2)
                 .fold(f64::INFINITY, |m, (v, k)| m.min(v / k))
         } else {
@@ -759,6 +767,9 @@ impl World {
         let room = turn_room(s.q, here_up, s.clear, s.w);
         s.w[0] *= room;
         s.w[2] *= room;
+        // Beside a wall it turns only as far as its corners have room.
+        self.ship.w = self.near_turn(self.ship.w, input.coupled);
+        let s = &mut self.ship;
         s.q = s.q.integrate_local(s.w, h);
         // Translation: what the pilot asks for, as an acceleration in the
         // ship frame, within the thrusters.
@@ -805,6 +816,14 @@ impl World {
                 if t[2] < 0.0 { t[2] * main } else { t[2] * side },
             ]
         };
+        // Near walls and ceilings the ship brakes itself (near.rs): coupled only.
+        self.near.brake = 0.0;
+        let want = if input.coupled && !input.brake && f > 0.0 {
+            self.near_hold(want, main)
+        } else {
+            want
+        };
+        let s = &mut self.ship;
         let jerk = if input.brake { JERK_BRAKE } else { JERK };
         s.acc = if f > 0.0 {
             slew(s.acc, want, jerk * h)
@@ -906,27 +925,53 @@ impl World {
     /// by velocity (an outward speed of the depth over [`DEPEN_TIME`], at most
     /// [`DEPEN_SPEED`]); the caller takes the step again with that velocity.
     pub(crate) fn bounce(&mut self, n: V3, depth: f64, hard_landing: bool) {
+        self.strike(n, hard_landing);
         let vn = dot(self.ship.vel, n);
-        let at = self.ship.pos;
-        if vn < 0.0 {
-            let speed = -vn;
-            if hard_landing && speed >= self.ship.land_speed() {
-                self.record_wear("gear", 10, "жёсткая посадка", at);
-                self.record_wear("power_block", 5, "жёсткая посадка", at);
-            } else if speed >= HIT_SPEED {
-                let steps = (speed / HIT_SPEED).floor() as i64;
-                self.record_wear("hull", 5 * steps, &format!("удар {speed:.0} м/с"), at);
-                self.record_wear(
-                    "power_block",
-                    5 * steps,
-                    &format!("удар {speed:.0} м/с"),
-                    at,
-                );
-            }
-        }
-        let out = (BOUNCE * (-vn).max(0.0)).max((depth.max(0.0) / DEPEN_TIME).min(DEPEN_SPEED));
+        let out = push_out(depth);
         if vn < out {
             self.ship.vel = mad(self.ship.vel, n, out - vn);
+        }
+    }
+
+    /// The blow itself: what closes comes back at [`BOUNCE`] of its speed and
+    /// wears the ship when it was fast. Rest wears nothing.
+    fn strike(&mut self, n: V3, hard_landing: bool) {
+        let vn = dot(self.ship.vel, n);
+        if vn >= 0.0 {
+            return;
+        }
+        let (at, speed) = (self.ship.pos, -vn);
+        if hard_landing && speed >= self.ship.land_speed() {
+            self.record_wear("gear", 10, "жёсткая посадка", at);
+            self.record_wear("power_block", 5, "жёсткая посадка", at);
+        } else if speed >= HIT_SPEED {
+            let steps = (speed / HIT_SPEED).floor() as i64;
+            let cause = format!("удар {speed:.0} м/с");
+            self.record_wear("hull", 5 * steps, &cause, at);
+            self.record_wear("power_block", 5 * steps, &cause, at);
+        }
+        self.ship.vel = mad(self.ship.vel, n, speed * (1.0 + BOUNCE));
+    }
+
+    /// All the solids that the hull is in: every blow first, then the way out
+    /// of them together. What presses from both sides holds the ship still
+    /// between them, and it goes out along them.
+    fn contacts(&mut self, hits: &[Hit]) {
+        for (n, _) in hits {
+            self.strike(*n, false);
+        }
+        for (n, depth) in hits {
+            let against = (hits.iter())
+                .filter(|(m, _)| dot(*m, *n) < -0.5)
+                .fold(0.0, |a: f64, (_, d)| a.max(push_out(*d)));
+            let out = push_out(*depth) - against;
+            let vn = dot(self.ship.vel, *n);
+            if against > 0.0 {
+                // Between two: only toward the shallower contact.
+                self.ship.vel = mad(self.ship.vel, *n, out - vn);
+            } else if vn < out {
+                self.ship.vel = mad(self.ship.vel, *n, out - vn);
+            }
         }
     }
 
@@ -1031,47 +1076,13 @@ impl World {
     }
 
     fn collide_solids(&mut self) {
-        let ea = [
-            HULL_HALF[0],
-            (HULL_HALF[1] - HULL_SOLID_BOTTOM) * 0.5,
-            HULL_HALF[2],
-        ];
-        let centre_local = [0.0, (HULL_HALF[1] + HULL_SOLID_BOTTOM) * 0.5, 0.0];
-        let mut pushes = Vec::new();
-        for (_, p) in &self.places.list {
-            if dist(self.ship.pos, p.frame.origin) > 50_000.0 {
-                continue;
-            }
-            let ca = p.frame.to_local(self.ship.to_system(centre_local));
-            let ua = [
-                p.frame.dir_to_local(self.ship.q.rotate([1.0, 0.0, 0.0])),
-                p.frame.dir_to_local(self.ship.q.rotate([0.0, 1.0, 0.0])),
-                p.frame.dir_to_local(self.ship.q.rotate([0.0, 0.0, 1.0])),
-            ];
-            for so in &p.solids {
-                let lo = [
-                    so.min[0].min(so.max[0]),
-                    so.min[1].min(so.max[1]),
-                    so.min[2].min(so.max[2]),
-                ];
-                let hi = [
-                    so.min[0].max(so.max[0]),
-                    so.min[1].max(so.max[1]),
-                    so.min[2].max(so.max[2]),
-                ];
-                let cb = scale(add(lo, hi), 0.5);
-                let eb = scale(sub(hi, lo), 0.5);
-                // Quick reject by bounding spheres.
-                if dist(ca, cb) > len(eb) + 11.0 {
-                    continue;
-                }
-                if let Some((n, depth)) = obb_aabb(ca, ua, ea, cb, eb) {
-                    pushes.push((p.frame.dir_to_system(n), depth));
-                }
-            }
-        }
-        for (n, depth) in pushes {
-            self.bounce(n, depth, false);
-        }
+        let hits = self.near_hits();
+        self.near_touched(&hits);
+        self.contacts(&hits);
     }
+}
+
+/// The speed at which a contact this deep is left, m/s.
+fn push_out(depth: f64) -> f64 {
+    (depth.max(0.0) / DEPEN_TIME).min(DEPEN_SPEED)
 }
