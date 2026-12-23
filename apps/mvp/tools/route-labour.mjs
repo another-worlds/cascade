@@ -5,17 +5,39 @@
 // at «Север» and a cassette at the planting post of the greenhouses.
 //
 // Usage: node tools/route-labour.mjs BUILD_DIR OUT_DIR [--shots=0] [--node] [--only=PART,PART…]
-// Parts: chain, careless, norm, stand, prison, press, planter; without `--only` all of them.
+// Parts: planter, chain, careless, norm, stand, prison, press; without `--only` all of them.
 import {runBot} from './region-bot.mjs';
 import {installLabour} from './labour-kit.mjs';
 
 await runBot('route-labour', async ({opt, log, check, shot, ev}) => {
   await ev(installLabour);
-  const PARTS = ['chain', 'careless', 'norm', 'stand', 'prison', 'press', 'planter'], want = opt.only ? String(opt.only).split(',') : PARTS;
+  const PARTS = ['planter', 'chain', 'careless', 'norm', 'stand', 'prison', 'press'], want = opt.only ? String(opt.only).split(',') : PARTS;
   const only = (n) => want.includes(n);
   // A name with a slip in it would check nothing and still pass.
   check('the parts asked for exist', want.every((n) => PARTS.includes(n)), want);
   const acc = () => ev(() => { const s = JSON.parse(__mvp.core.state()); return s.wallet; });
+
+  // First, while there is water: with the pump of «Ледник» at rest the greenhouses are dry in nine minutes.
+  if (only('planter')) {
+    const p = await ev(() => {
+      const B = __bot, M = B.M, W = B.R.labour.planter; B.jump('labour-planter');
+      const at = (id) => { const q = W.point(id); if (!q) throw new Error(`nothing for ${id} at the post: ${JSON.stringify(M.visorLines())}`); B.look(q); return M.visorLines(); };
+      const out = {};
+      at('cart'); B.key('KeyE'); M.advance(1.6); out.held = B.hand()?.kind;
+      at('bench'); B.key('KeyE'); M.advance(1.6); B.R.refresh();
+      at('valve'); M.input({KeyE: true}); const t0 = B.g.t; const [lo, hi] = B.R.data.labour.plant.good;
+      while (W.X.ml < (lo + hi) / 2 - 60 && B.g.t - t0 < 8) M.advance(0.05);
+      M.input({KeyE: false}); M.advance(1); B.R.refresh(); out.ml = W.X.st.ml;
+      at('lift'); B.key('KeyE'); M.advance(1.6); out.water = B.hand()?.ml;
+      B.walk([[10.6, -18.9]], {tol: 0.25});
+      at('rack'); B.key('KeyE'); M.advance(1.6); B.R.refresh();
+      out.made = W.X.st.made; out.job = B.R.st.labour.jobs.find((j) => j.id === 'farm_trays'); out.visor = M.visorLines();
+      return out;
+    });
+    log('the planting post', p);
+    check('a cassette with water by the mark is accepted', p.made === 1 && p.job?.have === 1, p);
+    await shot('planter');
+  }
 
   if (only('chain')) {
     const start = await ev(() => { const B = __bot; B.jump('labour-vein'); return {hand: B.hand()?.kind, visor: B.M.visorLines(), story: B.R.st.story?.list?.find((s) => s.id === 'forge')?.steps?.find((s) => s.now)?.id}; });
@@ -181,26 +203,5 @@ await runBot('route-labour', async ({opt, log, check, shot, ev}) => {
     log('the press', p);
     check('a straight blank becomes a good part', p.last?.ok && p.made === 1 && p.job?.have === 1, p);
     await shot('press');
-  }
-
-  if (only('planter')) {
-    const p = await ev(() => {
-      const B = __bot, M = B.M, W = B.R.labour.planter; B.jump('labour-planter');
-      const at = (id) => { const q = W.point(id); if (!q) throw new Error(`nothing for ${id} at the post: ${JSON.stringify(M.visorLines())}`); B.look(q); return M.visorLines(); };
-      const out = {};
-      at('cart'); B.key('KeyE'); M.advance(1.6); out.held = B.hand()?.kind;
-      at('bench'); B.key('KeyE'); M.advance(1.6); B.R.refresh();
-      at('valve'); M.input({KeyE: true}); const t0 = B.g.t; const [lo, hi] = B.R.data.labour.plant.good;
-      while (W.X.ml < (lo + hi) / 2 - 60 && B.g.t - t0 < 8) M.advance(0.05);
-      M.input({KeyE: false}); M.advance(1); B.R.refresh(); out.ml = W.X.st.ml;
-      at('lift'); B.key('KeyE'); M.advance(1.6); out.water = B.hand()?.ml;
-      B.walk([[10.6, -18.9]], {tol: 0.25});
-      at('rack'); B.key('KeyE'); M.advance(1.6); B.R.refresh();
-      out.made = W.X.st.made; out.job = B.R.st.labour.jobs.find((j) => j.id === 'farm_trays'); out.visor = M.visorLines();
-      return out;
-    });
-    log('the planting post', p);
-    check('a cassette with water by the mark is accepted', p.made === 1 && p.job?.have === 1, p);
-    await shot('planter');
   }
 });

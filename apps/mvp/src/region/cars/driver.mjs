@@ -111,8 +111,8 @@ export function createDriver(R, {cars, byId, defs}) {
       if (bd > 3) want = Math.min(want, 7);
       if (ahead < 0) want = Math.min(want, 3.4); // the way is behind: round slowly
       if (J.pass) want = Math.min(want, 5);
-      // On the open road a standing vehicle is seen from afar and passed on the move; in a yard it is a queue: wait.
-      const open = J.left > 160 && S[bi] > 90;
+      // On the open road a light vehicle passes a standing one on the move, seen from afar; a truck waits, and in a yard everybody does: it is a queue.
+      const open = c.kind !== 'truck' && J.left > 160 && S[bi] > 90;
       let block = null;
       // Somebody stands or goes slower in front.
       for (const o of cars) {
