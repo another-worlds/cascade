@@ -30,7 +30,12 @@ export function createShift(R) {
 
   return {
     pump, sorter, carry, jumps,
-    step(dt) { for (const p of parts) p.step?.(dt); },
+    step(dt) {
+      for (const p of parts) p.step?.(dt);
+      // What the hands can do here is worth more than the word that one has arrived.
+      const g = R.g;
+      if (g.toast?.a.startsWith('На месте') && first('prompt')) g.toast = null;
+    },
     animate(dt) { for (const p of parts) p.animate?.(dt); carry.animate(dt); },
     press: (code) => !!first('press', code),
     release(code) { for (const p of parts) p.release?.(code); },

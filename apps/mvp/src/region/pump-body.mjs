@@ -110,6 +110,9 @@ export function pumpBody(group, x) {
   const dark = new THREE.Color(0x24323a), full = new THREE.Color(0xffffff), col = new THREE.Color();
 
   return {
+    /** The windows of the three legs, and how full and fast the water is in one. */
+    panes: pane,
+    flow: (i) => ({full: runs[i].full, v: runs[i].v}),
     /** The state of the machine each frame: `p` as the core tells it. */
     animate(p, dt, spin) {
       hub.rotation.z = -spin;

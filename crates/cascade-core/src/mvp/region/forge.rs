@@ -34,7 +34,7 @@ use std::sync::Arc;
 
 /// The debugger's starts of this part.
 pub const STAGES: &[&str] = &[
-    "start", "make", "build", "range", "stand", "pistol", "truck", "garage", "fit",
+    "start", "make", "build", "range", "stand", "pistol", "truck", "garage", "fit", "ship",
 ];
 /// The quality of everything a shop sells.
 pub const SHOP_Q: i64 = 500;
@@ -2119,15 +2119,23 @@ impl World {
                     self.thing_move(&id, TLoc::Hand);
                 }
             }
-            // A ready governor in the hands, the own rover in the yard.
-            "fit" => {
+            // A ready governor in the hands: the vehicle's one by the own
+            // rover in the yard, the ship's one under its service hatch.
+            "fit" | "ship" => {
                 self.forge_give(1);
-                self.forge_quick("governor", json!({}), true);
+                let id = if stage == "ship" {
+                    "thrust"
+                } else {
+                    "governor"
+                };
+                self.forge_quick(id, json!({}), true);
                 let made = self.region.forge.order.take().and_then(|o| o.thing);
                 if let Some(id) = made {
                     self.thing_give(&id);
                 }
-                return Some(self.repair_setup(stage));
+                if stage == "fit" {
+                    return Some(self.repair_setup(stage));
+                }
             }
             "truck" | "garage" => return Some(self.repair_setup(stage)),
             _ => return None,

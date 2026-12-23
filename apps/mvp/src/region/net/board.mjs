@@ -75,16 +75,17 @@ export function boardPage(R, K) {
       // Pay and conditions: what is known, two in a row.
       const f = [];
       if (it.pay || it.payNote) f.push(['Оплата', it.pay ? credits(it.pay) : it.payNote, COL.green]);
-      if (it.rep) f.push(['Отношения', `${K.org(it.rep[0]).short} ${it.rep[1] > 0 ? '+' : '−'}${Math.abs(it.rep[1])}`, it.rep[1] > 0 ? COL.green : COL.red]);
+      if (it.rep) f.push(['Отношения', `${it.rep[1] > 0 ? '+' : '−'}${Math.abs(it.rep[1])}`, it.rep[1] > 0 ? COL.green : COL.red, K.org(it.rep[0]).short]);
       if (it.units) f.push(['Груз', `${it.units} × ${groups(it.kg / it.units)} кг`, COL.text]);
       if (it.len) f.push([cap1(DANGER[it.danger] ?? 'дорога'), metres(it.len), DANGER_COL[it.danger] ?? COL.text]);
       if (it.minutes && f.length % 2) f.push(['Займёт', `${it.minutes} мин`, COL.text]);
       const fw = (PW - 14) / 2, y0 = Math.min(y - 14, by - 12 - Math.ceil(f.length / 2) * 104);
-      f.forEach(([a, b, c], i) => {
+      f.forEach(([a, b, c, who], i) => {
         const x = PX + (i % 2) * (fw + 14), fy = y0 + Math.floor(i / 2) * 104;
         ui.rect(x, fy, fw, 92, '#0a171e', 10);
         ui.text(a, x + 20, fy + 36, 28, COL.dim, {weight: 500, max: fw - 34});
-        ui.text(b, x + 20, fy + 78, 38, c, {weight: 700, max: fw - 34});
+        const w = ui.text(b, x + 20, fy + 78, 38, c, {weight: 700, max: fw - 34});
+        if (who) ui.text(who, x + 32 + w, fy + 78, 30, COL.text, {weight: 600, max: fw - 46 - w});
       });
     } else {
       // The steps, the present one marked; the list keeps it in view.

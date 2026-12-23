@@ -179,6 +179,9 @@ export function lookMaterial(id, u, {glass = false} = {}) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(kRough, 0.12, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = kMetal;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (kBumpK > 0.0) normal = kitBump(normal, kBump, kBumpK);')
+      // The page mirrors one studio with a big lamp for everything: only metal may show it, the rest keeps a sheen as bright as its own light, or a white pool lies on every floor and ceiling.
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+  { vec3 s = reflectedLight.indirectSpecular; float top = 0.03 + 0.28 * dot(vKl, vec3(0.3, 0.55, 0.15)), m = max(s.r, max(s.g, s.b)); reflectedLight.indirectSpecular = s * mix(top / (top + m), 1.0, metalnessFactor); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   if (${is('room')}) { vec3 q = normalize(cross(dFdx(vKp), dFdy(vKp))); if (dot(q, uKitEye - vKp) < 0.0) q = -q; totalEmissiveRadiance += kitRoom(vKp, normalize(vKp - uKitEye), q); }
   else totalEmissiveRadiance += diffuseColor.rgb * kGlow;`)

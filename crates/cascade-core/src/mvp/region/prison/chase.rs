@@ -108,7 +108,9 @@ impl World {
         // Lost: far enough, out of sight long enough, or so far from the
         // prison that the guards turn round.
         c.far = if c.dist > cc.away_m { c.far + dt } else { 0.0 };
-        c.lost = if c.seen { 0.0 } else { c.lost + dt };
+        // At first they know where the player went, though the wall hides him.
+        let hot = c.seen || c.t < cc.hot_s;
+        c.lost = if hot { 0.0 } else { c.lost + dt };
         let blind = c.lost > cc.blind_s && c.dist > cc.blind_m;
         let home = self.places.get(&cfg.place).map(|p| p.frame.origin);
         let leash = home.is_some_and(|h| dist(h, eyes) > cc.leash_m) && c.dist > 60.0;

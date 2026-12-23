@@ -214,7 +214,10 @@ fn the_pistol_in_the_hand_fires_by_its_own_numbers() {
         w.forge_tick(0.1);
         assert_eq!(w.region.forge.range.hits as i64, n);
     }
-    assert_eq!(w.fight.fighter.battery, own, "the carbine's cell is its own");
+    assert_eq!(
+        w.fight.fighter.battery, own,
+        "the carbine's cell is its own"
+    );
     assert_eq!(w.region.forge.range.weapon, gun.thing);
     // The same batteries for both; the full one goes into the pistol.
     let r = act(

@@ -123,6 +123,7 @@ export function createFight(W) {
   F.model = cb;
   /** A bolt of another weapon in the hands (region/forge/sidearm.mjs), from its own muzzle. */
   F.bolt = (from, r) => { const s = dist(from, r.to) / BOLT_VIS; addBolt('player', from, r.to, g.t, g.t + s, {hit: r.hit, solid: r.solid}); W.impacts?.shot(r, s); };
+  F.toggle = toggle;
 
   // ---- the gunmen in the outpost's group
   const root = new THREE.Group();
@@ -199,6 +200,12 @@ export function createFight(W) {
   Object.assign(vignette.style, {position: 'fixed', inset: '0', pointerEvents: 'none', opacity: '0', background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(190,20,12,0.55) 100%)'});
   document.body.appendChild(vignette);
   let vignetteK = 0;
+  // A death: the light goes out at once, then the eyes open in a bed (EX-4).
+  const lids = document.createElement('div');
+  Object.assign(lids.style, {position: 'fixed', inset: '0', pointerEvents: 'none', opacity: '0', background: '#000'});
+  document.body.appendChild(lids);
+  const LIDS = [[0, 1], [1.5, 1], [2.1, 0.45], [2.4, 0.85], [3.4, 0.25], [3.7, 0.45], [4.8, 0]]; // s after the death, how dark
+  const dark = (t) => { for (let i = 1; i < LIDS.length; i++) if (t < LIDS[i][0]) { const [a, b] = [LIDS[i - 1], LIDS[i]], k = (t - a[0]) / (b[0] - a[0]); return a[1] + (b[1] - a[1]) * k * k * (3 - 2 * k); } return 0; };
 
   // ---- input
   function toggle(v) {
@@ -320,13 +327,16 @@ export function createFight(W) {
     animate(dt);
   }
 
-  /** Death: the body wakes in the settlement (counted, like SC's respawn). */
+  /** Death: the body wakes in a bed: the hostel's, or the cell's for who serves a term (EX-4). */
   function onDeath(d) {
     F.deaths++;
     F.carbine = false;
+    F.downT = g.t; vignetteK = 0;
     if (W.tool === 'carbine') W.tool = null;
-    const f = g.frames.settlement;
-    if (f) {
+    const f = g.frames.settlement, R = W.region;
+    R?.vehicles?.drop?.();
+    const inBed = !!d.bed && !!R?.rest?.wakeIn?.(d.bed.place, d.bed.spot);
+    if (!inBed && f) {
       g.seated = false; g.anim = null;
       g.frame = f;
       const sp = f.data.spawn;
@@ -338,7 +348,8 @@ export function createFight(W) {
     g.lastEye = null;
     g.checks.deaths = (g.checks.deaths ?? 0) + 1;
     g.checks.log.push({t: +g.t.toFixed(2), ev: 'respawn', deaths: d.deaths, ship_claimed: d.ship_claimed});
-    W.toast('Вы очнулись в «Куполе»', d.ship_claimed ? 'судно возвращено страховкой на Площадку 1' : 'костюм восстановлен', 7);
+    if (inBed && d.bed.place === 'prison') W.toast('Вы очнулись в камере', 'врач каторги своё дело знает · срок идёт дальше', 9);
+    else W.toast(inBed ? 'Вы очнулись на своей койке' : 'Вы очнулись в «Куполе»', d.ship_claimed ? 'судно возвращено страховкой на Площадку 1' : 'вас нашли и довезли · вещи при вас, скафандр цел', 9);
   }
 
   // ---- drawing (and the animation that runs drawn or not)
@@ -481,6 +492,7 @@ export function createFight(W) {
     }
     const low = fi && !g.seated && fi.health < 35 ? 0.35 + 0.15 * Math.sin(g.t * 4) : 0;
     vignette.style.opacity = String(Math.min(1, Math.max(vignetteK, low)));
+    if (F.downT != null) { const t = g.t - F.downT; lids.style.opacity = String(t < 0 ? 0 : +dark(t).toFixed(3)); if (t < 0 || t > 5) { F.downT = null; lids.style.opacity = '0'; } }
   }
 
   /** The wristband's suit data (page 1 during the contract). */

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {cached, FONT} from '../places.mjs';
-import {slimTexture} from './slim.mjs';
+import {slimGeometry, slimTexture} from './slim.mjs';
 
 /** Paints of the two machines: few, clean, one accent for what is touched. */
 export const P = {
@@ -87,7 +87,9 @@ export class Shape {
     const g = new THREE.Group();
     g.name = name;
     for (const [kind, list] of this.lists) {
-      const m = new THREE.Mesh(mergeGeometries(list), material(kind));
+      const geo = mergeGeometries(list);
+      // The lamps keep their numbers: a shot looks for them with a ray (cockpit/impacts.mjs).
+      const m = new THREE.Mesh(kind === 'lit' ? geo : slimGeometry(geo), material(kind));
       m.name = `${name}:${kind}`;
       g.add(m);
     }

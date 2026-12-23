@@ -15,6 +15,7 @@ import {createGuards} from './prison/guards.mjs';
 import {createWorks} from './prison/works.mjs';
 import {addScreens, mmss} from './prison/screens.mjs';
 import {createLamp} from './lamp.mjs';
+import {createRobe} from './prison/robe.mjs';
 import './prison/sounds.mjs';
 import './prison/look.mjs';
 
@@ -40,7 +41,7 @@ export function createPrison(R) {
     /** Where the eyes go to hold the signal at `k` (0…1) of the band: for the bots. */
     bandPoint: (t, k) => R.screens.pointAt(t.id, 80 + k * (t.panel.w - 160), t.panel.h * 0.5),
   };
-  const W = createWorks(R), G = createGuards(R);
+  const W = createWorks(R), G = createGuards(R), robe = createRobe(R);
   addScreens(R, P);
 
   /** Something of this kind on the person, or null. */
@@ -217,8 +218,11 @@ export function createPrison(R) {
     near = dist(F.prison.origin, eye); nearStash = F.stash ? dist(F.stash.origin, eye) : 1e9;
     const here = near < 260;
     if (here) { G.step(dt, true); stepDoors(); } else G.step(dt, false);
+    // A prisoner's things are behind a door that only rattles.
+    const box = here && R.hands?.lockers?.byId?.('prison/intake_locker');
+    if (box) box.mine = !s.held;
     W.step(dt, here); W.stashStep(nearStash < 90);
-    look(); stepHold(dt); stepHack(dt);
+    look(); stepHold(dt); stepHack(dt); robe.step(!!s.robe);
     // Words go on by themselves.
     if (words.length) {
       if (wordT === 0) R.toast(words[0].who, words[0].t, words[0].s + 0.1);
