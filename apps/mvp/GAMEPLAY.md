@@ -61,6 +61,11 @@ are poses in the frame of the vehicle or the place.
 | `…/region/prison.rs` | the sentence and the work in «Тишина», the way out, the register's hack |
 | `…/region/squads.rs` | raids, patrols, convoys |
 | `…/region/story.rs`, `crates/cascade-core/data/mvp-stories.json` | the stories' steps |
+| `crates/cascade-core/src/mvp/atc.rs` | ship: the dispatcher of Д1, corridors, warnings, fines, bans, the shuttles |
+| `…/mvp/impact.rs` | ship: where a shot lands and what it does: marks, crates, screens, lamps, people who duck |
+| `…/mvp/guard.rs` | ship: the guards of a place: the warning, the drone, the bolts |
+| `…/mvp/systems.rs` | ship: the ship's boost, heat, pips, shield by sectors, hull, the start of the cockpit |
+| `…/mvp/assist.rs` | ship: the landing help |
 | `apps/mvp/src/region/index.mjs` | the page's hub: static data, state at 5 Hz, hooks of the parts |
 | `…/src/region/places.mjs`, `look.mjs` | building the places of the district |
 | `…/src/region/roads.mjs` | the ribbons, signs and posts of the roads |
@@ -72,6 +77,12 @@ are poses in the frame of the vehicle or the place.
 | `…/src/region/net.mjs`, `labour.mjs`, `shift.mjs`, `forge.mjs`, `law.mjs`, `prison.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
 | `…/src/region/dust.mjs`, `cars/driver.mjs`, `cars/sounds.mjs` | dust, smoke, steam and sparks for everybody; the bots' driver; the vehicles' sounds |
 | `…/src/wrist/*` | the wristband's apps and the star map |
+| `apps/mvp/src/cockpit/index.mjs` | ship: the cockpit's half of the page: keys in the seat, the flight as the pilot feels it |
+| `…/cockpit/hud.mjs`, `vector.mjs` | ship: the display on the combiner glass, its strokes and letters |
+| `…/cockpit/screens.mjs`, `pages.mjs`, `alerts.mjs` | ship: the four screens' pages, the warnings by priority |
+| `…/cockpit/controls.mjs`, `harm.mjs`, `plume.mjs` | ship: stick, throttle, pedals, the head, the legs; what hits do in the cockpit; the dust under the engines |
+| `…/cockpit/impacts.mjs`, `marks.mjs`, `particles.mjs`, `drone.mjs`, `noises.mjs` | ship: what shots do to the world, for everybody: `W.impacts.burst(i, t)`, `.particles` |
+| `…/cockpit/atc.mjs`, `traffic.mjs`, `geo.mjs` | ship: the dispatcher's calls and lights, the shuttles and turrets, painted pieces in one mesh |
 
 A part's own numbers live in its own file `crates/cascade-core/data/mvp-<part>.json`
 (`include_str!`), and `<part>::fixed()` gives them to the page as
@@ -125,6 +136,9 @@ Other parts talk through these calls (each owner keeps the signature):
 | `fleet_lane(&route)`, `fleet_go(i, &points, v_max)`, `fleet_halt(i, bool)`, `fleet_left(i) -> Option<metres>` | vehicle | a vehicle that drives itself along a line; `None`: arrived |
 | `fleet_hit(i, damage, at, by)`, `fleet_fix(i, part, points) -> health`, `fleet_player_out()` | vehicle | damage and repair by parts |
 | `region_ray(o, d, max, skip)`, `region_hit(target, dmg, at, by)`, `wall_ray(o, d, max)`, `player_hit(by, dmg, at)`, `hurt_player(by, dmg, at)` | hub, fight | shots: targets are `car:<id>`, `squad:<group>/<n>`, `guard:<id>` |
+| `shot_trace(o, d, max, by_ship) -> Option<Trace>`, `shot_lands(&trace, arms, dmg, by) -> number` | impact | where a bolt meets something, and what it does there (mark, damage, fear, the report of a shot) |
+| `shot_reported(at, how)`, `startle(at)` | impact | somebody fired at a peopled place: guards, law and people hear it |
+| `ship_struck(from, wear, cause) -> part` | systems | a hit on the player's ship: the shield's sector, then the hull and a part |
 | `squad_spawn(side, car, n, at, yaw, hostile) -> id`, `squad_order(id, SquadOrder)`, `squad_hostile(id, bool)`, `squad_view(id)` | squads | groups of armed people, also for the law's patrols |
 | `story_done(key: &str)`, `story_begin(id)`, `story_active(id)`, `message(who, text, story)` | story | a part reports what happened; a message on the wristband |
 
