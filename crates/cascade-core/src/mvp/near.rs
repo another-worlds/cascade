@@ -488,7 +488,7 @@ impl Near {
                 }
                 let less = if free {
                     // Nothing now; and what it flies past, too fast to stop?
-                    Some(s.swing(b, w, plan)).filter(|_| coupled)
+                    coupled.then(|| s.swing(b, w, plan))
                 } else {
                     Some(best.unwrap_or_else(|| growth(s.now.own[deep.1], w)))
                 };
@@ -994,7 +994,7 @@ mod tests {
             v = now;
             t += dt;
         }
-        assert!(g >= 0.0 && g < 0.05, "{g}");
+        assert!((0.0..0.05).contains(&g), "{g}");
         assert!(hardest < a[1] * 1.02, "{hardest}");
         assert!(t < 15.0, "{t}");
     }

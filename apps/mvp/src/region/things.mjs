@@ -155,12 +155,13 @@ function mats() {
 function waterMaterial() {
   const m = new THREE.MeshStandardMaterial({color: 0x6fc3ea, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide});
   m.userData.plane = {value: new THREE.Vector4(0, 1, 0, 0)};
+  m.userData.top = {value: new THREE.Color(0.75, 0.92, 1.0)};
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uPlane = m.userData.plane;
+    sh.uniforms.uPlane = m.userData.plane; sh.uniforms.uTop = m.userData.top;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uPlane;\nvarying float vCut;\nvarying vec3 vUpV;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCut = dot(position, uPlane.xyz) - uPlane.w;\nvUpV = normalize(normalMatrix * uPlane.xyz);');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCut;\nvarying vec3 vUpV;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTop;\nvarying float vCut;\nvarying vec3 vUpV;')
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vCut > 0.0) discard;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (!gl_FrontFacing) { normal = normalize(vUpV); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75, 0.92, 1.0), 0.5); diffuseColor.a = 0.7; }');
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (!gl_FrontFacing) { normal = normalize(vUpV); diffuseColor.rgb = mix(diffuseColor.rgb, uTop, 0.5); diffuseColor.a = 0.7; }');
   };
   m.customProgramCacheKey = () => 'thing-water';
   return m;
@@ -791,7 +792,11 @@ export function syncThing(group, data) {
   if (data.ml != null || u.water || u.gauge) {
     u.ml = data.ml ?? 0;
     if (u.gauge) { const f = Math.max(0, Math.min(1, u.ml / u.model.gauge.ml)); u.gauge.visible = f > 0.005; u.gauge.scale.y = u.model.gauge.h * Math.max(0.01, f); }
-    if (u.water) { u.water.visible = u.ml > 2; levelWater(group, null); }
+    if (u.water) {
+      const w = u.water.material, tea = !!data.tea;
+      if (w.userData.tea !== tea) { w.userData.tea = tea; w.color.setHex(tea ? 0x7a3a12 : 0x6fc3ea); w.opacity = tea ? 0.9 : 0.62; w.userData.top.value.setRGB(...(tea ? [0.42, 0.17, 0.05] : [0.75, 0.92, 1.0])); }
+      u.water.visible = u.ml > 2; levelWater(group, null);
+    }
   }
 }
 /** The water's surface in the vessel: `up` is the way up in the vessel's own frame (null — it stands). */

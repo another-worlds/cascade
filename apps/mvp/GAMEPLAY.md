@@ -54,6 +54,7 @@ are poses in the frame of the vehicle or the place.
 | `…/region/net.rs` | stocks, production lines, prices, trucks, market, freight jobs |
 | `…/region/vehicle.rs` | ground vehicles |
 | `…/region/person.rs` | things, hands, belt, pack, water, air |
+| `…/region/daily.rs`, `toss.rs`, `data/mvp-daily.json` | the everyday things of the rooms (switches, sinks, tea, stoves, drawers, notes, foam); what falls, rolls and is knocked |
 | `…/region/labour.rs` | work of the chain: mine face, intake, furnace, press, planter |
 | `…/region/shift.rs` | the pump at «Ледник» (find, mend, run) and the sorting shift at «Перевал» |
 | `…/region/forge.rs` | the big bench, modules, weapons, deep repair |
@@ -77,7 +78,9 @@ are poses in the frame of the vehicle or the place.
 | `…/src/region/vehicles.mjs` | placing and driving vehicles |
 | `…/src/region/vehicle-models.mjs` | the models: `buildVehicle(kind, livery)` |
 | `…/src/region/hands.mjs`, `things.mjs` | taking, carrying, drinking; the things' meshes |
-| `…/src/region/rest.mjs` | sit, lie, stand up |
+| `…/src/region/rest.mjs`, `lean.mjs` | sit, lie, stand up; lean on an edge or against a wall |
+| `…/src/region/daily.mjs`, `daily/*.mjs`, `folk.mjs` | the everyday things under the hand; the still people stop the body |
+| `apps/mvp/tools/region/daily.mjs`, `bodies.mjs`, `bodies.json` | the generator's side: where an everyday thing hangs, hidden solids for what only the look draws |
 | `…/src/region/net.mjs`, `labour.mjs`, `shift.mjs`, `forge.mjs`, `law.mjs`, `prison.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
 | `…/src/region/dust.mjs`, `cars/driver.mjs`, `cars/sounds.mjs` | dust, smoke, steam and sparks for everybody; the bots' driver; the vehicles' sounds |
 | `…/src/wrist/*` | the wristband's apps and the star map |
@@ -121,7 +124,7 @@ Helpers of the hub: `self.actor_pos(a)?` (the eyes, system frame),
 `self.region.roads.along(&route, s, right)`, `self.t` (world seconds).
 A refused act returns `Err("причина по-русски")`; the page shows it.
 Acts are named by their part: `law_…`, `forge_…`, `net_…`, `labour_…`,
-`vehicle_…`, `thing_…`, `person_…`, `squad_…`, `story_…`.
+`vehicle_…`, `thing_…`, `person_…`, `squad_…`, `story_…`, `use_…` (the everyday things).
 
 Other parts talk through these calls (each owner keeps the signature):
 
@@ -175,6 +178,9 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
          events: [{id, kind: 'raid'|'shortage'|'lost'|'found'|…, t, node?, road?, x?, z?, text, until}],
          jobs: [{id, kind: 'freight'|'escort'|'work'|…, title, org, from?, to?, good?, units?, pay, rep, text,
                  status: 'open'|'taken'|'done'|'failed', steps: [{text, done, now}], target?: {place?, spot?, x?, z?, label}, until?}] },
+  daily:  { off: ['place/room'], open: ['place/spot'], cups: {'place/spot': left on the rack}, stove: {'place/spot': [{thing, s}]},
+            radio: {'place/spot': {station: 1…3, name, line}}, plants: {'place/spot': 0…1}, read: [note],
+            fires: [{car, heat: 0…1, out, left_s}], mug, clean_s, warm_s },   // what is in a drawer: person.lockers
   labour: { stations: [{place, spot, kind: 'intake'|'furnace'|'press'|'planter', state, …}],
             jobs: [{id, node, board, org, title, text, pay, rep, status: 'open'|'active'|'done', have, need, unit, steps, act, drop}],
             veins: {'place/spot': {rev, gone: [lump]}}, mined, held },   // rev: the face changed, ask `labour_look`
@@ -264,6 +270,23 @@ Things by hand (`person`), everything within 2.5 m of the eyes:
 | `hab_water {spot}` | the toggle of the ship's tank, sent while it is held: water and oxygen run out of the pad's line; each started ten litres is paid to the place |
 | `hab_suit {spot}` | at a suit's rack of the ship: air out of the ship's oxygen, a gram a minute. Aboard the suit does not fill by itself |
 
+The everyday things (`daily`): a spot of kind `use`, everything with `{place,
+spot}` and the eyes within 2.6 m. A dry tank answers `{dry: true, text}`.
+
+| Act | What the hands do |
+| --- | --- |
+| `use_switch` | the light of the switch's `room`: `{on}`. In the dark witnesses see 12 m, a person of the room calls it back on after 25 s |
+| `use_wash` | a sink, or a portion of a shower (four within 20 s are a wash): `{ml, n, done, clean_s}` |
+| `use_tea` | a full cup into the hand, or the vessel in the hand is filled: `{thing, ml, price, cups}`; `use_rack` puts the cup back |
+| `use_stove {thing?}` | the ration in the hand onto a plate, or this one off it: `{thing, laid, cook_s}`, `{thing, hot}`. A hot one heals more, most at a table; one that is forgotten burns |
+| `use_open {open?}` | `fridge`, `chest`, `medkit`, `stone`: open or shut; the things go by `thing_put {place, spot, thing}` and `thing_take {thing}` |
+| `use_radio`, `use_note`, `use_bell`, `use_dice`, `use_plant` | the next station; a note was read; whoever serves here answers; a throw against who sits there; a drink for a pot |
+| `fire_spray {dir, s ≤ 0.5}` | foam out of the extinguisher in the hand: `{charge, hit: null \| {car, heat}}` |
+
+A thing that is knocked by a throw, a shot or a foot tells its way: the fact
+`thing_fly {thing, path, dt, wait, by, spilled_ml}`; a holed one `thing_shot`. What
+came to rest on its side has `tip: true`.
+
 ## Places of the district
 
 `mvp-region-places.json`: `{version, <place id>: {name, region: true, frame,
@@ -299,6 +322,8 @@ name?, …}`. Kinds and their fields:
 | `hatch` | a hatch, grate or service lid that opens: `pos`, `normal`, `size`, `key?`, `tool?`, `leads?` |
 | `door` | a sliding door: `min`, `max` of the leaf, `axis`, `lock?` |
 | `ladder` | `pos` the foot, `top`, `yaw` |
+| `use` | an everyday thing: `use` its kind (switch, sink, shower, tea, stove, fridge, chest, medkit, stone, radio, note, bell, dice, plant, fire), `foot` the point on the wall or the table, `yaw` out of it, `room?`, `note?`, `npc?` who answers, `store?` its litres with `things` and `owner?` |
+| `lean` | an edge with a view: `pos` a point of the edge, `yaw` where one looks, `name` the words for it. Any other edge is found by itself |
 
 `zones`: `{id, kind: 'air'|'restricted'|'cell'|'mine'|'range', min, max, org?}`.
 `air`: a pressurised room (the suit rests). `restricted`: the guards act.
@@ -376,6 +401,13 @@ sources for the fixed pool (`game/lights.mjs`).
 | `R.hands.pack`, `.lockers`, `.boxes`, `.beds`, `.taps`, `.vend` | the parts of `hands/*.mjs`: `pack.open()`, `pack.on` |
 | `R.rest.sit(place, spot)`, `.lie(…)`, `.up()`, `.state` | down and up with the body's movement; `'sit'`, `'lie'`, `'moving'` or null |
 | `R.rest.wakeIn(place, bed)`, `.sitIn(place, seat)` | at once and with free hands: a waking, a start |
+| `R.rest.from(fn)`, `R.lean.from(fn)` | seats, beds and edges of another frame (a ship): `fn() → [{place: 'ship' \| id \| frame, spot}]` |
+| `R.rest.exit()` | the feet after standing up: free floor, nobody there, no wall between |
+| `R.lean.at()`, `.on(edge)`, `.off()`, `.state` | the edge before the player or null; down and up; `'edge'`, `'wall'` or null (person mode 5). `.find(frame, feet, yaw)` asks for any place |
+| `R.hands.pack.where()` | how the pack would open on this seat: `{how: 'table' \| 'lap' \| 'side' \| 'tight' \| 'bed', …}`; it never refuses |
+| `R.hands.rig.brace = (side) => {w, q, k, pose, s?, pole?}` | holds a hand on something of the world, in the camera's frame, whatever the head does |
+| `R.hands.store.fly(id, path, dt, end, {wait, spin, stay})` | a thing goes along the core's points |
+| `R.daily.byId('place/spot')`, `.use(x)`, `.stand(place, spot, d)`, `.dark(place, room)` | an everyday thing; what E does with it; where to stand before it (for a jump); how dark a room is, 0…1 |
 | `thingMesh(kind, data)`, `thingShell(group)` (`things.mjs`) | the model of a thing; one geometry of it for an outline |
 | `store.place(tag, [{d, p, q, f?, mid?, may?}])` (`R.hands.ctx.store`) | draws the things of a shelf, a locker or a clamp; with `f`, a frame, `p` and `q` are its own and fly with it |
 
@@ -500,4 +532,6 @@ A story is taken at a `jobs` terminal or on the wristband
 `apps/mvp/tools/route-*.mjs` (each story has its own: `story-water.mjs`,
 `story-forge.mjs`, `story-convoy.mjs`, `story-prison.mjs`, `story-shift.mjs`),
 `route-near.mjs` (the ship beside walls, from every pad), `route-aboard.mjs` (living
-in the ship), `jumps.mjs` (every debugger entry).
+in the ship), `jumps.mjs` (every debugger entry). `check-bodies.mjs BUILD_DIR` finds
+what one walks through; run it after a change of a place's look (`--write`, then
+`gen-region.mjs`, a build of the core, and it again).

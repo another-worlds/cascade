@@ -27,6 +27,10 @@ export function addSounds() {
     daily_foam_end(E, t, o) { const d = out(E, t, o, 0.2); noise(E, d, t, 'bandpass', 2400, 500, 0.8, 0.35, 0.35, 0.004); },
     daily_fire_out(E, t, o) { const d = out(E, t, o, 0.4); noise(E, d, t, 'highpass', 3600, 900, 0.7, 1.4, 0.5, 0.02); noise(E, d, t, 'bandpass', 500, 160, 0.9, 1.0, 0.4, 0.02); },
     daily_splash(E, t, o) { const d = out(E, t, o, 0.3); noise(E, d, t, 'bandpass', 1500, 600, 0.9, 0.22, 0.5, 0.004); for (let i = 0; i < 4; i++) tone(E, d, t + 0.05 + i * 0.07, 'sine', 700 + i * 160, 1500, 0.04, 0.14, 0.002); },
+    /** Something small and round rolls to its rest. */
+    daily_roll(E, t, o) { const d = out(E, t, o, 0.12); for (let i = 0; i < 6; i++) noise(E, d, t + i * 0.034 * (1 + i * 0.16), 'bandpass', 760 - i * 40, 520, 3.2, 0.03, 0.16 * 0.82 ** i, 0.006); },
+    /** A bullet goes through a light thing. */
+    daily_hit(E, t, o) { const d = out(E, t, o, 0.25); noise(E, d, t, 'highpass', 3000, 1600, 0.8, 0.03, 0.7, 0.001); tone(E, d, t, 'triangle', 1900, 820, 0.05, 0.4, 0.001); tone(E, d, t + 0.01, 'sine', 3120, 3050, 0.16, 0.08, 0.001); },
     daily_rub(E, t, o) { const d = out(E, t, o, 0.05); noise(E, d, t, 'bandpass', 900, 1600, 1.1, 0.13, 0.12, 0.04); },
   });
   /** Somebody speaks on the radio: no words, a voice through a small speaker. */

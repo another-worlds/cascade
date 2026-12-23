@@ -201,10 +201,11 @@ const FRAG_ROCK = /* glsl */`
 const FRAG_SHUT = /* glsl */`
     diffuseColor.rgb = c;
   }`;
-const FRAG_ROOM = /* glsl */`
-  float rgRoom = roomLight(-vViewPosition); // the room's light is off (daily/dark.mjs); a screen works on
-  if (int(vPm.z + 0.5) != 18) rgGlow *= rgRoom * rgRoom;`;
 const BODY = {solid: FRAG_PAINT + FRAG_OPEN + FRAG_MADE + FRAG_SHUT, rock: FRAG_PAINT + FRAG_OPEN + FRAG_ROCK + FRAG_SHUT};
+/** The room's light is off (daily/dark.mjs); a screen works on. */
+const FRAG_ROOM = /* glsl */`
+  float rgRoom = roomLight(-vViewPosition);
+  if (int(vPm.z + 0.5) != 18) rgGlow *= rgRoom * rgRoom;`;
 const FRAG_NORMAL = /* glsl */`
   if (rgTilt.x != 0.0 || rgTilt.y != 0.0) {
     vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vM), s1 = dFdy(vM);

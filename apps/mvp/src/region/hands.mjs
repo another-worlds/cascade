@@ -136,7 +136,7 @@ export async function createHands(R) {
       const d = dist(e.sys, eye);
       if (d > REACH + 0.5) continue;
       const u = qrot([e.q.w, e.q.x, e.q.y, e.q.z], [0, 1, 0]);
-      cands.push({kind: 'thing', e, p: mad(e.sys, u, e.size[1] * 0.5), r: clamp(Math.max(...e.size) * 0.45, 0.045, 0.30), reach: REACH, ...(boxes.opens(e.kind) ? boxes.focus(e) : null)});
+      cands.push({kind: 'thing', e, p: e.mid ?? mad(e.sys, u, e.size[1] * 0.5), r: clamp(Math.max(...e.size) * 0.45, 0.045, 0.30), reach: REACH, ...(boxes.opens(e.kind) ? boxes.focus(e) : null)});
     }
     // With something in the hand an open pack or locker is a place to put it.
     if (!held) for (const e of store.placed) if (e.sys && dist(e.sys, eye) < REACH + 0.3) cands.push({kind: 'thing', e, p: e.mid ?? e.sys, r: e.r ?? 0.05, reach: REACH, sure: true, bias: -0.15});
@@ -364,7 +364,7 @@ export async function createHands(R) {
         const r = send('thing_throw', {vel: add(d.map((x) => x * v), body), pos: mad(eye, dir, 0.45), yaw: g.body.yaw}, null);
         if (!r.ok) return;
         store.settle(h.id, m, 0.08);
-        store.fly(h.id, r.path, r.dt, (e) => R.sfx('hand_set', {kind: e.kind, gain: 0.8, at: e.sys, hard: true}));
+        store.fly(h.id, r.path, r.dt, null); R.daily.toss.sounds(h.id, r.path, r.dt, 0, r.spilled_ml, r.place === 'ship' ? g.shipFrame : null);
         R.sfx('hand_throw', {gain: 0.4});
       },
     }));

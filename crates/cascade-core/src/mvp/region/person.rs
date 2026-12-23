@@ -134,6 +134,8 @@ pub struct Thing {
     pub hot_until: f64,
     /// What is in the vessel is tea.
     pub tea: bool,
+    /// It fell and lies on its side (toss.rs).
+    pub tip: bool,
     pub loc: TLoc,
 }
 
@@ -335,6 +337,7 @@ fn make(r: &Region, next: &mut u64, kind: &str, extra: &Value, loc: TLoc) -> Opt
         stolen: extra["stolen"].as_bool().unwrap_or(false),
         hot_until: 0.0,
         tea: false,
+        tip: false,
         loc,
     })
 }
@@ -391,6 +394,7 @@ impl World {
         let Some(t) = p.get_mut(id) else {
             return;
         };
+        t.tip = false;
         let from = std::mem::replace(&mut t.loc, to.clone());
         let bag = TLoc::Box { id: id.to_string() };
         let (was, now) = match (&from, &to) {
@@ -1049,14 +1053,19 @@ impl World {
         if let Some((path, pos)) = self.hab_toss(x, v, dt) {
             let yaw = a["yaw"].as_f64().unwrap_or(0.0);
             self.thing_move(&t.id, TLoc::Aboard { pos, yaw });
-            return Ok(json!({"thing": t.id, "path": path, "dt": dt, "place": super::super::hab::SHIP}));
+            let ml = self.toss_tumbled(&t.id, path.len());
+            let place = super::super::hab::SHIP;
+            return Ok(json!({"thing": t.id, "path": path, "dt": dt, "place": place, "spilled_ml": ml}));
         }
         // The way it goes: an arc, a bounce, a roll (toss.rs).
         let super::toss::Flight { path, rest } = self.toss(x, v, &t.kind);
         let yaw = a["yaw"].as_f64().unwrap_or(0.0);
         self.thing_move(&t.id, TLoc::World { pos: rest.pos, yaw });
+        let ml = self.toss_tumbled(&t.id, path.len());
         self.toss_among(&t, &path);
-        Ok(json!({"thing": t.id, "path": path, "dt": dt, "pos": rest.pos, "place": rest.place}))
+        Ok(
+            json!({"thing": t.id, "path": path, "dt": dt, "pos": rest.pos, "place": rest.place, "spilled_ml": ml}),
+        )
     }
 
     /// `thing_put {into: thing id of a box | place + spot of a locker | car}`.

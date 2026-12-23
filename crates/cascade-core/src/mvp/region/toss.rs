@@ -120,6 +120,23 @@ impl World {
         Flight { path, rest }
     }
 
+    /// What fell from a height or rolled far lies on its side, and an open cup
+    /// is empty then: the millilitres that ran out.
+    pub(crate) fn toss_tumbled(&mut self, id: &str, points: usize) -> i64 {
+        let Some(t) = self.region.person.get_mut(id) else {
+            return 0;
+        };
+        if points < 9 || !round(&t.kind) {
+            return 0;
+        }
+        t.tip = true;
+        if t.kind != "cup" || t.ml == 0 {
+            return 0;
+        }
+        t.tea = false;
+        std::mem::take(&mut t.ml)
+    }
+
     /// A thing that lies in the world is knocked: it goes with this speed
     /// after `wait` seconds. A fact with its way (`thing_fly`) for the page.
     pub(crate) fn thing_knock(&mut self, id: &str, v: V3, wait: f64, by: &str) {
@@ -138,9 +155,10 @@ impl World {
                 yaw: turn,
             },
         );
+        let ml = self.toss_tumbled(id, f.path.len());
         self.fact(
             "thing_fly",
-            json!({"thing": id, "path": f.path, "dt": DT, "wait": wait, "by": by, "place": f.rest.place}),
+            json!({"thing": id, "path": f.path, "dt": DT, "wait": wait, "by": by, "place": f.rest.place, "spilled_ml": ml}),
         );
     }
 
