@@ -2,7 +2,7 @@
 // game the drawing would be shown by a visor or by the table of the shift master.
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
-export function createPanel({views, plan, game, norms, go, setDraw, setMarks, flow, worlds, chain, setFlow, eye, swap}) {
+export function createPanel({views, plan, game, norms, go, setDraw, setMarks, flow, worlds, chain, setFlow, eye, swap, speed}) {
   const root = el('div', 'panel'), now = {view: null, draw: 0, marks: true};
   const row = el('div', 'views');
   const tabs = Object.entries(views).map(([id, v], i) => { const b = el('button', '', `${i + 1} ${v.name}`); b.onclick = () => { go(id); set({view: id}); b.blur(); }; row.append(b); return [id, b]; });
@@ -11,12 +11,13 @@ export function createPanel({views, plan, game, norms, go, setDraw, setMarks, fl
   const mk = el('button', '', 'Разметка'); mk.onclick = () => { act.marks(!now.marks); mk.blur(); }; tools.append(mk);
   const sw = el('button', eye ? 'on' : '', eye ? 'Ангар расставлен на глаз' : 'Показать расставленный на глаз'); sw.onclick = swap; tools.append(sw);
   const hint = el('div', 'hint', 'Мышь с нажатой кнопкой: смотреть. WASD: идти, Shift: быстрее. B: чертёж, M: разметка.');
+  const slow = el('div', 'hint slow'); const tell = () => { slow.textContent = speed(); };
   const facts = el('div', 'facts');
   const fact = (a, b) => { const p = el('div'); p.append(el('b', '', a), el('span', '', b)); facts.append(p); };
   fact(`${plan.metres.toLocaleString('ru')} м`, 'пешком за одно обслуживание корабля, места нашёл расчёт');
   fact(`${game.metres.toLocaleString('ru')} м`, 'та же работа, места стоят как в нынешнем ангаре игры');
   fact(plan.looked.toLocaleString('ru'), 'расстановок посчитано, взята лучшая');
-  root.append(facts, tools, row, hint);
+  root.append(facts, tools, row, hint, slow); tell();
   document.body.append(root);
   // The calculation of the port: what goes in, and every size that comes out of it.
   const side = el('div', 'calc'), list = el('div', 'steps'), many = el('output'), range = el('input'), ws = el('div', 'tools');
@@ -39,5 +40,5 @@ export function createPanel({views, plan, game, norms, go, setDraw, setMarks, fl
     mk.classList.toggle('on', now.marks);
     const out = !!views[now.view]?.port; facts.classList.toggle('show', now.draw > 0 && !out); side.classList.toggle('show', out);
   }
-  return {root, set, act, calc, now};
+  return {root, set, act, calc, now, speed: tell};
 }

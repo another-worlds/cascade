@@ -125,7 +125,7 @@ export function createShadows({renderer, scene, sun, SUN}) {
   const Y = [Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0]];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-  let on = true, farHalf = 0, at = null, atT = -1e9;
+  let on = true, farHalf = 0, at = null, atT = -1e9, nearSize = NEAR_SIZE, farSize = FAR_SIZE;
   const M0 = new THREE.Matrix4(), T = new THREE.Matrix4();
   let redraw = false;
 
@@ -143,7 +143,7 @@ export function createShadows({renderer, scene, sun, SUN}) {
   /** Each frame before the draw: `cam` the eyes (system frame, f64), `height` above the ground, m. */
   function update(cam, height, t) {
     if (!on) return;
-    aim(near, cam, NEAR_HALF, NEAR_SIZE);
+    aim(near, cam, NEAR_HALF, nearSize);
     // The far box in steps, so the map keeps its texels while the eyes climb slowly.
     const want = height < 200 ? 600 : height < 1200 ? 1500 : height < 20_000 ? 4000 : 600;
     const moved = at ? Math.hypot(cam[0] - at[0], cam[1] - at[1], cam[2] - at[2]) : Infinity;
@@ -154,12 +154,12 @@ export function createShadows({renderer, scene, sun, SUN}) {
         const c = sun.shadow.camera;
         c.left = c.bottom = -want; c.right = c.top = want;
         c.updateProjectionMatrix();
-        const tx = 2 * want / FAR_SIZE;
+        const tx = 2 * want / farSize;
         sun.shadow.normalBias = tx * 1.2;
         sun.shadow.bias = -tx * 0.25 / (2 * DEPTH);
         shadowUniforms.uShBias.value.set(0.03, tx * 1.5);
       }
-      aim(sun, cam, farHalf, FAR_SIZE);
+      aim(sun, cam, farHalf, farSize);
       sun.shadow.needsUpdate = true;
       at = cam.slice(); atT = t;
     } else {
@@ -193,6 +193,11 @@ export function createShadows({renderer, scene, sun, SUN}) {
       o.castShadow = !o.userData.noCast && mats.every((m) => !m.transparent && !m.polygonOffset);
     });
   }
+  /** Smaller maps for a weak card; the programs stay as they are. */
+  function resize(n, f) {
+    for (const [l, s, was] of [[near, n, nearSize], [sun, f, farSize]]) if (s !== was) { l.shadow.mapSize.set(s, s); l.shadow.map?.dispose(); l.shadow.map = null; }
+    nearSize = n; farSize = f; farHalf = 0; at = null;
+  }
   function set(v) {
     on = !!v;
     near.castShadow = on; sun.castShadow = on;
@@ -202,5 +207,5 @@ export function createShadows({renderer, scene, sun, SUN}) {
     if (!on) { shadowUniforms.uShOn.value = 0; shadowUniforms.uShNear.value = shadowUniforms.uShFar.value = NO_MAP; }
     scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
   }
-  return {near, update, after, apply, set, get on() { return on; }};
+  return {near, update, after, apply, set, resize, get on() { return on; }};
 }

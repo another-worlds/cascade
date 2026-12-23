@@ -16,18 +16,19 @@ export const CONES = 5;
 /** A layer no camera draws: a light on it is a source, not a light of the scene. */
 export const SOURCE = 31;
 
-export function createLightPool(scene) {
+/** A page may ask for fewer lights than the game: each one is a loop in every lit shader. */
+export function createLightPool(scene, {points = POINTS, cones = CONES, spots = SPOTS} = {}) {
   const sources = {point: [], cone: [], spot: []};
   const pool = {point: [], cone: [], spot: []};
-  for (let i = 0; i < POINTS; i++) {
+  for (let i = 0; i < points; i++) {
     const l = new THREE.PointLight(0xffffff, 0, 1, 2);
     l.name = 'pool-point';
     pool.point.push(l); scene.add(l);
   }
-  for (let i = 0; i < CONES + SPOTS; i++) {
+  for (let i = 0; i < cones + spots; i++) {
     const l = new THREE.SpotLight(0xffffff, 0, 1, 0.5, 0.5, 2);
     l.name = 'pool-spot';
-    pool[i < CONES ? 'cone' : 'spot'].push(l); scene.add(l, l.target);
+    pool[i < cones ? 'cone' : 'spot'].push(l); scene.add(l, l.target);
   }
   const ours = new Set([...pool.point, ...pool.cone, ...pool.spot]);
 

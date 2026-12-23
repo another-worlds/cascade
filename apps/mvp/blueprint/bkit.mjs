@@ -81,6 +81,12 @@ const noSpots = (text) => {
   if (!text.includes(from)) throw new Error('bkit: kit.mjs changed its baked light');
   return text.replace(from, `reflectedLight.directSpecular = vec3(0.0);\n${from}`);
 };
+/** The baked light holds every lamp already: the loops over the pool's lamps go out of the shader, and it compiles in a third of the time. */
+export const noLamps = (text) => {
+  const t = text.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin);
+  if (!t.includes('NUM_POINT_LIGHTS') || !t.includes('NUM_SPOT_LIGHTS')) throw new Error('bkit: three.js changed its light chunk');
+  return t.replace(/NUM_POINT_LIGHTS|NUM_SPOT_LIGHTS/g, '0');
+};
 const ownShine = (text) => {
   const from = 'radiance *= mix(vec3(lum), lm, 0.6) * (1.0);';
   if (!text.includes(from)) throw new Error('bkit: kit.mjs changed its baked light');
@@ -105,7 +111,7 @@ function solidMaterial(kit, room) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, own);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT.common}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT.begin}`);
-    sh.fragmentShader = boxed(noSpots(ownShine(bakedLight(sh.fragmentShader, 'vKsun', LIGHT(head.range), '1.0'))))
+    sh.fragmentShader = noLamps(boxed(noSpots(ownShine(bakedLight(sh.fragmentShader, 'vKsun', LIGHT(head.range), '1.0')))))
       .replace('#include <common>', `#include <common>\n${FRAG}\nuniform sampler2D uKitNoise; uniform vec3 uKitEye; uniform float uGloss;\nuniform vec3 uKitCol[${N.length}]; uniform vec3 uKitPar[${N.length}];${BOX}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
   if (vKp.y > uCut) discard;
@@ -150,7 +156,7 @@ function inkMaterial(kit, room, sheet) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT.begin}
   { int i = int(aMat.z + aMat.w * 256.0 + 0.5); vec4 a = texelFetch(uInkAt, ivec2(0, i), 0), b = texelFetch(uInkAt, ivec2(1, i), 0), c = texelFetch(uInkAt, ivec2(2, i), 0), r = texelFetch(uInkAt, ivec2(3, i), 0);
     vec3 q = position - a.xyz; vInk = vec2(mix(r.x, r.z, dot(q, b.xyz)), mix(r.w, r.y, dot(q, c.xyz))); vInkP = vec2(a.w, b.w); }`);
-    sh.fragmentShader = boxed(noSpots(ownShine(bakedLight(sh.fragmentShader, 'vKsun', LIGHT(kit.head.range), '1.0'))))
+    sh.fragmentShader = noLamps(boxed(noSpots(ownShine(bakedLight(sh.fragmentShader, 'vKsun', LIGHT(kit.head.range), '1.0')))))
       .replace('#include <common>', `#include <common>\n${FRAG}\nuniform sampler2D uInk; varying vec2 vInk; flat varying vec2 vInkP;${BOX}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
   if (vKp.y > uCut) discard;
@@ -174,12 +180,12 @@ function inkMaterial(kit, room, sheet) {
 // ---------- the place ----------
 
 /** @param boxes {room name: {lo, hi, at}} the box and the point its reflections are taken in; rooms without one take 'hall'. */
-export function buildBaked(kit, group, {inks, boxes}) {
+export function buildBaked(kit, group, {inks, boxes, env = null}) {
   const {head} = kit, root = new THREE.Group();
   kit.gloss = {value: 1}; kit.cut = {value: 1e3};
   root.name = `bp:${head.rooms[0].name}`;
   const ink = head.names.indexOf('ink'), sheet = paintSheet(inks), mats = {};
-  const matsOf = (name) => { const key = boxes[name] ? name : 'hall', b = boxes[key]; return mats[key] ??= {solid: solidMaterial(kit, b), ink: inkMaterial(kit, b, sheet), key}; };
+  const matsOf = (name) => { const key = boxes[name] ? name : 'hall', b = boxes[key]; if (!mats[key]) { const M = mats[key] = {solid: solidMaterial(kit, b), ink: inkMaterial(kit, b, sheet), key}; M.solid.envMap = M.ink.envMap = env; } return mats[key]; };
   const rooms = head.rooms.map((r, i) => {
     const g = geometryOf(kit, i), M = matsOf(r.name), a = g.attributes.aMat.array, idx = g.index.array, pos = g.attributes.position.array, solid = [], paint = [], lines = [];
     // Three kinds of triangle: things, words, and the lines painted on the floor.
@@ -224,6 +230,6 @@ export function buildBaked(kit, group, {inks, boxes}) {
   }
   const at = (x, y, z) => { const p = new THREE.Vector3(x, y, z); return rooms.filter((r) => r.box.containsPoint(p)).sort((a, b) => a.box.getSize(new THREE.Vector3()).length() - b.box.getSize(new THREE.Vector3()).length())[0] ?? null; };
   /** The picture a room reflects. */
-  const reflect = (key, tex) => { if (mats[key]) { mats[key].solid.envMap = mats[key].ink.envMap = tex; mats[key].solid.needsUpdate = mats[key].ink.needsUpdate = true; } };
+  const reflect = (key, tex) => { if (mats[key]) mats[key].solid.envMap = mats[key].ink.envMap = tex; };
   return {root, rooms, lights, light, at, reflect, sheet, gloss: kit.gloss, cut: kit.cut, keys: () => Object.keys(mats)};
 }

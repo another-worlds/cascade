@@ -529,6 +529,6 @@ export function createAir({renderer, camera, lamps}) {
     draw(M.last, null);
   }
 
-  return {target: scene, render, finish, gather, resize, now, uniforms: U, materials: M,
+  return {target: scene, half: airA, render, finish, gather, resize, now, uniforms: U, materials: M,
     get reversed() { return reversed; }, samples};
 }

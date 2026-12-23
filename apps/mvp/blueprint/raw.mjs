@@ -4,6 +4,7 @@
 // so geometryOf() of the game unpacks it. A yard can be drawn anew in a moment.
 import * as THREE from 'three';
 import {geometryOf} from '../src/kit.mjs';
+import {noLamps} from './bkit.mjs';
 
 const REC = 112;
 function along(p, q) {
@@ -47,7 +48,7 @@ export function openMaterial(names, mats, glow, {cut, shade = null, area = null}
     Object.assign(sh.uniforms, own);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${HEAD_V}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vKp = position; vKn = normal; vKm = aMat.x;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+    sh.fragmentShader = noLamps(sh.fragmentShader).replace('#include <common>', `#include <common>
 varying vec3 vKp; varying vec3 vKn; flat varying float vKm;
 uniform vec3 uKitCol[${names.length}]; uniform vec3 uKitPar[${names.length}]; uniform float uCut; uniform sampler2D uShade; uniform vec4 uArea;
 float kAo = 1.0, kLit = 0.0;
@@ -114,7 +115,7 @@ export function openInk(sheet, cut) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>
   { vKy = position.y; int i = int(aMat.z + aMat.w * 256.0 + 0.5); vec4 a = texelFetch(uInkAt, ivec2(0, i), 0), b = texelFetch(uInkAt, ivec2(1, i), 0), c = texelFetch(uInkAt, ivec2(2, i), 0), r = texelFetch(uInkAt, ivec2(3, i), 0);
     vec3 q = position - a.xyz; vInk = vec2(mix(r.x, r.z, dot(q, b.xyz)), mix(r.w, r.y, dot(q, c.xyz))); vInkP = vec2(a.w, b.w); }`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uInk; uniform float uCut; varying vec2 vInk; varying float vKy; flat varying vec2 vInkP;')
+    sh.fragmentShader = noLamps(sh.fragmentShader).replace('#include <common>', '#include <common>\nuniform sampler2D uInk; uniform float uCut; varying vec2 vInk; varying float vKy; flat varying vec2 vInkP;')
       .replace('#include <color_fragment>', '  if (vKy > uCut) discard;\n  vec4 ink = texture2D(uInk, vInk, -0.4);\n  if (ink.a < 0.004) discard;\n  ink.rgb /= ink.a;\n  ' + SHARP + '\n  diffuseColor.rgb = ink.rgb * (1.0 - 0.8 * min(vInkP.x, 1.0));')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vInkP.y;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += ink.rgb * vInkP.x;')

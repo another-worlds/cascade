@@ -14,13 +14,15 @@ import {createShadows} from '../src/game/shadows.mjs';
 import {createLightPool} from '../src/game/lights.mjs';
 import {createAir} from '../src/game/air.mjs';
 import {N} from './norms.mjs';
-import {solve, drawing, cost, BY_EYE, HALL, STEP, LETTERS, SHIP} from './hangar.mjs';
+import {drawing, cost, BY_EYE, HALL, STEP, LETTERS, SHIP} from './hangar.mjs';
+import found from './plan.json';
 import {buildHall, frameOf} from './hall.mjs';
 import {loadBaked, buildBaked} from './bkit.mjs';
 import {createSheet, patchLast} from './sheet.mjs';
 import {createPanel} from './panel.mjs';
 import {createOutside} from './outside.mjs';
 import {WORLDS} from './yard-model.mjs';
+import {cardOf, createQuality, setQuality, plainEnv} from './quality.mjs';
 import binUrl from './bp_hall_parts.bin';
 import webpUrl from './bp_hall_light.webp';
 import head from './bp_hall_parts.json';
@@ -32,17 +34,25 @@ const Q = new URLSearchParams(location.search), rad = Math.PI / 180;
 const SUN = new THREE.Vector3(0.55, 0.42, 0.72).normalize();
 const note = Q.has('perf') ? (s) => console.log(`perf: ${s} ${(performance.now() / 1000).toFixed(2)} s`) : () => {};
 note('script starts');
+const wait = document.querySelector('.wait'), say = (t) => { wait.textContent = t; };
 
-const EYE = Q.get('set') === 'eye', found = solve(), plan = EYE ? {...found, ...cost(BY_EYE), at: BY_EYE} : found, D = drawing(plan.at), S = buildHall(D);
+const EYE = Q.get('set') === 'eye', plan = EYE ? {...found, ...cost(BY_EYE), at: BY_EYE} : found, D = drawing(plan.at), S = buildHall(D);
 const shopAt = frameOf(S, plan.at.repair);
 note('drawing solved');
 
 // ---------- the renderer: as the game's (src/game/view.mjs) ----------
 
-const DEPTH = document.createElement('canvas').getContext('webgl2')?.getExtension('EXT_clip_control') ? {reversedDepthBuffer: true} : {logarithmicDepthBuffer: true};
-const renderer = new THREE.WebGLRenderer({antialias: false, ...DEPTH, preserveDrawingBuffer: Q.has('t')});
+const DEPTH = (() => { const gl = document.createElement('canvas').getContext('webgl2'), ok = !!gl?.getExtension('EXT_clip_control'); gl?.getExtension('WEBGL_lose_context')?.loseContext(); return ok ? {reversedDepthBuffer: true} : {logarithmicDepthBuffer: true}; })();
+const renderer = new THREE.WebGLRenderer({antialias: false, powerPreference: 'high-performance', ...DEPTH, preserveDrawingBuffer: Q.has('t')});
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.prepend(renderer.domElement);
+const card = cardOf(renderer);
+// The browser may take the picture away when the card is overloaded: the page opens again, lighter.
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault(); document.body.dataset.lost = '1';
+  say('Видеокарта сбросила картинку. Открываю сцену ещё раз, легче…');
+  Q.set('step', Math.min(5, Number(Q.get('step') ?? (card.weak ? 2 : 0)) + 2)); setTimeout(() => { location.search = Q; }, 1500);
+});
 const camera = new THREE.PerspectiveCamera(Number(Q.get('fov') ?? 68), 16 / 9, 0.05, 1e12);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0, 0, 0);
@@ -63,7 +73,9 @@ for (const [id, slot] of Object.entries(plan.at)) {
   const F = frameOf(S, slot), p = F.p(0, 0, 0), q = F.p(12, 4.2, 8), at = F.p(6, 1.7, 4.4);
   boxes[id] = box(p.map((v, i) => Math.min(v, q[i])), p.map((v, i) => Math.max(v, q[i])), at);
 }
-const hall = buildBaked(kit, world, {inks: S.inks, boxes});
+const env0 = plainEnv(renderer);
+scene.environment = env0; scene.environmentIntensity = 0.9;
+const hall = buildBaked(kit, world, {inks: S.inks, boxes, env: env0});
 note('hall built');
 
 // Where the plan cuts the walls they are filled, as on any plan.
@@ -110,14 +122,14 @@ scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight(0xbcd0ea, 0x6a5a48, 0.35);
 scene.add(hemi);
 const shadows = createShadows({renderer, scene, sun, SUN: SUN.toArray()});
-const lamps = createLightPool(scene);
+const lamps = createLightPool(scene, {points: 3, cones: 2, spots: 1});
 
 // ---------- the ship and the people ----------
 
 const ship = buildShip();
 ship.group.position.set(SHIP.at[0], 3.5, SHIP.at[1]);
 ship.group.rotation.y = Math.PI;
-world.add(ship.group);
+world.add(ship.group); ship.cabin.material.envMap = env0;
 const shipState = {stair: 1, cargoDoor: 1, gear: 1, landingLights: 0, interiorLights: 1, thrust: {main: 0, vtol: 0}, cells: [true, false, true, false, false, true]};
 ship.set(shipState);
 
@@ -156,18 +168,16 @@ const sheet = createSheet(air, S.draw, {axes, norms: N});
 
 const flow = {boxes: Number(Q.get('boxes') ?? 100), world: Q.get('world') in WORLDS ? Q.get('world') : 'core'};
 const port = createOutside({head, glow: {day: 6, day2: 2.2, warm: 2, window: 1.2, red: 4, cyan: 3, amber: 3}, cut: hall.cut, world, air, shadows});
-note('people, air'); port.set(flow);
+note('people, air'); port.now.env = env0; port.set(flow);
 // A second ship of the same make waits on the next table.
 const guest = buildShip(); guest.group.rotation.y = 0.0; guest.set({stair: 0, cargoDoor: 0, gear: 1, landingLights: 0, interiorLights: 1, thrust: {main: 0, vtol: 0}, cells: [true, true, true, true, true, true]});
 const seat = () => { const p = port.now.P.pads[1]; guest.group.visible = !!p; if (p) guest.group.position.set(p[0], 3.5, p[1]); };
-seat(); world.add(guest.group); shadows.apply(guest.group); lamps.adopt(guest.group);
+seat(); world.add(guest.group); guest.cabin.material.envMap = env0; shadows.apply(guest.group); lamps.adopt(guest.group);
 note('port built');
 
-function resize() {
-  const lines = Number(Q.get('lines') ?? 1080);
-  renderer.setPixelRatio(lines / innerHeight); renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); air.resize();
-}
+const quality = createQuality({renderer, card, fixed: Q.has('lines') ? Number(Q.get('lines')) : null, start: Q.has('step') ? Number(Q.get('step')) : null, apply: () => { resize(); panel?.speed(); }});
+let panel = null;
+const resize = () => setQuality(quality.now(), {renderer, camera, air, shadows});
 addEventListener('resize', resize); resize();
 
 // ---------- where to stand ----------
@@ -250,9 +260,10 @@ setMarks(marks);
 const REACH = 900;
 if (draw.want) { draw.open = REACH; draw.full = draw.want === 2 ? 1 : 0; }
 
-const panel = createPanel({
+panel = createPanel({
   views: VIEWS, plan: found, game: {...cost(BY_EYE), at: BY_EYE}, eye: EYE, swap: () => { Q.set('set', EYE ? 'plan' : 'eye'); Q.set('view', panel.now.view ?? 'hangar'); Q.set('draw', draw.want); location.search = Q; }, count: S.count, inks: S.inks.length, draw: S.draw, norms: N,
   flow, worlds: WORLDS, chain: () => port.now.P.c, setFlow: (o) => { Object.assign(flow, o); port.set(flow); seat(); panel.calc(); },
+  speed: () => `Рисует ${card.name}, ${quality.now().lines} строк.${card.weak ? ' Это слабая карта. Если в ноутбуке есть вторая, быстрая: Параметры Windows → Система → Дисплей → Графика → добавить браузер → «Высокая производительность», потом перезапустить браузер.' : ''}`,
   go: (n) => go(n), setDraw: (v) => { if (v && !draw.want) draw.open = 0; draw.want = v; panel.set({draw: v}); }, setMarks: (v) => { setMarks(v); panel.set({marks: v}); },
 });
 if (Q.get('ui') === '0') panel.root.style.display = 'none';
@@ -274,22 +285,19 @@ panel.set({view, draw: draw.want, marks});
 
 // ---------- the pictures the rooms reflect ----------
 
-function capture() {
-  const pm = new THREE.PMREMGenerator(renderer), out = {};
-  for (const key of [...hall.keys(), 'port']) {
-    const b = key === 'port' ? {at: new THREE.Vector3(4, 7, 62)} : boxes[key], rt = new THREE.WebGLCubeRenderTarget(256, {type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter});
-    rt.texture.colorSpace = THREE.LinearSRGBColorSpace; rt.isXRRenderTarget = true;
-    const cam = new THREE.CubeCamera(0.05, 5000, rt);
-    world.position.copy(b.at).negate(); world.updateMatrixWorld(true);
-    lamps.update(); shadows.update(b.at.toArray(), 2, -1);
-    cam.update(renderer, scene); shadows.after();
-    out[key] = pm.fromCubemap(rt.texture).texture; rt.dispose();
-  }
-  for (const [k, t] of Object.entries(out)) hall.reflect(k, t);
-  port.light(out.port); guest.cabin.material.envMap = out.port;
-  scene.environment = out.hall; scene.environmentIntensity = 0.9;
-  ship.cabin.material.envMap = out.hall;
-  pm.dispose();
+const pm = new THREE.PMREMGenerator(renderer), cube = new THREE.WebGLCubeRenderTarget(256, {type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter});
+cube.texture.colorSpace = THREE.LinearSRGBColorSpace; cube.isXRRenderTarget = true;
+const shots = [...hall.keys(), 'port'];
+/** One room's picture; the page takes one every few frames, so nothing stands still. */
+function capture(key) {
+  const b = key === 'port' ? {at: new THREE.Vector3(4, 7, 62)} : boxes[key], cam = new THREE.CubeCamera(0.05, 5000, cube);
+  world.position.copy(b.at).negate(); world.updateMatrixWorld(true);
+  lamps.update(); shadows.update(b.at.toArray(), 2, -1);
+  cam.update(renderer, scene); shadows.after();
+  const t = pm.fromCubemap(cube.texture).texture;
+  if (key !== 'port') hall.reflect(key, t);
+  if (key === 'port') { port.light(t); guest.cabin.material.envMap = t; }
+  if (key === 'hall') { scene.environment = t; ship.cabin.material.envMap = t; }
 }
 
 // ---------- the frame ----------
@@ -331,12 +339,39 @@ function tick(now) {
   if (wide || both) port.now.sheet.render(renderer, camera, eye.toArray(), draw.open, on, t, high ? 1e4 : 400);
   frames++;
   if (frames < 6) note(`frame ${frames}`);
-  if (!hold) requestAnimationFrame(tick);
+  if (shots.length && (frames % 4 === 0 || still !== null)) { capture(shots.shift()); if (!shots.length) { cube.dispose(); pm.dispose(); note('reflections captured'); } }
+  if (!hold) { quality.frame(shots.length ? 0 : dt * 1000); requestAnimationFrame(tick); }
 }
 renderer.info.autoReset = false;
 place(still ?? 0, 0);
-capture();
-note('reflections captured');
-window.__bp = {tick, set hold(v) { hold = v; if (!v) requestAnimationFrame(tick); }, port, flow, eye, look, go, draw, setMarks, hall, S, plan, renderer, get frames() { return frames; }, info: () => ({calls: renderer.info.render.calls, tris: renderer.info.render.triangles, scale: hall.sheet.scale}), sheet: hall.sheet, scene, camera, set cut(v) { cut = v; }};
+const warmTri = new THREE.BufferGeometry(); warmTri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+// Every program is built before the first picture, by all threads of the driver at once; the page stays alive meanwhile.
+{
+  say('Собираю шейдеры…');
+  renderer.setRenderTarget(air.target);
+  const jobs = [renderer.compileAsync(scene, camera)];
+  for (const [k, m] of Object.entries(air.materials)) { const s = new THREE.Scene(); s.add(new THREE.Mesh(warmTri, m)); renderer.setRenderTarget(k === 'last' ? null : air.half); jobs.push(renderer.compileAsync(s, camera)); }
+  renderer.setRenderTarget(null);
+  note('programs asked');
+  await Promise.all(jobs);
+  note(`programs ready: ${renderer.info.programs.length}`);
+  // The first draw of a thing sends it to the card: one thing at a time, in a corner of the target, with a breath between them.
+  const things = []; scene.traverse((o) => { if (o.isMesh && o.visible) things.push([o, o.frustumCulled]); });
+  for (const [o] of things) o.visible = false;
+  let since = performance.now(), n = 0;
+  air.target.viewport.set(0, 0, 32, 18);
+  renderer.setRenderTarget(air.target); renderer.render(scene, camera); shadows.after();      // the empty shadow maps
+  renderer.shadowMap.autoUpdate = false;
+  for (const [o, f] of things) {
+    o.visible = true; o.frustumCulled = false; renderer.setRenderTarget(air.target); renderer.render(scene, camera); shadows.after(); o.visible = false; o.frustumCulled = f; n++;
+    if (performance.now() - since > 30) { say(`Готовлю картинку: ${Math.round(n / things.length * 100)} %`); renderer.getContext().flush(); await new Promise((q) => setTimeout(q)); since = performance.now(); }
+  }
+  air.target.viewport.set(0, 0, air.target.width, air.target.height); air.finish();
+  for (const [o] of things) o.visible = true;
+  renderer.shadowMap.autoUpdate = true;
+  note('sent to the card');
+}
+window.__bp = {tick, quality, card, air, tri: warmTri, set hold(v) { hold = v; if (!v) requestAnimationFrame(tick); }, port, flow, eye, look, go, draw, setMarks, hall, S, plan, renderer, get frames() { return frames; }, info: () => ({calls: renderer.info.render.calls, tris: renderer.info.render.triangles, scale: hall.sheet.scale}), sheet: hall.sheet, scene, camera, set cut(v) { cut = v; }};
+if (still !== null) while (shots.length) tick(performance.now());
 document.body.dataset.ready = '1'; if (still !== null) document.body.dataset.still = '1';
 requestAnimationFrame(tick);

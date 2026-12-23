@@ -47,7 +47,7 @@ export function createOutside({head, glow = {}, cut, world, air, shadows}) {
   }
 
   function set(input) {
-    if (now.root) { free(now.root); now.paint.map.dispose(); now.paint.table.dispose(); now.shade.dispose(); now.sheet.dispose(); }
+    const old = now.root ? {...now} : null;       // the old port goes after the new one stands: its programs are taken over, not built again
     const P = layout(input), B = build(P), root = new THREE.Group(), feet = [];
     // One sheet of paint for the whole port: every prototype writes into the same list.
     for (const t of B.things) { t.S.inks = B.S.inks; t.make(t.S); }
@@ -64,8 +64,9 @@ export function createOutside({head, glow = {}, cut, world, air, shadows}) {
     const all = [ground, many, tinted, ink], sheet = createSheet(air, B.S.draw, {norms: {dock: {src: 'Bartholdi и Hackman, §2.5'}, dockyard: {src: 'СП 316, 7.1.10'}}});
     Object.assign(now, {root, P, B, paint, shade: dark, sheet, mats: all, feet});
     if (now.env) light(now.env);
+    if (old) { free(old.root); old.paint.map.dispose(); old.paint.table.dispose(); old.shade.dispose(); old.sheet.dispose(); }
     return now;
   }
-  function light(tex) { now.env = tex; for (const m of now.mats) { m.envMap = tex; m.envMapIntensity = 1; m.needsUpdate = true; } }
+  function light(tex) { now.env = tex; for (const m of now.mats) { m.envMap = tex; m.envMapIntensity = 1; } }
   return {set, light, now};
 }

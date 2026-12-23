@@ -8,14 +8,14 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#07131f;color:#dbe9f5;font:14px/1.35 Bahnschrift,"DIN Alternate","Segoe UI",sans-serif}
 canvas{display:block;cursor:grab}canvas:active{cursor:grabbing}
 .wait{position:fixed;inset:0;display:grid;place-items:center;background:#07131f;transition:opacity .4s}body[data-still] .wait{display:none}
-body[data-ready] .wait{opacity:0;pointer-events:none}
+body[data-ready]:not([data-lost]) .wait{opacity:0;pointer-events:none}
 .panel{position:fixed;left:16px;right:16px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:flex-end;pointer-events:none}
 .panel>*{pointer-events:auto}
 .views,.tools{display:flex;flex-wrap:wrap;gap:4px}
 button{font:inherit;color:#c9dbea;background:rgba(8,22,36,.78);border:1px solid rgba(150,190,220,.22);border-radius:3px;padding:6px 10px;cursor:pointer}
 button:hover{border-color:rgba(190,220,245,.6)}button:focus-visible{outline:2px solid #ffb038;outline-offset:1px}
 button.on{background:#cfe4f5;color:#0a1c2c;border-color:#cfe4f5}
-.hint{flex-basis:100%;font-size:12px;color:#a9bfd0;text-shadow:0 1px 2px #000}
+.hint{flex-basis:100%;max-width:1100px;font-size:12px;color:#a9bfd0;text-shadow:0 1px 2px #000}
 .facts{display:none;flex-basis:100%;gap:22px}.facts.show{display:flex;flex-wrap:wrap}
 .facts div{display:flex;flex-direction:column;max-width:190px;text-shadow:0 1px 3px #000}
 .facts b{font-size:22px;font-weight:600;color:#fff}.facts span{font-size:12px;color:#c3d6e6}
