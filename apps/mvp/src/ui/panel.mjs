@@ -95,7 +95,10 @@ export function createPanel({w, h, bg = COL.bg, scale = 1, font = FONT}) {
       for (const wd of words) {
         const next = cur ? cur + ' ' + wd : wd;
         if (ctx.measureText(next).width > max && cur) {
-          if (n + 1 >= lines) { ui.text(next, x, y + n * size * lh, size, color, {weight, max}); return (n + 1) * size * lh; }
+          if (n + 1 >= lines) { // more words than room: the line ends with a whole word
+            while (cur.includes(' ') && ctx.measureText(cur + '…').width > max) cur = cur.slice(0, cur.lastIndexOf(' '));
+            ui.text(cur.replace(/[\s,.;:·—–-]+$/, '') + '…', x, y + n * size * lh, size, color, {weight, max}); return (n + 1) * size * lh;
+          }
           put(cur); ui.font(size, weight); cur = wd;
         } else cur = next;
       }

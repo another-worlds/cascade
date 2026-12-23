@@ -60,9 +60,10 @@ function sheet(K, ni, nj, base, paints, skip = null) {
     if (l < 1e-9) return;
     n = n.map((v) => v / l);
     const m = [(A[0] + B[0] + C[0]) / 3, (A[1] + B[1] + C[1]) / 3, (A[2] + B[2] + C[2]) / 3], h = 0.12 * (H(Math.round(m[0] * 31), Math.round(m[1] * 31), Math.round(m[2] * 31)) - 0.5);
-    const out = [];
+    // One pattern a face: between two of them the shader would run through all that are numbered between.
+    const out = [], P = pal[i] === pal[j] || pal[i] === pal[k] ? pal[i] : pal[j];
     for (const q of [i, j, k]) {
-      const w = nor[q], P = pal[q]; let x = n[0] * HARD + w[0] * (1 - HARD), y = n[1] * HARD + w[1] * (1 - HARD), z = n[2] * HARD + w[2] * (1 - HARD); const d = Math.hypot(x, y, z) || 1; x /= d; y /= d; z /= d;
+      const w = nor[q]; let x = n[0] * HARD + w[0] * (1 - HARD), y = n[1] * HARD + w[1] * (1 - HARD), z = n[2] * HARD + w[2] * (1 - HARD); const d = Math.hypot(x, y, z) || 1; x /= d; y /= d; z /= d;
       K.paint = P[Math.max(0, Math.min(N - 1, Math.floor((rel[q] * 1.25 - 0.12 + h) * N)))];
       out.push(K.v(b, pos[q][0], pos[q][1], pos[q][2], x, y, z, uvs[q][0], uvs[q][1]));
     }
