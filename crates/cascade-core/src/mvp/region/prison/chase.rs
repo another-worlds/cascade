@@ -27,11 +27,16 @@ pub(super) struct Chase {
     /// They stand beside the player and wait for the surrender.
     stop: bool,
     /// The vehicle that takes the player back, and whether it is on its way.
-    ride: Option<usize>,
+    pub(super) ride: Option<usize>,
     sent: bool,
 }
 
 impl Chase {
+    /// Do they drive the player back now?
+    pub(super) fn rides(&self) -> bool {
+        self.ride.is_some()
+    }
+
     /// A chase that begins after so many seconds.
     pub(super) fn after(s: f64) -> Chase {
         Chase {

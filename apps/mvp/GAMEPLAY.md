@@ -60,8 +60,8 @@ are poses in the frame of the vehicle or the place.
 | `…/region/shift.rs` | the pump at «Ледник» (find, mend, run) and the sorting shift at «Перевал» |
 | `…/region/forge.rs` | the big bench, modules, weapons, deep repair |
 | `…/region/arms.rs`, `arms/*.rs`, `data/mvp-arms.json` | weapons as things: cells, heat, the racks and the desks, what is thrown, what the fallen leave (ADR 0074) |
-| `…/region/law.rs` | reputation, crimes, witnesses, records, fines, wanted, arrest |
-| `…/region/prison.rs` | the sentence and the work in «Тишина», the way out, the register's hack |
+| `…/region/law.rs` | reputation, crimes, witnesses, records, fines, wanted, arrest; `law/amends.rs`: work instead of a fine, the way back to a good name |
+| `…/region/prison.rs` | the sentence and the work in «Тишина», the way out, the register's hack; `prison/next.rs`: the next step that is true now, what a capture takes and leaves; `prison/day.rs`: the meal, the count, the guard who looks away |
 | `…/region/squads.rs` | raids, patrols, convoys |
 | `…/region/story.rs`, `crates/cascade-core/data/mvp-stories.json` | the stories' steps |
 | `crates/cascade-core/src/mvp/atc.rs` | ship: the dispatcher of Д1, corridors, warnings, fines, bans, the shuttles |
@@ -72,6 +72,7 @@ are poses in the frame of the vehicle or the place.
 | `apps/mvp/src/region/index.mjs` | the page's hub: static data, state at 5 Hz, hooks of the parts |
 | `…/src/region/places.mjs`, `look.mjs` | building the places of the district |
 | `…/src/region/look2.mjs`, `looks/*.mjs`, `models/looks_light.*` | the inn, «Кордон», «Семь ветров», «Ржавая», «Колесо» and the relay: parts built in code (`looks/build.mjs`), their light baked into the corners. After a change of a look run `node apps/mvp/tools/bake-looks.mjs --only=<place>` (`--check` says what is out of date) |
+| `…/src/region/seen.mjs` | which rooms of a place the eyes can see: through doors, gaps and glass, from room to room; the rest is not drawn |
 | `…/src/region/place-sounds.mjs` | the sounds of the places: doors, the air of the rooms and their echo, the things of a look (`B.sounds`) |
 | `…/src/region/roads.mjs` | the ribbons, signs and posts of the roads |
 | `…/src/region/ground.mjs`, `geo.mjs` | the ground frame, coordinates |
@@ -140,8 +141,10 @@ Other parts talk through these calls (each owner keeps the signature):
 | `law_crime(kind, org, at: V3, how: &str)` | law | something forbidden was done; law looks for witnesses |
 | `law_rep(org, delta, why)`, `law_rep_of(org) -> i64` | law | reputation −1000…1000 |
 | `law_fair(node, price)`, `law_price_k(org)`, `law_refuses(org)`, `law_no_lend(org)` | law | what a name costs: the price for this player, who does not trade, who does not lend a vehicle |
+| `law_shut(kind, act) -> Option<reason>` | law | asked before every act: an organisation that is an enemy (−300 and lower) deals with the player in nothing but work under an agreement |
 | `law_meets(car) -> bool` | law | a passing patrol of the garrison: it knew the player and has said its own word |
 | `prison_begin(sentence_s)`, `prison_merit(seconds, why)`, `prison_holds() -> bool` | prison | the law hands the player over; work shortens the sentence |
+| `prison_next() -> Option<Next {text, target, at}>` | prison | the next step of a prisoner or a fugitive by what is true now; `story_json` puts it into the current step |
 | `law_release(how)` (`served`, `escaped`), `law_records() -> [(id, what)]`, `law_erase(id)` | law | what the prison and the hack do to the law |
 | `thing_make(kind, extra: Value, loc) -> String`, `thing_in_hand() -> Option<Thing>`, `thing_drop_all_to(…)` | person | things |
 | `person_at() -> Option<V3>`, `person_mode() -> u8` | person | the eyes and the pose |
@@ -154,6 +157,7 @@ Other parts talk through these calls (each owner keeps the signature):
 | `ship_struck(from, wear, cause) -> part` | systems | a hit on the player's ship: the shield's sector, then the hull and a part |
 | `squad_spawn(side, car, n, at, yaw, hostile) -> id`, `squad_order(id, SquadOrder)`, `squad_hostile(id, bool)` | squads | groups of armed people, also for the law's patrols |
 | `raid_join(car?)` | squads | the player fired at a truck under a raid: for the raiders he is one of theirs |
+| `story_back(id, step, keys)`, `story_off(id)` | story | a story goes back to a step (a capture), or is on offer again (the fine was settled before the patrol came) |
 | `story_done(key: &str)`, `story_begin(id)`, `story_active(id)`, `message(who, text, story)`, `message_now(…)` | story | a part reports what happened; a message on the wristband; one that does not wait for the others |
 
 ## `region()`: the fixed part
@@ -200,7 +204,15 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
             price: {org: k}, moved: {org: {d, why, t}}, link, relay_off,       // k: the shops' price for this name
             report: {witness, id, kind, place, pos, left_s, total_s, price, talk, others} | null,   // the one that comes through first
             calling: [{id, place, left_s}], said: {n, who, a, b, tone, at},   // who speaks into the wristband; the last word of the law
+            way: {org: {shut: [text], fine, need, on, back, no, no_here} | null},   // what a bad name shuts and what opens it again; why not here
+            amends: {org: {t, until, left_s, jobs, paid, fine, left, need, last, steps}},   // work instead of a fine, now; a record: `work: true`, then `worked`
+            jobs: [{id: 'amends_<org>', node, org, title, text, button?, act, drop, …}],   // rows of the boards
             patrol: {state: 'call'|'search'|'order'|'chase'|'arrest'|'board'|'ride'|'gate'|'leave', cars: [id], dist, sees, eta_s, left_s, yield, officer, door, way_left_m} | null },
+  prison: { phase: 'none'|'intake'|'held'|'served'|'escaped'|'escort', section, left_s, grate: {open, k}, screws: [0…1], lever: {k, open}, pump: {loud, left_s},
+            guards: [{id, pos, yaw, v, duty, meter}], guide, alarm, light, card, hinted, note, caught, tries, chase, hack, locked: [door], …,
+            next: {text, target, at} | null,       // the step that is true now
+            peek: {now, in_s, off_s} | null,       // after a first try: when the guard looks into the showers; off_s: so long he does not
+            day: {now: 'meal'|'count'|'', left_s, meal_s, count_s, food, counted, stood, away_s, under} | null },   // the term's own clock (prison/day.rs)
   squads: { groups: [{id, side, kind, x, z, state, alive, members}], convoy?,
             raids: [{id, name, road, x, z, phase: 'warn'|'fight'|'leave'|'over', outcome, foes, help, to, text, since, until,
                      truck, crates, taken, ally, robbed, pay}],  // the player with the raiders, his crates, what he was paid
@@ -257,12 +269,35 @@ A chunk and an ingot remember their origin: `module: {vein, by: 'player', …}`.
 The law's acts: `law_pay {record?}` at a `law` terminal, on the wristband or to
 the patrol; `law_talk {how: 'pay'|'threat', armed?}` beside a witness who
 reports; `law_surrender {}` while the patrol sees the player; `law_relay {}` at
-the box of the relay: no reports for ten minutes. A crime that nobody saw or
+the box of the relay: no reports for ten minutes; `law_amends {org, quit?,
+wrist?}` at a `law` terminal or at a board of theirs (on the wristband only
+while nobody looks for the player): work instead of the fine, or for a good
+name. A crime that nobody saw or
 reported leaves no record. The way from the first look at «Оранжереи» to the
 cell of «Тишина» is one function for every bot: `storyToCell(bot)` of
 `tools/law-way.mjs`. A bolt of the player that goes through somebody of a
 town tells the fact `person_hit {place, spot, name, at, s}`: they sit on
 their heels for `s` seconds, and it is a crime `wound`.
+
+Work instead of a fine (`law/amends.rs`, ADR 0063) knows no other part: a wage
+is a fact `money` from a node to the player whose `why` begins with a word of
+`amends.wages` (`mvp-law.json`), a job is `norm`, `shift_paid`, `job_done` or
+`net_job` with the status done. Who adds paid work gives its `pay` a reason
+that begins with such a word, or adds the word. The facts: `amends {org, on,
+how?}`, `amends_work {org, what, credits, off, left, need, rep}`,
+`fine_worked {record}`.
+
+A capture on the way out of «Тишина» is one function (`prison_taken`),
+wherever it happens: the facts are `prison_caught {first, left_s, taken, in}`,
+`prison_found` (a death on the way), `prison_strays` (ran from the escort).
+
+The day of the prison (`prison/day.rs`, data `day`): `prison_meal {}` takes the
+pack of the meal at the line of the mess; `prison_talk` and `prison_give {npc:
+'guard_corridor'}` are a word with the guard who walks there, and a pack or a
+medpen for two minutes of his eyes; `prison_under {}` buys the wrench of the
+stall for seconds. The facts: `prison_day {what, s}`, `prison_meal`,
+`prison_friend {thing, s}`. Of a ride to the prison what is over two minutes
+counts as served (`law.patrol.road_s`).
 
 A `thing`: `{id, kind, name, g, ml?, ml_max?, charge?, good?, quality?, module?,
 loc: {at: 'hand'|'hands'|'belt'|'pack'|'sling'|'hip'|'back'|'world'|'locker'|'box'|'car'|'spot', …}, pos?}`.
@@ -405,6 +440,17 @@ target, reach)` (as `W.act`), `R.W` (the work hub), `R.game`, `R.g`, `R.view`,
 cands)` (picks the candidate `{p, r, reach}` under the dot), `R.hold(id, need,
 run, tap)` (holding E), `R.toast(a, b, s)`, `R.sfx(name, o)`,
 `R.screen(kind, {title, build(t, ui)})` (a new kind of terminal).
+
+What no opening shows is not drawn (`view.seen`, `region/seen.mjs`, ADR 0073).
+A place is cut by its rooms once, from `decor` `building` (`rooms`, `opens`)
+and the doors. A part that adds meshes to a place's group gets this for
+nothing: set `userData.rooms = 'still'` on a group whose children stay where
+they are, `'moving'` when they walk; a child may name its room itself
+(`userData.room = <index>`). Without it a mesh is always drawn. A wall that
+lets the eyes through (glass, a grid) must be an opening of the building with
+`as: 'glass'`, or be named in `CLEAR` of `seen.mjs`. `view.seen.on = false`
+draws everything, `view.seen.info` says what was left out;
+`tools/same-picture.mjs` compares both, pixel by pixel.
 
 New meshes must exist before `view.warm()` (hidden), or the first frame that
 shows them stops (ADR 0057). After it a still mesh needs no numbers in the page
@@ -602,6 +648,11 @@ parts report the keys with `story_done`:
 A story is taken at a `jobs` terminal or on the wristband
 (`story_take {story, wrist?}`). What was done early counts.
 
+The steps of `prison` are a line, a prison is not: while the player is held or
+hunted, the words and the mark of the current step come from `prison.next`, by
+the room, the grate, the lock and the card. A capture takes the story back to
+the step `choice`, a new term to `cell`.
+
 ## Checks
 
 `node scripts/check-docs.mjs`, `cargo fmt`, `clippy`, `cargo test`, the bots of
@@ -611,4 +662,8 @@ containers have `route-cargo.mjs`, by parts: `--only=yard,cold`; the weapons
 `route-arms.mjs`; what one touches `route-touch.mjs`), `jumps.mjs` (every debugger
 entry). `check-bodies.mjs BUILD_DIR` finds what one walks through; run it after a
 change of a place's look (`--write`, then `gen-region.mjs`, a build of the core, and
-it again).
+it again). `route-caught.mjs`: a
+capture or a death at every step of the escape and the true next step after it
+(`story-prison.mjs --way=again`: the second way out, to a clean register).
+`route-amends.mjs`: a fine and a bad name are worked off. `same-picture.mjs`: a
+place drawn whole and by what the openings show, compared.

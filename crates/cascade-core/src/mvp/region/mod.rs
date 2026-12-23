@@ -157,7 +157,8 @@ impl World {
         if !self.region.on {
             return None;
         }
-        if let Some(no) = self.law_cuffs(kind, a) {
+        let no = self.law_cuffs(kind, a);
+        if let Some(no) = no.or_else(|| self.law_shut(kind, a)) {
             return Some(Err(no));
         }
         self.person_act(kind, a)

@@ -42,7 +42,7 @@ function buildGuard(lamp) {
 /** Light in dusty air: thick at the lamp, gone at its end. */
 export function beamMaterial(len, color = 0xfff0d6, k = 0.16) {
   return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false,
     uniforms: {uC: {value: new THREE.Color(color)}, uK: {value: k}, uL: {value: len}},
     vertexShader: /* glsl */`varying float vZ; varying vec3 vN; varying vec3 vV; uniform float uL;
 #include <common>
@@ -55,8 +55,10 @@ void main() { vZ = clamp(-position.z / uL, 0.0, 1.0); vN = normalize(normalMatri
 #include <logdepthbuf_pars_fragment>
 void main() {
 #include <logdepthbuf_fragment>
-  float e = abs(dot(normalize(vN), normalize(vV))), a = uK * pow(e, 1.6) * pow(1.0 - vZ, 1.5) * smoothstep(0.15, 1.2, length(vV));
+  // At the cone's very edge the numbers run a little out of their bounds, and a root of less than nothing is a black dot.
+  float e = max(abs(dot(normalize(vN), normalize(vV))), 1e-4), a = uK * pow(e, 1.6) * pow(clamp(1.0 - vZ, 1e-4, 1.0), 1.5) * smoothstep(0.15, 1.2, length(vV));
   gl_FragColor = vec4(uC * a, a);
+#include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`,
   });
@@ -66,7 +68,7 @@ const wrap = (a) => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TA
 
 export function createGuards(R) {
   const {g, view} = R, built = view.built.prison;
-  const root = new THREE.Group(); root.name = 'prison-guards'; root.visible = false; root.userData.keep = true;
+  const root = new THREE.Group(); root.name = 'prison-guards'; root.visible = false; root.userData.keep = true; root.userData.rooms = 'moving';
   built.group.add(root);
   const list = new Map();
   for (const s of g.places.prison.spots) {

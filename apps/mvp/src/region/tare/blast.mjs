@@ -11,7 +11,7 @@ const N = 24, STAY = 45, BURN = 150, LIT = 1.2, GRAV = 1.62;
 const WALLS = [0xa5231d, 0xa5231d, 0x7d1814, 0x15181b, 0x15181b, 0x59626a];
 /** The glows: size, seconds, start colour, end colour, place beside the middle. */
 const FIRE = [
-  {size: 15, s: 0.2, a: [1, 0.96, 0.88], b: [1, 0.7, 0.4], at: [0, 0.2, 0]},
+  {size: 8.5, s: 0.2, a: [1, 0.96, 0.88], b: [1, 0.7, 0.4], at: [0, 0.2, 0]},
   {size: 7.5, s: 0.8, a: [1, 0.5, 0.13], b: [0.6, 0.08, 0.01], at: [0.3, 0.5, 0.1]},
   {size: 6, s: 1.1, a: [1, 0.4, 0.08], b: [0.4, 0.05, 0.01], at: [-0.5, 0.8, -0.2]},
   {size: 5, s: 1.5, a: [1, 0.32, 0.05], b: [0.25, 0.03, 0.01], at: [0.1, 1.3, 0.4]},
@@ -104,7 +104,7 @@ export function createBlast(R) {
           m.visible = k < 1;
           if (k >= 1) return;
           // A little nearer to the eyes than it is, and as much smaller: the ground cuts its soft rim and not its middle.
-          const p = mad(add(o, f.at), s.up, 0.5 + k * 0.9), near = 1 - Math.min(0.4, 2.2 / (Math.hypot(...p) || 1));
+          const p = mad(add(o, f.at), s.up, 0.5 + k * 0.9), near = 1 - Math.min(0.45, 3.5 / (Math.hypot(...p) || 1));
           m.position.set(p[0] * near, p[1] * near, p[2] * near);
           m.scale.setScalar(f.size * (0.45 + 0.75 * Math.sqrt(k)) * near);
           m.material.opacity = clamp(1.25 * (1 - k), 0, 1);

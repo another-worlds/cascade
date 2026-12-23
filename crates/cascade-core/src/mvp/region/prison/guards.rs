@@ -50,8 +50,8 @@ pub struct Guard {
     cone: f64,
     hear: f64,
     cycle: f64,
-    walk: f64,
-    home: V3,
+    pub(super) walk: f64,
+    pub(super) home: V3,
     home_yaw: f64,
     patrol: Vec<[f64; 2]>,
     /// Feet, place-local.
@@ -68,8 +68,8 @@ pub struct Guard {
     /// Where the player was seen last, and how long ago.
     seen: V3,
     lost: f64,
-    way: Vec<V3>,
-    way_t: f64,
+    pub(super) way: Vec<V3>,
+    pub(super) way_t: f64,
     /// On the way to the one who fell behind.
     fetch: bool,
     /// Seconds more that he stands eye to eye with the one he leads.
@@ -199,7 +199,7 @@ impl Guard {
     }
 
     /// One step along the way; false when it is walked.
-    fn follow(&mut self, speed: f64, dt: f64) -> bool {
+    pub(super) fn follow(&mut self, speed: f64, dt: f64) -> bool {
         let Some(to) = self.way.first().copied() else {
             self.v = 0.0;
             return false;
@@ -229,7 +229,7 @@ impl Guard {
         self.yaw = wrap(self.yaw + d.clamp(-most, most));
     }
 
-    fn turn_to(&mut self, p: V3, most: f64) {
+    pub(super) fn turn_to(&mut self, p: V3, most: f64) {
         self.turn(yaw_of(p[0] - self.pos[0], p[2] - self.pos[2]), most);
     }
 }
@@ -440,8 +440,14 @@ impl World {
         let cfg = self.region.prison.cfg.clone();
         let phase = self.region.prison.phase;
         let on_foot = self.region.person.mode != 2;
-        // Who may be stopped: a convict where a convict has nothing to do.
-        let wanted = phase == Phase::Held && watch;
+        // Who may be stopped: a convict where a convict has nothing to do, and
+        // at the grate once it was tried.
+        let s = &self.region.prison;
+        let grate = cfg.nodes.get("grate").copied().unwrap_or_default();
+        let at_grate = s.tries > 0
+            && s.here == "wash"
+            && (feet[0] - grate[0] < cfg.peek.near_m && flat(feet, grate) < cfg.peek.near_m + 1.4);
+        let wanted = phase == Phase::Held && (watch || at_grate);
         let guide = self.region.prison.guide;
         let mut list = std::mem::take(&mut self.region.prison.guards);
         let mut caught = None;
@@ -455,7 +461,7 @@ impl World {
                 }
                 continue;
             }
-            let rate = if wanted {
+            let rate = if wanted && !self.prison_blind(g) {
                 self.guard_senses(g, eyes, feet)
             } else {
                 0.0
@@ -473,7 +479,11 @@ impl World {
                 raised = Some(g.pos);
             }
             match g.duty {
-                Duty::Post => self.guard_post(g, dt),
+                Duty::Post => {
+                    if !self.guard_day(g, dt, feet) && !self.guard_peek(g, dt) {
+                        self.guard_post(g, dt);
+                    }
+                }
                 Duty::Chase if !wanted || g.lost > cfg.guard.lost_s => {
                     g.duty = if wanted { Duty::Search } else { Duty::Back };
                     g.lost = 0.0;
@@ -547,7 +557,7 @@ impl World {
 
     /// The way of a guard to a point: straight when nothing is between, else
     /// by the known nodes.
-    fn guard_way(&self, from: V3, to: V3) -> Vec<V3> {
+    pub(super) fn guard_way(&self, from: V3, to: V3) -> Vec<V3> {
         if (from[1] - to[1]).abs() < 1.2 && self.prison_clear(waist(from), waist(to)) {
             return vec![to];
         }
@@ -668,27 +678,82 @@ impl World {
         }
     }
 
+    /// Who is led back and runs from the one who leads is chased again.
+    /// True when that begins now.
+    pub(super) fn prison_strays(&mut self, dt: f64, feet: V3) -> bool {
+        let s = &mut self.region.prison;
+        let Some(i) = s.guide.filter(|_| s.phase == Phase::Escort) else {
+            return false;
+        };
+        let g = &mut s.guards[i];
+        let gap = flat(g.pos, feet) + (g.pos[1] - feet[1]).abs();
+        s.stray = if gap > 21.0 { s.stray + dt } else { 0.0 };
+        if s.stray < 2.0 {
+            return false;
+        }
+        s.stray = 0.0;
+        s.phase = Phase::Held;
+        s.guide = None;
+        g.chase(feet);
+        self.fact("prison_strays", json!({"gap": gap}));
+        self.prison_say("halt");
+        true
+    }
+
+    /// When the guard looks into the showers next: {in_s} until he stands
+    /// there, or {now: true}, or {off_s}: so long he is elsewhere; null while
+    /// nobody has tried the grate.
+    pub(super) fn peek_json(&self) -> Value {
+        let s = &self.region.prison;
+        if s.tries == 0 || s.phase != Phase::Held {
+            return Value::Null;
+        }
+        let (loud, wait) = s.pump(self.t);
+        let silent = s.cfg.pump.cycle_s - s.cfg.pump.loud_s - wait;
+        let off = self.prison_off_s();
+        let now = !loud && silent < s.cfg.peek.s && off <= 0.0;
+        json!({"now": now, "in_s": if loud { wait } else { wait + s.cfg.pump.loud_s }, "off_s": off})
+    }
+
+    /// After a first try he goes to the showers while the pump roars, opens
+    /// their door as it falls silent, and looks. True: he is about it now.
+    fn guard_peek(&self, g: &mut Guard, dt: f64) -> bool {
+        let s = &self.region.prison;
+        let c = &s.cfg;
+        if s.tries == 0 || g.id != c.peek.guard || g.meter > 0.3 {
+            return false;
+        }
+        let (loud, wait) = s.pump(self.t);
+        let far = flat(g.pos, c.peek.at);
+        let silent = c.pump.cycle_s - c.pump.loud_s - wait;
+        let due = if loud {
+            wait < (far - c.peek.door_m).max(0.0) / c.peek.v.max(0.5) + 0.1
+        } else {
+            silent < c.peek.s
+        };
+        if !due {
+            return false;
+        }
+        if far > 0.25 {
+            g.way = vec![c.peek.at];
+            g.follow(c.peek.v, dt);
+        } else {
+            g.v = 0.0;
+            if let Some(to) = c.nodes.get("grate") {
+                g.turn_to(*to, dt * 4.0);
+            }
+        }
+        true
+    }
+
     /// A guard's hand on the shoulder: three minutes more, once, and back on
     /// foot.
     pub(super) fn prison_caught(&mut self, by: usize) {
-        let cfg = self.region.prison.cfg.clone();
-        let t = self.t;
+        let from = self.region.prison.here.clone();
+        let (first, taken) = self.prison_taken();
         let s = &mut self.region.prison;
-        let first = s.caught == 0;
-        s.caught += 1;
         s.phase = Phase::Escort;
         s.guide = Some(by);
-        s.alarm = None;
-        s.light_m = 0.0;
-        s.motor = None;
-        // The grate is put back; what was opened in the old working stays so.
-        s.screws = vec![0.0; cfg.grate.screws];
-        s.off = 0.0;
-        s.grate_open = false;
-        if first {
-            s.left_s = (s.left_s + cfg.caught_s).min(cfg.cap_s);
-            s.last = json!({"t": t, "s": cfg.caught_s, "why": "попытка побега"});
-        }
         for (i, g) in s.guards.iter_mut().enumerate() {
             g.meter = 0.0;
             if i == by {
@@ -699,9 +764,11 @@ impl World {
             }
         }
         let left = s.left_s;
-        self.prison_card_back();
-        self.fact("prison_caught", json!({"first": first, "left_s": left}));
-        self.prison_say(if first { "caught" } else { "caught_again" });
+        self.fact(
+            "prison_caught",
+            json!({"first": first, "left_s": left, "taken": taken, "in": from}),
+        );
+        self.prison_say_taken(if first { "caught" } else { "caught_again" }, &taken);
         if first && let Some(e) = self.region.person.eyes {
             self.law_crime("escape", "garrison", e, "попытка побега из «Тишины»");
         }

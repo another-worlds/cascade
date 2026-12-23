@@ -23,9 +23,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
+mod amends;
 mod patrol;
 #[cfg(test)]
 mod tests;
+pub use amends::{Amends, AmendsDef};
 pub use patrol::{Officer, Patrol, PatrolDef};
 
 /// The law's data compiled into the core.
@@ -33,8 +35,9 @@ pub const LAW_JSON: &str = include_str!("../../../data/mvp-law.json");
 
 /// The debugger's starts of this part, all of the story `prison`: beside a
 /// rover that is not yours, at the law's desk with two records, the patrol's
-/// order to stop, in the patrol car before the prison's gate.
-pub const STAGES: &[&str] = &["start", "records", "arrest", "ride"];
+/// order to stop, in the patrol car before the prison's gate; and, before
+/// these two, at a board that takes work instead of a fine.
+pub const STAGES: &[&str] = &["start", "records", "amends", "arrest", "ride"];
 
 /// Toward the sun, system frame (the page's sky has the same).
 const SUN: V3 = [0.55, 0.42, 0.72];
@@ -94,6 +97,10 @@ pub struct SentenceDef {
     pub three: i64,
     pub extra: i64,
     pub cap: i64,
+    /// What a ride to the prison takes over so many seconds counts as served,
+    /// as long as so much of the sentence is left at the gate.
+    pub road_s: f64,
+    pub least: i64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -135,6 +142,7 @@ pub struct LawData {
     pub surrender_pct: i64,
     pub sentence: SentenceDef,
     pub patrol: PatrolDef,
+    pub amends: AmendsDef,
     pub links: BTreeMap<String, BTreeMap<String, i64>>,
     pub accounts: BTreeMap<String, String>,
     pub ranks: Vec<RankGives>,
@@ -161,13 +169,23 @@ pub struct Record {
     pub fine: i64,
     /// World time; after it the fine is doubled once.
     pub due_t: Option<f64>,
-    /// `open`, `late`, `paid`, `served`, `erased`.
+    /// `open`, `late`, `paid`, `served`, `erased`, `worked`.
     pub status: String,
+    /// It is worked off now: it does not grow and calls nobody (amends.rs).
+    pub work: bool,
+    /// Seconds to pay that were left when that began.
+    #[serde(skip)]
+    pub rest_s: f64,
 }
 
 impl Record {
     pub fn open(&self) -> bool {
         matches!(self.status.as_str(), "open" | "late")
+    }
+
+    /// Open, and nobody works it off: the law wants something.
+    pub fn counts(&self) -> bool {
+        self.open() && !self.work
     }
 }
 
@@ -240,6 +258,8 @@ pub struct Law {
     pub moved: BTreeMap<String, (i64, String, f64)>,
     pub records: Vec<Record>,
     pub deeds: Vec<Deed>,
+    /// For whom the player works a guilt off, by organisation.
+    pub amends: BTreeMap<String, Amends>,
     /// `free`, `wanted`, `arrest`, `transport`, `prison`, `escaped`.
     pub status: String,
     pub level: i64,
@@ -479,8 +499,14 @@ impl World {
     /// Why a garage does not lend its vehicle, if so: nobody deals with the
     /// player, or their name is under suspicion.
     pub(crate) fn law_no_lend(&self, org: &str) -> Option<String> {
-        self.law_refuses(org).or_else(|| {
-            (self.law_rep_of(org) < -50).then(|| "вы под подозрением: машину не дадут".into())
+        if let Some(no) = self.law_refuses(org) {
+            return Some(no);
+        }
+        let (l, rep) = (&self.region.law, self.law_rep_of(org));
+        // Who works for them gets a car for it.
+        (rep < l.data.amends.below && !l.amends.contains_key(org)).then(|| {
+            let n = -rep;
+            format!("не дадут: доверие −{n}. Отработать — на доске")
         })
     }
 
@@ -499,14 +525,10 @@ impl World {
     /// Why an organisation does not deal with the player at all, if so: a
     /// shop, a board or a door asks this first.
     pub(crate) fn law_refuses(&self, org: &str) -> Option<String> {
-        (self.law_rep_of(org) <= -300).then(|| {
-            let name = self
-                .region
-                .data
-                .orgs
-                .get(org)
-                .map_or("Здесь", |o| o.name.as_str());
-            format!("{name}: с вами дел не ведут")
+        (self.law_rep_of(org) <= amends::REFUSED).then(|| {
+            let o = self.region.data.orgs.get(org);
+            let name = o.map_or("Здесь", |o| o.short.as_str());
+            format!("«{name}» отказывает. Отработать — на их доске")
         })
     }
 
@@ -538,6 +560,20 @@ impl World {
             "vehicle_leave" | "vehicle_seat" => Some("дверь заперта: вы задержаны".into()),
             _ => Some("руки в наручниках".into()),
         }
+    }
+
+    /// The prison's own guards have the player again: nobody else looks for
+    /// them (a chase that ends in the yard, a hand on the shoulder).
+    pub(crate) fn law_back(&mut self) {
+        if self.region.law.status == "prison" {
+            return;
+        }
+        self.region.law.status = "prison".into();
+        self.region.law.deeds.clear();
+        if self.region.law.patrol.busy() {
+            self.law_stand_down();
+        }
+        self.fact("law_back", json!({}));
     }
 
     /// The prison let the player go (`served`) or lost them (`escaped`).
@@ -1162,6 +1198,7 @@ impl World {
             fine,
             due_t: (fine > 0).then_some(self.t + due_s),
             status: "open".into(),
+            ..Record::default()
         };
         self.fact("crime_recorded", json!(r));
         self.region.law.records.push(r);
@@ -1188,7 +1225,7 @@ impl World {
     /// one; three small ones together make a second level.
     pub(crate) fn law_level(&self) -> i64 {
         let l = &self.region.law;
-        let open = || l.records.iter().filter(|r| r.open());
+        let open = || l.records.iter().filter(|r| r.counts());
         let top = open().map(|r| r.level).max().unwrap_or(0);
         if top == 1 && open().count() >= l.data.small_for_2.max(1) {
             2
@@ -1212,6 +1249,10 @@ impl World {
                 self.region.law.status = "free".into();
                 self.law_stand_down();
                 self.law_say("Реестр", "Розыск снят", "", "ok", None);
+                // Nobody comes any more: no step may send to meet a patrol.
+                if self.story_step_is("prison", "arrest") {
+                    self.story_off("prison");
+                }
             }
             return;
         }
@@ -1247,6 +1288,7 @@ impl World {
             self.law_look(step);
             self.law_zone(step);
             self.law_terms();
+            self.amends_tick();
             self.law_face();
             self.law_prices();
             self.law_war();
@@ -1358,6 +1400,7 @@ impl World {
         let mut deeds: Vec<(&str, String, V3, String, Option<i64>)> = Vec::new();
         let mut fines: Vec<(i64, String)> = Vec::new();
         let mut shots: Vec<(V3, V3)> = Vec::new();
+        let mut works: Vec<amends::Work> = Vec::new();
         for f in &self.facts[from..] {
             match f.kind.as_str() {
                 "shot" if f.data["by"] == "player" => {
@@ -1390,8 +1433,11 @@ impl World {
                     let how = format!("взят чужой груз: {}", it.name.to_lowercase());
                     deeds.push(("theft", it.owner.clone(), p, how, Some(base * 2)));
                 }
-                _ => {}
+                kind => works.extend(self.amends_work_of(kind, &f.data)),
             }
+        }
+        for w in works {
+            self.amends_did(w);
         }
         for (kind, org, at, how, fine) in deeds {
             self.law_deed(kind, &org, at, &how, fine);
@@ -1637,6 +1683,7 @@ impl World {
     pub(crate) fn law_act(&mut self, kind: &str, a: &Value) -> Option<Res<Value>> {
         Some(match kind {
             "law_pay" => self.a_law_pay(a),
+            "law_amends" => self.a_law_amends(a),
             "law_talk" => self.a_law_talk(a),
             "law_surrender" => self.a_law_surrender(),
             "law_relay" => self.a_law_relay(a),
@@ -1689,6 +1736,7 @@ impl World {
             if let Some(x) = self.region.law.records.iter_mut().find(|x| x.id == r.id) {
                 x.status = "paid".into();
                 x.due_t = None;
+                x.work = false;
             }
             self.fact("fine_paid", json!({"record": r.id, "credits": r.fine}));
             // Paid in time: a part of the good name comes back.
@@ -1839,7 +1887,7 @@ impl World {
                 let top = l
                     .records
                     .iter()
-                    .filter(|r| r.open() && r.org == *o)
+                    .filter(|r| r.counts() && r.org == *o)
                     .map(|r| r.level)
                     .max();
                 (o, top.unwrap_or(0))
@@ -1895,9 +1943,11 @@ impl World {
         };
         let price: BTreeMap<&String, f64> =
             l.rep.keys().map(|o| (o, self.law_price_k(o))).collect();
+        let way: BTreeMap<&String, Value> = l.rep.keys().map(|o| (o, self.amends_way(o))).collect();
         json!({
             "rep": l.rep, "rank": rank, "moved": moved, "wanted": wanted, "level": l.level,
-            "price": price,
+            "price": price, "way": way, "amends": self.amends_json(),
+            "jobs": self.amends_jobs(),
             "fine": fine, "crimes": crimes, "status": status,
             "sentence_s": if held { self.region.prison.sentence_s } else { l.sentence_s as f64 },
             "left_s": left, "debt": self.atc.debt,
@@ -1983,6 +2033,7 @@ impl World {
             "start" => self.law_setup_start(),
             "records" => self.law_setup_records(),
             "arrest" => self.law_setup_arrest(),
+            "amends" => self.law_setup_amends(),
             _ => self.law_setup_ride(),
         })
     }

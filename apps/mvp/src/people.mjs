@@ -314,7 +314,8 @@ export function makePeople(d, group, {y = 0, light = null} = {}) {
     const on = p.wait != null && p.wait <= 0;
     if (p.way) { if (on) p.at += 1.5 * dt / p.leg; p.run = on; } else p.duck = Math.max(0, Math.min(1, (p.duck ?? 0) + (on ? 4.5 : -1.2) * dt));
   }
-  function update(t, eye) {
+  /** `unseen(x, y, z)`: true for one who stands behind a shut door (region/seen.mjs). */
+  function update(t, eye, unseen = null) {
     const dt = Math.max(0, Math.min(0.1, t - lastT));
     lastT = t;
     time.value = t % 10_000;
@@ -326,7 +327,7 @@ export function makePeople(d, group, {y = 0, light = null} = {}) {
       if (crowd.alarm || p.duck > 0) fear(p, dt);
       if (p.way) step(p, t);
       const D = eye ? Math.hypot(eye[0] - p.x, eye[1] - y - 1, eye[2] - p.z) : 0;
-      if (D > FAR) continue;
+      if (D > FAR || unseen?.(p.x, y + 1, p.z)) continue;
       if (light && (!p.light || (p.way && fresh))) p.light = light(p.x, 1.2, p.z) ?? dark;
       const {mesh, at} = sets[p.f][D < NEAR ? 0 : 1], j = mesh.count++, l = p.light ?? dark;
       m4.compose(pv.set(p.x, 0, p.z), q.setFromAxisAngle(up, p.yaw), sv.set(p.k, p.k, p.k));
