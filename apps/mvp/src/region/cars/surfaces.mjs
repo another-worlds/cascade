@@ -41,6 +41,7 @@ export const SURFACES = {
   dashLamp: ['#20262a', 0.5, 0.0, {cabin: 0.6, lamp: L('dash')}], reverse: ['#cfd4d6', 0.3, 0.0, {lamp: L('reverse')}],
   level: ['#16323f', 0.15, 0.0, {lamp: L('level')}], heat: ['#5b4a42', 0.4, 0.4, {lamp: L('heat')}],
   sight: ['#0c1216', 0.2, 0.0, {cabin: 0.4, lamp: L('sight')}],
+  inkHull: ['#f2f3f1', 0.5, 0.0], // numbers on the hull's own paint
 };
 export const NAMES = Object.keys(SURFACES);
 export const INDEX = Object.fromEntries(NAMES.map((n, i) => [n, i]));
@@ -59,7 +60,7 @@ export const LIVERY = {
   },
   apc: {
     army: {paint: '#737967', paint2: '#363c36', accent: '#b9c06a', rim: '#5a6058', metal: '#8f958c', seat2: '#8c9468', inaccent: '#b9c06a', inkAccent: '#b9c06a'},
-    patrol: {paint: '#d5d8d6', paint2: '#2c3a44', accent: '#5fa86a', rim: '#6d757b', seat2: '#5fa86a', inaccent: '#7fd36b', inkAccent: '#5fa86a'},
+    patrol: {paint: '#d5d8d6', paint2: '#2c3a44', inkHull: '#2c3a44', accent: '#5fa86a', rim: '#6d757b', seat2: '#5fa86a', inaccent: '#7fd36b', inkAccent: '#5fa86a'},
   },
   buggy: {
     rust: {paint: '#c5572f', paint2: '#33383d', accent: '#f0c04a', rim: '#d8c9a0', seat: '#4a3f38', seat2: '#c5572f', inaccent: '#f0c04a', inkAccent: '#f0c04a', cable: '#5f8fa3'},
