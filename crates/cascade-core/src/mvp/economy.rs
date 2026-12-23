@@ -713,6 +713,10 @@ impl World {
         if self.econ.items.iter().any(|i| i.loc == Loc::Beam) {
             return Err("луч уже держит груз".into());
         }
+        // The beam is the multitool's: it is in the hand (ADR 0090).
+        if self.region.on && self.thing_in_hand().is_none_or(|t| t.kind != "multitool") {
+            return Err("мультитул не в руке".into());
+        }
         let id = a["item"].as_str().ok_or("нет item")?;
         let it = self.econ.item(id)?;
         let at = self.item_pos(it).ok_or("этот предмет не взять лучом")?;

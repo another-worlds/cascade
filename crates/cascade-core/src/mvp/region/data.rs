@@ -220,8 +220,12 @@ pub struct ThingDef {
     pub cap: f64,
     /// Its longest side, centimetres.
     pub cm: i64,
+    /// Its longest side folded, centimetres; 0: it does not fold (gunkit.rs).
+    pub fold_cm: i64,
     /// The longest thing that goes into this bag or box, centimetres.
     pub cap_cm: i64,
+    /// The classes of things that this bag or box takes; none named: any.
+    pub only: Vec<String>,
     pub price: i64,
     /// `belt`, `pack`, `sling`, `hip`, `back` or `hands`.
     pub slot: String,
