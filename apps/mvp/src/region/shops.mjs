@@ -244,7 +244,14 @@ export function createShops(R) {
       // Who is hurt goes down, who is killed lies there: folk.mjs says it, here they are only drawn.
       for (const x of all) if (x.people) { const on = x.far < 80 && x.G.visible !== false; x.people.root && (x.people.root.visible = on); if (on) x.people.update(g.t, x.F.toLocal(eye)); }
     },
-    prompt: () => (warn && !R.hands.busy ? [`Не оплачено: ${money(warn.sum)}`, 'касса на прилавке · вынести — это кража'] : null),
+    /** The till's own words first, then the shelf that the eyes are on, then what is owed; a weapon's keys (arms.mjs, forge.mjs) wait until it is paid for. */
+    prompt() {
+      if (R.hands.busy || R.screens.focus) return null;
+      const f = R.hands.focus, h = R.hands.held?.(), u = h && unpaid()[h.id];
+      if (f?.kind === 'shop' || f?.kind === 'shop-full') return f.lines();
+      if (warn) return [`Не оплачено: ${money(warn.sum)}`, 'касса на прилавке · вынести — это кража'];
+      return u && !f && F.weapons[h.kind] ? [`${u.name} · ${money(u.price)}`, 'платят у кассы · E у полки — положить обратно'] : null;
+    },
     fact(f) {
       const x = f.data?.shop && all.find((y) => y.s.id === f.data.shop); if (!x) return;
       if (f.kind === 'shop_taken') { if (F.weapons[f.data.kind]) R.sfx('armHook', {gain: 0.5}); x.key = ''; }
