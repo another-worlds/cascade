@@ -36,8 +36,8 @@ export function createLawApp(X) {
       ui.text(o.name, x + 30, y + 44, T.s, C.text, {weight: 650, max: w - rw - 90});
       scale(ui, o, x + 30, y + 66, w - 56);
       const nw = ui.text(signed(o.n), x + w - 26, y + h - 14, T.xs, col, {align: 'right', weight: 600}) + 20, max = w - 56 - nw;
-      if (o.wanted > 0) ui.text(`Вас ищут${'!'.repeat(o.wanted)}`, x + 30, y + h - 14, T.xs, C.red, {weight: 650});
-      else if (o.way) ui.text(o.way.on ? `Отработка: ещё ${o.way.fine > 0 ? credits(o.way.fine) : `${o.way.need} доверия`}` : o.way.shut.length ? `Закрыто: ${o.way.shut[0]}` : `Штраф ${credits(o.way.fine)}`, x + 30, y + h - 14, T.xs, o.way.on ? C.cyan : C.amber, {weight: 600, max});
+      if (o.wanted > 1) ui.text(`Вас ищут${'!'.repeat(o.wanted)}`, x + 30, y + h - 14, T.xs, C.red, {weight: 650});
+      else if (o.way) ui.text(o.way.on ? `Отработка: ещё ${o.way.fine > 0 ? credits(o.way.fine) : `${o.way.need} доверия`}` : o.way.shut.length ? `Закрыто: ${o.way.shut[0]}` : `Штраф: ${o.way.back}`, x + 30, y + h - 14, T.xs, o.way.on ? C.cyan : C.amber, {weight: 600, max});
       else if (fresh) ui.text(`${signed(fresh.d)} · ${fresh.why}`, x + 30, y + h - 14, T.xs, fresh.d > 0 ? C.green : C.red, {weight: 550, max});
       else if (o.next) ui.text(`До «${o.next.name}» ещё ${Math.max(1, o.next.from - o.n)}`, x + 30, y + h - 14, T.xs, C.dim, {weight: 500, max});
       else ui.text('Выше некуда', x + 30, y + h - 14, T.xs, C.green, {weight: 550});
@@ -78,28 +78,32 @@ export function createLawApp(X) {
   /** What the law wants, and what can be done about it. */
   function legal(ui, x, y, w, h) {
     const l = m.law(), bad = l.status !== 'free' || !!l.wanted, held = ['arrest', 'transport', 'prison'].includes(l.status);
-    const word = l.status === 'free' && l.wanted ? WORD.wanted : WORD[l.status] ?? cap1(l.status), pt = l.patrol && PATROL[l.patrol.state] ? PATROL[l.patrol.state](l.patrol) : null;
+    // A small guilt is a fine that waits; from the second level on they look for the player.
+    const due = l.status === 'free' && l.wanted?.level < 2, busy = Object.keys(m.st.law?.amends ?? {}).length > 0, tint = due ? C.amber : C.red;
+    const word = due ? (busy ? 'Отработка' : 'Открытый штраф') : l.status === 'free' && l.wanted ? WORD.wanted : WORD[l.status] ?? cap1(l.status), pt = l.patrol && PATROL[l.patrol.state] ? PATROL[l.patrol.state](l.patrol) : null;
     const h1 = 262;
-    X.card(ui, {x, y, w, h: h1, tint: bad ? C.red : null});
+    X.card(ui, {x, y, w, h: h1, tint: bad ? tint : null});
     ui.field(x, y, w, h1, () => {
-      icon(ui.ctx, bad ? 'warn' : 'law', x + 54, y + 62, 62, bad ? C.red : C.green, 1.6);
-      ui.text(word, x + 102, y + 58, T.l, bad ? C.red : C.text, {weight: 650, max: w - 126});
-      ui.text(pt ?? (l.status === 'prison' ? l.section || 'Каторга «Тишина»' : l.wanted ? m.org(l.wanted.org).name : 'Закон вас не ищет'), x + 102, y + 98, T.xs, pt ? C.amber : C.soft, {weight: pt ? 600 : 500, max: w - 126});
+      icon(ui.ctx, bad ? 'warn' : 'law', x + 54, y + 62, 62, bad ? tint : C.green, 1.6);
+      ui.text(word, x + 102, y + 58, T.l, bad ? tint : C.text, {weight: 650, max: w - 126});
+      ui.text(pt ?? (l.status === 'prison' ? l.section || 'Каторга «Тишина»' : due ? 'патруль вас не ищет' : l.wanted ? m.org(l.wanted.org).name : 'Закон вас не ищет'), x + 102, y + 98, T.xs, pt ? C.amber : C.soft, {weight: pt ? 600 : 500, max: w - 126});
       if (l.report && !held) {
         // Somebody is calling it in right now: the seconds left to stop it.
         ui.text(`Вас сдают: ${l.report.witness}`, x + 28, y + 152, T.xs, C.amber, {weight: 600, max: w - 130}); ui.text(`${Math.ceil(l.report.left_s)} с`, x + w - 28, y + 152, T.xs, C.amber, {align: 'right', weight: 650});
         ui.bar(x + 28, y + 168, w - 56, 10, l.report.left_s / Math.max(1, l.report.total_s), C.amber, C.track);
-      } else if (l.wanted && !held) for (let i = 0; i < 3; i++) ui.rect(x + 28 + i * 66, y + 134, 56, 12, i < l.wanted.level ? C.red : C.track, 5);
+      } else if (l.wanted && !held && !due) for (let i = 0; i < 3; i++) ui.rect(x + 28 + i * 66, y + 134, 56, 12, i < l.wanted.level ? C.red : C.track, 5);
       if (l.status === 'prison' && l.sentence > 0) {
         ui.bar(x + 28, y + 140, w - 56, 14, 1 - l.left / l.sentence, C.amber, C.track);
         ui.text(`Осталось ${span(l.left)} из ${span(l.sentence)}`, x + 28, y + 196, T.s, C.text, {weight: 600, max: w - 56});
         ui.text(l.merits ? `Заслуг за работу: ${l.merits}` : 'Работа в забое сокращает срок.', x + 28, y + 236, T.xs, C.soft, {weight: 500, max: w - 56});
       } else if (l.fine > 0) {
         const can = m.wallet >= l.fine && !held;
-        ui.text('Штраф', x + 28, y + 206, T.xs, C.dim, {weight: 500}); ui.text(credits(l.fine), x + 28, y + 242, T.m, C.amber, {weight: 650});
-        const wo = m.ranks().find((q) => q.way?.fine > 0 && !q.way.on);
-        if (wo && !held) X.button(ui, {id: 'law:work', x: x + w - 262 - 236, y: y + h1 - 78, w: 224, h: 56, text: 'Отработать', onPress: () => { sel = wo.id; X.sfx('select'); X.dirty(); }});
-        X.button(ui, {id: 'law:pay', x: x + w - 262, y: y + h1 - 78, w: 238, h: 56, text: can ? 'Оплатить' : held ? 'под стражей' : `не хватает ${credits(l.fine - m.wallet)}`, icon: can ? 'credit' : null, main: can, disabled: !can, onPress: can ? () => pay() : null});
+        // The sum over the two ways to close it: money or work.
+        const calls = l.report && !held, sw = calls ? 0 : ui.text(credits(l.fine), x + w - 28, y + 152, T.m, C.amber, {align: 'right', weight: 650});
+        if ((due || held) && !calls) ui.text(busy ? 'Осталось отработать или оплатить' : 'К оплате', x + 28, y + 152, T.xs, C.soft, {weight: 500, max: w - 76 - sw});
+        const wo = m.ranks().find((q) => q.way?.fine > 0 && !q.way.on), half = (w - 56 - 14) / 2;
+        if (wo && !held) X.button(ui, {id: 'law:work', x: x + 28, y: y + h1 - 78, w: half, h: 56, text: 'Отработать', onPress: () => { sel = wo.id; X.sfx('select'); X.dirty(); }});
+        X.button(ui, {id: 'law:pay', x: x + 28 + half + 14, y: y + h1 - 78, w: half, h: 56, text: can ? 'Оплатить' : held ? 'под стражей' : `не хватает ${credits(l.fine - m.wallet)}`, icon: can ? 'credit' : null, main: can, disabled: !can, onPress: can ? () => pay() : null});
       } else ui.text(l.quiet > 0 ? `Ретранслятор молчит ещё ${span(l.quiet)}: не сдадут.` : bad ? 'Скройтесь из виду: след остывает.' : 'Штрафов нет.', x + 28, y + 226, T.xs, l.quiet > 0 ? C.green : C.soft, {weight: 500, max: w - 56});
     });
     const y2 = y + h1 + 18, h2 = h - h1 - 18, list = l.crimes;

@@ -244,10 +244,10 @@ export function createModel({core, game, work, region, places}) {
   function amendsTask(org, a, all) {
     const also = m.data.law?.amends?.also?.[org] ?? [], D = (t) => (t.target ? m.distTo(t.target) ?? 1e12 : 1e12);
     const near = (group) => all.filter((t) => t.group === group && ['haul', 'craft', 'shop'].includes(t.part) && (t.org === org || also.includes(t.org))).sort((p, q) => D(p) - D(q))[0] ?? null;
-    const on = near('active'), free = on ? null : near('open'), who = m.org(org).short;
-    const steps = [{id: 'job', text: on ? `Сделать: ${on.title}` : free ? `Взять работу: ${free.title}` : `Дождаться наряда «${who}»`, done: false, now: true}, ...(a.steps ?? []).slice(1)];
+    const on = near('active'), free = on ? null : near('open'), who = m.data.law?.amends?.whose?.[org] ?? `«${m.org(org).short}»`;
+    const steps = [{id: 'job', text: on ? `Сделать: ${on.title}` : free ? `Взять работу: ${free.title}` : `Дождаться наряда ${who}`, done: false, now: true}, ...(a.steps ?? []).slice(1)];
     return {id: `amends:${org}`, src: 'amends', part: 'now', raw: a, group: 'active', icon: 'law', kind: 'Отработка', title: a.left > 0 ? `Отработать ${a.left} кр` : `Вернуть доверие: ещё ${a.need}`,
-      text: a.left > 0 ? `Любая работа для «${who}» идёт в счёт штрафа, плата считается вдвое.` : `Любая работа для «${who}» без платы, доверия за неё втрое больше.`, org, pay: null, rep: null, until: num(a.until), steps, now: steps[0], target: (on ?? free)?.target ?? null, drop: {kind: 'law_amends', org, quit: true}};
+      text: a.left > 0 ? `Любая работа ${who} идёт в счёт штрафа, плата считается вдвое.` : `Любая работа ${who} без платы, доверия за неё втрое больше.`, org, pay: null, rep: null, until: num(a.until), steps, now: steps[0], target: (on ?? free)?.target ?? null, drop: {kind: 'law_amends', org, quit: true}};
   }
   const HAUL = {freight: ['truck', 'Перевозка'], salvage: ['cargo', 'Спасти груз'], escort: ['apc', 'Охрана'], repair: ['repair', 'Ремонт'], deliver: ['cargo', 'Доставка'], raid: ['raid', 'Бой']};
   function haulTask(j) {

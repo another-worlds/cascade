@@ -304,10 +304,12 @@ export function createWristband() {
         icon(ui.ctx, ic, rx - 82, 42, 30, bad ? C.amber : C.soft, 1.9); rx -= 122;
       }
       if (law.wanted || ['arrest', 'transport', 'prison'].includes(law.status)) {
-        const s = law.status === 'prison' ? 'Под стражей' : law.wanted ? `Розыск ${'!'.repeat(Math.max(1, law.wanted.level))}` : 'Арест';
+        // A fine alone: nobody looks for the player, it only waits to be paid or worked off.
+        const due = law.status === 'free' && law.wanted?.level < 2, col = due ? C.amber : C.red;
+        const s = law.status === 'prison' ? 'Под стражей' : due ? 'Штраф' : law.wanted ? `Розыск ${'!'.repeat(Math.max(1, law.wanted.level))}` : 'Арест';
         const tw = ui.measure(s, T.xs, 700) + 58;
-        ui.rect(rx - tw, 20, tw, 46, alpha(C.red, 0.16), 9); ui.frame(rx - tw, 20, tw, 46, alpha(C.red, 0.7), 1.5, 9);
-        icon(ui.ctx, 'law', rx - tw + 26, 43, 28, C.red, 2); ui.text(s, rx - 16, 53, T.xs, C.red, {align: 'right', weight: 700}); rx -= tw + 20;
+        ui.rect(rx - tw, 20, tw, 46, alpha(col, 0.16), 9); ui.frame(rx - tw, 20, tw, 46, alpha(col, 0.7), 1.5, 9);
+        icon(ui.ctx, 'law', rx - tw + 26, 43, 28, col, 2); ui.text(s, rx - 16, 53, T.xs, col, {align: 'right', weight: 700}); rx -= tw + 20;
       }
       const tw = ui.text(app.title, x, 57, T.l, C.text, {weight: 650});
       const room = rx - (x + tw + 40);

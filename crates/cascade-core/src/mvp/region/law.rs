@@ -502,7 +502,7 @@ impl World {
         // Who works for them gets a car for it.
         (rep < l.data.amends.below && !l.amends.contains_key(org)).then(|| {
             let n = -rep;
-            format!("машину не дадут: доверие −{n}. Отработать — на доске нарядов")
+            format!("не дадут: доверие −{n}. Отработать — на доске")
         })
     }
 
@@ -524,7 +524,7 @@ impl World {
         (self.law_rep_of(org) <= amends::REFUSED).then(|| {
             let o = self.region.data.orgs.get(org);
             let name = o.map_or("Здесь", |o| o.short.as_str());
-            format!("«{name}»: дел с вами нет. Отработать вину — на их доске")
+            format!("«{name}» отказывает. Отработать — на их доске")
         })
     }
 

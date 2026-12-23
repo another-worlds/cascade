@@ -35,7 +35,7 @@
     "free": {"kupol": 10, "pereval": -10},
     "rust": {"garrison": -25, "kupol": -10, "pereval": -10}
   },
-  "amends": {"orgs":["kupol","pereval","garrison","free"],"fine_pct":200,"back_pct":100,"rep_pct":300,"below":-50,"wait_s":1200,"wages":["норма","смена на сортировке","ремонт насоса","наряд","фрахт","сдана руда","плавка смены","деталь с пресса","кассета рассады","отбит налёт","сдан живым","конвой"],"also":{"garrison":["kupol","pereval","free"]}},
+  "amends": {"orgs":["kupol","pereval","garrison","free"],"whose":{"kupol":"«Купола»","pereval":"«Перевала»","garrison":"«Гарнизона»","free":"старателей"},"fine_pct":200,"back_pct":100,"rep_pct":300,"below":-50,"wait_s":1200,"wages":["норма","смена на сортировке","ремонт насоса","наряд","фрахт","сдана руда","плавка смены","деталь с пресса","кассета рассады","отбит налёт","сдан живым","конвой"],"also":{"garrison":["kupol","pereval","free"]}},
   "accounts": {"kupol": "n:settlement", "pereval": "n:hub", "garrison": "n:garrison", "free": "n:camp", "rust": "n:raiders"},
   "ranks": [
     {"from": -1000, "price": 1.25, "gives": "не торгуют, нарядов и машин не дают"},

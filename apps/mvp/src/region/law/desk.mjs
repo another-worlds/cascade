@@ -26,7 +26,7 @@ export function addDesk(R) {
   /** Work for whom one wronged instead of money, or give that up. */
   function amends(t, id, quit = false) {
     const r = R.act('law_amends', {org: id, ...(quit ? {quit} : {})}, at(t), 2.8, {quiet: true});
-    if (r.ok) R.screens.note(t, quit ? 'Отработка снята, срок оплаты снова идёт' : `Договор есть: любая работа для «${orgs[id]?.short ?? id}» идёт в счёт`, true);
+    if (r.ok) R.screens.note(t, quit ? 'Отработка снята, срок оплаты снова идёт' : `Договор есть: в счёт идёт любая работа ${R.data.law?.amends?.whose?.[id] ?? ''}`, true);
     return r;
   }
 

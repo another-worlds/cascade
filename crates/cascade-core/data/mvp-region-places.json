@@ -2903,10 +2903,9 @@
       {"id":"prison_f24","min":[-6.6,28.8],"max":[-6,30.2],"y":-13,"sill":true},
       {"id":"prison_f25","min":[24.6,15],"max":[27.4,26],"y":-13,"sill":true},
       {"id":"office_floor","min":[21,-4],"max":[32,4.6],"y":-3.4,"in":"office"},
-      {"id":"prison_f26","min":[24.6,5.2],"max":[27.4,26],"y":-8.4,"sill":true},
-      {"id":"prison_f27","min":[25.2,4.6],"max":[26.8,5.2],"y":-3.4,"sill":true},
-      {"id":"prison_f28","min":[25,-5.2],"max":[27,-4],"y":-3.4,"sill":true},
-      {"id":"prison_f29","min":[24,-14.1],"max":[24.6,-12.7],"y":0,"sill":true},
+      {"id":"prison_f26","min":[25.2,4.6],"max":[26.8,5.2],"y":-3.4,"sill":true},
+      {"id":"prison_f27","min":[25,-5.2],"max":[27,-4],"y":-3.4,"sill":true},
+      {"id":"prison_f28","min":[24,-14.1],"max":[24.6,-12.7],"y":0,"sill":true},
       {"id":"hut_steps_floor","min":[24.6,-12.4],"max":[27.4,-5.2],"y":-3.4,"in":"hut_steps"},
       {"id":"hut_floor","min":[24.6,-14.6],"max":[27.4,-12.4],"y":0,"in":"hut_room"}
     ],

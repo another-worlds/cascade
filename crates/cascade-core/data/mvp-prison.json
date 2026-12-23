@@ -5,7 +5,7 @@
   "cap_s": 1200, "caught_s": 180, "air_s": 300,
   "pump": {"cycle_s": 50, "loud_s": 20},
   "grate": {"spot": "prison_grate", "screws": 3, "screw_s": 4, "wrench_s": 2, "off_s": 2},
-  "peek": {"guard": "guard_corridor", "at": [-37.6, -8, -38.1], "s": 5, "v": 2.4, "near_m": 1.6},
+  "peek": {"guard": "guard_corridor", "at": [-37.6, -8, -38.1], "s": 5, "v": 2.4, "door_m": 3, "near_m": 1.6},
   "lever": {"spot": "old_lever", "hold_s": 5},
   "mend": {"spot": "prison_airbox", "hold_s": 12, "merit_s": 180, "every_s": 300},
   "merit": {"near_s": 60, "far_s": 150},

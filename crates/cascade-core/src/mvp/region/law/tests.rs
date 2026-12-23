@@ -625,7 +625,7 @@ fn a_name_has_its_price_in_the_shops_the_market_and_the_garage() {
     let r = act(&mut w, rent.clone());
     // The refusal names the way back (amends.rs).
     assert_eq!(
-        r["reason"], "машину не дадут: доверие −60. Отработать — на доске нарядов",
+        r["reason"], "не дадут: доверие −60. Отработать — на доске",
         "{r}"
     );
     // A good name takes the trader's part away, but there is no free money.

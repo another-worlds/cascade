@@ -35,6 +35,8 @@ const TOLD: i64 = 10;
 pub struct AmendsDef {
     /// Who takes work instead of money.
     pub orgs: Vec<String>,
+    /// Their names as in «the work of whom».
+    pub whose: BTreeMap<String, String>,
     /// What a credit of wages takes off a fine, per cent.
     pub fine_pct: i64,
     /// The part of the lost name that comes back when work closes a record.
@@ -80,6 +82,19 @@ impl World {
     fn law_short(&self, org: &str) -> String {
         let o = self.region.data.orgs.get(org);
         o.map_or_else(|| org.to_string(), |o| o.short.clone())
+    }
+
+    /// The name as in «the work of whom».
+    fn amends_whose(&self, org: &str) -> String {
+        let w = self.region.law.data.amends.whose.get(org);
+        w.cloned()
+            .unwrap_or_else(|| format!("«{}»", self.law_short(org)))
+    }
+
+    /// Wages that close so much of a fine, credits.
+    fn amends_wages(&self, fine: i64) -> i64 {
+        let pct = self.region.law.data.amends.fine_pct.max(1);
+        (fine * 100 + pct - 1) / pct
     }
 
     /// Every open fine with an organisation, credits.
@@ -300,7 +315,7 @@ impl World {
         let pct = d.fine_pct.max(1);
         // The wages that close all of it: the rest of the pay stays.
         let all = if owed > 0 {
-            (owed * 100 + pct - 1) / pct
+            self.amends_wages(owed)
         } else {
             w.credits
         };
@@ -517,12 +532,12 @@ impl World {
     }
 
     fn amends_steps(&self, org: &str, x: &Amends) -> Value {
-        let short = self.law_short(org);
+        let whose = self.amends_whose(org);
         let (left, need) = (self.amends_owed(org), self.amends_need(org));
         let how = if self.region.law.data.amends.also.contains_key(org) {
             "Сделать любую работу округа: зачтут всё".to_string()
         } else {
-            format!("Сделать любую работу для «{short}»: наряды на их досках")
+            format!("Сделать любую работу {whose}: наряды на их досках")
         };
         let count = if x.fine > 0 && left > 0 {
             format!("Отработано {} из {} кр", x.fine - left, x.fine)
@@ -549,7 +564,7 @@ impl World {
                 format!("Вернуть доверие: ещё {need}")
             };
             let text = if fine > 0 {
-                "Вместо денег: берите нашу работу, плата идёт в счёт штрафа и считается вдвое. Доверие вернётся всё, розыск стоит.".to_string()
+                "Вместо денег: берите нашу работу, плата идёт в счёт штрафа и считается вдвое. Доверие вернётся всё, патруль вас не ищет.".to_string()
             } else {
                 let n = many(self.amends_count(org), "работа", "работы", "работ");
                 format!("Наша работа без платы, доверия за неё втрое больше. Примерно {n}.")
@@ -605,11 +620,14 @@ impl World {
         }
         let about = many(self.amends_count(org), "работы", "работ", "работ");
         let back = if on && fine > 0 {
-            format!("ещё {fine} кр: их работа считается вдвое")
+            format!("ещё {fine} кр, работой это {} кр", self.amends_wages(fine))
         } else if on {
             format!("ещё {need} доверия: около {about} без платы")
         } else if fine > 0 {
-            format!("оплатить {fine} кр или отработать: работа считается вдвое")
+            format!(
+                "{fine} кр деньгами или {} кр работой",
+                self.amends_wages(fine)
+            )
         } else if need > 0 {
             format!("отработать: около {about} без платы")
         } else {

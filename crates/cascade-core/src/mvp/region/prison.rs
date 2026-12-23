@@ -28,7 +28,8 @@ use std::sync::Arc;
 /// The debugger's starts of this story: `start` is the law's (a crime that
 /// is about to be seen), the others are the prison's.
 pub const STAGES: &[&str] = &[
-    "start", "intake", "cell", "grate", "tunnel", "office", "yard", "chase", "stash", "served",
+    "start", "intake", "cell", "grate", "tunnel", "office", "yard", "caught", "chase", "stash",
+    "served",
 ];
 
 const PRISON_JSON: &str = include_str!("../../../data/mvp-prison.json");
@@ -106,6 +107,8 @@ struct PeekCfg {
     at: V3,
     s: f64,
     v: f64,
+    /// So far from there the door opens before him.
+    door_m: f64,
     /// Who is this near to the grate then is caught at it.
     near_m: f64,
 }
@@ -1241,7 +1244,10 @@ impl World {
         let p = &mut self.region.person;
         p.water = p.water.max(60.0);
         p.air_s = p.air_max_s;
-        if matches!(stage, "tunnel" | "office" | "yard" | "chase" | "stash") {
+        if matches!(
+            stage,
+            "tunnel" | "office" | "yard" | "caught" | "chase" | "stash"
+        ) {
             p.air_s = 240.0;
             let s = &mut self.region.prison;
             s.here = "tunnel".into();
@@ -1279,6 +1285,15 @@ impl World {
                 self.region.prison.alarm = Some((self.t, "пропал вездеход".into()));
                 self.region.prison.within = true;
                 Ok(json!({"car": "v_rover3", "seat": 0, "idx": i}))
+            }
+            // As if the first try had ended in the yard: in the cell again.
+            "caught" => {
+                self.prison_find_card();
+                self.prison_taken();
+                let s = &mut self.region.prison;
+                s.here = "cell".into();
+                s.left_s = s.cfg.cap_s;
+                Ok(json!({"place": "prison", "bed": "prison_bed_1"}))
             }
             "stash" => {
                 self.prison_out();

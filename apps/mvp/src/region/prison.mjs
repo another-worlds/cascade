@@ -292,6 +292,7 @@ export function createPrison(R) {
     J('tunnel', 'старая выработка, перед провалом', 'tunnel', {place: 'prison', x: -63, z: -22, look: [-63, O + 1.2, -8], hint: O}, true),
     J('office', 'нижний кабинет, пропуск на столе', 'office', {place: 'prison', x: 26, z: 3.4, look: [23.6, L + 5.4, -0.4], hint: L + 4.6}),
     J('yard', 'двор под прожектором', 'yard', {place: 'prison', x: 25.3, z: -13.4, look: [2, 0.8, -8], hint: 0}),
+    J('caught', 'после поимки: четыре винта, караульный заглядывает', 'caught', {place: 'prison', x: -33.4, z: -43, look: [-33.3, L + 1.35, -38], hint: L}),
     J('chase', 'за рулём, погоня', 'chase', {car: 'v_rover3', seat: 0}),
     J('stash', 'схрон, запись в реестре', 'stash', {place: 'stash', terminal: 'stash_registry'}),
     J('served', 'срок выходит', 'served', {place: 'prison', x: -5.4, z: -38.1, look: [-2.4, L + 1.5, -38.1], hint: L}),

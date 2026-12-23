@@ -713,8 +713,8 @@ impl World {
         json!({"now": now, "in_s": if loud { wait } else { wait + s.cfg.pump.loud_s }})
     }
 
-    /// After a first try he goes to the showers while the pump roars, stands
-    /// in their door as it falls silent, and looks. True: he is about it now.
+    /// After a first try he goes to the showers while the pump roars, opens
+    /// their door as it falls silent, and looks. True: he is about it now.
     fn guard_peek(&self, g: &mut Guard, dt: f64) -> bool {
         let s = &self.region.prison;
         let c = &s.cfg;
@@ -725,7 +725,7 @@ impl World {
         let far = flat(g.pos, c.peek.at);
         let silent = c.pump.cycle_s - c.pump.loud_s - wait;
         let due = if loud {
-            wait < far / c.peek.v.max(0.5) + 0.4
+            wait < (far - c.peek.door_m).max(0.0) / c.peek.v.max(0.5) + 0.1
         } else {
             silent < c.peek.s
         };
