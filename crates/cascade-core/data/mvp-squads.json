@@ -7,7 +7,14 @@
   },
   "guns": {
     "carbine": {"dmg": 9, "rate": 7, "burst": [2, 4], "range": 220, "speed": 300, "spread": 1.05},
-    "launcher": {"dmg": 60, "rate": 1, "burst": [1, 1], "range": 210, "speed": 74, "spread": 0.7, "radius": 5.5, "reload": 9.5}
+    "launcher": {"dmg": 60, "rate": 1, "burst": [1, 1], "range": 210, "speed": 74, "spread": 0.7, "radius": 5.5, "reload": 9.5},
+    "shotgun": {"dmg": 5, "rate": 0.9, "burst": [1, 2], "range": 40, "speed": 260, "spread": 0.8, "pellets": 8, "fan": 1.9, "ideal": 15, "near": 32},
+    "smg": {"dmg": 5, "rate": 12, "burst": [4, 7], "range": 120, "speed": 280, "spread": 2.0, "ideal": 27, "near": 75},
+    "rifle": {"dmg": 32, "rate": 0.5, "burst": [1, 1], "range": 340, "speed": 620, "spread": 0.35, "ideal": 72}
+  },
+  "arms": {
+    "garrison": {"carbine": 5, "smg": 2, "shotgun": 1, "rifle": 1},
+    "rust": {"carbine": 4, "smg": 3, "shotgun": 2, "rifle": 1}
   },
   "turret": {"slew": 1.7, "burst": [5, 8], "pause": [0.9, 1.9], "spread": 0.85, "lead": 0.85, "k_speed": 1.5, "k_player_r": 0.22, "hot": 100, "cool": 38},
   "car": {"ring": [46, 72], "v": 12.5, "chase_v": 21, "flee_v": 24, "stand": 52},
