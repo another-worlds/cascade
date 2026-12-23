@@ -828,7 +828,7 @@ district from anywhere. A target in another place leads to the ship first, and
 its drive takes the destination.
 
 A part of the page that puts something of its own into such a place names it for
-the map: `mapPoints: () => [{id, place, kind, name, pos: [x, y, z]}]` on the part
+the map: `mapPoints: () => [{id, place, kind, name, pos: [x, y, z], where?}]` on the part
 (as `jumps`), `pos` where one stands to use it. Kinds: `shop`, `stall`, `eat`, `sleep`,
 `fun`, `view`, `arms`, `bench`, `rent`, `repair`, `contracts` and the others of `POINT` in
 `map/surface.mjs`. Terminals, pads, rooms, the home, the lift, the line and the
