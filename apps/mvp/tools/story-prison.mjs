@@ -135,7 +135,7 @@ async function escape(from = opt.from ?? 'cell', one = false, again = false) {
     await step('to the grate', (B) => { B.walk([[-40.6, -39.6], [-44.5, -39.1]]); B.look([-46, -7.3, -39.2]); return {pump: B.S().pump}; });
   }
   if (again) {
-    await step('to the grate again', (B) => { const said = B.told(); B.corridor(); B.walk([[-33.3, -38.1], [-39, -38.1], [-42, -38.6], [-44.5, -39.1]]); B.look([-46, -7.3, -39.2]); return {...said, prompt: B.R.prompt?.()}; });
+    await step('to the grate again', (B) => { const said = B.told(); B.corridor(); B.walk([[-33.3, -38.1], [-39, -38.1], [-41, -37]]); B.until(() => B.S().pump.loud && B.S().pump.left_s > 8, 60, 'the pump'); B.walk([[-42, -38.6], [-44.5, -39.1]]); B.look([-46, -7.3, -39.2]); return {...said, prompt: B.R.prompt?.()}; });
     await shot('four-screws');
     await step('four screws and the grate', (B) => B.grate());
     await step('the crawl', (B) => B.crawl());

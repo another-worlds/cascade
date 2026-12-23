@@ -96,20 +96,20 @@ export function installPrison(as = '__bot') {
      * before that, and back with the next roar.
      */
     grate: (max = 240) => {
-      const t0 = g.t, at = () => { B.walk([[-42, -38.6], [-44.5, -39.1]]); B.look([-46, -7.3, -39.2]); };
+      const t0 = g.t, at = () => { B.walk([[-42, -38.6], [-44.5, -39.1]]); B.look([-46, -7.3, -39.2]); }, loud = () => S().pump.loud && S().pump.left_s > 8;
       let goes = 0;
-      at();
+      if (!loud()) B.walk([[-42, -38.6], [-41, -37]]);
       while (!S().grate.open) {
         if (g.t - t0 > max) stop(`the grate is still shut: ${JSON.stringify(S().screws)}`);
-        B.until(() => S().pump.loud && S().pump.left_s > 8, 60, 'the pump');
+        B.until(loud, 60, 'the pump');
+        at();
         goes++;
         M.input({KeyE: true});
         while (!S().grate.open && S().pump.loud && S().pump.left_s > 4.5) go(0.05);
         M.input({KeyE: false}); go(0.1);
         if (S().grate.open) break;
         B.walk([[-42, -38.6], [-41, -37]]);
-        B.until(() => S().pump.loud, 60, 'he has gone');
-        at();
+        B.until(() => !S().pump.loud, 60, 'silence');
       }
       return {goes, s: +(g.t - t0).toFixed(1), screws: S().screws.length, alarm: S().alarm};
     },
