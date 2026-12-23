@@ -271,9 +271,16 @@ export function createBench(R) {
   let fine = null;
 
   // ------------------------------------------------------------ keys
+  /** What the dot was on a moment ago may be gone: another order lies on the bench, or none. */
+  function current() {
+    const o = order(), gone = (slot) => !o?.parts.some((x) => x.slot === slot);
+    if (held && gone(held.slot)) held = null;
+    if (look && look.what !== 'bin' && (!o || (look.slot && gone(look.slot)))) look = null;
+    return o;
+  }
   function press(code) {
     if (code !== 'KeyE' && !(code === 'Mouse0' && (held || (look && ['part', 'fix'].includes(look.what))))) return false;
-    const o = order();
+    const o = current();
     if (held) { const v = held; if (!v.near) letGo(); else if (held.turn > data.snap.deg) R.toast('Поверните колесом', `ещё ${Math.round(held.turn)}°`, 2); return true; }
     if (!look) return false;
     const at = look.p;
@@ -334,7 +341,7 @@ export function createBench(R) {
   const FIX = {latch: 'защёлка', screw: 'винт', turn: 'муфта'};
   const SLOT = {body: 'корпус', barrel: 'ствол', muzzle: 'насадка', coil: 'катушка', cell: 'ячейка', sight: 'прицел', case: 'корпус', core: 'сердечник', board: 'плата', cover: 'крышка'};
   function prompt() {
-    const o = order();
+    const o = current();
     if (held && o) {
       const p = o.parts.find((x) => x.slot === held.slot), def = data.parts[p.id];
       if (!ready(o, p)) { const n = (def.needs ?? []).map((s) => o.parts.find((x) => x.slot === s)).find((x) => x && x.state !== 'fixed'); return [`${def.name}: сначала ${low(data.parts[n.id].name)}`, 'E — положить на место']; }
