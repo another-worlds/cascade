@@ -14,6 +14,7 @@ import {createVehicles} from './vehicles.mjs';
 import {createHands} from './hands.mjs';
 import {createRest} from './rest.mjs';
 import {createDaily} from './daily.mjs';
+import {createLean} from './lean.mjs';
 import {createNet} from './net.mjs';
 import {createLabour} from './labour.mjs';
 import {createShift} from './shift.mjs';
@@ -121,6 +122,7 @@ export function createRegion({core, game, view, devices, work, places}) {
   R.rest = createRest(R);
   R.rest.bind?.();
   R.daily = createDaily(R);
+  R.lean = createLean(R);
   R.net = createNet(R);
   R.labour = createLabour(R);
   R.shift = createShift(R);
@@ -131,7 +133,7 @@ export function createRegion({core, game, view, devices, work, places}) {
   R.story = createStory(R);
   R.air = createPlaceSounds(R);
   // Keys go through the parts in this order, prompts too.
-  R.parts = [R.screens, R.vehicles, R.prison, R.law, R.squads, R.forge, R.shift, R.labour, R.rest, R.hands, R.daily, R.net, R.story, R.roads, R.ground, R.air];
+  R.parts = [R.screens, R.vehicles, R.prison, R.law, R.squads, R.forge, R.shift, R.labour, R.rest, R.hands, R.daily, R.lean, R.net, R.story, R.roads, R.ground, R.air];
   // The parts' own starts for the debugger (GAMEPLAY.md, `jumps`).
   R.jumpList = () => [...R.parts.flatMap((p) => (typeof p?.jumps === 'function' ? p.jumps() : p?.jumps) ?? []), ...VIEWS];
   /** What is under the feet there, for the footsteps: null when it is not ours. */
@@ -151,7 +153,7 @@ export function createRegion({core, game, view, devices, work, places}) {
   /** Tell the core where the person is (needs, law, fights). */
   function report() {
     const e = game.eyeWorld();
-    const mode = g.seated ? 1 : g.pose?.kind === 'ride' ? 2 : g.pose?.kind === 'lie' ? 4 : g.pose ? 3 : 0;
+    const mode = g.seated ? 1 : g.pose?.kind === 'ride' ? 2 : g.pose?.kind === 'lie' ? 4 : g.pose?.kind === 'lean' ? 5 : g.pose ? 3 : 0;
     const run = mode === 0 && (g.keys.has('ShiftLeft') || g.running) && Math.hypot(g.body.vel[0], g.body.vel[2]) > 2.5 ? 1 : 0;
     core.set_person(new Float64Array([e[0], e[1], e[2], mode, run, g.body.crouch ? 1 : 0, g.frame === g.shipFrame ? 1 : 0]));
   }

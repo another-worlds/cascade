@@ -89,7 +89,7 @@ const COLOR = /* glsl */`
   vec4 kn1 = texture2D(uKitNoise, kq * 0.31), kn2 = texture2D(uKitNoise, kq * 1.9 + 0.37);
   float kRough = vKr.x, kMetal = vKr.y, kBump = 0.0, kBumpK = 0.0, kOcc = 1.0;
   float kRoom = roomLight(-vViewPosition); // the room's light is off (daily/dark.mjs)
-  vec3 kc = vKc, kGlow = vec3(vKr.z * (${is('label')} ? 1.0 : kRoom));
+  vec3 kc = vKc, kGlow = vec3(vKr.z * (${is('label')} ? 1.0 : kRoom * kRoom));
   if (${is('label')}) {
     vec4 t = texture2D(uAtlas, vKuv);
     if (t.a < 0.35) discard;

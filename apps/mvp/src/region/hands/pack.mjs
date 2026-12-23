@@ -1,9 +1,11 @@
 // The backpack, opened for real (key I): the body goes down on a knee, the
 // pack comes over the shoulder onto the lap and opens; who sits at a table
-// puts it on the table and leans over it, who sits on a bench has it on the
-// lap. The things in it are the same things, seen from above. The world goes
-// on (BODY-1, WORLD-3). Its own small screen in the lid says litres and
-// kilograms (BODY-3).
+// puts it on the table and leans over it, who sits on a bench or at a table
+// where things stand has it on the lap (turned on the seat to the free side),
+// who lies sits up in the bed and has it over the knees: it opens on every
+// seat and every bed. The things in it are the same things, seen from above.
+// The world goes on (BODY-1, WORLD-3). Its own small screen in the lid says
+// litres and kilograms (BODY-3).
 import * as THREE from 'three';
 import {Kit, bbox, tube, solidMaterial, P} from '../things.mjs';
 import {placeMove} from './moves.mjs';
@@ -92,7 +94,7 @@ export function createPack(ctx) {
   void COL;
 
   const lay = createLay(W - 0.02, D - 0.02, {low: true, layers: 3});
-  const st = {on: false, k: 0, phase: 'shut', t: 0, eye: null, yaw: 0, own: false, from: null, lidK: 0, end: null, tilt: TILT, off: [0, 0, 0], head: null, table: false};
+  const st = {on: false, k: 0, phase: 'shut', t: 0, eye: null, yaw: 0, own: false, kind: 'kneel', bed: null, how: null, from: null, lidK: 0, end: null, tilt: TILT, off: [0, 0, 0], head: null, table: false};
   let seen = null, frame = null;
 
   /** Where the pack's floor is for eyes at `eye` looking along `yaw` (the frame's own metres). */
@@ -130,6 +132,27 @@ export function createPack(ctx) {
   }
   const no = (a, b) => { R.toast(a, b); R.sfx('ui', {kind: 'deny', gain: 0.3}); return true; };
   const TURNS = [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI];
+  /** The turns on a seat: before the body, then to the sides as far as the head goes. */
+  const SIDES = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.55, -1.55, 1.85, -1.85];
+  /**
+   * Where the pack of one who sits or lies opens: {how: 'table' | 'lap' |
+   * 'side' | 'tight' | 'bed', eye, at: the middle of its floor, yaw, tilt}.
+   * There is always a place: a table with half a metre free; the lap, straight
+   * or turned to the free side; the knees and the edge of the table; in a bed
+   * one sits up as far as the bunk above lets one.
+   */
+  function where() {
+    const p = g.pose, eye = p.eye;
+    if (p.kind === 'lie') {
+      const s = R.rest.spot, a = (s.yaw ?? 0) * Math.PI / 180, h = [-Math.sin(a), 0, -Math.cos(a)], b = s.pos;
+      const o = mad(b, h, 0.46), up = [0.66, 0.60, 0.54, 0.48, 0.42].find((u) => empty(o[0], o[2], 0.12, b[1] + 0.3, b[1] + u + 0.13)) ?? 0.42;
+      return {how: 'bed', eye: [o[0], b[1] + up, o[2]], at: [b[0] + h[0] * 0.01, b[1] + Math.max(0.05, up - DOWN), b[2] + h[2] * 0.01], yaw: a + Math.PI, tilt: TILT};
+    }
+    const yaw = yawPitchOf(qrot(p.q, [0, 0, -1])).yaw, t = onTable(yaw);
+    if (t?.at) return {how: 'table', eye: add(eye, [-Math.sin(yaw) * OVER.ahead, OVER.up, -Math.cos(yaw) * OVER.ahead]), at: t.at, yaw, tilt: 0};
+    for (const lid of [true, false]) for (const a of SIDES) if (clear(eye, yaw + a, lid)) return {how: a ? 'side' : 'lap', eye, at: spotOf(eye, yaw + a), yaw: yaw + a, tilt: TILT};
+    return {how: 'tight', eye: add(eye, [0, 0.10, 0]), at: add(eye, [-Math.sin(yaw) * 0.36, -0.44, -Math.cos(yaw) * 0.36]), yaw, tilt: 0.12};
+  }
 
   function open() {
     if (st.on) return close();
@@ -137,18 +160,13 @@ export function createPack(ctx) {
     if (!p.back) { R.toast('Рюкзака на спине нет', 'его можно купить или найти'); return true; }
     if (rig.cur) return true;
     if (ctx.held && ctx.two(ctx.held.kind)) { R.toast('Руки заняты', 'X — поставить'); return true; }
-    if (g.pose && g.pose.kind !== 'sit') { R.toast('Лёжа рюкзак не открыть', 'E — встать'); return true; }
+    if (g.pose?.kind === 'lean') { R.lean.off(); return true; }
+    if (g.pose && !(['sit', 'lie'].includes(g.pose.kind) && ['sit', 'lie'].includes(R.rest.state))) return true; // on the way down or up
     if (!g.pose && !g.body.grounded) return true;
-    // On the table of the one who sits there, on the lap where there is none,
-    // on the free side of the floor of the one who stands.
-    let yaw = g.body.yaw, table = null;
-    const low = [g.body.pos[0], g.body.pos[1] + KNEEL, g.body.pos[2]];
-    if (g.pose) {
-      yaw = yawPitchOf(qrot(g.pose.q, [0, 0, -1])).yaw;
-      table = onTable(yaw);
-      if (table?.busy) return no('На столе нет места', 'уберите вещи: рюкзаку нужно полметра');
-      if (!table && !clear(g.pose.eye, yaw, true)) return no('Здесь тесно', 'рюкзак некуда поставить');
-    } else {
+    // Who sits or lies: `where`; who stands: on the free side of the floor.
+    let yaw = g.body.yaw;
+    const low = [g.body.pos[0], g.body.pos[1] + KNEEL, g.body.pos[2]], w = g.pose ? where() : null;
+    if (w) yaw = w.yaw; else {
       const a = TURNS.find((x) => clear(low, g.body.yaw + x, true)) ?? TURNS.find((x) => clear(low, g.body.yaw + x));
       if (a === undefined) return no('Здесь тесно', 'рюкзак некуда поставить: отойдите на шаг');
       yaw += a;
@@ -156,13 +174,13 @@ export function createPack(ctx) {
     if (R.W.tool) R.W.tool = null;
     frame = g.frame;
     st.on = true; st.phase = 'in'; st.t = 0; seen = null;
-    st.table = !!table; st.tilt = table ? 0 : TILT; st.off = [0, 0, 0]; st.yaw = yaw;
-    if (g.pose) {
-      if (table) st.off = [-Math.sin(yaw) * OVER.ahead, OVER.up, -Math.cos(yaw) * OVER.ahead];
-      st.own = false; st.eye = add(g.pose.eye, st.off); st.end = table ? table.at : spotOf(st.eye, yaw);
+    st.how = w?.how ?? 'knee'; st.table = st.how === 'table'; st.tilt = w?.tilt ?? TILT; st.off = [0, 0, 0]; st.yaw = yaw; st.kind = g.pose?.kind ?? 'kneel'; st.bed = null;
+    if (w) {
+      st.own = false; st.eye = w.eye; st.off = [0, 1, 2].map((i) => w.eye[i] - g.pose.eye[i]); st.end = w.at;
+      if (w.how === 'bed') st.bed = {q: g.pose.q.slice(), limits: g.pose.limits};
       // The eyes turn to it; when it shuts they go back to where they looked.
       const v0 = [st.end[0] - st.eye[0], 0, st.end[2] - st.eye[2]];
-      st.head = {from: {...g.head}, to: {yaw: near(Math.atan2(-v0[0], -v0[2]) - yaw), pitch: -0.78}, back: {...g.head}};
+      st.head = {from: {...g.head}, to: {yaw: near(Math.atan2(-v0[0], -v0[2]) - (st.bed ? yaw : yawPitchOf(qrot(g.pose.q, [0, 0, -1])).yaw)), pitch: -0.78}, back: {...g.head}};
     } else {
       const eye = eyeOf(g.body);
       st.own = true; st.eye = low; st.end = spotOf(low, yaw); st.from = {eye, q: qYawPitch(g.body.yaw, g.body.pitch)};
@@ -245,7 +263,7 @@ export function createPack(ctx) {
   const tq = new THREE.Quaternion(), tq2 = new THREE.Quaternion();
   const Q = (q, o) => o.set(q[1], q[2], q[3], q[0]);
   return {
-    st, open, close, putIn, items, lay,
+    st, open, close, putIn, items, lay, where,
     get on() { return st.on; },
     press(code) {
       if (code === 'KeyI') return open();
@@ -257,7 +275,7 @@ export function createPack(ctx) {
     prompt() { return st.on && st.phase === 'on' && !ctx.focus ? ['Рюкзак открыт', 'точка на вещь: E — взять · I или шаг — закрыть'] : null; },
     step(dt) {
       if (!st.on) return;
-      if (g.frame !== frame || g.pose?.kind !== (st.own ? 'kneel' : 'sit') || !R.st.person?.back) {
+      if (g.frame !== frame || g.pose?.kind !== st.kind || !R.st.person?.back) {
         // Taken away by something stronger (a jump, a death): it is on the back again.
         st.on = false; st.k = st.lidK = 0; store.unplace('pack'); root.visible = false;
         R.rest.off = [0, 0, 0];
@@ -290,6 +308,12 @@ export function createPack(ctx) {
   function sitting() {
     const out = st.phase === 'out', k = out ? 1 - easeIO(st.t / 0.34) : st.phase === 'on' ? 1 : easeIO(st.t / 0.55);
     R.rest.off = st.off.map((v) => v * k);
+    if (st.bed) {
+      // Up in the bed and down on the pillow again: the back rises, the head is free while it is up.
+      Q(st.bed.q, tq).slerp(Q(qYawPitch(st.yaw, 0), tq2), k); g.pose.q = [tq.w, tq.x, tq.y, tq.z];
+      g.pose.limits = out && st.t >= 0.30 ? st.bed.limits : {yaw: 1.7, up: 1.1, down: 1.35};
+      if (out && st.t >= 0.34) g.pose.q = st.bed.q;
+    }
     const h = st.head, m = out ? easeIO(st.t / 0.34) : st.t < 0.6 ? easeIO(st.t / 0.55) : -1;
     if (m < 0 || (st.phase === 'on')) return;
     const b = out ? h.back : h.to;

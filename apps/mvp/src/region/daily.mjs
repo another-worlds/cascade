@@ -536,6 +536,14 @@ export function createDaily(R) {
       if (x.d > 3.2 || !x.does || (x.does.when && !x.does.when(x))) continue;
       if (x.H) x.c.p = isOpen(x) && ctx.held ? x.sysOf([0, x.H.trays[0][1], x.H.trays[0][2]]) : handle(x);
       out.push(x.c);
+      // Who looks into what stands open shuts it from there; the things in it come first.
+      if (x.H && isOpen(x) && !ctx.held) {
+        x.in_ ??= {...x.c, id: x.id + ':in', r: x.use === 'chest' ? 0.30 : 0.24, bias: 0.6, slack: 0.7};
+        let best = null, m = 1e9;
+        const dir = R.eyeDir().dir;
+        for (const t of x.H.trays) { const p = x.sysOf([t[0], t[1] + 0.08, t[2] + (x.H.turn === 'z' ? x.a : 0)]), l = dist(p, eye), k = l - ((p[0] - eye[0]) * dir[0] + (p[1] - eye[1]) * dir[1] + (p[2] - eye[2]) * dir[2]); if (k < m) { m = k; best = p; } }
+        x.in_.p = best; out.push(x.in_);
+      }
     }
   });
 
@@ -564,7 +572,7 @@ export function createDaily(R) {
     for (const x of near) if (x.use === 'stove' && x.d < 5) for (const o of onStove(x)) if (o.s > 3) water.steam(x.sysOf(add(x.pl[plateOf(x, o.thing.id)], [0, 0.04, 0])), 0.22, 0.07, 0.12 + Math.min(0.2, (o.s - 3) * 0.03));
   }
 
-  const stand = (place, id, d = 0.95, look = null) => { const x = byId.get(`${place}/${id}`), o = x.outL, p = x.foot; return {place, x: p[0] + o[0] * d, z: p[2] + o[2] * d, look: look ?? x.spot.pos}; };
+  const stand = (place, id, d = 0.95, look = null) => { const x = byId.get(`${place}/${id}`), o = x.outL, p = x.foot; return {place, x: p[0] + o[0] * d, z: p[2] + o[2] * d, look: look ?? x.spot.pos, hint: p[1] - (x.top ? 0.9 : 0)}; };
   return {
     // A note before the eyes is put away before anything else happens.
     ahead: 2, list, byId: (id) => byId.get(id), notes, dice, water, fire, rooms, handle, isOpen, items, cupsAt, stand, shower: sh,

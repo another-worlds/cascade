@@ -136,7 +136,7 @@ export function createNotes(R, all) {
       for (const x of list) if (x.sheet) x.sheet.visible = x !== near;
       if (!near) return;
       const s = show(near), m = live[s], [w, h] = near.size;
-      m.visible = true; m.scale.set(w, h, s === 'paper' ? 1 : 1);
+      m.visible = true; m.scale.set(w, h, s === 'paper' ? Math.max(0.03, near === read.x ? read.k : 0) : 1); // flat on the wall, bent in the hand
       P.set(near.wp[0] - eye[0], near.wp[1] - eye[1], near.wp[2] - eye[2]); Q.copy(near.wq);
       if (near === read.x && read.k > 0) {
         const k = easeIO(read.k); camI.copy(camQ);

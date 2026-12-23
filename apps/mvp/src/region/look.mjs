@@ -193,7 +193,7 @@ const FRAG_BODY = /* glsl */`
     diffuseColor.rgb = c;
   }
   float rgRoom = roomLight(-vViewPosition); // the room's light is off (daily/dark.mjs); a screen works on
-  if (int(vPm.z + 0.5) != 18) rgGlow *= rgRoom;`;
+  if (int(vPm.z + 0.5) != 18) rgGlow *= rgRoom * rgRoom;`;
 const FRAG_NORMAL = /* glsl */`
   if (rgTilt.x != 0.0 || rgTilt.y != 0.0) {
     vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vM), s1 = dFdy(vM);

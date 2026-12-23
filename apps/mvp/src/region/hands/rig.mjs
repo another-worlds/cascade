@@ -153,7 +153,7 @@ function setSeg(b, from, to, upV, sz) {
 
 function createArm(side) {
   const A = buildArm(side);
-  const a = {side, mesh: A.mesh, bones: A.bones, w: V(HIDE.w[0] * side, HIDE.w[1], HIDE.w[2]), q: new THREE.Quaternion(), pose: {f: FINGERS.map(() => [0, 0, 0, 0]), th: THUMB.dir.map((d) => V(...d))}, H: new THREE.Matrix4(), vis: 0, tip: V()};
+  const a = {brace: null, side, mesh: A.mesh, bones: A.bones, w: V(HIDE.w[0] * side, HIDE.w[1], HIDE.w[2]), q: new THREE.Quaternion(), pose: {f: FINGERS.map(() => [0, 0, 0, 0]), th: THUMB.dir.map((d) => V(...d))}, H: new THREE.Matrix4(), vis: 0, tip: V()};
   a.q.copy(side > 0 ? HIDE.q : mirrorQ(HIDE.q, new THREE.Quaternion()));
   for (const n of ['f']) POSES.rest[n].forEach((v, i) => { a.pose[n][i] = v.slice(); });
   /** Bend the fingers toward a pose by the share `k`. */
@@ -166,11 +166,13 @@ function createArm(side) {
     const H = a.H.compose(a.w, a.q, ONE), B = a.bones;
     B[2].matrix.copy(H);
     S.set(SHOULDER[0] * side, SHOULDER[1], SHOULDER[2]);
+    if (a.brace) S.lerp(a.brace.s, a.brace.k);
     dirV.subVectors(a.w, S);
     const dist = Math.max(dirV.length(), 1e-4), reach = (UPPER + FORE) * 0.985, st = Math.max(1, dist / reach), L1 = UPPER * st, L2 = FORE * st;
     dirV.divideScalar(dist);
     const c = Math.max(-1, Math.min(1, (L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist))), h = L1 * Math.sqrt(1 - c * c);
-    pole.set(0.55 * side, -1, 0.25); pole.addScaledVector(dirV, -pole.dot(dirV)).normalize();
+    pole.set(0.55 * side, -1, 0.25); if (a.brace) pole.lerp(a.brace.pole, a.brace.k);
+    pole.addScaledVector(dirV, -pole.dot(dirV)).normalize();
     E.copy(S).addScaledVector(dirV, L1 * c).addScaledVector(pole, h);
     // The sleeve turns with the hand about half the way.
     up.set(0, 1, 0).applyQuaternion(a.q); tV.copy(pole).multiplyScalar(-0.55); up.add(tV);
@@ -213,7 +215,8 @@ export function createRig(scene) {
   const holder = new THREE.Group(); // the thing in the hand(s)
   holder.name = 'arms:held'; holder.matrixAutoUpdate = false;
   root.add(holder);
-  const rig = {root, R, L, holder, k: SMALL, cur: null, held: null, two: false, show: true, lag: V(), walk: 0, amp: 0, near: 1, low: 0, due: 0, camQ: new THREE.Quaternion(), eye: [0, 0, 0]};
+  // `brace(side)` → where a free hand leans (lean.mjs): {w, q: camera frame, k: 0…1, pose, s: the shoulder, pole: the elbow's side} or null.
+  const rig = {root, R, L, holder, brace: null, k: SMALL, cur: null, held: null, two: false, show: true, lag: V(), walk: 0, amp: 0, near: 1, low: 0, due: 0, camQ: new THREE.Quaternion(), eye: [0, 0, 0]};
   const rel = {from: new THREE.Matrix4(), to: new THREE.Matrix4(), t: 1, s: 0.18, a: {p: V(), q: new THREE.Quaternion()}, b: {p: V(), q: new THREE.Quaternion()}};
   const inv = new THREE.Quaternion(), P = V(), W = V(), Q = new THREE.Quaternion(), bW = V(), bQ = new THREE.Quaternion(), sc = V(), tmpM = new THREE.Matrix4();
   rig.toCam = (sys, out = V()) => out.set(sys[0] - rig.eye[0], sys[1] - rig.eye[1], sys[2] - rig.eye[2]).applyQuaternion(inv.copy(rig.camQ).invert());
@@ -266,6 +269,7 @@ export function createRig(scene) {
 
   const base = (arm, dt) => {
     // Where the hand is when nothing plays.
+    arm.brace = null;
     const h = rig.held, on = rig.show && !!h && (arm.side > 0 || rig.two);
     let b = HIDE;
     if (on && !rig.two) b = restOf(h.kind);
@@ -276,6 +280,8 @@ export function createRig(scene) {
     }
     bW.set(b.w[0] * arm.side, b.w[1], b.w[2]);
     if (arm.side > 0) bQ.copy(b.q); else mirrorQ(b.q, bQ);
+    arm.brace = on || !rig.show ? null : rig.brace?.(arm.side) ?? null;
+    if (arm.brace) { bW.lerp(arm.brace.w, arm.brace.k); bQ.slerp(arm.brace.q, arm.brace.k); }
     return on;
   };
 
@@ -288,14 +294,15 @@ export function createRig(scene) {
     let kWant = SMALL, any = false;
     const f = Math.min(1, dt * 14), bob = rig.amp * (rig.two ? 0.6 : 1), sink = easeIO(rig.low) * 0.56;
     for (const arm of [R, L]) {
-      const on = base(arm, dt), mine = c && (c.both || c.side === arm.side) && (c.weight ? true : true);
+      const on = base(arm, dt), br = arm.brace, mine = c && (c.both || c.side === arm.side) && (c.weight ? true : true);
       // Idle life: the walk, the lag behind a turn of the head, breath.
       const ph = rig.walk + (arm.side > 0 ? 0 : Math.PI);
       W.copy(bW);
-      W.x += Math.sin(ph) * 0.0065 * bob - rig.lag.x; W.y += -Math.abs(Math.cos(ph)) * 0.011 * bob + rig.lag.y; W.z += Math.cos(ph) * 0.006 * bob;
+      if (!br) { W.x += Math.sin(ph) * 0.0065 * bob - rig.lag.x; W.y += -Math.abs(Math.cos(ph)) * 0.011 * bob + rig.lag.y; W.z += Math.cos(ph) * 0.006 * bob; }
       if (on) W.y -= sink; // idle arms leave a device that the eyes work with
       Q.copy(bQ);
-      let pose = on ? poseOf(rig.held.kind, rig.held.data) : POSES.rest, fp = f, snap = false;
+      let pose = on ? poseOf(rig.held.kind, rig.held.data) : br ? br.pose : POSES.rest, fp = f, snap = !!br;
+      if (br) kWant = Math.max(kWant, SMALL + (1 - SMALL) * Math.min(1, br.k * 1.6));
       if (mine) {
         const r = c.frame(arm, clamp01(c.t / c.s), {W, Q, pose, k: SMALL, on});
         if (r) { pose = r.pose ?? pose; kWant = Math.max(kWant, r.k ?? SMALL); fp = r.f ?? Math.min(1, dt * 26); snap = true; }
@@ -303,14 +310,14 @@ export function createRig(scene) {
       const k = snap ? 1 : f;
       if (arm.vis < 0.5 && !snap) { arm.w.copy(W); arm.q.copy(Q); }
       arm.w.lerp(W, k); arm.q.slerp(Q, k); arm.bend(pose, fp);
-      const seen = on || !!mine || arm.w.y > -0.6;
+      const seen = on || !!mine || !!br || arm.w.y > -0.6;
       arm.vis = seen && rig.near > 0 && (rig.show || mine) ? 1 : 0;
       arm.mesh.visible = arm.vis > 0;
       any ||= arm.mesh.visible;
       if (arm.mesh.visible) arm.solve();
     }
     // Growing to full size follows the movement itself; back to small softly.
-    rig.k = c ? kWant : rig.k + (SMALL - rig.k) * f;
+    rig.k = c || R.brace || L.brace ? kWant : rig.k + (SMALL - rig.k) * f;
     const h = rig.held;
     if (h) {
       const own = c?.thing?.(clamp01(c.t / c.s), holder.matrix);

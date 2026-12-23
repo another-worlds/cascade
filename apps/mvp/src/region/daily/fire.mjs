@@ -22,7 +22,7 @@ addThing('extinguisher', (k) => {
 });
 // By the levers: the body hangs under the fist, the horn looks where the fingers do.
 const inHand = (v) => v;
-addHold('extinguisher', {type: 'grip', R: 0.0165, p: [0, 0.415, -0.060], b: [inHand(V(0, 0, -1)), inHand(V(0, 1, 0)), inHand(V(1, 0, 0))].map((v) => v), tool: true, rest: {w: [0.250, -0.190, -0.330], q: handQ([-0.16, 0.02, -0.98], [0.96, 0.24, -0.10])}});
+addHold('extinguisher', {type: 'grip', R: 0.0165, p: [0, 0.415, -0.060], b: [inHand(V(0, 0, -1)), inHand(V(0, 1, 0)), inHand(V(1, 0, 0))].map((v) => v), tool: true, rest: {w: [0.235, -0.165, -0.360], q: handQ([-0.12, -0.05, -0.99], [0.30, 0.95, -0.05])}});
 void PALM_Y;
 
 export function createFire(R, water) {
@@ -37,7 +37,7 @@ export function createFire(R, water) {
     if ((h.data.charge ?? 100) <= 0) { R.toast('Баллон пуст', 'X — поставить'); R.sfx('ui', {kind: 'deny', gain: 0.3}); return true; }
     if (st.on) return true;
     st.on = true; st.t = 0; st.due = 0.12; st.hit = 0;
-    const aim = K([0.165, -0.150, -0.40], [-0.10, 0.03, -0.99], [0.97, 0.22, -0.08]);
+    const aim = K([0.165, -0.135, -0.42], [-0.06, -0.02, -0.99], [0.22, 0.97, 0]);
     return R.hands.ctx.play(keysMove({
       clip: 'spray', s: 0.62, at: 0.5, R: [{t: 0, rest: true}, {t: 0.32, ...aim, k: 0.6}, {t: 0.66, ...aim, k: 0.6}, {t: 1, rest: true}],
       loop: () => st.on && down() && held() === h,
