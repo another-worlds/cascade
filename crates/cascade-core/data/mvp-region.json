@@ -202,7 +202,13 @@
     "keycard": {"name": "Пропуск", "class": "key", "vol": 0.05, "cm": 9, "g": 20, "price": 0, "slot": "belt"},
     "chip": {"name": "Ключ реестра", "class": "key", "vol": 0.05, "cm": 6, "g": 20, "price": 150, "slot": "belt"},
     "extinguisher": {"name": "Огнетушитель", "class": "tool", "vol": 5, "cm": 45, "g": 3800, "price": 0, "slot": "pack"},
-    "parcel": {"name": "Посылка", "class": "goods", "vol": 6, "cm": 30, "g": 3000, "price": 0, "slot": "hands"}
+    "parcel": {"name": "Посылка", "class": "goods", "vol": 6, "cm": 30, "g": 3000, "price": 0, "slot": "hands"},
+    "overalls": {"name": "Комбинезон", "class": "wear", "vol": 4, "cm": 38, "g": 1600, "price": 24, "slot": "pack"},
+    "jacket": {"name": "Куртка", "class": "wear", "vol": 3.5, "cm": 40, "g": 1200, "price": 30, "slot": "pack"},
+    "vest": {"name": "Бронежилет", "class": "wear", "vol": 9, "cm": 46, "g": 5200, "price": 120, "slot": "pack"},
+    "helmet": {"name": "Защитный шлем", "class": "wear", "vol": 8, "cm": 30, "g": 1400, "price": 70, "slot": "pack"},
+    "gloves": {"name": "Рабочие перчатки", "class": "wear", "vol": 0.5, "cm": 24, "g": 180, "price": 8, "slot": "pack"},
+    "body": {"name": "Тело", "class": "body", "vol": 90, "cm": 178, "g": 78000, "cap": 80, "price": 0, "slot": "none"}
   },
   "orgs": {
     "kupol": {"name": "Совет Купола", "short": "Купол", "color": "#4fd6ff", "start": 0},

@@ -106,7 +106,7 @@ export function createBench(R) {
   root.visible = lidRoot.visible = false; view.scene.add(root, lidRoot);
   let lampLight = null, lit0 = null; // the flash of the arms is borrowed for the work lamp: a light more would cost every surface of the world
 
-  const S = {id: null, e: null, k: 0, on: false, gun: null, L: null, key: '', dir: 'off', jaw: 0, press: 0, lamps: 0, lampT: 0, joints: {stock: 0, front: 0, slide: 0}, open: null, said: -1e9, wait: null};
+  const S = {id: null, e: null, k: 0, on: false, gun: null, L: null, key: '', dir: 'off', jaw: 0, press: 0, lamps: 0, lampT: 0, joints: {stock: 0, front: 0, slide: 0}, open: null, wait: null};
   let units = [], job = null;
   const st = () => R.st.gunkit ?? {benches: {}};
   const entries = () => store.list.filter((e) => e.kind === T.thing);

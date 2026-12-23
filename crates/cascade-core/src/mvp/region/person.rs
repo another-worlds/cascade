@@ -986,6 +986,9 @@ impl World {
         if let TLoc::Spot { .. } = t.loc {
             return Err("эта вещь стоит на месте: снимите её там".into());
         }
+        if self.thing_def(&t.kind).is_some_and(|d| d.class == "body") {
+            return Err("тело остаётся здесь: возьмите вещи".into());
+        }
         if let Some(why) = self.prison_locks(&t.loc).or_else(|| self.gunkit_holds(&t)) {
             return Err(why);
         }
@@ -1210,7 +1213,7 @@ impl World {
             let (used, cap) = self.box_volume(&b.id);
             let vol = self.thing_vol(&t);
             let nest = self.thing_def(&t.kind).is_some_and(|d| d.cap > 0.0);
-            if cap <= 0.0 || b.id == t.id || nest {
+            if cap <= 0.0 || b.id == t.id || nest || b.kind == "body" {
                 return Err("сюда это не положить".into());
             }
             if let Some(why) = self.takes_not(&b.kind, &t) {

@@ -351,6 +351,7 @@ impl World {
         }
         g.health -= dmg;
         let down = g.health <= 0;
+        let (feet, yaw) = (g.pos, g.yaw);
         if down {
             g.duty = Duty::Down;
             g.down = back;
@@ -360,11 +361,25 @@ impl World {
             "guard_hit",
             json!({"guard": id, "damage": dmg, "down": down, "by": by}),
         );
+        if down {
+            let place = self.region.prison.cfg.place.clone();
+            let name = (self.spot(&place, &id))
+                .and_then(|s| s.0["name"].as_str().map(str::to_string))
+                .unwrap_or_else(|| "Караульный".into());
+            let pos = (self.places.get(&place)).map_or(at, |p| p.frame.to_system(feet));
+            self.folk_fallen(target, &format!("{name}, караул"), "warder", pos, yaw);
+        }
         if by == "player" {
             let kind = if down { "murder" } else { "assault" };
             self.law_crime(kind, "garrison", at, "нападение на караул «Тишины»");
             self.prison_alarm("нападение");
         }
+    }
+
+    /// Does this guard lie on the floor?
+    pub(crate) fn prison_down(&self, id: &str) -> bool {
+        let mut all = self.region.prison.guards.iter();
+        all.any(|g| g.id == id && g.duty == Duty::Down)
     }
 
     /// Is the straight line between two place-local points free of walls, of
