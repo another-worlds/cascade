@@ -338,6 +338,16 @@ fn convoy_without_him(burnt: bool) {
                 let k = w.region.squads.group(&c.crew).unwrap();
                 let g = &w.region.squads.groups[k];
                 assert!(g.seated(1).is_none() && g.seated(0).is_some());
+                // Out and in again by the driver's door: the wheel is his,
+                // the soldier is at the gun.
+                assert_eq!(act(&mut w, "vehicle_leave", json!({}))["ok"], true);
+                let door = w.squad_door(apc, 0);
+                stand(&mut w, door, 0.0);
+                let r = act(&mut w, "vehicle_enter", json!({"car": "v_apc1", "seat": 0}));
+                assert_eq!(r["ok"], true, "{r}");
+                let g = &w.region.squads.groups[k];
+                assert!(g.seated(0).is_none() && g.seated(1).is_some());
+                assert!(w.region.fleet.cars[apc].go.is_none());
             }
             fight += 1.0 / 30.0;
             let s = |w: &World, i: usize| w.convoy_s(w.fleet_at(i).0);
@@ -389,6 +399,106 @@ fn a_player_who_leaves_the_convoy_does_not_hang_the_story() {
         tick(&mut w, 0.1);
     }
     assert_eq!(w.region.squads.convoy.phase, "line");
+}
+
+/// Nothing comes out of nothing: what our own trucks carry left a store, and
+/// goes into one, lies on the road or is written down as lost.
+#[test]
+fn the_crates_of_our_own_trucks_are_somebodys() {
+    let mut w = World::new(SEED);
+    w.region.squads.raid_next = 1e9;
+    stand(&mut w, [0.0, 760.0], 0.0);
+    tick(&mut w, 0.05);
+    let book = |w: &World| {
+        let (l, sum) = (&w.region.net.ledger, |v: &[i64]| v.iter().sum::<i64>());
+        let lost = w.facts.iter().filter(|f| f.kind == "cargo_lost");
+        let lost: f64 = lost.map(|f| f.data["units"].as_f64().unwrap()).sum();
+        [sum(&l.taken), sum(&l.given) + (lost * 1e3).round() as i64]
+    };
+    let on = |w: &World| -> i64 {
+        let ours = w
+            .region
+            .fleet
+            .cars
+            .iter()
+            .filter(|c| c.id.starts_with("sp_"));
+        ours.map(|c| c.load.iter().flatten().count() as i64).sum()
+    };
+    // The column of the story.
+    let a = book(&w);
+    w.convoy_line();
+    assert_eq!((book(&w)[0] - a[0], on(&w)), (12_000, 12));
+    w.convoy_over();
+    assert_eq!((book(&w)[1] - a[1], on(&w)), (12_000, 0));
+    // The trucks of raids that nobody sees and nobody stops.
+    for p in w.region.squads.patrols.iter_mut() {
+        p.until = 1e9;
+    }
+    let mut own = 0;
+    for name in ["amb2", "amb3", "amb4"] {
+        let (s, a) = (site(&w, name), book(&w));
+        if !w.raid_make(&s, 90.0) {
+            // Its sender has nothing to send now: no truck and no crates.
+            assert_eq!((book(&w), on(&w)), (a, 0), "{name}");
+            continue;
+        }
+        let r = w.region.squads.raids[0].clone();
+        let mut t = 0.0;
+        if r.net.is_empty() {
+            own += 1;
+            assert_eq!((book(&w)[0] - a[0], on(&w)), (r.had * 1_000, r.had));
+            assert!(r.had >= 2, "{name}: {}", r.had);
+        }
+        while t < 1_200.0 && !w.region.squads.raids.is_empty() {
+            tick(&mut w, 0.1);
+            t += 0.1;
+        }
+        assert!(w.region.squads.raids.is_empty(), "{name}: {t:.0} s");
+        if r.net.is_empty() {
+            let b = book(&w);
+            assert_eq!((b[1] - a[1], on(&w)), (r.had * 1_000, 0), "{name}");
+        }
+    }
+    assert!(own > 1, "trucks of our own: {own}");
+}
+
+/// An empty store sends nothing: no raid there, an empty column. A start of
+/// the debugger fills the stores, never the trucks.
+#[test]
+fn an_empty_store_loads_no_truck() {
+    let mut w = World::new(SEED);
+    w.region.squads.raid_next = 1e9;
+    stand(&mut w, [0.0, 760.0], 0.0);
+    tick(&mut w, 0.05);
+    let empty = |w: &mut World| {
+        for id in ["smelter", "garrison"] {
+            let i = w.region.net.index(id).unwrap();
+            w.region.net.nodes[i].stock.fill(0);
+        }
+    };
+    let crates = |w: &World| -> usize {
+        let ours = w.region.fleet.cars.iter().filter(|c| !c.hidden);
+        let ours = ours.filter(|c| c.id.starts_with("sp_"));
+        ours.map(|c| c.load.iter().flatten().count()).sum()
+    };
+    let taken = |w: &World| w.region.net.ledger.taken.iter().sum::<i64>();
+    empty(&mut w);
+    let (s, t0) = (site(&w, "amb2"), taken(&w));
+    assert!(!w.raid_make(&s, 90.0));
+    assert!(w.region.squads.raids.is_empty());
+    w.convoy_line();
+    assert_eq!((w.region.squads.convoy.trucks.len(), crates(&w)), (2, 0));
+    w.convoy_over();
+    assert_eq!(taken(&w), t0);
+    // The same through the debugger.
+    empty(&mut w);
+    assert!(w.squads_setup("story_convoy", "ambush").unwrap().is_ok());
+    assert_eq!((crates(&w), taken(&w) - t0), (12, 12_000));
+    let t0 = taken(&w);
+    assert!(w.squads_setup("story_convoy", "raid").unwrap().is_ok());
+    let r = &w.region.squads.raids[0];
+    assert_eq!((crates(&w) as i64, taken(&w) - t0), (r.had, r.had * 1_000));
+    assert!(r.had >= 4, "{}", r.had);
 }
 
 #[test]

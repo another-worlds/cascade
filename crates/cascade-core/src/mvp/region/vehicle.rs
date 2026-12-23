@@ -1490,7 +1490,9 @@ impl World {
         {
             return Err("руки заняты: сначала положите то, что несёте".into());
         }
-        if !c.seats[seat].is_empty() || (c.go.is_some() && seat == 0) {
+        // The convoy's soldiers make room for the player.
+        let mates = self.squad_mates(i);
+        if !mates && (!c.seats[seat].is_empty() || (c.go.is_some() && seat == 0)) {
             return Err("место занято".into());
         }
         if len(c.vel) > 2.5 {
@@ -1513,9 +1515,13 @@ impl World {
         }
         if seat == 0 {
             c.engine = true;
+            c.go = None;
         }
         self.region.fleet.player = Some((i, seat));
         self.region.fleet.drive = Drive::default();
+        if mates {
+            self.squad_make_room(seat);
+        }
         self.fact("vehicle_enter", json!({"vehicle": id, "seat": sd.id}));
         if seat == 0 && !mine && !matches!(owner.as_str(), "player" | "raiders" | "") {
             let org = self.org_of_owner(&owner);
@@ -1646,8 +1652,8 @@ impl World {
         }
         self.region.fleet.player = Some((i, to));
         self.region.fleet.drive = Drive::default();
-        if mates && to != seat {
-            self.squad_swap(seat, to);
+        if mates {
+            self.squad_make_room(to);
         }
         Ok(json!({"seat": to}))
     }

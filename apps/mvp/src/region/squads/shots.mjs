@@ -279,7 +279,10 @@ export function createShots(R) {
         continue;
       }
       const heavy = s.gun === GUN.heavy, G = (heavy || s.gun === GUN.light ? HEAVY : GLOW)[hot];
-      const L = Math.min(s.flown + 0.2, Math.max(clamp(s.speed * 0.028, 3, 12) * (heavy ? 1.15 : 0.85), d * 0.022)), r = Math.max(heavy ? 0.035 : 0.02, d * (heavy ? 0.00105 : 0.00075));
+      const L = Math.min(s.flown + 0.2, Math.max(clamp(s.speed * 0.028, 3, 12) * (heavy ? 1.15 : 0.85), d * 0.022));
+      // One that passes the eyes stays a thread of light: its nearest point counts.
+      const back = clamp(dot(rel, s.dir), 0, L), near = Math.hypot(rel[0] - s.dir[0] * back, rel[1] - s.dir[1] * back, rel[2] - s.dir[2] * back);
+      const r = Math.min(Math.max(heavy ? 0.035 : 0.02, d * (heavy ? 0.00105 : 0.00075)), near * 0.0035);
       // From the eyes' own gun it starts thin, so it never fills the glass.
       const shy = s.player ? clamp(s.flown / 30, 0.15, 1) : 1;
       C.copy(G).lerp(WHITE, 0.55);

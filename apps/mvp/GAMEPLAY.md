@@ -143,8 +143,9 @@ Other parts talk through these calls (each owner keeps the signature):
 | `shot_trace(o, d, max, by_ship) -> Option<Trace>`, `shot_lands(&trace, arms, dmg, by) -> number` | impact | where a bolt meets something, and what it does there (mark, damage, fear, the report of a shot) |
 | `shot_reported(at, how)`, `startle(at)` | impact | somebody fired at a peopled place: guards, law and people hear it |
 | `ship_struck(from, wear, cause) -> part` | systems | a hit on the player's ship: the shield's sector, then the hull and a part |
-| `squad_spawn(side, car, n, at, yaw, hostile) -> id`, `squad_order(id, SquadOrder)`, `squad_hostile(id, bool)`, `squad_view(id)` | squads | groups of armed people, also for the law's patrols |
-| `story_done(key: &str)`, `story_begin(id)`, `story_active(id)`, `message(who, text, story)` | story | a part reports what happened; a message on the wristband |
+| `squad_spawn(side, car, n, at, yaw, hostile) -> id`, `squad_order(id, SquadOrder)`, `squad_hostile(id, bool)` | squads | groups of armed people, also for the law's patrols |
+| `raid_join(car?)` | squads | the player fired at a truck under a raid: for the raiders he is one of theirs |
+| `story_done(key: &str)`, `story_begin(id)`, `story_active(id)`, `message(who, text, story)`, `message_now(…)` | story | a part reports what happened; a message on the wristband; one that does not wait for the others |
 
 ## `region()`: the fixed part
 
@@ -181,7 +182,8 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
             calling: [{id, place, left_s}], said: {n, who, a, b, tone, at},   // who speaks into the wristband; the last word of the law
             patrol: {state: 'call'|'search'|'order'|'chase'|'arrest'|'board'|'ride'|'gate'|'leave', cars: [id], dist, sees, eta_s, left_s, yield, officer, door, way_left_m} | null },
   squads: { groups: [{id, side, kind, x, z, state, alive, members}], convoy?,
-            raids: [{id, name, road, x, z, phase: 'warn'|'fight'|'rob'|'leave'|'over', outcome, foes, help, to, text}],
+            raids: [{id, name, road, x, z, phase: 'warn'|'fight'|'leave'|'over', outcome, foes, help, to, text, since, until,
+                     truck, crates, taken, ally, robbed, pay}],  // the player with the raiders, his crates, what he was paid
             patrols: [{id, name, group, phase, car, x, z}] },
   story:  { active, list: [{id, title, text, status, reward, steps: [{id, text, done, now, target?}]}] } }
 ```
