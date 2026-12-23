@@ -45,7 +45,7 @@ export function build() {
   P.shelf('hub_parcels', -62.4, -11.6, -90, {w: 3, d: 0.6, things: [['parcel', -0.1, -1.1], ['parcel', 0.05, -0.4], ['parcel', -0.05, 0.35], ['parcel', 0.05, 1.05]]});
   P.npc('hub_parcel_man', -60.4, -10.2, -120, 'stand', 'кладовщик посылок', 'Тим Рохо');
   P.guard('hub_guard_1', -52.9, -9.9, 0, 'Пост проходной', {post: [-52.9, 0, -9.9]});
-  P.store('hub_store', -62.2, -17.9, -90, {way: 160, name: 'Проходная'});
+  P.store('hub_store', -52.87, -21.92, 180, {way: 160, name: 'Проходная'});
   P.seat('hub_lobby_1', -48.95, -11.2, 90, {style: 'bench'});
   P.seat('hub_lobby_2', -48.95, -12.1, 90, {style: 'bench'});
 
