@@ -2,13 +2,13 @@
 // beside a mechanism while he works at it. On its screen: what is wrong, the
 // two readings against their norms and the next move (BODY-3: an interface is
 // a thing in the world). Two probes on cables go to the sockets and stay
-// there; on the magnet shelf under it lie the units that are out; at its
-// sides are the roll of tape for a patch and the workshop's order for a whole
-// new unit.
+// there; on the magnet shelf under it lie the units that are out; on its top
+// stand the roll of tape for a patch and the workshop's order for a whole new
+// unit.
 import {THREE, C, PI, FONT, Cord, geo, plateOf, slab, lathe, tube, ring, print, solid, lit, lerp, ease, clamp} from './common.mjs';
 import {plate} from '../forge/kit.mjs';
 
-const W = 0.29, H = 0.193, DOCK = {a: [-0.05, -0.118, 0.022], b: [0.012, -0.118, 0.022]}, SHELF = [0, -0.215, 0.045];
+const W = 0.29, H = 0.193, DOCK = {a: [-0.05, -0.118, 0.022], b: [0.012, -0.118, 0.022]}, SHELF = [0, -0.215, 0.045], TAPE = [-0.09, 0.19], TAG = [0.066, 0.114];
 const text = (c, s, x, y, px, col, {max = 1e9, align = 'left', min = 26} = {}) => {
   c.font = `700 ${px}px ${FONT}`;
   while (c.measureText(s).width > max && px > min) c.font = `700 ${--px}px ${FONT}`;
@@ -42,15 +42,15 @@ export function createTester() {
     for (const s of [-1, 1]) { k.box([s * 0.165 - 0.003, -0.006, -0.066], [s * 0.165 + 0.003, 0.012, 0.066], C.gun, 0.002); k.box([-0.165, -0.006, s * 0.066 - 0.003], [0.165, 0.012, s * 0.066 + 0.003], C.gun, 0.002); }
   }, shelf);
   const screen = plate(W, H, 1160, 772); screen.mesh.position.z = 0.0102; screen.mesh.userData.noCast = true; root.add(screen.mesh);
-  // The roll of tape on its peg, the order on its clip.
+  // On the top edge, where the eyes find them from any side: the roll of tape on its peg, the order in its clip.
   const tape = mesh('tape', (k) => {
     k.add(ring(0.018, 0.043, 0.026, 0.003, 40), C.steel, {r: [PI / 2, 0, 0]}); k.add(ring(0.0165, 0.0195, 0.028, 0.001, 30), C.orange, {r: [PI / 2, 0, 0], p: [0, 0, -0.001]});
-    k.box([0.028, -0.052, 0.001], [0.043, 0.0, 0.0032], C.steel, 0.0005); k.mark(print('СКРУТКА', {w: 170, h: 40, bg: '#2c3238', fg: '#ffd08a'}), 0.076, 0.018, [0, -0.0625, 0.004]);
-  }, root, [-W / 2 - 0.066, 0.025, -0.004]);
-  mesh('peg', (k) => { k.box([-W / 2 - 0.09, 0.013, -0.02], [-W / 2, 0.037, -0.008], C.gun, 0.003); k.box([W / 2, 0.05, -0.02], [W / 2 + 0.055, 0.066, -0.008], C.gun, 0.003); k.add(lathe([[0, 0], [0.0155, 0], [0.0155, 0.03], [0.012, 0.034], [0, 0.034]], 22), C.gun, {r: [PI / 2, 0, 0], p: [-W / 2 - 0.066, 0.025, -0.012]}); });
-  const tag = new THREE.Group(); tag.position.set(W / 2 + 0.066, 0.062, 0.004); root.add(tag);
-  mesh('clip', (k) => { k.box([-0.02, -0.004, -0.004], [0.02, 0.012, 0.006], C.steel, 0.002); k.box([-0.047, -0.137, -0.003], [0.047, 0.0, -0.0006], C.white, 0.001); }, tag);
-  const card = plate(0.088, 0.128, 330, 480); card.mesh.position.set(0, -0.068, 0.0004); card.mesh.userData.noCast = true; card.mesh.material.color.setScalar(0.8); tag.add(card.mesh);
+    k.box([0.028, -0.052, 0.001], [0.043, 0.0, 0.0032], C.steel, 0.0005); k.mark(print('СКРУТКА', {w: 170, h: 40, bg: '#2c3238', fg: '#ffd08a'}), 0.076, 0.018, [0, -0.0585, 0.004]);
+  }, root, [...TAPE, -0.004]);
+  mesh('peg', (k) => { k.box([TAPE[0] - 0.012, 0.1, -0.022], [TAPE[0] + 0.012, TAPE[1] + 0.012, -0.01], C.gun, 0.003); k.add(lathe([[0, 0], [0.0155, 0], [0.0155, 0.03], [0.012, 0.034], [0, 0.034]], 22), C.gun, {r: [PI / 2, 0, 0], p: [...TAPE, -0.012]}); });
+  const tag = new THREE.Group(); tag.position.set(...TAG, 0.004); root.add(tag);
+  mesh('clip', (k) => { for (const x of [-0.042, 0.042]) k.box([x - 0.011, -0.012, -0.006], [x + 0.011, 0.01, 0.005], C.steel, 0.002); k.box([-0.068, 0.0, -0.003], [0.068, 0.096, -0.0006], C.white, 0.001); }, tag);
+  const card = plate(0.128, 0.084, 480, 315); card.mesh.position.set(0, 0.05, 0.0004); card.mesh.userData.noCast = true; card.mesh.material.color.setScalar(0.8); tag.add(card.mesh);
   // The probes and their cables.
   const probe = (b) => new THREE.Mesh(geo(`tester:probe${b ? 1 : 0}`, (k) => {
     k.z([[0, 0], [0.0022, 0.004], [0.003, 0.018], [0.0062, 0.02], [0.0062, 0.026], [0.0115, 0.03], [0.0125, 0.036], [0.0095, 0.044], [0.0095, 0.088], [0.0065, 0.1], [0, 0.101]], b ? C.sky : C.yellow, 0, [0, 0], 22);
@@ -76,7 +76,7 @@ export function createTester() {
     to.add(root, wires);
   }
   /** Where the hand takes what is on it, in the vehicle's frame. */
-  const local = {tape: [-W / 2 - 0.066, 0.025, 0.03], tag: [W / 2 + 0.066, 0.0, 0.01], screen: [0, 0, 0.012]};
+  const local = {tape: [...TAPE, 0.03], tag: [TAG[0], TAG[1] + 0.05, 0.01], screen: [0, 0, 0.012]};
   const point = (what, out) => out.set(...local[what]).applyMatrix4(root.matrix);
   /** A place for the i-th unit on the shelf, in the vehicle's frame. */
   const slot = (i, out) => { shelf.updateMatrix(); return out.set(-0.105 + i * 0.105, 0.03, 0).applyMatrix4(shelf.matrix).applyMatrix4(root.matrix); };
@@ -122,7 +122,7 @@ export function createTester() {
       L.forEach((s, i) => text(c, s, 42, (L.length === 1 ? 668 : 616) + i * 96, 68, x.tone === 'ok' ? '#5fe08a' : '#8fe6ff', {max: w - 76}));
     });
     tape.visible = x.tape !== false; tag.visible = !!x.shop;
-    if (x.shop) card.draw(`${x.m.name}${x.m.swap}`, (c, w, h) => { c.fillStyle = '#f1efe6'; c.fillRect(0, 0, w, h); c.fillStyle = '#1d4f7c'; c.fillRect(0, 0, w, 92); text(c, 'НАРЯД', w / 2, 66, 58, '#ffffff', {align: 'center'}); text(c, 'Новый', w / 2, 186, 66, '#1b2024', {align: 'center'}); text(c, 'узел', w / 2, 260, 66, '#1b2024', {align: 'center'}); text(c, `${x.m.swap} кр`, w / 2, 400, 92, '#a83a10', {align: 'center', max: w - 30}); });
+    if (x.shop) card.draw(`${x.m.name}${x.m.swap}`, (c, w, h) => { c.fillStyle = '#f1efe6'; c.fillRect(0, 0, w, h); c.fillStyle = '#1d4f7c'; c.fillRect(0, 0, w, 84); text(c, 'НАРЯД', w / 2, 62, 56, '#ffffff', {align: 'center'}); text(c, 'Новый узел', w / 2, 162, 62, '#1b2024', {align: 'center', max: w - 30}); text(c, `${x.m.swap} кр`, w / 2, 274, 96, '#a83a10', {align: 'center', max: w - 30}); });
   }
   return {root, wires, hang, show, step, wands, point, slot, slotQ, tape, tag, get node() { return node; }, light(what) { tape.material = what === 'tape' ? lit() : solid(); tag.children[0].material = what === 'tag' ? lit() : solid(); }};
 }

@@ -6,7 +6,7 @@ import {THREE, C, DEG, PI, Cord, slab, plateOf, heads, socket, name, lathe, cyl,
 
 const RZ = 0.082, SHUT = 0.125, OPEN = -0.225, HALF = 0.142;
 export default {
-  id: 'steer', eye: [0.02, 0.34, 0.86], look: [0.02, -0.05, 0.08], size: 0.27, tester: [0.50, -0.02, 0.17],
+  id: 'steer', eye: [0.02, 0.34, 0.86], look: [0.02, -0.05, 0.08], size: 0.27, tester: [0.46, -0.02, 0.13],
   tape: {w: 0.2, d: 0.15, at: [0.11, 0, 0]},
   feel: {stud: 'pull', sleeve: 'roll', power: 'screw', lock: 'ratchet'},
   build(B) {
