@@ -137,6 +137,8 @@ pub const BOUNCE: f64 = 0.3;
 /// ship inside the ground or a solid gets an outward speed of its depth over
 /// this time, seconds…
 pub const DEPEN_TIME: f64 = 0.15;
+/// Within this of a place «up» is the place's own, metres (as on the page).
+pub const PLACE_UP_R: f64 = 8_000.0;
 /// …but no more than this, m/s: a deep contact resolves over some frames, and
 /// the way out is never a blow for the next wall (less than [`HIT_SPEED`] and
 /// the slowest [`LAND_SPEED_WORN`]). At 6 m/s it was one: a ship between a
@@ -657,10 +659,18 @@ impl World {
         best
     }
 
-    /// The up of what is under the ship: the pad's place, or the ground's.
+    /// The up of what is under the ship: the pad's place, else the place it is
+    /// by (a station's decks are not level with the planet far below: beside a
+    /// pad «down» led 58° aside), else the ground's.
     pub fn up_here(&self) -> V3 {
-        match self.ship.over {
-            Some((i, _)) => self.places.list[i].1.frame.y,
+        let by = || {
+            (self.places.list.iter().enumerate())
+                .map(|(i, (_, p))| (dist(p.frame.origin, self.ship.pos), i))
+                .filter(|x| x.0 < PLACE_UP_R)
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+        };
+        match self.ship.over.map(|o| o.0).or_else(|| by().map(|x| x.1)) {
+            Some(i) => self.places.list[i].1.frame.y,
             None => norm(sub(self.ship.pos, bodies()[self.ship.body].center)),
         }
     }

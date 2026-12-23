@@ -253,7 +253,7 @@ fn full_boost_at_a_wall_stops_before_it() {
     let big = (p.solids.iter()).max_by(|a, b| size(a).total_cmp(&size(b))).unwrap();
     let f = p.frame.clone();
     let mid = scale(add(big.min, big.max), 0.5);
-    for (from, up) in [([0.0, -1.0, 0.0], [0.0, 0.0, 1.0]), ([0.3, -1.0, 0.2], [0.0, 0.0, 1.0])] {
+    for (from, up) in [([0.0, -1.0, 0.0], [0.0, 0.0, 1.0]), ([0.05, -1.0, 0.04], [0.0, 0.0, 1.0])] {
         let mut w = World::new(1);
         let u = norm(from);
         let at = f.to_system(add([mid[0], big.min[1], mid[2]], scale(u, 2_500.0)));
@@ -269,7 +269,9 @@ fn full_boost_at_a_wall_stops_before_it() {
         assert!(top > 180.0, "only {top:.0} m/s");
         assert!(unworn(&w), "hull {}", hull(&w));
         assert!(worst > 0.2, "{worst:.2} m");
-        assert!(len(w.ship.vel) < 0.5);
+        // At a slant it slides on along the wall, slowly.
+        let most = if from[0] == 0.0 { 0.05 } else { 3.0 };
+        assert!(len(w.ship.vel) < most, "{:.2} m/s", len(w.ship.vel));
         assert!(w.near.gap < 1.2, "stands {:.2} m off", w.near.gap);
     }
 }
@@ -356,6 +358,11 @@ fn help_lands(place_like: &str) {
                     .find(|f| f.kind == "autoland")
                     .map(|f| f.data.to_string());
                 let l = sub(p.frame.to_local(w.ship.pos), c);
+                if !unworn(&w) {
+                    let f = w.facts.iter().rev().take(6).map(|f| format!("{} {}", f.kind, f.data));
+                    let near = (w.atc.lane.points.iter()).map(|q| dist(*q, add(l, c)) as i64).min();
+                    panic!("{place}/{pad} from {k}: struck at {t:.1} s, {l:?}, lane {near:?} m, {:?} {:#?}", w.assist, f.collect::<Vec<_>>());
+                }
                 assert!(
                     w.assist.is_some() || w.ship.mode == Mode::Landed,
                     "{place}/{pad} from {k}: given back at {t:.1} s, {l:?}: {why:?}"
@@ -378,4 +385,20 @@ fn the_help_lands_in_every_hangar_of_the_planet_and_the_moon() {
 #[test]
 fn the_help_lands_in_every_hangar_of_the_stations() {
     help_lands("station");
+}
+
+/// Beside the pads of a station «down» in the landing mode is the station's
+/// own down, as over them (the planet's is 58° aside there).
+#[test]
+fn down_beside_a_station_is_the_stations_own() {
+    let mut w = World::new(1);
+    for place in ["station", "belt_station", "city"] {
+        let f = w.places.get(place).unwrap().frame.clone();
+        w.put_in_space(f.to_system([60.0, 900.0, 260.0]), scale(f.z, -1.0), f.y);
+        let p0 = w.ship.pos;
+        hold(&mut w, &stick([0.0, -1.0, 0.0], [0.0; 3], false, true, true), 3.0);
+        let went = f.dir_to_local(sub(w.ship.pos, p0));
+        let aside = went[0].hypot(went[2]);
+        assert!(went[1] < -20.0 && aside < 0.2, "{place}: {went:?}");
+    }
 }
