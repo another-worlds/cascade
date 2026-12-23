@@ -4,6 +4,7 @@
 // part puts it there and plays the last centimetres (settling, an arc).
 import * as THREE from 'three';
 import {thingMesh, syncThing, dropThing, thingSize, litThing, levelWater} from '../things.mjs';
+import {goes} from '../../game/frames.mjs';
 import {dist, qmul, qYawPitch} from '../../game/math.mjs';
 
 const easeIO = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
@@ -130,7 +131,7 @@ export function createStore(R) {
     /** A point and a turn that stay where they are in the frame of the body, though it flies: a function for a movement of the hand. */
     still(p, q) {
       const f = g.frame;
-      if (f !== g.shipFrame) return () => ({p, q});
+      if (!goes(f)) return () => ({p, q});
       const l = f.toLocal(p), k = new THREE.Quaternion(f.q[1], f.q[2], f.q[3], f.q[0]).invert().multiply(q);
       return () => ({p: f.toSys(l), q: new THREE.Quaternion(f.q[1], f.q[2], f.q[3], f.q[0]).multiply(k)});
     },

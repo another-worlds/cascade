@@ -13,6 +13,7 @@ import {createLay} from './lay.mjs';
 import {FONT, COL} from '../../ui/panel.mjs';
 import {surfaceBelow} from './ray.mjs';
 import {eyeOf} from '../../body.mjs';
+import {goes} from '../../game/frames.mjs';
 import {add, mad, clamp, qmul, qrot, qYawPitch, yawPitchOf} from '../../game/math.mjs';
 
 const W = 0.56, D = 0.40, H = 0.15, WALL = 0.018, TILT = 0.34;
@@ -233,7 +234,10 @@ export function createPack(ctx) {
     seen = R.st.person;
     const it = items();
     lay.sync(it);
-    if (st.lidK > 0.12) store.place('pack', it.map((t) => ({d: t, ...standsAt(t.id), take: ['thing_draw', {thing: t.id}]})));
+    // In a ship, a vehicle or a wagon the things go with the frame.
+    const f = goes(frame) ? frame : null, turn = f && new THREE.Quaternion(f.q[1], f.q[2], f.q[3], f.q[0]).invert();
+    const stand = (id) => { const s = standsAt(id); return f && s ? {...s, f, p: f.toLocal(s.p), q: turn.clone().multiply(s.q), mid: f.toLocal(s.mid)} : s; };
+    if (st.lidK > 0.12) store.place('pack', it.map((t) => ({d: t, ...stand(t.id), take: ['thing_draw', {thing: t.id}]})));
     else store.unplace('pack');
   }
 

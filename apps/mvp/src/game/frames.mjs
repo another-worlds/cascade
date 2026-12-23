@@ -43,6 +43,9 @@ export function makeFrame(id, kind, origin, q, extra = {}) {
   };
 }
 
+/** Does a frame go through the world with what is in it: the ship, a vehicle, a wagon of the line? */
+export const goes = (f) => f.kind === 'ship' || f.kind === 'car';
+
 /**
  * Place frames with their walk colliders and ground.
  * bodies: {planet, moon} from planet.mjs createBody (for heights), or null.

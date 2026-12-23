@@ -322,8 +322,15 @@ export async function createHands(R) {
     const fw = qrot([base[0], -base[1], -base[2], -base[3]], qrot(sysQ, [0, 0, 1]));
     return {p, yaw: Math.atan2(fw[0], fw[2]), q: new THREE.Quaternion(sysQ[1], sysQ[2], sysQ[3], sysQ[0]), ok: !why, why, h};
   }
+  /** The core knows no train: what is left in a wagon would lie on the track. */
+  function onTrain() {
+    if (g.frame.id !== 'tram') return false;
+    R.toast('В поезде вещь не оставить', 'он уедет, а она останется на пути'); R.sfx('ui', {kind: 'deny', gain: 0.3});
+    return true;
+  }
   function put(at = null) {
     if (!held) return false;
+    if (onTrain()) return true;
     const h = held, s = at ?? spotFor(h.data);
     let t = s;
     if (!t) {
@@ -353,7 +360,7 @@ export async function createHands(R) {
   const X = {t: -1, power: 0};
   function throwIt() {
     const h = held;
-    if (!h) return;
+    if (!h || onTrain()) return;
     X.power = 0.25;
     play(throwMove(rig, {
       kind: h.kind, data: h.data, hold: () => g.keys.has('KeyX'),
