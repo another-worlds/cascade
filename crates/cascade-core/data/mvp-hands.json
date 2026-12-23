@@ -3,7 +3,7 @@
   "vend": {
     "hostel": ["bottle", "ration", "canteen", "air", "medpen", "cup", "canister"],
     "hub": ["bottle", "ration", "canteen", "air", "medpen", "battery", "backpack", "handbox", "canister", "coolbag", "hardcase", "tester", "wrench", "microbench"],
-    "garrison": ["battery", "medpen", "air", "ration", "bottle", "backpack", "canister", "hardcase"],
+    "garrison": ["battery", "medpen", "air", "ration", "bottle", "backpack", "gunpack", "guncase", "canister", "hardcase"],
     "prison": ["bottle", "ration", "medpen"]
   },
   "vend_other": ["bottle", "ration", "air", "medpen"],

@@ -640,21 +640,34 @@ impl World {
     pub(crate) fn thing_to_hand(&mut self, id: &str) -> Res<Value> {
         let t = self.thing(id).ok_or("нет такой вещи")?;
         let two = self.thing_def(&t.kind).is_some_and(|d| d.slot == "hands");
-        let mut away = Value::Null;
+        let (mut away, mut swap) = (Value::Null, None);
         if let Some(h) = self.thing_in_hand() {
             if h.id == t.id {
                 return Ok(json!({"thing": id}));
             }
-            match self.stow_place(&h) {
-                Some(to) => {
-                    self.thing_move(&h.id, to);
-                    away = json!(h.id);
-                }
-                None => return Err("руки заняты: положите то, что несёте (X)".into()),
+            if let Some(to) = self.stow_place(&h) {
+                self.thing_move(&h.id, to);
+            } else {
+                let to = self.stow_instead(&h, &t);
+                let to = to.ok_or("руки заняты: положите то, что несёте (X)")?;
+                swap = Some((h.id.clone(), to));
             }
+            away = json!(h.id);
         }
         self.thing_move(id, if two { TLoc::Hands } else { TLoc::Hand });
+        if let Some((h, to)) = swap {
+            self.thing_move(&h, to);
+        }
         Ok(json!({"thing": id, "away": away}))
+    }
+
+    /// Where `h` out of the hand goes when `t`, which is taken now, leaves its
+    /// own place for it: the two change places (both mounts are full).
+    fn stow_instead(&mut self, h: &Thing, t: &Thing) -> Option<TLoc> {
+        self.region.person.get_mut(&t.id)?.loc = TLoc::Gone;
+        let to = self.stow_place(h);
+        self.region.person.get_mut(&t.id)?.loc = t.loc.clone();
+        to
     }
 
     /// Give the person a new or found thing: put away if it can be, else into
@@ -2108,6 +2121,15 @@ mod tests {
         assert_eq!(r["ok"], false, "{r}");
         let why = r["reason"].as_str().unwrap();
         assert!(why.contains("75 см") && why.contains("крепления"), "{why}");
+        // But it changes places with one that hangs there, and back again.
+        let r = act(&mut w, json!({"kind": "thing_draw", "from": "sling"}));
+        assert_eq!(r["away"], json!(third), "{r}");
+        assert_eq!(w.thing_in_hand().unwrap().kind, "carbine");
+        assert_eq!(w.thing(&third).unwrap().loc, TLoc::Sling);
+        let r = act(&mut w, json!({"kind": "thing_draw", "from": "sling"}));
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(of(&w, "carbine").loc, TLoc::Sling);
+        assert_eq!(w.thing_in_hand().unwrap().id, third);
         // Folded it is short enough for the pack, and does not fire.
         w.region.person.get_mut(&third).unwrap().folded = true;
         assert_eq!(w.thing_cm(&w.thing(&third).unwrap()), 51);
