@@ -114,7 +114,7 @@ function build(goods) {
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const body = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.5, metalness: 0.06});
   body.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tint;').replace('#include <color_vertex>', '#if defined( USE_COLOR )\n vColor = color;\n#endif\n#ifdef USE_INSTANCING_COLOR\n vColor.xyz *= mix( vec3( 1.0 ), instanceColor.xyz, tint );\n#endif');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tint;').replace('#include <color_vertex>', 'vColor = vec4( 1.0 );\n#ifdef USE_COLOR\n vColor.rgb *= color;\n#endif\n#ifdef USE_INSTANCING_COLOR\n vColor.rgb *= mix( vec3( 1.0 ), instanceColor.rgb, tint );\n#endif');
   };
   body.customProgramCacheKey = () => 'goods-body';
   const face = new THREE.MeshStandardMaterial({map, roughness: 0.55, metalness: 0});
