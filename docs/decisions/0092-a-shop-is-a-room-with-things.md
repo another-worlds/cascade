@@ -70,9 +70,9 @@ How Star Citizen does it (read on 2026-12-24):
    out is a theft.
 10. **The light of a shop is written into its shapes.** The renderer has six point lights
    for the nearest lamps. So the lamps of a room are laid into the glow of its surfaces
-   once, and only two real ones light the hands and the goods. A shop is lit at any
-   distance and costs two or three draws and the things on its shelves; those are drawn from
-   46 m.
+   once, and only two real ones light the hands and the goods; a lamp of the hall that
+   hangs over a shop ends at its roof. A shop is lit at any distance and costs two or three
+   draws and the things on its shelves; those are drawn from 46 m.
 
 Rejected places: the bay of the station's gallery (its floor is glass), the lobby (the
 way of every bot runs through it), the sorting hall (carts), the platform of the halt.

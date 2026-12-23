@@ -647,6 +647,7 @@ one who walks. Only who was touched is in the state.
 | --- | --- |
 | `R.folk.find(key)`, `.find(place, id)` | `{key, place, p, y, spot, sit, hurt, …}`: `p` is the drawn person of `people.mjs` (`x`, `z`, `yaw`, `pose`, `duck`, `dead`, `gone`) |
 | `R.folk.hold(r, why)`, `.free(r, why)` | one who walks stops for a reason of yours, and goes on when no reason is left; never touch `p.way` |
+| `R.folk.join(place, id, people, y)` | one whom a later part draws (a seller of a shop): `people` is what `makePeople` gave back, he is its first |
 | `R.folk.tell()` | the core hears where those are who walk or stepped aside: call it before an act that shoots or bursts |
 | `R.folk.lying(thing)` | how the one lies whose body the thing is: `{feet, to, up?, sit?}` in the system frame. A part that draws its own fallen gives `lying(name)` (the squads, the guards of the prison, the men of the outpost) |
 | `folk_here {list: [[key, x, y, z, yaw, tall], …]}` | what `tell()` sends; the core checks it against their way, it is true for 0.7 s |

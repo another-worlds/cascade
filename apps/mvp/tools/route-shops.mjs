@@ -29,10 +29,12 @@ function installShops() {
     owed: () => Object.entries(R.st.shops.unpaid ?? {}).map(([id, u]) => [id, u.name, u.price]),
     /** On foot to where one stands before the shop. */
     come: (id) => { const s = def(id), t = B.goTo(s.stand.at, {run: true, max: 400, margin: 26}); B.look(g.frames[s.place].toSys(s.stand.look)); return {t, at: g.body.pos.map((v) => +v.toFixed(1)), said: M.visorLines()}; },
+    /** On foot to `d` metres before a point; where that is narrow, a little nearer or farther. */
+    before: (p, n, d, near) => { let e = null; for (const k of [0, -0.15, -0.25, 0.2]) { try { return B.goTo([p[0] + n[0] * (d + k), p[1] + n[1] * (d + k)], {run: false, near}); } catch (x) { e = x; } } throw e; },
     /** Before a place of a shelf, an arm's length from it. */
     front: (id, f, i, far = 0.95) => {
       const x = S.all.find((y) => y.s.id === id), q = x.fixtures.find((y) => y.f.id === f).f, s = q.slots ?? D.layouts[q.layout], [u] = s[i], n = [-Math.sin(q.yaw * a), -Math.cos(q.yaw * a)], r = [n[1], -n[0]], d = q.type === 'tray' || q.type === 'pass' ? null : (q.type === 'rack' ? 0.56 : 0.6) + far - 0.35;
-      if (d != null) B.goTo([q.at[0] + r[0] * u + n[0] * d, q.at[2] + r[1] * u + n[1] * d], {run: false, near: 0.2});
+      if (d != null) B.before([q.at[0] + r[0] * u, q.at[2] + r[1] * u], n, d, 0.2);
     },
     /** Where in the data the first thing of a kind stands now: [f, i]. */
     where: (id, like) => { const it = B.shop(id).goods.find((q) => q.kind === like || q.name === like || q.module?.module === like); return it ? [it.f, it.i, it] : B.stop(`no ${like} in ${id}: ${B.shop(id).goods.map((q) => q.name)}`); },
@@ -51,7 +53,7 @@ function installShops() {
     /** To the till, the button that pays. */
     pay: (id) => {
       const s = def(id), y = s.till.yaw * a, n = [-Math.sin(y), -Math.cos(y)], w0 = R.wallet(), owed = B.owed().reduce((q, x) => q + x[2], 0);
-      if (s.kind !== 'food') B.goTo([s.till.at[0] + n[0] * 0.95, s.till.at[2] + n[1] * 0.95], {run: false, near: 0.25});
+      if (s.kind !== 'food') B.before([s.till.at[0], s.till.at[2]], n, 0.95, 0.25);
       const button = B.button(`till:${id}`, 'оплатить'); B.wait(0.3);
       return {button, owed, paid: w0 - R.wallet(), left: B.owed().length, note: R.screens.byId[`till:${id}`].note?.text};
     },
@@ -67,6 +69,8 @@ await runBot('route-shops', async ({opt, log, check, shot, ev}) => {
   const only = typeof opt.only === 'string' ? opt.only.split(',') : null, part = (n) => !only || only.includes(n);
   await ev(installStory);
   await ev(installShops);
+  const sellers = await ev(() => { const {R} = __bot; return R.data.shops.shops.map((s) => [s.id, (R.folk.find(`${s.place}/seller_${s.id}`) ?? [...R.folk.all.values()].find((r) => r.place === s.place && s.seller.old && Math.hypot(r.p.x - s.seller.old[0], r.p.z - s.seller.old[1]) < 0.3))?.key ?? null]); });
+  check('каждый продавец — человек места: его можно ранить, он падает', sellers.every((x) => x[1]), sellers);
   const setup = (stage) => ev((s) => { __bot.R.act('debug_setup', {scenario: 'shops', stage: s}); __bot.g.toast = null; }, stage);
   /** Come, take, pay; what the shop had and has. */
   const buy = async (id, like, file) => {
@@ -141,7 +145,7 @@ await runBot('route-shops', async ({opt, log, check, shot, ev}) => {
       const B = __bot; B.jump('shop-station-arms'); B.wait(0.8);
       const p = B.pick('station_arms', 'battery'), n = B.count('station_arms'), w = B.R.wallet(), crimes = (B.R.st.law?.records ?? B.R.st.law?.crimes ?? []).length;
       B.goTo([-16.95, -68.35], {near: 0.2, run: false}); B.wait(0.3); const said = B.M.visorLines();
-      B.goTo([-14.4, -70.4], {near: 0.4, run: false}); B.wait(R.data.shops.back_s + 1);
+      B.goTo([-14.4, -70.4], {near: 0.4, run: false}); B.wait(B.R.data.shops.back_s + 1);
       return {...p, warn: said, owed: B.owed().length, paid: w - B.R.wallet(), n: [n, B.count('station_arms')], toast: B.g.toast, crimes: [crimes, (B.R.st.law?.records ?? B.R.st.law?.crimes ?? []).length], stolen: B.held()?.data.stolen ?? null, law: JSON.stringify(B.R.st.law ?? {}).slice(0, 260)};
     });
     check('у порога видно, сколько не оплачено', /Не оплачено/.test(t.warn?.[0] ?? ''), t);
