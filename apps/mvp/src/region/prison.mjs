@@ -179,7 +179,7 @@ export function createPrison(R) {
   function chasePrompt(c) {
     if (c.ride) return R.vehicles.riding ? ['Вас везут назад', 'Y — выйти'] : null;
     if (!c.cars.length) return c.t < 0 && R.vehicles.riding ? [`Погоня выйдет через ${Math.ceil(-c.t)} с`, 'уезжайте'] : null;
-    if (c.stop) return ['Патруль рядом, приказ стоять', 'сесть к ним или уехать'];
+    if (c.stop) return ['Патруль рядом, приказ стоять', R.vehicles.riding ? 'пересесть к ним или уехать' : 'садитесь к ним: пешком не уйти'];
     return [`Погоня в ${Math.round(c.dist / 5) * 5} м`, c.seen ? (c.lit ? 'видят ваши фары: L — погасить' : 'вас видят') : 'вас потеряли из виду'];
   }
   function guideGap() {
