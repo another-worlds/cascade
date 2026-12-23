@@ -163,7 +163,7 @@ let count = 0;
  * level), `setPlate(i)`, `engine(on)` (the cabin's light and the marker lamps),
  * `grips` ({driver, gunner}: [left, right] handles for his hands, cars/arms.mjs),
  * `crew(who)` (0 nobody, 1 a driver sits at the yoke, 2 the player does: only
- * his legs are drawn).
+ * what he sees of himself is drawn, his chest and legs).
  */
 export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
   const K = kind === 'truck' && livery === 'water' ? 'tanker' : kind;
@@ -278,6 +278,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     const m = who === 1 && !wreck ? 1 : 0.0001;
     man.scale.setScalar(m); lap.scale.setScalar(who && !wreck ? 1 : 0.0001);
     for (const a of arms) a.fist.scale.setScalar(m);
+    own.uMine.value = who === 2 ? 1 : 0;
     held = 9;
   }
   function drive() {
