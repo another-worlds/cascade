@@ -12,10 +12,11 @@ import {createPeople, POSE} from './squads/people.mjs';
 import {createShots} from './squads/shots.mjs';
 import {createStones} from './squads/stones.mjs';
 import {createWheel} from './squads/wheel.mjs';
+import {createBurn} from './squads/burn.mjs';
 
 export function createSquads(R) {
   const {core, g} = R;
-  const people = createPeople(R), shots = createShots(R), stones = createStones(R), wheel = createWheel(R);
+  const people = createPeople(R), shots = createShots(R), stones = createStones(R), wheel = createWheel(R), burn = createBurn(R, shots);
   const st = () => R.st.squads ?? {};
   const T = {gunner: null, target: null, at: -1};
   let ready = false;
@@ -41,8 +42,16 @@ export function createSquads(R) {
     if (g.pose || g.anim || g.seated) return null;
     const mend = st().convoy?.mend;
     if (mend) {
-      if (!mend.kit) cands.push({kind: 'kit', p: mend.kit_at, r: 0.55, reach: 2.75});
+      if (!mend.kit) cands.push({kind: 'kit', p: mend.kit_at, r: 0.38, reach: 2.75});
       cands.push({kind: 'wheel', p: mend.at, r: 0.62, reach: 2.75});
+    }
+    // The crates of a truck that raiders have stopped.
+    for (const r of st().raids ?? []) {
+      if (r.phase !== 'fight' && r.phase !== 'leave') continue;
+      const c = R.vehicles.byId(r.truck);
+      if (!c || c.d > 10 || Math.abs(c.v) > 0.4) continue;
+      const load = R.vehicles.st(c.id)?.load ?? [];
+      load.forEach((good, cell) => { const p = good && R.vehicles.cellPos(c.id, cell); if (p) cands.push({kind: 'rob', p, r: 0.6, reach: 3.05, car: c.id, cell, good}); });
     }
     for (const m of people.list) if (m.pose === POSE.giveUp && !(m.flags & 8) && m.d < 6) cands.push({kind: 'disarm', p: mad(m.pos, R.geo.axes(...R.geo.xz(m.pos))[1], 1.0), r: 0.5, reach: 2.6, m});
     return cands.length ? R.gaze(cands) : null;
@@ -60,6 +69,7 @@ export function createSquads(R) {
       const job = mend.job;
       return R.hold(`mend${job}`, JOB, () => { const r = R.act('squad_mend', {}, t.p, 2.9); if (r.ok) R.sfx(job === 1 ? 'clunk' : 'clank', {gain: 0.6, at: t.p}); }, {keep: () => { const q = look(); return q?.kind === 'wheel' && st().convoy?.mend?.job === job; }});
     }
+    if (t.kind === 'rob') return R.hold(`rob${t.car}/${t.cell}`, 1.5, () => { if (R.act('squad_rob', {car: t.car, cell: t.cell}, t.p, 3.2).ok) R.sfx('clunk', {gain: 0.7, at: t.p}); }, {keep: () => { const q = look(); return q?.kind === 'rob' && q.cell === t.cell; }});
     if (t.kind === 'disarm') {
       const who = person(t.m);
       if (!who) return true;
@@ -71,6 +81,7 @@ export function createSquads(R) {
     const t = look();
     if (!t) return null;
     if (t.kind === 'kit') return ['E — взять ключ и домкрат', 'ящик «Рыси»'];
+    if (t.kind === 'rob') { const k = R.holdK(`rob${t.car}/${t.cell}`); return [`E — снять ящик: ${(R.data.goods?.[t.good]?.name ?? t.good).toLowerCase()}`, k ? R.squares(k) : 'чужой груз']; }
     if (t.kind === 'wheel') {
       const mend = st().convoy.mend, k = R.holdK(`mend${mend.job}`), what = mend.jobs[mend.job] ?? 'Колесо на месте';
       if (!mend.kit) return ['Колесо пробито', 'ключ и домкрат — в ящике «Рыси», справа на борту'];
@@ -116,6 +127,13 @@ export function createSquads(R) {
     } else if (f.kind === 'turret_hot') R.sfx('sqHot', {gain: 0.6, on: true});
     else if (f.kind === 'turret_cool') R.sfx('sqHot', {gain: 0.6, on: false});
     else if (f.kind === 'convoy_mend') wheel.job(d.job);
+    else if (f.kind === 'vehicle_wreck') burn.wreck(d.vehicle);
+    else if (f.kind === 'vehicle_hit' && d.vehicle === R.vehicles.riding?.car.id && d.by && !['bump', 'landing', 'wall'].includes(d.by)) {
+      // In the seat a hit is a knock in the plates, a heavy one throws the head.
+      const k = Math.min(1, (d.damage ?? 1) / 26), r = () => Math.random() - 0.5;
+      R.sfx('sqHull', {gain: 0.3 + 0.6 * k, big: k > 0.5});
+      R.vehicles.kick([r() * (0.25 + 1.6 * k), 0.15 + 0.8 * k, r() * (0.25 + 1.6 * k)]);
+    }
   }
 
   // ---- the debugger's starts
@@ -132,14 +150,14 @@ export function createSquads(R) {
 
   return {
     ahead: 1,
-    people, shots, stones, jumps, press, prompt, fact, aimAt, names,
+    people, shots, stones, burn, jumps, press, prompt, fact, aimAt, names,
     get state() { return st(); },
     onGunner(on, car) { T.gunner = on ? car : null; T.target = null; T.at = -1; if (on) R.sfx('powerUp', {gain: 0.25}); },
-    step(dt) { read(); wheel.step(dt); },
+    step(dt) { read(); wheel.step(dt); burn.step(dt); shots.step(dt); },
     draw(eye, camQ, dt) {
       void camQ;
       if (!ready) return;
-      people.draw(eye, dt); shots.draw(eye, dt); stones.draw(eye); wheel.draw(eye);
+      people.draw(eye, dt); shots.draw(eye, dt); burn.draw(eye); stones.draw(eye); wheel.draw(eye);
       if (T.gunner?.m.turret) { const s = R.vehicles.st(T.gunner.id); if (s) T.gunner.m.turret.heat(s.heat ?? 0); }
     },
     /** For the bots: the nearest enemy that stands, in the open. */

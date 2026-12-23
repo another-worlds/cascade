@@ -151,6 +151,8 @@ export function createPress(R, L) {
     const t = plate(k === 'left' ? 'Q' : 'E', 0.05, 0.05, {fg: '#0d2214', size: 0.86, w: 128}); t.rotation.x = -Math.PI / 2; t.position.y = 0.0178; m.add(t);
   }
   const lampM = lamp(0x5fe08a, 1.4); const lm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.018, 0.012), lampM); lm.position.set(0, 2.475, 0.158); lm.userData.noCast = true; root.add(lm);
+  // The work lamp under the beam: the die is where the eyes work.
+  { const m = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.012, 0.05), lamp(0xeaf4ff, 1.5)); m.position.set(0, 2.464, 0.1); m.userData.noCast = true; root.add(m); const w = new THREE.PointLight(0xeaf4ff, 2.4, 3.8, 1.8); w.position.set(0, 2.25, 0.5); root.add(w); }
   const panel = new THREE.Group(); panel.position.set(...PANEL); panel.rotation.set(0, -0.62, 0); root.add(panel);
   b = new Build(); b.box(gra, [0.72, 0.5, 0.045], [0, 0, -0.025], [0, 0, 0], 0.018, 3); b.box(shell, [0.75, 0.028, 0.06], [0, 0.257, -0.024], [0, 0, 0], 0.011, 2); b.into(panel, {name: 'press:panel'});
   const screen = new Screen(720, 480, 0.67, 0.4467); screen.mesh.position.z = 0.0005; panel.add(screen.mesh);

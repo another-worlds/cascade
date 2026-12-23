@@ -3,7 +3,7 @@
 // stands in the dock, what is being loaded, what E does; the others show one
 // of a few shared pictures.
 import * as THREE from 'three';
-import {dist} from '../../game/math.mjs';
+import {dist, dot, sub} from '../../game/math.mjs';
 import {createPanel} from '../../ui/panel.mjs';
 import {COL} from './kit.mjs';
 import {createArms} from './arms.mjs';
@@ -90,12 +90,14 @@ export function createLoaders(R, K) {
       clock -= dt;
       if (clock > 0) return;
       clock = 0.1;
-      const eye = R.game.eyeWorld();
+      const {eye, dir} = R.eyeDir();
       let best = null;
       for (const p of panels) {
         const d = p.d = dist(p.sys, eye);
         p.mesh.visible = d < 90;
-        if (d < 14 && (!best || d < best.d)) best = p;
+        // Two panels of one island stand back to back: the one in view is the live one.
+        p.score = d - 1.5 * dot(sub(p.sys, eye), dir) / (d || 1);
+        if (d < 14 && (!best || p.score < best.score)) best = p;
       }
       if (near && near !== best) near.mesh.material = stills(near).idle;
       near = best;

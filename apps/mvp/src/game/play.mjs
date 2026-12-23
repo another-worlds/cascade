@@ -358,6 +358,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     extras.region?.before(dt);
     core.step(g.flight, dt);
     S = g.S = readShip(core.ship());
+    if (g.settle) S.pos = mad(S.pos, qrot(S.q, [0, 1, 0]), -g.settle); // the legs give at the touch (cockpit/controls.mjs)
     // Refused input after a quantum exit: the core moves to flight at once.
     if (prevMode === MODE.travel && S.mode !== MODE.travel) {
       g.checks.log.push({t: +g.t.toFixed(2), ev: 'qt-exit', mode: S.mode});
@@ -496,7 +497,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     if (news) { a = news.a; b = news.b; }
     // When stuck on foot: one line toward the wristband (hints.mjs); a map
     // target: the arrow from the eyes (nav.mjs), on a free line.
-    if (g.nudge && !g.seated) { if (!a) a = g.nudge; else b = g.nudge; }
+    if (g.nudge && !g.seated) { if (!a) a = g.nudge; else if (!b || !rgp) b = g.nudge; } // never over the key of what the eyes are on
     const nl = extras.nav?.visorLine();
     if (nl && !g.awaitClick) { if (!a) a = nl; else if (!b) b = nl; }
     devices.visor.set(a, b);

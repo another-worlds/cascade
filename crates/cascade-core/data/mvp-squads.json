@@ -24,7 +24,7 @@
   },
   "raids": {
     "first_s": 240, "every_s": [480, 600], "rest_s": 1200, "near": 1500, "warn_s": 40, "roads": ["amb2", "amb3", "amb4"],
-    "rob_s": 14, "crates": 4, "fight_s": 200, "turn_s": 5, "patrol_v": 22, "rep_help": 6, "rep_save": 25
+    "rob_s": 14, "crates": 4, "fight_s": 200, "turn_s": 5, "patrol_v": 22, "rep_help": 6, "rep_save": 25, "pay_save": 40, "pay_crate": 10, "share": 12
   },
   "patrols": [
     {"id": "p1", "name": "Патруль «Север»", "nodes": ["farm", "settlement", "hub"], "v": 14, "stop_s": 45},

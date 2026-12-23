@@ -33,7 +33,7 @@ export function installShift([net, ways]) {
       M.advance(1.2); // a person reads the label first
       const press = (k) => { B.to('post'); B.press(k); };
       const atLight = () => { need(wait(() => { const q = B.l().parcels.find((x) => x.id === p.id); return q && q.at === 'in' && q.s > 21.5; }, 25), 'it does not come to the light'); };
-      const grab = () => { atLight(); B.to('light'); const f = B.eye('parcel', p.id); need(f?.kind === 'parcel' && f.id === p.id, `the eyes are not on the parcel ${p.id}: ${f?.kind} ${f?.id}`); B.key('KeyE'); M.advance(0.5); need(S.held()?.id === p.id, `not in the hands: ${JSON.stringify(R.log.at(-1))}`); };
+      const grab = () => { atLight(); B.to('light'); const f = B.eye('parcel', p.id); need(f?.kind === 'parcel' && f.id === p.id, `the eyes are not on the parcel ${p.id}: ${f?.kind} ${f?.id}`); const said = M.visorLines().join(' '); need(said.includes(p.to ?? 'порван') && said.includes('E — взять'), `the visor names another parcel: ${said}`); B.key('KeyE'); M.advance(0.5); need(S.held()?.id === p.id, `not in the hands: ${JSON.stringify(R.log.at(-1))}`); };
       /** Put it on the rollers when there is room; a press while the hands move does nothing. */
       const back = (z) => {
         B.look(g.frames.hub.toSys([6, 0.957, z]));

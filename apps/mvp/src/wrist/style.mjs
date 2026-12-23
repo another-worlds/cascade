@@ -178,7 +178,6 @@ export function icon(g, name, x, y, s, color, w = 1.8) {
   }
   g.restore();
 }
-export const hasIcon = (name) => !!PATHS[name];
 
 /** The icon of a node, by its id first, then by its kind. */
 const NODE_ICON = {settlement: 'settlement', hub: 'hub', icework: 'ice', smelter: 'furnace', works: 'gear', farm: 'leaf', outpost: 'pick', camp: 'tent', garrison: 'shield', prison: 'bars', raiders: 'skull', hostel: 'bed', garage: 'wheel', relay: 'antenna'};

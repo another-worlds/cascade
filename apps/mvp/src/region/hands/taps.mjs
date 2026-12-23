@@ -89,7 +89,7 @@ export function createTaps(ctx) {
     let clock = 0, over = false, dry = false;
     ctx.leanFor(tap.grate, 0.8);
     return ctx.play(placeMove(rig, {
-      kind: h.kind, data: d, s: 1.0, share: 0.45, to: () => ({p: tap.grate, q: Q}),
+      clip: 'fill', kind: h.kind, data: d, s: 1.0, share: 0.45, to: () => ({p: tap.grate, q: Q}),
       loop: () => !over && g.keys.has('KeyE') && ctx.held === h,
       step: (p, dt) => {
         if (p < 0.44 || over) { if (over) open(tap, false); return; }

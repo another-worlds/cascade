@@ -165,6 +165,10 @@ export function createPrison(R) {
     if (s.phase === 'held' && seen > 0.06) return [s.light > 0.06 ? 'Вы в луче' : 'Вас замечают', bar(seen)];
     if (s.phase === 'intake') return ['Идите за караульным', guideGap()];
     if (s.phase === 'escort') return ['Назад, в камеру', guideGap()];
+    if (s.phase === 'served') {
+      const box = (R.st.person?.lockers?.['prison/intake_locker'] ?? []).length, to = box ? T.locker.p : F.prison.toSys([2.3, 1.6, 47]);
+      return ['Срок вышел', `${box ? 'вещи в приёмной, за коридором' : 'ворота открыты, за ними вездеход'} · ${Math.round(dist(to, game.eyeWorld()))} м`];
+    }
     if (s.phase === 'held') {
       if (s.grate?.open && !g.crouch && b[1] > L - 0.5 && b[0] < -43.4 && b[0] > -46.2 && Math.abs(b[2] + 39.1) < 1) return ['C — присесть', 'лаз 1,3 м в высоту'];
       if (b[1] < O + 0.6 && b[1] > O - 0.5 && b[0] < -60 && b[2] > -19 && b[2] < -13.6 && Math.cos(g.body.yaw) < -0.5) return ['Shift + W, у края Пробел', 'провал 6 м, карниз слева'];
@@ -287,7 +291,7 @@ export function createPrison(R) {
   ];
 
   return {
-    S, P, W, G, T, lamp, say, jumps, step, voices,
+    S, P, W, G, T, lamp, robe, say, jumps, step, voices,
     get aim() { return aim; },
     draw(eye, camQ, dt) { lamp.draw(eye, camQ, dt); },
     press(code) {

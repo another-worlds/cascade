@@ -3,22 +3,14 @@
 // the spare leans on the truck's side, then sits on the hub.
 import * as THREE from 'three';
 import {add, sub, qrot} from '../../game/math.mjs';
+import {loosePart} from '../vehicle-models.mjs';
 import {solids, sideMaterial} from './people.mjs';
-
-/** A wheel, its axle along x, the outer face to +x. */
-function wheelShape(r, w) {
-  const tyre = new THREE.LatheGeometry([[0.60, 0.5], [0.70, 0.5], [0.93, 0.44], [0.985, 0.34], [1, 0.2], [1, -0.2], [0.985, -0.34], [0.93, -0.44], [0.70, -0.5], [0.60, -0.5]].map(([a, b]) => new THREE.Vector2(a * r, b * w)), 40).rotateZ(-Math.PI / 2);
-  const cyl = (a, b, len, x, k = 32) => new THREE.CylinderGeometry(b, a, len, k).rotateZ(-Math.PI / 2).translate(x, 0, 0);
-  const list = [[tyre, '#23262a', 0, 0.86, 0], [cyl(0.62 * r, 0.62 * r, w * 0.72, 0), '#8f979d', 0, 0.42, 0.35], [cyl(0.30 * r, 0.26 * r, w * 0.16, w * 0.42), '#e0ddd5', 0, 0.45, 0.15], [cyl(0.12 * r, 0.12 * r, w * 0.1, w * 0.53), '#f2b52a', 0, 0.45, 0.1]];
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; list.push([cyl(0.05 * r, 0.05 * r, w * 0.08, w * 0.40, 6).translate(0, Math.cos(a) * 0.45 * r, Math.sin(a) * 0.45 * r), '#2a2e33', 0, 0.4, 0.5]); }
-  for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, b = new THREE.BoxGeometry(w * 0.92, 0.035, 0.05).translate(0, r + 0.004, 0).rotateX(a); list.push([b, '#1c1f22', 0, 0.9, 0]); }
-  return solids(list);
-}
 
 export function createWheel(R) {
   const {view} = R, def = R.data.vehicles.truck, r = def.radius, W = 0.42, at = def.wheels[1];
-  const geo = wheelShape(r, W), mat = sideMaterial();
-  const broken = new THREE.Mesh(geo, mat), spare = new THREE.Mesh(geo, mat);
+  const mat = sideMaterial();
+  // The truck's own wheel, twice.
+  const broken = loosePart('truck', 'cargo', ['spin_1', 'squash_1']), spare = loosePart('truck', 'cargo', ['spin_1', 'squash_1']);
   broken.name = 'wheel-broken'; spare.name = 'wheel-spare';
   const jack = new THREE.Mesh(solids([
     [new THREE.BoxGeometry(0.34, 0.05, 0.26).translate(0, 0.025, 0), '#33393f', 0, 0.5, 0.4], [new THREE.CylinderGeometry(0.05, 0.06, 0.34, 18).translate(0, 0.2, 0), '#e8752a', 0, 0.45, 0.2],
@@ -101,7 +93,7 @@ export function createWheel(R) {
     draw(eye) {
       box.visible = !!carrier && carrier.d < 260;
       if (box.visible) {
-        const c = carrier, p = sub(add(c.pos, qrot(c.q, [R.data.vehicles.apc.wid / 2 + 0.14, 1.12, -0.5])), eye);
+        const c = carrier, p = sub(add(c.pos, qrot(c.q, [R.data.vehicles.apc.wid / 2 + 0.13, 1.36, 0.35])), eye);
         box.position.set(p[0], p[1], p[2]); box.quaternion.set(c.q[1], c.q[2], c.q[3], c.q[0]);
         lid.rotation.z = open * 1.75; tools.visible = open < 0.5;
       }

@@ -12,7 +12,7 @@
 // press, or the page's signature (`sig()`); the cursor and the arm are meshes.
 import {createPanel} from '../ui/panel.mjs';
 import {MODE} from '../game/frames.mjs';
-import {PW, PH, RAIL, HEAD, FOOT, BODY, C, T, icon, clock, credits, groups, alpha} from './style.mjs';
+import {PW, PH, RAIL, HEAD, FOOT, BODY, C, T, icon, groups, alpha} from './style.mjs';
 import {buildBand, FACE_W, FACE_H} from './model.mjs';
 import {createModel} from './state.mjs';
 import {createRoutes} from './map/route.mjs';
@@ -111,7 +111,6 @@ export function createWristband() {
   };
 
   // ---------------------------------------------------------------- input
-  const inside = (r, p) => p[0] >= r.x && p[0] <= r.x + r.w && p[1] >= r.y && p[1] <= r.y + r.h;
   /** Mouse motion while the panel is up: true when it was taken. */
   dev.look = (dx, dy) => {
     if (target < 0.5) return false;
@@ -193,14 +192,14 @@ export function createWristband() {
     if (want) { k = Math.min(1, k + dt / RISE); if (k > 0.5) on = Math.min(1, on + dt / 0.17); } else { on = Math.max(0, on - dt / 0.11); if (on < 0.5) k = Math.max(0, k - dt / FALL); }
     glance = Math.max(0, glance - dt);
     const g = ctx?.game.g;
-    const arms = ctx?.region?.hands?.rig, busy = !!(arms?.two || arms?.cur?.both); // both hands are taken: no third arm
+    const arms = ctx?.region?.hands?.rig, busy = !!(arms?.two || arms?.cur?.both || arms?.cur?.side < 0); // the left hand is taken: no third arm
     const look = !want && !busy && !ctx?.region?.hands?.quiet && (peekOn || (glance > 0 && g && !g.seated && !g.anim && !g.pose));
     pk += Math.max(-dt * 3.4, Math.min(dt * 3.4, (look ? 1 : 0) - pk));
     blink += dt;
     bob += dt * (g && !g.seated ? Math.min(3, Math.hypot(g.body?.vel?.[0] ?? 0, g.body?.vel?.[2] ?? 0)) : 0) * 2.6;
     const news = (X.m?.unread ?? 0) > 0;
     band.lamp(peekOn || news ? ((blink % 1.05) < 0.55 ? 1 : 0.06) : 0);
-    band.layout({camQuat, k, pk, on, fov: cam?.fov ?? 75, aspect: cam?.aspect ?? 16 / 9, sway: Math.sin(bob)});
+    band.layout({camQuat, k, pk, on, fov: cam?.fov ?? 75, aspect: cam?.aspect ?? 16 / 9, sway: Math.sin(bob), bare: !!(arms?.cur?.both && arms.cur.loop)}); // in cuffs or with the hands up
     if (!ctx) return;
     apps[2].prepare(dt === 0 ? 5 : want ? 2.4 : 1.0) && page === 2 && (dirty = true);
     if (k > 0 || pk > 0) face();
@@ -240,7 +239,7 @@ export function createWristband() {
   const glass = new Path2D(), inner = new Path2D();
   glass.roundRect(5, 5, PW - 10, PH - 10, 30); inner.roundRect(10, 10, PW - 20, PH - 20, 26);
   function chrome(ui) {
-    const c = ui.ctx, m = X.m, app = apps[page];
+    const c = ui.ctx, app = apps[page];
     c.save(); c.clip(glass);
     const gr = c.createLinearGradient(0, 0, PW * 0.25, PH);
     gr.addColorStop(0, C.glassTop); gr.addColorStop(1, C.glassLow);
@@ -269,7 +268,6 @@ export function createWristband() {
     c.strokeStyle = 'rgba(190,240,255,0.07)'; c.lineWidth = 6; c.stroke(inner);
     c.strokeStyle = C.cyan; c.lineWidth = 4; c.lineCap = 'round';
     for (const [x, y, sx, sy] of [[5, 5, 1, 1], [PW - 5, 5, -1, 1], [5, PH - 5, 1, -1], [PW - 5, PH - 5, -1, -1]]) { c.beginPath(); c.moveTo(x, y + sy * 64); c.lineTo(x, y + sy * 30); c.arcTo(x, y, x + sx * 30, y, 30); c.lineTo(x + sx * 64, y); c.stroke(); }
-    void m;
   }
   /** The band's mark: three steps going down, a cascade. */
   function mark(ui, x, y) {
@@ -290,8 +288,7 @@ export function createWristband() {
       rx -= ui.text(money, rx, 55, T.m, C.text, {align: 'right', weight: 600}) + 10;
       icon(ui.ctx, 'credit', rx - 14, 43, 30, C.cyan, 1.9); rx -= 58;
       const p = m.person();
-      for (const [ic, v, low, s] of [['air', p.air === null ? null : p.breathing === 'room' ? 1 : p.air / p.airMax, 0.2, null], ['water', p.water === null ? null : p.water / 100, 0.25, null]]) {
-        void s;
+      for (const [ic, v, low] of [['air', p.air === null ? null : p.breathing === 'room' ? 1 : p.air / p.airMax, 0.2], ['water', p.water === null ? null : p.water / 100, 0.25]]) {
         if (v === null) continue;
         const bad = v < low;
         ui.rect(rx - 60, 36, 60, 12, C.track, 6); ui.rect(rx - 60, 36, Math.max(6, 60 * Math.min(1, v)), 12, bad ? C.amber : C.cyan, 6);
@@ -412,7 +409,6 @@ export function createWristband() {
     return ok;
   };
   dev.hover = (x, y) => { cursor = [x, y]; parked = null; dirty = true; sync(); return panel.at(cursor)?.id ?? null; };
-  dev.credits = credits; dev.clockOf = clock; dev.inside = inside;
   return dev;
 }
 /** The pages by their number (the keys 1–8). */

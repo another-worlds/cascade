@@ -81,11 +81,11 @@ for (const [kind, make] of Object.entries(KINDS)) {
     const s = new Solid(INDEX, detail);
     make(s);
     if (detail === 0) s.split(['lining', 'floor'], 0.32);
-    const layers = s.pack();
+    const layers = s.pack(), guest = (n) => /^(crew|legs)/.test(K.nodes[n].name); // the driver is not always there
     if (detail === 0) {
       Object.assign(K, s.meta);
       K.nodes = s.nodes; K.screens = s.screens;
-      const {data, ...g} = ground(layers, {fast});
+      const {data, ...g} = ground(layers, {fast, guest});
       K.ground = {...g, at: [put(data), data.byteLength]};
     } else {
       // One mesh: everything solid in it.
@@ -102,7 +102,7 @@ for (const [kind, make] of Object.entries(KINDS)) {
       // The simple models use the nodes of the full one.
       all.node = all.node.map((i) => { const j = K.nodes.findIndex((x) => x.name === s.nodes[i].name); return j < 0 ? 0 : j; });
     }
-    const ao = light(layers, K.nodes, {fast, detail, known}), glow = lamps(detail === 0 ? layers : {}, INDEX.cabin, {known});
+    const ao = light(layers, K.nodes, {fast, detail, known, guest}), glow = lamps(detail === 0 ? layers : {}, INDEX.cabin, {known, guest});
     if (detail === 0 && K.charm) for (const l of [ao, glow]) even(layers.int, l.int, K.nodes.findIndex((n) => n.name === K.charm.node));
     for (const [name, L] of Object.entries(layers)) {
       const n = L.pos.length / 3;
