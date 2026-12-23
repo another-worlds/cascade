@@ -103,6 +103,8 @@ await runBot('route-map', async ({opt, log, check, shot, ev}) => {
     check('M opens the map at once, on the district of the city, and says where one is', a.ok && a.page === 2 && a.scale === 'district' && a.base === 'city' && a.mine.length === 1 && a.first === a.mine[0] && a.here.length > 0, a);
     check('the list has the home, the ship, a stop, a shop, a terminal and the pads', ['home', 'ship'].every((id) => a.ids.includes(id)) && a.ids.some((id) => id.startsWith('stop:')) && a.ids.some((id) => /shop/.test(id)) && a.ids.some((id) => /contracts/.test(id)), a.ids);
     await shot('flat');
+    const s = await ev(() => { const B = __bot, there = B.down('ship'); B.key('KeyE'); B.wait(0.4); const r = B.state(); B.map.clearTarget(true); return {there, ...r}; });
+    check('the way to one\'s own ship on its pad is found as well', s.there && s.route?.base === 'city' && !s.route.via && /walk lift walk/.test(s.route.legs), s);
     const b = await ev(() => { const B = __bot, id = B.map.items.find((i) => i.kind === 'contracts').id, there = B.down(id); B.key('KeyE'); B.wait(0.4); return {there, ...B.state(), goal: B.m.target?.pos, eta: B.X.rest()?.s, chips: B.texts().filter((s) => /^(\d|[+−])/.test(s)).slice(0, 12)}; });
     log('lead to the contracts', b);
     check('E on its row leads there: on foot, by the lift, on foot', b.there && b.route?.base === 'city' && !b.route.via && /walk lift walk/.test(b.route.legs) && b.eta > 20 && b.eta < 400, b);

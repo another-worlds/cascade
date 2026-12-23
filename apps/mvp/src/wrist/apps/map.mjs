@@ -102,7 +102,7 @@ export function createMapApp(X) {
   // ---------------------------------------------------------------- the camera
   function limit(base = cam.base) {
     const e = town(base)?.ready ? town(base).extent : null; // a whole town fits into the picture
-    return e ? [Math.min(0.32, 620 / Math.max(e.x1 - e.x0, e.z1 - e.z0)), LIMIT.place[1]] : LIMIT[base] ?? LIMIT.place;
+    return e ? [Math.min(0.32, 620 / Math.max(e.x1 - e.x0, e.z1 - e.z0)), Math.max(LIMIT.place[1], Math.min(24, (cam.part?.fitK ?? 0) * 1.5))] : LIMIT[base] ?? LIMIT.place;
   }
   /** Look at a part of the town: its level lies open. */
   function setPart(q, now = false) { if (q) { cam.part = q; volume.focus(cam.base, q, now); } }
@@ -198,8 +198,8 @@ export function createMapApp(X) {
   function openPlace(id, o = {}) {
     const me = here?.place === id ? here.local : null, t = town(id);
     if (t?.ready) { // the flat plan of one of its parts, the reader's own if he is there
-      const q = o.part ?? (me ? t.partOf(feetIn(id)) : t.main), mine = me && t.partOf(feetIn(id)) === q, k0 = flatAt(q) * 1.02;
-      setCam(id, mine ? me[0] : (q.x0 + q.x1) / 2, mine ? me[2] : (q.z0 + q.z1) / 2, Math.max(k0, mine ? 3.1 : Math.min(q.fitK, 6)), {...o, part: q});
+      const q = o.part ?? (me ? t.partOf(feetIn(id)) : t.main), mine = me && t.partOf(feetIn(id)) === q, k = q.fitK > 8 ? q.fitK : mine ? 3.1 : Math.min(q.fitK, 6); // a tier of a few rooms is seen whole
+      setCam(id, mine ? me[0] : (q.x0 + q.x1) / 2, mine ? me[2] : (q.z0 + q.z1) / 2, Math.max(flatAt(q) * 1.02, k), {...o, part: q});
       return;
     }
     const b = surface.plan(id, surface.levelOf(id, here?.place, here?.feet)).bounds;
@@ -755,7 +755,7 @@ export function createMapApp(X) {
     // On the model a mark stands on a stem over its point.
     const lift = tilted() && s === 'district' ? 46 * lean.t : 0;
     const alone = city && s === 'district' && cur() && cur().kind !== 'part' && !townView.open(city, cur().part) ? cur().part : null; // the chosen thing stands for its part
-    items.forEach((it, i) => { if (city && s === 'district' && i !== sel && (!townView.shown(city, it) || it.part === alone)) return; if (it.kind === 'part' && !townView.shown(city, it)) return; const [x, y] = view.px(...pointOf(it)); if (!off(x, y)) hits.push([it, i, x, y - lift]); });
+    items.forEach((it, i) => { if (city && s === 'district' && i !== sel && (!townView.shown(city, it) || it.part === alone)) return; if (it.kind === 'part' && !townView.shown(city, it)) return; const [x, y] = view.px(...pointOf(it)); if (!off(x, y) && !(city && i !== sel && covers.some((o) => x > o[0] - 9 && x < o[2] + 9 && y - lift > o[1] - 9 && y - lift < o[3] + 9))) hits.push([it, i, x, y - lift]); }); // nor half a mark from under the controls
     if (lift) {
       // Marks that would hide each other stand one over the other, the nodes lowest.
       const rank = (h) => (h[0].kind === 'node' || h[0].kind === 'part' ? 0 : h[0].kind === 'raid' ? 1 : 2), set = [];

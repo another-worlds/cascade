@@ -146,22 +146,22 @@ export function createWalk({place: p, line = () => null}) {
   function anchor(o, at) { const id = idNear(at, 4); if (id >= 0) anchors.push({...o, at, id}); }
 
   // ---------------------------------------------------------------- reading it
-  /** The nearest cell to a point [x, y, z] of the place that `good` takes, or −1. */
-  function nearest(q, r, good) {
+  /** The nearest cell to a point [x, y, z] of the place that `good` takes, or −1; `drop`: how much farther below it the floor may lie (a hull on its legs). */
+  function nearest(q, r, good, drop = 0) {
     let best = -1, bd = Infinity;
     for (const L of sheets) {
-      if (q[0] < L.x0 - r || q[2] < L.z0 - r || q[0] > L.x0 + L.w * CELL + r || q[2] > L.z0 + L.h * CELL + r || (!L.ys && Math.abs(L.y - q[1]) > 2.6)) continue;
+      if (q[0] < L.x0 - r || q[2] < L.z0 - r || q[0] > L.x0 + L.w * CELL + r || q[2] > L.z0 + L.h * CELL + r || (!L.ys && (L.y - q[1] > 2.6 || q[1] - L.y > 2.6 + drop))) continue;
       const n = Math.ceil(r / CELL), i0 = Math.floor((q[0] - L.x0) / CELL), j0 = Math.floor((q[2] - L.z0) / CELL);
       for (let j = Math.max(0, j0 - n); j <= Math.min(L.h - 1, j0 + n); j++) for (let i = Math.max(0, i0 - n); i <= Math.min(L.w - 1, i0 + n); i++) {
         const c = L.off + j * L.w + i;
         if (!good(c)) continue;
         const d = Math.hypot(L.x0 + (i + 0.5) * CELL - q[0], L.z0 + (j + 0.5) * CELL - q[2]) + Math.abs(heightAt(L, c) - q[1]) * 0.6;
-        if (d < bd && d < r + 1.6) { bd = d; best = c; }
+        if (d < bd && d < r + 1.6 + drop * 0.6) { bd = d; best = c; }
       }
     }
     return best;
   }
-  const idNear = (q, r = 3) => { const c = nearest(q, r, (d) => idOf[d] > 0); return c < 0 ? -1 : idOf[c] - 1; };
+  const idNear = (q, r = 3, drop = 0) => { const c = nearest(q, r, (d) => idOf[d] > 0, drop); return c < 0 ? -1 : idOf[c] - 1; };
   /** The middle of a walked cell: [x, z, y], as the points of a way. */
   function pointOf(u) { const L = sheets[sheetOf[u]], i = cellOf[u] - L.off, x = i % L.w; return [L.x0 + (x + 0.5) * CELL, L.z0 + ((i - x) / L.w + 0.5) * CELL, heightAt(L, cellOf[u])]; }
 
@@ -231,7 +231,7 @@ export function createWalk({place: p, line = () => null}) {
    */
   function find(a, b, {t = 0, ride = null} = {}) {
     if (!done) return null;
-    const A = line(), goal = idNear(b, 4), from = ride ? -1 : idNear(a, 5);
+    const A = line(), goal = idNear(b, 4, 6), from = ride ? -1 : idNear(a, 5);
     if (goal < 0 || (from < 0 && !ride)) return null;
     const n = anchors.length, L = lifts(), walk = (d) => (d < FAR ? d / 20 / PACE : Infinity);
     let F = null; // the walk straight to the goal, when the two are on one ground
