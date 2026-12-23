@@ -197,14 +197,6 @@ export function createHeld(R) {
     get zoom() { const n = held() && S.reload === 0 && !unpaid(S.id) ? gun() : null; return n && n.zoom > 1.5 ? n.zoom : 1; },
     get armed() { return !!held() && (S.aim > 0.15 || g.t - S.shot < 2 || S.reload > 0); },
     press(code) {
-      const p2 = R.st.person ?? {}, h2 = R.hands.held?.(), sl = p2.sling && KIND[p2.sling.kind] ? p2.sling : null;
-      if (code === 'Digit2' && free() && !R.hands.full) {
-        if (h2 && KIND[h2.kind]) return ctx.soon(() => ctx.stow({}));
-        if (!sl) return false;
-        if (F?.carbine) F.toggle(false);
-        const draw = () => ctx.draw(sl, {thing: sl.id}, 'sling');
-        return ctx.soon(() => (R.hands.held?.() ? ctx.stow({then: draw}) : draw()));
-      }
       const h = held();
       if (!h || !free()) return false;
       if (code === 'Mouse0') {

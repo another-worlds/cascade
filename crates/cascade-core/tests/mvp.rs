@@ -828,10 +828,23 @@ fn a_mark_needs_reach_and_survives_leaving() {
 
 // ---------- 7. Economy and professions ----------
 
+/// A thing that the person carries goes into the hand.
+fn draw(w: &mut World, kind: &str, eye: V3) {
+    let p = &w.region.person;
+    if p.in_hand().is_some_and(|t| t.kind == kind) {
+        return;
+    }
+    let t = p.things.iter().find(|t| t.kind == kind && t.carried());
+    let id = t.expect("it is on the person").id.clone();
+    let r = w.act(&json!({"kind": "thing_draw", "actor_pos": eye, "thing": id}));
+    assert_eq!(r["ok"], true, "{kind}: {r}");
+}
+
 /// Carry an item by beam: grab where it is, release at `to`.
 fn beam(w: &mut World, item: &str, to: V3) -> Value {
     let it = w.econ.items.iter().find(|i| i.id == item).unwrap().clone();
     let at = w.item_pos(&it).unwrap();
+    draw(w, "multitool", add(at, [0.0, 0.0, 3.0]));
     act(
         w,
         json!({"kind": "beam_grab", "actor_pos": add(at, [0.0, 0.0, 3.0]), "item": item}),
@@ -1916,6 +1929,8 @@ fn the_outpost_contract_pays_once_when_every_gunman_is_down() {
     for k in 0..w.fight.outposts[0].npcs.len() {
         let post = w.fight.outposts[0].npcs[k].post;
         let eyes = outpost_pt(&w, add(post, [2.5, 1.6, -0.2]));
+        w.set_body(Some(eyes));
+        draw(&mut w, "carbine", eyes);
         for _ in 0..4000 {
             w.set_body(Some(eyes));
             w.step(&IDLE, 1.0 / 30.0);

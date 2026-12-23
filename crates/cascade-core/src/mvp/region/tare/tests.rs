@@ -218,8 +218,12 @@ fn what_a_hand_takes_leaves_the_grams_of_the_crate() {
     let far = mad(eye, w.places.get("hub").unwrap().frame.z, 4.0);
     let r = act(&mut w, far, json!({"kind": "tare_take", "item": id}));
     assert_eq!(r["ok"], false);
-    // The beam shuts the door.
-    ok(&act(&mut w, eye, json!({"kind": "beam_grab", "item": id})));
+    // The beam shuts the door. It is the multitool's: that one is in the hand.
+    let grab = json!({"kind": "beam_grab", "item": id});
+    let r = act(&mut w, eye, grab.clone());
+    assert_eq!(r["reason"], "мультитул не в руке");
+    ok(&act(&mut w, eye, json!({"kind": "thing_draw", "slot": 2})));
+    ok(&act(&mut w, eye, grab));
     run(&mut w, 1.0);
     assert!(!w.tare(&id).open);
 }

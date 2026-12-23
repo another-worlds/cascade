@@ -353,7 +353,7 @@ export function createDrill(R, L) {
   // ---- bare hands before a vein: the visor says where a drill is, E takes the own one off the strap or out of the pack
   const words = ['впереди', 'справа', 'позади', 'слева'];
   function bare(a, eye) {
-    const P = R.st.person ?? {}, own = [P.sling, P.hip, ...(P.belt ?? []), ...(P.back?.items ?? [])].find((t) => t?.kind === 'drill') ?? null;
+    const P = R.st.person ?? {}, own = [P.sling, P.sling2, P.hip, ...(P.belt ?? []), ...(P.back?.items ?? [])].find((t) => t?.kind === 'drill') ?? null;
     let l2 = 'E — взять бур в руки';
     if (!own) {
       let best = null, bd = 70;

@@ -53,7 +53,7 @@ export function createPrison(R) {
     const p = R.st.person;
     if (!p) return null;
     const is = (t) => t?.kind === kind;
-    return [p.hand, p.hands, p.sling, p.hip, ...(p.belt ?? []), ...(p.back?.items ?? [])].find(is) ?? null;
+    return [p.hand, p.hands, p.sling, p.sling2, p.hip, ...(p.belt ?? []), ...(p.back?.items ?? [])].find(is) ?? null;
   }
   const inHand = () => R.st.person?.hands ?? R.st.person?.hand ?? null;
 
