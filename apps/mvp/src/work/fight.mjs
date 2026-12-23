@@ -213,8 +213,11 @@ export function createFight(W) {
   const dark = (t) => { for (let i = 1; i < LIDS.length; i++) if (t < LIDS[i][0]) { const [a, b] = [LIDS[i - 1], LIDS[i]], k = (t - a[0]) / (b[0] - a[0]); return a[1] + (b[1] - a[1]) * k * k * (3 - 2 * k); } return 0; };
 
   // ---- input
+  /** The carbine is a thing of the hands (region/hands/tools.mjs); without the district the page keeps it itself. */
+  const things = () => W.region?.hands?.tools ?? null;
   function toggle(v) {
     if (g.seated) return false;
+    if (things()) return things().long(v ?? !F.carbine);
     F.carbine = v ?? !F.carbine;
     if (F.carbine && W.tool === 'beam') { if (W.items.held.id) W.items.release(); }
     W.tool = F.carbine ? 'carbine' : null;
@@ -224,8 +227,10 @@ export function createFight(W) {
   }
   function press(code) {
     if (g.seated) return false;
-    if (code === 'Digit2') return toggle();
-    if (code === 'Digit1' && F.carbine) { F.carbine = false; return false; } // the multitool takes the hands
+    if (!things()) {
+      if (code === 'Digit2') return toggle();
+      if (code === 'Digit1' && F.carbine) { F.carbine = false; return false; } // the multitool takes the hands
+    }
     if (!F.carbine) return false;
     if (code === 'Mouse0') { if (F.hold > 0) F.charge = 1e-3; else tryFire(); return true; }
     if (code === 'KeyR') { reload(); return true; }

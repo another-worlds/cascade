@@ -97,7 +97,7 @@ export function createTargets(R, {root, toSys, now}) {
     far.add(mon, f.mesh()); L.miss = null;
   }
 
-  const carried = () => { const p = R.st.person ?? {}; return [p.hand, p.hands, p.sling, p.hip, ...(p.back?.items ?? []), ...(p.belt ?? [])].filter(Boolean); };
+  const carried = () => { const p = R.st.person ?? {}; return [p.hand, p.hands, p.sling, p.sling2, p.hip, ...(p.back?.items ?? []), ...(p.belt ?? [])].filter(Boolean); };
   /** What is ready to fire: [kind, its numbers, what is left in its cell, how far the aim is]. */
   function armed() {
     const F = R.W?.fight, h = R.st.person?.hand?.kind, a = R.st.arms;
@@ -114,7 +114,7 @@ export function createTargets(R, {root, toSys, now}) {
   /** The next move at the lane, in at most eight words. */
   function next(t, r) {
     if (r.hits >= t.need) return 'Оружие проверено';
-    const a = armed(), has = (k) => carried().some((x) => x.kind === k), sling = R.st.person?.sling;
+    const a = armed(), has = (k) => carried().some((x) => x.kind === k), sling = R.st.person?.sling ?? R.st.person?.sling2;
     if (!a) return sling && R.data.forge.weapons[sling.kind] ? `Клавиша 2: ${{carbine: 'карабин', shotgun: 'дробовик', smg: 'пистолет-пулемёт', rifle: 'винтовка'}[sling.kind]} в руки` : has('pistol') ? 'Клавиша Q: пистолет в руку' : 'Возьмите оружие с верстака';
     const [kind, gun, left, aim] = a;
     if (left != null && left < (gun.cost ?? 1)) return 'Клавиша R: новая ячейка';

@@ -252,6 +252,10 @@ impl World {
         self.law_before_setup(scenario, stage);
         self.arms_leave();
         self.region.arms.clouds.clear();
+        // Every start of a story has what the first morning had on the body.
+        for kind in ["carbine", "multitool"] {
+            self.person_has(kind);
+        }
         self.person_setup(scenario, stage)
             .or_else(|| self.vehicle_setup(scenario, stage))
             .or_else(|| self.net_setup(scenario, stage))
