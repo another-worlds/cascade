@@ -567,6 +567,44 @@ fn every_start_of_the_debugger_stands() {
 }
 
 #[test]
+fn a_jump_out_of_a_term_is_no_escape() {
+    let mut w = World::new(205);
+    let worn = |w: &World| {
+        let list = &w.region.person.things;
+        list.iter().filter(|t| t.carried()).count()
+    };
+    let (mine, air) = (worn(&w), w.region.person.air_max_s);
+    let jumps = [
+        (
+            json!({"kind": "debug_setup", "scenario": "story_prison", "stage": "records"}),
+            2,
+        ),
+        (json!({"kind": "debug_warp", "name": "поселение"}), 0),
+    ];
+    for (jump, records) in jumps {
+        let p = eyes(&w, "prison", [0.0, 0.0, 30.0]);
+        stand(&mut w, p);
+        w.region.law.status = "prison".into();
+        w.prison_begin(480);
+        assert!(w.prison_holds());
+        let r = act(&mut w, jump);
+        assert_eq!(r["ok"], true, "{r}");
+        let p = eyes(&w, "settlement", [0.0, 0.0, 0.0]);
+        stand(&mut w, p);
+        for _ in 0..90 {
+            w.t += 1.0 / 30.0;
+            w.prison_tick(1.0 / 30.0);
+            w.law_tick(1.0 / 30.0);
+        }
+        assert_eq!(w.law_records().len(), records);
+        assert_ne!(w.region.law.status, "escaped");
+        assert!(!w.prison_holds());
+        assert_eq!(kinds(&w, "prison_free"), 0);
+        assert_eq!((worn(&w), w.region.person.air_max_s), (mine, air));
+    }
+}
+
+#[test]
 fn a_name_has_its_price_in_the_shops_the_market_and_the_garage() {
     let mut w = World::new(205);
     run(&mut w, 0.3);
