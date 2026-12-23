@@ -54,6 +54,10 @@ class Works(Base):
     def box8(self, c, w, d, h, mat, y=0.0, ch=.3):
         self.box((c[0] - w / 2, y, c[1] - d / 2), (c[0] + w / 2, y + h, c[1] + d / 2), mat, ch)
 
+    def lid(self, a, b, mat):
+        """A roof without its underside: from the rooms below one looks through it."""
+        self.put(mat, [(x, y, z) for y in (a[1], b[1]) for x, z in ((a[0], a[2]), (b[0], a[2]), (b[0], b[2]), (a[0], b[2]))], [(4, 7, 6, 5), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)])
+
     def container(self, x, y, z, L, axis, mat):
         """A freight box 2.5 × 2.6 m with its ribs."""
         a, b = (L, 2.5) if axis == 'x' else (2.5, L)
@@ -186,7 +190,7 @@ def cap():
     cx, cz, A, Y0, Y1 = (OUT['drum'][k] for k in ('cx', 'cz', 'a', 'y0', 'y1'))
     p = OUT['podium']
     # The podium over the rooms: a skin, its sides in bays, its roof a yard of plant.
-    m.box((p[0], p[4] - 1, p[2]), (p[3], p[4], p[5]), 'm_hull')
+    m.lid((p[0], p[4] - 1, p[2]), (p[3], p[4], p[5]), 'm_hull')
     m.box((p[0], -2, p[2]), (p[0] + 1, p[4], p[5]), 'm_hull')
     m.box((p[3] - 1, -2, p[2]), (p[3], p[4], p[5]), 'm_hull')
     m.box((p[0], -2, p[2]), (p[3], p[4], p[2] + 1), 'm_hull')
@@ -197,7 +201,9 @@ def cap():
     m.at((p[0] + p[3]) / 2, p[2], math.pi, lambda: (m.row(.6, 11.4, bays(r, -120, 120, 8, 'phrhtphf'), 0, 4), m.ledge(-122, 122, 12, 2.2, 0, 5, .5)))
     # The drum: a body and two storeys of bays on each of its twelve sides.
     w = A * TAN
-    m.tube((cx, Y0 - .5, cz), (cx, Y1, cz), A / math.cos(math.pi / N), 'm_hull', N)
+    # The body is a shell: the shaft's own roof stands inside it.
+    ring = [(cx + math.sin(math.tau * (i + .5) / N) * A / math.cos(math.pi / N), cz + math.cos(math.tau * (i + .5) / N) * A / math.cos(math.pi / N)) for i in range(N)]
+    m.put('m_hull', [(x, y, z) for y in (Y0 - .5, Y1) for x, z in ring], [(i, (i + 1) % N, N + (i + 1) % N, N + i) for i in range(N)])
     kinds = 'hpfhtrhohpfh'
     for i in range(N):
         a = math.tau * i / N
