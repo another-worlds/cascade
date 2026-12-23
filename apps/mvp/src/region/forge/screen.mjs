@@ -2,7 +2,6 @@
 // out of which units and what the numbers become; what the person has made and
 // fitted; the paid orders. It shows and sends, the core counts
 // (region/forge.rs): the preview uses the same formula and the same data.
-import {kg} from './bench.mjs';
 import {low} from './kit.mjs';
 
 const SHOP = 500;
@@ -34,12 +33,20 @@ export function diffOf(was, n, count = 2) {
   for (const [nm, f, d, u] of SAY) { const a = f(was), b = f(n); if (num(a, d) !== num(b, d)) out.push([Math.abs(b - a) / Math.max(1e-6, Math.abs(a)), `${nm} ${num(a, d)} → ${num(b, d)}${u}`]); }
   return out.sort((a, b) => b[0] - a[0]).slice(0, count).map((x) => x[1]).join(' · ');
 }
-export function moduleFactor(data, id, what, q) { const m = data.modules[id], e = m.effect[what]; return (1 + e) * (1 + m.a * (q - SHOP) / SHOP * Math.sign(e)); }
 const STAT = (k) => (k === 'damage' ? 'damage_in' : k);
-/** What a module changes: «жажда 100 → 65 %». */
-export function effectOf(data, id, q = SHOP, count = 2) {
-  // The speed says more than the pull: «accel» goes last.
-  return Object.keys(data.modules[id]?.effect ?? {}).sort((a, b) => (a === 'accel') - (b === 'accel')).slice(0, count).map((k) => { const d = data.stats[STAT(k)], b = d.base ?? 100, v = b * moduleFactor(data, id, k, q); return `${low(d.name)} ${num(b)} → ${num(v, v < 100 && Math.abs(v - Math.round(v)) > 0.05 ? 1 : 0)} ${d.unit}`; }).join(' · ');
+/**
+ * What a module (its passport) changes, as `module_effects` in region/forge.rs:
+ * [what, factor, is it the price], the speed before the pull, the price last.
+ */
+export function changesOf(data, module) {
+  const m = data.modules[module?.module], strong = module?.board === 'board_x', k = ((module?.q ?? SHOP) - SHOP) / SHOP;
+  if (!m) return [];
+  const main = Object.entries(strong ? m.boost : m.effect).map(([what, e]) => [what, (1 + e) * (1 + m.a * k * Math.sign(e)), false]).sort((a, b) => (a[0] === 'accel') - (b[0] === 'accel'));
+  return strong ? [...main, ...Object.entries(m.cost).map(([what, e]) => [what, 1 + e, true])] : main;
+}
+/** The same in words: «жажда 100 → 65 %». */
+export function effectOf(data, module, count = 2) {
+  return changesOf(data, module).slice(0, count).map(([k, f]) => { const d = data.stats[STAT(k)], b = d.base ?? 100, v = b * f; return `${low(d.name)} ${num(b)} → ${num(v, v < 100 && Math.abs(v - Math.round(v)) > 0.05 ? 1 : 0)} ${d.unit}`; }).join(' · ');
 }
 export const TARGET = {suit: 'скафандр', car: 'машина', ship: 'корабль'};
 
@@ -55,7 +62,7 @@ export function createForgeScreen(R, bench) {
   };
   const carried = () => { const p = R.st.person ?? {}; return [p.hand, p.hands, ...(p.back?.items ?? []), ...(p.belt ?? [])].filter(Boolean); };
   const pieces = (good) => carried().filter((t) => (t.kind === 'ingot' || t.kind === 'chunk') && t.good === good).sort((a, b) => (b.module?.by === 'player') - (a.module?.by === 'player') || (b.quality ?? 0) - (a.quality ?? 0));
-  const idsOf = (s) => (data.weapons[s.recipe] ? data.weapons[s.recipe].slots.map((x) => s.opts[x.slot]).filter(Boolean) : data.modules[s.recipe].parts);
+  const idsOf = (s) => (data.weapons[s.recipe] ? data.weapons[s.recipe].slots.map((x) => s.opts[x.slot]).filter(Boolean) : data.modules[s.recipe].parts.map((id) => (id === 'board' ? s.opts.board ?? id : id)));
   /** What material a set of parts eats: {good: grams}. */
   function needOf(ids) { const n = {}; for (const id of ids) { const m = data.parts[id].make; if (m) n[m.good] = (n[m.good] ?? 0) + m.g; } return n; }
   const buyOf = (ids) => ids.reduce((a, id) => a + (st().bench?.prices?.[id] ?? data.parts[id].ready?.price ?? 0), 0);
@@ -85,12 +92,12 @@ export function createForgeScreen(R, bench) {
     s.recipe = id; s.opts = data.weapons[id] ? {...data.weapons[id].start} : {};
   }
   function list(ui, t, C) {
-    const W = 604, tile = (id, x, y, name, sub, right) => ui.button({id: `r:${id}`, x, y, w: W, h: 98, text: name, sub, right, size: 44, hint: `открыть: ${name}`, onPress: () => open(t, id)});
+    const W = 604, tile = (id, x, y, name, sub, right, accent) => ui.button({id: `r:${id}`, x, y, w: W, h: 98, text: name, sub, right, accent, size: 42, hint: `открыть: ${name}`, onPress: () => open(t, id)});
     const own = pieces('alloy').filter((p) => p.module?.by === 'player').length;
-    Object.entries(data.weapons).forEach(([id, w], i) => tile(id, 28 + i * (W + 16), 190, w.name, id === 'carbine' ? 'шесть узлов на выбор' : 'тихий, на бедре', own ? 'из своих слитков' : ''));
+    Object.entries(data.weapons).forEach(([id, w], i) => tile(id, 28 + i * (W + 16), 190, w.name, `${id === 'carbine' ? 'шесть узлов на выбор' : 'тихий, на бедре'}${own ? ' · из своих слитков' : ''}`, '', own > 1 && id === 'carbine'));
     ui.text('Модули', 34, 338, 40, C.dim, {weight: 700}); ui.rect(200, 324, ui.w - 228, 3, C.line);
     Object.entries(data.modules).forEach(([id, m], i) => {
-      const k = Object.keys(m.effect)[0], v = Math.round((moduleFactor(data, id, k, SHOP) - 1) * 100);
+      const v = Math.round((changesOf(data, {module: id})[0][1] - 1) * 100);
       tile(id, 28 + (i % 2) * (W + 16), 356 + Math.floor(i / 2) * 106, m.name, `${TARGET[m.target]} · ${m.short}`, `${v > 0 ? '+' : '−'}${Math.abs(v)} %`);
     });
   }
@@ -112,15 +119,15 @@ export function createForgeScreen(R, bench) {
   }
 
   function needLine(ui, t, C, ids, y) {
+    const list = Object.entries(needOf(ids)), size = list.length > 2 ? 34 : 38;
     let x = 34;
-    x += ui.text('Материал: ', x, y, 38, C.dim);
-    const list = Object.entries(needOf(ids));
-    if (!list.length) { ui.text('не нужен', x, y, 38, C.text); return; }
+    x += ui.text('Материал: ', x, y, size, C.dim);
+    if (!list.length) { ui.text('не нужен', x, y, size, C.text); return; }
     list.forEach(([good, g], i) => {
-      const d = data.stock[good], n = Math.ceil(g / d.g), have = pieces(good), own = have.filter((h) => h.module?.by === 'player').length;
+      const d = data.stock[good], n = Math.ceil(g / d.g), have = pieces(good), lack = Math.max(0, n - have.length), price = st().bench?.stock?.[good]?.price;
       const nm = {alloy: 'сплав', metal: 'сталь', crystal: 'кристалл'}[good];
-      x += ui.text(`${i ? ', ' : ''}${nm} ${n} шт.`, x, y, 38, C.text);
-      x += ui.text(have.length ? ` · у вас ${have.length}${own ? `, свой, качество ${have[0].quality}` : ''}` : t.st.job ? ' · даёт цех' : ` · на полке ${st().bench?.stock?.[good]?.price ?? '—'} кр`, x, y, 38, have.length >= n ? C.green : C.amber);
+      x += ui.text(`${i ? ' · ' : ''}${nm} ×${n} `, x, y, size, C.text);
+      x += ui.text(lack ? (t.st.job ? 'даёт цех' : `${price == null ? '—' : price * lack} кр`) : have[0].module?.by === 'player' ? `свой, ${list.length > 2 ? '' : 'качество '}${have[0].quality}` : 'есть', x, y, size, lack ? C.amber : C.green);
     });
   }
   function bottom(ui, t, C, ids) {
@@ -148,17 +155,25 @@ export function createForgeScreen(R, bench) {
     bottom(ui, t, C, ids);
   }
   function modul(ui, t, C) {
-    const s = t.st, m = data.modules[s.recipe], q = qOf(m.parts[0]);
+    const s = t.st, m = data.modules[s.recipe], ids = idsOf(s), q = qOf(ids[0]), k = (ui.w - 262) / 2;
     ui.text(m.text, 34, 236, 46, C.text, {weight: 700});
-    ui.text(`Ставится: ${TARGET[m.target]}. Действует, пока стоит.`, 34, 290, 38, C.dim, {weight: 500});
-    Object.keys(m.effect).forEach((k, i) => {
-      const d = data.stats[STAT(k)], b = d.base ?? 100, v = b * moduleFactor(data, s.recipe, k, q), y = 366 + i * 70;
-      ui.text(d.name, 34, y, 42, C.text); ui.text(`${num(b)} ${d.unit}`, 640, y, 42, C.dim, {align: 'right'}); ui.text('→', 676, y, 42, C.dim); ui.text(`${num(v, v < 100 ? 1 : 0)} ${d.unit}`, 736, y, 50, COLS.good, {weight: 700});
+    ui.text(`Ставится: ${TARGET[m.target]}. Действует, пока стоит.`, 34, 288, 38, C.dim, {weight: 500});
+    // The one choice of a module: a crystal on its board, stronger for a price.
+    ui.text('Плата', 34, 352, 40, C.dim, {weight: 600});
+    ['board', 'board_x'].forEach((id, i) => {
+      const on = (s.opts.board ?? 'board') === id, no = i > 0 && !!s.job, [, plain] = changesOf(data, {module: s.recipe, q})[0], [, strong] = changesOf(data, {module: s.recipe, q, board: 'board_x'})[0];
+      ui.button({id: `o:board:${id}`, x: 236 + i * k, y: 314, w: k - 10, h: 56, text: i ? 'с кристаллом, сильнее' : 'обычная', size: 38, on, align: 'left', pad: 24, disabled: no, color: no ? C.faint : on ? C.cyan : C.text, hint: i ? `сильнее на ${Math.round(Math.abs(strong - plain) * 100)} %, но есть цена` : 'без побочного', onPress: () => { s.opts.board = id; }});
     });
-    ui.text('Четыре части:', 34, 530, 38, C.dim);
-    m.parts.forEach((id, i) => ui.text(`${i + 1}. ${data.parts[id].name}`, 34 + (i % 2) * 610, 584 + Math.floor(i / 2) * 50, 38, C.text, {weight: 500, max: 590}));
-    needLine(ui, t, C, m.parts, 696);
-    bottom(ui, t, C, m.parts);
+    changesOf(data, {module: s.recipe, q, board: s.opts.board}).forEach(([what, f, price], i) => {
+      const d = data.stats[STAT(what)], b = d.base ?? 100, v = b * f, y = 432 + i * 58;
+      ui.text(d.name, 34, y, 40, C.text); ui.text(`${num(b)} ${d.unit}`, 660, y, 40, C.dim, {align: 'right'}); ui.text('→', 690, y, 40, C.dim);
+      const w = ui.text(`${num(v, v < 100 ? 1 : 0)} ${d.unit}`, 746, y, 46, price ? COLS.bad : COLS.good, {weight: 700});
+      if (price) ui.text('цена', 746 + w + 24, y, 36, C.dim);
+    });
+    ui.rect(28, 578, ui.w - 56, 2, C.line);
+    ids.forEach((id, i) => ui.text(`${i + 1}. ${data.parts[id].name}`, 34 + (i % 2) * 610, 614 + Math.floor(i / 2) * 42, 34, C.dim, {weight: 500, max: 590}));
+    needLine(ui, t, C, ids, 698);
+    bottom(ui, t, C, ids);
   }
 
   // ---- the order on the bench
@@ -170,7 +185,8 @@ export function createForgeScreen(R, bench) {
     if (t.st.base?.thing !== o.thing) t.st.base = {thing: o.thing, parts: has};
     const base = t.st.base.parts, full = (x) => { const r = {...base, ...x}; for (const sl of w.slots) if (sl.opts.includes('') && !x[sl.slot]) delete r[sl.slot]; return r; };
     const was = numbersOf(data, o.recipe, base), n = numbersOf(data, o.recipe, full(has)), mass = (x) => massOf(Object.values(x).map((p) => p.id));
-    ui.text(bench.next().say, 34, 232, 46, C.cyan, {weight: 700, max: ui.w - 68});
+    const nx = bench.next();
+    ui.text(nx.here ?? nx.say, 34, 232, 46, C.cyan, {weight: 700, max: ui.w - 68});
     w.slots.forEach((sl, i) => {
       const y = 250 + i * 61, p = o.parts.find((x) => x.slot === sl.slot), opts = sl.opts.filter(Boolean), k = (ui.w - 262) / 3;
       ui.text(sl.name, 34, y + 40, 40, C.dim, {weight: 600, max: 196});
@@ -199,7 +215,7 @@ export function createForgeScreen(R, bench) {
   // ---- what the person has
   function passport(card) {
     const m = card.module ?? {}, q = m.q ?? (m.parts ? Math.round(Object.values(m.parts).reduce((a, p) => a + p.q, 0) / Object.values(m.parts).length) : SHOP);
-    return [`качество ${q}`, m.own ? 'свой металл' : null, m.vein || null].filter(Boolean).join(' · ');
+    return [`качество ${q}`, m.vein || (m.own ? 'свой металл' : null)].filter(Boolean).join(' · ');
   }
   function items(ui, t, C) {
     const rows = [...(st().items ?? []).map((c) => ({c})), ...(st().fitted ?? []).map((f) => ({f}))];
@@ -208,14 +224,14 @@ export function createForgeScreen(R, bench) {
       ui.rect(x, y + 4, w, 132, C.panel, 10);
       if (f) {
         const id = f.module?.module, m = data.modules[id], who = f.target.startsWith('car:') ? `машина ${f.target.slice(4)}` : TARGET[f.target] ?? f.target;
-        ui.text(f.name, x + 26, y + 56, 44, C.text, {weight: 700, max: w - 380}); ui.text(`стоит: ${who} · ${effectOf(data, id, f.module?.q, 1)}`, x + 26, y + 108, 36, C.green, {weight: 500, max: w - 380});
+        ui.text(f.name, x + 26, y + 56, 44, C.text, {weight: 700, max: w - 380}); ui.text(`стоит: ${who} · ${effectOf(data, f.module, 1)}`, x + 26, y + 108, 36, C.green, {weight: 500, max: w - 380});
         if (m?.target === 'suit') ui.button({id: `off:${f.thing}`, x: x + w - 330, y: y + 28, w: 304, h: 82, text: 'Снять', size: 42, align: 'center', onPress: () => act(t, 'forge_unfit', {thing: f.thing}, 'Модуль снят')});
         return;
       }
       const m = c.module?.type === 'module' ? data.modules[c.module.module] : null;
-      ui.text(c.name, x + 26, y + 56, 44, C.text, {weight: 700, max: w - 380}); ui.text(m ? `${effectOf(data, c.module.module, c.module.q, 1)} · качество ${c.module.q ?? SHOP}` : `${passport(c)} · ${kg(c.g)} кг`, x + 26, y + 108, 36, C.dim, {weight: 500, max: w - 380});
+      ui.text(c.name, x + 26, y + 56, 44, C.text, {weight: 700, max: w - 380}); ui.text(m ? `${effectOf(data, c.module, 1)} · качество ${c.module.q ?? SHOP}` : passport(c), x + 26, y + 108, 36, C.dim, {weight: 500, max: w - 380, min: 32});
       if (c.kind === 'weapon') ui.button({id: `open:${c.id}`, x: x + w - 330, y: y + 28, w: 304, h: 82, text: 'На верстак', size: 42, align: 'center', accent: true, onPress: () => { const r = act(t, 'forge_open', {thing: c.id}, 'Держите узел, чтобы снять его'); if (r.ok) t.st.tab = 'make'; return r; }});
-      else if (m?.target === 'suit') ui.button({id: `fit:${c.id}`, x: x + w - 330, y: y + 28, w: 304, h: 82, text: 'Надеть', size: 42, align: 'center', accent: true, onPress: () => act(t, 'forge_fit', {thing: c.id}, `Стоит: ${effectOf(data, c.module.module, c.module.q, 1)}`)});
+      else if (m?.target === 'suit') ui.button({id: `fit:${c.id}`, x: x + w - 330, y: y + 28, w: 304, h: 82, text: 'Надеть', size: 42, align: 'center', accent: true, onPress: () => act(t, 'forge_fit', {thing: c.id}, `Стоит: ${effectOf(data, c.module, 1)}`)});
       else if (m) ui.text(m.target === 'car' ? 'ставят у машины' : 'ставят у корабля', x + w - 26, y + 82, 36, C.amber, {align: 'right'});
     });
   }

@@ -48,7 +48,7 @@ export function rover(s) {
   // ---- what the game asks
   Object.assign(s.meta, {
     steer: 34,
-    seats: [{id: 'driver', eye: EYE, look: -7}, {id: 'passenger', eye: [0.42, 1.42, -0.12], look: -7}],
+    seats: [{id: 'driver', eye: EYE, look: -9}, {id: 'passenger', eye: [0.42, 1.42, -0.12], look: -7}],
     colliders: [
       {min: [-0.86, 0.4, -1.1], max: [0.86, 1.9, 0.52], kind: 'body'}, {min: [-0.5, 0.45, -1.86], max: [0.5, 0.98, -1.1], kind: 'body'},
       {min: [-0.72, 0.4, 0.52], max: [0.72, 0.8, 1.86], kind: 'body'}, {min: [-0.98, 0.3, -0.55], max: [0.98, 0.42, 0.45], kind: 'step'},
@@ -355,6 +355,6 @@ function inside(s) {
     s.lathe('inaccent', [[0.012, -0.024], [0.014, -0.0165]], {p: [x, y - 0.02, z], seg: 26});
   });
   for (const g of [-1, 1]) seat(s, [g * 0.42, 0.75, 0.12], {w: 0.5, d: 0.47, h: 0.6, base: 0.24, tilt: 15});
-  yoke(s, [-0.42, 0.95, -0.5], {tilt: 28, w: 0.36, column: 0.28});
+  yoke(s, [-0.42, 0.978, -0.5], {tilt: 28, w: 0.36, column: 0.28});
   pedals(s, [-0.42, 0.82, -0.86]);
 }

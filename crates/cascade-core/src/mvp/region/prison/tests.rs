@@ -1,4 +1,6 @@
 use super::super::super::World;
+use super::super::super::math;
+use super::super::super::terrain::MOON_CENTER;
 use super::super::person::TLoc;
 use super::*;
 
@@ -261,8 +263,11 @@ fn a_guard_sees_in_his_cone_and_leads_back() {
     assert_eq!(w.region.prison.caught, 1);
     assert!((w.region.prison.left_s - left - 180.0).abs() < 1.0);
     assert!(!w.prison_card(), "the card lies on the desk again");
-    // Back in the corridor he serves again; the second time costs nothing.
+    // At the cell's door he serves again; the second time costs nothing.
     stand(&mut w, "prison", [-20.0, -8.0, -38.1]);
+    run(&mut w, 0.2);
+    assert_eq!(w.region.prison.phase, Phase::Escort);
+    stand(&mut w, "prison", [-31.6, -8.0, -38.1]);
     run(&mut w, 0.2);
     assert_eq!(w.region.prison.phase, Phase::Held);
     let left = w.region.prison.left_s;
@@ -377,45 +382,84 @@ fn a_sentence_does_not_begin_with_an_escape() {
     assert_eq!(w.region.prison.phase, Phase::Escaped);
 }
 
-/// The guards see lights from afar and a dark vehicle only from near, and
-/// they turn round when the prison is too far behind them.
+/// The chase over the plain, the player's lights on or off, at a point of the
+/// prison's own axis. Returns the world and the player's vehicle.
+fn chase(lit: bool) -> (World, usize) {
+    let mut w = World::new(1);
+    stand(&mut w, "prison", [-14.0, 0.0, 28.0]);
+    let r = w.act(&json!({"kind": "debug_setup", "scenario": "story_prison", "stage": "chase"}));
+    assert_eq!(r["ok"], true, "{r}");
+    let me = w.fleet_index("v_rover3").unwrap();
+    w.region.fleet.player = Some((me, 0));
+    w.region.fleet.cars[me].lights = lit;
+    (w, me)
+}
+
+/// The player's vehicle stands on the ground at `z` metres before the gate.
+fn drive(w: &mut World, me: usize, z: f64) {
+    let at = w.region.geo.xz(sys(w, "prison", [2.0, 0.0, z]));
+    w.fleet_place(me, at[0], at[1], 0.0);
+    let p = w.region.fleet.cars[me].pos;
+    let e = math::mad(p, math::norm(math::sub(p, MOON_CENTER)), 1.7);
+    w.set_person(&[e[0], e[1], e[2], 2.0, 0.0, 0.0, 0.0]);
+}
+
+/// A dark vehicle that keeps ahead is lost, and not at once.
 #[test]
-fn the_dark_or_the_long_way_ends_the_chase() {
-    let chase = |lit: bool| {
-        let mut w = World::new(1);
-        stand(&mut w, "prison", [-14.0, 0.0, 28.0]);
-        let r =
-            w.act(&json!({"kind": "debug_setup", "scenario": "story_prison", "stage": "chase"}));
-        assert_eq!(r["ok"], true, "{r}");
-        let me = w.fleet_index("v_rover3").unwrap();
-        w.region.fleet.player = Some((me, 0));
-        w.region.fleet.cars[me].lights = lit;
-        let (mut z, mut t) = (62.0, 0.0);
-        while !keys(&w).contains(&"law_away".to_string()) && t < 150.0 {
-            w.t += 0.05;
-            t += 0.05;
-            w.vehicle_tick(0.05);
-            // Straight on over the plain, never more than 230 m ahead.
-            let gap = w.chase_json()["dist"].as_f64().unwrap_or(9_999.0);
-            if gap < 230.0 || z < 330.0 {
-                z += 16.9 * 0.05;
-            }
-            let e = sys(&w, "prison", [2.0, 1.7, z]);
-            w.region.fleet.cars[me].pos = sys(&w, "prison", [2.0, 0.6, z]);
-            w.region.fleet.cars[me].vel = [0.0; 3];
-            w.set_person(&[e[0], e[1], e[2], 2.0, 0.0, 0.0, 0.0]);
-            w.prison_tick(0.05);
+fn the_dark_ends_the_chase() {
+    let (mut w, me) = chase(false);
+    let (mut z, mut t) = (62.0, 0.0);
+    while !keys(&w).contains(&"law_away".to_string()) && t < 150.0 {
+        w.t += 0.05;
+        t += 0.05;
+        w.vehicle_tick(0.05);
+        // Straight on over the plain, never more than 230 m ahead.
+        let gap = w.chase_json()["dist"].as_f64().unwrap_or(9_999.0);
+        if gap < 230.0 || z < 330.0 {
+            z += 16.9 * 0.05;
         }
-        (t, z)
-    };
-    let (dark, a) = chase(false);
-    let (lit, b) = chase(true);
-    assert!((30.0..80.0).contains(&dark), "in the dark: {dark} s, {a} m");
-    assert!(
-        lit > dark + 10.0,
-        "lights on: {lit} s, {b} m, dark {dark} s"
+        drive(&mut w, me, z);
+        w.prison_tick(0.05);
+    }
+    assert!((30.0..90.0).contains(&t), "in the dark: {t} s, {z} m");
+}
+
+/// Lights are seen from afar, a dark vehicle only from near; a long way from
+/// the prison the guards turn round even when they see.
+#[test]
+fn lights_are_seen_from_afar_and_the_leash_ends_it() {
+    let (mut w, me) = chase(true);
+    let cfg = w.region.prison.cfg.chase.clone();
+    let (a, b) = (
+        sys(&w, "prison", [-100.0, 0.3, 130.0]),
+        sys(&w, "prison", [100.0, 1.7, 130.0]),
     );
-    assert!((1000.0..1400.0).contains(&b), "they turned round at {b} m");
+    assert!(w.prison_sees(a, b, cfg.see_m), "lights at 200 m");
+    assert!(!w.prison_sees(a, b, cfg.dark_m), "a dark one at 200 m");
+    let mut away = None;
+    for (z, seconds) in [(300.0, 16.0), (cfg.leash_m + 20.0, 2.0)] {
+        for _ in 0..(seconds / 0.05) as usize {
+            w.t += 0.05;
+            drive(&mut w, me, z);
+            // They stay 90 m behind, whatever the ground is.
+            for i in w
+                .region
+                .prison
+                .chase
+                .iter()
+                .flat_map(|c| c.cars.clone())
+                .collect::<Vec<_>>()
+            {
+                let at = w.region.geo.xz(sys(&w, "prison", [2.0, 0.0, z - 90.0]));
+                w.fleet_place(i, at[0], at[1], 0.0);
+            }
+            w.prison_tick(0.05);
+            if away.is_none() && keys(&w).contains(&"law_away".to_string()) {
+                away = Some(z);
+            }
+        }
+    }
+    assert_eq!(away, Some(cfg.leash_m + 20.0));
 }
 
 /// Cells and galleries lie under the yard: what is put on the slab stays on

@@ -554,7 +554,7 @@ const themes = {
     wash: 0.62, rooms: {melt_hall: {level: 0.3, amb: 0.26, colors: {wall: 0x8f959b, wall2: 0x6f767c, floor: 0x4b5055}, extra: heat([[[-30, 2.4, -31.5], 9, 22], [[-4, 2.4, -31.5], 9, 22], [[-30, 2.6, -25], 3.2, 12], [[-4, 2.6, -25], 3.2, 12], [[-24, 1.8, -18.3], 3, 10], [[-16, 1.8, -18.3], 2.8, 10], [[-8, 1.8, -18.3], 2.3, 10], [[0, 1.8, -18.3], 1.7, 9]])}}},
   works: {accent: 0xf0a52a, second: 0xf2c230, shell: 0xa2a9b0, accent2: 0x3d5a72, rack: 0x3d5a72, seat: 0x3d5a72, blanket: 0x4e6377, wash: 0.55, aisles: {machine_hall: [[-20, -22.6, 33.4, -20.6], [-5, -42.4, 33.4, -40.4]]}, rooms: {machine_hall: {level: 0.46}, fitters: {level: 0.62}}},
   farm: {accent: 0x5fa84a, second: 0xf2c230, shell: 0xb1b8ae, shell2: 0x848d84, trim: 0x2c352f, seat: 0x5fa84a, blanket: 0x6a8f5a, lamp: [1, 0.94, 0.82], accent2: 0x3f9fd0, wash: 0.55, roomKinds: {vault: {skip: true, level: 0.62, amb: 0.42, lamps: grow, ao: 0.1, sun: true}}},
-  settlement: {accent: 0xe8752a, second: 0xf2c230, shell: 0xb7aa94, shell2: 0x8d8372, pool: 0.34},
+  settlement: {accent: 0xe8752a, second: 0xf2c230, shell: 0xb7aa94, shell2: 0x8d8372, pool: 0.45},
   outpost: {accent: 0xe8752a, second: 0xf2c230, shell: 0xb7aa94, shell2: 0x8d8372},
 };
 

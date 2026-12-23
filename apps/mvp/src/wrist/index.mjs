@@ -95,7 +95,9 @@ export function createWristband() {
       /** The data of the vehicle the player rides now, or null on foot. */
       riding: () => { const v = region?.vehicles?.riding; return v ? m.data.vehicles?.[v.kind] ?? null : null; },
       /** Metres left on the route from here. */
-      left: () => { const r = m.route; if (!r) return 0; const p = m.xz(game.eyeWorld()); return p ? X.routes.along(r, p, r.at ?? 0).left : r.len; },
+      left: () => { const r = m.route; if (!r) return 0; const p = m.xz(game.eyeWorld()); return p ? X.routes.along(r, p, r.at ?? 0).left : m.distTo(m.target) ?? r.len; },
+      /** Is the reader on the ground the route lies on? From orbit or the city only the straight distance means something. */
+      onWay: () => !!m.route && !!m.xz(game.eyeWorld()),
       /** How far a target is: along the road when the band leads there, else straight. */
       wayTo: (t) => (!t ? null : m.route && m.target?.id === t.id ? X.left() : m.distTo(t)),
       /** Has the player chosen a quantum destination that still matters? */
@@ -334,7 +336,7 @@ export function createWristband() {
     const col = danger ? C.red : C.cyan;
     if (main && live) ui.rect(x, y, w, h, hv ? '#a5ecff' : col, 9);
     else { ui.rect(x, y, w, h, hv ? C.cyanHot : C.card2, 9); ui.frame(x, y, w, h, live ? (hv ? col : alpha(col, 0.45)) : C.line, 1.5, 9); }
-    const fg = !live ? C.faint : main ? C.ink : hv ? C.text : col;
+    const fg = !live ? C.dim : main ? C.ink : hv ? C.text : col;
     const tw = Math.min(w - 24 - (ic ? 40 : 0), ui.measure(text, size, 650));
     const tx = x + w / 2 + (ic ? 19 : 0);
     if (ic) icon(ui.ctx, ic, tx - tw / 2 - 23, y + h / 2, size, fg, 2.1);
