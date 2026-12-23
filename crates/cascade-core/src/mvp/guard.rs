@@ -15,6 +15,11 @@
 //!
 //! It follows by the player's own trail when a wall hides them, so it never
 //! flies through one. Decided by the agent, Лёша не смотрел.
+//!
+//! The law calls it too ([`World::guard_called`], ADR 0094), for in the city and
+//! on the stations it is the only hand of the law: a weapon that is not put
+//! away, somebody who ran from a frame, a wanted face. Two warnings for a
+//! weapon in the hand, then it fires until the weapon is gone.
 use super::World;
 use super::impact::Arms;
 use super::math::{V3, add, cross, dist, dot, len, mad, norm, scale, sub};
@@ -32,6 +37,8 @@ pub const COME_S: f64 = 2.5;
 pub const WARN_S: f64 = 6.0;
 /// It fires until no shot was heard for this long.
 pub const CEASE_S: f64 = 12.0;
+/// It stops firing at a weapon in the hand when it has been away so long.
+pub const AWAY_S: f64 = 2.5;
 /// It watches this long after the warning, then flies home.
 pub const WATCH_S: f64 = 14.0;
 /// A bolt: damage, the aim shown before it, one every so often, speed.
@@ -98,6 +105,11 @@ pub struct Guard {
     pub place: String,
     /// "" (calm), "called", "come", "warn", "watch", "fire" or "home".
     pub state: &'static str,
+    /// Why it came: `shot`, `weapon` in the hand, `search` (ran from a frame),
+    /// `wanted`.
+    pub why: &'static str,
+    /// Warnings for a weapon in the hand that were not heard.
+    pub strikes: u8,
     pub since: f64,
     pub deadline: f64,
     pub last_shot: f64,
@@ -107,6 +119,9 @@ pub struct Guard {
     pub bolts: Vec<DroneBolt>,
     pub next: u64,
     pub said: Said,
+    /// Since when the weapon is away.
+    #[serde(skip)]
+    pub away: Option<f64>,
     #[serde(skip)]
     pub trail: VecDeque<V3>,
     #[serde(skip)]
@@ -135,12 +150,10 @@ impl World {
     pub(crate) fn guard_heard(&mut self, place: &str, _at: V3) {
         let now = self.t;
         self.guard.last_shot = now;
+        self.guard.why = "shot";
         match self.guard.state {
             "" => {
-                self.guard.place = place.into();
-                self.guard.lost = 0;
-                self.guard.deaths = self.fight.fighter.deaths;
-                self.guard_state("called");
+                self.guard_begins(place);
                 self.guard_say(
                     "Охрана: здесь стрелять запрещено",
                     "уберите оружие · сюда идёт дрон",
@@ -157,6 +170,83 @@ impl World {
             }
             _ => {}
         }
+    }
+
+    fn guard_begins(&mut self, place: &str) {
+        self.guard.place = place.into();
+        self.guard.lost = 0;
+        self.guard.strikes = 0;
+        self.guard.deaths = self.fight.fighter.deaths;
+        self.guard_state("called");
+    }
+
+    /// The law sends the guard of a place to the player: `weapon`, `search` or
+    /// `wanted`. In a seat there is nobody to talk to.
+    pub(crate) fn guard_called(&mut self, place: &str, why: &'static str) {
+        if self.fight.body.is_none() {
+            return;
+        }
+        let up = self.guard.drones.iter().any(|d| d.health > 0);
+        match self.guard.state {
+            "" => {
+                self.guard.why = why;
+                self.guard_begins(place);
+                let (a, b) = match why {
+                    "weapon" => ("Охрана: уберите оружие", "сюда идёт дрон"),
+                    "search" => ("Охрана: вернитесь к рамке", "сюда идёт дрон"),
+                    _ => ("Охрана: вы в розыске", "стойте на месте · сюда идёт дрон"),
+                };
+                self.guard_say(a, b, "warn");
+            }
+            // It is here already: it warns of this now.
+            "watch" | "home" if up => {
+                self.guard.why = why;
+                self.guard_warns();
+            }
+            _ => {}
+        }
+    }
+
+    /// It hovers before the player and says what it wants.
+    fn guard_warns(&mut self) {
+        let wanted = self.guard.why == "wanted";
+        if wanted && self.region.law.level >= 3 {
+            self.guard_state("fire");
+            self.guard_say("Охрана: открываю огонь", "вас ищут за убийство", "alarm");
+            return;
+        }
+        self.guard_state("warn");
+        self.guard.deadline = self.t + WARN_S;
+        let (a, b) = match self.guard.why {
+            "weapon" => (
+                "Охрана: уберите оружие",
+                format!("на спину, в кобуру или в сумку · {WARN_S:.0} с"),
+            ),
+            "search" => ("Охрана: вы ушли с досмотра", "вернитесь к рамке".into()),
+            "wanted" => (
+                "Охрана: вы в розыске",
+                "закройте записи: Tab — Допуск".into(),
+            ),
+            _ => (
+                "Охрана: уберите оружие",
+                format!("ещё выстрел — открою огонь · {WARN_S:.0} с"),
+            ),
+        };
+        self.guard_say(a, &b, "alarm");
+    }
+
+    /// No drone, nobody was called (the debugger's starts).
+    pub(crate) fn guard_calm(&mut self) {
+        let (next, n) = (self.guard.next, self.guard.said.n);
+        self.guard = Guard {
+            next,
+            since: self.t,
+            said: Said {
+                n,
+                ..Said::default()
+            },
+            ..Guard::default()
+        };
     }
 
     /// Is the line between two points of the world clear of walls?
@@ -314,6 +404,8 @@ impl World {
         });
         let dead = self.fight.fighter.deaths != self.guard.deaths;
         let up_now = self.guard.drones.iter().any(|d| d.health > 0);
+        let drawn = self.watch_drawn().is_some();
+        self.guard.away = (!drawn).then(|| self.guard.away.unwrap_or(now));
         if dead || (far && now - self.guard.since > 8.0) {
             self.guard_over();
             return;
@@ -340,22 +432,39 @@ impl World {
                     if self.guard.lost > 0 {
                         self.guard_state("fire");
                     } else {
-                        self.guard_state("warn");
-                        self.guard.deadline = now + WARN_S;
-                        self.guard_say(
-                            "Охрана: уберите оружие",
-                            &format!("ещё выстрел — открою огонь · {WARN_S:.0} с"),
-                            "alarm",
-                        );
+                        self.guard_warns();
                     }
                 }
             }
             "warn" => {
+                let why = self.guard.why;
+                let armed = why == "weapon" && drawn;
                 if !up_now {
                     self.guard_fallen();
+                } else if why == "weapon" && !armed && now - self.guard.since > 0.8 {
+                    self.guard_state("watch");
+                    self.guard_say("Охрана: так и держите", "вы под наблюдением", "ok");
+                } else if now >= self.guard.deadline && armed {
+                    self.guard.strikes += 1;
+                    if self.guard.strikes > 1 {
+                        self.guard_state("fire");
+                        self.guard_say("Охрана: открываю огонь", "уберите оружие", "alarm");
+                    } else {
+                        self.guard.deadline = now + WARN_S;
+                        self.guard_say(
+                            "Охрана: последнее предупреждение",
+                            &format!("уберите оружие · {WARN_S:.0} с"),
+                            "alarm",
+                        );
+                    }
                 } else if now >= self.guard.deadline {
                     self.guard_state("watch");
-                    self.guard_say("Охрана: вы под наблюдением", "о стрельбе сообщено", "ok");
+                    let b = if why == "shot" {
+                        "о стрельбе сообщено"
+                    } else {
+                        "запись передана"
+                    };
+                    self.guard_say("Охрана: вы под наблюдением", b, "ok");
                 }
             }
             "watch" => {
@@ -366,9 +475,15 @@ impl World {
                 }
             }
             "fire" => {
+                let quiet = now - self.guard.last_shot >= CEASE_S;
+                let done = match self.guard.why {
+                    "weapon" => self.guard.away.is_some_and(|t| now - t >= AWAY_S),
+                    "wanted" => self.region.law.level < 3,
+                    _ => true,
+                };
                 if !up_now {
                     self.guard_fallen();
-                } else if now - self.guard.last_shot >= CEASE_S {
+                } else if quiet && done {
                     self.guard_state("watch");
                     self.guard_say("Охрана: огонь прекращён", "вы под наблюдением", "warn");
                 }
