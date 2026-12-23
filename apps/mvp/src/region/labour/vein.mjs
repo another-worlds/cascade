@@ -90,6 +90,7 @@ function paintOf(o) {
   const A = o.geometry?.attributes, name = o.material?.name ?? '';
   if (!o.geometry?.index || !A?.aLit || !A.aCol) return null;
   const C = A.aCol.array, L = A.aLit.array;
+  if (!C) return null; // its numbers are only on the card: there is no rock in it (region/slim.mjs)
   if (name === 'region:solid' && A.aMat) { const M = A.aMat.array; return {o, rock: (v) => ROCK[M[v * 4 + 2]], light: (v, out) => out.push(L[v * 4] / 255, L[v * 4 + 1] / 255, L[v * 4 + 2] / 255, L[v * 4 + 3] / 255), room: (v) => (C[v * 4 + 3] > 127 ? 1 : 0)}; }
   if (name.startsWith('look:') && A.aPar) { const k = Math.sqrt(looksLight.range / 4) / 255; return {o, look: true, rock: (v) => C[v * 4 + 3] === PATTERN.rock, light: (v, out) => out.push(L[v * 3] * k, L[v * 3 + 1] * k, L[v * 3 + 2] * k, 0.95), room: () => 0}; }
   return null;
