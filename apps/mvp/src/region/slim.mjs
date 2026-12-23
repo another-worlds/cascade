@@ -4,6 +4,8 @@
 // megabytes for the district. Only for what nobody reads, paints again or
 // hits with a ray afterwards.
 
+/** `?keep`: a tool draws from the numbers afterwards (tools/node-shot.mjs). */
+const KEEP = new URLSearchParams(globalThis.location?.search ?? '').has('keep');
 function forget() { this.array = null; }
 
 /** A still geometry: its arrays live until they are on the card. Call it when the geometry is ready. */
@@ -11,7 +13,7 @@ export function slimGeometry(g) {
   // Asked for later, and then there is nothing to count them from.
   if (!g.boundingSphere) g.computeBoundingSphere();
   if (!g.boundingBox) g.computeBoundingBox();
-  for (const a of [...Object.values(g.attributes), g.index]) a?.onUpload(forget);
+  if (!KEEP) for (const a of [...Object.values(g.attributes), g.index]) a?.onUpload(forget);
   return g;
 }
 
