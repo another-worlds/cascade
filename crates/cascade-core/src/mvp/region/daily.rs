@@ -330,6 +330,9 @@ impl World {
             if !matches!(s["kind"].as_str(), Some("npc" | "guard")) {
                 return None;
             }
+            if !self.folk_there(place, s["id"].as_str().unwrap_or("")) {
+                return None;
+            }
             let p = local3(&s["pos"])?;
             let at = add(p, [0.0, 1.5, 0.0]);
             let q = pl.frame.to_system(at);
@@ -762,7 +765,8 @@ impl World {
         let (place, id, s, _) = self.daily_at(a, &["bell"])?;
         let npc = s["npc"].as_str().unwrap_or("").to_string();
         self.fact("bell", json!({"place": place, "spot": id, "npc": npc}));
-        let Some((who, at)) = self.spot(&place, &npc) else {
+        let there = self.folk_there(&place, &npc);
+        let Some((who, at)) = self.spot(&place, &npc).filter(|_| there) else {
             return Ok(json!({"line": ""}));
         };
         let l = &own()["bell"][&npc];
@@ -808,7 +812,8 @@ impl World {
         let mut lost = p.map_or(0, |(l, t)| {
             (l - ((now - t) / num("dice", "back_s")).floor() as i64 * 10).max(0)
         });
-        let (who, at) = self.spot(&place, &npc).ok_or("не с кем играть")?;
+        let there = self.folk_there(&place, &npc);
+        let (who, at) = (self.spot(&place, &npc).filter(|_| there)).ok_or("не с кем играть")?;
         let name = who["name"].as_str().unwrap_or("").to_string();
         let words = own()["dicer"][&npc].clone();
         let n = self.daily_n();

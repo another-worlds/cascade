@@ -113,7 +113,8 @@ export function build() {
   P.guard('guard_gate_1', -5.9, 50.4, 180, 'Пост ворот', {suit: true});
   P.guard('guard_gate_2', 5.9, 44, 150, 'Пост ворот', {suit: true});
   P.guard('guard_door', -5.4, -19.4, 180, 'Пост у входа', {suit: true});
-  P.guard('guard_yard', 20, 26, 120, 'Обход двора', {pose: 'walk', suit: true});
+  P.guard('guard_yard', 20, 26, 120, 'Обход двора', {pose: 'walk', suit: true, patrol: [[22, 28], [-10, 30]]});
+  P.npc('garrison_walker', -39, -36.8, -90, 'walk', 'техник', 'рядовой Ли Вест', {patrol: [[-39, -36.8], [14, -36.8]], figure: 'mechanic'});
   P.npc('garrison_mechanic', 32, -32.4, 0, 'work', 'техник', 'Йорг Вайс', {suit: true});
   for (const [x, z] of [[42, 42], [-44, -18], [43, -20]]) P.mast(`mast_${x}_${z}`, x, z, 12);
   return P;

@@ -1164,6 +1164,18 @@ impl World {
             let p = self.squad_ground(xz);
             self.region.squads.groups[k].men[n].pos = p;
             self.squad_drop(k, n);
+            let (what, set) = match side {
+                Side::Rust => ("налётчик", "raider"),
+                Side::Garrison => ("боец гарнизона", "soldier"),
+            };
+            let yaw = self.region.squads.groups[k].men[n].yaw;
+            self.folk_fallen(
+                &format!("squad:{id}/{n}"),
+                &format!("{name}, {what}"),
+                set,
+                p,
+                yaw,
+            );
             self.squad_event(fire::BODY, at, up_at(at), 0, side, by == "player");
             self.fact(
                 "squad_down",

@@ -568,6 +568,14 @@ impl World {
             let at = (self.places.get(&o.place)).map(|p| p.frame.to_system(o.npcs[k].post));
             if let Some(at) = at.filter(|_| self.region.on) {
                 self.arms_drop("carbine", "rust", at, 7_000 + k as u64);
+                let name = self.fight.outposts[i].npcs[k].name.clone();
+                self.folk_fallen(
+                    &format!("npc:{id}"),
+                    &format!("{name}, налётчик"),
+                    "raider",
+                    at,
+                    0.0,
+                );
             }
             self.check_cleared(i);
         } else {
