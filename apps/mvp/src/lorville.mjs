@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import {C, cached, std, glow, canvasTexture, FONT, icon, placeUniforms, hash1, wallDecal, floorDecal} from './places.mjs';
 import {buildMasses, buildRift} from './masses.mjs';
+import {airUniform, HAZE_GLSL} from './game/haze.mjs';
 import {buildKit} from './kit.mjs';
 import {makePeople} from './people.mjs';
 
@@ -99,7 +100,7 @@ function buildGateName(d, group) {
 // ---------- steam ----------
 
 function buildSteam(list, group) {
-  const K = 10;
+  const K = 14;
   const n = list.length * K;
   if (!n) return;
   const geo = new THREE.InstancedBufferGeometry();
@@ -118,42 +119,60 @@ function buildSteam(list, group) {
   geo.instanceCount = n;
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(800, 100, 0), 6000);
   const mat = new THREE.ShaderMaterial({
-    uniforms: {uTime: placeUniforms.uTime, uDusk: placeUniforms.uDusk},
+    uniforms: {uTime: placeUniforms.uTime, uDusk: placeUniforms.uDusk, uAir: airUniform},
     vertexShader: /* glsl */`
       #include <common>
       #include <logdepthbuf_pars_vertex>
       attribute vec4 aE; attribute vec2 aT;
       uniform float uTime;
-      varying vec2 vQ; varying float vA;
+      varying vec2 vQ; varying float vA; varying vec3 vP; varying vec3 vN; varying vec2 vT;
       void main() {
         float type = aT.x;
-        float rate = type < 0.5 ? 0.09 : type < 1.5 ? 0.035 : 0.25;
-        float rise = type < 0.5 ? 60.0 : type < 1.5 ? 90.0 : 5.0;
+        float rate = type < 0.5 ? 0.09 : type < 1.5 ? 0.017 : 0.25;
+        float rise = type < 0.5 ? 60.0 : type < 1.5 ? 210.0 : 5.0;
         float t = fract(uTime * rate + aT.y);
         float s = aE.w * (type < 1.5 ? (1.4 + 3.2 * t) : (1.0 + 1.6 * t));
-        vec3 c = aE.xyz + vec3(0.0, rise * t, 0.0) + vec3(14.0, 0.0, 6.0) * t * t * (type < 1.5 ? 1.0 : 0.1);
+        vec3 c = aE.xyz + vec3(0.0, rise * t, 0.0) + vec3(14.0, 0.0, 6.0) * t * t * (type < 0.5 ? 1.0 : type < 1.5 ? 9.0 : 0.1);
         c.x += sin(aT.y * 40.0 + uTime * 0.3) * aE.w * 0.4 * t;
         vec4 mv = modelViewMatrix * vec4(c, 1.0);
         float ang = aT.y * 6.2831 + uTime * 0.05;
         vec2 p = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * position.xy;
         mv.xy += p * s;
         vQ = position.xy * 2.0;
-        vA = smoothstep(0.0, 0.12, t) * (1.0 - t) * (type < 1.5 ? 0.55 : 0.4);
+        vA = smoothstep(0.0, 0.06, t) * (1.0 - t) * (type < 1.5 ? 0.75 : 0.4);
+        vT = vec2(t + aT.y * 17.0, type < 1.5 ? exp(-t * 9.0) : 0.0);
+        // The puff's own round shape in the axes of the system, for the light on it.
+        vN = (vec4(p * 2.0, 0.0, 0.0) * viewMatrix).xyz;
+        vP = (vec4(mv.xyz, 0.0) * viewMatrix).xyz;
         gl_Position = projectionMatrix * mv;
         #include <logdepthbuf_vertex>
       }`,
     fragmentShader: /* glsl */`
       #include <common>
       #include <logdepthbuf_pars_fragment>
+      ${HAZE_GLSL}
       uniform float uDusk;
-      varying vec2 vQ; varying float vA;
+      varying vec2 vQ; varying float vA; varying vec3 vP; varying vec3 vN; varying vec2 vT;
+      float h2(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 24634.63); }
+      float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
       void main() {
         #include <logdepthbuf_fragment>
         float r = dot(vQ, vQ);
-        float a = exp(-r * 2.6) * vA;
+        vec2 q = vQ * 1.7 + vT.x * vec2(3.0, 7.0);
+        float n = 0.6 * n2(q) + 0.4 * n2(q * 2.7 + 5.0);
+        float a = smoothstep(0.0, 0.5, exp(-r * 2.2) - 0.55 * (1.0 - n)) * vA;
         if (a < 0.004) discard;
-        vec3 col = mix(vec3(0.93, 0.88, 0.80), vec3(0.62, 0.55, 0.50), uDusk);
-        gl_FragColor = vec4(col, a);
+        vec3 v = normalize(vP), nrm = normalize(vN - v * sqrt(max(1.0 - r, 0.02)) + 1e-4);
+        float c = max(dot(v, uAir[1].xyz), 0.0);
+        // The sun on its side and through its edge, the sky, the fire at its foot.
+        vec3 col = vec3(0.115, 0.100, 0.088) * mix(1.0, 0.35, uDusk) * (0.75 + 0.5 * n)
+          + vec3(0.55, 0.34, 0.17) * mix(1.0, 0.1, uDusk) * (0.55 * max(dot(nrm, uAir[1].xyz) * 0.6 + 0.4, 0.0) + 0.9 * pow(c, 6.0) * (1.0 - a))
+          + vec3(1.0, 0.36, 0.09) * vT.y * 0.8;
+        vec4 hz = airHaze(vP);
+        gl_FragColor = vec4(col * hz.a + hz.rgb, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }`,
     transparent: true, depthWrite: false,
   });
@@ -231,7 +250,7 @@ function buildTraffic(d, group, animated) {
   const lg = new Merged();
   lg.box([0, -0.1, 4.45], [2.6, 0.35, 0.15], 0, 0xff3a2a);
   lg.box([0, -0.1, -4.3], [2.2, 0.3, 0.15], 0, 0xfff2d8);
-  const lights = new THREE.InstancedMesh(lg.geometry(), cached('mat:craft-lights', () => new THREE.MeshBasicMaterial({color: new THREE.Color(2.2, 2.2, 2.2), vertexColors: true})), n);
+  const lights = new THREE.InstancedMesh(lg.geometry(), cached('mat:craft-lights', () => new THREE.MeshBasicMaterial({color: new THREE.Color(7, 7, 7), vertexColors: true})), n);
   const pal = [0xd8d2c6, 0x3c4046, 0xb98a5e, 0xe8752a, 0x8d969e, 0xc9b28a];
   all.forEach((c, i) => body.setColorAt(i, new THREE.Color(pal[i % pal.length])));
   body.instanceColor.needsUpdate = true;

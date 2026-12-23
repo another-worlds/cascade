@@ -13,22 +13,22 @@ const SPACE = {exposure: 1, bloom: 0.05, vignette: 0.12, contrast: 1, shade: [1,
 
 /** Closed rooms by kit: how dusty, how the lamps glow. */
 const ROOMS = {
-  hub: {dust: 0.016, lampAir: 0.05, bloom: 0.11, shade: [0.86, 0.98, 1.10], contrast: 1.06, vignette: 0.28, exposure: 0.95},
+  hub: {dust: 0.009, lampAir: 0.030, bloom: 0.10, shade: [0.82, 0.97, 1.12], contrast: 1.12, vignette: 0.30, exposure: 1.0},
   home: {dust: 0.008, lampAir: 0.03, bloom: 0.09, shade: [0.92, 0.98, 1.06], contrast: 1.03, vignette: 0.25, exposure: 0.95},
-  mine: {dust: 0.014, lampAir: 0.045, bloom: 0.10, shade: [0.92, 0.98, 1.05], contrast: 1.04, vignette: 0.25},
-  dock: {dust: 0.006, lampAir: 0.022, bloom: 0.09, shade: [0.92, 0.98, 1.06], contrast: 1.03, vignette: 0.2},
-  belt: {dust: 0.010, lampAir: 0.035, bloom: 0.10, shade: [0.92, 0.98, 1.06], contrast: 1.04, vignette: 0.25},
-  bay: {dust: 0.008, lampAir: 0.03, bloom: 0.09, shade: [0.92, 0.98, 1.06], contrast: 1.03, vignette: 0.2},
-  post: {dust: 0.008, lampAir: 0.03, bloom: 0.09, shade: [0.94, 0.98, 1.04], contrast: 1.03, vignette: 0.2},
+  mine: {dust: 0.004, lampAir: 0.012, bloom: 0.10, shade: [0.92, 0.98, 1.05], contrast: 1.04, vignette: 0.25},
+  dock: {dust: 0.005, lampAir: 0.012, bloom: 0.09, shade: [0.92, 0.98, 1.06], contrast: 1.03, vignette: 0.2},
+  belt: {dust: 0.005, lampAir: 0.009, bloom: 0.10, shade: [0.92, 0.98, 1.06], contrast: 1.04, vignette: 0.25},
+  bay: {dust: 0.005, lampAir: 0.010, bloom: 0.09, shade: [0.92, 0.98, 1.06], contrast: 1.03, vignette: 0.2},
+  post: {dust: 0.005, lampAir: 0.010, bloom: 0.09, shade: [0.94, 0.98, 1.04], contrast: 1.03, vignette: 0.2},
   cabin: {dust: 0.002, lampAir: 0.010, bloom: 0.07, shade: [0.96, 0.99, 1.03], contrast: 1.02, vignette: 0.18},
 };
 
 export function lookOf({place, room, day, smog}) {
   const k = 0.12 + 0.88 * day;
   // The city: thick warm smog that glows toward the low sun, darker and colder overhead.
-  const S = smog > 0 ? {level: true, height: 330, density: smog / 1500, sky: [0.150 * k, 0.118 * k, 0.092 * k], sun: [0.62 * k, 0.36 * k, 0.17 * k]} : NONE;
+  const S = smog > 0 ? {level: true, height: 360, density: smog / 1500, sky: [0.150 * k, 0.118 * k, 0.092 * k], sun: [0.62 * k, 0.36 * k, 0.17 * k]} : NONE;
   const look = {...SPACE, smog: S};
-  if (smog > 0) Object.assign(look, {exposure: 1 - 0.1 * smog, bloom: 0.05 + 0.05 * smog, vignette: 0.12 + 0.1 * smog, contrast: 1 + 0.06 * smog, shade: [1 - 0.12 * smog, 1 - 0.02 * smog, 1 + 0.10 * smog], lampAir: 0.004 + 0.02 * smog, sun: smog});
+  if (smog > 0) Object.assign(look, {exposure: 1 - 0.1 * smog, bloom: 0.05 + 0.05 * smog, vignette: 0.12 + 0.1 * smog, contrast: 1 + 0.06 * smog, shade: [1 - 0.07 * smog, 1 - 0.02 * smog, 1 + 0.05 * smog], lampAir: 0.004 + 0.02 * smog, sun: smog});
   const r = room && !room.sun && ROOMS[room.kit];
   if (r) {
     const {dust, ...rest} = r, c = room.light?.c ?? [0.2, 0.18, 0.15];

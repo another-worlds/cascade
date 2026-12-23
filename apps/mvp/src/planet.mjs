@@ -321,9 +321,18 @@ void main() {
   vec3 apIn = vIn, apTr = vTr;
   // The city's ground stands in the same smog as the masses on it
   // (game/haze.mjs), or it shines like sand between them.
-  if (uOwnAir > 0.5 && city > 0.0) {
+  float inSmog = smoothstep(1500.0, 300.0, uAir[0].w);
+  float lid = smoothstep(1500.0, 4000.0, uAir[0].w) * smoothstep(13500.0, 7000.0, length(bd.xz) + 2600.0 * (aNoise(bd / 1900.0) - 0.5)) * step(0.0, bd.y);
+  vec4 lidH = vec4(0.0, 0.0, 0.0, 1.0);
+  if (uOwnAir > 0.5 && lid > 0.0) {
+    // From above the sun lies on the smog itself.
+    lidH = airHaze(vView);
+    lidH.rgb *= mix(1.0, 1.45, smoothstep(3000.0, 9000.0, uAir[0].w));
+    lidH = mix(vec4(0.0, 0.0, 0.0, 1.0), lidH, lid);
+  }
+  if (uOwnAir > 0.5 && max(city, inSmog) > 0.0) {
     vec4 h = airHaze(vView);
-    float k = city * (1.0 - smoothstep(9000.0, 20000.0, dist));
+    float k = max(city * (1.0 - smoothstep(9000.0, 20000.0, dist)) * (1.0 - lid), inSmog);
     apTr = mix(apTr, vec3(h.a), k);
     apIn = mix(apIn, h.rgb, k);
   }
@@ -369,6 +378,21 @@ void main() {
       vec3 wcol = col * (1.0 - Fv) + skyRefl * Fv + sunL * spec * 0.9;
       col = mix(col, wcol, water);
     }
+    // Strings of lamps along the ways between the blocks, each with its patch of light: the smog never lets the day down here.
+    if (city > 0.5 && dist < 6000.0) {
+      vec2 g = bd.xz, st = vec2(190.0, 26.0);
+      vec3 lampL = vec3(0.0);
+      for (int a = 0; a < 2; a++) {
+        vec2 q = a == 0 ? g : g.yx + 71.0;
+        float row = floor(q.x / st.x), h1 = fract(sin(row * 12.9898 + float(a) * 4.1) * 43758.5453);
+        float x = q.x - (row + 0.25 + 0.5 * h1) * st.x, k2 = floor(q.y / st.y), y = q.y - (k2 + 0.5) * st.y;
+        float on = step(0.22, fract(sin(dot(vec2(row, k2), vec2(41.3, 289.1))) * 24634.63)), r2 = x * x + y * y;
+        float fw = max(fwidth(q.x), fwidth(q.y)), w = max(0.5, fw * 0.7);
+        vec3 tint = fract(h1 * 7.0) < 0.25 ? vec3(0.62, 0.84, 1.0) : vec3(1.0, 0.56, 0.22);
+        lampL += tint * on * (6.0 * exp(-r2 / (w * w)) * min(1.0, 0.5 / (w * w)) + 0.10 / ((1.0 + r2 / 40.0) * (1.0 + r2 / 40.0)));
+      }
+      col += lampL * city * smoothstep(6000.0, 3000.0, dist);
+    }
     // City lights on the dark side.
     float night = smoothstep(0.02, -0.12, muS);
     if (city > 0.01 && night > 0.0) {
@@ -389,7 +413,7 @@ void main() {
     float back = 0.022 * smoothstep(-0.05, 0.2, muS) * (0.4 + 0.6 * max(dot(N, up), 0.0));
     col = alb * uSunE * (f * sh * 0.8 + ps + back) / PI;
   }
-  col = col * apTr + apIn;
+  col = (col * lidH.a + lidH.rgb) * apTr + apIn;
   if (uDebug > 2.5 && uDebug < 4.5) col = vSurf.w > 1e-5 ? vec3(1.0, 0.0, 0.0) : (dot(N, L) <= 0.0 ? vec3(0.0, 0.0, 1.0) : vec3(0.3));
   else if (uDebug > 1.5) col = vec3(0.5) * max(dot(N, L), 0.0) + 0.05;
   else if (uDebug > 0.5) col = alb * 4.0;

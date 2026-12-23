@@ -11,6 +11,7 @@
 // cannot hold: the sun in the open rooms and the glints of the lamps.
 import * as THREE from 'three';
 import {cached} from './places.mjs';
+import {CONES} from './game/lights.mjs';
 import {fileBytes} from './files.mjs';
 import hubParts from '../models/hub_parts.bin';
 import hubLight from '../models/hub_light.webp';
@@ -41,7 +42,7 @@ const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, 
 const kits = {};
 
 /** How bright the page shows a glowing material (the bake has its own strength for it). */
-const GLOW = {warm: 3.0, cold: 2.7, amber: 2.0, red: 1.8, cyan: 1.1, window: 1, furnace: 2.6};
+const GLOW = {warm: 5, cold: 4.5, amber: 3, red: 2.6, cyan: 1.6, window: 0.8, furnace: 5, pink: 4, green: 2.4, blue: 4};
 
 export async function loadKits() {
   await Promise.all(Object.entries(FILES).map(async ([name, [binUrl, webpUrl, head]]) => {
@@ -251,13 +252,18 @@ function noiseTexture() {
  * the lights that follow the eyes only the glint stays, and the sun's where
  * the float `sun` is 1.
  */
-export function bakedLight(text, sun, code) {
+export function bakedLight(text, sun, code, shine = '1.3') {
   const begin = THREE.ShaderChunk.lights_fragment_begin;
   const spot = '#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', dir = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )', rect = '#if ( NUM_RECT_AREA_LIGHTS > 0 ) && defined( RE_Direct_RectArea )';
   for (const q of [spot, dir, rect]) if (begin.split(q).length !== 2) throw new Error(`kit: three.js changed its light chunk: ${q}`);
   return text
     .replace('#include <lights_fragment_begin>', begin
       .replace(spot, `reflectedLight.directDiffuse = vec3(0.0);\n${spot}`)
+      .replace(/(#if \( NUM_SPOT_LIGHTS > 0 \) && defined\( RE_Direct \)[\s\S]*?RE_Direct\( directLight[^;]*;)/, (q) => `${q}
+		#if UNROLLED_LOOP_INDEX < ${CONES}
+		reflectedLight.directDiffuse = vec3(0.0);
+		#endif
+`)
       .replace(dir, `vec3 kDiff = reflectedLight.directDiffuse, kSpec = reflectedLight.directSpecular;\n${dir}`)
       .replace(rect, `reflectedLight.directDiffuse = mix(kDiff, reflectedLight.directDiffuse, ${sun});\nreflectedLight.directSpecular = mix(kSpec, reflectedLight.directSpecular, ${sun});\n${rect}`))
     .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
@@ -267,7 +273,7 @@ ${code}
     iblIrradiance = vec3(0.0);
     // What shines on a surface is about as bright as what lights it.
     float lum = dot(lm, vec3(0.3, 0.55, 0.15));
-    radiance *= mix(vec3(lum), lm, 0.6) * 1.3;
+    radiance *= mix(vec3(lum), lm, 0.6) * (${shine});
   }`);
 }
 
@@ -276,7 +282,7 @@ function kitMaterial(name) {
   const id = (...l) => l.map((n) => `mk == ${N.indexOf(n)}`).join(' || ');
   const uniforms = {
     uKitEye: {value: new THREE.Vector3()},
-    uKitLight: {value: light}, uKitDim: {value: 1}, uKitNoise: {value: noiseTexture()},
+    uKitLight: {value: light}, uKitDim: {value: 1}, uKitGloss: {value: 0.75}, uKitNoise: {value: noiseTexture()},
     uKitCol: {value: head.mats.map((m) => new THREE.Vector3(...m[0]))},
     uKitPar: {value: head.mats.map((m, i) => new THREE.Vector3(m[1], m[2], m[3] ? GLOW[N[i]] ?? 1 : 0))},
   };
@@ -294,20 +300,23 @@ varying vec3 vKp; varying vec2 vLuv; flat varying vec2 vLuvF; flat varying float
     vec2 lp = vLuv * vec2(textureSize(uKitLight, 0));
     float du = length(vec2(length(dFdx(lp)), length(dFdy(lp)))), dp = length(vec2(length(dFdx(vKp)), length(dFdy(vKp))));
     vec3 lm = texture2D(uKitLight, du > 90.0 * dp ? vLuvF : vLuv).rgb;
-    lm = lm * lm * ${head.range.toFixed(1)} * uKitDim;`)
+    lm = lm * lm * ${head.range.toFixed(1)} * uKitDim;`, `(${id('plate', 'stone')}) ? 0.2 : 1.1`)
       .replace('#include <common>', `#include <common>
 varying vec3 vKp; varying vec2 vLuv; flat varying vec2 vLuvF; flat varying float vKm; flat varying float vKsun;
 uniform sampler2D uKitLight; uniform sampler2D uKitNoise;
-uniform vec3 uKitEye; uniform float uKitDim;
+uniform vec3 uKitEye; uniform float uKitDim; uniform float uKitGloss;
 /** A lit room behind a pane, drawn on the pane: the ray goes on into a box and takes the colour of what it hits. */
 vec3 kitRoom(vec3 p, vec3 d, vec3 n) {
   vec3 U = abs(n.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
   vec2 q = vec2(dot(p, U), p.y) / vec2(2.3, 2.7), cell = floor(q), f = fract(q);
   vec3 r = vec3(dot(d, U) / 2.3, d.y / 2.7, max(-dot(d, n), 0.02) / 2.6);
-  vec3 t = vec3(((r.x > 0.0 ? 1.0 : 0.0) - f.x) / (abs(r.x) < 1e-4 ? 1e-4 : r.x), ((r.y > 0.0 ? 1.0 : 0.0) - f.y) / (abs(r.y) < 1e-4 ? 1e-4 : r.y), 1.0 / r.z);
+  // Straight along an axis the ray keeps its sign, or the pane gets a white line there.
+  r.xy = mix(r.xy, vec2(r.x > 0.0 ? 1e-4 : -1e-4, r.y > 0.0 ? 1e-4 : -1e-4), vec2(lessThan(abs(r.xy), vec2(1e-4))));
+  vec3 t = vec3(((r.x > 0.0 ? 1.0 : 0.0) - f.x) / r.x, ((r.y > 0.0 ? 1.0 : 0.0) - f.y) / r.y, 1.0 / r.z);
   float k = min(t.x, min(t.y, t.z));
   vec3 h = vec3(f, 0.0) + r * k;
   vec4 id = texture2D(uKitNoise, (cell + 0.5) / 256.0 * 7.0);
+  if (abs(f.x - 0.5) > 0.488) return vec3(0.03);
   vec3 tint = mix(vec3(1.0, 0.70, 0.40), vec3(0.72, 0.86, 1.0), step(0.62, id.w)) * (id.z > 0.35 ? 1.0 : 0.16);
   float shade;
   if (k == t.z) {
@@ -368,7 +377,10 @@ uniform vec3 uKitCol[${N.length}]; uniform vec3 uKitPar[${N.length}];`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uKitPar[mk].y;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   if (${id('window')}) { vec3 q = normalize(cross(dFdx(vKp), dFdy(vKp))); if (dot(q, uKitEye - vKp) < 0.0) q = -q; totalEmissiveRadiance += kitRoom(vKp, normalize(vKp - uKitEye), q); }
-  else totalEmissiveRadiance += uKitCol[mk] * uKitPar[mk].z * uKitDim;`);
+  else totalEmissiveRadiance += uKitCol[mk] * uKitPar[mk].z * uKitDim;`)
+      // A polished floor leaves its shine out of the alpha: the mirror pass finds it there (game/air.mjs).
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+  if (${id('plate', 'stone')}) gl_FragColor.a = 1.0 - uKitGloss * smoothstep(0.9, 0.99, normalize(cross(dFdx(vKp), dFdy(vKp))).y * (gl_FrontFacing ? 1.0 : 1.0));`);
 
   };
   m.userData.eye = uniforms.uKitEye.value;
@@ -420,10 +432,11 @@ export function buildKit(name, group, {at = [0, 0, 0], env = null} = {}) {
   const still = rooms.map((r, i) => ({...r, i})).filter((r) => !moves.has(r.mesh)).map((r) => ({...r, vol: (r.box.max.x - r.box.min.x) * (r.box.max.y - r.box.min.y) * (r.box.max.z - r.box.min.z)})).sort((a, b) => a.vol - b.vol);
   const v3 = new THREE.Vector3(), abs = (v) => [v.x + at[0], v.y + at[1], v.z + at[2]];
   const roomAt = (v) => still.find((r) => r.box.containsPoint(v)) ?? null;
-  for (const l of lights) {
-    const r = roomAt(l.position);
-    if (r) l.userData.air = {room: `${name}:${r.i}`, min: abs(r.box.min), max: abs(r.box.max), cone: 0.75};
-  }
+  lights.forEach((l, i) => {
+    // A lamp of the list may have a direction: [.., x, y, z, cosine at the edge, cosine where it is full].
+    const r = roomAt(l.position), q = head.lights[i], dir = q.length > 6 ? q.slice(6, 9) : null;
+    if (r) l.userData.air = {room: `${name}:${r.i}`, min: abs(r.box.min), max: abs(r.box.max), dir, cone: dir ? 1 : 0.6, from: dir ? q[9] : -0.1, to: dir ? q[10] : 0.95};
+  });
   const closed = new THREE.Box3();
   for (const r of still) if (!r.sun) closed.union(r.box);
   const shut = closed.isEmpty() ? null : [abs(closed.min), abs(closed.max)];

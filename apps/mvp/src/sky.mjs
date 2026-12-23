@@ -363,8 +363,8 @@ uniform mat4 uCamRot;
 varying vec3 vDir;
 void main() {
   vec2 c = position.xy;
-  vec4 v = uInvProj * vec4(c, -1.0, 1.0);
-  vDir = (uCamRot * vec4(v.xyz / v.w, 0.0)).xyz;
+  // No depth in it: with reversed depth the near plane is not at -1, and the sky would turn upside down.
+  vDir = (uCamRot * vec4(c.x * uInvProj[0][0], c.y * uInvProj[1][1], -1.0, 0.0)).xyz;
   gl_Position = vec4(c, FAR_Z, 1.0);
 }
 `;
@@ -455,7 +455,9 @@ export function createAtmosphere(radius, top = 100_000, sunDir = SUN_DIR, opts =
       void main() {
         vec4 s = texture(uSky, vUv);
         // The city's smog lies in front of the sky.
-        vec4 h = airHaze(normalize(vDir) * 1e7);
+        vec4 h = mix(airHaze(normalize(vDir) * 1e7), vec4(0.0, 0.0, 0.0, 1.0), smoothstep(3.0, 5.0, uAir[0].w / uAir[1].w));
+        // Under it the high haze is darker: the light comes from the sun's side, not from everywhere.
+        s.rgb *= mix(1.0, 0.52, clamp(uAir[2].w * 1500.0, 0.0, 1.0) * smoothstep(5.0, 3.0, uAir[0].w / uAir[1].w));
         gl_FragColor = vec4(s.rgb * h.a + h.rgb, s.a * h.a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

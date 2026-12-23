@@ -12,6 +12,7 @@ import {SHADOW_GLSL, shadowUniforms} from './shadows.mjs';
 import {noiseTexture3D} from '../sky.mjs';
 import {HAZE_GLSL, NEAR, airUniform} from './haze.mjs';
 
+const DOWN = [0, -1, 0];
 const LAMPS = 24, BEAMS = 8, JETS = 8;
 const VS = /* glsl */`varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
@@ -42,7 +43,7 @@ uniform vec3 uEye;         // the eyes in the place, m
 uniform float uTime;
 uniform vec4 uRoom;        // the room's own dust: its light, scattering per metre (0: open air)
 uniform vec3 uBoxA, uBoxB; // the closed rooms round the eyes, from the eyes
-uniform vec4 uLp[${LAMPS}], uLc[${LAMPS}], uLa[${LAMPS}], uLb[${LAMPS}];
+uniform vec4 uLp[${LAMPS}], uLc[${LAMPS}], uLa[${LAMPS}], uLb[${LAMPS}], uLd[${LAMPS}];
 uniform vec4 uBa[${BEAMS}], uBb[${BEAMS}], uBs[${BEAMS}], uBc[${BEAMS}];
 uniform vec4 uJa[${JETS}], uJb[${JETS}], uJc[${JETS}], uJd[${JETS}];
 uniform float uLampAir;    // scattering of the lamps' light, per metre
@@ -104,8 +105,8 @@ void main() {
       float t = tb + h * tan(mix(A, B, (float(k) + j) * 0.5));
       vec3 r = d * t - P.xyz;
       float r2 = dot(r, r), w = max(1.0 - r2 * r2 / (P.w * P.w * P.w * P.w), 0.0);
-      float down = -r.y / sqrt(r2 + 1e-4);
-      sum += w * w * mix(1.0, smoothstep(uLa[i].w, uLb[i].w, down) * 1.6, C.w) * smoke(uEye + d * t) * exp(-uLampAir * t);
+      float along = dot(r, uLd[i].xyz) / sqrt(r2 + 1e-4);
+      sum += w * w * mix(1.0, smoothstep(uLa[i].w, uLb[i].w, along), C.w) * smoke(uEye + d * t) * exp(-uLampAir * t);
     }
     L += C.rgb * uLampAir * 0.08 * sum * 0.5 * (B - A) / h;
   }
@@ -148,7 +149,7 @@ void main() {
         vec3 cn = (uShMNear * vec4(p, 1.0)).xyz, cf = (uShMFar * vec4(p, 1.0)).xyz;
         float lit = 1.0;
         if (max(abs(cn.x - 0.5), abs(cn.y - 0.5)) < 0.48) lit = textureLod(uShNear, cn, 0.0);
-        else if (max(abs(cf.x - 0.5), abs(cf.y - 0.5)) < 0.49) lit = textureLod(uShFar, cf, 0.0);
+        else { float e = max(abs(cf.x - 0.5), abs(cf.y - 0.5)); if (e < 0.49) lit = mix(textureLod(uShFar, cf, 0.0), 1.0, smoothstep(0.20, 0.49, e)); }
         vec3 pp = uEye + d * m;
         float k = uAir[2].w * exp(-(max(uAir[0].w, -380.0) + up * m) / H) * dt;
         k *= 0.35 + 1.3 * n3(pp * 0.00045 + uTime * vec3(0.0002, 0.0, 0.0001)) ;
@@ -272,11 +273,71 @@ void main() {
   gl_FragColor = vec4(mix(textureLod(uSame, vUv, 0.0).rgb, c, uWide), 1.0);
 }
 `;
+/**
+ * What a polished floor shows: the picture itself, found by a walk along the
+ * reflected ray through the depth. A floor says how much it shines by what it
+ * leaves out of its alpha (kit.mjs). Far from the floor the picture is taken
+ * from the smaller, softer copies: the floor is polished, it is not a mirror.
+ */
+const MIRROR_FS = /* glsl */`
+precision highp float;
+${DEPTH_GLSL}
+uniform sampler2D uScene, uD0, uD1, uD2, uD3;
+uniform vec2 uTan;
+uniform mat3 uCam, uToP;
+uniform vec4 uRoom;
+varying vec2 vUv;
+void main() {
+  ivec2 px = ivec2(gl_FragCoord.xy), fp = px * 2 + ivec2(px.x & 1, px.y & 1);
+  float gloss = 1.0 - texelFetch(uScene, fp, 0).a, z = viewZ(fp);
+  gl_FragColor = vec4(0.0);
+  if (gloss < 0.04 || z > 300.0) return;
+  vec3 v = vec3((vUv * 2.0 - 1.0) * uTan, -1.0), p = v * z;
+  // The floor looks up along the place's y; in view axes that is:
+  vec3 n = normalize(vec3(uToP[0].y, uToP[1].y, uToP[2].y) * uCam);
+  vec3 d = normalize(v), r = reflect(d, n);
+  float cosv = max(dot(-d, n), 0.0), F = 0.05 + 0.95 * pow(1.0 - cosv, 5.0);
+  float j = (float(((px.x & 3) * 7 + (px.y & 3) * 5 + ((px.x & 3) ^ (px.y & 3)) * 3) & 15) + 0.5) / 16.0;
+  float t = 0.06 + z * 0.004, step = 0.10 + z * 0.012, hit = -1.0;
+  t += step * j;
+  vec2 uv = vec2(0.0);
+  for (int i = 0; i < 30; i++) {
+    vec3 q = p + r * t;
+    if (q.z > -0.06) break;
+    uv = q.xy / (-q.z * uTan);
+    if (abs(uv.x) > 1.0 || abs(uv.y) > 1.0) break;
+    float s = viewZ(ivec2((uv * 0.5 + 0.5) * vec2(textureSize(uDepth, 0)))), over = -q.z - s;
+    if (over > 0.0 && over < step * 1.6 + 0.25) {
+      // Back by halves to the place it went under.
+      float a = t - step, b = t;
+      for (int k = 0; k < 4; k++) {
+        float m = (a + b) * 0.5; q = p + r * m; uv = q.xy / (-q.z * uTan);
+        if (-q.z - viewZ(ivec2((uv * 0.5 + 0.5) * vec2(textureSize(uDepth, 0)))) > 0.0) b = m; else a = m;
+      }
+      hit = b; break;
+    }
+    step *= 1.17; t += step;
+  }
+  // A ray that met nothing: under the sky it takes the sky where it left the picture, in a room the room's light.
+  vec3 c = uRoom.w > 0.0 ? uRoom.rgb * 0.35 : textureLod(uD3, clamp(uv, -0.96, 0.96) * 0.5 + 0.5, 0.0).rgb * 0.8;
+  float sure = 0.0;
+  if (hit > 0.0) {
+    vec2 u = uv * 0.5 + 0.5, e = smoothstep(vec2(1.0), vec2(0.82), abs(uv));
+    sure = e.x * e.y;
+    // The lobe opens with the way travelled: which copy is soft enough.
+    float l = log2(1.0 + hit * 46.0 / (z + hit) * (1.35 - gloss));
+    vec3 c0 = textureLod(uD0, u, 0.0).rgb, c1 = textureLod(uD1, u, 0.0).rgb, c2 = textureLod(uD2, u, 0.0).rgb, c3 = textureLod(uD3, u, 0.0).rgb;
+    vec3 s = l < 1.0 ? mix(c0, c1, l) : l < 2.0 ? mix(c1, c2, l - 1.0) : mix(c2, c3, min(l - 2.0, 1.0));
+    c = mix(c, s, sure);
+  }
+  gl_FragColor = vec4(c * F * gloss, 1.0);
+}
+`;
 const LAST_FS = /* glsl */`
 precision highp float;
 ${DEPTH_GLSL}
 ${MIX_GLSL}
-uniform sampler2D uBloom;
+uniform sampler2D uBloom, uMirror;
 uniform vec4 uLook;        // exposure, bloom, vignette, contrast
 uniform vec3 uShade;       // the tint of the darks
 varying vec2 vUv;
@@ -287,6 +348,7 @@ vec3 aces(vec3 c) {
 }
 void main() {
   vec3 c = withAir(ivec2(gl_FragCoord.xy));
+  c += textureLod(uMirror, vUv, 0.0).rgb;
   vec3 b = textureLod(uBloom, vUv, 0.0).rgb;
   c = mix(c, b, uLook.y);
   vec2 q = vUv * 2.0 - 1.0;
@@ -313,7 +375,7 @@ export function createAir({renderer, camera, lamps}) {
   // three.js writes a material's «tone mapped or not» into its shader only for
   // the screen and for a headset's target: this one counts as the second.
   scene.isXRRenderTarget = true;
-  const airA = half(4, 4), airB = half(4, 4);
+  const airA = half(4, 4), airB = half(4, 4), mirA = half(4, 4), mirB = half(4, 4);
   const down = [0, 1, 2, 3, 4, 5].map(() => half(4, 4)), up = [0, 1, 2, 3, 4].map(() => half(4, 4));
 
   const passScene = new THREE.Scene(), passCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -329,17 +391,20 @@ export function createAir({renderer, camera, lamps}) {
     ...depth, ...shadowUniforms, uAir: airUniform, uNoise: {value: noiseTexture3D()},
     uTan: {value: new THREE.Vector2()}, uCam: {value: new THREE.Matrix3()}, uToP: {value: new THREE.Matrix3()}, uEye: {value: new THREE.Vector3()}, uTime: {value: 0},
     uRoom: {value: new THREE.Vector4()}, uBoxA: {value: new THREE.Vector3()}, uBoxB: {value: new THREE.Vector3()},
-    uLp: vecs(LAMPS), uLc: vecs(LAMPS), uLa: vecs(LAMPS), uLb: vecs(LAMPS), uBa: vecs(BEAMS), uBb: vecs(BEAMS), uBs: vecs(BEAMS), uBc: vecs(BEAMS),
+    uLp: vecs(LAMPS), uLc: vecs(LAMPS), uLa: vecs(LAMPS), uLb: vecs(LAMPS), uLd: vecs(LAMPS), uBa: vecs(BEAMS), uBb: vecs(BEAMS), uBs: vecs(BEAMS), uBc: vecs(BEAMS),
     uJa: vecs(JETS), uJb: vecs(JETS), uJc: vecs(JETS), uJd: vecs(JETS), uLampAir: {value: 0.03}, uSunOn: {value: 0},
   };
   const M = {
     air: pass(AIR_FS, U),
-    blurX: pass(BLUR_FS, {...depth, uSrc: {value: airA.texture}, uDir: {value: [1, 0]}}),
-    blurY: pass(BLUR_FS, {...depth, uSrc: {value: airB.texture}, uDir: {value: [0, 1]}}),
+    blurX: pass(BLUR_FS, {...depth, uSrc: {value: airA.texture}, uDir: {value: new Int32Array([1, 0])}}),
+    blurY: pass(BLUR_FS, {...depth, uSrc: {value: airB.texture}, uDir: {value: new Int32Array([0, 1])}}),
+    mirror: pass(MIRROR_FS, {...depth, uScene: {value: scene.texture}, uD0: {value: down[0].texture}, uD1: {value: down[1].texture}, uD2: {value: down[2].texture}, uD3: {value: down[3].texture}, uTan: U.uTan, uCam: U.uCam, uToP: U.uToP, uRoom: U.uRoom}),
+    mirX: pass(BLUR_FS, {...depth, uSrc: {value: mirA.texture}, uDir: {value: new Int32Array([1, 0])}}),
+    mirY: pass(BLUR_FS, {...depth, uSrc: {value: mirB.texture}, uDir: {value: new Int32Array([0, 1])}}),
     down0: pass(DOWN0_FS, {uScene: {value: scene.texture}, uAirTex: {value: airA.texture}}),
     down: pass(DOWN_FS, {uSrc: {value: null}}),
     up: pass(UP_FS, {uSrc: {value: null}, uSame: {value: null}, uWide: {value: 0.6}}),
-    last: pass(LAST_FS, {...depth, uScene: {value: scene.texture}, uAirTex: {value: airA.texture}, uBloom: {value: up[0].texture}, uLook: {value: new THREE.Vector4(1, 0.08, 0.2, 1)}, uShade: {value: new THREE.Vector3(1, 1, 1)}}),
+    last: pass(LAST_FS, {...depth, uScene: {value: scene.texture}, uAirTex: {value: airA.texture}, uBloom: {value: up[0].texture}, uMirror: {value: mirA.texture}, uLook: {value: new THREE.Vector4(1, 0.08, 0.2, 1)}, uShade: {value: new THREE.Vector3(1, 1, 1)}}),
   };
   function draw(m, target) {
     mesh.material = m;
@@ -354,6 +419,7 @@ export function createAir({renderer, camera, lamps}) {
     if (scene.width === w && scene.height === h) return;
     scene.setSize(w, h);
     airA.setSize(w >> 1, h >> 1); airB.setSize(w >> 1, h >> 1);
+    mirA.setSize(w >> 1, h >> 1); mirB.setSize(w >> 1, h >> 1);
     down.forEach((t, i) => t.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))));
     up.forEach((t, i) => t.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))));
   }
@@ -403,7 +469,8 @@ export function createAir({renderer, camera, lamps}) {
       U.uLp.value[i].set(p.x, p.y, p.z, reach);
       const c = n.s.color, w = n.s.intensity * fade, a = n.a;
       U.uLc.value[i].set(c.r * w, c.g * w, c.b * w, a?.cone ?? 0);
-      const A = U.uLa.value[i], B = U.uLb.value[i];
+      const A = U.uLa.value[i], B = U.uLb.value[i], ax = a?.dir ?? DOWN;
+      U.uLd.value[i].set(ax[0], ax[1], ax[2], 0);
       if (a) { A.set(a.min[0] - e[0], a.min[1] - e[1], a.min[2] - e[2], a.from ?? -0.1); B.set(a.max[0] - e[0], a.max[1] - e[1], a.max[2] - e[2], a.to ?? 0.95); }
       else { A.set(p.x - reach, p.y - reach, p.z - reach, -0.1); B.set(p.x + reach, p.y + reach, p.z + reach, 0.95); }
     }
@@ -447,6 +514,9 @@ export function createAir({renderer, camera, lamps}) {
     draw(M.blurY, airA);
     draw(M.down0, down[0]);
     for (let i = 1; i < down.length; i++) { M.down.uniforms.uSrc.value = down[i - 1].texture; draw(M.down, down[i]); }
+    draw(M.mirror, mirA);
+    draw(M.mirX, mirB);
+    draw(M.mirY, mirA);
     for (let i = up.length - 1; i >= 0; i--) {
       M.up.uniforms.uSrc.value = (i === up.length - 1 ? down[i + 1] : up[i + 1]).texture;
       M.up.uniforms.uSame.value = down[i].texture;
@@ -457,8 +527,6 @@ export function createAir({renderer, camera, lamps}) {
     L.uShade.value.set(...now.shade);
     draw(M.last, null);
   }
-  M.blurX.uniforms.uDir.value = new Int32Array([1, 0]);
-  M.blurY.uniforms.uDir.value = new Int32Array([0, 1]);
 
   return {target: scene, render, finish, gather, resize, now, uniforms: U, materials: M,
     get reversed() { return reversed; }, samples};

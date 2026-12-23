@@ -26,12 +26,19 @@ vec4 airHaze(vec3 p) {
   if (uAir[2].w <= 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
   float d = max(length(p), 1e-3);
   vec3 v = p / d;
+  float H = uAir[1].w, s = dot(v, uAir[0].xyz) / H, e = max(uAir[0].w, -380.0), near = uAir[4].x, thick = 1.0;
+  // Eyes high over the smog: the way through the clear air above it does not count.
+  if (e > 5.0 * H) {
+    if (s >= 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
+    float skip = (e - 5.0 * H) / (-s * H);
+    thick = 1.0 + 2.6 * smoothstep(5.0 * H, 15.0 * H, e);
+    d -= skip; e = 5.0 * H; near = 0.0;
+  }
   d = clamp(d - uAir[3].w, 0.0, 9000.0);
-  float H = uAir[1].w, s = dot(v, uAir[0].xyz) / H;
-  float k = uAir[2].w * exp(-max(uAir[0].w, -380.0) / H), low = -(max(uAir[0].w, -380.0) + 385.0) / H;
-  float x = max(s * d, low), n = max(s * min(d, uAir[4].x), low);
+  float k = uAir[2].w * thick * exp(-e / H), low = -(e + 385.0) / H;
+  float x = max(s * d, low), n = max(s * min(d, near), low);
   float od = k * (abs(s * d) < 1e-3 ? d : (1.0 - exp(-x)) / s);
-  float on = k * (abs(s * d) < 1e-3 ? min(d, uAir[4].x) : (1.0 - exp(-n)) / s);
+  float on = k * (abs(s * d) < 1e-3 ? min(d, near) : (1.0 - exp(-n)) / s);
   float T = exp(-od), c = max(dot(v, uAir[1].xyz), 0.0);
   float glow = 0.55 + 0.75 * c * c * c + 2.2 * pow(c, 24.0);
   return vec4(uAir[2].rgb * (1.0 - T) + uAir[3].rgb * glow * max(exp(-on) - T, 0.0), T);
