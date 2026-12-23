@@ -377,6 +377,15 @@ impl World {
         id
     }
 
+    /// A crate that was taken off somebody's truck on the road: noted at once,
+    /// the beam does not count it a second time.
+    pub(crate) fn trade_crate_off(&mut self, good: &str, owner: &str, loc: Loc) -> String {
+        let g = self.region.net.goods.iter().position(|x| x == good);
+        let id = self.trade_crate(g.unwrap_or(0), owner, None, loc);
+        self.region.net.trade.noted.insert(id.clone());
+        id
+    }
+
     /// The crates of a lost truck, round its wreck; a job to bring them back.
     pub(super) fn net_spill(&mut self, car: usize, load: &[usize], to: usize) {
         if load.is_empty() {

@@ -569,17 +569,31 @@ impl World {
         }
     }
 
+    /// The ground two metres before the door of the car the player sits in,
+    /// the prison's frame.
+    fn prison_car_door(&self) -> Option<V3> {
+        let (i, seat) = self.region.fleet.player?;
+        let e = self.fleet_def(i)?.seats.get(seat)?.exit;
+        let k = 1.0 + 2.0 / e[0].hypot(e[2]).max(0.5);
+        let p = self.region.fleet.cars[i].to_system([e[0] * k, e[1], e[2] * k]);
+        let p = self.places.get("prison")?.frame.to_local(p);
+        Some([p[0], 0.0, p[2]])
+    }
+
     /// He sets the pace by the one he leads: waits, comes back, runs along.
+    /// Who still sits in the car is met before the door he gets out by.
     fn guard_lead(&self, g: &mut Guard, dt: f64, feet: V3) {
-        let gap = flat(g.pos, feet) + (g.pos[1] - feet[1]).abs();
+        let door = self.prison_car_door();
+        let (to, far, near) = door.map_or((feet, 15.0, 3.2), |d| (d, 1.0, 0.4));
+        let gap = flat(g.pos, to) + (g.pos[1] - to[1]).abs();
         g.way_t -= dt;
-        if gap > 15.0 && g.way_t <= 0.0 {
+        if gap > far && g.way_t <= 0.0 {
             g.way_t = 1.0;
-            g.way = self.guard_way(g.pos, feet);
+            g.way = self.guard_way(g.pos, to);
             g.fetch = true;
         }
         if g.fetch {
-            if gap > 3.2 && g.follow(4.8, dt) {
+            if gap > near && g.follow(4.8, dt) {
                 return;
             }
             g.fetch = false;

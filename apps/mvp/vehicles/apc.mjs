@@ -4,6 +4,7 @@
 // data/mvp-region.json, vehicles.apc.
 import {onPlane, dot} from './solid.mjs';
 import {SIGNS, wheel, suspension, seat, yoke, pedals, lever, lampBar, rail, bolts, handle, statusLamp, towHook, numberPlate, bent, torn, seam, screws, tread, rounded, rrect, add, sub, mul, mad, cross, norm} from './parts.mjs';
+import {crew} from './crew.mjs';
 import {both, chain, clipY, offsetPoly, doorstop, sidestop, strips, screenBox, card} from './shapes.mjs';
 
 export const EYE = [-0.5, 1.74, -0.95];
@@ -306,6 +307,7 @@ function inside(s) {
   for (const g of [-1, 1]) seat(s, [g * 0.5, 1.07, -0.66], {w: 0.5, d: 0.46, h: 0.62, base: 0.26, tilt: 14});
   yoke(s, [-0.5, 1.303, -1.29], {tilt: 30, w: 0.36, column: 0.26, badge: 'lynx'});
   pedals(s, [-0.5, 1.15, -1.65]);
+  crew(s, [-0.5, 1.07, -0.66], {eye: EYE, floor: 0.26, pedals: [-0.5, 1.15, -1.65], badge: 'lynx'});
 }
 
 /** The turret: a ring, a half open basket with armoured glass, the gun, the sight and the grips. */

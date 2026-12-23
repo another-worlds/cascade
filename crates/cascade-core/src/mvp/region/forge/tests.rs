@@ -887,6 +887,15 @@ fn a_customers_carbine_is_mended_by_its_gauges_and_paid() {
         let r = act(&mut w, term, job("forge_job_take"));
         assert_eq!(r["ok"], true, "{r}");
         let eye = stand(&mut w, BENCH);
+        let gun = w
+            .region
+            .forge
+            .order
+            .as_ref()
+            .unwrap()
+            .thing
+            .clone()
+            .unwrap();
         let g = w.forge_json()["bench"]["gauge"].clone();
         assert_eq!(g["ok"], false, "{g}");
         let m = w.region.forge.data.machines["carbine"].clone();
@@ -937,7 +946,9 @@ fn a_customers_carbine_is_mended_by_its_gauges_and_paid() {
         let r = act(&mut w, term, job("forge_job_hand"));
         assert_eq!(r["paid"], 160, "{r}");
         assert!(w.region.forge.order.is_none());
-        let left = |t: &Thing| t.kind == "part" || t.name.contains("охраны");
+        assert!(w.thing(&gun).is_none(), "the customer has it back");
+        let marked = |m: &Value| m["job"] == "fix_carbine";
+        let left = |t: &Thing| t.module.as_ref().is_some_and(marked);
         assert!(
             !w.region.person.things.iter().any(left),
             "nothing stays behind"

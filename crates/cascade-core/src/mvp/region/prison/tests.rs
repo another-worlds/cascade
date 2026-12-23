@@ -66,6 +66,41 @@ fn keys(w: &World) -> Vec<String> {
 }
 
 #[test]
+fn a_guard_meets_behind_the_rear_door_who_comes_by_car() {
+    let mut w = World::new(1);
+    let xz = |w: &World, l: V3| w.region.geo.xz(sys(w, "prison", l));
+    let (at, nose) = (xz(&w, [11.4, 0.0, 33.5]), xz(&w, [11.4, 0.0, 43.5]));
+    let yaw = (at[0] - nose[0]).atan2(at[1] - nose[1]);
+    let i = w.fleet_spawn("apc", "patrol", "garrison", at[0], at[1], yaw);
+    w.region.fleet.cars[i].seats[2] = "player".into();
+    w.region.fleet.player = Some((i, 2));
+    stand(&mut w, "prison", [11.4, 0.6, 32.0]);
+    w.prison_begin(480);
+    run(&mut w, 8.0);
+    let car = |w: &World| {
+        let s = &w.region.prison;
+        let g = &s.guards[s.guide.unwrap()];
+        w.region.fleet.cars[i].to_local(sys(w, "prison", g.pos))
+    };
+    let g = car(&w);
+    assert!(g[0].abs() < 0.8 && (g[2] - 5.6).abs() < 0.8, "{g:?}");
+    // The one who is out has him before the eyes for a moment, then follows.
+    w.fleet_player_out();
+    let (o, e) = (&w.region.fleet.cars[i], [0.0, 0.0, 3.6]);
+    let feet = w
+        .places
+        .get("prison")
+        .unwrap()
+        .frame
+        .to_local(o.to_system(e));
+    stand(&mut w, "prison", [feet[0], 0.0, feet[2]]);
+    run(&mut w, 1.5);
+    assert!(math::dist(car(&w), g) < 0.1, "he still waits");
+    run(&mut w, 4.0);
+    assert!(math::dist(car(&w), g) > 1.5, "he leads the way");
+}
+
+#[test]
 fn a_guard_leads_from_the_gate_to_the_cell() {
     let mut w = World::new(1);
     stand(&mut w, "prison", [4.6, 0.0, 26.0]);
@@ -362,6 +397,25 @@ fn the_intake_keeps_the_things_until_the_time_is_out() {
     stand(&mut w, "prison", [-2.4, -8.0, -37.0]);
     let r = act(&mut w, "prison_things", json!({}));
     assert!(r["things"].as_u64().unwrap_or(0) >= 3, "{r}");
+}
+
+/// Who walks off on the way to the cell is a runaway at once, with a chase;
+/// the story does not count it for the way out.
+#[test]
+fn who_leaves_the_guide_is_chased() {
+    let mut w = World::new(1);
+    stand(&mut w, "prison", [4.6, 0.0, 26.0]);
+    let _ = w.story_begin("prison");
+    w.prison_begin(480);
+    run(&mut w, 1.0);
+    assert_eq!(w.region.prison.phase, Phase::Intake);
+    stand(&mut w, "prison", [2.3, 0.0, 62.0]);
+    run(&mut w, 0.2);
+    assert_eq!(w.region.prison.phase, Phase::Escaped);
+    assert!(!keys(&w).contains(&"law_out".to_string()));
+    run(&mut w, 6.0);
+    let cars = w.chase_json()["cars"].as_array().map_or(0, Vec::len);
+    assert!(cars > 0, "{}", w.chase_json());
 }
 
 /// A new sentence begins where the body is put, not where the last start of

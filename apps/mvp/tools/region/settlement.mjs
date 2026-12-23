@@ -49,5 +49,15 @@ export function build() {
   for (const [x, z] of [[-131, 615], [-104, 584], [-90, 618]]) P.mast(`yard_mast_${x}`, x, z, 5.6, 1);
   P.deco('waysign', {pos: [-22, 0, 752], yaw: 146, lines: ['ГРУЗОВОЙ ДВОР', 'Доки 1–2, вода']});
   P.solid('waysign', [-22.6, 0, 751.7], [-21.4, 2.6, 752.3], {id: 'yard_waysign', style: 'waysign', hidden: true});
+  // Signs for those who come out of the town on foot: at the lock's mouth, and where each way turns round the end of the field's wall.
+  for (const [id, x, z, yaw, lines] of [
+    ['lock', -7.2, 450.8, -34, ['→ Грузовой двор', '→ Наряды и биржа', '← Гараж «Колесо»']],
+    ['yard', -73, 571, -43, ['→ ГРУЗОВОЙ ДВОР', '→ Наряды и биржа']],
+    ['garage', 96, 572, 46, ['← ГАРАЖ «КОЛЕСО»', '← Аренда машин']],
+  ]) {
+    P.deco('waysign', {pos: [x, 0, z], yaw, lines});
+    const a = yaw * Math.PI / 180;
+    for (const [i, u] of [-1.35, -0.45, 0.45, 1.35].entries()) { const cx = x - Math.cos(a) * u, cz = z + Math.sin(a) * u; P.solid('waysign', [cx - 0.42, 0, cz - 0.42], [cx + 0.42, 2.6, cz + 0.42], {id: `walk_sign_${id}_${i + 1}`, style: 'waysign', hidden: true}); }
+  }
   return P;
 }

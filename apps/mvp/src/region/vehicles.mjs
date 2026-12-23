@@ -201,7 +201,7 @@ export function createVehicles(R) {
     return true;
   }
 
-  /** Get out; `look` = a system point the eyes end on (else along the machine). */
+  /** Get out; `look` = a system point the eyes end on, or a function that gives it (else along the machine). */
   function leave(look = null) {
     if (!me || g.anim) return false;
     const c = cars[me.i], seat = me.seat;
@@ -218,8 +218,11 @@ export function createVehicles(R) {
     const end = () => frame.toLocal(mad(feet, up, BODY.eye));
     const path = through(c, seat, from, end(), true);
     // Out of the door one looks along the machine, half away from it.
-    const e = c.def.seats[seat].exit, v = look && frame.dirToLocal(norm(sub(look, frame.toSys(end()))));
-    const toQ = v ? qYawPitch(Math.atan2(-v[0], -v[2]), clamp(Math.asin(v[1]), -0.5, 0.3)) : qYawPitch(Math.abs(e[0]) > 0.5 ? -Math.sign(e[0]) * 0.75 : Math.PI, -0.08);
+    const e = c.def.seats[seat].exit;
+    const ahead = () => {
+      const p = typeof look === 'function' ? look() : look, v = p && frame.dirToLocal(norm(sub(p, frame.toSys(end()))));
+      return v ? qYawPitch(Math.atan2(-v[0], -v[2]), clamp(Math.asin(v[1]), -0.5, 0.3)) : qYawPitch(Math.abs(e[0]) > 0.5 ? -Math.sign(e[0]) * 0.75 : Math.PI, -0.08);
+    };
     let t = 0, shut = false;
     const dur = c.kind === 'truck' ? 1.25 : 0.95;
     const a = {
@@ -230,7 +233,7 @@ export function createVehicles(R) {
         const p = path(s);
         // The vehicle may still roll: the last stretch ends at the feet's own point.
         a.eye = add(p, sub(end(), path(1)).map((x) => x * s));
-        a.q = slerp(fromQ, toQ, s);
+        a.q = slerp(fromQ, ahead(), s);
         if (!shut && k >= 1) {
           shut = true;
           const d = frame.dirToSys(qrot(a.q, [0, 0, -1]));
@@ -425,6 +428,8 @@ export function createVehicles(R) {
 
   // His own hands on the yoke or on the gun (cars/arms.mjs).
   const seatHands = createSeatHands(() => R.hands?.rig, () => R.devices?.wrist?.open);
+  // Whose wheel is taken by one of the core's people, whom squads/people.mjs draws.
+  const manned = new Set();
 
   // The goods that a truck of the network carries are no things of the player's: all of them in a few draws (net/crates.mjs).
   const crates = containers(data.goods, 72, 'truck-loads');
@@ -465,6 +470,8 @@ export function createVehicles(R) {
   }
 
   function draw(eye, camQ, dt) {
+    manned.clear();
+    for (const p of R.squads?.people?.list ?? []) if (p.car >= 0 && p.seat === 0) manned.add(p.car);
     for (const c of cars) {
       if (!c) continue;
       const rel = sub(c.pos, eye);
@@ -484,6 +491,8 @@ export function createVehicles(R) {
       c.m.lamps.brake(has(c, FLAG.braking) && (has(c, FLAG.engine) || s) && !wreck);
       c.m.lamps.beacon((has(c, FLAG.siren) || (s && c.kind === 'truck')) && !wreck);
       c.m.engine((has(c, FLAG.engine) || s) && !wreck);
+      // At the wheel: the player's own legs, or a driver.
+      c.m.crew?.(me?.i === c.idx && me.seat === 0 ? (g.anim ? 0 : 2) : c.driver === 1 && !manned.has(c.idx) ? 1 : 0);
     }
     if (me && !g.anim) dash(cars[me.i], dt);
     const sat = me && !g.anim ? cars[me.i] : null;
@@ -559,7 +568,9 @@ export function createVehicles(R) {
     const s = st(h.c.id), seat = h.c.def.seats[h.seat], mine = s?.rented || s?.owner === 'player';
     if (!s || s.wreck) return [`${h.c.def.name}: разбит`, ''];
     if (s.seats[h.seat]) return [`${h.c.def.short}: место занято`, ''];
-    if (s.locked && !mine) return [`${h.c.def.name}: заперт`, s.owner === 'garage' ? 'аренда — у стойки гаража' : 'чужая машина'];
+    // The car that brought a prisoner is shut: nothing to offer.
+    if (s.locked && !mine && R.st.law?.status === 'prison' && s.owner !== 'prison') return null;
+    if (s.locked && !mine) return [`${h.c.def.name}: заперт`, s.owner === 'garage' ? 'аренда — у стойки гаража' : s.owner === 'prison' ? 'откроет пропуск караула' : 'чужая машина'];
     // Another's wheel: the crime is named before it is done (law.rs, `car_theft`).
     if (seat.id === 'driver' && !mine && !['player', 'raiders', ''].includes(s.owner ?? '')) return [`E — угнать чужой ${{rover: 'вездеход', truck: 'грузовик', apc: 'броневик', buggy: 'багги'}[h.c.kind] ?? 'вездеход'}`, ['prison', 'escaped'].includes(R.st.law?.status) ? 'караул услышит мотор' : 'увидят — патруль и срок на каторге «Тишина»'];
     return [`E — ${seatName[seat.id] ?? 'сесть'}`, `${h.c.def.name} · заряд ${Math.round(s.energy)} %`];
@@ -631,6 +642,8 @@ export function createVehicles(R) {
     door(id, door, k = 1) { const c = byId(id); if (c) c.want[door] = k; },
     /** Vehicles within `r` metres of a system point, the nearest first. */
     near(p, r = 8) { return cars.filter((c) => c && !has(c, FLAG.hidden) && dist(c.pos, p) < r).sort((a, b) => dist(a.pos, p) - dist(b.pos, p)); },
+    /** A push to the head in the seat (a hit, a blast near), m/s in the vehicle's axes. */
+    kick(v) { if (me) for (let i = 0; i < 3; i++) neck.v[i] += v[i]; },
     autoTo: (target, o) => driver.go(target, o), autoStop: () => driver.stop(),
     get auto() { return driver.auto; },
     input,
