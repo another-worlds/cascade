@@ -442,7 +442,8 @@ node apps/mvp/tools/audio-check.mjs /tmp/mvp /tmp/snd
   `dress.py` (стены, полы, вещи). Файлы `<место>_parts.bin`, `_parts.json`,
   `_light.webp`; рисует их `src/kit.mjs`. Места: `hub` (порт города), `home`
   (квартира), `dock` (главная станция), `bay` (ангар), `belt`, `mine` («Купол»),
-  `post` (командный модуль аванпоста), `cabin` (внутри судна).
+  `post` (командный модуль аванпоста), `cabin` (внутри судна). Главные места
+  города — каждое своим набором, раздел [«Главные места города»](#витрина-главные-места-города-2312-город-этап-1).
 - **Судно** — корпус, трап, двери и шасси: `make_ship.py` → `ship.glb`; внутри
   `make_cabin.py`, набор `cabin`. Стекло, экраны, огни, ручки, точки и
   столкновения — `src/ship.mjs`.
@@ -509,6 +510,34 @@ Blender нужен, только чтобы менять места. Готов�
 node apps/mvp/tools/train-ride.mjs /tmp/mvp /tmp/train            # 5 кадров + train-ride.json (~1 мин)
 node apps/mvp/tools/train-ride.mjs /tmp/mvp /tmp/train --fps=20   # как на медленном компьютере
 ```
+
+## Витрина: главные места города (23.12, город, этап 1)
+
+По словам Лёши от 23.12: основные секции города «под уровень и стиль интерьера и
+экстерьера лорвилля». Разбор 162 кадров Лорвилля — [ПВ-050](../../docs/research/2026-12-23-lorville-walking-path.md),
+решение — [ADR 0090](../../docs/decisions/0090-each-main-place-is-a-kit-of-its-own.md),
+пары «было и стало» — [shots/city-1](../../docs/plans/showcase/shots/city-1/README.md).
+
+- **Каждое главное место — свой набор:** `models/make_<место>.py`, свой свет, цвет и
+  воздух. Список наборов — `src/city/kits.mjs`. Готов `court` («Двор 7»). Боковые места
+  остались в `hub`.
+- **Общие формы** — `models/city.py`: стены с наклоном, порталы со срезанными углами,
+  фермы, трубы, лестницы, перила, световые щиты, буквы из полос.
+- **Уровни** — план `models/court.json`: настил, лестницы, галерея, мост, перила. Из него
+  `tools/gen-places.mjs` делает стены для тела, скрипт места — картинку.
+- **Рисунок поверхностей** — `src/city/surface.mjs`: швы, врезанные листы, болты, светлая
+  кромка. Считается на видеокарте, картинок не грузит, грязи нет.
+- **Вывески** — `src/city/signs.mjs`, **звук мест** — точки в `src/city/sounds.mjs`.
+
+```sh
+$B apps/mvp/models/make_court.py -- grey     # 1–2 минуты; draft; final — около 10 минут; nocull — вид отовсюду
+node apps/mvp/tools/city-shots.mjs <сборка> <папка> --jpg --only=court,court-up   # кадры с точек сравнения
+node apps/mvp/tools/city-shots.mjs <сборка> <папка> --jpg --at=x,y,z,tx,ty,tz     # кадр откуда угодно
+python apps/mvp/tools/look-numbers.py <кадры>                                    # пустота, мелкое, крупное, чёрное
+```
+
+Числа для главного места: пустых клеток не больше 25 %, мелкого рисунка от 1,6,
+чёрного от 7 %. Красоту они не доказывают, но голую стену и плоский свет находят.
 
 ## Маршрут этапа 1
 
@@ -785,5 +814,7 @@ X — тормоз гасит скольжение до нуля (`keys_down_v_b
 | `src/work/fight.mjs`, `src/work/guns.mjs` | пеший бой с карабином, пушки судна |
 | `src/models.mjs`, `models/` | модели из Blender и скрипты, которые их пишут |
 | `src/kit.mjs`, `src/masses.mjs`, `src/people.mjs` | комнаты с запечённым светом, большие массы мест, люди |
+| `src/city/` | главные места города: список наборов, рисунок поверхностей, вывески, точки звука |
 | `src/line.mjs`, `src/tram.mjs`, `src/line-walls.mjs`, `src/soup.mjs` | линия поезда и расписание, поездка, что стоит вдоль линии, простые тела одной сеткой |
 | `tools/route.mjs`, `tools/route-work.mjs`, `tools/route-fight.mjs`, `tools/route-showcase.mjs`, `tools/train-ride.mjs`, `tools/jumps.mjs`, `tools/shot.mjs`, `tools/audio-check.mjs`, `tools/frame-time.mjs` | бот этапа 1, бот этапов 2–5, бот боя, бот витрины, бот поезда, проверка отладчика, снимки, проверка звука, время кадра |
+| `tools/city-shots.mjs`, `tools/look-numbers.py` | одни и те же кадры города до и после; числа картинки |

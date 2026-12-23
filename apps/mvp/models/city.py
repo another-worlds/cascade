@@ -503,6 +503,124 @@ class City(Dress):
                 self.box((nose - (.05 if s > 0 else 0), y - .004, A[1] + m + .02), (nose + (.05 if s < 0 else 0), y + .003, B[1] - m - .02), edge, 0)
                 self.box((nose + s * .03 - .01, y - r, A[1] + m), (nose + s * .03 + .01, y - .09, B[1] - m), 'dark', 0)
 
+    # ---- floors, girders, machines
+
+    def plates(self, xs, zs, y=0.0, mat='plate', skip=(), gap=.012, deep=.07, dens=None):
+        """A floor of plates between the marks; skip: boxes (x0, z0, x1, z1) that stay open."""
+        for a, b in zip(xs, xs[1:]):
+            for c, d in zip(zs, zs[1:]):
+                if not any(q[0] < (a + b) / 2 < q[2] and q[1] < (c + d) / 2 < q[3] for q in skip):
+                    self.box((a + gap, y - deep, c + gap), (b - gap, y, d - gap), mat, .012, dens=dens)
+
+    def lattice(self, p, q, high, mat='dark', bar=.14, step=None, up=(0, 1, 0), posts=True):
+        """A flat girder from p to q: two chords and a zigzag between them; p and q run in the lower chord."""
+        p, q, U = np.asarray(p, float), np.asarray(q, float), np.asarray(up, float) * high
+        L = float(np.linalg.norm(q - p))
+        n = max(2, round(L / (step or high)))
+        side = unit(np.cross(q - p, U))
+        for o in (0, 1):
+            self.bar(p + U * o, q + U * o, bar, bar * 1.25, mat, up=up, cut=.015)
+        for i in range(n):
+            a, b = p + (q - p) * i / n, p + (q - p) * (i + 1) / n
+            if i % 2:
+                a, b = b, a
+            self.bar(a, b + U, bar * .6, bar * .7, mat, up=side, cut=.008)
+            if posts and i % 2:
+                self.bar(a, a + U, bar * .55, bar * .6, mat, up=side, cut=.008)
+
+    def wheel(self, c, axis, r, wide=.22, mat='mustard', spokes=6, n=24, hub='dark'):
+        """A pulley or a flywheel: a rim of short bars, spokes, a hub. axis: 'x' or 'z'."""
+        c, A = np.asarray(c, float), np.array((1., 0, 0) if axis == 'x' else (0, 0, 1.))
+        S, U = (np.array((0, 0, 1.)), np.array((0, 1., 0))) if axis == 'x' else (np.array((1., 0, 0)), np.array((0, 1., 0)))
+        at = lambda t, q: c + S * math.cos(t) * q + U * math.sin(t) * q  # noqa: E731
+        for i in range(n):
+            a, b = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
+            m = at((a + b) / 2, 1) - c
+            for o in (-1, 1):
+                self.bar(at(a, r) + A * o * wide * .42, at(b, r) + A * o * wide * .42, wide * .22, r * .11, mat, up=m, cut=.008, more=.012)
+            self.bar(at(a, r * .955), at(b, r * .955), wide * .7, r * .05, 'steel', up=m, cut=.004, more=.006)
+        for i in range(spokes):
+            t = 2 * math.pi * (i + .5) / spokes
+            self.bar(at(t, r * .12), at(t, r * .93), wide * .5, r * .11, mat, up=A, cut=.01)
+        self.tube(c - A * wide * .75, c + A * wide * .75, r * .19, hub, n=18)
+
+    def tank(self, x, z, y0, y1, r, mat='teal', bands=4, n=26):
+        """A standing vessel: a body with steel bands, a dark foot, a shoulder."""
+        self.tube((x, y0, z), (x, y0 + .3, z), r * 1.05, 'dark', n=n)
+        self.tube((x, y0 + .3, z), (x, y1 - .35, z), r, mat, n=n, caps=False)
+        self.tube((x, y1 - .35, z), (x, y1, z), r, mat, n=n, r2=r * .62)
+        for i in range(bands):
+            y = y0 + .3 + (y1 - y0 - .65) * (i + .5) / bands
+            self.tube((x, y - .05, z), (x, y + .05, z), r * 1.025, 'steel' if i % 2 else 'dark', n=n)
+
+    def barrel(self, x, z, y=0.0, h=1.05, r=.31, mat='dark', band='steel'):
+        """A ribbed drum with a lid."""
+        self.tube((x, y, z), (x, y + h, z), r, mat, n=20)
+        for a in (.06, .36, .68):
+            self.tube((x, y + h * a, z), (x, y + h * a + .05, z), r * 1.07, mat, n=20)
+        self.tube((x, y + h * .5, z), (x, y + h * .5 + .015, z), r * 1.03, band, n=20)
+        self.tube((x, y + h, z), (x, y + h + .05, z), r * .86, 'dark', n=20)
+
+    def downlight(self, p, floor, color, bright=1.0, lens=None, angle=84, size=.24, stem=.28, to=None, **o):
+        """A lamp with a shade over a spot of floor; bright: how light the patch is."""
+        x, y, z = p
+        self.tube((x, y + .02, z), (x, y + stem, z), size * .4, 'dark', n=16)
+        self.tube((x, y - .12, z), (x, y + .06, z), size, 'dark', n=20, r2=size * .42)
+        self.tube((x, y - .13, z), (x, y - .10, z), size * .84, lens or ('cold' if color == COLD else 'warm'), n=20)
+        q = to or (x, floor, z)
+        d2 = sum((a - b) ** 2 for a, b in zip((x, y, z), q))
+        self.spot((x, y - .16, z), q, color, bright * math.pi * d2, angle=angle, radius=.15, **o)
+
+    def number(self, w, t, y, h, text, mat='ink', d=-.004, dens=None):
+        """A number stencilled in a frame with cut corners, hatching under it; h: the frame's height."""
+        W = h * .62
+        a, b, k, c = t - W / 2, t + W / 2, h * .035, h * .12
+        for u0, u1, v0, v1 in ((a, b - c, y + h - k, y + h), (a + c, b, y, y + k), (a, a + k, y + c, y + h), (b - k, b, y, y + h - c)):
+            w.box(u0, u1, v0, v1, d, d + .006, mat, 0)
+        for p, q in (((b - c, y + h - k / 2), (b - k / 2, y + h - c)), ((a + k / 2, y + c), (a + c, y + k / 2))):
+            w.slab(p, q, k, d, d + .006, mat, 0, more=k * .3)
+        self.word(w, t, y + h * .32, h * .54, text, mat, d, wide=.9, dens=dens)
+        self.hatch(w, a + k * 2.4, b - k * 2.4, y + h * .10, y + h * .20, mat, h * .1, d)
+
+    def shutter(self, w, t0, t1, y0, y1, mat='slate', d=.06, pitch=.22, foot='hazard'):
+        """A roller shutter: broad slats, a black and yellow foot."""
+        n = max(2, round((y1 - y0 - .16) / pitch))
+        w.box(t0, t1, y0, y1, d + .05, d + .12, 'soot', 0)
+        for i in range(n):
+            a = y0 + .16 + (y1 - y0 - .16) * i / n
+            w.box(t0, t1, a + .012, a + (y1 - y0 - .16) / n - .012, d, d + .07, mat, .022)
+        w.box(t0, t1, y0, y0 + .16, d - .03, d + .08, foot, .02)
+
+    def pane(self, b, face):
+        """The front of a thing as a wall that looks to `face`, and how deep the thing is."""
+        x0, y0, z0, x1, y1, z1 = b
+        q, s = {'+x': ([x1, y0, z0, x1, y1, z1], '-x'), '-x': ([x0, y0, z0, x0, y1, z1], '+x'), '+z': ([x0, y0, z1, x1, y1, z1], '-z'), '-z': ([x0, y0, z0, x1, y1, z0], '+z')}[face]
+        return self.side(q, s), x1 - x0 if 'x' in face else z1 - z0
+
+    def machine(self, b, face, mat='rust', light='cold'):
+        """A street machine, as the red ones of the couriers: slanted head with a lamp, a dark window with goods, a hatch."""
+        w, D = self.pane(b, face)
+        y0, y1, a, c = b[1], b[4], w.t0, w.t1
+        w.box(a, c, y0 + .1, y1 - .34, .06, D, mat, .04)
+        w.box(a + .04, c - .04, y0, y0 + .12, .12, D, 'dark', .02)
+        w.box(a - .02, c + .02, y1 - .32, y1, -.02, D, mat, .06)
+        w.box(a + .08, c - .08, y1 - .22, y1 - .16, -.035, .0, light, 0)
+        q = a + (c - a) * .64
+        w.box(a + .08, q, y0 + .72, y1 - .42, .03, .1, 'soot', .015)
+        for i in range(4):
+            y = y0 + .78 + i * (y1 - y0 - 1.24) / 4
+            w.box(a + .11, q - .03, y, y + .015, .015, .06, 'steel', 0)
+            for j in range(4):
+                t = a + .17 + j * (q - a - .30) / 3
+                w.box(t - .05, t + .05, y + .02, y + .19, .02, .06, self.r.choice(['mustard', 'teal', 'pale', 'ink', 'rust', 'sand']), .01)
+        w.box(a + .1, q - .03, y1 - .47, y1 - .455, .01, .04, light, 0)
+        w.box(q + .06, c - .08, y0 + 1.12, y0 + 1.52, .02, .08, 'soot', .015)
+        w.box(q + .1, c - .12, y0 + 1.28, y0 + 1.46, .012, .04, 'cyan', 0)
+        for i in range(5):
+            w.box(a + .1, q - .02, y0 + .24 + i * .085, y0 + .29 + i * .085, .03, .08, mat, .01)
+        w.box(q + .06, c - .08, y0 + .24, y0 + .62, .02, .08, 'dark', .015)
+        self.hatch(w, a + .1, c - .1, y0 + .66, y0 + .70, 'ink', .12, .052)
+
     # ---- lamps and things
 
     def flood(self, p, to, size=.34, mat='cold', stem=None):
@@ -638,3 +756,93 @@ class City(Dress):
                 self.box((x0, y, z), (x1, y + e, z + e), edge, .02)
             for x in (x0, x1 - e):
                 self.box((x, y, z0), (x + e, y + e, z1), edge, .02)
+
+    # ---- a shop
+
+    def mesh(self, w, t0, t1, y0, y1, d=0.0, n=None, mat='grate', rim='dark'):
+        """A framed panel of mesh in n fields."""
+        n = n or max(1, round((t1 - t0) / 1.3))
+        for i in range(n + 1):
+            t = t0 + (t1 - t0) * i / n
+            w.box(t - .025, t + .025, y0, y1, d - .03, d + .03, rim, .008)
+        for y in (y0, y1):
+            w.box(t0 - .025, t1 + .025, y - .025, y + .025, d - .032, d + .032, rim, .008)
+        for i in range(n):
+            a, b = t0 + (t1 - t0) * i / n, t0 + (t1 - t0) * (i + 1) / n
+            w.box(a + .025, b - .025, y0 + .025, y1 - .025, d - .004, d + .004, mat, 0)
+
+    def goods(self, w, t0, t1, ys, d0, d1, mats=('mustard', 'rust', 'teal', 'wall', 'slate', 'pale'), wide=(.22, .55), high=(.16, .40), gap=(.03, .16), rim='steel'):
+        """Shelves on a wall with boxes on them; ys: the heights of the shelves, d0..d1 how deep they stand."""
+        for y in ys:
+            w.box(t0, t1, y - .035, y, d0, d1, rim, .008)
+            t = t0 + .06
+            while t < t1 - wide[0]:
+                l, h = float(self.r.uniform(*wide)), float(self.r.uniform(*high))
+                e = float(self.r.uniform(.03, .1))
+                w.box(t, min(t + l, t1 - .04), y, y + h, d0 + e, d1 - .03, str(self.r.choice(list(mats))), .018)
+                t += l + float(self.r.uniform(*gap))
+
+    def jacket(self, w, t, y, mat='slate', trim='dark', d=-.02, s=1.0):
+        """A work jacket on a hanger, flat against a wall or a mesh; y: its hem."""
+        def b(a, c, e, f, g, h, m, cut=.02):
+            w.box(t + a * s, t + c * s, y + e * s, y + f * s, d + g * s, d + h * s, m, cut * s)
+        b(-.21, .21, .02, .58, -.13, 0, mat, .045)
+        b(-.22, .22, 0, .07, -.138, .0, trim, .02)
+        b(-.012, .012, .03, .56, -.14, -.12, trim, 0)
+        b(-.17, -.05, .34, .42, -.143, -.12, trim, .01)
+        b(-.09, .09, .56, .66, -.11, -.02, trim, .03)
+        for q in (-1, 1):
+            w.slab((t + q * .20 * s, y + .52 * s), (t + q * .36 * s, y + .03 * s), .135 * s, d - .12 * s, d - .01 * s, mat, .035 * s)
+            w.slab((t + q * .355 * s, y + .045 * s), (t + q * .38 * s, y - .03 * s), .14 * s, d - .124 * s, d - .006 * s, trim, .02 * s)
+        w.tube((t, y + .64 * s, d - .05 * s), (t, y + .76 * s, d - .05 * s), .008, 'steel', n=6, caps=False)
+
+    def suit(self, x, y, z, yaw=0.0, mat='pale', trim='mustard', visor='black'):
+        """A work suit on a stand: boots, legs, a chest piece, arms, a helmet. yaw 0 looks along -z, as people do."""
+        c, s = math.cos(yaw), math.sin(yaw)
+
+        def P(a, b, e=0.0):
+            return (x + a * c - e * s, y + b, z - a * s - e * c)
+
+        def B(a, b, e, size, m, cut=.03):
+            self.obox(P(a, b, e), size, m, ry=yaw, cut=cut)
+        self.tube(P(0, 0, -.2), P(0, 1.2, -.2), .02, 'steel', n=8, caps=False)
+        B(0, .012, -.05, (.5, .024, .5), 'dark', .008)
+        for q in (-1, 1):
+            B(q * .11, .085, .03, (.13, .13, .30), 'dark')
+            self.tube(P(q * .11, .14), P(q * .10, .88), .088, mat, n=14, r2=.112, caps=False)
+            B(q * .11, .52, .075, (.14, .17, .08), trim)
+            self.ball(P(q * .27, 1.42), .105, mat)
+            self.tube(P(q * .29, 1.40), P(q * .355, 1.12, .02), .068, mat, n=12, caps=False)
+            self.ball(P(q * .355, 1.12, .02), .066, trim, n=10)
+            self.tube(P(q * .355, 1.12, .02), P(q * .36, .86, .08), .06, mat, n=12, caps=False)
+            self.ball(P(q * .36, .80, .09), .062, 'dark', n=10)
+        B(0, .93, 0, (.37, .20, .25), mat, .06)
+        B(0, 1.03, 0, (.39, .07, .27), 'dark', .02)
+        B(0, 1.25, 0, (.45, .42, .29), mat, .09)
+        B(0, 1.30, .14, (.29, .23, .07), trim)
+        B(.06, 1.35, .177, (.07, .03, .01), 'cyan', 0)
+        B(0, 1.24, -.19, (.35, .46, .15), 'slate')
+        self.tube(P(0, 1.45), P(0, 1.54), .135, 'dark', n=16)
+        self.ball(P(0, 1.67), (.152, .168, .158), mat, n=18)
+        self.ball(P(0, 1.665, .036), (.128, .112, .138), visor, n=18)
+
+    def banner(self, w, t, y1, wide=1.1, high=2.7, d=-.03, mark='С', mat='mustard'):
+        """A cloth that hangs from y1: a pointed foot, two dark chevrons over it, a mark in a frame. Seen from both sides."""
+        r, H, k = w.right, wide / 2, wide * .42
+        y0 = y1 - high
+
+        def q(pts, m, e, back=False):
+            P = [(t + r * a, b) for a, b in pts]
+            w.quad(P[1::-1] + P[:1:-1] if back else P, m, e)
+        for back, e in ((False, d), (True, d + .006)):
+            q([(-H, y0 + k), (0, y0), (0, y1), (-H, y1)], mat, e, back)
+            q([(0, y0), (H, y0 + k), (H, y1), (0, y1)], mat, e, back)
+            f = e + (.004 if back else -.004)
+            for h in (.20, .46):
+                q([(-H, y0 + k + h), (0, y0 + h), (0, y0 + h + .13), (-H, y0 + k + h + .13)], 'soot', f, back)
+                q([(0, y0 + h), (H, y0 + k + h), (H, y0 + k + h + .13), (0, y0 + h + .13)], 'soot', f, back)
+        if mark:
+            self.number(w, t, y1 - wide * .98, wide * .82, mark, 'soot', d - .012, dens=30)
+        w.tube((t - H - .06, y1, d), (t + H + .06, y1, d), .024, 'dark', n=8)
+        for s in (-1, 1):
+            w.tube((t + s * H * .8, y1, d), (t + s * H * .8, y1 + .22, d), .01, 'steel', n=6, caps=False)
