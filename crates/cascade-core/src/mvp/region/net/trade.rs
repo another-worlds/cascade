@@ -2177,7 +2177,12 @@ impl World {
             (q.pos, q.yaw)
         };
         self.fleet_place(i, p[0], p[1], yaw);
+        let hull = self.fleet_def(i).map_or(100, |d| d.hull);
         let c = &mut self.region.fleet.cars[i];
+        // A whole one, whatever the last try has done to it.
+        c.hull = hull;
+        c.parts.clear();
+        c.wreck = false;
         c.rented = true;
         c.locked = false;
         c.hidden = false;

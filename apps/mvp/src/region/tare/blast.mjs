@@ -1,5 +1,5 @@
-// A box of charges goes off: a white flash, fire that swells and goes dark,
-// smoke, pieces of its walls that fly far over the moon and lie there for a
+// A box of charges goes off: a white flash that lights the yard, fire that
+// swells and goes dark, smoke, pieces of its walls that fly far over the moon and lie there for a
 // while, a black burn on the ground. All of it is made once, before the first
 // frame (ADR 0057); where it is and who is hurt is said by the core
 // (region/tare.rs, the fact `tare_blast`).
@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import {glowSprite} from '../../outpost.mjs';
 import {add, mad, dot, norm, sub, cross, clamp} from '../../game/math.mjs';
 
-const N = 24, STAY = 45, BURN = 150, GRAV = 1.62;
+const N = 24, STAY = 45, BURN = 150, LIT = 1.2, GRAV = 1.62;
 const WALLS = [0xa5231d, 0xa5231d, 0x7d1814, 0x15181b, 0x15181b, 0x59626a];
 /** The glows: size, seconds, start colour, end colour, place beside the middle. */
 const FIRE = [
@@ -24,6 +24,9 @@ function burnTexture() {
   spot(128, 128, 0, 92, 92, 0.86);
   // Soft tongues of soot outward, longer and thinner the farther they lie: no even disc.
   for (let i = 0; i < 74; i++) { const a = i * 2.399, r = 22 + (i * 53 % 74), long = 18 + (i * 31 % 24); if (r + long < 124) spot(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, a, long, 5 + (i * 17 % 11), 0.2 + (i % 5) * 0.045); }
+  // The scene is mixed in light (ADR 0070): to look as dark as painted here, the plate has to be denser.
+  const im = x.getImageData(0, 0, N2, N2); for (let i = 3; i < im.data.length; i += 4) im.data[i] = Math.round(255 * (1 - (1 - im.data[i] / 255) ** 2.2));
+  x.putImageData(im, 0, 0);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -41,6 +44,8 @@ export function createBlast(R) {
     G.add(bits, burn, ...fire); G.visible = false; root.add(G);
     return {G, bits, burn, fire, t: 1e9, at: null, up: null, p: []};
   });
+  // Its light on what stands near: one lamp for the newest of them (game/lights.mjs).
+  const lamp = new THREE.PointLight(0xffa860, 0, 40, 1.9); lamp.name = 'tare:burst'; view.scene.add(lamp);
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), Ax = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0), Lie = new THREE.Quaternion(), Yaw = new THREE.Quaternion();
   const rnd = (a = 1, b = null) => (b == null ? (Math.random() * 2 - 1) * a : a + Math.random() * (b - a));
 
@@ -87,6 +92,9 @@ export function createBlast(R) {
       }
     },
     draw(eye) {
+      const last = sets.reduce((a, b) => (b.t < a.t ? b : a));
+      lamp.intensity = last.G.visible && last.t < LIT ? 420 * (1 - last.t / LIT) ** 2 : 0;
+      if (lamp.intensity > 0) lamp.position.set(...mad(sub(last.at, eye), last.up, 1.1));
       for (const s of sets) {
         if (!s.G.visible) continue;
         const o = sub(s.at, eye);
@@ -95,10 +103,12 @@ export function createBlast(R) {
           const f = FIRE[i], k = s.t / f.s;
           m.visible = k < 1;
           if (k >= 1) return;
-          m.position.set(...mad(add(o, f.at), s.up, k * 0.9));
-          m.scale.setScalar(f.size * (0.45 + 0.75 * Math.sqrt(k)));
+          // A little nearer to the eyes than it is, and as much smaller: the ground cuts its soft rim and not its middle.
+          const p = mad(add(o, f.at), s.up, 0.5 + k * 0.9), near = 1 - Math.min(0.4, 2.2 / (Math.hypot(...p) || 1));
+          m.position.set(p[0] * near, p[1] * near, p[2] * near);
+          m.scale.setScalar(f.size * (0.45 + 0.75 * Math.sqrt(k)) * near);
           m.material.opacity = clamp(1.25 * (1 - k), 0, 1);
-          m.material.color.setRGB(f.a[0] + (f.b[0] - f.a[0]) * k, f.a[1] + (f.b[1] - f.a[1]) * k, f.a[2] + (f.b[2] - f.a[2]) * k).multiplyScalar(i ? 1.5 - 0.7 * k : 2.2);
+          m.material.color.setRGB(f.a[0] + (f.b[0] - f.a[0]) * k, f.a[1] + (f.b[1] - f.a[1]) * k, f.a[2] + (f.b[2] - f.a[2]) * k).multiplyScalar(i ? 2 - k : 5);
         });
         if (s.bits.count) {
           s.p.forEach((b, i) => {

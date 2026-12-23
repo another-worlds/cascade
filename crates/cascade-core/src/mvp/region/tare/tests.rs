@@ -175,6 +175,21 @@ fn every_start_of_the_debugger_begins_a_fresh_world() {
         let m = w.econ.items.iter().filter(|i| i.loc != Loc::Gone).count();
         assert_eq!(n, m, "{stage}");
     }
+    // A truck that the last try has wrecked is whole again.
+    let mut w = World::new(1);
+    assert!(w.region_setup("cargo", "truck").unwrap().is_ok());
+    let i = w.fleet_index("v_truck2").unwrap();
+    let hull = w.region.fleet.cars[i].hull;
+    let at = w.region.fleet.cars[i].pos;
+    w.fleet_hit(i, 10_000, at, "проверка");
+    assert!(w.region.fleet.cars[i].wreck);
+    assert!(w.region_setup("cargo", "truck").unwrap().is_ok());
+    let c = &w.region.fleet.cars[i];
+    assert!(
+        !c.wreck && c.hull == hull && c.parts.is_empty(),
+        "{}",
+        c.hull
+    );
 }
 
 #[test]

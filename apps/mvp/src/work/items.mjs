@@ -97,14 +97,16 @@ export function createItems(W) {
   const TOOL_POSE = new THREE.Vector3(0.2, -0.185, -0.42);
 
   // ---- the beam: a thin glowing line from the tool's head to the thing
-  const beamMat = new THREE.MeshBasicMaterial({color: new THREE.Color(0x4fd6ff).multiplyScalar(2.2), transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending});
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.03, 1, 8, 1, true), beamMat);
+  const beamMat = new THREE.MeshBasicMaterial({color: new THREE.Color(0x4fd6ff).multiplyScalar(2.2), transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false});
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.011, 1, 8, 1, true), beamMat);
   beam.visible = false;
   view.scene.add(beam);
 
   // ---- ghosts of free cells (ship-local, on the ship group)
-  const ghostMat = new THREE.MeshBasicMaterial({color: 0x5fe08a, transparent: true, opacity: 0.12, depthWrite: false});
-  const ghostEdge = new THREE.LineBasicMaterial({color: 0x5fe08a, transparent: true, opacity: 0.6});
+  // The scene is mixed in light (ADR 0070): a bright plate that is to look faint is far clearer than its look.
+  const ghostMat = new THREE.MeshBasicMaterial({color: 0x5fe08a, transparent: true, opacity: 0.015, depthWrite: false});
+  const ghostEdge = new THREE.LineBasicMaterial({color: 0x5fe08a, transparent: true, opacity: 0.25});
+  const ghostLook = (m, hot) => { m.children[0].material.opacity = hot ? 0.07 : 0.015; m.children[1].material.opacity = hot ? 1 : 0.25; };
   const ghosts = CELLS.map((c) => {
     const gg = new THREE.Group();
     const s = SCU - 0.06;
@@ -348,9 +350,7 @@ export function createItems(W) {
     const free = freeCells();
     for (let i = 0; i < 6; i++) {
       ghosts[i].visible = !!near && free[i];
-      const hot = held.snap === i;
-      ghosts[i].children[0].material.opacity = hot ? 0.3 : 0.1;
-      ghosts[i].children[1].material.opacity = hot ? 1 : 0.5;
+      ghostLook(ghosts[i], held.snap === i);
     }
     const spots = held.id ? carCells(held.pos) : [];
     carGhosts.forEach((m, i) => {
@@ -359,9 +359,7 @@ export function createItems(W) {
       if (!c) return;
       m.position.set(c.pos[0] - camEye[0], c.pos[1] - camEye[1], c.pos[2] - camEye[2]);
       m.quaternion.set(c.q[1], c.q[2], c.q[3], c.q[0]);
-      const hot = held.car && held.car.car === c.car && held.car.cell === c.cell;
-      m.children[0].material.opacity = hot ? 0.3 : 0.1;
-      m.children[1].material.opacity = hot ? 1 : 0.5;
+      ghostLook(m, held.car && held.car.car === c.car && held.car.cell === c.cell);
     });
   }
 

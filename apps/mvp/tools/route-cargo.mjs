@@ -29,8 +29,13 @@ function installCargo() {
   const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   const rot = (q, v) => { const [w, x, y, z] = q, t = [2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])]; return [v[0] + w * t[0] + y * t[2] - z * t[1], v[1] + w * t[1] + z * t[0] - x * t[2], v[2] + w * t[2] + x * t[1] - y * t[0]]; };
   const inv = (q) => [q[0], -q[1], -q[2], -q[3]];
+  // Every blow of the vehicle that one drives: a trip with one says nothing of careful driving.
+  const heard = W.onFact, blows = [];
+  W.onFact = (f) => { if (f.kind === 'vehicle_hit' && f.data.vehicle === R.vehicles.riding?.car.id) blows.push([f.data.by, f.data.damage, R.geo.xz(f.data.at).map(Math.round)]); heard?.(f); };
   Object.assign(B, {
     T, W, H, far,
+    /** The blows since the last call. */
+    blows: () => blows.splice(0),
     held: () => H.held(),
     idle: (max = 8) => B.until(() => !H.busy, max, 'the hands come to rest'),
     item: (id) => W.st.items.find((i) => i.id === id),
@@ -320,16 +325,19 @@ await runBot('route-cargo', async ({opt, log, check, shot, ev}) => {
   }
 
   if (part('rack')) {
-    const road = await ev(() => {
+    const trip = (late) => ev((late) => {
       const B = __bot, {R} = B, car = 'v_truck2';
-      B.jump('cargo_truck'); B.wait(1);
+      B.jump('cargo_truck'); B.wait(1 + late); B.blows();
       const v = () => R.st.vehicles.find((x) => x.id === car);
       const mine = () => Object.fromEntries(Object.entries(B.T.list()).filter(([, s]) => s.mine).map(([id, s]) => [s.good, [id, s.cond, s.temp ?? null, s.fed ?? null]]));
       const before = mine(), e0 = v().energy, s = B.drive({place: 'settlement', spot: 'dock_2'}, {via: B.wayOut('hub', 'dock_1')});
-      return {s, before, after: mine(), energy: [e0, v().energy], hull: v().hull};
-    });
+      return {s, before, after: mine(), energy: [e0, v().energy], hull: v().hull, blows: B.blows()};
+    }, late);
+    let road = await trip(0);
     log('the road to the settlement with four kinds aboard', road);
-    check('careful driving costs nothing: every container comes at 100 %, the bed feeds the cold one', ['food', 'modules', 'ammo', 'cells'].every((k) => road.after[k]?.[1] === 100) && road.after.food[3] === true, road);
+    // Two wide ones do not pass in the bend before the settlement: a driver who has met the patrol's carrier there starts later.
+    for (let k = 1; k < 4 && road.blows.length; k++) { road = await trip(k * 20); log(`once more, ${k * 20} s later`, road); }
+    check('careful driving costs nothing: every container comes at 100 %, the bed feeds the cold one', !road.blows.length && ['food', 'modules', 'ammo', 'cells'].every((k) => road.after[k]?.[1] === 100) && road.after.food[3] === true, road);
     const plug = await ev(() => {
       const B = __bot, {R, g} = B, V = R.vehicles, car = 'v_truck2', c = V.byId(car), v = () => R.st.vehicles.find((x) => x.id === car);
       const id = B.find('cells'), cell = c.def.cells[B.item(id).loc.cell], e = c.def.seats[0].exit, a = Math.sign(e[0]) || 1, b = Math.sign(cell[0]) || 1;
@@ -391,62 +399,64 @@ await runBot('route-cargo', async ({opt, log, check, shot, ev}) => {
   }
 
   if (part('jobs')) {
-    const taken = await ev(() => {
-      const B = __bot, {R} = B, t = 'hub_jobs';
+    // What the hub's board has of the three goes into the bed first; the boards change with the hours, so the rest is fetched where it is.
+    const start = await ev(() => {
+      const B = __bot, {R, g} = B, t = 'hub_jobs', V = R.vehicles;
       B.jump('cargo_seal'); B.wait(0.5); B.jump('net-jobs'); B.wait(1);
-      const open = R.st.net.jobs.filter((j) => j.status === 'open' && j.care && j.from === 'hub'), got = [];
-      for (const care of ['danger', 'cold']) {
-        const j = open.find((x) => x.care === care);
-        if (!j) B.stop(`no ${care} job at the hub: ${JSON.stringify(R.st.net.jobs.map((x) => [x.id, x.care, x.from, x.to]))}`);
+      const car = R.st.net.here.car, got = [];
+      for (const care of ['danger', 'cold', 'fragile']) {
+        const j = got.length < 2 && R.st.net.jobs.find((x) => x.status === 'open' && x.care === care && x.from === 'hub');
+        if (!j) continue;
         B.rowOf(t, B.rowText(j)); B.wait(0.3); B.press(t, 'take'); B.wait(0.4);
-        got.push({id: j.id, care, title: j.title, to: j.to, good: j.good, units: j.units, pay: j.pay, status: R.st.net.jobs.find((x) => x.id === j.id)?.status});
+        got.push({id: j.id, care, title: j.title, to: j.to, units: j.units, pay: j.pay, status: R.st.net.jobs.find((x) => x.id === j.id)?.status});
       }
-      const car = R.st.net.here.car;
-      const s = B.until(() => { const l = got.map((q) => R.st.net.jobs.find((x) => x.id === q.id)); return l.every((x) => x.aboard >= x.units) && !R.st.net.ops.length; }, 160, 'the loader puts both freights in');
-      return {got, car, s, wallet: R.wallet()};
-    });
-    log('two freights with character', taken);
-    check('a dangerous and a cold freight are taken at the board and loaded', taken.got.every((j) => j.status === 'taken'), taken);
-    await shot('jobs-board');
-    const first = await ev(({car, got}) => {
-      const B = __bot, {R, g} = B, V = R.vehicles, p = g.frames.hub.toLocal(V.toSys(car, [4.3, 0, 3.4]));
+      const s = got.length ? B.until(() => got.every((q) => R.st.net.jobs.find((x) => x.id === q.id).aboard >= q.units) && !R.st.net.ops.length, 200, 'the loader puts the freights in') : 0;
+      const p = g.frames.hub.toLocal(V.toSys(car, [4.3, 0, 3.4]));
       B.walk([[-55.4, -20], [-55.4, -10], [-55.4, -3], [-37, 14], [p[0], p[2]]].map((q) => ({in: 'hub', at: q})), {run: true, tol: 0.4});
       B.board(car);
-      const j = got[0], w = R.wallet(), way = B.ride(j.to, 'dock_1', B.wayOut('hub', 'dock_1'));
-      const job = () => R.st.net.jobs.find((x) => x.id === j.id) ?? null;
-      const said = B.M.visorLines();
-      B.until(() => !job() || job().status === 'done', 120, () => `the danger is handed over: ${JSON.stringify(job())}`); B.wait(1);
-      return {way, said, paid: R.wallet() - w, pay: j.pay, cond: job()?.cond ?? null, to: j.to};
-    }, taken);
-    log('the charges are handed over', first);
-    check('the dangerous freight is paid in full', first.paid === first.pay, first);
-    const second = await ev(({car}) => {
-      const B = __bot, {R} = B, from = R.st.net.here?.node;
-      // The nearest board with a fragile freight.
-      const j = R.st.net.jobs.filter((x) => x.status === 'open' && x.care === 'fragile').sort((a, b) => (a.from !== 'works') - (b.from !== 'works') || a.minutes - b.minutes)[0];
-      if (!j) return {none: R.st.net.jobs.map((x) => [x.id, x.care, x.from, x.to, x.status]), from};
-      const way = [B.ride(j.from, 'dock_1', B.wayOut(from, R.st.net.here.dock))];
-      B.leave(); const t = B.atTerm(j.from, 'jobs');
-      B.rowOf(t, B.rowText(j)); B.wait(0.3); B.press(t, 'take'); B.wait(0.4);
-      const job = () => R.st.net.jobs.find((x) => x.id === j.id) ?? null;
-      if (job()?.status !== 'taken') B.stop(`the board does not give it: ${JSON.stringify({log: R.log.slice(-3), t, buttons: R.screens.buttons(t)})}`);
-      B.until(() => job()?.aboard >= j.units && !R.st.net.ops.length, 160, () => `the loader: ${JSON.stringify(job())}`);
-      const V = R.vehicles, c = V.byId(car), e = c.def.seats[0].exit, p = B.g.frame.toLocal(V.toSys(car, [Math.sign(e[0]) * 3.4, 0, e[2]]));
-      B.goTo([p[0], p[2]]); B.enter(car);
-      const w = R.wallet(); way.push(B.ride(j.to, 'dock_1', B.wayOut(j.from, R.st.net.here.dock)));
-      B.until(() => !job() || job().status === 'done', 120, () => `the glass is handed over: ${JSON.stringify(job())}`); B.wait(1);
-      return {title: j.title, from: j.from, to: j.to, way, pay: j.pay, paid: R.wallet() - w, cond: job()?.cond ?? null};
-    }, taken);
-    log('a fragile freight on the way', second);
-    check('the fragile freight comes whole and is paid in full', second.paid === second.pay, second);
-    const third = await ev(({got}) => {
-      const B = __bot, {R} = B, j = got[1], w = R.wallet(), job = () => R.st.net.jobs.find((x) => x.id === j.id) ?? null;
-      const before = job(), way = B.ride(j.to, 'dock_1', B.wayOut(R.st.net.here.node, R.st.net.here.dock));
-      B.until(() => !job() || job().status === 'done', 120, () => `the cold is handed over: ${JSON.stringify(job())}`); B.wait(1);
-      return {title: j.title, way, temp: before?.temp, cond: before?.cond, pay: j.pay, paid: R.wallet() - w};
-    }, taken);
-    log('the medicines at last', third);
-    check('the cold chain holds to the end, paid in full', third.paid === third.pay && third.temp < 80, third);
+      return {got, car, s, boards: R.st.net.jobs.filter((x) => x.status === 'open' && x.care).map((x) => [x.care, x.from, x.to])};
+    });
+    log('the hub\'s board', start);
+    check('freights with character are taken at the board and loaded', start.got.every((j) => j.status === 'taken'), start);
+    await shot('jobs-board');
+    /** To the nearest board that has such a freight; it is taken and loaded. */
+    const fetch = (care) => ev(({care, car}) => {
+      const B = __bot, {R, g} = B, V = R.vehicles, gate = (n) => R.data.nodes.find((q) => q.id === n).gate, far = (a, b) => Math.hypot(gate(a)[0] - gate(b)[0], gate(a)[1] - gate(b)[1]), way = [];
+      for (let k = 0; k < 4; k++) {
+        const here = R.st.net.here, node = here.node, open = () => R.st.net.jobs.filter((x) => x.status === 'open' && x.care === care), cost = (x) => far(node, x.from) + far(x.from, x.to);
+        const j0 = open().sort((a, b) => cost(a) - cost(b))[0] ?? B.stop(`no ${care} freight on the boards: ${JSON.stringify(R.st.net.jobs.map((x) => [x.id, x.care, x.from, x.to]))}`);
+        if (j0.from !== node) way.push(B.ride(j0.from, 'dock_1', B.wayOut(node, here.dock)));
+        const j = open().find((x) => x.id === j0.id) ?? open().find((x) => x.from === j0.from);
+        if (!j) continue; // somebody was quicker
+        B.leave(); const t = B.atTerm(j.from, 'jobs');
+        B.rowOf(t, B.rowText(j)); B.wait(0.3); B.press(t, 'take'); B.wait(0.4);
+        const job = () => R.st.net.jobs.find((x) => x.id === j.id) ?? null;
+        if (job()?.status !== 'taken') B.stop(`the board does not give it: ${JSON.stringify({log: R.log.slice(-3), t, buttons: R.screens.buttons(t)})}`);
+        B.until(() => job()?.aboard >= j.units && !R.st.net.ops.length, 200, () => `the loader: ${JSON.stringify(job())}`);
+        const c = V.byId(car), e = c.def.seats[0].exit, p = g.frame.toLocal(V.toSys(car, [Math.sign(e[0]) * 3.4, 0, e[2]]));
+        B.goTo([p[0], p[2]]); B.enter(car);
+        return {id: j.id, care, title: j.title, from: j.from, to: j.to, units: j.units, pay: j.pay, way};
+      }
+      return B.stop(`no ${care} freight could be taken`);
+    }, {care, car: start.car});
+    const bring = (j) => ev((j) => {
+      const B = __bot, {R} = B, w = R.wallet(), job = () => R.st.net.jobs.find((x) => x.id === j.id) ?? null, here = R.st.net.here, before = job(), said = B.M.visorLines();
+      B.blows();
+      const way = B.ride(j.to, 'dock_1', B.wayOut(here.node, here.dock));
+      B.until(() => !job() || job().status === 'done', 120, () => `the freight is handed over: ${JSON.stringify(job())}`); B.wait(1);
+      return {title: j.title, care: j.care, way, said, temp: before?.temp ?? null, cond: before?.cond ?? null, pay: j.pay, paid: R.wallet() - w, blows: B.blows()};
+    }, j);
+    const done = [];
+    for (const j of start.got) { done.push(await bring(j)); log('handed over', done.at(-1)); }
+    // One of each without a blow on the road.
+    const of = (care) => done.find((d) => d.care === care && !d.blows.length), full = (d) => !!d && d.paid === d.pay && d.pay > 0;
+    for (const care of ['danger', 'fragile', 'cold']) for (let k = 0; k < 3 && !of(care); k++) {
+      const j = await fetch(care); log('taken on the way', j);
+      done.push(await bring(j)); log('handed over', done.at(-1));
+    }
+    check('the dangerous freight is paid in full', full(of('danger')), of('danger') ?? done);
+    check('the fragile freight comes whole and is paid in full', full(of('fragile')), of('fragile') ?? done);
+    check('the cold chain holds to the end, paid in full', full(of('cold')) && of('cold').temp < 80, of('cold') ?? done);
     await shot('jobs-done');
   }
 
