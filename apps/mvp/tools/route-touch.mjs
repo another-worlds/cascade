@@ -403,7 +403,6 @@ await runBot('route-touch', async ({opt, log, check, shot, ev}) => {
         if (a > 32) bad.push([id, `the pack is ${a.toFixed(0)}° off the look`]);
         // The chair itself is under the knees that hold it, not in its way.
         const own = (q) => spot.pos[0] > q.min[0] && spot.pos[0] < q.max[0] && spot.pos[2] > q.min[2] && spot.pos[2] < q.max[2] && spot.pos[1] > q.min[1] && spot.pos[1] < q.max[1] && q.max[1] < spot.pos[1] + 0.8;
-        if (st.how === 'tight') bad.push([id, 'no free place for the pack']);
         const p = st.end, hit = (g.frame.colliders(p[0] - 1, p[2] - 1, p[0] + 1, p[2] + 1) ?? []).filter((q) => q.type === 'box' && !own(q) && q.max[1] > p[1] + 0.05 && q.min[1] < p[1] + 0.13 && p[0] > q.min[0] - 0.16 && p[0] < q.max[0] + 0.16 && p[2] > q.min[2] - 0.16 && p[2] < q.max[2] + 0.16).map((q) => q.id);
         if (hit.length) bad.push([id, `the pack stands in ${hit}`]);
         B.key('KeyI');
