@@ -22,7 +22,8 @@ const SIGHT_Y = 0.128; // the sight's line above the grip, m
 function buildCarbine() {
   const g = new THREE.Group();
   g.name = 'carbine';
-  const {parts} = model('carbine');
+  // The sleeve is of the suit's cloth, as on the other arms (region/hands/model.mjs).
+  const {parts} = model('carbine', {sleeve: new THREE.MeshStandardMaterial({color: 0x59636e, roughness: 0.76, metalness: 0.02})});
   const battery = parts.battery; // under the receiver, slides out on reload
   g.add(parts.body, parts.hands, battery);
   g.traverse((o) => { o.userData.noCast = true; });
