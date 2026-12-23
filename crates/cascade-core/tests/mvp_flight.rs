@@ -4,7 +4,7 @@
 //! the same in every direction and attitude.
 use cascade_core::mvp::World;
 use cascade_core::mvp::flight::{A_MAIN, A_SIDE, Mode, gravity};
-use cascade_core::mvp::math::{V3, dist, dot, len, norm, scale, sub};
+use cascade_core::mvp::math::{V3, cross, dist, dot, len, mad, norm, scale, sub};
 
 const DT: f64 = 1.0 / 60.0;
 
@@ -289,4 +289,222 @@ fn the_landing_mode_levels_the_ship_and_sets_it_down_softly() {
         assert!(t < 45.0, "{place}: {t:.0} s to come down 120 m");
         assert!(w.ship.components.iter().all(|c| c.history.is_empty()));
     }
+}
+
+/// How the ship came down with «down» held: seconds, the speed of the touch,
+/// the fastest sink in the last 3 m, the fastest sink of all.
+struct Descent {
+    t: f64,
+    touch: f64,
+    last: f64,
+    top: f64,
+}
+/// Hold «down» until the ship stands or `until` says stop. The gear follows
+/// the page's rule (out under 40 m, in over 60 m) or stays as it is told.
+fn hold_down(
+    w: &mut World,
+    gear: Option<bool>,
+    boost: bool,
+    until: impl Fn(&World) -> bool,
+) -> Descent {
+    let mut d = Descent {
+        t: 0.0,
+        touch: 0.0,
+        last: 0.0,
+        top: 0.0,
+    };
+    let mut out = gear.unwrap_or(false);
+    while w.ship.mode != Mode::Landed && d.t < 90.0 && !until(w) {
+        if gear.is_none() {
+            out = if w.ship.clear > 60.0 {
+                false
+            } else {
+                out || (w.ship.clear < 40.0 && len(w.ship.vel) < 40.0)
+            };
+        }
+        let mut down = stick([0.0, -1.0, 0.0], boost, true, false).to_vec();
+        down.push(f64::from(u8::from(out)));
+        let sink = -dot(w.ship.vel, w.up_here());
+        d.touch = sink;
+        d.top = d.top.max(sink);
+        if w.ship.clear < 3.0 {
+            d.last = d.last.max(sink);
+        }
+        w.step(&down, DT);
+        d.t += DT;
+    }
+    d
+}
+fn unworn(w: &World) -> bool {
+    w.ship.components.iter().all(|c| c.history.is_empty())
+}
+/// `h` metres over a point of a place, level with it.
+fn over(w: &mut World, place: &str, at: V3, h: f64) {
+    let f = w.places.get(place).unwrap().frame.clone();
+    w.put_in_space(
+        f.to_system([at[0], at[1] + h, at[2]]),
+        f.dir_to_system([0.0, 0.0, -1.0]),
+        f.y,
+    );
+    w.step(&stick([0.0; 3], false, true, false), DT); // it senses the ground
+}
+/// Level bare ground beside the outpost.
+const BARE: V3 = [150.0, 0.0, 0.0];
+
+/// «Down» held from 300 m ends in a soft touch: the sink follows the way the
+/// ship needs to stop. On the moon's bare ground, on the pads of the city, the
+/// moon town and Д1; with the gear out from the start, by the page's rule and
+/// never; with the boost held; with worn thrusters. Before the fix it struck
+/// the moon at 12 to 20 m/s and wore the power block.
+#[test]
+fn down_held_from_high_up_touches_softly() {
+    let mut w = World::new(1);
+    let pad = |w: &World, place: &str| w.places.get(place).unwrap().pads[0].center;
+    let (city, town, st) = (pad(&w, "city"), pad(&w, "settlement"), pad(&w, "station"));
+    let mut bad = vec![];
+    for (place, at, gear, boost, worn) in [
+        ("outpost", BARE, None, false, 0),
+        ("outpost", BARE, Some(false), false, 0),
+        ("outpost", BARE, Some(true), false, 0),
+        ("outpost", BARE, None, true, 0),
+        ("city", city, None, false, 0),
+        ("settlement", town, None, false, 0),
+        ("station", st, None, false, 0),
+        ("outpost", BARE, None, false, 70),
+    ] {
+        over(&mut w, place, at, 300.0);
+        if worn > 0 {
+            let p = w.ship.pos;
+            w.record_wear("thrusters", worn, "test", p);
+        }
+        let marks: Vec<usize> = w.ship.components.iter().map(|c| c.history.len()).collect();
+        let d = hold_down(&mut w, gear, boost, |_| false);
+        let ctx = format!(
+            "{place}, gear {gear:?}, boost {boost}, worn {worn}: {:.1} s, touch {:.2}, last {:.2}, top {:.1} m/s",
+            d.t, d.touch, d.last, d.top
+        );
+        println!("{ctx}");
+        let after: Vec<usize> = w.ship.components.iter().map(|c| c.history.len()).collect();
+        let soft = d.touch < 2.5 && d.last < 3.2 && marks == after;
+        let quick = d.top > 20.0 && d.t < 40.0;
+        if w.ship.mode != Mode::Landed || !soft || !quick {
+            bad.push(ctx);
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// On uneven ground the ship stands on its feet: a bump under a corner of the
+/// hull does not hold it up. Before the fix it hung over it for ever.
+#[test]
+fn down_over_uneven_ground_sets_the_ship_on_its_feet() {
+    const MOON: V3 = [0.0, 60_000_000.0, 0.0];
+    let mut w = World::new(1);
+    over(&mut w, "outpost", BARE, 300.0);
+    let body = w.ship.body;
+    let f = w.places.get("outpost").unwrap().frame.clone();
+    let mut tried = 0;
+    for i in 0..4000 {
+        let (a, r) = (f64::from(i) * 2.4, 300.0 + 2.0 * f64::from(i));
+        let p = f.to_system([r * a.cos(), 0.0, r * a.sin()]);
+        let up = norm(sub(p, MOON));
+        let side = norm(cross(up, f.z));
+        let fwd = cross(up, side);
+        let at = |x: f64, z: f64| {
+            let q = mad(mad(p, side, x), fwd, z);
+            w.terrain.solid_height(body, norm(sub(q, MOON)))
+        };
+        let four = |x: f64, z: f64| [at(x, z), at(-x, z), at(x, -z), at(-x, -z)];
+        let (feet, hull) = (four(3.5, 5.5), four(5.0, 9.0));
+        let top = |h: &[f64; 4]| h.iter().copied().fold(f64::MIN, f64::max);
+        let low = feet.iter().copied().fold(f64::MAX, f64::min);
+        let bump = top(&hull) - top(&feet);
+        if !(0.1..0.8).contains(&bump) || top(&feet) - low > 1.5 {
+            continue;
+        }
+        w.put_in_space(mad(MOON, up, 300_000.0 + low + 250.0), fwd, up);
+        w.step(&stick([0.0; 3], false, true, false), DT);
+        let d = hold_down(&mut w, None, false, |_| false);
+        let ctx = format!(
+            "bump {bump:.2} m: {:?} after {:.1} s, touch {:.2} m/s",
+            w.ship.mode, d.t, d.touch
+        );
+        println!("{ctx}");
+        assert_eq!(w.ship.mode, Mode::Landed, "{ctx}");
+        assert!(d.touch < 2.5 && unworn(&w), "{ctx}");
+        tried += 1;
+        if tried == 6 {
+            return;
+        }
+    }
+    panic!("no uneven ground found, {tried}");
+}
+
+/// Let go of «down» at any height and the descent stops before the ground.
+#[test]
+fn letting_go_of_down_stops_the_descent() {
+    let mut w = World::new(1);
+    let mut bad = vec![];
+    for h in [220.0, 120.0, 60.0, 34.0, 15.0, 6.0] {
+        for gear in [None, Some(false)] {
+            over(&mut w, "outpost", BARE, 300.0);
+            hold_down(&mut w, gear, false, |w| w.ship.clear < h);
+            let (from, v) = (w.ship.clear, len(w.ship.vel));
+            let mut least = from;
+            for _ in 0..60 * 8 {
+                let mut off = stick([0.0; 3], false, true, false).to_vec();
+                off.push(f64::from(u8::from(gear.is_none() && w.ship.clear < 40.0)));
+                w.step(&off, DT);
+                least = least.min(w.ship.clear);
+            }
+            let ctx = format!(
+                "let go at {from:.1} m and {v:.1} m/s, gear {gear:?}: down to {least:.1} m"
+            );
+            println!("{ctx}");
+            let still = w.ship.mode == Mode::Flight && len(w.ship.vel) < 0.02;
+            if !still || least < 0.4 || !unworn(&w) {
+                bad.push(ctx);
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// A roof counts as ground: coming down on the hub's hall wears nothing.
+#[test]
+fn down_over_a_roof_does_not_strike_it() {
+    let mut w = World::new(1);
+    let roof = w
+        .places
+        .get("hub")
+        .unwrap()
+        .solids
+        .iter()
+        .find(|s| s.id == "hall_w50")
+        .cloned()
+        .unwrap();
+    let mid = [
+        (roof.min[0] + roof.max[0]) * 0.5,
+        roof.max[1],
+        (roof.min[2] + roof.max[2]) * 0.5,
+    ];
+    over(&mut w, "hub", mid, 150.0);
+    let f = w.places.get("hub").unwrap().frame.clone();
+    let height = |w: &World| f.to_local(w.ship.pos)[1] + cascade_core::mvp::flight::GEAR_Y - mid[1];
+    let d = hold_down(&mut w, None, false, |w| height(w) < 0.5);
+    println!(
+        "roof: {:.1} s, {:.2} m/s at {:.2} m",
+        d.t,
+        d.touch,
+        height(&w)
+    );
+    assert!(
+        d.touch < 2.5 && d.top > 15.0,
+        "{:.2} of {:.1} m/s",
+        d.touch,
+        d.top
+    );
+    let t0 = w.t;
+    hold_down(&mut w, None, false, |w| w.t > t0 + 4.0);
+    assert!(unworn(&w), "the roof wore the ship");
 }

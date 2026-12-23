@@ -16,8 +16,8 @@
 import {runBot} from './region-bot.mjs';
 import {storyToCell, crime, giveUp, toTheGate} from './law-way.mjs';
 
-runBot('route-law', async ({opt, log, check, shot, ev}) => {
-  const bot = {ev, log, check, shot};
+runBot('route-law', async ({opt, log, check, shot, sound, ev}) => {
+  const bot = {ev, log, check, shot, sound};
   if (opt.from === 'story') { await storyToCell(bot); return; }
   const on = (n) => !opt.only || opt.only.split(',').includes(n);
   await ev(() => {

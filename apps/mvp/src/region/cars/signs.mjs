@@ -134,6 +134,10 @@ put('wanted', 230, 300, (c) => {
   written(c, '500', 82, 216, 46, 0, FONT); line(c, [[34, 224], [84, 214], [132, 206]], 7);
   written(c, '900!', 146, 260, 50, -0.08);
 });
+put('fire', 90, 110, (c) => {
+  c.beginPath(); c.moveTo(48, 2); c.bezierCurveTo(54, 30, 84, 44, 82, 74); c.bezierCurveTo(80, 98, 62, 108, 45, 108); c.bezierCurveTo(24, 108, 8, 94, 8, 72); c.bezierCurveTo(8, 56, 18, 46, 24, 34); c.bezierCurveTo(28, 44, 32, 50, 38, 52); c.bezierCurveTo(36, 34, 40, 16, 48, 2); c.fill();
+  c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.moveTo(47, 62); c.bezierCurveTo(50, 76, 62, 80, 60, 92); c.bezierCurveTo(58, 102, 34, 102, 33, 90); c.bezierCurveTo(33, 80, 43, 76, 47, 62); c.fill();
+});
 
 // Number plates: twelve, one under another; the page shifts to its own.
 export const PLATES = ['К 104 ПР', 'К 217 ПР', 'М 033 ВЛ', 'О 518 КУ', 'П 742 ПР', 'Р 009 ГР', 'С 361 КУ', 'Т 156 ПР', 'У 820 ВЛ', 'Х 475 КУ', 'Е 290 ПР', 'А 611 ГР'];
