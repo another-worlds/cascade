@@ -1303,7 +1303,8 @@ impl World {
             }
         }
         let org = &self.region.data.nodes[j.to].org;
-        if self.law_rep_of(org) <= -300 {
+        // Who works the guilt off gets their freight too (law/amends.rs).
+        if self.law_rep_of(org) <= -300 && !self.region.law.amends.contains_key(org) {
             let who = &self.region.data.orgs[org].name;
             return Err(format!("{who} вам груз не доверит"));
         }

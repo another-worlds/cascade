@@ -655,6 +655,7 @@ impl World {
 
 #[cfg(test)]
 mod tests {
+    use super::super::super::net::trade::Job;
     use super::World;
     use serde_json::{Value, json};
 
@@ -794,6 +795,18 @@ mod tests {
         assert_eq!(r["ok"], true, "{r}");
         let r = at(&mut w, "market", "works", buy);
         assert_eq!(r["ok"], false, "the shop waits for the good name: {r}");
+        // A freight of theirs is their work too.
+        let mut nodes = w.region.data.nodes.iter();
+        let to = nodes.position(|n| n.org == "pereval").unwrap();
+        let id = String::from("freight");
+        w.region.net.trade.jobs.push(Job {
+            id,
+            to,
+            ..Job::default()
+        });
+        let take = json!({"kind": "net_job_take", "job": "freight", "wrist": true});
+        let r = at(&mut w, "jobs", "works", take);
+        assert_eq!(r["ok"], true, "{r}");
     }
 
     #[test]
