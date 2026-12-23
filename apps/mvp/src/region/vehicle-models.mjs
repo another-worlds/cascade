@@ -25,6 +25,7 @@ import {palette, ownUniforms, bodyMaterial, glassMaterial, decalMaterial, halos}
 import {LAMPS, LIVERIES} from './cars/surfaces.mjs';
 import {PLATES, plateShift} from './cars/signs.mjs';
 import {drawScreen, drawIdle, dashKey, PPM} from './cars/dash.mjs';
+import {bendAt} from './cars/limb.mjs';
 
 export {LIVERIES};
 const NAMES_RU = {rover: 'СУРОК', truck: 'ВОЛ', tanker: 'ВОЛ', apc: 'РЫСЬ', buggy: 'ШАКАЛ'};
@@ -160,7 +161,9 @@ let count = 0;
  * in 'water' is the tanker). The API is fixed with the integrator; beyond it:
  * `seats` (the eyes and the best look down, radians), `fill(k)` (the tanker's
  * level), `setPlate(i)`, `engine(on)` (the cabin's light and the marker lamps),
- * `grips` ({driver, gunner}: [left, right] handles for his hands, cars/arms.mjs).
+ * `grips` ({driver, gunner}: [left, right] handles for his hands, cars/arms.mjs),
+ * `crew(who)` (0 nobody, 1 a driver sits at the yoke, 2 the player does: only
+ * his legs are drawn).
  */
 export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
   const K = kind === 'truck' && livery === 'water' ? 'tanker' : kind;
@@ -263,6 +266,34 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     return {o, r: g.r};
   });
   const steerYoke = () => turn('yoke', Math.round(-wheels[0].pivot.rotation.y / steerMax * 200) / 200);
+
+  // ---- the one who drives: his fists are on the yoke, the arms follow them, his head looks into the turn
+  const C = D.crew, man = node('crew'), lap = node('legs'), headO = node('crew_head');
+  const P3 = [0, 0, 0], E3 = [0, 0, 0], arms = C.arms.map((a) => ({
+    ...a, up: node(a.up), fore: node(a.fore), fist: node(a.fist), at: R.list[R.byName.get('crew')].pos,
+    w: new THREE.Vector3(...a.g).sub(V.set(...C.hub)), u0: new THREE.Vector3(...a.e).sub(V.set(...a.s)).normalize(), f0: new THREE.Vector3(...a.g).sub(V.set(...a.e)).normalize(),
+  }));
+  let who = 0, held = 9;
+  function seated() {
+    const m = who === 1 && !wreck ? 1 : 0.0001;
+    man.scale.setScalar(m); lap.scale.setScalar(who && !wreck ? 1 : 0.0001);
+    for (const a of arms) a.fist.scale.setScalar(m);
+    held = 9;
+  }
+  function drive() {
+    const y = turns.yoke, t = now();
+    headO.rotation.set(0.04 * Math.sin(t * 0.37 + serial), 0.13 * Math.sin(t * 0.23 + serial * 2.1) - 0.5 * y.v, 0);
+    if (y.v === held) return;
+    held = y.v;
+    for (const a of arms) {
+      V.copy(a.w).applyQuaternion(y.o.quaternion);
+      P3[0] = V.x + C.hub[0]; P3[1] = V.y + C.hub[1]; P3[2] = V.z + C.hub[2];
+      bendAt(a.s, P3, C.bones[0], C.bones[1], a.pole, E3);
+      a.fore.position.set(E3[0] - a.at[0], E3[1] - a.at[1], E3[2] - a.at[2]);
+      a.up.quaternion.setFromUnitVectors(a.u0, V.set(E3[0] - a.s[0], E3[1] - a.s[1], E3[2] - a.s[2]).normalize());
+      a.fore.quaternion.setFromUnitVectors(a.f0, V.set(P3[0] - E3[0], P3[1] - E3[1], P3[2] - E3[2]).normalize());
+    }
+  }
 
   // ---- doors
   let wreck = false, hurt = 0, opened = false, loading = false;
@@ -404,7 +435,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     });
     for (const id of ['battery', 'motor', 'computer', 'cooler']) { partOk[id] = parts[id] ?? 100; const o = node(`hang_${id}`); if (o) o.scale.setScalar(partOk[id] < 12 || wreck ? 1 : 0.0001); }
     stateLamps(0);
-    lampsNow(); show();
+    lampsNow(); seated(); show();
   }
   function stateLamps(t) {
     for (const id of ['battery', 'motor', 'computer', 'cooler']) {
@@ -452,7 +483,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
       l.o.scale.x = l.mode === 'stretch' ? len / l.L : 1;
     }
     steerYoke();
-    if (level === 0) lay();
+    if (level === 0) { lay(); if (who === 1 && !wreck) drive(); }
   }
   function blink() {
     const t = now();
@@ -488,6 +519,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     // beyond the agreed API
     kind, livery, seats, grips,
     engine: lampSwitch('engine'),
+    crew(v) { v = v === 1 || v === 2 ? v : 0; if (v !== who) { who = v; seated(); } },
     fill(k) { k = clamp(k); const v = 0.25 + 1.4 * k; set('level', 0.08 * v, 0.7 * v, 1.1 * v); const o = node('level'); if (o) o.scale.y = Math.max(0.02, k); },
     setPlate(i) { plate.set(...plateShift(((i % PLATES.length) + PLATES.length) % PLATES.length)); },
     dispose() {

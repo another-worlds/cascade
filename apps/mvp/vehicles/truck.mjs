@@ -4,6 +4,7 @@
 // water. Numbers: data/mvp-region.json, vehicles.truck.
 import {onPlane} from './solid.mjs';
 import {SIGNS, wheel, suspension, fender, seat, yoke, pedals, lever, lampRound, lampBar, rail, bolts, handle, statusLamp, towHook, numberPlate, ribbon, bent, torn, charm, seam, screws, tread, rounded, rrect, mad, norm} from './parts.mjs';
+import {crew} from './crew.mjs';
 import {both, chain, clipY, offsetPoly, sidestop, strips, screenBox} from './shapes.mjs';
 
 export const EYE = [-0.6, 2.42, -3.0];
@@ -525,6 +526,7 @@ function inside(s) {
   for (const g of [-1, 1]) seat(s, [g * 0.6, 1.80, -2.74], {w: 0.56, d: 0.5, h: 0.66, base: 0.42, tilt: 12});
   yoke(s, [-0.6, 1.872, -3.50], {tilt: 38, w: 0.42, column: 0.34, badge: 'vol'});
   pedals(s, [-0.6, 1.70, -4.02], {gap: 0.2});
+  crew(s, [-0.6, 1.80, -2.74], {eye: EYE, floor: 0.42, wide: 0.35, badge: 'vol'});
 }
 
 /** What the game asks of the truck. */
