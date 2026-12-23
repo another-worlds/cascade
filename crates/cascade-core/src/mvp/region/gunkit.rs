@@ -23,7 +23,7 @@ use super::super::World;
 use super::super::economy::Res;
 use super::super::math::dist;
 use super::Region;
-use super::forge::SHOP_Q;
+use super::forge::{Order, SHOP_Q};
 use super::person::{TLoc, Thing};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -150,6 +150,14 @@ fn whose(p: &Value, t: &Thing) -> (Option<String>, bool) {
         ),
         None => (t.owner.clone(), t.stolen),
     }
+}
+
+/// The same mark for a unit that goes into a weapon.
+fn mark(x: &Thing, t: &Thing) -> Value {
+    if (&x.owner, x.stolen) == (&t.owner, t.stolen) {
+        return Value::Null;
+    }
+    json!({"owner": x.owner, "stolen": x.stolen})
 }
 
 impl World {
@@ -655,8 +663,9 @@ impl World {
         let mut m = self.kit_passport(t).ok_or("это не оружие")?;
         let p = x.module.clone().unwrap_or_default();
         let mut one = json!({"q": p["q"].as_i64().unwrap_or(SHOP_Q), "own": p["own"] == true});
-        if (&x.owner, x.stolen) != (&t.owner, t.stolen) {
-            one["from"] = json!({"owner": x.owner, "stolen": x.stolen});
+        let from = mark(x, t);
+        if !from.is_null() {
+            one["from"] = from;
         }
         if slot == STOCK {
             if let Some(o) = m.as_object_mut() {
@@ -724,6 +733,21 @@ impl World {
         } else {
             self.region.arms.cells.insert(t.id.clone(), units);
         }
+    }
+
+    /// Whose a unit is that comes off the player's weapon in the cradle of the
+    /// big bench; what is a customer's has the mark of its job instead.
+    pub(crate) fn gunkit_whose(&self, o: &Order, from: &Value) -> (Option<String>, bool) {
+        let gun = o.thing.as_deref().filter(|_| o.job.is_none());
+        gun.and_then(|id| self.thing(id))
+            .map_or((None, false), |t| whose(&json!({"from": from}), &t))
+    }
+
+    /// The mark of a carried unit that goes into the weapon in the cradle.
+    pub(crate) fn gunkit_from(&self, o: &Order, x: &Thing) -> Value {
+        let gun = o.thing.as_deref().filter(|_| o.job.is_none());
+        gun.and_then(|id| self.thing(id))
+            .map_or(Value::Null, |t| mark(x, &t))
     }
 
     /// The big bench got a carried cell for the weapon in its cradle: what is

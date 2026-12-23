@@ -448,6 +448,48 @@ fn a_cell_takes_along_what_is_left_in_it() {
 }
 
 #[test]
+fn a_stolen_unit_stays_stolen_over_the_big_bench() {
+    let (mut w, eye, b) = at_bench();
+    let start = w.fdata().weapons["rifle"].start.clone();
+    let mine = w.arms_give("rifle", Value::Null, 560, true);
+    let hot = w.arms_make("rifle", &start, 700, "завод", Some("garrison"), TLoc::Sling);
+    w.region.person.get_mut(&hot).unwrap().stolen = true;
+    let go = |w: &mut World, eye: V3, a: Value| {
+        let r = act(w, eye, a.clone());
+        assert_eq!(r["ok"], true, "{a}: {r}");
+        r["thing"].as_str().unwrap_or("").to_string()
+    };
+    let kit = |k: &str, x: &str, v: &str| json!({"kind": format!("gunkit_{k}"), "bench": b, x: v});
+    // The cell of the stolen rifle goes into one's own.
+    go(&mut w, eye, kit("clamp", "thing", &hot));
+    let cell = go(&mut w, eye, kit("off", "slot", "cell"));
+    go(&mut w, eye, kit("take", "", ""));
+    go(&mut w, eye, kit("clamp", "thing", &mine));
+    go(&mut w, eye, kit("off", "slot", "cell"));
+    go(&mut w, eye, kit("on", "thing", &cell));
+    go(&mut w, eye, kit("check", "", ""));
+    go(&mut w, eye, kit("take", "", ""));
+    let spot = w.spot("works", "works_bench").unwrap().1;
+    let l = w.places.get("works").unwrap().frame.to_local(spot);
+    let eye = stand(&mut w, [l[0], 1.6, l[2]]);
+    go(&mut w, eye, json!({"kind": "forge_open", "thing": mine}));
+    let cell = go(&mut w, eye, json!({"kind": "forge_strip", "slot": "cell"}));
+    let c = w.thing(&cell).unwrap();
+    assert_eq!((c.owner.as_deref(), c.stolen), (Some("garrison"), true));
+    go(&mut w, eye, json!({"kind": "forge_insert", "thing": cell}));
+    for p in &mut w.region.forge.order.as_mut().unwrap().parts {
+        p.state = "fixed".into();
+    }
+    go(&mut w, eye, json!({"kind": "forge_check"}));
+    let parts = w.thing(&mine).unwrap().module.unwrap()["parts"].clone();
+    let from = json!({"owner": "garrison", "stolen": true});
+    assert_eq!(
+        (&parts["cell"]["from"], &parts["coil"]["from"]),
+        (&from, &Value::Null)
+    );
+}
+
+#[test]
 fn a_cell_from_a_shelf_brings_no_charge() {
     let (mut w, eye, b) = at_bench();
     let id = w.arms_give("smg", Value::Null, 560, true);

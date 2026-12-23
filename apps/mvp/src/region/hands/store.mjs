@@ -12,8 +12,9 @@ const easeIO = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 *
 /** How far a thing is drawn, m, by its size. */
 const seeOf = (size) => (Math.max(...size) > 0.35 ? 60 : Math.max(...size) > 0.18 ? 40 : 26);
 
-/** A weapon that was folded, or whose parts came off, looks different now (region/gunkit.mjs). */
-const reshaped = (a, b) => !!a.folded !== !!b.folded || (!!b.module && (a.g !== b.g || a.module?.own !== b.module.own));
+/** A weapon that was folded, or whose parts came off or are others, looks different now (region/gunkit.mjs). */
+const swapped = (a, b) => { for (const s in b) if (a?.[s]?.id !== b[s].id || !!a[s].own !== !!b[s].own) return true; return false; };
+const reshaped = (a, b) => !!a.folded !== !!b.folded || (!!b.module && (a.g !== b.g || a.module?.own !== b.module.own || swapped(a.module?.parts, b.module.parts)));
 
 export function createStore(R) {
   const {view, g} = R;
