@@ -672,6 +672,8 @@ node tools\route-showcase.mjs dist $env:TEMP\bot-show --live    # маршрут
 node apps/mvp/tools/route-work.mjs /tmp/mvp /tmp/work               # снимки Full HD + route-work.json
 node apps/mvp/tools/route-work.mjs /tmp/mvp /tmp/work --shots=0     # только проверки (~30 с)
 node apps/mvp/tools/route-work.mjs /tmp/mvp /tmp/work --from=mining # с отладочного старта на Д1
+node apps/mvp/tools/route-work.mjs /tmp/mvp /tmp/work --from=craft  # с верстака: короткий путь до самого конца
+node apps/mvp/tools/route-work.mjs /tmp/mvp /tmp/work --from=risk   # из ангара пояса: перехват и доставка, без ремонта
 ```
 
 ## Бот боя
