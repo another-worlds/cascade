@@ -38,6 +38,7 @@ const MAY = [
   [null, /curtain|strip/i, 'a curtain of strips'],
   [null, /^(ground|terrain|roads?|track|trail|paint)/i, 'the ground itself'],
   ['relay', /./, 'the thin braces of the mast on the side of the box: one ducks under them', [0, 2.55, 2.1]],
+  ['prison', /^prison:in:solid/, 'the rock over the service stairs: one climbs under it, a box here shuts the way out', [26, 19.2, 1.7]],
 ];
 
 const page = await openNodePage(resolve(build), '?debug&fixed=1');
