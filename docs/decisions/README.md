@@ -75,4 +75,6 @@ stay as a record.
 | [0066](0066-the-big-bench-and-one-engine-of-repair.md) | The big bench and one engine of repair: a thing is its parts, a fault is a pair of readings | proposed, 2026-12-23 |
 | [0067](0067-the-wristband-is-one-device.md) | The wristband: one device of eight pages, one map from the system to the room | proposed, 2026-12-23 |
 | [0068](0068-work-by-hand-in-grams.md) | Work by hand: every gram comes from a face or a stock, and the gauge is on the machine | proposed, 2026-12-23 |
+| [0070](0070-the-air-and-the-picture.md) | The air has light in it, and the picture is made last | proposed, 2026-12-23 |
 | [0073](0073-rooms-that-no-opening-shows.md) | Rooms that no opening shows are not drawn | proposed, 2026-12-23 |
+| [0075](0075-the-start-at-once-and-panels-that-paint-what-changed.md) | The start screen is there at once, and a panel paints only what changed | proposed, 2026-12-23 |

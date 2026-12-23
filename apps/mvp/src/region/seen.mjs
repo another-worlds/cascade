@@ -313,7 +313,7 @@ export function createSeen({renderer, scene, camera, built, ship, sun, shadows})
     if (!info.on || !info.crop) return;
     const [x0, y0, x1, y1] = info.crop, eye = info.eye;
     C.set(2 / (x1 - x0), 0, 0, -(x1 + x0) / (x1 - x0), 0, 2 / (y1 - y0), 0, -(y1 + y0) / (y1 - y0), 0, 0, 1, 0, 0, 0, 0, 1);
-    F.setFromProjectionMatrix(C.multiply(VP), camera.coordinateSystem);
+    F.setFromProjectionMatrix(C.multiply(VP), camera.coordinateSystem, camera.reversedDepth);
     const walk = (o) => {
       if (!o.visible) return;
       if (o.isMesh && o.frustumCulled && !o.isInstancedMesh && o.geometry.boundingSphere && !F.intersectsObject(o)) { if (o.children.length === 0) hideFromEyes(o); }

@@ -202,7 +202,7 @@ export function createImpacts({core, game, view, work}) {
   /** The light source with the smallest `far(its place)`, a number or null. */
   function lampBy(far) {
     let best = null;
-    for (const kind of ['point', 'spot']) view.lamps.sources[kind].forEach((s, i) => {
+    for (const kind of ['point', 'cone', 'spot']) view.lamps.sources[kind].forEach((s, i) => {
       if (s.name === 'impact-lamp' || !(s.intensity > 0) || !s.visible) return;
       for (let q = s; q; q = q.parent) if (q === view.ship.group || q.name === 'guards') return;
       s.getWorldPosition(v3);

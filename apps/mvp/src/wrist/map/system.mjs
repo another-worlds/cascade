@@ -85,7 +85,7 @@ export function createSystemMap({core}) {
       d[i + 3] = Math.round(255 * Math.min(1, (1 - Math.sqrt(r2)) * S / 2));
     }
     b.g.putImageData(img, 0, 0);
-    b.ink = b.row;
+    b.ink = b.canvas.version = b.row;
     version++;
   }
 
