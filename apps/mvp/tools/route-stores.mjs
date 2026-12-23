@@ -6,7 +6,8 @@
 //   two things asked for at once come one after another → from the screen
 //   straight out of the pack → the post takes the flask to «Купол» for whole
 //   credits → the town: the flask lies in the store there, comes up, the hand
-//   takes it → the city: in at one hatch, out at another
+//   takes it → the city: in at one hatch, out at another; the multitool and the
+//   carbine go in as well, their keys find nothing then
 //
 // Usage: node tools/route-stores.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=hub,town,city]
 import {runBot} from './region-bot.mjs';
@@ -158,6 +159,17 @@ await runBot('route-stores', async ({page, opt, log, check, shot, ev}) => {
       return {id: t.id, name: t.name, r};
     });
     await shot('city-home');
+    const tools = await ev(() => {
+      const B = __bot, out = {};
+      for (const [key, kind] of [['Digit1', 'multitool'], ['Digit2', 'carbine']]) {
+        B.key(key); B.idle(); B.wait(0.5);
+        const t = B.held(), up = B.R.W.tool; if (t?.kind !== kind) B.stop(`${key} gave ${t?.kind}`);
+        const r = B.putIn('city_home'); B.key(key); B.idle(); B.wait(0.3);
+        out[kind] = {up, there: B.here('city').includes(t.id), count: B.count(t.id), tool: B.R.W.tool, hand: B.held()?.kind ?? null, said: r.said};
+      }
+      return out;
+    });
+    check('the multitool and the carbine go into a store like any thing, after that keys 1 and 2 find nothing', Object.values(tools).every((t) => t.up && t.there && t.count === 1 && !t.tool && !t.hand), tools);
     const d = await ev(({id, name}) => {
       const B = __bot, H = 'city_port'; B.jump('city-hangar-1-pad'); B.wait(0.5);
       const s = B.before(H); B.wait(0.4);

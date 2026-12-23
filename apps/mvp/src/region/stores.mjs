@@ -202,7 +202,6 @@ export function createStores(R) {
     if (why) return {ok: false, reason: `${why[0]}: ${why[1]}`};
     if (where.at === 'hand') return {ok: putIn(h)};
     if (ctx.held && ctx.two(ctx.held.kind)) return {ok: false, reason: 'Руки заняты: сначала сдайте то, что держите'};
-    if (R.W.tool) R.W.tool = null;
     ctx.play(awayMove(ctx.rig, {
       where: where.at === 'back' ? 'pack' : where.at, both: where.at === 'back',
       run: () => { const r = ctx.send('thing_draw', {thing: d.id}, null); if (r.ok) R.sfx('hand_stow', {where: where.at === 'back' ? 'pack' : where.at, gain: 0.45, out: true}); else R.sfx('ui', {kind: 'deny', gain: 0.3}); },
