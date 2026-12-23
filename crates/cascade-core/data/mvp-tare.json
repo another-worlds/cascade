@@ -41,7 +41,7 @@
   "tap": {"ml_s": 420, "big_ml_s": 2600, "free_ml": 2000},
   "rack": {"energy_s": 9.0, "rack_per_energy": 0.25, "gun": 1.0, "car_m": 5.5, "empty_pct": 60},
   "blast": {"at": 45, "fuse_s": 4.0, "chain_s": 0.35, "r": 7.5, "player": 85, "car": 90, "squad": 120, "crate": 70, "jolt": 7.0},
-  "pay": {"whole": 90, "per_pct": 2, "late_rep": 0},
+  "pay": {"whole": 90, "per_pct": 2},
   "care": {
     "cold": {"name": "Холод", "line": "держать ниже +8 °C", "pay_pct": 130, "rep": 2},
     "fragile": {"name": "Хрупкое", "line": "сдать не ниже 90 %", "pay_pct": 135, "rep": 2},

@@ -37,7 +37,7 @@ export function createBlast(R) {
   const sets = [0, 1, 2].map(() => {
     const G = new THREE.Group(), bits = new THREE.InstancedMesh(box, mat, N), burn = new THREE.Mesh(disc, soot), fire = FIRE.map((f) => glowSprite(new THREE.Color(...f.a), f.size, 1));
     for (let i = 0; i < N; i++) bits.setColorAt(i, new THREE.Color(WALLS[i % WALLS.length]));
-    bits.frustumCulled = false; bits.castShadow = false; burn.renderOrder = 1; for (const m of fire) m.renderOrder = 6; // before the smoke
+    bits.frustumCulled = false; bits.castShadow = false; burn.renderOrder = 3; /* over the pools of light that lie on the ground */ for (const m of fire) m.renderOrder = 6; // before the smoke
     G.add(bits, burn, ...fire); G.visible = false; root.add(G);
     return {G, bits, burn, fire, t: 1e9, at: null, up: null, p: []};
   });
