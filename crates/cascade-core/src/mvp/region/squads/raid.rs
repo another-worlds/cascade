@@ -47,6 +47,8 @@ pub struct Raid {
     /// when the truck is our own.
     pub had: i64,
     pub load: Vec<Option<String>>,
+    /// The player's bullets that struck the truck.
+    pub stray: u32,
     /// The player took the raiders' side.
     pub ally: bool,
     /// Crates that the player took off the truck.
@@ -775,6 +777,20 @@ impl World {
             self.message("Кордон", &format!("{line}."), "");
         }
         self.raid_phase(r, "leave");
+    }
+
+    /// The player's bullet has struck this vehicle: is it a stray one? He
+    /// fires from behind the truck that he defends, so two are forgiven; the
+    /// third is meant.
+    pub(crate) fn raid_stray(&mut self, i: usize) -> bool {
+        let raids = &mut self.region.squads.raids;
+        let r = raids
+            .iter_mut()
+            .find(|r| r.truck == i && r.phase == "fight" && !r.ally);
+        r.is_some_and(|r| {
+            r.stray += 1;
+            r.stray < 3
+        })
     }
 
     /// The player fired at a truck that is being robbed, at those who guard

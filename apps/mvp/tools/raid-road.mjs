@@ -29,7 +29,7 @@ await run(async (page) => {
     });
     await shot('truck');
     const end = await step('бой', (B) => {
-      let none = 0, low = false, hid = 0;
+      let none = 0, low = false, hid = 0, corner = 1;
       const V = B.R.vehicles, c = V.byId(B.raid().truck), foes = () => B.R.squads.people.list.filter((m) => m.side > 0.5 && m.pose !== 7 && m.pose !== 8);
       // The side of the truck that the raiders do not see: its middle is a wall, its corner a place to fire from.
       const behind = (z) => { const l = foes().reduce((a, m) => a + B.R.helpers.qunrot(c.q, m.pos.map((v, i) => v - c.pos[i]))[0], 0); return B.g.frame.toLocal(V.toSys(c.id, [-(Math.sign(l) || 1) * (c.def.wid / 2 + 1.0), 0, z])); };
@@ -37,12 +37,13 @@ await run(async (page) => {
       const t = B.until(() => B.raid()?.phase !== 'fight' || B.g.frame.id !== 'ground', 240, 'the fight', () => {
         // Hit hard he sits behind the truck until the health is back, as a person would.
         if (!low && B.health() < 55) { low = true; hid++; walk(behind(0)); }
-        if (low) { if (B.health() < 88 && foes().length) return; low = false; walk(behind(c.def.len / 2 + 0.4)); }
+        if (low) { if (B.health() < 88 && foes().length) return; low = false; walk(behind(corner * (c.def.len / 2 + 1.2))); }
         const d = B.rifle(75);
         none = d ? 0 : none + 0.1;
-        // Nobody near enough: towards the nearest of them.
+        // Nobody in the sight: from the other corner of the truck, then towards the nearest of them.
         if (none > 3) {
-          none = 0;
+          none = 0; corner = -corner;
+          walk(behind(corner * (c.def.len / 2 + 1.2)));
           const m = B.R.squads.people.list.filter((x) => x.side > 0.5 && x.pose !== 7 && x.pose !== 8).sort((a, b) => a.d - b.d)[0];
           if (m && m.d > 45) { const q = B.g.frame.toLocal(m.pos), b = B.g.body.pos, k = (m.d - 40) / m.d; B.M.input({Mouse0: false, Mouse2: false}); try { B.walk([b[0] + (q[0] - b[0]) * k, q[1], b[2] + (q[2] - b[2]) * k], 1.5); } catch { /* the next look */ } }
         }

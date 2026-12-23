@@ -681,6 +681,27 @@ fn who_beats_a_raid_off_is_paid_by_the_crate() {
 }
 
 #[test]
+fn a_stray_bullet_makes_nobody_a_raider() {
+    let mut w = World::new(SEED);
+    let (truck, _) = raid_near(&mut w);
+    let c = &w.region.fleet.cars[truck];
+    let (id, at) = (format!("car:{}", c.id), c.pos);
+    let crimes = |w: &World| {
+        w.region
+            .law
+            .deeds
+            .iter()
+            .filter(|d| d.kind == "damage")
+            .count()
+    };
+    for n in 1..=3 {
+        w.region_hit(&id, 25, at, "player");
+        assert_eq!(w.region.squads.raids[0].ally, n == 3, "bullet {n}");
+        assert!(n == 3 || crimes(&w) == 0, "bullet {n}");
+    }
+}
+
+#[test]
 fn a_truck_that_somebody_hides_behind_does_not_burn() {
     let mut w = World::new(SEED);
     let (truck, r) = raid_near(&mut w);

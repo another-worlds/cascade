@@ -277,7 +277,7 @@ impl World {
             let mine = c.rented || matches!(c.owner.as_str(), "player" | "raiders" | "");
             let owner = c.owner.clone();
             self.fleet_hit(i, dmg, at, by);
-            if by == "player" && !mine {
+            if by == "player" && !mine && !self.raid_stray(i) {
                 let org = self.org_of_owner(&owner);
                 self.law_crime("damage", &org, at, "обстреляна чужая машина");
                 self.raid_join(Some(i));

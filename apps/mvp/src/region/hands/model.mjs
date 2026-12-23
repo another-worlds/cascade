@@ -205,8 +205,8 @@ function plates() {
   k.add(bbox(0.044, 0.003, 0.006, 0.0014), ORANGE, {p: [0.0005, 0.0245, -0.031], r: [0.035, 0, 0]});
   // The strap round the wrist.
   k.add(lathe([[0.0328, -0.004], [0.0345, -0.0025], [0.0345, 0.0135], [0.0328, 0.015]], 30), BAND, {p: [0, -0.0008, 0.006], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.80]});
-  // Closed inside: nobody looks through a bent wrist into the sleeve.
-  k.add(lathe([[0, 0], [0.0325, 0], [0.0325, 0.0018], [0, 0.0028]], 30), BAND, {p: [0, -0.0008, 0.0170], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.80]});
+  // Closed inside by a ribbed dome: at a strongly bent wrist it fills the gap to the sleeve, and nobody looks into the ring.
+  k.add(lathe([[0, 0], ...Array.from({length: 15}, (_, i) => { const t = i / 14 * Math.PI / 2; return [i === 14 ? 0 : 0.0332 * Math.cos(t) * (0.985 + 0.015 * Math.cos(i * 2.1)), 0.001 + 0.0285 * Math.sin(t)]; })], 30), BAND, {p: [0, -0.0008, 0.0150], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.80]});
   k.add(bbox(0.022, 0.006, 0.015, 0.002), STEEL, {p: [0.002, 0.0275, 0.0115]});
   out.push(rigid(k, 2));
   FINGERS.forEach((f, i) => {
