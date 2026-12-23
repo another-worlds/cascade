@@ -2536,17 +2536,19 @@ mod tests {
     fn a_wall_stops_a_rover_and_the_blow_is_damage() {
         let mut w = World::new(1);
         let i = enter(&mut w, "v_rover1");
-        // The solid of the outpost that is nearest to its yard, high enough.
+        // The last solid of the outpost behind its pad, high enough, with flat ground before it.
         let pl = w.places.get("outpost").unwrap().clone();
+        let floor = pl.flatten.as_ref().unwrap().radius;
         let s = pl
             .solids
             .iter()
             .filter(|s| s.max[1] - s.min[1] > 2.5 && s.min[1] < 0.3)
+            .filter(|s| s.max[2] < floor - 20.0)
             .max_by(|a, b| a.max[2].total_cmp(&b.max[2]))
             .unwrap()
             .clone();
         let x = (s.min[0] + s.max[0]) * 0.5;
-        let start = pl.frame.to_system([x, 0.0, s.max[2] + 30.0]);
+        let start = pl.frame.to_system([x, 0.0, s.max[2] + 20.0]);
         let xz = w.region.geo.xz(start);
         w.fleet_place(i, xz[0], xz[1], 0.0);
         w.region.fleet.cars[i].q = Rot(Quat::from_basis(pl.frame.x, pl.frame.y, pl.frame.z));

@@ -35,6 +35,7 @@ pub mod forge;
 pub mod geo;
 pub mod labour;
 pub mod law;
+pub mod locks;
 pub mod machines;
 pub mod net;
 pub mod nodes;
@@ -80,6 +81,7 @@ pub struct Region {
     pub story: story::Story,
     pub daily: daily::Daily,
     pub toss: toss::Toss,
+    pub locks: locks::Locks,
     pub folk: folk::Folk,
 }
 
@@ -125,6 +127,7 @@ impl Region {
         r.shift = shift::Shift::new(seed, &r, places);
         r.tare = tare::Tares::new();
         r.story = story::Story::new(&r);
+        r.locks = locks::Locks::new(places);
         r.folk = folk::Folk::new(seed, places);
         r
     }
@@ -167,6 +170,7 @@ impl World {
         self.arms_tick(dt);
         self.law_tick(dt);
         self.prison_tick(dt);
+        self.locks_tick(dt);
         self.squads_tick(dt);
         self.story_tick(dt);
     }
@@ -194,6 +198,7 @@ impl World {
             .or_else(|| self.story_act(kind, a))
             .or_else(|| self.daily_act(kind, a))
             .or_else(|| self.hab_act(kind, a))
+            .or_else(|| self.locks_act(kind, a))
             .or_else(|| self.folk_act(kind, a))
     }
 
@@ -220,6 +225,7 @@ impl World {
             ("story", story::fixed()),
             ("daily", daily::fixed()),
             ("machines", machines::fixed()),
+            ("locks", locks::fixed()),
             ("hab", super::hab::fixed()),
             ("folk", folk::fixed()),
         ] {
@@ -249,6 +255,7 @@ impl World {
             "story": self.story_json(),
             "daily": self.daily_json(),
             "hab": self.hab_json(),
+            "locks": self.locks_json(),
             "folk": self.folk_json(),
         })
     }
