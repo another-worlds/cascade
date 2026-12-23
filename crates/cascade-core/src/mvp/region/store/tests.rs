@@ -172,6 +172,23 @@ fn the_hatch_has_a_size_and_the_store_its_litres() {
 }
 
 #[test]
+fn clothes_go_in_like_anything_and_a_body_never_does() {
+    let mut w = bare("hub_store");
+    for kind in ["overalls", "jacket", "vest", "helmet", "gloves"] {
+        let id = w.thing_make(kind, Value::Null, TLoc::Hand);
+        ok(act(&mut w, "hub_store", json!({"kind": "store_put"})));
+        run(&mut w, 1.5);
+        assert_eq!(at(&w, &id), in_store("hub"), "{kind}");
+    }
+    let id = w.thing_make("body", Value::Null, TLoc::Hands);
+    no(
+        act(&mut w, "hub_store", json!({"kind": "store_put"})),
+        "людей сюда не кладут",
+    );
+    assert_eq!(at(&w, &id), TLoc::Hands);
+}
+
+#[test]
 fn a_bag_goes_with_all_that_is_in_it_and_the_vault_can_unpack_it() {
     let mut w = bare("works_store");
     let bag = w.thing_make("backpack", Value::Null, TLoc::Back);

@@ -87,7 +87,7 @@ export function createStores(R) {
   for (const [weapon, w] of Object.entries(R.data.forge?.weapons ?? {})) LOOK[w.thing] = {name: w.name, module: {type: 'weapon', weapon, parts: Object.fromEntries(Object.entries(w.start).map(([slot, id]) => [slot, {id, q: 600, own: false}]))}};
   let own = [];
   view.prepare.later(() => {
-    own = Object.entries(R.data.things ?? {}).filter(([k, d]) => !(d.price > 0) || LOOK[k]).map(([k, d]) => [k, {name: d.name, ...LOOK[k]}]);
+    own = Object.entries(R.data.things ?? {}).filter(([k, d]) => d.class !== 'body' && (!(d.price > 0) || LOOK[k])).map(([k, d]) => [k, {name: d.name, ...LOOK[k]}]);
     shots.order(own);
   }, () => { for (const [k, d] of own) shots.take(k, d); shots.done(); });
 

@@ -115,7 +115,7 @@ and its lamp. We do not take a window with two lists: here the hand lays the thi
 
 ## How it was checked
 
-13 Rust tests of the rules (`region/store/tests.rs`): in at one hatch and out at another, the
+14 Rust tests of the rules (`region/store/tests.rs`): in at one hatch and out at another, the
 two limits, orders one after another, a bag, a death and an arrest, the post by road, by air
 and over a wreck, a thing counted once at every step. The bot `route-stores` plays it with
 eyes and hands: a flask in at «Перевал», out again, sent to «Купол» and taken there; in at the

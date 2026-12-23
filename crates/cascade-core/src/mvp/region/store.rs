@@ -383,6 +383,9 @@ impl World {
 
     /// Why a thing does not go into a store, if it does not.
     fn store_refuses(&self, store: &str, t: &Thing) -> Option<String> {
+        if self.thing_def(&t.kind).is_some_and(|d| d.class == "body") {
+            return Some("людей сюда не кладут".into());
+        }
         if let Some(why) = too_long(self.thing_cm(t), data().cm) {
             return Some(why);
         }
@@ -1239,7 +1242,7 @@ impl World {
 }
 
 /// What the debugger puts into a store: a dozen different things.
-const DOZEN: [(&str, &str); 14] = [
+const DOZEN: [(&str, &str); 15] = [
     ("rifle", "null"),
     ("carbine", "{\"folded\": true}"),
     ("pistol", "null"),
@@ -1252,6 +1255,7 @@ const DOZEN: [(&str, &str); 14] = [
     ("air", "{\"charge\": 80}"),
     ("tester", "null"),
     ("wrench", "null"),
+    ("vest", "null"),
     ("ingot", "{\"good\": \"alloy\", \"quality\": 640}"),
     ("canister", "{\"ml\": 12000}"),
 ];
