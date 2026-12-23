@@ -40,6 +40,7 @@ pub mod person;
 pub mod prison;
 pub mod roads;
 pub mod shift;
+pub mod shops;
 pub mod squads;
 pub mod story;
 pub mod tare;
@@ -78,6 +79,7 @@ pub struct Region {
     pub story: story::Story,
     pub daily: daily::Daily,
     pub toss: toss::Toss,
+    pub shops: shops::Shops,
 }
 
 impl Region {
@@ -122,6 +124,7 @@ impl Region {
         r.shift = shift::Shift::new(seed, &r, places);
         r.tare = tare::Tares::new();
         r.story = story::Story::new(&r);
+        r.shops = shops::Shops::new();
         r
     }
 }
@@ -140,6 +143,7 @@ pub const SCENARIOS: &[(&str, &[&str])] = &[
     ("touch", daily::STAGES),
     ("cargo", tare::STAGES),
     ("arms", arms::STAGES),
+    ("shops", shops::STAGES),
 ];
 
 impl World {
@@ -159,6 +163,7 @@ impl World {
         self.shift_tick(dt);
         self.forge_tick(dt);
         self.arms_tick(dt);
+        self.shops_tick(dt);
         self.law_tick(dt);
         self.prison_tick(dt);
         self.squads_tick(dt);
@@ -171,7 +176,8 @@ impl World {
             return None;
         }
         let no = self.law_cuffs(kind, a);
-        if let Some(no) = no.or_else(|| self.law_shut(kind, a)) {
+        let no = no.or_else(|| self.law_shut(kind, a));
+        if let Some(no) = no.or_else(|| self.shops_guard(kind, a)) {
             return Some(Err(no));
         }
         self.person_act(kind, a)
@@ -182,6 +188,7 @@ impl World {
             .or_else(|| self.shift_act(kind, a))
             .or_else(|| self.forge_act(kind, a))
             .or_else(|| self.arms_act(kind, a))
+            .or_else(|| self.shops_act(kind, a))
             .or_else(|| self.law_act(kind, a))
             .or_else(|| self.prison_act(kind, a))
             .or_else(|| self.squads_act(kind, a))
@@ -207,6 +214,7 @@ impl World {
             ("shift", shift::fixed()),
             ("forge", forge::fixed()),
             ("arms", arms::fixed()),
+            ("shops", shops::fixed()),
             ("law", law::fixed()),
             ("prison", prison::fixed()),
             ("squads", squads::fixed()),
@@ -235,6 +243,7 @@ impl World {
             "shift": self.shift_json(),
             "forge": self.forge_json(),
             "arms": self.arms_json(),
+            "shops": self.shops_state(),
             "law": self.law_json(),
             "prison": self.prison_json(),
             "squads": self.squads_json(),
@@ -251,6 +260,7 @@ impl World {
         }
         self.law_before_setup(scenario, stage);
         self.arms_leave();
+        self.shops_leave();
         self.region.arms.clouds.clear();
         self.person_setup(scenario, stage)
             .or_else(|| self.vehicle_setup(scenario, stage))
@@ -260,6 +270,7 @@ impl World {
             .or_else(|| self.shift_setup(scenario, stage))
             .or_else(|| self.forge_setup(scenario, stage))
             .or_else(|| self.arms_setup(scenario, stage))
+            .or_else(|| self.shops_setup(scenario, stage))
             .or_else(|| self.law_setup(scenario, stage))
             .or_else(|| self.prison_setup(scenario, stage))
             .or_else(|| self.squads_setup(scenario, stage))
@@ -276,6 +287,7 @@ impl World {
         }
         self.law_wake();
         self.arms_leave();
+        self.shops_leave();
         let p = &mut self.region.person;
         p.water = p.water.max(55.0);
         p.air_s = p.air_max_s;
@@ -512,7 +524,7 @@ mod tests {
             w.step(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0], 0.05);
         }
         type Part = (&'static str, fn(&World) -> serde_json::Value);
-        let parts: [Part; 15] = [
+        let parts: [Part; 16] = [
             ("all", World::region_state_json),
             ("person", World::person_json),
             ("vehicles", World::vehicle_json),
@@ -522,6 +534,7 @@ mod tests {
             ("shift", World::shift_json),
             ("forge", World::forge_json),
             ("arms", World::arms_json),
+            ("shops", World::shops_state),
             ("law", World::law_json),
             ("prison", World::prison_json),
             ("squads", World::squads_json),

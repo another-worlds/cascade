@@ -244,6 +244,30 @@ impl Place {
     }
 }
 
+/// Lay place data over other place data: a place of the same id gets what it
+/// has not, and its lists (solids, spots, terminals, floors) grow.
+fn lay(raw: &mut serde_json::Value, more: &serde_json::Value) {
+    use serde_json::Value;
+    let (Some(base), Some(add)) = (raw.as_object_mut(), more.as_object()) else {
+        return;
+    };
+    for (id, v) in add {
+        let Some(p) = v.as_object() else { continue };
+        let Some(b) = base.get_mut(id).and_then(Value::as_object_mut) else {
+            base.insert(id.clone(), v.clone());
+            continue;
+        };
+        for (k, x) in p {
+            match (b.get_mut(k), x) {
+                (Some(Value::Array(old)), Value::Array(new)) => old.extend(new.iter().cloned()),
+                _ => {
+                    b.insert(k.clone(), x.clone());
+                }
+            }
+        }
+    }
+}
+
 /// Every place, in the order of their ids.
 #[derive(Clone, Debug)]
 pub struct Places {
@@ -253,14 +277,25 @@ pub struct Places {
 }
 
 impl Places {
-    /// The compiled place data.
+    /// The compiled place data, with the walls and the counters of the shops
+    /// (`data/mvp-shops.json`, ADR 0092) laid over the places that they stand
+    /// in.
     pub fn load() -> Places {
-        Places::parse_two(PLACES_JSON, REGION_PLACES_JSON).expect("the place data parses")
+        let laid = || {
+            let mut raw = serde_json::from_str(PLACES_JSON)?;
+            lay(&mut raw, &serde_json::from_str(REGION_PLACES_JSON)?);
+            lay(&mut raw, &super::region::shops::places());
+            Places::typed(raw)
+        };
+        laid().expect("the place data parses")
     }
 
     /// Place data from JSON text.
     pub fn parse(text: &str) -> Result<Places, serde_json::Error> {
-        let raw: serde_json::Value = serde_json::from_str(text)?;
+        Places::typed(serde_json::from_str(text)?)
+    }
+
+    fn typed(raw: serde_json::Value) -> Result<Places, serde_json::Error> {
         let map: BTreeMap<String, serde_json::Value> = serde_json::from_value(raw.clone())?;
         let mut list = Vec::new();
         for (id, v) in map {
@@ -276,31 +311,8 @@ impl Places {
     /// The first file with the second laid over it.
     pub fn parse_two(text: &str, more: &str) -> Result<Places, serde_json::Error> {
         let mut raw: serde_json::Value = serde_json::from_str(text)?;
-        let add: serde_json::Value = serde_json::from_str(more)?;
-        if let (Some(base), Some(add)) = (raw.as_object_mut(), add.as_object()) {
-            for (id, v) in add {
-                let Some(p) = v.as_object() else { continue };
-                match base.get_mut(id).and_then(|b| b.as_object_mut()) {
-                    None => {
-                        base.insert(id.clone(), v.clone());
-                    }
-                    Some(b) => {
-                        for (k, x) in p {
-                            match (b.get_mut(k), x) {
-                                (
-                                    Some(serde_json::Value::Array(old)),
-                                    serde_json::Value::Array(new),
-                                ) => old.extend(new.iter().cloned()),
-                                _ => {
-                                    b.insert(k.clone(), x.clone());
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Places::parse(&raw.to_string())
+        lay(&mut raw, &serde_json::from_str(more)?);
+        Places::typed(raw)
     }
 
     pub fn get(&self, id: &str) -> Option<&Place> {
