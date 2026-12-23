@@ -85,7 +85,7 @@ export function build() {
   P.zone('range', 'range_open', [-21, -8, -130], [430, 80, -62.3], {stand: {min: [-21, -0.6, -78], max: [-8, 3.6, -64]}});
   P.pave([-21, -78, -7.6, -64]);
   P.lane(2.4, [[-10, -66.6], [37.2, -66.6]]);
-  P.solid('counter', [-9.4, 0, -74.4], [-8.7, 1, -67.6], {id: 'lane_rest', style: 'counter'});
+  P.solid('counter', [-9.4, 0, -74.4], [-8.7, 1, -71], {id: 'lane_rest', style: 'counter'}); P.solid('counter', [-9.4, 0, -71], [-8.7, 1, -67.6], {id: 'lane_rest_2', style: 'counter'}); // a longer one is drawn as a canteen's
   P.spot('stand', 'works_lane', [-9.05, 1.05, -71], {yaw: -90, target: [140.5, 1.9, -71], name: 'Открытое стрельбище'});
   P.solid('canopy', [-20.4, 3.4, -77.4], [-8.2, 3.75, -64.6], {id: 'lane_roof', style: 'canopy'});
   for (const [x, z] of [[-19.9, -76.9], [-19.9, -65.1], [-8.7, -76.9], [-8.7, -65.1]]) P.solid('column', [x - 0.16, 0, z - 0.16], [x + 0.16, 3.4, z + 0.16], {id: `lane_c_${x}_${z}`, style: 'column', of: 'lane_roof'});

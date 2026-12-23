@@ -138,7 +138,7 @@ export function createHands(R) {
       cands.push({kind: 'thing', e, p: mad(e.sys, u, e.size[1] * 0.5), r: clamp(Math.max(...e.size) * 0.45, 0.045, 0.30), reach: REACH, ...(boxes.opens(e.kind) ? boxes.focus(e) : null)});
     }
     // With something in the hand an open pack or locker is a place to put it.
-    if (!held) for (const e of store.placed) if (e.sys && dist(e.sys, eye) < REACH + 0.3) cands.push({kind: 'thing', e, p: e.mid ?? e.sys, r: e.r ?? 0.05, reach: REACH, sure: true, bias: -0.15});
+    if (!held) for (const e of store.placed) if (e.sys && dist(e.sys, eye) < REACH + 0.3) cands.push({kind: 'thing', e, p: e.mid ?? e.sys, r: e.r ?? 0.05, reach: REACH, sure: true, bias: -0.15, ...(e.say ? {lines: e.say} : null)});
     // Among things that lie close together the one that the dot is really on: by
     // their boxes, and where several boxes are met by their drawn shapes.
     let on = null, near = 1e9, n = 0;
@@ -188,13 +188,13 @@ export function createHands(R) {
   }
   function atDevice() {
     if (board() || R.work?.terminals?.focus) return true;
-    if (held && (isTwo(held.kind) || held.kind === 'pistol')) return false; // a box in both hands is what one works with there, a pistol speaks for itself
+    if (held && (isTwo(held.kind) || held.kind === 'pistol' || R.arms?.armed)) return false; // a box in both hands is what one works with there, a pistol speaks for itself
     const by = g.t - (R.askedT ?? -1e9) < 2.5 ? R.asker : null;
     if (by && [R.shift, R.forge, R.labour, R.prison].includes(by)) return true;
     return !!g.toast && g.t < g.toast.until && g.toast.a.startsWith('На месте');
   }
   /** Both hands on the carbine, or the pistol before the eye: the wristband's arm waits. */
-  const armed = () => !!R.W?.fight?.carbine || (R.forge?.sidearm?.S.aim ?? 0) > 0.15;
+  const armed = () => !!R.W?.fight?.carbine || (R.forge?.sidearm?.S.aim ?? 0) > 0.15 || !!R.arms?.armed;
   function stepAside(dt, v) {
     const idle = !rig.cur && v < 0.5 && !pack.on && !g.pose && !g.seated && focus?.kind !== 'thing';
     if (!idle) quietT = -1e9; else if (atDevice()) quietT = g.t;

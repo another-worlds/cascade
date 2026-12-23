@@ -5,6 +5,7 @@
 // of its seat (`c`): put at the seat, it is where it belongs.
 import * as THREE from 'three';
 import {Kit, P, metalOf, box, lathe, cyl, ring, tube, pull, circle, print, cell, once, solid, FONT} from './kit.mjs';
+import {longShapes} from './long.mjs';
 
 const PI = Math.PI, D = PI / 180;
 /** An outline of (forward, up) pulled across: forward is −z. */
@@ -294,12 +295,13 @@ function mount(K) {
 }
 function boss(K) { K.box([-0.108, 0.08, -0.066], [-0.09, 0.1, -0.034], P.steel, 0.002); }
 void cell; void FONT; void box;
+Object.assign(SHAPES, longShapes({side, both, winding, disc, crystal, screwX, bore, mount, AX}));
 
-/** The merged geometry of a part: {def, id, own, label}. */
-export function partGeo(id, def, {own = false, label = null} = {}) {
-  return once(`part:${id}:${own ? 1 : 0}:${label ?? ''}`, () => {
+/** The merged geometry of a part: {def, id, own, label}; `open`: without what a hand moves on it. */
+export function partGeo(id, def, {own = false, label = null, open = false} = {}) {
+  return once(`part:${id}:${own ? 1 : 0}:${label ?? ''}${open ? ':open' : ''}`, () => {
     const K = new Kit();
-    SHAPES[def.shape](K, {id, own, len: def.len ?? 0, label});
+    SHAPES[def.shape](K, {id, own, len: def.len ?? 0, label, open});
     // A silencer is drawn round its own middle: its seat hangs on the barrel's end.
     if (def.on !== 'barrel') K.all({p: def.c.map((v) => -v)});
     return K.merge();
@@ -312,7 +314,7 @@ export function seatOf(data, parts, id) {
   const def = data.parts[id];
   if (def.on !== 'barrel') return def.c;
   const b = parts.map((p) => data.parts[p]).find((p) => p.slot === 'barrel');
-  return [def.c[0], def.c[1], -(b?.slot && b.shape === 'p_barrel' ? 0.18 : 0.5) - (b?.len ?? 0.27) + def.c[2]];
+  return [def.c[0], def.c[1], -(b?.base ?? 0.5) - (b?.len ?? 0.27) + def.c[2]];
 }
 /** Where a fastener is in the thing's axes. */
 export function fixAt(data, parts, id, i) {
@@ -347,13 +349,13 @@ export function fixGeo(k, up = false) {
 // ---------- whole things ----------
 
 /** One geometry of an assembled weapon or module: `ids` its parts, `own` a set of the player's own. */
-export function wholeGeo(data, ids, own = new Set(), label = null) {
-  const key = `whole:${ids.join(',')}:${[...own].join(',')}:${label ?? ''}`;
+export function wholeGeo(data, ids, own = new Set(), label = null, open = false) {
+  const key = `whole:${ids.join(',')}:${[...own].join(',')}:${label ?? ''}${open ? ':open' : ''}`;
   return once(key, () => {
     const K = new Kit();
     for (const id of ids) {
       const def = data.parts[id], s = seatOf(data, ids, id);
-      const g = partGeo(id, def, {own: own.has(id), label: def.shape === 'cover' ? label : null}).clone().translate(...s);
+      const g = partGeo(id, def, {own: own.has(id), label: def.shape === 'cover' ? label : null, open}).clone().translate(...s);
       K.list.push(g);
       def.fix.forEach((f, i) => {
         const a = fixAt(data, ids, id, i), c = f.k === 'turn' ? [0, a[1], a[2]] : a;
@@ -366,11 +368,11 @@ export function wholeGeo(data, ids, own = new Set(), label = null) {
   });
 }
 /** The parts of a made weapon (its passport) as `wholeGeo` wants them. */
-export function wholeOf(data, module) {
+export function wholeOf(data, module, open = false) {
   if (module?.type === 'weapon' && module.parts) {
     const order = data.weapons[module.weapon ?? 'carbine'].slots.map((s) => s.slot);
     const ps = order.map((s) => module.parts[s]).filter((p) => p?.id);
-    return wholeGeo(data, ps.map((p) => p.id), new Set(ps.filter((p) => p.own).map((p) => p.id)));
+    return wholeGeo(data, ps.map((p) => p.id), new Set(ps.filter((p) => p.own).map((p) => p.id)), null, open);
   }
   if (module?.type === 'module' && data.modules[module.module]) {
     const m = data.modules[module.module], ids = m.parts.map((id) => (id === 'board' ? module.board ?? id : id));
