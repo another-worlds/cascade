@@ -1422,9 +1422,14 @@ impl World {
         Value::Object(out)
     }
 
-    /// What a vend of a node asks for a thing: water and food follow the
-    /// node's own shortage.
+    /// What a vend of a node asks this player for a thing (the name they have
+    /// there: `law_fair`).
     pub(crate) fn vend_price(&self, node: &str, kind: &str) -> i64 {
+        self.law_fair(node, self.vend_base(node, kind))
+    }
+
+    /// … and anybody: water and food follow the node's own shortage.
+    fn vend_base(&self, node: &str, kind: &str) -> i64 {
         let Some(d) = self.thing_def(kind) else {
             return 0;
         };
