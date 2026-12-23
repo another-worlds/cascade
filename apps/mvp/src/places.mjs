@@ -241,13 +241,6 @@ const STYLE = {
   ice: () => facadeMaterial('ice', {color: 0xe8eff5, windows: false, seam: 0.06, seamU: 6, seamV: 6}),
   water: () => facadeMaterial('water_tank', {color: 0xd9e4ec, windows: false, seam: 0.08, seamU: 4, seamV: 4, band: [2, 4, 1, 0], bandColor: 0x3d86c6}),
   conveyor: () => facadeMaterial('conveyor', {color: 0x6f767e, windows: false, seam: 0.25, seamU: 5, seamV: 14, band: [12, 14, 1, 0], bandColor: C.yellow}),
-  // The outpost on the moon (showcase stage 5): clean light panels with an
-  // orange band and a strip of windows, graphite fittings, lit crates.
-  outpost_module: (place) => facadeMaterial('outpost_module:' + place.id, {outer: place.outer, color: 0x9fa6ad, winW: 1.6, floorH: 5, mull: 0.5, sill: 0.42, head: 0.62, lit: 0.75, minH: 3.5, seam: 0.12, seamU: 3, seamV: 5, glass: 0x1b2833, litColor: 0xffe4c0, litInt: 2.2, litMin: 0.6, roof: 0x5a6068, band: [0, 0.9, 1, 0], bandColor: C.orange, ao: 0.25, aoH: 2, rough: 0.55, metal: 0.15}),
-  outpost_dark: () => std('outpost_dark', 0x2c3036, 0.5, 0.35),
-  outpost_crate: () => facadeMaterial('outpost_crate', {color: 0xc4c8cc, windows: false, seam: 0.25, seamU: 1.25, seamV: 1.25, roof: 0x9aa0a6, rough: 0.6, metal: 0.1}),
-  outpost_tube: () => facadeMaterial('outpost_tube', {color: 0xb9bec4, windows: false, seam: 0.15, seamU: 2.5, seamV: 2.5, rough: 0.5, metal: 0.3}),
-  outpost_screen: () => facadeMaterial('outpost_screen', {color: 0x74797f, windows: false, seam: 0.12, seamU: 1.5, seamV: 1, roof: 0x7d8187, band: [1.6, 1.75, 1, 0], bandColor: C.yellow, rough: 0.9, metal: 0}),
   // The Lorville-like city (showcase, 22.12): warm concrete, graphite and
   // Hurston khaki masses with sparse warm windows, the dark bronze tower.
   hab7: (ctx) => facadeMaterial('hab7', {color: 0x55585c, winW: 8, floorH: 10.2, mull: 0.3, sill: 0.46, head: 0.6, lit: 0.45, seam: 0.16, seamU: 8, seamV: 5.1, outer: ctx.towerOuter, glass: 0x1c1e21, litColor: 0xffc98a, roof: 0x33363a, band: [0, 6, 1, 0], bandColor: 0x3a3d41, ao: 0.3, aoH: 6}),
@@ -544,7 +537,7 @@ export function buildPlace(placeId, data) {
   const ctx = {id: placeId, outer: null, far: false};
 
   // Outer bounds of carved blocks: windows only on their outside faces.
-  const outerOf = {station: {min: [-300, -14, -260], max: [300, 24, -60]}, belt_station: {min: [-475, -110, -150], max: [475, 30, 150]}, outpost: {min: [-9, 0, -24], max: [9, 5, -8]}};
+  const outerOf = {station: {min: [-300, -14, -260], max: [300, 24, -60]}, belt_station: {min: [-475, -110, -150], max: [475, 30, 150]}};
   ctx.outer = outerOf[placeId] ?? null;
   ctx.towerOuter = (place.decor ?? []).find((d) => d.kind === 'apartment')?.tower ?? null;
   const lvAnchors = {};
@@ -564,9 +557,6 @@ export function buildPlace(placeId, data) {
       tint = new THREE.Color(v, v * (0.99 + r * 0.02), v * (1.0 + (r - 0.5) * 0.04));
     } else if (st === 'containers') {
       const pal = [0xc74b2a, 0x2c6fa8, 0xd8a23a, 0x3c8a5e, 0xe8eaec, 0x7b4fa0, 0xe8752a];
-      tint = new THREE.Color(pal[Math.floor(r * pal.length)]);
-    } else if (st === 'outpost_crate') {
-      const pal = [0x3a3f46, 0xe8752a, 0x2f6f86, 0x3a3f46, 0xd9dde1];
       tint = new THREE.Color(pal[Math.floor(r * pal.length)]);
     }
     if (s.shape === 'cyl_y') batch.add(st + ':cyl', unitCylY, mat, [(s.min[0] + s.max[0]) / 2, (s.min[1] + s.max[1]) / 2, (s.min[2] + s.max[2]) / 2], [s.max[0] - s.min[0], s.max[1] - s.min[1], s.max[2] - s.min[2]], tint);
@@ -648,7 +638,7 @@ export function buildPlace(placeId, data) {
   }
 
   // --- rooms: ceiling lights (the rooms of a kit bring their own, see kit.mjs) ---
-  for (const r of placeId === 'belt_station' || placeId === 'settlement' ? [] : place.rooms ?? []) {
+  for (const r of ['belt_station', 'settlement', 'outpost'].includes(placeId) ? [] : place.rooms ?? []) {
     if (['hangar', 'hangar_rec', 'apartment', 'home_corridor', 'home_lobby', 'hall', 'passage', 'works'].includes(r.kind)) continue;
     const y = r.max[1] - 0.12;
     const w = r.max[0] - r.min[0], d = r.max[2] - r.min[2];

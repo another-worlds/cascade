@@ -108,7 +108,7 @@ function install(dist, query) {
   set('WebGL2RenderingContext', class {}); set('WebGLRenderingContext', class {});
   const was = globalThis.fetch;
   set('fetch', async (u, o) => {
-    const s = String(u?.url ?? u);
+    const s = new URL(String(u?.url ?? u), globalThis.location.href).href;
     if (s.startsWith('file:')) return new Response(await readFile(fileURLToPath(s.split('?')[0])), {headers: {'Content-Type': s.includes('.wasm') ? 'application/wasm' : 'application/octet-stream'}});
     if (s.startsWith('blob:') || s.startsWith('data:')) return new Response(new Uint8Array(0));
     return was(u, o);

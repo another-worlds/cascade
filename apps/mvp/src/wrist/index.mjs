@@ -92,6 +92,7 @@ export function createWristband() {
       act: (kind, extra = {}) => { const r = region?.act ? region.act(kind, extra) : work.W.act(kind, extra); dirty = true; X.sfx(r?.ok ? 'press' : 'deny'); return r; },
       // A change of the page has its own sound (audio/director.mjs).
       go: (id, p = {}) => { const i = apps.findIndex((a) => a.id === id), was = page; if (i >= 0) { dev.setPage(i, p); if (page === was) X.sfx('select'); } },
+      take: (t) => apps[1].take(t),
       /** The data of the vehicle the player rides now, or null on foot. */
       riding: () => { const v = region?.vehicles?.riding; return v ? m.data.vehicles?.[v.kind] ?? null : null; },
       /** Metres left on the route from here. */
@@ -217,9 +218,15 @@ export function createWristband() {
     if ((dirty || parked) && now - drawnAt >= gap) redraw();
     band.cursorAt(want ? cursor : null);
   };
+  /** What the visor has to say now goes to the footer, but not the law's line on a page that tells it itself. */
+  function word() {
+    const {toast: t, t: now} = ctx.game.g;
+    return t && now < t.until && !(t.law && apps[page].tellsLaw) ? t : null;
+  }
+  const turn = () => Math.floor(ctx.game.g.t / 2.4) % 2 === 1;
   function signature() {
-    const m = X.m, g = ctx.game.g, t = g.toast && g.t < g.toast.until ? g.toast.a + g.toast.b : '';
-    return `${page}|${m.clock}|${m.wallet}|${m.unread}|${t}|${apps[page].sig?.() ?? Math.floor(m.t * 2)}`;
+    const m = X.m, t = word();
+    return `${page}|${m.clock}|${m.wallet}|${m.unread}|${t ? t.a + t.b + turn() : ''}|${apps[page].sig?.() ?? Math.floor(m.t * 2)}`;
   }
   function redraw() {
     drawnAt = performance.now(); dirty = false;
@@ -306,18 +313,19 @@ export function createWristband() {
     });
   }
   function footer(ui, app) {
-    const g = ctx.game.g, y = PH - FOOT;
+    const y = PH - FOOT;
     ui.rect(RAIL, y, PW - RAIL, FOOT, 'rgba(6,16,22,0.94)');
     ui.line([[RAIL, y], [PW, y]], C.line, 1.5);
     ui.field(RAIL, y, PW - RAIL, FOOT, () => {
-      const t = g.toast && g.t < g.toast.until ? g.toast : null;
-      const right = 'Tab — убрать';
+      const t = word(), right = 'Tab — убрать';
       const rw = ui.text(right, PW - 40, y + 37, T.xs, C.dim, {align: 'right', weight: 500});
       const max = PW - RAIL - 28 - rw - 90;
       if (t) {
         ui.circle(RAIL + 36, y + 28, 7, C.cyan);
-        const w = ui.text(t.a, RAIL + 56, y + 38, T.xs, C.text, {weight: 650, max: max - 30});
-        if (t.b && max - w > 160) ui.text(t.b, RAIL + 56 + w + 22, y + 38, T.xs, C.soft, {weight: 500, max: max - w - 60});
+        // Two lines too long for one stand by turns.
+        const wa = ui.measure(t.a, T.xs, 650), both = !t.b || wa + 22 + ui.measure(t.b, T.xs, 500) < max - 30, second = !both && turn();
+        if (!second) ui.text(t.a, RAIL + 56, y + 38, T.xs, C.text, {weight: 650, max: max - 30});
+        if (t.b && (both || second)) ui.text(t.b, RAIL + 56 + (both ? wa + 22 : 0), y + 38, T.xs, C.soft, {weight: 500, max: max - 30});
       } else {
         const to = app.leadTo?.();
         ui.text(app.hints?.() ?? (to ? `E — нажать · R — вести: ${X.m.shortOf(to)} · правая — назад` : 'E или левая кнопка — нажать · правая — назад'), RAIL + 28, y + 37, T.xs, C.dim, {weight: 500, max});

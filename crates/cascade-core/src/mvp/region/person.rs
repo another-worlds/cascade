@@ -1096,10 +1096,7 @@ impl World {
         }
         let place = a["place"].as_str().ok_or("нет place")?;
         let id = a["spot"].as_str().ok_or("нет spot")?;
-        let (s, at) = self
-            .spot(place, id)
-            .map(|(s, at)| (s, at))
-            .ok_or("нет такого шкафа")?;
+        let (s, at) = self.spot(place, id).ok_or("нет такого шкафа")?;
         if s["kind"].as_str() != Some("locker") {
             return Err("это не шкаф".into());
         }

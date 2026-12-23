@@ -24,6 +24,9 @@ import {createCockpit} from './cockpit/index.mjs';
 import {createStart} from './start.mjs';
 import {loadModels} from './models.mjs';
 import {loadKits} from './kit.mjs';
+import {loadPeople} from './people.mjs';
+import {loadVehicles} from './region/vehicle-models.mjs';
+import {loadLooks} from './region/look2.mjs';
 import {sub, norm, qunrot, D2R} from './game/math.mjs';
 
 const params = new URLSearchParams(location.search);
@@ -41,8 +44,7 @@ const coreMod = await import(/* @vite-ignore */ pkg + 'cascade_web.js');
 await coreMod.default({module_or_path: pkg + 'cascade_web_bg.wasm'});
 const core = new coreMod.MvpWorld(Number(params.get('seed') ?? 205));
 const places = JSON.parse(core.places());
-await loadModels();
-await loadKits();
+await Promise.all([loadModels(), loadKits(), loadPeople(), loadVehicles(), loadLooks()]);
 
 // ---- settings (kept between visits)
 let saved = {};

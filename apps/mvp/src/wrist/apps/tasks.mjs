@@ -156,7 +156,7 @@ export function createTasksApp(X) {
       const row2 = [];
       if (t.claim) row2.push({id: 'task:claim', text: 'Получить расчёт', icon: 'credit', main: true, onPress: () => claim(t)});
       if (can) row2.push({id: 'task:take', text: act ? 'Взять наряд' : 'Взять', icon: 'check', main: true, onPress: () => take(t)});
-      if (act && !tracked && !t.claim) row2.push({id: 'task:track', text: 'Отслеживать', icon: 'target', main: true, onPress: () => follow(t)}); // it leads there too
+      if (act && !tracked && !t.claim) row2.push({id: 'task:track', text: 'Отслеживать', icon: 'target', main: !can, onPress: () => follow(t)}); // it leads there too
       if (t.target && t.group !== 'done') {
         row2.push({id: 'task:map', text: t.src === 'story' && open ? 'Где доска' : 'На карте', icon: 'map', main: !can && !t.claim && (tracked || !act), onPress: () => X.go('map', {target: t.target})});
         if (!can && !(act && !tracked && !t.claim)) row2.push({id: 'task:lead', text: m.target?.id === t.target.id ? 'Ведёт' : 'Вести', icon: 'route', disabled: m.target?.id === t.target.id, onPress: () => { if (act) follow(t); X.dev.map.setTarget({...t.target}); X.dirty(); }});
@@ -171,12 +171,15 @@ export function createTasksApp(X) {
   }
 
   return {
-    id: 'tasks', title: 'Задания', icon: 'tasks',
+    id: 'tasks', title: 'Задания', icon: 'tasks', take,
     /** Money that waits to be taken. */
     badge: () => m.tasks().filter((t) => t.claim).length,
     open(o = {}) {
       refresh(true);
-      if (o.id) { const t = list.find((x) => x.id === o.id); if (t) { sel = t.id; tab = t.group === 'failed' ? 'done' : t.group; } } else if (!shown().length) tab = list.some((t) => t.group === 'active') ? 'active' : 'open';
+      if (o.id) { const t = list.find((x) => x.id === o.id); if (t) { sel = t.id; tab = t.group === 'failed' ? 'done' : t.group; } } else {
+        if (!shown().length) tab = list.some((t) => t.group === 'active') ? 'active' : 'open';
+        if (!shown().some((t) => t.id === sel)) sel = m.trackedTask(list)?.id ?? null; // the one the band leads by
+      }
       X.dirty();
     },
     draw(ui, b) {
