@@ -11,6 +11,7 @@ import {partGeo, seatOf, wholeGeo} from '../forge/parts.mjs';
 import {PUMP, foreEnd} from '../forge/long.mjs';
 import {holdOf, grip, handQ, PALM_Y} from '../hands/rig.mjs';
 import {LONG, LIE, inFist} from './shapes.mjs';
+import {glowSprite} from '../../outpost.mjs';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), ONE = V(1, 1, 1), X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
 const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ease = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
@@ -54,7 +55,7 @@ export function createHeld(R) {
   const root = new THREE.Group(); root.name = 'arms:own'; root.matrixAutoUpdate = false; root.visible = false;
   const none = once('arms:none', () => new Kit().box([-0.001, -0.001, -0.001], [0.001, 0.001, 0.001], {c: 0x101010}, 0).merge());
   const body = new THREE.Mesh(none, solid()), cell = new THREE.Mesh(none, solid()), fore = new THREE.Mesh(once('arms:fore', () => { const K = new Kit(); foreEnd(K); return K.merge(); }), solid());
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 12), new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.92, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending}));
+  const flash = glowSprite(new THREE.Color(0xffffff), 0.12, 0.92);
   const hot = new THREE.Mesh(new THREE.CylinderGeometry(0.0232, 0.0232, 0.15, 24, 1, true).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: new THREE.Color(1, 0.26, 0.05).multiplyScalar(1.6), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending}));
   const lamp = new THREE.PointLight(0xffd9a0, 0, 9, 2); lamp.name = 'arms-flash'; R.view.scene.add(lamp);
   const count = plate(0.034, 0.0215, 204, 129);
@@ -244,7 +245,7 @@ export function createHeld(R) {
       look(dt); pose(h, dt);
       // The muzzle: the light of a shot, the charge that gathers, the jacket that glows.
       const age = g.t - S.shot, on = age < 0.05, c = n.hold > 0 ? S.charge / n.hold : 0;
-      flash.visible = on || c > 0.02; flash.scale.setScalar(on ? K.flash : 0.3 + 0.75 * c); flash.scale.z *= on ? 2.1 : 1; flash.material.color.setHex(on ? K.bolt.c : 0xb48cff).multiplyScalar(on ? 3 : 1.7);
+      flash.visible = on || c > 0.02; flash.scale.setScalar(0.12 * (on ? K.flash : 0.3 + 0.75 * c)); flash.material.color.setHex(on ? K.bolt.c : 0xb48cff).multiplyScalar(on ? 3 : 1.7);
       const heat = n.heat > 0 ? cl((entry(S.kind)?.heat ?? 0) - Math.max(0, g.t - R.stT) * (n.cool ?? 0) + (S.left != null ? n.heat : 0)) : 0;
       hot.visible = heat > 0.25; hot.material.opacity = 0.75 * ((heat - 0.25) / 0.75) ** 1.6; S.heat = heat;
       lamp.intensity = age >= 0 && age < 0.07 ? 14 * K.flash * (1 - age / 0.07) : 0;

@@ -11,6 +11,7 @@ import {solid, lit, once, plate, FONT} from './kit.mjs';
 import {wholeOf} from './parts.mjs';
 import {dressThing} from '../things.mjs';
 import {holdOf, gripMatrix, restOf} from '../hands/rig.mjs';
+import {glowSprite} from '../../outpost.mjs';
 
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mat = (r, p) => new THREE.Matrix4().compose(V(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), V(1, 1, 1));
@@ -44,8 +45,7 @@ export function createSidearm(R) {
   // What is on the pistol besides its parts: the flash and the count of shots.
   const extra = new THREE.Group();
   extra.name = 'sidearm'; extra.matrixAutoUpdate = false; extra.matrix.copy(LIE.pistol); extra.visible = false;
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.016, 14, 10), new THREE.MeshBasicMaterial({color: new THREE.Color(0x9fe9ff).multiplyScalar(3), transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending}));
-  flash.scale.set(1, 1, 2.4);
+  const flash = glowSprite(new THREE.Color(0x9fe9ff).multiplyScalar(3), 0.11, 0.9);
   const left = plate(0.026, 0.0245, 156, 147);
   left.mesh.position.set(0, 0.0315, 0.0535);
   extra.add(flash, left.mesh);
@@ -127,7 +127,7 @@ export function createSidearm(R) {
       const m = muzzle() - 0.012;
       flash.position.set(0, 0.03, m);
       const c = n.hold > 0 ? S.charge / n.hold : 0, on = g.t - S.shot < 0.05;
-      flash.visible = on || c > 0.03; flash.scale.setScalar(on ? 1 : 0.25 + 0.55 * c); flash.scale.z *= on ? 2.4 : 1;
+      flash.visible = on || c > 0.03; flash.scale.setScalar(0.11 * (on ? 1 : 0.25 + 0.55 * c));
       flash.material.color.setHex(on && !c ? 0x9fe9ff : 0xb48cff).multiplyScalar(on ? 3 : 1.6);
       const shots = Math.floor(battery() / Math.max(1, n.cost ?? 2)), re = S.reload > 0;
       left.draw(re ? 'r' : `${shots}`, (x, W, H2) => { x.fillStyle = '#071218'; x.fillRect(0, 0, W, H2); x.fillStyle = re ? '#ffb53d' : shots > 2 ? '#7fe4ff' : '#ff7a5e'; x.font = `800 104px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(re ? '··' : String(shots), W / 2, H2 / 2 + 6); });
