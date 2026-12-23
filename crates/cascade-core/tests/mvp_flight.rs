@@ -348,8 +348,8 @@ fn over(w: &mut World, place: &str, at: V3, h: f64) {
     );
     w.step(&stick([0.0; 3], false, true, false), DT); // it senses the ground
 }
-/// Level bare ground beside the outpost.
-const BARE: V3 = [150.0, 0.0, 0.0];
+/// Level bare ground of the outpost's crater, 34 m from the nearest wall.
+const BARE: V3 = [-100.0, 0.0, -28.0];
 
 /// «Down» held from 300 m ends in a soft touch: the sink follows the way the
 /// ship needs to stop. On the moon's bare ground, on the pads of the city, the
