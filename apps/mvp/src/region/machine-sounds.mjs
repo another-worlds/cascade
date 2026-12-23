@@ -73,7 +73,7 @@ export function addMachineSounds() {
         metal(E, d, t + x, 1180 - 320 * f, 0.75 - 0.6 * f, (0.2 - 0.16 * f) * k, [1, 2.31, 3.87]);
       }
     },
-    /** A box shaken six times: what is in it has its own voice (`good`; `wet` when it leaks; `load` −1 half empty, 1 packed tight). */
+    /** A box shaken six times: what is in it has its own voice (`good`; `leak`: water in it; `load` −1 half empty, 1 packed tight). */
     shake(E, t, o) {
       const d = out(E, t, o), g = o.good, load = o.load ?? 0, r = () => 0.8 + 0.4 * Math.random();
       for (let i = 0; i < 6; i++) {
@@ -85,7 +85,7 @@ export function addMachineSounds() {
         else if (g === 'ammo') for (let j = 0; j < n(5); j++) burst(E, d, a + j * 0.016 * r(), 'white', 'bandpass', 1500 + 900 * Math.random(), 1100, 2.2, 0.02, 0.36 * v, 0.001);
         else if (g === 'modules') burst(E, d, a, 'pink', 'bandpass', 720, 500, 1.2, 0.05, 0.4 * v, 0.003);
         else { burst(E, d, a, 'pink', 'bandpass', 1500, 700, 0.9, 0.12, 0.42 * v, 0.02); tone(E, d, a + 0.02, 'sine', 112, 60, 0.08, 0.35 * v, 0.003); }
-        if (o.wet) { burst(E, d, a + 0.02, 'pink', 'bandpass', 480, 1500, 2.4, 0.16, 0.7 * v, 0.03); tone(E, d, a + 0.06, 'sine', 300, 640, 0.08, 0.10 * v, 0.02); }
+        if (o.leak) { burst(E, d, a + 0.02, 'pink', 'bandpass', 480, 1500, 2.4, 0.16, 0.7 * v, 0.03); tone(E, d, a + 0.06, 'sine', 300, 640, 0.08, 0.10 * v, 0.02); }
       }
       // A ship module under a seal wakes up and answers.
       if (g === 'modules') { beep(E, d, t + 1.05, 1568, 0.05, 0.10); beep(E, d, t + 1.17, 2093, 0.09, 0.11); }

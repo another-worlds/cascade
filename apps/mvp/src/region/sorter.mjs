@@ -229,7 +229,7 @@ export function createSorter(R, carry) {
     const p = held(), prize = isPrize();
     if (!carry.shake()) return true;
     const goods = R.data.goods, id = prize ? d.prize.good : Object.keys(goods).find((k) => goods[k].name === p.good), wet = p?.kind === 'leak', load = p?.kind === 'mass' ? Math.sign(p.g - p.label_g) : 0;
-    R.sfx('shake', {good: id, wet, load, gain: 0.6});
+    R.sfx('shake', {good: id, leak: wet, load, gain: 0.6});
     if (wet) R.toast('Внутри плещется', 'что-то разбилось: на стол возврата');
     else if (load) R.toast(load < 0 ? 'Болтается: внутри полупусто' : 'Не шелохнётся: набито доверху', 'вес не тот, что на ярлыке: на стол возврата');
     else R.toast(INSIDE[id] ?? 'Внутри тихо', prize ? 'модуль для корабля, и он ещё живой' : `внутри ${goods[id]?.name.toLowerCase() ?? 'непонятно что'}`);
