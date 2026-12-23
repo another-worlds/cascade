@@ -57,7 +57,11 @@ is the way open, does the step close, is the money right.
 - The bots find real faults. In the prison a way up was walled in and a stair had a
   slit (commit `78a187a`). A car over the cells was thrown into the sky (commit
   `b531634`).
-- **The start screen and its cards have not been played in real time yet.** Three
-  runs of `live-start.mjs` between 05:41 and 05:59 ended before the page was open,
-  the first for lack of memory, the others by a timeout. The pictures and the frame
-  times of 05:07 and 05:17 come from the debugger's starts.
+- What they miss is real too. At 06:05 `live-start.mjs` opened the page in a
+  browser on the video card: the start screen came after 51 s on a busy machine,
+  the free day began, the menu and a second story in a new world worked. But the
+  shader of the crates did not compile (`src/region/net/crates.mjs`, since commit
+  `938c95a` of 05:25), so a browser cannot draw their bodies. No bot in Node had
+  seen it.
+- **The five story cards have not been opened in a browser in real time yet.** The
+  pictures and the frame times of 05:07 and 05:17 come from the debugger's starts.
