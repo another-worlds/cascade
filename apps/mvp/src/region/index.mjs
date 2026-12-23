@@ -13,6 +13,7 @@ import {createRoads} from './roads.mjs';
 import {createVehicles} from './vehicles.mjs';
 import {createHands} from './hands.mjs';
 import {createRest} from './rest.mjs';
+import {createDaily} from './daily.mjs';
 import {createNet} from './net.mjs';
 import {createLabour} from './labour.mjs';
 import {createShift} from './shift.mjs';
@@ -119,6 +120,7 @@ export function createRegion({core, game, view, devices, work, places}) {
   R.hands = createHands(R);
   R.rest = createRest(R);
   R.rest.bind?.();
+  R.daily = createDaily(R);
   R.net = createNet(R);
   R.labour = createLabour(R);
   R.shift = createShift(R);
@@ -129,7 +131,7 @@ export function createRegion({core, game, view, devices, work, places}) {
   R.story = createStory(R);
   R.air = createPlaceSounds(R);
   // Keys go through the parts in this order, prompts too.
-  R.parts = [R.screens, R.vehicles, R.prison, R.law, R.squads, R.forge, R.shift, R.labour, R.rest, R.hands, R.net, R.story, R.roads, R.ground, R.air];
+  R.parts = [R.screens, R.vehicles, R.prison, R.law, R.squads, R.forge, R.shift, R.labour, R.rest, R.hands, R.daily, R.net, R.story, R.roads, R.ground, R.air];
   // The parts' own starts for the debugger (GAMEPLAY.md, `jumps`).
   R.jumpList = () => [...R.parts.flatMap((p) => (typeof p?.jumps === 'function' ? p.jumps() : p?.jumps) ?? []), ...VIEWS];
   /** What is under the feet there, for the footsteps: null when it is not ours. */

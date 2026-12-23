@@ -24,7 +24,7 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The debugger's starts of this part: scenario `touch`.
-pub const STAGES: &[&str] = &["canteen", "fire"];
+pub const STAGES: &[&str] = &["canteen", "wash", "fire"];
 /// The page is told of what stands this close to the eyes, metres.
 const NEAR: f64 = 70.0;
 /// Somebody helps themselves from a medicine cabinet below this health.
@@ -994,16 +994,35 @@ impl World {
 
     // ----- the debugger -----
 
+    /// Water in every tank of the district, for a start of the debugger.
+    fn daily_tanks(&mut self) {
+        let want: Vec<(String, f64)> = (self.region.data.nodes.iter())
+            .filter_map(|n| n.cap.get("water").map(|c| (n.id.clone(), c * 0.6)))
+            .collect();
+        for (node, units) in want {
+            let more = units - self.net_stock(&node, "water");
+            if more > 0.0 {
+                self.net_give(&node, "water", more, "отладчик");
+            }
+        }
+    }
+
     pub(crate) fn daily_setup(&mut self, scenario: &str, stage: &str) -> Option<Res<Value>> {
         if scenario != "touch" {
             return None;
         }
         Some(match stage {
-            // The canteen of the hub: a ration in the pack, a wound to heal.
+            // The canteen of the hub: the tanks of the district hold water, a
+            // ration in the pack, a wound to heal.
             "canteen" => {
+                self.daily_tanks();
                 self.thing_make("ration", Value::Null, TLoc::Pack);
                 self.fight.fighter.health = 70;
                 Ok(json!({"place": "hub", "spot": "hub_canteen_tea"}))
+            }
+            "wash" => {
+                self.daily_tanks();
+                Ok(json!({"place": "hub", "spot": "hub_lockers_shower"}))
             }
             // A truck burns before the garage «Колесо».
             _ => {

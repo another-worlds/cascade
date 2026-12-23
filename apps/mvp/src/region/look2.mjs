@@ -17,6 +17,7 @@ import {hashOf, PATTERN} from './looks/build.mjs';
 import {SCREEN} from './looks/common.mjs';
 import {slimGeometry, slimTexture} from './slim.mjs';
 import {lookMaterial, groundMaterial, DOORS} from './looks/material.mjs';
+import {withDark} from './daily/dark.mjs';
 import {fileBytes} from '../files.mjs';
 import lightUrl from '../../models/looks_light.bin';
 import lightHead from '../../models/looks_light.json';
@@ -166,8 +167,9 @@ function halosOf(list) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSize;')
       .replace('gl_PointSize = size;', 'gl_PointSize = size * aSize;')
       // A little nearer to the eye than the lamp, so that its own glass does not cut the glow.
-      .replace('#include <project_vertex>', '#include <project_vertex>\n  mvPosition.xyz *= 1.0 - 0.22 / max(0.4, -mvPosition.z); gl_Position = projectionMatrix * mvPosition;')
-      .replace('gl_PointSize *= ( scale / - mvPosition.z );', 'gl_PointSize = min(gl_PointSize * (scale / -mvPosition.z), 420.0);');
+      .replace('#include <project_vertex>', '#include <project_vertex>\n  float lampOn = roomLight(mvPosition.xyz); mvPosition.xyz *= 1.0 - 0.22 / max(0.4, -mvPosition.z); gl_Position = projectionMatrix * mvPosition;')
+      .replace('gl_PointSize *= ( scale / - mvPosition.z );', 'gl_PointSize = min(gl_PointSize * (scale / -mvPosition.z), 420.0) * lampOn;');
+    withDark(sh, {vertex: true});
   };
   m.customProgramCacheKey = () => 'look-halo';
   const o = new THREE.Points(g, m);

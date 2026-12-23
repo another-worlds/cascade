@@ -66,7 +66,7 @@ export function createUses(ctx) {
         if (!inHand && t >= 0.352) { inHand = true; R.sfx('tick', {gain: 0.08}); }
         if (n < bites.length && t > bites[n]) { n++; eaten = n / 3; R.sfx('hand_bite', {gain: 0.5, k: Math.random()}); }
       },
-      run: () => { const r = ctx.send('thing_use', {thing: d.id}, null); if (r.ok) R.toast('Вы поели', 'раны заживают быстрее'); else back(); },
+      run: () => { const r = ctx.send('thing_use', {thing: d.id}, null); if (r.ok) R.toast(d.hot ? 'Горячее' : 'Вы поели', d.hot ? 'сил больше, сытость дольше' : 'раны заживают быстрее'); else back(); },
       end: () => { if (ctx.held?.id === d.id) back(); },
     }), {
       placed: () => {
@@ -120,8 +120,9 @@ export function createUses(ctx) {
   }
 
   return {
-    word: (d) => WORD[d.class] ?? null,
+    word: (d) => (d.kind === 'extinguisher' ? 'тушить' : WORD[d.class] ?? null),
     use(d, code) {
+      if (d.kind === 'extinguisher') return R.daily.fire.start();
       if (d.class === 'drink') return drink(d);
       if (d.class === 'food') return eat(d);
       if (d.class === 'air') return air(d);

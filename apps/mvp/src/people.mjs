@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import {cached} from './places.mjs';
 import {bakedLight} from './kit.mjs';
+import {withDark} from './region/daily/dark.mjs';
 import {fileBytes} from './files.mjs';
 import binUrl from '../models/people.bin';
 import head from '../models/people.json';
@@ -202,7 +203,7 @@ function peopleMaterial(lit) {
         .replace('#include <common>', '#include <common>\nvarying vec3 vPcol; varying vec3 vPlight; varying float vPsun; varying float vPrough;')
         .replace('#include <color_fragment>', 'diffuseColor.rgb = vPcol;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vPrough;');
-      if (lit) sh.fragmentShader = bakedLight(sh.fragmentShader, 'vPsun', '    vec3 lm = vPlight;');
+      if (lit) { sh.fragmentShader = bakedLight(sh.fragmentShader, 'vPsun', '    vec3 lm = vPlight * roomLight(-vViewPosition);'); withDark(sh); }
     };
     m.customProgramCacheKey = () => `people:${lit}`;
     return m;

@@ -443,7 +443,7 @@ export function createHands(R) {
         return quick();
       }
       if (code === 'KeyF' || code === 'Mouse0') {
-        if (held && !R.W.tool) { if (rig.cur) { if (!['drink', 'eat', 'air', 'med', 'ammo'].includes(rig.cur.clip)) soon(() => held && uses.use(held.data, code)); return true; } return uses.use(held.data, code); }
+        if (held && !R.W.tool) { if (rig.cur) { if (!['drink', 'eat', 'air', 'med', 'ammo', 'spray'].includes(rig.cur.clip)) soon(() => held && uses.use(held.data, code)); return true; } return uses.use(held.data, code); }
         return false;
       }
       if (code === 'KeyX') { if (held && !rig.cur) { X.t = 0; return true; } return !!held; }
@@ -466,8 +466,8 @@ export function createHands(R) {
       if (focus && !rig.cur) {
         if (focus.lines) return focus.lines();
         const d = focus.e.data, two = isTwo(d.kind);
-        if (focus.e.where === 'placed') return [describe(d), focus.e.tag === 'box' ? 'E — взять · F — закрыть ящик' : 'E — взять'];
-        const own = d.owner && d.owner !== 'player' && !d.stolen;
+        const own = d.owner && d.owner !== 'player' && !d.stolen && !focus.e.may;
+        if (focus.e.where === 'placed') return [describe(d) + (own ? ' · чужое' : ''), focus.e.tag === 'box' ? 'E — взять · F — закрыть ящик' : own ? 'E — взять (это кража)' : 'E — взять'];
         return [describe(d) + (own ? ' · чужое' : ''), own ? 'E — взять (это кража)' : two ? 'E — взять двумя руками' : `E — взять · G — ${placeFor(d) === 'pack' ? 'в рюкзак' : 'на пояс'}`];
       }
       if (held && g.t - takenT < 5 && !R.W.tool) return [describe(held.data), keysOf(held.data)];
