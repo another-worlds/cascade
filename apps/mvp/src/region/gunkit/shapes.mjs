@@ -10,6 +10,10 @@ import {BRACE} from '../forge/long.mjs';
 const PI = Math.PI, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const cl = (x) => Math.max(0, Math.min(1, x));
 export const ease = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
+let DATA = null;
+/** The fixed data of both parts, {forge, kit}: the hub gives it once (gunkit.mjs). */
+export const setData = (d) => { DATA = d; };
+export const data = () => DATA;
 /** How far the carbine's butt goes into its body, m. */
 const PUSH = 0.108;
 /** Where a butt that comes off sits in its body: the foot of its tongue. */

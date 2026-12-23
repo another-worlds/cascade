@@ -32,7 +32,7 @@ const KIND = {
 };
 const KEYS = {
   shotgun: 'ЛКМ — выстрел · ПКМ — прицел · R — ячейка',
-  smg: 'держать ЛКМ — очередь · ПКМ — прицел · R — ячейка',
+  smg: 'держать ЛКМ — очередь · R — ячейка · F — сложить',
   rifle: 'держать ЛКМ — заряд, отпустить — выстрел · ПКМ — прицел',
 };
 const HAND = V(0, 0, 0);
@@ -70,7 +70,7 @@ export function createHeld(R) {
   R.view.scene.add(far, near);
 
   const S = {kind: null, id: null, aim: 0, up: 0, run: 0, kick: 0, charge: 0, shot: -1e9, pump: 0, reload: 0, dry: -1e9, since: 0, left: null, fired: 0, owed: 0, climb: 0, pitch: 0, trigger: false, out: false, x: 0, said: -1e9};
-  const held = () => { const h = R.hands.held?.(); return h && KIND[h.kind] && !R.W.tool ? h : null; };
+  const held = () => { const h = R.hands.held?.(); return h && KIND[h.kind] && !R.W.tool && !R.gunkit?.odd?.(h) ? h : null; };
   const entry = (k) => R.st.arms?.guns?.[k] ?? null;
   const gun = () => entry(S.kind)?.gun ?? {};
   const free = () => !g.seated && !g.anim && !g.pose && !R.devices.wrist?.open && R.st.law?.status !== 'arrest';
@@ -193,6 +193,8 @@ export function createHeld(R) {
 
   return {
     S, held, root,
+    /** Its place and turn at the hip, for the hands that unfold it (gunkit/fold.mjs). */
+    hip: (kind) => KIND[kind]?.hip ?? null,
     /** How many times the sight of what is in the hand brings nearer; 1 — none. */
     get zoom() { const n = held() && S.reload === 0 && !unpaid(S.id) ? gun() : null; return n && n.zoom > 1.5 ? n.zoom : 1; },
     get armed() { return !!held() && (S.aim > 0.15 || g.t - S.shot < 2 || S.reload > 0); },
@@ -225,7 +227,7 @@ export function createHeld(R) {
     step(dt) {
       const h = held();
       if (!h) { letGo(); S.pitch = g.body.pitch; return; }
-      if (S.id !== h.id) { letGo(); Object.assign(S, {kind: h.kind, id: h.id, since: g.t, up: 0, fired: 0, owed: 0, climb: 0, pitch: g.body.pitch}); }
+      if (S.id !== h.id) { letGo(); Object.assign(S, {kind: h.kind, id: h.id, since: g.t, up: R.gunkit?.ready?.(h.id) ? 1 : 0, fired: 0, owed: 0, climb: 0, pitch: g.body.pitch}); }
       dress(h);
       if (root.parent !== h.group) h.group.add(root);
       const u = h.group.userData.thing; if (u?.body) u.body.visible = false;

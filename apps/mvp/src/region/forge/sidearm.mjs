@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import {solid, lit, once, plate, FONT} from './kit.mjs';
 import {wholeOf} from './parts.mjs';
 import {dressThing} from '../things.mjs';
+import {dressOdd} from '../gunkit/things.mjs';
 import {holdOf, gripMatrix, restOf} from '../hands/rig.mjs';
 import {glowSprite} from '../../outpost.mjs';
 
@@ -27,6 +28,7 @@ export function createSidearm(R) {
   const {g} = R, data = R.data.forge, F = R.W?.fight;
   // A made weapon or a part taken off keeps its own look on a shelf and in the hand.
   const dress = (group, d) => {
+    if (dressOdd(group, d)) return;
     const geo = d.module?.type && wholeOf(data, d.module), u = group.userData.thing;
     if (!geo || !u?.body) return;
     u.body.geometry = once(`lie:${d.kind}:${geo.uuid}`, () => {
@@ -52,7 +54,7 @@ export function createSidearm(R) {
   R.view.scene.add(extra);
 
   const S = {aim: 0, kick: 0, charge: 0, shot: -1e9, reload: 0, dry: -1e9, since: 0, id: null, battery: null, fired: 0};
-  const held = () => { const h = R.hands.held?.(); return h?.kind === 'pistol' && !R.W.tool ? h : null; };
+  const held = () => { const h = R.hands.held?.(); return h?.kind === 'pistol' && !R.W.tool && !R.gunkit?.odd?.(h) ? h : null; };
   const gun = () => R.st.forge?.pistol ?? {};
   const free = () => !g.seated && !g.anim && !g.pose;
   const battery = () => S.battery ?? R.st.forge?.pistol_battery ?? 0;

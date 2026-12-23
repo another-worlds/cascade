@@ -8,6 +8,7 @@ import {addThing, dressThing, nameCell, P, cyl, ring, tube, lathe, bbox} from '.
 import {addHold, gripMatrix} from '../hands/rig.mjs';
 import {solid, lit, once} from '../forge/kit.mjs';
 import {wholeOf} from '../forge/parts.mjs';
+import {dressOdd} from '../gunkit/things.mjs';
 
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mat = (r, p) => new THREE.Matrix4().compose(V(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), V(1, 1, 1));
@@ -75,6 +76,7 @@ export const inFist = (kind) => gripMatrix(kind, new THREE.Matrix4()).multiply(L
 /** A made weapon keeps its own look on a shelf, on a rack and in the hand. */
 export function dressLong(data) {
   const dress = (group, d) => {
+    if (dressOdd(group, d)) return;
     const geo = d.module?.type && wholeOf(data, d.module), u = group.userData.thing;
     if (!geo || !u?.body) return;
     u.body.geometry = once(`lie:${d.kind}:${geo.uuid}`, () => { const x = geo.clone().applyMatrix4(LIE[d.kind]); x.computeBoundingBox(); x.computeBoundingSphere(); return x; });
