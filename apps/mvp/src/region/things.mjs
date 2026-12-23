@@ -702,6 +702,9 @@ function model(kind, d) {
 
 /** Another part gives a kind its drawing (labour/carry.mjs), before the first `thingMesh` of it. */
 export const addThing = (kind, build) => { BUILD[kind] = build; };
+const DRESS = new Map();
+/** Another part draws a made thing by its passport (forge/sidearm.mjs): `fn(group, data)` after the common drawing. */
+export const dressThing = (kind, fn) => { DRESS.set(kind, fn); };
 /** Kinds this module draws with a model of their own. */
 export const KINDS = Object.keys(BUILD);
 /** Bounding size [w, h, d] of a thing as it lies, m. */
@@ -743,6 +746,7 @@ export function thingMesh(kind, data = {}) {
   }
   g.userData.thing = u;
   syncThing(g, data);
+  DRESS.get(kind)?.(g, {kind, ...data});
   return g;
 }
 let GAUGE = null;
@@ -772,7 +776,7 @@ export function levelWater(group, up = null) {
 /** Light the thing under the dot (or stop). */
 export function litThing(group, on) {
   const u = group.userData.thing, M = mats();
-  if (u) { u.body.material = on ? M.hi : M.solid; if (u.lid) u.lid.material = u.body.material; }
+  if (u) { u.body.material = on ? u.hi ?? M.hi : u.solid ?? M.solid; if (u.lid) u.lid.material = u.body.material; }
 }
 /** Free what belongs to this copy alone (the water's material). */
 export function dropThing(group) { group.userData.thing?.water?.material.dispose(); group.removeFromParent(); }

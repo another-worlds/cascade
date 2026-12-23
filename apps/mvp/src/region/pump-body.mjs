@@ -10,6 +10,13 @@ import {P, Shape, Plates, ease, clamp} from './machine.mjs';
 const Z = new THREE.Euler(), BACK = new THREE.Euler(0, Math.PI, 0);
 const PIPE = 0.085, GLASS = 0.1;
 
+/** From beside the filling bay over the yard (its paving lies lower) through the office to the desk. */
+const YARD = -0.022;
+export const WAY = {
+  line: [[10.4, 13.4, YARD], [10.4, 2.4, YARD], [-58.3, 2.4, YARD], [-58.3, -3.2, YARD], [-58.3, -3.6, 0.007], [-58.3, -14.0], [-32.2, -14.0]],
+  words: [['НАСОСНАЯ', 9.2, 11.2, 0, YARD + 0.001], ['НАСОСНАЯ', -20, 3.6, Math.PI / 2, YARD + 0.001], ['НАСОСНАЯ', -57.1, -12.9, 0, 0.0075], ['ПУЛЬТ НАСОСА', -36.4, -12.8, -Math.PI / 2, 0.0075]],
+};
+
 /** `x`: the middles of the hatches «Фильтр» and «Клапан», of the inlet and of the tank's glass; the rotor's window. */
 export function pumpBody(group, x) {
   const s = new Shape(), plates = new Plates(2048, 1024);
@@ -103,6 +110,9 @@ export function pumpBody(group, x) {
   const dark = new THREE.Color(0x24323a), full = new THREE.Color(0xffffff), col = new THREE.Color();
 
   return {
+    /** The windows of the three legs, and how full and fast the water is in one. */
+    panes: pane,
+    flow: (i) => ({full: runs[i].full, v: runs[i].v}),
     /** The state of the machine each frame: `p` as the core tells it. */
     animate(p, dt, spin) {
       hub.rotation.z = -spin;

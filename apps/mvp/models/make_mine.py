@@ -57,7 +57,7 @@ def door(k, name, axis, near, lamps=('cold', 'amber')):
 # ------------------------------------------------------------------ the rooms
 
 def quarters(k):
-    b, _, w = k.lined('quarters', 'z', {'-x': ('plain', 'plain', 'panel'), '+x': ('panel', 'plain', 'plain'), '-z': ('cabinet', 'panel'), '+z': ('panel', 'plain', 'panel')}, ('warm', 'warm', 'cold'), near=('q_door',), step=3.8, side=.7)
+    b, _, w = k.lined('quarters', 'z', {'-x': ('plain', 'plain', 'panel'), '+x': ('panel', 'plain', 'plain'), '-z': ('cabinet', 'panel'), '+z': ('panel', 'plain', 'panel')}, ('warm', 'warm', 'cold'), near=('q_door',), step=3.8, side=.7, power=2.2)
     k.sign(w['+x'], 360.6, 2.6, .0, 1.5, .3, 'СМЕНА 3', 'door')
     k.sign(w['-z'], -29.5, 2.98, -.4, 2.2, .3, 'К ГАЛЕРЕЕ', 'place')
     k.lamp((-29, 2.8, 363), 0xffd9ae, 12, 8)

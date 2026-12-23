@@ -516,7 +516,7 @@ export class Look {
   // ----- the yard
 
   /** The light of the yard's lamps on its slabs: the slabs themselves are paint in the moon's shader, which knows no lamps. */
-  pool(rects, albedo = this.T.pool ?? 0.16) {
+  pool(rects, albedo = this.T.pool ?? 0.32) {
     if (!this.yardLamps.length) return;
     const X = rects.flatMap((r) => [r[0], r[2]]), Z = rects.flatMap((r) => [r[1], r[3]]), step = 2.2, xs = cuts(Math.min(...X), Math.max(...X), step, X), zs = cuts(Math.min(...Z), Math.max(...Z), step, Z);
     const o = [0, 0, 0, 1], pos = [], col = [], idx = [], id = new Map(), y = YARD_Y - 0.012;
@@ -606,8 +606,8 @@ export class Look {
     for (const r of this.roomList) this.planLamps(r);
     for (const d of P.decor ?? []) LAMPS[d.kind]?.(this, d);
     for (const s of P.solids ?? []) if (!s.hidden) LAMPS[s.style]?.(this, s);
-    // Every outer door throws a little light on the ground before it.
-    for (const s of P.spots ?? []) if (s.kind === 'door' && !own) { const f = [-Math.sin(s.yaw * Math.PI / 180), -Math.cos(s.yaw * Math.PI / 180)], p = [s.pos[0] + f[0] * 1.2, s.max[1] + 0.35, s.pos[2] + f[1] * 1.2]; if (!this.roomAt([p[0], s.min[1] + 1, p[2]], 0.2)) this.lamp(p, 1.6, {r: 9}); }
+    // Every outer door throws a warm pool of light on the ground before it: one sees from afar where to go.
+    for (const s of P.spots ?? []) if (s.kind === 'door' && !own) { const f = [-Math.sin(s.yaw * Math.PI / 180), -Math.cos(s.yaw * Math.PI / 180)], p = [s.pos[0] + f[0] * 1.2, s.max[1] + 0.35, s.pos[2] + f[1] * 1.2]; if (!this.roomAt([p[0], s.min[1] + 1, p[2]], 0.2)) this.lamp(p, 3, {c: WARM, r: 12}); }
     for (const fn of LIT) fn(this);
     this.yard = K.yard = makeLight(this.yardLamps, {amb: [0, 0, 0]});
     if (own) own(this.id, P, this); else this.drawAll();
@@ -657,7 +657,12 @@ export const ROOM = {
 /** Outside solids that are seen from afar. */
 export const FAR_STYLES = new Set(['canopy', 'column', 'chimney', 'tank', 'cranelegs', 'container', 'ice', 'rock', 'slag', 'chute', 'garagewall', 'gantry', 'bin', 'sill', 'fort', 'gatepost', 'gatebeam']);
 /** What brings light to the yard, by a decor's kind or a solid's style. */
+const WARM = [1, 0.86, 0.66];
 export const LAMPS = {
+  portal(B, d) {
+    const lo = d.side > 0 ? -0.35 : -1, hi = d.side < 0 ? 0.35 : 1;
+    for (const k of [0.22, 0.78]) B.lamp([d.pos[0] + d.w * (lo + (hi - lo) * k), d.h - 1.65, d.pos[2]], 0.3 * (d.h - 1.65) ** 2, {c: WARM, r: 16, d: [0, -1, 0]});
+  },
   mast(B, d) {
     const a = (d.yaw ?? 180) * Math.PI / 180, f = [-Math.sin(a), -Math.cos(a)], h = d.h;
     B.lamp([d.pos[0] + f[0] * 0.8, h - 0.2, d.pos[2] + f[1] * 0.8], 0.36 * h * h, {r: h * 2.6, d: [0, -1, 0], point: true});

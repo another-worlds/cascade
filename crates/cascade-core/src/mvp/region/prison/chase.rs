@@ -22,6 +22,8 @@ pub(super) struct Chase {
     next: f64,
     dist: f64,
     seen: bool,
+    /// The player's vehicle shows its lights.
+    lit: bool,
     /// They stand beside the player and wait for the surrender.
     stop: bool,
     /// The vehicle that takes the player back, and whether it is on its way.
@@ -88,10 +90,14 @@ impl World {
         let at = |w: &World, i: usize| w.region.fleet.cars[i].pos;
         let near = c.cars.iter().map(|i| dist(at(self, *i), eyes));
         c.dist = near.fold(9_999.0, f64::min);
+        // Lights are seen from far away, a dark vehicle only from near.
+        c.lit = mine.is_some_and(|i| self.region.fleet.cars[i].lights);
+        let far = if c.lit { cc.see_m } else { cc.dark_m };
         c.next -= dt;
         if c.next <= 0.0 {
             c.next = 0.8;
-            c.seen = c.cars.iter().any(|i| self.prison_sees(at(self, *i), eyes));
+            let sees = |i: &usize| self.prison_sees(at(self, *i), eyes, far);
+            c.seen = c.cars.iter().any(sees);
             if !c.stop {
                 let to = self.region.geo.xz(eyes);
                 for (k, i) in c.cars.clone().into_iter().enumerate() {
@@ -99,11 +105,16 @@ impl World {
                 }
             }
         }
-        // Lost: far enough, or out of sight long enough.
+        // Lost: far enough, out of sight long enough, or so far from the
+        // prison that the guards turn round.
         c.far = if c.dist > cc.away_m { c.far + dt } else { 0.0 };
-        c.lost = if c.seen { 0.0 } else { c.lost + dt };
+        // At first they know where the player went, though the wall hides him.
+        let hot = c.seen || c.t < cc.hot_s;
+        c.lost = if hot { 0.0 } else { c.lost + dt };
         let blind = c.lost > cc.blind_s && c.dist > cc.blind_m;
-        if c.t > cc.second_s + 3.0 && (c.far > cc.away_s || blind) {
+        let home = self.places.get(&cfg.place).map(|p| p.frame.origin);
+        let leash = home.is_some_and(|h| dist(h, eyes) > cc.leash_m) && c.dist > 60.0;
+        if c.t > cc.second_s + 3.0 && (c.far > cc.away_s || blind || leash) {
             self.prison_away(&c);
             return;
         }
@@ -136,10 +147,10 @@ impl World {
     }
 
     /// Does a driver at `from` see the player: nothing but the vacuum between?
-    fn prison_sees(&self, from: V3, eyes: V3) -> bool {
+    fn prison_sees(&self, from: V3, eyes: V3, far: f64) -> bool {
         let a = mad(from, norm(sub(from, MOON_CENTER)), 1.7);
         let (d, l) = line(a, eyes);
-        l < 900.0 && self.wall_ray(a, d, l - 2.5).is_none()
+        l < far && self.wall_ray(a, d, l - 2.5).is_none()
     }
 
     /// A vehicle for the chase: a guards' rover left in the yard, else one
@@ -339,7 +350,7 @@ impl World {
         let name = |i: &usize| self.region.fleet.cars[*i].id.clone();
         let cars: Vec<String> = c.cars.iter().map(name).collect();
         json!({"t": c.t, "cars": cars, "dist": c.dist, "seen": c.seen, "lost": c.lost,
-               "stop": c.stop, "ride": c.ride.is_some()})
+               "lit": c.lit, "stop": c.stop, "ride": c.ride.is_some()})
     }
 
     // ----- the register -----

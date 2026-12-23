@@ -17,6 +17,10 @@
 //           led back on foot
 //   parts   every part of the escape from its own start of the debugger
 //
+// `--from=story` begins the ways `escape` and `serve` at the card «Тишина» of
+// the start screen: the theft, the patrol, the ride and the intake are the
+// law's half (law-way.mjs), all in one world.
+//
 // Usage: node apps/mvp/tools/story-prison.mjs BUILD_DIR OUT_DIR [--way=escape|serve|led|parts] [--shots=0] [--from=JUMP] [--node]
 //   --node   without a browser and pictures (tools/node-page.mjs), faster than the clock
 // Writes OUT_DIR/*.png (1920 × 1080) and OUT_DIR/story-prison.json.
@@ -26,6 +30,8 @@ import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {resolve, sep, extname, join} from 'node:path';
 import {launchBrowser} from './browser.mjs';
 import {openNodePage} from './node-page.mjs';
+import {storyToCell} from './law-way.mjs';
+import {installLabour} from './labour-kit.mjs';
 
 const args = process.argv.slice(2);
 const [build, out] = args.filter((a) => !a.startsWith('--'));
@@ -131,6 +137,8 @@ function install() {
       M.autopilot.stop();
       return {t: +(g.t - t0).toFixed(1), farthest: +Math.max(0, ...gaps.slice(20)).toFixed(1)};
     },
+    /** Out of the cell when the body is in it, else on along the corridor. */
+    corridor: () => { const [x, , z] = g.body.pos; if (z < -39.6) B.walk([[-33.3, -41.4], [-33.3, -38.1]]); else if (Math.abs(z + 38.1) > 0.4) B.walk([[x, -38.1]]); },
     reach: () => R.log.filter((l) => l.ok && l.d != null && l.d > l.reach + 0.12),
     act: (kind) => R.log.filter((l) => l.kind === kind && l.ok).length,
     facts: () => R.facts?.map?.((f) => f.kind) ?? [],
@@ -140,7 +148,7 @@ function install() {
 
 async function open(jump) {
   // Without a browser one page serves every start: the debugger begins a new world.
-  if (opt.node) { if (!page) { page = await openNodePage(build); report.page = page.errors; await page.evaluate(install); } return start(jump); }
+  if (opt.node) { if (!page || !jump) { await page?.close(); page = await openNodePage(build); report.page = page.errors; await page.evaluate(install); } return jump && start(jump); }
   await page?.close();
   page = await browser.newPage({viewport: {width: 1920, height: 1080}});
   await page.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; });
@@ -149,7 +157,15 @@ async function open(jump) {
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1`);
   await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 120_000});
   await page.evaluate(install);
-  await start(jump);
+  if (jump) await start(jump);
+}
+/** To the cell: from the debugger's start or, with --from=story, all the way from the start screen. */
+async function toTheCell() {
+  if (opt.from !== 'story') return open('prison-cell');
+  await open(null);
+  const t0 = await page.evaluate(() => __mvp.game.g.t), steps = report.ways[way].steps;
+  await storyToCell({ev: (f, a) => page.evaluate(f, a), check, shot, log: (name, v) => { steps.push({name, v}); console.log('    ', name, JSON.stringify(v ?? {}).slice(0, 300)); }});
+  report.ways[way].story_s = +((await page.evaluate(() => __mvp.game.g.t)) - t0).toFixed(1);
 }
 async function start(jump) {
   await step(`start ${jump}`, (B, j) => { const r = B.M.debug.jump(j); B.go(0.6); B.R.refresh(); B.g.toast = null; return {ok: r?.ok ?? true, ...B.where()}; }, jump);
@@ -159,12 +175,12 @@ const L = -8, O = -13;
 const ORDER = ['cell', 'grate', 'tunnel', 'office', 'yard', 'stash'];
 /** The escape from one of its starts to the end; `one`: only to the next start. */
 async function escape(from = opt.from ?? 'cell', one = false) {
-  const k = ORDER.indexOf(from), on = (i) => (one ? i === k : i >= k);
-  await open(`prison-${from}`);
+  const k = Math.max(0, ORDER.indexOf(from)), on = (i) => (one ? i === k : i >= k);
+  if (k || one) await open(`prison-${from}`); else await toTheCell();
   const t0 = await page.evaluate(() => __mvp.game.g.t);
   if (on(0)) {
     await shot('cell');
-    await step('to the desk', (B) => { B.walk([[-33.3, -41.4], [-33.3, -38.1], [-24, -38.1], [-24, -35], [-15.4, -33]]); B.look([-12.3, -6.55, -33]); return {left_s: B.S().left_s, day: B.S().day}; });
+    await step('to the desk', (B) => { B.corridor(); B.walk([[-24, -38.1], [-24, -35], [-15.4, -33]]); B.look([-12.3, -6.55, -33]); return {left_s: B.S().left_s, day: B.S().day}; });
     await shot('desk');
     await step('a cup of water', (B) => {
       B.walk([[-24, -34], [-27.6, -33], [-28.8, -31.6]]);
@@ -283,18 +299,28 @@ async function escape(from = opt.from ?? 'cell', one = false) {
       return {riding: V.riding.id, visor};
     });
     await step('through the gate and away', (B) => {
-      B.R.vehicles.autoTo({place: 'stash', spot: 'park_1'}, {speed: 21, safe: false});
+      // From the bay round the gatehouse and through the gate, as anyone would turn the wheel.
+      const via = [[-10.5, 32.5], [-4.5, 37.5], [-1, 46], [0, 60]].map(([x, z]) => B.R.geo.xz(B.g.frames.prison.toSys([x, 0, z])));
+      B.R.vehicles.autoTo({place: 'stash', spot: 'park_1'}, {speed: 21, safe: false, via});
       B.until(() => B.S().phase === 'escaped', 60, 'outside');
       return {phase: B.S().phase, alarm: B.S().alarm};
     });
     await shot('outside');
-    await step('the chase', (B) => { const t = B.until(() => !B.S().chase || B.S().chase.lost, 300, 'the chase'); return {t, chase: B.S().chase, left: B.R.vehicles.auto?.left}; });
+    await step('the chase', (B) => { const far = B.g.frames.prison, t = B.until(() => !B.S().chase, 300, 'the chase'); return {t, from_prison: Math.round(Math.hypot(...far.toLocal(B.G.eyeWorld()))), left: Math.round(B.R.vehicles.auto?.left ?? 0), rep: B.R.st.law?.rep}; });
     await shot('away');
     await step('to the stash', (B) => { const t = B.until(() => B.R.vehicles.auto?.done, 400, 'the way'); B.R.vehicles.leave(); B.go(2.5); return {t, ...B.where()}; });
     await step('in', (B) => { B.walk([{frame: 'stash', p: [-2, 0, 0]}, {frame: 'stash', p: [-2, 0, -6.6]}, {frame: 'stash', p: [-2, 0, -10.4]}, {frame: 'stash', p: [-5, 0, -14]}, {frame: 'stash', p: [-6.2, 0, -18.1]}], {tol: 0.25}); return B.where(); });
   }
   if (!on(5)) return;
   await shot('stash');
+  // One who passed by the old fugitive has the key already; another takes it from the box here.
+  await step('the key', (B) => {
+    if (B.R.prison.P.chip()) return {had: true};
+    B.walk([{frame: 'stash', p: [-3.4, 0, -17.9]}], {tol: 0.25});
+    const a = B.take('chip');
+    B.walk([{frame: 'stash', p: [-6.2, 0, -18.1]}], {tol: 0.25});
+    return {a};
+  });
   await step('the register', (B) => {
     const n = [];
     for (let i = 0; i < 6 && B.S().records.length; i++) {
@@ -331,17 +357,33 @@ async function led() {
 }
 
 async function serve() {
-  await open('prison-cell');
+  await toTheCell();
   const t0 = await page.evaluate(() => __mvp.game.g.t);
   await step('the air machine', (B) => {
-    B.walk([[-33.3, -41.4], [-33.3, -38.1], [-24, -38.1], [-24, -35], [-27.6, -33], [-27.2, -25], [-27, -20], [-27, 12.9], [-24.4, 12.9]]);
+    B.corridor();
+    B.walk([[-24, -38.1], [-24, -35], [-27.6, -33], [-27.2, -25], [-27, -20], [-27, 12.9], [-24.4, 12.9]]);
     B.look([-23.1, -6.8, 12.9]);
     const s0 = B.S().left_s;
     return {held_s: B.holdE(() => B.S().mend.runs, 30, 'the machine'), before: s0, after: B.S().left_s};
   });
   await shot('machine');
+  await page.evaluate(installLabour);
+  await step('a drill from the shelf', (B) => { B.walk([[-27, 12], [-27, -19], [-23.6, -20.6]], {tol: 0.2}); const d = B.take('drill'); B.go(0.6); return {d, visor: B.M.visorLines()}; });
+  await step('two chunks of ore', (B) => {
+    B.walk([[-26, -16], [-30.2, -12]], {tol: 0.2});
+    const out = [];
+    for (let i = 0; i < 2; i++) { out.push(B.labour.mine('prison', 'face_1')); B.labour.gather(); }
+    return out;
+  });
+  await shot('face');
+  await step('into the hopper', (B) => {
+    B.walk([[-28, -17], [-27.6, -20.9]], {tol: 0.2});
+    const before = B.S().left_s, sold = B.labour.sell('prison');
+    return {before, after: B.S().left_s, merits: B.S().merits, receipt: sold.receipt};
+  });
+  await shot('hopper');
   await step('the time runs out', (B) => { const t = B.until(() => B.S().phase !== 'held', 700, 'the sentence'); return {t, phase: B.S().phase}; });
-  await step('to the things', (B) => { B.walk([[-27, 12], [-27, -20], [-27.2, -25], [-27.6, -33], [-24, -35], [-24, -38.1], [-4.4, -38.1], [-1.2, -38], [-1.2, -36]]); B.look([-2.4, -6.8, -36]); B.key('KeyE'); B.go(0.4); return {back: B.S().things_back, ...B.where()}; });
+  await step('to the things', (B) => { B.walk([[-27, -20.9], [-27.2, -25], [-27.6, -33], [-24, -35], [-24, -38.1], [-4.4, -38.1], [-1.2, -38], [-1.2, -36]]); B.look([-2.4, -6.8, -36]); B.key('KeyE'); B.go(0.4); return {back: B.S().things_back, ...B.where()}; });
   await shot('things');
   await step('up and out', (B) => { B.walk([[-1, -41.4], [2.6, -41.4], [10.4, -39.8], [13.4, -39.8], [30.8, -39.8], [31.4, -37], [20.6, -33.6], [16, -22.6], [16, -18.8], [16, -15], [14.6, -8], [5.6, 11], [4.6, 26], [2.3, 47], [2.3, 56]], {tol: 0.3, max: 240}); return {phase: B.S().phase, ...B.where()}; });
   await shot('gate');
