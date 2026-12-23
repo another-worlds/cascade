@@ -3140,6 +3140,7 @@
       {"id":"den_kitchen","kind":"counter","min":[-43.2,0,-40],"max":[-42.55,0.92,-36.9],"style":"kitchen"},
       {"id":"den_sofa","kind":"sofa","min":[-41.6,0,-31.9],"max":[-39,0.84,-31],"style":"sofa"},
       {"id":"den_arms","kind":"cabinet","min":[-27.6,0,-34.7],"max":[-27,2,-32.6],"style":"cabinet"},
+      {"id":"den_bike","kind":"bike","min":[-31.75,0,-39.15],"max":[-29.35,1.15,-38.25],"style":"bike"},
       {"id":"den_bag","kind":"bag","min":[-28.75,0.5,-41.35],"max":[-28.25,1.9,-40.85],"style":"bag"},
       {"id":"rib_1_a","kind":"rib","min":[1.6,0,-45.5],"max":[2.4,7.5,-44.5],"style":"rib","side":-1},
       {"id":"rib_1_b","kind":"rib","min":[1.6,0,-31.5],"max":[2.4,7.5,-30.5],"style":"rib","side":1},
