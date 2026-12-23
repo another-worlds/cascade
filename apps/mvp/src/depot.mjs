@@ -1,6 +1,7 @@
 // The rooms of the distribution centre «Перевал» that are built and lit in
 // Blender: the hall, a yard of containers under a roof (models/make_depot.py,
-// depot.json), and its gate house (models/make_lobby.py, lobby.json).
+// depot.json), its gate house (models/make_lobby.py, lobby.json) and its
+// canteen (models/make_canteen.py, canteen.json).
 // The district (src/region/) draws the rest of the place and all that moves
 // in these rooms: doors, belts, parcels, crates, slides, terminals, boards,
 // people. They take the light from the specks of the same bake.
@@ -22,18 +23,26 @@ import hallHead from '../models/depot_parts.json';
 import lobbyParts from '../models/lobby_parts.bin';
 import lobbyLight from '../models/lobby_light.webp';
 import lobbyHead from '../models/lobby_parts.json';
+import messParts from '../models/canteen_parts.bin';
+import messLight from '../models/canteen_light.webp';
+import messHead from '../models/canteen_parts.json';
 
 addKit('depot', [hallParts, hallLight, hallHead]);
 addKit('lobby', [lobbyParts, lobbyLight, lobbyHead]);
+addKit('canteen', [messParts, messLight, messHead]);
 
 /**
  * `mine`: what the model draws instead of the place's own pieces; `top`: its ceiling, when it is higher than the
- * room's box; `beds`: the earth in its trays, by the name of the bed (the plants in them stay the place's own).
+ * room's box; `beds`: its trays, by the name of the bed (the plants in them stay the place's own), `earth`: how high
+ * the earth lies in them, `ends`: how much of a tray's ends is taken by the model; `bare`: the place's boards and
+ * floors the room does without; `sun`: how much of the sun comes in (only the hall has open gates: the sun stands low in
+ * the south, and a wall whose lining is not drawn throws no shadow, so a closed room must take none).
  */
 const ROOMS = {
   hub: [
     {kit: 'depot', room: 'hub_hall', sun: 0.4, mine: (s) => s.style === 'rack' || /^(stack|mast|carrier)_/.test(s.id)},
     {kit: 'lobby', room: 'hub_lobby', top: 5.3, beds: /^lobby_green_/, earth: 0.53, mine: (s) => /^(lobby_green_\d|hub_lobby_\d_seat|gate_\w+)$/.test(s.id)},
+    {kit: 'canteen', room: 'hub_canteen', top: 4.8, beds: /^canteen_green_/, earth: 0.7, ends: 0.32, bare: /^(hang|zone)$/, mine: (s) => /^(canteen_green_\d|hub_counter|hub_diner\d_(table_top|\d_seat)|mess_\w+)$/.test(s.id)},
   ],
 };
 /** The brightest thing these rooms mirror: they are dark, the page's one mirror room is not. */
@@ -49,11 +58,18 @@ export function lit(B) {
   if (!list.length) return;
   B.depot = list.map((q) => room(B, q));
   // The crops grow from the earth of the model's trays, a hand from its edge (region/machines.mjs, sow).
-  for (const s of B.P.solids) for (const q of list) if (s.crop && q.beds?.test(s.id)) ((B.beds ??= {})[s.crop] ??= []).push({...s, max: [s.max[0], q.earth + 0.05, s.max[2]]});
-  B.P = {...B.P, solids: B.P.solids.map((s) => (list.some((q) => q.mine(s)) ? {...s, hidden: true} : s))};
+  for (const s of B.P.solids) for (const q of list) if (s.crop && q.beds?.test(s.id)) ((B.beds ??= {})[s.crop] ??= []).push({...s, min: [s.min[0] + (q.ends ?? 0), s.min[1], s.min[2]], max: [s.max[0] - (q.ends ?? 0), q.earth + 0.05, s.max[2]]});
+  const bare = (d) => list.some((q) => q.bare?.test(d.kind) && holds(B.rooms[q.room], d));
+  B.P = {...B.P, solids: B.P.solids.map((s) => (list.some((q) => q.mine(s)) ? {...s, hidden: true} : s)), decor: B.P.decor.filter((d) => !bare(d))};
 }
 
-function room(B, {kit: name, room: id, sun = 1, top}) {
+/** Whether a board or a field of the floor belongs to a room. */
+function holds(r, d) {
+  const [x, z] = d.pos ? [d.pos[0], d.pos[2]] : [(d.min[0] + d.max[0]) / 2, (d.min[1] + d.max[1]) / 2];
+  return x > r.min[0] && x < r.max[0] && z > r.min[2] && z < r.max[2];
+}
+
+function room(B, {kit: name, room: id, sun = 0, top}) {
   const r = B.rooms[id], kit = buildKit(name, B.group, {sun, shine: SHINE}), at = B.P.rooms.findIndex((q) => q.id === id), max = [r.max[0], top ?? r.max[1], r.max[2]];
   kit.root.userData.room = at;
   // The sun comes in by the windows; the walls of the place throw its shadow, the model none.
@@ -70,7 +86,7 @@ function room(B, {kit: name, room: id, sun = 1, top}) {
     for (let i = 0; i < 3; i++) o[i] = q.c[i] * k;
     o[3] = 1;
   };
-  r.light.sun = true;
+  r.light.sun = sun > 0;
   // The dust of the rooms is the district's (region/air.mjs); the kit adds its shafts and steam.
   kit.air = () => null;
   (B.anchors.kits ??= []).push(kit);

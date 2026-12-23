@@ -240,6 +240,8 @@ class Kit:
             if p[3] < 3:  # far away: a step aside changes little
                 near = E[order[::max(1, len(order) // 14)]]
             for i, (a, s, u, v) in enumerate(FACES):
+                if not int(p[15]) >> i & 1:
+                    continue
                 c = self.corners(p, i)
                 n = np.cross(c[1] - c[0], c[3] - c[0])
                 n /= max(1e-9, np.linalg.norm(n))

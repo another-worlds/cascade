@@ -8,6 +8,8 @@ face itself, so the panels stand flush with it.
 """
 import math
 
+import numpy as np
+
 import kit as kitlib
 from dress import Dress, Side
 
@@ -20,6 +22,8 @@ OWN = {
     'slab': ((.112, .116, .122), 0), 'bay': ((.175, .178, .18), 0), 'line': ((.44, .44, .42), 0), 'upper': ((.105, .117, .132), 0), 'ora': ((.47, .150, .030), 0),
     'frost': ((.13, .58, .84), 9), 'signw': ((.70, .95, .80), 4), 'signo': ((1, .46, .13), 4), 'signg': ((.26, 1, .50), 4), 'signb': ((.30, .70, 1), 4),
     'duty': ((1, .40, .10), 6), 'dim': ((.40, .68, 1), 15), 'back': ((.26, .48, .78), 10), 'board': ((.33, .235, .155), 0), 'field': ((.30, .125, .026), 0),
+    'grow': ((1, .44, .80), 15), 'seat': ((.27, .090, .030), 0), 'salad': ((.15, .33, .06), 0), 'stew': ((.46, .10, .028), 0), 'grain': ((.60, .40, .10), 0), 'white2': ((.62, .635, .63), 0),
+    'mat': ((.020, .046, .078), 0),
 }
 PAINT = {'cold': (.62, .80, 1), 'plate': (.070, .074, .080), 'dark': (.040, .044, .052), 'wall': (.205, .220, .240), 'pale': (.46, .48, .49), 'steel': (.24, .25, .265), 'concrete': (.15, .152, .15)}
 for name, (colour, glow) in OWN.items():
@@ -62,6 +66,34 @@ class Hard(Dress):
         w.box(t - W / 2, t + W / 2, y - H / 2, y + H / 2, d, d + .02, mat, 0)
         if text:
             self.word(text, w.p(t, y, d - .005), w.inward(), h or H * .74, W * .94, ink)
+
+    def bar(self, p, q, w, d, mat, cut=.01, dens=None):
+        """A square bar from p to q, w and d thick."""
+        t, L = kitlib.along(p, q)
+        self._add(kitlib.BOX, mat, np.add(p, q) / 2, (w / 2, L / 2, d / 2), t, min(cut, min(w, d, L) * .4), 63, dens)
+
+    def octa(self, cx, cz, hx, hz, c, y0, y1, mat, cut=0, dens=None):
+        """A slab with its corners cut off by c."""
+        self.box((cx - hx, y0, cz - hz + c), (cx + hx, y1, cz + hz - c), mat, cut, dens=dens)
+        for s in (-1, 1):
+            a, b = sorted((cz + s * (hz - c), cz + s * hz))
+            self.box((cx - hx + c, y0, a), (cx + hx - c, y1, b), mat, cut, dens=dens)
+            for u in (-1, 1):
+                # The slanted edge: a hand lower than the slab, so that no two faces share a plane.
+                k = c / math.sqrt(8)
+                self.obox((cx + u * (hx - c / 2 - k / math.sqrt(2)), (y0 + y1) / 2 - .001, cz + s * (hz - c / 2 - k / math.sqrt(2))), (c * math.sqrt(2), y1 - y0 - .002, 2 * k), mat, ry=u * s * math.pi / 4, cut=0, dens=dens)
+
+    def blade(self, p, d, L, w, mat='leaf', dens=None):
+        """A leaf: two faces, from p along d."""
+        t, _ = kitlib.along(p, np.add(p, d))
+        self._add(kitlib.BOX, mat, np.add(p, np.multiply(d, L / 2)), (w / 2, L / 2, .002), t, 0, 48, dens)
+
+    def cone(self, p, to, color, power, angle=120, soft=.85, reach=5.0):
+        """The page's half of a lamp the bake has as a flat light: it falls on people and things, not on the walls."""
+        d = np.subtract(to, p).astype(float)
+        d /= np.linalg.norm(d)
+        c = math.cos(math.radians(angle) / 2)
+        self.lights.append([*[round(float(v), 2) for v in p], color, power, reach, *[round(float(v), 3) for v in d], round(c, 3), round(c + (1 - c) * soft, 3)])
 
     # ---- walls
 
@@ -190,6 +222,28 @@ class Hard(Dress):
                 w.tube((t + rr, y - .03, .13), (t + rr, y + .03, .13), rr * 1.22, 'dark', n=12)
             t += 2 * rr + r.uniform(.03, .09)
 
+    def flat(self, w, a, b, rail=True):
+        """A plain piece of wall up to the low ceiling: a switch or a radio of the place hangs on it."""
+        w.box(a, b, 0, .14, .03, .24, 'dark', 0)
+        w.box(a, b, .15, .955, .004, .24, 'upper', .02)
+        if rail:
+            w.box(a, b, .965, 1.045, -.02, .2, 'ora', .012)
+        w.box(a, b, 1.055, 2.32, .004, .24, 'wall', .02)
+        w.box(a, b, 2.335, LOW + .02, .004, .24, 'upper', .02)
+
+    def back(self, w, a, b, y0=-.05, y1=LOW + .1, d=.31):
+        """Behind the linings of a wall: in a slit between two panels one sees the dark, not the next room."""
+        w.box(a, b, y0, y1, d, d + .02, 'dark', 0, dens=.5)
+
+    def niche(self, w, a, b, colour):
+        """Where a terminal of the place stands: a dark recess, a line of light on each side, a beam over it."""
+        w.box(a, b, 0, 2.62, .16, .24, 'dark', 0)
+        for t in (a + .035, b - .075):
+            w.box(t, t + .04, .3, 2.45, .06, .10, colour, 0)
+        for t0, t1 in ((a, a + .03), (b - .03, b)):
+            w.box(t0, t1, 0, 2.6, -.05, .2, 'upper', .008)
+        self.head(w, a, b, 2.58, .46, 'cold' if colour == 'cyan' else 'warm')
+
     def head(self, w, t0, t1, y=SLOT, out=.30, lamp='warm', dark='dark'):
         """What closes the wall over a door or a niche: a deep beam from y to the low ceiling, a lamp under it."""
         w.box(t0, t1, y, LOW + .02, -out, .24, dark, .03)
@@ -198,7 +252,8 @@ class Hard(Dress):
 
     def doorway(self, w, a, b, text=None, plate='signw', lamp='cold', frame='ora', out=.30, deep=.6):
         """The frame of an opening a…b, 2.3 m high: jambs, a beam with a lamp under it, the sign, a duty lamp, a sill through the wall."""
-        self.sill(w, a, b, deep)
+        if deep:
+            self.sill(w, a, b, deep)
         for s, t in ((-1, a), (1, b)):
             p, q = sorted((t + s * .025, t + s * .23))
             w.box(p, q, 0, 2.36, -.10, .24, frame, .03)

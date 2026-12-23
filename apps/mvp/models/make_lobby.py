@@ -31,35 +31,25 @@ CYAN, WARM, COLD = 0x62d2ff, 0xffb46e, 0xb8d8ff
 
 # ---- the walls
 
-def flat(w, a, b, rail=True):
-    """A plain piece of wall up to the low ceiling: a switch or a radio of the place hangs on it."""
-    w.box(a, b, 0, .14, .03, .24, 'dark', 0)
-    w.box(a, b, .15, .955, .004, .24, 'upper', .02)
-    if rail:
-        w.box(a, b, .965, 1.045, -.02, .2, 'ora', .012)
-    w.box(a, b, 1.055, 2.32, .004, .24, 'wall', .02)
-    w.box(a, b, 2.335, LOW + .02, .004, .24, 'upper', .02)
-
-
 def walls(k):
     n, s, w, e = (k.side(q) for q in ('-z', '+z', '-x', '+x'))
     # North: the cabin's corner, the board of orders, the canteen's door, the exchange.
     a, b = PLAN['doors']['canteen']
-    niche(k, n, -60.42, -58.78, 'cyan')
+    k.niche(n, -60.42, -58.78, 'cyan')
     k.bay(n, -58.76, -57.2, 'pipes', 'cold', step=1.6)
     k.rib(n, -57.07)
-    flat(n, -56.94, a - .30)
+    k.flat(n, -56.94, a - .30)
     k.doorway(n, a, b, 'СТОЛОВАЯ', 'signo', 'warm')
-    flat(n, b + .30, -53.95)
+    k.flat(n, b + .30, -53.95)
     k.rib(n, -53.82)
     k.bay(n, -53.69, -52.04, 'cabinet', None, step=1.7)
-    niche(k, n, -52.02, -50.38, 'amber')
+    k.niche(n, -52.02, -50.38, 'amber')
     k.bay(n, -50.36, X1 + .2, 'panel', 'cold', step=1.1)
     # West: the cabin, the lockers' door, the parcels.
     a, b = PLAN['doors']['lockers']
     k.bay(w, -18.3, -16.75, 'vent', None, step=1.6)
     k.rib(w, -16.4)
-    flat(w, -16.27, a - .30)
+    k.flat(w, -16.27, a - .30)
     k.doorway(w, a, b, 'РАЗДЕВАЛКА', 'signg', 'cold')
     k.rib(w, -13.72)
     q0, q1 = PLAN['parcels'][2] - .3, PLAN['parcels'][5] + .25
@@ -73,27 +63,17 @@ def walls(k):
     k.bay(s, X0 - .2, -60.42, 'panel', 'cold', step=1.0)
     lockers(k, s, *PLAN['lockers'])
     k.rib(s, -57.07)
-    flat(s, -56.94, a - .30)
+    k.flat(s, -56.94, a - .30)
     k.doorway(s, a, b, 'ШЛЮЗ', 'signw', 'cold', deep=1.0)
-    flat(s, b + .30, -53.95)
+    k.flat(s, b + .30, -53.95)
     k.rib(s, -53.82)
-    flat(s, -53.69, -52.78)
+    k.flat(s, -53.69, -52.78)
     window(k, s, *PLAN['window'])
-    flat(s, -49.32, X1 + .2, False)
+    k.flat(s, -49.32, X1 + .2, False)
     k.rib(s, -49.45, top=2.79)
     # East: the portal between two corners.
     k.bay(e, Z0 - .2, -19.62, 'cabinet', 'cold', step=.85)
     k.bay(e, -10.42, Z1 + .2, 'tall', None)
-
-
-def niche(k, w, a, b, colour):
-    """Where a terminal of the place stands: a dark recess, a line of light on each side, a beam over it."""
-    w.box(a, b, 0, 2.62, .16, .24, 'dark', 0)
-    for t in (a + .035, b - .075):
-        w.box(t, t + .04, .3, 2.45, .06, .10, colour, 0)
-    for t0, t1 in ((a, a + .03), (b - .03, b)):
-        w.box(t0, t1, 0, 2.6, -.05, .2, 'upper', .008)
-    k.head(w, a, b, 2.58, .46, 'cold' if colour == 'cyan' else 'warm')
 
 
 def lockers(k, w, a, b):
