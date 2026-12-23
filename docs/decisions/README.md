@@ -8,7 +8,9 @@ To take a number: the next free one after your rebase on `main`. Numbers
 0024 to 0026 were taken by Codex pull requests #10 and #14, closed unmerged
 on 2026-12-15; they stay unused. The Codex chain (0017, 0018, 0021 to 0023)
 was rolled back by [ADR 0028](0028-roll-back-the-codex-chain.md); its files
-stay as a record.
+stay as a record. The gameplay branch took 0080 to 0084 at once, so that the showcase
+branch, which grows beside it, may go on from 0072; what is left between them
+stays free for the next ones.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -78,8 +80,8 @@ stay as a record.
 | [0069](0069-containers-with-character.md) | Containers with character: one size, seven ways to handle it | proposed, 2026-12-23 |
 | [0070](0070-the-air-and-the-picture.md) | The air has light in it, and the picture is made last | proposed, 2026-12-23 |
 | [0071](0071-the-train-is-the-clock.md) | The train is a function of the clock, and a car is a frame like the ship | proposed, 2026-12-23 |
-| [0072](0072-the-ship-keeps-off-walls-and-one-lives-in-it.md) | The ship keeps off walls by itself, a ship at rest never wears, and one lives in it | proposed, 2026-12-23 |
-| [0073](0073-rooms-that-no-opening-shows.md) | Rooms that no opening shows are not drawn | proposed, 2026-12-23 |
-| [0074](0074-weapons-of-the-hands.md) | Weapons of the hands: a class is what the hands do, a shop is a real rack, a price forgets | proposed, 2026-12-23 |
-| [0075](0075-the-start-at-once-and-panels-that-paint-what-changed.md) | The start screen is there at once, and a panel paints only what changed | proposed, 2026-12-23 |
-| [0076](0076-everyday-things-and-a-found-edge.md) | Everyday things live in the core, and an edge to lean on is found, not placed | proposed, 2026-12-23 |
+| [0080](0080-the-ship-keeps-off-walls-and-one-lives-in-it.md) | The ship keeps off walls by itself, a ship at rest never wears, and one lives in it | proposed, 2026-12-23 |
+| [0081](0081-rooms-that-no-opening-shows.md) | Rooms that no opening shows are not drawn | proposed, 2026-12-23 |
+| [0082](0082-weapons-of-the-hands.md) | Weapons of the hands: a class is what the hands do, a shop is a real rack, a price forgets | proposed, 2026-12-23 |
+| [0083](0083-the-start-at-once-and-panels-that-paint-what-changed.md) | The start screen is there at once, and a panel paints only what changed | proposed, 2026-12-23 |
+| [0084](0084-everyday-things-and-a-found-edge.md) | Everyday things live in the core, and an edge to lean on is found, not placed | proposed, 2026-12-23 |

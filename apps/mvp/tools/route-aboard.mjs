@@ -1,4 +1,4 @@
-// The bot of living in the ship (region/aboard.mjs, mvp/hab.rs; ADR 0072):
+// The bot of living in the ship (region/aboard.mjs, mvp/hab.rs; ADR 0080):
 // everything by the body — the eyes on a thing, E, F, G, X — and nothing warps
 // but the starts of the debugger.
 //

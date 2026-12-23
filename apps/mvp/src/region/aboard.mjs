@@ -1,4 +1,4 @@
-// Living in the ship (ADR 0072): the points of its inside that work under the
+// Living in the ship (ADR 0080): the points of its inside that work under the
 // hand, at rest and in flight. The world does not stop (WORLD-3) and the frame
 // is the ship's: every point here is given in the ship's own metres and turned
 // into the system's anew each frame. The core keeps what is where and how much

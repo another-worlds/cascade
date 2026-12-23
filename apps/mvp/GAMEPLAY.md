@@ -59,7 +59,7 @@ are poses in the frame of the vehicle or the place.
 | `…/region/labour.rs` | work of the chain: mine face, intake, furnace, press, planter |
 | `…/region/shift.rs` | the pump at «Ледник» (find, mend, run) and the sorting shift at «Перевал» |
 | `…/region/forge.rs` | the big bench, modules, weapons, deep repair |
-| `…/region/arms.rs`, `arms/*.rs`, `data/mvp-arms.json` | weapons as things: cells, heat, the racks and the desks, what is thrown, what the fallen leave (ADR 0074) |
+| `…/region/arms.rs`, `arms/*.rs`, `data/mvp-arms.json` | weapons as things: cells, heat, the racks and the desks, what is thrown, what the fallen leave (ADR 0082) |
 | `…/region/law.rs` | reputation, crimes, witnesses, records, fines, wanted, arrest; `law/amends.rs`: work instead of a fine, the way back to a good name |
 | `…/region/prison.rs` | the sentence and the work in «Тишина», the way out, the register's hack; `prison/next.rs`: the next step that is true now, what a capture takes and leaves; `prison/day.rs`: the meal, the count, the guard who looks away |
 | `…/region/squads.rs` | raids, patrols, convoys |
@@ -69,7 +69,7 @@ are poses in the frame of the vehicle or the place.
 | `…/mvp/guard.rs` | ship: the guards of a place: the warning, the drone, the bolts |
 | `…/mvp/systems.rs` | ship: the ship's boost, heat, pips, shield by sectors, hull, the start of the cockpit |
 | `…/mvp/assist.rs` | ship: the landing help |
-| `…/mvp/near.rs` | ship: what stands near the hull: the help that keeps off walls, the six free distances, the contacts (ADR 0072) |
+| `…/mvp/near.rs` | ship: what stands near the hull: the help that keeps off walls, the six free distances, the contacts (ADR 0080) |
 | `…/mvp/hab.rs`, `data/mvp-hab.json` | ship: its inside as the place `ship`: water, oxygen, suits, what is put down aboard |
 | `apps/mvp/src/region/index.mjs` | the page's hub: static data, state at 5 Hz, hooks of the parts |
 | `…/src/region/places.mjs`, `look.mjs` | building the places of the district |
@@ -458,7 +458,7 @@ cands)` (picks the candidate `{p, r, reach}` under the dot), `R.hold(id, need,
 run, tap)` (holding E), `R.toast(a, b, s)`, `R.sfx(name, o)`,
 `R.screen(kind, {title, build(t, ui)})` (a new kind of terminal).
 
-What no opening shows is not drawn (`view.seen`, `region/seen.mjs`, ADR 0073).
+What no opening shows is not drawn (`view.seen`, `region/seen.mjs`, ADR 0081).
 A place is cut by its rooms once, from `decor` `building` (`rooms`, `opens`)
 and the doors. A part that adds meshes to a place's group gets this for
 nothing: set `userData.rooms = 'still'` on a group whose children stay where
@@ -632,7 +632,7 @@ With `--node` it runs without a browser: the presses and the drawing only.
 
 Every screen of a device is a canvas of `createPanel()` (`ui/panel.mjs`). A page
 draws itself whole each time; the panel compares its calls with the last ones,
-paints the boxes that differ and sends only them to the card (ADR 0075).
+paints the boxes that differ and sends only them to the card (ADR 0083).
 
 | Rule | Why |
 | --- | --- |

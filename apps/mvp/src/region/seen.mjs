@@ -1,4 +1,4 @@
-// What the eyes cannot see is not drawn (ADR 0073). A room of a place is a
+// What the eyes cannot see is not drawn (ADR 0081). A room of a place is a
 // box, and one looks out of it only by its openings: doors, windows, ways
 // down. Each frame, before the picture:
 //

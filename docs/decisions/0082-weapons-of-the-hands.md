@@ -1,4 +1,4 @@
-# 0074. Weapons of the hands: a class is what the hands do, a shop is a real rack, a price forgets (Оружие в руках: класс — это работа рук, магазин — настоящая стойка, цена отходит)
+# 0082. Weapons of the hands: a class is what the hands do, a shop is a real rack, a price forgets (Оружие в руках: класс — это работа рук, магазин — настоящая стойка, цена отходит)
 
 Date: 2026-12-23. Status: proposed by Claude inside the gameplay build (branch
 `claude/2026-12-23-gp2-arms`), Alex has not read it.

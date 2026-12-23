@@ -1,4 +1,4 @@
-# 0073. Rooms that no opening shows are not drawn (Комната, которую не видно ни в один проём, не рисуется)
+# 0081. Rooms that no opening shows are not drawn (Комната, которую не видно ни в один проём, не рисуется)
 
 Date: 2026-12-23. Status: proposed by Claude inside the gameplay build (branch
 `claude/2026-12-23-gameplay`), Alex has not read it.

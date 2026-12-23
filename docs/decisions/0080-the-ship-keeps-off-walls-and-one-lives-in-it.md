@@ -1,4 +1,4 @@
-# 0072. The ship keeps off walls by itself, a ship at rest never wears, and one lives in it (Корабль сам держит дистанцию, в покое не изнашивается, и в нём живут)
+# 0080. The ship keeps off walls by itself, a ship at rest never wears, and one lives in it (Корабль сам держит дистанцию, в покое не изнашивается, и в нём живут)
 
 Date: 2026-12-23. Status: proposed by Claude inside the gameplay build (branch
 `claude/2026-12-23-gameplay`), Alex has not read it.

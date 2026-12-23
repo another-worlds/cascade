@@ -1,4 +1,4 @@
-# 0075. The start screen is there at once, and a panel paints only what changed (Экран начала появляется сразу, а приборы перерисовывают только то, что изменилось)
+# 0083. The start screen is there at once, and a panel paints only what changed (Экран начала появляется сразу, а приборы перерисовывают только то, что изменилось)
 
 Date: 2026-12-23. Status: proposed by Claude inside the gameplay build (branch
 `claude/2026-12-23-gameplay`), Alex has not read it.

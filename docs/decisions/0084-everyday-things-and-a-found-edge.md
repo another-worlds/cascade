@@ -1,4 +1,4 @@
-# 0076. Everyday things live in the core, and an edge to lean on is found, not placed (Осязаемость: быт живёт в ядре, а край, на который можно опереться, игра находит сама)
+# 0084. Everyday things live in the core, and an edge to lean on is found, not placed (Осязаемость: быт живёт в ядре, а край, на который можно опереться, игра находит сама)
 
 Date: 2026-12-23. Status: proposed by Claude inside the gameplay build (branch
 `claude/2026-12-23-gp2-touch`), Alex has not read it. The number 0071 is the

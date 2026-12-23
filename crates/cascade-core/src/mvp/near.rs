@@ -1,4 +1,4 @@
-//! What stands near the hull, and how the ship keeps off it (ADR 0072).
+//! What stands near the hull, and how the ship keeps off it (ADR 0080).
 //!
 //! The rule of the landing (`sink_cap`: down no faster than the ship can stop)
 //! taken to every side. In coupled flight the ship closes with a wall, a

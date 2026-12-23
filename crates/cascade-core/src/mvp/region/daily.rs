@@ -1,6 +1,6 @@
 //! The everyday things of the places: light switches, sinks and showers, hot
 //! water, stoves, fridges and drawers, medicine cabinets, radios, notes,
-//! bells, dice, pots with plants, fire extinguishers (ADR 0076).
+//! bells, dice, pots with plants, fire extinguishers (ADR 0084).
 //!
 //! Alex, 2026-12-22: «взаимодействие с окружением; садиться, ложиться, брать
 //! вещи. Все физическое». They are the spots of kind `use` in the places'

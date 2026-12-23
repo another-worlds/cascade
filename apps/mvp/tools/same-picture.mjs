@@ -1,4 +1,4 @@
-// Is the picture the same when what no opening shows is not drawn (ADR 0073,
+// Is the picture the same when what no opening shows is not drawn (ADR 0081,
 // src/region/seen.mjs)? Each view is drawn twice, with the whole world and
 // with what the eyes can see, and the two pictures are compared dot by dot:
 // in the middle of every room, on both sides of every door, shut and open,

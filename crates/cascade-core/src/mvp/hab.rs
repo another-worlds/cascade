@@ -1,4 +1,4 @@
-//! Living in the ship (ADR 0072).
+//! Living in the ship (ADR 0080).
 //!
 //! The ship's inside is a place like any other, only it flies: its points (a
 //! tap, a heater, cups, two lockers, racks with suits, clamps with bottles and

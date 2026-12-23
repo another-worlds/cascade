@@ -1,4 +1,4 @@
-// The bot of the walls (mvp/near.rs, cockpit/near.mjs; ADR 0072): the ship by
+// The bot of the walls (mvp/near.rs, cockpit/near.mjs; ADR 0080): the ship by
 // a pilot's keys beside everything it could strike.
 //
 //   pads       from every pad of the world the full thrust to each of the six

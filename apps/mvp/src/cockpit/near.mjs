@@ -1,4 +1,4 @@
-// How close the walls are (ADR 0072). The core measures the free way on the
+// How close the walls are (ADR 0080). The core measures the free way on the
 // six sides of the hull and brakes before a solid by itself (mvp/near.rs);
 // here is what the pilot sees and hears of it: marks on the glass where the
 // walls are, the plan on the landing page (pages.mjs), short tones that

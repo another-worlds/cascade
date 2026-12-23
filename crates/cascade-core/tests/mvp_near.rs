@@ -1,4 +1,4 @@
-//! Near walls and ceilings (ADR 0072; Alex, 2026-12-23: «полностью переделай
+//! Near walls and ceilings (ADR 0080; Alex, 2026-12-23: «полностью переделай
 //! … корабль»; the morning report: full thrust up in the low hangar of the
 //! belt works drove the ship into the ceiling, and a ship between a floor and
 //! a ceiling wore down to nothing). In coupled flight the ship brakes itself
