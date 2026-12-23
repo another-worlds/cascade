@@ -93,7 +93,7 @@ Rejected: one large hall of shops; it would need a new place of the model.
 
 ## How it was checked
 
-- Twelve tests in `region/shops/tests.rs`: every place is reached, taken and put back; the
+- Thirteen tests in `region/shops/tests.rs`: every place is reached, taken and put back; the
   rooms can be walked; the ways stay free; grams and credits add up to the same; a price
   rises on a low store; an empty store is an empty shelf; a theft is recorded; a sold
   weapon hangs on a free hook; a module is fitted; without a seller the till is locked.
