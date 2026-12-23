@@ -3,8 +3,9 @@
 //   court    «Двор 7» of the city: a carbine on the back is nobody's business;
 //            in the hand: people step back, a voice, five seconds; put away in
 //            time: thanked for; kept: a fine, a record, the port's drone; paid
-//   aim      the sights on somebody for a second: a threat
+//   aim      the sights on somebody for a second: a threat, hands up or away
 //   station  the cupboard in the lobby, the frame behind it, back again
+//   post     the station's guard is shot: the frame rings and nobody asks
 //   frame    «Перевал»: a pistol in the bag, the frame rings, the bag on the
 //            desk; the same again and back out of the door: no record
 //   round    the lever of the camera box, past the frame, nobody saw
@@ -87,10 +88,10 @@ runBot('route-watch', async ({opt, log, check, shot, ev}) => {
         if (B.until(() => B.w().aim || B.said('watch_aimed').length, 0.6, look) != null) { t = B.until(() => B.said('watch_aimed').length, 3, look); if (t != null) break; }
       }
       const f = B.said('watch_aimed')[0], line = B.lines(); M.input({Mouse2: false}); M.advance(1.0);
-      return {t, k, f, line, duck: +(p.p.duck ?? 0).toFixed(2), acts: R.watch.men.acts.size};
+      return {t, k, f, line, hands: +(p.p.hands ?? 0).toFixed(2), acts: R.watch.men.acts.size};
     });
     log('the sights on somebody', a);
-    check('a second in the sights is a threat', a.t != null && !!a.f?.says, a);
+    check('a second in the sights is a threat: hands up, or away from here', a.t != null && !!a.f?.says && (a.f.how === 'run' || a.hands > 0.9), a);
     await shot('aimed');
     const b = await ev(() => { const B = window.__bot, {R} = B; B.arm(false); const t = B.until(() => B.crimes().includes('threat'), 14); return {t, crimes: B.crimes(), level: R.st.law.level}; });
     log('written down', b);
@@ -112,6 +113,24 @@ runBot('route-watch', async ({opt, log, check, shot, ev}) => {
     const c = await ev(() => { const B = window.__bot, {M, R} = B; B.walk([[0.65, -49.5], [-3.4, -46.4], [-5.2, -46.35]]); B.look(R.watch.gates.byId('station_arms').sys); const line = B.own(); B.key('KeyE'); M.advance(0.5); return {line, kept: B.w().lockers.station_arms, open: B.w().open, drawn: B.w().drawn}; });
     log('back at the cupboard', c);
     check('it gives the weapon back', !c.kept?.length && !!(c.open || c.drawn), c);
+  });
+
+  await part('post', async () => {
+    const a = await ev(() => {
+      const B = window.__bot, {M, R} = B; B.start('watch-station'); B.walk([[0.65, -49.8]]);
+      const m = R.watch.men.men.find((x) => x.id === 'station_duty'), at = () => B.sys('station', [m.p.x, m.y + ((m.p.duck ?? 0) > 0.5 ? 0.75 : 1.3), m.p.z]);
+      B.arm(true);
+      let n = 0;
+      while (n < 9 && !m.p.dead) { B.look(at()); M.advance(0.15); B.look(at()); M.input({Mouse0: true}); M.advance(1 / 60); M.input({Mouse0: false}); M.advance(0.5); n++; }
+      M.advance(1.5); B.arm(false);
+      return {n, dead: m.p.dead ?? 0, fall: +(m.p.fall ?? 0).toFixed(2), duty: B.w().duty.find((x) => x.id === 'station_duty')?.st, lies: !!R.folk.lying(R.folk.find('station', 'station_duty')?.thing), hp: R.W.st.person?.health ?? null};
+    });
+    log('the station\'s guard is shot', a);
+    check('the man on duty can be killed and lies there', a.dead > 0 && a.fall === 1 && a.duty === 'down' && a.lies, a);
+    await shot('post-dead');
+    const b = await ev(() => { const B = window.__bot, {M, g} = B; B.walk([[0.65, -49.5], [0.65, -54.6]]); M.advance(1.2); const r = B.said('watch_ring')[0]; return {ring: r ? {by: r.by} : null, state: B.w().frames.station_gate, ask: B.w().ask, crimes: B.crimes(), at: g.body.pos.map((v) => +v.toFixed(2))}; });
+    log('the carbine on the back, through the frame', b);
+    check('the frame rings and nobody is there to ask', !!b.ring && !b.ring.by && !b.ask, b);
   });
 
   await part('frame', async () => {

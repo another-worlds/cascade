@@ -54,9 +54,9 @@ What others do, and what we take or leave:
 1. **A place has a rule about weapons, and it is data.** `free` (raiders, the camp, the
    wild, a range), `carried` (on the back or at the hip, not in the hand: the city, the
    station's lobby, almost everything on the moon), `packed` (not on view at all: the
-   station's rooms behind its frame, the counter of the prison). A zone inside a place
-   may have its own. The rule
-   hangs on the wall at the entrance as two pictures; whoever comes armed reads it once
+   station's rooms behind its frame, the counter of the prison), `shop` (a weapon may be
+   taken into the hand, aiming at people may not: the two weapon shops). A zone inside a
+   place may have its own. The rule hangs on the wall at the entrance as two pictures; whoever comes armed reads it once
    on the visor.
 2. **A weapon is minded by who sees it.** Nobody sees it: nobody knows. A guard speaks
    before a camera, a camera before the others. The answer is a ladder: people step back
@@ -65,7 +65,7 @@ What others do, and what we take or leave:
    A weapon on view where only a bag is allowed gets twenty seconds, and is written down
    once in ten minutes at most. The multitool and the drill are no weapons.
 3. **Aiming at a person for a second is a threat**, over the sights within 30 m, from
-   the hip after 2.5 s within 5 m. Who is near goes down before it, who is far runs, a
+   the hip after 2.5 s within 5 m. Who is near puts the hands up, who is far runs, a
    guard speaks. It is a record at once: there is nothing to correct any more.
 4. **A camera is a thing on a wall.** It has a body, a lens that goes its round and a
    lamp: green works, amber looks at you, red follows you and writes you down. What it
@@ -78,7 +78,8 @@ What others do, and what we take or leave:
    still on its way is lost with it. Whoever sees the hand in the box minds that too.
    It is noticed after 25 to 60 seconds, and then the man on duty leaves his post, walks
    there, puts it right and walks back. While he is away his post is empty: that is a
-   way past his frame.
+   way past his frame. He is a person like the others (ADR 0095): a dead one asks nobody,
+   and a dark camera of his place is switched on from afar.
 6. **A frame feels, a guard asks.** Four frames of the same kind: the gatehouse of
    «Перевал», «Досмотр» in the city, the lobby of the station, the gate room of the
    prison. A frame feels weapons,
@@ -110,9 +111,9 @@ The four knobs, in the data of every camera and every frame: *coverage* (`reach`
 - One list of witnesses serves everything: people, guards, soldiers, drivers, cameras.
   Who adds an eye adds it to `law_eyes`.
 - The people of the city and of the station stand where their pictures have them. The
-  core reads the same data and they are witnesses now; who walks there only the page
-  knows, and it tells the core whom the sights are on. A step back or a run is drawn by
-  the page alone and is no fact.
+  core reads the same data (ADR 0095) and they are witnesses now; where somebody walks or
+  stepped aside the page tells it while a weapon is out. A step back, a run and raised
+  hands are drawn by the page alone and are no facts.
 - A city that is rebuilt needs new places for its cameras, boxes, signs and frames in
   `mvp-watch.json`. The test `everything_hangs_on_a_wall_that_is_there` says which of
   them hang in the air, look into a wall or cannot be reached.

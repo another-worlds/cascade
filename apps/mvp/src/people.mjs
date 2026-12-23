@@ -9,8 +9,8 @@
 //     outside: padded, a helmet with a dark visor, a pack on the back.
 //     light(x, y, z) → {c: [r, g, b], d: [x, y, z], sun}   the baked light there, or null
 //
-// They stop nobody and the core does not know them: a picture of the port's
-// life. The core's people come with its own rules (ADR 0001).
+// The crowds of the first places stop nobody. Who is hurt and who is dead the
+// core says (region/folk.mjs, ADR 0095); here a figure only falls and lies.
 import * as THREE from 'three';
 import {cached} from './places.mjs';
 import {bakedLight} from './kit.mjs';
@@ -23,8 +23,10 @@ let bin = null;
 /** Fetch the figures, before the places are built. */
 export async function loadPeople() { bin = await fileBytes(binUrl); }
 
-export const POSES = ['stand', 'walk', 'folded', 'sit', 'talk', 'lean', 'work', 'tablet', 'duck', 'call'];
-/** Every crowd that was made: {root, alarm}. `alarm` {x, z, left}: a shot near that point, seconds of fear left. */
+export const POSES = ['stand', 'walk', 'folded', 'sit', 'talk', 'lean', 'work', 'tablet', 'duck', 'call', 'down', 'face', 'slump', 'droop'];
+/** The dead: on the back, on the face, over a table, on a seat. */
+export const DEAD = {down: 10, face: 11, slump: 12, droop: 13};
+/** Every crowd that was made: {root, d, list, alarm, t, redress}. `alarm` {x, z, left}: a shot near that point, seconds of fear left. */
 export const crowds = [];
 const TAU = Math.PI * 2;
 /** Metres walked in one full step cycle. */
@@ -99,6 +101,40 @@ void pose(inout vec3 p, inout vec3 n) {
     hip = amp * 2.05; knee = 0.04 + amp * 2.3; drop = -amp * 0.56; lean = -amp * 0.62; nod = -amp * 0.45; yaw = 0.0;
     sw = 0.05 + amp * 2.35 + sh; ab = 0.13 + amp * 0.2; el = 0.24 + amp * 1.75; inn = 0.25 + amp * 0.65; tilt = sh * amp;
   }
+  if (ps >= 16) {
+    // Hands up before a weapon (amp: how far up); 17 stays on the seat.
+    float sh = 0.018 * sin(t * 15.0 + side * 2.0) + 0.02 * breath;
+    if (ps == 17) { hip = 1.50; knee = 1.45 + side * 0.10; drop = -0.352; }
+    sw = mix(ps == 17 ? 0.52 : 0.05, 1.98, amp) + sh; ab = mix(0.13, 0.66, amp); el = mix(ps == 17 ? 0.95 : 0.24, 1.22, amp); inn = mix(0.25, 0.42, amp);
+    yaw = 0.0; nod = 0.02 * slow - 0.06 * amp; lean = 0.035 * amp;
+  }
+  float turn = 0.0, rise = 0.0;
+  if (ps >= 10 && ps < 16) {
+    // The dead (amp: how far the fall has come). Each lies in a way of their own: one leg bent, one arm out.
+    float e = amp * amp * (3.0 - 2.0 * amp), b = sin(amp * PI2 * 0.5), r = sin(ph * 5.0), one = side * r > 0.0 ? 1.0 : 0.0, o1 = r < 0.0 ? 1.0 : 0.0;
+    breath = 0.0; lean = 0.0; tilt = 0.0;
+    if (ps == 12) {
+      hip = 1.50; knee = 1.45 + side * 0.10; drop = -0.352; lean = mix(0.05, -1.12, e); nod = mix(-0.12, 0.25, e); yaw = 0.55 * r * e;
+      sw = mix(0.52, 2.36 + 0.14 * one, e); ab = mix(0.16, 0.22 + 0.12 * one, e); el = mix(0.95, 0.75 + 0.30 * one, e); inn = mix(0.42, 0.70 + 0.55 * one, e);
+    } else if (ps == 13) {
+      hip = 1.50; knee = 1.45 + side * 0.10; drop = -0.352; lean = mix(0.05, -0.62, e); nod = mix(-0.12, -0.75, e); yaw = 0.25 * r * e; tilt = 0.10 * r * e;
+      sw = mix(0.52, 0.72, e); ab = mix(0.16, 0.10, e); el = mix(0.95, 0.15, e); inn = mix(0.42, 0.10, e);
+    } else {
+      // The knees give way first, then the body goes over about its feet.
+      bool face = ps == 11 || ps == 15, suit = ps >= 14;
+      vec4 l = face ? vec4(0.02, 0.06, suit ? 0.08 : 0.24, 0.24) : vec4(0.08, 0.16, 0.10, 0.42);
+      hip = e * (l.x + l.y * one) + 0.85 * b; knee = mix(0.04, l.z + l.w * one, e) + 1.35 * b;
+      float h1 = e * (l.x + l.y * o1) + 0.85 * b, k1 = mix(0.04, l.z + l.w * o1, e) + 1.35 * b;
+      drop = 0.415 * cos(h1) + 0.5 * cos(h1 - k1) - 0.915;
+      if (face) {
+        sw = mix(0.05, one > 0.5 ? 2.80 : 0.05, e) + 0.4 * b * (1.0 - one); ab = mix(0.13, one > 0.5 ? 0.55 : 0.34, e); el = mix(0.24, one > 0.5 ? 0.42 : 0.08, e); inn = mix(0.25, 0.35, e);
+        yaw = (r > 0.0 ? 1.05 : -1.05) * e; nod = 0.10 * e; tilt = 0.04 * r * e; lean = -0.5 * b; turn = -PI2 * 0.25 * e; rise = (suit ? 0.185 : 0.125) * e;
+      } else {
+        sw = mix(0.05, one > 0.5 ? -0.16 : 0.20, e) + 0.5 * b; ab = mix(0.13, one > 0.5 ? 0.95 : 0.24, e); el = mix(0.24, one > 0.5 ? 0.12 : 1.42, e); inn = mix(0.25, one > 0.5 ? 0.10 : 1.52, e);
+        yaw = 0.75 * r * e; nod = -0.08 * e; tilt = 0.05 * r * e; lean = -0.55 * b; turn = PI2 * 0.25 * e; rise = (suit ? 0.16 : 0.135) * e;
+      }
+    }
+  }
   if (limb == 4 || limb == 5) {
     vec3 S = vec3(side * ${J.shoulder[0].toFixed(3)}, ${J.shoulder[1].toFixed(3)}, ${J.shoulder[2].toFixed(3)}), E = vec3(side * ${J.elbow[0].toFixed(3)}, ${J.elbow[1].toFixed(3)}, ${J.elbow[2].toFixed(3)}), un = vec3(0.0);
     float a = -side * (0.7854 - ab);
@@ -115,6 +151,7 @@ void pose(inout vec3 p, inout vec3 n) {
   bendX(p, n, vec3(0.0, 0.95, 0.0), lean * up); bendZ(p, n, vec3(0.0, 0.95, 0.0), tilt * up);
   if (ps == 5 && up < 1.0) p.z += 0.05 * (1.0 - up) * smoothstep(0.2, 0.9, p.y);
   p.y += drop;
+  if (ps >= 10 && ps < 16) { bendX(p, n, vec3(0.0), turn); p.y += rise; }
 }`;
 
 /** The figures' geometry, once: [figure][lod]. */
@@ -225,6 +262,9 @@ function spotMaterial() {
 
 const hash = (i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 
+/** Outside everybody wears a suit: the figure under it. */
+export const suitOf = (figure) => `${['docker', 'mechanic', 'stoker', 'woman'].includes(figure) ? figure : 'mechanic'}+suit`;
+
 /** Which figures suit a pose when the place names none. */
 const PLAIN = head.figures.map((f) => f.name), NAMES = [...PLAIN, ...PLAIN.map((n) => `${n}+suit`)];
 // What suits are made of: cream, ochre, grey, orange.
@@ -236,7 +276,8 @@ const topFor = (top, skin) => { while (bare(top, skin)) top = (top + 1) % TOPS.l
 export function makePeople(d, group, {y = 0, light = null} = {}) {
   const list = [];
   const pick = (i, l) => Math.floor(hash(i) * l.length);
-  const dress = (i, figure) => {
+  const dress = (i, figure) => ({...looks(i, figure), i0: i});
+  const looks = (i, figure) => {
     const f = figure ? NAMES.indexOf(figure) : pick(i * 3.7 + 1, PLAIN);
     if (f < 0) throw new Error(`no such figure: ${figure}`);
     // Workers wear their firms' orange and yellow, the rest what they like.
@@ -305,7 +346,8 @@ export function makePeople(d, group, {y = 0, light = null} = {}) {
     p.amp = Math.min(soft(s / 0.5), 1 - soft((s - p.leg + 0.35) / 0.5));
   };
   let lightAt = -1e9, lastT = 0;
-  const crowd = {root, alarm: null};
+  /** `redress`: somebody else has this one's place, the same cut in other colours. */
+  const crowd = {root, alarm: null, d, t: 0, redress(p, no) { Object.assign(p, looks(p.i0 + no * 17.31, NAMES[p.f])); }};
   crowds.push(crowd);
   crowd.list = list; // region/watch/men.mjs: who is near a drawn weapon steps back
   /** A shot near: who stands ducks after a moment, who walks runs on. */
@@ -318,15 +360,17 @@ export function makePeople(d, group, {y = 0, light = null} = {}) {
   /** `unseen(x, y, z)`: true for one who stands behind a shut door (region/seen.mjs). */
   function update(t, eye, unseen = null) {
     const dt = Math.max(0, Math.min(0.1, t - lastT));
-    lastT = t;
+    lastT = crowd.t = t;
     time.value = t % 10_000;
     const fresh = t - lightAt > 0.12 || t < lightAt;
     if (fresh) lightAt = t;
     for (const s of sets) if (s) for (const l of s) l.mesh.count = 0;
     let n = 0;
     for (const p of list) {
-      if (crowd.alarm || p.duck > 0) fear(p, dt);
-      if (p.way) step(p, t);
+      if (p.gone) continue;
+      // Who falls falls for a second; who lies lies.
+      if (p.dead) p.fall = Math.min(1, (p.fall ?? 1) + dt / (p.dead > DEAD.face ? 0.75 : 0.95));
+      else { if (crowd.alarm || p.duck > 0) fear(p, dt); if (p.way) step(p, t); }
       const D = eye ? Math.hypot(eye[0] - p.x, eye[1] - y - 1, eye[2] - p.z) : 0;
       if (D > FAR || unseen?.(p.x, y + 1, p.z)) continue;
       if (light && (!p.light || (p.way && fresh))) p.light = light(p.x, 1.2, p.z) ?? dark;
@@ -335,12 +379,15 @@ export function makePeople(d, group, {y = 0, light = null} = {}) {
       mesh.setMatrixAt(j, m4);
       at.iPal.setXYZW(j, ...p.pal);
       // Who sits bends over the knees on the seat, who stands goes down on the heels.
-      if (p.duck > 0) at.iPose.setXYZW(j, 8, p.ph, p.accent, p.pose === 3 ? 0.74 : p.duck * p.duck * (3 - 2 * p.duck));
+      if (p.dead) at.iPose.setXYZW(j, p.dead + (p.f >= PLAIN.length && p.dead <= DEAD.face ? 4 : 0), p.ph, p.accent, p.fall);
+      else if (p.duck > 0) at.iPose.setXYZW(j, 8, p.ph, p.accent, p.pose === 3 ? 0.74 : p.duck * p.duck * (3 - 2 * p.duck));
+      // `hands`: how far up they are before a weapon (region/watch/men.mjs).
+      else if (p.hands > 0) at.iPose.setXYZW(j, p.pose === 3 ? 17 : 16, p.ph, p.accent, p.hands * p.hands * (3 - 2 * p.hands));
       else at.iPose.setXYZW(j, p.pose, p.way ? p.walk : p.ph, p.accent, p.run ? p.amp * 1.35 : p.amp);
       at.iL0.setXYZW(j, l.c[0], l.c[1], l.c[2], l.sun);
       at.iL1.setXYZ(j, l.d[0], l.d[1], l.d[2]);
-      const sit = p.pose === 3;
-      spots.setMatrixAt(n++, m4.compose(pv.set(p.x, 0.004, p.z), q, sv.set(sit ? 0.9 : 0.78, 1, sit ? 1.1 : 0.72)));
+      const sit = p.pose === 3, lies = p.dead === DEAD.down || p.dead === DEAD.face ? p.fall * p.fall : 0, to = lies * (p.dead === DEAD.down ? 0.88 : -0.88);
+      spots.setMatrixAt(n++, m4.compose(pv.set(p.x + Math.sin(p.yaw) * to, 0.004, p.z + Math.cos(p.yaw) * to), q, sv.set(sit ? 0.9 : 0.78 + 0.2 * lies, 1, sit ? 1.1 : 0.72 + 1.5 * lies)));
     }
     spots.count = n;
     spots.instanceMatrix.needsUpdate = true;

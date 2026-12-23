@@ -105,7 +105,7 @@
       "ways": [["post", "gate_e"], ["gate_e", "hall_w"], ["hall_w", "hall_m"], ["hall_m", "hall_x"], ["hall_x", "hall_e"], ["hall_x", "fork"], ["fork", "fork_s"], ["fork_s", "service_n"], ["service_n", "service_s"], ["fork", "pass2_w"], ["pass2_w", "pass2_e"], ["pass2_e", "well"], ["well", "well_n"], ["well_n", "pass1_w"], ["pass1_w", "pass1_e"], ["pass1_e", "court"], ["court", "court_n"]]
     },
     {
-      "id": "station_duty", "place": "station", "name": "охранник Ида Штерн", "home": "post", "yaw": 170, "y": 0, "speed": 1.9, "fix_s": 5,
+      "id": "station_duty", "place": "station", "name": "охранник Ида Штерн", "figure": "woman", "home": "post", "yaw": 170, "y": 0, "speed": 1.9, "fix_s": 5,
       "points": {"post": [-1.75, -54.3], "neck": [-1.9, -55.6], "gate": [0.65, -54.4], "out": [0.65, -51.2], "lobby": [1.8, -42.6], "neck_n": [0.2, -60.8], "sort": [0.6, -63.4], "sort_e": [7.6, -64.4], "sort_n": [7.6, -77.6], "quarters": [7.6, -96.6]},
       "ways": [["post", "neck"], ["neck", "gate"], ["gate", "out"], ["out", "lobby"], ["neck", "neck_n"], ["neck_n", "sort"], ["sort", "sort_e"], ["sort_e", "sort_n"], ["sort_n", "quarters"]]
     }

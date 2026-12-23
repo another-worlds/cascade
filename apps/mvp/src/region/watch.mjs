@@ -158,9 +158,7 @@ export function createWatch(R) {
   // ----- the clock
   function sendHand() {
     S.handT = g.t;
-    const {eye, dir} = R.eyeDir(), place = W().rule?.place;
-    const on = place ? men.walker(place, eye, dir) : null;
-    core.act(JSON.stringify({kind: 'watch_hand', actor_pos: game.eyeWorld(), aim: g.keys.has('Mouse2'), dir, ...(on ? {on} : {})}));
+    core.act(JSON.stringify({kind: 'watch_hand', actor_pos: game.eyeWorld(), aim: g.keys.has('Mouse2'), dir: R.eyeDir().dir}));
   }
   /** Who comes armed into a place with a rule reads it once. */
   function rule(w) {
@@ -188,7 +186,7 @@ export function createWatch(R) {
     watch_warn(d) {
       S.warnT = g.t; S.warnWho = d.by === 'camera' ? d.voice || d.name : d.name;
       R.sfx(d.by === 'camera' ? 'watchVoice' : d.by === 'guard' ? 'lawRadio' : 'watchCall', {gain: 0.35 + 0.5 * nearK(d.at, 60), at: d.at});
-      if (d.kind === 'drawn') men.back(d.place, men.who(d.place, d.at));
+      if (d.kind === 'drawn') men.back(d.place, men.who(d));
     },
     watch_aimed(d) {
       men.aimed(d);
