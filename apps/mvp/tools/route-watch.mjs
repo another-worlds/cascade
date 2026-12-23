@@ -194,9 +194,21 @@ runBot('route-watch', async ({opt, log, check, shot, ev}) => {
     log('a cloth on the lens', a);
     check('the camera saw the player, then it is covered by hand', a.head && a.t != null && a.off === 'cover' && a.cloth, a);
     await shot('covered');
-    const b = await ev(() => { const B = window.__bot, {M} = B; B.walk([[-31.4, 3]]); B.arm(true); M.advance(9); const r = {warned: B.said('watch_warn').length, breach: B.w().breach, crimes: B.crimes()}; B.arm(false); return r; });
+    // One passer-by walks up and down here, a witness like any other: the
+    // weapon comes out behind her back, right before the lens. Then it stays
+    // in the hands until she turns round: people still have eyes.
+    const b = await ev(() => {
+      const B = window.__bot, {M, R, g} = B; B.walk([[-30.6, 0]]);
+      const her = R.watch.men.of('city').find((x) => x.way0 && Math.abs(x.way0.a[0] + 31.6) < 0.1 && x.way0.a[1] === -8), ahead = () => her.p.z - g.body.pos[2];
+      const wait = B.until(() => ahead() > 0.6 && ahead() < 1.8 && Math.cos(her.p.yaw) < -0.9, 45);
+      const how = B.arm(true); M.advance(5);
+      const r = {wait, how, warned: B.said('watch_warn').length, breach: B.w().breach, crimes: B.crimes(), cam: B.w().cams.find((c) => c[0] === 'city_service'), ahead: +ahead().toFixed(1)};
+      r.turned = B.until(() => B.said('watch_warn').length, 12); r.by = B.said('watch_warn')[0]?.by ?? null; B.arm(false); M.advance(1); r.after = B.crimes();
+      return r;
+    });
     log('a weapon out before the dark lens', b);
-    check('what it would have seen nobody knows', !b.warned && !b.crimes.includes('brandish'), b);
+    check('what it would have seen nobody knows', b.wait != null && !b.warned && !b.breach && !b.crimes.includes('brandish'), b);
+    check('a passer-by who turns round minds it all the same', b.turned != null && b.by === 'npc' && !b.after.includes('brandish'), b);
     const c = await ev(() => { const B = window.__bot, {M, R} = B; const m = R.watch.men.men.find((x) => x.id === 'city_duty'); let far = 0; const t = B.until(() => R.watch.eyes.byId('city_service').off === '', 200, () => { const q = B.w().duty.find((x) => x.id === 'city_duty'); if (q) far = Math.max(far, Math.hypot(q.pos[0] + 81.2, q.pos[2] + 18.5)); }); return {t, far: +far.toFixed(1), said: B.said('watch_duty').map((x) => x.what + ': ' + x.says), man: m ? [m.p.x, m.p.z].map((v) => +v.toFixed(1)) : null, near: +Math.hypot(m.p.x + 30.6, m.p.z + 6.6).toFixed(1)}; });
     log('who is on duty comes to look', c);
     check('the man on duty walks there and takes the cloth off', c.t != null && c.far > 40, c);
