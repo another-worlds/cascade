@@ -120,6 +120,14 @@ pub const WORN: i64 = 50;
 pub const LAND_SPEED_WORN: f64 = 2.5;
 /// …with the ship's up within this of the ground's up, degrees.
 pub const LAND_TILT_DEG: f64 = 15.0;
+/// A turn leaves this much room under the lowest foot or corner of the hull,
+/// metres, and closes the rest of it in this time, seconds (`turn_room`).
+pub const TURN_ROOM: f64 = 0.03;
+pub const TURN_ROOM_S: f64 = 0.2;
+/// A ship under thrust that rises faster than this, m/s, does not land…
+pub const RISING: f64 = 0.05;
+/// …and a foot that meets a bump lifts it by no more than this, m/s.
+pub const RISE_OVER: f64 = 1.5;
 /// A hit into a solid faster than this wears the ship, m/s.
 pub const HIT_SPEED: f64 = 5.0;
 /// Restitution of a bounce.
@@ -515,6 +523,32 @@ fn angle_deg(a: V3, b: V3) -> f64 {
     (dot(norm(a), norm(b)).clamp(-1.0, 1.0)).acos().to_degrees()
 }
 
+/// How much of the pitch and the roll of `w` (ship frame) may go on with the
+/// gear `clear` metres over the ground, whose up is `up`: 1 all of it, 0 none.
+/// A turn is held back only where it lowers a foot or a bottom corner of the
+/// hull faster than the room under it allows, so a take-off with a turn does
+/// not drive the tail into the pad.
+fn turn_room(q: Quat, up: V3, clear: f64, w: V3) -> f64 {
+    let u = q.unrotate(up);
+    let turn = [w[0], 0.0, w[2]];
+    let corner = |sx: f64, sz: f64| [sx * HULL_HALF[0], HULL_SOLID_BOTTOM, sz * HULL_HALF[2]];
+    let corners = [
+        corner(-1.0, -1.0),
+        corner(-1.0, 1.0),
+        corner(1.0, -1.0),
+        corner(1.0, 1.0),
+    ];
+    let mut free: f64 = 1.0;
+    for p in GEAR.iter().chain(&corners) {
+        let room = (clear - GEAR_Y + dot(*p, u) - TURN_ROOM).max(0.0);
+        let sinks = -dot(cross(turn, *p), u);
+        if sinks * TURN_ROOM_S > room {
+            free = free.min(room / (sinks * TURN_ROOM_S));
+        }
+    }
+    free
+}
+
 /// The fastest sink, m/s, from which `a` m/s² of lift still brings the ship
 /// down softly from `h` metres of the gear's height: far up v = √(2·a·h) by the
 /// stopping distance, in the last metres in proportion to the height, and the
@@ -721,6 +755,10 @@ impl World {
         for (wi, di) in s.w.iter_mut().zip(wd) {
             *wi += (di - *wi) * k;
         }
+        // Low over its pad the ship tilts only as far as it has risen.
+        let room = turn_room(s.q, here_up, s.clear, s.w);
+        s.w[0] *= room;
+        s.w[2] *= room;
         s.q = s.q.integrate_local(s.w, h);
         // Translation: what the pilot asks for, as an acceleration in the
         // ship frame, within the thrusters.
@@ -793,9 +831,10 @@ impl World {
         let pos0 = s.pos;
         s.pos = mad(s.pos, s.vel, h);
         let vel_free = s.vel;
-        self.collide_pads();
+        let lifts = input.thrust[1] > 0.05;
+        self.collide_pads(lifts, h);
         if self.ship.mode != Mode::Landed {
-            self.collide_ground();
+            self.collide_ground(lifts, h);
         }
         if self.ship.mode != Mode::Landed {
             self.collide_solids();
@@ -891,7 +930,13 @@ impl World {
         }
     }
 
-    fn collide_pads(&mut self) {
+    /// A foot of a rising ship meets a bump `depth` metres high: the ship is
+    /// lifted over it, a little each step, and keeps its speed.
+    fn rise_over(&mut self, up: V3, depth: f64, h: f64) {
+        self.ship.pos = mad(self.ship.pos, up, depth.clamp(0.0, RISE_OVER * h));
+    }
+
+    fn collide_pads(&mut self, lifts: bool, h: f64) {
         let mut hit: Option<(String, String, V3, V3)> = None;
         'outer: for (pid, p) in &self.places.list {
             if dist(self.ship.pos, p.frame.origin) > 20_000.0 {
@@ -915,7 +960,13 @@ impl World {
         };
         let vs = dot(self.ship.vel, up);
         let tilt = angle_deg(self.ship.up(), up);
-        if tilt < LAND_TILT_DEG && vs > -self.ship.land_speed() {
+        let low = GEAR
+            .iter()
+            .map(|g| dot(sub(self.ship.to_system(*g), ground), up))
+            .fold(f64::INFINITY, f64::min);
+        if lifts && vs > RISING && tilt < LAND_TILT_DEG {
+            self.rise_over(up, -low, h);
+        } else if tilt < LAND_TILT_DEG && vs > -self.ship.land_speed() {
             self.settle(
                 up,
                 ground,
@@ -927,15 +978,11 @@ impl World {
                 },
             );
         } else {
-            let low = GEAR
-                .iter()
-                .map(|g| dot(sub(self.ship.to_system(*g), ground), up))
-                .fold(f64::INFINITY, f64::min);
             self.bounce(up, (-low).max(0.0), tilt < LAND_TILT_DEG);
         }
     }
 
-    fn collide_ground(&mut self) {
+    fn collide_ground(&mut self, lifts: bool, h: f64) {
         let s = &self.ship;
         let body = s.body;
         let b = &bodies()[body];
@@ -973,7 +1020,9 @@ impl World {
         if foot.0 > 0.0 && (hull.0 > 0.0 || bump) {
             return;
         }
-        if soft && foot.0 <= 0.0 {
+        if lifts && vs > RISING && soft && foot.0 <= 0.0 {
+            self.rise_over(up, -foot.0, h);
+        } else if soft && foot.0 <= 0.0 {
             let ground = mad(b.center, up, foot.1);
             self.settle(up, ground, LandedOn::Ground { body });
         } else {

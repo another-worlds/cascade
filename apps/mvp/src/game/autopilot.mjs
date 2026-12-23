@@ -47,7 +47,8 @@ export function createAutopilot(game) {
   function attitude(fwd, up) {
     const S = game.ship;
     const f = norm(qunrot(S.q, fwd));
-    const pe = Math.atan2(f[1], -f[2]);
+    // The pitch by the height of the aim: a turn to what lies behind is flat, not a loop.
+    const pe = Math.atan2(f[1], Math.hypot(f[0], f[2]));
     const ye = Math.atan2(f[0], -f[2]);
     let re = 0;
     if (up) {
@@ -72,6 +73,8 @@ export function createAutopilot(game) {
     const other = Math.max(1, S.limitOther);
     flight[0] = clamp(v[0] / other, -1, 1);
     flight[1] = clamp(v[1] / other, -1, 1);
+    // A ship on its pad has the limits of its last flight: it lifts off first.
+    if (S.mode === MODE.landed && v[1] > 0.1) flight[1] = Math.max(flight[1], 0.2);
     flight[2] = clamp(v[2] < 0 ? v[2] / fwdMax : v[2] / other, -1, 1);
     flight[6] = boost ? 1 : 0;
     flight[8] = 0;
@@ -136,7 +139,8 @@ export function createAutopilot(game) {
       // Forward flight only once the nose is roughly on the line (SC: you fly where you look).
       const boost = !!o.boost && err < 10 * D2R;
       velocity(err < 25 * D2R || d < 400 || o.strafe ? v : v.map((x) => x * 0.15), boost);
-      if (d < (o.tol ?? 20) && S.speed < (o.stopSpeed ?? 5)) task.done = true;
+      // There, and turned the way that was asked: the next leg may lead through a gate.
+      if (d < (o.tol ?? 20) && S.speed < (o.stopSpeed ?? 5) && (!Array.isArray(o.face) || err < 10 * D2R)) task.done = true;
       return {flight};
     }
     if (task.kind === 'land') {

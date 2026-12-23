@@ -440,6 +440,61 @@ fn down_over_uneven_ground_sets_the_ship_on_its_feet() {
     panic!("no uneven ground found, {tried}");
 }
 
+/// A ship that turns while it lifts off leaves its pad at once and is not
+/// worn: it tilts only as far as it has risen, and a rising ship does not
+/// land. Before the fix every foot under the deck was a landing, and the ship
+/// stayed on its pad for as long as the pilot turned.
+#[test]
+fn a_ship_that_turns_while_it_lifts_off_leaves_its_pad() {
+    let on = [
+        ("belt_station", "belt_pad_1"),
+        ("station", "station_pad_1"),
+        ("city", "city_pad_1"),
+        ("outpost", "outpost_pad_1"),
+        ("outpost", ""),
+    ];
+    let turns = [[1.0, 1.0, 0.0], [-1.0, 0.3, 1.0], [0.0, 1.0, 0.0]];
+    let mut w = World::new(1);
+    for (place, pad) in on {
+        for rot in turns {
+            for (up, landing) in [(0.12, 1.0), (1.0, 1.0), (1.0, 0.0)] {
+                if pad.is_empty() {
+                    over(&mut w, place, BARE, 12.0);
+                    hold_down(&mut w, Some(true), false, |_| false);
+                } else {
+                    assert!(w.put_on_pad(place, pad));
+                }
+                assert_eq!(w.ship.mode, Mode::Landed);
+                let (up0, from) = (w.ship.up(), w.ship.pos);
+                let (mut again, mut rose, mut slowest) = (0, 0.0, 0.0_f64);
+                for i in 0..120 {
+                    // «Up» until the ship is 1.5 m over the pad, the turn all the time.
+                    let t = if rose < 1.5 { up } else { 0.0 };
+                    let mut f = stick([0.0, t, 0.0], false, true, false).to_vec();
+                    f[3..6].copy_from_slice(&rot);
+                    f.push(landing);
+                    let (pos, v, was) = (w.ship.pos, len(w.ship.vel), w.ship.mode);
+                    w.step(&f, DT);
+                    again += u32::from(was == Mode::Flight && w.ship.mode == Mode::Landed);
+                    rose = dot(sub(w.ship.pos, from), up0);
+                    if rose < 1.0 {
+                        slowest = f64::from(i) * DT;
+                    }
+                    let (d, most) = (dist(w.ship.pos, pos), v.max(len(w.ship.vel)));
+                    assert!(d < most * 1.02 * DT + 0.06, "{place}: a jump of {d:.3} m");
+                }
+                let ctx = format!(
+                    "{place} {pad}, up {up}, turn {rot:?}, landing {landing}: rose {rose:.2} m, 1 m in {slowest:.2} s, landed again {again}, unworn {}",
+                    unworn(&w)
+                );
+                println!("{ctx}");
+                assert_eq!(w.ship.mode, Mode::Flight, "{ctx}");
+                assert!(again == 0 && rose > 1.0 && unworn(&w), "{ctx}");
+            }
+        }
+    }
+}
+
 /// Let go of «down» at any height and the descent stops before the ground.
 #[test]
 fn letting_go_of_down_stops_the_descent() {
