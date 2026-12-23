@@ -8,6 +8,8 @@ const opt = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n
 const {chromium} = await import(pathToFileURL(resolve(process.env.PLAYWRIGHT)).href);
 const card = opt('card', 'intel'), [w, h] = opt('size', '1920x1200').split('x').map(Number);
 const browser = await chromium.launch({headless: true, executablePath: process.env.CHROME, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu', ...(card === 'nvidia' ? ['--force_high_performance_gpu'] : [])]});
+// Its own deadline: a killed Node would leave its browser running.
+setTimeout(async () => { console.log('deadline'); await Promise.race([browser.close(), new Promise((q) => setTimeout(q, 4000))]); process.exit(1); }, Number(opt('limit', 300)) * 1000).unref();
 const page = await browser.newPage({viewport: {width: w, height: h}, deviceScaleFactor: Number(opt('dpr', 2))});
 page.setDefaultTimeout(400_000); page.setDefaultNavigationTimeout(400_000);
 page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));

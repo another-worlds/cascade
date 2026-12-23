@@ -100,7 +100,7 @@ const CUT = 3.6, section = (() => {
 
 const sky = new THREE.Mesh(new THREE.SphereGeometry(4000, 48, 24), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, toneMapped: true, uniforms: {uSun: {value: SUN}, uAir: airUniform},
-  vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);' + (DEPTH.reversedDepthBuffer ? ' gl_Position.z = 0.0;' : '') + ' }',      // on the far plane, so it is drawn last and only where nothing stands
   fragmentShader: `varying vec3 vP; uniform vec3 uSun;
   ${HAZE_GLSL}
   void main() {
@@ -110,7 +110,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(4000, 48, 24), new THREE.Sha
     vec4 a = airHaze(d * 9000.0);          // the same smog that hides the far city
     gl_FragColor = vec4(col * a.a + a.rgb, 1.0);
   }`}));
-sky.renderOrder = -10; sky.frustumCulled = false; sky.userData.noCast = true;
+sky.renderOrder = DEPTH.reversedDepthBuffer ? 5 : -10; sky.frustumCulled = false; sky.userData.noCast = true;
 scene.add(sky);
 // Behind every wall and floor it is dark: a joint shows a shadow, not the sky.
 const dark = (() => {
@@ -302,7 +302,7 @@ panel = createPanel({
   speed: () => `Рисует ${card.name}, ${quality.now().lines} строк.${card.weak ? ' Это слабая карта. Если в ноутбуке есть вторая, быстрая: Параметры Windows → Система → Дисплей → Графика → добавить браузер → «Высокая производительность», потом перезапустить браузер.' : ''}`,
   states: STATES, state: state.now, setState: (s) => { state.set(s); }, go: (n) => go(n), setDraw: (v) => { if (v && !draw.want) draw.open = 0; draw.want = v; panel.set({draw: v}); }, setMarks: (v) => { setMarks(v); panel.set({marks: v}); },
 });
-if (Q.get('ui') === '0') panel.root.style.display = 'none';
+if (Q.get('ui') === '0') { panel.root.style.display = 'none'; document.querySelector('.tip').style.display = 'none'; }
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const n = /^\d$/.test(e.key) ? Object.keys(VIEWS)[(Number(e.key) || 10) - 1] : null;
@@ -350,13 +350,18 @@ function readRule() {
   const on = (S.rules ?? []).filter((q) => q.r && eye.x > q.r[0] && eye.x < q.r[2] && eye.z > q.r[1] && eye.z < q.r[3]).sort((a, b) => (a.r[2] - a.r[0]) * (a.r[3] - a.r[1]) - (b.r[2] - b.r[0]) * (b.r[3] - b.r[1]))[0];
   return on ? {say: on.name, rule: on.says, from: null} : null;
 }
+/** Nothing of the city is in sight: the eyes are inside and the gate is not in the picture. */
+const GATE = new THREE.Box3(), sight = new THREE.Frustum(), toEye = new THREE.Matrix4();
+const shut = () => { if (eye.z > HALL.z1 || eye.y > HALL.h || eye.y < 0 || eye.z < -11 || Math.abs(eye.x) > 35) return false; GATE.min.set(-12.3, -1, 37).sub(eye); GATE.max.set(12.3, 11, 38).sub(eye); return !sight.setFromProjectionMatrix(toEye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth).intersectsBox(GATE); };
+// What is out of sight still throws its shadow in through the gate.
+if (town) { const draw_ = renderer.shadowMap.render.bind(renderer.shadowMap); renderer.shadowMap.render = (...a) => { const v = town.root.visible; town.root.visible = cut > 100; draw_(...a); town.root.visible = v; }; }
 let hold = false, last = null, frames = 0, still = Q.has('t') ? Number(Q.get('t')) : null;
 function place(t, dt) {
   camera.quaternion.setFromAxisAngle(ay, look.yaw).multiply(quat.setFromAxisAngle(ax, look.pitch)); camera.updateMatrixWorld();
   world.position.copy(eye).negate(); world.updateMatrixWorld(true);
   const e = eye.toArray(), room = hall.at(...e), inHall = !room || room.sun;
   people.update(t, e); state.update(dt, t, still !== null); town?.update(dt, e, t, still !== null);
-  if (town) town.root.visible = cut > 100;
+  if (town) town.root.visible = cut > 100 && !shut();
   for (const r of hall.rooms) { const u = [r.mesh].map((q) => q.material.userData.own.uKitEye.value); u.forEach((v) => v.copy(eye)); }
   lamps.update();
   const c = hall.light(e[0], 1.4, e[2])?.c ?? [0.2, 0.2, 0.2], out = eye.z > HALL.z1 + 1 || eye.z < -11 || eye.y > HALL.h + 2 || Math.abs(eye.x) > 35, up = cut < 100;

@@ -6,11 +6,13 @@
 // the asphalt cannot say what the plan does not.
 import * as THREE from 'three';
 import {CYCLE, KIND} from './flow.mjs';
+import {NORM} from './rules.mjs';
 import {LANE_GLSL} from './paint.glsl.mjs';
 import {HAZE_GLSL, airUniform} from '../../src/game/haze.mjs';
 
 export const uCity = {uCityT: {value: 0}, uFlow: {value: 0}, uNight: {value: 1}};
-const WALK = 4.2, RAIL = 0.25;      // 1.7 m for a stall, 2.5 m to pass (Richmond asks 1.5 at least, the City of London 2)
+const TILE = 3200;      // m, the side of a square drawn or left out as one
+const WALK = NORM.walk.v, RAIL = 0.25;      // 1.7 m for a stall, 2.5 m to pass (Richmond asks 1.5 at least, the City of London 2)
 const matter = (o = {}) => new THREE.MeshStandardMaterial({roughness: 0.85, metalness: 0.05, ...o});
 
 // ---------- decks ----------
@@ -80,7 +82,14 @@ export function buildDecks(city) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += cityGlow;');
   };
   m.customProgramCacheKey = () => 'city:deck';
-  const mesh = new THREE.Mesh(g, m); mesh.name = 'city:decks'; mesh.frustumCulled = false;
+  // One set of points, cut into squares of the city: only those in sight are drawn.
+  const mesh = new THREE.Group(), by = new Map(), P3 = S.p, C3 = new THREE.Vector3(); mesh.name = 'city:decks';
+  for (let i = 0; i < S.i.length; i += 6) { const k = S.i[i] * 3, id = `${Math.floor(P3[k] / TILE)},${Math.floor(P3[k + 2] / TILE)}`; if (!by.has(id)) by.set(id, []); by.get(id).push(...S.i.slice(i, i + 6)); }
+  for (const idx of by.values()) {
+    const q = new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(idx);
+    const b = new THREE.Box3(); for (const i of idx) b.expandByPoint(C3.set(P3[i * 3], P3[i * 3 + 1], P3[i * 3 + 2])); q.boundingBox = b; q.boundingSphere = b.getBoundingSphere(new THREE.Sphere());
+    const part = new THREE.Mesh(q, m); part.name = 'city:decks'; mesh.add(part);
+  }
   /** The hour's lights and jams come onto the asphalt. */
   mesh.userData.hour = (hour) => {
     const P = phase.array, G = grade.array;
@@ -104,12 +113,16 @@ export function buildPiers(city, rift) {
   // A stem and a head as wide as the deck: the head keeps its height, the stem grows (y over 0.5 goes with the deck).
   const parts = [box(-1.1, 0, -0.32, 1.1, 1, 0.32), box(-1.3, 1, -0.9, 1.3, 2, 0.9)], pos = parts.flatMap((b) => [...b.attributes.position.array]), nor = parts.flatMap((b) => [...b.attributes.normal.array]);
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  const m = matter({color: 0x4b4a48, side: THREE.DoubleSide}), im = new THREE.InstancedMesh(g, m, at.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), size = new Float32Array(at.length * 2);
-  at.forEach(([x, y0, z, w, top, half], i) => { im.setMatrixAt(i, M.compose(V.set(x, y0, z), Q.setFromAxisAngle(Y, -w), S)); size.set([top - y0, half], i * 2); });
-  g.setAttribute('aSize', new THREE.InstancedBufferAttribute(size, 2));
+  const m = matter({color: 0x4b4a48, side: THREE.DoubleSide}), root = new THREE.Group(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), by = new Map(); root.name = 'city:piers';
+  for (const q of at) { const id = `${Math.floor(q[0] / TILE)},${Math.floor(q[2] / TILE)}`; if (!by.has(id)) by.set(id, []); by.get(id).push(q); }
+  for (const list of by.values()) {
+    const own = new THREE.BufferGeometry(), size = new Float32Array(list.length * 2), im = new THREE.InstancedMesh(own, m, list.length), b = new THREE.Box3(); own.setAttribute('position', g.attributes.position); own.setAttribute('normal', g.attributes.normal);
+    list.forEach(([x, y0, z, w, top, half], i) => { im.setMatrixAt(i, M.compose(V.set(x, y0, z), Q.setFromAxisAngle(Y, -w), S)); size.set([top - y0, half], i * 2); b.expandByPoint(V.set(x - 20, y0, z - 20)); b.expandByPoint(V.set(x + 20, top + 3, z + 20)); });
+    own.setAttribute('aSize', new THREE.InstancedBufferAttribute(size, 2)); im.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); im.name = 'city:piers'; im.userData.noCast = true; root.add(im);
+  }
   m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aSize;').replace('#include <begin_vertex>', 'vec3 transformed = position; transformed.z *= aSize.y; transformed.y = position.y < 0.5 ? 0.0 : position.y < 1.5 ? aSize.x - 2.2 : aSize.x;'); };
-  m.customProgramCacheKey = () => 'city:pier'; im.name = 'city:piers'; im.frustumCulled = false; im.userData.noCast = true;
-  return im;
+  m.customProgramCacheKey = () => 'city:pier';
+  return root;
 }
 
 /** Where a street goes into a wall, or down into the works: a frame with a light, and dark behind it. */
@@ -185,7 +198,7 @@ export function buildCars(city) {
   const P = [], N = [], C = [], G = [], B = [], box = (body, x0, y0, z0, x1, y1, z1, c, glow = 0, paint = 0) => { const b = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).toNonIndexed(), p = b.attributes.position, n = b.attributes.normal; for (let i = 0; i < p.count; i++) { if (n.getY(i) < -0.5) { if (i % 6 === 0) i += 5; continue; } P.push(p.getX(i) + (x0 + x1) / 2, p.getY(i) + (y0 + y1) / 2, p.getZ(i) + (z0 + z1) / 2); N.push(n.getX(i), n.getY(i), n.getZ(i)); C.push(...c); G.push(glow, paint); B.push(body); } };
   /** A body from its side: a closed profile [x, y] drawn across, narrower at the top by `lean`. */
   const hull = (body, prof, half, lean, c, glow = 0, paint = 0) => {
-    const top = Math.max(...prof.map((q) => q[1])), low = Math.min(...prof.map((q) => q[1])), z = (y) => half - lean * ((y - low) / (top - low)) ** 2, tri = (...v) => { const u = v[1].map((q, i) => q - v[0][i]), w = v[2].map((q, i) => q - v[0][i]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1; for (const p of v) { P.push(...p); N.push(n[0] / l, n[1] / l, n[2] / l); C.push(...c); G.push(glow, paint); B.push(body); } };
+    const top = Math.max(...prof.map((q) => q[1])), low = Math.min(...prof.map((q) => q[1])), z = (y) => half - lean * ((y - low) / (top - low)) ** 2, tri = (a, b, d) => { const v = [a, d, b], u = v[1].map((q, i) => q - v[0][i]), w = v[2].map((q, i) => q - v[0][i]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1; for (const p of v) { P.push(...p); N.push(n[0] / l, n[1] / l, n[2] / l); C.push(...c); G.push(glow, paint); B.push(body); } };
     const mid = [prof.reduce((s, q) => s + q[0], 0) / prof.length, prof.reduce((s, q) => s + q[1], 0) / prof.length];
     prof.forEach((p, i) => { const q = prof[(i + 1) % prof.length], A = [p[0], p[1], z(p[1])], E = [q[0], q[1], z(q[1])], A2 = [p[0], p[1], -z(p[1])], E2 = [q[0], q[1], -z(q[1])]; if (!(p[1] === low && q[1] === low)) { tri(A, A2, E2); tri(A, E2, E); } tri([...mid, z(mid[1])], A, E); tri([...mid, -z(mid[1])], E2, A2); });
   };
@@ -195,20 +208,22 @@ export function buildCars(city) {
   hull(1, [[-6, 0.35], [-6.05, 1.3], [6.0, 1.3], [6.15, 0.9], [6, 0.35]], 1.27, 0, [0.50, 0.46, 0.38]); hull(1, [[-6.02, 1.3], [-6, 2.35], [5.75, 2.35], [6.0, 1.3]], 1.22, 0.02, [0.95, 0.66, 0.36], 0.7); hull(1, [[-6, 2.35], [-5.8, 3.0], [5.3, 3.05], [5.75, 2.35]], 1.27, 0.16, [0.50, 0.46, 0.38]); for (const x of [-4.4, -2.2, 0, 2.2, 4.4]) box(1, x - 0.09, 1.3, -1.25, x + 0.09, 2.36, 1.25, [0.10, 0.10, 0.11]); lamps(1, -6.05, 6.1, 0.85, 0.62);
   hull(2, [[5.25, 0.42], [5.25, 3.2], [6.6, 3.25], [7.7, 1.9], [7.98, 1.2], [7.95, 0.42]], 1.26, 0.1, [1, 1, 1], 0, 1); hull(2, [[6.72, 3.14], [7.72, 1.96], [7.66, 1.9], [6.6, 3.1]], 1.12, 0, glass); box(2, -8, 0.62, -1.18, 5.25, 1.12, 1.18, black);
   for (const [x0, x1] of [[-7.92, -1.72], [-1.45, 4.78]]) { box(2, x0, 1.14, -1.2, x1, 3.74, 1.2, [0.9, 0.9, 0.9], 0, 2); for (const x of [x0, x0 + (x1 - x0) / 3, x0 + (x1 - x0) * 2 / 3, x1 - 0.16]) box(2, x, 1.12, -1.25, x + 0.16, 3.78, 1.25, [0.55, 0.55, 0.55], 0, 2); } lamps(2, -8, 7.96, 0.85, 0.72);
-  const base = {position: [P, 3], normal: [N, 3], color: [C, 3], aGlow2: [G, 2], aBody: [B, 1]}, cap = 16000, data = {aWhen: new Float32Array(cap * 4), aWhere: new Float32Array(cap * 4), aWhat: new Float32Array(cap * 4)};
-  const near = {aWhen: new Float32Array(cap), aWhere: new Float32Array(cap), aWhat: new Float32Array(cap)}, NEAR = cap / 4, g = new THREE.InstancedBufferGeometry(); g.instanceCount = 0;
-  for (const [k, [a, n]] of Object.entries(base)) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); for (const k in near) g.setAttribute(k, new THREE.InstancedBufferAttribute(near[k], 4));
+  const base = {position: [P, 3], normal: [N, 3], color: [C, 3], aGlow2: [G, 2]}, cap = 16000, data = {aWhen: new Float32Array(cap * 4), aWhere: new Float32Array(cap * 4), aWhat: new Float32Array(cap * 4)};
+  const NEAR = cap / 4, bodies = [0, 1, 2].map((k) => {
+    const g = new THREE.InstancedBufferGeometry(), near = {aWhen: new Float32Array(NEAR * 4), aWhere: new Float32Array(NEAR * 4), aWhat: new Float32Array(NEAR * 4)}; g.instanceCount = 0;
+    for (const [id, [a, n]] of Object.entries(base)) g.setAttribute(id, new THREE.Float32BufferAttribute(a.filter((_, i) => B[Math.floor(i / n)] === k), n)); for (const id in near) g.setAttribute(id, new THREE.InstancedBufferAttribute(near[id], 4)); return {g, near, n: 0};
+  });
   const m = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.38, metalness: 0.15}); m.name = 'city:car';
   const paints = PAINTS.map((c) => `vec3(${c.map((v) => v.toFixed(3)).join()})`).join();
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${PATH_GLSL}\nattribute vec2 aGlow2; attribute float aBody; varying float vGlow; const vec3 PAINT[6] = vec3[6](${paints});`)
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal; vec3 carP; float carW = 0.0; float body = aWhat.y < 8.0 ? 0.0 : aWhat.y < 15.0 ? 1.0 : 2.0; bool here = abs(aBody - body) < 0.5 && carAt(carP, carW); objectNormal = vec3(normal.x * cos(carW) - normal.z * sin(carW), normal.y, normal.x * sin(carW) + normal.z * cos(carW));')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${PATH_GLSL}\nattribute vec2 aGlow2; varying float vGlow; const vec3 PAINT[6] = vec3[6](${paints});`)
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal; vec3 carP; float carW = 0.0; bool here = carAt(carP, carW); objectNormal = vec3(normal.x * cos(carW) - normal.z * sin(carW), normal.y, normal.x * sin(carW) + normal.z * cos(carW));')
       .replace('#include <begin_vertex>', 'vec3 transformed = here ? carP + vec3(position.x * cos(carW) - position.z * sin(carW), position.y, position.x * sin(carW) + position.z * cos(carW)) : vec3(0.0, -1e5, 0.0); vGlow = aGlow2.x; int pi = int(mod(floor(aWhat.z * 97.0) + (aGlow2.y > 1.5 ? 2.0 + step(0.0, position.x) * 3.0 : 0.0), 6.0)); vTint = aGlow2.y > 0.5 ? PAINT[pi] : vec3(1.0);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow; varying vec3 vTint;').replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= vTint;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * vGlow;');
   };
   m.customProgramCacheKey = () => 'city:car';
-  const mesh = new THREE.Mesh(g, m); mesh.name = 'city:cars'; mesh.frustumCulled = false; mesh.userData.noCast = true;
+  const meshes = bodies.map(({g}) => { const mesh = new THREE.Mesh(g, m); mesh.name = 'city:cars'; mesh.frustumCulled = false; mesh.userData.noCast = true; return mesh; });
   // Far away a car is its lamps: white when it comes, red when it goes.
   const pg = new THREE.InstancedBufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); pg.setIndex([0, 1, 2, 0, 2, 3]); pg.instanceCount = 0; for (const k in data) pg.setAttribute(k, new THREE.InstancedBufferAttribute(data[k], 4));
   const pm = new THREE.ShaderMaterial({uniforms: {...uniforms, uAir: airUniform, uPxCity: {value: new THREE.Vector2(1, 1)}, uFrom: {value: 260}}, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -225,7 +240,7 @@ export function buildCars(city) {
   const far = new THREE.Mesh(pg, pm); far.name = 'city:lamps-far'; far.frustumCulled = false; far.renderOrder = 6; far.userData.noCast = true;
   let legs = [], last = null;
   return {
-    meshes: [mesh, far], far,
+    meshes: [...meshes, far], far,
     hour(h) {
       legs = []; let n = 0;
       for (const q of h.legs) {
@@ -237,9 +252,9 @@ export function buildCars(city) {
     },
     /** Only the streets round the eyes carry real bodies. */
     near(x, z, reach = 620) {
-      if (last && Math.hypot(last[0] - x, last[1] - z) < 60) return; last = [x, z]; let n = 0;
-      for (let i = 0; i < legs.length && n < NEAR; i++) if (Math.hypot(legs[i][0] - x, legs[i][1] - z) < reach + legs[i][2]) { for (const k in near) near[k].set(data[k].subarray(i * 4, i * 4 + 4), n * 4); n++; }
-      g.instanceCount = n; for (const k in near) g.attributes[k].needsUpdate = true;
+      if (last && Math.hypot(last[0] - x, last[1] - z) < 60) return; last = [x, z]; for (const b of bodies) b.n = 0;
+      for (let i = 0; i < legs.length; i++) if (Math.hypot(legs[i][0] - x, legs[i][1] - z) < reach + legs[i][2]) { const long = data.aWhat[i * 4 + 1], b = bodies[long < 8 ? 0 : long < 15 ? 1 : 2]; if (b.n >= NEAR) continue; for (const k in b.near) b.near[k].set(data[k].subarray(i * 4, i * 4 + 4), b.n * 4); b.n++; }
+      for (const b of bodies) { b.g.instanceCount = b.n; for (const k in b.near) b.g.attributes[k].needsUpdate = true; }
     },
     size(w, h) { pm.uniforms.uPxCity.value.set(w / 2, h / 2); },
   };

@@ -7,6 +7,8 @@ import {launchBrowser, rendererOf} from '../tools/browser.mjs';
 const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('='))), [out, ...list] = args.filter((a) => !a.startsWith('--'));
 mkdirSync(out, {recursive: true});
 const browser = await launchBrowser();
+// Its own deadline: a killed Node would leave its browser running.
+setTimeout(async () => { console.log('deadline'); await Promise.race([browser.close(), new Promise((q) => setTimeout(q, 4000))]); process.exit(1); }, Number(opt.limit ?? 280) * 1000).unref();
 try {
   const page = await browser.newPage({viewport: {width: Number(opt.w ?? 1920), height: Number(opt.h ?? 1080)}});
   const said = new Set();

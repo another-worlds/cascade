@@ -40,7 +40,7 @@ float gBar(float x, float r) { float w = fwidth(x) + 1e-4; return clamp((r + 0.5
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += texture2D(uZones, vG.xz / ' + SIZE.toFixed(1) + ' + 0.5).rgb * uZone * 0.10;');
   };
   m.customProgramCacheKey = () => 'city:ground';
-  const mesh = new THREE.Mesh(g, m); mesh.name = 'city:ground'; mesh.receiveShadow = true; mesh.userData.noCast = true; return mesh;
+  const mesh = new THREE.Mesh(g, m); mesh.name = 'city:ground'; mesh.renderOrder = 3; mesh.receiveShadow = true; mesh.userData.noCast = true; return mesh;
 }
 
 /** The bodies of the city take the colour of their use (the layer «Зоны»); the shader of the masses is the game's, it only learns one more colour. */
