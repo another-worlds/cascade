@@ -94,6 +94,8 @@ function installCargo() {
       }
       return B.stop(`no «${text}» on ${term}: ${R.screens.buttons(term)}`);
     },
+    /** How a board names a freight that leaves here. */
+    rowText: (j) => { const [a, b] = j.title.split(' — '); return `${a[0].toUpperCase()}${a.slice(1)} в ${b.split('→ ')[1]}`; },
     /** The tool's beam (1 is in the hand) takes a container and brings it to a point. */
     beam: (id, to, near = false) => {
       const loc = B.item(id).loc;
@@ -353,7 +355,7 @@ await runBot('route-cargo', async ({opt, log, check, shot, ev}) => {
       for (const care of ['danger', 'cold']) {
         const j = open.find((x) => x.care === care);
         if (!j) B.stop(`no ${care} job at the hub: ${JSON.stringify(R.st.net.jobs.map((x) => [x.id, x.care, x.from, x.to]))}`);
-        B.rowOf(t, j.title); B.wait(0.3); B.press(t, 'take'); B.wait(0.4);
+        B.rowOf(t, B.rowText(j)); B.wait(0.3); B.press(t, 'take'); B.wait(0.4);
         got.push({id: j.id, care, title: j.title, to: j.to, good: j.good, units: j.units, pay: j.pay, status: R.st.net.jobs.find((x) => x.id === j.id)?.status});
       }
       const car = R.st.net.here.car;
@@ -382,8 +384,9 @@ await runBot('route-cargo', async ({opt, log, check, shot, ev}) => {
       if (!j) return {none: R.st.net.jobs.map((x) => [x.id, x.care, x.from, x.to, x.status]), from};
       const way = [B.ride(j.from, 'dock_1', B.wayOut(from, R.st.net.here.dock))];
       B.leave(); const t = B.atTerm(j.from, 'jobs');
-      B.rowOf(t, j.title); B.wait(0.3); B.press(t, 'take'); B.wait(0.4);
+      B.rowOf(t, B.rowText(j)); B.wait(0.3); B.press(t, 'take'); B.wait(0.4);
       const job = () => R.st.net.jobs.find((x) => x.id === j.id) ?? null;
+      if (job()?.status !== 'taken') B.stop(`the board does not give it: ${JSON.stringify({log: R.log.slice(-3), t, buttons: R.screens.buttons(t)})}`);
       B.until(() => job()?.aboard >= j.units && !R.st.net.ops.length, 160, () => `the loader: ${JSON.stringify(job())}`);
       const V = R.vehicles, c = V.byId(car), e = c.def.seats[0].exit, p = B.g.frame.toLocal(V.toSys(car, [Math.sign(e[0]) * 3.4, 0, e[2]]));
       B.goTo([p[0], p[2]]); B.enter(car);
