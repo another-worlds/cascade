@@ -61,7 +61,9 @@ await runBot('route-labour', async ({opt, log, check, shot, ev}) => {
   if (only('careless')) {
     // The full push and no eye on the needle: faster, smaller, worse.
     const r = await ev(() => {
-      const B = __bot, L = B.labour; B.jump('labour-vein');
+      const B = __bot, L = B.labour, left = () => L.face('camp', 'face_5').lumps.filter((q) => !q.gone).length; B.jump('labour-vein');
+      // The part before took five of the six lumps: new rock opens in four minutes, when nobody stands before it.
+      if (left() < 2) { L.put('camp', 18.2, -38.45, [18.2, 1.75, -40.7]); for (let i = 0; i < 250; i++) B.M.advance(1); B.jump('labour-vein'); }
       const F = L.face('camp', 'face_5'), D = B.R.labour.drill.D, out = [];
       for (let k = 0; k < 2; k++) {
         const l = F.lumps.filter((q) => !q.gone).sort((a, b) => a.res - b.res)[0];
