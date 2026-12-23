@@ -645,6 +645,7 @@ scenario is `gunkit`: `start`, `open`, `fold`.
 | Call | Meaning |
 | --- | --- |
 | `R.gunkit.odd(held)` | the weapon is folded, moving in its joints or in parts: nobody aims or fires it, it is drawn as a thing |
+| `R.gunkit.word(thing)` | what a line about a weapon says of it: «сложен», «в разборе» or nothing |
 | `R.gunkit.bench.next()` | what the bench asks for now: `{do: 'clamp'\|'off'\|'on'\|'none'\|'check'\|'take', unit?, say, sub}`; its screen, the visor and the bot read this one answer |
 | `R.gunkit.bench.targets()` | the places under the dot: `{what: 'unit'\|'seat'\|'body'\|'test'\|'clamps'\|'case', slot?, p}` |
 | `boxThing(kind, fn)`, `thingBox(kind, data)` (`things.mjs`) | the true box of a thing by its passport: `{size, mid}`; `mid` is the middle of its underside from its own zero. A thing lies by its middle everywhere: on the ground, in a pack, in a case |

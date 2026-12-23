@@ -26,7 +26,7 @@ export function createArms(R) {
       if (o.kind !== 'thing' || o.lines || !o.e || c[o.e.id] == null || o.e.where !== 'world') continue;
       const d = o.e.data, w = R.data.forge.weapons[d.kind]; if (!w) continue;
       const own = d.owner && d.owner !== 'player' && !d.stolen;
-      o.lines = () => { const n = R.st.arms?.cells?.[d.id] ?? 0, q = d.quality ?? null; return [`${d.name}${q ? ` · качество ${Math.round(q)}` : ''} · в ячейке ${n}${own ? ' · чужое' : ''}`, own ? 'E — взять (это кража)' : 'E — взять']; };
+      o.lines = () => { const n = R.st.arms?.cells?.[d.id] ?? 0, q = d.quality ?? null, odd = R.gunkit?.word?.(d); return [`${d.name}${odd ? ` · ${odd}` : ''}${q ? ` · качество ${Math.round(q)}` : ''} · в ячейке ${n}${own ? ' · чужое' : ''}`, own ? 'E — взять (это кража)' : 'E — взять']; };
     }
   });
   return {

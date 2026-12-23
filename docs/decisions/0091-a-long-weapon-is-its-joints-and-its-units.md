@@ -76,7 +76,7 @@ In Star Citizen the volume of the bag decides and a weapon never changes its sha
    in a fight that a unit is missing.
 9. **Units of different weapons of one kind fit each other**, as at the big bench: the
    numbers of the weapon follow its parts at once. A unit that was stolen stays stolen in
-   another weapon.
+   another weapon, whichever bench put it there.
 10. **Nothing is made and nothing is lost.** A unit off, a unit on, a check and a fold
     keep the sum of the grams, the qualities and the owners; there is no fee and no wear.
     What is left in a cell goes with the cell, at the big bench too: a full one out of a
@@ -91,7 +91,8 @@ In Star Citizen the volume of the bag decides and a weapon never changes its sha
   they are; nothing hides them under one name.
 - A weapon has one drawing: its parts. The carbine of the start had a model of its own in
   the hands and another on the ground; now the factory's parts are drawn in both, so it
-  folds as what it is (`forge/gun.mjs`). Its old model gives only the arms.
+  folds as what it is (`forge/gun.mjs`). Its old model gives only the arms. Its counter is
+  a leaf on a pin: open toward the eyes when the weapon is up, shut in its seat otherwise.
 - `World::thing_cm` and `thing_vol` ask this part for weapons. A new weapon needs its
   bodies, coils and barrels in `mvp-gunkit.json`; without them it is as long as its kind
   says and does not come apart.
@@ -105,8 +106,9 @@ In Star Citizen the volume of the bag decides and a weapon never changes its sha
 - `region/gunkit/tests.rs`: grams, qualities, owners and numbers before and after taking
   apart and putting together; every length against the data of the things; no shot while
   folding, folded, in parts or unchecked; the order of the units; a stolen barrel that
-  stays stolen; two rifles that swap their coils and their cells with what is left in them; units of other weapons that do not fit;
-  the case that is not shut over a weapon.
+  stays stolen at both benches; two rifles that swap their coils and their cells with what
+  is left in them; units of other weapons that do not fit; the case that is not shut over a
+  weapon.
 - `apps/mvp/tools/route-gunkit.mjs` does it with the keys and the gaze: the case out of the
   pack, the rifle into the clamps, apart, into the pack, thirty metres on together again,
   checked and fired; both folding weapons folded, put into the pack, drawn and fired. It
