@@ -112,7 +112,7 @@ export class Look {
     r.light.sun = !!o.sun; // the sun comes in by its windows
     // One real source for each few lamps.
     const every = Math.max(1, Math.ceil(r.lamps.length / (tall ? 6 : 1)));
-    r.lamps.forEach((l, i) => { if (i % every === (every >> 1)) this.point([l.p[0], l.p[1] - (tall ? 2 : 0.5), l.p[2]], l.i * Math.min(every, 3), l.c, (l.r ?? 14) * 1.2); });
+    r.lamps.forEach((l, i) => { if (i % every === (every >> 1)) this.point([l.p[0], l.p[1] - (l.low ?? (tall ? 2 : 0.5)), l.p[2]], l.i * Math.min(every, 3), l.c, (l.r ?? 14) * 1.2); });
   }
 
   // ----- buildings
@@ -223,12 +223,19 @@ export class Look {
       }
       for (const g of holes) if (g.as !== 'near') this.frame(ax, -s, c, g, r.light, 'in', tall ? col.accent : col.trim);
     }
+    // A way down through the ground: no floor over it, no ceiling under it, its four sides between the two.
+    const pits = (this.P.cuts ?? []).filter((q) => q[0] < x1 - 0.1 && q[2] > x0 + 0.1 && q[1] < z1 - 0.1 && q[3] > z0 + 0.1), inPit = (p, q) => pits.some((k) => p > k[0] && p < k[2] && q > k[1] && q < k[3]);
+    const holed = (y) => (pits.length && y > -1.5 && y < 0.3 ? {x: pits.flatMap((k) => [k[0], k[2]]), z: pits.flatMap((k) => [k[1], k[3]]), skip: inPit} : {x: [], z: [], skip: null}), low = holed(y0), top = holed(y1);
     const fl = o.floor ?? (tall ? {c: col.floor, r: 0.42, m: 0.05, p: PAT.pave, q: 0} : {c: col.floor, r: 0.4, m: 0.03, p: PAT.tile, q: 0});
-    K.set(fl).grid('y', 1, y0, cuts(x0, x1, tall ? 2.6 : 1.4, [], 1), cuts(z0, z1, tall ? 2.6 : 1.4, [], 1), {u0: x0, v0: z0});
+    K.set(fl).grid('y', 1, y0, cuts(x0, x1, tall ? 2.6 : 1.4, low.x, 1), cuts(z0, z1, tall ? 2.6 : 1.4, low.z, 1), {u0: x0, v0: z0, skip: low.skip});
     const ce = o.ceil ?? (tall ? {c: mix(col.dark, col.wall2, 0.42), r: 0.8, m: 0.1, p: PAT.rib, q: 1} : {c: col.ceil, r: 0.8, p: PAT.panel, q: 6});
     // It goes on into the walls: no thread of sun comes in under its edge.
-    const wide = (a, b) => [a - 0.18, ...cuts(a, b, tall ? 6 : 1.4, [], 1), b + 0.18];
-    K.set(ce).grid('y', -1, y1, wide(x0, x1), wide(z0, z1), {u0: x0, v0: z0});
+    const wide = (a, b, e) => [a - 0.18, ...cuts(a, b, tall ? 6 : 1.4, e, 1), b + 0.18];
+    K.set(ce).grid('y', -1, y1, wide(x0, x1, top.x), wide(z0, z1, top.z), {u0: x0, v0: z0, skip: top.skip});
+    if (top.skip && y1 < -0.05) for (const [a, b, c, d] of pits) {
+      const xs = cuts(a, c, st), zs = cuts(b, d, st), v = {u0: a, v0: y1};
+      K.set({c: col.trim, r: 0.6, m: 0.1}).grid('x', 1, a, zs, [y1, 0], v).grid('x', -1, c, zs, [y1, 0], v).grid('z', 1, b, xs, [y1, 0], v).grid('z', -1, d, xs, [y1, 0], v);
+    }
     if (tall && !o.plain) {
       // Trusses across the short way.
       const alongX = x1 - x0 > z1 - z0, u = alongX ? 0 : 2, L = r.max[u] - r.min[u], n = Math.max(1, Math.round(L / 8.6)), [p0, p1] = alongX ? [z0, z1] : [x0, x1];

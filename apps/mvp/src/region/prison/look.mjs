@@ -28,6 +28,15 @@ const MINE = [-20.8, -15, -9, -3, 3, 9, 14.2], FAR = [24, 30, 36, 42];
 // ---------- walls ----------
 const bands = (low, line, high, {h = 1.12, trim = 0x23282d, pl = PAT.panel, ql = 1, ph = PAT.panel, qh = 7} = {}) => () => [[0.12, {c: trim, r: 0.6, m: 0.1}], [h, {c: low, r: 0.5, m: 0.05, p: pl, q: ql}], [h + 0.07, {c: line, r: 0.45}], [99, {c: high, r: 0.6, m: 0.03, p: ph, q: qh}]];
 const CELL = {level: 0.36, amb: 0.36, lamp: DAY, wall: bands(0x5f6c70, ORANGE, 0xb2b5b0), floor: {c: 0x474b4e, r: 0.55, m: 0.02, p: PAT.tile, q: 2}, ceil: {c: 0x767b7d, r: 0.85, p: PAT.panel, q: 6}};
+/** Over a stair that comes up through a floor no ceiling hangs: its lamps are strips on the wall, along the steps. */
+const WELL = [15.2, 19, 22.8, 26.6].map((x) => ({p: [x, Math.min(-0.9, (x - 30.06) / 2 + 2.2), -40.86], i: 1, r: 11, low: 0.4, hidden: true}));
+const HUT = [-7, -10.4].map((z) => ({p: [24.74, Math.min(-0.42, -(z + 12.22) * 0.472 + 1.9), z], i: 1, r: 7, low: 0.3, hidden: true}));
+function strips(B, K) {
+  for (const [id, list, along, tilt] of [['stairwell_room', WELL, 0, {roll: Math.atan(0.5)}], ['hut_steps', HUT, 2, {pitch: Math.atan(0.472)}]]) {
+    K.in(B.rooms[id].light, 'in');
+    for (const {p: [x, y, z]} of list) for (const [w, h, d, m] of [[1.5, 0.13, 0.07, {c: 0x252a2f, r: 0.6}], [1.4, 0.07, 0.1, {c: 0xfff1dc, g: 2.6}]]) K.set(m).slab(along ? [24.6 + d / 2, y, z] : [x, y, -41 + d / 2], along ? [d, h, w] : [w, h, d], tilt);
+  }
+}
 const GUARD = {level: 0.5, wall: bands(0x5e6c79, BLUE, 0xbcc3c8), floor: {c: 0x4d555c, r: 0.4, m: 0.05, p: PAT.tile, q: 0}};
 
 Object.assign(SHELL, {
@@ -402,7 +411,7 @@ function spare(B) {
 
 function dressPrison(B, K) {
   spare(B);
-  shaft(B, K);
+  shaft(B, K); strips(B, K);
   behind(K); oldWorking(B, K); crawlAndWell(B, K);
   const t = mine(B, K, 'gallery', [-18.2, -14.6, -9.1, -3.1, 3.7, 9.9, 14.9], {rock: ROCK, lamp: 0xfff0d8});
   // The gallery's own: a walkway, a duct from the air machine, pipes, the numbers of the faces.
@@ -439,12 +448,12 @@ register({
         corridor: {...CELL, level: 0.3, spacing: 5.4, wall: bands(0x59666b, ORANGE, 0xa9adab)},
         mess: {...CELL, level: 0.44, spacing: 4, floor: {c: 0x54585a, r: 0.45, m: 0.02, p: PAT.tile, q: 0}},
         wash: {level: 0.34, lamp: [0.86, 0.96, 1], wall: bands(0x7fa3a8, 0x3b6570, 0xb9c4c5, {h: 2.05, pl: PAT.panel, ql: 6}), floor: {c: 0x4a5a5e, r: 0.35, m: 0.02, p: PAT.tile, q: 1}, ceil: {c: 0x6f7b7e, r: 0.85, p: PAT.panel, q: 6}},
-        intake: GUARD, hall: GUARD, guard_mess: GUARD, guard_bunks: {...GUARD, level: 0.34}, warden: GUARD, gate_room: GUARD, stairwell_room: {...GUARD, level: 0.3, spacing: 5},
+        intake: GUARD, hall: GUARD, guard_mess: GUARD, guard_bunks: {...GUARD, level: 0.34}, warden: GUARD, gate_room: GUARD, stairwell_room: {...GUARD, level: 0.3, lamps: () => WELL, plain: true},
         gallery: {level: 0.24, amb: 0.3, ao: 0.3, lamp: [1, 0.9, 0.76], lamps: () => row(-27, L + 3.42, MINE), skip: true},
         far_vein: {level: 0.2, amb: 0.3, ao: 0.3, lamp: [0.8, 0.92, 1], lamps: () => row(-27, L + 3.42, FAR), skip: true},
         far_lock: {level: 0.4}, old_lock: {level: 0.1, amb: 0.5, lamp: [1, 0.5, 0.3], wall: bands(0x434b52, 0x6d3a22, 0x59636b, {h: 0.9}), floor: {c: 0x3b4248, r: 0.6, m: 0.3, p: PAT.grate}, ceil: {c: 0x343b41, r: 0.8}},
         haulage: {level: 0.34, amb: 0.3, lamp: [1, 0.86, 0.66], lamps: () => [[-2.6, 30.4], [8, 30], [18, 30.4]].map(([x, z]) => ({p: [x, O + 4.52, z], i: 1, r: 11, d: [0, -1, 0]})), wall: bands(0x4c555c, 0xe0b43a, 0x858d92, {h: 1.4}), floor: {c: 0x4b4f52, r: 0.6, p: PAT.pave, q: 1}, ceil: {c: 0x4a5056, r: 0.85, p: PAT.rib, q: 1}},
-        foot: {...GUARD, level: 0.22}, office: {...GUARD, level: 0.24, lamp: [1, 0.86, 0.66], extra: () => [{p: [23.25, F + 1.2, -0.94], c: [1, 0.84, 0.6], i: 0.75, r: 5}]}, hut_steps: {...GUARD, level: 0.2}, hut_room: {...GUARD, level: 0.28},
+        foot: {...GUARD, level: 0.22}, office: {...GUARD, level: 0.24, lamp: [1, 0.86, 0.66], extra: () => [{p: [23.25, F + 1.2, -0.94], c: [1, 0.84, 0.6], i: 0.75, r: 5}]}, hut_steps: {...GUARD, level: 0.2, lamps: () => HUT}, hut_room: {...GUARD, level: 0.28},
       },
     },
     stash: {
