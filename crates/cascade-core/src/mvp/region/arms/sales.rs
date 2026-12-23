@@ -129,6 +129,7 @@ impl World {
         if t.module.as_ref().is_some_and(|m| m["job"].is_string()) {
             return Err("сделано по наряду: сдайте на верстаке".into());
         }
+        self.gunkit_whole(t)?;
         if self.region.arms.unpaid.contains_key(&t.id) {
             return Err("это ещё не ваше".into());
         }

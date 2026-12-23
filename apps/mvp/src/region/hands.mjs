@@ -163,6 +163,7 @@ export async function createHands(R) {
       for (const c of cands) {
         if (c.t < 0) continue;
         turnTo(c.e, eye, dir);
+        if (c.e.off) { ro.x += c.e.off[0]; ro.y += c.e.off[1]; ro.z += c.e.off[2]; } // it lies by its middle, its shape has its zero at the grip
         const t = shapeHit(thingShell(c.e.group), ro, rd);
         if (t >= 0 && t < t1) { t1 = t; first = c; }
       }
@@ -208,7 +209,7 @@ export async function createHands(R) {
   /** Both hands on the carbine, or the pistol before the eye: the wristband's arm waits. */
   const armed = () => !!R.W?.fight?.carbine || (R.forge?.sidearm?.S.aim ?? 0) > 0.15 || !!R.arms?.armed;
   function stepAside(dt, v) {
-    const idle = !rig.cur && v < 0.5 && !pack.on && !g.pose && !g.seated && focus?.kind !== 'thing';
+    const idle = !rig.cur && !R.gunkit?.busy && v < 0.5 && !pack.on && !g.pose && !g.seated && focus?.kind !== 'thing';
     if (!idle) quietT = -1e9; else if (atDevice()) quietT = g.t;
     const quiet = g.t - quietT < 0.35;
     api.quiet = quiet || armed();
@@ -245,7 +246,7 @@ export async function createHands(R) {
     const p = person();
     if (d.slot === 'belt' && (p.belt ?? []).some((x) => !x)) return 'belt';
     if (d.slot === 'hip' && !p.hip) return 'hip';
-    if (d.slot === 'sling' && !d.folded && (!p.sling || !p.sling2)) return 'sling';
+    if (d.slot === 'sling' && !R.gunkit?.odd?.({id: d.id, data: d}) && (!p.sling || !p.sling2)) return 'sling'; // folded or in parts it goes into the pack
     return 'pack';
   }
   function stow({then = null, slot = null, to = null} = {}) {
@@ -410,6 +411,7 @@ export async function createHands(R) {
     if (d.quality && !(d.quality >= 1000 && d.module?.from === 'crate')) bits.push(`качество ${Math.round(d.quality)}`);
     if (d.kind === 'battery' && d.charge != null) bits.push(`заряд ${Math.round(d.charge)} %`);
     if (d.kind === 'extinguisher' && d.charge < 100) bits.push(`баллон ${Math.round(d.charge)} %`);
+    const odd = R.gunkit?.word?.(d); if (odd) bits.push(odd); // a weapon folded or in parts
     bits.push(kg((d.items ?? []).reduce((s, x) => s + (x.g ?? 0), d.g ?? 0)));
     return bits.join(' · ');
   }

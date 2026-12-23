@@ -8,6 +8,7 @@ import {addThing, dressThing, nameCell, P, cyl, ring, tube, lathe, bbox} from '.
 import {addHold, gripMatrix} from '../hands/rig.mjs';
 import {solid, lit, once} from '../forge/kit.mjs';
 import {wholeOf} from '../forge/parts.mjs';
+import {dressOdd} from '../gunkit/things.mjs';
 
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mat = (r, p) => new THREE.Matrix4().compose(V(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), V(1, 1, 1));
@@ -15,8 +16,8 @@ const mat = (r, p) => new THREE.Matrix4().compose(V(...p), new THREE.Quaternion(
 export const LONG = ['shotgun', 'smg', 'rifle'];
 /** What is thrown, and the colour of its band. */
 export const THROWN = {smoke: 0x7fc4ff, frag: 0xe8752a, stun: 0xf4f7fa};
-/** Half of a weapon's thickness and its length, as it lies. */
-const LIES = {shotgun: {h: 0.0365, size: [0.98, 0.08, 0.24]}, smg: {h: 0.031, size: [0.66, 0.066, 0.24]}, rifle: {h: 0.031, size: [1.36, 0.07, 0.27]}};
+/** Half of a weapon's thickness and its box, as it lies; what each one really takes by its parts, folded or not, is in gunkit/things.mjs. */
+const LIES = {shotgun: {h: 0.0365, size: [1.08, 0.08, 0.24]}, smg: {h: 0.031, size: [0.75, 0.066, 0.24]}, rifle: {h: 0.031, size: [1.2, 0.07, 0.27]}};
 /** From a weapon's axes (the muzzle along −z, up is y) to how the thing lies: on its left side, the muzzle to −x. */
 export const LIE = Object.fromEntries(LONG.map((k) => [k, mat([0, PI / 2, 0], [0, 0, 0]).multiply(mat([0, 0, PI / 2], [0.02, LIES[k].h, 0.06])).multiply(mat([0, 0, 0], [0, -0.024, 0.03]))]));
 /** The same for the two that were here before (forge/sidearm.mjs). */
@@ -75,6 +76,7 @@ export const inFist = (kind) => gripMatrix(kind, new THREE.Matrix4()).multiply(L
 /** A made weapon keeps its own look on a shelf, on a rack and in the hand. */
 export function dressLong(data) {
   const dress = (group, d) => {
+    if (dressOdd(group, d)) return;
     const geo = d.module?.type && wholeOf(data, d.module), u = group.userData.thing;
     if (!geo || !u?.body) return;
     u.body.geometry = once(`lie:${d.kind}:${geo.uuid}`, () => { const x = geo.clone().applyMatrix4(LIE[d.kind]); x.computeBoundingBox(); x.computeBoundingSphere(); return x; });
