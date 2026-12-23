@@ -468,6 +468,17 @@ impl World {
         self.pump_tell(false);
     }
 
+    /// A start of the debugger that needs water: the pump whole, at its speed.
+    pub(crate) fn pump_sound(&mut self) {
+        if !self.region.shift.ready {
+            self.shift_begin();
+        }
+        self.pump_reset(None);
+        let p = &mut self.region.shift.pump;
+        (p.trip, p.lever, p.spin, p.works) = (false, true, 1.0, true);
+        self.pump_tell(true);
+    }
+
     fn pump_life(&self, k: u64) -> f64 {
         let l = self.region.shift.d.pump.life_s;
         let u = (dice(self.region.shift.seed, 100 + k) % 1000) as f64 / 1000.0;

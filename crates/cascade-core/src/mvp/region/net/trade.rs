@@ -1569,12 +1569,28 @@ impl World {
             })
     }
 
-    /// `net_loader {place, dock}` at a loader's panel: the player's crates
+    /// The loader's panel within reach: the named dock's (two panels may stand
+    /// on one island), or the nearest one.
+    fn trade_panel(&self, p: V3, dock: Option<&str>) -> Res<(String, Value, V3)> {
+        let Some(dock) = dock else {
+            return self.at_spot(p, "loader", 3.2);
+        };
+        self.spots_of("loader")
+            .into_iter()
+            .filter(|s| s.1["dock"].as_str() == Some(dock))
+            .map(|s| (dist(s.2, p), s))
+            .filter(|x| x.0 <= 3.2)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|x| x.1)
+            .ok_or_else(|| "до пульта погрузчика не дотянуться".into())
+    }
+
+    /// `net_loader {dock?}` at a loader's panel: the player's crates
     /// from the yard into the vehicle in the dock, or, when there are none,
     /// from the vehicle into the yard.
     fn a_net_loader(&mut self, a: &Value) -> Res<Value> {
         let p = self.actor_pos(a)?;
-        let (place, s, _) = self.at_spot(p, "loader", 3.2)?;
+        let (place, s, _) = self.trade_panel(p, a["dock"].as_str())?;
         let node = self.node_of_place(&place).ok_or("погрузчик не отвечает")?;
         let n = self
             .region
@@ -2014,14 +2030,14 @@ impl World {
                 Ok(json!({"car": "v_truck2", "idx": i}))
             }
             "filler" => {
-                self.net_machine("icework", "icework_pump", true);
+                self.pump_sound();
                 self.trade_story_at("fill");
                 self.region.net.trade.council_home = 0;
                 let i = self.trade_stand("v_truck1", "icework", "dock_1")?;
                 Ok(json!({"car": "v_truck1", "idx": i}))
             }
             "tanker" => {
-                self.net_machine("icework", "icework_pump", true);
+                self.pump_sound();
                 self.trade_story_at("back");
                 self.region.net.trade.council_home = 0;
                 let i = self.trade_stand("v_truck1", "settlement", "dock_2")?;
