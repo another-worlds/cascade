@@ -224,7 +224,7 @@ export function createShops(R) {
       if (clock <= 0 || R.stT >= g.t - 0.001) { clock = 0.1; for (const x of all) { show(x); if (x.near && x.far < 12) talk(x); } warn = Object.keys(unpaid()).length ? edge() : null; }
     },
     draw(eye) {
-      // Who was killed lies on the floor as a body (folk.rs), not behind the counter.
+      // Who is hurt goes down, who is killed lies there: folk.mjs says it, here they are only drawn.
       for (const x of all) if (x.people) { const on = x.far < 80 && x.G.visible !== false; x.people.root && (x.people.root.visible = on); if (on) x.people.update(g.t, x.F.toLocal(eye)); }
     },
     prompt: () => (warn && !R.hands.busy ? [`Не оплачено: ${money(warn.sum)}`, 'касса на прилавке · вынести — это кража'] : null),
