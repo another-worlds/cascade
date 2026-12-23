@@ -30,10 +30,23 @@ fn act(w: &mut World, a: Value) -> Value {
     r
 }
 
+/// A thing that the person carries goes into the hand.
+fn draw(w: &mut World, kind: &str, eye: V3) {
+    let p = &w.region.person;
+    if p.in_hand().is_some_and(|t| t.kind == kind) {
+        return;
+    }
+    let t = p.things.iter().find(|t| t.kind == kind && t.carried());
+    let id = t.expect("it is on the person").id.clone();
+    let r = w.act(&json!({"kind": "thing_draw", "actor_pos": eye, "thing": id}));
+    assert_eq!(r["ok"], true, "{kind}: {r}");
+}
+
 /// Carry a thing by the beam: grab it where it is, let it go at `to`.
 fn beam(w: &mut World, item: &str, to: V3) -> Value {
     let it = w.econ.items.iter().find(|i| i.id == item).unwrap().clone();
     let at = add(w.item_pos(&it).unwrap(), [0.0, 0.0, 3.0]);
+    draw(w, "multitool", at);
     act(
         w,
         json!({"kind": "beam_grab", "actor_pos": at, "item": item}),

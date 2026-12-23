@@ -264,7 +264,7 @@ impl World {
         // What is in the hand comes first, what is not taken last.
         let place_of = |t: &Thing| match t.loc {
             TLoc::Hand => 0,
-            TLoc::Sling => 1,
+            TLoc::Sling | TLoc::Sling2 => 1,
             TLoc::Hip => 2,
             _ => 3,
         };

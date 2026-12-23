@@ -178,7 +178,7 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
 ```
 { t,
   person: { water, air_s, air_max_s, breathing: 'suit'|'room', health,
-            hand, hands, belt: [4], sling, hip, back: {…thing, items: [thing]},
+            hand, hands, belt: [4], sling, sling2, hip, back: {…thing, items: [thing]},
             mass_g, vol, vol_max, lamp, world: [thing with pos], lockers: {id: [thing]}, cars: {id: [thing]} },
   vehicles: [{ id, idx, kind, livery, owner, name, place?, locked, energy, hull, hull_max,
                cells: [item id|null], parts: {wheel_fl: 0…100, …}, wreck, rented }],
@@ -312,15 +312,29 @@ stall for seconds. The facts: `prison_day {what, s}`, `prison_meal`,
 `prison_friend {thing, s}`. Of a ride to the prison what is over two minutes
 counts as served (`law.patrol.road_s`).
 
-A `thing`: `{id, kind, name, g, ml?, ml_max?, charge?, good?, quality?, module?,
-loc: {at: 'hand'|'hands'|'belt'|'pack'|'sling'|'hip'|'back'|'world'|'locker'|'box'|'car'|'spot', …}, pos?}`.
+A `thing`: `{id, kind, name, class, vol, cm, fold_cm?, folded?, only?, g, ml?,
+ml_max?, charge?, good?, quality?, module?,
+loc: {at: 'hand'|'hands'|'belt'|'pack'|'sling'|'sling2'|'hip'|'back'|'world'|'locker'|'box'|'car'|'spot', …}, pos?}`.
+
+What goes where (ADR 0090). A kind says how long it is (`cm`), how short it folds
+(`fold_cm`, 0: it does not) and, for a bag or a box, the longest thing that it
+takes (`cap_cm`) and the classes (`only`, none: any). `cm` of a thing is the length
+as it is now, folded or not. The person carries: one thing in the hand, two long
+ones on the mounts beside the pack (`sling` right, `sling2` left), a pistol at the
+hip, four small ones on the belt, a pack or a weapon backpack (`gunpack`) on the
+back. A long weapon whole goes on a mount, into a weapon backpack, a case
+(`guncase`) or a crate (`guncrate`); into an ordinary pack it goes folded or taken
+apart. **Nothing is part of the player:** the carbine and the multitool are things
+too, a carbine fires and the beam lifts only when they are in the hand, and a
+folded weapon does not fire. A weapon is seen in the hand, on the mounts and at the
+hip; in a pack, a case or a crate eyes and cameras do not see it, a detector does.
 
 Things by hand (`person`), everything within 2.5 m of the eyes:
 
 | Act | What the hands do |
 | --- | --- |
 | `thing_take {thing}` | from the world, a tray, a locker, a box or a car's bed into the hand, a big one into both |
-| `thing_draw {slot}`, `{thing}`, `{from: 'hip'\|'sling'\|'back'}` | from the belt (0…3), the pack or the body into the hand; the same again puts it away |
+| `thing_draw {slot}`, `{thing}`, `{from: 'hip'\|'sling'\|'sling2'\|'back'}` | from the belt (0…3), the pack or the body into the hand; the same again puts it away |
 | `thing_stow {thing?, to?: 'pack', slot?}` | away: where such things go, into the pack, on a place of the belt |
 | `thing_drop {pos?}`, `thing_throw {vel, pos?}` | down at the point under the gaze, else at the feet; a throw answers its `path` every `dt` seconds |
 | `thing_put {into: box id}`, `{place, spot}`, `{car}` | into a hand box that stands near, a locker, the last cell of a rover or a truck (480 l; no crate goes there then) |

@@ -1,11 +1,17 @@
 //! The person: things in hand, on the belt and in the pack, water and air.
 //!
 //! A hand-size thing ([`Thing`]) is always in exactly one place ([`TLoc`]):
-//! in a hand, in both hands, on the belt, in the pack, on the sling, at the
-//! hip, on the back, lying in the world, in a locker, in a box, at a spot of
-//! a machine, or gone. Its kind comes from the data (`things`), its mass is
-//! whole grams, its water whole millilitres. Every take, put, drink and fill
-//! is an act with the eyes' position (BODY-2) and a fact.
+//! in a hand, in both hands, on the belt, in the pack, on one of the two
+//! mounts beside the pack, at the hip, on the back, lying in the world, in a
+//! locker, in a box, at a spot of a machine, or gone. Its kind comes from the
+//! data (`things`), its mass is whole grams, its water whole millilitres.
+//! Every take, put, drink and fill is an act with the eyes' position (BODY-2)
+//! and a fact.
+//!
+//! The carbine and the multitool are things like any other (ADR 0090): the
+//! one fires and the other lifts only when it is in the hand. How long a
+//! thing is decides where it goes: a long one hangs on a mount, where it is
+//! seen, or lies in a weapon backpack, a case or a crate.
 //!
 //! Water is the body's need (Star Citizen's hydration, simpler: only water):
 //! it falls with time, faster at a run; below a fifth the body runs only in
@@ -50,6 +56,8 @@ pub const LOCKER_L: f64 = 120.0;
 const BED_L: f64 = 480.0;
 /// The longest thing that goes into such a bed, centimetres.
 const BED_CM: i64 = 200;
+/// The two mounts for long things, on the back beside the pack.
+pub(crate) const MOUNTS: [TLoc; 2] = [TLoc::Sling, TLoc::Sling2];
 /// A meal keeps the body fed for this long, seconds: health comes back faster.
 pub const FED_S: f64 = 2_400.0;
 
@@ -73,8 +81,10 @@ pub enum TLoc {
         slot: usize,
     },
     Pack,
-    /// On the shoulder strap (a carbine, a drill).
+    /// On the mount at the right of the back (a carbine, a drill).
     Sling,
+    /// On the mount at the left.
+    Sling2,
     /// At the hip (a pistol).
     Hip,
     /// On the back (the pack itself).
@@ -142,6 +152,8 @@ pub struct Thing {
     pub tea: bool,
     /// It fell and lies on its side (toss.rs).
     pub tip: bool,
+    /// Its stock and barrel are folded: shorter, and it does not fire.
+    pub folded: bool,
     pub loc: TLoc,
 }
 
@@ -158,6 +170,7 @@ impl Thing {
                 | TLoc::Belt { .. }
                 | TLoc::Pack
                 | TLoc::Sling
+                | TLoc::Sling2
                 | TLoc::Hip
                 | TLoc::Back
         )
@@ -241,6 +254,7 @@ impl Person {
         put(r, "carbine", &Value::Null, TLoc::Sling);
         put(r, "canteen", &json!({"ml": 250}), TLoc::Belt { slot: 0 });
         put(r, "medpen", &Value::Null, TLoc::Belt { slot: 1 });
+        put(r, "multitool", &Value::Null, TLoc::Belt { slot: 2 });
         // What lies on tables, shelves and in lockers.
         for (pid, pl) in &places.list {
             for s in &pl.spots {
@@ -344,6 +358,7 @@ fn make(r: &Region, next: &mut u64, kind: &str, extra: &Value, loc: TLoc) -> Opt
         hot_until: 0.0,
         tea: false,
         tip: false,
+        folded: extra["folded"].as_bool().unwrap_or(false) && d.fold_cm > 0,
         loc,
     })
 }
@@ -488,8 +503,16 @@ impl World {
             )
             .cloned()
             .collect();
-        // The pack first, so that the rest has where to go.
-        list.sort_by_key(|t| t.kind != "backpack");
+        // The pack first, so that the rest has where to go; then what has a
+        // place of its own on the body.
+        list.sort_by_key(|t| {
+            let slot = self.thing_def(&t.kind).map(|d| d.slot.clone());
+            match slot.as_deref() {
+                Some("back") => 0,
+                Some("sling" | "hip" | "belt") => 1,
+                _ => 2,
+            }
+        });
         let mut n = 0;
         for t in &list {
             if let Some(to) = self.stow_place(t) {
@@ -533,11 +556,36 @@ impl World {
         (used, cap * self.forge_bonus("suit", "pack"))
     }
 
-    /// The longest thing that goes into the pack on the back, centimetres.
-    fn pack_cm(&self) -> i64 {
-        (self.region.person.back())
-            .and_then(|b| self.thing_def(&b.kind))
-            .map_or(0, |d| d.cap_cm)
+    /// The longest side of a thing as it is now, centimetres.
+    pub(crate) fn thing_cm(&self, t: &Thing) -> i64 {
+        self.thing_def(&t.kind).map_or(0, |d| match t.folded {
+            true if d.fold_cm > 0 => d.fold_cm,
+            _ => d.cm,
+        })
+    }
+
+    /// Why a bag or a box of this kind does not take a thing, whatever is in it
+    /// already: by its class or by its length.
+    pub(crate) fn takes_not(&self, bag: &str, t: &Thing) -> Option<String> {
+        let b = self.thing_def(bag)?;
+        let class = self.thing_def(&t.kind).map_or("", |d| d.class.as_str());
+        if !b.only.is_empty() && !b.only.iter().any(|c| c == class) {
+            return Some("сюда кладут только оружие и то, что к нему".into());
+        }
+        too_long(self.thing_cm(t), b.cap_cm)
+    }
+
+    /// The same of the pack that is on the back.
+    fn pack_takes_not(&self, t: &Thing) -> Option<String> {
+        let b = self.region.person.back()?.kind.clone();
+        self.takes_not(&b, t)
+    }
+
+    /// Does a thing go into the pack on the back as it is now?
+    pub(crate) fn pack_takes(&self, t: &Thing) -> bool {
+        let (used, cap) = self.pack_volume();
+        let vol = self.thing_def(&t.kind).map_or(0.0, |d| d.vol);
+        cap > 0.0 && used + vol <= cap + 1e-9 && self.pack_takes_not(t).is_none()
     }
 
     /// Whole grams on the person.
@@ -561,14 +609,12 @@ impl World {
         let d = self.thing_def(&t.kind)?;
         let p = &self.region.person;
         let free = |l: &TLoc| !p.things.iter().any(|x| x.loc == *l);
-        let pack = || {
-            let (used, cap) = self.pack_volume();
-            let in_ = used + d.vol <= cap + 1e-9 && too_long(d.cm, self.pack_cm()).is_none();
-            in_.then_some(TLoc::Pack)
-        };
+        let pack = || self.pack_takes(t).then_some(TLoc::Pack);
         match d.slot.as_str() {
             "back" => free(&TLoc::Back).then_some(TLoc::Back),
-            "sling" if free(&TLoc::Sling) => Some(TLoc::Sling),
+            // Folded to be hidden: the pack before the mounts.
+            "sling" if t.folded => pack().or_else(|| MOUNTS.into_iter().find(free)),
+            "sling" => MOUNTS.into_iter().find(free).or_else(pack),
             "hip" if free(&TLoc::Hip) => Some(TLoc::Hip),
             "belt" => (0..BELT)
                 .map(|slot| TLoc::Belt { slot })
@@ -934,12 +980,11 @@ impl World {
         let (used, cap) = self.pack_volume();
         match d {
             Some(d) if d.slot == "hands" => "это носят в руках: положите (X)".into(),
-            Some(d) if cap > 0.0 && too_long(d.cm, self.pack_cm()).is_some() => format!(
-                "в рюкзак не лезет: длина {} см, а рюкзак {} см{}",
-                d.cm,
-                self.pack_cm(),
+            Some(d) if cap > 0.0 && self.pack_takes_not(t).is_some() => format!(
+                "{}{}",
+                self.pack_takes_not(t).unwrap_or_default(),
                 if d.slot == "sling" {
-                    " · ремень занят"
+                    " · оба крепления на спине заняты"
                 } else {
                     ""
                 }
@@ -984,13 +1029,14 @@ impl World {
             (Some("pack"), _) => {
                 let (used, cap) = self.pack_volume();
                 let big = matches!(d.slot.as_str(), "hands" | "back");
-                let long = too_long(d.cm, self.pack_cm()).is_some();
-                if big || long || cap <= 0.0 || used + d.vol > cap + 1e-9 {
+                let why = self.pack_takes_not(&t);
+                if big || why.is_some() || cap <= 0.0 || used + d.vol > cap + 1e-9 {
                     return Err(match d.slot.as_str() {
                         "back" => "рюкзак в рюкзак не положить".into(),
-                        "sling" if free(&TLoc::Sling) => {
-                            "в рюкзак не лезет: это носят на ремне (G)".into()
-                        }
+                        "sling" if why.is_some() && MOUNTS.iter().any(free) => format!(
+                            "{} · на спину: G",
+                            why.unwrap_or_else(|| "в рюкзак не лезет".into())
+                        ),
                         _ => self.no_room(&t),
                     });
                 }
@@ -1006,7 +1052,8 @@ impl World {
     }
 
     /// `thing_draw {slot}` (0…3 the belt) or `{thing}` or `{from: "hip" |
-    /// "sling"}`: into the hand. The same thing again is put away.
+    /// "sling" | "sling2" | "back"}`: into the hand. The same thing again is
+    /// put away.
     fn a_thing_draw(&mut self, a: &Value) -> Res<Value> {
         let _ = self.actor_pos(a)?;
         let want = if let Some(id) = a["thing"].as_str() {
@@ -1016,6 +1063,7 @@ impl World {
                 (Some(s), _) => TLoc::Belt { slot: s as usize },
                 (_, Some("hip")) => TLoc::Hip,
                 (_, Some("sling")) => TLoc::Sling,
+                (_, Some("sling2")) => TLoc::Sling2,
                 (_, Some("back")) => TLoc::Back,
                 _ => return Err("нет slot".into()),
             };
@@ -1120,11 +1168,7 @@ impl World {
             if cap <= 0.0 || b.id == t.id || nest {
                 return Err("сюда это не положить".into());
             }
-            let (cm, most) = (
-                self.thing_def(&t.kind).map_or(0, |d| d.cm),
-                self.thing_def(&b.kind).map_or(0, |d| d.cap_cm),
-            );
-            if let Some(why) = too_long(cm, most) {
+            if let Some(why) = self.takes_not(&b.kind, &t) {
                 return Err(why);
             }
             if used + vol > cap + 1e-9 {
@@ -1143,8 +1187,7 @@ impl World {
             if self.fleet_cells(i).get(cell).is_some_and(Option::is_some) {
                 return Err("кузов занят грузом".into());
             }
-            let cm = self.thing_def(&t.kind).map_or(0, |d| d.cm);
-            if let Some(why) = too_long(cm, BED_CM) {
+            if let Some(why) = too_long(self.thing_cm(&t), BED_CM) {
                 return Err(why);
             }
             let vol = |k: &str| self.thing_def(k).map_or(0.0, |d| d.vol);
@@ -1168,8 +1211,7 @@ impl World {
         if dist(at, p) > REACH {
             return Err("далеко до шкафа".into());
         }
-        let cm = self.thing_def(&t.kind).map_or(0, |d| d.cm);
-        if let Some(why) = too_long(cm, super::daily::cm_of(&s)) {
+        if let Some(why) = too_long(self.thing_cm(&t), super::daily::cm_of(&s)) {
             return Err(why);
         }
         let vol = |k: &str| self.thing_def(k).map_or(0.0, |d| d.vol);
@@ -1607,7 +1649,10 @@ impl World {
         if let Some(d) = self.thing_def(&t.kind) {
             v["class"] = json!(d.class);
             v["vol"] = json!(d.vol);
-            v["cm"] = json!(d.cm);
+            v["cm"] = json!(self.thing_cm(t));
+            if d.fold_cm > 0 {
+                v["fold_cm"] = json!(d.fold_cm);
+            }
             v["slot"] = json!(d.slot);
             if d.ml > 0 {
                 v["ml_max"] = json!(d.ml);
@@ -1615,6 +1660,9 @@ impl World {
             if d.cap > 0.0 {
                 v["cap"] = json!(d.cap);
                 v["cap_cm"] = json!(d.cap_cm);
+                if !d.only.is_empty() {
+                    v["only"] = json!(d.only);
+                }
             }
         }
         if let TLoc::World { pos, yaw } = &t.loc {
@@ -1738,7 +1786,8 @@ impl World {
             "breathing": if p.room { "room" } else { "suit" },
             "health": self.fight.fighter.health,
             "hand": one(TLoc::Hand), "hands": hands,
-            "belt": belt, "sling": one(TLoc::Sling), "hip": one(TLoc::Hip), "back": back,
+            "belt": belt, "sling": one(TLoc::Sling), "sling2": one(TLoc::Sling2),
+            "hip": one(TLoc::Hip), "back": back,
             "mass_g": g, "vol": vol, "vol_max": vol_max, "lamp": p.lamp,
             "world": world, "lockers": lockers, "cars": cars,
             "slow": 1.0 - heavy, "can_run": can_run,
@@ -1977,6 +2026,78 @@ mod tests {
             r["reason"],
             "в рюкзаке нет места: нужно 4 л, свободно 2,5 л"
         );
+    }
+
+    #[test]
+    fn long_things_hang_on_two_mounts_and_a_folded_one_goes_into_the_pack() {
+        let mut w = World::new(1);
+        let eye = at(&w, HALL);
+        w.set_person(&[eye[0], eye[1], eye[2], 0.0, 0.0, 0.0, 0.0]);
+        let act = |w: &mut World, mut a: Value| {
+            a["actor_pos"] = json!(eye);
+            w.act(&a)
+        };
+        let of = |w: &World, kind: &str| {
+            let p = &w.region.person.things;
+            p.iter().find(|t| t.kind == kind).cloned().unwrap()
+        };
+        // The start: the carbine on the right mount, the multitool on the belt.
+        assert_eq!(of(&w, "carbine").loc, TLoc::Sling);
+        assert_eq!(of(&w, "multitool").loc, TLoc::Belt { slot: 2 });
+        // It fires only out of the hand.
+        let up = json!({"kind": "carbine_fire", "dir": [0.0, 1.0, 0.0]});
+        let r = act(&mut w, up.clone());
+        assert_eq!(r["reason"], "карабин не в руке", "{r}");
+        // A second long one hangs on the left mount, a third has no place.
+        w.thing_make("rifle", Value::Null, TLoc::Hand);
+        let r = act(&mut w, json!({"kind": "thing_stow"}));
+        assert_eq!(r["to"]["at"], "sling2", "{r}");
+        let third = w.thing_make("smg", Value::Null, TLoc::Hand);
+        let r = act(&mut w, json!({"kind": "thing_stow"}));
+        assert_eq!(r["ok"], false, "{r}");
+        let why = r["reason"].as_str().unwrap();
+        assert!(why.contains("66 см") && why.contains("крепления"), "{why}");
+        // Folded it is short enough for the pack, and does not fire.
+        w.region.person.get_mut(&third).unwrap().folded = true;
+        assert_eq!(w.thing_cm(&w.thing(&third).unwrap()), 43);
+        let r = act(
+            &mut w,
+            json!({"kind": "carbine_fire", "weapon": "smg", "dir": [0.0, 1.0, 0.0]}),
+        );
+        assert_eq!(r["ok"], false, "{r}");
+        assert!(r["reason"].as_str().unwrap().contains("сложено"), "{r}");
+        let r = act(&mut w, json!({"kind": "thing_stow"}));
+        assert_eq!(r["to"]["at"], "pack", "{r}");
+        // The left one into the hand; the guards take everything, in one go.
+        let r = act(&mut w, json!({"kind": "thing_draw", "from": "sling2"}));
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(w.thing_in_hand().unwrap().kind, "rifle");
+        w.thing_drop_all_to("prison", "locker");
+        assert!(!w.region.person.things.iter().any(Thing::carried));
+        // And everything comes back to where it is worn.
+        w.thing_take_all_from("prison", "locker");
+        assert!(of(&w, "carbine").carried() && of(&w, "rifle").carried());
+        assert!(matches!(of(&w, "multitool").loc, TLoc::Belt { .. }));
+        assert_eq!(w.thing(&third).unwrap().loc, TLoc::Pack);
+    }
+
+    #[test]
+    fn a_weapon_bag_a_case_and_a_crate_take_long_weapons_whole() {
+        let mut w = World::new(1);
+        let made = |w: &mut World, kind: &str| {
+            let id = w.thing_make(kind, Value::Null, TLoc::Gone);
+            w.thing(&id).unwrap()
+        };
+        let list = ["carbine", "shotgun", "rifle", "battery", "ration"];
+        let t: Vec<Thing> = list.iter().map(|k| made(&mut w, k)).collect();
+        let takes = |bag: &str| -> Vec<bool> {
+            let of = |t: &Thing| w.takes_not(bag, t).is_none();
+            t.iter().map(of).collect()
+        };
+        assert_eq!(takes("backpack"), [false, false, false, true, true]);
+        assert_eq!(takes("gunpack"), [true, true, false, true, false]);
+        assert_eq!(takes("guncase"), [true, true, true, true, false]);
+        assert_eq!(takes("guncrate"), [true, true, true, true, false]);
     }
 
     #[test]
