@@ -22,6 +22,7 @@ import {createTram} from './tram.mjs';
 import {loadModels} from './models.mjs';
 import {loadKits} from './kit.mjs';
 import {loadPeople} from './people.mjs';
+import {buildPirateShip} from './work/pirate.mjs';
 import {sub, norm, D2R} from './game/math.mjs';
 
 const params = new URLSearchParams(location.search);
@@ -211,7 +212,11 @@ function draw(dt, budget = 0) {
 // Every shader, texture and mesh of the world goes to the card now, before the first frame.
 status.textContent = 'Город просыпается…';
 { const cam = game.camera(); view.place(cam.eye, cam.q, game.ship, g.t); }
+// The pirate comes into the world in the middle of a flight: its shaders are built now, not then (ADR 0057).
+const later = buildPirateShip().group;
+view.scene.add(later);
 await view.warm();
+later.removeFromParent();
 status.remove();
 
 let last = performance.now();

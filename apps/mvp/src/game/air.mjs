@@ -467,7 +467,8 @@ export function createAir({renderer, camera, lamps}) {
       p.set(n.x, n.y, n.z).applyMatrix3(U.uToP.value);
       const reach = n.s.distance || 40, fade = Math.max(0, Math.min(1, (edge - n.score) / 3));
       U.uLp.value[i].set(p.x, p.y, p.z, reach);
-      const c = n.s.color, w = n.s.intensity * fade, a = n.a;
+      // A lamp with no direction is the light of a whole hall, no lamp hangs there: its air must not blind.
+      const a = n.a, c = n.s.color, w = (a && !a.dir ? Math.min(n.s.intensity, 2.5) : n.s.intensity) * fade;
       U.uLc.value[i].set(c.r * w, c.g * w, c.b * w, a?.cone ?? 0);
       const A = U.uLa.value[i], B = U.uLb.value[i], ax = a?.dir ?? DOWN;
       U.uLd.value[i].set(ax[0], ax[1], ax[2], 0);

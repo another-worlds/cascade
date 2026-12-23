@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import {sub, dist, norm, qrot, qunrot} from '../game/math.mjs';
 import {MODE} from '../game/frames.mjs';
+import {markAdditive} from '../game/haze.mjs';
 import {EYE} from '../ship.mjs';
 import {model, glowing} from '../models.mjs';
 
@@ -35,6 +36,7 @@ export function buildPirateShip() {
     g.add(s);
     lights.push(s);
   }
+  markAdditive(g);   // before its first frame, or its lights are built twice
   return {group: g, lights, ring};
 }
 
