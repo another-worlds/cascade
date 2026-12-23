@@ -977,8 +977,10 @@ impl World {
                     w.pos = c.to_system(s.eye);
                     w.look = c.fwd();
                 }
-                // A shot turns every head.
-                if loud
+                // A shot turns every head, and a driver looks round when it is
+                // his own load that somebody takes.
+                let own = d.kind == "theft" && w.kind == "driver" && dist(w.pos, d.at) < 10.0;
+                if (loud || own)
                     && w.kind != "camera"
                     && let Some((p, _)) = shape
                 {

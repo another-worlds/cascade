@@ -718,6 +718,11 @@ fn who_takes_a_crate_is_one_of_the_raiders_and_wanted() {
             }
         }
     }
+    // The driver has seen who it was, and says so when his radio is free.
+    for _ in 0..600 {
+        tick(&mut w, 1.0 / 30.0);
+    }
+    assert!(w.region.law.records.iter().any(|r| r.kind == "theft"));
     let r = w.region.squads.raids[0].clone();
     println!("{t:.0} s: {} taken {} share {}", r.outcome, r.taken, r.pay);
     assert_eq!(r.outcome, "robbed");

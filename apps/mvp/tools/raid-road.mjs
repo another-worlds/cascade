@@ -90,6 +90,8 @@ await run(async (page) => {
     }
     const end = await step('налёт кончился', (B) => { const t = B.until(() => B.raid()?.phase !== 'fight', 240, 'the end of the raid'); B.go(1); const r = B.raid(); return {t, outcome: r.outcome, taken: r.taken, robbed: r.robbed, pay: r.pay, health: B.health(), said: B.said('«Ржавые»').at(-1), help: r.help}; });
     await shot('after');
+    // The driver has seen it: his word reaches the register in a quarter of a minute.
+    await step('водитель доложил', (B) => { const w = () => Object.values(B.R.st.law?.wanted ?? {}).some((v) => v > 0); let t = null; try { t = B.until(w, 30, 'the register'); } catch { /* the check says it */ } return {t, wanted: B.R.st.law?.wanted, lines: B.M.visorLines?.()}; });
     const last = await page.evaluate(() => { const B = window.__bot; B.go(3); return {wallet: B.R.wallet(), raid: B.raid(), law: B.R.st.law && {wanted: B.R.st.law.wanted, rep: B.R.st.law.rep, deeds: B.R.st.law.deeds?.length}, reach: B.reach(), money: JSON.parse(B.M.core.state()).money_sum}; });
     check('ящики сняты руками', end.robbed === 2, end);
     check('доля «Ржавых»', last.wallet - before.wallet === last.raid.pay, {before: before.wallet, last});

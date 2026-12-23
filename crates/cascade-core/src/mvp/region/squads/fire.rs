@@ -325,7 +325,8 @@ impl World {
             Stop::Wall(n) => self.squad_event(DUST, b.pos, n, b.gun, b.side, b.player),
             Stop::Player => {
                 self.squad_event(BODY, b.pos, back, b.gun, b.side, false);
-                self.hurt_player(&b.by, b.dmg, b.pos);
+                let dmg = b.dmg as f64 * self.region.squads.cfg.men.hurt;
+                self.hurt_player(&b.by, dmg.ceil() as i64, b.pos);
             }
             Stop::Thing(target) => {
                 if target.starts_with("rock:") {

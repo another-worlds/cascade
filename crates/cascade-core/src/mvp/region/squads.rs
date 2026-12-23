@@ -73,6 +73,9 @@ pub struct MenDef {
     pub peeks: u32,
     pub cover_r: f64,
     pub ideal: f64,
+    /// The part of a bullet's damage that the player on foot takes: he is
+    /// alone against five.
+    pub hurt: f64,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize)]

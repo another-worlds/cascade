@@ -206,13 +206,13 @@ impl World {
         Some(json!({"at": at, "kit": self.squad_box(c.apc)}))
     }
 
-    /// A raid that goes on: the truck comes to the stones, a patrol is two
-    /// minutes away.
+    /// A raid that goes on: the truck comes to the stones, a patrol is more
+    /// than a minute away.
     fn squads_raid_setup(&mut self) -> Option<Value> {
         self.squads_rocks();
         self.squads_none();
-        // Two kilometres away: the first minutes are the player's.
-        self.patrol_near("r4", 1870.0);
+        // A kilometre and a half away: the first minute is the player's.
+        self.patrol_near("r4", 2672.0);
         if let Some(p) = self
             .region
             .squads
