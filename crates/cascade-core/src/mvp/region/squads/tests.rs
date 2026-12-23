@@ -156,6 +156,8 @@ fn steer(w: &mut World, apc: usize, way: &[[f64; 2]], v: f64) {
         .min_by(|a, b| d2(way[*a], at).total_cmp(&d2(way[*b], at)))
         .unwrap();
     let ahead = way[(k + 3).min(way.len() - 1)];
+    // Where the road ends people stand in the yard: he stops before them.
+    let v = if k + 4 > way.len() { 0.0 } else { v };
     let turn = wrap(yaw_to(at, ahead) - yaw);
     let now = w.region.fleet.cars[apc].v;
     let th = ((v - now) * 0.5).clamp(-1.0, 1.0);

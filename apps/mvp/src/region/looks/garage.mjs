@@ -83,7 +83,6 @@ export function garage(B, P) {
   B.fills.push({min: [-14.5, 0, -9.05], max: [14.5, 6.45, 7], c: [0.13, 0.125, 0.115]});
   for (const [x, z] of [[-9.8, -1.6], [0, -1.6], [6, -1.6], [12.6, -4], [12.9, 0.4], [-5.6, -4.4], [-10, 5], [5, 5]]) B.probe('in', [x, 1.2, z], z > 0 ? 1 : 0); for (const [x, z] of [[0, 14], [-8, 20], [8, 20], [0, 28]]) B.probe('out', [x, 1.2, z], 1);
   B.light([-5, 5.6, 0], COLD, 60, 16); B.light([5, 5.6, 0], COLD, 60, 16); B.light([12.8, 2.6, -4.4], WARM, 14, 8); B.light([W[0], W[1], W[2] + 2], AMBER, 20, 14);
-  B.walks = [{a: [-12, 10.4], b: [8, 10.4], n: 1, v: 1.0, figure: 'docker', suit: true}];
   B.farHalos = true;
   void dock; void bay; void strip; void pendant; void rack; void clutter; void ORANGE;
 }

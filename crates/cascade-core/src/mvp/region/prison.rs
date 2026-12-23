@@ -501,6 +501,7 @@ impl World {
             s.guards[i].lead();
         }
         let again = s.tries > 0;
+        self.folk_manned(&cfg.place);
         self.fact(
             "prison_begin",
             json!({"sentence_s": left, "things": n, "locker": cfg.locker, "again": again}),
@@ -617,10 +618,16 @@ impl World {
         p.air_s = max;
     }
 
-    /// Does the person carry a keycard?
+    /// Does the person carry a card of these doors: the one off the desk, or
+    /// a guard's own? A pass of another place opens nothing here.
     fn prison_card(&self) -> bool {
-        let list = &self.region.person.things;
-        list.iter().any(|t| t.kind == "keycard" && t.carried())
+        let desk = self.region.prison.card.as_ref().map(|c| c.0.as_str());
+        let mut cards =
+            (self.region.person.things.iter()).filter(|t| t.kind == "keycard" && t.carried());
+        cards.any(|t| {
+            let own = t.module.as_ref().is_some_and(|m| m["place"] == "prison");
+            own || desk == Some(t.id.as_str())
+        })
     }
 
     /// The keycard lies on the guards' desk again.
@@ -1041,6 +1048,9 @@ impl World {
             &cfg.place
         };
         self.prison_reach(a, place, &npc, 3.2)?;
+        if !self.folk_there(place, &npc) {
+            return Err("ответить некому".into());
+        }
         let who = self
             .spot(place, &npc)
             .and_then(|s| s.0["name"].as_str().map(str::to_string))
