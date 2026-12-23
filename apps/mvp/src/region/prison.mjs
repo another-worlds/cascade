@@ -220,8 +220,8 @@ export function createPrison(R) {
   function guideGap() {
     const q = (S().guards ?? []).find((x) => x.id === S().guide);
     if (!q) return '';
-    const b = g.body.pos;
-    return `караульный в ${Math.max(1, Math.round(Math.hypot(q.pos[0] - b[0], q.pos[2] - b[2])))} м`;
+    const b = g.body.pos, w = R.locks?.word?.();
+    return w ?? `караульный в ${Math.max(1, Math.round(Math.hypot(q.pos[0] - b[0], q.pos[2] - b[2])))} м`;
   }
 
   // ----- the hack: while E or the left button is held, the gaze is the hand
