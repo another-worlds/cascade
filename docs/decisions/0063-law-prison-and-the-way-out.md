@@ -71,7 +71,7 @@ only death ends in another bed (EX-4). The review
 
 ## How it was checked
 
-- 17 tests in `law/tests.rs`, among them
+- 19 tests in `law/tests.rs`, among them
   `a_wall_the_dark_and_the_back_hide_a_deed`,
   `a_report_is_stopped_by_money_a_threat_or_out_of_sight`,
   `a_car_theft_calls_the_patrol_and_ends_at_the_prisons_gate`,
