@@ -47,6 +47,7 @@ function cone(p, a, b, ra, rb) {
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const WR = [0, -0.001, 0.012]; // where the wrist narrows
+const WRIST = [0.019, -0.006]; // between these the arm goes over into the hand: the glove and the gaiter over it bend alike
 function dPalm(p) {
   // Four bones of the palm with the flesh between them, flatter than round.
   const q = [p[0], p[1] * 1.12, p[2]];
@@ -157,7 +158,7 @@ function weights(p) {
   };
   // The thumb's root grows out of the palm softly.
   const dp = Math.min(dPalm(p), dFinger(p, 0)), wt = smooth(-0.011, 0.011, dp - t.d);
-  const fore = smooth(0.004, 0.034, p[2]);
+  const fore = smooth(WRIST[1], WRIST[0], p[2]);
   put(1, fore);
   const rest = 1 - fore;
   along(t.s + 0.012, THUMB.L, TB, 2, rest * wt);
@@ -203,11 +204,9 @@ function plates() {
   const k = new Kit();
   k.add(bbox(0.052, 0.0055, 0.046, 0.0025), PLATE, {p: [0.0005, 0.0215, -0.047], r: [0.035, 0, 0]});
   k.add(bbox(0.044, 0.003, 0.006, 0.0014), ORANGE, {p: [0.0005, 0.0245, -0.031], r: [0.035, 0, 0]});
-  // The strap round the wrist.
-  k.add(lathe([[0.0328, -0.004], [0.0345, -0.0025], [0.0345, 0.0135], [0.0328, 0.015]], 30), BAND, {p: [0, -0.0008, 0.006], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.80]});
-  // Closed inside by a ribbed dome: at a strongly bent wrist it fills the gap to the sleeve, and nobody looks into the ring.
-  k.add(lathe([[0, 0], ...Array.from({length: 15}, (_, i) => { const t = i / 14 * Math.PI / 2; return [i === 14 ? 0 : 0.0332 * Math.cos(t) * (0.985 + 0.015 * Math.cos(i * 2.1)), 0.001 + 0.0285 * Math.sin(t)]; })], 30), BAND, {p: [0, -0.0008, 0.0150], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.80]});
-  k.add(bbox(0.022, 0.006, 0.015, 0.002), STEEL, {p: [0.002, 0.0275, 0.0115]});
+  // The strap round the wrist holds the end of the gaiter.
+  k.add(lathe([[0.0335, -0.0045], [0.0368, -0.0032], [0.0368, 0.0032], [0.0335, 0.0045]], 34), BAND, {p: [0, 0, -0.0098], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.84]});
+  k.add(bbox(0.020, 0.005, 0.0105, 0.0016), STEEL, {p: [0.002, 0.0312, -0.0098]});
   out.push(rigid(k, 2));
   FINGERS.forEach((f, i) => {
     const c = CH[i];
@@ -230,45 +229,46 @@ function plates() {
 /** The sleeve from the shoulder to the wrist: cloth with folds, an armour plate on the forearm, the orange line. */
 function sleeve() {
   const rows = [], S = 34, R = 74, len = UPPER + FORE;
-  // t from the shoulder (z = +len) to the wrist (z = 0); the elbow at z = FORE.
+  // From the shoulder (z = +len) to the wrist (z = 0); the elbow at z = FORE.
   for (let i = 0; i <= R; i++) {
     const z = len * (1 - i / R) + 0.004, w = z / len;
+    if (z < 0.0225) break;
     let r = 0.0365 + 0.019 * smooth(0.0, 0.36, w) + 0.006 * smooth(0.5, 1, w);
     const el = Math.exp(-(((z - FORE) / 0.05) ** 2));
-    const fold = 0.0026 * (0.35 + 1.0 * el + 0.7 * Math.exp(-((z / 0.055) ** 2)));
-    // The cuff.
-    if (z < 0.022) r = 0.0385 + 0.002 * smooth(0.022, 0.016, z);
-    rows.push({z, r, fold: z < 0.022 ? 0 : fold});
+    const fold = 0.0026 * (0.35 + 1.0 * el + 0.7 * Math.exp(-((z / 0.055) ** 2))) * smooth(0.034, 0.062, z);
+    rows.push({z, r, fold});
   }
+  // The cuff, and from it a ribbed gaiter over the joint to the glove: however the wrist is bent, nobody looks into the sleeve.
+  rows.push({z: 0.0222, r: 0.0386, fold: 0});
+  for (let i = 0; i <= 17; i++) { const t = i / 17; rows.push({z: 0.0212 - 0.0305 * t, r: 0.0402 - 0.0036 * t + (i % 2 ? 0.0008 : -0.0005), fold: 0}); }
+  rows.push({z: -0.0112, r: 0.0325, fold: 0});
+  const last = rows.length - 1;
   const pos = [], idx = [], W = S + 1;
   for (const {z, r, fold} of rows) for (let j = 0; j <= S; j++) {
     // Folds of cloth run aslant and break off, they are not rings.
     const a = j / S * Math.PI * 2, wr = 0.0011 * Math.sin(a * 3 + z * 90) * smooth(0.02, 0.05, z) + fold * Math.sin(z * 128 + 1.7 * Math.sin(a + z * 23) + 1.1 * Math.sin(2 * a - z * 37) + 0.9 * Math.sin(z * 47)) * (0.62 + 0.38 * Math.sin(a * 2 + z * 31));
     pos.push(Math.cos(a) * (r + wr), Math.sin(a) * (r + wr) * (0.84 + 0.12 * smooth(0, 0.12, z)), z);
   }
-  for (let i = 0; i < R; i++) for (let j = 0; j < S; j++) { const a = i * W + j, b = a + W; idx.push(a, a + 1, b + 1, a, b + 1, b); }
+  for (let i = 0; i < last; i++) for (let j = 0; j < S; j++) { const a = i * W + j, b = a + W; idx.push(a, b + 1, a + 1, a, b, b + 1); }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   // The seam's normals meet.
   const nr = g.attributes.normal;
-  for (let i = 0; i <= R; i++) { const a = i * W, b = a + S, x = nr.getX(a) + nr.getX(b), y = nr.getY(a) + nr.getY(b), z = nr.getZ(a) + nr.getZ(b), l = Math.hypot(x, y, z); nr.setXYZ(a, x / l, y / l, z / l); nr.setXYZ(b, x / l, y / l, z / l); }
+  for (let i = 0; i <= last; i++) { const a = i * W, b = a + S, x = nr.getX(a) + nr.getX(b), y = nr.getY(a) + nr.getY(b), z = nr.getZ(a) + nr.getZ(b), l = Math.hypot(x, y, z); nr.setXYZ(a, x / l, y / l, z / l); nr.setXYZ(b, x / l, y / l, z / l); }
   g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
   const k = new Kit();
   k.add(g, SLEEVE);
   const n = pos.length / 3, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), col = g.attributes.color, dark = new THREE.Color(0x363d45);
   for (let i = 0; i < n; i++) {
-    const z = pos[i * 3 + 2], up = smooth(FORE - 0.045, FORE + 0.045, z), hand = smooth(0.016, -0.02, z);
+    const z = pos[i * 3 + 2], up = smooth(FORE - 0.045, FORE + 0.045, z), hand = smooth(WRIST[0], WRIST[1], z);
     si.set([0, 1, 2, 0], i * 4); sw.set([up, (1 - up) * (1 - hand), (1 - up) * hand, 0], i * 4);
-    if (z < 0.021) col.setXYZ(i, dark.r, dark.g, dark.b);
+    if (z < 0.022) col.setXYZ(i, dark.r, dark.g, dark.b);
   }
   g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
   const out = [g];
   // On the forearm: a shell on the back of the arm, a line, the steel ring of the glove's lock.
   const f = new Kit();
   f.add(lathe([[0.0385, 0], [0.0405, 0.0015], [0.0405, 0.0105], [0.0385, 0.012]], 34), STEEL, {p: [0, 0, 0.024], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.86]});
-  // The sleeve's own end, and the ribbed rubber of the joint in it.
-  f.add(lathe([[0, 0], [0.0378, 0], [0.0378, 0.002], [0, 0.003]], 34), BAND, {p: [0, 0, 0.0075], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.84]});
-  f.add(lathe(Array.from({length: 25}, (_, i) => { const a = (i / 24 - 0.5) * Math.PI; return [i === 0 || i === 24 ? 0 : 0.0318 * Math.cos(a) * (0.985 + 0.015 * Math.cos(i * 2.1)), 0.0245 * Math.sin(a)]; }), 30), BAND, {p: [0, -0.0008, 0.002], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.80]});
   f.add(shell(0.0515, 0.056, 0.055, 0.205, 0.95), PLATE);
   f.add(bbox(0.007, 0.0035, 0.13, 0.0015), ORANGE, {p: [0.0, 0.0535, 0.13], r: [-0.028, 0, 0]});
   f.add(bbox(0.03, 0.004, 0.02, 0.0018), BAND, {p: [0, 0.0535, 0.186], r: [-0.028, 0, 0]});

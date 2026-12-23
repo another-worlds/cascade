@@ -925,7 +925,9 @@ impl World {
             }
             (Some("pack"), _) => {
                 let (used, cap) = self.pack_volume();
-                let big = matches!(d.slot.as_str(), "hands" | "back" | "sling");
+                // A second long weapon has no strap: it lies in the pack.
+                let big = matches!(d.slot.as_str(), "hands" | "back")
+                    || (d.slot == "sling" && free(&TLoc::Sling));
                 if big || cap <= 0.0 || used + d.vol > cap + 1e-9 {
                     return Err(match d.slot.as_str() {
                         "back" => "рюкзак в рюкзак не положить".into(),
@@ -1015,7 +1017,7 @@ impl World {
         let r = dist(x, MOON_CENTER);
         let grav = if r < R_M + 50_000.0 { 1.62 } else { 9.81 };
         const DT: f64 = 1.0 / 30.0;
-        let (mut path, mut t_s, mut hits) = (vec![x], 0.0, 0);
+        let (mut path, mut t_s, mut hits, mut blow) = (vec![x], 0.0, 0, 0.0f64);
         let rest = loop {
             v = mad(v, up, -grav * DT);
             let step = super::super::math::len(v) * DT;
@@ -1023,6 +1025,7 @@ impl World {
             if let Some((_, n)) = self.wall_ray(x, dir, step + 0.08) {
                 let vn = v[0] * n[0] + v[1] * n[1] + v[2] * n[2];
                 if vn < 0.0 {
+                    blow = blow.max(super::super::math::len(v));
                     // Off the wall with a third of the speed across it.
                     v = scale(mad(v, n, -1.33 * vn), 0.6);
                     hits += 1;
@@ -1042,6 +1045,7 @@ impl World {
         };
         let yaw = a["yaw"].as_f64().unwrap_or(0.0);
         self.thing_move(&t.id, TLoc::World { pos: rest.pos, yaw });
+        self.hand_fell(&t.id, blow.max(super::super::math::len(v)));
         Ok(json!({"thing": t.id, "path": path, "dt": DT, "pos": rest.pos, "place": rest.place}))
     }
 
@@ -1136,6 +1140,8 @@ impl World {
             .map(|d| d.class.clone())
             .unwrap_or_default();
         let needs = &self.region.data.needs;
+        // What has spoiled helps less (tare/hand.rs); of a machine it is whole.
+        let fresh = t.quality.unwrap_or(1000).clamp(200, 1000);
         match class.as_str() {
             "drink" => {
                 if t.ml <= 0 {
@@ -1158,9 +1164,9 @@ impl World {
             }
             "food" => {
                 let h = &mut self.fight.fighter;
-                h.health = (h.health + 25).min(super::super::fight::HEALTH);
+                h.health = (h.health + 25 * fresh / 1000).min(super::super::fight::HEALTH);
                 let health = h.health;
-                self.region.person.fed_until = self.t + FED_S;
+                self.region.person.fed_until = self.t + FED_S * fresh as f64 / 1000.0;
                 self.thing_gone(&t.id, "съедено");
                 Ok(json!({"used": "food", "health": health}))
             }
@@ -1169,7 +1175,7 @@ impl World {
                 if h.health >= super::super::fight::HEALTH {
                     return Err("вы здоровы".into());
                 }
-                h.health = (h.health + 60).min(super::super::fight::HEALTH);
+                h.health = (h.health + 60 * fresh / 1000).min(super::super::fight::HEALTH);
                 let health = h.health;
                 self.thing_gone(&t.id, "введено");
                 Ok(json!({"used": "med", "health": health}))
@@ -1191,6 +1197,7 @@ impl World {
                 Ok(json!({"used": "ammo", "spares": spares}))
             }
             "tool" | "weapon" => Err("наведите и нажмите левую кнопку".into()),
+            "throw" => Err("держите левую кнопку и отпустите, чтобы бросить".into()),
             _ => Err("этим нечего делать здесь".into()),
         }
     }
@@ -1514,6 +1521,13 @@ impl World {
             v["yaw"] = json!(yaw);
         }
         v
+    }
+
+    /// The passport of what [`World::thing_make`] would make: a thing that is
+    /// seen and not yet taken (tare.rs).
+    pub(crate) fn thing_preview(&self, kind: &str, extra: &Value) -> Value {
+        make(&self.region, &mut 0, kind, extra, TLoc::Gone)
+            .map_or(Value::Null, |t| self.thing_json(&t))
     }
 
     pub(crate) fn person_json(&self) -> Value {

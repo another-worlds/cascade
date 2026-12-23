@@ -1056,7 +1056,7 @@ impl World {
                     .enumerate()
                     .filter(|(_, m)| {
                         m.seat.is_none()
-                            && m.gun == Gun::Carbine
+                            && m.gun != Gun::Launcher
                             && matches!(m.phase, Phase::Hide | Phase::Idle | Phase::Duck)
                     })
                     .map(move |(n, m)| (dist(m.pos, at), k, n))

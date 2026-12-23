@@ -78,7 +78,7 @@ export function createNet(R) {
       if (f.kind !== 'net_receipt') return;
       const d = f.data ?? f;
       if (d.kind === 'sold') R.toast(`Продано: ${K.good(d.good).short}, ${crates(d.units)}`, `+${credits(d.credits)}`, 5);
-      else R.toast('Груз довезён', `+${credits(d.credits)}`, 6);
+      else R.toast(d.cond < 100 ? `Груз довезён: ${d.cond} %` : 'Груз довезён целым', d.full > d.credits ? `+${credits(d.credits)} из ${credits(d.full)}${d.lost ? ` · не хватает: ${crates(d.lost)}` : ''}` : `+${credits(d.credits)}`, 6);
       R.sfx('ui', {kind: 'ok', gain: 0.6});
     },
     jumps: [

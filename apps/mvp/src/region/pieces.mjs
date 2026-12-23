@@ -25,6 +25,7 @@ import {Kit, PAT, makeLight, placeMaterial, cuts, clamp, lerp, hash, rng, lin, m
 import {makePeople} from '../people.mjs';
 import {placeUniforms} from '../places.mjs';
 import {planRooms, splitByRoom, OUTSIDE} from './seen.mjs';
+import {roomsAir} from './air.mjs';
 
 export {Kit, PAT, makeLight, placeMaterial, cuts, clamp, lerp, hash, rng, lin, mix, dirOf};
 
@@ -606,6 +607,16 @@ export class Look {
       fn(this, d, K);
     }
   }
+  /** The air of its rooms (region/air.mjs): the lamps that are drawn glow in it, the sources of the pool only light. */
+  breathe() {
+    if (!this.roomList.length) return;
+    const out = [0, 0, 0, 1];
+    const light = (x, y, z) => { const r = this.roomAt([x, y, z]); if (!r?.light) return null; r.light(x, y, z, 0, 1, 0, out); return out; };
+    // A greenhouse draws its own rows of lamps (machines.mjs), not the planned ones.
+    const lampsOf = (r) => (r.kind === 'vault' ? [] : this.rooms[r.id].lamps);
+    this.anchors.kits = [roomsAir(this.id, {rooms: this.roomList, lampsOf, light})];
+    for (const l of this.lights) if (this.roomAt(l.position.toArray())) l.userData.air = {unseen: true};
+  }
   build() {
     const {P, K} = this, base = this.id.split(':')[0], own = OWN[this.id] ?? null;
     this.base();
@@ -629,6 +640,7 @@ export class Look {
     if (P.paved?.length) this.pool(P.paved);
     this.makeDoors();
     this.makePeopleOf();
+    this.breathe();
     const boxes = this.buildings.length ? this.buildings : [{min: [-1, 0, -1], max: [1, 1, 1]}];
     this.near = 0;
     const set = (k, v) => { for (const m of chunks[k] ?? []) m.visible = v; };

@@ -94,6 +94,7 @@ export function createTasksApp(X) {
   function factsOf(t) {
     const out = [];
     if (t.pay) out.push(['credit', 'Оплата', credits(t.pay), C.green]);
+    if (t.care) out.push([t.care.icon, t.care.now ? t.care.name : 'Условие', t.care.now ?? t.care.line, t.care.now ? (t.care.bad ? C.red : C.green) : C.text]);
     const d = X.wayTo(t.target);
     if (t.target) out.push([t.target.short ? 'jobs' : 'pin', d !== null ? fmt(d) : 'Место', t.target.short ?? m.shortOf(t.target), C.text]);
     if (t.good) out.push([goodIcon(t.good), t.group === 'active' ? `Погружено ${Math.min(t.load, t.units)} из ${t.units}` : `${t.units} ${plural(t.units, 'ящик', 'ящика', 'ящиков')}${Number.isFinite(t.raw?.kg) ? ` · ${kg(t.raw.kg * 1000)}` : ''}`, cap1(m.good(t.good).short), C.text]);

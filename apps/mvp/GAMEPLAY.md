@@ -52,11 +52,13 @@ are poses in the frame of the vehicle or the place.
 | `crates/cascade-core/src/mvp/region/mod.rs` | the hub: `Region`, tick, acts, JSON, setups |
 | `…/region/geo.rs`, `roads.rs` | coordinates, graded roads, routes |
 | `…/region/net.rs` | stocks, production lines, prices, trucks, market, freight jobs |
+| `…/region/tare.rs`, `tare/hand.rs` | containers: condition, cold, seals, racks, charges that go off; the canister, the thermal bag, the hard case (ADR 0069) |
 | `…/region/vehicle.rs` | ground vehicles |
 | `…/region/person.rs` | things, hands, belt, pack, water, air |
 | `…/region/labour.rs` | work of the chain: mine face, intake, furnace, press, planter |
 | `…/region/shift.rs` | the pump at «Ледник» (find, mend, run) and the sorting shift at «Перевал» |
 | `…/region/forge.rs` | the big bench, modules, weapons, deep repair |
+| `…/region/arms.rs`, `arms/*.rs`, `data/mvp-arms.json` | weapons as things: cells, heat, the racks and the desks, what is thrown, what the fallen leave (ADR 0074) |
 | `…/region/law.rs` | reputation, crimes, witnesses, records, fines, wanted, arrest; `law/amends.rs`: work instead of a fine, the way back to a good name |
 | `…/region/prison.rs` | the sentence and the work in «Тишина», the way out, the register's hack; `prison/next.rs`: the next step that is true now, what a capture takes and leaves; `prison/day.rs`: the meal, the count, the guard who looks away |
 | `…/region/squads.rs` | raids, patrols, convoys |
@@ -76,8 +78,10 @@ are poses in the frame of the vehicle or the place.
 | `…/src/region/vehicles.mjs` | placing and driving vehicles |
 | `…/src/region/vehicle-models.mjs` | the models: `buildVehicle(kind, livery)` |
 | `…/src/region/hands.mjs`, `things.mjs` | taking, carrying, drinking; the things' meshes |
+| `…/src/region/tare.mjs`, `tare/*.mjs`, `net/crates.mjs` | the seven containers: bodies and doors, displays, what lies in them, the blast; the models of the canister, the bag and the case |
 | `…/src/region/rest.mjs` | sit, lie, stand up |
 | `…/src/region/net.mjs`, `labour.mjs`, `shift.mjs`, `forge.mjs`, `law.mjs`, `prison.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
+| `…/src/region/arms.mjs`, `arms/*.mjs`, `forge/long.mjs`, `forge/targets.mjs` | the shotgun, the submachine gun and the rifle in the hands, throws, racks, the desk; their shapes; the targets of both lanes |
 | `…/src/region/dust.mjs`, `cars/driver.mjs`, `cars/sounds.mjs` | dust, smoke, steam and sparks for everybody; the bots' driver; the vehicles' sounds |
 | `…/src/wrist/*` | the wristband's apps and the star map |
 | `apps/mvp/src/cockpit/index.mjs` | ship: the cockpit's half of the page: keys in the seat, the flight as the pilot feels it |
@@ -129,6 +133,8 @@ Other parts talk through these calls (each owner keeps the signature):
 | `net_machine(node, machine, ok: bool)` | net | a line's machine broke or works again |
 | `net_truck_lost(truck, why)`, `net_captured(node, bool)` | net | a truck is destroyed; a node changes hands |
 | `net_trucks() -> Vec<NetTruck {id, idx, road, s, from, to, good, units}>`, `net_truck_stop(id, bool)` | net | the trucks on the roads now; one stands at gunpoint or goes on |
+| `tare(item) -> Can`, `tare_share(item, black) -> n`, `tare_freight(item) -> n`, `tare_care(good) -> Option<id>` | tare | the state of a container; thousandths of the price that a market and a freight pay for it; what care a freight of this good asks for |
+| `tare_fell(item, metres)`, `tare_jolt(car, v)`, `tare_shot(item, dmg, by) -> gone`, `tare_car_shot(i, dmg, at, by)`, `tare_into_store(item) -> thousandths` | tare | a fall, a crash, a shot, a shot at the side of a vehicle where a cell is; a store takes what is left of a container |
 | `law_crime(kind, org, at: V3, how: &str)` | law | something forbidden was done; law looks for witnesses |
 | `law_rep(org, delta, why)`, `law_rep_of(org) -> i64` | law | reputation −1000…1000 |
 | `law_fair(node, price)`, `law_price_k(org)`, `law_refuses(org)`, `law_no_lend(org)` | law | what a name costs: the price for this player, who does not trade, who does not lend a vehicle |
@@ -175,12 +181,18 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
          events: [{id, kind: 'raid'|'shortage'|'lost'|'found'|…, t, node?, road?, x?, z?, text, until}],
          jobs: [{id, kind: 'freight'|'escort'|'work'|…, title, org, from?, to?, good?, units?, pay, rep, text,
                  status: 'open'|'taken'|'done'|'failed', steps: [{text, done, now}], target?: {place?, spot?, x?, z?, label}, until?}] },
+  tare:   { list: {<item id>: {pack, good, cond, why, g, full_g, n, open, side, share, mine, owner, next?,   // near ones and the player's own; n pieces, next: the one a hand takes
+                               temp?, power_s?, fed?,  seal?, cut?,  juice?, car?,  fuse?}},   // cold (tenths of a degree) · sealed · rack · charge
+            hand: {bags: {<thing id>: seconds of cold}, warm, short: {<place>: {k, pay}}} },   // short: whose taps want a canister of water
   labour: { stations: [{place, spot, kind: 'intake'|'furnace'|'press'|'planter', state, …}],
             jobs: [{id, node, board, org, title, text, pay, rep, status: 'open'|'active'|'done', have, need, unit, steps, act, drop}],
             veins: {'place/spot': {rev, gone: [lump]}}, mined, held },   // rev: the face changed, ask `labour_look`
   forge:  { bench: {order: {recipe, kind, phase, parts, need, job}, stock, prices, spares, result, gauge},
-            stand, range: {shots, hits, group_cm}, gun: {range, every, damage, …}, pistol, fitted, bonus,
+            stand, range: {target, fired, shots, hits, group_cm, weapon}, faces: {target: the same}, gun: {range, every, damage, …}, pistol, fitted, bonus,
             items: [{id, kind: 'module'|'weapon', rows, module}], jobs: […], repairs: [{id: '<car>/<part>', a, b, live, open, units, …}] },
+  arms:   { guns: {kind: {gun, left, name, parts, heat, hot_until}}, cells: {thing: units}, unpaid: {thing: {shop, slot, price, name}},
+            shops: [{id, place, name, shut, goods: [{i, rack, id, kind, name, price, q}]}], sell: {shop, items: [{id, name, price, next} | {…, why}]},
+            flying: [{id, kind, t0, boom, at, from}], clouds: [{id, at, r, t0, t1, grow}], cook, stun: {t0, until, k, at} | null, loot: [thing] },
   law:    { rep: {org: n}, rank: {org: name}, wanted: {org: 0…3}, fine, crimes: […],
             status: 'free'|'wanted'|'arrest'|'transport'|'prison'|'escaped', sentence_s, left_s,
             price: {org: k}, moved: {org: {d, why, t}}, link, relay_off,       // k: the shops' price for this name
@@ -215,6 +227,12 @@ dock's loader, without `dock` the nearest one; `net_job_take`, `net_job_drop`,
          offers: {good: {n, buy: [for 1, 3, 6], sell, to: [{node, buy, n, gain}]}}} | null,   // the yard one stands in
   trips: [[t, from, to, good, n]], receipt, council: {home, all}
 ```
+
+The state of a container goes through trade (ADR 0069): a job has `care: 'cold'|
+'fragile'|'danger'|null, cond, temp?, lost, pay_now`; `here.worn: {good: [{cond, cut,
+g, full_g, share, foreign}]}` are the crates in the yard that are not whole,
+`here.black` is a market that asks no questions about seals, `offers.<good>.sell1`
+what it pays for the next one of them.
 
 A line's `k` is the share of the last hour it worked. The council's water of
 «Сухой кран»: E at the filler's panel of `icework`, or by itself for the
@@ -292,6 +310,28 @@ Things by hand (`person`), everything within 2.5 m of the eyes:
 | `vend_buy {thing: kind}` | at a `vend`: it falls into the tray, the price is the node's |
 | `person_lamp {on}` | the helmet's lamp |
 
+Containers by hand (`tare`, ADR 0069), within 2.6 m. A good names its container
+(`goods.<id>.pack`): `crate`, `bin`, `tank`, `cold`, `sealed`, `rack`, `charge`. It
+opens on the side of the eyes, on the ground, in a stack or in a bed; a bin is
+taken from the top, on the ground only.
+
+| Act | What the hands do |
+| --- | --- |
+| `tare_open {item}`, `tare_shut {item}` | the two leaves of a side; at a `sealed` one the seal is cut: −40 % of the price, of a foreign one a theft |
+| `tare_take {item}`, `tare_put {item, thing?}` | a piece out into the hand, and back; its grams leave the container |
+| `tare_fill {item, thing?}` | a flask or the canister under a tank's tap, while E is held |
+| `tare_charge {item}`, `{item, gun: true}` | the socket of a rack: the vehicle within 5.5 m, while E is held; a battery for the carbine out of an open one |
+| `tare_pour {from, thing?}` | out of a canister that stands in reach, or of the one in both hands, into a flask |
+| `tare_give {place, spot, thing?}` | a canister into the tank behind the tap of a place where water is short: pay and thanks |
+| `tare_cool {item, thing?}` | the thermal bag at an open thermal container: its cold is back |
+
+Facts: `tare_open {item, side, cut, seal, at}`, `tare_shut`, `tare_take`,
+`tare_worse {item, cond, lost, why}`, `tare_fuse {item, at, s}`, `tare_blast {item,
+good, lost_g, at, r, by}`, `tare_swept {item, good, g}`, `tare_charged`, `tare_gun`,
+`tare_give`, `tare_cool`, `filled {thing, tank, ml}`, `thing_worse {thing, name,
+quality, lost, why}`. The debugger's scenario is `cargo`: `yard`, `truck`, `warm`,
+`charge`, `seal`, `hand`.
+
 ## Places of the district
 
 `mvp-region-places.json`: `{version, <place id>: {name, region: true, frame,
@@ -324,6 +364,7 @@ name?, …}`. Kinds and their fields:
 | `intake` | a hopper that takes chunks and ingots: `goods: […]` |
 | `machine` | a machine with work: `machine` (its id in the recipe), `type` (pump, furnace, press, saw, sorter, filler, planter), `panel: [x, y, z]`, `in`, `out` |
 | `stand` | the test stand: `pos` of the module's cradle; `target` for weapons |
+| `rack` | a rack of weapons on a wall; what hangs there is in `data/mvp-arms.json` |
 | `hatch` | a hatch, grate or service lid that opens: `pos`, `normal`, `size`, `key?`, `tool?`, `leads?` |
 | `door` | a sliding door: `min`, `max` of the leaf, `axis`, `lock?` |
 | `ladder` | `pos` the foot, `top`, `yaw` |
@@ -337,6 +378,7 @@ name?, …}`. Kinds and their fields:
 Terminals of the district (as `terminals` of any place: `{id, kind, pos,
 facing, name}`): `market` (trade), `jobs` (the board), `vend` (water, food,
 small things), `garage` (rent, charge), `forge` (the big bench's screen),
+`arms` (the desk of an armoury: pay what was taken off the rack, sell one's own),
 `law` (fines, reputation), `prison` (the inmate's desk), `plant` (a node's
 control desk), and the old `contracts`, `cargo`, `repair`, `shop`.
 
@@ -407,6 +449,16 @@ sources for the fixed pool (`game/lights.mjs`).
 | `R.rest.wakeIn(place, bed)`, `.sitIn(place, seat)` | at once and with free hands: a waking, a start |
 | `thingMesh(kind, data)`, `thingShell(group)` (`things.mjs`) | the model of a thing; one geometry of it for an outline |
 
+### What the containers give (`R.tare`)
+
+| Call | Meaning |
+| --- | --- |
+| `R.tare.title(s)`, `.note(id)`, `.words(s)` | a container's name with its state; one short line about it; what its display says |
+| `R.tare.care(job)` | `{name, line, icon, col, now, bad, pay}` of a freight with character, or null: the board, the wristband |
+| `R.tare.cargo()` | the player's containers and those of his freight, the nearest first: `{id, name, good, cond, note, bad, d}` |
+| `R.tare.put(item, p, q, eye)` | draws a container where `work/items.mjs` says it stands |
+| `packOf(goods, good)`, `containers(goods, n, name)`, `openCase(goods, good, cut)` (`net/crates.mjs`) | the kind; many shut ones in a few draws; one that opens |
+
 ### What the big bench gives (`R.forge`, the acts `forge_…`)
 
 | Call | Meaning |
@@ -423,6 +475,25 @@ sources for the fixed pool (`game/lights.mjs`).
 In the core others ask `forge_bonus(target, what)` (a factor, 1.0 without a module),
 `forge_gun(kind)` (the numbers of the player's weapon) and `forge_at_range(from, to)`
 (a shot inside the lane troubles nobody).
+
+### What the weapons give (`R.arms`, the acts `arms_…`)
+
+| Call | Meaning |
+| --- | --- |
+| `R.arms.armed`, `.zoom`, `.held.S` | a weapon or a throw keeps both hands busy; how many times the sight brings nearer; what the hands do: `aim`, `charge`, `pump`, `reload`, `heat` |
+| `R.arms.racks.pointOf(shop, i)`, `R.forge.range.boards` | the system point of a place of a rack; the targets with their series, for the bots |
+| `R.arms.throws.S`, `.flying` | the throw now: `on`, `k` (its strength 0…1), `aim` (the core's answer), `cook` |
+| `carbine_fire {weapon?, dir, charged?}`, `carbine_reload {weapon?}` | a shot and a new cell of the weapon in the hand; without `weapon` the carbine of key 2. A fan answers `pellets: [{to, impact, on, mat, normal}]` |
+| `arms_take {rack, i}`, `arms_put {rack}`, `arms_pay {}`, `arms_sell {thing}` | off the rack into the hand, back, paid at the desk, sold at a desk |
+| `arms_aim {vel, pos}`, `arms_cook {}`, `arms_throw {vel, pos}` | where a throw would lie (`path`, `ground`, `boom_s`); the lever goes in the hand; the throw |
+
+Facts: `arms_taken`, `arms_back`, `arms_paid`, `arms_stolen`, `arms_sold`, `arms_thrown`,
+`arms_boom {kind, at, r}`, `arms_hot`, `arms_dropped {thing, kind, side, at, left}`,
+`player_stun`, `npc_stun`, `range_hit`, `range_miss`. In the core others ask
+`smoke_between(a, b)` before they see something, `arms_drop` leaves a weapon of a
+fallen one. The gun of a man of the squads is a code in the people's array: 0
+carbine, 1 launcher, 2 shotgun, 3 submachine gun, 4 rifle; the shares of a side are
+`arms` of `data/mvp-squads.json`.
 
 ### What the vehicles, the roads and the dust give (`R.vehicles`, `R.roads`, `R.dust`)
 
@@ -451,7 +522,8 @@ In the core others ask `forge_bonus(target, what)` (a factor, 1.0 without a modu
 | X | put down where the outline shows (the wheel turns it); hold X: throw |
 | Q | the last thing put away, back into the hand |
 | I | the pack, opened in front of you |
-| 1, 2 | multitool, carbine; 3–6 the belt |
+| 1, 2 | multitool; the long weapon on the sling (the carbine at the start); 3–6 the belt |
+| Left, right button, R | a weapon: fire (hold: a burst, or the rifle's charge), aim, a new cell. A canister or a grenade: hold and let go is the throw, the right button lets the lever go in the hand, G puts it away |
 | C | crouch; Z lie prone is not used |
 | H (hold) | hands up: surrender |
 | L | the helmet's lamp |
@@ -552,9 +624,10 @@ the step `choice`, a new term to `cell`.
 
 `node scripts/check-docs.mjs`, `cargo fmt`, `clippy`, `cargo test`, the bots of
 `apps/mvp/tools/route-*.mjs` (each story has its own: `story-water.mjs`,
-`story-forge.mjs`, `story-convoy.mjs`, `story-prison.mjs`, `story-shift.mjs`),
-`jumps.mjs` (every debugger entry). `route-caught.mjs`: a capture or a death at
-every step of the escape and the true next step after it (`story-prison.mjs
---way=again`: the second way out, to a clean register). `route-amends.mjs`: a
-fine and a bad name are worked off. `same-picture.mjs`: a place drawn whole and
-by what the openings show, compared.
+`story-forge.mjs`, `story-convoy.mjs`, `story-prison.mjs`, `story-shift.mjs`; the
+containers have `route-cargo.mjs`, by parts: `--only=yard,cold`; the weapons
+`route-arms.mjs`), `jumps.mjs` (every debugger entry). `route-caught.mjs`: a
+capture or a death at every step of the escape and the true next step after it
+(`story-prison.mjs --way=again`: the second way out, to a clean register).
+`route-amends.mjs`: a fine and a bad name are worked off. `same-picture.mjs`: a
+place drawn whole and by what the openings show, compared.

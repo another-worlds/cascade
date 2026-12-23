@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "about": "Weapons of the hands: what they are called, the shops with their racks, what a made thing is worth, throwables, what the fallen carried (region/arms.rs). `worth`: raw pieces at the shelf's price + ready parts + `machine_s` a second of the machine + `part` for every part + `fix` for every fastener, all times `k`, times 1 + `q`(quality - 500)/500. A shop asks `ask` of that, pays `pay`; every piece of a kind sold to a node makes the next one cheaper by `glut.k`, one piece is forgotten in `glut.s` seconds. A rack hangs on a wall: `at` its middle on the floor line, `n` the way it looks; `guns` and `small` are [metres to the right as one faces it, height]. `stock`: what hangs there, place by place (guns first), with the quality of its parts. Decided by the agent, not seen by Alex.",
+  "of": {"carbine": "карабина", "pistol": "пистолета", "shotgun": "дробовика", "smg": "пистолета-пулемёта", "rifle": "винтовки"},
+  "good": "ammo",
+  "worth": {"k": 1.5, "part": 7, "fix": 3, "machine_s": 0.5, "q": 0.8},
+  "glut": {"k": 0.86, "s": 900},
+  "restock_s": 600,
+  "racks": {
+    "guns": [[-1.42, 1.86], [0, 1.86], [1.42, 1.86], [-1.42, 1.44], [0, 1.44], [1.42, 1.44]],
+    "small": [[-1.78, 1.0], [-1.42, 1.0], [-0.95, 1.0], [-0.6, 1.0], [-0.1, 1.0], [0.25, 1.0], [0.85, 1.0], [1.5, 1.0]],
+    "w": 4.4, "off": 0.17, "reach": 2.6
+  },
+  "shops": [
+    {
+      "id": "armoury", "name": "Оружейная «Кордона»", "place": "garrison", "node": "garrison", "org": "garrison",
+      "need": 50, "ask": 1.2, "pay": 0.72, "modules": false, "stolen": 0,
+      "rack": {"id": "armoury_rack", "at": [19.2, 0, -30.4], "n": [-1, 0, 0]},
+      "zone": {"min": [4.5, -0.5, -35.2], "max": [19.4, 3.8, -24.9]},
+      "stock": [
+        {"kind": "carbine", "q": 520, "parts": {"body": "body", "coil": "coil_std", "barrel": "barrel_std", "cell": "cell_std", "sight": "sight_std"}},
+        {"kind": "rifle", "q": 560, "parts": {"body": "r_body", "coil": "r_coil", "barrel": "r_barrel", "cell": "cell_std", "sight": "r_scope"}},
+        {"kind": "shotgun", "q": 520, "parts": {"body": "s_body", "coil": "s_coil", "barrel": "s_barrel", "cell": "cell_std"}},
+        {"kind": "smg", "q": 540, "parts": {"body": "m_body_stock", "coil": "m_coil", "barrel": "m_barrel", "cell": "cell_std", "sight": "sight_std"}},
+        {"kind": "carbine", "q": 600, "parts": {"body": "body_heavy", "coil": "coil_fast", "barrel": "barrel_long", "cell": "cell_big", "sight": "sight_std", "muzzle": "silencer"}},
+        null,
+        {"kind": "smoke"}, {"kind": "smoke"}, {"kind": "stun"}, {"kind": "stun"}, {"kind": "frag"}, {"kind": "frag"}, {"kind": "battery"}, {"kind": "battery"}
+      ]
+    },
+    {
+      "id": "black", "name": "Чёрный рынок «Ржавой»", "place": "raiders", "node": "raiders", "org": "rust",
+      "need": -299, "ask": 1.35, "pay": 0.6, "modules": true, "stolen": 0.55,
+      "rack": {"id": "raiders_rack", "at": [-20.8, 0, -30.8], "n": [0, 0, -1]},
+      "zone": {"min": [-26.6, -0.5, -43.4], "max": [-8.6, 3.6, -30.6]},
+      "stock": [
+        {"kind": "shotgun", "q": 440, "parts": {"body": "s_body_short", "coil": "s_coil", "barrel": "s_barrel_short", "cell": "cell_std"}},
+        {"kind": "smg", "q": 510, "parts": {"body": "m_body", "coil": "m_coil_cool", "barrel": "m_barrel_long", "cell": "cell_big", "muzzle": "silencer"}},
+        {"kind": "rifle", "q": 610, "parts": {"body": "r_body", "coil": "r_coil_heavy", "barrel": "r_barrel_long", "cell": "cell_big", "sight": "r_scope", "muzzle": "r_brake"}},
+        {"kind": "carbine", "q": 430, "parts": {"body": "body_light", "coil": "coil_strong", "barrel": "barrel_short", "cell": "cell_std", "sight": "sight_std"}},
+        {"kind": "shotgun", "q": 520, "parts": {"body": "s_body", "coil": "s_coil_wide", "barrel": "s_barrel", "cell": "cell_big", "sight": "sight_std", "muzzle": "s_choke"}},
+        null,
+        {"kind": "frag"}, {"kind": "frag"}, {"kind": "frag"}, {"kind": "smoke"}, {"kind": "smoke"}, {"kind": "stun"}, {"kind": "battery"}, {"kind": "battery"}
+      ]
+    },
+    {
+      "id": "north", "name": "Скупка «Севера»", "place": "works", "node": "works", "org": "pereval",
+      "need": -299, "ask": 0, "pay": 0.6, "modules": true, "stolen": 0
+    }
+  ],
+  "throw": {
+    "speed": [4.5, 15.0], "wind_s": 1.1, "bounce": 0.35, "drag": 0.55, "max": 6,
+    "kinds": {
+      "smoke": {"fuse": 1.6, "r": 5.5, "s": 26, "grow": 2.2},
+      "frag": {"fuse": 4.0, "r": 9.0, "dmg": 130, "car": 45},
+      "stun": {"fuse": 2.2, "r": 10.0, "s": 5.0}
+    }
+  },
+  "loot": {"most": 24, "s": 900, "far": 140, "left": [0.35, 0.95]}
+}

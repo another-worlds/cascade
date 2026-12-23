@@ -651,6 +651,18 @@ impl World {
         (top + low - 1) / low.max(1)
     }
 
+    /// What the scales give for a thing on the plate: what came out of a
+    /// container is bought by weight, no more (tare.rs).
+    fn piece_pay(&self, t: &Thing) -> i64 {
+        let good = t.good.as_deref().unwrap_or("");
+        if t.module.as_ref().is_some_and(|m| m["from"] == "crate") {
+            let base = self.region.data.goods.get(good).map_or(0, |x| x.base);
+            base * t.g() / (self.unit_g(good) * 1000).max(1)
+        } else {
+            self.ore_pay(&t.kind, good, t.g(), t.quality.unwrap_or(500))
+        }
+    }
+
     /// `labour_weigh {place, spot, thing?, all?}`: ore from the hand, the box
     /// or the pack onto the scale's plate; `all` puts everything it takes.
     fn a_labour_weigh(&mut self, a: &Value) -> Res<Value> {
@@ -723,11 +735,7 @@ impl World {
             let good = t.good.clone().unwrap_or_default();
             let q = t.quality.unwrap_or(500);
             let m = t.module.clone().unwrap_or(Value::Null);
-            let sum = if held {
-                0
-            } else {
-                self.ore_pay(&t.kind, &good, t.g(), q)
-            };
+            let sum = if held { 0 } else { self.piece_pay(t) };
             if held {
                 merit += if m["rich"] == json!(true) {
                     buy.merit_rich
@@ -750,6 +758,10 @@ impl World {
             self.prison_merit(merit, "забой");
         }
         for t in &on {
+            // A norm is for what was dug, not for what was bought.
+            if t.module.as_ref().is_some_and(|m| m["from"] == "crate") {
+                continue;
+            }
             let whole = t.module.as_ref().is_none_or(|m| m["whole"] != json!(false));
             let good = t.good.clone().unwrap_or_default();
             // Norms in kilograms take everything, norms in pieces only whole ones.
@@ -878,7 +890,7 @@ impl World {
                     let (g, q) = (t.g(), t.quality.unwrap_or(500));
                     let good = t.good.clone().unwrap_or_default();
                     json!({"id": t.id, "kind": t.kind, "name": t.name, "good": good, "g": g,
-                        "q": q, "pay": self.ore_pay(&t.kind, &good, g, q)})
+                        "q": q, "pay": self.piece_pay(t)})
                 })
                 .collect();
             stations.push(json!({"place": place, "spot": id, "kind": "intake",

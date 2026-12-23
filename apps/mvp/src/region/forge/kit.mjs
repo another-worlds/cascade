@@ -5,6 +5,7 @@
 // call and the bench itself a handful.
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {OWN_DEPTH} from '../../wrist/holo.mjs';
 
 export const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 
@@ -262,6 +263,17 @@ export function plate(w, h, pw, ph) {
     draw(key, fn) { if (key === was) return; was = key; const g = c.getContext('2d', {willReadFrequently: true}); g.save(); fn(g, pw, ph); g.restore(); t.needsUpdate = true; },
   };
 }
+
+/**
+ * The dark round the view of a scope. It leaves a depth of its own a hand from
+ * the eyes, so what is behind it neither shines through nor lays the dust of
+ * the room and the bleeding of the lamps over it (game/air.mjs).
+ */
+export const tubeDark = () => new THREE.ShaderMaterial({
+  vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `${OWN_DEPTH} void main() { gl_FragColor = vec4(0.0007, 0.001, 0.0013, 1.0); gl_FragDepth = OWN_DEPTH(1.0); }`,
+  transparent: true, depthWrite: true, depthTest: true, toneMapped: false, // drawn after the solid things and before the marks
+});
 
 /** A name inside a sentence: its first letter small, «Север» stays «Север». */
 export const low = (s) => (s ? s[0].toLowerCase() + s.slice(1) : '');

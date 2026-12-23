@@ -13,8 +13,8 @@ export function marketPage(R, K) {
     const out = [];
     for (const id of Object.keys(R.data.goods)) {
       if (!(s.cap?.[id] > 0)) continue;
-      const o = at?.offers?.[id], to = o?.to ?? [], mine = at?.mine?.[id] ?? 0;
-      out.push({id, G: K.good(id), have: s.stock?.[id] ?? 0, cap: s.cap[id], price: s.price?.[id] ?? K.good(id).base, buy: s.buy?.[id] ?? 0, mine, to, gain: o?.n > 0 ? to[0]?.gain ?? -1 : -1e6});
+      const o = at?.offers?.[id], to = o?.to ?? [], mine = at?.mine?.[id] ?? 0, worn = at?.worn?.[id] ?? [];
+      out.push({id, G: K.good(id), have: s.stock?.[id] ?? 0, cap: s.cap[id], price: s.price?.[id] ?? K.good(id).base, buy: s.buy?.[id] ?? 0, mine, worn, to, gain: o?.n > 0 ? to[0]?.gain ?? -1 : -1e6});
     }
     return out.sort((a, b) => (b.mine > 0) - (a.mine > 0) || b.gain - a.gain || a.price - b.price);
   }
@@ -27,8 +27,20 @@ export function marketPage(R, K) {
     ui.text(r.G.name, x + 80, y + 45, 37, COL.text, {weight: 650, min: 30, max: w - 80 - 180});
     K.stock(ui, r.have, r.cap, x + 80, y + 80, 150, 13, 30);
     const p = K.price(ui, r.price, r.G.base, x + w - 26, y + 46, 38);
-    if (r.mine) ui.text(`у вас ${r.mine}`, x + w - 26, y + 82, 30, COL.cyan, {align: 'right', weight: 700});
+    if (r.mine) ui.text(r.worn.length ? `у вас ${r.mine} · ${Math.min(...r.worn.map((q) => q.cond))} %` : `у вас ${r.mine}`, x + w - 26, y + 82, 30, r.worn.length ? COL.amber : COL.cyan, {align: 'right', weight: 700});
     else if (p.sign) ui.text(`${p.sign} ${Math.round(Math.abs(p.k) * 100)} %`, x + w - 26, y + 82, 29, p.col, {align: 'right', weight: 600});
+  }
+
+  /** Why the player's crates of a good are worth less than whole ones (region/tare.rs): the worst of them. */
+  function worst(r, black) {
+    const q = r.worn.reduce((a, b) => (!a || b.share < a.share ? b : a), null);
+    if (!q) return null;
+    const why = [];
+    if (q.foreign) why.push('чужой ящик');
+    if (q.cut && !black) why.push('пломба сорвана');
+    if (q.cond < 100) why.push(`состояние ${q.cond} %`);
+    if (q.g < q.full_g) why.push(`полон на ${Math.round(100 * q.g / q.full_g)} %`);
+    return why.length ? cap1(why.join(', ')) : null;
   }
 
   function detail(ui, t, node, r, at) {
@@ -75,7 +87,7 @@ export function marketPage(R, K) {
     if (r.mine > 0) {
       const sell = (n) => () => { const q = act(t, 'net_sell', {good: r.id, units: n}); if (q.ok) { R.sfx('ui', {kind: 'ok', gain: 0.5}); R.screens.note(t, `Погрузчик забирает ${crates(q.units)}: ${credits(q.credits)}`, true, 5); } return q; };
       // Two buttons share the row by what they have to say: no word is cut.
-      const one = ['Продать 1', credits(r.buy)], all = [`Все ${r.mine}`, credits(offer.sell)], pad = 20;
+      const one = ['Продать 1', credits(offer.sell1 ?? r.buy)], all = [`Все ${r.mine}`, credits(offer.sell)], pad = 20;
       const need = (q, size) => ui.measure(q[0], size) + ui.measure(q[1], size) + 24 + pad * 1.6 + 6;
       let size = 36;
       while (r.mine > 1 && size > 28 && need(one, size) + need(all, size) + 12 > PW) size -= 2;
@@ -94,10 +106,12 @@ export function marketPage(R, K) {
       ui.text(`${n} из ${op.all}`, PX + PW, y5 + 32, 32, COL.cyan, {align: 'right', weight: 700});
       ui.bar(PX, y5 + 48, PW, 16, Math.max(0, op.all - op.left + op.k) / op.all, COL.cyan);
     } else if (at?.car && at.free > 0) {
-      const w = 246;
-      ui.wrap(load ? `Встанут в машину, ${K.dockName(at.dock).toLowerCase()}: +${at.fee} кр за ящик` : 'Ящики выложат во двор у дока, дальше лучом', PX, y5 + 30, PW - w - 24, 31, COL.dim, {lines: 2, lh: 1.2});
+      const w = 246, bad = r.mine > 0 && worst(r, at.black);
+      if (bad) ui.wrap(`${bad}: ${r.mine > 1 ? 'худший ' : ''}дешевле целого`, PX, y5 + 30, PW - w - 24, 31, COL.amber, {lines: 2, lh: 1.2});
+      else ui.wrap(load ? `Встанут в машину, ${K.dockName(at.dock).toLowerCase()}: +${at.fee} кр за ящик` : 'Ящики выложат во двор у дока, дальше лучом', PX, y5 + 30, PW - w - 24, 31, COL.dim, {lines: 2, lh: 1.2});
       ui.button({id: 'where', x: PX + PW - w, y: y5 + 2, w, h: 64, text: load ? 'Во двор' : 'В машину', size: 34, onPress: () => { t.st.load = !load; }, hint: load ? 'выложить во двор' : 'ставить в машину'});
-    } else ui.wrap(at?.car ? 'В машине нет свободных ячеек: ящики выложат во двор.' : 'Поставьте машину в док, и погрузчик сам её нагрузит. Без машины ящики выложат во двор.', PX, y5 + 30, PW, 31, COL.dim, {lines: 2, lh: 1.2});
+    } else if (r.mine > 0 && worst(r, at?.black)) ui.wrap(`${worst(r, at?.black)}: ${r.mine > 1 ? 'худший ' : ''}дешевле целого.`, PX, y5 + 30, PW, 31, COL.amber, {lines: 2, lh: 1.2});
+    else ui.wrap(at?.car ? 'В машине нет свободных ячеек: ящики выложат во двор.' : 'Поставьте машину в док, и погрузчик сам её нагрузит. Без машины ящики выложат во двор.', PX, y5 + 30, PW, 31, COL.dim, {lines: 2, lh: 1.2});
   }
   const act = (t, kind, o) => R.act(kind, o, g.frames[t.place].toSys(t.pos), 2.8, {quiet: true});
 

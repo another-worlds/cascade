@@ -220,7 +220,7 @@ export async function createView(world, places, opts = {}) {
     const A = airUniform.value, S = want.smog;
     A.set([up[0], up[1], up[2], S.level ? hereD < 60_000 && here.id !== 'ship' ? here.eye[1] : alt - 20 : 0, SUN[0], SUN[1], SUN[2], S.height, ...S.sky, S.density, ...S.sun, room && !room.sun ? 15 : 0, lite ? 0 : NEAR, 0, 0, 0]);
     sun.intensity *= 0.35 + 0.65 * sunThroughHaze();
-    if (here) air.gather(here, {...want, sun: lite ? 0 : want.sun * vis}, {box: room?.box, room: room?.room, beams: here.kits.flatMap((k) => k.beams), jets: here.kits.flatMap((k) => k.jets).concat(here.jets)}, dt, t);
+    if (here) air.gather(here, {...want, sun: lite ? 0 : want.sun * vis}, {box: room?.box, room: room?.room, beams: here.kits.flatMap((k) => k.beams), jets: here.kits.flatMap((k) => k.jets).concat(here.jets), glows: here.kits.flatMap((k) => k.glows ?? [])}, dt, t);
     if (!lite) {
       const am = dist(cameraWorld, MOON_C) - R_M;
       shadows.update(cameraWorld, am < 100_000 ? moon.altitude(cameraWorld).altitude : alt < 100_000 ? planet.altitude(cameraWorld).altitude : 1e9, t);

@@ -53,7 +53,7 @@ was a second bar. The rules for metal, mass and money were there already
 - The ship's power block is still mended the old way, at the station's bench
   (`src/work/`). Its two readings are in the data of this engine and have no box on
   the page.
-- What the bench makes cannot be sold yet, only handed in for a job.
+- What the bench makes is sold at a desk since ADR 0074.
 
 ## How it was checked
 

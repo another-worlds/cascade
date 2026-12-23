@@ -290,7 +290,7 @@ impl World {
                 return false;
             }
         }
-        self.wall_ray(from, d, (l - 1.3).max(0.2)).is_none()
+        !self.smoke_between(from, b.at) && self.wall_ray(from, d, (l - 1.3).max(0.2)).is_none()
     }
 
     /// Whom to fight from here: (the body, is it in sight).
@@ -330,8 +330,9 @@ impl World {
                 }
                 match m.gun {
                     Gun::Launcher if !car => s += 90.0,
-                    // A carbine does nothing to armour: people first.
-                    Gun::Carbine if car && !turret && !b.prey => s += 55.0,
+                    Gun::Launcher => {}
+                    // A bolt does nothing to armour: people first.
+                    _ if car && !turret && !b.prey => s += 55.0,
                     _ => {}
                 }
                 Some((s, b))
@@ -598,7 +599,8 @@ impl World {
     ) -> Option<Cover> {
         let (reach, ideal) = {
             let c = &self.region.squads.cfg.men;
-            (c.cover_r, c.ideal)
+            let own = self.squad_gun(m.gun).ideal;
+            (c.cover_r, if own > 0.0 { own } else { c.ideal })
         };
         // Places taken by others of any group near.
         let mut taken: Vec<[f64; 2]> = Vec::new();
@@ -721,6 +723,19 @@ impl World {
         };
         let mut m = std::mem::take(&mut g.men[n]);
         let up = up_at(m.pos);
+        // Struck by a flash: down where he is, he sees and does nothing.
+        if t < m.stun && m.fights() && m.phase != Phase::Seat {
+            m.vel = [0.0; 3];
+            m.pose = Pose::Crouch;
+            m.sees = false;
+            m.burst = 0;
+            if !matches!(m.phase, Phase::Idle | Phase::Flee | Phase::Board) {
+                m.phase = Phase::Hide;
+                m.until = m.stun + 0.4;
+            }
+            g.men[n] = m;
+            return;
+        }
         // Look round: over a low cover, or from where he steps out.
         let busy = matches!(
             m.phase,
@@ -863,10 +878,16 @@ impl World {
                     m.phase = Phase::Idle;
                     m.cover = None;
                 } else if t >= m.until {
-                    let ready = m.gun == Gun::Carbine || t >= m.loaded;
-                    if m.sees && ready {
+                    let gun = self.squad_gun(m.gun);
+                    let ready = m.gun != Gun::Launcher || t >= m.loaded;
+                    // A fan of needles is for close by: nearer first.
+                    let far = gun.near > 0.0 && dist(threat, m.pos) > gun.near;
+                    if far && m.sees {
+                        m.peeks = peeks;
+                        self.squad_duck(&mut m);
+                    } else if m.sees && ready {
                         m.phase = Phase::Burst;
-                        let b = self.squad_gun(m.gun).burst;
+                        let b = gun.burst;
                         m.burst = b[0] + (self.squad_roll() * f64::from(b[1] - b[0] + 1)) as u32;
                         m.next_shot = t;
                     } else if t > m.until + 1.3 {
@@ -890,7 +911,7 @@ impl World {
                         m.loaded = t + self.squad_gun(Gun::Launcher).reload;
                     }
                     // Now and then a second burst without hiding.
-                    if m.gun == Gun::Carbine && !struck && self.squad_roll() < 0.3 {
+                    if m.gun != Gun::Launcher && !struck && self.squad_roll() < 0.3 {
                         m.phase = Phase::Aim;
                         m.until = t + 0.35 + 0.4 * self.squad_roll();
                     } else {
@@ -1068,14 +1089,14 @@ impl World {
             side: g.side,
             player: false,
             skip: format!("squad:{}/{n}", g.id),
-            gun: u8::from(m.gun == Gun::Launcher),
+            gun: m.gun.bullet(),
             dmg: gun.dmg,
             range: gun.range,
             speed: gun.speed,
             radius: gun.radius,
             hostile: g.hostile,
         };
-        self.squad_fire(from, sub(lead, from), spread, &who);
+        self.squad_volley(from, sub(lead, from), spread, &who, gun.pellets, gun.fan);
     }
 
     // ----- crews -----

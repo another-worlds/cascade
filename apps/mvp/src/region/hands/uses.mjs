@@ -122,6 +122,8 @@ export function createUses(ctx) {
   return {
     word: (d) => WORD[d.class] ?? null,
     use(d, code) {
+      const own = R.tare?.use(d);
+      if (own != null) return own;
       if (d.class === 'drink') return drink(d);
       if (d.class === 'food') return eat(d);
       if (d.class === 'air') return air(d);

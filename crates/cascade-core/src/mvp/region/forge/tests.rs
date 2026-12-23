@@ -1,5 +1,6 @@
 //! The bench, the range, the stand and the repairs, as a player does them.
 use super::super::super::World;
+use super::super::super::math::sub;
 use super::*;
 
 /// The player's eyes before a point of the works.
@@ -179,7 +180,7 @@ fn a_barrel_of_own_ore_goes_from_two_ingots_to_the_range() {
     // Three hits at the range.
     let eye = stand(&mut w, [39.4, 1.65, -58.2]);
     w.set_body(Some(eye));
-    let to = w.region.forge.data.target.c;
+    let to = w.region.forge.data.targets[2].c;
     let to = w.places.get("works").unwrap().frame.to_system(to);
     let dir = norm(sub(to, eye));
     for n in 1..=3 {
@@ -202,7 +203,7 @@ fn the_pistol_in_the_hand_fires_by_its_own_numbers() {
     assert_eq!(w.thing_in_hand().unwrap().kind, "pistol");
     let eye = stand(&mut w, [39.4, 1.65, -58.2]);
     w.set_body(Some(eye));
-    let to = w.region.forge.data.target.c;
+    let to = w.region.forge.data.targets[2].c;
     let to = w.places.get("works").unwrap().frame.to_system(to);
     let dir = norm(sub(to, eye));
     let gun = w.forge_gun("pistol");
