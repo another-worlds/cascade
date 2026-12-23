@@ -19,6 +19,7 @@
 //! coverage, delay, accuracy, honesty. Decided by the agent, Лёша не смотрел.
 use super::super::World;
 use super::super::economy::Res;
+use super::super::flight::{LandedOn, Mode};
 use super::super::impact::DEFENCE_S;
 use super::super::math::{V3, add, dist, dot, len, mad, norm, scale, sub};
 use super::super::noise::{hash3, unit};
@@ -1267,6 +1268,17 @@ impl World {
             _ => ("carbine", TLoc::Sling, ""),
         };
         self.thing_make(kind, json!({}), loc);
+        // The ship waits in the port of that place.
+        let port = match stage {
+            "court" | "gate" | "blind" => "city",
+            "station" => "station",
+            _ => "",
+        };
+        let at = (&self.ship.mode, &self.ship.landed);
+        let there = matches!(at, (Mode::Landed, LandedOn::Pad { place, .. }) if place == port);
+        if !port.is_empty() && !there {
+            self.debug_land(port);
+        }
         self.watch_will_ring(frame);
         Some(Ok(json!({})))
     }

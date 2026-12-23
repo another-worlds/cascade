@@ -307,6 +307,7 @@ export function makePeople(d, group, {y = 0, light = null} = {}) {
   let lightAt = -1e9, lastT = 0;
   const crowd = {root, alarm: null};
   crowds.push(crowd);
+  crowd.list = list; // region/watch/men.mjs: who is near a drawn weapon steps back
   /** A shot near: who stands ducks after a moment, who walks runs on. */
   function fear(p, dt) {
     const a = crowd.alarm, d = a ? Math.hypot(a.x - p.x, a.z - p.z) : 1e9;
