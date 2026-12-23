@@ -28,6 +28,7 @@ export function createRacks(R) {
     // In the rack's own axes: +x to the right of who faces it, +z to him.
     const k = new Kit(), w = W / 2;
     k.box([-w, 0.98, 0.004], [w, 2.24, 0.03], st.board, 0.004);
+    k.box([-w, 0.98, 0.004], [w, 1.128, 0.045], st.board, 0.004); // over the rail of the room's wall
     for (let i = 0; i < 7; i++) k.box([-w + 0.02, 1.13 + i * 0.165, 0.029], [w - 0.02, 1.142 + i * 0.165, 0.036], st.frame, 0.001);
     for (const x of [-w, w]) k.box([x - 0.035, 0.96, 0], [x + 0.035, 2.3, 0.05], st.frame, 0.006);
     k.box([-w - 0.035, 2.24, 0], [w + 0.035, 2.3, 0.05], st.frame, 0.006); k.box([-w - 0.035, 2.3, 0], [w + 0.035, 2.315, 0.3], st.frame, 0.004);

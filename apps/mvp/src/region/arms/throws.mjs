@@ -79,23 +79,25 @@ export function createThrows(R) {
       #include <common>
       #include <logdepthbuf_pars_vertex>
       attribute vec3 aAt; attribute vec4 aS; uniform vec3 uUp;
-      varying vec2 vUv; varying float vA; varying vec2 vUp;
+      varying vec2 vUv; varying float vA, vH; varying vec2 vUp;
       void main() {
         vec4 mv = viewMatrix * vec4(aAt, 1.0);
         float c = cos(aS.z), s = sin(aS.z);
         mv.xy += mat2(c, s, -s, c) * position.xy * aS.x;
         vUv = uv; vUp = (viewMatrix * vec4(uUp, 0.0)).xy; vUp = mat2(c, -s, s, c) * vUp;
         vA = aS.y * smoothstep(0.35, 1.5, -mv.z);
+        vH = dot(mv.xyz, (viewMatrix * vec4(uUp, 0.0)).xyz) - aS.w; // over the ground the cloud stands on
         gl_Position = projectionMatrix * mv;
         #include <logdepthbuf_vertex>
       }`,
     fragmentShader: /* glsl */`
       #include <common>
       #include <logdepthbuf_pars_fragment>
-      uniform sampler2D uMap; uniform float uLit; varying vec2 vUv, vUp; varying float vA;
+      uniform sampler2D uMap; uniform float uLit; varying vec2 vUv, vUp; varying float vA, vH;
       void main() {
         #include <logdepthbuf_fragment>
-        vec4 t = texture2D(uMap, vUv); float a = t.a * vA; if (a < 0.004) discard;
+        // It thins to the ground: no straight line where a lump goes into it.
+        vec4 t = texture2D(uMap, vUv); float a = t.a * vA * smoothstep(-0.02, 0.45, vH); if (a < 0.004) discard;
         float top = dot(vUv * 2.0 - 1.0, vUp) * 0.5 + 0.5;
         vec3 c = mix(vec3(0.30, 0.32, 0.35), vec3(0.86, 0.88, 0.90), top) * (0.72 + 0.4 * t.r) * uLit;
         gl_FragColor = vec4(c, a);
@@ -170,13 +172,14 @@ export function createThrows(R) {
       const [k, thin] = grown(c, t), rr = c.r * k * (1 + 0.28 * (1 - thin));
       if (k <= 0) continue;
       inside = Math.max(inside, cl((rr * 0.95 - d) / 1.6) * thin);
+      const low = dot(sub(c.at, eye), up) - 0.05;
       // How much of the shells there is: they come as the eyes come near the cloud.
       const s = cl((rr * 0.95 + 1.8 - d) / 1.8) * thin;
       if (s > near) { near = s; fogMat.uniforms.uC.value.set(c.at[0] - eye[0], c.at[1] - eye[1], c.at[2] - eye[2], rr * 0.95); }
       for (const m of lumps(c.id)) {
         const w = t * m[5] + m[6], x = m[0] * rr + Math.sin(w) * 0.22, z = m[2] * rr + Math.cos(w * 0.8) * 0.22, y = m[1] * rr + Math.sin(w * 0.6 + 1) * 0.16;
         for (let i = 0; i < 3; i++) at[n * 3 + i] = c.at[i] - eye[i] + a[i] * x + up[i] * y + b[i] * z;
-        sz[n * 4] = m[3] * rr * 1.12 + 0.22; sz[n * 4 + 1] = 0.9 * Math.min(1, thin * 1.1) * cl(0.35 + k); sz[n * 4 + 2] = m[4] + t * m[5]; n++;
+        sz[n * 4] = m[3] * rr * 1.12 + 0.22; sz[n * 4 + 1] = 0.9 * Math.min(1, thin * 1.1) * cl(0.35 + k); sz[n * 4 + 2] = m[4] + t * m[5]; sz[n * 4 + 3] = low; n++;
       }
     }
     cloudGeo.instanceCount = n; smoke.visible = n > 0;
