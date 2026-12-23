@@ -194,7 +194,7 @@ export function createMapApp(X) {
     const cv = snap ??= document.createElement('canvas');
     cv.width = Math.round(RECT.w / 2); cv.height = Math.round(RECT.h / 2);
     const s = X.panel.canvas.width / PW;
-    cv.getContext('2d').drawImage(X.panel.canvas, RECT.x * s, RECT.y * s, RECT.w * s, RECT.h * s, 0, 0, cv.width, cv.height);
+    cv.getContext('2d', {willReadFrequently: true}).drawImage(X.panel.canvas, RECT.x * s, RECT.y * s, RECT.w * s, RECT.h * s, 0, 0, cv.width, cv.height);
     return cv;
   }
 

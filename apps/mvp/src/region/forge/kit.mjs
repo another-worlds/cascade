@@ -29,7 +29,7 @@ function atlas() {
   if (tex) return tex;
   const c = document.createElement('canvas');
   c.width = AW; c.height = AH;
-  ctx = c.getContext('2d');
+  ctx = c.getContext('2d', {willReadFrequently: true});
   ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, AW, AH);
   tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
@@ -258,8 +258,8 @@ export function plate(w, h, pw, ph) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: t, toneMapped: false}));
   let was = null;
   return {
-    mesh, g: c.getContext('2d'), w: pw, h: ph,
-    draw(key, fn) { if (key === was) return; was = key; const g = c.getContext('2d'); g.save(); fn(g, pw, ph); g.restore(); t.needsUpdate = true; },
+    mesh, g: c.getContext('2d', {willReadFrequently: true}), w: pw, h: ph,
+    draw(key, fn) { if (key === was) return; was = key; const g = c.getContext('2d', {willReadFrequently: true}); g.save(); fn(g, pw, ph); g.restore(); t.needsUpdate = true; },
   };
 }
 

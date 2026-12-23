@@ -100,7 +100,7 @@ const N = 4; // plates in a row of the texture
 function build(goods) {
   const ids = Object.keys(goods), canvas = document.createElement('canvas'), pw = 320, ph = 228;
   canvas.width = pw * N; canvas.height = ph * N;
-  const x = canvas.getContext('2d'), cap = (t) => t[0].toUpperCase() + t.slice(1);
+  const x = canvas.getContext('2d', {willReadFrequently: true}), cap = (t) => t[0].toUpperCase() + t.slice(1);
   ids.forEach((id, i) => {
     const G = goods[id], x0 = (i % N) * pw, y0 = Math.floor(i / N) * ph, name = cap(G.short);
     x.fillStyle = '#eef1f3'; x.fillRect(x0, y0, pw, ph);

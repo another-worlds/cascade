@@ -44,7 +44,7 @@ function atlasOf(B) {
   for (const c of cells) { if (x + c.w + pad * 2 > W) { x = 0; y += row; row = 0; } c.x = x + pad; c.y = y + pad; x += c.w + pad * 2; row = Math.max(row, c.h + pad * 2); }
   const H = Math.max(64, 2 ** Math.ceil(Math.log2(Math.max(64, y + row)))), cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
-  const g = cv.getContext('2d');
+  const g = cv.getContext('2d', {willReadFrequently: true});
   for (const c of cells) {
     const {text, style: s} = c.l;
     g.save(); g.translate(c.x, c.y); g.beginPath(); g.rect(0, 0, c.w, c.h); g.clip();

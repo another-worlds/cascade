@@ -51,7 +51,7 @@ function flapGeo() {
 }
 function signTex(text) {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96;
-  const c = cv.getContext('2d');
+  const c = cv.getContext('2d', {willReadFrequently: true});
   c.fillStyle = '#d3d6d4'; c.fillRect(0, 0, 512, 96);
   c.fillStyle = '#22292e'; c.font = `800 62px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 256, 52);
   const t = new THREE.CanvasTexture(cv);

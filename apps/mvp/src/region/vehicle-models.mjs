@@ -148,7 +148,7 @@ function screensOf(kind) {
 function picture(F) {
   const cv = document.createElement('canvas'); cv.width = F.W; cv.height = F.H;
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  return {ctx: cv.getContext('2d'), tex};
+  return {ctx: cv.getContext('2d', {willReadFrequently: true}), tex};
 }
 function idlePicture(kind) {
   const F = screensOf(kind);
@@ -174,7 +174,7 @@ let flashTex = null;
 function flashPicture() {
   if (flashTex) return flashTex;
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
-  const c = cv.getContext('2d');
+  const c = cv.getContext('2d', {willReadFrequently: true});
   c.translate(64, 64);
   const g = c.createRadialGradient(0, 0, 0, 0, 0, 62);
   g.addColorStop(0, 'rgba(255,250,235,1)'); g.addColorStop(0.18, 'rgba(255,214,140,.95)'); g.addColorStop(0.5, 'rgba(255,140,50,.35)'); g.addColorStop(1, 'rgba(255,90,20,0)');

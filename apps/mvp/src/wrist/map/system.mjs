@@ -45,7 +45,7 @@ export const near = (x, y, z = 0) => (y * CO - x * SI) * TALL + z * FLAT;
 export function createSystemMap({core}) {
   const S = 420; // pixels of a globe's picture
   const globes = [{body: 0, R: R_P / 1000, at: [0, 0], ex: 0.016, base: [70, 104, 122], air: true}, {body: 1, R: R_M / 1000 * MS, at: [GAP, 0], ex: 0.03 * MS, base: [132, 138, 142], air: false}]
-    .map((b) => { const canvas = document.createElement('canvas'); canvas.width = canvas.height = S; return {...b, canvas, g: canvas.getContext('2d'), row: 0, h: new Float32Array(S * S), cls: new Uint8Array(S * S), ink: 0}; });
+    .map((b) => { const canvas = document.createElement('canvas'); canvas.width = canvas.height = S; return {...b, canvas, g: canvas.getContext('2d', {willReadFrequently: true}), row: 0, h: new Float32Array(S * S), cls: new Uint8Array(S * S), ink: 0}; });
   const dirs = new Float64Array(3 * S);
   let version = 0;
 

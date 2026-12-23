@@ -544,7 +544,7 @@ class Atlas {
     const key = JSON.stringify([text, o]);
     const was = this.items.get(key);
     if (was) return was;
-    const px = o.px, probe = cached('region:probe', () => document.createElement('canvas').getContext('2d'));
+    const px = o.px, probe = cached('region:probe', () => document.createElement('canvas').getContext('2d', {willReadFrequently: true}));
     const font = `${o.bold ? 700 : 500} ${Math.round(px * 0.72)}px ${FONT}`;
     probe.font = font;
     const pad = o.bg ? px * o.pad : 2, w = Math.ceil(probe.measureText(text).width + pad * 2);
@@ -561,7 +561,7 @@ class Atlas {
   texture() {
     const cv = document.createElement('canvas');
     cv.width = this.W; cv.height = this.H;
-    const g = cv.getContext('2d');
+    const g = cv.getContext('2d', {willReadFrequently: true});
     g.textBaseline = 'middle';
     for (const r of this.list) {
       if (r.o.bg) { g.fillStyle = r.o.bg; g.fillRect(r.x, r.y, r.w, r.h); }

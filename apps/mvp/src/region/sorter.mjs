@@ -75,7 +75,7 @@ export function createSorter(R, carry) {
 
   /** The label as it is printed: where to, what, how much. */
   function drawLabel(o, p) {
-    const gg = o.cv.getContext('2d'), W = 512, H = 304;
+    const gg = o.cv.getContext('2d', {willReadFrequently: true}), W = 512, H = 304;
     gg.clearRect(0, 0, W, H);
     gg.save();
     if (p.kind === 'torn' && !p.open) {

@@ -37,7 +37,7 @@ export function createRelief({core, geo}) {
   function shade(L, a, b) {
     if (!L.canvas) {
       L.canvas = document.createElement('canvas'); L.canvas.width = L.nx; L.canvas.height = L.nz;
-      L.g = L.canvas.getContext('2d');
+      L.g = L.canvas.getContext('2d', {willReadFrequently: true});
     }
     const img = L.g.createImageData(L.nx, b - a), d = img.data, {nx, nz, h, step} = L;
     const ex = STEEP / (2 * step), far = Math.max(1, Math.round(120 / step));

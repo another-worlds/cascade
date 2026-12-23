@@ -61,7 +61,7 @@ class Paper {
     parent.add(this.mesh); this.k = 0; this.t = 1e9; this.last = -1;
   }
   print(r, name, held) {
-    const x = this.cv.getContext('2d'), F = (s, w = 600) => { x.font = `${w} ${s}px Inter, "Segoe UI", Roboto, Arial, sans-serif`; };
+    const x = this.cv.getContext('2d', {willReadFrequently: true}), F = (s, w = 600) => { x.font = `${w} ${s}px Inter, "Segoe UI", Roboto, Arial, sans-serif`; };
     x.fillStyle = '#f7f6f1'; x.fillRect(0, 0, 300, 620);
     x.fillStyle = '#15181b'; x.textBaseline = 'alphabetic'; x.textAlign = 'center';
     F(30, 800); x.fillText('ЧЕК № ' + r.n, 150, 46); F(22); x.fillText(name, 150, 78);

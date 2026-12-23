@@ -47,7 +47,7 @@ export function createShots(renderer) {
       renderer.setRenderTarget(was.rt); renderer.setClearColor(was.c, was.a); renderer.shadowMap.autoUpdate = was.auto;
       scene.remove(o); dropThing(o);
       const cv = document.createElement('canvas'); cv.width = cv.height = PX;
-      const c = cv.getContext('2d'), im = c.createImageData(PX, PX);
+      const c = cv.getContext('2d', {willReadFrequently: true}), im = c.createImageData(PX, PX);
       for (let y = 0; y < PX; y++) for (let x = 0; x < PX; x++) {
         const i = ((PX - 1 - y) * PX + x) * 4, j = (y * PX + x) * 4, al = buf[i + 3];
         const k = al > 0 ? 255 / al : 0; // the edge was mixed with the clear ground

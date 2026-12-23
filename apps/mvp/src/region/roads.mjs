@@ -402,7 +402,7 @@ export function createRoads(R) {
   const nodeName = (id) => R.data.nodes.find((n) => n.id === id)?.name ?? R.data.subplaces?.find?.((n) => n.id === id)?.name ?? '';
   function signTexture(lines, name, danger) {
     const c = document.createElement('canvas'); c.width = 768; c.height = 320;
-    const x = c.getContext('2d');
+    const x = c.getContext('2d', {willReadFrequently: true});
     x.fillStyle = '#0f2b38'; x.fillRect(0, 0, 768, 320);
     x.strokeStyle = '#e9f1f4'; x.lineWidth = 8; x.strokeRect(12, 12, 744, 296);
     x.textBaseline = 'middle';

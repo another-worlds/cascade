@@ -67,7 +67,7 @@ export function createHolo({unitX, unitY, onGlass}) {
   // The ring it stands on: two circles, ticks and a soft light in the middle.
   const ringTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 512;
-    const x = c.getContext('2d'); x.translate(256, 256);
+    const x = c.getContext('2d', {willReadFrequently: true}); x.translate(256, 256);
     const g = x.createRadialGradient(0, 0, 0, 0, 0, 236);
     g.addColorStop(0, 'rgba(88,217,255,0.30)'); g.addColorStop(0.55, 'rgba(88,217,255,0.10)'); g.addColorStop(1, 'rgba(88,217,255,0)');
     x.fillStyle = g; x.beginPath(); x.arc(0, 0, 236, 0, 7); x.fill();

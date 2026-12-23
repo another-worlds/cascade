@@ -42,7 +42,7 @@ function splat(c, rnd, n, r0, r1, col, s0, s1) {
 function multiplySheet() {
   const cv = document.createElement('canvas');
   cv.width = N * 4; cv.height = N * 2;
-  const x = cv.getContext('2d');
+  const x = cv.getContext('2d', {willReadFrequently: true});
   x.fillStyle = grey(128, 1); x.fillRect(0, 0, cv.width, cv.height);
   cell(x, 0, 4, (c, r) => { // a molten pit with soot round it
     blob(c, 0.95, grey(40, 0.85), grey(128, 0));
@@ -114,7 +114,7 @@ function multiplySheet() {
 function paintSheet() {
   const cv = document.createElement('canvas');
   cv.width = N * 4; cv.height = N;
-  const x = cv.getContext('2d');
+  const x = cv.getContext('2d', {willReadFrequently: true});
   cell(x, 0, 4, (c, r) => {
     blob(c, 0.5, 'rgba(235,245,250,0.5)', 'rgba(235,245,250,0)');
     for (let i = 0; i < 15; i++) crack(c, r, i * 0.42 + r() * 0.3, 0.1, 0.55 + r() * 0.42, 0.013 + r() * 0.012, 'rgba(238,247,252,0.85)');

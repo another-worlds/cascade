@@ -108,7 +108,7 @@ export function pumpBody(group, x) {
 
   // The windows: water with bubbles that run with it, and the glass over them.
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
-  const c = cv.getContext('2d');
+  const c = cv.getContext('2d', {willReadFrequently: true});
   c.fillStyle = '#1f8fcb'; c.fillRect(0, 0, 256, 64);
   c.fillStyle = '#57c1ef'; for (let i = 0; i < 5; i++) { c.beginPath(); c.ellipse(20 + i * 51, 12 + (i * 29) % 44, 22, 5, 0.12, 0, 7); c.fill(); }
   c.fillStyle = '#d9f5ff'; for (let i = 0; i < 26; i++) { const r = 1.6 + (i * 7 % 5) * 0.8; c.beginPath(); c.arc((i * 61) % 256, (i * 23) % 64, r, 0, 7); c.fill(); }

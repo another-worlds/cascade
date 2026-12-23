@@ -153,7 +153,7 @@ export function sorterParts({d, group, at, K, MAX, SC, zs, sz, gx, gz}) {
   rollers.name = 'sorter-rollers'; rollers.frustumCulled = false; group.add(rollers);
   // The outgoing belts: one rubber with chevrons that runs.
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
-  const c = cv.getContext('2d');
+  const c = cv.getContext('2d', {willReadFrequently: true});
   c.fillStyle = '#23272b'; c.fillRect(0, 0, 256, 256);
   c.strokeStyle = '#2f353a'; c.lineWidth = 3; for (let y = 8; y < 256; y += 16) { c.beginPath(); c.moveTo(0, y); c.lineTo(256, y); c.stroke(); }
   c.strokeStyle = '#66717a'; c.lineWidth = 13; c.beginPath(); c.moveTo(92, 150); c.lineTo(128, 112); c.lineTo(164, 150); c.stroke();

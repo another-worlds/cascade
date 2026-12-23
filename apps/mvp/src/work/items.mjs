@@ -22,7 +22,7 @@ const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 function labelTexture(top, bottom, accent) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
-  const x = c.getContext('2d');
+  const x = c.getContext('2d', {willReadFrequently: true});
   x.fillStyle = '#d9dee2'; x.fillRect(0, 0, 256, 256);
   x.fillStyle = accent; x.fillRect(0, 0, 256, 30); x.fillRect(0, 226, 256, 30);
   x.fillStyle = '#1d2024';
@@ -134,7 +134,7 @@ export function createItems(W) {
   {
     const c = document.createElement('canvas');
     c.width = 128; c.height = 160;
-    const x = c.getContext('2d');
+    const x = c.getContext('2d', {willReadFrequently: true});
     x.fillStyle = '#1d2024'; x.fillRect(0, 0, 128, 160);
     x.fillStyle = '#f2c230'; x.fillRect(14, 14, 100, 92);
     x.fillStyle = '#1d2024'; x.fillRect(34, 34, 60, 52);

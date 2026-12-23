@@ -63,7 +63,7 @@ export function createWorks(R) {
   // ----- the pump: its clock over the pipes, one turn a cycle; the orange part roars
   {
     const at = [-45.96, L + 1.72, -40.75], c = D.pump, cv = document.createElement('canvas'); cv.width = cv.height = 512;
-    const x = cv.getContext('2d'), m = 256;
+    const x = cv.getContext('2d', {willReadFrequently: true}), m = 256;
     x.fillStyle = '#e9ecec'; x.beginPath(); x.arc(m, m, 250, 0, TAU); x.fill();
     const a0 = -Math.PI / 2, a1 = a0 + TAU * c.loud_s / c.cycle_s;
     x.lineWidth = 64; x.strokeStyle = '#e8752a'; x.beginPath(); x.arc(m, m, 196, a0, a1); x.stroke();

@@ -142,7 +142,7 @@ export function createVolume({band, relief, rect, boxes = []}) {
       if (relief.version === painted) return false;
       painted = relief.version;
       if (canvas.width !== TEX) { canvas.width = TEX; canvas.height = Math.round(TEX * H / W); tex.dispose(); tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; uniforms.uMap.value = tex; }
-      const c = canvas.getContext('2d'), k = TEX / W;
+      const c = canvas.getContext('2d', {willReadFrequently: true}), k = TEX / W;
       c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#0a171e'; c.fillRect(0, 0, canvas.width, canvas.height);
       c.setTransform(k, 0, 0, k, -EXTENT.x0 * k, -EXTENT.z0 * k);
       relief.draw(c, k);

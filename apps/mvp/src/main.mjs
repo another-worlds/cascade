@@ -416,7 +416,7 @@ window.__mvpReady = true;
 function addStairPanels(ship) {
   const c = document.createElement('canvas');
   c.width = 128; c.height = 160;
-  const x = c.getContext('2d');
+  const x = c.getContext('2d', {willReadFrequently: true});
   x.fillStyle = '#1d2024'; x.fillRect(0, 0, 128, 160);
   x.fillStyle = '#e8752a'; x.fillRect(14, 14, 100, 92);
   x.fillStyle = '#1d2024';

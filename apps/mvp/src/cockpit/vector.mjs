@@ -14,7 +14,7 @@ function letters() {
   const list = [...new Set(CHARS)], rows = Math.ceil(list.length / COLS);
   const cv = document.createElement('canvas');
   cv.width = COLS * CELL[0]; cv.height = rows * CELL[1];
-  const c = cv.getContext('2d');
+  const c = cv.getContext('2d', {willReadFrequently: true});
   c.fillStyle = '#000'; c.fillRect(0, 0, cv.width, cv.height);
   c.font = `700 ${BASE}px Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif`;
   c.textBaseline = 'alphabetic';

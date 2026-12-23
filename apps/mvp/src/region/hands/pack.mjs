@@ -68,7 +68,7 @@ export function createPack(ctx) {
   hinge.position.set(0, H + 0.002, -(D / 2 + WALL)); hinge.add(lid); tray.add(base, hinge);
   // The screen in the lid.
   const cv = document.createElement('canvas'); cv.width = 768; cv.height = 288;
-  const cx = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv);
+  const cx = cv.getContext('2d', {willReadFrequently: true}), tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.312, 0.117), new THREE.MeshStandardMaterial({color: 0x000000, roughness: 0.25, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 1.25}));
   scr.position.set(0, -0.0155, (D + WALL * 2) * 0.27); scr.rotation.set(Math.PI / 2, 0, 0); scr.scale.set(1, 1, 1); scr.name = 'pack:screen';

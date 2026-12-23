@@ -179,7 +179,7 @@ export function createSurface({m, relief}) {
     const cv = L?.canvas ?? document.createElement('canvas');
     const w = Math.round(rect.w * MARGIN), h = Math.round(rect.h * MARGIN);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    const c = cv.getContext('2d');
+    const c = cv.getContext('2d', {willReadFrequently: true});
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = view.base === 'district' ? '#0a171e' : '#08131a'; c.fillRect(0, 0, w, h);
     c.setTransform(view.k, 0, 0, view.k, w / 2 - view.cx * view.k, h / 2 - view.cz * view.k);

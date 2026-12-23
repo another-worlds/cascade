@@ -367,7 +367,7 @@ export function createWristband() {
     const now = performance.now();
     if (key === faceKey || now - faceAt < 200) return;
     faceKey = key; faceAt = now;
-    const c = band.faceCanvas.getContext('2d'), W = FACE_W, H = FACE_H;
+    const c = band.faceCanvas.getContext('2d', {willReadFrequently: true}), W = FACE_W, H = FACE_H;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = '#050c10'; c.fillRect(0, 0, W, H);
     const t = (s, x, y, size, col, al = 'left', w = 650) => { c.font = `${w} ${size}px ${FONT}`; c.fillStyle = col; c.textAlign = al; c.textBaseline = 'alphabetic'; c.fillText(s, x, y); };

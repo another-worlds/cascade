@@ -17,11 +17,13 @@ export const COL = {
 /**
  * A panel of w × h units. `scale`: canvas pixels per unit; `bg` null: the page
  * paints its own (see-through) glass; `font`: the family of its text.
+ * Drawn by the processor, like every canvas that becomes a texture: one drawn by the video card stopped
+ * the picture for 0.8-2.7 s when a new page went into the scene.
  */
 export function createPanel({w, h, bg = COL.bg, scale = 1, font = FONT}) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', {willReadFrequently: true});
   const scroll = new Map(); // list id → first pixel
   let hots = [];
   let hover = null, sel = null, lists = [];

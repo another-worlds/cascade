@@ -107,7 +107,7 @@ export const facing = (n) => new THREE.Euler(0, Math.atan2(n[0], n[2]), 0);
 export class Plates {
   constructor(w = 2048, h = 1024) {
     this.cv = document.createElement('canvas'); this.cv.width = w; this.cv.height = h;
-    this.g = this.cv.getContext('2d'); this.g.clearRect(0, 0, w, h);
+    this.g = this.cv.getContext('2d', {willReadFrequently: true}); this.g.clearRect(0, 0, w, h);
     this.x = 4; this.y = 4; this.row = 0; this.quads = [];
   }
   /** A cell of `w`×`h` metres at `pxm` pixels a metre, drawn by `draw(g, W, H)`. */
@@ -167,7 +167,7 @@ export class Plates {
 export function sheet(name, w, h, pxW, {lit = true, transparent = false} = {}) {
   const cv = document.createElement('canvas');
   cv.width = pxW; cv.height = Math.round(pxW * h / w);
-  const g = cv.getContext('2d');
+  const g = cv.getContext('2d', {willReadFrequently: true});
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const mat = lit ? new THREE.MeshBasicMaterial({map: tex, toneMapped: false, transparent})
@@ -184,7 +184,7 @@ export function sheet(name, w, h, pxW, {lit = true, transparent = false} = {}) {
  */
 export function floorLine(name, pts, {w = 0.2, y = 0.007, color = P.yellow, step = 0.62} = {}) {
   const cv = document.createElement('canvas'); cv.width = 64; cv.height = 192;
-  const g = cv.getContext('2d'), css = (k) => '#' + new THREE.Color(color).multiplyScalar(k).getHexString();
+  const g = cv.getContext('2d', {willReadFrequently: true}), css = (k) => '#' + new THREE.Color(color).multiplyScalar(k).getHexString();
   g.fillStyle = css(0.62); g.fillRect(0, 0, 64, 192);
   g.fillStyle = css(1.25); g.beginPath(); g.moveTo(32, 58); g.lineTo(60, 104); g.lineTo(60, 142); g.lineTo(32, 96); g.lineTo(4, 142); g.lineTo(4, 104); g.closePath(); g.fill();
   const tex = new THREE.CanvasTexture(cv);

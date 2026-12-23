@@ -22,7 +22,7 @@ export function createWheel(R) {
   const box = new THREE.Group(), lid = new THREE.Group();
   const face = (() => {
     const c = document.createElement('canvas'); c.width = 512; c.height = 256;
-    const x = c.getContext('2d');
+    const x = c.getContext('2d', {willReadFrequently: true});
     x.fillStyle = '#e8752a'; x.fillRect(0, 0, 512, 256);
     x.fillStyle = '#f4efe6'; x.fillRect(0, 34, 512, 10); x.fillRect(0, 212, 512, 10);
     x.font = '700 66px "Exo 2", "Segoe UI", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ИНСТРУМЕНТ', 256, 130, 470);

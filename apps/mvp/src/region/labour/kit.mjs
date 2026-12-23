@@ -218,7 +218,7 @@ export class Screen {
 export function plate(text, mw, mh, {bg = null, fg = '#20262c', size = 0.62, w = 512, weight = 700, sub = null, glow = false} = {}) {
   const h = Math.round(w * mh / mw);
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  const x = cv.getContext('2d');
+  const x = cv.getContext('2d', {willReadFrequently: true});
   if (bg) { x.fillStyle = bg; x.beginPath(); x.roundRect(0, 0, w, h, h * 0.12); x.fill(); }
   x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
   let s = h * (sub ? size * 0.72 : size);

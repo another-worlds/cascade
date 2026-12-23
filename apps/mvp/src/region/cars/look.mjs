@@ -182,7 +182,7 @@ let signs = null;
 export function decalMaterial(pal, own, plate) {
   if (!signs) {
     // Only the shape is kept, a byte for a point, the lowest row first.
-    const cv = drawSigns(), w = cv.width, h = cv.height, px = cv.getContext('2d').getImageData(0, 0, w, h).data, one = new Uint8Array(w * h);
+    const cv = drawSigns(), w = cv.width, h = cv.height, px = cv.getContext('2d', {willReadFrequently: true}).getImageData(0, 0, w, h).data, one = new Uint8Array(w * h);
     for (let y = 0; y < h; y++) for (let x = 0, i = (h - 1 - y) * w, j = y * w * 4 + 3; x < w; x++, i++, j += 4) one[i] = px[j];
     signs = new THREE.DataTexture(one, w, h, THREE.RedFormat);
     signs.generateMipmaps = true; signs.minFilter = THREE.LinearMipmapLinearFilter; signs.magFilter = THREE.LinearFilter;

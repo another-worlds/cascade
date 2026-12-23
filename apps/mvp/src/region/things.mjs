@@ -87,7 +87,7 @@ function theAtlas() {
   if (atlas) return atlas;
   const c = document.createElement('canvas');
   c.width = c.height = AT;
-  drawAtlas(c.getContext('2d'));
+  drawAtlas(c.getContext('2d', {willReadFrequently: true}));
   atlas = new THREE.CanvasTexture(c);
   atlas.colorSpace = THREE.SRGBColorSpace;
   atlas.anisotropy = 8;
@@ -103,7 +103,7 @@ export function nameCell(a, b = '', accent = '#e8752a') {
   if (i == null) {
     i = NAMES.size % 16;
     NAMES.set(key, i);
-    const g = theAtlas().image.getContext('2d');
+    const g = theAtlas().image.getContext('2d', {willReadFrequently: true});
     const x = (i % 4) * 256, y = 768 + Math.floor(i / 4) * 64;
     g.fillStyle = '#eef1f3'; g.fillRect(x, y, 256, 64); g.fillStyle = accent; g.fillRect(x, y, 10, 64);
     g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#1b1e21';
