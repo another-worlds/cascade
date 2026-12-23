@@ -1,39 +1,82 @@
-// The hall of the distribution centre «Перевал»: a yard of containers under a
-// roof, built and lit in Blender (models/make_depot.py, models/depot.json).
+// The rooms of the distribution centre «Перевал» that are built and lit in
+// Blender: the hall, a yard of containers under a roof (models/make_depot.py,
+// depot.json), its gate house (models/make_lobby.py, lobby.json) and its
+// canteen (models/make_canteen.py, canteen.json).
 // The district (src/region/) draws the rest of the place and all that moves
-// in the hall: doors, belts, parcels, crates, slides, boards, people. They
-// take the light of the hall from the specks of the same bake.
+// in these rooms: doors, belts, parcels, crates, slides, terminals, boards,
+// people. They take the light from the specks of the same bake.
 //
 // The branch of the district plugs it in (src/region/places.mjs):
 //
 //   import * as depot from '../depot.mjs';
+//   import {dark} from './air.mjs';
 //   register({lit: depot.lit, after: depot.after});
+//   depot.plug({dark});
 //
 // and `breathe()` of pieces.mjs keeps the kits a place has already got.
+// dark.of(place) → [{key: 'place/room', k: 0 lit … 1 dark}]: whose light a
+// switch has put out.
 import {addKit, buildKit} from './kit.mjs';
-import parts from '../models/depot_parts.bin';
-import light from '../models/depot_light.webp';
-import head from '../models/depot_parts.json';
+import hallParts from '../models/depot_parts.bin';
+import hallLight from '../models/depot_light.webp';
+import hallHead from '../models/depot_parts.json';
+import lobbyParts from '../models/lobby_parts.bin';
+import lobbyLight from '../models/lobby_light.webp';
+import lobbyHead from '../models/lobby_parts.json';
+import messParts from '../models/canteen_parts.bin';
+import messLight from '../models/canteen_light.webp';
+import messHead from '../models/canteen_parts.json';
 
-addKit('depot', [parts, light, head]);
+addKit('depot', [hallParts, hallLight, hallHead]);
+addKit('lobby', [lobbyParts, lobbyLight, lobbyHead]);
+addKit('canteen', [messParts, messLight, messHead]);
 
-const PLACE = 'hub', ROOM = 'hub_hall';
-/** What the model draws instead of the place's own pieces. */
-const MINE = (s) => s.style === 'rack' || /^(stack|mast|carrier)_/.test(s.id);
+/**
+ * `mine`: what the model draws instead of the place's own pieces; `top`: its ceiling, when it is higher than the
+ * room's box; `beds`: its trays, by the name of the bed (the plants in them stay the place's own), `earth`: how high
+ * the earth lies in them, `ends`: how much of a tray's ends is taken by the model; `bare`: the place's boards and
+ * floors the room does without; `sun`: how much of the sun comes in (only the hall has open gates: the sun stands low in
+ * the south, and a wall whose lining is not drawn throws no shadow, so a closed room must take none).
+ */
+const ROOMS = {
+  hub: [
+    {kit: 'depot', room: 'hub_hall', sun: 0.4, mine: (s) => s.style === 'rack' || /^(stack|mast|carrier)_/.test(s.id)},
+    {kit: 'lobby', room: 'hub_lobby', top: 5.3, beds: /^lobby_green_/, earth: 0.53, mine: (s) => /^(lobby_green_\d|hub_lobby_\d_seat|gate_\w+)$/.test(s.id)},
+    {kit: 'canteen', room: 'hub_canteen', top: 4.8, beds: /^canteen_green_/, earth: 0.7, ends: 0.32, bare: /^(hang|zone)$/, mine: (s) => /^(canteen_green_\d|hub_counter|hub_diner\d_(table_top|\d_seat)|mess_\w+)$/.test(s.id)},
+  ],
+};
+/** The brightest thing these rooms mirror: they are dark, the page's one mirror room is not. */
+const SHINE = 1.4;
 /** From here on the rooms of a place are not drawn (region/pieces.mjs, insideR). */
 const NEAR = 170;
+const hooks = {dark: null};
+export function plug(o) { Object.assign(hooks, o); }
 
-/** Before the place is drawn: its hall gets the baked light and loses the plain walls, racks and lamps. */
+/** Before the place is drawn: its rooms get the baked light and lose the plain walls, racks and lamps. */
 export function lit(B) {
-  if (B.id !== PLACE) return;
-  const r = B.rooms[ROOM], kit = buildKit('depot', B.group, {sun: 0.4});
-  const at = B.P.rooms.findIndex((q) => q.id === ROOM);
+  const list = (ROOMS[B.id] ?? []).filter((q) => B.rooms[q.room]);
+  if (!list.length) return;
+  B.depot = list.map((q) => room(B, q));
+  // The crops grow from the earth of the model's trays, a hand from its edge (region/machines.mjs, sow).
+  for (const s of B.P.solids) for (const q of list) if (s.crop && q.beds?.test(s.id)) ((B.beds ??= {})[s.crop] ??= []).push({...s, min: [s.min[0] + (q.ends ?? 0), s.min[1], s.min[2]], max: [s.max[0] - (q.ends ?? 0), q.earth + 0.05, s.max[2]]});
+  const bare = (d) => list.some((q) => q.bare?.test(d.kind) && holds(B.rooms[q.room], d));
+  B.P = {...B.P, solids: B.P.solids.map((s) => (list.some((q) => q.mine(s)) ? {...s, hidden: true} : s)), decor: B.P.decor.filter((d) => !bare(d))};
+}
+
+/** Whether a board or a field of the floor belongs to a room. */
+function holds(r, d) {
+  const [x, z] = d.pos ? [d.pos[0], d.pos[2]] : [(d.min[0] + d.max[0]) / 2, (d.min[1] + d.max[1]) / 2];
+  return x > r.min[0] && x < r.max[0] && z > r.min[2] && z < r.max[2];
+}
+
+function room(B, {kit: name, room: id, sun = 0, top}) {
+  const r = B.rooms[id], kit = buildKit(name, B.group, {sun, shine: SHINE}), at = B.P.rooms.findIndex((q) => q.id === id), max = [r.max[0], top ?? r.max[1], r.max[2]];
   kit.root.userData.room = at;
-  // The sun comes in by the high windows; the walls of the place throw its shadow, the model none.
+  // The sun comes in by the windows; the walls of the place throw its shadow, the model none.
   for (const q of kit.rooms) { q.mesh.userData.noCast = true; q.mesh.userData.room = at; }
   for (const l of B.lights.filter((q) => B.roomAt(q.position.toArray()) === r)) l.parent.remove(l);
   B.lights = B.lights.filter((l) => l.parent);
-  for (const l of kit.lights) if (l.userData.air) Object.assign(l.userData.air, {room: `${B.id}:${ROOM}`, min: r.min.slice(), max: r.max.slice()});
+  for (const l of kit.lights) if (l.userData.air) Object.assign(l.userData.air, {room: `${B.id}:${id}`, min: r.min.slice(), max: max.slice()});
   r.lamps = [];
   r.style = {...r.style, skip: true};
   r.light = (x, y, z, nx, ny, nz, o) => {
@@ -43,18 +86,38 @@ export function lit(B) {
     for (let i = 0; i < 3; i++) o[i] = q.c[i] * k;
     o[3] = 1;
   };
-  r.light.sun = true;
-  B.P = {...B.P, solids: B.P.solids.map((s) => (MINE(s) ? {...s, hidden: true} : s))};
-  // The dust of the hall is the district's (region/air.mjs); the kit adds its shafts and steam.
+  r.light.sun = sun > 0;
+  // The dust of the rooms is the district's (region/air.mjs); the kit adds its shafts and steam.
   kit.air = () => null;
   (B.anchors.kits ??= []).push(kit);
-  B.updates.push((dt, eye) => { kit.root.visible = !eye || B.near < NEAR; if (eye && kit.root.visible) kit.update(dt, eye); });
-  B.depot = kit;
+  const off = switched(kit, r.max[1]);
+  B.updates.push((dt, eye) => {
+    kit.root.visible = !eye || B.near < NEAR;
+    if (!eye || !kit.root.visible) return;
+    off(hooks.dark?.of(B.id).find((q) => q.key === `${B.id}/${id}`)?.k ?? 0);
+    kit.update(dt, eye);
+  });
+  return {kit, r};
 }
 
-/** When all else stands: the words on the model go to the place's sheet of letters. */
+/** What a switch does to a kit: k 0 lit … 1 dark. The district itself dims the lamps under its own ceiling. */
+function switched(kit, ceiling) {
+  const shafts = kit.beams.map((q) => q[13]), steam = kit.jets.map((q) => q.slice(8, 11)), high = kit.lights.filter((l) => l.position.y > ceiling + 0.3).map((l) => [l, l.intensity]);
+  let was = 0;
+  return (k) => {
+    if (k === was) return;
+    was = k;
+    kit.material.userData.off.value = k;
+    kit.beams.forEach((q, i) => { q[13] = shafts[i] * (1 - k); });
+    kit.jets.forEach((q, i) => { for (let a = 0; a < 3; a++) q[8 + a] = steam[i][a] * (1 - 0.89 * k); });
+    for (const [l, full] of high) l.intensity = full * (1 - 0.96 * k);
+  };
+}
+
+/** When all else stands: the words on the models go to the place's sheet of letters. */
 export function after(B) {
-  if (!B.depot) return;
-  B.K.in(B.rooms[ROOM].light, 'in');
-  for (const s of B.depot.signs) if (s.color) B.K.word(s.text, {pos: s.pos, facing: s.facing, h: s.h, w: s.w, color: s.color, glow: s.glow ?? 0, yaw: s.yaw ?? 0, px: s.h > 1 ? 128 : 96});
+  for (const {kit, r} of B.depot ?? []) {
+    B.K.in(r.light, 'in');
+    for (const s of kit.signs) if (s.color) B.K.word(s.text, {pos: s.pos, facing: s.facing, h: s.h, w: s.w, color: s.color, glow: s.glow ?? 0, yaw: s.yaw ?? 0, px: s.h > 1 ? 128 : 96});
+  }
 }

@@ -24,6 +24,8 @@ import kit as kitlib  # noqa: E402
 for name, colour in {'cblue': (.035, .115, .30), 'cgreen': (.035, .125, .075), 'cred': (.30, .035, .03), 'cyellow': (.50, .36, .035), 'cwhite': (.56, .56, .54), 'cnavy': (.03, .045, .085), 'line': (.44, .44, .42), 'way': (.05, .20, .12), 'bay': (.175, .178, .18), 'slab': (.128, .130, .134), 'upper': (.115, .127, .142)}.items():
     kitlib.MATS[name] = (colour, .72 if name in ('slab', 'bay', 'line', 'way') else .5, 0, 0)
     kitlib.NAMES.append(name)
+kitlib.MATS['flood'] = ((1, .68, .38), .5, 0, 10)
+kitlib.NAMES.append('flood')
 from dress import Dress, grid  # noqa: E402
 
 PLAN = json.load(open(os.path.join(HERE, 'depot.json'), encoding='utf8'))
@@ -113,7 +115,7 @@ def stack(k, s, both=False):
             y = j * H
             x1, z1 = (cx + W, cz + L) if across else (cx + L, cz + W)
             a, b = (.05, .13) if across else (.13, .05)
-            k.box((cx + a, y + .03, cz + b), (x1 - a, y + H - .03, z1 - b), 'dark', .0)
+            k.box((cx + a, y + .03, cz + b), (x1 - a, y + H - .03, z1 - b), 'dark', .0, dens=.6)
             end(k, face, cx, y, cz, 'pale' if r.random() < .88 else 'wall')
             if both:
                 end(k, out, cx, y, cz, 'pale' if r.random() < .8 else 'wall')
@@ -358,7 +360,10 @@ def walls(k):
             south(x + s * 1.42 - .05, x + s * 1.42 + .02, 3.9, 6.6, -.01, .3, 'hazard', 0)
             south(x + s * 1.75 - .03, x + s * 1.75 + .03, 4.4, 7.6, -.03, .0, 'cold', 0)
         south(x - 2.1, x + 2.1, 7.6, 8.6, -.5, .5, 'cnavy', .08)
-        south(x - 1.3, x + 1.3, 7.5, 7.6, -.42, -.12, 'warm', 0)
+        south(x - 1.3, x + 1.3, 7.5, 7.6, -.42, -.12, 'cold', 0)
+        south(x - .06, x + .06, 7.7, 7.8, -1.1, -.5, 'dark', .02)
+        south(x - .3, x + .3, 7.53, 7.76, -1.28, -.92, 'dark', .04)
+        south(x - .24, x + .24, 7.51, 7.535, -1.22, -.98, 'flood', 0)
         k.spot((x, 7.4, Z1 - 1.1), (x, 0, Z1 - 5.8), 0xffc890, 130, angle=72, soft=.8, reach=13, air=.5)  # its edge stays off the wall: on the dark panels it looked like rust
     # The dispatcher's window: a heavy frame, a lamp line over it, a name.
     a, b, v0, v1 = w
@@ -463,7 +468,7 @@ def crane(k):
         for b in (-.9, .9):
             k.tube((x + a * .5, 13.6, z + b), (x + a, 12.6, z + b), .025, 'steel', n=6, caps=False)
     y = 12.35 - H
-    k.box((x - L / 2 + .13, y + .03, z - W / 2 + .14), (x + L / 2 - .13, y + H - .02, z + W / 2 - .14), 'dark', 0)
+    k.box((x - L / 2 + .13, y + .03, z - W / 2 + .14), (x + L / 2 - .13, y + H - .02, z + W / 2 - .14), 'dark', 0, dens=.6)
     end(k, '+x', x - L / 2, y, z - W / 2)
     end(k, '-x', x - L / 2, y, z - W / 2)
     side(k, '+z', x - L / 2, y, z - W / 2, x + L / 2, z + W / 2, FIRMS[3], k.r)
@@ -507,14 +512,39 @@ def masts(k):
         warm = 0xffa646 if n == 2 else 0xffd9a8
         k.box((x - .35, 0, z - .35), (x + .35, .55, z + .35), 'dark', .06)
         k.box((x - .36, .12, z - .36), (x + .36, .34, z + .36), 'hazard', 0)
-        k.tube((x, .5, z), (x, 7.6, z), .085, 'dark', n=12, r2=.06)
-        for i in range(6):
-            a = math.pi * (i + .5) / 6 - math.pi / 2 + n
-            c, s = math.cos(a), math.sin(a)
-            k.tube((x, 7.35, z), (x + c * .55, 7.62, z + s * .55), .025, 'dark', n=6)
-            k.obox((x + c * .95, 7.66, z + s * .95), (.95, .07, .26), 'dark', ry=-a, rz=0)
-            k.obox((x + c * .97, 7.615, z + s * .97), (.8, .02, .19), 'amber' if n == 2 else 'warm', ry=-a, cut=0)
-        k.spot((x, 7.3, z), (x, 0, z), warm, 210, angle=128, soft=.9, reach=15, air=.35)
+        k.tube((x, .5, z), (x, 7.7, z), .085, 'dark', n=12, r2=.06)
+        # A crossbar with four flood lamps in a row, each in its own case, all looking the same way.
+        k.box((x - 1.12, 7.62, z - .05), (x + 1.12, 7.72, z + .05), 'dark', .02)
+        for q in (-1, 1):
+            k.tube((x, 7.1, z), (x + q * .62, 7.62, z), .022, 'dark', n=6)
+        for i in range(4):
+            u = x - .9 + i * .6
+            k.box((u - .035, 7.44, z - .035), (u + .035, 7.63, z + .035), 'dark', 0)
+            k.obox((u, 7.36, z + .02), (.46, .13, .34), 'dark', rx=.42, cut=.025)
+            k.obox((u, 7.297, z + .048), (.38, .02, .26), 'amber' if n == 2 else 'flood', rx=.42, cut=0)
+        k.spot((x, 7.22, z + .05), (x, 0, z + 1.6), warm, 180, angle=122, soft=.9, reach=15, air=.35)
+
+
+def wheel(k, x, a, b, r=.55):
+    """A tyre with a tread, a dished rim and a hub with its bolts on both sides. a, b: its faces along z."""
+    m = (a + b) / 2
+    k.tube((x, r, a + .03), (x, r, b - .03), r - .025, 'rubber', n=24)
+    n = 16
+    for i in range(n):
+        for s in (-1, 1):
+            t = math.tau * (i + (.5 if s > 0 else 0)) / n
+            if math.cos(t) > .72:
+                continue  # under the guard
+            z = m + s * (b - a) * .24
+            k.obox((x + math.sin(t) * (r - .012), r + math.cos(t) * (r - .012), z), (.13, .045, (b - a) * .46), 'rubber', rz=-t, cut=0)
+    for f, s in ((a, -1), (b, 1)):
+        k.tube((x, r, f - s * .02), (x, r, f + s * .012), .37, 'dark', n=24)
+        k.tube((x, r, f + s * .010), (x, r, f + s * .016), .31, 'orange', n=24)
+        k.tube((x, r, f), (x, r, f + s * .05), .13, 'steel', n=16)
+        k.tube((x, r, f + s * .04), (x, r, f + s * .07), .07, 'dark', n=12)
+        for i in range(8):
+            t = math.tau * i / 8
+            k.tube((x + math.sin(t) * .215, r + math.cos(t) * .215, f), (x + math.sin(t) * .215, r + math.cos(t) * .215, f + s * .034), .024, 'steel', n=6)
 
 
 def carrier(k):
@@ -528,8 +558,7 @@ def carrier(k):
         k.box((x1 - .7, .62, a + .04), (x1 + .05, 1.2, b - .04), 'hazard', .03)
         for i in range(4):
             x = x0 + .75 + (x1 - x0 - 1.5) * i / 3
-            k.tube((x, .55, a), (x, .55, b), .55, 'rubber', n=20)
-            k.tube((x, .55, a - .02), (x, .55, b + .02), .27, 'steel', n=14)
+            wheel(k, x, a, b)
             k.box((x - .3, .75, a + .02), (x + .3, 1.42, b - .02), 'dark', .04)
         for x in (x0 + .5, x1 - 1.1):
             k.box((x, 1.3, a + .1), (x + .6, top, b - .1), 'dark', .05)
@@ -557,7 +586,7 @@ def carrier(k):
     for a in (-2.2, 2.2):
         for b in (-.6, .6):
             k.tube((cx + a, y + H + .3, cz + b), (cx + a, top - .3, cz + b), .03, 'steel', n=6, caps=False)
-    k.box((cx - L / 2 + .13, y + .03, cz - W / 2 + .14), (cx + L / 2 - .13, y + H - .02, cz + W / 2 - .14), 'dark', 0)
+    k.box((cx - L / 2 + .13, y + .03, cz - W / 2 + .14), (cx + L / 2 - .13, y + H - .02, cz + W / 2 - .14), 'dark', 0, dens=.6)
     end(k, '+x', cx - L / 2, y, cz - W / 2)
     end(k, '-x', cx - L / 2, y, cz - W / 2)
     side(k, '+z', cx - L / 2, y, cz - W / 2, cx + L / 2, cz + W / 2, FIRMS[4], k.r)

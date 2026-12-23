@@ -114,6 +114,11 @@ impl World {
         }
         self.debug_needs(&sc)?;
         self.law_before_warp();
+        if self.region.on {
+            for kind in ["carbine", "multitool"] {
+                self.person_has(kind);
+            }
+        }
         let out = match sc.as_str() {
             "freight" => self.setup_freight(0),
             "freight_loaded" => self.setup_freight(1),

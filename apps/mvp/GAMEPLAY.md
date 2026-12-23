@@ -686,7 +686,7 @@ carbine, 1 launcher, 2 shotgun, 3 submachine gun, 4 rifle; the shares of a side 
 | X | put down where the outline shows (the wheel turns it); hold X: throw |
 | Q | the last thing put away, back into the hand |
 | I | the pack, opened in front of you |
-| 1, 2 | multitool; the long weapon on the sling (the carbine at the start); 3–6 the belt |
+| 1, 2 | the multitool from wherever it is on the person, again puts it back; the long weapon used last, again the other mount, again free hands; 3–6 the belt |
 | Left, right button, R | a weapon: fire (hold: a burst, or the rifle's charge), aim, a new cell. A canister or a grenade: hold and let go is the throw, the right button lets the lever go in the hand, G puts it away |
 | C | crouch; Z lie prone is not used |
 | H (hold) | hands up: surrender |
