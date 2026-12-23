@@ -12,6 +12,8 @@ const UP = 0.006;
 export function hostel(B, P) {
   const D = P.decor.find((d) => d.kind === 'building'), R = Object.fromEntries(P.rooms.map((r) => [r.id, r])), S = Object.fromEntries(P.spots.map((s) => [s.id, s]));
   const opens = D.opens;
+  // What sounds here: the clock over the aisle, the shaft behind the window and under the bridge (place-sounds.mjs).
+  B.sounds = [{kind: 'tick', p: [0.19, 2.42, -2]}, {kind: 'shaft', p: [-2, -9, -14]}, {kind: 'shaft', p: [1.9, -8, 11]}];
   B.steps = {bunks: 'wood', common: 'stone'}; B.rugs = [[-4.6, -1.08, -0.2, 0.28, 'carpet'], [1.25, 3.35, 2.55, 4.15, 'carpet'], [0.95, 4.98, 2.85, 10.2, 'grate'], [-13, 10.2, 13, 17, 'stone']];
   // What the shaft's lit walls send in and up.
   B.sky = [0.085, 0.095, 0.115]; B.low = [0.05, 0.052, 0.06];
@@ -69,14 +71,14 @@ function sleeping(B, P, S) {
   const beds = [1, 2, 3, 4, 5, 6].map((i) => S[`hostel_bed_${i}`]);
   const wool = ['blanket', ['blanket', {color: [.055, .13, .14]}], ['blanket', {color: [.30, .24, .10]}], ['blanket', {color: [.13, .15, .19]}], 'blanket', ['blanket', {color: [.20, .075, .06]}]];
   beds.forEach((s, i) => {
-    bed(B, s, {blanket: wool[i], frameMat: WOOD, seed: i + 3, mess: i ? 0.35 : 1});
+    bed(B, s, {blanket: wool[i], frameMat: WOOD, seed: i + 3, mess: i ? 0.35 : 1, fine: !i});
     // Everything of a berth in the frame of its wall: +z into the room, the head at z = 0. The first one has the window at its side: no wing there, a short one to the room.
     const [wx, wz, yaw] = Math.abs(s.yaw) > 90.5 ? [s.pos[0], 4.6, 0] : s.yaw > 0 ? [-7, s.pos[2], -90] : [-0.08, s.pos[2], 90], deep = i ? 1.16 : 0.6;
     if (!i) { B.box(WOOD, [-0.08, 0, -5.19], [0.2, 2.18, -4.13], {cut: 0.012, grid: 0.28}); }
     facing(B, [wx, 0, wz], yaw, () => {
       // Two wings, a cupboard over the pillow, a lit board between them.
       for (const k of i ? [-1, 1] : [1]) B.box(WOOD, [k * 0.5, 0, 0], [k * 0.55, 2.18, deep], {cut: 0.012, grid: 0.28});
-      B.box(DEEP, [-0.5, 0.5, 0], [0.5, 1.72, 0.03], {cut: 0, grid: 0.2, skip: 'z'});
+      B.box(DEEP, [-0.5, 0.5, 0], [0.5, 1.72, 0.036], {cut: 0, grid: 0.2, skip: 'z'});
       B.box(WOOD, [-0.5, 1.72, 0], [0.5, 2.18, i ? 0.42 : 0.3], {cut: 0.008, grid: 0.28});
       const f = i ? 0.42 : 0.3;
       for (const k of [-1, 1]) { B.box(WOOD, [k * 0.008, 1.735, f], [k * 0.485, 2.165, f + 0.016], {cut: 0.006}); B.box('brass', [k * 0.05, 1.76, f + 0.016], [k * 0.065, 1.86, f + 0.032], {cut: 0.003}); }
@@ -189,7 +191,7 @@ function common(B, P, S, R) {
   B.box('dark', [2.0, 0, -5.12], [6.25, 0.1, -4.62], {cut: 0});
   for (let i = 0; i < 5; i++) { const x0 = 2.0 + i * 0.85; B.box(['teal', {tint: 1.2}], [x0 + 0.01, 0.1, -5.18], [x0 + 0.84, 0.86, -4.57], {cut: 0.012, grid: 0.3}); B.box('brass', [x0 + 0.28, 0.76, -4.57], [x0 + 0.56, 0.775, -4.545], {cut: 0.004}); }
   B.box(['stone', {tint: 0.8}], [1.96, 0.86, -5.2], [6.29, 0.905, -4.53], {cut: 0.01, grid: 0.22});
-  B.box('dark', [2.3, 0.9055, -5.02], [2.95, 0.907, -4.68], {cut: 0}); B.box('steel', [2.33, 0.86, -4.99], [2.92, 0.9072, -4.71], {cut: 0});
+  B.box('dark', [2.3, 0.9055, -5.02], [2.95, 0.909, -4.68], {cut: 0}); B.box('steel', [2.33, 0.87, -4.99], [2.92, 0.915, -4.71], {cut: 0.002});
   B.pipe('steel', [[2.62, 0.9, -5.07], [2.62, 1.17, -5.07], [2.62, 1.17, -4.9], [2.62, 1.1, -4.88]], 0.012, {n: 9, bend: 0.05});
   B.box('black', [4.9, 0.905, -5.05], [5.5, 0.914, -4.65], {cut: 0.004}); for (const x of [5.05, 5.35]) { B.at([x, 0.9145, -4.85], 0, () => B.lathe(x < 5.1 ? ['heat', {glow: 0.7}] : 'graphite', [0, 0, 0], [[0.085, 0], [0.09, 0.001], [0.001, 0.0012]], {n: 20, two: true})); }
   kettle(B, [5.06, 0.917, -4.86]); B.steam([5.18, 1.05, -4.93], {h: 0.5, r: 0.17, n: 10, k: 0.13});
@@ -297,7 +299,7 @@ function bridge(B, d) {
     const k = i ? 1 : -1, o = x + k * 0.075, q = (u) => x + k * u;
     B.box(['orange', {tint: 0.9}], [Math.min(q(0), q(0.14)), -0.34, a - 0.3], [Math.max(q(0), q(0.14)), 0.09, b + 0.04], {cut: 0.015, grid: 0.4});
     for (const z of [5.08, 6.7, 8.32]) B.box('dark', [o - 0.045, -0.34, z - 0.045], [o + 0.045, 2.78, z + 0.045], {cut: 0.012, grid: 0.5});
-    B.tube(['wood', {tint: 1.1}], [q(0.05), 1.06, a], [q(0.05), 1.06, b - 0.45], 0.032, {n: 10, grid: 0.4}); B.tube('dark', [q(0.07), 0.56, a], [q(0.07), 0.56, b - 0.45], 0.014, {n: 7});
+    B.tube(['wood', {tint: 1.0, pattern: 'paint', rough: 0.4}], [q(0.05), 1.06, a], [q(0.05), 1.06, b - 0.45], 0.032, {n: 14, grid: 0.4}); B.tube('dark', [q(0.07), 0.56, a], [q(0.07), 0.56, b - 0.45], 0.014, {n: 7});
     for (let z = a + 0.24; z < b - 0.5; z += 0.232) B.tube('steel', [q(0.1), 0.08, z], [q(0.1), 2.74, z], 0.0055, {n: 5, caps: false, grid: 0.7});
     for (const y of [1.6, 2.15]) B.tube('steel', [q(0.09), y, a], [q(0.09), y, b - 0.45], 0.0055, {n: 5, caps: false, grid: 0.7});
     // The mouth: two orange posts that close the ends of the gallery's cut net.
