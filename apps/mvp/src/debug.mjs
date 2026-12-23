@@ -497,7 +497,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
      * {lie: [place, bed]} | {aboard: [x, y, z], look, pad: [place, pad]} (in
      * the ship). The parts give them as `jumps`.
      */
-    const goTo = (at, r) => {
+    const goTo = (at, r, id) => {
       if (!at) return {};
       if (at.car) return region.vehicles.jumpInto(at.car, at.seat ?? 0);
       if (at.xz) {
@@ -515,7 +515,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
       if (at.lie) { const s = region.spot(at.lie[0], at.lie[1]); const q = standAt(at.lie[0], ...(s?.spot.exit ? [s.spot.exit[0], s.spot.exit[2]] : [s.spot.pos[0], s.spot.pos[2]]), s.spot.pos, {hint: (s.spot.exit ?? s.spot.pos)[1]}); region.rest.wakeIn?.(at.lie[0], at.lie[1]); return q; }
       if (at.terminal) return atTerminal(at.place, at.terminal);
       if (at.aboard) { // in the ship on a pad: the feet and the look in its own metres
-        shipTo(at.pad[0], at.pad[1], 'aboard'); shipOpen();
+        shipTo(at.pad[0], at.pad[1], id); shipOpen();
         g.seated = false; g.anim = null; g.frame = g.shipFrame;
         const b = g.body, yp = yawPitchOf(sub(at.look, [at.aboard[0], at.aboard[1] + BODY.eye, at.aboard[2]]));
         b.pos = at.aboard.slice(); b.vel = [0, 0, 0]; b.grounded = true; b.air = 0; b.yaw = yp.yaw; b.pitch = yp.pitch;
@@ -536,13 +536,15 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
     for (const e of region.jumpList()) {
       add_(e.group ?? 'district', e.id, e.label, () => {
         region.hands?.empty?.(); // what was held goes to the belt or the pack
-        const r = e.scenario ? act({kind: 'debug_setup', scenario: e.scenario, stage: e.stage ?? 'start', name: e.id}) : (act({kind: 'debug_warp', name: e.id}), null);
+        // One start is one warp: that of a start in the ship is the ship's own, to its pad.
+        const r = e.scenario ? act({kind: 'debug_setup', scenario: e.scenario, stage: e.stage ?? 'start', name: e.id}) : null;
+        if (!e.scenario && !e.at?.aboard) act({kind: 'debug_warp', name: e.id});
         sync();
         region.refresh();
         work.step(0);
         g.toast = null;
         const at = typeof e.at === 'function' ? e.at(r) : e.at ?? r?.at;
-        const out = {...goTo(at, r), result: r};
+        const out = {...goTo(at, r, e.id), result: r};
         e.after?.(r);
         return out;
       }, {scenario: e.scenario, stage: e.stage, region: true});
