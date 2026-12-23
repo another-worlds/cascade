@@ -789,6 +789,7 @@ impl World {
             let car = c.id.clone();
             for (cell, busy) in self.fleet_cells(i).iter().enumerate() {
                 if busy.is_none()
+                    && !self.car_bed_busy(i, cell)
                     && self
                         .fleet_cell(i, cell)
                         .is_some_and(|q| dist(q, pos) <= CAR_SNAP_M)

@@ -13,7 +13,7 @@ import {navLights, placeUniforms, FONT} from '../places.mjs';
 import {glowTexture} from '../outpost.mjs';
 import {makePeople} from '../people.mjs';
 import {LOOKS, dressed} from './looks/index.mjs';
-import {hashOf} from './looks/build.mjs';
+import {hashOf, PATTERN} from './looks/build.mjs';
 import {SCREEN} from './looks/common.mjs';
 import {slimGeometry, slimTexture} from './slim.mjs';
 import {lookMaterial, groundMaterial, DOORS} from './looks/material.mjs';
@@ -343,6 +343,9 @@ function doorsOf(B, P, u, root, colliders) {
 
 // ---------- the place ----------
 
+/** Is there rock in it: a wall that somebody may cut a face in? */
+const rocky = (g) => { const C = g.attributes.aCol.array; for (let i = 3; i < C.length; i += 4) if (C[i] === PATTERN.rock) return true; return false; };
+
 export function buildLook2(id, P) {
   const B = dressed(id, P), group = new THREE.Group(), detail = new THREE.Group();
   group.name = `place:${id}`; detail.name = 'detail';
@@ -356,7 +359,7 @@ export function buildLook2(id, P) {
     m.name = `look:${id}:${p.name}`;
     m.userData.noCast = !p.cast; m.userData.keep = true;
     if (p.spin) { m.geometry.translate(...p.spin.c.map((v) => -v)); m.position.set(...p.spin.c); spins.push({m, ...p.spin}); } else m.matrixAutoUpdate = false;
-    slimGeometry(m.geometry);
+    if (!rocky(m.geometry)) slimGeometry(m.geometry);
     (p.far ? group : detail).add(m);
     // Doors and labels move or lie outside the box of their corners at rest only by a little.
     if (p.near) meshes.push({m, near: p.near, box: m.geometry.boundingBox});

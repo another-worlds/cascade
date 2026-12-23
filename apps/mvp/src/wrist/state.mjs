@@ -185,7 +185,7 @@ export function createModel({core, game, work, region, places}) {
     if (t.place && !out.xz) out.dest = DEST_OF[t.place] ?? null;
     if (!out.xz && !out.pos && !out.dest) return null;
     out.id ??= t.id ?? `${t.place ?? ''}:${Math.round(out.xz?.[0] ?? 0)}:${Math.round(out.xz?.[1] ?? 0)}`;
-    if (!out.name) out.name = t.place ? m.placeShort(t.place) : 'Точка';
+    if (!out.name) out.name = n ? n.short ?? n.name : t.place ? m.placeShort(t.place) : 'Точка';
     return out;
   };
   /** The system point of a target. */

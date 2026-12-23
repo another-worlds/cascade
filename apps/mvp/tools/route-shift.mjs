@@ -2,9 +2,10 @@
 // the eyes and E it works a whole shift, makes one mistake on purpose and
 // catches the parcel from the wrong belt; is paid by the clerk; gives the
 // parcel without a label back; takes the paid shift on the board after the
-// story and gives it back. The whole story from its start: story-shift.mjs.
+// story and gives it back; climbs the rollers and rides them to the scanner,
+// which stops the line for a person. The whole story from its start: story-shift.mjs.
 //
-// Usage: node tools/route-shift.mjs BUILD_DIR OUT_DIR [--shots=0] [--only=shift|prize|again]
+// Usage: node tools/route-shift.mjs BUILD_DIR OUT_DIR [--shots=0] [--only=shift|prize|again|ride]
 import {runBot} from './region-bot.mjs';
 import {installStory} from './story-kit.mjs';
 import {installShift, workShift, NET, WAYS} from './shift-kit.mjs';
@@ -69,5 +70,21 @@ await runBot('route-shift', async (bot) => {
       return {row, take, taken, drop, free: stage()};
     });
     check('after the story the shift is paid work of the board: taken and given back', again.taken === 'taken' && again.free === 'free', again);
+  }
+  if (!opt.only || opt.only === 'ride') {
+    const ride = await ev(() => {
+      const B = __bot, {M, g} = B, f = g.frames.hub, pos = () => g.body.pos.map((v) => +v.toFixed(2)), row = () => B.l().parcels.reduce((a, p) => a + p.s, 0);
+      B.jump('sorter-work');
+      B.hub([[2.2, -24], [4.5, -19.4]], {run: false});
+      B.look(f.toSys([8, 1.6, -19.4]));
+      M.input({KeyW: true, Space: true}); B.wait(0.3); M.input({Space: false}); B.wait(0.5); M.input({KeyW: false}); B.wait(0.8);
+      const up = pos(); B.wait(1.5); const on = pos();
+      B.until(() => B.l().halt, 14, 'the gate stops the line');
+      const at = pos(), s0 = row(), visor = M.visorLines(); B.wait(2); const s1 = row();
+      B.look(f.toSys([2, 1.4, g.body.pos[2]])); M.input({KeyW: true}); B.wait(1.3); M.input({KeyW: false}); B.wait(1);
+      return {up, on, at, visor, still: Math.abs(s1 - s0) < 0.01, off: pos(), halt: B.l().halt};
+    });
+    check('one rides the rollers, the scanner stops the line for a person, off them it goes on', ride.up[1] > 0.8 && ride.on[2] < ride.up[2] - 0.8 && ride.still && ride.off[1] < 0.3 && !ride.halt, ride);
+    await shot('ride');
   }
 });

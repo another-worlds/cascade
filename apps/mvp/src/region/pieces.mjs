@@ -515,28 +515,33 @@ export class Look {
 
   // ----- the yard
 
-  /** The light of the yard's lamps on its slabs: the slabs themselves are paint in the moon's shader, which knows no lamps. */
-  pool(rects, albedo = this.T.pool ?? 0.16) {
+  /**
+   * The light of the yard's lamps on its slabs and on what is painted on them:
+   * the slabs themselves are paint in the moon's shader, which knows no lamps.
+   * A little of it lies everywhere (`amb`: from the lit walls around), so that
+   * a yard in the shadow of its houses is dark ground and not a black hole.
+   */
+  pool(rects, albedo = this.T.pool ?? 0.32, amb = this.T.poolAmb ?? 0.16) {
     if (!this.yardLamps.length) return;
     const X = rects.flatMap((r) => [r[0], r[2]]), Z = rects.flatMap((r) => [r[1], r[3]]), step = 2.2, xs = cuts(Math.min(...X), Math.max(...X), step, X), zs = cuts(Math.min(...Z), Math.max(...Z), step, Z);
-    const o = [0, 0, 0, 1], pos = [], col = [], idx = [], id = new Map(), y = YARD_Y - 0.012;
+    const o = [0, 0, 0, 1], pos = [], col = [], idx = [], id = new Map(), y = YARD_Y + 0.012;
     const own = this.buildings.filter((b) => b.min[1] < 1);
     const at = (i, j) => {
       const k = i * 65536 + j; let n = id.get(k);
-      if (n === undefined) { n = pos.length / 3; id.set(k, n); pos.push(xs[i], y, zs[j]); this.yard(xs[i], y, zs[j], 0, 1, 0, o); col.push(o[0] * albedo, o[1] * albedo, o[2] * albedo); }
+      if (n === undefined) { n = pos.length / 3; id.set(k, n); pos.push(xs[i], y, zs[j]); this.yard(xs[i], y, zs[j], 0, 1, 0, o); col.push((o[0] + amb) * albedo, (o[1] + amb) * albedo, (o[2] + amb * 1.08) * albedo); }
       return n;
     };
     for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < zs.length; j++) {
       const x = (xs[i] + xs[i + 1]) / 2, z = (zs[j] + zs[j + 1]) / 2;
       if (!rects.some((r) => x > r[0] && x < r[2] && z > r[1] && z < r[3]) || own.some((b) => x > b.min[0] && x < b.max[0] && z > b.min[2] && z < b.max[2])) continue;
-      this.yard(x, y, z, 0, 1, 0, o); if (Math.max(o[0], o[1], o[2]) < 0.012) continue;
+      if (!amb) { this.yard(x, y, z, 0, 1, 0, o); if (Math.max(o[0], o[1], o[2]) < 0.012) continue; }
       const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1); idx.push(a, d, b, b, d, c);
     }
     if (!idx.length) return;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
     // Light on light: a bright place takes less of it (the canvas holds finished colours).
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({vertexColors: true, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}));
-    m.name = `${this.id}:pool`; m.renderOrder = -1; m.userData.noCast = true; this.group.add(m); (this.pools ??= []).push(m);
+    m.name = `${this.id}:pool`; m.renderOrder = 2; m.userData.noCast = true; this.group.add(m); (this.pools ??= []).push(m);
     this.updates.push(() => { m.visible = !(this.far > 700); });
   }
   /** A landing pad: a slab with its number, a ring, lamps along the edges. */
@@ -606,8 +611,8 @@ export class Look {
     for (const r of this.roomList) this.planLamps(r);
     for (const d of P.decor ?? []) LAMPS[d.kind]?.(this, d);
     for (const s of P.solids ?? []) if (!s.hidden) LAMPS[s.style]?.(this, s);
-    // Every outer door throws a little light on the ground before it.
-    for (const s of P.spots ?? []) if (s.kind === 'door' && !own) { const f = [-Math.sin(s.yaw * Math.PI / 180), -Math.cos(s.yaw * Math.PI / 180)], p = [s.pos[0] + f[0] * 1.2, s.max[1] + 0.35, s.pos[2] + f[1] * 1.2]; if (!this.roomAt([p[0], s.min[1] + 1, p[2]], 0.2)) this.lamp(p, 1.6, {r: 9}); }
+    // Every outer door throws a warm pool of light on the ground before it: one sees from afar where to go.
+    for (const s of P.spots ?? []) if (s.kind === 'door' && !own) { const f = [-Math.sin(s.yaw * Math.PI / 180), -Math.cos(s.yaw * Math.PI / 180)], p = [s.pos[0] + f[0] * 1.2, s.max[1] + 0.35, s.pos[2] + f[1] * 1.2]; if (!this.roomAt([p[0], s.min[1] + 1, p[2]], 0.2)) this.lamp(p, 3, {c: WARM, r: 12}); }
     for (const fn of LIT) fn(this);
     this.yard = K.yard = makeLight(this.yardLamps, {amb: [0, 0, 0]});
     if (own) own(this.id, P, this); else this.drawAll();
@@ -657,10 +662,15 @@ export const ROOM = {
 /** Outside solids that are seen from afar. */
 export const FAR_STYLES = new Set(['canopy', 'column', 'chimney', 'tank', 'cranelegs', 'container', 'ice', 'rock', 'slag', 'chute', 'garagewall', 'gantry', 'bin', 'sill', 'fort', 'gatepost', 'gatebeam']);
 /** What brings light to the yard, by a decor's kind or a solid's style. */
+const WARM = [1, 0.86, 0.66];
 export const LAMPS = {
+  portal(B, d) {
+    const lo = d.side > 0 ? -0.35 : -1, hi = d.side < 0 ? 0.35 : 1;
+    for (const k of [0.22, 0.78]) B.lamp([d.pos[0] + d.w * (lo + (hi - lo) * k), d.h - 1.65, d.pos[2]], 0.22 * (d.h - 1.65) ** 2, {c: WARM, r: 16, d: [0, -1, 0]});
+  },
   mast(B, d) {
     const a = (d.yaw ?? 180) * Math.PI / 180, f = [-Math.sin(a), -Math.cos(a)], h = d.h;
-    B.lamp([d.pos[0] + f[0] * 0.8, h - 0.2, d.pos[2] + f[1] * 0.8], 0.36 * h * h, {r: h * 2.6, d: [0, -1, 0], point: true});
+    B.lamp([d.pos[0] + f[0] * 0.8, h - 0.2, d.pos[2] + f[1] * 0.8], 0.44 * h * h, {r: h * 2.6, d: [0, -1, 0], point: true});
   },
   canopy(B, s) {
     const w = s.max[0] - s.min[0], d = s.max[2] - s.min[2], y = s.min[1] - 0.15, st = Math.max(5, (s.min[1]) * 1.05), nx = Math.max(1, Math.round(w / st)), nz = Math.max(1, Math.round(d / st));

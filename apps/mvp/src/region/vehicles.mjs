@@ -25,6 +25,7 @@ import {VOICES} from '../audio/voices.mjs';
 import {SHOTS} from '../audio/shots.mjs';
 import {addCarSounds} from './cars/sounds.mjs';
 import {createDriver} from './cars/driver.mjs';
+import {createSeatHands} from './cars/arms.mjs';
 import {containers} from './net/crates.mjs';
 
 addCarSounds(VOICES, SHOTS);
@@ -200,7 +201,8 @@ export function createVehicles(R) {
     return true;
   }
 
-  function leave() {
+  /** Get out; `look` = a system point the eyes end on (else along the machine). */
+  function leave(look = null) {
     if (!me || g.anim) return false;
     const c = cars[me.i], seat = me.seat;
     const r = R.act('vehicle_leave', {});
@@ -216,7 +218,8 @@ export function createVehicles(R) {
     const end = () => frame.toLocal(mad(feet, up, BODY.eye));
     const path = through(c, seat, from, end(), true);
     // Out of the door one looks along the machine, half away from it.
-    const e = c.def.seats[seat].exit, toQ = qYawPitch(Math.abs(e[0]) > 0.5 ? -Math.sign(e[0]) * 0.75 : Math.PI, -0.08);
+    const e = c.def.seats[seat].exit, v = look && frame.dirToLocal(norm(sub(look, frame.toSys(end()))));
+    const toQ = v ? qYawPitch(Math.atan2(-v[0], -v[2]), clamp(Math.asin(v[1]), -0.5, 0.3)) : qYawPitch(Math.abs(e[0]) > 0.5 ? -Math.sign(e[0]) * 0.75 : Math.PI, -0.08);
     let t = 0, shut = false;
     const dur = c.kind === 'truck' ? 1.25 : 0.95;
     const a = {
@@ -420,6 +423,9 @@ export function createVehicles(R) {
     return 0;
   }
 
+  // His own hands on the yoke or on the gun (cars/arms.mjs).
+  const seatHands = createSeatHands(() => R.hands?.rig, () => R.devices?.wrist?.open);
+
   // The goods that a truck of the network carries are no things of the player's: all of them in a few draws (net/crates.mjs).
   const crates = containers(data.goods, 72, 'truck-loads');
   view.scene.add(crates.group);
@@ -480,6 +486,8 @@ export function createVehicles(R) {
       c.m.engine((has(c, FLAG.engine) || s) && !wreck);
     }
     if (me && !g.anim) dash(cars[me.i], dt);
+    const sat = me && !g.anim ? cars[me.i] : null;
+    seatHands.hold(sat?.m.grips?.[sat.def.seats[me.seat].id] ?? null, dt);
     drawLoads(eye);
     R.dust.draw(eye);
   }
@@ -530,6 +538,7 @@ export function createVehicles(R) {
     if (code !== 'KeyE') return false;
     const h = doorAt();
     if (!h) return false;
+    if (R.hands?.full) { R.toast('Руки заняты', 'X — поставить, или в кузов'); return true; }
     enter(h.c, h.seat);
     return true;
   }

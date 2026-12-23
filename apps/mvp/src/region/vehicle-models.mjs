@@ -159,7 +159,8 @@ let count = 0;
  * One vehicle. kind: rover | truck | apc | buggy; livery: see LIVERIES (a truck
  * in 'water' is the tanker). The API is fixed with the integrator; beyond it:
  * `seats` (the eyes and the best look down, radians), `fill(k)` (the tanker's
- * level), `setPlate(i)`, `engine(on)` (the cabin's light and the marker lamps).
+ * level), `setPlate(i)`, `engine(on)` (the cabin's light and the marker lamps),
+ * `grips` ({driver, gunner}: [left, right] handles for his hands, cars/arms.mjs).
  */
 export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
   const K = kind === 'truck' && livery === 'water' ? 'tanker' : kind;
@@ -250,9 +251,22 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
   for (const [name, t] of Object.entries(D.turns ?? {})) turns[name] = {o: node(t.node), axis: new THREE.Vector3(...t.axis).normalize(), k: t.deg * D2R, v: 0};
   const turn = (name, v) => { const t = turns[name]; if (!t || t.v === v) return; t.v = v; t.o.quaternion.setFromAxisAngle(t.axis, v * t.k); };
 
+  // ---- handles for the hands: the middle of the fist, x along the handle, z back to the wrist
+  const grips = {};
+  for (const [seat, pair] of Object.entries(D.grips ?? {})) grips[seat] = pair.map((g, i) => {
+    const o = new THREE.Object3D(), at = R.list[R.byName.get(g.node)].pos;
+    o.position.set(g.p[0] - at[0], g.p[1] - at[1], g.p[2] - at[2]);
+    A.set(...g.a).normalize(); Zv.set(...g.b); Zv.addScaledVector(A, -A.dot(Zv)).normalize();
+    V.copy(A).multiplyScalar(i ? -1 : 1); Yv.crossVectors(Zv, V);
+    o.quaternion.setFromRotationMatrix(M4.makeBasis(V, Yv, Zv));
+    node(g.node).add(o);
+    return {o, r: g.r};
+  });
+  const steerYoke = () => turn('yoke', Math.round(-wheels[0].pivot.rotation.y / steerMax * 200) / 200);
+
   // ---- doors
-  let wreck = false, hurt = 0, opened = false;
-  const doorK = {}, crew = (id) => /^door|^ramp/.test(id);
+  let wreck = false, hurt = 0, opened = false, loading = false;
+  const doorK = {}, crew = /^door|^ramp/, load = /^side|^gate|^ramp/;
   const doors = Object.entries(D.doors ?? {}).map(([id, d]) => {
     const o = node(d.node), axis = d.axis ? new THREE.Vector3(...d.axis).normalize() : null, home = o.position.clone();
     const put = (k) => {
@@ -265,10 +279,10 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     const hold = () => put(Math.max(doorK[id], id === 'hood' ? ajar : wreck && id === 'door_l' ? 0.55 : 0));
     return {id, hold, set(k) {
       doorK[id] = clamp(k); hold();
-      // An open door switches the light in the cabin on.
-      let any = false;
-      for (const i in doorK) if (doorK[i] > 0.03 && crew(i)) any = true;
-      if (any !== opened) { opened = any; lampsNow(); }
+      // An open door switches the light in the cabin on, a side board, the gate or the ramp the lamps over the load.
+      let any = false, bed = false;
+      for (const i in doorK) if (doorK[i] > 0.03) { any ||= crew.test(i); bed ||= load.test(i); }
+      if (any !== opened || bed !== loading) { opened = any; loading = bed; lampsNow(); }
     }};
   });
   let ajar = 0;
@@ -286,12 +300,12 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     set('tailR', t, t * 0.055, t * 0.03); if (dead.tailL) set('tailL', 0, 0, 0); else set('tailL', t, t * 0.055, t * 0.03);
     const m = w * (on.tail || on.engine ? 1.5 : 0);
     set('marker', m, m * 0.42, m * 0.06);
-    const k = w * (on.work ? 5 : 0);
+    const power = (partOk.battery ?? 100) > 0, work = on.work || (loading && power), k = w * (work ? 5 : 0);
     set('work', k, k, k * 0.96);
-    const lit = opened && (partOk.battery ?? 100) > 0, c = w * (on.engine ? 1 : awake || lit ? 0.6 : 0);
+    const lit = opened && power, c = w * (on.engine ? 1 : awake || lit ? 0.6 : 0);
     set('cabin', c * 1.5, c * 1.38, c * 1.15); own.uCabin.value = wreck ? 0 : on.engine || awake || lit ? 0.05 : 0.012; own.uRoom.value.set(1.5, 1.34, 1.1).multiplyScalar(c * 1.4);
     spot.intensity = h * (dead.headL || dead.headR ? 700 : 1400); steady = 1;
-    workL.intensity = w * (on.work ? 26 : 0);
+    workL.intensity = w * (work ? 26 : 0);
     if (!on.beacon || wreck) set('beacon', 0, 0, 0);
   }
   const lampSwitch = (k) => (v) => { v = !!v; if (on[k] === v) return; on[k] = v; lampsNow(); };
@@ -353,6 +367,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     },
     draw(s) {
       if (!awake || wreck) return;
+      steerYoke(); // now, so that the hands go with it
       turn('throttle', clamp(Math.abs(s.throttle ?? 0))); turn('brake', clamp(s.brake ?? 0));
       turn('gear', s.reverse ? -1 : s.handbrake || !s.engine ? 0 : 1); turn('hand', s.handbrake ? 1 : 0);
       if (!!s.engine !== on.engine) { on.engine = !!s.engine; lampsNow(); }
@@ -436,7 +451,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
       l.o.position.copy(A); l.o.quaternion.setFromRotationMatrix(M4.makeBasis(V, Yv, Zv));
       l.o.scale.x = l.mode === 'stretch' ? len / l.L : 1;
     }
-    if (turns.yoke) turn('yoke', Math.round(-wheels[0].pivot.rotation.y / steerMax * 200) / 200);
+    steerYoke();
     if (level === 0) lay();
   }
   function blink() {
@@ -471,7 +486,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     colliders: (D.colliders ?? []).map((c) => ({min: c.min.slice(), max: c.max.slice(), kind: c.kind})),
     parts, damage, anchors: structuredClone(D.anchors ?? {}), crateSlots: (D.crateSlots ?? []).map((p) => p.slice()), lod,
     // beyond the agreed API
-    kind, livery, seats,
+    kind, livery, seats, grips,
     engine: lampSwitch('engine'),
     fill(k) { k = clamp(k); const v = 0.25 + 1.4 * k; set('level', 0.08 * v, 0.7 * v, 1.1 * v); const o = node('level'); if (o) o.scale.y = Math.max(0.02, k); },
     setPlate(i) { plate.set(...plateShift(((i % PLATES.length) + PLATES.length) % PLATES.length)); },

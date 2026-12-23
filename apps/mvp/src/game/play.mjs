@@ -501,7 +501,8 @@ export function createGame({core, places, view, devices, settings, params}) {
     if (nl && !g.awaitClick) { if (!a) a = nl; else if (!b) b = nl; }
     devices.visor.set(a, b);
     const inSeat = g.seated || g.anim?.kind === 'sit';
-    devices.visor.seated(inSeat);
+    // At a vehicle's wheel too: its dash is where the lines stand on foot.
+    devices.visor.seated(inSeat || (!!extras.region?.vehicles.riding && !g.anim));
     // Never over a screen: looking down at the MFDs fades the lines out.
     devices.visor.dot(!devices.wrist.open);
     devices.visor.fade(devices.wrist.open ? 0 : inSeat ? clamp((g.head.pitch + 0.32) / 0.12, 0, 1) : 1); // the band's own footer shows them

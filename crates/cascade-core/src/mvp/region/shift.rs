@@ -358,6 +358,9 @@ pub struct Line {
     rides: Vec<(String, V3)>,
     /// What rode off the end of a belt, and when it comes to the table.
     away: Vec<(String, f64)>,
+    /// A person stands in the scanner's gate: the line stands too.
+    halt: bool,
+    halt_t: f64,
 }
 
 impl Line {
@@ -1421,6 +1424,10 @@ impl World {
             self.region.shift.line.rides.clear();
             return;
         }
+        if self.line_halt(&d) {
+            self.region.shift.line.rides.clear();
+            return;
+        }
         let v = self.line_speed();
         self.line_spawn(dt, work, &d);
         self.line_loose(dt, &d);
@@ -1446,6 +1453,37 @@ impl World {
                 "shift",
             );
         }
+    }
+
+    /// Whoever rides the rollers into the scanner's gate stops the line, as
+    /// the light curtain of a real conveyor does, until they step off.
+    fn line_halt(&mut self, d: &LineDef) -> bool {
+        let at = match (self.region.person.eyes, self.places.get(&d.place)) {
+            (Some(e), Some(p)) if self.region.person.mode == 0 => p.frame.to_local(e),
+            _ => [0.0, -9.0, 0.0],
+        };
+        let z = d.belts["in"].from[2] - d.scan;
+        // The eyes of somebody who stands on the belt, not beside it.
+        let halt = (1.75..4.0).contains(&at[1])
+            && (at[0] - d.turn[0]).abs() < 0.75
+            && (at[2] - z).abs() < 0.55;
+        let t = self.t;
+        let l = &mut self.region.shift.line;
+        let began = halt && !l.halt;
+        l.halt = halt;
+        if began {
+            let say = t - l.halt_t > 40.0 || l.halt_t <= 0.0;
+            l.halt_t = t;
+            self.fact("shift_halt", json!({"place": d.place}));
+            if say {
+                self.message(
+                    "Гай Мерц, старший",
+                    "Сканер вас не узнал, линия встала. Слезайте с ленты, вы не посылка.",
+                    "",
+                );
+            }
+        }
+        halt
     }
 
     fn line_spawn(&mut self, dt: f64, work: bool, d: &LineDef) {
@@ -2434,7 +2472,7 @@ impl World {
             "speed": self.line_speed(), "parcels": parcels, "due": due, "clean": clean,
             "time": match l.stage.as_str() { "work" => self.t - l.started, "done" => l.ended - l.started, _ => 0.0 },
             "last": l.last.as_ref().map(|(id, ok, t, why)| json!({"parcel": id, "ok": ok, "t": t, "text": why})),
-            "road": l.sent.len(), "prize": l.prize, "prize_end": l.prize_end,
+            "road": l.sent.len(), "prize": l.prize, "prize_end": l.prize_end, "halt": l.halt,
             "rides": l.rides.iter().map(|(id, v)| json!({"thing": id, "v": v})).collect::<Vec<_>>()})
     }
 
@@ -2457,12 +2495,14 @@ impl World {
                 "text": format!("Верных посылок {}, ошибок {}. Деньги у нарядчицы или здесь.", s.line.ok, s.line.bad),
                 "button": "Получить", "act": {"kind": "shift_pay", "job": "sort"},
                 "target": {"place": l.place, "terminal": "hub_jobs"}}));
+        } else if self.story_active("shift") {
+            // The story's own row on the board tells its steps.
         } else if stage == "taken" || stage == "work" {
             let work = stage == "work";
             out.push(json!({"id": "shift_sort", "node": l.node, "org": l.org,
                 "title": "Смена на сортировке", "pay": l.norm * l.pay + l.clean, "rep": l.rep,
                 "status": "taken", "minutes": 5, "text": "",
-                "drop": if story { Value::Null } else { json!({"kind": "shift_drop", "job": "sort"}) },
+                "drop": {"kind": "shift_drop", "job": "sort"},
                 "steps": [
                     {"text": "Встать за пост в большом зале: по жёлтой линии на полу", "done": work, "now": !work},
                     {"text": format!("Отправить {} посылок: {} готово", l.norm, s.line.ok), "done": false, "now": work},
@@ -3016,8 +3056,7 @@ mod tests {
         assert_eq!(r["ok"], true, "{r}");
         run(&mut w, 0.2);
         assert_eq!(w.region.shift.line.stage, "taken");
-        assert_eq!(job(&w, "shift_sort")["status"], "taken");
-        assert!(job(&w, "shift_sort")["drop"].is_null());
+        assert!(job(&w, "shift_sort").is_null());
         // After it the shift is plain paid work.
         w.region_setup("story_shift", "sorter_paid")
             .unwrap()
@@ -3059,6 +3098,38 @@ mod tests {
         assert_eq!(act(&mut w, "shift_pump", "drop")["ok"], true);
         assert_eq!(job(&w, "shift_pump")["status"], "open");
         assert_eq!(w.econ.money_sum(), 0);
+    }
+
+    #[test]
+    fn a_person_in_the_scanner_stops_the_line_until_they_step_off() {
+        let mut w = World::new(1);
+        w.region.person.still = true;
+        w.region_tick(0.1);
+        w.region_setup("story_shift", "sorter_work")
+            .unwrap()
+            .unwrap();
+        let d = w.region.shift.d.line.clone();
+        let gate = d.belts["in"].from[2] - d.scan;
+        let stand = |w: &mut World, y: f64, z: f64| {
+            let e = eye(w, "hub", [d.turn[0], y, z]);
+            w.set_person(&[e[0], e[1], e[2], 0.0, 0.0, 0.0, 0.0]);
+        };
+        let row = |w: &World| -> f64 { w.region.shift.line.parcels.iter().map(|p| p.s).sum() };
+        // On the rollers before the gate one just rides.
+        stand(&mut w, 2.55, gate + 4.0);
+        let s = row(&w);
+        run(&mut w, 1.0);
+        assert!(row(&w) > s + 0.5);
+        stand(&mut w, 2.55, gate);
+        run(&mut w, 0.1);
+        let s = row(&w);
+        run(&mut w, 2.0);
+        assert_eq!(row(&w), s, "the line stands");
+        assert_eq!(w.shift_json()["line"]["halt"], true);
+        stand(&mut w, 1.65, gate);
+        run(&mut w, 1.0);
+        assert_eq!(w.shift_json()["line"]["halt"], false);
+        assert!(row(&w) > s, "it goes on");
     }
 
     const POST: V3 = [3.1, 1.7, -29.6];

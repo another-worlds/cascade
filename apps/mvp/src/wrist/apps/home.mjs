@@ -77,7 +77,7 @@ export function createHomeApp(X) {
       ui.text(p.sub, x + 24, top + 32 + hh + 6, T.xs, C.soft, {weight: 500, max: w - 48});
       const t = m.target;
       if (t) {
-        const d = m.route ? X.left() : m.distTo(t);
+        const d = X.wayTo(t);
         icon(ui.ctx, 'target', x + 40, y + h - 37, 30, C.route, 2);
         const s = fmt(d ?? NaN), dw = ui.measure(s, T.xs, 600);
         ui.text(m.shortOf(t), x + 66, y + h - 27, T.xs, C.text, {weight: 600, max: w - 118 - dw}); ui.text(s, x + w - 24, y + h - 27, T.xs, C.route, {align: 'right', weight: 600});
@@ -93,8 +93,8 @@ export function createHomeApp(X) {
     if (h < 170) return;
     ui.field(x, y, w, h, () => {
       if (!l) { ui.text('Платежей ещё не было', x + 24, y + h - 28, T.xs, C.dim, {weight: 500}); return; }
-      const s = `${l.credits > 0 ? '+' : '−'}${groups(Math.abs(l.credits))}`, sw = ui.text(s, x + 24, y + h - 28, T.xs, l.credits > 0 ? C.green : C.amber, {weight: 650});
-      ui.text(l.why, x + 38 + sw, y + h - 28, T.xs, C.soft, {weight: 500, max: w - 64 - sw});
+      ui.text(`${l.credits > 0 ? '+' : '−'}${groups(Math.abs(l.credits))}`, x + w - 24, top + 48, T.m, l.credits > 0 ? C.green : C.amber, {align: 'right', weight: 600});
+      ui.text(l.why, x + 24, y + h - 28, T.xs, C.soft, {weight: 500, max: w - 48, min: 27.4});
     });
   }
 
