@@ -5,7 +5,7 @@
 // bites, the cup is drunk by the common movement (hands/uses.mjs).
 import * as THREE from 'three';
 import {addThing, dressThing, Kit, P, bbox, lathe, cyl, ring, tube, extr} from '../things.mjs';
-import {addHold, gripMatrix, handQ, easeIO, V, POSES, SMALL} from '../hands/rig.mjs';
+import {addHold, gripMatrix, easeIO, V, POSES, SMALL} from '../hands/rig.mjs';
 import {keysMove, atLips, camUp, K} from '../hands/moves.mjs';
 import {SHOTS, out, tone, burst} from '../../audio/shots.mjs';
 
@@ -178,13 +178,13 @@ export function createEating(R) {
     const lips = {w: () => V().copy(p1).addScaledVector(dir, -(1 - left) * long), q: q1, k: 0.86}, low = {w: () => V().copy(p1).addScaledVector(dir, 0.05).add(V(0.03, -0.085, -0.05)), q: q1, k: 0.8};
     const bites = [0.27, 0.51, 0.75];
     const shape = () => { u.body.scale.x = left; u.body.position.x = (1 - left) * long / 2; }, whole = () => { u.body.scale.x = 1; u.body.position.x = 0; };
-    return ctx.play(Object.assign(keysMove({
+    return ctx.play(keysMove({
       clip: 'eat', s: 3.6, at: 0.90,
       R: [{t: 0, rest: true}, {t: 0.19, ...lips}, {t: 0.29, ...lips}, {t: 0.37, ...low}, {t: 0.44, ...lips}, {t: 0.53, ...lips}, {t: 0.61, ...low}, {t: 0.68, ...lips}, {t: 0.77, ...lips}, {t: 1, rest: true}],
       step: (p) => { if (n < 3 && p > bites[n]) { n++; left = 1 - n / 3; if (left < 0.02) u.body.visible = false; else shape(); R.sfx('hand_bite', {gain: 0.5, k: Math.random()}); } },
       run: () => { if (!done(d)) { u.body.visible = true; whole(); } },
       end: () => { if (ctx.held?.id === d.id) { u.body.visible = true; whole(); } },
-    }), {}));
+    }));
   }
   return {
     /** Takes F and the left button for its own kinds; null: not one of them. */
@@ -196,4 +196,3 @@ export function createEating(R) {
     },
   };
 }
-void handQ;

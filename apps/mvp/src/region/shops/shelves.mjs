@@ -174,7 +174,6 @@ function canopy({k, st, lamp}, w, top, dep = 0.32) {
  */
 export function buildFixture(R, k, glass, words, shop, f, st, lamps) {
   const M = frameOf(f), own = new Kit(), goods = f.goods, tmp = new THREE.Matrix4();
-  const lift = f.type === 'tray' || f.type === 'case';
   const o = {
     k: own, st, f, goods, glass, M, food: shop.kind === 'food',
     plate(p, w, h, lean = 0, density = 760) { return Object.assign(words.plate(tmp.multiplyMatrices(M, at(p, [0, 0, 1], lean)), w, h, density), {m: [w, h]}); },
@@ -204,7 +203,6 @@ export function buildFixture(R, k, glass, words, shop, f, st, lamps) {
     T.multiplyMatrices(M, B);
     return {m: T.clone(), mid: V(0, size[1] / 2, 0).applyMatrix4(T).toArray(), r: Math.min(0.3, Math.max(0.05, Math.max(...size) * 0.42))};
   }
-  void lift;
 
   const F = R.data.forge;
   /** `it`: {name, kind, module, price, state: 'on' | 'mine' | 'out' | 'free', why}. */
