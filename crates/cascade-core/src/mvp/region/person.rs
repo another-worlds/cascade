@@ -48,6 +48,8 @@ pub const THROW: f64 = 9.0;
 pub const LOCKER_L: f64 = 120.0;
 /// Litres of hand things in the bed of a vehicle (one cargo cell).
 const BED_L: f64 = 480.0;
+/// The longest thing that goes into such a bed, centimetres.
+const BED_CM: i64 = 200;
 /// A meal keeps the body fed for this long, seconds: health comes back faster.
 pub const FED_S: f64 = 2_400.0;
 
@@ -104,6 +106,10 @@ pub enum TLoc {
     /// In the trunk of a vehicle.
     Car {
         car: String,
+    },
+    /// In the person's own store at a place, behind its hatches (store.rs).
+    Store {
+        place: String,
     },
     Gone,
 }
@@ -527,6 +533,13 @@ impl World {
         (used, cap * self.forge_bonus("suit", "pack"))
     }
 
+    /// The longest thing that goes into the pack on the back, centimetres.
+    fn pack_cm(&self) -> i64 {
+        (self.region.person.back())
+            .and_then(|b| self.thing_def(&b.kind))
+            .map_or(0, |d| d.cap_cm)
+    }
+
     /// Whole grams on the person.
     pub(crate) fn carried_g(&self) -> i64 {
         let p = &self.region.person;
@@ -550,7 +563,8 @@ impl World {
         let free = |l: &TLoc| !p.things.iter().any(|x| x.loc == *l);
         let pack = || {
             let (used, cap) = self.pack_volume();
-            (used + d.vol <= cap + 1e-9).then_some(TLoc::Pack)
+            let in_ = used + d.vol <= cap + 1e-9 && too_long(d.cm, self.pack_cm()).is_none();
+            in_.then_some(TLoc::Pack)
         };
         match d.slot.as_str() {
             "back" => free(&TLoc::Back).then_some(TLoc::Back),
@@ -920,6 +934,16 @@ impl World {
         let (used, cap) = self.pack_volume();
         match d {
             Some(d) if d.slot == "hands" => "это носят в руках: положите (X)".into(),
+            Some(d) if cap > 0.0 && too_long(d.cm, self.pack_cm()).is_some() => format!(
+                "в рюкзак не лезет: длина {} см, а рюкзак {} см{}",
+                d.cm,
+                self.pack_cm(),
+                if d.slot == "sling" {
+                    " · ремень занят"
+                } else {
+                    ""
+                }
+            ),
             Some(d) if cap > 0.0 => format!(
                 "в рюкзаке нет места: нужно {} л, свободно {} л",
                 litres(d.vol),
@@ -959,13 +983,14 @@ impl World {
             }
             (Some("pack"), _) => {
                 let (used, cap) = self.pack_volume();
-                // A second long weapon has no strap: it lies in the pack.
-                let big = matches!(d.slot.as_str(), "hands" | "back")
-                    || (d.slot == "sling" && free(&TLoc::Sling));
-                if big || cap <= 0.0 || used + d.vol > cap + 1e-9 {
+                let big = matches!(d.slot.as_str(), "hands" | "back");
+                let long = too_long(d.cm, self.pack_cm()).is_some();
+                if big || long || cap <= 0.0 || used + d.vol > cap + 1e-9 {
                     return Err(match d.slot.as_str() {
                         "back" => "рюкзак в рюкзак не положить".into(),
-                        "sling" => "это носят на ремне".into(),
+                        "sling" if free(&TLoc::Sling) => {
+                            "в рюкзак не лезет: это носят на ремне (G)".into()
+                        }
                         _ => self.no_room(&t),
                     });
                 }
@@ -1095,6 +1120,13 @@ impl World {
             if cap <= 0.0 || b.id == t.id || nest {
                 return Err("сюда это не положить".into());
             }
+            let (cm, most) = (
+                self.thing_def(&t.kind).map_or(0, |d| d.cm),
+                self.thing_def(&b.kind).map_or(0, |d| d.cap_cm),
+            );
+            if let Some(why) = too_long(cm, most) {
+                return Err(why);
+            }
             if used + vol > cap + 1e-9 {
                 return Err(full_box(vol, cap - used));
             }
@@ -1110,6 +1142,10 @@ impl World {
             }
             if self.fleet_cells(i).get(cell).is_some_and(Option::is_some) {
                 return Err("кузов занят грузом".into());
+            }
+            let cm = self.thing_def(&t.kind).map_or(0, |d| d.cm);
+            if let Some(why) = too_long(cm, BED_CM) {
+                return Err(why);
             }
             let vol = |k: &str| self.thing_def(k).map_or(0.0, |d| d.vol);
             let used: f64 = (self.region.person.things.iter())
@@ -1131,6 +1167,10 @@ impl World {
         }
         if dist(at, p) > REACH {
             return Err("далеко до шкафа".into());
+        }
+        let cm = self.thing_def(&t.kind).map_or(0, |d| d.cm);
+        if let Some(why) = too_long(cm, super::daily::cm_of(&s)) {
+            return Err(why);
         }
         let vol = |k: &str| self.thing_def(k).map_or(0.0, |d| d.vol);
         let used: f64 = (self.region.person.things.iter())
@@ -1567,12 +1607,14 @@ impl World {
         if let Some(d) = self.thing_def(&t.kind) {
             v["class"] = json!(d.class);
             v["vol"] = json!(d.vol);
+            v["cm"] = json!(d.cm);
             v["slot"] = json!(d.slot);
             if d.ml > 0 {
                 v["ml_max"] = json!(d.ml);
             }
             if d.cap > 0.0 {
                 v["cap"] = json!(d.cap);
+                v["cap_cm"] = json!(d.cap_cm);
             }
         }
         if let TLoc::World { pos, yaw } = &t.loc {
@@ -1782,6 +1824,11 @@ pub(crate) fn in_box(z: &Value, l: V3) -> bool {
 fn litres(v: f64) -> String {
     let t = format!("{:.1}", v);
     t.strip_suffix(".0").unwrap_or(&t).replace('.', ",")
+}
+/// Why a thing does not go in by its length, if it does not (`cap`: the longest
+/// that does, centimetres; 0: no limit).
+pub(crate) fn too_long(cm: i64, cap: i64) -> Option<String> {
+    (cap > 0 && cm > cap).then(|| format!("не лезет по длине: {cm} см, а места {cap} см"))
 }
 fn full_box(need: f64, left: f64) -> String {
     format!(

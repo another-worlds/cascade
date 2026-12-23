@@ -121,6 +121,13 @@ pub(crate) fn litres_of(s: &Value) -> Option<f64> {
     }
 }
 
+/// The longest thing that goes into such a spot, centimetres: its own number,
+/// a tall locker's, or a drawer's.
+pub(crate) fn cm_of(s: &Value) -> i64 {
+    let tall = s["kind"].as_str() == Some("locker");
+    s["cm"].as_i64().unwrap_or(if tall { 170 } else { 60 })
+}
+
 /// The cups of a kettle: its own number of them, or the usual one.
 fn rack_of(s: &Value) -> i64 {
     s["rack"].as_i64().unwrap_or_else(|| int("tea", "rack"))

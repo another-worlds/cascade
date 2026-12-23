@@ -218,6 +218,10 @@ pub struct ThingDef {
     pub ml: i64,
     /// Litres a bag or a box holds.
     pub cap: f64,
+    /// Its longest side, centimetres.
+    pub cm: i64,
+    /// The longest thing that goes into this bag or box, centimetres.
+    pub cap_cm: i64,
     pub price: i64,
     /// `belt`, `pack`, `sling`, `hip`, `back` or `hands`.
     pub slot: String,
