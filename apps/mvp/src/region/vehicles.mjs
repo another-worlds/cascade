@@ -201,7 +201,7 @@ export function createVehicles(R) {
     return true;
   }
 
-  /** Get out; `look` = a system point the eyes end on (else along the machine). */
+  /** Get out; `look` = a system point the eyes end on, or a function that gives it (else along the machine). */
   function leave(look = null) {
     if (!me || g.anim) return false;
     const c = cars[me.i], seat = me.seat;
@@ -218,8 +218,11 @@ export function createVehicles(R) {
     const end = () => frame.toLocal(mad(feet, up, BODY.eye));
     const path = through(c, seat, from, end(), true);
     // Out of the door one looks along the machine, half away from it.
-    const e = c.def.seats[seat].exit, v = look && frame.dirToLocal(norm(sub(look, frame.toSys(end()))));
-    const toQ = v ? qYawPitch(Math.atan2(-v[0], -v[2]), clamp(Math.asin(v[1]), -0.5, 0.3)) : qYawPitch(Math.abs(e[0]) > 0.5 ? -Math.sign(e[0]) * 0.75 : Math.PI, -0.08);
+    const e = c.def.seats[seat].exit;
+    const ahead = () => {
+      const p = typeof look === 'function' ? look() : look, v = p && frame.dirToLocal(norm(sub(p, frame.toSys(end()))));
+      return v ? qYawPitch(Math.atan2(-v[0], -v[2]), clamp(Math.asin(v[1]), -0.5, 0.3)) : qYawPitch(Math.abs(e[0]) > 0.5 ? -Math.sign(e[0]) * 0.75 : Math.PI, -0.08);
+    };
     let t = 0, shut = false;
     const dur = c.kind === 'truck' ? 1.25 : 0.95;
     const a = {
@@ -230,7 +233,7 @@ export function createVehicles(R) {
         const p = path(s);
         // The vehicle may still roll: the last stretch ends at the feet's own point.
         a.eye = add(p, sub(end(), path(1)).map((x) => x * s));
-        a.q = slerp(fromQ, toQ, s);
+        a.q = slerp(fromQ, ahead(), s);
         if (!shut && k >= 1) {
           shut = true;
           const d = frame.dirToSys(qrot(a.q, [0, 0, -1]));
@@ -559,6 +562,8 @@ export function createVehicles(R) {
     const s = st(h.c.id), seat = h.c.def.seats[h.seat], mine = s?.rented || s?.owner === 'player';
     if (!s || s.wreck) return [`${h.c.def.name}: разбит`, ''];
     if (s.seats[h.seat]) return [`${h.c.def.short}: место занято`, ''];
+    // The car that brought a prisoner is shut: nothing to offer.
+    if (s.locked && !mine && R.st.law?.status === 'prison') return null;
     if (s.locked && !mine) return [`${h.c.def.name}: заперт`, s.owner === 'garage' ? 'аренда — у стойки гаража' : 'чужая машина'];
     // Another's wheel: the crime is named before it is done (law.rs, `car_theft`).
     if (seat.id === 'driver' && !mine && !['player', 'raiders', ''].includes(s.owner ?? '')) return [`E — угнать чужой ${{rover: 'вездеход', truck: 'грузовик', apc: 'броневик', buggy: 'багги'}[h.c.kind] ?? 'вездеход'}`, ['prison', 'escaped'].includes(R.st.law?.status) ? 'караул услышит мотор' : 'увидят — патруль и срок на каторге «Тишина»'];

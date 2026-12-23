@@ -69,6 +69,7 @@ export function createLaw(R) {
   // ----- keys
   function press(code) {
     if (cuffed()) return code !== 'Tab';
+    if (code === 'KeyY' && brought()) { out(); return true; }
     if (code === 'KeyE' && target()) {
       return R.hold('law-talk', FRIGHTEN, () => { if (armed()) talk('threat'); }, {tap: () => talk('pay'), keep: () => !!target()});
     }
@@ -122,14 +123,38 @@ export function createLaw(R) {
     cast.hands(R.devices.wrist?.open ? null : cuffed() || (l.status === 'arrest' && act === 'cuff') ? 'cuffed' : l.status === 'arrest' && !r && l.patrol && L().patrol.state === 'arrest' && gaveUp ? 'up' : upT > 0.15 && !r ? 'up' : null);
     cast.lock(cuffed());
     if (cuffed() || l.status === 'arrest') { if (R.W.tool) R.W.tool = null; }
-    // At the gate the rear door opens and the player goes out by themselves.
-    if (s === 'gate' && r && r.id === l.patrol.cars?.[0] && !g.anim && stateT > 2.6) R.vehicles.leave(guard());
+    // At the gate the rear door opens when the guard is there, and the player goes out by themselves.
+    if (brought() && stateT > 2.6 && (stateT > 7 || met(r.car))) out();
+    greet(dt);
   }
   let gaveUp = false;
-  /** The face of the guard who takes over at the prison: the first look out of the car goes there. */
+  /** Brought to «Тишина» and still in the patrol's car. */
+  const brought = () => { const r = riding(); return patrol()?.state === 'gate' && !!r && r.id === patrol().cars?.[0] && !g.anim; };
+  /** The face of the guard who takes over at the prison. */
   function guard() {
     const S = R.st.prison, q = S?.guards?.find((x) => x.id === S.guide), f = g.frames.prison;
     return q && f ? f.toSys([q.pos[0], q.pos[1] + 1.5, q.pos[2]]) : null;
+  }
+  /** Does he stand behind the car's rear door already? */
+  function met(c) {
+    const p = guard();
+    if (!p) return true;
+    const q = qunrot(c.q, sub(p, c.pos));
+    return q[2] > c.def.len / 2 && Math.hypot(q[0], q[2] - c.def.len / 2) < 6;
+  }
+  // The first look out of the car goes to him and with him for a moment, until
+  // the player's own hand turns the head.
+  let meet = 0, mine = null;
+  function out() { if (R.vehicles.leave(guard)) { meet = 1.8; mine = null; } }
+  function greet(dt) {
+    if (meet <= 0 || g.anim) return;
+    meet -= dt;
+    const b = g.body, p = guard();
+    if (!p || g.pose || (mine && Math.abs(b.yaw - mine[0]) + Math.abs(b.pitch - mine[1]) > 0.004)) { meet = 0; return; }
+    const v = g.frame.dirToLocal(norm(sub(p, game.eyeWorld()))), k = Math.min(1, dt * 4), a = Math.atan2(-v[0], -v[2]) - b.yaw;
+    b.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * k;
+    b.pitch += (Math.asin(clamp(v[1], -0.5, 0.3)) - b.pitch) * k;
+    mine = [b.yaw, b.pitch];
   }
 
   /** The report's own beat, once a second, softer with the distance. */
@@ -187,6 +212,7 @@ export function createLaw(R) {
     arrested: () => { gaveUp = false; },
     patrol_order: () => { gaveUp = false; },
     patrol_shot: (d) => { cast.shot(d); if (d.hit && riding()) R.sfx('carHit', {gain: 0.7}); },
+    person_hit: (d) => cast.hurt(d),
     transport: () => R.sfx('carDoor', {gain: 0.6, open: false}),
     delivered: () => R.sfx('lawRadio', {gain: 0.4}),
     message: (d) => { if (cuffed() && d.story === 'prison') cast.speak(/Рид/.test(d.who) ? 1 : 0, 2.5 + (d.text ?? '').length * 0.05); },
@@ -202,7 +228,7 @@ export function createLaw(R) {
   }
 
   // ----- the debugger's starts
-  const J = (id, label, stage, at) => ({id, label, group: 'stories', scenario: 'story_prison', stage, at, after: () => { cast.clear(); saidN = (L().said?.n ?? 0) - (stage === 'start' ? 1 : 0); gaveUp = false; state0 = ''; g.lead = null; }}); // the first words of the story are heard
+  const J = (id, label, stage, at) => ({id, label, group: 'stories', scenario: 'story_prison', stage, at, after: () => { cast.clear(); saidN = (L().said?.n ?? 0) - (stage === 'start' ? 1 : 0); gaveUp = false; state0 = ''; g.lead = null; meet = 0; }}); // the first words of the story are heard
   const jumps = [
     J('story-prison', 'Тишина: чужой вездеход у «Оранжерей»', 'start', {place: 'farm', x: -0.1, z: 23.0, look: [-1.95, 1.12, 22.1], hint: 0.2}),
     J('law-arrest', 'Тишина: патруль рядом, приказ стоять', 'arrest', (r) => ({xz: r.xz, look: r.look})),
