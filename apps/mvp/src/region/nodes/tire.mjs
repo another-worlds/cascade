@@ -22,19 +22,56 @@ function faceOf(o) {
   });
   return far;
 }
-/** What the bullets did to a wheel `o` (its axle is turned by `yaw` from +z): tongues of the band stand out, spokes are broken, the hub has holes. */
+/** Where the bullets tore the band through, degrees round the axle, and how far its two ends stand off, metres. */
+const TORN = [[24.5, 57.5, 0.12, -0.045], [139, 155.5, -0.03, 0.085]], REACH = 40;
+const round = (a) => ((a % 360) + 540) % 360 - 180;
+function peel(a) {
+  let d = 0;
+  for (const [a0, a1, lo, hi] of TORN) { const p = round(a0 - a), q = round(a - a1); if (p >= -0.6 && p < REACH) d += lo * (1 - Math.max(0, p) / REACH) ** 2; if (q >= -0.6 && q < REACH) d += hi * (1 - Math.max(0, q) / REACH) ** 2; }
+  return d;
+}
+/** The same wheel with pieces of its band and spokes gone and the ends peeled off. */
+function rip(m, yaw) {
+  const g0 = m.geometry, P = g0.getAttribute('position'), T = g0.getAttribute('aTag'), ix = g0.index.array, g = new THREE.BufferGeometry(), at = new Map(), pos = [], tag = [], idx = [], cy = Math.cos(yaw), sy = Math.sin(yaw);
+  // Round the axle: the angle and the radius of a vertex, the mechanism's x to the right.
+  const polar = (j) => { const y = P.getY(j) + m.position.y, x = (P.getX(j) + m.position.x) * cy - (P.getZ(j) + m.position.z) * sy; return [Math.atan2(y, x) / DEG, Math.hypot(x, y)]; };
+  for (let i = 0; i < ix.length; i += 3) {
+    const v = [0, 1, 2].map((k) => polar(ix[i + k])), r = (v[0][1] + v[1][1] + v[2][1]) / 3, a = v[0][0] + (round(v[1][0] - v[0][0]) + round(v[2][0] - v[0][0])) / 3;
+    if (r > 0.4 && TORN.some(([a0, a1]) => round(a - a0) > 0 && round(a1 - a) > 0)) continue;
+    for (let k = 0; k < 3; k++) {
+      const j = ix[i + k];
+      if (!at.has(j)) {
+        const [t, R] = v[k], d = R > 0.5 && Math.max(v[0][1], v[1][1], v[2][1]) > 0.525 ? peel(t) : 0, ca = Math.cos(t * DEG) * d;
+        at.set(j, pos.length / 3); pos.push(P.getX(j) + ca * cy + d * 0.35 * sy, P.getY(j) + Math.sin(t * DEG) * d, P.getZ(j) - ca * sy + d * 0.35 * cy);
+        tag.push(T.getX(j), T.getY(j), T.getZ(j), T.getW(j));
+      }
+      idx.push(at.get(j));
+    }
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aTag', new THREE.BufferAttribute(new Uint8Array(tag), 4));
+  g.setIndex(idx); g.computeVertexNormals(); g.boundingSphere = g0.boundingSphere;
+  m.geometry = g;
+}
+/** What the bullets did to a wheel `o` (its axle is turned by `yaw` from +z): the band is torn, cords stick out of its ends, spokes hang loose, the hub has holes. */
 export function wound(o, yaw) {
   const z0 = faceOf(o), m = new THREE.Mesh(geo('tire:wounds', (k) => {
-    const bar = (l, t, w, paint, a, tilt, r, z) => { k.add(new THREE.BoxGeometry(l, t, w).translate(l / 2, 0, 0), paint, {r: [0, 0, (a + 90 + tilt) * DEG], p: [Math.cos(a * DEG) * r, Math.sin(a * DEG) * r, z]}); const e = (a + 90 + tilt) * DEG; return [Math.cos(a * DEG) * r + Math.cos(e) * l, Math.sin(a * DEG) * r + Math.sin(e) * l]; };
-    // A tongue: two plates of the band, the second one bent further away, its torn end light.
-    for (const [a, l, w, z] of [[-38, 0.13, 0.13, 0.09], [12, 0.1, 0.1, 0.12], [68, 0.15, 0.12, 0.06], [118, 0.11, 0.14, 0.1], [171, 0.14, 0.11, 0.11], [-146, 0.12, 0.12, 0.05]]) {
-      const [x, y] = bar(l, 0.016, w, C.rubber, a, -22, 0.555, z), far = Math.atan2(y, x) / DEG;
-      bar(l * 0.7, 0.013, w * 0.86, C.rubber, far, -58, Math.hypot(x, y) - 0.004, z); bar(0.012, 0.017, w * 0.9, C.ash, a, -22, 0.557, z);
+    const bar = (l, t, w, paint, a, tilt, r, z) => k.add(new THREE.BoxGeometry(l, t, w).translate(l / 2, 0, 0), paint, {r: [0, 0, (a + 90 + tilt) * DEG], p: [Math.cos(a * DEG) * r, Math.sin(a * DEG) * r, z]});
+    let n = 0; const any = () => { n = (n * 16807 + 11) % 2147483647; return n / 2147483647; }; n = 7919;
+    // The torn ends: rubber across, steel cords out of it, bent every way.
+    for (const [a0, a1] of TORN) for (const [a, way] of [[a0, 1], [a1, -1]]) {
+      const d = peel(a), r = 0.55 + d, z = d * 0.35, lean = Math.abs(d) * 230 * Math.sign(d) * way;
+      k.add(new THREE.BoxGeometry(0.03, 0.058, 0.372), C.rubber, {r: [0, 0, (a + 90 + lean * 0.5) * DEG], p: [Math.cos(a * DEG) * r, Math.sin(a * DEG) * r, z]});
+      for (let i = 0; i < 9; i++) {
+        const w = -0.165 + i * 0.041 + any() * 0.012, l = 0.045 + any() * 0.1, h = (any() - 0.5) * 0.03, t = (a + 90 * way + lean * 0.4 + (any() - 0.5) * 46) * DEG, x = Math.cos(a * DEG) * (r + h), y = Math.sin(a * DEG) * (r + h);
+        k.add(new THREE.CylinderGeometry(0.0034, 0.0034, l, 7).translate(0, l / 2, 0), C.steel, {r: [(any() - 0.5) * 0.7, 0, t - PI / 2], p: [x, y, z + w]});
+      }
     }
-    // Spokes that hold nothing any more.
-    for (const [a, tilt, r, l] of [[-20, -62, 0.33, 0.13], [44, -118, 0.36, 0.1], [98, -70, 0.32, 0.15], [150, -112, 0.35, 0.12], [-118, -80, 0.34, 0.11]]) { bar(l, 0.009, 0.17, C.rubber, a, tilt, r, 0.07); bar(l + 0.008, 0.005, 0.15, C.steel, a, tilt, r, 0.07); }
+    // Two more tongues of rubber, and spokes that hold nothing any more.
+    for (const [a, l, w, z] of [[-28, 0.13, 0.13, 0.1], [96, 0.12, 0.12, 0.1]]) { bar(l, 0.016, w, C.rubber, a, -26, 0.575, z); bar(0.012, 0.018, w * 0.9, C.ash, a, -26, 0.577, z); }
+    for (const [a, tilt, r, l] of [[30, -66, 0.34, 0.12], [52, -128, 0.38, 0.1], [147, -100, 0.36, 0.12]]) { bar(l, 0.009, 0.2, C.rubber, a, tilt, r, 0.06); bar(l + 0.008, 0.005, 0.18, C.steel, a, tilt, r, 0.06); }
     for (const [x, y] of [[0.104, 0.085], [-0.137, 0.018], [-0.05, -0.128]]) { k.z([[0.0055, 0.001], [0.009, 0.004], [0.017, 0.0012], [0.018, 0]], C.steel, z0 - 0.003, [x, y], 18); k.z([[0, 0], [0.0068, 0], [0, 0.002]], C.soot, z0 - 0.002, [x, y], 14); }
   }), solid());
+  for (const x of o.children) if (x.isMesh && x.geometry.getAttribute('aTag')) rip(x, yaw);
   m.rotation.y = yaw; m.castShadow = true; o.add(m);
   return o;
 }
