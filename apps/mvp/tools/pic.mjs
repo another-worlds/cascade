@@ -41,7 +41,7 @@ try {
   // Never ask for the pointer: the page may run on somebody's desktop.
   await page.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; });
   const errors = [];
-  page.on('console', (m) => { if (/Program Info Log/.test(m.text())) return; if (m.type() === 'error' || m.type() === 'warning') errors.push(`${m.type()}: ${m.text()}`); else if (opt.log) console.log('page:', m.text()); });
+  page.on('console', (m) => { if (/Program Info Log/.test(m.text()) && !/Shader Error/.test(m.text())) return; if (m.type() === 'error' || m.type() === 'warning') errors.push(`${m.type()}: ${m.text()}`); else if (opt.log) console.log('page:', m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack ?? e.message)));
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1${opt.query ? '&' + opt.query : ''}`);
   try { await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 120_000}); }
