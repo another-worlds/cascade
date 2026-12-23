@@ -16,8 +16,9 @@ export function build() {
   const P = new Place('outpost', 'Рудник «Рудный-7»', {radius: 118, walkable: 160});
   P.spot('gate', 'gate', [G[0], 0, G[1]], {yaw: -90});
   P.pave([51.5, 32.5, 93, 41.5], [51.5, 41.5, 79, 97], [40.5, 67, 51.5, 97], [79, 41.5, 90, 56], [67, 20.5, 82.4, 32.5]);
-  // On foot from the road and the cars to the gate of the yard, round the corner of the works.
-  P.lane(2.6, [[68, 30.4], [60, 30.4], [51, 33.6], [43, 37.4], [36, 38.6], [26, 39.6], [12, 41]]);
+  // On foot from the road and the cars to the gate of the yard: past the corner of the works, along the wall.
+  P.pave([37, 32.5, 51.5, 39.9], [12.6, 36.5, 37, 39.9]);
+  P.mast('mast_walk_1', 46.4, 33.4, 6.6, 1); P.mast('mast_walk_2', 38.3, 35.3, 6.6, 1);
   // Who walks must get to the yard's gate, into the yard and to the pad.
   P.reach = [[1.1, 0, 41], [0, 0, 30], [0, 0, 52]];
   for (const [i, x] of [65.5, 76].entries()) {
@@ -39,11 +40,11 @@ export function build() {
   for (const [i, [x0, x1, z0, z1, h]] of [[84, 99, 58, 94, 5.5], [90, 108, 52, 98, 9], [82, 92, 90, 100, 3.4]].entries()) P.solid('rock', [x0, 0, z0], [x1, h, z1], {id: `outcrop_${i + 1}`, style: 'rock', seed: 40 + i});
   [['ore_fe', 64], ['ore_fe', 69.5], ['ore_ti', 75], ['ore_ti', 80.5], ['ore_cu', 86]].forEach(([good, z], i) => P.spot('face', `face_${i + 1}`, [84, 1.35, z], {normal: [-1, 0, 0], good, size: [2.4, 1.8]}));
   P.park('park_1', 72, 26.5, 180); P.park('park_2', 77.4, 26.5, 180);
-  P.mast('mast_ore', 60.2, 79, 11); P.mast('mast_road', 88.4, 46.6, 11);
+  P.mast('mast_ore', 60.2, 79, 11); P.mast('mast_road', 88.4, 46.6, 11); P.mast('mast_cars', 83.6, 30.6, 9);
   // For whoever comes by road, and for whoever comes from the pad.
-  P.deco('waysign', {pos: [96, 0, 29.4], yaw: -90, lines: ['РУДНЫЙ-7', '← Доки 1–2, карьер', '↑ Ворота рудника']});
-  P.solid('waysign', [95.85, 0, 28.6], [96.15, 2.6, 30.2], {id: 'waysign_1', style: 'waysign', hidden: true});
+  P.deco('waysign', {pos: [96, 0, 28.6], yaw: -90, k: 1.8, lines: ['РУДНЫЙ-7', '← Доки 1–2, карьер', '↑ Ворота рудника']});
+  P.solid('waysign', [95.8, 0, 25.4], [96.2, 5, 31.8], {id: 'waysign_1', style: 'waysign', hidden: true});
   P.sign('Карьер и доки →', [29, 2.5, 36.5], 'S', 6, 0.7);
-  P.sign('← Ворота рудника', [36.7, 2.6, 30.4], 'E', 6, 0.7);
+  P.sign('← Ворота рудника', [36.72, 3.3, 28.6], 'E', 10, 1.35);
   return P;
 }

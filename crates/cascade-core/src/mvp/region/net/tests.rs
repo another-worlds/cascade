@@ -153,6 +153,103 @@ fn real_trucks_drive_load_and_unload_for_three_hours() {
     assert_eq!(w.econ.money_sum(), 0);
 }
 
+/// The solid of a place that the body of vehicle `i`, `m` metres wider and
+/// longer on every side, stands in.
+fn in_a_wall(w: &World, i: usize, place: &str, m: f64) -> Option<String> {
+    let p = w.places.get(place)?;
+    let (d, c) = (w.fleet_def(i)?, &w.region.fleet.cars[i]);
+    let (at, to) = (
+        p.frame.to_local(c.pos),
+        p.frame.to_local(c.to_system([0.0, 0.0, -1.0])),
+    );
+    let f = [to[0] - at[0], to[2] - at[2]];
+    let r = [-f[1], f[0]];
+    let (hw, hl) = (d.wid * 0.5 + m, d.len * 0.5 + m);
+    // No side of either box with everything of the other beyond it.
+    let apart = |v: &[P2; 4], lo: P2, hi: P2| {
+        (0..2).any(|k| v.iter().all(|q| q[k] < lo[k]) || v.iter().all(|q| q[k] > hi[k]))
+    };
+    let body = [[1.0, 1.0], [1.0, -1.0], [-1.0, 1.0], [-1.0, -1.0]].map(|[a, b]: P2| {
+        [
+            at[0] + r[0] * a * hw + f[0] * b * hl,
+            at[2] + r[1] * a * hw + f[1] * b * hl,
+        ]
+    });
+    p.solids
+        .iter()
+        .filter(|s| s.min[1] < d.hei && s.max[1] > 0.5)
+        .find(|s| {
+            let (lo, hi) = ([s.min[0], s.min[2]], [s.max[0], s.max[2]]);
+            let seen = [
+                [lo[0], lo[1]],
+                [hi[0], lo[1]],
+                [hi[0], hi[1]],
+                [lo[0], hi[1]],
+            ]
+            .map(|q| {
+                let q = [q[0] - at[0], q[1] - at[2]];
+                [q[0] * r[0] + q[1] * r[1], q[0] * f[0] + q[1] * f[1]]
+            });
+            !apart(&body, lo, hi) && !apart(&seen, [-hw, -hl], [hw, hl])
+        })
+        .map(|s| s.id.clone())
+}
+
+#[test]
+fn a_truck_gets_into_and_out_of_every_dock_and_touches_nothing() {
+    let mut w = World::new(1);
+    // Nobody looks, so the network's own trucks are not on the ground.
+    w.net_find_docks();
+    let i = w.fleet_index("v_truck1").unwrap();
+    let half = wheelbase(w.fleet_def(i).unwrap()) * 0.5;
+    let step = |a: P2, b: P2, l: f64| {
+        let k = l / gap(a, b);
+        [b[0] + (b[0] - a[0]) * k, b[1] + (b[1] - a[1]) * k]
+    };
+    let mut n = 0;
+    for k in 0..w.region.net.nodes.len() {
+        let place = w.region.net.nodes[k].place.clone();
+        for d in w.region.net.nodes[k].docks.clone() {
+            // From the road before the gate, as a truck of the network comes.
+            let start = step(d.path[1], d.path[0], 14.0);
+            let yaw = (start[0] - d.path[0][0]).atan2(start[1] - d.path[0][1]);
+            w.fleet_place(i, start[0], start[1], yaw);
+            let (mut into, mut out) = (d.path.clone(), d.out.clone());
+            let m = into.len();
+            into.push(step(into[m - 2], into[m - 1], half));
+            let m = out.len();
+            out.push(step(out[m - 2], out[m - 1], 14.0));
+            for (way, line) in [("in", into), ("out", out)] {
+                w.fleet_go(i, &line, 12.0);
+                w.net_slow(i, f64::MAX, f64::MAX);
+                let mut t = 0.0;
+                while w.fleet_left(i).is_some() {
+                    w.vehicle_tick(0.1);
+                    w.t += 0.1;
+                    t += 0.1;
+                    let at = w.fleet_at(i).0;
+                    let hit = in_a_wall(&w, i, &place, 0.15);
+                    assert!(hit.is_none(), "{place} {} {way}: {hit:?} at {at:?}", d.id);
+                    assert!(t < 120.0, "{place} {} {way}: it stands at {at:?}", d.id);
+                }
+                if way == "in" {
+                    let (at, yaw) = w.fleet_at(i);
+                    assert!(gap(at, d.pos) < 0.8, "{place} {}: {at:?}", d.id);
+                    // Within four degrees: the way before the dock is straight
+                    // enough. In the prison's small yard it has only 6 m.
+                    let most = if place == "prison" { 0.13 } else { 0.07 };
+                    let off = (yaw - d.yaw).sin().abs();
+                    println!("{place} {}: askew by {off:.3}", d.id);
+                    assert!(off < most, "{place} {}: askew by {off:.3}", d.id);
+                }
+            }
+            n += 1;
+        }
+    }
+    println!("{n} docks");
+    assert!(n >= 20, "{n} docks");
+}
+
 #[test]
 fn without_the_player_the_taps_stay_dry_for_over_an_hour() {
     let mut w = World::new(1);
