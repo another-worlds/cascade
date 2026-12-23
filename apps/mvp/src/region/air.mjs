@@ -22,9 +22,10 @@ const LOOK = {
   hall: {dust: 0.0055, lampAir: 0.013, bloom: 0.09, shade: [0.90, 0.98, 1.07], contrast: 1.05, vignette: 0.24, exposure: 1},
   // A container yard under a roof: the far end stands in blue air, the lamps have halos.
   depot: {dust: 0.0085, lampAir: 0.020, bloom: 0.11, shade: [0.84, 0.96, 1.12], contrast: 1.08, vignette: 0.28, exposure: 1},
-  // The gate house under its pipes and the canteen with a high bay: models too.
+  // The gate house under its pipes, the canteen with a high bay, the locker room: models too.
   gate: {dust: 0.0095, lampAir: 0.026, bloom: 0.11, shade: [0.90, 0.98, 1.08], contrast: 1.17, vignette: 0.28, exposure: 1.06},
   mess: {dust: 0.0062, lampAir: 0.022, bloom: 0.12, shade: [0.93, 0.98, 1.06], contrast: 1.13, vignette: 0.26, exposure: 1.10},
+  dress: {dust: 0.0080, lampAir: 0.025, bloom: 0.11, shade: [0.89, 0.98, 1.09], contrast: 1.15, vignette: 0.28, exposure: 1.06},
   hot: {dust: 0.010, lampAir: 0.022, bloom: 0.12, shade: [0.98, 0.97, 0.98], contrast: 1.07, vignette: 0.30, exposure: 0.98},
   cold: {dust: 0.007, lampAir: 0.016, bloom: 0.10, shade: [0.86, 0.98, 1.10], contrast: 1.05, vignette: 0.26, exposure: 1},
   humid: {dust: 0.006, lampAir: 0.014, bloom: 0.10, shade: [0.94, 1.0, 1.02], contrast: 1.04, vignette: 0.22, exposure: 1},
@@ -41,7 +42,7 @@ const OPEN = {lampAir: 0.0008};
 /** Which air a room has: by the place and the room, or by the kind of the room. */
 const KIND = {hall: 'hall', vault: 'humid', mine: 'mine', tunnel: 'mine', room: 'office', airlock: 'office'};
 const ROOMS = {
-  hub: {hub_hall: 'depot', hub_lobby: 'gate', hub_canteen: 'mess'},
+  hub: {hub_hall: 'depot', hub_lobby: 'gate', hub_canteen: 'mess', hub_lockers: 'dress'},
   smelter: {melt_hall: 'hot'},
   icework: {pump_hall: 'cold'},
   works: {fitters: 'hall', range: 'hall'},

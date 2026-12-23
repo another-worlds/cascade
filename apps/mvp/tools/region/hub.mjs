@@ -62,6 +62,8 @@ export function build() {
   for (let i = 0; i < 12; i++) P.locker(`hub_locker_${i + 1}`, -74, -21 + i * 0.72, -90, i ? {} : {owner: 'player'});
   P.solid('bench', [-69.6, 0, -20], [-69.1, 0.45, -13], {style: 'bench'});
   P.locker('hub_locker_13', -68.5, -9, 0); P.locker('hub_locker_14', -67.7, -9, 0);
+  // The rest of the room is a model (models/lockers.json has the same numbers).
+  for (const [id, ...q] of [['rack', -69.6, 0, -20.14, -69.1, 2.25, -12.86], ['stalls', -66.46, 0, -22, -64.18, 2.4, -20.92], ['sinks', -68.02, 0, -22, -66.62, 0.95, -21.56], ['cart', -70.66, 0, -21.95, -69.72, 1.0, -21.36], ['helmets', -63.18, 0, -20.62, -63, 2.3, -18.4], ['dryer', -63.46, 0, -13.25, -63, 1.12, -10.1]]) drawn(`lock_${id}`, ...q);
   P.npc('hub_changer', -71.6, -16.4, 90, 'stand', 'грузчик после смены', 'Ян Обер');
 
   // ----- the canteen
