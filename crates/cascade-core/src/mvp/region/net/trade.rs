@@ -754,20 +754,18 @@ impl World {
                 .collect();
             let home = self.region.net.trade.council_home;
             if node == "icework" && home < COUNCIL && self.story_active("water") {
+                // For the driver in the cab the filler works by itself; who
+                // stands outside starts it at its panel and sees it pour.
+                let drives = self.region.fleet.player.is_some_and(|p| p.0 == car);
                 if home + mine.len() >= COUNCIL {
                     self.story_done("water_loaded");
-                } else if self.region.fleet.cars[car].livery == "water"
-                    && self.region.net.gives(n, water)
-                    && self.region.net.nodes[n].stock[water] >= U
-                    && self.trade_cell(car).is_some()
-                {
-                    let free = self.fleet_cells(car).iter().filter(|c| c.is_none()).count();
+                } else if drives && let Some(Ok(left)) = self.trade_council(n, car) {
                     self.trade_op(Op {
                         from: At::Store,
                         to: At::Car,
                         why: Why::Council,
                         good: water,
-                        left: (COUNCIL - home - mine.len()).min(free),
+                        left,
                         ..base
                     });
                     continue;
@@ -878,6 +876,42 @@ impl World {
                 });
             }
         }
+    }
+
+    /// The council's errand at the filler for the tanker in a dock: so many
+    /// tanks to pour, or why nothing pours. None: no such errand here.
+    fn trade_council(&self, n: usize, car: usize) -> Option<Res<usize>> {
+        let net = &self.region.net;
+        let home = net.trade.council_home;
+        if net.nodes[n].id != "icework"
+            || self.region.fleet.cars[car].livery != "water"
+            || home >= COUNCIL
+            || !self.story_active("water")
+        {
+            return None;
+        }
+        let cells = self.fleet_cells(car);
+        let aboard = cells
+            .iter()
+            .flatten()
+            .filter(|x| {
+                self.econ
+                    .item(x)
+                    .is_ok_and(|i| i.contract.as_deref() == Some(COUNCIL_MARK))
+            })
+            .count();
+        let free = cells.iter().filter(|c| c.is_none()).count();
+        Some(if home + aboard >= COUNCIL {
+            Err("водовоз полон, воду ждут в «Куполе»".into())
+        } else if !net.gives(n, net.water) {
+            Err("налив стоит: насос не качает".into())
+        } else if net.nodes[n].stock[net.water] < U {
+            Err("вода ещё идёт от насоса, подождите минуту".into())
+        } else if free == 0 {
+            Err("в водовозе нет свободных баков".into())
+        } else {
+            Ok((COUNCIL - home - aboard).min(free))
+        })
     }
 
     /// Somebody else's crate in the player's beam.
@@ -1569,6 +1603,21 @@ impl World {
             .find(|x| x.0 == n && x.1 == d)
             .map(|x| x.2)
             .ok_or("в доке нет вашей машины")?;
+        if let Some(errand) = self.trade_council(n, car) {
+            let left = errand?;
+            self.trade_op(Op {
+                node: n,
+                dock: d,
+                car: Some(car),
+                from: At::Store,
+                to: At::Car,
+                why: Why::Council,
+                good: self.region.net.water,
+                left,
+                ..Op::default()
+            });
+            return Ok(json!({"units": left, "credits": 0, "to": "car"}));
+        }
         let free = self.fleet_cells(car).iter().filter(|c| c.is_none()).count();
         let lies: Vec<String> = self
             .trade_on_yard(n)
@@ -1835,7 +1884,13 @@ impl World {
                 })
                 .count()
         });
-        json!({"node": n.id, "place": n.place,
+        let council = car
+            .and_then(|c| self.trade_council(i, c.2))
+            .map(|r| match r {
+                Ok(k) => json!({"n": k}),
+                Err(why) => json!({"n": 0, "why": why}),
+            });
+        json!({"node": n.id, "place": n.place, "council": council,
             "dock": car.map(|c| n.docks[c.1].id.clone()),
             "car": car.map(|c| self.region.fleet.cars[c.2].id.clone()),
             "free": free, "mine": mine, "foreign": foreign, "fee": FEE,
