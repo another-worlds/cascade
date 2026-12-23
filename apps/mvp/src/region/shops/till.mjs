@@ -90,7 +90,7 @@ export function tillPages(R) {
           ui.text(say(list.find((x) => x.id === id)) || 'в руках · ещё не оплачено', 54, y + 75, 32, C.dim, {weight: 500, max: 860}); y += 92;
         });
         const to = hatchOf(s), pw = to ? 680 : ui.w - 56;
-        if (to) ui.button({id: 'send', x: 40 + pw, y: y + 2, w: ui.w - 68 - pw, h: 96, text: 'И в хранилище', sub: `ближний люк: ${to}`, size: 42, disabled: poor, hint: `оплатить ${money(sum)} и отправить в своё хранилище`, onPress: pay(t, s, to)});
+        if (to) ui.button({id: 'send', x: 40 + pw, y: y + 2, w: ui.w - 68 - pw, h: 96, text: 'И в хранилище', sub: `ближний люк: ${to}`, size: 42, disabled: poor, hint: `отправить в своё хранилище за ${money(sum)}`, onPress: pay(t, s, to)});
         ui.button({id: 'pay', x: 28, y: y + 2, w: pw, h: 96, text: poor ? 'Не хватает денег' : `Оплатить${un.length > 1 ? ` всё (${un.length})` : ''}`, right: money(sum), rightColor: poor ? C.red : C.green, size: 52, accent: true, disabled: poor, hint: `оплатить ${money(sum)}`, onPress: pay(t, s)});
         y += 112;
       } else {

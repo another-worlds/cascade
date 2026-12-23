@@ -6,7 +6,7 @@
 //   city     out of the flat, down by the lift → a bowl of noodles by the well,
 //            eaten → «Калибр»: a pistol is taken, put back, taken again and
 //            paid for; a rifle onto the back → «Резьба»: a module, put on the
-//            suit at the till
+//            suit at the till; a weapon case is sent into one's own store
 //   station  from the ship: soup in the canteen «Орбита» → «Затвор»: a battery
 //            → «Форсаж»: a ship's module in both hands
 //   ring     the noodle shop, the bar, the shop of old things: one thing each
@@ -50,11 +50,11 @@ function installShops() {
     },
     /** Back on its shelf. */
     back: (id, f, i) => { const h = B.held().id; B.look(S.pointOf(id, f, i)); const said = M.visorLines(); B.key('KeyE'); B.idle(); if (B.held() || !B.shop(id).goods.some((q) => q.id === h)) B.stop(`not back: ${JSON.stringify(said)} ${JSON.stringify(R.log.at(-1))}`); return said; },
-    /** To the till, the button that pays. */
-    pay: (id) => {
+    /** To the till, the button that pays; `how`: another one of them. */
+    pay: (id, how = 'оплатить') => {
       const s = def(id), y = s.till.yaw * a, n = [-Math.sin(y), -Math.cos(y)], w0 = R.wallet(), owed = B.owed().reduce((q, x) => q + x[2], 0);
       if (s.kind !== 'food') B.before([s.till.at[0], s.till.at[2]], n, 0.95, 0.25);
-      const button = B.button(`till:${id}`, 'оплатить'); B.wait(0.3);
+      const button = B.button(`till:${id}`, how); B.wait(0.3);
       return {button, owed, paid: w0 - R.wallet(), left: B.owed().length, note: R.screens.byId[`till:${id}`].note?.text};
     },
     use: (s = 7) => { const n = R.log.length, id = B.held().id; B.key('KeyF', 3.4); B.idle(s); return {log: R.log.slice(n).filter((x) => x.kind === 'thing_use').map((x) => [x.ok, x.reason]), left: B.held()?.id === id ? B.held().data.ml ?? B.held().kind : null}; },
@@ -106,6 +106,9 @@ await runBot('route-shops', async ({opt, log, check, shot, ev}) => {
     const long = await buy('city_arms', 'carbine', 'city-carbine');
     const worn = await ev(() => { const B = __bot; if (B.held()) { B.key('KeyG'); B.idle(); } const p = B.person(); return {sling: p.sling?.kind ?? null, sling2: p.sling2?.kind ?? null, hip: p.hip?.kind ?? null}; });
     check('длинное село на спину', [worn.sling, worn.sling2].includes('carbine'), {long: long.name, ...worn});
+
+    const sent = await ev(() => { const B = __bot, p = B.pick('city_arms', 'guncase'), q = B.pay('city_arms', 'отправить'); return {...p, ...q, hand: B.held()?.kind ?? null}; });
+    check('оружейный кейс оплачен и отправлен в своё хранилище', sent.paid === sent.owed && sent.paid > 0 && sent.left === 0 && !sent.hand && /хранилище/.test(sent.note ?? ''), sent);
 
     const mods = await ev(() => __bot.come('city_modules')); log('у «Резьбы»', mods); await shot('city-modules');
     await setup('city_modules');
