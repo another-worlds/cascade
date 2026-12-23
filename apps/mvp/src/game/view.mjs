@@ -127,7 +127,7 @@ export function createView(world, places, opts = {}) {
       if (b.cut) {
         b.group.updateMatrix();
         const u = (id === 'settlement' ? moon : planet).material.uniforms;
-        u.uCut.value.set(...b.cut);
+        u.uCut.value.set(...b.cut); u.uCut2.value.set(0, 0, 0, 0); // the second one is of the place that was near last (the prison)
         u.uCutM.value.copy(b.group.matrix).invert();
       }
       if (b.cuts && d < 2_000) {

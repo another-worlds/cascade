@@ -697,11 +697,14 @@ impl World {
             }
             match pid.as_str() {
                 "city" | "station" | "belt_station" => return true,
-                // The dome of the settlement, and the port's halls before it.
+                // The town hangs in a closed shaft: the drum over it, the rooms
+                // on its rim, the lock and the port's halls (models/mine.json).
                 "settlement"
-                    if l[1] < 140.0
-                        && (l[0].hypot(l[2]) < 398.0
-                            || (l[0].abs() < 90.0 && l[2] > 380.0 && l[2] < 442.0)) =>
+                    if ((l[0] + 12.0).hypot(l[2] - 248.5) < 114.0 && l[1] < 48.0)
+                        || (l[0].abs() < 90.0
+                            && l[2] > 350.0
+                            && l[2] < 442.0
+                            && l[1] < 14.0) =>
                 {
                     return true;
                 }
@@ -1653,6 +1656,11 @@ mod tests {
     use super::super::super::World;
     use super::*;
 
+    /// The eyes of somebody in the drill hall of the moon town.
+    const HALL: V3 = [-5.0, 1.7, 372.0];
+    /// And on its landing field.
+    const FIELD: V3 = [70.0, 1.7, 530.0];
+
     fn at(w: &World, l: V3) -> V3 {
         w.places.get("settlement").unwrap().frame.to_system(l)
     }
@@ -1660,7 +1668,7 @@ mod tests {
     #[test]
     fn a_thing_is_in_one_place_and_water_is_counted() {
         let mut w = World::new(1);
-        let eye = at(&w, [0.0, 1.7, 312.0]);
+        let eye = at(&w, HALL);
         w.set_person(&[eye[0], eye[1], eye[2], 0.0, 0.0, 0.0, 0.0]);
         let act = |w: &mut World, mut a: Value| {
             a["actor_pos"] = json!(eye);
@@ -1682,7 +1690,7 @@ mod tests {
         assert!(w.thing_in_hand().is_none());
         // A thing put down lies on the floor under the aim, and comes back.
         act(&mut w, json!({"kind": "thing_draw", "slot": 0}));
-        let aim = at(&w, [0.6, 0.4, 311.0]);
+        let aim = at(&w, [HALL[0] + 0.6, 0.4, HALL[2] - 1.0]);
         let r = act(&mut w, json!({"kind": "thing_drop", "pos": aim}));
         assert_eq!(r["ok"], true, "{r}");
         let id = r["thing"].as_str().unwrap().to_string();
@@ -1693,7 +1701,7 @@ mod tests {
             .frame
             .to_local(w.thing_pos(&w.thing(&id).unwrap()).unwrap());
         assert!(l[1].abs() < 1e-3, "on the floor: {l:?}");
-        let far = at(&w, [0.0, 1.7, 306.0]);
+        let far = at(&w, [HALL[0], 1.7, HALL[2] - 6.0]);
         let r = w.act(&json!({"kind": "thing_take", "thing": id, "actor_pos": far}));
         assert_eq!(r["ok"], false);
         let r = act(&mut w, json!({"kind": "thing_take", "thing": id}));
@@ -1704,7 +1712,7 @@ mod tests {
     #[test]
     fn the_suit_holds_air_outside_and_the_dome_fills_it() {
         let mut w = World::new(1);
-        let inside = at(&w, [0.0, 1.7, 312.0]);
+        let inside = at(&w, HALL);
         let outside = at(&w, [0.0, 1.7, 700.0]);
         assert!(w.air_at(inside));
         assert!(!w.air_at(outside));
@@ -1739,7 +1747,7 @@ mod tests {
 
     #[test]
     fn the_pack_off_the_back_keeps_what_is_in_it() {
-        let (mut w, eye) = person([0.0, 1.7, 312.0], 0.0);
+        let (mut w, eye) = person(HALL, 0.0);
         let bottle = w.thing_make("bottle", Value::Null, TLoc::Pack);
         let (used, cap) = w.pack_volume();
         assert!((used - 0.7).abs() < 1e-9 && cap == 32.0);
@@ -1760,7 +1768,7 @@ mod tests {
 
     #[test]
     fn a_thing_goes_where_the_player_says_or_the_answer_has_litres() {
-        let (mut w, eye) = person([0.0, 1.7, 312.0], 0.0);
+        let (mut w, eye) = person(HALL, 0.0);
         let id = w.thing_make("wrench", Value::Null, TLoc::Hand);
         let r = do_act(&mut w, eye, json!({"kind": "thing_stow", "slot": 0}));
         assert_eq!(r["reason"], "это место на поясе занято");
@@ -1786,7 +1794,7 @@ mod tests {
 
     #[test]
     fn a_thrown_thing_flies_an_arc_and_comes_to_rest_on_a_floor() {
-        let (mut w, eye) = person([0.0, 1.7, 312.0], 0.0);
+        let (mut w, eye) = person(FIELD, 0.0);
         let id = w.thing_make("bottle", Value::Null, TLoc::Hand);
         let fr = w.places.get("settlement").unwrap().frame.clone();
         // Where nothing stands in the way.
@@ -1801,7 +1809,7 @@ mod tests {
         let path = r["path"].as_array().unwrap();
         let rest = fr.to_local(w.thing_pos(&w.thing(&id).unwrap()).unwrap());
         assert!(rest[1].abs() < 1e-3, "on the floor: {rest:?}");
-        let flew = (rest[0].powi(2) + (rest[2] - 312.0).powi(2)).sqrt();
+        let flew = (rest[0] - FIELD[0]).hypot(rest[2] - FIELD[2]);
         assert!((9.0..16.0).contains(&flew), "it flew: {rest:?}");
         // At 1.62 m/s² from 1.7 m with 2 m/s up it is three seconds, more
         // when it knocks against something on the way.
@@ -1817,7 +1825,7 @@ mod tests {
     #[test]
     fn rest_heals_at_once_and_a_bed_twice_as_fast() {
         let heal = |mode: f64, fed: bool| {
-            let (mut w, eye) = person([0.0, 1.7, 312.0], mode);
+            let (mut w, eye) = person(HALL, mode);
             w.fight.fighter.health = 40;
             w.fight.fighter.last_hit_t = w.t;
             if fed {
