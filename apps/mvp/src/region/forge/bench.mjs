@@ -191,13 +191,20 @@ export function createBench(R) {
       }
       if (all && o.kind !== 'service') at([base(o)[0], base(o)[1] + 0.03, base(o)[2] - 0.15], 0.3, {what: 'check'});
       if (o.kind === 'service') {
-        for (const p of o.parts) if (p.state === 'fixed' && p.slot !== 'body' && !o.parts.some((x) => x !== p && (data.parts[x.id].needs ?? []).includes(p.slot))) { const v = views.get(p.slot); if (v && !v.path) at(middle(v), 0.045, {what: 'strip', slot: p.slot, bias: -0.12}); }
+        for (const p of o.parts) {
+          if (p.state !== 'fixed' || p.slot === 'body') continue;
+          const v = views.get(p.slot), by = keeper(o, p);
+          if (v && !v.path) at(middle(v), 0.045, by ? {what: 'kept', slot: p.slot, by, bias: -0.04} : {what: 'strip', slot: p.slot, bias: -0.12});
+        }
         if (all && meters()?.ok !== false) at([base(o)[0], base(o)[1] + 0.02, base(o)[2]], 0.07, {what: 'check'});
         if (fitting(o)) at([68.12, TOP, -44.6], 0.34, {what: 'mat', bias: 0.5});
       }
     } else if (o.phase === 'ready' && check == null && !(o.job && o.kind === 'service')) at([base(o)[0], base(o)[1] + 0.03, base(o)[2] - 0.15], 0.32, {what: 'take'});
     return c;
   }
+
+  /** What has to come off before this part does. */
+  const keeper = (o, p) => o.parts.findLast((x) => x !== p && (data.parts[x.id].needs ?? []).includes(p.slot))?.slot ?? null;
 
   /** The middle of a part's body, not its seat. */
   const MID = new THREE.Vector3();
@@ -295,6 +302,7 @@ export function createBench(R) {
         fast = {slot: look.slot, i: look.i, t: 0, need: data.parts[p.id].fix[look.i].s, k: 0};
         return true;
       }
+      case 'kept': return true;
       case 'strip': {
         const slot = look.slot, v = views.get(slot), n = data.parts[v.id].fix.length;
         if (live(o, slot)) { R.toast('Катушка под током', 'сначала снимите ячейку', 3); return true; }
@@ -354,6 +362,7 @@ export function createBench(R) {
       }
       case 'arm': return [`E — собрать рукой верстака, ${st().bench.arm_fee} кр`, 'обычное качество, без ваших рук'];
       case 'strip': { const d = data.parts[o.parts.find((x) => x.slot === look.slot).id], k = R.holdK(`strip:${look.slot}`); if (live(o, look.slot)) return ['Катушка под током', 'сначала снимите ячейку']; return [`Держите E — снять: ${d.short ? low(d.name).split(',')[0] : low(d.name)}`, k ? R.squares(k) : 'другой узел — на экране или из рюкзака']; }
+      case 'kept': return [`Сначала снимите ${ACC[look.by]}`, `иначе ${SLOT[look.slot]} не выйдет`];
       case 'mat': return [`E — положить на мат: ${low(data.parts[fitting(o)?.module.part]?.name ?? 'Узел')}`, ''];
       case 'check': return [o.kind === 'service' ? 'E — закрыть и проверить' : 'E — проверить сборку', ''];
       case 'take': return [`E — взять: ${st().bench.result?.name ?? o.name}`, ''];

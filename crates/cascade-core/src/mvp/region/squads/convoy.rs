@@ -83,7 +83,7 @@ impl World {
     }
 
     /// Metres along the convoy's road of a point.
-    fn convoy_s(&self, xz: [f64; 2]) -> f64 {
+    pub(super) fn convoy_s(&self, xz: [f64; 2]) -> f64 {
         let road = &self.region.squads.cfg.convoy.road;
         self.region
             .roads
@@ -168,6 +168,46 @@ impl World {
 
     fn convoy_say(&mut self, who: &str, text: &str) {
         self.message(who, text, "convoy");
+    }
+
+    /// Something that cannot wait: a shout over the radio.
+    fn convoy_shout(&mut self, who: &str, text: &str) {
+        self.message_now(who, text, "convoy");
+    }
+
+    /// The wheel that the convoy changes by hand (`a_squad_mend`) is nobody
+    /// else's job.
+    pub(crate) fn squad_minds(&self, i: usize, part: &str) -> bool {
+        let c = &self.region.squads.convoy;
+        part == WHEEL && matches!(c.phase.as_str(), "fight" | "mend") && c.trucks.contains(&i)
+    }
+
+    /// Is it the armoured car whose crew rides with the player?
+    pub(crate) fn squad_mates(&self, i: usize) -> bool {
+        let c = &self.region.squads.convoy;
+        c.apc == i
+            && matches!(c.phase.as_str(), "road" | "fight" | "mend" | "on")
+            && self.region.squads.group(&c.crew).is_some()
+    }
+
+    /// The player moved from one seat of the armoured car to another: who sat
+    /// there (or was to come back there) takes the seat that is free now.
+    pub(crate) fn squad_swap(&mut self, from: usize, to: usize) {
+        let crew = self.region.squads.convoy.crew.clone();
+        let Some(k) = self.region.squads.group(&crew) else {
+            return;
+        };
+        let g = &mut self.region.squads.groups[k];
+        for m in g.men.iter_mut() {
+            if m.fights() && m.seat == Some(to) {
+                m.seat = Some(from);
+            }
+            if m.home == Some(to) {
+                m.home = Some(from);
+            }
+        }
+        self.region.squads.convoy.seat = Some(to);
+        self.squad_seats(k);
     }
 
     fn convoy_phase(&mut self, to: &str) {
@@ -373,7 +413,7 @@ impl World {
                     "Это мой грузовик! Стреляйте мимо, а не по мне!",
                 )
             };
-            self.convoy_say(who, text);
+            self.convoy_shout(who, text);
         }
         true
     }
@@ -555,13 +595,19 @@ impl World {
             }
         }
         let rolls = !boards && matches!(c.phase.as_str(), "road" | "on");
-        if c.phase == "fight" && !wreck {
-            if npc && c.told & 32 == 0 {
+        if matches!(c.phase.as_str(), "fight" | "mend") {
+            if c.phase == "fight" && npc && !wreck && c.told & 32 == 0 {
                 self.region.squads.convoy.told |= 32;
                 self.convoy_cover(&c, a);
             }
+            // The second truck stands behind the first one, whatever has
+            // become of the armoured car.
             if let Some(b) = c.trucks.get(1).copied() {
-                self.convoy_gap(b, a, 34.0, cfg.speed);
+                if c.phase == "mend" && c.hurt == 1 {
+                    self.fleet_halt(b, true);
+                } else {
+                    self.convoy_gap(b, a, 34.0, cfg.speed);
+                }
             }
         }
         if waited > cfg.alone_s {
@@ -662,13 +708,14 @@ impl World {
         self.fleet_go(c.apc, &pts, 15.0);
     }
 
-    /// Hold a distance behind another vehicle by the speed's limit.
+    /// Hold a distance behind another vehicle by the speed's limit; behind one
+    /// that stands it stands too.
     fn convoy_gap(&mut self, i: usize, ahead: usize, gap: f64, top: f64) {
         let d = d2(self.fleet_at(i).0, self.fleet_at(ahead).0);
         let v = self.region.fleet.cars[ahead].v.max(0.0);
         if let Some(g) = self.region.fleet.cars[i].go.as_mut() {
             g.v_max = (v + (d - gap) * 0.35).clamp(0.0, top);
-            g.hold = d < gap * 0.45;
+            g.hold = d < gap * 0.45 || (v < 0.3 && d < gap);
         }
     }
 
@@ -764,6 +811,9 @@ impl World {
                     && !self.region.fleet.cars[a].wreck
                     && sa >= bend - cfg.trigger
                 {
+                    if let Some(a) = c.trucks.first() {
+                        self.squad_mine(*a);
+                    }
                     self.convoy_wound(0);
                 }
                 if t - c.since > 4.0 {
@@ -860,7 +910,7 @@ impl World {
         self.convoy_phase("fight");
         self.region.squads.convoy.loot_t = self.t + 40.0;
         self.story_done("convoy_ambush");
-        self.convoy_say(
+        self.convoy_shout(
             "Водитель Санчес",
             "Засада! Справа за камнями, и две багги! Дорога перекрыта!",
         );
@@ -901,10 +951,21 @@ impl World {
         };
         self.region.squads.convoy.hurt = k;
         self.squad_blow_wheel(i);
-        self.convoy_say(
+        self.convoy_shout(
             "Водитель Санчес",
             "Колесо! Правое переднее, в лохмотья. Дальше не поеду.",
         );
+    }
+
+    /// The mine under the right front wheel: seen and heard far along the road.
+    pub(super) fn squad_mine(&mut self, i: usize) {
+        let Some(d) = self.fleet_def(i).cloned() else {
+            return;
+        };
+        let w = d.wheels.get(1).copied().unwrap_or([1.2, -3.0]);
+        let c = &self.region.fleet.cars[i];
+        let (p, up) = (c.to_system([w[0] + 0.4, 0.15, w[1]]), c.up());
+        self.squad_event(fire::BLAST, p, up, fire::G_ROCKET, Side::Rust, false);
     }
 
     /// The right front wheel of a vehicle is shot to pieces.
@@ -1165,12 +1226,11 @@ impl World {
         Ok(json!({"kit": true}))
     }
 
-    /// The box with tools on a vehicle's right side, ahead of the gunner's
-    /// door.
+    /// The box with tools on a vehicle's right side, behind the front door.
     pub(super) fn squad_box(&self, i: usize) -> V3 {
         let c = &self.region.fleet.cars[i];
         let w = self.fleet_def(i).map_or(1.3, |d| d.wid * 0.5);
-        c.to_system([w + 0.14, 1.12, -0.5])
+        c.to_system([w + 0.13, 1.36, 0.35])
     }
 
     /// The wheel that waits for a pair of hands.
@@ -1291,11 +1351,24 @@ impl World {
             self.convoy_fail("Ни один ящик не дошёл. Капитан платит за бой, не за груз.");
             return;
         }
+        let cfg = &self.region.squads.cfg.convoy;
+        let (each, all) = (
+            cfg.pay_crate,
+            cfg.load.iter().map(Vec::len).sum::<usize>() as i64,
+        );
+        let job = self
+            .region
+            .story
+            .index("convoy")
+            .map_or(0, |i| self.region.story.defs[i].reward.credits);
         self.convoy_say(
             "Капитан заставы",
             &format!(
-                "Дошло ящиков: {}. За них {} кредитов, остальное по наряду.",
-                c.came, c.paid
+                "Мехцех принял {} из {all}. {} × {each} = {} кредитов за ящики и {job} за наряд: всего {}. Спасибо, стрелок. С вами доехали.",
+                super::raid::boxes(c.came),
+                c.came,
+                c.paid,
+                c.paid + job
             ),
         );
         self.story_done("convoy_done");

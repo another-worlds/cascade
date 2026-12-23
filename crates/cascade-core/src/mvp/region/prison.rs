@@ -617,6 +617,10 @@ impl World {
             self.prison_cars(feet);
         }
         match self.region.prison.phase {
+            Phase::Intake | Phase::Escort if out => {
+                self.prison_alarm("ушёл из-под конвоя");
+                self.prison_out();
+            }
             Phase::Intake | Phase::Escort => self.prison_led(&here, feet),
             Phase::Held => self.prison_serve(dt, &here, out),
             Phase::Served => {
@@ -659,8 +663,8 @@ impl World {
         self.fact("prison_cell", json!({"first": first}));
         if first {
             self.prison_say("rules");
-            self.story_done("law_cell");
         }
+        self.story_done("law_cell");
     }
 
     /// The sentence runs where a convict may be.
@@ -787,6 +791,8 @@ impl World {
         let at = self.region.person.eyes.unwrap_or_default();
         let s = &mut self.region.prison;
         let quiet = s.alarm.is_none();
+        // Who slips away at the gate has not been inside yet.
+        let slipped = s.phase == Phase::Intake;
         s.phase = Phase::Escaped;
         s.guide = None;
         // Who left unseen has a head start.
@@ -807,7 +813,9 @@ impl World {
                 ("own:escape".into(), "Побег из «Тишины»".into()),
             ];
         }
-        self.story_done("law_out");
+        if !slipped {
+            self.story_done("law_out");
+        }
         self.prison_say("out");
     }
 

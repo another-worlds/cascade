@@ -237,7 +237,7 @@ export function createHands(R) {
   }
   /** The last thing put away, back into the hand; or away with what is in it. */
   function quick() {
-    const p = person(), all = [...(p.belt ?? []), p.hip, ...(p.back?.items ?? [])].filter(Boolean);
+    const p = person(), all = [...(p.belt ?? []), p.hip, p.sling, ...(p.back?.items ?? [])].filter(Boolean);
     const d = all.find((x) => x.id === lastAway) ?? (p.belt ?? []).find(Boolean);
     if (!d) { if (held) return stow(); R.toast('На поясе ничего нет'); return true; }
     return draw(d, {thing: d.id}, whereOf(d.loc));

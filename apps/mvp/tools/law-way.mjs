@@ -105,13 +105,13 @@ export async function giveUp(bot, tag = 'story') {
   log(`${tag}: the order`, d);
   check('the patrol comes by road with the siren and orders to stop', d.t != null && d.siren && /остановите|стойте|вас видит|Не двигайтесь/i.test(d.lines?.[0] ?? ''), d);
   await shot('order');
-  await sound?.('of the patrol', 1.5, ['law_siren']);
   const e = await ev(() => {
     const W = window.__law, {M} = W;
     M.input({KeyR: true}); W.go(1.7); M.input({KeyR: false}); W.go(0.3);
     return {status: W.law().status, last: W.R.log.filter((x) => x.kind === 'law_surrender').at(-1)};
   });
   check('R held at the wheel gives up', e.status === 'arrest' && e.last?.ok, e);
+  await sound?.('of the patrol', 1.2, ['law_siren']);
 }
 
 /** From the arrest to the prison's yard: the same way after any arrest. */

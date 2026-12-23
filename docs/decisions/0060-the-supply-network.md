@@ -34,6 +34,9 @@ other games do it.
    the receiver runs dry against the time of the trip. Water and food for people
    count three times when they run short. Crates that are promised or on their way
    are booked, and a node takes no more trucks than it has docks (the hub nine).
+   A tanker leaves while the receiver has water for 45 minutes. While the player
+   carries the council's water, the network sends none to the settlement, at most
+   for 30 minutes after the pump runs again: nobody races him home.
 5. **The twelve trucks are real vehicles.** They drive in the lane, wait for a
    dock, are loaded crate by crate, can be stopped, robbed and shot (ADR 0062).
    Until a person looks for the first time the same trips run as timers. Then
@@ -49,8 +52,8 @@ other games do it.
 ## Consequences
 
 - Without the player the taps of the settlement stay dry for over an hour. Six
-  crates of water open them. A bottle that cost 9 credits costs 6 again, or less
-  when the network has brought water too.
+  crates of water open them, and the taps then run on for at least an hour. A
+  bottle that cost 9 credits or more costs 7 or less.
 - Only the player's account cannot go below zero. A node buys on credit without
   end, so nobody goes bankrupt.
 - **The ledger does not ask where a crate comes from that another part gives in.**
@@ -68,10 +71,10 @@ other games do it.
 
 ## How it was checked
 
-In the run of 05:42 (ADR 0059) all of these passed but one.
-`six_tanks_of_water_open_the_taps_and_the_network_goes_on` expects a bottle at 6
-credits, and in the second of its three cases it cost 3, because the store was
-fuller. The test or the price has to change.
+In the run of 06:19 all of these passed. In the run of 05:42 (ADR 0059) one had
+failed: `six_tanks_of_water_open_the_taps_and_the_network_goes_on` found a bottle
+too cheap, because the network's tanker had come before the player. The network
+now waits for him, and the test compares the price with the price before.
 
 - `net/tests.rs`: `goods_are_conserved_and_prices_stay_in_bounds_for_three_hours`
   (the ledgers of all 15 goods exact, the prices in their bounds),
