@@ -78,6 +78,9 @@ pub struct ModuleDef {
     pub text: String,
     /// What it changes: a share at the shop's quality (0.15 is +15 %).
     pub effect: BTreeMap<String, f64>,
+    /// The same with a crystal on the board, and what that costs elsewhere.
+    pub boost: BTreeMap<String, f64>,
+    pub cost: BTreeMap<String, f64>,
     pub a: f64,
     pub parts: Vec<String>,
 }

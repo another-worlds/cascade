@@ -200,7 +200,8 @@ export function createVehicles(R) {
     return true;
   }
 
-  function leave() {
+  /** Get out; `look` = a system point the eyes end on (else along the machine). */
+  function leave(look = null) {
     if (!me || g.anim) return false;
     const c = cars[me.i], seat = me.seat;
     const r = R.act('vehicle_leave', {});
@@ -216,7 +217,8 @@ export function createVehicles(R) {
     const end = () => frame.toLocal(mad(feet, up, BODY.eye));
     const path = through(c, seat, from, end(), true);
     // Out of the door one looks along the machine, half away from it.
-    const e = c.def.seats[seat].exit, toQ = qYawPitch(Math.abs(e[0]) > 0.5 ? -Math.sign(e[0]) * 0.75 : Math.PI, -0.08);
+    const e = c.def.seats[seat].exit, v = look && frame.dirToLocal(norm(sub(look, frame.toSys(end()))));
+    const toQ = v ? qYawPitch(Math.atan2(-v[0], -v[2]), clamp(Math.asin(v[1]), -0.5, 0.3)) : qYawPitch(Math.abs(e[0]) > 0.5 ? -Math.sign(e[0]) * 0.75 : Math.PI, -0.08);
     let t = 0, shut = false;
     const dur = c.kind === 'truck' ? 1.25 : 0.95;
     const a = {

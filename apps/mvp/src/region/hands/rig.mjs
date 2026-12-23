@@ -32,7 +32,8 @@ function wrap(R, tight = 0) {
     let y = F.k[1], z = F.k[2], prev = 0; const a = [];
     for (let j = 0; j < 3; j++) {
       const r = R + (F.r[j] + F.r[j + 1]) / 2 - tight, dy = cy - y, dz = cz - z, dist = Math.hypot(dy, dz);
-      const to = Math.atan2(-dy, -dz); // the direction's turn down from −z
+      let to = Math.atan2(-dy, -dz); // the direction's turn down from −z
+      if (to < -Math.PI / 2) to += 2 * Math.PI; // a joint past the middle of a thin bar
       const off = Math.asin(Math.min(1, r / Math.max(dist, 1e-6)));
       let dir = to - off;
       dir = Math.max(prev - 0.05, Math.min(prev + (j === 0 ? 1.45 : 1.75), dir));

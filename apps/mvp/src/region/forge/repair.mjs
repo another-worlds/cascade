@@ -78,7 +78,7 @@ export function createRepair(R) {
     b.table.mesh.position.set(0, 0.165, -0.0058); b.table.mesh.rotation.x = PI; b.table.mesh.material.color.setScalar(0.74);
     b.cover.add(b.table.mesh);
     b.table.draw('', (c, w, h) => drawTable(c, w, h, m));
-    b.ring = add(once('fr:ring', () => { const k = new Kit(); k.z([[0.034, 0], [0.04, 0], [0.04, 0.003], [0.034, 0.003], [0.034, 0]], P.cyan, 0); return k.merge(); })); b.ring.visible = false;
+    b.ring = add(once('fr:hint', () => { const k = new Kit(); k.z([[0.034, 0], [0.04, 0], [0.04, 0.003], [0.034, 0.003], [0.034, 0]], P.cyan, 0); return k.merge(); })); b.ring.visible = false;
     m.units.forEach((u, i) => {
       const mesh = add(unitOf(u.id, r.cause === u.id && r.units[u.id] !== 'new'));
       b.units.set(u.id, {u, i, mesh, at: [...SEAT[i]], show: 0, turn: 0, flat: 0, bad: null});

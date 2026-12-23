@@ -1699,11 +1699,6 @@ fn full_box(need: f64, left: f64) -> String {
     )
 }
 
-/// The feet under the eyes of a standing body.
-pub(crate) fn feet(eyes: V3, up: V3) -> V3 {
-    mad(eyes, scale(up, 1.0), -1.7)
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::super::World;

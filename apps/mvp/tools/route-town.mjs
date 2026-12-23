@@ -1,5 +1,5 @@
 // The way through the moon town on foot and by truck: the inn (or the gallery
-// over the shaft, --from=gallery), its bridge, the drill hall, the lock, the
+// over the shaft, --from=gallery; or only the drive, --from=garage), its bridge, the drill hall, the lock, the
 // landing field, the garage; the truck is rented at the desk there and goes
 // over the gate into the second bay of the freight yard, out of it by the
 // bay's own way, and home. Nothing but the body and the wheel moves anything.
@@ -8,7 +8,7 @@
 // through the town (the stories' bots, the shuttle's passengers) takes them
 // from here.
 //
-// Usage: node tools/route-town.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--from=gallery]
+// Usage: node tools/route-town.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--from=gallery|garage]
 import {pathToFileURL} from 'node:url';
 import {runBot} from './region-bot.mjs';
 import {installStory} from './story-kit.mjs';
@@ -27,20 +27,22 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     await ev(installStory);
     const start = await ev((from) => {
       const B = __bot;
-      B.jump(from === 'gallery' ? 'moon-gallery' : 'look-inn-common');
+      B.jump({gallery: 'moon-gallery', garage: 'look-garage-corner'}[from] ?? 'look-inn-common');
       B.wait(0.5);
       return {frame: B.g.frame.id, pos: B.g.body.pos.map((v) => +v.toFixed(2)), air: B.person().air_s ?? null};
     }, opt.from);
     log('the start', start);
-    check('the start is in the right place', start.frame === (opt.from === 'gallery' ? 'settlement' : 'hostel'), start);
+    check('the start is in the right place', start.frame === ({gallery: 'settlement', garage: 'garage'}[opt.from] ?? 'hostel'), start);
     await shot('start');
     const way = [...(opt.from === 'gallery' ? [] : INN.map((at) => ({in: 'hostel', at}))), ...TOWN];
+    if (opt.from !== 'garage') {
     const lock = await ev((way) => { const B = __bot, s = B.walk(way, {tol: 0.35, run: false}); return {s, frame: B.g.frame.id, pos: B.g.body.pos.map((v) => +v.toFixed(2)), air: B.person().air_s ?? null}; }, way);
     check(`from the ${opt.from === 'gallery' ? 'gallery' : 'inn over its bridge'} through the hall and the lock to the field`, Math.hypot(lock.pos[0], lock.pos[2] - 445) < 1.2, lock);
     await shot('field');
     const garage = await ev((way) => { const B = __bot, s = B.walk([...way, {in: 'garage', at: [3.2, 14]}, {in: 'garage', at: [3.2, 4]}], {tol: 0.5}); return {s, frame: B.g.frame.id, pos: B.g.body.pos.map((v) => +v.toFixed(2))}; }, FIELD);
     check('over the field to the garage', garage.frame === 'garage', garage);
     await shot('garage');
+    }
     const rent = await ev(() => {
       const B = __bot, w0 = B.R.wallet(), L = B.R.screens.byId.garage_desk.panel;
       B.walk([{in: 'garage', at: [9.4, 5]}, {in: 'garage', at: [12.6, -1.2]}], {tol: 0.25});
@@ -61,11 +63,15 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     check('the truck stands in the second bay', dock.off < 1.6, dock);
     check('nothing was hit on the way in', dock.hull > 0.99, dock);
     await shot('dock');
-    const out = await ev((at) => {
+    // Who else is about the yard: a truck of the network in the way out would hold ours.
+    const near = '() => { const B = __bot, f = B.g.frames.settlement, me = f.toLocal(B.car("v_truck1").pos); return B.R.vehicles.cars.filter((c) => c && !(c.flags & 512)).map((c) => { const p = f.toLocal(c.pos); return [c.id, ...p.map((v) => +v.toFixed(1)), +c.v.toFixed(1)]; }).filter((c) => Math.hypot(c[1] - me[0], c[3] - me[2]) < 80); }';
+    log('about the yard', await ev((n) => (0, eval)(n)(), near));
+    const out = await ev(([at, near]) => {
       const B = __bot, s = B.g.places.settlement.spots.find((q) => q.id === 'dock_2'), via = s.out.map((p) => B.R.geo.xz(B.g.frames.settlement.toSys([p[0], 0, p[1]])));
-      const t = B.drive({place: 'garage', spot: 'park_2'}, {via});
-      return {t, off: +(0, eval)(at)('garage', 'park_2').toFixed(2), hull: +B.car('v_truck1').hull.toFixed(2)};
-    }, spotAt);
+      let t = null, held = null;
+      try { t = B.drive({place: 'garage', spot: 'park_2'}, {via, max: 240}); } catch (e) { held = {said: String(e?.message ?? e).slice(0, 300), near: (0, eval)(near)()}; }
+      return {t, held, off: +(0, eval)(at)('garage', 'park_2').toFixed(2), hull: +B.car('v_truck1').hull.toFixed(2)};
+    }, [spotAt, near]);
     check('out of the bay by its own way and home to the garage', out.off < 4, out);
     check('nothing was hit on the way back', out.hull > 0.99, out);
     await shot('home');
