@@ -614,6 +614,7 @@ sources for the fixed pool (`game/lights.mjs`).
 | `R.stores.brief()` | what lies where, for a list: `{rows: [{id, short, name, n}], way: {n, s} \| null}`, the fullest first |
 | `R.stores.gate(h)`, `.phase(h, thing)` | what the hatch does now; where a thing is on its way: `{is: 'lies'\|'up'\|'down'\|'comes', s, k}` or null |
 | `R.stores.X.items(store)`, `.inside(thing)`, `.way()` | the things of a store (near a hatch), of a bag in it, what is under way |
+| `R.stores.mapPoints` | every hatch as a mark «Хранилище» of the wristband's map (kind `store`) |
 
 ### What the chambers give (`R.locks`)
 
