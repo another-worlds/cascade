@@ -4,13 +4,14 @@
 //            on, l: [..], u: {unit: way out 0..1}, hurt, bad: unit}, cam: 'eye'
 //            | [x, y, z] in the mechanism's metres, look, fov, sun, steer,
 //            tester: {…} (what its screen shows)}
+//            The part 'tire' of a truck: its wheel changed at the roadside.
 //   cost(o)  draws and triangles of one mechanism, open
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {createShadows} from '../src/game/shadows.mjs';
 import {createLightPool} from '../src/game/lights.mjs';
-import {buildVehicle, loadVehicles, LIVERIES} from '../src/region/vehicle-models.mjs';
-import {placeOn, makeNode, motionsOf} from '../src/region/nodes.mjs';
+import {buildVehicle, loadVehicles, loosePart, LIVERIES} from '../src/region/vehicle-models.mjs';
+import {JOBS, hubOf, placeOn, makeNode, motionsOf} from '../src/region/nodes.mjs';
 import {createTester} from '../src/region/nodes/tester.mjs';
 import {bandGeo} from '../src/region/nodes/signs.mjs';
 import {placeOf, solid} from '../src/region/nodes/common.mjs';
@@ -46,6 +47,8 @@ function car(kind, livery) {
 const machineOf = (part) => (part.startsWith('wheel') ? 'wheel' : part);
 function mechanism(v, kind, part) {
   const key = `${kind}/${part}`, machine = machineOf(part);
+  // The wheel at the roadside asks for what the story gives it (squads/wheel.mjs).
+  if (part === 'tire' && !made.has(key)) made.set(key, makeNode('tire', JOBS.tire.machine, hubOf(v.parts.wheel_fr.node), {radius: 0.62, half: 0.21, wheel: () => loosePart('truck', 'cargo', ['spin_1', 'squash_1'])}));
   if (!made.has(key)) made.set(key, makeNode(machine, forge.machines[machine], placeOn(nodes, kind, part, v.parts[part]?.node)));
   for (const [k, x] of made) if (k !== key) x.root.removeFromParent();
   const x = made.get(key); v.group.add(x.root);
@@ -65,9 +68,10 @@ function socket(x, w) {
 const bench = {
   LIVERIES,
   shot(o) {
-    const v = car(o.kind, o.livery ?? LIVERIES[o.kind][0]), x = mechanism(v, o.kind, o.part), machine = machineOf(o.part), node = nodes.kinds[machine], M = motionsOf(node), S = o.state ?? {};
+    const v = car(o.kind, o.livery ?? LIVERIES[o.kind][0]), x = mechanism(v, o.kind, o.part), machine = machineOf(o.part), node = nodes.kinds[machine] ?? nodes.jobs[machine], M = motionsOf(node), S = o.state ?? {};
+    for (const [i, w] of v.wheels.entries()) w.pivot.scale.setScalar(o.part === 'tire' && i === 1 ? 0.0001 : 1); // the truck's own steps aside
     const k = Array.isArray(S.k) ? S.k : M.map((_, i) => (S.k === 'open' ? 1 : S.k === 'half' ? (i < M.length - 1 ? 1 : 0.5) : 0));
-    const done = k.reduce((a, b) => a + b, 0), st = {k, on: S.on ?? 1, l: S.l ?? [0, 0, 0], u: S.u ?? {}, hurt: S.hurt ?? 0, t: S.t ?? 1.3, flow: S.flow ?? 1};
+    const done = k.reduce((a, b) => a + b, 0), st = {k, on: S.on ?? 1, l: S.l ?? [0, 0, 0], u: S.u ?? {}, hurt: S.hurt ?? 0, t: S.t ?? 1.3, flow: S.flow ?? 1, y: (x.def.stands ?? []).map(() => -v.wheels[1].pivot.position.y), gone: !!S.gone};
     for (let i = 0; i < 40; i++) { st.t += 0.05; x.pose(st); }
     for (const u of Object.values(x.B.units)) {
       const w = st.u[u.id] ?? 0, deep = node.steps.slice(0, node.units[u.id].open).reduce((a, e) => a + e.n, 0);
@@ -83,11 +87,12 @@ const bench = {
     const own = (p) => new THREE.Vector3(...p).applyMatrix4(x.root.matrix), eye = !o.cam || o.cam === 'eye' ? new THREE.Vector3(...x.eye) : own(o.cam), look = o.look ? own(o.look) : new THREE.Vector3(...x.look);
     if (o.steer) for (const w of v.wheels) if (w.steer) w.pivot.rotation.y = o.steer * D;
     v.damage(o.damage ?? 0, o.parts ?? {});
-    camera.fov = o.fov ?? 52; camera.updateProjectionMatrix();
+    camera.fov = o.fov ?? x.def.view ?? 52; camera.updateProjectionMatrix();
     camera.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, look, new THREE.Vector3(0, 1, 0))).premultiply(q);
     stage.position.copy(eye).applyQuaternion(q).negate();
     v.lod(eye.length() > 12 ? eye.length() : 5);
-    x.root.add(lamp); lamp.position.set(0, 0.45, 0.7); lamp.visible = o.lamp !== false;
+    const L = x.def.lamp ?? [0, 0.45, 0.7, 1.8];
+    x.root.add(lamp); lamp.position.set(L[0], L[1], L[2]); lamp.distance = L[3]; lamp.visible = o.lamp !== false;
     for (const m of extra) m.removeFromParent(); extra.length = 0;
     if (o.tester) {
       tester.hang(v.group, x); tester.show({...o.tester, m: forge.machines[machine]});

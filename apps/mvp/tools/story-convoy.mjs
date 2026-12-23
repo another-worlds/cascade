@@ -73,7 +73,8 @@ await run(async (page) => {
   });
   await shot('wheel');
   if (mend.phase !== 'on') {
-    for (const job of [0, 1, 2]) {
+    const jobs = await page.evaluate(() => window.__bot.C()?.mend?.of ?? 0);
+    for (let job = 0; job < jobs; job++) {
       await step(`работа ${job + 1}`, (B, a) => {
         const m = B.C()?.mend;
         if (!m) return 'the driver did it';
@@ -82,7 +83,7 @@ await run(async (page) => {
         B.M.input({KeyE: false}); B.go(0.3);
         return {t};
       }, job);
-      if (job < 2) await shot(`job-${job + 1}`);
+      if (job < jobs - 1) await shot(`job-${job + 1}`);
     }
   }
   await step('снова в броневике', (B, a) => B.sit('v_apc1', a), seat);

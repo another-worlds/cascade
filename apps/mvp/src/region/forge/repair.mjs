@@ -10,11 +10,11 @@
 // unit. What is broken, which motions there are and what they need is in the
 // core (region/forge/repair.rs, region/nodes.rs; `R.st.forge.repairs`,
 // `R.data.forge.nodes`).
-import {THREE, FEEL, PI, clamp, lerp, ease, placeOf, flatten} from '../nodes/common.mjs';
+import {THREE, FEEL, PI, clamp, lerp, ease, placeOf, flatten, inPieces} from '../nodes/common.mjs';
 import {dist, qYawPitch, qunrot, sub} from '../../game/math.mjs';
 import {eyeOf} from '../../body.mjs';
 import {Kit, P, solid, lit, once, low} from './kit.mjs';
-import {placeOn, makeNode, stand, motionsOf} from '../nodes.mjs';
+import {KINDS, JOBS, placeOn, hubOf, makeNode, stand, motionsOf} from '../nodes.mjs';
 import {createTester} from '../nodes/tester.mjs';
 import {createSigns, bandGeo} from '../nodes/signs.mjs';
 import {CUES, KICK} from '../nodes/sounds.mjs';
@@ -30,30 +30,37 @@ export function createRepair(R) {
   const ring = new THREE.Mesh(once('node:hint', () => { const k = new Kit(); k.z([[0.85, 0], [1, 0], [1, 0.05], [0.85, 0.05], [0.85, 0]], P.cyan, 0, [0, 0], 40); return k.merge(); }), solid());
   ring.visible = false; ring.userData.noCast = true;
   let look = null, act = null, cur = null, born = 0, auto = null;
-  const list = () => R.st.forge?.repairs ?? [];
+  /** What is broken near by; the convoy's wheel at the roadside is a guest among them: its state is in squads/convoy.rs. */
+  const list = () => { const a = R.st.forge?.repairs ?? [], b = R.squads?.mendCase?.(); return b ? [...a, b] : a; };
   const now = () => (R.st.forge?.t ?? 0) + Math.max(0, g.t - R.stT);
   const caseOf = (id) => list().find((r) => r.id === id) ?? null;
   const carOf = (x) => R.vehicles?.byId?.(x.car) ?? null;
 
   // ------------------------------------------------------------ on the vehicle
+  /** A mechanism with no vehicle, and its still and bent body for the distance. */
+  const bare = (id) => makeNode(id, data.machines[id], {p: [0, 0, 0], yaw: 180, s: 1});
+  const farOf = (id) => flatten(id, () => { const y = bare(id); y.pose({k: motionsOf(nodes.kinds[id]).map(() => 0), on: 1, l: [0, 0, 0], u: {}, hurt: 1, live: true, t: 1, flow: 0}); return y.B.root; });
+  // The shapes of all kinds are made little by little after the start.
+  const todo = Object.keys(KINDS).filter((id) => data.machines[id] && nodes.kinds[id]).flatMap((id) => [...inPieces(() => { for (const u of Object.values(bare(id).B.units)) u.shape(true); }), () => farOf(id)]);
+  let beat = 0;
   function make(r) {
-    const car = R.vehicles?.byId?.(r.car), m = data.machines[r.machine], node = nodes.kinds[r.machine];
+    const car = R.vehicles?.byId?.(r.car), m = data.machines[r.machine] ?? JOBS[r.machine]?.machine, node = nodes.kinds[r.machine] ?? nodes.jobs[r.machine];
     if (!car?.m?.group || !m || !node) return null;
-    const pivot = r.part.startsWith('wheel') ? car.m.parts?.[r.part]?.node : null, rig = makeNode(r.machine, m, placeOn(nodes, car.kind, r.part, pivot));
+    const pivot = r.part.startsWith('wheel') ? car.m.parts?.[r.part]?.node : null, rig = makeNode(r.machine, m, r.guest ? hubOf(pivot) : placeOn(nodes, car.kind, r.part, pivot), r.more);
     if (!rig) return null;
     const M = motionsOf(node), n = done(r);
     const x = {id: r.id, r, m, node, M, rig, root: rig.root, car: r.car, part: r.part, kind: r.machine, pivot, d: 99, speed: 0, done: null, tried: 0, wait: 0.4, junk: [], bands: [], kick: null, near: true, units: new Map(),
       S: {k: M.map((_, j) => (j < n ? 1 : 0)), on: r.live ? 1 : 0, l: rig.B.grip.locks.map((_, i) => (i < r.bolts ? 1 : 0)), u: {}, hurt: 1, live: r.live, t: Math.random() * 9, flow: 1}};
     // How many motions in a unit and a socket lie: the core counts them by steps.
     const upTo = (k) => node.steps.slice(0, k).reduce((q, e) => q + e.n, 0);
-    x.reads = {a: upTo(node.reads.a ?? 0), b: upTo(node.reads.b ?? 0)}; x.deep = Object.fromEntries(m.units.map((u) => [u.id, upTo(node.units[u.id]?.open ?? node.steps.length)]));
+    x.reads = {a: upTo(node.reads?.a ?? 0), b: upTo(node.reads?.b ?? 0)}; x.deep = Object.fromEntries(m.units.map((u) => [u.id, upTo(node.units[u.id]?.open ?? node.steps.length)]));
     m.units.forEach((u, i) => x.units.set(u.id, {u, i, U: rig.B.units[u.id], at: 'seat', way: 0, bad: null, fly: null, junk: null}));
     x.root.name = `forge-node-${r.id}`;
-    x.far = new THREE.Mesh(flatten(r.machine, () => { const y = makeNode(r.machine, m, {p: [0, 0, 0], yaw: 180, s: 1}); y.pose({k: M.map(() => 0), on: 1, l: [0, 0, 0], u: {}, hurt: 1, live: true, t: 1, flow: 0}); return y.B.root; }), solid());
-    x.far.visible = false; x.root.add(x.far);
+    if (!rig.def.always) { x.far = new THREE.Mesh(farOf(r.machine), solid()); x.far.visible = false; x.root.add(x.far); }
     car.m.group.add(x.root);
     cases.set(r.id, x);
-    if (g.t - born > 4) signs.burst(x, (p) => sysAt(x, p));
+    if (rig.def.stands) x.S.y = rig.def.stands.map(([a, b]) => groundAt(x, a, b));
+    if (g.t - born > 4 && !r.guest) signs.burst(x, (p) => sysAt(x, p));
     return x;
   }
   function drop(x) {
@@ -75,6 +82,9 @@ export function createRepair(R) {
   const markCar = (x, grip, out = V) => { placeOf(x.rig.B.root, grip.o, pt); return out.set(pt[0], pt[1], pt[2]).applyMatrix4(x.root.matrix); };
   const markSys = (x, grip) => sysOf(x, markCar(x, grip));
   const lookSys = (x) => sysOf(x, V.set(...x.rig.look));
+  /** How high the ground is under a place before a mechanism, in its own metres. */
+  const INV = new THREE.Matrix4();
+  function groundAt(x, a, b) { const [u, v] = R.geo.xz(sysOf(x, V.set(a, 0, b).applyMatrix4(x.root.matrix))); return toCar(x, R.geo.point(u, v, 0), V).applyMatrix4(INV.copy(x.root.matrix).invert()).y; }
   /** How a piece of the mechanism is turned, in the vehicle's frame. */
   const turnOf = (x, o, out) => { out.identity(); for (let q = o; q && q !== x.rig.B.root; q = q.parent) out.premultiply(q.quaternion); return out.premultiply(x.root.quaternion); };
   const toCar = (x, p, out) => { const c = carOf(x), v = qunrot(c.q, sub(p, c.pos)); return out.set(v[0], v[1], v[2]); };
@@ -92,6 +102,7 @@ export function createRepair(R) {
    */
   function plan(x, r) {
     const n = done(r), {M, node, m} = x, W = node.power;
+    if (r.guest) return r.kit && n < M.length ? {what: 'step', j: n, say: cap(M[n].step.open)} : {what: 'wait', say: r.kit ? 'Колесо на месте' : 'Нужен ключ'};
     if (!r.seen) return {what: 'see', say: 'Осмотрите узел: клавиша E'};
     if (r.test) return {what: 'wait', say: 'Идёт проверка: три секунды'};
     if (r.patch) return {what: 'wait', say: `Скрутка схватывается: ещё ${Math.max(0, Math.ceil(r.patch - now()))} с`};
@@ -122,6 +133,7 @@ export function createRepair(R) {
     const G = x.rig.B.grip, s = x.rig.s, n = done(r), {M, node} = x;
     const put = (grip, e) => { if (grip) out.push({p: markSys(x, grip), r: (grip.r ?? 0.05) * s, reach: 2.9, x, grip, ...e}); };
     const all = (what) => out.push({p: lookSys(x), r: x.rig.def.size * s, reach: 2.9, x, what});
+    if (r.guest) { if (r.kit && n < M.length) out.push({p: lookSys(x), r: x.rig.def.size, reach: 2.9, x, grip: G.steps[n], what: 'step', j: n}); return; }
     if (!r.seen) return all('see');
     if (r.patch || r.test) return all('wait');
     const shut = fresh(x, r), gone = x.m.units.some((u) => r.units[u.id] === 'out');
@@ -191,7 +203,7 @@ export function createRepair(R) {
         return;
       }
     } else if (!cases.has(knee.x.id)) rise();
-    if (knee) g.fovAdd = Math.min(0, VIEW - knee.fov) * ease(knee.out ? 1 - knee.k : knee.k);
+    if (knee) g.fovAdd = Math.min(0, (knee.x.rig.def.view ?? VIEW) - knee.fov) * ease(knee.out ? 1 - knee.k : knee.k);
   }
   /** Where a point is for the eyes on the knee: [yaw, pitch, distance]. */
   function angles(p, out) {
@@ -223,14 +235,15 @@ export function createRepair(R) {
   }
 
   // ------------------------------------------------------------ the work of the hands
-  const go = (x, kind, extra = {}) => R.act(kind, {id: x.id, ...extra}, sysAt(x, [0, 0, 0.08]), 3.2);
+  const go = (x, kind, extra = {}) => (x.r.guest ? R.act('squad_mend', {}, x.r.at, 2.9) : R.act(kind, {id: x.id, ...extra}, sysAt(x, [0, 0, 0.08]), 3.2));
   const A0 = [0, 0, 0], A1 = [0, 0, 0];
   /** Where the hand is now. */
   const target = (a) => (a.spot ? a.spot() : a.grip ? markSys(a.x, a.grip) : null);
   /** E held for `s` seconds on a handle, then `run`. */
   function begin(x, l, s, run, o = {}) {
-    const q = plan(x, x.r);
-    act = {x, what: l.what, j: l.j, i: l.i, unit: l.unit, which: l.which, grip: l.grip, spot: l.spot ?? null, s, run, t: -0.14, push: 0, v: 0, tan: [0, 0], feel: FEEL.screw, cues: null, ci: 0, last: [0, 0, 0], yaw: g.head?.yaw ?? 0, pitch: g.head?.pitch ?? 0, ...o,
+    const q = plan(x, x.r), kept = x.kept?.j === l.j && l.what === 'step' ? x.kept.t : -0.14;
+    x.kept = null;
+    act = {x, focus: x.rig.B.grip.marks?.[l.j] ?? null, what: l.what, j: l.j, i: l.i, unit: l.unit, which: l.which, grip: l.grip, spot: l.spot ?? null, s, run, t: kept, push: 0, v: 0, tan: [0, 0], feel: FEEL.screw, cues: null, ci: 0, last: [0, 0, 0], yaw: g.head?.yaw ?? 0, pitch: g.head?.pitch ?? 0, ...o,
       planned: l.what === 'pull' || (!q.secret && ['what', 'j', 'i', 'unit', 'which'].every((k) => q[k] === l[k]))};
     g.toast = null;
     const mine = act;
@@ -254,7 +267,9 @@ export function createRepair(R) {
   function work(dt) {
     const a = act;
     if (!a) return;
-    if (!g.keys.has('KeyE') || (knee && (knee.out || knee.x !== a.x)) || !cases.has(a.x.id)) { cancel(); return; }
+    // What falls falls to the end without the hand.
+    const falls = a.t / a.s >= (a.x.rig.def.falls?.[a.j != null ? a.x.M[a.j].step.id : ''] ?? 9);
+    if ((!g.keys.has('KeyE') && !falls) || (knee && (knee.out || knee.x !== a.x)) || !cases.has(a.x.id)) { cancel(); return; }
     if (knee && knee.k === 1) {
       // What the mouse did since the last step is the hand's push, not a look round.
       const mx = -(g.head.yaw - a.yaw) / MOUSE, my = (g.head.pitch - a.pitch) / MOUSE, push = (mx * a.tan[0] + my * a.tan[1]) / Math.max(dt, 1e-3) / 480;
@@ -262,6 +277,7 @@ export function createRepair(R) {
       const p = target(a);
       if (p) {
         angles(p, A1); tangent(a, a.last, A1, 0.3); a.last[0] = A1[0]; a.last[1] = A1[1]; a.last[2] = A1[2];
+        if (a.focus) angles(markSys(a.x, a.focus), A1);
         const k = (1 - Math.exp(-dt * (a.t < 0 ? 7 : 4.5))) * 0.85;
         a.yaw = clamp(a.yaw + (A1[0] - a.yaw) * k, -1.35, 1.35); a.pitch = clamp(a.pitch + (A1[1] - a.pitch) * k, -1.3, 0.95);
       }
@@ -270,13 +286,14 @@ export function createRepair(R) {
     const was = clamp(a.t / a.s);
     a.t += dt * (a.t < 0 ? 1 : clamp(1 + a.push, 0.15, 4));
     const p = clamp(a.t / a.s); a.v = (p - was) / Math.max(dt, 1e-3) * a.s;
-    while (a.cues && a.ci < a.cues.length && p >= a.cues[a.ci][0]) { const [, name, gain] = a.cues[a.ci++]; R.sfx(name, {gain, at: target(a), back: a.what === 'back'}); }
+    while (a.cues && a.ci < a.cues.length && p >= a.cues[a.ci][0]) { const [, name, gain] = a.cues[a.ci++]; if (name === 'dust') puff(a.x, gain); else R.sfx(name, {gain, at: target(a), back: a.what === 'back'}); }
     if (a.t >= a.s) { act = null; a.run(a); if (!act && (a.planned || a.what === 'lock')) auto = {x: a.x, at: g.t + 0.28, held: a.what === 'lock'}; }
   }
   /** Let go before the end: the mechanism springs back. */
   function cancel() {
     const a = act; act = null; auto = null;
     if (!a) return;
+    if (a.x.rig.def.keeps && a.what === 'step' && a.t > 0) a.x.kept = {j: a.j, t: a.t, s: a.s, feel: a.feel};
     if (a.put) lose(a.x, a.put, a.how);
     if (a.what === 'probe' && caseOf(a.x.id)?.[a.which] == null) tester.wands[a.which].want = 0;
   }
@@ -312,6 +329,12 @@ export function createRepair(R) {
   function spit(x, p, kind, n) {
     const o = sysAt(x, [0, 0.5, 1]), z = sysAt(x, [0, 0, 0]);
     if (p && o && z) R.dust?.emit?.({p, v: [0, 1, 2].map((i) => (o[i] - z[i]) * 1.1), n, spread: kind === 'spark' ? 1.1 : 0.35, size: kind === 'spark' ? 0.02 : kind === 'steam' ? 0.09 : 0.016, life: kind === 'steam' ? 0.7 : 0.5, kind});
+  }
+
+  /** Dust under what falls or is set down: `n` puffs. */
+  function puff(x, n) {
+    const p = sysAt(x, x.rig.under), u = sysAt(x, [0, 1, 0]), z = sysAt(x, [0, 0, 0]);
+    if (p && u && z) R.dust?.emit?.({p, v: [0, 1, 2].map((i) => (u[i] - z[i]) * 0.45), n, spread: n > 9 ? 1.5 : 0.6, size: 0.3, life: 1.7, kind: 'dust', jitter: n > 9 ? 0.5 : 0.2});
   }
 
   /** Begin what the dot is on (or what comes next); false when it is no work. */
@@ -507,7 +530,7 @@ export function createRepair(R) {
       case 'power': return [`Держите E — ${r.live ? W.open : W.shut}`, r.live ? 'снять питание' : 'вернуть питание'];
       case 'step': case 'back': {
         const s = x.M[look.j].step, bars = (s.power === 'off' && r.live) || (s.power === 'on' && !r.live);
-        return [`Держите E — ${what === 'back' ? s.shut : s.open}`, bars ? `сначала: ${s.power === 'off' ? W.open : W.shut}` : ''];
+        return [`Держите E — ${what === 'back' ? s.shut : s.open}`, r.guest ? `${look.j + 1} из ${x.M.length}` : bars ? `сначала: ${s.power === 'off' ? W.open : W.shut}` : ''];
       }
       case 'lock': return [`Держите E — ${node.lock.open}`, `${look.i + 1} из ${lockNeed(x)}`];
       case 'held': return [x.units.get(look.unit).u.name, `держит: ${low(node.lock.name)}`];
@@ -529,7 +552,7 @@ export function createRepair(R) {
   function pose(x, r, dt) {
     const S = x.S, a = act?.x === x ? act : null, p = a ? clamp(a.t / a.s) : 0, n = r ? done(r) : 0, live = r ? r.live : true;
     S.t += dt; S.live = live;
-    for (let j = 0; j < S.k.length; j++) S.k[j] = a && a.j === j && a.what === 'step' ? a.feel(p) : a && a.j === j && a.what === 'back' ? 1 - a.feel(p) : spring(S.k[j], j < n ? 1 : 0, 11, dt);
+    for (let j = 0; j < S.k.length; j++) S.k[j] = x.kept?.j === j ? x.kept.feel(clamp(x.kept.t / x.kept.s)) : a && a.j === j && a.what === 'step' ? a.feel(p) : a && a.j === j && a.what === 'back' ? 1 - a.feel(p) : spring(S.k[j], j < n ? 1 : 0, 11, dt);
     S.on = a?.what === 'power' ? (live ? 1 - a.feel(p) : a.feel(p)) : spring(S.on, live ? 1 : 0, 14, dt);
     for (let i = 0; i < S.l.length; i++) S.l[i] = a?.what === 'lock' && a.i === i ? a.feel(p) : spring(S.l[i], r && i < r.bolts ? 1 : 0, 10, dt);
     const open = S.k.reduce((s, v) => s + v, 0);
@@ -562,7 +585,7 @@ export function createRepair(R) {
   }
   /** The place of the next move blinks, its ring looks at the eyes. */
   function hint(x, r, t) {
-    const q = r && !act && r.seen ? plan(x, r) : null, grip = !q || q.secret ? null : linkOf(x, q).grip;
+    const q = r && !act && r.seen ? plan(x, r) : null, grip = !q || q.secret ? null : x.rig.B.grip.marks?.[q.j] ?? linkOf(x, q).grip;
     ring.visible = !!grip && Math.sin(t * 6) > -0.35;
     if (!grip) return;
     const group = carOf(x).m.group; if (ring.parent !== group) group.add(ring);
@@ -589,6 +612,7 @@ export function createRepair(R) {
     const v = R.vehicles;
     if (!v?.byId) return;
     if (!born) born = g.t;
+    if (todo.length && g.t - born > 2 && ++beat % 3 === 0) todo.shift()();
     if (arm.k < 1) arm.k = Math.min(1, arm.k + dt / 0.18);
     const {eye} = R.eyeDir(), t = now(), free = !g.seated && !g.anim && (!g.pose || (!!knee && knee.k === 1 && !knee.out)) && !R.screens.focus && !v.riding;
     for (const r of list()) if (r.car !== 'ship' && !cases.has(r.id)) make(r);
@@ -597,18 +621,18 @@ export function createRepair(R) {
     for (const x of [...cases.values()]) {
       const c = carOf(x);
       if (!c) { drop(x); continue; }
-      if (x.pivot) stand(x.root, placeOn(nodes, c.kind, x.part, x.pivot));
+      if (x.pivot) stand(x.root, x.r.guest ? hubOf(x.pivot) : placeOn(nodes, c.kind, x.part, x.pivot));
       const p = lookSys(x), r = caseOf(x.id);
       x.d = Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]); x.speed = Math.abs(c.v ?? 0); x.vel = c.vel;
-      if (r) { x.r = r; x.done = null; } else x.done ??= {t: g.t};
+      if (r) { x.r = r; x.done = null; } else if (x.r.guest) { drop(x); continue; } else x.done ??= {t: g.t};
       if (x.d > 48 || (x.done && (x.d > 30 || g.t - x.done.t > 240))) { drop(x); continue; }
       if (r && free && !act && x.d < 3.6 && x.speed < 0.5) candidates(x, r, cands);
       if (x.d < 3.4 && (r?.seen || x.done) && (knee ? knee.x === x : !best || x.d < best.d)) best = x;
-      if (r && !r.patched && done(r) === 0) signs.step(x, r, dt, (q) => sysAt(x, q));
+      if (r && !r.guest && !r.patched && done(r) === 0) signs.step(x, r, dt, (q) => sysAt(x, q));
     }
     if (cands.length) look = R.gaze(cands);
     // The tester goes with him from one mechanism to another.
-    if (best && tester.node !== best.rig) { tester.hang(carOf(best).m.group, best.rig); R.sfx('nodeTester', {gain: 0.5, at: sysOf(best, tester.root.position)}); } else if (!best && tester.node) tester.hang(null);
+    if (best && !best.r.guest && tester.node !== best.rig) { tester.hang(carOf(best).m.group, best.rig); R.sfx('nodeTester', {gain: 0.5, at: sysOf(best, tester.root.position)}); } else if ((!best || best.r.guest) && tester.node) tester.hang(null);
     cur = best;
     kneeStep(dt);
     // E held all the way down goes on as the work.
@@ -616,11 +640,12 @@ export function createRepair(R) {
     onward();
     work(dt);
     for (const x of cases.values()) {
-      const near = x.d < FAR || act?.x === x;
+      const near = x.d < FAR || !x.far || act?.x === x;
       if (near !== x.near) { x.near = near; x.rig.B.root.visible = near; x.far.visible = !near; }
       if (near) pose(x, caseOf(x.id), dt);
     }
-    if (cur) {
+    if (cur?.r.guest) hint(cur, caseOf(cur.id), t);
+    else if (cur) {
       const r = caseOf(cur.id), n = r ? done(r) : 0;
       screen(cur, r);
       // Shut, live, with a new unit in it: the test begins by itself.
@@ -635,7 +660,7 @@ export function createRepair(R) {
     } else ring.visible = false;
     lights();
     // One lamp for the mechanism in the hands.
-    if (cur && lamp.parent !== cur.root) { cur.root.add(lamp); lamp.position.set(0, 0.5, 0.75); }
+    if (cur && lamp.parent !== cur.root) { const [a, b, c, far] = cur.rig.def.lamp ?? [0, 0.5, 0.75, 1.7]; cur.root.add(lamp); lamp.position.set(a, b, c); lamp.distance = far; }
     lamp.intensity = cur ? 0.7 : 0;
   }
   function fact(f) {
@@ -661,6 +686,13 @@ export function createRepair(R) {
         T1.nodeIll = {gain: 0.09 * ear.fall(cur.d, 1, 8), pos};
         if (cur.kind === 'cooler') T1.nodeFlow = {gain: 0.16 * ear.fall(cur.d, 1, 8), k: cur.S.flow, pos};
       }
+    },
+    /** Where a piece of a mechanism stands, for the one who keeps it after the work: {p, q} in the system frame. */
+    placed(id, o) {
+      const x = cases.get(id), c = x && carOf(x);
+      if (!c) return null;
+      placeOf(x.rig.B.root, o, pt); const p = sysOf(x, V.set(pt[0], pt[1], pt[2]).applyMatrix4(x.root.matrix)), q = turnOf(x, o, new THREE.Quaternion());
+      return {p, q: new THREE.Quaternion(c.q[1], c.q[2], c.q[3], c.q[0]).multiply(q)};
     },
     get look() { return look; }, get act() { return act; }, get knee() { return knee; }, get cur() { return cur; },
     /** The next move at a mechanism with the cause in it, for the bots: {what, say, j?, i?, unit?, which?, p: where to look, s: how long E is held}. */

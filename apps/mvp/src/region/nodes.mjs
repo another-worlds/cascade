@@ -12,8 +12,11 @@ import cooler from './nodes/cooler.mjs';
 import computer from './nodes/computer.mjs';
 import gun from './nodes/gun.mjs';
 import steer from './nodes/steer.mjs';
+import tire from './nodes/tire.mjs';
 
 export const KINDS = {battery, wheel, motor, cooler, computer, gun, steer};
+/** Work with no instruments and no table (`jobs` of the data): the convoy's wheel at the roadside. */
+export const JOBS = {tire};
 /** Eyes of a man: on his knee, and standing. */
 export const LOW = 0.86, HIGH = 1.64;
 
@@ -29,11 +32,13 @@ export function placeOn(nodes, kind, part, pivot) {
   return {p: [p.x + d * Math.cos(a), p.y, p.z - d * Math.sin(a)], yaw: -90 * side + a / DEG, s: at.wheel.s};
 }
 
+/** The middle of a wheel, real size. */
+export const hubOf = (pivot) => ({p: pivot.position.toArray(), yaw: (pivot.position.x < 0 ? 90 : -90) + pivot.rotation.y / DEG, s: 1});
 /** Put it where it belongs: a steered wheel takes its hub along. */
 export function stand(root, place) { root.position.set(...place.p); root.rotation.y = place.yaw * DEG + Math.PI; root.updateMatrix(); }
-/** A mechanism, ready to be hung on a vehicle's group: {root, def, B, pose, eye, look, s}. */
-export function makeNode(machine, m, place) {
-  const def = KINDS[machine];
+/** A mechanism, ready to be hung on a vehicle's group: {root, def, B, pose, eye, look, s}; `more`: what only this one needs. */
+export function makeNode(machine, m, place, more = null) {
+  const def = KINDS[machine] ?? JOBS[machine];
   if (!def || !place) return null;
   const s = place.s ?? 1, root = new THREE.Group(), pitch = (place.pitch ?? 0) * DEG;
   root.scale.setScalar(s); root.rotation.set(def.flat ? pitch : -pitch, 0, 0, 'YXZ'); stand(root, place);
@@ -41,7 +46,7 @@ export function makeNode(machine, m, place) {
   const at = (v) => new THREE.Vector3(...v).applyMatrix4(root.matrix), eye = at(def.eye), look = at(def.look);
   eye.y = clamp(eye.y, LOW, HIGH);
   const elev = Math.atan2(eye.y - look.y, Math.hypot(eye.x - look.x, eye.z - look.z)) + (def.flat ? 0 : -pitch);
-  const B = new Build(machine, m, {elev}), rig = def.build(B);
+  const B = new Build(machine, m, {elev, yaw: root.rotation.y, ...more}), rig = def.build(B);
   B.root.userData.noCast = true; root.add(B.root);
   return {root, B, def, s, place, eye: eye.toArray(), look: look.toArray(), elev, ...rig};
 }

@@ -89,7 +89,7 @@ are poses in the frame of the vehicle or the place.
 | `apps/mvp/tools/region/daily.mjs`, `bodies.mjs`, `bodies.json` | the generator's side: where an everyday thing hangs, hidden solids for what only the look draws |
 | `…/src/region/net.mjs`, `labour.mjs`, `shift.mjs`, `forge.mjs`, `law.mjs`, `prison.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
 | `…/src/region/arms.mjs`, `arms/*.mjs`, `forge/long.mjs`, `forge/targets.mjs` | the shotgun, the submachine gun and the rifle in the hands, throws, racks, the desk; their shapes; the targets of both lanes |
-| `…/src/region/nodes.mjs`, `nodes/*.mjs`, `forge/repair.mjs` | the seven mechanisms of broken units, their signs from outside, the tester beside them, their sounds; the hands that work them |
+| `…/src/region/nodes.mjs`, `nodes/*.mjs`, `forge/repair.mjs` | the seven mechanisms of broken units and the convoy's wheel at the roadside, their signs from outside, the tester beside them, their sounds; the hands that work them |
 | `…/src/region/dust.mjs`, `cars/driver.mjs`, `cars/sounds.mjs` | dust, smoke, steam and sparks for everybody; the bots' driver; the vehicles' sounds |
 | `…/src/wrist/*` | the wristband's apps and the star map |
 | `apps/mvp/src/cockpit/index.mjs` | ship: the cockpit's half of the page: keys in the seat, the flight as the pilot feels it |
@@ -598,7 +598,8 @@ A broken part of a vehicle (`battery`, `motor`, `cooler`, `computer`, `steer`, `
 `wheel_*`) is a mechanism of its own on the body. Its motions are data:
 `region().forge.nodes` = `{kinds: {kind: {name, power, steps: [{id, name, n, s, power:
 'any'|'off'|'on', why, open, shut}], lock, reads: {a, b}, units: {unit: {open}}}},
-places: {vehicle: {kind: {p, yaw, pitch?, s}}}}`. `reads` and `units.open` count steps.
+places: {vehicle: {kind: {p, yaw, pitch?, s, hang?}}}, jobs: {tire: {name, steps}}}`.
+`reads` and `units.open` count steps; `hang`: the free side where the tester goes.
 
 | Call | Meaning |
 | --- | --- |
@@ -606,12 +607,14 @@ places: {vehicle: {kind: {p, yaw, pitch?, s}}}}`. `reads` and `units.open` count
 | `forge_repair_open {id, open}` | all the motions that are left, at once: for the bots and the workshop's men |
 | `.next(id)` | the next move at a mechanism with the cause in it: `{what, say, j, i, unit, which, secret, s, busy, p}`; `secret`: the player reads it off the table himself |
 | `.pointOf(id, what, k)` | the system point of `step`, `lock`, `unit`, `seat`, `power`, `a`, `b`, `tape`, `tag`, `screen` |
+| `squad_mend {}` | the convoy's wheel: the next of the five motions of `jobs.tire` is done, with the key in the hands. State: `squads.convoy.mend = {at, kit_at, job, of, kit}`; the page's case is `R.squads.mendCase()`, id `convoy/wheel` |
+| `.placed(id, o)` | where a piece of a mechanism is now, `{p, q}` in the system: for the one who keeps it after the work |
 | `.knee`, `.act`, `.cur`, `.cases` | on one knee before it (the view narrows to 52°); what the hand works now; the mechanism in reach; all of them |
 
 E held works a motion, and E that stays down goes on with the next plain move; the
 mouse along the handle's way makes it quicker. A step stands up. A new kind: a record in
 `mvp-nodes.json`, a file in `region/nodes/` with `build(B)` and its pose, a row in
-`nodes/sounds.mjs` and in `KINDS` of `nodes.mjs`.
+`nodes/sounds.mjs` and in `KINDS` of `nodes.mjs`; work with no table goes to `jobs` and `JOBS`.
 
 Debugger: `forge_node_<kind>` «Сломанный узел: …», the scenario `story_forge` with the
 stage `node_<kind>`. Bot: `route-forge.mjs --only=nodes [--kinds=wheel,gun]`. Pictures of

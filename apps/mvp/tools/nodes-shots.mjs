@@ -39,6 +39,8 @@ const server = createServer(async (req, res) => {
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const browser = await launchBrowser();
+/** A picture may take long on a busy machine, ms. */
+const SLOW = 150_000;
 let bad = 0;
 try {
   const page = await browser.newPage({viewport: {width: Number(opt.w ?? 1920), height: Number(opt.h ?? 1080)}}), errors = [];
@@ -51,15 +53,16 @@ try {
     else { const taken = [], per = Number(opt.sheet ?? 0) ** 2; for (const s of plan) {
       try {
         const r = await page.evaluate((o) => window.__bench.shot(o), s);
-        const shot = await page.screenshot({path: per ? undefined : join(out, s.name + '.png')});
-        if (per) taken.push({name: s.name, url: 'data:image/png;base64,' + shot.toString('base64')});
+        const shot = await page.screenshot(per ? {type: 'jpeg', quality: 88, timeout: SLOW} : {path: join(out, s.name + '.png'), timeout: SLOW});
+        if (per) taken.push({name: s.name, url: 'data:image/jpeg;base64,' + shot.toString('base64')});
         console.log(s.name.padEnd(22), `${r.calls} draws with shadows, ${r.triangles} triangles`);
       } catch (e) { bad++; console.log('FAILED', s.name, e.message.split('\n').slice(0, 5).join('\n')); }
     }
     for (let i = 0; per && i < taken.length; i += per) {
       const p = await browser.newPage({viewport: {width: 1920, height: 1080}}), n = Math.sqrt(per);
       await p.setContent(`<style>body{margin:0;background:#000;display:grid;grid-template-columns:repeat(${n},1fr);gap:4px;font:600 20px sans-serif;color:#fff}div{position:relative}img{width:100%;display:block}b{position:absolute;left:8px;top:6px;background:#000a;padding:2px 8px}</style>` + taken.slice(i, i + per).map((x) => `<div><img src="${x.url}"><b>${x.name}</b></div>`).join(''));
-      await p.screenshot({path: join(out, `sheet-${opt.tag ?? ''}${i / per + 1}.png`)}); await p.close();
+      try { await p.screenshot({path: join(out, `sheet-${opt.tag ?? ''}${i / per + 1}.png`), timeout: SLOW}); } catch (e) { bad++; console.log('FAILED sheet', i / per + 1, e.message.split('\n')[0]); }
+      await p.close();
     }
     }
   }

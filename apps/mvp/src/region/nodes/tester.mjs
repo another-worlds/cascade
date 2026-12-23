@@ -66,7 +66,7 @@ export function createTester() {
     if (n === node && to === parent) return;
     parent = to; node = n; root.removeFromParent(); wires.removeFromParent();
     if (!to || !n) return;
-    const x = n.def.tester, side = x[0] < 0 ? -1 : 1;
+    const x = n.place?.hang ?? n.def.tester, side = x[0] < 0 ? -1 : 1; // a place may want it on its free side
     // Its distance is counted from the edge of the mechanism, whatever its size.
     at.set((x[0] - side * 0.2) * n.s + side * 0.2, x[1] * n.s, x[2] * n.s + 0.03).divideScalar(n.s).applyMatrix4(n.root.matrix); eye.set(...n.eye);
     if (at.y < 0.5) at.y = 0.5;

@@ -48,6 +48,10 @@ Object.assign(SHOTS, {
   nodeShelf(E, t, o) { const d = out(E, o); tone(E, d, t, 'sine', 190, 80, 0.07, 0.4); hiss(E, d, t, 'bandpass', 2300, 1300, 1.8, 0.03, 0.5); ping(E, d, t, 980, 0.08, 0.24); },
   /** The tester's foot takes hold, its screen wakes. */
   nodeTester(E, t, o) { const d = out(E, o); tone(E, d, t, 'sine', 170, 70, 0.08, 0.5); hiss(E, d, t, 'bandpass', 2000, 1200, 1.5, 0.03, 0.45); tone(E, d, t + 0.12, 'triangle', 740, 740, 0.07, 0.09); tone(E, d, t + 0.2, 'triangle', 990, 990, 0.1, 0.09); },
+  /** A wheel falls over into the dust: heavy, then its rim once more. */
+  nodeThump(E, t, o) { const d = out(E, o); tone(E, d, t, 'sine', 78, 34, 0.34, 1.1); hiss(E, d, t, 'lowpass', 900, 220, 0.8, 0.22, 0.75, 0.004, 'pink'); ping(E, d, t + 0.01, 196, 0.3, 0.28); tone(E, d, t + 0.17, 'sine', 92, 48, 0.16, 0.5); hiss(E, d, t + 0.17, 'lowpass', 1300, 400, 0.8, 0.12, 0.35, 0.004, 'pink'); },
+  /** The key clicks: the pull is right. */
+  nodeTorque(E, t, o) { const d = out(E, o); hiss(E, d, t, 'bandpass', 3000, 1700, 2.2, 0.02, 0.9); tone(E, d, t, 'square', 330, 120, 0.035, 0.3); ping(E, d, t + 0.008, 1480, 0.18, 0.5); hiss(E, d, t + 0.09, 'bandpass', 2400, 1500, 2, 0.02, 0.6); ping(E, d, t + 0.1, 1960, 0.26, 0.42); },
   /** Tape: a long tear in three. */
   nodeTape(E, t, o) { const d = out(E, o); for (let i = 0; i < 3; i++) hiss(E, d, t + i * 0.24, 'bandpass', 2200 + i * 300, 4200, 1.6, 0.19, 0.42, 0.02); },
 });
@@ -88,8 +92,13 @@ Object.assign(VOICES, {
 });
 
 const both = (a, b = a, voice = null) => ({there: a, back: b, voice});
-/** machine → motion → what is heard: [share of the way, sound, its loudness]. */
+/** machine → motion → what is heard: [share of the way, sound, its loudness]; `dust`: how many puffs. */
 export const CUES = {
+  tire: {
+    nut: both([[0.12, 'nodeLock', 0.6], [0.31, 'nodeFree', 1], [0.92, 'nodePin', 0.35]], undefined, 'nodeScrew'), off: both([[0.04, 'nodeFree', 0.9], [0.33, 'nodeStop', 0.5], [0.34, 'dust', 4], [0.9, 'nodeThump', 1], [0.9, 'dust', 18]], undefined, 'nodeRoll'),
+    roll: both([[0.03, 'nodeGrip', 0.6], [0.16, 'nodeStop', 0.35], [0.93, 'dust', 4]], undefined, 'nodeRoll'), on: both([[0.3, 'nodeGrip', 0.5], [0.9, 'nodeStop', 1]]),
+    tight: both([[0.12, 'nodeLock', 0.6], [0.68, 'nodeTooth', 0.6], [0.74, 'nodeTooth', 0.7], [0.8, 'nodeTooth', 0.8], [0.86, 'nodeTooth', 0.9], [0.95, 'nodeTorque', 1]], undefined, 'nodeScrew'),
+  },
   battery: {latch: both([[0.02, 'nodeGrip', 0.5], [0.58, 'nodeSnap', 0.8]]), drawer: both([[0.10, 'nodeFree', 0.8], [0.92, 'nodeStop', 0.8]], [[0.06, 'nodeGrip', 0.6], [0.94, 'nodeStop', 1]], 'nodeRoll'), power: both([[0.4, 'nodeOff', 0.8]], [[0.6, 'nodeOn', 0.8]]), lock: both([[0.02, 'nodeGrip', 0.4], [0.85, 'nodeLock', 0.6]])},
   wheel: {cap: both([[0.02, 'nodeGrip', 0.5], [0.42, 'nodeLock', 0.8], [0.95, 'nodeStop', 0.35]], [[0.5, 'nodeStop', 0.4], [0.95, 'nodeLock', 0.9]]), iris: both([[0.05, 'nodePetals', 0.7], [0.5, 'nodePetals', 0.5]]), power: both([[0.5, 'nodeLock', 0.5], [0.85, 'nodeOff', 0.7]], [[0.4, 'nodeLock', 0.5], [0.9, 'nodeOn', 0.7]], 'nodeScrew'), lock: both([[0.9, 'nodeLock', 0.6]])},
   motor: {breech: both([[0.2, 'nodeFree', 0.8], [0.95, 'nodeLock', 0.9]]), block: both([[0.08, 'nodeFree', 0.5], [0.45, 'nodeStop', 0.5], [0.95, 'nodeStop', 0.4]], [[0.5, 'nodeStop', 0.4], [0.95, 'nodeStop', 1]], 'nodeRoll'), power: both([[0.45, 'nodeArc', 0.5], [0.62, 'nodeOff', 0.9]], [[0.6, 'nodeSnap', 0.8], [0.7, 'nodeOn', 0.8]]), lock: both([[0.02, 'nodeGrip', 0.4], [0.8, 'nodeSnap', 0.5]])},
@@ -99,4 +108,4 @@ export const CUES = {
   steer: {stud: both([[0.3, 'nodePin', 0.7]], [[0.8, 'nodeLock', 0.6]]), sleeve: both([[0.1, 'nodeFree', 0.6], [0.4, 'nodeOil', 0.25], [0.95, 'nodeStop', 0.5]], [[0.95, 'nodeStop', 0.8]], 'nodeRoll'), power: both([[0.62, 'nodeOff', 0.7]], [[0.4, 'nodeGrip', 0.4], [0.95, 'nodeOn', 0.7]], 'nodeScrew'), lock: both([[0.9, 'nodeLock', 0.5]])},
 };
 /** What the hand meets when the power is not as the mechanism asks. */
-export const KICK = {battery: 'nodeArc', wheel: 'nodeMagnet', motor: 'nodeArc', cooler: 'nodeSteam', computer: 'nodeDead', gun: 'nodeKick', steer: 'nodeOil'};
+export const KICK = {battery: 'nodeArc', wheel: 'nodeMagnet', motor: 'nodeArc', cooler: 'nodeSteam', computer: 'nodeDead', gun: 'nodeKick', steer: 'nodeOil', tire: 'nodeKick'};

@@ -18,13 +18,10 @@ use serde_json::{Value, json};
 
 /// The wheel of the leading truck that is shot through.
 pub const WHEEL: &str = "wheel_fr";
-/// The three jobs at the wheel, and the shortest time of each, seconds.
-pub const JOBS: [&str; 3] = [
-    "Снять пробитое колесо",
-    "Поставить запасное",
-    "Затянуть гайки",
-];
-const JOB_S: f64 = 2.6;
+/// The jobs at the wheel are the motions of `jobs.tire` in
+/// `data/mvp-nodes.json` (ADR 0093). A quick hand makes one in this share of
+/// its time.
+const QUICK: f64 = 0.25;
 /// How long the column waits for the player after the stop, s.
 const BOARD_S: f64 = 90.0;
 /// The docks of the works where the two trucks unload.
@@ -1277,8 +1274,8 @@ impl World {
         Some(self.region.fleet.cars[i].to_system([w[0] + 0.3, d.radius, w[1]]))
     }
 
-    /// `squad_mend {}`: one of the three jobs at the wheel is done (the page
-    /// holds E for its time).
+    /// `squad_mend {}`: the next job at the wheel is done (the page leads the
+    /// hand for its time).
     pub(super) fn a_squad_mend(&mut self, a: &Value) -> Res<Value> {
         let p = self.actor_pos(a)?;
         let at = self.convoy_wheel().ok_or("колёса целы")?;
@@ -1297,7 +1294,10 @@ impl World {
         if !has {
             return Err("нужен ключ: он в ящике «Рыси», справа".into());
         }
-        if self.t - c.mend_t < JOB_S && c.mend > 0 {
+        let jobs = self.region.forge.data.nodes.job("tire");
+        let of = jobs.len();
+        let least = jobs.get(usize::from(c.mend)).map_or(0.0, |j| j.s * QUICK);
+        if self.t - c.mend_t < least && c.mend > 0 {
             return Err("ещё не держится".into());
         }
         let i = c.trucks[c.hurt];
@@ -1306,12 +1306,12 @@ impl World {
         c.mend += 1;
         c.mend_t = t;
         let n = c.mend;
-        self.fact("convoy_mend", json!({"job": n, "of": JOBS.len()}));
-        if usize::from(n) >= JOBS.len() {
+        self.fact("convoy_mend", json!({"job": n, "of": of}));
+        if usize::from(n) >= of {
             let have = self.region.fleet.cars[i].part(WHEEL);
             self.fleet_fix(i, WHEEL, 95 - have);
         }
-        Ok(json!({"job": n, "of": JOBS.len(), "done": usize::from(n) >= JOBS.len()}))
+        Ok(json!({"job": n, "of": of, "done": usize::from(n) >= of}))
     }
 
     /// The column goes on to the works.
@@ -1586,7 +1586,8 @@ impl World {
             .map(|k| self.region.squads.groups[k].alive())
             .sum();
         let mend = self.convoy_wheel().map(|p| {
-            json!({"at": p, "kit_at": self.squad_box(c.apc), "job": c.mend, "jobs": JOBS,
+            json!({"at": p, "kit_at": self.squad_box(c.apc), "job": c.mend,
+                "of": self.region.forge.data.nodes.job("tire").len(),
                 "kit": c.kit || self.region.person.things.iter().any(|t| t.kind == "wrench" && t.carried())})
         });
         json!({"phase": c.phase, "since": c.since, "trucks": trucks, "foes": foes, "wait": c.wait,

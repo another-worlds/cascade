@@ -21,7 +21,8 @@ cover that fell down and a row of the same modules. Alex, after he had played:
 ## Decision
 
 1. **A kind of unit is a mechanism of its own, in its own place on the body.**
-   Seven of them, and no vehicle carries two alike:
+   Seven units with a table of causes, and no vehicle carries two alike; the eighth is
+   the wheel that the story «Конвой» shoots through, work with weight alone:
 
    | Unit | Mechanism | Motions, in their order |
    | --- | --- | --- |
@@ -32,6 +33,7 @@ cover that fell down and a row of the same modules. Alex, after he had played:
    | computer | a drum of cards | the handle of the lid is lifted and turned, the drum rises by its own motor, the red button lets it turn, the drum steps round to the card |
    | gun | a split collar | the pin is pulled by its ring, the switch under its cap goes off, the claw goes over the centre, the two halves open like a shell |
    | steer | a sleeve on the rod | the finger is pulled out, the cable is unscrewed, the sleeve slides along, the crimp ring turns |
+   | the convoy's wheel | the whole wheel at the roadside | a key with a crank winds the big nut off, the wheel in rags is pulled off, rolls aside and falls, the spare is rolled to the hub, it is pushed on, the nut is wound until the key clicks |
 
 2. **The order is a fact of the core, and it is data.** A kind lists its motions:
    how many times, how long, and the power it needs (`off`, `on` or `any`). The
@@ -58,6 +60,10 @@ cover that fell down and a row of the same modules. Alex, after he had played:
    the unit is mended.
 7. **The quick ways stay**: a patch in the field to 40 %, a whole new unit for its
    price (ADR 0066).
+8. **What the hands let go stays where it is.** At the roadside wheel a motion that is
+   left half way waits there, and a wheel that began to fall falls to the end. Its five
+   motions are `jobs` of the same data; the convoy counts them (`squad_mend`) and keeps
+   its key in the box on the armoured car.
 
 ## Where the mechanisms come from
 
@@ -105,5 +111,8 @@ Looked at on 2026-12-23 and 24. Nothing is copied, the shapes are our own.
   mesh of a vehicle is not cut at run time.
 - While the player kneels, the view narrows to 52° so that a label is read. The camera
   stays in his head (BODY-3, WORLD-3).
+- The geometry of all the mechanisms is made ahead, one small piece every third step
+  from two seconds after the start (134 pieces, about 0.4 s in sum, measured in Node),
+  so that the first broken unit that comes near does not hold a frame.
 - The hatch of the ship and the pump at «Ледник» keep their own ways of repair
   (`src/work/`, `src/region/shift.mjs`).

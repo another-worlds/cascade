@@ -26,8 +26,12 @@ export const C = {
   sludge: {c: 0x5a4630, r: 0.8}, coolant: {c: 0x35b8e0, r: 0.2, g: 0.55}, lens: {c: 0xffc470, r: 0.2, g: 0.35},
 };
 
+let queue = null;
+const NONE = new THREE.BufferGeometry(), made = (key, fn) => once(`node:${key}`, () => { const k = new Kit(); fn(k); return k.merge(); });
 /** One merged geometry, made once and shared by every copy. */
-export const geo = (key, fn) => once(`node:${key}`, () => { const k = new Kit(); fn(k); return k.merge(); });
+export const geo = (key, fn) => (queue ? (queue.push(() => made(key, fn)), NONE) : made(key, fn));
+/** What `make` would build, as a list of small jobs: they are done one by one while nothing is broken, so a blow in a fight costs no frame. */
+export function inPieces(make) { const list = queue = []; try { make(); } finally { queue = null; } return list; }
 
 /** A rectangle's outline with cut corners. */
 export const plateOf = (w, h, cut = 0.012, x0 = 0, y0 = 0) => { const x = w / 2, y = h / 2, c = Math.min(cut, x * 0.9, y * 0.9); return [[-x + c, -y], [x - c, -y], [x, -y + c], [x, y - c], [x - c, y], [-x + c, y], [-x, y - c], [-x, -y + c]].map(([a, b]) => [a + x0, b + y0]); };
@@ -62,6 +66,7 @@ const shades = new Map();
 export function tableMaterial(m, id, form) {
   const key = `${id}:${form}`;
   if (shades.has(key)) return shades.get(key);
+  if (queue) { queue.push(() => tableMaterial(m, id, form)); return solid(); }
   const wide = form !== 'tall', c = document.createElement('canvas'), w = c.width = wide ? 1024 : 640, h = c.height = wide ? 392 : 660, g = c.getContext('2d', {willReadFrequently: true});
   const put = (s, x, y, px, col, max = 1e9, align = 'left') => { g.font = `700 ${px}px ${FONT}`; while (g.measureText(s).width > max && px > 20) g.font = `700 ${--px}px ${FONT}`; g.fillStyle = col; g.textAlign = align; g.fillText(s, x, y); };
   g.fillStyle = '#eef2f4'; g.fillRect(0, 0, w, h); g.fillStyle = '#26323a'; g.fillRect(0, 0, w, wide ? 92 : 104);

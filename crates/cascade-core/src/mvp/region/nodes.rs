@@ -126,6 +126,9 @@ pub struct NodesData {
     pub kinds: BTreeMap<String, NodeDef>,
     /// The mechanism that a part of a machine without one opens as.
     pub plain: NodeDef,
+    /// Work of the hands with nothing to measure: the whole wheel that the
+    /// convoy changes at the roadside (`squads/convoy.rs`).
+    pub jobs: BTreeMap<String, NodeDef>,
     /// Kind of vehicle → part → place; `wheel` is the hub of every wheel, its
     /// `p` counted from the wheel's middle outward.
     pub places: BTreeMap<String, BTreeMap<String, PlaceDef>>,
@@ -179,6 +182,11 @@ impl NodesData {
 
     pub fn node(&self, machine: &str) -> &NodeDef {
         self.kinds.get(machine).unwrap_or(&self.plain)
+    }
+
+    /// The motions of a piece of work without a machine.
+    pub fn job(&self, id: &str) -> &[StepDef] {
+        self.jobs.get(id).map_or(&[], |n| n.steps.as_slice())
     }
 
     /// Where a part of a vehicle is worked on, vehicle-local.

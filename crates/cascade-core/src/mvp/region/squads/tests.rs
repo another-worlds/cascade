@@ -927,3 +927,41 @@ fn who_takes_a_crate_is_one_of_the_raiders_and_wanted() {
     assert_eq!(w.econ.accounts["player"], had + r.pay);
     assert_eq!(w.econ.money_sum(), 0);
 }
+
+/// The roadside wheel: the key first, then its motions one after another, none
+/// of them quicker than a hand, and the truck stands on a whole wheel.
+#[test]
+fn the_wheel_is_changed_by_its_own_motions() {
+    let mut w = World::new(SEED);
+    let r = w.squads_setup("story_convoy", "mend").unwrap();
+    assert!(r.is_ok(), "{r:?}");
+    let jobs = w.region.forge.data.nodes.job("tire").to_vec();
+    assert_eq!(jobs.len(), 5);
+    for j in &jobs {
+        assert!(!j.open.is_empty() && !j.name.is_empty() && j.s > 1.0, "{}", j.id);
+    }
+    let i = w.region.squads.convoy.trucks[w.region.squads.convoy.hurt];
+    let at = w.convoy_wheel().unwrap();
+    let near = |w: &mut World, p: V3| w.set_person(&[p[0], p[1], p[2], 0.0, 0.0, 0.0, 0.0]);
+    near(&mut w, at);
+    let r = act(&mut w, "squad_mend", json!({}));
+    assert!(r["reason"].as_str().unwrap().contains("нужен ключ"), "{r}");
+    let kit = w.squad_box(w.region.squads.convoy.apc);
+    near(&mut w, kit);
+    assert_eq!(act(&mut w, "squad_kit", json!({}))["ok"], true);
+    near(&mut w, at);
+    for (k, j) in jobs.iter().enumerate() {
+        assert_eq!(w.region.fleet.cars[i].part(convoy::WHEEL), 0);
+        let r = act(&mut w, "squad_mend", json!({}));
+        assert_eq!((&r["ok"], &r["job"]), (&json!(true), &json!(k + 1)), "{r}");
+        if k + 1 < jobs.len() {
+            let r = act(&mut w, "squad_mend", json!({}));
+            assert!(r["reason"].as_str().unwrap().contains("держится"), "{}: {r}", j.id);
+        }
+        w.t += 2.0;
+    }
+    assert!(w.region.fleet.cars[i].part(convoy::WHEEL) >= 90);
+    tick(&mut w, 0.05);
+    assert_eq!(w.region.squads.convoy.phase, "on");
+    assert_eq!(w.econ.money_sum(), 0);
+}
