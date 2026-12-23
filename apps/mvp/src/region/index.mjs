@@ -25,7 +25,8 @@ import {createStory} from './story.mjs';
 import {createPlaceSounds} from './place-sounds.mjs';
 import {JUMPS as VIEWS} from './look2.mjs';
 
-export function createRegion({core, game, view, devices, work, places}) {
+/** `pause(words)`: before each part, so the page answers while the world is being made (main.mjs). */
+export async function createRegion({core, game, view, devices, work, places, pause}) {
   const g = game.g;
   const data = JSON.parse(core.region());
   if (!data) return null;
@@ -110,24 +111,26 @@ export function createRegion({core, game, view, devices, work, places}) {
     if (hold.t >= hold.need) { hold.done = true; hold.run?.(); }
   }
 
-  // ---- the parts
+  // ---- the parts; after each the card gets the programs of what is new (game/prepare.mjs)
+  R.pause = pause; // a long part has a pause or two inside (`await R.pause?.()`)
+  const part = async (name, words, make) => { await pause?.(words); R[name] = await make(R); view.prepare?.(); };
   R.screens = createScreens(R);
   R.screen = R.screens.add;
-  R.ground = createGround(R);
+  await part('ground', 'Дороги', createGround);
   R.dust = createDust(R);
   R.roads = createRoads(R);
-  R.vehicles = createVehicles(R);
-  R.hands = createHands(R);
+  await part('vehicles', 'Машины', createVehicles);
+  await part('hands', 'Вещи', createHands);
   R.rest = createRest(R);
   R.rest.bind?.();
   R.net = createNet(R);
-  R.labour = createLabour(R);
-  R.shift = createShift(R);
+  await part('labour', 'Забои и печи', createLabour);
+  await part('shift', 'Сортировка', createShift);
   R.forge = createForge(R);
   R.arms = createArms(R);
   R.law = createLaw(R);
-  R.prison = createPrison(R);
-  R.squads = createSquads(R);
+  await part('prison', 'Каторга «Тишина»', createPrison);
+  await part('squads', 'Люди', createSquads);
   R.story = createStory(R);
   R.air = createPlaceSounds(R);
   // Keys go through the parts in this order, prompts too.
