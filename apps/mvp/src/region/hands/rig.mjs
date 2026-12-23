@@ -89,8 +89,9 @@ const HOLD = {
   air: {type: 'grip', R: 0.052, p: [0, 0.12, 0]},
   medpen: {type: 'grip', R: 0.0135, p: [0.012, 0.0135, 0], r: [0, 0, -Math.PI / 2]},
   battery: {type: 'grip', R: 0.028, p: [0.0, 0.019, 0], r: [0, 0, -Math.PI / 2]},
-  carbine: {type: 'grip', R: 0.022, p: [0.18, 0.026, 0.05], b: [V(0, 0, 1), V(1, 0, 0), V(0, 1, 0)], tool: true},
-  pistol: {type: 'grip', R: 0.021, p: [0.062, 0.0145, 0.045], b: [V(0, 0, 1), V(-1, 0, 0), V(0, -1, 0)], tool: true},
+  // A weapon's own up is the thumb's side of the fist, its muzzle looks where the fingers do.
+  carbine: {type: 'grip', R: 0.022, p: [0.17, 0.026, 0.09], b: [V(0, 0, 1), V(0, 1, 0), V(-1, 0, 0)], tool: true},
+  pistol: {type: 'grip', R: 0.021, p: [0.064, 0.0145, 0.084], b: [V(0, 0, 1), V(0, -1, 0), V(1, 0, 0)], tool: true},
   drill: {type: 'grip', R: 0.0145, p: [0.18, 0.066, 0], r: [0, -Math.PI / 2, 0], tool: true},
   tester: {type: 'palm', p: [0, 0, 0.012], yaw: 0.45},
   wrench: {type: 'grip', R: 0.0155, p: [0.085, 0.013, 0], r: [0, 0.4, -Math.PI / 2]},
@@ -211,7 +212,7 @@ export function createRig(scene) {
   const holder = new THREE.Group(); // the thing in the hand(s)
   holder.name = 'arms:held'; holder.matrixAutoUpdate = false;
   root.add(holder);
-  const rig = {root, R, L, holder, k: SMALL, cur: null, held: null, two: false, show: true, lag: V(), walk: 0, amp: 0, near: 1, low: 0, camQ: new THREE.Quaternion(), eye: [0, 0, 0]};
+  const rig = {root, R, L, holder, k: SMALL, cur: null, held: null, two: false, show: true, lag: V(), walk: 0, amp: 0, near: 1, low: 0, due: 0, camQ: new THREE.Quaternion(), eye: [0, 0, 0]};
   const rel = {from: new THREE.Matrix4(), to: new THREE.Matrix4(), t: 1, s: 0.18, a: {p: V(), q: new THREE.Quaternion()}, b: {p: V(), q: new THREE.Quaternion()}};
   const inv = new THREE.Quaternion(), P = V(), W = V(), Q = new THREE.Quaternion(), bW = V(), bQ = new THREE.Quaternion(), sc = V(), tmpM = new THREE.Matrix4();
   rig.toCam = (sys, out = V()) => out.set(sys[0] - rig.eye[0], sys[1] - rig.eye[1], sys[2] - rig.eye[2]).applyQuaternion(inv.copy(rig.camQ).invert());
@@ -247,6 +248,7 @@ export function createRig(scene) {
 
   /** Clocks: the movement, the slide of the thing into the grip, the walk. */
   rig.step = (dt, walkSpeed, turn) => {
+    rig.due += dt;
     rel.t = Math.min(1, rel.t + dt / rel.s);
     rig.amp += (Math.min(1, walkSpeed / 3) - rig.amp) * Math.min(1, dt * 6);
     rig.walk += dt * (walkSpeed > 0.2 ? 5.2 + walkSpeed * 0.9 : 0);
@@ -279,6 +281,8 @@ export function createRig(scene) {
   /** Put the arms and the thing for this picture. */
   rig.place = (eye, camQ, dt) => {
     rig.eye = eye; rig.camQ.copy(camQ);
+    // The arms settle by the time that went by, not by the pictures that were drawn.
+    dt = Math.max(dt ?? 0, rig.due); rig.due = 0;
     const c = rig.cur;
     let kWant = SMALL, any = false;
     const f = Math.min(1, dt * 14), bob = rig.amp * (rig.two ? 0.6 : 1), sink = easeIO(rig.low) * 0.56;

@@ -56,8 +56,11 @@ export function createStory(R) {
       say(`«${s?.title ?? 'История'}»: выполнено`, reward(s), 6, {story: d.story});
       R.sfx('storyDone', {gain: 0.7});
     } else if (f.kind === 'story' && d.status === 'active') {
-      const s = def(d.story);
-      if (s?.boards?.length) say(`Наряд взят: «${s.title}»`, 'Tab — браслет: шаги, карта и дорога', 4.5, {story: d.story});
+      R.refresh();
+      const s = def(d.story), first = s?.steps.find((x) => x.now);
+      // One may wake up in a story whose job still waits on a board.
+      if (s?.asks) say(`«${s.title}»`, first ? `Сначала: ${lower(first.text)}` : '', 5, {story: d.story});
+      else if (s?.boards?.length) say(`Наряд взят: «${s.title}»`, 'Tab — браслет: шаги, карта и дорога', 4.5, {story: d.story});
       R.sfx('stepDone', {gain: 0.5});
     }
   }

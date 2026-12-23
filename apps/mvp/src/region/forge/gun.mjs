@@ -21,14 +21,16 @@ export function createGun(R) {
   glow.renderOrder = 5; root.add(glow);
   const lamp = new THREE.PointLight(0xa884ff, 0, 1.6, 2); root.add(lamp);
   // The scope's own view: a dark tube round a clear middle with thin marks.
+  // All of it is of the transparent list, which is drawn after the solid one:
+  // else a lit sign or a glass behind the tube would shine through it.
   const scope = new THREE.Group(); scope.visible = false; scope.name = 'scope';
   {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.078, 0.6, 72), new THREE.MeshBasicMaterial({color: 0x040506, toneMapped: false, depthTest: false}));
-    const rim = new THREE.Mesh(new THREE.RingGeometry(0.0745, 0.0785, 72), new THREE.MeshBasicMaterial({color: 0x20282e, toneMapped: false, depthTest: false}));
-    const k = new THREE.MeshBasicMaterial({color: 0xd8f4ff, transparent: true, opacity: 0.85, toneMapped: false, depthTest: false}), red = new THREE.MeshBasicMaterial({color: 0xff4a30, toneMapped: false, depthTest: false});
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.078, 0.6, 72), new THREE.MeshBasicMaterial({color: 0x040506, transparent: true, toneMapped: false, depthTest: false, depthWrite: false}));
+    const rim = new THREE.Mesh(new THREE.RingGeometry(0.0745, 0.0785, 72), new THREE.MeshBasicMaterial({color: 0x20282e, transparent: true, toneMapped: false, depthTest: false, depthWrite: false}));
+    const k = new THREE.MeshBasicMaterial({color: 0xd8f4ff, transparent: true, opacity: 0.85, toneMapped: false, depthTest: false}), red = new THREE.MeshBasicMaterial({color: 0xff4a30, transparent: true, toneMapped: false, depthTest: false});
     const bar = (w, h, x, y, m = k) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(x, y, 0.0005); return q; };
     scope.add(ring, rim, bar(0.05, 0.0004, -0.045, 0), bar(0.05, 0.0004, 0.045, 0), bar(0.0004, 0.05, 0, -0.045), bar(0.009, 0.0004, 0, -0.012), bar(0.006, 0.0004, 0, -0.022), bar(0.0011, 0.0011, 0, 0, red));
-    scope.traverse((o) => { o.renderOrder = 60; o.frustumCulled = false; });
+    scope.traverse((o) => { o.renderOrder = o === ring ? 60 : 61; o.frustumCulled = false; });
     scope.position.set(0, 0, -0.16);
     R.view.scene.add(scope);
   }

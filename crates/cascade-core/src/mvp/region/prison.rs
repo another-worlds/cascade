@@ -161,6 +161,13 @@ struct ChaseCfg {
     stop_m: f64,
     stop_s: f64,
     second_s: f64,
+    /// How far from the prison they go after somebody who is not caught yet.
+    leash_m: f64,
+    /// How far they see a vehicle with its lights on, and in the dark.
+    see_m: f64,
+    dark_m: f64,
+    /// Seconds from the start when they need not see to know.
+    hot_s: f64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -296,6 +303,9 @@ pub struct Prison {
     pub erased: usize,
     /// A start of the debugger in the middle: the officer keeps silent.
     quiet: bool,
+    /// The body was within the walls since the sentence began: only then can
+    /// it be out of them.
+    within: bool,
     free_car: Option<usize>,
     /// Things given at the intake: a bag, a mug.
     kit: Vec<String>,
@@ -427,6 +437,7 @@ impl World {
         s.things_back = false;
         s.guest = false;
         s.kit = vec![bag, mug];
+        s.within = false;
         s.guide = s.guards.iter().position(|g| g.id == "guard_gate");
         s.last = Value::Null;
         s.own.clear();
@@ -463,6 +474,23 @@ impl World {
             self.region.prison.phase,
             Phase::Intake | Phase::Held | Phase::Escort
         )
+    }
+
+    /// Why the things at the intake are not given out now.
+    fn prison_keeps(&self) -> Option<String> {
+        let left = self.region.prison.left_s.ceil() as i64;
+        let (m, s) = (left / 60, left % 60);
+        self.prison_holds()
+            .then(|| format!("вещи отдадут, когда выйдет срок: {m}:{s:02}"))
+    }
+
+    /// The same for one thing (`thing_take`): what lies in the intake's locker
+    /// is not taken out by a prisoner's own hand.
+    pub(crate) fn prison_locks(&self, at: &TLoc) -> Option<String> {
+        let c = &self.region.prison.cfg;
+        let there =
+            matches!(at, TLoc::Locker { place, id } if *place == c.place && *id == c.locker);
+        self.prison_keeps().filter(|_| there)
     }
 
     /// The bed a prisoner wakes in after a death: (place, spot).
@@ -556,8 +584,10 @@ impl World {
             return;
         };
         let far = len(eyes);
-        let out = outside(feet);
+        let gone = outside(feet);
         let s = &mut self.region.prison;
+        s.within |= !gone && far < 120.0;
+        let out = gone && s.within;
         let sec = s.section(eyes).map(|x| (x.id.clone(), x.watch));
         // Between two boxes (in a wall's thickness) the last one still counts.
         if out {
@@ -585,7 +615,7 @@ impl World {
             self.prison_cars(feet);
         }
         match self.region.prison.phase {
-            Phase::Intake | Phase::Escort => self.prison_led(&here),
+            Phase::Intake | Phase::Escort => self.prison_led(&here, feet),
             Phase::Held => self.prison_serve(dt, &here, out),
             Phase::Served => {
                 if out || matches!(here.as_str(), "yard" | "gatehouse") {
@@ -614,9 +644,12 @@ impl World {
         }
     }
 
-    /// On the way to the cell with a guard ahead: it ends in the corridor.
-    fn prison_led(&mut self, here: &str) {
-        if !matches!(here, "corridor" | "cell" | "mess" | "wash" | "gallery") {
+    /// On the way to the cell with a guard ahead: it ends at the cell's own
+    /// door, or where the one led went to work without the guard.
+    fn prison_led(&mut self, here: &str, feet: V3) {
+        let cell = self.region.prison.cfg.nodes.get("corr_w");
+        let door = cell.is_some_and(|c| (c[0] - feet[0]).hypot(c[2] - feet[2]) < 4.0);
+        if !(door || matches!(here, "cell" | "mess" | "wash" | "gallery")) {
             return;
         }
         let first = self.region.prison.phase == Phase::Intake;
@@ -995,10 +1028,8 @@ impl World {
         } else {
             return Err("вещи в шкафу приёмной".into());
         };
-        if self.prison_holds() {
-            let left = self.region.prison.left_s.ceil() as i64;
-            let (m, s) = (left / 60, left % 60);
-            return Err(format!("вещи отдадут, когда выйдет срок: {m}:{s:02}"));
+        if let Some(why) = self.prison_keeps() {
+            return Err(why);
         }
         // The work bag stays here when there is a pack of one's own.
         let kit = std::mem::take(&mut self.region.prison.kit);
@@ -1165,6 +1196,7 @@ impl World {
                 let c = &mut self.region.fleet.cars[i];
                 c.locked = false;
                 self.region.prison.alarm = Some((self.t, "пропал вездеход".into()));
+                self.region.prison.within = true;
                 Ok(json!({"car": "v_rover3", "seat": 0, "idx": i}))
             }
             "stash" => {

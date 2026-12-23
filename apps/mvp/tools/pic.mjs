@@ -43,8 +43,8 @@ try {
   const errors = [];
   page.on('console', (m) => { if (/Program Info Log/.test(m.text())) return; if (m.type() === 'error' || m.type() === 'warning') errors.push(`${m.type()}: ${m.text()}`); else if (opt.log) console.log('page:', m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack ?? e.message)));
-  await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1${opt.query ? '&' + opt.query : ''}`);
-  try { await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 120_000}); }
+  await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1${opt.query ? '&' + opt.query : ''}`, {waitUntil: 'commit', timeout: 300_000}); // a busy machine starts slowly
+  try { await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 600_000}); }
   catch (e) { console.log('the page did not start:', errors.join('\n') || e.message); process.exitCode = 1; }
   if (!process.exitCode) for (const s of plan) {
     const file = opt.plan ? join(out, s.out) : out;

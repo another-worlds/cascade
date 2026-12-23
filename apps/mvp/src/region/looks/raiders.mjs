@@ -196,9 +196,38 @@ function den2(B, r, P) {
   { const {min: a, max: b} = Q.den_arms, z = (a[2] + b[2]) / 2; facing(B, [b[0], 0, z], 90, () => { const w = b[2] - a[2]; B.box('graphite', [-w / 2, FLOOR, 0], [w / 2, 0.42, 0.58], {cut: 0.015, grid: 0.5}); B.box('graphite', [-w / 2, 0.42, 0], [w / 2, 2.0, 0.05], {cut: 0, grid: 0.5}); for (const x of [-w / 2 + 0.03, w / 2 - 0.03]) B.box('graphite', [x - 0.03, 0.42, 0], [x + 0.03, 2.0, 0.58], {cut: 0.006, grid: 0.5}); B.box('graphite', [-w / 2, 1.94, 0], [w / 2, 2.0, 0.58], {cut: 0.01, grid: 0.5});
     B.lamp(['red', {glow: 4}], [-w / 2 + 0.1, 1.925, 0.3], [w / 2 - 0.1, 1.94, 0.34], {power: 46, cut: 0});
     for (let i = 0; i < 6; i++) rifle(B, [-0.78 + i * 0.31, 0.45, 0.2], i); for (let i = 0; i <= 12; i++) B.tube('steel', [-w / 2 + 0.07 + (w - 0.14) * i / 12, 0.42, 0.55], [-w / 2 + 0.07 + (w - 0.14) * i / 12, 1.94, 0.55], 0.008, {n: 5, caps: false}); B.box('brass', [-0.06, 1.1, 0.53], [0.06, 1.24, 0.6], {cut: 0.015}); }); }
+  if (Q.den_bike) { const {min: a, max: b} = Q.den_bike; bike(B, [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2]); }
   // The bag: cloth of a parachute, tape in the middle.
   { const {min: a, max: b} = Q.den_bag, x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2; B.lathe(['cloth', {color: [.30, .085, .05]}], [x, 0.5, z], [[0.001, 0], [0.17, 0.01], [0.215, 0.09], [0.225, 0.4], [0.21, 1.2], [0.17, 1.34], [0.001, 1.36]], {n: 20}); B.lathe('steel', [x, 0.5, z], [[0.229, 0.52], [0.231, 0.55], [0.231, 0.72], [0.226, 0.75]], {n: 20, two: true}); for (const k of [-1, 1]) B.tube('dark', [x + k * 0.13, 1.84, z], [x, 2.3, z], 0.009, {n: 5}); B.tube('dark', [x, 2.3, z], [x, r.max[1], z], 0.012, {n: 6}); }
 }
+/** A two-wheeled rover on a stand, half taken apart: fat ribbed tyres, a red tank, a lamp; its tools on a cloth beside it. +x is its nose, c the floor under its middle. */
+function bike(B, c) {
+  const RED2 = ['orange', {color: [.42, .045, .022], rough: 0.28}];
+  B.box(['cloth', {color: [.12, .13, .13]}], [c[0] - 1.35, FLOOR, c[2] - 0.75], [c[0] + 1.35, FLOOR + 0.006, c[2] + 1.05], {cut: 0, grid: 0.4});
+  B.at([c[0], 0, c[2]], 0, () => {
+    const tyre = (x, y, r) => {
+      const prof = Array.from({length: 13}, (_, i) => { const a = -1.9 + 3.8 * i / 12; return [r - 0.11 + 0.11 * Math.cos(a), 0.12 * Math.sin(a)]; });
+      B.at([x, y, 0], 0, () => { B.lathe('rubber', [0, 0, 0], prof, {n: 30, two: true}); for (let i = 0; i < 22; i++) { const a = i / 22 * 6.2832; B.at([Math.sin(a) * r, 0, Math.cos(a) * r], a * 57.2958, () => B.box('rubber', [-0.03, -0.1, -0.012], [0.03, 0.1, 0.02], {cut: 0.006})); } B.tube('graphite', [0, -0.05, 0], [0, 0.05, 0], r - 0.13, {n: 26}); B.tube('steel', [0, -0.09, 0], [0, 0.09, 0], 0.07, {n: 14}); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832; B.box('steel', [Math.sin(a) * 0.15 - 0.02, -0.06, Math.cos(a) * 0.15 - 0.02], [Math.sin(a) * 0.15 + 0.02, 0.06, Math.cos(a) * 0.15 + 0.02], {cut: 0.004}); } }, 90);
+    };
+    tyre(-0.72, 0.42, 0.36);
+    // The front wheel lies on the floor beside it: the fork stands on a block.
+    B.at([1.02, 0.15, 0.62], 0, () => { B.lathe('rubber', [0, 0, 0], Array.from({length: 13}, (_, i) => { const a = -1.9 + 3.8 * i / 12; return [0.25 + 0.11 * Math.cos(a), 0.12 * Math.sin(a)]; }), {n: 30, two: true}); B.tube('graphite', [0, -0.05, 0], [0, 0.05, 0], 0.23, {n: 26}); B.tube('steel', [0, -0.09, 0], [0, 0.09, 0], 0.07, {n: 14}); });
+    B.box('wood', [0.58, FLOOR, -0.16], [0.9, 0.2, 0.16], {cut: 0.01}); B.box(['yellow', {tint: 0.7}], [-0.2, FLOOR, -0.18], [0.2, 0.12, 0.18], {cut: 0.02}); B.tube('steel', [0, 0.12, 0], [0, 0.36, 0], 0.05, {n: 12});
+    // Frame, engine, tank, seat, bars.
+    for (const z of [-0.1, 0.1]) { B.pipe('dark', [[-0.72, 0.42, z * 1.7], [-0.2, 0.36, z], [0.35, 0.42, z], [0.52, 0.86, z * 0.5]], 0.024, {n: 9, bend: 0.08}); B.pipe('dark', [[-0.72, 0.42, z * 1.7], [-0.42, 0.78, z], [0.5, 0.88, z * 0.5]], 0.02, {n: 9, bend: 0.08}); B.tube('steel', [0.52, 0.9, z * 1.1], [0.74, 0.22, z * 1.1], 0.024, {n: 10}); B.tube('orange', [-0.66, 0.5, z * 1.8], [-0.42, 0.78, z * 1.2], 0.035, {n: 10}); }
+    B.box('graphite', [-0.24, 0.38, -0.15], [0.24, 0.68, 0.15], {cut: 0.04}); for (let i = 0; i < 5; i++) B.box('steel', [-0.17 + i * 0.08, 0.42, -0.17], [-0.14 + i * 0.08, 0.64, 0.17], {cut: 0.004}); B.tube('brass', [-0.02, 0.52, 0.15], [-0.02, 0.52, 0.19], 0.08, {n: 18});
+    B.cushion(RED2, [0.16, 0.86, 0], [0.56, 0.24, 0.27], 0, {p: 2.6, n: 20, rows: 9}); B.tube('steel', [0.18, 0.97, 0], [0.18, 0.99, 0], 0.045, {n: 14});
+    B.cushion('black', [-0.36, 0.86, 0], [0.56, 0.1, 0.24], 0, {p: 4, n: 18, rows: 6, pitch: 0}); B.box(RED2, [-0.86, 0.8, -0.11], [-0.5, 0.86, 0.11], {cut: 0.02}); B.lamp(['red', {glow: 3}], [-0.875, 0.815, -0.06], [-0.858, 0.845, 0.06], {power: 30, cut: 0});
+    B.tube('steel', [0.5, 0.92, 0], [0.44, 1.08, 0], 0.022, {n: 8}); B.sweep('dark', [[0.3, 1.13, -0.36], [0.42, 1.1, -0.16], [0.44, 1.08, 0], [0.42, 1.1, 0.16], [0.3, 1.13, 0.36]], 0.015, {n: 8}); for (const z of [-0.33, 0.33]) B.tube('rubber', [0.24, 1.145, z * 1.18], [0.33, 1.122, z * 0.98], 0.022, {n: 10});
+    B.tube('dark', [0.52, 0.94, 0], [0.64, 0.94, 0], 0.09, {n: 18}); B.lamp('warm', [0.641, 0.89, -0.05], [0.65, 0.99, 0.05], {dir: [1, -0.1, 0], power: 160, cut: 0.01, halo: 0.5});
+    B.pipe('steel', [[0.1, 0.42, 0.18], [-0.3, 0.3, 0.2], [-0.95, 0.36, 0.2]], 0.034, {n: 10, bend: 0.1});
+    // Tools in a row, a can.
+    for (let i = 0; i < 6; i++) B.obox('steel', [-0.9 + i * 0.12, FLOOR + 0.014, 0.72], [0.02 + (i % 3) * 0.008, 0.012, 0.2 + (i % 2) * 0.06], 4 - i * 3, 0, 0, {cut: 0.003}); B.box(['orange', {tint: 0.6}], [-1.25, FLOOR, 0.5], [-1.0, 0.3, 0.68], {cut: 0.02}); B.tube('dark', [-1.06, 0.3, 0.6], [-1.02, 0.36, 0.6], 0.02, {n: 8});
+  });
+  // A shuttle's lamp on a hook over it.
+  headlight(B, [c[0], 2.35, c[2] + 0.2], 3.4, 0.55);
+}
+
 /** A rifle on its butt, seen from the side; `k` changes its make. */
 function rifle(B, p, k) {
   B.at(p, 0, () => { const m = k % 3 === 1 ? ['wall', {color: [.16, .14, .09]}] : 'black'; B.box(m, [-0.03, 0, -0.06], [0.03, 0.34, 0.05], {cut: 0.012}); B.box('graphite', [-0.028, 0.3, -0.05], [0.028, 0.78, 0.04], {cut: 0.01}); B.box(m, [-0.022, 0.44, 0.03], [0.022, 0.5, 0.17], {cut: 0.008}); B.box('graphite', [-0.02, 0.56, 0.03], [0.02, 0.62, 0.2 + 0.03 * (k % 2)], {cut: 0.006}); B.tube('graphite', [0, 0.78, 0], [0, 1.12 + 0.05 * (k % 3), 0], 0.014, {n: 8}); B.tube('dark', [0, 0.78, 0], [0, 0.95, 0], 0.026, {n: 8}); if (k % 2) B.tube('dark', [0, 0.5, -0.09], [0, 0.72, -0.09], 0.024, {n: 8}); });

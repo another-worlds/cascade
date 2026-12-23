@@ -14,6 +14,7 @@
 // the face (aUv), sharp near and calm far away: seams, ribs, tiles, stripes.
 import * as THREE from 'three';
 import {placeUniforms, FONT, cached} from '../places.mjs';
+import {slimGeometry, slimTexture} from './slim.mjs';
 
 // ---------- numbers ----------
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -514,7 +515,7 @@ export class Kit {
       const [chunk, kind] = key.split('|');
       if (!b.k) continue;
       const mat = kind === 'word' ? (this.words.material ??= placeMaterial('word', this.words.texture())) : placeMaterial(kind);
-      const m = new THREE.Mesh(b.geometry(), mat);
+      const m = new THREE.Mesh(slimGeometry(b.geometry()), mat);
       m.name = `${this.id}:${chunk}:${kind}`;
       m.matrixAutoUpdate = false;
       m.userData.keep = true;
@@ -570,6 +571,7 @@ class Atlas {
     const t = new THREE.CanvasTexture(cv);
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     t.repeat.set(1, 1);
+    slimTexture(t);
     this.k = 4096 / this.H;
     return t;
   }

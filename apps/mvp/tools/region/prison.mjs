@@ -29,7 +29,12 @@ export function build() {
   P.building('gatehouse', {box: [-20, 38, -9, 48.6], h: 4, style: 'pr_guard'}, {gate_room: {box: [-19.4, 38.6, -9.6, 48], h: 3, name: 'Проходная'}},
     [P.porch('gate_lock', {side: 'N', at: -14.5, c: 38, wall: 0.6}), P.window('gate_window', {side: 'E', at: 43.6, c: -9, wall: 0.6, w: 4, y: 1.1, h: 1.3})]);
   P.terminal('prison_law', 'law', [-19.1, 1.45, 43.6], 'E', 'Проходная: дело', {wall: true});
-  P.npc('gate_clerk', -11.2, 46.2, 90, 'tablet', 'дежурный проходной', 'Отто Крамм');
+  P.npc('gate_clerk', -11.2, 46.2, 90, 'tablet', 'дежурный проходной', 'Отто Крамм', {figure: 'docker', staff: true});
+  P.solid('counter', [-13.1, 0, 44.6], [-12.4, 1.05, 47.95], {id: 'gate_counter', style: 'counter'});
+  P.solid('shelf', [-18.7, 0, 47.46], [-14.1, 2.2, 47.98], {id: 'gate_bags', style: 'pr_bags', yaw: 0});
+  P.solid('bench', [-18.9, 0, 38.64], [-16.5, 0.86, 39.2], {id: 'gate_row', style: 'pr_row', yaw: 180});
+  P.pave([-W + 1.2, N + 1.2, W - 1.2, S - 1.2], [-8, S - 1.2, 8, G + 1]);
+  P.mast('mast_drop', 15.6, 24.6, 9); P.mast('mast_way', 1.4, 13.6, 9);
   const way = roundPath([[2.3, G], [2.3, 46], [37, 20], [37, 0], [10, 0], [10, 18]]), out = roundPath([[10, 18], [10, 32], [-2.3, 47], [-2.3, G]]);
   P.dock('dock_1', 10, 18, way, out);
   P.solid('console', [13, 0, 17.6], [13.5, 1.1, 18.4], {id: 'loader_1_post', style: 'post', yaw: 90});
@@ -72,12 +77,29 @@ export function build() {
   P.solid('rail', [12.6, 0, -41.1], [31, 1.1, -41], {id: 'well_rail_n', style: 'pr_rail'});
   P.cuts.push([12.6, -41, 31, -38.6]);
   P.solid('counter', [24, 0, -30.6], [28, 1.05, -29.8], {id: 'guard_desk', style: 'counter'});
-  P.npc('prison_officer', 26, -31.6, 180, 'tablet', 'старший караула', 'лейтенант Хольм');
+  // Behind the desk a wall of screens, over it a low ceiling on two posts; an arch at the door; lockers and seats along the walls.
+  P.solid('partition', [23.5, 0, -33.05], [28.5, 2.75, -32.85], {id: 'guard_back', style: 'pr_screens', yaw: 180});
+  for (const x of [23.2, 28.5]) P.solid('column', [x, 0, -29.5], [x + 0.3, 2.75, -29.2], {id: `guard_post_${x < 25 ? 'w' : 'e'}`, style: 'pr_post'});
+  for (const x of [14.82, 16.94]) P.solid('column', [x, 0, -23.7], [x + 0.24, 2.4, -23.2], {id: `arch_${x < 16 ? 'w' : 'e'}`, style: 'pr_post'});
+  P.solid('locker', [10.84, 0, -37.6], [11.36, 2, -30.04], {id: 'hall_lockers', style: 'pr_lockers', yaw: -90});
+  P.solid('bench', [10.86, 0, -28.6], [11.42, 0.86, -26.2], {id: 'hall_row_1', style: 'pr_row', yaw: -90}); P.solid('bench', [10.86, 0, -25.6], [11.42, 0.86, -23.2], {id: 'hall_row_2', style: 'pr_row', yaw: -90});
+  P.solid('shelf', [18.4, 0, -21.4], [22.4, 1.36, -20.84], {id: 'hall_files', style: 'pr_files', yaw: 0});
+  // Their mess and bunks.
+  P.solid('counter', [44.48, 0, -29.3], [45.18, 1.05, -24.7], {id: 'guard_kitchen', style: 'counter'});
+  P.diner('guard_diner2', 36.4, -31, {things: []});
+  P.solid('bench', [38.8, 0, -21.42], [41.6, 0.86, -20.86], {id: 'guard_row', style: 'pr_row', yaw: 0});
+  P.solid('locker', [32.62, 0, -46.4], [33.14, 2, -38.84], {id: 'bunk_lockers', style: 'pr_lockers', yaw: -90});
+  P.solid('bench', [36, 0, -41.3], [41, 0.46, -40.9], {id: 'bunk_bench', style: 'bench', yaw: 180});
+  for (const [i, x] of [[4, 35.2], [5, 43]]) P.bed(`guard_bed_${i}`, x, -35.8, 180, {side: i === 4 ? -1 : 1});
+  // The warden's desk before his files.
+  P.solid('desk', [26.2, 0, -47.1], [27.1, 0.76, -44.5], {id: 'warden_desk', style: 'desk', yaw: 90});
+  P.solid('shelf', [31.4, 0, -48.4], [31.96, 1.36, -43.6], {id: 'warden_files', style: 'pr_files', yaw: 90});
+  P.npc('prison_officer', 26, -31.6, 180, 'tablet', 'старший караула', 'лейтенант Хольм', {figure: 'mechanic', staff: true});
   P.diner('guard_diner', 38.6, -28, {things: [['cup', 0.3, 0.1]]});
   P.tap('guard_tap', 45.2, -32.6, 90, {price: 0});
   for (let i = 0; i < 3; i++) P.bed(`guard_bed_${i + 1}`, 34.2 + i * 4, -47.9, 0, {side: i % 2 ? -1 : 1});
   P.shelf('guard_weapons', 32, -30, 90, {w: 4, d: 0.5, name: 'Стойка караула', things: [['carbine', 0, -1.2], ['carbine', 0, -0.4], ['battery', 0, 0.6]]});
-  P.npc('prison_warden', 24, -46.6, 0, 'folded', 'начальник тюрьмы', 'Вальтер Рау');
+  P.npc('prison_warden', 28.2, -45.8, 90, 'folded', 'начальник тюрьмы', 'Вальтер Рау', {figure: 'coat', staff: true});
   P.zone('restricted', 'guards_zone', [10.8, 0, -49.2], [45.2, 3.6, -20.8], {org: 'garrison'});
 
   // ===== the convicts' level, 8 m down =====
@@ -117,8 +139,12 @@ export function build() {
   P.zone('air', 'stairwell_air', [12, L, -41], [31, 0, -38.6]);
   // Intake: the desk where a sentence is read, the box for the prisoner's things.
   P.solid('counter', [2, L, -38.4], [6, L + 1.05, -37.6], {id: 'intake_desk', style: 'counter'});
-  P.npc('intake_guard', 4, -36.6, 0, 'tablet', 'приёмщик', 'капрал Освальд', {y: L});
+  P.npc('intake_guard', 4, -36.6, 0, 'tablet', 'приёмщик', 'капрал Освальд', {y: L, figure: 'docker', staff: true});
   P.locker('intake_locker', -2.4, -36, -90, {y: L, owner: 'player', name: 'Изъятое'}); P.locker('intake_locker_2', -2.4, -35.3, -90, {y: L});
+  P.solid('shelf', [6.3, L, -34.56], [10.9, L + 2.2, -34.02], {id: 'intake_bags', style: 'pr_bags', yaw: 0}); P.solid('shelf', [-1.7, L, -34.56], [1.9, L + 2.2, -34.02], {id: 'intake_bags_2', style: 'pr_bags', yaw: 0});
+  P.solid('bench', [5.2, L, -44.98], [8.6, L + 0.86, -44.42], {id: 'intake_row', style: 'pr_row', yaw: 180});
+  P.solid('shelf', [-2.36, L, -44.6], [-1.84, L + 1.9, -42.2], {id: 'intake_robes', style: 'pr_robes', yaw: -90});
+  P.solid('partition', [-0.5, L, -44.98], [-0.42, L + 2.05, -43.2], {id: 'intake_cabin', style: 'partition'});
   P.spot('stand', 'intake_mark', [2.6, L, -42], {yaw: 180, name: 'Встать на отметку'});
   // Cells: a bed and a shelf in each.
   cells.forEach(([a, b], i) => { P.bed(`prison_bed_${i + 1}`, a + 0.55, -44.2, 0, {y: L, ...(i ? {} : {owner: 'player'})}); P.solid('shelf', [b - 0.5, L, -45.3], [b - 0.05, L + 1, -44], {id: `cell_shelf_${i + 1}`, style: 'shelf', yaw: 90, top: 1.4}); });
@@ -126,16 +152,23 @@ export function build() {
   P.diner('prison_diner1', -31, -31, {y: L, w: 2, d: 0.9, things: [['cup', 0.5, 0.1], ['ration', -0.4, 0]]});
   P.diner('prison_diner2', -31, -27, {y: L, w: 2, d: 0.9, things: [['cup', -0.5, 0.1]]});
   P.diner('prison_diner3', -24.4, -31, {y: L, w: 2, d: 0.9, things: [['ration', 0.4, 0]]});
+  P.diner('prison_diner4', -24.4, -27, {y: L, w: 2, d: 0.9, things: [['cup', 0.5, 0.1], ['ration', -0.4, 0]]});
+  P.diner('prison_diner5', -18.6, -31, {y: L, w: 2, d: 0.9, things: [['cup', -0.4, -0.1]]});
+  P.diner('prison_diner6', -19, -27, {y: L, w: 2, d: 0.9, things: []});
   P.tap('prison_tap', -36, -34, -90, {y: L, price: 0.5});
   P.terminal('prison_desk', 'prison', [-12.3, L + 1.45, -33], 'W', 'Стол заключённого', {wall: true, floor: L});
   P.terminal('prison_vend', 'prison', [-12.3, L + 1.45, -29.6], 'W', 'Ларёк', {wall: true, floor: L});
   P.solid('counter', [-16.4, L, -27.4], [-13, L + 1.05, -26.6], {id: 'vendor_counter', style: 'counter'});
-  P.npc('prison_vendor', -14.6, -25.4, 0, 'folded', 'ларёчник', 'дядя Мих', {y: L});
-  P.npc('convict_1', -31.4, -31.79, 180, 'sit', 'заключённый', 'Рыжий Эд', {y: L, seat: 'prison_diner1_1', convict: true});
-  P.npc('convict_2', -24.8, -30.21, 0, 'sit', 'заключённая', 'Вера Шип', {y: L, seat: 'prison_diner3_3', convict: true});
-  P.npc('convict_3', -30.4, 1, 90, 'work', 'заключённый', 'Молчун', {y: L, convict: true});
-  P.npc('convict_4', -23.6, 8, -90, 'work', 'заключённый', 'Тощий Гай', {y: L, convict: true});
-  P.npc('convict_5', -37.4, -42.6, 100, 'lean', 'заключённый', 'Старик Лом', {y: L, convict: true});
+  P.solid('counter', [-35.9, L, -31.6], [-35.2, L + 1.05, -26.2], {id: 'mess_line', style: 'counter'});
+  P.solid('shelf', [-22, L, -24.56], [-19.4, L + 1.9, -24.04], {id: 'mess_rack', style: 'pr_robes', yaw: 0, kit: 'trays'});
+  P.npc('prison_vendor', -14.6, -25.4, 0, 'folded', 'ларёчник', 'дядя Мих', {y: L, figure: 'mechanic', convict: true});
+  P.npc('convict_1', -31.4, -31.79, 180, 'sit', 'заключённый', 'Рыжий Эд', {y: L, seat: 'prison_diner1_1', figure: 'mechanic', convict: true});
+  P.npc('convict_2', -24.8, -30.21, 0, 'sit', 'заключённая', 'Вера Шип', {y: L, seat: 'prison_diner3_3', figure: 'woman', convict: true});
+  P.npc('convict_6', -19, -31.79, 180, 'sit', 'заключённый', 'Профессор', {y: L, seat: 'prison_diner5_1', figure: 'mechanic', convict: true});
+  P.npc('convict_7', -24.8, -26.21, 0, 'sit', 'заключённый', 'Братец Тук', {y: L, seat: 'prison_diner4_3', figure: 'mechanic', convict: true});
+  P.npc('convict_3', -30.4, 1, 90, 'work', 'заключённый', 'Молчун', {y: L, figure: 'stoker', convict: true});
+  P.npc('convict_4', -23.6, 8, -90, 'work', 'заключённый', 'Тощий Гай', {y: L, figure: 'mechanic', convict: true});
+  P.npc('convict_5', -37.4, -42.6, 100, 'lean', 'заключённый', 'Старик Лом', {y: L, figure: 'mechanic', convict: true});
   // The mine: veins on both sides, the hopper by the door.
   [[-32, -12, 1], [-32, 1, 1], [-32, 12, 1], [-22, -6, -1], [-22, 8, -1]].forEach(([x, z, s], i) => P.spot('face', `face_${i + 1}`, [x, L + 1.35, z], {normal: [s, 0, 0], good: 'ore_fe', size: [2.4, 1.8]}));
   [[-34, 27, 1], [-34, 35, 1], [-20, 31, -1], [-20, 40, -1]].forEach(([x, z, s], i) => P.spot('face', `far_face_${i + 1}`, [x, L + 1.35, z], {normal: [s, 0, 0], good: 'ore_ti', size: [2.4, 1.8], rich: true}));
@@ -193,6 +226,9 @@ export function build() {
   prop('prop_way_n', [-61, O, 28], [-60.7, O + 2.2, 28.22]); prop('prop_way_s', [-61, O, 30.78], [-60.7, O + 2.2, 31]); prop('prop_way_top', [-61, O + 2.2, 28], [-60.7, O + 3, 31]);
   // The haulage hall: ore carts on rails as cover, a guard with a lamp.
   for (const [i, [x, z]] of [[-1, 26.4], [5.4, 33.4], [12, 26.6], [18, 33.2]].entries()) P.solid('cart', [x - 1.6, O, z - 0.95], [x + 1.6, O + 1.5, z + 0.95], {id: `cart_${i + 1}`, style: 'pr_cart', good: 'ore_fe'});
+  P.solid('shelf', [9.6, O, 37.3], [14.2, O + 1.9, 37.94], {id: 'haul_rack', style: 'pr_robes', yaw: 0, kit: 'tools'});
+  P.solid('shelf', [-0.6, O, 22.06], [4, O + 1.9, 22.7], {id: 'haul_rack_2', style: 'pr_robes', yaw: 180, kit: 'tools'});
+  P.solid('drums', [15.4, O, 36.2], [18.4, O + 1.02, 37.8], {id: 'haul_drums', style: 'pr_drums'}); P.solid('drums', [6.2, O, 22.1], [9.2, O + 1.02, 23.3], {id: 'haul_drums_2', style: 'pr_drums'});
   P.guard('guard_haulage', 9, 30, 90, 'Караул откатки', {y: O, pose: 'walk', post: [9, O, 30], patrol: [[-3, 30], [18, 30]], lamp: true});
   P.zone('restricted', 'haulage_zone', [-6, O, 22], [21, O + 4.6, 38], {org: 'garrison'});
   // Up to the guards' office and out into the yard.
@@ -203,6 +239,9 @@ export function build() {
   P.stairs('up_stairs', 26, O, 25.36, 'N', OFFICE - O, {w: 2.6, base: O - 0.3});
   P.table('office_desk', 23.4, -0.6, [0.9, 2], {y: OFFICE, style: 'desk', things: [['keycard', 0.1, 0.3], ['cup', -0.1, -0.6]], name: 'Стол караула'});
   P.seat('office_seat', 22.4, -0.6, -90, {y: OFFICE, style: 'operator', exit: [22.4, 1.2]});
+  P.solid('shelf', [21.06, OFFICE, 4.02], [24.28, OFFICE + 1.36, 4.58], {id: 'office_files', style: 'pr_files', yaw: 0});
+  P.solid('table', [28.5, OFFICE, -1.5], [30.9, OFFICE + 0.92, 0.9], {id: 'office_plan', style: 'pr_plan'});
+  P.solid('counter', [27.9, OFFICE, -3.98], [30.9, OFFICE + 0.88, -3.42], {id: 'office_side', style: 'pr_side', yaw: 180});
   P.locker('office_locker', 32, 2.6, 90, {y: OFFICE}); P.locker('office_locker_2', 32, 1.9, 90, {y: OFFICE});
   P.zone('restricted', 'office_zone', [21, OFFICE, -4], [32, OFFICE + 2.7, 4.6], {org: 'garrison'});
   // The hut over the last steps, its door to the yard.
