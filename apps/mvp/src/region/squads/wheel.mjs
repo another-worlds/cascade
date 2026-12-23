@@ -5,13 +5,14 @@
 import * as THREE from 'three';
 import {add, sub, qrot} from '../../game/math.mjs';
 import {loosePart} from '../vehicle-models.mjs';
+import {wound} from '../nodes/tire.mjs';
 import {solids, sideMaterial} from './people.mjs';
 
 export function createWheel(R) {
   const {view} = R, def = R.data.vehicles.truck, r = def.radius, W = 0.42, at = def.wheels[1];
   const mat = sideMaterial();
   /** The truck's own wheel as a thing of its own. */
-  const CASE = 'convoy/wheel', loose = () => loosePart('truck', 'cargo', ['spin_1', 'squash_1']), broken = loose();
+  const CASE = 'convoy/wheel', loose = () => loosePart('truck', 'cargo', ['spin_1', 'squash_1']), broken = wound(loose(), Math.PI / 2);
   broken.name = 'wheel-broken'; broken.scale.y = 0.84;
   const jack = new THREE.Mesh(solids([
     [new THREE.BoxGeometry(0.34, 0.05, 0.26).translate(0, 0.025, 0), '#33393f', 0, 0.5, 0.4], [new THREE.CylinderGeometry(0.05, 0.06, 0.34, 18).translate(0, 0.2, 0), '#e8752a', 0, 0.45, 0.2],

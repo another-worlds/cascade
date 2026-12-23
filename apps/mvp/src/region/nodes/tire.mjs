@@ -6,13 +6,13 @@
 // hands let go stays where it is, and a wheel that falls falls to the end.
 // The motions are `jobs.tire` of data/mvp-nodes.json, the truck and its
 // spare are squads/convoy.rs and squads/wheel.mjs.
-import {THREE, C, PI, DEG, part, line, lerp, ease} from './common.mjs';
+import {THREE, C, PI, DEG, geo, solid, part, line, lerp, ease} from './common.mjs';
 
 /** Where the spare stands and how it leans, where the wheel in rags is rolled to, metres of the mechanism. */
 const SPARE = [1.16, 0.62], LEAN = 0.24, NEAR = 0.44, ASIDE = [-1.0, 0.38], FLAT = 0.84;
 const BELT = [0.34, -0.2, 1.12], CRANK = 0.19;
 
-/** How far a wheel's hub stands out of its middle, metres along the axle. */
+/** How far a wheel's hub stands out of its middle, metres along the axle (the vehicle's x). */
 function faceOf(o) {
   let far = 0.2;
   o.traverse((m) => {
@@ -21,6 +21,22 @@ function faceOf(o) {
     for (let i = 0; i < ix.length; i++) { const j = ix[i]; if (Math.hypot(p.getY(j) + q.y, p.getZ(j) + q.z) < 0.09) far = Math.max(far, Math.abs(p.getX(j) + q.x)); }
   });
   return far;
+}
+/** What the bullets did to a wheel `o` (its axle is turned by `yaw` from +z): tongues of the band stand out, spokes are broken, the hub has holes. */
+export function wound(o, yaw) {
+  const z0 = faceOf(o), m = new THREE.Mesh(geo('tire:wounds', (k) => {
+    const bar = (l, t, w, paint, a, tilt, r, z) => { k.add(new THREE.BoxGeometry(l, t, w).translate(l / 2, 0, 0), paint, {r: [0, 0, (a + 90 + tilt) * DEG], p: [Math.cos(a * DEG) * r, Math.sin(a * DEG) * r, z]}); const e = (a + 90 + tilt) * DEG; return [Math.cos(a * DEG) * r + Math.cos(e) * l, Math.sin(a * DEG) * r + Math.sin(e) * l]; };
+    // A tongue: two plates of the band, the second one bent further away, its torn end light.
+    for (const [a, l, w, z] of [[-38, 0.13, 0.13, 0.09], [12, 0.1, 0.1, 0.12], [68, 0.15, 0.12, 0.06], [118, 0.11, 0.14, 0.1], [171, 0.14, 0.11, 0.11], [-146, 0.12, 0.12, 0.05]]) {
+      const [x, y] = bar(l, 0.016, w, C.rubber, a, -22, 0.555, z), far = Math.atan2(y, x) / DEG;
+      bar(l * 0.7, 0.013, w * 0.86, C.rubber, far, -58, Math.hypot(x, y) - 0.004, z); bar(0.012, 0.017, w * 0.9, C.ash, a, -22, 0.557, z);
+    }
+    // Spokes that hold nothing any more.
+    for (const [a, tilt, r, l] of [[-20, -62, 0.33, 0.13], [44, -118, 0.36, 0.1], [98, -70, 0.32, 0.15], [150, -112, 0.35, 0.12], [-118, -80, 0.34, 0.11]]) { bar(l, 0.009, 0.17, C.rubber, a, tilt, r, 0.07); bar(l + 0.008, 0.005, 0.15, C.steel, a, tilt, r, 0.07); }
+    for (const [x, y] of [[0.104, 0.085], [-0.137, 0.018], [-0.05, -0.128]]) { k.z([[0.0055, 0.001], [0.009, 0.004], [0.017, 0.0012], [0.018, 0]], C.steel, z0 - 0.003, [x, y], 18); k.z([[0, 0], [0.0068, 0], [0, 0.002]], C.soot, z0 - 0.002, [x, y], 14); }
+  }), solid());
+  m.rotation.y = yaw; m.castShadow = true; o.add(m);
+  return o;
 }
 /** A body that falls over: the share of a right angle for the share of the time. */
 const topple = (u) => (u <= 0 ? 0 : u < 0.7 ? (u / 0.7) ** 2 : 1 - 0.075 * Math.sin(PI * (u - 0.7) / 0.3));
@@ -37,7 +53,7 @@ export default {
     // carrier: where it stands and leans · spin: how far it rolled · shape: bent for good
     const wheel = (bent) => {
       const carrier = B.group(), spin = B.group(carrier), shape = B.group(spin), turn = B.group(shape, null, [0, -yaw, 0]), o = B.o.wheel?.() ?? new THREE.Group();
-      turn.add(o); if (bent) shape.scale.y = FLAT;
+      turn.add(o); if (bent) { shape.scale.y = FLAT; wound(o, yaw); }
       return {carrier, spin, o, turn};
     };
     const old = wheel(true), spare = wheel(false), z0 = faceOf(old.o) + 0.004;
