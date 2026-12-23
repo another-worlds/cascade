@@ -28,9 +28,14 @@ function installHands() {
     lying: (kind) => R.st.person.world.filter((t) => t.kind === kind).sort((a, b) => far(a.pos, G.eyeWorld()) - far(b.pos, G.eyeWorld()))[0] ?? B.stop(`no ${kind} lies here`),
     /** The middle of a thing that is drawn. */
     mid: (id) => { const e = H.store.get(id) ?? B.stop(`nothing drawn for ${id}`), u = G.frameUp(g.frame); return e.mid ?? e.sys.map((v, i) => v + u[i] * e.size[1] * 0.5); },
-    /** The eyes on a thing, E: it comes into the hand. */
+    /** Points on a thing: its middle, then along its longest side (another thing may stand before the middle). */
+    along: (id) => {
+      const m = B.mid(id), e = H.store.get(id), i = e.size.indexOf(Math.max(...e.size)), v = e.group.position.clone().set(0, 0, 0).setComponent(i, e.size[i] / 2).applyQuaternion(e.q);
+      return [0, 0.5, -0.5, 0.85, -0.85].map((k) => [m[0] + v.x * k, m[1] + v.y * k, m[2] + v.z * k]);
+    },
+    /** The eyes on a thing until it lights up, E: it comes into the hand. */
     grab: (id) => {
-      B.look(B.mid(id));
+      for (const p of B.along(id)) { B.look(p); if (H.focus?.e?.id === id) break; }
       const said = M.visorLines();
       B.key('KeyE'); B.idle();
       if (B.held()?.id !== id) B.stop(`${id} did not come into the hand, the visor said ${JSON.stringify(said)}`);
@@ -259,6 +264,9 @@ await runBot('route-hands', async ({opt, log, check, shot, ev}) => {
       const B = __bot, {R, g, G} = B, V = R.vehicles, car = 'v_truck2', c = V.byId(car), a = c.pos.slice();
       const drawn = () => { const e = B.H.store.get(id); return +far(e.mid, V.toSys(car, c.def.cells.at(-1))).toFixed(2); };
       const far = (x, y) => Math.hypot(...x.map((v, i) => v - y[i]));
+      // The truck is the garage's: rented at its desk beforehand (not what is tried here).
+      const desk = R.places.garage.terminals.find((q) => q.kind === 'garage'), rent = R.act('vehicle_rent', {car, actor_pos: g.frames.garage.toSys(desk.pos)});
+      if (!rent.ok) B.stop(`the truck is not rented: ${rent.reason}`);
       const at = [drawn()], seat = c.def.seats[0], f = (q) => g.frames.hub.toLocal(V.toSys(car, q)), e = f(seat.exit), side = Math.sign(seat.exit[0]) || 1;
       const t = f([side * 4.4, 0, 4.4]), u = f([side * 4.4, 0, seat.exit[2]]);
       B.walk([t, u, e].map((q) => ({in: 'hub', at: [q[0], q[2]]})), {run: false, tol: 0.3});
@@ -270,7 +278,7 @@ await runBot('route-hands', async ({opt, log, check, shot, ev}) => {
       const r = [[side * 4.4, 0, seat.exit[2]], [side * 4.4, 0, 4.9], [0, 0, 4.75]].map((q) => g.frame.toLocal(V.toSys(car, q)));
       B.walk(r.map((q) => ({in: 'hub', at: [q[0], q[2]]})), {run: false, tol: 0.25});
       const words = B.grab(id), hand = B.held().kind, left = (R.st.person.cars[car] ?? []).length;
-      const q = g.frame.toLocal(V.toSys(car, [1.4, 0, 5.9]));
+      const q = g.frame.toLocal(V.toSys(car, [1.1, 0, 5.5]));
       const off = B.put(g.frame.toSys([q[0], 0.02, q[2]])), l = g.frame.toLocal(R.st.person.world.find((x) => x.id === id).pos);
       void G;
       return {said, went, at, words, hand, left, off, y: +l[1].toFixed(3)};

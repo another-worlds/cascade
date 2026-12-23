@@ -25,8 +25,8 @@ import {createBoxes} from './hands/box.mjs';
 import {createBeds} from './hands/bed.mjs';
 import {createVend} from './hands/vend.mjs';
 import {createThirst} from './hands/thirst.mjs';
-import {lookSurface, surfaceBelow, hidden} from './hands/ray.mjs';
-import {thingMesh, thingSize, levelWater} from './things.mjs';
+import {lookSurface, surfaceBelow, hidden, shapeHit} from './hands/ray.mjs';
+import {thingMesh, thingShell, thingSize, levelWater} from './things.mjs';
 import {addSounds} from './hands/sounds.mjs';
 import {add, sub, mad, dot, dist, norm, qrot, qmul, qYawPitch, clamp} from '../game/math.mjs';
 
@@ -107,10 +107,29 @@ export function createHands(R) {
   // ---- what is under the dot
   const occupied = new Set();
   for (const P of Object.values(R.places)) for (const s of P?.spots ?? []) if (s.kind === 'npc' && s.seat) occupied.add(s.seat);
-  const cands = [];
+  const cands = [], ro = V(), rd = V(), rq = new THREE.Quaternion();
+  /** The look in the thing's own frame. */
+  function turnTo(e, eye, dir) {
+    rq.copy(e.q).invert();
+    ro.set(eye[0] - e.sys[0], eye[1] - e.sys[1], eye[2] - e.sys[2]).applyQuaternion(rq);
+    rd.set(dir[0], dir[1], dir[2]).applyQuaternion(rq);
+  }
+  /** How far along the look the box of a thing is met; -1: the dot is beside it. */
+  function met(e, eye, dir) {
+    turnTo(e, eye, dir);
+    let a = 0, b = REACH + 0.5;
+    for (let i = 0; i < 3; i++) {
+      const h = e.size[i] / 2 + 0.003, o = ro.getComponent(i) - (i === 1 ? e.size[1] / 2 : 0), d = rd.getComponent(i);
+      if (Math.abs(d) < 1e-6) { if (Math.abs(o) > h) return -1; continue; }
+      const k = Math.sign(d) * h;
+      a = Math.max(a, (-k - o) / d); b = Math.min(b, (k - o) / d);
+      if (a > b) return -1;
+    }
+    return a;
+  }
   function pick() {
     cands.length = 0;
-    const eye = game.eyeWorld();
+    const {eye, dir} = R.eyeDir();
     for (const e of store.list) {
       if (e.fly || !e.sys) continue;
       const d = dist(e.sys, eye);
@@ -120,6 +139,24 @@ export function createHands(R) {
     }
     // With something in the hand an open pack or locker is a place to put it.
     if (!held) for (const e of store.placed) if (e.sys && dist(e.sys, eye) < REACH + 0.3) cands.push({kind: 'thing', e, p: e.mid ?? e.sys, r: e.r ?? 0.05, reach: REACH, sure: true, bias: -0.15});
+    // Among things that lie close together the one that the dot is really on: by
+    // their boxes, and where several boxes are met by their drawn shapes.
+    let on = null, near = 1e9, n = 0;
+    for (const c of cands) {
+      c.t = c.e.id === boxes.st.id ? -1 : met(c.e, eye, dir); // an open box: what lies in it
+      if (c.t >= 0) { n++; if (c.t < near) { near = c.t; on = c; } }
+    }
+    if (n > 1) {
+      let first = null, t1 = 1e9;
+      for (const c of cands) {
+        if (c.t < 0) continue;
+        turnTo(c.e, eye, dir);
+        const t = shapeHit(thingShell(c.e.group), ro, rd);
+        if (t >= 0 && t < t1) { t1 = t; first = c; }
+      }
+      if (first) { on = first; near = t1; }
+    }
+    if (on) { on.p = mad(eye, dir, Math.max(0.06, near)); on.bias = (on.bias ?? 0) - 0.25; }
     for (const fn of extra) fn(eye, cands);
     if (!cands.length) return null;
     for (let i = 0; i < 4; i++) {

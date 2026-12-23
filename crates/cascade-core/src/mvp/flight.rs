@@ -120,6 +120,9 @@ pub const WORN: i64 = 50;
 pub const LAND_SPEED_WORN: f64 = 2.5;
 /// …with the ship's up within this of the ground's up, degrees.
 pub const LAND_TILT_DEG: f64 = 15.0;
+/// A ship that rises faster than this, m/s, is not landing: a foot that the
+/// turn of a take-off puts under the pad only pushes it off.
+pub const RISING: f64 = 0.05;
 /// A hit into a solid faster than this wears the ship, m/s.
 pub const HIT_SPEED: f64 = 5.0;
 /// Restitution of a bounce.
@@ -915,7 +918,7 @@ impl World {
         };
         let vs = dot(self.ship.vel, up);
         let tilt = angle_deg(self.ship.up(), up);
-        if tilt < LAND_TILT_DEG && vs > -self.ship.land_speed() {
+        if tilt < LAND_TILT_DEG && vs > -self.ship.land_speed() && vs < RISING {
             self.settle(
                 up,
                 ground,
@@ -973,11 +976,12 @@ impl World {
         if foot.0 > 0.0 && (hull.0 > 0.0 || bump) {
             return;
         }
-        if soft && foot.0 <= 0.0 {
+        if soft && foot.0 <= 0.0 && vs < RISING {
             let ground = mad(b.center, up, foot.1);
             self.settle(up, ground, LandedOn::Ground { body });
         } else {
-            self.bounce(up, -foot.0.min(hull.0), level && foot.0 <= 0.0);
+            let low = if bump { foot.0 } else { foot.0.min(hull.0) };
+            self.bounce(up, -low, level && foot.0 <= 0.0);
         }
     }
 

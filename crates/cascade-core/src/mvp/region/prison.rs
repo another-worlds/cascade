@@ -551,6 +551,23 @@ impl World {
         s.phase = Phase::None;
     }
 
+    /// The debugger takes the player elsewhere in the middle of a term: the
+    /// term ends without a word, the own things and the own air are back.
+    /// Else the next look of the guards would call it an escape.
+    pub(crate) fn prison_forget(&mut self) {
+        if self.region.prison.phase == Phase::None {
+            return;
+        }
+        self.prison_calm();
+        for l in ["intake_locker", "gate_things"] {
+            self.thing_take_all_from("prison", l);
+        }
+        let max = self.region.data.needs.suit_air_min * 60.0;
+        let p = &mut self.region.person;
+        p.air_max_s = max;
+        p.air_s = max;
+    }
+
     /// Does the person carry a keycard?
     fn prison_card(&self) -> bool {
         let list = &self.region.person.things;

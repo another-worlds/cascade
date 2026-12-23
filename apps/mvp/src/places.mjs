@@ -572,13 +572,14 @@ export function buildPlace(placeId, data) {
   const deckMat = facadeMaterial('deckfloor', {color: 0x5c636b, windows: false, seam: 0.2, roof: 0x5f666e, rough: 0.9, metal: 0.05});
   for (const f of place.floors ?? []) {
     colliders.push({type: 'floor', min: f.min.slice(), max: f.max.slice(), y: f.y, id: f.id});
-    const w = f.max[0] - f.min[0], d = f.max[1] - f.min[1];
     if (placeId === 'city') continue; // the walk draws its own floors (kit.mjs)
     if (placeId === 'outpost' && f.id !== 'outpost_apron') continue; // the rooms draw their own floors; the field is the ground
     // A `…_floor` is drawn by the room's own model (kit.mjs).
     if (f.id?.endsWith('_floor')) continue;
-    detailBatch.box('floor:deck', deckMat, [f.min[0], f.y - 0.04, f.min[1]], [f.max[0], f.y + 0.012, f.max[1]]);
-    void w; void d;
+    // The field stops at the walls of a room: inside, the room's own plates are the floor.
+    let left = [[f.min[0], f.min[1], f.max[0], f.max[1]]];
+    if (placeId === 'outpost') for (const r of place.floors) if (r.id.endsWith('_floor')) left = left.flatMap((q) => cutOut(q, [...r.min, ...r.max]));
+    for (const q of left) detailBatch.box('floor:deck', deckMat, [q[0], f.y - 0.04, q[1]], [q[2], f.y + 0.012, q[3]]);
   }
 
   // --- pads: painted markings, edge lights ---
@@ -1020,6 +1021,13 @@ export function consoleAt(group, t, pos, yaw, onWall) {
   group.add(holder);
   const n = [Math.sin(yaw) * Math.cos(tilt), -Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt)];
   return {center: [pos[0] + n[0] * 0.035, pos[1] + n[1] * 0.035, pos[2] + n[2] * 0.035], normal: n, size: [sw, sh]};
+}
+
+/** What is left of a rectangle [x0, z0, x1, z1] when another one is cut out of it. */
+function cutOut([x0, z0, x1, z1], [a0, b0, a1, b1]) {
+  if (a1 <= x0 || a0 >= x1 || b1 <= z0 || b0 >= z1) return [[x0, z0, x1, z1]];
+  const lo = Math.max(z0, b0), hi = Math.min(z1, b1);
+  return [[x0, z0, x1, lo], [x0, hi, x1, z1], [x0, lo, a0, hi], [a1, lo, x1, hi]].filter((q) => q[2] - q[0] > 1e-3 && q[3] - q[1] > 1e-3);
 }
 
 /** A railing drawn as a top rail, a mid rail and posts every 1.5 m inside its collider box. */

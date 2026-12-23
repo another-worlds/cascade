@@ -6,11 +6,13 @@
 //   --near   only the light of corners that are new since the last time is
 //            measured: seconds instead of ten minutes after a small change
 //   --fast   no light at all, for a look at the shapes; never to be committed
+//   none     instead of a kind: everything stays, only the triangles get the
+//            order of order.mjs
 //
 // How it works: each kind has its own module (rover.mjs …) that puts it
 // together from shapes with cut edges (solid.mjs) and shared parts (parts.mjs:
 // wheels, arms, seats, yokes, lamps). The same code is run three times: the
-// full model, a simple one for 40…250 m and a few boxes for further. For every
+// full model, a simple one for 30…250 m and a few boxes for further. For every
 // corner the light that reaches it is measured with rays (light.mjs) and kept
 // with it: the darkness under a seat, behind a wheel, the light of the cabin's
 // lamps on the walls, the shade on the ground cost nothing in the page.
@@ -24,6 +26,7 @@ import {dirname, join} from 'node:path';
 import {Solid} from './solid.mjs';
 import {INDEX} from '../src/region/cars/surfaces.mjs';
 import {light, lamps, ground, even} from './light.mjs';
+import {arrange} from './order.mjs';
 import {rover} from './rover.mjs';
 import {truck} from './truck.mjs';
 import {apc} from './apc.mjs';
@@ -65,12 +68,25 @@ function put(arr) {
   chunks.push(b); at += b.length;
   return o;
 }
+/** The driver is not always there: his triangles stand apart (order.mjs), his shape gives no shade (light.mjs). */
+const DRIVER = /^(crew|legs)/;
+/** Puts the triangles of a layer in order and says so in its head. */
+function ordered(m, name, L, nodes) {
+  if (name !== 'ext' && name !== 'int') return L.idx;
+  const o = arrange(L, (i) => DRIVER.test(nodes[i].name), SCALE);
+  m.crew = o.crew; m.sizes = o.sizes;
+  return o.idx;
+}
 const head = {scale: SCALE, ...(fast || (only.length && old?.head.fast) ? {fast: true} : {}), kinds: {}};
 for (const [kind, make] of Object.entries(KINDS)) {
   if (old && only.length && !only.includes(kind) && old.head.kinds[kind]) {
     // Keep what was made before.
     const K = structuredClone(old.head.kinds[kind]);
-    for (const m of Object.values(K.models)) for (const f of ['pos', 'nor', 'tag', 'uv', 'idx']) if (m[f]) { const [o, n] = m[f]; const c = Buffer.from(old.bin.subarray(o, o + n)); m[f] = [put(c), n]; }
+    for (const [name, m] of Object.entries(K.models)) {
+      const get = ([o, n], T) => new T(new Uint8Array(old.bin.subarray(o, o + n)).buffer);
+      const idx = ordered(m, name, {pos: get(m.pos, Int16Array), tag: get(m.tag, Uint8Array), idx: get(m.idx, m.n > 65535 ? Uint32Array : Uint16Array)}, K.nodes);
+      for (const f of ['pos', 'nor', 'tag', 'uv', 'idx']) if (m[f]) { const [o, n] = m[f]; m[f] = [put(f === 'idx' ? idx : Buffer.from(old.bin.subarray(o, o + n))), n]; }
+    }
     if (K.ground) { const [o, n] = K.ground.at; K.ground.at = [put(Buffer.from(old.bin.subarray(o, o + n))), n]; }
     head.kinds[kind] = K;
     continue;
@@ -81,7 +97,7 @@ for (const [kind, make] of Object.entries(KINDS)) {
     const s = new Solid(INDEX, detail);
     make(s);
     if (detail === 0) s.split(['lining', 'floor'], 0.32);
-    const layers = s.pack(), guest = (n) => /^(crew|legs)/.test(K.nodes[n].name); // the driver is not always there
+    const layers = s.pack(), guest = (n) => DRIVER.test(K.nodes[n].name);
     if (detail === 0) {
       Object.assign(K, s.meta);
       K.nodes = s.nodes; K.screens = s.screens;
@@ -112,7 +128,7 @@ for (const [kind, make] of Object.entries(KINDS)) {
       for (let i = 0; i < n; i++) tag.set([L.mat[i], ao[name][i], L.node[i], glow[name]?.[i] ?? 0], i * 4);
       const m = {n, tris: L.idx.length / 3, pos: [put(pos), pos.byteLength], nor: [put(nor), nor.byteLength], tag: [put(tag), tag.byteLength]};
       if (name === 'decal') { const uv = new Uint16Array(n * 2); for (let i = 0; i < n * 2; i++) uv[i] = Math.round(L.uv[i] * 65535); m.uv = [put(uv), uv.byteLength]; }
-      const idx = n > 65535 ? new Uint32Array(L.idx) : new Uint16Array(L.idx);
+      const idx = ordered(m, name, {pos, tag, idx: n > 65535 ? new Uint32Array(L.idx) : new Uint16Array(L.idx)}, K.nodes);
       m.idx = [put(idx), idx.byteLength];
       K.models[name] = m;
     }

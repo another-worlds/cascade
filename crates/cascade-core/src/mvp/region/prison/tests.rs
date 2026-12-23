@@ -399,6 +399,70 @@ fn the_intake_keeps_the_things_until_the_time_is_out() {
     assert!(r["things"].as_u64().unwrap_or(0) >= 3, "{r}");
 }
 
+/// The searchlight goes by in less than a second: long enough to find who
+/// stands in its way; the middle of the yard it never touches.
+#[test]
+fn the_searchlight_finds_who_stands_in_its_way() {
+    let most = |at: V3| {
+        let mut w = held();
+        stand(&mut w, "prison", at);
+        w.t = 13.0;
+        let mut top = 0.0_f64;
+        for _ in 0..80 {
+            run(&mut w, 0.1);
+            top = top.max(w.region.prison.light_m);
+        }
+        top
+    };
+    assert!(most([13.2, 0.0, -4.2]) >= 1.0, "in the way");
+    assert!(most([-15.6, 0.0, 18.0]) >= 1.0, "under the tower's parapet");
+    assert_eq!(most([-4.0, 0.0, 18.0]), 0.0, "in the middle of the yard");
+}
+
+/// Who follows the beam crosses the yard in the dark, at a walk and at a run:
+/// from the hut into the middle, then to the rovers.
+#[test]
+fn the_yard_is_crossed_behind_the_beam() {
+    for speed in [2.4, 4.6] {
+        let mut w = held();
+        let mut at = [25.3, 0.0, -13.4]; // the hut's door: inside it the lamp does not look
+        stand(&mut w, "prison", at);
+        let mut top = 0.0_f64;
+        for (gone, way) in [
+            (
+                [12.0, -2.0],
+                vec![[22.4, -13.4], [10.0, -6.0], [-4.0, 18.0]],
+            ),
+            ([-18.0, 26.0], vec![[-13.6, 24.0]]),
+        ] {
+            for _ in 0..200 {
+                let c = w.region.prison.light(w.t);
+                if (c[0] - gone[0]).hypot(c[1] - gone[1]) < 4.0 {
+                    break;
+                }
+                run(&mut w, 0.1);
+                top = top.max(w.region.prison.light_m);
+            }
+            for p in way {
+                loop {
+                    let d = [p[0] - at[0], p[1] - at[2]];
+                    let l = d[0].hypot(d[1]);
+                    if l < 0.3 {
+                        break;
+                    }
+                    let k = (speed * 0.1 / l).min(1.0);
+                    at = [at[0] + d[0] * k, 0.0, at[2] + d[1] * k];
+                    stand(&mut w, "prison", at);
+                    run(&mut w, 0.1);
+                    top = top.max(w.region.prison.light_m);
+                }
+            }
+        }
+        assert!(top < 0.6, "{speed} m/s: lit to {top:.2}");
+        assert!(w.region.prison.alarm.is_none());
+    }
+}
+
 /// Who walks off on the way to the cell is a runaway at once, with a chase;
 /// the story does not count it for the way out.
 #[test]

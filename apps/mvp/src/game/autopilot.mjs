@@ -72,6 +72,8 @@ export function createAutopilot(game) {
     const other = Math.max(1, S.limitOther);
     flight[0] = clamp(v[0] / other, -1, 1);
     flight[1] = clamp(v[1] / other, -1, 1);
+    // A ship on its pad has the limits of its last flight: it lifts off first.
+    if (S.mode === MODE.landed && v[1] > 0.1) flight[1] = Math.max(flight[1], 0.2);
     flight[2] = clamp(v[2] < 0 ? v[2] / fwdMax : v[2] / other, -1, 1);
     flight[6] = boost ? 1 : 0;
     flight[8] = 0;

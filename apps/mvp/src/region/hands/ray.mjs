@@ -18,6 +18,31 @@ function boxHit(o, d, mn, mx) {
 }
 
 /**
+ * How far along a ray the drawn triangles of a thing are met, in the thing's
+ * own frame (`o`, `d`: THREE.Vector3); -1: the ray goes past it.
+ */
+export function shapeHit(geo, o, d) {
+  const p = geo.attributes.position?.array;
+  if (!p) return -1; // its numbers are gone (region/slim.mjs)
+  const ix = geo.index?.array ?? null, n = ix ? ix.length : p.length / 3;
+  let best = 1e9;
+  for (let i = 0; i < n; i += 3) {
+    const a = 3 * (ix ? ix[i] : i), b = 3 * (ix ? ix[i + 1] : i + 1), c = 3 * (ix ? ix[i + 2] : i + 2);
+    const ax = p[a], ay = p[a + 1], az = p[a + 2];
+    const ex = p[b] - ax, ey = p[b + 1] - ay, ez = p[b + 2] - az, fx = p[c] - ax, fy = p[c + 1] - ay, fz = p[c + 2] - az;
+    const px = d.y * fz - d.z * fy, py = d.z * fx - d.x * fz, pz = d.x * fy - d.y * fx, det = ex * px + ey * py + ez * pz;
+    if (det > -1e-14 && det < 1e-14) continue;
+    const tx = o.x - ax, ty = o.y - ay, tz = o.z - az, u = (tx * px + ty * py + tz * pz) / det;
+    if (u < 0 || u > 1) continue;
+    const qx = ty * ez - tz * ey, qy = tz * ex - tx * ez, qz = tx * ey - ty * ex, v = (d.x * qx + d.y * qy + d.z * qz) / det;
+    if (v < 0 || u + v > 1) continue;
+    const t = (fx * qx + fy * qy + fz * qz) / det;
+    if (t > 0 && t < best) best = t;
+  }
+  return best < 1e9 ? best : -1;
+}
+
+/**
  * The nearest surface along the look, in the frame the body stands in:
  * {p: system point, l: local point, n: local normal, d, top} or null.
  */
