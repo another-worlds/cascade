@@ -759,7 +759,7 @@ class City(Dress):
 
     # ---- a shop
 
-    def mesh(self, w, t0, t1, y0, y1, d=0.0, n=None, mat='grate', rim='dark'):
+    def netting(self, w, t0, t1, y0, y1, d=0.0, n=None, mat='grate', rim='dark'):
         """A framed panel of mesh in n fields."""
         n = n or max(1, round((t1 - t0) / 1.3))
         for i in range(n + 1):
