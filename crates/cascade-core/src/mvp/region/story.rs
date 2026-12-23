@@ -167,6 +167,16 @@ impl World {
     /// A message on the player's wristband.
     pub(crate) fn message(&mut self, who: &str, text: &str, story: &str) {
         let v = json!({"t": self.t, "who": who, "text": text, "story": story});
+        self.message_put(v);
+    }
+
+    /// A shout: the visor shows it before what still waits to be read.
+    pub(crate) fn message_now(&mut self, who: &str, text: &str, story: &str) {
+        let v = json!({"t": self.t, "who": who, "text": text, "story": story, "now": true});
+        self.message_put(v);
+    }
+
+    fn message_put(&mut self, v: Value) {
         self.region.story.says.push(v.clone());
         let n = self.region.story.says.len();
         if n > 40 {

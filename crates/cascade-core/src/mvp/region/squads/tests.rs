@@ -297,6 +297,63 @@ fn the_convoy_arrives_with_the_player_at_the_wheel() {
 }
 
 #[test]
+fn the_second_truck_stays_behind_and_the_crew_changes_seats() {
+    convoy_without_him(false);
+    // The armoured car burnt out in the yard: the column minds itself.
+    convoy_without_him(true);
+}
+
+/// The player at the wheel never leaves the yard; the fight without him.
+fn convoy_without_him(burnt: bool) {
+    let mut w = World::new(SEED);
+    w.region.squads.raid_next = 1e9;
+    let apc = w.fleet_index("v_apc1").unwrap();
+    let door = w.squad_door(apc, 0);
+    stand(&mut w, door, 0.0);
+    let take = json!({"story": "convoy", "wrist": true});
+    assert_eq!(act(&mut w, "story_take", take)["ok"], true);
+    for _ in 0..10 {
+        tick(&mut w, 1.0 / 30.0);
+    }
+    // At the wheel, but he stays in the yard: the column goes without him.
+    let r = act(&mut w, "vehicle_enter", json!({"car": "v_apc1", "seat": 0}));
+    assert_eq!(r["ok"], true, "{r}");
+    let (mut t, mut fight) = (0.0, 0.0);
+    while t < 420.0 && fight < 70.0 {
+        let e = w.region.fleet.cars[apc].to_system([0.0, 2.4, 0.2]);
+        w.set_person(&[e[0], e[1], e[2], 2.0, 0.0, 0.0, 0.0]);
+        tick(&mut w, 1.0 / 30.0);
+        t += 1.0 / 30.0;
+        let c = w.region.squads.convoy.clone();
+        if burnt && c.phase == "road" && !w.region.fleet.cars[apc].wreck {
+            let at = w.region.fleet.cars[apc].pos;
+            w.fleet_hit(apc, 9_999, at, "удар");
+            assert!(w.region.fleet.cars[apc].wreck);
+        }
+        if c.phase == "fight" {
+            if fight == 0.0 && !burnt {
+                // The gun, with the soldier who sat there at the wheel now.
+                let r = act(&mut w, "vehicle_seat", json!({}));
+                assert_eq!(r["seat"], 1, "{r}");
+                let k = w.region.squads.group(&c.crew).unwrap();
+                let g = &w.region.squads.groups[k];
+                assert!(g.seated(1).is_none() && g.seated(0).is_some());
+            }
+            fight += 1.0 / 30.0;
+            let s = |w: &World, i: usize| w.convoy_s(w.fleet_at(i).0);
+            let (a, b) = (s(&w, c.trucks[0]), s(&w, c.trucks[1]));
+            let go = w.region.fleet.cars[c.trucks[1]].go.as_ref();
+            assert!(
+                b < a - 5.0,
+                "{fight:.1} s: {b:.0} m past {a:.0} m, {:?}",
+                go.map(|g| (g.hold, g.v_max, g.pass, g.blocked))
+            );
+        }
+    }
+    assert!(fight > 60.0, "{t:.0} s: the ambush came");
+}
+
+#[test]
 fn a_player_who_leaves_the_convoy_does_not_hang_the_story() {
     let mut w = World::new(SEED);
     w.region.squads.raid_next = 1e9;
@@ -452,5 +509,109 @@ fn a_truck_of_the_network_is_stopped_robbed_and_goes_on() {
     assert!(!net.trucks[k].stopped, "it goes on");
     let left = left.expect("the raid was over once");
     assert!(left <= r.had - r.taken, "{left} of {}", r.had);
+    assert_eq!(w.econ.money_sum(), 0);
+}
+
+/// A raid near the player that has just begun; the truck, the raid.
+fn raid_near(w: &mut World) -> (usize, raid::Raid) {
+    w.region.squads.raid_next = 1e9;
+    stand(w, [0.0, 760.0], 0.0);
+    tick(w, 0.05);
+    for p in w.region.squads.patrols.iter_mut() {
+        p.until = 1e9;
+    }
+    let s = site(w, "amb2");
+    let c = w.squad_site_at(&s);
+    stand(w, [c[0] - 150.0, c[1] - 120.0], 0.0);
+    assert!(w.raid_make(&s, 90.0));
+    let mut t = 0.0;
+    while t < 40.0 && w.region.squads.raids[0].phase != "fight" {
+        tick(w, 1.0 / 30.0);
+        t += 1.0 / 30.0;
+    }
+    // It rolls on for a moment with the wheel in rags.
+    for _ in 0..120 {
+        tick(w, 1.0 / 30.0);
+    }
+    let r = w.region.squads.raids[0].clone();
+    assert_eq!(r.phase, "fight");
+    (r.truck, r)
+}
+
+fn last_word(w: &World, who: &str) -> String {
+    let f = w.facts.iter().rev();
+    f.filter(|f| f.kind == "message" && f.data["who"] == who)
+        .map(|f| f.data["text"].as_str().unwrap_or("").to_string())
+        .next()
+        .unwrap_or_default()
+}
+
+#[test]
+fn who_beats_a_raid_off_is_paid_by_the_crate() {
+    let mut w = World::new(SEED);
+    let (truck, r) = raid_near(&mut w);
+    let had = w.econ.accounts["player"];
+    for id in &r.foes {
+        let k = w.region.squads.group(id).unwrap();
+        for n in 0..w.region.squads.groups[k].men.len() {
+            let at = w.region.squads.groups[k].men[n].pos;
+            w.squads_hit(&format!("squad:{id}/{n}"), 999, at, "player");
+        }
+    }
+    tick(&mut w, 1.0 / 30.0);
+    let r = w.region.squads.raids[0].clone();
+    assert_eq!((r.phase.as_str(), r.outcome.as_str()), ("leave", "saved"));
+    let left = w.region.fleet.cars[truck].load.iter().flatten().count() as i64;
+    let sum = 40 + 10 * left;
+    assert_eq!(r.pay, sum);
+    assert_eq!(w.econ.accounts["player"], had + sum);
+    let word = last_word(&w, "Кордон");
+    assert!(word.contains(&format!("всего {sum}")), "{word}");
+    assert_eq!(w.econ.money_sum(), 0);
+}
+
+#[test]
+fn who_takes_a_crate_is_one_of_the_raiders_and_wanted() {
+    let mut w = World::new(SEED);
+    let (truck, r) = raid_near(&mut w);
+    let id = w.region.fleet.cars[truck].id.clone();
+    // Too far for the hands.
+    let e = act(&mut w, "squad_rob", json!({"car": id, "cell": 0}));
+    assert_eq!(e["ok"], false, "{e}");
+    let wid = w.fleet_def(truck).unwrap().wid;
+    let l = w.region.fleet.cars[truck].to_local(w.fleet_cell(truck, 0).unwrap());
+    let p = w.region.fleet.cars[truck].to_system([-wid * 0.5 - 1.0, 0.0, l[2]]);
+    let xz = w.region.geo.xz(p);
+    stand(&mut w, xz, 0.0);
+    let had = w.econ.accounts["player"];
+    let e = act(&mut w, "squad_rob", json!({"car": id, "cell": 0}));
+    assert_eq!(e["ok"], true, "{e}");
+    let item = w.econ.item(e["item"].as_str().unwrap()).unwrap().clone();
+    assert!(item.owner.starts_with("n:"), "{}", item.owner);
+    let at = w.item_pos(&item).unwrap();
+    assert!(dist(at, p) < 2.5, "beside the truck: {}", dist(at, p));
+    assert!(w.region.fleet.cars[truck].load[0].is_none());
+    assert!(w.region.squads.raids[0].ally);
+    assert!(
+        w.facts.iter().any(|f| f.kind.contains("crime")
+            || (f.kind == "law" && f.data.to_string().contains("theft"))),
+        "the register knows"
+    );
+    // The raiders leave him alone and share at the end.
+    let mut t = 0.0;
+    while t < 400.0 && w.region.squads.raids[0].phase == "fight" {
+        tick(&mut w, 1.0 / 30.0);
+        t += 1.0 / 30.0;
+        for id in &r.foes {
+            if let Some(k) = w.region.squads.group(id) {
+                assert!(!w.region.squads.groups[k].hostile, "{t:.0} s: they turned");
+            }
+        }
+    }
+    let r = w.region.squads.raids[0].clone();
+    println!("{t:.0} s: {} taken {} share {}", r.outcome, r.taken, r.pay);
+    assert_eq!(r.outcome, "robbed");
+    assert_eq!(r.pay, 12 * (r.taken - r.robbed));
+    assert_eq!(w.econ.accounts["player"], had + r.pay);
     assert_eq!(w.econ.money_sum(), 0);
 }

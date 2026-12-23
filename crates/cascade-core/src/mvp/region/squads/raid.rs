@@ -8,6 +8,7 @@
 //! crate that was carried off does not arrive, and the price at the end of
 //! the road feels it.
 use super::super::super::World;
+use super::super::super::economy::Res;
 use super::super::super::math::{V3, dist};
 use super::super::roads::{Leg, Route};
 use super::convoy::WHEEL;
@@ -44,6 +45,25 @@ pub struct Raid {
     pub fixed: bool,
     /// The crates on the truck when it began.
     pub had: i64,
+    /// The player took the raiders' side.
+    pub ally: bool,
+    /// Crates that the player took off the truck.
+    pub robbed: i64,
+    /// What the player was paid for it.
+    pub pay: i64,
+}
+
+/// «1 ящик», «3 ящика», «6 ящиков».
+pub(super) fn boxes(n: i64) -> String {
+    let (a, b) = (n % 10, n % 100);
+    let w = if a == 1 && b != 11 {
+        "ящик"
+    } else if (2..5).contains(&a) && !(12..15).contains(&b) {
+        "ящика"
+    } else {
+        "ящиков"
+    };
+    format!("{n} {w}")
 }
 
 /// A truck on a road that raiders may stop.
@@ -55,6 +75,11 @@ pub(super) struct Prey {
     pub to: String,
     pub units: i64,
 }
+
+/// How far a hand takes a crate off a truck's bed, m.
+const ROB_REACH: f64 = 3.2;
+/// Half a crate's side: it rests on the ground, m.
+const ROB_HALF: f64 = 0.625;
 
 impl World {
     /// The trucks that are on the roads now. The network's own trucks come
@@ -126,7 +151,9 @@ impl World {
         let busy = !self.region.squads.raids.is_empty()
             || !matches!(self.region.squads.convoy.phase.as_str(), "" | "home")
             || self.region.person.eyes.is_none();
-        if t < self.region.squads.raid_next || busy {
+        // Who drives past a place that is due meets it.
+        let soon = self.region.fleet.player.is_some() && self.raid_open(420.0, 1_300.0).is_some();
+        if t < self.region.squads.raid_next - if soon { 150.0 } else { 0.0 } || busy {
             return;
         }
         let every = self.region.squads.cfg.raids.every_s;
@@ -134,32 +161,32 @@ impl World {
         self.raid_begin();
     }
 
-    /// Choose a place that has rested and a truck for it.
-    fn raid_begin(&mut self) {
-        let t = self.t;
-        let cfg = self.region.squads.cfg.raids.clone();
-        let mut open: Vec<SiteDef> = self
-            .region
-            .squads
-            .sites
+    /// The nearest rested place between two distances from the player.
+    fn raid_open(&self, from: f64, to: f64) -> Option<SiteDef> {
+        let s = &self.region.squads;
+        s.sites
             .iter()
-            .filter(|s| cfg.roads.contains(&s.def.id))
-            .filter(|s| {
-                self.region
-                    .squads
-                    .site_rest
-                    .get(&s.def.id)
-                    .is_none_or(|v| *v <= t)
-            })
-            .filter(|s| self.squad_far_from_player(s.frame.origin) > 260.0)
-            .map(|s| s.def.clone())
-            .collect();
-        if open.is_empty() {
-            return;
+            .filter(|x| s.cfg.raids.roads.contains(&x.def.id))
+            .filter(|x| s.site_rest.get(&x.def.id).is_none_or(|v| *v <= self.t))
+            .map(|x| (self.squad_far_from_player(x.frame.origin), &x.def))
+            .filter(|x| (from..to).contains(&x.0))
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|x| x.1.clone())
+    }
+
+    /// Choose a place that has rested and a truck for it: more often one that
+    /// the player sees or can reach in time.
+    fn raid_begin(&mut self) {
+        let near = self.raid_open(260.0, 3_200.0);
+        let site = if near.is_some() && self.squad_roll() < 0.7 {
+            near
+        } else {
+            let k = self.squad_roll() * 1e4;
+            self.raid_open(260.0 + k % 4_000.0, 1e12).or(near)
+        };
+        if let Some(site) = site.or_else(|| self.raid_open(260.0, 1e12)) {
+            self.raid_make(&site, 620.0);
         }
-        let k = (self.squad_roll() * open.len() as f64) as usize;
-        let site = open.swap_remove(k.min(open.len() - 1));
-        self.raid_make(&site, 620.0);
     }
 
     /// A raid at a place: `before`: the truck is so many metres before it.
@@ -169,21 +196,40 @@ impl World {
         let Some(road) = self.region.roads.index(&site.road) else {
             return false;
         };
-        // A truck of the network that comes to the place, or our own one.
+        // A truck of the network that comes to the place, or our own one. The
+        // debugger's raid is to happen at once: only a truck that is close.
+        let reach = if before < 150.0 {
+            40.0..before + 60.0
+        } else {
+            150.0..1300.0
+        };
         let found = self
             .raid_prey()
             .into_iter()
             .filter(|p| p.road == site.road)
             .find(|p| {
                 self.raid_ahead(p, site.at)
-                    .is_some_and(|g| (before.min(150.0)..1300.0).contains(&g))
+                    .is_some_and(|g| reach.contains(&g))
             });
         let (truck, net, to, had) = match found {
             Some(p) => (p.car, p.net, p.to, p.units),
             None => {
                 let l = &self.region.roads.list[road];
                 let (len, a, to) = (l.len, l.a.clone(), l.b.clone());
-                let from = (site.at - before).max(20.0);
+                // It comes from where the player does not see it appear.
+                let from = if before < 150.0 {
+                    (site.at - before).max(20.0)
+                } else {
+                    [before, before + 300.0, before + 650.0]
+                        .iter()
+                        .map(|b| (site.at - b).max(20.0))
+                        .find(|s| {
+                            let p = self.region.roads.list[road].pose(*s);
+                            self.squad_far_from_player(self.squad_ground([p.x, p.z])) > 480.0
+                        })
+                        .unwrap_or(20.0)
+                };
+                let l = &self.region.roads.list[road];
                 let r = Route {
                     legs: vec![Leg {
                         road,
@@ -249,8 +295,8 @@ impl World {
         self.message(
             "Кордон",
             &format!(
-                "«{}»: видели багги «Ржавых». Грузовик уже в пути, патруль поднят.",
-                site.name
+                "«{}»: видели багги «Ржавых», а грузовик уже в пути. Кто отобьёт: {} кредитов и по {} за ящик.",
+                site.name, cfg.pay_save, cfg.pay_crate
             ),
             "",
         );
@@ -298,6 +344,7 @@ impl World {
                 let woken = self.raid_woken(r);
                 if gap < 46.0 || woken {
                     let at = truck.pos;
+                    self.squad_mine(r.truck);
                     self.squad_blow_wheel(r.truck);
                     self.raid_hold(r, true);
                     self.squad_wake(&r.foes, woken, at);
@@ -305,8 +352,17 @@ impl World {
                     r.until = t + cfg.fight_s;
                     r.turn = t + cfg.turn_s;
                     r.loot_t = t + 16.0;
-                    self.region.squads.prey = vec![];
+                    // The first minute they fire at the cab: nobody drives on.
+                    self.region.squads.prey = vec![r.truck];
                     self.raid_call(r);
+                    self.message_now(
+                        "Водитель «Вола»",
+                        &format!(
+                            "Налёт! {}: колесо в клочья, стою под огнём. Кто рядом, выручайте!",
+                            r.site.name
+                        ),
+                        "",
+                    );
                     self.raid_phase(r, "fight");
                 } else if t - r.born > 200.0 {
                     // It never came: the raiders give up waiting.
@@ -316,6 +372,9 @@ impl World {
             }
             "fight" => {
                 self.raid_mood(r);
+                if t > r.loot_t {
+                    self.region.squads.prey.clear();
+                }
                 let foes = self.raid_up(&r.foes);
                 let here = self.raid_help_near(r);
                 if far {
@@ -407,7 +466,9 @@ impl World {
 
     /// The raiders let a passer-by pass, but not one who comes to them.
     fn raid_mood(&mut self, r: &Raid) {
-        let Some(e) = self.squad_player() else { return };
+        let Some(e) = self.squad_player().filter(|_| !r.ally) else {
+            return;
+        };
         for id in &r.foes {
             let Some(k) = self.region.squads.group(id) else {
                 continue;
@@ -542,9 +603,14 @@ impl World {
                 }
             }
         }
+        self.region.squads.prey.clear();
         let helped = self.region.squads.hits > r.hits;
+        if helped {
+            r.ally = false;
+        }
         let name = r.site.name.clone();
-        let n = r.taken;
+        // What the player took off is his affair, not the raiders'.
+        let n = (r.taken - r.robbed).max(0);
         if r.net.is_empty() {
             if n > 0 {
                 let good = self.raid_good(&r.to);
@@ -560,18 +626,47 @@ impl World {
         }
         r.text = match r.outcome.as_str() {
             "saved" => format!("{name}: грузовик отбит"),
-            "robbed" => format!("{name}: унесли ящиков: {n}"),
+            "robbed" if n == 0 => format!("{name}: груз растащили"),
+            "robbed" => format!("{name}: унесли {}", boxes(n)),
             _ => format!("{name}: грузовик сгорел"),
         };
         r.until = self.t + 240.0;
         if helped {
-            let rep = self.region.squads.cfg.raids.rep_save;
+            let cfg = self.region.squads.cfg.raids.clone();
+            let left = self.region.fleet.cars[r.truck]
+                .load
+                .iter()
+                .flatten()
+                .count() as i64;
+            let left = if r.outcome == "lost" { 0 } else { left };
+            let by_box = left * cfg.pay_crate;
+            let fight = if r.outcome == "saved" {
+                cfg.pay_save
+            } else {
+                0
+            };
+            r.pay = by_box + fight;
+            if r.pay > 0 {
+                let _ = self.pay("n:garrison", "player", r.pay, "отбит налёт");
+            }
             if r.outcome == "saved" {
-                self.law_rep("garrison", rep, "отбит грузовик");
-                self.law_rep("pereval", rep / 2, "отбит грузовик");
+                self.law_rep("garrison", cfg.rep_save, "отбит грузовик");
+                self.law_rep("pereval", cfg.rep_save / 2, "отбит грузовик");
                 self.message(
                     "Кордон",
-                    &format!("«{name}» чиста, грузовик цел. Видели, кто помог. Спасибо."),
+                    &format!(
+                        "«{name}» чиста. {left} × {} = {by_box} кредитов за груз и {fight} за бой: всего {}. Спасибо.",
+                        cfg.pay_crate, r.pay
+                    ),
+                    "",
+                );
+            } else if r.pay > 0 {
+                self.message(
+                    "Кордон",
+                    &format!(
+                        "{}. Остальное спасли вы: {left} × {} = {} кредитов.",
+                        r.text, cfg.pay_crate, r.pay
+                    ),
                     "",
                 );
             } else {
@@ -581,11 +676,121 @@ impl World {
                     "",
                 );
             }
+        } else if r.ally {
+            // The raiders share with the one who helped them.
+            let share = n * self.region.squads.cfg.raids.share;
+            let line = if share > 0
+                && self
+                    .pay("n:raiders", "player", share, "доля «Ржавых»")
+                    .is_ok()
+            {
+                r.pay = share;
+                format!("{name}: чисто взяли. Твоя доля {share} кредитов. Заезжай на «Ржавую».")
+            } else {
+                format!("{name}: пусто, уходим. За нами не ходи.")
+            };
+            self.law_rep("rust", 15, "был с ними на дороге");
+            self.message("«Ржавые»", &line, "");
         } else {
             let line = r.text.clone();
             self.message("Кордон", &format!("{line}."), "");
         }
         self.raid_phase(r, "leave");
+    }
+
+    /// The player fired at a truck that is being robbed, at those who guard
+    /// it, or took its crates: for the raiders he is one of theirs, unless he
+    /// fired at them too.
+    pub(crate) fn raid_join(&mut self, car: Option<usize>) {
+        let hits = self.region.squads.hits;
+        let Some(k) = self.region.squads.raids.iter().position(|r| {
+            r.phase == "fight" && !r.ally && r.hits == hits && car.is_none_or(|i| r.truck == i)
+        }) else {
+            return;
+        };
+        let r = &mut self.region.squads.raids[k];
+        r.ally = true;
+        let (foes, name) = (r.foes.clone(), r.site.name.clone());
+        for id in &foes {
+            self.squad_hostile(id, false);
+        }
+        self.fact("raid_joined", json!({"site": name}));
+        self.message_now(
+            "«Ржавые»",
+            &format!("{name}: свой? Тогда снимай ящики, пока «Кордон» не приехал."),
+            "",
+        );
+    }
+
+    /// `squad_rob {car, cell}`: a crate comes off a truck that stands under
+    /// a raid, onto the ground beside it. It is somebody else's.
+    pub(super) fn a_squad_rob(&mut self, a: &Value) -> Res<Value> {
+        let p = self.actor_pos(a)?;
+        let id = a["car"].as_str().ok_or("нет car")?;
+        let i = self.fleet_index(id).ok_or("такой машины нет")?;
+        let cell = a["cell"].as_u64().unwrap_or(0) as usize;
+        let k = self
+            .region
+            .squads
+            .raids
+            .iter()
+            .position(|r| r.truck == i && matches!(r.phase.as_str(), "fight" | "leave"))
+            .ok_or("ящик закреплён")?;
+        let c = &self.region.fleet.cars[i];
+        if c.v.abs() > 0.4 {
+            return Err("грузовик на ходу".into());
+        }
+        let at = self.fleet_cell(i, cell).ok_or("такой ячейки нет")?;
+        let d = dist(at, p);
+        if d > ROB_REACH {
+            return Err(format!("далеко: {d:.1} м, нужно {ROB_REACH} м"));
+        }
+        let side = c.to_local(p)[0].signum();
+        let wid = self.fleet_def(i).map_or(2.4, |d| d.wid);
+        let l = self.region.fleet.cars[i].to_local(at);
+        let good = self.region.fleet.cars[i]
+            .load
+            .get_mut(cell)
+            .and_then(Option::take)
+            .ok_or("ячейка пуста")?;
+        let net = self.region.squads.raids[k].net.clone();
+        if !net.is_empty() {
+            self.raid_net_load(&net, i);
+        }
+        let to = self.region.squads.raids[k].to.clone();
+        let q = self.region.fleet.cars[i].to_system([side * (wid * 0.5 + 1.0), 1.0, l[2]]);
+        let s = self.surface_under(q, 1.5);
+        let loc = super::super::super::economy::Loc::Place {
+            place: s.place.clone(),
+            pos: super::super::super::math::mad(s.pos, s.up, ROB_HALF),
+        };
+        let item = self.trade_crate_off(&good, &format!("n:{to}"), loc);
+        self.region.squads.raids[k].robbed += 1;
+        self.region.squads.raids[k].taken += 1;
+        self.raid_join(Some(i));
+        self.law_crime("theft", "pereval", p, "снят ящик с чужого грузовика");
+        // The soldiers beside the truck do not look on.
+        let help = self.region.squads.raids[k].help.clone();
+        let near: Vec<String> = help
+            .into_iter()
+            .filter(|h| {
+                self.region.squads.group(h).is_some_and(|g| {
+                    let g = &self.region.squads.groups[g];
+                    g.alive() > 0 && dist(self.squad_centre(g), p) < 90.0
+                })
+            })
+            .collect();
+        if !near.is_empty() {
+            for h in &near {
+                self.squad_hostile(h, true);
+            }
+            self.message_now("Патруль", "Отойти от грузовика! Огонь на поражение!", "");
+        }
+        self.fact(
+            "raid_crate",
+            json!({"car": id, "cell": cell, "good": good, "item": item}),
+        );
+        Ok(json!({"item": item, "good": good}))
     }
 
     /// Our own truck at the end of its road: the rest of the load goes in.
@@ -619,7 +824,8 @@ impl World {
                     "name": r.site.name, "x": round1(r.at[0]), "z": round1(r.at[1]), "t": r.born,
                     "until": r.until, "text": r.text, "phase": r.phase, "outcome": r.outcome,
                     "truck": c.id, "crates": c.load.iter().flatten().count(), "taken": r.taken,
-                    "foes": self.raid_up(&r.foes), "help": self.raid_help_near(r), "to": r.to})
+                    "foes": self.raid_up(&r.foes), "help": self.raid_help_near(r), "to": r.to,
+                    "since": r.since, "ally": r.ally, "robbed": r.robbed, "pay": r.pay})
             })
             .collect();
         json!(list)
