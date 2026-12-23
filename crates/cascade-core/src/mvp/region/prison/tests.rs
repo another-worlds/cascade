@@ -153,6 +153,31 @@ fn a_guard_leads_from_the_gate_to_the_cell() {
     assert!((w.region.prison.left_s - 470.0).abs() < 0.2);
 }
 
+/// The hidden boxes are made of what the look draws (check-bodies.mjs): none
+/// may stand where a guard walks and the one he leads comes after him.
+#[test]
+fn the_ways_of_the_guards_are_free_of_solids() {
+    let w = World::new(1);
+    let pl = w.places.get("prison").unwrap();
+    let c = &w.region.prison.cfg;
+    for [a, b] in &c.links {
+        let (p, q) = (c.nodes[a], c.nodes[b]);
+        let n = (guards::flat(p, q) / 0.1).ceil().max(1.0) as usize;
+        for i in 0..=n {
+            let k = i as f64 / n as f64;
+            let at: V3 = std::array::from_fn(|j| p[j] + (q[j] - p[j]) * k);
+            let hit = pl.solids.iter().find(|s| {
+                let off = |j: usize| (s.min[j] - at[j]).max(at[j] - s.max[j]).max(0.0);
+                s.kind != "stairs"
+                    && off(0).hypot(off(2)) < 0.25
+                    && s.min[1] < at[1] + 1.3
+                    && s.max[1] > at[1] + 0.5
+            });
+            assert!(hit.is_none(), "{a} → {b} at {at:?}: {:?}", hit.unwrap().id);
+        }
+    }
+}
+
 #[test]
 fn work_shortens_the_sentence_and_the_gate_opens() {
     let mut w = held();

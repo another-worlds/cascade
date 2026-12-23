@@ -66,6 +66,10 @@ ask for a way to make looting faster.
   line in the table `DOES` of `daily.mjs`.
 - After a change of what a place looks like, run `check-bodies.mjs` again. A body that
   moves is named in its list `MAY` with the reason.
+- Such a box can stand where only a thin thing is drawn (a handrail over a stair, the
+  readout beside a range) and shut a way or a line of fire. The ways of the prison's
+  guards are tested for it in the core; elsewhere the bots find it, because they walk
+  and shoot.
 - The physics of small things is not a simulation: two things in the air do not meet,
   a stack does not topple. It costs nothing while nothing flies.
 - The numbers are the agent's own; Alex has not looked at them.

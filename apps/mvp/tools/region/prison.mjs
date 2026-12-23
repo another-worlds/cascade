@@ -8,6 +8,8 @@
 import {Place, roundPath} from './kit.mjs';
 
 export const LEVEL = -8, OLD = -13, OFFICE = -3.4;
+/** Where the main stairs end at the top: 14.08 + 47 steps of 0.34 m. */
+const HEAD = 30.06;
 
 export function build() {
   const G = 80;
@@ -70,12 +72,12 @@ export function build() {
     P.window('hall_window', {side: 'S', at: 26, c: -20, wall: 0.8, w: 6, y: 1.1, h: 1.4}),
     P.window('guard_window', {side: 'E', at: -27, c: 46, wall: 0.8, w: 6, y: 1.1, h: 1.4}),
   ]);
-  // The floor round the open stairwell [12.6…31, −41…−38.6].
+  // The floor round the open stairwell [12.6…30.06, −41…−38.6]: its rails end where the steps do, and before them lies a landing two metres deep.
   P.floor('hall_f1', 10.8, -38.6, 32, -20.8, 0, {in: 'hall'}); P.floor('hall_f2', 10.8, -41.8, 32, -41, 0, {in: 'hall'});
-  P.floor('hall_f3', 31, -41, 32, -38.6, 0, {in: 'hall'}); P.floor('hall_f4', 10.8, -41, 12.6, -38.6, 0, {in: 'hall'});
-  P.solid('rail', [12.6, 0, -38.6], [29.6, 1.1, -38.5], {id: 'well_rail_s', style: 'pr_rail'}); P.solid('rail', [12.5, 0, -41.1], [12.6, 1.1, -38.5], {id: 'well_rail_w', style: 'pr_rail'});
-  P.solid('rail', [12.6, 0, -41.1], [31, 1.1, -41], {id: 'well_rail_n', style: 'pr_rail'});
-  P.cuts.push([12.6, -41, 31, -38.6]);
+  P.floor('hall_f3', HEAD, -41, 32, -38.6, 0, {in: 'hall'}); P.floor('hall_f4', 10.8, -41, 12.6, -38.6, 0, {in: 'hall'});
+  P.solid('rail', [12.6, 0, -38.6], [HEAD, 1.1, -38.5], {id: 'well_rail_s', style: 'pr_rail'}); P.solid('rail', [12.5, 0, -41.1], [12.6, 1.1, -38.5], {id: 'well_rail_w', style: 'pr_rail'});
+  P.solid('rail', [12.6, 0, -41.1], [HEAD, 1.1, -41], {id: 'well_rail_n', style: 'pr_rail'});
+  P.cuts.push([12.6, -41, HEAD, -38.6]);
   P.solid('counter', [24, 0, -30.6], [28, 1.05, -29.8], {id: 'guard_desk', style: 'counter'});
   // Behind the desk a wall of screens, over it a low ceiling on two posts; an arch at the door; lockers and seats along the walls.
   P.solid('partition', [23.5, 0, -33.05], [28.5, 2.75, -32.85], {id: 'guard_back', style: 'pr_screens', yaw: 180});
@@ -135,7 +137,7 @@ export function build() {
   P.building('stairwell', {box: [12, -42, 32, -37.6], y: L - 0.4, h: 7.8, style: 'rock_in', kind: 'rockmass'}, {
     stairwell_room: {box: [12, -41, 31, -38.6], y: L, h: 7.4, name: 'Лестница', air: false},
   }, []);
-  P.stairs('down_stairs', 14.08, L, -39.8, 'E', 8, {w: 2.4});
+  P.stairs('down_stairs', 14.08, L, -39.8, 'E', 8, {w: 2.4, run: 0.34});
   P.zone('air', 'stairwell_air', [12, L, -41], [31, 0, -38.6]);
   // Intake: the desk where a sentence is read, the box for the prisoner's things.
   P.solid('counter', [2, L, -38.4], [6, L + 1.05, -37.6], {id: 'intake_desk', style: 'counter'});

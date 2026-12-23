@@ -8,9 +8,9 @@ import * as THREE from 'three';
 import {Kit, P, cyl, solid, plate, print, FONT} from './kit.mjs';
 
 const PI = Math.PI, HOLES = 360, NONE = {shots: [], fired: 0, hits: 0, group_cm: 0};
-/** Where one stands, the screen on the rest, the soft strip for the elbows, the board that suits a weapon best. */
+/** Where one stands, the screen on the rest (beside every line of fire: its box stops a bolt), the soft strip for the elbows, the board that suits a weapon best. */
 const LANES = [
-  {id: 'hall', mine: (t) => t.id[0] === 'm', first: {shotgun: 'm8', smg: 'm16'}, other: 'm28', p: [40.52, 1.3, -58.98], eye: [39.35, 1.66, -58.3], strip: [[39.985, 1.0, -58.75], [40.3, 1.022, -57.65]]},
+  {id: 'hall', mine: (t) => t.id[0] === 'm', first: {shotgun: 'm8', smg: 'm16'}, other: 'm28', p: [40.3, 1.3, -59.4], eye: [39.35, 1.66, -58.3], strip: [[39.985, 1.0, -58.75], [40.3, 1.022, -57.65]]},
   {id: 'lane', mine: (t) => t.id[0] === 'l', first: {rifle: 'l150'}, other: 'l50', p: [-8.92, 1.3, -71.95], eye: [-9.9, 1.66, -71.05], strip: [[-9.36, 1.0, -71.45], [-9.06, 1.022, -70.3]]},
 ];
 const W = 0.8, H = 0.5;
