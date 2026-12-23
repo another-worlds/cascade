@@ -106,6 +106,10 @@ await runBot('route-labour', async ({opt, log, check, shot, ev}) => {
     // Bare hands before the ice: the visor leads to the stand, E takes the drill; put away, E at the vein draws it again.
     const p = await ev(() => {
       const B = __bot, M = B.M, L = B.labour, out = {}, far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])); B.jump('labour-scale');
+      // A drill of the parts before this one stays at the camp: the hands are bare.
+      const P = B.R.st.person, own = [P.hand, P.sling, ...(P.back?.items ?? [])].filter((x) => x?.kind === 'drill');
+      for (const x of own) B.R.act('thing_drop', {thing: x.id}, null, 2.5, {quiet: true});
+      out.left = own.length; B.R.refresh(); B.R.hands?.sync?.();
       L.toFace('icework', 'face_2', 1.8); M.advance(1); out.hand = B.hand()?.kind ?? null; out.bare = M.visorLines();
       const e = B.G.eyeWorld(), t = B.R.st.person.world.filter((x) => x.kind === 'drill').sort((a, b) => far(a.pos, e) - far(b.pos, e))[0];
       if (!t) return out;
