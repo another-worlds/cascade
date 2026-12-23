@@ -71,6 +71,7 @@ export function createFit(R) {
     /** Where the next module of a vehicle goes: {center, normal} in its frame. */
     spot(car) { const q = place(car, 0); return {center: q.pos, normal: [Math.sign(q.pos[0]), 0, 0]}; },
     pointOf(what, id) {
+      if (id === 'ship') return g.shipFrame?.toSys(HATCH) ?? null;
       const v = R.vehicles, m = [...mounts.values()].find((x) => x.car === id), car = v.byId(id);
       return !car ? null : what === 'fit' ? v.toSys(car, place(car, 0).pos) : m?.at ? v.toSys(car, m.at) : null;
     },

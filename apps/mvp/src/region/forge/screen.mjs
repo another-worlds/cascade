@@ -38,7 +38,8 @@ export function moduleFactor(data, id, what, q) { const m = data.modules[id], e 
 const STAT = (k) => (k === 'damage' ? 'damage_in' : k);
 /** What a module changes: «жажда 100 → 65 %». */
 export function effectOf(data, id, q = SHOP, count = 2) {
-  return Object.keys(data.modules[id]?.effect ?? {}).slice(0, count).map((k) => { const d = data.stats[STAT(k)], b = d.base ?? 100, v = b * moduleFactor(data, id, k, q); return `${low(d.name)} ${num(b)} → ${num(v, v < 100 && Math.abs(v - Math.round(v)) > 0.05 ? 1 : 0)} ${d.unit}`; }).join(' · ');
+  // The speed says more than the pull: «accel» goes last.
+  return Object.keys(data.modules[id]?.effect ?? {}).sort((a, b) => (a === 'accel') - (b === 'accel')).slice(0, count).map((k) => { const d = data.stats[STAT(k)], b = d.base ?? 100, v = b * moduleFactor(data, id, k, q); return `${low(d.name)} ${num(b)} → ${num(v, v < 100 && Math.abs(v - Math.round(v)) > 0.05 ? 1 : 0)} ${d.unit}`; }).join(' · ');
 }
 export const TARGET = {suit: 'скафандр', car: 'машина', ship: 'корабль'};
 
