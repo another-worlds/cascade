@@ -33,6 +33,7 @@
     {"id": "city_home", "place": "city", "name": "Ваша квартира", "rule": "free", "rooms": ["city_flat"]},
     {"id": "city_arms_shop", "place": "city", "name": "Лавка «Калибр»", "rule": "shop", "boxes": [[4.6, 19.5, -26.35, 12.6, 23.6, -22.0]]},
     {"id": "station_arms_shop", "place": "station", "name": "Лавка «Затвор»", "rule": "shop", "boxes": [[-25.1, -0.5, -69.4, -16.3, 3.4, -64.8]]},
+    {"id": "ring_old_shop", "place": "station", "name": "Лавка старых вещей", "rule": "shop", "boxes": [[1.9, -370.5, -1560.5, 8.5, -366.5, -1553.5]]},
     {"id": "station_in", "place": "station", "name": "Внутренние ряды станции", "rule": "packed", "rooms": ["station_neck", "station_sort", "station_shop", "station_works", "station_quarters", "station_bunks", "station_to_line"]},
     {"id": "works_range", "place": "works", "name": "Слесарная и пристрелка", "rule": "free", "rooms": ["range_lock", "fitters", "range"], "boxes": [[34, -1, -100, 70, 8, -54]]},
     {"id": "garrison_arms", "place": "garrison", "name": "Оружейная", "rule": "free", "rooms": ["armoury"]},

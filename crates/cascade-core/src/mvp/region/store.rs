@@ -382,7 +382,7 @@ impl World {
     }
 
     /// Why a thing does not go into a store, if it does not.
-    fn store_refuses(&self, store: &str, t: &Thing) -> Option<String> {
+    pub(crate) fn store_refuses(&self, store: &str, t: &Thing) -> Option<String> {
         if self.thing_def(&t.kind).is_some_and(|d| d.class == "body") {
             return Some("людей сюда не кладут".into());
         }

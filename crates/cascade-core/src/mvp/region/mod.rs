@@ -44,6 +44,7 @@ pub mod person;
 pub mod prison;
 pub mod roads;
 pub mod shift;
+pub mod shops;
 pub mod squads;
 pub mod store;
 pub mod story;
@@ -85,6 +86,7 @@ pub struct Region {
     pub story: story::Story,
     pub daily: daily::Daily,
     pub toss: toss::Toss,
+    pub shops: shops::Shops,
     pub store: store::Stores,
     pub watch: watch::Watch,
     pub locks: locks::Locks,
@@ -134,6 +136,7 @@ impl Region {
         r.shift = shift::Shift::new(seed, &r, places);
         r.tare = tare::Tares::new();
         r.story = story::Story::new(&r);
+        r.shops = shops::Shops::new();
         r.store = store::Stores::new(places);
         r.watch = watch::Watch::new(places);
         r.locks = locks::Locks::new(places);
@@ -157,6 +160,7 @@ pub const SCENARIOS: &[(&str, &[&str])] = &[
     ("touch", daily::STAGES),
     ("cargo", tare::STAGES),
     ("arms", arms::STAGES),
+    ("shops", shops::STAGES),
     ("stores", store::STAGES),
     ("watch", watch::STAGES),
     ("folk", folk::STAGES),
@@ -182,6 +186,7 @@ impl World {
         self.shift_tick(dt);
         self.forge_tick(dt);
         self.arms_tick(dt);
+        self.shops_tick(dt);
         self.gunkit_tick(dt);
         self.watch_tick(dt);
         self.law_tick(dt);
@@ -197,7 +202,8 @@ impl World {
             return None;
         }
         let no = self.law_cuffs(kind, a);
-        if let Some(no) = no.or_else(|| self.law_shut(kind, a)) {
+        let no = no.or_else(|| self.law_shut(kind, a));
+        if let Some(no) = no.or_else(|| self.shops_guard(kind, a)) {
             return Some(Err(no));
         }
         self.person_act(kind, a)
@@ -209,6 +215,7 @@ impl World {
             .or_else(|| self.shift_act(kind, a))
             .or_else(|| self.forge_act(kind, a))
             .or_else(|| self.arms_act(kind, a))
+            .or_else(|| self.shops_act(kind, a))
             .or_else(|| self.gunkit_act(kind, a))
             .or_else(|| self.watch_act(kind, a))
             .or_else(|| self.law_act(kind, a))
@@ -239,6 +246,7 @@ impl World {
             ("shift", shift::fixed()),
             ("forge", forge::fixed()),
             ("arms", arms::fixed()),
+            ("shops", shops::fixed()),
             ("gunkit", gunkit::fixed()),
             ("law", law::fixed()),
             ("watch", watch::fixed()),
@@ -272,6 +280,7 @@ impl World {
             "shift": self.shift_json(),
             "forge": self.forge_json(),
             "arms": self.arms_json(),
+            "shops": self.shops_state(),
             "gunkit": self.gunkit_json(),
             "law": self.law_json(),
             "watch": self.watch_json(),
@@ -292,6 +301,7 @@ impl World {
         }
         self.law_before_setup(scenario, stage);
         self.arms_leave();
+        self.shops_leave();
         self.region.arms.clouds.clear();
         self.folk_calm();
         // Every start of a story has what the first morning had on the body.
@@ -308,6 +318,7 @@ impl World {
             .or_else(|| self.nodes_setup(scenario, stage))
             .or_else(|| self.forge_setup(scenario, stage))
             .or_else(|| self.arms_setup(scenario, stage))
+            .or_else(|| self.shops_setup(scenario, stage))
             .or_else(|| self.gunkit_setup(scenario, stage))
             .or_else(|| self.law_setup(scenario, stage))
             .or_else(|| self.watch_setup(scenario, stage))
@@ -327,6 +338,7 @@ impl World {
         }
         self.law_wake();
         self.arms_leave();
+        self.shops_leave();
         let p = &mut self.region.person;
         p.water = p.water.max(55.0);
         p.air_s = p.air_max_s;
@@ -565,7 +577,7 @@ mod tests {
             w.step(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0], 0.05);
         }
         type Part = (&'static str, fn(&World) -> serde_json::Value);
-        let parts: [Part; 18] = [
+        let parts: [Part; 19] = [
             ("all", World::region_state_json),
             ("person", World::person_json),
             ("vehicles", World::vehicle_json),
@@ -576,6 +588,7 @@ mod tests {
             ("shift", World::shift_json),
             ("forge", World::forge_json),
             ("arms", World::arms_json),
+            ("shops", World::shops_state),
             ("law", World::law_json),
             ("watch", World::watch_json),
             ("prison", World::prison_json),

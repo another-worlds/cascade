@@ -82,6 +82,8 @@ export function createScreens(R) {
   function frame(t, cursor) {
     const page = pages[t.kind];
     return (ui) => {
+      // A small board draws all of itself (region/shops/till.mjs).
+      if (page.bare) { page.build(ui, t); if (cursor) ui.circle(cursor[0], cursor[1], 9, '#ffffff', false, 3); return; }
       ui.rect(0, 0, ui.w, 96, '#10303c');
       ui.rect(0, 96, ui.w, 5, COL.orange);
       const money = `${String(R.wallet()).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} кр`;
