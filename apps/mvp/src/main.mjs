@@ -34,8 +34,13 @@ const FIXED = params.get('fixed') === '1';
 const DEBUG = params.has('debug');
 
 const status = document.createElement('div');
-Object.assign(status.style, {position: 'fixed', left: '0', right: '0', bottom: '42px', textAlign: 'center', color: '#b9c6cc', font: '600 22px Inter, "DejaVu Sans", sans-serif'});
-status.textContent = 'Ядро мира запускается…';
+Object.assign(status.style, {position: 'fixed', zIndex: 21, textAlign: 'center', whiteSpace: 'pre-line', pointerEvents: 'none', color: '#c7d3d8', font: '600 24px/36px Inter, "Segoe UI", "DejaVu Sans", sans-serif'});
+/** What the page says while it is not ready: in the middle, or in the free corner of the start screen, where a card can be picked already. */
+function tellWait(cards) {
+  status.textContent = cards ? 'Мир ещё просыпается, выбирать уже можно' : 'Мир просыпается…\nЭто занимает около полуминуты';
+  Object.assign(status.style, cards ? {left: 'auto', right: '5.2vw', top: '8.4vh'} : {left: '0', right: '0', top: '38vh'});
+}
+tellWait(false);
 document.body.appendChild(status);
 
 // ---- the core
@@ -135,6 +140,7 @@ function play(id) {
   }
   if (id !== 'day') jumps.jump(`story-${id}`);
   start.show(false);
+  tellWait(false);
   g.startOpen = false; g.menuOpen = false;
   if (!FIXED) { view.renderer.domElement.requestPointerLock?.(); sound.start(); }
 }
@@ -258,7 +264,7 @@ function draw(dt, budget = 0) {
 }
 
 // Every shader, texture and mesh of the world goes to the card now, before the first frame.
-status.textContent = 'Город просыпается…';
+tellWait(start.open);
 { const cam = game.camera(); view.place(cam.eye, cam.q, game.ship, g.t); }
 await view.warm();
 status.remove();

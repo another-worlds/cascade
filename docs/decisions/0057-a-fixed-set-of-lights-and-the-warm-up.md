@@ -24,7 +24,7 @@ picture that stops on the way is a hidden loading screen (WORLD-1).
    lights.
 2. **Everything goes to the card before the first frame** (`warm()` in
    `src/game/view.mjs`): all shaders are built and the whole world is drawn once
-   into a corner of 32 × 18 pixels, under the line «Город просыпается…».
+   into a corner of 32 × 18 pixels, under the line «Мир просыпается…».
 3. **The route has a bot that plays it in real time**
    (`tools/route-showcase.mjs --live`) and fails on any frame over 250 ms.
 
