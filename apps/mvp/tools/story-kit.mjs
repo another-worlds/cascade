@@ -17,7 +17,7 @@ export function installStory() {
     walkHere: B.walk,
     /** The world goes on for `s` seconds; doors move although nothing is drawn. */
     wait: (s) => { for (let t = s; t > 1e-6; t -= 0.1) { M.advance(Math.min(0.1, t)); const c = G.camera(); M.view.place(c.eye, c.q, G.ship, g.t); } },
-    until: (f, max = 60, what = 'wait') => { const t0 = g.t; while (!f()) { if (g.t - t0 > max) stop(`${what}: not in ${max} s; the visor: ${JSON.stringify(M.visorLines())}`); B.wait(0.1); } return +(g.t - t0).toFixed(1); },
+    until: (f, max = 60, what = 'wait') => { const t0 = g.t; while (!f()) { if (g.t - t0 > max) stop(`${typeof what === 'function' ? what() : what}: not in ${max} s; the visor: ${JSON.stringify(M.visorLines())}`); B.wait(0.1); } return +(g.t - t0).toFixed(1); },
     /** A point of the way: [x, z] of the district, or {in: place, at: [x, z]} in a place's metres. */
     pt: (p) => (Array.isArray(p) ? {sys: R.geo.point(p[0], p[1])} : p.in ? {frame: p.in, p: [p.at[0], p.at[2] ?? 0, p.at[1]]} : p),
     walk: (pts, o = {}) => {
@@ -112,7 +112,7 @@ export function installStory() {
       // It rolls within a few seconds, or something is wrong with the start.
       B.wait(4);
       if (!R.vehicles.auto?.done && !(R.vehicles.auto?.v > 0)) { const c = R.vehicles.riding?.car, near = R.vehicles.cars.filter((q) => q && q !== c).map((q) => ({id: q.id, d: +Math.hypot(...q.pos.map((v, i) => v - c.pos[i])).toFixed(1), flags: q.flags})).filter((q) => q.d < 30); stop(`the vehicle does not start: ${JSON.stringify({auto: R.vehicles.auto, v: c?.v, flags: c?.flags, pose: g.pose?.kind, anim: !!g.anim, menu: !!g.menuOpen, near, visor: M.visorLines()})}`); }
-      B.until(() => R.vehicles.auto?.done || o.stopWhen?.(), o.max ?? 600, `the way to ${JSON.stringify(to)}: ${JSON.stringify(R.vehicles.auto)}`);
+      B.until(() => R.vehicles.auto?.done || o.stopWhen?.(), o.max ?? 600, () => { const c = R.vehicles.riding?.car, s = R.st.vehicles.find((q) => q.id === c?.id); return `the way to ${JSON.stringify(to)}: ${JSON.stringify({...R.vehicles.auto, at: c && R.geo.xz(c.pos).map(Math.round), hull: s?.hull, parts: s?.parts, energy: s?.energy})}`; });
       if (o.stopWhen) R.vehicles.autoStop();
       return +(g.t - t0).toFixed(1);
     },

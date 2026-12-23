@@ -98,7 +98,11 @@ export function createDriver(R, {cars, byId, defs}) {
       const v = Math.abs(c.v), look = clamp(3.2 + v * 0.8, 4.2, 22);
       let k = bi; while (k < L.length - 1 && S[k] - S[bi] < look) k++;
       const a = geo.axes(p[0], p[1]), f = qrot(c.q, [0, 0, -1]), fe = dot(f, a[0]), fs = dot(f, a[2]), fl = Math.hypot(fe, fs) || 1;
-      const dx = L[k][0] - p[0], dz = L[k][1] - p[1], ahead = (dx * fe + dz * fs) / fl, right = (-dx * fs + dz * fe) / fl, D2 = dx * dx + dz * dz || 1;
+      // Past somebody who stands in the lane: the aim moves aside (+ to the right of the way).
+      const h0 = L[Math.max(0, k - 1)], h1 = L[Math.min(L.length - 1, k + 1)], hl = Math.hypot(h1[0] - h0[0], h1[1] - h0[1]) || 1, hx = (h1[0] - h0[0]) / hl, hz = (h1[1] - h0[1]) / hl;
+      if (J.pass) { const o = J.pass.o; if (dot(sub(o.pos, c.pos), f) < -(o.def.len + c.def.len) / 2 - 1.5 || Math.abs(o.v) > 2 || (o.flags & HIDDEN)) J.pass = null; }
+      const side = J.pass ? J.pass.side : 0;
+      const dx = L[k][0] - hz * side - p[0], dz = L[k][1] + hx * side - p[1], ahead = (dx * fe + dz * fs) / fl, right = (-dx * fs + dz * fe) / fl, D2 = dx * dx + dz * dz || 1;
       // The core gives less lock the faster it goes (region/vehicle.rs): ask in its own measure.
       const lock = Math.max(0.03, Math.min(J.max, Math.atan(J.base * c.def.grip * 1.5 / Math.max(1, v * v))));
       const steer = clamp(Math.atan(2 * right / D2 * J.base) / lock * 1.08, -1, 1);
@@ -106,12 +110,22 @@ export function createDriver(R, {cars, byId, defs}) {
       let want = Math.min(J.v[bi], J.v[Math.min(L.length - 1, bi + 1)] + 0.6);
       if (bd > 3) want = Math.min(want, 7);
       if (ahead < 0) want = Math.min(want, 3.4); // the way is behind: round slowly
+      if (J.pass) want = Math.min(want, 5);
+      let block = null;
       // Somebody stands or goes slower in front.
       for (const o of cars) {
-        if (!o || o === c || (o.flags & HIDDEN) || dist(o.pos, c.pos) > 60) continue;
+        if (!o || o === c || o === J.pass?.o || (o.flags & HIDDEN) || dist(o.pos, c.pos) > 60) continue;
         const l = sub(o.pos, c.pos), z = dot(l, f), x = dot(l, qrot(c.q, [1, 0, 0]));
         const bend = right / Math.max(1, ahead) * z * 0.5;
-        if (z > 0 && Math.abs(x - bend) < (o.def.wid + c.def.wid) / 2 + 0.25) { const gap = z - (o.def.len + c.def.len) / 2 - 2.5; want = Math.min(want, Math.max(0, dot(o.vel, f)) + Math.sqrt(Math.max(0, 2 * 1.6 * gap))); }
+        if (z > 0 && Math.abs(x - bend) < (o.def.wid + c.def.wid) / 2 + 0.25) { const gap = z - (o.def.len + c.def.len) / 2 - 2.5; if (gap < 6 && Math.abs(o.v) < 0.4) block = o; want = Math.min(want, Math.max(0, dot(o.vel, f)) + Math.sqrt(Math.max(0, 2 * 1.6 * gap))); }
+      }
+      // It stands and will not go: round it by the side that is free, the left one first.
+      J.wait = block && v < 1.5 ? (J.wait ?? 0) + dt : 0;
+      if (J.wait > 2.5) {
+        const lat = (o) => { const q = geo.xz(o.pos); return -(q[0] - L[bi][0]) * hz + (q[1] - L[bi][1]) * hx; }, room = (o) => (o.def.wid + c.def.wid) / 2 + 1.1;
+        const at = lat(block), free = (s) => !cars.some((o) => o && o !== c && o !== block && !(o.flags & HIDDEN) && dist(o.pos, block.pos) < 16 && Math.abs(lat(o) - s) < room(o) - 0.6);
+        J.pass = {o: block, side: [at - room(block), at + room(block)].find(free) ?? at - room(block)};
+        J.wait = 0;
       }
       J.want = want;
       // Stuck against something: back a little, then on.
