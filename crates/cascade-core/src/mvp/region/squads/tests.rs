@@ -940,7 +940,11 @@ fn the_wheel_is_changed_by_its_own_motions() {
     let jobs = w.region.forge.data.nodes.job("tire").to_vec();
     assert_eq!(jobs.len(), 5);
     for j in &jobs {
-        assert!(!j.open.is_empty() && !j.name.is_empty() && j.s > 1.0, "{}", j.id);
+        assert!(
+            !j.open.is_empty() && !j.name.is_empty() && j.s > 1.0,
+            "{}",
+            j.id
+        );
     }
     let i = w.region.squads.convoy.trucks[w.region.squads.convoy.hurt];
     let at = w.convoy_wheel().unwrap();
@@ -958,7 +962,11 @@ fn the_wheel_is_changed_by_its_own_motions() {
         assert_eq!((&r["ok"], &r["job"]), (&json!(true), &json!(k + 1)), "{r}");
         if k + 1 < jobs.len() {
             let r = act(&mut w, "squad_mend", json!({}));
-            assert!(r["reason"].as_str().unwrap().contains("держится"), "{}: {r}", j.id);
+            assert!(
+                r["reason"].as_str().unwrap().contains("держится"),
+                "{}: {r}",
+                j.id
+            );
         }
         w.t += 2.0;
     }

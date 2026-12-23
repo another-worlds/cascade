@@ -37,9 +37,9 @@ export default {
       socket(k, -0.316, 0.046, 0.0302, false); socket(k, -0.316, -0.044, 0.0302, true);
       k.box([0.311, -0.095, 0.0285], [0.321, 0.095, 0.031], C.bore, 0.0005); for (let i = 0; i < 7; i++) k.box([0.33, -0.0825 + i * 0.0275 - 0.001, 0.0297], [0.342, -0.0825 + i * 0.0275 + 0.001, 0.0308], i === 0 ? C.red : C.white, 0.0002);
       name(k, 'ПОМПА', 0.062, 0.018, [0.316, 0.119, 0.0312], 'z', {bg: '#2c3238', fg: '#e6eaed'});
-      for (const s of [-1, 1]) k.box([s * 0.12 - 0.01, -0.30, -0.02], [s * 0.12 + 0.01, -0.262, 0.02], C.gun, 0.003);
+      for (const s of [-1, 1]) k.box([s * 0.12 - 0.01, -0.318, -0.02], [s * 0.12 + 0.01, -0.262, 0.018], C.gun, 0.003);
     });
-    const flap = B.group(B.root, [0, -0.352, 0.022], [-0.30, 0, 0]);
+    const flap = B.group(B.root, [0, -0.371, 0.018], [-0.30, 0, 0]); // low enough for its head to be read under the valves
     B.mesh('flap', (k) => slab(k, plateOf(0.418, 0.172, 0.014), -0.014, -0.001, C.graph, 0.003), flap); B.table('wide', 0.4, flap, [0, 0, 0.0006]);
     grip.a = B.hand(B.root.children[0], [-0.316, 0.046, 0.042], 0.032); grip.b = B.hand(B.root.children[0], [-0.316, -0.044, 0.042], 0.032);
     // The glass: the coolant, its bubbles and the rotor.
