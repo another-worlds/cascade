@@ -37,7 +37,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const way = [...(opt.from === 'gallery' ? [] : INN.map((at) => ({in: 'hostel', at}))), ...TOWN];
     if (opt.from !== 'garage') {
     const lock = await ev((way) => { const B = __bot, s = B.walk(way, {tol: 0.35, run: false}); return {s, frame: B.g.frame.id, pos: B.g.body.pos.map((v) => +v.toFixed(2)), air: B.person().air_s ?? null}; }, way);
-    check(`from the ${opt.from === 'gallery' ? 'gallery' : 'inn over its bridge'} through the hall and the lock to the field`, Math.hypot(lock.pos[0], lock.pos[2] - 445) < 1.2, lock);
+    check(`from the ${opt.from === 'gallery' ? 'gallery' : 'inn over its bridge'} through the hall and the lock to the field`, Math.hypot(lock.pos[0] - TOWN.at(-1)[0], lock.pos[2] - TOWN.at(-1)[1]) < 1.2, lock);
     await shot('field');
     const garage = await ev((way) => { const B = __bot, s = B.walk([...way, {in: 'garage', at: [3.2, 14]}, {in: 'garage', at: [3.2, 4]}], {tol: 0.5}); return {s, frame: B.g.frame.id, pos: B.g.body.pos.map((v) => +v.toFixed(2))}; }, FIELD);
     check('over the field to the garage', garage.frame === 'garage', garage);
