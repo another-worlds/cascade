@@ -137,7 +137,7 @@ function installBot() {
           for (const f of W.st.facts) if (f.seq > seq) { seq = f.seq; if (f.kind === 'shot' && f.data.by === 'player') shots++; if (f.kind === 'impact') { const k = `${f.data.on}:${f.data.mat}`; mats[k] = (mats[k] ?? 0) + 1; } }
         }
       };
-      const at = (id) => { jump(id); key('Digit2'); M.advance(1.2); seq = Math.max(0, ...W.st.facts.map((f) => f.seq)); return K.impacts.marks.length; };
+      const at = (id) => { jump(id); if (W.tool !== 'carbine') key('Digit2'); M.advance(1.2); seq = Math.max(0, ...W.st.facts.map((f) => f.seq)); return K.impacts.marks.length; };
       // The station's deck and tank, then the dust of the moon at the outpost.
       const n0 = at('station-d1-deck'); fire(0, -40, 4); fire(148, 1, 4); live(0.8);
       const deck = {marks: K.impacts.marks.length - n0, guard: W.st.guard?.state, said: W.st.guard?.said?.a ?? null};

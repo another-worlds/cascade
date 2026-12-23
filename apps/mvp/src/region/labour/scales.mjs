@@ -247,7 +247,7 @@ export function createScales(R, L) {
   return {
     list, press, step, animate,
     prompt() { const X = here(), c = X && pick(X); if (!c) return null; const k = R.holdK(`weigh:${X.id}`); return [c.l1, k > 0 ? R.squares(k) : c.l2]; },
-    points: {PAN, BUTTON},
+    points: {PAN, BUTTON}, point: (X, id) => cands(X).find((c) => c.id === id)?.p ?? null,
     clamp,
   };
 }

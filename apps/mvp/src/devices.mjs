@@ -93,15 +93,16 @@ export function createMenu(settings, onChange) {
   row('Громкость, %', range('volume', 0, 100, 5));
   row('Музыка и эмбиент, %', range('volAmb', 0, 100, 5));
   row('Эффекты, %', range('volSfx', 0, 100, 5));
-  const resetBtn = document.createElement('button');
-  resetBtn.textContent = 'Показать снова';
-  Object.assign(resetBtn.style, {font: `600 20px ${FONT}`, color: '#eef3f6', background: '#16323c', border: '1px solid #4fd6ff', borderRadius: '6px', padding: '6px 14px', cursor: 'pointer'});
-  resetBtn.addEventListener('click', (e) => { e.preventDefault(); onChange('hints-reset'); resetBtn.textContent = 'Подсказки вернутся'; setTimeout(() => { resetBtn.textContent = 'Показать снова'; }, 2500); });
+  const button = (text, f) => {
+    const b = document.createElement('button');
+    b.textContent = text;
+    Object.assign(b.style, {font: `600 20px ${FONT}`, color: '#eef3f6', background: '#16323c', border: '1px solid #4fd6ff', borderRadius: '6px', padding: '6px 14px', cursor: 'pointer'});
+    b.addEventListener('click', (e) => { e.preventDefault(); f(); });
+    return b;
+  };
+  const resetBtn = button('Показать снова', () => { onChange('hints-reset'); resetBtn.textContent = 'Подсказки вернутся'; setTimeout(() => { resetBtn.textContent = 'Показать снова'; }, 2500); });
   row('Подсказки клавиш в кабине', resetBtn);
-  const storyBtn = resetBtn.cloneNode();
-  storyBtn.textContent = 'Выбрать';
-  storyBtn.addEventListener('click', (e) => { e.preventDefault(); onChange('stories'); });
-  row('Истории: начать другую', storyBtn);
+  row('Истории: начать другую', button('Выбрать', () => onChange('stories')));
   const info = document.createElement('div');
   Object.assign(info.style, {fontSize: '20px', color: '#b9c6cc', marginTop: '14px', lineHeight: '28px'});
   root.append(info);
