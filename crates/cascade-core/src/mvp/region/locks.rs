@@ -151,7 +151,7 @@ impl Def {
     }
     /// Metres of a point outside of the leaf `i` (less than 0: towards the
     /// chamber), and metres beside its opening.
-    fn from_door(&self, i: usize, p: V3) -> (f64, f64) {
+    fn off_door(&self, i: usize, p: V3) -> (f64, f64) {
         let (d, u) = (&self.doors[i], 2 - self.axis);
         let half = (d.max[u] - d.min[u]) * 0.5;
         (
@@ -168,8 +168,8 @@ impl Def {
         let u = 2 - self.axis;
         p[u] > self.min[u] - 0.1
             && p[u] < self.max[u] + 0.1
-            && self.from_door(ROOM, p).0 <= 0.0
-            && self.from_door(VOID, p).0 <= 0.0
+            && self.off_door(ROOM, p).0 <= 0.0
+            && self.off_door(VOID, p).0 <= 0.0
     }
     /// Seconds of a whole cycle.
     fn seconds(&self) -> f64 {
@@ -333,7 +333,7 @@ impl Lock {
             if self.marks.len() <= b.id {
                 self.marks.resize(b.id + 1, None);
             }
-            let q = [d.from_door(ROOM, b.eyes), d.from_door(VOID, b.eyes)];
+            let q = [d.off_door(ROOM, b.eyes), d.off_door(VOID, b.eyes)];
             let on = d.level(b.eyes);
             let who = if b.guard { "guard" } else { "player" };
             if on && d.holds(b.eyes) {
@@ -521,7 +521,7 @@ impl Lock {
             let (q, n) = (&d.doors[i], d.axis);
             let wall = l[n] > q.faces[0] - 1e-6 && l[n] < q.faces[1] + 1e-6;
             if wall && l[u] > q.min[u] && l[u] < q.max[u] {
-                return Some(if d.from_door(i, l).0 > 0.0 {
+                return Some(if d.off_door(i, l).0 > 0.0 {
                     goal(i)
                 } else {
                     self.p
@@ -674,12 +674,12 @@ impl World {
                     if !d.level(eyes(g.pos)) {
                         continue;
                     }
-                    for j in 0..2 {
-                        let (a, b) = (d.from_door(j, was), d.from_door(j, g.pos));
+                    for (j, k) in l.k.iter().enumerate() {
+                        let (a, b) = (d.off_door(j, was), d.off_door(j, g.pos));
                         let before = a.0.signum();
                         // Nearer to a shut leaf than he was, and too near.
                         let on = b.0 * before;
-                        if l.k[j] > 0.6 || b.1 > 0.3 || on >= stop || on >= a.0.abs() {
+                        if *k > 0.6 || b.1 > 0.3 || on >= stop || on >= a.0.abs() {
                             continue;
                         }
                         let keep = a.0.abs().min(stop) * before;

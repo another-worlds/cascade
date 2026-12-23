@@ -45,7 +45,7 @@ impl Walker {
         let shut = w.region.locks.list.iter().any(|x| {
             x.place == self.place
                 && (0..2).any(|i| {
-                    let (a, b) = (x.def.from_door(i, self.feet), x.def.from_door(i, next));
+                    let (a, b) = (x.def.off_door(i, self.feet), x.def.off_door(i, next));
                     let on = b.0 * a.0.signum();
                     x.k[i] < 0.62 && b.1 < 0.3 && on < 0.36 && on < a.0.abs()
                 })
@@ -351,11 +351,11 @@ fn a_runaway_shuts_the_chamber_behind_him() {
         if through.is_none() && x.def.holds([me.feet[0], EYE, me.feet[2]]) {
             nearest = nearest.min(dist(p, me.feet));
         }
-        if through.is_none() && x.def.from_door(ROOM, me.feet).0 > 0.4 {
+        if through.is_none() && x.def.off_door(ROOM, me.feet).0 > 0.4 {
             through = Some(t);
         }
         // The guard's own cycle, with his key.
-        if through.is_some() && x.def.from_door(ROOM, p).0 > 1.0 {
+        if through.is_some() && x.def.off_door(ROOM, p).0 > 1.0 {
             break;
         }
     }
@@ -415,7 +415,7 @@ fn a_guard_waits_for_the_one_he_leads() {
     // He walks some metres behind and stands still when the guard does, that is
     // in the doorway: the visor's «come in» (`waits`) brings him nearer.
     let (mut t, mut both, mut asked) = (0.0, false, false);
-    while w.region.locks.list[i].def.from_door(ROOM, me.feet).0 < 1.5 {
+    while w.region.locks.list[i].def.off_door(ROOM, me.feet).0 < 1.5 {
         let to = w.region.prison.guards[g].pos;
         let waits = w.region.locks.list[i].json()["waits"] == true;
         asked |= waits;
