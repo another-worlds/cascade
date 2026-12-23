@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import {sub, dot, dist, D2R} from '../game/math.mjs';
 import {MOON_C} from '../game/frames.mjs';
+import {slimTexture} from './slim.mjs';
 
 const CELL = 16;
 /** Paint reaches this far outside a slab's edge, metres. */
@@ -415,7 +416,7 @@ export function createRoads(R) {
       x.textAlign = 'right'; x.font = `600 62px ${FONT}`; x.fillText(km, 724, 150 + i * 96); x.textAlign = 'left';
     });
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    return t;
+    return slimTexture(t);
   }
   {
     const back = new THREE.MeshStandardMaterial({color: 0xaeb6bb, roughness: 0.6});
