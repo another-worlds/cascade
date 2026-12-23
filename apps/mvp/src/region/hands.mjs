@@ -302,7 +302,7 @@ export function createHands(R) {
   /** Two lines about a thing: what it is, what the keys do with it. */
   function describe(d) {
     const bits = [d.name];
-    if (d.ml_max > 0) bits.push(d.ml > 0 ? `${d.ml} мл` : 'пусто');
+    if (d.ml_max > 0) bits.push(d.ml > 0 ? `${d.ml} мл` : d.kind === 'seedtray' ? 'сухая' : 'пусто');
     if (d.quality) bits.push(`качество ${Math.round(d.quality)}`);
     if (d.kind === 'battery' && d.charge != null) bits.push(`заряд ${Math.round(d.charge)} %`);
     bits.push(kg(d.g ?? 0));

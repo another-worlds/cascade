@@ -374,18 +374,30 @@ export function createMapApp(X) {
   function label(ui, s, x, y, gap, color, {sides = 'rldu', size = T.xs, weight = 600, force = false, back = true} = {}) {
     // A mark at the very edge or under the controls says nothing of itself.
     if (force && (off(x, y, -12) || covers.some((o) => x > o[0] && x < o[2] && y > o[1] && y < o[3]))) force = false;
-    const w = ui.measure(s, size, weight), h = size;
-    const at = {r: [x + gap, y - h * 0.62], l: [x - gap - w, y - h * 0.62], u: [x - w / 2, y - gap - h * 1.12], d: [x - w / 2, y + gap]};
-    for (const k of [...sides, ...(force ? ['!'] : [])]) {
-      const p = at[k === '!' ? sides[0] : k];
-      const r = [p[0] - 5, p[1] - 2, p[0] + w + 5, p[1] + h * 1.2];
-      if (k !== '!' && !free(r)) continue;
-      occ.push(r);
-      if (back) ui.rect(r[0], r[1], r[2] - r[0], r[3] - r[1], 'rgba(5,14,19,0.62)', 5);
-      ui.text(s, p[0], p[1] + h * 0.88, size, color, {weight});
-      return true;
+    const w = ui.measure(s, size, weight), h = size, q = gap * 0.72;
+    const at = {r: [x + gap, y - h * 0.62], l: [x - gap - w, y - h * 0.62], u: [x - w / 2, y - gap - h * 1.12], d: [x - w / 2, y + gap],
+      1: [x + q, y - q - h], 2: [x + q, y + q - h * 0.2], 3: [x - q - w, y - q - h], 4: [x - q - w, y + q - h * 0.2]}; // and the four corners, for a name that must be there
+    const box = (k) => { const p = at[k]; return [p[0] - 5, p[1] - 2, p[0] + w + 5, p[1] + h * 1.2]; };
+    let pick = null;
+    for (const k of force ? `${sides}rlud1234` : sides) if (free(box(k))) { pick = k; break; }
+    if (pick === null) {
+      if (!force) return false;
+      // No free side: the one that covers least, the controls and the edges count most.
+      const lap = (r, o) => Math.max(0, Math.min(r[2], o[2]) - Math.max(r[0], o[0])) * Math.max(0, Math.min(r[3], o[3]) - Math.max(r[1], o[1]));
+      let least = Infinity;
+      for (const k of `${sides}rlud1234`) {
+        const r = box(k), all = (r[2] - r[0]) * (r[3] - r[1]);
+        let a = (all - lap(r, [RECT.x + 6, RECT.y + 8, RECT.x + RECT.w - 6, RECT.y + RECT.h - 8])) * 6;
+        for (const o of occ) a += lap(r, o);
+        for (const o of covers) a += lap(r, o) * 5;
+        if (a < least - 1) { least = a; pick = k; }
+      }
     }
-    return false;
+    const p = at[pick], r = box(pick);
+    occ.push(r);
+    if (back) ui.rect(r[0], r[1], r[2] - r[0], r[3] - r[1], 'rgba(5,14,19,0.62)', 5);
+    ui.text(s, p[0], p[1] + h * 0.88, size, color, {weight});
+    return true;
   }
   const off = (x, y, e = 30) => x < RECT.x - e || y < RECT.y - e || x > RECT.x + RECT.w + e || y > RECT.y + RECT.h + e;
   function me(ui, p, head, r = 15) {
@@ -851,11 +863,11 @@ export function createMapApp(X) {
     const d = has ? `${Math.round(has.have)} / ${Math.round(has.cap)}` : has === null ? '—' : Number.isFinite(it.d) ? fmt(it.d) : '', dw = d ? ui.measure(d, T.xs, 500) + 14 : 0;
     ui.field(x, y, w - 62, h, () => {
       if (h > ROW) {
-        ui.text(it.name, x + 60, y + 36, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 128});
+        ui.text(it.name, x + 60, y + 36, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 128, min: 28});
         ui.text(`${it.body} · ${d}`, x + 60, y + 69, T.xs, C.dim, {weight: 500, max: w - 128});
         return;
       }
-      ui.text(it.count > 1 ? `${it.name} × ${it.count}` : it.name, x + 60, y + h / 2 + 11, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 130 - dw});
+      ui.text(it.count > 1 ? `${it.name} × ${it.count}` : it.name, x + 60, y + h / 2 + 11, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 130 - dw, min: 28});
       if (d) ui.text(d, x + w - 70, y + h / 2 + 11, T.xs, C.dim, {align: 'right', weight: 500});
     });
     const bx = x + w - 56;
@@ -931,7 +943,7 @@ export function createMapApp(X) {
     const px = x + 20, pw = w - 40, right = x + w - 20;
     ui.field(x, y, w, h, () => {
       icon(g2, it.icon, px + 18, y + 42, 38, C.cyan, 1.8);
-      ui.text(c.title, px + 50, y + 44, T.s, C.text, {weight: 700, max: pw - 50});
+      ui.text(c.title, px + 50, y + 44, T.s, C.text, {weight: 700, max: pw - 50, min: 28});
       ui.text(c.sub, px + 50, y + 82, T.xs, C.dim, {weight: 500, max: pw - 50});
       let ly = y + 104;
       if (c.status) {

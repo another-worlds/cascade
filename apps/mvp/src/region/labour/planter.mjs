@@ -27,7 +27,7 @@ export function createPlanter(R, L) {
   const deskS = solids.find((q) => /planter_desk/.test(q.id)), outS = solids.find((q) => /seed_out/.test(q.id));
   const DESK = deskS ? [(deskS.min[0] + deskS.max[0]) / 2 - P0[0], deskS.max[1], (deskS.min[2] + deskS.max[2]) / 2 - P0[2]] : [0, 1.05, -0.05];
   const RACK = outS ? [(outS.min[0] + outS.max[0]) / 2 - P0[0], outS.max[1], (outS.min[2] + outS.max[2]) / 2 - P0[2]] : [3.6, 0.9, 0.2];
-  const CART = [-2.9, 0, 0.98];
+  const CART = [-2.7, 0, 1.75];
   const BENCH = [DESK[0] - 0.36, DESK[1] + 0.045, DESK[2] + 0.06], TAP = [BENCH[0], BENCH[1] + 0.44, BENCH[2] - 0.02];
   const HANDLE = [DESK[0] + 0.12, DESK[1] + 0.36, DESK[2] - 0.1];
   const GLASS = [DESK[0] + 0.62, DESK[1] + 0.05, DESK[2] - 0.12], GH = 0.46;
@@ -179,8 +179,8 @@ export function createPlanter(R, L) {
     cartTrays[2].visible = !inHand();
   }
   return {
-    X, press, release, step, animate, sysOf, cell, points: {CART, BENCH, HANDLE},
-    prompt() { if (X.valve) return null; const c = pick(); return c?.l1 ? [c.l1, c.l2] : null; },
+    X, press, release, step, animate, sysOf, cell, points: {CART, BENCH, HANDLE}, point: (id) => cands().find((c) => c.id === id)?.p ?? null,
+    prompt() { if (X.valve) return ['Вода льётся, пока держите E', 'отпустите в зелёной зоне стекла']; const c = pick(); return c?.l1 ? [c.l1, c.l2] : null; },
     voices(T, ear) { if (X.valve && X.d < 30) T.lbWater = {gain: 0.4 / (1 + (X.d / 4) ** 2), pos: ear.toEar(sysOf(TAP)), f: 700 + 900 * clamp(X.ml / def.over, 0, 1)}; },
   };
 }
