@@ -16,6 +16,7 @@ import {airUniform, HAZE_GLSL} from './game/haze.mjs';
 import {buildKit} from './kit.mjs';
 import {makePeople} from './people.mjs';
 import {buildLine} from './tram.mjs';
+import {CITY_PX, CITY_SIGNS, paintCity} from './city/signs.mjs';
 
 const TAU = Math.PI * 2;
 
@@ -425,13 +426,15 @@ const SIGN = {
 /** Words of light (stage 11): the colour of the letters. */
 const NEON = {npink: '#ff5c9e', ncyan: '#6fe4ff', namber: '#ffb060', ngreen: '#7dffb0', nblue: '#8ea2ff'};
 for (const [k, c] of Object.entries(NEON)) SIGN[k] = ['#07080d', c, '#f4f6f8', null, c];
+// The family of the city's main walk paints itself (city/signs.mjs).
+Object.assign(SIGN, CITY_SIGNS);
 
 /** Every sign of the walk on one picture: the lit plates in one mesh, the painted letters in another, neon in a third. */
 function buildSigns(list, y0, group) {
   const W = 2048, PX = 170, at = [];
   let x = 0, y = 0, row = 0;
   for (const s of [...list].sort((a, b) => b.h / b.w - a.h / a.w)) {
-    const k = Math.min(PX, 1000 / s.w, 1000 / s.h), w = Math.round(s.w * k), h = Math.round(s.h * k);
+    const k = Math.min(s.style in CITY_SIGNS ? CITY_PX : PX, 1000 / s.w, 1000 / s.h), w = Math.round(s.w * k), h = Math.round(s.h * k);
     if (x + w > W) { x = 0; y += row + 4; row = 0; }
     at.push({s, x, y, w, h});
     x += w + 4; row = Math.max(row, h);
@@ -443,6 +446,7 @@ function buildSigns(list, y0, group) {
   for (const {s, x, y, w, h} of at) {
     const [bg, ink, small, frame, neon] = SIGN[s.style] ?? SIGN.shop;
     g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip();
+    if (paintCity(g, w, h, s)) { g.restore(); continue; }
     if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
     if (frame) { g.fillStyle = frame; g.fillRect(0, h * 0.94, w, h * 0.06); g.fillRect(0, 0, Math.max(3, h * 0.05), h); }
     g.textAlign = 'center'; g.textBaseline = 'middle';

@@ -639,7 +639,7 @@ export function buildPlace(placeId, data) {
 
   // --- rooms: ceiling lights (the rooms of a kit bring their own, see kit.mjs) ---
   for (const r of ['belt_station', 'settlement', 'outpost'].includes(placeId) ? [] : place.rooms ?? []) {
-    if (['hangar', 'hangar_rec', 'apartment', 'home_corridor', 'home_lobby', 'hall', 'passage', 'works'].includes(r.kind)) continue;
+    if (['hangar', 'hangar_rec', 'apartment', 'home_corridor', 'home_lobby', 'hall', 'passage', 'works', 'yard'].includes(r.kind)) continue;
     const y = r.max[1] - 0.12;
     const w = r.max[0] - r.min[0], d = r.max[2] - r.min[2];
     if (w > d) {
