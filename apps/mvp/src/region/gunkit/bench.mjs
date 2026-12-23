@@ -536,8 +536,8 @@ export function createBench(R) {
     switch (what) {
       case 'unit': {
         const n = slot === 'stock' ? D.kit.bodies[L.body]?.stock?.name : D.forge.parts[partOf(slot)]?.name;
-        const why = holdsOff(slot);
-        return [n ?? slotName(kind, slot), whole() ? `E — забрать оружие${why ? '' : ' · держать E — снять'}` : why || 'держать E — снять'];
+        const why = holdsOff(slot), [left, full] = (slot === 'cell' && st().benches?.[S.id]?.cell) || [0, 0];
+        return [`${n ?? slotName(kind, slot)}${left < full ? (left ? `, осталось ${left}` : ', пустая') : ''}`, whole() ? `E — забрать оружие${why ? '' : ' · держать E — снять'}` : why || 'держать E — снять'];
       }
       case 'seat': {
         const d = carried().get(slot);

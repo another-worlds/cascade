@@ -38,7 +38,7 @@ export function createGunkit(R) {
     prompt: () => first('prompt'),
     voices(T, ear) { bench.voices(T, ear); },
     jumps: [
-      {id: 'gunkit', label: 'Микроверстак в рюкзаке, винтовка в руке: F — поставить и разложить', group: 'district', scenario: 'gunkit', stage: 'start', at: lane, after: () => R.refresh()},
+      {id: 'gunkit', label: 'Микроверстак в рюкзаке, винтовка в руке: I — достать, F — разложить', group: 'district', scenario: 'gunkit', stage: 'start', at: lane, after: () => R.refresh()},
       {id: 'gunkit_open', label: 'Микроверстак разложен, винтовка в зажимах', group: 'district', scenario: 'gunkit', stage: 'open', at: lane, after: () => R.refresh()},
       {id: 'gunkit_fold', label: 'Складное оружие: «Оса» в руке, F — сложить', group: 'district', scenario: 'gunkit', stage: 'fold', at: lane, after: () => R.refresh()},
     ],

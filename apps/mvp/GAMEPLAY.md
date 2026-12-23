@@ -211,7 +211,7 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
             shops: [{id, place, name, shut, goods: [{i, rack, id, kind, name, price, q}]}], sell: {shop, items: [{id, name, price, next} | {…, why}]},
             flying: [{id, kind, t0, boom, at, from}], clouds: [{id, at, r, t0, t1, grow}], cook, stun: {t0, until, k, at} | null, loot: [thing] },
   gunkit: { turn: {thing, folded, t0, t1} | null,          // a weapon that folds in the hand now; `folded`: what it will be
-            benches: {<thing id>: {open, gun: thing | null, missing: name | null}} },   // within 70 m; what the clamps hold, the unit without which it does not fire
+            benches: {<thing id>: {open, gun: thing | null, cell: [left, holds] | null, missing: name | null}} },   // within 70 m; what the clamps hold, its charge, the unit without which it does not fire
   law:    { rep: {org: n}, rank: {org: name}, wanted: {org: 0…3}, fine, crimes: […],
             status: 'free'|'wanted'|'arrest'|'transport'|'prison'|'escaped', sentence_s, left_s,
             price: {org: k}, moved: {org: {d, why, t}}, link, relay_off,       // k: the shops' price for this name
@@ -634,8 +634,9 @@ compares). A weapon in the clamps lies in the box of the bench
 Facts: `gunkit_fold`, `gunkit_folded {thing, folded, cm}`, `gunkit_open {bench, on}`,
 `gunkit_clamp`, `gunkit_off {bench, gun, slot, thing}`, `gunkit_on`, `gunkit_check`,
 `gunkit_take`. In a passport (`module`): `off: ['stock']` the butt is off, `loose: true` put
-together and not checked; a butt alone is `{type: 'piece', piece: 'stock', of: <body>}`. The
-debugger's scenario is `gunkit`: `start`, `open`, `fold`.
+together and not checked; a butt alone is `{type: 'piece', piece: 'stock', of: <body>}`; a
+cell off a weapon has `left`, its charge, and brings it to the next one. The debugger's
+scenario is `gunkit`: `start`, `open`, `fold`.
 
 | Call | Meaning |
 | --- | --- |
@@ -643,6 +644,7 @@ debugger's scenario is `gunkit`: `start`, `open`, `fold`.
 | `R.gunkit.bench.next()` | what the bench asks for now: `{do: 'clamp'\|'off'\|'on'\|'none'\|'check'\|'take', unit?, say, sub}`; its screen, the visor and the bot read this one answer |
 | `R.gunkit.bench.targets()` | the places under the dot: `{what: 'unit'\|'seat'\|'body'\|'test'\|'clamps'\|'case', slot?, p}` |
 | `boxThing(kind, fn)`, `thingBox(kind, data)` (`things.mjs`) | the true box of a thing by its passport: `{size, mid}`; `mid` is the middle of its underside from its own zero. A thing lies by its middle everywhere: on the ground, in a pack, in a case |
+| `addHold(kind, {…, fit(data)})` (`hands/rig.mjs`) | `fit` changes the hold for this very thing when the hand goes to it: a unit of a weapon is held in the fist as it is worked with, any other part lies on the palm |
 
 ### What the vehicles, the roads and the dust give (`R.vehicles`, `R.roads`, `R.dust`)
 

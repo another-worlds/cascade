@@ -525,10 +525,18 @@ impl World {
         let def = d.parts.get(&part).ok_or("нет такой детали")?;
         let dead = p["dead"] == true;
         let name = d.weapons[&t.kind].slots.iter().find(|s| s.slot == slot);
-        let name = match name {
+        let mut name = match name {
             Some(s) if dead => format!("{}: не работает", s.name),
             _ => def.name.clone(),
         };
+        // What is left in a cell goes with the cell.
+        let left = (slot == "cell").then(|| self.arms_cell_of(&t.id, &t.kind));
+        if let Some(n) = left.filter(|n| !dead && *n < self.kit_holds(&t.kind, &m["parts"])) {
+            name += &match n {
+                0 => ", пустая".into(),
+                n => format!(", осталось {n}"),
+            };
+        }
         if let Some(o) = m["parts"].as_object_mut() {
             o.remove(slot);
         }
@@ -541,6 +549,12 @@ impl World {
             TLoc::Gone,
         );
         self.kit_write(&t.id, m, -def.g);
+        if let Some(n) = left {
+            if let Some(m) = (self.region.person.get_mut(&id)).and_then(|x| x.module.as_mut()) {
+                m["left"] = json!(n);
+            }
+            self.kit_charge(t, 0);
+        }
         Ok(id)
     }
 
@@ -660,6 +674,11 @@ impl World {
         let g = x.empty_g;
         self.thing_gone(&x.id, "в оружие");
         self.kit_write(&t.id, m, g);
+        // A cell off a weapon brings what was left in it; one from a shelf
+        // brings nothing, the weapon keeps what it had.
+        if let Some(n) = p["left"].as_i64().filter(|_| slot == "cell") {
+            self.kit_charge(t, n);
+        }
         Ok(slot)
     }
 
@@ -677,28 +696,45 @@ impl World {
         }
         checked(&mut m);
         self.kit_write(&t.id, m, 0);
-        self.kit_cell(&t);
+        self.kit_charge(&t, self.arms_cell_of(&t.id, &t.kind));
         self.fact("gunkit_check", json!({"bench": b.id, "thing": t.id}));
         Ok(json!({"thing": t.id, "ok": true}))
     }
 
-    /// A smaller cell holds less of what was left: the units stay with the
-    /// weapon while its parts change.
-    fn kit_cell(&mut self, t: &Thing) {
-        let parts = self
-            .thing(&t.id)
-            .and_then(|t| t.module)
-            .map_or(Value::Null, |m| m["parts"].clone());
-        let n = super::forge::numbers(&self.region.forge.data, &t.kind, &parts);
-        let full = n.get("battery").copied().unwrap_or(0.0).floor() as i64;
-        if self.arms_cell_of(&t.id, &t.kind) <= full {
-            return;
+    /// How many units the cell among these parts holds; 0 without a cell.
+    fn kit_holds(&self, kind: &str, parts: &Value) -> i64 {
+        if parts["cell"].is_null() {
+            return 0;
         }
+        let n = super::forge::numbers(&self.region.forge.data, kind, parts);
+        n.get("battery").copied().unwrap_or(0.0).floor() as i64
+    }
+
+    /// So many units are in a weapon now, as far as its cell holds them.
+    fn kit_charge(&mut self, t: &Thing, units: i64) {
+        let m = self.thing(&t.id).and_then(|t| t.module);
+        let parts = m.map_or(Value::Null, |m| m["parts"].clone());
+        self.kit_units(t, units.min(self.kit_holds(&t.kind, &parts)));
+    }
+
+    fn kit_units(&mut self, t: &Thing, units: i64) {
         let using = self.region.arms.using.get(&t.kind) == Some(&t.id);
         if using && matches!(t.kind.as_str(), "carbine" | "pistol") {
-            self.arms_set_cell(&t.kind, full);
+            self.arms_set_cell(&t.kind, units);
         } else {
-            self.region.arms.cells.insert(t.id.clone(), full);
+            self.region.arms.cells.insert(t.id.clone(), units);
+        }
+    }
+
+    /// The big bench got a carried cell for the weapon in its cradle: what is
+    /// left in it goes with it there too (forge.rs measures it by the new cell
+    /// when the weapon is taken).
+    pub(crate) fn gunkit_cell_in(&mut self, gun: Option<&str>, m: &Value) {
+        let gun = gun.and_then(|id| self.thing(id));
+        if let (Some(t), Some(n)) = (gun, m["left"].as_i64())
+            && n > self.arms_cell_of(&t.id, &t.kind)
+        {
+            self.kit_units(&t, n);
         }
     }
 
@@ -776,6 +812,10 @@ impl World {
                 t.id.clone(),
                 json!({"open": Self::kit_is_open(t),
                        "gun": gun.map(|g| self.thing_public(g)),
+                       "cell": gun.map(|g| {
+                           let m = self.kit_passport(g).unwrap_or_default();
+                           [self.arms_cell_of(&g.id, &g.kind), self.kit_holds(&g.kind, &m["parts"])]
+                       }),
                        "missing": gun.and_then(|g| self.kit_missing(g))}),
             );
         }

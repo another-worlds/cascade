@@ -393,6 +393,82 @@ fn two_rifles_swap_their_coils_and_nothing_is_lost() {
 }
 
 #[test]
+fn a_cell_takes_along_what_is_left_in_it() {
+    let (mut w, eye, b) = at_bench();
+    let start = w.fdata().weapons["rifle"].start.clone();
+    // One after a long fight, one as a fallen guard leaves it.
+    let one = w.arms_give("rifle", Value::Null, 560, true);
+    let two = w.arms_make("rifle", &start, 560, "вы", None, TLoc::Sling);
+    w.region.arms.cells.insert(one.clone(), 4);
+    w.region.arms.cells.insert(two.clone(), 30);
+    let left = |w: &World, id: &str| w.arms_cell_of(id, "rifle");
+    let units = |w: &World| {
+        let loose = w.region.person.things.iter();
+        let loose = loose.filter_map(|t| t.module.as_ref()?["left"].as_i64());
+        left(w, &one) + left(w, &two) + loose.sum::<i64>()
+    };
+    let go = |w: &mut World, kind: &str, x: Value| {
+        let mut a = json!({"kind": kind, "bench": b});
+        for (k, v) in x.as_object().unwrap() {
+            a[k.as_str()] = v.clone();
+        }
+        let r = act(w, eye, a);
+        assert_eq!(r["ok"], true, "{kind} {x}: {r}");
+        assert_eq!(units(w), 34, "{kind}");
+        r["thing"].as_str().unwrap_or("").to_string()
+    };
+    let mut cell = Vec::new();
+    for id in [&one, &two] {
+        go(&mut w, "gunkit_clamp", json!({"thing": id}));
+        cell.push(go(&mut w, "gunkit_off", json!({"slot": "cell"})));
+        assert_eq!(left(&w, id), 0);
+        go(&mut w, "gunkit_take", json!({}));
+    }
+    let name = |w: &World, id: &str| w.thing(id).unwrap().name;
+    assert!(name(&w, &cell[0]).ends_with("осталось 4"));
+    assert!(name(&w, &cell[1]).ends_with("осталось 30"));
+    go(&mut w, "gunkit_clamp", json!({"thing": one}));
+    go(&mut w, "gunkit_on", json!({"thing": cell[1]}));
+    go(&mut w, "gunkit_check", json!({}));
+    go(&mut w, "gunkit_take", json!({}));
+    assert_eq!((left(&w, &one), left(&w, &two)), (30, 0));
+    // At the big bench too.
+    let spot = w.spot("works", "works_bench").unwrap().1;
+    let l = w.places.get("works").unwrap().frame.to_local(spot);
+    let eye = stand(&mut w, [l[0], 1.6, l[2]]);
+    let r = act(&mut w, eye, json!({"kind": "forge_open", "thing": two}));
+    assert_eq!(r["ok"], true, "{r}");
+    let r = act(
+        &mut w,
+        eye,
+        json!({"kind": "forge_insert", "thing": cell[0]}),
+    );
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!((left(&w, &two), units(&w)), (4, 34));
+}
+
+#[test]
+fn a_cell_from_a_shelf_brings_no_charge() {
+    let (mut w, eye, b) = at_bench();
+    let id = w.arms_give("smg", Value::Null, 560, true);
+    w.region.arms.cells.insert(id.clone(), 7);
+    act(&mut w, eye, json!({"kind": "gunkit_clamp", "bench": b}));
+    let off = json!({"kind": "gunkit_off", "bench": b, "slot": "cell"});
+    assert_eq!(act(&mut w, eye, off)["ok"], true);
+    act(&mut w, eye, json!({"kind": "thing_drop", "pos": null}));
+    let part = w.thing(&id).unwrap().module.unwrap()["parts"].clone();
+    assert!(part["cell"].is_null());
+    let new =
+        json!({"g": 400, "module": {"type": "part", "part": "cell_std", "q": 700, "own": false}});
+    w.thing_make("part", new, TLoc::Pack);
+    for a in ["gunkit_on", "gunkit_check"] {
+        let r = act(&mut w, eye, json!({"kind": a, "bench": b, "slot": "cell"}));
+        assert_eq!(r["ok"], true, "{a}: {r}");
+    }
+    assert_eq!(w.arms_cell_of(&id, "smg"), 0);
+}
+
+#[test]
 fn a_bench_works_where_it_stands_within_reach_and_is_shut_empty() {
     let (mut w, eye, b) = at_bench();
     let r = act(&mut w, eye, json!({"kind": "thing_take", "thing": b}));

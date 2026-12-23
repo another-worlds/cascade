@@ -1620,6 +1620,7 @@ impl World {
         let def = d.parts.get(&id).ok_or("нет такой детали")?.clone();
         let m = t.module.clone().unwrap_or_default();
         self.thing_gone(&t.id, "на верстак");
+        self.gunkit_cell_in(o.thing.as_deref(), &m);
         self.order_mut()?.parts.push(Part {
             id: id.clone(),
             slot: def.slot.clone(),

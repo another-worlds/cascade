@@ -79,6 +79,9 @@ In Star Citizen the volume of the bag decides and a weapon never changes its sha
    another weapon.
 10. **Nothing is made and nothing is lost.** A unit off, a unit on, a check and a fold
     keep the sum of the grams, the qualities and the owners; there is no fee and no wear.
+    What is left in a cell goes with the cell, at the big bench too: a full one out of a
+    found rifle loads one's own, and taking it off and on charges nothing. A cell from a
+    shelf comes empty of charge: the weapon keeps what it had.
 
 ## Consequences
 
@@ -86,6 +89,9 @@ In Star Citizen the volume of the bag decides and a weapon never changes its sha
   finely may ask for an open one within reach (`kit_bench`) later. Nothing of that is built.
 - A weapon in parts lies in the pack as four or five things. The wristband shows them as
   they are; nothing hides them under one name.
+- A weapon has one drawing: its parts. The carbine of the start had a model of its own in
+  the hands and another on the ground; now the factory's parts are drawn in both, so it
+  folds as what it is (`forge/gun.mjs`). Its old model gives only the arms.
 - `World::thing_cm` and `thing_vol` ask this part for weapons. A new weapon needs its
   bodies, coils and barrels in `mvp-gunkit.json`; without them it is as long as its kind
   says and does not come apart.
@@ -99,7 +105,7 @@ In Star Citizen the volume of the bag decides and a weapon never changes its sha
 - `region/gunkit/tests.rs`: grams, qualities, owners and numbers before and after taking
   apart and putting together; every length against the data of the things; no shot while
   folding, folded, in parts or unchecked; the order of the units; a stolen barrel that
-  stays stolen; two rifles that swap their coils; units of other weapons that do not fit;
+  stays stolen; two rifles that swap their coils and their cells with what is left in them; units of other weapons that do not fit;
   the case that is not shut over a weapon.
 - `apps/mvp/tools/route-gunkit.mjs` does it with the keys and the gaze: the case out of the
   pack, the rifle into the clamps, apart, into the pack, thirty metres on together again,
