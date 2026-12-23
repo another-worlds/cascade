@@ -38,7 +38,10 @@ function installGunkit() {
     out: (kind) => {
       B.key('KeyI'); B.until(() => H.pack.st.phase === 'on', 4, 'the pack opens');
       const e = H.store.placed.find((x) => x.kind === kind); if (!e) B.stop(`no ${kind} in the pack: ${B.pack()}`);
-      for (const k of [0, 0.4, -0.4, 0.8, -0.8]) { const m = e.mid ?? e.sys; B.eyes([m[0] + e.size[0] * 0.5 * k, m[1], m[2]]); if (H.focus?.e?.id === e.id) break; }
+      // Something may lie over its middle: any piece of its top that is seen will do.
+      const k = [0, 0.4, -0.4, 0.8, -0.8, 0.94, -0.94], at = k.flatMap((x) => k.map((z) => [x, z])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+      const seen = at.some(([x, z]) => { const v = e.group.position.clone().set(e.size[0] / 2 * x, e.size[1], e.size[2] / 2 * z).applyQuaternion(e.q); B.eyes([e.sys[0] + v.x, e.sys[1] + v.y, e.sys[2] + v.z]); return H.focus?.e?.id === e.id; });
+      if (!seen) B.stop(`${kind} is not to be seen in the pack: ${B.pack()}`);
       const said = R.prompt(); B.key('KeyE'); B.until(() => B.hand()?.kind === kind, 4, `${kind} in the hand (${B.say()})`); go(0.5);
       B.key('KeyI'); B.until(() => !H.pack.on, 4, 'the pack shuts'); go(0.5);
       return said;
@@ -49,7 +52,10 @@ function installGunkit() {
       const t = K().targets().find((x) => x.what === what && (!slot || x.slot === slot));
       if (!t) B.stop(`no place ${what} ${slot ?? ''}: ${K().targets().map((x) => x.what + ':' + (x.slot ?? '')).join(', ')} ${B.say()}`);
       B.eyes(t.p); B.eyes((K().targets().find((x) => x.what === what && (!slot || x.slot === slot)) ?? t).p);
-      const f = H.focus; if (f?.what !== what || (slot && f.slot !== slot)) B.stop(`the dot is on ${f?.kind}:${f?.what}:${f?.slot}, not on ${what}:${slot}`);
+      // Another unit may lie over its middle: the eyes go along the weapon until it is seen.
+      const on = () => H.focus?.what === what && (!slot || H.focus.slot === slot);
+      if (K().S.gun) for (let i = 0; i < 170 && !on(); i++) B.eyes(K().sysOf(K().onCase([0, 0.05 - 0.032 * Math.floor(i / 34), 0.14 - 0.015 * (i % 34)])));
+      const f = H.focus; if (!on()) B.stop(`the dot is on ${f?.kind}:${f?.what}:${f?.slot}, not on ${what}:${slot}`);
       return R.prompt();
     },
     /** E held on it until the hands are done. */
@@ -125,9 +131,9 @@ await run(async (first) => {
     check('винтовка собрана, просит проверку', on.end?.do === 'check' && on.length === off.length, {on, end: on.end});
     const done = await step('проверка и выстрел', (B) => {
       const K = B.R.gunkit.bench; B.at('body'); B.key('KeyE'); const refused = !B.hand();
-      const h = B.hold('test', null, () => !K.S.gun.module.loose); B.at('body'); B.key('KeyE'); B.until(() => B.hand()?.kind === 'rifle', 5, `the rifle in the hand (${B.say()})`); B.calm();
+      const h = B.hold('test', null, () => !K.S.gun.module.loose); const tap = B.at('unit', 'barrel'); B.key('KeyE'); B.until(() => B.hand()?.kind === 'rifle', 5, `the rifle in the hand (${B.say()})`); B.calm();
       B.key('KeyW', 0.3); B.calm(); B.go(1.2); const d = B.hand(), shots = B.fire(1.4);
-      return {refused, ...h, id: d.id, g: d.g, q: d.quality, cm: d.cm, parts: d.module.parts, off: d.module.off ?? null, shots, knee: K.knee.on, last: B.R.log.at(-1)};
+      return {refused, ...h, tap, id: d.id, g: d.g, q: d.quality, cm: d.cm, parts: d.module.parts, off: d.module.off ?? null, shots, knee: K.knee.on, last: B.R.log.at(-1)};
     });
     check('без проверки из зажимов не взять; после неё стреляет', done.refused && done.shots === 1, done);
     check('это та же винтовка: номер, граммы, качество, длина', done.id === a.id && done.g === a.g && done.q === a.q && done.cm === a.cm && !done.off, {a, done});

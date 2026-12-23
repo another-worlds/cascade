@@ -452,3 +452,31 @@ fn half_a_weapon_is_sold_to_nobody_and_the_big_bench_mends_its_butt() {
     assert!(w.gunkit_whole(&t).is_ok());
     assert_eq!((t.empty_g, all(&w).0), (4300, before));
 }
+
+#[test]
+fn each_start_of_the_debugger_is_the_same_whatever_was_carried() {
+    let mut w = World::new(1);
+    stand(&mut w, LANE);
+    let carried = |w: &World, l: TLoc| {
+        let p = &w.region.person.things;
+        let k = p.iter().filter(|t| t.loc == l).map(|t| t.kind.clone());
+        k.collect::<Vec<_>>().join(" ")
+    };
+    for (stage, hand, pack) in [
+        ("fold", "smg", ""),
+        ("start", "rifle", "microbench"),
+        ("start", "rifle", "microbench"),
+        ("fold", "smg", ""),
+        ("open", "", ""),
+    ] {
+        w.gunkit_setup("gunkit", stage).unwrap().unwrap();
+        let now = [TLoc::Hand, TLoc::Pack, TLoc::Sling, TLoc::Sling2].map(|l| carried(&w, l));
+        assert_eq!(now, [hand, pack, "carbine", ""], "{stage}");
+        // What it gave goes to the back before the next one, as a player leaves it.
+        for t in &mut w.region.person.things {
+            if t.loc == TLoc::Hand {
+                t.loc = TLoc::Sling2;
+            }
+        }
+    }
+}

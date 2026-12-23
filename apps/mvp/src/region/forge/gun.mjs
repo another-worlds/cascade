@@ -2,7 +2,8 @@
 // the muzzle where its own barrel ends, the cell that slides out on a reload,
 // the shot, the charge and the scope by its own numbers (`R.st.forge.gun`).
 // The carbine's page (src/work/fight.mjs) keeps the hands, the aim and the
-// trigger; without a passport the factory model stays as it was.
+// trigger. One without a passport is drawn by the factory's parts, the same
+// that lie on the ground, fold and come apart (region/gunkit).
 import * as THREE from 'three';
 import {Kit, P, solid, once, tubeDark} from './kit.mjs';
 import {partGeo, seatOf, wholeGeo} from './parts.mjs';
@@ -34,14 +35,15 @@ export function createGun(R) {
     scope.position.set(0, 0, -0.16);
     R.view.scene.add(scope);
   }
+  const factory = Object.fromEntries(Object.entries(data.weapons.carbine.factory).map(([s, id]) => [s, {id}]));
   let shown = null, cellY = 0, bore = -0.77, x3 = false;
   function sync() {
-    const s = R.st.forge ?? {}, parts = s.gun_parts, gun = s.gun ?? {};
+    const s = R.st.forge ?? {}, parts = s.gun_parts ?? factory, gun = s.gun ?? {};
     F.cost = gun.cost ?? 3; F.hold = gun.hold ?? 0; F.zoom = gun.zoom > 1.5 ? gun.zoom : 1;
-    const key = parts ? JSON.stringify(parts) : null;
+    const key = JSON.stringify(parts);
     if (key === shown) return;
     shown = key;
-    const slots = data.weapons.carbine.slots.map((q) => q.slot), ps = parts ? slots.map((q) => ({slot: q, ...(parts[q] ?? {})})).filter((p) => p.id) : [];
+    const slots = data.weapons.carbine.slots.map((q) => q.slot), ps = slots.map((q) => ({slot: q, ...(parts[q] ?? {})})).filter((p) => p.id);
     const on = ps.length > 0;
     root.visible = on;
     for (const o of cb.old) o.visible = !on;

@@ -1,8 +1,9 @@
 // The screen in the lid of the micro-bench: in big words the next step, on top,
 // where no scope in the clamps covers it; under it the weapon from its left
 // side, as it lies below, every unit a shape of its own (the drawn part itself,
-// seen from the side), lit when it is in its place. It shows what the core
-// says, it has no buttons.
+// seen from the side), lit when it is in its place. The lowest third stays
+// empty: the weapon stands before it. It shows what the core says, it has no
+// buttons.
 import {plate, FONT} from '../forge/kit.mjs';
 import {unitOf, piecesOf, lookOf} from './shapes.mjs';
 
@@ -44,8 +45,8 @@ function fit(g, text, size, weight, max) { let s = size; do { g.font = `${weight
 
 export function createBenchScreen(D, w, h) {
   const p = plate(w, h, W, H);
-  /** `s`: {gun, name, tag, fits — the tag is good, tone, say, sub, next, have: Set of slots carried, lamps 0…3, dark}. */
-  p.show = (s) => p.draw(s.dark ? 'dark' : JSON.stringify([s.gun?.module, s.gun?.kind, s.name, s.tag, s.say, s.sub, s.next, [...(s.have ?? [])], s.lamps, s.blink, s.fits]), (g) => {
+  /** `s`: {gun, tag, fits — the tag is good, tone, say, sub, next, have: Set of slots carried, lamps 0…3, dark}. */
+  p.show = (s) => p.draw(s.dark ? 'dark' : JSON.stringify([s.gun?.module, s.gun?.kind, s.tag, s.say, s.sub, s.next, [...(s.have ?? [])], s.lamps, s.blink, s.fits]), (g) => {
     g.fillStyle = s.dark ? '#05090b' : C.bg; g.fillRect(0, 0, W, H);
     if (s.dark) return;
     g.textBaseline = 'middle'; g.textAlign = 'left';
@@ -59,19 +60,18 @@ export function createBenchScreen(D, w, h) {
     g.fillStyle = C.dim; fit(g, s.sub ?? '', 68, 600, W - 90 - tw); g.fillText(s.sub ?? '', 46, 166);
     g.fillStyle = C.line; g.fillRect(46, 214, W - 86, 3);
     weapon(g, s);
-    g.fillStyle = C.dim; g.textAlign = 'left'; fit(g, s.name, 60, 700, W - 90); g.fillText(s.name, 46, 566);
   });
   function weapon(g, s) {
     if (!s.gun) {
       // Nothing in the clamps: where it goes.
-      g.strokeStyle = C.cyan; g.lineWidth = 6; g.setLineDash([26, 16]); g.strokeRect(150, 286, W - 300, 130); g.setLineDash([]);
-      g.fillStyle = C.cyan; for (const x of [330, 670]) { g.fillRect(x - 26, 262, 52, 26); g.fillRect(x - 26, 414, 52, 26); }
+      g.strokeStyle = C.cyan; g.lineWidth = 6; g.setLineDash([26, 16]); g.strokeRect(150, 262, W - 300, 130); g.setLineDash([]);
+      g.fillStyle = C.cyan; for (const x of [330, 670]) { g.fillRect(x - 26, 238, 52, 26); g.fillRect(x - 26, 390, 52, 26); }
       return;
     }
     const L = lookOf(D, s.gun), full = lookOf(D, {kind: s.gun.kind, module: {parts: Object.fromEntries(D.forge.weapons[s.gun.kind].slots.map((q) => [q.slot, L.ps.find((p2) => p2.slot === q.slot) ?? (D.forge.weapons[s.gun.kind].factory[q.slot] ? {id: D.forge.weapons[s.gun.kind].factory[q.slot]} : {})]))}});
     const list = piecesOf(full).filter((q) => q.piece !== 'legs' && q.piece !== 'back').map((q) => ({...q, s: side(D, full, q.slot, q.piece), unit: q.piece === 'stock' && full.butt ? 'stock' : q.slot}));
     const x0 = Math.min(...list.map((q) => q.s.at[2] + q.s.x)), x1 = Math.max(...list.map((q) => q.s.at[2] + q.s.x + q.s.w)), y0 = Math.min(...list.map((q) => -q.s.at[1] + q.s.y)), y1 = Math.max(...list.map((q) => -q.s.at[1] + q.s.y + q.s.h));
-    const k = Math.min((W - 90) / (x1 - x0), 272 / (y1 - y0)), ox = (W - (x1 - x0) * k) / 2 - x0 * k, oy = 372 - (y0 + y1) / 2 * k;
+    const k = Math.min((W - 90) / (x1 - x0), 204 / (y1 - y0)), ox = (W - (x1 - x0) * k) / 2 - x0 * k, oy = 326 - (y0 + y1) / 2 * k;
     const on = (u) => (u === 'stock' ? !L.off : L.on(u));
     for (const q of [...list].sort((a, b) => on(b.unit) - on(a.unit))) {
       const here = on(q.unit), next = s.next === q.unit;

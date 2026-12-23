@@ -163,6 +163,9 @@ function fistOf(d) {
 }
 addHold('part', {...ON_PALM, fit(d) { Object.assign(this, fistOf(d)); }});
 
+// The carbine lies as the other long ones do now, so its fist is where its grip is.
+{ const p = V(0, -0.072, 0.058).applyMatrix4(LIE_OLD.carbine); addHold('carbine', {type: 'grip', R: 0.022, p: [p.x, p.y, p.z], b: [V(0, 0, 1), V(0, 1, 0), V(-1, 0, 0)], tool: true}); }
+
 export function useThings(R) {
   setData({forge: R.data.forge, kit: R.data.gunkit});
   for (const kind of Object.keys(R.data.forge.weapons)) boxThing(kind, (d) => boxOf(oddOf(d) ?? wholeAsItLies(data(), d)));

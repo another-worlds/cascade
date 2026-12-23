@@ -788,10 +788,20 @@ impl World {
             return None;
         }
         self.region.gunkit.turn = None;
-        self.region
-            .person
-            .things
-            .retain(|t| !matches!(t.loc, TLoc::Pack | TLoc::Hand | TLoc::Hands));
+        // The same start each time, whatever was carried before: the carbine on
+        // the back, the other mount, the hands and the pack free.
+        let on_him = |t: &Thing| {
+            use TLoc::{Hand, Hands, Pack, Sling, Sling2};
+            matches!(t.loc, Pack | Hand | Hands | Sling | Sling2)
+        };
+        let things = &mut self.region.person.things;
+        let own = things.iter().position(|t| t.kind == "carbine" && on_him(t));
+        let own = own.map(|i| things.remove(i));
+        things.retain(|t| !on_him(t));
+        if let Some(mut c) = own {
+            (c.loc, c.folded) = (TLoc::Sling, false);
+            things.push(c);
+        }
         let bench = self.kdata().bench.thing.clone();
         Some(match stage {
             "start" => {
