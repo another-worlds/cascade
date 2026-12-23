@@ -520,6 +520,40 @@ impl World {
         self.surface_under(mad(g, up, h + 0.9), 0.5).pos
     }
 
+    /// A wall right before him, or the door of a sealed room: people of the
+    /// groups fight and wait outside.
+    fn squad_barred(&self, at: [f64; 2], to: [f64; 2], d: f64, pos: V3) -> bool {
+        let Some((_, pl)) = self
+            .places
+            .list
+            .iter()
+            .find(|(_, p)| p.region && dist(p.frame.origin, pos) < p.radius + 25.0)
+        else {
+            return false;
+        };
+        let up = up_at(pos);
+        let chest = mad(pos, up, 0.9);
+        let k = 0.55 / d;
+        let ahead = self.squad_ground([at[0] + (to[0] - at[0]) * k, at[1] + (to[1] - at[1]) * k]);
+        let ahead = mad(ahead, up, dot(sub(chest, ahead), up));
+        let v = sub(ahead, chest);
+        let l = len(v);
+        if l < 1e-6 {
+            return false;
+        }
+        if self.wall_ray(chest, scale(v, 1.0 / l), 0.5).is_some() {
+            return true;
+        }
+        let sealed = |q: V3| {
+            let l = pl.frame.to_local(q);
+            pl.zones
+                .iter()
+                .filter(|z| z["kind"].as_str() == Some("air"))
+                .any(|z| super::super::person::in_box(z, l))
+        };
+        sealed(ahead) && !sealed(chest)
+    }
+
     /// One step along the person's path; true at its end.
     fn squad_step(&self, m: &mut Man, speed: f64, dt: f64) -> bool {
         let Some(p) = m.path.first().copied() else {
@@ -527,6 +561,11 @@ impl World {
             return true;
         };
         let (d, s) = (d2(m.at, p), speed * dt);
+        if d > 1e-3 && self.squad_barred(m.at, p, d, m.pos) {
+            m.path.clear();
+            m.vel = [0.0; 3];
+            return true;
+        }
         if d > 0.05 {
             m.yaw = turn(m.yaw, yaw_to(m.at, p), 9.0 * dt);
         }

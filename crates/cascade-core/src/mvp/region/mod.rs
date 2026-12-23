@@ -280,6 +280,7 @@ impl World {
             if by == "player" && !mine {
                 let org = self.org_of_owner(&owner);
                 self.law_crime("damage", &org, at, "обстреляна чужая машина");
+                self.raid_join(Some(i));
             }
         } else if target.starts_with("squad:") {
             self.squads_hit(target, dmg, at, by);

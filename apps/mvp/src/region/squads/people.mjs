@@ -171,7 +171,7 @@ export function createPeople(R) {
 
   function man(key) {
     let m = seen.get(key);
-    if (!m) seen.set(key, m = {key, pos: [0, 0, 0], base: new THREE.Quaternion(), baseAt: null, yaw: 0, ph: Math.random() * TAU, amp: 0, kneel: 0, both: 0, bow: 0, aim: 0, pitch: 0, fall: 0, up: 0, sit: 0, gun: 0, carry: 0, run: 0, turn: 0, lean: 0, side: 0, rnd: Math.random(), stamp: 0, born: g.t});
+    if (!m) seen.set(key, m = {key, pos: [0, 0, 0], base: new THREE.Quaternion(), baseAt: null, yaw: 0, ph: Math.random() * TAU, amp: 0, kneel: 0, both: 0, bow: 0, aim: 0, pitch: 0, fall: 0, up: 0, sit: 0, gun: 0, carry: 0, run: 0, turn: 0, lean: 0, side: 0, kick: 0, flinch: 0, rnd: Math.random(), stamp: 0, born: g.t});
     return m;
   }
 
@@ -235,7 +235,7 @@ export function createPeople(R) {
       if (!m.baseAt || dist(m.baseAt, m.pos) > 25) { const [x, z] = R.geo.xz(m.pos), q = R.geo.level(x, z, 0); m.base.set(q[1], q[2], q[3], q[0]); m.baseAt = m.pos.slice(); }
       Y.setFromAxisAngle(UP, m.yaw + e * (m.rnd - 0.5) * 1.2);
       J.root.quaternion.copy(m.base).multiply(Y);
-      if (e > 0) { Y.setFromAxisAngle(UP.set(1, 0, 0), e * (Math.PI / 2 - 0.06)); J.root.quaternion.multiply(Y); UP.set(0, 1, 0); }
+      if (e > 0) { Y.setFromAxisAngle(UP.set(1, 0, 0), (m.rnd > 0.42 ? 1 : -1) * e * (Math.PI / 2 - 0.06)); J.root.quaternion.multiply(Y); UP.set(0, 1, 0); }
     }
     // The hips: down on a knee, down on a seat, over the ground when lying.
     const seat = Math.max(m.sit, m.gun), kneel = m.kneel * (1 - e), bob = m.amp * (1 - kneel) * (0.012 + 0.03 * m.run) * Math.sin(m.ph * 2);
@@ -251,7 +251,10 @@ export function createPeople(R) {
       const a = m.ph + (L.s > 0 ? Math.PI : 0), s = Math.sin(a), c = Math.cos(a), left = L.s < 0;
       const A = m.amp * (0.40 + 0.38 * m.run), K = m.amp * (0.75 + 0.75 * m.run);
       let hip = A * s + 0.10 * m.run + (left ? 0.10 : -0.10) * (1 - m.amp) * m.aim, knee = 0.06 + K * Math.pow(Math.max(0, c), 1.3) + 0.12 * m.amp;
-      let out = L.s * 0.03;
+      // Who stands stands on two feet, the weight now on one, now on the other.
+      const still = (1 - m.amp) * (1 - e);
+      let out = L.s * (0.03 + 0.075 * still);
+      hip += (left ? 0.07 : -0.05) * still; knee += (0.05 + 0.05 * Math.sin(g.t * 0.31 + m.rnd * 30 + L.s)) * still;
       // On one knee: the left foot forward, the right knee on the ground. Hands up: both knees.
       const kh = left ? ease(1.42, -0.12, m.both) : -0.12, kk = left ? ease(1.50, 1.55, m.both) : 1.55;
       hip = ease(hip, kh, kneel); knee = ease(knee, kk, kneel); out = ease(out, L.s * -0.10, kneel);
@@ -260,14 +263,16 @@ export function createPeople(R) {
       hip = ease(hip, left ? 0.34 : 0.06, e); knee = ease(knee, left ? 0.75 : 0.18, e); out = ease(out, L.s * -0.16, e);
       L.hip.rotation.set(hip, out, 0); L.knee.rotation.x = -knee;
     }
-    const bow = (0.06 + 0.20 * m.run) * m.amp + 0.50 * m.bow * kneel + 0.05 * m.aim - 0.06 * m.both - 0.10 * m.sit;
+    if (m.flags & 2) m.flinch = 1;
+    m.flinch *= Math.exp(-dt * 6); m.kick *= Math.exp(-dt * 16);
+    const bow = (0.06 + 0.20 * m.run) * m.amp + 0.50 * m.bow * kneel + 0.05 * m.aim - 0.06 * m.both - 0.10 * m.sit - (0.30 * m.flinch + 0.03 * m.kick) * (1 - e);
     // `face`: turned to whom he speaks, radians to the left.
     m.turn = ease(m.turn, m.face ?? 0, 1 - Math.exp(-dt * 5));
     J.upper.rotation.set(-bow * (1 - e), 0.09 * m.amp * Math.sin(m.ph) * (1 - m.aim) + 0.32 * m.turn, 0);
     const slow = Math.sin(g.t * 0.55 + m.rnd * 40) * Math.max(0, 1 - Math.abs(m.turn));
     J.head.rotation.set((bow * 0.7 + m.pitch * 0.4 * m.aim) * (1 - e) - 0.25 * m.up, (1 - m.aim) * 0.45 * slow * (1 - 0.6 * m.amp) * (1 - e) + 0.68 * m.turn, 0);
     const calm = -0.92 + 0.05 * m.amp * Math.sin(m.ph * 2);
-    let arms = ease(calm, m.pitch, m.aim) + bow;
+    let arms = ease(calm, m.pitch, m.aim) + bow + 0.055 * m.kick;
     arms = ease(arms, 1.45, m.up); arms = ease(arms, -0.42, m.sit); arms = ease(arms, -0.62, m.carry); arms = ease(arms, -0.18, m.gun);
     J.arms.rotation.set(ease(arms, -0.7, e), 0, 0);
     J.root.updateMatrixWorld(true);
@@ -290,7 +295,8 @@ export function createPeople(R) {
       rel = sub(m.pos, eye);
       near++;
       const e = pose(m, dt), L = LOOK[m.side > 0.5 ? 1 : 0], hit = (m.flags & 2) !== 0;
-      const c = hit ? HIT : L.plate;
+      // Near one sees the body jerk; far away the plates flash.
+      const c = hit && m.d > 45 ? HIT : L.plate;
       put(S.torso, J.upper, c); put(S.head, J.head, c); put(S.arms, J.arms, c);
       const hands = m.pose !== POSE.giveUp && m.pose !== POSE.sit && m.pose !== POSE.gunner && m.pose !== POSE.carry;
       if (hands) put(m.launcher ? S.tube : S.rifle, m.launcher ? J.tube : J.arms, c);

@@ -201,7 +201,7 @@ function plan(c, w, h, s, kind, C, yaw) {
 /** The gunner's glass: only lines and digits, the world is seen through it. */
 function sight(c, w, h, s, kind, C, yaw) {
   const p = pen(c), T = s.turret ?? {heat: 0}, X = w / 2, Y = h / 2;
-  const tg = T.target, col = tg ? COL.red : COL.green;
+  const tg = T.target, col = tg && tg.foe !== false ? COL.red : COL.green;
   c.strokeStyle = col; c.lineWidth = 4; c.lineCap = 'butt';
   const l = (a, b, d, e) => { c.beginPath(); c.moveTo(X + a, Y + b); c.lineTo(X + d, Y + e); c.stroke(); };
   l(-120, 0, -30, 0); l(30, 0, 120, 0); l(0, 30, 0, 100); l(0, -30, 0, -56);
@@ -210,8 +210,8 @@ function sight(c, w, h, s, kind, C, yaw) {
   if (tg) {
     const q = 74; c.lineWidth = 5;
     for (const a of [-1, 1]) for (const b of [-1, 1]) { c.beginPath(); c.moveTo(X + a * q, Y + b * (q - 26)); c.lineTo(X + a * q, Y + b * q); c.lineTo(X + a * (q - 26), Y + b * q); c.stroke(); }
-    p.text(metres(tg.dist), X + 96, Y - 26, 52, COL.red, {weight: 700});
-    p.text(tg.name ?? '', X + 96, Y + 60, 42, COL.red, {max: w - X - 110});
+    p.text(metres(tg.dist), X + 96, Y - 26, 52, col, {weight: 700});
+    p.text(tg.name ?? '', X + 96, Y + 60, 42, col, {max: w - X - 110});
   }
   // The barrel's heat on the right, the course of the turret on top.
   const k = clamp(T.heat ?? 0), hc = k > 0.85 ? COL.red : k > 0.6 ? COL.amber : COL.green;
