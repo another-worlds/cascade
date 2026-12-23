@@ -94,7 +94,7 @@ export function createView(world, places, opts = {}) {
     b.origin = F.origin.slice();
     b.frame = F;
     b.cut = (P.decor ?? []).find((d) => d.kind === 'kit' && d.cut)?.cut ?? null;
-    for (const k of b.anchors.kits ?? []) k.material.envMap = scene.environment;
+    for (const k of [...b.anchors.kits ?? [], ...b.anchors.line ? [b.anchors.line] : []]) k.material.envMap = scene.environment;
     scene.add(b.group);
     built[id] = b;
   }
@@ -178,13 +178,19 @@ export function createView(world, places, opts = {}) {
       const ax = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(q).toArray();
       here = {id: 'ship', frame: {x: ax(1, 0, 0), y: ax(0, 1, 0), z: ax(0, 0, 1)}, eye: inShip.toArray(), group: ship.group, kits: [ship.cabin], jets: []};
     }
-    const room = inside ?? here?.kits.map((k) => k.air(here.eye)).find(Boolean) ?? null;
+    // A wagon of the line: a closed room that goes (tram.mjs), its axes are its own.
+    const car = !inside && here?.id === 'city' ? built.city.anchors.line?.air(here.eye) : null;
+    if (car) {
+      const F = here.frame, ax = (v) => [0, 1, 2].map((i) => F.x[i] * v[0] + F.y[i] * v[1] + F.z[i] * v[2]);
+      here = {id: 'tram', frame: {x: ax(car.x), y: ax(car.y), z: ax(car.z)}, eye: car.eye, group: null, kits: [], jets: []};
+    }
+    const room = inside ?? car?.room ?? here?.kits.map((k) => k.air(here.eye)).find(Boolean) ?? null;
     const day = atmo.skyBrightness ?? 0, up = norm(cameraWorld);
     // The day of the smog is the sun's height over the place, however high the eyes are.
     const sunUp = Math.max(0, Math.min(1, (up[0] * SUN[0] + up[1] * SUN[1] + up[2] * SUN[2] + 0.12) / 0.3));
     const want = lookOf({place: here && hereD < 60_000 || inside ? here.id : 'space', room, day: sunUp, smog: dust.k});
     const A = airUniform.value, S = want.smog;
-    A.set([up[0], up[1], up[2], S.level ? hereD < 60_000 && here.id !== 'ship' ? here.eye[1] : alt - 20 : 0, SUN[0], SUN[1], SUN[2], S.height, ...S.sky, S.density, ...S.sun, room && !room.sun ? 15 : 0, lite ? 0 : NEAR, 0, 0, 0]);
+    A.set([up[0], up[1], up[2], S.level ? hereD < 60_000 && here.id !== 'ship' && !car ? here.eye[1] : alt - 20 : 0, SUN[0], SUN[1], SUN[2], S.height, ...S.sky, S.density, ...S.sun, room && !room.sun ? 15 : 0, lite ? 0 : NEAR, 0, 0, 0]);
     sun.intensity *= 0.35 + 0.65 * sunThroughHaze();
     if (here) air.gather(here, {...want, sun: lite ? 0 : want.sun * vis}, {box: room?.box, room: room?.room, beams: here.kits.flatMap((k) => k.beams), jets: here.kits.flatMap((k) => k.jets).concat(here.jets)}, dt, t);
     if (!lite) {

@@ -16,7 +16,7 @@ const DEST_ORDER = ['station', 'city_approach', 'moon_ny', 'settlement', 'outpos
 
 export function createGame({core, places, view, devices, settings, params}) {
   let work = null;
-  const extras = {nav: null, home: null};
+  const extras = {nav: null, home: null, tram: null};
   const order = placeOrder(places);
   const frames = placeFrames(places, view.built, {planet: view.planet, moon: view.moon});
   const ship = view.ship;
@@ -140,6 +140,8 @@ export function createGame({core, places, view, devices, settings, params}) {
 
   function maybeSwitch() {
     if (g.seated || g.anim) return;
+    // Through the doors of a wagon and back (tram.mjs).
+    if (extras.tram?.cross()) return;
     if (g.frame.kind === 'place') {
       const lp = landedPlaceId();
       if (lp !== g.frame.id) return;
@@ -357,6 +359,8 @@ export function createGame({core, places, view, devices, settings, params}) {
 
     // The apartment's lift and door move (and the car carries the body).
     extras.home?.step(dt);
+    // The trains of the city go where the clock says (and carry the body).
+    extras.tram?.step(dt);
     // The body: seated, in a transition, or on its feet.
     if (g.anim) stepAnim(dt);
     else if (!g.seated) {
@@ -384,7 +388,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     if (prevEye && g.frameNo > 1) {
       const d = dist(eye, prevEye);
       const vShip = Math.max(prevSpeed, S.speed, prevQt, S.qtSpeed);
-      const bound = (BODY.vMax + vShip * 1.02) * dt + 0.06;
+      const bound = (BODY.vMax + Math.max(vShip * 1.02, g.frame.speed ?? 0)) * dt + 0.06;
       const r = d / Math.max(bound, 1e-9);
       g.checks.worstBody = Math.max(g.checks.worstBody, r);
       if (d > bound) { g.checks.world2Body++; g.checks.log.push({t: +g.t.toFixed(2), ev: 'world2-body', d, bound}); }
@@ -442,6 +446,8 @@ export function createGame({core, places, view, devices, settings, params}) {
       a = tgt.kind === 'seat' ? 'E — сесть в кресло пилота' : g.stairTarget > 0.5 ? 'E — поднять трап' : 'E — опустить трап';
     } else if (!g.seated && extras.home?.prompt()) {
       a = extras.home.prompt();
+    } else if (!g.seated && extras.tram?.prompt()) {
+      a = extras.tram.prompt();
     } else if (wp && !(g.seated && s.mode >= MODE.spool && s.mode <= MODE.travel)) {
       [a, b] = wp;
     } else if (g.seated) {
@@ -577,6 +583,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     setWork(w) { work = w; },
     setNav(n) { extras.nav = n; },
     setHome(h) { extras.home = h; },
+    setTram(t) { extras.tram = t; },
   };
   return api;
 }

@@ -15,6 +15,7 @@ import {buildMasses, buildRift} from './masses.mjs';
 import {airUniform, HAZE_GLSL} from './game/haze.mjs';
 import {buildKit} from './kit.mjs';
 import {makePeople} from './people.mjs';
+import {buildLine} from './tram.mjs';
 
 const TAU = Math.PI * 2;
 
@@ -645,7 +646,10 @@ export function buildWalk(d, group, detail, animated, anchors) {
     const at = d.at ?? [0, d.y, 0];
     const kit = buildKit(d.name, group, {at});
     anchors.kits.push(kit);
-    buildSigns(kit.signs.map((s) => ({...s, pos: [s.pos[0] + at[0], s.pos[1], s.pos[2] + at[2]]})), at[1], detail);
+    // A kit that stands in many places: what this one goes without, and its own words.
+    for (const r of kit.rooms) if (d.hide?.includes(r.name)) { r.moved = true; r.mesh.visible = false; }
+    const say = (t) => t?.replace(/\{(\w+)\}/g, (_, k) => d.words?.[k] ?? '');
+    buildSigns(kit.signs.map((s) => ({...s, text: say(s.text), sub: say(s.sub), pos: [s.pos[0] + at[0], s.pos[1], s.pos[2] + at[2]]})), at[1], detail);
   }
   if (d.kind === 'people') {
     const people = makePeople(d, group, {y: d.y, light: d.at ? anchors.kits.find((k) => d.at.every((v, i) => v === k.root.position.getComponent(i)))?.light : anchors.kits.find((k) => k.name === d.kit)?.light});
@@ -664,6 +668,7 @@ export function buildLorville(place, group, batch, detailBatch, colliders, detai
     if (d.kind === 'masses') buildMasses(d, group, {curved: true, depth: true});
     if (d.kind === 'steam') buildSteam(d.list, group);
     if (d.kind === 'metro') buildMetro(d, group, animated);
+    if (d.kind === 'line') anchors.line = buildLine(d, group, anchors.kits.filter((k) => k.name === 'stop'));
     if (d.kind === 'traffic') buildTraffic(d, group, animated);
     if (d.kind === 'billboards') buildBillboards(d.list, group);
     buildWalk(d, group, detail, animated, anchors);

@@ -14,6 +14,7 @@
 import {writeFileSync, readFileSync, existsSync} from 'node:fs';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {dirname, resolve} from 'node:path';
+import {createLine} from '../src/line.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
@@ -337,6 +338,9 @@ const MASSES = JSON.parse(readFileSync(resolve(here, '../models/masses.json'), '
 // 22.12: dense and intimate): one plan for the colliders and the model.
 const HUB = JSON.parse(readFileSync(resolve(here, '../models/hub.json'), 'utf8'));
 const HOME = JSON.parse(readFileSync(resolve(here, '../models/home.json'), 'utf8'));
+// The line round the port and its stops (showcase stage 10): the way is kept clear, the stops are boxes with rooms.
+const {comment: _, ...LINE} = JSON.parse(readFileSync(resolve(here, '../models/line.json'), 'utf8'));
+const STOP = JSON.parse(readFileSync(resolve(here, '../models/stop.json'), 'utf8'));
 const DOCK = JSON.parse(readFileSync(resolve(here, '../models/dock.json'), 'utf8'));
 /** Two people who talk, turned to each other: [x, z] twice, their poses and figures. */
 const pair = (a, b, pa, pb, fa, fb) => { const y = Math.atan2(a[0] - b[0], a[1] - b[1]); return [[...a, y, pa, fa], [...b, y + Math.PI, pb, fb]]; };
@@ -415,6 +419,15 @@ function buildCity(rng) {
   const T = TOWER7;
   // The rooms of the walk, in the place's metres: open boxes in the tower and in the strelka's body.
   const hub = HUB.rooms.map((r) => ({...r, min: [r.box[0], Y + r.box[1], r.box[2]], max: [r.box[3], Y + r.box[4], r.box[5]]}));
+  // The stops of the line: the same box at each, its middle at the stop's point, its edge beside the car.
+  const lineWay = createLine(LINE), lineTrack = Array.from({length: Math.floor(lineWay.length / 10)}, (_, i) => lineWay.pose(i * 10).p);
+  const stops = lineWay.stops.map((q) => {
+    const p = lineWay.pose(q.s).p, at = [r2(p[0]), r2(p[1]), r2(p[2] - STOP.edge)];
+    const put6 = ([x0, y0, z0, x1, y1, z1]) => ({min: [x0 + at[0], y0 + at[1], z0 + at[2]], max: [x1 + at[0], y1 + at[1], z1 + at[2]]});
+    return {id: q.id, name: q.name, exit: q.exit, side: q.side, at, box: put6, rooms: STOP.rooms.map((r) => ({...r, ...put6(r.box)})), inside: q.id === 'home'};
+  });
+  // The stop at the port stands in the strelka's side: its rooms are cut out of the rock with the walk's.
+  hub.push(...stops.filter((q) => q.inside).flatMap((q) => q.rooms.map((r) => ({...r, id: `stop_${q.id}_${r.id}`}))));
   const up = ([x0, y0, z0, x1, y1, z1]) => ({min: [x0, FY + y0, z0], max: [x1, FY + y1, z1]});
   const flat = HOME.rooms.map((r) => ({...r, ...up(r.box)}));
   for (const r of flat) if (!r.door && r.dress !== false) P.room(`city_${r.id}`, r.kind, r.min, r.max, r.name ? {name: r.name} : {});
@@ -456,6 +469,22 @@ function buildCity(rng) {
   };
   // The strelka's body: filled boxes with the rooms cut out of them.
   for (const [x0, y0, z0, x1, y1, z1] of HUB.blocks) for (const b of carveBlock({min: [x0, Y + y0, z0], max: [x1, Y + y1, z1]}, hub)) P.solid('mass', b.min, b.max, {hidden: true});
+  const before = P.solids.length;
+  for (const q of stops) {
+    const open = q.rooms, id = `city_stop_${q.id}`;
+    for (const b of [...STOP.blocks, ...(q.inside ? [] : [STOP.body])].map(q.box)) for (const c of carveBlock(b, open.concat(q.inside ? hub : []))) P.solid('mass', c.min, c.max, {hidden: true});
+    if (!q.inside) for (const r of open) if (!r.door) P.room(`${id}_${r.id}`, r.kind, r.min, r.max, {name: `${r.name} · ${q.name}`});
+    P.floor(`${id}_floor`, q.at[0] - 24, q.at[2], q.at[0] + 17, q.at[2] + 7.2, q.at[1]);
+    // The glass before the cars, with a gap at each door (the doors: src/tram.mjs), and the wall over them.
+    const cuts = [-17.6, ...STOP.doors.flatMap((x) => [x - STOP.door_w / 2, x + STOP.door_w / 2]), 17.6];
+    for (let i = 0; i < cuts.length; i += 2) { const b = q.box([cuts[i], 0, -0.06, cuts[i + 1], STOP.door_h, 0.02]); P.solid('glass', b.min, b.max, {id: `${id}_glass_${i / 2}`, hidden: true}); }
+    { const b = q.box([-17.6, STOP.door_h, -0.06, 17.6, 5.5, 0.02]); P.solid('glass', b.min, b.max, {hidden: true}); }
+    for (const t of [...STOP.things, ...STOP.lookout]) { const b = q.box(t.box); P.solid('thing', b.min, b.max, {hidden: true}); }
+    // Where nothing is behind the stop its way out is a shut door.
+    if (!q.inside) { const b = q.box([11.4, 0, 6.42, 15.2, 3.4, 6.6]); P.solid('mass', b.min, b.max, {hidden: true}); }
+  }
+  // The stops hang on the line, level with the cars: the ground's curve is not theirs.
+  const level = new Set(P.solids.slice(before));
   // What stands in the rooms and on the berth's deck.
   for (const t of [...HUB.things, ...HUB.berth_things]) box6('thing', t.box);
   P.solid('glass', [HUB.sight.window[0], Y, -21.6], [HUB.sight.window[3], Y + 5, -21.2], {id: 'city_engine_window', hidden: true});
@@ -594,7 +623,7 @@ function buildCity(rng) {
       P.solid('mass', [Math.min(...q.map((v) => v[0])), y + y0, Math.min(...q.map((v) => v[1]))], [Math.max(...q.map((v) => v[0])), y + y1, Math.max(...q.map((v) => v[1]))], {hidden: true});
     }
   };
-  for (const [k, s, sc] of [[0, 1700, 1], [1, 1900, 1.1], [2, 1450, 1.35], [0, 4300, 1.3], [1, 4600, 1.2], [2, 4200, 1.6]]) {
+  for (const [k, s, sc] of [[0, 1735, 1], [1, 1900, 1.1], [2, 1450, 1.35], [0, 4300, 1.3], [1, 4600, 1.2], [2, 4200, 1.6]]) {
     const w = RIFTS[k].width / 2 + BANK, a = across(RIFTS[k], s), z = Math.max(1, (w + 16) / 130) * sc;
     for (const b of MASSES.span) turned([b[0] * sc, b[1], b[2] * z, b[3] * sc, b[4] * sc, b[5] * z], a[0], Y, a[1], a[2]);
     put('span', a[0], Y - drop(a[0], a[1]), a[1], a[2], [sc, sc, z]);
@@ -610,6 +639,8 @@ function buildCity(rng) {
   // Landing platforms out of the rift's walls, at different depths: the way down has somewhere to land.
   pads.forEach(([x, z, nx, nz, yaw], i) => {
     if (i % 3 !== 1 || Math.hypot(x, z) > 2600) return;
+    // Not in the way of the line.
+    if (lineTrack.some((p) => { const a = (p[0] - x) * nx + (p[2] - z) * nz, c = Math.abs((p[0] - x) * nz - (p[2] - z) * nx); return a > -10 && a < 100 && c < 56; })) return;
     const y = [-64, -118, -36, -170][i % 4];
     put('rift_pad', x, Y + y, z, yaw, [1, 1, 1]);
     turned([-40, -9, -4, 40, 0, 88], x, Y + y, z, yaw);
@@ -635,6 +666,7 @@ function buildCity(rng) {
   // the centre to the ground under it (the apartment's tower is near the
   // centre: less than 0.01 m).
   for (const so of P.solids) {
+    if (level.has(so)) continue;
     const cx = (so.min[0] + so.max[0]) / 2, cz = (so.min[2] + so.max[2]) / 2;
     const d = drop(cx, cz);
     if (d < 0.05) continue;
@@ -674,6 +706,8 @@ function buildCity(rng) {
       // the passage, the shaft
       [31.1, -43.2, 0, 'work', 'woman'], [27.1, -38.86, 0, 'sit', 'mechanic'],
       [4.36, -35.3, -1.57, 'lean', 'docker'], [4.38, -34.2, -1.45, 'lean', 'coat'], [12.66, -31, 1.57, 'lean', 'stoker'], [13.3, -23.7, -1.57, 'work', 'mechanic'], ...pair([2.2, -23.4], [3.1, -23.9], 'talk', 'tablet', 'docker', 'clerk'),
+      // on the way to the trains
+      [58.3, -88.4, -1.57, 'folded', 'woman'], [60.3, -77.4, 1.5, 'lean', 'stoker'],
       // the shop, the crossing
       [-9.6, -22.55, 3.1, 'work', 'coat'], [-6.6, -20.6, 0, 'folded', 'woman'], [-18.6, -27.68, 3.14, 'sit', 'stoker'], [-22.9, -23.45, 3.14, 'work', 'traveller'],
       ...pair([-27.2, -13], [-28.1, -12.2], 'folded', 'talk', 'docker', 'mechanic'),
@@ -685,9 +719,17 @@ function buildCity(rng) {
       [-31.9, 20.5, 1.57, 'work', 'mechanic'],
       [-109.6, -1.4, -1.5, 'tablet', 'docker'], [-105.6, 6.4, 1.6, 'work', 'stoker'], ...pair([-112.6, 16.4], [-111.6, 17.1], 'talk', 'folded', 'docker', 'mechanic'), [-141, 22.6, 3.1, 'work', 'mechanic'],
     ], walk: [
-      {a: [36, -40.4], b: [17, -40.4], n: 2, v: 1.25}, {a: [1.3, -41], b: [1.3, -29], n: 1, v: 1.2}, {a: [-2, -26.5], b: [-25, -26.5], n: 2, v: 1.3},
+      {a: [59.6, -94], b: [59.6, -72.4], n: 1, v: 1.3}, {a: [36, -40.4], b: [17, -40.4], n: 2, v: 1.25}, {a: [1.3, -41], b: [1.3, -29], n: 1, v: 1.2}, {a: [-2, -26.5], b: [-25, -26.5], n: 2, v: 1.3},
       {a: [-37, -18], b: [-79, -18], n: 3, v: 1.3}, {a: [-79, -14.7], b: [-37, -14.7], n: 2, v: 1.35}, {a: [-31.6, -8], b: [-31.6, 10], n: 1, v: 1.3},
     ]},
+    // The line: its stops first (their people take the stop's light), then the way and the cars.
+    ...stops.map((q) => ({kind: 'kit', name: 'stop', at: q.at, hide: q.inside ? ['body', 'shut'] : [], words: {stop: q.name, exit: q.exit}})),
+    ...stops.map((q, i) => ({kind: 'people', y: q.at[1], at: q.at, stand: (i ? [
+      [-20.6, .62, 0, 'lean', 'traveller'], [-2.4, 5.98, 0, 'sit', 'stoker'], [2.9, 5.98, 0, 'sit', 'woman'], [-9.2, 4.9, 3.1, 'work', 'docker'], [9.6, 3.0, 0.4, 'tablet', 'clerk'],
+    ] : [
+      [-21.2, .62, 0, 'lean', 'coat'], [-19.9, .62, .15, 'lean', 'woman'], [-1.0, 5.98, 0, 'sit', 'traveller'], [1.6, 5.98, 0, 'sit', 'docker'], [-13.6, 6.0, 0, 'sit', 'clerk'], [-6.6, 2.2, .3, 'folded', 'mechanic'], [6.4, 2.4, -.2, 'tablet', 'coat'],
+    ]).map(([x, z, ...r]) => [r2(x + q.at[0]), r2(z + q.at[2]), ...r]), walk: []})),
+    {kind: 'line', ...LINE, stops: LINE.stops.map((s, i) => ({...s, origin: stops[i].at})), stop: {doors: STOP.doors, w: STOP.door_w, h: STOP.door_h, edge: STOP.edge, boards: STOP.boards, map: STOP.map}},
     {kind: 'billboards', list: [
       {id: 'rings', pos: [30, Y + 40, 5.6], facing: [0, 0, -1], w: 24, h: 6},
       {id: 'water', pos: [-2, Y + 52, 5.6], facing: [0, 0, -1], w: 16, h: 8},

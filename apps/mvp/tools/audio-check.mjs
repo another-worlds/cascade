@@ -56,6 +56,9 @@ const MOMENTS = [
     setup: () => { __mvp.input({KeyW: true}); },
     voices: ['city'], events: ['step'], surface: 'grate', any: ['vent']},
   {id: 'hall', jump: 'city-hall', seconds: 5, voices: ['hall', 'city'], events: ['pa']},
+  // The train: in the car at full speed, and on the platform while one comes and opens its doors.
+  {id: 'train', jump: 'city-tram', seconds: 5, pre: 40, voices: ['tram']},
+  {id: 'platform', jump: 'city-stop', seconds: 14, pre: 26, voices: ['tramPass'], events: ['door']},
   {id: 'seat-powerup', jump: 'city-pad-1', seconds: 5,
     setup: () => { __mvp.sit(); },
     voices: ['cabin', 'engine'], events: ['seat', 'powerUp']},
