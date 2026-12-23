@@ -8,29 +8,38 @@ const CELL = [64, 84], COLS = 16, BASE = 56;
 const CHARS = ' 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя.,:;%/+-−±×°·→←↑↓▲▼◀▶—–()«»!?…№<>=|xyzkmhsg²\u2009';
 
 let sheet = null;
-/** The letters once for every display: red — the stroke, green — its dark edge. */
+/**
+ * The letters once for every display: red — the stroke, green — its dark edge.
+ * The edge is blurred for the whole sheet at once: a blur per letter is a blur
+ * of the whole canvas each time, and 340 of them on the processor held the
+ * start for 6 s, in silence, at the end of the task (measured 23.12).
+ */
 function letters() {
   if (sheet) return sheet;
-  const list = [...new Set(CHARS)], rows = Math.ceil(list.length / COLS);
-  const cv = document.createElement('canvas');
-  cv.width = COLS * CELL[0]; cv.height = rows * CELL[1];
-  const c = cv.getContext('2d', {willReadFrequently: true});
-  c.fillStyle = '#000'; c.fillRect(0, 0, cv.width, cv.height);
-  c.font = `700 ${BASE}px Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif`;
-  c.textBaseline = 'alphabetic';
-  c.globalCompositeOperation = 'lighter';
-  const map = new Map();
-  list.forEach((ch, i) => {
+  const list = [...new Set(CHARS)], rows = Math.ceil(list.length / COLS), map = new Map();
+  const canvas = () => {
+    const cv = document.createElement('canvas');
+    cv.width = COLS * CELL[0]; cv.height = rows * CELL[1];
+    const c = cv.getContext('2d', {willReadFrequently: true});
+    c.font = `700 ${BASE}px Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif`;
+    c.textBaseline = 'alphabetic';
+    return [cv, c];
+  };
+  const write = (c, cv) => list.forEach((ch, i) => {
     const x = (i % COLS) * CELL[0], y = Math.floor(i / COLS) * CELL[1], w = c.measureText(ch).width;
     // Wide letters are squeezed into the cell.
     const k = Math.min(1, (CELL[0] - 10) / Math.max(1, w));
     c.save();
-    c.translate(x + 5, y + 61); c.scale(k, 1);
-    c.filter = 'blur(4px)'; c.fillStyle = '#00ff00'; c.fillText(ch, 0, 0); c.fillText(ch, 0, 0);
-    c.filter = 'none'; c.fillStyle = '#ff0000'; c.fillText(ch, 0, 0);
+    c.translate(x + 5, y + 61); c.scale(k, 1); c.fillText(ch, 0, 0);
     c.restore();
     map.set(ch, {u: x / cv.width, v: y / cv.height, adv: w, k});
   });
+  const [edge, e] = canvas(), [cv, c] = canvas();
+  e.fillStyle = '#00ff00'; write(e, edge);
+  c.fillStyle = '#000'; c.fillRect(0, 0, cv.width, cv.height);
+  c.globalCompositeOperation = 'lighter';
+  c.filter = 'blur(4px)'; c.drawImage(edge, 0, 0); c.drawImage(edge, 0, 0);
+  c.filter = 'none'; c.fillStyle = '#ff0000'; write(c, cv);
   const t = new THREE.CanvasTexture(cv);
   t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
   sheet = {t, map, du: CELL[0] / cv.width, dv: CELL[1] / cv.height};

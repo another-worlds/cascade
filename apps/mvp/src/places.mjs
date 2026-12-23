@@ -169,7 +169,7 @@ float facWin = 0.0; float facLit = 0.0;`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   totalEmissiveRadiance += uLitColor * facLit * uLitInt * max(uLitMin, 0.04 + 0.96 * uDusk * uDusk);`);
     };
-    m.customProgramCacheKey = () => 'facade:' + key;
+    m.customProgramCacheKey = () => 'facade'; // one code for all of them, only the numbers differ
     return m;
   });
 }

@@ -139,7 +139,7 @@ export function solidMaterial({map = theAtlas(), extra = null, key = ''} = {}) {
     withDark(sh);
     extra?.(sh, m);
   };
-  m.customProgramCacheKey = () => 'thing-solid' + key;
+  m.customProgramCacheKey = () => (extra ? 'thing-solid' + key : 'thing-solid'); // the same code, the same program
   return m;
 }
 let MAT = null;

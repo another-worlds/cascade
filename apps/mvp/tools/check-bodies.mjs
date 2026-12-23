@@ -150,8 +150,9 @@ for (const place of only) {
     if (!all.some((c) => comes(c.i * C, c.j * C, c.b))) continue;
     out.push({at: [(x0 + x1) / 2, c0.b, (z0 + z1) / 2].map((u) => +u.toFixed(2)), size: size.map((s) => +s.toFixed(2)), over: +y0.toFixed(2), names: [...new Set(all.flatMap((c) => [...c.names]))].slice(0, 5), n: all.length, all});
   }
-  // People that stand there are bodies too.
-  const folk = (P?.spots ?? []).filter((s) => (s.kind === 'npc' || s.kind === 'guard') && !s.unseen && s.pose !== 'sit' && s.pose !== 'walk' && !(f.colliders(s.pos[0] - 0.1, s.pos[2] - 0.1, s.pos[0] + 0.1, s.pos[2] + 0.1) ?? []).some((c) => c.type !== 'floor' && inside(c, s.pos[0], s.pos[2], 0.05) && top(c) > s.pos[1] + 0.5 && foot(c) < s.pos[1] + 1.2));
+  // People that stand there are bodies too. The guards of the prison bring
+  // their own boxes, but only on the floor where the player is.
+  const folk = (P?.spots ?? []).filter((s) => (s.kind === 'npc' || (s.kind === 'guard' && place !== 'prison')) && !s.unseen && s.pose !== 'sit' && s.pose !== 'walk' && !(f.colliders(s.pos[0] - 0.1, s.pos[2] - 0.1, s.pos[0] + 0.1, s.pos[2] + 0.1) ?? []).some((c) => c.type !== 'floor' && inside(c, s.pos[0], s.pos[2], 0.05) && top(c) > s.pos[1] + 0.5 && foot(c) < s.pos[1] + 1.2));
   out.sort((a, b) => b.n - a.n);
   bad += out.length + folk.length;
   console.log(`${place}: ${out.length ? `${out.length} bodies without a collider` : 'ok'}${folk.length ? `, ${folk.length} people one walks through: ${folk.map((s) => s.id).slice(0, 12).join(', ')}` : ''} (${((performance.now() - t0) / 1000).toFixed(1)} s)`);

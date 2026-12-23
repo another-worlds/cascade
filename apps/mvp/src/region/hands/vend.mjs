@@ -62,8 +62,8 @@ function signTex(text) {
 export function createVend(ctx) {
   const {R, store, g} = ctx, defs = R.data?.things ?? {};
   const shots = createShots(R.view.renderer);
-  for (const [kind, d] of Object.entries(defs)) if (d.price > 0) shots.take(kind, {ml: d.ml, name: d.name, charge: d.class === 'ammo' ? 100 : undefined});
-  shots.done();
+  const sold = Object.entries(defs).filter(([, d]) => d.price > 0).map(([kind, d]) => [kind, {ml: d.ml, name: d.name, charge: d.class === 'ammo' ? 100 : undefined}]);
+  R.view.prepare.later(() => shots.order(sold), () => { for (const [kind, d] of sold) shots.take(kind, d); shots.done(); });
 
   // ---- the trays
   const mat = solidMaterial({key: 'vend'}), sign = new THREE.MeshStandardMaterial({map: signTex('ВЫДАЧА'), roughness: 0.6});

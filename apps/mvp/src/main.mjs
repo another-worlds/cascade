@@ -10,6 +10,7 @@
 // ?seed=N, ?lite=1, ?fov=N.
 import * as THREE from 'three';
 import {createView} from './game/view.mjs';
+import {breathe} from './game/prepare.mjs';
 import {createGame} from './game/play.mjs';
 import {createAutopilot} from './game/autopilot.mjs';
 import {createVisor, createWristband, createMenu} from './devices.mjs';
@@ -34,14 +35,18 @@ const FIXED = params.get('fixed') === '1';
 const DEBUG = params.has('debug');
 
 const status = document.createElement('div');
-Object.assign(status.style, {position: 'fixed', zIndex: 21, textAlign: 'center', whiteSpace: 'pre-line', pointerEvents: 'none', color: '#c7d3d8', font: '600 24px/36px Inter, "Segoe UI", "DejaVu Sans", sans-serif'});
-/** What the page says while it is not ready: in the middle, or in the free corner of the start screen, where a card can be picked already. */
-function tellWait(cards) {
-  status.textContent = cards ? 'Мир ещё просыпается, выбирать уже можно' : 'Мир просыпается…\nЭто занимает около полуминуты';
-  Object.assign(status.style, cards ? {left: 'auto', right: '5.2vw', top: '8.4vh'} : {left: '0', right: '0', top: '38vh'});
-}
-tellWait(false);
+Object.assign(status.style, {position: 'fixed', zIndex: 21, left: '0', right: '0', top: '38vh', textAlign: 'center', whiteSpace: 'pre-line', pointerEvents: 'none', color: '#c7d3d8', font: '600 24px/36px Inter, "Segoe UI", "DejaVu Sans", sans-serif'});
+status.textContent = 'Мир просыпается…';
 document.body.appendChild(status);
+// The picture's canvas is there from the first moment: a card picked early takes the pointer at once, while the click still counts.
+const canvas = document.createElement('canvas');
+document.body.prepend(canvas);
+let locked = false, started = false, ready = false, picked = null, start = null, region = null, sound = null;
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === canvas;
+  if (!ready && !locked && picked) { picked = null; start.wait(null); } // Esc: another card, please
+});
+addEventListener('keydown', (e) => { if (!ready && start?.open && !e.repeat && start.key(e.code)) e.preventDefault(); });
 
 // ---- the core
 const pkg = new URL('./pkg/', location.href).href;
@@ -49,7 +54,36 @@ const coreMod = await import(/* @vite-ignore */ pkg + 'cascade_web.js');
 await coreMod.default({module_or_path: pkg + 'cascade_web_bg.wasm'});
 const core = new coreMod.MvpWorld(Number(params.get('seed') ?? 205));
 const places = JSON.parse(core.places());
+
+// ---- the start screen: the free day and the stories (start.mjs). It is there
+// before the world, which is made behind it part by part.
+const startAt = params.get('jump') ?? params.get('start'), story = params.get('story');
+const firstList = JSON.parse(core.region_state())?.story?.list ?? [];
+start = createStart({stories: () => region?.st.story?.list ?? firstList, onPick: pick, onClose: () => openStart(false, false), onBack: () => { picked = null; document.exitPointerLock?.(); }});
+if (!FIXED && !(DEBUG && startAt)) {
+  if (!story) start.show(true, true);
+  else start.wait(story, false);
+  if (start.open) status.style.display = 'none';
+}
+/** A card: at once when the world is there, else as soon as it is. */
+function pick(id) {
+  if (ready) { play(id); return; }
+  picked = id;
+  start.wait(id);
+  take();
+}
+/** The pointer goes to the game (after a click or a key; otherwise the browser says no, and the visor asks for a click). */
+function take() { if (!FIXED && !locked) canvas.requestPointerLock?.()?.catch?.(() => {}); }
+
+// How far the world is: every part that is made moves the bar (their number is known beforehand).
+const PARTS = Object.values(places).filter((P) => P?.frame).length + 9;
+let made = 0;
+const far = (k, words) => { if (start.open) start.progress(k, words); else status.textContent = `Мир просыпается\n${words}`; };
+/** Between two parts of the world the page answers and paints. Without words: inside a part. */
+const pause = FIXED ? null : async (words) => { if (words) { made++; performance.mark(`start:part ${words}`); far(0.04 + 0.7 * made / PARTS, `Мир просыпается: ${words}`); } await breathe(); };
+far(0.01, 'Мир просыпается: модели');
 await Promise.all([loadModels(), loadKits(), loadPeople(), loadVehicles(), loadLooks()]);
+performance.mark('start:models');
 
 // ---- settings (kept between visits)
 let saved = {};
@@ -59,7 +93,8 @@ if (params.get('lite') === '1') settings.lite = true;
 if (params.get('fov')) settings.fov = Number(params.get('fov'));
 
 // ---- view and devices
-const view = createView(core, places, {fov: settings.fov, lite: settings.lite, preserve: FIXED});
+const view = await createView(core, places, {fov: settings.fov, lite: settings.lite, preserve: FIXED, canvas, pause});
+performance.mark('start:places');
 const visor = createVisor();
 const wrist = createWristband();
 view.scene.add(wrist.group);
@@ -70,9 +105,10 @@ const autopilot = createAutopilot(game);
 const work = createWork({core, game, view, devices});
 game.setWork(work);
 // The moon's district: trade, roads, vehicles, things in hand, law, stories (GAMEPLAY.md).
-const region = createRegion({core, game, view, devices, work, places});
+region = await createRegion({core, game, view, devices, work, places, pause});
 game.setRegion(region);
 work.W.region = region;
+performance.mark('start:region');
 // The cockpit: instruments, controls, the dispatcher, the ship's answers (cockpit/*).
 const cockpit = createCockpit({core, game, view, devices, work, settings});
 g.awaitClick = !FIXED;
@@ -89,7 +125,7 @@ const home = createHome({game, view, places, work});
 game.setHome(home);
 // Sound for the whole route and the work (showcase stage 4, sound.mjs,
 // audio/*): WebAudio only, started by the first click.
-const sound = createSound(settings, {game, work, view, home, hints, devices, places});
+sound = createSound(settings, {game, work, view, home, hints, devices, places});
 
 const menu = createMenu(settings, (key) => {
   if (key === 'hints-reset') { hints.reset(); return; }
@@ -115,12 +151,9 @@ if (debug) {
   debug.onPick = (id) => {
     debugStart(id);
     showMenu(false);
-    if (!FIXED) canvas.requestPointerLock?.();
+    take();
   };
 }
-const startAt = params.get('jump') ?? params.get('start');
-// ---- the start screen: the free day and the stories (start.mjs)
-const start = createStart({stories: () => region.st.story?.list ?? [], onPick: play, onClose: () => openStart(false, false)});
 function openStart(asNew, v = true) {
   if (v) showMenu(false);
   start.show(v, asNew);
@@ -140,15 +173,13 @@ function play(id) {
   }
   if (id !== 'day') jumps.jump(`story-${id}`);
   start.show(false);
-  tellWait(false);
   g.startOpen = false; g.menuOpen = false;
-  if (!FIXED) { view.renderer.domElement.requestPointerLock?.(); sound.start(); }
+  if (!FIXED) { take(); sound.start(); }
 }
-const story = params.get('story');
 if (DEBUG && startAt) debugStart(startAt);
 else if (story && story !== 'day' && jumps.jump(`story-${story}`)) { /* the story's first step */ } else {
   home?.startDay();
-  if (!FIXED && !story) openStart(true);
+  if (start.open && !story) { g.startOpen = true; g.menuOpen = true; }
 }
 
 function debugStart(name) {
@@ -157,20 +188,19 @@ function debugStart(name) {
 }
 
 // ---- input
-const canvas = view.renderer.domElement;
-let locked = false;
-let started = false;
-canvas.addEventListener('click', () => { if (!locked) canvas.requestPointerLock?.(); if (!FIXED) sound.start(); });
+canvas.addEventListener('click', () => { if (!ready) return; take(); if (!FIXED) sound.start(); });
 document.addEventListener('pointerlockchange', () => {
-  locked = document.pointerLockElement === canvas;
-  if (locked) { started = true; g.awaitClick = false; g.hintUntil = g.t + 25; }
+  if (!ready) return; // the listener at the top of the page has it until then
+  if (locked) taken();
   showMenu(!locked && started);
   if (!locked) g.keys.clear();
 });
-addEventListener('mousemove', (e) => { if (locked) game.look(e.movementX, e.movementY); });
-addEventListener('wheel', (e) => { if (locked) wheel(Math.sign(e.deltaY)); }, {passive: true});
+/** The pointer is the game's: the play is on. */
+function taken() { started = true; g.awaitClick = false; g.hintUntil = g.t + 25; }
+addEventListener('mousemove', (e) => { if (locked && ready) game.look(e.movementX, e.movementY); });
+addEventListener('wheel', (e) => { if (locked && ready) wheel(Math.sign(e.deltaY)); }, {passive: true});
 addEventListener('mousedown', (e) => {
-  if (!locked || e.button > 2) return;
+  if (!locked || !ready || e.button > 2) return;
   const code = `Mouse${e.button}`;
   if (!g.keys.has(code)) { g.keys.add(code); onPress(code); }
 });
@@ -184,6 +214,7 @@ function wheel(d) {
   if (!work.wheel(d) && !cockpit.wheel(d)) game.cycle(d);
 }
 addEventListener('keydown', (e) => {
+  if (!ready) return;
   if (!locked) {
     if (start.open ? start.key(e.code) : debug?.ui.open && debug.ui.key(e.code)) e.preventDefault();
     return;
@@ -264,10 +295,17 @@ function draw(dt, budget = 0) {
 }
 
 // Every shader, texture and mesh of the world goes to the card now, before the first frame.
-tellWait(start.open);
 { const cam = game.camera(); view.place(cam.eye, cam.q, game.ship, g.t); }
-await view.warm();
+performance.mark('start:warm');
+await pause?.('последние штрихи');
+await view.warm(pause && (async (k) => { far(0.74 + 0.26 * k, 'Мир просыпается: последние штрихи'); await breathe(); }));
+performance.mark('start:ready');
+ready = true;
+start.progress(1);
 status.remove();
+if (picked) play(picked);
+else if (story && !FIXED && start.open) { start.show(false); g.startOpen = false; g.menuOpen = false; }
+if (locked) taken();
 
 let last = performance.now();
 const faults = new Map(); // message → how often; one broken part never stops the picture

@@ -339,7 +339,7 @@ await runBot('route-touch', async ({opt, log, check, shot, ev}) => {
       const mine = B.held().id, u = G.frameUp(g.frame);
       // A little over the bottle: the hand throws a little up, the moon pulls weakly.
       const e = H.store.get(id), eye = G.eyeWorld(), d = Math.hypot(...e.sys.map((v, i) => v - eye[i])); B.look(e.sys.map((v, i) => v + u[i] * (0.09 - 0.18 * d + 0.13)));
-      M.input({KeyX: true}); B.until(() => !B.held(), 3, 'it leaves the hand'); M.input({KeyX: false});
+      M.input({KeyX: true}); B.wait(1.1); M.input({KeyX: false}); B.until(() => !B.held(), 2, 'it leaves the hand');
       let fly = 0, shown = 0; for (let t = 0; t < 4; t += 0.05) { B.wait(0.05); const q = H.store.get(id); if (q?.fly) fly++; if (q?.fly && q.fly.t > 0) shown++; }
       const now = R.st.person.world.find((t) => t.id === id), l = f.toLocal(now.pos), r = R.st.person.world.find((t) => t.id === mine);
       return {id, was: was.map((v) => +v.toFixed(2)), now: l.map((v) => +v.toFixed(2)), tip: now.tip, fly, shown, ration: r && f.toLocal(r.pos).map((v) => +v.toFixed(2)), drawn: +Math.hypot(...H.store.get(id).sys.map((v, i) => v - now.pos[i])).toFixed(3)};
@@ -349,7 +349,7 @@ await runBot('route-touch', async ({opt, log, check, shot, ev}) => {
       const B = __bot, {R, g} = B, f = g.frames.hub, at = () => f.toLocal(R.st.person.world.find((t) => t.id === id).pos), a = at();
       let s = null; for (let i = 0; i < 24 && !s; i++) { const p = [a[0] + Math.sin(i / 24 * 6.2832) * 1.4, a[1], a[2] + Math.cos(i / 24 * 6.2832) * 1.4]; if ([1, 0.75, 0.5, 0.25, -0.2].every((k) => B.free(f, [a[0] + (p[0] - a[0]) * k, a[1], a[2] + (p[2] - a[2]) * k]))) s = p; }
       if (!s) return {a, none: true};
-      B.stand('hub', s, [a[0] + (a[0] - s[0]) * 2, a[1] + 1.2, a[2] + (a[2] - s[2]) * 2]); B.M.input({KeyW: true}); B.wait(0.8); B.M.input({KeyW: false}); B.wait(1.5);
+      B.stand('hub', s, [a[0] + (a[0] - s[0]) * 2, a[1] + 1.2, a[2] + (a[2] - s[2]) * 2]); B.M.input({KeyW: true}); B.wait(1.3); B.M.input({KeyW: false}); B.wait(1.5);
       const b = at(); return {a, b, d: +Math.hypot(b[0] - a[0], b[2] - a[2]).toFixed(2)};
     }, {id: thrown.id});
     check('a foot that walks into it kicks it away', kick.d > 0.25, kick);
@@ -361,7 +361,8 @@ await runBot('route-touch', async ({opt, log, check, shot, ev}) => {
       B.key('Mouse0'); B.wait(3); const after = t().find((x) => x.id === it.id); if (W.tool === 'carbine') B.key('Digit2');
       return {it, after, feet: s.feet};
     });
-    check('a shot throws a bottle and lets its water out', shot.after && shot.it.ml > 0 && shot.after.ml === 0 && Math.hypot(shot.after.l[0] - shot.it.l[0], shot.after.l[2] - shot.it.l[2]) > 0.3, shot);
+    // It stands on a shelf with a wall behind: it hits that and stays there on its side.
+    check('a shot knocks a bottle over and lets its water out', shot.after && shot.it.ml > 0 && shot.after.ml === 0 && shot.after.tip === true && Math.hypot(shot.after.l[0] - shot.it.l[0], shot.after.l[2] - shot.it.l[2]) > 0.08, shot);
   }
 
   for (const kind of ['seat', 'bed']) if (part(kind + 's')) {
