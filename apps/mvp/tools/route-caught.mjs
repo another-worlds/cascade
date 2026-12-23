@@ -28,8 +28,8 @@ runBot('route-caught', async (bot) => {
   await ev(installPrison, '__jail');
   const jump = (id) => ev((x) => { const B = window.__jail, r = B.M.debug.jump(x); B.go(0.6); B.R.refresh(); B.g.toast = null; return {ok: r?.ok ?? true, left: B.S().left_s, ...B.told()}; }, id);
   /** A hand on the shoulder is waited for: who, where, what was taken. */
-  const caught = (max = 60) => ev((s) => { const B = window.__jail, t = B.until(() => B.S().phase === 'escort', s, 'a hand on the shoulder'); B.go(0.3); return {t, left: B.S().left_s, card: B.S().card, by: B.S().guide, screws: B.S().screws.length, open: B.S().grate.open, lever: B.S().lever.open, section: B.S().section, ...B.told()}; }, max);
-  const guide = (n, x) => check(`${n}: the next step is to go back after the guard, the mark walks with him`, x.step === 'choice' && x.to === 'guide' && /^Вернуться/.test(x.text ?? '') && x.far != null && x.far < 40 && /камеру/.test(x.visor?.[0] ?? '') && /Вернуться/.test(x.task ?? ''), x);
+  const caught = (max = 60) => ev((s) => { const B = window.__jail, t = B.until(() => B.S().phase === 'escort', s, 'a hand on the shoulder'); B.go(0.3); return {t, left: B.S().left_s, card: B.S().card, by: B.S().guide, screws: B.S().screws.length, open: B.S().grate.open, lever: B.S().lever.open, section: B.S().section, prompt: B.R.prompt?.() ?? null, ...B.told()}; }, max);
+  const guide = (n, x) => check(`${n}: the next step is to go back after the guard, the mark walks with him`, x.step === 'choice' && x.to === 'guide' && /^Вернуться/.test(x.text ?? '') && x.far != null && x.far < 40 && /камеру/.test(x.prompt?.[0] ?? '') && /Вернуться/.test(x.task ?? ''), x);
   const shut = (n, x) => check(`${n}: the grate stands again with four screws, the card is gone`, x.screws === 4 && !x.open && !x.card, x);
   /** After the guard to the cell, then to the point the mark names, as far as the hand can reach it. */
   const home = async (n, rooms = ['corridor', 'cell']) => {

@@ -164,6 +164,36 @@ fn a_capture_shuts_the_way_and_the_story_goes_back() {
 }
 
 #[test]
+fn the_debuggers_start_after_a_capture_is_the_same_as_a_capture() {
+    let card = |w: &World| {
+        let list = w.region.person.things.iter();
+        list.filter(|t| t.kind == "keycard")
+            .map(|t| t.loc.clone())
+            .collect::<Vec<_>>()
+    };
+    let home = card(&start("office", [26.0, -3.4, 3.4]));
+    assert_eq!(home.len(), 1);
+    let mut w = start("caught", [-33.4, -8.0, -43.0]);
+    let s = &w.region.prison;
+    assert_eq!(
+        (s.phase, s.tries, s.screws.len(), s.grate_open, s.lock_open),
+        (Phase::Held, 1, 4, false, true)
+    );
+    let (id, text, to) = step(&w);
+    assert_eq!(
+        (id.as_str(), &to["spot"]),
+        ("choice", &json!("prison_grate"))
+    );
+    assert!(text.contains("4 винта"), "{text}");
+    assert_eq!(card(&w), home, "the card lies on its desk");
+    // The next start stands as if nothing had been.
+    let r = w.act(&json!({"kind": "debug_setup", "scenario": "story_prison", "stage": "office"}));
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(w.region.prison.tries, 0);
+    assert_eq!(card(&w), home);
+}
+
+#[test]
 fn a_death_on_the_way_out_ends_in_the_cell() {
     let mut w = start("tunnel", [-63.0, -13.0, -22.0]);
     let left = w.region.prison.left_s;

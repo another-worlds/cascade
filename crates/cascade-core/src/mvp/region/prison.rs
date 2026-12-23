@@ -1218,6 +1218,7 @@ impl World {
             self.thing_take_all_from("prison", l);
         }
         self.region.prison.erased = 0;
+        self.prison_homes();
         if let Some(i) = self.region.story.index("prison") {
             self.region.story.runs[i].status = "open".into();
         }
