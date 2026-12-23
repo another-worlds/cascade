@@ -43,6 +43,7 @@ export async function createHands(R) {
   await R.pause?.();
   const store = createStore(R);
   const ghost = createGhost(view.scene);
+  view.prepare?.(thingMesh('bottle')); // no bottle stands in the world at the start, and glass is a program of its own
   let shown = true, held = null, force = null;
   let yaw0 = 0, pitch0 = 0;
   let focus = null, takenT = -1e9, lastAway = null;

@@ -15,7 +15,7 @@ import {createShadows} from './shadows.mjs';
 import {createLightPool} from './lights.mjs';
 import {createPrepare, cardDone} from './prepare.mjs';
 import {lampLoop} from './lamp-loop.mjs';
-import {placeSeen} from './walk.mjs';
+import {placeSeen, lamps as met} from './walk.mjs';
 import {createSeen} from '../region/seen.mjs';
 import {shipContact} from './contact.mjs';
 import {patchAir, markAdditive, airUniform, sunThroughHaze, NEAR} from './haze.mjs';
@@ -94,6 +94,8 @@ export async function createView(world, places, opts = {}) {
   let sweepT = -1e9;
   // Every lamp of the places and the ship shines through a fixed set of lights (lights.mjs).
   const lamps = createLightPool(scene);
+  // A lamp that came with a new thing (a car, the box of a broken wheel) becomes a source before the first picture with it: one lamp more in the scene, and every program is built anew.
+  met.take = lamps.adopt;
   air = createAir({renderer, camera, lamps});
   air.resize();
   air.prepare();

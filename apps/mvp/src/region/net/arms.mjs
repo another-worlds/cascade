@@ -133,6 +133,7 @@ export function createArms(R, K) {
     const arms = S.rails.length + S.jibs.length;
     S.rails.forEach((d, i) => { d.r = i; d.a = i; }); S.jibs.forEach((d, i) => { d.j = i; d.a = S.rails.length + i; }); S.fills.forEach((d, i) => { d.f = i; });
     S.trolley = many('trolley', S.rails.length); S.link1 = many('link1', arms); S.link2 = many('link2', arms); S.clamp = many('clamp', arms); S.jaw = many('jaw', arms * 2); S.lamp = many('lamp', arms, false);
+    for (let i = 0; i < arms; i++) S.lamp.color(i, 0x3a2a18); // with colours from the start: they are another program than without
     S.quill = arms ? Array.from({length: STAGES}, (_, i) => many(`quill${i}`, arms)) : [];
     S.hole = many('hole', S.rails.length, false); S.pit = many('pit', S.jibs.length, false); S.plate = many('plate', S.jibs.length, false);
     S.boom = many('boom', S.fills.length); S.knee = many('knee', S.fills.length * 2); S.pipes = S.fills.length ? ['pipe1', 'pipe2', 'pipe3'].map((x) => many(x, S.fills.length)) : [];

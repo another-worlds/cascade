@@ -125,6 +125,7 @@ function ride(B, s, name, gap, fn, {v = 0.55, lit = 0.42, tint = null} = {}) {
   const d = DIR[s.dir ?? 'E'], along = d[0] ? 0 : 2, x = 2 - along, L = s.max[along] - s.min[along] - 0.6, n = Math.max(1, Math.floor(L / gap)), sg = d[0] || d[1];
   const m = many(B, name, n, fn, {lit, inside: true}), M = new THREE.Matrix4(), c = (s.min[x] + s.max[x]) / 2, y = s.max[1] - 0.035, col = new THREE.Color();
   m.userData.noCast = true; m.name = `${B.id}:in:${name}`;
+  if (tint) for (let i = 0; i < n; i++) m.setColorAt(i, col); // with colours from the start: they are another program than without
   let t = 0;
   B.K.moving.push((dt) => {
     if (!m.visible || B.near > 60) return; t += dt * v;

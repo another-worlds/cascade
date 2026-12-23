@@ -8,9 +8,13 @@ import * as THREE from 'three';
 const own = THREE.Object3D.prototype.updateMatrixWorld;
 /** Objects that the walk passed by while they were hidden. */
 const behind = new WeakSet();
+/** `lamps.take(root)`: called for each lamp the walk meets, and once for each new thing with a walk of its own, before the picture (view.mjs, lights.mjs). */
+export const lamps = {take: null};
+const known = new WeakSet();
 
 export function placeSeen(o, force = false) {
-  if (o.updateMatrixWorld !== own) { o.updateMatrixWorld(force); return; }
+  if (o.isPointLight || o.isSpotLight) lamps.take?.(o);
+  if (o.updateMatrixWorld !== own) { if (!known.has(o)) { known.add(o); lamps.take?.(o); } o.updateMatrixWorld(force); return; }
   if (o.matrixAutoUpdate) o.updateMatrix();
   if (o.matrixWorldNeedsUpdate || force) {
     if (o.matrixWorldAutoUpdate) {
