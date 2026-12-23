@@ -122,9 +122,14 @@ export function createLaw(R) {
     cast.lock(cuffed());
     if (cuffed() || l.status === 'arrest') { if (R.W.tool) R.W.tool = null; }
     // At the gate the rear door opens and the player goes out by themselves.
-    if (s === 'gate' && r && r.id === l.patrol.cars?.[0] && !g.anim && stateT > 2.6) R.vehicles.leave();
+    if (s === 'gate' && r && r.id === l.patrol.cars?.[0] && !g.anim && stateT > 2.6) R.vehicles.leave(guard());
   }
   let gaveUp = false;
+  /** The face of the guard who takes over at the prison: the first look out of the car goes there. */
+  function guard() {
+    const S = R.st.prison, q = S?.guards?.find((x) => x.id === S.guide), f = g.frames.prison;
+    return q && f ? f.toSys([q.pos[0], q.pos[1] + 1.5, q.pos[2]]) : null;
+  }
 
   /** The report's own beat, once a second, softer with the distance. */
   function beat(l, dt) {
