@@ -52,7 +52,7 @@ runBot('route-caught', async (bot) => {
     const b = await ev(() => {
       const B = window.__jail;
       // Aside until the pump roars, then at the grate through the whole of it and on.
-      B.corridor(); B.walk([[-33.3, -38.1], [-39, -38.1], [-41, -36]]);
+      B.corridor(); B.walk([[-33.3, -38.1], [-39, -38.1], [-41, -37]]);
       B.until(() => !B.S().pump.loud, 40, 'silence'); const aside = B.S().phase; B.until(() => B.S().pump.loud, 40, 'the pump');
       B.walk([[-42, -38.6], [-44.5, -39.1]]); B.look([-46, -7.3, -39.2]);
       B.until(() => B.S().pump.left_s < 3, 20, 'the end of the roar'); const warn = B.R.prompt?.(), free = B.S().phase;

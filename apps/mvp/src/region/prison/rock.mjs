@@ -30,7 +30,7 @@ export const ramp = (a, b, o = {}) => Array.from({length: N}, (_, i) => ({c: mix
  * way out of it, u, v, k: how rough}. `paints`: ten of them, by the relief.
  */
 function sheet(K, ni, nj, base, paints, skip = null) {
-  const b = K.buf('solid'), keep = K.paint, e = 0.12, pos = [], nor = [], pal = [], rel = [], uvs = [];
+  const keep = K.paint, e = 0.12, pos = [], nor = [], pal = [], rel = [], uvs = [];
   const B0 = []; for (let i = 0; i < ni; i++) for (let j = 0; j < nj; j++) B0.push(base(i, j));
   for (let i = 0; i < ni; i++) for (let j = 0; j < nj; j++) {
     const q = B0[i * nj + j], w = q.w, k = q.k; let [x, y, z] = q.p;
@@ -62,6 +62,7 @@ function sheet(K, ni, nj, base, paints, skip = null) {
     const m = [(A[0] + B[0] + C[0]) / 3, (A[1] + B[1] + C[1]) / 3, (A[2] + B[2] + C[2]) / 3], h = 0.12 * (H(Math.round(m[0] * 31), Math.round(m[1] * 31), Math.round(m[2] * 31)) - 0.5);
     // One pattern a face: between two of them the shader would run through all that are numbered between.
     const out = [], P = pal[i] === pal[j] || pal[i] === pal[k] ? pal[i] : pal[j];
+    K.paint = P[0]; const b = K.buf(); // gravel and stone are of two meshes
     for (const q of [i, j, k]) {
       const w = nor[q]; let x = n[0] * HARD + w[0] * (1 - HARD), y = n[1] * HARD + w[1] * (1 - HARD), z = n[2] * HARD + w[2] * (1 - HARD); const d = Math.hypot(x, y, z) || 1; x /= d; y /= d; z /= d;
       K.paint = P[Math.max(0, Math.min(N - 1, Math.floor((rel[q] * 1.25 - 0.12 + h) * N)))];

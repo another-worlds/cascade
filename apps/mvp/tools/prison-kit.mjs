@@ -107,7 +107,7 @@ export function installPrison(as = '__bot') {
         while (!S().grate.open && S().pump.loud && S().pump.left_s > 4.5) go(0.05);
         M.input({KeyE: false}); go(0.1);
         if (S().grate.open) break;
-        B.walk([[-42, -38.6], [-41, -36]]);
+        B.walk([[-42, -38.6], [-41, -37]]);
         B.until(() => S().pump.loud, 60, 'he has gone');
         at();
       }

@@ -13,6 +13,8 @@ import {R_P, MOON_C, R_M, MODE} from './frames.mjs';
 import {dist, norm} from './math.mjs';
 import {createShadows} from './shadows.mjs';
 import {createLightPool} from './lights.mjs';
+import {createPrepare, cardDone} from './prepare.mjs';
+import {lampLoop} from './lamp-loop.mjs';
 import {placeSeen} from './walk.mjs';
 import {createSeen} from '../region/seen.mjs';
 import {shipContact} from './contact.mjs';
@@ -26,13 +28,15 @@ THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace(
   'float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );',
   'float fogFactor = 1.0 - exp( - fogDensity * vFogDepth );');
 
-export function createView(world, places, opts = {}) {
-  const renderer = new THREE.WebGLRenderer({antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: !!opts.preserve});
+/** `opts.canvas`: the page's own; `opts.pause(words)`: before each part of the world, so the page answers meanwhile (main.mjs). */
+export async function createView(world, places, opts = {}) {
+  lampLoop();
+  const renderer = new THREE.WebGLRenderer({canvas: opts.canvas, antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: !!opts.preserve});
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.info.autoReset = false; // the sky's own pass must not reset the counts
-  document.body.appendChild(renderer.domElement);
+  if (!opts.canvas) document.body.appendChild(renderer.domElement);
 
   const camera = new THREE.PerspectiveCamera(opts.fov ?? 75, 16 / 9, 0.05, 1e12);
   camera.position.set(0, 0, 0);
@@ -81,12 +85,19 @@ export function createView(world, places, opts = {}) {
   setDusk(0.3);
   // The sun's shadows (shadows.mjs): off in the lite mode.
   const shadows = createShadows({renderer, scene, sun, SUN});
+  if (lite) shadows.set(false);
   let sweepT = -1e9;
+  // Every lamp of the places and the ship shines through a fixed set of lights (lights.mjs).
+  const lamps = createLightPool(scene);
+  // From here on all the lights are there: each new part hands its programs to the card at once (prepare.mjs).
+  const prepare = createPrepare({renderer, scene, camera, adopt: lamps.adopt});
+  prepare();
 
   // ---- places
   const built = {};
   for (const [id, P] of Object.entries(places)) {
     if (!P || typeof P !== 'object' || !P.frame) continue;
+    await opts.pause?.(P.name);
     const b = buildAnyPlace(id, P, buildPlace);
     const F = P.frame;
     b.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...F.x), new THREE.Vector3(...F.y), new THREE.Vector3(...F.z)));
@@ -98,10 +109,12 @@ export function createView(world, places, opts = {}) {
     for (const k of b.anchors.kits ?? []) k.material.envMap = scene.environment;
     scene.add(b.group);
     built[id] = b;
+    prepare(b.group);
   }
   const pits = Object.values(built).filter((b) => b.cuts);
 
   // ---- the ship
+  await opts.pause?.('Корабль');
   const ship = buildShip();
   ship.cabin.material.envMap = scene.environment;
   scene.add(ship.group);
@@ -109,9 +122,6 @@ export function createView(world, places, opts = {}) {
 
   // What no opening shows to the eyes is left out of the picture (region/seen.mjs).
   const seen = createSeen({renderer, scene, camera, built, ship: ship.group, sun, shadows});
-
-  // Every lamp of the places and the ship shines through a fixed set of lights (lights.mjs).
-  const lamps = createLightPool(scene);
 
   // ---- quantum marker on the canopy glass and speed streaks
   const marker = makeMarker();
@@ -225,22 +235,39 @@ export function createView(world, places, opts = {}) {
    * Before the first frame: build every shader of the world and send every
    * texture and mesh to the card, so nothing on the way stops the picture
    * (WORLD-1; the live route froze for 1–6 s at each new place without it).
-   * The world must be placed already.
+   * The world must be placed already. Part by part: `pause` runs between them.
    */
-  async function warm() {
-    await renderer.compileAsync(scene, camera);
+  async function warm(pause) {
+    await prepare.all();
+    performance.mark('start:programs');
     const was = [];
     scene.traverse((o) => {
       if (o.isLight) return;
       was.push([o, o.visible, o.frustumCulled]);
       o.visible = true; o.frustumCulled = false;
     });
-    // One draw of everything into a corner of the canvas, 32 × 18 pixels.
-    const px = renderer.getPixelRatio();
-    renderer.setViewport(0, 0, 32 / px, 18 / px);
-    placeSeen(scene, true);
-    renderer.render(scene, camera);
-    shadows.after();
+    // Each part is drawn once into a corner of the canvas, 32 × 18 pixels. The lights are in every picture: a program knows their number.
+    const px = renderer.getPixelRatio(), parts = [];
+    let small = null;
+    for (const o of scene.children) {
+      let n = 0, lit = false;
+      o.traverse((c) => { if (c.isLight && c.layers.test(camera.layers)) lit = true; else n++; }); // a place's own lamp is only a source (lights.mjs)
+      if (lit) continue;
+      if (n > 150 || !small || small.n > 150) parts.push(small = {n: 0, of: []});
+      small.of.push(o); small.n += n;
+      if (n > 150) small = null;
+    }
+    for (const p of parts) for (const o of p.of) o.visible = false;
+    for (const [i, p] of parts.entries()) {
+      performance.mark(`start:warm ${p.of.map((o) => o.name || o.type).slice(0, 5)} ${p.n}`);
+      for (const o of p.of) o.visible = true;
+      renderer.setViewport(0, 0, 32 / px, 18 / px);
+      placeSeen(scene, true);
+      renderer.render(scene, camera);
+      shadows.after();
+      for (const o of p.of) o.visible = false;
+      if (pause) { await cardDone(renderer.getContext()); await pause(i / parts.length); }
+    }
     for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; }
     renderer.setViewport(0, 0, innerWidth, innerHeight);
   }
@@ -255,11 +282,9 @@ export function createView(world, places, opts = {}) {
     shadows.after();
     seen.after();
   }
-  if (lite) shadows.set(false);
-
   return {
     renderer, camera, scene, atmo, planet, moon, clouds, stars, belt, built, ship, marker, streaks, sun,
-    place, updateSky, render, warm, lamps, seen,
+    place, updateSky, render, warm, lamps, prepare, seen,
     setFov(f) { camera.fov = f; camera.updateProjectionMatrix(); },
     setLite(v) { if (!!v !== lite) shadows.set(!v); lite = !!v; clouds.group.visible = !lite; resize(); },
     shadows,
