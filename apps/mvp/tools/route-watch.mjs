@@ -47,9 +47,12 @@ runBot('route-watch', async ({opt, log, check, shot, ev}) => {
     };
     B.hold = (s) => { M.input({KeyE: true}); M.advance(s); M.input({KeyE: false}); M.advance(0.3); };
     B.sys = (place, p) => g.frames[place].toSys(p);
-    /** Straight on with W towards a point of a place, a chamber on the way takes its seconds; doors move only where the page draws, so the places are laid out at every step. */
+    /** Lay the places out as a drawn frame does: doors and those who walk up and down move only there. */
+    B.show = () => { const c = M.game.camera(); M.view.place(c.eye, c.q, M.game.ship, g.t); };
+    B.go = (s) => { for (let t = 0; t < s; t += 0.1) { M.advance(0.1); B.show(); } };
+    /** Straight on with W towards a point of a place; a chamber on the way takes its seconds. */
     B.pass = (place, to, done, max = 45) => {
-      M.input({KeyW: true}); const t = B.until(done, max, () => { const c = M.game.camera(); M.view.place(c.eye, c.q, M.game.ship, g.t); M.lookAt(B.sys(place, to)); }); M.input({KeyW: false}); M.advance(0.2);
+      M.input({KeyW: true}); const t = B.until(done, max, () => { B.show(); M.lookAt(B.sys(place, to)); }); M.input({KeyW: false}); M.advance(0.2);
       if (t == null) throw new Error(`no way through at ${g.body.pos.map((v) => v.toFixed(2))} in ${g.frame.id}`);
       return t;
     };
@@ -200,10 +203,10 @@ runBot('route-watch', async ({opt, log, check, shot, ev}) => {
     const b = await ev(() => {
       const B = window.__bot, {M, R, g} = B; B.walk([[-30.6, 0]]);
       const her = R.watch.men.of('city').find((x) => x.way0 && Math.abs(x.way0.a[0] + 31.6) < 0.1 && x.way0.a[1] === -8), ahead = () => her.p.z - g.body.pos[2];
-      const wait = B.until(() => ahead() > 0.6 && ahead() < 1.8 && Math.cos(her.p.yaw) < -0.9, 45);
-      const how = B.arm(true); M.advance(5);
+      const wait = B.until(() => ahead() > 0.6 && ahead() < 1.8 && Math.cos(her.p.yaw) < -0.9, 45, B.show);
+      const how = B.arm(true); B.go(5);
       const r = {wait, how, warned: B.said('watch_warn').length, breach: B.w().breach, crimes: B.crimes(), cam: B.w().cams.find((c) => c[0] === 'city_service'), ahead: +ahead().toFixed(1)};
-      r.turned = B.until(() => B.said('watch_warn').length, 12); r.by = B.said('watch_warn')[0]?.by ?? null; B.arm(false); M.advance(1); r.after = B.crimes();
+      r.turned = B.until(() => B.said('watch_warn').length, 14, B.show); r.by = B.said('watch_warn')[0]?.by ?? null; B.arm(false); M.advance(1); r.after = B.crimes();
       return r;
     });
     log('a weapon out before the dark lens', b);
