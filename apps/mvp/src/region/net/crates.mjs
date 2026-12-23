@@ -6,7 +6,9 @@
 // instanced mesh a kind; the names lie in one texture.
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {Shape, P} from '../machine.mjs';
+import {P} from '../machine.mjs';
+import {Lean} from './lean.mjs';
+import {slimTexture} from '../slim.mjs';
 import {FONT} from '../../places.mjs';
 
 const H = 0.58, E = 0.1; // half a side, the frame's beam
@@ -28,7 +30,8 @@ function frame(s) {
   for (const a of [-1, 1]) for (const b of [-1, 1]) {
     s.box('paint', P.dark, [a * c, 0, b * c], [E, l, E], 0.014);
     s.box('paint', P.dark, [0, a * c, b * c], [l, E, E], 0.014).box('paint', P.dark, [a * c, b * c, 0], [E, E, l], 0.014);
-    for (const y of [-1, 1]) s.box('paint', P.black, [a * (H - 0.07), y * (H - 0.07), b * (H - 0.07)], [0.142, 0.142, 0.142], 0.02).cyl('metal', P.iron, [a * (H - 0.07), y * (H - 0.001), b * (H - 0.07)], 0.032, 0.006, 'y', {seg: 12, ch: 0});
+    for (const y of [-1, 1]) s.box('paint', P.black, [a * (H - 0.07), y * (H - 0.07), b * (H - 0.07)], [0.142, 0.142, 0.142], 0.02);
+    s.put('metal', P.iron, new THREE.CylinderGeometry(0.032, 0.032, 0.012, 10), [a * (H - 0.07), H, b * (H - 0.07)]);
   }
   return s;
 }
@@ -40,14 +43,14 @@ function sides(s, color, u, y, d, w, h, t, r = 0.008, list = SIDES) {
 }
 
 function crate() {
-  const s = frame(new Shape()), c = new Shape();
+  const s = frame(new Lean()), c = new Lean();
   sides(s, P.light, 0, 0, 0.505, 0.98, 0.98, 0.05, 0.01);
   s.box('paint', P.light, [0, 0.515, 0], [0.98, 0.05, 0.98], 0.01).box('paint', P.slate, [0, 0.543, 0], [0.62, 0.014, 0.62], 0.004).box('paint', P.slate, [0, -0.52, 0], [0.98, 0.04, 0.98], 0);
   for (const u of [-0.18, 0, 0.18]) sides(s, P.dark, u, -0.4, 0.532, 0.13, 0.05, 0.006, 0);
   // The straps, their buckles.
   sides(c, 0xffffff, 0, 0.435, 0.537, 0.98, 0.07, 0.03, 0.006);
   for (const u of [-0.38, 0.38]) sides(c, 0xffffff, u, 0, 0.532, 0.05, 0.98, 0.012, 0.002);
-  for (const u of [-0.38, 0.38]) sides(s, P.steel, u, 0.3, 0.546, 0.085, 0.075, 0.02, 0.006);
+  for (const u of [-0.38, 0.38]) sides(s, P.steel, u, 0.3, 0.546, 0.085, 0.075, 0.02, 0);
   return join([[s, FREE], [c, TINT]]);
 }
 
@@ -55,22 +58,22 @@ function crate() {
 function random(seed) { let q = seed; return () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; }
 
 function bin() {
-  const s = frame(new Shape()), c = new Shape(), r = random(5);
+  const s = frame(new Lean()), c = new Lean(), r = random(5);
   sides(s, P.grey, 0, -0.05, 0.5, 0.98, 0.9, 0.04, 0.008);
   for (const u of [-0.42, -0.36, 0.36, 0.42]) sides(s, P.slate, u, -0.05, 0.527, 0.03, 0.86, 0.02, 0.004);
   s.box('paint', P.slate, [0, -0.52, 0], [0.98, 0.04, 0.98], 0);
   sides(c, 0xffffff, 0, 0.435, 0.534, 0.98, 0.06, 0.028, 0.006);
   // Lumps of what was dug, up to a hand below the rim.
   c.box('paint', 0x9a9a9a, [0, 0.3, 0], [0.95, 0.1, 0.95], 0);
-  for (let i = 0; i < 46; i++) {
-    const g = new THREE.IcosahedronGeometry(1, 0), k = 0.085 + r() * 0.085, v = 0.62 + r() * 0.5;
+  for (let i = 0; i < 34; i++) {
+    const g = new THREE.IcosahedronGeometry(1, 0), k = 0.1 + r() * 0.09, v = 0.62 + r() * 0.5;
     c.put('paint', new THREE.Color(v, v, v), g, [(r() - 0.5) * 0.82, 0.33 + r() * 0.12, (r() - 0.5) * 0.82], new THREE.Euler(r() * 6, r() * 6, r() * 6), [k, k * (0.7 + r() * 0.4), k * (0.8 + r() * 0.4)]);
   }
   return join([[s, FREE], [c, TINT]]);
 }
 
 function tank() {
-  const s = frame(new Shape()), c = new Shape();
+  const s = frame(new Lean()), c = new Lean();
   s.cyl('paint', P.white, [0, 0.0, 0], 0.485, 1.0, 'y', {seg: 28, ch: 0.07}).cyl('paint', P.slate, [0, 0.515, 0], 0.17, 0.05, 'y', {seg: 20}).cyl('metal', P.steel, [0, 0.545, 0], 0.09, 0.03, 'y', {seg: 16});
   s.box('paint', P.slate, [0, -0.52, 0], [0.98, 0.04, 0.98], 0);
   for (const y of [-0.3, 0.3]) c.cyl('paint', 0xffffff, [0, y, 0], 0.495, 0.05, 'y', {seg: 28, ch: 0.004});
@@ -107,7 +110,7 @@ function build(goods) {
     x.fillText(name, x0 + pw / 2, y0 + 104);
     x.fillStyle = '#3a4148'; x.font = `600 42px ${FONT}`; x.fillText(`${G.unit_kg} кг`, x0 + pw / 2, y0 + 176);
   });
-  const map = new THREE.CanvasTexture(canvas);
+  const map = slimTexture(new THREE.CanvasTexture(canvas));
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const body = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.5, metalness: 0.06});
   body.onBeforeCompile = (sh) => {

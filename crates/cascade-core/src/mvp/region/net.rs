@@ -30,7 +30,7 @@ use super::roads::Route;
 use super::vehicle::wheelbase;
 use super::{Region, local3};
 use serde_json::{Map, Value, json};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 mod runs;
 pub mod trade;
@@ -74,6 +74,10 @@ const RATION: f64 = 0.04;
 const FLOW_S: f64 = 3_600.0;
 /// The player buys above and sells below the price, basis points.
 const SPREAD_BP: i64 = 500;
+/// A hidden place is found from this far, by somebody no higher over the
+/// ground than this, metres.
+const SEEN: f64 = 900.0;
+const LOW: f64 = 40.0;
 
 type P2 = [f64; 2];
 
@@ -322,6 +326,8 @@ pub struct Net {
     hub_use: Vec<f64>,
     speed: f64,
     crate_s: f64,
+    /// Hidden places off the network (a stash) that the player has found.
+    found: BTreeSet<String>,
     /// The trucks stand in the world.
     pub placed: bool,
     acc: f64,
@@ -547,6 +553,12 @@ impl Net {
                 l.ok = ok;
             }
         }
+    }
+
+    /// Is the place on the player's map?
+    pub fn knows(&self, id: &str) -> bool {
+        self.index(id)
+            .map_or_else(|| self.found.contains(id), |i| self.nodes[i].known)
     }
 
     pub fn index(&self, node: &str) -> Option<usize> {
@@ -1216,13 +1228,60 @@ impl World {
         self.fact("net_captured", json!({"node": node, "captured": captured}));
     }
 
-    /// Put a hidden node on the player's map.
-    pub(crate) fn net_reveal(&mut self, node: &str) {
-        if let Some(i) = self.region.net.index(node)
-            && !self.region.net.nodes[i].known
-        {
-            self.region.net.nodes[i].known = true;
-            self.fact("net_known", json!({"node": node}));
+    /// Put a hidden place on the player's map and say so, once.
+    pub(crate) fn net_reveal(&mut self, id: &str) {
+        let d = &self.region.data;
+        let node = d
+            .nodes
+            .iter()
+            .filter(|n| n.hidden)
+            .map(|n| (&n.id, &n.name));
+        let sub = d.subplaces.iter().filter(|s| s.hidden);
+        let Some(name) = node
+            .chain(sub.map(|s| (&s.id, &s.name)))
+            .find(|p| p.0 == id)
+            .map(|p| p.1.clone())
+        else {
+            return;
+        };
+        let net = &mut self.region.net;
+        if net.knows(id) {
+            return;
+        }
+        match net.index(id) {
+            Some(i) => net.nodes[i].known = true,
+            None => {
+                net.found.insert(id.to_string());
+            }
+        }
+        self.fact("net_known", json!({"node": id}));
+        self.message("Браслет", &format!("Новое место на карте: {name}"), "");
+    }
+
+    /// The hidden places that the player has just found: seen from near, on
+    /// foot or from a car (not from a ship that passes over), or read of in
+    /// the fugitive's note.
+    fn net_find(&mut self) {
+        let Some(e) = self.person_at() else {
+            return;
+        };
+        let mut new: Vec<String> = Vec::new();
+        if self.region.prison.note {
+            new.push("stash".into());
+        }
+        let (d, geo) = (&self.region.data, &self.region.geo);
+        let at = geo.xz(e);
+        if geo.height_of(e) - geo.height(&self.terrain, at[0], at[1]) < LOW {
+            let node = d.nodes.iter().filter(|n| n.hidden).map(|n| (&n.id, n.pos));
+            let sub = d.subplaces.iter().filter(|s| s.hidden);
+            new.extend(
+                node.chain(sub.map(|s| (&s.id, s.pos)))
+                    .filter(|x| gap(x.1, at) < SEEN)
+                    .map(|x| x.0.clone()),
+            );
+        }
+        for id in new {
+            self.net_reveal(&id);
         }
     }
 
@@ -1945,14 +2004,15 @@ impl World {
             net.dream(step);
         }
         self.region.net.watch += step;
-        if self.region.net.watch >= 2.0 {
+        if self.region.net.watch >= 1.0 {
             self.region.net.watch = 0.0;
             self.net_watch();
         }
     }
 
-    /// News: who holds the mine, what runs out.
+    /// News: who holds the mine, what runs out, what the player has found.
     fn net_watch(&mut self) {
+        self.net_find();
         let held: Vec<(String, bool)> = self
             .fight
             .outposts
@@ -2082,6 +2142,14 @@ impl World {
                 n.id.clone(),
                 json!({"status": status, "why": why, "known": n.known, "stock": stock,
                     "cap": cap, "price": price, "buy": buy, "lines": lines, "docks": docks}),
+            );
+        }
+        // A hidden place off the network has nothing but a name.
+        for s in self.region.data.subplaces.iter().filter(|s| s.hidden) {
+            nodes.insert(
+                s.id.clone(),
+                json!({"status": "ok", "why": "", "known": net.knows(&s.id), "stock": {},
+                    "cap": {}, "price": {}, "buy": {}, "lines": [], "docks": []}),
             );
         }
         let trucks: Vec<Value> = net

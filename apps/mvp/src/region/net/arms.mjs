@@ -9,7 +9,8 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import './sounds.mjs';
-import {Shape, material, P} from '../machine.mjs';
+import {material, P} from '../machine.mjs';
+import {Lean} from './lean.mjs';
 import {containers} from './crates.mjs';
 import {dist} from '../../game/math.mjs';
 
@@ -35,38 +36,38 @@ function over(a, b, h, e) {
 const SHAPES = {
   // Hangs under the two beams of the rail; the arm's plane is y = 0.
   trolley: () => {
-    const s = new Shape();
+    const s = new Lean();
     s.box('paint', P.orange, [0, 0.24, 0], [2.78, 0.2, 1.1], 0.03);
     for (const a of [-1.15, 1.15]) for (const b of [-0.42, 0.42]) { s.box('paint', P.slate, [a, 0.42, b], [0.46, 0.2, 0.22], 0.03); s.cyl('metal', P.iron, [a - Math.sign(a) * 0.16, 0.5, b], 0.09, 0.08, 'x'); }
     s.cyl('metal', P.steel, [0, 0.12, 0], 0.4, 0.1).cyl('paint', P.slate, [0, 0, 0], 0.36, 0.26);
     return s;
   },
-  link1: () => new Shape().box('paint', P.light, [0, 0, L / 2], [0.46, 0.24, L - 0.3], 0.05).box('paint', P.orange, [0, 0.125, L / 2], [0.16, 0.012, L - 1.1], 0)
+  link1: () => new Lean().box('paint', P.light, [0, 0, L / 2], [0.46, 0.24, L - 0.3], 0.05).box('paint', P.orange, [0, 0.125, L / 2], [0.16, 0.012, L - 1.1], 0)
     .cyl('paint', P.slate, [0, 0, 0], 0.33, 0.3).cyl('paint', P.slate, [0, -0.15, L], 0.29, 0.58).cyl('metal', P.steel, [0, 0.16, L], 0.17, 0.06),
-  link2: () => new Shape().box('paint', P.light, [0, 0, L / 2], [0.36, 0.2, L - 0.3], 0.045).box('paint', P.slate, [0, 0, L], [0.56, 0.36, 0.56], 0.06).box('paint', P.orange, [0, 0, L - 0.42], [0.42, 0.26, 0.1], 0.02),
+  link2: () => new Lean().box('paint', P.light, [0, 0, L / 2], [0.36, 0.2, L - 0.3], 0.045).box('paint', P.slate, [0, 0, L], [0.56, 0.36, 0.56], 0.06).box('paint', P.orange, [0, 0, L - 0.42], [0.42, 0.26, 0.1], 0.02),
   clamp: () => {
-    const s = new Shape().box('paint', P.orange, [0, 0.07, 0], [0.86, 0.1, 0.86], 0.02).box('paint', P.slate, [0, 0.15, 0], [0.34, 0.12, 0.34], 0.03);
+    const s = new Lean().box('paint', P.orange, [0, 0.07, 0], [0.86, 0.1, 0.86], 0.02).box('paint', P.slate, [0, 0.15, 0], [0.34, 0.12, 0.34], 0.03);
     for (const a of [-1, 1]) s.box('metal', P.iron, [a * 0.5, 0.06, 0], [0.32, 0.05, 0.3], 0.01);
     for (const [a, b] of [[-0.34, -0.34], [0.34, -0.34], [-0.34, 0.34], [0.34, 0.34]]) s.cyl('soft', P.rubber, [a, 0.012, b], 0.09, 0.024);
     return s;
   },
-  jaw: () => new Shape().box('paint', P.slate, [0, -0.13, 0], [0.05, 0.42, 0.56], 0.015).box('soft', P.rubber, [-0.03, -0.24, 0], [0.02, 0.16, 0.48], 0.006),
-  lamp: () => new Shape().cyl('lit', 0xffffff, [0, 0, 0], 0.07, 0.1),
-  roller: () => new Shape().cyl('metal', P.steel, [0, 0, 0], 0.05, 1.2, 'x', {seg: 10, ch: 0}),
-  hole: () => new Shape().box('lit', 0x05080a, [0, 0.5, 0], [1, 1, 0.02], 0),
-  pit: () => new Shape().box('lit', 0x05080a, [0, 0, 0], [1.4, 0.012, 1.4], 0),
+  jaw: () => new Lean().box('paint', P.slate, [0, -0.13, 0], [0.05, 0.42, 0.56], 0.015).box('soft', P.rubber, [-0.03, -0.24, 0], [0.02, 0.16, 0.48], 0.006),
+  lamp: () => new Lean().cyl('lit', 0xffffff, [0, 0, 0], 0.07, 0.1),
+  roller: () => new Lean().cyl('metal', P.steel, [0, 0, 0], 0.05, 1.2, 'x', {seg: 10, ch: 0}),
+  hole: () => new Lean().box('lit', 0x05080a, [0, 0.5, 0], [1, 1, 0.02], 0),
+  pit: () => new Lean().box('lit', 0x05080a, [0, 0, 0], [1.4, 0.012, 1.4], 0),
   plate: () => {
-    const s = new Shape().box('metal', P.iron, [0, -0.03, 0], [1.38, 0.06, 1.38], 0.008);
+    const s = new Lean().box('metal', P.iron, [0, -0.03, 0], [1.38, 0.06, 1.38], 0.008);
     for (const a of [-1, 1]) s.box('paint', P.yellow, [a * 0.64, 0.002, 0], [0.06, 0.006, 1.3], 0);
     return s;
   },
-  boom: () => new Shape().cyl('paint', P.white, [0, 0, 0.5], 0.1, 1, 'z', {seg: 18, ch: 0}),
-  knee: () => new Shape().cyl('paint', P.blue, [0, 0, 0], 0.2, 0.34).cyl('metal', P.steel, [0, 0.19, 0], 0.13, 0.05),
-  pipe1: () => new Shape().cyl('paint', P.blue, [0, 0, 0], 0.15, 1.1),
-  pipe2: () => new Shape().cyl('metal', P.steel, [0, 0, 0], 0.115, 1.1),
-  pipe3: () => new Shape().cyl('metal', P.steel, [0, 0.06, 0], 0.085, 1.0).cyl('soft', P.rubber, [0, -0.5, 0], 0.17, 0.12, 'y', {r2: 0.1}).cyl('paint', P.orange, [0, -0.38, 0], 0.13, 0.08),
+  boom: () => new Lean().cyl('paint', P.white, [0, 0, 0.5], 0.1, 1, 'z', {seg: 18, ch: 0}),
+  knee: () => new Lean().cyl('paint', P.blue, [0, 0, 0], 0.2, 0.34).cyl('metal', P.steel, [0, 0.19, 0], 0.13, 0.05),
+  pipe1: () => new Lean().cyl('paint', P.blue, [0, 0, 0], 0.15, 1.1),
+  pipe2: () => new Lean().cyl('metal', P.steel, [0, 0, 0], 0.115, 1.1),
+  pipe3: () => new Lean().cyl('metal', P.steel, [0, 0.06, 0], 0.085, 1.0).cyl('soft', P.rubber, [0, -0.5, 0], 0.17, 0.12, 'y', {r2: 0.1}).cyl('paint', P.orange, [0, -0.38, 0], 0.13, 0.08),
 };
-const quill = (i) => { const w = 0.34 - i * 0.05; return new Shape().box('metal', i % 2 ? P.iron : P.steel, [0, 0, 0], [w, STAGE, w], 0.012); };
+const quill = (i) => { const w = 0.34 - i * 0.05; return new Lean().box('metal', i % 2 ? P.iron : P.steel, [0, 0, 0], [w, STAGE, w], 0.012); };
 
 const O = new THREE.Vector3(1, 1, 1), Vp = new THREE.Vector3(), Vs = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -136,7 +137,7 @@ export function createArms(R, K) {
     S.hole = many('hole', S.rails.length, false); S.pit = many('pit', S.jibs.length, false); S.plate = many('plate', S.jibs.length, false);
     S.boom = many('boom', S.fills.length); S.knee = many('knee', S.fills.length * 2); S.pipes = S.fills.length ? ['pipe1', 'pipe2', 'pipe3'].map((x) => many(x, S.fills.length)) : [];
     // Belts, hangers, columns: they never move.
-    const F = new Shape(), rollers = [];
+    const F = new Lean(), rollers = [];
     for (const d of S.rails) {
       const len = d.ze - d.z0, zc = (d.ze + d.z0) / 2, y = d.top;
       for (const a of [-1, 1]) F.box('paint', P.slate, [d.x + a * 0.68, y - 0.03, zc], [0.09, 0.24, len], 0.015).box('paint', P.orange, [d.x + a * 0.727, y + 0.01, zc], [0.008, 0.05, len - 0.3], 0);
