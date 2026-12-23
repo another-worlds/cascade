@@ -4,6 +4,7 @@
 // water. Numbers: data/mvp-region.json, vehicles.truck.
 import {onPlane} from './solid.mjs';
 import {SIGNS, wheel, suspension, fender, seat, yoke, pedals, lever, lampRound, lampBar, rail, bolts, handle, statusLamp, towHook, numberPlate, ribbon, bent, torn, charm, seam, screws, tread, rounded, rrect, mad, norm} from './parts.mjs';
+import {crew} from './crew.mjs';
 import {both, chain, clipY, offsetPoly, sidestop, strips, screenBox} from './shapes.mjs';
 
 export const EYE = [-0.6, 2.42, -3.0];
@@ -523,8 +524,9 @@ function inside(s) {
     s.lathe('inaccent', [[0.034, -0.001], [0.05, 0], [0.034, 0.001]], {p: [x, y - 0.024, z], d: [0.25, 0.94, 0.22], seg: 40, crease: 80});
   });
   for (const g of [-1, 1]) seat(s, [g * 0.6, 1.80, -2.74], {w: 0.56, d: 0.5, h: 0.66, base: 0.42, tilt: 12});
-  yoke(s, [-0.6, 1.85, -3.50], {tilt: 38, w: 0.42, column: 0.34, badge: 'vol'});
+  yoke(s, [-0.6, 1.872, -3.50], {tilt: 38, w: 0.42, column: 0.34, badge: 'vol'});
   pedals(s, [-0.6, 1.70, -4.02], {gap: 0.2});
+  crew(s, [-0.6, 1.80, -2.74], {eye: EYE, floor: 0.42, wide: 0.35, badge: 'vol'});
 }
 
 /** What the game asks of the truck. */
@@ -533,7 +535,7 @@ function meta(s, variant) {
   const {y, z0, z1, w} = BED;
   Object.assign(s.meta, {
     steer: 30, settle: 0.16, up: 0.16,
-    seats: [{id: 'driver', eye: EYE, look: -9}, {id: 'passenger', eye: [0.6, 2.42, -3.0], look: -9}],
+    seats: [{id: 'driver', eye: EYE, look: -10.5}, {id: 'passenger', eye: [0.6, 2.42, -3.0], look: -9}],
     colliders: [
       {min: [-1.3, 1.0, -4.45], max: [1.3, 3.15, -2.0], kind: 'body'}, {min: [-1.3, 0.7, -4.62], max: [1.3, 1.16, -4.0], kind: 'body'}, {min: [-1.02, 0.55, -1.95], max: [1.02, 2.47, -0.64], kind: 'body'},
       {min: [-w, 1.0, z0], max: [w, y, z1], kind: 'body'}, {min: [-1.26, 0.76, z1 + 0.1], max: [1.26, 1.03, END], kind: 'step'}, {min: [-1.03, 0.44, END - 0.25], max: [1.03, 0.48, END], kind: 'step'},

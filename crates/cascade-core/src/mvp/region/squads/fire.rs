@@ -19,9 +19,8 @@ pub const BLAST: u8 = 5;
 pub const WRECK: u8 = 6;
 pub const STONE: u8 = 7;
 
-/// The guns' numbers for the page: a carbine, a launcher, a light and a
-/// heavy turret.
-pub const G_CARBINE: u8 = 0;
+/// The guns' numbers for the page. 0, what a bullet has by default, is the
+/// carbine of the people on foot; then a launcher, a light and a heavy turret.
 pub const G_ROCKET: u8 = 1;
 pub const G_LIGHT: u8 = 2;
 pub const G_HEAVY: u8 = 3;
@@ -326,7 +325,8 @@ impl World {
             Stop::Wall(n) => self.squad_event(DUST, b.pos, n, b.gun, b.side, b.player),
             Stop::Player => {
                 self.squad_event(BODY, b.pos, back, b.gun, b.side, false);
-                self.hurt_player(&b.by, b.dmg, b.pos);
+                let dmg = b.dmg as f64 * self.region.squads.cfg.men.hurt;
+                self.hurt_player(&b.by, dmg.ceil() as i64, b.pos);
             }
             Stop::Thing(target) => {
                 if target.starts_with("rock:") {
@@ -341,7 +341,9 @@ impl World {
                     } else {
                         self.squad_spare_prey(&target, b)
                     };
-                    self.region_hit(&target, dmg, b.pos, &b.by);
+                    if dmg > 0 {
+                        self.region_hit(&target, dmg, b.pos, &b.by);
+                    }
                 } else {
                     self.squad_event(BODY, b.pos, back, b.gun, b.side, b.player);
                     self.region_hit(&target, b.dmg, b.pos, &b.by);
@@ -352,14 +354,23 @@ impl World {
     }
 
     /// Raiders came for the crates: they aim off the truck that they want
-    /// to rob, and what hits it all the same does little.
+    /// to rob, and what hits it all the same does little. A raid's truck that
+    /// smokes already they do not burn with the loot on it, even when somebody
+    /// fires from behind it.
     fn squad_spare_prey(&self, target: &str, b: &Bullet) -> i64 {
-        let prey = b.side == Side::Rust
-            && target
-                .strip_prefix("car:")
-                .and_then(|id| self.fleet_index(id))
-                .is_some_and(|i| self.squad_prey(i));
-        if prey { (b.dmg / 6).max(1) } else { b.dmg }
+        let Some(i) = target
+            .strip_prefix("car:")
+            .and_then(|id| self.fleet_index(id))
+            .filter(|i| b.side == Side::Rust && self.squad_prey(*i))
+        else {
+            return b.dmg;
+        };
+        let max = self.fleet_def(i).map_or(1, |d| d.hull);
+        let raid = self.region.squads.raids.iter().any(|r| r.truck == i);
+        if raid && self.region.fleet.cars[i].hull * 5 < max * 2 {
+            return 0;
+        }
+        (b.dmg / 6).max(1)
     }
 
     /// A truck that raiders are robbing now: of the convoy or of a raid.

@@ -81,6 +81,8 @@ pub struct SubPlaceDef {
     pub yaw: f64,
     pub gate: Option<[f64; 2]>,
     pub flat: f64,
+    /// Not on the map until the player learns of it.
+    pub hidden: bool,
 }
 
 /// A road between two nodes, by its control points.

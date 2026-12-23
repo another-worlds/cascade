@@ -1238,6 +1238,10 @@ impl World {
             self.law_siren(false);
             self.region.law.status = "prison".into();
             self.law_phase("gate");
+            // Nobody gets back in by the door that was opened for them.
+            for i in self.region.law.patrol.cars.clone() {
+                self.region.fleet.cars[i].locked = true;
+            }
             let s = self.region.law.sentence_s;
             self.fact("delivered", json!({"sentence_s": s}));
             self.prison_begin(s);

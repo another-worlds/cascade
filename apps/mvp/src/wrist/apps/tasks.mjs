@@ -87,7 +87,7 @@ export function createTasksApp(X) {
   };
   function stepsHeight(ui, t, w) {
     let h = 0;
-    for (const s of t.steps) h += Math.max(1, lines(ui, s.text, w - 60, T.s)) * T.s * 1.24 + 24;
+    for (const s of t.steps) h += Math.max(1, lines(ui, s.text, w - 74, T.s)) * T.s * 1.24 + 24;
     return h;
   }
   /** Pay, standing, place, load, road, time: only what is known. */
@@ -144,10 +144,10 @@ export function createTasksApp(X) {
         const total = stepsHeight(ui, t, pw);
         ui.scroll('steps', px, ly, pw, sh, total, (sy) => {
           for (const s of t.steps) {
-            const n = Math.max(1, lines(ui, s.text, pw - 60, T.s)), rh = n * T.s * 1.24 + 24, now = s === t.now && !s.done && t.group !== 'done', done = s.done || t.group === 'done';
+            const n = Math.max(1, lines(ui, s.text, pw - 74, T.s)), rh = n * T.s * 1.24 + 24, now = s === t.now && !s.done && t.group !== 'done', done = s.done || t.group === 'done';
             if (now) ui.rect(px, sy, pw - 12, rh - 4, C.cyanSoft, 10);
             if (done) icon(ui.ctx, 'check', px + 24, sy + 26, 30, C.green, 2.4); else if (now) icon(ui.ctx, 'right', px + 24, sy + 26, 30, C.cyan, 2.4); else ui.circle(px + 24, sy + 26, 8, C.faint, false, 2.5);
-            ui.wrap(s.text, px + 52, sy + 37, pw - 60, T.s, done ? C.dim : now ? C.text : C.soft, {weight: now ? 600 : 500, lh: 1.24});
+            ui.wrap(s.text, px + 52, sy + 37, pw - 74, T.s, done ? C.dim : now ? C.text : C.soft, {weight: now ? 600 : 500, lh: 1.24});
             sy += rh;
           }
         });
@@ -156,7 +156,7 @@ export function createTasksApp(X) {
       const row2 = [];
       if (t.claim) row2.push({id: 'task:claim', text: 'Получить расчёт', icon: 'credit', main: true, onPress: () => claim(t)});
       if (can) row2.push({id: 'task:take', text: act ? 'Взять наряд' : 'Взять', icon: 'check', main: true, onPress: () => take(t)});
-      if (act && !tracked && !t.claim) row2.push({id: 'task:track', text: 'Отслеживать', icon: 'target', main: true, onPress: () => follow(t)}); // it leads there too
+      if (act && !tracked && !t.claim) row2.push({id: 'task:track', text: 'Отслеживать', icon: 'target', main: !can, onPress: () => follow(t)}); // it leads there too
       if (t.target && t.group !== 'done') {
         row2.push({id: 'task:map', text: t.src === 'story' && open ? 'Где доска' : 'На карте', icon: 'map', main: !can && !t.claim && (tracked || !act), onPress: () => X.go('map', {target: t.target})});
         if (!can && !(act && !tracked && !t.claim)) row2.push({id: 'task:lead', text: m.target?.id === t.target.id ? 'Ведёт' : 'Вести', icon: 'route', disabled: m.target?.id === t.target.id, onPress: () => { if (act) follow(t); X.dev.map.setTarget({...t.target}); X.dirty(); }});
@@ -171,12 +171,15 @@ export function createTasksApp(X) {
   }
 
   return {
-    id: 'tasks', title: 'Задания', icon: 'tasks',
+    id: 'tasks', title: 'Задания', icon: 'tasks', take,
     /** Money that waits to be taken. */
     badge: () => m.tasks().filter((t) => t.claim).length,
     open(o = {}) {
       refresh(true);
-      if (o.id) { const t = list.find((x) => x.id === o.id); if (t) { sel = t.id; tab = t.group === 'failed' ? 'done' : t.group; } } else if (!shown().length) tab = list.some((t) => t.group === 'active') ? 'active' : 'open';
+      if (o.id) { const t = list.find((x) => x.id === o.id); if (t) { sel = t.id; tab = t.group === 'failed' ? 'done' : t.group; } } else {
+        if (!shown().length) tab = list.some((t) => t.group === 'active') ? 'active' : 'open';
+        if (!shown().some((t) => t.id === sel)) sel = m.trackedTask(list)?.id ?? null; // the one the band leads by
+      }
       X.dirty();
     },
     draw(ui, b) {

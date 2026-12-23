@@ -30,9 +30,13 @@ export function createHomeApp(X) {
         icon(ui.ctx, 'right', x + 40, top + 76, 30, C.cyan, 2.2);
         ui.wrap(t.now.text, x + 66, top + 87, w - 96, T.s, C.text, {weight: 500, lines: 2, lh: 1.2});
       }
-      const d = X.wayTo(t.target), show = d !== null ? `На карте · ${fmt(d)}` : 'На карте', bw = t.target ? Math.ceil(ui.measure(show, T.xs, 650)) + 88 : 0, left = x + w - 24 - (bw ? bw + 14 : 0) - 210;
-      if (t.target) X.button(ui, {id: 'home:show', x: x + w - bw - 24, y: y + h - 74, w: bw, h: 52, text: show, icon: 'map', onPress: () => X.go('map', {target: t.target}), main: true});
-      X.button(ui, {id: 'home:tasks', x: left, y: y + h - 74, w: 210, h: 52, text: 'Все задания', onPress: () => X.go('tasks', {id: t.id})});
+      // From the right: what to do first. A story one woke up in still waits to be taken as a job.
+      const d = X.wayTo(t.target), asks = !!(t.raw?.asks && t.take), set = [];
+      if (asks) set.push({id: 'home:take', text: 'Взять наряд', icon: 'check', main: true, onPress: () => X.take(t)});
+      if (t.target) set.push({id: 'home:show', text: d !== null ? `На карте · ${fmt(d)}` : 'На карте', icon: 'map', main: !asks, onPress: () => X.go('map', {target: t.target})});
+      if (!asks) set.push({id: 'home:tasks', text: 'Все задания', onPress: () => X.go('tasks', {id: t.id})});
+      let left = x + w - 10;
+      for (const b of set) { const bw = Math.ceil(ui.measure(b.text, T.xs, 650)) + (b.icon ? 88 : 46); left -= bw + 14; X.button(ui, {...b, x: left, y: y + h - 74, w: bw, h: 52}); }
       if (n) {
         const nw = ui.text(`${done} из ${n}`, x + 24, y + h - 38, T.xs, C.dim, {weight: 600}) + 18, sw = Math.min(44, (left - 24 - x - 24 - nw) / n);
         for (let i = 0; i < n; i++) ui.rect(x + 24 + nw + i * sw, y + h - 51, sw - 7, 8, i < done ? C.green : t.steps[i] === t.now ? C.cyan : C.track, 4);
@@ -77,7 +81,7 @@ export function createHomeApp(X) {
       ui.text(p.sub, x + 24, top + 32 + hh + 6, T.xs, C.soft, {weight: 500, max: w - 48});
       const t = m.target;
       if (t) {
-        const d = m.route ? X.left() : m.distTo(t);
+        const d = X.wayTo(t);
         icon(ui.ctx, 'target', x + 40, y + h - 37, 30, C.route, 2);
         const s = fmt(d ?? NaN), dw = ui.measure(s, T.xs, 600);
         ui.text(m.shortOf(t), x + 66, y + h - 27, T.xs, C.text, {weight: 600, max: w - 118 - dw}); ui.text(s, x + w - 24, y + h - 27, T.xs, C.route, {align: 'right', weight: 600});
@@ -93,8 +97,8 @@ export function createHomeApp(X) {
     if (h < 170) return;
     ui.field(x, y, w, h, () => {
       if (!l) { ui.text('Платежей ещё не было', x + 24, y + h - 28, T.xs, C.dim, {weight: 500}); return; }
-      const s = `${l.credits > 0 ? '+' : '−'}${groups(Math.abs(l.credits))}`, sw = ui.text(s, x + 24, y + h - 28, T.xs, l.credits > 0 ? C.green : C.amber, {weight: 650});
-      ui.text(l.why, x + 38 + sw, y + h - 28, T.xs, C.soft, {weight: 500, max: w - 64 - sw});
+      ui.text(`${l.credits > 0 ? '+' : '−'}${groups(Math.abs(l.credits))}`, x + w - 24, top + 48, T.m, l.credits > 0 ? C.green : C.amber, {align: 'right', weight: 600});
+      ui.text(l.why, x + 24, y + h - 28, T.xs, C.soft, {weight: 500, max: w - 48, min: 27.4});
     });
   }
 
@@ -120,11 +124,14 @@ export function createHomeApp(X) {
   function standing(ui, x, y, w, h) {
     const top = X.card(ui, {x, y, w, h, title: 'Как к вам относятся', icon: 'law', id: 'home:law', onPress: () => X.go('law', {})});
     const list = m.ranks(), rh = (h - 84) / Math.max(1, list.length);
+    // One width for every bar: the widest word leaves the room.
+    const words = list.map((o) => RANK_SHORT[o.rank] ?? o.rank);
+    const bw = Math.max(60, Math.min(130, w - 244 - Math.max(0, ...words.map((s) => ui.measure(s, T.xs, 600)))));
     list.forEach((o, i) => {
       const ry = top - 2 + i * rh;
       ui.rect(x + 24, ry + rh / 2 - 11, 6, 22, o.color, 3);
       ui.text(o.short, x + 42, ry + rh / 2 + 10, T.xs, C.text, {weight: 550, max: 150});
-      const word = RANK_SHORT[o.rank] ?? o.rank, bx = x + 196, bw = Math.max(60, Math.min(130, w - 244 - ui.measure(word, T.xs, 600))), c0 = bx + bw * (300 / 1300);
+      const word = words[i], bx = x + 196, c0 = bx + bw * (300 / 1300);
       ui.rect(bx, ry + rh / 2 - 4, bw, 8, C.track, 4);
       const k = Math.max(-300, Math.min(1000, o.n)), xk = c0 + bw * (k / 1300);
       const col = o.n < -50 ? C.red : o.n >= 50 ? C.green : C.soft;
@@ -158,6 +165,8 @@ export function createHomeApp(X) {
 
   return {
     id: 'home', title: 'Главная', icon: 'home',
+    /** The strip on top says it already. */
+    get tellsLaw() { const l = m.law(); return l.status !== 'free' || !!l.wanted || !!l.report; },
     open() { X.dirty(); },
     leadTo: () => m.trackedTask()?.target ?? null,
     draw(ui, b) {

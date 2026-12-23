@@ -16,7 +16,7 @@ Full Russian texts: the four notes in
 | Domain | play (игра) |
 | Also | interface (интерфейс), tech (техника) |
 | Tags | law-and-politics, cargo-and-logistics, economy, interface-and-help, body-and-hands, repair-and-modules |
-| Links | [The plan of the gameplay build](../plans/gameplay/README.md): the five stories these systems carry. [ПВ-039](2026-12-20-sc-professions.md): the same game seen by profession; this review adds law, interface and network. [ПВ-020](2026-12-16-cargo-loop.md): the cargo loop. [ПВ-022](2026-12-16-weapon-crafting.md) and [ПВ-028](2026-12-17-workbench-handling.md): the bench. [ПВ-026](2026-12-17-text-size-full-hd.md): the size of text. [ADR 0049](../decisions/0049-wear-is-the-history-of-events.md): things break from events, not from time. BODY-2 (hands reach what they touch), BODY-3 (an interface is a device in the world), WORLD-1 to WORLD-4 (no loading screen, teleport, pause or separate world), EX-4 (a death ends in a bed) |
+| Links | [The plan of the gameplay build](../plans/gameplay/README.md): the five stories these systems carry. [ПВ-039](2026-12-20-sc-professions.md): the same game seen by profession; this review adds law, interface and network. [ПВ-020](2026-12-16-cargo-loop.md): the cargo loop. [ПВ-022](2026-12-16-weapon-crafting.md) and [ПВ-028](2026-12-17-workbench-handling.md): the bench. [ПВ-026](2026-12-17-text-size-full-hd.md): the size of text. [ADR 0049](../decisions/0049-wear-is-the-history-of-events.md): things break from events, not from time. The decisions that rest on this review: [ADR 0060](../decisions/0060-the-supply-network.md) (the network), [ADR 0062](../decisions/0062-ground-vehicles.md) (the vehicles), [ADR 0063](../decisions/0063-law-prison-and-the-way-out.md) (law and prison). Of the same build: [ADR 0059](../decisions/0059-the-district-is-data.md) (the district is data), [ADR 0061](../decisions/0061-roads-are-part-of-the-ground.md) (roads as part of the ground), [ADR 0064](../decisions/0064-stories-are-data.md) (the stories), [ADR 0065](../decisions/0065-bots-play-the-page-in-node.md) (the bots). BODY-2 (hands reach what they touch), BODY-3 (an interface is a device in the world), WORLD-1 to WORLD-4 (no loading screen, teleport, pause or separate world), EX-4 (a death ends in a bed) |
 
 ## Question
 
@@ -110,7 +110,7 @@ is `crates/cascade-core/src/mvp/region/`, `data/` is `crates/cascade-core/data/`
 | **An arrest is a way, not a jump:** the officer walks up, cuffs, leads to the car, and the car drives to the prison | WORLD-2; the studio of Star Citizen itself wanted to carry people to prison by ship in place of the fade and the jump | [L7] | `region/law/patrol.rs`: two armoured cars, 3 s for the cuffs, a ride of about 130 s by the real roads | решено агентом, Лёша не смотрел |
 | **A short sentence that work shortens** | Prison costs time, but nobody waits: a merit is a second | [L4], [L5] | `region/prison.rs`, `data/mvp-prison.json`: 8 minutes at level 2, 15 at level 3, never more than 20; a piece of ore takes 60 s off at the near face and 150 s at the far one, mending the air machine 180 s once in 5 minutes; the kiosk sells for seconds (water 5, an air bottle 60) | решено агентом, Лёша не смотрел |
 | **An escape that one person can finish** | It is what players praise, and what they cannot finish alone | [L5], [L12], [L19] | `region/prison.rs`, `prison/guards.rs`, `prison/chase.rs`: a grate on three screws while the pump is loud (20 s of every 50), an old lock, a tunnel on 300 s of air, six guards on known rounds, a rover, a chase. The register that clears a record stands 1.9 km away: a chip for 150 credits and 9 s of a steady hand. Who is caught gets 3 minutes more | решено агентом, Лёша не смотрел |
-| **A good name apart from the record** | The record says that you are looked for, the name says how you are treated; a hack clears the first and not the second | [L7], [L16] | seven ranks from −1000 to 1000 and six organisations; prices from +25 % to −15 % by rank; an escape costs 50 with the garrison and brings 138 with «Ржавые» | решено агентом, Лёша не смотрел |
+| **A good name apart from the record** | The record says that you are looked for, the name says how you are treated; a hack clears the first and not the second | [L7], [L16] | `region/law.rs`, `data/mvp-law.json`: seven ranks from −1000 to 1000 and six organisations; prices from +25 % to −15 % by rank in the shops and the garage, on the market a good name takes off the trader's own 5 % at most; at −300 and below no trade, no haul and no car; who serves the sentence gets half of the lost name back; an escape costs 50 with the garrison and brings 138 with «Ржавые» | решено агентом, Лёша не смотрел |
 | **One press, one answer** | A question on the road takes a second | [I5], complaints [I6] to [I9] | `src/wrist/`: Tab opens and closes the wristband, M the map, 1 to 8 the pages, R leads to what the page is about, the right button goes back; the world goes on behind it (WORLD-3) | решено агентом, Лёша не смотрел |
 | **Text that can be read on a dark glass** | The first complaint about the example | [I20], [I21], ПВ-026 | `src/wrist/style.mjs`: the panel is about 1290 × 806 px of a 1920 × 1080 frame, the smallest text 22 px, contrast at least 4.5 to 1; `apps/mvp/tools/wrist-check.mjs` measures every text of every page | решено агентом, Лёша не смотрел |
 | **One map from the system to the room, one layer at a time** | The missing middle level is the main complaint about the map of 5.0 | [I8], [I11], [I12], [I13] | `src/wrist/apps/map.mjs`: three scales (system, district, place), zoom to the cursor, a view that leans and shows the slopes, four named layers (traffic, stocks, danger, work); the route goes by the roads and shows its danger | решено агентом, Лёша не смотрел |
@@ -136,7 +136,7 @@ The studies proposed numbers before the systems existed. These changed:
 - **The pull of the wheels** is 5.6 m/s² by magnets in the hubs. The study
   proposed 4.4 m/s² by small nozzles under the floor.
 - **The trucks** carry 6 crates, the study asked for 12. The network holds
-  because the settlement drinks less (0.22 crates a minute, a tank of 18) and
+  because the settlement drinks less (0.16 crates a minute, a tank of 18) and
   four trucks carry nothing but water.
 - **The patrol** that is called does not always drive all the way from the
   garrison: it appears on the road out of the player's sight, about 1.1 km away
@@ -176,6 +176,10 @@ The studies proposed numbers before the systems existed. These changed:
 - [ ] Is a sentence of 8 or 15 minutes the right weight? Star Citizen counts in
   hours. Ours can be worked off in a few minutes, and an escape takes about as
   long.
+- [ ] May a bad name close the garage, the market and the haul board? The vision
+  says that a rank «не запрещает корабль, груз или инструмент». Here the garage
+  lends no car to a name below −50, and from −300 down an organisation's market
+  and haul board refuse.
 - [ ] May the settlement stay dry when the player does nothing? Now it does:
   the taps are dry for more than an hour until somebody brings water or mends
   the pump. It shows that the story matters, and it is harsh.
@@ -279,4 +283,6 @@ Newest first. Types: created, added, changed, outdated, checked, superseded.
 
 | Date | Who | Type | What |
 | --- | --- | --- | --- |
+| 2026-12-23 | the gameplay build of 23 December | added | an open question: a bad name and the vision's words about rank |
+| 2026-12-23 | the gameplay build of 23 December | changed | links to ADR 0059 to 0065; the row about the good name says where it moves prices and what a served sentence gives back |
 | 2026-12-23 | the gameplay build of 23 December | created | four studies (law and prison, interface, network and roads, hands with bench and repair), the summary, what the build took with its real numbers |

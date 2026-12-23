@@ -11,6 +11,7 @@
 // cannot hold: the sun in the open rooms and the glints of the lamps.
 import * as THREE from 'three';
 import {cached} from './places.mjs';
+import {fileBytes} from './files.mjs';
 import hubParts from '../models/hub_parts.bin';
 import hubLight from '../models/hub_light.webp';
 import hubHead from '../models/hub_parts.json';
@@ -29,15 +30,19 @@ import beltHead from '../models/belt_parts.json';
 import mineParts from '../models/mine_parts.bin';
 import mineLight from '../models/mine_light.webp';
 import mineHead from '../models/mine_parts.json';
+import postParts from '../models/post_parts.bin';
+import postLight from '../models/post_light.webp';
+import postHead from '../models/post_parts.json';
 
-const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead], dock: [dockParts, dockLight, dockHead], bay: [bayParts, bayLight, bayHead], belt: [beltParts, beltLight, beltHead], mine: [mineParts, mineLight, mineHead]};
+const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead], dock: [dockParts, dockLight, dockHead], bay: [bayParts, bayLight, bayHead], belt: [beltParts, beltLight, beltHead], mine: [mineParts, mineLight, mineHead], post: [postParts, postLight, postHead]};
 const kits = {};
 
 /** How bright the page shows a glowing material (the bake has its own strength for it). */
 const GLOW = {warm: 3.0, cold: 2.7, amber: 2.0, red: 1.8, cyan: 1.1, window: 1, furnace: 2.6};
 
 export async function loadKits() {
-  for (const [name, [bin, webp, head]] of Object.entries(FILES)) {
+  await Promise.all(Object.entries(FILES).map(async ([name, [binUrl, webpUrl, head]]) => {
+    const [bin, webp] = await Promise.all([fileBytes(binUrl), fileBytes(webpUrl)]);
     const bmp = await createImageBitmap(new Blob([webp], {type: 'image/webp'}), {imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none'});
     const light = new THREE.Texture(bmp);
     light.flipY = false;
@@ -45,7 +50,7 @@ export async function loadKits() {
     light.minFilter = light.magFilter = THREE.LinearFilter;
     light.needsUpdate = true;
     kits[name] = {bytes: bin, light, head};
-  }
+  }));
 }
 
 // ---------- parts to triangles (the twin of kit.py) ----------

@@ -13,6 +13,7 @@ import {R_P, MOON_C, R_M, MODE} from './frames.mjs';
 import {dist, norm} from './math.mjs';
 import {createShadows} from './shadows.mjs';
 import {createLightPool} from './lights.mjs';
+import {placeSeen} from './walk.mjs';
 import {shipContact} from './contact.mjs';
 
 const tq = (q) => new THREE.Quaternion(q[1], q[2], q[3], q[0]);
@@ -35,6 +36,7 @@ export function createView(world, places, opts = {}) {
   const camera = new THREE.PerspectiveCamera(opts.fov ?? 75, 16 / 9, 0.05, 1e12);
   camera.position.set(0, 0, 0);
   const scene = new THREE.Scene();
+  scene.matrixWorldAutoUpdate = false; // render() below places what is seen (walk.mjs)
   scene.background = new THREE.Color(0, 0, 0);
   // Fog for the city's haze; zero density away from the city (always set,
   // so no material is rebuilt when it comes and goes).
@@ -96,6 +98,7 @@ export function createView(world, places, opts = {}) {
     scene.add(b.group);
     built[id] = b;
   }
+  const pits = Object.values(built).filter((b) => b.cuts);
 
   // ---- the ship
   const ship = buildShip();
@@ -120,25 +123,33 @@ export function createView(world, places, opts = {}) {
     camera.quaternion.copy(camQuat);
     camera.updateMatrixWorld();
     lastCam[0] = cameraWorld[0]; lastCam[1] = cameraWorld[1]; lastCam[2] = cameraWorld[2];
+    // One place at a time has its ways down open in the moon's ground: the one
+    // the eyes are at, or the port while they are at none.
+    const ways = pits.find((b) => dist(b.origin, cameraWorld) < 1_000);
     for (const [id, b] of Object.entries(built)) {
       const d = dist(b.origin, cameraWorld);
       b.group.visible = d < 1_500_000;
       if (!b.group.visible) continue;
+      for (const c of b.group.children) if (c.userData.lodFar) c.visible = d < c.userData.lodFar;
       b.group.position.set(b.origin[0] - cameraWorld[0], b.origin[1] - cameraWorld[1], b.origin[2] - cameraWorld[2]);
-      if (b.cut) {
+      if (b.cut && !(ways && id === 'settlement')) {
         b.group.updateMatrix();
         const u = (id === 'settlement' ? moon : planet).material.uniforms;
         u.uCut.value.set(...b.cut); u.uCut2.value.set(0, 0, 0, 0); // the second one is of the place that was near last (the prison)
         u.uCutM.value.copy(b.group.matrix).invert();
+        if (u.uUnder) { u.uUnder.value = 0; u.uCut2.value.set(0, 0, 0, 0); }
       }
-      if (b.cuts && d < 2_000) {
+      if (b === ways) {
         b.group.updateMatrix();
         const u = moon.material.uniforms;
         u.uCut.value.set(...b.cuts[0]); u.uCut2.value.set(...(b.cuts[1] ?? [0, 0, 0, 0]));
-        u.uCutM.value.copy(b.group.matrix).invert(); u.uUnder.value = b.under;
+        u.uCutM.value.copy(b.group.matrix).invert();
       }
       const F = b.frame;
       const r = [cameraWorld[0] - F.origin[0], cameraWorld[1] - F.origin[1], cameraWorld[2] - F.origin[2]];
+      // Only eyes that went down see where the ground's skirts would hang; from
+      // the yard a coarse patch that lies low is still ground, not a hole.
+      if (b === ways) moon.material.uniforms.uUnder.value = r[0] * F.y[0] + r[1] * F.y[1] + r[2] * F.y[2] < 0.6 ? b.under : 0;
       b.update(dt, [r[0] * F.x[0] + r[1] * F.x[1] + r[2] * F.x[2], r[0] * F.y[0] + r[1] * F.y[1] + r[2] * F.y[2], r[0] * F.z[0] + r[1] * F.z[1] + r[2] * F.z[2]]);
     }
     ship.group.position.set(shipPose.pos[0] - cameraWorld[0], shipPose.pos[1] - cameraWorld[1], shipPose.pos[2] - cameraWorld[2]);
@@ -218,6 +229,7 @@ export function createView(world, places, opts = {}) {
     // One draw of everything into a corner of the canvas, 32 × 18 pixels.
     const px = renderer.getPixelRatio();
     renderer.setViewport(0, 0, 32 / px, 18 / px);
+    placeSeen(scene, true);
     renderer.render(scene, camera);
     shadows.after();
     for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; }
@@ -226,6 +238,7 @@ export function createView(world, places, opts = {}) {
 
   function render() {
     renderer.info.reset();
+    placeSeen(scene);
     renderer.render(scene, camera);
     shadows.after();
   }

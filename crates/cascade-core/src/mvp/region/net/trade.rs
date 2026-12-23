@@ -34,6 +34,9 @@ const PLAYER_V: f64 = 12.5;
 const MOST_JOBS: usize = 3;
 /// The council's water for the settlement, crates.
 pub const COUNCIL: usize = 6;
+/// So long a working pump waits for the player's tanker before the network's
+/// own ones carry water to the settlement, seconds.
+const ERRAND_S: f64 = 1_800.0;
 const COUNCIL_MARK: &str = "council";
 
 /// A dock that is kept for the player.
@@ -150,6 +153,10 @@ pub struct Trade {
     pub jobs: Vec<Job>,
     /// Crates of the council's water that are home.
     pub council_home: usize,
+    /// The settlement's water is left to the player's tanker, and for how
+    /// long the pump has worked since.
+    errand: bool,
+    waited: f64,
     next: u64,
     acc: f64,
     think: f64,
@@ -182,6 +189,12 @@ impl Trade {
             && net.water < net.goods.len()
         {
             promised[i][net.water] += (COUNCIL - self.council_home) as i64;
+        }
+        if self.errand
+            && let Some(i) = net.index("settlement")
+            && net.water < net.goods.len()
+        {
+            coming[i][net.water] += net.nodes[i].cap[net.water] / U;
         }
     }
 }
@@ -364,6 +377,15 @@ impl World {
         id
     }
 
+    /// A crate that was taken off somebody's truck on the road: noted at once,
+    /// the beam does not count it a second time.
+    pub(crate) fn trade_crate_off(&mut self, good: &str, owner: &str, loc: Loc) -> String {
+        let g = self.region.net.goods.iter().position(|x| x == good);
+        let id = self.trade_crate(g.unwrap_or(0), owner, None, loc);
+        self.region.net.trade.noted.insert(id.clone());
+        id
+    }
+
     /// The crates of a lost truck, round its wreck; a job to bring them back.
     pub(super) fn net_spill(&mut self, car: usize, load: &[usize], to: usize) {
         if load.is_empty() {
@@ -461,11 +483,26 @@ impl World {
             self.trade_docked();
             self.trade_thefts();
             self.trade_deadlines();
+            self.trade_errand(0.5);
         }
         if self.region.net.trade.think >= 6.0 {
             self.region.net.trade.think = 0.0;
             self.trade_new_jobs(0);
         }
+    }
+
+    /// While the council's errand is the player's, the network's tankers do
+    /// not race it: the taps open with the water that the player brings.
+    fn trade_errand(&mut self, dt: f64) {
+        let on = self.region.net.trade.council_home < COUNCIL && self.story_active("water");
+        let net = &mut self.region.net;
+        let pours = net
+            .index("icework")
+            .is_some_and(|i| net.gives(i, net.water));
+        if on && pours {
+            net.trade.waited += dt;
+        }
+        net.trade.errand = on && net.trade.waited < ERRAND_S;
     }
 
     /// What the boards show when the day begins.
@@ -1569,12 +1606,28 @@ impl World {
             })
     }
 
-    /// `net_loader {place, dock}` at a loader's panel: the player's crates
+    /// The loader's panel within reach: the named dock's (two panels may stand
+    /// on one island), or the nearest one.
+    fn trade_panel(&self, p: V3, dock: Option<&str>) -> Res<(String, Value, V3)> {
+        let Some(dock) = dock else {
+            return self.at_spot(p, "loader", 3.2);
+        };
+        self.spots_of("loader")
+            .into_iter()
+            .filter(|s| s.1["dock"].as_str() == Some(dock))
+            .map(|s| (dist(s.2, p), s))
+            .filter(|x| x.0 <= 3.2)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|x| x.1)
+            .ok_or_else(|| "до пульта погрузчика не дотянуться".into())
+    }
+
+    /// `net_loader {dock?}` at a loader's panel: the player's crates
     /// from the yard into the vehicle in the dock, or, when there are none,
     /// from the vehicle into the yard.
     fn a_net_loader(&mut self, a: &Value) -> Res<Value> {
         let p = self.actor_pos(a)?;
-        let (place, s, _) = self.at_spot(p, "loader", 3.2)?;
+        let (place, s, _) = self.trade_panel(p, a["dock"].as_str())?;
         let node = self.node_of_place(&place).ok_or("погрузчик не отвечает")?;
         let n = self
             .region
@@ -2014,16 +2067,28 @@ impl World {
                 Ok(json!({"car": "v_truck2", "idx": i}))
             }
             "filler" => {
-                self.net_machine("icework", "icework_pump", true);
+                self.pump_sound();
                 self.trade_story_at("fill");
                 self.region.net.trade.council_home = 0;
+                self.region.net.trade.waited = 0.0;
                 let i = self.trade_stand("v_truck1", "icework", "dock_1")?;
+                self.region.net.trade.ops.retain(|o| o.car != Some(i));
+                // The tanker is empty: what a start before left in it goes back.
+                let (ice, water) = (self.region.net.index("icework"), self.region.net.water);
+                for id in self.fleet_cells(i).into_iter().flatten() {
+                    self.move_item(&id, Loc::Gone);
+                    if let Some(n) = ice {
+                        self.region.net.nodes[n].stock[water] += U;
+                        self.region.net.ledger.given[water] += U;
+                    }
+                }
                 Ok(json!({"car": "v_truck1", "idx": i}))
             }
             "tanker" => {
-                self.net_machine("icework", "icework_pump", true);
+                self.pump_sound();
                 self.trade_story_at("back");
                 self.region.net.trade.council_home = 0;
+                self.region.net.trade.waited = 0.0;
                 let i = self.trade_stand("v_truck1", "settlement", "dock_2")?;
                 let water = self.region.net.water;
                 let have: Vec<Option<String>> = self.fleet_cells(i);

@@ -63,6 +63,33 @@ export function addMachineSounds() {
     /** The lid on its hinges: a short creak, or a heavy shut and four snaps. */
     lid_open(E, t, o) { const d = out(E, t, o); burst(E, d, t, 'white', 'highpass', 2600, 4200, 0.7, 0.25, 0.22, 0.01); tone(E, d, t + 0.03, 'sawtooth', 210, 330, 0.28, 0.045, 0.06); tone(E, d, t + 0.2, 'sawtooth', 300, 240, 0.22, 0.03, 0.05); tone(E, d, t + 0.5, 'sine', 84, 60, 0.12, 0.35, 0.004); metal(E, d, t + 0.5, 260, 0.3, 0.07, [1, 2.1, 3.4]); },
     lid_shut(E, t, o) { const d = out(E, t, {...o, wet: 0.15}); burst(E, d, t, 'pink', 'bandpass', 700, 400, 1, 0.22, 0.12, 0.08); tone(E, d, t + 0.28, 'sine', 96, 40, 0.28, 1.0, 0.002); burst(E, d, t + 0.28, 'brown', 'lowpass', 1100, 240, 0.7, 0.16, 0.9, 0.002); metal(E, d, t + 0.285, 230, 0.4, 0.13, [1, 1.83, 2.9, 4.2]); for (let i = 0; i < 4; i++) { burst(E, d, t + 0.46 + i * 0.075, 'white', 'highpass', 2800, 2200, 0.8, 0.018, 0.4, 0.001); tone(E, d, t + 0.46 + i * 0.075, 'sine', 230, 140, 0.04, 0.35, 0.001); } },
+    /** One drop of a leaking parcel. */
+    drip(E, t, o) { const d = out(E, t, o), f = 780 + 520 * Math.random(); tone(E, d, t, 'sine', f, f * 1.9, 0.045, 0.5, 0.002); burst(E, d, t + 0.01, 'white', 'bandpass', 3200, 2200, 2, 0.012, 0.18, 0.001); },
+    /** Knuckles on a glass pipe: a dull one is full, a ringing one is empty. */
+    knock(E, t, o) {
+      const d = out(E, t, o), f = o.full ?? 0;
+      for (const [x, k] of [[0, 1], [0.17, 0.8]]) {
+        tone(E, d, t + x, 'sine', 210 - 70 * f, 120 - 40 * f, 0.05 + 0.05 * f, 0.7 * k, 0.001); burst(E, d, t + x, 'white', 'bandpass', 2100 - 900 * f, 1200, 1.4, 0.02, 0.4 * k, 0.001);
+        metal(E, d, t + x, 1180 - 320 * f, 0.75 - 0.6 * f, (0.2 - 0.16 * f) * k, [1, 2.31, 3.87]);
+      }
+    },
+    /** A box shaken six times: what is in it has its own voice (`good`; `leak`: water in it; `load` −1 half empty, 1 packed tight). */
+    shake(E, t, o) {
+      const d = out(E, t, o), g = o.good, load = o.load ?? 0, r = () => 0.8 + 0.4 * Math.random();
+      for (let i = 0; i < 6; i++) {
+        const a = t + 0.075 + i * 0.15, v = Math.sqrt(Math.sin(Math.PI * (i + 0.5) / 6)) * (load < 0 ? 1.25 : load > 0 ? 0.25 : 1), n = (k) => (load > 0 ? 0 : load < 0 ? k + 2 : k);
+        tone(E, d, a, 'sine', 128, 74, 0.07, load > 0 ? 0.6 : 0.24, 0.003);
+        if (g === 'parts') for (let j = 0; j < n(3); j++) { metal(E, d, a + j * 0.026 * r(), 850 + 800 * Math.random(), 0.09, 0.15 * v, [1, 2.2, 3.7]); burst(E, d, a + j * 0.028, 'white', 'highpass', 3000, 2400, 0.9, 0.012, 0.3 * v, 0.001); }
+        else if (g === 'meds') for (let j = 0; j < n(3); j++) metal(E, d, a + j * 0.034 * r(), 2500 + 900 * Math.random(), 0.16, 0.085 * v, [1, 1.51, 2.7]);
+        else if (g === 'cells') { tone(E, d, a, 'sine', 92, 46, 0.12, 0.75 * v, 0.002); burst(E, d, a, 'brown', 'lowpass', 720, 240, 0.8, 0.08, 0.6 * v, 0.002); metal(E, d, a + 0.012, 430, 0.12, 0.06 * v, [1, 2.7]); }
+        else if (g === 'ammo') for (let j = 0; j < n(5); j++) burst(E, d, a + j * 0.016 * r(), 'white', 'bandpass', 1500 + 900 * Math.random(), 1100, 2.2, 0.02, 0.36 * v, 0.001);
+        else if (g === 'modules') burst(E, d, a, 'pink', 'bandpass', 720, 500, 1.2, 0.05, 0.4 * v, 0.003);
+        else { burst(E, d, a, 'pink', 'bandpass', 1500, 700, 0.9, 0.12, 0.42 * v, 0.02); tone(E, d, a + 0.02, 'sine', 112, 60, 0.08, 0.35 * v, 0.003); }
+        if (o.leak) { burst(E, d, a + 0.02, 'pink', 'bandpass', 480, 1500, 2.4, 0.16, 0.7 * v, 0.03); tone(E, d, a + 0.06, 'sine', 300, 640, 0.08, 0.10 * v, 0.02); }
+      }
+      // A ship module under a seal wakes up and answers.
+      if (g === 'modules') { beep(E, d, t + 1.05, 1568, 0.05, 0.10); beep(E, d, t + 1.17, 2093, 0.09, 0.11); }
+    },
     /** The node slides into its seat and locks; or out of it. */
     node_in(E, t, o) { const d = out(E, t, o); burst(E, d, t, 'pink', 'bandpass', 900, 1700, 1.5, 0.2, 0.28, 0.05); tone(E, d, t + 0.2, 'sine', 130, 58, 0.16, 0.9, 0.002); burst(E, d, t + 0.2, 'white', 'bandpass', 1700, 800, 1.2, 0.05, 0.6, 0.001); metal(E, d, t + 0.21, 640, 0.35, 0.12, [1, 2.4, 3.7]); burst(E, d, t + 0.33, 'white', 'highpass', 3000, 3000, 0.8, 0.014, 0.6, 0.001); tone(E, d, t + 0.33, 'sine', 310, 200, 0.04, 0.4, 0.001); beep(E, d, t + 0.42, 988, 0.06, 0.05); beep(E, d, t + 0.51, 1318, 0.09, 0.05); },
     node_out(E, t, o) { const d = out(E, t, o); burst(E, d, t, 'white', 'highpass', 2600, 2000, 0.8, 0.016, 0.5, 0.001); tone(E, d, t, 'sine', 180, 110, 0.06, 0.4, 0.002); burst(E, d, t + 0.06, 'pink', 'bandpass', 1500, 700, 1.4, 0.28, 0.3, 0.04); metal(E, d, t + 0.1, 420, 0.3, 0.07, [1, 2.2, 3.6]); if (o.broken) for (let i = 0; i < 5; i++) burst(E, d, t + 0.18 + i * 0.07 * (0.7 + 0.6 * Math.random()), 'white', 'bandpass', 2600 + 900 * Math.random(), 1600, 3, 0.03, 0.16, 0.001); },

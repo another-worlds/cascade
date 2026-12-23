@@ -21,6 +21,7 @@ import {createLaw} from './law.mjs';
 import {createPrison} from './prison.mjs';
 import {createSquads} from './squads.mjs';
 import {createStory} from './story.mjs';
+import {createPlaceSounds} from './place-sounds.mjs';
 import {JUMPS as VIEWS} from './look2.mjs';
 
 export function createRegion({core, game, view, devices, work, places}) {
@@ -44,7 +45,7 @@ export function createRegion({core, game, view, devices, work, places}) {
     R.refresh(); R.W.refresh();
     R.log.push({t: +g.t.toFixed(2), kind, ok: !!r.ok, reason: r.reason ?? null, d: target ? +dist(eye, target).toFixed(3) : null, reach});
     if (R.log.length > 3000) R.log.shift();
-    if (!r.ok && r.reason && !quiet) R.toast(r.reason);
+    if (!r.ok && r.reason && !quiet) R.toast(r.reason[0].toUpperCase() + r.reason.slice(1));
     return r;
   };
   R.frameOf = (place) => g.frames[place];
@@ -126,8 +127,9 @@ export function createRegion({core, game, view, devices, work, places}) {
   R.prison = createPrison(R);
   R.squads = createSquads(R);
   R.story = createStory(R);
+  R.air = createPlaceSounds(R);
   // Keys go through the parts in this order, prompts too.
-  R.parts = [R.screens, R.vehicles, R.prison, R.law, R.squads, R.forge, R.shift, R.labour, R.rest, R.hands, R.net, R.story, R.roads, R.ground];
+  R.parts = [R.screens, R.vehicles, R.prison, R.law, R.squads, R.forge, R.shift, R.labour, R.rest, R.hands, R.net, R.story, R.roads, R.ground, R.air];
   // The parts' own starts for the debugger (GAMEPLAY.md, `jumps`).
   R.jumpList = () => [...R.parts.flatMap((p) => (typeof p?.jumps === 'function' ? p.jumps() : p?.jumps) ?? []), ...VIEWS];
   /** What is under the feet there, for the footsteps: null when it is not ours. */
@@ -166,7 +168,8 @@ export function createRegion({core, game, view, devices, work, places}) {
     press(code) { return !!first('press', code); },
     release(code) { for (const p of R.parts) p?.release?.(code); },
     wheel(d) { return !!first('wheel', d); },
-    prompt() { for (const p of R.parts) { const v = p?.prompt?.(); if (v) { R.asker = p; R.askedT = g.t; return v; } } R.asker = null; return null; },
+    /** The line for the visor, asked in the same order as the key: what is written is what E does. */
+    prompt() { for (const p of asked) { const v = p?.prompt?.(); if (v) { R.asker = p; R.askedT = g.t; return v; } } R.asker = null; return null; },
     /** A new fact of the core, for every part that listens (`fact(f)`). */
     fact(f) { for (const p of R.parts) p?.fact?.(f); },
     /** The sound's director asks each frame: a part sets continuous voices in T (`voices(T, ear)`). */

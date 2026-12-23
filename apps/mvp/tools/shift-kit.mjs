@@ -33,7 +33,7 @@ export function installShift([net, ways]) {
       M.advance(1.2); // a person reads the label first
       const press = (k) => { B.to('post'); B.press(k); };
       const atLight = () => { need(wait(() => { const q = B.l().parcels.find((x) => x.id === p.id); return q && q.at === 'in' && q.s > 21.5; }, 25), 'it does not come to the light'); };
-      const grab = () => { atLight(); B.to('light'); const f = B.eye('parcel', p.id); need(f?.kind === 'parcel' && f.id === p.id, `the eyes are not on the parcel ${p.id}: ${f?.kind} ${f?.id}`); B.key('KeyE'); M.advance(0.5); need(S.held()?.id === p.id, `not in the hands: ${JSON.stringify(R.log.at(-1))}`); };
+      const grab = () => { atLight(); B.to('light'); const f = B.eye('parcel', p.id); need(f?.kind === 'parcel' && f.id === p.id, `the eyes are not on the parcel ${p.id}: ${f?.kind} ${f?.id}`); const said = M.visorLines().join(' '); need(said.includes(p.to ?? 'порван') && said.includes('E — взять'), `the visor names another parcel: ${said}`); B.key('KeyE'); M.advance(0.5); need(S.held()?.id === p.id, `not in the hands: ${JSON.stringify(R.log.at(-1))}`); };
       /** Put it on the rollers when there is room; a press while the hands move does nothing. */
       const back = (z) => {
         B.look(g.frames.hub.toSys([6, 0.957, z]));
@@ -41,10 +41,13 @@ export function installShift([net, ways]) {
         need(wait(() => { if (!R.hands.busy) B.key('KeyE'); return !S.held(); }, 14), 'no room on the rollers');
       };
       if (p.kind === 'leak' || off) {
-        grab(); B.to('post'); B.to('table');
+        grab(); B.to('post');
+        // What is inside answers to a shake.
+        M.advance(0.4); B.key('KeyF'); M.advance(0.9); B.inside = M.visorLines()[0]; M.advance(0.3);
+        B.to('table');
         const f = B.eye('table'); need(f?.kind === 'spot' && f.to === 'table', `the table is not under the eyes: ${f?.kind} ${f?.to}`);
         B.key('KeyE'); M.advance(0.4); B.to('post');
-        return {id: p.id, how: p.kind === 'leak' ? 'leak → table' : 'mass → table'};
+        return {id: p.id, how: p.kind === 'leak' ? 'leak → table' : 'mass → table', inside: B.inside};
       }
       if (!p.to) {
         grab();
@@ -79,11 +82,11 @@ export async function workShift({ev, log, check}, on = async () => {}) {
   await ev(() => __bot.press('start'));
   const start = await ev(() => ({stage: __bot.l().stage, n: __bot.l().parcels.length}));
   check('the green button starts the shift', start.stage === 'work' && start.n >= 4, start);
-  let trapped = false;
+  let trapped = false, inside = '';
   for (let n = 0; n < 60; n++) {
     const r = await ev((trap) => __bot.one({trap}), !trapped && n > 4);
     if (r.done) break;
-    trapped ||= !!r.trapped;
+    trapped ||= !!r.trapped; inside += r.inside ?? '';
     const s = await ev(() => { const l = __bot.l(); return {ok: l.ok, bad: l.bad, due: l.due, speed: +l.speed.toFixed(2)}; });
     log(`parcel ${r.id}`, {...r, ...s});
     await on(n);
@@ -91,6 +94,7 @@ export async function workShift({ev, log, check}, on = async () => {}) {
   const done = await ev(() => { const l = __bot.l(); return {stage: l.stage, norm: l.norm, ok: l.ok, bad: l.bad, hand: l.hand, due: l.due, clean: l.clean, time: +(l.time / 60).toFixed(1), t: __bot.g.t}; });
   log('the end of the shift', done);
   check('the norm is done', done.stage === 'done' && done.ok >= done.norm, done);
+  check('a parcel shaken in the hands tells what is wrong with it', /плещется/.test(inside) && /полупусто|доверху/.test(inside), inside);
   check('a caught mistake is not a mistake', trapped && done.bad === 0 && done.clean, done);
   return done;
 }

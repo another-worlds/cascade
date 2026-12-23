@@ -12,6 +12,7 @@
 //! `law/patrol.rs`.
 use super::super::World;
 use super::super::economy::{Loc, Res};
+use super::super::impact::DEFENCE_S;
 use super::super::math::{V3, dist, dot, len, mad, norm, scale, sub};
 use super::super::terrain::{MOON, MOON_CENTER, R_M};
 use super::Region;
@@ -39,6 +40,8 @@ pub const STAGES: &[&str] = &["start", "records", "arrest", "ride"];
 const SUN: V3 = [0.55, 0.42, 0.72];
 /// Seconds between two looks of everybody who watches.
 const LOOK: f64 = 0.2;
+/// Somebody of a town hit by the player sits on their heels that long, seconds.
+const HURT_S: f64 = 90.0;
 
 // ---------------------------------------------------------------- the data
 
@@ -254,6 +257,8 @@ pub struct Law {
     warned: BTreeMap<String, f64>,
     /// Witnesses who were frightened: who → until when they mind nothing.
     scared: BTreeMap<String, f64>,
+    /// People the player hit: who → until when they sit on their heels.
+    hurt: BTreeMap<String, f64>,
     next: u64,
     /// The lights of the yards, system frame.
     lamps: Option<Vec<V3>>,
@@ -801,6 +806,30 @@ impl World {
                 },
             ));
         }
+        // The garrison's soldiers on foot.
+        for g in &self.region.squads.groups {
+            for (n, m) in g.men.iter().enumerate() {
+                let on_foot = g.side == Side::Garrison && m.fights() && m.seat.is_none();
+                let eye = mad(m.pos, norm(sub(m.pos, MOON_CENTER)), m.eye());
+                let d = dist(eye, at);
+                if !on_foot || d > max {
+                    continue;
+                }
+                let f = self.region.geo.axes(m.at[0], m.at[1]);
+                out.push((
+                    d,
+                    Witness {
+                        id: format!("{}/{n}", g.id),
+                        kind: "squad".into(),
+                        name: m.name.clone(),
+                        pos: eye,
+                        look: mad(scale(f.0, -m.yaw.sin()), f.2, -m.yaw.cos()),
+                        state: "look".into(),
+                        ..Witness::default()
+                    },
+                ));
+            }
+        }
         let scared = &self.region.law.scared;
         out.retain(|(_, w)| scared.get(&w.id).is_none_or(|t| *t < self.t));
         out.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -915,12 +944,11 @@ impl World {
         };
     }
 
-    /// A line that this kind of witness says.
-    fn law_words(&self, kind: &str) -> String {
+    /// A line that this kind of witness says of this deed.
+    fn law_words(&self, kind: &str, deed: &str) -> String {
         let l = &self.region.law;
-        l.data
-            .witness
-            .get(kind)
+        let own = l.data.witness.get(&format!("{kind}/{deed}"));
+        own.or_else(|| l.data.witness.get(kind))
             .and_then(|v| v.get(l.next as usize % v.len().max(1)))
             .cloned()
             .unwrap_or_default()
@@ -938,6 +966,7 @@ impl World {
         let mut deeds = std::mem::take(&mut self.region.law.deeds);
         let mut done: Vec<(Deed, Witness)> = Vec::new();
         for d in deeds.iter_mut() {
+            let loud = matches!(d.kind.as_str(), "gunfire" | "wound" | "murder");
             for k in 0..d.wits.len() {
                 let mut w = d.wits[k].clone();
                 // A driver's eyes move with the vehicle.
@@ -947,6 +976,15 @@ impl World {
                     let c = &self.region.fleet.cars[i];
                     w.pos = c.to_system(s.eye);
                     w.look = c.fwd();
+                }
+                // A shot turns every head, and a driver looks round when it is
+                // his own load that somebody takes.
+                let own = d.kind == "theft" && w.kind == "driver" && dist(w.pos, d.at) < 10.0;
+                if (loud || own)
+                    && w.kind != "camera"
+                    && let Some((p, _)) = shape
+                {
+                    w.look = sub(p, w.pos);
                 }
                 let sees = shape.is_some_and(|(p, car)| self.law_sees(&w, p, lit, car.is_some()));
                 match w.state.as_str() {
@@ -1054,11 +1092,17 @@ impl World {
         if d.kind == "seen" {
             return;
         }
-        let words = self.law_words(&w.kind);
+        let hurt = self.region.law.hurt.contains_key(&w.id);
+        let words = self.law_words(&w.kind, if hurt { "hurt" } else { &d.kind });
         self.fact(
             "crime_seen",
             json!({"deed": d.id, "witness": w.id, "place": w.place, "name": w.name, "at": w.pos, "says": words, "s": w.total_s}),
         );
+        // The visor tells of the report that comes through first, not of every voice.
+        let earlier = |x: &Witness| x.state == "call" && x.left_s <= w.left_s;
+        if d.wits.iter().any(earlier) {
+            return;
+        }
         self.law_say(
             &w.name,
             &format!("{}: «{words}»", w.name),
@@ -1073,7 +1117,9 @@ impl World {
             "report_lost",
             json!({"deed": d.id, "witness": w.id, "why": why}),
         );
-        if d.kind != "seen" {
+        // While another voice still reports there is nothing to be glad of.
+        let more = |x: &Witness| x.id != w.id && matches!(x.state.as_str(), "call" | "wait");
+        if d.kind != "seen" && !d.wits.iter().any(more) {
             self.law_say("", a, b, "ok", Some(w.pos));
         }
     }
@@ -1304,8 +1350,12 @@ impl World {
         self.region.law.read = self.facts.len();
         let mut deeds: Vec<(&str, String, V3, String, Option<i64>)> = Vec::new();
         let mut fines: Vec<(i64, String)> = Vec::new();
+        let mut shots: Vec<(V3, V3)> = Vec::new();
         for f in &self.facts[from..] {
             match f.kind.as_str() {
+                "shot" if f.data["by"] == "player" => {
+                    shots.extend(local3(&f.data["from"]).zip(local3(&f.data["to"])));
+                }
                 // The port takes its fines at once: one register for all.
                 "fine" => {
                     let why = f.data["why"].as_str().unwrap_or("нарушение посадки");
@@ -1339,6 +1389,9 @@ impl World {
         for (kind, org, at, how, fine) in deeds {
             self.law_deed(kind, &org, at, &how, fine);
         }
+        for (a, b) in shots {
+            self.law_wound(a, b);
+        }
         for (fine, how) in fines {
             let id = self.law_id("r");
             let def = self.region.law.data.crimes.get("corridor").cloned();
@@ -1357,6 +1410,77 @@ impl World {
                 ..Record::default()
             });
         }
+    }
+
+    /// A bolt of the player goes through somebody of a town: a wound, worse
+    /// than gunfire. In a fight with raiders nobody asks about a stray one.
+    fn law_wound(&mut self, from: V3, to: V3) {
+        let now = self.t;
+        let l = dist(from, to);
+        let raid = (self.region.squads.groups.iter())
+            .filter(|g| g.side == Side::Rust)
+            .flat_map(|g| &g.men)
+            .any(|m| m.fights() && dist(m.pos, from) < 150.0);
+        let fight = raid || now - self.fight.fighter.last_hit_t < DEFENCE_S;
+        if l < 0.1 || fight || self.law_holds() || self.prison_holds() {
+            return;
+        }
+        let dir = scale(sub(to, from), 1.0 / l);
+        let mut best: Option<(f64, String, Value, V3)> = None;
+        for (pid, pl) in &self.places.list {
+            let near = dist(pl.frame.origin, from) < pl.radius.max(700.0) + l;
+            if !near || matches!(pid.as_str(), "raiders" | "prison") {
+                continue;
+            }
+            let up = pl.frame.dir_to_system([0.0, 1.0, 0.0]);
+            for s in &pl.spots {
+                if !matches!(s["kind"].as_str(), Some("npc" | "guard")) {
+                    continue;
+                }
+                let Some(feet) = local3(&s["pos"]).map(|q| pl.frame.to_system(q)) else {
+                    continue;
+                };
+                let tall = if s["pose"] == "sit" { 1.25 } else { 1.7 };
+                let k = dot(sub(mad(feet, up, tall * 0.5), from), dir);
+                if k <= 0.0 || k > l + 0.3 || best.as_ref().is_some_and(|b| b.0 < k) {
+                    continue;
+                }
+                let p = mad(from, dir, k);
+                let h = dot(sub(p, feet), up).clamp(0.2, tall - 0.12);
+                if dist(p, mad(feet, up, h)) < 0.3 {
+                    best = Some((k, pid.clone(), s.clone(), p));
+                }
+            }
+        }
+        let Some((_, place, spot, at)) = best else {
+            return;
+        };
+        let id = spot["id"].as_str().unwrap_or("").to_string();
+        let name = spot["name"].as_str().unwrap_or("прохожий").to_string();
+        let hurt = &mut self.region.law.hurt;
+        hurt.retain(|_, t| now < *t);
+        if hurt.insert(id.clone(), now + HURT_S).is_some() {
+            return;
+        }
+        self.fact(
+            "person_hit",
+            json!({"place": place, "spot": id, "name": name, "at": at, "s": HURT_S}),
+        );
+        let Some((_, org)) = self.peopled(at) else {
+            return;
+        };
+        let how = format!("ранен человек: {name}");
+        // The shots that were just heard are this very deed.
+        let deeds = &mut self.region.law.deeds;
+        if let Some(d) = deeds
+            .iter_mut()
+            .find(|d| d.kind == "gunfire" && d.org == org)
+        {
+            d.kind = "wound".into();
+            d.how = how;
+            return;
+        }
+        self.law_crime("wound", &org, at, &how);
     }
 
     /// Terms that ran out: the fine doubles once and the garrison looks for
@@ -1643,11 +1767,12 @@ impl World {
 
     /// A witness says a last word and reports nothing.
     fn law_quiet(&mut self, i: usize, k: usize, how: &str) {
-        let words = self.law_words(how);
+        let words = self.law_words(how, "");
         let d = &mut self.region.law.deeds[i];
         let w = &mut d.wits[k];
         w.state = "quiet".into();
         let (id, who, pos, deed) = (w.id.clone(), w.name.clone(), w.pos, d.id.clone());
+        let more = d.wits.iter().any(|x| x.state == "call");
         self.fact(
             "report_stopped",
             json!({"deed": deed, "witness": id, "how": how}),
@@ -1655,7 +1780,11 @@ impl World {
         self.law_say(
             &who,
             &format!("{who}: «{words}»"),
-            "доклада не будет",
+            if more {
+                "но докладывает ещё один"
+            } else {
+                "доклада не будет"
+            },
             "ok",
             Some(pos),
         );
@@ -1800,6 +1929,7 @@ impl World {
     /// Before any start of the debugger: no patrol, nobody is held. For the
     /// prison's own starts there is a record that brought the player there.
     pub(crate) fn law_before_setup(&mut self, scenario: &str, stage: &str) {
+        self.prison_forget();
         let l = &self.region.law;
         if l.status != "free" || !l.patrol.state.is_empty() || !l.deeds.is_empty() {
             if self.law_holds() {
@@ -1820,6 +1950,14 @@ impl World {
             n: self.region.law.said.n,
             ..Said::default()
         };
+    }
+
+    /// Before any other jump of the debugger: who is held (the arrest, the
+    /// ride, a term) is free first. Who is wanted stays wanted.
+    pub(crate) fn law_before_warp(&mut self) {
+        if self.law_holds() || self.prison_holds() {
+            self.law_before_setup("", "");
+        }
     }
 
     pub(crate) fn law_setup(&mut self, scenario: &str, stage: &str) -> Option<Res<Value>> {
@@ -1904,6 +2042,7 @@ impl World {
             ..Said::default()
         };
         self.law_rep("garrison", 70, "помощь посту");
+        self.debug_credits(200);
         let desks = self.places.terminals_of("law");
         let desk = ["settlement", "garrison"]
             .iter()

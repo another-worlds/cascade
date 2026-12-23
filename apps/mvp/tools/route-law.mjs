@@ -7,6 +7,7 @@
 //   hush    out of the rover and to the witness in time: money, no record
 //   desk    at the law's desk: one record paid, then the rest, the reputation
 //   run     drives on when told to stop: shots at the wheels
+//   shoot   one bolt from the carbine into the loader: a wound, level 2
 //   story   (--from=story) the story «Тишина» in one run: the card of the start
 //           screen → the theft → the patrol → the ride → the intake → the cell;
 //           story-prison.mjs goes on from there in the same page (law-way.mjs)
@@ -16,8 +17,8 @@
 import {runBot} from './region-bot.mjs';
 import {storyToCell, crime, giveUp, toTheGate} from './law-way.mjs';
 
-runBot('route-law', async ({opt, log, check, shot, ev}) => {
-  const bot = {ev, log, check, shot};
+runBot('route-law', async ({opt, log, check, shot, sound, ev}) => {
+  const bot = {ev, log, check, shot, sound};
   if (opt.from === 'story') { await storyToCell(bot); return; }
   const on = (n) => !opt.only || opt.only.split(',').includes(n);
   await ev(() => {
@@ -45,6 +46,25 @@ runBot('route-law', async ({opt, log, check, shot, ev}) => {
     await toTheGate(bot, 'theft');
   }
 
+  if (on('shoot')) {
+    const a = await ev(() => {
+      const B = window.__bot, {M, R, g} = B;
+      B.jump('story-prison');
+      const p = M.view.built.farm.people.byId.farm_loader.person, at = () => g.frames.farm.toSys([p.x, 1.15 * p.k, p.z]);
+      B.key('Digit2'); M.advance(1.5);
+      B.look(at()); M.advance(0.2); B.look(at());
+      const e0 = R.log.length;
+      M.input({Mouse0: true}); M.advance(1 / 60); M.input({Mouse0: false}); M.advance(0.9);
+      return {tool: R.W.tool, shot: M.core.facts?.(0)?.filter?.((f) => f.kind === 'shot').length, duck: +(p.duck ?? 0).toFixed(2), down: [...R.law.cast.down.keys()], report: B.law().report?.witness, acts: R.log.slice(e0).map((x) => x.kind + (x.ok ? '' : ' no'))};
+    });
+    log('one bolt into the loader', a);
+    check('who is hit goes down and stays there', a.down[0] === 'farm_loader' && a.duck > 0.9, a);
+    await shot('wounded');
+    const b = await ev(() => { const B = window.__bot, t = B.until(() => B.law().crimes.length, 20); return {t, crimes: B.law().crimes.map((c) => [c.kind, c.level]), status: B.law().status, patrol: B.law().patrol?.state, duck: B.M.view.built.farm.people.byId.farm_loader.person.duck}; });
+    log('written down', b);
+    check('a wound is a crime of the second level, the patrol sets off', b.crimes.some((c) => c[0] === 'wound' && c[1] === 2) && b.status === 'wanted' && b.duck > 0.9, b);
+  }
+
   if (on('foot')) {
     const a = await ev(() => { const B = window.__bot, {M} = B; const r = B.jump('law-arrest'); const t = B.until(() => B.law().patrol?.yield, 30); M.advance(0.3); return {r: r?.frame, t, lines: B.lines(), state: B.law().patrol?.state}; });
     log('the patrol is near', a);
@@ -69,10 +89,13 @@ runBot('route-law', async ({opt, log, check, shot, ev}) => {
       B.jump('story-prison');
       const w0 = R.wallet();
       B.key('KeyE'); M.advance(1.6);
+      const at = {anim: !!g.anim, riding: R.vehicles.riding?.id, lines: B.lines()};
       const t = B.until(() => B.law().report, 6);
       B.key('KeyY'); M.advance(1.4);
       // Run to him: his own frame, one straight line across the yard.
-      const q = B.law().report, f = g.frames.farm, me = f.toLocal(B.G.eyeWorld()), p = f.toLocal(q.pos), L = Math.hypot(p[0] - me[0], p[2] - me[2]), k = (L - 1.9) / L;
+      const q = B.law().report;
+      if (!q) return {t, at, now: R.vehicles.riding?.id ?? g.frame.id, said: B.law().said, status: B.law().status, crimes: B.law().crimes.length, acts: R.log.slice(-5)};
+      const f = g.frames.farm, me = f.toLocal(B.G.eyeWorld()), p = f.toLocal(q.pos), L = Math.hypot(p[0] - me[0], p[2] - me[2]), k = (L - 1.9) / L;
       B.walk([[me[0] + (p[0] - me[0]) * k, me[2] + (p[2] - me[2]) * k]], {run: true, tol: 0.4, max: 14});
       B.look(B.law().report?.pos ?? q.pos);
       return {t, left: B.law().report?.left_s, price: B.law().report?.price, lines: B.lines(), w0};

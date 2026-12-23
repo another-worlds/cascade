@@ -789,6 +789,7 @@ impl World {
             let car = c.id.clone();
             for (cell, busy) in self.fleet_cells(i).iter().enumerate() {
                 if busy.is_none()
+                    && !self.car_bed_busy(i, cell)
                     && self
                         .fleet_cell(i, cell)
                         .is_some_and(|q| dist(q, pos) <= CAR_SNAP_M)
@@ -822,7 +823,7 @@ impl World {
                 dist(pl.frame.origin, pos) <= r
             })
             .min_by(|a, b| dist(a.1.frame.origin, pos).total_cmp(&dist(b.1.frame.origin, pos)));
-        for (pid, pl) in here {
+        if let Some((pid, pl)) = here {
             let l = pl.frame.to_local(pos);
             let mut top: Option<f64> = None;
             for t in pl.terminals.iter().filter(|t| t.kind == "cargo") {

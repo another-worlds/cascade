@@ -203,6 +203,18 @@ export function installForge() {
     /** What the two readings mean, by the table a player reads on the box. */
     cause: (id) => { const c = st().repairs.find((x) => x.id === id), m = F.data.machines[c.machine], q = m.causes.find((x) => x.a === c.a && x.b === c.b); return q ? {cause: q.id, bolts: m.units.find((u) => u.id === q.id).bolts, s: m.units.find((u) => u.id === q.id).s} : {failed: `the readings ${c.a}/${c.b} fit nothing`}; },
     car: (id) => { const v = R.st.vehicles?.find((x) => x.id === id); return v ? {parts: v.parts, name: v.name} : {failed: `no car ${id}`}; },
+    /** Read the pages of the bench's screen: a line that is cut or leaves its field is named. */
+    texts: (pages) => {
+      const t = R.screens.byId.works_forge, ui = t.panel.ui, bad = [], was = {...t.st};
+      let n = 0;
+      for (const [name, set] of Object.entries(pages)) {
+        t.st.recipe = null; Object.assign(t.st, structuredClone(set)); t.note = null;
+        ui.audit = []; R.screens.buttons('works_forge');
+        for (const a of ui.audit) { n++; if (a.cut || a.x0 < a.field[0] - 1 || a.x1 > a.field[2] + 1) bad.push(`${name}: ${a.s} (${Math.round(a.x0)}…${Math.round(a.x1)}, ${Math.round(a.size)})`); }
+      }
+      ui.audit = null; for (const k of Object.keys(t.st)) delete t.st[k]; Object.assign(t.st, was);
+      return {lines: n, bad};
+    },
     hands: () => { const p = R.st.person ?? {}; return {hand: p.hand?.name ?? p.hands?.name ?? null, sling: p.sling?.name ?? null, gun: st().gun, own: st().gun_parts}; },
     sums: () => { const s = JSON.parse(M.core.state()); return {wallet: s.wallet, sum: s.money_sum, far: R.log.filter((x) => x.ok && x.d != null && x.d > x.reach + 0.4), story: story() && {step: story().step, status: story().status, steps: story().steps?.map((x) => x.done)}}; },
     facts,

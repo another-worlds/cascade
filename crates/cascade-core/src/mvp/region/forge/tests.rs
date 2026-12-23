@@ -169,6 +169,7 @@ fn a_barrel_of_own_ore_goes_from_two_ingots_to_the_range() {
     assert_eq!(m["parts"]["barrel"]["q"], 720);
     // The numbers of the hand are the numbers of the shot.
     let gun = w.forge_gun("carbine");
+    assert_eq!(w.fight.fighter.battery, gun.battery, "a new one is charged");
     assert!(
         (gun.range - 50.0 * (1.0 + 0.15 * 0.44)).abs() < 1e-9,
         "{gun:?}"
@@ -195,7 +196,10 @@ fn a_barrel_of_own_ore_goes_from_two_ingots_to_the_range() {
 #[test]
 fn the_pistol_in_the_hand_fires_by_its_own_numbers() {
     let mut w = World::new(1);
+    // Whatever the start before it left in the hand.
+    w.thing_make("wrench", Value::Null, TLoc::Hand);
     assert!(w.forge_setup("story_forge", "pistol").unwrap().is_ok());
+    assert_eq!(w.thing_in_hand().unwrap().kind, "pistol");
     let eye = stand(&mut w, [39.4, 1.65, -58.2]);
     w.set_body(Some(eye));
     let to = w.region.forge.data.target.c;
@@ -365,10 +369,29 @@ fn the_arm_does_it_for_a_fee_with_plain_quality() {
 #[test]
 fn every_module_changes_what_it_says() {
     let d = ForgeData::load();
+    let of = |id: &str, board: &str, what: &str, q: i64| {
+        let m = json!({"module": id, "board": board, "q": q});
+        let all = module_effects(&d, &m);
+        all.iter().find(|(k, _)| k == what).map_or(1.0, |x| x.1)
+    };
     for (id, m) in &d.modules {
-        assert!(!m.effect.is_empty(), "{id}");
+        assert!(!m.effect.is_empty() && !m.cost.is_empty(), "{id}");
+        // A crystal on the board: more of the same, and a price elsewhere
+        // that good material does not make bigger.
+        assert!(m.effect.keys().eq(m.boost.keys()), "{id}");
         for (what, e) in &m.effect {
-            let f = |q| module_factor(&d, id, what, q);
+            let (plain, strong) = (of(id, "", what, 500), of(id, "board_x", what, 500));
+            assert!((strong - plain) * e > 0.0, "{id} {what}");
+        }
+        for (what, e) in &m.cost {
+            assert!(!m.effect.contains_key(what), "{id} {what}");
+            assert_eq!(of(id, "", what, 500), 1.0);
+            for q in [0, 500, 1000] {
+                assert!((of(id, "board_x", what, q) - 1.0 - e).abs() < 1e-9);
+            }
+        }
+        for (what, e) in &m.effect {
+            let f = |q| of(id, "", what, q);
             assert!((f(500) - 1.0 - e).abs() < 1e-9, "{id} {what}");
             // Better material: more of the same, and never less than nothing.
             assert!(
@@ -448,10 +471,28 @@ fn every_module_changes_what_it_says() {
 }
 
 #[test]
+fn a_crystal_on_the_board_is_stronger_and_has_its_price() {
+    let mut w = World::new(1);
+    let eye = stand(&mut w, BENCH);
+    let (m0, g0, cap) = (money(&w), matter(&w), w.pack_volume().1);
+    w.forge_quick("recycler", json!({"board": "board_x"}), true);
+    let r = act(&mut w, eye, json!({"kind": "forge_take"}));
+    assert_eq!(r["ok"], true, "{r}");
+    let t = w.thing_in_hand().unwrap();
+    assert_eq!(t.module.as_ref().unwrap()["board"], "board_x");
+    assert_eq!((money(&w), matter(&w)), (m0, g0));
+    let r = act(&mut w, eye, json!({"kind": "forge_fit"}));
+    assert_eq!(r["target"], "suit", "{r}");
+    assert!(w.forge_bonus("suit", "thirst") < 0.51);
+    assert!((w.pack_volume().1 - cap * 0.9).abs() < 1e-6);
+}
+
+#[test]
 fn another_barrel_goes_on_an_opened_carbine() {
     let mut w = World::new(1);
     let eye = stand(&mut w, BENCH);
     let g0 = matter(&w);
+    w.fight.fighter.battery = 9;
     assert_eq!(w.forge_gun("carbine").range, 40.0);
     // A short barrel by itself, from the works' metal.
     let r = act(
@@ -504,6 +545,7 @@ fn another_barrel_goes_on_an_opened_carbine() {
     act(&mut w, eye, json!({"kind": "forge_take"}));
     let gun = w.forge_gun("carbine");
     assert_eq!(gun.range, 28.0);
+    assert_eq!(w.fight.fighter.battery, 9, "a changed one keeps its charge");
     assert!(
         w.thing(old.as_str().unwrap()).is_some(),
         "the old barrel is kept"
@@ -603,6 +645,12 @@ fn the_works_give_the_material_of_their_own_job_and_get_it_back() {
     let r = act(&mut w, term, take);
     assert_eq!(r["ok"], true, "{r}");
     let order = json!({"kind": "forge_choose", "recipe": "plate", "job": "make_plate"});
+    let r = act(
+        &mut w,
+        eye,
+        json!({"kind": "forge_choose", "recipe": "carbine", "job": "make_plate"}),
+    );
+    assert_eq!(r["ok"], false, "not a carbine for the plate's job: {r}");
     let buy = json!({"kind": "forge_buy", "good": "alloy"});
     let r = act(&mut w, eye, order.clone());
     assert_eq!(r["ok"], true, "{r}");
@@ -821,5 +869,102 @@ fn quick_ways_are_worse_and_the_job_pays() {
     assert_eq!(w.region.fleet.cars[i].part("wheel_rl"), 100);
     assert_eq!(w.region.forge.jobs[0].status, "done");
     assert_eq!(w.econ.accounts["player"], have - 90 + 95);
+    assert_eq!(money(&w), 0);
+}
+
+/// A customer's carbine that does not fire: the two gauges name the dead unit,
+/// a new one goes in its place, the screen takes the weapon and pays.
+#[test]
+fn a_customers_carbine_is_mended_by_its_gauges_and_paid() {
+    let mut w = World::new(1);
+    let works = w.places.get("works").unwrap().frame.clone();
+    let term = works.to_system([67.9, 1.65, -41.4]);
+    let job = |kind: &str| json!({"kind": kind, "id": "fix_carbine"});
+    let have = w.econ.accounts["player"];
+    let mut seen = Vec::new();
+    let mut spent = 0;
+    for _ in 0..3 {
+        let r = act(&mut w, term, job("forge_job_take"));
+        assert_eq!(r["ok"], true, "{r}");
+        let eye = stand(&mut w, BENCH);
+        let gun = w
+            .region
+            .forge
+            .order
+            .as_ref()
+            .unwrap()
+            .thing
+            .clone()
+            .unwrap();
+        let g = w.forge_json()["bench"]["gauge"].clone();
+        assert_eq!(g["ok"], false, "{g}");
+        let m = w.region.forge.data.machines["carbine"].clone();
+        let mut of = m.causes.iter().filter(|c| g["a"] == c.a && g["b"] == c.b);
+        let dead = of.next().unwrap().id.clone();
+        assert_eq!(
+            g["symptom"],
+            m.causes.iter().find(|c| c.id == dead).unwrap().symptom
+        );
+        assert_eq!(g["was"], json!([g["a"], g["b"]]));
+        // Nobody closes it as it is, takes it away or hands it in.
+        for a in [
+            json!({"kind": "forge_check"}),
+            json!({"kind": "forge_take"}),
+        ] {
+            assert_eq!(act(&mut w, eye, a)["ok"], false);
+        }
+        assert_eq!(act(&mut w, term, job("forge_job_hand"))["ok"], false);
+        let strip = |s: &str| json!({"kind": "forge_strip", "slot": s});
+        let off: &[&str] = match dead.as_str() {
+            "coil" => &["barrel", "cell", "coil"],
+            "cell" => &["cell"],
+            _ => &["barrel"],
+        };
+        for s in off {
+            if *s == "cell" && dead == "coil" {
+                let r = act(&mut w, eye, strip("coil"));
+                assert_eq!(r["ok"], false, "under current: {r}");
+            }
+            let r = act(&mut w, eye, strip(s));
+            assert_eq!(r["ok"], true, "{r}");
+        }
+        let broken = |t: &&Thing| t.module.as_ref().is_some_and(|m| m["dead"] == true);
+        let t = w.region.person.things.iter().find(broken).unwrap().clone();
+        assert!(t.name.ends_with("не работает"), "{}", t.name);
+        let r = act(&mut w, eye, json!({"kind": "forge_insert", "thing": t.id}));
+        assert_eq!(r["ok"], false, "a dead unit stays out: {r}");
+        let new = format!("{dead}_std");
+        let r = act(&mut w, eye, json!({"kind": "forge_spare", "part": new}));
+        assert_eq!(r["ok"], true, "{r}");
+        spent += r["paid"].as_i64().unwrap();
+        while act(&mut w, eye, json!({"kind": "forge_insert"}))["ok"] == true {}
+        assemble(&mut w, eye, 1.0);
+        assert_eq!(w.forge_json()["bench"]["gauge"]["ok"], true);
+        let r = act(&mut w, eye, json!({"kind": "forge_check"}));
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(act(&mut w, eye, json!({"kind": "forge_take"}))["ok"], false);
+        let r = act(&mut w, term, job("forge_job_hand"));
+        assert_eq!(r["paid"], 160, "{r}");
+        assert!(w.region.forge.order.is_none());
+        assert!(w.thing(&gun).is_none(), "the customer has it back");
+        let marked = |m: &Value| m["job"] == "fix_carbine";
+        let left = |t: &Thing| t.module.as_ref().is_some_and(marked);
+        assert!(
+            !w.region.person.things.iter().any(left),
+            "nothing stays behind"
+        );
+        assert_eq!(money(&w), 0);
+        seen.push(dead);
+        run(&mut w, 241.0);
+    }
+    seen.sort();
+    assert_eq!(seen, ["barrel", "cell", "coil"], "another unit every time");
+    assert!(spent > 0);
+    assert_eq!(w.econ.accounts["player"], have + 3 * 160 - spent);
+    // Given up: it goes back as it is, the bench is free.
+    let r = act(&mut w, term, job("forge_job_take"));
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(act(&mut w, term, job("forge_job_drop"))["ok"], true);
+    assert!(w.region.forge.order.is_none());
     assert_eq!(money(&w), 0);
 }

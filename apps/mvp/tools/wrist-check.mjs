@@ -41,7 +41,9 @@ const types = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'applica
 const server = createServer(async (req, res) => {
   const file = resolve(root, '.' + decodeURIComponent(req.url.split('?', 1)[0]));
   if (!file.startsWith(root + sep) && file !== root) return res.writeHead(403).end();
-  try { res.writeHead(200, {'Content-Type': types[extname(file)] ?? 'application/octet-stream'}).end(await readFile(file)); } catch { res.writeHead(404).end(); }
+  let body;
+  try { body = await readFile(file); } catch { return res.writeHead(404).end(); }
+  res.writeHead(200, {'Content-Type': types[extname(file)] ?? 'application/octet-stream'}).end(body);
 });
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -340,7 +342,7 @@ try {
     await page.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; });
     page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/Program Info Log/.test(m.text())) report.errors.push(`${m.type()}: ${m.text()}`); });
     page.on('pageerror', (e) => report.errors.push('pageerror: ' + (e.stack ?? e.message)));
-    await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1`, {timeout: 300_000}); // a busy computer builds the shaders for minutes
     await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 180_000});
   }
   await page.evaluate(setup, [MIN_PX, MIN_CONTRAST, LARGE_PX, LARGE_CONTRAST]);
@@ -395,7 +397,7 @@ try {
     if (r.perSecond > most) fail(`${name}: ${r.perSecond} перерисовок в секунду, можно ${most}`); else console.log('ok  ', `${name}: ${r.perSecond} перерисовок в секунду, кадр ${r.p50} мс, 99 % — ${r.p99} мс`);
   }
 } catch (e) { fail(`проверка прервана: ${e.message.split('\n').slice(0, 4).join(' ')}`); } finally {
-  await browser?.close();
+  await Promise.race([browser?.close(), new Promise((r) => setTimeout(r, 15_000))]);
   server.close();
 }
 for (const e of [...new Set(report.errors)].slice(0, 12)) fail(e);
@@ -405,4 +407,4 @@ console.log('cut texts:', Object.entries(report.cut).map(([s, at]) => `${s} [${a
 console.log(JSON.stringify(report.summary));
 await writeFile(join(outDir, 'wrist-check.json'), JSON.stringify(report, null, 1));
 if (report.fails.length) process.exitCode = 1;
-if (NODE) process.exit(process.exitCode ?? 0); // the page's own timers still run
+process.exit(process.exitCode ?? 0); // the page's own timers still run in Node; a browser that hangs must not hold the check

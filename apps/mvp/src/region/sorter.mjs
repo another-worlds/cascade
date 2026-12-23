@@ -13,7 +13,7 @@ import {FONT} from '../places.mjs';
 import {ease, clamp, num, material} from './machine.mjs';
 import {copyOf, quat} from './carry.mjs';
 import {thingSize} from './things.mjs';
-import {sorterBody, sorterParts, prizeBody, SIZES, LANES, TOP, labelGeo, labelMat} from './sorter-body.mjs';
+import {sorterBody, sorterParts, prizeBody, leakWater, SIZES, LANES, TOP, labelGeo, labelMat} from './sorter-body.mjs';
 
 const TURN_IN = 2.3, TURN_OUT = 1.9; // the way over the turntable, as in the core
 const MAX = 18;
@@ -45,8 +45,14 @@ export function createSorter(R, carry) {
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const mesh = new THREE.Mesh(labelGeo(0), labelMat(tex));
     mesh.name = 'sorter-label'; mesh.visible = false; mesh.renderOrder = 1; group.add(mesh);
-    return {i, cv, tex, mesh, id: null, key: '', size: 0, p: new THREE.Vector3(), s0: 0, t0: 0, v: 0, at: '', wet: 0, d: null, open: null, to: null};
+    return {i, cv, tex, mesh, id: null, key: '', size: 0, p: new THREE.Vector3(), s0: 0, t0: 0, v: 0, at: '', wet: 0, pool: 0, d: null, open: null, to: null};
   });
+
+  const water = leakWater(MAX);
+  /** The same runs on the box in the hands; one waits unseen, so that its shader is ready. */
+  const runsOn = (i) => { const m = new THREE.Mesh(water.runs.geometry, water.runs.material); m.scale.set(...SIZES[i]); m.renderOrder = 2; return m; };
+  const unseen = runsOn(0); unseen.visible = false;
+  group.add(water.runs, water.pool, unseen);
 
   // In the hands and on the floor a parcel is the same box: its long side
   // across, the label to the player. The one without a label is a dark case.
@@ -61,6 +67,7 @@ export function createSorter(R, carry) {
     paint.color.set(o.d.color ?? '#9aa2aa');
     inner.add(new THREE.Mesh(boxes[o.size].body.geometry, material('paint')), new THREE.Mesh(boxes[o.size].band.geometry, paint), new THREE.Mesh(labelGeo(o.size), o.mesh.material));
     inner.children[2].renderOrder = 1; inner.rotation.y = SIDE;
+    if (o.d.kind === 'leak') inner.add(runsOn(o.size));
     return {inner, small, hold: [0, h - y * small, 0], size: [z, y, x]};
   });
   /** The turn of a parcel's thing when its box stands as the line carries it. */
@@ -88,13 +95,13 @@ export function createSorter(R, carry) {
     gg.textAlign = 'left'; gg.font = `600 40px ${FONT}`; gg.fillText(p.good ?? '', 18, 212);
     gg.textAlign = 'right'; gg.font = `800 50px ${FONT}`; gg.fillText(`${kg(p.label_g)} кг`, W - 18, 212);
     for (let x = 18, i = 0; x < W - 20; i++) { const b = 3 + ((p.id * 7 + i * 13) % 5) * 1.7; if (i % 2 === 0) gg.fillRect(x, 246, b, 44); x += b; }
-    if (p.back) { gg.fillStyle = 'rgba(216,54,38,0.94)'; gg.translate(W / 2, 178); gg.rotate(-0.12); gg.fillRect(-W, -30, W * 2, 58); gg.fillStyle = '#ffffff'; gg.textAlign = 'center'; gg.font = `800 48px ${FONT}`; gg.fillText('ВЕРНУЛАСЬ', 0, 1); }
+    if (p.back) { gg.fillStyle = 'rgba(216,54,38,0.94)'; gg.translate(W / 2, 270); gg.rotate(-0.03); gg.fillRect(-W, -25, W * 2, 50); gg.fillStyle = '#ffffff'; gg.textAlign = 'center'; gg.font = `800 42px ${FONT}`; gg.fillText('ВЕРНУЛАСЬ', 0, 1); }
     gg.restore();
     o.tex.needsUpdate = true;
   }
 
   // ------------------------------------------------------------- the state
-  const st = {l: null, snap: null, now: null, next: null, key: '', scaleKey: '', armX: 1.32, lift: 1, down: false, stage: null, laid: null, flash: 0, beeped: new Set(), lastT: -1, lamp: {a: 0, b: 0, c: 0}};
+  const st = {l: null, snap: null, now: null, next: null, key: '', scaleKey: '', armX: 1.32, lift: 1, down: false, stage: null, laid: null, flash: 0, beeped: new Set(), lastT: -1, prize: false, prizeT: -99, lamp: {a: 0, b: 0, c: 0}};
   const v3 = new THREE.Vector3(), m4 = new THREE.Matrix4(), col = new THREE.Color();
   let live = false, focus = null;
   const sizeOf = (p) => (p.heavy ? 2 : p.g > 9000 ? 1 : 0);
@@ -126,7 +133,11 @@ export function createSorter(R, carry) {
       const text = (t, x, y, px, c, align = 'left', max = 0, w = 700) => { gg.font = `${w} ${px}px ${FONT}`; if (max) { const m = gg.measureText(t).width; if (m > max) gg.font = `${w} ${px * max / m}px ${FONT}`; } gg.fillStyle = c; gg.textAlign = align; gg.textBaseline = 'middle'; gg.fillText(t, x, y); };
       gg.fillStyle = '#08141b'; gg.fillRect(0, 0, W, H);
       gg.fillStyle = '#10303c'; gg.fillRect(0, 0, W, 104);
-      if (l.stage === 'work') {
+      if (l.halt) {
+        gg.fillStyle = '#5a1f18'; gg.fillRect(0, 0, W, H);
+        text('ЧЕЛОВЕК НА ЛЕНТЕ', W / 2, 270, 190, '#ffffff', 'center', W - 80, 800);
+        text('линия стоит, пока вы не сойдёте', W / 2, 480, 92, '#ffc9bd', 'center', W - 80);
+      } else if (l.stage === 'work') {
         text(`${l.ok} из ${l.norm}`, 36, 54, 72, '#ffffff');
         for (let i = 0; i < l.norm; i++) { gg.fillStyle = i < l.ok ? '#5fe08a' : '#1d4654'; gg.fillRect(360 + i * 36, 30, 28, 46); }
         text(`${num(l.due, 0)} кр`, W - 36, 54, 72, '#5fe08a', 'right');
@@ -164,7 +175,7 @@ export function createSorter(R, carry) {
   }
   function redraw(l) {
     const p = st.now, fresh = l.last && g.t - l.last.t < 5 ? l.last.t : 0;
-    const key = [l.stage, l.ok, l.bad, l.due, p?.id, p?.to, st.next?.id, fresh].join('|');
+    const key = [l.halt, l.stage, l.ok, l.bad, l.due, p?.id, p?.to, st.next?.id, fresh].join('|');
     if (key !== st.key) { st.key = key; drawScreen(l); }
     // The scales: what stands on the deck.
     const on = l.parcels.find((x) => x.at === 'in' && Math.abs(x.s - d.stop) < 0.35), sk = on ? `${on.id}` : '-';
@@ -208,11 +219,25 @@ export function createSorter(R, carry) {
     if (l.stage === 'free' || l.stage === 'taken') out.push({kind: 'start', p: f.toSys(caps.start.at), r: 0.12, reach: 2.5});
     if (l.stage !== 'work') return out;
     for (const k of K) out.push({kind: 'send', k, p: f.toSys(caps[k].at), r: 0.15, reach: 2.5});
-    if (!R.st.person?.hands?.id) for (const o of slots) if (o.id != null && o.d && ['in', 'a', 'b', 'c'].includes(o.at) && o.d.verdict !== true) out.push({kind: 'parcel', id: o.id, d: o.d, p: f.toSys([o.p.x, o.p.y + 0.22, o.p.z]), r: 0.32, reach: 2.45});
+    if (!R.st.person?.hands?.id) for (const o of slots) if (o.id != null && o.d && ['in', 'a', 'b', 'c'].includes(o.at) && o.d.verdict !== true) out.push({kind: 'parcel', id: o.id, box: o.d, p: f.toSys([o.p.x, o.p.y + 0.22, o.p.z]), r: 0.32, reach: 2.45});
     return out;
   }
 
+  /** What is inside answers to a shake: a good by its voice, a leak, too little or too much of it. */
+  const INSIDE = {parts: 'Гремит железо', meds: 'Тихо звенит стекло', cells: 'Перекатывается тяжёлое', ammo: 'Сухо стучит, как горох', modules: 'Внутри что-то пискнуло в ответ', food: 'Шуршат пакеты'};
+  function shake() {
+    const p = held(), prize = isPrize();
+    if (!carry.shake()) return true;
+    const goods = R.data.goods, id = prize ? d.prize.good : Object.keys(goods).find((k) => goods[k].name === p.good), wet = p?.kind === 'leak', load = p?.kind === 'mass' ? Math.sign(p.g - p.label_g) : 0;
+    R.sfx('shake', {good: id, leak: wet, load, gain: 0.6});
+    if (wet) R.toast('Внутри плещется', 'что-то разбилось: на стол возврата');
+    else if (load) R.toast(load < 0 ? 'Болтается: внутри полупусто' : 'Не шелохнётся: набито доверху', 'вес не тот, что на ярлыке: на стол возврата');
+    else R.toast(INSIDE[id] ?? 'Внутри тихо', prize ? 'модуль для корабля, и он ещё живой' : `внутри ${goods[id]?.name.toLowerCase() ?? 'непонятно что'}`);
+    return true;
+  }
+
   function press(code) {
+    if ((code === 'KeyF' || code === 'Mouse0') && st.l && (held() || isPrize())) return shake();
     if (code !== 'KeyE' || !focus || !st.l) return false;
     const t = focus, l = st.l, snd = (n, o = {}) => R.sfx(n, {gain: 0.7, at: t.p, ...o});
     const deny = () => snd('ui', {kind: 'deny'});
@@ -257,8 +282,8 @@ export function createSorter(R, carry) {
   const HINT = {
     start: (l) => ['Пост сортировки', `E — начать смену: ${l.norm} посылок`],
     send: (l, t) => { const p = st.now, b = B[t.k]; return [`Лента ${b.mark} · ${b.road}`, !p ? 'сканер ещё читает' : p.to ? `E — отправить: ${p.to}` : 'ярлык порван: сначала прочтите в руках']; },
-    parcel: (l, t) => { const p = t.d; return p.heavy ? [`${p.to ?? 'Ярлык порван'} · ${kg(p.g)} кг`, 'тяжёлая: двигает только лента'] : [p.to ? `${p.to} · ${kg(p.label_g)} кг` : 'Ярлык порван', p.at !== 'in' ? 'E — снять с ленты' : p.kind === 'leak' ? 'течёт · E — взять и отнести на стол' : 'E — взять в руки']; },
-    spot: (l, t) => { const p = held(); if (t.to === 'table') return ['Стол возврата', 'E — положить']; if (t.to === 'in') return ['Ролики к весам', 'E — положить обратно']; return [`Лента ${B[t.to].mark} · ${B[t.to].road}`, laneOf(p?.to) === t.to ? 'E — положить' : `E — положить · «${p?.to}» едет не отсюда`]; },
+    parcel: (l, t) => { const p = t.box; return p.heavy ? [`${p.to ?? 'Ярлык порван'} · ${kg(p.g)} кг`, 'тяжёлая: двигает только лента'] : [p.to ? `${p.to} · ${kg(p.label_g)} кг` : 'Ярлык порван', p.at !== 'in' ? 'E — снять с ленты' : p.kind === 'leak' ? 'течёт · E — взять и отнести на стол' : 'E — взять в руки']; },
+    spot: (l, t) => { const p = held(); if (!p) return null; if (t.to === 'table') return ['Стол возврата', 'E — положить']; if (t.to === 'in') return ['Ролики к весам', 'E — положить обратно']; return [`Лента ${B[t.to].mark} · ${B[t.to].road}`, laneOf(p.to) === t.to ? 'E — положить' : `E — положить · «${p.to}» едет не отсюда`]; },
     giveback: () => ['Тим Рохо: посылка без ярлыка', 'E — вернуть'],
     fence: () => ['Мадам Зейн берёт такие', `E — продать за ${d.prize.fence} кр`],
     pay: (l) => [`Вера Лис: расчёт ${num(l.due, 0)} кр`, 'E — получить'],
@@ -268,8 +293,8 @@ export function createSorter(R, carry) {
     if (!l) return null;
     if (focus) return HINT[focus.kind]?.(l, focus) ?? null;
     const p = held();
-    if (!p) return null;
-    return [`В руках: ${p.to} · ${kg(p.g)} кг`, p.kind === 'mass' || p.kind === 'leak' ? 'на стол возврата' : `лента ${B[laneOf(p.to)]?.mark ?? '?'} или обратно на ролики`];
+    if (!p) return isPrize() && g.t - st.prizeT < 8 ? ['Посылка без ярлыка', 'чья она, никто не знает · F — потрясти'] : null;
+    return [`В руках: ${p.to} · ${kg(p.g)} кг`, `${p.kind === 'mass' || p.kind === 'leak' ? 'на стол возврата' : `лента ${B[laneOf(p.to)]?.mark ?? '?'} или обратно на ролики`} · F — потрясти`];
   }
 
   // -------------------------------------------------------------- each frame
@@ -324,10 +349,26 @@ export function createSorter(R, carry) {
       e.group.position.x += v[0] * k; e.group.position.y += v[1] * k; e.group.position.z += v[2] * k;
     }
   }
+  /** Whoever stands on a running belt rides with it. */
+  function carryBody(l, dt) {
+    const b = g.body, f = F();
+    if (l.halt || g.seated || g.pose || g.anim || g.frame !== f || !b.grounded || b.pos[1] < 0.8 || b.pos[1] > 1.0) return;
+    const [x, , z] = b.pos, on = (k, q, s) => q > -0.1 && q < B[k].len + 0.1 && Math.abs(s) < 0.72;
+    if (Math.abs(x - gx) < 1.5 && z < gz + 1.62 && z > gz - 1.62) { b.pos[2] -= 1.6 * dt; return; }
+    for (const k of ['in', ...K]) {
+      const c = B[k], q = (x - c.from[0]) * c.dir[0] + (z - c.from[2]) * c.dir[2], s = (x - c.from[0]) * c.dir[2] - (z - c.from[2]) * c.dir[0];
+      if (!on(k, q, s)) continue;
+      const v = (k === 'in' ? l.speed : d.out_speed) * dt;
+      b.pos[0] += c.dir[0] * v; b.pos[2] += c.dir[2] * v;
+      return;
+    }
+  }
   function step(dt) {
     const l = R.st.shift?.line;
     if (!l) return;
     st.l = l;
+    if (isPrize() !== st.prize) { st.prize = !st.prize; st.prizeT = g.t; }
+    carryBody(l, dt);
     const D = dist(F().toSys(d.console), R.game.eyeWorld());
     live = D < 60; group.visible = D < 170;
     if (live) news();
@@ -336,6 +377,7 @@ export function createSorter(R, carry) {
     if (!live) return;
     if (st.stage === 'work' && l.stage === 'done') { R.sfx('shift_over', {gain: 0.8, at: F().toSys(SC)}); R.toast('Норма сделана', 'расчёт: доска нарядов в проходной', 6); }
     st.stage = l.stage;
+    if (l.halt !== st.halt) { if (l.halt) R.sfx('trip', {gain: 0.7, at: F().toSys([gx, 1.6, sz])}); else if (st.halt) R.sfx('line_start', {gain: 0.6, at: F().toSys([gx, 1, sz])}); st.halt = l.halt; }
     redraw(l);
     // The scanner reads: a beep and a flash once for each.
     for (const p of l.parcels) {
@@ -343,10 +385,19 @@ export function createSorter(R, carry) {
       else if (p.at === 'in' && !st.beeped.has(p.id)) { st.beeped.add(p.id); if (p.s < d.scan + 1.5) { st.flash = 0.35; R.sfx('scanned', {gain: 0.45, bad: p.kind === 'torn', at: F().toSys([gx, 1.6, sz])}); } }
     }
     if (st.beeped.size > 200) st.beeped = new Set(l.parcels.map((p) => p.id));
-    // A leaking one drips where it stands.
-    for (const o of slots) if (o.id != null && o.d?.kind === 'leak' && o.at !== 'hands' && o.at !== 'back') {
+    // A leaking one drips where it stands, and from the hands that carry it.
+    for (const o of slots) if (o.id != null && o.d?.kind === 'leak' && o.at !== 'back') {
       o.wet -= dt;
-      if (o.wet <= 0) { o.wet = 0.16; const h = SIZES[o.size]; R.dust?.emit?.({p: F().toSys([o.p.x - h[0] / 2 - 0.01, o.p.y + 0.06, o.p.z + h[2] * 0.3]), v: F().dirToSys([-0.25, -0.2, 0]), n: 2, spread: 0.12, size: 0.035, life: 0.7, kind: 'water', jitter: 0.03}); }
+      if (o.at === 'hands') {
+        const h = R.hands?.held?.();
+        if (o.wet > 0 || !h || h.id !== o.d.thing) continue;
+        o.wet = 0.24; h.group.getWorldPosition(v3).multiplyScalar(1 / (R.hands.rig?.k ?? 1));
+        const c = R.game.camera().eye;
+        R.dust?.emit?.({p: [c[0] + v3.x, c[1] + v3.y, c[2] + v3.z], v: F().dirToSys([0, -0.4, 0]), n: 2, spread: 0.1, size: 0.05, life: 0.8, kind: 'water', jitter: 0.12});
+        if (Math.random() < 0.3) R.sfx('drip', {gain: 0.16});
+        continue;
+      }
+      if (o.wet <= 0) { o.wet = 0.16; const h = SIZES[o.size]; R.dust?.emit?.({p: F().toSys([o.p.x - h[0] / 2 - 0.01, o.p.y + 0.06, o.p.z + h[2] * 0.3]), v: F().dirToSys([-0.25, -0.2, 0]), n: 3, spread: 0.12, size: 0.05, life: 0.7, kind: 'water', jitter: 0.04}); if (Math.random() < 0.3) R.sfx('drip', {gain: 0.22, at: F().toSys([o.p.x, o.p.y, o.p.z])}); }
     }
   }
 
@@ -356,7 +407,7 @@ export function createSorter(R, carry) {
     way.run(st.l.stage === 'taken' ? 1 : st.l.stage === 'done' ? -1 : 0); way.tick(dt);
     if (!live) return;
     const l = st.l, ago = (o) => Math.min(0.5, g.t - o.t0);
-    rubber.offset.y -= dt * d.out_speed / 1.24;
+    if (!l.halt) rubber.offset.y -= dt * d.out_speed / 1.24;
     ride();
     for (const k of [...K, 'start']) {
       const c = caps[k];
@@ -368,6 +419,7 @@ export function createSorter(R, carry) {
     }
     // Parcels: the core's word 5 times a second, carried on between.
     const n = [0, 0, 0];
+    let wet = 0;
     let turning = null;
     for (const o of slots) {
       const p = o.d, show = o.id != null && p && o.at !== 'hands' && o.at !== 'back';
@@ -383,7 +435,16 @@ export function createSorter(R, carry) {
       m4.makeTranslation(o.p.x, o.p.y, o.p.z);
       bx.body.setMatrixAt(i, m4); bx.band.setMatrixAt(i, m4); bx.band.setColorAt(i, col.set(p.color ?? '#9aa2aa'));
       o.mesh.position.copy(o.p);
+      if (p.kind === 'leak') {
+        // The pool comes where it stands: under the light, on the table.
+        const h = SIZES[o.size], still = o.at === 'table' || (o.at === 'in' && o.s0 >= d.stop - 0.05);
+        o.pool = clamp(o.pool + (still ? dt / 5 : -dt * 3));
+        const k = 0.52 + 0.48 * Math.sqrt(o.pool), deep = o.at === 'table' ? Math.min(k, (0.6 - Math.abs(o.p.z - T[2])) / (0.86 * h[2])) : k;
+        water.runs.setMatrixAt(wet, m4.makeScale(h[0], h[1], h[2]).setPosition(o.p.x, o.p.y, o.p.z));
+        water.pool.setMatrixAt(wet++, m4.makeScale(h[0] * k, 1, h[2] * deep).setPosition(o.p.x, o.p.y + 0.007, o.p.z));
+      } else o.pool = 0;
     }
+    for (const m of [water.runs, water.pool]) { m.count = wet; m.visible = wet > 0; if (wet) m.instanceMatrix.needsUpdate = true; }
     boxes.forEach((b, i) => { b.body.count = b.band.count = n[i]; b.body.instanceMatrix.needsUpdate = b.band.instanceMatrix.needsUpdate = b.band.instanceColor.needsUpdate = true; });
     // The arm waits on the side it will push from, comes down behind the parcel and goes with it.
     const first = turning?.d ?? l.parcels.filter((p) => p.at === 'in' && p.dest).sort((a, b) => b.s - a.s)[0];
@@ -401,9 +462,9 @@ export function createSorter(R, carry) {
     arm.position.x = gx + st.armX; paddle.position.y = -1.16 + st.lift * 0.95;
     // The scanner, the lights.
     st.flash = Math.max(0, st.flash - dt);
-    const green = st.flash > 0;
+    const green = st.flash > 0 && !l.halt;
     curtain.position.y = 1.0 + (Math.sin(g.t * 5.2) * 0.5 + 0.5) * 1.06;
-    curtain.material.color.set(green ? 0x5fe08a : 0xff4a3a); veil.material.color.copy(curtain.material.color); veil.material.opacity = green ? 0.26 : 0.07;
+    curtain.material.color.set(green ? 0x5fe08a : 0xff4a3a); veil.material.color.copy(curtain.material.color); veil.material.opacity = green ? 0.26 : l.halt ? 0.2 : 0.07;
     let wait = false;
     for (const p of l.parcels) if (p.at === 'in' && !p.dest && p.s > d.stop - 0.3) wait = true;
     const blink = Math.sin(g.t * 14) > 0;
@@ -411,7 +472,7 @@ export function createSorter(R, carry) {
     col.set(wait ? 0x20352a : 0x46d977); lamps.setColorAt(1, col); lamps.setColorAt(3, col);
     K.forEach((k, i) => {
       const v = st.lamp[k]; st.lamp[k] = v > 0 ? Math.max(0, v - dt) : Math.min(0, v + dt);
-      lamps.setColorAt(4 + i, col.set(v > 0 ? 0x46d977 : v < 0 ? (blink ? 0xff4130 : 0x50201b) : LANES[LANE[i]].dim));
+      lamps.setColorAt(4 + i, col.set(l.halt ? (blink ? 0xff4130 : 0x50201b) : v > 0 ? 0x46d977 : v < 0 ? (blink ? 0xff4130 : 0x50201b) : LANES[LANE[i]].dim));
     });
     lamps.instanceColor.needsUpdate = true;
   }
@@ -423,7 +484,7 @@ export function createSorter(R, carry) {
     voices(T, ear) {
       if (!live || !st.l) return;
       const e = F().toLocal(ear.eye), z = clamp(e[2], -31, -10), at = F().toSys([gx, 0.8, z]);
-      T.line_run = {gain: 0.17 * ear.fall(dist(at, ear.eye), 2.4, 46), pos: ear.toEar(at), speed: st.l.speed};
+      T.line_run = {gain: (st.l.halt ? 0.03 : 0.17) * ear.fall(dist(at, ear.eye), 2.4, 46), pos: ear.toEar(at), speed: st.l.halt ? 0.2 : st.l.speed};
     },
     get focus() { return focus; },
     get now() { return st.now; },

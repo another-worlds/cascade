@@ -277,7 +277,11 @@ fn stolen_rover(w: &mut World) -> usize {
 fn a_car_theft_calls_the_patrol_and_ends_at_the_prisons_gate() {
     let mut w = World::new(205);
     let rover = stolen_rover(&mut w);
-    run(&mut w, 14.0);
+    run(&mut w, 1.5);
+    let j = w.law_json();
+    assert_eq!(j["report"]["others"], 1, "two of the farm saw it: {j}");
+    assert_eq!(j["said"]["who"], j["report"]["witness"], "one voice: {j}");
+    run(&mut w, 12.5);
     let l = &w.region.law;
     assert_eq!((l.level, l.status.as_str()), (2, "wanted"));
     assert_eq!(l.patrol.state, "call");
@@ -370,6 +374,7 @@ fn a_car_theft_calls_the_patrol_and_ends_at_the_prisons_gate() {
     }
     assert!(out, "the patrol is still in the yard after {t:.0} s");
     assert_eq!(kinds(&w, "delivered"), 1);
+    assert!(w.region.fleet.cars[car].locked, "nobody gets back in");
     let said = |f: &&crate::mvp::FactRec| {
         f.kind == "message" && matches!(f.data["who"].as_str(), Some("Сержант Рид" | "Рядовой Чен"))
     };
@@ -562,6 +567,44 @@ fn every_start_of_the_debugger_stands() {
 }
 
 #[test]
+fn a_jump_out_of_a_term_is_no_escape() {
+    let mut w = World::new(205);
+    let worn = |w: &World| {
+        let list = &w.region.person.things;
+        list.iter().filter(|t| t.carried()).count()
+    };
+    let (mine, air) = (worn(&w), w.region.person.air_max_s);
+    let jumps = [
+        (
+            json!({"kind": "debug_setup", "scenario": "story_prison", "stage": "records"}),
+            2,
+        ),
+        (json!({"kind": "debug_warp", "name": "поселение"}), 0),
+    ];
+    for (jump, records) in jumps {
+        let p = eyes(&w, "prison", [0.0, 0.0, 30.0]);
+        stand(&mut w, p);
+        w.region.law.status = "prison".into();
+        w.prison_begin(480);
+        assert!(w.prison_holds());
+        let r = act(&mut w, jump);
+        assert_eq!(r["ok"], true, "{r}");
+        let p = eyes(&w, "settlement", [0.0, 0.0, 0.0]);
+        stand(&mut w, p);
+        for _ in 0..90 {
+            w.t += 1.0 / 30.0;
+            w.prison_tick(1.0 / 30.0);
+            w.law_tick(1.0 / 30.0);
+        }
+        assert_eq!(w.law_records().len(), records);
+        assert_ne!(w.region.law.status, "escaped");
+        assert!(!w.prison_holds());
+        assert_eq!(kinds(&w, "prison_free"), 0);
+        assert_eq!((worn(&w), w.region.person.air_max_s), (mine, air));
+    }
+}
+
+#[test]
 fn a_name_has_its_price_in_the_shops_the_market_and_the_garage() {
     let mut w = World::new(205);
     run(&mut w, 0.3);
@@ -638,6 +681,63 @@ fn a_passing_patrol_knows_who_owes_and_who_is_wanted() {
     w.region.law.status = "arrest".into();
     run(&mut w, 0.3);
     assert!(!w.region.squads.groups[k].hostile);
+}
+
+#[test]
+fn a_bolt_through_somebody_of_a_town_is_a_wound() {
+    let mut w = World::new(205);
+    let p = eyes(&w, "farm", YARD);
+    stand(&mut w, p);
+    run(&mut w, 0.3);
+    let feet = w.spot("farm", "farm_loader").unwrap().1;
+    let up = norm(sub(feet, MOON_CENTER));
+    let fire = |w: &mut World, high: f64| {
+        let dir = norm(sub(mad(feet, up, high), p));
+        let r = act(
+            w,
+            json!({"kind": "carbine_fire", "actor_pos": p, "dir": dir}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        run(w, 1.0);
+    };
+    // Over the head: gunfire, and nobody is hurt.
+    fire(&mut w, 3.0);
+    assert_eq!(kinds(&w, "person_hit"), 0);
+    let deed = |w: &World| w.region.law.deeds[0].kind.clone();
+    assert_eq!(deed(&w), "gunfire");
+    // Into the chest: the same deed is a wound now.
+    fire(&mut w, 1.2);
+    assert_eq!(kinds(&w, "person_hit"), 1);
+    assert_eq!((w.region.law.deeds.len(), deed(&w)), (1, "wound".into()));
+    fire(&mut w, 1.2);
+    assert_eq!(kinds(&w, "person_hit"), 1, "one wound, not one a bolt");
+    run(&mut w, 13.0);
+    let r = &w.region.law.records;
+    let all: Vec<_> = r.iter().map(|r| (r.kind.as_str(), r.level)).collect();
+    assert_eq!(all, [("wound", 2)]);
+    assert_eq!(w.region.law.status, "wanted");
+}
+
+#[test]
+fn a_bullet_in_a_soldier_is_a_wound_of_the_second_level() {
+    let mut w = World::new(205);
+    let p = eyes(&w, "farm", YARD);
+    stand(&mut w, p);
+    run(&mut w, 0.3);
+    let at = w.region.geo.xz(p);
+    let id = w.squad_spawn("garrison", "apc", 4, [at[0] + 14.0, at[1]], 0.0, false);
+    run(&mut w, 0.3);
+    let k = w.region.squads.group(&id).unwrap();
+    let chest = w.region.squads.groups[k].men[3].pos;
+    w.region_hit(&format!("squad:{id}/3"), 12, chest, "player");
+    run(&mut w, 3.0);
+    let r = &w.region.law.records;
+    let seen = r
+        .first()
+        .map(|r| (r.kind.as_str(), r.org.as_str(), r.level));
+    assert_eq!(seen, Some(("wound", "garrison", 2)), "{r:?}");
+    assert_eq!(w.law_rep_of("garrison"), -100);
+    assert!(w.region.squads.groups[k].hostile, "they fire back");
 }
 
 #[test]

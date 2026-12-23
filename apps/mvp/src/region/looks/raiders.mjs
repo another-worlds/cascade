@@ -3,7 +3,7 @@
 // is stretched between them. Red light under everything, cold screens inside:
 // a market that is not on any map. The rust is paint and light, not dirt.
 import {interior, doors, standard, shell, frame, windowIn, dock, bay, loader, ground, strip, pendant, bulkhead, bigSign, facing, cable, clutter, mug, bottle, boots, coat, crate, bench, sofa, helmet, washer, WARM, COLD, AMBER, RED, CYAN, FLOOR} from './common.mjs';
-import {rock, cliff, scatter, heap, heater, lampString, toolWall} from './field.mjs';
+import {rock, cliff, scatter, heap, heater, lampString, toolWall, wireLamps} from './field.mjs';
 import {wheel} from './garrison.mjs';
 
 const RUST = ['ribs', {color: [.36, .115, .045], rough: 0.62}], RUST2 = ['wall', {color: [.27, .085, .036], rough: 0.6}], BONE = ['wall', {color: [.46, .40, .31], rough: 0.7}], DARK = 'graphite';
@@ -12,7 +12,7 @@ const PINK = [1, .16, .22];
 
 export function raiders(B, P) {
   const S = byId(P.spots), Q = byId(P.solids), D = byId(P.decor.filter((d) => d.kind === 'building'));
-  B.steps = {den: 'wood', main_lock: 'grate', '*': 'metal'}; B.rugs = [[-36.6, -38.2, -31.4, -33.8, 'carpet'], [-26.0, -34.2, -22.4, -31.8, 'carpet']];
+  B.steps = {den: 'wood', main_lock: 'grate', '*': 'metal'}; B.sounds = [{kind: 'rack', p: [-9.5, 1.2, -40.6]}]; B.rugs = [[-36.6, -38.2, -31.4, -33.8, 'carpet'], [-26.0, -34.2, -22.4, -31.8, 'carpet']];
   B.haze = [0.12, 0.045, 0.03, 0.008]; B.low = [0.06, 0.053, 0.046]; B.sky = [0.024, 0.024, 0.03];
 
   // ----- the rocks that hide it
@@ -44,7 +44,7 @@ export function raiders(B, P) {
   // ----- inside the hull
   const base = {part: 'in', near: 34, grid: 0.45, floorGrid: 0.42, wall: ['wall', {color: [.33, .30, .26]}], low: [RUST2, 1.0], ceil: ['ribs', {color: [.24, .22, .20]}], floor: ['plate', {color: [.17, .155, .14], pattern: 'paint', rough: 0.42}], fill: [0.10, 0.066, 0.052]};
   interior(B, D.hull, P, {den: {...base, fill: [0.15, 0.105, 0.07], floor: ['wood', {color: [.24, .155, .095], rough: 0.5}], dress: den}, market_room: {...base, dress: hold}});
-  interior(B, porch, P, {'*': {...base, grid: 0.4, dress: (b, r) => { const x = (r.min[0] + r.max[0]) / 2, z = (r.min[2] + r.max[2]) / 2; strip(b, [x - 0.5, r.max[1], z], [x + 0.5, r.max[1], z], {mat: ['red', {glow: 4}], w: 0.2, power: 60}); b.probe('in', [x, 1.2, z]); }}}, {opens: D.hull.opens});
+  interior(B, porch, P, {'*': {...base, pull: 0.006, grid: 0.4, dress: (b, r) => { const x = (r.min[0] + r.max[0]) / 2, z = (r.min[2] + r.max[2]) / 2; strip(b, [x - 0.5, r.max[1], z], [x + 0.5, r.max[1], z], {mat: ['red', {glow: 4}], w: 0.2, power: 60}); b.probe('in', [x, 1.2, z]); }}}, {opens: D.hull.opens});
   doors(B, P, {'*': {mat: RUST2, sun: 0}, main_lock_out: {mat: ['orange', {tint: 0.6}]}, den_door: {mat: BONE, sun: 0}});
   B.part('in');
   for (const o of D.hull.opens.filter((q) => q.as === 'window')) windowIn(B, o, {mat: DARK, bars: 2});
@@ -54,7 +54,7 @@ export function raiders(B, P) {
   B.ruts([[6, 34], [8, 10], [9, -14], [9, -34]], 1.9, 0.8); B.ruts([[2, 40], [14, 14], [17, -12], [16, -34]], 1.9, 0.6);
   for (const [x, z, r] of [[-4, -11.6, 3.8], [-17, -24.5, 4], [24, -39, 4.5], [31, -2, 4], [7, 40, 2.6], [-36, 8, 2.6]]) B.trodden(x, z, r, r * 0.8, 0.6);
   B.figures = {raiders_fence: 'woman', raiders_hacker: 'traveller', raiders_player: 'coat', raiders_mechanic: 'mechanic'}; B.noPeople = new Set(['raiders_guard_3']);
-  B.walks = [{a: [44, -34], b: [39, -14], n: 1, v: 0.9, figure: 'stoker', suit: true}, {a: [-32, -23], b: [-2, -24.5], n: 1, v: 1.0, figure: 'coat', suit: true}, {a: [2, -26], b: [34, -25], n: 1, v: 0.9, figure: 'docker', suit: true}];
+  B.walks = [{id: 'raiders_guard_3', a: [44, -34], b: [39, -14], n: 1, v: 0.9, figure: 'stoker', suit: true}, {a: [-32, -23], b: [-2, -24.5], n: 1, v: 1.0, figure: 'coat', suit: true}, {a: [2, -26], b: [34, -25], n: 1, v: 0.9, figure: 'docker', suit: true}];
 }
 
 // ---------- the hauler ----------
@@ -129,6 +129,8 @@ function yard(B, P, Q, S) {
   facing(B, [-7.6, 0, 46.5], 168, () => { for (const x of [-0.9, 0.9]) B.tube('wood', [x, 0, 0], [x, 2.3, 0], 0.05, {n: 6}); B.box(['wood', {tint: 0.8}], [-1.3, 1.2, 0.04], [1.3, 2.2, 0.09], {cut: 0.01, grid: 0.6}); B.label('ТУПИК.\nРАЗВОРАЧИВАЙСЯ', [0, 1.7, 0.095], [0, 0, 1], 2.4, 0.86, {fg: '#e9d9bd', bg: null, weight: 800}); });
   for (const [x, z, k] of [[6.4, 47, 1], [8.6, 46, -1], [-10.4, 45, 1], [10.6, 44.4, 1]]) for (let i = 0; i < 3; i++) { const a = i * 2.094 + x; B.tube(RUST2, [x - Math.cos(a) * 0.7, 0.05, z - Math.sin(a) * 0.7], [x + Math.cos(a) * 0.7, 1.15, z + Math.sin(a) * 0.7], 0.06, {n: 5}); void k; }
   for (const [x, z] of [[-7, 58], [7, 58], [-6.4, 38], [6.4, 32]]) { B.tube(DARK, [x, 0, z], [x, 0.7, z], 0.05, {n: 7}); B.box(['red', {glow: 5}], [x - 0.045, 0.7, z - 0.045], [x + 0.045, 0.78, z + 0.045], {cut: 0.01}); B.halo([x, 0.8, z], RED, 0.9, {k: 0.45}); B.shineAt([x, 0.95, z], RED, 1.2, {r: 0.04}); }
+  // Lamps on a wire from mast to mast: the middle of the yard is not left to the dark.
+  wireLamps(B, [-18, 6.7, 4], [38, 6.7, -24], {at: [0.3, 0.5, 0.71], sag: 0.9, I: 36, tone: WARM, mat: 'warm', angle: 68, r: 0.3});
   // Plates of the lost skin stuck in the ground; stones.
   for (const [x, z, y, w, h] of [[36.6, -33.6, 34, 3.4, 2.2], [40.2, -29.4, 60, 2.6, 1.6], [-3.4, -40.6, 80, 3.0, 2.6], [46, 6, -20, 4, 2.4], [-46, -20, 100, 3.6, 2.0]]) B.at([x, -0.2, z], y, () => B.sheet(['ribs', {color: [.30, .13, .07]}], 6, 4, (u, v) => [(u - 0.5) * w, v * h * (1 - 0.25 * Math.sin(u * 5)), 0.45 * Math.sin(u * 2.6) * (0.3 + v)], {two: true}));
   scatter(B, [[-46, 2, 6, 12, 0.6], [44, 8, 8, 12, 0.7], [-40, 26, 8, 10, 0.6], [50, 28, 7, 10, 0.6], [-22, 52, 6, 8, 0.5], [38, -46, 5, 9, 0.5], [16, 52, 8, 8, 0.4], [-48, -26, 4, 7, 0.45]], {seed: 33});
@@ -196,9 +198,38 @@ function den2(B, r, P) {
   { const {min: a, max: b} = Q.den_arms, z = (a[2] + b[2]) / 2; facing(B, [b[0], 0, z], 90, () => { const w = b[2] - a[2]; B.box('graphite', [-w / 2, FLOOR, 0], [w / 2, 0.42, 0.58], {cut: 0.015, grid: 0.5}); B.box('graphite', [-w / 2, 0.42, 0], [w / 2, 2.0, 0.05], {cut: 0, grid: 0.5}); for (const x of [-w / 2 + 0.03, w / 2 - 0.03]) B.box('graphite', [x - 0.03, 0.42, 0], [x + 0.03, 2.0, 0.58], {cut: 0.006, grid: 0.5}); B.box('graphite', [-w / 2, 1.94, 0], [w / 2, 2.0, 0.58], {cut: 0.01, grid: 0.5});
     B.lamp(['red', {glow: 4}], [-w / 2 + 0.1, 1.925, 0.3], [w / 2 - 0.1, 1.94, 0.34], {power: 46, cut: 0});
     for (let i = 0; i < 6; i++) rifle(B, [-0.78 + i * 0.31, 0.45, 0.2], i); for (let i = 0; i <= 12; i++) B.tube('steel', [-w / 2 + 0.07 + (w - 0.14) * i / 12, 0.42, 0.55], [-w / 2 + 0.07 + (w - 0.14) * i / 12, 1.94, 0.55], 0.008, {n: 5, caps: false}); B.box('brass', [-0.06, 1.1, 0.53], [0.06, 1.24, 0.6], {cut: 0.015}); }); }
+  if (Q.den_bike) { const {min: a, max: b} = Q.den_bike; bike(B, [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2]); }
   // The bag: cloth of a parachute, tape in the middle.
   { const {min: a, max: b} = Q.den_bag, x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2; B.lathe(['cloth', {color: [.30, .085, .05]}], [x, 0.5, z], [[0.001, 0], [0.17, 0.01], [0.215, 0.09], [0.225, 0.4], [0.21, 1.2], [0.17, 1.34], [0.001, 1.36]], {n: 20}); B.lathe('steel', [x, 0.5, z], [[0.229, 0.52], [0.231, 0.55], [0.231, 0.72], [0.226, 0.75]], {n: 20, two: true}); for (const k of [-1, 1]) B.tube('dark', [x + k * 0.13, 1.84, z], [x, 2.3, z], 0.009, {n: 5}); B.tube('dark', [x, 2.3, z], [x, r.max[1], z], 0.012, {n: 6}); }
 }
+/** A two-wheeled rover on a stand, half taken apart: fat ribbed tyres, a red tank, a lamp; its tools on a cloth beside it. +x is its nose, c the floor under its middle. */
+function bike(B, c) {
+  const RED2 = ['orange', {color: [.42, .045, .022], rough: 0.28}];
+  B.box(['cloth', {color: [.12, .13, .13]}], [c[0] - 1.35, FLOOR, c[2] - 0.75], [c[0] + 1.35, FLOOR + 0.006, c[2] + 1.05], {cut: 0, grid: 0.4});
+  B.at([c[0], 0, c[2]], 0, () => {
+    const tyre = (x, y, r) => {
+      const prof = Array.from({length: 13}, (_, i) => { const a = -1.9 + 3.8 * i / 12; return [r - 0.11 + 0.11 * Math.cos(a), 0.12 * Math.sin(a)]; });
+      B.at([x, y, 0], 0, () => { B.lathe('rubber', [0, 0, 0], prof, {n: 30, two: true}); for (let i = 0; i < 22; i++) { const a = i / 22 * 6.2832; B.at([Math.sin(a) * r, 0, Math.cos(a) * r], a * 57.2958, () => B.box('rubber', [-0.03, -0.1, -0.012], [0.03, 0.1, 0.02], {cut: 0.006})); } B.tube('graphite', [0, -0.05, 0], [0, 0.05, 0], r - 0.13, {n: 26}); B.tube('steel', [0, -0.09, 0], [0, 0.09, 0], 0.07, {n: 14}); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832; B.box('steel', [Math.sin(a) * 0.15 - 0.02, -0.06, Math.cos(a) * 0.15 - 0.02], [Math.sin(a) * 0.15 + 0.02, 0.06, Math.cos(a) * 0.15 + 0.02], {cut: 0.004}); } }, 90);
+    };
+    tyre(-0.72, 0.42, 0.36);
+    // The front wheel lies on the floor beside it: the fork stands on a block.
+    B.at([1.02, 0.15, 0.62], 0, () => { B.lathe('rubber', [0, 0, 0], Array.from({length: 13}, (_, i) => { const a = -1.9 + 3.8 * i / 12; return [0.25 + 0.11 * Math.cos(a), 0.12 * Math.sin(a)]; }), {n: 30, two: true}); B.tube('graphite', [0, -0.05, 0], [0, 0.05, 0], 0.23, {n: 26}); B.tube('steel', [0, -0.09, 0], [0, 0.09, 0], 0.07, {n: 14}); });
+    B.box('wood', [0.58, FLOOR, -0.16], [0.9, 0.2, 0.16], {cut: 0.01}); B.box(['yellow', {tint: 0.7}], [-0.2, FLOOR, -0.18], [0.2, 0.12, 0.18], {cut: 0.02}); B.tube('steel', [0, 0.12, 0], [0, 0.36, 0], 0.05, {n: 12});
+    // Frame, engine, tank, seat, bars.
+    for (const z of [-0.1, 0.1]) { B.pipe('dark', [[-0.72, 0.42, z * 1.7], [-0.2, 0.36, z], [0.35, 0.42, z], [0.52, 0.86, z * 0.5]], 0.024, {n: 9, bend: 0.08}); B.pipe('dark', [[-0.72, 0.42, z * 1.7], [-0.42, 0.78, z], [0.5, 0.88, z * 0.5]], 0.02, {n: 9, bend: 0.08}); B.tube('steel', [0.52, 0.9, z * 1.1], [0.74, 0.22, z * 1.1], 0.024, {n: 10}); B.tube('orange', [-0.66, 0.5, z * 1.8], [-0.42, 0.78, z * 1.2], 0.035, {n: 10}); }
+    B.box('graphite', [-0.24, 0.38, -0.15], [0.24, 0.68, 0.15], {cut: 0.04}); for (let i = 0; i < 5; i++) B.box('steel', [-0.17 + i * 0.08, 0.42, -0.17], [-0.14 + i * 0.08, 0.64, 0.17], {cut: 0.004}); B.tube('brass', [-0.02, 0.52, 0.15], [-0.02, 0.52, 0.19], 0.08, {n: 18});
+    B.cushion(RED2, [0.16, 0.86, 0], [0.56, 0.24, 0.27], 0, {p: 2.6, n: 20, rows: 9}); B.tube('steel', [0.18, 0.97, 0], [0.18, 0.99, 0], 0.045, {n: 14});
+    B.cushion('black', [-0.36, 0.86, 0], [0.56, 0.1, 0.24], 0, {p: 4, n: 18, rows: 6, pitch: 0}); B.box(RED2, [-0.86, 0.8, -0.11], [-0.5, 0.86, 0.11], {cut: 0.02}); B.lamp(['red', {glow: 3}], [-0.875, 0.815, -0.06], [-0.858, 0.845, 0.06], {power: 30, cut: 0});
+    B.tube('steel', [0.5, 0.92, 0], [0.44, 1.08, 0], 0.022, {n: 8}); B.sweep('dark', [[0.3, 1.13, -0.36], [0.42, 1.1, -0.16], [0.44, 1.08, 0], [0.42, 1.1, 0.16], [0.3, 1.13, 0.36]], 0.015, {n: 8}); for (const z of [-0.33, 0.33]) B.tube('rubber', [0.24, 1.145, z * 1.18], [0.33, 1.122, z * 0.98], 0.022, {n: 10});
+    B.tube('dark', [0.52, 0.94, 0], [0.64, 0.94, 0], 0.09, {n: 18}); B.lamp('warm', [0.641, 0.89, -0.05], [0.65, 0.99, 0.05], {dir: [1, -0.1, 0], power: 160, cut: 0.01, halo: 0.5});
+    B.pipe('steel', [[0.1, 0.42, 0.18], [-0.3, 0.3, 0.2], [-0.95, 0.36, 0.2]], 0.034, {n: 10, bend: 0.1});
+    // Tools in a row, a can.
+    for (let i = 0; i < 6; i++) B.obox('steel', [-0.9 + i * 0.12, FLOOR + 0.014, 0.72], [0.02 + (i % 3) * 0.008, 0.012, 0.2 + (i % 2) * 0.06], 4 - i * 3, 0, 0, {cut: 0.003}); B.box(['orange', {tint: 0.6}], [-1.25, FLOOR, 0.5], [-1.0, 0.3, 0.68], {cut: 0.02}); B.tube('dark', [-1.06, 0.3, 0.6], [-1.02, 0.36, 0.6], 0.02, {n: 8});
+  });
+  // A shuttle's lamp on a hook over it.
+  headlight(B, [c[0], 2.35, c[2] + 0.2], 3.4, 0.55);
+}
+
 /** A rifle on its butt, seen from the side; `k` changes its make. */
 function rifle(B, p, k) {
   B.at(p, 0, () => { const m = k % 3 === 1 ? ['wall', {color: [.16, .14, .09]}] : 'black'; B.box(m, [-0.03, 0, -0.06], [0.03, 0.34, 0.05], {cut: 0.012}); B.box('graphite', [-0.028, 0.3, -0.05], [0.028, 0.78, 0.04], {cut: 0.01}); B.box(m, [-0.022, 0.44, 0.03], [0.022, 0.5, 0.17], {cut: 0.008}); B.box('graphite', [-0.02, 0.56, 0.03], [0.02, 0.62, 0.2 + 0.03 * (k % 2)], {cut: 0.006}); B.tube('graphite', [0, 0.78, 0], [0, 1.12 + 0.05 * (k % 3), 0], 0.014, {n: 8}); B.tube('dark', [0, 0.78, 0], [0, 0.95, 0], 0.026, {n: 8}); if (k % 2) B.tube('dark', [0, 0.5, -0.09], [0, 0.72, -0.09], 0.024, {n: 8}); });
@@ -232,7 +263,8 @@ function hold(B, r, P) {
   // The registry's corner: racks with small lights, cables on the floor.
   facing(B, [r.max[0], 0, -40.6], 90, () => { for (const x of [-1.1, 0.0, 1.1]) { B.box('black', [x - 0.5, FLOOR, 0], [x + 0.5, 2.1, 0.55], {cut: 0.02, grid: 0.6}); for (let i = 0; i < 9; i++) { B.box(DARK, [x - 0.44, 0.24 + i * 0.2, 0.55], [x + 0.44, 0.4 + i * 0.2, 0.565], {cut: 0}); for (let k = 0; k < 4; k++) if ((i * 5 + k * 3 + Math.round(x)) % 4) B.box([['green', 'cyan', 'amber', 'red'][(i + k * 2) % 4], {glow: 3}], [x - 0.36 + k * 0.09, 0.3 + i * 0.2, 0.565], [x - 0.33 + k * 0.09, 0.325 + i * 0.2, 0.572], {cut: 0}); } } });
   B.shineAt([-9.6, 1.4, -39.6], CYAN, 3.4, {r: 0.3}); strip(B, [-9.5, r.max[1] - 0.12, -41.8], [-9.5, r.max[1] - 0.12, -36.0], {mat: ['cyan', {glow: 3}], w: 0.05, power: 36, body: DARK});
-  for (let i = 0; i < 4; i++) B.sweep('rubber', [[-9.4, FLOOR + 0.02, -39.4 + i * 0.12], [-10.6 - i * 0.25, FLOOR + 0.02, -38.8], [-10.4 - i * 0.3, FLOOR + 0.02, -37.4 + i * 0.2], [-9.3, FLOOR + 0.02, -36.7]], 0.018, {n: 5, bend: 0.4});
+  for (let i = 0; i < 5; i++) B.sweep('rubber', Array.from({length: 19}, (_, j) => { const t = j / 18, h = Math.sin(Math.PI * t); return [-9.36 - (0.42 + 0.17 * i) * h ** 0.8 - 0.07 * h * Math.sin(t * 11 + i * 2.1), FLOOR + 0.018, -39.5 + i * 0.1 + (2.9 - i * 0.16) * t]; }), 0.016, {n: 5});
+  B.box(DARK, [-9.5, FLOOR, -36.86], [r.max[0], 0.13, -36.38], {cut: 0.015}); B.box('yellow', [-9.51, 0.05, -36.8], [-9.5, 0.09, -36.44], {cut: 0});
   B.label('НЕ СПРАШИВАЙ,\nОТКУДА', [-20.6, 2.35, r.max[2] - 0.02], [0, 0, -1], 2.2, 0.62, {fg: '#ff6a55', bg: null, glow: 1.6, weight: 800}); B.shineAt([-20.6, 2.3, r.max[2] - 0.5], PINK, 3.0, {r: 0.2});
   bottle(B, [-26.0, FLOOR, -37.4], {r: 0.13, h: 1.25, mat: RUST2}); bottle(B, [-25.7, FLOOR, -37.7], {r: 0.13, h: 1.1, mat: 'teal'});
   // A rail along the ceiling for the hoist, chains.
@@ -268,6 +300,16 @@ function mapTable(B, s) {
 function stack(B, s) {
   const {min: a, max: b} = s, L = b[0] - a[0], T = [['teal', {tint: 0.9}], ['orange', {tint: 0.6}], RUST2, ['wall', {color: [.17, .17, .13]}], ['yellow', {tint: 0.6}]];
   for (let j = 0; j < 3; j++) for (let i = 0; i < 3 - (j === 2 ? 1 : 0); i++) { const w = L / 3, x0 = a[0] + i * w + (j === 2 ? w * 0.4 : 0) + 0.03, y0 = FLOOR + j * 0.68, d = 0.06 * ((i * 7 + j * 5) % 3); B.box(T[(i * 2 + j * 3) % 5], [x0, y0, a[2] + d], [x0 + w - 0.06, y0 + 0.65, b[2] - 0.05], {cut: 0.025, grid: 0.5}); B.box('dark', [x0 + 0.1, y0 + 0.26, a[2] + d - 0.02], [x0 + w - 0.16, y0 + 0.32, a[2] + d], {cut: 0.004}); if ((i + j) % 2) B.label(['ГЕЛИОС\nЭКСПРЕСС', 'НЕ\nВСКРЫВАТЬ', 'ОБРАЗЦЫ', 'СКЛАД 9'][(i + j * 2) % 4], [x0 + w / 2 - 0.03, y0 + 0.47, a[2] + d - 0.004], [0, 0, -1], 0.7, 0.22, {fg: '#efe4cd', bg: null, weight: 800}); }
+  // The end that one sees from the door: ribs and a handle on every crate, a stencil on two, the net goes round it.
+  for (let j = 0; j < 3; j++) {
+    const x = a[0] + (j === 2 ? L / 3 * 0.4 : 0) + 0.03, y = FLOOR + j * 0.68, z0 = a[2] + 0.06 * ((j * 5) % 3), z1 = b[2] - 0.05, c = (z0 + z1) / 2;
+    for (const z of [z0 + 0.1, c - 0.36, c + 0.36, z1 - 0.1]) B.box(T[(j * 3) % 5], [x - 0.03, y + 0.04, z - 0.035], [x + 0.01, y + 0.61, z + 0.035], {cut: 0.008, grid: 0.4});
+    B.box('dark', [x - 0.012, y + 0.36, c - 0.2], [x + 0.01, y + 0.52, c + 0.2], {cut: 0.006}); B.tube('steel', [x - 0.045, y + 0.44, c - 0.16], [x - 0.045, y + 0.44, c + 0.16], 0.012, {n: 7});
+    if (j < 2) B.label(['ГРУЗ 71', 'НЕ БРОСАТЬ'][j], [x - 0.004, y + 0.2, c], [-1, 0, 0], 0.62, 0.17, {fg: '#efe4cd', bg: null, weight: 800});
+  }
+  const D = b[2] - a[2], NET = ['cloth', {color: [.38, .32, .20]}];
+  for (let i = 0; i <= 6; i++) { const z = a[2] + D * i / 6; B.sweep(NET, [[a[0] - 0.06, FLOOR + 0.02, z], [a[0] - 0.05, 1.0, z + 0.03], [a[0] - 0.03, 1.42, z], [a[0] + L / 3 * 0.3, 2.08, z], [a[0] + L * 0.5, 2.11, z]], 0.009, {n: 4, bend: 0.1}); }
+  for (let i = 0; i < 5; i++) { const y = 0.12 + i * 0.32; B.sweep(NET, [[a[0] - 0.05, y, a[2] - 0.02], [a[0] - 0.06, y - 0.04, a[2] + D * 0.5], [a[0] - 0.05, y, b[2] - 0.05]], 0.009, {n: 4, bend: 0.4}); }
   // The net: two sets of cords over the front.
   for (let i = 0; i <= 11; i++) { const x = a[0] + L * i / 11; B.sweep(['cloth', {color: [.38, .32, .20]}], [[x, FLOOR + 0.02, a[2] - 0.05], [x + 0.03, 1.0, a[2] - 0.035], [x, 2.06, a[2] - 0.02], [x, 2.12, a[2] + 0.3], [x, 2.1, b[2] - 0.1]], 0.009, {n: 4, bend: 0.1}); } for (let i = 0; i < 7; i++) { const y = 0.12 + i * 0.32; B.sweep(['cloth', {color: [.38, .32, .20]}], [[a[0] - 0.02, y, a[2] - 0.04], [a[0] + L * 0.5, y - 0.04, a[2] - 0.05], [b[0], y, a[2] - 0.04]], 0.009, {n: 4, bend: 0.4}); }
 }

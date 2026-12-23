@@ -15,6 +15,7 @@ import {createGuards} from './prison/guards.mjs';
 import {createWorks} from './prison/works.mjs';
 import {addScreens, mmss} from './prison/screens.mjs';
 import {createLamp} from './lamp.mjs';
+import {createRobe} from './prison/robe.mjs';
 import './prison/sounds.mjs';
 import './prison/look.mjs';
 
@@ -40,7 +41,7 @@ export function createPrison(R) {
     /** Where the eyes go to hold the signal at `k` (0…1) of the band: for the bots. */
     bandPoint: (t, k) => R.screens.pointAt(t.id, 80 + k * (t.panel.w - 160), t.panel.h * 0.5),
   };
-  const W = createWorks(R), G = createGuards(R);
+  const W = createWorks(R), G = createGuards(R), robe = createRobe(R);
   addScreens(R, P);
 
   /** Something of this kind on the person, or null. */
@@ -164,7 +165,14 @@ export function createPrison(R) {
     if (s.phase === 'held' && seen > 0.06) return [s.light > 0.06 ? 'Вы в луче' : 'Вас замечают', bar(seen)];
     if (s.phase === 'intake') return ['Идите за караульным', guideGap()];
     if (s.phase === 'escort') return ['Назад, в камеру', guideGap()];
+    if (s.phase === 'served') {
+      const box = (R.st.person?.lockers?.['prison/intake_locker'] ?? []).length, to = box ? T.locker.p : F.prison.toSys([2.3, 1.6, 47]);
+      return ['Срок вышел', `${box ? 'вещи в приёмной, за коридором' : 'ворота открыты, за ними вездеход'} · ${Math.round(dist(to, game.eyeWorld()))} м`];
+    }
     if (s.phase === 'held') {
+      if (s.section === 'hut') return ['Двор под прожектором', 'пропустить луч и бежать следом'];
+      // With the card the way goes on to the bay; the story's own mark still lies on the office's desk.
+      if (s.section === 'yard' && s.card) return [`Вездеходы караула · ${Math.round(dist(F.prison.toSys([-16, 1.2, 28]), game.eyeWorld()))} м`, 'в середину двора луч не заходит'];
       if (s.grate?.open && !g.crouch && b[1] > L - 0.5 && b[0] < -43.4 && b[0] > -46.2 && Math.abs(b[2] + 39.1) < 1) return ['C — присесть', 'лаз 1,3 м в высоту'];
       if (b[1] < O + 0.6 && b[1] > O - 0.5 && b[0] < -60 && b[2] > -19 && b[2] < -13.6 && Math.cos(g.body.yaw) < -0.5) return ['Shift + W, у края Пробел', 'провал 6 м, карниз слева'];
     }
@@ -174,7 +182,7 @@ export function createPrison(R) {
   function chasePrompt(c) {
     if (c.ride) return R.vehicles.riding ? ['Вас везут назад', 'Y — выйти'] : null;
     if (!c.cars.length) return c.t < 0 && R.vehicles.riding ? [`Погоня выйдет через ${Math.ceil(-c.t)} с`, 'уезжайте'] : null;
-    if (c.stop) return ['Патруль рядом, приказ стоять', 'сесть к ним или уехать'];
+    if (c.stop) return ['Патруль рядом, приказ стоять', R.vehicles.riding ? 'пересесть к ним или уехать' : 'садитесь к ним: пешком не уйти'];
     return [`Погоня в ${Math.round(c.dist / 5) * 5} м`, c.seen ? (c.lit ? 'видят ваши фары: L — погасить' : 'вас видят') : 'вас потеряли из виду'];
   }
   function guideGap() {
@@ -217,8 +225,11 @@ export function createPrison(R) {
     near = dist(F.prison.origin, eye); nearStash = F.stash ? dist(F.stash.origin, eye) : 1e9;
     const here = near < 260;
     if (here) { G.step(dt, true); stepDoors(); } else G.step(dt, false);
+    // A prisoner's things are behind a door that only rattles.
+    const box = here && R.hands?.lockers?.byId?.('prison/intake_locker');
+    if (box) box.mine = !s.held;
     W.step(dt, here); W.stashStep(nearStash < 90);
-    look(); stepHold(dt); stepHack(dt);
+    look(); stepHold(dt); stepHack(dt); robe.step(!!s.robe);
     // Words go on by themselves.
     if (words.length) {
       if (wordT === 0) R.toast(words[0].who, words[0].t, words[0].s + 0.1);
@@ -276,14 +287,14 @@ export function createPrison(R) {
     J('grate', 'у решётки за насосом', 'grate', {place: 'prison', x: -44.5, z: -39.1, look: [-46, L + 0.95, -39.3], hint: L}),
     J('tunnel', 'старая выработка, перед провалом', 'tunnel', {place: 'prison', x: -63, z: -22, look: [-63, O + 1.2, -8], hint: O}, true),
     J('office', 'нижний кабинет, пропуск на столе', 'office', {place: 'prison', x: 26, z: 3.4, look: [23.6, L + 5.4, -0.4], hint: L + 4.6}),
-    J('yard', 'двор под прожектором', 'yard', {place: 'prison', x: 22.2, z: -13.4, look: [2, 0.8, 8], hint: 0}),
+    J('yard', 'двор под прожектором', 'yard', {place: 'prison', x: 25.3, z: -13.4, look: [2, 0.8, -8], hint: 0}),
     J('chase', 'за рулём, погоня', 'chase', {car: 'v_rover3', seat: 0}),
     J('stash', 'схрон, запись в реестре', 'stash', {place: 'stash', terminal: 'stash_registry'}),
     J('served', 'срок выходит', 'served', {place: 'prison', x: -5.4, z: -38.1, look: [-2.4, L + 1.5, -38.1], hint: L}),
   ];
 
   return {
-    S, P, W, G, T, lamp, say, jumps, step, voices,
+    S, P, W, G, T, lamp, robe, say, jumps, step, voices,
     get aim() { return aim; },
     draw(eye, camQ, dt) { lamp.draw(eye, camQ, dt); },
     press(code) {

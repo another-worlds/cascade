@@ -35,7 +35,8 @@ function buildGuard(lamp) {
     upper.add(beam, lens, s, s.target);
     f.cone = beam; f.spot = s;
   }
-  g.traverse((o) => { o.userData.keep = true; });
+  f.meshes = [];
+  g.traverse((o) => { o.userData.keep = true; if (o.isMesh) f.meshes.push(o); });
   return f;
 }
 /** Light in dusty air: thick at the lamp, gone at its end. */
@@ -96,12 +97,18 @@ export function createGuards(R) {
         if (far) f.pos = n.pos.slice();
       }
     }
+    // Behind the rock of another floor nobody is drawn.
+    const eye = g.frames.prison.toLocal(R.game.eyeWorld());
     for (const f of list.values()) {
       if (!f.pos) continue;
       const k = Math.min(1.2, (g.t - f.t0) / period), was = f.pos;
+      f.group.visible = Math.abs(was[1] + 1.6 - eye[1]) < 3.6 || (was[1] > -1 && eye[1] > 0) || Math.hypot(was[0] - eye[0], was[2] - eye[2]) < 14;
       const x = f.from[0] + (f.to[0] - f.from[0]) * k, y = f.from[1] + (f.to[1] - f.from[1]) * Math.min(1, k), z = f.from[2] + (f.to[2] - f.from[2]) * k;
       const v = dt > 0 ? Math.hypot(x - was[0], z - was[2]) / dt : 0;
       f.pos = [x, y, z];
+      // No sun below, no shadows of it.
+      const dark = y < -2;
+      if (dark !== f.dark && f.meshes[0].userData.shadowSet) { f.dark = dark; for (const m of f.meshes) { m.userData.casts ??= m.castShadow; m.castShadow = !dark && m.userData.casts; } }
       f.yaw = f.yawA + wrap(f.yawB - f.yawA) * Math.min(1, k);
       f.speed = (f.speed ?? 0) + (Math.min(6, v) - (f.speed ?? 0)) * Math.min(1, dt * 8);
       pose(f, dt);

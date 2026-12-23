@@ -3,7 +3,7 @@
 //! and the doors.
 use super::super::super::World;
 use super::super::super::fight::{ray_capsule, ray_solids};
-use super::super::super::math::{V3, dist};
+use super::super::super::math::{V3, dist, mad};
 use super::{Cfg, EYE, Phase, Prison, line};
 use serde_json::{Value, json};
 use std::f64::consts::{PI, TAU};
@@ -72,6 +72,8 @@ pub struct Guard {
     way_t: f64,
     /// On the way to the one who fell behind.
     fetch: bool,
+    /// Seconds more that he stands eye to eye with the one he leads.
+    wait: f64,
     health: i64,
     down: f64,
 }
@@ -141,6 +143,7 @@ impl Guard {
         self.duty = Duty::Lead;
         self.way.clear();
         self.fetch = false;
+        self.wait = 1.4;
         self.meter = 0.0;
     }
 
@@ -566,21 +569,46 @@ impl World {
         }
     }
 
+    /// The ground two metres before the door of the car the player sits in,
+    /// the prison's frame.
+    fn prison_car_door(&self) -> Option<V3> {
+        let (i, seat) = self.region.fleet.player?;
+        let e = self.fleet_def(i)?.seats.get(seat)?.exit;
+        let k = 1.0 + 2.0 / e[0].hypot(e[2]).max(0.5);
+        let p = self.region.fleet.cars[i].to_system([e[0] * k, e[1], e[2] * k]);
+        let p = self.places.get("prison")?.frame.to_local(p);
+        Some([p[0], 0.0, p[2]])
+    }
+
     /// He sets the pace by the one he leads: waits, comes back, runs along.
+    /// Who still sits in the car is met before the door he gets out by.
     fn guard_lead(&self, g: &mut Guard, dt: f64, feet: V3) {
-        let gap = flat(g.pos, feet) + (g.pos[1] - feet[1]).abs();
+        let door = self.prison_car_door();
+        let (to, far, near) = door.map_or((feet, 15.0, 3.2), |d| (d, 1.0, 0.4));
+        let gap = flat(g.pos, to) + (g.pos[1] - to[1]).abs();
         g.way_t -= dt;
-        if gap > 15.0 && g.way_t <= 0.0 {
+        if gap > far && g.way_t <= 0.0 {
             g.way_t = 1.0;
-            g.way = self.guard_way(g.pos, feet);
+            g.way = self.guard_way(g.pos, to);
             g.fetch = true;
         }
         if g.fetch {
-            if gap > 3.2 && g.follow(4.8, dt) {
+            if gap > near && g.follow(4.8, dt) {
                 return;
             }
             g.fetch = false;
             g.way.clear();
+            g.wait = 2.4;
+        }
+        // First they look at each other; who is still in the car gets out.
+        if self.region.fleet.player.is_some() {
+            g.wait = 3.4;
+        }
+        if g.wait > 0.0 {
+            g.wait -= dt;
+            g.v = 0.0;
+            g.turn_to(feet, dt * 6.0);
+            return;
         }
         let door = self.region.prison.cfg.nodes.get("corr_w").copied();
         if g.way.is_empty() && door.is_some_and(|c| flat(c, g.pos) > 3.0) {
@@ -616,9 +644,13 @@ impl World {
         let cfg = s.cfg.clone();
         let wanted = s.phase == Phase::Held && here == "yard" && self.region.person.mode != 2;
         let c = s.light(self.t);
+        // The lamp looks over its own parapet.
+        let from = cfg.light.from;
+        let (d, l) = line(from, eyes);
+        let lamp = mad(from, d, l.min(3.0));
         let lit = wanted
             && (c[0] - feet[0]).hypot(c[1] - feet[2]) < cfg.light.r
-            && self.prison_clear(cfg.light.from, eyes);
+            && self.prison_clear(lamp, eyes);
         let s = &mut self.region.prison;
         if lit {
             s.light_m = (s.light_m + dt / cfg.light.fill_s.max(0.1)).min(1.0);

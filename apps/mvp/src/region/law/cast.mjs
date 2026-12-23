@@ -8,6 +8,7 @@ import {model, glowing} from '../../models.mjs';
 import {glowSprite} from '../../outpost.mjs';
 import {POSES as FOLK} from '../../people.mjs';
 import {POSES, makeHandQ as handQ, mirrorQ, easeIO} from '../hands/rig.mjs';
+import {FLAG} from '../vehicles.mjs';
 
 const TAU = Math.PI * 2, STRIDE = 1.5;
 const turn = (a) => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
@@ -31,9 +32,9 @@ function buildOfficer() {
   });
   const upper = new THREE.Group(); upper.position.set(0, 0.92, 0); g.add(upper);
   for (const o of [parts.torso, parts.head, parts.arms]) { o.position.y -= 0.92; upper.add(o); }
-  // The sergeant's stripe over both shoulders.
+  // The sergeant's stripe on both shoulder plates.
   const stripe = new THREE.MeshStandardMaterial({color: 0xe8752a, roughness: 0.5});
-  for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.012, 0.13), stripe); b.position.set(s * 0.205, 0.585, 0.01); b.rotation.z = -s * 0.28; upper.add(b); }
+  for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.012, 0.13), stripe); b.position.set(s * 0.235, 0.552, 0.005); b.rotation.z = -s * 0.41; upper.add(b); }
   return {group: g, legs, upper, head: parts.head, arms: parts.arms, visor, pos: null, from: null, to: null, yaw: 0, yawA: 0, yawB: 0, t0: 0, ph: 0, amp: 0, speed: 0, aim: 0.3};
 }
 
@@ -61,6 +62,23 @@ export function createCast(R) {
       if (w.end != null && g.t > w.end) { p.yaw = was.yaw; p.pose = was.pose; if (was.way) { p.way = was.way; p.amp = was.amp; } calls.delete(id); continue; }
       const e = g.frames[w.place].toLocal(game.eyeWorld());
       p.yaw += turn(Math.atan2(p.x - e[0], p.z - e[2]) - p.yaw) * Math.min(1, dt * 5);
+    }
+  }
+  /** Somebody the player hit goes down on their heels and stays there. */
+  const down = new Map(); // spot id → {p, until, way, amp}
+  function hurt(d) {
+    const p = view.built[d.place]?.people?.byId?.[d.spot]?.person;
+    if (!p || down.has(d.spot)) return;
+    down.set(d.spot, {p, until: g.t + (d.s ?? 90), way: p.way, amp: p.amp});
+    p.way = null; p.amp = 0;
+    R.dust?.emit({p: d.at, v: [0, 0, 0], n: 7, spread: 0.7, size: 0.05, life: 0.5});
+    R.sfx('lawHurt', {gain: 0.6 * near(d.at, 60), at: d.at});
+  }
+  function wounded(dt) {
+    for (const [id, w] of down) {
+      if (g.t < w.until) { w.p.duck = Math.min(1, (w.p.duck ?? 0) + dt * 6); continue; }
+      if (w.way) { w.p.way = w.way; w.p.amp = w.amp; }
+      down.delete(id);
     }
   }
   /** How well a sound at a point is heard, 0…1. */
@@ -105,6 +123,7 @@ export function createCast(R) {
   const SEATS = [[-0.5, 1.0, -0.95], [0.5, 1.0, -0.95]], out = [];
   const crew = Array.from({length: 4}, (_, i) => ({key: `law${i}`, group: -1, n: i, side: 0, pos: [0, 0, 0], want: 0, pitchTo: 0, pose: 9, hp: 100, v: 0, launcher: false, flags: 0, downT: 0, seat: i % 2, car: -1, face: 0}));
   const talk = {seat: -1, until: 0};
+  let lean = 0; // the sergeant bends to the middle to be seen past his own seat
   function guests() {
     out.length = 0;
     const p = R.st.law?.patrol;
@@ -114,13 +133,34 @@ export function createCast(R) {
       for (const s of [0, 1]) {
         if (k === 0 && s === 1 && p.officer) continue; // the sergeant is out
         const m = crew[k * 2 + s];
-        m.pos = R.vehicles.toSys(c, SEATS[s]); m.car = c.idx;
+        const [x, y, z] = SEATS[s], b = k === 0 && s === 1 ? lean : 0;
+        m.pos = R.vehicles.toSys(c, [x - 0.21 * b, y - 0.03 * b, z + 0.06 * b]); m.car = c.idx;
         // Who speaks in the ride turns to the one behind.
         m.face = k === 0 && talk.seat === s && g.t < talk.until ? (s ? 1.75 : -1.35) : 0;
         out.push(m);
       }
     });
     return out;
+  }
+
+  // ----- the siren's two lights on the roof, in turn: seen from a kilometre
+  const SIREN = [[-0.6, 2.62, -0.3], [0.6, 2.62, -0.3]], FLASH = [new THREE.Color(0.28, 0.6, 1.7), new THREE.Color(1.8, 0.16, 0.1)];
+  const sirens = Array.from({length: 6}, (_, i) => { const s = glowSprite(FLASH[i % 2], 1, 0.95); s.visible = false; s.userData.noCast = true; s.name = 'law-siren'; view.scene.add(s); return s; });
+  function drawSirens(eye) {
+    let n = 0;
+    for (const c of R.vehicles.cars) {
+      if (n >= sirens.length) break;
+      if (!c || !(c.flags & FLAG.siren) || c.flags & (FLAG.hidden | FLAG.wreck) || c.d > 4000) continue;
+      const inside = R.vehicles.riding?.i === c.idx;
+      for (const s of [0, 1]) {
+        const o = sirens[n++], f = (g.t * 1.2 + s * 0.5) % 1;
+        o.visible = !inside && (f < 0.17 || (f > 0.23 && f < 0.46));
+        if (!o.visible) continue;
+        const p = sub(R.vehicles.toSys(c, SIREN[s]), eye);
+        o.position.set(p[0], p[1], p[2]); o.scale.setScalar(Math.max(1.1, c.d * 0.03));
+      }
+    }
+    for (; n < sirens.length; n++) sirens[n].visible = false;
   }
 
   // ----- shots of the patrol
@@ -206,15 +246,15 @@ export function createCast(R) {
   let shut = false;
 
   return {
-    officer: O, calls, shot, hands, near, guests,
+    officer: O, calls, down, shot, hurt, hands, near, guests,
     /** The sergeant (1) or the driver (0) says something to the back. */
     speak(seat, s = 5) { talk.seat = seat; talk.until = g.t + s; },
     get mode() { return mode; },
     /** The bracelets close on the wrists (or open). */
     lock(on) { shut = !!on; },
     /** The debugger was here: nobody plays anything. */
-    clear() { for (const [id, w] of calls) { w.p.yaw = w.was.yaw; w.p.pose = w.was.pose; if (w.was.way) { w.p.way = w.was.way; w.p.amp = w.was.amp; } calls.delete(id); } mode = null; shut = false; talk.seat = -1; O.pos = null; O.group.visible = false; },
-    step(l, dt) { witness(l, dt); officer(l, dt); },
+    clear() { for (const [id, w] of calls) { w.p.yaw = w.was.yaw; w.p.pose = w.was.pose; if (w.was.way) { w.p.way = w.was.way; w.p.amp = w.was.amp; } calls.delete(id); } for (const w of down.values()) w.until = 0; wounded(0); mode = null; shut = false; talk.seat = -1; O.pos = null; O.group.visible = false; },
+    step(l, dt) { witness(l, dt); wounded(dt); officer(l, dt); lean += ((talk.seat === 1 && g.t < talk.until ? 1 : 0) - lean) * Math.min(1, dt * 3.5); },
     draw(eye) {
       if (O.group.visible) {
         const xz = R.geo.xz(O.pos), q = R.geo.level(xz[0], xz[1], O.yaw), p = sub(O.pos, eye);
@@ -226,12 +266,13 @@ export function createCast(R) {
         if (i >= lights.length || w.end != null) break;
         // At the mouth of the one who speaks: the wristband's light.
         const s = lights[i++], c = Math.cos(w.p.yaw), n = Math.sin(w.p.yaw), k = w.p.k ?? 1, x = -0.13 * k, z = -0.34 * k;
-        const q = sub(g.frames[w.place].toSys([w.p.x + x * c + z * n, w.y + 1.47 * k, w.p.z - x * n + z * c]), eye), d = len(q);
+        const q = sub(g.frames[w.place].toSys([w.p.x + x * c + z * n, w.y + (1.47 - 0.6 * (w.p.duck ?? 0)) * k, w.p.z - x * n + z * c]), eye), d = len(q);
         s.visible = d < 90; s.position.set(q[0], q[1], q[2]); s.scale.setScalar(0.10 + d * 0.0045);
         s.material.opacity = 0.55 + 0.45 * Math.sin(g.t * 9);
       }
       for (; i < lights.length; i++) lights[i].visible = false;
       drawShots(eye);
+      drawSirens(eye);
     },
     animate(dt) { drawCuffs(dt); },
     tools: {mad, D2R},

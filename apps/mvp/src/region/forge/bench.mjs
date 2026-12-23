@@ -191,19 +191,32 @@ export function createBench(R) {
       }
       if (all && o.kind !== 'service') at([base(o)[0], base(o)[1] + 0.03, base(o)[2] - 0.15], 0.3, {what: 'check'});
       if (o.kind === 'service') {
-        for (const p of o.parts) if (p.state === 'fixed' && p.slot !== 'body' && !o.parts.some((x) => x !== p && (data.parts[x.id].needs ?? []).includes(p.slot))) { const v = views.get(p.slot); if (v && !v.path) at(middle(v), 0.045, {what: 'strip', slot: p.slot, bias: -0.12}); }
-        if (all) at([base(o)[0], base(o)[1] + 0.02, base(o)[2]], 0.07, {what: 'check'});
+        for (const p of o.parts) {
+          if (p.state !== 'fixed' || p.slot === 'body') continue;
+          const v = views.get(p.slot), by = keeper(o, p);
+          if (v && !v.path) at(middle(v), 0.045, by ? {what: 'kept', slot: p.slot, by, bias: -0.04} : {what: 'strip', slot: p.slot, bias: -0.12});
+        }
+        if (all && meters()?.ok !== false) at([base(o)[0], base(o)[1] + 0.02, base(o)[2]], 0.07, {what: 'check'});
         if (fitting(o)) at([68.12, TOP, -44.6], 0.34, {what: 'mat', bias: 0.5});
       }
-    } else if (o.phase === 'ready' && check == null) at([base(o)[0], base(o)[1] + 0.03, base(o)[2] - 0.15], 0.32, {what: 'take'});
+    } else if (o.phase === 'ready' && check == null && !(o.job && o.kind === 'service')) at([base(o)[0], base(o)[1] + 0.03, base(o)[2] - 0.15], 0.32, {what: 'take'});
     return c;
   }
+
+  /** What has to come off before this part does. */
+  const keeper = (o, p) => o.parts.findLast((x) => x !== p && (data.parts[x.id].needs ?? []).includes(p.slot))?.slot ?? null;
 
   /** The middle of a part's body, not its seat. */
   const MID = new THREE.Vector3();
   function middle(v) { v.mesh.geometry.boundingBox.getCenter(MID).applyQuaternion(v.mesh.quaternion); return [v.pos[0] + MID.x, v.pos[1] + MID.y, v.pos[2] + MID.z]; }
   /** A part with the person that goes on a free place of the opened weapon. */
-  const fitting = (o) => carried().find((t) => { const d = data.parts[t.module?.part]; return d && t.module.type === 'part' && data.weapons[o.recipe]?.slots.some((q) => q.slot === d.slot && q.opts.includes(t.module.part)) && !o.parts.some((x) => x.slot === d.slot); }) ?? null;
+  const fits = (o, t) => { const d = data.parts[t.module?.part]; return d && t.module.type === 'part' && !t.module.dead && (!t.module.job || t.module.job === o.job) && data.weapons[o.recipe]?.slots.some((q) => q.slot === d.slot && q.opts.includes(t.module.part)) && !o.parts.some((x) => x.slot === d.slot); };
+  /** The first place that has to be filled, and what the person has for it. */
+  const freeOf = (o) => data.weapons[o.recipe]?.slots.find((q) => !q.opts.includes('') && !o.parts.some((p) => p.slot === q.slot));
+  const fitting = (o) => { const list = carried().filter((t) => fits(o, t)), s = freeOf(o)?.slot; return list.find((t) => data.parts[t.module.part].slot === s) ?? list[0] ?? null; };
+  /** A customer's weapon lies in the cradle: its two gauges. */
+  const meters = () => st().bench.gauge ?? null;
+  const live = (o, slot) => slot === 'coil' && o.parts.some((p) => p.slot === 'cell');
 
   /** The held part after the dot; the seat takes it. */
   function carry(dt, o) {
@@ -258,9 +271,16 @@ export function createBench(R) {
   let fine = null;
 
   // ------------------------------------------------------------ keys
+  /** What the dot was on a moment ago may be gone: another order lies on the bench, or none. */
+  function current() {
+    const o = order(), gone = (slot) => !o?.parts.some((x) => x.slot === slot);
+    if (held && gone(held.slot)) held = null;
+    if (look && look.what !== 'bin' && (!o || (look.slot && gone(look.slot)))) look = null;
+    return o;
+  }
   function press(code) {
     if (code !== 'KeyE' && !(code === 'Mouse0' && (held || (look && ['part', 'fix'].includes(look.what))))) return false;
-    const o = order();
+    const o = current();
     if (held) { const v = held; if (!v.near) letGo(); else if (held.turn > data.snap.deg) R.toast('Поверните колесом', `ещё ${Math.round(held.turn)}°`, 2); return true; }
     if (!look) return false;
     const at = look.p;
@@ -289,9 +309,11 @@ export function createBench(R) {
         fast = {slot: look.slot, i: look.i, t: 0, need: data.parts[p.id].fix[look.i].s, k: 0};
         return true;
       }
+      case 'kept': return true;
       case 'strip': {
         const slot = look.slot, v = views.get(slot), n = data.parts[v.id].fix.length;
-        return R.hold(`strip:${slot}`, 0.45 + 0.3 * n, () => { const r = R.act('forge_strip', {slot}, at, 2.7); if (r.ok) { R.sfx('forgeLatch', {gain: 0.8, at}); R.sfx('forgeTake', {gain: 0.7, at}); R.toast(data.parts[v.id].name, 'снято: в руке или в рюкзаке', 3); sync(); } }, {keep: () => look?.what === 'strip' && look.slot === slot});
+        if (live(o, slot)) { R.toast('Катушка под током', 'сначала снимите ячейку', 3); return true; }
+        return R.hold(`strip:${slot}`, 0.45 + 0.3 * n, () => { const r = R.act('forge_strip', {slot}, at, 2.7); if (r.ok) { R.sfx('forgeLatch', {gain: 0.8, at}); R.sfx('forgeTake', {gain: 0.7, at}); R.refresh(); const t = carried().find((x) => x.id === r.thing); R.toast(t?.name ?? data.parts[v.id].name, t?.module?.dead ? 'это он: новый — на экране справа' : 'снято: в руке или в рюкзаке', 3); sync(); } }, {keep: () => look?.what === 'strip' && look.slot === slot});
       }
       case 'mat': { const t = fitting(o), r = t && R.act('forge_insert', {thing: t.id}, at, 2.7); if (r?.ok) { R.sfx('forgeLay', {gain: 0.7, at}); sync(); } return true; }
       case 'arm': { const r = R.act('forge_arm', {}, at, 2.7); if (r.ok) R.sfx('ui', {kind: 'press', gain: 0.6}); return true; }
@@ -319,7 +341,7 @@ export function createBench(R) {
   const FIX = {latch: 'защёлка', screw: 'винт', turn: 'муфта'};
   const SLOT = {body: 'корпус', barrel: 'ствол', muzzle: 'насадка', coil: 'катушка', cell: 'ячейка', sight: 'прицел', case: 'корпус', core: 'сердечник', board: 'плата', cover: 'крышка'};
   function prompt() {
-    const o = order();
+    const o = current();
     if (held && o) {
       const p = o.parts.find((x) => x.slot === held.slot), def = data.parts[p.id];
       if (!ready(o, p)) { const n = (def.needs ?? []).map((s) => o.parts.find((x) => x.slot === s)).find((x) => x && x.state !== 'fixed'); return [`${def.name}: сначала ${low(data.parts[n.id].name)}`, 'E — положить на место']; }
@@ -346,7 +368,8 @@ export function createBench(R) {
         return fast ? [`${FIX[f.k][0].toUpperCase()}${FIX[f.k].slice(1)}: отпустите в зелёном`, R.squares(fast.k)] : [`Держите E — ${FIX[f.k]}`, 'отпустите в зелёном: точнее'];
       }
       case 'arm': return [`E — собрать рукой верстака, ${st().bench.arm_fee} кр`, 'обычное качество, без ваших рук'];
-      case 'strip': { const d = data.parts[o.parts.find((x) => x.slot === look.slot).id], k = R.holdK(`strip:${look.slot}`); return [`Держите E — снять: ${d.short ? low(d.name).split(',')[0] : low(d.name)}`, k ? R.squares(k) : 'другой узел — на экране или из рюкзака']; }
+      case 'strip': { const d = data.parts[o.parts.find((x) => x.slot === look.slot).id], k = R.holdK(`strip:${look.slot}`); if (live(o, look.slot)) return ['Катушка под током', 'сначала снимите ячейку']; return [`Держите E — снять: ${d.short ? low(d.name).split(',')[0] : low(d.name)}`, k ? R.squares(k) : 'другой узел — на экране или из рюкзака']; }
+      case 'kept': return [`Сначала снимите ${ACC[look.by]}`, `иначе ${SLOT[look.slot]} не выйдет`];
       case 'mat': return [`E — положить на мат: ${low(data.parts[fitting(o)?.module.part]?.name ?? 'Узел')}`, ''];
       case 'check': return [o.kind === 'service' ? 'E — закрыть и проверить' : 'E — проверить сборку', ''];
       case 'take': return [`E — взять: ${st().bench.result?.name ?? o.name}`, ''];
@@ -541,6 +564,7 @@ export function createBench(R) {
       const m = data.stock[n.good], of = Math.round(n.g / m.g), i = Math.min(of, Math.round(n.have / m.g) + 1), has = mine(n.good);
       return {say: has.length ? `Вложите ${WHAT[n.good]} в приёмник слева` : `Возьмите ${WHAT[n.good]} на полке слева`, sub: `${i} из ${of}${has[0]?.module?.by === 'player' ? `, свой, качество ${has[0].quality}` : ''}`, at: has.length ? 'hopper' : 'bin', good: n.good};
     }
+    if (o.phase === 'ready' && o.kind === 'service' && o.job) return {say: 'Карабин стреляет. Сдайте его на экране', here: 'Карабин стреляет: можно сдавать', sub: 'экран справа', at: 'screen'};
     if (o.phase === 'ready') return {say: 'Готово. Заберите с верстака', sub: `качество ${st().bench.result?.module?.q ?? avgQ(st().bench.result)}`, at: 'take'};
     if (o.arm != null) return {say: 'Рука собирает сама, подождите', sub: 'обычное качество', at: 'arm'};
     const short = (p) => data.parts[p.id].name.split(',')[0], hold = held && o.parts.find((p) => p.slot === held.slot);
@@ -554,8 +578,12 @@ export function createBench(R) {
     const m = o.parts.find((p) => p.state === 'making') ?? o.parts.find((p) => p.state === 'wait');
     if (m) return {say: `Станок делает ${ACC[m.slot]}: ещё ${Math.max(0, Math.ceil(m.t1 - now()))} с`, sub: short(m), at: 'machine', slot: m.slot};
     if (o.kind === 'service') {
-      const free = data.weapons[o.recipe].slots.find((q) => !q.opts.includes('') && !o.parts.some((p) => p.slot === q.slot));
-      return free ? {say: `Выберите ${ACC[free.slot]} на экране справа`, sub: 'или положите свой узел на мат', at: 'screen'} : {say: 'Держите E на узле, чтобы снять', sub: 'E на корпусе: проверить и закрыть', at: 'strip'};
+      const free = freeOf(o), ga = meters(), mine2 = free && fitting(o);
+      // A customer's: the gauges and the table name the unit, then it comes off.
+      if (ga && !ga.out) return ga.whole ? {say: `Найдите мёртвый узел: ${ga.was[0]} В, ${ga.was[1]} А`, here: ga.symptom, sub: 'таблица на экране справа', at: 'strip'} : {say: 'Снимите мёртвый узел: держите E', sub: `приборы показали ${ga.was[0]} В и ${ga.was[1]} А`, at: 'strip'};
+      if (free && mine2 && data.parts[mine2.module.part].slot === free.slot) return {say: `Верните ${ACC[free.slot]}: E на мате`, sub: 'он с вами', at: 'mat'};
+      if (ga?.ok) return {say: 'Приборы в норме. Нажмите E на корпусе', sub: 'закрыть и проверить', at: 'check'};
+      return free ? {say: `Выберите ${ACC[free.slot]} на экране справа`, here: `Выберите ${ACC[free.slot]}: какой поставить`, sub: 'или положите свой узел на мат', at: 'screen'} : {say: 'Держите E на узле, чтобы снять', sub: 'E на корпусе: проверить и закрыть', at: 'strip'};
     }
     return {say: 'Нажмите E на сборке: проверка', sub: 'всё закреплено', at: 'check'};
   }

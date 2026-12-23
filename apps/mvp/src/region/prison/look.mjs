@@ -6,6 +6,7 @@
 import {register, PAT, SHELL, FAR_STYLES, makeLight, lerp, rng, hash, YARD_Y} from '../pieces.mjs';
 import {turned, shade} from '../parts.mjs';
 import {tunnel, wall, slab, boulder, ramp, stroke, arrow, arch, rails, backing, mouth} from './rock.mjs';
+import {roomStyles, dressRooms} from './rooms.mjs';
 
 const L = -8, O = -13, F = -3.4;
 const ORANGE = 0xd9812e, BLUE = 0x3f7fb4;
@@ -195,11 +196,13 @@ function sitter(K, x, y, z, yaw) {
 
 /** What lies behind the rock of the tunnels and the gallery: more rock, never the sky. */
 function behind(K) {
-  K.in(makeLight([], {amb: [0.004, 0.0042, 0.0046]}), 'in'); K.set({c: 0x3a3733, r: 0.95, p: PAT.rock, q: 0});
+  const none = makeLight([], {amb: [0.004, 0.0042, 0.0046]});
+  K.in(none, 'deep'); K.set({c: 0x3a3733, r: 0.95, p: PAT.rock, q: 0});
   backing(K, [
     {a: [-65, O, -34.4], b: [-61, O + 3, 31], open: 'N'}, {a: [-65, O - 4, -14], b: [-61, O + 3, -8]}, {a: [-65, O - 4, 2], b: [-61, O + 3, 11]},
     {a: [-80, O, 19], b: [-65, O + 2.8, 22]}, {a: [-61, O, 28], b: [-6, O + 3, 31], open: 'E'},
   ]);
+  K.in(none, 'in');
   backing(K, [
     {a: [-64, O, -40.6], b: [-61, L - 0.4, -36.8], open: 'S'}, {a: [-64, O, -40.6], b: [-61, L + 1.9, -37.6]}, {a: [-61, L, -39.55], b: [-46, L + 1.3, -38.65], open: 'E'},
   ]);
@@ -208,7 +211,7 @@ function behind(K) {
 
 function oldWorking(B, K) {
   const light = makeLight(LANTERNS.map((l) => ({...l, i: l.i * 1})), {amb: [0.0105, 0.011, 0.012]});
-  K.in(light, 'in');
+  K.in(light, 'deep');
   const c = [-65, -61], y = [O, O + 3], deep = [O - 4, O + 3], T = {ax: 'z', c, r: 0.9, bump: 0.2, step: 0.48, paints: ROCK, ground: DIRT};
   const holes = (id, side, ax, s, at) => B.holesOn(ax, s, at, B.rooms[id], {inside: true});
   // The miners painted on flat places of the wall.
@@ -235,7 +238,7 @@ function oldWorking(B, K) {
   arrow(K, t2, 'hi', -3.4, O + 1.5, 1); stroke(K, led, 'hi', [2.2, O + 1.42], [10.8, O + 1.42], 0.07); arrow(K, t3, 'hi', 14.9, O + 1.6, 1, 0.8); arrow(K, t3, 'hi', 19.4, O + 1.5, 1); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, b = (i + 1) / 12 * 6.283; stroke(K, t3, 'lo', [18.0 + Math.cos(a) * 0.2, O + 1.5 + Math.sin(a) * 0.2], [18.0 + Math.cos(b) * 0.2, O + 1.5 + Math.sin(b) * 0.2], 0.05); }
   arrow(K, t4, 'hi', -57.4, O + 1.5, 1); arrow(K, t4, 'lo', -41, O + 1.5, 1); arrow(K, t4, 'hi', -19, O + 1.5, 1);
   // The fugitive by the wall, days scratched over him.
-  sitter(K, -78.3, O, 19.62, Math.PI);
+  sitter(K, -78.3, O, 19.62, Math.PI); K.foot(-78.62, 19.35, -77.98, 20.45, O + 0.03, 0.3, 0.6);
   K.set({c: 0xcfc7b8, r: 0.8, g: 0.12}); for (let i = 0; i < 17; i++) { const x = -77.4 + i * 0.085 + Math.floor(i / 5) * 0.09; if (i % 5 === 4) stroke(K, dead, 'lo', [x - 0.36, O + 1.18], [x - 0.02, O + 1.36], 0.012); else stroke(K, dead, 'lo', [x, O + 1.16], [x + 0.01, O + 1.38], 0.012); }
   void pit;
   // Stones on the bottom of both drops.
@@ -341,7 +344,13 @@ function yard(B, K) {
   K.set({c: 0xd9812e, r: 0.8}); for (let i = 0; i < 48; i++) { const a = i / 48 * 6.283, b = (i + 0.7) / 48 * 6.283, c = [-22, -28], r = 11; K.quad([[c[0] + Math.cos(a) * r, y, c[1] + Math.sin(a) * r], [c[0] + Math.cos(b) * r, y, c[1] + Math.sin(b) * r], [c[0] + Math.cos(b) * (r - 0.16), y, c[1] + Math.sin(b) * (r - 0.16)], [c[0] + Math.cos(a) * (r - 0.16), y, c[1] + Math.sin(a) * (r - 0.16)]], [0, 1, 0]); }
   K.word('ПРОГУЛКА 15 МИНУТ', {pos: [-22, y, -28], facing: 'T', h: 1.0, color: '#d9812e', yaw: 180}); K.word('КАРАУЛ', {pos: [16, y, -11.5], facing: 'T', h: 1.2, color: '#c9d2d8', yaw: 180}); K.word('СТОЯНКА КАРАУЛА', {pos: [-18.7, y, 32.4], facing: 'T', h: 0.9, color: '#c9d2d8', yaw: 0});
   K.set({c: 0xc9d2d8, r: 0.8}); for (const x of [-18.7, -13.3, -24.1]) K.box([x - 0.06, YARD_Y, 24.6], [x + 0.06, y, 31.4], {faces: 'T'});
+  // Where one gets out before the guard: a square and the way to the door.
+  K.set({c: BLUE, r: 0.8}); for (const [x0, z0, x1, z1] of [[5.4, 25, 13.4, 25.12], [5.4, 31.9, 13.4, 32.02], [5.4, 25.12, 5.52, 31.9], [13.28, 25.12, 13.4, 31.9]]) K.box([x0, YARD_Y, z0], [x1, y, z1], {faces: 'T', step: 4}); K.word('ВЫСАДКА', {pos: [9.4, y, 26.2], facing: 'T', h: 0.9, color: '#6fa9d2', yaw: 0});
+  // Floodlights on the edge of the gatehouse's roof, over the gate and on the wall outside.
+  K.out('shell'); for (const [p, n] of FLOODS) { K.set({c: 0x2b3137, r: 0.5, m: 0.3}).slab([p[0], p[1] + 0.05, p[2]], [0.7, 0.16, 0.42], {pitch: n * 0.5}); K.box([p[0] - 0.05, p[1] - 0.02, p[2] - n * 0.42], [p[0] + 0.05, p[1] + 0.06, p[2]]); K.set({c: 0xfff0d2, g: 2.6}).slab([p[0], p[1] - 0.04, p[2] + n * 0.05], [0.6, 0.04, 0.3], {pitch: n * 0.5}); }
 }
+/** Floodlights: [the lamp, which way along z it leans]. */
+const FLOODS = [[[-18.4, 4.25, 37.5], -1], [[-11, 4.25, 37.5], -1], ...[-40, -27, -14, 14, 27, 40].map((x) => [[x, 5.7, 50.5], 1])];
 
 /** The steps from the hall of the carts up to the office: a slanting way between rock, a lamp over every landing. */
 function shaft(B, K) {
@@ -364,10 +373,11 @@ function shaft(B, K) {
 }
 /** The lamps of the yard: a pool of light before every outer door, down the wall, on the ways of the carts. */
 function yardLamps(B) {
-  for (const s of B.P.spots ?? []) if (s.kind === 'door') { const f = [-Math.sin(s.yaw * Math.PI / 180), -Math.cos(s.yaw * Math.PI / 180)], p = [s.pos[0] + f[0] * 1.2, s.max[1] + 0.35, s.pos[2] + f[1] * 1.2]; if (!B.roomAt([p[0], s.min[1] + 1, p[2]], 0.2) && s.min[1] > -0.5) B.lamp(p, 1.6, {r: 9}); }
-  for (const x of [-45, -32, -19, 19, 32, 45]) { B.lamp([x, 5.3, 48.2], 2.2, {c: DAY, r: 12, d: [0, -1, 0]}); B.lamp([x, 5.3, -54.2], 2.2, {c: DAY, r: 12, d: [0, -1, 0]}); }
-  for (const z of [-42, -28, -14, 0, 14, 28]) for (const x of [-50.2, 50.2]) B.lamp([x, 5.3, z], 2.2, {c: DAY, r: 12, d: [0, -1, 0]});
-  for (const x of [-5, 0, 5]) B.lamp([x, 7.5, 49], 3.2, {c: DAY, r: 16, d: [0, -1, 0]});
+  for (const s of B.P.spots ?? []) if (s.kind === 'door') { const f = [-Math.sin(s.yaw * Math.PI / 180), -Math.cos(s.yaw * Math.PI / 180)], p = [s.pos[0] + f[0] * 1.2, s.max[1] + 0.35, s.pos[2] + f[1] * 1.2]; if (!B.roomAt([p[0], s.min[1] + 1, p[2]], 0.2) && s.min[1] > -0.5) B.lamp(p, 3, {c: [1, 0.86, 0.66], r: 12}); }
+  for (const x of [-45, -32, -19, 19, 32, 45]) { B.lamp([x, 5.3, 48.2], 5, {c: DAY, r: 14, d: [0, -1, 0]}); B.lamp([x, 5.3, -54.2], 5, {c: DAY, r: 14, d: [0, -1, 0]}); }
+  for (const z of [-42, -28, -14, 0, 14, 28]) for (const x of [-50.2, 50.2]) B.lamp([x, 5.3, z], 5, {c: DAY, r: 14, d: [0, -1, 0]});
+  for (const x of [-5, 0, 5]) B.lamp([x, 7.5, 49], 12, {c: [1, 0.86, 0.66], r: 20, d: [0, -1, 0]});
+  for (const [p, n] of FLOODS) B.lamp([p[0], p[1] - 0.1, p[2] + n * 0.2], n < 0 ? 18 : 9, {c: DAY, r: 18, d: [0, -0.8, n * 0.6], point: n < 0 && p[0] < -15});
 }
 /** Openings that are no doors: what is inside them is drawn here. */
 const RAW = new Set(['well', 'shaft', 'crawl']);
@@ -377,7 +387,21 @@ function ownPrison(id, P, B) {
   B.drawAll();
 }
 
+/** What nobody can see is not drawn, and no shadow is cast where no sun comes down. */
+function spare(B) {
+  let done = false;
+  B.updates.push((dt, eye) => {
+    const {deep = [], in: rooms = []} = B.chunks;
+    // The old workings: from their own floor and from the crawl.
+    if (eye) for (const m of deep) m.visible = eye[1] < -9 || (eye[0] < -46.2 && eye[1] < -2);
+    if (done || !rooms[0]?.userData.shadowSet) return;
+    done = true;
+    for (const m of [...deep, ...rooms]) m.castShadow = false;
+  });
+}
+
 function dressPrison(B, K) {
+  spare(B);
   shaft(B, K);
   behind(K); oldWorking(B, K); crawlAndWell(B, K);
   const t = mine(B, K, 'gallery', [-18.2, -14.6, -9.1, -3.1, 3.7, 9.9, 14.9], {rock: ROCK, lamp: 0xfff0d8});
@@ -388,7 +412,7 @@ function dressPrison(B, K) {
   for (const s of B.P.spots) if (s.kind === 'face' && !s.rich) { const e = s.normal[0] > 0 ? 'E' : 'W', k = s.normal[0]; sign(K, `ЗАБОЙ ${s.id.split('_')[1]}`, [s.pos[0] + k * 0.24, L + 2.86, s.pos[2]], e, 0.24, 1.35); }
   void t;
   mine(B, K, 'far_vein', [22.4, 28.9, 33, 38, 43.2], {rock: TI, lamp: 0xdcefff}); K.in(B.rooms.far_vein.light, 'in'); board(K, [-27, L + 2.95, 44.75], 'N', ['ДАЛЬНЯЯ ЖИЛА', 'Без воздуха: следить за баллоном'], {w: 3.6});
-  convicts(B, K); garrison(B, K); yard(B, K);
+  convicts(B, K); garrison(B, K); dressRooms(B, K, {sign, board}); yard(B, K);
 }
 
 function dressStash(B, K) {
@@ -404,10 +428,10 @@ function dressStash(B, K) {
 }
 
 register({
-  styles,
+  styles: {...styles, ...roomStyles},
   themes: {
     prison: {
-      shell: 0x8f979d, shell2: 0x596168, trim: 0x252a2f, accent: ORANGE, second: 0xe0b43a, wall: 0xaeb6bb, wall2: 0x6d7880, floor: 0x5a6066, ceil: 0x6f777d, screen: 0x0e2a34, blanket: 0x8a5a34,
+      pool: 0.4, shell: 0x8f979d, shell2: 0x596168, trim: 0x252a2f, accent: ORANGE, second: 0xe0b43a, wall: 0xaeb6bb, wall2: 0x6d7880, floor: 0x5a6066, ceil: 0x6f777d, screen: 0x0e2a34, blanket: 0x8a5a34,
       shells: {under: {skip: true}, old: {skip: true}, up: {skip: true}, hut_under: {skip: true}, stairwell: {skip: true}, gatehouse: {line: true}},
       rooms: {
         old_way_1: old, old_pit: old, old_way_2: old, old_ledge: old, old_way_3: old, old_dead_end: old, old_way_4: old,

@@ -3,7 +3,7 @@
   "about": "The war for the roads (region/squads.rs): armed people, their guns, how they think, the ambush places with their rocks ([x, z, size x, size z, height] in district metres; the raiders' posts, where their vehicles wait [x, z, yaw], the wreck on the road), the convoy, raids and patrols. Hand-written; the places were measured along the graded roads. Decided by the agent, Alex has not looked (2026-12-23).",
   "men": {
     "hp": {"rust": 60, "garrison": 90}, "run": 4.6, "walk": 1.6, "see": 190, "hear": 70, "memory": 9,
-    "rise": 0.35, "aim": [0.55, 1.05], "hide": [0.9, 2.3], "peeks": 3, "cover_r": 42, "ideal": 42
+    "rise": 0.35, "aim": [0.55, 1.05], "hide": [0.9, 2.3], "peeks": 3, "cover_r": 42, "ideal": 42, "hurt": 0.55
   },
   "guns": {
     "carbine": {"dmg": 9, "rate": 7, "burst": [2, 4], "range": 220, "speed": 300, "spread": 1.05},
@@ -18,13 +18,14 @@
   "convoy": {
     "car": "v_apc1", "site": "amb1", "from": "garrison", "to": "works", "road": "r10", "speed": 12.5,
     "a_at": 46, "b_road": "r9", "b_at": -30, "trigger": 34, "far": 85, "near": 48, "alone_s": 150, "fight_s": 260,
-    "load": [["metal", "metal", "cells", "metal", "cells", "metal"], ["metal", "cells", "metal", "metal", "cells", "metal"]],
+    "stores": ["smelter", "garrison"],
+    "load": [["metal", "alloy", "cells", "metal", "alloy", "metal"], ["alloy", "metal", "cells", "metal", "alloy", "metal"]],
     "pay_crate": 15, "pay_lost": 25,
     "apc_out": [[28, -30], [28, -8], [27, 14], [20, 27], [9, 36], [0, 43], [-2.3, 52], [-2.3, 70]]
   },
   "raids": {
     "first_s": 240, "every_s": [480, 600], "rest_s": 1200, "near": 1500, "warn_s": 40, "roads": ["amb2", "amb3", "amb4"],
-    "rob_s": 14, "crates": 4, "fight_s": 200, "turn_s": 5, "patrol_v": 22, "rep_help": 6, "rep_save": 25
+    "rob_s": 14, "crates": 4, "fight_s": 200, "turn_s": 5, "patrol_v": 22, "rep_help": 6, "rep_save": 25, "pay_save": 40, "pay_crate": 10, "share": 12
   },
   "patrols": [
     {"id": "p1", "name": "Патруль «Север»", "nodes": ["farm", "settlement", "hub"], "v": 14, "stop_s": 45},

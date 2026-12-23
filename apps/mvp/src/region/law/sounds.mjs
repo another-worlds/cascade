@@ -51,6 +51,13 @@ Object.assign(SHOTS, {
     for (let i = 0; i < 6; i++) metal(E, d, t + 0.52 + i * 0.034, 2200 + 90 * i, 0.03, 0.10, [1, 1.7]);
     metal(E, d, t + 0.76, 1180, 0.14, 0.2, [1, 1.9, 3.1]); tone(E, d, t + 0.76, 'sine', 160, 85, 0.1, 0.4, 0.002);
   },
+  /** Somebody is hit: a short cry by the helmet's radio, the knees on the slab. */
+  lawHurt(E, t, o) {
+    const d = out(E, t, o);
+    tone(E, d, t, 'sawtooth', 290, 175, 0.26, 0.10, 0.015); tone(E, d, t, 'triangle', 580, 340, 0.22, 0.06, 0.015);
+    burst(E, d, t + 0.02, 'pink', 'bandpass', 1100, 620, 2.2, 0.22, 0.14, 0.02);
+    tone(E, d, t + 0.34, 'sine', 95, 50, 0.16, 0.4, 0.004); burst(E, d, t + 0.34, 'brown', 'lowpass', 600, 180, 0.8, 0.14, 0.4);
+  },
   /** The patrol's cannon, one short round. */
   lawShot(E, t, o) { const d = out(E, t, {...o, wet: 0.3}); tone(E, d, t, 'sine', 210, 48, 0.2, 0.9, 0.002); burst(E, d, t, 'white', 'bandpass', 2600, 700, 0.8, 0.12, 0.7); burst(E, d, t + 0.02, 'brown', 'lowpass', 900, 160, 0.7, 0.5, 0.6); },
 });

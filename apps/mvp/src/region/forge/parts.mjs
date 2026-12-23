@@ -221,6 +221,12 @@ const SHAPES = {
     for (let i = 0; i < 12; i++) K.box([-0.09 + i * 0.015, 0.0975, 0.186], [-0.081 + i * 0.015, 0.0995, 0.196], P.brass, 0.0004);
     K.box([-0.088, 0.098, 0.1], [-0.08, 0.102, 0.108], P.on, 0.001); K.box([-0.072, 0.098, 0.1], [-0.064, 0.102, 0.108], P.amber, 0.001);
   },
+  // The crystal stands in a brass cup, tall enough to look out of the cover.
+  board_x(K) {
+    SHAPES.board(K);
+    K.add(lathe([[0, 0], [0.02, 0], [0.02, 0.058], [0.018, 0.062], [0.015, 0.06], [0.015, 0.012], [0, 0.012]], 28), P.brass, {p: [0.034, 0.098, 0.115]});
+    K.add(lathe([[0, 0], [0.008, 0], [0.013, 0.012], [0.013, 0.05], [0.006, 0.066], [0, 0.066]], 6), P.violet, {p: [0.034, 0.108, 0.115]});
+  },
   core_air(K) {
     K.box([-0.1, 0.017, -0.19], [0.1, 0.03, 0.07], P.slate, 0.003);
     for (const s of [-1, 1]) {
@@ -366,7 +372,10 @@ export function wholeOf(data, module) {
     const ps = order.map((s) => module.parts[s]).filter((p) => p?.id);
     return wholeGeo(data, ps.map((p) => p.id), new Set(ps.filter((p) => p.own).map((p) => p.id)));
   }
-  if (module?.type === 'module' && data.modules[module.module]) return wholeGeo(data, data.modules[module.module].parts, module.own ? new Set(data.modules[module.module].parts.slice(0, 1)) : new Set(), data.modules[module.module].name.toUpperCase());
+  if (module?.type === 'module' && data.modules[module.module]) {
+    const m = data.modules[module.module], ids = m.parts.map((id) => (id === 'board' ? module.board ?? id : id));
+    return wholeGeo(data, ids, module.own ? new Set(ids.slice(0, 1)) : new Set(), m.name.toUpperCase());
+  }
   if (module?.type === 'part' && data.parts[module.part]) return partGeo(module.part, data.parts[module.part], {own: !!module.own});
   return null;
 }

@@ -2,8 +2,9 @@
 // hatches and a ramp at the back, a pair of pointed ears with aerials over the
 // brow, a half open turret with a gun and its sight. Numbers:
 // data/mvp-region.json, vehicles.apc.
-import {onPlane} from './solid.mjs';
+import {onPlane, dot} from './solid.mjs';
 import {SIGNS, wheel, suspension, seat, yoke, pedals, lever, lampBar, rail, bolts, handle, statusLamp, towHook, numberPlate, bent, torn, seam, screws, tread, rounded, rrect, add, sub, mul, mad, cross, norm} from './parts.mjs';
+import {crew} from './crew.mjs';
 import {both, chain, clipY, offsetPoly, doorstop, sidestop, strips, screenBox, card} from './shapes.mjs';
 
 export const EYE = [-0.5, 1.74, -0.95];
@@ -75,6 +76,15 @@ function hull(s) {
     {p: [m(R1), ...rLo.map(q), R1, R0, [0.80, 1.20, 2.62], [0.80, 0.62, 2.62], [-0.80, 0.62, 2.62], [-0.80, 1.20, 2.62], m(R0)], mat: 'paint', out: [0, 0, 1]},
   ];
   s.hull(faces, {b: 0.018, t: 0.06, smooth: 6, inner: 'lining'});
+  // Rubber in the inner corners where the plates with the glass meet.
+  const facing = (a, b, c, o) => { const n = norm(cross(sub(b, a), sub(c, a))); return dot(n, o) < 0 ? mul(n, -1) : n; };
+  const nf = facing(m(G0), G0, T0, [0, 0.6, -1]), nc = facing(G0, G1, T0, [1, 0.4, -1]), nr = facing(S1, R1, G1, [1, 0.3, 0]);
+  s.into('int', () => s.small(() => {
+    for (const [a, b, p, q] of [[G0, T0, nf, nc], [G1, T1, nc, nr]]) {
+      const o = mul(add(p, q), -0.061 / (1 + dot(p, q)));
+      for (const f of [(v) => v, m]) s.tube('grip', [f(add(a, o)), f(add(b, o))], 0.0085, {seg: 6});
+    }
+  }));
   s.pane(wind, {out: [0, 0.6, -1], frit: 0.03, depth: 0.02});
   for (const g of [-1, 1]) { s.pane(corner.map((p) => [g * p[0], p[1], p[2]]), {out: [g, 0.4, -1], frit: 0.03, depth: 0.02}); s.pane(slit.map(P(g)), {out: [g, 0.4, 0], frit: 0.024, depth: 0.02}); }
   // The tub under it: a keel that throws a blast aside.
@@ -102,7 +112,14 @@ function doors(s) {
         s.sign(SIGNS.rys, [g * (HW + 0.0185), 0.91, -0.42], [g, 0, 0], [0, 1, 0], 0.1, 'ink');
         handle(s, [g * (HW + 0.001), 1.16, -0.2], [g, 0, 0], {w: 0.17}); s.box('accent', [g * (HW + 0.002), 1.28, -0.5], [0.004, 0.028, 0.78], 0);
         for (const y of [1.24, 0.84]) s.cyl('dark', [g * (HW + 0.012), y - 0.07, -0.975], [g * (HW + 0.012), y + 0.07, -0.975], 0.02, {seg: 8});
-        s.into('int', () => { s.box('dash', [g * (HW - 0.085), 1.22, -0.52], [0.05, 0.06, 0.6], 0.016); s.box('inaccent', [g * (HW - 0.115), 1.25, -0.2], [0.02, 0.016, 0.08], 0.003); rail(s, 'inmetal', [g * (HW - 0.06), 1.33, -0.6], [g * (HW - 0.06), 1.33, -0.3], [-g * 0.05, 0, 0], {r: 0.011}); s.sign(SIGNS.helmet, [g * (HW - 0.057), 1.08, -0.5], [-g, 0, 0], [0, 1, 0], 0.036, 'inkDark'); });
+        s.into('int', () => { s.box('dash', [g * (HW - 0.085), 1.22, -0.52], [0.05, 0.06, 0.6], 0.016); s.box('inaccent', [g * (HW - 0.115), 1.25, -0.2], [0.02, 0.016, 0.08], 0.003); rail(s, 'inmetal', [g * (HW - 0.06), 1.33, -0.6], [g * (HW - 0.06), 1.33, -0.3], [-g * 0.05, 0, 0], {r: 0.011}); 
+          // Its padding, a pocket with maps, the pull that throws the hatch off.
+          const w = HW - 0.055;
+          s.panel('trim', rrect(-0.90, 0.79, -0.14, 1.17, 0.035, 2).map(([z, y]) => [g * w, y, z]), {out: [-g, 0, 0], t: 0.016, lift: 0.016, b: 0.006, back: false});
+          s.sign(SIGNS.helmet, [g * (w - 0.0165), 1.10, -0.5], [-g, 0, 0], [0, 1, 0], 0.036, 'inkDark');
+          s.box('dash', [g * (w - 0.036), 0.895, -0.52], [0.04, 0.15, 0.56], 0.012); s.box('inaccent', [g * (w - 0.0565), 0.955, -0.52], [0.004, 0.012, 0.5], 0);
+          for (const [z, h, a] of [[-0.66, 0.10, 5], [-0.55, 0.13, -4], [-0.42, 0.08, 2]]) s.box('inink', [g * (w - 0.034), 0.93 + h / 2, z], [0.003, 0.09 + h, 0.1], 0, [a, 0, 0]);
+          s.box('alarm', [g * (w - 0.012), 1.415, -0.115], [0.02, 0.09, 0.07], 0.006); rail(s, 'alarm', [g * (w - 0.018), 1.44, -0.135], [g * (w - 0.018), 1.44, -0.095], [-g * 0.03, 0, 0], {r: 0.008}); });
       });
     });
     // Two steps under it.
@@ -226,7 +243,7 @@ function back(s) {
     s.small(() => {
       s.panel('paint2', rrect(-0.42, 0.80, 0.42, 1.10, 0.03, 2).map(([x, y]) => [x, y, 2.621]), {out: [0, 0, 1], t: 0.02, lift: 0.018, b: 0.008, back: false});
       s.sign(SIGNS.exit, [0, 0.96, 2.6395], [0, 0, 1], [0, 1, 0], 0.09, 'ink'); for (const g of [-1, 1]) screws(s, [g * 0.5, 0.76, 2.6202], [g * 0.5, 1.30, 2.6202], [0, 0, 1], 0.028); handle(s, [0, 1.25, 2.62], [0, 0, 1], {w: 0.2});
-      s.into('int', () => { for (let k = 0; k < 6; k++) s.box('dash', [0, 0.84 + k * 0.14, zr(0.84 + k * 0.14) - 0.06], [0.9, 0.03, 0.012], 0); });
+      s.into('int', () => { for (let k = 0; k < 5; k++) s.box('dash', [0, 0.84 + k * 0.14, zr(0.84 + k * 0.14) - 0.06], [0.9, 0.03, 0.012], 0); });
     });
   });
   for (const g of [-1, 1]) lampBar(s, g < 0 ? 'tailL' : 'tailR', [g * 1.05, 1.28, 2.626], [0, 0, 1], 0.3, 0.06, {cells: 4});
@@ -244,7 +261,7 @@ function back(s) {
 /** The driver's place and the room behind it. */
 function inside(s) {
   s.into('int', () => {
-    s.box('floor', [0, 0.785, 0.38], [1.50, 0.02, 4.36], 0); s.box('floor', [0, 0.785, -0.02], [2.48, 0.02, 2.06], 0);
+    s.box('floor', [0, 0.785, 0.38], [1.50, 0.02, 4.36], 0); s.box('floor', [0, 0.785, -0.025], [2.48, 0.02, 2.17], 0);
     // The wall before the feet.
     s.box('floor', [0, 1.04, -1.80], [1.36, 0.52, 0.02], 0);
     strips(s, 'dash', [[-1.79, 1.32, 0.80], [-1.72, 1.378, 0.90], [-1.62, 1.395, 1.0], [-1.568, 1.378, 1.04], [-1.541, 1.324, 1.05], [-1.558, 1.214, 1.05], [-1.653, 1.094, 1.0], [-1.72, 0.90, 0.9]], {b: 0.014, smooth: 26, out: [0, 1, 0.6]});
@@ -255,6 +272,16 @@ function inside(s) {
       s.sign(SIGNS.jokeApc, [0.62, 1.264, -1.5249], [0, 0.156, 0.988], [0, 1, 0], 0.026, 'inkDark');
       rail(s, 'inmetal', [0.3, 1.215, -1.54], [0.66, 1.215, -1.54], [0, -0.012, 0.06], {r: 0.012});
       for (const g of [-1, 1]) { s.box('grip', [g * 0.42, 0.80, -1.36], [0.44, 0.01, 0.74], 0); for (let k = 0; k < 6; k++) s.box('dash', [g * 0.42, 0.807, -1.62 + k * 0.1], [0.38, 0.004, 0.022], 0); }
+      // On the lockers behind the hatches: an extinguisher on the driver's side, a bottle of air on the other, each in its clip.
+      for (const g of [-1, 1]) {
+        const x = g * 1.03, z = 0.46, y = 1.30, mat = g < 0 ? 'alarm' : 'inmetal';
+        s.lathe(mat, [[0.046, 0], [0.056, 0.01], [0.056, 0.23], [0.05, 0.262], [0.03, 0.285], [0.018, 0.29]], {p: [x, y, z], d: [0, 1, 0], seg: 20});
+        s.lathe('grip', [[0.018, 0.288], [0.02, 0.292], [0.02, 0.318], [0, 0.32]], {p: [x, y, z], d: [0, 1, 0], seg: 10});
+        s.lathe(g < 0 ? 'inink' : 'inaccent', (g < 0 ? [[0.0564, 0.10], [0.0568, 0.102], [0.0568, 0.168], [0.0564, 0.17]] : [[0.0564, 0.02], [0.0568, 0.022], [0.0568, 0.044], [0.0564, 0.046]]), {p: [x, y, z], d: [0, 1, 0], seg: 20});
+        s.box('grip', [x + g * 0.075, y + 0.205, z], [0.14, 0.022, 0.128], 0.004); s.box('inmetal', [x - g * 0.03, y + 0.205, z + 0.066], [0.05, 0.026, 0.012], 0.003);
+        if (g < 0) { s.box('grip', [x + 0.02, y + 0.326, z + 0.01], [0.02, 0.014, 0.10], 0.003, [-14, 0, 0]); s.tube('hose', [[x, y + 0.305, z - 0.018], [x, y + 0.30, z - 0.085], [x + 0.01, y + 0.10, z - 0.078]], 0.009, {seg: 7, bend: 0.05}); s.sign(SIGNS.fire, [x + 0.0572, y + 0.135, z], [1, 0, 0], [0, 1, 0], 0.045, 'inkDark'); }
+        else s.sign(SIGNS.air, [x - 0.0572, y + 0.125, z], [-1, 0, 0], [0, 0, -1], 0.024, 'inkDark');
+      }
       // Lockers behind the hatches.
       for (const g of [-1, 1]) {
         s.box('trim', [g * 1.09, 1.05, 0.40], [0.26, 0.50, 0.52], 0.018); s.box('dash', [g * 0.957, 1.05, 0.40], [0.006, 0.40, 0.42], 0); s.box('inaccent', [g * 0.952, 1.21, 0.40], [0.006, 0.016, 0.42], 0); s.box('inmetal', [g * 0.945, 1.05, 0.24], [0.02, 0.1, 0.02], 0.005);
@@ -278,8 +305,9 @@ function inside(s) {
     });
   });
   for (const g of [-1, 1]) seat(s, [g * 0.5, 1.07, -0.66], {w: 0.5, d: 0.46, h: 0.62, base: 0.26, tilt: 14});
-  yoke(s, [-0.5, 1.275, -1.29], {tilt: 30, w: 0.36, column: 0.26, badge: 'lynx'});
+  yoke(s, [-0.5, 1.303, -1.29], {tilt: 30, w: 0.36, column: 0.26, badge: 'lynx'});
   pedals(s, [-0.5, 1.15, -1.65]);
+  crew(s, [-0.5, 1.07, -0.66], {eye: EYE, floor: 0.26, pedals: [-0.5, 1.15, -1.65], badge: 'lynx'});
 }
 
 /** The turret: a ring, a half open basket with armoured glass, the gun, the sight and the grips. */
@@ -334,6 +362,7 @@ function turret(s) {
       s.box('dark', [0, py + 0.02, pz + 0.075], [0.15, 0.12, 0.02], 0.006); s.lathe('accent', [[0.014, 0], [0.012, 0.01], [0, 0.012]], {p: [0.045, py + 0.045, pz + 0.085], d: [0, 0, 1], seg: 10}); s.lathe('swEngine', [[0.009, 0], [0.007, 0.006], [0, 0.008]], {p: [-0.045, py + 0.045, pz + 0.085], d: [0, 0, 1], seg: 8});
     });
     // Grips with their triggers, right under the eyes.
+    (s.meta.grips ??= {}).gunner = [-1, 1].map((g) => ({node: 'pitch', p: [g * 0.2125, py + 0.075, pz - 0.191], a: [g * -0.005, 0.175, -0.055], b: [g * 0.26, 0, 0.96], r: 0.022}));
     s.into('int', () => {
       for (const g of [-1, 1]) {
         s.tube('dash', [[g * 0.06, py + 0.02, pz - 0.18], [g * 0.2, py + 0.02, pz - 0.18]], 0.016, {seg: 10});
@@ -363,7 +392,7 @@ function turret(s) {
 function meta(s) {
   Object.assign(s.meta, {
     steer: 32, settle: 0.12, up: 0.12,
-    seats: [{id: 'driver', eye: EYE, look: -7}, {id: 'gunner', eye: GUN_EYE, look: 0, node: 'yaw'}, {id: 'rear', eye: [0.55, 1.6, 1.4], look: -4}],
+    seats: [{id: 'driver', eye: EYE, look: -9}, {id: 'gunner', eye: GUN_EYE, look: 0, node: 'yaw'}, {id: 'rear', eye: [0.55, 1.6, 1.4], look: -4}],
     colliders: [
       {min: [-1.3, 0.6, -2.05], max: [1.3, 1.5, 2.62], kind: 'body'}, {min: [-0.95, 1.5, -1.4], max: [0.95, 2.08, 2.5], kind: 'body'}, {min: [-0.8, 0.6, -2.95], max: [0.8, 1.25, -2.05], kind: 'body'},
       {min: [-0.66, 2.08, -0.4], max: [0.66, 2.5, 0.9], kind: 'body'}, {min: [-1.42, 0.5, -0.85], max: [-1.25, 0.54, -0.15], kind: 'step'}, {min: [1.25, 0.5, -0.85], max: [1.42, 0.54, -0.15], kind: 'step'},

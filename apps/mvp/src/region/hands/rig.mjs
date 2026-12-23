@@ -32,7 +32,8 @@ function wrap(R, tight = 0) {
     let y = F.k[1], z = F.k[2], prev = 0; const a = [];
     for (let j = 0; j < 3; j++) {
       const r = R + (F.r[j] + F.r[j + 1]) / 2 - tight, dy = cy - y, dz = cz - z, dist = Math.hypot(dy, dz);
-      const to = Math.atan2(-dy, -dz); // the direction's turn down from −z
+      let to = Math.atan2(-dy, -dz); // the direction's turn down from −z
+      if (to < -Math.PI / 2) to += 2 * Math.PI; // a joint past the middle of a thin bar
       const off = Math.asin(Math.min(1, r / Math.max(dist, 1e-6)));
       let dir = to - off;
       dir = Math.max(prev - 0.05, Math.min(prev + (j === 0 ? 1.45 : 1.75), dir));
@@ -212,7 +213,7 @@ export function createRig(scene) {
   const holder = new THREE.Group(); // the thing in the hand(s)
   holder.name = 'arms:held'; holder.matrixAutoUpdate = false;
   root.add(holder);
-  const rig = {root, R, L, holder, k: SMALL, cur: null, held: null, two: false, show: true, lag: V(), walk: 0, amp: 0, near: 1, low: 0, camQ: new THREE.Quaternion(), eye: [0, 0, 0]};
+  const rig = {root, R, L, holder, k: SMALL, cur: null, held: null, two: false, show: true, lag: V(), walk: 0, amp: 0, near: 1, low: 0, due: 0, camQ: new THREE.Quaternion(), eye: [0, 0, 0]};
   const rel = {from: new THREE.Matrix4(), to: new THREE.Matrix4(), t: 1, s: 0.18, a: {p: V(), q: new THREE.Quaternion()}, b: {p: V(), q: new THREE.Quaternion()}};
   const inv = new THREE.Quaternion(), P = V(), W = V(), Q = new THREE.Quaternion(), bW = V(), bQ = new THREE.Quaternion(), sc = V(), tmpM = new THREE.Matrix4();
   rig.toCam = (sys, out = V()) => out.set(sys[0] - rig.eye[0], sys[1] - rig.eye[1], sys[2] - rig.eye[2]).applyQuaternion(inv.copy(rig.camQ).invert());
@@ -248,6 +249,7 @@ export function createRig(scene) {
 
   /** Clocks: the movement, the slide of the thing into the grip, the walk. */
   rig.step = (dt, walkSpeed, turn) => {
+    rig.due += dt;
     rel.t = Math.min(1, rel.t + dt / rel.s);
     rig.amp += (Math.min(1, walkSpeed / 3) - rig.amp) * Math.min(1, dt * 6);
     rig.walk += dt * (walkSpeed > 0.2 ? 5.2 + walkSpeed * 0.9 : 0);
@@ -280,6 +282,8 @@ export function createRig(scene) {
   /** Put the arms and the thing for this picture. */
   rig.place = (eye, camQ, dt) => {
     rig.eye = eye; rig.camQ.copy(camQ);
+    // The arms settle by the time that went by, not by the pictures that were drawn.
+    dt = Math.max(dt ?? 0, rig.due); rig.due = 0;
     const c = rig.cur;
     let kWant = SMALL, any = false;
     const f = Math.min(1, dt * 14), bob = rig.amp * (rig.two ? 0.6 : 1), sink = easeIO(rig.low) * 0.56;
@@ -319,6 +323,7 @@ export function createRig(scene) {
     }
     root.visible = any;
     root.position.set(0, 0, 0); root.quaternion.copy(camQ); root.scale.setScalar(rig.k);
+    c?.placed?.(clamp01(c.t / c.s)); // what a movement draws in the hands besides the held thing
     root.updateMatrixWorld(true);
   };
   return rig;

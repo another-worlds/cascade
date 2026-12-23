@@ -68,6 +68,8 @@ are poses in the frame of the vehicle or the place.
 | `…/mvp/assist.rs` | ship: the landing help |
 | `apps/mvp/src/region/index.mjs` | the page's hub: static data, state at 5 Hz, hooks of the parts |
 | `…/src/region/places.mjs`, `look.mjs` | building the places of the district |
+| `…/src/region/look2.mjs`, `looks/*.mjs`, `models/looks_light.*` | the inn, «Кордон», «Семь ветров», «Ржавая», «Колесо» and the relay: parts built in code (`looks/build.mjs`), their light baked into the corners. After a change of a look run `node apps/mvp/tools/bake-looks.mjs --only=<place>` (`--check` says what is out of date) |
+| `…/src/region/place-sounds.mjs` | the sounds of the places: doors, the air of the rooms and their echo, the things of a look (`B.sounds`) |
 | `…/src/region/roads.mjs` | the ribbons, signs and posts of the roads |
 | `…/src/region/ground.mjs`, `geo.mjs` | the ground frame, coordinates |
 | `…/src/region/vehicles.mjs` | placing and driving vehicles |
@@ -128,6 +130,8 @@ Other parts talk through these calls (each owner keeps the signature):
 | `net_trucks() -> Vec<NetTruck {id, idx, road, s, from, to, good, units}>`, `net_truck_stop(id, bool)` | net | the trucks on the roads now; one stands at gunpoint or goes on |
 | `law_crime(kind, org, at: V3, how: &str)` | law | something forbidden was done; law looks for witnesses |
 | `law_rep(org, delta, why)`, `law_rep_of(org) -> i64` | law | reputation −1000…1000 |
+| `law_fair(node, price)`, `law_price_k(org)`, `law_refuses(org)`, `law_no_lend(org)` | law | what a name costs: the price for this player, who does not trade, who does not lend a vehicle |
+| `law_meets(car) -> bool` | law | a passing patrol of the garrison: it knew the player and has said its own word |
 | `prison_begin(sentence_s)`, `prison_merit(seconds, why)`, `prison_holds() -> bool` | prison | the law hands the player over; work shortens the sentence |
 | `law_release(how)` (`served`, `escaped`), `law_records() -> [(id, what)]`, `law_erase(id)` | law | what the prison and the hack do to the law |
 | `thing_make(kind, extra: Value, loc) -> String`, `thing_in_hand() -> Option<Thing>`, `thing_drop_all_to(…)` | person | things |
@@ -139,8 +143,9 @@ Other parts talk through these calls (each owner keeps the signature):
 | `shot_trace(o, d, max, by_ship) -> Option<Trace>`, `shot_lands(&trace, arms, dmg, by) -> number` | impact | where a bolt meets something, and what it does there (mark, damage, fear, the report of a shot) |
 | `shot_reported(at, how)`, `startle(at)` | impact | somebody fired at a peopled place: guards, law and people hear it |
 | `ship_struck(from, wear, cause) -> part` | systems | a hit on the player's ship: the shield's sector, then the hull and a part |
-| `squad_spawn(side, car, n, at, yaw, hostile) -> id`, `squad_order(id, SquadOrder)`, `squad_hostile(id, bool)`, `squad_view(id)` | squads | groups of armed people, also for the law's patrols |
-| `story_done(key: &str)`, `story_begin(id)`, `story_active(id)`, `message(who, text, story)` | story | a part reports what happened; a message on the wristband |
+| `squad_spawn(side, car, n, at, yaw, hostile) -> id`, `squad_order(id, SquadOrder)`, `squad_hostile(id, bool)` | squads | groups of armed people, also for the law's patrols |
+| `raid_join(car?)` | squads | the player fired at a truck under a raid: for the raiders he is one of theirs |
+| `story_done(key: &str)`, `story_begin(id)`, `story_active(id)`, `message(who, text, story)`, `message_now(…)` | story | a part reports what happened; a message on the wristband; one that does not wait for the others |
 
 ## `region()`: the fixed part
 
@@ -154,7 +159,7 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
 { t,
   person: { water, air_s, air_max_s, breathing: 'suit'|'room', health,
             hand, hands, belt: [4], sling, hip, back: {…thing, items: [thing]},
-            mass_g, vol, vol_max, lamp, world: [thing with pos], lockers: {id: [thing]} },
+            mass_g, vol, vol_max, lamp, world: [thing with pos], lockers: {id: [thing]}, cars: {id: [thing]} },
   vehicles: [{ id, idx, kind, livery, owner, name, place?, locked, energy, hull, hull_max,
                cells: [item id|null], parts: {wheel_fl: 0…100, …}, wreck, rented }],
   net: { nodes: { id: { status: 'ok'|'short'|'stopped'|'captured', why, known,
@@ -166,19 +171,29 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
          events: [{id, kind: 'raid'|'shortage'|'lost'|'found'|…, t, node?, road?, x?, z?, text, until}],
          jobs: [{id, kind: 'freight'|'escort'|'work'|…, title, org, from?, to?, good?, units?, pay, rep, text,
                  status: 'open'|'taken'|'done'|'failed', steps: [{text, done, now}], target?: {place?, spot?, x?, z?, label}, until?}] },
-  labour: { stations: [{place, spot, kind, state, …}], pay },
-  forge:  { benches: {…}, items: [{id, kind: 'module'|'weapon', …}], jobs: […], repairs: […] },
+  labour: { stations: [{place, spot, kind: 'intake'|'furnace'|'press'|'planter', state, …}],
+            jobs: [{id, node, board, org, title, text, pay, rep, status: 'open'|'active'|'done', have, need, unit, steps, act, drop}],
+            veins: {'place/spot': {rev, gone: [lump]}}, mined, held },   // rev: the face changed, ask `labour_look`
+  forge:  { bench: {order: {recipe, kind, phase, parts, need, job}, stock, prices, spares, result, gauge},
+            stand, range: {shots, hits, group_cm}, gun: {range, every, damage, …}, pistol, fitted, bonus,
+            items: [{id, kind: 'module'|'weapon', rows, module}], jobs: […], repairs: [{id: '<car>/<part>', a, b, live, open, units, …}] },
   law:    { rep: {org: n}, rank: {org: name}, wanted: {org: 0…3}, fine, crimes: […],
-            status: 'free'|'wanted'|'arrest'|'transport'|'prison'|'escaped', sentence_s, left_s },
+            status: 'free'|'wanted'|'arrest'|'transport'|'prison'|'escaped', sentence_s, left_s,
+            price: {org: k}, moved: {org: {d, why, t}}, link, relay_off,       // k: the shops' price for this name
+            report: {witness, id, kind, place, pos, left_s, total_s, price, talk, others} | null,   // the one that comes through first
+            calling: [{id, place, left_s}], said: {n, who, a, b, tone, at},   // who speaks into the wristband; the last word of the law
+            patrol: {state: 'call'|'search'|'order'|'chase'|'arrest'|'board'|'ride'|'gate'|'leave', cars: [id], dist, sees, eta_s, left_s, yield, officer, door, way_left_m} | null },
   squads: { groups: [{id, side, kind, x, z, state, alive, members}], convoy?,
-            raids: [{id, name, road, x, z, phase: 'warn'|'fight'|'rob'|'leave'|'over', outcome, foes, help, to, text}],
+            raids: [{id, name, road, x, z, phase: 'warn'|'fight'|'leave'|'over', outcome, foes, help, to, text, since, until,
+                     truck, crates, taken, ally, robbed, pay}],  // the player with the raiders, his crates, what he was paid
             patrols: [{id, name, group, phase, car, x, z}] },
   story:  { active, list: [{id, title, text, status, reward, steps: [{id, text, done, now, target?}]}] } }
 ```
 
 Trade adds to `net` (acts: `net_buy {good, units, load?}`, `net_sell {good,
-units}`, `net_return {}` at a `market`; `net_loader {}` at the panel of a dock's
-loader; `net_job_take`, `net_job_drop`, `net_job_out {job}` at a board):
+units}`, `net_return {}` at a `market`; `net_loader {dock?}` at the panel of a
+dock's loader, without `dock` the nearest one; `net_job_take`, `net_job_drop`,
+`net_job_out {job}` at a board):
 
 ```
   trucks: [{…, node, dock, load: [good|null ×6], all, k}],  // at a dock: k, how far the crate in the clamp is, 0…1; all, crates of the trip
@@ -193,17 +208,66 @@ A line's `k` is the share of the last hour it worked. The council's water of
 «Сухой кран»: E at the filler's panel of `icework`, or by itself for the
 driver in the cab; it is taken off by itself in dock 2 of the settlement.
 
+A hidden place (`hidden` of a node or of a place inside one) comes onto the map
+once: when the player is within 900 m of it on the ground or in a car, or, for
+the raiders' stash, with the prison's note in his hands. The fact is `net_known
+{node}`, the state is `nodes.<id>.known`; the stash stands there as a node with
+empty stocks. `net_reveal(id)` does it from another part.
+
+Work by hand (`labour`): every gram comes from a face or from a node's stock
+and goes into a thing, a stock or the shop's floor.
+
+| Act | What the hands do |
+| --- | --- |
+| `labour_look {place, spot}` | the six lumps of a `face`, their seams and how far each is drilled |
+| `labour_drill {place, spot, u, v, power, on}` | the bit on the rock, about 15 times a second; answers the drill's gauge and what broke off |
+| `labour_pick {thing, box?}` | a chunk into the pack or an ore box, the drill stays in the hand |
+| `labour_weigh {place, spot, thing?, all?}`, `labour_unweigh`, `labour_sell` | on the scale of an `intake`, back, sold: a receipt `{n, t, lines, g, pay, merit_s}`; in prison time off the sentence, not money |
+| `labour_load`, `labour_unload`, `labour_melt {do: 'start'\|'set'\|'tilt'\|'take'}` | the small crucible at a furnace's desk: own chunks or the shop's ore, `heat` and `blow`, the pour, the ingots |
+| `labour_press {do: 'take'\|'set'\|'move'\|'lift'\|'program'\|'guard'\|'push'}` | the hand press of «Север»; `push {left, right}` are the two buttons |
+| `labour_plant {do: 'take'\|'bench'\|'valve'\|'lift'\|'rack'}` | the planting post of «Оранжереи» |
+| `labour_job {job, quit?, wrist?}` | a norm of a node, taken at its board; what is done counts by itself, a full one pays and opens again after 7 minutes |
+
+A chunk and an ingot remember their origin: `module: {vein, by: 'player', …}`.
+
+The law's acts: `law_pay {record?}` at a `law` terminal, on the wristband or to
+the patrol; `law_talk {how: 'pay'|'threat', armed?}` beside a witness who
+reports; `law_surrender {}` while the patrol sees the player; `law_relay {}` at
+the box of the relay: no reports for ten minutes. A crime that nobody saw or
+reported leaves no record. The way from the first look at «Оранжереи» to the
+cell of «Тишина» is one function for every bot: `storyToCell(bot)` of
+`tools/law-way.mjs`. A bolt of the player that goes through somebody of a
+town tells the fact `person_hit {place, spot, name, at, s}`: they sit on
+their heels for `s` seconds, and it is a crime `wound`.
+
 A `thing`: `{id, kind, name, g, ml?, ml_max?, charge?, good?, quality?, module?,
-loc: {at: 'hand'|'hands'|'belt'|'pack'|'sling'|'hip'|'back'|'world'|'locker'|'spot', …}, pos?}`.
+loc: {at: 'hand'|'hands'|'belt'|'pack'|'sling'|'hip'|'back'|'world'|'locker'|'box'|'car'|'spot', …}, pos?}`.
+
+Things by hand (`person`), everything within 2.5 m of the eyes:
+
+| Act | What the hands do |
+| --- | --- |
+| `thing_take {thing}` | from the world, a tray, a locker, a box or a car's bed into the hand, a big one into both |
+| `thing_draw {slot}`, `{thing}`, `{from: 'hip'\|'sling'\|'back'}` | from the belt (0…3), the pack or the body into the hand; the same again puts it away |
+| `thing_stow {thing?, to?: 'pack', slot?}` | away: where such things go, into the pack, on a place of the belt |
+| `thing_drop {pos?}`, `thing_throw {vel, pos?}` | down at the point under the gaze, else at the feet; a throw answers its `path` every `dt` seconds |
+| `thing_put {into: box id}`, `{place, spot}`, `{car}` | into a hand box that stands near, a locker, the last cell of a rover or a truck (480 l; no crate goes there then) |
+| `thing_use {thing?}` | a sip of 125 ml, a meal, the air bottle, the medpen, a battery for the carbine |
+| `thing_fill {place, spot, thing?}`, `person_sip {place, spot}` | under the tap while E is held; a sip from the hand. A dry tap answers `{dry: true, text}` |
+| `vend_buy {thing: kind}` | at a `vend`: it falls into the tray, the price is the node's |
+| `person_lamp {on}` | the helmet's lamp |
 
 ## Places of the district
 
 `mvp-region-places.json`: `{version, <place id>: {name, region: true, frame,
 gravity, spawn, ground, radius, flatten, pads, solids, floors, terminals,
-rooms, zones, spots, decor, cuts?}}`. A place id that exists in
+rooms, zones, spots, decor, cuts?, paved?, lanes?}}`. A place id that exists in
 `mvp-places.json` (the settlement, the outpost) only adds its lists. Frames,
-flattening and heights are written by the generator: it asks the wasm core for
-the ground (`--pkg=`), so a place sits level on the natural ground.
+flattening and heights are written by the generator: for a new place it asks the
+wasm core for the ground (`--pkg=`), so a place sits level on the natural
+ground; without `--pkg` (and so with a plain `--check`) the heights stay.
+`paved` (rectangles) and `lanes` (`{w, pts}`) are slabs: painted by the page,
+driven on by the core as a road.
 
 A **spot** is a point of use, place-local: `{id, kind, pos: [x, y, z], yaw?,
 name?, …}`. Kinds and their fields:
@@ -276,8 +340,43 @@ run, tap)` (holding E), `R.toast(a, b, s)`, `R.sfx(name, o)`,
 `R.screen(kind, {title, build(t, ui)})` (a new kind of terminal).
 
 New meshes must exist before `view.warm()` (hidden), or the first frame that
-shows them stops (ADR 0057). Lights: `PointLight`/`SpotLight` objects are only
+shows them stops (ADR 0057). After it a still mesh needs no numbers in the page
+and a sheet painted once no canvas: `slimGeometry(g)` and `slimTexture(t)`
+(`region/slim.mjs`) let them go. Only for what nobody reads, paints again or
+hits with a ray later: the meshes of the places are such (`attributes.*.array`
+is null), but rock and ice keep their numbers for the work at a face. A tool
+that draws without a card sets `globalThis.keepPageCopies` before the page. Lights: `PointLight`/`SpotLight` objects are only
 sources for the fixed pool (`game/lights.mjs`).
+
+### What the hands and the seats give (`R.hands`, `R.rest`)
+
+| Call | Meaning |
+| --- | --- |
+| `R.hands.held()`, `.full` | `{id, kind, group, data}` of what the hand holds, or null; both hands carry a big thing |
+| `R.hands.play(clip, {target, s, at, run, end, two})`, `.busy` | the hand goes to a system point and back: `reach`, `take`, `put`, `press`, `turn`, `pull`, `lever`, `insert`, `hold`; `run` at the share `at` of `s` seconds |
+| `R.hands.show(on)`, `.empty()`, `.quiet` | no arms (a seat, a turret, handcuffs); free hands (to the belt, the pack or the feet); the eyes work with a device, nothing idle may cover it |
+| `R.hands.addFocus((eye, out) => out.push({kind, id, p, r, reach, lines(), press(code), keys?}))` | something of a part for the dot and E, chosen together with the things |
+| `R.hands.pack`, `.lockers`, `.boxes`, `.beds`, `.taps`, `.vend` | the parts of `hands/*.mjs`: `pack.open()`, `pack.on` |
+| `R.rest.sit(place, spot)`, `.lie(…)`, `.up()`, `.state` | down and up with the body's movement; `'sit'`, `'lie'`, `'moving'` or null |
+| `R.rest.wakeIn(place, bed)`, `.sitIn(place, seat)` | at once and with free hands: a waking, a start |
+| `thingMesh(kind, data)`, `thingShell(group)` (`things.mjs`) | the model of a thing; one geometry of it for an outline |
+
+### What the big bench gives (`R.forge`, the acts `forge_…`)
+
+| Call | Meaning |
+| --- | --- |
+| `R.forge.bench.next()` | the next move at the bench in at most eight words: `{say, here, sub, at, slot}`; its wall, its screen and the lamps show the same |
+| `R.forge.bench.pointOf(what, slot, i)`, `.repair.pointOf(id, what, k)`, `.range.pointOf(…)`, `.fit.pointOf(…)` | the system point of what a hand touches there: the bots look at it |
+| `R.forge.busy()` | the dot is on a service box or a module's place: E belongs to it |
+| `forge_choose {recipe, opts, job?}`, `_buy {good}`, `_load`, `_start`, `_place {slot, off, turn}`, `_fasten {slot, k}`, `_arm`, `_check`, `_take`, `_cancel` | from the choice to the thing in the hand |
+| `forge_open`, `_strip {slot}`, `_spare {part}`, `_insert {thing?}` | a weapon in the cradle: a unit off, another one on |
+| `forge_fit {thing, car?}`, `_unfit {thing}`, `_stand`, `_stand_take`, `_target` | a module on the suit, a vehicle or the ship; the test stand; a clean target |
+| `forge_repair_look`, `_measure {at}`, `_power {on}`, `_open {open}`, `_bolt`, `_pull {unit}`, `_put {unit, how}`, `_test`, `_patch`, `_swap`, all with `{id}` | the deep repair of a vehicle's part (ADR 0066) |
+| `forge_job_take {id}`, `_job_hand {id}`, `_job_drop {id}` | the paid jobs of the bench; `kind`: `repair`, `module`, `weapon` |
+
+In the core others ask `forge_bonus(target, what)` (a factor, 1.0 without a module),
+`forge_gun(kind)` (the numbers of the player's weapon) and `forge_at_range(from, to)`
+(a shot inside the lane troubles nobody).
 
 ### What the vehicles, the roads and the dust give (`R.vehicles`, `R.roads`, `R.dust`)
 
@@ -301,10 +400,10 @@ sources for the fixed pool (`game/lights.mjs`).
 | On foot | |
 | --- | --- |
 | E | act: take, put, press, sit, lie, board; hold E: work, fill, drag |
-| F | use what is in the hand (drink, eat, drill, tester) |
+| F | use what is in the hand (drink, eat, drill, tester); open or shut a hand box under the dot |
 | G | put away: hand → pack; with nothing in the hand: take off the last thing |
-| X | drop, put down where you look |
-| Q | the last tool of the belt |
+| X | put down where the outline shows (the wheel turns it); hold X: throw |
+| Q | the last thing put away, back into the hand |
 | I | the pack, opened in front of you |
 | 1, 2 | multitool, carbine; 3–6 the belt |
 | C | crouch; Z lie prone is not used |
@@ -329,7 +428,10 @@ canvas kit. It only reads the core and sends acts with `wrist: true`.
 From afar the map of the district is a model: `map/volume.mjs` draws the ground
 and the buildings under the panel's canvas with the flat map's own camera, the
 canvas keeps roads, marks and names. The left button held turns it, the right
-one held slides it, close to a place it lies down into the plan.
+one held slides it, close to a place it lies down into the plan. The map of the
+system is a scheme seen at an angle (`map/system.mjs`): the bodies stand on one
+plane of circles, what is off the plane stands on a stem, real distances are in
+the list and on the cards.
 
 | For other parts (`devices.wrist`) | |
 | --- | --- |

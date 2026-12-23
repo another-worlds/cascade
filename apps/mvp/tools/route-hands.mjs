@@ -6,9 +6,12 @@
 //   the pack: three things out and back, one by one → the belt → a seat at the
 //   table, a drink there, up → back into the bunk and out of it → the locker →
 //   the running tap: the canteen fills → a box in both hands: carried, put,
-//   thrown → idle arms leave the view of a device
+//   opened, the canteen in and out, thrown → the same box by hand into the bed
+//   of a truck, a ride, out of it and down on the ground → a crate by the beam
+//   from the truck to the floor, into a cell and out → idle arms leave the
+//   view of a device
 //
-// Usage: node tools/route-hands.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=story,pack,locker,tap,box,crate,aside]
+// Usage: node tools/route-hands.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=story,pack,locker,tap,box,bed,crate,aside]
 import {runBot} from './region-bot.mjs';
 import {installStory} from './story-kit.mjs';
 
@@ -25,9 +28,14 @@ function installHands() {
     lying: (kind) => R.st.person.world.filter((t) => t.kind === kind).sort((a, b) => far(a.pos, G.eyeWorld()) - far(b.pos, G.eyeWorld()))[0] ?? B.stop(`no ${kind} lies here`),
     /** The middle of a thing that is drawn. */
     mid: (id) => { const e = H.store.get(id) ?? B.stop(`nothing drawn for ${id}`), u = G.frameUp(g.frame); return e.mid ?? e.sys.map((v, i) => v + u[i] * e.size[1] * 0.5); },
-    /** The eyes on a thing, E: it comes into the hand. */
+    /** Points on a thing: its middle, then along its longest side (another thing may stand before the middle). */
+    along: (id) => {
+      const m = B.mid(id), e = H.store.get(id), i = e.size.indexOf(Math.max(...e.size)), v = e.group.position.clone().set(0, 0, 0).setComponent(i, e.size[i] / 2).applyQuaternion(e.q);
+      return [0, 0.5, -0.5, 0.85, -0.85].map((k) => [m[0] + v.x * k, m[1] + v.y * k, m[2] + v.z * k]);
+    },
+    /** The eyes on a thing until it lights up, E: it comes into the hand. */
     grab: (id) => {
-      B.look(B.mid(id));
+      for (const p of B.along(id)) { B.look(p); if (H.focus?.e?.id === id) break; }
       const said = M.visorLines();
       B.key('KeyE'); B.idle();
       if (B.held()?.id !== id) B.stop(`${id} did not come into the hand, the visor said ${JSON.stringify(said)}`);
@@ -65,6 +73,15 @@ function installHands() {
     /** The eyes on the middle of the open pack or locker, away from its things. */
     lidOf: () => { const l = H.store.placed.filter((e) => e.sys); const c = l.reduce((a, e) => a.map((v, i) => v + e.sys[i] / l.length), [0, 0, 0]); return c; },
     count: () => { const p = R.st.person; return p.back.items.length; },
+    /** A handbox from the hatch of the hub's vend, in both hands. */
+    newBox: () => {
+      B.jump('hands_box'); B.wait(0.3);
+      const had = new Set(R.st.person.world.map((t) => t.id));
+      const said = B.card('hub_vend', 'купить: Ручной ящик'); B.wait(1.6);
+      const t = R.st.person.world.find((x) => x.kind === 'handbox' && !had.has(x.id)) ?? B.stop(`no box: ${JSON.stringify(R.log.at(-1))}`);
+      B.grab(t.id);
+      return {said, id: t.id, two: H.rig.two, wallet: R.wallet()};
+    },
   });
 }
 /* eslint-enable no-undef */
@@ -84,7 +101,7 @@ await runBot('route-hands', async ({opt, log, check, shot, ev}) => {
     check('up by E, on the floor beside the bunk', Math.abs(up[1]) < 0.05, up);
     const dry = await ev(() => {
       const B = __bot;
-      B.walk([{in: 'hostel', at: [-2.6, 1]}, {in: 'hostel', at: [-1.2, -0.4]}, {in: 'hostel', at: [1.6, -0.4]}, {in: 'hostel', at: [5.6, -4.2]}], {run: false, tol: 0.2});
+      B.walk([[-1.6, -1.6], [-1.2, -0.4], [1.6, -0.4], [5.6, -4.2]].map((at) => ({in: 'hostel', at})), {run: false, tol: 0.2});
       B.look(B.R.spot('hostel', 'hostel_tap').sys);
       const said = B.M.visorLines(), w0 = B.person().water;
       B.key('KeyE'); B.wait(2.2);
@@ -144,7 +161,8 @@ await runBot('route-hands', async ({opt, log, check, shot, ev}) => {
     await shot('table');
     const lie = await ev(() => {
       const B = __bot;
-      B.walk([{in: 'hostel', at: [2.6, 0.3]}, {in: 'hostel', at: [1.2, -0.4]}, {in: 'hostel', at: [-1.2, -0.4]}, {in: 'hostel', at: [-2.5, 1.4]}, {in: 'hostel', at: [-2.2, 3.1]}], {run: false, tol: 0.2});
+      const out = B.R.spot('hostel', 'hostel_bed_1').spot.exit; // beside the bunk
+      B.walk([[2.6, 0.3], [1.2, -0.4], [-1.2, -0.4], [out[0] - 0.4, (out[2] - 0.4) / 2], [out[0], out[2] + 0.15]].map((at) => ({in: 'hostel', at})), {run: false, tol: 0.2});
       const said = B.rest('hostel', 'hostel_bed_1', 'lie'); B.wait(1);
       return {said, eye: +B.g.pose.eye[1].toFixed(2), words: B.M.visorLines(), pos: B.up('KeyE')};
     });
@@ -154,12 +172,12 @@ await runBot('route-hands', async ({opt, log, check, shot, ev}) => {
   if (part('pack')) {
     const p = await ev(() => {
       const B = __bot; B.jump('hands_pack'); B.until(() => B.H.pack.on && B.H.pack.st.phase === 'on', 4, 'the pack opens'); B.wait(0.4);
-      return {kinds: B.open().map((x) => x[1]), words: B.M.visorLines()};
+      return {kinds: B.open().map((x) => x[1]), words: B.M.visorLines(), table: B.H.pack.st.table, seat: B.R.rest.at?.spot};
     });
-    check('the open pack shows ten different things', new Set(p.kinds).size >= 10, p);
+    check('at the table of the canteen: the open pack on it shows ten different things', new Set(p.kinds).size >= 10 && p.table === true, p);
     await shot('pack');
-    const w = await ev(() => { const B = __bot, id = B.open().find((x) => x[1] === 'wrench')[0]; B.grab(id); const a = B.held().kind; B.key('KeyW'); B.until(() => !B.H.pack.on && !B.g.pose, 4, 'a step closes the pack'); const still = B.held()?.kind; B.key('KeyG'); B.idle(); return {a, still}; });
-    check('a step closes the pack, the wrench stays in the hand', w.a === 'wrench' && w.still === 'wrench', w);
+    const w = await ev(() => { const B = __bot, id = B.open().find((x) => x[1] === 'wrench')[0]; B.grab(id); const a = B.held().kind; B.key('KeyW'); B.until(() => !B.H.pack.on, 4, 'a step closes the pack'); const still = B.held()?.kind, sits = B.g.pose?.kind ?? null; B.key('KeyG'); B.idle(); const up = B.up('KeyW'); return {a, still, sits, up}; });
+    check('a step closes the pack, the wrench stays in the hand, the next step gets up', w.a === 'wrench' && w.still === 'wrench' && w.sits === 'sit', w);
   }
 
   if (part('locker')) {
@@ -193,14 +211,7 @@ await runBot('route-hands', async ({opt, log, check, shot, ev}) => {
 
   if (part('box')) {
     // ---- a box in both hands
-    const b = await ev(() => {
-      const B = __bot; B.jump('hands_box'); B.wait(0.3);
-      const had = new Set(B.R.st.person.world.map((t) => t.id));
-      const said = B.card('hub_vend', 'купить: Ручной ящик'); B.wait(1.6);
-      const t = B.R.st.person.world.find((x) => x.kind === 'handbox' && !had.has(x.id)) ?? B.stop(`no box: ${JSON.stringify(B.R.log.at(-1))}`);
-      B.grab(t.id);
-      return {said, id: t.id, two: B.H.rig.two, wallet: B.R.wallet()};
-    });
+    const b = await ev(() => __bot.newBox());
     check('the box from the hatch comes into both hands', b.two, b);
     await shot('box');
     const carry = await ev(() => {
@@ -214,6 +225,18 @@ await runBot('route-hands', async ({opt, log, check, shot, ev}) => {
     });
     check('it is carried without a run and put where the eyes are', carry.v < 3.2 && !carry.packed && carry.off < 0.35, carry);
     await shot('box-put');
+    const inside = await ev((id) => {
+      const B = __bot, box = () => B.R.st.person.world.find((x) => x.id === id), out = [];
+      B.look(B.mid(id)); out.push(B.M.visorLines());
+      B.key('KeyF'); B.until(() => B.H.boxes.st.id === id && !B.H.busy, 4, 'the lid opens'); B.wait(0.5);
+      B.key('Digit3'); B.idle(); const c = B.held().id;
+      B.look(B.mid(id)); out.push(B.M.visorLines()); B.key('KeyE'); B.idle();
+      const n = [box().items.length, box().g];
+      B.grab(c); n.push(box().items.length); B.key('KeyG'); B.idle();
+      B.look(B.mid(id)); B.key('KeyF'); B.until(() => !B.H.boxes.st.id && !B.H.busy, 4, 'the lid shuts');
+      return {out, n, hand: B.held()?.kind ?? null};
+    }, b.id);
+    check('its lid opens by F, the canteen goes in and comes out', inside.n[0] === 1 && inside.n[2] === 0 && !inside.hand, inside);
     const thrown = await ev((id) => {
       const B = __bot, G = B.G; B.grab(id);
       const a = G.eyeWorld(); B.look(a.map((v, i) => v + B.g.frame.dirToSys([-Math.sin(B.g.body.yaw), 0.1, -Math.cos(B.g.body.yaw)])[i] * 5));
@@ -222,6 +245,46 @@ await runBot('route-hands', async ({opt, log, check, shot, ev}) => {
       return {hand: B.held()?.kind ?? null, d: +Math.hypot(l[0] - e[0], l[2] - e[2]).toFixed(2), y: +l[1].toFixed(2)};
     }, b.id);
     check('held X throws it, it lies on the floor', !thrown.hand && thrown.d > 1.2 && Math.abs(thrown.y) < 0.6, thrown);
+  }
+
+  if (part('bed')) {
+    // ---- by hand into the bed of a truck, a ride, out and down
+    const w = await ev(() => {
+      const B = __bot, {R, g} = B, V = R.vehicles, car = 'v_truck2', b = B.newBox();
+      const p = g.frames.hub.toLocal(V.toSys(car, [0, 0, 4.75]));
+      const s = B.walk([[-50.4, -26], [-54.8, -23.6], [-55.4, -20], [-55.4, -10], [-55.4, -3], [p[0], p[2] - 3], [p[0], p[2]]].map((q) => ({in: 'hub', at: q})), {run: false, tol: 0.22});
+      const c = V.byId(car), n = c.def.cells.at(-1), bed = V.toSys(car, [n[0], n[1] - 0.44, n[2]]);
+      B.look(bed); B.wait(0.2); const said = B.M.visorLines();
+      B.key('KeyE'); B.idle();
+      return {id: b.id, s, said, hand: B.held()?.kind ?? null, inBed: (R.st.person.cars[car] ?? []).map((t) => t.id)};
+    });
+    check('the box goes by hand into the bed of a truck', !w.hand && w.inBed.includes(w.id), w);
+    await shot('bed');
+    const ride = await ev((id) => {
+      const B = __bot, {R, g, G} = B, V = R.vehicles, car = 'v_truck2', c = V.byId(car), a = c.pos.slice();
+      const drawn = () => { const e = B.H.store.get(id); return +far(e.mid, V.toSys(car, c.def.cells.at(-1))).toFixed(2); };
+      const far = (x, y) => Math.hypot(...x.map((v, i) => v - y[i]));
+      // The truck is the garage's: rented at its desk beforehand (not what is tried here).
+      const desk = R.places.garage.terminals.find((q) => q.kind === 'garage'), rent = R.act('vehicle_rent', {car, actor_pos: g.frames.garage.toSys(desk.pos)});
+      if (!rent.ok) B.stop(`the truck is not rented: ${rent.reason}`);
+      const at = [drawn()], seat = c.def.seats[0], f = (q) => g.frames.hub.toLocal(V.toSys(car, q)), e = f(seat.exit), side = Math.sign(seat.exit[0]) || 1;
+      const t = f([side * 4.4, 0, 4.4]), u = f([side * 4.4, 0, seat.exit[2]]);
+      B.walk([t, u, e].map((q) => ({in: 'hub', at: [q[0], q[2]]})), {run: false, tol: 0.3});
+      B.look(V.toSys(car, [seat.eye[0], seat.eye[1] - 0.3, seat.eye[2]])); const said = B.M.visorLines();
+      B.key('KeyE'); B.until(() => V.riding && !g.anim, 6, `in the seat, the visor said ${JSON.stringify(said)}`);
+      B.key('KeyW', 2.4); at.push(drawn()); B.key('KeyS', 1.2); B.until(() => Math.abs(c.v) < 0.1, 8, 'it stands'); B.wait(0.5);
+      const went = +far(a, c.pos).toFixed(1); at.push(drawn());
+      B.key('KeyY'); B.until(() => !V.riding && !g.anim, 6, 'out of the seat'); B.wait(0.3);
+      const r = [[side * 4.4, 0, seat.exit[2]], [side * 4.4, 0, 4.9], [0, 0, 4.75]].map((q) => g.frame.toLocal(V.toSys(car, q)));
+      B.walk(r.map((q) => ({in: 'hub', at: [q[0], q[2]]})), {run: false, tol: 0.25});
+      const words = B.grab(id), hand = B.held().kind, left = (R.st.person.cars[car] ?? []).length;
+      const q = g.frame.toLocal(V.toSys(car, [1.1, 0, 5.5]));
+      const off = B.put(g.frame.toSys([q[0], 0.02, q[2]])), l = g.frame.toLocal(R.st.person.world.find((x) => x.id === id).pos);
+      void G;
+      return {said, went, at, words, hand, left, off, y: +l[1].toFixed(3)};
+    }, w.id);
+    check('it rides with the truck, comes out by hand and stands on the ground', ride.went > 3 && ride.at.every((d) => d < 0.7) && ride.hand === 'handbox' && ride.left === 0 && ride.off < 0.4 && Math.abs(ride.y) < 0.1, ride);
+    await shot('bed-out');
   }
 
   if (part('crate')) {

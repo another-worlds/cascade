@@ -34,13 +34,17 @@ export function createStory(R) {
   let now = null, lastT = -1;
   const def = (id) => R.st.story?.list?.find((s) => s.id === id) ?? null;
 
-  function say(a, b, s, o = {}) { queue.push({a, b, s, t: 0, wait: 0, ...o}); if (queue.length > 6) queue.shift(); }
+  function say(a, b, s, o = {}) {
+    // A shout does not wait for what was said before it.
+    if (o.now) { for (let i = queue.length - 1; i >= 0; i--) if (!queue[i].now) queue.splice(i, 1); if (now && !now.now) now = null; }
+    queue.push({a, b, s, t: 0, wait: 0, ...o}); if (queue.length > 6) queue.shift();
+  }
 
   function fact(f) {
     const d = f.data ?? {};
     if (f.kind === 'message') {
       R.sfx('message', {gain: 0.55});
-      say(d.who ? `${d.who}:` : 'Браслет:', d.text, readTime(`${d.who}${d.text}`));
+      say(d.who ? `${d.who}:` : 'Браслет:', d.text, readTime(`${d.who}${d.text}`), d.now ? {now: true} : {});
     } else if (f.kind === 'story_step') {
       R.refresh();
       const s = def(d.story), i = s?.steps.findIndex((x) => x.id === d.step) ?? -1, st = s?.steps[i];
@@ -56,8 +60,11 @@ export function createStory(R) {
       say(`«${s?.title ?? 'История'}»: выполнено`, reward(s), 6, {story: d.story});
       R.sfx('storyDone', {gain: 0.7});
     } else if (f.kind === 'story' && d.status === 'active') {
-      const s = def(d.story);
-      if (s?.boards?.length) say(`Наряд взят: «${s.title}»`, 'Tab — браслет: шаги, карта и дорога', 4.5, {story: d.story});
+      R.refresh();
+      const s = def(d.story), first = s?.steps.find((x) => x.now);
+      // One may wake up in a story whose job still waits on a board.
+      if (s?.asks) say(`«${s.title}»`, first ? `Сначала: ${lower(first.text)}` : '', 5, {story: d.story});
+      else if (s?.boards?.length) say(`Наряд взят: «${s.title}»`, 'Tab — браслет: шаги, карта и дорога', 4.5, {story: d.story});
       R.sfx('stepDone', {gain: 0.5});
     }
   }

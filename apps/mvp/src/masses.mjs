@@ -2,7 +2,8 @@
 // times over, and the rift between them. The place data says which model
 // stands where (gen-places.mjs), the models come from models/make_masses.py
 // (the city), models/make_station.py (the main station),
-// models/make_works.py (the belt station) and models/make_town.py (the moon town).
+// models/make_works.py (the belt station) models/make_town.py (the moon town)
+// and models/make_rudny.py (the outpost).
 //
 //   buildMasses(d, group)  one instanced mesh per model and sector
 //   buildRift(place, d, group)  the haze that hides the rift's floor

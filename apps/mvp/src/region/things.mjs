@@ -354,30 +354,40 @@ const circle = (r, n = 20, cx = 0, cy = 0) => Array.from({length: n}, (_, i) => 
 const BUILD = {
   bottle(k) {
     k.add(lathe([[0.0125, 0.186], [0.0168, 0.187], [0.0168, 0.191], [0.0125, 0.192]], 20), P.orange);
-    k.add(cyl(0.0165, 0.019, 0.0022, 20), P.orange, {p: [0, 0.1935, 0]});
-    for (let i = 0; i < 20; i++) k.add(bbox(0.0014, 0.0125, 0.0014, 0.0003), P.orange, {p: [Math.cos(i / 20 * 2 * PI) * 0.0166, 0.2015, Math.sin(i / 20 * 2 * PI) * 0.0166], r: [0, -i / 20 * 2 * PI, 0]});
-    k.add(lathe([[0.0072, 0.2115], [0.0072, 0.2185], [0.0055, 0.2215], [0.0060, 0.2265], [0.0042, 0.2285], [0, 0.2285]], 16), P.white);
+    // The cap on its hinge: open at a tap; one drinks through its spout.
+    const C = new Kit();
+    C.add(cyl(0.0165, 0.019, 0.0022, 20), P.orange);
+    for (let i = 0; i < 20; i++) C.add(bbox(0.0014, 0.0125, 0.0014, 0.0003), P.orange, {p: [Math.cos(i / 20 * 2 * PI) * 0.0166, 0.008, Math.sin(i / 20 * 2 * PI) * 0.0166], r: [0, -i / 20 * 2 * PI, 0]});
+    C.add(lathe([[0.0072, 0.018], [0.0072, 0.025], [0.0055, 0.028], [0.0060, 0.033], [0.0042, 0.035], [0, 0.035]], 16), P.white);
+    C.all({p: [0.0175, 0, 0]});
+    k.add(bbox(0.0045, 0.008, 0.011, 0.0012), P.orange, {p: [-0.0172, 0.1915, 0]});
     k.wrap(CELL.water, 0.0347, 0.070, 0.117, 1);
     return {
-      size: [0.07, 0.228, 0.07],
+      size: [0.07, 0.228, 0.07], cap: {geo: C.merge(), p: [-0.0175, 0.1935, 0]},
       glass: lathe([[0, 0.006], [0.02, 0.004], [0.026, 0], [0.0325, 0.004], [0.0345, 0.012], [0.0345, 0.052], [0.0325, 0.057], [0.0325, 0.061], [0.0345, 0.066], [0.0345, 0.121], [0.0325, 0.126], [0.0325, 0.13], [0.0345, 0.135], [0.0335, 0.146], [0.028, 0.164], [0.019, 0.18], [0.0145, 0.187], [0.0145, 0.194]], 28),
       water: {geo: lathe([[0, 0.007], [0.024, 0.004], [0.032, 0.012], [0.032, 0.14], [0.026, 0.163], [0.013, 0.184], [0, 0.186]], 24), y0: 0.004, y1: 0.176, r: 0.031, ml: 500},
     };
   },
   canteen(k) {
     const S = [1, 1, 0.62];
-    k.add(lathe([[0, 0], [0.06, 0], [0.071, 0.006], [0.075, 0.018], [0.075, 0.168], [0.069, 0.188], [0.05, 0.205], [0.026, 0.213], [0.0215, 0.219], [0.0215, 0.232], [0, 0.232]], 32), {...P.steel, r: 0.36}, {s: S});
+    k.add(lathe([[0, 0], [0.06, 0], [0.071, 0.006], [0.075, 0.018], [0.075, 0.168], [0.069, 0.188], [0.05, 0.205], [0.03, 0.2125], [0, 0.214]], 32), {...P.steel, r: 0.36}, {s: S});
+    // The neck, open above; the cap is a flip-top on a pin behind it.
+    k.add(lathe([[0.0245, 0.2075], [0.0215, 0.213], [0.0205, 0.219], [0.0205, 0.2305], [0.0195, 0.232], [0.0178, 0.232], [0.0168, 0.2305], [0.0168, 0.216]], 24), {...P.steel, r: 0.3}); k.add(cyl(0.0169, 0.001, 0.0002, 20), P.dark, {p: [0, 0.2158, 0]});
+    k.add(ring(0.0203, 0.0245, 0.005, 0.0012, 24), P.graph, {p: [0, 0.2185, 0]}); k.add(cyl(0.0021, 0.026, 0.0005, 10), P.steel, {p: [-0.029, 0.2265, -0.013], r: [PI / 2, 0, 0]});
+    for (const s of [-1, 1]) k.add(bbox(0.0125, 0.0125, 0.004, 0.0012), P.graph, {p: [-0.0262, 0.2225, s * 0.0105]});
     // The cover: cloth with a bound edge above and below, a window in front.
     k.add(lathe([[0.0755, 0.026], [0.0785, 0.028], [0.079, 0.034], [0.079, 0.15], [0.0785, 0.156], [0.0755, 0.158]], 32), P.fabric, {s: S});
     for (const y of [0.028, 0.15]) k.add(lathe([[0.0785, y], [0.0805, y + 0.001], [0.0805, y + 0.007], [0.0785, y + 0.008]], 32), P.strap, {s: S});
     k.add(bbox(0.026, 0.106, 0.006, 0.0025), P.dark, {p: [0.03, 0.09, 0.0455], r: [0, 0.18, 0]});
     k.add(bbox(0.013, 0.092, 0.003, 0.001), P.off, {p: [0.0305, 0.09, 0.0484], r: [0, 0.18, 0]});
     k.label(CELL.canteen, 0.056, 0.021, {p: [-0.022, 0.116, 0.0484], r: [0, -0.13, 0]});
-    k.add(cyl(0.0265, 0.026, 0.003, 24), P.orange, {p: [0, 0.226, 0]});
-    for (let i = 0; i < 18; i++) k.add(bbox(0.0022, 0.017, 0.0022, 0.0005), P.orange, {p: [Math.cos(i / 18 * 2 * PI) * 0.0266, 0.239, Math.sin(i / 18 * 2 * PI) * 0.0266], r: [0, -i / 18 * 2 * PI, 0]});
-    k.add(tube([[-0.02, 0.247, 0], [-0.034, 0.262, 0], [-0.06, 0.24, 0], [-0.066, 0.2, 0]], 0.0028, 14, 7), P.steel);
+    const C = new Kit();
+    C.add(cyl(0.0265, 0.026, 0.003, 24), P.orange); C.add(cyl(0.0166, 0.006, 0.001, 20), P.rubber, {p: [0, -0.0055, 0]});
+    for (let i = 0; i < 18; i++) if (i !== 9) C.add(bbox(0.0022, 0.017, 0.0022, 0.0005), P.orange, {p: [Math.cos(i / 18 * 2 * PI) * 0.0266, 0.013, Math.sin(i / 18 * 2 * PI) * 0.0266], r: [0, -i / 18 * 2 * PI, 0]});
+    C.add(bbox(0.012, 0.0055, 0.018, 0.002), P.graph, {p: [0.031, 0.0055, 0]}); C.add(bbox(0.007, 0.008, 0.016, 0.0018), P.orange, {p: [-0.0275, 0.004, 0]});
+    C.all({p: [0.029, 0, 0]});
     for (const s of [-1, 1]) k.add(tube([[s * 0.077, 0.15, 0], [s * 0.088, 0.164, 0], [s * 0.084, 0.178, 0], [s * 0.071, 0.182, 0]], 0.003, 10, 7), P.steel);
-    return {size: [0.17, 0.262, 0.1], gauge: {p: [0.0305, 0.044, 0.0502], r: [0, 0.18, 0], w: 0.009, h: 0.092, ml: 1500}};
+    return {size: [0.17, 0.252, 0.1], cap: {geo: C.merge(), p: [-0.029, 0.2265, 0], sip: true}, gauge: {p: [0.0305, 0.044, 0.0502], r: [0, 0.18, 0], w: 0.009, h: 0.092, ml: 1500}};
   },
   cup(k) {
     k.add(lathe([[0, 0.003], [0.026, 0.003], [0.028, 0], [0.033, 0], [0.0365, 0.004], [0.039, 0.016], [0.0415, 0.05], [0.0425, 0.086], [0.0425, 0.0905]], 32), P.cream);
@@ -387,12 +397,26 @@ const BUILD = {
     return {size: [0.114, 0.095, 0.086], water: {geo: lathe([[0, 0.008], [0.032, 0.009], [0.0355, 0.017], [0.038, 0.05], [0.0387, 0.088], [0, 0.088]], 28), y0: 0.008, y1: 0.084, r: 0.037, ml: 300}};
   },
   ration(k) {
-    k.add(bbox(0.158, 0.034, 0.108, 0.01), P.olive, {p: [0, 0.017, 0]});
-    k.add(bbox(0.172, 0.005, 0.122, 0.0022), P.foil, {p: [0, 0.0355, 0]});
-    k.label(CELL.ration, 0.146, 0.0975, {p: [0, 0.0385, 0], r: [-PI / 2, 0, 0]});
-    k.add(bbox(0.03, 0.0022, 0.018, 0.001), P.orange, {p: [0.085, 0.036, 0.046], r: [0, 0, -0.12]});
-    for (const s of [-1, 1]) k.add(bbox(0.1, 0.02, 0.004, 0.002), {...P.olive, c: 0x5d634b}, {p: [0, 0.016, s * 0.0535]});
-    return {size: [0.18, 0.04, 0.124]};
+    // A tray of three dishes under a film with the label; the hands peel the film and take the bar (hands/uses.mjs).
+    const O = P.olive, I = {c: 0x6b7159, r: 0.6}, lid = new Kit(), bite = new Kit();
+    k.add(bbox(0.152, 0.006, 0.102, 0.0025), O, {p: [0, 0.003, 0]}); k.add(bbox(0.146, 0.002, 0.096, 0.0008), I, {p: [0, 0.0068, 0]});
+    for (const s of [-1, 1]) {
+      k.add(bbox(0.158, 0.033, 0.006, 0.0025), O, {p: [0, 0.0175, s * 0.051]}); k.add(bbox(0.006, 0.033, 0.108, 0.0025), O, {p: [s * 0.076, 0.0175, 0]});
+      k.add(bbox(0.172, 0.004, 0.0125, 0.0015), P.foil, {p: [0, 0.0342, s * 0.0545]}); k.add(bbox(0.0125, 0.004, 0.122, 0.0015), P.foil, {p: [s * 0.0798, 0.0342, 0]});
+      k.add(bbox(0.1, 0.02, 0.004, 0.002), {...O, c: 0x5d634b}, {p: [0, 0.016, s * 0.0535]});
+    }
+    k.add(bbox(0.004, 0.024, 0.098, 0.0012), O, {p: [-0.012, 0.018, 0]}); k.add(bbox(0.086, 0.024, 0.004, 0.0012), O, {p: [0.032, 0.018, 0.004]});
+    // Stew with pieces in it, green peas, two bars of bread.
+    k.add(bbox(0.080, 0.014, 0.044, 0.005), {c: 0x8a4422, r: 0.38}, {p: [0.031, 0.0145, -0.0215]});
+    for (let i = 0; i < 9; i++) k.add(bbox(0.011, 0.008, 0.010, 0.0025), i % 3 ? {c: 0x6d3218, r: 0.5} : {c: 0xc9772f, r: 0.5}, {p: [0.001 + (i % 5) * 0.0145, 0.0225, -0.034 + (i * 7 % 4) * 0.0085], r: [0.2, i * 1.3, 0.1]});
+    for (let i = 0; i < 32; i++) k.add(cyl(0.0043, 0.0076, 0.0028, 8), {c: i % 4 ? 0x6f9f3a : 0x86b548, r: 0.45}, {p: [-0.003 + (i % 8) * 0.0098 + (i >> 3) % 2 * 0.004, 0.0105 + (i * 5 % 3) * 0.0016, 0.0125 + (i >> 3) * 0.0097]});
+    const B = {c: 0xc08a4c, r: 0.8}, bar = (kk, x) => { kk.add(bbox(0.026, 0.017, 0.084, 0.0055), B, {p: [x, 0.0175, 0]}); for (let i = 0; i < 4; i++) kk.add(bbox(0.018, 0.0022, 0.004, 0.0009), {c: 0x8d5a28, r: 0.85}, {p: [x, 0.0262, -0.027 + i * 0.018], r: [0, 0.5, 0]}); };
+    bar(k, -0.0585); bar(bite, 0);
+    // The film turns about its far edge; the tab to pull is at the near left corner.
+    lid.add(bbox(0.170, 0.0016, 0.120, 0.0007), P.foil, {p: [0, 0.0008, 0.060]});
+    lid.label(CELL.ration, 0.146, 0.0975, {p: [0.001, 0.0022, 0.060], r: [-PI / 2, 0, 0]});
+    lid.add(bbox(0.020, 0.0022, 0.028, 0.001), P.orange, {p: [-0.062, 0.0005, 0.121], r: [0.10, 0, 0]});
+    return {size: [0.18, 0.04, 0.124], lid: {geo: lid.merge(), p: [0, 0.0366, -0.060]}, bite: {geo: bite.merge(), p: [-0.0285, 0, 0]}};
   },
   air(k) {
     k.add(lathe([[0, 0], [0.034, 0], [0.048, 0.006], [0.0545, 0.02], [0.0555, 0.034], [0.0555, 0.2], [0.053, 0.219], [0.043, 0.237], [0.026, 0.247], [0.018, 0.249], [0.018, 0.255], [0, 0.255]], 32), P.white);
@@ -448,9 +472,16 @@ const BUILD = {
   },
   handbox(k) {
     const B = {c: 0x5c6771, r: 0.55, m: 0.05}, D = {c: 0x3a434b, r: 0.6};
-    k.add(bbox(0.5, 0.265, 0.34, 0.014), B, {p: [0, 0.14, 0]});
-    k.add(bbox(0.52, 0.045, 0.36, 0.012), D, {p: [0, 0.2925, 0]});
-    k.add(bbox(0.44, 0.012, 0.28, 0.006), B, {p: [0, 0.317, 0]});
+    // A hollow body and a lid on a hinge at its far edge (hands/box.mjs opens it).
+    const I = {c: 0x8a959e, r: 0.7, m: 0.02}, lid = new Kit();
+    k.add(bbox(0.5, 0.016, 0.34, 0.006), B, {p: [0, 0.0155, 0]}); k.add(bbox(0.466, 0.004, 0.306, 0.0015), I, {p: [0, 0.0235, 0]});
+    for (const s of [-1, 1]) {
+      k.add(bbox(0.016, 0.262, 0.34, 0.006), B, {p: [s * 0.242, 0.139, 0]}); k.add(bbox(0.5, 0.262, 0.016, 0.006), B, {p: [0, 0.139, s * 0.162]});
+      k.add(bbox(0.0025, 0.24, 0.306, 0.001), I, {p: [s * 0.2328, 0.144, 0]}); k.add(bbox(0.466, 0.24, 0.0025, 0.001), I, {p: [0, 0.144, s * 0.1528]});
+      k.add(bbox(0.05, 0.02, 0.016, 0.004), P.steel, {p: [s * 0.15, 0.262, -0.174]});
+    }
+    lid.add(bbox(0.52, 0.040, 0.36, 0.012), D, {p: [0, 0.0225, 0.172]}); lid.add(bbox(0.44, 0.012, 0.28, 0.006), B, {p: [0, 0.045, 0.172]}); lid.add(bbox(0.462, 0.004, 0.302, 0.0015), I, {p: [0, 0.0015, 0.172]});
+    lid.add(bbox(0.10, 0.012, 0.022, 0.004), P.rubber, {p: [0, 0.012, 0.357]});
     for (const x of [-1, 1]) for (const z of [-1, 1]) { k.add(bbox(0.046, 0.262, 0.046, 0.008), D, {p: [x * 0.232, 0.139, z * 0.152]}); k.add(bbox(0.06, 0.02, 0.06, 0.007), P.rubber, {p: [x * 0.226, 0.01, z * 0.146]}); }
     for (const y of [0.075, 0.15]) for (const z of [-1, 1]) k.add(bbox(0.4, 0.014, 0.008, 0.003), D, {p: [0, y, z * 0.1705]});
     for (const s of [-1, 1]) {
@@ -461,7 +492,7 @@ const BUILD = {
       k.add(bbox(0.036, 0.024, 0.01, 0.003), P.orange, {p: [s * 0.13, 0.252, 0.188]});
     }
     k.label(CELL.box, 0.13, 0.0557, {p: [0, 0.2, 0.1712]});
-    return {size: [0.565, 0.325, 0.385], handles: {x: 0.272, y: 0.215}};
+    return {size: [0.565, 0.325, 0.385], handles: {x: 0.272, y: 0.215}, lid: {geo: lid.merge(), p: [0, 0.27, -0.172]}};
   },
   carbine(k) {
     // Modelled aiming at −z, then laid on its side.
@@ -718,7 +749,10 @@ export function thingMesh(kind, data = {}) {
   const body = new THREE.Mesh(m.solid, M.solid);
   body.name = `thing:${kind}:body`;
   g.add(body);
-  const u = {kind, key: m.key, size: m.size, body, water: null, glass: null, gauge: null, ml: 0, model: m};
+  const u = {kind, key: m.key, size: m.size, body, water: null, glass: null, gauge: null, lid: null, ml: 0, model: m};
+  if (m.lid) { u.lid = new THREE.Mesh(m.lid.geo, M.solid); u.lid.position.set(...m.lid.p); u.lid.castShadow = body.castShadow; g.add(u.lid); }
+  if (m.bite) { u.bite = new THREE.Mesh(m.bite.geo, M.solid); u.bite.position.set(...m.bite.p); g.add(u.bite); }
+  if (m.cap) { u.cap = new THREE.Mesh(m.cap.geo, M.solid); u.cap.position.set(...m.cap.p); g.add(u.cap); }
   if (m.water) {
     u.water = new THREE.Mesh(m.water.geo, waterMaterial());
     u.water.renderOrder = 1;
@@ -768,7 +802,17 @@ export function levelWater(group, up = null) {
 /** Light the thing under the dot (or stop). */
 export function litThing(group, on) {
   const u = group.userData.thing, M = mats();
-  if (u) u.body.material = on ? u.hi ?? M.hi : u.solid ?? M.solid;
+  if (u) { u.body.material = on ? u.hi ?? M.hi : u.solid ?? M.solid; if (u.lid) u.lid.material = u.body.material; if (u.bite) u.bite.material = u.body.material; if (u.cap) u.cap.material = u.body.material; }
+}
+/** All of a thing as one shell, its cap and lid shut: the outline where it would stand. */
+export function thingShell(group) {
+  const u = group.userData.thing, m = u.model;
+  if (u.body.geometry !== m.solid) return u.body.geometry; // dressed by another part
+  if (!m.shell) {
+    const bits = [[m.solid], [m.glass], [m.lid?.geo, m.lid?.p], [m.bite?.geo, m.bite?.p], [m.cap?.geo, m.cap?.p]].filter(([g]) => g);
+    m.shell = bits.length === 1 ? m.solid : mergeGeometries(bits.map(([g, p]) => { const c = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) c.setAttribute(k, g.attributes[k].clone()); c.setIndex(g.index.clone()); return p ? c.translate(...p) : c; }), false);
+  }
+  return m.shell;
 }
 /** Free what belongs to this copy alone (the water's material). */
 export function dropThing(group) { group.userData.thing?.water?.material.dispose(); group.removeFromParent(); }

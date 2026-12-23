@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import {clamp} from '../../game/math.mjs';
 import {placeMaterial, PAT} from '../look.mjs';
+import {PATTERN} from '../looks/build.mjs';
+import looksLight from '../../../models/looks_light.json';
 import {ORES, noise2, rng} from './kit.mjs';
 
 /** How far a lump stands out of the wall, about, m. */
@@ -40,22 +42,23 @@ export function veinMaterial() {
     const lights = THREE.ShaderChunk.lights_fragment_begin
       .replace(/getDirectionalLightInfo\([^;]*\);/, '$&\n\tdirectLight.color *= 1.0 - step(0.75, vIn);\n\t#if NUM_DIR_LIGHT_SHADOWS == 0\n\t\tdirectLight.color *= 1.0 - step(0.25, vIn);\n\t#endif')
       .replace(/getPointLightInfo\([^;]*\);/, '$&\n\tdirectLight.color *= vPm.w / 255.0;')
-      .replace(/getSpotLightInfo\([^;]*\);/, '$&\n\tdirectLight.color *= vPm.w / 255.0;');
+      .replace(/getSpotLightInfo\([^;]*\);/, '$&\n\tdirectLight.color *= vPm.w / 255.0 * (1.0 - step(0.25, vIn) * step(40.0, spotLight.distance));'); // beams of cars stop at the walls, as in look.mjs
     sh.fragmentShader = sh.fragmentShader.replace(HOLD, lights);
   };
   m.customProgramCacheKey = () => 'labour:vein';
   return m;
 }
 
+const b8 = (x) => (x <= 0 ? 0 : x >= 1 ? 255 : Math.round(x * 255));
 /** A mesh in the making with the attributes of the places' paint. */
 class Skin {
   constructor() { this.pos = []; this.nor = []; this.col = []; this.lit = []; this.mat = []; this.uv = []; this.idx = []; this.n = 0; this.P = {c: new THREE.Color(1, 1, 1), r: 0.9, m: 0, pat: 0, lamp: 1, lit: [0.3, 0.3, 0.3, 1], room: 0}; }
   /** p, normal, [u, v] m of the pattern, light × k. */
   v(p, n, u, v, k = 1) {
-    const {c, r, m, pat, lamp, lit, room} = this.P, b = (x) => Math.round(255 * clamp(x, 0, 1));
+    const q = this.P, c = q.c, l = q.lit, e = Math.sqrt(k);
     this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]);
-    this.col.push(b(Math.sqrt(c.r * k)), b(Math.sqrt(c.g * k)), b(Math.sqrt(c.b * k)), b(room));
-    this.lit.push(b(lit[0] * Math.sqrt(k)), b(lit[1] * Math.sqrt(k)), b(lit[2] * Math.sqrt(k)), b(lit[3] * k)); this.mat.push(b(r), b(m), pat, b(lamp)); this.uv.push(u, v);
+    this.col.push(b8(Math.sqrt(c.r) * e), b8(Math.sqrt(c.g) * e), b8(Math.sqrt(c.b) * e), b8(q.room));
+    this.lit.push(b8(l[0] * e), b8(l[1] * e), b8(l[2] * e), b8(l[3] * k)); this.mat.push(b8(q.r), b8(q.m), q.pat, b8(q.lamp)); this.uv.push(u, v);
     return this.n++;
   }
   t(a, b, c) { this.idx.push(a, b, c); }
@@ -78,45 +81,94 @@ const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], 
 
 // ---------------------------------------------------------------- the wall that is there
 
-const ROCK = new Set([PAT.rock, PAT.ore, PAT.ice, PAT.slag]);
-const rocks = new WeakMap();
-/** Every triangle of rock or ice of a built place, in the place's own metres: {p: 9 numbers, lit: 12, room}. */
-function rockOf(group) {
-  if (rocks.has(group)) return rocks.get(group);
-  const out = [], inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), q = new THREE.Vector3();
-  group.updateWorldMatrix(true, true); inv.copy(group.matrixWorld).invert();
-  group.traverse((o) => {
-    const g = o.geometry, M = g?.attributes?.aMat, I = g?.index;
-    if (!M || !I || o.material?.name !== 'region:solid') return;
-    const L = g.attributes.aLit, C = g.attributes.aCol, P = g.attributes.position;
-    rel.multiplyMatrices(inv, o.matrixWorld);
-    for (let i = 0; i < I.count; i += 3) {
-      const a = I.getX(i);
-      if (!ROCK.has(Math.round(M.getZ(a) * 255))) continue;
-      const t = {p: [], lit: [], room: C.getW(a) > 0.5 ? 1 : 0};
-      for (let k = 0; k < 3; k++) { const v = I.getX(i + k); q.fromBufferAttribute(P, v).applyMatrix4(rel); t.p.push(q.x, q.y, q.z); t.lit.push(L.getX(v), L.getY(v), L.getZ(v), L.getW(v)); }
-      out.push(t);
-    }
-  });
-  rocks.set(group, out);
-  return out;
+const ROCK = new Uint8Array(256);
+for (const p of [PAT.rock, PAT.ore, PAT.ice, PAT.slag]) ROCK[p] = 1;
+/** The value of a job that is made in steps, all of it now. */
+export const whole = (job) => { let r; do r = job.next(); while (!r.done); return r.value; };
+/** The rock in a mesh of a place, in either of the two paints (look.mjs, looks/material.mjs), the light as look.mjs keeps it. */
+function paintOf(o) {
+  const A = o.geometry?.attributes, name = o.material?.name ?? '';
+  if (!o.geometry?.index || !A?.aLit || !A.aCol) return null;
+  const C = A.aCol.array, L = A.aLit.array;
+  if (!C) return null; // its numbers are only on the card: there is no rock in it (region/slim.mjs)
+  if (name === 'region:solid' && A.aMat) { const M = A.aMat.array; return {o, rock: (v) => ROCK[M[v * 4 + 2]], light: (v, out) => out.push(L[v * 4] / 255, L[v * 4 + 1] / 255, L[v * 4 + 2] / 255, L[v * 4 + 3] / 255), room: (v) => (C[v * 4 + 3] > 127 ? 1 : 0)}; }
+  if (name.startsWith('look:') && A.aPar) { const k = Math.sqrt(looksLight.range / 4) / 255; return {o, look: true, rock: (v) => C[v * 4 + 3] === PATTERN.rock, light: (v, out) => out.push(L[v * 3] * k, L[v * 3 + 1] * k, L[v * 3 + 2] * k, 0.95), room: () => 0}; }
+  return null;
 }
 /**
- * The wall behind a face in the face's frame (x right, y up, z out):
- * (x, y) → {z, lit: [r, g, b, ao] as the paint stores it, room}.
+ * The look of the camp (looks/field.mjs, vein) lays a ring of stones over the
+ * straight edge of a flat face. The outcrop has an edge of its own: the stones
+ * that stand in it are taken out of the mesh, whole ones only. In steps.
  */
-export function wallOf(group, F) {
-  const near = [], w = F.w / 2 + 0.6, h = F.h / 2 + 0.6, [ox, oy, oz] = F.spot.pos, R = F.right, N = F.n;
+function* clearRing(I, P, e, F) {
+  const w = F.w / 2 + 0.26, h = F.h / 2 + 0.26, seen = new Set(), at = (j, q) => e[q] * P[j] + e[4 + q] * P[j + 1] + e[8 + q] * P[j + 2] + e[12 + q];
+  let from = 0, a = null, b = null, any = false;
+  // One stone: a run of small sheets, each of which touches one before it.
+  const done = (to) => {
+    if (a && Math.abs(a[0] + b[0]) < 2 * w && Math.abs(a[1] + b[1]) < 2 * h && Math.abs(a[2] + b[2]) < 0.8 && Math.max(b[0] - a[0], b[1] - a[1], b[2] - a[2]) < 1) { I.fill(I[from], from, to); any = true; }
+    a = null; seen.clear();
+  };
+  for (let i = 0; i < I.length;) {
+    let k = i, top = -1; // one sheet: triangles on common corners
+    do { top = Math.max(top, I[k], I[k + 1], I[k + 2]); k += 3; } while (k < I.length && Math.min(I[k], I[k + 1], I[k + 2]) <= top);
+    const j0 = I[i] * 3;
+    if (k - i > 60 || Math.abs(at(j0, 0)) > w + 0.7 || Math.abs(at(j0, 1)) > h + 0.7 || Math.abs(at(j0, 2)) > 1) { if (a) done(i); } else {
+      const keys = []; let touch = false;
+      for (let n = i; n < k; n++) { const j = I[n] * 3, x = at(j, 0), y = at(j, 1), z = at(j, 2), key = (Math.round((x + 8) * 1000) * 20000 + Math.round((y + 8) * 1000)) * 20000 + Math.round((z + 8) * 1000); keys.push([key, x, y, z]); touch ||= seen.has(key); }
+      if (a && !touch) done(i);
+      if (!a) { a = [9, 9, 9]; b = [-9, -9, -9]; from = i; }
+      for (const q of keys) { seen.add(q[0]); for (let n = 0; n < 3; n++) { a[n] = Math.min(a[n], q[n + 1]); b[n] = Math.max(b[n], q[n + 1]); } }
+    }
+    if (i % 45000 > k % 45000) yield;
+    i = k;
+  }
+  if (a) done(I.length);
+  return any;
+}
+/** The rock near a face stays in the page after it is on the card (region/slim.mjs): wallOf reads it when the eyes come near. */
+export function keepRock(group, F) {
+  if (!group) return;
+  const at = new THREE.Vector3(...F.spot.pos).applyMatrix4((group.updateWorldMatrix(true, true), group.matrixWorld)), c = new THREE.Vector3();
+  group.traverse((o) => {
+    if (!paintOf(o)) return;
+    const g = o.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    if (c.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(at) <= g.boundingSphere.radius + 4) g.userData.keep = true;
+  });
+}
+/**
+ * The wall behind a face in the face's frame (x right, y up, z out), read off
+ * the triangles of rock or ice of the built place:
+ * (x, y) → {z, lit: [r, g, b, ao] as the paint stores it, room}. In steps.
+ */
+export function* wallOf(group, F) {
+  const near = [], w = F.w / 2 + 0.6, h = F.h / 2 + 0.6, FAR = 7; // no triangle of a wall is longer
   if (group) {
-    for (const t of rockOf(group)) {
-      const q = []; let l = 9, r = -9, b = 9, u = -9, f = 9;
-      for (let k = 0; k < 9; k += 3) {
-        const dx = t.p[k] - ox, dy = t.p[k + 1] - oy, dz = t.p[k + 2] - oz, x = dx * R[0] + dz * R[2], z = dx * N[0] + dz * N[2];
-        q.push(x, dy, z); l = Math.min(l, x); r = Math.max(r, x); b = Math.min(b, dy); u = Math.max(u, dy); f = Math.min(f, Math.abs(z));
+    const list = [], inv = new THREE.Matrix4().makeBasis(new THREE.Vector3(...F.right), new THREE.Vector3(0, 1, 0), new THREE.Vector3(...F.n)).setPosition(...F.spot.pos), m = new THREE.Matrix4(), c = new THREE.Vector3();
+    group.updateWorldMatrix(true, true);
+    inv.premultiply(group.matrixWorld).invert();
+    group.traverse((o) => { const q = paintOf(o); if (q) list.push(q); });
+    for (const {o, rock, light, room, look} of list) {
+      const g = o.geometry, P = g.attributes.position.array, I = g.index.array, e = m.multiplyMatrices(inv, o.matrixWorld).elements;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      if (c.copy(g.boundingSphere.center).applyMatrix4(m).length() > g.boundingSphere.radius + 3) continue;
+      if (look && (yield* clearRing(I, P, e, F))) g.index.needsUpdate = true;
+      for (let i = 0; i < I.length; i += 3) {
+        if (i % 30000 === 29997) yield;
+        const v = I[i];
+        if (!rock(v) || v === I[i + 1]) continue;
+        const X = P[v * 3], Y = P[v * 3 + 1], Z = P[v * 3 + 2], x0 = e[0] * X + e[4] * Y + e[8] * Z + e[12], y0 = e[1] * X + e[5] * Y + e[9] * Z + e[13];
+        if (x0 > w + FAR || x0 < -w - FAR || y0 > h + FAR || y0 < -h - FAR) continue;
+        const q = [], lit = []; let l = 9, r = -9, b = 9, u = -9, f = 9;
+        for (let k = 0; k < 3; k++) {
+          const j = I[i + k], X = P[j * 3], Y = P[j * 3 + 1], Z = P[j * 3 + 2], x = e[0] * X + e[4] * Y + e[8] * Z + e[12], y = e[1] * X + e[5] * Y + e[9] * Z + e[13], z = e[2] * X + e[6] * Y + e[10] * Z + e[14];
+          q.push(x, y, z); l = Math.min(l, x); r = Math.max(r, x); b = Math.min(b, y); u = Math.max(u, y); f = Math.min(f, Math.abs(z));
+          light(j, lit);
+        }
+        if (l > w || r < -w || b > h || u < -h || f > 1.6) continue;
+        const d = (q[4] - q[1]) * (q[6] - q[0]) - (q[3] - q[0]) * (q[7] - q[1]); // the area as the eye before the face sees it
+        if (Math.abs(d) > 1e-6) near.push({q, d, lit, room: room(v)});
       }
-      if (l > w || r < -w || b > h || u < -h || f > 1.6) continue;
-      const d = (q[4] - q[1]) * (q[6] - q[0]) - (q[3] - q[0]) * (q[7] - q[1]); // the area as the eye before the face sees it
-      if (Math.abs(d) > 1e-6) near.push({q, d, lit: t.lit, room: t.room});
     }
   }
   return (x, y) => {
@@ -134,13 +186,13 @@ export function wallOf(group, F) {
 // ---------------------------------------------------------------- the outcrop
 
 /** A slab in the wall: a flat top at `h` over the plane, shoulders, steep broken sides; planes in its own frame. */
-function slab(rnd, size, h, tilt) {
+function slab(rnd, size, h, tilt, deep) {
   const out = [], plane = (a, slope, at) => { const n = unit3([Math.cos(a) * slope, Math.sin(a) * slope, 1]); return {n, d: n[2] * at * slope}; };
   const tx = (rnd() - 0.5) * tilt, ty = (rnd() - 0.5) * tilt, tn = unit3([-tx, -ty, 1]), m = 5 + Math.floor(rnd() * 3), t0 = rnd() * 6;
   out.push({n: tn, d: tn[2] * h});
   for (let i = 0; i < m; i++) { const s = 0.9 + rnd() * 2.2; out.push(plane(t0 + (i + 0.7 * rnd()) / m * Math.PI * 2, s, size * (0.72 + 0.4 * rnd()) + h / s)); }
   for (let i = 0; i < 3; i++) { const s = 0.3 + rnd() * 0.35; out.push(plane(t0 + (i + rnd()) / 3 * Math.PI * 2, s, (h * 1.05 + size * 0.42 * s) / s)); }
-  out.push({n: [0, 0, -1], d: 0.06, skip: true});
+  out.push({n: [0, 0, -1], d: 0.06 + deep, skip: true});
   return out;
 }
 /**
@@ -148,9 +200,9 @@ function slab(rnd, size, h, tilt) {
  * and go back into it at a ragged edge, low in the hollows under the lumps,
  * small stones between. All of it stays before the plane of the wall that is
  * there: a real hollow behind that plane would not be seen. One mesh in the
- * face's frame.
+ * face's frame, made in steps.
  */
-export function reliefGeometry(F, lumps, wall, seed) {
+export function* reliefGeometry(F, lumps, wall, seed) {
   const o = stoneOf(F.good), K = new Skin(), rnd = rng(seed + 61), ice = o.pat === PAT.ice;
   const ore = new THREE.Color(o.c), hi = new THREE.Color(o.hi), rock = new THREE.Color(0x8b867e);
   const W = F.w + 0.24, H = F.h + 0.26, nx = Math.round(W / 0.31), ny = Math.round(H / 0.31);
@@ -166,19 +218,25 @@ export function reliefGeometry(F, lumps, wall, seed) {
     }
   };
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const x = ((i + 0.5) / nx - 0.5) * W + (rnd() - 0.5) * 0.2, y = ((j + 0.5) / ny - 0.5) * H + (rnd() - 0.5) * 0.2, d = off(x, y), e = Math.max(Math.abs(x) / (W / 2), Math.abs(y) / (H / 2));
-    const size = 0.17 + 0.13 * rnd(), r = rnd();
+    yield;
+    let x = ((i + 0.5) / nx - 0.5) * W + (rnd() - 0.5) * 0.2, y = ((j + 0.5) / ny - 0.5) * H + (rnd() - 0.5) * 0.2;
+    // No straight side, no corners: the outline swings out and in round the middle.
+    const e = ((x / W * 2) ** 4 + (y / H * 2) ** 4) ** 0.25, a = Math.atan2(y / H, x / W), k = 1 + 0.5 * clamp(e - 0.5, 0, 0.5) * noise2(Math.cos(a) * 1.6 + 5, Math.sin(a) * 1.6 + 5, seed + 7);
+    x *= k; y *= k;
+    const d = off(x, y), size = 0.17 + 0.13 * rnd(), r = rnd();
     // The edge is ragged: a slab is missing here, one sticks out there.
-    if (e > 0.74 && r < (e - 0.66) * 1.7) continue;
+    if (e > 0.74 && d > 1.15 && r < (e - 0.66) * 1.7) continue;
     const h = d < 0.95 ? 0.016 + 0.022 * rnd() : Math.min(0.035 + 0.13 * rnd() * (1.25 - 0.7 * e), 0.03 + 0.15 * clamp((d - 0.95) / 0.8, 0, 1));
     const band = 1 - Math.abs(noise2(x * 1.4 + y * 0.7, y * 2.2, seed + 33)) * 2.4;
-    body(slab(rnd, size, h, d < 0.95 ? 0.1 : 0.36), x, y, 0, wall(x, y), clamp(d < 0.95 ? 1 : 0.42 + 0.42 * band + 0.7 * clamp(1.7 - d, 0, 1), 0.18, 1), 2.6, 0.12);
+    const w = wall(x, y);
+    body(slab(rnd, size, h, d < 0.95 ? 0.1 : 0.36, clamp(-w.z, 0, 0.9)), x, y, 0, w, clamp(d < 0.95 ? 1 : 0.42 + 0.42 * band + 0.7 * clamp(1.7 - d, 0, 1), 0.18, 1), 2.6, 0.12);
   }
   // Crystals of the ore in the hollows between the slabs, a few at the edge.
   for (let i = 0, n = 0; i < 160 && n < 11; i++) {
     const x = (rnd() - 0.5) * W * 1.02, y = (rnd() - 0.5) * H * 1.02, d = off(x, y);
     if (d < 1.04 || d > 1.34) continue;
     n++;
+    yield;
     const w = wall(x, y), m = 3 + Math.floor(rnd() * 4), big = 0.8 + 0.7 * rnd(), a0 = rnd() * 6;
     for (let k = 0; k < m; k++) {
       const a = a0 + k * 2.4, lean = k ? 0.35 + 0.5 * rnd() : 0.15;
@@ -190,6 +248,7 @@ export function reliefGeometry(F, lumps, wall, seed) {
   for (let i = 0; i < 46; i++) {
     const s = 0.035 + 0.075 * rnd() ** 1.5, a = rnd() * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), k = (i % 4 ? 0.86 + 0.24 * rnd() : 0.2 + 0.6 * rnd()) / (c ** 4 + q ** 4) ** 0.25, x = c * k * W / 2, y = q * k * H / 2;
     if (off(x, y) < 1.05 + s) continue;
+    yield;
     const w = wall(x, y), own = rnd() < 0.6;
     body(pieceOf(seed + i * 17, [s * 1.2, s * 0.9, s * (0.7 + 0.5 * rnd())], 10), x, y, Math.min(0, w.z) + (k < 0.86 ? 0.045 : 0) - s * 0.1, w, own ? 1 : 0.2, 4.4, s * 1.2);
   }
@@ -203,19 +262,25 @@ export function facets(planes, big = 1) {
   const out = [];
   planes.forEach((P, i) => {
     const n = P.n, t = unit3(Math.abs(n[1]) < 0.9 ? cross3([0, 1, 0], n) : cross3([1, 0, 0], n)), b = cross3(n, t);
-    let pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [0, 1, 2].map((k) => n[k] * P.d + (t[k] * x + b[k] * y) * big));
+    const at = (x, y) => [n[0] * P.d + (t[0] * x + b[0] * y) * big, n[1] * P.d + (t[1] * x + b[1] * y) * big, n[2] * P.d + (t[2] * x + b[2] * y) * big];
+    let pts = [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)];
     for (const Q of planes) { if (Q === P) continue; pts = cut(pts, Q); if (pts.length < 3) return; }
     out.push({n, t, b, pts, i, skip: P.skip});
   });
   return out;
 }
+const SIDE = new Float64Array(64);
 /** What of a polygon is on the inner side of a plane. */
 function cut(pts, Q) {
+  const n = pts.length, q = Q.n;
+  let any = false;
+  for (let i = 0; i < n; i++) { const p = pts[i], d = SIDE[i] = p[0] * q[0] + p[1] * q[1] + p[2] * q[2] - Q.d; if (d > 0) any = true; }
+  if (!any) return pts;
   const out = [];
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i], b = pts[(i + 1) % pts.length], da = dot3(a, Q.n) - Q.d, db = dot3(b, Q.n) - Q.d;
+  for (let i = 0; i < n; i++) {
+    const j = i + 1 < n ? i + 1 : 0, a = pts[i], da = SIDE[i], db = SIDE[j];
     if (da <= 0) out.push(a);
-    if ((da < 0 && db > 0) || (da > 0 && db < 0)) { const k = da / (da - db); out.push([0, 1, 2].map((j) => a[j] + (b[j] - a[j]) * k)); }
+    if ((da < 0 && db > 0) || (da > 0 && db < 0)) { const b = pts[j], k = da / (da - db); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]); }
   }
   return out;
 }
@@ -257,7 +322,9 @@ export function domeAt(l, x, y) {
  * A lump with its crack and the cracks that open: one mesh. The last part of
  * the index is the open cracks, in their order: `base` is where they begin.
  */
-export function lumpGeometry(l, good, w = {lit: [0.3, 0.3, 0.3, 1], room: 0}) {
+export const lumpGeometry = (l, good) => whole(lumpSteps(l, good));
+/** The same in steps. */
+export function* lumpSteps(l, good, w = {lit: [0.3, 0.3, 0.3, 1], room: 0}) {
   const o = stoneOf(good), K = new Skin(), rnd = rng(l.seed + 21), soft = clamp(0.5 - l.res * 4.2, 0, 1), ice = o.pat === PAT.ice;
   const ore = new THREE.Color(o.c), hi = new THREE.Color(o.hi), sc = new THREE.Color(o.soft), rock = new THREE.Color(0x8b867e);
   Object.assign(K.P, {lit: w.lit, room: w.room, pat: o.pat, lamp: 1});
@@ -270,8 +337,10 @@ export function lumpGeometry(l, good, w = {lit: [0.3, 0.3, 0.3, 1], room: 0}) {
       K.poly(p.pts, p.n, f.t, f.b, 4.2, [rnd() * 9, rnd() * 9], (q) => clamp(0.35 + (q[2] - SOLE + 0.02) / 0.13, 0.35, 1));
     }
   }
-  if (good === 'crystal') prisms(K, l, rnd);
+  yield;
+  if (good === 'crystal') yield* prisms(K, l, rnd);
   const {seam, open} = crackLines(l);
+  yield;
   Object.assign(K.P, {pat: PAT.none, r: 0.5, m: 0, lamp: 1});
   K.P.c.setRGB(0.006, 0.007, 0.009); K.P.lit = [0, 0, 0, 1];
   ribbon(K, l, seam, 0.0025, 1.9);
@@ -281,7 +350,8 @@ export function lumpGeometry(l, good, w = {lit: [0.3, 0.3, 0.3, 1], room: 0}) {
   ribbon(K, l, seam, 0.0045, 1);
   K.P.c.setRGB(0.006, 0.007, 0.009); K.P.lit = [0, 0, 0, 1];
   const base = K.idx.length;
-  ribbon(K, l, open, 0.0035, 1);
+  for (let i = 0; i < open.length; i += 4) { yield; ribbon(K, l, open.slice(i, i + 4), 0.0035, 1); }
+  yield;
   const g = K.geometry(); g.userData.base = base;
   g.setDrawRange(0, base);
   return g;
@@ -296,13 +366,14 @@ function prism(K, at, ax, h, r) {
   for (const f of facets(P, 0.4)) { if (f.skip) continue; K.poly(f.pts.map((q) => [q[0] + at[0], q[1] + at[1], q[2] + at[2]]), f.n, f.t, f.b, 1, [0, 0], (q) => clamp(0.35 + (q[2] - at[2]) * 6, 0.35, 1)); }
 }
 /** Six-sided crystals out of the root. */
-function prisms(K, l, rnd) {
+function* prisms(K, l, rnd) {
   const c = new THREE.Color();
   for (let i = 0; i < 13; i++) {
     const a = i * 2.4, d = l.r * 0.8 * Math.sqrt((i + 0.15) / 13), x = Math.cos(a) * d, y = Math.sin(a) * d, z = domeAt(l, x, y) - 0.02, h = 0.07 + rnd() * 0.13, r = 0.013 + rnd() * 0.017;
     const ax = unit3([Math.cos(a) * d / l.r + (rnd() - 0.5) * 0.3, Math.sin(a) * d / l.r + (rnd() - 0.5) * 0.3, 1]);
     c.set(rnd() < 0.3 ? 0xd2b0ff : 0x9a5cf0); K.P.c.copy(c).multiplyScalar(0.8); K.P.pat = PAT.none; K.P.r = 0.08; K.P.m = 0; K.P.lit = glow(c);
     prism(K, [x, y, z], ax, h, r);
+    if (i % 3 === 2) yield;
   }
 }
 

@@ -42,6 +42,8 @@ pub struct Convoy {
     pub crew: String,
     pub foes: Vec<String>,
     pub wreck: Option<usize>,
+    /// What each truck was loaded with.
+    pub load: Vec<Vec<Option<String>>>,
     /// Which truck was wounded (0, 1).
     pub hurt: usize,
     /// The jobs done at its wheel, and when the last one was.
@@ -83,7 +85,7 @@ impl World {
     }
 
     /// Metres along the convoy's road of a point.
-    fn convoy_s(&self, xz: [f64; 2]) -> f64 {
+    pub(super) fn convoy_s(&self, xz: [f64; 2]) -> f64 {
         let road = &self.region.squads.cfg.convoy.road;
         self.region
             .roads
@@ -170,6 +172,44 @@ impl World {
         self.message(who, text, "convoy");
     }
 
+    /// Something that cannot wait: a shout over the radio.
+    fn convoy_shout(&mut self, who: &str, text: &str) {
+        self.message_now(who, text, "convoy");
+    }
+
+    /// The wheel that the convoy changes by hand (`a_squad_mend`) is nobody
+    /// else's job.
+    pub(crate) fn squad_minds(&self, i: usize, part: &str) -> bool {
+        let c = &self.region.squads.convoy;
+        part == WHEEL && matches!(c.phase.as_str(), "fight" | "mend") && c.trucks.contains(&i)
+    }
+
+    /// Is it the armoured car whose crew rides with the player?
+    pub(crate) fn squad_mates(&self, i: usize) -> bool {
+        let c = &self.region.squads.convoy;
+        c.apc == i
+            && matches!(c.phase.as_str(), "road" | "fight" | "mend" | "on")
+            && self.region.squads.group(&c.crew).is_some()
+    }
+
+    /// The player has taken this seat of the armoured car: the soldiers have
+    /// the others, the wheel and the gun first. Who is outside comes back to
+    /// his own.
+    pub(crate) fn squad_make_room(&mut self, seat: usize) {
+        let crew = self.region.squads.convoy.crew.clone();
+        self.region.squads.convoy.seat = Some(seat);
+        let Some(k) = self.region.squads.group(&crew) else {
+            return;
+        };
+        let men = self.region.squads.groups[k].men.iter_mut();
+        let left = [0usize, 1, 2].into_iter().filter(|s| *s != seat);
+        for (m, s) in men.filter(|m| m.fights()).zip(left) {
+            m.home = Some(s);
+            m.seat = m.seat.map(|_| s);
+        }
+        self.squad_seats(k);
+    }
+
     fn convoy_phase(&mut self, to: &str) {
         let t = self.t;
         let c = &mut self.region.squads.convoy;
@@ -236,10 +276,13 @@ impl World {
                 *s = ["водитель Санчес", "водительница Ким"][k].into();
             }
             for (cell, good) in cfg.load.get(k).into_iter().flatten().enumerate() {
-                if let Some(x) = c.load.get_mut(cell) {
-                    *x = Some(good.clone());
+                if cell < self.region.fleet.cars[i].load.len() {
+                    let x = self.convoy_crate(good, &cfg);
+                    self.region.fleet.cars[i].load[cell] = x;
                 }
             }
+            let load = self.region.fleet.cars[i].load.clone();
+            self.region.squads.convoy.load.push(load);
             self.region.squads.convoy.trucks.push(i);
         }
         // Two soldiers in the car's rear: they take what the player leaves.
@@ -257,6 +300,25 @@ impl World {
         }
         self.region.squads.convoy.crew = id;
         self.convoy_phase("line");
+    }
+
+    /// A crate for the column out of the store of «Горн», from where the
+    /// trucks come, or of the garrison; what is short is another good that
+    /// they can spare. An empty cell when they have nothing.
+    fn convoy_crate(&mut self, good: &str, cfg: &super::ConvoyDef) -> Option<String> {
+        for node in &cfg.stores {
+            if self.net_take(node, good, 1.0, "конвой").is_ok() {
+                return Some(good.into());
+            }
+        }
+        for node in &cfg.stores {
+            if let Some((other, _)) = self.squad_spare(node, &cfg.to).into_iter().next()
+                && self.net_take(node, &other, 1.0, "конвой").is_ok()
+            {
+                return Some(other);
+            }
+        }
+        None
     }
 
     /// The raiders lie in wait while the player is far from the bend.
@@ -373,7 +435,7 @@ impl World {
                     "Это мой грузовик! Стреляйте мимо, а не по мне!",
                 )
             };
-            self.convoy_say(who, text);
+            self.convoy_shout(who, text);
         }
         true
     }
@@ -555,13 +617,19 @@ impl World {
             }
         }
         let rolls = !boards && matches!(c.phase.as_str(), "road" | "on");
-        if c.phase == "fight" && !wreck {
-            if npc && c.told & 32 == 0 {
+        if matches!(c.phase.as_str(), "fight" | "mend") {
+            if c.phase == "fight" && npc && !wreck && c.told & 32 == 0 {
                 self.region.squads.convoy.told |= 32;
                 self.convoy_cover(&c, a);
             }
+            // The second truck stands behind the first one, whatever has
+            // become of the armoured car.
             if let Some(b) = c.trucks.get(1).copied() {
-                self.convoy_gap(b, a, 34.0, cfg.speed);
+                if c.phase == "mend" && c.hurt == 1 {
+                    self.fleet_halt(b, true);
+                } else {
+                    self.convoy_gap(b, a, 34.0, cfg.speed);
+                }
             }
         }
         if waited > cfg.alone_s {
@@ -662,13 +730,14 @@ impl World {
         self.fleet_go(c.apc, &pts, 15.0);
     }
 
-    /// Hold a distance behind another vehicle by the speed's limit.
+    /// Hold a distance behind another vehicle by the speed's limit; behind one
+    /// that stands it stands too.
     fn convoy_gap(&mut self, i: usize, ahead: usize, gap: f64, top: f64) {
         let d = d2(self.fleet_at(i).0, self.fleet_at(ahead).0);
         let v = self.region.fleet.cars[ahead].v.max(0.0);
         if let Some(g) = self.region.fleet.cars[i].go.as_mut() {
             g.v_max = (v + (d - gap) * 0.35).clamp(0.0, top);
-            g.hold = d < gap * 0.45;
+            g.hold = d < gap * 0.45 || (v < 0.3 && d < gap);
         }
     }
 
@@ -764,6 +833,9 @@ impl World {
                     && !self.region.fleet.cars[a].wreck
                     && sa >= bend - cfg.trigger
                 {
+                    if let Some(a) = c.trucks.first() {
+                        self.squad_mine(*a);
+                    }
                     self.convoy_wound(0);
                 }
                 if t - c.since > 4.0 {
@@ -860,7 +932,7 @@ impl World {
         self.convoy_phase("fight");
         self.region.squads.convoy.loot_t = self.t + 40.0;
         self.story_done("convoy_ambush");
-        self.convoy_say(
+        self.convoy_shout(
             "Водитель Санчес",
             "Засада! Справа за камнями, и две багги! Дорога перекрыта!",
         );
@@ -901,10 +973,21 @@ impl World {
         };
         self.region.squads.convoy.hurt = k;
         self.squad_blow_wheel(i);
-        self.convoy_say(
+        self.convoy_shout(
             "Водитель Санчес",
             "Колесо! Правое переднее, в лохмотья. Дальше не поеду.",
         );
+    }
+
+    /// The mine under the right front wheel: seen and heard far along the road.
+    pub(super) fn squad_mine(&mut self, i: usize) {
+        let Some(d) = self.fleet_def(i).cloned() else {
+            return;
+        };
+        let w = d.wheels.get(1).copied().unwrap_or([1.2, -3.0]);
+        let c = &self.region.fleet.cars[i];
+        let (p, up) = (c.to_system([w[0] + 0.4, 0.15, w[1]]), c.up());
+        self.squad_event(fire::BLAST, p, up, fire::G_ROCKET, Side::Rust, false);
     }
 
     /// The right front wheel of a vehicle is shot to pieces.
@@ -941,7 +1024,10 @@ impl World {
             let Some(k) = self.region.squads.group(id) else {
                 continue;
             };
-            self.squad_loot_step(k, a);
+            for good in self.squad_loot_step(k, a) {
+                self.region.squads.convoy.taken += 1;
+                self.squad_store("raiders", &good, 1, "добыча");
+            }
         }
         if t < c.loot_t || self.region.fleet.cars[a].load.iter().all(Option::is_none) {
             return;
@@ -1005,11 +1091,11 @@ impl World {
         }
     }
 
-    /// Those of a group who are at a truck for its crates; how many crates
+    /// Those of a group who are at a truck for its crates; the crates that
     /// were carried off now.
-    pub(super) fn squad_loot_step(&mut self, k: usize, a: usize) -> i64 {
+    pub(super) fn squad_loot_step(&mut self, k: usize, a: usize) -> Vec<String> {
         let t = self.t;
-        let mut off = 0;
+        let mut off = Vec::new();
         for n in 0..self.region.squads.groups[k].men.len() {
             let m = &self.region.squads.groups[k].men[n];
             if m.phase != Phase::Loot {
@@ -1021,13 +1107,12 @@ impl World {
             }
             if m.crate_of.is_some() {
                 // Behind the stones: the crate is gone.
-                off += 1;
                 let m = &mut self.region.squads.groups[k].men[n];
-                m.crate_of = None;
+                let good = m.crate_of.take().unwrap_or_default();
                 m.phase = Phase::Idle;
-                let good = self.region.squads.groups[k].men[n].name.clone();
-                self.region.squads.convoy.taken += 1;
-                self.fact("crate_stolen", json!({"by": good}));
+                let by = m.name.clone();
+                self.fact("crate_stolen", json!({"by": by, "good": good}));
+                off.push(good);
                 continue;
             }
             if m.until == f64::MAX {
@@ -1106,31 +1191,31 @@ impl World {
         );
     }
 
-    /// Crates that nobody carried to the end are loaded again.
+    /// Crates that nobody carried to the end are loaded again. When the truck
+    /// has burnt they are the raiders'.
     fn convoy_back(&mut self, c: &Convoy, taken: i64) {
-        let cfg = self.region.squads.cfg.convoy.clone();
-        let Some(a) = c.trucks.get(c.hurt).copied() else {
-            return;
-        };
-        let want = cfg.load.get(c.hurt).cloned().unwrap_or_default();
-        let have = self.region.fleet.cars[a].load.iter().flatten().count() as i64;
-        let mut miss = want.len() as i64 - have - taken;
-        for (cell, good) in want.iter().enumerate() {
-            if miss <= 0 {
-                break;
-            }
-            if let Some(x) = self.region.fleet.cars[a].load.get_mut(cell)
-                && x.is_none()
-            {
-                *x = Some(good.clone());
-                miss -= 1;
-            }
-        }
+        let mut hands = Vec::new();
         for id in &c.foes {
             if let Some(k) = self.region.squads.group(id) {
-                for m in self.region.squads.groups[k].men.iter_mut() {
-                    m.crate_of = None;
-                }
+                let men = self.region.squads.groups[k].men.iter_mut();
+                hands.extend(men.filter_map(|m| m.crate_of.take()));
+            }
+        }
+        // Only the leading truck is robbed.
+        if c.hurt > 0 || self.region.squads.convoy.hurt > 0 {
+            for good in hands {
+                self.squad_store("raiders", &good, 1, "добыча");
+            }
+            return;
+        }
+        let want = c.load.first().cloned().unwrap_or_default();
+        let load = &mut self.region.fleet.cars[c.trucks[0]].load;
+        let had = want.iter().flatten().count() as i64;
+        let mut miss = had - load.iter().flatten().count() as i64 - taken;
+        for (x, good) in load.iter_mut().zip(want) {
+            if miss > 0 && x.is_none() && good.is_some() {
+                *x = good;
+                miss -= 1;
             }
         }
     }
@@ -1165,12 +1250,11 @@ impl World {
         Ok(json!({"kit": true}))
     }
 
-    /// The box with tools on a vehicle's right side, ahead of the gunner's
-    /// door.
+    /// The box with tools on a vehicle's right side, behind the front door.
     pub(super) fn squad_box(&self, i: usize) -> V3 {
         let c = &self.region.fleet.cars[i];
         let w = self.fleet_def(i).map_or(1.3, |d| d.wid * 0.5);
-        c.to_system([w + 0.14, 1.12, -0.5])
+        c.to_system([w + 0.13, 1.36, 0.35])
     }
 
     /// The wheel that waits for a pair of hands.
@@ -1264,7 +1348,7 @@ impl World {
             .filter_map(Option::take)
             .collect();
         for good in &load {
-            self.net_give(&cfg.to, good, 1.0, "конвой");
+            self.squad_store(&cfg.to, good, 1, "конвой");
         }
         let n = load.len() as i64;
         let sum = n * cfg.pay_crate;
@@ -1291,11 +1375,21 @@ impl World {
             self.convoy_fail("Ни один ящик не дошёл. Капитан платит за бой, не за груз.");
             return;
         }
+        let cfg = &self.region.squads.cfg.convoy;
+        let (each, all) = (cfg.pay_crate, c.load.iter().flatten().flatten().count());
+        let job = self
+            .region
+            .story
+            .index("convoy")
+            .map_or(0, |i| self.region.story.defs[i].reward.credits);
         self.convoy_say(
             "Капитан заставы",
             &format!(
-                "Дошло ящиков: {}. За них {} кредитов, остальное по наряду.",
-                c.came, c.paid
+                "Мехцех принял {} из {all}. {} × {each} = {} кредитов за ящики и {job} за наряд: всего {}. Спасибо, стрелок. С вами доехали.",
+                super::raid::boxes(c.came),
+                c.came,
+                c.paid,
+                c.paid + job
             ),
         );
         self.story_done("convoy_done");

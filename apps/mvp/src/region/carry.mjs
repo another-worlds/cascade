@@ -6,8 +6,20 @@
 // a thing, it comes into them from where it stood, and they set it down where
 // it will stand; for a button, a wheel or a bolt they go to the very point.
 import * as THREE from 'three';
+import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {placeMove} from './hands/moves.mjs';
+import {carryPose, SMALL} from './hands/rig.mjs';
+import {touchOf} from './hands/touch.mjs';
 import {ease, clamp} from './machine.mjs';
+
+const FORE = new THREE.Vector3(0, 0, 1);
+const shells = new Map();
+/** The shell of the outline where a thing of ours would stand (hands/ghost.mjs). */
+function boxOf([w, h, d]) {
+  const key = [w, h, d].join();
+  if (!shells.has(key)) shells.set(key, new RoundedBoxGeometry(w, h, d, 2, Math.min(0.02, h * 0.2)).translate(0, h / 2, 0));
+  return shells.get(key);
+}
 
 export function createCarry(R) {
   const makers = [];
@@ -38,7 +50,7 @@ export function createCarry(R) {
       for (const c of e.group.children) c.visible = false;
       Object.assign(w, {mid: w.mid ?? 0, small: w.small ?? 1, hold: w.hold ?? [0, 0, 0], k: e.where === 'hand' ? w.small ?? 1 : 1, shown: -1, lit: false, laying: false});
       e.group.add(w.inner);
-      if (w.size) e.size = w.size;
+      if (w.size) { e.size = w.size; e.group.userData.thing.shape = boxOf(w.size); }
       apply(w);
     }
     worn.set(e.group, w);
@@ -96,10 +108,27 @@ export function createCarry(R) {
     last = H.rig.play(placeMove(H.rig, {kind: h.kind, data: h.data, release: true, s: 0.62, share: 0.5, to: () => ({p, q}), run: () => { doing = false; if (w) w.laying = false; act(); H.sync(); }}));
   }
 
+  /** Both hands shake what they hold, three times there and back. */
+  function shake(s = 0.9) {
+    const H = hands(), h = H?.held?.();
+    if (!h || !H.rig?.two || H.busy || doing) return false;
+    const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), p1 = new THREE.Vector3(), q1 = new THREE.Quaternion(), m = new THREE.Matrix4();
+    carryPose(h.kind, h.data).m.decompose(P, Q, S);
+    const pose = (p) => {
+      const w = Math.sqrt(Math.sin(Math.PI * clamp(p))), a = Math.sin(p * Math.PI * 6) * w;
+      p1.copy(P); p1.x += a * 0.032; p1.y += w * 0.035 - Math.abs(a) * 0.012;
+      return m.compose(p1, q1.setFromAxisAngle(FORE, -a * 0.14).multiply(Q), S);
+    };
+    H.rig.play({clip: 'shake', s, at: 0.5, both: true, side: 1,
+      frame: (arm, p, x) => { const T = touchOf(h.kind, h.data, pose(p), arm.side); x.W.copy(T.w); x.Q.copy(T.q); return {pose: T.pose, k: SMALL}; },
+      thing: (p, out) => { out.copy(pose(p)); return true; }});
+    return true;
+  }
+
   return {
     /** `make(module, data)` → {inner, small, mid, hold, size} or null. */
     body: (make) => makers.push(make),
-    hand, stay, grab, lay, wear,
+    hand, stay, grab, lay, wear, shake,
     /** Where a thing of the world is drawn now (system), or null. */
     seenAt(id) {
       const e = id && hands()?.store?.get(id);

@@ -1177,7 +1177,8 @@ impl World {
             let hit = -v * soft;
             *knock = knock.max(hit);
             if hit > 3.0 {
-                let pts = ((hit - 2.5).powi(2) * d.hull as f64 * 0.0075) as i64;
+                // Armour takes the small ones: a kerb is nothing to it.
+                let pts = ((hit - 2.5).powi(2) * d.hull as f64 * 0.0075) as i64 - d.armour;
                 let at = mad(add(c.pos, scale(c.up(), 0.7)), n, -half[1] * 0.8);
                 blows.push((pts.max(1), at, "удар"));
             }
@@ -1489,7 +1490,9 @@ impl World {
         {
             return Err("руки заняты: сначала положите то, что несёте".into());
         }
-        if !c.seats[seat].is_empty() || (c.go.is_some() && seat == 0) {
+        // The convoy's soldiers make room for the player.
+        let mates = self.squad_mates(i);
+        if !mates && (!c.seats[seat].is_empty() || (c.go.is_some() && seat == 0)) {
             return Err("место занято".into());
         }
         if len(c.vel) > 2.5 {
@@ -1512,9 +1515,13 @@ impl World {
         }
         if seat == 0 {
             c.engine = true;
+            c.go = None;
         }
         self.region.fleet.player = Some((i, seat));
         self.region.fleet.drive = Drive::default();
+        if mates {
+            self.squad_make_room(seat);
+        }
         self.fact("vehicle_enter", json!({"vehicle": id, "seat": sd.id}));
         if seat == 0 && !mine && !matches!(owner.as_str(), "player" | "raiders" | "") {
             let org = self.org_of_owner(&owner);
@@ -1621,10 +1628,12 @@ impl World {
     /// `vehicle_seat {seat?}`: move to another (the next free) seat inside.
     fn a_vehicle_seat(&mut self, a: &Value) -> Res<Value> {
         let (i, seat) = self.region.fleet.player.ok_or("вы не в машине")?;
-        let auto = self.region.fleet.cars[i].go.is_some();
+        // The convoy's soldier changes seats with the player.
+        let mates = self.squad_mates(i);
+        let auto = !mates && self.region.fleet.cars[i].go.is_some();
         let c = &mut self.region.fleet.cars[i];
         let n = c.seats.len();
-        let free = |s: usize, c: &Car| c.seats[s].is_empty() && !(auto && s == 0);
+        let free = |s: usize, c: &Car| (mates || c.seats[s].is_empty()) && !(auto && s == 0);
         let to = match a["seat"].as_u64() {
             Some(s) => s as usize,
             None => (1..n)
@@ -1639,9 +1648,13 @@ impl World {
         c.seats[to] = "player".into();
         if to == 0 && !c.wreck {
             c.engine = true;
+            c.go = None;
         }
         self.region.fleet.player = Some((i, to));
         self.region.fleet.drive = Drive::default();
+        if mates {
+            self.squad_make_room(to);
+        }
         Ok(json!({"seat": to}))
     }
 

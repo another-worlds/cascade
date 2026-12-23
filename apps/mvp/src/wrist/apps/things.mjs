@@ -18,8 +18,10 @@ export function createThingsApp(X) {
   const spec = (t) => m.data.things?.[t?.kind] ?? {};
   const all = (p) => [['hand', p.hand], ['hands', p.hands], ['sling', p.sling], ['hip', p.hip], ['back', p.back], ...(p.belt ?? []).map((t, i) => [`belt${i}`, t]), ...((p.back?.items ?? []).map((t) => [`pack:${t.id}`, t]))].filter(([, t]) => t);
   const pick = (id, on) => () => { sel = on ? null : id; X.sfx('select'); X.dirty(); };
+  const inside = (n) => `${n} ${plural(n, 'вещь', 'вещи', 'вещей')}`;
   function note(t) {
     const s = spec(t), full = t.ml_max ?? s.ml;
+    if ((t.class ?? s.class) !== 'pack' && Array.isArray(t.items)) return t.items.length ? `внутри ${inside(t.items.length)}` : 'внутри пусто';
     if (full > 0) return (t.ml ?? 0) > 0 ? `${Math.round(t.ml)} из ${full} мл` : 'пусто';
     if (Number.isFinite(t.charge) && ['weapon', 'ammo', 'tool'].includes(t.class ?? s.class)) return `заряд ${Math.round(t.charge)}`;
     if (t.good) return m.good(t.good).name;
@@ -114,9 +116,15 @@ export function createThingsApp(X) {
   function near(p) {
     const eye = m.game.eyeWorld(), out = [];
     for (const [id, f] of Object.entries(m.g.frames)) for (const s of m.places[id]?.spots ?? []) {
-      if (s.kind !== 'locker' && s.kind !== 'shelf') continue;
+      if (s.kind !== 'shelf' && (s.kind !== 'locker' || s.owner !== 'player')) continue; // other people's lockers are locked
       const d = dist(f.toSys(s.pos), eye);
-      if (d < 60) out.push({name: s.name ?? (s.kind === 'locker' ? 'Шкафчик' : 'Полка'), icon: 'lock', d, n: (p.lockers?.[`${id}/${s.id}`] ?? []).length});
+      if (d < 60) out.push({name: s.name ?? (s.kind === 'locker' ? 'Ваш шкафчик' : 'Полка'), icon: 'lock', d, n: (p.lockers?.[`${id}/${s.id}`] ?? []).length});
+    }
+    // The bed of an own vehicle beside, and of any other where things lie.
+    const me = m.xz(eye);
+    if (me) for (const v of m.vehicles()) {
+      const n = (p.cars[v.id] ?? []).length, d = v.xz ? Math.hypot(v.xz[0] - me[0], v.xz[1] - me[1]) : Infinity;
+      if (d < 60 && (n || (v.mine && (v.spec.cells ?? []).length))) out.push({name: `Кузов: ${/«.+»/.exec(v.name)?.[0] ?? v.name}`, icon: v.icon, d, n});
     }
     for (const t of p.world ?? []) if (t.pos && (t.cap ?? spec(t).cap)) out.push({name: t.name, icon: 'cargo', d: dist(t.pos, eye), n: (t.items ?? []).length});
     return out.sort((a, b) => a.d - b.d).slice(0, 3);
@@ -181,7 +189,7 @@ export function createThingsApp(X) {
           icon(ui.ctx, q.icon, px + 40, t2 + 16 + i * 48, 28, C.soft, 1.9);
           ui.field(px, t2 + i * 48 - 8, pw, 50, () => {
             const s = fmt(q.d), w2 = ui.text(s, px + pw - 22, t2 + 26 + i * 48, T.xs, C.dim, {align: 'right', weight: 500});
-            ui.text(`${q.name}${q.n ? ` · ${q.n} ${plural(q.n, 'вещь', 'вещи', 'вещей')}` : ''}`, px + 66, t2 + 26 + i * 48, T.xs, C.text, {weight: 550, max: pw - 100 - w2});
+            ui.text(`${q.name}${q.n ? ` · ${inside(q.n)}` : ''}`, px + 66, t2 + 26 + i * 48, T.xs, C.text, {weight: 550, max: pw - 100 - w2});
           });
         });
       }

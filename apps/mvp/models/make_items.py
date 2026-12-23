@@ -5,7 +5,9 @@
 Writes items.glb: the terminal (`kiosk` stands free, `kiosk_wall` against a
 wall, `head` is the screen's housing with its key shelf, its origin at the
 screen's centre), the workbench (`bench` and the holder's joints `arm`,
-`elbow`, `grip`), the crate of 1 SCU and the multitool in a gloved hand.
+`elbow`, `grip`), what is put together on it step by step (`power_0`…`power_3`,
+`drive_0`…`drive_3`), the ship's power block (`block`) with its stand (`stand`),
+the crate of 1 SCU and the multitool in a gloved hand.
 
 Same frame and part kit as make_models.py (metres, y up); a terminal looks to
 +z, the multitool to -z. Contact shade is traced here, corner by corner, and
@@ -387,6 +389,152 @@ def crate():
     return p.done()
 
 
+# ------------------------------------------------------------------ what the bench makes
+def power():
+    """The power block in its four steps, lying in the cradle: x .50, y -.02….27, z .30."""
+    a = Part('power_0')
+    a.box((0, -.004, 0), (.44, .022, .25), 'graphite', .005)
+    for i in range(4):
+        for j in (-1, 1):
+            x, z = -.156 + i * .104, j * .058
+            a.tube((x, .008, z), (x, .150, z), .044, .044, 'blue' if (i + (j > 0)) % 2 else 'steel', 28, .004)
+            a.tube((x, .060, z), (x, .074, z), .0452, .0452, 'pale', 28)
+            a.tube((x, .150, z), (x, .160, z), .024, .021, 'brass', 18, .002)
+    for j in (-1, 1):
+        a.box((0, .163, j * .058), (.37, .006, .022), 'brass', .002)
+        for i in range(4):
+            a.tube((-.156 + i * .104, .165, j * .058), (-.156 + i * .104, .172, j * .058), .009, .008, 'steel', 6, .001)
+        a.box((0, .070, j * .108), (.43, .024, .010), 'rubber', .003)
+    for x in (-.12, .0, .12):
+        a.tube((x, .163, -.05), (x, .163, .05), .005, .005, 'accent', 8)
+    b = Part('power_1')
+    b.box((0, -.018, 0), (.50, .014, .30), 'graphite', .004)
+    for s in (-1, 1):
+        b.box((s * .240, .125, 0), (.018, .275, .296), 'pale', .006)
+        for i in range(7):
+            b.box((s * .2525, .125, -.105 + i * .035), (.008, .20, .012), 'graphite', .002)
+        b.box((s * .238, .125, .142), (.024, .285, .018), 'graphite', .004)
+    b.box((0, .125, -.141), (.48, .275, .016), 'pale', .006)
+    b.box((0, .205, -.150), (.48, .045, .008), 'yellow', .002)
+    b.box((0, .020, .142), (.46, .060, .014), 'pale', .004)
+    for x in (-.16, 0, .16):
+        b.box((x, .075, -.150), (.09, .10, .006), 'graphite', .003)
+    c = Part('power_2')
+    c.box((0, .186, 0), (.42, .012, .23), 'mat', .002)
+    c.box((-.10, .208, 0), (.13, .034, .13), 'dark', .004)
+    for i in range(8):
+        c.box((-.10, .234, -.056 + i * .016), (.12, .024, .004), 'steel', .001)
+    for x, z, w, d in ((.05, -.06, .05, .05), (.05, .03, .05, .04), (.13, -.05, .06, .07)):
+        c.box((x, .197, z), (w, .012, d), 'graphite', .002)
+    for i in range(5):
+        c.tube((.10 + i * .02, .192, .065), (.10 + i * .02, .216, .065), .007, .007, 'brass' if i % 2 else 'blue', 12, .001)
+    c.box((.05, .205, .092), (.10, .024, .028), 'accent', .003)
+    c.box((.165, .200, .092), (.030, .012, .018), 'lens', .002)
+    d = Part('power_3')
+    for s in (-1, 1):
+        d.box((0, .268, s * .128), (.50, .014, .044), 'pale', .004)
+        d.box((s * .228, .268, 0), (.044, .014, .214), 'pale', .004)
+        for x in (-.228, 0, .228):
+            d.tube((x, .272, s * .128), (x, .286, s * .128), .013, .012, 'steel', 6, .0015)
+    d.box((0, .270, 0), (.41, .008, .21), 'graphite', .003)
+    for i in range(9):
+        d.box((-.16 + i * .04, .276, 0), (.014, .008, .17), 'dark', .002)
+    return [a, b, c, d]
+
+
+def drive():
+    """The drive in its four steps: a machine on its side, the axle along x."""
+    ring = lambda r, t: (r * math.cos(t), r * math.sin(t))
+    a = Part('drive_0')
+    a.tube((-.23, .07, 0), (.23, .07, 0), .022, .022, 'steel', 24, .003)
+    a.tube((-.13, .07, 0), (.13, .07, 0), .078, .078, 'graphite', 40, .003)
+    for i in range(12):
+        t = TAU * i / 12
+        y, z = ring(.081, t)
+        a.box((0, .07 + y, z), (.24, .010, .026), 'steel' if i % 2 else 'accent', .003, rot=(-math.degrees(t) + 90, 0, 0))
+    for x in (-.145, .145):
+        a.tube((x - .008, .07, 0), (x + .008, .07, 0), .056, .056, 'brass', 32, .002)
+    b = Part('drive_1')
+    for s in (-1, 1):
+        for i in range(9):
+            t = math.pi * (1.0 + i / 8)
+            y, z = ring(.150, t)
+            b.box((s * .155, .07 + y, z), (.030, .030, .062), 'pale', .004, rot=(-math.degrees(t) + 90, 0, 0))
+        b.box((s * .11, -.105, 0), (.06, .030, .30), 'graphite', .005)
+        for z in (-.12, .12):
+            b.tube((s * .11, -.092, z), (s * .11, -.080, z), .012, .011, 'steel', 6, .001)
+    for i in range(11):
+        t = math.pi * (1.0 + i / 10)
+        y, z = ring(.146, t)
+        b.box((0, .07 + y, z), (.29, .012, .046), 'pale' if i % 5 else 'yellow', .003, rot=(-math.degrees(t) + 90, 0, 0))
+        y, z = ring(.160, t)
+        b.box((0, .07 + y, z), (.27, .018, .008), 'graphite', .002, rot=(-math.degrees(t) + 90, 0, 0))
+    c = Part('drive_2')
+    for i in range(18):
+        t = TAU * i / 18
+        y, z = ring(.115, t)
+        for s in (-1, 1):
+            c.ball((s * .125, .07 + y, z), (.022, .017, .017), 'brass', 12, 8)
+        c.tube((-.125, .07 + y, z), (.125, .07 + y, z), .012, .012, 'brass', 10)
+    for x in (-.06, .06):
+        for i in range(24):
+            y, z = ring(.129, TAU * i / 24)
+            y1, z1 = ring(.129, TAU * (i + 1) / 24)
+            c.tube((x, .07 + y, z), (x, .07 + y1, z1), .004, .004, 'rubber', 6)
+    d = Part('drive_3')
+    for s in (-1, 1):
+        d.tube((s * .172, .07, 0), (s * .190, .07, 0), .160, .156, 'pale', 44, .004)
+        d.tube((s * .188, .07, 0), (s * .206, .07, 0), .060, .050, 'graphite', 32, .003)
+        for i in range(8):
+            y, z = ring(.134, TAU * (i + .5) / 8)
+            d.tube((s * .188, .07 + y, z), (s * .200, .07 + y, z), .012, .011, 'steel', 6, .001)
+    d.box((0, .226, 0), (.31, .020, .10), 'graphite', .004)
+    d.box((0, .240, 0), (.16, .014, .06), 'accent', .003)
+    return [a, b, c, d]
+
+
+def block():
+    """The ship's power block, .30 × .40 × .50, its face to +x; the stand it is put on."""
+    p = Part('block')
+    p.box((-.01, 0, 0), (.27, .39, .49), 'graphite', .012)
+    p.box((.128, 0, 0), (.022, .37, .46), 'pale', .008)
+    p.box((.135, .125, 0), (.018, .055, .47), 'yellow', .003)
+    p.box((.134, -.02, -.10), (.018, .13, .18), 'graphite', .005)
+    for i in range(5):
+        p.box((.142, -.065 + i * .022, -.10), (.008, .010, .16), 'dark', .002)
+    for z in (.03, .19):
+        p.box((.155, -.02, z), (.034, .022, .022), 'steel', .004)
+    p.box((.170, -.02, .11), (.016, .030, .19), 'accent', .005)
+    p.box((.140, -.125, .18), (.010, .034, .05), 'lens', .003)
+    p.box((.140, -.125, .06), (.008, .026, .12), 'dark', .002)
+    for z in (-.21, .21):
+        for y in (-.16, .07):
+            p.tube((.136, y, z), (.146, y, z), .011, .010, 'steel', 6, .001)
+    for i in range(9):
+        p.box((-.02, .200, -.20 + i * .05), (.20, .012, .016), 'dark', .002)
+    for z in (-.12, .12):
+        p.tube((-.14, 0, z), (-.165, 0, z), .034, .030, 'brass', 24, .002)
+    s = Part('stand')
+    for z in (-.40, .40):
+        s.box((0, .87, z), (.60, .030, .58), 'graphite', .006)
+        s.box((0, .888, z), (.52, .012, .50), 'mat', .003)
+        for q in (-1, 1):
+            s.box((q * .29, .905, z), (.022, .060, .56), 'pale', .005)
+            s.box((0, .895, z + q * .275), (.56, .036, .020), 'accent' if q > 0 else 'pale', .004)
+    for x in (-.27, .27):
+        for z in (-.72, .72):
+            s.box((x, .43, z), (.045, .86, .045), 'graphite', .006)
+            s.tube((x, .0, z), (x, .024, z), .046, .040, 'rubber', 20, .004)
+        s.box((x, .22, 0), (.030, .030, 1.42), 'steel', .005)
+        s.box((x, .80, 0), (.035, .06, 1.46), 'pale', .005)
+    for z in (-.72, 0, .72):
+        s.box((0, .22, z), (.52, .030, .030), 'steel', .005)
+    s.box((0, .245, 0), (.50, .012, 1.36), 'dark', .003)
+    s.box((-.05, .34, .42), (.34, .18, .30), 'pale', .010)
+    s.box((-.05, .345, .574), (.28, .035, .012), 'accent', .003)
+    return [p, s]
+
+
 # ------------------------------------------------------------------ the multitool
 def tool():
     """The multitool in the right hand; -z forward, the origin in the middle of its body."""
@@ -460,6 +608,14 @@ def main():
     shade([w[0]], floor=0, with_=())
     shade(w[1:], .2)
     shade([crate()], .35, cut=.3)
+    # A step is shaded with those before it: what lies in the shell is darker.
+    for steps in (power(), drive()):
+        done = [p.done() for p in steps]
+        for i, o in enumerate(done):
+            shade([o], .12, cut=.2, with_=done[:i])
+    q, st = (p.done() for p in block())
+    shade([q], .15, cut=.2)
+    shade([st], .3, floor=0, cut=.3)
     shade(tool(), .09, cut=.2, deep=.3)
     # Vertex colours reach the file through the active colour attribute.
     path = os.path.join(mm.OUT, 'items.glb')

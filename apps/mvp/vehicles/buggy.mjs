@@ -4,10 +4,11 @@
 // colour), a gun on a ring behind the driver. Numbers: data/mvp-region.json,
 // vehicles.buggy.
 import {SIGNS, wheel, suspension, fender, seat, yoke, pedals, lever, lampRound, lampBar, rail, bolts, handle, statusLamp, towHook, bent, torn, charm, screws, rounded, rrect, mad, norm} from './parts.mjs';
+import {crew} from './crew.mjs';
 import {both, screenBox} from './shapes.mjs';
 
 export const EYE = [-0.4, 1.4, -0.2];
-export const GUN_EYE = [0, 2.02, 0.98];
+export const GUN_EYE = [0, 2.02, 1.12];
 const PIVOT = [0, 1.75, 0.6];
 const WHEELS = [[-0.95, -1.35], [0.95, -1.35], [-0.95, 1.35], [0.95, 1.35]];
 const R = 0.48;
@@ -172,7 +173,8 @@ function inside(s) {
     s.box('grip', P([0, 0.45, 1.52]), [0.014, 0.01, 0.008], 0.002);
   }, true);
   seat(s, [-0.4, 0.72, 0.06], {w: 0.48, d: 0.46, h: 0.58, base: 0.28, tilt: 16}); seat(s, [0.4, 0.72, 0.06], {w: 0.48, d: 0.46, h: 0.58, base: 0.28, tilt: 16, accent: 'accent'});
-  yoke(s, [-0.4, 0.94, -0.54], {tilt: 30, w: 0.35, column: 0.24, badge: 'jackal'}); pedals(s, [-0.4, 0.80, -0.86]);
+  yoke(s, [-0.4, 0.968, -0.54], {tilt: 30, w: 0.35, column: 0.24, badge: 'jackal'}); pedals(s, [-0.4, 0.80, -0.86]);
+  crew(s, [-0.4, 0.72, 0.06], {eye: EYE, floor: 0.28, pedals: [-0.4, 0.80, -0.86], badge: 'jackal', open: true});
 }
 
 /** The gun on its ring: a shield of two plates, grips, a sight. */
@@ -194,17 +196,20 @@ function gun(s) {
     s.panel('patch4', rounded([[0.36, -0.16], [0.09, -0.16], [0.09, 0.02], [0.05, 0.2], [0.30, 0.2]], 0.03, 2).map(([x, y]) => [x, py + y, pz - 0.36 + Math.abs(x) * 0.3]), {out: [0.3, 0, -1], t: 0.016, b: 0.006});
     s.small(() => {
       s.panel('patch2', rounded([[-0.052, -0.30], [0.052, -0.30], [0.052, 0.16], [-0.052, 0.16]], 0.012, 2).map(([x, z]) => [x, py + 0.07, pz + z]), {out: [0, 1, 0], t: 0.016, lift: 0.016, b: 0.005, back: false});
-      bolts(s, 'steel', [[-0.038, py + 0.086, pz - 0.27], [0.038, py + 0.086, pz - 0.27], [-0.038, py + 0.086, pz + 0.13], [0.038, py + 0.086, pz + 0.13]], [0, 1, 0], 0.006, 0.005); s.sign(SIGNS.num9, [0, py + 0.0865, pz - 0.06], [0, 1, 0], [0, 0, -1], 0.09, 'ink');
-      for (let k = 0; k < 3; k++) s.box('accent', [0, py + 0.0875, pz + 0.03 + k * 0.025], [0.07, 0.003, 0.01], 0);
+      bolts(s, 'steel', [[-0.038, py + 0.086, pz - 0.27], [0.038, py + 0.086, pz - 0.27], [-0.038, py + 0.086, pz + 0.13], [0.038, py + 0.086, pz + 0.13]], [0, 1, 0], 0.006, 0.005); s.sign(SIGNS.num9, [0, py + 0.0865, pz + 0.012], [0, 1, 0], [0, 0, -1], 0.08, 'ink');
+      for (let k = 0; k < 3; k++) s.box('accent', [0, py + 0.0875, pz + 0.072 + k * 0.02], [0.07, 0.003, 0.009], 0);
       s.tube('steel', [[-0.065, py + 0.03, pz - 0.1], [-0.12, py + 0.03, pz - 0.1]], 0.009, {seg: 7}); s.lathe('patch1', [[0.01, 0], [0.016, 0.008], [0.016, 0.026], [0, 0.03]], {p: [-0.115, py + 0.03, pz - 0.1], d: [-1, 0, 0], seg: 10});
       s.box('patch3', [0.15, py - 0.02, pz - 0.02], [0.15, 0.17, 0.24], 0.014); s.sign(SIGNS.ammo, [0.2255, py - 0.02, pz - 0.02], [1, 0, 0], [0, 1, 0], 0.03, 'inkDark');
-      s.tube('dark', [[0.13, py + 0.06, pz - 0.02], [0.10, py + 0.10, pz - 0.06], [0.05, py + 0.06, pz - 0.1]], 0.024, {seg: 12, bend: 0.045, k: 4});
+      // The belt's way from the box into the gun.
+      s.lathe('steel', [[0.024, -0.006], [0.033, -0.004], [0.033, 0.006], [0.024, 0.009]], {p: [0.142, py + 0.066, pz - 0.03], d: [0, 1, 0], seg: 12});
+      s.tube('dark', [[0.142, py + 0.03, pz - 0.03], [0.142, py + 0.105, pz - 0.035], [0.05, py + 0.075, pz - 0.085]], 0.022, {seg: 12, bend: 0.042, k: 5});
     });
+    (s.meta.grips ??= {}).gunner = [-1, 1].map((g) => ({node: 'pitch', p: [g * 0.171, py + 0.042, pz + 0.157], a: [g * -0.007, 0.145, -0.043], b: [g * 0.24, 0, 0.97], r: 0.021}));
     s.into('int', () => {
       for (const g of [-1, 1]) {
-        s.tube('dash', [[0, py + 0.0, pz + 0.18], [g * 0.13, py + 0.01, pz + 0.24]], 0.014, {seg: 7});
-        s.tube('grip', [[g * 0.14, py - 0.05, pz + 0.27], [g * 0.14, py + 0.02, pz + 0.24], [g * 0.135, py + 0.09, pz + 0.22]], 0.02, {seg: 9, bend: 0.04, k: 3});
-        s.small(() => s.box('inaccent', [g * 0.136, py + 0.1, pz + 0.215], [0.028, 0.014, 0.028], 0.005));
+        s.tube('steel', [[0, py - 0.03, pz + 0.17], [g * 0.10, py - 0.03, pz + 0.17], [g * 0.172, py - 0.04, pz + 0.182]], 0.012, {seg: 8, bend: 0.03, k: 3});
+        s.tube('grip', [[g * 0.174, py - 0.058, pz + 0.186], [g * 0.171, py + 0.03, pz + 0.161], [g * 0.166, py + 0.104, pz + 0.138]], (t) => 0.0185 + 0.003 * Math.sin(t * Math.PI), {seg: 12, bend: 0.05, k: 4});
+        s.small(() => { s.lathe('dash', [[0.0205, 0], [0.0205, 0.011], [0.014, 0.019], [0, 0.021]], {p: [g * 0.1665, py + 0.098, pz + 0.140], d: [0, 0.96, -0.28], seg: 12, crease: 60}); s.box('inaccent', [g * 0.148, py + 0.088, pz + 0.147], [0.016, 0.016, 0.02], 0.004); });
       }
       const d = 0.58, w = 0.44, h = 0.27, c = [0, GUN_EYE[1], GUN_EYE[2] - d];
       s.small(() => {
@@ -225,7 +230,7 @@ function gun(s) {
 function meta(s) {
   Object.assign(s.meta, {
     steer: 35, settle: 0.1,
-    seats: [{id: 'driver', eye: EYE, look: -6}, {id: 'gunner', eye: GUN_EYE, look: 0, node: 'yaw'}],
+    seats: [{id: 'driver', eye: EYE, look: -8}, {id: 'gunner', eye: GUN_EYE, look: 0, node: 'yaw'}],
     colliders: [
       {min: [-0.7, 0.4, -0.9], max: [0.7, 1.05, 0.65], kind: 'body'}, {min: [-0.45, 0.45, -1.95], max: [0.45, 0.98, -0.9], kind: 'body'}, {min: [-0.65, 0.45, 0.65], max: [0.65, 1.0, 1.85], kind: 'body'}, {min: [-0.6, 1.75, -0.32], max: [0.6, 1.9, 0.2], kind: 'body'},
       ...WHEELS.map(([x, z]) => ({min: [x - 0.15, 0, z - 0.48], max: [x + 0.15, 0.96, z + 0.48], kind: 'body'})),

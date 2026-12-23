@@ -79,6 +79,26 @@ Object.assign(SHOTS, {
     s.connect(f); f.connect(g); s.start(t, Math.random()); s.stop(t + 0.2);
     burst(E, d, t, 'white', 'highpass', 5200, 5200, 0.7, 0.02, 0.16, 0.0005);
   },
+  /** A hit on the vehicle one sits in: a knock in the plates, a heavy one with a boom. */
+  sqHull(E, t, o) {
+    const d = out(E, t, o), k = 0.9 + Math.random() * 0.2;
+    if (o.big) {
+      tone(E, d, t, 'sine', 98 * k, 34, 0.36, 0.95, 0.001);
+      burst(E, d, t, 'brown', 'lowpass', 900, 120, 0.8, 0.42, 0.75, 0.002);
+      metal(E, d, t + 0.008, 236 * k, 0.55, 0.15, [1, 1.47, 2.09, 2.56]);
+      for (let i = 0; i < 4; i++) burst(E, d, t + 0.12 + i * 0.05 + Math.random() * 0.04, 'pink', 'bandpass', 2600 + Math.random() * 1500, 1500, 2, 0.03, 0.10);
+    } else {
+      burst(E, d, t, 'white', 'bandpass', 2100 * k, 900, 1.2, 0.03, 0.42, 0.0005);
+      metal(E, d, t, 560 * k + Math.random() * 520, 0.17, 0.11, [1, 1.7, 2.6]);
+      tone(E, d, t, 'sine', 190 * k, 90, 0.07, 0.3, 0.001);
+    }
+  },
+  /** A wreck burns: something cracks in it. */
+  sqCrack(E, t, o) {
+    const d = open(E, t, o);
+    for (let i = 0, n = 1 + Math.floor(Math.random() * 3); i < n; i++) burst(E, d, t + Math.random() * 0.12, 'pink', 'bandpass', 900 + Math.random() * 2600, 700, 2.4, 0.02 + Math.random() * 0.03, 0.35 + Math.random() * 0.4, 0.0008);
+    if (Math.random() < 0.35) burst(E, d, t, 'brown', 'lowpass', 420, 160, 0.7, 0.35, 0.35, 0.05);
+  },
   /** The turret is locked by heat, and lets go again. */
   sqHot(E, t, o) {
     const d = out(E, t, o);
@@ -111,7 +131,20 @@ export function createShots(R) {
   const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, -1), D = new THREE.Vector3(), Sc = new THREE.Vector3(), C = new THREE.Color();
   const shots = []; // {id, gun, pos, dir, speed, side, player, flown}
   const side = new Map(); // id → was it still coming at the eyes?
-  let last = -1, spent = [], count = {flash: 0, hits: 0, whiz: 0};
+  let last = -1, spent = [], jolt = 0, count = {flash: 0, hits: 0, whiz: 0};
+  /** Far away a flash keeps a size on the glass. */
+  const seenFrom = (d, s, k) => Math.max(s, d * k);
+  /** A blast is felt: in the seat through the hull, on foot in the head. */
+  function shock(at, k) {
+    const eye = game(), d = dist(at, eye), f = k * clamp(1 - d / 46, 0, 1);
+    if (f <= 0.02) return;
+    const c = R.vehicles.riding?.car;
+    if (c) {
+      const q = c.q, w = scale(norm(sub(eye, at)), 2.6 * f), l = R.helpers.qunrot(q, w);
+      R.vehicles.kick([l[0], 1.4 * f + l[1], l[2]]);
+      R.sfx('sqHull', {gain: 0.35 + 0.6 * f, big: true});
+    } else jolt = Math.max(jolt, f);
+  }
 
   /** Not more than a dozen new sounds in a quarter of a second, the near ones first. */
   function sound(name, at, ref, far, gain, o = {}) {
@@ -123,6 +156,12 @@ export function createShots(R) {
     R.sfx(name, {...o, gain: Math.min(1, k), at, far: clamp(d / far, 0, 1)});
   }
   const game = () => R.game.eyeWorld();
+  /** The rifle that fired jumps in its owner's hands. */
+  function kick(at) {
+    let best = null, bd = 1.7;
+    for (const m of R.squads?.people.list ?? []) { const d = dist(m.pos, at) - 0.6; if (d < bd && m.pose !== 7) { bd = d; best = m; } }
+    if (best) best.kick = 1;
+  }
   const grain = (kind, p, v, n, spread, size, life, jitter = 0.05) => R.dust.emit({p, v, n, spread, size, life, kind, jitter});
 
   /** The turret whose muzzle is there. */
@@ -146,7 +185,7 @@ export function createShots(R) {
         const c = turretAt(at), own = !!player;
         c?.m.turret.flash();
         if (own) R.sfx('sqHeavy', {gain: 0.62, own: true}); else sound(heavy ? 'sqHeavy' : 'sqLight', at, 16, 900, 0.95);
-        if (!own && d > 40) grain('spark', at, scale(n, 3), 1, 0, 0.5 + 0.35 * big, 0.055, 0);
+        if (!own && d > 40) grain('spark', at, scale(n, 3), 1, 0, seenFrom(d, 0.5 + 0.35 * big, 0.0042), 0.06, 0);
       } else if (gun === GUN.rocket) {
         sound('sqRocket', at, 14, 700, 0.9);
         grain('spark', at, scale(n, 2), 2, 0.5, 0.7, 0.09, 0);
@@ -154,7 +193,8 @@ export function createShots(R) {
         grain('dust', mad(mad(at, n, -1.8), up, -0.9), add(scale(n, -3), scale(up, 1.2)), 10, 1.4, 0.3, 1.3);
       } else {
         sound('sqRifle', at, 11, 620, 0.8);
-        grain('spark', mad(at, n, 0.06), scale(n, 2), 1, 0, 0.34, 0.05, 0);
+        grain('spark', mad(at, n, 0.06), scale(n, 2), 1, 0, seenFrom(d, 0.34, 0.0028), 0.055, 0);
+        kick(at);
         grain('spark', mad(at, n, 0.2), scale(n, 6), 1, 0.3, 0.16, 0.06, 0);
       }
     } else if (kind === EV.dust) {
@@ -179,14 +219,14 @@ export function createShots(R) {
       sound('npcHit', at, 7, player ? 420 : 160, player ? 0.8 : 0.5);
     } else if (kind === EV.blast || kind === EV.wreck) {
       const k = kind === EV.wreck ? 1.7 : 1;
-      grain('spark', at, scale(up, 1), 2, 0, 2.6 * k, 0.10, 0);
+      grain('spark', at, scale(up, 1), 2, 0, seenFrom(d, 2.6 * k, 0.012), 0.12, 0);
       grain('spark', at, scale(up, 4), Math.round(26 * k), 6.5, 0.07, 1.3);
       grain('ember', at, scale(up, 3), Math.round(8 * k), 3.4, 0.13, 1.6);
       grain('smoke', at, scale(up, 1.8), Math.round(16 * k), 2.3, 0.65 * k, 1.7);
       grain('dust', at, scale(up, 2.4), Math.round(26 * k), 3.6, 0.5 * k, 2.6, 0.6);
       lampAt = mad(at, up, 1.4); lampT = g.t; lampK = 900 * k;
       sound('sqBlast', at, 22, 1300, 1);
-      if (d < 26 && R.vehicles.riding == null) g.shake = Math.max(g.shake ?? 0, 0.6 * (1 - d / 26));
+      shock(at, k);
     }
     void hot;
   }
@@ -239,7 +279,10 @@ export function createShots(R) {
         continue;
       }
       const heavy = s.gun === GUN.heavy, G = (heavy || s.gun === GUN.light ? HEAVY : GLOW)[hot];
-      const L = Math.min(s.flown + 0.2, clamp(s.speed * 0.028, 3, 12) * (heavy ? 1.15 : 0.85)), r = Math.max(heavy ? 0.035 : 0.02, d * (heavy ? 0.00105 : 0.00075));
+      const L = Math.min(s.flown + 0.2, Math.max(clamp(s.speed * 0.028, 3, 12) * (heavy ? 1.15 : 0.85), d * 0.022));
+      // One that passes the eyes stays a thread of light: its nearest point counts.
+      const back = clamp(dot(rel, s.dir), 0, L), near = Math.hypot(rel[0] - s.dir[0] * back, rel[1] - s.dir[1] * back, rel[2] - s.dir[2] * back);
+      const r = Math.min(Math.max(heavy ? 0.035 : 0.02, d * (heavy ? 0.00105 : 0.00075)), near * 0.0035);
       // From the eyes' own gun it starts thin, so it never fills the glass.
       const shy = s.player ? clamp(s.flown / 30, 0.15, 1) : 1;
       C.copy(G).lerp(WHITE, 0.55);
@@ -254,5 +297,11 @@ export function createShots(R) {
     if (lamp.intensity > 0) { const q = sub(lampAt, eye); lamp.position.set(q[0], q[1], q[2]); }
   }
   const WHITE = new THREE.Color(3, 3, 3);
-  return {read, draw, sound, shots, count};
+  /** On foot a blast near throws the look about for a moment. */
+  function step(dt) {
+    if (jolt < 0.01) { jolt = 0; return; }
+    if (g.head && dt > 0) { g.head.pitch += (Math.random() - 0.45) * 0.055 * jolt; g.head.yaw += (Math.random() - 0.5) * 0.06 * jolt; }
+    jolt *= Math.exp(-dt * 7);
+  }
+  return {read, draw, step, sound, shock, shots, count};
 }

@@ -188,6 +188,7 @@ pub struct JobDef {
 #[serde(default)]
 pub struct LabourData {
     pub drill: DrillDef,
+    pub stands: StandsDef,
     pub ores: BTreeMap<String, OreDef>,
     pub buy: BuyDef,
     pub melt: MeltDef,
@@ -200,6 +201,25 @@ impl LabourData {
     pub fn load() -> LabourData {
         serde_json::from_str(LABOUR_JSON).expect("data/mvp-labour.json parses")
     }
+}
+
+/// Stands with hand drills, two on each, by the faces that have no shelf
+/// of tools near.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct StandsDef {
+    /// The heights of the shelves, m.
+    pub shelves: Vec<f64>,
+    pub at: Vec<StandDef>,
+}
+
+/// One stand: the middle of its foot in the place, the way it turns, degrees.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct StandDef {
+    pub place: String,
+    pub pos: [f64; 3],
+    pub yaw: f64,
 }
 
 /// A norm in this world.
@@ -231,6 +251,8 @@ pub struct Labour {
     pub papers: u64,
     pub jobs: Vec<Job>,
     looked: f64,
+    /// The stands have got their drills.
+    stood: bool,
 }
 
 impl Labour {
@@ -332,6 +354,9 @@ impl World {
             return;
         }
         self.region.labour.looked = t;
+        if !std::mem::replace(&mut self.region.labour.stood, true) {
+            self.stands_fill();
+        }
         for j in self.region.labour.jobs.iter_mut() {
             if j.status == "done" && t - j.ended > JOB_BACK_S {
                 *j = Job {
@@ -342,6 +367,24 @@ impl World {
         }
         if self.story_active("forge") && self.own_chunks("ore_ti") >= 4 {
             self.story_done("chunks_ready");
+        }
+    }
+
+    /// Lays the drills on their stands, once a world.
+    fn stands_fill(&mut self) {
+        let d = &self.region.labour.data.stands;
+        let mut at = Vec::new();
+        for s in &d.at {
+            let Some(p) = self.places.get(&s.place) else {
+                continue;
+            };
+            for h in &d.shelves {
+                let pos = p.frame.to_system([s.pos[0], s.pos[1] + h, s.pos[2]]);
+                at.push((pos, s.yaw.to_radians()));
+            }
+        }
+        for (pos, yaw) in at {
+            self.thing_make("drill", json!({}), TLoc::World { pos, yaw });
         }
     }
 

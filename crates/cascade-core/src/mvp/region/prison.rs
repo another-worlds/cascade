@@ -166,6 +166,8 @@ struct ChaseCfg {
     /// How far they see a vehicle with its lights on, and in the dark.
     see_m: f64,
     dark_m: f64,
+    /// Seconds from the start when they need not see to know.
+    hot_s: f64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -400,7 +402,9 @@ pub fn fixed() -> Value {
 
 /// Is a place-local point outside the walls of the yard?
 fn outside(p: V3) -> bool {
-    p[1] > -1.0 && (p[0].abs() > 52.0 || p[2] < -56.0 || p[2] > 50.0)
+    let over = p[1] > -1.0 && (p[0].abs() > 52.0 || p[2] < -56.0 || p[2] > 50.0);
+    // The old workings end at 80 m; past them the plain may lie lower.
+    over || p[0].hypot(p[2]) > 130.0
 }
 
 impl World {
@@ -474,6 +478,23 @@ impl World {
         )
     }
 
+    /// Why the things at the intake are not given out now.
+    fn prison_keeps(&self) -> Option<String> {
+        let left = self.region.prison.left_s.ceil() as i64;
+        let (m, s) = (left / 60, left % 60);
+        self.prison_holds()
+            .then(|| format!("вещи отдадут, когда выйдет срок: {m}:{s:02}"))
+    }
+
+    /// The same for one thing (`thing_take`): what lies in the intake's locker
+    /// is not taken out by a prisoner's own hand.
+    pub(crate) fn prison_locks(&self, at: &TLoc) -> Option<String> {
+        let c = &self.region.prison.cfg;
+        let there =
+            matches!(at, TLoc::Locker { place, id } if *place == c.place && *id == c.locker);
+        self.prison_keeps().filter(|_| there)
+    }
+
     /// The bed a prisoner wakes in after a death: (place, spot).
     pub(crate) fn prison_wake(&self) -> Option<(String, String)> {
         let c = &self.region.prison.cfg;
@@ -528,6 +549,23 @@ impl World {
         s.note = false;
         s.said.clear();
         s.phase = Phase::None;
+    }
+
+    /// The debugger takes the player elsewhere in the middle of a term: the
+    /// term ends without a word, the own things and the own air are back.
+    /// Else the next look of the guards would call it an escape.
+    pub(crate) fn prison_forget(&mut self) {
+        if self.region.prison.phase == Phase::None {
+            return;
+        }
+        self.prison_calm();
+        for l in ["intake_locker", "gate_things"] {
+            self.thing_take_all_from("prison", l);
+        }
+        let max = self.region.data.needs.suit_air_min * 60.0;
+        let p = &mut self.region.person;
+        p.air_max_s = max;
+        p.air_s = max;
     }
 
     /// Does the person carry a keycard?
@@ -596,7 +634,11 @@ impl World {
             self.prison_cars(feet);
         }
         match self.region.prison.phase {
-            Phase::Intake | Phase::Escort => self.prison_led(&here),
+            Phase::Intake | Phase::Escort if out => {
+                self.prison_alarm("ушёл из-под конвоя");
+                self.prison_out();
+            }
+            Phase::Intake | Phase::Escort => self.prison_led(&here, feet),
             Phase::Held => self.prison_serve(dt, &here, out),
             Phase::Served => {
                 if out || matches!(here.as_str(), "yard" | "gatehouse") {
@@ -625,9 +667,12 @@ impl World {
         }
     }
 
-    /// On the way to the cell with a guard ahead: it ends in the corridor.
-    fn prison_led(&mut self, here: &str) {
-        if !matches!(here, "corridor" | "cell" | "mess" | "wash" | "gallery") {
+    /// On the way to the cell with a guard ahead: it ends at the cell's own
+    /// door, or where the one led went to work without the guard.
+    fn prison_led(&mut self, here: &str, feet: V3) {
+        let cell = self.region.prison.cfg.nodes.get("corr_w");
+        let door = cell.is_some_and(|c| (c[0] - feet[0]).hypot(c[2] - feet[2]) < 4.0);
+        if !(door || matches!(here, "cell" | "mess" | "wash" | "gallery")) {
             return;
         }
         let first = self.region.prison.phase == Phase::Intake;
@@ -635,8 +680,8 @@ impl World {
         self.fact("prison_cell", json!({"first": first}));
         if first {
             self.prison_say("rules");
-            self.story_done("law_cell");
         }
+        self.story_done("law_cell");
     }
 
     /// The sentence runs where a convict may be.
@@ -763,6 +808,8 @@ impl World {
         let at = self.region.person.eyes.unwrap_or_default();
         let s = &mut self.region.prison;
         let quiet = s.alarm.is_none();
+        // Who slips away at the gate has not been inside yet.
+        let slipped = s.phase == Phase::Intake;
         s.phase = Phase::Escaped;
         s.guide = None;
         // Who left unseen has a head start.
@@ -783,7 +830,9 @@ impl World {
                 ("own:escape".into(), "Побег из «Тишины»".into()),
             ];
         }
-        self.story_done("law_out");
+        if !slipped {
+            self.story_done("law_out");
+        }
         self.prison_say("out");
     }
 
@@ -1006,10 +1055,8 @@ impl World {
         } else {
             return Err("вещи в шкафу приёмной".into());
         };
-        if self.prison_holds() {
-            let left = self.region.prison.left_s.ceil() as i64;
-            let (m, s) = (left / 60, left % 60);
-            return Err(format!("вещи отдадут, когда выйдет срок: {m}:{s:02}"));
+        if let Some(why) = self.prison_keeps() {
+            return Err(why);
         }
         // The work bag stays here when there is a pack of one's own.
         let kit = std::mem::take(&mut self.region.prison.kit);

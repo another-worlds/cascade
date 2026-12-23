@@ -497,12 +497,13 @@ export function createGame({core, places, view, devices, settings, params}) {
     if (news) { a = news.a; b = news.b; }
     // When stuck on foot: one line toward the wristband (hints.mjs); a map
     // target: the arrow from the eyes (nav.mjs), on a free line.
-    if (g.nudge && !g.seated) { if (!a) a = g.nudge; else b = g.nudge; }
+    if (g.nudge && !g.seated) { if (!a) a = g.nudge; else if (!b || !rgp) b = g.nudge; } // never over the key of what the eyes are on
     const nl = extras.nav?.visorLine();
     if (nl && !g.awaitClick) { if (!a) a = nl; else if (!b) b = nl; }
     devices.visor.set(a, b);
     const inSeat = g.seated || g.anim?.kind === 'sit';
-    devices.visor.seated(inSeat);
+    // At a vehicle's wheel too: its dash is where the lines stand on foot.
+    devices.visor.seated(inSeat || (!!extras.region?.vehicles.riding && !g.anim));
     // Never over a screen: looking down at the MFDs fades the lines out.
     devices.visor.dot(!devices.wrist.open);
     devices.visor.fade(devices.wrist.open ? 0 : inSeat ? clamp((g.head.pitch + 0.32) / 0.12, 0, 1) : 1); // the band's own footer shows them

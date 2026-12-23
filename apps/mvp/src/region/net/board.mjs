@@ -24,13 +24,13 @@ export function boardPage(R, K) {
     for (const s of st.story?.list ?? []) {
       if (!(s.boards ?? []).some((b) => here.has(b)) || s.status === 'locked') continue;
       const rep = Object.entries(s.reward?.rep ?? {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])[0];
-      out.push({key: `s:${s.id}`, kind: 'story', rank: s.status === 'done' ? 9 : 0, title: s.title, org: s.org, text: s.text, pay: s.reward?.credits ?? 0, rep: rep ? [rep[0], rep[1]] : null, minutes: s.minutes, status: s.asks ? 'open' : s.status === 'active' ? 'active' : s.status === 'done' ? 'done' : 'open', steps: s.steps,
+      out.push({key: `s:${s.id}`, kind: 'story', rank: s.asks ? -1 : s.status === 'done' ? 9 : 0, title: s.title, org: s.org, text: s.text, pay: s.reward?.credits ?? 0, rep: rep ? [rep[0], rep[1]] : null, minutes: s.minutes, status: s.asks ? 'open' : s.status === 'active' ? 'active' : s.status === 'done' ? 'done' : 'open', steps: s.steps,
         take: () => { const r = R.act('story_take', {story: s.id}, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, `Взято: ${s.title}. Браслет поведёт`); return r; }});
     }
     for (const part of PARTS) for (const j of st[part]?.jobs ?? []) {
       if (!here.has(j.board ?? j.node) || j.status === 'done' || j.status === 'failed') continue;
       const send = (a, text) => () => { const {kind, ...o} = a; const r = R.act(kind, o, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, r.text ?? text); return r; };
-      out.push({key: `p:${part}:${j.id}`, kind: 'work', rank: j.status === 'taken' || j.status === 'active' ? 1 : 2, title: j.title, org: j.org, text: j.text, pay: j.pay, payNote: j.pay_note, rep: j.rep ? [j.org, j.rep] : null, minutes: j.minutes, status: j.status ?? 'open', steps: j.steps ?? [], button: j.button,
+      out.push({key: `p:${part}:${j.id}`, kind: 'work', rank: j.button ? -1 : j.status === 'taken' || j.status === 'active' ? 1 : 2, title: j.title, org: j.org, text: j.text, pay: j.pay, payNote: j.pay_note, rep: j.rep ? [j.org, j.rep] : null, minutes: j.minutes, status: j.status ?? 'open', steps: j.steps ?? [], button: j.button,
         take: j.act ? send(j.act, `Взято: ${j.title}`) : null, drop: j.drop ? send(j.drop, 'Отказ принят') : null});
     }
     for (const j of st.net?.jobs ?? []) {
@@ -53,20 +53,20 @@ export function boardPage(R, K) {
     ui.rect(x, y + 14, 7, h - 28, on ? COL.orange : col, 3);
     icon(ui.ctx, it.good && it.kind !== 'story' ? goodIcon(it.good) : ic, x + 48, y + h / 2, 48, it.good ? K.good(it.good).color : col, 1.9);
     const [state, sc] = STATE[it.status] ?? ['', COL.dim];
-    ui.text(it.title, x + 90, y + 48, 37, it.status === 'done' ? COL.dim : COL.text, {weight: 650, max: w - 120});
+    ui.text(it.title, x + 90, y + 48, 37, it.status === 'done' ? COL.dim : COL.text, {weight: 650, min: 30, max: w - 120});
     const pay = it.pay ? credits(it.pay) : it.payNote ?? '', pw = pay ? ui.measure(pay, 36, 700) + 26 : 0;
     if (pay) ui.text(pay, x + w - 26, y + 90, 36, COL.green, {align: 'right', weight: 700});
     const info = [over ? null : word, it.minutes ? `${it.minutes} мин` : null, it.urgent ? 'срочно' : null].filter(Boolean).join(' · ');
     let cx = x + 90;
     if (over) cx += ui.text(state, cx, y + 88, 31, sc, {weight: 700}) + 14;
-    ui.text(info, cx, y + 88, 31, it.urgent && !over ? COL.amber : COL.dim, {weight: 500, max: x + w - pw - cx - 16});
+    ui.text(info, cx, y + 88, 31, it.urgent && !over ? COL.amber : COL.dim, {weight: 500, min: 26, max: x + w - pw - cx - 16});
   }
 
   function detail(ui, t, it) {
     const [word, ic, col] = KIND[it.kind], H = ui.h - TOP - 24;
     ui.rect(DX, TOP, DW, H, COL.panel, 12);
     icon(ui.ctx, ic, PX + 18, TOP + 42, 38, col, 2);
-    ui.text([word, it.org ? K.org(it.org).name : null].filter(Boolean).join(' · '), PX + 48, TOP + 54, 32, COL.dim, {weight: 600, max: PW - 50});
+    ui.text([word, it.org ? K.org(it.org).name : null].filter(Boolean).join(' · '), PX + 48, TOP + 54, 32, COL.dim, {weight: 600, min: 26, max: PW - 50});
     let y = TOP + 112;
     y += ui.wrap(it.title, PX, y, PW, 46, COL.text, {weight: 700, lines: 2, lh: 1.14}) + 2;
     const taken = it.status === 'taken' || it.status === 'active', by = TOP + H - 100;
@@ -75,16 +75,17 @@ export function boardPage(R, K) {
       // Pay and conditions: what is known, two in a row.
       const f = [];
       if (it.pay || it.payNote) f.push(['Оплата', it.pay ? credits(it.pay) : it.payNote, COL.green]);
-      if (it.rep) f.push(['Отношения', `${K.org(it.rep[0]).short} ${it.rep[1] > 0 ? '+' : '−'}${Math.abs(it.rep[1])}`, it.rep[1] > 0 ? COL.green : COL.red]);
+      if (it.rep) f.push(['Отношения', `${it.rep[1] > 0 ? '+' : '−'}${Math.abs(it.rep[1])}`, it.rep[1] > 0 ? COL.green : COL.red, K.org(it.rep[0]).short]);
       if (it.units) f.push(['Груз', `${it.units} × ${groups(it.kg / it.units)} кг`, COL.text]);
       if (it.len) f.push([cap1(DANGER[it.danger] ?? 'дорога'), metres(it.len), DANGER_COL[it.danger] ?? COL.text]);
       if (it.minutes && f.length % 2) f.push(['Займёт', `${it.minutes} мин`, COL.text]);
       const fw = (PW - 14) / 2, y0 = Math.min(y - 14, by - 12 - Math.ceil(f.length / 2) * 104);
-      f.forEach(([a, b, c], i) => {
+      f.forEach(([a, b, c, who], i) => {
         const x = PX + (i % 2) * (fw + 14), fy = y0 + Math.floor(i / 2) * 104;
         ui.rect(x, fy, fw, 92, '#0a171e', 10);
-        ui.text(a, x + 20, fy + 36, 28, COL.dim, {weight: 500, max: fw - 34});
-        ui.text(b, x + 20, fy + 78, 38, c, {weight: 700, max: fw - 34});
+        ui.text(a, x + 20, fy + 36, 28, COL.dim, {weight: 500, min: 26, max: fw - 34});
+        const w = ui.text(b, x + 20, fy + 78, 38, c, {weight: 700, min: 30, max: fw - 34});
+        if (who) ui.text(who, x + 32 + w, fy + 78, 30, COL.text, {weight: 600, min: 26, max: fw - 46 - w});
       });
     } else {
       // The steps, the present one marked; the list keeps it in view.
@@ -111,7 +112,7 @@ export function boardPage(R, K) {
     const sum = b.reduce((a, x) => a + x.w, 0), gap = 14, unit = (PW - gap * (b.length - 1)) / Math.max(sum, 1.5);
     let bx = PX;
     for (const x of b) { ui.button({...x, x: bx, y: by, w: x.w * unit, h: 80, size: 40, align: 'center'}); bx += x.w * unit + gap; }
-    if (!b.length) ui.text(it.status === 'done' ? 'Сделано' : it.kind === 'story' ? 'Идёт: дорогу показывает браслет' : 'Условия у бригадира', PX, by + 52, 34, it.status === 'done' ? COL.green : COL.cyan, {weight: 600, max: PW});
+    if (!b.length) ui.text(it.status === 'done' ? 'Сделано' : it.kind === 'story' ? 'Идёт: дорогу показывает браслет' : 'Условия у бригадира', PX, by + 52, 34, it.status === 'done' ? COL.green : COL.cyan, {weight: 600, min: 27, max: PW});
   }
 
   return {
@@ -125,7 +126,11 @@ export function boardPage(R, K) {
         ui.wrap('Узлы пока справляются сами. Новые наряды появляются каждые несколько минут: сеть считает, чего не хватает.', 34, 290, ui.w - 80, 36, COL.dim);
         return;
       }
-      if (!list.some((x) => x.key === t.st.sel)) t.st.sel = list[0].key;
+      // What waits for exactly this board (the story's job, one's pay) is first and opens by itself.
+      const first = list[0], urge = first.rank < 0 ? first.key : null;
+      if (urge && urge !== t.st.urge) t.st.sel = urge;
+      t.st.urge = urge;
+      if (!list.some((x) => x.key === t.st.sel)) t.st.sel = first.key;
       ui.list('jobs', LX, TOP, LW, ui.h - TOP - 24, list, ROW, (it, x, y, w, h) => row(ui, t, it, x, y, w, h));
       detail(ui, t, list.find((x) => x.key === t.st.sel));
     },

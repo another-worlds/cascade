@@ -41,7 +41,7 @@ export function camp(B, P) {
   B.part('yard', {sun: 1, cast: true, near: 420, grid: 1.1});
   for (const s of P.spots) if (s.kind === 'face') vein(B, s, {seed: +s.id.slice(5)});
   heater(B, Q.heater, {power: 1.6});
-  B.sheet('wood', 40, 3, (u, v) => { const a = u * Math.PI * 2, r = 0.62 + 2.7 * v + 0.05 * Math.sin(a * 9); return [-5 + Math.sin(a) * r, 0.03, -4 + Math.cos(a) * r]; });
+  B.sheet('wood', 40, 3, (u, v) => { const a = -u * Math.PI * 2, r = 0.62 + 2.7 * v + 0.05 * Math.sin(a * 9); return [-5 + Math.sin(a) * r, 0.03, -4 + Math.cos(a) * r]; });
   for (const i of [1, 2]) { const q = Q[`lamps_${i}`], x = (q.min[0] + q.max[0]) / 2, z = (q.min[2] + q.max[2]) / 2; B.tube('wood', [x, 0, z], [x, 4.9, z], 0.055, {n: 8, grid: 2}); B.box('concrete', [x - 0.24, 0, z - 0.24], [x + 0.24, 0.2, z + 0.24], {cut: 0.04}); }
   const p1 = [-10.5, 4.8, 3.5], p2 = [1.8, 4.8, -5.5];
   lampString(B, [-13, 4.45, -14.7], p1, {n: 12, sag: 0.9, I: 0.9}); lampString(B, p1, p2, {n: 11, sag: 1.1, I: 0.9}); lampString(B, p2, [2.6, 4.2, -17.6], {n: 9, sag: 0.8, I: 0.9}); lampString(B, p1, [-26, 4.2, -15.6], {n: 14, sag: 1.0, I: 0.8});
@@ -63,7 +63,7 @@ export function camp(B, P) {
   interior(B, D.pod_sleep, P, {'*': {...base, dress: sleep}});
   interior(B, D.pod_mess, P, {'*': {...base, wall: ['quilt', {color: [.62, .42, .24]}], low: [['teal', {tint: 1.6}], 0.95], fill: [0.17, 0.125, 0.08], dress: mess}});
   interior(B, D.pod_tools, P, {'*': {...base, wall: ['quilt', {color: [.44, .47, .46]}], ceil: ['quilt', {color: [.55, .57, .55]}], low: [['concrete', {tint: 0.9}], 0.95], floor: ['plate', {color: [.21, .20, .185], pattern: 'paint', rough: 0.45}], fill: [0.125, 0.128, 0.126], dress: tools}});
-  for (const id of ['sleep_lock', 'mess_lock', 'tools_lock']) interior(B, D[`${id}_porch`], P, {'*': {...base, wall: ['pale', {tint: 0.85}], low: ['hazard', 0.16], rail: null, ceil: 'pale', floor: 'grate', grid: 0.4, dress: (b, r) => { const x = (r.min[0] + r.max[0]) / 2, z = (r.min[2] + r.max[2]) / 2; strip(b, [x - 0.5, r.max[1], z], [x + 0.5, r.max[1], z], {mat: 'warm', w: 0.3, power: 46}); b.probe('in', [x, 1.2, z]); }}}, {opens: P.decor.filter((d) => d.kind === 'building' && !d.id.endsWith('porch')).flatMap((d) => d.opens)});
+  for (const id of ['sleep_lock', 'mess_lock', 'tools_lock']) interior(B, D[`${id}_porch`], P, {'*': {...base, pull: 0.006, wall: ['pale', {tint: 0.85}], low: ['hazard', 0.16], rail: null, ceil: 'pale', floor: 'grate', grid: 0.4, dress: (b, r) => { const x = (r.min[0] + r.max[0]) / 2, z = (r.min[2] + r.max[2]) / 2; strip(b, [x - 0.5, r.max[1], z], [x + 0.5, r.max[1], z], {mat: 'warm', w: 0.3, power: 46}); b.probe('in', [x, 1.2, z]); }}}, {opens: P.decor.filter((d) => d.kind === 'building' && !d.id.endsWith('porch')).flatMap((d) => d.opens)});
   doors(B, P, {'*': {mat: ['pale', {tint: 0.8}], sun: 0}, sleep_lock_out: {mat: ['sand', {}]}, mess_lock_out: {mat: ['orange', {tint: 0.8}]}, tools_lock_out: {mat: ['teal', {tint: 1.6}]}});
   B.part('in');
   for (const d of Object.values(D)) for (const o of d.opens.filter((q) => q.as === 'window')) windowIn(B, o, {mat: ['wood', {tint: 0.8}], bars: 2});
@@ -189,7 +189,7 @@ function tools(B, r) {
   B.sweep('orange', [[9.6, 0.9, -27.2], [9.7, 1.4, -27.15], [9.2, 1.62, -26.95]], 0.016, {n: 7}); B.tube('orange', [9.2, 1.64, -26.95], [9.1, 1.54, -26.9], 0.05, {n: 12, r2: 0.09}); B.shineAt([9.08, 1.5, -26.88], WARM, 3.2, {r: 0.04});
   // West wall: a heavy drill on hooks, helmets, a rolled hose; east: the shelf of the data.
   facing(B, [r.min[0], 0, -23], -90, () => { B.box(['wood', {tint: 0.9}], [-3.2, 1.2, 0], [3.2, 1.26, 0.3], {cut: 0.01}); clutter(B, 6.2, 1.26, 0.28, {seed: 17, kinds: ['box', 'tin', 'box'], fill: 0.8}); for (let i = 0; i < 4; i++) { const x = -2.4 + i * 1.6; B.ball(['white', {rough: 0.2}], [x, 1.95, 0.17], [0.15, 0.17, 0.17], {n: 16, rows: 10}); B.ball(['black', {rough: 0.08}], [x, 1.95, 0.22], [0.115, 0.1, 0.14], {n: 14, rows: 8}); B.box('dark', [x - 0.16, 1.76, 0], [x + 0.16, 1.79, 0.3], {cut: 0.006}); } });
-  B.box(['orange', {tint: 0.7}], [3.0, FLOOR, -20.2], [4.6, 0.72, -19.3], {cut: 0.03, grid: 0.5}); B.box('dark', [3.0, 0.6, -20.2], [4.6, 0.66, -19.29], {cut: 0}); for (let i = 0; i < 3; i++) B.tube('steel', [3.2 + i * 0.35, 0.74, -20.0], [3.4 + i * 0.35, 1.9, -19.0], 0.03, {n: 7});
+  B.box(['orange', {tint: 0.7}], [3.0, FLOOR, -20.2], [4.6, 0.72, -19.3], {cut: 0.03, grid: 0.5}); B.box('dark', [2.99, 0.6, -20.21], [4.61, 0.66, -19.29], {cut: 0}); for (let i = 0; i < 3; i++) B.tube('steel', [3.2 + i * 0.35, 0.74, -20.0], [3.4 + i * 0.35, 1.9, -19.0], 0.03, {n: 7});
   B.box('hazard', [6.0, FLOOR, -25.9], [10.0, FLOOR + 0.004, -25.8], {cut: 0}); B.label('СПРОСИ — ДАМ.\nНЕ СПРОСИШЬ — РУКИ ОТОРВУ.', [11.6, 1.95, r.min[2] + 0.02], [0, 0, 1], 1.9, 0.5, {fg: '#1c1a16', bg: '#d8cfb8', weight: 700});
   for (const x of [3.1, 12.9]) bottle(B, [x, FLOOR, -27.2], {r: 0.13, h: 1.3, mat: x < 5 ? 'orange' : 'teal'});
 }

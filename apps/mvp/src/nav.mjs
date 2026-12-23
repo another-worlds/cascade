@@ -82,7 +82,7 @@ export function createNav({core, game, view, places, devices, work, region, sett
       d = Math.hypot(here[0] - t.xz[0], here[1] - t.xz[1]);
       near = WIDE.has(t.kind) || t.car ? ARRIVE.pad : t.kind === 'point' ? 14 : ARRIVE.gate;
     }
-    if (d < near) { map.clearTarget(true); game.toast(`На месте: ${t.name}`, ''); wrist.X.sfx('press'); }
+    if (d < near) { map.clearTarget(true); game.toast(`На месте: ${t.name.replace(': ', ' · ')}`, ''); wrist.X.sfx('press'); }
   }
 
   /** The visor's line toward the target, from the eyes: «◎ ↗ Переработка · 85 м». */

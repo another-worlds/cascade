@@ -34,11 +34,25 @@ export function pumpBody(group, x) {
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; s.box('paint', 0xb7c0c8, [IX + Math.cos(a) * 0.36, IY + Math.sin(a) * 0.36, -17.8], [0.24, 0.045, 0.03], 0.01, new THREE.Euler(0, 0, a)); }
   s.ring('metal', P.iron, [IX, IY, -17.8], 0.2, 0.022, 'z', {seg: 40});
   plates.add('РАБОЧЕЕ КОЛЕСО', [IX, IY - 0.4, -17.797], Z, 0.46, 0.075, {bg: null, fg: '#39434c', size: 0.86, pxm: 1100});
-  // The port in the motor's drum: a stub out to the rotor's window.
-  const [MX, MY, MZ] = x[4];
-  s.cyl('paint', P.light, [MX, MY, (MZ - 19.75) / 2 - 0.02], 0.4, MZ + 19.71, 'z', {seg: 56, ch: 0.004}).cyl('metal', P.iron, [MX, MY, MZ - 0.05], 0.455, 0.06, 'z', {seg: 56, ch: 0.01});
-  s.cyl('paint', P.slate, [MX, MY, -19.46], 0.5, 0.1, 'z', {seg: 56, ch: 0.02});
-  for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * Math.PI * 2; s.bolt([MX + Math.cos(a) * 0.455, MY + Math.sin(a) * 0.455, -19.41], 0.014); }
+  // The motor's plain body (machines.mjs) gets its port for the rotor's window,
+  // cooling ribs on three sides, the fan's bell at the end and eyes to lift it.
+  const [MX, MY, MZ] = x[4], front = -18.8, back = -23.2, end = -30.2, mid = -21, RIB = 0x2a7390;
+  s.cyl('paint', P.slate, [MX, MY, front + 0.025], 0.47, 0.07, 'z', {seg: 56, ch: 0.02});
+  for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * Math.PI * 2; s.bolt([MX + Math.cos(a) * 0.437, MY + Math.sin(a) * 0.437, front + 0.062], 0.012); }
+  s.cyl('paint', P.light, [MX, MY, (front + MZ) / 2], 0.4, MZ - front - 0.02, 'z', {seg: 56, ch: 0.01}).cyl('metal', P.iron, [MX, MY, MZ - 0.03], 0.42, 0.05, 'z', {seg: 56, ch: 0.01});
+  for (let y = 0.86; y < 3.1; y += 0.16) {
+    if (y < 2.5) s.box('paint', RIB, [-32.1, y, front + 0.035], [3.3, 0.045, 0.09], 0.01);
+    s.box('paint', RIB, [-32.1, y, back - 0.035], [3.3, 0.045, 0.09], 0.01).box('paint', RIB, [end + 0.035, y, mid], [0.09, 0.045, 3.9], 0.01);
+  }
+  s.cyl('paint', P.light, [end + 0.1, 1.95, mid], 1.1, 0.24, 'x', {seg: 72, ch: 0.045}).cyl('paint', P.dark, [end + 0.21, 1.95, mid], 0.86, 0.04, 'x', {seg: 64, ch: 0.008}).cyl('paint', P.orange, [end + 0.25, 1.95, mid], 0.13, 0.05, 'x', {seg: 32, ch: 0.015});
+  for (const r of [0.26, 0.43, 0.6, 0.77]) s.ring('metal', P.steel, [end + 0.24, 1.95, mid], r, 0.013, 'x', {seg: 56, tube: 8});
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2, y = Math.sin(a), z = Math.cos(a);
+    if (i % 2 === 0) s.box('metal', P.steel, [end + 0.236, 1.95 + y * 0.48, mid + z * 0.48], [0.02, 0.03, 0.74], 0.004, new THREE.Euler(-a, 0, 0));
+    s.bolt([end + 0.222, 1.95 + y * 0.98, mid + z * 0.98], 0.018, 'x');
+  }
+  s.box('paint', P.dark, [end + 0.015, 3.3, mid], [0.03, 0.3, 2.3], 0.008); plates.add('ДВИГАТЕЛЬ НАСОСА', [end + 0.0315, 3.3, mid], new THREE.Euler(0, Math.PI / 2, 0), 2.2, 0.24, {bg: null, fg: '#eef3f6', size: 0.86, pxm: 440});
+  for (const ex of [-33.4, -30.8]) s.cyl('metal', P.iron, [ex, 3.62, mid], 0.07, 0.05, 'y', {seg: 24}).ring('metal', P.iron, [ex, 3.73, mid], 0.085, 0.022, 'x', {seg: 28});
 
   // ---- the water's way
   const y1 = 2.94, y2 = 2.42, y3 = 3.52, zf = -17.62, zb = -17.85, [xf, xv, xi, xt] = x;
@@ -110,6 +124,9 @@ export function pumpBody(group, x) {
   const dark = new THREE.Color(0x24323a), full = new THREE.Color(0xffffff), col = new THREE.Color();
 
   return {
+    /** The windows of the three legs, and how full and fast the water is in one. */
+    panes: pane,
+    flow: (i) => ({full: runs[i].full, v: runs[i].v}),
     /** The state of the machine each frame: `p` as the core tells it. */
     animate(p, dt, spin) {
       hub.rotation.z = -spin;
