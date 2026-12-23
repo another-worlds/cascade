@@ -143,12 +143,17 @@ function stripPicture(line, d) {
     g.fillStyle = '#0c1216'; g.fillRect(0, 0, W, H);
     g.fillStyle = '#e8752a'; g.fillRect(0, 0, 250, H);
     g.fillStyle = '#ffffff'; g.font = `800 48px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(d.name, 125, H / 2 + 2);
-    const x0 = 330, x1 = 1370, y = 98, names = [...line.stops, line.stops[0]];
+    // Two halts of one name, the way in and the way back, are one station with two dots.
+    const x0 = 330, x1 = 1370, y = 98, names = [];
+    for (const q of [...line.stops, line.stops[0]]) if (names.at(-1)?.name === q.name) names.at(-1).dots++; else names.push({name: q.name, short: q.short, dots: 1});
     g.strokeStyle = '#e8752a'; g.lineWidth = 10; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke();
     names.forEach((q, i) => {
       const x = x0 + (x1 - x0) * i / (names.length - 1), side = i === 0 ? 'left' : i === names.length - 1 ? 'right' : 'center';
-      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, 17, 0, 7); g.fill();
-      g.fillStyle = '#0c1216'; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill();
+      for (let k = 0; k < q.dots; k++) {
+        const u = x + (k - (q.dots - 1) / 2) * 50;
+        g.fillStyle = '#ffffff'; g.beginPath(); g.arc(u, y, 17, 0, 7); g.fill();
+        g.fillStyle = '#0c1216'; g.beginPath(); g.arc(u, y, 8, 0, 7); g.fill();
+      }
       g.fillStyle = '#e9eef1'; g.font = `700 ${names.length > 3 ? 34 : 40}px ${FONT}`; g.textAlign = side; g.fillText(q.short ?? q.name, x + (side === 'left' ? -14 : side === 'right' ? 14 : 0), 40);
     });
     g.fillStyle = '#17343a'; g.fillRect(1440, 0, W - 1440, H);
