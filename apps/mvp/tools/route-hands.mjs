@@ -68,11 +68,12 @@ function installHands() {
       }
       return B.stop(`no card «${text}» on ${term}: ${R.screens.buttons(term)}`);
     },
-    /** What lies in the open pack, locker or box (racks, hooks and drawers of the rooms show things too): [[id, kind]…]. */
-    inside: () => H.store.placed.filter((e) => e.sys && ['pack', 'locker', 'box'].includes(e.tag)),
-    open: () => __bot.inside().map((e) => [e.id, e.kind]),
+    /** What lies in an open pack, locker or box, without what hangs on walls and racks or lies in the ship. */
+    laid: () => H.store.placed.filter((e) => e.sys && ['pack', 'locker', 'box'].includes(e.tag)),
+    /** What lies open now (the pack or a locker): [[id, kind]…]. */
+    open: () => B.laid().map((e) => [e.id, e.kind]),
     /** The eyes on the middle of the open pack or locker, away from its things. */
-    lidOf: () => { const l = __bot.inside(); const c = l.reduce((a, e) => a.map((v, i) => v + e.sys[i] / l.length), [0, 0, 0]); return c; },
+    lidOf: () => { const l = B.laid(); const c = l.reduce((a, e) => a.map((v, i) => v + e.sys[i] / l.length), [0, 0, 0]); return c; },
     count: () => { const p = R.st.person; return p.back.items.length; },
     /** A handbox from the hatch of the hub's vend, in both hands. */
     newBox: () => {

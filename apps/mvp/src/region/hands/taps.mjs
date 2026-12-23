@@ -86,12 +86,12 @@ export function createTaps(ctx) {
   function fill(tap) {
     const h = ctx.held, d = h.data;
     if ((d.ml ?? 0) >= d.ml_max) { R.toast('Полная'); return true; }
-    const q = qmul(tap.f.q, qYawPitch(tap.yaw, 0)), Q = new THREE.Quaternion(q[1], q[2], q[3], q[0]);
-    const nx = R.tare?.neck(h.kind) ?? 0, X = qrot(q, [1, 0, 0]), foot = nx ? add(tap.grate, X.map((x) => -nx * x)) : tap.grate; // a canister's neck is not in its middle
+    const nx = R.tare?.neck(h.kind) ?? 0, turn = () => qmul(tap.f.q, qYawPitch(tap.yaw, 0)); // again and again: a ship turns
+    const foot = (q) => (nx ? add(tap.grate, qrot(q, [1, 0, 0]).map((x) => -nx * x)) : tap.grate); // a canister's neck is not in its middle
     let clock = 0, over = false, dry = false;
     ctx.leanFor(tap.grate, 0.8);
     return ctx.play(placeMove(rig, {
-      clip: 'fill', kind: h.kind, data: d, s: 1.0, share: 0.45, to: () => ({p: foot, q: Q}),
+      clip: 'fill', kind: h.kind, data: d, s: 1.0, share: 0.45, to: () => { const q = turn(); return {p: foot(q), q: new THREE.Quaternion(q[1], q[2], q[3], q[0])}; },
       loop: () => !over && g.keys.has('KeyE') && ctx.held === h,
       step: (p, dt) => {
         if (p < 0.44 || over) { if (over) open(tap, false); return; }

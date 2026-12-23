@@ -221,7 +221,7 @@ function beamMaterial() {
       void main() {
         #include <logdepthbuf_fragment>
         float rim = pow(abs(dot(vN, vV)), 1.5);
-        gl_FragColor = vec4(vec3(0.82, 0.92, 1.0) * rim * pow(1.0 - vT, 1.6) * 0.34 * uK, 1.0);
+        gl_FragColor = vec4(vec3(0.82, 0.92, 1.0) * rim * pow(max(1.0 - vT, 0.0), 1.6) * 0.34 * uK, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

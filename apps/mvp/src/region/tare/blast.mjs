@@ -44,8 +44,9 @@ export function createBlast(R) {
     G.add(bits, burn, ...fire); G.visible = false; root.add(G);
     return {G, bits, burn, fire, t: 1e9, at: null, up: null, p: []};
   });
-  // Its light on what stands near: one lamp for the newest of them (game/lights.mjs).
-  const lamp = new THREE.PointLight(0xffa860, 0, 40, 1.9); lamp.name = 'tare:burst'; view.scene.add(lamp);
+  // Its light on what stands near: one lamp for the newest of them (game/lights.mjs). It hangs in the group
+  // and not in the scene itself: `view.warm` hides the scene's own children part by part and forgets the lamps.
+  const lamp = new THREE.PointLight(0xffa860, 0, 40, 1.9); lamp.name = 'tare:burst'; root.add(lamp);
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), Ax = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0), Lie = new THREE.Quaternion(), Yaw = new THREE.Quaternion();
   const rnd = (a = 1, b = null) => (b == null ? (Math.random() * 2 - 1) * a : a + Math.random() * (b - a));
 

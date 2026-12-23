@@ -140,7 +140,7 @@ function coneMaterial() {
       void main() {
         #include <logdepthbuf_fragment>
         float rim = pow(abs(dot(vN, vV)), 1.6);
-        float a = pow(vT, 1.7) * rim * 0.16;
+        float a = pow(max(vT, 0.0), 1.7) * rim * 0.16; // at the rim vT runs a hair below 0: a black dotted line in a float target
         gl_FragColor = vec4(vec3(1.0, 0.93, 0.8) * a, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

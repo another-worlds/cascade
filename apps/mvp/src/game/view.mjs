@@ -261,8 +261,8 @@ export async function createView(world, places, opts = {}) {
     performance.mark('start:programs');
     const was = [];
     scene.traverse((o) => {
+      was.push([o, o.visible, o.frustumCulled]); // a lamp that hangs in the scene is hidden with its part below: it must come back too
       if (o.isLight) return;
-      was.push([o, o.visible, o.frustumCulled]);
       o.visible = true; o.frustumCulled = false;
     });
     // Each part is drawn once into a corner of the target, 32 × 18 pixels. The lights are in every picture: a program knows their number.

@@ -46,6 +46,9 @@ export async function runBot(name, story) {
       await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 120_000});
     }
     await page.evaluate(install);
+    // Once every lamp that hangs in the scene stayed dark: the start hid them for its first pictures and forgot them (view.mjs, warm).
+    const dark = await page.evaluate(() => __mvp.view.scene.children.filter((o) => o.isLight && !o.visible).map((o) => o.name || o.type));
+    check('the start leaves no lamp of the scene hidden', !dark.length, dark);
     const shot = async (file) => {
       if (node || opt.shots === '0') return;
       await page.evaluate(() => __mvp.settle(6));

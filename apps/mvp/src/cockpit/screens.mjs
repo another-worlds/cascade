@@ -75,7 +75,8 @@ export function createScreens({game, view, work, C}) {
     }
     const h = F.height == null ? null : Math.max(0, F.height);
     return {pad: P?.number ?? null, height: h == null ? null : round(h, h < 10 ? 10 : 1), vs: round(F.vs, 10), vx: round(F.v[0], 20), vz: round(F.v[2], 20), ax: round(F.a[0], 5), az: round(F.a[2], 5),
-      tilt: Math.round(F.tilt), gear: g.gearTarget > 0.5, assist: S.assist, landed: S.mode === MODE.landed, outline, inside};
+      tilt: Math.round(F.tilt), gear: g.gearTarget > 0.5, assist: S.assist, landed: S.mode === MODE.landed, outline, inside,
+      free: S.free.map((v) => (v > 60 ? null : round(v, v < 10 ? 10 : 1)))};
   };
 
   const PAGES = {
@@ -91,9 +92,9 @@ export function createScreens({game, view, work, C}) {
     left: () => (game.ship.powerOn ? 0 : 1),
     top: () => {
       const S = game.ship, F = C.flight;
-      const near = S.mode === MODE.flight && F.height != null && F.height < 250 && S.speed < 120 && (F.padNear || g.gearTarget > 0.5);
+      const near = S.mode === MODE.flight && (C.near.tight || (F.height != null && F.height < 250 && S.speed < 120 && (F.padNear || g.gearTarget > 0.5)));
       if (near) landUntil = g.t + 5;
-      return !foe() && F.height != null && (near || (g.t < landUntil && landUntil - g.t < 6)) ? 1 : 0;
+      return !foe() && (near || (g.t < landUntil && landUntil - g.t < 6)) ? 1 : 0;
     },
     right: () => {
       const S = game.ship, d = X.right.data ?? {}, q = foe(), a = W.st.atc;

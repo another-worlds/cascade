@@ -6,6 +6,7 @@
 //   hud.mjs       the main flight display on a combiner glass (vector.mjs draws its strokes)
 //   screens.mjs   which page each of the four screens shows; pages.mjs draws them
 //   alerts.mjs    the warnings by priority
+//   near.mjs      how close the walls are: marks on the glass, tones (the brake itself is the core's)
 //   controls.mjs  stick, throttle, pedals, the head's sway
 //   harm.mjs      what hits and broken parts do in the cockpit; dust under the ship
 //   atc.mjs       the dispatcher: calls, the berth's lights
@@ -25,6 +26,7 @@ import {createHud} from './hud.mjs';
 import {createScreens, ORDER} from './screens.mjs';
 import {createControls} from './controls.mjs';
 import {createHarm} from './harm.mjs';
+import {createNear} from './near.mjs';
 import {MODE, MOON_C, R_P, R_M} from '../game/frames.mjs';
 import {sub, dot, norm, len, dist, qrot, qunrot, clamp, D2R} from '../game/math.mjs';
 
@@ -47,12 +49,13 @@ export function createCockpit({core, game, view, devices, work}) {
   };
   const traffic = C.traffic = createTraffic({core, game, view, work});
   const impacts = createImpacts({core, game, view, work});
+  const sound = (kind, gain = 0.5, o = {}) => W.sfx?.('cockpit', {kind, gain, ...o});
+  const near = C.near = createNear({game, C, sound});
   const alerts = C.alerts = createAlerts({W, game, C});
   const screens = createScreens({game, view, work, C});
   const hud = createHud({game, view, work, C});
   const controls = createControls({game, view, C});
   const harm = createHarm({game, view, work, C, screens, controls, impacts});
-  const sound = (kind, gain = 0.5, o = {}) => W.sfx?.('cockpit', {kind, gain, ...o});
   C.onTouch = (sink) => { sound('touch', clamp(0.3 + sink * 0.13, 0.35, 0.95), {hard: clamp((sink - 0.4) / 3.6, 0, 1)}); harm.touch(sink); };
   const say = (r, name) => { if (!r.ok) { W.toast(name, r.reason, 3); sound('deny'); } return r; };
   const ship = (kind, extra) => W.act(kind, extra, null, 0, 'ship');
@@ -166,7 +169,8 @@ export function createCockpit({core, game, view, devices, work}) {
         F.pad = Math.abs(l[0] - p.center[0]) < p.size[0] / 2 + 1 && Math.abs(l[2] - p.center[2]) < p.size[1] / 2 + 1 ? p.number : null;
       }
     }
-    F.height = landed ? 0 : S.over >= 0 || S.altitude < 100_000 ? S.clear : over;
+    // …or over the roof that is right under the ship.
+    F.height = landed ? 0 : S.over >= 0 || S.altitude < 100_000 ? Math.min(S.clear, S.free[3]) : S.free[3] < 60 ? S.free[3] : over;
     const v = qunrot(S.q, S.vel);
     F.v[0] = v[0]; F.v[1] = v[1]; F.v[2] = v[2];
     F.vs = F.up && !travel ? dot(S.vel, F.up) : 0;
@@ -215,6 +219,7 @@ export function createCockpit({core, game, view, devices, work}) {
       if (f.kind === 'heat' && d.hot) sound('hot', 0.6);
     }
     impacts.fresh = [];
+    near.step();
     screens.step(dt);
     harm.step(dt);
     alerts.step(dt);
@@ -226,5 +231,5 @@ export function createCockpit({core, game, view, devices, work}) {
     harm.draw(eye, dt);
     hud.draw();
   }
-  return {press, wheel, step, draw, traffic, impacts, screens, hud, alerts, controls, harm, C};
+  return {press, wheel, step, draw, traffic, impacts, screens, hud, alerts, near, controls, harm, C};
 }
