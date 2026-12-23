@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import {navLights, placeUniforms, FONT} from '../places.mjs';
 import {glowTexture} from '../outpost.mjs';
-import {makePeople} from '../people.mjs';
+import {makePeople, suitOf} from '../people.mjs';
 import {LOOKS, dressed} from './looks/index.mjs';
 import {hashOf, PATTERN} from './looks/build.mjs';
 import {SCREEN} from './looks/common.mjs';
@@ -228,8 +228,6 @@ function glassOf(list) {
 
 /** The clothes that fit a role. */
 const FIGURE = {смотрительница: 'woman', водитель: 'coat', механик: 'mechanic', торговец: 'coat', кассир: 'clerk', повар: 'stoker', старатель: 'docker', начальник: 'coat', дежурный: 'clerk', барыга: 'woman', хакерша: 'traveller', стрелок: 'coat', кашеварка: 'woman', мастер: 'mechanic', 'хозяин гаража': 'coat'};
-/** Outside everybody wears a suit: the figure under it. */
-const suitOf = (figure) => `${['docker', 'mechanic', 'stoker', 'woman'].includes(figure) ? figure : 'mechanic'}+suit`;
 /**
  * The people of a place's spots: everybody whom the eyes see is in the data, so
  * the core knows them too (folk.rs). The answer is the one of pieces.mjs:

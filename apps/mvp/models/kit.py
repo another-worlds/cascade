@@ -119,9 +119,9 @@ class Kit:
             return
         self._add(BOX, mat, (lo + hi) / 2, h, (0, 0, 0, 1), min(cut, h.min() * .8), faces, dens)
 
-    def obox(self, c, size, mat, rx=0.0, ry=0.0, rz=0.0, cut=.012, dens=None):
+    def obox(self, c, size, mat, rx=0.0, ry=0.0, rz=0.0, cut=.012, dens=None, faces=63):
         h = np.array(size, float) / 2
-        self._add(BOX, mat, c, h, quat(rx, ry, rz), min(cut, h.min() * .8), 63, dens)
+        self._add(BOX, mat, c, h, quat(rx, ry, rz), min(cut, h.min() * .8), faces, dens)
 
     def tube(self, p, q, r, mat, n=12, r2=None, caps=True, dens=None):
         t, L = along(p, q)

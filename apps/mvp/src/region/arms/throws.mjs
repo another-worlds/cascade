@@ -221,6 +221,7 @@ export function createThrows(R) {
   }
   function letGo(h) {
     if (!S.on) return;
+    R.folk?.tell?.();
     const r = R.act('arms_throw', speed(), null, 2.5);
     stopThrow();
     if (!r.ok) return;

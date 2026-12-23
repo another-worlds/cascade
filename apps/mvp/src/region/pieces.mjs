@@ -22,7 +22,7 @@
 // People: built.people.show(id, false) hides the one who stands at a spot.
 import * as THREE from 'three';
 import {Kit, PAT, makeLight, placeMaterial, cuts, clamp, lerp, hash, rng, lin, mix, fixWords, dirOf} from './look.mjs';
-import {makePeople} from '../people.mjs';
+import {makePeople, suitOf} from '../people.mjs';
 import {placeUniforms} from '../places.mjs';
 import {planRooms, splitByRoom, OUTSIDE} from './seen.mjs';
 import {roomsAir} from './air.mjs';
@@ -460,7 +460,7 @@ export class Look {
     };
   }
   makePeopleOf() {
-    const all = (this.P.spots ?? []).filter((s) => (s.kind === 'npc' || s.kind === 'guard') && !s.unseen), sets = new Map(), byId = {}, light = this.bodyLight(), suits = [];
+    const all = (this.P.spots ?? []).filter((s) => (s.kind === 'npc' || s.kind === 'guard') && !s.unseen), sets = new Map(), byId = {}, light = this.bodyLight();
     if (!all.length) return;
     const root = new THREE.Group(); root.name = 'folk'; root.userData.keep = true; this.group.add(root);
     for (const s of all) { const out = !this.roomAt([s.pos[0], s.pos[1] + 1, s.pos[2]], 0.3), y = s.pos[1] === 0 && out ? YARD_Y : s.pos[1]; (sets.get(y) ?? sets.set(y, []).get(y)).push(s); }
@@ -468,7 +468,7 @@ export class Look {
     for (const [y, list] of sets) {
       const stand = [], walk = [];
       for (const s of list) {
-        const a = (s.yaw ?? 0) * Math.PI / 180, fig = s.figure ?? figureOf(s);
+        const a = (s.yaw ?? 0) * Math.PI / 180, own = s.figure ?? figureOf(s), fig = s.suit ? suitOf(own) : own;
         // A sitter's figure is made for a seat 0.46 m high; a walker goes along his free way and back.
         const way = s.patrol ?? (s.pose === 'walk' ? this.strollOf(s) : null);
         if (way) walk.push({a: way[0], b: way[1], n: 1, v: 1.15, figure: fig, s}); else stand.push([s.pos[0], s.pos[2], a, s.pose ?? 'stand', fig, s]);
@@ -477,9 +477,7 @@ export class Look {
       if (!p) continue;
       ups.push(p);
       stand.forEach((q, i) => { byId[q[5].id] = {spot: q[5], person: p.list?.[i], y}; }); walk.forEach((q, i) => { byId[q.s.id] = {spot: q.s, person: p.list?.[stand.length + i], y}; });
-      list.forEach((s) => { if (s.suit) suits.push(byId[s.id]); });
     }
-    const wear = suits.length ? this.makeSuits(suits, root) : null;
     this.people = {
       byId, root,
       /** Hide (or show again) the one at a spot: somebody else draws him now. */
@@ -490,37 +488,10 @@ export class Look {
       if (!root.visible) return;
       const t = placeUniforms.uTime.value;
       for (const p of ups) p.update(t, eye, this.unseen);
-      wear?.(eye);
     });
   }
   /** Where one who walks at a spot goes: 4 m along his look. */
   strollOf(s) { const a = (s.yaw ?? 0) * Math.PI / 180, L = 5; return [[s.pos[0], s.pos[2]], [s.pos[0] - Math.sin(a) * L, s.pos[2] - Math.cos(a) * L]]; }
-  /** Helmets, collars and packs of those who stand in the vacuum. */
-  makeSuits(list, root) {
-    const T = this.T, k = new Kit(`${this.id}:suit`, T);
-    // The figure looks along −z, its neck at 1.5 m.
-    k.out('suit', (x, y, z, nx, ny, nz, o) => { o[0] = o[1] = o[2] = 0.03; o[3] = 1; });
-    k.set({c: 0xc9ced2, r: 0.35, m: 0.05}).ball([0, 1.655, 0], 0.185, 20, 14); k.set({c: 0x2a1c08, r: 0.06, m: 0.9}).ball([0, 1.665, -0.032], 0.168, 20, 12, {t0: 0.75, t1: 2.15});
-    k.set({c: T.accent, r: 0.5}).cyl([0, 1.485, 0.005], [0, 1.53, 0.005], 0.17, 0.175, 20); k.set({c: 0x2e3338, r: 0.5, m: 0.3}).cyl([0, 1.46, 0.005], [0, 1.487, 0.005], 0.18, 0.18, 20);
-    k.set({c: 0xb9bfc4, r: 0.45, m: 0.1}).box([-0.19, 0.98, 0.12], [0.19, 1.5, 0.29], {bevel: 0.035, faces: 'NSEWTB'}); k.set({c: T.accent, r: 0.5}).box([-0.12, 1.32, 0.288], [0.12, 1.4, 0.296], {faces: 'NSEWTB'});
-    k.set({c: 0x2e3338, r: 0.5, m: 0.4}).cyl([-0.1, 1.0, 0.31], [-0.1, 1.28, 0.31], 0.05, 0.05, 10); k.cyl([0.1, 1.0, 0.31], [0.1, 1.28, 0.31], 0.05, 0.05, 10);
-    k.set({c: 0xfff2dc, g: 2.2}).box([-0.03, 1.8, -0.15], [0.03, 1.83, -0.1], {faces: 'NSEWTB'});
-    const tmp = new THREE.Group(); k.build(tmp);
-    const m = new THREE.InstancedMesh(tmp.children[0].geometry, placeMaterial('solid'), list.length); m.name = `${this.id}:suits`; m.frustumCulled = false; m.userData.noCast = true; root.add(m);
-    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3();
-    return (eye) => {
-      let n = 0;
-      for (const b of list) {
-        const p = b.person;
-        if (!p || b.off || (eye && Math.hypot(eye[0] - p.x, eye[2] - p.z) > 75)) continue;
-        const bend = b.spot.pose === 'work' ? 0.05 : 0;
-        q.setFromAxisAngle(up, p.yaw);
-        M.compose(v.set(p.x - Math.sin(p.yaw) * bend, b.y, p.z - Math.cos(p.yaw) * bend), q, s.set(p.k, p.k, p.k));
-        m.setMatrixAt(n++, M);
-      }
-      m.count = n; m.instanceMatrix.needsUpdate = true;
-    };
-  }
 
   // ----- the yard
 
