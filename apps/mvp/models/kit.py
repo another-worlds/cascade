@@ -305,7 +305,7 @@ class Kit:
                 place[(j, slot)] = (x, y, w, h)
                 x += w
             else:
-                print(f'{self.name}: {len(t)} tiles in {W}x{H}, {100 * sum(a * b for a, b, *_ in t) / W / H:.0f} % full, texels x{k:.2f}')
+                print(f'{self.name}: {len(t)} tiles in {W}x{H}, {100 * sum(a * b for a, b, *_ in t) / W / H:.0f} % full, texels x{k:.2f}', flush=True)
                 self.place, self.size = place, (W, H)
                 return
             k *= .94
@@ -473,7 +473,7 @@ class Kit:
         so.hide_render = True
         t0 = time.time()
         half = [run({'DIRECT', 'INDIRECT'}, samples // 2, s) for s in (1, 2)]
-        print(f'{self.name}: lamps {time.time() - t0:.0f} s')
+        print(f'{self.name}: lamps {time.time() - t0:.0f} s', flush=True)
         so.hide_render = False
         for o in lit:
             o.hide_render = True
@@ -489,7 +489,9 @@ class Kit:
         for (j, slot), (x, y, w, h) in self.place.items():
             if not self.rooms[int(self.prims[j][2])]['sun']:
                 light[y:y + h, x:x + w] += straight[y:y + h, x:x + w]
+        print(f'{self.name}: all light {time.time() - t0:.0f} s', flush=True)
         self.light = self.smooth(self.repair(light, noise), noise)
+        print(f'{self.name}: calmed {time.time() - t0:.0f} s', flush=True)
         # A row that runs in a loop is the same everywhere: each of its units takes the light of one in the open.
         for g, room in enumerate(self.rooms):
             if not room.get('units'):
@@ -513,32 +515,45 @@ class Kit:
     def covered(self):
         """{tile: its texels under another part}: a door under its panel, a floor under a chair."""
         T = [k for k, p in enumerate(self.prims) if p[0] in (BOX, TUBE)]
+        tube = np.array([self.prims[k][0] == TUBE for k in T])
         C = np.array([self.prims[k][4:7] for k in T], float)
         S = np.array([self.prims[k][7:10] for k in T], float)
-        S[:, 0] = np.where([self.prims[k][0] == TUBE for k in T], np.maximum(S[:, 0], S[:, 2]), S[:, 0])
-        reach = np.linalg.norm(np.where(np.array([self.prims[k][0] == TUBE for k in T])[:, None], S[:, [0, 1, 0]], S), axis=1)
-        out = {}
+        S[tube] = np.maximum(S, S[:, [2, 1, 0]])[tube]
+        Q = np.array([self.prims[k][10:14] for k in T], float) * (-1, -1, -1, 1)
+        reach, out = np.linalg.norm(S, axis=1), {}
         for (j, i), (x, y, w, h) in self.place.items():
             p = self.prims[j]
             if p[0] != BOX or w < 4 or h < 4:
                 continue
             c = self.corners(p, i)
             eu, ev = c[1] - c[0], c[3] - c[0]
+            lu, lv, mid = np.linalg.norm(eu), np.linalg.norm(ev), c.mean(0)
             n = np.cross(eu, ev)
             n /= max(1e-9, np.linalg.norm(n))
-            near = np.nonzero(np.linalg.norm(C - c.mean(0), axis=1) < reach + np.linalg.norm(eu + ev) / 2 + .02)[0]
-            q = c[0] + eu * ((np.arange(w) + .5) / w)[None, :, None] + ev * ((np.arange(h) + .5) / h)[:, None, None]
+            near = np.nonzero(((C - mid) ** 2).sum(1) < (reach + math.hypot(lu, lv) / 2 + .02) ** 2)[0]
+            # The shadow of each part on the face's own axes: where to look, and whether to look at all.
+            to, span = C[near] - mid, []
+            for e in (eu / max(1e-9, lu), ev / max(1e-9, lv), n):
+                t = 2 * np.cross(Q[near, :3], e)
+                half = (np.abs(e + Q[near, 3:] * t + np.cross(Q[near, :3], t)) * S[near]).sum(1)
+                span.append((to @ e - half, to @ e + half))
+            (u0, u1), (v0, v1), (n0, n1) = span
+            u0, u1 = np.ceil((u0 / lu + .5) * w - .5).clip(0, w), (np.floor((u1 / lu + .5) * w - .5) + 1).clip(0, w)
+            v0, v1 = np.ceil((v0 / lv + .5) * h - .5).clip(0, h), (np.floor((v1 / lv + .5) * h - .5) + 1).clip(0, h)
             m = np.zeros((h, w), bool)
-            for k in near:
-                o = self.prims[T[k]]
-                if T[k] == j:
+            for g in np.nonzero((n0 < .015) & (n1 > .003) & (u1 > u0) & (v1 > v0))[0]:
+                k = T[near[g]]
+                part = m[int(v0[g]):int(v1[g]), int(u0[g]):int(u1[g])]
+                if k == j or part.all():
                     continue
+                o = self.prims[k]
+                q = c[0] + eu * ((np.arange(int(u0[g]), int(u1[g])) + .5) / w)[None, :, None] + ev * ((np.arange(int(v0[g]), int(v1[g])) + .5) / h)[:, None, None]
                 for up in (.003, .008, .015):
                     d = turn((-o[10], -o[11], -o[12], o[13]), q + n * up - np.array(o[4:7]))
                     if o[0] == BOX:
-                        m |= (np.abs(d) < np.array(o[7:10])).all(-1)
+                        part |= (np.abs(d) < np.array(o[7:10])).all(-1)
                     else:
-                        m |= (np.abs(d[..., 1]) < o[8]) & (np.hypot(d[..., 0], d[..., 2]) < min(o[7], o[9]) * .96)
+                        part |= (np.abs(d[..., 1]) < o[8]) & (np.hypot(d[..., 0], d[..., 2]) < min(o[7], o[9]) * .96)
             if m.any():
                 out[(j, i)] = m
         return out
@@ -599,30 +614,40 @@ class Kit:
         neighbours that differ by no more than the grain does. The edges of
         shadows differ by more and stay."""
         def blur(a):
-            p = np.pad(a, 2, 'edge')
-            k = sum(p[2 + i:p.shape[0] - 2 + i, 2 + j:p.shape[1] - 2 + j] for i in range(-2, 3) for j in range(-2, 3))
+            p = np.pad(a, ((0, 0), (2, 2), (2, 2)), 'edge')
+            k = sum(p[:, 2 + i:p.shape[1] - 2 + i, 2 + j:p.shape[2] - 2 + j] for i in range(-2, 3) for j in range(-2, 3))
             return k / 25
-        for (x, y, w, h) in self.place.values():
-            t = light[y:y + h, x:x + w]
-            if w < 4 or h < 4:
-                light[y:y + h, x:x + w] = t.mean((0, 1)) * .75 + t * .25
-                continue
-            # The grain of one texel is a guess from two bakes: its mean around is a good one.
-            s = blur(noise[y:y + h, x:x + w])[..., None] * 1.25 + .004 * t.max(-1, keepdims=True) + 1e-4
-            for step, tight in ((1, 3.2), (2, 2.4), (4, 1.7), (8, 1.2)):
-                if step * 2 >= min(w, h) and step > 1:
-                    break
-                p = np.pad(t, ((step, step), (step, step), (0, 0)), 'edge')
-                total, weight = np.zeros_like(t), np.zeros_like(s)
-                for i, ki in ((-1, .5), (0, 1), (1, .5)):
-                    for j, kj in ((-1, .5), (0, 1), (1, .5)):
-                        n = p[step + i * step:step + i * step + h, step + j * step:step + j * step + w]
-                        d = np.abs(n - t).max(-1, keepdims=True) / (s * tight)
-                        k = ki * kj * np.exp(-d * d)
-                        total += n * k
-                        weight += k
-                t = total / weight
-            light[y:y + h, x:x + w] = t
+        # Tiles of one size go together: a room has tens of thousands of them.
+        sizes = {}
+        for x, y, w, h in self.place.values():
+            sizes.setdefault((h, w), []).append((x, y))
+        for (h, w), at in sizes.items():
+            most = max(1, (1 << 19) // (h * w))
+            for q in range(0, len(at), most):
+                xy = np.array(at[q:q + most])
+                iy, ix = xy[:, 1, None, None] + np.arange(h)[:, None], xy[:, 0, None, None] + np.arange(w)
+                t = light[iy, ix]
+                if w < 4 and h < 4:
+                    light[iy, ix] = t.mean((1, 2), keepdims=True) * .75 + t * .25
+                    continue
+                # The grain of one texel is a guess from two bakes: its mean around is a good one.
+                s = blur(noise[iy, ix])[..., None] * 1.25 + .004 * t.max(-1, keepdims=True) + 1e-4
+                for step, tight in ((1, 3.2), (2, 2.4), (4, 1.7), (8, 1.2)):
+                    # A long beam is a few texels wide: the wide rings go along it only, or it stays in spots.
+                    a, b = (step if step * 2 < n else 0 for n in (h, w))
+                    if not a and not b:
+                        break
+                    p = np.pad(t, ((0, 0), (a, a), (b, b), (0, 0)), 'edge')
+                    total, weight = np.zeros_like(t), np.zeros_like(s)
+                    for i, ki in ((0, .5), (1, 1), (2, .5)):
+                        for j, kj in ((0, .5), (1, 1), (2, .5)):
+                            n = p[:, i * a:i * a + h, j * b:j * b + w]
+                            d = np.abs(n - t).max(-1, keepdims=True) / (s * tight)
+                            k = ki * kj * np.exp(-d * d)
+                            total += n * k
+                            weight += k
+                    t = total / weight
+                light[iy, ix] = t
         return light
 
     def write(self, folder, quality=90):

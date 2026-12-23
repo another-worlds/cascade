@@ -56,6 +56,8 @@ import quarterHead from '../models/quarter_parts.json';
 
 const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead], dock: [dockParts, dockLight, dockHead], bay: [bayParts, bayLight, bayHead], belt: [beltParts, beltLight, beltHead], mine: [mineParts, mineLight, mineHead], post: [postParts, postLight, postHead], cabin: [cabinParts, cabinLight, cabinHead], stop: [stopParts, stopLight, stopHead], tram: [tramParts, tramLight, tramHead], ringcity: [ringcityParts, ringcityLight, ringcityHead], halt: [haltParts, haltLight, haltHead], quarter: [quarterParts, quarterLight, quarterHead]};
 const kits = {};
+/** A model that comes with its own module (depot.mjs): call it before loadKits(). files: [parts, light, head]. */
+export function addKit(name, files) { FILES[name] = files; }
 
 /** How bright the page shows a glowing material (the bake has its own strength for it). */
 const GLOW = {warm: 5, cold: 4.5, amber: 3, red: 2.6, cyan: 1.6, window: 0.8, furnace: 5, pink: 4, green: 2.4, blue: 4};

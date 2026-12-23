@@ -621,7 +621,7 @@ export class Look {
     const light = (x, y, z) => { const r = this.roomAt([x, y, z]); if (!r?.light) return null; r.light(x, y, z, 0, 1, 0, out); return out; };
     // A greenhouse draws its own rows of lamps (machines.mjs), not the planned ones.
     const lampsOf = (r) => (r.kind === 'vault' ? [] : this.rooms[r.id].lamps);
-    this.anchors.kits = [roomsAir(this.id, {rooms: this.roomList, lampsOf, light})];
+    this.anchors.kits = [roomsAir(this.id, {rooms: this.roomList, lampsOf, light}), ...(this.anchors.kits ?? [])];
     for (const l of this.lights) if (this.roomAt(l.position.toArray())) l.userData.air = {unseen: true};
   }
   build() {

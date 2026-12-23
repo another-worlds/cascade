@@ -10,12 +10,16 @@
 //   walls.mjs     what hangs on the walls and under the ceilings of any room
 //   halls.mjs     slides from the docks, boards, zones, stackers, sparks
 //   look2.mjs     the places with their own look (baked light): the inn, the garrison…
-import {Look} from './pieces.mjs';
+import {Look, register} from './pieces.mjs';
 import './parts.mjs';
 import './machines.mjs';
 import './walls.mjs';
 import './halls.mjs';
 import {LOOKS2, buildLook2} from './look2.mjs';
+import * as depot from '../depot.mjs';
+
+// The hall of «Перевал» is a model with baked light (models/make_depot.py).
+register({lit: depot.lit, after: depot.after});
 
 const LISTS = ['solids', 'floors', 'terminals', 'pads', 'rooms', 'decor', 'spots'];
 /**

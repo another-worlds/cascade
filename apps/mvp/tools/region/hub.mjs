@@ -102,7 +102,10 @@ export function build() {
   for (let i = 0; i < 6; i++) P.solid('rack', [24 + i * 8.6, 0, -66], [26.4 + i * 8.6, 13.2, -20], {id: `rack_${i + 1}`, style: 'rack', seed: 11 + i, levels: 6, bay: 2.8, mark: `С${i + 1}`});
   for (let i = 0; i < 4; i++) P.solid('rack', [-42 + i * 7.6, 0, -69.6], [-37 + i * 7.6, 8.8, -67.4], {id: `rack_n${i + 1}`, style: 'rack', seed: 31 + i, levels: 4, bay: 2.5, along: 'x', mark: `М${i + 1}`});
   P.npc('hub_stacker', 20.4, -45, 0, 'walk', 'кладовщик', 'Рут Адлер');
-  P.crates('hall_w', -40, -58, 4, 2, 2, [...MADE, ...NEED], {seed: 6});
+  P.crates('hall_w', -39.4, -58, 4, 2, 2, [...MADE, ...NEED], {seed: 6});
+  // The yard of containers: only the bodies, the look is the model of the hall (models/depot.json has the same numbers, src/depot.mjs).
+  for (const [id, x0, z0, x1, z1, h] of [['stack_a', -11.5, -70.9, 17.8, -64.8, 13], ['stack_b', -47.2, -66, -41.1, -44, 13], ['stack_c', -32.9, -51.4, -26.8, -44.1, 7.8], ['stack_c1', -39, -51.4, -32.9, -44.1, 2.6], ['stack_d', 10.5, -62, 16.6, -52.2, 13], ['stack_e', -36.6, -38.6, -30.5, -36.2, 2.6], ['carrier_1', -15.8, -54.6, -8.4, -53.8, 7], ['carrier_2', -15.8, -50.6, -8.4, -49.8, 7]]) P.solid('stack', [x0, 0, z0], [x1, h, z1], {id, style: 'container'});
+  for (const [i, [x, z]] of [[-20.6, -44.6], [11.4, -46.4], [-31.4, -58.6]].entries()) { P.solid('column', [x - 0.35, 0, z - 0.35], [x + 0.35, 0.55, z + 0.35], {id: `mast_${i + 1}`, style: 'column'}); P.solid('column', [x - 0.12, 0.55, z - 0.12], [x + 0.12, 7.6, z + 0.12], {id: `mast_${i + 1}_pole`, style: 'column'}); }
 
   // From the docks: a slide a bay, fields where the crates wait, stackers.
   for (let i = 0; i < 8; i++) P.slide(`slide_${i + 1}`, -31.5 + i * 9, -9, -13.3, {n: i + 1, ...([2, 6].includes(i) ? {shut: true} : {good: ALL[(i * 5 + 2) % ALL.length]})});
