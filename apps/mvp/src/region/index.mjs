@@ -44,7 +44,7 @@ export function createRegion({core, game, view, devices, work, places}) {
     R.refresh(); R.W.refresh();
     R.log.push({t: +g.t.toFixed(2), kind, ok: !!r.ok, reason: r.reason ?? null, d: target ? +dist(eye, target).toFixed(3) : null, reach});
     if (R.log.length > 3000) R.log.shift();
-    if (!r.ok && r.reason && !quiet) R.toast(r.reason);
+    if (!r.ok && r.reason && !quiet) R.toast(r.reason[0].toUpperCase() + r.reason.slice(1));
     return r;
   };
   R.frameOf = (place) => g.frames[place];
@@ -166,7 +166,7 @@ export function createRegion({core, game, view, devices, work, places}) {
     press(code) { return !!first('press', code); },
     release(code) { for (const p of R.parts) p?.release?.(code); },
     wheel(d) { return !!first('wheel', d); },
-    prompt() { return first('prompt'); },
+    prompt() { for (const p of R.parts) { const v = p?.prompt?.(); if (v) { R.asker = p; R.askedT = g.t; return v; } } R.asker = null; return null; },
     /** A new fact of the core, for every part that listens (`fact(f)`). */
     fact(f) { for (const p of R.parts) p?.fact?.(f); },
     /** The sound's director asks each frame: a part sets continuous voices in T (`voices(T, ear)`). */

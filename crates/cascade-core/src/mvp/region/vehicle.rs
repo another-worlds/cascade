@@ -1718,10 +1718,11 @@ impl World {
         }
         let (id, name, on) = (c.id.clone(), c.name.clone(), !c.rented);
         if on {
-            if self.law_rep_of("kupol") <= -300 {
-                return Err("гараж вам не доверяет".into());
+            if let Some(why) = self.law_no_lend("kupol") {
+                return Err(why);
             }
-            self.pay_node(&node, d.rent, &format!("аренда: {name}"))?;
+            let rent = self.law_fair(&node, d.rent);
+            self.pay_node(&node, rent, &format!("аренда: {name}"))?;
         }
         let c = &mut self.region.fleet.cars[i];
         c.rented = on;

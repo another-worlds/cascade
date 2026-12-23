@@ -144,7 +144,7 @@ export function createShipsApp(X) {
     const by = ty + 134 + Math.ceil(rows.length / 2) * 50 + 40;
     if (by > y + h - 10) return;
     if (v.wreck) ui.text('Машина разбита', x + 26, by, T.xs, C.red, {weight: 650});
-    else if (!it.mine && sp.rent) ui.text(`Аренда ${credits(sp.rent)} в сутки: стойка гаража в «Куполе»`, x + 26, by, T.xs, C.soft, {weight: 500, max: w - 50});
+    else if (!it.mine && sp.rent) ui.text(`Аренда ${credits(X.region?.law?.fair?.('kupol', sp.rent) ?? sp.rent)} в сутки: стойка гаража в «Куполе»`, x + 26, by, T.xs, C.soft, {weight: 500, max: w - 50});
     else ui.text(`По грунту до ${Math.round((sp.off ?? 0) * 3.6)} км/ч · мест: ${sp.seats?.length ?? 1}`, x + 26, by, T.xs, C.dim, {weight: 500, max: w - 50});
   }
 

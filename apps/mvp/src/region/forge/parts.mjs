@@ -31,7 +31,7 @@ const bore = (K, z, r, at = AX) => K.add(new THREE.CircleGeometry(r, 20), P.bore
 
 const SHAPES = {
   body(K, o) {
-    const m = metalOf(o.own);
+    const m = metalOf(o.own), light = o.id === 'body_light', heavy = o.id === 'body_heavy';
     side(K, [[-0.108, 0.064], [-0.118, 0.052], [-0.118, 0], [-0.1, -0.014], [-0.06, -0.022], [0.076, -0.022], [0.086, -0.04], [0.176, -0.04], [0.186, -0.022], [0.285, -0.018], [0.298, -0.004], [0.298, 0.058], [0.292, 0.066], [-0.1, 0.066]], 0.05, m, 0.003);
     both((s) => {
       side(K, [[0.008, 0.055], [-0.012, 0.04], [-0.012, 0.006], [0.006, -0.01], [0.168, -0.01], [0.196, 0.014], [0.196, 0.046], [0.187, 0.055]], 0.006, P.white, 0.0018, s * 0.0262);
@@ -50,11 +50,31 @@ const SHAPES = {
     side(K, [[-0.016, -0.018], [-0.07, -0.018], [-0.106, -0.118], [-0.1, -0.13], [-0.056, -0.134], [-0.046, -0.126], [-0.022, -0.05]], 0.031, P.graph, 0.004);
     K.add(tube([[0, -0.021, -0.068], [0, -0.048, -0.068], [0, -0.059, -0.054], [0, -0.058, -0.004], [0, -0.044, 0.024]], 0.0034, 22, 8), P.steel);
     side(K, [[0.024, -0.018], [0.014, -0.018], [0.012, -0.034], [0.018, -0.047], [0.023, -0.046], [0.019, -0.034]], 0.008, P.orange, 0.001);
+    if (light) {
+      // No butt: a soft cap behind, a second grip in front of the cell.
+      side(K, [[-0.106, 0.058], [-0.124, 0.05], [-0.128, 0.008], [-0.106, -0.004]], 0.044, P.rubber, 0.004);
+      side(K, [[0.242, -0.014], [0.196, -0.014], [0.2, -0.1], [0.207, -0.112], [0.23, -0.112], [0.238, -0.1]], 0.029, P.graph, 0.004);
+      both((s) => side(K, [[0.232, -0.032], [0.206, -0.032], [0.209, -0.094], [0.228, -0.094]], 0.004, P.rubber, 0.0012, s * 0.0148));
+      K.box([-0.0115, -0.115, -0.231], [0.0115, -0.109, -0.206], P.orange, 0.002);
+    }
+    if (heavy) {
+      // Two folded legs under the coil, their hinge, plates on the sides.
+      K.box([-0.024, -0.036, -0.248], [0.024, -0.012, -0.214], P.graph, 0.004);
+      both((s) => {
+        K.z([[0, 0], [0.0062, 0], [0.0062, 0.235], [0, 0.235]], P.steel, -0.462, [s * 0.0165, -0.0265], 14);
+        K.z([[0, 0], [0.0088, 0], [0.0088, 0.03], [0, 0.03]], P.rubber, -0.474, [s * 0.0165, -0.0265], 14);
+        side(K, [[0.012, 0.05], [0.004, 0.04], [0.004, 0.024], [0.176, 0.024], [0.184, 0.032], [0.184, 0.05]], 0.0055, P.slate, 0.0016, s * 0.0312);
+        for (const f of [0.02, 0.168]) screwX(K, s * 0.0342, 0.037, -f);
+      });
+      K.box([-0.02, 0.066, 0.13], [0.02, 0.078, 0.2], P.rubber, 0.004);
+    }
     // Two rails to the butt, the cheek's rest, the pad.
-    for (const y of [0.05, 0.01]) K.z([[0, 0], [0.0065, 0], [0.0065, 0.13], [0, 0.13]], P.steel, 0.112, [0, y], 14);
-    side(K, [[-0.128, 0.07], [-0.122, 0.062], [-0.128, 0.044], [-0.2, 0.044], [-0.206, 0.062], [-0.2, 0.07]], 0.028, P.rubber, 0.004);
-    side(K, [[-0.228, 0.07], [-0.246, 0.064], [-0.25, -0.052], [-0.242, -0.064], [-0.228, -0.06]], 0.034, P.graph, 0.003);
-    side(K, [[-0.247, 0.066], [-0.256, 0.058], [-0.26, -0.048], [-0.25, -0.062], [-0.246, -0.06]], 0.036, P.rubber, 0.003);
+    if (!light) for (const y of [0.05, 0.01]) K.z([[0, 0], [0.0065, 0], [0.0065, 0.13], [0, 0.13]], P.steel, 0.112, [0, y], 14);
+    if (!light) {
+      side(K, [[-0.128, 0.07], [-0.122, 0.062], [-0.128, 0.044], [-0.2, 0.044], [-0.206, 0.062], [-0.2, 0.07]], heavy ? 0.034 : 0.028, P.rubber, 0.004);
+      side(K, [[-0.228, 0.07], [-0.246, 0.064], [-0.25, -0.052], [-0.242, -0.064], [-0.228, -0.06]], heavy ? 0.044 : 0.034, P.graph, 0.003);
+      side(K, [[-0.247, 0.066], [-0.256, 0.058], [-0.26, -0.048], [-0.25, -0.062], [-0.246, -0.06]], heavy ? 0.047 : 0.036, heavy ? P.orange : P.rubber, 0.003);
+    }
     K.box([-0.035, -0.021, -0.216], [-0.025, -0.003, -0.186], P.steel, 0.0015);
     K.mark(print('СЕВЕР', {w: 320, h: 72, bg: '#e6eaed', fg: '#20262b', weight: 800}), 0.086, 0.0194, [-0.0294, 0.031, -0.082], '-x', P.white);
     K.mark(print('СЕВЕР', {w: 320, h: 72, bg: '#e6eaed', fg: '#20262b', weight: 800}), 0.086, 0.0194, [0.0294, 0.031, -0.082], 'x', P.white);
@@ -201,6 +221,12 @@ const SHAPES = {
     for (let i = 0; i < 12; i++) K.box([-0.09 + i * 0.015, 0.0975, 0.186], [-0.081 + i * 0.015, 0.0995, 0.196], P.brass, 0.0004);
     K.box([-0.088, 0.098, 0.1], [-0.08, 0.102, 0.108], P.on, 0.001); K.box([-0.072, 0.098, 0.1], [-0.064, 0.102, 0.108], P.amber, 0.001);
   },
+  // The crystal stands in a brass cup, tall enough to look out of the cover.
+  board_x(K) {
+    SHAPES.board(K);
+    K.add(lathe([[0, 0], [0.02, 0], [0.02, 0.058], [0.018, 0.062], [0.015, 0.06], [0.015, 0.012], [0, 0.012]], 28), P.brass, {p: [0.034, 0.098, 0.115]});
+    K.add(lathe([[0, 0], [0.008, 0], [0.013, 0.012], [0.013, 0.05], [0.006, 0.066], [0, 0.066]], 6), P.violet, {p: [0.034, 0.108, 0.115]});
+  },
   core_air(K) {
     K.box([-0.1, 0.017, -0.19], [0.1, 0.03, 0.07], P.slate, 0.003);
     for (const s of [-1, 1]) {
@@ -346,7 +372,10 @@ export function wholeOf(data, module) {
     const ps = order.map((s) => module.parts[s]).filter((p) => p?.id);
     return wholeGeo(data, ps.map((p) => p.id), new Set(ps.filter((p) => p.own).map((p) => p.id)));
   }
-  if (module?.type === 'module' && data.modules[module.module]) return wholeGeo(data, data.modules[module.module].parts, module.own ? new Set(data.modules[module.module].parts.slice(0, 1)) : new Set(), data.modules[module.module].name.toUpperCase());
+  if (module?.type === 'module' && data.modules[module.module]) {
+    const m = data.modules[module.module], ids = m.parts.map((id) => (id === 'board' ? module.board ?? id : id));
+    return wholeGeo(data, ids, module.own ? new Set(ids.slice(0, 1)) : new Set(), m.name.toUpperCase());
+  }
   if (module?.type === 'part' && data.parts[module.part]) return partGeo(module.part, data.parts[module.part], {own: !!module.own});
   return null;
 }

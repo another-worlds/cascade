@@ -65,3 +65,10 @@ stay as a record.
 | [0056](0056-models-by-script-and-the-sun-shadows.md) | Models written by a Blender script, sun shadows and a generated ground for the showcase | proposed, 2026-12-22 |
 | [0057](0057-a-fixed-set-of-lights-and-the-warm-up.md) | A fixed set of lights and a warm-up before the first frame | proposed, 2026-12-22 |
 | [0058](0058-dense-rooms-baked-in-blender.md) | Dense rooms inside a machine, their light baked in Blender | proposed, 2026-12-23 |
+| [0059](0059-the-district-is-data.md) | The district is data, with one core module for each part | proposed, 2026-12-23 |
+| [0060](0060-the-supply-network.md) | The supply network: whole crates, a price that follows the stock, real trucks | proposed, 2026-12-23 |
+| [0061](0061-roads-are-part-of-the-ground.md) | Roads and yards are part of the moon's ground, not meshes laid over it | proposed, 2026-12-23 |
+| [0062](0062-ground-vehicles.md) | Ground vehicles: a body on springs that its wheels pull to the ground | proposed, 2026-12-23 |
+| [0063](0063-law-prison-and-the-way-out.md) | Law and prison: a deed counts when somebody saw it, and nobody is teleported | proposed, 2026-12-23 |
+| [0064](0064-stories-are-data.md) | Stories are data that lead through the systems | proposed, 2026-12-23 |
+| [0065](0065-bots-play-the-page-in-node.md) | Bots play the page in Node, without a browser | proposed, 2026-12-23 |

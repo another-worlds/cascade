@@ -8,9 +8,9 @@
 import * as THREE from 'three';
 import {sub, dist} from '../game/math.mjs';
 import {FONT} from '../places.mjs';
-import {P, Shape, Plates, sheet, facing, ease, clamp, num, material} from './machine.mjs';
+import {P, Shape, Plates, sheet, facing, ease, clamp, num, material, floorLine} from './machine.mjs';
 import {copyOf, quat} from './carry.mjs';
-import {pumpBody} from './pump-body.mjs';
+import {pumpBody, WAY} from './pump-body.mjs';
 
 const D = 0.46; // how far a hatch's chamber stands out of the casing
 const SEAT = 0.2; // the node's middle inside it
@@ -232,7 +232,10 @@ export function createPump(R, carry) {
     const name = ['КАССЕТА ФИЛЬТРА', 'КЛАПАН', 'МУФТА', 'КЛЮЧ', 'ТЕСТЕР'][i];
     plates.add(name, [-50.383, 0.965, p[2]], new THREE.Euler(0, Math.PI / 2, 0), i < 3 ? 0.52 : 0.38, 0.085, {bg: i < 3 ? '#e8752a' : '#e9edf0', fg: i < 3 ? '#ffffff' : '#15191d', size: 0.66});
   });
-  group.add(s.build('pump-body'), plates.build('pump-plates'));
+  // The way in: a blue line from the filling bay through the office to the desk.
+  const way = floorLine('pump-way', WAY.line, {color: 0x46a8e8}), wayWords = new Plates(1024, 256);
+  for (const [text, x, z, yaw, y] of WAY.words) wayWords.add(text, [x, y, z], new THREE.Euler(-Math.PI / 2, 0, yaw), 2.0, 0.4, {bg: null, fg: '#7cc7f5', pxm: 200, size: 0.86});
+  group.add(s.build('pump-body'), plates.build('pump-plates'), way.mesh, wayWords.build('pump-way-words'));
   const dress = pumpBody(group, [hatches[0].pos[0], hatches[1].pos[0], C.wheel[0], SG[0], RW]);
 
   // ---------------------------------------------------- the board and screen
@@ -507,6 +510,7 @@ export function createPump(R, carry) {
     if (!p.found && !p.works && !p.hatches.some((h) => h.open)) for (let i = 0; i < 3; i++) add({kind: 'mark', i}, markAt(i), 0.05);
     add({kind: 'wheel'}, C.wheel, 0.24);
     add({kind: 'bypass'}, C.bypass, 0.24);
+    dress.panes.forEach((list, i) => { for (const q of list) add({kind: 'glass', i}, q, 0.17); });
     for (let i = 0; i < 3; i++) {
       const h = p.hatches[i];
       if (hand?.kind === 'tester') { add({kind: 'probe', i}, local(i, 0.78, -0.1, D), 0.2); add({kind: 'probe', i}, local(i, 0, 0, D), 0.4); continue; }
@@ -539,6 +543,7 @@ export function createPump(R, carry) {
         if (r.ok && r.right) { snd('ui', {kind: 'confirm'}); R.toast(`Причина найдена: ${def.nodes[t.i].title.toLowerCase()}`, `${def.nodes[t.i].damage} · снимите питание и давление`, 5); } else if (r.ok) { snd('ui', {kind: 'deny'}); R.toast('Проверка линии: здесь всё исправно', 'сверьте стрелки ещё раз, поможет тестер', 4); } else snd('ui', {kind: 'deny'});
         return true;
       }
+      case 'glass': carry.hand('press', t.p, {s: 0.5, at: 0.35}); snd('knock', {full: dress.flow(t.i).full, delay: 0.12}); return true;
       case 'wheel': carry.stay(() => rim(C.wheel, st.wheelA), () => R.holdK('pump-wheel') > 0, {two: true, grab: 0.021}); return R.hold('pump-wheel', 1.1, () => { const r = act('valve', {}, t.p); snd(r.ok ? 'clunk' : 'ui', r.ok ? {gain: 0.5} : {kind: 'deny'}); if (r.ok && r.open) snd('pipes_fill', {gain: 0.45, delay: 0.1}); }, {keep: () => ask(t, 1)});
       case 'bypass': st.pull = 0.01; carry.stay(() => rim(C.bypass, -st.byA * Math.PI * 2), () => st.pull > 0, {two: true, grab: 0.021}); return R.hold('pump-bypass', 600, () => {}, {keep: () => ask(t, 1)});
       case 'probe': carry.stay(t.p, () => R.holdK('pump-probe') > 0, {tool: true}); return R.hold('pump-probe', 0.8, () => { const r = act('probe', {hatch: t.i}, t.p); if (r.ok) snd('ui', {kind: r.fits ? 'confirm' : 'deny'}); else snd('ui', {kind: 'deny'}); }, {keep: () => focus?.kind === 'probe' && focus.i === t.i});
@@ -602,6 +607,7 @@ export function createPump(R, carry) {
     main: (p) => [p.main ? 'Рубильник включён' : 'Рубильник выключен', p.main ? 'E — снять питание' : 'E — включить питание'],
     lever: (p) => (p.lever ? ['Рычаг на пуске', 'E — остановить'] : [p.step === 'start' ? 'Рычаг пуска: всё готово' : 'Рычаг пуска', p.step === 'start' ? 'E — пустить насос' : 'E — пробный пуск']),
     mark: (p, t) => (p.peak ? [`Причина: ${def.nodes[t.i].title.toLowerCase()}?`, 'E — отметить на пульте'] : ['Таблица неисправностей', 'сначала пробный пуск: рычаг справа']),
+    glass: (p, t) => { const w = dress.flow(t.i); return [`Окно трубы: ${['до фильтра', 'после фильтра', 'в бак'][t.i]}`, w.full < 0.25 ? 'пусто' : w.v > 0.7 ? 'вода бежит ровно' : w.v > 0.02 ? 'вода еле ползёт' : 'вода стоит']; },
     wheel: (p) => [`Вентиль подачи ${p.valve ? 'открыт' : 'закрыт'} · ${num(p.press)} бар`, R.holdK('pump-wheel') > 0 ? R.squares(R.holdK('pump-wheel')) : `держите E — ${p.valve ? 'закрыть' : 'открыть'}`],
     bypass: (p) => (p.bypass ? ['Обвод открыт', 'насос идёт вполсилы'] : [`Аварийный обвод ${Math.round(p.bypass_s)} из ${def.bypass_hold_s} с`, p.bypass_s > 0 ? R.squares(p.bypass_s / def.bypass_hold_s) : 'держите E — насос пойдёт на 40 %, ненадолго']),
     probe: (p, t) => { const r = p.reading?.hatch === t.i ? p.reading : null, n = def.nodes[t.i].probe; return r ? [`${n.name}: ${r.value == null ? 'пусто' : `${num(r.value, r.value % 1 ? 1 : 0)} ${n.unit}`}`, r.ok ? 'в норме, причина не здесь' : 'вне нормы: причина здесь'] : [`Тестер · ${def.nodes[t.i].title.toLowerCase()}`, R.holdK('pump-probe') > 0 ? R.squares(R.holdK('pump-probe')) : 'держите E — измерить']; },
@@ -616,7 +622,7 @@ export function createPump(R, carry) {
   // -------------------------------------------------------------- each frame
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), eu = new THREE.Euler(), col = new THREE.Color();
   const angleOf = (i, v) => { const d = def.gauges[i]; return Math.PI * 0.75 - Math.PI * 1.5 * clamp(v / d.max, -0.02, 1.03); };
-  let live = false;
+  let live = false, wayOf = null;
 
   function step(dt) {
     const p = R.st.shift?.pump;
@@ -661,7 +667,15 @@ export function createPump(R, carry) {
     redraw(p);
   }
 
+  /** To the pump while it is looked for, back to the dock when it runs and the truck waits for its water. */
+  function leads() {
+    const w = R.st.story?.list?.find((x) => x.id === 'water'), now = w?.status === 'active' ? w.steps.find((x) => x.now)?.id : null, p = R.st.shift?.pump;
+    if (now === 'find' && !p?.found) return 1;
+    if (now === 'fill') return -1;
+    return !p?.found && !p?.works && R.st.shift?.jobs?.some((j) => j.id === 'shift_pump' && j.status === 'taken') ? 1 : 0;
+  }
   function animate(dt) {
+    if (group.visible) { if (R.st !== wayOf) { wayOf = R.st; way.run(leads()); } way.tick(dt); }
     const p = st.p;
     if (!p || !live) return;
     const vib = p.spin * (p.gauges[4] ?? 0);

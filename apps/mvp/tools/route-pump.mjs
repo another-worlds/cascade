@@ -1,6 +1,7 @@
 // The bot of the pump at «Ледник» (the story «Сухой кран»): with the body,
 // the eyes, E and the wheel it mends the machine for each of the three
-// causes, and once opens the red bypass instead.
+// causes, and once opens the red bypass instead. After the story the same is
+// paid work: taken and paid on the board of the lobby.
 //
 //   test run at the desk → the cause by the needles, as the table on the desk
 //   says → the tester at that hatch agrees → the mark on the desk → mains off,
@@ -8,8 +9,9 @@
 //   the shelf, turned mark to mark, in → the lid, the inlet, the mains, the
 //   lever → the pump runs, the needles stand in the green
 //
-// Usage: node tools/route-pump.mjs BUILD_DIR OUT_DIR [--shots=0] [--only=filter|valve|coupling|bypass]
+// Usage: node tools/route-pump.mjs BUILD_DIR OUT_DIR [--shots=0] [--only=filter|valve|coupling|bypass|paid]
 import {runBot} from './region-bot.mjs';
+import {installStory} from './story-kit.mjs';
 
 const CAUSES = ['filter', 'valve', 'coupling'];
 const NET = {desk: [-32.2, -14.9], front: [-36.2, -13.3], lane: [-39.2, -14.6], wheel: [-35.3, -16.2], h0: [-41, -16.3], h1: [-37.4, -16.3], h2: [-38.5, -25.7], bypass: [-43, -16.25], nw: [-45.4, -15.2], sw: [-45.4, -26.8], shelf: [-49.3, -28.5]};
@@ -110,5 +112,24 @@ await runBot('route-pump', async ({opt, log, check, shot, sound, ev}) => {
     });
     check('the red bypass: 20 s by hand, the pump runs on a part of its power', by.half > 6 && by.open && by.works, by);
     await shot('bypass');
+  }
+  if (!opt.only || opt.only === 'paid') {
+    await ev(installStory);
+    const paid = await ev(() => {
+      const B = __bot, ice = (pts) => B.walk(pts.map((p) => ({in: 'icework', at: p})), {run: false, tol: 0.15}), P = B.R.shift.pump;
+      B.jump('pump-paid'); B.wait(0.4);
+      const row = B.button('ice_jobs', 'Ремонт насоса'); B.wait(0.3);
+      const take = B.button('ice_jobs', 'Взять'); B.wait(0.4);
+      B.R.refresh(); const taken = B.st().jobs.find((j) => j.id === 'shift_pump')?.status;
+      ice([[-54.4, -14.6], [-49, -14.6], [-45.4, -15.2], [-43, -16.25]]);
+      B.look(P.point('bypass')); B.key('KeyE', 21); B.wait(6);
+      const works = B.p().works;
+      ice([[-45.4, -15.2], [-49, -14.6], [-54.4, -14.6], [-54.4, -18.1]]);
+      const w0 = B.R.wallet();
+      B.button('ice_jobs', 'Расчёт за насос'); B.wait(0.3);
+      const get = B.button('ice_jobs', 'Получить'); B.wait(0.4);
+      return {row, take, taken, works, get, got: B.R.wallet() - w0, due: B.R.data.shift.pump.pay_bypass};
+    });
+    check('after the story the repair is paid work of the board, by the bypass a part of the pay', paid.taken === 'taken' && paid.works && paid.got === paid.due, paid);
   }
 });

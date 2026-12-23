@@ -782,12 +782,14 @@ impl World {
         // Then a free cell of a ground vehicle.
         for i in 0..self.region.fleet.cars.len() {
             let c = &self.region.fleet.cars[i];
-            if c.hidden || dist(c.pos, pos) > 12.0 {
+            // A tanker has tanks, no cells for crates.
+            if c.hidden || c.livery == "water" || dist(c.pos, pos) > 12.0 {
                 continue;
             }
             let car = c.id.clone();
             for (cell, busy) in self.fleet_cells(i).iter().enumerate() {
                 if busy.is_none()
+                    && !self.car_bed_busy(i, cell)
                     && self
                         .fleet_cell(i, cell)
                         .is_some_and(|q| dist(q, pos) <= CAR_SNAP_M)

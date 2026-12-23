@@ -5,7 +5,8 @@
 //
 //   R.rest.sit(place, spot), .lie(place, spot), .up(), .state
 //   R.rest.wakeIn(place, spot) — the player opens the eyes in this bed (a
-//     story's start, after a death)
+//     story's start, after a death); .sitIn — a start on this seat
+//   R.rest.off — how far the eyes lean from the seat (the pack on the table)
 import * as THREE from 'three';
 import {add, mad, dist, qYawPitch, qrot, yawPitchOf, clamp, D2R} from '../game/math.mjs';
 import {BODY, eyeOf} from '../body.mjs';
@@ -27,7 +28,9 @@ export function createRest(R) {
   function rested(kind, spot) {
     const yaw = yawOf(spot);
     if (kind === 'sit') return {eye: add(mad(spot.pos, front(yaw), 0.03), [0, SIT.eye, 0]), q: qYawPitch(yaw, -0.06), limits: {yaw: 118 * D2R, up: 65 * D2R, down: 68 * D2R}};
-    const h = front(yaw); // from the feet to the head
+    const h = front(yaw), z = spot.gaze; // from the feet to the head
+    // A bunk by a window: the head lies turned to it on a high pillow (yaw from the feet, + left; degrees).
+    if (z) return {eye: add(mad(spot.pos, h, 0.72), [0, LIE.eye + z.lift, 0]), q: qYawPitch(yaw + Math.PI + z.yaw * D2R, z.pitch * D2R), limits: {yaw: 85 * D2R, up: 78 * D2R, down: 40 * D2R}};
     return {eye: add(mad(spot.pos, h, 0.72), [0, LIE.eye, 0]), q: qYawPitch(yaw + Math.PI, 76 * D2R), limits: {yaw: 85 * D2R, up: 12 * D2R, down: 74 * D2R}};
   }
   /** On the edge of a bed, on the side of its exit: on the way down and up. */
@@ -56,6 +59,7 @@ export function createRest(R) {
     g.head = {yaw: 0, pitch: 0};
     g.body.vel = [0, 0, 0];
     g.pose = {kind, eye: eye0.slice(), q: q0, limits: {yaw: 0.5, up: 0.4, down: 0.4}};
+    api.off = [0, 0, 0];
     cur = {kind, place, spot, frame, phase: 'in', t: 0, s: kind === 'lie' ? LIE.s : SIT.s, keys, end, since: g.t};
     R.sfx('rustle', {gain: 0.35});
     return true;
@@ -83,15 +87,16 @@ export function createRest(R) {
     return true;
   }
 
-  function wakeIn(place, spot0) {
+  function wakeIn(place, spot0, kind = 'lie') {
     const spot = spotOf(place, spot0), frame = g.frames[place];
     if (!spot || !frame) return false;
-    const end = rested('lie', spot);
+    const end = rested(kind, spot);
     g.seated = false; g.anim = null; g.crouch = false;
     g.frame = frame; g.head = {yaw: 0, pitch: 0};
-    g.body.pos = (spot.exit ?? spot.pos).slice(); g.body.vel = [0, 0, 0]; g.body.grounded = true; g.body.crouch = 0; g.body.yaw = edge(spot).yaw; g.body.pitch = 0;
-    g.pose = {kind: 'lie', eye: end.eye.slice(), q: end.q, limits: end.limits};
-    cur = {kind: 'lie', place, spot, frame, phase: 'on', t: 0, s: 1, keys: [], end, since: g.t, woke: true};
+    g.body.pos = (spot.exit ?? spot.pos).slice(); g.body.vel = [0, 0, 0]; g.body.grounded = true; g.body.crouch = 0; g.body.yaw = kind === 'lie' ? edge(spot).yaw : yawOf(spot); g.body.pitch = 0;
+    g.pose = {kind, eye: end.eye.slice(), q: end.q, limits: end.limits};
+    api.off = [0, 0, 0];
+    cur = {kind, place, spot, frame, phase: 'on', t: 0, s: 1, keys: [], end, since: g.t, woke: true};
     g.lastEye = null;
     return true;
   }
@@ -110,6 +115,7 @@ export function createRest(R) {
   const tq = new THREE.Quaternion();
   const api = {
     sit: (place, spot) => begin('sit', place, spot), lie: (place, spot) => begin('lie', place, spot), up, wakeIn,
+    sitIn: (place, spot) => wakeIn(place, spot, 'sit'), off: [0, 0, 0],
     get state() { return cur && cur.phase === 'on' ? cur.kind : cur ? 'moving' : null; },
     get at() { return cur ? {place: cur.place, spot: cur.spot.id} : null; },
     bind() { R.hands.addFocus(focusOf); },
@@ -133,7 +139,8 @@ export function createRest(R) {
         // The first word in a bed is how to get up, not where one is.
         if (cur.kind === 'lie' && g.toast?.a.startsWith('На месте')) g.toast = null;
         const b = Math.sin((g.t - cur.since) * 1.5) * 0.0025;
-        p.eye[0] = cur.end.eye[0]; p.eye[1] = cur.end.eye[1] + b; p.eye[2] = cur.end.eye[2];
+        for (let i = 0; i < 3; i++) p.eye[i] = cur.end.eye[i] + api.off[i];
+        p.eye[1] += b;
         return;
       }
       cur.t += dt;

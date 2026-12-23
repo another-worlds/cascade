@@ -17,6 +17,7 @@ use super::super::terrain::{MOON, MOON_CENTER, R_M};
 use super::Region;
 use super::local3;
 use super::person::in_box;
+use super::squads::Side;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -263,6 +264,9 @@ pub struct Law {
     /// How fast the person goes, m/s, and where they were.
     pub(crate) pace: f64,
     was: Option<(V3, f64)>,
+    /// What the garrison's squads were told last: "war", "wanted", "held"
+    /// or "free".
+    war: &'static str,
 }
 
 impl Law {
@@ -458,6 +462,35 @@ impl World {
             .map_or(1.0, |r| r.price)
     }
 
+    /// What a shop or a garage of a node asks this player for something.
+    pub(crate) fn law_fair(&self, node: &str, price: i64) -> i64 {
+        if price <= 0 {
+            return price;
+        }
+        let k = (self.region.data.node(node)).map_or(1.0, |n| self.law_price_k(&n.org));
+        ((price as f64 * k).round() as i64).max(1)
+    }
+
+    /// Why a garage does not lend its vehicle, if so: nobody deals with the
+    /// player, or their name is under suspicion.
+    pub(crate) fn law_no_lend(&self, org: &str) -> Option<String> {
+        self.law_refuses(org).or_else(|| {
+            (self.law_rep_of(org) < -50).then(|| "вы под подозрением: машину не дадут".into())
+        })
+    }
+
+    /// The market's terms with this player, node by node. The best name takes
+    /// away the trader's own part, never more: what is bought here is not
+    /// sold back here with a profit.
+    fn law_prices(&mut self) {
+        for i in 0..self.region.net.nodes.len() {
+            let org = (self.region.data.node(&self.region.net.nodes[i].id))
+                .map_or_else(String::new, |n| n.org.clone());
+            let k = self.law_price_k(&org);
+            self.region.net.nodes[i].terms = ((k - 1.0) * 10_000.0).round() as i64;
+        }
+    }
+
     /// Why an organisation does not deal with the player at all, if so: a
     /// shop, a board or a door asks this first.
     pub(crate) fn law_refuses(&self, org: &str) -> Option<String> {
@@ -509,12 +542,20 @@ impl World {
         l.sentence_s = 0;
         l.deeds.clear();
         if how == "served" {
+            let mut back: BTreeMap<String, i64> = BTreeMap::new();
             for r in l.records.iter_mut().filter(|r| r.open()) {
                 r.status = "served".into();
                 r.due_t = None;
+                let lost = l.data.crimes.get(&r.kind).map_or(0, |d| -d.rep);
+                *back.entry(r.org.clone()).or_default() += lost / 2;
             }
             l.status = "free".into();
             l.level = 0;
+            // Who answered for it gets half of the good name back; who fled
+            // is remembered (the story's last line).
+            for (org, n) in back {
+                self.law_rep(&org, n, "срок отбыт");
+            }
             self.law_stand_down();
             self.fact("released", json!({"how": how}));
             self.law_say(
@@ -725,7 +766,8 @@ impl World {
             if c.hidden || mine || c.owner == "raiders" || c.wreck {
                 continue;
             }
-            let driven = c.go.is_some() || !matches!(c.driver(), "" | "player");
+            let driven =
+                c.go.is_some() || !matches!(c.driver(), "" | "player") || self.law_squad_car(i);
             if !driven {
                 continue;
             }
@@ -737,14 +779,18 @@ impl World {
             if d > max {
                 continue;
             }
-            let patrol = self.region.law.patrol.cars.contains(&i);
+            let patrol = self.region.law.patrol.cars.contains(&i) || self.law_squad_car(i);
             out.push((
                 d,
                 Witness {
                     id: c.id.clone(),
                     kind: if patrol { "squad" } else { "driver" }.into(),
                     name: if patrol {
-                        "Патруль".into()
+                        if c.name.starts_with("Патруль") {
+                            c.name.clone()
+                        } else {
+                            "Патруль".into()
+                        }
                     } else {
                         format!("Водитель, «{}»", c.name)
                     },
@@ -760,6 +806,15 @@ impl World {
         out.sort_by(|a, b| a.0.total_cmp(&b.0));
         out.truncate(6);
         out.into_iter().map(|x| x.1).collect()
+    }
+
+    /// A car of the garrison's own squads (squads.rs) with people in it.
+    fn law_squad_car(&self, i: usize) -> bool {
+        self.region
+            .squads
+            .groups
+            .iter()
+            .any(|g| g.side == Side::Garrison && g.car == Some(i) && g.alive() > 0)
     }
 
     /// Does this witness see a point now? One who is alarmed turns after it.
@@ -1004,6 +1059,11 @@ impl World {
             "crime_seen",
             json!({"deed": d.id, "witness": w.id, "place": w.place, "name": w.name, "at": w.pos, "says": words, "s": w.total_s}),
         );
+        // The visor tells of the report that comes through first, not of every voice.
+        let earlier = |x: &Witness| x.state == "call" && x.left_s <= w.left_s;
+        if d.wits.iter().any(earlier) {
+            return;
+        }
         self.law_say(
             &w.name,
             &format!("{}: «{words}»", w.name),
@@ -1018,7 +1078,9 @@ impl World {
             "report_lost",
             json!({"deed": d.id, "witness": w.id, "why": why}),
         );
-        if d.kind != "seen" {
+        // While another voice still reports there is nothing to be glad of.
+        let more = |x: &Witness| x.id != w.id && matches!(x.state.as_str(), "call" | "wait");
+        if d.kind != "seen" && !d.wits.iter().any(more) {
             self.law_say("", a, b, "ok", Some(w.pos));
         }
     }
@@ -1140,8 +1202,76 @@ impl World {
             self.law_zone(step);
             self.law_terms();
             self.law_face();
+            self.law_prices();
+            self.law_war();
         }
         self.law_patrol(dt);
+    }
+
+    /// The third level: every squad of the garrison fires at sight. Taken or
+    /// free again, the player is nobody's enemy, whoever began it.
+    fn law_war(&mut self) {
+        let l = &self.region.law;
+        let now = match l.status.as_str() {
+            "wanted" | "escaped" if l.level >= 3 => "war",
+            "wanted" | "escaped" => "wanted",
+            "arrest" | "transport" | "prison" => "held",
+            _ => "free",
+        };
+        let was = std::mem::replace(&mut self.region.law.war, now);
+        let on = now == "war";
+        if on || was == "war" || (now != was && now != "wanted") {
+            let ids: Vec<String> = (self.region.squads.groups.iter())
+                .filter(|g| g.side == Side::Garrison && g.hostile != on)
+                .map(|g| g.id.clone())
+                .collect();
+            for id in ids {
+                self.squad_hostile(&id, on);
+            }
+        }
+    }
+
+    /// A patrol on its round comes within a word of the player (squads):
+    /// true when the law has something to say, so nobody wishes a good shift.
+    pub(crate) fn law_meets(&mut self, car: usize) -> bool {
+        let l = &self.region.law;
+        if self.law_holds() || l.status == "prison" || l.patrol.busy() {
+            return true;
+        }
+        let (at, level, now) = (self.region.fleet.cars[car].pos, self.law_level(), self.t);
+        if level == 0 {
+            return false;
+        }
+        if level > 1 {
+            let Some((p, _)) = self.law_shape() else {
+                return true;
+            };
+            self.law_say(
+                "Патруль",
+                "Патруль узнал вас",
+                "стойте на месте: сюда едет конвой",
+                "alarm",
+                Some(at),
+            );
+            self.region.law.last_seen = Some(p);
+            self.law_call(p);
+            return true;
+        }
+        let open = || self.region.law.records.iter().filter(|r| r.open());
+        let sum: i64 = open().map(|r| r.fine).sum();
+        let left = (open().filter_map(|r| r.due_t))
+            .fold(f64::MAX, f64::min)
+            .min(now + 5_940.0)
+            - now;
+        let min = many((left / 60.0).ceil() as i64, "минута", "минуты", "минут");
+        self.law_say(
+            "Патруль",
+            &format!("Патруль: за вами штраф, {sum} кр"),
+            &format!("осталось {min}: Tab — Допуск"),
+            "warn",
+            Some(at),
+        );
+        true
     }
 
     /// The lights over the yards (the places' masts), system frame.
@@ -1525,6 +1655,7 @@ impl World {
         let w = &mut d.wits[k];
         w.state = "quiet".into();
         let (id, who, pos, deed) = (w.id.clone(), w.name.clone(), w.pos, d.id.clone());
+        let more = d.wits.iter().any(|x| x.state == "call");
         self.fact(
             "report_stopped",
             json!({"deed": deed, "witness": id, "how": how}),
@@ -1532,7 +1663,11 @@ impl World {
         self.law_say(
             &who,
             &format!("{who}: «{words}»"),
-            "доклада не будет",
+            if more {
+                "но докладывает ещё один"
+            } else {
+                "доклада не будет"
+            },
             "ok",
             Some(pos),
         );
@@ -1630,8 +1765,11 @@ impl World {
         } else {
             l.sentence_s as f64
         };
+        let price: BTreeMap<&String, f64> =
+            l.rep.keys().map(|o| (o, self.law_price_k(o))).collect();
         json!({
             "rep": l.rep, "rank": rank, "moved": moved, "wanted": wanted, "level": l.level,
+            "price": price,
             "fine": fine, "crimes": crimes, "status": status,
             "sentence_s": if held { self.region.prison.sentence_s } else { l.sentence_s as f64 },
             "left_s": left, "debt": self.atc.debt,
@@ -1715,6 +1853,19 @@ impl World {
     /// At «Оранжереи» beside the farm's rover, the loader looks this way.
     fn law_setup_start(&mut self) -> Res<Value> {
         self.law_farm_rover()?;
+        if let Some(i) = self.region.story.index("prison") {
+            self.region.story.runs[i] = Default::default();
+        }
+        self.story_begin("prison")?;
+        // «Сова» is the voice that meets the fugitive after the prison: the
+        // story ends where it began.
+        self.law_say(
+            "Сова",
+            "Сова: у «Оранжерей» вездеход, ключ в замке",
+            "возьмите его, а попадётесь — найдите меня",
+            "",
+            None,
+        );
         Ok(json!({"place": "farm", "car": FARM_CAR, "witness": "farm_loader"}))
     }
 

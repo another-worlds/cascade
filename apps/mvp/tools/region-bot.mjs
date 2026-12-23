@@ -69,6 +69,7 @@ export async function runBot(name, story) {
     report.by_core = reach.byCore;
   } catch (e) {
     check('the bot came to its end', false, (e.message ?? String(e)).split('\n').slice(0, 5));
+    if (/undefined|null|not a function|not defined/.test(e.message ?? '')) log('where', String(e.stack).split('\n').slice(1, 9).map((l) => l.trim().replace(/file:.*?gp-dist\w*\//, '')));
   }
   check('no errors on the page', !report.page.length, report.page.slice(0, 6));
   report.pass = report.errors.length === 0;
@@ -81,7 +82,7 @@ export async function runBot(name, story) {
 
 /* eslint-disable no-undef */
 /** In the page: the player's body, eyes and keys. */
-function install() {
+export function install() {
   const M = window.__mvp, G = M.game, g = G.g, R = M.region;
   const byCore = [];
   const err = (m) => { throw new Error(m); };

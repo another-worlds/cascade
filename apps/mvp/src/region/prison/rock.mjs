@@ -60,9 +60,10 @@ function sheet(K, ni, nj, base, paints, skip = null) {
     if (l < 1e-9) return;
     n = n.map((v) => v / l);
     const m = [(A[0] + B[0] + C[0]) / 3, (A[1] + B[1] + C[1]) / 3, (A[2] + B[2] + C[2]) / 3], h = 0.12 * (H(Math.round(m[0] * 31), Math.round(m[1] * 31), Math.round(m[2] * 31)) - 0.5);
-    const out = [];
+    // One pattern a face: between two of them the shader would run through all that are numbered between.
+    const out = [], P = pal[i] === pal[j] || pal[i] === pal[k] ? pal[i] : pal[j];
     for (const q of [i, j, k]) {
-      const w = nor[q], P = pal[q]; let x = n[0] * HARD + w[0] * (1 - HARD), y = n[1] * HARD + w[1] * (1 - HARD), z = n[2] * HARD + w[2] * (1 - HARD); const d = Math.hypot(x, y, z) || 1; x /= d; y /= d; z /= d;
+      const w = nor[q]; let x = n[0] * HARD + w[0] * (1 - HARD), y = n[1] * HARD + w[1] * (1 - HARD), z = n[2] * HARD + w[2] * (1 - HARD); const d = Math.hypot(x, y, z) || 1; x /= d; y /= d; z /= d;
       K.paint = P[Math.max(0, Math.min(N - 1, Math.floor((rel[q] * 1.25 - 0.12 + h) * N)))];
       out.push(K.v(b, pos[q][0], pos[q][1], pos[q][2], x, y, z, uvs[q][0], uvs[q][1]));
     }
@@ -129,6 +130,41 @@ export function wall(K, {ax, s, c, u, v, holes = [], bump = 0.16, step = 0.6, pa
 export function slab(K, {x, z, y, s = 1, bump = 0.08, step = 0.6, paints}) {
   const us = cuts(x[0], x[1], step), vs = cuts(z[0], z[1], step);
   sheet(K, us.length, vs.length, (i, j) => ({p: [us[i], y, vs[j]], w: [0, s, 0], u: us[i], v: vs[j], k: bump}), paints);
+}
+
+/**
+ * Dark rock behind the rock: the skin of a union of boxes, `e` metres outside
+ * them, seen through whatever gap the pieces leave. box: {a, b, open: the
+ * sides ('NSEW') where the wall of another room stands}.
+ */
+export function backing(K, boxes, e = 0.3) {
+  const SIDE = {W: [0, 0], E: [0, 1], B: [1, 0], T: [1, 1], N: [2, 0], S: [2, 1]};
+  const Q = boxes.map(({a, b, open = ''}) => ({open, a: a.map((v, i) => (open.includes('WBN'[i]) ? v : v - e)), b: b.map((v, i) => (open.includes('ETS'[i]) ? v : v + e))}));
+  for (const q of Q) for (const [f, [ax, hi]] of Object.entries(SIDE)) {
+    if (q.open.includes(f)) continue;
+    const iu = (ax + 1) % 3, iv = (ax + 2) % 3, w = [0, 0, 0]; w[ax] = hi ? -1 : 1;
+    const cut = (i) => [...new Set([q.a[i], q.b[i], ...Q.flatMap((o) => [o.a[i], o.b[i]]).filter((v) => v > q.a[i] && v < q.b[i])])].sort((x, y) => x - y), us = cut(iu), vs = cut(iv);
+    for (let i = 0; i + 1 < us.length; i++) for (let j = 0; j + 1 < vs.length; j++) {
+      const P = (u, v) => { const p = [0, 0, 0]; p[ax] = hi ? q.b[ax] : q.a[ax]; p[iu] = u; p[iv] = v; return p; }, m = P((us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2);
+      // A face within another box is no edge of the rock.
+      if (Q.some((o) => o !== q && m.every((v, k) => v > o.a[k] + 1e-6 && v < o.b[k] - 1e-6))) continue;
+      K.quad([P(us[i], vs[j]), P(us[i + 1], vs[j]), P(us[i + 1], vs[j + 1]), P(us[i], vs[j + 1])], w);
+    }
+  }
+}
+
+/**
+ * The mouth of a tunnel in another one's wall: the thickness of the rock
+ * between them. The wall across x at `x[0]`…`x[1]`, the opening z × y; `into`:
+ * 1 when the smaller tunnel goes on along +x, its end closed over the mouth up
+ * to `top`.
+ */
+export function mouth(K, {x, z, y, into, top, paints, ground}) {
+  const far = into > 0 ? x[1] : x[0];
+  slab(K, {x: [x[0] - 0.12, x[1] + 0.12], z, y: y[0] - 0.004, bump: 0.02, paints: ground});
+  slab(K, {x, z, y: y[1], s: -1, bump: 0.05, paints});
+  wall(K, {ax: 2, s: 1, c: z[0], u: x, v: y, bump: 0.05, paints}); wall(K, {ax: 2, s: -1, c: z[1], u: x, v: y, bump: 0.05, paints});
+  wall(K, {ax: 0, s: into, c: far, u: z, v: [y[1], top], bump: 0.05, paints});
 }
 
 /** A block of rock in a box: rounded corners, uneven sides; `flat`: the top is to be stood on. */

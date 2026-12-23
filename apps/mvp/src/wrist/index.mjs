@@ -58,6 +58,7 @@ export function createWristband() {
       if (want === target) return;
       target = want;
       if (!want) { closedAt = X.m?.t ?? 0; apps[page]?.release?.(); return; }
+      ctx?.game.g.keys.delete('Mouse0'); ctx?.game.g.keys.delete('Mouse2'); // the arm goes up: the aim and the trigger go down
       if ((X.m?.t ?? 0) - closedAt > 90) { page = 0; history = []; }
       if (page === 0) cursor = [PW * 0.5, PH * 0.42];
       apps[page]?.open?.({byKey: page === 2, keep: true});
@@ -94,7 +95,9 @@ export function createWristband() {
       /** The data of the vehicle the player rides now, or null on foot. */
       riding: () => { const v = region?.vehicles?.riding; return v ? m.data.vehicles?.[v.kind] ?? null : null; },
       /** Metres left on the route from here. */
-      left: () => { const r = m.route; if (!r) return 0; const p = m.xz(game.eyeWorld()); return p ? X.routes.along(r, p, r.at ?? 0).left : r.len; },
+      left: () => { const r = m.route; if (!r) return 0; const p = m.xz(game.eyeWorld()); return p ? X.routes.along(r, p, r.at ?? 0).left : m.distTo(m.target) ?? r.len; },
+      /** Is the reader on the ground the route lies on? From orbit or the city only the straight distance means something. */
+      onWay: () => !!m.route && !!m.xz(game.eyeWorld()),
       /** How far a target is: along the road when the band leads there, else straight. */
       wayTo: (t) => (!t ? null : m.route && m.target?.id === t.id ? X.left() : m.distTo(t)),
       /** Has the player chosen a quantum destination that still matters? */
@@ -190,7 +193,8 @@ export function createWristband() {
     if (want) { k = Math.min(1, k + dt / RISE); if (k > 0.5) on = Math.min(1, on + dt / 0.17); } else { on = Math.max(0, on - dt / 0.11); if (on < 0.5) k = Math.max(0, k - dt / FALL); }
     glance = Math.max(0, glance - dt);
     const g = ctx?.game.g;
-    const look = !want && (peekOn || (glance > 0 && g && !g.seated && !g.anim && !g.pose));
+    const arms = ctx?.region?.hands?.rig, busy = !!(arms?.two || arms?.cur?.both); // both hands are taken: no third arm
+    const look = !want && !busy && !ctx?.region?.hands?.quiet && (peekOn || (glance > 0 && g && !g.seated && !g.anim && !g.pose));
     pk += Math.max(-dt * 3.4, Math.min(dt * 3.4, (look ? 1 : 0) - pk));
     blink += dt;
     bob += dt * (g && !g.seated ? Math.min(3, Math.hypot(g.body?.vel?.[0] ?? 0, g.body?.vel?.[2] ?? 0)) : 0) * 2.6;
@@ -332,7 +336,7 @@ export function createWristband() {
     const col = danger ? C.red : C.cyan;
     if (main && live) ui.rect(x, y, w, h, hv ? '#a5ecff' : col, 9);
     else { ui.rect(x, y, w, h, hv ? C.cyanHot : C.card2, 9); ui.frame(x, y, w, h, live ? (hv ? col : alpha(col, 0.45)) : C.line, 1.5, 9); }
-    const fg = !live ? C.faint : main ? C.ink : hv ? C.text : col;
+    const fg = !live ? C.dim : main ? C.ink : hv ? C.text : col;
     const tw = Math.min(w - 24 - (ic ? 40 : 0), ui.measure(text, size, 650));
     const tx = x + w / 2 + (ic ? 19 : 0);
     if (ic) icon(ui.ctx, ic, tx - tw / 2 - 23, y + h / 2, size, fg, 2.1);

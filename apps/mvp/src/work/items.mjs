@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import {CELLS, SCU} from '../ship.mjs';
 import {model, glowing} from '../models.mjs';
+import {container} from '../region/net/crates.mjs';
 import {add, sub, mad, norm, dist, qrot, qunrot, qmul, D2R} from '../game/math.mjs';
 
 const BEAM_REACH = 8.0;
@@ -290,8 +291,8 @@ export function createItems(W) {
       seen.add(it.id);
       let m = meshes.get(it.id);
       if (!m) {
-        const [a, b, c] = itemLabel(it, W.region?.data.goods);
-        m = {group: crateMesh(a, b, c)};
+        const goods = W.region?.data.goods, [a, b, c] = itemLabel(it, goods);
+        m = {group: goods?.[it.good] ? container(goods, it.good) : crateMesh(a, b, c)};
         root.add(m.group);
         meshes.set(it.id, m);
       }

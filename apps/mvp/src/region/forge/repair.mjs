@@ -2,8 +2,10 @@
 // on it. Its screen says what is wrong and shows the two readings, two sockets
 // take the probe of the tester, a lever cuts the power, the cover falls down
 // as a tray, inside sit three units: one of them is burnt, torn or dead, and
-// looks so. The bad one comes out, a new one goes in, the cover shuts, the
-// power comes back, a test tells the truth. The player goes down on one knee
+// looks so. A table on the inside of the cover says which readings mean which
+// unit. The bad one comes out, a new one goes in, the cover shuts, the power
+// comes back, a test tells the truth; the screen says the next move all the
+// way, and the place of it blinks. The player goes down on one knee
 // before the box and gets up with a step. Beside the deep way: a wrap of
 // tape (twenty seconds, 40 %) and, in a workshop, a whole new unit.
 // What is broken and what the readings are is in the core
@@ -71,6 +73,12 @@ export function createRepair(R) {
     b.screen = plate(SCREEN.w, SCREEN.h, 1240, 450);
     b.screen.mesh.position.set(...SCREEN.p); b.screen.mesh.rotation.x = SCREEN.tilt;
     lean.add(b.screen.mesh);
+    // The table of causes, on the inside of the cover: read when it lies open.
+    b.table = plate(0.5, 0.235, 1000, 470);
+    b.table.mesh.position.set(0, 0.165, -0.0058); b.table.mesh.rotation.x = PI; b.table.mesh.material.color.setScalar(0.74);
+    b.cover.add(b.table.mesh);
+    b.table.draw('', (c, w, h) => drawTable(c, w, h, m));
+    b.ring = add(once('fr:hint', () => { const k = new Kit(); k.z([[0.034, 0], [0.04, 0], [0.04, 0.003], [0.034, 0.003], [0.034, 0]], P.cyan, 0); return k.merge(); })); b.ring.visible = false;
     m.units.forEach((u, i) => {
       const mesh = add(unitOf(u.id, r.cause === u.id && r.units[u.id] !== 'new'));
       b.units.set(u.id, {u, i, mesh, at: [...SEAT[i]], show: 0, turn: 0, flat: 0, bad: null});
@@ -83,8 +91,7 @@ export function createRepair(R) {
   function drop(b) {
     if (lamp.parent === b.lean) lamp.removeFromParent();
     b.root.removeFromParent();
-    const s = b.screen.mesh;
-    s.material.map.dispose(); s.material.dispose(); s.geometry.dispose();
+    for (const s of [b.screen.mesh, b.table.mesh]) { s.material.map.dispose(); s.material.dispose(); s.geometry.dispose(); }
     boxes.delete(b.id);
     if (cur === b) cur = null;
   }
@@ -128,6 +135,22 @@ export function createRepair(R) {
     }
     if (!out) at(TRAY, 0.12, {what: 'close', bias: 0.05});
     return c;
+  }
+
+  /** The next move at a box in at most eight words; `at` is the place that blinks. */
+  function nextOf(b, r) {
+    const m = b.m, n = Object.values(r.units).filter((x) => x === 'new').length, fresh = n > (r.passed === false ? b.tried ?? 0 : 0), out = m.units.find((u) => r.units[u.id] === 'out');
+    if (!r.seen) return {say: 'Осмотрите узел: клавиша E'};
+    if (r.test) return {say: 'Идёт проверка: три секунды'};
+    if (r.patch) return {say: `Скрутка схватывается: ещё ${Math.max(0, Math.ceil(r.patch - now()))} с`};
+    if (r.open) {
+      if (out) return {say: b.units.get(out.id).bad === false ? 'Узел целый: верните его на место' : `Поставьте новый: ${low(out.name)}`};
+      return {say: fresh ? 'Закройте крышку' : 'Сверьте приборы с таблицей на крышке'};
+    }
+    if (fresh) return r.live ? {say: 'Нажмите кнопку «Проверка»', at: 'test'} : {say: 'Верните питание рычагом справа', at: 'lever'};
+    const miss = r.a == null ? 'a' : r.b == null ? 'b' : null;
+    if (miss) return r.live ? {say: `Вставьте щуп в гнездо ${miss === 'a' ? 'А' : 'Б'} слева`, at: miss} : {say: 'Верните питание: без него приборы молчат', at: 'lever'};
+    return r.live ? {say: 'Снимите питание рычагом справа', at: 'lever'} : {say: 'Откройте крышку за ручку', at: 'cover'};
   }
 
   // ------------------------------------------------------------ on one knee
@@ -275,23 +298,37 @@ export function createRepair(R) {
   }
   function drawScreen(b, r, t) {
     const m = b.m, d = b.done;
-    const phase = d ? 'done' : !r.seen ? 'new' : r.test ? `t${Math.floor((r.test - t) * 6)}` : r.patch ? `p${Math.ceil(r.patch - t)}` : `${r.live}|${r.open}|${r.a}|${r.b}|${r.passed}|${r.health}|${JSON.stringify(r.units)}|${r.patched}`;
+    const phase = d ? 'done' : !r.seen ? 'new' : r.test ? `t${Math.floor((r.test - t) * 6)}` : r.patch ? `p${Math.ceil(r.patch - t)}` : `${r.live}|${r.open}|${r.a}|${r.b}|${r.passed}|${b.tried ?? 0}|${[...b.units.values()].map((u) => u.bad)}|${r.health}|${JSON.stringify(r.units)}|${r.patched}`;
     b.screen.draw(phase, (c, w, h) => {
       c.fillStyle = '#071218'; c.fillRect(0, 0, w, h);
       const ok = !!d, bad = !d && r.passed === false && !r.test;
-      c.fillStyle = ok ? '#0f3a26' : bad ? '#46201b' : '#10303c'; c.fillRect(0, 0, w, 116);
-      text(c, m.name, 34, 82, 70, '#eaf6ff', {max: w - 300}); text(c, `${d ? d.health : r.health} %`, w - 34, 82, 70, ok ? '#5fe08a' : r.patched ? '#ffd08a' : '#ff8a7a', {align: 'right'});
-      const line = ok ? 'Исправно, приборы в норме' : !r.seen ? 'Неисправность: осмотрите узел' : r.test ? 'Проверка…' : r.patch ? `Скрутка: ещё ${Math.max(0, Math.ceil(r.patch - t))} с` : bad ? 'Не помогло: причина в другом' : r.patched ? 'Скрутка держит до мастерской' : r.symptom ?? '';
-      text(c, line, 34, 196, 62, ok ? '#5fe08a' : bad ? '#ff8a7a' : '#ffd08a', {max: w - 68});
+      c.fillStyle = ok ? '#0f3a26' : bad ? '#46201b' : '#10303c'; c.fillRect(0, 0, w, 158);
+      text(c, m.name, 34, 74, 62, '#eaf6ff', {max: w - 300}); text(c, `${d ? d.health : r.health} %`, w - 34, 78, 66, ok ? '#5fe08a' : r.patched ? '#ffd08a' : '#ff8a7a', {align: 'right'});
+      const line = ok ? 'приборы в норме' : !r.seen ? 'неисправность' : bad ? 'не помогло: причина в другом узле' : r.patched ? 'скрутка держит до мастерской' : low(r.symptom ?? '');
+      text(c, line, 34, 136, 46, ok ? '#5fe08a' : bad ? '#ff8a7a' : '#ffd08a', {w: 600, max: w - 68});
+      // The next move, the largest line of the screen.
+      text(c, ok ? 'Исправно. Можно ехать' : nextOf(b, r).say, 34, 224, 60, ok ? '#5fe08a' : '#7fe0ff', {max: w - 68});
       // The two readings against their norms.
       [['a', 'А', '#f2c230'], ['b', 'Б', '#6fc3ff']].forEach(([k, tag, col], i) => {
         const x = 34 + i * 592, q = m[k], v = ok ? q.norm : r.test ? null : r[k], off = v != null && v !== q.norm;
-        c.fillStyle = '#0c1c24'; c.beginPath(); c.roundRect(x, 232, 580, 190, 16); c.fill();
+        c.fillStyle = '#0c1c24'; c.beginPath(); c.roundRect(x, 250, 580, 184, 16); c.fill();
         c.lineWidth = 5; c.strokeStyle = v == null ? '#28505e' : off ? '#ff8a7a' : '#5fe08a'; c.stroke();
-        text(c, tag, x + 26, 310, 64, col); text(c, q.name, x + 92, 306, 52, '#8fb3c2', {max: 270});
-        text(c, `норма ${q.norm} ${q.unit}`, x + 26, 390, 50, '#8fb3c2', {max: 300});
-        text(c, r?.test ? '· · ·' : v == null ? '—' : `${v}`, x + 552, 366, 118, v == null ? '#3f6170' : off ? '#ff8a7a' : '#5fe08a', {align: 'right', max: 230});
+        text(c, tag, x + 26, 326, 64, col); text(c, q.name, x + 92, 322, 52, '#8fb3c2', {max: 270});
+        text(c, `норма ${q.norm} ${q.unit}`, x + 26, 404, 50, '#8fb3c2', {max: 300});
+        text(c, r?.test ? '· · ·' : v == null ? '—' : `${v}`, x + 552, 382, 118, v == null ? '#3f6170' : off ? '#ff8a7a' : '#5fe08a', {align: 'right', max: 230});
       });
+    });
+  }
+
+  /** What the readings mean: a printed plate, three rows. */
+  function drawTable(c, w, h, m) {
+    c.fillStyle = '#eef2f4'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#26323a'; c.fillRect(0, 0, w, 96);
+    text(c, 'А', 30, 70, 62, '#f2c230'); text(c, m.a.name, 84, 66, 42, '#eaf1f5', {max: 190}); text(c, 'Б', 290, 70, 62, '#6fc3ff'); text(c, m.b.name, 344, 66, 42, '#eaf1f5', {max: 160}); text(c, 'Что менять', 530, 68, 50, '#ffffff');
+    m.causes.forEach((x, i) => {
+      const y = 96 + i * 124, u = m.units.find((q) => q.id === x.id);
+      if (i % 2) { c.fillStyle = '#dfe6ea'; c.fillRect(0, y, w, 124); }
+      text(c, `${x.a} ${m.a.unit}`, 30, y + 82, 60, '#1b2024', {max: 230}); text(c, `${x.b} ${m.b.unit}`, 290, y + 82, 60, '#1b2024', {max: 220}); text(c, u.name, 530, y + 80, 54, '#a83a10', {max: w - 556});
     });
   }
 
@@ -306,6 +343,11 @@ export function createRepair(R) {
     b.lever = spring(b.lever, doing?.what === 'lever' ? lerp(live ? 1 : 0, live ? 0 : 1, ease(k)) : live ? 1 : 0, 24, dt);
     b.lv.rotation.x = lerp(2.25, 0.5, b.lever);
     b.lv.material = on('lever') ? lit() : solid();
+    b.table.mesh.visible = b.open > 0.06;
+    // The place of the next move blinks.
+    const hint = r && !doing && b.d < 4 && !b.done ? nextOf(b, r).at : null, q0 = !hint ? null : SOCK[hint] ?? (hint === 'lever' ? leverPoint(r) : hint === 'test' ? KEYS.test : [0, 0.1025, DEEP + 0.034]);
+    b.ring.visible = !!q0 && Math.sin(t * 6) > -0.35;
+    if (q0) { const wide = hint === 'test' ? [2.75, 0.95] : hint === 'cover' ? [2.35, 0.62] : [1, 1]; b.ring.position.set(q0[0], q0[1], q0[2] + (hint === 'lever' ? 0.012 : 0.004)); b.ring.scale.set(wide[0], wide[1], 1); }
     b.cover.material = on('cover') || on('close') || on('see') ? lit() : solid();
     b.led[0].visible = !!b.done; b.led[1].visible = !!r && r.live && Math.sin(t * 7) > -0.3;
     for (const key of Object.keys(KEYS)) {
@@ -394,6 +436,7 @@ export function createRepair(R) {
       R.sfx('forgeFine', {gain: 0.7, at});
       R.toast(x.how === 'patch' ? 'Скрутка держит' : `${b.m.name}: исправно`, x.how === 'patch' ? '40 %, до мастерской доедет' : 'приборы в норме', 5);
     } else if (f.kind === 'repair_tested' && !x.ok) {
+      b.tried = Object.values(caseOf(x.id)?.units ?? {}).filter((v) => v === 'new').length;
       R.sfx('forgeProbe', {gain: 0.7, at, bad: true});
       R.toast('Не помогло', 'причина в другом узле: сверьте приборы', 4);
     }
@@ -406,6 +449,8 @@ export function createRepair(R) {
       if (cur && !cur.done && cur.d < 8 && caseOf(cur.id)?.live && !T.forgeStandHum) T.forgeStandHum = {gain: 0.05 * ear.fall(cur.d, 1, 8), pos: ear.toEar(toSys(cur, [0, 0, 0]))};
     },
     get look() { return look; }, get act() { return act; }, get knee() { return knee; }, rise,
+    /** The next move at a box: {say, at?}. */
+    next(id) { const b = boxes.get(id), r = caseOf(id); return b && r ? nextOf(b, r) : null; },
     /** For the bots: a point of a box in the system frame. */
     pointOf(id, what, k = 0) {
       const b = boxes.get(id), r = caseOf(id);

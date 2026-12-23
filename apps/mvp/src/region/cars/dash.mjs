@@ -80,18 +80,19 @@ function drive(c, w, h, s, kind, C) {
   const kmh = Math.round(Math.abs(s.speed ?? 0) * 3.6), lim = Math.round((s.limit ?? 0) * 3.6);
   const over = lim > 0 && kmh > lim + 2;
   // ---- the speed, on the left, under the driver's nose
-  const A = w * 0.315;
-  p.text(kmh, A - 78, 152, 158, over ? COL.amber : COL.text, {weight: 700, align: 'right'});
-  p.text('км/ч', A - 66, 152, 40, COL.dim);
+  const A = w * 0.315, low = Math.max(0, 323 - h); // the truck's screen is a little lower
+  p.text(kmh, A - 102, 152 - low * 0.3, 158, over ? COL.amber : COL.text, {weight: 700, align: 'right', max: A - 120});
+  p.text('км/ч', A - 91, 152 - low * 0.3, 40, COL.dim);
   const top = kind === 'truck' || kind === 'tanker' ? 90 : 120;
   const bw = A - 34;
-  p.box(22, 176, bw, 16, '#13222a', 8);
-  p.box(22, 176, Math.max(16, bw * clamp(kmh / top)), 16, over ? COL.amber : COL.cyan, 8);
-  if (lim > 0) { const x = 22 + bw * clamp(lim / top); p.box(x - 3, 168, 6, 32, COL.text, 2); }
+  const by = 176 - low * 0.6;
+  p.box(22, by, bw, 16, '#13222a', 8);
+  p.box(22, by, Math.max(16, bw * clamp(kmh / top)), 16, over ? COL.amber : COL.cyan, 8);
+  if (lim > 0) { const x = 22 + bw * clamp(lim / top); p.box(x - 3, by - 8, 6, 32, COL.text, 2); }
   // What the wheels do.
   const mode = s.handbrake ? ['СТОЯНКА', COL.amber] : !s.engine ? ['ВЫКЛ', COL.faint] : s.reverse ? ['НАЗАД', COL.amber] : ['ХОД', COL.green];
-  const cw = p.chip(mode[0], 22, 250, mode[1], 42);
-  if (lim > 0) p.text(`до ${lim}`, 22 + cw + 22, 250, 42, COL.dim);
+  const cw = p.chip(mode[0], 22, 249 - low, mode[1], 42);
+  if (lim > 0) p.text(`до ${lim}`, 22 + cw + 22, 249 - low, 42, COL.dim, {max: A - 22 - cw - 40});
   // ---- the way, in the middle
   const B0 = w * 0.342, B1 = w * 0.728;
   c.fillStyle = COL.line; c.fillRect(B0 - 14, 18, 3, h - 88); c.fillRect(B1 + 6, 18, 3, h - 88);
@@ -105,13 +106,11 @@ function drive(c, w, h, s, kind, C) {
     c.fillStyle = COL.cyan; c.beginPath(); c.moveTo(0, -46); c.lineTo(30, 25); c.lineTo(0, 9); c.lineTo(-30, 25); c.closePath(); c.fill();
     c.restore();
     p.text(metres(d.dist), cx + 74, 106, 82, COL.text, {weight: 700, max: B1 - cx - 82});
-    p.text(d.name ?? '', B0 + 4, 186, 44, COL.cyan, {max: B1 - B0 - 12});
-    p.text(s.road || 'вне дороги', B0 + 4, 240, 40, COL.dim, {max: B1 - B0 - 12, weight: 500});
+    p.text(d.name ?? '', B0 + 4, 186 - low * 0.4, 44, COL.cyan, {max: B1 - B0 - 12});
+    p.text(s.road || 'вне дороги', B0 + 4, 240 - low * 0.8, 40, COL.dim, {max: B1 - B0 - 12, weight: 500});
   } else {
-    // No target: the road, the course, and how the machine stands.
-    const hd = ((s.heading ?? 0) % 360 + 360) % 360;
-    p.text(`${String(Math.round(hd) % 360).padStart(3, '0')}°`, B1 - 12, 60, 46, COL.dim, {align: 'right'});
-    p.text(s.road || 'Вне дороги', B0 + 6, 60, 46, COL.cyan, {max: B1 - B0 - 128});
+    // No target: the road and how the machine stands (the course is in the line below).
+    p.text(s.road || 'Вне дороги', B0 + 4, 60, 46, COL.cyan, {max: B1 - B0 - 14});
     lean(c, p, C, B0 + 104, 178, s, kind);
   }
   // ---- energy and body, on the right
@@ -125,9 +124,15 @@ function drive(c, w, h, s, kind, C) {
   row(56, 'Заряд', e, e > 0.3 ? COL.cyan : e > 0.12 ? COL.amber : COL.red);
   row(140, 'Корпус', hu, health(hu * 100));
   const deg = Number.isFinite(s.temp) ? `${Math.round(s.temp)} °C` : '';
-  if (kind === 'truck' || kind === 'tanker') p.text(`${(s.cargo_t ?? 0).toFixed(1).replace('.', ',')} т`, C0, 236, 42, COL.text);
-  else if (s.turret) p.text(s.turret.target ? `${metres(s.turret.target.dist)}` : 'орудие', C0, 236, 42, s.turret.target ? COL.red : COL.dim);
-  if (deg) p.text(deg, C1, 236, 42, (s.temp ?? 0) > 95 ? COL.red : (s.temp ?? 0) > 75 ? COL.amber : COL.dim, {align: 'right'});
+  if (kind === 'truck' || kind === 'tanker') p.text(`${(s.cargo_t ?? 0).toFixed(1).replace('.', ',')} т`, C0, 236 - low * 0.8, 42, COL.text);
+  else if (s.turret?.target) p.text(metres(s.turret.target.dist), C0, 236 - low * 0.8, 42, COL.red, {max: CW - 116});
+  else if (s.turret) {
+    const y = 236 - low * 0.8, hot = clamp(s.turret.heat ?? 0), col = hot > 0.85 ? COL.red : hot > 0.6 ? COL.amber : COL.cyan;
+    p.box(C0, y - 27, 40, 26, COL.dim, 5); p.box(C0 + 40, y - 20, 62, 12, '#13222a', 3);
+    if (hot > 0.02) p.box(C0 + 40, y - 20, 62 * hot, 12, col, 3);
+    p.box(C0 + 102, y - 24, 9, 20, COL.dim, 2);
+  }
+  if (deg) p.text(deg, C1, 236 - low * 0.8, 42, (s.temp ?? 0) > 95 ? COL.red : (s.temp ?? 0) > 75 ? COL.amber : COL.dim, {align: 'right'});
   // ---- the line of words at the bottom
   const y0 = h - 58;
   const warn = (s.warn ?? []).filter(Boolean);
@@ -143,8 +148,8 @@ function drive(c, w, h, s, kind, C) {
     const lamp = (x, name, on, col) => { p.box(x, y0 + 17, 26, 16, on ? col : '#24343c', 4); p.text(name, x + 38, y0 + 40, 40, on ? COL.text : COL.faint, {weight: 500}); };
     lamp(34, 'фары', !!s.lights, COL.cyan);
     lamp(222, 'мотор', !!s.engine, COL.green);
-    const pr = `уклон ${signed(s.pitch)}  крен ${signed(s.roll)}`;
-    p.text(pr, w - 34, y0 + 40, 40, Math.max(Math.abs(s.pitch ?? 0), Math.abs(s.roll ?? 0)) > 0.35 ? COL.amber : COL.dim, {align: 'right', weight: 500});
+    const steep = d && Math.max(Math.abs(s.pitch ?? 0), Math.abs(s.roll ?? 0)) > 0.35, course = ((Math.round(s.heading ?? 0) % 360) + 360) % 360;
+    p.text(d ? `уклон ${signed(s.pitch)}  крен ${signed(s.roll)}` : `курс ${String(course).padStart(3, '0')}°`, w - 34, y0 + 40, 40, steep ? COL.amber : COL.dim, {align: 'right', weight: 500});
   }
 }
 /** Pitch and roll arrive in radians; the screen says whole degrees. */
@@ -188,8 +193,8 @@ function plan(c, w, h, s, kind, C, yaw) {
   }
   c.restore();
   // The four works, each with its lamp and a number when it is not whole.
-  const x = truck ? w * 0.53 : w * 0.57;
-  [['battery', 'батарея'], ['motor', 'мотор'], ['computer', 'мозг'], ['cooler', 'охлажд.']].forEach(([id, name], i) => {
+  const x = w * (truck ? 0.53 : 0.52);
+  [['battery', 'батарея'], ['motor', 'мотор'], ['computer', 'компьютер'], ['cooler', 'охлажд.']].forEach(([id, name], i) => {
     const v = P[id] ?? 100, y = 56 + i * 58, col = health(v);
     p.box(x, y - 27, 14, 30, col, 4);
     p.text(name, x + 26, y, 41, v >= 60 ? COL.text : col, {weight: 500, max: w - x - 34});
@@ -231,6 +236,19 @@ function sight(c, w, h, s, kind, C, yaw) {
 
 const PAGES = {main: drive, side: plan, sight};
 
+/** A dying computer: now and then the picture slips sideways in bands. Between the fits it reads well. */
+const sick = (s) => (s.parts?.computer ?? 100) < 25;
+function slip(ctx, r, s) {
+  const n = Math.floor((s.t ?? 0) * 7), rnd = (i) => { const q = Math.sin((n * 7.13 + i * 3.71 + r.y) * 12.9898) * 43758.5453; return q - Math.floor(q); };
+  if (rnd(0) > (s.parts.computer > 0 ? 0.3 : 0.5)) return;
+  for (let i = 1; i <= 3; i++) {
+    const h = Math.round(r.h * (0.05 + 0.12 * rnd(i))), y = Math.round((r.h - h) * rnd(i + 5)), dx = Math.round((rnd(i + 9) - 0.5) * r.w * 0.16);
+    ctx.drawImage(ctx.canvas, r.x, r.y + y, r.w, h, dx, y, r.w, h);
+    ctx.fillStyle = i % 2 ? 'rgba(255,90,80,.16)' : 'rgba(79,214,255,.14)'; ctx.fillRect(0, y, r.w, h);
+  }
+  ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(0, Math.round(r.h * rnd(14)), r.w, 3);
+}
+
 /** Draw a screen's page into its rectangle of the picture. */
 export function drawScreen(ctx, id, r, s, kind, yaw = 0) {
   ctx.save();
@@ -242,8 +260,11 @@ export function drawScreen(ctx, id, r, s, kind, yaw = 0) {
   // its width. The sight is not: its words keep their size on a small glass.
   const base = {main: 1020, side: 459}[id] ?? r.w;
   const k = r.w / base;
+  ctx.save();
   ctx.scale(k, k);
   PAGES[id]?.(ctx, base, r.h / k, s, kind, FACES[kind] ?? COL, yaw);
+  ctx.restore();
+  if (id !== 'sight' && sick(s)) slip(ctx, r, s);
   ctx.restore();
 }
 /** What a parked vehicle's screens show: only its name, dim. */
@@ -262,5 +283,5 @@ export function dashKey(s) {
   const near = s.dest ? (s.dest.dist < 995 ? Math.round(s.dest.dist / 5) : 1000 + Math.round(s.dest.dist / 100)) : -1;
   return [q(s.speed, 3.6), q(s.limit, 3.6), q(s.energy, 1), q(s.hull, 1), Object.values(s.parts ?? {}).map((v) => Math.round(v / 5)).join(), !!s.reverse, !!s.handbrake, !!s.lights, !!s.engine,
     q(s.pitch, 57.3), q(s.roll, 57.3), s.dest ? 0 : q(s.heading, 0.5), s.road, s.dest?.name, near, s.dest ? Math.round(s.dest.turn / 4) : 0, (s.cargo ?? []).join(), q(s.cargo_t, 10), q(s.temp, 0.5),
-    s.turret ? q(s.turret.heat, 25) + (s.turret.target ? `${s.turret.target.name}${Math.round(s.turret.target.dist / 5)}` : '') : '', (s.warn ?? []).join('|'), warn].join(';');
+    s.turret ? q(s.turret.heat, 25) + (s.turret.target ? `${s.turret.target.name}${Math.round(s.turret.target.dist / 5)}` : '') : '', (s.warn ?? []).join('|'), warn, sick(s) ? Math.floor((s.t ?? 0) * 7) : ''].join(';');
 }
