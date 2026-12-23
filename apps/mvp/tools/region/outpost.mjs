@@ -44,10 +44,8 @@ export function build() {
   P.solid('hopper', [77, 0, 47.5], [80.6, 1.1, 49.9], {id: 'ore_hopper', style: 'hopper'});
   P.spot('intake', 'ore_intake', [78.8, 1.1, 49.9], {goods: ['ore_fe', 'ore_ti', 'ore_cu'], yaw: 180, name: 'Приём руды'});
   // The outcrop: rock over a vein, at the foot of the crater's wall.
-  for (const [i, [x0, x1, z0, z1, h]] of [[78, 93, 58, 94, 5.5], [84, 106, 50, 94, 9], [76, 86, 90, 100, 3.4]].entries()) P.solid('rock', [x0, 0, z0], [x1, h, z1], {id: `outcrop_${i + 1}`, style: 'rock', seed: 40 + i});
+  for (const [i, [x0, x1, z0, z1, h]] of [[78, 93, 58, 94, 5.5], [76, 86, 90, 100, 3.4]].entries()) P.solid('rock', [x0, 0, z0], [x1, h, z1], {id: `outcrop_${i + 1}`, style: 'rock', seed: 40 + i});
   [['ore_fe', 64], ['ore_fe', 69.5], ['ore_ti', 75], ['ore_ti', 80.5], ['ore_cu', 86]].forEach(([good, z], i) => P.spot('face', `face_${i + 1}`, [78, 1.35, z], {normal: [-1, 0, 0], good, size: [2.4, 1.8]}));
-  // More of the wall's rock comes through the ground at its foot, so that the crater has a shape from the yard.
-  for (const [i, [x0, x1, z0, z1, h]] of [[84, 101, -66, -47, 5], [-22, 8, -116, -100, 6.5], [-100, -84, -72, -50, 4.4], [-119, -101, 2, 32, 7], [-96, -80, 66, 88, 5], [36, 60, 104, 119, 4.6]].entries()) P.solid('rock', [x0, 0, z0], [x1, h, z1], {id: `foot_${i + 1}`, style: 'rock', seed: 60 + i});
   P.park('park_1', 66, 26.5, 180); P.park('park_2', 71.4, 26.5, 180);
   P.mast('mast_ore', 54.2, 79, 11); P.mast('mast_road', 82.4, 46.6, 11); P.mast('mast_cars', 77.6, 30.6, 9);
   // For whoever comes by road, and for whoever comes from the pad.

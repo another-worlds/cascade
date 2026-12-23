@@ -90,6 +90,7 @@ export function createHints({game, work, view, devices, persist = true}) {
   let lastWheel = -1e9;
 
   function used(code) {
+    if (code === 'KeyM') idle.on = false; // he asks for the map: the band does not turn to its first page
     if (!g.seated) return;
     const row = rows.find((r) => r.code === code && r.a > 0.2);
     if (!row) return;
