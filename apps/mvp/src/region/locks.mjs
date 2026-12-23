@@ -325,10 +325,14 @@ export function createLocks(R) {
       c.wait = (inside && !lv) || (before && c.side === mine) ? c.left : 0;
       c.taken = before && c.side !== mine && !!c.st?.busy;
       if ((inside && (c.doors[c.side]?.k ?? 1) < 1) || before) g.waits = true;
+      // Or the chamber waits for him: somebody is in it, or he stands in its doorway himself.
+      const w = lv && e && onFloor(c, e) ? fromDoor(c, c.side, e) : [99, 99], door = w[0] > -WAY && w[1] < 1.1;
+      c.come = door && w[0] < NEAR + 0.4 && !!c.st?.waits;
+      c.stuck = door && inside && !c.come ? (c.stuck || g.t) : 0;
     }
     // Two sets of screens for the two nearest.
     if (g.t > sets || sets > g.t + 1) {
-      sets = g.t + 0.3;
+      sets = g.t + 0.3; L.cull(eyeS);
       const want = near.slice().sort((a, b) => a.r - b.r).slice(0, L.sets.length);
       for (const s of L.sets) if (s.c && !want.includes(s.c)) L.drop(s);
       for (const c of want) if (!L.sets.some((s) => s.c === c)) { const s = L.sets.find((x) => !x.c); if (s) L.hang(s, c); }
@@ -395,10 +399,14 @@ export function createLocks(R) {
     /** Of a chamber by its key `place/id`. */
     of: (key) => chambers.find((c) => c.key === key) ?? null,
     step,
+    /** One line for a part that has its own words now (who is led by a guard, prison.mjs). */
+    word() { const c = near.find((x) => x.come || (x.inside && x.wait > 0.35)); return !c ? null : c.come ? 'войдите в шлюз: дверь закроется за вами' : `шлюз: ${c.side === ROOM ? 'наддув' : 'откачка'} · ${secs(c)} с`; },
     /** Words on the visor only for who must wait. */
     prompt() {
-      const c = near.find((x) => x.wait > 0.35 || x.taken);
+      const c = near.find((x) => x.wait > 0.35 || x.taken || x.come || (x.stuck && g.t - x.stuck > 1.2));
       if (!c) return null;
+      if (c.come) return ['Войдите в шлюз', 'дверь закроется за вами'];
+      if (c.stuck) return ['Отойдите от двери', 'шлюз закроет её и сменит воздух'];
       if (c.taken) return ['Шлюз занят', 'откроется, когда из него выйдут'];
       if (c.inside && c.dump == null) hinted = hinted || g.t;
       return [`Шлюз: ${c.dump != null ? 'сброс' : c.side === ROOM ? 'наддув' : 'откачка'} · ${secs(c)} с`, c.inside && c.side === VOID && c.p < 0.5 ? 'дышите из скафандра' : g.t - hinted < 12 && c.inside ? 'пульт на стене: вернуть назад или сорвать рычаг' : ''];

@@ -8,8 +8,9 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {Kit, bbox, solidMaterial, P} from '../things.mjs';
 import {COL, FONT} from '../../ui/panel.mjs';
 
-/** What the light says: go in, wait (it blinks), nobody passes, calm white, the dark of no air. */
-export const LAMP = {go: [0.2, 1.9, 0.75], wait: [2.4, 1.15, 0.1], stop: [2.4, 0.16, 0.08], off: [0.16, 0.10, 0.03], calm: [1.5, 1.6, 1.7], thin: [0.10, 0.30, 0.62]};
+/** What the light says: go in, wait (it blinks), nobody passes, calm white, the dark of no air.
+ *  Brighter ones the tone curve of the picture washes out: red would be salmon, green mint. */
+export const LAMP = {go: [0.0, 0.62, 0.10], wait: [1.15, 0.40, 0.0], stop: [1.05, 0.016, 0.01], off: [0.10, 0.055, 0.015], calm: [1.5, 1.6, 1.7], thin: [0.06, 0.27, 0.62]};
 const AIR = [0.20, 0.75, 1.0];
 /** The screen on the plate, metres from the plate's middle: x, width, height; the lever's pivot. */
 export const SCREEN = {x: -0.105, w: 0.35, h: 0.45, z: 0.0785}, LEVER = {x: 0.215, y: -0.10, z: 0.074};
@@ -99,7 +100,7 @@ const field = () => new THREE.ShaderMaterial({
     void main() {
       #include <logdepthbuf_fragment>
       vec2 p = vP, s = vS.xy;
-      float e = min(min(p.x, s.x - p.x), min(p.y, s.y - p.y)), big = step(6.0, s.x);
+      float e = min(min(p.x, s.x - p.x), min(p.y, s.y - p.y)), big = step(8.0, s.x);
       // The air sinks along the field in thin curtains; the edge burns, where the emitters are.
       float sink = n2(vec2(p.x * 0.9 + 0.3 * sin(p.y * 0.8 + uTime * 0.4), p.y * 0.35 + uTime * 0.55 + vS.z * 7.0));
       float fine = n2(vec2(p.x * 7.0, p.y * 1.1 + uTime * 1.6));
@@ -176,6 +177,8 @@ export function buildLook(R, chambers, curtains) {
     return groups.get(place);
   };
   const flag = (o) => { o.userData.keep = o.userData.noCast = true; o.frustumCulled = false; return o; };
+  /** What stands still is drawn only in the picture, and from no farther than `far` metres. */
+  const still = (o, far) => { if (o.isInstancedMesh) o.computeBoundingSphere(); else o.geometry.computeBoundingSphere(); o.frustumCulled = true; o.userData.far = far; return o; };
 
   for (const place of new Set([...chambers.map((c) => c.place), ...curtains.map((c) => c.place)])) {
     const G = groupOf(place), own = chambers.filter((c) => c.place === place), k = new Kit(), lamps = [], levers = [];
@@ -219,26 +222,27 @@ export function buildLook(R, chambers, curtains) {
       c.lamps.push(lamp(n, at((c.min[u] + c.max[u]) / 2, c.max[1] - t - 0.002), w - 2 * t, 0.008, t * 0.42));
       c.lamps.push(lamp(n, at((c.min[u] + c.max[u]) / 2, c.min[1] + 0.008), w - 2 * t, 0.012, t * 0.42));
     }
-    if (k.list.length) { const o = flag(new THREE.Mesh(k.merge(), mat)); o.frustumCulled = true; o.name = `locks:${place}:body`; o.receiveShadow = true; G.add(o); }
+    const gates = curtains.some((c) => c.place === place && c.kind === 'gate');
+    if (k.list.length) { const o = still(flag(new THREE.Mesh(k.merge(), mat)), gates ? 600 : 250); o.name = `locks:${place}:body`; o.receiveShadow = true; G.add(o); }
     if (lamps.length) {
       const o = flag(new THREE.InstancedMesh(box, lampMat, lamps.length)); o.name = `locks:${place}:lamps`;
       lamps.forEach((m, i) => { o.setMatrixAt(i, m); o.setColorAt(i, Q.setRGB(...LAMP.off)); });
-      G.add(o);
+      G.add(still(o, gates ? 4000 : 900));
       for (const c of own) c.mesh = o;
       for (const c of curtains) if (c.place === place && c.lamps) { for (const i of c.lamps) o.setColorAt(i, Q.setRGB(...AIR.map((v) => v * (c.worn ? 0.7 : 1.5)))); c.mesh = o; }
     }
     if (levers.length) {
       const o = flag(new THREE.InstancedMesh(geoLever, mat, levers.length)); o.name = `locks:${place}:levers`;
       levers.forEach(({c, q}, i) => { (c.levers ??= []).push({i, q, o}); setLever({i, q, o}, 0); });
-      G.add(o);
+      G.add(still(o, 60));
     }
     // The leaves of a chamber that no place draws.
     for (const c of own.filter((q) => q.def.own)) {
       const q = c.def.doors[0], h = q.max[1] - q.min[1], N = Math.round((q.max[2 - c.def.axis] - q.min[2 - c.def.axis]) / 2 / 0.5);
       const first = flag(new THREE.InstancedMesh(leafGeo(h, true), mat, 4)), rest = flag(new THREE.InstancedMesh(leafGeo(h, false), mat, 4 * (N - 1)));
-      for (const o of [first, rest]) { o.name = `locks:${place}:leaves`; o.receiveShadow = true; o.castShadow = false; G.add(o); }
       c.leaves = {first, rest, N};
       for (const i of [0, 1]) setLeaf(c, i, 0);
+      for (const o of [first, rest]) { o.name = `locks:${place}:leaves`; o.receiveShadow = true; o.castShadow = false; G.add(still(o, 900)); }
     }
     // The fields themselves, one drawing a place; the ship's doors have each their own.
     const all = curtains.filter((q) => q.place === place);
@@ -252,7 +256,7 @@ export function buildLook(R, chambers, curtains) {
         g.setAttribute('aUv', new THREE.BufferAttribute(a, 2)); g.setAttribute('aSize', new THREE.BufferAttribute(b, 4)); g.deleteAttribute('uv');
         return g;
       })), air));
-      o.name = `locks:${place}:curtains`; o.renderOrder = 6; G.add(o);
+      o.name = `locks:${place}:curtains`; o.renderOrder = 6; G.add(place === 'ship' ? o : still(o, gates ? 4000 : 300));
       for (const c of own2) c.field = o;
     }
   }
@@ -279,9 +283,16 @@ export function buildLook(R, chambers, curtains) {
   const home = groups.values().next().value;
   for (const x of sets) for (const s of Object.values(x.s)) { home.add(s.o); s.o.visible = true; s.o.position.set(0, -900, 0); }
 
+  // Where each place has its own of all this, for the distance.
+  const spans = [...groups].filter(([place]) => place !== 'ship').map(([place, G]) => {
+    const at = [...chambers.filter((c) => c.place === place).map((c) => c.mid), ...curtains.filter((c) => c.place === place).map((c) => c.mid)], c = [0, 1, 2].map((i) => at.reduce((s, p) => s + p[i], 0) / at.length);
+    return {G, c, r: Math.max(...at.map((p) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]))), f: R.g.frames[place]};
+  });
   let hit = 0;
   return {
     groups, sets, setLever, setLeaf,
+    /** What is too far from the eyes is not drawn; asked twice a second. */
+    cull(eye) { for (const {G, c, r, f} of spans) { const q = f.toLocal(eye), d = Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]) - r; for (const o of G.children) if (o.userData.far) o.visible = d < o.userData.far; } },
     /** Light of a chamber's lamps: `list` of numbers, a colour. */
     light(o, list, rgb) { for (const i of list) o.setColorAt(i, Q.setRGB(...rgb)); o.instanceColor.needsUpdate = true; },
     air: AIR,

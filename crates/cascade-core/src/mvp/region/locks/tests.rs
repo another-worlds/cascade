@@ -412,11 +412,14 @@ fn a_guard_waits_for_the_one_he_leads() {
         assert!(t < 10.0, "not caught: {:?}", w.region.prison.guards[g]);
     }
     assert_eq!(w.region.prison.guards[g].duty, Duty::Lead);
-    // He walks some metres behind and stands still when the guard does.
-    let (mut t, mut both) = (0.0, false);
+    // He walks some metres behind and stands still when the guard does, that is
+    // in the doorway: the visor's «come in» (`waits`) brings him nearer.
+    let (mut t, mut both, mut asked) = (0.0, false, false);
     while w.region.locks.list[i].def.from_door(ROOM, me.feet).0 < 1.5 {
         let to = w.region.prison.guards[g].pos;
-        if dist(to, me.feet) > 1.7 {
+        let waits = w.region.locks.list[i].json()["waits"] == true;
+        asked |= waits;
+        if dist(to, me.feet) > if waits { 1.7 } else { 3.2 } {
             me.go(&mut w, to, 2.4);
         } else {
             me.stand(&mut w);
@@ -434,5 +437,5 @@ fn a_guard_waits_for_the_one_he_leads() {
             w.region.locks.list[i]
         );
     }
-    assert!(both, "one cycle for the two of them");
+    assert!(both && asked, "one cycle for the two of them");
 }

@@ -544,6 +544,8 @@ impl Lock {
             "phase": phase, "side": self.side, "k": self.k, "left": (self.left() * 100.0).round() / 100.0,
             "s": self.seconds(), "busy": self.busy, "ask": self.ask, "call": self.call, "dump": self.dump,
             "rush": self.rushes, "blown": self.blown,
+            // Somebody in it is ready to go: the door waits for the one behind.
+            "waits": self.turn.is_some(),
             "lack": self.lack_g as f64 / self.def.grams().max(1) as f64,
         })
     }
