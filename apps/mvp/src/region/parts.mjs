@@ -121,12 +121,12 @@ const styles = {
   },
   // ----- stores
   shelf(B, s, K) {
-    const F = turned(B, s), T = B.T, w = F.W / 2, d = F.D / 2, y0 = s.min[1], y = s.max[1], top = y0 + (s.top ?? 2), R = rng(Math.round(s.min[0] * 71 + s.min[2] * 37));
+    const F = turned(B, s), T = B.T, w = F.W / 2, d = F.D / 2, y0 = s.min[1], y = s.max[1], top = y0 + (s.top ?? 2), low = top - y0 < 0.9, R = rng(Math.round(s.min[0] * 71 + s.min[2] * 37)); // a low one: what lies on it is its top
     K.set({c: T.trim, r: 0.45, m: 0.45}); const n = Math.max(1, Math.round(F.W / 1.6));
     for (let i = 0; i <= n; i++) for (const v of [-d + 0.025, d - 0.025]) { const u = lerp(-w + 0.025, w - 0.025, i / n); F.box(u - 0.022, y0, v - 0.022, u + 0.022, top, v + 0.022, {faces: 'NSEWT'}); }
     K.set({c: T.shell2, r: 0.6, m: 0.2}); F.box(-w, y0 + 0.1, -d + 0.005, w, top - 0.02, -d + 0.02);
-    for (const [q, c] of [[y0 + 0.12, T.steel], [y0 + 0.58, T.steel], [y, T.steel], [top, T.steel]]) { K.set({c, r: 0.4, m: 0.5}); F.box(-w, q - 0.035, -d, w, q, d, {bevel: 0.008, step: 0.8}); K.set({c: T.accent, r: 0.45}); F.box(-w, q - 0.03, d, w, q - 0.006, d + 0.006); }
-    for (const [q, hh] of [[y0 + 0.12, 0.3], [y0 + 0.58, 0.3], [top, 0.28]]) for (let u = -w + 0.08; u < w - 0.4;) {
+    for (const [q, c] of low ? [[y0 + 0.1, T.steel], [y, T.steel]] : [[y0 + 0.12, T.steel], [y0 + 0.58, T.steel], [y, T.steel], [top, T.steel]]) { K.set({c, r: 0.4, m: 0.5}); F.box(-w, q - 0.035, -d, w, q, d, {bevel: 0.008, step: 0.8}); K.set({c: T.accent, r: 0.45}); F.box(-w, q - 0.03, d, w, q - 0.006, d + 0.006); }
+    for (const [q, hh] of low ? [[y0 + 0.1, y - y0 - 0.17]] : [[y0 + 0.12, 0.3], [y0 + 0.58, 0.3], [top, 0.28]]) for (let u = -w + 0.08; u < w - 0.4;) {
       const bw = 0.32 + R() * 0.24; if (u + bw > w - 0.05) break;
       if (R() > 0.24) { K.set({c: [T.accent, T.second, T.shell2, 0x4b7f94, T.steel][Math.floor(R() * 5)], r: 0.55}); F.box(u, q, -d + 0.05, u + bw - 0.04, q + hh * (0.7 + R() * 0.3), d - 0.05, {bevel: 0.012, faces: 'NSEWT'}); K.set({c: 0xe6e6e0, r: 0.8}); F.box(u + bw * 0.25, q + 0.07, d - 0.05, u + bw * 0.62, q + 0.14, d - 0.045); }
       u += bw;

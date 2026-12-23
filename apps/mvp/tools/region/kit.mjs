@@ -297,7 +297,9 @@ export class Place {
   shelf(id, x, z, yaw, {w = 2, d = 0.5, y = 0, h = 1.05, top = 2, things, ...extra} = {}) {
     const f = ahead(yaw), along = Math.abs(f[1]) > 0.5, c = [x + f[0] * d / 2, z + f[1] * d / 2];
     this.solid('shelf', ...foot(c[0], c[1], yaw, w, d, y, y + h), {id: `${id}_rack`, style: 'shelf', yaw, top});
-    return this.spot('shelf', id, [c[0], y + h, c[1]], {yaw, size: along ? [w, d] : [d, w], ...(things ? {things: things.map(thing)} : {}), ...extra});
+    // Written in the place's axes; the core turns them with the shelf (person.rs), so a shelf on a side wall gives them turned back.
+    const lie = (t) => { const q = thing(t); return along || !q.at ? q : {...q, at: v2([q.at[1] * f[0], -q.at[0] * f[0]])}; };
+    return this.spot('shelf', id, [c[0], y + h, c[1]], {yaw, size: along ? [w, d] : [d, w], ...(things ? {things: things.map(lie)} : {}), ...extra});
   }
   /** A locker 0.6 m wide against a wall. */
   locker(id, x, z, yaw, extra = {}) {

@@ -57,6 +57,10 @@ ask for a way to make looting faster.
    collider covers. Its boxes go into `tools/region/bodies.json`, the generator makes
    hidden solids of them and proves again that every spot can be walked to. The people
    of the places stop the body too (`folk.mjs`). Leaves and cables give way.
+   The other half of the same rule: **whatever one is told to use is seen and lies on
+   something.** The data puts a thing on a wall or a shelf, the look puts the furniture
+   round it, so `tools/check-seen.mjs` draws lines from the eyes at every free floor near
+   the thing, through the drawn triangles.
 10. **In a dark room only what burns gives light.** The light of the places is baked, so
    the surfaces, the people and the small things ask one function how much of it is left
    at their point (`daily/dark.mjs`), and the sun, which no wall stops for a small thing,
@@ -68,6 +72,8 @@ ask for a way to make looting faster.
   line in the table `DOES` of `daily.mjs`.
 - After a change of what a place looks like, run `check-bodies.mjs` again. A body that
   moves is named in its list `MAY` with the reason.
+- After the same change run `check-seen.mjs`. What the looks draw on a wall and a switch
+  must not hide under is named in `RIBS` of `tools/region/daily.mjs`.
 - Such a box can stand where only a thin thing is drawn (a handrail over a stair, the
   readout beside a range) and shut a way or a line of fire. The ways of the prison's
   guards are tested for it in the core; elsewhere the bots find it, because they walk

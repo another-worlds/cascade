@@ -694,7 +694,8 @@ the step `choice`, a new term to `cell`.
 containers have `route-cargo.mjs`, by parts: `--only=yard,cold`; the weapons
 `route-arms.mjs`; what one touches `route-touch.mjs`; the ship beside walls, from
 every pad, `route-near.mjs`; living in it `route-aboard.mjs`), `jumps.mjs` (every
-debugger entry). `check-bodies.mjs BUILD_DIR` finds what one walks through; run it
+debugger entry). `check-seen.mjs BUILD_DIR` finds what one is told to use and cannot see.
+`check-bodies.mjs BUILD_DIR` finds what one walks through; run it
 after a change of a place's look (`--write`, then `gen-region.mjs`, a build of the
 core, and it again). `route-caught.mjs`: a capture or a death at every step of the
 escape and the true next step after it (`story-prison.mjs --way=again`: the second

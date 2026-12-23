@@ -96,7 +96,7 @@ const HOUSE = {
     {use: 'stove', room: 'common', at: [5.55, 0.9, -4.9], yaw: 180}, {use: 'tea', room: 'common', at: [4.7, 0.9, -4.95], yaw: 180}, {use: 'medkit', room: 'common'}, {use: 'fire', room: 'common'}, {use: 'note', room: 'common', note: 'hostel_common'}, {use: 'radio', room: 'common'},
   ],
   garage: [
-    {use: 'fire', wall: 'W', at: [14.4, 0, -6.4], yaw: 90}, {use: 'radio', at: [13.5, 0.9, -5.5], yaw: 0}, {use: 'note', at: [12.0, 0.9, -5.0], yaw: 180, note: 'garage_bench'}, {use: 'tea', at: [13.98, 0, -3.2], yaw: 90, free: true},
+    {use: 'fire', wall: 'W', at: [14.4, 0, 7.9], yaw: 90}, {use: 'radio', at: [13.5, 0.9, -5.5], yaw: 0}, {use: 'note', at: [12.0, 0.9, -5.0], yaw: 180, note: 'garage_bench'}, {use: 'tea', at: [13.98, 0, -3.2], yaw: 90, free: true},
   ],
   // Under a flat stone behind the relay: what the note in the camp tells of.
   relay: [{use: 'note', at: [0.55, 1.6, -0.8], yaw: 180, pin: true, note: 'relay_box'}, {use: 'stone', at: [2.2, 0, -8.2], yaw: 180, t: [['battery'], ['medpen'], ['crystal', {good: 'crystal', quality: 720}]]}],
@@ -109,6 +109,11 @@ export const VIEWS = {
   garrison: [{id: 'garrison_view', pos: [-40, 10.4, 36.075], yaw: 0, name: 'Вышка Кордона'}, {id: 'garrison_view_road', pos: [-36.075, 10.4, 38.4], yaw: -90, name: 'Вышка Кордона: дорога'}],
   prison: [{id: 'prison_view', pos: [-40, 12.4, 36.075], yaw: 0, name: 'Вышка «Тишины»'}, {id: 'prison_view_road', pos: [-36.075, 12.4, 38.4], yaw: -90, name: 'Вышка «Тишины»: дорога'}, {id: 'prison_well', pos: [20.8, 1.1, -38.55], yaw: 0, name: 'Колодец в карьер'}],
   relay: [{id: 'relay_view', pos: [0, 1.4, -5.95], yaw: 0, name: 'Релейная: весь район'}, {id: 'relay_view_w', pos: [-5.95, 1.4, 0], yaw: 90, name: 'Релейная: запад'}, {id: 'relay_view_e', pos: [5.95, 1.4, 0], yaw: -90, name: 'Релейная: восток'}],
+};
+/** What the looks draw on a wall and the data does not know (src/region/looks): [x0, z0, x1, z1]; a switch under a rib is not seen (tools/check-seen.mjs). */
+const RIBS = {
+  garrison: Array.from({length: 12}, (_, i) => -42.8 + i * 5.2).flatMap((x) => [[x - 0.16, -38, x + 0.16, -37.82], [x - 0.16, -35.78, x + 0.16, -35.6]]),
+  raiders: [-24, -20, -16, -12].flatMap((x) => [[x - 0.11, -43.2, x + 0.11, -43.05], [x - 0.11, -30.95, x + 0.11, -30.8]]),
 };
 /** Whose the things in the fridges and drawers are (an organisation of the district). */
 const OWNER = {hub: 'pereval', icework: 'kupol', smelter: 'pereval', works: 'pereval', farm: 'free', camp: 'free', garrison: 'garrison', prison: 'garrison', raiders: 'rust', hostel: 'kupol', garage: 'kupol', stash: 'rust'};
@@ -130,6 +135,7 @@ function sceneOf(P) {
     else if (s.kind === 'seat' || s.kind === 'bed') stands.push({p: s.exit, r: 0.42, who: s.id});
     else if (['tap', 'locker', 'bench', 'stand', 'hatch', 'shelf', 'machine', 'intake', 'loader'].includes(s.kind)) { const f = [-Math.sin((s.yaw ?? 0) * RAD), -Math.cos((s.yaw ?? 0) * RAD)], c = [p[0] + f[0] * 0.35, 0, p[2] + f[1] * 0.35]; keep.push({min: [c[0] - 0.42, p[1] - 1.4, c[2] - 0.42], max: [c[0] + 0.42, p[1] + 0.8, c[2] + 0.42], who: s.id}); void box; }
   }
+  for (const [x0, z0, x1, z1] of RIBS[P.id] ?? []) keep.push({min: [x0, 0, z0], max: [x1, 2.64, z1], who: 'a rib of the wall'});
   return {walls, stands, keep, own: []};
 }
 
