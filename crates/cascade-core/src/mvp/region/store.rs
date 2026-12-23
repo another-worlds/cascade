@@ -371,8 +371,7 @@ impl World {
 
     /// Why a thing does not go into a store, if it does not.
     fn store_refuses(&self, store: &str, t: &Thing) -> Option<String> {
-        let d = self.thing_def(&t.kind)?;
-        if let Some(why) = too_long(d.cm, data().cm) {
+        if let Some(why) = too_long(self.thing_cm(t), data().cm) {
             return Some(why);
         }
         let (need, left) = (
@@ -616,8 +615,9 @@ impl World {
         Ok(json!({"thing": t.id}))
     }
 
-    /// `store_take {hatch, to?: "stow"}`: what lies on the rollers into the hand,
-    /// or straight away to where such things are worn.
+    /// `store_take {hatch, to?: "stow"}`: what lies on the rollers into the hand;
+    /// a pack onto a free back. When the hand is busy, or with `to`, it goes
+    /// straight to where such things are worn ([`World::stow_place`]).
     fn a_store_take(&mut self, a: &Value) -> Res<Value> {
         let i = self.hatch_at(a)?;
         let id = (self.region.store.gates[i].lies.clone()).ok_or("в люке пусто")?;
@@ -625,12 +625,15 @@ impl World {
             return Err("в люке лежит другое".into());
         }
         let t = self.thing(&id).ok_or("в люке пусто")?;
-        let r = if a["to"] == "stow" {
-            let to = (self.stow_place(&t)).ok_or("убрать некуда: возьмите в руку")?;
-            self.thing_move(&id, to.clone());
-            json!({"thing": id, "to": to})
-        } else {
-            self.thing_to_hand(&id)?
+        let worn = self.stow_place(&t);
+        let busy = self.thing_in_hand().is_some();
+        let r = match worn {
+            Some(to) if busy || a["to"] == "stow" || to == TLoc::Back => {
+                self.thing_move(&id, to.clone());
+                json!({"thing": id, "to": to})
+            }
+            // It says what is in the hand, when that is why.
+            _ => self.thing_to_hand(&id)?,
         };
         let st = &mut self.region.store;
         st.gates[i].lies = None;
@@ -1139,6 +1142,11 @@ impl World {
         if scenario != "stores" {
             return None;
         }
+        // The ship comes along to a port.
+        let pad = (self.places.get(stage)).and_then(|p| p.pads.first().map(|q| q.id.clone()));
+        if let (Some(pad), Some(_)) = (pad, data().stores.get(stage).and_then(|s| s.port.as_ref())) {
+            self.put_on_pad(stage, &pad);
+        }
         let st = &mut self.region.store;
         st.parcels.clear();
         st.gates.fill(Gate::default());
@@ -1158,11 +1166,13 @@ impl World {
         for (kind, extra) in DOZEN {
             put(self, stage, kind, extra);
         }
-        // A pack with something in it.
-        let bag = put(self, stage, "backpack", "null");
-        for (kind, extra) in BAG {
-            let extra = serde_json::from_str(extra).unwrap_or(Value::Null);
-            self.thing_make(kind, extra, TLoc::Box { id: bag.clone() });
+        // A pack and a weapon case with something in them.
+        for (bag, inside) in [("backpack", &BAG[..]), ("guncase", &CASE[..])] {
+            let id = put(self, stage, bag, "null");
+            for (kind, extra) in inside {
+                let extra = serde_json::from_str(extra).unwrap_or(Value::Null);
+                self.thing_make(kind, extra, TLoc::Box { id: id.clone() });
+            }
         }
         for (store, kind, extra) in ELSEWHERE {
             if store != stage {
@@ -1183,13 +1193,14 @@ impl World {
             let a = json!({"actor_pos": eyes, "hatch": hatch, "thing": id, "to": stage});
             let _ = self.a_store_send(&a);
         }
-        Some(Ok(json!({"store": stage, "things": DOZEN.len() + 1})))
+        Some(Ok(json!({"store": stage, "things": DOZEN.len() + 2})))
     }
 }
 
 /// What the debugger puts into a store: a dozen different things.
-const DOZEN: [(&str, &str); 13] = [
+const DOZEN: [(&str, &str); 14] = [
     ("rifle", "null"),
+    ("carbine", "{\"folded\": true}"),
     ("pistol", "null"),
     ("module", "{\"quality\": 720}"),
     ("medpen", "null"),
@@ -1209,6 +1220,7 @@ const BAG: [(&str, &str); 4] = [
     ("frag", "null"),
     ("chunk", "{\"good\": \"ore_li\", \"quality\": 510}"),
 ];
+const CASE: [(&str, &str); 2] = [("smg", "null"), ("battery", "null")];
 const ELSEWHERE: [(&str, &str, &str); 5] = [
     ("city", "shotgun", "null"),
     ("hub", "hardcase", "null"),
