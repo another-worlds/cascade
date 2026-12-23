@@ -152,6 +152,34 @@ pub struct Flatten {
     /// The flat ground is the plane of the place (its floors), not a cap of
     /// the sphere: at 700 m from the centre the two are 0.8 m apart.
     pub plane: bool,
+    /// A wall round the flat ground, if the place lies on a crater's floor.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rim: Option<Rim>,
+}
+
+/// The wall of the small crater a place lies in: it rises from the edge of
+/// the flat ground to a crest and falls back to the ground outside. Who comes
+/// by land comes through a pass.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Rim {
+    /// The crest over the floor, metres; it wanders by a third of this.
+    pub height: f64,
+    /// From the place's origin to the crest.
+    pub crest: f64,
+    /// How soon the wall falls outside the crest.
+    pub fall: f64,
+    /// The passes: lines in the place's x/z plane, free of the wall for
+    /// `pass` metres to each side.
+    pub ways: Vec<Vec<[f64; 2]>>,
+    pub pass: f64,
+}
+
+impl Rim {
+    /// How far from the place's origin the wall can be felt at all.
+    pub fn reach(&self) -> f64 {
+        self.crest + 2.6 * self.fall + 10.0
+    }
 }
 
 /// The built-up area of a city: an ellipse with half axes along x and z,
