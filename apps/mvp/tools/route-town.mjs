@@ -20,7 +20,7 @@ export const TOWN = [[-12, 354], [-1, 354], [0, 358], [0, 362.6], [-4.6, 364], [
 /** From there east of the pad, between the racks and the crates, round the end of the field's wall to the garage. */
 export const FIELD = [[38, 446], [38, 495], [60, 500], [64, 540], [100, 566], [143.2, 572]];
 /** From the second bay of the freight yard back to the lock. */
-export const YARD = [[-116.2, 590], [-116.2, 572], [-104, 570], [-60, 560], [-38, 527], [-37.9, 446], [0, 445]];
+export const YARD = [[-116.5, 590.8], [-116.5, 587], [-116.2, 572], [-104, 570], [-60, 560], [-38, 527], [-37.9, 446], [0, 445]];
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   await runBot('route-town', async ({opt, log, check, shot, ev}) => {
