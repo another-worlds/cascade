@@ -275,15 +275,15 @@ async function escape(from = opt.from ?? 'cell', one = false) {
   if (on(4)) {
     await step('the yard', (B) => {
       const run = (pts) => B.walk(pts, {tol: 0.4, run: true}), beam = () => B.R.prison.W.beamAt();
-      B.walk([[22.4, -13.4]], {tol: 0.2});
       const near = (p, r) => { const b = beam(); return Math.hypot(b[0] - p[0], b[1] - p[1]) < r; };
-      // Run after the beam, wait for it behind the block, run again.
-      B.until(() => near([12, -2], 5), 20, 'the beam goes by');
-      run([[10, -6], [-7, 4]]);
-      B.walk([[-8.6, 3.9]], {tol: 0.2});
-      B.until(() => near([-14, 14], 5), 20, 'the beam goes by the block');
-      run([[-13.4, 8], [-13.6, 24]]);
-      return {alarm: B.S().alarm, light: B.S().light, ...B.where()};
+      const seen = () => { top = Math.max(top, B.S().light ?? 0); };
+      let top = 0;
+      // From the door after the beam, into the middle that it never touches; on to the bay when it has gone by.
+      B.until(() => { seen(); return near([12, -2], 4); }, 20, 'the beam goes by');
+      run([[22.4, -13.4], [10, -6], [-4, 18]]); seen();
+      B.until(() => { seen(); return near([-18, 26], 4); }, 20, 'the beam goes by the bay');
+      run([[-13.6, 24]]); seen();
+      return {alarm: B.S().alarm, light: +top.toFixed(2), ...B.where()};
     });
   }
   if (on(4)) {
@@ -349,7 +349,7 @@ async function led() {
   await step('after the guard to the cell', (B) => ({...B.follow(() => B.S().phase === 'held'), ...B.where(), robe: B.S().robe, things: Object.keys(B.R.st.person.lockers ?? {}).map((k) => [k, B.R.st.person.lockers[k].length])}));
   await shot('corridor');
   await open('prison-yard');
-  await step('into the light', (B) => { const left = B.S().left_s; B.walk([[21.2, -13.8], [13, -4]], {tol: 0.4, stop: () => B.S().alarm}); B.until(() => B.S().alarm, 40, 'the alarm'); return {left, alarm: B.S().alarm, ...B.where()}; });
+  await step('into the light', (B) => { const left = B.S().left_s; B.walk([[22.4, -13.4], [13, -4]], {tol: 0.4, stop: () => B.S().alarm}); B.until(() => B.S().alarm, 40, 'the alarm'); return {left, alarm: B.S().alarm, ...B.where()}; });
   await shot('light');
   await step('caught', (B) => { const t = B.until(() => B.S().phase === 'escort', 60, 'a hand on the shoulder'); return {t, caught: B.S().caught, left_s: B.S().left_s, card: B.S().card, by: B.S().guide}; });
   await shot('caught');
