@@ -92,7 +92,9 @@ export function createImpacts({core, game, view, work}) {
    *  slow, so the fountain stands on the ground. Without air it all flies by
    *  its own arc and is seen falling back; in air it hangs and drifts. */
   function blast(p, n, x, y, up, pull, col, t) {
-    const air = pull > 5, v = air ? 1.5 : 1, few = t - blownAt < 0.4 ? 0.45 : 1;
+    const air = pull > 5, v = air ? 1.5 : 1;
+    // Fewer puffs in a burst, and close by, where each one fills the glass.
+    const few = (t - blownAt < 0.4 ? 0.45 : 1) * clamp(dist(add(p, anchor), game.eyeWorld()) / 45, 0.35, 1);
     blownAt = t;
     const acc = up.map((q) => -q * pull * (air ? 0.7 : 1));
     const way = (rise, speed) => { const a = rnd(0, 6.283), c = Math.cos(rise) * speed, s = Math.sin(rise) * speed; return add(n.map((q) => q * s), add(x.map((q) => q * Math.cos(a) * c), y.map((q) => q * Math.sin(a) * c))); };
