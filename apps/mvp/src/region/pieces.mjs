@@ -525,7 +525,7 @@ export class Look {
     if (!this.yardLamps.length) return;
     const X = rects.flatMap((r) => [r[0], r[2]]), Z = rects.flatMap((r) => [r[1], r[3]]), step = 2.2, xs = cuts(Math.min(...X), Math.max(...X), step, X), zs = cuts(Math.min(...Z), Math.max(...Z), step, Z);
     const o = [0, 0, 0, 1], pos = [], col = [], idx = [], id = new Map(), y = YARD_Y + 0.012;
-    const own = this.buildings.filter((b) => b.min[1] < 1);
+    const own = this.buildings.filter((b) => b.min[1] < 1 && b.max[1] > 0.5); // a mine under the yard has the yard over it
     const at = (i, j) => {
       const k = i * 65536 + j; let n = id.get(k);
       if (n === undefined) { n = pos.length / 3; id.set(k, n); pos.push(xs[i], y, zs[j]); this.yard(xs[i], y, zs[j], 0, 1, 0, o); col.push((o[0] + amb) * albedo, (o[1] + amb) * albedo, (o[2] + amb * 1.08) * albedo); }
