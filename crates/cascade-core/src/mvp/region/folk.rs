@@ -1128,6 +1128,11 @@ impl World {
                 let at = (self.places.get(&s.place)).map_or(s.at, |p| p.frame.to_system(s.at));
                 self.folk_wound(i, 1_000, [0.0, 0.0, 1.0], at, "отладчик", "");
                 self.impact.panic = None;
+                // He has lain there for a while.
+                let since = self.t - 10.0;
+                if let Some(o) = self.region.folk.who.get_mut(&i) {
+                    o.dead = Some(since);
+                }
                 Ok(json!({"place": "hub", "key": key}))
             }
             _ => return None,

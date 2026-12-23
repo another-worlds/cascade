@@ -122,6 +122,7 @@ export function createHeld(R) {
       S.out = true; say('Ячейка пуста', spares() > 0 ? 'R — новая ячейка' : 'запасных нет: батарею купите или снимите с чужого оружия'); return false;
     }
     const {eye, dir} = R.eyeDir(), a = {kind: 'carbine_fire', actor_pos: eye, weapon: S.kind, dir, ...(charged ? {charged} : {})};
+    R.folk?.tell?.();
     const r = JSON.parse(R.core.act(JSON.stringify(a)));
     R.log.push({t: +g.t.toFixed(2), kind: 'carbine_fire', ok: !!r.ok, reason: r.reason ?? null, d: null, reach: 40}); if (R.log.length > 3000) R.log.shift();
     if (!r.ok) { if (r.reason) say(r.reason[0].toUpperCase() + r.reason.slice(1)); return false; }

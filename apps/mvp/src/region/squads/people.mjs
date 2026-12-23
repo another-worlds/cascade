@@ -350,7 +350,15 @@ export function createPeople(R) {
     return out;
   });
 
+  /** How one who fell lies (region/folk.mjs): `name` is `<the group's name>/<his number>`. */
+  function lying(name) {
+    const i = name.lastIndexOf('/'), G = (R.st.squads?.groups ?? []).find((q) => q.id === name.slice(0, i)), m = G && list.find((x) => x.group === G.n && x.n === +name.slice(i + 1));
+    if (!m || m.pose !== POSE.down) return null;
+    Y.setFromAxisAngle(UP, m.want + (m.rnd - 0.5) * 1.2);
+    const z = new THREE.Vector3(0, 0, m.rnd > 0.42 ? 1 : -1).applyQuaternion(Y).applyQuaternion(m.base), y = new THREE.Vector3(0, 1, 0).applyQuaternion(m.base);
+    return {feet: m.pos.slice(), to: [z.x, z.y, z.z], up: [y.x, y.y, y.z]};
+  }
   /** `guests`: () => people of another part who sit in vehicles: [{key, side, pos, pose, car, seat, face, …}]. */
-  const api = {read, draw, list, S, guests: null};
+  const api = {read, draw, list, S, guests: null, lying};
   return api;
 }

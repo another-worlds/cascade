@@ -77,6 +77,7 @@ export function createSidearm(R) {
       if (g.t > S.dry) { const sp = F.data?.fighter?.spares ?? 0; R.toast('Батарея пуста', sp > 0 ? 'R — перезарядка' : 'запасных батарей нет'); R.sfx('dry', {gain: 0.6}); S.dry = g.t + 0.6; }
       return;
     }
+    R.folk?.tell?.();
     const {eye, dir} = R.eyeDir(), r = R.act('carbine_fire', {weapon: 'pistol', dir, ...(charged ? {charged} : {})}, eye, 40, {quiet: true});
     if (!r.ok) return;
     S.battery = r.battery; S.shot = g.t; S.kick = charged ? 1.5 : 1; S.fired++;
