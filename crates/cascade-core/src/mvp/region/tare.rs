@@ -945,7 +945,7 @@ impl World {
         let x = d.inside.get(&good)?;
         self.thing_def(&x.thing)?;
         let c = self.tare(&it.id);
-        let n = hash3(0x7A2E, seal_no(&it.id), it.mass_g, 5);
+        let n = hash3(0x7A2E, seal_no(&it.id), 0, 5); // one crate, one sort of piece
         let foreign = it.owner.strip_prefix("n:");
         let mut e = json!({"g": x.g, "quality": c.cond * 10, "charge": 100});
         if let Some(name) = &x.name {
@@ -1265,6 +1265,13 @@ impl World {
                 }
                 "charge" => v["fuse"] = json!(fuse.map(|f| f.left)),
                 _ => {}
+            }
+            // The next piece, for the row on the shelf that a hand takes from.
+            if (c.open || c.pack == "bin")
+                && matches!((at, eye), (Some(p), Some(e)) if dist(p, e) < 9.0)
+                && let Some((kind, e)) = self.tare_next(it)
+            {
+                v["next"] = self.thing_preview(&kind, &e);
             }
             list.insert(it.id.clone(), v);
         }

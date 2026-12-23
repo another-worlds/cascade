@@ -1137,6 +1137,8 @@ impl World {
             .map(|d| d.class.clone())
             .unwrap_or_default();
         let needs = &self.region.data.needs;
+        // What has spoiled helps less (tare/hand.rs); of a machine it is whole.
+        let fresh = t.quality.unwrap_or(1000).clamp(200, 1000);
         match class.as_str() {
             "drink" => {
                 if t.ml <= 0 {
@@ -1159,9 +1161,9 @@ impl World {
             }
             "food" => {
                 let h = &mut self.fight.fighter;
-                h.health = (h.health + 25).min(super::super::fight::HEALTH);
+                h.health = (h.health + 25 * fresh / 1000).min(super::super::fight::HEALTH);
                 let health = h.health;
-                self.region.person.fed_until = self.t + FED_S;
+                self.region.person.fed_until = self.t + FED_S * fresh as f64 / 1000.0;
                 self.thing_gone(&t.id, "съедено");
                 Ok(json!({"used": "food", "health": health}))
             }
@@ -1170,7 +1172,7 @@ impl World {
                 if h.health >= super::super::fight::HEALTH {
                     return Err("вы здоровы".into());
                 }
-                h.health = (h.health + 60).min(super::super::fight::HEALTH);
+                h.health = (h.health + 60 * fresh / 1000).min(super::super::fight::HEALTH);
                 let health = h.health;
                 self.thing_gone(&t.id, "введено");
                 Ok(json!({"used": "med", "health": health}))
@@ -1515,6 +1517,13 @@ impl World {
             v["yaw"] = json!(yaw);
         }
         v
+    }
+
+    /// The passport of what [`World::thing_make`] would make: a thing that is
+    /// seen and not yet taken (tare.rs).
+    pub(crate) fn thing_preview(&self, kind: &str, extra: &Value) -> Value {
+        make(&self.region, &mut 0, kind, extra, TLoc::Gone)
+            .map_or(Value::Null, |t| self.thing_json(&t))
     }
 
     pub(crate) fn person_json(&self) -> Value {

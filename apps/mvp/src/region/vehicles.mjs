@@ -26,7 +26,7 @@ import {SHOTS} from '../audio/shots.mjs';
 import {addCarSounds} from './cars/sounds.mjs';
 import {createDriver} from './cars/driver.mjs';
 import {createSeatHands} from './cars/arms.mjs';
-import {containers} from './net/crates.mjs';
+import {containers, FAR} from './net/crates.mjs';
 
 addCarSounds(VOICES, SHOTS);
 
@@ -442,7 +442,7 @@ export function createVehicles(R) {
       if (!c || !s.load?.some(Boolean) || has(c, FLAG.hidden) || c.d > 1500 || (s.kind === 'truck' && s.livery === 'water')) continue;
       s.load.forEach((good, i) => {
         if (!good || s.cells?.[i]) return;
-        crates.add(M4.compose(Pv.set(...sub(toSys(c, c.def.cells[i]), eye)), tq(c.q), One), good);
+        crates.add(M4.compose(Pv.set(...sub(toSys(c, c.def.cells[i]), eye)), tq(c.q), One), good, c.d > FAR);
       });
     }
     crates.end();

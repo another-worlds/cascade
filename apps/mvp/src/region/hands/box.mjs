@@ -6,11 +6,12 @@ import * as THREE from 'three';
 import {placeMove} from './moves.mjs';
 import {createLay} from './lay.mjs';
 import {dist, clamp} from '../../game/math.mjs';
+import {ROOMS} from '../tare/things.mjs';
 
-/** Inside of the box: width, depth, height of its floor over the foot, height of its edge. */
-const W = 0.462, D = 0.302, FLOOR = 0.024, EDGE = 0.27;
+/** Inside of the open one (tare/things.mjs): width, depth, height of its floor over the foot, height of its edge. */
+let M = ROOMS.handbox;
 const easeIO = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
-export const opens = (kind) => kind === 'handbox';
+export const opens = (kind) => kind in ROOMS;
 
 export function createBoxes(ctx) {
   const {R, rig, store, g} = ctx;
@@ -22,18 +23,19 @@ export function createBoxes(ctx) {
   const used = (e) => items(e).reduce((s, t) => s + (t.vol ?? 0), 0);
   const lid = (e) => e?.group.userData.thing?.lid ?? null;
   const now = () => (st.id ? store.get(st.id) : null);
-  function standsAt(e, id) { const o = st.lay.pose(id, P0); return o && {p: sysOf(e, [o.p.x, o.p.y + FLOOR, o.p.z]), q: new THREE.Quaternion().copy(e.q).multiply(o.q), mid: sysOf(e, [o.mid.x, o.mid.y + FLOOR, o.mid.z]), r: o.r}; }
+  function standsAt(e, id) { const o = st.lay.pose(id, P0); return o && {p: sysOf(e, [o.p.x, o.p.y + M.floor, o.p.z]), q: new THREE.Quaternion().copy(e.q).multiply(o.q), mid: sysOf(e, [o.mid.x, o.mid.y + M.floor, o.mid.z]), r: o.r}; }
 
   function shutNow() { const l = lid(now()); if (l) l.rotation.x = 0; store.unplace('box'); st.id = null; st.want = 0; st.k = 0; st.seen = null; }
   function toggle(e, on) {
-    if (on) { if (st.id && st.id !== e.id) shutNow(); if (!st.id) { st.id = e.id; st.k = 0; st.lay = createLay(W, D, {low: true, layers: 3}); } st.seen = null; }
+    if (on) { if (st.id && st.id !== e.id) shutNow(); if (!st.id) { st.id = e.id; st.k = 0; M = ROOMS[e.kind]; st.lay = createLay(M.w, M.d, {low: true, layers: 3}); } st.seen = null; }
     st.want = on ? 1 : 0;
     R.sfx('hand_latch', {gain: 0.45, at: e.sys}); if (on) R.sfx('hand_hinge', {gain: 0.22, at: e.sys, delay: 0.06});
   }
   /** The hand goes to the lid's front edge and lifts it (or brings it down). */
   function pull(e, on) {
     if (rig.cur) return true;
-    const edge = () => { const a = st.id === e.id ? easeIO(st.k) * 1.85 : 0, L = 0.352; return sysOf(e, [0.03, EDGE + 0.02 + Math.sin(a) * L, -0.17 + Math.cos(a) * L]); };
+    M = ROOMS[e.kind];
+    const edge = () => { const a = st.id === e.id ? easeIO(st.k) * M.turn : 0, L = M.lid; return sysOf(e, [0.03, M.edge + 0.02 + Math.sin(a) * L, M.back + Math.cos(a) * L]); };
     ctx.leanFor(e.sys, 0.8);
     return ctx.play(ctx.clip('reach', {target: edge, s: on ? 0.6 : 0.5, at: 0.4, side: ctx.held ? -1 : 1, run: () => toggle(e, on)}));
   }
@@ -100,6 +102,6 @@ export function createBoxes(ctx) {
       if (!st.want && st.k <= 0) { R.sfx('hand_latch', {gain: 0.4, at: e.sys}); shutNow(); return; }
       sync();
     },
-    draw() { const l = lid(now()); if (l) l.rotation.x = -easeIO(st.k) * 1.85; },
+    draw() { const l = lid(now()); if (l) l.rotation.x = -easeIO(st.k) * M.turn; },
   };
 }

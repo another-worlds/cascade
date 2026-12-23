@@ -43,7 +43,8 @@ export function createTaps(ctx) {
   });
   const runs = (t) => R.st.person?.taps?.[t.place];
 
-  function open(tap, on, floor = 0.333) {
+  function open(tap, on, floor = 0.333, wide = 1) {
+    st.wide = wide;
     if (on === st.on && st.tap === tap) return;
     if (on) { st.tap = tap; st.on = true; st.t0 = st.clock; st.t1 = 1e9; R.sfx('hand_squeak', {gain: 0.18, at: tap.nozzle}); } else if (st.on) { st.on = false; st.t1 = st.clock; bits.push({t: st.clock + 0.12, tap: st.tap}, {t: st.clock + 0.42, tap: st.tap}); }
     st.floor = floor;
@@ -86,10 +87,11 @@ export function createTaps(ctx) {
     const h = ctx.held, d = h.data;
     if ((d.ml ?? 0) >= d.ml_max) { R.toast('Полная'); return true; }
     const q = qmul(tap.f.q, qYawPitch(tap.yaw, 0)), Q = new THREE.Quaternion(q[1], q[2], q[3], q[0]);
+    const nx = R.tare?.neck(h.kind) ?? 0, X = qrot(q, [1, 0, 0]), foot = nx ? add(tap.grate, X.map((x) => -nx * x)) : tap.grate; // a canister's neck is not in its middle
     let clock = 0, over = false, dry = false;
     ctx.leanFor(tap.grate, 0.8);
     return ctx.play(placeMove(rig, {
-      clip: 'fill', kind: h.kind, data: d, s: 1.0, share: 0.45, to: () => ({p: tap.grate, q: Q}),
+      clip: 'fill', kind: h.kind, data: d, s: 1.0, share: 0.45, to: () => ({p: foot, q: Q}),
       loop: () => !over && g.keys.has('KeyE') && ctx.held === h,
       step: (p, dt) => {
         if (p < 0.44 || over) { if (over) open(tap, false); return; }
@@ -115,6 +117,8 @@ export function createTaps(ctx) {
     }
   });
   function lines(t) {
+    const give = R.tare?.giveAt(t);
+    if (give) return give.lines;
     const h = ctx.held, v = h?.data.ml_max ? h.data : null, dry = runs(t) === false;
     const cost = t.spot.price > 0 ? ` · ${String(t.spot.price).replace('.', ',')} кр` : '';
     if (v && v.ml < v.ml_max) return [`Кран: ${v.name.toLowerCase()} ${v.ml} из ${v.ml_max} мл`, `держать E — наполнить · E — глоток${cost}`];
@@ -122,6 +126,8 @@ export function createTaps(ctx) {
   }
   function press(t, code) {
     if (code !== 'KeyE' || rig.cur) return code === 'KeyE';
+    const give = R.tare?.giveAt(t);
+    if (give) return give.run();
     const h = ctx.held;
     if (h?.data.ml_max && h.data.ml < h.data.ml_max) return R.hold('tap', 0.28, () => fill(t), {tap: () => sip(t)});
     return sip(t);
@@ -129,7 +135,7 @@ export function createTaps(ctx) {
 
   const m = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
   return {
-    list: taps, sip, fill, st,
+    list: taps, sip, fill, st, open,
     step(dt) {
       st.clock += dt;
       if (st.on && !rig.cur) open(st.tap, false);
@@ -144,7 +150,7 @@ export function createTaps(ctx) {
         const y0 = b > 0 ? V0 * b + G * b * b / 2 : 0, y1 = Math.min(st.floor, V0 * a + G * a * a / 2);
         X.set(...tap.f.dirToSys([1, 0, 0])); Y.set(...tap.up); Z.set(...tap.f.dirToSys([0, 0, 1]));
         for (let i = 0; i <= N; i++) {
-          const y = y0 + (y1 - y0) * i / N, v = Math.sqrt(V0 * V0 + 2 * G * y), r = 0.0068 * Math.sqrt(V0 / v), w = st.clock * 13 - y * 60;
+          const y = y0 + (y1 - y0) * i / N, v = Math.sqrt(V0 * V0 + 2 * G * y), r = 0.0068 * (st.wide ?? 1) * Math.sqrt(V0 / v), w = st.clock * 13 - y * 60;
           for (let j = 0; j < M; j++) {
             const t = j / M * Math.PI * 2, rr = r * (1 + 0.20 * Math.sin(t * 2 + w) + 0.12 * Math.sin(w * 1.7 + i)), c = Math.cos(t), s = Math.sin(t), k = (i * M + j) * 3;
             pos[k] = X.x * c * rr + Z.x * s * rr - Y.x * y; pos[k + 1] = X.y * c * rr + Z.y * s * rr - Y.y * y; pos[k + 2] = X.z * c * rr + Z.z * s * rr - Y.z * y;

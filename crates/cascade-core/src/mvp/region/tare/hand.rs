@@ -169,7 +169,7 @@ impl World {
             }
             self.fact(
                 "thing_worse",
-                json!({"thing": id, "quality": to, "lost": q - to, "why": why}),
+                json!({"thing": id, "name": t.name, "quality": to, "lost": q - to, "why": why}),
             );
         }
     }
