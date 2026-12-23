@@ -105,14 +105,15 @@ export function createRoutes(m, towns = null) {
     const r = T.walk.find([here.local[0], here.feet, here.local[2]], goal, {t: m.g.S.t, ride});
     return r && {...r, base: here.place, to: t, via: own ? null : 'ship', ride: ride?.train ?? null, at: 0, foot: r.eta, choice: null};
   }
-  /** What is left of a route from a point on it (`along`): {len, s, leg: the stretch one is on, i: its number, near: metres to its end}. */
+  /** What is left of a route from a point on it (`along`): {len, s, leg: the stretch one is on, i: its number, near: metres to its end, stay: seconds till the train it begins with}. */
   function rest(route, a, vehicle = null) {
     if (!route.legs) return {len: a.left, s: time({len: a.left, off: Math.min(route.off, a.left)}, vehicle), leg: null, i: 0, near: a.left};
     const L = route.legs, found = L.findIndex((l) => a.i < l.i1), i = found < 0 ? L.length - 1 : found, leg = L[i], line = towns?.get(route.base)?.line();
-    const near = Math.max(0, a.left - L.slice(i + 1).reduce((q, l) => q + l.len, 0));
-    let s = leg.len > 0 ? leg.s * Math.min(1, near / leg.len) : 0;
-    for (const l of L.slice(i + 1)) s += l.s + (l.kind === 'ride' && line && l.at !== null ? line.line.wait(m.g.S.t + s, l.at) : 0);
-    return {len: a.left, s, leg, i, near, next: L[i + 1] ?? null};
+    const near = Math.max(0, a.left - L.slice(i + 1).reduce((q, l) => q + l.len, 0)), wait = (l, t) => (l.kind === 'ride' && line && l.at !== null ? line.line.wait(t, l.at) : 0);
+    const stay = near > leg.len - 3 ? wait(leg, m.g.S.t) : 0; // on the platform the train is still to come
+    let s = stay + (leg.len > 0 ? leg.s * Math.min(1, near / leg.len) : 0);
+    for (const l of L.slice(i + 1)) s += l.s + wait(l, m.g.S.t + s);
+    return {len: a.left, s, leg, i, near, stay, next: L[i + 1] ?? null};
   }
 
   /** Where the point is on the route: {i, d (off it), left (m to the end)}, looking on from index `i0`. */

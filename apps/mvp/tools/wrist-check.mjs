@@ -18,7 +18,7 @@
 //   4. saves pictures: bright ground, a dark room, the cockpit, a vehicle, the
 //      maps of the city and of the stations.
 //
-// Usage: node tools/wrist-check.mjs BUILD_DIR OUT_DIR [--shots=0] [--node]
+// Usage: node tools/wrist-check.mjs BUILD_DIR OUT_DIR [--shots=0] [--node] [--only=steps,pages,places,towns,fov,boards,rate]
 // Prints the results, writes OUT_DIR/wrist-check.json, exits 1 on a failure.
 //   --node: without a browser (tools/node-page.mjs), in a minute: the player's
 //   steps and every page drawn once, no pictures and no contrast.
@@ -36,6 +36,7 @@ const args = process.argv.slice(2);
 const [build, outDir] = args.filter((a) => !a.startsWith('--'));
 if (!build || !outDir) { console.error('usage: node tools/wrist-check.mjs BUILD_DIR OUT_DIR [--shots=0] [--node]'); process.exit(2); }
 const WIDTHS = args.find((a) => a.startsWith('--widths='))?.slice(9) ?? null;
+const ONLY = args.find((a) => a.startsWith('--only='))?.slice(7).split(',') ?? null, part = (n) => !ONLY || ONLY.includes(n);
 const NODE = args.includes('--node'), SHOTS = !NODE && !args.includes('--shots=0');
 const MIN_PX = 22, MIN_CONTRAST = 4.5, LARGE_PX = 30, LARGE_CONTRAST = 3, W = 1920, H = 1080;
 /**
@@ -372,12 +373,12 @@ try {
 
   // 1. What a player does.
   await go("M.debug.jump('settlement-pad-1'); M.advance(0.3)");
-  for (const [name, ok, words] of await page.evaluate(play)) {
+  for (const [name, ok, words] of part('steps') ? await page.evaluate(play) : []) {
     report.steps.push({name, ok, words});
     if (ok) console.log('ok  ', name + (words ? ` (${words})` : '')); else fail(`${name}: ${words}`);
   }
 
-  for (const [name, ok, words] of await page.evaluate(money)) {
+  for (const [name, ok, words] of part('steps') ? await page.evaluate(money) : []) {
     report.steps.push({name, ok, words});
     if (ok) console.log('ok  ', name + (words ? ` (${words})` : '')); else fail(`${name}: ${words}`);
   }
@@ -395,25 +396,25 @@ try {
     const d = await page.evaluate(([far, many]) => { let r; for (let i = 0; i < 2; i++) { r = window.__wc.w.compare(); if (r.far <= far && r.bad <= many) break; } return {bad: r.bad, far: r.far, most: r.most, box: r.box}; }, PART);
     if (d.far > PART[0] || d.bad > PART[1]) fail(`${name}: по частям нарисовано не то, что целиком: точек ${d.bad}, разница до ${d.most}, место ${d.box}`);
   };
-  for (const [world, o] of WORLDS) {
+  for (const [world, o] of part('pages') ? WORLDS : []) {
     await page.evaluate(`(() => { const T = window.__wc; T.mock(${mockState}, ${JSON.stringify(o)}); return 1; })()`);
     await go("M.debug.jump('settlement-pad-1'); M.advance(0.2); window.__wc.open()");
     for (const [name, js] of READ) { await go(`${js}; run(0.35); w.hover(1590, 990)`); await read(`${world} · ${name}`); if (o?.law !== 'report' && (o || /Главная|округ|место|судно/.test(name))) await save(`${WORLDS.findIndex((q) => q[0] === world)}-${name.replace(/[^а-яё]+/gi, '-').toLowerCase()}`); }
   }
   // 3. The same band over other views.
   await page.evaluate(() => window.__wc.mock(null, null));
-  for (const [name, jump] of PLACES) {
+  for (const [name, jump] of part('places') ? PLACES : []) {
     await go(`if (w.open) window.__wc.key('Tab'); M.advance(0.4); M.debug.jump('${jump}'); M.advance(0.3); M.settle(4); window.__wc.open(); w.setPage(0); run(0.3); w.hover(1590, 990)`);
     await read(`${name} · Главная`); await save(`place-${jump}-home`);
     await go('w.setPage(2, {byKey: true}); run(0.6)'); await read(`${name} · Карта`); await save(`place-${jump}-map`);
   }
-  await go("if (w.open) window.__wc.key('Tab'); M.advance(0.4); M.debug.jump('city-hab'); M.advance(0.3); window.__wc.open(); w.setPage(2, {byKey: true}); for (const id of [...w.map.towns.ids, 'district']) for (let i = 0; i < 3000 && !w.map.volume.has(id); i++) w.map.prepare(8)");
-  for (const [name, js] of TOWNS) { await go(`${js}; run(1.6); w.hover(1590, 990)`); await read(`карта города · ${name}`); await save(`town-${TOWNS.findIndex((q) => q[0] === name)}`); }
+  if (part('towns')) await go("if (w.open) window.__wc.key('Tab'); M.advance(0.4); M.debug.jump('city-hab'); M.advance(0.3); window.__wc.open(); w.setPage(2, {byKey: true}); for (const id of [...w.map.towns.ids, 'district']) for (let i = 0; i < 3000 && !w.map.volume.has(id); i++) w.map.prepare(8)");
+  for (const [name, js] of part('towns') ? TOWNS : []) { await go(`${js}; run(1.6); w.hover(1590, 990)`); await read(`карта города · ${name}`); await save(`town-${TOWNS.findIndex((q) => q[0] === name)}`); }
   // 4. Other angles of view keep the panel's share of the frame.
-  for (const fov of [60, 95]) { await go(`M.setFov(${fov}); w.setPage(0); run(0.3); w.hover(1590, 990)`); await read(`угол ${fov}° · Главная`); await save(`fov-${fov}`); }
+  for (const fov of part('fov') ? [60, 95] : []) { await go(`M.setFov(${fov}); w.setPage(0); run(0.3); w.hover(1590, 990)`); await read(`угол ${fov}° · Главная`); await save(`fov-${fov}`); }
   await go('M.setFov(75); run(0.1)');
   // The boards of the district: each one with the cursor over ten places of it, one after another.
-  if (!NODE) {
+  if (!NODE && part('boards')) {
     const boards = await page.evaluate(([far, many]) => {
       const {R, M} = window.__wc, bad = [], seen = new Set();
       let n = 0;
@@ -440,7 +441,7 @@ try {
   await go("if (w.open) window.__wc.key('Tab'); M.advance(0.4); M.debug.jump('settlement-pad-1'); M.advance(0.2)");
   report.rate = {};
   for (const [name, i, most] of [['Вещи', 4, 4], ['Главная', 0, 6], ['Карта', 2, 13], ['Транспорт', 5, 4]]) {
-    if (NODE) break;
+    if (NODE || !part('rate')) break;
     const r = await page.evaluate(rate, i);
     report.rate[name] = r;
     if (r.perSecond > most) fail(`${name}: ${r.perSecond} перерисовок в секунду, можно ${most}`); else console.log('ok  ', `${name}: ${r.perSecond} перерисовок в секунду, кадр ${r.p50} мс, 99 % — ${r.p99} мс`);
