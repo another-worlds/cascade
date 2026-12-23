@@ -5,8 +5,13 @@
 // you can press. The cursor is the point of gaze on a terminal, or the
 // mouse's point on the wristband's panel; both in canvas pixels.
 //
+// The page is written down and only what differs from the last time is painted
+// and sent to the card (sheet.mjs).
+//
 // Sizes: at 1.3 m from a 1280 × 800 screen 1.28 m wide a canvas pixel is
 // 0.54 of a frame pixel (1080 lines, 75°): 40 px letters read as 21 px.
+
+import {createSheet} from './sheet.mjs';
 
 export const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 export const COL = {
@@ -17,13 +22,10 @@ export const COL = {
 /**
  * A panel of w × h units. `scale`: canvas pixels per unit; `bg` null: the page
  * paints its own (see-through) glass; `font`: the family of its text.
- * Drawn by the processor, like every canvas that becomes a texture: one drawn by the video card stopped
- * the picture for 0.8-2.7 s when a new page went into the scene.
  */
 export function createPanel({w, h, bg = COL.bg, scale = 1, font = FONT}) {
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
-  const ctx = canvas.getContext('2d', {willReadFrequently: true});
+  const sheet = createSheet(Math.round(w * scale), Math.round(h * scale)), {canvas} = sheet;
+  let ctx = sheet.ctx;
   const scroll = new Map(); // list id → first pixel
   let hots = [];
   let hover = null, sel = null, lists = [];
@@ -225,18 +227,42 @@ export function createPanel({w, h, bg = COL.bg, scale = 1, font = FONT}) {
     },
   };
 
+  function pass(build, cursor, t) {
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.textBaseline = 'alphabetic';
+    ui.cursor = cursor; ui.t = t;
+    hots = []; hover = null; lists = []; clip = null; fields.length = 0;
+    if (ui.audit) ui.audit = [];
+    if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h); } else ctx.clearRect(0, 0, w, h);
+    build(ui);
+    if (sel && !hots.some((r) => r.id === sel)) sel = null;
+  }
+
   return {
-    ui, canvas, w, h,
-    /** Draw one frame of a page with the cursor where it is. */
-    draw(build, {cursor = null, t = 0} = {}) {
-      ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      ctx.textBaseline = 'alphabetic';
-      ui.cursor = cursor; ui.t = t;
-      hots = []; hover = null; lists = []; clip = null; fields.length = 0;
-      if (ui.audit) ui.audit = [];
-      if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h); } else ctx.clearRect(0, 0, w, h);
-      build(ui);
-      if (sel && !hots.some((r) => r.id === sel)) sel = null;
+    ui, canvas, w, h, stats: sheet.stats,
+    /**
+     * Draw one frame of a page with the cursor where it is. `lazy`: the buttons
+     * are where the page says at once, the picture waits for paint().
+     */
+    draw(build, {cursor = null, t = 0, lazy = false} = {}) {
+      sheet.begin();
+      pass(build, cursor, t);
+      sheet.end();
+      if (!lazy) sheet.paint();
+    },
+    /** Paint what waits, about `ms` long; true when nothing waits. */
+    paint: (ms) => sheet.paint(ms),
+    get waits() { return sheet.waits; },
+    /** What was painted since the last time goes to the card (into `tex`, a CanvasTexture of this canvas). */
+    send: (renderer, tex) => sheet.send(renderer, tex),
+    /** The mesh that shows it sends it by itself, right before it is drawn: a screen nobody sees costs no way to the card. */
+    onto(mesh, tex, when = null) { mesh.onBeforeRender = (renderer) => { if (!when || when()) sheet.send(renderer, tex); }; },
+    sleep: () => sheet.sleep(), wake: () => sheet.wake(),
+    /** For the checks: the same page painted whole on a plain canvas; how many points differ. */
+    compare(build, {cursor = null, t = 0, by} = {}) {
+      this.draw(build, {cursor, t});
+      const was = ctx;
+      return sheet.compare((c) => { ctx = ui.ctx = c; try { pass(build, cursor, t); } finally { ctx = ui.ctx = was; } }, by);
     },
     get hover() { return hover; },
     get hots() { return hots; },

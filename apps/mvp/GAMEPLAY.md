@@ -473,6 +473,41 @@ the list and on the cards.
 text of every page: at least 22 px, contrast 4.5, nothing outside its field.
 With `--node` it runs without a browser: the presses and the drawing only.
 
+## Panels: a page is a list, only what changed is painted
+
+Every screen of a device is a canvas of `createPanel()` (`ui/panel.mjs`). A page
+draws itself whole each time; the panel compares its calls with the last ones,
+paints the boxes that differ and sends only them to the card (ADR 0075).
+
+| Rule | Why |
+| --- | --- |
+| `panel.onto(mesh, texture)` once, no `texture.needsUpdate` | the mesh sends the painted boxes just before it is drawn |
+| a shape kept between draws is `new Shape()` (`ui/sheet.mjs`), from an SVG string with its box told | it knows its box and number; a `Path2D` counts as new every time |
+| a canvas drawn on a page raises its own `canvas.version` when it changes | without a version it is painted again every time |
+| `panel.draw(build, {lazy: true})`, then `panel.paint(ms)` while `panel.waits` | a large change is spread over frames |
+| a canvas of your own that becomes a texture: `getContext('2d', {willReadFrequently: true})` | it stays with the processor and does not go to the card and back |
+
+A new kind of terminal is compared by `tools/wrist-check.mjs` by itself: painted
+by parts and painted whole it must look the same.
+
+## Light: what a material of yours must know
+
+The scene is drawn in light, and the last pass brings it to the screen (ADR 0070).
+
+| What you draw | How |
+| --- | --- |
+| a surface | an ordinary material, colours as light; nothing to do |
+| a screen, a sign, a mark painted in the colours of the screen | `toneMapped: false`; an own shader ends with `#include <tonemapping_fragment>`. The page turns it into the light that comes back as the same colour |
+| a glow that is added (`AdditiveBlending`) | the same, and the material passes `markAdditive` (every tree that goes through `prepare` or `view.warm` does) |
+| a soft glow with ordinary blending | plain light: leave `toneMapped` on |
+| a dark see-through plate | blending is in light now, so `opacity` is `1 - (1 - a) ** 2.2` for the look of `a`; a bright faint plate needs a tenth of it |
+| an own shader without `colorspace_fragment` | its colours were those of the screen: `pow(c, vec3(2.2))` first |
+| a picture drawn into a target of your own | `target.isXRRenderTarget = true; target.texture.internalFormat = 'RGBA8'` keeps its colours as they are |
+| an own depth (`gl_FragDepth`, a shift of `gl_Position.z`) | the depth is reversed: near is 1, far is 0, `?depth=log` is the old one; see `wrist/holo.mjs` and `cockpit/marks.mjs`. Never `depthFunc: AlwaysDepth`: three.js turns it into «never» there |
+
+What is nearer than 12 cm to the eye is read, not looked at: no bloom, no mirror
+and no dark corners there (`game/air.mjs`).
+
 ## Stories
 
 `data/mvp-stories.json` names the steps and the keys that complete them. The

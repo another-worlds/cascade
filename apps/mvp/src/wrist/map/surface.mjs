@@ -198,6 +198,7 @@ export function createSurface({m, relief}) {
       for (const r of m.data.roads ?? []) if (m.roadKnown(r)) roadStyle(c, r, view.k, o.layer);
       for (const id of inDistrict.keys()) { const n = m.node(id); if (n && n.hidden && !m.nodeKnown(n)) continue; drawPlace(c, id, view, o.here, o.y); }
     } else drawPlace(c, view.base, view, o.here, o.y);
+    cv.version = (cv.version ?? 0) + 1; // the panel paints it again only then (ui/sheet.mjs)
     layer = {canvas: cv, key, k: view.k, cx: view.cx, cz: view.cz, w, h, rw: rect.w, rh: rect.h};
     return layer;
   }

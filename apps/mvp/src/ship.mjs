@@ -377,7 +377,7 @@ export function buildShip(opts = {}) {
 
   st.build(mats, group);
 
-  const cabin = buildKit('cabin', group, {haze: [0, 0, 0, 0]});
+  const cabin = buildKit('cabin', group);
   cabin.root.userData.lodFar = 250;
 
   // ---- cell lamps: one instanced mesh, green when a crate is locked.

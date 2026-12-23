@@ -308,7 +308,7 @@ export function createRoads(R) {
     uRdLp: {value: [0, 1].map(() => new THREE.Vector4())}, uRdLd: {value: [0, 1].map(() => new THREE.Vector4(0, -1, 0, 1))}, uRdLc: {value: [0, 1].map(() => new THREE.Vector4())},
   };
   {
-    const m = view.moon.material, at = '  // Grazing views (the limb, the far horizon)', main = 'void main() {', dist0 = '  float dist = length(vView);', end = '  col = col * apTr + apIn;';
+    const m = view.moon.material, at = '  // Grazing views (the limb, the far horizon)', main = 'void main() {', dist0 = '  float dist = length(vView);', end = '  col = (col * lidH.a + lidH.rgb) * apTr + apIn;';
     const fs = m.fragmentShader;
     if (fs.includes(at) && fs.includes(main) && fs.includes(dist0) && fs.includes(end)) {
       Object.assign(m.uniforms, U);
@@ -318,11 +318,11 @@ export function createRoads(R) {
     } else console.error('roads: the terrain shader has changed, the roads are not painted');
   }
 
-  // The scene's two spots (game/lights.mjs) shine on the ground too: head lamps, the landing light.
+  // The scene's last two spots (game/lights.mjs; the first ones are shaded lamps of rooms) shine on the ground too: head lamps, the landing light.
   let spots = null;
   const Dv = new THREE.Vector3();
   function lamps() {
-    spots ??= view.scene.children.filter((o) => o.name === 'pool-spot').slice(0, 2);
+    spots ??= view.scene.children.filter((o) => o.name === 'pool-spot').slice(-2);
     spots.forEach((l, i) => {
       const on = l.intensity > 0 && l.position.length() < 400;
       Dv.copy(l.target.position).sub(l.position).normalize();
