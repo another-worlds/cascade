@@ -1,9 +1,12 @@
-// The marks that shots leave: one sheet of eight looks and three draw calls
+// The marks that shots leave: one sheet of eight looks and four draw calls
 // for all of them. On a wall or the ground a mark multiplies what is behind
 // it (grey changes nothing), so it sits in any light; cracks in glass and
-// in a dark screen are painted over. The core keeps the marks in a ring
+// in a dark screen are painted over. A ship's gun digs a pit in sunlit soil:
+// a light apron of fresh ground and a bowl with its own shadow, seen from the
+// seat among the black shadows of a low sun. The core keeps the marks in a ring
 // (mvp/impact.rs); a mark's number is the seed of its look (ADR 0004).
 import * as THREE from 'three';
+import {SUN_DIR} from '../planet.mjs';
 
 const N = 256; // a cell of the sheet
 const rng = (seed) => { let s = (seed * 2654435761) >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; };
@@ -166,6 +169,59 @@ const FRAG = (kind) => /* glsl */`
       : 'float a = (uT - vBorn) / 3.2; if (a < 0.0 || a > 1.0) discard; float k = pow(1.0 - a, 2.0) * c.a; gl_FragColor = vec4(mix(vec3(1.6, 0.28, 0.03), vec3(3.0, 1.9, 0.9), k * k) * k * k, 1.0);'}
   }`;
 
+// A pit in the soil, 1 = the quad's half side: the bowl to 0.25, the apron in
+// tongues to 0.45…1. The sun is taken into the quad's own frame.
+const PIT_V = /* glsl */`
+  #include <common>
+  #include <logdepthbuf_pars_vertex>
+  attribute vec3 iLook; // seed, how much nearer it is drawn
+  attribute vec3 iTint;
+  uniform vec3 uSun;
+  varying vec2 vQ; varying vec3 vSun; varying vec3 vTint; varying vec2 vSeed; varying float vDist;
+  void main() {
+    vQ = position.xy; vTint = iTint; vSeed = iLook.x * vec2(0.37, 0.73);
+    mat3 m = mat3(instanceMatrix);
+    vSun = normalize(vec3(dot(normalize(m[0]), uSun), dot(normalize(m[1]), uSun), dot(normalize(m[2]), uSun)));
+    vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+    vDist = -mv.z;
+    gl_Position = projectionMatrix * mv;
+    #include <logdepthbuf_vertex>
+    #if defined(USE_LOGARITHMIC_DEPTH_BUFFER)
+      vFragDepth *= 0.9992 - iLook.y;
+    #endif
+  }`;
+const PIT_F = /* glsl */`
+  #include <common>
+  #include <logdepthbuf_pars_fragment>
+  varying vec2 vQ; varying vec3 vSun; varying vec3 vTint; varying vec2 vSeed; varying float vDist;
+  float at(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3.0 - 2.0 * f); return mix(mix(at(i), at(i + vec2(1.0, 0.0)), f.x), mix(at(i + vec2(0.0, 1.0)), at(i + 1.0), f.x), f.y); }
+  void main() {
+    #include <logdepthbuf_fragment>
+    const float R = 0.25, DEEP = 0.27; // the bowl's radius, and its depth in radii
+    float r = length(vQ);
+    if (r > 1.0) discard;
+    vec2 e = vQ / max(r, 1e-3);
+    float lump = noise(vQ * 9.0 + vSeed), tongue = 0.65 * noise(e * 3.1 + vSeed) + 0.35 * noise(e * 7.0 + vSeed.yx);
+    float reach = 0.45 + 0.6 * tongue;
+    float a = max(1.0 - smoothstep(R * 1.2, R * 1.7, r), 1.0 - smoothstep(reach * 0.5, reach, r + 0.14 * (lump - 0.5)));
+    // The slope: down into the bowl, over the rim and out; small clods near by.
+    float k = r / R;
+    float slope = 2.0 * DEEP * k * (1.0 - smoothstep(0.8, 1.1, k)) - 0.26 * smoothstep(1.0, 1.3, k) * exp((1.3 - k) * 2.0);
+    vec2 clods = (vec2(noise(vQ * 15.0 + vSeed), noise(vQ * 15.0 - vSeed)) - 0.5) * 0.17 * clamp(110.0 / vDist, 0.0, 1.0);
+    vec3 n = normalize(vec3(-e * slope + clods, 1.0));
+    float light = clamp(dot(n, vSun), 0.0, 1.0) / max(vSun.z, 0.16);
+    // The rim's shadow in the bowl: how far the rim is toward the sun, and how high.
+    vec2 q = vQ / R; float q2 = dot(q, q), flatSun = max(length(vSun.xy), 1e-3);
+    if (q2 < 1.0) {
+      float along = dot(q, vSun.xy / flatSun), far = -along + sqrt(along * along + 1.0 - q2);
+      light *= smoothstep(-0.05, 0.07, far * vSun.z / flatSun - DEEP * (1.0 - q2));
+    }
+    gl_FragColor = vec4(vTint * (0.05 + 0.95 * min(light, 1.4)) * (0.88 + 0.24 * lump), a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+
 /** What a mark looks like: [sheet, cell, radius in metres, hot]. */
 function look(m) {
   const gun = m.power >= 3;
@@ -181,8 +237,9 @@ function look(m) {
   }
 }
 
-/** Marks in the frame of `parent` (metres round its anchor). */
-export function createMarks(parent, max = 256, name = 'marks') {
+/** Marks in the frame of `parent` (metres round its anchor). `soil(m, normal)`
+ *  gives the colour of sunlit soil under a ship's gun, or null in the dark. */
+export function createMarks(parent, max = 256, name = 'marks', soil = null) {
   const uT = {value: 0};
   const quad = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0];
   const maps = sheets();
@@ -203,11 +260,17 @@ export function createMarks(parent, max = 256, name = 'marks') {
     paint: layer('paint', maps.paint, new THREE.Vector2(4, 1), 96, {}),
     hot: layer('hot', maps.paint, new THREE.Vector2(4, 1), 24, {blending: THREE.AdditiveBlending}),
   };
+  if (soil) {
+    L.pit = layer('pit', null, new THREE.Vector2(1, 1), 64, {vertexShader: PIT_V, fragmentShader: PIT_F, toneMapped: true, uniforms: {uSun: {value: new THREE.Vector3(...SUN_DIR).normalize()}}});
+    L.pit.iTint = new THREE.InstancedBufferAttribute(new Float32Array(64 * 3), 3);
+    L.pit.mesh.geometry.setAttribute('iTint', L.pit.iTint);
+    L.pit.mesh.renderOrder = 2.15;
+  }
   // After the painted decals of floors and walls (places.mjs draws them at 2).
   L.multiply.mesh.renderOrder = 2.1; L.paint.mesh.renderOrder = 2.2; L.hot.mesh.renderOrder = 2.4;
   let t0 = null;
   const m4 = new THREE.Matrix4(), z = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), a = new THREE.Vector3();
-  function put(l, cell, p, n, r, seed, born, lift, near = 0) {
+  function put(l, cell, p, n, r, seed, born, lift, near = 0, tint = null) {
     const i = l.next; l.next = (l.next + 1) % l.n;
     l.mesh.count = Math.max(l.mesh.count, i + 1);
     z.set(n[0], n[1], n[2]).normalize();
@@ -220,6 +283,7 @@ export function createMarks(parent, max = 256, name = 'marks') {
       x.z * c + y.z * s, y.z * c - x.z * s, z.z * r, p[2] + z.z * lift, 0, 0, 0, 1);
     l.mesh.setMatrixAt(i, m4); l.mesh.instanceMatrix.needsUpdate = true;
     l.iLook.setXYZ(i, cell, near, born); l.iLook.needsUpdate = true;
+    if (tint) { l.iTint.setXYZ(i, tint[0], tint[1], tint[2]); l.iTint.needsUpdate = true; }
   }
   return {
     /** A mark {n, mat, power} at p (this frame), normal n; `t` page time when it is fresh, or null; `lift` metres over the surface (the paint of a floor lies 3 cm over it). */
@@ -228,8 +292,9 @@ export function createMarks(parent, max = 256, name = 'marks') {
       const r = (radius || r0) * (0.85 + 0.3 * rng(m.n + 7)());
       // Far ground is drawn by a coarse mesh, up to half a metre off: a crater
       // seen from the ship's seat is drawn that much nearer.
-      const near = cell === 5 && sheet === 'multiply' ? 0.014 : 0;
-      put(L[sheet], cell, p, normal, r, m.n, 0, lift, near);
+      const crater = cell === 5 && sheet === 'multiply', near = crater ? 0.014 : 0, tint = crater && soil ? soil(m, normal) : null;
+      if (tint) put(L.pit, m.n % 89, p, normal, r * 1.5, m.n, 0, lift, near, tint);
+      else put(L[sheet], cell, p, normal, r, m.n, 0, lift, near);
       if (hot && t != null) { t0 ??= t; put(L.hot, 3, p, normal, r * (near ? 0.36 : m.power >= 3 ? 0.5 : 0.62), m.n, t - t0, lift, near); }
     },
     clear() { for (const l of Object.values(L)) { l.mesh.count = 0; l.next = 0; } },

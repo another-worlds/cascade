@@ -43,7 +43,9 @@ export function createImpacts({core, game, view, work}) {
   const P = createParticles(root, {name: 'impacts'});
   // The ship's guns throw up the ground itself: big slow puffs, seen from the seat at 150 m.
   const Big = createParticles(root, {name: 'blasts', streaks: 4, puffs: 1300, order: 2.9});
-  const M = createMarks(root, 256, 'marks');
+  // Soil that a ship's gun throws out, in the light of its fountain; none where the sun does not reach.
+  const soil = (m, n) => (dot(SUN, n) > 0.04 ? (STUFF[m.mat] ?? STUFF.regolith).color.map((c) => c * dustLight(n, view)) : null);
+  const M = createMarks(root, 256, 'marks', soil);
   const onShip = createMarks(view.ship.group, 64, 'ship-marks');
   let anchor = game.eyeWorld().slice();
   const marks = []; // {n, pos, normal, mat, power, radius}
