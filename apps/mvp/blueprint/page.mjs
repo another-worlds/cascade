@@ -21,10 +21,11 @@ import {loadBaked, buildBaked} from './bkit.mjs';
 import {createSheet, patchLast} from './sheet.mjs';
 import {createPanel} from './panel.mjs';
 import {createOutside} from './outside.mjs';
-import {createTown, MODELS, KITS, toCity} from './town.mjs';
+import {createTown, MODELS, KITS, toCity, HALL_AT} from './town.mjs';
 import {createBoard} from './city/board.mjs';
 import {markShip} from './ship-marks.mjs';
 import {createWalk} from './walk.mjs';
+import {buildFacade} from './facade.mjs';
 import {createState, STATES} from './ship-state.mjs';
 import {CELLS} from './ship-plan.mjs';
 import {loadCases, whole, dress} from '../src/cases.mjs';
@@ -184,6 +185,7 @@ const flow = {boxes: Number(Q.get('boxes') ?? 100), world: Q.get('world') in WOR
 note('people, air');
 const port = YARD ? createOutside({head, glow: {day: 6, day2: 2.2, warm: 2, window: 1.2, red: 4, cyan: 3, amber: 3}, cut: hall.cut, world, air, shadows}) : null;
 const town = YARD ? null : createTown({world, env: env0, weak: card.weak});
+if (town) { const f = buildFacade({world: town.root, weak: card.weak}); f.position.set(...HALL_AT); }
 if (port) { port.now.env = env0; port.set(flow); } else { shadows.apply(town.root); lamps.adopt(town.root); markAdditive(town.root); }
 // A second ship of the same make waits on the next table.
 const guest = buildShip(); guest.group.rotation.y = 0.0; guest.set({stair: 0, cargoDoor: 0, gear: 1, landingLights: 0, interiorLights: 1, thrust: {main: 0, vtol: 0}, cells: [true, true, true, true, true, true]});
@@ -221,6 +223,7 @@ export const VIEWS = {
   general: {eye: [0, 1150, 150], yaw: 180, pitch: -89.9, fov: 17, name: 'Генплан порта', port: true, group: 'Порт'},
   } : {
   gate: {eye: [6.6, 1.75, 30.6], yaw: 171, pitch: 3, name: 'Из ангара', city: true, group: 'Город'},
+  front: {eye: [21, 3.4, 74], yaw: 28, pitch: 4, name: 'Ворота снаружи', city: true, group: 'Город'},
   cross: {eye: [244, 58.4, -450], yaw: 75, pitch: -9, name: 'Перекрёсток', city: true, group: 'Город'},
   trade: {eye: [225.4, 53.6, -447.5], yaw: 262, pitch: -5, name: 'Торговля у светофора', city: true, group: 'Город'},
   bridge: {eye: [160, 66, 388], yaw: -40, pitch: -12, name: 'Мост к порту', city: true, group: 'Город'},
