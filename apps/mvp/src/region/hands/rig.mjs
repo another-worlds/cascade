@@ -211,7 +211,7 @@ export function createRig(scene) {
   const holder = new THREE.Group(); // the thing in the hand(s)
   holder.name = 'arms:held'; holder.matrixAutoUpdate = false;
   root.add(holder);
-  const rig = {root, R, L, holder, k: SMALL, cur: null, held: null, two: false, show: true, lag: V(), walk: 0, amp: 0, near: 1, camQ: new THREE.Quaternion(), eye: [0, 0, 0]};
+  const rig = {root, R, L, holder, k: SMALL, cur: null, held: null, two: false, show: true, lag: V(), walk: 0, amp: 0, near: 1, low: 0, camQ: new THREE.Quaternion(), eye: [0, 0, 0]};
   const rel = {from: new THREE.Matrix4(), to: new THREE.Matrix4(), t: 1, s: 0.18, a: {p: V(), q: new THREE.Quaternion()}, b: {p: V(), q: new THREE.Quaternion()}};
   const inv = new THREE.Quaternion(), P = V(), W = V(), Q = new THREE.Quaternion(), bW = V(), bQ = new THREE.Quaternion(), sc = V(), tmpM = new THREE.Matrix4();
   rig.toCam = (sys, out = V()) => out.set(sys[0] - rig.eye[0], sys[1] - rig.eye[1], sys[2] - rig.eye[2]).applyQuaternion(inv.copy(rig.camQ).invert());
@@ -281,13 +281,14 @@ export function createRig(scene) {
     rig.eye = eye; rig.camQ.copy(camQ);
     const c = rig.cur;
     let kWant = SMALL, any = false;
-    const f = Math.min(1, dt * 14), bob = rig.amp * (rig.two ? 0.6 : 1);
+    const f = Math.min(1, dt * 14), bob = rig.amp * (rig.two ? 0.6 : 1), sink = easeIO(rig.low) * 0.56;
     for (const arm of [R, L]) {
       const on = base(arm, dt), mine = c && (c.both || c.side === arm.side) && (c.weight ? true : true);
       // Idle life: the walk, the lag behind a turn of the head, breath.
       const ph = rig.walk + (arm.side > 0 ? 0 : Math.PI);
       W.copy(bW);
       W.x += Math.sin(ph) * 0.0065 * bob - rig.lag.x; W.y += -Math.abs(Math.cos(ph)) * 0.011 * bob + rig.lag.y; W.z += Math.cos(ph) * 0.006 * bob;
+      if (on) W.y -= sink; // idle arms leave a device that the eyes work with
       Q.copy(bQ);
       let pose = on ? poseOf(rig.held.kind, rig.held.data) : POSES.rest, fp = f, snap = false;
       if (mine) {
@@ -309,7 +310,7 @@ export function createRig(scene) {
     if (h) {
       const own = c?.thing?.(clamp01(c.t / c.s), holder.matrix);
       if (!own) {
-        if (rig.two) { relNow(carryPose(h.kind, h.data).m, holder.matrix); holder.matrix.elements[12] -= rig.lag.x; holder.matrix.elements[13] += rig.lag.y - Math.abs(Math.cos(rig.walk)) * 0.009 * bob; }
+        if (rig.two) { relNow(carryPose(h.kind, h.data).m, holder.matrix); holder.matrix.elements[12] -= rig.lag.x; holder.matrix.elements[13] += rig.lag.y - Math.abs(Math.cos(rig.walk)) * 0.009 * bob - sink; }
         else holder.matrix.multiplyMatrices(R.H, relNow(rel.to, tmpM));
       }
       holder.visible = own !== 'hide' && (rig.show || !!c);

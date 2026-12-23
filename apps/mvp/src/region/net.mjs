@@ -4,11 +4,13 @@
 // trucks themselves are drawn by vehicles.mjs; which crate goes where and
 // what it costs is decided by the core (region/net.rs, net/trade.rs).
 import {dist} from '../game/math.mjs';
-import {createKit, credits, crates} from './net/kit.mjs';
+import {cap1, createKit, credits, crates, plural} from './net/kit.mjs';
 import {marketPage} from './net/market.mjs';
 import {boardPage} from './net/board.mjs';
 import {plantPage} from './net/plant.mjs';
 import {createLoaders} from './net/loaders.mjs';
+
+const tanks = (n) => `${n} ${plural(n, 'бак', 'бака', 'баков')}`;
 
 export function createNet(R) {
   const K = createKit(R), {g} = R;
@@ -29,7 +31,8 @@ export function createNet(R) {
     const h = R.st.net?.here;
     if (!h || h.place !== p.place) return null;
     const lies = h.lies?.[p.dock] ?? 0, mine = h.dock === p.dock;
-    if (!mine) return {why: 'Поставьте свою машину в этот док'};
+    if (!mine) return {why: p.filler ? 'Поставьте водовоз под налив' : 'Поставьте свою машину в этот док'};
+    if (h.council) return h.council.n ? {text: `налить ${tanks(h.council.n)} воды`, sub: 'в водовоз, платит Совет «Купола»'} : {why: cap1(h.council.why)};
     if (lies && h.free) { const n = Math.min(lies, h.free); return {text: `погрузить ${crates(n)}`, sub: `в машину, ${credits(n * h.fee)}`}; }
     if (h.aboard) return {text: `выгрузить ${crates(h.aboard)}`, sub: `во двор, ${credits(h.aboard * h.fee)}`};
     return {why: lies ? 'В машине нет свободных ячеек' : 'Ни в машине, ни у дока нет ваших ящиков'};
@@ -46,6 +49,7 @@ export function createNet(R) {
     K, loaders, panel, offer,
     step(dt) { loaders.step(dt); },
     draw(eye, camQ, dt) { loaders.draw(eye, camQ, dt); },
+    voices(T, ear) { loaders.voices(T, ear); },
     press(code) {
       if (code !== 'KeyE') return false;
       const p = panel()?.panel;
@@ -68,7 +72,7 @@ export function createNet(R) {
       const op = opAt(p.place, p.dock);
       if (op) return opLine(op);
       const o = offer(p);
-      return o ? (o.why ? [`${K.dockName(p.dock)}: погрузчик`, o.why] : [`E — ${o.text}`, o.sub]) : null;
+      return o ? (o.why ? [`${K.dockName(p.dock)}: ${p.filler ? 'налив' : 'погрузчик'}`, o.why] : [`E — ${o.text}`, o.sub]) : null;
     },
     fact(f) {
       if (f.kind !== 'net_receipt') return;
@@ -83,7 +87,7 @@ export function createNet(R) {
       {id: 'net-docks', label: 'Погрузка: пульт доков «Перевала»', group: 'district', scenario: 'trade', stage: 'market', at: {place: 'hub', terminal: 'hub_docks'}},
       {id: 'net-loader', label: 'Погрузчик у грузовика в доке', group: 'district', scenario: 'trade', stage: 'market', at: {place: 'hub', spot: 'loader_1'}},
       {id: 'net-plant', label: 'Пульт водозавода «Ледник»', group: 'district', scenario: 'trade', stage: 'filler', at: {place: 'icework', terminal: 'ice_plant'}},
-      {id: 'net-filler', label: 'Водовоз под наливом, насос работает', group: 'stories', scenario: 'trade', stage: 'filler', at: {car: 'v_truck1', seat: 0}},
+      {id: 'net-filler', label: 'Водовоз под наливом, насос работает: E на пульте', group: 'stories', scenario: 'trade', stage: 'filler', at: {place: 'icework', spot: 'loader_1'}},
       {id: 'net-tanker', label: 'Полный водовоз в доке «Купола»', group: 'stories', scenario: 'trade', stage: 'tanker', at: {car: 'v_truck1', seat: 0}},
     ],
   };
