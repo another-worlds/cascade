@@ -27,10 +27,23 @@ fn run(w: &mut World, secs: f64) {
     }
 }
 
+/// A thing that the person carries goes into the hand.
+fn draw(w: &mut World, kind: &str, eye: V3) {
+    let p = &w.region.person;
+    if p.in_hand().is_some_and(|t| t.kind == kind) {
+        return;
+    }
+    let t = p.things.iter().find(|t| t.kind == kind && t.carried());
+    let id = t.expect("it is on the person").id.clone();
+    let r = w.act(&json!({"kind": "thing_draw", "actor_pos": eye, "thing": id}));
+    assert_eq!(r["ok"], true, "{kind}: {r}");
+}
+
 /// One shot of the carbine from a body at `eye` along `d` (system frame),
 /// as soon as the carbine is ready.
 fn shoot(w: &mut World, eye: V3, d: V3) -> Value {
     w.set_body(Some(eye));
+    draw(w, "carbine", eye);
     for _ in 0..200 {
         if w.fight.fighter.battery < 3 && w.fight.fighter.reload_until.is_none() {
             w.fight.fighter.spares = 3;

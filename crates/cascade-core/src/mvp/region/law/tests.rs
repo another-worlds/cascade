@@ -735,6 +735,11 @@ fn a_bolt_through_somebody_of_a_town_is_a_wound() {
     let p = eyes(&w, "farm", YARD);
     stand(&mut w, p);
     run(&mut w, 0.3);
+    let r = act(
+        &mut w,
+        json!({"kind": "thing_draw", "actor_pos": p, "from": "sling"}),
+    );
+    assert_eq!(r["ok"], true, "{r}");
     let feet = w.spot("farm", "farm_loader").unwrap().1;
     let up = norm(sub(feet, MOON_CENTER));
     let fire = |w: &mut World, high: f64| {

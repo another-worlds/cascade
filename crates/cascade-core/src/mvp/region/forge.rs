@@ -25,7 +25,7 @@ use super::super::economy::Res;
 use super::super::fight::{CARBINE_DMG, CARBINE_RANGE, SHOT_HEARD};
 use super::super::math::{V3, cross, dist, len, mad, norm};
 use super::super::noise::{hash3, unit};
-use super::person::{TLoc, Thing};
+use super::person::{MOUNTS, TLoc, Thing};
 use super::{Region, local3};
 use data::ForgeData;
 use serde::Serialize;
@@ -359,7 +359,7 @@ impl World {
     pub(crate) fn forge_gun_thing(&self, kind: &str) -> Option<&Thing> {
         let rank = |l: &TLoc| match l {
             TLoc::Hand | TLoc::Hands => 0,
-            TLoc::Sling | TLoc::Hip => 1,
+            TLoc::Sling | TLoc::Sling2 | TLoc::Hip => 1,
             TLoc::Belt { .. } => 2,
             _ => 3,
         };
@@ -372,7 +372,7 @@ impl World {
     }
 
     /// The numbers of the player's weapon of a kind (a factory one when none
-    /// is carried: old scenes give the carbine without a thing).
+    /// is carried).
     pub(crate) fn forge_gun(&self, kind: &str) -> Gun {
         let d = &self.region.forge.data;
         let t = self.forge_gun_thing(kind);
@@ -411,19 +411,19 @@ impl World {
     }
 
     /// Which weapon an act of fire means: `weapon` is a kind that is in the
-    /// hand, without it the carbine.
+    /// hand, without it the carbine. A folded one does not fire.
     pub(crate) fn forge_armed(&self, a: &Value) -> Res<String> {
         let kind = a["weapon"].as_str().unwrap_or("carbine");
-        if kind == "carbine" {
-            return Ok(kind.into());
-        }
         let name = self
             .thing_def(kind)
             .filter(|_| self.region.forge.data.weapons.contains_key(kind))
             .map(|d| d.name.to_lowercase())
             .ok_or("нет такого оружия")?;
         match self.forge_gun_thing(kind) {
-            Some(t) if matches!(t.loc, TLoc::Hand) => Ok(kind.into()),
+            Some(t) if t.loc == TLoc::Hand && t.folded => {
+                Err("оружие сложено: сначала разложите".into())
+            }
+            Some(t) if t.loc == TLoc::Hand => Ok(kind.into()),
             _ => Err(format!("{name} не в руке")),
         }
     }
@@ -1382,7 +1382,7 @@ impl World {
         self.thing_in_hand()
             .filter(|t| d.weapons.contains_key(&t.kind))
             .or_else(|| {
-                let on = |l: &TLoc| matches!(l, TLoc::Sling | TLoc::Hip);
+                let on = |l: &TLoc| matches!(l, TLoc::Sling | TLoc::Sling2 | TLoc::Hip);
                 let p = &self.region.person.things;
                 p.iter()
                     .find(|t| on(&t.loc) && t.kind != "carbine" && d.weapons.contains_key(&t.kind))
@@ -1399,24 +1399,22 @@ impl World {
             })
     }
 
-    /// The strap is for the new weapon: the old one of its kind goes into the
-    /// pack when there is room.
+    /// The place on the body is for the new weapon: when there is none free,
+    /// the old one of its kind goes into the pack, if the pack takes it.
     fn forge_strap(&mut self, t: &Thing) -> Option<String> {
-        let strap = match self.thing_def(&t.kind)?.slot.as_str() {
-            "sling" => TLoc::Sling,
-            "hip" => TLoc::Hip,
+        let of: &[TLoc] = match self.thing_def(&t.kind)?.slot.as_str() {
+            "sling" => &MOUNTS,
+            "hip" => &[TLoc::Hip],
             _ => return None,
         };
-        let was = self
-            .region
-            .person
-            .things
-            .iter()
-            .find(|x| x.loc == strap && x.kind == t.kind && x.id != t.id)?
+        let on = |l: &TLoc| self.region.person.things.iter().find(|x| x.loc == *l);
+        if of.iter().any(|l| on(l).is_none()) {
+            return None;
+        }
+        let was = (of.iter().filter_map(on))
+            .find(|x| x.kind == t.kind && x.id != t.id)?
             .clone();
-        let vol = self.thing_def(&was.kind).map_or(0.0, |x| x.vol);
-        let (used, cap) = self.pack_volume();
-        if used + vol > cap + 1e-9 {
+        if !self.pack_takes(&was) {
             return None;
         }
         self.thing_move(&was.id, TLoc::Pack);
@@ -2194,6 +2192,9 @@ impl World {
                 let made = self.region.forge.order.take().and_then(|o| o.thing);
                 if let Some(t) = made.and_then(|id| self.thing(&id)) {
                     self.forge_strap(&t);
+                    // A start of the debugger: what hung here before is gone.
+                    let hangs = |x: &Thing| x.loc == TLoc::Sling && x.id != t.id;
+                    self.region.person.things.retain(|x| !hangs(x));
                     self.thing_move(&t.id, TLoc::Sling);
                     self.forge_cell(&t.kind, true);
                 }

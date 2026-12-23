@@ -987,7 +987,8 @@ impl World {
                 self.setup_chunks("ore_ti", 4, "camp/face_5");
                 // The hands are free at the crucible: the drill hangs on its sling.
                 if let Some(t) = self.thing_in_hand().filter(|t| t.kind == "drill") {
-                    self.thing_move(&t.id, TLoc::Sling);
+                    let to = self.stow_place(&t).unwrap_or(TLoc::Sling2);
+                    self.thing_move(&t.id, to);
                 }
                 Ok(json!({"place": "smelter", "spot": "smelter_2"}))
             }

@@ -193,7 +193,7 @@ export function createWork({core, game, view, devices}) {
       if (code === 'KeyF') return acceptHold();
       return false;
     }
-    if (code === 'Digit1') { W.tool = W.tool === 'beam' ? null : 'beam'; if (!W.tool && items.held.id) items.release(); W.toast(W.tool ? 'Мультитул: луч' : 'Мультитул убран', W.tool ? 'ЛКМ (держать) — взять · колесо — дальше/ближе · R — повернуть' : ''); return true; }
+    if (code === 'Digit1' && !W.region?.hands?.tools) { W.tool = W.tool === 'beam' ? null : 'beam'; if (!W.tool && items.held.id) items.release(); W.toast(W.tool ? 'Мультитул: луч' : 'Мультитул убран', W.tool ? 'ЛКМ (держать) — взять · колесо — дальше/ближе · R — повернуть' : ''); return true; }
     if (code === 'KeyR') return items.rotate();
     if (code === 'ArrowUp') return terminals.arrow(-1);
     if (code === 'ArrowDown') return terminals.arrow(1);

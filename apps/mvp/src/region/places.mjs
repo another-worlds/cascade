@@ -17,9 +17,11 @@ import './walls.mjs';
 import './halls.mjs';
 import {LOOKS2, buildLook2} from './look2.mjs';
 import * as depot from '../depot.mjs';
+import {dark} from './air.mjs';
 
-// The hall of «Перевал» is a model with baked light (models/make_depot.py).
+// The hall, the gate house and the canteen of «Перевал» are models with baked light (models/make_depot.py, make_lobby.py, make_canteen.py).
 register({lit: depot.lit, after: depot.after});
+depot.plug({dark});
 
 const LISTS = ['solids', 'floors', 'terminals', 'pads', 'rooms', 'decor', 'spots'];
 /**

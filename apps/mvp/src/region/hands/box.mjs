@@ -7,6 +7,7 @@ import {placeMove} from './moves.mjs';
 import {createLay} from './lay.mjs';
 import {dist, clamp} from '../../game/math.mjs';
 import {ROOMS} from '../tare/things.mjs';
+import '../arms/bags.mjs'; // the case and the crate for weapons bring their rooms
 
 /** Inside of the open one (tare/things.mjs): width, depth, height of its floor over the foot, height of its edge. */
 let M = ROOMS.handbox;
@@ -43,7 +44,8 @@ export function createBoxes(ctx) {
     const h = ctx.held;
     if (!h || rig.cur) return !!h;
     const vol = h.data.vol ?? 0, cap = e.data.cap ?? 55;
-    if (h.data.cap > 0) { R.toast('Сюда это не положить'); return true; }
+    const why = h.data.cap > 0 ? ['Сюда это не положить'] : ctx.wrong(h.data, e.data);
+    if (why) { R.toast(...why); R.sfx('ui', {kind: 'deny', gain: 0.3}); return true; }
     if (used(e) + vol > cap) { R.toast('Не помещается', `нужно ${ctx.litres(vol)}, свободно ${ctx.litres(cap - used(e))}`); R.sfx('ui', {kind: 'deny', gain: 0.3}); return true; }
     st.lay.sync([...items(e), h.data]);
     const to = standsAt(e, h.id);

@@ -177,7 +177,7 @@ fn a_barrel_of_own_ore_goes_from_two_ingots_to_the_range() {
     );
     assert_eq!(money(&w), m0);
 
-    // Three hits at the range.
+    // Three hits at the range, with the weapon that the hand still holds.
     let eye = stand(&mut w, [39.4, 1.65, -58.2]);
     w.set_body(Some(eye));
     let to = w.region.forge.data.targets[2].c;

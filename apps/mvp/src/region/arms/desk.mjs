@@ -16,7 +16,7 @@ export function createDesk(R) {
     if (r.ok) R.screens.note(t, ok(r), true, 5);
     return r;
   };
-  const thing = (id) => { const p = R.st.person ?? {}; return [p.hand, p.hands, p.sling, p.hip, ...(p.belt ?? []), ...(p.back?.items ?? [])].find((x) => x?.id === id) ?? null; };
+  const thing = (id) => { const p = R.st.person ?? {}; return [p.hand, p.hands, p.sling, p.sling2, p.hip, ...(p.belt ?? []), ...(p.back?.items ?? [])].find((x) => x?.id === id) ?? null; };
   /** A weapon in one line: what it does. */
   function say(d) {
     if (!d || !W.weapons[d.kind]) return d?.kind === 'part' ? 'узел' : d?.module?.type === 'module' ? 'модуль' : '';
