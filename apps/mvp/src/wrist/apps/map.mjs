@@ -1,15 +1,18 @@
 // «Карта»: one map from the whole system to the room you stand in. Three
-// scales share one camera: the system (quantum destinations), the district on
-// its relief (roads, nodes, trucks), a place (its plan and points). The wheel
-// zooms to the cursor and goes on through the edge of a scale into the next;
-// the list on the right names everything the scale shows, and the arrow of a
-// row leads there (E). The route it draws is `wrist.route`.
+// scales share one camera: the system (quantum destinations), the district as
+// a model (over the moon its relief, roads, nodes and trucks; the city and the
+// stations their blocks, levels, line and trains, ADR 0087), a place (its plan
+// and points). The wheel zooms to the cursor and goes on through the edge of a
+// scale into the next; the tabs open any district from anywhere; the list on
+// the right names everything the scale shows, and the arrow of a row leads
+// there (E). The route it draws is `wrist.route`.
 import {C, T, RAIL, HEAD, FOOT, PW, PH, alpha, tone, icon, nodeIcon, goodIcon, dist as fmt, span, groups, plural, cap1} from '../style.mjs';
 import {createSurface, FILTERS, DANGER} from '../map/surface.mjs';
 import {createSystemMap, GAP, FLAT, lean as slope, plane, near} from '../map/system.mjs';
 import {createRelief, EXTENT} from '../map/relief.mjs';
 import {createMini} from '../map/mini.mjs';
 import {createVolume} from '../map/volume.mjs';
+import {createTownView, CAT, levelWord} from '../map/town-view.mjs';
 import {MODE} from '../../game/frames.mjs';
 import {qrot} from '../../game/math.mjs';
 import {Shape} from '../../ui/sheet.mjs';
@@ -32,17 +35,18 @@ const DEST_ICON = {city_approach: 'settlement', station: 'station', belt_station
 export function createMapApp(X) {
   const {m, dev} = X, {g, game, R} = m;
   const relief = R?.geo ? createRelief({core: m.core, geo: R.geo}) : null;
-  const surface = createSurface({m, relief});
+  const towns = X.towns, town = (id = cam.base) => towns.get(id); // the places without roads: the city, the stations
+  const surface = createSurface({m, relief, towns});
   const system = createSystemMap({core: m.core});
-  const mini = createMini({m, relief});
-  const volume = relief ? createVolume({band: dev.band, relief, rect: RECT, boxes: surface.boxes()}) : null;
+  const mini = createMini({m, relief, towns});
+  const volume = createVolume({band: dev.band, relief, rect: RECT, boxes: relief ? surface.boxes() : []});
   const lean = {on: true, t: 0, drawn: false, turned: -9}; // the district as a model: is it wanted, how far it leans now
-  const tilted = () => lean.t > 0 && cam.base === 'district';
-  const cam = {base: null, cx: 0, cz: 0, k: 1, kT: 1, a: null, pan: null, follow: true, moved: -9};
+  const tilted = () => lean.t > 0;
+  const cam = {base: null, part: null, cx: 0, cz: 0, k: 1, kT: 1, a: null, pan: null, follow: true, moved: -9}; // part: the part of a town one looks at (its level)
   let ware = null; // the good the stock layer shows at every node, or null: what each lacks
   let layer = 'traffic', filter = 'all', items = [], itemsKey = '', lastScale = '', sel = -1, itemsT = -9;
   let trans = null, drag = null, snap = null, safe = false, pin = null, here = null;
-  let listRect = {x: 0, y: 0, w: 0, h: 0}, revealSel = false, occ = [], covers = [], tipNow = null, stripW = 620;
+  let listRect = {x: 0, y: 0, w: 0, h: 0}, revealSel = false, occ = [], covers = [], tipNow = null, stripW = 620, wayW = 0, tabsRow = 0, tabsW = 440;
   const view = {
     base: null, cx: 0, cz: 0, k: 1, rect: RECT,
     /** A point of the base (and its height over the map's plane: km in the system) → canvas units, and back for the plane. */
@@ -52,16 +56,27 @@ export function createMapApp(X) {
 
   // ---------------------------------------------------------------- where the reader is
   function look() {
-    const w = m.where();
-    here = {...w, head: m.heading()};
-    if (w.place && g.frames[w.place]) {
-      const f = g.frames[w.place], l = f.toLocal(w.eye);
+    const w = m.where(), over = w.place || w.xz ? null : overTown(w.eye), id = over ?? w.place;
+    here = {...w, over, head: m.heading()};
+    if (id && g.frames[id]) {
+      const f = g.frames[id], l = f.toLocal(w.eye);
       const camq = game.camera().q, d = f.dirToLocal(qrot([camq.w, camq.x, camq.y, camq.z], [0, 0, -1]));
       const n = Math.hypot(d[0], d[2]);
       here.local = l; here.feet = l[1] - 1.7; if (n > 0.05) here.lhead = [d[0] / n, d[2] / n];
     }
     return here;
   }
+  /** The town he flies over (or by the station) now: close enough to stand on its map. */
+  function overTown(eye) {
+    let best = null, bd = 9000;
+    for (const id of towns.ids) {
+      const l = g.frames[id].toLocal(eye), E = town(id).extent, d = Math.hypot(Math.max(E.x0 - l[0], 0, l[0] - E.x1), Math.max(E.z0 - l[2], 0, l[2] - E.z1), l[1]);
+      if (d < bd) { bd = d; best = id; }
+    }
+    return best;
+  }
+  /** Where he stands in a town, [x, y, z] of his feet, or null when he is elsewhere. */
+  const feetIn = (id) => (here?.place === id && here.local ? [here.local[0], here.feet, here.local[2]] : null);
   const inMoon = (place) => surface.isDistrict(place);
   /** The place of the district the camera looks at from close. */
   function placeAt(x, z) {
@@ -75,15 +90,26 @@ export function createMapApp(X) {
     return best;
   }
   /** Which scale the camera is in now. */
-  const scale = () => (cam.base === 'system' ? 'system' : cam.base !== 'district' ? 'place' : cam.kT >= 0.72 && placeAt(cam.cx, cam.cz) ? 'place' : 'district');
+  const scale = () => {
+    if (cam.base === 'system') return 'system';
+    if (cam.base === 'district') return cam.kT >= 0.72 && placeAt(cam.cx, cam.cz) ? 'place' : 'district';
+    return town()?.ready && cam.kT < cam.part.flatK ? 'district' : 'place'; // from there on a part is its flat plan, no longer its model
+  };
   const curPlace = () => (cam.base === 'district' ? placeAt(cam.cx, cam.cz) : cam.base === 'system' ? null : cam.base);
 
   // ---------------------------------------------------------------- the camera
-  const limit = () => LIMIT[cam.base === 'system' ? 'system' : cam.base === 'district' ? 'district' : 'place'];
-  function setCam(base, cx, cz, k, {animate = true, zoomIn = null} = {}) {
+  function limit(base = cam.base) {
+    const e = town(base)?.ready ? town(base).extent : null; // a whole town fits into the picture, but it gets no smaller than the moon's district
+    return e ? [Math.max(LIMIT.district[0], Math.min(0.32, 620 / Math.max(e.x1 - e.x0, e.z1 - e.z0))), Math.max(LIMIT.place[1], Math.min(24, (cam.part?.fitK ?? 0) * 1.5))] : LIMIT[base] ?? LIMIT.place;
+  }
+  /** Look at a part of the town: its level lies open. */
+  function setPart(q, now = false) { if (q) { cam.part = q; volume.focus(cam.base, q, now); } }
+  function setCam(base, cx, cz, k, {animate = true, zoomIn = null, part = null} = {}) {
     if (cam.base !== null && base !== cam.base && dev.open) trans = {t: 0, zoomIn: zoomIn ?? k > cam.k, shot: snapshot()};
     const same = base === cam.base;
-    cam.base = base; cam.a = null;
+    cam.base = base; cam.a = null; volume.use(base);
+    if (!same) { cam.part = null; if (!volume.has(base)) lean.t = 0; }
+    if (town(base)?.ready) setPart(part ?? cam.part ?? town(base).main, !same);
     const [lo, hi] = limit();
     k = Math.max(lo, Math.min(hi, k));
     if (same && animate) cam.pan = {x: cx, z: cz, k};
@@ -102,7 +128,9 @@ export function createMapApp(X) {
     if (!here) look();
     if (base === 'system') return under(system.flat(here.eye));
     if (base === 'district') return here.xz;
-    return here.place === base && here.local ? [here.local[0], here.local[2]] : null;
+    const p = feetIn(base);
+    if (!p && here.over === base && town(base).ready) return [here.local[0], here.local[2], town(base).main.y]; // over it: the mark lies on the level one flies to
+    return p && [p[0], p[2], p[1]];
   }
   /** The point of the system's plane that the picture shows where it shows `p`. */
   const under = (p) => { const [u, v] = plane(...slope(...p)); return [u, v]; };
@@ -113,25 +141,65 @@ export function createMapApp(X) {
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const n of m.nodes()) { x0 = Math.min(x0, n.pos[0]); x1 = Math.max(x1, n.pos[0]); z0 = Math.min(z0, n.pos[1]); z1 = Math.max(z1, n.pos[1]); }
     if (x0 > x1) { setCam('district', -100, 3350, 0.082, o); return; }
-    if (lean.on && volume?.ready) { fit(m.nodes().map((n) => n.pos), o); return; }
+    if (lean.on && volume.has('district')) { fit(m.nodes().map((n) => n.pos), o); return; }
     const M = {l: 78, r: 128, t: 104, b: 118}, k = Math.min((RECT.w - M.l - M.r) / (x1 - x0), (RECT.h - M.t - M.b) / (z1 - z0));
     setCam('district', (x0 + x1) / 2 + (M.r - M.l) / 2 / k, (z0 + z1) / 2 + (M.b - M.t) / 2 / k, k, o);
   }
   /** The same for the model: the camera that has these points inside what the controls leave free. */
-  function fit(pts, {min = LIMIT.district[0], max = 0.55, ...o} = {}) {
-    const M = {l: 92, r: 150, t: m.target ? 196 : 150, b: 156}, box = [RECT.x + M.l, RECT.y + M.t, RECT.x + RECT.w - M.r, RECT.y + RECT.h - M.b];
-    let cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cz = pts.reduce((s, p) => s + p[1], 0) / pts.length, k = 0.09;
-    for (let i = 0; i < 9; i++) {
-      volume.aim(cx, cz, k, 1);
+  function fit(pts, {base = 'district', min = limit(base)[0], max = 0.55, ...o} = {}) {
+    const far = base !== 'district', M = {l: 92, r: 150, t: m.target ? 196 : 150, b: far ? 96 : 156}, box = [RECT.x + M.l, RECT.y + M.t, RECT.x + RECT.w - M.r, RECT.y + RECT.h - M.b];
+    let cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cz = pts.reduce((s, p) => s + p[1], 0) / pts.length, k = far ? Math.min(max, 1) : 0.09;
+    volume.use(base);
+    if (o.part) volume.focus(base, o.part, base !== cam.base);
+    for (let i = 0; i < (far ? 16 : 9); i++) {
+      volume.aim(cx, cz, k, lean.on ? 1 : 0, true);
       const q = pts.map((p) => volume.px(...p)), x0 = Math.min(...q.map((p) => p[0])), x1 = Math.max(...q.map((p) => p[0])), y0 = Math.min(...q.map((p) => p[1])), y1 = Math.max(...q.map((p) => p[1]));
       const c0 = volume.inv(RECT.x + RECT.w / 2, RECT.y + RECT.h / 2), c1 = volume.inv(RECT.x + RECT.w / 2 + (x0 + x1 - box[0] - box[2]) / 2, RECT.y + RECT.h / 2 + (y0 + y1 - box[1] - box[3]) / 2);
       cx += (c1[0] - c0[0]) * 0.85; cz += (c1[1] - c0[1]) * 0.85;
       k = Math.max(min, Math.min(max, k * Math.min((box[2] - box[0]) / Math.max(1, x1 - x0), (box[3] - box[1]) / Math.max(1, y1 - y0)) ** 0.8));
     }
-    setCam('district', cx, cz, k, o);
+    setCam(base, cx, cz, k, o);
+  }
+  const corners = (q) => [[q.x0, q.z0, q.y], [q.x1, q.z0, q.y], [q.x0, q.z1, q.y], [q.x1, q.z1, q.y]];
+  /** What a part is looked at by: what one goes to in it, or its corners when that is little. */
+  function gist(id, q) {
+    const p = surface.points(id).filter((it) => it.part === q && townView.wanted(it)).map((it) => [it.pos[0], it.pos[2], it.pos[1]]);
+    return p.length > 3 ? p : corners(q);
+  }
+  /**
+   * A town as a model. By itself: the part the reader is in, with the main one
+   * when it hangs over it; else the main part. `part`: that one; `at`: the
+   * point [x, y, z] and the reader; `whole`: everything.
+   */
+  function openTown(id, {part = null, at = null, whole = false, ...o} = {}) {
+    const t = town(id), me = feetIn(id);
+    if (!t.ready) { openPlace(id, {...o, at: at && [at[0], at[2]]}); return; }
+    const own = part ?? (at ? t.partOf(at) : me ? t.partOf(me) : t.main), q = part ?? t.root(own), wide = whole ? t.main : q, over = part ? [] : t.parts.filter((p) => p !== q && t.root(p) === q);
+    const pts = whole ? t.parts.flatMap(corners) : at ? [[at[0], at[2], at[1]], ...(me ? [[me[0], me[2], me[1]]] : gist(id, q))] : [...gist(id, q), ...over.flatMap(corners)];
+    // A small part (a stop, a tier) is shown with what stands round it.
+    fit(pts, {base: id, part: wide, max: at ? 2.4 : q.cells > 2500 ? q.flatK * 0.92 : 2.2, ...o});
+  }
+  /** Any district from anywhere: the moon's, or a town. */
+  function openBase(id) {
+    look(); sel = -1; cam.follow = false;
+    if (id === 'district') openDistrict({zoomIn: true}); else openTown(id, {zoomIn: true});
+    refresh(true); X.dirty();
+  }
+  /** The district the reader is in; from space, the one nearest to him. */
+  function homeBase() {
+    if (town(here.place ?? here.over)) return here.place ?? here.over;
+    if (here.xz) return 'district';
+    const D = (p) => Math.hypot(p[0] - here.eye[0], p[1] - here.eye[1], p[2] - here.eye[2]), all = towns.ids.map((id) => [id, D(g.frames[id].origin)]);
+    if (R?.geo) all.push(['district', D(R.geo.frame.origin)]);
+    return all.sort((a, b) => a[1] - b[1])[0]?.[0] ?? 'district';
   }
   function openPlace(id, o = {}) {
-    const me = here?.place === id ? here.local : null;
+    const me = here?.place === id ? here.local : null, t = town(id);
+    if (t?.ready) { // the flat plan of one of its parts, the reader's own if he is there
+      const q = o.part ?? (me ? t.partOf(feetIn(id)) : t.main), mine = me && t.partOf(feetIn(id)) === q, k = q.fitK > 8 ? q.fitK : mine ? 3.1 : Math.min(q.fitK, 6); // a tier of a few rooms is seen whole
+      setCam(id, mine ? me[0] : (q.x0 + q.x1) / 2, mine ? me[2] : (q.z0 + q.z1) / 2, Math.max(q.flatK * 1.02, k), {...o, part: q});
+      return;
+    }
     const b = surface.plan(id, surface.levelOf(id, here?.place, here?.feet)).bounds;
     const c = o.at ?? (me ? [me[0], me[2]] : [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]);
     const k = o.k ?? (me ? 3.1 : Math.min(RECT.w / (b[2] - b[0] + 40), RECT.h / (b[3] - b[1] + 40), 6));
@@ -139,26 +207,40 @@ export function createMapApp(X) {
   }
   /** The scale that fits where the reader is: the place, the district, or the system. */
   function openHere() {
-    look(); cam.follow = true; sel = -1;
+    look(); cam.follow = !town(here.place); sel = -1;
     const flying = here.aboard && game.ship.mode !== MODE.landed;
-    if (here.place) openPlace(here.place, {zoomIn: true, animate: false});
+    if (town(here.place)) openTown(here.place, {zoomIn: true, animate: false});
+    else if (here.over && town(here.over).ground) openTown(here.over, {zoomIn: true, animate: false}); // low over the city, as over the moon's district
+    else if (here.place) openPlace(here.place, {zoomIn: true, animate: false});
     else if (here.xz && !(flying && game.ship.altitude > 20_000)) openDistrict({x: here.xz[0], z: here.xz[1], k: 0.42, animate: false});
     else openSystem();
+    cam.opened = cam.moved; // nobody has touched it yet
     refresh(true);
   }
   function centre() {
     look();
     const p = myPoint();
     if (!p) { openHere(); return; }
+    if (town()?.ready) { // his own level, close enough to see what is round him
+      const f = feetIn(cam.base), q = f ? town().partOf(f) : town().main, near = cam.kT >= 1.6 && cam.part === q;
+      setCam(cam.base, p[0], p[1], Math.max(cam.kT, 1.6), {part: near ? q : town().root(q)});
+      return;
+    }
     cam.follow = true;
     setCam(cam.base, p[0], p[1], Math.max(cam.kT, cam.base === 'system' ? 0.3 : cam.base === 'district' ? 0.42 : 2.4));
   }
   function setScale(s) {
     look();
-    if (s === scale()) { if (s === 'district') openDistrict(); else if (s === 'system') openSystem(); else centre(); return; }
+    const t = town();
+    if (s === scale()) { if (s === 'district') { if (t) openTown(cam.base, {whole: true}); else openDistrict(); } else if (s === 'system') openSystem(); else centre(); return; }
     sel = -1;
     if (s === 'system') openSystem();
-    else if (s === 'district') { cam.follow = false; openDistrict({zoomIn: cam.base === 'system'}); } else if (here.place) { cam.follow = true; openPlace(here.place, {zoomIn: true}); } else openPlace(curPlace() ?? (here.near && m.places[here.near.id] ? here.near.id : 'settlement'), {zoomIn: true});
+    else if (s === 'district') {
+      cam.follow = false;
+      const id = cam.base === 'system' ? homeBase() : cam.base;
+      if (town(id)) openTown(id, {part: t && cam.part === t.root(cam.part) ? cam.part : null, zoomIn: cam.base === 'system'}); else openDistrict({zoomIn: cam.base === 'system'});
+    } else if (t && cam.base !== here.place) openPlace(cam.base, {part: cam.part, zoomIn: true});
+    else if (here.place) { cam.follow = true; openPlace(here.place, {zoomIn: true}); } else openPlace(curPlace() ?? (here.near && m.places[here.near.id] ? here.near.id : 'settlement'), {zoomIn: true});
     refresh(true);
     X.dirty();
   }
@@ -169,8 +251,8 @@ export function createMapApp(X) {
     const out = d > 0;
     if (out && cam.kT <= lo * 1.02) {
       if (g.t - cam.moved < 0.25 || cam.base === 'system') return true;
-      const p = cam.base === 'district' ? [GAP, 0, 1.2] : cam.base === 'city' || cam.base === 'station' ? [cam.base === 'city' ? 1000 : 1400, 0, 1.0] : [GAP, 0, 1.0];
-      sel = -1; openSystem(p); refresh(true);
+      const d = g.dests.find((q) => q.id === m.destOf(cam.base)); // the point of the system this place is
+      sel = -1; openSystem(d ? [...under(system.flat(d.pos)), 1.0] : [GAP, 0, 1.2]); refresh(true);
       return true;
     }
     if (!out && cam.base === 'system') {
@@ -181,13 +263,22 @@ export function createMapApp(X) {
     const w = view.inv(at[0], at[1]);
     cam.kT = Math.max(lo, Math.min(hi, cam.kT * (out ? 1 / 1.25 : 1.25)));
     cam.a = {x: w[0], z: w[1], sx: at[0], sy: at[1]}; cam.pan = null; cam.follow = false; cam.moved = g.t;
+    if (town()?.ready) nearPart(w, out);
     X.dirty();
     return true;
+  }
+  /** Which part of a town the wheel goes to: the one under the cursor; away from a tier, the part it hangs over. */
+  function nearPart(w, out) {
+    const t = town(), q = cam.part, away = (r) => Math.hypot(Math.max(r.x0 - w[0], 0, w[0] - r.x1), Math.max(r.z0 - w[1], 0, w[1] - r.z1));
+    if (out) { if (q !== t.root(q) && cam.kT * Math.max(q.x1 - q.x0, q.z1 - q.z0) < 130) setPart(t.root(q)); return; }
+    if (away(q) < 30) return;
+    const near = t.parts.filter((r) => away(r) < 90).sort((a, b) => away(a) - away(b))[0];
+    if (near) setPart(near);
   }
   function enter(place) {
     look();
     sel = -1; cam.follow = false;
-    if (inMoon(place)) { const [x, z] = surface.toBase(place, 'district', 0, 0); openDistrict({x, z, k: 0.16, zoomIn: true}); } else openPlace(place, {zoomIn: true});
+    if (inMoon(place)) { const [x, z] = surface.toBase(place, 'district', 0, 0); openDistrict({x, z, k: 0.16, zoomIn: true}); } else if (town(place)) openTown(place, {zoomIn: true}); else openPlace(place, {zoomIn: true});
     refresh(true);
   }
   /** The map's picture as it is now, for the passage between two bases. */
@@ -220,17 +311,32 @@ export function createMapApp(X) {
       if (p && Math.hypot(p[0] - cam.cx, p[1] - cam.cz) * cam.k > 3) { cam.cx = p[0]; cam.cz = p[1]; moving = true; }
     }
     // The district leans over into its model, and lies flat again close to a place.
-    const want = lean.on && cam.base === 'district' && cam.kT < 0.62 && volume?.ready ? 1 : 0;
-    if (cam.base !== 'district') lean.t = 0; else if (lean.t !== want) { lean.t = Math.max(0, Math.min(1, lean.t + (want ? dt : -dt) / 0.55)); moving = true; }
+    const t = town(), can = cam.base !== 'system' && volume.has(cam.base), want = lean.on && can && (t ? scale() === 'district' : cam.kT < 0.62) ? 1 : 0;
+    if (!can) lean.t = 0; else if (lean.t !== want) { lean.t = Math.max(0, Math.min(1, lean.t + (want ? dt : -dt) / 0.55)); moving = true; }
+    if (volume.animate(dt)) moving = true;
     if (g.t - lean.turned < 0.12) moving = true;
-    if (cam.base === 'district') { cam.cx = Math.max(EXTENT.x0, Math.min(EXTENT.x1, cam.cx)); cam.cz = Math.max(EXTENT.z0, Math.min(EXTENT.z1, cam.cz)); }
+    const E = cam.base === 'district' ? EXTENT : t?.ready ? t.extent : null;
+    if (E) { cam.cx = Math.max(E.x0, Math.min(E.x1, cam.cx)); cam.cz = Math.max(E.z0, Math.min(E.z1, cam.cz)); }
     return moving;
   }
   /** Prepare the pictures a little each frame, open or not; true when they got better. */
   function prepare(ms) {
+    // First the town one is in, and at once when its map is open already.
+    const id = g.frame.kind === 'place' ? g.frame.id : g.frame.place ?? (game.ship.mode === MODE.landed ? g.order?.[game.ship.landedPlace] : null), mine = town(id);
+    if (mine && !mine.broken && !volume.has(id)) return townStep(mine, dev.open && cam.base === id ? 8 : ms);
     if (relief && !relief.done && !(cam.base === 'system' && dev.open && !system.done)) return relief.step(ms);
     if (!system.done) return system.step(ms);
-    return !!volume?.ready && volume.paint(); // the model's ground, once, before anyone looks
+    if (volume.has('district') && volume.paint()) return true; // the model's ground, once, before anyone looks
+    const next = [town(cam.base), ...towns.ids.map(town)].find((q) => q && !q.broken && !volume.has(q.id));
+    return next ? townStep(next, dev.open && next.id === cam.base ? 8 : ms) : volume.send(X.view?.renderer) && false;
+  }
+  /** A little of a town, then its model; its programs go to the card at once. True when what is on the map got better. */
+  function townStep(t, ms) {
+    if (!t.step(ms)) return false;
+    volume.add(t); X.view?.prepare?.(volume.group);
+    if (cam.base !== t.id) return false;
+    if (cam.moved === cam.opened) openHere(); else setPart(cam.part ?? t.main, true);
+    return true;
   }
 
   // ---------------------------------------------------------------- the list of a scale
@@ -256,7 +362,7 @@ export function createMapApp(X) {
           body: d.pos[1] > 30_000_000 ? 'Луна' : 'Планета', d: Math.hypot(d.pos[0] - S.pos[0], d.pos[1] - S.pos[1], d.pos[2] - S.pos[2])});
       }
       out.sort((a, b) => (known.indexOf(a.id) + 1 || 99) - (known.indexOf(b.id) + 1 || 99));
-    } else if (s === 'district') {
+    } else if (s === 'district' && town()) return townView.items(town(), {me: feetIn(cam.base), points: surface.points(cam.base), ship: shipItem(cam.base)}); else if (s === 'district') {
       const me = here?.xz;
       for (const n of m.nodes()) out.push({id: n.id, kind: 'node', node: n, name: n.short, icon: nodeIcon(n), xz: n.pos, goal: n.gate ?? n.pos, color: tone(!n.status || n.status === 'ok' ? 'info' : n.status), status: n.status});
       for (const sp of m.data.subplaces ?? []) if (sp.node !== 'settlement' && m.nodeKnown(sp)) out.push({id: sp.id, kind: 'sub', name: sp.short, icon: nodeIcon(sp), xz: sp.pos, goal: sp.gate ?? sp.pos, color: C.soft});
@@ -271,8 +377,9 @@ export function createMapApp(X) {
       if (!id) return out;
       const list = surface.points(id), ship = shipItem(id);
       if (ship?.pos) list.unshift(ship);
-      const me = here?.place === id ? here.local : null;
+      const me = here?.place === id ? here.local : null, t = town(id)?.ready ? town(id) : null;
       for (const it of list) {
+        if (t && t.partOf(it.pos) !== cam.part) continue; // the plan is of one level
         if (filter !== 'all' && it.cat !== filter && !(filter === 'water' && it.kind === 'vend')) continue;
         it.name = it.name.replace(` «${m.placeShort(id)}»`, '') || it.name;
         it.at = surface.toBase(id, cam.base, it.pos[0], it.pos[2]);
@@ -280,12 +387,14 @@ export function createMapApp(X) {
         it.color = it.id === 'ship' ? C.green : {water: '#4fd6ff', trade: '#f2c230', work: '#ff9a4d', rest: '#b9a5ff', order: '#ff8f84', move: '#b9cdd6'}[it.cat] ?? C.soft;
         out.push(it);
       }
+      const v = (q) => (t && q.kind === 'vend' ? 1 : 0); // a town has many machines: the nearest first, after all else
+      out.sort((a, b) => v(a) - v(b) || (v(a) && me ? a.d - b.d : 0));
     }
     return out;
   }
   function refresh(force = false) {
     if (cam.base === null) return;
-    const s = scale(), key = `${s}|${cam.base}|${s === 'place' ? curPlace() : ''}|${filter}`;
+    const s = scale(), key = `${s}|${cam.base}|${s === 'place' ? curPlace() : ''}|${s === 'place' ? cam.part?.i ?? '' : ''}|${filter}`;
     if (!force && key === itemsKey && g.t - itemsT < 0.5 && g.t >= itemsT) return;
     const keep = s === lastScale ? items[sel]?.id : null;
     if (key !== itemsKey) X.panel.resetScroll('map');
@@ -305,7 +414,9 @@ export function createMapApp(X) {
       if (s === 'system') {
         const [x, y] = view.px(...p);
         if (Math.abs(x - RECT.x - RECT.w / 2) > RECT.w * 0.42 || Math.abs(y - RECT.y - RECT.h / 2) > RECT.h * 0.42) setCam('system', ...under(p), cam.kT);
-      } else if (me && s === 'district' && lean.on && volume?.ready) fit([p, me], {min: 0.07, max: 0.42});
+      } else if (it.kind === 'part') openTown(cam.base, {part: it.part});
+      else if (s === 'district' && town()) openTown(cam.base, {at: [p[0], p[2], p[1]]});
+      else if (me && s === 'district' && lean.on && volume.has('district')) fit([p, me], {min: 0.07, max: 0.42});
       else if (me && (s === 'district' || here.place === curPlace())) frame([p, me], s === 'place' ? {pad: 130, max: 4.2, min: cam.base === 'district' ? 0.76 : 0} : {pad: 150, max: 0.42, min: 0.07});
       else setCam(cam.base, p[0], p[1], cam.kT);
     }
@@ -316,6 +427,7 @@ export function createMapApp(X) {
   function lead(it) {
     if (!it) return false;
     if (it.dest) return quantum(it);
+    if (it.kind === 'part') return lead(it.first);
     if (isTarget(it)) { clearTarget(); return true; }
     setTarget(it.pos ? {place: it.place, id: it.id, kind: it.kind, name: it.name, pos: it.pos.slice(), xz: inMoon(it.place) ? surface.toBase(it.place, 'district', it.pos[0], it.pos[2]) : null}
       : {id: it.id, kind: it.kind, name: it.node?.name ?? it.name, place: null, pos: null, xz: (it.goal ?? it.xz).slice(), node: it.kind === 'node' ? it.id : null});
@@ -326,29 +438,65 @@ export function createMapApp(X) {
     route();
     X.dirty();
     if (quiet) return;
-    const r = m.route;
-    X.toast(`Цель: ${t.name}`, r && r.len > 150 ? `${fmt(r.len)} · ${span(r.eta)}` : 'указатели ведут к ней');
+    const r = m.route, away = elsewhere(t);
+    if (away) aimShip(t);
+    X.toast(`Цель: ${t.name}`, away ? `${away}: ${r?.via ? `сначала к судну, ${fmt(r.len)}` : here.aboard ? 'лететь судном' : `нужно судно, оно ${shipWhere()}`}` : cutOff(t) ? 'пешком отсюда не пройти' : r && r.len > 150 ? `${fmt(r.len)} · ${span(r.eta)}` : 'указатели ведут к ней');
     X.sfx('press'); X.dirty();
   }
+  /** A target in the town one is in that the legs cannot reach from here: no floor, no lift and no train joins the two. */
+  function cutOff(t) {
+    const T = town(here.place);
+    return !!t.pos && t.place === here.place && !m.route && !!T?.ready && !!here.local && T.walk.on([here.local[0], here.feet, here.local[2]]);
+  }
+  /** The name of the place of a target one can only fly to, or null when it is a walk or a ride away. */
+  function elsewhere(t) {
+    look();
+    if (t.xz) return here.xz ? null : 'Луна';
+    const id = t.place ?? DEST_PLACE[t.dest] ?? null;
+    return id && id !== here.place ? m.placeName(id) : null;
+  }
+  /** The ship's drive takes the way there too, as from its own screen (quietly; the jump itself is the pilot's). */
+  function aimShip(t) {
+    if (![MODE.flight, MODE.landed].includes(game.ship.mode)) return;
+    game.loadDests();
+    const near = (id) => { const f = g.frames[DEST_PLACE[id]], p = f && m.xz(f.origin); return p && t.xz ? Math.hypot(p[0] - t.xz[0], p[1] - t.xz[1]) : Infinity; };
+    const id = t.xz ? Object.keys(DEST_PLACE).sort((a, b) => near(a) - near(b))[0] : t.dest ?? m.destOf(t.place), r = id ? game.selectById(id) : null;
+    if (r) m.jump = {...r, id};
+  }
+  /** «на площадке: Главная станция», «в полёте». */
+  const shipWhere = () => { const S = game.ship, id = S.mode === MODE.landed && S.landedPlace >= 0 ? g.order?.[S.landedPlace] : null; return id ? `стоит: ${m.placeName(id)}` : S.mode === MODE.landed ? 'стоит в другом месте' : 'в полёте'; };
   function clearTarget(quiet = false) {
     if (!m.target) return;
     m.target = null; m.route = null;
     if (!quiet) X.toast('Цель снята', '');
     X.dirty();
   }
-  /** The road to the target from here, when both are in the district. */
+  /**
+   * The way to the target from here: over the moon's district by the roads,
+   * in a town on foot, by its lifts and its trains (map/route.mjs); when the
+   * target is elsewhere, the way to the ship that stands here.
+   */
   function route() {
-    const t = m.target;
+    let t = m.target;
     m.route = null;
-    if (!t?.xz || !R?.geo) return;
+    if (!t) return;
     look();
-    if (!here.xz || (here.aboard && game.ship.mode !== MODE.landed)) return;
+    if (here.aboard && game.ship.mode !== MODE.landed) return;
+    const S = game.ship, at = S.mode === MODE.landed && S.landedPlace >= 0 ? g.order?.[S.landedPlace] ?? null : null;
+    if (town(here.place)) {
+      m.route = X.routes.through(t, here, {ride: game.tram?.riding() ? {train: game.tram.st.train} : null, ship: at === here.place && !here.aboard ? g.frames[at].toLocal(S.pos) : null});
+      return;
+    }
+    if (!here.xz || !R?.geo) return;
+    const goal = t, away = !t.xz && !!(t.pos || t.dest);
+    if (away) { const xz = S.mode === MODE.landed && !here.aboard ? m.xz(S.pos) : null; if (!xz) return; t = {...t, place: at, xz}; }
+    if (!t.xz) return;
     if (t.place && t.place === here.place && Math.hypot(t.xz[0] - here.xz[0], t.xz[1] - here.xz[1]) < 600) return;
     // The quick way, and the one round the bad roads when there is such a choice.
     const fast = X.routes.find(here.xz, t.xz), calm = fast.danger >= 2 ? X.routes.find(here.xz, t.xz, {safe: true}) : null;
     const pair = calm && calm.danger < fast.danger ? [fast, calm] : null, r = pair && safe ? calm : fast;
     const other = pair && (safe ? fast : calm);
-    m.route = {choice: other ? {safe, len: other.len, ground: other.off > other.len * 0.6, pts: other.pts} : null, to: t, pts: r.pts, len: r.len, eta: X.routes.time(r, X.riding()), off: r.off, roads: r.roads, danger: r.danger, at: 0, foot: X.routes.time(r, null), rover: X.routes.time(r, m.data.vehicles?.rover ?? null)};
+    m.route = {base: 'district', legs: null, via: away ? 'ship' : null, choice: other ? {safe, len: other.len, ground: other.off > other.len * 0.6, pts: other.pts} : null, to: goal, pts: r.pts, len: r.len, eta: X.routes.time(r, X.riding()), off: r.off, roads: r.roads, danger: r.danger, at: 0, foot: X.routes.time(r, null), rover: X.routes.time(r, m.data.vehicles?.rover ?? null)};
   }
   /** Choose a quantum destination: the ship's drive takes it as from its own screen. */
   function quantum(it) {
@@ -364,13 +512,16 @@ export function createMapApp(X) {
   function show(t) {
     if (!t) return false;
     look(); cam.follow = false; pin = null;
-    if (t.pos && t.place) {
+    if (t.pos && town(t.place)?.ready) {
+      openTown(t.place, {at: t.pos, zoomIn: true, animate: false}); refresh(true);
+      const id = String(t.id).split(':').pop(); sel = items.findIndex((i) => i.id === id || i.id === t.id);
+    } else if (t.pos && t.place) {
       openPlace(t.place, {at: [t.pos[0], t.pos[2]], k: 2.6, zoomIn: true, animate: false}); refresh(true);
       const id = String(t.id).split(':').pop(); sel = items.findIndex((i) => i.id === id || i.id === t.id);
     } else if (t.xz) {
       openDistrict({x: t.xz[0], z: t.xz[1], k: 0.24, zoomIn: true, animate: false}); refresh(true);
       sel = items.findIndex((i) => i.id === t.node || i.id === t.id); if (sel < 0) pin = {at: t.xz, name: t.name};
-    } else if (t.dest) { openSystem(); refresh(true); sel = items.findIndex((i) => i.id === t.dest); } else return false;
+    } else if (t.place && town(t.place)) { openTown(t.place, {zoomIn: true, animate: false}); refresh(true); } else if (t.dest) { openSystem(); refresh(true); sel = items.findIndex((i) => i.id === t.dest); } else return false;
     return true;
   }
 
@@ -410,7 +561,7 @@ export function createMapApp(X) {
     if (off(x, y, 20)) return;
     let a = head ? Math.atan2(head[1], head[0]) : -Math.PI / 2;
     if (head && tilted()) {
-      const far = (q) => view.px(p[0] + Math.cos(q) * 96 / view.k, p[1] + Math.sin(q) * 96 / view.k), h0 = a, tip2 = far(h0);
+      const far = (q) => view.px(p[0] + Math.cos(q) * 96 / view.k, p[1] + Math.sin(q) * 96 / view.k, p[2]), h0 = a, tip2 = far(h0);
       a = Math.atan2(tip2[1] - y, tip2[0] - x);
       const cone = c.createRadialGradient(x, y, 6, x, y, 96);
       cone.addColorStop(0, 'rgba(88,217,255,0.5)'); cone.addColorStop(1, 'rgba(88,217,255,0)');
@@ -442,6 +593,8 @@ export function createMapApp(X) {
     ui.rect(px, py, w, h, 'rgba(8,22,30,0.97)', 8); ui.frame(px, py, w, h, C.cyanLine, 1.5, 8);
     ui.field(px, py, w, h, () => { ui.text(a, px + 18, py + 35, T.xs, C.text, {weight: 650, max: w - 34}); if (b) ui.text(b, px + 18, py + 70, T.xs, C.soft, {weight: 500, max: w - 34}); });
   }
+
+  const townView = createTownView({X, view, off, label, badge, tip, take: (x, y, r) => occ.push([x - r, y - r, x + r, y + r])});
 
   // ---------------------------------------------------------------- drawing: the system
   function drawSystem(ui) {
@@ -546,7 +699,8 @@ export function createMapApp(X) {
     if (list.length) occ.push([x - w / 2 - 4, y + 28, x + w / 2 + 4, y + 36 + list.length * 15]);
   }
   function drawRoute(c, p, tp) {
-    if (m.route && cam.base === 'district') {
+    if (m.route?.legs && m.route.base === cam.base) return townView.way(c, m.route, p);
+    if (m.route && m.route.base === cam.base) {
       const pts = m.route.pts, i0 = m.route.at ?? 0, st = Math.max(1, Math.floor(1.5 / (view.k * 8))), other = m.route.choice?.pts;
       if (other) {
         c.beginPath(); other.forEach((q0, i) => { if (i % st && i !== other.length - 1) return; const q = view.px(...q0); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); });
@@ -557,7 +711,7 @@ export function createMapApp(X) {
       for (let i = i0 + 1; i < pts.length; i++) if ((i - i0) % st === 0 || i === pts.length - 1) { const q = view.px(...pts[i]); c.lineTo(q[0], q[1]); }
       c.strokeStyle = 'rgba(3,10,14,0.75)'; c.lineWidth = 11; c.stroke();
       c.strokeStyle = C.route; c.lineWidth = 6; c.stroke();
-    } else if (tp && p) {
+    } else if (tp && p && !town()) {
       const a = view.px(...p), b = view.px(...tp);
       c.strokeStyle = C.route; c.lineWidth = 4; c.lineCap = 'round'; c.setLineDash([4, 12]); c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); c.setLineDash([]);
     }
@@ -588,21 +742,32 @@ export function createMapApp(X) {
     }
   }
   function drawSurface(ui) {
-    const c = ui.ctx, s = scale(), t = g.t;
-    if (tilted()) drawGround(ui); else surface.drawStill(ui, view, {layer: s === 'district' ? layer : 'traffic', here: here.place, y: here.feet, level: here.place ? surface.levelOf(here.place, here.place, here.feet) : 0, settled: !cam.pan && Math.abs(cam.k / cam.kT - 1) < 0.003, known: (m.data.roads ?? []).filter(m.roadKnown).length});
+    const c = ui.ctx, s = scale(), t = g.t, city = town()?.ready ? town() : null;
+    if (tilted() && !city) drawGround(ui);
+    if (!tilted()) surface.drawStill(ui, view, {layer: s === 'district' ? layer : 'traffic', part: cam.part?.i, here: here.place, y: here.feet, level: here.place ? surface.levelOf(here.place, here.place, here.feet) : 0, settled: !cam.pan && Math.abs(cam.k / cam.kT - 1) < 0.003, known: (m.data.roads ?? []).filter(m.roadKnown).length});
+    const line = city && (s === 'district' || cam.part.stops.length > 0); // a plan is of one level: the line only where it stops
+    if (line) townView.rail(ui, city);
+    if (city && tilted()) townView.lifts(ui, city);
     const p = myPoint(), T0 = m.target;
     mineAt(p);
-    const tp = T0 ? (cam.base === 'district' ? T0.xz : T0.place === cam.base && T0.pos ? [T0.pos[0], T0.pos[2]] : null) : null;
-    drawRoute(c, p, tp);
+    // A target elsewhere: here it is the ship one goes to first.
+    const ship = m.route?.via && m.route.base === cam.base ? m.route.pts[m.route.pts.length - 1] : null;
+    const tp = ship ?? (T0 ? (cam.base === 'district' ? T0.xz : T0.place === cam.base && T0.pos ? [T0.pos[0], T0.pos[2], T0.pos[1]] : null) : null);
+    const joints = drawRoute(c, p, tp);
+    if (line) townView.trains(ui, city);
     if (tp && tilted()) { const [x, y] = view.px(...tp), ry = 36 * volume.squash; occ.push([x - 36, y - ry, x + 36, y + ry]); }
     const hits = [];
     // On the model a mark stands on a stem over its point.
     const lift = tilted() && s === 'district' ? 46 * lean.t : 0;
-    items.forEach((it, i) => { const [x, y] = view.px(...pointOf(it)); if (!off(x, y)) hits.push([it, i, x, y - lift]); });
+    const hid = (x, y) => covers.some((o) => x > o[0] - 9 && x < o[2] + 9 && y > o[1] - 9 && y < o[3] + 9); // half a mark from under the controls says nothing: a shorter stem, or none of it
+    const alone = city && s === 'district' && cur() && cur().kind !== 'part' && !townView.open(city, cur().part) ? cur().part : null; // the chosen thing stands for its part
+    items.forEach((it, i) => { if (city && s === 'district' && i !== sel && (!townView.shown(city, it) || it.part === alone)) return; if (it.kind === 'part' && !townView.shown(city, it)) return; const [x, y] = view.px(...pointOf(it)); if (off(x, y)) return; let up = lift; if (city) { while (up > 0 && hid(x, y - up)) up -= lift / 2; if (i !== sel && hid(x, y - up)) return; } hits.push([it, i, x, y - up, y]); });
+    const own = lift ? null : hits.find((h) => h[0].id === 'ship'); // on the flat map the ship hides the pad it stands on
+    if (own) for (let k = hits.length; k--;) { const h = hits[k]; if (h[0].kind === 'pad' && h[1] !== sel && Math.hypot(h[2] - own[2], h[3] - own[3]) < 30) hits.splice(k, 1); }
     if (lift) {
       // Marks that would hide each other stand one over the other, the nodes lowest.
-      const rank = (h) => (h[0].kind === 'node' ? 0 : h[0].kind === 'raid' ? 1 : 2), set = [];
-      for (const h of [...hits].sort((a, b) => rank(a) - rank(b))) { h[4] = h[3] + lift; for (let n = 0; n < 4 && set.some((q) => Math.hypot(q[2] - h[2], q[3] - h[3]) < 45 * lean.t); n++) h[3] -= 47; set.push(h); }
+      const rank = (h) => (h[0].kind === 'node' || h[0].kind === 'part' ? 0 : h[0].kind === 'raid' ? 1 : 2), set = [];
+      for (const h of [...hits].sort((a, b) => rank(a) - rank(b))) { for (let n = 0; n < 4 && set.some((q) => Math.hypot(q[2] - h[2], q[3] - h[3]) < 45 * lean.t); n++) h[3] -= 47; set.push(h); }
     }
     if (lift) for (const [it, i, x, y, foot] of hits) {
       const col = i === sel ? C.cyan : it.color;
@@ -612,11 +777,11 @@ export function createMapApp(X) {
     if (s === 'district') {
       for (const [it, , x, y] of hits) { const r = it.kind === 'node' ? 26 : 20; occ.push([x - r, y - r, x + r, y + r]); }
       const quiet = (it) => layer === 'stock' && ware && it.kind === 'node' && !wareAt(it.node);
-      if (view.k > 0.14) roadNames(ui);
+      if (view.k > 0.14 && !city) roadNames(ui);
       for (const [it, i, x, y] of hits) {
-        const node = it.kind === 'node', r = node ? 25 : it.kind === 'raid' ? 21 : 19;
+        const node = it.kind === 'node' || it.kind === 'part', r = node ? 25 : it.kind === 'raid' ? 21 : 19;
         const over = hotItem(ui, i, x, y, Math.max(24, r + 3)), on = over || i === sel;
-        if (over && i !== sel) tip(x, y, it.node?.name ?? it.name, nodeTip(it));
+        if (over && i !== sel) tip(x, y, it.node?.name ?? it.name, city ? [it.body, it.kind !== 'part' && Number.isFinite(it.d) ? fmt(it.d) : ''].filter(Boolean).join(' · ') : nodeTip(it));
         if (it.kind === 'raid') { const q = (t * 0.7) % 1; c.strokeStyle = alpha(C.red, 0.75 * (1 - q)); c.lineWidth = 4; c.beginPath(); c.arc(x, y, r + 30 * q, 0, Math.PI * 2); c.stroke(); }
         if (it.status === 'captured' || it.status === 'stopped') badge(c, x, y, r + 8, alpha(C.red, 0.35 + 0.25 * Math.sin(t * 3)), 'rgba(0,0,0,0)', 5);
         c.globalAlpha = quiet(it) && !on ? 0.4 : 1;
@@ -626,12 +791,15 @@ export function createMapApp(X) {
         if (layer === 'stock' && it.node) drawStocks(ui, x, y, it.node);
         if (layer === 'work' && it.node?.jobs.length) { ui.circle(x + r * 0.95, y - r * 0.85, 18, C.green); ui.text(String(it.node.jobs.length), x + r * 0.95, y - r * 0.85 + 10, T.xs, C.ink, {align: 'center', weight: 700}); occ.push([x + r * 0.95 - 18, y - r * 0.85 - 18, x + r * 0.95 + 18, y - r * 0.85 + 18]); }
       }
-      if (layer === 'traffic') movers(ui);
-      events(ui);
-      for (const [it, i, x, y] of hits) if (!quiet(it) || i === sel) label(ui, it.name, x, y, it.kind === 'node' ? 31 : 25, i === sel ? C.cyan : it.status === 'captured' || it.kind === 'raid' ? '#ffb0a8' : it.kind === 'node' ? C.text : C.soft, {sides: SIDES[it.id] ?? 'rldu', force: i === sel || it.kind === 'node' || it.kind === 'raid', weight: it.kind === 'node' ? 650 : 500});
+      if (city) townView.joints(ui, joints ?? []);
+      if (layer === 'traffic' && !city) movers(ui);
+      if (!city) events(ui);
+      const big = (it) => it.kind === 'node' || it.kind === 'part';
+      for (const [it, i, x, y] of hits) if (!quiet(it) || i === sel) label(ui, it.kind === 'part' && it.up && view.k > 0.24 ? `${it.name} · ${it.up}` : it.name, x, y, big(it) ? 31 : 25, i === sel ? C.cyan : it.status === 'captured' || it.kind === 'raid' ? '#ffb0a8' : big(it) || city ? C.text : C.soft, {sides: SIDES[it.id] ?? 'rldu', force: i === sel || big(it) || it.kind === 'raid', weight: big(it) ? 650 : 500});
+      if (city && view.k > 1.1) townView.names(ui, city, surface.points(cam.base), cam.part);
     } else {
       const id = curPlace();
-      const pl = id ? surface.plan(id, surface.levelOf(id, here.place, here.feet)) : null;
+      const pl = id && !city ? surface.plan(id, surface.levelOf(id, here.place, here.feet)) : null;
       const boxes = [];
       for (const h of [...hits].sort((a, b) => (b[1] === sel) - (a[1] === sel))) {
         const [it, i, x, y] = h, r = 19, own = [x - r, y - r, x + r, y + r];
@@ -647,6 +815,7 @@ export function createMapApp(X) {
       }
       if (cam.base === 'district') { movers(ui); events(ui); }
       for (const [it, i, x, y, small] of hits) if (!small) label(ui, it.count > 1 ? `${it.name} × ${it.count}` : it.name, x, y, 25, i === sel ? C.cyan : C.text, {force: i === sel, weight: 550});
+      if (city) { townView.joints(ui, joints ?? []); townView.names(ui, city, surface.points(cam.base), cam.part, true); }
       if (pl && view.k > 1.5) for (const q of pl.named) {
         const [x, y] = view.px(...surface.toBase(id, cam.base, q.x, q.z));
         if (!off(x, y, 0) && ui.measure(q.name, T.xs, 500) < q.w * view.k + 60) label(ui, q.name, x, y, -14, C.soft, {sides: 'd', weight: 500});
@@ -760,7 +929,8 @@ export function createMapApp(X) {
       ui.rect(bx, y, 48, 48, hv ? '#123b49' : GLASS, 9); ui.frame(bx, y, 48, 48, C.line, 1.5, 9);
       icon(ui.ctx, ic, bx + 24, y + 24, 28, ic === 'me' || hv ? C.cyan : C.soft, 2.2);
     });
-    if (s === 'district' && volume) {
+    if (s === 'district') tabs(ui, x0 + 3 * 142 + 8, y0);
+    if (s === 'district') {
       // The model or the flat map; the needle shows north and turns the model back to it.
       const y = RECT.y + 184, on = lean.on, hv = ui.hot({id: 'zoom:lean', x: bx, y, w: 48, h: 48, onPress: () => { lean.on = !lean.on; X.sfx('select'); X.dirty(); }, hint: on ? 'плоская карта' : 'объёмная карта'});
       ui.rect(bx, y, 48, 48, on ? '#123b49' : hv ? '#10242d' : GLASS, 9); ui.frame(bx, y, 48, 48, on || hv ? C.cyanLine : C.line, 1.5, 9);
@@ -773,7 +943,7 @@ export function createMapApp(X) {
         c.fillStyle = C.soft; c.beginPath(); c.moveTo(0, 17); c.lineTo(7, 0); c.lineTo(-7, 0); c.closePath(); c.fill(); c.restore();
       }
     }
-    if (s === 'district') {
+    if (s === 'district' && cam.base === 'district') {
       let x = RECT.x + 16;
       const y = RECT.y + RECT.h - 64;
       for (const [id, ic, n] of LAYERS) {
@@ -811,20 +981,38 @@ export function createMapApp(X) {
       ui.line([[x1 - w, y - 8], [x1 - w, y], [x1, y], [x1, y - 8]], C.soft, 2.4);
       ui.text(fmt(L), x1 - w / 2, y - 12, T.xs, C.soft, {align: 'center', weight: 600});
     } else if (tilted()) { // a square of the model's grid
-      const c = ui.ctx, x = RECT.x + RECT.w - 146, y = RECT.y + RECT.h - 64;
-      ui.rect(x, y, 130, 48, GLASS, 9);
+      const word = town() && view.k > 0.3 ? '100 м' : '1 км', c = ui.ctx, w = ui.measure(word, T.xs, 600) + 82, x = RECT.x + RECT.w - 16 - w, y = RECT.y + RECT.h - 64;
+      ui.rect(x, y, w, 48, GLASS, 9);
       c.strokeStyle = C.cyan; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 28, y + 14); c.lineTo(x + 52, y + 14); c.lineTo(x + 44, y + 34); c.lineTo(x + 14, y + 34); c.closePath(); c.stroke();
-      ui.text('1 км', x + 116, y + 34, T.xs, C.soft, {align: 'right', weight: 600});
+      ui.text(word, x + 66, y + 34, T.xs, C.soft, {weight: 600});
     }
+  }
+  /** Whose district it is: every one of them opens from anywhere; the reader's arrow stands on his own. */
+  function tabs(ui, x1, y0) {
+    const mine = here.xz ? 'district' : town(here.place) ? here.place : here.over, list = [...towns.ids.map((id) => [id, town(id).tab]), ...(relief ? [['district', 'Луна']] : [])];
+    const ws = list.map(([id, n]) => ui.measure(n, T.xs, 700) + (id === mine ? 26 : 0)), room = RECT.x + RECT.w - 76 - x1 - 12 - 8, sum = ws.reduce((a, b) => a + b, 0);
+    const pad = Math.min(15, (room - sum) / list.length / 2), row2 = pad < 6, p = row2 ? 14 : pad, y = row2 ? y0 + 58 : y0;
+    let x = row2 ? RECT.x + 16 : x1 + 12;
+    const w = sum + list.length * p * 2 + 8;
+    ui.rect(x, y, w, 52, GLASS, 10); ui.frame(x, y, w, 52, C.line, 1.5, 10);
+    x += 4;
+    list.forEach(([id, n], i) => {
+      const on = id === cam.base, bw = ws[i] + p * 2, hv = ui.hot({id: `base:${id}`, x, y: y + 4, w: bw, h: 44, onPress: () => { openBase(id); X.sfx('select'); }, hint: `карта: ${n}`}), col = on ? C.cyan : hv ? C.text : C.soft;
+      if (on || hv) ui.rect(x, y + 4, bw, 44, on ? C.cyanHot : C.card2, 7);
+      if (id === mine) icon(ui.ctx, 'me', x + p + 9, y + 26, 22, C.cyan, 2.2);
+      ui.text(n, x + p + (id === mine ? 26 : 0), y + 36, T.xs, col, {weight: on ? 700 : 600});
+      x += bw;
+    });
+    tabsRow = row2 ? 58 : 0; tabsW = w;
   }
   /** What the band leads to now, on the map. */
   function targetStrip(ui) {
     const t = m.target;
     if (!t || scale() === 'system') return;
-    const y = RECT.y + 82, x = RECT.x + 16, left = m.route ? X.left() : 0;
-    const ride = X.riding(), d = X.onWay() ? `${fmt(left)} · ${ride ? '' : 'пешком '}${span(X.routes.time({len: left, off: Math.min(m.route.off, left)}, ride))}` : fmt(m.distTo(t) ?? NaN);
+    const y = RECT.y + 82 + (scale() === 'district' ? tabsRow : 0), x = RECT.x + 16, rest = X.rest();
+    const ride = X.riding(), d = rest && !m.route.via ? `${fmt(rest.len)} · ${ride || m.route.legs ? '' : 'пешком '}${span(rest.s)}` : fmt(m.distTo(t) ?? NaN);
     const dw = ui.measure(d, T.xs, 550), w = Math.min(RECT.w - 112, ui.measure(t.name, T.xs, 650) + dw + 152);
-    stripW = w;
+    stripW = w; wayW = 0;
     ui.rect(x, y, w, 50, GLASS, 10); ui.frame(x, y, w, 50, alpha(C.route, 0.55), 1.5, 10);
     icon(ui.ctx, 'target', x + 27, y + 25, 28, C.route, 2);
     ui.field(x, y, w, 50, () => {
@@ -834,9 +1022,21 @@ export function createMapApp(X) {
     const ch = X.onWay() ? m.route.choice : null;
     if (ch && scale() === 'district') {
       const s = ch.safe ? `Дорогой ${fmt(ch.len)}, но опасно` : `Безопаснее ${ch.ground ? 'по грунту' : 'в обход'}: ${fmt(ch.len)}`, cw = ui.measure(s, T.xs, 600) + 74, cy = y + 58, ic = ch.safe ? 'danger' : 'shield', col = ch.safe ? C.amber : C.green;
+      wayW = cw;
       const on = ui.hot({id: 'target:way', x, y: cy, w: cw, h: 46, onPress: () => { safe = !safe; route(); X.sfx('select'); X.dirty(); }, hint: s});
       ui.rect(x, cy, cw, 46, on ? '#123b49' : GLASS, 9); ui.frame(x, cy, cw, 46, on ? col : alpha(col, 0.5), 1.5, 9);
       icon(ui.ctx, ic, x + 28, cy + 23, 27, col, 2); ui.text(s, x + 52, cy + 33, T.xs, on ? C.text : C.soft, {weight: 600});
+    }
+    if (rest && m.route.legs && (rest.leg?.kind !== 'walk' || m.route.legs.length - rest.i > 1 || m.route.via)) {
+      // The way in its stretches: on foot, a lift, a train, the ship.
+      const list = townView.legs(m.route, rest), ws = list.map((q) => ui.measure(q.text, T.xs, 600) + 44), cw = ws.reduce((a, b) => a + b, 0) + (list.length - 1) * 26 + 26, cy = y + 56;
+      wayW = cw;
+      ui.rect(x, cy, cw, 46, GLASS, 9); ui.frame(x, cy, cw, 46, alpha(C.route, 0.35), 1.5, 9);
+      let lx = x + 14;
+      list.forEach((q, i) => {
+        icon(ui.ctx, q.icon, lx + 15, cy + 23, 27, i ? C.soft : C.route, 2); ui.text(q.text, lx + 35, cy + 33, T.xs, i ? C.soft : C.text, {weight: 600}); lx += ws[i];
+        if (i < list.length - 1) { ui.line([[lx + 5, cy + 16], [lx + 12, cy + 23], [lx + 5, cy + 30]], C.dim, 2.2); lx += 26; }
+      });
     }
     const hv = ui.hot({id: 'target:clear', x: x + w - 50, y: y + 3, w: 46, h: 44, onPress: () => clearTarget(), hint: 'снять цель'});
     icon(ui.ctx, 'cross', x + w - 27, y + 25, 24, hv ? C.text : C.dim, 2.4);
@@ -846,9 +1046,9 @@ export function createMapApp(X) {
   function column(ui) {
     const {x, y, w, h} = COLUMN, s = scale();
     ui.rect(x, y, w, h, 'rgba(7,18,25,0.72)'); ui.line([[x, y], [x, y + h]], C.line, 1.5);
-    const it = cur(), px = x + 20, pw = w - 40, place = s === 'place' ? curPlace() : null;
+    const it = cur(), px = x + 20, pw = w - 40, place = s === 'place' ? curPlace() : null, city = town()?.ready ? town() : null;
     ui.field(x, y, w, h, () => {
-      ui.text(s === 'system' ? 'Система' : s === 'district' ? 'Округ «Купол»' : place ? m.placeName(place) : 'Место', px, y + 46, T.m, C.text, {weight: 700, max: pw});
+      ui.text(s === 'system' ? 'Система' : city ? (s === 'place' && city.parts.length > 1 ? cam.part.name : city.name) : s === 'district' ? 'Округ «Купол»' : place ? m.placeName(place) : 'Место', px, y + 46, T.m, C.text, {weight: 700, max: pw, min: 29});
       let ly = y + 66;
       if (s === 'place') {
         const cw = pw / FILTERS.length;
@@ -860,12 +1060,16 @@ export function createMapApp(X) {
         });
         ly += 58;
       } else {
-        ui.text(s === 'system' ? 'Цели квантового прыжка' : statusLine(), px, ly + 24, T.xs, C.dim, {weight: 500, max: pw});
+        const mine = s === 'district' && (city ? here.place === cam.base : !!here.xz), w0 = here.place === cam.base && here.room ? here.room : here.sub;
+        // Where the reader is, and only if it is here.
+        if (s === 'system') ui.text('Цели квантового прыжка', px, ly + 24, T.xs, C.dim, {weight: 500, max: pw});
+        else if (mine && !city) ui.text(statusLine(), px, ly + 24, T.xs, C.dim, {weight: 500, max: pw});
+        else if (mine) { icon(ui.ctx, 'me', px + 11, ly + 14, 24, C.cyan, 2.2); ui.text(`Вы здесь: ${w0}`, px + 32, ly + 24, T.xs, C.cyan, {weight: 600, max: pw - 32, min: 29}); } else ui.text(here.over && here.over === cam.base ? `Вы в полёте · ${here.sub.split(' · ')[1] ?? 'рядом'}` : `Вы: ${here.place || here.xz ? m.placeName(here.place ?? 'settlement') : here.title.toLowerCase()}`, px, ly + 24, T.xs, C.dim, {weight: 500, max: pw});
         ly += 42;
       }
       const cardH = it ? cardHeight(it) : 0, lh = y + h - ly - (cardH ? cardH + 14 : 12);
       if (!items.length) ui.wrap(s === 'place' && filter !== 'all' ? `«${FILTERS.find((f) => f[0] === filter)[1]}»: здесь такого нет.` : 'Здесь нет отмеченных мест.', px, ly + 36, pw, T.xs, C.dim);
-      const rh0 = s === 'system' ? ROW2 : ROW;
+      const rh0 = s === 'system' || (s === 'district' && city) ? ROW2 : ROW;
       if (revealSel && sel >= 0) { ui.reveal('map', sel * rh0, rh0, lh); revealSel = false; }
       listRect = {x: x + 8, y: ly, w: w - 16, h: lh};
       ui.list('map', x + 8, ly, w - 16, lh, items, rh0, (r, rx, ry, rw, rh, i) => row(ui, r, rx, ry, rw, rh, i));
@@ -876,7 +1080,19 @@ export function createMapApp(X) {
     const n = items.filter((i) => i.kind === 'node'), bad = n.filter((i) => i.status && i.status !== 'ok').length;
     return bad ? `Неблагополучно: ${bad} ${plural(bad, 'узел', 'узла', 'узлов')}` : `${n.length} ${plural(n.length, 'узел', 'узла', 'узлов')} на связи`;
   }
+  /** A part of a town in its list: what follows is in it. */
+  function partRow(ui, it, x, y, w, h, i) {
+    const on = i === sel, hv = ui.hot({id: `row:${it.id}`, x, y: y + 2, w, h: h - 4, onPress: () => { choose(i); X.sfx('select'); }, hint: 'показать'});
+    ui.rect(x, y + 5, w, h - 10, on ? C.cyanSoft : hv ? C.card2 : 'rgba(140,205,228,0.075)', 9);
+    if (on) ui.rect(x, y + 12, 5, h - 24, C.cyan, 2);
+    icon(ui.ctx, it.icon, x + 32, y + h / 2, 34, it.mine || on ? C.cyan : C.text, 1.9);
+    ui.field(x, y, w, h, () => {
+      ui.text(it.name, x + 60, y + 38, T.s, C.text, {weight: 700, max: w - 74, min: 28});
+      ui.text(it.body, x + 60, y + 69, T.xs, it.mine ? C.cyan : C.dim, {weight: it.mine ? 650 : 500, max: w - 74});
+    });
+  }
   function row(ui, it, x, y, w, h, i) {
+    if (it.kind === 'part') { partRow(ui, it, x, y, w, h, i); return; }
     const on = i === sel, isT = isTarget(it) || (it.dest && X.jumping() && it.dest === g.dests[g.sel]?.id);
     const hv = ui.hot({id: `row:${it.id}`, x, y: y + 2, w: w - 62, h: h - 4, onPress: () => { choose(i); X.sfx('select'); }, hint: 'показать'});
     const bx = x + w - 56, go = ui.hot({id: `go:${it.id}`, x: bx, y: y + 6, w: 52, h: h - 12, onPress: () => { sel = i; lead(it); }, hint: isT ? 'снять цель' : it.dest ? 'цель прыжка' : 'вести'});
@@ -889,12 +1105,14 @@ export function createMapApp(X) {
     const d = has ? `${Math.round(has.have)} / ${Math.round(has.cap)}` : has === null ? '—' : Number.isFinite(it.d) ? fmt(it.d) : '', dw = d ? ui.measure(d, T.xs, 500) + 14 : 0;
     ui.field(x, y, w - edge + 6, h, () => {
       if (h > ROW) {
-        ui.text(it.name, x + 60, y + 36, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 128, min: 28});
-        ui.text(`${it.body} · ${d}`, x + 60, y + 69, T.xs, C.dim, {weight: 500, max: w - 128});
+        ui.text(it.name, x + 60, y + 36, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 128, min: 28.4});
+        const dw2 = d ? ui.measure(d, T.xs, 500) + 24 : 0, room = w - (arrow ? 128 : 78);
+        ui.text(it.body, x + 60, y + 69, T.xs, C.dim, {weight: 500, max: room - dw2});
+        if (d) ui.text(d, x + 60 + room, y + 69, T.xs, C.dim, {align: 'right', weight: 500});
         return;
       }
-      const name = it.count > 1 ? `${it.name} × ${it.count}` : it.name, bold = on ? 650 : 550, room = w - 60 - edge, tight = arrow && !has && ui.measure(name, 28, bold) > room - dw;
-      ui.text(name, x + 60, y + h / 2 + 11, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: bold, max: tight ? room : room - dw, min: 28});
+      const name = it.count > 1 ? `${it.name} × ${it.count}` : it.name, bold = on ? 650 : 550, room = w - 60 - edge, tight = arrow && !has && ui.measure(name, 28.4, bold) > room - dw;
+      ui.text(name, x + 60, y + h / 2 + 11, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: bold, max: tight ? room : room - dw, min: 28.4});
       if (d && !tight) ui.text(d, x + w - edge, y + h / 2 + 11, T.xs, C.dim, {align: 'right', weight: 500});
     });
     if (!arrow) return;
@@ -919,6 +1137,15 @@ export function createMapApp(X) {
         if (dry.length) out.rows.push(['Кончается', dry.slice(0, 2).join(', ')]);
       }
       if (it.place) out.buttons.push(['Открыть', () => enter(it.place), false, 'enter']);
+    } else if (it.kind === 'part') {
+      const q = it.part;
+      out.sub = it.mine ? 'Вы здесь' : it.up ? cap1(it.up) : 'На вашем уровне';
+      if (!it.mine && !it.up) out.sub = q.pads ? 'Причалы и залы' : 'Часть места';
+      if (!it.mine && it.d > 1) out.rows.push(['Отсюда', fmt(it.d)]);
+      if (q.pads) out.rows.push(['Площадок', String(q.pads)]);
+      if (it.first?.kind === 'stop' && !isTarget(it.first)) out.rows.push(...townView.stopRows(town(), it.first));
+      if (it.first && !it.mine) out.buttons.push([isTarget(it.first) ? 'Снять цель' : 'Вести', () => lead(it.first), true, 'lead']);
+      out.buttons.push(['План', () => { openPlace(cam.base, {part: q, zoomIn: true}); refresh(true); X.dirty(); }, !out.buttons.length, 'plan']);
     } else if (it.kind === 'node') {
       const n = it.node;
       out.title = n.name; out.sub = `${m.org(n.org).short}${n.people ? ` · ${n.people} ${plural(n.people, 'человек', 'человека', 'человек')}` : ''}`;
@@ -945,12 +1172,17 @@ export function createMapApp(X) {
       if (Number.isFinite(v.hull)) out.rows.push(['Корпус', `${Math.round(v.hull)} из ${Math.round(v.hull_max ?? v.hull)}`]);
       out.buttons.push([isTarget(it) ? 'Снять цель' : 'Проложить путь', () => lead(it), true, 'lead']);
     } else {
-      out.sub = it.kind === 'sub' ? 'Место округа' : it.id === 'ship' ? 'Стоит на площадке' : {work: 'Работа', trade: 'Лавка', water: 'Вода', rest: 'Отдых', move: 'Транспорт', order: 'Порядок'}[it.cat] ?? '';
+      out.sub = it.kind === 'sub' ? 'Место округа' : it.id === 'ship' ? 'Стоит на площадке' : CAT[it.cat] ?? '';
       if (Number.isFinite(it.d) && !(isTarget(it) && X.onWay())) out.rows.push(['Отсюда', fmt(it.d)]);
-      if (it.pos && here?.place === it.place && Number.isFinite(here.feet)) { const dy = it.pos[1] - here.feet; if (Math.abs(dy) > 4) out.rows.push(['Уровень', `${Math.abs(Math.round(dy))} м ${dy > 0 ? 'выше' : 'ниже'}`]); }
+      if (it.pos && here?.place === it.place && Number.isFinite(here.feet) && !(isTarget(it) && X.onWay())) { const dy = it.pos[1] - here.feet; if (Math.abs(dy) > 4) out.rows.push(['Уровень', `${Math.abs(Math.round(dy))} м ${dy > 0 ? 'выше' : 'ниже'}`]); }
+      if (town(it.place)?.ready) {
+        if (it.kind === 'stop') out.sub = 'Остановка поезда'; else if (it.room && it.room !== it.name && it.id !== 'ship') out.sub = it.room;
+        if (it.kind === 'stop' && !isTarget(it)) out.rows.push(...townView.stopRows(town(it.place), it));
+        if (here.place !== it.place) out.rows.push(['Добраться', 'судном']); else if (isTarget(it) && cutOff(it)) out.warn = 'Пешком отсюда не пройти';
+      }
       out.buttons.push([isTarget(it) ? 'Снять цель' : 'Вести', () => lead(it), true, 'lead']);
     }
-    if (isTarget(it) && X.onWay()) {
+    if (isTarget(it) && X.onWay() && m.route.legs) { if (!m.route.via) out.rows.push(...townView.legRows(m.route, X.rest())); } else if (isTarget(it) && X.onWay() && !m.route.via) {
       const ride = X.riding(), car = ride ? m.vehicles().find((v) => v.id === X.region?.vehicles?.riding?.id) : null;
       const way = `${fmt(m.route.len)} · `;
       if (ride) {
@@ -996,7 +1228,7 @@ export function createMapApp(X) {
         }
         ly += 8;
       }
-      for (const [a, b] of c.rows) { ui.text(a, px, ly + 28, T.xs, C.dim, {weight: 500}); ui.text(b, right, ly + 28, T.xs, C.text, {align: 'right', weight: 600, max: pw - 150}); ly += 40; }
+      for (const [a, b] of c.rows) { ui.text(a, px, ly + 28, T.xs, C.dim, {weight: 500}); ui.text(b, right, ly + 28, T.xs, C.text, {align: 'right', weight: 600, max: pw - ui.measure(a, T.xs, 500) - 16, min: 27.6}); ly += 40; }
       if (c.danger !== null) { icon(g2, 'danger', px + 13, ly + 18, 26, DANGER[c.danger], 2); ui.text(`Дорога: ${DANGER_WORD[c.danger]}`, px + 36, ly + 28, T.xs, DANGER[c.danger], {weight: 600, max: pw - 36}); ly += 42; }
       if (c.warn) ui.wrap(c.warn, px, ly + 28, pw, T.xs, C.amber, {weight: 550, lines: 2, lh: 1.2});
       const by = y + h - 64, two = c.buttons.length > 1, w1 = two ? pw * (c.buttons[1][0].length > 5 ? 0.58 : 0.64) : pw;
@@ -1008,15 +1240,18 @@ export function createMapApp(X) {
     if (cam.base === null) openHere();
     look(); refresh();
     if (cam.base === 'district' && relief && !relief.ready) relief.step(30);
+    if (town() && !town().ready) townStep(town(), 8);
     const c = ui.ctx;
+    volume.use(cam.base);
     view.base = cam.base; view.cx = cam.cx; view.cz = cam.cz; view.k = cam.k;
-    if (tilted()) { volume.paint(); volume.aim(cam.cx, cam.cz, cam.k, lean.t); volume.commit(); }
+    if (tilted()) { if (cam.base === 'district') volume.paint(); volume.aim(cam.cx, cam.cz, cam.k, lean.t); volume.commit(); }
     lean.drawn = tilted();
     // What lies over the map (the chips, the buttons, the strip, the layers, the scale) is taken for the labels.
-    const R1 = RECT.x + RECT.w, B1 = RECT.y + RECT.h, sc = scale();
-    occ = [[RECT.x, RECT.y, RECT.x + 458, RECT.y + 78], [R1 - 74, RECT.y, R1, RECT.y + (sc === 'district' ? (tilted() ? 300 : 242) : 188)]];
-    if (m.target && sc !== 'system') occ.push([RECT.x, RECT.y + 76, RECT.x + stripW + 26, RECT.y + (m.route?.choice && sc === 'district' ? 198 : 140)]);
-    if (sc === 'district') { occ.push([RECT.x, B1 - 74, RECT.x + 800, B1]); if (layer === 'stock' || layer === 'danger') occ.push([RECT.x, B1 - 136, RECT.x + (layer === 'stock' ? 760 : 920), B1 - 70]); }
+    const R1 = RECT.x + RECT.w, B1 = RECT.y + RECT.h, sc = scale(), sy = sc === 'district' ? tabsRow : 0;
+    occ = [[RECT.x, RECT.y, sc === 'district' && !tabsRow ? RECT.x + 470 + tabsW : RECT.x + 458, RECT.y + 78], [R1 - 74, RECT.y, R1, RECT.y + (sc === 'district' ? (tilted() ? 300 : 242) : 188)]];
+    if (sy) occ.push([RECT.x, RECT.y + 74, RECT.x + tabsW + 26, RECT.y + 74 + sy]);
+    if (m.target && sc !== 'system') { occ.push([RECT.x, RECT.y + 76 + sy, RECT.x + stripW + 26, RECT.y + sy + 140]); if (wayW && m.route) occ.push([RECT.x, RECT.y + sy + 134, RECT.x + wayW + 26, RECT.y + sy + 198]); }
+    if (sc === 'district' && cam.base === 'district') { occ.push([RECT.x, B1 - 74, RECT.x + 800, B1]); if (layer === 'stock' || layer === 'danger') occ.push([RECT.x, B1 - 136, RECT.x + (layer === 'stock' ? 760 : 920), B1 - 70]); }
     if (sc !== 'system') occ.push([R1 - (tilted() ? 160 : 190), B1 - 74, R1, B1]);
     covers = occ.slice();
     if (tilted()) c.clearRect(RECT.x, RECT.y, RECT.w, RECT.h); // the model is under the glass
@@ -1051,17 +1286,20 @@ export function createMapApp(X) {
       if (cam.base === null) return '';
       look();
       const pt = cam.base === 'system' ? [0, 0] : myPoint() ?? [0, 0], k = cam.base === 'system' ? 0 : cam.k;
-      const busy = m.target || (cam.base === 'district' && ((m.st.net?.trucks ?? []).length || m.raids().length));
+      const busy = m.target || (cam.base === 'district' && ((m.st.net?.trucks ?? []).length || m.raids().length)) || !!town()?.line();
       const h = (cam.base === 'district' ? here.head : here.lhead) ?? [0, -1];
-      return `${Math.round(pt[0] * k)}|${Math.round(pt[1] * k)}|${Math.round(Math.atan2(h[1], h[0]) * 25)}|${Math.floor(g.t * (busy && cam.base !== 'system' ? 8 : 1))}|${relief?.version}|${system.version}`;
+      return `${Math.round(pt[0] * k)}|${Math.round(pt[1] * k)}|${pt[2] === undefined ? '' : Math.round(pt[2])}|${Math.round(Math.atan2(h[1], h[0]) * 25)}|${Math.floor(g.t * (busy && cam.base !== 'system' ? 8 : 1))}|${relief?.version}|${system.version}`;
     },
     /** Opened by its key: the scale of where you are, the cursor on the list. */
     open(o = {}) {
       drag = null; pin = null;
       game.loadDests();
-      if (o.ware) { ware = o.ware; layer = 'stock'; look(); sel = -1; cam.follow = false; openDistrict({animate: false}); } else if (o.target) { if (!show(o.target)) openHere(); } else if (cam.base === null || !o.keep) openHere();
+      if (o.ware) { ware = o.ware; layer = 'stock'; look(); sel = -1; cam.follow = false; openDistrict({animate: false}); } else if (o.target) { if (!show(o.target)) openHere(); } else if (cam.base === null || !o.keep) { openHere(); X.panel.resetScroll('map'); }
       refresh(true);
-      if (o.byKey) { if (sel < 0 && items.length) sel = 0; revealSel = true; X.park(items[sel] ? `go:${items[sel].id}` : null); }
+      if (o.byKey && sel < 0 && town() && scale() === 'district') { // the whole list stays in sight, the cursor on the first thing that is not beside him
+        const it = items.find((q) => q.kind !== 'part' && !(q.d < 15));
+        X.park(it ? `go:${it.id}` : null);
+      } else if (o.byKey) { if (sel < 0 && items.length) sel = 0; revealSel = true; X.park(items[sel] ? `go:${items[sel].id}` : null); }
     },
     wheel(d, cursor) {
       if (inside(listRect, cursor)) { move(d); return true; }
@@ -1088,19 +1326,19 @@ export function createMapApp(X) {
     },
     release() { if (drag && !drag.slide && drag.moved <= 6 && sel >= 0) { sel = -1; pin = null; X.dirty(); } drag = null; },
     /** The right button over the map takes hold of it; let go without a move it is «back» (false). */
-    grip(at) { if (!inside(RECT, at) || !/^(map|at:|tr:|sq:|cv:|ev:)/.test(X.panel.at(at)?.id ?? '')) return false; drag = {moved: 0, slide: true}; return true; },
+    grip(at) { if (!inside(RECT, at) || !/^(map|at:|tr:|sq:|cv:|ev:|train:|up:)/.test(X.panel.at(at)?.id ?? '')) return false; drag = {moved: 0, slide: true}; return true; },
     ungrip() { const moved = (drag?.moved ?? 0) > 6; drag = null; return moved; },
     back() {
       if (sel >= 0) { sel = -1; pin = null; X.dirty(); return true; }
-      if (scale() === 'place' && cam.base === 'district') { setScale('district'); return true; }
+      if (scale() === 'place' && (cam.base === 'district' || town()?.ready)) { setScale('district'); return true; }
       return false;
     },
     hints: () => (scale() === 'system' ? 'E — цель прыжка · колесо — масштаб' : tilted() ? 'левая — повернуть · правая — сдвинуть · колесо — масштаб · F — где я' : 'E — вести · колесо — масштаб · F — где я'),
     /** The model under the glass follows what is drawn on it; k: how far the panel is up, 0 when another page is open. */
-    stage(k) { volume?.show(k > 0 && lean.drawn ? k : 0); },
+    stage(k) { volume.show(k > 0 && lean.drawn ? k : 0); },
     // ---- for the shell (nav.mjs), the checks and the other apps
     get items() { refresh(); return items; }, get sel() { return sel; }, set sel(i) { sel = i; },
-    mini, lead, setTarget, clearTarget, route, show, setScale, scale, zoom, enter, cam, view, surface, relief, system, look, centre, choose, openHere,
+    mini, lead, setTarget, clearTarget, route, show, setScale, scale, zoom, enter, openBase, openPlace, cam, view, surface, relief, system, towns, look, centre, choose, openHere, elsewhere, shipWhere,
     get here() { return here ?? look(); }, get layer() { return layer; }, set layer(v) { layer = v; X.dirty(); },
     get ware() { return ware; }, set ware(v) { ware = v; X.dirty(); },
     get lean() { return lean.on; }, set lean(v) { lean.on = !!v; X.dirty(); }, volume,

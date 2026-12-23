@@ -69,8 +69,9 @@ export function createHomeApp(X) {
     // The ground round the reader, dark on the left where the words are.
     const base = p.xz ? 'district' : p.place && !p.aboard ? p.place : null;
     if (base) {
-      const at = p.xz ?? [hh0.local[0], hh0.local[2]], head = p.xz ? hh0.head : hh0.lhead, k = p.place ? (p.room ? 3.2 : 1.35) : 0.13;
-      map.mini(ui, {x, y, w, h}, {base, at, k, here: p.place, feet: hh0.feet, level: p.place ? map.surface.levelOf(p.place, p.place, hh0.feet) : 0, me: {at, head}, dim: [0.96, 0.2], shift: [0.8, 0.5], radius: 16});
+      const at = p.xz ?? [hh0.local[0], hh0.local[2]], head = p.xz ? hh0.head : hh0.lhead, town = X.towns.get(base), own = town?.ready ? town.partOf([hh0.local[0], hh0.feet, hh0.local[2]]) : null;
+      const part = own && town.root(own), k = part ? 1.5 : p.place ? (p.room ? 3.2 : 1.35) : 0.13; // on a tier: what lies under it
+      map.mini(ui, {x, y, w, h}, {base, at, k, part, here: p.place, feet: hh0.feet, level: p.place ? map.surface.levelOf(p.place, p.place, hh0.feet) : 0, me: {at, head}, dim: [0.96, 0.2], shift: [0.8, 0.5], radius: 16});
       const c = ui.ctx, low = c.createLinearGradient(0, y + h - 96, 0, y + h - 44); // the last line stands on the dark
       low.addColorStop(0, 'rgba(9,22,29,0)'); low.addColorStop(1, 'rgba(9,22,29,0.94)');
       c.fillStyle = low; c.beginPath(); c.roundRect(x, y + h - 96, w, 96, [0, 0, 16, 16]); c.fill();
@@ -84,7 +85,7 @@ export function createHomeApp(X) {
         const d = X.wayTo(t);
         icon(ui.ctx, 'target', x + 40, y + h - 37, 30, C.route, 2);
         const s = fmt(d ?? NaN), dw = ui.measure(s, T.xs, 600);
-        ui.text(m.shortOf(t), x + 66, y + h - 27, T.xs, C.text, {weight: 600, max: w - 118 - dw}); ui.text(s, x + w - 24, y + h - 27, T.xs, C.route, {align: 'right', weight: 600});
+        ui.text(t.place && t.place === p.place ? t.name : m.shortOf(t), x + 66, y + h - 27, T.xs, C.text, {weight: 600, max: w - 118 - dw}); ui.text(s, x + w - 24, y + h - 27, T.xs, C.route, {align: 'right', weight: 600});
       } else if (p.near && p.xz && !p.node) { icon(ui.ctx, 'route', x + 40, y + h - 37, 30, C.dim, 2); ui.text(`Ближе всех: ${p.near.short}, ${fmt(p.nearD)}`, x + 66, y + h - 27, T.xs, C.dim, {weight: 500, max: w - 90}); } else { icon(ui.ctx, 'map', x + 40, y + h - 37, 30, C.dim, 2); ui.text('Открыть карту', x + 66, y + h - 27, T.xs, C.dim, {weight: 500}); }
     });
   }

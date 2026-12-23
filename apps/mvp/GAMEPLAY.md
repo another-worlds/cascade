@@ -789,18 +789,40 @@ system is a scheme seen at an angle (`map/system.mjs`): the bodies stand on one
 plane of circles, what is off the plane stands on a stem, real distances are in
 the list and on the cards.
 
+A place without roads (the city, both stations) has a district of its own, made
+from the place's data and nothing else (ADR 0087): `map/walk.mjs` finds the ground
+one can walk and the way over it, by lifts and by the line; `map/town.mjs` cuts the
+place into parts by its floors, gives the points, the rooms' names, the trains and
+the blocks of the model, each as high as it hides no ground one walks from the eye
+over the glass; `map/town-view.mjs` draws and lists them; the model is in
+`map/volume.mjs`. No name and no number of a place stands there except the short
+words `WORDS` and `ROOMS` in `town.mjs`. The tabs beside the scales open any
+district from anywhere. A target in another place leads to the ship first, and
+its drive takes the destination.
+
+A part of the page that puts something of its own into such a place names it for
+the map: `mapPoints: () => [{id, place, kind, name, pos: [x, y, z]}]` on the part
+(as `jumps`), `pos` where one stands to use it. Kinds: `shop`, `stall`, `eat`, `sleep`,
+`fun`, `view`, `arms`, `bench`, `rent`, `repair`, `contracts` and the others of `POINT` in
+`map/surface.mjs`. Terminals, pads, rooms, the home, the lift, the line and the
+vending machines are found without it.
+
 | For other parts (`devices.wrist`) | |
 | --- | --- |
-| `route` | `{to, pts: [[x, z], …], len, eta, danger, off}` along the roads, or null |
+| `route` | `{base, to, pts, len, eta, danger, off, legs, via}` or null. `base` `'district'`: `pts` are `[x, z]` along the roads, `legs` null. `base` a place: `pts` are `[x, z, y]` of its frame, `legs` `[{kind: 'walk' \| 'lift' \| 'ride', i0, i1, len, s, …}]`, a lift's with `car: [i, j]`, the points where the car stands on its two floors. `via: 'ship'`: the target is elsewhere, the way ends at the ship |
 | `guide()` | for a dashboard: `{name, dist, turn: {dir, in, angle}, at: [x, z], eta, road}` or null |
 | `map.setTarget(t)`, `map.clearTarget()` | lead to `model.resolve({place, spot} \| {place, terminal} \| {node} \| {car} \| {x, z}, label)` |
 | `setPage(PAGE.map, {target})`, `X.go('tasks', {id})` | open a page on something |
 | `map.mini(ui, box, {at, k, mark, me})` | a small live map on any panel |
+| `map.openBase(id)` | the district of a place: `'district'` (the moon), `'city'`, `'station'`, `'belt_station'` |
+| `X.rest()` | what is left of the route: `{len, s, leg, near, stay, next}`; `stay`: seconds till the train one waits for |
 | `peek(true)` | the band blinks at the edge of the view |
 
 `tools/wrist-check.mjs` presses through it as a player does and measures every
 text of every page: at least 22 px, contrast 4.5, nothing outside its field.
 With `--node` it runs without a browser: the presses and the drawing only.
+`tools/route-map.mjs` goes by the line of the map alone: from the flat down the lift
+to a terminal, by train to the far stop, to the ship for a target on the moon.
 
 ## Panels: a page is a list, only what changed is painted
 
