@@ -175,6 +175,45 @@ export function sheet(name, w, h, pxW, {lit = true, transparent = false} = {}) {
   return {mesh, g, w: cv.width, h: cv.height, tex, paint(draw) { draw(g, cv.width, cv.height); tex.needsUpdate = true; }};
 }
 
+/**
+ * A line painted on the floor with arrows along it, by [x, z] or [x, z, y]: calm
+ * paint until somebody has to go that way, then the arrows light up and run.
+ * `run(dir)`: 1 to its end, -1 back, 0 still; `tick(dt)` each frame.
+ */
+export function floorLine(name, pts, {w = 0.2, y = 0.007, color = P.yellow, step = 0.62} = {}) {
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 192;
+  const g = cv.getContext('2d'), css = (k) => '#' + new THREE.Color(color).multiplyScalar(k).getHexString();
+  g.fillStyle = css(0.62); g.fillRect(0, 0, 64, 192);
+  g.fillStyle = css(1.25); g.beginPath(); g.moveTo(32, 58); g.lineTo(60, 104); g.lineTo(60, 142); g.lineTo(32, 96); g.lineTo(4, 142); g.lineTo(4, 104); g.closePath(); g.fill();
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 16; tex.repeat.set(1, 1 / step);
+  const pos = [], nor = [], uv = [], side = [], along = [0];
+  const dir = pts.slice(1).map((b, i) => { const a = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); along.push(along[i] + l); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
+  pts.forEach((p, i) => {
+    const a = dir[Math.max(0, i - 1)], b = dir[Math.min(dir.length - 1, i)], k = (w / 2) / (1 + a[0] * b[0] + a[1] * b[1]);
+    const n = [-(a[1] + b[1]) * k, (a[0] + b[0]) * k];
+    side.push([[p[0] - n[0], p[1] - n[1]], [p[0] + n[0], p[1] + n[1]]]);
+  });
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const q = [side[i][0], side[i][1], side[i + 1][1], side[i + 1][0]], u = [[0, along[i]], [1, along[i]], [1, along[i + 1]], [0, along[i + 1]]];
+    for (const j of [0, 1, 2, 0, 2, 3]) { pos.push(q[j][0], pts[i + (j > 1 ? 1 : 0)][2] ?? y, q[j][1]); nor.push(0, 1, 0); uv.push(...u[j]); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const mat = new THREE.MeshStandardMaterial({map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.1, roughness: 0.6, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1});
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = name;
+  let to = 0;
+  return {
+    mesh, len: along.at(-1),
+    run(d) { if (d === to) return; to = d; if (d) tex.repeat.y = d / step; },
+    tick(dt) {
+      mat.emissiveIntensity = ease(mat.emissiveIntensity, to ? 1.15 : 0.1, dt, 5);
+      if (to) tex.offset.y = (tex.offset.y - dt * 1.9 / step) % 1;
+    },
+  };
+}
+
 /** Exponential easing that does not depend on the frame rate. */
 export const ease = (v, to, dt, rate = 10) => v + (to - v) * (1 - Math.exp(-dt * rate));
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));

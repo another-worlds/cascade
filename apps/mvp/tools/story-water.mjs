@@ -65,11 +65,11 @@ await runBot('story-water', async ({log, check, shot, ev}) => {
   });
   check('the job is taken on the board', take.step === 'truck', take);
   await shot('board');
-  const garage = await ev((way) => {
+  const garage = await ev(({TOWN, FIELD}) => {
     const B = __bot;
-    const s = B.walk([{in: 'hostel', at: [3.2, 1.6]}, {in: 'hostel', at: [1.9, 3.4]}, {in: 'hostel', at: [1.7, 8.4]}, ...way, {in: 'garage', at: [3.2, 14]}, {in: 'garage', at: [3.2, 4]}], {tol: 0.6});
+    const s = B.walk([{in: 'hostel', at: [3.2, 1.6]}, {in: 'hostel', at: [1.9, 3.4]}, ...TOWN, ...FIELD, {in: 'garage', at: [3.2, 14]}, {in: 'garage', at: [3.2, 4]}], {tol: 0.6});
     return {s, frame: B.g.frame.id, air: B.person().air_s};
-  }, [...TOWN, ...FIELD]);
+  }, {TOWN, FIELD, YARD});
   log('on foot to the garage', garage);
   await shot('garage');
   const seat = await ev(() => { const B = __bot; const said = B.enter('v_truck1'); B.wait(0.6); return {said, step: B.step(), car: B.R.vehicles.riding?.id}; });
@@ -124,23 +124,23 @@ await runBot('story-water', async ({log, check, shot, ev}) => {
   const back = await ev(() => { const B = __bot; B.walk([{in: 'icework', at: [18.2, 14.4]}, {in: 'icework', at: [11.4, 14.4]}], {tol: 0.5}); B.enter('v_truck1'); const s = B.drive({place: 'settlement', spot: 'dock_2'}); return {s, charge: B.car('v_truck1').energy}; });
   log('back to the settlement', back);
   await shot('dock');
-  const home = await ev(() => {
+  const home = await ev((YARD) => {
     const B = __bot; B.leave();
-    B.walk([[-116.2, 590], [-116.6, 600]], {tol: 0.4});
+    B.walk([YARD[0]], {tol: 0.4});
     // The loader of the yard takes the council's water by itself.
     const l = B.until(() => B.step() === 'drink', 120, 'the water is in the tank');
     return {l, step: B.step(), visor: B.M.visorLines()};
-  });
+  }, YARD);
   check('the water is in the tank of the settlement', home.step === 'drink', home);
   await shot('delivered');
-  const end = await ev((way) => {
+  const end = await ev(({TOWN, YARD}) => {
     const B = __bot;
     const w0 = B.person().water, c0 = B.R.wallet();
-    const s = B.walk([...way, {in: 'hostel', at: [1.7, 8.4]}, {in: 'hostel', at: [1.9, 3.4]}, {in: 'hostel', at: [2.2, 0.6]}, {in: 'hostel', at: [5.6, -4.2]}], {tol: 0.5});
+    const s = B.walk([...YARD, ...TOWN.slice().reverse(), {in: 'hostel', at: [1.9, 3.4]}, {in: 'hostel', at: [2.2, 0.6]}, {in: 'hostel', at: [5.6, -4.2]}], {tol: 0.5});
     B.look(B.R.spot('hostel', 'hostel_tap').sys);
     B.key('KeyE'); B.wait(0.9);
     return {s, w0, c0};
-  }, [...YARD, ...TOWN.slice().reverse()]);
+  }, {TOWN, FIELD, YARD});
   await shot('tap-runs');
   const last = await ev(() => { const B = __bot; B.wait(3); const s = B.story('water'); return {status: s?.status, water: B.person().water, wallet: B.R.wallet(), t: B.g.t, visor: B.M.visorLines()}; });
   check('the tap runs, the story is done and paid', last.status === 'done' && last.water > end.w0 && last.wallet > end.c0 - 1, {...last, ...end});

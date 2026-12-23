@@ -423,8 +423,9 @@ export function buildLook2(id, P) {
 
 const view = (id, label, place, x, z, look) => ({id: `look-${id}`, label, group: 'district', at: {place, x, z, look}});
 export const JUMPS = [
-  view('inn-front', 'Ночлежка «У шлюза»: у дверей', 'hostel', 4, 12, [1.9, 1.8, 4.8]),
-  view('inn-bunks', 'Ночлежка «У шлюза»: спальня', 'hostel', -6.4, 2.2, [-0.6, 0.9, -1.6]),
+  view('inn-front', 'Ночлежка «У шлюза»: у дверей', 'hostel', 4.6, 13.6, [0.6, 1.9, 4.8]),
+  view('inn-bunks', 'Ночлежка «У шлюза»: спальня', 'hostel', -0.7, 1.4, [-3.6, 1.0, -4.6]),
+  view('inn-bridge', 'Ночлежка «У шлюза»: на мостике над стволом', 'hostel', 1.5, 6.6, [6.5, -6, -2]),
   view('inn-common', 'Ночлежка «У шлюза»: общая комната', 'hostel', 2.0, 3.7, [4.6, 0.9, -3.4]),
   view('garrison-gate', '«Кордон»: ворота и вышка', 'garrison', 3, 60, [-14, 8, 10]),
   view('garrison-yard', '«Кордон»: двор', 'garrison', 6, 24, [-10, 3, -21]),

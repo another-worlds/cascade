@@ -28,6 +28,8 @@ export function createPrison(R) {
   if (!D || !built) return {};
   const S = () => R.st.prison ?? {}, places = g.places, F = {prison: g.frames.prison, stash: g.frames.stash};
   const lamp = R.lamp ?? (R.lamp = createLamp(R));
+  // Convicts in orange, the staff in the garrison's blue (numbers of colours in people.mjs).
+  for (const s of places.prison.spots) { const p = built.people?.byId?.[s.id]?.person; if (p && s.convict) p.pal = [26, 26, p.pal[2], p.pal[3]]; else if (p && s.staff) p.pal = [1, 12, p.pal[2], p.pal[3]]; }
   let term = null;
   const P = {
     /** The terminal whose page is drawn now. */
@@ -168,6 +170,13 @@ export function createPrison(R) {
     }
     return null;
   }
+  /** Somebody comes after the player: how far, and what gives him away. */
+  function chasePrompt(c) {
+    if (c.ride) return R.vehicles.riding ? ['Вас везут назад', 'Y — выйти'] : null;
+    if (!c.cars.length) return c.t < 0 && R.vehicles.riding ? [`Погоня выйдет через ${Math.ceil(-c.t)} с`, 'уезжайте'] : null;
+    if (c.stop) return ['Патруль рядом, приказ стоять', 'сесть к ним или уехать'];
+    return [`Погоня в ${Math.round(c.dist / 5) * 5} м`, c.seen ? (c.lit ? 'видят ваши фары: L — погасить' : 'вас видят') : 'вас потеряли из виду'];
+  }
   function guideGap() {
     const q = (S().guards ?? []).find((x) => x.id === S().guide);
     if (!q) return '';
@@ -202,7 +211,7 @@ export function createPrison(R) {
     }
   }
 
-  let airSaid = 0, wasSection = '', phase0 = null;
+  let airSaid = 0, wasSection = '', phase0 = null, quiet = 0;
   function step(dt) {
     const eye = game.eyeWorld(), s = S();
     near = dist(F.prison.origin, eye); nearStash = F.stash ? dist(F.stash.origin, eye) : 1e9;
@@ -260,7 +269,7 @@ export function createPrison(R) {
   }
 
   // ----- the debugger's starts
-  const J = (id, label, stage, at, after) => ({id: `prison-${id}`, label: `Тишина: ${label}`, group: 'stories', scenario: 'story_prison', stage, at, after: () => { words.length = 0; airSaid = 0; wasSection = ''; lamp.set(!!after, true); }});
+  const J = (id, label, stage, at, after) => ({id: `prison-${id}`, label: `Тишина: ${label}`, group: 'stories', scenario: 'story_prison', stage, at, after: () => { words.length = 0; wordT = 0; airSaid = 0; wasSection = ''; quiet = g.t + 0.4; g.toast = null; lamp.set(!!after, true); }});
   const jumps = [
     J('intake', 'у ворот, караульный ждёт', 'intake', {place: 'prison', x: 4.6, z: 28, look: [4.6, 1.4, 20], hint: 0}),
     J('cell', 'камера, срок только начат', 'cell', {place: 'prison', x: -33.4, z: -43, look: [-33.3, L + 1.35, -38], hint: L}),
@@ -283,12 +292,15 @@ export function createPrison(R) {
       return use(aim);
     },
     prompt() {
+      const c = S().chase;
+      if (c && S().phase === 'escaped') { const l = chasePrompt(c); if (l) return l; }
       if (g.pose || g.seated) return null;
       const a = aim ? aimPrompt(aim) : null;
       if (a && hold.what && hold.why) return [a[0], hold.why];
       return a ?? wayPrompt();
     },
-    fact(f) { HEAR[f.kind]?.(f.data ?? {}); },
+    // What an earlier start left behind is not said after a jump of the debugger.
+    fact(f) { if (g.t >= quiet) HEAR[f.kind]?.(f.data ?? {}); },
     sub,
   };
 }

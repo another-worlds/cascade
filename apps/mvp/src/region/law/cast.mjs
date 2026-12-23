@@ -154,7 +154,7 @@ export function createCast(R) {
   const X = V(1, 0, 0), Y = V(0, 1, 0), P = V(), q0 = new THREE.Quaternion(), qy = new THREE.Quaternion(), qx = new THREE.Quaternion();
   const UP = {w: [0.285, -0.055, -0.44], q: handQ([-0.06, 1, -0.12], [0, 0.1, 1])};
   const TIED = {w: [0.052, -0.265, -0.385], q: handQ([-0.16, 0.30, -0.94], [0.93, 0.30, -0.12])};
-  const LAP = {w: [0.052, -0.43, -0.40], q: handQ([-0.16, 0.12, -0.98], [0.90, 0.42, -0.1])};
+  const LAP = {w: [0.054, -0.325, -0.47], q: handQ([-0.16, 0.20, -0.97], [0.90, 0.42, -0.1])};
   let mode = null;
   /** A place in the body's own frame: it does not follow the head's nod. */
   function toHead(v, q, side) {

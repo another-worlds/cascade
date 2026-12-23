@@ -152,10 +152,10 @@ export function createTasksApp(X) {
           }
         });
       }
-      const act = t.group === 'active', tracked = m.trackedTask(list)?.id === t.id, open = t.group === 'open', can = open && t.take;
+      const act = t.group === 'active', tracked = m.trackedTask(list)?.id === t.id, open = t.group === 'open', can = (open || (act && t.raw?.asks)) && t.take; // a story one woke up in still waits to be taken as a job
       const row2 = [];
       if (t.claim) row2.push({id: 'task:claim', text: 'Получить расчёт', icon: 'credit', main: true, onPress: () => claim(t)});
-      if (can) row2.push({id: 'task:take', text: 'Взять', icon: 'check', main: true, onPress: () => take(t)});
+      if (can) row2.push({id: 'task:take', text: act ? 'Взять наряд' : 'Взять', icon: 'check', main: true, onPress: () => take(t)});
       if (act && !tracked && !t.claim) row2.push({id: 'task:track', text: 'Отслеживать', icon: 'target', main: true, onPress: () => follow(t)}); // it leads there too
       if (t.target && t.group !== 'done') {
         row2.push({id: 'task:map', text: t.src === 'story' && open ? 'Где доска' : 'На карте', icon: 'map', main: !can && !t.claim && (tracked || !act), onPress: () => X.go('map', {target: t.target})});
