@@ -18,7 +18,7 @@ export function garage(B, P) {
     const {min: a, max: b} = Q[id]; B.box(SHELL, a, b, {cut: 0.04, grid: 1.2});
     const back = id === 'back', k = id === 'left' ? 1 : -1, x = id === 'left' ? b[0] : a[0];
     // The lining: an orange field, a pale one over it, a dark foot; posts every 5 m.
-    const lay = (m, y0, y1, d) => (back ? B.box(m, [a[0] + 0.6, y0, b[2] - 0.01], [b[0] - 0.6, y1, b[2] + d], {cut: 0, grid: 0.7, skip: 'z'}) : B.box(m, [Math.min(x - k * 0.01, x + k * d), y0, a[2] + 0.02], [Math.max(x - k * 0.01, x + k * d), y1, b[2] - 0.05], {cut: 0, grid: 0.7}));
+    const lay = (m, y0, y1, d) => (back ? B.box(m, [a[0] + 0.6, y0, b[2] - 0.01], [b[0] - 0.6, y1, b[2] + d], {cut: 0, grid: 0.36, max: 90, skip: 'zxXyY'}) : B.box(m, [Math.min(x - k * 0.01, x + k * d), y0, a[2] + 0.02], [Math.max(x - k * 0.01, x + k * d), y1, b[2] - 0.05], {cut: 0, grid: 0.36, max: 90, skip: k > 0 ? 'xyY' : 'XyY'}));
     lay(DARK, 0.02, 0.34, 0.05); lay(INNER, 0.34, 2.5, 0.03); lay(['white', {}], 2.5, 2.62, 0.034); lay(PALE, 2.62, 6.35, 0.03);
     if (back) for (let q = -14; q <= 14.1; q += 4.667) B.box(DARK, [q - 0.1, 0, b[2]], [q + 0.1, 6.4, b[2] + 0.16], {cut: 0.02, grid: 1.2}); else for (let z = a[2] + 2; z < b[2]; z += 4) B.box(DARK, [Math.min(x, x + k * 0.16), 0, z - 0.1], [Math.max(x, x + k * 0.16), 6.4, z + 0.1], {cut: 0.02, grid: 1.2});
   }
@@ -55,16 +55,18 @@ export function garage(B, P) {
   B.label('5 Т', [2.4, 5.68, -2.855], [0, 0, 1], 0.9, 0.3, {fg: '#1c1a16', bg: null, weight: 900});
   // Reels of hose from the ceiling, fans in the back wall that turn.
   for (const [x, m] of [[-7.2, ['orange', {}]], [2.8, ['teal', {tint: 2}]], [8.4, ['orange', {}]]]) { B.tube(m, [x - 0.12, 5.3, -5.4], [x + 0.12, 5.3, -5.4], 0.34, {n: 22}); B.tube('rubber', [x - 0.09, 5.3, -5.4], [x + 0.09, 5.3, -5.4], 0.38, {n: 22}); B.box(DARK, [x - 0.18, 5.5, -5.5], [x + 0.18, 6.1, -5.3], {cut: 0.01}); B.sweep('rubber', [[x + 0.02, 5.0, -5.06], [x + 0.02, 3.2, -5.0], [x + 0.08, 2.3, -4.95]], 0.02, {n: 6, bend: 0.6}); B.tube('steel', [x + 0.08, 2.32, -4.95], [x + 0.1, 2.1, -4.94], 0.028, {n: 8}); }
-  B.label('КОЛЕСО', [-1.6, 4.3, -8.955], [0, 0, 1], 7.6, 1.5, {fg: '#d9671d', bg: null, weight: 900, size: 0.95, near: false}); B.label('схема', [-10.4, 4.3, -8.955], [0, 0, 1], 3.2, 2.0, {draw: drawing, rough: 0.8});
+  // The letters hang on two rails in front of the wall's posts, the drawing between two of them.
+  for (const y of [4.02, 4.58]) B.box(DARK, [-5.9, y - 0.03, -8.842], [1.24, y + 0.03, -8.8], {cut: 0.006, grid: 1.2});
+  B.label('КОЛЕСО', [-2.33, 4.3, -8.79], [0, 0, 1], 7.6, 1.5, {fg: '#d9671d', bg: null, weight: 900, size: 0.95, near: false}); B.label('схема', [-11.66, 4.3, -8.955], [0, 0, 1], 3.2, 2.0, {draw: drawing, rough: 0.8});
 
   // ----- the corner of tools and the desk
   facing(B, [12.2, 0, -9], 180, () => { B.box(PALE, [-1.8, 2.15, 0], [1.8, 2.2, 0.5], {cut: 0.01}); B.lamp('warm', [-1.7, 2.13, 0.36], [1.7, 2.145, 0.44], {power: 80, cut: 0}); });
-  facing(B, [6.7, 0, -9], 180, () => toolWall(B, 3.4, 1.0, 1.7, {seed: 23, mat: DARK})); B.shineAt([6.7, 2.9, -7.9], WARM, 9, {r: 0.2});
+  facing(B, [6.7, 0, -8.94], 180, () => toolWall(B, 3.4, 1.0, 1.7, {seed: 23, mat: DARK})); B.shineAt([6.7, 2.9, -7.9], WARM, 9, {r: 0.2});
   { const [x, y, z] = S.garage_bench.pos; B.box(['orange', {tint: 0.8}], [x - 1.2, y, z - 0.42], [x - 0.7, y + 0.34, z - 0.1], {cut: 0.02}); for (let i = 0; i < 3; i++) B.box('dark', [x - 1.18, y + 0.04 + i * 0.1, z - 0.1], [x - 0.72, y + 0.11 + i * 0.1, z - 0.09], {cut: 0}); B.box('teal', [x + 0.2, y, z - 0.42], [x + 0.55, y + 0.12, z - 0.12], {cut: 0.02}); B.tube('steel', [x + 0.1, y + 0.08, z - 0.27], [x + 0.75, y + 0.08, z - 0.27], 0.016, {n: 7}); mug(B, [x + 0.95, y, z - 0.3], 'white', 50); }
   facing(B, [14.4, 0, -6.6], 90, () => { for (const [x, n, m] of [[-0.62, 1, ['teal', {tint: 1.5}]], [0, 2, ['orange', {tint: 0.8}]], [0.62, 3, ['teal', {tint: 1.5}]]]) B.at([x, 0.03, 0], 0, () => locker(B, {n, mat: m})); });
-  facing(B, [14.4, 0, -3.4], 90, () => { B.box(['wood', {tint: 1.1}], [-0.9, 1.62, 0], [0.9, 1.72, 0.03], {cut: 0.006}); [['cloth', {color: [.44, .18, .05]}], ['cloth', {color: [.12, .16, .19]}]].forEach((m, i) => coat(B, -0.45 + i * 0.8, 1.66, m, i + 3)); }); B.label('АРЕНДА', [14.37, 2.75, -1.2], [-1, 0, 0], 2.4, 0.5, {fg: '#ffd9a0', bg: null, glow: 2.0, weight: 800}); B.shineAt([13.6, 2.7, -1.2], WARM, 6, {r: 0.2});
+  facing(B, [14.385, 0, -3.4], 90, () => { B.box(['wood', {tint: 1.1}], [-0.9, 1.62, 0], [0.9, 1.72, 0.03], {cut: 0.006}); [['cloth', {color: [.44, .18, .05]}], ['cloth', {color: [.12, .16, .19]}]].forEach((m, i) => coat(B, -0.45 + i * 0.8, 1.66, m, i + 3)); }); B.label('АРЕНДА', [14.35, 2.75, -1.2], [-1, 0, 0], 2.4, 0.5, {fg: '#ffd9a0', bg: null, glow: 2.0, weight: 800}); B.shineAt([13.6, 2.7, -1.2], WARM, 6, {r: 0.2});
   plant(B, [14.0, 0.03, 1.4], {h: 1.1, n: 22, r: 0.2, seed: 9, pot: ['orange', {}]}); lampString(B, [14.3, 3.4, 1.8], [11.2, 5.9, -8.8], {n: 12, sag: 0.8, I: 0.5});
-  B.label('плакат', [14.37, 1.8, -5.0 + 0.2], [-1, 0, 0], 0.9, 1.2, {draw: poster, rough: 0.6});
+  B.label('плакат', [14.35, 1.8, -5.0 + 0.2], [-1, 0, 0], 0.9, 1.2, {draw: poster, rough: 0.6});
   // The left wall: a rack of tyres; the stack that the data puts in the corner.
   { const {min: a, max: b} = Q.wheels; for (const [x, z, n] of [[a[0] + 0.62, a[2] + 0.62, 5], [b[0] - 0.55, a[2] + 0.6, 4], [a[0] + 0.62, b[2] - 0.55, 3]]) for (let i = 0; i < n; i++) wheel(B, [x, 0.2 + i * 0.36, z], 0.56, 0.34); }
   facing(B, [-14.4, 0, -1.2], -90, () => { for (const y of [2.5, 3.9]) { for (const x of [-4, -1.4, 1.4, 4]) B.box(DARK, [x - 0.04, y - 0.1, 0], [x + 0.04, y, 0.75], {cut: 0}); for (const z of [0.18, 0.62]) B.tube('steel', [-4.4, y + 0.02, z], [4.4, y + 0.02, z], 0.03, {n: 6, grid: 2}); for (let i = 0; i < 10; i++) { if ((i * 7 + y * 10) % 11 < 2) continue; B.at([-4.0 + i * 0.86, y + 0.55, 0.4], 0, () => wheel(B, [0, 0, 0], 0.54, 0.32, (i % 2 ? 4 : -5) + 90 - 90 + 90)); } } });
@@ -88,7 +90,7 @@ export function garage(B, P) {
 function ground2() { /* the sides of the hangar lie on the settlement's own plates */ }
 
 function drawing(g, w, h) {
-  g.fillStyle = '#17323c'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(160,215,230,.25)'; g.lineWidth = 1; for (let i = 0; i < 20; i++) { g.beginPath(); g.moveTo(w * i / 20, 0); g.lineTo(w * i / 20, h); g.moveTo(0, h * i / 14); g.lineTo(w, h * i / 14); g.stroke(); }
+  g.fillStyle = '#17323c'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(160,215,230,.16)'; g.lineWidth = Math.max(1.5, h * 0.006); for (let i = 1; i < 10; i++) { g.beginPath(); g.moveTo(w * i / 10, 0); g.lineTo(w * i / 10, h); if (i < 7) { g.moveTo(0, h * i / 6.25); g.lineTo(w, h * i / 6.25); } g.stroke(); }
   g.strokeStyle = '#d6eef4'; g.lineWidth = h * 0.012; for (const x of [0.24, 0.5, 0.76]) { g.beginPath(); g.arc(w * x, h * 0.66, h * 0.14, 0, 7); g.stroke(); g.beginPath(); g.arc(w * x, h * 0.66, h * 0.06, 0, 7); g.stroke(); } g.strokeRect(w * 0.12, h * 0.36, w * 0.76, h * 0.18); g.strokeRect(w * 0.66, h * 0.18, w * 0.2, h * 0.18); g.fillStyle = '#ffb45c'; g.font = `700 ${h * 0.08}px "Segoe UI"`; g.fillText('ДАВЛЕНИЕ: 0 (И НЕ НАДО)', w * 0.06, h * 0.13);
 }
 function poster(g, w, h) { g.fillStyle = '#efe3c8'; g.fillRect(0, 0, w, h); g.fillStyle = '#d9671d'; g.beginPath(); g.arc(w / 2, h * 0.4, w * 0.36, 0, 7); g.fill(); g.fillStyle = '#efe3c8'; g.beginPath(); g.arc(w / 2, h * 0.4, w * 0.17, 0, 7); g.fill(); g.fillStyle = '#20231f'; g.textAlign = 'center'; g.font = `900 ${h * 0.09}px "Segoe UI"`; g.fillText('ЕДЕШЬ —', w / 2, h * 0.82); g.fillText('ЗНАЧИТ, ЖИВ', w / 2, h * 0.92, w * 0.9); }
