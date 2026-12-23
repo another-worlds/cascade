@@ -846,7 +846,8 @@ impl World {
             want
         };
         let s = &mut self.ship;
-        let jerk = if input.brake { JERK_BRAKE } else { JERK };
+        let hard = input.brake || (self.near.sure && input.coupled);
+        let jerk = if hard { JERK_BRAKE } else { JERK };
         s.acc = if f > 0.0 {
             slew(s.acc, want, jerk * h)
         } else {

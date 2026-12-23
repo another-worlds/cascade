@@ -35,6 +35,13 @@ could not lie on the bunk or open the locker.
      from half a kilometre.
    - Plans are made along the axes of the place, never of the hull: those turn with the
      ship, and a limit along them pushed it into the next wall.
+   - **A free way to a stop always stays open.** Each box alone lets the ship slip by it,
+     and beside it stands the next. The hull of the station's ring is a stair of boxes
+     22 m deep: at a slant the last way out closed too late. So faster than 5 m/s the ship
+     looks 0.35 s ahead: does the pilot's wish leave a way to a stop that meets no solid of
+     the place, straight on, or with the motion along one axis ended first? While it does,
+     the wish is the pilot's. When it no longer would, the ship flies the last such way.
+     This is the backup set method: safe is where a known simple manoeuvre still works.
 2. **The way out is always open.** Only motion toward a solid is limited. Decoupled
    flight and the space brake X are never held: decoupled there is a warning with the
    seconds that are left.
@@ -75,6 +82,7 @@ could not lie on the bunk or open the locker.
 | --- | --- | --- |
 | Full thrust to the six sides from all 15 pads, with the boost and without, empty and loaded | the ceiling of the belt works and a blow | nothing wears, rest 0.50 m before the solid |
 | Full boost at the station from 2.5 km | a blow | 222 m/s, rest 0.50 m before it; at a slant 244 m/s and 0.49 m |
+| Full boost at the station's ring from eight sides, square on and at a slant, 40 flights | up to 70 % of the hull in one blow | nothing wears |
 | Past the station at 6, 12 and 40 m | as in the void | the same within 2 % |
 | A gap of 6.3 m and of 6.6 m for a minute | wears to 0 | no wear, out with one key |
 | Take-off: first frame, 1 m, push | 5 cm, 0.45 s, 14.7 m/s² | 0 mm, 0.92 s, 4.7 m/s² |
@@ -94,8 +102,9 @@ could not lie on the bunk or open the locker.
 
 ## How it was checked
 
-- `crates/cascade-core/tests/mvp_near.rs` (14 tests): full thrust, the boost, a slant, a
-  turn in a hangar, wedges, decoupled blows, the way past the station, the take-off.
+- `crates/cascade-core/tests/mvp_near.rs` (15 tests): full thrust, the boost, a slant, the
+  ring from four sides, a turn in a hangar, wedges, decoupled blows, the way past the
+  station, the take-off.
   `hab.rs`: grams and credits are the same before and after.
 - `apps/mvp/tools/route-near.mjs`: the same from all 15 pads by a pilot's keys, the tone,
   the warning, the landing help from outside three hangars, the feel in numbers.
@@ -114,6 +123,10 @@ could not lie on the bunk or open the locker.
   stop or slide, the margin, too weak a planned brake feels sluggish.
 - Ames et al., [Control Barrier Function Based Quadratic Programs for Safety Critical
   Systems](https://arxiv.org/abs/1609.06408), 2017.
+- [Braking within Barriers](https://arxiv.org/html/2510.15797), 2025: the backup set
+  method, where the future under a simple backup controller decides what is still allowed;
+  the F-16's [Auto GCAS](https://theaviationist.com/2015/02/02/f-16-gcat-explained/) takes
+  over in the same way when a strike at the ground is predicted.
 - Star Citizen: [proximity assist](https://api.star-citizen.wiki/comm-links/17296) damps
   the acceleration near surfaces and is on by default;
   [precision mode](https://robertsspaceindustries.com/comm-link/transmission/15031-Star-Citizen-Alpha-20-Flight-Model-Changes)

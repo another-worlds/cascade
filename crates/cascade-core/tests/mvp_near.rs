@@ -337,6 +337,39 @@ fn full_boost_at_a_wall_stops_before_it() {
     }
 }
 
+/// The hull of the station's ring is a stair of boxes: beside each one the
+/// next stands in the way. With the boost held at it from every side, not
+/// square on, the ship still stops with a whole hull.
+#[test]
+fn full_boost_at_the_ring_from_any_side_strikes_nothing() {
+    let w0 = World::new(1);
+    let f = w0.places.get("station").unwrap().frame.clone();
+    // Its axis lies along x.
+    let (mid, round) = ([0.0, 0.0, -1570.0], 466.0);
+    for deg in [60.0_f64, 120.0, 200.0, 270.0] {
+        let (sin, cos) = deg.to_radians().sin_cos();
+        let (out, along) = ([0.0, cos, sin], [0.0, -sin, cos]);
+        for (dx, turn, off) in [(0.02, -0.08, 60.0), (-0.12, 0.1, -40.0)] {
+            let mut w = World::new(1);
+            let aim = add(mid, add(scale(out, round), [off, 0.0, 0.0]));
+            let from = norm(add(out, add(scale(along, turn), [dx, 0.0, 0.0])));
+            let at = f.to_system(add(aim, scale(from, 2_500.0)));
+            let go = f.dir_to_system(scale(from, -1.0));
+            w.put_in_space(at, go, f.dir_to_system([1.0, 0.0, 0.0]));
+            let mut top = 0.0_f64;
+            for _ in 0..(20.0 / DT) as usize {
+                w.step(&stick(SIDES[5], [0.0; 3], true, true, false), DT);
+                top = top.max(len(w.ship.vel));
+            }
+            let (l, v) = (f.to_local(w.ship.pos), len(w.ship.vel));
+            println!("{deg}: top {top:.0} m/s, now {v:.1} at {l:.0?}");
+            assert!(top > 180.0, "only {top:.0} m/s");
+            assert!(unworn(&w), "{deg} {dx} {turn} {off}: hull {}", hull(&w));
+            assert!(v < 30.0, "{deg}: still {v:.0} m/s");
+        }
+    }
+}
+
 /// Turned about in a hangar with full stick, and thrown past a wall with a
 /// late turn: no corner strikes.
 #[test]

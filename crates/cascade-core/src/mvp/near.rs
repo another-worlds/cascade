@@ -64,6 +64,15 @@ pub const TAU: f64 = 0.45;
 const SLOW: f64 = 2.0;
 /// A ship that turns is as wide as it gets within these times, seconds.
 const TURNED: [f64; 5] = [0.25, 0.5, 0.9, 1.4, 2.2];
+/// Faster than this, m/s, the ship keeps a whole way to a stop free
+/// ([`Seen::sure`]); it looks so far ahead for it, seconds; past an edge aside
+/// from its line it goes only with so small a drift: m/s, or of the speed; and
+/// the room it leaves beside it then, seconds.
+const SURE: f64 = 5.0;
+const SOON: f64 = 0.35;
+const ASIDE: (f64, f64) = (8.0, 0.2);
+const ROOM_S: f64 = 0.03;
+const UNIT: [V3; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 /// The least angle between two edges whose common normal is a steady axis.
 const EDGES: f64 = 0.02;
 /// How far the six distances look, metres.
@@ -103,8 +112,12 @@ struct Group {
     /// Its own velocity, system frame (a shuttle).
     vel: V3,
     moves: bool,
-    /// Middle and half extents, in the frame.
+    /// Middle and half extents, in the frame: those near the hull and on its
+    /// line, and those it could come to on any way aside from it.
     boxes: Vec<(V3, V3)>,
+    wide: Vec<(V3, V3)>,
+    /// The last way to a stop among them is being flown ([`Seen::sure`]).
+    sure: bool,
     /// The place's number in the list.
     place: usize,
 }
@@ -332,6 +345,22 @@ pub fn cap(g: f64, a: [f64; 2]) -> (f64, f64) {
     (v, if g > soft { a[1] } else { a[0] } / v)
 }
 
+/// The way that [`cap`] needs to a stop from `v`.
+fn way(v: f64, a: [f64; 2]) -> f64 {
+    let a = a.map(|x| x.max(0.3));
+    let bend = a[0] / (GAIN * GAIN);
+    if v < GAIN * bend {
+        return v / GAIN;
+    }
+    let soft = SOFT_M.max(bend);
+    let g = v * v / (2.0 * a[0]) + bend * 0.5;
+    if g < soft {
+        g
+    } else {
+        soft + (v * v * 0.5 - a[0] * (soft - bend * 0.5)) / a[1]
+    }
+}
+
 /// A half-space of accelerations, ship frame: `a·n ≥ lo`.
 type Rule = (V3, f64);
 
@@ -375,6 +404,9 @@ pub struct Near {
     pub blocked: u8,
     /// When the instruments were told last.
     told: f64,
+    /// The last free way to a stop is being flown ([`Seen::sure`]): at once, as
+    /// the brake is.
+    pub sure: bool,
     /// Scratch of [`Near::hold`].
     rules: Vec<Rule>,
     heads: Vec<(usize, usize)>,
@@ -412,6 +444,14 @@ impl Near {
     ) -> V3 {
         self.rules.clear();
         self.heads.clear();
+        self.sure = false;
+        let mut asked = asked;
+        for g in self.groups.iter_mut().filter(|g| !g.moves) {
+            let a = Seen::new(g, ship).sure(&g.wide, asked, plan, limit);
+            g.sure = a.is_some();
+            self.sure |= g.sure;
+            asked = a.unwrap_or(asked);
+        }
         // No wish of the thrusters goes beyond this: a rule past it says nothing.
         let most = 1.8 * limit + 1.0;
         let up = ship.up();
@@ -426,6 +466,10 @@ impl Near {
                 gear: level.then(|| pad.filter(|p| p.0 == g.place).map(|p| p.1)),
             };
             for b in &g.boxes {
+                // On a way that ends clear of them all no box asks for more.
+                if g.sure && s.apart(b) {
+                    continue;
+                }
                 let from = self.rules.len();
                 if s.ways(b, &how, &mut self.rules) {
                     self.rules.truncate(from);
@@ -651,6 +695,120 @@ impl Seen {
         out.is_empty()
     }
 
+    /// The hull and a box are apart along one of the box's own axes.
+    fn apart(&self, b: &(V3, V3)) -> bool {
+        (0..3).any(|k| {
+            let (d, r) = self.now.along(k, b);
+            d.abs() >= r
+        })
+    }
+
+    /// The hull, moved by `from`, goes on by `go`: the first box it meets, as a
+    /// part of that way, and on which axis. By the place's own axes; what the
+    /// hull is over on all of them already is left to [`Seen::ways`].
+    fn meets(&self, boxes: &[(V3, V3)], from: V3, go: V3) -> Option<(f64, usize)> {
+        let mut first: Option<(f64, usize)> = None;
+        for b in boxes {
+            let (mut t_in, mut t_out, mut axis) = (0.0_f64, 1.0_f64, 3);
+            for k in 0..3 {
+                let (d, r) = (self.now.c[k] + from[k] - b.0[k], self.now.ra[k] + b.1[k]);
+                if go[k].abs() < 1e-6 {
+                    if d.abs() >= r {
+                        t_out = -1.0;
+                    }
+                    continue;
+                }
+                let p = d * go[k].signum();
+                if (-r - p) / go[k].abs() > t_in {
+                    (t_in, axis) = ((-r - p) / go[k].abs(), k);
+                }
+                t_out = t_out.min((r - p) / go[k].abs());
+            }
+            if t_in < t_out && first.is_none_or(|x| t_in < x.0) && self.apart(b) {
+                first = Some((t_in, axis));
+            }
+        }
+        first
+    }
+
+    /// A way to a stop that is free, from `at` (moved by so much) with `v`: along
+    /// the line (3), or the motion along one axis first and then the rest. Aside
+    /// from the line only where that is a small change of course, or a wall lies
+    /// along the rest of it.
+    fn stop(&self, boxes: &[(V3, V3)], at: V3, v: V3, plan: [f64; 2]) -> Option<usize> {
+        let room = |u: f64| way(u, plan) + STOP * 0.8;
+        let speed = len(v).max(1e-6);
+        let Some((_, k)) = self.meets(boxes, at, scale(v, room(speed) / speed)) else {
+            return Some(3);
+        };
+        (0..3).filter(|m| v[*m].abs() > 1e-3).find(|m| {
+            let (m, u) = (*m, v[*m].abs());
+            if m != k && u > ASIDE.0.max(ASIDE.1 * speed) {
+                return false;
+            }
+            let mut rest = v;
+            rest[m] = 0.0;
+            let on = len(rest);
+            // The faster it goes by, the more room it keeps.
+            let s = room(u) + ROOM_S * on;
+            let t = 2.0 * way(u, plan) / u;
+            let part = |x: f64, y: f64| {
+                let mut p = scale(rest, x * t);
+                p[m] = y * s * v[m].signum();
+                p
+            };
+            let (a, b) = (part(0.5, 0.75), part(1.0, 1.0));
+            self.meets(boxes, at, a).is_none()
+                && self.meets(boxes, add(at, a), sub(b, a)).is_none()
+                && (on < 1e-3
+                    || (self.meets(boxes, add(at, b), scale(rest, room(on) / on))).is_none())
+        })
+    }
+
+    /// The solids of a place taken together. Each box alone lets the ship slip
+    /// by it, and beside it stands the next: the hull of a ring is such a stair,
+    /// and at speed the last way out closed too late. So the ship always keeps a
+    /// way to a stop that is free ([`Seen::stop`]): while the pilot's wish leaves
+    /// one open a moment later, it is his; then the last one is flown. The
+    /// acceleration of that, ship frame.
+    fn sure(&self, boxes: &[(V3, V3)], asked: V3, plan: [f64; 2], limit: f64) -> Option<V3> {
+        let (v, speed) = (self.v, len(self.v));
+        if speed < SURE || boxes.is_empty() {
+            return None;
+        }
+        let there = |a: V3| (0..3).fold([0.0; 3], |s, i| mad(s, UNIT[i], dot(self.now.own[i], a)));
+        let here = |a: V3| (0..3).fold([0.0; 3], |s, i| mad(s, self.now.own[i], a[i]));
+        let open = |a: V3| {
+            let at = add(scale(v, SOON), scale(a, SOON * SOON * 0.5));
+            self.stop(boxes, at, mad(v, a, SOON), plan).is_some()
+        };
+        let wish = there(asked);
+        if open(wish) {
+            return None;
+        }
+        let a = match self.stop(boxes, [0.0; 3], v, plan) {
+            Some(m) if m < 3 => {
+                let u = v[m].abs();
+                let brake = -v[m].signum() * u * cap(way(u, plan), plan).1 * 1.1;
+                let mut a = wish;
+                a[m] = brake;
+                if !open(a) {
+                    a = [0.0; 3];
+                    a[m] = brake;
+                }
+                a
+            }
+            _ => {
+                let far = way(speed, plan) + speed + STOP;
+                let gap = self.meets(boxes, [0.0; 3], scale(v, far / speed));
+                let (most, slope) = cap(gap.map_or(far, |x| x.0 * far) - STOP, plan);
+                let need = (speed - most) / TAU + slope * speed;
+                scale(v, -need.clamp(0.0, limit) / speed)
+            }
+        };
+        Some(here(a))
+    }
+
     /// How much too fast the turn `w` widens the ship on its way past a box
     /// that it could not stop before, and the part of `w` in it.
     fn swing(&self, b: &(V3, V3), w: V3, plan: [f64; 2]) -> (f64, V3) {
@@ -743,28 +901,34 @@ impl World {
                 continue;
             }
             let go = scale(p.frame.dir_to_local(norm(s.vel)), way);
-            let boxes: Vec<(V3, V3)> = p
-                .solids
-                .iter()
-                .filter_map(|so| {
-                    let (mut m, mut e) = ([0.0; 3], [0.0; 3]);
-                    for k in 0..3 {
-                        m[k] = (so.min[k] + so.max[k]) * 0.5;
-                        e[k] = (so.max[k] - so.min[k]).abs() * 0.5;
-                    }
-                    let d2: f64 = (0..3)
-                        .map(|k| ((c[k] - m[k]).abs() - e[k]).max(0.0).powi(2))
-                        .sum();
-                    let near = d2 < (ROUND + AGAIN.0).powi(2);
-                    (near || (speed > 1.0 && crosses(c, go, m, e, 45.0))).then_some((m, e))
-                })
-                .collect();
+            let (mut boxes, mut wide) = (Vec::new(), Vec::new());
+            for so in &p.solids {
+                let (mut m, mut e) = ([0.0; 3], [0.0; 3]);
+                for k in 0..3 {
+                    m[k] = (so.min[k] + so.max[k]) * 0.5;
+                    e[k] = (so.max[k] - so.min[k]).abs() * 0.5;
+                }
+                let d2: f64 = (0..3)
+                    .map(|k| ((c[k] - m[k]).abs() - e[k]).max(0.0).powi(2))
+                    .sum();
+                let near = d2 < (ROUND + AGAIN.0).powi(2);
+                if near || (speed > 1.0 && crosses(c, go, m, e, 45.0)) {
+                    boxes.push((m, e));
+                }
+                // The way is one corner of a box, the hull the other.
+                let off = |k: usize| (c[k] + go[k] * 0.5 - m[k]).abs() - go[k].abs() * 0.5;
+                if speed > SURE && (0..3).all(|k| off(k) < e[k] + 45.0) {
+                    wide.push((m, e));
+                }
+            }
             if !boxes.is_empty() {
                 groups.push(Group {
                     frame: p.frame.clone(),
                     vel: [0.0; 3],
                     moves: false,
                     boxes,
+                    wide,
+                    sure: false,
                     place: i,
                 });
             }
@@ -807,6 +971,8 @@ impl World {
                 frame: own,
                 moves: true,
                 boxes: vec![([0.0; 3], SHUTTLE_HALF)],
+                wide: Vec::new(),
+                sure: false,
                 place,
             });
         }
@@ -1004,6 +1170,10 @@ mod tests {
         }
         assert!((0.0..0.05).contains(&g), "{g}");
         assert!(hardest < a[1] * 1.02, "{hardest}");
+        for g in [0.7, 5.0, 21.0, 60.0, 900.0] {
+            let back = way(cap(g, a).0, a);
+            assert!((back - g).abs() < 1e-6 * g, "{g} m: {back}");
+        }
         assert!(t < 15.0, "{t}");
     }
 
