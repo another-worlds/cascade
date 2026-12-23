@@ -182,7 +182,10 @@ impl FixtureDef {
         let a = self.yaw.to_radians();
         let f = [-a.sin(), 0.0, -a.cos()];
         let r = [f[2], 0.0, -f[0]];
-        Some(add(add(self.at, scale(r, u)), add(scale(f, d), [0.0, y, 0.0])))
+        Some(add(
+            add(self.at, scale(r, u)),
+            add(scale(f, d), [0.0, y, 0.0]),
+        ))
     }
     fn key(&self, i: usize) -> String {
         format!("{}#{i}", self.id)
@@ -245,9 +248,11 @@ pub fn sellers(place: &str) -> Vec<Value> {
             let (id, q) = (s["id"].as_str()?, &s["seller"]);
             let at = q["at"].as_array().or(q["old"].as_array())?;
             let floor = s["zone"]["min"][1].as_f64()? + 0.5;
-            Some(json!({"kind": "npc", "id": format!("seller_{id}"), "name": q["name"],
+            Some(
+                json!({"kind": "npc", "id": format!("seller_{id}"), "name": q["name"],
                         "role": q["role"], "pos": [at[0], floor, at[1]], "yaw": q["yaw"],
-                        "pose": "stand"}))
+                        "pose": "stand"}),
+            )
         })
         .collect()
 }
@@ -287,9 +292,11 @@ impl World {
     /// What lies at a place of a shelf.
     pub(crate) fn shops_thing(&self, s: &ShopDef, f: &FixtureDef, i: usize) -> Option<&Thing> {
         let key = f.key(i);
-        self.region.person.things.iter().find(
-            |t| matches!(&t.loc, TLoc::Spot { place, id } if *id == key && *place == s.place),
-        )
+        self.region
+            .person
+            .things
+            .iter()
+            .find(|t| matches!(&t.loc, TLoc::Spot { place, id } if *id == key && *place == s.place))
     }
 
     /// The thing that a place is for, before it is made: its grams and its
@@ -301,7 +308,8 @@ impl World {
         let mass = |ids: &mut dyn Iterator<Item = &String>| -> i64 {
             ids.filter_map(|p| d.parts.get(p)).map(|p| p.g).sum()
         };
-        let (mut name, mut empty_g, mut module, mut quality) = (def.name.clone(), def.g, None, None);
+        let (mut name, mut empty_g, mut module, mut quality) =
+            (def.name.clone(), def.g, None, None);
         if let Some(w) = d.weapons.get(&g.kind).filter(|_| !g.parts.is_empty()) {
             let mut parts = json!({});
             for (slot, id) in &g.parts {
@@ -361,9 +369,7 @@ impl World {
         let [lo, hi] = self.region.shops.data.swing;
         let base = self.region.data.goods.get(good).map_or(0, |g| g.base);
         match self.shops_store(port, good) {
-            Some((p, g)) if base > 0 => {
-                (self.lanes.price(p, g) as f64 / base as f64).clamp(lo, hi)
-            }
+            Some((p, g)) if base > 0 => (self.lanes.price(p, g) as f64 / base as f64).clamp(lo, hi),
             _ => 1.0,
         }
     }
@@ -409,9 +415,7 @@ impl World {
     // ----- the till and the port's store -----
 
     fn shops_has(&self, s: &ShopDef) -> i64 {
-        (self.econ.accounts.get(&s.account()))
-            .copied()
-            .unwrap_or(0)
+        (self.econ.accounts.get(&s.account())).copied().unwrap_or(0)
     }
 
     /// Grams of a good out of the port's store, paid by the shop.
@@ -533,8 +537,8 @@ impl World {
         if self.shops_alone(s) {
             return;
         }
-        let inside = (self.places.get(&s.place))
-            .is_some_and(|p| in_box(&s.zone, p.frame.to_local(e)));
+        let inside =
+            (self.places.get(&s.place)).is_some_and(|p| in_box(&s.zone, p.frame.to_local(e)));
         for f in &s.fixtures {
             for (i, g) in f.goods.iter().enumerate() {
                 // A kind that this build does not know leaves its place free.
@@ -707,7 +711,10 @@ impl World {
                 t.stolen = false;
             }
             let again = self.t + s.again_s;
-            self.region.shops.empty.insert(format!("{}#{}", u.f, u.i), again);
+            self.region
+                .shops
+                .empty
+                .insert(format!("{}#{}", u.f, u.i), again);
         }
         let ids: Vec<String> = list.into_iter().map(|x| x.0).collect();
         self.fact(
@@ -752,7 +759,10 @@ impl World {
     fn shops_theft(&mut self, s: &ShopDef, t: &Thing, u: &Taken) {
         self.shops_forget(&t.id);
         let again = self.t + s.again_s;
-        self.region.shops.empty.insert(format!("{}#{}", u.f, u.i), again);
+        self.region
+            .shops
+            .empty
+            .insert(format!("{}#{}", u.f, u.i), again);
         if let Some(x) = self.region.person.get_mut(&t.id) {
             x.owner = Some(s.org.clone());
             x.stolen = true;
@@ -920,9 +930,8 @@ impl World {
     }
 
     fn shops_near(&self, s: &ShopDef, e: V3) -> bool {
-        (self.places.get(&s.place)).is_some_and(|p| {
-            dist(p.frame.to_system(s.till.at), e) < self.region.shops.data.near
-        })
+        (self.places.get(&s.place))
+            .is_some_and(|p| dist(p.frame.to_system(s.till.at), e) < self.region.shops.data.near)
     }
 
     pub(crate) fn shops_act(&mut self, kind: &str, a: &Value) -> Option<Res<Value>> {
@@ -964,8 +973,8 @@ impl World {
             }
             let pl = self.places.get(&s.place);
             let till = pl.map(|p| dist(p.frame.to_system(s.till.at), e));
-            let sell = (till.is_some_and(|d| d < 5.0) && !s.buys.is_empty())
-                .then(|| self.shops_offers(s));
+            let sell =
+                (till.is_some_and(|d| d < 5.0) && !s.buys.is_empty()).then(|| self.shops_offers(s));
             list.push(json!({
                 "id": s.id, "shut": self.law_refuses(&s.org), "alone": self.shops_alone(s),
                 "who": self.shops_seller(s).map(|i| self.folk_name(i)),
@@ -998,8 +1007,7 @@ impl World {
             .filter(|t| t.carried() && t.loc != TLoc::Back)
             .filter(|t| {
                 let class = self.thing_def(&t.kind).map_or("", |d| d.class.as_str());
-                s.buys.iter().any(|c| c == class)
-                    && !self.region.shops.unpaid.contains_key(&t.id)
+                s.buys.iter().any(|c| c == class) && !self.region.shops.unpaid.contains_key(&t.id)
             })
             .collect();
         mine.sort_by_key(|t| {

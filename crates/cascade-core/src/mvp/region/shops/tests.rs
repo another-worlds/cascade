@@ -232,9 +232,21 @@ fn the_shops_stand_clear_of_the_ways_the_terminals_and_the_machines() {
         let ours = walls(&w, place, "shop_");
         assert!(ours.len() > 10);
         let mut lines = vec![raw["walk"]["points"].clone()];
-        lines.extend(raw["paths"].as_object().into_iter().flatten().map(|p| p.1.clone()));
+        lines.extend(
+            raw["paths"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|p| p.1.clone()),
+        );
         for line in &lines {
-            for p in line.as_array().into_iter().flatten().collect::<Vec<_>>().windows(2) {
+            for p in line
+                .as_array()
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .windows(2)
+            {
                 let (a, b) = (two(p[0]), two(p[1]));
                 let n = ((b[0] - a[0]).hypot(b[1] - a[1]) / 0.2).ceil().max(1.0) as usize;
                 for i in 0..=n {
@@ -251,8 +263,15 @@ fn the_shops_stand_clear_of_the_ways_the_terminals_and_the_machines() {
                 assert!(free(&ours, [q[0], y, q[2]], 0.35), "{}", t.id);
             }
         }
-        for m in super::super::machines::fixed()["at"][place].as_array().unwrap() {
-            let q = [m[6].as_f64().unwrap(), m[1].as_f64().unwrap(), m[7].as_f64().unwrap()];
+        for m in super::super::machines::fixed()["at"][place]
+            .as_array()
+            .unwrap()
+        {
+            let q = [
+                m[6].as_f64().unwrap(),
+                m[1].as_f64().unwrap(),
+                m[7].as_f64().unwrap(),
+            ];
             assert!(free(&ours, q, 0.4), "the machine at {q:?}");
         }
         // Nobody who stands there stands in a wall now.
@@ -273,7 +292,10 @@ fn the_shops_stand_clear_of_the_ways_the_terminals_and_the_machines() {
     let o = city.frame.to_system([8.0, 21.5, -28.5]);
     let d = city.frame.dir_to_system([0.0, 0.0, 1.0]);
     let (far, _) = w.wall_ray(o, d, 20.0).expect("a wall");
-    assert!((far - 2.4).abs() < 0.05, "the shop window stops a shot: {far}");
+    assert!(
+        (far - 2.4).abs() < 0.05,
+        "the shop window stops a shot: {far}"
+    );
 }
 
 #[test]
@@ -362,7 +384,10 @@ fn an_unpaid_thing_is_not_used_and_carried_out_it_is_stolen() {
     let eye = to_till(&mut w, &s);
     let r = act(&mut w, eye, json!({"kind": "thing_use", "thing": id}));
     assert_eq!(r["ok"], false);
-    assert!(r["reason"].as_str().unwrap().contains("сначала оплатите"), "{r}");
+    assert!(
+        r["reason"].as_str().unwrap().contains("сначала оплатите"),
+        "{r}"
+    );
     // Paid for, it is hot and it is eaten.
     let r = act(&mut w, eye, json!({"kind": "shop_pay", "shop": s.id}));
     assert_eq!(r["ok"], true, "{r}");
@@ -390,7 +415,12 @@ fn an_unpaid_thing_is_not_used_and_carried_out_it_is_stolen() {
 fn a_thing_left_in_the_shop_goes_back_and_a_death_gives_all_back() {
     let (mut w, s) = shop("station_arms");
     let id = take(&mut w, &s, "sa_case", 0);
-    let at = w.places.get("station").unwrap().frame.to_system([-20.0, 0.02, -66.6]);
+    let at = w
+        .places
+        .get("station")
+        .unwrap()
+        .frame
+        .to_system([-20.0, 0.02, -66.6]);
     w.thing_move(&id, TLoc::World { pos: at, yaw: 0.0 });
     run(&mut w, 2.0);
     assert!(w.region.shops.unpaid.contains_key(&id));
@@ -414,8 +444,16 @@ fn a_used_weapon_is_bought_for_less_and_stands_on_a_free_hook() {
     let ask = w.shops_price(&s, &t, 0);
     assert!(bid < ask && next < bid, "{bid} {ask} {next}");
     let (purse, till) = (w.econ.accounts["player"], w.shops_has(&s));
-    let r = act(&mut w, eye, json!({"kind": "shop_sell", "shop": s.id, "thing": id}));
-    assert_eq!((&r["price"], &r["shown"]), (&json!(bid), &json!(true)), "{r}");
+    let r = act(
+        &mut w,
+        eye,
+        json!({"kind": "shop_sell", "shop": s.id, "thing": id}),
+    );
+    assert_eq!(
+        (&r["price"], &r["shown"]),
+        (&json!(bid), &json!(true)),
+        "{r}"
+    );
     assert_eq!(w.econ.accounts["player"], purse + bid);
     assert_eq!(w.shops_has(&s), till - bid);
     let f = s.fixture("ca_rack").unwrap();
@@ -425,8 +463,16 @@ fn a_used_weapon_is_bought_for_less_and_stands_on_a_free_hook() {
     let (had, owed) = (w.lanes.ports[p].stock[g], w.region.shops.owe["city/parts"]);
     let id = w.arms_give("smg", Value::Null, 560, true);
     let gr = w.thing(&id).unwrap().g();
-    let r = act(&mut w, eye, json!({"kind": "shop_sell", "shop": s.id, "thing": id}));
-    assert_eq!((&r["price"], &r["shown"]), (&json!(next), &json!(false)), "{r}");
+    let r = act(
+        &mut w,
+        eye,
+        json!({"kind": "shop_sell", "shop": s.id, "thing": id}),
+    );
+    assert_eq!(
+        (&r["price"], &r["shown"]),
+        (&json!(next), &json!(false)),
+        "{r}"
+    );
     assert!(w.thing(&id).is_none());
     let now = w.lanes.ports[p].stock[g] * 300 - w.region.shops.owe["city/parts"];
     assert_eq!(now, had * 300 - owed + gr, "its grams are in the store");
@@ -434,7 +480,11 @@ fn a_used_weapon_is_bought_for_less_and_stands_on_a_free_hook() {
     // A stolen one is not taken.
     let id = w.arms_give("pistol", Value::Null, 560, true);
     w.region.person.get_mut(&id).unwrap().stolen = true;
-    let r = act(&mut w, eye, json!({"kind": "shop_sell", "shop": s.id, "thing": id}));
+    let r = act(
+        &mut w,
+        eye,
+        json!({"kind": "shop_sell", "shop": s.id, "thing": id}),
+    );
     assert!(r["reason"].as_str().unwrap().contains("в розыске"), "{r}");
     assert_eq!(w.econ.money_sum(), 0);
 }
@@ -445,7 +495,10 @@ fn a_bought_module_is_fitted_and_an_unpaid_one_is_not() {
     let id = take(&mut w, &s, "sm_side", 2);
     let eye = to_till(&mut w, &s);
     let r = act(&mut w, eye, json!({"kind": "forge_fit", "thing": id}));
-    assert!(r["reason"].as_str().unwrap().contains("сначала оплатите"), "{r}");
+    assert!(
+        r["reason"].as_str().unwrap().contains("сначала оплатите"),
+        "{r}"
+    );
     act(&mut w, eye, json!({"kind": "shop_pay", "shop": s.id}));
     let r = act(&mut w, eye, json!({"kind": "forge_fit", "thing": id}));
     assert_eq!(r["ok"], true, "{r}");
@@ -461,7 +514,10 @@ fn every_counter_has_its_seller_and_without_one_the_till_is_locked() {
     for s in &data(&w).shops {
         let i = (w.shops_seller(s)).unwrap_or_else(|| panic!("nobody sells in {}", s.id));
         let p = &w.region.folk.list[i];
-        assert!(!s.seller.name.is_empty() && w.folk_name(i) == s.seller.name, "{p:?}");
+        assert!(
+            !s.seller.name.is_empty() && w.folk_name(i) == s.seller.name,
+            "{p:?}"
+        );
         let set = match (s.kind.as_str(), s.id.as_str()) {
             ("arms", "ring_old") | (_, "ring_bar") => "trader",
             ("arms", _) => "gunsmith",
@@ -472,11 +528,19 @@ fn every_counter_has_its_seller_and_without_one_the_till_is_locked() {
     }
     let id = take(&mut w, &s, "ca_case", 0);
     let eye = to_till(&mut w, &s);
-    let chest = w.places.get("city").unwrap().frame.to_system([11.9, 21.2, -24.6]);
+    let chest = w
+        .places
+        .get("city")
+        .unwrap()
+        .frame
+        .to_system([11.9, 21.2, -24.6]);
     w.folk_hit("folk:city/seller_city_arms", 500, chest, "player");
     assert!(w.shops_alone(&s));
     let r = act(&mut w, eye, json!({"kind": "shop_pay", "shop": s.id}));
-    assert!(r["reason"].as_str().unwrap().contains("касса заперта"), "{r}");
+    assert!(
+        r["reason"].as_str().unwrap().contains("касса заперта"),
+        "{r}"
+    );
     // What is carried out now is a theft like any other.
     stand(&mut w, "city", [9.2, 21.66, -31.0]);
     run(&mut w, 0.2);
