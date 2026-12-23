@@ -232,7 +232,7 @@ impl World {
         }
     }
 
-    fn debug_land(&mut self, place: &str) {
+    pub(crate) fn debug_land(&mut self, place: &str) {
         let pad = self.places.get(place).map(|p| p.pads[0].id.clone());
         self.debug_ship_moves();
         if let Some(pad) = pad {

@@ -101,8 +101,15 @@ void pose(inout vec3 p, inout vec3 n) {
     hip = amp * 2.05; knee = 0.04 + amp * 2.3; drop = -amp * 0.56; lean = -amp * 0.62; nod = -amp * 0.45; yaw = 0.0;
     sw = 0.05 + amp * 2.35 + sh; ab = 0.13 + amp * 0.2; el = 0.24 + amp * 1.75; inn = 0.25 + amp * 0.65; tilt = sh * amp;
   }
+  if (ps >= 16) {
+    // Hands up before a weapon (amp: how far up); 17 stays on the seat.
+    float sh = 0.018 * sin(t * 15.0 + side * 2.0) + 0.02 * breath;
+    if (ps == 17) { hip = 1.50; knee = 1.45 + side * 0.10; drop = -0.352; }
+    sw = mix(ps == 17 ? 0.52 : 0.05, 1.98, amp) + sh; ab = mix(0.13, 0.66, amp); el = mix(ps == 17 ? 0.95 : 0.24, 1.22, amp); inn = mix(0.25, 0.42, amp);
+    yaw = 0.0; nod = 0.02 * slow - 0.06 * amp; lean = 0.035 * amp;
+  }
   float turn = 0.0, rise = 0.0;
-  if (ps >= 10) {
+  if (ps >= 10 && ps < 16) {
     // The dead (amp: how far the fall has come). Each lies in a way of their own: one leg bent, one arm out.
     float e = amp * amp * (3.0 - 2.0 * amp), b = sin(amp * PI2 * 0.5), r = sin(ph * 5.0), one = side * r > 0.0 ? 1.0 : 0.0, o1 = r < 0.0 ? 1.0 : 0.0;
     breath = 0.0; lean = 0.0; tilt = 0.0;
@@ -144,7 +151,7 @@ void pose(inout vec3 p, inout vec3 n) {
   bendX(p, n, vec3(0.0, 0.95, 0.0), lean * up); bendZ(p, n, vec3(0.0, 0.95, 0.0), tilt * up);
   if (ps == 5 && up < 1.0) p.z += 0.05 * (1.0 - up) * smoothstep(0.2, 0.9, p.y);
   p.y += drop;
-  if (ps >= 10) { bendX(p, n, vec3(0.0), turn); p.y += rise; }
+  if (ps >= 10 && ps < 16) { bendX(p, n, vec3(0.0), turn); p.y += rise; }
 }`;
 
 /** The figures' geometry, once: [figure][lod]. */
@@ -374,6 +381,8 @@ export function makePeople(d, group, {y = 0, light = null} = {}) {
       // Who sits bends over the knees on the seat, who stands goes down on the heels.
       if (p.dead) at.iPose.setXYZW(j, p.dead + (p.f >= PLAIN.length && p.dead <= DEAD.face ? 4 : 0), p.ph, p.accent, p.fall);
       else if (p.duck > 0) at.iPose.setXYZW(j, 8, p.ph, p.accent, p.pose === 3 ? 0.74 : p.duck * p.duck * (3 - 2 * p.duck));
+      // `hands`: how far up they are before a weapon (region/watch/men.mjs).
+      else if (p.hands > 0) at.iPose.setXYZW(j, p.pose === 3 ? 17 : 16, p.ph, p.accent, p.hands * p.hands * (3 - 2 * p.hands));
       else at.iPose.setXYZW(j, p.pose, p.way ? p.walk : p.ph, p.accent, p.run ? p.amp * 1.35 : p.amp);
       at.iL0.setXYZW(j, l.c[0], l.c[1], l.c[2], l.sun);
       at.iL1.setXYZ(j, l.d[0], l.d[1], l.d[2]);

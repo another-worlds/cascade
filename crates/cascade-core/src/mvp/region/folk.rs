@@ -368,6 +368,16 @@ impl Folk {
         f
     }
 
+    /// Somebody whom another part moves (who is on duty at the screens,
+    /// watch/duty.rs): they are hurt and die like everybody. `far`: the
+    /// farthest from the place's middle that their ways bring them.
+    pub fn enlist(&mut self, s: Stand, far: f64) {
+        let of = self.of.entry(s.place.clone()).or_default();
+        of.0.push(self.list.len());
+        of.1 = of.1.max(far + 40.0);
+        self.list.push(s);
+    }
+
     pub fn find(&self, key: &str) -> Option<usize> {
         let place = key.split('/').next()?;
         let of = &self.of.get(place)?.0;
@@ -421,7 +431,7 @@ impl World {
 
     /// Where somebody is now: place-local feet, yaw, height. `None`: dead, or
     /// on a way that the page has not told of.
-    fn folk_at(&self, i: usize) -> Option<(V3, f64, f64)> {
+    pub(crate) fn folk_at(&self, i: usize) -> Option<(V3, f64, f64)> {
         let f = &self.region.folk;
         let s = f.list.get(i)?;
         let one = f.who.get(&i);
@@ -440,6 +450,17 @@ impl World {
             _ => STANDS,
         };
         Some((s.at, s.yaw, tall))
+    }
+
+    /// Another part says where its own one is now ([`Folk::enlist`]).
+    pub(crate) fn folk_put(&mut self, key: &str, at: V3, yaw: f64) {
+        let t = self.t;
+        let f = &mut self.region.folk;
+        if let Some(i) = f.find(key) {
+            let low = f.who.get(&i).is_some_and(|o| t < o.hurt_until);
+            let tall = if low { LOW } else { STANDS };
+            f.here.insert(i, Here { at, yaw, tall, t });
+        }
     }
 
     /// The name of whoever has this place now.

@@ -37,8 +37,10 @@ export function createFolk(R) {
   const {g, view, game, core, places} = R;
   const all = new Map(), byPlace = new Map(), crowdOf = new Map();
   for (const c of crowds) for (const p of c.list ?? []) crowdOf.set(p, c);
-  const add = (place, key, p, y, spot = null) => {
+  /** One more person of a place; `crowd`: who draws him, when it was made later than this part. */
+  const add = (place, key, p, y, spot = null, crowd = null) => {
     if (!g.frames[place] || !p) return;
+    if (crowd) crowdOf.set(p, crowd);
     const r = {key, place, p, y, spot, x0: p.x, z0: p.z, yaw0: p.yaw, pose0: p.pose, amp0: p.amp, way0: p.way ?? null, sit: p.pose === SIT, no: 0, hurt: false, yaw: 0, land: 0, why: new Set()};
     all.set(key, r);
     if (!byPlace.has(place)) byPlace.set(place, {f: g.frames[place], far: 0, list: []});
@@ -173,7 +175,7 @@ export function createFolk(R) {
 
   const at = (place, x, z, look, hint = 0) => ({place, x, z, look, hint});
   return {
-    all, tell, lying, sync, hold, free,
+    all, add, tell, lying, sync, hold, free,
     find: (key, id = null) => all.get(id == null ? key : `${key}/${id}`) ?? all.get(id) ?? null,
     step(dt) {
       sync();
