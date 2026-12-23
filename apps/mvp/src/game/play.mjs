@@ -77,15 +77,16 @@ export function createGame({core, places, view, devices, settings, params}) {
   function frameUp(f) { return qrot(f.q, [0, 1, 0]); }
   function eyeLocal() {
     if (g.anim) return g.anim.eye;
-    if (g.seated) return EYE.slice();
+    if (g.seated) return g.sway ? add(EYE, g.sway.p) : EYE.slice(); // the head gives way to the acceleration (cockpit/controls.mjs)
     if (g.pose) return g.pose.eye;
-    return eyeOf(body);
+    const e = eyeOf(body);
+    return g.lean ? add(e, g.lean) : e; // the body gives a little after the hand (region/hands.mjs)
   }
   /** Eyes and look in the system frame. */
   function eyeWorld() { return g.frame.toSys(eyeLocal()); }
   function lookLocalQ() {
     if (g.anim) return g.anim.q;
-    if (g.seated) return qYawPitch(g.head.yaw, g.head.pitch);
+    if (g.seated) return g.sway ? qmul(g.sway.q, qYawPitch(g.head.yaw, g.head.pitch)) : qYawPitch(g.head.yaw, g.head.pitch);
     if (g.pose) return g.pose.q ? qmul(g.pose.q, qYawPitch(g.head.yaw, g.head.pitch)) : qYawPitch(g.head.yaw, g.head.pitch);
     return qYawPitch(body.yaw, body.pitch);
   }
@@ -375,7 +376,9 @@ export function createGame({core, places, view, devices, settings, params}) {
     if (g.anim) stepAnim(dt);
     else if (g.pose) { /* the frame carries the body: a seat, a bed, a vehicle */ }
     else if (!g.seated) {
-      const intent = ext.walk ?? (g.menuOpen ? {crouch: !!g.crouch} : walkIntent());
+      // `g.lead`: somebody leads the person by the arm (region/law); the eyes stay free.
+      const intent = g.lead ?? (ext.walk ? {crouch: !!g.crouch, ...ext.walk} : g.menuOpen ? {crouch: !!g.crouch} : walkIntent());
+      if (!ext.walk && !g.lead) extras.region?.hands?.gait?.(intent, dt); // load and thirst slow the body
       if (g.crouch && (intent.jump || intent.run)) g.crouch = false;
       const env = {colliders: (a, b, c, d) => g.frame.colliders(a, b, c, d), ground: g.frame.ground, g: g.frame.gravity};
       const p0 = body.pos.slice();
@@ -464,7 +467,8 @@ export function createGame({core, places, view, devices, settings, params}) {
     const wp = work ? work.prompt() : null;
     const wm = work ? work.mfd() : null;
     let rgp = null;
-    if (g.awaitClick) { a = 'Щёлкните мышью по игре, чтобы начать'; b = 'WASD — идти · мышь — смотреть · E — действовать'; }
+    if (g.startOpen) { /* the start screen is over the view (start.mjs) */ }
+    else if (g.awaitClick) { a = 'Щёлкните мышью по игре, чтобы начать'; b = 'WASD — идти · мышь — смотреть · E — действовать'; }
     else if (g.toast && g.t < g.toast.until) { a = g.toast.a; b = g.toast.b; }
     else if (tgt) {
       a = tgt.kind === 'seat' ? 'E — сесть в кресло пилота' : g.stairTarget > 0.5 ? 'E — поднять трап' : 'E — опустить трап';
@@ -488,7 +492,7 @@ export function createGame({core, places, view, devices, settings, params}) {
       b = '1 — мультитул · Tab — браслет · Esc — меню';
     }
     // News of a story, a voice on the radio: only where nothing else is written.
-    const news = g.awaitClick ? null : extras.region?.story.line?.(!a);
+    const news = g.awaitClick || g.startOpen ? null : extras.region?.story.line?.(!a);
     if (news) { a = news.a; b = news.b; }
     // When stuck on foot: one line toward the wristband (hints.mjs); a map
     // target: the arrow from the eyes (nav.mjs), on a free line.
@@ -514,7 +518,7 @@ export function createGame({core, places, view, devices, settings, params}) {
         dir = [Math.sin(max) * side[0], Math.sin(max) * side[1], -Math.cos(max)];
         edge = true;
       }
-      view.marker.show(mad(EYE, dir, 1.0), EYE, s.aligned && (s.mode === MODE.calib || s.mode === MODE.spool), edge);
+      view.marker.show(mad(eyeLocal(), dir, 1.0), eyeLocal(), s.aligned && (s.mode === MODE.calib || s.mode === MODE.spool), edge);
     } else if (g.seated && wm?.marker) {
       // Mining: the nearest pinged rock on the canopy (as SC's scan markers).
       let dir = norm(qunrot(s.q, sub(wm.marker.center, s.pos)));
@@ -526,7 +530,7 @@ export function createGame({core, places, view, devices, settings, params}) {
         dir = [Math.sin(max) * side[0], Math.sin(max) * side[1], -Math.cos(max)];
         edge = true;
       }
-      view.marker.show(mad(EYE, dir, 1.0), EYE, ang < 1.5 * D2R, edge);
+      view.marker.show(mad(eyeLocal(), dir, 1.0), eyeLocal(), ang < 1.5 * D2R, edge);
     } else view.marker.hide();
 
     // Speed streaks in quantum travel.
@@ -573,13 +577,13 @@ export function createGame({core, places, view, devices, settings, params}) {
       if (dist(f.origin, S.pos) > range * 4) continue;
       for (const pad of f.data.pads ?? []) {
         const l = shipLocal(f.toSys(pad.center));
-        blips.push({x: l[0], z: l[2], kind: 'place'});
+        blips.push({x: l[0], y: l[1], z: l[2], kind: 'place'});
       }
     }
     if (S.mode !== MODE.travel) {
       try {
         const rocks = JSON.parse(core.rocks_near(S.pos[0], S.pos[1], S.pos[2], range));
-        for (const r of rocks.slice(0, 30)) { const l = shipLocal(r.center); blips.push({x: l[0], z: l[2], kind: r.marked ? 'beacon' : 'rock'}); }
+        for (const r of rocks.slice(0, 30)) { const l = shipLocal(r.center); blips.push({x: l[0], y: l[1], z: l[2], kind: r.marked ? 'beacon' : 'rock'}); }
       } catch { /* no rocks */ }
     }
     const fwd = qrot(S.q, [0, 0, -1]);

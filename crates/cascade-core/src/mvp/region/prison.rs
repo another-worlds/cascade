@@ -161,6 +161,11 @@ struct ChaseCfg {
     stop_m: f64,
     stop_s: f64,
     second_s: f64,
+    /// How far from the prison they go after somebody who is not caught yet.
+    leash_m: f64,
+    /// How far they see a vehicle with its lights on, and in the dark.
+    see_m: f64,
+    dark_m: f64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -294,6 +299,11 @@ pub struct Prison {
     own: Vec<(String, String)>,
     /// How many records the player erased.
     pub erased: usize,
+    /// A start of the debugger in the middle: the officer keeps silent.
+    quiet: bool,
+    /// The body was within the walls since the sentence began: only then can
+    /// it be out of them.
+    within: bool,
     free_car: Option<usize>,
     /// Things given at the intake: a bag, a mug.
     kit: Vec<String>,
@@ -425,6 +435,7 @@ impl World {
         s.things_back = false;
         s.guest = false;
         s.kit = vec![bag, mug];
+        s.within = false;
         s.guide = s.guards.iter().position(|g| g.id == "guard_gate");
         s.last = Value::Null;
         s.own.clear();
@@ -473,6 +484,9 @@ impl World {
     // ----- small helpers -----
 
     fn prison_say(&mut self, key: &str) {
+        if self.region.prison.quiet {
+            return;
+        }
         let Some([who, text]) = self.region.prison.cfg.say.get(key).cloned() else {
             return;
         };
@@ -551,8 +565,10 @@ impl World {
             return;
         };
         let far = len(eyes);
-        let out = outside(feet);
+        let gone = outside(feet);
         let s = &mut self.region.prison;
+        s.within |= !gone && far < 120.0;
+        let out = gone && s.within;
         let sec = s.section(eyes).map(|x| (x.id.clone(), x.watch));
         // Between two boxes (in a wall's thickness) the last one still counts.
         if out {
@@ -750,7 +766,11 @@ impl World {
         s.phase = Phase::Escaped;
         s.guide = None;
         // Who left unseen has a head start.
-        s.chase = Some(chase::Chase::after(if quiet { cfg.chase.motor_s } else { 4.0 }));
+        s.chase = Some(chase::Chase::after(if quiet {
+            cfg.chase.motor_s
+        } else {
+            4.0
+        }));
         self.fact("prison_free", json!({"how": "escaped"}));
         for (org, d) in &cfg.rep {
             self.law_rep(org, *d, "побег из «Тишины»");
@@ -923,7 +943,10 @@ impl World {
             &t.lines
         };
         let n = self.region.prison.said.entry(npc).or_insert(0);
-        let text = list.get(*n % list.len().max(1)).cloned().unwrap_or_default();
+        let text = list
+            .get(*n % list.len().max(1))
+            .cloned()
+            .unwrap_or_default();
         *n += 1;
         Ok(json!({"who": who, "text": text, "hint": false}))
     }
@@ -1099,7 +1122,10 @@ impl World {
         let _ = self.story_begin("prison");
         self.story_done("law_wanted");
         self.story_done("law_arrest");
+        // A start in the middle does not hear the officer at the gate again.
+        self.region.prison.quiet = stage != "intake";
         self.prison_begin(480);
+        self.region.prison.quiet = false;
         if stage == "intake" {
             return Some(Ok(json!({"place": "prison", "spot": "gate_yard"})));
         }
@@ -1150,6 +1176,7 @@ impl World {
                 let c = &mut self.region.fleet.cars[i];
                 c.locked = false;
                 self.region.prison.alarm = Some((self.t, "пропал вездеход".into()));
+                self.region.prison.within = true;
                 Ok(json!({"car": "v_rover3", "seat": 0, "idx": i}))
             }
             "stash" => {

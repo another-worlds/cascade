@@ -3,17 +3,23 @@
 //   1. clicks through what the band is for: walk with it up, take a story, be
 //      led to it, zoom from the system to the place, plan a road and a quantum
 //      jump, take a thing to the hand and put it back, turn the ship's figure,
-//      show a message on the map, put the band away;
-//   2. measures every text of every page in the real world and in a made-up
-//      busy district (src/wrist/mock.mjs): nothing leaves its field, no text
-//      lies on another, the smallest is at least 22 px on a 1920 × 1080 frame,
-//      its contrast on the finished picture is at least 4.5;
+//      show a message on the map, put the band away; then the money: take a
+//      freight job and a norm, give a job back, take the pay of a shift, look
+//      at an organisation, pay a fine;
+//   2. measures every text of every page in the real world and on a hard day
+//      (src/wrist/mock.mjs): nothing leaves its field, no text lies on another,
+//      the smallest is at least 22 px on a 1920 × 1080 frame, its contrast on
+//      the finished picture is at least 4.5 (3 for letters of 30 px and more);
 //   3. counts redraws: none while the band is down or still, at most 13 a
 //      second on the live map;
 //   4. saves pictures: bright ground, a dark room, the cockpit, a vehicle.
 //
-// Usage: node tools/wrist-check.mjs BUILD_DIR OUT_DIR [--shots=0]
+// Usage: node tools/wrist-check.mjs BUILD_DIR OUT_DIR [--shots=0] [--node]
 // Prints the results, writes OUT_DIR/wrist-check.json, exits 1 on a failure.
+//   --node: without a browser (tools/node-page.mjs), in a minute: the player's
+//   steps and every page drawn once, no pictures and no contrast.
+//   --widths=FILE with --node: the font's advance widths, {weight: {letter: em}},
+//   then the fields and the sizes are measured too.
 // Environment: PLAYWRIGHT, CHROME, GPU (tools/browser.mjs).
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -24,9 +30,10 @@ import {mockState} from '../src/wrist/mock.mjs';
 
 const args = process.argv.slice(2);
 const [build, outDir] = args.filter((a) => !a.startsWith('--'));
-if (!build || !outDir) { console.error('usage: node tools/wrist-check.mjs BUILD_DIR OUT_DIR [--shots=0]'); process.exit(2); }
-const SHOTS = !args.includes('--shots=0');
-const MIN_PX = 22, MIN_CONTRAST = 4.5, W = 1920, H = 1080;
+if (!build || !outDir) { console.error('usage: node tools/wrist-check.mjs BUILD_DIR OUT_DIR [--shots=0] [--node]'); process.exit(2); }
+const WIDTHS = args.find((a) => a.startsWith('--widths='))?.slice(9) ?? null;
+const NODE = args.includes('--node'), SHOTS = !NODE && !args.includes('--shots=0');
+const MIN_PX = 22, MIN_CONTRAST = 4.5, LARGE_PX = 30, LARGE_CONTRAST = 3, W = 1920, H = 1080;
 await mkdir(outDir, {recursive: true});
 
 const root = resolve(build);
@@ -38,13 +45,13 @@ const server = createServer(async (req, res) => {
 });
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
-const browser = await launchBrowser();
+const bare = NODE ? await import('./node-page.mjs') : null, browser = NODE ? null : await launchBrowser();
 const report = {steps: [], pages: [], fails: [], errors: [], cut: {}};
 const fail = (s) => { report.fails.push(s); console.log('FAIL', s); };
 
 /* eslint-disable no-undef */
 /** In the page: the helpers of the check. */
-function setup([MIN, CONTRAST]) {
+function setup([MIN, CONTRAST, LARGE, LARGE_C]) {
   const M = window.__mvp, g = M.game.g, w = g.devices.wrist, R = M.region;
   const shot = document.createElement('canvas'); shot.width = innerWidth; shot.height = innerHeight;
   const sx = shot.getContext('2d', {willReadFrequently: true});
@@ -55,11 +62,11 @@ function setup([MIN, CONTRAST]) {
     run(s) { M.advance(s); M.settle(1); },
     open(jump) { if (jump) { M.debug.jump(jump); M.advance(0.2); } if (!w.open) T.key('Tab'); T.run(0.5); return w.open; },
     /** Everything written on the open page: does it fit, does it read. */
-    texts() {
+    texts(pixels = true) {
       w.panel.ui.audit = []; w.redraw(); M.settle(1);
       const list = w.panel.ui.audit; w.panel.ui.audit = null;
       const cv = M.view.renderer.domElement;
-      M.settle(1); sx.drawImage(cv, 0, 0, shot.width, shot.height);
+      if (pixels) { M.settle(1); sx.drawImage(cv, 0, 0, shot.width, shot.height); }
       const out = {n: 0, minPx: 1e9, minAt: '', minC: 1e9, minCAt: '', bad: [], cut: []}, boxes = [];
       for (const t of list) {
         if (!t.s.trim()) continue;
@@ -78,14 +85,14 @@ function setup([MIN, CONTRAST]) {
         // The contrast on the finished frame: the ground is the box's middle brightness, the letters its far end.
         const c = [[t.x0, top], [t.x1, top], [t.x0, t.y], [t.x1, t.y]].map((p) => w.band.project(p[0], p[1], M.view.camera, shot.width, shot.height));
         const x0 = Math.max(0, Math.floor(Math.min(...c.map((p) => p[0])))), x1 = Math.min(shot.width, Math.ceil(Math.max(...c.map((p) => p[0])))), y0 = Math.max(0, Math.floor(Math.min(...c.map((p) => p[1])))), y1 = Math.min(shot.height, Math.ceil(Math.max(...c.map((p) => p[1]))));
-        if (x1 - x0 > 3 && y1 - y0 > 3) {
+        if (pixels && x1 - x0 > 3 && y1 - y0 > 3) {
           const d = sx.getImageData(x0, y0, x1 - x0, y1 - y0).data, L = new Float64Array(d.length / 4);
           for (let i = 0; i < L.length; i++) L[i] = 0.2126 * lin[d[i * 4]] + 0.7152 * lin[d[i * 4 + 1]] + 0.0722 * lin[d[i * 4 + 2]];
           L.sort();
           const q = (k) => L[Math.min(L.length - 1, Math.floor(L.length * k))], mid = q(0.4), hi = q(0.985), lo = q(0.015);
           const k = Math.max((hi + 0.05) / (mid + 0.05), (q(0.6) + 0.05) / (lo + 0.05));
-          if (k < out.minC) { out.minC = k; out.minCAt = t.s; }
-          if (k < CONTRAST) out.bad.push(`«${t.s}» контраст ${k.toFixed(1)}`);
+          if (k < out.minC && px < LARGE) { out.minC = k; out.minCAt = t.s; }
+          if (k < (px < LARGE ? CONTRAST : LARGE_C)) out.bad.push(`«${t.s}» контраст ${k.toFixed(1)}`);
         }
         boxes.push([t.x0, top, t.x1, t.y, t.s]);
       }
@@ -151,6 +158,23 @@ function play() {
   step('масштабы кнопками', () => { const got = ['system', 'district', 'place'].filter((s) => { click(`scale:${s}`); run(0.4); return w.map.scale() === s; }); return [got.length === 3, got.join(' ')]; });
   step('фильтры места', () => { click('scale:place'); run(0.4); const ids = ['work', 'trade', 'water', 'rest', 'move', 'all'], got = ids.filter((f) => { click(`filter:${f}`); return w.map.filter === f; }); return [got.length === ids.length, got.join(' ')]; });
   step('слои округа', () => { click('scale:district'); run(0.4); const ids = ['stock', 'danger', 'work', 'traffic'], got = ids.filter((f) => { click(`layer:${f}`); return w.map.layer === f; }); return [got.length === ids.length, got.join(' ')]; });
+  step('округ — модель: левая вертит, правая двигает, просто правая — назад', () => {
+    click('scale:district'); run(1);
+    const V = w.map.volume, r = w.map.rect;
+    if (!V?.group.visible) return 'модели нет';
+    let at = null;
+    for (let y = r.y + r.h * 0.8; y > r.y + r.h * 0.3 && !at; y -= 23) if (w.hover(r.x + r.w * 0.5, y) === 'map') at = y;
+    if (!at) return 'нет свободного места на карте';
+    const yaw = V.cam.yaw; M.input({Mouse0: true}); M.input({dx: 120}); w.release(0); M.input({Mouse0: false}); run(0.2);
+    const turned = V.cam.yaw - yaw;
+    w.hover(r.x + r.w * 0.5, at);
+    const c = [w.map.cam.cx, w.map.cam.cz]; M.input({Mouse2: true}); M.input({dx: 90}); w.release(2); M.input({Mouse2: false}); run(0.2);
+    const slid = Math.hypot(w.map.cam.cx - c[0], w.map.cam.cz - c[1]), stays = w.app.id === 'map';
+    w.hover(r.x + r.w * 0.5, at); M.input({Mouse2: true}); w.release(2); M.input({Mouse2: false}); run(0.2);
+    const left = w.app.id !== 'map';
+    V.cam.yaw = yaw; click('app:map'); click('scale:district'); run(0.6);
+    return [Math.abs(turned) > 0.2 && slid > 200 && stays && left, `${(turned * 57.3).toFixed(0)}°, ${Math.round(slid)} м${left ? '' : ', назад не ушло'}`];
+  });
   step('путь по дорогам к узлу', () => {
     const it = w.map.items.filter((i) => i.kind === 'node').sort((a, b) => b.d - a.d).find((i) => has(`row:${i.id}`));
     if (!it) return 'нет узлов в списке';
@@ -206,6 +230,81 @@ function play() {
   void R;
   return out;
 }
+/** In the page: work and money, with the cursor, on the core's own offers. */
+function money() {
+  const {M, g, w, R, run} = window.__wc, out = [], m = w.model;
+  const step = (name, fn) => { let r; try { r = fn(); } catch (e) { r = `ошибка: ${e.message}`; } out.push([name, r === true || (Array.isArray(r) && r[0] === true), Array.isArray(r) ? String(r[1]) : r === true ? '' : String(r)]); };
+  const click = (id) => { const ok = w.click(id); run(0.2); return ok; };
+  const stage = (scenario, name) => { const r = JSON.parse(R.core.act(JSON.stringify({kind: 'debug_setup', scenario, stage: name}))); R.refresh(); M.advance(0.4); M.settle(1); return r.ok !== false; };
+  /** The row of a task in the open list, scrolled to when it is lower. */
+  const find = (t) => { click('app:tasks'); click('tab:open'); w.hover(500, 600); const there = () => w.panel.hots.some((h) => h.id === `task:${t.id}`) && w.find(`task:${t.id}`); for (let i = 0; i < 40 && !there(); i++) { M.wheel(1); M.advance(0.12); M.settle(1); } return !!there() && click(`task:${t.id}`); };
+  if (!w.open) window.__wc.key('Tab');
+  run(0.4);
+  let job = null;
+  step('взять перевозку с браслета', () => {
+    job = m.tasks().find((t) => t.src === 'job' && t.group === 'open');
+    if (!job) return 'сеть не даёт перевозок';
+    if (!find(job)) return 'строки нет в списке';
+    if (!click('task:take')) return 'нет кнопки «Взять»';
+    run(1);
+    const now = m.tasks().find((t) => t.id === job.id);
+    return [now?.group === 'active' && m.trackedTask()?.id === job.id && !!m.target, `${job.title}: ${now?.now?.text ?? ''}${now?.group === 'active' ? '' : ` (${g.toast?.a}: ${g.toast?.b})`}`];
+  });
+  step('отказаться можно только вторым нажатием', () => {
+    if (!click('task:drop')) return 'нет кнопки «Отказаться»';
+    const still = m.tasks().find((t) => t.id === job.id)?.group === 'active';
+    click('task:drop'); run(0.4);
+    const t = m.tasks().find((x) => x.id === job.id);
+    return [still && t?.group !== 'active', t?.group ?? 'снята с досок'];
+  });
+  step('взять норму с браслета', () => {
+    const t = m.tasks().find((x) => x.src === 'norm' && x.group === 'open');
+    if (!t) return 'узлы не дают норм';
+    if (!find(t) || !click('task:take')) return 'не взять';
+    run(0.6);
+    const now = m.tasks().find((x) => x.id === t.id), ok = now?.group === 'active' && !!now.target;
+    click('task:drop'); click('task:drop');
+    return [ok, `${t.title}: ${now?.target?.name ?? 'без места'}`];
+  });
+  step('расчёт за смену приходит на браслет', () => {
+    if (!stage('story_shift', 'sorter_done')) return 'смена не отработана';
+    const was = m.wallet;
+    if (!w.open) window.__wc.key('Tab');
+    run(0.5); click('app:tasks'); click('tab:active');
+    const t = m.tasks().find((x) => x.claim);
+    if (!t) return 'расчёта нет';
+    click(`task:${t.id}`);
+    if (!click('task:claim')) return 'нет кнопки «Получить расчёт»';
+    run(0.4);
+    return [m.wallet > was, `+${m.wallet - was} кр`];
+  });
+  step('организация открывается карточкой', () => { click('app:law'); const o = m.ranks()[1]; click(`org:${o.id}`); const ok = has('law:close'); click('law:close'); return [ok && !has('law:close'), o.name]; });
+  step('штраф платится с браслета', () => {
+    if (!stage('story_prison', 'records')) return 'записи не завести';
+    const l = m.law();
+    if (!(l.fine > 0)) return 'штрафа нет';
+    if (m.wallet < l.fine) R.core.act(JSON.stringify({kind: 'debug_setup', scenario: 'trade', stage: 'market'})), R.refresh(), M.advance(0.4);
+    if (!w.open) window.__wc.key('Tab');
+    run(0.5); click('app:home'); click('app:law');
+    const was = m.wallet, fine = m.law().fine;
+    if (!click('law:pay')) return `нет кнопки «Оплатить» (штраф ${fine}, счёт ${was})`;
+    run(0.6);
+    return [m.law().fine === 0 && m.wallet === was - fine, `штраф ${fine} кр, было ${was}, стало ${m.wallet}`];
+  });
+  void g;
+  return out;
+  function has(id) { return !!w.find(id); }
+}
+/** In the page without a browser: measure the letters of the band by the font's own widths. */
+function ruler(widths) {
+  const c = window.__wc.w.panel.ui.ctx, all = Object.keys(widths).map(Number);
+  c.measureText = (s) => {
+    const m = /(?:(\d+)\s+)?([\d.]+)px/.exec(c.font), weight = Number(m[1] ?? 400), t = widths[all.reduce((a, b) => (Math.abs(b - weight) < Math.abs(a - weight) ? b : a))];
+    let em = 0;
+    for (const ch of String(s)) em += t[ch] ?? 0.85;
+    return {width: em * Number(m[2])};
+  };
+}
 /** Redraws a second on a page, live, in real time. */
 async function rate(page) {
   const {M, w, key} = window.__wc;
@@ -221,7 +320,7 @@ async function rate(page) {
 /** The states of the pages that are read through: [name, what to do in the page]. */
 const READ = [
   ['Главная', 'w.setPage(0)'],
-  ['Задания, активные', "w.setPage(1); w.click('tab:active')"], ['Задания, доступные', "w.click('tab:open')"], ['Задания, завершённые', "w.click('tab:done')"],
+  ['Задания, активные', "w.setPage(1); w.click('tab:active')"], ['Задания, перевозка', "{ const t = w.model.tasks().find((q) => q.src === 'job' && q.group === 'active'); if (t) w.click('task:' + t.id); }"], ['Задания, норма', "{ const t = w.model.tasks().find((q) => q.src === 'norm' && q.group === 'active'); if (t) w.click('task:' + t.id); }"], ['Задания, доступные', "w.click('tab:open')"], ['Задания, завершённые', "w.click('tab:done')"],
   ['Карта, округ', "w.setPage(2); w.map.setScale('district')"], ['Карта, запасы', "w.click('layer:stock')"], ['Карта, опасность', "w.click('layer:danger')"], ['Карта, работа', "w.click('layer:work')"],
   ['Карта, узел', "w.click('layer:traffic'); { const i = w.map.items.findIndex((q) => q.kind === 'node'); if (i >= 0) w.map.choose(i); }"],
   ['Карта, место', "w.map.setScale('place')"], ['Карта, точка места', 'if (w.map.items.length) w.map.choose(0)'],
@@ -229,21 +328,25 @@ const READ = [
   ['Сеть, по товару', "w.setPage(3); w.click('tab:good')"], ['Сеть, по узлу', "w.click('tab:node')"], ['Сеть, рейсы', "w.click('tab:runs')"],
   ['Вещи', 'w.setPage(4)'], ['Вещи, выбрана', "w.click('slot:belt0')"],
   ['Транспорт, судно', "w.setPage(5); w.click('veh:ship')"], ['Транспорт, машина', "{ const h = w.panel.hots.find((q) => /^veh:v/.test(q.id)); if (h) w.click(h.id); }"],
-  ['Допуск', 'w.setPage(6)'], ['Связь', 'w.setPage(7)'],
+  ['Допуск', 'w.setPage(6)'], ['Допуск, организация', "w.click('org:pereval')"], ['Связь', 'w.setPage(7)'],
 ];
-const WORLDS = [['настоящий мир', null], ['розыск', {law: 'wanted', raiders: true}], ['каторга', {law: 'prison'}], ['спокойно', {law: 'free'}]];
+const WORLDS = [['настоящий мир', null], ['розыск', {law: 'wanted', raiders: true}], ['каторга', {law: 'prison'}], ['донос', {law: 'report'}]];
 const PLACES = [['светлый грунт', 'settlement-pad-1'], ['тёмная комната', 'city-home-wake'], ['кабина', 'settlement-pad-1-seat'], ['за рулём', 'car-rover'], ['орбита', 'orbit'], ['станция', 'station-hall']];
 
 try {
-  const page = await browser.newPage({viewport: {width: W, height: H}});
-  await page.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; });
-  page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/Program Info Log/.test(m.text())) report.errors.push(`${m.type()}: ${m.text()}`); });
-  page.on('pageerror', (e) => report.errors.push('pageerror: ' + (e.stack ?? e.message)));
-  await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1`);
-  await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 180_000});
-  await page.evaluate(setup, [MIN_PX, MIN_CONTRAST]);
+  const page = NODE ? await bare.openNodePage(build) : await browser.newPage({viewport: {width: W, height: H}});
+  if (NODE) report.errors = page.errors;
+  else {
+    await page.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; });
+    page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/Program Info Log/.test(m.text())) report.errors.push(`${m.type()}: ${m.text()}`); });
+    page.on('pageerror', (e) => report.errors.push('pageerror: ' + (e.stack ?? e.message)));
+    await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1`);
+    await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 180_000});
+  }
+  await page.evaluate(setup, [MIN_PX, MIN_CONTRAST, LARGE_PX, LARGE_CONTRAST]);
+  if (NODE && WIDTHS) await page.evaluate(ruler, JSON.parse(await readFile(WIDTHS, 'utf8')));
   const go = (js) => page.evaluate(`(() => { const {M, g, w, R, run} = window.__wc; ${js}; return 1; })()`);
-  const save = async (name) => { if (SHOTS) { await page.evaluate(() => window.__mvp.settle(2)); await page.screenshot({path: join(outDir, `${name}.png`)}); } };
+  const save = async (name) => { if (SHOTS) { await page.evaluate(() => window.__mvp.settle(2)); await page.screenshot({path: join(outDir, `${name}.jpg`), type: 'jpeg', quality: 88}); } };
 
   // 1. What a player does.
   await go("M.debug.jump('settlement-pad-1'); M.advance(0.3)");
@@ -252,9 +355,16 @@ try {
     if (ok) console.log('ok  ', name + (words ? ` (${words})` : '')); else fail(`${name}: ${words}`);
   }
 
+  for (const [name, ok, words] of await page.evaluate(money)) {
+    report.steps.push({name, ok, words});
+    if (ok) console.log('ok  ', name + (words ? ` (${words})` : '')); else fail(`${name}: ${words}`);
+  }
+  await go("if (w.open) window.__wc.key('Tab'); M.advance(0.5)");
+
   // 2. Every page in every world.
   const read = async (name) => {
-    const r = await page.evaluate(() => window.__wc.texts());
+    if (NODE && !WIDTHS) { await go('w.redraw()'); report.pages.push({name, texts: 0, minPx: 99, contrast: 99, bad: [], cut: []}); return; }
+    const r = await page.evaluate((pixels) => window.__wc.texts(pixels), !NODE);
     report.pages.push({name, texts: r.n, minPx: +r.minPx.toFixed(1), minAt: r.minAt, contrast: +r.minC.toFixed(1), contrastAt: r.minCAt, bad: r.bad, cut: r.cut});
     for (const s of r.cut) (report.cut[s] ??= []).push(name);
     for (const b of [...new Set(r.bad)].slice(0, 8)) fail(`${name}: ${b}`);
@@ -262,7 +372,7 @@ try {
   for (const [world, o] of WORLDS) {
     await page.evaluate(`(() => { const T = window.__wc; T.mock(${mockState}, ${JSON.stringify(o)}); return 1; })()`);
     await go("M.debug.jump('settlement-pad-1'); M.advance(0.2); window.__wc.open()");
-    for (const [name, js] of READ) { await go(`${js}; run(0.35); w.hover(1590, 990)`); await read(`${world} · ${name}`); if (o?.law !== 'free' && (o || /Главная|округ|место|судно/.test(name))) await save(`${WORLDS.findIndex((q) => q[0] === world)}-${name.replace(/[^а-яё]+/gi, '-').toLowerCase()}`); }
+    for (const [name, js] of READ) { await go(`${js}; run(0.35); w.hover(1590, 990)`); await read(`${world} · ${name}`); if (o?.law !== 'report' && (o || /Главная|округ|место|судно/.test(name))) await save(`${WORLDS.findIndex((q) => q[0] === world)}-${name.replace(/[^а-яё]+/gi, '-').toLowerCase()}`); }
   }
   // 3. The same band over other views.
   await page.evaluate(() => window.__wc.mock(null, null));
@@ -279,12 +389,13 @@ try {
   await go("if (w.open) window.__wc.key('Tab'); M.advance(0.4); M.debug.jump('settlement-pad-1'); M.advance(0.2)");
   report.rate = {};
   for (const [name, i, most] of [['Вещи', 4, 4], ['Главная', 0, 6], ['Карта', 2, 13], ['Транспорт', 5, 4]]) {
+    if (NODE) break;
     const r = await page.evaluate(rate, i);
     report.rate[name] = r;
     if (r.perSecond > most) fail(`${name}: ${r.perSecond} перерисовок в секунду, можно ${most}`); else console.log('ok  ', `${name}: ${r.perSecond} перерисовок в секунду, кадр ${r.p50} мс, 99 % — ${r.p99} мс`);
   }
 } catch (e) { fail(`проверка прервана: ${e.message.split('\n').slice(0, 4).join(' ')}`); } finally {
-  await browser.close();
+  await browser?.close();
   server.close();
 }
 for (const e of [...new Set(report.errors)].slice(0, 12)) fail(e);
@@ -294,3 +405,4 @@ console.log('cut texts:', Object.entries(report.cut).map(([s, at]) => `${s} [${a
 console.log(JSON.stringify(report.summary));
 await writeFile(join(outDir, 'wrist-check.json'), JSON.stringify(report, null, 1));
 if (report.fails.length) process.exitCode = 1;
+if (NODE) process.exit(process.exitCode ?? 0); // the page's own timers still run

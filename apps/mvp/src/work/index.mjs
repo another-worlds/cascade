@@ -83,6 +83,8 @@ export function createWork({core, game, view, devices}) {
     W.toast(rc.late ? 'Сдано с опозданием: без оплаты' : `Сдано: +${rc.paid} кр`, rc.done ? 'контракт выполнен · Tab — Счёт' : 'положите остальные ящики', 5);
   };
 
+  /** Hear the core's facts now, not at the next look at its state (0.2 s). */
+  W.hear = () => { W.refresh(); takeFacts(); };
   function takeFacts() {
     const facts = W.st.facts ?? [];
     const fresh = facts.filter((f) => f.seq > W.lastSeq);
@@ -376,7 +378,7 @@ export function createWork({core, game, view, devices}) {
     else if (atc.hail) out.right.hail = atc.hail;
     if (mining.M.on && !pd.hail) out.right.laser = md.bottom.laser;
     const toLocal = (c) => qunrot(S.q, sub(c, S.pos));
-    for (const b of [...(md.blips ?? []), ...(pd.blips ?? [])]) { const l = toLocal(b.center); out.top.blips.push({x: l[0], z: l[2], kind: b.kind}); }
+    for (const b of [...(md.blips ?? []), ...(pd.blips ?? [])]) { const l = toLocal(b.center); out.top.blips.push({x: l[0], y: l[1], z: l[2], kind: b.kind}); }
     if (md.blips?.length) {
       const nearest = Math.min(...md.blips.map((b) => dist(b.center, S.pos)));
       out.top.range = md.range ?? (nearest < 1800 ? 2000 : nearest < 7000 ? 8000 : 14000);

@@ -161,7 +161,10 @@ fn work_shortens_the_sentence_and_the_gate_opens() {
     let c = &w.region.fleet.cars[i];
     assert!(c.rented && !c.locked && !c.hidden);
     let l = w.places.get("prison").unwrap().frame.to_local(c.pos);
-    assert!((l[0] + 9.5).abs() < 0.1 && (l[2] - 63.0).abs() < 0.1, "{l:?}");
+    assert!(
+        (l[0] + 9.5).abs() < 0.1 && (l[2] - 63.0).abs() < 0.1,
+        "{l:?}"
+    );
     assert_eq!(w.econ.money_sum(), 0);
 }
 
@@ -197,7 +200,13 @@ fn the_way_out_goes_hand_by_hand() {
     // The old airlock: the lever, five seconds; behind it no air.
     stand(&mut w, "prison", [-62.0, -13.0, -35.6]);
     run(&mut w, 0.2);
-    let shut = |w: &World| w.region.prison.doors.iter().any(|d| d.id == "old_lock_out" && !d.open);
+    let shut = |w: &World| {
+        w.region
+            .prison
+            .doors
+            .iter()
+            .any(|d| d.id == "old_lock_out" && !d.open)
+    };
     stand(&mut w, "prison", [-62.5, -13.0, -35.2]);
     run(&mut w, 0.2);
     assert!(shut(&w));
@@ -328,4 +337,77 @@ fn out_of_the_walls_a_chase_and_the_register_comes_clean() {
     let r = act(&mut w, "prison_things", json!({}));
     assert!(r["things"].as_u64().unwrap() >= 3, "{r}");
     assert_eq!(w.econ.money_sum(), 0);
+}
+
+/// A new sentence begins where the body is put, not where the last start of
+/// the debugger left it: old eyes over the wall are no escape.
+#[test]
+fn a_sentence_does_not_begin_with_an_escape() {
+    let mut w = World::new(1);
+    stand(&mut w, "prison", [0.0, 0.0, 70.0]);
+    let r = w.act(&json!({"kind": "debug_setup", "scenario": "story_prison", "stage": "cell"}));
+    assert_eq!(r["ok"], true, "{r}");
+    run(&mut w, 0.3);
+    assert_eq!(w.region.prison.phase, Phase::Held);
+    stand(&mut w, "prison", [-33.3, -8.0, -42.0]);
+    run(&mut w, 0.3);
+    assert_eq!(w.region.prison.phase, Phase::Held);
+    stand(&mut w, "prison", [0.0, 0.0, 70.0]);
+    run(&mut w, 0.1);
+    assert_eq!(w.region.prison.phase, Phase::Escaped);
+}
+
+/// The guards see lights from afar and a dark vehicle only from near, and
+/// they turn round when the prison is too far behind them.
+#[test]
+fn the_dark_or_the_long_way_ends_the_chase() {
+    let chase = |lit: bool| {
+        let mut w = World::new(1);
+        stand(&mut w, "prison", [-14.0, 0.0, 28.0]);
+        let r =
+            w.act(&json!({"kind": "debug_setup", "scenario": "story_prison", "stage": "chase"}));
+        assert_eq!(r["ok"], true, "{r}");
+        let me = w.fleet_index("v_rover3").unwrap();
+        w.region.fleet.player = Some((me, 0));
+        w.region.fleet.cars[me].lights = lit;
+        let mut at = [0.0, 0.0, 330.0];
+        let mut t = 0.0;
+        while !keys(&w).contains(&"law_away".to_string()) && t < 200.0 {
+            // Always 260 m ahead of whoever comes.
+            let e = sys(&w, "prison", [at[0], 1.7, at[2]]);
+            w.region.fleet.cars[me].pos = sys(&w, "prison", at);
+            w.set_person(&[e[0], e[1], e[2], 2.0, 0.0, 0.0, 0.0]);
+            w.t += 0.1;
+            w.prison_tick(0.1);
+            t += 0.1;
+            let c = w.chase_json();
+            if c["dist"].as_f64().unwrap_or(9e9) < 260.0 {
+                at[2] += 2.0;
+            }
+        }
+        (t, at[2])
+    };
+    let (dark, _) = chase(false);
+    let (lit, _) = chase(true);
+    assert!(dark < 60.0, "in the dark: {dark} s");
+    assert!(
+        lit > dark + 10.0,
+        "with the lights on: {lit} s, dark {dark} s"
+    );
+}
+
+/// Cells and galleries lie under the yard: what is put on the slab stays on
+/// it, the stairs stay open.
+#[test]
+fn the_yard_carries_what_stands_over_the_cells() {
+    let w = held();
+    let place = |p: V3| w.places.get("prison").unwrap().frame.to_local(p);
+    for id in ["v_rover3", "v_rover4"] {
+        let l = place(w.region.fleet.cars[w.fleet_index(id).unwrap()].pos);
+        assert!(l[1].abs() < 0.3, "{id}: {l:?}");
+    }
+    let under = |l: V3| place(w.surface_under(sys(&w, "prison", l), 0.3).pos)[1];
+    assert!(under([-20.0, 0.5, 20.0]).abs() < 0.2);
+    assert!((under([-33.3, -7.9, -42.0]) + 8.0).abs() < 0.05);
+    assert!(under([24.0, -0.5, -39.8]) < -1.0);
 }

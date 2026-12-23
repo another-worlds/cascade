@@ -11,6 +11,7 @@ import {createPanel} from '../../ui/panel.mjs';
 import {SHOTS} from '../../audio/shots.mjs';
 import {VOICES} from '../../audio/voices.mjs';
 import {ramp} from '../../audio/engine.mjs';
+import {thingMesh} from '../things.mjs';
 
 // ---------------------------------------------------------------- materials
 
@@ -164,19 +165,8 @@ export function oreGeometry(good, seed) {
     return g;
   });
 }
-const STONES = 4;
-/** A chunk of ore as a thing: its mesh, its lowest point at y = 0. */
-export function chunkMesh({good = 'ore_fe', id = '', g = 9000, kind = 'chunk'} = {}) {
-  const group = new THREE.Group();
-  const m = new THREE.Mesh(oreGeometry(kind === 'crystal' ? 'crystal' : good, seedOf(id) % STONES), oreMat(kind === 'crystal' ? 'crystal' : good));
-  const r = (kind === 'crystal' ? 0.075 : 0.115) * Math.cbrt(Math.max(0.2, g / (kind === 'crystal' ? 2000 : 9000)));
-  m.scale.setScalar(r);
-  m.position.y = r * (kind === 'crystal' ? 0.6 : 0.72);
-  m.castShadow = true; m.receiveShadow = true;
-  group.add(m);
-  group.userData.r = r;
-  return group;
-}
+/** A chunk of ore (or a cluster of crystals) as a thing: the same drawing that lies on the ground and in the hand. */
+export const chunkMesh = (t = {}) => thingMesh(t.kind === 'crystal' || t.good === 'crystal' ? 'crystal' : 'chunk', t);
 
 // ---------------------------------------------------------------- metal that cools
 
@@ -292,6 +282,71 @@ export class Motes {
     }
     this.geo.attributes.position.needsUpdate = true;
     this.geo.attributes.color.needsUpdate = true;
+  }
+}
+
+/**
+ * Sparks: short lines of light from where a grain is back along its way, thin
+ * as a wire, falling by the moon's gravity. The same calls as Motes.
+ */
+export class Sparks {
+  constructor(parent, n, {width = 0.0022, tail = 0.034, gravity = 1.62} = {}) {
+    Object.assign(this, {n, i: 0, live: 0, tail, gravity});
+    this.p = new Float32Array(n * 3); this.v = new Float32Array(n * 3); this.t = new Float32Array(n).fill(9); this.life = new Float32Array(n).fill(1); this.a = new Float32Array(n); this.c = new Float32Array(n * 3); this.floor = new Float32Array(n).fill(-1e9);
+    const g = this.geo = new THREE.BufferGeometry(), idx = [], side = new Float32Array(n * 4), dyn = (k, s) => { const a = new THREE.BufferAttribute(new Float32Array(n * 4 * s), s).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; };
+    this.A = dyn('position', 3); this.B = dyn('aTo', 3); this.T = dyn('aTint', 4);
+    for (let i = 0; i < n; i++) { side.set([1, -1, 1, -1], i * 4); idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3); }
+    g.setAttribute('aSide', new THREE.BufferAttribute(side, 1)); g.setIndex(idx);
+    this.points = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: {uW: {value: width}},
+      vertexShader: `
+        #include <common>
+        #include <logdepthbuf_pars_vertex>
+        attribute vec3 aTo; attribute vec4 aTint; attribute float aSide; uniform float uW; varying vec4 vT; varying float vS;
+        void main() {
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); vec3 q = (modelViewMatrix * vec4(aTo, 1.0)).xyz, d = mvPosition.xyz - q;
+          vec3 s = cross(d, mvPosition.xyz); float l = length(s);
+          // Never thinner than about a pixel and a half.
+          mvPosition.xyz += (l > 1e-7 ? s / l : vec3(0.0)) * aSide * max(uW, -mvPosition.z * 0.0011);
+          vT = aTint; vS = aSide; gl_Position = projectionMatrix * mvPosition;
+          #include <logdepthbuf_vertex>
+        }`,
+      fragmentShader: `
+        #include <common>
+        #include <logdepthbuf_pars_fragment>
+        varying vec4 vT; varying float vS;
+        void main() {
+          #include <logdepthbuf_fragment>
+          float k = 1.0 - vS * vS; gl_FragColor = vec4(vT.rgb * (0.35 + 0.65 * k), vT.a * (0.25 + 0.75 * k));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.points.frustumCulled = false; this.points.visible = false; this.points.renderOrder = 6;
+    this.points.userData.noCast = true; this.points.userData.keep = true;
+    parent.add(this.points);
+  }
+  emit(x, y, z, vx, vy, vz, life, color, alpha = 1, floor = -1e9) {
+    const i = this.i; this.i = (i + 1) % this.n;
+    this.p[i * 3] = x; this.p[i * 3 + 1] = y; this.p[i * 3 + 2] = z; this.v[i * 3] = vx; this.v[i * 3 + 1] = vy; this.v[i * 3 + 2] = vz;
+    this.t[i] = 0; this.life[i] = life; this.a[i] = alpha; this.floor[i] = floor; this.c[i * 3] = color.r; this.c[i * 3 + 1] = color.g; this.c[i * 3 + 2] = color.b;
+    this.live = Math.max(this.live, life + 0.1);
+  }
+  step(dt) {
+    if (this.live <= 0) { this.points.visible = false; return; }
+    this.live -= dt; this.points.visible = true;
+    const {p, v, t, life, a, c, n, floor, tail} = this, A = this.A.array, B = this.B.array, T = this.T.array;
+    for (let i = 0; i < n; i++) {
+      const q = i * 12, w = i * 16;
+      if (t[i] > life[i]) { if (T[w + 3] || T[w + 11]) for (const k of [3, 7, 11, 15]) T[w + k] = 0; continue; }
+      t[i] += dt; v[i * 3 + 1] -= this.gravity * dt;
+      for (let k = 0; k < 3; k++) p[i * 3 + k] += v[i * 3 + k] * dt;
+      if (p[i * 3 + 1] < floor[i]) { p[i * 3 + 1] = floor[i]; v[i * 3 + 1] *= -0.45; v[i * 3] *= 0.6; v[i * 3 + 2] *= 0.6; }
+      const s = Math.min(tail, t[i]), f = Math.max(0, 1 - t[i] / life[i]), hot = 1.2 + 3.2 * f;
+      for (let k = 0; k < 3; k++) { const h = p[i * 3 + k], z = h - v[i * 3 + k] * s; A[q + k] = A[q + 3 + k] = h; A[q + 6 + k] = A[q + 9 + k] = z; B[q + k] = B[q + 3 + k] = z; B[q + 6 + k] = B[q + 9 + k] = 2 * z - h; } // aTo lies behind each end on the same line
+      for (let e = 0; e < 4; e++) { T[w + e * 4] = c[i * 3] * hot; T[w + e * 4 + 1] = c[i * 3 + 1] * hot; T[w + e * 4 + 2] = c[i * 3 + 2] * hot; T[w + e * 4 + 3] = a[i] * Math.min(1, f * 1.6) * (e < 2 ? 1 : 0.1); }
+    }
+    this.A.needsUpdate = this.B.needsUpdate = this.T.needsUpdate = true;
   }
 }
 

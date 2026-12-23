@@ -5,7 +5,7 @@
 // move: the arm, the rubber, the lamps, the boxes of the parcels.
 import * as THREE from 'three';
 import {FONT} from '../places.mjs';
-import {P, Shape, Plates, sheet, material} from './machine.mjs';
+import {P, Shape, Plates, sheet, material, floorLine} from './machine.mjs';
 
 /** What a parcel stands on. */
 export const TOP = 0.957;
@@ -58,9 +58,10 @@ export function sorterBody({d, group, at, along, short, K}) {
   for (const k of K) {
     for (const e of [-1, 1]) s.box('paint', P.slate, at(k, d.reader, e * 0.84, 1.0), size(k, 0.1, 2.0, 0.1), 0.014);
     s.box('paint', P.slate, at(k, d.reader, 0, 2.02), size(k, 0.16, 0.14, 1.82), 0.02);
+    { const c = at(k, d.reader, 0, 2.24); s.cyl('paint', P.dark, [c[0], c[1], c[2] - 0.035], 0.165, 0.1, 'z', {seg: 36}).ring('metal', P.steel, [c[0], c[1], c[2] + 0.014], 0.135, 0.012, 'z', {seg: 36}); }
   }
   // Signs of the three roads, seen from the post.
-  const SIGN = {a: [[-0.5, 3.05, -34.2], 0.12], b: [[gx, 3.6, -35.4], 0], c: [[9.8, 3.05, -34.3], -0.5]};
+  const SIGN = {a: [[-0.6, 3.1, -34.25], 0.12], b: [[gx, 4.15, -35.6], 0], c: [[10.4, 3.5, -34.3], -0.55]};
   for (const k of K) {
     const [c, yaw] = SIGN[k], rot = E(0, yaw, 0), b = B[k];
     s.at(c, rot).box('paint', P.dark, [0, 0, -0.05], [2.9, 1.16, 0.08], 0.03).box('paint', LANES[k].color, [0, -0.555, -0.004], [2.8, 0.03, 0.02], 0.004);
@@ -127,10 +128,16 @@ export function sorterBody({d, group, at, along, short, K}) {
     group.add(o);
     caps[k] = {o, mat, down: 0, at: p, base: new THREE.Vector3(...p), n: new THREE.Vector3(0, 0, 1).applyEuler(desk)};
   }
+  // The way from the board of the lobby to the post: a yellow line, a word where one turns.
+  const way = floorLine('sorter-way', WAY), words = new Plates(1024, 384);
+  for (const [x, z, yaw] of [[-58.0, -19.0, 0], [-53.4, -17.05, -Math.PI / 2], [-44.6, -14.05, -Math.PI / 2], [-18, -14.05, -Math.PI / 2], [3.55, -18.2, 0]]) words.add('СОРТИРОВКА', [x, 0.0075, z], E(-Math.PI / 2, 0, yaw), 2.3, 0.42, {bg: null, fg: '#f2c230', pxm: 200, size: 0.86});
+  group.add(way.mesh, words.build('sorter-way-words'));
   // Light over the post, the turntable and the table.
   for (const [p, power, reach] of [[[3.6, 3.4, -30.0], 12, 8], [[gx, 3.3, -33.0], 14, 8], [[-0.6, 2.8, -28.4], 7, 6]]) { const o = new THREE.PointLight(0xf2f8ff, power, reach, 2); o.position.set(...p); group.add(o); }
-  return {caps, SC};
+  return {caps, SC, way};
 }
+/** From under the board through the lobby's door along the docks to the post's field, [x, z]. */
+export const WAY = [[-59.6, -21.2], [-59.6, -18.4], [-51.4, -18.4], [-51.4, -15.4], [2.2, -15.4], [2.2, -26.1]];
 const SW = 1.8, SH = 0.72;
 /** Four names in two rows, one or two in as many. */
 const rowsOf = (n) => (n.length > 2 ? [n.slice(0, 2).join(' · '), n.slice(2).join(' · ')] : n);
@@ -160,7 +167,7 @@ export function sorterParts({d, group, at, K, MAX, SC, zs, sz, gx, gz}) {
   // The arm: a carriage on the beam with a paddle that comes down and pushes.
   const arm = new Shape().box('paint', P.dark, [0, 0, 0], [0.34, 0.14, 0.34], 0.025).box('metal', P.steel, [0, -0.09, 0], [0.24, 0.05, 0.24], 0.01).build('sorter-arm');
   arm.position.set(gx + 1.32, 2.4, gz);
-  const pad = new Shape().box('metal', P.steel, [0, 0.62, 0], [0.07, 1.15, 0.07], 0.01).box('paint', P.orange, [0, -0.02, 0], [0.07, 0.4, 1.0], 0.025);
+  const pad = new Shape().box('metal', P.steel, [0, 0.52, 0], [0.07, 0.95, 0.07], 0.01).box('paint', P.orange, [0, -0.02, 0], [0.07, 0.4, 1.0], 0.025);
   for (const e of [-1, 1]) pad.box('soft', P.rubber, [e * 0.045, -0.02, 0], [0.03, 0.34, 0.94], 0.01).bolt([0.04, 0.12, e * 0.3], 0.013, 'x');
   const paddle = pad.build('sorter-paddle');
   arm.add(paddle); group.add(arm);
@@ -200,6 +207,17 @@ function buffer(pos, nor, uv) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   return g;
+}
+
+/** The parcel nobody ordered: a dark case with corners of brass, a seal and no label. */
+export function prizeBody() {
+  const s = new Shape(), [x, y, z] = [0.5, 0.29, 0.36];
+  s.box('paint', 0x2f353c, [0, y / 2, 0], [x, y, z], 0.022).box('soft', P.black, [0, y * 0.7, 0], [x + 0.003, 0.007, z + 0.003], 0.002);
+  for (const i of [-1, 1]) for (const k of [-1, 1]) for (const h of [0.026, y - 0.026]) s.box('metal', P.brass, [i * (x / 2 - 0.028), h, k * (z / 2 - 0.028)], [0.062, 0.058, 0.062], 0.012);
+  for (const i of [-1, 1]) { s.box('metal', P.steel, [i * 0.12, y * 0.68, z / 2 + 0.006], [0.05, 0.075, 0.016], 0.005).box('metal', P.iron, [i * 0.12, y * 0.62, z / 2 + 0.013], [0.032, 0.02, 0.012], 0.004); s.box('paint', P.dark, [i * (x / 2 + 0.003), y * 0.55, 0], [0.012, 0.04, 0.15], 0.005); }
+  s.box('paint', P.red, [0, y * 0.68, z / 2 + 0.004], [0.075, 0.075, 0.008], 0.004).box('paint', 0xe0b44c, [0, y * 0.68, z / 2 + 0.0085], [0.036, 0.036, 0.004], 0.002, E(0, 0, Math.PI / 4));
+  s.box('paint', 0x3a4149, [0, y + 0.002, 0], [x * 0.7, 0.008, z * 0.56], 0.004);
+  return s.build('sorter-prize');
 }
 
 const LABELS = [];

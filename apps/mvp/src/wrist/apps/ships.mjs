@@ -28,7 +28,7 @@ const ROW = 104, LEFT = 470, FIG = 396;
 
 export function createShipsApp(X) {
   const {m} = X;
-  let sel = 'ship', over = null, shown = null, shell = null, fig = null, holding = false, atFigure = false;
+  let sel = 'ship', over = null, shown = null, shell = null, fig = null, holding = false, atFigure = false, goal = null;
 
   const col = (k) => (k < 0.35 ? C.red : k < 0.7 ? C.amber : C.green);
   const shipAt = () => { const S = m.game.ship; return S.mode === 0 ? (S.landedPlace >= 0 ? m.placeShort(m.g.order?.[S.landedPlace]) : 'на грунте') : S.mode === 4 ? 'квантовый прыжок' : 'в полёте'; };
@@ -144,7 +144,7 @@ export function createShipsApp(X) {
     const by = ty + 134 + Math.ceil(rows.length / 2) * 50 + 40;
     if (by > y + h - 10) return;
     if (v.wreck) ui.text('Машина разбита', x + 26, by, T.xs, C.red, {weight: 650});
-    else if (!it.mine && sp.rent) ui.text(`Аренда ${credits(sp.rent)} в сутки: стойка гаража в «Куполе»`, x + 26, by, T.xs, C.soft, {weight: 500, max: w - 50});
+    else if (!it.mine && sp.rent) ui.text(`Аренда ${credits(X.region?.law?.fair?.('kupol', sp.rent) ?? sp.rent)} в сутки: стойка гаража в «Куполе»`, x + 26, by, T.xs, C.soft, {weight: 500, max: w - 50});
     else ui.text(`По грунту до ${Math.round((sp.off ?? 0) * 3.6)} км/ч · мест: ${sp.seats?.length ?? 1}`, x + 26, by, T.xs, C.dim, {weight: 500, max: w - 50});
   }
 
@@ -173,10 +173,12 @@ export function createShipsApp(X) {
       if (rows.length === 1) ui.wrap('Своих машин пока нет. Вездеход и грузовик сдаёт гараж в «Куполе».', b.x + 12, b.y + ROW + 46, LEFT - 30, T.xs, C.dim, {weight: 500});
       X.card(ui, {x, y: b.y, w, h: b.h});
       if (cur.ship) shipCard(ui, cur, x, b.y, w, b.h); else carCard(ui, cur, x, b.y, w, b.h);
+      goal = !cur.here && (cur.xz || cur.place) ? cur.target() : null;
       // The figure is told anew only when what it shows has changed.
       const key = `${cur.id}|${over}|${cur.ship ? (m.ws.ship?.parts ?? []).map((p) => (p.installed === false ? 0 : p.health)).join() : Object.values(cur.v.parts ?? {}).join()}|${cur.v?.wreck ?? ''}|${X.view?.ship?.state?.gear > 0.5}`;
       if (key !== shown || !fig) { shown = key; fig = figureOf(cur, {x: x + 130, y: b.y + 76, w: w - 150, h: FIG - 84}); }
     },
+    leadTo: () => goal,
     sig: () => `${sel}|${Math.floor(m.t)}`,
   };
 }

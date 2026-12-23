@@ -32,9 +32,11 @@ pub const STAGES: &[&str] = &[
     "pump_filter",
     "pump_valve",
     "pump_coupling",
+    "pump_paid",
     "sorter",
     "sorter_work",
     "sorter_done",
+    "sorter_paid",
     "prize",
 ];
 
@@ -167,6 +169,10 @@ pub struct LineDef {
     pub reader: f64,
     pub back_s: f64,
     pub table_s: f64,
+    /// How long one lies on the floor before the storekeeper picks it up.
+    pub floor_s: f64,
+    /// What rode off a belt is back on the table after this, s.
+    pub lost_s: f64,
     /// Heavier than this only the belt moves it.
     pub hand_g: i64,
     pub idle_every_s: f64,
@@ -346,6 +352,12 @@ pub struct Line {
     pub prize: Option<String>,
     pub prize_end: String,
     stolen: Vec<String>,
+    /// The parcel taken off the scales: the line waits for it.
+    kept: Option<u64>,
+    /// Other things on the running belts, and how they go (the hub's frame, m/s).
+    rides: Vec<(String, V3)>,
+    /// What rode off the end of a belt, and when it comes to the table.
+    away: Vec<(String, f64)>,
 }
 
 impl Line {
@@ -573,7 +585,13 @@ impl World {
     fn pump_gauges(&self) -> [f64; 5] {
         let d = &self.region.shift.d.pump;
         let p = &self.region.shift.pump;
-        let still = [p.press, p.press, if p.lever { 100.0 } else { 0.0 }, 0.0, 0.0];
+        let still = [
+            p.press,
+            p.press,
+            if p.lever { 100.0 } else { 0.0 },
+            0.0,
+            0.0,
+        ];
         let full = match self.pump_bad() {
             Some(i) if !p.bypass => d.nodes[i].read,
             Some(_) => [3.0, 2.0, 40.0, 3.1, 4.2],
@@ -942,7 +960,9 @@ impl World {
         }
         let node = self.pump_in(h);
         let n = &d.nodes[h];
-        let value = node.as_ref().map(|x| if x.1 { n.probe.bad } else { n.probe.ok });
+        let value = node
+            .as_ref()
+            .map(|x| if x.1 { n.probe.bad } else { n.probe.ok });
         let ok = value.is_some_and(|v| inside(v, n.probe.norm));
         let r = Reading {
             hatch: h,
@@ -955,8 +975,10 @@ impl World {
             "pump_probe",
             json!({"node": n.id, "value": value, "ok": ok}),
         );
-        Ok(json!({"node": n.id, "name": n.probe.name, "value": value, "unit": n.probe.unit,
-            "norm": n.probe.norm, "fits": ok}))
+        Ok(
+            json!({"node": n.id, "name": n.probe.name, "value": value, "unit": n.probe.unit,
+            "norm": n.probe.norm, "fits": ok}),
+        )
     }
 
     /// One bolt with the wrench. Under voltage it bites, under pressure it
@@ -1123,7 +1145,7 @@ impl World {
             return if p.bypass {
                 ("run", "Работает по обводу, 40 % мощности".into())
             } else {
-                ("run", "Насос работает".into())
+                ("run", "Вода идёт в район".into())
             };
         }
         if p.lever {
@@ -1164,7 +1186,10 @@ impl World {
             }
             return ("test", "Пробный пуск: рычаг справа, 8 секунд".into());
         }
-        ("find", "Сверьте стрелки с таблицей, причину проверьте тестером".into())
+        (
+            "find",
+            "Сверьте стрелки с таблицей, причину проверьте тестером".into(),
+        )
     }
 
     fn pump_json(&self) -> Value {
@@ -1321,7 +1346,12 @@ impl World {
                 continue;
             }
             if self
-                .net_take(&d.node, &good, milli as f64 / 1000.0, "сортировка: на ленту")
+                .net_take(
+                    &d.node,
+                    &good,
+                    milli as f64 / 1000.0,
+                    "сортировка: на ленту",
+                )
                 .is_err()
             {
                 continue;
@@ -1351,6 +1381,18 @@ impl World {
         false
     }
 
+    /// The shift taken as a story (`story_take`) is the same shift.
+    fn line_story(&mut self) {
+        let s = &self.region.story;
+        let taken = s.index("shift").is_some_and(|i| {
+            let r = &s.runs[i];
+            r.status == "active" && r.keys.contains("take:shift") && !r.keys.contains("shift_start")
+        });
+        if taken && self.region.shift.line.stage == "free" {
+            self.region.shift.line.stage = "taken".into();
+        }
+    }
+
     fn line_tick(&mut self, dt: f64) {
         if self.region.shift.d.line.belts.len() < 4 {
             return;
@@ -1363,12 +1405,16 @@ impl World {
             _ => false,
         };
         self.line_sent();
+        self.line_brings(&d);
         if !near {
+            self.region.shift.line.rides.clear();
             return;
         }
         let v = self.line_speed();
         self.line_spawn(dt, work, &d);
+        self.line_loose(dt, &d);
         self.line_move(dt, v, work, &d);
+        self.line_rides(dt, v, &d);
         self.line_judge(dt, &d);
         self.line_guard(&d);
         // The norm is done: the last ones leave by the line's own hand.
@@ -1424,6 +1470,202 @@ impl World {
         self.line_make(0.0, work);
     }
 
+    /// A parcel let go of by the hands (put with X, thrown): on a belt or on
+    /// the table it goes on as if it was put there, on the floor it waits for
+    /// a hand, then the storekeeper sets it on the belt again.
+    fn line_loose(&mut self, dt: f64, d: &LineDef) {
+        let hand = self.thing_in_hand().map(|t| t.id);
+        let Some(f) = self.places.get(&d.place).map(|p| p.frame.clone()) else {
+            return;
+        };
+        {
+            let l = &mut self.region.shift.line;
+            let mine = |id: u64| {
+                l.parcels
+                    .iter()
+                    .any(|p| p.id == id && p.at == At::Hands && p.thing == hand)
+            };
+            if l.kept.is_some_and(|id| !mine(id)) {
+                l.kept = None;
+            }
+        }
+        for i in 0..self.region.shift.line.parcels.len() {
+            let p = self.region.shift.line.parcels[i].clone();
+            let (At::Hands, Some(id)) = (p.at, p.thing.clone()) else {
+                continue;
+            };
+            let lies = match self.thing(&id).map(|t| t.loc) {
+                Some(TLoc::World { pos, .. }) => Some(pos),
+                _ => None,
+            };
+            let lay = if lies.is_some() { p.s + dt } else { 0.0 };
+            self.region.shift.line.parcels[i].s = lay;
+            let Some(pos) = lies else { continue };
+            // One thrown from afar flies first.
+            let near = self.region.person.eyes.is_none_or(|e| dist(e, pos) < 2.4);
+            if lay < if near { 0.35 } else { 1.5 } {
+                continue;
+            }
+            if let Some((at, s)) = line_under(f.to_local(pos), d) {
+                let set = match at {
+                    At::In => self.line_squeeze(i, s, d).ok().map(|s| (at, s)),
+                    At::Table => Some((at, 0.0)),
+                    _ => Some((at, self.line_free(at, s, d))),
+                };
+                self.line_set(i, &id, set.unwrap_or((At::Back, 0.0)), d);
+            } else if lay > d.floor_s {
+                self.line_set(i, &id, (At::Back, 0.0), d);
+            }
+        }
+    }
+
+    /// Whatever else lies on a running belt rides with it, a cup or a whole
+    /// backpack; behind a parcel that waits at the light it waits too.
+    fn line_rides(&mut self, dt: f64, v: f64, d: &LineDef) {
+        let Some(f) = self.places.get(&d.place).map(|p| p.frame.clone()) else {
+            return;
+        };
+        let mid = f.to_system(d.turn);
+        let l = &self.region.shift.line;
+        let row: Vec<f64> = l
+            .parcels
+            .iter()
+            .filter(|p| p.at == At::In)
+            .map(|p| p.s)
+            .collect();
+        let mut rides = Vec::new();
+        let mut moved = Vec::new();
+        for th in &self.region.person.things {
+            let TLoc::World { pos, yaw } = &th.loc else {
+                continue;
+            };
+            if dist(*pos, mid) > 40.0 || l.parcels.iter().any(|p| p.thing.as_ref() == Some(&th.id))
+            {
+                continue;
+            }
+            let at = f.to_local(*pos);
+            let Some((go, left)) = line_ride(at, v, d) else {
+                continue;
+            };
+            let s = d.belts["in"].from[2] - at[2];
+            if s < d.stop + 0.4 && row.iter().any(|q| *q > s && *q - s < 0.65) {
+                continue;
+            }
+            let off = left <= d.out_speed * dt;
+            let to = if off {
+                [at[0], -6.0, at[2]]
+            } else {
+                rides.push((th.id.clone(), go));
+                [at[0] + go[0] * dt, at[1], at[2] + go[2] * dt]
+            };
+            let name = if off { th.name.clone() } else { String::new() };
+            moved.push((th.id.clone(), f.to_system(to), *yaw, name));
+        }
+        let t = self.t;
+        for (id, pos, yaw, name) in moved {
+            if let Some(th) = self.region.person.get_mut(&id) {
+                th.loc = TLoc::World { pos, yaw };
+            }
+            if !name.is_empty() {
+                self.region.shift.line.away.push((id.clone(), t + d.lost_s));
+                self.fact("shift_lost", json!({"thing": id, "name": name}));
+            }
+        }
+        self.region.shift.line.rides = rides;
+    }
+
+    /// What rode away comes back by hand, onto the table of returns.
+    fn line_brings(&mut self, d: &LineDef) {
+        let t = self.t;
+        let l = &mut self.region.shift.line;
+        if l.away.iter().all(|x| x.1 > t) {
+            return;
+        }
+        let due: Vec<String> = l
+            .away
+            .iter()
+            .filter(|x| x.1 <= t)
+            .map(|x| x.0.clone())
+            .collect();
+        l.away.retain(|x| x.1 > t);
+        let Some(f) = self.places.get(&d.place).map(|p| p.frame.clone()) else {
+            return;
+        };
+        for id in due {
+            let Some(th) = self.thing(&id) else {
+                continue;
+            };
+            // Still where the belt left it.
+            if !matches!(th.loc, TLoc::World { pos, .. } if f.to_local(pos)[1] < -3.0) {
+                continue;
+            }
+            let n = self
+                .region
+                .person
+                .things
+                .iter()
+                .filter(|x| matches!(x.loc, TLoc::World { pos, .. } if dist(pos, f.to_system(d.table)) < 1.4))
+                .count();
+            let at = [
+                d.table[0] + 0.95 - 0.42 * (n % 5) as f64,
+                d.table[1],
+                d.table[2] + 0.4,
+            ];
+            let pos = f.to_system(at);
+            self.thing_move(&id, TLoc::World { pos, yaw: 0.5 });
+            self.message(
+                "Гай Мерц, старший",
+                &format!(
+                    "По ленте уехало не наше: {}. Лежит на столе возврата.",
+                    th.name.to_lowercase()
+                ),
+                "shift",
+            );
+        }
+    }
+
+    /// Room for one more on an outgoing belt at `s` or a little before it.
+    fn line_free(&self, at: At, s: f64, d: &LineDef) -> f64 {
+        let l = &self.region.shift.line;
+        let mut s = d.belts.get(at.key()).map_or(s, |b| s.min(len_ok(b, d)));
+        while s > 0.3
+            && l.parcels
+                .iter()
+                .any(|p| p.at == at && (p.s - s).abs() < 0.7)
+        {
+            s -= 0.2;
+        }
+        s.max(0.3)
+    }
+
+    /// Parcel `i` leaves the hands for the line; is it where it belongs?
+    fn line_set(&mut self, i: usize, thing: &str, (at, s): (At, f64), d: &LineDef) -> bool {
+        self.thing_gone(thing, "на ленту");
+        let right = {
+            let p = &self.region.shift.line.parcels[i];
+            self.parcel_right(p) == at
+        };
+        let p = &mut self.region.shift.line.parcels[i];
+        let id = p.id;
+        p.at = at;
+        p.s = s;
+        p.thing = None;
+        p.dest = None;
+        p.by_hand = !matches!(at, At::In | At::Back);
+        p.verdict = None;
+        self.fact("shift_place", json!({"parcel": id, "to": at.key()}));
+        if at == At::Table {
+            self.line_verdict(i, right, d);
+            if !right {
+                let t = self.t;
+                let l = &mut self.region.shift.line;
+                l.bad += 1;
+                l.last = Some((id, false, t, "годная посылка: вернётся на ленту".into()));
+            }
+        }
+        right
+    }
+
     /// The belts carry; the first parcel waits at the light for its road.
     fn line_move(&mut self, dt: f64, v: f64, work: bool, d: &LineDef) {
         let rights: BTreeMap<u64, At> = self
@@ -1435,6 +1677,8 @@ impl World {
             .map(|p| (p.id, self.parcel_right(p)))
             .collect();
         let l = &mut self.region.shift.line;
+        // The scales stay free for the one just taken off them (`line_loose`).
+        let kept = l.kept.is_some();
         let mut turn_free = !l.parcels.iter().any(|p| p.at == At::Turn);
         let mut order: Vec<usize> = (0..l.parcels.len())
             .filter(|i| l.parcels[*i].at == At::In)
@@ -1451,7 +1695,8 @@ impl World {
                 });
             }
             let go = p.dest.is_some() && turn_free;
-            let lim = (ahead - d.gap).min(if go { d.stop + 1.0 } else { d.stop });
+            let stop = if kept && !go { d.stop - d.gap } else { d.stop };
+            let lim = (ahead - d.gap).min(if go { d.stop + 1.0 } else { stop });
             if p.s < lim {
                 p.s = (p.s + v * dt).min(lim);
             }
@@ -1683,10 +1928,7 @@ impl World {
         let id = match id {
             Some(i) => i,
             None => {
-                let loc = TLoc::World {
-                    pos: at,
-                    yaw: 0.3,
-                };
+                let loc = TLoc::World { pos: at, yaw: 0.3 };
                 self.thing_make("parcel", json!({}), loc)
             }
         };
@@ -1832,6 +2074,9 @@ impl World {
         }
         let l = &mut self.region.shift.line;
         if let Some(x) = l.parcels.iter_mut().find(|x| x.id == id) {
+            if x.at == At::In && x.s > d.stop - 0.5 {
+                l.kept = Some(id);
+            }
             x.at = At::Hands;
             x.s = 0.0;
             x.dest = None;
@@ -1894,39 +2139,53 @@ impl World {
             } else {
                 At::out(&to).ok_or("такой ленты нет")?
             };
-            let busy =
-                self.region.shift.line.parcels.iter().any(|p| {
-                    p.at == at && (p.s - s).abs() < 0.68
-                });
-            if busy {
-                return Err("здесь уже лежит посылка".into());
+            if at == At::In {
+                (at, self.line_squeeze(i, s, &d)?)
+            } else {
+                let busy = |p: &Parcel| p.at == at && (p.s - s).abs() < 0.7;
+                if self.region.shift.line.parcels.iter().any(busy) {
+                    return Err("здесь уже лежит посылка".into());
+                }
+                // Past the reader it would leave unread.
+                (at, s.min(len_ok(b, &d)))
             }
-            // Past the reader it would leave unread.
-            (at, if at == At::In { s } else { s.min(len_ok(b, &d)) })
         };
-        self.thing_gone(&t.id, "на ленту");
-        let right = {
-            let p = &self.region.shift.line.parcels[i];
-            self.parcel_right(p) == at
-        };
-        let p = &mut self.region.shift.line.parcels[i];
-        p.at = at;
-        p.s = s;
-        p.thing = None;
-        p.dest = None;
-        p.by_hand = at != At::In;
-        p.verdict = None;
-        self.fact("shift_place", json!({"parcel": id, "to": to}));
-        if at == At::Table {
-            self.line_verdict(i, right, &d);
-            if !right {
-                let t = self.t;
-                let l = &mut self.region.shift.line;
-                l.bad += 1;
-                l.last = Some((id, false, t, "годная посылка: вернётся на ленту".into()));
-            }
-        }
+        let right = self.line_set(i, &t.id, (at, s), &d);
         Ok(json!({"parcel": id, "to": to, "right": right}))
+    }
+
+    /// Room on the rollers for parcel `i` near `s`: it goes in behind the one
+    /// ahead and shoves back those that stand too close behind it.
+    fn line_squeeze(&mut self, i: usize, s: f64, d: &LineDef) -> Res<f64> {
+        let half = |p: &Parcel| match p.g {
+            g if g > d.hand_g => 0.51,
+            g if g > 9_000 => 0.4,
+            _ => 0.31,
+        };
+        let l = &mut self.region.shift.line;
+        let mine = half(&l.parcels[i]) + 0.04;
+        let ahead = l
+            .parcels
+            .iter()
+            .filter(|p| p.at == At::In && p.s >= s - 0.1)
+            .map(|p| p.s - half(p) - mine)
+            .fold(d.stop, f64::min);
+        let s = s.min(ahead);
+        if s < 0.6 {
+            return Err("на роликах нет места".into());
+        }
+        let mut behind: Vec<usize> = (0..l.parcels.len())
+            .filter(|k| l.parcels[*k].at == At::In && l.parcels[*k].s < s + 0.1)
+            .collect();
+        behind.sort_by(|a, b| l.parcels[*b].s.total_cmp(&l.parcels[*a].s));
+        let mut edge = s - mine;
+        for k in behind {
+            let h = half(&l.parcels[k]);
+            let p = &mut l.parcels[k];
+            p.s = p.s.min(edge - h).max(0.0);
+            edge = p.s - h - 0.04;
+        }
+        Ok(s)
     }
 
     /// `shift_take {job?}`: take a job of the board: the shift, or the repair.
@@ -1950,6 +2209,41 @@ impl World {
             self.story_done("take:shift");
         }
         self.fact("shift_take", json!({"job": job}));
+        Ok(json!({"job": job}))
+    }
+
+    /// `shift_drop {job?}`: give a job back. A shift broken off closes with
+    /// what was sorted so far: that much is paid, no bonus.
+    fn a_shift_drop(&mut self, a: &Value) -> Res<Value> {
+        let job = a["job"].as_str().unwrap_or("sort").to_string();
+        let p = self.actor_pos(a)?;
+        if a["wrist"].as_bool() != Some(true) {
+            self.at_terminal_within(p, "jobs", 2.8)?;
+        }
+        if job == "pump" {
+            if self.region.shift.pump.job != "taken" {
+                return Err("этот наряд не у вас".into());
+            }
+            self.region.shift.pump.job = "open".into();
+        } else {
+            if self.story_active("shift") {
+                return Err("эту смену вы обещали отработать".into());
+            }
+            let t = self.t;
+            let l = &mut self.region.shift.line;
+            match l.stage.as_str() {
+                "taken" => l.stage = "free".into(),
+                "work" => {
+                    l.stage = if l.ok > 0 { "done" } else { "free" }.into();
+                    l.ended = t;
+                    for p in l.parcels.iter_mut() {
+                        p.counts = false;
+                    }
+                }
+                _ => return Err("этот наряд не у вас".into()),
+            }
+        }
+        self.fact("shift_drop", json!({"job": job}));
         Ok(json!({"job": job}))
     }
 
@@ -1980,7 +2274,9 @@ impl World {
             self.law_rep(&d.org, d.rep, "ремонт насоса");
             self.region.shift.pump.job = String::new();
             self.fact("shift_paid", json!({"job": "pump", "credits": pay}));
-            return Ok(json!({"job": "pump", "credits": pay}));
+            return Ok(
+                json!({"job": "pump", "credits": pay, "text": format!("Получено {pay} кр")}),
+            );
         }
         let d = self.region.shift.d.line.clone();
         let l = &self.region.shift.line;
@@ -2006,7 +2302,9 @@ impl World {
             json!({"job": "sort", "credits": pay, "ok": ok, "bad": bad, "clean": clean}),
         );
         self.story_done("shift_paid");
-        Ok(json!({"job": "sort", "credits": pay, "clean": clean}))
+        Ok(
+            json!({"job": "sort", "credits": pay, "clean": clean, "text": format!("Получено {pay} кр")}),
+        )
     }
 
     /// What the shift has earned: credits, and whether it is clean.
@@ -2048,7 +2346,14 @@ impl World {
         }
         let node = if honest { d.node.as_str() } else { "raiders" };
         let units = d.prize.milli as f64 / 1000.0;
-        self.thing_gone(&t.id, if honest { "сдана" } else { "продана" });
+        self.thing_gone(
+            &t.id,
+            if honest {
+                "сдана"
+            } else {
+                "продана"
+            },
+        );
         let put = self.net_give(node, &d.prize.good, units, "посылка без ярлыка");
         let left = d.prize.milli - (put * 1000.0).round() as i64;
         if left > 0 {
@@ -2118,38 +2423,70 @@ impl World {
             "speed": self.line_speed(), "parcels": parcels, "due": due, "clean": clean,
             "time": match l.stage.as_str() { "work" => self.t - l.started, "done" => l.ended - l.started, _ => 0.0 },
             "last": l.last.as_ref().map(|(id, ok, t, why)| json!({"parcel": id, "ok": ok, "t": t, "text": why})),
-            "road": l.sent.len(), "prize": l.prize, "prize_end": l.prize_end})
+            "road": l.sent.len(), "prize": l.prize, "prize_end": l.prize_end,
+            "rides": l.rides.iter().map(|(id, v)| json!({"thing": id, "v": v})).collect::<Vec<_>>()})
     }
 
-    /// The board's entries of this part.
+    /// The board's entries of this part (net/board.mjs draws them): `status`
+    /// open or taken, `act` for the button, `steps` for what is taken.
     fn shift_jobs(&self) -> Value {
         let (d, s) = (&self.region.shift.d, &self.region.shift);
         let mut out: Vec<Value> = Vec::new();
         let (l, p) = (&d.line, &d.pump);
         let (due, _) = self.line_due(l);
-        let (status, act, text) = match s.line.stage.as_str() {
-            "taken" => ("taken", Value::Null, "Пост сортировки в зале, у трёх лент. Ждёт Гай Мерц.".to_string()),
-            "work" => ("taken", Value::Null, format!("Идёт: {} из {}, ошибок {}.", s.line.ok, l.norm, s.line.bad)),
-            "done" => ("done", json!({"kind": "shift_pay", "job": "sort"}), format!("Сделано {} посылок, ошибок {}. Можно получить расчёт.", s.line.ok, s.line.bad)),
-            _ => ("open", json!({"kind": "shift_take", "job": "sort"}), format!("Норма {} посылок, {} кр за каждую верную, за чистую смену ещё {} кр.", l.norm, l.pay, l.clean)),
+        let stage = s.line.stage.as_str();
+        // The story hands the first shift out itself.
+        let story = {
+            let r = &self.region.story;
+            r.index("shift").is_some_and(|i| r.runs[i].status != "done")
         };
-        if !s.line.stage.is_empty() {
-            out.push(json!({"id": "shift_sort", "node": l.node, "org": l.org, "title": "Смена на сортировке",
-                "text": text, "pay": if status == "done" { due } else { l.norm * l.pay + l.clean },
-                "rep": {l.org.clone(): l.rep}, "status": status, "act": act,
+        if stage == "done" {
+            out.push(json!({"id": "shift_sort", "node": l.node, "org": l.org,
+                "title": "Расчёт за смену", "pay": due, "rep": l.rep, "status": "open",
+                "text": format!("Верных посылок {}, ошибок {}. Деньги у нарядчицы или здесь.", s.line.ok, s.line.bad),
+                "button": "Получить", "act": {"kind": "shift_pay", "job": "sort"},
+                "target": {"place": l.place, "terminal": "hub_jobs"}}));
+        } else if stage == "taken" || stage == "work" {
+            let work = stage == "work";
+            out.push(json!({"id": "shift_sort", "node": l.node, "org": l.org,
+                "title": "Смена на сортировке", "pay": l.norm * l.pay + l.clean, "rep": l.rep,
+                "status": "taken", "minutes": 5, "text": "",
+                "drop": if story { Value::Null } else { json!({"kind": "shift_drop", "job": "sort"}) },
+                "steps": [
+                    {"text": "Встать за пост в большом зале: по жёлтой линии на полу", "done": work, "now": !work},
+                    {"text": format!("Отправить {} посылок: {} готово", l.norm, s.line.ok), "done": false, "now": work},
+                    {"text": "Получить расчёт на этой доске", "done": false, "now": false}],
+                "target": {"place": l.place, "spot": "hub_sorter"}}));
+        } else if !story {
+            out.push(json!({"id": "shift_sort", "node": l.node, "org": l.org,
+                "title": "Смена на сортировке", "pay": l.norm * l.pay + l.clean, "rep": l.rep,
+                "status": "open", "minutes": 5,
+                "text": format!("Норма {} посылок: {} кр за каждую верную, {} за поданную руками, чистая смена ещё {} кр.", l.norm, l.pay, l.pay_hand, l.clean),
+                "act": {"kind": "shift_take", "job": "sort"},
                 "target": {"place": l.place, "spot": "hub_sorter"}}));
         }
-        if !s.pump.job.is_empty() {
-            let act = match s.pump.job.as_str() {
-                "open" => json!({"kind": "shift_take", "job": "pump"}),
-                "done" => json!({"kind": "shift_pay", "job": "pump"}),
-                _ => Value::Null,
-            };
-            out.push(json!({"id": "shift_pump", "node": p.node, "org": p.org, "title": "Ремонт насоса",
-                "text": if s.pump.job == "done" { "Насос пущен. Можно получить расчёт." } else { "Главный насос встал, вода кончается. Найти причину, заменить узел, пустить." },
-                "pay": if s.pump.job == "done" && s.pump.job_half { p.pay_bypass } else { p.pay },
-                "rep": {p.org.clone(): p.rep}, "status": s.pump.job, "act": act,
-                "target": {"place": p.place, "spot": "icework_pump"}}));
+        let half = s.pump.job_half;
+        match s.pump.job.as_str() {
+            "open" => out.push(json!({"id": "shift_pump", "node": p.node, "org": p.org,
+                "title": "Ремонт насоса", "pay": p.pay, "rep": p.rep, "status": "open", "minutes": 3,
+                "text": "Главный насос встал, вода кончается. Найти причину, заменить узел, пустить.",
+                "act": {"kind": "shift_take", "job": "pump"},
+                "target": {"place": p.place, "spot": "icework_pump"}})),
+            "taken" => {
+                let (_, next) = self.pump_next(self.pump_bad());
+                out.push(json!({"id": "shift_pump", "node": p.node, "org": p.org,
+                    "title": "Ремонт насоса", "pay": p.pay, "rep": p.rep, "status": "taken",
+                    "text": "", "steps": [{"text": next, "done": false, "now": true}],
+                    "drop": {"kind": "shift_drop", "job": "pump"},
+                    "target": {"place": p.place, "spot": "icework_pump"}}));
+            }
+            "done" => out.push(json!({"id": "shift_pump", "node": p.node, "org": p.org,
+                "title": "Расчёт за насос", "pay": if half { p.pay_bypass } else { p.pay }, "rep": p.rep,
+                "status": "open", "button": "Получить",
+                "text": if half { "Насос идёт по обводу: заплатят меньше." } else { "Насос пущен, вода пошла." },
+                "act": {"kind": "shift_pay", "job": "pump"},
+                "target": {"place": p.place, "terminal": "ice_jobs"}})),
+            _ => {}
         }
         Value::Array(out)
     }
@@ -2167,6 +2504,52 @@ fn len_ok(b: &BeltDef, d: &LineDef) -> f64 {
     (b.len - d.reader).max(0.4)
 }
 
+/// How a thing at this point of the place is carried: metres a second, and
+/// the metres left to the end of the belt. The turntable without a word sends
+/// it straight on, to belt Б.
+fn line_ride(l: V3, v: f64, d: &LineDef) -> Option<(V3, f64)> {
+    let x = [l[0] - d.turn[0], l[1] - d.turn[1], l[2] - d.turn[2]];
+    if x[0].abs() < 1.5 && x[1].abs() < 0.35 && x[2].abs() < 1.62 {
+        return Some(([0.0, 0.0, -1.6], f64::MAX));
+    }
+    d.belts.iter().find_map(|(k, b)| {
+        let v0 = [l[0] - b.from[0], l[1] - b.from[1], l[2] - b.from[2]];
+        let s = v0[0] * b.dir[0] + v0[2] * b.dir[2];
+        let side = (v0[0] * b.dir[2]).abs() + (v0[2] * b.dir[0]).abs();
+        if side > 0.75 || v0[1].abs() > 0.35 || !(-0.25..=b.len).contains(&s) {
+            return None;
+        }
+        let own = k == "in";
+        let go = if own { v } else { d.out_speed };
+        let left = if own { f64::MAX } else { b.len - 0.5 - s };
+        Some(([b.dir[0] * go, 0.0, b.dir[2] * go], left))
+    })
+}
+
+/// What a thing at rest at this point of the place lies on: a belt (and how
+/// far along it), the turntable (then it is at the light) or the table.
+fn line_under(l: V3, d: &LineDef) -> Option<(At, f64)> {
+    let on = |c: V3, x: f64, z: f64| {
+        (l[0] - c[0]).abs() < x && (l[1] - c[1]).abs() < 0.35 && (l[2] - c[2]).abs() < z
+    };
+    if on(d.table, 1.35, 0.75) {
+        return Some((At::Table, 0.0));
+    }
+    if on(d.turn, 1.5, 1.5) {
+        return Some((At::In, d.stop));
+    }
+    d.belts.iter().find_map(|(k, b)| {
+        let v = [l[0] - b.from[0], l[1] - b.from[1], l[2] - b.from[2]];
+        let s = v[0] * b.dir[0] + v[1] * b.dir[1] + v[2] * b.dir[2];
+        let side = (v[0] * b.dir[2]).abs() + (v[2] * b.dir[0]).abs();
+        if side > 0.8 || v[1].abs() > 0.35 || !(-0.2..=b.len).contains(&s) {
+            return None;
+        }
+        let at = if k == "in" { At::In } else { At::out(k)? };
+        Some((at, s.clamp(0.4, b.len - 0.6)))
+    })
+}
+
 // ------------------------------------------------------- the part's four calls
 
 impl World {
@@ -2175,6 +2558,7 @@ impl World {
             self.shift_begin();
         }
         self.pump_tick(dt);
+        self.line_story();
         self.line_tick(dt);
     }
 
@@ -2192,6 +2576,7 @@ impl World {
             "shift_grab" => self.a_shift_grab(a),
             "shift_place" => self.a_shift_place(a),
             "shift_take" => self.a_shift_take(a),
+            "shift_drop" => self.a_shift_drop(a),
             "shift_pay" => self.a_shift_pay(a),
             "shift_return" => self.a_prize(a, true),
             "shift_fence" => self.a_prize(a, false),
@@ -2215,14 +2600,14 @@ impl World {
             self.shift_begin();
         }
         if let Some(k) = stage.strip_prefix("pump_") {
-            let bad = self
-                .region
-                .shift
-                .d
-                .pump
-                .nodes
-                .iter()
-                .position(|n| n.id == k);
+            // `pump_paid`: long after the story it wore out again.
+            let paid = k == "paid";
+            let bad = if paid {
+                Some((dice(self.region.shift.seed, 9) % 3) as usize)
+            } else {
+                let p = &self.region.shift.d.pump;
+                p.nodes.iter().position(|n| n.id == k)
+            };
             let Some(bad) = bad else {
                 return Some(Err(format!("нет начала {stage}")));
             };
@@ -2240,9 +2625,16 @@ impl World {
             }
             self.region.shift.pump.told = None;
             self.pump_reset(Some(bad));
-            self.story_at("water", "find", &["tap_dry", "take:water"]);
+            if paid {
+                self.story_over("water");
+                self.region.shift.pump.job = "open".into();
+            } else {
+                self.story_at("water", "find", &["tap_dry", "take:water"]);
+            }
             let p = &self.region.shift.d.pump;
-            return Some(Ok(json!({"place": p.place, "spot": "icework_pump", "node": k})));
+            return Some(Ok(
+                json!({"place": p.place, "spot": "icework_pump", "node": p.nodes[bad].id}),
+            ));
         }
         let d = self.region.shift.d.line.clone();
         // A clean line: what rode it goes back to the stock.
@@ -2258,7 +2650,16 @@ impl World {
         l.last = None;
         (l.ok, l.bad, l.hand, l.made) = (0, 0, 0, 0);
         match stage {
-            "start" | "sorter" => self.story_at("shift", "start", &["take:shift"]),
+            // The story from its first step: the job still waits on the board.
+            "start" => {
+                l.stage = "free".into();
+                self.story_at("shift", "take", &[]);
+            }
+            "sorter" => self.story_at("shift", "start", &["take:shift"]),
+            "sorter_paid" => {
+                l.stage = "free".into();
+                self.story_over("shift");
+            }
             "sorter_work" => {
                 self.story_at("shift", "work", &["take:shift", "shift_start"]);
                 let l = &mut self.region.shift.line;
@@ -2288,6 +2689,17 @@ impl World {
             _ => return Some(Err(format!("нет начала {stage}"))),
         }
         Some(Ok(json!({"place": d.place, "spot": "hub_sorter"})))
+    }
+
+    /// A story as if it was lived through (the debugger).
+    fn story_over(&mut self, id: &str) {
+        let s = &mut self.region.story;
+        if let Some(i) = s.index(id) {
+            s.runs[i].status = "done".into();
+            if s.active == Some(i) {
+                s.active = None;
+            }
+        }
     }
 
     /// A story as it stands at one of its steps (the debugger).
@@ -2373,7 +2785,12 @@ mod tests {
             })
             .map(|t| t.id.clone())
             .unwrap();
-        let r = go(w, "icework", SHELF, json!({"kind": "thing_take", "thing": id}));
+        let r = go(
+            w,
+            "icework",
+            SHELF,
+            json!({"kind": "thing_take", "thing": id}),
+        );
         assert_eq!(r["ok"], true, "{r}");
     }
 
@@ -2523,9 +2940,13 @@ mod tests {
             .unwrap();
         w.thing_gone(&id, "потеряна");
         run(&mut w, 46.0);
-        assert!(w.region.person.things.iter().any(
-            |t| w.pump_kind(t) == Some((0, false)) && matches!(t.loc, TLoc::World { .. })
-        ));
+        assert!(
+            w.region
+                .person
+                .things
+                .iter()
+                .any(|t| w.pump_kind(t) == Some((0, false)) && matches!(t.loc, TLoc::World { .. }))
+        );
         // Repaired by any hand, paid once.
         for (i, n) in w.region.shift.d.pump.nodes.clone().iter().enumerate() {
             if let Some((t, true)) = w.pump_in(i) {
@@ -2538,11 +2959,94 @@ mod tests {
         assert_eq!(w.region.shift.pump.job, "done");
         let had = w.econ.accounts["player"];
         let jobs = [-54.4, 1.6, -18.2];
-        let r = go(&mut w, "icework", jobs, json!({"kind": "shift_pay", "job": "pump"}));
+        let r = go(
+            &mut w,
+            "icework",
+            jobs,
+            json!({"kind": "shift_pay", "job": "pump"}),
+        );
         assert_eq!(r["credits"], 180, "{r}");
         assert_eq!(w.econ.accounts["player"], had + 180);
-        let r = go(&mut w, "icework", jobs, json!({"kind": "shift_pay", "job": "pump"}));
+        let r = go(
+            &mut w,
+            "icework",
+            jobs,
+            json!({"kind": "shift_pay", "job": "pump"}),
+        );
         assert_eq!(r["ok"], false);
+        assert_eq!(w.econ.money_sum(), 0);
+    }
+
+    /// The board's entry with this id.
+    fn job(w: &World, id: &str) -> Value {
+        let all = w.shift_json()["jobs"].clone();
+        let one = all.as_array().unwrap().iter().find(|j| j["id"] == id);
+        one.cloned().unwrap_or(Value::Null)
+    }
+
+    #[test]
+    fn the_story_begins_at_the_board_and_a_job_can_be_given_back() {
+        let mut w = World::new(1);
+        w.region.person.still = true;
+        w.region_tick(0.1);
+        let board = [-59.6, 1.6, -20.0];
+        // The story hands the first shift out itself: no second entry of it.
+        w.region_setup("story_shift", "start").unwrap().unwrap();
+        run(&mut w, 0.2);
+        assert_eq!(w.region.shift.line.stage, "free");
+        assert!(w.story_active("shift"));
+        assert!(job(&w, "shift_sort").is_null());
+        let r = go(
+            &mut w,
+            "hub",
+            board,
+            json!({"kind": "story_take", "story": "shift"}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        run(&mut w, 0.2);
+        assert_eq!(w.region.shift.line.stage, "taken");
+        assert_eq!(job(&w, "shift_sort")["status"], "taken");
+        assert!(job(&w, "shift_sort")["drop"].is_null());
+        // After it the shift is plain paid work.
+        w.region_setup("story_shift", "sorter_paid")
+            .unwrap()
+            .unwrap();
+        assert_eq!(job(&w, "shift_sort")["status"], "open");
+        let act = |w: &mut World, id: &str, key: &str| {
+            let a = job(w, id)[key].clone();
+            go(
+                w,
+                if id == "shift_pump" { "icework" } else { "hub" },
+                if id == "shift_pump" {
+                    [-54.4, 1.6, -18.2]
+                } else {
+                    board
+                },
+                a,
+            )
+        };
+        assert_eq!(act(&mut w, "shift_sort", "act")["ok"], true);
+        assert_eq!(act(&mut w, "shift_sort", "drop")["ok"], true);
+        assert_eq!(job(&w, "shift_sort")["status"], "open");
+        // Broken off in the middle: what was sorted is paid, without a bonus.
+        assert_eq!(act(&mut w, "shift_sort", "act")["ok"], true);
+        assert_eq!(
+            go(&mut w, "hub", POST, json!({"kind": "shift_start"}))["ok"],
+            true
+        );
+        w.region.shift.line.ok = 3;
+        assert_eq!(act(&mut w, "shift_sort", "drop")["ok"], true);
+        let had = w.econ.accounts["player"];
+        let pay = 3 * w.region.shift.d.line.pay;
+        assert_eq!(act(&mut w, "shift_sort", "act")["credits"], pay);
+        assert_eq!(w.econ.accounts["player"], had + pay);
+        // The pump, worn out again.
+        w.region_setup("story_shift", "pump_paid").unwrap().unwrap();
+        assert!(!w.story_active("water"));
+        assert_eq!(act(&mut w, "shift_pump", "act")["ok"], true);
+        assert_eq!(job(&w, "shift_pump")["status"], "taken");
+        assert_eq!(act(&mut w, "shift_pump", "drop")["ok"], true);
+        assert_eq!(job(&w, "shift_pump")["status"], "open");
         assert_eq!(w.econ.money_sum(), 0);
     }
 
@@ -2567,7 +3071,12 @@ mod tests {
         w.region_tick(0.1);
         w.story_begin("shift").unwrap();
         let before = goods(&w);
-        let r = go(&mut w, "hub", [-59.6, 1.6, -20.0], json!({"kind": "shift_take"}));
+        let r = go(
+            &mut w,
+            "hub",
+            [-59.6, 1.6, -20.0],
+            json!({"kind": "shift_take"}),
+        );
         assert_eq!(r["ok"], true, "{r}");
         let r = go(&mut w, "hub", POST, json!({"kind": "shift_pay"}));
         assert_eq!(r["ok"], false, "nothing done yet: {r}");
@@ -2634,18 +3143,142 @@ mod tests {
         assert!(l.hand >= 5, "{}", l.hand);
         assert_eq!(goods(&w), before, "every thousandth is somewhere");
         let had = w.econ.accounts["player"];
-        let r = go(&mut w, "hub", [-59.6, 1.6, -20.0], json!({"kind": "shift_pay"}));
+        let r = go(
+            &mut w,
+            "hub",
+            [-59.6, 1.6, -20.0],
+            json!({"kind": "shift_pay"}),
+        );
         assert_eq!(r["ok"], true, "{r}");
         assert_eq!(r["clean"], false);
         let l = &w.region.shift.line;
-        assert_eq!(w.econ.accounts["player"], had + (20 - l.hand) * 4 + l.hand * 7);
+        assert_eq!(
+            w.econ.accounts["player"],
+            had + (20 - l.hand) * 4 + l.hand * 7
+        );
         assert_eq!(w.econ.money_sum(), 0);
-        let r = go(&mut w, "hub", [-59.6, 1.6, -20.0], json!({"kind": "shift_pay"}));
+        let r = go(
+            &mut w,
+            "hub",
+            [-59.6, 1.6, -20.0],
+            json!({"kind": "shift_pay"}),
+        );
         assert_eq!(r["ok"], false, "paid once: {r}");
         // What left is in the stocks of the nodes when the mail car comes.
         run(&mut w, 400.0);
         assert_eq!(goods(&w), before);
         assert!(w.region.story.runs[4].keys.contains("shift_paid"));
+    }
+
+    #[test]
+    fn a_parcel_let_go_by_the_hands_joins_the_line_again() {
+        let mut w = World::new(1);
+        w.region.person.still = true;
+        w.region_tick(0.1);
+        w.region_setup("story_shift", "sorter").unwrap().unwrap();
+        let r = go(&mut w, "hub", POST, json!({"kind": "shift_start"}));
+        assert_eq!(r["ok"], true, "{r}");
+        let light = [4.6, 1.7, -30.4];
+        let take = |w: &mut World| -> u64 {
+            for _ in 0..200 {
+                run(w, 0.1);
+                let p = w.region.shift.line.parcels.iter();
+                let p = p.filter(|p| p.at == At::In && p.s > 21.6 && p.g < 26_000);
+                if let Some(id) = p.map(|p| p.id).next() {
+                    let r = go(w, "hub", light, json!({"kind": "shift_grab", "parcel": id}));
+                    assert_eq!(r["ok"], true, "{r}");
+                    return id;
+                }
+            }
+            panic!("no parcel came");
+        };
+        let at = |w: &World, id: u64| {
+            let l = &w.region.shift.line;
+            l.parcels.iter().find(|p| p.id == id).map(|p| p.at)
+        };
+        // Put on belt А with X, as any thing is put anywhere.
+        let id = take(&mut w);
+        let pos = eye(&w, "hub", [1.0, 1.2, -33.2]);
+        let r = go(
+            &mut w,
+            "hub",
+            [1.0, 1.7, -31.9],
+            json!({"kind": "thing_drop", "pos": pos}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        run(&mut w, 0.6);
+        assert_eq!(at(&w, id), Some(At::A));
+        // Left on the floor: the line goes on, and in a minute it rides again.
+        let id = take(&mut w);
+        assert_eq!(w.region.shift.line.kept, Some(id));
+        let pos = eye(&w, "hub", [3.6, 0.3, -28.6]);
+        let r = go(
+            &mut w,
+            "hub",
+            [3.6, 1.7, -28.9],
+            json!({"kind": "thing_drop", "pos": pos}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        run(&mut w, 1.0);
+        assert_eq!(
+            (at(&w, id), w.region.shift.line.kept),
+            (Some(At::Hands), None)
+        );
+        run(&mut w, 62.0);
+        assert!(
+            matches!(at(&w, id), Some(At::Back | At::In)),
+            "{:?}",
+            at(&w, id)
+        );
+        let n = w.region.person.things.iter().filter(|t| t.kind == "parcel");
+        assert!(
+            n.filter(|t| t.module.as_ref().is_some_and(|m| m["line"] == id))
+                .count()
+                == 0
+        );
+    }
+
+    #[test]
+    fn a_thing_put_on_a_belt_rides_away_and_comes_to_the_table() {
+        let mut w = World::new(1);
+        w.region.person.still = true;
+        w.region_tick(0.1);
+        w.region_setup("story_shift", "sorter").unwrap().unwrap();
+        let at = |w: &World, id: &str| match w.thing(id).unwrap().loc {
+            TLoc::World { pos, .. } => w.places.get("hub").unwrap().frame.to_local(pos),
+            x => panic!("{x:?}"),
+        };
+        // By the rollers it goes straight over the turntable to belt Б.
+        let pos = eye(&w, "hub", [6.0, 0.92, -29.0]);
+        let cup = w.thing_make("cup", json!({}), TLoc::World { pos, yaw: 0.0 });
+        go(&mut w, "hub", POST, json!({"kind": "look"}));
+        let (mut far, mut over) = (0.0_f64, false);
+        for _ in 0..600 {
+            run(&mut w, 0.1);
+            let l = at(&w, &cup);
+            if l[1] < -3.0 {
+                over = true;
+                break;
+            }
+            assert!(
+                (l[0] - 6.0).abs() < 0.01 && (l[1] - 0.92).abs() < 0.01,
+                "{l:?}"
+            );
+            far = far.max(-29.0 - l[2]);
+        }
+        assert!(over && far > 24.0, "{far} {:?}", at(&w, &cup));
+        let s = w.region.shift.d.line.lost_s + 1.0;
+        run(&mut w, s);
+        let l = at(&w, &cup);
+        assert!(
+            (l[1] - 0.8).abs() < 0.01 && (l[0] + 0.6).abs() < 1.3,
+            "{l:?}"
+        );
+        // On the floor nothing moves.
+        let pos = eye(&w, "hub", [3.0, 0.0, -27.0]);
+        let can = w.thing_make("canteen", json!({}), TLoc::World { pos, yaw: 0.0 });
+        run(&mut w, 2.0);
+        assert!((at(&w, &can)[2] + 27.0).abs() < 0.01);
     }
 
     #[test]
@@ -2655,7 +3288,12 @@ mod tests {
         w.region_tick(0.1);
         let id = w.region.shift.line.prize.clone().unwrap();
         let table = [-0.6, 1.7, -28.0];
-        let r = go(&mut w, "hub", table, json!({"kind": "thing_take", "thing": id}));
+        let r = go(
+            &mut w,
+            "hub",
+            table,
+            json!({"kind": "thing_take", "thing": id}),
+        );
         assert_eq!(r["ok"], true, "{r}");
         let r = go(&mut w, "hub", table, json!({"kind": "shift_return"}));
         assert_eq!(r["ok"], false, "too far: {r}");
@@ -2668,7 +3306,12 @@ mod tests {
         assert_eq!(w.facts.iter().filter(|f| f.kind == "crime").count(), 1);
         // Given back all the same.
         let rep = w.law_rep_of("pereval");
-        let r = go(&mut w, "hub", [-60.4, 1.7, -11.6], json!({"kind": "shift_return"}));
+        let r = go(
+            &mut w,
+            "hub",
+            [-60.4, 1.7, -11.6],
+            json!({"kind": "shift_return"}),
+        );
         assert_eq!(r["honest"], true, "{r}");
         assert_eq!(w.law_rep_of("pereval"), rep + 25);
         assert_eq!(w.econ.money_sum(), 0);

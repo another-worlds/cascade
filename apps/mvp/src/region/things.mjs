@@ -97,7 +97,7 @@ function theAtlas() {
 /** The uv rectangle [u0, v0, u1, v1] of a cell. */
 const uvOf = ([x, y, w, h]) => [x / AT, 1 - (y + h) / AT, (x + w) / AT, 1 - y / AT];
 /** A cell with a name written now (module names and the like): two lines, 256 × 64. */
-function nameCell(a, b = '', accent = '#e8752a') {
+export function nameCell(a, b = '', accent = '#e8752a') {
   const key = `${a}|${b}|${accent}`;
   let i = NAMES.get(key);
   if (i == null) {
@@ -356,9 +356,10 @@ const BUILD = {
     k.add(lathe([[0.0125, 0.186], [0.0168, 0.187], [0.0168, 0.191], [0.0125, 0.192]], 20), P.orange);
     k.add(cyl(0.0165, 0.019, 0.0022, 20), P.orange, {p: [0, 0.1935, 0]});
     for (let i = 0; i < 20; i++) k.add(bbox(0.0014, 0.0125, 0.0014, 0.0003), P.orange, {p: [Math.cos(i / 20 * 2 * PI) * 0.0166, 0.2015, Math.sin(i / 20 * 2 * PI) * 0.0166], r: [0, -i / 20 * 2 * PI, 0]});
+    k.add(lathe([[0.0072, 0.2115], [0.0072, 0.2185], [0.0055, 0.2215], [0.0060, 0.2265], [0.0042, 0.2285], [0, 0.2285]], 16), P.white);
     k.wrap(CELL.water, 0.0347, 0.070, 0.117, 1);
     return {
-      size: [0.07, 0.213, 0.07],
+      size: [0.07, 0.228, 0.07],
       glass: lathe([[0, 0.006], [0.02, 0.004], [0.026, 0], [0.0325, 0.004], [0.0345, 0.012], [0.0345, 0.052], [0.0325, 0.057], [0.0325, 0.061], [0.0345, 0.066], [0.0345, 0.121], [0.0325, 0.126], [0.0325, 0.13], [0.0345, 0.135], [0.0335, 0.146], [0.028, 0.164], [0.019, 0.18], [0.0145, 0.187], [0.0145, 0.194]], 28),
       water: {geo: lathe([[0, 0.007], [0.024, 0.004], [0.032, 0.012], [0.032, 0.14], [0.026, 0.163], [0.013, 0.184], [0, 0.186]], 24), y0: 0.004, y1: 0.176, r: 0.031, ml: 500},
     };
@@ -692,6 +693,11 @@ function model(kind, d) {
   return m;
 }
 
+/** Another part gives a kind its drawing (labour/carry.mjs), before the first `thingMesh` of it. */
+export const addThing = (kind, build) => { BUILD[kind] = build; };
+const DRESS = new Map();
+/** Another part draws a made thing by its passport (forge/sidearm.mjs): `fn(group, data)` after the common drawing. */
+export const dressThing = (kind, fn) => { DRESS.set(kind, fn); };
 /** Kinds this module draws with a model of their own. */
 export const KINDS = Object.keys(BUILD);
 /** Bounding size [w, h, d] of a thing as it lies, m. */
@@ -732,6 +738,7 @@ export function thingMesh(kind, data = {}) {
   }
   g.userData.thing = u;
   syncThing(g, data);
+  DRESS.get(kind)?.(g, {kind, ...data});
   return g;
 }
 let GAUGE = null;
@@ -761,7 +768,7 @@ export function levelWater(group, up = null) {
 /** Light the thing under the dot (or stop). */
 export function litThing(group, on) {
   const u = group.userData.thing, M = mats();
-  if (u) u.body.material = on ? M.hi : M.solid;
+  if (u) u.body.material = on ? u.hi ?? M.hi : u.solid ?? M.solid;
 }
 /** Free what belongs to this copy alone (the water's material). */
 export function dropThing(group) { group.userData.thing?.water?.material.dispose(); group.removeFromParent(); }

@@ -79,8 +79,8 @@ export function createHints({game, work, view, devices, persist = true}) {
       return {id: 'landed', hints: [...(pending ? [{code: 'KeyF', key: 'F', text: 'принять трюм'}] : []), {code: 'Space', key: 'Space', text: 'взлёт'}, {code: 'KeyY', key: 'Y', text: 'встать'}, {code: 'KeyB', key: 'B', text: 'квант'}].slice(0, ROWS)};
     }
     const near = game.heightOverLanding() < 250 && S.speed < 120;
-    if (near) return {id: 'approach', hints: [{code: 'KeyN', key: 'N', text: 'шасси'}, {code: 'KeyX', key: 'X', text: 'тормоз'}, {code: 'KeyV', key: 'V', text: 'вниз'}]};
-    return {id: 'flight', hints: [{code: 'KeyB', key: 'B', text: 'квант'}, {code: 'KeyX', key: 'X', text: 'тормоз'}, {code: 'KeyC', key: 'C', text: g.coupled ? 'свободный полёт' : 'связанный полёт'}]};
+    if (near) return {id: 'approach', hints: [{code: 'KeyN', key: 'N', text: 'шасси'}, {code: 'KeyX', key: 'X', text: 'тормоз'}, {code: 'KeyV', key: 'V', text: 'вниз'}, {code: 'KeyG', key: 'G', text: 'помощь посадки'}, {code: 'Wheel', key: 'Колесо', text: 'предел скорости'}]};
+    return {id: 'flight', hints: [{code: 'KeyB', key: 'B', text: 'квант'}, {code: 'KeyX', key: 'X', text: 'тормоз'}, {code: 'KeyC', key: 'C', text: g.coupled ? 'свободный полёт' : 'связанный полёт'}, {code: 'Wheel', key: 'Колесо', text: 'предел скорости'}, {code: 'Digit1', key: '1 2 3', text: 'питание'}]};
   }
 
   const learned = (code) => (counts[code] ?? 0) >= LEARNED;
@@ -144,7 +144,7 @@ export function createHints({game, work, view, devices, persist = true}) {
     const sid = `${sit.id}:${sit.hints.map((h) => h.code).join(',')}`;
     if (sid !== sitId) {
       sitId = sid;
-      rows = sit.hints.filter((h) => !learned(h.code)).map((h) => ({...h, a: 0}));
+      rows = sit.hints.filter((h) => !learned(h.code)).slice(0, ROWS).map((h) => ({...h, a: 0}));
     } else {
       // Same situation: keep the rows (their texts may change), fade learned ones.
       for (const h of sit.hints) { const r = rows.find((x) => x.code === h.code); if (r) { r.key = h.key; r.text = h.text; } }
@@ -157,7 +157,7 @@ export function createHints({game, work, view, devices, persist = true}) {
     const p = g.body.pos;
     if (idle.pos && Math.hypot(p[0] - idle.pos[0], p[1] - idle.pos[1], p[2] - idle.pos[2]) > 0.05) activity();
     idle.pos = p.slice();
-    if (g.seated || g.anim || g.awaitClick || g.menuOpen) activity();
+    if (g.seated || g.anim || g.pose || g.handsFull || g.urgent || g.awaitClick || g.menuOpen) activity();
     if (devices.wrist.open) {
       activity();
       if (idle.on) { idle.on = false; idle.opened = true; devices.wrist.setPage(0); game.updateDevices(0, true); }

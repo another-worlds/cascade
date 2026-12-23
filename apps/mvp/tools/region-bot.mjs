@@ -27,26 +27,41 @@ export async function runBot(name, story) {
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  const browser = await launchBrowser();
+  // --node: without a browser and pictures, faster than the clock (tools/node-page.mjs).
+  const node = opt.node ? await import(process.env.NODE_PAGE ?? './node-page.mjs') : null;
+  const browser = node ? null : await launchBrowser();
   const report = {bot: name, steps: [], checks: {}, errors: [], page: []};
   const t0 = Date.now();
   const log = (step, data = {}) => { report.steps.push({step, wall_s: +((Date.now() - t0) / 1000).toFixed(1), ...data}); console.log(step, JSON.stringify(data).slice(0, 460)); };
   const check = (what, ok, more) => { report.checks[what] = !!ok; if (!ok) { report.errors.push({what, more: more ?? null}); console.log('FAIL', what, JSON.stringify(more ?? null).slice(0, 600)); } else console.log('ok  ', what); return !!ok; };
   let shots = 0;
   try {
-    const page = await browser.newPage({viewport: {width: 1920, height: 1080}});
-    await page.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; });
-    page.on('console', (m) => { if (m.type() === 'error' && !/Program Info Log/.test(m.text())) report.page.push(m.text()); });
-    page.on('pageerror', (e) => report.page.push(e.stack ?? e.message));
-    await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1`);
-    await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 120_000});
+    const page = node ? await node.openNodePage(build) : await browser.newPage({viewport: {width: 1920, height: 1080}});
+    if (node) report.page = page.errors;
+    else {
+      await page.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; });
+      page.on('console', (m) => { if (m.type() === 'error' && !/Program Info Log/.test(m.text())) report.page.push(m.text()); });
+      page.on('pageerror', (e) => report.page.push(e.stack ?? e.message));
+      await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1`, {timeout: 180_000});
+      await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 120_000});
+    }
     await page.evaluate(install);
     const shot = async (file) => {
-      if (opt.shots === '0') return;
+      if (node || opt.shots === '0') return;
       await page.evaluate(() => __mvp.settle(6));
       await page.screenshot({path: join(out, `${String(++shots).padStart(2, '0')}-${file}.png`)});
     };
-    await story({page, opt, log, check, shot, ev: (fn, arg) => page.evaluate(fn, arg)});
+    /** The world goes on for `s` seconds and its mix is measured (as tools/audio-check.mjs does): `must` = [voices and one-shots that have to sound]. */
+    const sound = async (id, s, must = []) => {
+      if (node) { await page.evaluate((x) => { __mvp.advance(x); }, s); return null; }
+      const r = await page.evaluate((x) => __mvp.audioRender({seconds: x, sampleRate: 32000}), s);
+      const names = new Set((r.snaps ?? []).flatMap((q) => [...q.voices.filter((v) => v.gain > 0.0005).map((v) => v.name), ...q.events.map((e) => e.name)]));
+      const row = {peak: r.peak, rms: r.rms, clip: r.clip, nan: r.nan, sounds: [...names]};
+      log(`sound ${id}`, row);
+      check(`sound ${id}: no clipping, not silent, ${must.join(' ') || 'as it is'}`, !r.error && r.peak < 0.9 && !r.clip && !r.nan && r.rms > 0.002 && r.rms < 0.3 && must.every((x) => names.has(x)), {...row, error: r.error ?? null, step: r.errors?.slice(0, 2)});
+      return row;
+    };
+    await story({page, opt, log, check, shot, sound, ev: (fn, arg) => page.evaluate(fn, arg)});
     const reach = await page.evaluate(() => __bot.reach());
     check('every accepted act was within reach (BODY-2)', !reach.far.length, reach.far);
     const sum = await page.evaluate(() => JSON.parse(__mvp.core.state()).money_sum);
@@ -58,7 +73,7 @@ export async function runBot(name, story) {
   check('no errors on the page', !report.page.length, report.page.slice(0, 6));
   report.pass = report.errors.length === 0;
   await writeFile(join(out, `${name}.json`), JSON.stringify(report, null, 1));
-  await browser.close();
+  await browser?.close();
   server.close();
   console.log(report.pass ? 'PASS' : 'FAILED', name, `${((Date.now() - t0) / 1000).toFixed(0)} s`);
   process.exit(report.pass ? 0 : 1);
@@ -127,7 +142,7 @@ function install() {
       const p = R.st.person, all = [...(p.belt ?? []), ...(p.pack?.items ?? p.pack ?? [])].filter(Boolean);
       const slot = (p.belt ?? []).findIndex((x) => x && (x.kind === like || x.name === like));
       const t = all.find((x) => x.kind === like || x.name === like) ?? err(`not carried: ${like}`);
-      if (slot >= 0) { B.key(`Digit${slot + 1}`); M.advance(0.9); }
+      if (slot >= 0) { B.key(`Digit${slot + 3}`); M.advance(0.9); }
       if (B.hand()?.id !== t.id) { const r = R.act('thing_draw', {thing: t.id}); if (!r.ok) err(`${like}: ${r.reason}`); byCore.push(`draw ${t.name}`); M.advance(0.3); }
     },
     jump: (id) => { const r = M.debug.jump(id); M.advance(0.4); R.refresh(); g.toast = null; return r; },

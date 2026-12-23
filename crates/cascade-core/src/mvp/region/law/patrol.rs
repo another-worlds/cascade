@@ -16,9 +16,24 @@ use serde_json::{Value, json};
 
 type P2 = [f64; 2];
 
-/// Where the patrol hands the player over, the prison's own axes: before the
-/// gate of the yard.
-const HANDOVER: V3 = [0.0, 0.0, 60.0];
+/// The way of the patrol inside the prison, its own axes (x, z): in by the
+/// gate, round the yard, a stop at «Высадка» with the back to the prison, so
+/// that who gets out stands before its door.
+const YARD: [P2; 11] = [
+    [-3.6, 74.0],
+    [-3.6, 60.0],
+    [-3.6, 46.0],
+    [-3.6, 30.0],
+    [-2.6, 26.25],
+    [0.15, 23.5],
+    [3.9, 22.5],
+    [7.65, 23.5],
+    [10.4, 26.25],
+    [11.4, 30.0],
+    [11.4, 33.5],
+];
+/// Out of the yard again.
+const OUT: [P2; 3] = [[1.6, 45.0], [1.6, 58.0], [1.6, 72.0]];
 
 /// Numbers of `data/mvp-law.json` `patrol`.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -33,6 +48,8 @@ pub struct PatrolDef {
     /// They look for this very person: farther than a passer-by.
     pub see_m: f64,
     pub dark_m: f64,
+    /// A vehicle that flees raises dust: seen this many times farther.
+    pub chase_k: f64,
     pub order_m: f64,
     pub stop_m: f64,
     /// Seconds to obey, by the wanted level.
@@ -95,6 +112,8 @@ pub struct Patrol {
     pub told: usize,
     /// The length of the ride, metres.
     pub way: f64,
+    /// Seconds the player waits at the open rear door.
+    pub wait: f64,
     /// The player was in a vehicle when seen last.
     pub by_car: bool,
     /// When they hurt the player last, world time.
@@ -368,7 +387,9 @@ impl World {
             self.fleet_halt(i, true);
             return;
         }
-        let near = d < 110.0 && self.law_free(at, to) > d - 1.0;
+        let chase = matches!(self.region.law.patrol.state.as_str(), "order" | "chase");
+        let straight = if chase { 420.0 } else { 110.0 };
+        let near = d < straight && self.law_free(at, to) > d - 1.0;
         let mut way = if near {
             vec![at, to]
         } else {
@@ -385,8 +406,39 @@ impl World {
             }
         }
         let way = shorter(&way, short);
-        let way = turned(at, yaw, &way[1.min(way.len())..]);
+        let mut way = turned(at, yaw, &way[1.min(way.len())..]);
+        // Out of the prison's yard only by its gate.
+        let c = self.region.fleet.cars[i].pos;
+        if let Some(p) = self.places.get("prison") {
+            let l = p.frame.to_local(c);
+            if l[0].abs() < 52.0 && (-60.0..49.0).contains(&l[2]) {
+                let out = self.law_prison_xz(&OUT);
+                way = turned(
+                    at,
+                    yaw,
+                    &[out, self.law_way(self.law_yard_door(), to)].concat(),
+                );
+            }
+        }
         self.fleet_go(i, &way, v);
+    }
+
+    /// Points of the prison's own axes as district points.
+    fn law_prison_xz(&self, pts: &[P2]) -> Vec<P2> {
+        let Some(p) = self.places.get("prison") else {
+            return Vec::new();
+        };
+        pts.iter()
+            .map(|q| self.region.geo.xz(p.frame.to_system([q[0], 0.0, q[1]])))
+            .collect()
+    }
+
+    /// The point before the prison's gate where the road begins.
+    fn law_yard_door(&self) -> P2 {
+        self.law_prison_xz(&OUT[2..])
+            .first()
+            .copied()
+            .unwrap_or_default()
     }
 
     // ----- the call -----
@@ -521,7 +573,12 @@ impl World {
         };
         let lit = self.law_lit(p);
         let def = &self.region.law.data.patrol;
-        let k = if car.is_some() { 1.5 } else { 1.0 };
+        let after = matches!(self.region.law.patrol.state.as_str(), "order" | "chase");
+        let k = match car {
+            Some(_) if after => def.chase_k.max(1.5),
+            Some(_) => 1.5,
+            None => 1.0,
+        };
         let reach = k * if lit { def.see_m } else { def.dark_m };
         let mut near = f64::MAX;
         let mut sees = false;
@@ -609,6 +666,11 @@ impl World {
                     self.fleet_player_out();
                 } else if !inside && t > 12.0 {
                     self.law_phase("leave");
+                }
+                // The second one goes home at once and leaves the road free.
+                let home = self.law_home();
+                for k in 1..self.region.law.patrol.cars.len() {
+                    self.law_drive(k, home, 14.0, 0.0, 30.0);
                 }
             }
             _ => self.law_on_leave(&def),
@@ -701,9 +763,26 @@ impl World {
     }
 
     /// Where a car of the patrol stands beside the player: the point, and how
-    /// far before it to stop.
+    /// far before it to stop. A vehicle on the run has them at its rear
+    /// quarters, one on each side.
     fn law_beside(&self, k: usize, def: &PatrolDef) -> (P2, f64) {
         let p = &self.region.law.patrol;
+        if let Some((i, _)) = self.region.fleet.player
+            && p.sees
+            && self.region.fleet.cars[i].v > 4.0
+        {
+            let (at, yaw) = self.fleet_at(i);
+            let v = self.region.fleet.cars[i].v;
+            // They brake for the end of their line at 3 m/s²: it lies so far
+            // ahead that they keep the pace a few metres behind.
+            let (on, side) = (v * v / 6.0 - 4.0, if k % 2 == 0 { 5.0 } else { -5.0 });
+            let (f, r) = ([-yaw.sin(), -yaw.cos()], [yaw.cos(), -yaw.sin()]);
+            let to = [
+                at[0] + f[0] * on + r[0] * side,
+                at[1] + f[1] * on + r[1] * side,
+            ];
+            return (to, 0.0);
+        }
         if k == 0 {
             return (p.goal, def.stop_m);
         }
@@ -821,8 +900,8 @@ impl World {
         }
     }
 
-    /// The next whole wheel of a vehicle (the rear ones first) takes a hit;
-    /// where it is, system frame.
+    /// The next whole wheel of a vehicle (the rear ones first) takes a hit,
+    /// after the wheels the motor, which stops; where it is, system frame.
     fn law_wheel_hit(&mut self, j: usize, dmg: i64) -> V3 {
         const WHEELS: [(&str, usize); 4] = [
             ("wheel_rl", 2),
@@ -832,16 +911,20 @@ impl World {
         ];
         let at = self.fleet_def(j).map_or(Vec::new(), |d| d.wheels.clone());
         let c = &mut self.region.fleet.cars[j];
-        let (part, k) = WHEELS
-            .into_iter()
-            .find(|(p, _)| c.part(p) >= 25)
-            .unwrap_or(WHEELS[0]);
+        let whole = WHEELS.into_iter().find(|(p, _)| c.part(p) >= 25);
+        let (part, k) = whole.unwrap_or(("motor", 2));
         let w = at.get(k).copied().unwrap_or([0.0; 2]);
-        let to = c.to_system([w[0], 0.4, w[1]]);
+        let to = match whole {
+            Some(_) => c.to_system([w[0], 0.4, w[1]]),
+            None => c.to_system([0.0, 0.9, w[1]]),
+        };
         if dmg > 0 {
             let h = c.parts.entry(part.into()).or_insert(100);
             *h = (*h - dmg).max(0);
             let (h, id, hull) = (*h, c.id.clone(), c.hull);
+            if whole.is_none() && h < 25 {
+                c.engine = false;
+            }
             c.still = 0.0;
             self.fact(
                 "vehicle_hit",
@@ -1066,8 +1149,11 @@ impl World {
         self.law_step(side, 0.1, def.walk, dt);
         let Some(e) = self.person_at() else { return };
         let at = gap(self.region.geo.xz(e), d);
-        // The page leads the player to the door; at it they get in.
-        if at < 1.9 || (self.region.law.patrol.t > 40.0 && at < 9.0) {
+        // The page leads the player to the door and puts them in, so that the
+        // eyes go the whole way (WORLD-2); when it does not, the officer does.
+        let p = &mut self.region.law.patrol;
+        p.wait = if at < 2.4 { p.wait + dt } else { 0.0 };
+        if p.wait > 4.0 || (p.t > 45.0 && at < 9.0) {
             let id = self.region.fleet.cars[lead].id.clone();
             let eye = mad(door, norm(sub(door, MOON_CENTER)), 1.4);
             let a = json!({"car": id, "seat": 2, "force": true, "actor_pos": eye});
@@ -1077,31 +1163,42 @@ impl World {
 
     // ----- the ride -----
 
-    /// The point before the prison's yard where the ride ends.
-    fn law_stop(&self) -> Option<P2> {
-        let p = self.places.get("prison")?;
-        Some(self.region.geo.xz(p.frame.to_system(HANDOVER)))
+    /// The whole way of the ride: by road to the prison, in by its gate and
+    /// round the yard.
+    fn law_ride_way(&self, from: P2) -> Option<Vec<P2>> {
+        let yard = self.law_prison_xz(&YARD);
+        let mut way = self.law_way(from, *yard.first()?);
+        way.extend_from_slice(&yard[1..]);
+        Some(way)
     }
 
     fn law_ride_on(&mut self) {
         self.region.law.status = "transport".into();
         self.region.law.patrol.officer = None;
-        self.region.law.patrol.told = 0;
+        self.region.law.patrol.wait = 0.0;
         self.law_phase("ride");
-        let Some(stop) = self.law_stop() else {
-            return;
-        };
         let def = self.region.law.data.patrol.clone();
         for (k, i) in self.region.law.patrol.cars.clone().into_iter().enumerate() {
             let (at, yaw) = self.fleet_at(i);
-            let way = self.law_way(at, stop);
+            let Some(way) = self.law_ride_way(at) else {
+                return;
+            };
             let l = length(&way);
             let v = (l / def.ride_s).clamp(def.ride_v[0], def.ride_v[1]);
             if k == 0 {
                 self.region.law.patrol.way = l;
+                // A short way has time for the last words only.
+                self.region.law.patrol.told = if l < 900.0 { 2 } else { 0 };
             }
-            // The second one stops behind the first.
-            let way = shorter(&way[1..], k as f64 * def.gap_m);
+            // The second one comes with them as far as the gate.
+            let way = shorter(
+                &way[1..],
+                if k > 0 {
+                    length(&self.law_prison_xz(&YARD))
+                } else {
+                    0.0
+                },
+            );
             let way = turned(at, yaw, &way);
             self.fleet_go(i, &way, v);
         }
@@ -1136,7 +1233,6 @@ impl World {
                 .replace("{what}", &what.join(", "))
                 .replace("{min}", &((r.sentence_s + 30) / 60).to_string());
             self.message(&l.who, &text, "prison");
-            self.law_say(&l.who, &format!("{}: «{text}»", l.who), "", "ok", None);
         }
         if left.is_none() && t > 2.0 {
             self.law_siren(false);
@@ -1188,11 +1284,17 @@ impl World {
         }
     }
 
-    /// The player died by the patrol's hands: they wake a prisoner (EX-4: a
-    /// death ends in a bed). Called before the bed is chosen.
+    /// The player died by the patrol's hands or on the run before its eyes:
+    /// they wake a prisoner (EX-4: a death ends in a bed). Called before the
+    /// bed is chosen.
     pub(crate) fn law_wake(&mut self) {
         let l = &self.region.law;
-        let near = l.patrol.hurt_t.is_some_and(|t| self.t - t < 120.0);
+        let p = &l.patrol;
+        let near = match p.state.as_str() {
+            "order" | "chase" | "arrest" => self.t - p.seen_t < 20.0,
+            "board" | "ride" => true,
+            _ => false,
+        } || p.hurt_t.is_some_and(|t| self.t - t < 120.0);
         if l.level < 2 || !near || self.prison_holds() {
             return;
         }
@@ -1271,15 +1373,14 @@ impl World {
     /// In the rear seat of the patrol car, 300 m before the prison's gate.
     pub(crate) fn law_setup_ride(&mut self) -> Res<Value> {
         let farm = self.spot("farm", "park_1").ok_or("нет стоянки")?.1;
-        let stop = self.law_stop().ok_or("нет каторги")?;
         let from = self.region.data.node("farm").ok_or("нет фермы")?.gate;
         let how = "угнана чужая машина";
         self.law_record("car_theft", "kupol", how, farm, "Бен Ортега", None);
         self.law_send();
-        let way = self.law_way(from, stop);
-        let total = length(&way);
+        let way = self.law_ride_way(from).ok_or("нет каторги")?;
+        let total = length(&way) - length(&self.law_prison_xz(&YARD));
         for (k, i) in self.region.law.patrol.cars.clone().into_iter().enumerate() {
-            let (q, yaw) = along(&way, total - 318.0 - 24.0 * k as f64);
+            let (q, yaw) = along(&way, total - 300.0 - 24.0 * k as f64);
             self.fleet_place(i, q[0], q[1], yaw);
         }
         let lead = self.region.law.patrol.cars[0];
@@ -1289,11 +1390,7 @@ impl World {
         self.region.law.gave_up = true;
         self.region.law.status = "arrest".into();
         self.law_book();
-        let a = json!({"car": id, "seat": 2, "force": true, "actor_pos": eye});
-        self.vehicle_act("vehicle_enter", &a)
-            .ok_or("нет машины")??;
-        self.law_ride_on();
-        self.region.law.patrol.told = 2;
+        // Whoever starts here sits down in the rear seat; then they drive.
         Ok(json!({"car": id, "seat": 2}))
     }
 }

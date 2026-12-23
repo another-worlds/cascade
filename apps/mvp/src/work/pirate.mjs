@@ -130,7 +130,11 @@ export function createPirates(W) {
   view.ship.group.add(contact.group);
 
   function step() {
+    const was = P.states;
     try { const all = JSON.parse(core.pirates()); P.list = all.pirates ?? []; P.guns = all.guns ?? null; } catch { P.list = []; }
+    P.states = P.list.map((p) => p.state).join();
+    // It bursts in the frame in which it is gone, not a fifth of a second later.
+    if (was != null && P.states !== was) W.hear();
     // A new interruption: the drop-out.
     const S = game.ship;
     const log = W.qtLog;
@@ -148,7 +152,7 @@ export function createPirates(W) {
         const part = W.part(f.data.part);
         P.lastHit = {t: g.t, part: f.data.part};
         W.toast(f.data.absorbed ? `Попадание: щит ${part?.health ?? ''}` : `Попадание: ${PART_RU[f.data.part] ?? f.data.part} ${part?.health ?? ''}`,
-          f.data.absorbed ? 'меняйте курс и скорость' : 'тяга ×0,75 · раскрутка +3 с', 3);
+          f.data.absorbed ? 'меняйте курс и скорость' : f.data.part === 'power_block' && part?.health < 60 ? 'тяга ×0,75 · раскрутка +3 с' : 'щит пробит: уходите с линии огня', 3);
       }
       if (f.kind === 'pirate' && f.data.state === 'leave') W.toast('Перехватчик отходит', 'квант снова доступен дальше 12 км', 5);
     }
@@ -196,6 +200,7 @@ export function createPirates(W) {
       eyeSys[0] += e[0]; eyeSys[1] += e[1]; eyeSys[2] += e[2];
       const d = dist(p.pos, eyeSys);
       contact.show(qunrot(S.q, sub(p.pos, eyeSys)), W.fmtDist(d));
+      if (W.hudTarget) contact.group.visible = false; // the flight display frames it (cockpit/hud.mjs)
       P.contact = {distance: d, text: contact.text};
     } else {
       contact.hide();

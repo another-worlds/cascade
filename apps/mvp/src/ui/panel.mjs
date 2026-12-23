@@ -68,8 +68,10 @@ export function createPanel({w, h, bg = COL.bg, scale = 1, font = FONT}) {
     field(x, y, ww, hh, fn) { fields.push([x, y, x + ww, y + hh]); fn(); fields.pop(); },
     measure(s, size, weight = 600) { ui.font(size, weight); return ctx.measureText(String(s)).width; },
     /** One line; cut with an ellipsis at `max` pixels. Returns its width. */
-    text(s, x, y, size = 40, color = COL.text, {weight = 600, align = 'left', max = Infinity} = {}) {
+    /** `max`: the width it may take, longer texts end with …; `min`: the size it may shrink to before that. */
+    text(s, x, y, size = 40, color = COL.text, {weight = 600, align = 'left', max = Infinity, min = size} = {}) {
       ui.font(size, weight);
+      if (min < size) { const w = ctx.measureText(String(s ?? '')).width; if (w > max) { size = Math.max(min, size * max / w * 0.995); ui.font(size, weight); } }
       ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
       s = String(s ?? '');
       if (ctx.measureText(s).width > max) {
@@ -260,7 +262,10 @@ export function createPanel({w, h, bg = COL.bg, scale = 1, font = FONT}) {
     /** The middle of a pressable area whose id or hint starts with `name` (for the bots). */
     find(name) {
       const r = hots.find((x) => String(x.id) === name) ?? hots.find((x) => String(x.hint ?? '').startsWith(name)) ?? hots.find((x) => String(x.id).includes(name));
-      return r ? [r.x + r.w / 2, r.y + r.h / 2] : null;
+      if (!r) return null;
+      // In a list: the middle of the part that is seen.
+      const c = r.clip ?? r, x0 = Math.max(r.x, c.x), y0 = Math.max(r.y, c.y), x1 = Math.min(r.x + r.w, c.x + c.w), y1 = Math.min(r.y + r.h, c.y + c.h);
+      return x1 - x0 > 1 && y1 - y0 > 1 ? [(x0 + x1) / 2, (y0 + y1) / 2] : null;
     },
     resetScroll(id) { if (id) scroll.delete(id); else scroll.clear(); },
   };

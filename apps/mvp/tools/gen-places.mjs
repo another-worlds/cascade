@@ -1064,6 +1064,8 @@ function buildStation(rng) {
 
 // ---------- the belt station ----------
 
+const BELT = JSON.parse(readFileSync(resolve(here, '../models/belt.json'), 'utf8'));
+
 function buildBelt(rng) {
   const P = new Place('belt_station', 'Поясная станция');
   // One long hull, 950 × 300 m. Working level y = 0; hangars along its +z face.
@@ -1074,70 +1076,72 @@ function buildBelt(rng) {
     const hr = hangarRooms(cx, 0, 110);
     rooms.push(hr.interior, hr.gate);
   }
-  const intake = {min: [-476, -40, -110], max: [-420, 40, 60]};
-  const hall = {min: [-418, 0, 40], max: [-378, 4, 70]};
-  const hallWindow = {min: [-420.01, 1, 44], max: [-418, 3.6, 66]};
-  const habR = {min: [-407, 0, 14], max: [-389, 3.2, 26]};
-  const c1 = {min: [-399, 0, 25.9], max: [-397, 3, 40.1]};
-  const c2 = {min: [-397, 0, 69.9], max: [-395, 2.6, 111.6]};
-  const refinery = {min: [-376, 0, 40], max: [-352, 5, 58]};
-  const refDoor = {min: [-378.1, 0, 47], max: [-375.9, 2.6, 49]};
-  const workshop = {min: [-376, 0, 61], max: [-352, 4, 79]};
-  const wDoor = {min: [-378.1, 0, 64], max: [-375.9, 2.6, 66]};
-  const refView = {min: [-376, 0, 58], max: [-352, 5, 58.01]};
-  rooms.push(intake, hall, habR, c1, c2, refinery, refDoor, workshop, wDoor, hallWindow);
-  P.room('belt_hall', 'hall', hall.min, hall.max, {name: 'Зал'});
-  P.room('belt_hab', 'hab', habR.min, habR.max, {name: 'Жильё'});
-  P.room('belt_refinery_hall', 'refinery', refinery.min, refinery.max, {name: 'Переработка'});
-  P.room('belt_workshop', 'workshop', workshop.min, workshop.max, {name: 'Мастерская'});
+  // The rooms of the walk (models/belt.json): the body meets their walls, the hull is drawn clear of the works behind them.
+  const box6 = (b) => ({min: b.slice(0, 3), max: b.slice(3)});
+  const walkRooms = BELT.rooms.map((r) => ({...r, ...box6(r.box)}));
+  const pit = box6(BELT.pit), intake = box6(BELT.intake), mouth = box6(BELT.mouth), pane = box6(BELT.window);
+  for (const r of walkRooms) {
+    if (!r.door) P.room(`belt_${r.id}`, r.kind ?? 'passage', r.min, r.max, r.name ? {name: r.name} : {});
+    P.floor(`belt_${r.id}_floor`, r.min[0], r.min[2], r.max[0], r.max[2], 0);
+  }
   P.room('belt_intake', 'intake', intake.min, intake.max, {name: 'Приёмка льда'});
-  for (const b of carveBlock(hull, rooms)) P.solid('hull', b.min, b.max, {style: 'belt'});
-  void refView;
-  P.solid('glass', hallWindow.min, hallWindow.max);
-  for (const r of [hall, habR, c1, c2, refinery, workshop]) P.floor(null, r.min[0], r.min[2], r.max[0], r.max[2], 0);
-  P.floor(null, refDoor.min[0], refDoor.min[2], refDoor.max[0], refDoor.max[2], 0);
-  P.floor(null, wDoor.min[0], wDoor.min[2], wDoor.max[0], wDoor.max[2], 0);
+  const clear = [...rooms, intake, mouth, pane, {min: [-397, 0, 110], max: [-395, 2.6, 111.6]}, ...[...walkRooms, pit].map((r) => ({min: r.min.map((v) => v - 1.2), max: [r.max[0] + 1.2, r.max[1] + 1.2, Math.min(r.max[2] + 1.2, 110.1)]}))];
+  for (const b of carveBlock(hull, clear)) P.solid('hull', b.min, b.max, {hidden: true});
+  for (const b of carveBlock({min: [-412, -28, 20], max: [-368, 14, 110]}, [...walkRooms, pane])) P.solid('mass', b.min, b.max, {hidden: true});
+  P.solid('glass', [-411.12, pane.min[1], pane.min[2]], [-411.08, pane.max[1], pane.max[2]]);
+  for (const t of BELT.things) P.solid('thing', t.box.slice(0, 3), t.box.slice(3), {hidden: true});
   for (const [n, cx] of B) {
     P.pad(`belt_pad_${n}`, [cx, 0, 131], PAD, `Ангар ${n}`, {number: String(n), hangar: `belt_hangar_${n}`});
     hangarRecord(P, `belt_hangar_${n}`, n, cx, 0, 110, {name: `Ангар ${n}`, label: String(n), embedded: true});
     hangarBay(P, `belt_hangar_${n}`, cx, 0, 110, {open: n === 1 ? ['back'] : [], name: `Ангар ${n}`, cargo: n === 1 ? 'belt_cargo' : `belt_cargo_h${n}`, repair: n === 1 ? 'belt_repair' : null});
   }
-  P.terminal('belt_contracts', 'contracts', [-406, 1.3, 69.7], [0, 0, -1], 'Доска контрактов');
-  P.terminal('belt_shop', 'shop', [-378.3, 1.2, 56], [-1, 0, 0], 'Магазин');
-  P.terminal('belt_refinery', 'refinery', [-364, 1.3, 40.3], [0, 0, 1], 'Переработка');
-  P.terminal('belt_bench', 'bench', [-364, 1.1, 78.7], [0, 0, -1], 'Верстак');
-  P.terminal('belt_rent', 'rent', [-392, 1.3, 14.3], [0, 0, 1], 'Аренда');
-  const spawn = [-398, 1.8, 27];
-  const walk = [[-398, 27], [-398, 60], [-396, 68], [-396, 113], [-396, 120], [-380, 131]];
-  // Refinery towers and ice tanks on top and along the sides: the silhouette
-  // of a works, unlike the main station's two long bars.
+  P.terminal('belt_contracts', 'contracts', [-391.6, 1.3, 49.25], [0, 0, 1], 'Доска контрактов');
+  P.terminal('belt_shop', 'shop', [-388.15, 1.2, 54.4], [-1, 0, 0], 'Магазин');
+  P.terminal('belt_refinery', 'refinery', [-380.4, 1.3, 59.65], [0, 0, 1], 'Переработка');
+  P.terminal('belt_bench', 'bench', [-379.4, 1.1, 86.75], [0, 0, -1], 'Верстак');
+  P.terminal('belt_rent', 'rent', [-399.65, 1.3, 45.6], [-1, 0, 0], 'Аренда');
+  const walk = BELT.walk;
+  const spawn = [walk[0][0], 1.8, walk[0][1]];
+  // What stands on the hull and behind it: plain volumes for the ships, drawn by models/make_works.py.
+  // Before the mouth: two rails and the block of ice they bring in.
+  P.solid('block', [-573, -11.5, 23.5], [-539, 22.5, 57.5], {shape: 'sphere', hidden: true});
+  for (const z of [19, 62]) P.solid('rail', [-592, -15, z - 3], [-483, -9, z + 3], {hidden: true});
   const towers = [];
   for (const [tx, tz, r, h] of [[20, -30, 26, 190], [90, 40, 22, 150], [160, -45, 30, 230], [230, 35, 24, 170], [300, -30, 20, 140], [360, 45, 16, 110]]) {
-    P.solid('tower', [tx - r, 30, tz - r], [tx + r, 30 + h, tz + r], {shape: 'cyl_y', style: 'refinery'});
+    P.solid('tower', [tx - r, 30, tz - r], [tx + r, 30 + h, tz + r], {shape: 'cyl_y', style: 'refinery', hidden: true});
     towers.push([tx, tz, r, h]);
   }
   // Flare stacks.
-  for (const [tx, tz] of [[420, -100], [440, 100]]) P.solid('tower', [tx - 4, 30, tz - 4], [tx + 4, 290, tz + 4], {shape: 'cyl_y', style: 'mast'});
+  for (const [tx, tz] of [[420, -100], [440, 100]]) P.solid('tower', [tx - 4, 30, tz - 4], [tx + 4, 290, tz + 4], {shape: 'cyl_y', hidden: true});
   // Pipe racks between the towers.
-  P.solid('pipes', [-60, 30, -82], [400, 48, -72], {style: 'conveyor'});
-  P.solid('pipes', [-60, 30, 72], [400, 48, 82], {style: 'conveyor'});
+  P.solid('pipes', [-60, 30, -82], [400, 48, -72], {hidden: true});
+  P.solid('pipes', [-60, 30, 72], [400, 48, 82], {hidden: true});
   for (let i = 0; i < 8; i++) {
     const cx = -300 + i * 92, r = 38;
-    P.solid('tank', [cx - r, -30 - r, -150 - 2 * r - 10], [cx + r, -30 + r, -160], {shape: 'sphere', style: 'ice'});
+    P.solid('tank', [cx - r, -30 - r, -150 - 2 * r - 10], [cx + r, -30 + r, -160], {shape: 'sphere', hidden: true});
   }
-  P.solid('tank', [-260, 30, -60], [-60, 80, -10], {shape: 'cyl_x', style: 'ice'});
-  P.solid('tank', [-260, 30, 10], [-60, 80, 60], {shape: 'cyl_x', style: 'ice'});
+  P.solid('tank', [-260, 30, -60], [-60, 80, -10], {shape: 'cyl_x', hidden: true});
+  P.solid('tank', [-260, 30, 10], [-60, 80, 60], {shape: 'cyl_x', hidden: true});
   // Radiators at the east end, a conveyor from the intake up to the towers, a comms mast.
-  for (let i = 0; i < 5; i++) P.solid('radiator', [400 + i * 16, 30, -150], [402 + i * 16, 170, 150], {style: 'radiator'});
-  P.solid('conveyor', [-440, 30, -8], [0, 48, 8], {style: 'conveyor'});
-  P.solid('conveyor', [-470, -40, -12], [-430, 70, 12], {style: 'conveyor'});
-  P.solid('mast', [466, 30, -4], [474, 300, 4], {style: 'mast'});
+  for (let i = 0; i < 5; i++) P.solid('radiator', [400 + i * 16, 30, -150], [402 + i * 16, 170, 150], {hidden: true});
+  P.solid('conveyor', [-440, 30, -8], [0, 48, 8], {hidden: true});
+  P.solid('conveyor', [-470, 30, -12], [-430, 70, 12], {hidden: true});
+  P.solid('mast', [466, 30, -4], [474, 300, 4], {hidden: true});
   P.decor.push(
-    {kind: 'ice_chunks', rect: [-470, -110, -420, 60], y: -40, n: 60},
+    {kind: 'masses', file: 'works', list: {works_hull: [[0, 0, 0, 0, 1, 1, 1]], works_top: [[0, 0, 0, 0, 1, 1, 1]]}},
     {kind: 'sign', pos: [-310, 20, 150.05], facing: [0, 0, 1], text: 'ПОЯСНАЯ · ЛЁД И ВОДА', w: 120, h: 9, big: true},
-    {kind: 'waysign', pos: [-398.98, 2.1, 33], facing: [1, 0, 0], lines: [['↑', 'Зал · Ангар 1 · 110 м']]},
-    {kind: 'seats', rect: [-414, 46, -406, 62], y: 0, facing: [-1, 0, 0]},
-    {kind: 'waysign', pos: [-410, 2.4, 69.85], facing: [0, 0, -1], lines: [['↑', 'Ангары 1–3'], ['←', 'Переработка · верстак']]},
+    {kind: 'waysign', pos: [-401.7, 2.7, 46.4], facing: [0, 0, -1], hang: true, lines: [['↑', 'Зал дробилки'], ['↑', 'Ангар 1 · 80 м']]},
+    {kind: 'waysign', pos: [-396, 2.85, 75.4], facing: [0, 0, 1], hang: true, lines: [['↑', 'Контракты · Магазин'], ['←', 'Переработка · Верстак']]},
+    {kind: 'kit', name: 'belt', y: 0},
+    {kind: 'people', y: 0, kit: 'belt', stand: [
+      [-407.6, 60.4, 1.57, 'work', 'mechanic'], [-407.6, 62, 1.4, 'tablet', 'clerk'], [-407, 66, 1.57, 'lean', 'stoker'], [-409.45, 70.2, -1.57, 'sit', 'traveller'],
+      [-396.4, 53.9, 3.14, 'lean', 'docker'], [-395.2, 53.9, 3.0, 'lean', 'woman'], [-386.3, 55.6, 1.57, 'work', 'coat'], [-389, 53, -1.57, 'work', 'traveller'],
+      ...pair([-407, 52.4], [-406, 53], 'talk', 'folded', 'stoker', 'docker'),
+      [-384, 70.8, 3.14, 'work', 'mechanic'], [-381.6, 64.4, 3.14, 'tablet', 'stoker'], [-374, 81, -1.57, 'work', 'mechanic'], [-381, 77.6, 3.14, 'work', 'docker'],
+      [-399.75, 38.6, 1.57, 'sit', 'coat'], ...pair([-401, 40.4], [-401.9, 39.6], 'talk', 'tablet', 'woman', 'mechanic'), [-394.15, 96.6, 1.57, 'sit', 'docker'],
+    ], walk: [
+      {a: [-395.2, 74], b: [-395.2, 107], n: 2, v: 1.25}, {a: [-407.2, 56], b: [-407.2, 69], n: 1, v: 1.1}, {a: [-389.9, 53], b: [-389.9, 70], n: 1, v: 1.2},
+    ]},
   );
   console.error(`belt: ${P.solids.length} solids`);
   return {P, spawn, walk, towers};
@@ -1145,96 +1149,118 @@ function buildBelt(rng) {
 
 // ---------- the moon settlement ----------
 
+const MINE = JSON.parse(readFileSync(resolve(here, '../models/mine.json'), 'utf8'));
+
+/**
+ * «Купол»: a town on the walls of a closed mine shaft (stage 7). The walk
+ * goes along the shaft's rim: quarters, gallery, drill hall, lanes, lock,
+ * field (models/mine.json, make_mine.py). Over the ground stands the machine
+ * that serves the town (`outside` there, make_town.py) and an industrial
+ * district of the city's masses at a quarter of their size.
+ */
 function buildSettlement(rng) {
   const P = new Place('settlement', 'Поселение «Купол»');
-  const DOME = {a: 400, h: 140};
-  const rho = (DOME.a * DOME.a + DOME.h * DOME.h) / (2 * DOME.h);
-  const cy = DOME.h - rho;
-  // The dome shell as merged voxels, open where the gallery passes.
-  const vox = 20;
-  const opening = {min: [-12, -1, 360], max: [12, 14, 420]};
-  for (let y = 0; y < DOME.h + vox; y += vox) {
-    for (let z = -DOME.a - vox; z < DOME.a + vox; z += vox) {
-      let run = null;
-      const flush = () => { if (run) { P.solid('dome', [run[0], y, z], [run[1], y + vox, z + vox], {style: 'dome'}); run = null; } };
-      for (let x = -DOME.a - vox; x < DOME.a + vox; x += vox) {
-        const c = [x + vox / 2, y + vox / 2, z + vox / 2];
-        const d = Math.hypot(c[0], c[1] - cy, c[2]);
-        const hitOpen = x + vox > opening.min[0] && x < opening.max[0] && z + vox > opening.min[2] && z < opening.max[2] && y < opening.max[1];
-        if (d > rho - 16 && d < rho + 4 && !hitOpen) { if (run && run[1] === x) run[1] = x + vox; else { flush(); run = [x, x + vox]; } } else flush();
-      }
-      flush();
-    }
-  }
-  // The airlock building filling the shell opening around the gallery.
-  P.solid('airlock', [-22, 0, 356], [-2, 12, 404], {style: 'airlock'});
-  P.solid('airlock', [2, 0, 356], [22, 12, 404], {style: 'airlock'});
-  P.solid('airlock', [-2, 3.2, 356], [2, 12, 404], {style: 'airlock'});
-  // The town inside: hab, processing, greenhouse, plaza.
-  P.solid('hab', [-20, 0, 290], [20, 16, 310], {id: 'settlement_hab', style: 'res'});
-  P.solid('block', [-120, 0, 200], [-50, 24, 260], {style: 'office'});
-  P.solid('block', [50, 0, 210], [130, 18, 270], {style: 'res'});
-  P.solid('block', [-60, 0, 80], [60, 30, 150], {style: 'office'});
-  for (let i = 0; i < 4; i++) P.solid('greenhouse', [-230 + i * 34, 0, -140], [-204 + i * 34, 10, 20], {style: 'greenhouse'});
-  for (const [tx, tz, r, h] of [[160, -60, 18, 70], [210, 10, 14, 60], [150, 60, 12, 55], [-160, 120, 14, 50]]) {
-    P.solid('tower', [tx - r, 0, tz - r], [tx + r, h, tz + r], {shape: 'cyl_y', style: 'refinery'});
-  }
-  P.solid('block', [-60, 0, -260], [80, 20, -180], {style: 'warehouse'});
-  P.floor('settlement_town', -380, -380, 380, 380, 0);
-  P.terminal('settlement_contracts', 'contracts', [-4, 1.3, 345], [1, 0, 0], 'Доска контрактов', {stand: true});
-  P.terminal('settlement_shop', 'shop', [12, 1.2, 310.2], [0, 0, 1], 'Магазин');
-  P.terminal('settlement_rent', 'rent', [-3.5, 1.3, 310.2], [0, 0, 1], 'Аренда');
-  // Outside: two hangars and the service block between them at the dome's foot.
-  const zb = 402;
+  const box6 = (b) => ({min: b.slice(0, 3), max: b.slice(3)});
+  const hid = {hidden: true};
+  const O = MINE.outside, zb = O.front[2];
   const S = [[1, -62], [2, 62]];
-  const rooms = [];
-  for (const [n, cx] of S) {
-    const hr = hangarRooms(cx, 0, zb);
-    rooms.push(hr.interior, hr.gate);
+  const hangars = S.flatMap(([, cx]) => { const hr = hangarRooms(cx, 0, zb); return [hr.interior, hr.gate]; });
+  // The rooms of the walk: the body meets their walls, the masses are drawn clear of the works behind them.
+  const walkRooms = MINE.rooms.map((r) => ({...r, ...box6(r.box)}));
+  for (const r of walkRooms) {
+    if (!r.door) P.room(`settlement_${r.id}`, r.kind ?? 'passage', r.min, r.max, r.name ? {name: r.name} : {});
+    P.floor(`settlement_${r.id}_floor`, r.min[0], r.min[2], r.max[0], r.max[2], 0);
   }
-  const corridor = {min: [-2, 0, 401.9], max: [2, 3.2, 442.1]};
-  const cross = {min: [-36, 0, 428], max: [36, 4, 432]};
-  const refinery = {min: [-28, 0, 404], max: [-4, 5, 424]};
-  const workshop = {min: [4, 0, 404], max: [28, 4, 424]};
-  const rDoor = {min: [-4.1, 0, 413], max: [-1.9, 2.6, 415]};
-  const wDoor = {min: [1.9, 0, 413], max: [4.1, 2.6, 415]};
-  rooms.push(corridor, cross, refinery, workshop, rDoor, wDoor);
-  P.room('settlement_refinery_hall', 'refinery', refinery.min, refinery.max, {name: 'Переработка руды и льда'});
-  P.room('settlement_workshop', 'workshop', workshop.min, workshop.max, {name: 'Мастерская'});
-  const blk = {min: [-90, 0, zb], max: [90, 18, zb + 40]};
-  for (const b of carveBlock(blk, rooms)) P.solid('service', b.min, b.max, {style: 'service'});
-  for (const r of [corridor, cross, refinery, workshop, rDoor, wDoor]) P.floor(null, r.min[0], r.min[2], r.max[0], r.max[2], 0);
+  const doors = [[-79, -77], [45, 47]].map(([a, b]) => ({min: [a, 0, zb], max: [b, 2.6, zb + 1.6]}));
+  const inside = [...walkRooms, box6(MINE.pit)];
+  // The shaft is a drum of open air; nobody gets into it: `nets` stand over the rails.
+  const sh = MINE.shaft, ap = sh.r - 1;
+  const hollow = {min: [sh.cx - ap, sh.bottom, sh.cz - ap], max: [sh.cx + ap, O.drum.y0 - 1, 350.5]};
+  for (const b of carveBlock({min: [O.podium[0], -26, O.podium[2]], max: [O.podium[3], O.podium[4], zb]}, [...inside, hollow])) P.solid('mass', b.min, b.max, hid);
+  for (const b of carveBlock(box6(O.front), [...inside, ...hangars, ...doors])) P.solid('mass', b.min, b.max, hid);
+  for (const b of MINE.nets) P.solid('net', b.slice(0, 3), b.slice(3), hid);
+  for (const t of MINE.things) P.solid('thing', t.box.slice(0, 3), t.box.slice(3), hid);
   for (const [n, cx] of S) {
-    // A vaulted roof over each hangar: lunar hangars read from the air.
-    P.solid('vault', [cx - 28, 18, zb], [cx + 28, 30, zb + 40], {shape: 'vault_z', style: 'service', id: `settlement_hangar_${n}_vault`});
     P.room(`settlement_hangar_${n}_rec`, 'hangar_rec', [cx - 28, 0, zb], [cx + 28, 16, zb + 40]);
     hangarRecord(P, `settlement_hangar_${n}`, n, cx, 0, zb, {name: `Ангар А${n}`, label: `А${n}`, embedded: true});
-    hangarBay(P, `settlement_hangar_${n}`, cx, 0, zb, {name: `А${n}`, cargo: `settlement_cargo_h${n}`, repair: n === 1 ? 'settlement_repair' : null});
+    hangarBay(P, `settlement_hangar_${n}`, cx, 0, zb, {open: ['back'], name: `А${n}`, cargo: `settlement_cargo_h${n}`, repair: n === 1 ? 'settlement_repair' : null});
+    P.solid('vault', [cx - 29, O.front[4], zb + 2], [cx + 29, O.front[4] + 7, zb + 39], hid);
   }
+  P.terminal('settlement_contracts', 'contracts', [8, 1.3, 360.25], [0, 0, 1], 'Доска контрактов');
+  P.terminal('settlement_shop', 'shop', [13.85, 1.2, 368], [-1, 0, 0], 'Магазин');
+  P.terminal('settlement_rent', 'rent', [-8.75, 1.3, 364], [1, 0, 0], 'Аренда');
   P.terminal('settlement_refinery', 'refinery', [-16, 1.3, 404.3], [0, 0, 1], 'Переработка');
   P.terminal('settlement_bench', 'bench', [16, 1.1, 404.3], [0, 0, 1], 'Верстак');
   // The landing field.
   P.pad('settlement_pad_1', [0, 0, 470], PAD, 'Площадка 1', {number: '1', open: true});
   for (const [n, cx] of S) P.pad(`settlement_hangar_${n}_pad`, [cx, 0, zb + 21], PAD, `Ангар А${n}`, {number: `А${n}`, hangar: `settlement_hangar_${n}`});
   P.terminal('settlement_cargo', 'cargo', [18, 0, 478], [-1, 0, 0], 'Грузовой лифт · Площадка 1', {platform: [8, 6]});
-  P.floor('settlement_field', -170, 442, 170, 640, 0);
-  P.floor('settlement_gallery', -2, 300, 2, 402, 0);
-  // Water reserve tanks, ore heaps, solar rows, a mast.
-  for (let i = 0; i < 4; i++) P.solid('tank', [180 + i * 36, 0, 300], [208 + i * 36, 34, 328], {shape: 'cyl_y', style: 'water'});
-  for (let i = 0; i < 3; i++) P.solid('tank', [-260 - i * 40, 0, 330], [-228 - i * 40, 22, 362], {shape: 'cyl_y', style: 'ice'});
-  P.solid('mast', [-300, 0, 520], [-294, 120, 526], {style: 'mast'});
+  P.floor('settlement_field', ...O.field, 0);
+  // What stands over the ground: plain volumes for the ships, drawn by models/make_town.py.
+  const D = O.drum;
+  for (const [r, y0, y1] of [[D.a + 6, D.y0, D.y1], [96, D.y1, D.y1 + 7], [68, D.y1 + 7, D.y1 + 16], [28, D.y1 + 16, D.y1 + 36]]) P.solid('drum', [D.cx - r, y0, D.cz - r], [D.cx + r, y1, D.cz + r], {shape: 'cyl_y', ...hid});
+  const plain = (kind, b, extra = {}) => P.solid(kind, b.slice(0, 3), b.slice(3), {...hid, ...extra});
+  plain('canopy', O.canopy);
+  plain('derrick', O.derrick, {style: 'mast'});
+  for (const b of [...O.racks, O.smelter, O.gallery, O.power, ...O.radiators, ...O.walls, O.deflector, ...O.freight]) plain('works', b);
+  for (const [x, z, r, h] of [...O.stacks, ...O.silos, ...O.tanks]) P.solid('tank', [x - r, 0, z - r], [x + r, h, z + r], {shape: 'cyl_y', style: 'refinery', ...hid});
+  for (const [x, y, z, r] of O.spheres) P.solid('tank', [x - r, y - r, z - r], [x + r, y + r, z + r], {shape: 'sphere', ...hid});
+  for (const [x, z, r, h] of O.heaps) P.solid('heap', [x - r * 0.62, 0, z - r * 0.62], [x + r * 0.62, h * 0.6, z + r * 0.62], hid);
+  P.solid('mast', [O.mast[0] - 3, 0, O.mast[1] - 3], [O.mast[0] + 3, O.mast[2], O.mast[1] + 3], {style: 'mast', ...hid});
+  // The district round it: the city's masses at a quarter of their size, mains to them, plant between.
+  const models = {}, cover = [[-140, 120, 116, 445], [-322, 180, -130, 400], [110, 80, 302, 400], [-412, 430, -280, 560], [-126, 440, 126, 1300], [-216, 512, -204, 528]];
+  const sink = (x, z) => (x * x + z * z) / (2 * R_M);
+  const put = (name, x, z, q, sx, sy, sz) => (models[name] ??= []).push([r2(x), r2(-sink(x, z)), r2(z), r3(q * Math.PI / 2), sx, sy, sz]);
+  const mass = (name, x, z, q, s, sy = s) => {
+    const c = [1, 0, -1, 0][q], n = [0, 1, 0, -1][q];
+    const foot = [9e9, 9e9, -9e9, -9e9];
+    for (const [x0, y0, z0, x1, y1, z1] of MASSES[name]) {
+      const X = [c * x0 + n * z0, c * x1 + n * z1].map((v) => x + v * s), Z = [-n * x0 + c * z0, -n * x1 + c * z1].map((v) => z + v * s);
+      P.solid('mass', [Math.min(...X), y0 * sy, Math.min(...Z)], [Math.max(...X), y1 * sy, Math.max(...Z)], hid);
+      foot[0] = Math.min(foot[0], ...X); foot[1] = Math.min(foot[1], ...Z); foot[2] = Math.max(foot[2], ...X); foot[3] = Math.max(foot[3], ...Z);
+    }
+    put(name, x, z, q, s, sy, s);
+    if (name !== 'duct') cover.push(foot);
+  };
+  for (const m of O.district) mass(...m);
+  for (let gz = -1100; gz <= 1100; gz += 200) for (let gx = -1200; gx <= 1200; gx += 200) {
+    const far = Math.hypot(gx, gz - 150);
+    if (far > 1050 || rng() < 0.5 * (far / 1050) ** 3) continue;
+    // A tile that meets something gives way to quarters of itself.
+    const fits = (x, z, w) => !cover.some((c) => x - w < c[2] && x + w > c[0] && z - w < c[3] && z + w > c[1]);
+    const parts = fits(gx, gz, 99) ? [[gx, gz, 0.5]] : [[-50, -50], [50, -50], [-50, 50], [50, 50]].map(([a, b]) => [gx + a, gz + b, 0.25]).filter(([x, z]) => fits(x, z, 49));
+    for (const [x, z, s] of parts) {
+      const h = s * (0.7 + rng() * 0.7);
+      put(['works_a', 'works_b', 'works_c'][Math.floor(rng() * 3)], x, z, Math.floor(rng() * 4), s, r2(h), s);
+      P.solid('mass', [x - 196 * s, -10, z - 196 * s], [x + 196 * s, 42 * h, z + 196 * s], hid);
+    }
+  }
   P.decor.push(
-    {kind: 'solar', rect: [260, -300, 520, 200], step: 26},
-    {kind: 'heaps', list: [[-330, 470, 26], [-380, 520, 20], [-300, 560, 18]]},
-    {kind: 'field_lights', rect: [-170, 442, 170, 640]},
-    {kind: 'dome', a: DOME.a, h: DOME.h, rho: r2(rho), cy: r2(cy)},
-    {kind: 'road', line: [[0, 640], [0, 1300], [-500, 2100]], w: 12},
-    {kind: 'sign', pos: [0, 15, 442.1], facing: [0, 0, 1], text: 'КУПОЛ · РУДА · ВОДА', w: 40, h: 4, big: true},
-    {kind: 'waysign', pos: [4.5, 2.4, 330], facing: [0, 0, -1], stand: true, lines: [['↑', 'Площадка 1 · 160 м'], ['↑', 'Ангары А1 А2']]},
+    {kind: 'masses', file: 'town', list: Object.fromEntries(['town_port', 'town_cap', 'town_yard'].map((n) => [n, [[0, 0, 0, 0, 1, 1, 1]]]))},
+    {kind: 'masses', file: 'city', list: models},
+    {kind: 'field_lights', rect: O.field},
+    {kind: 'road', line: [[0, O.field[3]], [0, 1300], [-500, 2100]], w: 12},
+    {kind: 'sign', pos: [0, 16.6, 445.3], facing: [0, 0, 1], text: 'КУПОЛ · РУДА · ВОДА', w: 40, h: 4, big: true},
+    {kind: 'waysign', pos: [-21.2, 2.95, 352.6], facing: [-1, 0, 0], hang: true, lines: [['↑', 'Буровой зал'], ['↑', 'Площадка 1 · 130 м']]},
+    {kind: 'waysign', pos: [4.6, 2.9, 380.6], facing: [0, 0, -1], hang: true, lines: [['↑', 'Площадка 1 · 90 м'], ['↑', 'Ангары А1 А2']]},
+    {kind: 'kit', name: 'mine', y: 0, cut: MINE.cut},
+    {kind: 'people', y: 0, kit: 'mine', stand: [
+      // The gallery over the shaft and the quarters.
+      [-15.5, 351.3, 3.14, 'lean', 'woman'], [-24.8, 352.8, 3.14, 'work', 'clerk'], [-14.6, 355.95, 3.14, 'sit', 'stoker'], ...pair([-33.6, 352.4], [-32.6, 352.9], 'talk', 'folded', 'mechanic', 'docker'),
+      [-28.9, 363.8, 0.2, 'tablet', 'traveller'], [-25.6, 369.4, 3.0, 'folded', 'woman'],
+      // The drill hall.
+      [-6.6, 371.8, -1.57, 'work', 'mechanic'], [-8.55, 378, 1.57, 'sit', 'docker'], [-8.55, 379.6, 1.4, 'sit', 'coat'], [15.6, 367, -1.57, 'work', 'clerk'], [12.4, 370.4, 1.57, 'work', 'traveller'],
+      ...pair([4.6, 379], [5.6, 379.8], 'talk', 'tablet', 'stoker', 'woman'), [9.6, 374.6, -1.57, 'lean', 'stoker'],
+      // The lanes, the lock, the two shops.
+      [-24, 390.9, 3.14, 'work', 'docker'], ...pair([-12.4, 387.4], [-11.4, 387], 'talk', 'folded', 'docker', 'mechanic'), [-31, 389.35, 0, 'sit', 'traveller'], [24.8, 391.8, 3.14, 'work', 'mechanic'], [-2.15, 421.8, 1.57, 'sit', 'docker'],
+      [-13, 408.5, 0, 'work', 'stoker'], [-23.8, 411, -1.57, 'work', 'mechanic'], [12.2, 414.8, 1.57, 'work', 'mechanic'], [22.6, 406.2, 3.14, 'work', 'docker'],
+    ], walk: [
+      {a: [-34, 354.8], b: [3, 354.8], n: 2, v: 1.2}, {a: [10.4, 363.4], b: [10.4, 377.6], n: 1, v: 1.15}, {a: [-44, 391.6], b: [-19, 391.6], n: 1, v: 1.25}, {a: [0.9, 394], b: [0.9, 421], n: 1, v: 1.3},
+    ]},
   );
-  const spawn = [0, 1.8, 312];
-  const walk = [[0, 312], [0, 402], [0, 442], [0, 470]];
-  console.error(`settlement: ${P.solids.length} solids`);
+  const walk = MINE.walk;
+  const spawn = [walk[0][0], 1.8, walk[0][1]];
+  console.error(`settlement: ${P.solids.length} solids, ${Object.values(models).reduce((a, l) => a + l.length, 0)} masses`);
   return {P, spawn, walk};
 }
 
@@ -1398,14 +1424,16 @@ function autoNav(P, extra = []) {
   P.decor.push({kind: 'navlights', list: [...nav, ...extra].map((n) => n.map(r2))});
 }
 autoNav(belt.P, [[-478, 30, -150, 0, 0], [-478, 30, 150, 0, 0], [478, 30, -150, 1, 0], [478, 30, 150, 1, 0], [-478, -110, 0, 0, 0.5], [478, -110, 0, 1, 0.5]]);
-autoNav(sett.P, [[0, 141, 0, 2, 0], [-400, 6, 0, 0, 0.2], [400, 6, 0, 1, 0.2], [0, 6, -400, 0, 0.6], [0, 6, 400, 1, 0.6]]);
+autoNav(sett.P, [[-12, 117, 248.5, 2, 0], [-117, 11, 447, 0, 0.2], [117, 11, 447, 1, 0.2], [-117, 11, 565, 0, 0.6], [117, 11, 565, 1, 0.6]]);
 
 const lens = {
   city: checkWalk(city.P, city.walk, CITY_Y, 'city'),
   home: checkWalk(city.P, city.home.walk_up.slice(0, -1), city.home.fy, 'city apartment') + checkWalk(city.P, city.home.walk_down.slice(1), CITY_Y, 'city lobby'),
   station: checkWalk(station.P, station.walk, 0, 'station'),
   station_ways: Object.entries(DOCK.paths).map(([k, w]) => checkWalk(station.P, w, 0, `station, to the ${k}`)),
+  belt_ways: Object.entries(BELT.paths).map(([k, w]) => checkWalk(belt.P, w, 0, `belt, to the ${k}`)),
   belt_station: checkWalk(belt.P, belt.walk, 0, 'belt'),
+  settlement_ways: Object.entries(MINE.paths).map(([k, w]) => checkWalk(sett.P, w, 0, `settlement, to the ${k}`)),
   settlement: checkWalk(sett.P, sett.walk, 0, 'settlement'),
   outpost: checkWalk(outpost.P, outpost.walk, 0, 'outpost'),
 };
@@ -1477,6 +1505,7 @@ const data = {
       spawn: v2(belt.spawn),
       qt_arrival: [-300, 400, 5000],
       walk: {points: belt.walk.map(v2), y: 0, length: r2(lens.belt_station)},
+      paths: BELT.paths,
     },
     tail: {},
   }),
@@ -1487,6 +1516,7 @@ const data = {
       spawn: v2(sett.spawn),
       qt_arrival: [0, 4500, 4200],
       walk: {points: sett.walk.map(v2), y: 0, length: r2(lens.settlement)},
+      paths: MINE.paths,
       ground: mh.h,
     },
     tail: {flatten: {radius: 1300, blend: 1600, height: mh.h}},

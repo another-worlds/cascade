@@ -58,6 +58,7 @@ export function createWristband() {
       if (want === target) return;
       target = want;
       if (!want) { closedAt = X.m?.t ?? 0; apps[page]?.release?.(); return; }
+      ctx?.game.g.keys.delete('Mouse0'); ctx?.game.g.keys.delete('Mouse2'); // the arm goes up: the aim and the trigger go down
       if ((X.m?.t ?? 0) - closedAt > 90) { page = 0; history = []; }
       if (page === 0) cursor = [PW * 0.5, PH * 0.42];
       apps[page]?.open?.({byKey: page === 2, keep: true});
@@ -69,9 +70,9 @@ export function createWristband() {
       const n = Math.max(1, apps.length);
       const next = ((i % n) + n) % n;
       if (next !== page) { apps[page]?.release?.(); if (!o.back) history.push(page); if (history.length > 12) history.shift(); }
-      const same = next === page && !o.target;
+      const news = next !== page || o.byKey || ['target', 'id', 'node', 'good', 'key', 'filter', 'ware'].some((k) => o[k] !== undefined);
       page = next;
-      if (!same || o.byKey) apps[page]?.open?.(o);
+      if (news) apps[page]?.open?.(o);
       dirty = true;
     },
     /** The devices' clock asks for a fresh page now and then (play.mjs); the panel decides itself when to draw. */
@@ -89,7 +90,8 @@ export function createWristband() {
       sfx: (kind) => (region?.sfx ? region.sfx('ui', {kind, gain: 0.55}) : work?.W?.sfx?.('ui', {kind, gain: 0.55})),
       toast: (a, b = '', s = 3) => { game.toast(a, b, s); dirty = true; },
       act: (kind, extra = {}) => { const r = region?.act ? region.act(kind, extra) : work.W.act(kind, extra); dirty = true; X.sfx(r?.ok ? 'press' : 'deny'); return r; },
-      go: (id, p = {}) => { const i = apps.findIndex((a) => a.id === id); if (i >= 0) { dev.setPage(i, p); X.sfx('select'); } },
+      // A change of the page has its own sound (audio/director.mjs).
+      go: (id, p = {}) => { const i = apps.findIndex((a) => a.id === id), was = page; if (i >= 0) { dev.setPage(i, p); if (page === was) X.sfx('select'); } },
       /** The data of the vehicle the player rides now, or null on foot. */
       riding: () => { const v = region?.vehicles?.riding; return v ? m.data.vehicles?.[v.kind] ?? null : null; },
       /** Metres left on the route from here. */
@@ -142,7 +144,7 @@ export function createWristband() {
     g.keys.delete(code);
     if (/^Digit[1-8]$/.test(code)) { dev.setPage(Number(code[5]) - 1, {byKey: true}); return true; }
     if (code === 'KeyM') { dev.setPage(2, {byKey: true}); return true; }
-    if (code === 'Mouse2') { back(); return true; }
+    if (code === 'Mouse2') { if (apps[page]?.grip?.(cursor)) grip = true; else back(); return true; }
     if (!TAKES.has(code)) return true;
     sync();
     if (code === 'KeyE' || code === 'Enter' || code === 'Mouse0') {
@@ -151,17 +153,25 @@ export function createWristband() {
       return true;
     }
     if (apps[page]?.press?.(code)) { dirty = true; return true; }
+    // R leads to what the page is about: the task's step, the message's place, the machine, the node.
+    if (code === 'KeyR') { const t = apps[page]?.leadTo?.(); if (t) dev.map.setTarget({...t}); else X.sfx('deny'); dirty = true; return true; }
     if (code.startsWith('Arrow')) { if (panel.move(code === 'ArrowUp' || code === 'ArrowLeft' ? -1 : 1)) { dirty = true; } }
     return true;
   };
   function back() {
-    X.sfx('select'); dirty = true;
-    if (apps[page]?.back?.()) return;
+    dirty = true;
+    if (apps[page]?.back?.()) { X.sfx('select'); return; }
     if (history.length) dev.setPage(history.pop(), {back: true, keep: true}); else if (page !== 0) dev.setPage(0, {back: true}); else dev.toggle(false);
   }
   dev.back = back;
-  dev.release = () => { if (target > 0.5) apps[page]?.release?.(); };
-  if (typeof addEventListener === 'function') addEventListener('mouseup', (e) => { if (e.button === 0) dev.release(); });
+  /** A mouse button is let go. The right one, held and moved over the map, slides it; only pressed, it means «back». */
+  let grip = false;
+  dev.release = (button = 0) => {
+    const held = grip; if (button === 2) grip = false;
+    if (target < 0.5) return;
+    if (button === 0) apps[page]?.release?.(); else if (held && !apps[page]?.ungrip?.()) back();
+  };
+  if (typeof addEventListener === 'function') addEventListener('mouseup', (e) => { if (e.button === 0 || e.button === 2) dev.release(e.button); });
   dev.wheel = (d) => {
     if (target < 0.5) return false;
     sync();
@@ -181,7 +191,7 @@ export function createWristband() {
     if (want) { k = Math.min(1, k + dt / RISE); if (k > 0.5) on = Math.min(1, on + dt / 0.17); } else { on = Math.max(0, on - dt / 0.11); if (on < 0.5) k = Math.max(0, k - dt / FALL); }
     glance = Math.max(0, glance - dt);
     const g = ctx?.game.g;
-    const look = !want && (peekOn || (glance > 0 && g && !g.seated && !g.anim && !g.pose));
+    const look = !want && !ctx?.region?.hands?.quiet && (peekOn || (glance > 0 && g && !g.seated && !g.anim && !g.pose));
     pk += Math.max(-dt * 3.4, Math.min(dt * 3.4, (look ? 1 : 0) - pk));
     blink += dt;
     bob += dt * (g && !g.seated ? Math.min(3, Math.hypot(g.body?.vel?.[0] ?? 0, g.body?.vel?.[2] ?? 0)) : 0) * 2.6;
@@ -194,6 +204,7 @@ export function createWristband() {
     const app = apps[page], fig = want ? app.figure?.() ?? null : null;
     if (fig !== figure && (fig || on <= 0 || want)) { figure = fig; band.holo.set(fig); }
     band.holo.update(dt, on);
+    apps[2].stage(page === 2 ? on : 0);
     if (!want && on <= 0) return;
     // Again only when something moved or changed, and never faster than the page needs.
     let quick = false;
@@ -239,14 +250,14 @@ export function createWristband() {
     const h = (PH - HEAD - 22) / apps.length;
     apps.forEach((a, i) => {
       const y = HEAD + 8 + i * h, cur = i === page;
-      const hv = ui.hot({id: `app:${a.id}`, x: 0, y, w: RAIL, h: h - 4, onPress: () => { if (i !== page) { dev.setPage(i); X.sfx('select'); } }, hint: a.title});
+      const hv = ui.hot({id: `app:${a.id}`, x: 0, y, w: RAIL, h: h - 4, onPress: () => { if (i !== page) dev.setPage(i); }, hint: a.title});
       if (cur) { ui.rect(0, y, RAIL, h - 4, C.cyanSoft); ui.rect(0, y + 8, 5, h - 20, C.cyan, 2); } else if (hv) ui.rect(0, y, RAIL, h - 4, C.card2);
       const col = cur ? C.cyan : hv ? C.text : C.soft;
       icon(c, a.icon, RAIL / 2, y + 38, 44, col, 1.6);
       ui.text(a.title, RAIL / 2, y + h - 22, T.xs, col, {align: 'center', weight: cur ? 650 : 500, max: RAIL - 6});
       ui.text(String(i + 1), 12, y + 32, T.xs, cur ? C.cyan : C.faint, {weight: 500});
       const n = a.badge?.() ?? 0;
-      if (n > 0) { ui.circle(RAIL / 2 + 32, y + 20, 15, C.cyan); ui.text(n > 9 ? '9+' : String(n), RAIL / 2 + 32, y + 30, T.xs - 2, C.ink, {align: 'center', weight: 700}); }
+      if (n > 0) { const s = n > 9 ? '9+' : String(n), bw = Math.max(34, ui.measure(s, T.xs, 700) + 16); ui.rect(RAIL / 2 + 36 - bw / 2, y + 4, bw, 34, C.cyan, 17); ui.text(s, RAIL / 2 + 36, y + 31, T.xs, C.ink, {align: 'center', weight: 700}); }
     });
     header(ui, app); footer(ui, app);
     c.restore();
@@ -307,7 +318,10 @@ export function createWristband() {
         ui.circle(RAIL + 36, y + 28, 7, C.cyan);
         const w = ui.text(t.a, RAIL + 56, y + 38, T.xs, C.text, {weight: 650, max: max - 30});
         if (t.b && max - w > 160) ui.text(t.b, RAIL + 56 + w + 22, y + 38, T.xs, C.soft, {weight: 500, max: max - w - 60});
-      } else ui.text(app.hints?.() ?? 'E или левая кнопка — нажать · правая — назад', RAIL + 28, y + 37, T.xs, C.dim, {weight: 500, max});
+      } else {
+        const to = app.leadTo?.();
+        ui.text(app.hints?.() ?? (to ? `E — нажать · R — вести: ${X.m.shortOf(to)} · правая — назад` : 'E или левая кнопка — нажать · правая — назад'), RAIL + 28, y + 37, T.xs, C.dim, {weight: 500, max});
+      }
     });
   }
 
@@ -352,32 +366,33 @@ export function createWristband() {
     t(m.clock, 26, 98, 92, '#f2fbff', 'left', 600);
     if (news || peekOn) { c.fillStyle = C.cyan; c.beginPath(); c.roundRect(W - 116, 30, 92, 66, 14); c.fill(); icon(c, 'comm', W - 70, 63, 50, C.ink, 2.1); }
     c.fillStyle = 'rgba(120,200,225,0.22)'; c.fillRect(26, 122, W - 52, 3);
-    const cell = (x, ic, k2, s, bad) => {
+    const cell = (x, ic, k2, s, bad, unit = '') => {
       const col = bad ? C.amber : '#dff4fb';
       icon(c, ic, x + 26, 168, 50, bad ? C.amber : C.cyan, 2);
       t(s, x + 60, 186, 50, col);
+      if (unit) { const w = c.measureText(s).width; t(unit, x + 67 + w, 186, 30, col, 'left', 550); }
       c.fillStyle = 'rgba(120,200,225,0.18)'; c.fillRect(x, 216, 172, 14);
       c.fillStyle = bad ? C.amber : C.cyan; c.fillRect(x, 216, 172 * Math.max(0.03, Math.min(1, k2)), 14);
     };
     if (p.water !== null) cell(26, 'water', p.water / 100, `${Math.round(p.water)}%`, p.water < 25); else cell(26, 'heart', p.health / 100, `${Math.round(p.health)}`, p.health < 35);
-    if (p.air !== null) { const room = p.breathing === 'room'; cell(222, 'air', room ? 1 : p.air / p.airMax, room ? 'есть' : `${Math.round(p.air / 60)} м`, !room && p.air / p.airMax < 0.2); } else if (p.battery !== null) cell(222, 'bolt', Math.min(1, p.battery / 24), String(p.battery), p.battery < 3);
+    if (p.air !== null) { const room = p.breathing === 'room'; cell(222, 'air', room ? 1 : p.air / p.airMax, room ? 'есть' : String(Math.round(p.air / 60)), !room && p.air / p.airMax < 0.2, room ? '' : 'мин'); } else if (p.battery !== null) cell(222, 'bolt', Math.min(1, p.battery / 24), String(p.battery), p.battery < 3);
     band.faceTex.needsUpdate = true;
   }
 
   // ---------------------------------------------------------------- for the dashboards
   /**
    * What a driver needs: {name, dist (m along the way), turn: {dir: 'left' |
-   * 'right' | 'ahead' | 'arrive', in (m), angle}, eta (s), road}; null without
-   * a target.
+   * 'right' | 'ahead' | 'arrive', in (m), angle}, at: [x, z] of the target,
+   * eta (s), road}; null without a target.
    */
   dev.guide = () => {
     const m = X.m, t = m?.target;
     if (!t) return null;
     const p = m.xz(ctx.game.eyeWorld());
-    if (!m.route || !p) { const d = m.distTo(t); return d === null ? null : {name: t.name, dist: d, turn: {dir: 'ahead', in: d, angle: 0}, eta: null, road: null}; }
+    if (!m.route || !p) { const d = m.distTo(t); return d === null ? null : {name: t.name, dist: d, turn: {dir: 'ahead', in: d, angle: 0}, at: t.xz ?? null, eta: null, road: null}; }
     const at = X.routes.along(m.route, p, m.route.at ?? 0);
     const turn = X.routes.turn(m.route, p, at.i) ?? {dir: at.left < 400 ? 'arrive' : 'ahead', in: at.left, angle: 0};
-    return {name: t.name, dist: at.left, turn, eta: X.routes.time({len: at.left, off: Math.min(m.route.off, at.left)}, X.riding()), road: m.nearRoad(p, 20)?.road.name ?? null, off: at.d};
+    return {name: t.name, dist: at.left, turn, at: t.xz, eta: X.routes.time({len: at.left, off: Math.min(m.route.off, at.left)}, X.riding()), road: m.nearRoad(p, 20)?.road.name ?? null, off: at.d};
   };
 
   // ---------------------------------------------------------------- for the checks (tools/wrist-check.mjs) and the bots

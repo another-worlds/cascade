@@ -62,12 +62,24 @@ const nearFace = (B) => { const f = (B.P.spots ?? []).filter((s) => s.kind === '
 /** A painted line [x, z] → [x, z]. */
 export function line(B, a, b, w = 0.15, c = 0xe8e8e4, y = YARD_Y + 0.004) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / L * w / 2, (b[0] - a[0]) / L * w / 2];
-  B.K.set({c, r: 0.8, g: 0.07}).quad([[a[0] + n[0], y, a[1] + n[1]], [b[0] + n[0], y, b[1] + n[1]], [b[0] - n[0], y, b[1] - n[1]], [a[0] - n[0], y, a[1] - n[1]]], [0, 1, 0]);
+  B.K.set({c, r: 0.8, g: B.K.inside ? 0 : 0.07}).quad([[a[0] + n[0], y, a[1] + n[1]], [b[0] + n[0], y, b[1] + n[1]], [b[0] - n[0], y, b[1] - n[1]], [a[0] - n[0], y, a[1] - n[1]]], [0, 1, 0]);
+}
+/** An arrow on the ground, `l` metres long, along the unit vector f. */
+function arrow(B, x, z, f, l = 3.6, c = 0xd9d9d4) {
+  const at = (u, v) => [x - f[1] * u + f[0] * v, YARD_Y + 0.004, z + f[0] * u + f[1] * v], a = at(0, -l / 2), b = at(0, l / 2 - 1.05);
+  line(B, [a[0], a[2]], [b[0], b[2]], 0.2, c); B.K.quad([at(0, l / 2), at(0.62, l / 2 - 1.35), at(0, l / 2 - 1.05), at(-0.62, l / 2 - 1.35)], [0, 1, 0]);
 }
 /** The bays of trucks on the ground: their lines, numbers, the way in and out; the parks. */
 export function marks(B) {
-  const {K, T, P} = B, done = [];
+  const {K, T, P} = B, done = [], arrows = [];
   K.out('out');
+  // Arrows on the ways first, the dashes keep off them.
+  for (const s of P.spots ?? []) if (s.kind === 'dock') for (const way of [s.path, s.out]) for (let i = 0, L = 0; i + 1 < (way?.length ?? 0); i++) {
+    const p = way[i], q = way[i + 1], l = Math.hypot(q[0] - p[0], q[1] - p[1]); L += l; if (l < 2.4 || L < 9) continue;
+    const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], f = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
+    if (Math.hypot(m[0] - s.pos[0], m[1] - s.pos[2]) < 16 || arrows.some((a) => Math.hypot(a[0] - m[0], a[1] - m[1]) < (a[2] * f[0] + a[3] * f[1] > 0.5 ? 24 : 5))) continue;
+    arrows.push([...m, ...f]); arrow(B, ...m, f); for (const k of [-1.2, 0, 1.2]) done.push([m[0] + f[0] * k, m[1] + f[1] * k]);
+  }
   const free = (p) => { if (done.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1.6)) return false; done.push(p); return true; };
   for (const s of P.spots ?? []) {
     const a = (s.yaw ?? 0) * RAD, f = [-Math.sin(a), -Math.cos(a)], r = [-f[1], f[0]], at = (u, v) => [s.pos[0] + r[0] * u + f[0] * v, s.pos[2] + r[1] * u + f[1] * v];
@@ -179,7 +191,7 @@ const styles = {
     const m = {v: 0.32, lit: 0.3};
     ride(B, s, 'moulds', 2.0, (k) => { k.set({c: 0x3b3f44, r: 0.7, m: 0.4}); k.box([-0.8, 0.02, -0.75], [0.8, 0.12, 0.75], {bevel: 0.02}); for (const [a, b] of [[[-0.8, -0.75], [0.8, -0.62]], [[-0.8, 0.62], [0.8, 0.75]], [[-0.8, -0.62], [-0.68, 0.62]], [[0.68, -0.62], [0.8, 0.62]], [[-0.06, -0.62], [0.06, 0.62]]]) k.box([a[0], 0.12, a[1]], [b[0], 0.4, b[1]], {bevel: 0.02}); }, m);
     // The metal in them cools on its way east.
-    ride(B, s, 'moulds_melt', 2.0, (k) => { k.set({c: 0xffffff, g: 2.4, p: PAT.hot}); for (const q of [-1, 1]) k.box([q * 0.37 - 0.3, 0.3, -0.61], [q * 0.37 + 0.3, 0.385, 0.61], {faces: 'T'}); }, {...m, tint(u, c) { const h = u < 0.16 ? 0 : 1 - clamp((u - 0.16) / 0.8), e = h * h; c.setRGB(0.03 + 1.25 * e, 0.028 + 0.52 * e * e, 0.03 + 0.13 * e ** 3); }});
+    ride(B, s, 'moulds_melt', 2.0, (k) => { k.set({c: 0xffffff, g: 2.4, p: PAT.hot}); for (const q of [-1, 1]) k.box([q * 0.37 - 0.3, 0.3, -0.61], [q * 0.37 + 0.3, 0.385, 0.61], {faces: 'T'}); }, {...m, tint(u, c) { const h = u < 0.12 ? 0 : 1 - clamp((u - 0.12) / 0.86); c.setRGB(0.035 + 1.3 * smooth(h * 1.7), 0.032 + 0.62 * h ** 2.3, 0.036 + 0.16 * h ** 4); }});
     void T; void K;
   },
   plinth(B, s, K) {
@@ -190,8 +202,8 @@ const styles = {
   },
   // ----- the waterworks
   pump(B, s, K) {
-    // The service block has real openings where the hatches are; over it the drum of the pump.
-    const T = B.T, [x0, y0, z0] = s.min, [x1, y1, z1] = s.max, H = (B.P.spots ?? []).filter((q) => q.kind === 'hatch'), top = 2.45, zc = (z0 + z1) / 2, L = this?.light;
+    // The casing, with real openings where the hatches are; its ribs, cover, name and the water's way are drawn by region/pump-body.mjs.
+    const T = B.T, [x0, y0, z0] = s.min, [x1, y1, z1] = s.max, H = (B.P.spots ?? []).filter((q) => q.kind === 'hatch'), top = y1 - 0.03, zc = (z0 + z1) / 2, xm = (x0 + x1) / 2;
     const face = (sg, z) => {
       const holes = H.filter((q) => q.normal[2] === sg).map((q) => ({u0: q.pos[0] - q.size[0] / 2, u1: q.pos[0] + q.size[0] / 2, v0: q.pos[1] - q.size[1] / 2, v1: q.pos[1] + q.size[1] / 2}));
       K.set({c: T.shell, r: 0.42, m: 0.18, p: PAT.panel, q: 0}).grid('z', sg, z, cuts(x0, x1, 1.6, holes.flatMap((h) => [h.u0, h.u1])), cuts(y0, top, 1, holes.flatMap((h) => [h.v0, h.v1])), {u0: x0, v0: y0, skip: (u, v) => holes.some((h) => u > h.u0 && u < h.u1 && v > h.v0 && v < h.v1)});
@@ -199,26 +211,22 @@ const styles = {
         const d = 0.55, zi = z - sg * d;
         K.set({c: 0x2f363c, r: 0.6, m: 0.3}); K.grid('z', sg, zi, [h.u0, h.u1], [h.v0, h.v1]); K.grid('x', 1, h.u0, [Math.min(z, zi), Math.max(z, zi)], [h.v0, h.v1]); K.grid('x', -1, h.u1, [Math.min(z, zi), Math.max(z, zi)], [h.v0, h.v1]); K.grid('y', 1, h.v0, [h.u0, h.u1], [Math.min(z, zi), Math.max(z, zi)]); K.grid('y', -1, h.v1, [h.u0, h.u1], [Math.min(z, zi), Math.max(z, zi)]);
         K.set({c: 0xfff0d0, g: 1.8}).box([h.u0 + 0.12, h.v1 - 0.03, zi + sg * 0.12], [h.u1 - 0.12, h.v1 - 0.005, zi + sg * 0.2], {faces: 'NSEWB'});
-        K.set({c: T.accent, r: 0.45, m: 0.2}); for (const [a, b, c, e] of [[h.u0 - 0.09, h.v0 - 0.09, h.u1 + 0.09, h.v0], [h.u0 - 0.09, h.v1, h.u1 + 0.09, h.v1 + 0.09], [h.u0 - 0.09, h.v0, h.u0, h.v1], [h.u1, h.v0, h.u1 + 0.09, h.v1]]) K.box([a, b, z], [c, e, z + sg * 0.04], {bevel: 0.012, faces: 'NSEWTB'});
       }
     };
     face(1, z1); face(-1, z0);
-    K.set({c: T.shell, r: 0.42, m: 0.18, p: PAT.panel, q: 0}).box([x0, y0, z0], [x1, top, z1], {faces: 'EW'}); K.set({c: T.shell2, r: 0.5, m: 0.25}).box([x0 - 0.06, top - 0.02, z0 - 0.06], [x1 + 0.06, top + 0.16, z1 + 0.06], {bevel: 0.05, faces: 'NSEWTB', step: 2}); K.set({c: T.accent, r: 0.45}).box([x0 - 0.015, top - 0.42, z0 - 0.015], [x1 + 0.015, top - 0.32, z1 + 0.015]);
-    const r = 1.75, y = top + 0.16 + r * 0.72; K.set({c: T.accent2 ?? 0x2f7f9c, r: 0.35, m: 0.35}).cyl([x0 + 0.5, y, zc], [x1 - 0.4, y, zc], r, r, 40, {rings: 5});
-    K.set({c: T.steel, r: 0.32, m: 0.75}); for (const x of [x0 + 0.5, lerp(x0, x1, 0.36), lerp(x0, x1, 0.66), x1 - 0.55]) { K.cyl([x, y, zc], [x + 0.18, y, zc], r + 0.16, r + 0.16, 40); for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; K.cyl([x - 0.03, y + Math.cos(a) * (r + 0.08), zc + Math.sin(a) * (r + 0.08)], [x + 0.21, y + Math.cos(a) * (r + 0.08), zc + Math.sin(a) * (r + 0.08)], 0.045, 0.045, 6); } }
-    K.ball([x0 + 0.5, y, zc], r * 0.98, 32, 14); K.set({c: T.trim, r: 0.5, m: 0.4}); for (const x of [lerp(x0, x1, 0.2), lerp(x0, x1, 0.82)]) K.box([x - 0.35, top, zc - 1.6], [x + 0.35, y - 0.9, zc + 1.6], {bevel: 0.06, faces: 'NSEWT'});
-    // The ways in and out of the drum.
-    K.set({c: T.steel, r: 0.35, m: 0.7}); K.tube([[lerp(x0, x1, 0.5), y + r * 0.8, zc], [lerp(x0, x1, 0.5), 8.4, zc], [lerp(x0, x1, 0.5), 8.4, zc + 5], [-22.7, 8.4, zc + 5]], 0.42, 18, {joint: 3});
-    K.set({c: T.second, r: 0.45, m: 0.2}); const v = [lerp(x0, x1, 0.5), 6.6, zc]; K.cyl([v[0], v[1], v[2] + 0.4], [v[0], v[1], v[2] + 0.75], 0.07, 0.07, 10); wheel(K, [v[0], v[1], v[2] + 0.75], [0, 0, 1], 0.42);
-    void L; void y1;
-    K.set({c: T.trim, r: 0.45, m: 0.3}).box([x0 + 0.1, y0 + 0.75, z1], [x0 + 0.95, y0 + 1.45, z1 + 0.03], {bevel: 0.01, faces: 'NSEWTB'}); K.word('1', {pos: [x0 + 0.52, y0 + 1.1, z1 + 0.03], facing: 'S', h: 0.6, color: '#ffffff', glow: 0.8, px: 128}); K.word('НАСОС ЛЕДНИКА', {pos: [lerp(x0, x1, 0.5), y, zc + r + 0.01], facing: 'S', h: 0.62, color: '#ffffff', glow: 0.5, px: 128});
+    K.set({c: T.shell, r: 0.42, m: 0.18, p: PAT.panel, q: 0}).box([x0, y0, z0], [x1, top, z1], {faces: 'EWT'});
+    K.set({c: T.accent, r: 0.45}); for (const x of [x0 - 0.012, x1]) K.box([x, 3.9, z0 + 0.1], [x + 0.012, 4.02, z1 - 0.1], {faces: 'EW'});
+    // The way out of the top to the tanks.
+    K.set({c: T.steel, r: 0.35, m: 0.7}); K.cyl([xm, y1 + 0.1, zc], [xm, y1 + 0.22, zc], 0.66, 0.66, 28); K.tube([[xm, y1 + 0.1, zc], [xm, 8.4, zc], [xm, 8.4, zc + 5], [-22.7, 8.4, zc + 5]], 0.42, 18, {joint: 3}); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; K.cyl([xm + Math.cos(a) * 0.55, y1 + 0.2, zc + Math.sin(a) * 0.55], [xm + Math.cos(a) * 0.55, y1 + 0.27, zc + Math.sin(a) * 0.55], 0.04, 0.04, 6); }
+    K.set({c: T.second, r: 0.45, m: 0.2}); K.cyl([xm, 6.9, zc + 0.4], [xm, 6.9, zc + 0.75], 0.07, 0.07, 10); wheel(K, [xm, 6.9, zc + 0.75], [0, 0, 1], 0.42);
     shade(B, {...s, min: [x0, 0, z0]}, 0.5, 0.5);
   },
+  /** The motor's body: its fins, window and end bell are pump-body.mjs's too. */
   motor(B, s, K) {
-    const T = B.T, [x0, y0, z0] = s.min, [x1, y1, z1] = s.max, zc = (z0 + z1) / 2, r = (z1 - z0) * 0.36, y = y0 + 0.5 + r;
-    K.set({c: T.shell2, r: 0.5, m: 0.3}).box([x0 + 0.2, y0, z0 + 0.4], [x1 - 0.1, y0 + 0.5, z1 - 0.4], {bevel: 0.05}); K.set({c: T.accent, r: 0.4, m: 0.3}).cyl([x0 + 0.7, y, zc], [x1 - 0.5, y, zc], r, r, 32, {rings: 2});
-    K.set({c: T.steel, r: 0.4, m: 0.6}); for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283; K.slab([(x0 + x1) / 2 + 0.1, y + Math.cos(a) * (r + 0.07), zc + Math.sin(a) * (r + 0.07)], [x1 - x0 - 1.4, 0.16, 0.03], {roll: 0, pitch: a}); }
-    K.set({c: T.trim, r: 0.5, m: 0.4}).cyl([x1 - 0.5, y, zc], [x1 - 0.15, y, zc], r * 0.92, r * 0.7, 28); K.cyl([x0, y, zc], [x0 + 0.7, y, zc], 0.5, 0.5, 20); K.box([lerp(x0, x1, 0.4), y + r, zc - 0.4], [lerp(x0, x1, 0.75), y + r + 0.45, zc + 0.4], {bevel: 0.04});
+    const T = B.T, [x0, y0, z0] = s.min, [x1, y1, z1] = s.max;
+    K.set({c: T.accent2 ?? T.accent, r: 0.42, m: 0.25, p: PAT.panel, q: 0}).box([x0, y0, z0], [x1, y1, z1], {bevel: 0.05});
+    K.set({c: T.trim, r: 0.5, m: 0.4}); for (const z of [z0 - 0.05, z1 - 0.35]) K.box([x0 + 0.2, y0, z], [x1 - 0.2, y0 + 0.3, z + 0.4], {bevel: 0.03, faces: 'NSEWT'});
+    shade(B, {...s, min: [x0, 0, z0]}, 0.5, 0.5);
   },
   crusher(B, s, K) {
     const T = B.T, [x0, y0, z0] = s.min, [x1, y1, z1] = s.max, m = lerp(y0, y1, 0.5);
@@ -240,7 +248,7 @@ const styles = {
     const T = B.T, [x0, , z0] = s.min, [x1, y1, z1] = s.max, y0 = B.room ? s.min[1] : YARD_Y, t = 0.12;
     K.set({c: T.shell2, r: 0.5, m: 0.3, p: PAT.panel, q: 1}).box([x0, y0, z0], [x1, y1, z0 + t]); K.box([x0, y0, z1 - t], [x1, y1, z1]); K.box([x0, y0, z0 + t], [x0 + t, y1, z1 - t]); K.box([x1 - t, y0, z0 + t], [x1, y1, z1 - t]);
     K.set({c: T.dark, r: 0.8}).grid('y', 1, y1 - 0.62, [x0 + t, x1 - t], [z0 + t, z1 - t]); K.set({c: T.steel, r: 0.45, m: 0.6}); for (let x = x0 + 0.35; x < x1 - 0.2; x += 0.34) K.box([x - 0.03, y1 - 0.34, z0 + t], [x + 0.03, y1 - 0.24, z1 - t], {faces: 'EWTB'});
-    K.set({c: T.second, r: 0.55, p: PAT.hazard}); for (const [a, b] of [[[x0 - 0.03, z0 - 0.03], [x1 + 0.03, z0 + t + 0.02]], [[x0 - 0.03, z1 - t - 0.02], [x1 + 0.03, z1 + 0.03]], [[x0 - 0.03, z0 + t], [x0 + t + 0.02, z1 - t]], [[x1 - t - 0.02, z0 + t], [x1 + 0.03, z1 - t]]]) K.box([a[0], y1 - 0.09, a[1]], [b[0], y1, b[1]], {bevel: 0.015, faces: 'NSEWTB'});
+    K.set({c: T.second, r: 0.55, p: PAT.hazard}); for (const [a, b] of [[[x0 - 0.03, z0 - 0.03], [x1 + 0.03, z0 + t + 0.02]], [[x0 - 0.03, z1 - t - 0.02], [x1 + 0.03, z1 + 0.03]], [[x0 - 0.03, z0 + t], [x0 + t + 0.02, z1 - t]], [[x1 - t - 0.02, z0 + t], [x1 + 0.03, z1 - t]]]) K.box([a[0], y1 - 0.09, a[1]], [b[0], y1 + 0.025, b[1]], {bevel: 0.015, faces: 'NSEWTB'});
     shade(B, s, 0.5, 0.5);
   },
   rig(B, s, K) {
@@ -424,6 +432,14 @@ const decor = {
   fillarm(B, d, K) {
     // The joint a filling arm hangs on; the arm folded up is a stand-in until the bay's part draws its own.
     const T = B.T, [x, y, z] = d.pos;
+    // In the open the joint hangs on a beam from its column, the water comes up along it.
+    const roof = (B.P.solids ?? []).some((q) => q.style === 'canopy' && x > q.min[0] && x < q.max[0] && z > q.min[2] && z < q.max[2]), far = (q) => Math.abs((q.min[0] + q.max[0]) / 2 - x), post = roof ? null : (B.P.solids ?? []).filter((q) => q.style === 'column' && Math.abs((q.min[2] + q.max[2]) / 2 - z) < 1 && far(q) < 8).sort((a, b) => far(a) - far(b))[0];
+    if (post) {
+      const c = (post.min[0] + post.max[0]) / 2, sg = Math.sign(x - c), t = post.max[1], b = y + 0.5;
+      K.set({c: T.shell2, r: 0.45, m: 0.35}).box([Math.min(c - sg * 0.5, x + sg * 0.45), b, z - 0.17], [Math.max(c - sg * 0.5, x + sg * 0.45), b + 0.34, z + 0.17], {bevel: 0.03, step: 2}); K.box([c - 0.3, t - 0.02, z - 0.3], [c + 0.3, Math.max(b, t) + 0.02, z + 0.3], {bevel: 0.02});
+      K.set({c: T.shell2, r: 0.45, m: 0.35}).cyl([c + sg * 0.3, t - 1.5, z], [c + (x - c) * 0.42, b + 0.04, z], 0.08, 0.08, 10); K.set({c: 0xffc23a, g: 2}).box([x + sg * 0.45 - 0.03, b + 0.1, z - 0.12], [x + sg * 0.45 + 0.03, b + 0.24, z + 0.12]);
+      K.set({c: T.accent2 ?? 0x2f7f9c, r: 0.38, m: 0.3}).tube([[c + sg * 0.1, 0.4, z - 0.52], [c + sg * 0.1, b + 0.46, z - 0.52], [c + sg * 0.1, b + 0.46, z], [x, b + 0.46, z], [x, b + 0.2, z]], 0.1, 12, {joint: 3});
+    }
     K.set({c: T.trim, r: 0.5, m: 0.4}).cyl([x, y, z], [x, y + 0.5, z], 0.32, 0.32, 18); const m = mover(B, `arm_${d.id}`, (k) => { k.set({c: T.accent2 ?? 0x2f7f9c, r: 0.38, m: 0.3}).cyl([0, 0, 0], [0, -0.55, 0], 0.17, 0.17, 14); k.cyl([0, -0.55, 0], [-2.1 * (d.side ?? 1), -0.35, 0], 0.13, 0.13, 12); k.set({c: T.dark, r: 0.8}).tube([[-2.1 * (d.side ?? 1), -0.35, 0], [-2.25 * (d.side ?? 1), -0.8, 0], [-1.6 * (d.side ?? 1), -1.0, 0], [-1.2 * (d.side ?? 1), -0.7, 0]], 0.1, 10); k.set({c: T.second, r: 0.45}).ball([0, -0.55, 0], 0.24, 14, 8); }, {lit: 0.2});
     m.position.set(x, y, z); void K;
   },
@@ -468,6 +484,8 @@ const decor = {
       K.out('shell', (px, py, pz, nx, ny, nz, o) => { r.light(px, py, pz, -nx, -ny, -nz, o); for (let i = 0; i < 3; i++) o[i] *= 0.6; o[3] = 1; });
       const seg = (p, q, w) => K.cyl(p, q, w, w, 6, {caps: ''});
       K.set({c: 0xd8e0d8, r: 0.4, m: 0.25}); for (let j = 0; j <= m; j++) { const z = z0 + L * j / m; for (let i = 0; i < n; i++) seg([x(A[i]), y(A[i]), z], [x(A[i + 1]), y(A[i + 1]), z], j % 2 ? 0.045 : 0.085); } for (let i = 1; i < n; i++) { const w = i % 3 ? 0.03 : 0.06; for (let j = 0; j < m; j += 4) seg([x(A[i]), y(A[i]), z0 + L * j / m], [x(A[i]), y(A[i]), z0 + L * Math.min(m, j + 4) / m], w); }
+      // From outside the vault stands full of its own light.
+      K.set({c: 0xe2f2c0, r: 0.5, g: 0.5}); for (let i = 0; i < n; i++) { const a = A[i], b = A[i + 1], N = [-Math.cos((a + b) / 2), Math.sin((a + b) / 2), 0]; K.quad([[x(a), y(a) + 0.03, z0], [x(b), y(b) + 0.03, z0], [x(b), y(b) + 0.03, z1], [x(a), y(a) + 0.03, z1]], N, null, {kind: 'glow'}); }
       // The far end: panes in a frame; the near end leans on the row of rooms.
       for (const [z, lo] of [[z0, d.sill], [z1 - 0.1, d.row ?? 5.6]]) { const Y = (i) => Math.max(lo, y(A[i])); K.in(r.light, 'in'); K.set({c: 0xa9d6c4, r: 0.06}); for (let i = 0; i < n; i++) if (Y(i) + Y(i + 1) > lo * 2 + 0.02) K.quad([[x(A[i]), lo, z], [x(A[i + 1]), lo, z], [x(A[i + 1]), Y(i + 1), z], [x(A[i]), Y(i), z]], [0, 0, -1], null, {kind: 'glass'}); K.out('shell'); K.set({c: 0xd8e0d8, r: 0.4, m: 0.25}); for (let i = 1; i < n; i++) if (Y(i) > lo) seg([x(A[i]), lo, z], [x(A[i]), Y(i), z], 0.045); if (lo < 3) K.cyl([x(A[2]), 3.1, z], [x(A[n - 2]), 3.1, z], 0.05, 0.05, 6); }
       // Lamps over the rows.
@@ -530,13 +548,13 @@ const FOOT = {c: 0x596067, r: 0.55, m: 0.05, p: PAT.tile, q: 0};
 
 const themes = {
   hub: {accent: 0xe8752a, second: 0xf2c230, rack: 0x2f5f86, aisles: {hub_hall: [[-46.8, -16.4, 22.6, -13.8], [20.2, -68, 22.6, -16.4], [-24.6, -66, -22.2, -16.4]]},
-    walks: [[[-55.4, -4.6], [-55.4, 14], [-46, 14]]]},
+    rooms: {hub_hall: {sun: true}}, walks: [[[-55.4, -4.6], [-55.4, 14], [-46, 14]]]},
   icework: {accent: 0x2fa3c4, accent2: 0x2f7f9c, second: 0xf2c230, shell: 0xa7b1b8, seat: 0x2fa3c4, blanket: 0x3f6f84, line: 0xe6f6ff, aisles: {pump_hall: [[-50.4, -15.2, -22, -13.6]]}, bay: [0.88, 0.96, 1], rooms: {pump_hall: {level: 0.46}}},
   smelter: {accent: 0xd9532a, second: 0xf2b630, shell: 0x8d949b, shell2: 0x62696f, accent2: 0x7a4a34, seat: 0xd9532a, blanket: 0x7a4438, aisles: {melt_hall: [[-44, -15.6, 27, -13.2], [20.8, -48, 23.2, -21]]},
-    rooms: {melt_hall: {level: 0.3, amb: 0.26, colors: {wall: 0x8f959b, wall2: 0x6f767c, floor: 0x4b5055}, extra: heat([[[-30, 2.4, -31.5], 9, 22], [[-4, 2.4, -31.5], 9, 22], [[-30, 2.6, -25], 3.2, 12], [[-4, 2.6, -25], 3.2, 12], [[-24, 1.8, -18.3], 3, 10], [[-16, 1.8, -18.3], 2.8, 10], [[-8, 1.8, -18.3], 2.3, 10], [[0, 1.8, -18.3], 1.7, 9]])}}},
-  works: {accent: 0xf0a52a, second: 0xf2c230, shell: 0xa2a9b0, accent2: 0x3d5a72, rack: 0x3d5a72, seat: 0x3d5a72, blanket: 0x4e6377, aisles: {machine_hall: [[-20, -22.6, 33.4, -20.6], [-5, -42.4, 33.4, -40.4]]}, rooms: {machine_hall: {level: 0.46}, fitters: {level: 0.62}}},
-  farm: {accent: 0x5fa84a, second: 0xf2c230, shell: 0xb1b8ae, shell2: 0x848d84, trim: 0x2c352f, seat: 0x5fa84a, blanket: 0x6a8f5a, lamp: [1, 0.94, 0.82], accent2: 0x3f9fd0, roomKinds: {vault: {skip: true, level: 0.62, amb: 0.42, lamps: grow, ao: 0.1}}},
-  settlement: {accent: 0xe8752a, second: 0xf2c230, shell: 0xb7aa94, shell2: 0x8d8372},
+    wash: 0.62, rooms: {melt_hall: {level: 0.3, amb: 0.26, colors: {wall: 0x8f959b, wall2: 0x6f767c, floor: 0x4b5055}, extra: heat([[[-30, 2.4, -31.5], 9, 22], [[-4, 2.4, -31.5], 9, 22], [[-30, 2.6, -25], 3.2, 12], [[-4, 2.6, -25], 3.2, 12], [[-24, 1.8, -18.3], 3, 10], [[-16, 1.8, -18.3], 2.8, 10], [[-8, 1.8, -18.3], 2.3, 10], [[0, 1.8, -18.3], 1.7, 9]])}}},
+  works: {accent: 0xf0a52a, second: 0xf2c230, shell: 0xa2a9b0, accent2: 0x3d5a72, rack: 0x3d5a72, seat: 0x3d5a72, blanket: 0x4e6377, wash: 0.55, aisles: {machine_hall: [[-20, -22.6, 33.4, -20.6], [-5, -42.4, 33.4, -40.4]]}, rooms: {machine_hall: {level: 0.46}, fitters: {level: 0.62}}},
+  farm: {accent: 0x5fa84a, second: 0xf2c230, shell: 0xb1b8ae, shell2: 0x848d84, trim: 0x2c352f, seat: 0x5fa84a, blanket: 0x6a8f5a, lamp: [1, 0.94, 0.82], accent2: 0x3f9fd0, wash: 0.55, roomKinds: {vault: {skip: true, level: 0.62, amb: 0.42, lamps: grow, ao: 0.1, sun: true}}},
+  settlement: {accent: 0xe8752a, second: 0xf2c230, shell: 0xb7aa94, shell2: 0x8d8372, pool: 0.34},
   outpost: {accent: 0xe8752a, second: 0xf2c230, shell: 0xb7aa94, shell2: 0x8d8372},
 };
 

@@ -42,27 +42,75 @@ pub struct Raid {
     /// The player's hits when it began: did he take part?
     pub hits: u64,
     pub fixed: bool,
+    /// The crates on the truck when it began.
+    pub had: i64,
 }
 
 /// A truck on a road that raiders may stop.
-struct Prey {
-    car: usize,
-    net: String,
-    road: String,
-    s: f64,
-    to: String,
+pub(super) struct Prey {
+    pub car: usize,
+    pub net: String,
+    pub road: String,
+    pub s: f64,
+    pub to: String,
+    pub units: i64,
 }
 
 impl World {
     /// The trucks that are on the roads now. The network's own trucks come
     /// from the part `net`; ours fill the gap when none is near a place.
-    fn raid_prey(&self) -> Vec<Prey> {
-        Vec::new()
+    pub(super) fn raid_prey(&self) -> Vec<Prey> {
+        self.net_trucks()
+            .into_iter()
+            .filter(|t| !t.road.is_empty() && t.units > 0)
+            .filter(|t| self.squad_drives(t.idx))
+            .map(|t| Prey {
+                car: t.idx,
+                net: t.id,
+                road: t.road,
+                s: t.s,
+                to: t.to,
+                units: t.units,
+            })
+            .collect()
+    }
+
+    /// Metres that a truck still has to a place on its road; `None`: it
+    /// drives the other way.
+    pub(super) fn raid_ahead(&self, p: &Prey, at: f64) -> Option<f64> {
+        let road = self.squad_on_road(&p.road, p.s, 0.0)?;
+        let on = (self.fleet_at(p.car).1 - road[2]).cos() > 0.0;
+        let gap = if on { at - p.s } else { p.s - at };
+        (gap > 0.0).then_some(gap)
     }
 
     /// Stand (true) or go on, whoever runs the truck.
     fn raid_hold(&mut self, r: &Raid, on: bool) {
-        self.fleet_halt(r.truck, on);
+        if r.net.is_empty() {
+            self.fleet_halt(r.truck, on);
+        } else {
+            self.net_truck_stop(&r.net, on);
+        }
+    }
+
+    /// What the raiders took out of a truck of the network is gone from its
+    /// load too: (good, crates) that go to their store.
+    fn raid_net_load(&mut self, id: &str, car: usize) -> Vec<String> {
+        let left = self.region.fleet.cars[car].load.clone();
+        let net = &mut self.region.net;
+        let Some(k) = net.trucks.iter().position(|t| t.id == id) else {
+            return Vec::new();
+        };
+        let mut gone = Vec::new();
+        for (cell, now) in net.trucks[k].load.iter_mut().zip(left) {
+            if now.is_none()
+                && let Some(g) = cell.take()
+            {
+                net.ledger.lost[g] += super::super::net::U;
+                gone.push(net.goods[g].clone());
+            }
+        }
+        gone
     }
 
     pub(super) fn raids_tick(&mut self, _dt: f64) {
@@ -122,11 +170,16 @@ impl World {
             return false;
         };
         // A truck of the network that comes to the place, or our own one.
-        let found = self.raid_prey().into_iter().find(|p| {
-            p.road == site.road && (site.at - p.s).abs() < 1200.0 && p.s < site.at - 150.0
-        });
-        let (truck, net, to) = match found {
-            Some(p) => (p.car, p.net, p.to),
+        let found = self
+            .raid_prey()
+            .into_iter()
+            .filter(|p| p.road == site.road)
+            .find(|p| {
+                self.raid_ahead(p, site.at)
+                    .is_some_and(|g| (before.min(150.0)..1300.0).contains(&g))
+            });
+        let (truck, net, to, had) = match found {
+            Some(p) => (p.car, p.net, p.to, p.units),
             None => {
                 let l = &self.region.roads.list[road];
                 let (len, a, to) = (l.len, l.a.clone(), l.b.clone());
@@ -157,7 +210,8 @@ impl World {
                 let n = c.load.len() as f64;
                 let _ = self.net_take(&a, &good, n, "грузовик ушёл");
                 self.fleet_go(i, &lane, 15.0);
-                (i, String::new(), to)
+                let had = self.region.fleet.cars[i].load.len() as i64;
+                (i, String::new(), to, had)
             }
         };
         let foes = self.squad_ambush(site, 3, 1);
@@ -181,6 +235,7 @@ impl World {
             truck,
             net,
             to,
+            had,
             foes,
             text,
             hits,
@@ -304,7 +359,12 @@ impl World {
                     self.raid_hold(r, false);
                 }
                 let gone = self.raid_up(&r.foes) == 0;
-                let done = self.region.fleet.cars[r.truck].go.is_none() || truck.wreck;
+                let done = truck.wreck
+                    || if r.net.is_empty() {
+                        self.region.fleet.cars[r.truck].go.is_none()
+                    } else {
+                        r.fixed
+                    };
                 if done && r.fixed && r.net.is_empty() && !truck.wreck {
                     self.raid_arrive(r);
                 }
@@ -361,7 +421,7 @@ impl World {
 
     /// Crates that reached the raiders' stones count as theirs.
     fn raid_count(&mut self, r: &mut Raid) {
-        let had = self.region.fleet.cars[r.truck].load.len() as i64;
+        let had = r.had;
         let left = self.region.fleet.cars[r.truck]
             .load
             .iter()
@@ -485,13 +545,18 @@ impl World {
         let helped = self.region.squads.hits > r.hits;
         let name = r.site.name.clone();
         let n = r.taken;
-        if n > 0 {
-            let good = self.raid_good(&r.to);
-            self.net_give("raiders", &good, n as f64, "добыча");
-        }
-        if r.outcome == "lost" || (r.outcome == "robbed" && !r.net.is_empty()) {
-            let id = self.region.fleet.cars[r.truck].id.clone();
-            self.net_truck_lost(&id, "налёт");
+        if r.net.is_empty() {
+            if n > 0 {
+                let good = self.raid_good(&r.to);
+                self.net_give("raiders", &good, n as f64, "добыча");
+            }
+        } else {
+            for good in self.raid_net_load(&r.net.clone(), r.truck) {
+                self.net_give("raiders", &good, 1.0, "добыча");
+            }
+            if r.outcome == "lost" {
+                self.net_truck_lost(&r.net.clone(), "налёт");
+            }
         }
         r.text = match r.outcome.as_str() {
             "saved" => format!("{name}: грузовик отбит"),

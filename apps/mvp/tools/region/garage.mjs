@@ -23,8 +23,8 @@ export function build() {
   P.shelf('garage_tools', 12.2, -9, 180, {w: 3.4, d: 0.6, name: 'Инструмент', things: [['wrench', -1.2, 0], ['tester', -0.5, 0.05], ['wrench', 0.2, 0], ['battery', 0.9, 0], ['battery', 1.3, 0.05]]});
   P.table('garage_bench', 12.6, -5.2, [2.6, 1], {h: 0.9, style: 'steel', name: 'Верстак', things: [['part', -0.7, 0.1], ['cup', 0.9, 0.2]]});
   P.seat('garage_seat', 12.6, -3.9, 0, {style: 'stool', exit: [11.8, -3.1]});
-  P.npc('garage_master', 12.9, 0.4, 120, 'tablet', 'хозяин гаража', 'Гоша Колесо');
-  P.npc('garage_fitter', -5.6, -4.4, 90, 'work', 'механик', 'Юля Таран');
+  P.npc('garage_master', 12.9, 0.4, 120, 'tablet', 'хозяин гаража', 'Гоша Колесо', {suit: true});
+  P.npc('garage_fitter', -5.6, -4.4, 90, 'work', 'механик', 'Юля Таран', {suit: true});
   P.solid('tyres', [-14.2, 0, -8.6], [-12, 1.8, -6.6], {id: 'wheels', style: 'wheels'});
   P.mast('mast_gate', 10.6, 20, 9, 1);
   P.deco('waysign', {pos: [7.4, 0, 27], yaw: 180, lines: ['ГАРАЖ «КОЛЕСО»', 'Вездеход — 25 ₡', 'Грузовик — по наряду']});

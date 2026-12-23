@@ -15,10 +15,10 @@
   },
   "weapons": {
     "carbine": {
-      "name": "Карабин «Север»", "thing": "carbine", "text": "Пять узлов. Каждый меняет свои числа.",
+      "name": "Карабин «Север»", "thing": "carbine", "text": "Шесть узлов. Каждый меняет свои числа.",
       "base": {"range": 40, "every": 0.4, "cost": 3, "battery": 36, "damage": 25, "heard": 45, "reload": 1.6, "spread": 1.6, "draw": 0.35, "zoom": 1.0, "hold": 0, "charge_dmg": 0, "charge_cost": 0},
       "slots": [
-        {"slot": "body", "name": "Корпус", "opts": ["body"]},
+        {"slot": "body", "name": "Корпус", "opts": ["body", "body_light", "body_heavy"]},
         {"slot": "coil", "name": "Катушка", "opts": ["coil_std", "coil_fast", "coil_strong"]},
         {"slot": "barrel", "name": "Ствол", "opts": ["barrel_std", "barrel_long", "barrel_short"]},
         {"slot": "cell", "name": "Ячейка", "opts": ["cell_std", "cell_big"]},
@@ -42,8 +42,12 @@
     }
   },
   "parts": {
-    "body": {"slot": "body", "name": "Корпус", "short": "корпус", "g": 1400, "shape": "body", "c": [0, 0.0, 0.0], "turn": 45,
+    "body": {"slot": "body", "name": "Корпус с прикладом", "short": "с прикладом", "g": 1400, "shape": "body", "c": [0, 0.0, 0.0], "turn": 45,
       "make": {"good": "alloy", "g": 6000, "s": 14}, "fix": [{"k": "latch", "at": [-0.034, -0.012, -0.2], "s": 0.5}], "quality": {"draw": -0.12}},
+    "body_light": {"slot": "body", "name": "Лёгкий корпус, две рукояти", "short": "лёгкий", "g": 900, "shape": "body", "c": [0, 0.0, 0.0], "turn": 45,
+      "make": {"good": "alloy", "g": 6000, "s": 11}, "fix": [{"k": "latch", "at": [-0.034, -0.012, -0.2], "s": 0.5}], "add": {"draw": -0.12}, "mul": {"spread": 1.35}, "quality": {"draw": -0.12}},
+    "body_heavy": {"slot": "body", "name": "Тяжёлый корпус с упором", "short": "тяжёлый", "g": 2300, "shape": "body", "c": [0, 0.0, 0.0], "turn": 45,
+      "make": {"good": "alloy", "g": 6000, "s": 17}, "fix": [{"k": "latch", "at": [-0.034, -0.012, -0.2], "s": 0.5}], "add": {"draw": 0.12}, "mul": {"spread": 0.7}, "quality": {"draw": -0.12}},
     "coil_std": {"slot": "coil", "name": "Катушка, выстрел раз в 0,4 с", "short": "обычная", "g": 900, "shape": "coil", "c": [0, 0.03, -0.385], "turn": 90, "needs": ["body"],
       "ready": {"good": "parts", "g": 900, "price": 24}, "fix": [{"k": "latch", "at": [-0.036, 0.03, -0.312], "s": 0.5}],
       "set": {"every": 0.4, "cost": 3}, "quality": {"every": -0.12}},
@@ -136,7 +140,7 @@
     "damage": {"name": "Урон", "unit": "", "best": "more"},
     "shots": {"name": "Выстрелов в ячейке", "unit": "", "best": "more"},
     "heard": {"name": "Слышно за", "unit": "м", "best": "less"},
-    "spread": {"name": "Разброс на 27 м", "unit": "см", "best": "less"},
+    "spread": {"name": "Разброс на мишени", "unit": "см", "best": "less"},
     "draw": {"name": "Вскинуть за", "unit": "с", "best": "less"},
     "g": {"name": "Масса", "unit": "кг", "best": "less"},
     "air": {"name": "Воздух в скафандре", "unit": "мин", "best": "more", "base": 45},

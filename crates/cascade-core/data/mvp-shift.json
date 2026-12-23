@@ -45,8 +45,8 @@
   "line": {
     "place": "hub", "node": "hub", "org": "pereval",
     "norm": 20, "pay": 4, "pay_hand": 7, "clean": 40, "rep": 10,
-    "speed": [1.25, 1.95], "every": [5.2, 3.4], "out_speed": 1.7, "gap": 1.35,
-    "scan": 17.4, "stop": 21.7, "reader": 1.7, "back_s": 5, "table_s": 25, "hand_g": 26000,
+    "speed": [1.0, 1.75], "every": [7.6, 4.4], "out_speed": 1.7, "gap": 1.35,
+    "scan": 17.4, "stop": 21.7, "reader": 1.7, "back_s": 5, "table_s": 25, "floor_s": 60, "lost_s": 25, "hand_g": 26000,
     "idle_every_s": 9,
     "belts": {
       "in": {"from": [6, 0.9, -9.2], "dir": [0, 0, -1], "len": 22.4},

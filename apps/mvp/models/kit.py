@@ -14,11 +14,13 @@ The page builds the same geometry from the same parts (src/kit.mjs); the
 file stays small and the lamps cost it nothing. Metres, x right, y up, -z
 forward, as everywhere in the MVP.
 """
+import hashlib
 import json
 import math
 import os
 import random
 import struct
+import tempfile
 import time
 
 import numpy as np
@@ -160,6 +162,14 @@ class Kit:
         """Drop the faces of boxes that no eye point sees."""
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
+        # The same parts seen from the same points: a bake in another light takes the last answer.
+        key = hashlib.sha1(repr((self.prims, [r['eyes'] for r in self.rooms])).encode()).hexdigest()[:16]
+        note = os.path.join(tempfile.gettempdir(), f'cascade-cull-{self.name}-{key}.json')
+        if os.path.exists(note):
+            for p, m in zip(self.prims, json.load(open(note))):
+                p[15] = m
+            print(f'{self.name}: the faces seen are known from the last bake', flush=True)
+            return self.drop()
         verts, polys = [], []
         for p in self.prims:
             if NAMES[int(p[1])] == 'grate' or p[7] == .01:
@@ -172,6 +182,7 @@ class Kit:
         tree = BVHTree.FromPolygons(verts, polys)
         eyes = [np.array(r['eyes'], float).reshape(-1, 3) for r in self.rooms]
         kept = gone = 0
+        t0 = time.time()
         for p in self.prims:
             if p[0] != BOX or p[7] == .01:
                 continue
@@ -183,6 +194,8 @@ class Kit:
             near = E[np.concatenate([order[:26], order[26::max(1, len(order) // 40)]])]
             if 2 * max(p[7:10]) > 7:
                 near = E[order[::max(1, len(order) // 160)]]
+            if p[3] < 3:  # far away: a step aside changes little
+                near = E[order[::max(1, len(order) // 14)]]
             for i, (a, s, u, v) in enumerate(FACES):
                 c = self.corners(p, i)
                 n = np.cross(c[1] - c[0], c[3] - c[0])
@@ -194,7 +207,9 @@ class Kit:
                 L1, L2 = np.linalg.norm(c[1] - c[0]), np.linalg.norm(c[3] - c[0])
                 if max(L1, L2) > 7:
                     # A long face shows in slits between the things before it: look at a net of points.
-                    n1, n2 = min(14, 2 + int(L1 / 1.1)), min(14, 2 + int(L2 / 1.1))
+                    # What is only seen from far away (few texels a metre) takes a wider net.
+                    far = 1.1 if p[3] >= 3 else 7
+                    n1, n2 = min(14, 2 + int(L1 / far)), min(14, 2 + int(L2 / far))
                     pts = [c[0] + (c[1] - c[0]) * (a + .5) / n1 + (c[3] - c[0]) * (b + .5) / n2 + n * .004 for a in range(n1) for b in range(n2)]
                 seen = False
                 for e in near:
@@ -214,10 +229,15 @@ class Kit:
                 else:
                     gone += 1
             p[15] = mask
+        json.dump([int(p[15]) for p in self.prims], open(note, 'w'))
+        self.drop()
+        print(f'{self.name}: {kept} faces of boxes stay, {gone} never seen, {time.time() - t0:.0f} s', flush=True)
+
+    def drop(self):
+        """Forget the boxes without a face."""
         far = {id(self.prims[i]) for i in self.probes}
         self.prims = [p for p in self.prims if p[0] != BOX or p[15]]
         self.probes = [i for i, p in enumerate(self.prims) if id(p) in far]
-        print(f'{self.name}: {kept} faces of boxes stay, {gone} never seen')
 
     def pack(self, W=2048, H=2048):
         """Shelves of light map tiles; the texels are set thinner until all fit."""

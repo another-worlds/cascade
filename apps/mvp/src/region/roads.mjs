@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import {sub, dot, dist, D2R} from '../game/math.mjs';
 import {MOON_C} from '../game/frames.mjs';
+import {slimTexture} from './slim.mjs';
 
 const CELL = 16;
 /** Paint reaches this far outside a slab's edge, metres. */
@@ -168,8 +169,9 @@ void yardPaint(vec3 flatN, inout vec3 alb, inout vec3 N, vec2 p, vec2 px, vec2 p
   // A light edge where the slab ends; none where a road goes on.
   float edge = rdBox(yd + 0.45, 0.07, fd) * smoothstep(0.1, 0.7, rdBest);
   vec3 paint = mix(slab, vec3(0.46, 0.47, 0.46), edge * 0.7);
+  // Thin drifts in a colour of their own: under the slab may lie dust here and a road that comes in there.
+  paint = mix(paint, vec3(0.112, 0.109, 0.104), smoothstep(0.66, 0.88, n2) * 0.34 * (0.5 + 0.5 * n1));
   float drift = smoothstep(-1.4, 0.3, yd + (n1 - 0.5) * 1.6) * 0.85 * smoothstep(-0.6, 0.8, rdBest);
-  drift = max(drift, smoothstep(0.66, 0.88, n2) * 0.34 * (0.5 + 0.5 * n1));
   paint = mix(paint, ground * 1.05, clamp(drift, 0.0, 1.0));
   alb = mix(alb, paint, cover);
   N = normalize(mix(N, flatN, cover * (1.0 - 0.6 * drift)));
@@ -414,7 +416,7 @@ export function createRoads(R) {
       x.textAlign = 'right'; x.font = `600 62px ${FONT}`; x.fillText(km, 724, 150 + i * 96); x.textAlign = 'left';
     });
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    return t;
+    return slimTexture(t);
   }
   {
     const back = new THREE.MeshStandardMaterial({color: 0xaeb6bb, roughness: 0.6});

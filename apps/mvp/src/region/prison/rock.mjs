@@ -20,6 +20,8 @@ export function relief(x, y, z) {
 }
 
 const N = 10;
+/** How much a face of cut stone is flat: 0 a smooth swell, 1 a crystal. */
+const HARD = 0.8;
 /** Paints from the dark of the hollows to the light of what stands out. */
 export const ramp = (a, b, o = {}) => Array.from({length: N}, (_, i) => ({c: mix(a, b, i / (N - 1)), r: 0.95, m: 0, p: PAT.rock, q: 0, g: 0, ...o}));
 
@@ -28,33 +30,51 @@ export const ramp = (a, b, o = {}) => Array.from({length: N}, (_, i) => ({c: mix
  * way out of it, u, v, k: how rough}. `paints`: ten of them, by the relief.
  */
 function sheet(K, ni, nj, base, paints, skip = null) {
-  const b = K.buf('solid'), id = new Int32Array(ni * nj), keep = K.paint, e = 0.12, pos = [];
+  const b = K.buf('solid'), keep = K.paint, e = 0.12, pos = [], nor = [], pal = [], rel = [], uvs = [];
+  const B0 = []; for (let i = 0; i < ni; i++) for (let j = 0; j < nj; j++) B0.push(base(i, j));
   for (let i = 0; i < ni; i++) for (let j = 0; j < nj; j++) {
-    const q = base(i, j), [x, y, z] = q.p, w = q.w, k = q.k;
+    const q = B0[i * nj + j], w = q.w, k = q.k; let [x, y, z] = q.p;
+    // The corners inside the sheet stand a little off their rows: no grid to be seen.
+    if (i && j && i < ni - 1 && j < nj - 1 && k > 0.02 && !(skip && (skip(i, j) || skip(i - 1, j) || skip(i, j - 1) || skip(i - 1, j - 1)))) {
+      const h = [H(i, j, 11) - 0.5, H(i, j, 23) - 0.5], a = B0[(i + (h[0] > 0 ? 1 : -1)) * nj + j].p, c = B0[i * nj + j + (h[1] > 0 ? 1 : -1)].p, u = Math.abs(h[0]) * 0.72, v = Math.abs(h[1]) * 0.72, o = q.p;
+      x += (a[0] - o[0]) * u + (c[0] - o[0]) * v; y += (a[1] - o[1]) * u + (c[1] - o[1]) * v; z += (a[2] - o[2]) * u + (c[2] - o[2]) * v;
+    }
     const r = relief(x, y, z), d = k * r;
     const gx = k * (relief(x + e, y, z) - r) / e, gy = k * (relief(x, y + e, z) - r) / e, gz = k * (relief(x, y, z + e) - r) / e, gw = gx * w[0] + gy * w[1] + gz * w[2];
     let nx = w[0] - (gx - w[0] * gw), ny = w[1] - (gy - w[1] * gw), nz = w[2] - (gz - w[2] * gw);
     const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
-    const P = q.paints ?? paints;
-    K.paint = P[Math.max(0, Math.min(N - 1, Math.floor((r * 1.25 - 0.12) * N)))];
-    const at = [x + w[0] * d, y + w[1] * d, z + w[2] * d];
-    pos.push(at);
-    id[i * nj + j] = K.v(b, at[0], at[1], at[2], nx, ny, nz, q.u, q.v);
+    pos.push([x + w[0] * d, y + w[1] * d, z + w[2] * d]); nor.push([nx, ny, nz]); pal.push(q.paints ?? paints); rel.push(r); uvs.push([q.u, q.v]);
   }
-  K.paint = keep;
   // Which way round the corners go: by the first cell that has a size.
   let sign = 0;
   for (let i = 0; i + 1 < ni && !sign; i++) for (let j = 0; j + 1 < nj && !sign; j++) {
-    const a = pos[i * nj + j], p = pos[(i + 1) * nj + j], q = pos[i * nj + j + 1], w = base(i, j).w;
+    const a = pos[i * nj + j], p = pos[(i + 1) * nj + j], q = pos[i * nj + j + 1], w = B0[i * nj + j].w;
     const s = [p[0] - a[0], p[1] - a[1], p[2] - a[2]], t = [q[0] - a[0], q[1] - a[1], q[2] - a[2]];
     const c = (s[1] * t[2] - s[2] * t[1]) * w[0] + (s[2] * t[0] - s[0] * t[2]) * w[1] + (s[0] * t[1] - s[1] * t[0]) * w[2];
     if (Math.abs(c) > 1e-5) sign = Math.sign(c);
   }
+  // Cut stone: some corners keep the smooth normal, the most are broken by the face.
+  const face = (i, j, k) => {
+    const A = pos[i], B = pos[j], C = pos[k], e1 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], e2 = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+    let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; const l = Math.hypot(...n);
+    if (l < 1e-9) return;
+    n = n.map((v) => v / l);
+    const m = [(A[0] + B[0] + C[0]) / 3, (A[1] + B[1] + C[1]) / 3, (A[2] + B[2] + C[2]) / 3], h = 0.12 * (H(Math.round(m[0] * 31), Math.round(m[1] * 31), Math.round(m[2] * 31)) - 0.5);
+    const out = [];
+    for (const q of [i, j, k]) {
+      const w = nor[q], P = pal[q]; let x = n[0] * HARD + w[0] * (1 - HARD), y = n[1] * HARD + w[1] * (1 - HARD), z = n[2] * HARD + w[2] * (1 - HARD); const d = Math.hypot(x, y, z) || 1; x /= d; y /= d; z /= d;
+      K.paint = P[Math.max(0, Math.min(N - 1, Math.floor((rel[q] * 1.25 - 0.12 + h) * N)))];
+      out.push(K.v(b, pos[q][0], pos[q][1], pos[q][2], x, y, z, uvs[q][0], uvs[q][1]));
+    }
+    K.tri(b, ...out);
+  };
   for (let i = 0; i + 1 < ni; i++) for (let j = 0; j + 1 < nj; j++) {
     if (skip?.(i, j)) continue;
-    const a = id[i * nj + j], p = id[(i + 1) * nj + j], q = id[(i + 1) * nj + j + 1], r = id[i * nj + j + 1];
-    if (sign > 0) { K.tri(b, a, p, q); K.tri(b, a, q, r); } else { K.tri(b, a, q, p); K.tri(b, a, r, q); }
+    const a = i * nj + j, p = (i + 1) * nj + j, q = (i + 1) * nj + j + 1, r = i * nj + j + 1, turn = (i + j) % 2;
+    // The diagonals alternate, so no rows of saw teeth.
+    for (const t of turn ? [[a, p, q], [a, q, r]] : [[a, p, r], [p, q, r]]) if (sign > 0) face(t[0], t[1], t[2]); else face(t[0], t[2], t[1]);
   }
+  K.paint = keep;
 }
 
 /** The edge of a rounded box from the floor's left end round: {u, v, n: the way out of the room, a: metres along, part}. */
@@ -79,8 +99,8 @@ function profile(c0, c1, y0, y1, r, rf, st, vs = []) {
  * be plain (ore faces, frames). → {at(side, s, v)}: a point on its wall.
  */
 export function tunnel(K, {ax = 'z', s, c, y, r = 0.9, rf = 0.22, bump = 0.16, floor = 0.03, step = 0.6, paints, ground, holes = [], calm = []}) {
-  const pr = profile(c[0], c[1], y[0], y[1], r, rf, step, holes.flatMap((h) => h.y));
-  const ss = cuts(s[0], s[1], step, holes.flatMap((h) => h.s)), n = pr.length;
+  const pr = profile(c[0], c[1], y[0], y[1], r, rf, step, [...holes.flatMap((h) => h.y), ...calm.flatMap((q) => [q.min[1], q.max[1]])]);
+  const ia = ax === 'z' ? 2 : 0, ss = cuts(s[0], s[1], step, [...holes.flatMap((h) => h.s), ...calm.flatMap((q) => [q.min[ia], q.max[ia]])]), n = pr.length;
   const P3 = (u, v, q) => (ax === 'z' ? [u, v, q] : [q, v, u]), W3 = (u, v) => (ax === 'z' ? [u, v, 0] : [0, v, u]);
   const rough = (p, k) => { for (const q of calm) { let d = 0; for (let i = 0; i < 3; i++) d += Math.max(q.min[i] - p[i], 0, p[i] - q.max[i]) ** 2; k *= smooth(0, q.w ?? 0.6, Math.sqrt(d)); } return k; };
   sheet(K, ss.length, n, (i, j) => {
@@ -109,6 +129,41 @@ export function wall(K, {ax, s, c, u, v, holes = [], bump = 0.16, step = 0.6, pa
 export function slab(K, {x, z, y, s = 1, bump = 0.08, step = 0.6, paints}) {
   const us = cuts(x[0], x[1], step), vs = cuts(z[0], z[1], step);
   sheet(K, us.length, vs.length, (i, j) => ({p: [us[i], y, vs[j]], w: [0, s, 0], u: us[i], v: vs[j], k: bump}), paints);
+}
+
+/**
+ * Dark rock behind the rock: the skin of a union of boxes, `e` metres outside
+ * them, seen through whatever gap the pieces leave. box: {a, b, open: the
+ * sides ('NSEW') where the wall of another room stands}.
+ */
+export function backing(K, boxes, e = 0.3) {
+  const SIDE = {W: [0, 0], E: [0, 1], B: [1, 0], T: [1, 1], N: [2, 0], S: [2, 1]};
+  const Q = boxes.map(({a, b, open = ''}) => ({open, a: a.map((v, i) => (open.includes('WBN'[i]) ? v : v - e)), b: b.map((v, i) => (open.includes('ETS'[i]) ? v : v + e))}));
+  for (const q of Q) for (const [f, [ax, hi]] of Object.entries(SIDE)) {
+    if (q.open.includes(f)) continue;
+    const iu = (ax + 1) % 3, iv = (ax + 2) % 3, w = [0, 0, 0]; w[ax] = hi ? -1 : 1;
+    const cut = (i) => [...new Set([q.a[i], q.b[i], ...Q.flatMap((o) => [o.a[i], o.b[i]]).filter((v) => v > q.a[i] && v < q.b[i])])].sort((x, y) => x - y), us = cut(iu), vs = cut(iv);
+    for (let i = 0; i + 1 < us.length; i++) for (let j = 0; j + 1 < vs.length; j++) {
+      const P = (u, v) => { const p = [0, 0, 0]; p[ax] = hi ? q.b[ax] : q.a[ax]; p[iu] = u; p[iv] = v; return p; }, m = P((us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2);
+      // A face within another box is no edge of the rock.
+      if (Q.some((o) => o !== q && m.every((v, k) => v > o.a[k] + 1e-6 && v < o.b[k] - 1e-6))) continue;
+      K.quad([P(us[i], vs[j]), P(us[i + 1], vs[j]), P(us[i + 1], vs[j + 1]), P(us[i], vs[j + 1])], w);
+    }
+  }
+}
+
+/**
+ * The mouth of a tunnel in another one's wall: the thickness of the rock
+ * between them. The wall across x at `x[0]`…`x[1]`, the opening z × y; `into`:
+ * 1 when the smaller tunnel goes on along +x, its end closed over the mouth up
+ * to `top`.
+ */
+export function mouth(K, {x, z, y, into, top, paints, ground}) {
+  const far = into > 0 ? x[1] : x[0];
+  slab(K, {x: [x[0] - 0.12, x[1] + 0.12], z, y: y[0] - 0.004, bump: 0.02, paints: ground});
+  slab(K, {x, z, y: y[1], s: -1, bump: 0.05, paints});
+  wall(K, {ax: 2, s: 1, c: z[0], u: x, v: y, bump: 0.05, paints}); wall(K, {ax: 2, s: -1, c: z[1], u: x, v: y, bump: 0.05, paints});
+  wall(K, {ax: 0, s: into, c: far, u: z, v: [y[1], top], bump: 0.05, paints});
 }
 
 /** A block of rock in a box: rounded corners, uneven sides; `flat`: the top is to be stood on. */

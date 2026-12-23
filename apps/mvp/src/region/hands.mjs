@@ -9,41 +9,450 @@
 //     system point for real and comes back; clips: reach, take, put, press,
 //     turn, pull, lever, insert, hold; `run` is called at the share `at`
 //   R.hands.show(on) — off in a seat, at a turret, with locked hands
+//   R.hands.addFocus(fn) — more things for the dot: fn(eye, out) pushes
+//     {p, r, reach, kind, lines() → [a, b], press(code) → bool}
 import * as THREE from 'three';
-import {createRig} from './hands/rig.mjs';
+import {createRig, isTwo, V} from './hands/rig.mjs';
 import {goClip} from './hands/clips.mjs';
-import {thingMesh, syncThing, levelWater} from './things.mjs';
+import {takeMove, placeMove, awayMove, drinkMove, throwMove, keysMove, K, handQ} from './hands/moves.mjs';
+import {createStore} from './hands/store.mjs';
+import {createGhost} from './hands/ghost.mjs';
+import {createTaps} from './hands/taps.mjs';
+import {createUses} from './hands/uses.mjs';
+import {createPack} from './hands/pack.mjs';
+import {createLockers} from './hands/lockers.mjs';
+import {createVend} from './hands/vend.mjs';
+import {createThirst} from './hands/thirst.mjs';
+import {lookSurface, surfaceBelow, hidden} from './hands/ray.mjs';
+import {thingMesh, thingSize, levelWater} from './things.mjs';
+import {addSounds} from './hands/sounds.mjs';
+import {add, sub, mad, dot, dist, norm, qrot, qmul, qYawPitch, clamp} from '../game/math.mjs';
+
+addSounds();
+const comma = (x, n = 1) => x.toFixed(n).replace('.', ',');
+export const kg = (g) => (g < 1000 ? `${Math.round(g / 10) * 10} г` : `${comma(g / 1000, g < 9950 ? 1 : 0)} кг`);
+export const litres = (v) => `${comma(v, Number.isInteger(Math.round(v * 10) / 10) ? 0 : 1)} л`;
+/** How far a hand reaches from the eyes, m (the core checks 2.5). */
+const REACH = 2.35;
 
 export function createHands(R) {
   const {g, view, game} = R;
   const rig = createRig(view.scene);
-  let shown = true, held = null;
-  let yaw0 = 0, pitch0 = 0, force = null;
-  const api = {
-    rig, thingMesh,
+  const store = createStore(R);
+  const ghost = createGhost(view.scene);
+  let shown = true, held = null, force = null;
+  let yaw0 = 0, pitch0 = 0;
+  let focus = null, takenT = -1e9, lastAway = null;
+  const extra = [];
+  const after = []; // movements that wait for the one that plays
+
+  const person = () => R.st.person ?? {};
+  const heldData = () => force ?? person().hands ?? person().hand ?? null;
+  const onFeet = () => !g.seated && !g.anim && (!g.pose || g.pose.kind === 'sit' || g.pose.kind === 'lie' || g.pose.kind === 'kneel');
+  const free = () => shown && onFeet() && !R.devices.wrist?.open && R.st.law?.status !== 'arrest';
+  const upHere = () => game.frameUp(g.frame);
+
+  /** Follow the core: what the hand holds now. `slide`: it comes from where it is drawn. */
+  function adopt(slide = false) {
+    const d = heldData();
+    if ((d?.id ?? null) === (held?.id ?? null)) { if (held && d && d !== held.data) { held.data = d; store.entry(d); } return; }
+    if (held) {
+      const e = store.get(held.id);
+      if (e && e.where === 'hand') e.where = null;
+      if (held.group.parent === rig.holder) held.group.removeFromParent();
+    }
+    held = null;
+    if (d) { const e = store.entry(d); e.where = 'hand'; held = {id: d.id, kind: d.kind, group: e.group, data: d}; takenT = g.t; }
+    rig.take(held, slide);
+  }
+  /** An action that moves things, and the drawing right after it. */
+  function send(kind, extraA, at, {slide = false, quiet = false} = {}) {
+    const r = R.act(kind, extraA, at, 2.5, {quiet});
+    adopt(slide); store.sync();
+    return r;
+  }
+  const play = (m) => { rig.play(m); return true; };
+  /** Now, or right after the movement that plays. */
+  const soon = (fn) => { if (!rig.cur) fn(); else if (after.length < 1) after.push(fn); return true; };
+
+  // ---- the camera gives a little: eyes follow the hand to what is far or low
+  const lean = [0, 0, 0], leanTo = [0, 0, 0];
+  function leanFor(sys, k = 1) {
+    if (g.pose || !sys) { leanTo.fill(0); return; }
+    const f = g.frame, e = f.toLocal(game.eyeWorld()), t = f.toLocal(sys), v = sub(sub(t, e), lean.map((x) => -x));
+    const h = Math.hypot(v[0], v[2]), fwd = clamp((h - 0.55) * 0.45, 0, 0.24) * k, down = clamp((-v[1] - 0.85) * 0.75, 0, 0.55) * k * (g.body.crouch > 0.5 ? 0.3 : 1);
+    leanTo[0] = h > 0.01 ? v[0] / h * fwd : 0; leanTo[1] = -down; leanTo[2] = h > 0.01 ? v[2] / h * fwd : 0;
+  }
+  function stepLean(dt) {
+    if (!rig.cur || rig.cur.t > rig.cur.at * rig.cur.s + 0.05) { if (!rig.cur?.stay) leanTo.fill(0); }
+    const k = 1 - Math.exp(-dt * 11);
+    let n = 0;
+    for (let i = 0; i < 3; i++) { lean[i] += (leanTo[i] - lean[i]) * k; n += Math.abs(lean[i]); }
+    g.lean = n > 1e-4 ? lean : null;
+  }
+
+  // ---- what is under the dot
+  const occupied = new Set();
+  for (const P of Object.values(R.places)) for (const s of P?.spots ?? []) if (s.kind === 'npc' && s.seat) occupied.add(s.seat);
+  const cands = [];
+  function pick() {
+    cands.length = 0;
+    const eye = game.eyeWorld();
+    for (const e of store.list) {
+      if (e.fly || !e.sys) continue;
+      const d = dist(e.sys, eye);
+      if (d > REACH + 0.5) continue;
+      const u = qrot([e.q.w, e.q.x, e.q.y, e.q.z], [0, 1, 0]);
+      cands.push({kind: 'thing', e, p: mad(e.sys, u, e.size[1] * 0.5), r: clamp(Math.max(...e.size) * 0.45, 0.045, 0.30), reach: REACH});
+    }
+    // With something in the hand an open pack or locker is a place to put it.
+    if (!held) for (const e of store.placed) if (e.sys && dist(e.sys, eye) < REACH + 0.3) cands.push({kind: 'thing', e, p: e.mid ?? e.sys, r: e.r ?? 0.05, reach: REACH, sure: true, bias: -0.15});
+    for (const fn of extra) fn(eye, cands);
+    if (!cands.length) return null;
+    for (let i = 0; i < 4; i++) {
+      const b = R.gaze(cands);
+      if (!b) return null;
+      if (b.sure || !hidden(R, b.p, b.slack ?? 0.18)) return b;
+      const j = cands.findIndex((c) => c.p === b.p);
+      if (j < 0) return null;
+      cands.splice(j, 1);
+    }
+    return null;
+  }
+  // ---- idle arms (these and the wristband's) go down out of the view of a device
+  // that the player stands at or reads; they are back when he walks or acts.
+  let quietT = -1e9;
+  /** A screen of the district under the dot, near enough to read its lines. */
+  function board() {
+    const {eye, dir} = R.eyeDir();
+    for (const t of R.screens.list) {
+      if (!t.mesh.visible) continue;
+      const f = g.frames[t.place], c = f.toSys(t.center);
+      if (dist(c, eye) > 6.5) continue;
+      const n = f.dirToSys(t.n), dn = dot(dir, n);
+      if (dn > -0.2) continue;
+      const v = sub(mad(eye, dir, dot(sub(c, eye), n) / dn), c), u = Math.abs(dot(v, f.dirToSys(t.xa))) / t.size[0], w = Math.abs(dot(v, f.dirToSys(t.ya))) / t.size[1];
+      if (u < 0.62 && w < 0.72) return true;
+    }
+    return false;
+  }
+  function atDevice() {
+    if (board() || R.work?.terminals?.focus) return true;
+    if (held && isTwo(held.kind)) return false; // a box in both hands is what one works with there
+    const by = g.t - (R.askedT ?? -1e9) < 2.5 ? R.asker : null;
+    if (by && [R.shift, R.forge, R.labour, R.prison].includes(by)) return true;
+    return !!g.toast && g.t < g.toast.until && g.toast.a.startsWith('На месте');
+  }
+  function stepAside(dt, v) {
+    const idle = !rig.cur && v < 0.5 && !pack.on && !g.pose && !g.seated && focus?.kind !== 'thing';
+    if (!idle) quietT = -1e9; else if (atDevice()) quietT = g.t;
+    api.quiet = g.t - quietT < 0.35;
+    rig.low = clamp(rig.low + (api.quiet ? dt : -dt) / 0.25, 0, 1);
+  }
+  const same = (a, b) => (a && b ? a.kind === b.kind && (a.e?.id ?? a.id) === (b.e?.id ?? b.id) : a === b);
+
+  // ---- take
+  function takeThing(e, then = null) {
+    const d = e.data;
+    if (held) {
+      if (isTwo(held.kind)) { R.toast('Руки заняты', 'X — поставить'); R.sfx('ui', {kind: 'deny', gain: 0.3}); return true; }
+      // First the thing in the hand goes where such things go.
+      const was = held;
+      return stow({then: () => { if (!held) takeThing(e, then); else if (held !== was) return; }});
+    }
+    if (R.W.tool) R.W.tool = null;
+    const up = qrot([e.q.w, e.q.x, e.q.y, e.q.z], [0, 1, 0]);
+    leanFor(e.sys);
+    R.sfx('rustle', {gain: 0.16});
+    return play(takeMove(rig, {
+      kind: e.kind, data: d, up: V(...up), at: () => ({p: e.sys, q: e.q}),
+      run: () => {
+        const r = send(e.take?.[0] ?? 'thing_take', e.take?.[1] ?? {thing: e.id}, e.sys, {slide: true});
+        if (r.ok) { R.sfx('hand_grab', {kind: e.kind, gain: 0.5}); if (r.away) lastAway = r.away; } else R.sfx('ui', {kind: 'deny', gain: 0.3});
+      },
+      end: () => { if (held?.id === e.id) then?.(); },
+    }));
+  }
+
+  // ---- put away and take out
+  const whereOf = (loc) => (loc?.at === 'belt' ? 'belt' : loc?.at === 'hip' ? 'hip' : loc?.at === 'sling' ? 'sling' : 'pack');
+  /** Where the thing in the hand would go (the core decides; this only picks the movement). */
+  function placeFor(d) {
+    const p = person();
+    if (d.slot === 'belt' && (p.belt ?? []).some((x) => !x)) return 'belt';
+    if (d.slot === 'hip' && !p.hip) return 'hip';
+    if (d.slot === 'sling' && !p.sling) return 'sling';
+    return 'pack';
+  }
+  function stow({then = null, slot = null, to = null} = {}) {
+    if (!held) return false;
+    const h = held, where = slot != null ? 'belt' : to === 'pack' ? 'pack' : placeFor(h.data);
+    if (isTwo(h.kind)) { R.toast('Это носят в руках', 'X — поставить'); return true; }
+    if (where === 'pack' && h.kind !== 'backpack') {
+      const p = person();
+      if (!p.back) { R.toast('Рюкзака на спине нет', 'X — поставить'); return true; }
+    }
+    return play(awayMove(rig, {
+      where, both: h.kind === 'backpack',
+      run: () => {
+        const r = send('thing_stow', {...(slot != null ? {slot} : {}), ...(to ? {to} : {})}, null);
+        if (r.ok) { lastAway = h.id; R.sfx('hand_stow', {where: whereOf(r.to), gain: 0.5}); } else R.sfx('ui', {kind: 'deny', gain: 0.3});
+      },
+      end: () => then?.(),
+    }));
+  }
+  function draw(d, extraA, where) {
+    if (held && isTwo(held.kind)) { R.toast('Руки заняты', 'X — поставить'); return true; }
+    if (R.W.tool) R.W.tool = null;
+    return play(awayMove(rig, {
+      where, s: held ? 0.62 : undefined,
+      run: () => {
+        const r = send('thing_draw', extraA, null);
+        if (r.ok) { if (r.away) lastAway = r.away; R.sfx('hand_stow', {where, gain: 0.45, out: true}); } else R.sfx('ui', {kind: 'deny', gain: 0.3});
+      },
+    }));
+  }
+  function belt(n) {
+    const d = person().belt?.[n];
+    if (d) return draw(d, {slot: n}, 'belt');
+    if (held && held.data.slot === 'belt') return stow({slot: n});
+    R.toast(`На поясе ${n + 1}-е место пусто`, held ? 'это на пояс не вешают' : '');
+    return true;
+  }
+  /** The last thing put away, back into the hand; or away with what is in it. */
+  function quick() {
+    const p = person(), all = [...(p.belt ?? []), p.hip, ...(p.back?.items ?? [])].filter(Boolean);
+    const d = all.find((x) => x.id === lastAway) ?? (p.belt ?? []).find(Boolean);
+    if (!d) { if (held) return stow(); R.toast('На поясе ничего нет'); return true; }
+    return draw(d, {thing: d.id}, whereOf(d.loc));
+  }
+
+  // ---- put down
+  let turn = 0;
+  /** Where the held thing would stand: {p, q, yaw, ok, why, into?}. */
+  function spotFor(d) {
+    const s = lookSurface(R, 2.55), f = g.frame, [w, h, dd] = thingSize(d.kind, d), r = Math.max(w, dd) * 0.5;
+    if (!s) return null;
+    let l = s.l.slice(), why = null;
+    if (!s.top) {
+      // On a wall: at its foot, or on what stands before it.
+      const n = [s.n[0], 0, s.n[2]], L = Math.hypot(n[0], n[2]);
+      if (L < 0.3) return null;
+      l = mad(l, [n[0] / L, 0, n[2] / L], r + 0.03);
+      const y = surfaceBelow(f, l, 0.02, 2.4);
+      if (y == null) return null;
+      l[1] = y;
+    } else {
+      // Not over the edge: the four sides of the thing need the same surface.
+      for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const q = [l[0] + x * r * 0.75, l[1], l[2] + z * r * 0.75], y = surfaceBelow(f, q, 0.06, 0.12);
+        if (y == null) { l[0] -= x * r * 0.55; l[2] -= z * r * 0.55; }
+      }
+      const y = surfaceBelow(f, l, 0.12, 0.3);
+      if (y == null) why = 'край'; else l[1] = y;
+    }
+    const p = f.toSys(l), eye = game.eyeWorld();
+    if (dist(p, eye) > 2.45) return null;
+    for (const e of store.list) {
+      if (!e.sys || dist(e.sys, p) > 1) continue;
+      const q = f.toLocal(e.sys);
+      if (Math.abs(q[1] - l[1]) > 0.25) continue;
+      if (Math.hypot(q[0] - l[0], q[2] - l[2]) < r * 0.8 + Math.max(e.size[0], e.size[2]) * 0.42) why = 'занято';
+    }
+    // It looks at the player; the wheel turns it.
+    const yaw0 = g.body.yaw + (g.pose ? g.head.yaw : 0) + turn;
+    const sysQ = qmul(f.q, qYawPitch(yaw0, 0));
+    // The core keeps the yaw in the frame of the place the thing lies in.
+    const pl = R.ground.placeAt(p, 0), base = pl ? pl.frame.q : f.q;
+    const fw = qrot([base[0], -base[1], -base[2], -base[3]], qrot(sysQ, [0, 0, 1]));
+    return {p, yaw: Math.atan2(fw[0], fw[2]), q: new THREE.Quaternion(sysQ[1], sysQ[2], sysQ[3], sysQ[0]), ok: !why, why, h};
+  }
+  function put(at = null) {
+    if (!held) return false;
+    const h = held, s = at ?? spotFor(h.data);
+    let t = s;
+    if (!t) {
+      // Nothing under the dot: at the feet, a step before the body.
+      const f = g.frame, b = g.pose ? f.toLocal(game.eyeWorld()) : g.body.pos, yw = g.body.yaw;
+      const l = [b[0] - Math.sin(yw) * 0.65, (g.pose ? b[1] - 0.4 : b[1] + 1.0), b[2] - Math.cos(yw) * 0.65], y = surfaceBelow(f, l, 0.1, 6);
+      if (y == null) { R.toast('Здесь это не поставить'); return true; }
+      l[1] = y;
+      const q = qmul(f.q, qYawPitch(yw, 0));
+      t = {p: f.toSys(l), q: new THREE.Quaternion(q[1], q[2], q[3], q[0]), yaw: yw, ok: true};
+    }
+    if (!t.ok) { R.toast(t.why === 'занято' ? 'Здесь уже что-то стоит' : 'Здесь оно упадёт', 'посмотрите рядом'); R.sfx('ui', {kind: 'deny', gain: 0.3}); return true; }
+    leanFor(t.p);
+    return play(placeMove(rig, {
+      kind: h.kind, data: h.data, release: true, to: () => ({p: t.p, q: t.q}),
+      run: () => {
+        h.group.updateWorldMatrix(true, false);
+        const m = h.group.matrixWorld.clone(), up = upHere();
+        const r = send('thing_drop', {pos: add(t.p, [up[0] * 0.02, up[1] * 0.02, up[2] * 0.02]), yaw: t.yaw}, t.p);
+        if (r.ok) { store.settle(h.id, m, 0.10); R.sfx('hand_set', {kind: h.kind, gain: 0.6, at: t.p}); turn = 0; }
+      },
+    }));
+  }
+
+  // ---- throw: hold X
+  const X = {t: -1, power: 0};
+  function throwIt() {
+    const h = held;
+    if (!h) return;
+    X.power = 0.25;
+    play(throwMove(rig, {
+      kind: h.kind, data: h.data, hold: () => g.keys.has('KeyX'),
+      let: () => {
+        h.group.updateWorldMatrix(true, false);
+        const m = h.group.matrixWorld.clone(), {eye, dir} = R.eyeDir(), up = upHere();
+        const v = 2.2 + 6.3 * X.power, d = norm(add(dir, [up[0] * 0.18, up[1] * 0.18, up[2] * 0.18]));
+        const body = g.frame.dirToSys(g.pose ? [0, 0, 0] : g.body.vel);
+        const r = send('thing_throw', {vel: add(d.map((x) => x * v), body), pos: mad(eye, dir, 0.45), yaw: g.body.yaw}, null);
+        if (!r.ok) return;
+        store.settle(h.id, m, 0.08);
+        store.fly(h.id, r.path, r.dt, (e) => R.sfx('hand_set', {kind: e.kind, gain: 0.8, at: e.sys, hard: true}));
+        R.sfx('hand_throw', {gain: 0.4});
+      },
+    }));
+  }
+
+  const ctx = {R, rig, store, game, g, play, soon, send, adopt, stow, draw, takeThing, put, leanFor, free, person, upHere, addFocus: (fn) => extra.push(fn), get held() { return held; }, get focus() { return focus; }, occupied, kg, litres, REACH, two: isTwo, K, handQ, keys: keysMove, clip: (name, o) => goClip(rig, name, o), api: null};
+  const uses = createUses(ctx);
+  const taps = createTaps(ctx);
+  const lockers = createLockers(ctx), pack = createPack(ctx), vend = createVend(ctx), thirst = createThirst(ctx);
+  Object.assign(ctx, {taps, uses, lockers, pack, vend, thirst});
+
+  // A finger on every screen of the district: the hand goes to the button that was pressed.
+  const pressScreen = R.screens.press;
+  R.screens.press = (code) => {
+    const f = R.screens.focus, r = pressScreen(code);
+    if (r && f && code !== 'ArrowUp' && code !== 'ArrowDown' && free() && !rig.cur && !pack.on && !(held && isTwo(held.kind))) rig.play(goClip(rig, 'press', {target: R.screens.pointAt(f.t.id, ...f.cursor), s: 0.34, at: 0.34, side: held ? -1 : 1}));
+    return r;
+  };
+
+  /** Two lines about a thing: what it is, what the keys do with it. */
+  function describe(d) {
+    const bits = [d.name];
+    if (d.ml_max > 0) bits.push(d.ml > 0 ? `${d.ml} мл` : d.kind === 'seedtray' ? 'сухая' : 'пусто');
+    if (d.quality) bits.push(`качество ${Math.round(d.quality)}`);
+    if (d.kind === 'battery' && d.charge != null) bits.push(`заряд ${Math.round(d.charge)} %`);
+    bits.push(kg(d.g ?? 0));
+    return bits.join(' · ');
+  }
+  const keysOf = (d) => {
+    const u = uses.word(d);
+    return isTwo(d.kind) ? 'X — поставить · держать X — бросить' : `${u ? `F — ${u} · ` : ''}G — убрать · X — поставить`;
+  };
+  ctx.describe = describe;
+  ctx.away = (id) => { lastAway = id; };
+
+  const api = ctx.api = {
+    rig, store, thingMesh, ctx, uses, taps, lockers, pack, vend, thirst,
+    /** A picture of a kind of thing for a screen (a canvas 256 × 256), or null. */
+    picture: (kind) => vend.shots.get(kind),
     held: () => held,
-    get busy() { return !!rig.cur; },
-    play(clip, o = {}) { return rig.play(goClip(rig, clip, o)); },
+    get busy() { return !!rig.cur || after.length > 0; },
+    get focus() { return focus; },
+    /** The player stands at a device or reads a board: nothing idle may cover it (the wristband asks too). */
+    quiet: false,
+    play(clip, o = {}) { if (o.target) leanFor(typeof o.target === 'function' ? o.target() : o.target, 0.8); return rig.play(goClip(rig, clip, o)); },
     show(on) { shown = !!on; },
+    /** Load and thirst slow the walk that the keys ask for (play.mjs calls it). */
+    gait: (intent, dt) => thirst.gait(intent, dt),
+    addFocus: ctx.addFocus,
     /** For pictures: hold a thing that the core does not know. */
-    force(d) { force = d; },
-    step(dt) {
-      rig.show = shown && !g.seated && !g.anim && !R.W.tool && !(R.devices.wrist?.open);
-      const data = force ?? R.st.person?.hands ?? R.st.person?.hand ?? null;
-      if ((data?.id ?? null) !== (held?.id ?? null)) {
-        held?.group.removeFromParent();
-        held = data ? {id: data.id, kind: data.kind, group: thingMesh(data.kind, data), data} : null;
-        rig.take(held, false);
-      } else if (held && held.data !== data) { held.data = data; syncThing(held.group, data); }
-      const v = Math.hypot(g.body.vel[0], g.body.vel[2]);
-      const turn = [(g.body.yaw - yaw0) / Math.max(dt, 1e-3), (g.body.pitch - pitch0) / Math.max(dt, 1e-3)];
-      yaw0 = g.body.yaw; pitch0 = g.body.pitch;
-      rig.step(dt, g.pose || g.seated ? 0 : v, [Math.max(-4, Math.min(4, turn[0])) / 4, Math.max(-4, Math.min(4, turn[1])) / 4]);
+    force(d) { force = d; adopt(false); },
+    jumps: [
+      {id: 'hands_pack', label: 'Рюкзак: одиннадцать разных вещей, открыт', group: 'district', scenario: 'hands', stage: 'pack', at: {place: 'hub', x: -64.9, z: -31.8, look: [-64.9, 1.0, -36]}, after: () => { R.refresh(); pack.open(); }},
+      {id: 'hands_locker', label: 'Ваш шкафчик на перевале, с вещами', group: 'district', scenario: 'hands', stage: 'locker', at: {place: 'hub', x: -72.05, z: -20.85, look: [-73.4, 1.25, -21]}},
+      {id: 'hands_tap', label: 'Кран на ферме течёт: напиться, налить флягу', group: 'district', at: {place: 'farm', x: 22.98, z: -22.4, look: [21.8, 1.02, -22.4]}},
+      {id: 'hands_vend', label: 'Автомат в ночлежке: вода падает в лоток', group: 'district', at: {place: 'hostel', x: 2.2, z: -3.3, look: [0.9, 1.4, -3.3]}},
+      {id: 'hands_box', label: 'Автомат на «Перевале»: ящик в двух руках, рюкзак, инструмент', group: 'district', at: {place: 'hub', terminal: 'hub_vend'}},
+    ],
+    /** The hands let go of a thing by themselves (an arrest, a death). */
+    sync() { adopt(false); store.sync(); },
+
+    press(code) {
+      if (!free()) return false;
+      if (pack.press(code)) return true;
+      if (code === 'KeyE') {
+        if (focus?.press) return !!focus.press(code);
+        if (focus?.kind === 'thing') { const e = focus.e; return soon(() => takeThing(e)); }
+        return false;
+      }
+      if (focus?.keys?.includes(code)) return !!focus.press(code);
+      if (code === 'KeyG') {
+        if (focus?.kind === 'thing' && !isTwo(focus.e.kind) && !held) { const e = focus.e; return soon(() => takeThing(e, () => stow({}))); }
+        if (held) return pack.on ? pack.putIn() : soon(() => stow({}));
+        return quick();
+      }
+      if (code === 'KeyF' || code === 'Mouse0') {
+        if (held && !R.W.tool) { if (rig.cur) { if (!['drink', 'eat', 'air', 'med', 'ammo'].includes(rig.cur.clip)) soon(() => held && uses.use(held.data, code)); return true; } return uses.use(held.data, code); }
+        return false;
+      }
+      if (code === 'KeyX') { if (held && !rig.cur) { X.t = 0; return true; } return !!held; }
+      if (code === 'KeyQ') return soon(quick);
+      if (/^Digit[3-6]$/.test(code)) { const n = +code[5] - 3; return soon(() => belt(n)); }
+      if ((code === 'Digit1' || code === 'Digit2') && held) {
+        if (isTwo(held.kind)) { R.toast('Руки заняты', 'X — поставить'); return true; }
+        if (rig.cur) return true;
+        return stow({then: () => { if (!held) R.work.press(code); }});
+      }
+      return false;
     },
+    release(code) {
+      if (code === 'KeyX' && X.t >= 0) { const t = X.t; X.t = -1; if (t < 0.35 && held && !rig.cur) put(); }
+    },
+    wheel(d) { if (!held || !ghost.on) return false; turn += d * 15 * Math.PI / 180; return true; },
+    prompt() {
+      if (!free()) return null;
+      if (rig.cur && rig.cur.clip === 'throw') return [`Бросок: ${R.squares(X.power)}`, 'отпустите X'];
+      if (focus && !rig.cur) {
+        if (focus.lines) return focus.lines();
+        const d = focus.e.data, two = isTwo(d.kind);
+        if (focus.e.where === 'placed') return [describe(d), 'E — взять'];
+        const own = d.owner && d.owner !== 'player' && !d.stolen;
+        return [describe(d) + (own ? ' · чужое' : ''), own ? 'E — взять (это кража)' : two ? 'E — взять двумя руками' : `E — взять · G — ${placeFor(d) === 'pack' ? 'в рюкзак' : 'на пояс'}`];
+      }
+      if (held && g.t - takenT < 5 && !R.W.tool) return [describe(held.data), keysOf(held.data)];
+      return pack.prompt();
+    },
+    step(dt) {
+      rig.show = shown && onFeet() && !R.W.tool && !(R.devices.wrist?.open);
+      g.handsFull = !!held || !!rig.cur || pack.on; // no idle nudge of the wristband then (hints.mjs)
+      adopt(false); store.sync();
+      // Another tool was drawn while the hand held something: it stays in the pack's order.
+      if (X.t >= 0) { X.t += dt; if (X.t > 0.35 && held && !rig.cur) { X.t = -1; throwIt(); } }
+      if (rig.cur?.clip === 'throw' && g.keys.has('KeyX')) X.power = Math.min(1, X.power + dt * 0.9);
+      const v = g.pose ? 0 : Math.hypot(g.body.vel[0], g.body.vel[2]);
+      const yw = g.pose ? g.head.yaw : g.body.yaw, pt = g.pose ? g.head.pitch : g.body.pitch;
+      const tn = [(yw - yaw0) / Math.max(dt, 1e-3) / 4, (pt - pitch0) / Math.max(dt, 1e-3) / 4];
+      yaw0 = yw; pitch0 = pt;
+      rig.step(dt, v, [clamp(tn[0], -1, 1), clamp(tn[1], -1, 1)]);
+      if (!rig.cur && after.length) after.shift()();
+      stepLean(dt);
+      store.step(dt);
+      const f = free() && !R.vehicles.riding ? pick() : null;
+      if (!same(f, focus)) { if (f?.kind === 'thing') R.sfx('tick', {gain: 0.05}); }
+      focus = f;
+      store.light(focus?.kind === 'thing' && !rig.cur ? focus.e.id : null);
+      stepAside(dt, v);
+      uses.step(dt); taps.step(dt); lockers.step(dt); pack.step(dt); vend.step(dt); thirst.step(dt);
+      // The outline of where X puts it: when the player stands and looks at a surface.
+      const want = held && !rig.cur && free() && !R.W.tool && !focus && !pack.on && v < 0.6 && Math.abs(tn[0]) + Math.abs(tn[1]) < 0.5;
+      ghost.still = want ? ghost.still + dt : 0;
+      if (want && ghost.still > 0.3) { const s = spotFor(held.data); if (s && s.p) ghost.set(held, s); else ghost.set(null); }
+      else if (!want) ghost.set(null);
+      ghost.step(dt);
+    },
+    voices(T, ear) { taps.voices(T, ear); thirst.voices(T, ear); },
     draw(eye, camQ, dt) {
       rig.place(eye, camQ, dt);
-      if (held) { const q = held.group.getWorldQuaternion(new THREE.Quaternion()).invert(); const u = game.frameUp(g.frame); levelWater(held.group, new THREE.Vector3(u[0], u[1], u[2]).applyQuaternion(q)); }
+      store.draw(eye);
+      ghost.draw(eye);
+      taps.draw(eye); lockers.draw(eye); pack.draw(eye); thirst.draw(eye, camQ, dt);
+      if (held) { held.group.getWorldQuaternion(tq).invert(); const u = upHere(); levelWater(held.group, tv.set(u[0], u[1], u[2]).applyQuaternion(tq)); }
     },
   };
+  const tq = new THREE.Quaternion(), tv = V();
   return api;
 }

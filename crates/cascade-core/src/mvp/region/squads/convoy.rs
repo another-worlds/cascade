@@ -25,6 +25,8 @@ pub const JOBS: [&str; 3] = [
     "Затянуть гайки",
 ];
 const JOB_S: f64 = 2.6;
+/// How long the column waits for the player after the stop, s.
+const BOARD_S: f64 = 90.0;
 
 /// The convoy of the story.
 #[derive(Clone, Debug, Default)]
@@ -58,6 +60,10 @@ pub struct Convoy {
     pub came: i64,
     pub docked: [bool; 2],
     pub told: u8,
+    /// Not before this time a driver complains again about the player's shots.
+    pub scold: f64,
+    /// After the stop: the player sits again (or was waited for long enough).
+    pub aboard: bool,
     pub loot_t: f64,
     pub paid: i64,
     pub seat: Option<usize>,
@@ -345,6 +351,33 @@ impl World {
             .map_or([0.0, 0.0], |s| s.centre)
     }
 
+    /// Is it a truck of the convoy that the player guards now? (And its
+    /// driver says what he thinks of being shot at.)
+    pub(super) fn convoy_own(&mut self, target: &str) -> bool {
+        let c = &self.region.squads.convoy;
+        if c.phase.is_empty() || c.phase == "home" {
+            return false;
+        }
+        let Some(k) = c.trucks.iter().position(|i| {
+            target.strip_prefix("car:") == Some(self.region.fleet.cars[*i].id.as_str())
+        }) else {
+            return false;
+        };
+        if self.t > c.scold {
+            self.region.squads.convoy.scold = self.t + 25.0;
+            let (who, text) = if k == 0 {
+                ("Водитель Санчес", "Эй, наводчик! По своим бьёте!")
+            } else {
+                (
+                    "Водительница Ким",
+                    "Это мой грузовик! Стреляйте мимо, а не по мне!",
+                )
+            };
+            self.convoy_say(who, text);
+        }
+        true
+    }
+
     /// Those who lie in wait stand up and fight.
     pub(super) fn squad_wake(&mut self, ids: &[String], hostile: bool, at: V3) {
         let t = self.t;
@@ -504,7 +537,24 @@ impl World {
             wait = false;
         }
         let waited = if wait { c.waited + dt } else { 0.0 };
-        let rolls = matches!(c.phase.as_str(), "road" | "on");
+        // After the stop nobody leaves before the player sits down again.
+        let boards = c.phase == "on" && !c.aboard;
+        if boards {
+            let late = self.t - c.since;
+            if self.region.fleet.player.is_some() || wreck || late > BOARD_S {
+                self.region.squads.convoy.aboard = true;
+            } else if late > 32.0 && c.told & 64 == 0 {
+                self.region.squads.convoy.told |= 64;
+                self.convoy_say(
+                    "Водитель Санчес",
+                    "Садитесь в «Рысь», ждём вас. Одни через минуту поедем.",
+                );
+            }
+            for i in c.trucks.iter().copied().chain([c.apc]) {
+                self.fleet_halt(i, true);
+            }
+        }
+        let rolls = !boards && matches!(c.phase.as_str(), "road" | "on");
         if c.phase == "fight" && !wreck {
             if npc && c.told & 32 == 0 {
                 self.region.squads.convoy.told |= 32;
@@ -1039,12 +1089,19 @@ impl World {
         self.region.squads.convoy.mend_t = self.t;
         self.squad_call_in(&c.crew);
         self.convoy_phase("mend");
+        let burnt = c.trucks.iter().any(|i| self.region.fleet.cars[*i].wreck);
         self.convoy_say(
-            "Водитель Санчес",
-            if c.taken > 0 {
-                "Ушли. Часть ящиков унесли, остальное цело. Запасное колесо под кузовом, ключ в «Рыси», сзади."
+            if gone {
+                "Водительница Ким"
             } else {
-                "Отбились. Груз цел. Запасное колесо под кузовом, ключ в «Рыси», сзади. Поможете?"
+                "Водитель Санчес"
+            },
+            if burnt {
+                "Один грузовик сгорел, второй на ободе. Запасное колесо под кузовом, ключ в ящике «Рыси», справа. Поможете?"
+            } else if c.taken > 0 {
+                "Ушли. Часть ящиков унесли, остальное цело. Запасное колесо под кузовом, ключ в ящике «Рыси», справа."
+            } else {
+                "Отбились. Груз цел. Запасное колесо под кузовом, ключ в ящике «Рыси», справа. Поможете?"
             },
         );
     }
@@ -1080,7 +1137,7 @@ impl World {
 
     // ----- the wheel -----
 
-    /// `squad_kit {}`: the wheel wrench from the armoured car's rear box.
+    /// `squad_kit {}`: the wheel wrench from the armoured car's tool box.
     pub(super) fn a_squad_kit(&mut self, a: &Value) -> Res<Value> {
         let p = self.actor_pos(a)?;
         let c = self.region.squads.convoy.clone();
@@ -1089,7 +1146,7 @@ impl World {
         }
         let box_at = self.squad_box(c.apc);
         if dist(box_at, p) > 2.9 {
-            return Err("ключ в ящике «Рыси», сзади".into());
+            return Err("ключ в ящике «Рыси», справа".into());
         }
         self.region.squads.convoy.kit = true;
         let has = self
@@ -1108,11 +1165,12 @@ impl World {
         Ok(json!({"kit": true}))
     }
 
-    /// The box with tools at the rear of a vehicle.
+    /// The box with tools on a vehicle's right side, ahead of the gunner's
+    /// door.
     pub(super) fn squad_box(&self, i: usize) -> V3 {
         let c = &self.region.fleet.cars[i];
-        let l = self.fleet_def(i).map_or(2.6, |d| d.len * 0.5);
-        c.to_system([0.0, 1.2, l + 0.25])
+        let w = self.fleet_def(i).map_or(1.3, |d| d.wid * 0.5);
+        c.to_system([w + 0.14, 1.12, -0.5])
     }
 
     /// The wheel that waits for a pair of hands.
@@ -1145,7 +1203,7 @@ impl World {
                 .iter()
                 .any(|t| t.kind == "wrench" && t.carried());
         if !has {
-            return Err("нужен ключ: он в «Рыси», сзади".into());
+            return Err("нужен ключ: он в ящике «Рыси», справа".into());
         }
         if self.t - c.mend_t < JOB_S && c.mend > 0 {
             return Err("ещё не держится".into());
@@ -1170,7 +1228,7 @@ impl World {
             self.story_done("convoy_fixed");
             self.convoy_say(
                 "Водитель Санчес",
-                "Держит! По машинам. До мехцеха меньше километра.",
+                "Держит! По машинам, ждём вас в «Рыси». До мехцеха меньше километра.",
             );
         } else {
             self.story_done("convoy_fixed");
@@ -1252,6 +1310,13 @@ impl World {
             let _ = self.pay("n:garrison", "player", pay, "конвой: за бой");
         }
         self.convoy_say("Капитан заставы", text);
+        self.convoy_open();
+        self.fact("story", json!({"story": "convoy", "status": "open"}));
+        self.convoy_phase("home");
+    }
+
+    /// The story can be taken (again).
+    pub(super) fn convoy_open(&mut self) {
         if let Some(i) = self.region.story.index("convoy") {
             let s = &mut self.region.story;
             s.runs[i] = super::super::story::Run {
@@ -1262,8 +1327,6 @@ impl World {
                 s.active = None;
             }
         }
-        self.fact("story", json!({"story": "convoy", "status": "open"}));
-        self.convoy_phase("home");
     }
 
     /// After the story: everybody goes home when nobody looks.

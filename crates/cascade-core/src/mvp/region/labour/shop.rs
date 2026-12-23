@@ -176,6 +176,23 @@ impl World {
                 b.skew = num("skew").clamp(-30.0, 30.0);
                 Ok(json!({"off": b.off, "skew": b.skew}))
             }
+            "lift" => {
+                if p.guard {
+                    return Err("откройте щиток".into());
+                }
+                let b = p.blank.clone().ok_or("на штампе пусто")?;
+                let id = self.thing_make(
+                    "blank",
+                    json!({"g": b.g, "good": "metal", "module": {"cu_g": def.blank_cu}}),
+                    TLoc::Gone,
+                );
+                if let Err(e) = self.thing_to_hand(&id) {
+                    self.thing_gone(&id, "осталась на штампе");
+                    return Err(e);
+                }
+                self.region.labour.presses[i].blank = None;
+                Ok(json!({"thing": id}))
+            }
             "program" => {
                 let q = &mut self.region.labour.presses[i];
                 if q.phase != 0 {
@@ -306,8 +323,9 @@ impl World {
         let def = self.region.labour.data.plant.clone();
         let t = self.t;
         let what = a["do"].as_str().unwrap_or("");
+        // Trays stand on the shelf and on the cart at the post's input.
         let reach: &[&str] = if what == "take" {
-            &[&p.shelf]
+            &[&p.shelf, &p.spot]
         } else {
             &[&p.spot]
         };
