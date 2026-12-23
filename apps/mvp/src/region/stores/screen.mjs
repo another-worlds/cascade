@@ -47,8 +47,11 @@ export function createStoreScreen(R, X) {
     const gr = ui.ctx.createLinearGradient(0, y, 0, y + s);
     gr.addColorStop(0, on ? '#2a6478' : '#17394a'); gr.addColorStop(1, on ? '#1b4a5a' : '#0f2530');
     ui.rect(x, y, s, s, gr, 10);
-    const pic = X.picture(kind);
-    if (pic) { if (dim) ui.ctx.globalAlpha = 0.45; ui.ctx.drawImage(pic, x + 5, y + 5, s - 10, s - 10); ui.ctx.globalAlpha = 1; }
+    const pic = X.picture(kind), c = ui.ctx, long = X.long(kind), half = (s / 2 - 5) * (long ? 1.36 : 1);
+    if (!pic) return;
+    c.save(); if (dim) c.globalAlpha = 0.45;
+    c.translate(x + s / 2, y + s / 2); if (long) c.rotate(0.54);
+    c.drawImage(pic, -half, -half, half * 2, half * 2); c.restore();
   }
   /**
    * One thing: its picture, weight, litres, how it is, its name. `o`: `hint`
@@ -181,17 +184,23 @@ export function createStoreScreen(R, X) {
     const mine = at.store === h.store, inside = X.inside(d), s = mine ? X.phase(h, d.id) : null;
     ui.button({id: 'back', x: X0, y: 118, w: 210, h: 66, text: '← Назад', size: 38, align: 'center', onPress: () => { t.st.open = null; }});
     ui.text(d.name, X0 + 236, 166, 48, COL.text, {weight: 700, max: 990});
-    picture(ui, d.kind, X0, 204, 300, true);
-    const st = state(d, inside);
-    let y = 556;
-    ui.text(`${kg(grams(d, inside))} · ${litres(d.l ?? d.vol ?? 0)}`, X0 + 4, y, 38, COL.text, {weight: 600}); y += 46;
-    if (st) { ui.text(st[0], X0 + 4, y, 38, st[1], {weight: 700}); y += 44; }
-    if (mine && inside.length) {
-      ui.button({id: 'unpack', x: X0, y: 634, w: 420, h: 66, text: 'Разложить по полкам', size: 36, align: 'center', accent: true, hint: `вынуть всё: ${d.name}`, onPress: () => X.unpack(h, d)});
+    const st = state(d, inside), bag = inside.length > 0, w = kg(grams(d, inside)), l = litres(d.l ?? d.vol ?? 0);
+    picture(ui, d.kind, X0, 204, bag ? 220 : 300, true);
+    if (bag) {
+      // What is in it, by names, under the picture.
+      ui.text(w, X0 + 242, 250, 40, COL.text, {weight: 700}); ui.text(l, X0 + 242, 302, 38, COL.dim); if (st) ui.text(st[0], X0 + 242, 354, 38, st[1], {weight: 700});
       const seen = new Map(); for (const q of inside) seen.set(q.name, (seen.get(q.name) ?? 0) + 1);
-      let ly = 236;
-      for (const [name, n] of [...seen].slice(0, 6)) { ui.text(`${name}${n > 1 ? ` × ${n}` : ''}`, X0 + 316, ly, 32, COL.dim, {max: 170, min: 24}); ly += 46; }
-      if (seen.size > 6) ui.text(`и ещё ${seen.size - 6}`, X0 + 316, ly, 32, COL.dim);
+      const rows = [...seen], fit = rows.length > 4 ? 3 : 4;
+      rows.slice(0, fit).forEach(([name, n], i) => ui.text(`${name}${n > 1 ? ` × ${n}` : ''}`, X0 + 4, 468 + i * 42, 34, COL.text, {max: 470, min: 26}));
+      if (rows.length > fit) ui.text(`и ещё ${rows.length - fit}`, X0 + 4, 468 + fit * 42, 34, COL.dim);
+    } else {
+      ui.text(`${w} · ${l}`, X0 + 4, 554, 38, COL.text, {weight: 600});
+      if (st) ui.text(st[0], X0 + 4, 602, 38, st[1], {weight: 700});
+    }
+    if (mine && !(s && s.is !== 'comes')) {
+      const comes = s?.is === 'comes';
+      ui.button({id: 'take', x: X0, y: 634, w: bag ? 216 : 300, h: 66, text: comes ? 'Не везти' : 'Выдать', size: 38, align: 'center', accent: !comes, hint: `${comes ? 'не везти' : 'выдать'}: ${d.name}`, onPress: () => (comes ? X.cancel(h, d) : done(t, X.call(h, d)))});
+      if (bag) ui.button({id: 'unpack', x: X0 + 228, y: 634, w: 250, h: 66, text: 'Разложить', size: 38, align: 'center', hint: `вынуть всё на полки: ${d.name}`, onPress: () => X.unpack(h, d)});
     }
     const lx = X0 + 500, lw = 1280 - X0 - lx;
     if (s && s.is !== 'comes') { ui.text(s.is === 'lies' ? 'Вещь в люке: заберите её' : 'Вещь уходит в хранилище', lx, 250, 40, COL.dim); return true; }

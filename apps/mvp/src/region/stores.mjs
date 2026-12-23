@@ -82,11 +82,12 @@ export function createStores(R) {
     list.push(H);
   }
 
-  // ---------- pictures of the kinds that no shop sells ----------
+  // ---------- pictures of the kinds that no shop sells, and of the weapons by a passport ----------
   const shots = createShots(view.renderer), LOOK = {ingot: {good: 'alloy'}, chunk: {good: 'ore_fe'}, can: {ml: 500, ml_max: 500}, seedtray: {ml: 2300, ml_max: 2300}};
+  for (const [weapon, w] of Object.entries(R.data.forge?.weapons ?? {})) LOOK[w.thing] = {name: w.name, module: {type: 'weapon', weapon, parts: Object.fromEntries(Object.entries(w.start).map(([slot, id]) => [slot, {id, q: 600, own: false}]))}};
   let own = [];
   view.prepare.later(() => {
-    own = Object.entries(R.data.things ?? {}).filter(([, d]) => !(d.price > 0)).map(([k, d]) => [k, {name: d.name, ...LOOK[k]}]);
+    own = Object.entries(R.data.things ?? {}).filter(([k, d]) => !(d.price > 0) || LOOK[k]).map(([k, d]) => [k, {name: d.name, ...LOOK[k]}]);
     shots.order(own);
   }, () => { for (const [k, d] of own) shots.take(k, d); shots.done(); });
 
@@ -148,7 +149,7 @@ export function createStores(R) {
     for (const o of q.queue) l.push(row(o.thing));
     return l;
   }
-  const IN = {hand: 'в руке', belt: 'на поясе', hip: 'на бедре', sling: 'на ремне', back: 'на спине', pack: 'в рюкзаке'};
+  const IN = {hand: 'в руке', belt: 'на поясе', hip: 'на бедре', sling: 'на креплении', back: 'на спине', pack: 'в рюкзаке'};
   /** All that the player has on him: [{d, where: {at, word}}]. */
   function carried() {
     const p = R.st.person ?? {}, l = [], put = (d, at, word = IN[at]) => { if (d?.id) l.push({id: d.id, d, where: {at, word}}); };
@@ -226,7 +227,9 @@ export function createStores(R) {
     awake: () => !!st().items, items, inside, carried, phase, queue, way: () => st().way ?? [],
     count: (s) => st().n?.[s]?.[0] ?? 0, used: (s) => st().n?.[s]?.[1] ?? 0,
     hatchOf: (t) => list.find((h) => h.t === t),
-    picture: (kind) => R.hands.picture(kind) ?? shots.get(kind),
+    picture: (kind) => shots.get(kind) ?? R.hands.picture(kind),
+    /** A thing like a stick: its picture lies on the diagonal, so it is larger. */
+    long: (kind) => { const [a, b] = [...thingSize(kind)].sort((p, q) => q - p); return a > 0.3 && a > b * 2.6; },
     where: (id) => { for (const [store, l] of Object.entries(st().items ?? {})) { const d = l.find((x) => x.id === id); if (d) return {store, d}; } return null; },
     call: (h, d) => { const r = act('store_call', h, {thing: d.id}); return say(h, r, () => `Едет: ${d.name} · ${Math.ceil(r.s)} с`, 2.5); },
     cancel: (h, d) => say(h, act('store_cancel', h, {thing: d.id}), `Не поедет: ${d.name}`, 2.5),
@@ -297,7 +300,7 @@ export function createStores(R) {
   const GROUP = {city: 'city', station: 'station', belt_station: 'belt', settlement: 'moon'};
   const jumps = list.map((h) => {
     const s = mad(h.pos, h.n, FRONT + 0.72), look = add(mad(h.pos, h.n, FRONT), [0, 1.35, 0]);
-    return {id: `store_${h.id}`, label: `Хранилище · ${short(h.store)}, ${h.name.toLowerCase()}: дюжина разных вещей`, group: GROUP[h.place] ?? 'district', scenario: 'stores', stage: h.store, at: () => ({place: h.place, x: s[0], z: s[2], look, hint: h.pos[1]})};
+    return {id: `store_${h.id}`, label: `Хранилище · ${short(h.store)}, ${h.name[0].toLowerCase()}${h.name.slice(1)}: дюжина разных вещей`, group: GROUP[h.place] ?? 'district', scenario: 'stores', stage: h.store, at: () => ({place: h.place, x: s[0], z: s[2], look, hint: h.pos[1]})};
   });
 
   return {

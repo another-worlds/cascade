@@ -770,15 +770,19 @@ impl World {
         let t = self.thing(id).ok_or("нет такой вещи")?;
         let from = store_of(&t).ok_or("этого в хранилище нет")?.to_string();
         let here = &self.region.store.hatches[i].store;
-        let to: Vec<Value> = (data().stores.keys())
+        let mut to: Vec<(f64, Value)> = (data().stores.keys())
             .filter(|s| **s != from && (from == *here || *s == here))
             .filter(|s| self.region.store.hatches.iter().any(|h| h.store == **s))
             .filter_map(|s| {
                 let (credits, secs, joins) = self.post_price(&t, &from, s)?;
-                Some(json!({"store": s, "short": short(s), "credits": credits, "s": secs.round(),
-                    "joins": joins, "why": self.store_refuses(s, &t)}))
+                let v = json!({"store": s, "short": short(s), "credits": credits,
+                    "s": secs.round(), "joins": joins, "why": self.store_refuses(s, &t)});
+                Some((secs, v))
             })
             .collect();
+        // What gets it soonest stands first.
+        to.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let to: Vec<Value> = to.into_iter().map(|(_, v)| v).collect();
         Ok(json!({"thing": id, "from": from, "to": to}))
     }
 
@@ -1159,9 +1163,8 @@ impl World {
             !gone.contains(&t.id) && !matches!(&t.loc, TLoc::Box { id } if gone.contains(id))
         });
         let put = |w: &mut World, store: &str, kind: &str, extra: &str| {
-            let extra = serde_json::from_str(extra).unwrap_or(Value::Null);
             let place = store.to_string();
-            w.thing_make(kind, extra, TLoc::Store { place })
+            w.store_gift(kind, extra, TLoc::Store { place })
         };
         for (kind, extra) in DOZEN {
             put(self, stage, kind, extra);
@@ -1170,8 +1173,7 @@ impl World {
         for (bag, inside) in [("backpack", &BAG[..]), ("guncase", &CASE[..])] {
             let id = put(self, stage, bag, "null");
             for (kind, extra) in inside {
-                let extra = serde_json::from_str(extra).unwrap_or(Value::Null);
-                self.thing_make(kind, extra, TLoc::Box { id: id.clone() });
+                self.store_gift(kind, extra, TLoc::Box { id: id.clone() });
             }
         }
         for (store, kind, extra) in ELSEWHERE {
@@ -1194,6 +1196,21 @@ impl World {
             let _ = self.a_store_send(&a);
         }
         Some(Ok(json!({"store": stage, "things": DOZEN.len() + 2})))
+    }
+
+    /// A thing from the debugger; a weapon has its passport, as from a shop:
+    /// by it the long ones are drawn.
+    fn store_gift(&mut self, kind: &str, extra: &str, loc: TLoc) -> String {
+        let extra: Value = serde_json::from_str(extra).unwrap_or(Value::Null);
+        let start = (self.region.forge.data.weapons.get(kind)).map(|w| w.start.clone());
+        let Some(parts) = start else {
+            return self.thing_make(kind, extra, loc);
+        };
+        let id = self.arms_make(kind, &parts, 600, "арсенал", None, loc);
+        if let Some(t) = self.region.person.get_mut(&id) {
+            t.folded = extra["folded"] == true;
+        }
+        id
     }
 }
 

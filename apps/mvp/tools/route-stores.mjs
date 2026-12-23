@@ -159,7 +159,7 @@ await runBot('route-stores', async ({page, opt, log, check, shot, ev}) => {
     });
     await shot('city-home');
     const d = await ev(({id, name}) => {
-      const B = __bot, H = 'city_port'; B.jump('city-hangar-1'); B.wait(0.5);
+      const B = __bot, H = 'city_port'; B.jump('city-hangar-1-pad'); B.wait(0.5);
       const s = B.before(H); B.wait(0.4);
       B.press(H, `выдать: ${name}`); B.until(() => B.gate(H).lies, 30, 'something in the hatch');
       const r = B.take(H);
