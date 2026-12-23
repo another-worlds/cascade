@@ -60,6 +60,7 @@ are poses in the frame of the vehicle or the place.
 | `…/region/labour.rs` | work of the chain: mine face, intake, furnace, press, planter |
 | `…/region/shift.rs` | the pump at «Ледник» (find, mend, run) and the sorting shift at «Перевал» |
 | `…/region/forge.rs` | the big bench, modules, weapons, deep repair |
+| `…/region/nodes.rs`, `data/mvp-nodes.json` | the mechanisms of broken units: their motions in order, what each needs, where they sit on every vehicle (ADR 0093) |
 | `…/region/arms.rs`, `arms/*.rs`, `data/mvp-arms.json` | weapons as things: cells, heat, the racks and the desks, what is thrown, what the fallen leave (ADR 0082) |
 | `…/region/law.rs` | reputation, crimes, witnesses, records, fines, wanted, arrest; `law/amends.rs`: work instead of a fine, the way back to a good name |
 | `…/region/prison.rs` | the sentence and the work in «Тишина», the way out, the register's hack; `prison/next.rs`: the next step that is true now, what a capture takes and leaves; `prison/day.rs`: the meal, the count, the guard who looks away |
@@ -88,6 +89,7 @@ are poses in the frame of the vehicle or the place.
 | `apps/mvp/tools/region/daily.mjs`, `bodies.mjs`, `bodies.json` | the generator's side: where an everyday thing hangs, hidden solids for what only the look draws |
 | `…/src/region/net.mjs`, `labour.mjs`, `shift.mjs`, `forge.mjs`, `law.mjs`, `prison.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
 | `…/src/region/arms.mjs`, `arms/*.mjs`, `forge/long.mjs`, `forge/targets.mjs` | the shotgun, the submachine gun and the rifle in the hands, throws, racks, the desk; their shapes; the targets of both lanes |
+| `…/src/region/nodes.mjs`, `nodes/*.mjs`, `forge/repair.mjs` | the seven mechanisms of broken units, their signs from outside, the tester beside them, their sounds; the hands that work them |
 | `…/src/region/dust.mjs`, `cars/driver.mjs`, `cars/sounds.mjs` | dust, smoke, steam and sparks for everybody; the bots' driver; the vehicles' sounds |
 | `…/src/wrist/*` | the wristband's apps and the star map |
 | `apps/mvp/src/cockpit/index.mjs` | ship: the cockpit's half of the page: keys in the seat, the flight as the pilot feels it |
@@ -202,7 +204,8 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
             veins: {'place/spot': {rev, gone: [lump]}}, mined, held },   // rev: the face changed, ask `labour_look`
   forge:  { bench: {order: {recipe, kind, phase, parts, need, job}, stock, prices, spares, result, gauge},
             stand, range: {target, fired, shots, hits, group_cm, weapon}, faces: {target: the same}, gun: {range, every, damage, …}, pistol, fitted, bonus,
-            items: [{id, kind: 'module'|'weapon', rows, module}], jobs: […], repairs: [{id: '<car>/<part>', a, b, live, open, units, …}] },
+            items: [{id, kind: 'module'|'weapon', rows, module}], jobs: […], 
+            repairs: [{id: '<car>/<part>', machine, a, b, live, steps: [n], open, bolts, units: {unit: 'new'|'out'}, health, kit, shop, …}] },   // steps: how many times each motion is made; open: all of them; a unit not named is the old one
   arms:   { guns: {kind: {gun, left, name, parts, heat, hot_until}}, cells: {thing: units}, unpaid: {thing: {shop, slot, price, name}},
             shops: [{id, place, name, shut, goods: [{i, rack, id, kind, name, price, q}]}], sell: {shop, items: [{id, name, price, next} | {…, why}]},
             flying: [{id, kind, t0, boom, at, from}], clouds: [{id, at, r, t0, t1, grow}], cook, stun: {t0, until, k, at} | null, loot: [thing] },
@@ -563,17 +566,42 @@ In the core: `World::near` (`free`, `strike`, `wedged()`), and every solid of
 | Call | Meaning |
 | --- | --- |
 | `R.forge.bench.next()` | the next move at the bench in at most eight words: `{say, here, sub, at, slot}`; its wall, its screen and the lamps show the same |
-| `R.forge.bench.pointOf(what, slot, i)`, `.repair.pointOf(id, what, k)`, `.range.pointOf(…)`, `.fit.pointOf(…)` | the system point of what a hand touches there: the bots look at it |
-| `R.forge.busy()` | the dot is on a service box or a module's place: E belongs to it |
+| `R.forge.bench.pointOf(what, slot, i)`, `.range.pointOf(…)`, `.fit.pointOf(…)` | the system point of what a hand touches there: the bots look at it |
+| `R.forge.busy()` | the dot is on a broken unit or a module's place: E belongs to it |
 | `forge_choose {recipe, opts, job?}`, `_buy {good}`, `_load`, `_start`, `_place {slot, off, turn}`, `_fasten {slot, k}`, `_arm`, `_check`, `_take`, `_cancel` | from the choice to the thing in the hand |
 | `forge_open`, `_strip {slot}`, `_spare {part}`, `_insert {thing?}` | a weapon in the cradle: a unit off, another one on |
 | `forge_fit {thing, car?}`, `_unfit {thing}`, `_stand`, `_stand_take`, `_target` | a module on the suit, a vehicle or the ship; the test stand; a clean target |
-| `forge_repair_look`, `_measure {at}`, `_power {on}`, `_open {open}`, `_bolt`, `_pull {unit}`, `_put {unit, how}`, `_test`, `_patch`, `_swap`, all with `{id}` | the deep repair of a vehicle's part (ADR 0066) |
+| `forge_repair_look`, `_measure {at}`, `_power {on}`, `_step {step?, back?}`, `_open {open}`, `_bolt`, `_pull {unit}`, `_put {unit, how}`, `_test`, `_patch`, `_swap`, all with `{id}` | the deep repair of a vehicle's part (ADR 0066, 0093) |
 | `forge_job_take {id}`, `_job_hand {id}`, `_job_drop {id}` | the paid jobs of the bench; `kind`: `repair`, `module`, `weapon` |
 
 In the core others ask `forge_bonus(target, what)` (a factor, 1.0 without a module),
 `forge_gun(kind)` (the numbers of the player's weapon) and `forge_at_range(from, to)`
 (a shot inside the lane troubles nobody).
+
+### What the mechanisms of broken units give (`R.forge.repair`)
+
+A broken part of a vehicle (`battery`, `motor`, `cooler`, `computer`, `steer`, `gun`,
+`wheel_*`) is a mechanism of its own on the body. Its motions are data:
+`region().forge.nodes` = `{kinds: {kind: {name, power, steps: [{id, name, n, s, power:
+'any'|'off'|'on', why, open, shut}], lock, reads: {a, b}, units: {unit: {open}}}},
+places: {vehicle: {kind: {p, yaw, pitch?, s}}}}`. `reads` and `units.open` count steps.
+
+| Call | Meaning |
+| --- | --- |
+| `forge_repair_step {id, step?, back?}` | the next motion, or the last one back. The answer and the fact `repair_step`: `{step, n, of, back, open, shut}`. It refuses with the reason: under power, without it, out of order, over an empty seat |
+| `forge_repair_open {id, open}` | all the motions that are left, at once: for the bots and the workshop's men |
+| `.next(id)` | the next move at a mechanism with the cause in it: `{what, say, j, i, unit, which, secret, s, busy, p}`; `secret`: the player reads it off the table himself |
+| `.pointOf(id, what, k)` | the system point of `step`, `lock`, `unit`, `seat`, `power`, `a`, `b`, `tape`, `tag`, `screen` |
+| `.knee`, `.act`, `.cur`, `.cases` | on one knee before it (the view narrows to 52°); what the hand works now; the mechanism in reach; all of them |
+
+E held works a motion, and E that stays down goes on with the next plain move; the
+mouse along the handle's way makes it quicker. A step stands up. A new kind: a record in
+`mvp-nodes.json`, a file in `region/nodes/` with `build(B)` and its pose, a row in
+`nodes/sounds.mjs` and in `KINDS` of `nodes.mjs`.
+
+Debugger: `forge_node_<kind>` «Сломанный узел: …», the scenario `story_forge` with the
+stage `node_<kind>`. Bot: `route-forge.mjs --only=nodes [--kinds=wheel,gun]`. Pictures of
+the mechanisms without the game: `tools/nodes-shots.mjs` over `dev/nodes-bench.html`.
 
 ### What the weapons give (`R.arms`, the acts `arms_…`)
 

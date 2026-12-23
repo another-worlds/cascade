@@ -12,6 +12,8 @@ import {createLightPool} from '../src/game/lights.mjs';
 import {buildVehicle, loadVehicles, LIVERIES} from '../src/region/vehicle-models.mjs';
 import {placeOn, makeNode, motionsOf} from '../src/region/nodes.mjs';
 import {createTester} from '../src/region/nodes/tester.mjs';
+import {bandGeo} from '../src/region/nodes/signs.mjs';
+import {placeOf, solid} from '../src/region/nodes/common.mjs';
 import nodes from '../../../crates/cascade-core/data/mvp-nodes.json';
 import forge from '../../../crates/cascade-core/data/mvp-forge.json';
 
@@ -52,6 +54,14 @@ function mechanism(v, kind, part) {
 let t = 1;
 function draw() { t += 1; scene.updateMatrixWorld(); pool.update(); shadows.update([0, 0, 0], 5, t * 10); renderer.info.reset(); renderer.render(scene, camera); shadows.after(); }
 
+const extra = [];
+/** Where a probe goes, as the hands put it (forge/repair.mjs). */
+function socket(x, w) {
+  const m = x.B.grip[w], q = new THREE.Quaternion(), p = new THREE.Vector3(...placeOf(x.B.root, m.o)).applyMatrix4(x.root.matrix);
+  for (let o = m.o.parent; o && o !== x.B.root; o = o.parent) q.premultiply(o.quaternion);
+  q.premultiply(x.root.quaternion).multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...(m.n ?? [0, 0, 1])))).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.3, w === 'a' ? -0.25 : 0.25, 0)));
+  return {p, q};
+}
 const bench = {
   LIVERIES,
   shot(o) {
@@ -78,7 +88,15 @@ const bench = {
     stage.position.copy(eye).applyQuaternion(q).negate();
     v.lod(eye.length() > 12 ? eye.length() : 5);
     x.root.add(lamp); lamp.position.set(0, 0.45, 0.7); lamp.visible = o.lamp !== false;
-    if (o.tester) { tester.hang(v.group, x); tester.show({...o.tester, m: forge.machines[machine], node}, 1); } else tester.hang(null);
+    for (const m of extra) m.removeFromParent(); extra.length = 0;
+    if (o.tester) {
+      tester.hang(v.group, x); tester.show({...o.tester, m: forge.machines[machine]});
+      for (const w of ['a', 'b']) tester.wands[w].want = o.tester.probes ? 1 : 0;
+      for (let i = 0; i < 12; i++) tester.step(0.1, (w) => socket(x, w));
+      // The unit that was out lies on the shelf, dead.
+      for (const [i, id] of (o.tester.shelf ?? []).entries()) { const u = x.B.units[id], m = new THREE.Mesh(u.shape(true), solid()); tester.slot(i, m.position); tester.slotQ(m.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...u.lie))); m.position.y += u.big * x.s * 0.35; m.scale.setScalar(x.s); v.group.add(m); extra.push(m); }
+    } else tester.hang(null);
+    if (o.tape) { const {w, d, at = [0, 0, 0]} = x.def.tape; for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(bandGeo(w, d), solid()); b.position.set(...at); if (x.def.flat) b.rotation.set(-Math.PI / 2, 0, i * 1.05); else { b.position.y += (i - 1) * 0.085; b.rotation.z = (i - 1) * 0.09; } x.root.add(b); extra.push(b); } }
     shadows.apply(scene); pool.adopt(scene); draw(); draw();
     return {calls: renderer.info.render.calls, triangles: renderer.info.render.triangles};
   },
