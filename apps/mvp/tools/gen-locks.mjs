@@ -36,8 +36,9 @@ const NAMES = {
 /** A panel and the lever beside it on one plate, metres. */
 const PLATE = {w: 0.64, h: 0.58, y: 1.36};
 /** What only the look draws (pipes, a map, a shelf of bottles) is not in the data: here the other hand, other vents;
- *  a plate on rough rock stands `off` it on a bracket. Found by tools/route-locks.mjs --only=walls. */
-const OTHER_HAND = ['hub/lobby_lock/room', 'garrison/main_lock/room'], VENTS_AT = {'prison/far_lock': [0.12, 0.86]}, ROCK = {'prison/far_lock': 0.2};
+ *  a plate on rough rock or over a pilaster stands `off` the wall on a bracket. Found by tools/check-plates.mjs. */
+const OTHER_HAND = ['hub/lobby_lock/room', 'garrison/main_lock/room'], FARTHER = {'raiders/main_lock/room': 0.8}, VENTS_AT = {'prison/far_lock': [0.12, 0.86]};
+const OFF = {'prison/far_lock/room': 0.2, 'prison/far_lock/out': 0.2, 'works/range_lock/out': 0.125};
 
 // ----- the chamber that no place's data has
 
@@ -52,7 +53,7 @@ const OWN = {
     ],
     panels: [
       {at: 'room', pos: [2.5, 1.36, 428.9], n: [-1, 0, 0]},
-      {at: 'in', pos: [2.5, 1.36, 436.4], n: [-1, 0, 0]},
+      {at: 'in', pos: [2.5, 1.36, 436.4], n: [-1, 0, 0], off: 0.06}, // on the front of the cupboards
       {at: 'out', pos: [2.95, 1.36, 442.1], n: [0, 0, 1]},
     ],
     // The portals are collars in the passage: bodies meet them only here.
@@ -137,7 +138,7 @@ function chambers(id, P) {
     for (const i of [0, 1]) {
       const d = doors[i], face = d.faces[sg[i] > 0 ? 1 : 0], right = n === 2 ? sg[i] : -sg[i], half = (d.max[u] - d.min[u]) / 2;
       const at = (k) => { const p = [0, y + PLATE.y, 0]; p[n] = face; p[u] = mid(d, u) + k * right; return p; }, nv = [0, 0, 0]; nv[n] = sg[i];
-      const near = [0.46, 0.56, 0.66, 0.42, 0.8, 1, 1.25, 1.5, 1.8].map((q) => half + q), side = i ? 'out' : 'room', off = ROCK[`${id}/${name}`] ?? 0;
+      const side = i ? 'out' : 'room', near = [0.46, 0.56, 0.66, 0.42, 0.8, 1, 1.25, 1.5, 1.8].filter((q) => q >= (FARTHER[`${id}/${name}/${side}`] ?? 0)).map((q) => half + q), off = OFF[`${id}/${name}/${side}`] ?? 0;
       const q = plate(P, nv, at, near.flatMap((k) => (OTHER_HAND.includes(`${id}/${name}/${side}`) ? [-k] : [k, -k])));
       if (!q) throw new Error(`${id}/${name}: no free wall by the door ${d.id}`);
       if (off) { q.pos = v3(q.pos.map((v, a) => v + nv[a] * off)); q.off = off; }

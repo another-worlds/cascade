@@ -563,7 +563,8 @@ sources for the fixed pool (`game/lights.mjs`).
 
 A new building with `porch()` (`tools/region/kit.mjs`) gets its chamber by
 `node tools/gen-locks.mjs`; `node tools/check-air.mjs` floods every place of the moon from
-outside and names each room that is open to the vacuum and each door without a second one.
+outside and names each room that is open to the vacuum and each door without a second one;
+`node tools/check-plates.mjs BUILD_DIR` names what of a place's look covers a panel.
 
 ### What the ship gives (`R.aboard`, `cockpit.near`, `game.ship`)
 
