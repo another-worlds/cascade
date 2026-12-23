@@ -32,7 +32,20 @@ const bore = (K, z, r, at = AX) => K.add(new THREE.CircleGeometry(r, 20), P.bore
 
 const SHAPES = {
   body(K, o) {
-    const m = metalOf(o.own), light = o.id === 'body_light', heavy = o.id === 'body_heavy';
+    const m = metalOf(o.own), light = o.id === 'body_light', heavy = o.id === 'body_heavy', all = !o.piece;
+    if (heavy && (all || o.piece === 'legs')) legs(K, 0.0165, -0.0265, -0.231, 0.231, 0.0062);
+    if (heavy && o.piece === 'back') legs(K, 0.0285, -0.0265, -0.231, 0.231, 0.0062, true);
+    if (!light && (all || o.piece === 'stock')) {
+      // Two rails to the butt, the cheek's rest, the pad.
+      for (const y of [0.05, 0.01]) K.z([[0, 0], [0.0065, 0], [0.0065, 0.13], [0, 0.13]], P.steel, 0.112, [0, y], 14);
+      side(K, [[-0.128, 0.065], [-0.122, 0.057], [-0.128, 0.039], [-0.2, 0.039], [-0.206, 0.057], [-0.2, 0.065]], heavy ? 0.034 : 0.028, P.rubber, 0.004);
+      side(K, [[-0.228, 0.07], [-0.246, 0.064], [-0.25, -0.052], [-0.242, -0.064], [-0.228, -0.06]], heavy ? 0.044 : 0.034, P.graph, 0.003);
+      side(K, [[-0.247, 0.066], [-0.256, 0.058], [-0.26, -0.048], [-0.25, -0.062], [-0.246, -0.06]], heavy ? 0.047 : 0.036, heavy ? P.orange : P.rubber, 0.003);
+      if (o.piece && heavy) tenon(K, 0.112);
+    }
+    if (!heavy && (all || o.piece === 'leaf')) leaf(K);
+    if (o.piece && o.piece !== 'bare') return;
+    if (heavy) stockLatch(K); else knuckle(K);
     side(K, [[-0.108, 0.064], [-0.118, 0.052], [-0.118, 0], [-0.1, -0.014], [-0.06, -0.022], [0.076, -0.022], [0.086, -0.04], [0.176, -0.04], [0.186, -0.022], [0.285, -0.018], [0.298, -0.004], [0.298, 0.058], [0.292, 0.066], [-0.1, 0.066]], 0.05, m, 0.003);
     both((s) => {
       side(K, [[0.008, 0.055], [-0.012, 0.04], [-0.012, 0.006], [0.006, -0.01], [0.168, -0.01], [0.196, 0.014], [0.196, 0.046], [0.187, 0.055]], 0.006, P.white, 0.0018, s * 0.0262);
@@ -59,22 +72,13 @@ const SHAPES = {
       K.box([-0.0115, -0.115, -0.231], [0.0115, -0.109, -0.206], P.orange, 0.002);
     }
     if (heavy) {
-      // Two folded legs under the coil, their hinge, plates on the sides.
+      // The hinge of the two legs under the coil, plates on the sides.
       K.box([-0.024, -0.036, -0.248], [0.024, -0.012, -0.214], P.graph, 0.004);
       both((s) => {
-        K.z([[0, 0], [0.0062, 0], [0.0062, 0.235], [0, 0.235]], P.steel, -0.462, [s * 0.0165, -0.0265], 14);
-        K.z([[0, 0], [0.0088, 0], [0.0088, 0.03], [0, 0.03]], P.rubber, -0.474, [s * 0.0165, -0.0265], 14);
         side(K, [[0.012, 0.05], [0.004, 0.04], [0.004, 0.024], [0.176, 0.024], [0.184, 0.032], [0.184, 0.05]], 0.0055, P.slate, 0.0016, s * 0.0312);
         for (const f of [0.02, 0.168]) screwX(K, s * 0.0342, 0.037, -f);
       });
       K.box([-0.02, 0.066, 0.13], [0.02, 0.078, 0.2], P.rubber, 0.004);
-    }
-    // Two rails to the butt, the cheek's rest, the pad.
-    if (!light) for (const y of [0.05, 0.01]) K.z([[0, 0], [0.0065, 0], [0.0065, 0.13], [0, 0.13]], P.steel, 0.112, [0, y], 14);
-    if (!light) {
-      side(K, [[-0.128, 0.07], [-0.122, 0.062], [-0.128, 0.044], [-0.2, 0.044], [-0.206, 0.062], [-0.2, 0.07]], heavy ? 0.034 : 0.028, P.rubber, 0.004);
-      side(K, [[-0.228, 0.07], [-0.246, 0.064], [-0.25, -0.052], [-0.242, -0.064], [-0.228, -0.06]], heavy ? 0.044 : 0.034, P.graph, 0.003);
-      side(K, [[-0.247, 0.066], [-0.256, 0.058], [-0.26, -0.048], [-0.25, -0.062], [-0.246, -0.06]], heavy ? 0.047 : 0.036, heavy ? P.orange : P.rubber, 0.003);
     }
     K.box([-0.035, -0.021, -0.216], [-0.025, -0.003, -0.186], P.steel, 0.0015);
     K.mark(print('СЕВЕР', {w: 320, h: 72, bg: '#e6eaed', fg: '#20262b', weight: 800}), 0.086, 0.0194, [-0.0294, 0.031, -0.082], '-x', P.white);
@@ -293,15 +297,44 @@ function mount(K) {
   K.box([-0.0145, 0.0765, -0.15], [0.0145, 0.0945, -0.05], P.graph, 0.002);
   for (const z of [-0.066, -0.134]) K.box([-0.0215, 0.0765, z - 0.009], [-0.013, 0.0885, z + 0.009], P.gun, 0.0015);
 }
+/** Two legs under the coil: `y`, `z` their hinge, `L` how far they go forward; `back`: pushed in and turned back past the cell. */
+function legs(K, x, y, z, L, r, back = false) {
+  both((s) => {
+    const at = [s * x, y], n = back ? 0.2 : L;
+    K.z([[0, 0], [r, 0], [r, n], [0, n]], P.steel, back ? z : z - n, at, 14);
+    K.z([[0, 0], [r + 0.0018, 0], [r + 0.0018, 0.1], [0, 0.1]], P.gun, back ? z + 0.02 : z - 0.12, at, 14);
+    K.z([[0, 0], [0.0088, 0], [0.0088, 0.028], [0, 0.028]], P.rubber, back ? z + n - 0.018 : z - n - 0.012, at, 14);
+  });
+}
+/** The tongue by which a butt sits in its body (seen when it is off). */
+function tenon(K, z) { K.box([-0.0095, 0.008, z - 0.026], [0.0095, 0.046, z + 0.006], P.steel, 0.0015); K.box([-0.0105, 0.02, z - 0.02], [0.0105, 0.03, z - 0.01], P.brass, 0.001); }
+/** The latch of the butt at the body's back, closed: an orange lever on the left. */
+function stockLatch(K, z = 0.094, x = -0.0265, y = 0.02) {
+  K.x([[0, 0], [0.0062, 0], [0.0062, 0.005], [0.005, 0.006], [0, 0.006]], P.steel, x - 0.005, [y, z], 18);
+  K.box([x - 0.0045, y - 0.0045, z - 0.03], [x + 0.0005, y + 0.0045, z + 0.002], P.orange, 0.0015);
+}
+/** The hinge at the body's front, on its right: the pin with the body's leaf, and the leaf that goes with the front half. */
+export const HINGE = {x: 0.0395, z: -0.302};
+function knuckle(K) {
+  K.box([0.0275, 0.008, -0.296], [0.0345, 0.052, -0.262], P.steel, 0.0015);
+  for (const y of [0.013, 0.047]) K.add(cyl(0.0036, 0.0022, 0.0006, 10), P.dark, {r: [0, 0, -PI / 2], p: [0.0345, y, -0.272]});
+  for (const [y0, h] of [[0.006, 0.014], [0.04, 0.014]]) K.add(cyl(0.0062, h, 0.0008, 18), P.steel, {p: [HINGE.x, y0, HINGE.z]});
+  K.add(cyl(0.0034, 0.056, 0.0008, 12), P.orange, {p: [HINGE.x, 0.002, HINGE.z]});
+  K.box([0.0335, 0.008, -0.302], [HINGE.x, 0.019, -0.29], P.steel, 0.001); K.box([0.0335, 0.041, -0.302], [HINGE.x, 0.052, -0.29], P.steel, 0.001);
+}
+function leaf(K) {
+  K.add(cyl(0.0062, 0.0192, 0.0008, 18), P.steel, {p: [HINGE.x, 0.0204, HINGE.z]});
+  K.box([0.0335, 0.021, -0.338], [HINGE.x + 0.0025, 0.039, -0.302], P.steel, 0.0012);
+}
 function boss(K) { K.box([-0.108, 0.08, -0.066], [-0.09, 0.1, -0.034], P.steel, 0.002); }
 void cell; void FONT; void box;
-Object.assign(SHAPES, longShapes({side, both, winding, disc, crystal, screwX, bore, mount, AX}));
+Object.assign(SHAPES, longShapes({side, both, winding, disc, crystal, screwX, bore, mount, legs, tenon, stockLatch, AX}));
 
-/** The merged geometry of a part: {def, id, own, label}; `open`: without what a hand moves on it. */
-export function partGeo(id, def, {own = false, label = null, open = false} = {}) {
-  return once(`part:${id}:${own ? 1 : 0}:${label ?? ''}${open ? ':open' : ''}`, () => {
+/** The merged geometry of a part: {def, id, own, label}; `open`: without what a hand moves on it; `piece`: only this piece of a body (`bare`, `stock`, `leaf`, `legs`, `back`). */
+export function partGeo(id, def, {own = false, label = null, open = false, piece = null} = {}) {
+  return once(`part:${id}:${own ? 1 : 0}:${label ?? ''}${open ? ':open' : ''}${piece ? `:${piece}` : ''}`, () => {
     const K = new Kit();
-    SHAPES[def.shape](K, {id, own, len: def.len ?? 0, label, open});
+    SHAPES[def.shape](K, {id, own, len: def.len ?? 0, label, open, piece});
     // A silencer is drawn round its own middle: its seat hangs on the barrel's end.
     if (def.on !== 'barrel') K.all({p: def.c.map((v) => -v)});
     return K.merge();

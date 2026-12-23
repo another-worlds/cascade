@@ -1319,6 +1319,7 @@ impl World {
         m["type"] = json!("weapon");
         m["weapon"] = json!(o.recipe);
         m["own"] = json!(own);
+        super::gunkit::checked(&mut m);
         if let Some(x) = self.region.person.get_mut(&id) {
             x.empty_g = g;
             x.module = Some(m.clone());
@@ -1437,6 +1438,8 @@ impl World {
         if t.owner.is_some() && !t.stolen {
             return Err("оно ещё не ваше: сначала оплатите".into());
         }
+        self.gunkit_mend(&t)?;
+        let t = self.thing(&t.id).ok_or("нет такой вещи")?;
         self.forge_service(&t, None);
         Ok(json!({"thing": t.id}))
     }
