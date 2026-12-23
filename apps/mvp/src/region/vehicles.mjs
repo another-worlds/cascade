@@ -25,6 +25,7 @@ import {VOICES} from '../audio/voices.mjs';
 import {SHOTS} from '../audio/shots.mjs';
 import {addCarSounds} from './cars/sounds.mjs';
 import {createDriver} from './cars/driver.mjs';
+import {createSeatHands} from './cars/arms.mjs';
 import {containers} from './net/crates.mjs';
 
 addCarSounds(VOICES, SHOTS);
@@ -422,6 +423,9 @@ export function createVehicles(R) {
     return 0;
   }
 
+  // His own hands on the yoke or on the gun (cars/arms.mjs).
+  const seatHands = createSeatHands(() => R.hands?.rig, () => R.devices?.wrist?.open);
+
   // The goods that a truck of the network carries are no things of the player's: all of them in a few draws (net/crates.mjs).
   const crates = containers(data.goods, 72, 'truck-loads');
   view.scene.add(crates.group);
@@ -482,6 +486,8 @@ export function createVehicles(R) {
       c.m.engine((has(c, FLAG.engine) || s) && !wreck);
     }
     if (me && !g.anim) dash(cars[me.i], dt);
+    const sat = me && !g.anim ? cars[me.i] : null;
+    seatHands.hold(sat?.m.grips?.[sat.def.seats[me.seat].id] ?? null, dt);
     drawLoads(eye);
     R.dust.draw(eye);
   }
@@ -555,7 +561,7 @@ export function createVehicles(R) {
     if (s.seats[h.seat]) return [`${h.c.def.short}: место занято`, ''];
     if (s.locked && !mine) return [`${h.c.def.name}: заперт`, s.owner === 'garage' ? 'аренда — у стойки гаража' : 'чужая машина'];
     // Another's wheel: the crime is named before it is done (law.rs, `car_theft`).
-    if (seat.id === 'driver' && !mine && !['player', 'raiders', ''].includes(s.owner ?? '')) return [`E — угнать чужой ${{rover: 'вездеход', truck: 'грузовик', apc: 'броневик', buggy: 'багги'}[h.c.kind] ?? 'вездеход'}`, 'увидят — патруль и срок на каторге «Тишина»'];
+    if (seat.id === 'driver' && !mine && !['player', 'raiders', ''].includes(s.owner ?? '')) return [`E — угнать чужой ${{rover: 'вездеход', truck: 'грузовик', apc: 'броневик', buggy: 'багги'}[h.c.kind] ?? 'вездеход'}`, ['prison', 'escaped'].includes(R.st.law?.status) ? 'караул услышит мотор' : 'увидят — патруль и срок на каторге «Тишина»'];
     return [`E — ${seatName[seat.id] ?? 'сесть'}`, `${h.c.def.name} · заряд ${Math.round(s.energy)} %`];
   }
 

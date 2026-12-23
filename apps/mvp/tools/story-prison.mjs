@@ -387,6 +387,20 @@ async function serve() {
   await shot('things');
   await step('up and out', (B) => { B.walk([[-1, -41.4], [2.6, -41.4], [10.4, -39.8], [13.4, -39.8], [30.8, -39.8], [31.4, -37], [20.6, -33.6], [16, -22.6], [16, -18.8], [16, -15], [14.6, -8], [5.6, 11], [4.6, 26], [2.3, 47], [2.3, 56]], {tol: 0.3, max: 240}); return {phase: B.S().phase, ...B.where()}; });
   await shot('gate');
+  await step('the rover home', (B) => {
+    const V = B.R.vehicles, law = () => B.R.st.law, at = B.g.frames.prison.toSys(B.R.spot('prison', 'free_rover').spot.pos), c = V.near(at, 7)[0];
+    if (!c) B.stop('no rover waits at the gate');
+    const p = B.g.frame.toLocal(V.toSys(c, c.def.seats[0].exit)), crimes = law().crimes?.length ?? 0;
+    B.walk([[p[0], p[2]]], {tol: 0.3});
+    B.eyes(V.toSys(c, V.handle(c, 0)));
+    const visor = B.R.prompt();
+    B.key('KeyE'); B.go(2.5);
+    if (!V.riding) B.stop(`not in the seat: ${JSON.stringify(visor)}`);
+    V.autoTo({node: 'settlement'}, {speed: 21, safe: false});
+    B.go(25);
+    if ((law().crimes?.length ?? 0) > crimes || c.pos.every((v, k) => Math.abs(v - at[k]) < 60)) B.stop(`the way home: ${JSON.stringify([law().status, law().crimes, V.auto?.left])}`);
+    return {riding: V.riding.id, visor, left: Math.round(V.auto?.left ?? 0), status: law().status};
+  });
   const end = await page.evaluate(() => ({t: __mvp.game.g.t, p: __mvp.region.st.prison}));
   report.ways[way].game_s = +(end.t - t0).toFixed(1);
   check('served, the gate opened, the things are back', end.p.phase === 'none' && end.p.things_back !== false, end.p);

@@ -6,6 +6,8 @@
 import {MODE} from '../game/frames.mjs';
 
 const OLD = new Set(['power', 'hull', 'shield', 'fuel', 'boost']);
+/** The lift of a whole ship, m/s² (flight.rs, A_SIDE). */
+const LIFT = 14.7;
 
 export function createAlerts({W, game, C}) {
   const g = game.g;
@@ -22,9 +24,11 @@ export function createAlerts({W, game, C}) {
     const add = (id, text, level) => out.push({id, text, level});
     const F = C.flight;
     if (fly && F.height != null) {
-      const sink = -F.vs, h = Math.max(0, S.clear);
-      if (sink > 12 && h / sink < 4.5 && h < 2500) add('pull', 'ТЯНИ ВВЕРХ', 2);
-      else if (h < 60 && sink > Math.max(S.assist ? 6 : 4, h / 3)) add('sink', `СНИЖЕНИЕ ${sink.toFixed(0)} М/С`, 1);
+      // By the way the ship needs to stop with all its lift: «down» itself is
+      // planned with half of it (flight.rs, sink_cap) and never rings.
+      const sink = -F.vs, h = Math.max(0, S.clear), stop = sink * sink / (2 * LIFT * Math.max(0.1, Y.gain?.total ?? 1));
+      if (sink > 12 && h < 2500 && h < stop + sink * 0.7) add('pull', 'ТЯНИ ВВЕРХ', 2);
+      else if (h < 60 && sink > 4 && h < stop * 1.5 + sink * 0.35) add('sink', `СНИЖЕНИЕ ${sink.toFixed(0)} М/С`, 1);
       if (h < 30 && S.speed < 30 && sink > 0.4 && g.gearTarget < 0.5) add('gear', 'ШАССИ УБРАНО', 2);
       if (h < 25 && g.gearTarget > 0.5 && F.tilt > 15) add('tilt', `НАКЛОН ${F.tilt.toFixed(0)}°`, 1);
     }

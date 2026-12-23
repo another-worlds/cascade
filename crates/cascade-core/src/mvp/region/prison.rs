@@ -402,7 +402,9 @@ pub fn fixed() -> Value {
 
 /// Is a place-local point outside the walls of the yard?
 fn outside(p: V3) -> bool {
-    p[1] > -1.0 && (p[0].abs() > 52.0 || p[2] < -56.0 || p[2] > 50.0)
+    let over = p[1] > -1.0 && (p[0].abs() > 52.0 || p[2] < -56.0 || p[2] > 50.0);
+    // The old workings end at 80 m; past them the plain may lie lower.
+    over || p[0].hypot(p[2]) > 130.0
 }
 
 impl World {
