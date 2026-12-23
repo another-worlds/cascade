@@ -302,7 +302,7 @@ try {
     await bot('before it', 'advance', 0.6);
     const id = (await bot('what is broken', 'repairs')).list.find((x) => x.includes(' battery '))?.split(' ')[0];
     await bot('look', 'move', id);
-    const h = await bot('E held', 'hold', id, 16);
+    const h = await bot('E held', 'alone', id, 16);
     report.pass.held = h.did.filter((x) => x.startsWith('step')).length >= 1 && h.did.filter((x) => x.startsWith('measure')).length === 2 && h.did.every((x) => x.endsWith(' ok'));
   }
   if (want('truck')) {

@@ -218,7 +218,7 @@ export function installForge() {
       return hit && last.ok ? out : {...out, failed: `${id}: ${JSON.stringify(out)} ${why()}`};
     },
     /** E held down and nothing else: how far the mechanism goes by itself. */
-    hold: (id, s) => {
+    alone: (id, s) => {
       settled(id);
       const n = R.log.length;
       M.input({KeyE: true}); for (let i = 0; i < s * 60; i++) M.advance(1 / 60); M.input({KeyE: false}); M.advance(0.2);
