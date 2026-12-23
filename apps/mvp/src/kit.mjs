@@ -425,7 +425,8 @@ uniform vec3 uKitCol[${N.length}]; uniform vec3 uKitPar[${N.length}];`)
   };
   m.userData.eye = uniforms.uKitEye.value;
   m.userData.dim = uniforms.uKitDim;
-  m.customProgramCacheKey = () => `kit:${name}`;
+  // The city's kits have one list of materials (models/city.py): one program draws them all.
+  m.customProgramCacheKey = () => `kit:${kits[name].drawn ? 'city' : name}`;
   return m;
 }
 
@@ -467,7 +468,7 @@ export function buildKit(name, group, {at = [0, 0, 0], env = null, rooms: behind
   // What moves: a freight platform, a crane, the engine's rings.
   const movers = head.moving.map((m) => {
     const mesh = rooms[m.room].mesh;
-    if (m.kind === 'spin') {
+    if (m.at) {
       // The geometry is shared between the copies of a kit: it is moved to its own middle once.
       if (!mesh.geometry.userData.centred) { mesh.geometry.translate(-m.at[0], -m.at[1], -m.at[2]); mesh.geometry.userData.centred = true; }
       mesh.position.set(...m.at);
@@ -506,6 +507,8 @@ export function buildKit(name, group, {at = [0, 0, 0], env = null, rooms: behind
     for (const m of movers) {
       if (!m.mesh.visible) continue;
       if (m.kind === 'spin') { m.mesh.quaternion.setFromAxisAngle(m.axis, (time * m.speed) % (Math.PI * 2)); continue; }
+      // A wheel under a rope turns as far as its platform (an earlier mover of the list) has gone.
+      if (m.kind === 'wheel') { m.mesh.quaternion.setFromAxisAngle(m.axis, movers[m.of].mesh.position.y / m.r); continue; }
       // A row of equal things: one step on, and it is the same row again.
       if (m.kind === 'loop') { const f = (time * m.speed / m.span) % 1; m.mesh.position.set(...[0, 1, 2].map((i) => m.back[i] + (m.move[i] - m.back[i]) * f)); continue; }
       // There, a wait, back, a wait; the ends are soft.
