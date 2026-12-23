@@ -436,7 +436,7 @@ export function createAir({renderer, camera, lamps}) {
   /**
    * @param to   {frame: {x, y, z} the place's axes in the system, eye: [x, y, z] in it, group: its Object3D}
    * @param want the look here (the fields of `look`); it is reached softly
-   * @param own  {boxes: [min, max] | null, beams, jets} in the place's metres
+   * @param own  {box: [min, max] | null, room, beams, jets, glows} in the place's metres
    */
   function gather(to, want, own, dt, time) {
     const k = dt > 0 ? 1 - Math.exp(-dt * 2.5) : 1;
@@ -461,18 +461,26 @@ export function createAir({renderer, camera, lamps}) {
       let top = n.s; while (top.parent && top.parent.parent) top = top.parent;
       const ours = top === to.group;
       if (a && !ours) continue;            // a lamp of a closed room in another place
+      if (a?.unseen) continue;             // it only lights: what glows is among own.glows
       near.push({...n, a, score: n.out + (a && a.room !== own.room ? 6 : 0)});
+    }
+    // Lamps that are painted into a place and only glow (region/air.mjs): [x, y, z, reach, r, g, b, its room], the place's metres.
+    for (const q of own.glows ?? []) {
+      const out = Math.hypot(q[0] - e[0], q[1] - e[1], q[2] - e[2]) - q[3];
+      if (out < 60) near.push({glow: q, a: q[7], score: out + (q[7].room !== own.room ? 6 : 0)});
     }
     near.sort((a, b) => a.score - b.score);
     const edge = near.length > LAMPS ? near[LAMPS].score : 1e9;
     for (let i = 0; i < LAMPS; i++) {
       const n = near[i];
       if (!n || n.score > 160) { U.uLp.value[i].w = 0; break; }
-      p.set(n.x, n.y, n.z).applyMatrix3(U.uToP.value);
-      const reach = n.s.distance || 40, fade = Math.max(0, Math.min(1, (edge - n.score) / 3));
+      const g = n.glow;
+      if (g) p.set(g[0] - e[0], g[1] - e[1], g[2] - e[2]); else p.set(n.x, n.y, n.z).applyMatrix3(U.uToP.value);
+      const reach = g ? g[3] : n.s.distance || 40, fade = Math.max(0, Math.min(1, (edge - n.score) / 3));
       U.uLp.value[i].set(p.x, p.y, p.z, reach);
-      const c = n.s.color, w = n.s.intensity * fade, a = n.a;
-      U.uLc.value[i].set(c.r * w, c.g * w, c.b * w, a?.cone ?? 0);
+      const a = n.a;
+      if (g) U.uLc.value[i].set(g[4] * fade, g[5] * fade, g[6] * fade, a.cone);
+      else { const c = n.s.color, w = n.s.intensity * fade; U.uLc.value[i].set(c.r * w, c.g * w, c.b * w, a?.cone ?? 0); }
       const A = U.uLa.value[i], B = U.uLb.value[i], ax = a?.dir ?? DOWN;
       U.uLd.value[i].set(ax[0], ax[1], ax[2], 0);
       if (a) { A.set(a.min[0] - e[0], a.min[1] - e[1], a.min[2] - e[2], a.from ?? -0.1); B.set(a.max[0] - e[0], a.max[1] - e[1], a.max[2] - e[2], a.to ?? 0.95); }
