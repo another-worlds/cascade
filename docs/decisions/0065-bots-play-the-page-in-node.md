@@ -57,3 +57,7 @@ is the way open, does the step close, is the money right.
 - The bots find real faults. In the prison a way up was walled in and a stair had a
   slit (commit `78a187a`). A car over the cells was thrown into the sky (commit
   `b531634`).
+- **The start screen and its cards have not been played in real time yet.** Three
+  runs of `live-start.mjs` between 05:41 and 05:59 ended before the page was open,
+  the first for lack of memory, the others by a timeout. The pictures and the frame
+  times of 05:07 and 05:17 come from the debugger's starts.
