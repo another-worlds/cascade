@@ -152,7 +152,9 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
          events: [{id, kind: 'raid'|'shortage'|'lost'|'found'|…, t, node?, road?, x?, z?, text, until}],
          jobs: [{id, kind: 'freight'|'escort'|'work'|…, title, org, from?, to?, good?, units?, pay, rep, text,
                  status: 'open'|'taken'|'done'|'failed', steps: [{text, done, now}], target?: {place?, spot?, x?, z?, label}, until?}] },
-  labour: { stations: [{place, spot, kind, state, …}], pay },
+  labour: { stations: [{place, spot, kind: 'intake'|'furnace'|'press'|'planter', state, …}],
+            jobs: [{id, node, board, org, title, text, pay, rep, status: 'open'|'active'|'done', have, need, unit, steps, act, drop}],
+            veins: {'place/spot': {rev, gone: [lump]}}, mined, held },   // rev: the face changed, ask `labour_look`
   forge:  { benches: {…}, items: [{id, kind: 'module'|'weapon', …}], jobs: […], repairs: […] },
   law:    { rep: {org: n}, rank: {org: name}, wanted: {org: 0…3}, fine, crimes: […],
             status: 'free'|'wanted'|'arrest'|'transport'|'prison'|'escaped', sentence_s, left_s },
@@ -178,6 +180,22 @@ loader; `net_job_take`, `net_job_drop`, `net_job_out {job}` at a board):
 A line's `k` is the share of the last hour it worked. The council's water of
 «Сухой кран»: E at the filler's panel of `icework`, or by itself for the
 driver in the cab; it is taken off by itself in dock 2 of the settlement.
+
+Work by hand (`labour`): every gram comes from a face or from a node's stock
+and goes into a thing, a stock or the shop's floor.
+
+| Act | What the hands do |
+| --- | --- |
+| `labour_look {place, spot}` | the six lumps of a `face`, their seams and how far each is drilled |
+| `labour_drill {place, spot, u, v, power, on}` | the bit on the rock, about 15 times a second; answers the drill's gauge and what broke off |
+| `labour_pick {thing, box?}` | a chunk into the pack or an ore box, the drill stays in the hand |
+| `labour_weigh {place, spot, thing?, all?}`, `labour_unweigh`, `labour_sell` | on the scale of an `intake`, back, sold: a receipt `{n, t, lines, g, pay, merit_s}`; in prison time off the sentence, not money |
+| `labour_load`, `labour_unload`, `labour_melt {do: 'start'\|'set'\|'tilt'\|'take'}` | the small crucible at a furnace's desk: own chunks or the shop's ore, `heat` and `blow`, the pour, the ingots |
+| `labour_press {do: 'take'\|'set'\|'move'\|'lift'\|'program'\|'guard'\|'push'}` | the hand press of «Север»; `push {left, right}` are the two buttons |
+| `labour_plant {do: 'take'\|'bench'\|'valve'\|'lift'\|'rack'}` | the planting post of «Оранжереи» |
+| `labour_job {job, quit?, wrist?}` | a norm of a node, taken at its board; what is done counts by itself, a full one pays and opens again after 7 minutes |
+
+A chunk and an ingot remember their origin: `module: {vein, by: 'player', …}`.
 
 A `thing`: `{id, kind, name, g, ml?, ml_max?, charge?, good?, quality?, module?,
 loc: {at: 'hand'|'hands'|'belt'|'pack'|'sling'|'hip'|'back'|'world'|'locker'|'spot', …}, pos?}`.

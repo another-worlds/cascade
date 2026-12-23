@@ -109,7 +109,7 @@ export function createLabour(R) {
     jumps: [
       {id: 'labour-vein', label: 'Забой: у жилы с буром в руках', group: 'district', scenario: 'story_forge', stage: 'vein', at: {place: 'camp', spot: 'face_5', d: 1.75}},
       {id: 'labour-scale', label: 'Весы лагеря: три куска соли в ранце', group: 'district', scenario: 'story_forge', stage: 'scale', at: {place: 'camp', x: 18.2, z: -38.55, look: [18.2, 1.75, -40.7]}},
-      {id: 'labour-furnace', label: 'Печь: четыре своих куска в ранце', group: 'district', scenario: 'story_forge', stage: 'furnace', at: {place: 'smelter', x: 0.75, z: -27.75, look: [0.4, 1.25, -29.1]}},
+      {id: 'labour-furnace', label: 'Печь: четыре своих куска в ранце', group: 'district', scenario: 'story_forge', stage: 'furnace', at: {place: 'smelter', x: 0.8, z: -27.3, look: [0.82, 1.2, -29.1]}},
       {id: 'labour-press', label: 'Пресс «Севера»: норма на шесть деталей', group: 'district', scenario: 'story_forge', stage: 'press', at: {place: 'works', x: -13.3, z: -44.62, look: [-13, 1.45, -46.35]}},
       {id: 'labour-planter', label: 'Посадочный пост: шесть кассет рассады', group: 'district', scenario: 'story_forge', stage: 'planter', at: {place: 'farm', x: 7.9, z: -18.95, look: [8.7, 1.5, -20.7]}},
     ],
