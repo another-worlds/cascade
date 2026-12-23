@@ -48,7 +48,7 @@ export function createUses(ctx) {
     const holds = (to, top) => { const z = to.clone().normalize().negate(), y = top.clone(); y.addScaledVector(z, -y.dot(z)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(y, z), y, z)).multiply(QH); };
     let film = 0, eaten = 0, inHand = false, n = 0, peeled = false;
     const tab = () => { const a = film * FOLD; return V(TAB.x, HINGE.y + TAB.z * Math.sin(a), HINGE.z + TAB.z * Math.cos(a)).applyMatrix4(T); };
-    const A = V(0.05, 0.42, 0.906).normalize(), qTab = handQ([0.25, -0.50, -0.83], [-0.35, 0.75, -0.40]), qBar = holds(az.clone().negate(), up), qLips = holds(A, V(1, 0.04, -0.07));
+    const A = V(0.05, 0.42, 0.906).normalize(), qTab = handQ([0.75, 0.15, -0.62], [-0.2, 0.6, 0.75]), qBar = holds(az.clone().negate(), up), qLips = holds(A, V(1, 0.04, -0.07));
     const bar = V(-0.0285, 0.0175, 0.030).applyMatrix4(T), lips = V(0.006, -0.072, -0.122);
     const atMouth = () => V().copy(A).multiplyScalar(-Math.max(0.012, FREE - BAR * eaten)).add(lips);
     const pose = POSES.pinch, atLipsNow = {w: () => wrist(atMouth(), qLips), q: qLips, pose, k: 0.7}, low = {w: wrist(V(-0.035, -0.195, -0.235), qLips), q: qLips, pose, k: 0.7}, onTab = {w: () => wrist(tab(), qTab), q: qTab, pose, k: 0.7};

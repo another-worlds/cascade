@@ -91,6 +91,7 @@ export function createRest(R) {
     const spot = spotOf(place, spot0), frame = g.frames[place];
     if (!spot || !frame) return false;
     const end = rested(kind, spot);
+    R.hands.empty();
     g.seated = false; g.anim = null; g.crouch = false;
     g.frame = frame; g.head = {yaw: 0, pitch: 0};
     g.body.pos = (spot.exit ?? spot.pos).slice(); g.body.vel = [0, 0, 0]; g.body.grounded = true; g.body.crouch = 0; g.body.yaw = kind === 'lie' ? edge(spot).yaw : yawOf(spot); g.body.pitch = 0;

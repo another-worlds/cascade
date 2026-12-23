@@ -3412,7 +3412,7 @@
       {"id":"hostel_bed_4","kind":"bed","pos":[-5.93,0.55,-3.3],"yaw":90,"exit":[-5.93,0,-2.35]},
       {"id":"hostel_bed_5","kind":"bed","pos":[-6.3,0.55,3.4],"yaw":-180,"exit":[-5.35,0,3.4]},
       {"id":"hostel_bed_6","kind":"bed","pos":[-3.8,0.55,3.4],"yaw":-180,"exit":[-4.75,0,3.4]},
-      {"id":"hostel_diner_table","kind":"table","pos":[4.2,0.76,-1.6],"size":[1.6,0.8],"things":[{"kind":"cup","at":[0.45,0.12]},{"kind":"ration","at":[-0.3,-0.1]},{"kind":"bottle","at":[-0.5,0.2]}]},
+      {"id":"hostel_diner_table","kind":"table","pos":[4.2,0.76,-1.6],"size":[1.6,0.8],"things":[{"kind":"cup","at":[0.64,0.2]},{"kind":"ration","at":[-0.3,-0.1]},{"kind":"bottle","at":[-0.5,0.2]}]},
       {"id":"hostel_diner_1","kind":"seat","pos":[3.8,0.46,-2.34],"yaw":-180,"exit":[3.8,0,-3.09]},
       {"id":"hostel_diner_2","kind":"seat","pos":[4.6,0.46,-2.34],"yaw":-180,"exit":[4.6,0,-3.09]},
       {"id":"hostel_diner_3","kind":"seat","pos":[3.8,0.46,-0.86],"yaw":0,"exit":[3.8,0,-0.11]},

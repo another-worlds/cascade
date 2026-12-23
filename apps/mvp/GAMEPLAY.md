@@ -159,7 +159,7 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
 { t,
   person: { water, air_s, air_max_s, breathing: 'suit'|'room', health,
             hand, hands, belt: [4], sling, hip, back: {…thing, items: [thing]},
-            mass_g, vol, vol_max, lamp, world: [thing with pos], lockers: {id: [thing]} },
+            mass_g, vol, vol_max, lamp, world: [thing with pos], lockers: {id: [thing]}, cars: {id: [thing]} },
   vehicles: [{ id, idx, kind, livery, owner, name, place?, locked, energy, hull, hull_max,
                cells: [item id|null], parts: {wheel_fl: 0…100, …}, wreck, rented }],
   net: { nodes: { id: { status: 'ok'|'short'|'stopped'|'captured', why, known,
@@ -239,7 +239,21 @@ town tells the fact `person_hit {place, spot, name, at, s}`: they sit on
 their heels for `s` seconds, and it is a crime `wound`.
 
 A `thing`: `{id, kind, name, g, ml?, ml_max?, charge?, good?, quality?, module?,
-loc: {at: 'hand'|'hands'|'belt'|'pack'|'sling'|'hip'|'back'|'world'|'locker'|'spot', …}, pos?}`.
+loc: {at: 'hand'|'hands'|'belt'|'pack'|'sling'|'hip'|'back'|'world'|'locker'|'box'|'car'|'spot', …}, pos?}`.
+
+Things by hand (`person`), everything within 2.5 m of the eyes:
+
+| Act | What the hands do |
+| --- | --- |
+| `thing_take {thing}` | from the world, a tray, a locker, a box or a car's bed into the hand, a big one into both |
+| `thing_draw {slot}`, `{thing}`, `{from: 'hip'\|'sling'\|'back'}` | from the belt (0…3), the pack or the body into the hand; the same again puts it away |
+| `thing_stow {thing?, to?: 'pack', slot?}` | away: where such things go, into the pack, on a place of the belt |
+| `thing_drop {pos?}`, `thing_throw {vel, pos?}` | down at the point under the gaze, else at the feet; a throw answers its `path` every `dt` seconds |
+| `thing_put {into: box id}`, `{place, spot}`, `{car}` | into a hand box that stands near, a locker, the last cell of a rover or a truck (480 l; no crate goes there then) |
+| `thing_use {thing?}` | a sip of 125 ml, a meal, the air bottle, the medpen, a battery for the carbine |
+| `thing_fill {place, spot, thing?}`, `person_sip {place, spot}` | under the tap while E is held; a sip from the hand. A dry tap answers `{dry: true, text}` |
+| `vend_buy {thing: kind}` | at a `vend`: it falls into the tray, the price is the node's |
+| `person_lamp {on}` | the helmet's lamp |
 
 ## Places of the district
 
@@ -332,6 +346,19 @@ is null), but rock and ice keep their numbers for the work at a face. A tool
 that draws without a card sets `globalThis.keepPageCopies` before the page. Lights: `PointLight`/`SpotLight` objects are only
 sources for the fixed pool (`game/lights.mjs`).
 
+### What the hands and the seats give (`R.hands`, `R.rest`)
+
+| Call | Meaning |
+| --- | --- |
+| `R.hands.held()`, `.full` | `{id, kind, group, data}` of what the hand holds, or null; both hands carry a big thing |
+| `R.hands.play(clip, {target, s, at, run, end, two})`, `.busy` | the hand goes to a system point and back: `reach`, `take`, `put`, `press`, `turn`, `pull`, `lever`, `insert`, `hold`; `run` at the share `at` of `s` seconds |
+| `R.hands.show(on)`, `.empty()`, `.quiet` | no arms (a seat, a turret, handcuffs); free hands (to the belt, the pack or the feet); the eyes work with a device, nothing idle may cover it |
+| `R.hands.addFocus((eye, out) => out.push({kind, id, p, r, reach, lines(), press(code), keys?}))` | something of a part for the dot and E, chosen together with the things |
+| `R.hands.pack`, `.lockers`, `.boxes`, `.beds`, `.taps`, `.vend` | the parts of `hands/*.mjs`: `pack.open()`, `pack.on` |
+| `R.rest.sit(place, spot)`, `.lie(…)`, `.up()`, `.state` | down and up with the body's movement; `'sit'`, `'lie'`, `'moving'` or null |
+| `R.rest.wakeIn(place, bed)`, `.sitIn(place, seat)` | at once and with free hands: a waking, a start |
+| `thingMesh(kind, data)`, `thingShell(group)` (`things.mjs`) | the model of a thing; one geometry of it for an outline |
+
 ### What the vehicles, the roads and the dust give (`R.vehicles`, `R.roads`, `R.dust`)
 
 | Call | Meaning |
@@ -354,10 +381,10 @@ sources for the fixed pool (`game/lights.mjs`).
 | On foot | |
 | --- | --- |
 | E | act: take, put, press, sit, lie, board; hold E: work, fill, drag |
-| F | use what is in the hand (drink, eat, drill, tester) |
+| F | use what is in the hand (drink, eat, drill, tester); open or shut a hand box under the dot |
 | G | put away: hand → pack; with nothing in the hand: take off the last thing |
-| X | drop, put down where you look |
-| Q | the last tool of the belt |
+| X | put down where the outline shows (the wheel turns it); hold X: throw |
+| Q | the last thing put away, back into the hand |
 | I | the pack, opened in front of you |
 | 1, 2 | multitool, carbine; 3–6 the belt |
 | C | crouch; Z lie prone is not used |
