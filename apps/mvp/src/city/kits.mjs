@@ -23,6 +23,9 @@ import terminalHead from '../../models/terminal_parts.json';
 import customsParts from '../../models/customs_parts.bin';
 import customsLight from '../../models/customs_light.webp';
 import customsHead from '../../models/customs_parts.json';
+import padParts from '../../models/pad_parts.bin';
+import padLight from '../../models/pad_light.webp';
+import padHead from '../../models/pad_parts.json';
 
 export const CITY_FILES = {
   court: [courtParts, courtLight, courtHead],
@@ -32,6 +35,7 @@ export const CITY_FILES = {
   cross: [crossParts, crossLight, crossHead],
   terminal: [terminalParts, terminalLight, terminalHead],
   customs: [customsParts, customsLight, customsHead],
+  pad: [padParts, padLight, padHead],
 };
 
 /** How the air and the picture look in these places (game/looks.mjs says what the numbers are). */

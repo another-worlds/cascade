@@ -7,9 +7,10 @@ Alex, 22.12: «мы не должны себя чувствовать слишк
 So the way from the flat to the ship is a chain of small rooms inside the
 port's body: passages 5 to 7 m wide, ceilings of 3 to 5 m, something to look
 at every 2 to 4 m, a turn before 35 m; the big things (the shaft, the engine
-hall, the ship's berth) are seen from its edge. The plan is hub.json, which
-the colliders are made from too. Writes hub_parts.bin,
-hub_parts.json and hub_light.webp.
+hall) are seen from its edge. The plan is hub.json, which the colliders are
+made from too. The walk from «Двор 7» to the ship and the berth have models of
+their own (src/city/kits.mjs). Writes hub_parts.bin, hub_parts.json and
+hub_light.webp.
 """
 import json
 import math
@@ -207,120 +208,12 @@ def service(k):
         k.box((d[3] + .02, 0, d[2]), (d[3] + .2, 2.6, d[5]), 'wall', 0)
 
 
-def berth(k):
-    """The ship's berth: a deck over the drop between three working walls, open to the west and to the sky."""
-    B = PLAN['berth']
-    x0, yb, z0, x1, _, z1 = B['deck']
-    deck = [(x, y, z) for x in range(int(x0) + 1, int(x1), 5) for z in range(int(z0) + 1, int(z1), 5) for y in (1.65,)]
-    air = [(-136 - d * 1.4, 8 + d * .55, z) for d in (0, 12, 30, 60, 110) for z in (-14, 0, 14)] + [(-136, y, z) for y in (14, 24, 36, 60) for z in (-12, 0, 12)]
-    k.room('berth', 6, sun=1, eyes=deck + air + k.eyes('gangway', step=3))
-    r = k.r
-    # The deck: plates of 4 m, a grate gutter along the walls, a lit kerb on the drop.
-    pad = (-148, -16, -124, 16)
-    nx, nz = 15, 12
-    for i in range(nx):
-        for j in range(nz):
-            a, c = x0 + (x1 - x0) * i / nx, z0 + 1 + (z1 - z0 - 2) * j / nz
-            k.box((a + .015, -.08, c + .015), (a + (x1 - x0) / nx - .015, -.0, c + (z1 - z0 - 2) / nz - .015), 'plate', .02)
-    k.box((x0, -.7, z0), (x1, -.6, z1), 'dark', 0)
-    for z in (z0, z1 - 1):
-        for i in range(30):
-            a = x0 + (x1 - x0) * i / 30
-            k.box((a + .02, -.05, z), (a + (x1 - x0) / 30 - .02, -.01, z + 1), 'grate', 0)
-        for i in range(12):
-            a = x0 + 2 + (x1 - x0 - 4) * i / 11
-            k.box((a - .6, -.35, z + .46), (a + .6, -.32, z + .54), 'amber', 0)
-    k.box((x0 - .5, yb, z0), (x0, .12, z1), 'dark', .04)
-    k.box((x0 - .52, -.3, z0), (x0 - .46, -.2, z1), 'amber', 0)
-    k.box((x0 + .25, .0, z0 + 1), (x0 + .7, .012, z1 - 1), 'hazard', 0)
-    # The painted ways: from the gangway to the ship's ramp, the carts' lane along the south wall.
-    for a, c in (((-100.5, -18.6), (-122.6, -18.45)), ((-100.5, -14.5), (-116.4, -14.35)), ((-122.75, -18.6), (-122.6, -11)), ((-116.4, -14.5), (-116.25, -7)), ((-103, 16.6), (-156, 16.75))):
-        k.box((a[0], 0, a[1]), (c[0], .003, c[1]), 'white', 0)
-    for i in range(6):
-        k.box((-104 - i * 2.4, 0, -16.9), (-105.2 - i * 2.4, .003, -16.1), 'orange', 0)
-    # Hoses and cables from the walls to the pad's edge.
-    for z0_, z1_, x, rr, m in ((z0 + .6, -16.8, -128, .07, 'rubber'), (z0 + .6, -16.8, -128.5, .05, 'orange'), (z1 - .6, 17.2, -134, .07, 'rubber'), (z1 - .6, 17.2, -134.6, .045, 'teal')):
-        n = 9
-        pts = [(x + math.sin(i * 1.1 + x) * .5 * min(1, i / 2, (n - i) / 2), rr, z0_ + (z1_ - z0_) * i / n) for i in range(n + 1)]
-        for p, q in zip(pts, pts[1:]):
-            k.tube(p, q, rr, m, n=8, caps=False)
-            k.ball(q, rr, m, n=8)
-        k.box((x - .3, 0, z1_ - .2), (x + .3, .3, z1_ + .3), 'hazard', .03)
-    k.t_rail([x0, 0, z0, x0 + .1, 1.1, z1], '-z')
-    # The three walls: people's height first, then two storeys of works.
-    N, S = B['north'], B['south']
-    walls = [('-z', N[4], x0, x1, []), ('+z', S[4], x0, x1, []), ('+x', B['h'], z0, z1, [(-19, -14, 3.4)])]
-    for s, top, _, _, holes in walls:
-        box = [x0, 0, z0, x1, 4.4, z1]
-        w = k.wall(box, s, holes, ['panel', 'pipes', 'cabinet', 'vent', 'door', 'panel', 'glass'], 5.0, light=2)
-        w.box(w.t0, w.t1, 4.4, 5.0, -.3, .6, 'dark', .06)
-        k.gallery(w, w.t0, w.t1, 5.0, 1.9)
-        y = 6.6
-        n = round((w.t1 - w.t0) / 7.5)
-        w.box(w.t0, w.t1, 5.0, top, .55, .7, 'dark', 0)
-        for i in range(n + 1):
-            t = w.t0 + (w.t1 - w.t0) * i / n
-            t = max(w.t0 + .5, min(w.t1 - .5, t))
-            w.box(t - .5, t + .5, 5.0, top + 1.0, -.45, .7, 'dark', .08)
-            w.box(t - .1, t + .1, 6, top - 1, -.5, -.45, 'steel', 0)
-            w.box(t - .35, t + .35, top - 3.4, top - 2.8, -1.5, -.4, 'dark', .05)
-            w.box(t - .3, t + .3, top - 3.46, top - 3.4, -1.45, -.9, 'warm' if i % 2 else 'cold', 0)
-            if i % 2:
-                a, c = w.p(t, top - 3.5, -1.2), w.p(t, 0, -7.5)
-                k.spot(a, c, SODIUM if i % 4 == 1 else 0xdceaff, 1.0 * math.pi * (top - 3.5) ** 2, angle=74, soft=.8, reach=34, air=.6, radius=.25)
-        k.storeys(w, n, 5.1, top)
-        if top > 14:
-            k.gallery(w, w.t0, w.t1, 12.6, 1.9)
-        w.box(w.t0, w.t1, top - .5, top + 1.1, -.3, .8, 'dark', .08)
-        w.box(w.t0, w.t1, top + .2, top + .34, -.33, -.28, 'amber', 0)
-        # Floor lamps on the wall at people's height.
-        for i in range(n):
-            t = w.t0 + (w.t1 - w.t0) * (i + .5) / n
-            w.box(t - .5, t + .5, 4.25, 4.32, -.28, -.1, 'warm', 0)
-            if i % 2 == 0:
-                k.spot(w.p(t, 4.2, -.25), w.p(t, 0, -1.6), WARM, 1.2 * math.pi * 17, angle=100, soft=.8, reach=9, radius=.15)
-    k.portal('x', -100.2, -19, -14, 3.4, .8, strip='warm')
-    e = Side(k, [x0, 0, z0, x1, 4.4, z1], '+x')
-    k.sign(e, -16.5, 4.66, -.33, 5.0, .5, 'ТЕРМИНАЛ 1', 'place')
-    k.sign(e, 18, 8.2, -.02, 6, 6, '1', 'number')
-    w = Side(k, [x0, 0, z0, x1, 20, z1], '-z')
-    k.sign(w, -130, 9.6, -.55, 13, 2.0, 'КАСКАД · ПЛОЩАДКА 1', 'wall')
-    # Two service arms over the stern, folded; hoses on the deck; a stair to the gallery.
-    for z, s in ((z1, 1),):
-        for x in (-147, -125):
-            k.box((x - .5, 6.4, z - 7.6), (x + .5, 7.6, z + .2), 'orange', .08)
-            k.box((x - .7, 6.0, z - 8.4), (x + .7, 8.0, z - 7.2), 'dark', .08)
-            k.tube((x, 6.0, z - 7.8), (x, 2.4, z - 7.8), .14, 'rubber', n=10)
-            k.box((x - .3, 1.9, z - 8.1), (x + .3, 2.4, z - 7.5), 'hazard', .04)
-    n = 24
-    for i in range(n):
-        x, y = -124 + i * .36, 5.0 * (i + 1) / n
-        k.box((x, y - .05, z0 + .1), (x + .34, y, z0 + 1.2), 'grate', 0)
-    for z in (z0 + .08, z0 + 1.22):
-        L = math.hypot(n * .36, 5)
-        k.obox((-124 + n * .18, 2.4, z), (L, .28, .06), 'dark', rz=math.atan2(5, n * .36), cut=.01)
-        k.obox((-124 + n * .18, 3.5, z), (L, .05, .05), 'brass', rz=math.atan2(5, n * .36), cut=.01)
-    for i in range(0, n, 4):
-        k.tube((-124 + i * .36, 5 * (i + 1) / n, z0 + 1.22), (-124 + i * .36, 5 * (i + 1) / n + 1.1, z0 + 1.22), .02, 'steel', n=6)
-    # Vapour off the cold tanks, steam from the gutters.
-    for p, a, r0, r1, c, d in (((-146.5, 4.0, -21), (2.0, 5.5, 2.5), .35, 1.8, (.42, .40, .38), .55), ((-157, 3.6, 22.4), (2.5, 5.0, -2.0), .3, 1.6, (.42, .40, .38), .55),
-                               ((-112, .0, 25.4), (.6, 4.2, -.8), .25, 1.0, (.40, .30, .20), .9), ((-134, .0, -23.4), (.6, 4.6, 1.0), .25, 1.1, (.40, .30, .20), .9), ((-103, 7.0, -23.2), (1.0, 6, 1.5), .3, 1.6, (.40, .32, .24), .6)):
-        k.jet(p, a, r0, r1, c, d, speed=1.2)
-    # What hangs under the deck, seen on the way in.
-    for z in range(int(z0) + 4, int(z1), 8):
-        k.box((x0, -3, z - .4), (x1, -.7, z + .4), 'dark', .05)
-        k.tube((x0 + 2, -3, z), (x1, -20, z), .7, 'steel', n=12)
-    for t in PLAN['berth_things']:
-        k.thing(t)
-
-
 def main():
     k = Dress('hub', 7, PLAN['rooms'], paint=PAINT, glow=GLOW, pools=True)
     house(k)
     to_train(k)
     engine(k)
     service(k)
-    berth(k)
     # The things of the plan go to the room they stand in.
     for t in PLAN['things']:
         c = [(t['box'][i] + t['box'][i + 3]) / 2 for i in range(3)]
@@ -331,26 +224,22 @@ def main():
         k.thing(t)
     # The walk from «Двор 7» to the ship has kits of its own: here only their light, at the mouths that open into them.
     k.area((47.2, 1.5, -48.0), (0, -.2, -1), 2.7, 2.4, 0x9ccdf5, 9)
-    k.area((-99.9, 1.7, -16.5), (-1, -.1, 0), 4.6, 2.8, 0xffc890, 12)
     k.area((-31.25, 1.7, -10.4), (0, -.12, 1), 3.2, 2.8, 0x9fd8cc, 12)
     # The light of the spots where people stand and walk.
-    stuff = PLAN['things'] + PLAN['berth_things']
+    stuff = PLAN['things']
     for g, q in enumerate(k.rooms):
-        b = [*PLAN['berth']['deck'][:1], 0, PLAN['berth']['deck'][2], PLAN['berth']['deck'][3], 0, PLAN['berth']['deck'][5]] if q['name'] == 'berth' else R[q['name']]['box'] if q['name'] in R else None
+        b = R[q['name']]['box'] if q['name'] in R else None
         if b is None:
             continue
         k.group = g
-        for x, y, z in grid(b, 5 if q['name'] == 'berth' else 2.2, (1.15,), .5):
+        for x, y, z in grid(b, 2.2, (1.15,), .5):
             if any(t['box'][0] - .04 < x < t['box'][3] + .04 and t['box'][2] - .04 < z < t['box'][5] + .04 and t['box'][4] > 1.1 for t in stuff):
                 continue
             k.probe((x, y, z))
     if MODE != 'nocull':
         k.cull()
     k.pack(4096, 2048)
-    blocks = [[x0, y0, z0, x1, y1, z1] for x0, y0, z0, x1, y1, z1 in MASS['strelka']] + [[10, 12, -96, 66, 156, -48], [66, 0, -100, 112, 11.5, -72], [112, 0, -98, 340, 8, 98], PLAN['berth']['north'], PLAN['berth']['south'], [20, -2, -112, 66, 10, -97]]
-    # The walls of the berth are dressed 0.7 m deep: the blocks behind them step back.
-    blocks[-3] = [-160, -14, -40, -100, 20, -24.75]
-    blocks[-2] = [-160, -14, 26.75, -100, 27, 42]
+    blocks = [[x0, y0, z0, x1, y1, z1] for x0, y0, z0, x1, y1, z1 in MASS['strelka']] + [[10, 12, -96, 66, 156, -48], [66, 0, -100, 112, 11.5, -72], [112, 0, -98, 340, 8, 98], [20, -2, -112, 66, 10, -97]]
     k.bake(blocks, samples={'grey': 48, 'nocull': 32, 'draft': 256}.get(MODE, 1200), sky=(.16, .135, .110), sun=1.9)
     k.write(HERE)
 

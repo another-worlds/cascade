@@ -482,12 +482,13 @@ def strelka():
     for z in range(int(z0), int(z1) + 2, 4):
         for x in (x0 - 1.6, x1 + 1.2):
             m.box((x, y0 + 2.8, z - 0.2), (x + 0.4, y0 + 6.6, z + 0.2), 'm_dark')
-    # The berth from outside: two working walls hung on brackets over the drop.
+    # The berth from outside: a wall and low works hung on brackets over the drop; their inner 3.6 m with the niches are drawn by make_pad.py.
     B = HUB['berth']
     for k, s in (('north', '-z'), ('south', '+z')):
         x0, y0, z0, x1, y1, z1 = B[k]
-        q = (x0, y0, z0, x1, y1, z1 - .75) if k == 'north' else (x0, y0, z0 + .75, x1, y1, z1)
+        q = (x0, y0, z0, x1, y1, z1 - 3.6) if k == 'north' else (x0, y0, z0 + 3.6, x1, y1 - .35, z1)
         m.box(q[:3], q[3:], 'm_hull', .3)
+        m.box((x0, y0, z1 - 3.6 if k == 'north' else z0), (x1, -.12, z1 if k == 'north' else z0 + 3.6), 'm_hull', .3)
         m.clad(q, ('-x', s), ribs=9, band=14, lamps=2, y0=y0 + 1)
         for x in range(int(x0) + 6, int(x1), 12):
             zz = (q[2] + q[5]) / 2

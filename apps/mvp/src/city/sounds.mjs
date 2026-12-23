@@ -78,7 +78,7 @@ Object.assign(VOICES, {
   }},
 });
 
-/** Where it sounds, in the city's metres: the voice, the point, the metres of full level and of silence, the level; room: the kind of room it stands in (a yard if not said). */
+/** Where it sounds, in the city's metres: the voice, the point, the metres of full level and of silence, the level; room: the kind of room it stands in (a yard if not said, 'open' under the sky). */
 const POINTS = [
   // «Двор 7»: the noodle bar, its tables, the laundry, the intakes of the tower.
   {voice: 'kitchen', at: [50.9, 22.1, -33.6], ref: 2.2, far: 24, gain: 0.085},
@@ -106,6 +106,11 @@ const POINTS = [
   // «Досмотр»: the scanner hums, the air runs in the black ducts.
   {voice: 'transformers', at: [-84.9, 22.4, -16.9], ref: 2, far: 15, gain: 0.08, room: 'passage'},
   {voice: 'pumps', at: [-85.0, 20.9, -11.8], ref: 2, far: 14, gain: 0.05, room: 'passage'},
+  // «Площадка 1»: the fans of the engine hall, the pumps under the gallery and in the works, the trolley on the girder.
+  {voice: 'fans', at: [-100.6, 28.0, -2.2], ref: 8, far: 50, gain: 0.12, room: 'open'},
+  {voice: 'pumps', at: [-128.0, 21.0, -23.0], ref: 2.5, far: 20, gain: 0.07, room: 'open'},
+  {voice: 'pumps', at: [-136.0, 21.2, 28.0], ref: 3, far: 26, gain: 0.10, room: 'open'},
+  {voice: 'winch', at: [-131.0, 38.4, 23.5], ref: 8, far: 46, gain: 0.05, room: 'open'},
 ];
 /** What is heard now and then: a one-shot, where, the seconds between two of them. */
 const NOW_AND_THEN = [
@@ -117,6 +122,10 @@ const NOW_AND_THEN = [
   // The dispatcher over the portals of «Терминал 1».
   {shot: 'pa', at: [-78.6, 27.6, -16.0], ref: 9, far: 60, gain: 0.22, every: [46, 78], then: ['announce', 2.0, 0.17], room: 'hall'},
   {shot: 'clunk', at: [-67.0, 21.4, -9.0], ref: 4, far: 26, gain: 0.14, every: [8, 19], room: 'hall'},
+  // The workshop of the berth, the trolley at the end of its rails, the dispatcher in the strip window.
+  {shot: 'clink', at: [-111.0, 21.2, 29.0], ref: 3, far: 28, gain: 0.45, every: [4, 11], room: 'open'},
+  {shot: 'clunk', at: [-150.0, 33.0, 23.5], ref: 9, far: 60, gain: 0.20, every: [14, 30], room: 'open'},
+  {shot: 'pa', at: [-111.6, 26.5, -23.6], ref: 10, far: 70, gain: 0.20, every: [52, 88], then: ['announce', 2.0, 0.16], room: 'open'},
 ];
 
 /**
@@ -125,7 +134,7 @@ const NOW_AND_THEN = [
  */
 export function cityVoices(T, {eye, room, t, rnd, toEar, fall, fire}) {
   // Through a doorway a place is heard fainter.
-  const near = (q) => (room === (q.room ?? 'yard') ? 1 : 0.4) * fall(Math.hypot(q.at[0] - eye[0], q.at[1] - eye[1], q.at[2] - eye[2]), q.ref, q.far);
+  const near = (q) => ((room ?? 'open') === (q.room ?? 'yard') ? 1 : 0.4) * fall(Math.hypot(q.at[0] - eye[0], q.at[1] - eye[1], q.at[2] - eye[2]), q.ref, q.far);
   for (const q of POINTS) {
     const k = near(q);
     if (k > 0.004 && k * q.gain > (T[q.voice]?.gain ?? 0)) T[q.voice] = {gain: q.gain * k, pos: toEar(q.at), tc: 0.15};

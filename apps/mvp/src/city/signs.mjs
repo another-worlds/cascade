@@ -4,7 +4,7 @@
 // boards in Blender (City.board, models/city.py), lorville.mjs lays them all on
 // one picture and asks this file to paint them.
 //
-//   c-name    the name of a door or a way: {text, tag?, arrow?}
+//   c-name    the name of a door or a way: {text, tag?: a word or one of the pictures, arrow?}
 //   c-board   a big board: {text, sub, tag, arrow, note}
 //   c-food, c-menu   a kitchen's name and its prices
 //   c-poster  a poster: {text, sub, tag: which picture}
@@ -150,7 +150,9 @@ const PAINT = {
     g.fillStyle = YELLOW;
     if (s.tag || s.arrow) {
       cut(g, x, y, b, b, b * 0.2, [1, 0, 1, 0]); g.fill();
-      if (s.arrow) arrow(g, x + b / 2, y + b / 2, b * 0.66, s.arrow, BLACK); else words(g, s.tag, x + b / 2, y + b * 0.54, b * 0.84, b * 0.8, BLACK, {weight: 900, align: 'center'});
+      if (s.arrow) arrow(g, x + b / 2, y + b / 2, b * 0.66, s.arrow, BLACK);
+      else if (MARK[s.tag]) { g.save(); g.translate(x + b / 2, y + b / 2); MARK[s.tag](g, b * 0.78, BLACK, YELLOW); g.restore(); }
+      else words(g, s.tag, x + b / 2, y + b * 0.54, b * 0.84, b * 0.8, BLACK, {weight: 900, align: 'center'});
     } else hatch(g, x, y, b * 0.72, b, YELLOW, b * 0.36);
     const tx = x + (s.tag || s.arrow ? b : b * 0.72) + h * 0.2;
     words(g, s.text, tx, h * 0.46, h * 0.54, w - tx - h * 0.2, WHITE, {space: 0.03});

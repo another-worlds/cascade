@@ -338,8 +338,8 @@ const MASSES = JSON.parse(readFileSync(resolve(here, '../models/masses.json'), '
 // The walk from the flat to the ship, rooms inside the port's body (Alex,
 // 22.12: dense and intimate): one plan for the colliders and the model.
 const HUB = JSON.parse(readFileSync(resolve(here, '../models/hub.json'), 'utf8'));
-// What stands in the main places besides hub.json: decks, stairs, galleries, rails, frames (city stages 1 to 4).
-const [COURT, WELL, MARKET, CROSS, TERMINAL, CUSTOMS] = ['court', 'well', 'market', 'cross', 'terminal', 'customs'].map((n) => JSON.parse(readFileSync(resolve(here, `../models/${n}.json`), 'utf8')));
+// What stands in the main places besides hub.json: decks, stairs, galleries, rails, frames (city stages 1 to 5).
+const [COURT, WELL, MARKET, CROSS, TERMINAL, CUSTOMS, BERTH_1] = ['court', 'well', 'market', 'cross', 'terminal', 'customs', 'pad'].map((n) => JSON.parse(readFileSync(resolve(here, `../models/${n}.json`), 'utf8')));
 const HOME = JSON.parse(readFileSync(resolve(here, '../models/home.json'), 'utf8'));
 // The line round the port and its stops (showcase stage 10): the way is kept clear, the stops are boxes with rooms.
 const {comment: _, ...LINE} = JSON.parse(readFileSync(resolve(here, '../models/line.json'), 'utf8'));
@@ -435,14 +435,14 @@ function buildCity(rng) {
   // Drawn a little lower and with the holes the walk looks into (the shaft, the engine hall): only the picture, the body stands on the box above.
   const sight = [HUB.sight.shaft, HUB.sight.engine].map(([x0, y0, z0, x1, y1, z1]) => grown([x0, Y + y0, z0], [x1, Y + y1, z1], 1.4));
   for (const b of carveBlock({min: [tipX, BED - 20, -100], max: [SX1, Y - 1.2, 100]}, sight)) P.solid('quay', b.min, b.max);
-  // The berth hangs off the strelka over the drop: a deck between two working walls, open to the west.
+  // The berth hangs off the strelka over the drop: a deck between a wall and low works, open to the west and to the sun in the south (models/pad.json).
   const box6 = (kind, [x0, y0, z0, x1, y1, z1], extra = {}) => P.solid(kind, [x0, Y + y0, z0], [x1, Y + y1, z1], {hidden: true, ...extra});
   const BERTH = HUB.berth;
   box6('pier', BERTH.deck, {id: 'city_pier'});
   box6('mass', BERTH.north, {id: 'city_berth_n'});
   box6('mass', BERTH.south, {id: 'city_berth_s'});
   const padC = [-136, Y, 0];
-  P.pad('city_pad_1', padC, PAD, 'Площадка 1', {number: '1', open: true});
+  P.pad('city_pad_1', padC, PAD, 'Площадка 1', {number: '1', open: true, own: true});
   P.floor('city_pier_deck', BERTH.deck[0], BERTH.deck[2], BERTH.deck[3], BERTH.deck[5], Y);
   P.floor('city_strelka_deck', tipX, -100, SX1, 100, Y);
 
@@ -517,8 +517,8 @@ function buildCity(rng) {
   // The stops hang on the line, level with the cars: the ground's curve is not theirs.
   const level = new Set(P.solids.slice(before));
   // What stands in the rooms and on the berth's deck.
-  for (const t of [...HUB.things, ...HUB.berth_things]) box6('thing', t.box);
-  for (const b of [COURT, WELL, MARKET, CROSS, TERMINAL, CUSTOMS].flatMap(levels)) box6('mass', b);
+  for (const t of HUB.things) box6('thing', t.box);
+  for (const b of [COURT, WELL, MARKET, CROSS, TERMINAL, CUSTOMS, BERTH_1].flatMap(levels)) box6('mass', b);
   P.solid('glass', [HUB.sight.window[0], Y, -21.6], [HUB.sight.window[3], Y + 5, -21.2], {id: 'city_engine_window', hidden: true});
   P.terminal('city_rent', 'rent', [53.7, Y + 1.3, -45.3], [-1, 0, 0], 'Аренда');
   // The contract board in Терминал 1, facing the people who come in.
@@ -606,10 +606,10 @@ function buildCity(rng) {
   put('cascade', 0, Y, 0);
   cover.push([340, -350, 1500, 320]);
   mass('gate', GATE.x, GATE.z);
-  // The great masses round the port, set by hand: near, tall, on every side.
+  // The great masses round the port, set by hand: near, tall, on every side; the low sun in the south-east looks between them at the ship's berth.
   for (const [name, x, z, q, s, sy] of [
     ['slab', 330, -720, 0, 1, 1.12], ['anvil', -520, -820, 0, 1.15, 1.15], ['comb', 1130, -1480, 0, 1, 1.25], ['slab', -1750, -780, 1, 1.35, 1.35],
-    ['comb', 780, 960, 0, 0.95, 1.15], ['slab', -760, 760, 0, 1.05, 1.3], ['anvil', 1500, 2250, 1, 1.4, 1.5], ['comb', -2250, 1240, 1, 1.2, 1.2],
+    ['far_c', 790, 960, 0, 1.05, 1.1], ['slab', -760, 760, 0, 1.05, 1.3], ['anvil', 2300, 2350, 1, 1.4, 1.5], ['comb', -2250, 1240, 1, 1.2, 1.2],
     ['slab', 3250, -260, 1, 1.7, 1.75], ['anvil', 1900, -2550, 0, 1.3, 1.6], ['slab', -300, 1900, 1, 1.3, 1.65], ['comb', -900, -2150, 0, 1.4, 1.7],
   ]) {
     if (!free(name, x, z, q, s, 20)) { console.error(`city: ${name} at ${x},${z} does not fit`); continue; }
@@ -709,8 +709,8 @@ function buildCity(rng) {
   }
 
   // ================= life and light (drawn by the page) =================
-  // Steam along the walk: the food stall, the shaft, the passages, the berth.
-  for (const [x, y, z, s] of [[2, 0.1, -45.2, 0.7], [8.5, -3, -34, 1.6], [-26.9, 0.1, -29.2, 0.6], [-157, 0.2, 14, 1.2], [-112, 0.2, -22.6, 0.9], [90, 12, -30, 3], [200, 8, -20, 3.4], [250, 8, 95, 3]]) steam.push([x, Y + y, z, s, 2]);
+  // Steam along the walk: the food stall, the shaft, the passages (the berth's is in its own model).
+  for (const [x, y, z, s] of [[2, 0.1, -45.2, 0.7], [8.5, -3, -34, 1.6], [-26.9, 0.1, -29.2, 0.6], [90, 12, -30, 3], [200, 8, -20, 3.4], [250, 8, 95, 3]]) steam.push([x, Y + y, z, s, 2]);
   P.decor.push(
     {kind: 'masses', file: 'city', list: models},
     {kind: 'gate', x: GATE.x, z: GATE.z, name: [GATE.x - 246, Y + 1015, GATE.z]},
@@ -738,14 +738,14 @@ function buildCity(rng) {
     {kind: 'kit', name: 'cross', y: Y},
     {kind: 'kit', name: 'terminal', y: Y},
     {kind: 'kit', name: 'customs', y: Y},
+    {kind: 'kit', name: 'pad', y: Y},
     {kind: 'people', y: Y, kit: 'hub', stand: [
       // the house
       [51.4, -63.84, 0, 'sit', 'woman'], [48.55, -56.4, -1.57, 'work', 'coat'],
       // on the way to the trains
       [58.3, -88.4, -1.57, 'folded', 'woman'], [60.3, -77.4, 1.5, 'lean', 'stoker'],
-      // the service way, the berth
+      // the service way
       [-31.9, 20.5, 1.57, 'work', 'mechanic'],
-      [-109.6, -1.4, -1.5, 'tablet', 'docker'], [-105.6, 6.4, 1.6, 'work', 'stoker'], ...pair([-112.6, 16.4], [-111.6, 17.1], 'talk', 'folded', 'docker', 'mechanic'), [-141, 22.6, 3.1, 'work', 'mechanic'],
     ], walk: [
       {a: [59.6, -94], b: [59.6, -72.4], n: 1, v: 1.3},
       {a: [-31.6, -8], b: [-31.6, 10], n: 1, v: 1.3},
@@ -792,6 +792,11 @@ function buildCity(rng) {
     {kind: 'people', y: Y, kit: 'customs', stand: [
       [-90.3, -12.45, 0, 'work', 'clerk'], [-87.6, -14.2, -0.9, 'folded', 'stoker'], [-90.65, -20.75, -1.57, 'sit', 'traveller'], [-88.05, -20.45, 1.5, 'folded', 'coat'],
     ], walk: []},
+    // «Площадка 1»: in the office, at the fuel station, by the carts, two by the containers, in the workshop, at the open side, on the lookout over the rift.
+    {kind: 'people', y: Y, kit: 'pad', stand: [
+      [-103.4, -25.55, 3.14, 'work', 'clerk'], [-126.3, -21.75, 0, 'work', 'mechanic'], [-106.8, -1.75, 0.1, 'tablet', 'docker'], ...pair([-110.6, 17.7], [-109.7, 18.3], 'talk', 'folded', 'docker', 'mechanic'),
+      [-112.2, 28.2, 3.14, 'work', 'mechanic'], [-159.35, -6.2, 1.57, 'lean', 'coat'], [-163.35, -20.4, 1.57, 'lean', 'woman', 3.9], [-163.35, -22.9, 1.45, 'lean', 'traveller', 3.9],
+    ], walk: [{a: [-123.6, -23.2], b: [-157.6, -23.2], n: 1, v: 1.1, up: 3.9}, {a: [-104, 16.75], b: [-151, 16.75], n: 1, v: 1.25}]},
     // The line: its stops first (their people take the stop's light), then the way and the cars.
     ...stops.map((q) => ({kind: 'kit', name: 'stop', at: q.at, hide: q.inside ? ['body', 'shut'] : [], words: {stop: q.name, exit: q.exit}})),
     ...stops.map((q, i) => ({kind: 'people', y: q.at[1], at: q.at, stand: (i ? [
