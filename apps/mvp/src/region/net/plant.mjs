@@ -15,10 +15,10 @@ export function plantPage(R, K) {
       const r = rec.get(l.id), [word, col] = STATE[l.state] ?? [l.state, COL.dim], cy = y + hh / 2 + 4;
       ui.rect(x, y + 6, w - 6, hh - 12, COL.panel, 12);
       ui.rect(x, y + 18, 8, hh - 36, col, 3);
-      ui.text(l.name, x + 34, cy - 18, 44, COL.text, {weight: 700, max: 420});
+      ui.text(l.name, x + 34, cy - 18, 44, COL.text, {weight: 700, min: 35, max: 420});
       ui.circle(x + 46, cy + 24, 11, col);
       const need = (l.need ?? []).map((g) => K.good(g).short).join(', ');
-      ui.text(l.state === 'no_input' && need ? `Нет: ${need}` : word, x + 70, cy + 37, 36, col, {weight: 650, max: 380});
+      ui.text(l.state === 'no_input' && need ? `Нет: ${need}` : word, x + 70, cy + 37, 36, col, {weight: 650, min: 29, max: 380});
       if (r) {
         let cx = x + 480;
         const per = r.per_min ?? 0;
@@ -41,7 +41,7 @@ export function plantPage(R, K) {
       void w;
       ui.rect(px, y + 5, cw, hh - 10, COL.panel, 10);
       icon(ui.ctx, goodIcon(q.id), px + 42, y + hh / 2, 46, G.color, 1.9);
-      ui.text(G.name, px + 80, y + hh / 2 + 12, 34, COL.text, {weight: 650, max: 222});
+      ui.text(G.name, px + 80, y + hh / 2 + 12, 34, COL.text, {weight: 650, min: 27, max: 222});
       K.stock(ui, s.stock[q.id] ?? 0, s.cap[q.id], px + 312, y + hh / 2 + 8, 124, 16, 32);
       if (s.price?.[q.id]) ui.text(credits(s.price[q.id]), px + cw - 18, y + hh / 2 + 12, 34, COL.text, {align: 'right', weight: 650});
     }));
@@ -59,10 +59,10 @@ export function plantPage(R, K) {
       const [word, col] = T.tank && T.state === 'idle' ? ['ждёт воду', COL.amber] : TRUCK[T.state] ?? [T.state, COL.dim];
       icon(ui.ctx, 'truck', x + 210, cy - 13, 44, T.tank ? K.good('water').color : COL.dim, 2);
       ui.text(`№ ${T.id.slice(2)}`, x + 244, cy, 36, COL.text, {weight: 650});
-      ui.text(word, x + 340, cy, 34, col, {weight: 600, max: 210});
+      ui.text(word, x + 340, cy, 34, col, {weight: 600, min: 27, max: 210});
       T.load.forEach((q, i) => { ui.rect(x + 566 + i * 40, cy - 30, 34, 34, q ? K.good(q).color : '#16262e', 5); });
       const G = T.good && T.state !== 'idle' ? K.good(T.good).short : '', what = !G ? '' : T.state === 'unload' || T.to === node.id ? `${G} из «${K.short(T.from)}»` : `${G} в «${K.short(T.to)}»`;
-      ui.text(what, x + 826, cy, 32, COL.dim, {weight: 500, max: w - 850});
+      ui.text(what, x + 826, cy, 32, COL.dim, {weight: 500, min: 26, max: w - 850});
     });
   }
 
@@ -75,8 +75,8 @@ export function plantPage(R, K) {
       ui.text(clock(t), x + 24, cy, 34, COL.dim, {weight: 600});
       ui.text(inn ? 'пришло' : 'ушло', x + 150, cy, 34, inn ? COL.green : COL.cyan, {weight: 650});
       icon(ui.ctx, goodIcon(good), x + 322, cy - 12, 40, G.color, 2);
-      ui.text(`${G.name}, ${crates(n)}`, x + 356, cy, 36, COL.text, {weight: 650, max: 440});
-      ui.text(inn ? `из «${K.short(from)}»` : `в «${K.short(to)}»`, x + 816, cy, 34, COL.dim, {weight: 500, max: 240});
+      ui.text(`${G.name}, ${crates(n)}`, x + 356, cy, 36, COL.text, {weight: 650, min: 29, max: 440});
+      ui.text(inn ? `из «${K.short(from)}»` : `в «${K.short(to)}»`, x + 816, cy, 34, COL.dim, {weight: 500, min: 27, max: 240});
       ui.text(metres(K.way(from, to)?.len), x + w - 34, cy, 32, COL.dim, {align: 'right', weight: 500});
     });
   }
@@ -93,7 +93,7 @@ export function plantPage(R, K) {
       ui.tabs(X0, 114, 760, 66, ids.map((id) => ({id, label: TABS[id]})), t.st.tab, (id) => { t.st.tab = id; }, 36);
       const [word, col] = K.status(node.id);
       ui.circle(826, 148, 11, col);
-      ui.text(s.status === 'ok' ? (n ? `Работает, сюда едут: ${n}` : word) : s.why ? s.why[0].toUpperCase() + s.why.slice(1) : word, 850, 160, 32, col, {weight: 600, max: ui.w - 874});
+      ui.text(s.status === 'ok' ? (n ? `Работает, сюда едут: ${n}` : word) : s.why ? s.why[0].toUpperCase() + s.why.slice(1) : word, 850, 160, 32, col, {weight: 600, min: 26, max: ui.w - 874});
       ({lines, store, docks, trips})[t.st.tab](ui, node, s);
     },
   };

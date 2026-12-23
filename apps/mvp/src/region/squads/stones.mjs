@@ -73,9 +73,17 @@ function stoneMaterial() {
   return m;
 }
 
+/** A stone throws its shadow from a little under its skin: a low sun leaves no dots on its own crest. */
+function stoneShadow() {
+  const m = new THREE.MeshDepthMaterial();
+  m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed -= normal * 0.02;'); };
+  m.customProgramCacheKey = () => 'squads-stone-shadow';
+  return m;
+}
+
 export function createStones(R) {
   const {view, data} = R, sites = [];
-  const shapes = [1, 2, 3].map((k) => boulder(k)), small = boulder(4, 3), mat = stoneMaterial();
+  const shapes = [1, 2, 3].map((k) => boulder(k)), small = boulder(4, 3), mat = stoneMaterial(), dark = stoneShadow();
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), Sc = new THREE.Vector3(), C = new THREE.Color();
   for (const s of data.squads?.sites ?? []) {
     let k = Math.round(Math.abs(s.at) * 10) + 17;
@@ -100,7 +108,7 @@ export function createStones(R) {
         M.compose(P.set(...o.p), Q.setFromEuler(E.set(0, o.yaw, 0)), Sc.set(...o.s));
         im.setMatrixAt(i, M); im.setColorAt(i, C.setScalar(o.k));
       });
-      im.computeBoundingSphere(); im.name = `stones-${s.id}-${n}`; im.castShadow = im.receiveShadow = true;
+      im.computeBoundingSphere(); im.name = `stones-${s.id}-${n}`; im.castShadow = im.receiveShadow = true; im.customDepthMaterial = dark;
       group.add(im);
     });
     view.scene.add(group);

@@ -307,12 +307,13 @@ const decor = {
     K.set({c: T.trim, r: 0.45, m: 0.3}).box(at(-d.w / 2, -d.h / 2, 0), at(d.w / 2, d.h / 2, 0.05), {bevel: 0.015, faces: 'NSEWTB'});
     K.word(d.text, {pos: at(0, 0, 0.05), facing: f, h: d.h * 0.86, w: d.w * 0.94, color: '#ffffff', glow: 0.9});
   },
+  /** A board with ways: on two legs, or hung from a roof (`hang`: its height); `k` is its size. */
   waysign(B, d, K) {
-    const T = B.T, a = (d.yaw ?? 180) * RAD, f = [-Math.sin(a), 0, -Math.cos(a)], X = [f[2], 0, -f[0]], n = d.lines.length, y0 = 1.05, h = 0.52 * n + 0.2, w = 1.75;
+    const T = B.T, a = (d.yaw ?? 180) * RAD, f = [-Math.sin(a), 0, -Math.cos(a)], X = [f[2], 0, -f[0]], n = d.lines.length, q = d.k ?? 1, h = (0.52 * n + 0.2) * q, w = 1.75 * q, y0 = d.hang ? d.hang - 0.22 - h : 1.05 * q;
     const at = (u, v, k) => [d.pos[0] + X[0] * u + f[0] * k, v, d.pos[2] + X[2] * u + f[2] * k], sl = (u, v, k, su, sv, sk) => K.slab(at(u, v, k), [su, sv, sk], {yaw: Math.atan2(f[0], f[2])});
-    K.set({c: T.trim, r: 0.5, m: 0.4}); for (const s of [-1, 1]) sl(s * (w - 0.25), (y0 + h) / 2, -0.05, 0.12, y0 + h, 0.12);
+    K.set({c: T.trim, r: 0.5, m: 0.4}); for (const s of [-1, 1]) if (d.hang) sl(s * (w - 0.25), d.hang - 0.11, 0, 0.05, 0.24, 0.05); else sl(s * (w - 0.25), (y0 + h) / 2, -0.05 * q, 0.12 * q, y0 + h, 0.12 * q);
     K.set({c: T.trim, r: 0.45, m: 0.3}); sl(0, y0 + h / 2, 0, w * 2, h, 0.1); K.set({c: T.accent, g: 1.3}); sl(0, y0 + h + 0.03, 0, w * 2, 0.05, 0.1);
-    d.lines.forEach((t, i) => K.word(t, {pos: at(-w + 0.18, y0 + h - 0.36 - i * 0.52, 0.052), facing: f, h: 0.44, w: w * 2 - 0.36, align: 'left', color: '#ffffff', glow: 1.0}));
+    d.lines.forEach((t, i) => K.word(t, {pos: at(-w + 0.18 * q, y0 + h - (0.36 + i * 0.52) * q, 0.052), facing: f, h: 0.44 * q, w: w * 2 - 0.36 * q, align: 'left', color: '#ffffff', glow: 1.0}));
   },
   mast(B, d, K) {
     const T = B.T, [x, , z] = d.pos, a = (d.yaw ?? 180) * RAD, f = [-Math.sin(a), -Math.cos(a)], r = [-f[1], f[0]], h = d.h, low = h < 7;

@@ -17,8 +17,13 @@ import {hashOf, PATTERN} from './looks/build.mjs';
 import {SCREEN} from './looks/common.mjs';
 import {slimGeometry, slimTexture} from './slim.mjs';
 import {lookMaterial, groundMaterial, DOORS} from './looks/material.mjs';
-import lightBin from '../../models/looks_light.bin';
+import {fileBytes} from '../files.mjs';
+import lightUrl from '../../models/looks_light.bin';
 import lightHead from '../../models/looks_light.json';
+
+let lightBin = null;
+/** Fetch the baked light, before the first place is built. */
+export async function loadLooks() { lightBin = await fileBytes(lightUrl); }
 
 export const LOOKS2 = Object.fromEntries(Object.keys(LOOKS).map((id) => [id, true]));
 
@@ -237,13 +242,14 @@ function peopleOf(P, B, root, light) {
     const way = s.patrol ?? (s.pose === 'walk' ? [[s.pos[0], s.pos[2]], [s.pos[0] - Math.sin(a) * 5, s.pos[2] - Math.cos(a) * 5]] : null);
     if (way) { f.walk.push({a: way[0], b: way[1], n: 1, v: 1.1, figure: fig}); f.ofWalk.push(s); } else { f.stand.push([s.pos[0], s.pos[2], a, s.pose ?? 'stand', fig]); f.of.push(s); }
   }
-  for (const w of B.walks ?? []) at(w.y ?? 0).walk.push(w.suit ? {...w, figure: suitOf(w.figure)} : w);
+  // A walk of the look may be the round of a guard's spot (`id`): then show(id, false) hides him too.
+  for (const w of B.walks ?? []) { const f = at(w.y ?? 0); f.walk.push(w.suit ? {...w, figure: suitOf(w.figure)} : w); f.ofWalk.push(w.id ? (P.spots ?? []).find((s) => s.id === w.id) : null); }
   for (const f of floors.values()) {
     const c = makePeople(f, root, {y: f.y, light});
     if (!c) continue;
     crowd.push(c);
     f.of.forEach((s, i) => { byId[s.id] = {spot: s, person: c.list[i], y: f.y}; });
-    f.ofWalk.forEach((s, i) => { byId[s.id] = {spot: s, person: c.list[f.stand.length + i], y: f.y}; });
+    f.ofWalk.forEach((s, i) => { if (s) byId[s.id] = {spot: s, person: c.list[f.stand.length + i], y: f.y}; });
   }
   return {
     byId, root,
@@ -439,7 +445,7 @@ export const JUMPS = [
   view('camp-mess', '«Семь ветров»: кают-компания', 'camp', -8.6, -16.6, [-17.6, 0.8, -22.6]),
   view('camp-veins', '«Семь ветров»: забои', 'camp', -27, -37, [-33, 1.8, -46]),
   view('raiders-gate', '«Ржавая»: рёбра корабля над лощиной', 'raiders', 4, 44, [-4, 7, -20]),
-  view('raiders-hold', '«Ржавая»: трюм, скупка', 'raiders', -10.4, -32, [-21, 0.9, -41]),
+  view('raiders-hold', '«Ржавая»: трюм, скупка', 'raiders', -13.4, -33.2, [-21.3, 0.7, -39.4]),
   view('raiders-den', '«Ржавая»: кубрик', 'raiders', -28.4, -36.6, [-40, 0.8, -39]),
   view('garage-front', 'Гараж «Колесо»: с дороги', 'garage', -4, 24, [0.6, 3.4, -6]),
   view('garage-corner', 'Гараж «Колесо»: верстак и аренда', 'garage', 6, 1, [13.4, 0.9, -5.4]),

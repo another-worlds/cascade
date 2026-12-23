@@ -132,6 +132,8 @@ pub struct ConvoyDef {
     pub near: f64,
     pub alone_s: f64,
     pub fight_s: f64,
+    /// The stores that load the trucks, and what they ask of them.
+    pub stores: Vec<String>,
     pub load: Vec<Vec<String>>,
     pub pay_crate: i64,
     pub pay_lost: i64,
@@ -1156,11 +1158,28 @@ impl World {
                 s.clear();
             }
         }
-        if self.region.fleet.cars[i].id.starts_with("sp_")
-            || self.region.fleet.cars[i].id.starts_with("nv")
-        {
-            self.fleet_hide(i);
+        let c = &mut self.region.fleet.cars[i];
+        let ours = c.id.starts_with("sp_");
+        if !ours && !c.id.starts_with("nv") {
+            return;
         }
+        // Crates that are still on our truck go back into a store, or they
+        // burnt with it.
+        if ours {
+            let burnt = c.wreck;
+            let load: Vec<String> = c.load.iter_mut().filter_map(Option::take).collect();
+            for good in load {
+                if burnt {
+                    self.fact(
+                        "cargo_lost",
+                        json!({"good": good, "units": 1, "by": "сгорел с грузовиком"}),
+                    );
+                } else {
+                    self.squad_store("hub", &good, 1, "грузовик вернулся");
+                }
+            }
+        }
+        self.fleet_hide(i);
     }
 
     pub(crate) fn squads_act(&mut self, kind: &str, a: &Value) -> Option<Res<Value>> {

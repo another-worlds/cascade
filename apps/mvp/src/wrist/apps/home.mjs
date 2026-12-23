@@ -30,9 +30,13 @@ export function createHomeApp(X) {
         icon(ui.ctx, 'right', x + 40, top + 76, 30, C.cyan, 2.2);
         ui.wrap(t.now.text, x + 66, top + 87, w - 96, T.s, C.text, {weight: 500, lines: 2, lh: 1.2});
       }
-      const d = X.wayTo(t.target), show = d !== null ? `На карте · ${fmt(d)}` : 'На карте', bw = t.target ? Math.ceil(ui.measure(show, T.xs, 650)) + 88 : 0, left = x + w - 24 - (bw ? bw + 14 : 0) - 210;
-      if (t.target) X.button(ui, {id: 'home:show', x: x + w - bw - 24, y: y + h - 74, w: bw, h: 52, text: show, icon: 'map', onPress: () => X.go('map', {target: t.target}), main: true});
-      X.button(ui, {id: 'home:tasks', x: left, y: y + h - 74, w: 210, h: 52, text: 'Все задания', onPress: () => X.go('tasks', {id: t.id})});
+      // From the right: what to do first. A story one woke up in still waits to be taken as a job.
+      const d = X.wayTo(t.target), asks = !!(t.raw?.asks && t.take), set = [];
+      if (asks) set.push({id: 'home:take', text: 'Взять наряд', icon: 'check', main: true, onPress: () => X.take(t)});
+      if (t.target) set.push({id: 'home:show', text: d !== null ? `На карте · ${fmt(d)}` : 'На карте', icon: 'map', main: !asks, onPress: () => X.go('map', {target: t.target})});
+      if (!asks) set.push({id: 'home:tasks', text: 'Все задания', onPress: () => X.go('tasks', {id: t.id})});
+      let left = x + w - 10;
+      for (const b of set) { const bw = Math.ceil(ui.measure(b.text, T.xs, 650)) + (b.icon ? 88 : 46); left -= bw + 14; X.button(ui, {...b, x: left, y: y + h - 74, w: bw, h: 52}); }
       if (n) {
         const nw = ui.text(`${done} из ${n}`, x + 24, y + h - 38, T.xs, C.dim, {weight: 600}) + 18, sw = Math.min(44, (left - 24 - x - 24 - nw) / n);
         for (let i = 0; i < n; i++) ui.rect(x + 24 + nw + i * sw, y + h - 51, sw - 7, 8, i < done ? C.green : t.steps[i] === t.now ? C.cyan : C.track, 4);
@@ -158,6 +162,8 @@ export function createHomeApp(X) {
 
   return {
     id: 'home', title: 'Главная', icon: 'home',
+    /** The strip on top says it already. */
+    get tellsLaw() { const l = m.law(); return l.status !== 'free' || !!l.wanted || !!l.report; },
     open() { X.dirty(); },
     leadTo: () => m.trackedTask()?.target ?? null,
     draw(ui, b) {

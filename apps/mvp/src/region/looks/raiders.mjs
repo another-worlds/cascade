@@ -54,7 +54,7 @@ export function raiders(B, P) {
   B.ruts([[6, 34], [8, 10], [9, -14], [9, -34]], 1.9, 0.8); B.ruts([[2, 40], [14, 14], [17, -12], [16, -34]], 1.9, 0.6);
   for (const [x, z, r] of [[-4, -11.6, 3.8], [-17, -24.5, 4], [24, -39, 4.5], [31, -2, 4], [7, 40, 2.6], [-36, 8, 2.6]]) B.trodden(x, z, r, r * 0.8, 0.6);
   B.figures = {raiders_fence: 'woman', raiders_hacker: 'traveller', raiders_player: 'coat', raiders_mechanic: 'mechanic'}; B.noPeople = new Set(['raiders_guard_3']);
-  B.walks = [{a: [44, -34], b: [39, -14], n: 1, v: 0.9, figure: 'stoker', suit: true}, {a: [-32, -23], b: [-2, -24.5], n: 1, v: 1.0, figure: 'coat', suit: true}, {a: [2, -26], b: [34, -25], n: 1, v: 0.9, figure: 'docker', suit: true}];
+  B.walks = [{id: 'raiders_guard_3', a: [44, -34], b: [39, -14], n: 1, v: 0.9, figure: 'stoker', suit: true}, {a: [-32, -23], b: [-2, -24.5], n: 1, v: 1.0, figure: 'coat', suit: true}, {a: [2, -26], b: [34, -25], n: 1, v: 0.9, figure: 'docker', suit: true}];
 }
 
 // ---------- the hauler ----------
@@ -263,7 +263,8 @@ function hold(B, r, P) {
   // The registry's corner: racks with small lights, cables on the floor.
   facing(B, [r.max[0], 0, -40.6], 90, () => { for (const x of [-1.1, 0.0, 1.1]) { B.box('black', [x - 0.5, FLOOR, 0], [x + 0.5, 2.1, 0.55], {cut: 0.02, grid: 0.6}); for (let i = 0; i < 9; i++) { B.box(DARK, [x - 0.44, 0.24 + i * 0.2, 0.55], [x + 0.44, 0.4 + i * 0.2, 0.565], {cut: 0}); for (let k = 0; k < 4; k++) if ((i * 5 + k * 3 + Math.round(x)) % 4) B.box([['green', 'cyan', 'amber', 'red'][(i + k * 2) % 4], {glow: 3}], [x - 0.36 + k * 0.09, 0.3 + i * 0.2, 0.565], [x - 0.33 + k * 0.09, 0.325 + i * 0.2, 0.572], {cut: 0}); } } });
   B.shineAt([-9.6, 1.4, -39.6], CYAN, 3.4, {r: 0.3}); strip(B, [-9.5, r.max[1] - 0.12, -41.8], [-9.5, r.max[1] - 0.12, -36.0], {mat: ['cyan', {glow: 3}], w: 0.05, power: 36, body: DARK});
-  for (let i = 0; i < 4; i++) B.sweep('rubber', [[-9.4, FLOOR + 0.02, -39.4 + i * 0.12], [-10.6 - i * 0.25, FLOOR + 0.02, -38.8], [-10.4 - i * 0.3, FLOOR + 0.02, -37.4 + i * 0.2], [-9.3, FLOOR + 0.02, -36.7]], 0.018, {n: 5, bend: 0.4});
+  for (let i = 0; i < 5; i++) B.sweep('rubber', Array.from({length: 19}, (_, j) => { const t = j / 18, h = Math.sin(Math.PI * t); return [-9.36 - (0.42 + 0.17 * i) * h ** 0.8 - 0.07 * h * Math.sin(t * 11 + i * 2.1), FLOOR + 0.018, -39.5 + i * 0.1 + (2.9 - i * 0.16) * t]; }), 0.016, {n: 5});
+  B.box(DARK, [-9.5, FLOOR, -36.86], [r.max[0], 0.13, -36.38], {cut: 0.015}); B.box('yellow', [-9.51, 0.05, -36.8], [-9.5, 0.09, -36.44], {cut: 0});
   B.label('НЕ СПРАШИВАЙ,\nОТКУДА', [-20.6, 2.35, r.max[2] - 0.02], [0, 0, -1], 2.2, 0.62, {fg: '#ff6a55', bg: null, glow: 1.6, weight: 800}); B.shineAt([-20.6, 2.3, r.max[2] - 0.5], PINK, 3.0, {r: 0.2});
   bottle(B, [-26.0, FLOOR, -37.4], {r: 0.13, h: 1.25, mat: RUST2}); bottle(B, [-25.7, FLOOR, -37.7], {r: 0.13, h: 1.1, mat: 'teal'});
   // A rail along the ceiling for the hoist, chains.

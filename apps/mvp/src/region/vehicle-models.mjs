@@ -19,7 +19,8 @@
 // All points this module gives (colliders, parts, anchors, crateSlots, seats)
 // are [x, y, z] in the vehicle's own metres.
 import * as THREE from 'three';
-import bin from '../../vehicles/vehicles.bin';
+import {fileBytes} from '../files.mjs';
+import binUrl from '../../vehicles/vehicles.bin';
 import head from '../../vehicles/vehicles.json';
 import {palette, ownUniforms, bodyMaterial, glassMaterial, decalMaterial, halos} from './cars/look.mjs';
 import {LAMPS, LIVERIES} from './cars/surfaces.mjs';
@@ -37,7 +38,9 @@ const now = () => performance.now() / 1000;
 
 // ---- shapes, once for each kind
 
-const file = bin.byteOffset % 4 ? bin.slice() : bin;
+let file = null;
+/** Fetch the machines, before the first of them is built. */
+export async function loadVehicles() { file = await fileBytes(binUrl); }
 const view = ([at, bytes], T) => new T(file.buffer, file.byteOffset + at, bytes / T.BYTES_PER_ELEMENT);
 const BALL = new THREE.Sphere(new THREE.Vector3(0, 1.4, 0), 6.2);
 const shapes = new Map();
@@ -178,7 +181,7 @@ let count = 0;
  * level), `setPlate(i)`, `engine(on)` (the cabin's light and the marker lamps),
  * `grips` ({driver, gunner}: [left, right] handles for his hands, cars/arms.mjs),
  * `crew(who)` (0 nobody, 1 a driver sits at the yoke, 2 the player does: only
- * his legs are drawn).
+ * what he sees of himself is drawn, his chest and legs).
  */
 export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
   const K = kind === 'truck' && livery === 'water' ? 'tanker' : kind;
@@ -293,6 +296,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     const m = who === 1 && !wreck ? 1 : 0.0001;
     man.scale.setScalar(m); lap.scale.setScalar(who && !wreck ? 1 : 0.0001);
     for (const a of arms) a.fist.scale.setScalar(m);
+    own.uMine.value = who === 2 ? 1 : 0;
     held = 9;
   }
   function drive() {
@@ -515,6 +519,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
       if (recoil) recoil.position.z = (T.back ?? 0.09) * (a < 0.03 ? a / 0.03 : Math.max(0, 1 - (a - 0.03) / 0.16)) + (recoil.userData.z ??= recoil.position.z);
       if (a > 0.3) shot = 0;
     }
+    bones.visible = level < 2 || !!shot; // far away there is only the whole body to draw
   }
   const update = THREE.Object3D.prototype.updateMatrixWorld;
   rig.updateMatrixWorld = function (force) { blink(); if (level < 2) pose(); update.call(this, force); };

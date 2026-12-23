@@ -14,8 +14,13 @@
 import * as THREE from 'three';
 import {cached} from './places.mjs';
 import {bakedLight} from './kit.mjs';
-import bin from '../models/people.bin';
+import {fileBytes} from './files.mjs';
+import binUrl from '../models/people.bin';
 import head from '../models/people.json';
+
+let bin = null;
+/** Fetch the figures, before the places are built. */
+export async function loadPeople() { bin = await fileBytes(binUrl); }
 
 export const POSES = ['stand', 'walk', 'folded', 'sit', 'talk', 'lean', 'work', 'tablet', 'duck', 'call'];
 /** Every crowd that was made: {root, alarm}. `alarm` {x, z, left}: a shot near that point, seconds of fear left. */

@@ -4,13 +4,17 @@
 // camp's scale, melts four into two ingots at «Горн»; then a run of the press
 // at «Север» and a cassette at the planting post of the greenhouses.
 //
-// Usage: node tools/route-labour.mjs BUILD_DIR OUT_DIR [--shots=0] [--node] [--only=chain|careless|norm|stand|prison|press|planter]
+// Usage: node tools/route-labour.mjs BUILD_DIR OUT_DIR [--shots=0] [--node] [--only=PART,PART…]
+// Parts: chain, careless, norm, stand, prison, press, planter; without `--only` all of them.
 import {runBot} from './region-bot.mjs';
 import {installLabour} from './labour-kit.mjs';
 
 await runBot('route-labour', async ({opt, log, check, shot, ev}) => {
   await ev(installLabour);
-  const only = (n) => !opt.only || opt.only === n;
+  const PARTS = ['chain', 'careless', 'norm', 'stand', 'prison', 'press', 'planter'], want = opt.only ? String(opt.only).split(',') : PARTS;
+  const only = (n) => want.includes(n);
+  // A name with a slip in it would check nothing and still pass.
+  check('the parts asked for exist', want.every((n) => PARTS.includes(n)), want);
   const acc = () => ev(() => { const s = JSON.parse(__mvp.core.state()); return s.wallet; });
 
   if (only('chain')) {
@@ -102,6 +106,10 @@ await runBot('route-labour', async ({opt, log, check, shot, ev}) => {
     // Bare hands before the ice: the visor leads to the stand, E takes the drill; put away, E at the vein draws it again.
     const p = await ev(() => {
       const B = __bot, M = B.M, L = B.labour, out = {}, far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])); B.jump('labour-scale');
+      // A drill of the parts before this one stays at the camp: the hands are bare.
+      const P = B.R.st.person, own = [P.hand, P.sling, ...(P.back?.items ?? [])].filter((x) => x?.kind === 'drill');
+      for (const x of own) B.R.act('thing_drop', {thing: x.id}, null, 2.5, {quiet: true});
+      out.left = own.length; B.R.refresh(); B.R.hands?.sync?.();
       L.toFace('icework', 'face_2', 1.8); M.advance(1); out.hand = B.hand()?.kind ?? null; out.bare = M.visorLines();
       const e = B.G.eyeWorld(), t = B.R.st.person.world.filter((x) => x.kind === 'drill').sort((a, b) => far(a.pos, e) - far(b.pos, e))[0];
       if (!t) return out;

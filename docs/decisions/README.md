@@ -73,3 +73,5 @@ stay as a record.
 | [0064](0064-stories-are-data.md) | Stories are data that lead through the systems | proposed, 2026-12-23 |
 | [0065](0065-bots-play-the-page-in-node.md) | Bots play the page in Node, without a browser | proposed, 2026-12-23 |
 | [0066](0066-the-big-bench-and-one-engine-of-repair.md) | The big bench and one engine of repair: a thing is its parts, a fault is a pair of readings | proposed, 2026-12-23 |
+| [0067](0067-the-wristband-is-one-device.md) | The wristband: one device of eight pages, one map from the system to the room | proposed, 2026-12-23 |
+| [0068](0068-work-by-hand-in-grams.md) | Work by hand: every gram comes from a face or a stock, and the gauge is on the machine | proposed, 2026-12-23 |

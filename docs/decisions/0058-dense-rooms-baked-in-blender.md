@@ -63,10 +63,11 @@ To Ground» (gamedeveloper.com), and «Level Design of Star Citizen» (80.lv).
 - A plan and its model can part only if one of the two scripts is not run after
   a change. The walk checks of `gen-places.mjs` catch a blocked way, not a
   missing picture.
-- The page grew from 2.2 to 26 MB: the baked places, the masses and the things
-  are 18 MB of files, written into `main.js` as text. For play on Alex's computer
-  it does not matter; before a public link they must become separate files and
-  the masses' coordinates shorter numbers.
+- The baked places, the masses, the things and the people are 26 MB of files.
+  They lie beside the page (`models/` next to `main.js`, esbuild's `file` loader),
+  not inside its code as ADR 0056 had it: the code alone is 1.3 MB. All of them
+  are read before the first frame, so there is still no second load. Before a public
+  link the masses' coordinates should become shorter numbers.
 - Lamps in the baked rooms cost nothing at run time. They do not light what
   moves (people, crates, the hands): those take the page's own lights (ADR 0057)
   and the light measured at a net of points in the room.
