@@ -6,9 +6,9 @@
 // by the lift, over the court, until the band says that it is there. Then the
 // stop at the gate: on foot to the platform, by the train, out of it. Then the
 // moon's district and the stations from the city, «вы здесь» nowhere; a node of
-// the moon as the target: first to the ship, and its drive takes the
-// settlement. From the ship in orbit every district opens; on the moon the way
-// to a shop of the city leads to the ship by the road.
+// the moon as the target: first to the ship, and its drive takes the nearer
+// port of the moon. From the ship in orbit every district opens; on the moon the
+// way to a shop of the city leads to the ship by the road.
 //
 // Usage: node tools/route-map.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=home,gate,others,away,space,moon]
 import {runBot} from './region-bot.mjs';
@@ -28,7 +28,7 @@ function installMap() {
     shut: () => { if (w.open) B.key('Tab'); B.wait(0.4); return !w.open; },
     ready: (id) => { for (let i = 0; i < 400 && !map.volume.has(id); i++) { M.advance(1 / 30); map.prepare(8); } return map.volume.has(id); },
     /** The keys go down the list to a row. */
-    down: (id) => { for (let i = 0; i <= map.items.length; i++) { if (map.items[map.sel]?.id === id) return true; B.key('ArrowDown', 0.02); } return false; },
+    down: (id) => { B.walked = [w.open, w.page]; for (let i = 0; i <= map.items.length; i++) { if (map.items[map.sel]?.id === id) return true; B.key('ArrowDown', 0.02); B.walked.push(map.sel); } return false; },
     state: () => ({scale: map.scale(), base: map.cam.base, part: map.cam.part?.name ?? null, here: map.here.place, items: map.items.length, target: m.target?.name ?? null, route: m.route && {base: m.route.base, via: m.route.via, len: Math.round(m.route.len), legs: m.route.legs?.map((l) => l.kind).join(' ') ?? null}}),
     /**
      * Along the line of the band until it says «На месте» (or, on the way to the
@@ -52,7 +52,8 @@ function installMap() {
         const lift = leg?.kind === 'lift' ? leg : next?.kind === 'lift' && near < 0.8 ? next : null, ride = leg?.kind === 'ride' ? leg : next?.kind === 'ride' && near < 1.2 ? next : null;
         if (lift) {
           press(false); tick(0.2);
-          if (!M.home.inCar()) { const c = r.pts[lift.i0 + 1]; turn(c[0], c[1]); if (M.home.gaze()?.kind === 'call') { B.key('KeyE'); until(() => M.home.st.lift.phase === 'idle', 40); } press(true); tick(0.3); press(false); if (++stuck > 60) return {...out, why: 'the lift', said: [...said]}; continue; }
+          const c = r.pts[lift.car[0]]; // the middle of the car: on its threshold the doors push one out
+          if (!M.home.inCar() || Math.hypot(c[0] - g.body.pos[0], c[1] - g.body.pos[2]) > 1) { turn(c[0], c[1]); if (M.home.gaze()?.kind === 'call') { B.key('KeyE'); until(() => M.home.st.lift.phase === 'idle', 40); } press(true); tick(0.3); press(false); if (++stuck > 60) return {...out, why: 'the lift', said: [...said]}; continue; }
           const y = g.body.pos[1];
           if (M.home.gaze()?.kind !== 'lift-go') { tick(); if (++stuck > 60) return {...out, why: 'the lift does not go', gaze: M.home.gaze(), said: [...said]}; continue; }
           B.key('KeyE'); until(() => M.home.st.lift.phase === 'idle' && Math.abs(g.body.pos[1] - y) > 1, 60); out.lift = Math.round(g.body.pos[1] - y); stuck = 0; tick(0.4);
@@ -117,7 +118,7 @@ await runBot('route-map', async ({opt, log, check, shot, ev}) => {
   }
 
   if (part('gate')) {
-    const a = await ev(() => { const B = __bot; B.jump('city-court'); B.open(); B.ready('city'); B.wait(0.6); const stops = B.map.items.filter((i) => i.kind === 'stop'), far = stops.sort((p, q) => q.d - p.d)[0]; const there = B.down(far.id); B.key('KeyE'); B.wait(0.4); return {there, name: far.name, d: Math.round(far.d), ...B.state(), goal: B.m.target?.pos}; });
+    const a = await ev(() => { const B = __bot; B.jump('city-court'); B.open(); B.ready('city'); B.wait(0.6); const stops = B.map.items.filter((i) => i.kind === 'stop'), far = stops.sort((p, q) => q.d - p.d)[0]; const there = B.down(far.id); B.key('KeyE'); B.wait(0.4); return {there, name: far.name, d: Math.round(far.d), ...B.state(), goal: B.m.target?.pos, walked: there ? null : [far.id, ...B.walked]}; });
     log('lead to the gate', a);
     check('to the far stop: on foot to the platform, by the train', a.there && /walk ride/.test(a.route?.legs ?? ''), a);
     await shot('gate-lead');
@@ -149,9 +150,9 @@ await runBot('route-map', async ({opt, log, check, shot, ev}) => {
   }
 
   if (part('away')) {
-    const a = await ev(() => { const B = __bot; B.jump('city-court'); B.open(); B.ready('city'); B.ready('district'); B.w.click('base:district'); B.wait(0.8); const it = B.map.items.find((i) => i.kind === 'node' && i.id === 'smelter') ?? B.map.items.find((i) => i.kind === 'node'), there = B.down(it.id); B.key('KeyE'); B.wait(0.4); return {there, node: it.name, ...B.state(), toast: B.g.toast, dest: B.g.dests[B.g.sel]?.id ?? null, elsewhere: B.map.elsewhere(B.m.target)}; });
+    const a = await ev(() => { const B = __bot; B.jump('city-court'); B.open(); B.ready('city'); B.ready('district'); B.w.click('base:district'); B.wait(0.8); const it = B.map.items.find((i) => i.kind === 'node' && i.id === 'smelter') ?? B.map.items.find((i) => i.kind === 'node'), there = B.down(it.id); B.key('KeyE'); B.wait(0.4); const xz = B.m.target?.xz ?? [0, 0], far = (id) => { const p = B.m.xz(B.g.frames[id].origin); return Math.hypot(p[0] - xz[0], p[1] - xz[1]); }; return {there, node: it.name, nearer: far('settlement') < far('outpost') ? 'settlement' : 'outpost', ...B.state(), toast: B.g.toast, dest: B.g.dests[B.g.sel]?.id ?? null, elsewhere: B.map.elsewhere(B.m.target)}; });
     log('a node of the moon from the city', a);
-    check('a target on the moon leads to the ship first, and its drive has the settlement', a.there && a.route?.via === 'ship' && a.route.base === 'city' && a.dest === 'settlement' && a.elsewhere === 'Луна', a);
+    check('a target on the moon leads to the ship first, and its drive has the nearer port there', a.there && a.route?.via === 'ship' && a.route.base === 'city' && a.dest === a.nearer && a.elsewhere === 'Луна', a);
     const b = await ev(() => { const B = __bot, f = B.g.frames.city, S = f.toLocal(B.G.ship.pos); B.shut(); const r = B.follow(300); return {...r, d: Math.round(Math.hypot(r.at?.[0] - S[0], r.at?.[2] - S[2])), target: B.m.target?.name}; });
     log('to the ship', b);
     check('the line brings to the ship and the target stays', !b.why && b.d < 22 && !!b.target && b.said?.some((s) => /К судну/.test(s)), b);
