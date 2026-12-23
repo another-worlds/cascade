@@ -50,6 +50,9 @@ const STOP: f64 = 0.15;
 pub const DOOR: f64 = 3.2;
 /// Vehicles farther than this from the person move in larger steps, metres.
 const NEAR: f64 = 450.0;
+/// Into a dock the rear wheels take two thirds of what the body is askew in
+/// this way, metres.
+const SQUARE: f64 = 1.8;
 
 /// A wheel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
@@ -76,6 +79,9 @@ pub struct Go {
     pub blocked: f64,
     /// Seconds in which it does not mind other vehicles.
     pub pass: f64,
+    /// The last metres on which the rear wheels steer too, so that it stands
+    /// straight at the end (0: only the front ones steer).
+    pub square: f64,
 }
 
 /// A quaternion that is the identity by default.
@@ -536,6 +542,14 @@ impl World {
             v_max,
             ..Go::default()
         });
+    }
+
+    /// On the last `m` metres of its line the rear wheels steer too: it
+    /// stands straight in a dock after a tight turn.
+    pub(crate) fn fleet_square(&mut self, i: usize, m: f64) {
+        if let Some(g) = self.region.fleet.cars[i].go.as_mut() {
+            g.square = m;
+        }
     }
 
     /// Stand (true) or go on (false) along its line.
@@ -1311,11 +1325,21 @@ impl World {
         } else {
             unit2(dir)
         };
-        let yaw2 = (-dir[0]).atan2(-dir[1]);
+        let mut yaw2 = (-dir[0]).atan2(-dir[1]);
+        let front_turn = wrap(yaw2 - yaw);
+        let dir = if total - g.at < g.square {
+            // Into the dock: the rear wheels bring the body into its line.
+            let (a, b) = (g.pts[g.pts.len() - 2], g.pts[g.pts.len() - 1]);
+            let end = (a[0] - b[0]).atan2(a[1] - b[1]);
+            yaw2 += wrap(end - yaw2) * (1.0 - (-ds / SQUARE).exp());
+            [-yaw2.sin(), -yaw2.cos()]
+        } else {
+            dir
+        };
         let mid = [front[0] - dir[0] * wb * 0.5, front[1] - dir[1] * wb * 0.5];
         let turn = wrap(yaw2 - yaw);
         if ds > 1e-4 {
-            let steer = (turn / ds * wb).atan().clamp(-0.6, 0.6);
+            let steer = (front_turn / ds * wb).atan().clamp(-0.6, 0.6);
             c.steer += (steer - c.steer) * (dt * 6.0).min(1.0);
         }
         c.turn += ds / d.radius;

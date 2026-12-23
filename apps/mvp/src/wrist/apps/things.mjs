@@ -4,6 +4,7 @@
 // core's words.
 import {C, T, icon, goodIcon, thingIcon, kg, litres, dist as fmt, plural} from '../style.mjs';
 import {dist} from '../../game/math.mjs';
+import {Shape} from '../../ui/sheet.mjs';
 
 const SLOT = {hand: 'В руке', hands: 'В обеих руках', sling: 'На ремне', hip: 'На бедре', back: 'На спине', belt: 'Пояс', pack: 'Рюкзак'};
 /** What «применить» is called for a class of things. */
@@ -39,12 +40,12 @@ export function createThingsApp(X) {
     const c = ui.ctx;
     c.save(); c.translate(cx, y); c.scale(k, k);
     c.lineJoin = 'round'; c.lineCap = 'round';
-    const torso = new Path2D('M-58 142C-30 132 30 132 58 142L88 166C80 214 74 262 68 322L-68 322C-74 262 -80 214 -88 166Z');
-    const hips = new Path2D('M-66 326L66 326L62 384C30 396 -30 396 -62 384Z');
-    const boots = new Path2D(); for (const s of [-1, 1]) boots.roundRect(s * 48 - 34, 640, 68, 46, [16, 16, 8, 8]);
-    const gloves = new Path2D(); for (const s of [-1, 1]) { gloves.moveTo(s * 128 + 25, 398); gloves.arc(s * 128, 398, 25, 0, 7); }
-    const pack = new Path2D(); pack.roundRect(-104, 134, 208, 176, 30);
-    const helmet = new Path2D(); helmet.roundRect(-55, 6, 110, 116, 50);
+    const torso = new Shape('M-58 142C-30 132 30 132 58 142L88 166C80 214 74 262 68 322L-68 322C-74 262 -80 214 -88 166Z', [-88, 132, 88, 322]);
+    const hips = new Shape('M-66 326L66 326L62 384C30 396 -30 396 -62 384Z', [-66, 326, 66, 396]);
+    const boots = new Shape(); for (const s of [-1, 1]) boots.roundRect(s * 48 - 34, 640, 68, 46, [16, 16, 8, 8]);
+    const gloves = new Shape(); for (const s of [-1, 1]) { gloves.moveTo(s * 128 + 25, 398); gloves.arc(s * 128, 398, 25, 0, 7); }
+    const pack = new Shape(); pack.roundRect(-104, 134, 208, 176, 30);
+    const helmet = new Shape(); helmet.roundRect(-55, 6, 110, 116, 50);
     const all2 = [torso, hips, boots, gloves, helmet];
     const edge = 'rgba(132,212,238,0.62)', body = c.createLinearGradient(-90, 0, 110, 700);
     body.addColorStop(0, '#23485a'); body.addColorStop(0.55, '#17323f'); body.addColorStop(1, '#10242e');

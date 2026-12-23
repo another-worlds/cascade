@@ -12,6 +12,7 @@ import {createMini} from '../map/mini.mjs';
 import {createVolume} from '../map/volume.mjs';
 import {MODE} from '../../game/frames.mjs';
 import {qrot} from '../../game/math.mjs';
+import {Shape} from '../../ui/sheet.mjs';
 
 const SIDE = 462;
 const RECT = {x: RAIL, y: HEAD, w: PW - RAIL - SIDE, h: PH - HEAD - FOOT};
@@ -194,6 +195,7 @@ export function createMapApp(X) {
     const cv = snap ??= document.createElement('canvas');
     cv.width = Math.round(RECT.w / 2); cv.height = Math.round(RECT.h / 2);
     const s = X.panel.canvas.width / PW;
+    X.panel.paint(); cv.version = (cv.version ?? 0) + 1;
     cv.getContext('2d', {willReadFrequently: true}).drawImage(X.panel.canvas, RECT.x * s, RECT.y * s, RECT.w * s, RECT.h * s, 0, 0, cv.width, cv.height);
     return cv;
   }
@@ -567,7 +569,7 @@ export function createMapApp(X) {
     c.lineCap = 'round'; c.lineJoin = 'round';
     for (const r of m.data.roads ?? []) {
       if (!m.roadKnown(r)) continue;
-      const {w, color, dash} = surface.roadLook(r, view.k, layer), path = new Path2D();
+      const {w, color, dash} = surface.roadLook(r, view.k, layer), path = new Shape();
       let pen = false;
       for (let i = 0; i < r.pts.length; i++) {
         if (i % st && i !== r.pts.length - 1) continue;

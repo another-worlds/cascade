@@ -65,7 +65,9 @@ export function createHarm({game, view, work, C, screens, controls, impacts}) {
         float k = line * (0.62 * exp(-a * a * 13.0) + 0.24 * ring) + (0.2 * rnd + 0.06) * exp(-a * a * 26.0);
         k *= uK * uK * smoothstep(0.42, 0.6, c);
         if (k < 0.003) discard;
-        gl_FragColor = vec4(vec3(0.3, 0.74, 1.0) * k, 1.0);
+        gl_FragColor = vec4(0.07, 0.52, 1.0, 1.0);
+        #include <tonemapping_fragment>
+        gl_FragColor.rgb *= k;
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
   }));

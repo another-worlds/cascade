@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {PW, PH, C} from './style.mjs';
-import {createHolo} from './holo.mjs';
+import {createHolo, OWN_DEPTH} from './holo.mjs';
 
 export const SHRINK = 0.42;
 /** The panel hangs this far ahead, m; at 75° it covers PX_W × PX_H of a 1080-line frame. */
@@ -175,15 +175,24 @@ export function buildBand(panelCanvas) {
       const d = Math.min(1, Math.hypot(dx, dy));
       const a = Math.pow(1 - d, 2.2);
       const i = (y * w + x) * 4;
-      img.data[i] = 88; img.data[i + 1] = 217; img.data[i + 2] = 255; img.data[i + 3] = Math.round(a * 46);
+      img.data[i] = 88; img.data[i + 1] = 217; img.data[i + 2] = 255; img.data[i + 3] = Math.round(a * 36);
     }
     h.putImageData(img, 0, 0);
   });
-  const glowMat = new THREE.MeshBasicMaterial({map: glowTex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false});
+  const glowMat = new THREE.MeshBasicMaterial({map: glowTex, transparent: true, depthTest: false, depthWrite: false}); // light, not a picture: three brings it to the screen with the room
   const glow = new THREE.Mesh(bentPlane(PANEL_W / 0.78, PANEL_H / 0.77), glowMat);
   glow.renderOrder = 49; glow.frustumCulled = false;
   glow.position.z = -0.004;
-  proj.add(glow, screen);
+  // The glass leaves its depth, or the dusty air in front of the far wall would be laid over the letters (game/air.mjs).
+  const near = new THREE.Mesh(screen.geometry, new THREE.ShaderMaterial({
+    vertexShader: 'varying vec2 vQ; void main() { vQ = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    // Only inside the glass's round corners (`glass` in index.mjs).
+    fragmentShader: `${OWN_DEPTH} varying vec2 vQ;
+      void main() { if (length(max(abs(vQ) * vec2(${PW}.0, ${PH}.0) - vec2(${PW / 2 - 35}.0, ${PH / 2 - 35}.0), 0.0)) > 30.0) discard; gl_FragColor = vec4(0.0); gl_FragDepth = OWN_DEPTH(1.0); }`,
+    transparent: true, colorWrite: false, depthWrite: true, depthTest: true, // not AlwaysDepth: three.js turns it into «never» with a reversed depth
+  }));
+  near.renderOrder = 48.9; near.frustumCulled = false; near.userData.noCast = true;
+  proj.add(near, glow, screen);
 
   // The cursor: its own small quad, so moving it uploads nothing.
   const curTex = canvasTexture(64, 64, (h) => {
