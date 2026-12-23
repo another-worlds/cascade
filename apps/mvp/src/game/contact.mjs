@@ -15,7 +15,7 @@ function underside(ship, nx, nz) {
   const m = new THREE.Matrix4(), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   const put = (i, j, y) => { if (i >= 0 && j >= 0 && i < nx && j < nz && y > 0 && y < low[j * nx + i]) low[j * nx + i] = y; };
   ship.group.traverse((o) => {
-    if (!o.isMesh || o.isInstancedMesh || o.material.transparent || !o.geometry.attributes.position) return;
+    if (!o.isMesh || o.isInstancedMesh || o.name.startsWith('kit:') || o.material.transparent || !o.geometry.attributes.position) return;
     m.multiplyMatrices(inv, o.matrixWorld);
     const p = o.geometry.attributes.position, ix = o.geometry.index;
     for (let k = 0, n = ix ? ix.count : p.count; k + 2 < n; k += 3) {
@@ -61,7 +61,7 @@ export function shipContact(ship) {
   for (let k = 0; k < uv.count; k++) uv.setY(k, 1 - uv.getY(k));
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({map: tex, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}));
   mesh.name = 'ship-contact';
-  mesh.position.y = GEAR_Y + 0.02;
+  mesh.position.y = GEAR_Y + 0.045;
   mesh.userData.noCast = true;
   mesh.userData.lodFar = 300;
   mesh.visible = false;

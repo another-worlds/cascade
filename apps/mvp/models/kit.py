@@ -158,6 +158,10 @@ class Kit:
             out[k, a], out[k, u], out[k, v] = s * h[a], su * h[u], sv * s * h[v]
         return turn(p[10:14], out) + p[4:7]
 
+    # A face longer than NET metres is looked at through a net of points, not five of them. A box whose
+    # cut edge is wider than WHOLE keeps all its faces: without a neighbour the cut would be a hole.
+    NET, WHOLE = 7, 9
+
     def cull(self):
         """Drop the faces of boxes that no eye point sees."""
         from mathutils import Vector
@@ -205,10 +209,10 @@ class Kit:
                 if max(np.linalg.norm(c[1] - c[0]), np.linalg.norm(c[3] - c[0])) > 3:
                     pts += [(m + q) / 2 + n * .004 for q in c] + [((c[k] + c[(k + 1) % 4]) / 2 - m) * .93 + m + n * .004 for k in range(4)]
                 L1, L2 = np.linalg.norm(c[1] - c[0]), np.linalg.norm(c[3] - c[0])
-                if max(L1, L2) > 7:
+                if max(L1, L2) > self.NET:
                     # A long face shows in slits between the things before it: look at a net of points.
                     # What is only seen from far away (few texels a metre) takes a wider net.
-                    far = 1.1 if p[3] >= 3 else 7
+                    far = min(1.1, self.NET / 4) if p[3] >= 3 else 7
                     n1, n2 = min(14, 2 + int(L1 / far)), min(14, 2 + int(L2 / far))
                     pts = [c[0] + (c[1] - c[0]) * (a + .5) / n1 + (c[3] - c[0]) * (b + .5) / n2 + n * .004 for a in range(n1) for b in range(n2)]
                 seen = False
@@ -228,7 +232,7 @@ class Kit:
                     kept += 1
                 else:
                     gone += 1
-            p[15] = mask
+            p[15] = 63 if mask and p[14] > self.WHOLE else mask
         json.dump([int(p[15]) for p in self.prims], open(note, 'w'))
         self.drop()
         print(f'{self.name}: {kept} faces of boxes stay, {gone} never seen, {time.time() - t0:.0f} s', flush=True)

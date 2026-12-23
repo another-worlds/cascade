@@ -453,7 +453,7 @@ def berth(k):
     k.sign(e, -16.5, 4.66, -.33, 5.0, .5, 'ТЕРМИНАЛ 1', 'place')
     k.sign(e, 18, 8.2, -.02, 6, 6, '1', 'number')
     w = Side(k, [x0, 0, z0, x1, 20, z1], '-z')
-    k.sign(w, -130, 9.6, -.02, 13, 2.0, 'КАСКАД · ПЛОЩАДКА 1', 'wall')
+    k.sign(w, -130, 9.6, -.55, 13, 2.0, 'КАСКАД · ПЛОЩАДКА 1', 'wall')
     # Two service arms over the stern, folded; hoses on the deck; a stair to the gallery.
     for z, s in ((z1, 1),):
         for x in (-147, -125):
