@@ -76,9 +76,11 @@ for (const place of only) {
       T.lies = (f.colliders(x - 0.05, z - 0.05, x + 0.05, z + 0.05) ?? []).some((c) => (c.type === 'floor' ? Math.abs(c.y - y) < 0.07 && x > c.min[0] && x < c.max[0] && z > c.min[1] && z < c.max[1] : Math.abs(top(c) - y) < 0.07 && inside(c, x, z, 0.02)));
       T.down = {o: [x, y + 0.12, z], L: 0.20};
     }
-    T.lo = [0, 1, 2].map((i) => Math.min(T.p[i], ...T.lines.map((l) => l.o[i]))); T.hi = [0, 1, 2].map((i) => Math.max(T.p[i], ...T.lines.map((l) => l.o[i])));
+    // The box round all its lines, the one down included: a triangle outside it is not looked at.
+    const ends = [T.p, ...T.lines.map((l) => l.o)]; if (T.down) ends.push(T.down.o, [T.down.o[0], T.down.o[1] - T.down.L, T.down.o[2]]);
+    T.lo = [0, 1, 2].map((i) => Math.min(...ends.map((q) => q[i]))); T.hi = [0, 1, 2].map((i) => Math.max(...ends.map((q) => q[i])));
   }
-  const all = [...targets.values()].filter((T) => T.lines.length);
+  const all = [...targets.values()].filter((T) => T.lines.length || T.down);
   // ----- the drawn triangles of the place
   built.group.updateWorldMatrix(true, true);
   const inv = built.group.matrixWorld.clone().invert(), V3 = built.group.position.constructor, v = [new V3(), new V3(), new V3()], m = inv.clone(), one = inv.clone();
