@@ -468,7 +468,13 @@ export function createFight(W) {
       }
       k = Math.max(0, k);
       const L = dist(b.from, b.to);
-      const p = mad(b.from, dir, L * k);
+      let p = mad(b.from, dir, L * k);
+      if (b.kind === 'player') {
+        // It is born a hand from the eyes: near them it is no bigger than it looks seven metres away, and its tail stays before the muzzle.
+        const s = Math.min(1, Math.max(0.03, dist(p, camEye) / 7)), size = (b.size ??= b.mesh.scale.clone()), glow = (b.glowSize ??= b.glow.scale.x);
+        b.mesh.scale.copy(size).multiplyScalar(s); b.glow.scale.setScalar(glow * s);
+        p = mad(p, dir, Math.min(0.7 * size.z * s, L * (1 - k)));
+      }
       b.mesh.position.set(p[0] - camEye[0], p[1] - camEye[1], p[2] - camEye[2]);
       b.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(dir[0], dir[1], dir[2]));
       b.glow.position.copy(b.mesh.position);
