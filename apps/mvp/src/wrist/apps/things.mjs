@@ -6,7 +6,7 @@ import {C, T, icon, goodIcon, thingIcon, kg, litres, dist as fmt, plural} from '
 import {dist} from '../../game/math.mjs';
 import {Shape} from '../../ui/sheet.mjs';
 
-const SLOT = {hand: 'В руке', hands: 'В обеих руках', sling: 'На ремне', hip: 'На бедре', back: 'На спине', belt: 'Пояс', pack: 'Рюкзак'};
+const SLOT = {hand: 'В руке', hands: 'В обеих руках', sling: 'Крепление справа', sling2: 'Крепление слева', hip: 'На бедре', back: 'На спине', belt: 'Пояс', pack: 'Рюкзак'};
 /** What «применить» is called for a class of things. */
 const USE = {drink: 'Выпить', food: 'Съесть', med: 'Уколоть', air: 'Подключить', ammo: 'Перезарядить'};
 /** Widths: the figure with its slots, one slot, the column on the right. */
@@ -17,7 +17,7 @@ export function createThingsApp(X) {
   let sel = null;
 
   const spec = (t) => m.data.things?.[t?.kind] ?? {};
-  const all = (p) => [['hand', p.hand], ['hands', p.hands], ['sling', p.sling], ['hip', p.hip], ['back', p.back], ...(p.belt ?? []).map((t, i) => [`belt${i}`, t]), ...((p.back?.items ?? []).map((t) => [`pack:${t.id}`, t]))].filter(([, t]) => t);
+  const all = (p) => [['hand', p.hand], ['hands', p.hands], ['sling', p.sling], ['sling2', p.sling2], ['hip', p.hip], ['back', p.back], ...(p.belt ?? []).map((t, i) => [`belt${i}`, t]), ...((p.back?.items ?? []).map((t) => [`pack:${t.id}`, t]))].filter(([, t]) => t);
   const pick = (id, on) => () => { sel = on ? null : id; X.sfx('select'); X.dirty(); };
   const inside = (n) => `${n} ${plural(n, 'вещь', 'вещи', 'вещей')}`;
   function note(t) {
@@ -50,6 +50,8 @@ export function createThingsApp(X) {
     const edge = 'rgba(132,212,238,0.62)', body = c.createLinearGradient(-90, 0, 110, 700);
     body.addColorStop(0, '#23485a'); body.addColorStop(0.55, '#17323f'); body.addColorStop(1, '#10242e');
     const limb = (pts) => { c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.stroke(); };
+    // The two mounts beside the pack: a long thing stands over the shoulder.
+    for (const [t, s] of [[p.sling, -1], [p.sling2, 1]]) if (t) { c.strokeStyle = 'rgba(88,217,255,0.8)'; c.lineWidth = 15; c.beginPath(); c.moveTo(s * 98, 92); c.lineTo(s * 116, 338); c.stroke(); c.lineWidth = 7; c.beginPath(); c.moveTo(s * 94, 48); c.lineTo(s * 98, 92); c.stroke(); }
     // The pack behind the shoulders, brighter when it is there.
     c.fillStyle = p.back ? '#1a3b49' : '#0f2029'; c.strokeStyle = p.back ? edge : 'rgba(132,212,238,0.28)'; c.lineWidth = 3; c.fill(pack); c.stroke(pack);
     c.strokeStyle = edge; for (const [pts, w] of LIMBS) { c.lineWidth = w + 6; limb(pts); }
@@ -70,8 +72,7 @@ export function createThingsApp(X) {
     c.globalAlpha = 1; c.fillStyle = 'rgba(132,212,238,0.45)'; c.fillRect(-23, 222, 46, 5); c.fillRect(-23, 231, 30, 5);
     c.fillStyle = '#0d1f28'; c.strokeStyle = edge; c.lineWidth = 3; c.beginPath(); c.roundRect(-72, 334, 144, 26, 9); c.fill(); c.stroke();
     (p.belt ?? []).forEach((t, i) => { c.fillStyle = t ? C.cyan : '#1b3a47'; c.globalAlpha = t ? 0.9 : 1; c.beginPath(); c.roundRect(-58 + i * 31, 339, 24, 16, 4); c.fill(); c.globalAlpha = 1; });
-    // What is on it: the sling over the chest, the holster, the hand.
-    if (p.sling) { c.strokeStyle = 'rgba(88,217,255,0.8)'; c.lineWidth = 7; c.beginPath(); c.moveTo(-62, 152); c.lineTo(60, 318); c.stroke(); }
+    // What is on it: the holster, the hand.
     if (p.hip) { c.fillStyle = C.cyan; c.globalAlpha = 0.85; c.beginPath(); c.roundRect(-84, 372, 20, 62, 7); c.fill(); c.globalAlpha = 1; }
     if (p.hand || p.hands) { c.strokeStyle = C.cyan; c.lineWidth = 5; c.beginPath(); c.arc(-128, 398, 34, 0, 7); c.stroke(); }
     c.restore();
@@ -158,7 +159,8 @@ export function createThingsApp(X) {
       figure(ui, cx, fy, k, p);
       const pt = (x, y) => [cx + x * k, fy + y * k];
       slot(ui, b.x, b.y, 'back', SLOT.back, p.back, pt(-94, 152));
-      slot(ui, b.x, b.y + 120, 'sling', SLOT.sling, p.sling, pt(-66, 214));
+      slot(ui, b.x, b.y + 112, 'sling', SLOT.sling, p.sling, pt(-106, 222));
+      slot(ui, b.x, b.y + 224, 'sling2', SLOT.sling2, p.sling2, p.sling2 ? pt(-60, 268) : null);
       const hands = p.hands ? 'hands' : 'hand';
       slot(ui, b.x, b.y + 352, hands, SLOT[hands], p.hands ?? p.hand, pt(-140, 398));
       slot(ui, b.x, b.y + 472, 'hip', SLOT.hip, p.hip, pt(-70, 428));
