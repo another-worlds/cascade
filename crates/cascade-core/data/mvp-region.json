@@ -195,6 +195,7 @@
     "module": {"name": "Модуль", "class": "module", "vol": 18, "g": 14000, "price": 0, "slot": "hands"},
     "keycard": {"name": "Пропуск", "class": "key", "vol": 0.05, "g": 20, "price": 0, "slot": "belt"},
     "chip": {"name": "Ключ реестра", "class": "key", "vol": 0.05, "g": 20, "price": 150, "slot": "belt"},
+    "extinguisher": {"name": "Огнетушитель", "class": "tool", "vol": 5, "g": 3800, "price": 0, "slot": "pack"},
     "parcel": {"name": "Посылка", "class": "goods", "vol": 6, "g": 3000, "price": 0, "slot": "hands"}
   },
   "orgs": {

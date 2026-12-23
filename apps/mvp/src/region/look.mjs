@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import {placeUniforms, FONT, cached} from '../places.mjs';
 import {slimGeometry, slimTexture} from './slim.mjs';
+import {DARK, DARK_HEAD} from './daily/dark.mjs';
 
 // ---------- numbers ----------
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -201,6 +202,10 @@ const FRAG_SHUT = /* glsl */`
     diffuseColor.rgb = c;
   }`;
 const BODY = {solid: FRAG_PAINT + FRAG_OPEN + FRAG_MADE + FRAG_SHUT, rock: FRAG_PAINT + FRAG_OPEN + FRAG_ROCK + FRAG_SHUT};
+/** The room's light is off (daily/dark.mjs); a screen works on. */
+const FRAG_ROOM = /* glsl */`
+  float rgRoom = roomLight(-vViewPosition);
+  if (int(vPm.z + 0.5) != 18) rgGlow *= rgRoom * rgRoom;`;
 const FRAG_NORMAL = /* glsl */`
   if (rgTilt.x != 0.0 || rgTilt.y != 0.0) {
     vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vM), s1 = dFdy(vM);
@@ -220,7 +225,7 @@ export function placeMaterial(kind = 'solid', atlas = null) {
     if (kind === 'shade') Object.assign(m, {transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1});
     if (kind === 'two') m.side = THREE.DoubleSide;
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = placeUniforms.uTime;
+      sh.uniforms.uTime = placeUniforms.uTime; Object.assign(sh.uniforms, DARK);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + VERT_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>' + VERT_BODY);
       if (atlas) sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', 'vMapUv = aUv;');
       // The lamps of the pool light people and things; here their light is baked, so they must not add to it.
@@ -232,14 +237,14 @@ export function placeMaterial(kind = 'solid', atlas = null) {
 	#endif`).replace('getSpotLightInfo( spotLight, geometryPosition, directLight );', `getSpotLightInfo( spotLight, geometryPosition, directLight );
 		directLight.color *= 1.0 - step(0.25, vIn) * step(40.0, spotLight.distance); // the beams of cars and ships (they reach further than a lamp in the hand) stop at the walls`);
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>' + FRAG_HEAD)
-        .replace('#include <color_fragment>', kind === 'shade' ? '#include <color_fragment>\n  float rgRough = 1.0, rgMetal = 0.0; vec2 rgTilt = vec2(0.0); vec3 rgGlow = vec3(0.0); diffuseColor = vec4(0.0, 0.0, 0.0, vPm.x);' : '#include <color_fragment>' + (BODY[kind] ?? FRAG_PAINT))
+        .replace('#include <common>', '#include <common>' + DARK_HEAD + FRAG_HEAD)
+        .replace('#include <color_fragment>', kind === 'shade' ? '#include <color_fragment>\n  float rgRough = 1.0, rgMetal = 0.0; vec2 rgTilt = vec2(0.0); vec3 rgGlow = vec3(0.0); diffuseColor = vec4(0.0, 0.0, 0.0, vPm.x); float rgRoom = 1.0;' : '#include <color_fragment>' + (BODY[kind] ?? FRAG_PAINT) + FRAG_ROOM)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rgRough;')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = rgMetal;')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + (BODY[kind] ? FRAG_NORMAL : ''))
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * rgGlow;')
         .replace('#include <lights_fragment_begin>', lights)
-        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  reflectedLight.indirectDiffuse *= vLit.a;\n  // The page mirrors one studio with a big lamp for everything: in a room only metal may show it, or a white pool lies on every floor.\n  reflectedLight.indirectSpecular *= vLit.a * mix(1.0, 0.2 + 0.8 * metalnessFactor, step(0.25, vIn));');
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  reflectedLight.indirectDiffuse *= vLit.a * rgRoom;\n  // The page mirrors one studio with a big lamp for everything: in a room only metal may show it, or a white pool lies on every floor.\n  reflectedLight.indirectSpecular *= vLit.a * rgRoom * mix(1.0, 0.2 + 0.8 * metalnessFactor, step(0.25, vIn));');
     };
     m.customProgramCacheKey = () => `region:${kind}:${atlas ? 1 : 0}`;
     return m;

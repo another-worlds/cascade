@@ -5,7 +5,7 @@
     {
       "id": "water", "title": "Сухой кран", "org": "kupol", "boards": ["hostel", "settlement", "hub"],
       "text": "На «Леднике» встал насос, в «Куполе» кончается вода. Довезти воду может любой, кто сядет за руль водовоза.",
-      "minutes": 20, "reward": {"credits": 260, "from": "n:settlement", "rep": {"kupol": 60, "pereval": 30}},
+      "minutes": 30, "reward": {"credits": 260, "from": "n:settlement", "rep": {"kupol": 60, "pereval": 30}},
       "steps": [
         {"id": "wake", "text": "Встать с койки", "when": {"mode": 0}, "target": {"place": "hostel", "spot": "hostel_bed_1"}},
         {"id": "tap", "text": "Напиться из крана", "when": {"any": [{"key": "tap_dry"}, {"key": "take:water"}]}, "target": {"place": "hostel", "spot": "hostel_tap"}},

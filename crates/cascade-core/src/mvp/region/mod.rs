@@ -17,6 +17,7 @@
 //! every action has an executor within reach (BODY-2).
 
 pub mod arms;
+pub mod daily;
 pub mod data;
 pub mod forge;
 pub mod geo;
@@ -30,6 +31,7 @@ pub mod shift;
 pub mod squads;
 pub mod story;
 pub mod tare;
+pub mod toss;
 pub mod vehicle;
 
 use super::World;
@@ -62,6 +64,8 @@ pub struct Region {
     pub shift: shift::Shift,
     pub tare: tare::Tares,
     pub story: story::Story,
+    pub daily: daily::Daily,
+    pub toss: toss::Toss,
 }
 
 impl Region {
@@ -121,6 +125,7 @@ pub const SCENARIOS: &[(&str, &[&str])] = &[
     ("story_shift", shift::STAGES),
     ("region", vehicle::STAGES),
     ("trade", net::STAGES),
+    ("touch", daily::STAGES),
     ("cargo", tare::STAGES),
     ("arms", arms::STAGES),
 ];
@@ -132,6 +137,8 @@ impl World {
             return;
         }
         self.person_tick(dt);
+        self.daily_tick(dt);
+        self.toss_tick();
         self.vehicle_tick(dt);
         self.net_tick(dt);
         self.tare_tick(dt);
@@ -166,6 +173,7 @@ impl World {
             .or_else(|| self.prison_act(kind, a))
             .or_else(|| self.squads_act(kind, a))
             .or_else(|| self.story_act(kind, a))
+            .or_else(|| self.daily_act(kind, a))
     }
 
     /// The district's fixed part for the page: the data file and the roads.
@@ -189,6 +197,7 @@ impl World {
             ("prison", prison::fixed()),
             ("squads", squads::fixed()),
             ("story", story::fixed()),
+            ("daily", daily::fixed()),
         ] {
             v[k] = x;
         }
@@ -214,6 +223,7 @@ impl World {
             "prison": self.prison_json(),
             "squads": self.squads_json(),
             "story": self.story_json(),
+            "daily": self.daily_json(),
         })
     }
 
@@ -237,6 +247,7 @@ impl World {
             .or_else(|| self.prison_setup(scenario, stage))
             .or_else(|| self.squads_setup(scenario, stage))
             .or_else(|| self.story_setup(scenario, stage))
+            .or_else(|| self.daily_setup(scenario, stage))
             .or_else(|| Some(Err(format!("нет начала {scenario} · {stage}"))))
     }
 

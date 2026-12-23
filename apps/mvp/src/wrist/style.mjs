@@ -189,5 +189,5 @@ export const nodeIcon = (n) => NODE_ICON[n?.id] ?? KIND_ICON[n?.kind] ?? 'pin';
 /** The icon of a good, by its id. */
 const GOOD_ICON = {ice: 'ice', water: 'water', food: 'food', meds: 'pill', cells: 'battery', ammo: 'gun', modules: 'plant', parts: 'gear', crystal: 'crystal', metal: 'box', alloy: 'box'};
 export const goodIcon = (id) => GOOD_ICON[id] ?? (String(id).startsWith('ore') ? 'ore' : 'box');
-const THING_ICON = {drink: 'water', food: 'food', air: 'air', med: 'pill', ammo: 'battery', bag: 'things', box: 'box', weapon: 'gun', tool: 'repair', ore: 'ore', ingot: 'box', part: 'gear', module: 'plant', key: 'rent', goods: 'box'};
+const THING_ICON = {drink: 'water', food: 'food', air: 'air', med: 'pill', ammo: 'battery', bag: 'things', box: 'box', weapon: 'gun', throw: 'danger', tool: 'repair', ore: 'ore', ingot: 'box', part: 'gear', module: 'plant', key: 'rent', goods: 'box'};
 export const thingIcon = (cls) => THING_ICON[cls] ?? 'box';
