@@ -85,9 +85,29 @@ whole; cargo lifts and vending machines are only on the plan, not on the model.
   `mapPoints` (GAMEPLAY.md); what stands in the data needs nothing.
 - The solids must be honest. A block that no body meets but the data calls a wall is a
   wall on the map, and a door narrower than 0.9 m is not found.
-- A room with no floor that joins it to the rest is drawn but gets no way. Two hangars
-  of the belt station are such now: one reaches them only by ship.
+- A room with no floor that joins it to the rest is drawn but gets no way, and the band
+  says so («пешком отсюда не пройти»). Two hangars of the belt station are such now: one
+  reaches them only by ship.
 - A place costs about 0.3 s of work, spread over the first seconds in slices of a few
   milliseconds. While its map is open the card draws the ground, a picture for each part
   and, of the city's 2800 blocks, only those in sight: about 150 near, under a thousand
   from afar.
+
+## How it was checked
+
+- `apps/mvp/tools/route-map.mjs` plays it in Node with the keys, the gaze and the legs, and
+  goes by nothing but the line of the band: from the flat through the door and down the
+  lift to the terminal, over the platform and by the train to the gate, to the ship for a
+  node of the moon, on the moon for a shop of the city. It opens every district from the
+  city and from orbit.
+- Sight lines were counted: 24 random eyes for each part, about 13,000 rays in the real
+  places and as many in a dense city made up for the test. Nothing higher than the low
+  walls hides ground one walks. The low walls hide 2 to 3 % of it, on the narrow tier of
+  the home 12 %. Of the city's tall blocks 97 % stand.
+- The same made-up city, which the code had not seen, came out in its parts, with a way
+  by its lift and one down its stairs.
+- `apps/mvp/tools/wrist-check.mjs` has 13 new states of the towns: no text under 22 px, no
+  weak contrast, nothing out of its field.
+- The agent looked at Full HD pictures of the city, both stations and the moon in the
+  game, and of the last cut of the blocks in a bare page with the same code and data.
+  Alex has not looked.
