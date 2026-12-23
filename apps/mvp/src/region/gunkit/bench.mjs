@@ -275,6 +275,7 @@ export function createBench(R) {
   /** E held on a unit that is on the weapon. */
   function takeOff(slot) {
     const why = holdsOff(slot);
+    S.dir = 'off'; // what the hand begins with is what the screen helps with
     if (why) return no(cap(why));
     const u = units.find((x) => x.slot === slot && (slot !== 'body'));
     if (!u) return true;
@@ -288,6 +289,7 @@ export function createBench(R) {
     const d = carried().get(slot);
     if (!d) return no(`${slotName(S.L.kind, slot)}: этого узла у вас нет`);
     const why = holdsOn(slot, d);
+    S.dir = 'on';
     if (why) return no(cap(why));
     if (ctx.held?.id !== d.id) {
       if (ctx.held && isTwo(ctx.held.kind)) return no('Руки заняты', 'X — поставить');
@@ -490,8 +492,9 @@ export function createBench(R) {
         const have = carried();
         for (const slot of ORDER) {
           if (onIt(slot) || (!have.has(slot) && !(slot === 'stock' ? S.L.off : T.need.includes(slot)))) continue;
-          const s = placeOf(slot, have.get(slot));
-          if (s) put('seat', nearest(onCase(s.a), onCase(s.b)), s.r, -0.6, {slot});
+          // While it comes apart the dot takes the body before an empty place in it; the place of what is in the hand, always.
+          const d = have.get(slot), s = placeOf(slot, d);
+          if (s) put('seat', nearest(onCase(s.a), onCase(s.b)), s.r, S.dir === 'off' && !(d && d.id === ctx.held?.id) ? -0.46 : -0.6, {slot});
         }
         put('test', BUTTON, 0.026, -0.62);
       } else put('clamps', nearest([-0.16, 0.13, -0.03], [0.13, 0.13, -0.03]), 0.05, -0.55);

@@ -7,7 +7,8 @@
 //           rifle goes together, is checked, taken and fired: the same rifle,
 //           the same parts, quality and grams
 //   fold    the submachine gun is folded, goes into the pack, comes out and is
-//           unfolded by the trigger, then fires; the carbine too
+//           unfolded by the trigger, then fires; the carbine is folded from the
+//           hip, goes into the pack, key 2 draws it and it unfolds by itself
 //
 // Checks: nothing is copied or lost, a weapon that is folded, in parts or not
 // checked does not fire, every accepted act was within the reach of the hands
@@ -61,6 +62,8 @@ function installGunkit() {
     },
     /** A trigger of `hold` seconds: how many shots left. */
     fire: (hold = 0.05) => { const n = () => R.log.filter((x) => x.kind === 'carbine_fire' && x.ok).length, a = n(); M.input({Mouse0: true}); go(hold); M.input({Mouse0: false}); go(0.3); return n() - a; },
+    /** Key 2 until this one is in the hand. */
+    two: (kind) => { let n = 0; for (; n < 4 && B.hand()?.kind !== kind; n++) { B.key('Digit2'); go(1.2); B.calm(); } if (B.hand()?.kind !== kind) B.stop(`key 2 does not give ${kind}: ${B.hand()?.kind} ${B.say()}`); return n; },
     end: () => { go(0.4); return {reach: B.reach(), jumps: g.checks?.world2Body ?? null, sum: JSON.parse(M.core.state()).money_sum}; },
   });
   return Object.keys(B).length;
@@ -141,6 +144,15 @@ await run(async (first) => {
     check('сложенный лежит в рюкзаке', g.pack.includes('smg') && g.folded, g);
     const u = await step('спуск раскладывает, потом стреляет', (B) => { B.go(0.2); const first = B.fire(0.05); B.until(() => !B.hand()?.folded, 3, 'unfolded'); B.calm(); B.go(0.8); const shots = B.fire(0.35); return {first, shots, cm: B.hand().cm}; });
     check('первое нажатие раскладывает, второе стреляет', u.first === 0 && u.shots > 0 && u.cm === a.cm, u);
+    const c = await step('клавиша 2: карабин в руке, выстрел', (B) => { B.key('KeyG'); B.calm(); const n = B.two('carbine'); B.until(() => B.R.W.tool === 'carbine', 3, `the carbine is up (${B.say()})`); B.go(0.8); const d = B.hand(), shots = B.fire(0.05); return {n, id: d.id, g: d.g, cm: d.cm, shots}; });
+    check('карабин целый и стреляет', c.shots > 0 && c.cm > 56, c);
+    const cf = await step('F: сложить карабин', (B) => { B.go(1.2); B.key('KeyF'); B.go(0.8); const say = B.R.prompt(), n = B.fire(0.05), t = B.until(() => B.hand()?.folded, 3, 'folded'); B.calm(); B.go(0.5); const d = B.hand(); return {t, say, shots: n, cm: d.cm, fold: B.R.gunkit.fold.A.id, tool: B.R.W.tool}; });
+    check('карабин сложен: короче 56 см, на ходу и сложенный не стреляет', cf.cm <= 56 && cf.shots === 0 && !cf.fold && cf.tool !== 'carbine', cf);
+    const cp = await step('в рюкзак; клавиша 2 достаёт и раскладывает; выстрел', (B) => {
+      B.key('KeyG'); B.calm(); const pack = B.pack(), room = B.room(), n = B.two('carbine'), t = B.until(() => !B.hand()?.folded && B.R.W.tool === 'carbine', 4, `unfolded by itself (${B.say()})`); B.calm(); B.go(0.8);
+      const d = B.hand(), shots = B.fire(0.05); return {pack, room, n, t, shots, id: d.id, g: d.g, cm: d.cm};
+    });
+    check('карабин лежал в рюкзаке, разложился сам и стреляет, тот же', cp.pack.includes('carbine') && cp.shots > 0 && cp.id === c.id && cp.g === c.g && cp.cm === c.cm, cp);
     await honest('складное');
   }
 });

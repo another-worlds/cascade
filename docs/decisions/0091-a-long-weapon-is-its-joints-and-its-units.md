@@ -98,10 +98,11 @@ In Star Citizen the volume of the bag decides and a weapon never changes its sha
 
 - `region/gunkit/tests.rs`: grams, qualities, owners and numbers before and after taking
   apart and putting together; every length against the data of the things; no shot while
-  folding, folded, in parts or unchecked; the order of the units; a stolen unit; two
-  carbines that swap their coils; the case that is not shut over a weapon.
+  folding, folded, in parts or unchecked; the order of the units; a stolen barrel that
+  stays stolen; two rifles that swap their coils; units of other weapons that do not fit;
+  the case that is not shut over a weapon.
 - `apps/mvp/tools/route-gunkit.mjs` does it with the keys and the gaze: the case out of the
-  pack, the rifle into the clamps, apart, into the pack, forty steps away together again,
+  pack, the rifle into the clamps, apart, into the pack, thirty metres on together again,
   checked and fired; both folding weapons folded, put into the pack, drawn and fired. It
   fails when an act was out of reach (BODY-2), when the eyes jumped (WORLD-2), when a gram
   or a number differs.

@@ -87,7 +87,12 @@ fn the_data_agrees_with_the_bench() {
         assert_eq!(m(id, "len").round() as i64, *z, "{id}");
     }
     for (kind, x) in &d.weapons {
-        for id in x.slots.iter().flat_map(|s| &s.opts).filter(|i| !i.is_empty()) {
+        for id in x
+            .slots
+            .iter()
+            .flat_map(|s| &s.opts)
+            .filter(|i| !i.is_empty())
+        {
             let known = k.mm.contains_key(id) || k.bodies.contains_key(id);
             assert!(known, "{kind}: {id} has no length");
         }
@@ -143,7 +148,12 @@ fn a_weapon_is_as_long_as_its_parts_and_folds_into_the_pack() {
 fn a_folded_weapon_does_not_fire_until_it_is_unfolded() {
     let mut w = World::new(1);
     let eye = stand(&mut w, LANE);
-    let far = w.places.get("works").unwrap().frame.to_system([40.6, 1.6, -72.6]);
+    let far = w
+        .places
+        .get("works")
+        .unwrap()
+        .frame
+        .to_system([40.6, 1.6, -72.6]);
     let dir = norm(sub(far, eye));
     let id = w.arms_give("smg", Value::Null, 500, true);
     let fire = json!({"kind": "carbine_fire", "weapon": "smg", "dir": dir});
@@ -252,7 +262,10 @@ fn a_weapon_taken_apart_and_put_together_is_the_same_weapon() {
     assert_eq!(r["ok"], true, "{r}");
     let now = w.thing(&id).unwrap();
     assert_eq!(now.module, was.module, "the same passport");
-    assert_eq!((now.g(), &now.owner, now.stolen), (was.g(), &was.owner, was.stolen));
+    assert_eq!(
+        (now.g(), &now.owner, now.stolen),
+        (was.g(), &was.owner, was.stolen)
+    );
     assert_eq!(w.arms_cell_of(&id, "rifle"), 21, "the units in its cell");
     assert!(w.gunkit_ready(&now).is_ok());
 }
@@ -273,7 +286,12 @@ fn parts_of_two_weapons_of_a_kind_mix_and_of_another_do_not() {
     // Foreign units: a barrel of the submachine gun, a coil of the shotgun, the
     // butt of a light body, a long barrel of another rifle.
     let part = |w: &mut World, m: Value| {
-        let def = w.region.forge.data.parts.get(m["part"].as_str().unwrap_or(""));
+        let def = w
+            .region
+            .forge
+            .data
+            .parts
+            .get(m["part"].as_str().unwrap_or(""));
         let g = def.map_or(450, |d| d.g);
         w.thing_make("part", json!({"g": g, "module": m}), TLoc::Pack)
     };
@@ -326,8 +344,52 @@ fn parts_of_two_weapons_of_a_kind_mix_and_of_another_do_not() {
     );
     act(&mut w, eye, json!({"kind": "gunkit_check", "bench": b}));
     act(&mut w, eye, json!({"kind": "gunkit_take", "bench": b}));
-    assert!(w.forge_gun("rifle").range > 290.0, "the long barrel, better made");
+    assert!(
+        w.forge_gun("rifle").range > 290.0,
+        "the long barrel, better made"
+    );
     assert_eq!(cm(&w, &one), 130);
+}
+
+#[test]
+fn two_rifles_swap_their_coils_and_nothing_is_lost() {
+    let (mut w, eye, b) = at_bench();
+    let start = w.fdata().weapons["rifle"].start.clone();
+    let two = w.arms_make("rifle", &start, 810, "вы", None, TLoc::Sling);
+    let one = w.arms_give("rifle", Value::Null, 420, true);
+    let before = all(&w);
+    let go = |w: &mut World, kind: &str, x: Value| {
+        let mut a = json!({"kind": kind, "bench": b});
+        for (k, v) in x.as_object().unwrap() {
+            a[k.as_str()] = v.clone();
+        }
+        let r = act(w, eye, a);
+        assert_eq!(r["ok"], true, "{kind} {x}: {r}");
+        r["thing"].as_str().unwrap_or("").to_string()
+    };
+    // Both apart: the second one hangs on the back while the first lies in the clamps.
+    let mut coil = Vec::new();
+    for id in [&one, &two] {
+        go(&mut w, "gunkit_clamp", json!({"thing": id}));
+        for slot in ["cell", "barrel"] {
+            go(&mut w, "gunkit_off", json!({"slot": slot}));
+        }
+        coil.push(go(&mut w, "gunkit_off", json!({"slot": "coil"})));
+        go(&mut w, "gunkit_take", json!({}));
+        assert_eq!(all(&w), before);
+    }
+    for (id, coil) in [(&one, &coil[1]), (&two, &coil[0])] {
+        go(&mut w, "gunkit_clamp", json!({"thing": id}));
+        go(&mut w, "gunkit_on", json!({"thing": coil}));
+        for slot in ["barrel", "cell"] {
+            go(&mut w, "gunkit_on", json!({"slot": slot}));
+        }
+        go(&mut w, "gunkit_check", json!({}));
+        go(&mut w, "gunkit_take", json!({}));
+    }
+    let q = |id: &str| w.thing(id).unwrap().module.unwrap()["parts"]["coil"]["q"].clone();
+    assert_eq!((q(&one), q(&two)), (json!(810), json!(420)));
+    assert_eq!(all(&w), before);
 }
 
 #[test]

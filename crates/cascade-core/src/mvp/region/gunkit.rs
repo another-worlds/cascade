@@ -231,7 +231,10 @@ impl World {
             .map(|z| z + at("muzzle", &k.muzzles).unwrap_or(0))
             .or_else(|| at("coil", &k.coils))
             .unwrap_or(b.front);
-        let bare = b.stock.as_ref().filter(|_| m.is_some_and(|m| off(m, STOCK)));
+        let bare = b
+            .stock
+            .as_ref()
+            .filter(|_| m.is_some_and(|m| off(m, STOCK)));
         let back = match bare {
             Some(s) => s.bare,
             None if t.folded || self.kit_missing(t).is_some() => b.pushed,
@@ -239,9 +242,7 @@ impl World {
         };
         Some(cm(match b.fold.as_str() {
             "middle" if t.folded => k.fold.nose + back.max(end - 2 * k.fold.hinge),
-            "slide" if t.folded => {
-                k.fold.slide + at("muzzle", &k.muzzles).unwrap_or(0) + back
-            }
+            "slide" if t.folded => k.fold.slide + at("muzzle", &k.muzzles).unwrap_or(0) + back,
             _ => end + back,
         }))
     }
@@ -577,9 +578,8 @@ impl World {
         if p["job"].is_string() {
             return Err("это узел заказчика: его место на верстаке цеха".into());
         }
-        let opts = |s: &super::forge::data::SlotDef| {
-            s.slot == def.slot && s.opts.iter().any(|o| o == id)
-        };
+        let opts =
+            |s: &super::forge::data::SlotDef| s.slot == def.slot && s.opts.iter().any(|o| o == id);
         if !w.slots.iter().any(opts) {
             return Err("эта деталь сюда не встаёт".into());
         }

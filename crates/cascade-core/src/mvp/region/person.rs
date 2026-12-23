@@ -621,7 +621,9 @@ impl World {
         match d.slot.as_str() {
             "back" => free(&TLoc::Back).then_some(TLoc::Back),
             // Folded or taken apart to be hidden: the pack before the mounts.
-            "sling" if t.folded || self.gunkit_whole(t).is_err() => pack().or_else(|| MOUNTS.into_iter().find(free)),
+            "sling" if t.folded || self.gunkit_whole(t).is_err() => {
+                pack().or_else(|| MOUNTS.into_iter().find(free))
+            }
             "sling" => MOUNTS.into_iter().find(free).or_else(pack),
             "hip" if free(&TLoc::Hip) => Some(TLoc::Hip),
             "belt" => (0..BELT)
