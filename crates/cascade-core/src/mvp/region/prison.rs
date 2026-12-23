@@ -615,7 +615,7 @@ impl World {
             self.prison_cars(feet);
         }
         match self.region.prison.phase {
-            Phase::Intake | Phase::Escort => self.prison_led(&here),
+            Phase::Intake | Phase::Escort => self.prison_led(&here, feet),
             Phase::Held => self.prison_serve(dt, &here, out),
             Phase::Served => {
                 if out || matches!(here.as_str(), "yard" | "gatehouse") {
@@ -644,9 +644,12 @@ impl World {
         }
     }
 
-    /// On the way to the cell with a guard ahead: it ends in the corridor.
-    fn prison_led(&mut self, here: &str) {
-        if !matches!(here, "corridor" | "cell" | "mess" | "wash" | "gallery") {
+    /// On the way to the cell with a guard ahead: it ends at the cell's own
+    /// door, or where the one led went to work without the guard.
+    fn prison_led(&mut self, here: &str, feet: V3) {
+        let cell = self.region.prison.cfg.nodes.get("corr_w");
+        let door = cell.is_some_and(|c| (c[0] - feet[0]).hypot(c[2] - feet[2]) < 4.0);
+        if !(door || matches!(here, "cell" | "mess" | "wash" | "gallery")) {
             return;
         }
         let first = self.region.prison.phase == Phase::Intake;

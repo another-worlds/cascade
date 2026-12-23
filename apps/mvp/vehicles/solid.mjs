@@ -71,6 +71,31 @@ export const rect2 = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]
 export const rrect = (x0, y0, x1, y1, r = 0, seg = 3) => (r ? rounded(rect2(x0, y0, x1, y1), r, seg) : rect2(x0, y0, x1, y1));
 export const ngon = (cx, cy, r, n = 24, a0 = 0) => Array.from({length: n}, (_, i) => [cx + cos(a0 + i / n * 2 * PI) * r, cy + sin(a0 + i / n * 2 * PI) * r]);
 
+/**
+ * A flat polygon with holes in triangles. The first cut leaves long thin ones;
+ * the light is kept at the corners, and such a sliver would carry it across a
+ * shaded place as a bright line. So diagonals are swapped until the triangles
+ * are as stout as these corners allow (Delaunay's rule).
+ */
+function triangles(ring, hs) {
+  const V2 = (p) => new THREE.Vector2(p[0], p[1]), T = THREE.ShapeUtils.triangulateShape(ring.map(V2), hs.map((h) => h.map(V2)));
+  const P = [...ring, ...hs.flat()], S = (a, b, c) => (P[b][0] - P[a][0]) * (P[c][1] - P[a][1]) - (P[b][1] - P[a][1]) * (P[c][0] - P[a][0]);
+  const cot = (a, b, c) => ((P[a][0] - P[c][0]) * (P[b][0] - P[c][0]) + (P[a][1] - P[c][1]) * (P[b][1] - P[c][1])) / max(1e-12, abs(S(a, b, c)));
+  for (const t of T) if (S(...t) < 0) t.reverse();
+  for (let pass = 0, swapped = 1; swapped && pass < 60; pass++) {
+    swapped = 0;
+    const edges = new Map(), moved = new Set();
+    T.forEach((t, i) => { for (let k = 0; k < 3; k++) { const a = t[k], b = t[(k + 1) % 3], q = a < b ? `${a},${b}` : `${b},${a}`; if (edges.has(q)) edges.get(q).push(i, k); else edges.set(q, [i, k]); } });
+    for (const e of edges.values()) {
+      if (e.length !== 4 || moved.has(e[0]) || moved.has(e[2])) continue;
+      const [i, k, j, l] = e, a = T[i][k], b = T[i][(k + 1) % 3], c = T[i][(k + 2) % 3], d = T[j][(l + 2) % 3];
+      if (cot(a, b, c) + cot(a, b, d) > -1e-9 || S(c, a, d) < 1e-9 || S(c, d, b) < 1e-9) continue;
+      T[i] = [c, a, d]; T[j] = [c, d, b]; moved.add(i).add(j); swapped++;
+    }
+  }
+  return T;
+}
+
 const area2 = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; };
 
 /** Move every edge of a closed 2D polygon to its left by d (one number or one per edge i → i+1). */
@@ -253,8 +278,7 @@ export class Solid {
   }
   /** A flat polygon with holes, in 2D, put in space by to3. */
   flat(mat, ring, hs, to3, n) {
-    const V2 = (p) => new THREE.Vector2(p[0], p[1]);
-    const tris = THREE.ShapeUtils.triangulateShape(ring.map(V2), hs.map((h) => h.map(V2)));
+    const tris = triangles(ring, hs);
     const all = [...ring, ...hs.flat()].map(to3);
     for (const [a, b, c] of tris) this.face(mat, all[a], all[b], all[c], n, n, n);
   }
@@ -305,6 +329,9 @@ export class Solid {
       Object.assign(f, {u, w: v, o, ring, q, cut: d, N: f.v.map((a) => cornerN(f, a)), m});
       f.to3 = (p, z = 0) => add(add(add(o, mul(u, p[0])), mul(v, p[1])), mul(f.n, z));
       f.Q = q.map((p) => f.to3(p));
+      // The rim of an open edge ends where a cut edge crosses it.
+      const open = offset2(ring, d.map((x, k) => (nb(f, k) ? x : 0)));
+      f.E = f.v.map((a, k) => (at.get(a).length === 2 ? f.to3(open[k], -bb) : mad(P[a], f.n, -bb)));
       inset.set(f, f.Q);
     }
     // Inner corners.
@@ -339,9 +366,16 @@ export class Solid {
         } else if (t) {
           const a = f.v[k], c = f.v[j];
           const m = norm(cross(sub(P[c], P[a]), f.n));
-          const A = mad(P[a], f.n, -bb), C = mad(P[c], f.n, -bb);
+          const A = f.E[k], C = f.E[j];
           if (bb) this.quad(mat, f.Q[k], f.Q[j], C, A, f.n, f.n, m, m);
           this.quad(f.rim ?? mat, A, C, inP[c], inP[a], m);
+          // The end of the cut edge, between the rims of its two faces.
+          const i = (k + f.m - 1) % f.m, h = nb(f, i);
+          if (h && !h.skip && f.cut[i] > 0 && at.get(a).length === 2) {
+            const l = h.v.indexOf(a);
+            this.quad(mat, f.Q[k], A, h.E[l], h.Q[l], m);
+            this.face(f.rim ?? mat, A, h.E[l], inP[a], m, m, m);
+          }
         }
       }
     }
@@ -363,8 +397,7 @@ export class Solid {
   }
   /** A hull's face: its own normals at the corners (curves), flat inside. */
   shaded(mat, f, hs) {
-    const V2 = (p) => new THREE.Vector2(p[0], p[1]);
-    const tris = THREE.ShapeUtils.triangulateShape(f.q.map(V2), hs.map((h) => h.map(V2)));
+    const tris = triangles(f.q, hs);
     const all = [...f.q, ...hs.flat()].map((p) => f.to3(p)), nn = [...f.N, ...hs.flat().map(() => f.n)];
     for (const [a, b, c] of tris) this.face(mat, all[a], all[b], all[c], nn[a], nn[b], nn[c]);
   }

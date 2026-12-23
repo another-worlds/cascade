@@ -94,7 +94,7 @@ export function createSorter(R, carry) {
   }
 
   // ------------------------------------------------------------- the state
-  const st = {l: null, snap: null, now: null, next: null, key: '', scaleKey: '', armX: 1.32, lift: 1, down: false, stage: null, laid: null, flash: 0, beeped: new Set(), lastT: -1, lamp: {a: 0, b: 0, c: 0}};
+  const st = {l: null, snap: null, now: null, next: null, key: '', scaleKey: '', armX: 1.32, lift: 1, down: false, stage: null, laid: null, flash: 0, beeped: new Set(), lastT: -1, prize: false, prizeT: -99, lamp: {a: 0, b: 0, c: 0}};
   const v3 = new THREE.Vector3(), m4 = new THREE.Matrix4(), col = new THREE.Color();
   let live = false, focus = null;
   const sizeOf = (p) => (p.heavy ? 2 : p.g > 9000 ? 1 : 0);
@@ -216,7 +216,21 @@ export function createSorter(R, carry) {
     return out;
   }
 
+  /** What is inside answers to a shake: a good by its voice, a leak, too little or too much of it. */
+  const INSIDE = {parts: 'Гремит железо', meds: 'Тихо звенит стекло', cells: 'Перекатывается тяжёлое', ammo: 'Сухо стучит, как горох', modules: 'Внутри что-то пискнуло в ответ', food: 'Шуршат пакеты'};
+  function shake() {
+    const p = held(), prize = isPrize();
+    if (!carry.shake()) return true;
+    const goods = R.data.goods, id = prize ? d.prize.good : Object.keys(goods).find((k) => goods[k].name === p.good), wet = p?.kind === 'leak', load = p?.kind === 'mass' ? Math.sign(p.g - p.label_g) : 0;
+    R.sfx('shake', {good: id, wet, load, gain: 0.6});
+    if (wet) R.toast('Внутри плещется', 'что-то разбилось: на стол возврата');
+    else if (load) R.toast(load < 0 ? 'Болтается: внутри полупусто' : 'Не шелохнётся: набито доверху', 'вес не тот, что на ярлыке: на стол возврата');
+    else R.toast(INSIDE[id] ?? 'Внутри тихо', prize ? 'модуль для корабля, и он ещё живой' : `внутри ${goods[id]?.name.toLowerCase() ?? 'непонятно что'}`);
+    return true;
+  }
+
   function press(code) {
+    if ((code === 'KeyF' || code === 'Mouse0') && st.l && (held() || isPrize())) return shake();
     if (code !== 'KeyE' || !focus || !st.l) return false;
     const t = focus, l = st.l, snd = (n, o = {}) => R.sfx(n, {gain: 0.7, at: t.p, ...o});
     const deny = () => snd('ui', {kind: 'deny'});
@@ -272,8 +286,8 @@ export function createSorter(R, carry) {
     if (!l) return null;
     if (focus) return HINT[focus.kind]?.(l, focus) ?? null;
     const p = held();
-    if (!p) return null;
-    return [`В руках: ${p.to} · ${kg(p.g)} кг`, p.kind === 'mass' || p.kind === 'leak' ? 'на стол возврата' : `лента ${B[laneOf(p.to)]?.mark ?? '?'} или обратно на ролики`];
+    if (!p) return isPrize() && g.t - st.prizeT < 8 ? ['Посылка без ярлыка', 'чья она, никто не знает · F — потрясти'] : null;
+    return [`В руках: ${p.to} · ${kg(p.g)} кг`, `${p.kind === 'mass' || p.kind === 'leak' ? 'на стол возврата' : `лента ${B[laneOf(p.to)]?.mark ?? '?'} или обратно на ролики`} · F — потрясти`];
   }
 
   // -------------------------------------------------------------- each frame
@@ -346,6 +360,7 @@ export function createSorter(R, carry) {
     const l = R.st.shift?.line;
     if (!l) return;
     st.l = l;
+    if (isPrize() !== st.prize) { st.prize = !st.prize; st.prizeT = g.t; }
     carryBody(l, dt);
     const D = dist(F().toSys(d.console), R.game.eyeWorld());
     live = D < 60; group.visible = D < 170;

@@ -17,7 +17,7 @@ export const POINT = {
   shop: ['trade', 'shop', 'Магазин'], market: ['trade', 'market', 'Рынок'], vend: ['trade', 'vend', 'Автомат'],
   tap: ['water', 'tap', 'Вода'],
   rent: ['move', 'rent', 'Аренда'], garage: ['move', 'garage', 'Гараж'], cargo: ['move', 'cargo', 'Лифт'], repair: ['move', 'repair', 'Ремонт'], pad: ['move', 'ship', 'Площадка'], ship: ['move', 'ship', 'Ваше судно'], gate: ['move', 'route', 'Въезд'],
-  bed: ['rest', 'bed', 'Кровать'], locker: ['rest', 'lock', 'Шкафчик'],
+  bed: ['rest', 'bed', 'Кровать'], locker: ['rest', 'lock', 'Ваш шкафчик'],
   law: ['order', 'law', 'Закон и штрафы'], prison: ['order', 'prison', 'Стойка каторги'], dispatch: ['order', 'dispatch', 'Диспетчер'],
 };
 export const FILTERS = [['all', 'Всё'], ['work', 'Работа'], ['trade', 'Лавки'], ['water', 'Вода'], ['rest', 'Отдых'], ['move', 'Транспорт']];
@@ -243,6 +243,7 @@ export function createSurface({m, relief}) {
       const add = (o, pos, extra = {}) => { const d = POINT[o.kind]; if (d && pos && !m.offPlan(id, pos, 0.2)) out.push({id: o.id, kind: o.kind, cat: d[0], icon: d[1], name: extra.name ?? o.name ?? d[2], pos: pos.slice(), place: id, ...extra}); };
       for (const t of p.terminals ?? []) add(t, t.pos, {name: termName(t)});
       for (const s of p.spots ?? []) {
+        if (s.kind === 'locker' && s.owner !== 'player') continue; // other people's are locked
         if (['machine', 'face', 'tap', 'bed', 'intake', 'stand', 'locker', 'gate'].includes(s.kind)) add(s, s.pos, {name: s.name ?? (s.kind === 'face' && s.good ? `Жила: ${m.good(s.good).short}` : POINT[s.kind][2]), good: s.good ?? null});
       }
       for (const pad of p.pads ?? []) add({...pad, kind: 'pad'}, pad.center, {name: pad.name ?? `Площадка ${pad.number}`, size: pad.size, number: pad.number});

@@ -45,7 +45,7 @@ function tree(P) {
  * them, 0…255 as the root of its share: {layer: Uint8Array}. The page turns
  * it up and down with the lamps, so a room is lit without a light source.
  */
-export function lamps(layers, lamp, {full = 0.16} = {}) {
+export function lamps(layers, lamp, {full = 0.16, known = null} = {}) {
   const out = {}, S = [];
   for (const [name, L] of Object.entries(layers)) {
     out[name] = new Uint8Array(L.pos.length / 3);
@@ -70,6 +70,8 @@ export function lamps(layers, lamp, {full = 0.16} = {}) {
     if (name === 'glass') continue;
     const res = out[name], n = L.pos.length / 3;
     for (let i = 0; i < n; i++) {
+      const was = known?.(name, L, i);
+      if (was) { res[i] = was[1]; continue; }
       const nx = L.nor[i * 3], ny = L.nor[i * 3 + 1], nz = L.nor[i * 3 + 2];
       const ox = L.pos[i * 3] + nx * 0.006, oy = L.pos[i * 3 + 1] + ny * 0.006, oz = L.pos[i * 3 + 2] + nz * 0.006;
       let sum = 0;
@@ -152,8 +154,23 @@ export function ground(layers, {step = 0.06, edge = 0.55, fast = false} = {}) {
   return {x, z, w: nx * step, d: nz * step, nx, nz, data};
 }
 
+/**
+ * A trinket is smaller than the steps between the rays, and spots of light
+ * fall on it: its corners get the best `a + b · normal` for what was measured
+ * on all of them.
+ */
+export function even(L, val, node) {
+  const own = [], A = Array.from({length: 4}, () => new Float64Array(5));
+  for (let i = 0; i < val.length; i++) if (L.node[i] === node) own.push(i);
+  const dir = (i) => [1, L.nor[i * 3], L.nor[i * 3 + 1], L.nor[i * 3 + 2]];
+  for (const i of own) { const v = dir(i); for (let r = 0; r < 4; r++) { for (let c = 0; c < 4; c++) A[r][c] += v[r] * v[c]; A[r][4] += v[r] * val[i]; } }
+  for (let r = 0; r < 4; r++) A[r][r] += 1e-3 * (own.length + 1);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) if (r !== c) { const k = A[r][c] / A[c][c]; for (let j = c; j < 5; j++) A[r][j] -= k * A[c][j]; }
+  for (const i of own) val[i] = Math.round(Math.min(255, Math.max(0, dir(i).reduce((sum, v, r) => sum + v * A[r][4] / A[r][r], 0))));
+}
+
 /** {layer: Uint8Array} of the open sky at each corner. */
-export function light(layers, nodes, {fast = false, detail = 0} = {}) {
+export function light(layers, nodes, {fast = false, detail = 0, known = null} = {}) {
   const out = {};
   for (const [name, L] of Object.entries(layers)) out[name] = new Uint8Array(L.pos.length / 3).fill(255);
   if (fast || detail === 2) return out;
@@ -173,6 +190,8 @@ export function light(layers, nodes, {fast = false, detail = 0} = {}) {
     const far = inside ? 0.75 : 0.9;
     const res = out[name], n = L.pos.length / 3, seen = new Map();
     for (let i = 0; i < n; i++) {
+      const old = known?.(name, L, i);
+      if (old) { res[i] = old[0]; continue; }
       const w = wheelOf[L.node[i]];
       // Neighbouring faces share their corners: each place and direction is measured once.
       const key = `${Math.round(L.pos[i * 3] * 1000)},${Math.round(L.pos[i * 3 + 1] * 1000)},${Math.round(L.pos[i * 3 + 2] * 1000)},${Math.round(L.nor[i * 3] * 40)},${Math.round(L.nor[i * 3 + 1] * 40)},${Math.round(L.nor[i * 3 + 2] * 40)},${w}`;

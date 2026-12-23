@@ -91,8 +91,8 @@ export function createModel({core, game, work, region, places}) {
     }
     return best;
   };
-  /** A hidden place is on the map once the core says it is known; the stash also from the fugitive's note, or from inside. */
-  m.nodeKnown = (n) => !n.hidden || !!m.st.net?.nodes?.[n.id]?.known || g.frame?.id === n.id || (n.id === 'stash' && !!(m.st.prison?.note || m.st.net?.nodes?.[n.node]?.known));
+  /** A hidden place is on the map once the core says it is known (net.rs, net_find); the stash also from the fugitive's note, or from inside. */
+  m.nodeKnown = (n) => !n.hidden || !!m.st.net?.nodes?.[n.id]?.known || g.frame?.id === n.id || (n.id === 'stash' && !!m.st.prison?.note);
   m.roadKnown = (r) => !r.hidden || ['a', 'b'].some((k) => { const n = nodeById.get(r[k]); return n?.hidden && m.nodeKnown(n); });
   /** Rooms off the plan that the reader has been in, `place:room`. */
   m.walked = new Set();
