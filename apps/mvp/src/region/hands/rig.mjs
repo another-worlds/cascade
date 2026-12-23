@@ -88,8 +88,9 @@ const HOLD = {
   air: {type: 'grip', R: 0.052, p: [0, 0.12, 0]},
   medpen: {type: 'grip', R: 0.0135, p: [0.012, 0.0135, 0], r: [0, 0, -Math.PI / 2]},
   battery: {type: 'grip', R: 0.028, p: [0.0, 0.019, 0], r: [0, 0, -Math.PI / 2]},
-  carbine: {type: 'grip', R: 0.022, p: [0.18, 0.026, 0.05], b: [V(0, 0, 1), V(1, 0, 0), V(0, 1, 0)], tool: true},
-  pistol: {type: 'grip', R: 0.021, p: [0.062, 0.0145, 0.045], b: [V(0, 0, 1), V(-1, 0, 0), V(0, -1, 0)], tool: true},
+  // A weapon's own up is the thumb's side of the fist, its muzzle looks where the fingers do.
+  carbine: {type: 'grip', R: 0.022, p: [0.17, 0.026, 0.09], b: [V(0, 0, 1), V(0, 1, 0), V(-1, 0, 0)], tool: true},
+  pistol: {type: 'grip', R: 0.021, p: [0.064, 0.0145, 0.084], b: [V(0, 0, 1), V(0, -1, 0), V(1, 0, 0)], tool: true},
   drill: {type: 'grip', R: 0.0145, p: [0.18, 0.066, 0], r: [0, -Math.PI / 2, 0], tool: true},
   tester: {type: 'palm', p: [0, 0, 0.012], yaw: 0.45},
   wrench: {type: 'grip', R: 0.0155, p: [0.085, 0.013, 0], r: [0, 0.4, -Math.PI / 2]},

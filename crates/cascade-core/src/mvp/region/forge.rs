@@ -34,7 +34,7 @@ use std::sync::Arc;
 
 /// The debugger's starts of this part.
 pub const STAGES: &[&str] = &[
-    "start", "make", "build", "range", "stand", "truck", "garage", "fit",
+    "start", "make", "build", "range", "stand", "pistol", "truck", "garage", "fit",
 ];
 /// The quality of everything a shop sells.
 pub const SHOP_Q: i64 = 500;
@@ -136,6 +136,8 @@ pub struct Forge {
     pub bonus: BTreeMap<String, BTreeMap<String, f64>>,
     /// The pistol's own battery (the carbine's is the fighter's).
     pub pistol: i64,
+    /// The battery that goes in now is the pistol's.
+    pub pistol_reloads: bool,
     pub next: u64,
     seen: usize,
 }
@@ -338,6 +340,18 @@ impl World {
             hold: f("hold", 0.0),
             charge_dmg: f("charge_dmg", 0.0).floor() as i64,
             charge_cost: f("charge_cost", 0.0) as i64,
+        }
+    }
+
+    /// Does an act of fire mean the pistol: `weapon: "pistol"`, and it is in
+    /// the hand.
+    pub(crate) fn forge_pistol(&self, a: &Value) -> Res<bool> {
+        if a["weapon"].as_str() != Some("pistol") {
+            return Ok(false);
+        }
+        match self.forge_gun_thing("pistol") {
+            Some(t) if matches!(t.loc, TLoc::Hand) => Ok(true),
+            _ => Err("пистолет не в руке".into()),
         }
     }
 
@@ -2017,7 +2031,10 @@ impl World {
                     json!({"thing": t.id, "name": t.name, "target": target, "slot": id,
                                    "module": t.module}),
                 );
-            } else if t.carried() && t.module.as_ref().is_some_and(|m| m["type"].is_string()) {
+            } else if t.carried()
+                && (d.weapons.contains_key(&t.kind)
+                    || t.module.as_ref().is_some_and(|m| m["type"].is_string()))
+            {
                 items.push(self.forge_card(t));
             }
         }
@@ -2027,7 +2044,7 @@ impl World {
                       "arm_fee": d.arm.fee, "result": result, "spares": spares},
             "stand": stand, "range": f.range, "fitted": fitted,
             "gun": self.forge_gun("carbine"), "pistol": self.forge_gun("pistol"),
-            "pistol_battery": f.pistol,
+            "pistol_battery": f.pistol, "pistol_parts": self.forge_gun_thing("pistol").and_then(|t| t.module.as_ref()).map(|m| m["parts"].clone()),
             "gun_parts": self.forge_gun_thing("carbine").and_then(|t| t.module.as_ref()).map(|m| m["parts"].clone()),
             "items": items, "bonus": f.bonus,
             "repairs": self.repair_json(), "jobs": self.jobs_json(),
@@ -2090,6 +2107,20 @@ impl World {
                     self.thing_move(&t.id, TLoc::Sling);
                 }
             }
+            // At the lane with a pistol of the own alloy, a crystal in its coil.
+            "pistol" => {
+                self.forge_give(1);
+                self.forge_quick(
+                    "pistol",
+                    json!({"coil": "p_coil_strong", "barrel": "p_barrel_long"}),
+                    true,
+                );
+                let made = self.region.forge.order.take().and_then(|o| o.thing);
+                if let Some(id) = made {
+                    self.region.forge.pistol = self.forge_gun("pistol").battery;
+                    self.thing_move(&id, TLoc::Hand);
+                }
+            }
             // A ready governor in the hands, the own rover in the yard.
             "fit" => {
                 self.forge_give(1);
@@ -2139,7 +2170,19 @@ impl World {
         if self.a_forge_choose(&a).is_err() {
             return;
         }
-        while self.a_forge_load(&a).is_ok() {}
+        // From the pack first, the rest from the shelf over the machine.
+        loop {
+            while self.a_forge_load(&a).is_ok() {}
+            let lacks = self.region.forge.order.as_ref().and_then(|o| {
+                let n = o.need.iter().find(|n| n.have < n.least)?;
+                Some(n.good.clone())
+            });
+            let Some(good) = lacks else { break };
+            a["good"] = json!(good);
+            if self.a_forge_buy(&a).is_err() {
+                break;
+            }
+        }
         let _ = self.a_forge_start(&a);
         let now = self.t;
         let Ok(o) = self.order_mut() else { return };

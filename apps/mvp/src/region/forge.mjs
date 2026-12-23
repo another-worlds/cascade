@@ -11,14 +11,15 @@ import {createRange} from './forge/range.mjs';
 import {createRepair} from './forge/repair.mjs';
 import {createGun} from './forge/gun.mjs';
 import {createFit} from './forge/fit.mjs';
+import {createSidearm} from './forge/sidearm.mjs';
 
 export function createForge(R) {
   const data = R.data.forge;
   if (!data || !R.places[data.place]) return {};
   const bench = createBench(R);
   createForgeScreen(R, bench);
-  const range = createRange(R), repair = createRepair(R), gun = createGun(R), fit = createFit(R);
-  const parts = [gun, bench, range, repair, fit].filter(Boolean);
+  const range = createRange(R), repair = createRepair(R), gun = createGun(R), fit = createFit(R), sidearm = createSidearm(R);
+  const parts = [gun, bench, range, repair, fit, sidearm].filter(Boolean);
   const first = (fn, ...a) => { for (const p of parts) { const v = p[fn]?.(...a); if (v) return v; } return null; };
   const at = (x, z, look) => ({place: data.place, x, z, look});
   /** Before a part of a vehicle, a step and a half away, looking at it. */
@@ -31,7 +32,7 @@ export function createForge(R) {
     return Number.isFinite(l[0]) && Math.hypot(l[0], l[2]) < 200 ? at(e[0], e[2], [l[0], l[1] + 0.35, l[2]]) : or;
   }
   return {
-    bench, range, repair, fit, data,
+    bench, range, repair, fit, sidearm, data,
     /** The dot is on a service box or a module's place: E is ours there. */
     busy: () => !!(repair.look || repair.knee || fit.look),
     step(dt) { for (const p of parts) p.step?.(dt); },
@@ -46,6 +47,7 @@ export function createForge(R) {
       {id: 'forge_make', label: 'Большой верстак: два своих слитка', group: 'district', scenario: 'story_forge', stage: 'make', at: {place: data.place, terminal: data.terminal}},
       {id: 'forge_build', label: 'Верстак: пять узлов на мате', group: 'district', scenario: 'story_forge', stage: 'build', at: at(67.45, -44.95, [68.38, 1.12, -44.95])},
       {id: 'forge_range', label: 'Пристрелка со своим карабином', group: 'district', scenario: 'story_forge', stage: 'range', at: at(39.4, -58.2, [68.4, 1.4, -58.2])},
+      {id: 'forge_pistol', label: 'Пристрелка с пистолетом: катушка с кристаллом', group: 'district', scenario: 'story_forge', stage: 'pistol', at: at(39.4, -58.2, [68.4, 1.4, -58.2])},
       {id: 'forge_stand', label: 'Стенд проверки', group: 'district', scenario: 'story_forge', stage: 'stand', at: at(56, -52.1, [56, 1.2, -53.6])},
       {id: 'forge_truck', label: 'Раненый «Вол» у ворот цеха: починка', group: 'district', scenario: 'story_forge', stage: 'truck', at: (r) => beside(r?.car, 'wheel_ml', at(5.2, 91, [7.1, 0.8, 91]))},
       {id: 'forge_fit', label: 'Готовый модуль у своего вездехода', group: 'district', scenario: 'story_forge', stage: 'fit', at: (r) => beside(r?.car, 'fit', at(9.6, 14, [7.4, 0.8, 14]))},
