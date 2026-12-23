@@ -39,6 +39,8 @@ function hiss(E, dest, t, type, f0, f1, Q, dur, peak, a = 0.002, kind = 'white')
 /** Struck metal: a few bright partials that die at their own pace. */
 function ping(E, d, t, f, peak, dur) { for (const [k, a, l] of [[1, 1, 1], [2.76, 0.5, 0.6], [5.4, 0.28, 0.35], [8.9, 0.12, 0.2]]) tone(E, d, t, 'sine', f * k, f * k, dur * l, peak * a, 0.0015); }
 
+export {out, tone, hiss, ping}; // the mechanisms of broken units speak with the same grain (nodes/sounds.mjs)
+
 Object.assign(SHOTS, {
   /** A part leaves the table or lies down on it. */
   forgeTake(E, t, o) { const d = out(E, o); hiss(E, d, t, 'bandpass', 2600, 900, 1.2, 0.07, 0.3); ping(E, d, t, 1300, 0.05, 0.12); },

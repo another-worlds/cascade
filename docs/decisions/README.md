@@ -93,5 +93,6 @@ stays free for the next ones.
 | [0089](0089-a-store-of-ones-own-at-every-large-place.md) | A store of one's own at every large place: a hatch, a belt to the vault, and a post that really travels | proposed, 2026-12-24 |
 | [0090](0090-nothing-is-part-of-the-player.md) | Nothing is part of the player: the carbine and the multitool are things, and a length decides where a thing goes | built, the scheme agreed with Alex, 2026-12-24 |
 | [0091](0091-a-long-weapon-is-its-joints-and-its-units.md) | A long weapon is its joints and its units: what folds is folded by hand, the rest goes together on a case that is a bench | built, Alex has not looked, 2026-12-24 |
+| [0093](0093-every-unit-opens-in-its-own-way.md) | Every kind of broken unit opens in its own way: data in the core, a shape on the page, a motion of the hand | proposed, 2026-12-24 |
 | [0095](0095-nobody-is-immortal.md) | Nobody is immortal: everyone in a place has health, belongings and somebody who comes after them | built, the numbers not seen by Alex, 2026-12-24 |
 | [0096](0096-the-mine-lies-in-a-crater.md) | The mining outpost lies on the floor of a small crater: a place may have a wall of ground round it | built, not seen by Alex, 2026-12-24 |

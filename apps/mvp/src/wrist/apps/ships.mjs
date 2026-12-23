@@ -8,10 +8,10 @@ import {shellOf} from '../holo.mjs';
 
 const PART = {
   wheel_fl: 'Переднее левое', wheel_fr: 'Переднее правое', wheel_rl: 'Заднее левое', wheel_rr: 'Заднее правое', wheel_ml: 'Среднее левое', wheel_mr: 'Среднее правое',
-  motor: 'Мотор', battery: 'Батарея', computer: 'Компьютер', cooler: 'Охлаждение', turret: 'Башня', body: 'Корпус',
+  motor: 'Мотор', battery: 'Батарея', computer: 'Компьютер', cooler: 'Охлаждение', steer: 'Рулевой привод', gun: 'Привод башни', turret: 'Башня', body: 'Корпус',
 };
-const ICON = {battery: 'battery', motor: 'gear', computer: 'plant', cooler: 'ice', turret: 'raid', shield: 'shield', power_block: 'bolt', quantum: 'beacon', gear: 'bench', thrusters: 'ship', laser: 'drill'};
-const ORDER = ['battery', 'motor', 'computer', 'cooler', 'wheel_fl', 'wheel_fr', 'wheel_ml', 'wheel_mr', 'wheel_rl', 'wheel_rr'];
+const ICON = {battery: 'battery', motor: 'gear', computer: 'plant', cooler: 'ice', steer: 'gear', gun: 'raid', turret: 'raid', shield: 'shield', power_block: 'bolt', quantum: 'beacon', gear: 'bench', thrusters: 'ship', laser: 'drill'};
+const ORDER = ['battery', 'motor', 'computer', 'cooler', 'steer', 'gun', 'wheel_fl', 'wheel_fr', 'wheel_ml', 'wheel_mr', 'wheel_rl', 'wheel_rr'];
 const rank = (id) => { const i = ORDER.indexOf(id); return i < 0 ? 99 : i; };
 /** The ship: how big, how high its origin stands, and where its parts are, [point, radius] in its own metres. */
 const SHIP = {
