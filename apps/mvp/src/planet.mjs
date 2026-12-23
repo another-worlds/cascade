@@ -586,6 +586,8 @@ export function createBody(world, bodyId, opts = {}) {
     // Open sea is clamped flat too.
     n.flatCity = isPlanet && !mixed && (c0 === C.CITY || c0 === C.WATER) && rough < 0.05;
     if (n.flatCity) n.f = Math.min(n.f, 0.06);
+    // The moon's ground held level under a town or an outpost: the same. Craters begin where it ends.
+    if (!isPlanet && n.spacing >= 2 && rough < 0.02) n.f = 0.06;
     // The city's rift: models stand before its banks (masses.mjs), so 6 m will do.
     n.cityRift = isPlanet && !n.flatCity && urban;
     // The chunk's own centre: middle vertex direction at the mean height.

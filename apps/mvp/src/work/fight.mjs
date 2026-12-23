@@ -323,7 +323,8 @@ export function createFight(W) {
       const sp = f.data.spawn;
       g.body.pos = [sp[0], sp[1] - 1.8, sp[2]];
       g.body.vel = [0, 0, 0];
-      g.body.yaw = Math.PI; g.body.pitch = -0.02; // the way out ahead, not the wall
+      const out = f.data.walk?.points?.[1] ?? [sp[0], sp[2] - 1]; // the way out ahead, not the wall
+      g.body.yaw = Math.atan2(sp[0] - out[0], sp[2] - out[1]); g.body.pitch = -0.02;
       g.stairTarget = 1;
     }
     g.lastEye = null;
@@ -336,6 +337,8 @@ export function createFight(W) {
   function animate(dt) {
     const o = F.data?.outposts?.[0];
     if (!o) return;
+    // From the town 6.5 km away nobody is seen.
+    root.visible = !root.parent || root.parent.position.length() < 900;
     for (const n of o.npcs) {
       const f = figure(n);
       const down = n.state === 'down';

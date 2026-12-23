@@ -41,6 +41,18 @@ def cmd(k):
     k.box((-.12, 3.0, b[2] + .5), (.12, 3.2, b[5] - .4), 'orange', .02)
     k.sign(w['+z'], 0, 2.98, -.3, 2.6, .34, 'ШЛЮЗ · ДВОР', 'door')
     k.sign(w['-x'], -11, 2.7, -.1, 1.7, .3, 'СМЕНА 7', 'door')
+    # The back of the lockers, toward the workbench: plates, a tray of cables, a line of light.
+    for i in range(4):
+        z = -19.75 + i * 1.5
+        k.box((4.38, .1, z), (4.46, 1.0, z + 1.42), 'wall', .02)
+        k.box((4.38, 1.05, z), (4.44 + .03 * (i % 2), 2.0, z + 1.42), 'pale' if i % 2 else 'wall', .02)
+        k.box((4.44, 1.3, z + .2), (4.5, 1.7, z + .7), 'dark', .01)
+        k.box((4.5, 1.38, z + .28), (4.505, 1.6, z + .62), 'cyan' if i % 2 else 'amber', 0)
+    k.box((4.38, 2.02, -19.8), (4.62, 2.1, -13.8), 'dark', .01)
+    k.box((4.5, 1.99, -19.6), (4.58, 2.02, -14), 'warm', 0)
+    for i, m in enumerate(('orange', 'steel', 'teal')):
+        k.tube((4.44 + i * .06, 2.14, -19.8), (4.44 + i * .06, 2.14, -13.8), .025, m, n=8)
+    k.lamp((5.4, 2.0, -16.6), 0xffd9ae, 6, 6)
     k.bay_paint(-3.9, -17.1, 1.3, -14.4)
     for p, c, q in (((-3.4, 2.7, -20.4), 0xdfeaff, 12), ((5.8, 2.7, -16), 0xffd9ae, 12), ((-5.4, 2.7, -14), 0xffd9ae, 11), ((.6, 2.7, -11.4), 0xeaf2ff, 14)):
         k.lamp(p, c, q, 8)

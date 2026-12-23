@@ -44,75 +44,6 @@ class Works(Base):
         if lid:
             self.box((x0 + .05, y1 - .5, z0 + .05), (x1 - .05, y1 - .1, z1 - .05), 'm_dark', .1)
 
-    def skin(self, L, H, pick='pplhvds', step=2.2, lamps=.5, foot='m_paint'):
-        """A wall one walks along: a kerb, plates of two heights, louvres, pipes, hatches, meters, a line of light."""
-        r = self.r
-        self.box((-L + .06, 0, 0), (L - .06, .34, .3), foot)
-        self.box((-L + .06, H - .62, 0), (L - .06, H - .5, .26), 'm_steel')
-        n = max(1, round(2 * L / step))
-        w = 2 * L / n
-        for i in range(n):
-            a, b = -L + i * w + .07, -L + (i + 1) * w - .07
-            k = r.choice(pick)
-            top = min(H - .68, 2.9)
-            if k == 'p':
-                self.box((a, .4, 0), (b, 1.36, r.choice([.14, .2, .26])), r.choice(['m_pale', 'm_hull', 'm_pale']), .04)
-                self.box((a, 1.42, 0), (b, top, r.choice([.1, .16])), r.choice(['m_pale', 'm_pale', 'm_hull']), .04)
-                self.box((a + .12, 1.5, 0), (a + .22, 1.9, .3), 'm_dark')
-            elif k == 'l':
-                self.box((a, .4, 0), (b, top, .06), 'm_dark')
-                for q in range(int((top - .7) / .22)):
-                    self.box((a + .1, .55 + q * .22, .04), (b - .1, .65 + q * .22, .24), 'm_steel')
-                self.box((a, .4, 0), (a + .09, top, .28), 'm_hull')
-                self.box((b - .09, .4, 0), (b, top, .28), 'm_hull')
-            elif k == 'h':
-                self.box((a, .4, 0), (b, top, .1), 'm_hull')
-                self.box((a + .3, .45, 0), (b - .3, 2.35, .2), 'm_steel', .08)
-                self.box((a + .5, 1.2, 0), (a + .62, 1.6, .3), 'm_paint')
-                self.box((a + .5, 2.45, 0), (b - .5, 2.55, .24), 'm_lamp')
-            elif k == 'v':
-                self.box((a, .4, 0), (b, top, .05), 'm_dark')
-                m = int((b - a) / .36)
-                for q in range(m):
-                    x = a + (q + .5) * (b - a) / m
-                    self.tube((x, .4, .15), (x, top, .15), .1, ('m_bronze', 'm_steel', 'm_paint', 'm_steel', 'm_pale')[(q + i) % 5], 7)
-                for y in (.9, 2.1):
-                    self.box((a, y, 0), (b, y + .12, .28), 'm_dark')
-            elif k == 'd':
-                self.box((a, .4, 0), (b, top, .08), 'm_hull')
-                self.box((a + .15, .8, 0), (a + (b - a) * .5, 2.0, .28), 'm_pale', .04)
-                self.box((a + .28, 1.45, .28), (a + (b - a) * .5 - .13, 1.85, .3), 'm_cold')
-                self.box((a + (b - a) * .56, .6, 0), (b - .12, 1.3, .24), 'm_dark', .03)
-                self.box((a + (b - a) * .56, 1.4, 0), (b - .12, 2.2, .2), 'm_steel', .03)
-            else:
-                self.box((a, .4, 0), (b, top, .12), 'm_pale', .04)
-                self.box((a + .1, 1.0, 0), (b - .1, 1.12, .3), 'm_dark')
-                self.box((a + .1, 1.9, 0), (b - .1, 1.98, .2), 'm_steel')
-            if r.random() < lamps:
-                self.box((a + .1, top + .06, 0), (b - .1, top + .14, .22), 'm_lamp' if r.random() < .7 else 'm_cold')
-        # Above a person: bigger parts.
-        if H > 4.4:
-            self.post = 1
-            y = 3.3
-            m = max(1, round(2 * L / 5))
-            for i in range(m):
-                a, b = -L + 2 * L * i / m + .1, -L + 2 * L * (i + 1) / m - .1
-                k = r.random()
-                if k < .4:
-                    self.box((a, y, 0), (b, H - .7, r.choice([.1, .22])), r.choice(['m_pale', 'm_hull', 'm_hull']), .08)
-                elif k < .7:
-                    self.box((a, y, 0), (b, H - .7, .05), 'm_dark')
-                    for q in range(int((H - 1 - y) / .5)):
-                        self.box((a + .2, y + .15 + q * .5, .04), (b - .2, y + .4 + q * .5, .3), 'm_steel')
-                else:
-                    for q in range(max(1, int((H - 1 - y) / .7))):
-                        self.tube((a, y + .4 + q * .7, .12), (b, y + .4 + q * .7, .12), .2, r.choice(['m_steel', 'm_bronze', 'm_pale', 'm_paint']), 9)
-        for i in range(m0 := max(1, round(2 * L / 5)) + 1):
-            x = -L + .16 + (2 * L - .32) * i / (m0 - 1)
-            self.box((x - .16, 0, 0), (x + .16, H - .1, .34), 'm_dark')
-            if i % 2 == 0 and H > 2.6:
-                self.box((x - .04, .9, .34), (x + .04, 2.1, .35), 'm_cold')
-
     def ladder(self, x, z, h, y=0.0):
         for s in (-.25, .25):
             self.box((x + s - .03, y, z - .03), (x + s + .03, y + h, z + .03), 'm_steel')
@@ -286,8 +217,15 @@ def machine(m):
     for i in range(n):
         z = b[2] + (b[5] - b[2]) * (i + .5) / n
         m.tube((b[0] + .8, 2.1, z), (b[3] - .8, 2.1, z), 1.25, 'm_pale' if i % 2 else 'm_steel', 20)
-        for x in (b[0] + .6, b[3] - .8):
-            m.tube((x, 2.1, z), (x + .2, 2.1, z), 1.32, 'm_paint', 20)
+        # The end toward the yard: a dished cover with its bolts, a valve, a gauge.
+        for s, x in ((-1, b[0] + .8), (1, b[3] - .8)):
+            m.tube((x, 2.1, z), (x + s * .14, 2.1, z), 1.32, 'm_dark', 20)
+            m.tube((x + s * .14, 2.1, z), (x + s * .3, 2.1, z), 1.12, 'm_hull', 20, r2=.7)
+            for q in range(10):
+                t = math.tau * q / 10
+                m.tube((x + s * .14, 2.1 + math.cos(t) * 1.21, z + math.sin(t) * 1.21), (x + s * .2, 2.1 + math.cos(t) * 1.21, z + math.sin(t) * 1.21), .06, 'm_steel', 6)
+        m.tube((b[3] - .5, 1.4, z + .7), (b[3] - .42, 1.4, z + .7), .24, 'm_paint', 12)
+        m.tube((b[3] - .6, 1.4, z + .7), (b[3] - .5, 1.4, z + .7), .07, 'm_steel', 8)
         for x in (b[0] + 2.2, b[3] - 2.4):
             m.tube((x, 2.1, z), (x + .16, 2.1, z), 1.3, 'm_dark', 20)
         m.box((b[3] - .58, 1.9, z - .3), (b[3] - .5, 2.3, z + .3), 'm_cold')

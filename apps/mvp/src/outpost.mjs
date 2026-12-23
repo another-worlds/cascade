@@ -8,7 +8,8 @@
 // buildOutpostExtras(place, {group, detail, batch, detailBatch, colliders,
 // animated}) → {set({alarm, cleared}), mastTop, state}
 import * as THREE from 'three';
-import {std, glow, C} from './places.mjs';
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {std, C} from './places.mjs';
 
 /** A soft round glow texture for sprites (made once). */
 let glowTex = null;
@@ -111,25 +112,20 @@ export function buildOutpostExtras(place, {group, detail, batch, detailBatch, co
   const [mx, my, mz] = d.mast ?? [-18, 0, -2];
   const H = d.mast_h ?? 22;
   mast.position.set(mx, my, mz);
-  const leg = new THREE.CylinderGeometry(0.06, 0.06, H, 6);
-  for (const [sx, sz] of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) {
-    const m = new THREE.Mesh(leg, graphite); m.position.set(sx, H / 2, sz); mast.add(m);
+  // The lattice is one mesh: one draw.
+  const rods = [];
+  const rod = (geo, pos, rot = [0, 0, 0]) => rods.push(geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(1, 1, 1))));
+  for (const [sx, sz] of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) rod(new THREE.CylinderGeometry(0.06, 0.06, H, 6), [sx, H / 2, sz]);
+  for (let y = 1; y < H; y += 1.6) for (const s of [-0.35, 0.35]) {
+    rod(new THREE.BoxGeometry(0.05, 0.05, 1.0), [s, y, 0], [0.7, 0, 0]);
+    rod(new THREE.BoxGeometry(0.05, 0.05, 1.0), [0, y, s], [0, Math.PI / 2, 0.7]);
   }
-  const brace = new THREE.BoxGeometry(0.05, 0.05, 1.0);
-  for (let y = 1; y < H; y += 1.6) {
-    for (let k = 0; k < 4; k++) {
-      const b = new THREE.Mesh(brace, graphite);
-      b.position.set(k < 2 ? (k ? 0.35 : -0.35) : 0, y, k >= 2 ? (k === 3 ? 0.35 : -0.35) : 0);
-      b.rotation.set(k < 2 ? 0.7 : 0, k >= 2 ? Math.PI / 2 : 0, k >= 2 ? 0.7 : 0);
-      mast.add(b);
-    }
-  }
+  rod(new THREE.CylinderGeometry(0.03, 0.03, 3, 5), [0, H + 1.5, 0]);
+  mast.add(new THREE.Mesh(mergeGeometries(rods), graphite));
   const dish = new THREE.Mesh(new THREE.SphereGeometry(1.4, 20, 8, 0, Math.PI * 2, 0, 0.9), panel);
   dish.position.set(0.6, H - 5, 0.4); dish.rotation.set(-1.2, 0.6, 0); mast.add(dish);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.6, 12), orange);
   band.position.y = H - 1.2; mast.add(band);
-  const whip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3, 5), graphite);
-  whip.position.y = H + 1.5; mast.add(whip);
   const lampMat = new THREE.MeshBasicMaterial({color: RED.clone().multiplyScalar(3), toneMapped: false});
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 8), lampMat);
   lamp.position.y = H + 0.2; mast.add(lamp);

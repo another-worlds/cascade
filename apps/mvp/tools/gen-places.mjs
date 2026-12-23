@@ -1203,7 +1203,7 @@ function buildSettlement(rng) {
   const plain = (kind, b, extra = {}) => P.solid(kind, b.slice(0, 3), b.slice(3), {...hid, ...extra});
   plain('canopy', O.canopy);
   plain('derrick', O.derrick, {style: 'mast'});
-  for (const b of [...O.racks, O.smelter, O.gallery, O.power, ...O.radiators, ...O.walls, O.deflector, ...O.freight]) plain('works', b);
+  for (const b of [...O.relief, ...O.racks, O.smelter, O.gallery, O.power, ...O.radiators, ...O.walls, O.deflector, ...O.freight]) plain('works', b);
   for (const [x, z, r, h] of [...O.stacks, ...O.silos, ...O.tanks]) P.solid('tank', [x - r, 0, z - r], [x + r, h, z + r], {shape: 'cyl_y', style: 'refinery', ...hid});
   for (const [x, y, z, r] of O.spheres) P.solid('tank', [x - r, y - r, z - r], [x + r, y + r, z + r], {shape: 'sphere', ...hid});
   for (const [x, z, r, h] of O.heaps) P.solid('heap', [x - r * 0.62, 0, z - r * 0.62], [x + r * 0.62, h * 0.6, z + r * 0.62], hid);
