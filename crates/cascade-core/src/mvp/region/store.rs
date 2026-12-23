@@ -229,12 +229,23 @@ pub struct Leg {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ride {
     /// It waits for what goes there anyway, but not after `until`.
-    Wait { until: f64 },
+    Wait {
+        until: f64,
+    },
     /// In a truck of the network (its id), in a boat of the lanes (its number).
-    Truck { id: String, t0: f64 },
-    Boat { k: usize, t0: f64 },
+    Truck {
+        id: String,
+        t0: f64,
+    },
+    Boat {
+        k: usize,
+        t0: f64,
+    },
     /// The post's own van or boat.
-    Post { t0: f64, t1: f64 },
+    Post {
+        t0: f64,
+        t1: f64,
+    },
 }
 
 /// Things that the post takes from one store to another.
@@ -337,8 +348,9 @@ impl World {
     pub(crate) fn thing_stored(&self, t: &Thing) -> bool {
         match &t.loc {
             TLoc::Store { .. } => true,
-            TLoc::Box { id } => (self.region.person.get(id))
-                .is_some_and(|b| matches!(b.loc, TLoc::Store { .. })),
+            TLoc::Box { id } => {
+                (self.region.person.get(id)).is_some_and(|b| matches!(b.loc, TLoc::Store { .. }))
+            }
             _ => false,
         }
     }
@@ -374,10 +386,7 @@ impl World {
         if let Some(why) = too_long(self.thing_cm(t), data().cm) {
             return Some(why);
         }
-        let (need, left) = (
-            self.store_vol(t),
-            data().litres - self.store_used(store),
-        );
+        let (need, left) = (self.store_vol(t), data().litres - self.store_used(store));
         (need > left + 1e-9).then(|| {
             format!(
                 "хранилище «{}» полное: нужно {} л, свободно {} л",
@@ -587,7 +596,8 @@ impl World {
         let g = &mut st.gates[i];
         let after = g.queue.last().map_or(0.0, |o| o.at + b.gap_s);
         // What has just gone down has to get there first.
-        let down = (g.moves.as_ref()).map_or(0.0, |m| if m.thing == t.id { h.line_s() } else { 0.0 });
+        let down =
+            (g.moves.as_ref()).map_or(0.0, |m| if m.thing == t.id { h.line_s() } else { 0.0 });
         let at = (now + b.pick_s + h.line_s() + down).max(after);
         g.queue.push(Order {
             thing: t.id.clone(),
@@ -918,9 +928,9 @@ impl World {
                         leg.road && net.nodes[*a].id == leg.from && net.nodes[*b].id == leg.to
                     });
                     let port = |k: usize| self.lanes.ports[k].id.as_str();
-                    let boat = boats.iter().find(|(_, a, b)| {
-                        !leg.road && port(*a) == leg.from && port(*b) == leg.to
-                    });
+                    let boat = boats
+                        .iter()
+                        .find(|(_, a, b)| !leg.road && port(*a) == leg.from && port(*b) == leg.to);
                     match (truck, boat) {
                         (Some((id, ..)), _) => Some(Some(Ride::Truck {
                             id: id.clone(),
@@ -1004,7 +1014,12 @@ impl World {
 
     /// Parcel `i` changes its carrier.
     fn post_rides(&mut self, i: usize, ride: Ride, late: bool) {
-        let by = self.ride_words(&ride, self.region.store.parcels[i].legs.get(self.region.store.parcels[i].k));
+        let by = self.ride_words(
+            &ride,
+            self.region.store.parcels[i]
+                .legs
+                .get(self.region.store.parcels[i].k),
+        );
         let p = &mut self.region.store.parcels[i];
         p.ride = ride;
         p.late |= late;
@@ -1042,8 +1057,9 @@ impl World {
         let here = match &p.ride {
             Ride::Wait { until } => (until - self.t).max(0.0) + self.leg_s(leg),
             Ride::Post { t1, .. } => (t1 - self.t).max(0.0),
-            Ride::Boat { k, .. } => (self.lanes.boats.get(*k))
-                .map_or(0.0, |b| (b.until - self.lanes.now).max(0) as f64),
+            Ride::Boat { k, .. } => {
+                (self.lanes.boats.get(*k)).map_or(0.0, |b| (b.until - self.lanes.now).max(0) as f64)
+            }
             Ride::Truck { id, .. } => (self.region.net.trucks.iter())
                 .find(|t| t.id == *id)
                 .map_or(0.0, |t| match t.car.and_then(|c| self.fleet_left(c)) {
@@ -1114,8 +1130,11 @@ impl World {
                     "credits": p.credits})
             })
             .collect();
-        let near = (self.person_at())
-            .is_some_and(|e| st.hatches.iter().any(|h| dist(e, h.sys) < data().belt.near_m));
+        let near = (self.person_at()).is_some_and(|e| {
+            st.hatches
+                .iter()
+                .any(|h| dist(e, h.sys) < data().belt.near_m)
+        });
         let mut v = obj!({"n": json!(n), "gates": gates, "way": way});
         if near {
             let mut items: BTreeMap<&str, Vec<Value>> = BTreeMap::new();
@@ -1148,7 +1167,8 @@ impl World {
         }
         // The ship comes along to a port.
         let pad = (self.places.get(stage)).and_then(|p| p.pads.first().map(|q| q.id.clone()));
-        if let (Some(pad), Some(_)) = (pad, data().stores.get(stage).and_then(|s| s.port.as_ref())) {
+        if let (Some(pad), Some(_)) = (pad, data().stores.get(stage).and_then(|s| s.port.as_ref()))
+        {
             self.put_on_pad(stage, &pad);
         }
         let st = &mut self.region.store;
@@ -1182,7 +1202,11 @@ impl World {
             }
         }
         // Something is on its way here.
-        let from = if stage == "settlement" { "hub" } else { "settlement" };
+        let from = if stage == "settlement" {
+            "hub"
+        } else {
+            "settlement"
+        };
         let id = put(self, from, "drill", "null");
         let near = (self.region.store.hatches.iter())
             .find(|h| h.store == from)

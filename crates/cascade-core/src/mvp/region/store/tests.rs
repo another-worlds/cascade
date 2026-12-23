@@ -131,7 +131,11 @@ fn in_at_one_hatch_and_out_at_another_of_the_same_place() {
     no(act(&mut w, &other, call.clone()), "уже едет");
     no(act(&mut w, &other, json!({"kind": "store_take"})), "пусто");
     run(&mut w, s - 0.4);
-    assert!(w.region.store.gates[w.region.store.hatch(&other).unwrap()].lies.is_none());
+    assert!(
+        w.region.store.gates[w.region.store.hatch(&other).unwrap()]
+            .lies
+            .is_none()
+    );
     run(&mut w, 0.6);
     no(act(&mut w, &other, call), "уже в люке");
     assert_eq!(at(&w, &id), in_store("city"), "until a hand takes it");
@@ -331,7 +335,12 @@ fn the_post_takes_a_thing_over_the_road_for_credits_and_time() {
     assert_eq!(w.store_json()["way"].as_array().unwrap().len(), 1);
     // It is there when it was said, at the latest.
     run(&mut w, s + 2.0);
-    assert_eq!(at(&w, &id), in_store("works"), "{:?}", w.region.store.parcels);
+    assert_eq!(
+        at(&w, &id),
+        in_store("works"),
+        "{:?}",
+        w.region.store.parcels
+    );
     assert_eq!(at(&w, &two), in_store("works"));
     assert_eq!(w.thing(&id).unwrap().quality, Some(700));
     fetch(&mut w, "works_store", &id);
