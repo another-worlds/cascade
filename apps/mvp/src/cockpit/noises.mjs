@@ -110,7 +110,17 @@ Object.assign(SHOTS, {
       case 'spark': for (let i = 0; i < 6; i++) burst(E, d, t + i * r(0.015, 0.07), 'white', 'bandpass', r(3000, 6500), 2600, 1.6, 0.025, 0.4, 0.0004); break;
       case 'shield': tone(E, d, t, 'sine', 420, 150, 0.4, 0.22, 0.004); burst(E, d, t, 'pink', 'bandpass', 1500, 500, 1.4, 0.35, 0.3, 0.004); break;
       case 'hull': burst(E, d, t, 'brown', 'lowpass', 420, 90, 0.8, 0.5, 1, 0.001); metal(E, d, t, 180, 0.9, 0.2, [1, 1.47, 2.09, 3.1]); tone(E, d, t, 'sine', 90, 38, 0.35, 0.6, 0.002); break;
-      case 'touch': burst(E, d, t, 'brown', 'lowpass', 300, 80, 0.8, 0.35, 0.9, 0.002); metal(E, d, t + 0.02, 140, 0.5, 0.12, [1, 1.6, 2.7]); burst(E, d, t + 0.12, 'pink', 'bandpass', 900, 400, 1, 0.7, 0.16, 0.06); break;
+      // The legs take the ground (o.hard 0…1 by the speed): a dull knock through the hull, the
+      // oil in the struts, and only a hard touch rings the metal.
+      case 'touch': {
+        const h = o.hard ?? 0.4;
+        tone(E, d, t, 'sine', 74 + 26 * h, 31, 0.24 + 0.14 * h, 0.55 + 0.4 * h, 0.003);
+        burst(E, d, t, 'brown', 'lowpass', 210 + 220 * h, 60, 0.8, 0.26 + 0.2 * h, 0.8, 0.002);
+        burst(E, d, t + 0.05, 'pink', 'bandpass', 620, 240, 0.9, 0.5, 0.1 + 0.08 * h, 0.05);
+        burst(E, d, t + 0.52, 'pink', 'bandpass', 300, 520, 0.9, 0.55, 0.06, 0.12);
+        if (h > 0.55) { metal(E, d, t + 0.015, 132, 0.6, 0.2 * h, [1, 1.6, 2.7]); for (let i = 0; i < 4; i++) burst(E, d, t + 0.05 + i * r(0.03, 0.08), 'white', 'bandpass', r(1500, 3200), 1200, 2, 0.02, 0.12 * h, 0.0005); }
+        break;
+      }
       default: beep(E, d, t, 800, 0.05, 0.05);
     }
   },

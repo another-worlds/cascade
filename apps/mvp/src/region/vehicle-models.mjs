@@ -153,6 +153,21 @@ function flashPicture() {
   return flashTex;
 }
 
+/**
+ * A moving part of a vehicle as a thing of its own (a wheel that lies at the
+ * roadside): the shapes of the named bones round the first one's centre.
+ */
+export function loosePart(kind, livery, names) {
+  const R = rest(kind), g0 = shape(kind, 'ext'), tag = g0.getAttribute('aTag').array, idx = g0.index.array, bones = new Set(names.map((n) => R.byName.get(n))), keep = [];
+  for (let i = 0; i < idx.length; i += 3) if (bones.has(tag[idx[i] * 4 + 2])) keep.push(idx[i], idx[i + 1], idx[i + 2]);
+  const g = new THREE.BufferGeometry(), c = R.list[R.byName.get(names[0])].pos;
+  for (const a of ['position', 'normal', 'aTag']) g.setAttribute(a, g0.getAttribute(a));
+  g.setIndex(keep); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...c), 1.6);
+  const m = new THREE.Mesh(g, bodyMaterial(palette(kind, livery), ownUniforms(head.kinds[kind].dents))), o = new THREE.Group();
+  m.position.set(-c[0], -c[1], -c[2]); m.castShadow = m.receiveShadow = true; o.add(m);
+  return o;
+}
+
 const V = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), Yv = new THREE.Vector3(), Zv = new THREE.Vector3(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion();
 let count = 0;
 

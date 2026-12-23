@@ -61,8 +61,15 @@ are poses in the frame of the vehicle or the place.
 | `…/region/prison.rs` | the sentence and the work in «Тишина», the way out, the register's hack |
 | `…/region/squads.rs` | raids, patrols, convoys |
 | `…/region/story.rs`, `crates/cascade-core/data/mvp-stories.json` | the stories' steps |
+| `crates/cascade-core/src/mvp/atc.rs` | ship: the dispatcher of Д1, corridors, warnings, fines, bans, the shuttles |
+| `…/mvp/impact.rs` | ship: where a shot lands and what it does: marks, crates, screens, lamps, people who duck |
+| `…/mvp/guard.rs` | ship: the guards of a place: the warning, the drone, the bolts |
+| `…/mvp/systems.rs` | ship: the ship's boost, heat, pips, shield by sectors, hull, the start of the cockpit |
+| `…/mvp/assist.rs` | ship: the landing help |
 | `apps/mvp/src/region/index.mjs` | the page's hub: static data, state at 5 Hz, hooks of the parts |
 | `…/src/region/places.mjs`, `look.mjs` | building the places of the district |
+| `…/src/region/look2.mjs`, `looks/*.mjs`, `models/looks_light.*` | the inn, «Кордон», «Семь ветров», «Ржавая», «Колесо» and the relay: parts built in code (`looks/build.mjs`), their light baked into the corners. After a change of a look run `node apps/mvp/tools/bake-looks.mjs --only=<place>` (`--check` says what is out of date) |
+| `…/src/region/place-sounds.mjs` | the sounds of the places: doors, the air of the rooms and their echo, the things of a look (`B.sounds`) |
 | `…/src/region/roads.mjs` | the ribbons, signs and posts of the roads |
 | `…/src/region/ground.mjs`, `geo.mjs` | the ground frame, coordinates |
 | `…/src/region/vehicles.mjs` | placing and driving vehicles |
@@ -72,6 +79,12 @@ are poses in the frame of the vehicle or the place.
 | `…/src/region/net.mjs`, `labour.mjs`, `shift.mjs`, `forge.mjs`, `law.mjs`, `prison.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
 | `…/src/region/dust.mjs`, `cars/driver.mjs`, `cars/sounds.mjs` | dust, smoke, steam and sparks for everybody; the bots' driver; the vehicles' sounds |
 | `…/src/wrist/*` | the wristband's apps and the star map |
+| `apps/mvp/src/cockpit/index.mjs` | ship: the cockpit's half of the page: keys in the seat, the flight as the pilot feels it |
+| `…/cockpit/hud.mjs`, `vector.mjs` | ship: the display on the combiner glass, its strokes and letters |
+| `…/cockpit/screens.mjs`, `pages.mjs`, `alerts.mjs` | ship: the four screens' pages, the warnings by priority |
+| `…/cockpit/controls.mjs`, `harm.mjs`, `plume.mjs` | ship: stick, throttle, pedals, the head, the legs; what hits do in the cockpit; the dust under the engines |
+| `…/cockpit/impacts.mjs`, `marks.mjs`, `particles.mjs`, `drone.mjs`, `noises.mjs` | ship: what shots do to the world, for everybody: `W.impacts.burst(i, t)`, `.particles` |
+| `…/cockpit/atc.mjs`, `traffic.mjs`, `geo.mjs` | ship: the dispatcher's calls and lights, the shuttles and turrets, painted pieces in one mesh |
 
 A part's own numbers live in its own file `crates/cascade-core/data/mvp-<part>.json`
 (`include_str!`), and `<part>::fixed()` gives them to the page as
@@ -117,6 +130,8 @@ Other parts talk through these calls (each owner keeps the signature):
 | `net_trucks() -> Vec<NetTruck {id, idx, road, s, from, to, good, units}>`, `net_truck_stop(id, bool)` | net | the trucks on the roads now; one stands at gunpoint or goes on |
 | `law_crime(kind, org, at: V3, how: &str)` | law | something forbidden was done; law looks for witnesses |
 | `law_rep(org, delta, why)`, `law_rep_of(org) -> i64` | law | reputation −1000…1000 |
+| `law_fair(node, price)`, `law_price_k(org)`, `law_refuses(org)`, `law_no_lend(org)` | law | what a name costs: the price for this player, who does not trade, who does not lend a vehicle |
+| `law_meets(car) -> bool` | law | a passing patrol of the garrison: it knew the player and has said its own word |
 | `prison_begin(sentence_s)`, `prison_merit(seconds, why)`, `prison_holds() -> bool` | prison | the law hands the player over; work shortens the sentence |
 | `law_release(how)` (`served`, `escaped`), `law_records() -> [(id, what)]`, `law_erase(id)` | law | what the prison and the hack do to the law |
 | `thing_make(kind, extra: Value, loc) -> String`, `thing_in_hand() -> Option<Thing>`, `thing_drop_all_to(…)` | person | things |
@@ -125,6 +140,9 @@ Other parts talk through these calls (each owner keeps the signature):
 | `fleet_lane(&route)`, `fleet_go(i, &points, v_max)`, `fleet_halt(i, bool)`, `fleet_left(i) -> Option<metres>` | vehicle | a vehicle that drives itself along a line; `None`: arrived |
 | `fleet_hit(i, damage, at, by)`, `fleet_fix(i, part, points) -> health`, `fleet_player_out()` | vehicle | damage and repair by parts |
 | `region_ray(o, d, max, skip)`, `region_hit(target, dmg, at, by)`, `wall_ray(o, d, max)`, `player_hit(by, dmg, at)`, `hurt_player(by, dmg, at)` | hub, fight | shots: targets are `car:<id>`, `squad:<group>/<n>`, `guard:<id>` |
+| `shot_trace(o, d, max, by_ship) -> Option<Trace>`, `shot_lands(&trace, arms, dmg, by) -> number` | impact | where a bolt meets something, and what it does there (mark, damage, fear, the report of a shot) |
+| `shot_reported(at, how)`, `startle(at)` | impact | somebody fired at a peopled place: guards, law and people hear it |
+| `ship_struck(from, wear, cause) -> part` | systems | a hit on the player's ship: the shield's sector, then the hull and a part |
 | `squad_spawn(side, car, n, at, yaw, hostile) -> id`, `squad_order(id, SquadOrder)`, `squad_hostile(id, bool)`, `squad_view(id)` | squads | groups of armed people, also for the law's patrols |
 | `story_done(key: &str)`, `story_begin(id)`, `story_active(id)`, `message(who, text, story)` | story | a part reports what happened; a message on the wristband |
 
@@ -152,10 +170,16 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
          events: [{id, kind: 'raid'|'shortage'|'lost'|'found'|…, t, node?, road?, x?, z?, text, until}],
          jobs: [{id, kind: 'freight'|'escort'|'work'|…, title, org, from?, to?, good?, units?, pay, rep, text,
                  status: 'open'|'taken'|'done'|'failed', steps: [{text, done, now}], target?: {place?, spot?, x?, z?, label}, until?}] },
-  labour: { stations: [{place, spot, kind, state, …}], pay },
+  labour: { stations: [{place, spot, kind: 'intake'|'furnace'|'press'|'planter', state, …}],
+            jobs: [{id, node, board, org, title, text, pay, rep, status: 'open'|'active'|'done', have, need, unit, steps, act, drop}],
+            veins: {'place/spot': {rev, gone: [lump]}}, mined, held },   // rev: the face changed, ask `labour_look`
   forge:  { benches: {…}, items: [{id, kind: 'module'|'weapon', …}], jobs: […], repairs: […] },
   law:    { rep: {org: n}, rank: {org: name}, wanted: {org: 0…3}, fine, crimes: […],
-            status: 'free'|'wanted'|'arrest'|'transport'|'prison'|'escaped', sentence_s, left_s },
+            status: 'free'|'wanted'|'arrest'|'transport'|'prison'|'escaped', sentence_s, left_s,
+            price: {org: k}, moved: {org: {d, why, t}}, link, relay_off,       // k: the shops' price for this name
+            report: {witness, id, kind, place, pos, left_s, total_s, price, talk, others} | null,   // the one that comes through first
+            calling: [{id, place, left_s}], said: {n, who, a, b, tone, at},   // who speaks into the wristband; the last word of the law
+            patrol: {state: 'call'|'search'|'order'|'chase'|'arrest'|'board'|'ride'|'gate'|'leave', cars: [id], dist, sees, eta_s, left_s, yield, officer, door, way_left_m} | null },
   squads: { groups: [{id, side, kind, x, z, state, alive, members}], convoy?,
             raids: [{id, name, road, x, z, phase: 'warn'|'fight'|'rob'|'leave'|'over', outcome, foes, help, to, text}],
             patrols: [{id, name, group, phase, car, x, z}] },
@@ -179,6 +203,32 @@ A line's `k` is the share of the last hour it worked. The council's water of
 «Сухой кран»: E at the filler's panel of `icework`, or by itself for the
 driver in the cab; it is taken off by itself in dock 2 of the settlement.
 
+Work by hand (`labour`): every gram comes from a face or from a node's stock
+and goes into a thing, a stock or the shop's floor.
+
+| Act | What the hands do |
+| --- | --- |
+| `labour_look {place, spot}` | the six lumps of a `face`, their seams and how far each is drilled |
+| `labour_drill {place, spot, u, v, power, on}` | the bit on the rock, about 15 times a second; answers the drill's gauge and what broke off |
+| `labour_pick {thing, box?}` | a chunk into the pack or an ore box, the drill stays in the hand |
+| `labour_weigh {place, spot, thing?, all?}`, `labour_unweigh`, `labour_sell` | on the scale of an `intake`, back, sold: a receipt `{n, t, lines, g, pay, merit_s}`; in prison time off the sentence, not money |
+| `labour_load`, `labour_unload`, `labour_melt {do: 'start'\|'set'\|'tilt'\|'take'}` | the small crucible at a furnace's desk: own chunks or the shop's ore, `heat` and `blow`, the pour, the ingots |
+| `labour_press {do: 'take'\|'set'\|'move'\|'lift'\|'program'\|'guard'\|'push'}` | the hand press of «Север»; `push {left, right}` are the two buttons |
+| `labour_plant {do: 'take'\|'bench'\|'valve'\|'lift'\|'rack'}` | the planting post of «Оранжереи» |
+| `labour_job {job, quit?, wrist?}` | a norm of a node, taken at its board; what is done counts by itself, a full one pays and opens again after 7 minutes |
+
+A chunk and an ingot remember their origin: `module: {vein, by: 'player', …}`.
+
+The law's acts: `law_pay {record?}` at a `law` terminal, on the wristband or to
+the patrol; `law_talk {how: 'pay'|'threat', armed?}` beside a witness who
+reports; `law_surrender {}` while the patrol sees the player; `law_relay {}` at
+the box of the relay: no reports for ten minutes. A crime that nobody saw or
+reported leaves no record. The way from the first look at «Оранжереи» to the
+cell of «Тишина» is one function for every bot: `storyToCell(bot)` of
+`tools/law-way.mjs`. A bolt of the player that goes through somebody of a
+town tells the fact `person_hit {place, spot, name, at, s}`: they sit on
+their heels for `s` seconds, and it is a crime `wound`.
+
 A `thing`: `{id, kind, name, g, ml?, ml_max?, charge?, good?, quality?, module?,
 loc: {at: 'hand'|'hands'|'belt'|'pack'|'sling'|'hip'|'back'|'world'|'locker'|'spot', …}, pos?}`.
 
@@ -186,10 +236,13 @@ loc: {at: 'hand'|'hands'|'belt'|'pack'|'sling'|'hip'|'back'|'world'|'locker'|'sp
 
 `mvp-region-places.json`: `{version, <place id>: {name, region: true, frame,
 gravity, spawn, ground, radius, flatten, pads, solids, floors, terminals,
-rooms, zones, spots, decor, cuts?}}`. A place id that exists in
+rooms, zones, spots, decor, cuts?, paved?, lanes?}}`. A place id that exists in
 `mvp-places.json` (the settlement, the outpost) only adds its lists. Frames,
-flattening and heights are written by the generator: it asks the wasm core for
-the ground (`--pkg=`), so a place sits level on the natural ground.
+flattening and heights are written by the generator: for a new place it asks the
+wasm core for the ground (`--pkg=`), so a place sits level on the natural
+ground; without `--pkg` (and so with a plain `--check`) the heights stay.
+`paved` (rectangles) and `lanes` (`{w, pts}`) are slabs: painted by the page,
+driven on by the core as a road.
 
 A **spot** is a point of use, place-local: `{id, kind, pos: [x, y, z], yaw?,
 name?, …}`. Kinds and their fields:
@@ -262,7 +315,12 @@ run, tap)` (holding E), `R.toast(a, b, s)`, `R.sfx(name, o)`,
 `R.screen(kind, {title, build(t, ui)})` (a new kind of terminal).
 
 New meshes must exist before `view.warm()` (hidden), or the first frame that
-shows them stops (ADR 0057). Lights: `PointLight`/`SpotLight` objects are only
+shows them stops (ADR 0057). After it a still mesh needs no numbers in the page
+and a sheet painted once no canvas: `slimGeometry(g)` and `slimTexture(t)`
+(`region/slim.mjs`) let them go. Only for what nobody reads, paints again or
+hits with a ray later: the meshes of the places are such (`attributes.*.array`
+is null), but rock and ice keep their numbers for the work at a face. A tool
+that draws without a card sets `globalThis.keepPageCopies` before the page. Lights: `PointLight`/`SpotLight` objects are only
 sources for the fixed pool (`game/lights.mjs`).
 
 ### What the vehicles, the roads and the dust give (`R.vehicles`, `R.roads`, `R.dust`)

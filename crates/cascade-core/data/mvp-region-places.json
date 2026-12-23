@@ -29,7 +29,19 @@
       {"id":"yard_mast_-131","kind":"mast","min":[-131.22,0,614.78],"max":[-130.78,5.6,615.22],"style":"mast","hidden":true,"r":1},
       {"id":"yard_mast_-104","kind":"mast","min":[-104.22,0,583.78],"max":[-103.78,5.6,584.22],"style":"mast","hidden":true,"r":1},
       {"id":"yard_mast_-90","kind":"mast","min":[-90.22,0,617.78],"max":[-89.78,5.6,618.22],"style":"mast","hidden":true,"r":1},
-      {"id":"yard_waysign","kind":"waysign","min":[-22.6,0,751.7],"max":[-21.4,2.6,752.3],"style":"waysign","hidden":true,"r":1}
+      {"id":"yard_waysign","kind":"waysign","min":[-22.6,0,751.7],"max":[-21.4,2.6,752.3],"style":"waysign","hidden":true,"r":1},
+      {"id":"walk_sign_lock_1","kind":"waysign","min":[-6.5,0,451.13],"max":[-5.66,2.6,451.97],"style":"waysign","hidden":true,"r":1},
+      {"id":"walk_sign_lock_2","kind":"waysign","min":[-7.25,0,450.63],"max":[-6.41,2.6,451.47],"style":"waysign","hidden":true,"r":1},
+      {"id":"walk_sign_lock_3","kind":"waysign","min":[-7.99,0,450.13],"max":[-7.15,2.6,450.97],"style":"waysign","hidden":true,"r":1},
+      {"id":"walk_sign_lock_4","kind":"waysign","min":[-8.74,0,449.63],"max":[-7.9,2.6,450.47],"style":"waysign","hidden":true,"r":1},
+      {"id":"walk_sign_yard_1","kind":"waysign","min":[-72.43,0,571.5],"max":[-71.59,2.6,572.34],"style":"waysign","hidden":true,"r":1},
+      {"id":"walk_sign_yard_2","kind":"waysign","min":[-73.09,0,570.89],"max":[-72.25,2.6,571.73],"style":"waysign","hidden":true,"r":1},
+      {"id":"walk_sign_yard_3","kind":"waysign","min":[-73.75,0,570.27],"max":[-72.91,2.6,571.11],"style":"waysign","hidden":true,"r":1},
+      {"id":"walk_sign_yard_4","kind":"waysign","min":[-74.41,0,569.66],"max":[-73.57,2.6,570.5],"style":"waysign","hidden":true,"r":1},
+      {"id":"walk_sign_garage_1","kind":"waysign","min":[96.52,0,570.61],"max":[97.36,2.6,571.45],"style":"waysign","hidden":true,"r":1},
+      {"id":"walk_sign_garage_2","kind":"waysign","min":[95.89,0,571.26],"max":[96.73,2.6,572.1],"style":"waysign","hidden":true,"r":1},
+      {"id":"walk_sign_garage_3","kind":"waysign","min":[95.27,0,571.9],"max":[96.11,2.6,572.74],"style":"waysign","hidden":true,"r":1},
+      {"id":"walk_sign_garage_4","kind":"waysign","min":[94.64,0,572.55],"max":[95.48,2.6,573.39],"style":"waysign","hidden":true,"r":1}
     ],
     "terminals": [
       {"id":"settlement_jobs","kind":"jobs","pos":[-145,1.45,606.3],"facing":[0,0,1],"name":"Наряды","wall":true,"r":1},
@@ -59,7 +71,10 @@
       {"kind":"mast","id":"yard_mast_-131","pos":[-131,0,615],"h":5.6,"heads":1,"yaw":180,"r":1},
       {"kind":"mast","id":"yard_mast_-104","pos":[-104,0,584],"h":5.6,"heads":1,"yaw":180,"r":1},
       {"kind":"mast","id":"yard_mast_-90","pos":[-90,0,618],"h":5.6,"heads":1,"yaw":180,"r":1},
-      {"kind":"waysign","pos":[-22,0,752],"yaw":146,"lines":["ГРУЗОВОЙ ДВОР","Доки 1–2, вода"],"r":1}
+      {"kind":"waysign","pos":[-22,0,752],"yaw":146,"lines":["ГРУЗОВОЙ ДВОР","Доки 1–2, вода"],"r":1},
+      {"kind":"waysign","pos":[-7.2,0,450.8],"yaw":-34,"lines":["→ Грузовой двор","→ Наряды и биржа","← Гараж «Колесо»"],"r":1},
+      {"kind":"waysign","pos":[-73,0,571],"yaw":-43,"lines":["→ ГРУЗОВОЙ ДВОР","→ Наряды и биржа"],"r":1},
+      {"kind":"waysign","pos":[96,0,572],"yaw":46,"lines":["← ГАРАЖ «КОЛЕСО»","← Аренда машин"],"r":1}
     ],
     "paved": [
       [-150,566,-76,634],
@@ -1257,6 +1272,11 @@
       {"id":"works_desk_seat_seat","kind":"seat","min":[57.78,0,-20.42],"max":[58.22,0.46,-19.98],"style":"operator","yaw":0},
       {"id":"works_sofa_1_seat","kind":"seat","min":[57.18,0,-14.42],"max":[57.62,0.46,-13.98],"style":"bench","yaw":180},
       {"id":"works_sofa_2_seat","kind":"seat","min":[58.18,0,-14.42],"max":[58.62,0.46,-13.98],"style":"bench","yaw":180},
+      {"id":"office_screen_1","kind":"screenwall","min":[54.4,0,-24.8],"max":[62.2,1.4,-24.6],"style":"partition"},
+      {"id":"office_screen_2","kind":"screenwall","min":[54.2,0,-24.8],"max":[54.4,1.4,-19.6],"style":"partition"},
+      {"id":"office_shelf","kind":"shelf","min":[59.6,0,-24.56],"max":[62,1.05,-24.06],"style":"shelf","yaw":180,"top":1.6},
+      {"id":"crew_shelf_1","kind":"shelf","min":[45.5,0,-13.56],"max":[48.7,1.05,-13.04],"style":"shelf","yaw":0},
+      {"id":"crew_shelf_2","kind":"shelf","min":[68.44,0,-26.9],"max":[68.96,1.05,-23.5],"style":"shelf","yaw":90},
       {"id":"works_bed_1_bed","kind":"bed","min":[67.93,0,-16.22],"max":[68.88,0.55,-14.17],"style":"bed","yaw":0},
       {"id":"works_bed_2_bed","kind":"bed","min":[67.93,0,-20.42],"max":[68.88,0.55,-18.37],"style":"bed","yaw":0},
       {"id":"bunk_screen","kind":"screenwall","min":[64,0,-22.4],"max":[69,2.2,-22.2],"style":"partition"},
@@ -1406,6 +1426,7 @@
       {"kind":"floormark","min":[64,-48],"max":[69,-42],"color":"accent"},
       {"kind":"target","pos":[68.4,1.4,-58.2],"facing":"W","size":1.6},
       {"kind":"zone","min":[37.2,-28],"max":[45,-17.2],"fill":9400400,"planks":true,"line":0.07,"c":14916127},
+      {"kind":"zone","min":[54.4,-24.6],"max":[62.2,-18.6],"fill":3492187,"line":0.07,"c":14916127},
       {"kind":"loader","id":"loader_1","from":[24,7.2,-12],"to":[24,7.2,24],"pos":[24,7,19.6]},
       {"kind":"port","pos":[24,4.8,-12],"size":[2.6,2.2],"side":"S"},
       {"kind":"sign","text":"1","pos":[24,7.75,34.05],"facing":[0,0,1],"w":2.4,"h":1,"big":true},

@@ -146,7 +146,8 @@ export function shellOf(root, skip) {
   let nv = 0, ni = 0;
   const walk = (o) => {
     if (skip(o)) return;
-    if (o.isMesh && !o.isInstancedMesh && o.geometry?.attributes.position && o.geometry.attributes.normal) { list.push(o); nv += o.geometry.attributes.position.count; ni += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count; }
+    // (A still body whose numbers left the page, region/slim.mjs, cannot be read.)
+    if (o.isMesh && !o.isInstancedMesh && o.geometry?.attributes.position?.array && o.geometry.attributes.normal?.array) { list.push(o); nv += o.geometry.attributes.position.count; ni += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count; }
     o.children.forEach(walk);
   };
   walk(root);

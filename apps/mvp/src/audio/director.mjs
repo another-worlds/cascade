@@ -131,6 +131,7 @@ export function createDirector({game, work, view, home, hints, devices, places})
     let verb = [0, 0];
     if (inShip) verb = seated ? [0.04, 0] : [0.12, 0];
     else if (place && VERB[place]) verb = VERB[place][room] ?? VERB[place]._;
+    else if (place) verb = W?.region?.air?.verb(place, room) ?? verb;
     st.verb = verb;
     if (eng) {
       const key = verb.join(',');

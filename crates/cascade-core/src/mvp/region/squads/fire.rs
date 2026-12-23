@@ -19,9 +19,8 @@ pub const BLAST: u8 = 5;
 pub const WRECK: u8 = 6;
 pub const STONE: u8 = 7;
 
-/// The guns' numbers for the page: a carbine, a launcher, a light and a
-/// heavy turret.
-pub const G_CARBINE: u8 = 0;
+/// The guns' numbers for the page. 0, what a bullet has by default, is the
+/// carbine of the people on foot; then a launcher, a light and a heavy turret.
 pub const G_ROCKET: u8 = 1;
 pub const G_LIGHT: u8 = 2;
 pub const G_HEAVY: u8 = 3;

@@ -260,11 +260,13 @@ export function buildBand(panelCanvas) {
     lamp(k) { lampMat.color.setRGB(0.05 + 0.30 * k, 0.17 + 0.68 * k, 0.21 + 0.79 * k); halo.visible = k > 0.03; halo.material.opacity = k; },
     /**
      * Lay everything out: k the raised arm (0…1), pk the peek, on the panel's
-     * unfolding (0…1), fov the camera's angle (degrees) and aspect.
+     * unfolding (0…1), fov the camera's angle (degrees) and aspect; bare: the
+     * hands are held together or up, the panel hangs over them without the arm.
      */
-    layout({camQuat, k, pk, on, fov, aspect, sway}) {
+    layout({camQuat, k, pk, on, fov, aspect, sway, bare = false}) {
       group.visible = k > 0.003 || pk > 0.003;
       if (!group.visible) return;
+      arm.visible = !bare;
       group.quaternion.copy(camQuat);
       // The same share of the frame at any angle of view; narrower windows get a smaller panel.
       const f = Math.tan(fov * Math.PI / 360) / HALF * Math.min(1, aspect / 1.45);
@@ -274,7 +276,7 @@ export function buildBand(panelCanvas) {
       qA.copy(DOWN.q).slerp(PEEK.q, sp).slerp(UP.q, s);
       arm.position.copy(pA); arm.position.y += sway * 0.004; arm.quaternion.copy(qA);
       const o = smooth(on);
-      proj.visible = beam.visible = o > 0.01;
+      proj.visible = o > 0.01; beam.visible = proj.visible && !bare;
       emitMat.color.setRGB(0.04 + 0.31 * o, 0.12 + 0.73 * o, 0.16 + 0.84 * o);
       if (!proj.visible) return;
       proj.scale.set(0.94 + 0.06 * o, 0.05 + 0.95 * o, 1);

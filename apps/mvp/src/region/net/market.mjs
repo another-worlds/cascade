@@ -71,11 +71,17 @@ export function marketPage(R, K) {
         }});
     });
     // Selling.
-    const y4 = y3 + 114, sw = (PW - 12) / 2;
+    const y4 = y3 + 114;
     if (r.mine > 0) {
       const sell = (n) => () => { const q = act(t, 'net_sell', {good: r.id, units: n}); if (q.ok) { R.sfx('ui', {kind: 'ok', gain: 0.5}); R.screens.note(t, `Погрузчик забирает ${crates(q.units)}: ${credits(q.credits)}`, true, 5); } return q; };
-      ui.button({id: 'sell1', x: PX, y: y4, w: r.mine > 1 ? sw : PW, h: 76, text: 'Продать 1', right: credits(r.buy), size: 36, accent: true, hint: `Продать: ${r.G.short}, 1 ящик`, onPress: sell(1)});
-      if (r.mine > 1) ui.button({id: 'sellall', x: PX + sw + 12, y: y4, w: sw, h: 76, text: `Все ${r.mine}`, right: credits(offer.sell), size: 36, accent: true, hint: `Продать: ${r.G.short}, все ${r.mine}`, onPress: sell(r.mine)});
+      // Two buttons share the row by what they have to say: no word is cut.
+      const one = ['Продать 1', credits(r.buy)], all = [`Все ${r.mine}`, credits(offer.sell)], pad = 20;
+      const need = (q, size) => ui.measure(q[0], size) + ui.measure(q[1], size) + 24 + pad * 1.6 + 6;
+      let size = 36;
+      while (r.mine > 1 && size > 28 && need(one, size) + need(all, size) + 12 > PW) size -= 2;
+      const w1 = r.mine > 1 ? (PW - 12) * need(one, size) / (need(one, size) + need(all, size)) : PW;
+      ui.button({id: 'sell1', x: PX, y: y4, w: w1, h: 76, text: one[0], right: one[1], size, pad, accent: true, hint: `Продать: ${r.G.short}, 1 ящик`, onPress: sell(1)});
+      if (r.mine > 1) ui.button({id: 'sellall', x: PX + w1 + 12, y: y4, w: PW - 12 - w1, h: 76, text: all[0], right: all[1], size, pad, accent: true, hint: `Продать: ${r.G.short}, все ${r.mine}`, onPress: sell(r.mine)});
     } else {
       ui.rect(PX, y4, PW, 76, '#0a171e', 10);
       ui.text(`Ваш ящик взяли бы за ${credits(r.buy)}`, PX + 24, y4 + 50, 34, COL.dim, {weight: 500, max: PW - 40});

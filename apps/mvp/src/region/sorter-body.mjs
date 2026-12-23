@@ -4,6 +4,7 @@
 // console with its buttons and screen, the table's sign; and the parts that
 // move: the arm, the rubber, the lamps, the boxes of the parcels.
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {FONT} from '../places.mjs';
 import {P, Shape, Plates, sheet, material, floorLine} from './machine.mjs';
 
@@ -220,6 +221,27 @@ export function prizeBody() {
   return s.build('sorter-prize');
 }
 
+/**
+ * The water of a leaking parcel in the box's own measure (1 × 1 × 1 on its
+ * foot): runs down two sides from under the lid, over the labels too; a pool
+ * round the foot, more of it on the post's side.
+ */
+export function leakWater(n) {
+  const mat = new THREE.MeshStandardMaterial({color: 0x5fa9cc, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4});
+  const run = (c, top, w) => {
+    const s = new THREE.Shape();
+    s.moveTo(c - w * 0.5, top); s.quadraticCurveTo(c - w * 0.15, top * 0.6, c - w * 0.6, top * 0.3); s.quadraticCurveTo(c - w * 0.85, 0.05, c - w * 0.7, 0);
+    s.lineTo(c + w * 0.8, 0); s.quadraticCurveTo(c + w * 0.9, 0.08, c + w * 0.45, top * 0.34); s.quadraticCurveTo(c + w * 0.2, top * 0.7, c + w * 0.5, top); s.closePath();
+    return s;
+  };
+  const side = new THREE.ShapeGeometry([run(-0.36, 0.86, 0.05), run(-0.27, 0.86, 0.075), run(0.31, 0.62, 0.06)], 6).rotateY(-Math.PI / 2).translate(-0.518, 0, 0);
+  const end = new THREE.ShapeGeometry([run(-0.39, 0.86, 0.08), run(0.35, 0.7, 0.1)], 6).translate(0, 0, 0.52);
+  const pool = new THREE.Shape(), P2 = [];
+  for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), r = 1 + 0.06 * Math.sin(3 * a + 0.4) + 0.045 * Math.sin(7 * a); P2.push(new THREE.Vector2(0.92 * r * Math.sign(c) * Math.abs(c) ** 0.8 - 0.1, 0.8 * r * Math.sign(s) * Math.abs(s) ** 0.8)); }
+  pool.setFromPoints(P2);
+  const make = (geo, name) => { const m = new THREE.InstancedMesh(geo, mat, n); m.name = name; m.count = 0; m.frustumCulled = false; m.renderOrder = 2; m.userData.noCast = true; return m; };
+  return {runs: make(mergeGeometries([side, end]), 'sorter-leak'), pool: make(new THREE.ShapeGeometry(pool).rotateX(-Math.PI / 2), 'sorter-pool')};
+}
 const LABELS = [];
 /** The label's three quads: the side to the post, the side to the table's belt, the top. */
 export function labelGeo(i) {

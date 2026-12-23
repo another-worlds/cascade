@@ -8,7 +8,8 @@
 //   await storyToCell({ev: (f, a) => page.evaluate(f, a), log, check, shot});
 //   … the player stands in the cell, `R.st.prison.phase` is 'held'
 //
-// `log(name, data)`, `check(what, ok, more)`, `shot(name)` belong to the bot.
+// `log(name, data)`, `check(what, ok, more)`, `shot(name)` belong to the bot;
+// `sound(name, seconds, voices)` (region-bot.mjs) may be there too.
 // In the page everything lives in `window.__law`; `window.__bot` is not touched.
 
 /* eslint-disable no-undef */
@@ -93,7 +94,7 @@ export async function crime(bot, tag = 'story') {
 
 /** Wait at the wheel for the patrol and give up with R. */
 export async function giveUp(bot, tag = 'story') {
-  const {ev, log, check, shot} = live(bot);
+  const {ev, log, check, shot, sound} = live(bot);
   const d = await ev(() => {
     const W = window.__law, {R} = W, t = W.until(() => ['order', 'arrest'].includes(W.law().patrol?.state), 170);
     W.go(0.5);
@@ -110,6 +111,7 @@ export async function giveUp(bot, tag = 'story') {
     return {status: W.law().status, last: W.R.log.filter((x) => x.kind === 'law_surrender').at(-1)};
   });
   check('R held at the wheel gives up', e.status === 'arrest' && e.last?.ok, e);
+  await sound?.('of the patrol', 1.2, ['law_siren']);
 }
 
 /** From the arrest to the prison's yard: the same way after any arrest. */
