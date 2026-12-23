@@ -100,12 +100,14 @@ export function installStory() {
       const said = M.visorLines();
       B.key('KeyE');
       B.until(() => R.vehicles.riding?.id === id && g.pose?.kind === 'ride', 6, `into ${id}, the visor said ${JSON.stringify(said)}`);
+      if (R.vehicles.riding.seat !== seat) stop(`into ${id}: seat ${R.vehicles.riding.seat} instead of ${seat}, the visor said ${JSON.stringify(said)}, the body came to ${JSON.stringify(g.body.pos)}`);
       return said;
     },
     leave: () => { B.key('KeyY'); B.until(() => !R.vehicles.riding && !g.anim, 6, 'out of the vehicle'); B.wait(0.3); },
     /** Drive to a dock, a park or a node by the wheel's input. */
     drive: (to, o = {}) => {
       const t0 = g.t;
+      if (R.vehicles.riding?.seat !== 0) stop(`not at the wheel: ${JSON.stringify(R.vehicles.riding?.seat ?? null)}`);
       R.vehicles.autoTo(to, {speed: 19, ...o});
       B.until(() => R.vehicles.auto?.done || o.stopWhen?.(), o.max ?? 600, `the way to ${JSON.stringify(to)}: ${JSON.stringify(R.vehicles.auto)}`);
       if (o.stopWhen) R.vehicles.autoStop();
