@@ -3,8 +3,8 @@
 //! People on foot live by cover: they run to a rock or a stopped vehicle
 //! that stands between them and the enemy, wait, rise or step out, aim, fire
 //! a short burst, go back, and after a few of these change the place. At
-//! most two of them shoot at the player at the same time. Buggies circle and
-//! never stand; the armoured car comes to its distance, stops and lets its
+//! most two of them, a gunner among them, shoot at a player on foot at the
+//! same time. Buggies circle and never stand; the armoured car comes to its distance, stops and lets its
 //! people out. When half of a band is down the raiders leave; the last one
 //! gives up. Far from the player nobody thinks: `raid.rs` counts such fights
 //! in turns.
@@ -174,9 +174,11 @@ impl World {
             .iter()
             .flat_map(|g| &g.men)
             .filter(|m| {
-                m.seat.is_none()
-                    && m.foe == Some(Foe::Player)
-                    && matches!(m.phase, Phase::Rise | Phase::Aim | Phase::Burst)
+                m.foe == Some(Foe::Player)
+                    && match m.seat {
+                        None => matches!(m.phase, Phase::Rise | Phase::Aim | Phase::Burst),
+                        Some(_) => m.fights() && m.burst > 0,
+                    }
             })
             .count();
         let near = self.region.squads.cfg.raids.near;
@@ -365,7 +367,7 @@ impl World {
         let at = self.region.geo.xz(self.squad_centre(g));
         let blocks = self.squad_blocks(at, 80.0);
         if let Some(i) = g.car {
-            self.squad_crew(g, i, bodies, &blocks, dt);
+            self.squad_crew(g, i, bodies, &blocks, tokens, dt);
         }
         for n in 0..g.men.len() {
             if g.men[n].seat.is_none() {
@@ -831,7 +833,7 @@ impl World {
                     // Does the cover still stand between them?
                     let shut = blocks.iter().any(|b| b.cuts(from, m.at, 0.05));
                     m.bare = if shut { 0.0 } else { m.bare + dt };
-                    let limit = if self.region.person.mode == 2 { 4 } else { 2 };
+                    let limit = self.squad_limit();
                     if m.bare > 0.7 || (t >= m.until && m.peeks >= peeks) {
                         self.squad_to_cover(g, n, &mut m, from, blocks, true);
                     } else if t >= m.until {
@@ -1049,6 +1051,24 @@ impl World {
         m.pitch += (h.atan2(flat) - m.pitch) * (dt * 9.0).min(1.0);
     }
 
+    /// How many may shoot at the player at the same time.
+    fn squad_limit(&self) -> usize {
+        if self.region.person.mode == 2 { 4 } else { 2 }
+    }
+
+    /// How much wider a shot at the player goes: the first ones at somebody
+    /// new, at a runner, at one on his knee.
+    fn squad_wide(&self, fresh: f64) -> f64 {
+        let mut k = 1.0 + 0.9 * (-(self.t - fresh) * 0.35).exp();
+        if len(self.region.squads.eye_v) > 3.0 {
+            k *= 1.45;
+        }
+        if self.region.person.crouch {
+            k *= 1.15;
+        }
+        k
+    }
+
     /// One shot of a person's own gun.
     fn squad_shot(&mut self, g: &Squad, n: usize, m: &mut Man, up: V3) {
         let Some(foe) = m.foe else { return };
@@ -1067,16 +1087,8 @@ impl World {
         let mut lead = mad(at, vel, time * 0.8);
         let mut spread = gun.spread;
         if foe == Foe::Player {
-            // The first shots at somebody new go wide; a runner is hard.
-            let v = self.region.squads.eye_v;
-            lead = mad(lead, v, time * 0.7);
-            spread *= 1.0 + 0.9 * (-(self.t - m.fresh) * 0.35).exp();
-            if len(v) > 3.0 {
-                spread *= 1.45;
-            }
-            if self.region.person.crouch {
-                spread *= 1.15;
-            }
+            lead = mad(lead, self.region.squads.eye_v, time * 0.7);
+            spread *= self.squad_wide(m.fresh);
             // A rocket goes to a man's feet.
             if m.gun == Gun::Launcher && self.region.person.mode != 2 {
                 lead = mad(lead, up, -0.9);
@@ -1112,7 +1124,15 @@ impl World {
         !c.wreck && !c.hidden && c.part("motor") > 6 && c.part("battery") > 6 && flat < 2
     }
 
-    fn squad_crew(&mut self, g: &mut Squad, i: usize, bodies: &[Body], blocks: &[Block], dt: f64) {
+    fn squad_crew(
+        &mut self,
+        g: &mut Squad,
+        i: usize,
+        bodies: &[Body],
+        blocks: &[Block],
+        tokens: &mut usize,
+        dt: f64,
+    ) {
         let t = self.t;
         let Some(d) = self.fleet_def(i).cloned() else {
             return;
@@ -1147,7 +1167,7 @@ impl World {
         if let Some(n) = g.seated(1)
             && d.turret.is_some()
         {
-            self.squad_gunner(g, n, i, bodies, dt);
+            self.squad_gunner(g, n, i, bodies, tokens, dt);
         }
         if let Some(n) = g.seated(0) {
             self.squad_watch(g, n, i, bodies);
@@ -1322,7 +1342,15 @@ impl World {
     }
 
     /// The gunner of a vehicle: turns the turret, leads, fires bursts.
-    fn squad_gunner(&mut self, g: &mut Squad, n: usize, i: usize, bodies: &[Body], dt: f64) {
+    fn squad_gunner(
+        &mut self,
+        g: &mut Squad,
+        n: usize,
+        i: usize,
+        bodies: &[Body],
+        tokens: &mut usize,
+        dt: f64,
+    ) {
         let t = self.t;
         let Some((muzzle, ahead)) = self.squad_muzzle(i) else {
             return;
@@ -1357,6 +1385,13 @@ impl World {
             if t < g.men[n].until || !g.men[n].sees || left > 0.12 || far > who.range {
                 return;
             }
+            // At a man on foot in his turn, like the others.
+            if g.men[n].foe == Some(Foe::Player) {
+                if *tokens >= self.squad_limit() {
+                    return;
+                }
+                *tokens += 1;
+            }
             let b = ai.burst;
             g.men[n].burst = b[0] + (self.squad_roll() * f64::from(b[1] - b[0] + 1)) as u32;
         }
@@ -1366,7 +1401,13 @@ impl World {
         // Along the barrel, nearly at the point.
         let dir = norm(add(scale(ahead, 0.25), scale(norm(sub(aim, muzzle)), 0.75)));
         let shake = 1.0 + (own / 14.0).min(1.0) * 0.8;
-        self.squad_fire(muzzle, dir, ai.spread * shake, &who);
+        let foot = g.men[n].foe == Some(Foe::Player) && self.region.person.mode != 2;
+        let wide = if foot {
+            ai.foot.max(1.0) * self.squad_wide(g.men[n].fresh)
+        } else {
+            1.0
+        };
+        self.squad_fire(muzzle, dir, ai.spread * shake * wide, &who);
         let td = self
             .fleet_def(i)
             .and_then(|d| d.turret.clone())

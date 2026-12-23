@@ -18,40 +18,32 @@ await run(async (page) => {
   await shot('mine');
   await step('карабин', (B) => { B.key('Digit2'); B.go(0.8); if (!B.M.work.W.fight.carbine) B.stop('no carbine in the hands'); return {health: B.health()}; });
   if (side === 'help') {
-    await step('к грузовику, под огнём', (B) => {
-      const V = B.R.vehicles, c = V.byId(B.raid().truck), f = B.g.frame;
-      // Behind the truck, seen from the raiders.
-      const foe = B.R.squads.people.list.filter((m) => m.side > 0.5 && m.pose !== 7).sort((a, b) => a.d - b.d)[0];
-      const l = B.R.helpers.qunrot(c.q, foe.pos.map((v, i) => v - c.pos[i])), s = -Math.sign(l[0]) || 1;
-      const w = [s * (c.def.wid / 2 + 1.0), 0, c.def.len / 2 + 0.4], p = f.toLocal(V.toSys(c.id, w));
-      const t = B.walk(p, 0.8);
-      return {t, health: B.health(), foes: B.raid().foes, phase: B.raid().phase, d: +foe.d.toFixed(0)};
-    });
-    await shot('truck');
+    // As a person would: he does not run across open ground at five guns. From a hundred metres, on one knee and
+    // through the sight, he hits and they mostly miss; nobody in the sight for a while, and he goes nearer.
     const end = await step('бой', (B) => {
-      let none = 0, low = false, hid = 0, corner = 1;
-      const V = B.R.vehicles, c = V.byId(B.raid().truck), foes = () => B.R.squads.people.list.filter((m) => m.side > 0.5 && m.pose !== 7 && m.pose !== 8);
-      // The side of the truck that the raiders do not see: its middle is a wall, its corner a place to fire from.
-      const behind = (z) => { const l = foes().reduce((a, m) => a + B.R.helpers.qunrot(c.q, m.pos.map((v, i) => v - c.pos[i]))[0], 0); return B.g.frame.toLocal(V.toSys(c.id, [-(Math.sign(l) || 1) * (c.def.wid / 2 + 1.0), 0, z])); };
-      const walk = (p) => { B.M.input({Mouse0: false, Mouse2: false}); try { B.walk(p, 0.7); } catch { /* the next look */ } };
-      const t = B.until(() => B.raid()?.phase !== 'fight' || B.g.frame.id !== 'ground', 240, 'the fight', () => {
-        // Hit hard he crouches behind the truck until he can stand a burst again, as a person would.
-        if (!low && B.health() < 45) { low = true; hid++; walk(behind(0)); if (!B.g.crouch) B.key('KeyC'); }
-        if (low) { if (B.health() < 64 && foes().length) return; low = false; if (B.g.crouch) B.key('KeyC'); walk(behind(corner * (c.def.len / 2 + 1.2))); }
-        const d = B.rifle(75);
+      const over = () => B.raid()?.phase !== 'fight' || B.g.frame.id !== 'ground', foes = () => B.R.squads.people.list.filter((m) => m.side > 0.5 && m.pose !== 7 && m.pose !== 8).sort((x, y) => x.d - y.d);
+      const knee = (on) => { if (B.g.crouch !== on) B.key('KeyC'); }, near = [];
+      let none = 9, low = false, hid = 0;
+      const move = (m, by) => { // towards him (by > 0) or away from him, in a straight line
+        B.M.input({Mouse0: false, Mouse2: false}); knee(false);
+        const q = B.g.frame.toLocal(m.pos), at = B.g.body.pos, k = by / m.d;
+        try { B.walk([at[0] + (q[0] - at[0]) * k, at[1], at[2] + (q[2] - at[2]) * k], 1.5); } catch { /* the next look */ }
+      };
+      const t = B.until(over, 300, 'the fight', () => {
+        const m = foes()[0];
+        if (!m) return;
+        near.push(Math.round(m.d));
+        // Hit hard he goes back out of their sight until he can stand a burst again.
+        if (!low && B.health() < 45) { low = true; hid++; move(m, -25); knee(true); }
+        if (low) { if (B.health() < 75) return; low = false; none = 9; }
+        const d = B.rifle(105);
         none = d ? 0 : none + 0.1;
-        // Nobody in the sight: from the other corner of the truck, then towards the nearest of them.
-        if (none > 3) {
-          none = 0; corner = -corner;
-          walk(behind(corner * (c.def.len / 2 + 1.2)));
-          const m = B.R.squads.people.list.filter((x) => x.side > 0.5 && x.pose !== 7 && x.pose !== 8).sort((a, b) => a.d - b.d)[0];
-          if (m && m.d > 45) { const q = B.g.frame.toLocal(m.pos), b = B.g.body.pos, k = (m.d - 40) / m.d; B.M.input({Mouse0: false, Mouse2: false}); try { B.walk([b[0] + (q[0] - b[0]) * k, q[1], b[2] + (q[2] - b[2]) * k], 1.5); } catch { /* the next look */ } }
-        }
+        if (none > 3) { none = 0; if (m.d > 30) move(m, Math.min(15, m.d - 28)); if (!over()) knee(true); }
       });
       B.M.input({Mouse0: false, Mouse2: false});
       B.go(0.5);
       const r = B.raid();
-      return {t, phase: r?.phase, outcome: r?.outcome, foes: r?.foes, crates: r?.crates, pay: r?.pay, health: B.health(), hid, hits: B.S().turret?.hits, shots: B.M.work.W.fight.shots, frame: B.g.frame.id};
+      return {t, phase: r?.phase, outcome: r?.outcome, foes: r?.foes, crates: r?.crates, pay: r?.pay, health: B.health(), hid, from: [Math.max(...near), Math.min(...near)], hits: B.S().turret?.hits, shots: B.M.work.W.fight.shots, frame: B.g.frame.id};
     });
     await shot('after');
     const last = await page.evaluate(() => { const B = window.__bot; B.go(3); return {wallet: B.R.wallet(), raid: B.raid(), said: B.said('Кордон').at(-1), rep: B.R.st.law?.rep, reach: B.reach(), money: JSON.parse(B.M.core.state()).money_sum}; });

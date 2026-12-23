@@ -661,6 +661,17 @@ fn who_beats_a_raid_off_is_paid_by_the_crate() {
     let mut w = World::new(SEED);
     let (truck, r) = raid_near(&mut w);
     let had = w.econ.accounts["player"];
+    // Most of the crates are in the raiders' hands when they fall: that is no loss.
+    let load = &mut w.region.fleet.cars[truck].load;
+    let boxes: Vec<String> = load.iter_mut().take(4).filter_map(Option::take).collect();
+    let mut boxes = boxes.into_iter();
+    for id in &r.foes {
+        let k = w.region.squads.group(id).unwrap();
+        for m in &mut w.region.squads.groups[k].men {
+            m.crate_of = boxes.next();
+        }
+    }
+    assert_eq!(boxes.next(), None);
     for id in &r.foes {
         let k = w.region.squads.group(id).unwrap();
         for n in 0..w.region.squads.groups[k].men.len() {
@@ -672,12 +683,50 @@ fn who_beats_a_raid_off_is_paid_by_the_crate() {
     let r = w.region.squads.raids[0].clone();
     assert_eq!((r.phase.as_str(), r.outcome.as_str()), ("leave", "saved"));
     let left = w.region.fleet.cars[truck].load.iter().flatten().count() as i64;
+    assert_eq!(left, r.had, "every crate is back on the truck");
     let sum = 40 + 10 * left;
     assert_eq!(r.pay, sum);
     assert_eq!(w.econ.accounts["player"], had + sum);
     let word = last_word(&w, "Кордон");
     assert!(word.contains(&format!("всего {sum}")), "{word}");
     assert_eq!(w.econ.money_sum(), 0);
+}
+
+/// A man kneels in the open so far from the raiders for a minute, does not
+/// fire back, and they all know of him: what is left of his health (0: dead);
+/// `round` — how far round the truck from where the page's start puts him.
+fn kneels(far: f64, round: f64) -> i64 {
+    let mut w = World::new(SEED);
+    let (truck, r) = raid_near(&mut w);
+    let (c, eye) = (w.fleet_at(truck).0, w.region.person.eyes.unwrap());
+    let e = w.region.geo.xz(eye);
+    let a = (e[1] - c[1]).atan2(e[0] - c[0]) + round;
+    let g = w.squad_ground([c[0] + a.cos() * far, c[1] + a.sin() * far]);
+    let e = mad(g, up_at(g), 1.15);
+    w.set_person(&[e[0], e[1], e[2], 0.0, 0.0, 1.0, 0.0]);
+    for id in &r.foes {
+        let k = w.region.squads.group(id).unwrap();
+        let g = &mut w.region.squads.groups[k];
+        (g.quiet, g.hostile, g.alarm_t, g.alarm_at) = (false, true, w.t, e);
+    }
+    let t0 = w.t;
+    while w.t - t0 < 60.0 && w.fight.fighter.deaths == 0 {
+        w.set_person(&[e[0], e[1], e[2], 0.0, 0.0, 1.0, 0.0]);
+        tick(&mut w, 1.0 / 30.0);
+    }
+    let f = &w.fight.fighter;
+    if f.deaths == 0 { f.health } else { 0 }
+}
+
+#[test]
+fn one_man_against_a_raid_has_a_minute() {
+    for far in [70.0, 100.0] {
+        let left: Vec<i64> = (-4..=4).map(|k| kneels(far, 0.15 * f64::from(k))).collect();
+        println!("{far} m: {left:?}");
+        assert!(left.iter().all(|h| *h > 0), "{far} m: {left:?}");
+        let mean = left.iter().sum::<i64>() / left.len() as i64;
+        assert!((60..=95).contains(&mean), "{far} m: {left:?}");
+    }
 }
 
 #[test]

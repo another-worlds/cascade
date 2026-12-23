@@ -16,7 +16,7 @@
     "garrison": {"carbine": 5, "smg": 2, "shotgun": 1, "rifle": 1},
     "rust": {"carbine": 4, "smg": 3, "shotgun": 2, "rifle": 1}
   },
-  "turret": {"slew": 1.7, "burst": [5, 8], "pause": [0.9, 1.9], "spread": 0.85, "lead": 0.85, "k_speed": 1.5, "k_player_r": 0.22, "hot": 100, "cool": 38},
+  "turret": {"slew": 1.7, "burst": [5, 8], "pause": [0.9, 1.9], "spread": 0.85, "lead": 0.85, "k_speed": 1.5, "k_player_r": 0.22, "foot": 1.4, "hot": 100, "cool": 38},
   "car": {"ring": [46, 72], "v": 12.5, "chase_v": 21, "flee_v": 24, "stand": 52},
   "names": {
     "garrison": ["рядовой Чен", "рядовой Акмаль", "капрал Нуари", "рядовая Вольска", "сержант Дюма", "рядовой Окафор", "капрал Лис", "рядовой Ортега"],

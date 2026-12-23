@@ -503,8 +503,9 @@ impl World {
                     r.outcome = "lost".into();
                     self.raid_leave(r);
                 } else if foes == 0 || self.raid_fled(r) {
-                    // Beaten off: the most of the load is still there.
-                    let kept = left as i64 * 2 > r.had;
+                    // Beaten off: the most of the load is still there; what
+                    // the fallen dropped goes back on the truck.
+                    let kept = (r.had - r.taken) * 2 > r.had;
                     r.outcome = if kept { "saved" } else { "robbed" }.into();
                     self.raid_leave(r);
                 } else if r.taken >= cfg.crates || left == 0 || t > r.until {

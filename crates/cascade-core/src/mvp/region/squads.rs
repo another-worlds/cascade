@@ -111,6 +111,9 @@ pub struct TurretAi {
     pub k_speed: f64,
     /// Metres added to people for the player's own turret.
     pub k_player_r: f64,
+    /// A gunner shoots so many times wider at a man on foot: a small mark
+    /// from a car that never stands.
+    pub foot: f64,
     pub hot: f64,
     pub cool: f64,
 }
