@@ -53,7 +53,7 @@ export function createCockpit({core, game, view, devices, work}) {
   const controls = createControls({game, view, C});
   const harm = createHarm({game, view, work, C, screens, controls, impacts});
   const sound = (kind, gain = 0.5, o = {}) => W.sfx?.('cockpit', {kind, gain, ...o});
-  C.onTouch = (sink) => { sound('touch', clamp(0.25 + sink * 0.12, 0.25, 0.9)); harm.touch(sink); };
+  C.onTouch = (sink) => { sound('touch', clamp(0.3 + sink * 0.13, 0.35, 0.95), {hard: clamp((sink - 0.4) / 3.6, 0, 1)}); harm.touch(sink); };
   const say = (r, name) => { if (!r.ok) { W.toast(name, r.reason, 3); sound('deny'); } return r; };
   const ship = (kind, extra) => W.act(kind, extra, null, 0, 'ship');
 
