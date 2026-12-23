@@ -10,7 +10,9 @@ import {thingMesh} from '../things.mjs';
 import {Build, M, lamp, Screen, plate, rng} from './kit.mjs';
 
 /** From the middle of the press's mouth at the floor (x right, z to the hand), metres. */
-const TOP = 1.29, OUT = -0.36, IN = -1.95, DIE = 0.12;
+const TOP = 1.29, OUT = 0.0, IN = -1.95, DIE = 0.12;
+/** The table tips to the hand when it is out: its hinge is behind the die, the die's face looks at the eyes. */
+const TILT = 0.62, HINGE = {y: TOP + 0.06, back: 0.28};
 const RACK = [-1.62, 0, 0.78], BINS = [0.98, 0, 0.92];
 const BTN = {left: [-0.5, 1.08, 0.72], right: [0.5, 1.08, 0.72]};
 const PANEL = [0.98, 1.72, 0.32];
@@ -53,15 +55,18 @@ export function createPress(R, L) {
   const shell = M.shell(), gra = M.graphite(), dark = M.dark(), steel = M.steel(), org = M.orange(), br = M.brushed(), yel = M.yellow(), brass = M.brass(), rub = M.rubber();
   const blankMat = new THREE.MeshStandardMaterial({color: 0xaeb7bf, roughness: 0.3, metalness: 0.88});
   const partMat = new THREE.MeshStandardMaterial({color: 0xb9c2ca, roughness: 0.26, metalness: 0.92});
-  const X = {st: L.station(s.place, s.spot.id), slide: 0, guard: 0, ram: 0, off: 0, skew: 0, q: {left: 0, right: 0}, drag: null, push: false, hitT: 9, bins: [0, 0], fly: null, d: 9, sentT: -9, lift: 0};
+  const X = {st: L.station(s.place, s.spot.id), slide: 0, tilt: 1, guard: 0, ram: 0, off: 0, skew: 0, q: {left: 0, right: 0}, drag: null, push: false, hitT: 9, bins: [0, 0], fly: null, d: 9, sentT: -9, lift: 0};
   X.lastN = X.st.last?.n ?? 0;
 
   // ---- what stands still
   let b = new Build();
   // Rails of the sliding table, over the bolster and out to the hand.
-  for (const x of [-0.27, 0.27]) { b.box(gra, [0.07, 0.05, 2.25], [x, TOP + 0.02, -1.12], [0, 0, 0], 0.012, 2); b.cyl(steel, 0.013, 0.013, 2.2, [x, TOP + 0.052, -1.12], [Math.PI / 2, 0, 0], 12); }
-  b.box(gra, [0.7, 0.05, 0.1], [0, TOP - 0.02, 0.0], [0, 0, 0], 0.014, 2); b.box(yel, [0.72, 0.016, 0.012], [0, TOP + 0.012, 0.05], [0, 0, 0], 0.004, 1);
-  for (const x of [-0.3, 0.3]) b.box(gra, [0.06, 0.8, 0.06], [x, TOP - 0.42, -0.01], [0, 0, 0], 0.014, 2);
+  for (const x of [-0.27, 0.27]) { b.box(gra, [0.07, 0.05, 1.96], [x, TOP + 0.02, -1.26], [0, 0, 0], 0.012, 2); b.cyl(steel, 0.013, 0.013, 1.92, [x, TOP + 0.052, -1.26], [Math.PI / 2, 0, 0], 12); }
+  b.box(gra, [0.7, 0.05, 0.1], [0, TOP - 0.02, -0.33], [0, 0, 0], 0.014, 2);
+  for (const x of [-0.3, 0.3]) b.box(gra, [0.06, 0.8, 0.06], [x, TOP - 0.42, -0.33], [0, 0, 0], 0.014, 2);
+  // The rest that catches the tipped table.
+  b.box(gra, [0.72, 0.05, 0.06], [0, 0.94, 0.2], [TILT, 0, 0], 0.014, 2); b.box(yel, [0.74, 0.03, 0.014], [0, 0.95, 0.238], [TILT, 0, 0], 0.005, 1);
+  for (const x of [-0.31, 0.31]) { b.box(gra, [0.05, 0.92, 0.05], [x, 0.47, 0.19], [0, 0, 0], 0.012, 2); b.tube(steel, [[x, 0.62, 0.17], [x, 0.9, -0.06], [x, TOP - 0.02, -0.27]], 0.012, 20); }
   // The guard's columns with their rollers.
   for (const x of [-0.86, 0.86]) { b.box(gra, [0.09, 1.86, 0.09], [x, 1.55, 0.1], [0, 0, 0], 0.016, 2); b.box(steel, [0.02, 1.7, 0.03], [x - Math.sign(x) * 0.05, 1.6, 0.1], [0, 0, 0], 0.005, 1); b.box(shell, [0.13, 0.06, 0.13], [x, 2.5, 0.1], [0, 0, 0], 0.018, 2); b.box(gra, [0.13, 0.04, 0.13], [x, 0.64, 0.1], [0, 0, 0], 0.012, 2); }
   b.box(shell, [1.84, 0.12, 0.11], [0, 2.53, 0.1], [0, 0, 0], 0.024, 3); b.box(org, [0.42, 0.012, 0.112], [-0.6, 2.594, 0.1], [0, 0, 0], 0.004, 1);
@@ -94,7 +99,9 @@ export function createPress(R, L) {
   { const q = new Build(); for (const y of [0.335, 0.635]) for (let i = 0; i < 12; i++) { q.box(blankMat, [0.25, 0.012, 0.165], [RACK[0], y + i * 0.013 + 0.006, RACK[2]], [0, (i % 3 - 1) * 0.02, 0], 0.003, 1); } q.into(root, {name: 'press:stock'}); }
 
   // ---- the sliding table with the lower die
-  const table = new THREE.Group(); root.add(table);
+  const car = new THREE.Group(), table = new THREE.Group(); root.add(car); car.add(table);
+  car.position.y = HINGE.y;
+  b = new Build(); b.cyl(gra, 0.02, 0.02, 0.62, [0, 0, 0], [0, 0, Math.PI / 2], 20); for (const x of [-0.27, 0.27]) b.box(shell, [0.1, 0.05, 0.16], [x, -0.005, -0.03], [0, 0, 0], 0.012, 2); b.into(car, {name: 'press:car'});
   b = new Build();
   b.box(shell, [0.66, 0.05, 0.56], [0, TOP + 0.085, 0], [0, 0, 0], 0.014, 3);
   b.box(br, [0.46, DIE - 0.02, 0.4], [0, TOP + 0.16, 0], [0, 0, 0], 0.012, 2);
@@ -104,6 +111,11 @@ export function createPress(R, L) {
   b.bolts(steel, [[-0.28, TOP + 0.112, 0.23], [0.28, TOP + 0.112, 0.23], [-0.28, TOP + 0.112, -0.23], [0.28, TOP + 0.112, -0.23]], 0.012, [0, 0, 0]);
   b.into(table, {name: 'press:table'});
   const Y = TOP + 0.229; // the top of the die
+  /** A point of the die's face (x, z from its middle, h over it) in the press's frame, the table being out and tipped. */
+  const face = (x, z = 0, h = 0) => { const a = HINGE.back + z, u = Y - HINGE.y + h; return [x, HINGE.y + u * Math.cos(TILT) - a * Math.sin(TILT), OUT - HINGE.back + u * Math.sin(TILT) + a * Math.cos(TILT)]; };
+  const TQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), TILT), YQ = new THREE.Quaternion(), UP3 = new THREE.Vector3(0, 1, 0);
+  /** How a blank lies on it, turned by the skew. */
+  const lies = (skew) => L.turn(f).multiply(TQ).multiply(YQ.setFromAxisAngle(UP3, -skew * Math.PI / 180));
   // The laser cross and the frame of the place, on the die.
   const laser = lamp(0xff3b30, 1.8), okL = lamp(0x5fe08a, 1.6);
   const cross = new THREE.Group(); cross.position.y = Y + 0.0145; table.add(cross);
@@ -186,8 +198,8 @@ export function createPress(R, L) {
     const st = X.st, c = [], have = inHand();
     if (!have) c.push({id: 'rack', p: sysOf([RACK[0], 1.0, RACK[2]]), r: 0.2, reach: 2.6, l1: st.blank ? null : 'E — взять заготовку', l2: st.blank ? null : `${L.kg(def.blank_metal + def.blank_cu)} кг: сталь и медь цеха`});
     if (st.state === 0 && !st.guard) {
-      if (have && !st.blank) c.push({id: 'die', p: sysOf([0, Y + 0.02, OUT]), r: 0.24, reach: 2.6, l1: 'E — положить на штамп', l2: 'ляжет туда, куда смотрите'});
-      if (st.blank) c.push({id: 'blank', p: sysOf([X.off / 1000, Y + 0.02, OUT]), r: 0.19, reach: 2.6, l1: 'Держать E и вести — сдвиг · колесо — поворот', l2: straight() ? 'ровно: опускайте щиток · G — снять' : `по лазеру: до ${prog().off} мм и ${String(prog().skew).replace('.', ',')}° · G — снять`});
+      if (have && !st.blank) c.push({id: 'die', p: sysOf(face(0, 0, 0.02)), r: 0.2, reach: 2.6, l1: 'E — положить на штамп', l2: 'ляжет туда, куда смотрите'});
+      if (st.blank) c.push({id: 'blank', p: sysOf(face(X.off / 1000, 0, 0.02)), r: 0.17, reach: 2.6, l1: 'Держать E и вести — сдвиг · колесо — поворот', l2: straight() ? 'ровно: опускайте щиток · G — снять' : `по лазеру: до ${prog().off} мм и ${String(prog().skew).replace('.', ',')}° · G — снять`});
     }
     if (st.state === 0 && st.blank) c.push({id: 'guard', p: sysOf([0, lerp(2.0, 1.34, X.guard), 0.16]), r: 0.13, reach: 2.7, bias: -0.05, l1: st.guard ? 'E — поднять щиток' : 'E — опустить щиток', l2: st.guard ? null : 'стол уйдёт под молот'});
     if (st.guard || st.blank) for (const k of ['left', 'right']) c.push({id: k, p: sysOf(BTN[k]), r: 0.12, reach: 2.6, l1: !st.guard ? 'Сначала щиток' : 'Держать Q и E — обе руки', l2: !st.guard ? null : 'отпустите одну — молот уйдёт вверх'});
@@ -197,7 +209,7 @@ export function createPress(R, L) {
   const pick = () => (X.d < 3.6 ? R.gaze(cands()) : null);
   /** Where on the plane of the die the eyes look, metres from the die's middle. */
   function aim() {
-    const {eye, dir} = R.eyeDir(), c = sysOf([0, Y, OUT]), up = f.dirToSys([0, 1, 0]), rt = f.dirToSys([1, 0, 0]);
+    const {eye, dir} = R.eyeDir(), c = sysOf(face(0)), up = f.dirToSys([0, Math.cos(TILT), Math.sin(TILT)]), rt = f.dirToSys([1, 0, 0]);
     const nd = up[0] * dir[0] + up[1] * dir[1] + up[2] * dir[2];
     if (nd > -0.05) return 0;
     const t = ((c[0] - eye[0]) * up[0] + (c[1] - eye[1]) * up[1] + (c[2] - eye[2]) * up[2]) / nd;
@@ -218,7 +230,7 @@ export function createPress(R, L) {
     if (!c) return false;
     if (code === 'KeyG') {
       if (c.id !== 'blank' || L.held()) return false;
-      return L.fetch({kind: 'blank'}, f, () => ({p: sysOf([X.off / 1000, Y, OUT]), q: L.turn(f, -X.skew * Math.PI / 180)}), () => { const r = L.act('labour_press', {...at, do: 'lift'}, c.p, 2.6); if (r.ok) R.sfx('lbThud', {gain: 0.35, k: 0.5, steel: true, at: c.p}); });
+      return L.fetch({kind: 'blank'}, f, () => ({p: sysOf(face(X.off / 1000)), q: lies(X.skew)}), () => { const r = L.act('labour_press', {...at, do: 'lift'}, c.p, 2.6); if (r.ok) R.sfx('lbThud', {gain: 0.35, k: 0.5, steel: true, at: c.p}); });
     }
     if (c.id === 'blank') { X.drag = {code, off: X.off - aim() * 1000}; return true; }
     if (code === 'Mouse0') return false;
@@ -230,7 +242,7 @@ export function createPress(R, L) {
     if (c.id === 'die') {
       // It lies where the eyes led the hands, a little turned: hands are not a ruler.
       const off = clamp(aim() * 1000 + (Math.random() - 0.5) * 14, -45, 45), skew = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 6);
-      return L.place(inHand(), f, () => ({p: sysOf([off / 1000, Y, OUT]), q: L.turn(f, -skew * Math.PI / 180)}), () => {
+      return L.place(inHand(), f, () => ({p: sysOf(face(off / 1000)), q: lies(skew)}), () => {
         const r = L.act('labour_press', {...at, do: 'set', off, skew}, c.p, 2.6);
         if (r.ok) { X.off = r.off; X.skew = r.skew; R.sfx('lbThud', {gain: 0.55, k: 0.7, steel: true, at: c.p}); }
       });
@@ -268,8 +280,8 @@ export function createPress(R, L) {
         row(118, 'СДВИГ', `${Math.abs(X.off).toFixed(0)} мм`, Math.abs(X.off) <= p.off, `до ${p.off}`); row(218, 'ПОВОРОТ', `${Math.abs(X.skew).toFixed(1).replace('.', ',')}°`, Math.abs(X.skew) <= p.skew, `до ${String(p.skew).replace('.', ',')}`);
         ui.text(`годных ${st.made}`, 420, 340, 36, COL.green, {weight: 700}); ui.text(`брак ${st.bad}`, 420, 380, 36, st.bad ? COL.red : COL.faint, {weight: 700});
       }
-      const w = st.state !== 0 ? ['МОЛОТ ИДЁТ', COL.red] : X.hitT < 3 ? ['СЛЕДУЮЩАЯ ЗАГОТОВКА', COL.cyan] : !bl ? [inHand() ? 'КЛАДИТЕ НА ШТАМП' : 'ВОЗЬМИТЕ ЗАГОТОВКУ СЛЕВА', COL.cyan] : !st.guard ? (ok ? ['РОВНО: ОПУСТИТЕ ЩИТОК', COL.green] : ['ВЫРОВНЯЙТЕ ПО ЛАЗЕРУ', COL.amber]) : ['ОБЕ КНОПКИ: Q И E', COL.green];
-      ui.rect(0, 402, 720, 78, '#0c1c24'); ui.text(w[0], 360, 456, 44, w[1], {align: 'center', weight: 800, max: 690});
+      const w = st.state !== 0 ? ['МОЛОТ ИДЁТ', COL.red] : X.hitT < 3 ? ['СЛЕДУЮЩАЯ ЗАГОТОВКА', COL.cyan] : !bl ? [inHand() ? 'КЛАДИТЕ НА ШТАМП' : 'ЗАГОТОВКА НА СТОЙКЕ СЛЕВА', COL.cyan] : !st.guard ? (ok ? ['РОВНО: ОПУСТИТЕ ЩИТОК', COL.green] : ['ВЫРОВНЯЙТЕ ПО ЛАЗЕРУ', COL.amber]) : ['ОБЕ КНОПКИ: Q И E', COL.green];
+      ui.rect(0, 402, 720, 78, '#0c1c24'); ui.text(w[0], 360, 454, w[0].length > 23 ? 38 : 44, w[1], {align: 'center', weight: 800, max: 700});
     });
     const job = R.st.labour?.jobs?.find((j) => j.id === 'works_parts');
     deskScreen.draw([st.program, st.made, st.bad, job?.have, job?.status].join('|'), g.t, (ui) => {
@@ -315,7 +327,7 @@ export function createPress(R, L) {
     const p = sysOf([0, Y, IN]);
     R.sfx('lbStrike', {gain: 0.95, at: p});
     R.dust?.emit({kind: 'spark', p, v: f.dirToSys([0, 0.5, 0.6]), n: 26, spread: 1.3, size: 0.012, life: 0.7, jitter: 0.12});
-    for (const x of [-1.2, 1.2]) R.dust?.emit({kind: 'steam', p: sysOf([x, 2.3, -0.3]), v: f.dirToSys([x * 0.5, 0.2, 0.5]), n: 5, spread: 0.25, size: 0.16, life: 0.9});
+    for (const x of [-1.2, 1.2]) R.dust?.emit({kind: 'steam', p: sysOf([x, 2.32, -0.9]), v: f.dirToSys([x * 0.5, 0.2, 0.3]), n: 4, spread: 0.22, size: 0.08, life: 0.8});
     const geo = partGeo[Math.max(0, def.programs.findIndex((q) => q.name === last.name))];
     X.fly = {t: 0, ok: last.ok, geo, skew: last.skew};
     part.geometry = geo; part.visible = true; blank.visible = false;
@@ -324,9 +336,13 @@ export function createPress(R, L) {
   function animate(dt) {
     if (!root.visible || X.d > 60) return;
     const st = X.st, down = X.ram < 1 ? X.ram ** 2.2 : 1;
-    X.guard = near(X.guard, st.guard ? 1 : 0, dt, 7); guard.position.set(0, lerp(2.0, 1.34, X.guard), 0.1);
-    X.slide = near(X.slide, st.guard || X.ram > 0.05 || (X.fly && X.fly.t < 0.25) ? 1 : 0, dt, 5.5);
-    table.position.z = tableZ();
+    // It rises level, rolls under the ram, and only then the guard is down before it; back in the other order.
+    const inside = st.guard || X.ram > 0.05 || (X.fly && X.fly.t < 0.25);
+    X.tilt = near(X.tilt, inside || X.slide > 0.02 ? 0 : 1, dt, inside ? 16 : 9);
+    X.slide = near(X.slide, inside && X.tilt < 0.2 ? 1 : 0, dt, 5.5); if (!inside && X.slide < 0.015) X.slide = 0;
+    X.guard = near(X.guard, st.guard && X.slide > 0.2 ? 1 : 0, dt, 9); guard.position.set(0, lerp(2.0, 1.34, X.guard), 0.1);
+    car.position.z = tableZ() - HINGE.back; table.rotation.x = TILT * X.tilt;
+    const s1 = Math.sin(table.rotation.x), c1 = Math.cos(table.rotation.x); table.position.set(0, -HINGE.y * c1 - HINGE.back * s1, HINGE.back * c1 - HINGE.y * s1);
     const y = faceUp - TRAVEL * down;
     upper.position.set(0, y, IN);
     if (own) own.position.y = ramUp - TRAVEL * down;
@@ -340,10 +356,11 @@ export function createPress(R, L) {
     // The part rides out with the table, then slides down the chute.
     if (X.fly) {
       const q = X.fly; q.t += dt;
-      if (q.t < 0.85) part.position.set(0, Y + 0.002, table.position.z);
+      const a0 = table.rotation.x, u0 = Y + 0.002 - HINGE.y, y0 = HINGE.y + u0 * Math.cos(a0) - HINGE.back * Math.sin(a0), z0 = car.position.z + u0 * Math.sin(a0) + HINGE.back * Math.cos(a0);
+      if (q.t < 0.85) { part.position.set(0, y0, z0); part.rotation.set(a0, 0, 0); }
       else {
         const k = (q.t - 0.85), a = clamp(k / 0.35, 0, 1), c = clamp((k - 0.35) / 0.5, 0, 1), e = clamp((k - 0.85) / 0.6, 0, 1), bx = BINS[0] + (q.ok ? 0 : 0.44);
-        part.position.set(lerp(lerp(0, 0.34, a), 0.84, c * c) + (bx - 0.84) * e, lerp(lerp(Y, Y + 0.02, a), 1.05, c * c) - (1.05 - 0.45) * e * e, lerp(lerp(table.position.z, 0.25, a), 0.25, c) + (BINS[2] - 0.25) * e);
+        part.position.set(lerp(lerp(0, 0.34, a), 0.84, c * c) + (bx - 0.84) * e, lerp(lerp(y0, 1.37, a), 1.05, c * c) - (1.05 - 0.45) * e * e, lerp(lerp(z0, 0.25, a), 0.25, c) + (BINS[2] - 0.25) * e);
         part.rotation.set(0.3 * e, q.skew * 0.02 + k * 1.2, -0.52 * c * (1 - e));
         if (e >= 1) { const i = q.ok ? 0 : 1, list = made[i], m = list[X.bins[i] % list.length]; m.geometry = q.geo; m.visible = true; X.bins[i]++; part.visible = false; part.rotation.set(0, 0, 0); X.fly = null; R.sfx('lbThud', {gain: 0.4, k: 0.6, steel: true, at: sysOf([bx, 0.45, BINS[2]])}); }
       }
@@ -352,8 +369,8 @@ export function createPress(R, L) {
   }
   return {
     X, press, release, wheel, step, animate, sysOf, cands,
-    prompt() { const c = pick(); if (ready() && (X.q.left || X.q.right)) return X.q.left && X.q.right ? null : [X.q.left ? 'Держите ещё E' : 'Держите ещё Q', 'молот ждёт обе руки']; if (X.drag) return null; return c?.l1 ? [c.l1, c.l2] : null; },
+    prompt() { const c = pick(); if (ready() && (X.q.left || X.q.right)) return X.q.left && X.q.right ? ['Держите обе кнопки', 'отпустите — молот уйдёт вверх'] : [X.q.left ? 'Держите ещё E' : 'Держите ещё Q', 'молот ждёт обе руки']; if (X.drag) return [straight() ? 'Ровно: отпускайте' : 'Ведите по лазеру', `сдвиг ${Math.abs(X.off).toFixed(0)} мм · поворот ${Math.abs(X.skew).toFixed(1).replace('.', ',')}°, колесо`]; return c?.l1 ? [c.l1, c.l2] : null; },
     voices(T, ear) { if (X.d < 40 && X.phase === 1 && X.ram > 0.02 && X.ram < 1) T.lbRam = {gain: 0.5 / (1 + (X.d / 5) ** 2), pos: ear.toEar(sysOf([0, 2.3, IN])), f: 60 + 40 * X.ram}; },
-    points: {RACK, BTN, OUT, Y},
+    points: {RACK, BTN, OUT, Y}, face, point: (id) => cands().find((c) => c.id === id)?.p ?? null,
   };
 }

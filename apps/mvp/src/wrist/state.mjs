@@ -215,7 +215,7 @@ export function createModel({core, game, work, region, places}) {
   /** The parts of the list of tasks, in their order. */
   m.taskGroups = {story: 'Истории', haul: 'Перевозки округа', craft: 'Работа на узлах', shop: 'Заказы мастерской', far: 'Дальние рейсы', now: 'Сейчас'};
   /** What the hands do for a norm: the station of the core that takes the work, and the words. */
-  const NORM = {ore: ['pick', 'intake', 'Добыто и сдано'], melt: ['furnace', 'furnace', 'Плавок'], part: ['gear', 'press', 'Деталей'], tray: ['leaf', 'plant', 'Кассет']};
+  const NORM = {ore: ['pick', 'intake', 'Добыто и сдано'], melt: ['furnace', 'furnace', 'Плавок'], part: ['gear', 'press', 'Деталей'], tray: ['leaf', 'planter', 'Кассет']};
   function normTask(j) {
     const def = (m.data.labour?.jobs ?? []).find((x) => x.id === j.id) ?? {}, [icon, station, word] = NORM[def.kind] ?? ['jobs', null, 'Сделано'];
     const kilo = j.unit === 'g', have = kilo ? Math.round((j.have ?? 0) / 100) / 10 : j.have ?? 0, need = kilo ? Math.round((j.need ?? 0) / 1000) : j.need ?? 0;

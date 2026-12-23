@@ -37,7 +37,7 @@ export function createSorter(R, carry) {
   const along = (k) => (B[k].dir[0] ? 'x' : 'z');
   const gx = d.turn[0], gz = d.turn[2], zs = B.in.from[2] - d.stop, sz = B.in.from[2] - d.scan;
   const body = sorterBody({d, group, at, along, short, K});
-  const {caps, SC} = body;
+  const {caps, SC, way} = body;
   const {rubber, arm, paddle, screen, scale, curtain, veil, lamps, boxes} = sorterParts({d, group, at, K, MAX, SC, zs, sz, gx, gz});
 
   const slots = [...Array(MAX)].map((_, i) => {
@@ -313,7 +313,17 @@ export function createSorter(R, carry) {
     } else if (!last) st.lastT = 0;
   }
 
-  function news() { if (R.st === st.snap || !R.st.shift?.line) return; st.snap = R.st; st.l = R.st.shift.line; take(st.l); }
+  function news() { if (R.st === st.snap || !R.st.shift?.line) return; st.snap = R.st; st.newsT = g.t; st.l = R.st.shift.line; take(st.l); }
+  /** Any other thing on a running belt: drawn by the hands' store at the core's word, carried on between. */
+  function ride() {
+    const k = Math.min(0.5, g.t - st.newsT);
+    for (const r of st.l.rides ?? []) {
+      const e = R.hands?.store?.get(r.thing);
+      if (!e || e.where !== 'world' || e.fly || e.settle) continue;
+      const v = F().dirToSys(r.v);
+      e.group.position.x += v[0] * k; e.group.position.y += v[1] * k; e.group.position.z += v[2] * k;
+    }
+  }
   function step(dt) {
     const l = R.st.shift?.line;
     if (!l) return;
@@ -341,9 +351,13 @@ export function createSorter(R, carry) {
   }
 
   function animate(dt) {
-    if (!live || !st.l) return;
+    if (!group.visible || !st.l) return;
+    // The line on the floor leads to the post, and with the norm done back to the board.
+    way.run(st.l.stage === 'taken' ? 1 : st.l.stage === 'done' ? -1 : 0); way.tick(dt);
+    if (!live) return;
     const l = st.l, ago = (o) => Math.min(0.5, g.t - o.t0);
     rubber.offset.y -= dt * d.out_speed / 1.24;
+    ride();
     for (const k of [...K, 'start']) {
       const c = caps[k];
       c.down = Math.max(0, c.down - dt * 5);

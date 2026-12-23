@@ -84,7 +84,8 @@ function install() {
       const block = new Uint8Array(nx * nz), pad = 0.42;
       for (const c of f.colliders(x0, z0, x0 + nx * L, z0 + nz * L)) {
         const lo = c.type === 'box' ? c.min[1] : c.y0 ?? -9, hi = c.type === 'box' ? c.max[1] : c.y1 ?? 9;
-        if (hi < P[1] + 0.45 || lo > P[1] + 1.9) continue;
+        // A leaf of a door stands there only until somebody comes near.
+        if (hi < P[1] + 0.45 || lo > P[1] + 1.9 || /_leaf$/.test(c.id ?? '')) continue;
         const r = c.type === 'box' ? [c.min[0], c.min[2], c.max[0], c.max[2]] : c.type === 'obb' ? (() => { const h = Math.hypot(c.hx, c.hz); return [c.x - h, c.z - h, c.x + h, c.z + h]; })() : [c.x - c.r, c.z - c.r, c.x + c.r, c.z + c.r];
         for (let i = Math.max(0, Math.floor((r[0] - pad - x0) / L)); i <= Math.min(nx - 1, Math.ceil((r[2] + pad - x0) / L)); i++) for (let j = Math.max(0, Math.floor((r[1] - pad - z0) / L)); j <= Math.min(nz - 1, Math.ceil((r[3] + pad - z0) / L)); j++) {
           const x = x0 + i * L, z = z0 + j * L;
