@@ -8,9 +8,9 @@
 import * as THREE from 'three';
 import {sub, dist} from '../game/math.mjs';
 import {FONT} from '../places.mjs';
-import {P, Shape, Plates, sheet, facing, ease, clamp, num, material} from './machine.mjs';
+import {P, Shape, Plates, sheet, facing, ease, clamp, num, material, floorLine} from './machine.mjs';
 import {copyOf, quat} from './carry.mjs';
-import {pumpBody} from './pump-body.mjs';
+import {pumpBody, WAY} from './pump-body.mjs';
 
 const D = 0.46; // how far a hatch's chamber stands out of the casing
 const SEAT = 0.2; // the node's middle inside it
@@ -232,7 +232,10 @@ export function createPump(R, carry) {
     const name = ['КАССЕТА ФИЛЬТРА', 'КЛАПАН', 'МУФТА', 'КЛЮЧ', 'ТЕСТЕР'][i];
     plates.add(name, [-50.383, 0.965, p[2]], new THREE.Euler(0, Math.PI / 2, 0), i < 3 ? 0.52 : 0.38, 0.085, {bg: i < 3 ? '#e8752a' : '#e9edf0', fg: i < 3 ? '#ffffff' : '#15191d', size: 0.66});
   });
-  group.add(s.build('pump-body'), plates.build('pump-plates'));
+  // The way in: a blue line from the filling bay through the office to the desk.
+  const way = floorLine('pump-way', WAY.line, {color: 0x46a8e8}), wayWords = new Plates(1024, 256);
+  for (const [text, x, z, yaw, y] of WAY.words) wayWords.add(text, [x, y, z], new THREE.Euler(-Math.PI / 2, 0, yaw), 2.0, 0.4, {bg: null, fg: '#7cc7f5', pxm: 200, size: 0.86});
+  group.add(s.build('pump-body'), plates.build('pump-plates'), way.mesh, wayWords.build('pump-way-words'));
   const dress = pumpBody(group, [hatches[0].pos[0], hatches[1].pos[0], C.wheel[0], SG[0], RW]);
 
   // ---------------------------------------------------- the board and screen
@@ -616,7 +619,7 @@ export function createPump(R, carry) {
   // -------------------------------------------------------------- each frame
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), eu = new THREE.Euler(), col = new THREE.Color();
   const angleOf = (i, v) => { const d = def.gauges[i]; return Math.PI * 0.75 - Math.PI * 1.5 * clamp(v / d.max, -0.02, 1.03); };
-  let live = false;
+  let live = false, wayOf = null;
 
   function step(dt) {
     const p = R.st.shift?.pump;
@@ -661,7 +664,15 @@ export function createPump(R, carry) {
     redraw(p);
   }
 
+  /** To the pump while it is looked for, back to the dock when it runs and the truck waits for its water. */
+  function leads() {
+    const w = R.st.story?.list?.find((x) => x.id === 'water'), now = w?.status === 'active' ? w.steps.find((x) => x.now)?.id : null, p = R.st.shift?.pump;
+    if (now === 'find' && !p?.found) return 1;
+    if (now === 'fill') return -1;
+    return !p?.found && !p?.works && R.st.shift?.jobs?.some((j) => j.id === 'shift_pump' && j.status === 'taken') ? 1 : 0;
+  }
   function animate(dt) {
+    if (group.visible) { if (R.st !== wayOf) { wayOf = R.st; way.run(leads()); } way.tick(dt); }
     const p = st.p;
     if (!p || !live) return;
     const vib = p.spin * (p.gauges[4] ?? 0);

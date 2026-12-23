@@ -27,7 +27,9 @@ export function createRest(R) {
   function rested(kind, spot) {
     const yaw = yawOf(spot);
     if (kind === 'sit') return {eye: add(mad(spot.pos, front(yaw), 0.03), [0, SIT.eye, 0]), q: qYawPitch(yaw, -0.06), limits: {yaw: 118 * D2R, up: 65 * D2R, down: 68 * D2R}};
-    const h = front(yaw); // from the feet to the head
+    const h = front(yaw), z = spot.gaze; // from the feet to the head
+    // A bunk by a window: the head lies turned to it on a high pillow (yaw from the feet, + left; degrees).
+    if (z) return {eye: add(mad(spot.pos, h, 0.72), [0, LIE.eye + z.lift, 0]), q: qYawPitch(yaw + Math.PI + z.yaw * D2R, z.pitch * D2R), limits: {yaw: 85 * D2R, up: 78 * D2R, down: 40 * D2R}};
     return {eye: add(mad(spot.pos, h, 0.72), [0, LIE.eye, 0]), q: qYawPitch(yaw + Math.PI, 76 * D2R), limits: {yaw: 85 * D2R, up: 12 * D2R, down: 74 * D2R}};
   }
   /** On the edge of a bed, on the side of its exit: on the way down and up. */

@@ -7,7 +7,7 @@
 // writes vehicles.bin + vehicles.json (`node apps/mvp/vehicles/make.mjs`).
 // Here the shapes become skinned meshes with stiff bones, one bone for each
 // moving part, so a whole vehicle with its wheels, arms, springs, doors, levers
-// and turret is 4 to 6 draws, and all vehicles of a kind share their shapes. A
+// and turret is 5 to 7 draws, and all vehicles of a kind share their shapes. A
 // livery is only another set of colours (cars/surfaces.mjs), damage and lamps
 // are uniforms (cars/look.mjs), the driver's screens are cars/dash.mjs.
 //
@@ -123,6 +123,20 @@ function idlePicture(kind) {
   return F.idle;
 }
 
+// ---- the shade under a vehicle, as the maker of the shapes measured it
+
+const shades = new Map();
+function shadeOf(kind) {
+  if (shades.has(kind)) return shades.get(kind);
+  const D = head.kinds[kind].ground, src = view(D.at, Uint8Array), px = new Uint8Array(src.length * 4);
+  for (let i = 0; i < src.length; i++) px[i * 4 + 3] = src[i] * 0.86;
+  const tex = new THREE.DataTexture(px, D.nx, D.nz);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+  const S = {x: D.x, z: D.z, tex, geo: new THREE.PlaneGeometry(D.w, D.d).rotateX(-Math.PI / 2)};
+  shades.set(kind, S);
+  return S;
+}
+
 let flashTex = null;
 function flashPicture() {
   if (flashTex) return flashTex;
@@ -197,6 +211,11 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
   // Lamps' halos, sparks among them.
   const glow = halos([...(D.halos ?? []), ...(D.sparks ?? []).map((p) => ({p, d: [0, 1, 0], lamp: 'spark', size: 0.34, all: true}))], own);
   rig.add(glow);
+  // The shade on the ground: lies on the plane its wheels stand on.
+  const G = shadeOf(K);
+  const shade = new THREE.Mesh(G.geo, new THREE.MeshBasicMaterial({map: G.tex, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}));
+  shade.name = 'car-shade'; shade.renderOrder = 0.5; shade.userData.noCast = true;
+  rig.add(shade);
 
   // ---- light sources for the pool
   const spot = new THREE.SpotLight(0xf2f6ff, 0, 70, 0.5, 0.6, 2);
@@ -214,6 +233,17 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
   const restY = wheels.map((w) => w.pivot.position.y);
   const links = (D.links ?? []).map((l) => ({...l, o: node(l.node), L: Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1], l.b[2] - l.a[2]), up: new THREE.Vector3(...l.ref)}));
   const steerMax = (D.steer ?? 34) * D2R, upMost = D.up ?? 0.18;
+  const footX = wheels.map((w) => w.pivot.position.x), footZ = wheels.map((w) => w.pivot.position.z), midZ = footZ.reduce((a, b) => a + b, 0) / n;
+  const sumX = footX.reduce((a, b) => a + b * b, 0), sumZ = footZ.reduce((a, b) => a + (b - midZ) ** 2, 0);
+  let dim = 1;
+  /** The shade follows the wheels; it is gone when they hang in the air, and thins out far away. */
+  function lay() {
+    let a = 0, b = 0, c = 0, down = 0;
+    for (let i = 0; i < n; i++) { const y = wheels[i].pivot.position.y - restY[i]; a += y / n; b += footX[i] * y / sumX; c += (footZ[i] - midZ) * y / sumZ; down += clamp((y + 0.135) / 0.05) / n; }
+    shade.position.set(G.x, a + b * G.x + c * (G.z - midZ) + 0.045, G.z); // over the marks of a bay (0.038)
+    shade.rotation.set(-Math.atan(c), 0, Math.atan(b));
+    shade.material.opacity = dim * down;
+  }
 
   // ---- levers, pedals, the yoke: value → turn
   const turns = {};
@@ -221,8 +251,8 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
   const turn = (name, v) => { const t = turns[name]; if (!t || t.v === v) return; t.v = v; t.o.quaternion.setFromAxisAngle(t.axis, v * t.k); };
 
   // ---- doors
-  let wreck = false, hurt = 0;
-  const doorK = {};
+  let wreck = false, hurt = 0, opened = false;
+  const doorK = {}, crew = (id) => /^door|^ramp/.test(id);
   const doors = Object.entries(D.doors ?? {}).map(([id, d]) => {
     const o = node(d.node), axis = d.axis ? new THREE.Vector3(...d.axis).normalize() : null, home = o.position.clone();
     const put = (k) => {
@@ -231,12 +261,21 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
       if (d.slide) o.position.set(home.x + d.slide[0] * e, home.y + d.slide[1] * e, home.z + d.slide[2] * e);
     };
     doorK[id] = 0;
-    return {id, put, set(k) { doorK[id] = clamp(k); put(Math.max(doorK[id], id === 'hood' ? ajar : 0)); }};
+    /** A beaten body holds its bonnet ajar, a wreck its left door. */
+    const hold = () => put(Math.max(doorK[id], id === 'hood' ? ajar : wreck && id === 'door_l' ? 0.55 : 0));
+    return {id, hold, set(k) {
+      doorK[id] = clamp(k); hold();
+      // An open door switches the light in the cabin on.
+      let any = false;
+      for (const i in doorK) if (doorK[i] > 0.03 && crew(i)) any = true;
+      if (any !== opened) { opened = any; lampsNow(); }
+    }};
   });
   let ajar = 0;
 
   // ---- lamps
   const on = {head: false, brake: false, tail: false, beacon: false, work: false, engine: false};
+  let steady = 1; // the left head lamp of a beaten vehicle goes out for moments
   const dead = {headL: false, headR: false, tailL: false};
   const set = (name, r, g, b) => lamp[lampId(name)].set(r, g, b);
   function lampsNow() {
@@ -249,9 +288,9 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     set('marker', m, m * 0.42, m * 0.06);
     const k = w * (on.work ? 5 : 0);
     set('work', k, k, k * 0.96);
-    const c = w * (on.engine ? 1 : awake ? 0.6 : 0.0);
-    set('cabin', c * 1.5, c * 1.38, c * 1.15); own.uCabin.value = wreck ? 0 : on.engine || awake ? 0.05 : 0.012; own.uRoom.value.set(1.5, 1.34, 1.1).multiplyScalar(c * 1.4);
-    spot.intensity = h * (dead.headL || dead.headR ? 700 : 1400);
+    const lit = opened && (partOk.battery ?? 100) > 0, c = w * (on.engine ? 1 : awake || lit ? 0.6 : 0);
+    set('cabin', c * 1.5, c * 1.38, c * 1.15); own.uCabin.value = wreck ? 0 : on.engine || awake || lit ? 0.05 : 0.012; own.uRoom.value.set(1.5, 1.34, 1.1).multiplyScalar(c * 1.4);
+    spot.intensity = h * (dead.headL || dead.headR ? 700 : 1400); steady = 1;
     workL.intensity = w * (on.work ? 26 : 0);
     if (!on.beacon || wreck) set('beacon', 0, 0, 0);
   }
@@ -310,7 +349,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
         live ??= picture(F); key = '';
         scr.map = live.tex; if (sightMat) sightMat.map = live.tex;
       } else { scr.map = idlePicture(K).tex; if (sightMat) sightMat.map = idlePicture(K).tex; for (const s of ['swLight', 'swEngine', 'swBrake', 'swWarn']) set(s, 0, 0, 0); set('reverse', 0, 0, 0); on.engine = false; }
-      lampsNow();
+      lampsNow(); show();
     },
     draw(s) {
       if (!awake || wreck) return;
@@ -337,7 +376,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     own.uDmg.value.set(clamp((k - 0.06) / 0.78), smooth(0.12, 0.8, k), wreck ? 1 : 0, 0);
     dead.headL = k >= 0.75; dead.tailL = k >= 0.85;
     ajar = k >= 0.4 ? 0.13 + 0.25 * smooth(0.4, 1, k) : 0;
-    for (const d of doors) if (d.id === 'hood') d.set(doorK.hood); else if (wreck) d.put(Math.max(doorK[d.id], d.id === 'door_l' ? 0.55 : 0.0));
+    for (const d of doors) d.hold();
     if (near.glass) near.glass.userData.gone = wreck;
     for (const e of bends) e.o.quaternion.setFromAxisAngle(e.axis, k < 0.4 ? 0 : e.k * (0.7 + 0.5 * smooth(0.4, 1, k)));
     const b = node('body'), h = R.list[R.byName.get('body')].pos;
@@ -372,11 +411,13 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     if (near.glass) near.glass.visible = L0 && !near.glass.userData.gone;
     if (screens) screens.visible = C && !wreck;
     if (sight) sight.visible = C && awake && !wreck;
+    shade.visible = L0;
     if (mid) mid.visible = level === 1;
     far.visible = level === 2;
   }
   function lod(d) {
     const l = d < (level === 0 ? 42 : 40) ? 0 : d < (level === 2 ? 245 : 255) ? 1 : 2, c = d < (close ? 15 : 14);
+    dim = clamp((40 - d) / 14);
     if (l === level && c === close) return;
     level = l; close = c; show();
   }
@@ -396,10 +437,15 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
       l.o.scale.x = l.mode === 'stretch' ? len / l.L : 1;
     }
     if (turns.yoke) turn('yoke', Math.round(-wheels[0].pivot.rotation.y / steerMax * 200) / 200);
+    if (level === 0) lay();
   }
   function blink() {
     const t = now();
     if (on.beacon && !wreck) { const f = (t * 1.1 + serial * 0.37) % 1, k = f < 0.09 || (f > 0.17 && f < 0.26) ? 6.5 : 0.12; set('beacon', k, k * 0.42, k * 0.045); }
+    if (hurt >= 0.5 && on.head && !dead.headL && !wreck) {
+      const f = (t * 0.43 + serial * 0.41) % 1, k = f < 0.03 || (f > 0.055 && f < 0.075) || (f > 0.6 && f < 0.615) ? 0.1 : 1;
+      if (k !== steady) { steady = k; set('headL', 6.2 * k, 6.5 * k, 7 * k); spot.intensity = 700 * (1 + k); }
+    }
     if (hurt >= 0.75 && !wreck) { const f = (t * 0.7 + serial * 0.61) % 1, k = f < 0.22 && Math.sin(t * 91) > -0.1 ? 5 + 3 * Math.sin(t * 57) : 0; set('spark', k, k * 0.82, k * 0.5); } else if (lamp[lampId('spark')].x) set('spark', 0, 0, 0);
     if ((partOk.battery ?? 100) <= 0 || (partOk.motor ?? 100) <= 0 || (partOk.computer ?? 100) <= 0 || (partOk.cooler ?? 100) <= 0) stateLamps(t);
     if (turret && shot) {
@@ -411,8 +457,8 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
   }
   const update = THREE.Object3D.prototype.updateMatrixWorld;
   rig.updateMatrixWorld = function (force) { blink(); if (level < 2) pose(); update.call(this, force); };
-  // Far away the parts stay as they were: only the whole body is moved.
-  bones.updateMatrixWorld = function (force) { if (level < 2) update.call(this, force); };
+  // Far away the parts stay as they were: only the whole body is moved (and the flash of a shot).
+  bones.updateMatrixWorld = function (force) { if (level < 2 || shot) update.call(this, force); };
 
   const parts = {};
   for (const [id, p] of Object.entries(D.parts ?? {})) parts[id] = {center: p.center.slice(), normal: p.normal.slice(), node: node(p.node)};
@@ -431,7 +477,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     setPlate(i) { plate.set(...plateShift(((i % PLATES.length) + PLATES.length) % PLATES.length)); },
     dispose() {
       group.removeFromParent();
-      for (const m of [body, glass, decal, scr, sightMat]) m?.dispose();
+      for (const m of [body, glass, decal, scr, sightMat, shade.material]) m?.dispose();
       glow.geometry.dispose(); glow.material.dispose(); skeleton.dispose(); live?.tex.dispose();
     },
   };

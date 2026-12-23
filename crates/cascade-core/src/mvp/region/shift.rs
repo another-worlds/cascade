@@ -32,9 +32,11 @@ pub const STAGES: &[&str] = &[
     "pump_filter",
     "pump_valve",
     "pump_coupling",
+    "pump_paid",
     "sorter",
     "sorter_work",
     "sorter_done",
+    "sorter_paid",
     "prize",
 ];
 
@@ -1390,6 +1392,18 @@ impl World {
         false
     }
 
+    /// The shift taken as a story (`story_take`) is the same shift.
+    fn line_story(&mut self) {
+        let s = &self.region.story;
+        let taken = s.index("shift").is_some_and(|i| {
+            let r = &s.runs[i];
+            r.status == "active" && r.keys.contains("take:shift") && !r.keys.contains("shift_start")
+        });
+        if taken && self.region.shift.line.stage == "free" {
+            self.region.shift.line.stage = "taken".into();
+        }
+    }
+
     fn line_tick(&mut self, dt: f64) {
         if self.region.shift.d.line.belts.len() < 4 {
             return;
@@ -2209,6 +2223,41 @@ impl World {
         Ok(json!({"job": job}))
     }
 
+    /// `shift_drop {job?}`: give a job back. A shift broken off closes with
+    /// what was sorted so far: that much is paid, no bonus.
+    fn a_shift_drop(&mut self, a: &Value) -> Res<Value> {
+        let job = a["job"].as_str().unwrap_or("sort").to_string();
+        let p = self.actor_pos(a)?;
+        if a["wrist"].as_bool() != Some(true) {
+            self.at_terminal_within(p, "jobs", 2.8)?;
+        }
+        if job == "pump" {
+            if self.region.shift.pump.job != "taken" {
+                return Err("этот наряд не у вас".into());
+            }
+            self.region.shift.pump.job = "open".into();
+        } else {
+            if self.story_active("shift") {
+                return Err("эту смену вы обещали отработать".into());
+            }
+            let t = self.t;
+            let l = &mut self.region.shift.line;
+            match l.stage.as_str() {
+                "taken" => l.stage = "free".into(),
+                "work" => {
+                    l.stage = if l.ok > 0 { "done" } else { "free" }.into();
+                    l.ended = t;
+                    for p in l.parcels.iter_mut() {
+                        p.counts = false;
+                    }
+                }
+                _ => return Err("этот наряд не у вас".into()),
+            }
+        }
+        self.fact("shift_drop", json!({"job": job}));
+        Ok(json!({"job": job}))
+    }
+
     /// `shift_pay {job?}`: the money for work done, at a board, beside the
     /// clerk or on the wristband.
     fn a_shift_pay(&mut self, a: &Value) -> Res<Value> {
@@ -2413,8 +2462,9 @@ impl World {
             out.push(json!({"id": "shift_sort", "node": l.node, "org": l.org,
                 "title": "Смена на сортировке", "pay": l.norm * l.pay + l.clean, "rep": l.rep,
                 "status": "taken", "minutes": 5, "text": "",
+                "drop": if story { Value::Null } else { json!({"kind": "shift_drop", "job": "sort"}) },
                 "steps": [
-                    {"text": "Встать за пост в зале, у трёх лент", "done": work, "now": !work},
+                    {"text": "Встать за пост в большом зале: по жёлтой линии на полу", "done": work, "now": !work},
                     {"text": format!("Отправить {} посылок: {} готово", l.norm, s.line.ok), "done": false, "now": work},
                     {"text": "Получить расчёт на этой доске", "done": false, "now": false}],
                 "target": {"place": l.place, "spot": "hub_sorter"}}));
@@ -2438,6 +2488,7 @@ impl World {
                 out.push(json!({"id": "shift_pump", "node": p.node, "org": p.org,
                     "title": "Ремонт насоса", "pay": p.pay, "rep": p.rep, "status": "taken",
                     "text": "", "steps": [{"text": next, "done": false, "now": true}],
+                    "drop": {"kind": "shift_drop", "job": "pump"},
                     "target": {"place": p.place, "spot": "icework_pump"}}));
             }
             "done" => out.push(json!({"id": "shift_pump", "node": p.node, "org": p.org,
@@ -2518,6 +2569,7 @@ impl World {
             self.shift_begin();
         }
         self.pump_tick(dt);
+        self.line_story();
         self.line_tick(dt);
     }
 
@@ -2535,6 +2587,7 @@ impl World {
             "shift_grab" => self.a_shift_grab(a),
             "shift_place" => self.a_shift_place(a),
             "shift_take" => self.a_shift_take(a),
+            "shift_drop" => self.a_shift_drop(a),
             "shift_pay" => self.a_shift_pay(a),
             "shift_return" => self.a_prize(a, true),
             "shift_fence" => self.a_prize(a, false),
@@ -2558,14 +2611,14 @@ impl World {
             self.shift_begin();
         }
         if let Some(k) = stage.strip_prefix("pump_") {
-            let bad = self
-                .region
-                .shift
-                .d
-                .pump
-                .nodes
-                .iter()
-                .position(|n| n.id == k);
+            // `pump_paid`: long after the story it wore out again.
+            let paid = k == "paid";
+            let bad = if paid {
+                Some((dice(self.region.shift.seed, 9) % 3) as usize)
+            } else {
+                let p = &self.region.shift.d.pump;
+                p.nodes.iter().position(|n| n.id == k)
+            };
             let Some(bad) = bad else {
                 return Some(Err(format!("нет начала {stage}")));
             };
@@ -2583,10 +2636,15 @@ impl World {
             }
             self.region.shift.pump.told = None;
             self.pump_reset(Some(bad));
-            self.story_at("water", "find", &["tap_dry", "take:water"]);
+            if paid {
+                self.story_over("water");
+                self.region.shift.pump.job = "open".into();
+            } else {
+                self.story_at("water", "find", &["tap_dry", "take:water"]);
+            }
             let p = &self.region.shift.d.pump;
             return Some(Ok(
-                json!({"place": p.place, "spot": "icework_pump", "node": k}),
+                json!({"place": p.place, "spot": "icework_pump", "node": p.nodes[bad].id}),
             ));
         }
         let d = self.region.shift.d.line.clone();
@@ -2603,7 +2661,16 @@ impl World {
         l.last = None;
         (l.ok, l.bad, l.hand, l.made) = (0, 0, 0, 0);
         match stage {
-            "start" | "sorter" => self.story_at("shift", "start", &["take:shift"]),
+            // The story from its first step: the job still waits on the board.
+            "start" => {
+                l.stage = "free".into();
+                self.story_at("shift", "take", &[]);
+            }
+            "sorter" => self.story_at("shift", "start", &["take:shift"]),
+            "sorter_paid" => {
+                l.stage = "free".into();
+                self.story_over("shift");
+            }
             "sorter_work" => {
                 self.story_at("shift", "work", &["take:shift", "shift_start"]);
                 let l = &mut self.region.shift.line;
@@ -2633,6 +2700,17 @@ impl World {
             _ => return Some(Err(format!("нет начала {stage}"))),
         }
         Some(Ok(json!({"place": d.place, "spot": "hub_sorter"})))
+    }
+
+    /// A story as if it was lived through (the debugger).
+    fn story_over(&mut self, id: &str) {
+        let s = &mut self.region.story;
+        if let Some(i) = s.index(id) {
+            s.runs[i].status = "done".into();
+            if s.active == Some(i) {
+                s.active = None;
+            }
+        }
     }
 
     /// A story as it stands at one of its steps (the debugger).
@@ -2910,6 +2988,79 @@ mod tests {
         assert_eq!(w.econ.money_sum(), 0);
     }
 
+    /// The board's entry with this id.
+    fn job(w: &World, id: &str) -> Value {
+        let all = w.shift_json()["jobs"].clone();
+        let one = all.as_array().unwrap().iter().find(|j| j["id"] == id);
+        one.cloned().unwrap_or(Value::Null)
+    }
+
+    #[test]
+    fn the_story_begins_at_the_board_and_a_job_can_be_given_back() {
+        let mut w = World::new(1);
+        w.region.person.still = true;
+        w.region_tick(0.1);
+        let board = [-59.6, 1.6, -20.0];
+        // The story hands the first shift out itself: no second entry of it.
+        w.region_setup("story_shift", "start").unwrap().unwrap();
+        run(&mut w, 0.2);
+        assert_eq!(w.region.shift.line.stage, "free");
+        assert!(w.story_active("shift"));
+        assert!(job(&w, "shift_sort").is_null());
+        let r = go(
+            &mut w,
+            "hub",
+            board,
+            json!({"kind": "story_take", "story": "shift"}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        run(&mut w, 0.2);
+        assert_eq!(w.region.shift.line.stage, "taken");
+        assert_eq!(job(&w, "shift_sort")["status"], "taken");
+        assert!(job(&w, "shift_sort")["drop"].is_null());
+        // After it the shift is plain paid work.
+        w.region_setup("story_shift", "sorter_paid")
+            .unwrap()
+            .unwrap();
+        assert_eq!(job(&w, "shift_sort")["status"], "open");
+        let act = |w: &mut World, id: &str, key: &str| {
+            let a = job(w, id)[key].clone();
+            go(
+                w,
+                if id == "shift_pump" { "icework" } else { "hub" },
+                if id == "shift_pump" {
+                    [-54.4, 1.6, -18.2]
+                } else {
+                    board
+                },
+                a,
+            )
+        };
+        assert_eq!(act(&mut w, "shift_sort", "act")["ok"], true);
+        assert_eq!(act(&mut w, "shift_sort", "drop")["ok"], true);
+        assert_eq!(job(&w, "shift_sort")["status"], "open");
+        // Broken off in the middle: what was sorted is paid, without a bonus.
+        assert_eq!(act(&mut w, "shift_sort", "act")["ok"], true);
+        assert_eq!(
+            go(&mut w, "hub", POST, json!({"kind": "shift_start"}))["ok"],
+            true
+        );
+        w.region.shift.line.ok = 3;
+        assert_eq!(act(&mut w, "shift_sort", "drop")["ok"], true);
+        let had = w.econ.accounts["player"];
+        let pay = 3 * w.region.shift.d.line.pay;
+        assert_eq!(act(&mut w, "shift_sort", "act")["credits"], pay);
+        assert_eq!(w.econ.accounts["player"], had + pay);
+        // The pump, worn out again.
+        w.region_setup("story_shift", "pump_paid").unwrap().unwrap();
+        assert!(!w.story_active("water"));
+        assert_eq!(act(&mut w, "shift_pump", "act")["ok"], true);
+        assert_eq!(job(&w, "shift_pump")["status"], "taken");
+        assert_eq!(act(&mut w, "shift_pump", "drop")["ok"], true);
+        assert_eq!(job(&w, "shift_pump")["status"], "open");
+        assert_eq!(w.econ.money_sum(), 0);
+    }
+
     const POST: V3 = [3.1, 1.7, -29.6];
 
     /// All thousandths of a good: every stock and the line.
@@ -3120,14 +3271,20 @@ mod tests {
                 over = true;
                 break;
             }
-            assert!((l[0] - 6.0).abs() < 0.01 && (l[1] - 0.92).abs() < 0.01, "{l:?}");
+            assert!(
+                (l[0] - 6.0).abs() < 0.01 && (l[1] - 0.92).abs() < 0.01,
+                "{l:?}"
+            );
             far = far.max(-29.0 - l[2]);
         }
         assert!(over && far > 24.0, "{far} {:?}", at(&w, &cup));
         let s = w.region.shift.d.line.lost_s + 1.0;
         run(&mut w, s);
         let l = at(&w, &cup);
-        assert!((l[1] - 0.8).abs() < 0.01 && (l[0] + 0.6).abs() < 1.3, "{l:?}");
+        assert!(
+            (l[1] - 0.8).abs() < 0.01 && (l[0] + 0.6).abs() < 1.3,
+            "{l:?}"
+        );
         // On the floor nothing moves.
         let pos = eye(&w, "hub", [3.0, 0.0, -27.0]);
         let can = w.thing_make("canteen", json!({}), TLoc::World { pos, yaw: 0.0 });

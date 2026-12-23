@@ -26,7 +26,7 @@ fn at_home(w: &mut World) {
         .get("settlement")
         .unwrap()
         .frame
-        .to_system([-46.0, 1.7, 330.0]);
+        .to_system([-14.8, 1.7, 336.6]);
     eyes(w, p, 0.0);
 }
 

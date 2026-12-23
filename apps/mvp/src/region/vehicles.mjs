@@ -551,6 +551,8 @@ export function createVehicles(R) {
     if (!s || s.wreck) return [`${h.c.def.name}: разбит`, ''];
     if (s.seats[h.seat]) return [`${h.c.def.short}: место занято`, ''];
     if (s.locked && !mine) return [`${h.c.def.name}: заперт`, s.owner === 'garage' ? 'аренда — у стойки гаража' : 'чужая машина'];
+    // Another's wheel: the crime is named before it is done (law.rs, `car_theft`).
+    if (seat.id === 'driver' && !mine && !['player', 'raiders', ''].includes(s.owner ?? '')) return [`E — угнать чужой ${{rover: 'вездеход', truck: 'грузовик', apc: 'броневик', buggy: 'багги'}[h.c.kind] ?? 'вездеход'}`, 'увидят — патруль и срок на каторге «Тишина»'];
     return [`E — ${seatName[seat.id] ?? 'сесть'}`, `${h.c.def.name} · заряд ${Math.round(s.energy)} %`];
   }
 
@@ -595,7 +597,7 @@ export function createVehicles(R) {
       const list = (R.st.vehicles ?? []).filter((v) => v.owner === 'garage'), at = R.geo.xz(g.frames[t.place].toSys(t.pos));
       ui.text('Аренда на сутки. Верните машину к любому узлу.', 34, 156, 34, ui.COL.dim, {weight: 500});
       ui.list('cars', 28, 184, ui.w - 56, ui.h - 214, list, 196, (v, x, y, w) => {
-        const def = defs[v.kind], d = Math.hypot(v.x - at[0], v.z - at[1]), hurt = v.hull / v.hull_max;
+        const def = defs[v.kind], d = Math.hypot(v.x - at[0], v.z - at[1]), hurt = v.hull / v.hull_max, rent = R.law?.fair?.('kupol', def.rent) ?? def.rent;
         ui.rect(x, y + 6, w, 184, v.rented ? ui.COL.panel2 : ui.COL.panel, 10);
         if (v.rented) ui.rect(x, y + 14, 8, 168, ui.COL.orange, 3);
         ui.text(def.name + (v.livery === 'water' ? ' · водовоз' : ''), x + 30, y + 58, 44, ui.COL.text, {weight: 700, max: w - 460});
@@ -605,7 +607,7 @@ export function createVehicles(R) {
         const bx = x + w - 372;
         ui.text(d < 60 ? 'стоит у гаража' : `в ${(d / 1000).toFixed(1).replace('.', ',')} км`, bx + 356, y + 52, 34, ui.COL.dim, {align: 'right', weight: 500});
         if (v.wreck) ui.text('Разбит', bx + 356, y + 130, 44, ui.COL.red, {align: 'right', weight: 700});
-        else ui.button({id: `rent:${v.id}`, x: bx, y: y + 78, w: 356, h: 92, text: v.rented ? 'Вернуть' : 'Взять', right: v.rented ? '' : `${def.rent} кр`, rightColor: R.wallet() >= def.rent ? ui.COL.green : ui.COL.red, size: 42, accent: !v.rented, disabled: !v.rented && R.wallet() < def.rent, hint: v.rented ? `Вернуть: ${def.short}` : `Взять: ${def.short}, ${def.rent} кр`,
+        else ui.button({id: `rent:${v.id}`, x: bx, y: y + 78, w: 356, h: 92, text: v.rented ? 'Вернуть' : 'Взять', right: v.rented ? '' : `${rent} кр`, rightColor: R.wallet() >= rent ? ui.COL.green : ui.COL.red, size: 42, accent: !v.rented, disabled: !v.rented && R.wallet() < rent, hint: v.rented ? `Вернуть: ${def.short}` : `Взять: ${def.short}, ${rent} кр`,
           onPress: () => { const r = R.act('vehicle_rent', {car: v.id}, g.frames[t.place].toSys(t.pos), 2.8, {quiet: true}); if (r.ok) { R.sfx('ui', {kind: 'confirm', gain: 0.5}); R.screens.note(t, r.rented ? `${def.short} ваш: стоит ${d < 60 ? 'на площадке' : 'у своего узла'}, двери открыты` : 'Машина принята, спасибо', true); } return r; }});
       });
     },

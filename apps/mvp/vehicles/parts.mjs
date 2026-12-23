@@ -2,7 +2,7 @@
 // dampers, mudguards, seats, yokes, lamps, handles, service bays, plates.
 // Written for the right side (+x outward); the left one is its mirror.
 import * as THREE from 'three';
-import {SIGNS} from '../src/region/cars/signs.mjs';
+import {SIGNS, SCREWS} from '../src/region/cars/signs.mjs';
 import {add, sub, mul, mad, cross, norm, dot, dist, rounded, rrect, ngon} from './solid.mjs';
 
 const {PI, cos, sin} = Math;
@@ -61,7 +61,7 @@ const WHEEL = {
     around(s, n, () => {
       for (const h of [-1, 1]) s.with(T(h * w * 0.245, r - 0.014, h * 0.0).multiply(Y(h * 0.3)), () => s.slat('tyre', [w * 0.53, 0.028, 2 * PI * r / n * 0.58], 0.008, true));
     });
-    for (const h of [-1, 1]) hoop(s, 'steel', h * (w / 2 - 0.02), r - 0.024, 0.024, 0.011, 24);
+    for (const h of [-1, 1]) hoop(s, 'steel', h * (w / 2 - 0.02), r - 0.024, 0.024, 0.011, h > 0 ? 34 : 24);
     // Leaf springs from the hub to the hoops.
     const leaves = 8;
     around(s, leaves, () => {
@@ -71,7 +71,7 @@ const WHEEL = {
         ribbon(s, rim, pts, [1, 0, 0], 0.046, 0.004);
       }
     });
-    s.lathe(rim, [[0.145, -w * 0.4], [0.155, -w * 0.34], [0.155, w * 0.25], [0.145, w * 0.3], [0.1, w * 0.32], [0.09, w * 0.38, 'accent'], [0.075, w * 0.42, 'accent'], [0.0, w * 0.42]], {d: [1, 0, 0], seg: 18});
+    s.lathe(rim, [[0.145, -w * 0.4], [0.155, -w * 0.34], [0.155, w * 0.25], [0.145, w * 0.3], [0.1, w * 0.32], [0.09, w * 0.38, 'accent'], [0.075, w * 0.42, 'accent'], [0.0, w * 0.42]], {d: [1, 0, 0], seg: 26});
     around(s, 6, () => s.nut('steel', [w * 0.3, 0.122, 0], [1, 0, 0], 0.012, w * 0.05));
   },
   /** Rubber in segments on bent spokes, no air in it. */
@@ -92,7 +92,7 @@ const WHEEL = {
       s.quad('dark', ...[[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([g, i]) => { const a = i ? pts[2] : pts[1]; return [w * 0.39, a[1] + 0, a[2] + g * 0.007]; }), [1, 0, 0]);
     });
     // The rim, a deep dish, planetary hub, bolts.
-    s.lathe(rim, [[0, -w * 0.41, 'dark'], [r * 0.51, -w * 0.41, 'dark'], [r * 0.515, w * 0.4], [r * 0.5, w * 0.43], [r * 0.46, w * 0.43], [r * 0.43, w * 0.2], [r * 0.3, w * 0.12], [r * 0.265, w * 0.32], [r * 0.23, w * 0.35], [0, w * 0.36]], {d: [1, 0, 0], seg: 18});
+    s.lathe(rim, [[0, -w * 0.41, 'dark'], [r * 0.51, -w * 0.41, 'dark'], [r * 0.515, w * 0.4], [r * 0.5, w * 0.43], [r * 0.46, w * 0.43], [r * 0.43, w * 0.2], [r * 0.3, w * 0.12], [r * 0.265, w * 0.32], [r * 0.23, w * 0.35], [0, w * 0.36]], {d: [1, 0, 0], seg: 24});
     around(s, 7, () => s.nut('steel', [w * 0.14, r * 0.365, 0], [1, 0, 0], 0.02, w * 0.06));
     s.lathe('accent', [[r * 0.13, w * 0.355], [r * 0.125, w * 0.39], [0, w * 0.4]], {d: [1, 0, 0], seg: 14});
   },
@@ -116,14 +116,14 @@ const WHEEL = {
   paddle(s, r, w, rim) {
     if (!s.fine) { plainWheel(s, r, w, rim); return; }
     const n = 16;
-    s.lathe('tyre', [[r * 0.7, -w / 2 + 0.03], [r - 0.08, -w / 2], [r - 0.045, -w / 2 + 0.03], [r - 0.045, w / 2 - 0.03], [r - 0.08, w / 2], [r * 0.7, w / 2 - 0.03], [r * 0.68, 0], [r * 0.7, -w / 2 + 0.03]], {d: [1, 0, 0], seg: 24, crease: 45});
+    s.lathe('tyre', [[r * 0.7, -w / 2 + 0.03], [r - 0.08, -w / 2], [r - 0.045, -w / 2 + 0.03], [r - 0.045, w / 2 - 0.03], [r - 0.08, w / 2], [r * 0.7, w / 2 - 0.03], [r * 0.68, 0], [r * 0.7, -w / 2 + 0.03]], {d: [1, 0, 0], seg: 32, crease: 45});
     around(s, n, (k) => s.with(T((k % 2 ? 1 : -1) * w * 0.07, r - 0.03, 0).multiply(Y(k % 2 ? 0.2 : -0.2)), () => s.slat('tyre', [w * 0.84, 0.07, 0.05], 0.014)));
-    hoop(s, rim, w * 0.4, r * 0.71, 0.03, 0.02, 22);
-    hoop(s, rim, -w * 0.4, r * 0.71, 0.03, 0.02, 14);
+    hoop(s, rim, w * 0.4, r * 0.71, 0.03, 0.02, 40);
+    hoop(s, rim, -w * 0.4, r * 0.71, 0.03, 0.02, 28);
     around(s, 5, () => {
       for (const h of [-1, 1]) s.with(X(h * 0.17), () => s.box(rim, [w * 0.3, r * 0.42, 0], [0.04, r * 0.56, 0.035], 0.01, [0, 0, 8]));
     });
-    s.lathe('steel', [[0, -w * 0.36], [r * 0.24, -w * 0.36], [r * 0.25, -w * 0.3], [r * 0.25, w * 0.28], [r * 0.2, w * 0.34], [0.05, w * 0.36, 'accent'], [0, w * 0.36]], {d: [1, 0, 0], seg: 20});
+    s.lathe('steel', [[0, -w * 0.36], [r * 0.24, -w * 0.36], [r * 0.25, -w * 0.3], [r * 0.25, w * 0.28], [r * 0.2, w * 0.34], [0.05, w * 0.36, 'accent'], [0, w * 0.36]], {d: [1, 0, 0], seg: 26});
   },
 };
 
@@ -204,7 +204,7 @@ export function suspension(s, i, {x, z, r, inx, w, low = 0.12, high = 0.13, drop
 }
 
 /** A mudguard that rides with the wheel: an arc from a0 to a1 (degrees, 0 ahead, 90 on top). */
-export function fender(s, node, {x, r, z, w, a0 = 25, a1 = 165, gap = 0.035, mat = 'paint', n = 7, stay = true, flare = 0}) {
+export function fender(s, node, {x, r, z, w, a0 = 25, a1 = 165, gap = 0.035, mat = 'paint', n = 12, stay = true, flare = 0}) {
   const R = r + gap, t = 0.016;
   const at = (a, q) => [z - cos(a * PI / 180) * q, r + sin(a * PI / 180) * q];
   const outer = [], inner = [];
@@ -258,7 +258,7 @@ export function seat(s, p, {w = 0.5, d = 0.46, h = 0.62, tilt = 14, base = 0.2, 
 }
 
 /** A yoke in its own node: `p` its middle, `tilt` how far its top leans away. */
-export function yoke(s, p, {tilt = 24, w = 0.36, deg = 62, name = 'yoke', parent = 'body', column = 0.3} = {}) {
+export function yoke(s, p, {tilt = 24, w = 0.36, deg = 62, name = 'yoke', parent = 'body', column = 0.3, badge = 'gear'} = {}) {
   const a = tilt * PI / 180;
   s.node(name, parent, p);
   (s.meta.turns ??= {})[name] = {node: name, axis: [0, sin(a), cos(a)], deg: -deg};
@@ -272,23 +272,24 @@ export function yoke(s, p, {tilt = 24, w = 0.36, deg = 62, name = 'yoke', parent
       const h = w / 2;
       if (!s.fine) { s.box('grip', [0, -0.03, 0], [w, 0.04, 0.03], 0); return; }
       // The hub with a badge.
-      s.lathe('dash', [[0, 0.03], [0.045, 0.028], [0.06, 0.012], [0.062, -0.03]], {d: [0, 0, 1], seg: 18, crease: 50});
-      s.lathe('inaccent', [[0.03, 0.031], [0.034, 0.0325], [0.038, 0.0305]], {d: [0, 0, 1], seg: 18});
+      s.lathe('dash', [[0.05, -0.034], [0.062, -0.03], [0.064, 0.006], [0.056, 0.022], [0.047, 0.027], [0.043, 0.022], [0, 0.022]], {d: [0, 0, 1], seg: 28, crease: 50});
+      s.lathe('inaccent', [[0.0475, 0.0265], [0.0465, 0.0295], [0.0435, 0.0295], [0.0425, 0.0225]], {d: [0, 0, 1], seg: 28});
+      s.sign(SIGNS[badge], [0, 0, 0.0225], [0, 0, 1], [0, 1, 0], 0.05 * Math.min(1, SIGNS[badge].h / SIGNS[badge].w * 1.3), 'inink');
       // Two arms and the lower bow.
       for (const g of [-1, 1]) {
         s.box('dash', [g * (h * 0.52), 0.002, -0.004], [h * 0.78, 0.036, 0.022], 0.008, [0, 0, g * 6]);
         s.box('inmetal', [g * (h * 0.5), 0.0035, 0.0085], [h * 0.5, 0.016, 0.004], 0.0015, [0, 0, g * 6]);
         // The grip: a bent handle.
         const G = [[g * h * 0.86, -0.105, -0.006], [g * h * 0.99, -0.05, 0.0], [g * h * 1.0, 0.03, 0.002], [g * h * 0.93, 0.108, -0.012]];
-        s.tube('grip', G, (t) => 0.0185 + 0.0035 * sin(t * PI), {seg: 9, bend: 0.05, k: 2});
-        s.box('dash', [g * h * 0.9, 0.118, -0.014], [0.042, 0.03, 0.034], 0.009, [0, 0, -g * 16]);
+        s.tube('grip', G, (t) => 0.0185 + 0.0035 * sin(t * PI), {seg: 12, bend: 0.06, k: 4});
+        s.lathe('dash', [[0.0225, 0], [0.0225, 0.014], [0.0165, 0.0225], [0, 0.026]], {p: [g * h * 0.932, 0.104, -0.0115], d: [-g * 0.07 * h, 0.078, -0.014], seg: 14, crease: 60});
         // Thumb keys.
         s.box(g < 0 ? 'swLight' : 'swWarn', [g * h * 0.82, 0.052, 0.012], [0.018, 0.018, 0.012], 0.004);
         s.box('inmetal', [g * h * 0.82, 0.022, 0.011], [0.018, 0.018, 0.012], 0.004);
         // A paddle behind.
         s.box('inaccent', [g * h * 0.86, 0.02, -0.036], [0.07, 0.05, 0.006], 0.003, [0, g * 14, 0]);
       }
-      s.tube('grip', [[-h * 0.86, -0.1, -0.006], [-h * 0.45, -0.122, -0.01], [h * 0.45, -0.122, -0.01], [h * 0.86, -0.1, -0.006]], 0.0125, {seg: 7, bend: 0.06, k: 2});
+      s.tube('grip', [[-h * 0.88, -0.098, -0.006], [-h * 0.62, -0.128, -0.01], [h * 0.62, -0.128, -0.01], [h * 0.88, -0.098, -0.006]], 0.0145, {seg: 9, bend: 0.07, k: 3});
     }));
   });
 }
@@ -318,8 +319,8 @@ export function lever(s, name, p, top, {axis = [1, 0, 0], deg = 20, parent = 'bo
   s.into('int', () => s.at(name, () => {
     s.cyl('inmetal', p, top, 0.008, {seg: 8});
     const d = norm(sub(top, p));
-    s.lathe(knob, [[0, -0.035], [r * 0.7, -0.033], [r, -0.012], [r, 0.012], [r * 0.72, 0.03], [0, 0.034]], {p: top, d, seg: 14, crease: 60});
-    s.small(() => s.lathe(ring, [[r * 0.72, -0.038], [r * 0.78, -0.036], [r * 0.72, -0.031]], {p: top, d, seg: 14}));
+    s.lathe(knob, [[0, -0.036], [r * 0.62, -0.035], [r * 0.74, -0.03], [r * 0.9, -0.016], [r * 0.99, 0.0], [r, 0.011], [r * 0.93, 0.022], [r * 0.76, 0.031], [r * 0.46, 0.037], [0, 0.039]], {p: top, d, seg: 26, crease: 70});
+    s.small(() => s.lathe(ring, [[r * 0.72, -0.038], [r * 0.78, -0.036], [r * 0.72, -0.031]], {p: top, d, seg: 22}));
   }));
 }
 
@@ -330,6 +331,7 @@ export function lampRound(s, lens, p, d, r, {bezel = 'dark', ring = 'metal', dep
   s.lathe(bezel, [[r * 1.28, -depth], [r * 1.28, 0.006], [r * 1.22, 0.014], [r * 1.05, 0.014], [r * 1.0, 0.002]], {p, d, seg: 18, crease: 40});
   s.lathe(ring, [[r * 1.02, 0.015], [r * 0.93, 0.006]], {p, d, seg: 18});
   s.lathe(lens, [[r * 0.95, 0.005], [r * 0.6, 0.016], [0, 0.021]], {p, d, seg: 14, crease: 60});
+  s.sign(SIGNS.lens, mad(p, d, 0.0205), d, Math.abs(d[1]) > 0.9 ? [0, 0, -1] : [0, 1, 0], r * 1.86, 'inkDark');
   // Cooling ribs behind.
   if (ribs) for (let i = 0; i < 2; i++) s.lathe(bezel, [[r * 0.6, -0.007], [r * 1.18 - i * r * 0.16, -0.007], [r * 1.18 - i * r * 0.16, 0.007], [r * 0.6, 0.007]], {p: mad(p, d, -depth - 0.02 - i * 0.028), d, seg: 14});
 }
@@ -342,6 +344,7 @@ export function lampBar(s, lens, p, d, w, h, {bezel = 'dark', deep = 0.04, cells
   const o = [[-w / 2 - 0.014, -h / 2 - 0.014], [w / 2 + 0.014, -h / 2 - 0.014], [w / 2 + 0.014, h / 2 + 0.014], [-w / 2 - 0.014, h / 2 + 0.014]];
   s.panel(bezel, rounded(o, 0.014, 2).map(([a, b]) => at(a, b, 0.008)), {out: d, t: deep, b: 0.005, holes: [rounded([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], 0.006, 1).map(([a, b]) => at(a, b, 0.008))]});
   s.panel(lens, [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([a, b]) => at(a, b, 0.001)), {out: d, t: 0.01, b: 0.004, back: false});
+  { const R = SIGNS.lensBar, part = Math.min(1, w / h * R.h / R.w), v = R.uv; s.sign({w: R.w * part, h: R.h, uv: [v[0], v[1], v[0] + (v[2] - v[0]) * part, v[3]]}, at(0, 0, 0.0015), d, u, h, 'inkDark', w * R.h / (h * R.w * part)); }
   for (let i = 1; i < cells; i++) { const a = -w / 2 + w * i / cells; s.quad(bezel, at(a - 0.004, -h / 2, 0.005), at(a + 0.004, -h / 2, 0.005), at(a + 0.004, h / 2, 0.005), at(a - 0.004, h / 2, 0.005), d); }
 }
 
@@ -349,7 +352,7 @@ export function lampBar(s, lens, p, d, w, h, {bezel = 'dark', deep = 0.04, cells
 export function rail(s, mat, a, b, out, {r = 0.013, feet = true} = {}) {
   const d = norm(sub(b, a));
   s.tube(mat, [a, add(a, out), add(b, out), b], r, {seg: 6, bend: 0.035, k: 2, caps: false});
-  if (feet) s.small(() => { for (const p of [a, b]) s.lathe(mat, [[r * 1.1, 0.012], [r * 2.3, 0]], {p, d: out, seg: 10}); });
+  if (feet) s.small(() => { for (const p of [a, b]) s.lathe(mat, [[r * 2.3, 0], [r * 1.1, 0.012]], {p, d: out, seg: 10}); });
   void d;
 }
 /** A row of bolts on a face. */
@@ -400,6 +403,30 @@ export function charm(s, p, l, draw, stand = false) {
     else s.tube('inink', [p, e], 0.0016, {seg: 4, caps: false});
     draw(e);
   })));
+}
+
+/** A groove between two plates: along points that lie on a face looking to `n`. */
+export function seam(s, pts, n, w = 0.016, mat = 'inkDark') {
+  n = norm(n);
+  for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], R = SIGNS.seam; s.sign(R, mul(add(a, b), 0.5), n, cross(n, norm(sub(b, a))), w, mat, dist(a, b) / (w * R.w / R.h)); }
+}
+/** A row of flush screws from a to b on a face looking to `n`: a picture, two triangles for eight of them. */
+export function screws(s, a, b, n, h = 0.026, mat = 'inkDark') {
+  n = norm(n);
+  const L = dist(a, b), d = norm(sub(b, a)), up = cross(n, d), R = SIGNS.screws, N = Math.max(1, Math.round(L / (h * 160 / 48))), step = L / N;
+  for (let i = 0; i < N; i += SCREWS) {
+    const k = Math.min(SCREWS, N - i), part = {w: 160 * k, h: 48, uv: [R.uv[0], R.uv[1], R.uv[0] + (R.uv[2] - R.uv[0]) * k / SCREWS, R.uv[3]]};
+    s.sign(part, mad(a, d, step * (i + k / 2)), n, up, h, mat, step / (h * 160 / 48));
+  }
+}
+/** A patch of treads, w × h metres (whole steps of 0.04 at scale 1): its middle, facing, up. */
+export function tread(s, c, n, up, w, h, {mat = 'inkDark', scale = 1, sign = 'tread'} = {}) {
+  n = norm(n);
+  const R = SIGNS[sign], T = 0.32 * scale, x = norm(cross(up, n)), y = cross(n, x), nx = Math.ceil(w / T - 1e-6), ny = Math.ceil(h / T - 1e-6);
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+    const a = Math.min(T, w - i * T), b = Math.min(T, h - j * T), u = R.uv;
+    s.sign({w: 320 * a / T, h: 320 * b / T, uv: [u[0], u[1], u[0] + (u[2] - u[0]) * a / T, u[1] + (u[3] - u[1]) * b / T]}, add(mad(c, x, -w / 2 + i * T + a / 2), mul(y, -h / 2 + j * T + b / 2)), n, y, b, mat);
+  }
 }
 
 /** A tow hook. */

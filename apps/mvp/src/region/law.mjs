@@ -11,6 +11,7 @@
 //   R.law.locked    the player is in cuffs: led to the car or driven
 //   R.law.hunted    the patrol sees the player and wants them to stop
 //   R.law.levels(org) → 0…3, how much an organisation wants the player
+//   R.law.fair(org, price) what its shops ask this player, as the core does
 import {sub, dist, norm, len, clamp, qunrot} from '../game/math.mjs';
 import {FLAG} from './vehicles.mjs';
 import {createCast} from './law/cast.mjs';
@@ -45,7 +46,8 @@ export function createLaw(R) {
     R.toast(s.a, s.b ?? '', readTime(s.a, s.b ?? ''));
     const at = s.at ?? null, k = at ? cast.near(at, 70) : 1;
     if (s.who === 'Реестр') R.sfx(s.tone === 'ok' ? 'lawClear' : 'lawRecord', {gain: 0.6});
-    else if (s.who === 'Патруль') { const c = car(); R.sfx('lawHail', {gain: 0.35 + 0.5 * (c ? cast.near(c.pos, 200) : 0), at: c?.pos ?? null}); } else if (s.who) R.sfx('lawRadio', {gain: 0.55 * Math.max(0.25, k), at});
+    else if (s.who === 'Сова') R.sfx('message', {gain: 0.55});
+    else if (s.who === 'Патруль') { const p = car()?.pos ?? at; R.sfx('lawHail', {gain: 0.35 + 0.5 * (p ? cast.near(p, 200) : 0), at: p}); } else if (s.who) R.sfx('lawRadio', {gain: 0.55 * Math.max(0.25, k), at});
   }
 
   // ----- the witness who reports now: E pays, E held frightens
@@ -194,7 +196,7 @@ export function createLaw(R) {
   }
 
   // ----- the debugger's starts
-  const J = (id, label, stage, at) => ({id, label, group: 'stories', scenario: 'story_prison', stage, at, after: () => { cast.clear(); saidN = L().said?.n ?? 0; gaveUp = false; state0 = ''; g.lead = null; }});
+  const J = (id, label, stage, at) => ({id, label, group: 'stories', scenario: 'story_prison', stage, at, after: () => { cast.clear(); saidN = (L().said?.n ?? 0) - (stage === 'start' ? 1 : 0); gaveUp = false; state0 = ''; g.lead = null; }}); // the first words of the story are heard
   const jumps = [
     J('story-prison', 'Тишина: чужой вездеход у «Оранжерей»', 'start', {place: 'farm', x: -0.1, z: 23.0, look: [-1.95, 1.12, 22.1], hint: 0.2}),
     J('law-arrest', 'Тишина: патруль рядом, приказ стоять', 'arrest', (r) => ({xz: r.xz, look: r.look})),
@@ -207,6 +209,8 @@ export function createLaw(R) {
     get locked() { return cuffed(); },
     get hunted() { return !!patrol()?.yield; },
     levels: (org) => L().wanted?.[org] ?? 0,
+    /** What a shop or a garage of this organisation asks the player for something. */
+    fair: (org, price) => (price > 0 ? Math.max(1, Math.round(price * (L().price?.[org] ?? 1))) : price),
     /** The lines of the moment, for the vehicle's own prompt. */
     lines: () => lines(L()),
     prompt() { return g.toast?.law ? null : lines(L()); },

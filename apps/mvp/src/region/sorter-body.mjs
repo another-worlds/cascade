@@ -5,7 +5,7 @@
 // move: the arm, the rubber, the lamps, the boxes of the parcels.
 import * as THREE from 'three';
 import {FONT} from '../places.mjs';
-import {P, Shape, Plates, sheet, material} from './machine.mjs';
+import {P, Shape, Plates, sheet, material, floorLine} from './machine.mjs';
 
 /** What a parcel stands on. */
 export const TOP = 0.957;
@@ -128,10 +128,16 @@ export function sorterBody({d, group, at, along, short, K}) {
     group.add(o);
     caps[k] = {o, mat, down: 0, at: p, base: new THREE.Vector3(...p), n: new THREE.Vector3(0, 0, 1).applyEuler(desk)};
   }
+  // The way from the board of the lobby to the post: a yellow line, a word where one turns.
+  const way = floorLine('sorter-way', WAY), words = new Plates(1024, 384);
+  for (const [x, z, yaw] of [[-58.0, -19.0, 0], [-53.4, -17.05, -Math.PI / 2], [-44.6, -14.05, -Math.PI / 2], [-18, -14.05, -Math.PI / 2], [3.55, -18.2, 0]]) words.add('СОРТИРОВКА', [x, 0.0075, z], E(-Math.PI / 2, 0, yaw), 2.3, 0.42, {bg: null, fg: '#f2c230', pxm: 200, size: 0.86});
+  group.add(way.mesh, words.build('sorter-way-words'));
   // Light over the post, the turntable and the table.
   for (const [p, power, reach] of [[[3.6, 3.4, -30.0], 12, 8], [[gx, 3.3, -33.0], 14, 8], [[-0.6, 2.8, -28.4], 7, 6]]) { const o = new THREE.PointLight(0xf2f8ff, power, reach, 2); o.position.set(...p); group.add(o); }
-  return {caps, SC};
+  return {caps, SC, way};
 }
+/** From under the board through the lobby's door along the docks to the post's field, [x, z]. */
+export const WAY = [[-59.6, -21.2], [-59.6, -18.4], [-51.4, -18.4], [-51.4, -15.4], [2.2, -15.4], [2.2, -26.1]];
 const SW = 1.8, SH = 0.72;
 /** Four names in two rows, one or two in as many. */
 const rowsOf = (n) => (n.length > 2 ? [n.slice(0, 2).join(' · '), n.slice(2).join(' · ')] : n);
