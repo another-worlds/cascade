@@ -62,6 +62,7 @@ are poses in the frame of the vehicle or the place.
 | `…/region/forge.rs` | the big bench, modules, weapons, deep repair |
 | `…/region/arms.rs`, `arms/*.rs`, `data/mvp-arms.json` | weapons as things: cells, heat, the racks and the desks, what is thrown, what the fallen leave (ADR 0082) |
 | `…/region/law.rs` | reputation, crimes, witnesses, records, fines, wanted, arrest; `law/amends.rs`: work instead of a fine, the way back to a good name |
+| `…/region/watch.rs`, `watch/frames.rs`, `watch/duty.rs`, `data/mvp-watch.json` | what a place sees and minds: its rule about weapons, cameras and their boxes, frames at the entrances, cupboards for weapons, the men on duty (ADR 0094) |
 | `…/region/prison.rs` | the sentence and the work in «Тишина», the way out, the register's hack; `prison/next.rs`: the next step that is true now, what a capture takes and leaves; `prison/day.rs`: the meal, the count, the guard who looks away |
 | `…/region/squads.rs` | raids, patrols, convoys |
 | `…/region/story.rs`, `crates/cascade-core/data/mvp-stories.json` | the stories' steps |
@@ -88,6 +89,7 @@ are poses in the frame of the vehicle or the place.
 | `apps/mvp/tools/region/daily.mjs`, `bodies.mjs`, `bodies.json` | the generator's side: where an everyday thing hangs, hidden solids for what only the look draws |
 | `…/src/region/net.mjs`, `labour.mjs`, `shift.mjs`, `forge.mjs`, `law.mjs`, `prison.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
 | `…/src/region/arms.mjs`, `arms/*.mjs`, `forge/long.mjs`, `forge/targets.mjs` | the shotgun, the submachine gun and the rifle in the hands, throws, racks, the desk; their shapes; the targets of both lanes |
+| `…/src/region/watch.mjs`, `watch/*.mjs` | the cameras on the walls, the boxes that feed them, the frames, the cupboards, the boards with the rule, who is on duty, who steps back from a weapon |
 | `…/src/region/dust.mjs`, `cars/driver.mjs`, `cars/sounds.mjs` | dust, smoke, steam and sparks for everybody; the bots' driver; the vehicles' sounds |
 | `…/src/wrist/*` | the wristband's apps and the star map |
 | `apps/mvp/src/cockpit/index.mjs` | ship: the cockpit's half of the page: keys in the seat, the flight as the pilot feels it |
@@ -215,6 +217,13 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
             amends: {org: {t, until, left_s, jobs, paid, fine, left, need, last, steps}},   // work instead of a fine, now; a record: `work: true`, then `worked`
             jobs: [{id: 'amends_<org>', node, org, title, text, button?, act, drop, …}],   // rows of the boards
             patrol: {state: 'call'|'search'|'order'|'chase'|'arrest'|'board'|'ride'|'gate'|'leave', cars: [id], dist, sees, eta_s, left_s, yield, officer, door, way_left_m} | null },
+  watch:  { rule: {id: 'free'|'carried'|'packed', text, place, name, org} | null, drawn: name|null, open: name|null,   // a weapon in the hand; one on view
+            breach: {kind: 'drawn'|'open', what, left_s, total_s, fine, by, name, says, seen, done} | null,
+            aim: {id, name, k: 0…1} | null,
+            ask: {frame, what: 'ask'|'open'|'round', name, says, left_s, total_s, price, locker} | null,
+            cams: [[id, yaw, pitch, see: 0|1|2, off: ''|'cover'|'shot'|'power']],   // of this place, nearer than 90 m; radians
+            frames: {id: ''|'clean'|'pass'|'alone'|'ask'|'open'|'round'}, off: [box], lockers: {id: [kind]},
+            duty: [{id, pos, yaw, st: ''|'go'|'fix'|'back', job}] },
   prison: { phase: 'none'|'intake'|'held'|'served'|'escaped'|'escort', section, left_s, grate: {open, k}, screws: [0…1], lever: {k, open}, pump: {loud, left_s},
             guards: [{id, pos, yaw, v, duty, meter}], guide, alarm, light, card, hinted, note, caught, tries, chase, hack, locked: [door], …,
             next: {text, target, at} | null,       // the step that is true now
@@ -291,6 +300,48 @@ cell of «Тишина» is one function for every bot: `storyToCell(bot)` of
 `tools/law-way.mjs`. A bolt of the player that goes through somebody of a
 town tells the fact `person_hit {place, spot, name, at, s}`: they sit on
 their heels for `s` seconds, and it is a crime `wound`.
+
+### What a place sees and minds (`watch`, ADR 0094)
+
+A place has a rule about weapons (`mvp-watch.json`, `sites` and `zones`):
+`free`, `carried` (on the back or at the hip, not in the hand), `packed` (not on
+view at all). A weapon is on view in the hand, on both mounts of the back and at
+the hip; in a pack, a case or a crate only a frame feels it. The multitool and
+the drill are no weapons. `watch_here(p)` says which rule holds at a point.
+
+Everybody who sees is one list, `law_eyes(at, max)`: people of the spots, people
+of the old places' pictures (`decor` of kind `people`), guards, soldiers,
+drivers, cameras (`cam:<id>`). `law_sees` asks one of them, `law_crime` tells
+the law, off the moon too: there the hands of the law are `guard.rs`
+(`guard_called(place, why)`), and the patrol and the prison wait on the moon.
+
+A camera and a frame have four knobs in the data: coverage, delay, accuracy,
+honesty. `everything_hangs_on_a_wall_that_is_there` (Rust) says which camera,
+box, board or frame hangs in the air, looks into a wall or cannot be reached:
+run it after a change of the places.
+
+| Act | What the hands do |
+| --- | --- |
+| `watch_hand {aim, dir, on?}` | the page's news of a weapon in the hand, five times a second: over the sights or not, where it points; `on {id, name, at}`: a walker whom only the page knows. No act of the player: it is not logged |
+| `watch_show {}` | the bag on the desk of the frame that asks: a small record for a hidden weapon, stolen and forbidden things stay there |
+| `watch_pay {}` | a word and money, where somebody takes it → `{taken, credits?}` |
+| `watch_locker {id}` | the weapons into the cupboard; with none on the person, back → `{in, things}` |
+| `watch_cut {id}` | the lever of a camera box, down or up → `{on}` |
+| `watch_cover {id}` | a cloth on a lens, or off → `{on}` |
+
+The facts: `watch_warn {place, kind, what, by, name, id, at, voice, says, s}`,
+`watch_ok {place, kind, done}`, `watch_aimed {place, id, name, at, how:
+'hands'|'run'|'guard', says, s}`, `watch_pass {frame, place, rings, missed}`,
+`watch_ring`, `watch_ask {frame, place, what, name, id, at, says, s}`,
+`watch_round {frame, place, seen}`, `watch_back`, `watch_run`, `watch_shown
+{frame, arms, ammo, taken, worn}`, `watch_refused`, `watch_bribe`,
+`watch_locker {locker, in, things}`, `camera_off {id, how: 'power'|'cover'|
+'shot', at}`, `camera_on {id}`, `camera_silent {deed, id, place, why}`,
+`watch_duty {id, place, job, what, says, at}`. The starts are the scenario
+`watch`: `court`, `frame`, `round`, `gate`, `blind`, `station`.
+
+The crimes of it (`mvp-law.json`): `brandish`, `open_arms`, `threat`,
+`hidden_arms`, `smuggle`, `dodge`, `blind`.
 
 Work instead of a fine (`law/amends.rs`, ADR 0063) knows no other part: a wage
 is a fact `money` from a node to the player whose `why` begins with a word of

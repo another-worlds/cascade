@@ -77,7 +77,7 @@ What others do, and what we take or leave:
    It is noticed after 25 to 60 seconds, and then the man on duty leaves his post, walks
    there, puts it right and walks back. While he is away his post is empty: that is a
    way past his frame.
-6. **A frame feels, a guard asks.** Four frames of the same kind: the gatehouse of
+6. **A frame feels, a guard asks.** Three frames of the same kind: the gatehouse of
    «Перевал», «Досмотр» in the city, the lobby of the station. A frame feels weapons,
    blasts, too many batteries, stolen and forbidden things, through the pack and through
    cases, with an accuracy of 0.85 to 0.95 and a false alarm once in twenty. It only
