@@ -1,12 +1,17 @@
-// The way along the roads: a graph of every known road's points (the core
-// gives one every 8 m), entered from the open ground, and the shortest path
-// by time or by danger. The result is `wrist.route`; `guide()` reads it for
-// the dashboards.
+// The way the band leads along (`wrist.route`). Over the moon's district it is
+// a graph of every known road's points (the core gives one every 8 m), entered
+// from the open ground, and the shortest path by time or by danger. In a place
+// without roads (`through`) it goes on foot, by its lifts and its trains
+// (walk.mjs), and first to the ship when the target is elsewhere. `guide()`
+// reads the road's part of it for the dashboards.
+//
+// A route: {base: 'district' or the place's id, pts: [[x, z], …] or [[x, z, y], …],
+// len, eta, legs: null or [{kind: 'walk' | 'lift' | 'ride', i0, i1, len, s, …}], via: 'ship' or null}.
 const FACTOR = {main: 1, side: 1.12, track: 1.5};
 const OFF = 1.9; // open ground costs this much more than a road
 const JOIN = 32; // roads whose ends come this close meet, m
 
-export function createRoutes(m) {
+export function createRoutes(m, towns = null) {
   let graph = null, key = '';
 
   function build() {
@@ -93,8 +98,29 @@ export function createRoutes(m) {
     return (route.len - route.off) / on + route.off / off;
   }
 
+  /** The way from where the reader is (map.mjs, `look`) in a place without roads; ride: {train} when he sits in one, ship: where his ship stands there. */
+  function through(t, here, {ride = null, ship = null} = {}) {
+    const T = towns?.get(here.place), own = t.place === here.place && !!t.pos, goal = own ? t.pos : ship;
+    if (!T?.ready || !here.local || !goal) return null;
+    const r = T.walk.find([here.local[0], here.feet, here.local[2]], goal, {t: m.g.S.t, ride});
+    return r && {...r, base: here.place, to: t, via: own ? null : 'ship', ride: ride?.train ?? null, at: 0, foot: r.eta, choice: null};
+  }
+  /** What is left of a route from a point on it (`along`): {len, s, leg: the stretch one is on, i: its number, near: metres to its end, stay: seconds till the train it begins with}. */
+  function rest(route, a, vehicle = null) {
+    if (!route.legs) return {len: a.left, s: time({len: a.left, off: Math.min(route.off, a.left)}, vehicle), leg: null, i: 0, near: a.left};
+    const L = route.legs, found = L.findIndex((l) => a.i < l.i1), at = found < 0 ? L.length - 1 : found, car = L[at].car, line = towns?.get(route.base)?.line();
+    // The car has come to its floor: on from there one goes on foot, out of it.
+    const i = car && L[at + 1] && (a.i > car[0] || (a.i === car[0] && (1 - a.t) * Math.abs(L[at].rise) < 1)) ? at + 1 : at, leg = L[i];
+    const near = Math.max(0, a.left - L.slice(i + 1).reduce((q, l) => q + l.len, 0)), wait = (l, t) => (l.kind === 'ride' && line && l.at !== null ? line.line.wait(t, l.at) : 0);
+    const stay = near > leg.len - 3 ? wait(leg, m.g.S.t) : 0; // on the platform the train is still to come
+    let s = stay + (leg.len > 0 ? leg.s * Math.min(1, near / leg.len) : 0);
+    for (const l of L.slice(i + 1)) s += l.s + wait(l, m.g.S.t + s);
+    return {len: a.left, s, leg, i, near, stay, next: L[i + 1] ?? null};
+  }
+
   /** Where the point is on the route: {i, d (off it), left (m to the end)}, looking on from index `i0`. */
   function along(route, p, i0 = 0) {
+    if (route.pts[0].length > 2 && p.length > 2) return along3(route, p, i0);
     let best = {i: i0, d: Infinity, left: 0};
     const pts = route.pts;
     for (let i = Math.max(0, i0 - 4); i < pts.length - 1; i++) {
@@ -108,6 +134,28 @@ export function createRoutes(m) {
     const q = pts[Math.min(pts.length - 1, best.i + 1)];
     best.left = left + Math.hypot(q[0] - p[0], q[1] - p[1]);
     return best;
+  }
+
+  /** The same for a way that has heights. */
+  function along3(route, p, i0) {
+    let best = {i: i0, d: Infinity, left: 0};
+    const pts = route.pts;
+    for (let i = Math.max(0, i0 - 4); i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [p[0] - a[0], p[1] - a[1], p[2] - a[2]], L2 = v[0] * v[0] + v[1] * v[1] + v[2] * v[2] || 1e-9;
+      const t = Math.max(0, Math.min(1, (w[0] * v[0] + w[1] * v[1] + w[2] * v[2]) / L2)), d = Math.hypot(w[0] - v[0] * t, w[1] - v[1] * t, w[2] - v[2] * t);
+      if (d < best.d - 0.01) best = {i, d, t};
+    }
+    const q = pts[Math.min(pts.length - 1, best.i + 1)];
+    best.left = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+    for (let i = best.i + 1; i < pts.length - 1; i++) best.left += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1], pts[i + 1][2] - pts[i][2]);
+    return best;
+  }
+  /** The point `m` metres on from where one is on it: [x, z] or [x, z, y]. */
+  function ahead(route, p, i, m2) {
+    const pts = route.pts;
+    let left = m2, a = p;
+    for (let k = i + 1; k < pts.length; k++) { const b = pts[k], d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d >= left) { const f = left / (d || 1); return a.map((v, n) => v + ((b[n] ?? v) - v) * f); } left -= d; a = b; }
+    return pts[pts.length - 1];
   }
 
   /** The next real bend ahead: {dir, in, angle, road} or null when the way is straight on. */
@@ -131,5 +179,5 @@ export function createRoutes(m) {
     return null;
   }
 
-  return {find, time, along, turn, build};
+  return {find, time, along, turn, build, through, rest, ahead};
 }

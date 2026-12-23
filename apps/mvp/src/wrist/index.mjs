@@ -5,7 +5,7 @@
 //
 //   createWristband()        the device, made before the world (main.mjs)
 //   wrist.attach({...})      gives it the hubs it reads (nav.mjs does it)
-//   wrist.route              {to, pts: [[x, z], …], len, eta, …} or null
+//   wrist.route              {to, base, pts: [[x, z], …], len, eta, …} or null (map/route.mjs)
 //   wrist.guide()            {name, dist, turn} for the dashboards
 //
 // A page is drawn only when something on it changed: hover, a press, or the
@@ -18,6 +18,7 @@ import {PW, PH, RAIL, HEAD, FOOT, BODY, C, T, icon, groups, alpha} from './style
 import {buildBand, FACE_W, FACE_H} from './model.mjs';
 import {createModel} from './state.mjs';
 import {createRoutes} from './map/route.mjs';
+import {createTowns} from './map/town.mjs';
 import {createMapApp} from './apps/map.mjs';
 import {createHomeApp} from './apps/home.mjs';
 import {createTasksApp} from './apps/tasks.mjs';
@@ -91,9 +92,9 @@ export function createWristband() {
   dev.attach = (o) => {
     ctx = o;
     const {game, view, work, region, places, devices} = o;
-    const m = createModel({core: o.core, game, work, region, places});
+    const m = createModel({core: o.core, game, work, region, places}), towns = createTowns({m, view});
     Object.assign(X, {
-      m, game, view, work, region, places, devices, routes: createRoutes(m),
+      m, game, view, work, region, places, devices, towns, routes: createRoutes(m, towns),
       sfx: (kind) => (region?.sfx ? region.sfx('ui', {kind, gain: 0.55}) : work?.W?.sfx?.('ui', {kind, gain: 0.55})),
       toast: (a, b = '', s = 3) => { game.toast(a, b, s); dirty = true; },
       act: (kind, extra = {}) => { const r = region?.act ? region.act(kind, extra) : work.W.act(kind, extra); dirty = true; X.sfx(r?.ok ? 'press' : 'deny'); return r; },
@@ -102,12 +103,24 @@ export function createWristband() {
       take: (t) => apps[1].take(t),
       /** The data of the vehicle the player rides now, or null on foot. */
       riding: () => { const v = region?.vehicles?.riding; return v ? m.data.vehicles?.[v.kind] ?? null : null; },
+      /** Where the reader is on the ground of a route: [x, z] of the district, [x, z, y] of a place without roads, null when he is not there. */
+      at: (r) => {
+        if (!r) return null;
+        const g = game.g, S = game.ship;
+        if (r.base === 'district') return m.xz(game.eyeWorld());
+        const place = g.frame.kind === 'place' ? g.frame.id : g.frame.place ?? (S.mode === MODE.landed && S.landedPlace >= 0 ? g.order[S.landedPlace] : null);
+        if (place !== r.base) return null;
+        const l = g.frames[place].toLocal(game.eyeWorld());
+        return [l[0], l[2], l[1] - 1.7];
+      },
+      /** What is left of the route from here (route.mjs, `rest`), or null when the reader is not on its ground. */
+      rest: () => { const r = m.route, p = X.at(r); return p ? X.routes.rest(r, X.routes.along(r, p, r.at ?? 0), X.riding()) : null; },
       /** Metres left on the route from here. */
-      left: () => { const r = m.route; if (!r) return 0; const p = m.xz(game.eyeWorld()); return p ? X.routes.along(r, p, r.at ?? 0).left : m.distTo(m.target) ?? r.len; },
-      /** Is the reader on the ground the route lies on? From orbit or the city only the straight distance means something. */
-      onWay: () => !!m.route && !!m.xz(game.eyeWorld()),
-      /** How far a target is: along the road when the band leads there, else straight. */
-      wayTo: (t) => (!t ? null : m.route && m.target?.id === t.id ? X.left() : m.distTo(t)),
+      left: () => { const r = m.route; return r ? X.rest()?.len ?? m.distTo(m.target) ?? r.len : 0; },
+      /** Is the reader on the ground the route lies on? From orbit or from elsewhere only the straight distance means something. */
+      onWay: () => !!X.at(m.route),
+      /** How far a target is: along the way when the band leads right there, else straight. */
+      wayTo: (t) => (!t ? null : m.route && !m.route.via && m.target?.id === t.id ? X.left() : m.distTo(t)),
       /** Has the player chosen a quantum destination that still matters? */
       jumping: () => !!m.jump || game.g.qtMode || (game.ship.mode >= MODE.spool && game.ship.mode <= MODE.travel),
       button, card: cardBox,
@@ -145,7 +158,7 @@ export function createWristband() {
     if (!g) return false;
     if (target < 0.5) {
       if (code !== 'KeyM' || g.seated || g.anim || g.awaitClick) return false;
-      page = 2; dev.toggle(true); closedAt = -1e9; apps[2].open({byKey: true});
+      page = 2; closedAt = X.m?.t ?? 0; dev.toggle(true); apps[2].open({byKey: true}); // the map, however long the band was down
       return true;
     }
     const foot = !g.seated && g.pose?.kind !== 'ride';
@@ -409,10 +422,11 @@ export function createWristband() {
     const m = X.m, t = m?.target;
     if (!t) return null;
     const p = m.xz(ctx.game.eyeWorld());
-    if (!m.route || !p) { const d = m.distTo(t); return d === null ? null : {name: t.name, dist: d, turn: {dir: 'ahead', in: d, angle: 0}, at: t.xz ?? null, eta: null, road: null}; }
+    if (m.route?.base !== 'district' || !p) { const d = m.distTo(t); return d === null ? null : {name: t.name, dist: d, turn: {dir: 'ahead', in: d, angle: 0}, at: t.xz ?? null, eta: null, road: null}; }
+    const via = m.route.via; // the target is on another world: the road leads to the ship
     const at = X.routes.along(m.route, p, m.route.at ?? 0);
     const turn = X.routes.turn(m.route, p, at.i) ?? {dir: at.left < 400 ? 'arrive' : 'ahead', in: at.left, angle: 0};
-    return {name: t.name, dist: at.left, turn, at: t.xz, eta: X.routes.time({len: at.left, off: Math.min(m.route.off, at.left)}, X.riding()), road: m.nearRoad(p, 20)?.road.name ?? null, off: at.d};
+    return {name: via ? 'Ваше судно' : t.name, dist: at.left, turn, at: via ? m.route.pts[m.route.pts.length - 1] : t.xz, eta: X.routes.time({len: at.left, off: Math.min(m.route.off, at.left)}, X.riding()), road: m.nearRoad(p, 20)?.road.name ?? null, off: at.d};
   };
 
   // ---------------------------------------------------------------- for the checks (tools/wrist-check.mjs) and the bots
