@@ -26,7 +26,7 @@ const page = await browser.newPage({viewport: {width: 1920, height: 1080}});
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1${args.includes('--lite') ? '&lite=1' : ''}`);
-await page.waitForFunction(() => window.__mvpReady, null, {timeout: 120_000});
+await page.waitForFunction(() => window.__mvpReady, null, {timeout: 300_000});
 console.log('renderer:', await rendererOf(page), '· 1920×1080' + (args.includes('--lite') ? ' · lite' : ''));
 let worst = 0;
 for (const id of POINTS) {

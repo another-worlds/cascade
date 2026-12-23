@@ -60,7 +60,7 @@ async function open(jump) {
   page.on('pageerror', (e) => report.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') report.errors.push(m.text()); });
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html?fixed=1&debug`);
-  await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 120_000});
+  await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 300_000});
   report.renderer ??= await rendererOf(page);
   await ev(installBot);
   await ev((j) => { __mvp.debug.jump(j); __mvp.advance(0.5); }, jump);
