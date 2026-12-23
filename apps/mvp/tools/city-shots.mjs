@@ -3,7 +3,8 @@
 // every build: «было» and «стало» are two runs of this tool.
 //
 // Usage: node tools/city-shots.mjs BUILD_DIR OUT_DIR [--only=court,well] [--w=1920 --h=1080] [--jpg]
-//        [--at=x,y,z,tx,ty,tz[,fov]]   one free picture: the eyes and what they look at, in the city's metres
+//        [--at=x,y,z,tx,ty,tz[,fov]]   free pictures, several with «;» between them: the eyes and what they look at, in the city's metres
+//        [--every=S,N]   N pictures of each view, S seconds of the world between them: what moves there
 // Prints the draw calls of every picture. Headless; Playwright as in tools/browser.mjs.
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -26,8 +27,8 @@ const SHOTS = {
   'to-train': {jump: 'city-to-train'}, platform: {jump: 'city-stop'}, lookout: {jump: 'city-lookout'}, car: {jump: 'city-tram'},
   roofs: {jump: 'city-court', eye: [-260, Y + 150, -190], to: [260, Y + 40, -20], far: true},
 };
-const names = opt.at ? ['at'] : Object.keys(SHOTS).filter((n) => !opt.only || String(opt.only).split(',').includes(n));
-if (opt.at) { const v = String(opt.at).split(',').map(Number); SHOTS.at = {jump: opt.jump ?? 'city-court', eye: v.slice(0, 3), to: v.slice(3, 6), fov: v[6]}; }
+const names = opt.at ? [] : Object.keys(SHOTS).filter((n) => !opt.only || String(opt.only).split(',').includes(n));
+if (opt.at) String(opt.at).split(';').forEach((q, i, all) => { const v = q.split(',').map(Number), n = all.length > 1 ? `at${i + 1}` : 'at'; SHOTS[n] = {jump: opt.jump ?? 'city-court', eye: v.slice(0, 3), to: v.slice(3, 6), fov: v[6]}; names.push(n); });
 await mkdir(outDir, {recursive: true});
 const root = resolve(build);
 const types = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm'};
@@ -46,10 +47,13 @@ try {
   p.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await p.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1`);
   await p.waitForFunction(() => window.__mvpReady === true, null, {timeout: 240000});
+  const [gap, times] = opt.every ? String(opt.every).split(',').map(Number) : [0, 1];
   for (const n of names) {
     const s = SHOTS[n];
     const ok = await p.evaluate((id) => __mvp.debug.jump(id), s.jump);
     if (!ok) { console.log(`no point ${s.jump}`); continue; }
+    // No help lines over the picture.
+    await p.evaluate(() => { const g = __mvp.game.g; g.hintUntil = -1; g.toast = null; });
     if (s.fov) await p.evaluate((f) => __mvp.setFov(f), s.fov);
     if (s.eye) {
       await p.evaluate(({eye, to}) => {
@@ -59,10 +63,14 @@ try {
       }, s);
     }
     if (!s.far && !s.eye) await p.evaluate(() => __mvp.advance(0.1));
-    const st = await p.evaluate(() => __mvp.settle(4));
-    const file = join(outDir, `${n}.${opt.jpg ? 'jpg' : 'png'}`);
-    await p.screenshot({path: file, ...(opt.jpg ? {type: 'jpeg', quality: 90} : {})});
-    console.log(n, JSON.stringify({calls: st.calls, triangles: st.triangles, body: await p.evaluate(() => __mvp.game.g.body.pos.map((v) => +v.toFixed(2)))}));
+    for (let i = 0; i < times; i++) {
+      if (i) await p.evaluate(({eye, dt}) => { const b = __mvp.game.g.body, at = [b.yaw, b.pitch]; for (let k = 0; k < dt * 10; k++) __mvp.liveFrame(0.1); if (eye) { b.pos[0] = eye[0]; b.pos[1] = eye[1] - 1.65; b.pos[2] = eye[2]; b.vel.fill(0); } [b.yaw, b.pitch] = at; }, {eye: s.eye, dt: gap});
+      if (i) await p.evaluate(() => { const g = __mvp.game.g; g.hintUntil = -1; g.toast = null; });
+      const st = await p.evaluate(() => __mvp.settle(4));
+      const file = join(outDir, `${n}${times > 1 ? `-${String(i).padStart(2, '0')}` : ''}.${opt.jpg ? 'jpg' : 'png'}`);
+      await p.screenshot({path: file, ...(opt.jpg ? {type: 'jpeg', quality: 90} : {})});
+      if (!i) console.log(n, JSON.stringify({calls: st.calls, triangles: st.triangles, body: await p.evaluate(() => __mvp.game.g.body.pos.map((v) => +v.toFixed(2)))}));
+    }
   }
   for (const e of errors.slice(0, 20)) console.log('ERR', e);
 } finally {
