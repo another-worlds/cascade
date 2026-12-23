@@ -79,7 +79,7 @@ export function createBoards(R, D) {
   const N = D.numbers;
   /** Two signs over three lines, as tall as a door's upper half. */
   function tall(s) {
-    const {c, W, H, cv} = canvas(s.w, s.h, 620), m = W * 0.045;
+    const {c, W, H, cv} = canvas(s.w, s.h, Math.max(620, 590 / s.w)), m = W * 0.045;
     c.fillStyle = '#0f1518'; c.fillRect(0, 0, W, H);
     c.fillStyle = PAPER; c.beginPath(); c.roundRect(m, m, W - m * 2, H * 0.52 - m, 14); c.fill();
     const r = Math.min((W - m * 2) * 0.235, H * 0.215), y = m + (H * 0.52 - m) * 0.5;

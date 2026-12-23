@@ -109,8 +109,10 @@ export function createGates(R, D) {
     const light = new THREE.Mesh(lightGeometry(f.w, own), glow.quiet); light.userData.noCast = true; root.add(light);
     const cv = document.createElement('canvas'); cv.width = 660; cv.height = 112;
     const pen = cv.getContext('2d', {willReadFrequently: true}), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const face = new THREE.MeshBasicMaterial({map: tex, toneMapped: false}), plate = new THREE.PlaneGeometry(1.30, 1.30 * 112 / 660);
-    for (const s of [-1, 1]) { const m = new THREE.Mesh(plate, face); m.position.set(0, (TOP + TALL) / 2, s * (own ? 0.224 : POST[1] / 2 + 0.013)); m.rotation.y = s < 0 ? Math.PI : 0; m.userData.noCast = true; root.add(m); }
+    const face = new THREE.MeshBasicMaterial({map: tex, toneMapped: false, ...(own ? {polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4} : {})}), plate = new THREE.PlaneGeometry(1.30, 1.30 * 112 / 660);
+    // On the model's own arch the screen hangs before the word that is painted there.
+    if (own) { const k = new Kit(); for (const s of [-1, 1]) k.add(bbox(1.34, 0.236, 0.024, 0.005), DARK, {p: [0, (TOP + TALL) / 2, s * 0.226]}); const m = new THREE.Mesh(k.merge(), mat); m.receiveShadow = true; root.add(m); }
+    for (const s of [-1, 1]) { const m = new THREE.Mesh(plate, face); m.position.set(0, (TOP + TALL) / 2, s * (own ? 0.2395 : POST[1] / 2 + 0.013)); m.rotation.y = s < 0 ? Math.PI : 0; m.userData.noCast = true; root.add(m); }
     const bg = beltsGeometry(f);
     if (bg) { const m = new THREE.Mesh(bg, mat); m.name = `watch:belts:${f.id}`; m.receiveShadow = true; b.add(m); }
     b.add(root);

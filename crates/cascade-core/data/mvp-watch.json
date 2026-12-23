@@ -113,7 +113,7 @@
     {"id": "station_sign_gate", "place": "station", "at": [0.65, 3.8, -52], "yaw": 180, "w": 3.2, "h": 0.62, "kind": "packed", "wide": true},
     {"id": "town_sign", "place": "settlement", "at": [-3.6, 1.95, 386], "yaw": 180, "w": 0.95, "kind": "carried"},
     {"id": "hub_sign", "place": "hub", "at": [-58.6, 2.0, -8], "yaw": 180, "w": 0.95, "kind": "carried", "frame": true},
-    {"id": "prison_sign", "place": "prison", "at": [-11.6, 1.95, 38], "yaw": 0, "w": 0.95, "kind": "packed", "frame": true}
+    {"id": "prison_sign", "place": "prison", "at": [-13.34, 1.68, 34.83], "yaw": 0, "w": 0.54, "kind": "packed", "frame": true}
   ],
   "cases": ["guncase", "gunpack", "guncrate", "hardcase"],
   "contraband": ["chip"],
@@ -137,8 +137,10 @@
     "guard/take": ["Проходите. Я ничего не видел."],
     "guard/refuse": ["Уберите деньги. Сумку на стол."],
     "guard/dark": ["Камера молчит. Схожу посмотрю.", "Экран погас. Пойду гляну."],
-    "guard/fixed": ["Опять кто-то лазил в щит."],
-    "guard/you": ["Это вы здесь трогали щит?"],
+    "guard/fixed": ["Опять кто-то лазил в щит.", "Рычаг внизу. Сам он не падает."],
+    "guard/cloth": ["Тряпка на объективе. Шутники.", "Опять накрыли. Снимаю."],
+    "guard/glass": ["Объектив разбит. Ставлю новый.", "По камере стреляли. Меняю."],
+    "guard/you": ["Это вы здесь возились?", "Не видели, кто это сделал?"],
     "victim/hands": ["Не стреляйте!", "Не надо! Руки вверху!"],
     "victim/run": ["Он целится! Бегите!", "Помогите!"],
     "victim/guard": ["Ствол вниз! Немедленно!"]

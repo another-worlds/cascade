@@ -169,8 +169,14 @@ impl World {
                         s.state = "back";
                         s.path = d.path(&s.node, &d.home).unwrap_or_default();
                         let place = d.place.clone();
+                        let w = &self.region.watch;
+                        let how = match w.camera(&job).map_or("", |i| w.cams[i].off) {
+                            "cover" => "guard/cloth",
+                            "shot" => "guard/glass",
+                            _ => "guard/fixed",
+                        };
                         self.watch_restore(&job);
-                        self.watch_duty_says(k, "guard/fixed", &place, &job);
+                        self.watch_duty_says(k, how, &place, &job);
                     }
                 }
                 _ => {}

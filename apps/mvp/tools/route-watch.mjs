@@ -144,7 +144,7 @@ runBot('route-watch', async ({opt, log, check, shot, ev}) => {
     const b = await ev(() => {
       const B = window.__bot, {M, R, g} = B; B.walk([[-60, -3.4], [-55.4, -3.4]]);
       B.pass('hub', [-55.4, 1.6, -14], () => g.body.pos[2] < -9.4);
-      const at = g.body.pos.map((v) => +v.toFixed(2)); B.walk([[-58.2, -9.75], [-61.2, -9.75], [-61.25, -13.4]]); M.advance(1.0);
+      const at = g.body.pos.map((v) => +v.toFixed(2)); B.walk([[-58.2, -9.45], [-61.25, -9.45], [-61.25, -13.4]]); M.advance(1.0);
       return {at, end: g.body.pos.map((v) => +v.toFixed(2)), round: B.said('watch_round')[0], rings: B.said('watch_ring').length, ask: B.w().ask, crimes: B.crimes(), line: B.lines()};
     });
     log('past the frame', b);
