@@ -547,11 +547,12 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
   const DISTRICT = [{id: 'stories', label: 'Истории'}, {id: 'district', label: 'Округ «Купол»'}, {id: 'roads', label: 'Техника и дороги'}];
   if (region) {
     /**
-     * An entry of a part: {id, label, group, scenario?, stage?, at, after?}.
+     * An entry of a part: {id, label, group, scenario?, stage?, pad?, at, after?};
+     * pad: [place, pad] — the ship comes there with the body.
      * at: {place, terminal} | {place, spot, d?, look?} | {place, x, z, look,
      * hint?, pitch?} | {car, seat?} | {xz: [x, z], yaw?} (open ground) |
      * {lie: [place, bed]} | {aboard: [x, y, z], look, pad: [place, pad]} (in
-     * the ship). The parts give them as `jumps`.
+     * the ship) | {done: {frame, pos, seated}}. The parts give them as `jumps`.
      */
     const goTo = (at, r, id) => {
       if (!at) return {};
@@ -570,6 +571,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
       }
       if (at.lie) { const s = region.spot(at.lie[0], at.lie[1]); const q = standAt(at.lie[0], ...(s?.spot.exit ? [s.spot.exit[0], s.spot.exit[2]] : [s.spot.pos[0], s.spot.pos[2]]), s.spot.pos, {hint: (s.spot.exit ?? s.spot.pos)[1]}); region.rest.wakeIn?.(at.lie[0], at.lie[1]); return q; }
       if (at.terminal) return atTerminal(at.place, at.terminal);
+      if (at.done) return at.done; // the part has put the body there itself (a wagon of the train)
       if (at.aboard) { // in the ship on a pad: the feet and the look in its own metres
         shipTo(at.pad[0], at.pad[1], id); shipOpen();
         g.seated = false; g.anim = null; g.frame = g.shipFrame;
@@ -594,7 +596,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
         region.hands?.empty?.(); // what was held goes to the belt or the pack
         // One start is one warp: that of a start in the ship is the ship's own, to its pad.
         const r = e.scenario ? act({kind: 'debug_setup', scenario: e.scenario, stage: e.stage ?? 'start', name: e.id}) : null;
-        if (!e.scenario && !e.at?.aboard) act({kind: 'debug_warp', name: e.id});
+        if (!e.scenario && !e.at?.aboard) act({kind: 'debug_warp', name: e.id, ...(e.pad ? {place: e.pad[0], pad: e.pad[1]} : {})});
         sync();
         region.refresh();
         work.step(0);
@@ -603,7 +605,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
         const out = {...goTo(at, r, e.id), result: r};
         e.after?.(r);
         return out;
-      }, {scenario: e.scenario, stage: e.stage, region: true});
+      }, {scenario: e.scenario, stage: e.stage, region: true, ...(e.pad ? {pad: e.pad} : {})});
     }
   }
 

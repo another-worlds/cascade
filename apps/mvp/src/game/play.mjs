@@ -625,6 +625,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     setHome(h) { extras.home = h; },
     setRegion(r) { extras.region = r; },
     setTram(t) { extras.tram = t; },
+    get tram() { return extras.tram; },
     shipCollidersIn,
   };
   return api;
