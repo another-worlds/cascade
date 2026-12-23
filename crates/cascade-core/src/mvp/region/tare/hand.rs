@@ -98,14 +98,15 @@ impl World {
         let d = self.tdata().hand.clone();
         let things = &self.region.person.things;
         let known: Vec<String> = things.iter().map(|t| t.id.clone()).collect();
+        // It is cold in the stores: nothing spoils there, no bag runs down.
         let bags: Vec<String> = things
             .iter()
-            .filter(|t| t.kind == "coolbag" && t.loc != TLoc::Gone)
+            .filter(|t| t.kind == "coolbag" && t.loc != TLoc::Gone && !self.thing_stored(t))
             .map(|t| t.id.clone())
             .collect();
         let list: Vec<(String, Option<String>)> = things
             .iter()
-            .filter(|t| fresh(&d.fresh, t))
+            .filter(|t| fresh(&d.fresh, t) && !self.thing_stored(t))
             .map(|t| {
                 let bag = match &t.loc {
                     TLoc::Box { id } if bags.contains(id) => Some(id.clone()),

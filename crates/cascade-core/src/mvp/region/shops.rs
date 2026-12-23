@@ -696,7 +696,15 @@ impl World {
             .map_err(|e| e.replace("далеко:", "далеко до кассы:"))
     }
 
-    /// `shop_pay {shop}` at the till: all that was taken off its shelves.
+    /// The person's own store at the place of a shop (`store.rs`).
+    fn shops_own_store(&self, s: &ShopDef) -> Option<String> {
+        let mut all = self.region.store.hatches.iter();
+        all.find(|h| h.place == s.place).map(|h| h.store.clone())
+    }
+
+    /// `shop_pay {shop, send?}` at the till: all that was taken off its
+    /// shelves. `send`: the shop hands it over to the belt of the person's own
+    /// store, all of it or nothing.
     fn a_shop_pay(&mut self, a: &Value) -> Res<Value> {
         let p = self.actor_pos(a)?;
         let s = self.shops_find(a)?;
@@ -711,6 +719,21 @@ impl World {
             .collect();
         if list.is_empty() {
             return Err("сначала возьмите вещь с полки".into());
+        }
+        let to = if a["send"] == true {
+            Some(
+                self.shops_own_store(&s)
+                    .ok_or("здесь нет вашего хранилища")?,
+            )
+        } else {
+            None
+        };
+        for (id, _) in &list {
+            if let (Some(store), Some(t)) = (&to, self.thing(id))
+                && let Some(why) = self.store_refuses(store, &t)
+            {
+                return Err(why);
+            }
         }
         let price: i64 = list.iter().map(|x| x.1.price).sum();
         let names: Vec<&str> = list.iter().map(|x| x.1.name.as_str()).collect();
@@ -733,7 +756,17 @@ impl World {
             "shop_paid",
             json!({"shop": s.id, "things": ids, "price": price}),
         );
-        Ok(json!({"price": price, "things": ids}))
+        if let Some(place) = &to {
+            for id in &ids {
+                let place = place.clone();
+                self.thing_move(id, TLoc::Store { place });
+            }
+            self.fact(
+                "shop_sent",
+                json!({"shop": s.id, "store": place, "things": ids}),
+            );
+        }
+        Ok(json!({"price": price, "things": ids, "store": to}))
     }
 
     /// Unpaid things: one that lies about goes back, one that leaves the shop

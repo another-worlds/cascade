@@ -47,7 +47,7 @@ export function createArms(R) {
     voices(T, ear) { for (const p of parts) p.voices?.(T, ear); void g; },
     jumps: [
       {id: 'arms_bench', label: 'Верстак: дробовик, пистолет-пулемёт, винтовка', group: 'district', scenario: 'arms', stage: 'bench', at: {place: 'works', terminal: 'works_forge'}},
-      {id: 'arms_range', label: 'Стрельбище: пистолет-пулемёт в руках, дробовик в рюкзаке', group: 'district', scenario: 'arms', stage: 'range', at: at('works', 39.4, -58.2, [68.4, 1.4, -58.2])},
+      {id: 'arms_range', label: 'Стрельбище: пистолет-пулемёт в руках, дробовик за спиной', group: 'district', scenario: 'arms', stage: 'range', at: at('works', 39.4, -58.2, [68.4, 1.4, -58.2])},
       {id: 'arms_lane', label: 'Открытое стрельбище: винтовка, щиты 50, 100, 150 м', group: 'district', scenario: 'arms', stage: 'lane', at: at('works', -9.9, -71, [140.6, 1.9, -71])},
       {id: 'arms_armoury', label: 'Оружейная «Кордона»: стойка и терминал', group: 'district', scenario: 'arms', stage: 'armoury', at: at('garrison', 17.2, -30.4, [19.2, 1.5, -30.4])},
       {id: 'arms_market', label: 'Чёрный рынок «Ржавой»: стойка с оружием', group: 'district', scenario: 'arms', stage: 'market', at: at('raiders', -20.8, -32.9, [-20.8, 1.5, -30.8])},

@@ -82,8 +82,8 @@ Rejected: one large hall of shops; it would need a new place of the model.
 
 - A new shop is an entry of the data: a kind, a till, shelves, goods. A new kind of
   shelf is a function in `shops/shelves.mjs`.
-- A bought crate or a bench goes home in both hands. When the personal stores are in the
-  build, «отправить на свой склад» is one more button of the till.
+- A bought crate or a bench goes home in both hands, or by the button «И в хранилище» of the
+  till into the person's own store of the place (ADR 0089).
 - `things` of the file adds three kinds of food (`noodles`, `bun`, `takecup`) to the
   district's things.
 - Both weapon shops sell the micro-bench of [ADR 0091](0091-a-long-weapon-is-its-joints-and-its-units.md).

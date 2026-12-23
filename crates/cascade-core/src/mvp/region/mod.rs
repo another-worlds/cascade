@@ -45,6 +45,7 @@ pub mod roads;
 pub mod shift;
 pub mod shops;
 pub mod squads;
+pub mod store;
 pub mod story;
 pub mod tare;
 pub mod toss;
@@ -84,6 +85,7 @@ pub struct Region {
     pub daily: daily::Daily,
     pub toss: toss::Toss,
     pub shops: shops::Shops,
+    pub store: store::Stores,
     pub locks: locks::Locks,
     pub folk: folk::Folk,
 }
@@ -132,6 +134,7 @@ impl Region {
         r.tare = tare::Tares::new();
         r.story = story::Story::new(&r);
         r.shops = shops::Shops::new();
+        r.store = store::Stores::new(places);
         r.locks = locks::Locks::new(places);
         r.folk = folk::Folk::new(seed, places);
         r
@@ -153,6 +156,7 @@ pub const SCENARIOS: &[(&str, &[&str])] = &[
     ("cargo", tare::STAGES),
     ("arms", arms::STAGES),
     ("shops", shops::STAGES),
+    ("stores", store::STAGES),
     ("folk", folk::STAGES),
     ("gunkit", gunkit::STAGES),
 ];
@@ -171,6 +175,7 @@ impl World {
         self.folk_tick();
         self.net_tick(dt);
         self.tare_tick(dt);
+        self.store_tick(dt);
         self.labour_tick(dt);
         self.shift_tick(dt);
         self.forge_tick(dt);
@@ -198,6 +203,7 @@ impl World {
             .or_else(|| self.vehicle_act(kind, a))
             .or_else(|| self.net_act(kind, a))
             .or_else(|| self.tare_act(kind, a))
+            .or_else(|| self.store_act(kind, a))
             .or_else(|| self.labour_act(kind, a))
             .or_else(|| self.shift_act(kind, a))
             .or_else(|| self.forge_act(kind, a))
@@ -223,6 +229,7 @@ impl World {
         v["roads"] = self.region.roads.json();
         v["origin"] = json!(self.region.geo.frame.origin);
         v["fleet"] = self.fleet_json();
+        v["store"] = self.store_fixed();
         // Each part's own data file.
         for (k, x) in [
             ("net", net::fixed()),
@@ -259,6 +266,7 @@ impl World {
             "vehicles": self.vehicle_json(),
             "net": self.net_json(),
             "tare": self.tare_json(),
+            "store": self.store_json(),
             "labour": self.labour_json(),
             "shift": self.shift_json(),
             "forge": self.forge_json(),
@@ -294,6 +302,7 @@ impl World {
             .or_else(|| self.vehicle_setup(scenario, stage))
             .or_else(|| self.net_setup(scenario, stage))
             .or_else(|| self.tare_setup(scenario, stage))
+            .or_else(|| self.store_setup(scenario, stage))
             .or_else(|| self.labour_setup(scenario, stage))
             .or_else(|| self.shift_setup(scenario, stage))
             .or_else(|| self.forge_setup(scenario, stage))
@@ -556,12 +565,13 @@ mod tests {
             w.step(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0], 0.05);
         }
         type Part = (&'static str, fn(&World) -> serde_json::Value);
-        let parts: [Part; 17] = [
+        let parts: [Part; 18] = [
             ("all", World::region_state_json),
             ("person", World::person_json),
             ("vehicles", World::vehicle_json),
             ("net", World::net_json),
             ("tare", World::tare_json),
+            ("store", World::store_json),
             ("labour", World::labour_json),
             ("shift", World::shift_json),
             ("forge", World::forge_json),

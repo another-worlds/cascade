@@ -579,6 +579,34 @@ fn every_counter_has_its_seller_and_without_one_the_till_is_locked() {
 }
 
 #[test]
+fn a_big_thing_is_paid_for_and_sent_into_ones_own_store() {
+    let (mut w, s) = shop("city_arms");
+    let f = (s.fixtures.iter())
+        .find(|f| f.goods.iter().flatten().any(|g| g.kind == "guncrate"))
+        .unwrap();
+    let i = (f.goods.iter())
+        .position(|g| g.as_ref().is_some_and(|g| g.kind == "guncrate"))
+        .unwrap();
+    let id = take(&mut w, &s, &f.id, i);
+    let had = w.econ.accounts["player"];
+    let eye = to_till(&mut w, &s);
+    let r = act(
+        &mut w,
+        eye,
+        json!({"kind": "shop_pay", "shop": s.id, "send": true}),
+    );
+    assert_eq!(r["ok"], true, "{r}");
+    let place = "city".to_string();
+    assert_eq!(w.thing(&id).unwrap().loc, TLoc::Store { place });
+    assert!(w.thing_in_hand().is_none(), "the hands are free");
+    assert_eq!(
+        had - w.econ.accounts["player"],
+        r["price"].as_i64().unwrap()
+    );
+    assert!(w.region.shops.unpaid.is_empty());
+}
+
+#[test]
 fn every_start_of_the_debugger_names_a_shop() {
     let mut w = World::new(1);
     for stage in STAGES {

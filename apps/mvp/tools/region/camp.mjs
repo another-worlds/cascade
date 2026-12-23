@@ -39,6 +39,7 @@ export function build() {
   P.solid('stand', [7.2, 0, -23.0], [8.8, 1.5, -21.8], {id: 'tools_stand', style: 'stand'});
   P.shelf('camp_parts', 13.6, -22.6, 90, {w: 2.4, d: 0.5, name: 'Запчасти', things: [['part', 0, -0.7], ['part', 0, 0], ['battery', 0, 0.6]]});
   P.npc('camp_smith', 6.2, -25.6, 0, 'work', 'мастер', 'Кузьма Рей');
+  P.store('camp_store', 11.7, -18.6, 0, {way: 25, name: 'Мастерская'});
 
   // ----- the heater and the seats round it
   P.solid('heater', [-5.5, 0, -4.5], [-4.5, 1.1, -3.5], {id: 'heater', style: 'heater'});

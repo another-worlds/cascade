@@ -309,12 +309,14 @@ pub struct Places {
 }
 
 impl Places {
-    /// The compiled place data, with the walls and the counters of the shops.
+    /// The compiled place data, with the walls and the counters of the shops
+    /// and the bodies of the stores' hatches.
     pub fn load() -> Places {
         let read = |s: &str| serde_json::from_str(s).expect("the place data parses");
         let mut raw: serde_json::Value = read(PLACES_JSON);
         lay(&mut raw, &read(REGION_PLACES_JSON));
         lay(&mut raw, &super::region::shops::places());
+        lay(&mut raw, &super::region::store::bodies());
         Places::parse(&raw.to_string()).expect("the place data parses")
     }
 

@@ -63,7 +63,9 @@ export function tillPages(R) {
     if (d.module?.type === 'module') return effectOf(F, d.module, 1);
     return '';
   }
-  const pay = (t, s) => () => act(t, 'shop_pay', {shop: s.id}, (r) => (s.kind === 'food' ? `Оплачено ${money(r.price)}. Приятного!` : `Оплачено ${money(r.price)}. Вещь ваша`));
+  const pay = (t, s, to = null) => () => act(t, 'shop_pay', to ? {shop: s.id, send: true} : {shop: s.id}, (r) => (s.kind === 'food' ? `Оплачено ${money(r.price)}. Приятного!` : to ? `Оплачено ${money(r.price)} · уже в вашем хранилище, люк: ${to}` : `Оплачено ${money(r.price)}. Вещь ваша`), to ? 8 : 5);
+  /** The name of the nearest hatch of the person's own store at the place of a shop (region/stores.mjs); undefined: none. */
+  const hatchOf = (s) => { const d = (h) => Math.hypot(...h.pos.map((v, i) => v - s.till.at[i])); return (R.data.store?.hatches ?? []).filter((h) => h.place === s.place).sort((a, b) => d(a) - d(b))[0]?.name; };
   /** The line of the port's store: why the price is what it is, why a shelf is empty. */
   function store(S) {
     const q = S.store; if (!q) return '';
@@ -87,7 +89,9 @@ export function tillPages(R) {
           ui.rect(28, y, ui.w - 56, 86, C.panel2, 10); ui.text(u.name, 54, y + 40, 42, C.text, {weight: 700, max: 850}); ui.text(money(u.price), ui.w - 54, y + 57, 50, poor ? C.red : C.text, {align: 'right', weight: 700});
           ui.text(say(list.find((x) => x.id === id)) || 'в руках · ещё не оплачено', 54, y + 75, 32, C.dim, {weight: 500, max: 860}); y += 92;
         });
-        ui.button({id: 'pay', x: 28, y: y + 2, w: ui.w - 56, h: 96, text: poor ? 'Не хватает денег' : `Оплатить${un.length > 1 ? ` всё (${un.length})` : ''}`, right: money(sum), rightColor: poor ? C.red : C.green, size: 52, accent: true, disabled: poor, hint: `оплатить ${money(sum)}`, onPress: pay(t, s)});
+        const to = hatchOf(s), pw = to ? 680 : ui.w - 56;
+        if (to) ui.button({id: 'send', x: 40 + pw, y: y + 2, w: ui.w - 68 - pw, h: 96, text: 'И в хранилище', sub: `ближний люк: ${to}`, size: 42, disabled: poor, hint: `оплатить ${money(sum)} и отправить в своё хранилище`, onPress: pay(t, s, to)});
+        ui.button({id: 'pay', x: 28, y: y + 2, w: pw, h: 96, text: poor ? 'Не хватает денег' : `Оплатить${un.length > 1 ? ` всё (${un.length})` : ''}`, right: money(sum), rightColor: poor ? C.red : C.green, size: 52, accent: true, disabled: poor, hint: `оплатить ${money(sum)}`, onPress: pay(t, s)});
         y += 112;
       } else {
         const [a, b] = NONE[s.kind];
