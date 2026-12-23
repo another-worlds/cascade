@@ -478,6 +478,15 @@ export function createAboard(R) {
   ];
   R.rest.from(() => (here() ? BEDS : null));
 
+  // ---------- what one leans on: lean.mjs finds the edges, here are their names ----------
+  const RAIL = {top: 0.77, name: 'Перила трапа'}, DASH = {name: 'Пульт у стекла'}; // the rail's solid is 3 cm higher than its tube
+  const EDGES = [
+    ...[-2.9, -2.1, -1.3].map((z, i) => ({place: 'ship', spot: {...RAIL, id: `ship_rail_${i + 1}`, pos: [-0.47, 0.77, z], yaw: 90}})),
+    {place: 'ship', spot: {...RAIL, id: 'ship_rail_4', pos: [-0.95, 0.77, -3.33], yaw: 180}},
+    ...[-1.1, 1.1].map((x, i) => ({place: 'ship', spot: {...DASH, id: `ship_dash_${i + 1}`, pos: [x, 0.72, -6.15], yaw: 0}})),
+  ];
+  R.lean?.from(() => (here() ? EDGES : null));
+
   const pad = ['station', 'station_pad_1'];
   return {
     points, lockers, clamps, valve, cups, panel: () => shown, here,

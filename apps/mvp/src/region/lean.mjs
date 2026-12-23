@@ -10,7 +10,8 @@
 //   R.lean.state → 'edge' | 'wall' | null (the core knows it as mode 5, person.rs)
 //   R.lean.from(fn) — named places with a view: fn() → [{place, spot: {id, pos:
 //     a point of the edge, yaw: where one looks, degrees, name?}}], `place` as
-//     for R.rest: a place's id, 'ship' or a frame. The places' own are `lean`
+//     for R.rest: a place's id, 'ship' or a frame; `top` where the drawn edge
+//     lies when its solid is rougher. The places' own are `lean`
 //     spots (tools/region/daily.mjs). Works in any frame with `colliders`.
 import * as THREE from 'three';
 import {POSES, grip, handQ, mirrorQ, V} from './hands/rig.mjs';
@@ -141,7 +142,11 @@ export function createLean(R) {
   }
   function on(e) {
     if (!e || !free()) return false;
-    if (!e.wall) e = aside(e);
+    if (!e.wall) {
+      e = aside(e);
+      const s = named(game.eyeWorld()), low = s?.spot.top == null ? 0 : s.spot.top - e.p[1];
+      if (low && Math.abs(low) < 0.1) e = {...e, p: mad(e.p, [0, 1, 0], low), eye: mad(e.eye, [0, 1, 0], low)};
+    }
     const eye0 = eyeOf(g.body);
     if (g.lean) for (let i = 0; i < 3; i++) eye0[i] += g.lean[i];
     Object.assign(st, {on: true, kind: e.wall ? 'wall' : 'edge', phase: 'in', t: 0, s: e.wall ? 0.62 : 0.52, k: 0, over: 0, edge: e, eye0, yaw: e.yaw, due: 0.3, landed: false, since: g.t});

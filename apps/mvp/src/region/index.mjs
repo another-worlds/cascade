@@ -126,8 +126,8 @@ export async function createRegion({core, game, view, devices, work, places, pau
   R.rest = createRest(R);
   R.rest.bind?.();
   R.daily = createDaily(R);
-  R.aboard = createAboard(R);
   R.lean = createLean(R);
+  R.aboard = createAboard(R);
   R.net = createNet(R);
   await part('labour', 'Забои и печи', createLabour);
   await part('shift', 'Сортировка', createShift);

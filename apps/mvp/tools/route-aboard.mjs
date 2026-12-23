@@ -10,11 +10,12 @@
 //   clamps  the extinguisher, the air bottle, the wrench, the tester: off and back
 //   suits   the suit's air out of the ship's oxygen
 //   bunk    lie down, sit on its edge, get up
+//   lean    on the stair's rail and on the console at the glass
 //   flight  far from everything, under way: up from the seat, a drink, the
 //           locker, the bunk, a thing thrown and picked up, back at the stick;
 //           the ship and the world went on
 //
-// Usage: node tools/route-aboard.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=galley,tank,locker,clamps,suits,bunk,flight]
+// Usage: node tools/route-aboard.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=galley,tank,locker,clamps,suits,bunk,lean,flight]
 import {runBot} from './region-bot.mjs';
 import {installStory} from './story-kit.mjs';
 
@@ -31,15 +32,13 @@ function installAboard() {
     has: (id) => (R.st.person.lockers[`ship/${id}`] ?? []).map((t) => t.kind),
     /** On the feet to [x, z] of the ship's deck by the free way round the stair's well. */
     to: (x, z) => {
-      const b = g.body.pos, aft = -2.2, left = b[0] < -0.45;
-      void left;
+      const b = g.body.pos;
       if (Math.hypot(b[0] - x, b[2] - z) < 0.12) return;
       const via = [];
       // Past the seat of the pilot, never through it.
       if (b[2] < -4.4 && z > -4.4) via.push([0.72, -4.4]);
       if (b[2] > -4.4 && z < -4.4) via.push([Math.sign(x || 1) * 0.9, -4.3]);
       B.walkHere([...via, [x, z]], {tol: 0.08, max: 25});
-      void aft;
     },
     /** The eyes on a point of the ship until the dot has it. */
     see: (id) => {
@@ -67,6 +66,16 @@ function installAboard() {
     away: () => { if (B.held()) { B.key('KeyG'); B.idle(); } },
     /** Both doors of the locker, by their leaves. */
     shut: () => { for (const l of A.lockers) if (l.want) { B.use(`${l.id}_door`); B.wait(0.8); } },
+    /** Before an edge: still, the eyes on it, E, and later a step away from it. */
+    lean: (at, look) => {
+      B.to(...at); M.lookAt(g.shipFrame.toSys(look)); B.wait(1);
+      const said = M.visorLines(); B.key('KeyE'); B.wait(1);
+      const o = {said, state: R.lean.state, eye: g.pose?.eye?.map((v) => +v.toFixed(2)) ?? null, mode: R.st.person?.mode ?? null};
+      B.key('KeyS'); B.until(() => !g.pose, 3, 'upright again'); B.wait(0.3);
+      return {...o, up: g.body.pos.map((v) => +v.toFixed(2)), frame: g.frame.id};
+    },
+    /** Into the pilot's seat: from beside it, the eyes on the cushion, E. */
+    seat: () => { B.to(0.68, -4.3); B.to(0.68, -4.62); M.lookAt(g.shipFrame.toSys([0, 0.3, -5.14])); B.wait(0.2); const said = M.visorLines(); B.key('KeyE'); B.until(() => g.seated, 4, `at the stick, the visor said ${JSON.stringify(said)}`); return said; },
     warps: () => ({body: g.checks.world2Body, ship: g.checks.world2Ship, warps: g.warps}),
   });
 }
@@ -220,6 +229,21 @@ await runBot('route-aboard', async ({opt, log, check, shot, ev}) => {
     check('and gets up onto the deck', up.frame === 'ship' && Math.abs(up.pos[1] + 0.2) < 0.03, up);
   }
 
+  if (part('lean')) {
+    const lean = await ev(() => {
+      const B = __bot, out = {};
+      B.jump('ship_galley');
+      out.rail = B.lean([-0.02, -2.1], [-0.47, 0.75, -2.1]);
+      B.to(1.17, -4.8); // between the seat's side console and the wall
+      out.dash = B.lean([1.17, -5.75], [1.17, 0.72, -6.4]);
+      B.to(1.17, -4.8);
+      return out;
+    });
+    const {rail, dash} = lean;
+    check('leaning on the stair’s rail and on the console at the glass', rail.state === 'edge' && dash.state === 'edge' && /Перила/.test(rail.said[0]) && /стекл/.test(dash.said[0]) && rail.eye[0] < -0.2 && dash.eye[2] < -5.9 && rail.up[1] === -0.2 && dash.frame === 'ship', lean);
+    await shot('lean');
+  }
+
   if (part('flight')) {
     const fly = await ev(() => {
       const B = __bot, {R, M, g, G, H} = B, S = () => G.ship, out = {};
@@ -248,8 +272,7 @@ await runBot('route-aboard', async ({opt, log, check, shot, ev}) => {
       B.key('KeyE'); B.until(() => R.rest.state === 'lie', 6, 'in the bunk'); B.wait(2);
       B.key('KeyW'); B.until(() => !g.pose, 6, 'up');
       out.v1 = S().speed; out.way = Math.hypot(...S().pos.map((v, i) => v - p0[i])); out.s = g.t - t0;
-      B.to(0.68, -4.3);
-      M.sit(); B.until(() => g.seated, 4, 'at the stick');
+      out.seat = B.seat();
       B.key('KeyC'); B.wait(0.2); out.coupled = g.coupled; B.until(() => S().speed < 0.2, 30, 'the ship stops'); out.rest = S().speed;
       return out;
     });
