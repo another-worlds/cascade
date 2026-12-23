@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import {add, sub, mad, dot, dist, norm, cross, clamp} from '../../game/math.mjs';
 import {Build, M, lamp, Screen, plate, Motes, Sparks, ORES, chunkMesh, seedOf} from './kit.mjs';
-import {veinMaterial, wallOf, keepRock, reliefGeometry, lumpGeometry, domeAt, crumbGeometry} from './vein.mjs';
+import {veinMaterial, wallOf, keepRock, reliefGeometry, lumpGeometry, lumpSteps, domeAt, crumbGeometry} from './vein.mjs';
 import {grip, PALM_Y} from '../hands/rig.mjs';
 import {TOOL_HANDS, TOOL_REST, POD} from './carry.mjs';
 
@@ -171,7 +171,7 @@ export function createDrill(R, L) {
     const meshes = [];
     for (const l of lumps) {
       yield;
-      const one = new THREE.Group(), body = new THREE.Mesh(lumpGeometry(l, F.good, F.wall(l.u, l.v)), VM);
+      const one = new THREE.Group(), body = new THREE.Mesh(yield* lumpSteps(l, F.good, F.wall(l.u, l.v)), VM);
       body.castShadow = !!F.near; body.receiveShadow = true;
       one.position.set(l.u, l.v, 0); one.visible = !l.gone;
       one.add(body); G.add(one);
