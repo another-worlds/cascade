@@ -245,6 +245,7 @@ export function drawLanding(ctx, w, h, d) {
     }
     // The walls on the four sides: a line where each stands (at the edge when it is farther), its metres beside.
     const [right, left, top, , back, ahead] = d.free, tone = (m) => (m < 1.5 ? COL.amber : m < 4 ? COL.white : COL.cyan);
+    const over = cy - 9 * k - 12, nose = ahead == null ? -99 : clamp(cy - Math.min((9 + ahead) * k, size / 2 - 5) + 12, 38, size - 4);
     const wall = (m, x, y, half, across) => {
       if (m == null) return;
       const lim = size / 2 - 5, at = Math.min(half * k + m * k, lim), far = half * k + m * k > lim, q = (across ? 6 : 9) * k;
@@ -252,9 +253,9 @@ export function drawLanding(ctx, w, h, d) {
       c.beginPath();
       if (across) { c.moveTo(cx - q, cy + y * at); c.lineTo(cx + q, cy + y * at); } else { c.moveTo(cx + x * at, cy - q); c.lineTo(cx + x * at, cy + q); }
       c.stroke(); c.globalAlpha = 1;
-      // The metres stand clear of their line: beside its end, or in the corner on its side.
+      // The metres stand clear of their line: beside its end, or over it at the edge of their side.
       const o = {size: 34, weight: 800, color: tone(m), align: x > 0 ? 'right' : 'left'}, s = m < 10 ? ru(m) : String(m);
-      if (across) text(c, s, cx + q + 9, clamp(cy + y * at + 12, 38, size - 4), o); else text(c, s, x > 0 ? size - 6 : 18, 46, o);
+      if (across) text(c, s, cx + q + 9, clamp(cy + y * at + 12, 38, size - 4), o); else text(c, s, x > 0 ? size - 6 : 18, x > 0 && Math.abs(over - nose) < 34 ? nose + 34 : over, o);
     };
     wall(right, 1, 0, 5, false); wall(left, -1, 0, 5, false); wall(ahead, 0, -1, 9, true); wall(back, 0, 1, 9, true);
     // The feet and the hull's outline.

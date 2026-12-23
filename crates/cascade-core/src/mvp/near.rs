@@ -900,8 +900,14 @@ impl World {
     pub(crate) fn near_tell(&mut self, input: &Input) {
         self.near.told = self.t;
         self.near.measure(&self.ship);
-        let plan = self.near_plan();
-        self.near.ahead(&self.ship, plan);
+        // The help rides its own plan, so with it only what no thrust stops is
+        // a strike; without it the pilot hears of it in time to do the same.
+        let able = if input.coupled {
+            self.near_sure()
+        } else {
+            self.near_plan()
+        };
+        self.near.ahead(&self.ship, able);
         // Asked to move, and nothing moves: which side is it.
         let t = input.thrust;
         let still = len(self.ship.vel) < 0.25;
