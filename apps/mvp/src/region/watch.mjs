@@ -124,7 +124,7 @@ export function createWatch(R) {
     if (k > 0) return [c.off === 'cover' ? 'Снимаете тряпку' : 'Закрываете объектив', R.squares(k)];
     if (c.off === 'shot') return ['Объектив разбит', `камера «${c.name}»`];
     if (c.off === 'power') return ['Камера обесточена', `«${c.name}»`];
-    return c.off === 'cover' ? ['E держать — снять тряпку с объектива', `камера «${c.name}»`] : ['E держать — закрыть объектив', `камера «${c.name}» · увидят — запись, ${fine('blind')} кр`];
+    return c.off === 'cover' ? ['E держать — снять тряпку с объектива', `камера «${c.name}»`] : ['E держать — закрыть объектив', c.honesty < 0.5 ? `камера «${c.name}» · на кронштейне крест мелом` : `камера «${c.name}» · увидят — запись, ${fine('blind')} кр`];
   }
   function asked(q) {
     const s = secs(q.left_s);

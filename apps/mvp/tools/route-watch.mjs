@@ -8,6 +8,7 @@
 //   frame    «Перевал»: a pistol in the bag, the frame rings, the bag on the
 //            desk; the same again and back out of the door: no record
 //   round    the lever of the camera box, past the frame, nobody saw
+//   prison   the gate room: the cupboard at the door, then the frame
 //   blind    the technical way: a cloth on the lens, a weapon out before it
 //   gate     the city's «Досмотр»: a chip in the bag, a word with the guard
 //
@@ -16,7 +17,11 @@
 import {runBot} from './region-bot.mjs';
 
 runBot('route-watch', async ({opt, log, check, shot, ev}) => {
-  const on = (n) => !opt.only || opt.only.split(',').includes(n);
+  /** One story; when it breaks off the others are still tried. */
+  const part = async (n, run) => {
+    if (opt.only && !opt.only.split(',').includes(n)) return;
+    try { await run(); } catch (e) { check(`${n}: came to its end`, false, String(e.message ?? e).split('\n').slice(0, 3)); }
+  };
   await ev(() => {
     const B = window.__bot, {M, R, g} = B;
     B.w = () => R.st.watch;
@@ -41,9 +46,15 @@ runBot('route-watch', async ({opt, log, check, shot, ev}) => {
     };
     B.hold = (s) => { M.input({KeyE: true}); M.advance(s); M.input({KeyE: false}); M.advance(0.3); };
     B.sys = (place, p) => g.frames[place].toSys(p);
+    /** Straight on with W towards a point of a place; doors move only where the page draws, so the places are laid out at every step. */
+    B.pass = (place, to, done, max = 25) => {
+      M.input({KeyW: true}); const t = B.until(done, max, () => { const c = M.game.camera(); M.view.place(c.eye, c.q, M.game.ship, g.t); M.lookAt(B.sys(place, to)); }); M.input({KeyW: false}); M.advance(0.2);
+      if (t == null) throw new Error(`no way through at ${g.body.pos.map((v) => v.toFixed(2))} in ${g.frame.id}`);
+      return t;
+    };
   });
 
-  if (on('court')) {
+  await part('court', async () => {
     const a = await ev(() => { const B = window.__bot, {M, R} = B; B.start('watch-court'); M.advance(5); const w = B.w(); return {rule: w.rule?.id, name: w.rule?.name, open: w.open, drawn: w.drawn, breach: w.breach, cams: w.cams.map((c) => [c[0], c[3], c[4]]), warned: B.said('watch_warn').length, crimes: B.crimes(), drawnCams: R.watch.eyes.cams.filter((c) => c.turnY.visible).length}; });
     log('the court, a carbine on the back', a);
     check('on the back a weapon is nobody\'s business in the city', a.rule === 'carried' && !!a.open && !a.drawn && !a.warned && !a.crimes.length && a.cams.length > 0, a);
@@ -61,9 +72,9 @@ runBot('route-watch', async ({opt, log, check, shot, ev}) => {
     const e = await ev(() => { const B = window.__bot, {M, R} = B; B.arm(false); M.advance(3); const had = R.W.st.wallet, r = R.act('law_pay', {}); M.advance(0.5); const back = R.watch.men.acts.size; M.advance(12); return {ok: r.ok, paid: had - R.W.st.wallet, fine: R.st.law.fine, back, still: R.watch.men.acts.size, hp: R.W.st.person?.health ?? null}; });
     log('put away and paid by the wristband', e);
     check('the fine is paid, people are back at their places', e.ok && e.paid >= 40 && !e.fine && e.still === 0, e);
-  }
+  });
 
-  if (on('aim')) {
+  await part('aim', async () => {
     const a = await ev(() => {
       const B = window.__bot, {M, R, g} = B; B.start('watch-court');
       const near = R.watch.men.of('city').filter((x) => Math.abs(x.y - 20) < 0.1 && !x.p.way).sort((q, w) => Math.hypot(q.p.x - 44, q.p.z + 42) - Math.hypot(w.p.x - 44, w.p.z + 42)).slice(0, 8);
@@ -84,9 +95,9 @@ runBot('route-watch', async ({opt, log, check, shot, ev}) => {
     const b = await ev(() => { const B = window.__bot, {R} = B; B.arm(false); const t = B.until(() => B.crimes().includes('threat'), 14); return {t, crimes: B.crimes(), level: R.st.law.level}; });
     log('written down', b);
     check('it is written down', b.t != null, b);
-  }
+  });
 
-  if (on('station')) {
+  await part('station', async () => {
     const a = await ev(() => {
       const B = window.__bot, {M, R, g} = B; B.start('watch-station');
       const l = R.watch.gates.byId('station_arms'); B.walk([[-3.4, -46.4], [-5.2, -46.35]]); B.look(l.sys); const line = B.own(); B.key('KeyE'); M.advance(0.5);
@@ -101,13 +112,14 @@ runBot('route-watch', async ({opt, log, check, shot, ev}) => {
     const c = await ev(() => { const B = window.__bot, {M, R} = B; B.walk([[0.65, -49.5], [-3.4, -46.4], [-5.2, -46.35]]); B.look(R.watch.gates.byId('station_arms').sys); const line = B.own(); B.key('KeyE'); M.advance(0.5); return {line, kept: B.w().lockers.station_arms, open: B.w().open, drawn: B.w().drawn}; });
     log('back at the cupboard', c);
     check('it gives the weapon back', !c.kept?.length && !!(c.open || c.drawn), c);
-  }
+  });
 
-  if (on('frame')) {
+  await part('frame', async () => {
     const go = (out) => ev((out) => {
       const B = window.__bot, {M, R} = B; B.start('watch-frame');
       const quiet = B.said('watch_ring').length; B.walk([[-55.4, -12.2]]);
-      const t = B.until(() => B.w().ask, 4), l = B.own(), ring = B.said('watch_ring')[0], light = R.watch.gates.byId('hub_gate').painted;
+      const t = B.until(() => B.w().ask, 4); M.advance(0.3); // the facts come a moment after the state
+      const l = B.own(), ring = B.said('watch_ring')[0], light = R.watch.gates.byId('hub_gate').painted;
       if (out) { B.walk([[-55.4, -9.8]]); M.advance(0.8); return {t, back: B.said('watch_back')[0], ask: B.w().ask, crimes: B.crimes(), pistol: R.st.person.back?.items?.some((x) => x.kind === 'pistol')}; }
       return {quiet, t, ring, l, light, ask: B.w().ask};
     }, out);
@@ -122,17 +134,16 @@ runBot('route-watch', async ({opt, log, check, shot, ev}) => {
     const c = await go(true);
     log('the same again and back', c);
     check('back out of the frame: no record, the pistol stays', !!c.back && !c.ask && !c.crimes.length && c.pistol, c);
-  }
+  });
 
-  if (on('round')) {
+  await part('round', async () => {
     const a = await ev(() => { const B = window.__bot, {M, R} = B; B.start('watch-round'); const b = R.watch.eyes.byId('hub_box'); B.look(b.sys); const line = B.own(); M.input({KeyE: true}); M.advance(1.2); const mid = B.own(), open = +b.open.toFixed(2); M.advance(1.7); M.input({KeyE: false}); M.advance(0.6); return {line, mid, open, off: B.w().off, cams: B.w().cams.map((c) => [c[0], c[4]]), fact: B.said('camera_off')[0]?.how, crimes: B.crimes()}; });
     log('the lever of the camera box', a);
     check('the box is opened by hand and its cameras go dark', a.off.includes('hub_box') && a.open > 0.8 && a.cams.filter((c) => c[1] === 'power').length >= 2 && !a.crimes.length, a);
     await shot('box-cut');
     const b = await ev(() => {
-      const B = window.__bot, {M, R, g} = B; B.walk([[-60, -5.6], [-55.4, -4.2], [-55.4, -6.4]]);
-      // The lock's doors open for who comes to them.
-      M.input({KeyW: true}); B.until(() => g.body.pos[2] < -9.4, 25, () => M.lookAt(B.sys('hub', [-55.4, 1.6, -14]))); M.input({KeyW: false});
+      const B = window.__bot, {M, R, g} = B; B.walk([[-60, -3.4], [-55.4, -3.4]]);
+      B.pass('hub', [-55.4, 1.6, -14], () => g.body.pos[2] < -9.4);
       const at = g.body.pos.map((v) => +v.toFixed(2)); B.walk([[-58.2, -9.75], [-61.2, -9.75], [-61.25, -13.4]]); M.advance(1.0);
       return {at, end: g.body.pos.map((v) => +v.toFixed(2)), round: B.said('watch_round')[0], rings: B.said('watch_ring').length, ask: B.w().ask, crimes: B.crimes(), line: B.lines()};
     });
@@ -142,9 +153,20 @@ runBot('route-watch', async ({opt, log, check, shot, ev}) => {
     const c = await ev(() => { const B = window.__bot; const t = B.until(() => !B.w().off.includes('hub_box'), 160); return {t, on: B.said('camera_on').length}; });
     log('the box is put right by somebody later', c);
     check('it is noticed late and put right', c.t != null && c.t > 20, c);
-  }
+  });
 
-  if (on('blind')) {
+  await part('prison', async () => {
+    const a = await ev(() => {
+      const B = window.__bot, {M, R, g} = B; B.start('watch-prison'); B.walk([[-14.5, 32.6]]); B.pass('prison', [-14.5, 1.6, 44], () => g.body.pos[2] > 39.2);
+      const l = R.watch.gates.byId('prison_arms'); B.walk([[-12.4, 40.2]]); B.look(l.sys); const line = B.own(); B.key('KeyE'); M.advance(0.5);
+      const kept = B.w().lockers.prison_arms; B.walk([[-14.5, 40.4], [-14.5, 43.2]]); M.advance(0.8);
+      return {line, kept, rule: B.w().rule, pass: B.said('watch_pass')[0], ask: B.w().ask, crimes: B.crimes()};
+    });
+    log('the gate room of the prison: the cupboard, then the frame', a);
+    check('the weapon stays in the cupboard and the frame lets one in', a.kept?.includes('carbine') && a.rule?.id === 'packed' && !!a.pass && !a.crimes.length, a);
+  });
+
+  await part('blind', async () => {
     const a = await ev(() => {
       const B = window.__bot, {M, R} = B; B.start('watch-blind'); const c = R.watch.eyes.byId('city_service'), head = c.turnY.visible, t = B.until(() => c.see > 0, 14);
       B.walk([[-30.4, -3.6]]); B.look(c.sys); const line = B.own(); B.hold(1.5); M.advance(0.3);
@@ -160,9 +182,9 @@ runBot('route-watch', async ({opt, log, check, shot, ev}) => {
     log('who is on duty comes to look', c);
     check('the man on duty walks there and takes the cloth off', c.t != null && c.far > 40, c);
     await shot('duty');
-  }
+  });
 
-  if (on('gate')) {
+  await part('gate', async () => {
     const a = await ev(() => { const B = window.__bot; B.start('watch-gate'); B.walk([[-85.2, -16.5]]); const t = B.until(() => B.w().ask, 4); return {t, ask: B.w().ask, line: B.own()}; });
     log('the city\'s frame, a chip in the bag', a);
     check('the guard of «Досмотр» asks and there is a price', a.t != null && a.ask?.price === 60, a);
@@ -170,5 +192,5 @@ runBot('route-watch', async ({opt, log, check, shot, ev}) => {
     const b = await ev(() => { const B = window.__bot, {M, R} = B; const had = R.W.st.wallet; B.hold(1.4); const paid = had - R.W.st.wallet, r = {paid, taken: B.said('watch_bribe').length, refused: B.said('watch_refused').length, said: B.lines()}; if (r.refused) { g_wait(); } function g_wait() { M.advance(0.5); B.key('KeyE'); M.advance(0.4); r.shown = B.said('watch_shown')[0]; r.crimes = B.crimes(); } return r; });
     log('a word with the guard', b);
     check('he takes the money or he does not', (b.taken === 1 && b.paid === 60) || (b.refused === 1 && b.paid === 0 && !!b.shown), b);
-  }
+  });
 });

@@ -18,7 +18,7 @@ const FAR = 85, BEAM = 34;
 /** The beam: metres long, a share of the lens' angle; the box: its size and the angle of its open door. */
 const LONG = 2.7, NARROW = 0.6, BOX = [0.46, 0.62, 0.17], OPEN = 1.9;
 
-const SHELL = {c: 0xd9d6cc, r: 0.42, m: 0.02}, DARK = {c: 0x1a1e22, r: 0.4, m: 0.1}, STEEL = {c: 0x868f97, r: 0.4, m: 0.8}, CASE = {c: 0x59636b, r: 0.55, m: 0.25};
+const SHELL = {c: 0xd9d6cc, r: 0.42, m: 0.02}, DARK = {c: 0x1a1e22, r: 0.4, m: 0.1}, STEEL = {c: 0x868f97, r: 0.4, m: 0.8}, CASE = {c: 0x59636b, r: 0.55, m: 0.25}, CHALK = {c: 0xf4f1e8, r: 0.95, g: 0.12};
 const paint = (c, k = 1) => new THREE.MeshBasicMaterial({color: new THREE.Color(...c).multiplyScalar(k), toneMapped: false});
 const LAMPS = {green: [0.25, 1.5, 0.55], amber: [1.9, 0.95, 0.15], red: [2.2, 0.22, 0.12], dark: [0.02, 0.025, 0.03]};
 
@@ -57,6 +57,11 @@ function bracketOf(c) {
   k.add(cyl(0.05, 0.035, 0.006, 22), STEEL, {p: [0, -0.035, OUT]});
   k.add(bbox(0.028, 0.62, 0.028, 0.006), CASE, {p: [0.13, 0.33, 0.016]});
   k.add(tube([[0.13, 0.06, 0.03], [0.12, 0.02, 0.07], [0.05, 0.05, 0.12]], 0.008, 12, 7), P.rubber);
+  // Somebody pays for its silence: a chalk cross on the arm for who knows where to look.
+  if (c.honesty < 0.5) for (const r of [-Math.PI / 4, Math.PI / 4]) {
+    for (const s of [-1, 1]) k.add(bbox(0.002, 0.011, 0.08, 0.0006), CHALK, {p: [s * 0.0362, 0.02, 0.17], r: [r, 0, 0]});
+    k.add(bbox(0.011, 0.002, 0.08, 0.0006), CHALK, {p: [0, -0.0162, 0.17], r: [0, r, 0]});
+  }
   return k.merge().applyMatrix4(wallBasis(c.at, c.wall));
 }
 function coverGeometry() {

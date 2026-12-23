@@ -39,12 +39,12 @@ function archGeometry(w) {
   for (const z of [-0.33, 0.33]) for (let i = 0; i < 12; i++) k.add(bbox(w / 12 - 0.004, 0.0125, 0.05, 0.002), i % 2 ? P.yellow : DARK, {p: [-w / 2 + w / 24 + i * w / 12, 0.0065, z]});
   return k.merge();
 }
-/** The strips that carry its light: on the inner sides and towards both ways. `model`: over the lit strips of the place's own arch (models/make_lobby.py, arch), which say nothing. */
+/** The strips that carry its light: on the inner sides and towards both ways. `model`: over the lit strips of the place's own arch (models/make_lobby.py, arch), which say nothing, and round the small panels on its posts. */
 function lightGeometry(w, model) {
   const l = [], x = w / 2 + POST[0] / 2, put = (a, b, c, p) => { const g = new THREE.BoxGeometry(a, b, c); g.translate(...p); g.deleteAttribute('uv'); l.push(g); };
-  const z0 = model ? 0.170 : POST[1] / 2 + 0.008;
+  const z0 = model ? 0.157 : POST[1] / 2 + 0.008;
   for (const s of [-1, 1]) {
-    for (const z of [-1, 1]) put(0.028, model ? 1.66 : 1.72, 0.006, [s * x, model ? 1.33 : 1.24, z * z0]);
+    for (const z of [-1, 1]) for (const [y0, y1] of model ? [[0.50, 1.15], [1.57, 2.20]] : [[0.38, 2.10]]) put(0.028, y1 - y0, 0.006, [s * x, (y0 + y1) / 2, z * z0]);
     if (model) put(0.008, 1.67, 0.078, [s * (w / 2 - 0.015), 1.375, 0]); else put(0.006, 1.72, 0.022, [s * (w / 2 - 0.010), 1.24, 0]);
   }
   if (model) put(w - 0.02, 0.008, 0.088, [0, 2.303, 0]); else put(w - 0.1, 0.006, 0.03, [0, TALL - 0.004, 0]);

@@ -70,8 +70,9 @@ What others do, and what we take or leave:
 4. **A camera is a thing on a wall.** It has a body, a lens that goes its round and a
    lamp: green works, amber looks at you, red follows you and writes you down. What it
    sees goes to the law of ADR 0063 as any witness, after its delay. Its accuracy is the
-   share of deeds that it reports; one with honesty 0 looks and never tells (in the
-   technical way of the city somebody pays for that).
+   share of deeds that it reports; one with honesty 0 looks and never tells: in the
+   technical way of the city somebody pays for that, and a chalk cross on its arm says
+   so to who looks closely.
 5. **Every camera can be blinded by hand**: a cloth on the lens where the hand reaches,
    a shot, or the lever in a grey box that feeds two or three of them. A report that is
    still on its way is lost with it. Whoever sees the hand in the box minds that too.
