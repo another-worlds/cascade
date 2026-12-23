@@ -49,7 +49,10 @@ export function createSorter(R, carry) {
   });
 
   const water = leakWater(MAX);
-  group.add(water.runs, water.pool);
+  /** The same runs on the box in the hands; one waits unseen, so that its shader is ready. */
+  const runsOn = (i) => { const m = new THREE.Mesh(water.runs.geometry, water.runs.material); m.scale.set(...SIZES[i]); m.renderOrder = 2; return m; };
+  const unseen = runsOn(0); unseen.visible = false;
+  group.add(water.runs, water.pool, unseen);
 
   // In the hands and on the floor a parcel is the same box: its long side
   // across, the label to the player. The one without a label is a dark case.
@@ -64,6 +67,7 @@ export function createSorter(R, carry) {
     paint.color.set(o.d.color ?? '#9aa2aa');
     inner.add(new THREE.Mesh(boxes[o.size].body.geometry, material('paint')), new THREE.Mesh(boxes[o.size].band.geometry, paint), new THREE.Mesh(labelGeo(o.size), o.mesh.material));
     inner.children[2].renderOrder = 1; inner.rotation.y = SIDE;
+    if (o.d.kind === 'leak') inner.add(runsOn(o.size));
     return {inner, small, hold: [0, h - y * small, 0], size: [z, y, x]};
   });
   /** The turn of a parcel's thing when its box stands as the line carries it. */
@@ -435,9 +439,9 @@ export function createSorter(R, carry) {
         // The pool comes where it stands: under the light, on the table.
         const h = SIZES[o.size], still = o.at === 'table' || (o.at === 'in' && o.s0 >= d.stop - 0.05);
         o.pool = clamp(o.pool + (still ? dt / 5 : -dt * 3));
-        const k = 0.72 + 0.28 * Math.sqrt(o.pool);
+        const k = 0.52 + 0.48 * Math.sqrt(o.pool), deep = o.at === 'table' ? Math.min(k, (0.6 - Math.abs(o.p.z - T[2])) / (0.86 * h[2])) : k;
         water.runs.setMatrixAt(wet, m4.makeScale(h[0], h[1], h[2]).setPosition(o.p.x, o.p.y, o.p.z));
-        water.pool.setMatrixAt(wet++, m4.makeScale(h[0] * k, 1, h[2] * k).setPosition(o.p.x, o.p.y + 0.002, o.p.z));
+        water.pool.setMatrixAt(wet++, m4.makeScale(h[0] * k, 1, h[2] * deep).setPosition(o.p.x, o.p.y + 0.007, o.p.z));
       } else o.pool = 0;
     }
     for (const m of [water.runs, water.pool]) { m.count = wet; m.visible = wet > 0; if (wet) m.instanceMatrix.needsUpdate = true; }
