@@ -457,6 +457,48 @@ fn who_flees_across_the_open_ground_is_caught_up_and_stopped() {
 }
 
 #[test]
+fn who_is_far_behind_leaves_the_shot_to_the_other() {
+    let mut w = World::new(205);
+    let rover = stolen_rover(&mut w);
+    run(&mut w, 14.0);
+    let mut t = 0.0;
+    let flee = |w: &mut World| {
+        w.region.fleet.drive.throttle = 1.0;
+        let e = w.region.fleet.cars[rover].to_system([-0.5, 1.5, 0.0]);
+        w.set_person(&[e[0], e[1], e[2], 0.0, 0.0, 0.0, 2.0]);
+        run(w, 1.0 / 30.0);
+    };
+    while w.region.law.patrol.state != "chase" && t < 200.0 {
+        // He waits for them, then drives off when he is told to stop.
+        if w.region.law.patrol.state == "order" {
+            flee(&mut w);
+            t += 1.0 / 30.0;
+        } else {
+            run(&mut w, 0.5);
+            t += 0.5;
+        }
+    }
+    assert_eq!(w.region.law.patrol.state, "chase", "after {t:.0} s");
+    // The first car of the two is 300 m behind, the second one 25 m.
+    let two = w.region.law.patrol.cars.clone();
+    let c = &w.region.fleet.cars[rover];
+    let back = |m: f64| w.region.geo.xz(c.to_system([0.0, 0.0, m]));
+    let (far, near) = (back(300.0), back(25.0));
+    let yaw = (near[0] - far[0]).atan2(far[1] - near[1]);
+    w.fleet_place(two[0], far[0], far[1], yaw);
+    w.fleet_place(two[1], near[0], near[1], yaw);
+    let had = kinds(&w, "patrol_shot");
+    for _ in 0..150 {
+        flee(&mut w);
+    }
+    let id = &w.region.fleet.cars[two[1]].id;
+    let shot = |f: &&crate::mvp::FactRec| f.kind == "patrol_shot";
+    let by: Vec<_> = w.facts.iter().filter(shot).skip(had).collect();
+    assert!(by.len() >= 2, "{} shots", by.len());
+    assert!(by.iter().all(|f| f.data["car"] == id.as_str()));
+}
+
+#[test]
 fn who_dies_on_the_run_wakes_a_prisoner() {
     let mut w = World::new(205);
     let rover = stolen_rover(&mut w);

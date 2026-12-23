@@ -868,17 +868,17 @@ impl World {
             return;
         };
         let n = self.region.law.patrol.shots;
+        // In turn; who is far behind or sees nothing leaves it to the other.
         let cars = &self.region.law.patrol.cars;
-        let Some(&i) = cars.get(n as usize % cars.len().max(1)) else {
+        let Some((i, from, d)) = (0..cars.len()).find_map(|k| {
+            let i = cars[(n as usize + k) % cars.len()];
+            let from = self.region.fleet.cars[i].to_system([0.0, 2.35, -1.2]);
+            let d = dist(from, p);
+            (d <= def.fire_m && self.law_clear(from, p)).then_some((i, from, d))
+        }) else {
             return;
         };
-        let c = &self.region.fleet.cars[i];
-        let from = c.to_system([0.0, 2.35, -1.2]);
-        let d = dist(from, p);
-        if d > def.fire_m || !self.law_clear(from, p) {
-            return;
-        }
-        let shooter = c.id.clone();
+        let shooter = self.region.fleet.cars[i].id.clone();
         self.region.law.patrol.shots += 1;
         let warning = n == 0;
         let hit = !warning && luck(n * 7 + 3) < (1.05 - d / 95.0).clamp(0.2, 0.85);

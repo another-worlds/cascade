@@ -27,7 +27,10 @@ only death ends in another bed (EX-4). The review
    - *Wanted.* Level 1: pay. Level 2: arrest. Level 3: they fire at sight. Three
      small records make level 2.
    - *Arrested.* Two armoured cars come by road and order the player to stop. He
-     can give himself up, which takes a quarter off the sentence, or run.
+     can give himself up, which takes a quarter off the sentence, or run. Who runs is
+     fired at from a car within 75 m that has him in clear sight: first
+     over the head, then at the wheels or the legs, a shot every 1.8 s. The two fire in
+     turn, and who is far behind leaves it to the other.
 2. **A good name is kept apart from the record.** Each of six organisations has its
    own opinion, from −1000 to 1000. It moves prices in the shops, the market and
    the garage. To pay a fine closes the record and not the opinion. Who served the
