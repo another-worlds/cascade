@@ -681,6 +681,32 @@ fn who_beats_a_raid_off_is_paid_by_the_crate() {
 }
 
 #[test]
+fn a_truck_that_somebody_hides_behind_does_not_burn() {
+    let mut w = World::new(SEED);
+    let (truck, r) = raid_near(&mut w);
+    let k = w.region.squads.group(&r.foes[0]).unwrap();
+    let foe = w.region.squads.groups[k].men[0].pos;
+    let c = &w.region.fleet.cars[truck];
+    // The truck stands between him and the raiders for two minutes.
+    let side = -c.to_local(foe)[0].signum();
+    let xz = w.region.geo.xz(c.to_system([side * 2.4, 0.0, 0.0]));
+    for _ in 0..3600 {
+        if w.region.squads.raids[0].phase != "fight" {
+            break;
+        }
+        stand(&mut w, xz, 0.0);
+        tick(&mut w, 1.0 / 30.0);
+    }
+    let r = &w.region.squads.raids[0];
+    println!(
+        "{} {} hull {}",
+        r.phase, r.outcome, w.region.fleet.cars[truck].hull
+    );
+    assert!(!w.region.fleet.cars[truck].wreck);
+    assert_ne!(r.outcome, "lost");
+}
+
+#[test]
 fn who_takes_a_crate_is_one_of_the_raiders_and_wanted() {
     let mut w = World::new(SEED);
     let (truck, r) = raid_near(&mut w);
