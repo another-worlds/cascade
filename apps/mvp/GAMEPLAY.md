@@ -641,7 +641,9 @@ A broken part of a vehicle (`battery`, `motor`, `cooler`, `computer`, `steer`, `
 `region().forge.nodes` = `{kinds: {kind: {name, power, steps: [{id, name, n, s, power:
 'any'|'off'|'on', why, open, shut}], lock, reads: {a, b}, units: {unit: {open}}}},
 places: {vehicle: {kind: {p, yaw, pitch?, s, hang?}}}, jobs: {tire: {name, steps}}}`.
-`reads` and `units.open` count steps; `hang`: the free side where the tester goes.
+`reads` and `units.open` count steps. `p` is on the outer face of the body, and for `wheel`
+metres from the wheel's middle outward, clear of the vehicle's own hub; `hang`: the free side
+where the tester goes, in the mechanism's metres (+x to the person's right, +z to him).
 
 | Call | Meaning |
 | --- | --- |
