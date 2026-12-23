@@ -96,7 +96,7 @@ export function createBurn(R, shots) {
 
   // ---- two lamps for the pool: the nearest fire, the flare
   const hearth = new THREE.PointLight(0xff8b3c, 0, 46, 1.8), red = new THREE.PointLight(0xff2f1c, 0, 520, 1.7);
-  hearth.name = 'squads-fire'; red.name = 'squads-flare-light';
+  hearth.name = 'squads-fire'; red.name = 'squads-flare-light'; hearth.userData.air = red.userData.air = {unseen: true};
   view.scene.add(hearth, red);
 
   const fires = []; // {car, t0, burst, seed}

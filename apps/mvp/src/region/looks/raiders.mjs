@@ -265,7 +265,7 @@ function hold(B, r, P) {
   B.shineAt([-9.6, 1.4, -39.6], CYAN, 3.4, {r: 0.3}); strip(B, [-9.5, r.max[1] - 0.12, -41.8], [-9.5, r.max[1] - 0.12, -36.0], {mat: ['cyan', {glow: 3}], w: 0.05, power: 36, body: DARK});
   for (let i = 0; i < 5; i++) B.sweep('rubber', Array.from({length: 19}, (_, j) => { const t = j / 18, h = Math.sin(Math.PI * t); return [-9.36 - (0.42 + 0.17 * i) * h ** 0.8 - 0.07 * h * Math.sin(t * 11 + i * 2.1), FLOOR + 0.018, -39.5 + i * 0.1 + (2.9 - i * 0.16) * t]; }), 0.016, {n: 5});
   B.box(DARK, [-9.5, FLOOR, -36.86], [r.max[0], 0.13, -36.38], {cut: 0.015}); B.box('yellow', [-9.51, 0.05, -36.8], [-9.5, 0.09, -36.44], {cut: 0});
-  B.label('НЕ СПРАШИВАЙ,\nОТКУДА', [-20.8, 2.98, r.max[2] - 0.02], [0, 0, -1], 1.9, 0.54, {fg: '#ff6a55', bg: null, glow: 1.6, weight: 800}); B.shineAt([-20.8, 2.9, r.max[2] - 0.5], PINK, 2.2, {r: 0.2});
+  B.label('НЕ СПРАШИВАЙ,\nОТКУДА', [-14, 2.98, r.max[2] - 0.02], [0, 0, -1], 1.9, 0.54, {fg: '#ff6a55', bg: null, glow: 1.6, weight: 800}); B.shineAt([-14, 2.9, r.max[2] - 0.5], PINK, 2.2, {r: 0.2});
   bottle(B, [-26.12, FLOOR, -38.72], {r: 0.13, h: 1.25, mat: RUST2}); bottle(B, [-26.1, FLOOR, -39.06], {r: 0.13, h: 1.1, mat: 'teal'});
   // A rail along the ceiling for the hoist, chains.
   B.box('yellow', [-24, r.max[1] - 0.26, -37.2], [-9.4, r.max[1] - 0.12, -37.0], {cut: 0.01, grid: 1});

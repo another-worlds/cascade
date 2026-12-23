@@ -58,7 +58,7 @@ export function createImpacts({core, game, view, work}) {
 
   // A flash that lights what is round a hit: one lamp of the pool's sources.
   const lamp = new THREE.PointLight(0xffc070, 0, 14, 2);
-  lamp.name = 'impact-lamp';
+  lamp.name = 'impact-lamp'; lamp.userData.air = {unseen: true};
   root.add(lamp);
   let lampK = 0, lampPower = 0;
   const flashes = Array.from({length: 6}, () => { const s = glowSprite(new THREE.Color(1, 1, 1), 1, 0); s.visible = false; root.add(s); return {s, t0: -1, life: 0.1, size: 1}; });

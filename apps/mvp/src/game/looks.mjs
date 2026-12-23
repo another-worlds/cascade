@@ -25,7 +25,8 @@ const ROOMS = {
   cabin: {dust: 0.002, lampAir: 0.010, bloom: 0.07, shade: [0.96, 0.99, 1.03], contrast: 1.02, vignette: 0.18},
 };
 
-export function lookOf({place, room, day, smog}) {
+/** `open`: what a kit says of the ground outside its rooms (region/air.mjs). */
+export function lookOf({place, room, day, smog, open}) {
   const k = 0.12 + 0.88 * day;
   // The city: thick warm smog that glows toward the low sun, darker and colder overhead.
   const S = smog > 0 ? {level: true, height: 360, density: smog / 1500, sky: [0.150 * k, 0.118 * k, 0.092 * k], sun: [0.62 * k, 0.36 * k, 0.17 * k]} : NONE;
@@ -38,5 +39,6 @@ export function lookOf({place, room, day, smog}) {
     const l = Math.max(0.02, 0.3 * c[0] + 0.55 * c[1] + 0.15 * c[2]), g = Math.min(0.30, Math.max(0.05, l)) / l * 0.8;
     Object.assign(look, rest, {room: [c[0] * g, c[1] * g, c[2] * g, dust]});
   }
+  else if (open) Object.assign(look, open);
   return look;
 }

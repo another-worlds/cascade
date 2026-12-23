@@ -184,7 +184,7 @@ export function createLockers(ctx) {
   function lines(l) {
     if (!l.mine) return ['Шкафчик · чужой', ''];
     const n = items(l).length, a = `Ваш шкафчик · ${ctx.litres(used(l))} из ${CAP} л`;
-    if (!l.want) return [n ? a : 'Ваш шкафчик · пустой', 'E — открыть'];
+    if (!l.want) return [n ? a : 'Ваш шкафчик · пусто', 'E — открыть'];
     return [a, ctx.held ? 'E — положить сюда' : 'E — закрыть'];
   }
   function press(l, code) {

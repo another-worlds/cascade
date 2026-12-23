@@ -63,7 +63,7 @@ export function createThrows(R) {
   const pool = {};
   for (const k of Object.keys(THROWN)) pool[k] = Array.from({length: 3}, () => { const m = thingMesh(k, {kind: k}); m.visible = false; m.userData.busy = false; root.add(m); return m; });
   const flying = []; // {id, kind, path, dt, t0, end, m, axis, w, toks}
-  const lamp = new THREE.PointLight(0xffc890, 0, 70, 1.7); lamp.name = 'arms-burst'; view.scene.add(lamp);
+  const lamp = new THREE.PointLight(0xffc890, 0, 70, 1.7); lamp.name = 'arms-burst'; lamp.userData.air = {unseen: true}; view.scene.add(lamp);
   const L = {at: null, t: -9, k: 0, s: 0.4}, star = new THREE.Sprite(new THREE.SpriteMaterial({map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d', {willReadFrequently: true}), q = x.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.35, 'rgba(255,255,255,0.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(), color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending}));
   star.visible = false; star.renderOrder = 8; root.add(star);
   let jolt = 0;

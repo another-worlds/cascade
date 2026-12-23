@@ -57,7 +57,7 @@ export function createHeld(R) {
   const body = new THREE.Mesh(none, solid()), cell = new THREE.Mesh(none, solid()), fore = new THREE.Mesh(once('arms:fore', () => { const K = new Kit(); foreEnd(K); return K.merge(); }), solid());
   const flash = glowSprite(new THREE.Color(0xffffff), 0.12, 0.92);
   const hot = new THREE.Mesh(new THREE.CylinderGeometry(0.0232, 0.0232, 0.15, 24, 1, true).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: new THREE.Color(1, 0.26, 0.05).multiplyScalar(1.6), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending}));
-  const lamp = new THREE.PointLight(0xffd9a0, 0, 9, 2); lamp.name = 'arms-flash'; R.view.scene.add(lamp);
+  const lamp = new THREE.PointLight(0xffd9a0, 0, 9, 2); lamp.name = 'arms-flash'; lamp.userData.air = {unseen: true}; R.view.scene.add(lamp); // it lights, but does not glow in the air (game/air.mjs)
   const count = plate(0.034, 0.0215, 204, 129);
   root.add(body, cell, fore, flash, hot, count.mesh);
   R.view.scene.add(root);
@@ -98,7 +98,7 @@ export function createHeld(R) {
     const K = KIND[h.kind]; hip.p.set(...K.hip[0]); hip.q.copy(euler(...K.hip[1])); ads.set(0, -line, -K.far);
     flash.position.set(0, 0.03, bore - 0.02); hot.position.set(0, 0.03, -0.445);
     // The counter sits on the side that the eyes see, turned back to them.
-    count.mesh.position.set(h.kind === 'smg' ? -0.029 : h.kind === 'rifle' ? -0.031 : -0.037, 0.047, 0.044); count.mesh.rotation.set(0, -0.72, 0);
+    count.mesh.position.set(h.kind === 'shotgun' ? -0.040 : -0.038, 0.047, 0.044); count.mesh.rotation.set(0, -0.72, 0);
   }
   function letGo() {
     if (!S.id) return;

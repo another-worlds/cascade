@@ -79,7 +79,7 @@ export function createBoxes(ctx) {
         lines: () => {
           const n = items(e).length, d = e.data;
           if (on) return [`${d.name} · ${ctx.litres(used(e))} из ${ctx.litres(d.cap ?? 55)}`, ctx.held ? 'E — положить сюда · F — закрыть' : 'F — закрыть'];
-          return [`${d.name}${n ? ` · ${things(n)}` : ' · пустой'}`, ctx.held ? 'F — открыть' : 'E — взять двумя руками · F — открыть'];
+          return [`${d.name}${n ? ` · ${things(n)}` : ' · пусто'}`, ctx.held ? 'F — открыть' : 'E — взять двумя руками · F — открыть'];
         },
         press: (code) => {
           if (code === 'KeyF') return pull(e, !on);

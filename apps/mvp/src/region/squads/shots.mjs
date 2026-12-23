@@ -127,7 +127,7 @@ export function createShots(R) {
   view.scene.add(body);
   // ---- the light of a burst: one lamp for the pool
   const lamp = new THREE.PointLight(0xffb468, 0, 60, 1.8);
-  lamp.name = 'squads-burst'; view.scene.add(lamp);
+  lamp.name = 'squads-burst'; lamp.userData.air = {unseen: true}; view.scene.add(lamp);
   let lampAt = null, lampT = -9, lampK = 0;
 
   const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, -1), D = new THREE.Vector3(), Sc = new THREE.Vector3(), C = new THREE.Color();

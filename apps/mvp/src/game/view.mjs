@@ -222,7 +222,7 @@ export async function createView(world, places, opts = {}) {
     const day = atmo.skyBrightness ?? 0, up = norm(cameraWorld);
     // The day of the smog is the sun's height over the place, however high the eyes are.
     const sunUp = Math.max(0, Math.min(1, (up[0] * SUN[0] + up[1] * SUN[1] + up[2] * SUN[2] + 0.12) / 0.3));
-    const want = lookOf({place: here && hereD < 60_000 || inside ? here.id : 'space', room, day: sunUp, smog: dust.k});
+    const want = lookOf({place: here && hereD < 60_000 || inside ? here.id : 'space', room, day: sunUp, smog: dust.k, open: here?.kits.find((k) => k.open)?.open});
     const A = airUniform.value, S = want.smog;
     A.set([up[0], up[1], up[2], S.level ? hereD < 60_000 && here.id !== 'ship' && !car ? here.eye[1] : alt - 20 : 0, SUN[0], SUN[1], SUN[2], S.height, ...S.sky, S.density, ...S.sun, room && !room.sun ? 15 : 0, lite ? 0 : NEAR, 0, 0, 0]);
     sun.intensity *= 0.35 + 0.65 * sunThroughHaze();

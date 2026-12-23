@@ -438,7 +438,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     flash = new THREE.Group(); flash.visible = false;
     for (const r of [[0, 0, 0], [0, Math.PI / 2, 0], [Math.PI / 2, 0, 0]]) { const f = new THREE.Mesh(q, mat); f.rotation.set(...r); f.renderOrder = 7; if (r[1] || r[0]) { f.position.z = -0.28; f.scale.set(1.3, 0.55, 1); if (r[0]) f.rotation.set(Math.PI / 2, 0, Math.PI / 2); } else f.scale.set(0.75, 0.75, 1); flash.add(f); }
     muzzle.add(flash);
-    flashLight = new THREE.PointLight(0xffb060, 0, 18, 2); muzzle.add(flashLight);
+    flashLight = new THREE.PointLight(0xffb060, 0, 18, 2); flashLight.userData.air = {unseen: true}; muzzle.add(flashLight);
     turret = {
       yaw, pitch, muzzle,
       flash() { shot = now(); flash.visible = true; flash.rotation.z = Math.random() * 6.28; const k = 0.8 + Math.random() * 0.5; flash.scale.setScalar(k * (T.flash ?? 1)); flashLight.intensity = 60; },

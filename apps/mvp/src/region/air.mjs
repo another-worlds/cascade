@@ -30,6 +30,9 @@ const LOOK = {
   own: {dust: 0.0018, lampAir: 0.014, bloom: 0.09, shade: [0.95, 0.98, 1.04], contrast: 1.03, vignette: 0.22, exposure: 1},
 };
 
+/** Over the open ground there is no air: a lamp hardly glows, and only in the glass of the visor (game/looks.mjs). */
+const OPEN = {lampAir: 0.0008};
+
 /** Which air a room has: by the place and the room, or by the kind of the room. */
 const KIND = {hall: 'hall', vault: 'humid', mine: 'mine', tunnel: 'mine', room: 'office', airlock: 'office'};
 const ROOMS = {
@@ -141,7 +144,7 @@ export function roomsAir(id, {rooms, lampsOf = () => [], light, look = null}) {
     a.light.c = k > 0.999 ? lit(r) : lit(r).map((v) => v * k);
     return a;
   }
-  return {name: `rooms:${id}`, air, get beams() { return now?.beams ?? none; }, jets, glows, update() {}, material: {}, root: new THREE.Object3D()};
+  return {name: `rooms:${id}`, air, open: OPEN, get beams() { return now?.beams ?? none; }, jets, glows, update() {}, material: {}, root: new THREE.Object3D()};
 }
 
 const view = (id, label, place, x, z, look, hint = 0) => ({id: `look-${id}`, label, group: 'district', at: {place, x, z, look, hint}});
