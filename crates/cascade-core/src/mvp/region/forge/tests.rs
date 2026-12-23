@@ -169,6 +169,7 @@ fn a_barrel_of_own_ore_goes_from_two_ingots_to_the_range() {
     assert_eq!(m["parts"]["barrel"]["q"], 720);
     // The numbers of the hand are the numbers of the shot.
     let gun = w.forge_gun("carbine");
+    assert_eq!(w.fight.fighter.battery, gun.battery, "a new one is charged");
     assert!(
         (gun.range - 50.0 * (1.0 + 0.15 * 0.44)).abs() < 1e-9,
         "{gun:?}"
@@ -195,7 +196,10 @@ fn a_barrel_of_own_ore_goes_from_two_ingots_to_the_range() {
 #[test]
 fn the_pistol_in_the_hand_fires_by_its_own_numbers() {
     let mut w = World::new(1);
+    // Whatever the start before it left in the hand.
+    w.thing_make("wrench", Value::Null, TLoc::Hand);
     assert!(w.forge_setup("story_forge", "pistol").unwrap().is_ok());
+    assert_eq!(w.thing_in_hand().unwrap().kind, "pistol");
     let eye = stand(&mut w, [39.4, 1.65, -58.2]);
     w.set_body(Some(eye));
     let to = w.region.forge.data.target.c;
@@ -365,10 +369,29 @@ fn the_arm_does_it_for_a_fee_with_plain_quality() {
 #[test]
 fn every_module_changes_what_it_says() {
     let d = ForgeData::load();
+    let of = |id: &str, board: &str, what: &str, q: i64| {
+        let m = json!({"module": id, "board": board, "q": q});
+        let all = module_effects(&d, &m);
+        all.iter().find(|(k, _)| k == what).map_or(1.0, |x| x.1)
+    };
     for (id, m) in &d.modules {
-        assert!(!m.effect.is_empty(), "{id}");
+        assert!(!m.effect.is_empty() && !m.cost.is_empty(), "{id}");
+        // A crystal on the board: more of the same, and a price elsewhere
+        // that good material does not make bigger.
+        assert!(m.effect.keys().eq(m.boost.keys()), "{id}");
         for (what, e) in &m.effect {
-            let f = |q| module_factor(&d, id, what, q);
+            let (plain, strong) = (of(id, "", what, 500), of(id, "board_x", what, 500));
+            assert!((strong - plain) * e > 0.0, "{id} {what}");
+        }
+        for (what, e) in &m.cost {
+            assert!(!m.effect.contains_key(what), "{id} {what}");
+            assert_eq!(of(id, "", what, 500), 1.0);
+            for q in [0, 500, 1000] {
+                assert!((of(id, "board_x", what, q) - 1.0 - e).abs() < 1e-9);
+            }
+        }
+        for (what, e) in &m.effect {
+            let f = |q| of(id, "", what, q);
             assert!((f(500) - 1.0 - e).abs() < 1e-9, "{id} {what}");
             // Better material: more of the same, and never less than nothing.
             assert!(
@@ -448,10 +471,28 @@ fn every_module_changes_what_it_says() {
 }
 
 #[test]
+fn a_crystal_on_the_board_is_stronger_and_has_its_price() {
+    let mut w = World::new(1);
+    let eye = stand(&mut w, BENCH);
+    let (m0, g0, cap) = (money(&w), matter(&w), w.pack_volume().1);
+    w.forge_quick("recycler", json!({"board": "board_x"}), true);
+    let r = act(&mut w, eye, json!({"kind": "forge_take"}));
+    assert_eq!(r["ok"], true, "{r}");
+    let t = w.thing_in_hand().unwrap();
+    assert_eq!(t.module.as_ref().unwrap()["board"], "board_x");
+    assert_eq!((money(&w), matter(&w)), (m0, g0));
+    let r = act(&mut w, eye, json!({"kind": "forge_fit"}));
+    assert_eq!(r["target"], "suit", "{r}");
+    assert!(w.forge_bonus("suit", "thirst") < 0.51);
+    assert!((w.pack_volume().1 - cap * 0.9).abs() < 1e-6);
+}
+
+#[test]
 fn another_barrel_goes_on_an_opened_carbine() {
     let mut w = World::new(1);
     let eye = stand(&mut w, BENCH);
     let g0 = matter(&w);
+    w.fight.fighter.battery = 9;
     assert_eq!(w.forge_gun("carbine").range, 40.0);
     // A short barrel by itself, from the works' metal.
     let r = act(
@@ -504,6 +545,7 @@ fn another_barrel_goes_on_an_opened_carbine() {
     act(&mut w, eye, json!({"kind": "forge_take"}));
     let gun = w.forge_gun("carbine");
     assert_eq!(gun.range, 28.0);
+    assert_eq!(w.fight.fighter.battery, 9, "a changed one keeps its charge");
     assert!(
         w.thing(old.as_str().unwrap()).is_some(),
         "the old barrel is kept"

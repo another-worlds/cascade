@@ -42,6 +42,7 @@ export const SURFACES = {
   level: ['#16323f', 0.15, 0.0, {lamp: L('level')}], heat: ['#5b4a42', 0.4, 0.4, {lamp: L('heat')}],
   sight: ['#0c1216', 0.2, 0.0, {cabin: 0.4, lamp: L('sight')}],
   inkHull: ['#f2f3f1', 0.5, 0.0], // numbers on the hull's own paint
+  alarm: ['#b5301d', 0.42, 0.02, {cabin: 1}], // what is taken in a hurry: the extinguisher, a way out
 };
 export const NAMES = Object.keys(SURFACES);
 export const INDEX = Object.fromEntries(NAMES.map((n, i) => [n, i]));

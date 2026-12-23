@@ -65,7 +65,7 @@ export function createFit(R) {
     prompt() {
       if (!look) return null;
       const k = R.holdK(key()), n = low(look.thing.name);
-      return [look.what === 'fit' ? `Держите E — поставить: ${n}` : `Держите E — снять: ${n}`, k ? R.squares(k) : look.what === 'fit' ? `${look.name}: ${effectOf(data, look.thing.module?.module, look.thing.module?.q, 1)}` : ''];
+      return [look.what === 'fit' ? `Держите E — поставить: ${n}` : `Держите E — снять: ${n}`, k ? R.squares(k) : look.what === 'fit' ? `${look.name}: ${effectOf(data, look.thing.module, 1)}` : ''];
     },
     get look() { return look; },
     /** Where the next module of a vehicle goes: {center, normal} in its frame. */

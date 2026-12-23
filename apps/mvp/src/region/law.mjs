@@ -118,7 +118,8 @@ export function createLaw(R) {
     if (s !== state0) { state0 = s; stateT = 0; side = null; stuck = slip = 0; }
     stateT += dt;
     const r = riding(), act = l.patrol?.officer?.act;
-    cast.hands(cuffed() || (l.status === 'arrest' && act === 'cuff') ? 'cuffed' : l.status === 'arrest' && !r && l.patrol && L().patrol.state === 'arrest' && gaveUp ? 'up' : upT > 0.15 && !r ? 'up' : null);
+    // Cuffed hands go down while the wristband is up: one can still read what one is taken for.
+    cast.hands(R.devices.wrist?.open ? null : cuffed() || (l.status === 'arrest' && act === 'cuff') ? 'cuffed' : l.status === 'arrest' && !r && l.patrol && L().patrol.state === 'arrest' && gaveUp ? 'up' : upT > 0.15 && !r ? 'up' : null);
     cast.lock(cuffed());
     if (cuffed() || l.status === 'arrest') { if (R.W.tool) R.W.tool = null; }
     // At the gate the rear door opens and the player goes out by themselves.

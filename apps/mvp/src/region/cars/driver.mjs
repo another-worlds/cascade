@@ -25,7 +25,12 @@ export function createDriver(R, {cars, byId, defs}) {
     if (node) return [node.gate.slice()];
     return [[t.x, t.z]];
   }
-  const gateOf = (place) => data.nodes.find((n) => n.place === place)?.gate?.slice() ?? null;
+  const gateOf = (place) => data.nodes.find((n) => n.place === place)?.gate?.slice() ?? gateSpot(place);
+  /** A place beside a node (the garage) has a gate of its own: straight from the road to a stand the way led past its columns. */
+  function gateSpot(place) {
+    const s = g.places[place]?.spots?.find((q) => q.kind === 'gate');
+    return s ? geo.xz(g.frames[place].toSys([s.pos[0], 0, s.pos[2]])) : null;
+  }
 
   /** From a point to the target: the road's middle moved into the right lane, then the approach. */
   function way(from, target, o) {
