@@ -44,20 +44,50 @@ Object.assign(VOICES, {
     for (const [f, a] of [[46.5, 0.16], [47.1, 0.12], [139, 0.03]]) k.chain(k.osc('sine', f), k.gain(a), g);
     return {sources: k.sources};
   }},
+  /** Three pumps, each at its own pace: a soft thud, the water in the pipes. */
+  pumps: {bus: 'sfx', spatial: true, make(E, g) {
+    const k = kit(E), water = k.gain(0.20);
+    for (const [f, hz, a] of [[58, 1.31, 0.30], [66, 1.07, 0.24], [51, 1.58, 0.20]]) {
+      const am = k.gain(a * 0.55);
+      k.chain(k.osc('triangle', f), k.filt('lowpass', 190), am, g);
+      k.lfo(hz, a * 0.5, am.gain);
+    }
+    k.chain(k.noise('pink'), k.filt('bandpass', 760, 0.9), water, g);
+    k.lfo(1.31, 0.10, water.gain); k.lfo(0.23, 0.05, water.gain);
+    return {sources: k.sources};
+  }},
+  /** A winding engine: the motor's drone, the teeth of the gear, the rope on the drum. */
+  winch: {bus: 'sfx', spatial: true, make(E, g) {
+    const k = kit(E), teeth = k.gain(0.10), rope = k.gain(0.05);
+    k.chain(k.osc('sawtooth', 61.5), k.filt('lowpass', 250, 1.2), k.gain(0.26), g);
+    k.chain(k.osc('sine', 123.4), k.gain(0.07), g);
+    k.chain(k.noise('pink'), k.filt('bandpass', 980, 2.4), teeth, g);
+    k.lfo(8.6, 0.08, teeth.gain);
+    k.chain(k.noise('white'), k.filt('bandpass', 2900, 5), rope, g);
+    k.lfo(0.47, 0.04, rope.gain);
+    return {sources: k.sources};
+  }},
 });
 
-/** Where it sounds, in the city's metres: the voice, the point, the metres of full level and of silence, the level. */
+/** Where it sounds, in the city's metres: the voice, the point, the metres of full level and of silence, the level; room: the kind of room it stands in (a yard if not said). */
 const POINTS = [
   // «Двор 7»: the noodle bar, its tables, the laundry, the intakes of the tower.
   {voice: 'kitchen', at: [50.9, 22.1, -33.6], ref: 2.2, far: 24, gain: 0.085},
   {voice: 'murmur', at: [45.6, 22.0, -34.4], ref: 3, far: 18, gain: 0.05},
   {voice: 'drums', at: [40.3, 21.0, -31.2], ref: 2, far: 17, gain: 0.10},
   {voice: 'fans', at: [45.5, 30.0, -47.6], ref: 7, far: 44, gain: 0.085},
+  // «Проход 1»: the pumps behind the window, the air in the trench over the head.
+  {voice: 'pumps', at: [27.5, 21.0, -46.0], ref: 2.5, far: 22, gain: 0.11, room: 'passage'},
+  {voice: 'fans', at: [30.0, 25.6, -41.5], ref: 4, far: 22, gain: 0.045, room: 'passage'},
+  // «Колодец»: the winding engine in the wall, the works at the bottom of the shaft.
+  {voice: 'winch', at: [-1.2, 22.1, -34.0], ref: 3, far: 28, gain: 0.10, room: 'works'},
+  {voice: 'fans', at: [8.5, 13.0, -34.0], ref: 8, far: 36, gain: 0.11, room: 'works'},
 ];
 /** What is heard now and then: a one-shot, where, the seconds between two of them. */
 const NOW_AND_THEN = [
   {shot: 'clink', at: [50.4, 21.9, -33.4], ref: 2.5, far: 20, gain: 0.5, every: [3.5, 8]},
   {shot: 'clunk', at: [45.5, 26.6, -37.7], ref: 5, far: 40, gain: 0.16, every: [11, 26]},
+  {shot: 'clunk', at: [9.3, 19.0, -34.0], ref: 6, far: 40, gain: 0.20, every: [9, 21], room: 'works'},
   // The dispatcher over the stair.
   {shot: 'pa', at: [52.2, 27.4, -40.3], ref: 6, far: 34, gain: 0.20, every: [42, 70], then: ['announce', 2.0, 0.15]},
 ];
@@ -67,9 +97,8 @@ const NOW_AND_THEN = [
  * @param T the table @param o eye (the place's metres), room (its kind), t, rnd, toEar(p) from the place's metres, fall(d, ref, far), fire(name, o)
  */
 export function cityVoices(T, {eye, room, t, rnd, toEar, fall, fire}) {
-  // Through a doorway a yard is heard fainter.
-  const k0 = room === 'yard' ? 1 : 0.4;
-  const near = (q) => k0 * fall(Math.hypot(q.at[0] - eye[0], q.at[1] - eye[1], q.at[2] - eye[2]), q.ref, q.far);
+  // Through a doorway a place is heard fainter.
+  const near = (q) => (room === (q.room ?? 'yard') ? 1 : 0.4) * fall(Math.hypot(q.at[0] - eye[0], q.at[1] - eye[1], q.at[2] - eye[2]), q.ref, q.far);
   for (const q of POINTS) {
     const k = near(q);
     if (k > 0.004 && k * q.gain > (T[q.voice]?.gain ?? 0)) T[q.voice] = {gain: q.gain * k, pos: toEar(q.at), tc: 0.15};

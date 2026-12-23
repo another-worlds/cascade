@@ -92,112 +92,6 @@ def wash(k, w, mat):
         w.box(a, c, 4.92, 4.95, .02, .12, mat, 0)
 
 
-def passage1(k):
-    b, _, w = k.lined('pass1', 'x', {'-z': ('pipes', 'cabinet', 'panel', 'vent', 'panel', 'shutter'), '+z': ('door', 'vent', 'light', 'pipes', 'panel', 'cabinet')}, ('cold', 'warm', 'warm', 'warm', 'cold'), near=('court', 'well'), step=3.7, every=2, power=.9)
-    k.portal('x', 27, -44.5, -38.5, 4.4, .5)
-    # A fan turns over the way: its blades cut the light. The vending row glows blue, a joint in the pipes lets steam out.
-    k.tube((29.0, 4.36, -41.5), (29.0, 4.62, -41.5), 1.05, 'dark', n=28, caps=False)
-    k.tube((29.0, 4.44, -41.5), (29.0, 4.58, -41.5), .22, 'orange', n=16)
-    for i in range(4):
-        k.obox((29.0 + math.cos(i * math.pi / 2) * .6, 4.5, -41.5 + math.sin(i * math.pi / 2) * .6), (.8, .03, .26), 'steel', ry=-i * math.pi / 2, rx=.3, cut=.005)
-    k.area((29.0, 4.40, -41.5), DOWN, 1.5, 1.5, COLD, 85, spread=75)
-    k.beam([27.9, .0, -42.6, 30.1, 4.36, -40.4], COLD, .050, soft=.35, foot=.35, blades=4, speed=2.2)
-    k.area((31.9, 1.5, -43.55), (0, -.2, 1), 2.8, 1.4, 0x5ab4ff, 9)
-    k.jet((23.2, .0, -39.0), (-.1, 2.7, -.5), .14, .62, (.27, .27, .27), 1.4, speed=1.2)
-    k.jet((17.6, 3.1, -44.3), (.7, -.5, 1.7), .05, .42, (.40, .28, .17), 2.2, speed=2.4)
-    k.portal('x', 16, -44.5, -38.5, 4.4, .6, strip='cold')
-    k.sign(w['+z'], 35.9, 2.75, .03, 1.5, .36, 'НАСОСНАЯ 3', 'door')
-    for i, x in enumerate((19.5, 24)):
-        k.box((x, 3.35, -43.6), (x + 1.7, 3.95, -43.45), 'dark', .02)
-    s = Side(k, [19.5, 0, -43.45, 25.7, 4, -43.45], '-z')
-    k.sign(s, 20.35, 3.65, -.01, 1.6, .5, 'БЕРЕГИ ГОЛОВУ', 'warn')
-    k.sign(s, 24.85, 3.65, -.01, 1.6, .5, 'КАРТЫ ПАМЯТИ', 'food')
-
-
-def well(k):
-    q = R['well']
-    b = q['box']
-    hx0, bottom, hz0, hx1, _, hz1 = PLAN['sight']['shaft']
-    ring = [p for p in k.eyes('well') if not (hx0 < p[0] < hx1 and hz0 < p[2] < hz1)]
-    k.room('well', 15, eyes=ring + k.eyes('pass1', 'pass2', step=3))
-    holes = k.holes(PLAN['rooms'], q)
-    low = [*b[:4], 4.3, b[5]]
-    bays = {'-x': ('panel', 'cabinet', 'vpipes'), '+x': ('glass', 'door', 'panel', 'vpipes'), '-z': ('vent', 'light', 'panel', 'pipes'), '+z': ('door', 'glass', 'vent', 'panel')}
-    w = {}
-    for s in ('-x', '+x', '-z', '+z'):
-        w[s] = k.wall(low, s, holes[s], bays[s], 4.0)
-        k.wall(b, s, (), ['panel', 'vpipes', 'pipes', 'vent', 'glass'], 4.0, lo=4.9, light=0)
-        w[s].box(w[s].t0, w[s].t1, 4.3, 4.92, .0, .6, 'dark', .04)
-    k.gallery(w['+x'], w['+x'].t0, w['+x'].t1, 4.62)
-    k.gallery(w['+z'], w['+z'].t0, w['+z'].t1, 4.62)
-    for s in ('-x', '+x', '-z', '+z'):
-        # A line of light under the gallery, another behind the ledge that washes the works above.
-        wash(k, w[s], 'warm' if 'x' in s else 'cold')
-        if s in ('+x', '+z'):
-            v = w[s]
-            for i in range(round((v.t1 - v.t0) / 4)):
-                v.box(v.t0 + 1.1 + i * 4, v.t0 + 2.9 + i * 4, 4.40, 4.45, -1.15, -1.0, 'cold', 0)
-    for x in (6.1, 10.9):
-        for z in (-44, -39, -34, -29, -24):
-            k.box((x - .3, 8.36, z - .7), (x + .3, 8.5, z + .7), 'dark', .02)
-            k.box((x - .22, 8.33, z - .6), (x + .22, 8.36, z + .6), 'cold', 0)
-    k.floor(b, 'z', .8, skip=(hx0, hz0, hx1, hz1))
-    e = [b[0] - .5, b[2] - .5, b[3] + .5, b[5] + .5]
-    for p, r in (((e[0], e[1]), (e[2], hz0 - .3)), ((e[0], hz1 + .3), (e[2], e[3])), ((e[0], hz0 - .3), (hx0 - .3, hz1 + .3)), ((hx1 + .3, hz0 - .3), (e[2], hz1 + .3))):
-        k.box((p[0], -.7, p[1]), (r[0], -.6, r[1]), 'dark', 0)
-    # The kerb of the shaft.
-    for p, r in (((hx0 - .3, hz0 - .3), (hx1 + .3, hz0)), ((hx0 - .3, hz1), (hx1 + .3, hz1 + .3)), ((hx0 - .3, hz0), (hx0, hz1)), ((hx1, hz0), (hx1 + .3, hz1))):
-        k.box((p[0], -.9, p[1]), (r[0], .015, r[1]), 'hazard', .01)
-    k.box((b[0] - .3, 4.32, -36.2), (hx0, 4.5, -35.8), 'dark', .02)
-    # The hoist over it: two beams, a trolley, the lamps that light the drop.
-    for x in (6.1, 10.9):
-        k.box((x - .22, 8.6, b[2] - .3), (x + .22, 9.4, b[5] + .3), 'orange', .04)
-        k.box((x - .32, 8.5, b[2] - .3), (x + .32, 8.6, b[5] + .3), 'dark', .02)
-    k.box((5.4, 9.4, -36.2), (11.6, 10.1, -32), 'dark', .06)
-    k.box((6.4, 9.0, -35.6), (10.6, 9.4, -32.6), 'steel', .04)
-    for x in (6.5, 10.5):
-        k.tube((x, 9.6, -34.1), (x + .01, 9.6, -33.2), .5, 'steel', n=20)
-    k.ceiling([b[0], 0, b[2], b[3], 10.5, b[5]], 'z', 4.0, lamps='cold', power=0, every=9)
-    for x, z in ((3, -43), (13.4, -43), (2.5, -34), (2.5, -25), (13.9, -34), (8.5, -24.6)):
-        k.tube((x, 8.9, z), (x, 4.3, z), .02, 'rubber', n=6, caps=False)
-        k.tube((x, 4.3, z), (x, 4.02, z), .1, 'dark', n=14, r2=.28)
-        k.tube((x, 4.04, z), (x, 4.0, z), .24, 'warm' if x < 9 else 'cold', n=14)
-        down(k, (x, 3.98, z), SODIUM if x < 9 else COLD, 1.35, angle=84)
-    k.portal('x', 0, -28, -22, 4.3, .6, strip='amber')
-    # Two floods on the hoist shine down the shaft; the works at the bottom shine up; warm steam rises between.
-    for z in (-38.2, -29.8):
-        k.box((8.1, 8.05, z - .5), (8.9, 8.55, z + .5), 'dark', .04)
-        k.box((8.2, 8.0, z - .4), (8.8, 8.05, z + .4), 'cold', 0)
-        k.spot((8.5, 7.95, z), (8.5, -30, z + (1.2 if z < -34 else -1.2)), 0xdceeff, 2300, angle=46, soft=.5, reach=46, air=.10, radius=.3)
-    k.area((8.5, -44.5, -34), (0, 1, 0), 6, 11, 0xff7a2a, 2600)
-    k.beam([5.1, -46, -39.9, 11.9, 1.2, -28.1], 0xff7a2a, .010, soft=.12, foot=3.0)
-    for x, z, h in ((6.6, -37.6, 15), (10.6, -31.0, 17), (7.2, -30.2, 13)):
-        k.jet((x, -13, z), (.6, h, .7), .7, 2.3, (.42, .25, .15), .34, (.30, .12, .03), speed=1.5)
-    k.jet((15.3, .0, -38.0), (-.3, 2.5, .2), .16, .55, (.24, .26, .28), 1.2, speed=1.0)
-    k.sign(w['-z'], 8, 3.35, -.03, 4.4, .6, 'ГРУЗОВАЯ ШАХТА 2', 'place', 'Держись за поручень · до дна 46 м')
-    k.sign(w['+x'], -44, 3.0, .0, 1.5, .36, 'ДИСПЕТЧЕР', 'door')
-    # The shaft itself.
-    k.room('shaft', 9, eyes=[(x, y, z) for x, y, z in ring if hx0 - 1 < x < hx1 + 1 and hz0 - 1.2 < z < hz1 + 1.2] + [(p[0], 1.9, p[2]) for p in ring[::3]])
-    k.shaft([hx0, bottom, hz0, hx1, -.9, hz1])
-    # The freight platform that goes up and down in it.
-    k.room('shaft-lift', 10)
-    g = len(k.rooms) - 1
-    at = -20.0
-    k.box((hx0 + .7, at - .5, hz0 + .7), (hx1 - .7, at, hz1 - .7), 'dark', .05)
-    k.box((hx0 + .8, at, hz0 + .8), (hx1 - .8, at + .04, hz1 - .8), 'plate', 0)
-    for p, q2 in (((hx0 + .7, hz0 + .7), (hx1 - .7, hz0 + .85)), ((hx0 + .7, hz1 - .85), (hx1 - .7, hz1 - .7))):
-        k.box((p[0], at, p[1]), (q2[0], at + .14, q2[1]), 'hazard', 0)
-        k.box((p[0] + .3, at - .56, p[1]), (q2[0] - .3, at - .5, q2[1]), 'amber', 0)
-    k.t_crates([hx0 + 1.1, at + .04, hz0 + 1.3, hx1 - 1.1, at + 2.5, hz0 + 3.8], '-z')
-    k.t_crates([hx0 + 1.4, at + .04, hz0 + 4.9, hx1 - 1.6, at + 1.4, hz0 + 7.2], '-z')
-    k.t_crates([hx0 + 1.1, at + .04, hz1 - 3.7, hx1 - 1.2, at + 2.5, hz1 - 1.4], '-z')
-    for x in (hx0 + .55, hx1 - .55):
-        for z in (hz0 + .55, hz1 - .55):
-            k.box((x - .2, at - .7, z - .2), (x + .2, at + .5, z + .2), 'orange', .03)
-    k.rooms[g]['moving'] = True
-    k.moving.append({'room': g, 'kind': 'lift', 'move': [0, 15.2, 0], 'back': [0, -22, 0], 'speed': 1.6, 'wait': 6})
-
-
 def passage2(k):
     b, _, w = k.lined('pass2', 'x', {'-z': ('shutter', 'glass', 'shutter', 'pipes', 'door', 'shutter', 'cabinet'), '+z': ('panel', 'shutter', 'panel', 'panel')}, ('warm', 'warm', 'warm', 'cold', 'warm', 'warm', 'warm'), near=('well', 'cross', 'shop'), step=3.7, light=2, every=3, power=.9)
     k.portal('x', -13.2, -28, -22, 4.6, .5, strip='amber')
@@ -531,8 +425,6 @@ def main():
     k = Dress('hub', 7, PLAN['rooms'], paint=PAINT, glow=GLOW, pools=True)
     house(k)
     to_train(k)
-    passage1(k)
-    well(k)
     passage2(k)
     cross(k)
     terminal(k)
@@ -545,12 +437,12 @@ def main():
         c = [(t['box'][i] + t['box'][i + 3]) / 2 for i in range(3)]
         home = next((i for i, q in enumerate(k.rooms) if q['name'] in R and all(R[q['name']]['box'][a] - .5 <= c[a] <= R[q['name']]['box'][a + 3] + .5 for a in (0, 2))), None)
         if home is None:
-            continue  # it stands in a place with a kit of its own (make_court.py)
+            continue  # it stands in a place with a kit of its own (make_court.py, make_lane.py, make_well.py)
         k.group, k.dens = home, 20
         k.thing(t)
-    # «Двор 7» has a kit of its own: here only its light, at the two mouths that open into it.
-    k.area((38.3, 2.1, -41.5), (-1, -.15, 0), 5.0, 3.6, 0x9ccdf5, 24)
+    # «Двор 7» and «Колодец» have kits of their own: here only their light, at the mouths that open into them.
     k.area((47.2, 1.5, -48.0), (0, -.2, -1), 2.7, 2.4, 0x9ccdf5, 9)
+    k.area((.35, 2.2, -25.0), (-1, -.12, 0), 5.0, 3.6, 0xc2d9dc, 20)
     # The light of the spots where people stand and walk.
     stuff = PLAN['things'] + PLAN['berth_things']
     for g, q in enumerate(k.rooms):
@@ -559,8 +451,7 @@ def main():
             continue
         k.group = g
         for x, y, z in grid(b, 5 if q['name'] == 'berth' else 2.2, (1.15,), .5):
-            hx0, _, hz0, hx1, _, hz1 = PLAN['sight']['shaft']
-            if q['name'] == 'well' and hx0 < x < hx1 and hz0 < z < hz1 or any(t['box'][0] - .04 < x < t['box'][3] + .04 and t['box'][2] - .04 < z < t['box'][5] + .04 and t['box'][4] > 1.1 for t in stuff):
+            if any(t['box'][0] - .04 < x < t['box'][3] + .04 and t['box'][2] - .04 < z < t['box'][5] + .04 and t['box'][4] > 1.1 for t in stuff):
                 continue
             k.probe((x, y, z))
     if MODE != 'nocull':

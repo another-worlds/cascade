@@ -435,7 +435,7 @@ def strelka():
     m.k = 0.16
     v, blocks, rooms = VOL['strelka'], HUB['blocks'], [r['box'] for r in HUB['rooms']]
     lane = (-44, -13.5, 340, 1.5)  # the metro runs over the roofs here
-    busy = [(q[0] - 1, q[2] - 1, q[3] + 1, q[5] + 1) for q in v if q[1] < 18] + [lane, (10, -96, 66, -48), (33, -48, 56, -12), (65, -73, 73, -62.5)]
+    busy = [(q[0] - 1, q[2] - 1, q[3] + 1, q[5] + 1) for q in v if q[1] < 18] + [lane, (10, -96, 66, -48), (33, -48, 56, -12), (4, -42.5, 14, -25.5), (65, -73, 73, -62.5)]
     for q in blocks:
         x0, y0, z0, x1, y1, z1 = q
         if (x0, z0) == (21, -100):
