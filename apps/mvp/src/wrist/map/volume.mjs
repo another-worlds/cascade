@@ -60,9 +60,9 @@ export function createVolume({band, relief, rect, boxes = []}) {
     // The painted relief and a thin grid of one kilometre: the model's scale.
     fragmentShader: /* glsl */`uniform sampler2D uMap; varying vec2 vU, vP; ${CUT}
       void main() { cut(); vec2 e = min(vU, 1.0 - vU) * vec2(${W}.0, ${H}.0), q = abs(fract(vP - 0.5) - 0.5) / fwidth(vP);
-        float grid = 1.0 - smoothstep(0.4, 1.4, min(q.x, q.y));
+        float grid = 1.0 - smoothstep(0.25, 1.15, min(q.x, q.y));
         vec3 t = texture2D(uMap, vU).rgb; t *= 0.80 * pow(max(dot(t, vec3(0.2126, 0.7152, 0.0722)), 0.004) / 0.09, 0.45); // more light and shade than on the flat map
-        gl_FragColor = vec4(mist(t + vec3(0.024, 0.105, 0.138) * grid), uOn * smoothstep(0.0, 1100.0, min(e.x, e.y)));
+        gl_FragColor = vec4(mist(t + vec3(0.013, 0.058, 0.077) * grid), uOn * smoothstep(0.0, 1100.0, min(e.x, e.y)));
         #include <colorspace_fragment>
         gl_FragDepth = clamp(vD, 0.0, 0.999); }`,
     transparent: true, depthWrite: true, side: THREE.DoubleSide,

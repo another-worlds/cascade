@@ -114,9 +114,9 @@ export function createThingsApp(X) {
   function near(p) {
     const eye = m.game.eyeWorld(), out = [];
     for (const [id, f] of Object.entries(m.g.frames)) for (const s of m.places[id]?.spots ?? []) {
-      if (s.kind !== 'locker' && s.kind !== 'shelf') continue;
+      if (s.kind !== 'shelf' && (s.kind !== 'locker' || s.owner !== 'player')) continue; // other people's lockers are locked
       const d = dist(f.toSys(s.pos), eye);
-      if (d < 60) out.push({name: s.name ?? (s.kind === 'locker' ? 'Шкафчик' : 'Полка'), icon: 'lock', d, n: (p.lockers?.[`${id}/${s.id}`] ?? []).length});
+      if (d < 60) out.push({name: s.name ?? (s.kind === 'locker' ? 'Ваш шкафчик' : 'Полка'), icon: 'lock', d, n: (p.lockers?.[`${id}/${s.id}`] ?? []).length});
     }
     for (const t of p.world ?? []) if (t.pos && (t.cap ?? spec(t).cap)) out.push({name: t.name, icon: 'cargo', d: dist(t.pos, eye), n: (t.items ?? []).length});
     return out.sort((a, b) => a.d - b.d).slice(0, 3);
