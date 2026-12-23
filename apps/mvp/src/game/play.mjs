@@ -358,6 +358,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     extras.region?.before(dt);
     core.step(g.flight, dt);
     S = g.S = readShip(core.ship());
+    if (g.settle) S.pos = mad(S.pos, qrot(S.q, [0, 1, 0]), -g.settle); // the legs give at the touch (cockpit/controls.mjs)
     // Refused input after a quantum exit: the core moves to flight at once.
     if (prevMode === MODE.travel && S.mode !== MODE.travel) {
       g.checks.log.push({t: +g.t.toFixed(2), ev: 'qt-exit', mode: S.mode});
