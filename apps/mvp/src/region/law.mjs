@@ -124,7 +124,7 @@ export function createLaw(R) {
     cast.lock(cuffed());
     if (cuffed() || l.status === 'arrest') { if (R.W.tool) R.W.tool = null; }
     // At the gate the rear door opens when the guard is there, and the player goes out by themselves.
-    if (brought() && stateT > 2.6 && (stateT > 7 || met(r.car))) out();
+    if (brought() && stateT > 2.6 && (stateT > 8 || met(r.car))) out();
     greet(dt);
   }
   let gaveUp = false;
@@ -135,12 +135,12 @@ export function createLaw(R) {
     const S = R.st.prison, q = S?.guards?.find((x) => x.id === S.guide), f = g.frames.prison;
     return q && f ? f.toSys([q.pos[0], q.pos[1] + 1.5, q.pos[2]]) : null;
   }
-  /** Does he stand behind the car's rear door already? */
+  /** Does he stand behind the car's rear door already (prison/guards.rs, `prison_car_door`)? */
   function met(c) {
     const p = guard();
     if (!p) return true;
-    const q = qunrot(c.q, sub(p, c.pos));
-    return q[2] > c.def.len / 2 && Math.hypot(q[0], q[2] - c.def.len / 2) < 6;
+    const q = qunrot(c.q, sub(p, c.pos)), e = c.def.seats[2].exit;
+    return Math.hypot(q[0] - e[0], q[2] - e[2] - 2) < 1.5;
   }
   // The first look out of the car goes to him and with him for a moment, until
   // the player's own hand turns the head.
