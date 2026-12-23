@@ -505,6 +505,7 @@ The scene is drawn in light, and the last pass brings it to the screen (ADR 0070
 | a screen, a sign, a mark painted in the colours of the screen | `toneMapped: false`; an own shader ends with `#include <tonemapping_fragment>`. The page turns it into the light that comes back as the same colour |
 | a glow that is added (`AdditiveBlending`) | the same, and the material passes `markAdditive` (every tree that goes through `prepare` or `view.warm` does) |
 | a soft glow with ordinary blending | plain light: leave `toneMapped` on |
+| a thing, a hand, a person in a room whose light can go out | `dimAll(sh)` for a standard material, `withDark(sh)` and `roomLight(-vViewPosition)` where the light is baked (`region/daily/dark.mjs`); `solidMaterial()` of `things.mjs` has it |
 | a dark see-through plate | blending is in light now, so `opacity` is `1 - (1 - a) ** 2.2` for the look of `a`; a bright faint plate needs a tenth of it |
 | an own shader without `colorspace_fragment` | its colours were those of the screen: `pow(c, vec3(2.2))` first |
 | a picture drawn into a target of your own | `target.isXRRenderTarget = true; target.texture.internalFormat = 'RGBA8'` keeps its colours as they are |
