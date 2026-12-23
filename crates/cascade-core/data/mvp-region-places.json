@@ -440,7 +440,14 @@
       {"id":"mast_84_34","kind":"mast","min":[83.78,0,33.78],"max":[84.22,15,34.22],"style":"mast","hidden":true},
       {"id":"mast_-27_92","kind":"mast","min":[-27.22,0,91.78],"max":[-26.78,15,92.22],"style":"mast","hidden":true},
       {"id":"mast_84_-70","kind":"mast","min":[83.78,0,-70.22],"max":[84.22,15,-69.78],"style":"mast","hidden":true},
-      {"id":"waysign_1","kind":"waysign","min":[12.2,0,107.85],"max":[13.8,2.6,108.15],"style":"waysign","hidden":true}
+      {"id":"waysign_1","kind":"waysign","min":[12.2,0,107.85],"max":[13.8,2.6,108.15],"style":"waysign","hidden":true},
+      {"id":"hub_lobby_plant_body","kind":"fixture","min":[-48.94,0,-19.01],"max":[-48.41,0.5,-18.49],"style":"none","hidden":true},
+      {"id":"hub_lockers_sink_body","kind":"fixture","min":[-68.83,0,-21.99],"max":[-68.17,0.92,-21.48],"style":"none","hidden":true},
+      {"id":"hub_canteen_tea_body","kind":"fixture","min":[-69.28,0,-23.08],"max":[-68.48,1.5,-22.61],"style":"none","hidden":true},
+      {"id":"hub_canteen_stove_body","kind":"fixture","min":[-71.29,0,-23.18],"max":[-70.57,0.92,-22.61],"style":"none","hidden":true},
+      {"id":"hub_canteen_fridge_body","kind":"fixture","min":[-73.99,0,-34.91],"max":[-73.34,1.76,-34.25],"style":"none","hidden":true},
+      {"id":"hub_control_tea_body","kind":"fixture","min":[-62.39,4.4,-31.7],"max":[-61.92,5.9,-30.9],"style":"none","hidden":true},
+      {"id":"hub_control_chest_body","kind":"fixture","min":[-61.44,4.4,-23.08],"max":[-60.62,5.24,-22.61],"style":"none","hidden":true}
     ],
     "floors": [
       {"id":"lobby_lock_floor","min":[-57,-8],"max":[-53.8,-5.2],"y":0,"in":"lobby_lock"},
@@ -577,7 +584,28 @@
       {"id":"park_3","kind":"park","pos":[-64.3,0,24],"yaw":-180},
       {"id":"park_4","kind":"park","pos":[-69.7,0,24],"yaw":-180},
       {"id":"charge_1","kind":"charge","pos":[-56.2,1.15,17.74],"yaw":-180},
-      {"id":"charge_2","kind":"charge","pos":[-67,1.15,17.74],"yaw":-180}
+      {"id":"charge_2","kind":"charge","pos":[-67,1.15,17.74],"yaw":-180},
+      {"id":"hub_lobby_switch_1","kind":"use","pos":[-54.18,1.23,-21.95],"use":"switch","foot":[-54.18,0,-22],"yaw":-180,"room":"hub_lobby"},
+      {"id":"hub_lobby_switch_2","kind":"use","pos":[-54.38,1.23,-9.05],"use":"switch","foot":[-54.38,0,-9],"yaw":0,"room":"hub_lobby"},
+      {"id":"hub_lockers_switch_1","kind":"use","pos":[-63.05,1.23,-13.98],"use":"switch","foot":[-63,0,-13.98],"yaw":90,"room":"hub_lockers"},
+      {"id":"hub_canteen_switch_1","kind":"use","pos":[-54.18,1.23,-22.65],"use":"switch","foot":[-54.18,0,-22.6],"yaw":0,"room":"hub_canteen"},
+      {"id":"hub_control_switch_1","kind":"use","pos":[-48.45,5.63,-37.38],"use":"switch","foot":[-48.4,4.4,-37.38],"yaw":90,"room":"hub_control"},
+      {"id":"hub_lobby_radio","kind":"use","pos":[-56.7,1.42,-21.8],"use":"radio","foot":[-56.7,0,-22],"yaw":-180,"room":"hub_lobby"},
+      {"id":"hub_lobby_fire","kind":"use","pos":[-61,0.95,-9.13],"use":"fire","foot":[-61,0,-9],"yaw":0,"room":"hub_lobby","things":[{"kind":"extinguisher"}]},
+      {"id":"hub_lobby_plant","kind":"use","pos":[-48.7,0.62,-18.75],"use":"plant","foot":[-48.4,0,-18.75],"yaw":90,"room":"hub_lobby"},
+      {"id":"hub_lobby_note","kind":"use","pos":[-62.08,1.45,-21.98],"use":"note","foot":[-62.083,0,-22],"yaw":-180,"room":"hub_lobby","note":"hub_lost"},
+      {"id":"hub_lockers_sink","kind":"use","pos":[-68.5,1.02,-21.7],"use":"sink","foot":[-68.5,0,-22],"yaw":-180,"room":"hub_lockers"},
+      {"id":"hub_lockers_shower","kind":"use","pos":[-63.65,1.12,-21.88],"use":"shower","foot":[-63.65,0,-22],"yaw":-180,"room":"hub_lockers"},
+      {"id":"hub_lockers_note","kind":"use","pos":[-73.98,1.45,-12.42],"use":"note","foot":[-74,0,-12.425],"yaw":-90,"room":"hub_lockers","note":"hub_locker"},
+      {"id":"hub_canteen_tea","kind":"use","pos":[-68.88,1.1,-22.96],"use":"tea","foot":[-68.88,0,-22.6],"yaw":0,"room":"hub_canteen","price":1},
+      {"id":"hub_canteen_stove","kind":"use","pos":[-70.93,0.98,-22.9],"use":"stove","foot":[-70.928,0,-22.6],"yaw":0,"room":"hub_canteen"},
+      {"id":"hub_canteen_fridge","kind":"use","pos":[-73.34,1.1,-34.58],"use":"fridge","foot":[-74,0,-34.58],"yaw":-90,"room":"hub_canteen","store":90,"owner":"pereval","things":[{"kind":"ration"},{"kind":"ration"},{"kind":"bottle"}]},
+      {"id":"hub_canteen_medkit","kind":"use","pos":[-64.56,1.46,-43.83],"use":"medkit","foot":[-64.56,0,-44],"yaw":-180,"room":"hub_canteen","store":12,"owner":"pereval","things":[{"kind":"medpen"},{"kind":"medpen"}],"aid":true},
+      {"id":"hub_canteen_fire","kind":"use","pos":[-63.97,0.95,-43.87],"use":"fire","foot":[-63.973,0,-44],"yaw":-180,"room":"hub_canteen","things":[{"kind":"extinguisher"}]},
+      {"id":"hub_bell","kind":"use","pos":[-54.2,1.08,-40.85],"use":"bell","foot":[-54.2,1.02,-40.85],"yaw":-180,"npc":"hub_cook","on":"top"},
+      {"id":"hub_control_tea","kind":"use","pos":[-62.04,5.5,-31.3],"use":"tea","foot":[-62.4,4.4,-31.3],"yaw":-90,"room":"hub_control"},
+      {"id":"hub_control_chest","kind":"use","pos":[-61.03,5.06,-23.08],"use":"chest","foot":[-61.031,4.4,-22.6],"yaw":0,"room":"hub_control","store":60,"owner":"pereval","things":[{"kind":"battery"},{"kind":"chip","name":"Чип со сводкой смены"}]},
+      {"id":"hub_control_note","kind":"use","pos":[-48.42,5.85,-39.62],"use":"note","foot":[-48.4,4.4,-39.621],"yaw":90,"room":"hub_control","note":"hub_control"}
     ],
     "decor": [
       {"kind":"portal","id":"gate_board","pos":[0,0,113.2],"w":7.4,"h":6.8,"text":"РЦ «Перевал»"},
@@ -766,7 +794,12 @@
       {"id":"ice_stock_2_1","kind":"crate","min":[-7.28,0,-11.2],"max":[-6.08,1.22,-10],"style":"crate","good":"ice","n":1},
       {"id":"ice_stock_2_2","kind":"crate","min":[-7.28,0,-9.88],"max":[-6.08,2.44,-8.68],"style":"crate","good":"ice","n":2},
       {"id":"ice_stock_3_1","kind":"crate","min":[-5.96,0,-11.2],"max":[-4.76,2.44,-10],"style":"crate","good":"ice","n":2},
-      {"id":"ice_stock_3_2","kind":"crate","min":[-5.96,0,-9.88],"max":[-4.76,2.44,-8.68],"style":"crate","good":"ice","n":2}
+      {"id":"ice_stock_3_2","kind":"crate","min":[-5.96,0,-9.88],"max":[-4.76,2.44,-8.68],"style":"crate","good":"ice","n":2},
+      {"id":"icework_office_chest_body","kind":"fixture","min":[-62.69,0,-19.99],"max":[-61.87,0.84,-19.52],"style":"none","hidden":true},
+      {"id":"icework_crew_tea_body","kind":"fixture","min":[-55.4,0,-32.99],"max":[-54.6,1.5,-32.52],"style":"none","hidden":true},
+      {"id":"icework_crew_stove_body","kind":"fixture","min":[-53.42,0,-32.99],"max":[-52.7,0.92,-32.42],"style":"none","hidden":true},
+      {"id":"icework_crew_fridge_body","kind":"fixture","min":[-52.26,0,-29.71],"max":[-51.61,1.76,-29.05],"style":"none","hidden":true},
+      {"id":"icework_crew_sink_body","kind":"fixture","min":[-65.19,0,-28.21],"max":[-64.68,0.92,-27.56],"style":"none","hidden":true}
     ],
     "floors": [
       {"id":"main_lock_floor","min":[-59.3,-8],"max":[-56.7,-5.2],"y":0,"in":"main_lock"},
@@ -846,7 +879,21 @@
       {"id":"ice_filler","kind":"npc","pos":[20,0.16,28.6],"yaw":-90,"pose":"tablet","role":"заправщица цистерн","name":"Нора Свен","suit":true},
       {"id":"park_1","kind":"park","pos":[-16,0,34],"yaw":-180},
       {"id":"park_2","kind":"park","pos":[-21.4,0,34],"yaw":-180},
-      {"id":"park_3","kind":"park","pos":[-26.8,0,34],"yaw":-180}
+      {"id":"park_3","kind":"park","pos":[-26.8,0,34],"yaw":-180},
+      {"id":"icework_office_switch_1","kind":"use","pos":[-59.98,1.23,-19.95],"use":"switch","foot":[-59.98,0,-20],"yaw":-180,"room":"office"},
+      {"id":"icework_office_switch_2","kind":"use","pos":[-56.98,1.23,-9.05],"use":"switch","foot":[-56.98,0,-9],"yaw":0,"room":"office"},
+      {"id":"icework_crew_switch_1","kind":"use","pos":[-59.98,1.23,-20.65],"use":"switch","foot":[-59.98,0,-20.6],"yaw":0,"room":"crew"},
+      {"id":"icework_office_radio","kind":"use","pos":[-59.1,1.42,-9.2],"use":"radio","foot":[-59.104,0,-9],"yaw":0,"room":"office"},
+      {"id":"icework_office_fire","kind":"use","pos":[-65.07,0.95,-17.18],"use":"fire","foot":[-65.2,0,-17.184],"yaw":-90,"room":"office","things":[{"kind":"extinguisher"}]},
+      {"id":"icework_office_chest","kind":"use","pos":[-62.28,0.66,-19.52],"use":"chest","foot":[-62.28,0,-20],"yaw":-180,"room":"office","store":60,"owner":"kupol","things":[{"kind":"wrench"},{"kind":"cup"}]},
+      {"id":"icework_office_note","kind":"use","pos":[-65.18,1.45,-11.65],"use":"note","foot":[-65.2,0,-11.651],"yaw":-90,"room":"office","note":"ice_pump"},
+      {"id":"icework_crew_tea","kind":"use","pos":[-55,1.1,-32.64],"use":"tea","foot":[-55,0,-33],"yaw":-180,"room":"crew"},
+      {"id":"icework_crew_stove","kind":"use","pos":[-53.06,0.98,-32.7],"use":"stove","foot":[-53.06,0,-33],"yaw":-180,"room":"crew"},
+      {"id":"icework_crew_fridge","kind":"use","pos":[-52.26,1.1,-29.38],"use":"fridge","foot":[-51.6,0,-29.377],"yaw":90,"room":"crew","store":90,"owner":"kupol","things":[{"kind":"ration"},{"kind":"ration"},{"kind":"bottle"}]},
+      {"id":"icework_crew_sink","kind":"use","pos":[-64.9,1.02,-27.88],"use":"sink","foot":[-65.2,0,-27.885],"yaw":-90,"room":"crew"},
+      {"id":"icework_crew_medkit","kind":"use","pos":[-57.41,1.46,-20.77],"use":"medkit","foot":[-57.408,0,-20.6],"yaw":0,"room":"crew","store":12,"owner":"kupol","things":[{"kind":"medpen"},{"kind":"medpen"}],"aid":true},
+      {"id":"icework_crew_shower","kind":"use","pos":[-59.08,1.12,-20.72],"use":"shower","foot":[-59.082,0,-20.6],"yaw":0,"room":"crew"},
+      {"id":"icework_crew_note","kind":"use","pos":[-62.08,1.45,-20.62],"use":"note","foot":[-62.084,0,-20.6],"yaw":0,"room":"crew","note":"ice_crew"}
     ],
     "decor": [
       {"kind":"portal","id":"gate_board","pos":[0,0,63.3],"w":7.4,"h":6.8,"text":"Водозавод «Ледник»"},
@@ -1027,7 +1074,13 @@
       {"id":"mast_-52_12","kind":"mast","min":[-52.22,0,11.78],"max":[-51.78,15,12.22],"style":"mast","hidden":true},
       {"id":"mast_-10_84","kind":"mast","min":[-10.22,0,83.78],"max":[-9.78,15,84.22],"style":"mast","hidden":true},
       {"id":"mast_-50_-62","kind":"mast","min":[-50.22,0,-62.22],"max":[-49.78,15,-61.78],"style":"mast","hidden":true},
-      {"id":"waysign_1","kind":"waysign","min":[12.2,0,106.85],"max":[13.8,2.6,107.15],"style":"waysign","hidden":true}
+      {"id":"waysign_1","kind":"waysign","min":[12.2,0,106.85],"max":[13.8,2.6,107.15],"style":"waysign","hidden":true},
+      {"id":"smelter_office_chest_body","kind":"fixture","min":[29.29,0,-19.99],"max":[30.11,0.84,-19.52],"style":"none","hidden":true},
+      {"id":"smelter_rest_tea_body","kind":"fixture","min":[39.69,0,-33.39],"max":[40.49,1.5,-32.92],"style":"none","hidden":true},
+      {"id":"smelter_rest_stove_body","kind":"fixture","min":[38.52,0,-33.39],"max":[39.24,0.92,-32.82],"style":"none","hidden":true},
+      {"id":"smelter_rest_fridge_body","kind":"fixture","min":[42.18,0,-33.39],"max":[42.84,1.76,-32.74],"style":"none","hidden":true},
+      {"id":"smelter_rest_sink_body","kind":"fixture","min":[52.88,0,-23.93],"max":[53.39,0.92,-23.27],"style":"none","hidden":true},
+      {"id":"smelter_rest_plant_body","kind":"fixture","min":[30.03,0,-21.14],"max":[30.55,0.5,-20.61],"style":"none","hidden":true}
     ],
     "floors": [
       {"id":"melt_hall_floor","min":[-45,-53],"max":[27.6,-7],"y":0,"in":"melt_hall"},
@@ -1104,7 +1157,22 @@
       {"id":"smelter_guard","kind":"guard","pos":[-8,0,98],"yaw":-180,"pose":"stand","role":"охрана","name":"Пост ворот","post":[-8,0,98],"suit":true},
       {"id":"park_1","kind":"park","pos":[-14,0,34],"yaw":-180},
       {"id":"park_2","kind":"park","pos":[-19.4,0,34],"yaw":-180},
-      {"id":"park_3","kind":"park","pos":[-24.8,0,34],"yaw":-180}
+      {"id":"park_3","kind":"park","pos":[-24.8,0,34],"yaw":-180},
+      {"id":"smelter_office_switch_1","kind":"use","pos":[42.02,1.23,-19.95],"use":"switch","foot":[42.02,0,-20],"yaw":-180,"room":"office"},
+      {"id":"smelter_office_switch_2","kind":"use","pos":[42.02,1.23,-7.05],"use":"switch","foot":[42.02,0,-7],"yaw":0,"room":"office"},
+      {"id":"smelter_rest_switch_1","kind":"use","pos":[42.02,1.23,-20.65],"use":"switch","foot":[42.02,0,-20.6],"yaw":0,"room":"rest"},
+      {"id":"smelter_office_chest","kind":"use","pos":[29.7,0.66,-19.52],"use":"chest","foot":[29.695,0,-20],"yaw":-180,"room":"office","store":60,"owner":"pereval","things":[{"kind":"battery"},{"kind":"medpen"}]},
+      {"id":"smelter_office_medkit","kind":"use","pos":[29.37,1.46,-10.66],"use":"medkit","foot":[29.2,0,-10.656],"yaw":-90,"room":"office","store":12,"owner":"pereval","things":[{"kind":"medpen"},{"kind":"medpen"}],"aid":true},
+      {"id":"smelter_office_note","kind":"use","pos":[29.22,1.45,-15.06],"use":"note","foot":[29.2,0,-15.058],"yaw":-90,"room":"office","note":"smelter_office"},
+      {"id":"smelter_rest_tea","kind":"use","pos":[40.09,1.1,-33.04],"use":"tea","foot":[40.09,0,-33.4],"yaw":-180,"room":"rest","price":1},
+      {"id":"smelter_rest_stove","kind":"use","pos":[38.88,0.98,-33.1],"use":"stove","foot":[38.88,0,-33.4],"yaw":-180,"room":"rest"},
+      {"id":"smelter_rest_fridge","kind":"use","pos":[42.51,1.1,-32.74],"use":"fridge","foot":[42.51,0,-33.4],"yaw":-180,"room":"rest","store":90,"owner":"pereval","things":[{"kind":"ration"},{"kind":"ration"},{"kind":"bottle"}]},
+      {"id":"smelter_rest_sink","kind":"use","pos":[53.1,1.02,-23.6],"use":"sink","foot":[53.4,0,-23.6],"yaw":90,"room":"rest"},
+      {"id":"smelter_rest_shower","kind":"use","pos":[52.19,1.12,-33.28],"use":"shower","foot":[52.19,0,-33.4],"yaw":-180,"room":"rest"},
+      {"id":"smelter_rest_radio","kind":"use","pos":[29.57,1.42,-20.8],"use":"radio","foot":[29.572,0,-20.6],"yaw":0,"room":"rest"},
+      {"id":"smelter_rest_fire","kind":"use","pos":[29.33,0.95,-23.17],"use":"fire","foot":[29.2,0,-23.173],"yaw":-90,"room":"rest","things":[{"kind":"extinguisher"}]},
+      {"id":"smelter_rest_plant","kind":"use","pos":[30.29,0.62,-20.9],"use":"plant","foot":[30.289,0,-20.6],"yaw":0,"room":"rest"},
+      {"id":"smelter_rest_note","kind":"use","pos":[29.22,1.45,-26.25],"use":"note","foot":[29.2,0,-26.253],"yaw":-90,"room":"rest","note":"smelter_rest"}
     ],
     "decor": [
       {"kind":"portal","id":"gate_board","pos":[0,0,111],"w":7.4,"h":6.8,"text":"Литейная «Горн»"},
@@ -1316,7 +1384,13 @@
       {"id":"mast_-14_4","kind":"mast","min":[-14.22,0,3.78],"max":[-13.78,13,4.22],"style":"mast","hidden":true},
       {"id":"mast_80_-10","kind":"mast","min":[79.78,0,-10.22],"max":[80.22,13,-9.78],"style":"mast","hidden":true},
       {"id":"mast_-26_-58","kind":"mast","min":[-26.22,0,-58.22],"max":[-25.78,13,-57.78],"style":"mast","hidden":true},
-      {"id":"waysign_1","kind":"waysign","min":[13.8,0,60.45],"max":[15.4,2.6,60.75],"style":"waysign","hidden":true}
+      {"id":"waysign_1","kind":"waysign","min":[13.8,0,60.45],"max":[15.4,2.6,60.75],"style":"waysign","hidden":true},
+      {"id":"works_fitters_sink_body","kind":"fixture","min":[35.01,0,-51.18],"max":[35.52,0.92,-50.52],"style":"none","hidden":true},
+      {"id":"works_crew_tea_body","kind":"fixture","min":[35.01,0,-18.25],"max":[35.48,1.5,-17.45],"style":"none","hidden":true},
+      {"id":"works_crew_stove_body","kind":"fixture","min":[35.01,0,-20.15],"max":[35.58,0.92,-19.43],"style":"none","hidden":true},
+      {"id":"works_crew_fridge_body","kind":"fixture","min":[35.01,0,-16.24],"max":[35.66,1.76,-15.58],"style":"none","hidden":true},
+      {"id":"works_crew_chest_body","kind":"fixture","min":[35.01,0,-31.49],"max":[35.48,0.84,-30.67],"style":"none","hidden":true},
+      {"id":"works_crew_plant_body","kind":"fixture","min":[68.46,0,-32.29],"max":[68.99,0.5,-31.77],"style":"none","hidden":true}
     ],
     "floors": [
       {"id":"main_lock_floor","min":[50.7,-12],"max":[53.3,-9.2],"y":0,"in":"main_lock"},
@@ -1413,7 +1487,26 @@
       {"id":"park_1","kind":"park","pos":[2,0,14],"yaw":-180},
       {"id":"park_2","kind":"park","pos":[7.4,0,14],"yaw":-180},
       {"id":"park_3","kind":"park","pos":[-3.4,0,14],"yaw":-180},
-      {"id":"charge_1","kind":"charge","pos":[4.7,1.15,7.94],"yaw":-180}
+      {"id":"charge_1","kind":"charge","pos":[4.7,1.15,7.94],"yaw":-180},
+      {"id":"works_fitters_switch_1","kind":"use","pos":[39.02,1.23,-53.95],"use":"switch","foot":[39.02,0,-54],"yaw":-180,"room":"fitters"},
+      {"id":"works_fitters_switch_2","kind":"use","pos":[53.12,1.23,-33.05],"use":"switch","foot":[53.12,0,-33],"yaw":0,"room":"fitters"},
+      {"id":"works_range_switch_1","kind":"use","pos":[39.02,1.23,-54.65],"use":"switch","foot":[39.02,0,-54.6],"yaw":0,"room":"range"},
+      {"id":"works_crew_switch_1","kind":"use","pos":[53.12,1.23,-32.35],"use":"switch","foot":[53.12,0,-32.4],"yaw":-180,"room":"crew"},
+      {"id":"works_crew_switch_2","kind":"use","pos":[53.02,1.23,-13.05],"use":"switch","foot":[53.02,0,-13],"yaw":0,"room":"crew"},
+      {"id":"works_fitters_fire","kind":"use","pos":[46.55,0.95,-33.13],"use":"fire","foot":[46.546,0,-33],"yaw":0,"room":"fitters","things":[{"kind":"extinguisher"}]},
+      {"id":"works_fitters_sink","kind":"use","pos":[35.3,1.02,-50.85],"use":"sink","foot":[35,0,-50.85],"yaw":-90,"room":"fitters"},
+      {"id":"works_fitters_radio","kind":"use","pos":[35.2,1.42,-42.69],"use":"radio","foot":[35,0,-42.687],"yaw":-90,"room":"fitters"},
+      {"id":"works_fitters_note","kind":"use","pos":[62.41,1.45,-33.02],"use":"note","foot":[62.412,0,-33],"yaw":0,"room":"fitters","note":"works_fitters"},
+      {"id":"works_range_note","kind":"use","pos":[35.36,1.45,-60.98],"use":"note","foot":[35.363,0,-61],"yaw":-180,"room":"range","note":"works_range"},
+      {"id":"works_crew_tea","kind":"use","pos":[35.36,1.1,-17.85],"use":"tea","foot":[35,0,-17.85],"yaw":-90,"room":"crew","price":1},
+      {"id":"works_crew_stove","kind":"use","pos":[35.3,0.98,-19.79],"use":"stove","foot":[35,0,-19.79],"yaw":-90,"room":"crew"},
+      {"id":"works_crew_fridge","kind":"use","pos":[35.66,1.1,-15.91],"use":"fridge","foot":[35,0,-15.91],"yaw":-90,"room":"crew","store":90,"owner":"pereval","things":[{"kind":"ration"},{"kind":"ration"},{"kind":"bottle"}]},
+      {"id":"works_crew_medkit","kind":"use","pos":[35.32,1.46,-32.23],"use":"medkit","foot":[35.319,0,-32.4],"yaw":-180,"room":"crew","store":12,"owner":"pereval","things":[{"kind":"medpen"},{"kind":"medpen"}],"aid":true},
+      {"id":"works_crew_chest","kind":"use","pos":[35.48,0.66,-31.08],"use":"chest","foot":[35,0,-31.082],"yaw":-90,"room":"crew","store":60,"owner":"pereval","things":[{"kind":"part"},{"kind":"tester"}]},
+      {"id":"works_crew_plant","kind":"use","pos":[68.7,0.62,-32.03],"use":"plant","foot":[69,0,-32.031],"yaw":90,"room":"crew"},
+      {"id":"works_crew_shower","kind":"use","pos":[68.88,1.12,-21.6],"use":"shower","foot":[69,0,-21.6],"yaw":90,"room":"crew"},
+      {"id":"works_crew_radio","kind":"use","pos":[68.8,1.42,-31.38],"use":"radio","foot":[69,0,-31.38],"yaw":90,"room":"crew"},
+      {"id":"works_crew_note","kind":"use","pos":[42.58,1.45,-32.38],"use":"note","foot":[42.579,0,-32.4],"yaw":-180,"room":"crew","note":"works_crew"}
     ],
     "decor": [
       {"kind":"portal","id":"gate_board","pos":[-2,0,62.3],"w":7.4,"h":6.8,"text":"Мехцех «Север»","side":-1},
@@ -1604,7 +1697,14 @@
       {"id":"mast_46_40","kind":"mast","min":[45.78,0,39.78],"max":[46.22,12,40.22],"style":"mast","hidden":true},
       {"id":"mast_60_-8","kind":"mast","min":[59.78,0,-8.22],"max":[60.22,12,-7.78],"style":"mast","hidden":true},
       {"id":"mast_-20_2","kind":"mast","min":[-20.22,0,1.78],"max":[-19.78,12,2.22],"style":"mast","hidden":true},
-      {"id":"waysign_1","kind":"waysign","min":[13.2,0,61.85],"max":[14.8,2.6,62.15],"style":"waysign","hidden":true}
+      {"id":"waysign_1","kind":"waysign","min":[13.2,0,61.85],"max":[14.8,2.6,62.15],"style":"waysign","hidden":true},
+      {"id":"farm_nursery_sink_body","kind":"fixture","min":[-2.38,0,-25.39],"max":[-1.72,0.92,-24.88],"style":"none","hidden":true},
+      {"id":"farm_nursery_plant_body","kind":"fixture","min":[11.74,0,-13.54],"max":[12.26,0.5,-13.01],"style":"none","hidden":true},
+      {"id":"farm_nursery_plant_2_body","kind":"fixture","min":[15.86,0,-13.54],"max":[16.38,0.5,-13.01],"style":"none","hidden":true},
+      {"id":"farm_commons_tea_body","kind":"fixture","min":[36.1,0,-13.48],"max":[36.9,1.5,-13.01],"style":"none","hidden":true},
+      {"id":"farm_commons_fridge_body","kind":"fixture","min":[47.37,0,-13.66],"max":[48.03,1.76,-13.01],"style":"none","hidden":true},
+      {"id":"farm_commons_chest_body","kind":"fixture","min":[30.08,0,-25.39],"max":[30.9,0.84,-24.92],"style":"none","hidden":true},
+      {"id":"farm_commons_plant_body","kind":"fixture","min":[24.43,0,-13.54],"max":[24.95,0.5,-13.01],"style":"none","hidden":true}
     ],
     "floors": [
       {"id":"main_lock_floor","min":[7.7,-12],"max":[10.3,-9.2],"y":0,"in":"main_lock"},
@@ -1689,7 +1789,27 @@
       {"id":"farm_loader","kind":"npc","pos":[25.2,0.16,28.6],"yaw":90,"pose":"work","role":"грузчик","name":"Бен Ортега","suit":true},
       {"id":"park_1","kind":"park","pos":[-3,0,22],"yaw":-180},
       {"id":"park_2","kind":"park","pos":[-8.4,0,22],"yaw":-180},
-      {"id":"park_3","kind":"park","pos":[-13.8,0,22],"yaw":-180}
+      {"id":"park_3","kind":"park","pos":[-13.8,0,22],"yaw":-180},
+      {"id":"farm_packing_switch_1","kind":"use","pos":[-14.78,1.23,-25.35],"use":"switch","foot":[-14.78,0,-25.4],"yaw":-180,"room":"packing"},
+      {"id":"farm_packing_switch_2","kind":"use","pos":[-4.05,1.23,-15.88],"use":"switch","foot":[-4,0,-15.88],"yaw":90,"room":"packing"},
+      {"id":"farm_nursery_switch_1","kind":"use","pos":[10.22,1.23,-25.35],"use":"switch","foot":[10.22,0,-25.4],"yaw":-180,"room":"nursery"},
+      {"id":"farm_nursery_switch_2","kind":"use","pos":[10.02,1.23,-13.05],"use":"switch","foot":[10.02,0,-13],"yaw":0,"room":"nursery"},
+      {"id":"farm_commons_switch_1","kind":"use","pos":[35.22,1.23,-25.35],"use":"switch","foot":[35.22,0,-25.4],"yaw":-180,"room":"commons"},
+      {"id":"farm_commons_switch_2","kind":"use","pos":[21.65,1.23,-15.88],"use":"switch","foot":[21.6,0,-15.88],"yaw":-90,"room":"commons"},
+      {"id":"farm_packing_fire","kind":"use","pos":[-25.94,0.95,-13.13],"use":"fire","foot":[-25.937,0,-13],"yaw":0,"room":"packing","things":[{"kind":"extinguisher"}]},
+      {"id":"farm_packing_note","kind":"use","pos":[-27.07,1.45,-13.02],"use":"note","foot":[-27.068,0,-13],"yaw":0,"room":"packing","note":"farm_packing"},
+      {"id":"farm_nursery_sink","kind":"use","pos":[-2.05,1.02,-25.1],"use":"sink","foot":[-2.053,0,-25.4],"yaw":-180,"room":"nursery"},
+      {"id":"farm_nursery_plant","kind":"use","pos":[12,0.62,-13.3],"use":"plant","foot":[12.002,0,-13],"yaw":0,"room":"nursery"},
+      {"id":"farm_nursery_plant_2","kind":"use","pos":[16.12,0.62,-13.3],"use":"plant","foot":[16.12,0,-13],"yaw":0,"room":"nursery"},
+      {"id":"farm_nursery_note","kind":"use","pos":[-3.38,1.45,-25.05],"use":"note","foot":[-3.4,0,-25.048],"yaw":-90,"room":"nursery","note":"farm_nursery"},
+      {"id":"farm_commons_tea","kind":"use","pos":[36.5,1.1,-13.36],"use":"tea","foot":[36.5,0,-13],"yaw":0,"room":"commons"},
+      {"id":"farm_commons_stove","kind":"use","pos":[26.4,1,-25.02],"use":"stove","foot":[26.4,0.95,-25.02],"yaw":-180,"room":"commons","on":"top"},
+      {"id":"farm_commons_fridge","kind":"use","pos":[47.7,1.1,-13.66],"use":"fridge","foot":[47.695,0,-13],"yaw":0,"room":"commons","store":90,"owner":"free","things":[{"kind":"ration"},{"kind":"ration"},{"kind":"bottle"}]},
+      {"id":"farm_commons_radio","kind":"use","pos":[35.2,1.42,-13.2],"use":"radio","foot":[35.196,0,-13],"yaw":0,"room":"commons"},
+      {"id":"farm_commons_medkit","kind":"use","pos":[21.77,1.46,-19.11],"use":"medkit","foot":[21.6,0,-19.11],"yaw":-90,"room":"commons","store":12,"owner":"free","things":[{"kind":"medpen"},{"kind":"medpen"}],"aid":true},
+      {"id":"farm_commons_chest","kind":"use","pos":[30.5,0.66,-24.92],"use":"chest","foot":[30.495,0,-25.4],"yaw":-180,"room":"commons","store":60,"owner":"free","things":[{"kind":"cup"},{"kind":"medpen"}]},
+      {"id":"farm_commons_plant","kind":"use","pos":[24.69,0.62,-13.3],"use":"plant","foot":[24.691,0,-13],"yaw":0,"room":"commons"},
+      {"id":"farm_commons_note","kind":"use","pos":[21.62,1.45,-25.01],"use":"note","foot":[21.6,0,-25.012],"yaw":-90,"room":"commons","note":"farm_commons"}
     ],
     "decor": [
       {"kind":"portal","id":"gate_board","pos":[0,0,63],"w":7.4,"h":6.8,"text":"Оранжереи","side":1},
@@ -1907,7 +2027,10 @@
       {"id":"mast_-10_26","kind":"mast","min":[-10.22,0,25.78],"max":[-9.78,8,26.22],"style":"mast","hidden":true},
       {"id":"mast_38_-28","kind":"mast","min":[37.78,0,-28.22],"max":[38.22,8,-27.78],"style":"mast","hidden":true},
       {"id":"mast_16_24","kind":"mast","min":[15.78,0,23.78],"max":[16.22,8,24.22],"style":"mast","hidden":true},
-      {"id":"waysign_1","kind":"waysign","min":[11.2,0,43.85],"max":[12.8,2.6,44.15],"style":"waysign","hidden":true}
+      {"id":"waysign_1","kind":"waysign","min":[11.2,0,43.85],"max":[12.8,2.6,44.15],"style":"waysign","hidden":true},
+      {"id":"camp_sleep_chest_body","kind":"fixture","min":[-33.26,0,-16.88],"max":[-32.44,0.84,-16.41],"style":"none","hidden":true},
+      {"id":"camp_sleep_sink_body","kind":"fixture","min":[-37.49,0,-16.92],"max":[-36.83,0.92,-16.41],"style":"none","hidden":true},
+      {"id":"camp_mess_tea_body","kind":"fixture","min":[-18.79,0,-25.59],"max":[-17.99,1.5,-25.12],"style":"none","hidden":true}
     ],
     "floors": [
       {"id":"sleep_lock_floor","min":[-32.8,-16],"max":[-30.2,-13.8],"y":0,"in":"sleep_lock"},
@@ -1997,7 +2120,22 @@
       {"id":"loader_1","kind":"loader","pos":[27.95,0,10],"dock":"dock_1","yaw":90,"panel":[27.95,1.05,10],"drop":[28.6,0,4],"tail":[25,1.2,5.4]},
       {"id":"park_1","kind":"park","pos":[-16,0,14],"yaw":-180},
       {"id":"park_2","kind":"park","pos":[-21,0,14],"yaw":-180},
-      {"id":"charge_1","kind":"charge","pos":[-18.5,1.15,7.94],"yaw":-180}
+      {"id":"charge_1","kind":"charge","pos":[-18.5,1.15,7.94],"yaw":-180},
+      {"id":"camp_sleep_switch_1","kind":"use","pos":[-30.48,1.23,-16.45],"use":"switch","foot":[-30.48,0,-16.4],"yaw":0,"room":"sleep"},
+      {"id":"camp_mess_switch_1","kind":"use","pos":[-7.98,1.23,-15.45],"use":"switch","foot":[-7.98,0,-15.4],"yaw":0,"room":"mess"},
+      {"id":"camp_tools_switch_1","kind":"use","pos":[9.02,1.23,-18.45],"use":"switch","foot":[9.02,0,-18.4],"yaw":0,"room":"tools"},
+      {"id":"camp_sleep_chest","kind":"use","pos":[-32.84,0.66,-16.88],"use":"chest","foot":[-32.845,0,-16.4],"yaw":0,"room":"sleep","store":60,"owner":"free","things":[{"kind":"battery"},{"kind":"bottle"}]},
+      {"id":"camp_sleep_sink","kind":"use","pos":[-37.16,1.02,-16.7],"use":"sink","foot":[-37.16,0,-16.4],"yaw":0,"room":"sleep"},
+      {"id":"camp_sleep_note","kind":"use","pos":[-25.42,1.45,-23.06],"use":"note","foot":[-25.4,0,-23.064],"yaw":90,"room":"sleep","note":"camp_sleep"},
+      {"id":"camp_mess_stove","kind":"use","pos":[-6.76,0.95,-21.6],"use":"stove","foot":[-6.76,0.9,-21.6],"yaw":90,"room":"mess","on":"top"},
+      {"id":"camp_mess_tea","kind":"use","pos":[-18.39,1.1,-25.24],"use":"tea","foot":[-18.39,0,-25.6],"yaw":-180,"room":"mess"},
+      {"id":"camp_mess_radio","kind":"use","pos":[-19.4,1.42,-18.94],"use":"radio","foot":[-19.6,0,-18.938],"yaw":-90,"room":"mess"},
+      {"id":"camp_mess_medkit","kind":"use","pos":[-7.47,1.46,-15.57],"use":"medkit","foot":[-7.472,0,-15.4],"yaw":0,"room":"mess","store":12,"owner":"free","things":[{"kind":"medpen"},{"kind":"medpen"}],"aid":true},
+      {"id":"camp_mess_fire","kind":"use","pos":[-19.26,0.95,-15.53],"use":"fire","foot":[-19.257,0,-15.4],"yaw":0,"room":"mess","things":[{"kind":"extinguisher"}]},
+      {"id":"camp_mess_note","kind":"use","pos":[-18.2,1.45,-15.42],"use":"note","foot":[-18.197,0,-15.4],"yaw":0,"room":"mess","note":"camp_mess"},
+      {"id":"camp_mess_dice","kind":"use","pos":[-15,0.79,-22.4],"use":"dice","foot":[-15,0.76,-22.4],"yaw":0,"room":"mess","npc":"camp_player","stake":10,"on":"top"},
+      {"id":"camp_tools_fire","kind":"use","pos":[13.47,0.95,-27.28],"use":"fire","foot":[13.6,0,-27.285],"yaw":90,"room":"tools","things":[{"kind":"extinguisher"}]},
+      {"id":"camp_tools_note","kind":"use","pos":[13.58,1.45,-26.69],"use":"note","foot":[13.6,0,-26.692],"yaw":90,"room":"tools","note":"camp_tools"}
     ],
     "decor": [
       {"kind":"building","id":"sleep_lock_porch","min":[-33.15,0,-16],"max":[-29.85,3.15,-13.45],"rooms":["sleep_lock"],"opens":[{"min":[-32.2,0,-13.8],"max":[-30.8,2.3,-13.45],"as":"door"}],"side":"S"},
@@ -2199,7 +2337,12 @@
       {"id":"garrison_yard_2_5","kind":"crate","min":[18.72,0,4.68],"max":[19.92,2.44,5.88],"style":"crate","good":"ammo","n":2},
       {"id":"mast_42_42","kind":"mast","min":[41.78,0,41.78],"max":[42.22,12,42.22],"style":"mast","hidden":true},
       {"id":"mast_-44_-18","kind":"mast","min":[-44.22,0,-18.22],"max":[-43.78,12,-17.78],"style":"mast","hidden":true},
-      {"id":"mast_43_-20","kind":"mast","min":[42.78,0,-20.22],"max":[43.22,12,-19.78],"style":"mast","hidden":true}
+      {"id":"mast_43_-20","kind":"mast","min":[42.78,0,-20.22],"max":[43.22,12,-19.78],"style":"mast","hidden":true},
+      {"id":"garrison_mess_tea_body","kind":"fixture","min":[-31.88,0,-25.48],"max":[-31.08,1.5,-25.01],"style":"none","hidden":true},
+      {"id":"garrison_mess_fridge_body","kind":"fixture","min":[-31.99,0,-27.44],"max":[-31.34,1.76,-26.78],"style":"none","hidden":true},
+      {"id":"garrison_cell_sink_body","kind":"fixture","min":[-43.19,0,-31.17],"max":[-42.68,0.92,-30.51],"style":"none","hidden":true},
+      {"id":"garrison_bunks_sink_body","kind":"fixture","min":[-23.82,0,-47.19],"max":[-23.16,0.92,-46.68],"style":"none","hidden":true},
+      {"id":"garrison_bunks_chest_body","kind":"fixture","min":[-28.97,0,-47.19],"max":[-28.15,0.84,-46.72],"style":"none","hidden":true}
     ],
     "floors": [
       {"id":"main_lock_floor","min":[-3.3,-24],"max":[-0.7,-21.2],"y":0,"in":"main_lock"},
@@ -2310,7 +2453,35 @@
       {"id":"guard_gate_2","kind":"guard","pos":[5.9,0,44],"yaw":150,"pose":"stand","role":"охрана","name":"Пост ворот","post":[5.9,0,44],"suit":true},
       {"id":"guard_door","kind":"guard","pos":[-5.4,0,-19.4],"yaw":-180,"pose":"stand","role":"охрана","name":"Пост у входа","post":[-5.4,0,-19.4],"suit":true},
       {"id":"guard_yard","kind":"guard","pos":[20,0,26],"yaw":120,"pose":"walk","role":"охрана","name":"Обход двора","post":[20,0,26],"suit":true},
-      {"id":"garrison_mechanic","kind":"npc","pos":[32,0,-32.4],"yaw":0,"pose":"work","role":"техник","name":"Йорг Вайс","suit":true}
+      {"id":"garrison_mechanic","kind":"npc","pos":[32,0,-32.4],"yaw":0,"pose":"work","role":"техник","name":"Йорг Вайс","suit":true},
+      {"id":"garrison_duty_switch_1","kind":"use","pos":[-3.88,1.23,-34.95],"use":"switch","foot":[-3.88,0,-35],"yaw":-180,"room":"duty"},
+      {"id":"garrison_duty_switch_2","kind":"use","pos":[-0.98,1.23,-25.05],"use":"switch","foot":[-0.98,0,-25],"yaw":0,"room":"duty"},
+      {"id":"garrison_armoury_switch_1","kind":"use","pos":[13.02,1.23,-34.95],"use":"switch","foot":[13.02,0,-35],"yaw":-180,"room":"armoury"},
+      {"id":"garrison_corridor_switch_1","kind":"use","pos":[-26.98,1.23,-37.95],"use":"switch","foot":[-26.98,0,-38],"yaw":-180,"room":"corridor"},
+      {"id":"garrison_corridor_switch_2","kind":"use","pos":[4.02,1.23,-37.95],"use":"switch","foot":[4.02,0,-38],"yaw":-180,"room":"corridor"},
+      {"id":"garrison_mess_switch_1","kind":"use","pos":[-21.98,1.23,-34.95],"use":"switch","foot":[-21.98,0,-35],"yaw":-180,"room":"mess"},
+      {"id":"garrison_cell_switch_1","kind":"use","pos":[-36.98,1.23,-34.95],"use":"switch","foot":[-36.98,0,-35],"yaw":-180,"room":"cell"},
+      {"id":"garrison_bunks_switch_1","kind":"use","pos":[-26.98,1.23,-38.65],"use":"switch","foot":[-26.98,0,-38.6],"yaw":0,"room":"bunks"},
+      {"id":"garrison_stores_switch_1","kind":"use","pos":[4.02,1.23,-38.65],"use":"switch","foot":[4.02,0,-38.6],"yaw":0,"room":"stores"},
+      {"id":"garrison_duty_bell","kind":"use","pos":[-8.55,1.11,-27.4],"use":"bell","foot":[-8.55,1.05,-27.4],"yaw":-90,"room":"duty","npc":"duty_officer","on":"top"},
+      {"id":"garrison_duty_fire","kind":"use","pos":[-12.19,0.95,-25.13],"use":"fire","foot":[-12.194,0,-25],"yaw":0,"room":"duty","things":[{"kind":"extinguisher"}]},
+      {"id":"garrison_duty_note","kind":"use","pos":[-13.62,1.45,-25.02],"use":"note","foot":[-13.625,0,-25],"yaw":0,"room":"duty","note":"garrison_duty"},
+      {"id":"garrison_armoury_medkit","kind":"use","pos":[19.03,1.46,-27.13],"use":"medkit","foot":[19.2,0,-27.131],"yaw":90,"room":"armoury","store":12,"owner":"garrison","things":[{"kind":"medpen"},{"kind":"medpen"}],"aid":true},
+      {"id":"garrison_armoury_note","kind":"use","pos":[19.18,1.45,-34.15],"use":"note","foot":[19.2,0,-34.152],"yaw":90,"room":"armoury","note":"garrison_arms"},
+      {"id":"garrison_mess_stove","kind":"use","pos":[-31.6,0.99,-32.4],"use":"stove","foot":[-31.6,0.94,-32.4],"yaw":-90,"room":"mess","on":"top"},
+      {"id":"garrison_mess_tea","kind":"use","pos":[-31.48,1.1,-25.36],"use":"tea","foot":[-31.482,0,-25],"yaw":0,"room":"mess"},
+      {"id":"garrison_mess_radio","kind":"use","pos":[-14.8,1.42,-34.59],"use":"radio","foot":[-14.6,0,-34.594],"yaw":90,"room":"mess"},
+      {"id":"garrison_mess_fridge","kind":"use","pos":[-31.34,1.1,-27.11],"use":"fridge","foot":[-32,0,-27.11],"yaw":-90,"room":"mess","store":90,"owner":"garrison","things":[{"kind":"ration"},{"kind":"ration"},{"kind":"bottle"}]},
+      {"id":"garrison_mess_note","kind":"use","pos":[-21.53,1.45,-34.98],"use":"note","foot":[-21.531,0,-35],"yaw":-180,"room":"mess","note":"garrison_mess"},
+      {"id":"garrison_cell_sink","kind":"use","pos":[-42.9,1.02,-30.84],"use":"sink","foot":[-43.2,0,-30.837],"yaw":-90,"room":"cell"},
+      {"id":"garrison_cell_note","kind":"use","pos":[-42.82,1.45,-25.02],"use":"note","foot":[-42.825,0,-25],"yaw":0,"room":"cell","note":"garrison_cell"},
+      {"id":"garrison_bunks_sink","kind":"use","pos":[-23.49,1.02,-46.9],"use":"sink","foot":[-23.49,0,-47.2],"yaw":-180,"room":"bunks"},
+      {"id":"garrison_bunks_shower","kind":"use","pos":[-43.08,1.12,-44.65],"use":"shower","foot":[-43.2,0,-44.654],"yaw":-90,"room":"bunks"},
+      {"id":"garrison_bunks_chest","kind":"use","pos":[-28.56,0.66,-46.72],"use":"chest","foot":[-28.565,0,-47.2],"yaw":-180,"room":"bunks","store":60,"owner":"garrison","things":[{"kind":"battery"},{"kind":"ration"}]},
+      {"id":"garrison_bunks_radio","kind":"use","pos":[-23.29,1.42,-38.8],"use":"radio","foot":[-23.29,0,-38.6],"yaw":0,"room":"bunks"},
+      {"id":"garrison_bunks_note","kind":"use","pos":[-43.18,1.45,-42.43],"use":"note","foot":[-43.2,0,-42.434],"yaw":-90,"room":"bunks","note":"garrison_bunks"},
+      {"id":"garrison_stores_fire","kind":"use","pos":[-13.01,0.95,-38.73],"use":"fire","foot":[-13.01,0,-38.6],"yaw":0,"room":"stores","things":[{"kind":"extinguisher"}]},
+      {"id":"garrison_stores_note","kind":"use","pos":[-12.45,1.45,-38.62],"use":"note","foot":[-12.455,0,-38.6],"yaw":0,"room":"stores","note":"garrison_stores"}
     ],
     "decor": [
       {"kind":"sign","text":"КОРДОН","pos":[0,6.9,48.25],"facing":[0,0,1],"w":7,"h":0.8,"big":true},
@@ -2839,7 +3010,23 @@
       {"id":"mast_-46_-50","kind":"mast","min":[-46.22,0,-50.22],"max":[-45.78,13,-49.78],"style":"mast","hidden":true},
       {"id":"mast_46_-14","kind":"mast","min":[45.78,0,-14.22],"max":[46.22,13,-13.78],"style":"mast","hidden":true},
       {"id":"mast_-46_-2","kind":"mast","min":[-46.22,0,-2.22],"max":[-45.78,13,-1.78],"style":"mast","hidden":true},
-      {"id":"waysign_1","kind":"waysign","min":[10.2,0,69.85],"max":[11.8,2.6,70.15],"style":"waysign","hidden":true}
+      {"id":"waysign_1","kind":"waysign","min":[10.2,0,69.85],"max":[11.8,2.6,70.15],"style":"waysign","hidden":true},
+      {"id":"hall_tea_body","kind":"fixture","min":[31.52,0,-33.84],"max":[31.99,1.5,-33.04],"style":"none","hidden":true},
+      {"id":"guard_mess_tea_body","kind":"fixture","min":[32.7,0,-21.28],"max":[33.5,1.5,-20.81],"style":"none","hidden":true},
+      {"id":"guard_mess_fridge_body","kind":"fixture","min":[32.61,0,-33.94],"max":[33.26,1.76,-33.28],"style":"none","hidden":true},
+      {"id":"guard_bunks_sink_body","kind":"fixture","min":[34.82,0,-49.19],"max":[35.48,0.92,-48.68],"style":"none","hidden":true},
+      {"id":"guard_bunks_chest_body","kind":"fixture","min":[35.64,0,-49.19],"max":[36.46,0.84,-48.72],"style":"none","hidden":true},
+      {"id":"warden_chest_body","kind":"fixture","min":[12.99,0,-42.88],"max":[13.81,0.84,-42.41],"style":"none","hidden":true},
+      {"id":"warden_plant_body","kind":"fixture","min":[10.91,0,-49.19],"max":[11.43,0.5,-48.66],"style":"none","hidden":true},
+      {"id":"cell_1_sink_body","kind":"fixture","min":[-35.59,-8,-43.07],"max":[-35.08,-7.08,-42.41],"style":"none","hidden":true},
+      {"id":"cell_2_sink_body","kind":"fixture","min":[-30.05,-8,-40.72],"max":[-29.39,-7.08,-40.21],"style":"none","hidden":true},
+      {"id":"cell_3_sink_body","kind":"fixture","min":[-20.72,-8,-43.89],"max":[-20.21,-7.08,-43.23],"style":"none","hidden":true},
+      {"id":"cell_4_sink_body","kind":"fixture","min":[-17.99,-8,-45.39],"max":[-17.33,-7.08,-44.88],"style":"none","hidden":true},
+      {"id":"cell_5_sink_body","kind":"fixture","min":[-13.99,-8,-43.09],"max":[-13.48,-7.08,-42.43],"style":"none","hidden":true},
+      {"id":"cell_6_sink_body","kind":"fixture","min":[-8.48,-8,-40.72],"max":[-7.82,-7.08,-40.21],"style":"none","hidden":true},
+      {"id":"mess_stove_body","kind":"fixture","min":[-12.58,-8,-35.78],"max":[-12.01,-7.08,-35.06],"style":"none","hidden":true},
+      {"id":"wash_sink_body","kind":"fixture","min":[-42.25,-8,-43.99],"max":[-41.59,-7.08,-43.48],"style":"none","hidden":true},
+      {"id":"office_chest_body","kind":"fixture","min":[31.52,-3.4,-2.22],"max":[31.99,-2.56,-1.4],"style":"none","hidden":true}
     ],
     "floors": [
       {"id":"gate_lock_floor","min":[-15.8,35.2],"max":[-13.2,38],"y":0,"in":"gate_lock"},
@@ -3117,7 +3304,55 @@
       {"id":"office_locker_2","kind":"locker","pos":[31.46,-2.2,1.9],"yaw":90},
       {"id":"hut_door","kind":"door","pos":[24.3,1.1,-13.4],"min":[24.24,0,-14.1],"max":[24.36,2.3,-12.7],"axis":"z","yaw":90,"lock":"keycard"},
       {"id":"guard_gate","kind":"guard","pos":[6.2,0,53],"yaw":-180,"pose":"stand","role":"охрана","name":"Пост ворот","post":[6.2,0,53],"suit":true},
-      {"id":"guard_yard","kind":"guard","pos":[40,0,-12],"yaw":-180,"pose":"walk","role":"охрана","name":"Обход двора","post":[40,0,-12],"suit":true,"patrol":[[40,-12],[40,36],[-4,40]]}
+      {"id":"guard_yard","kind":"guard","pos":[40,0,-12],"yaw":-180,"pose":"walk","role":"охрана","name":"Обход двора","post":[40,0,-12],"suit":true,"patrol":[[40,-12],[40,36],[-4,40]]},
+      {"id":"pr_gate_room_switch_1","kind":"use","pos":[-13.48,1.23,38.65],"use":"switch","foot":[-13.48,0,38.6],"yaw":-180,"room":"gate_room"},
+      {"id":"pr_hall_switch_1","kind":"use","pos":[17.02,1.23,-20.85],"use":"switch","foot":[17.02,0,-20.8],"yaw":0,"room":"hall"},
+      {"id":"pr_hall_switch_2","kind":"use","pos":[31.95,1.23,-24.98],"use":"switch","foot":[32,0,-24.98],"yaw":90,"room":"hall"},
+      {"id":"pr_guard_mess_switch_1","kind":"use","pos":[40.02,1.23,-33.95],"use":"switch","foot":[40.02,0,-34],"yaw":-180,"room":"guard_mess"},
+      {"id":"pr_guard_mess_switch_2","kind":"use","pos":[32.65,1.23,-24.98],"use":"switch","foot":[32.6,0,-24.98],"yaw":-90,"room":"guard_mess"},
+      {"id":"pr_guard_bunks_switch_1","kind":"use","pos":[40.02,1.23,-34.65],"use":"switch","foot":[40.02,0,-34.6],"yaw":0,"room":"guard_bunks"},
+      {"id":"pr_warden_switch_1","kind":"use","pos":[12.57,1.23,-42.45],"use":"switch","foot":[12.57,0,-42.4],"yaw":0,"room":"warden"},
+      {"id":"pr_intake_switch_1","kind":"use","pos":[-2.35,-6.77,-36.98],"use":"switch","foot":[-2.4,-8,-36.98],"yaw":-90,"room":"intake"},
+      {"id":"pr_intake_switch_2","kind":"use","pos":[11.15,-6.77,-38.58],"use":"switch","foot":[11.2,-8,-38.58],"yaw":90,"room":"intake"},
+      {"id":"pr_mess_switch_1","kind":"use","pos":[-22.68,-6.77,-35.95],"use":"switch","foot":[-22.68,-8,-36],"yaw":-180,"room":"mess"},
+      {"id":"pr_mess_switch_2","kind":"use","pos":[-25.48,-6.77,-24.05],"use":"switch","foot":[-25.48,-8,-24],"yaw":0,"room":"mess"},
+      {"id":"pr_wash_switch_1","kind":"use","pos":[-36.65,-6.77,-37.08],"use":"switch","foot":[-36.6,-8,-37.08],"yaw":90,"room":"wash"},
+      {"id":"pr_hut_room_switch_1","kind":"use","pos":[24.65,1.23,-12.38],"use":"switch","foot":[24.6,0,-12.38],"yaw":-90,"room":"hut_room"},
+      {"id":"gate_room_bell","kind":"use","pos":[-12.75,1.11,45.4],"use":"bell","foot":[-12.75,1.05,45.4],"yaw":-90,"room":"gate_room","npc":"gate_clerk","on":"top"},
+      {"id":"gate_room_fire","kind":"use","pos":[-9.73,0.95,45.81],"use":"fire","foot":[-9.6,0,45.814],"yaw":90,"room":"gate_room","things":[{"kind":"extinguisher"}]},
+      {"id":"gate_room_note","kind":"use","pos":[-9.62,1.45,41.45],"use":"note","foot":[-9.6,0,41.452],"yaw":90,"room":"gate_room","note":"prison_gate"},
+      {"id":"hall_tea","kind":"use","pos":[31.64,1.1,-33.44],"use":"tea","foot":[32,0,-33.444],"yaw":90,"room":"hall"},
+      {"id":"hall_note","kind":"use","pos":[31.98,1.45,-27.09],"use":"note","foot":[32,0,-27.094],"yaw":90,"room":"hall","note":"prison_hall"},
+      {"id":"guard_mess_stove","kind":"use","pos":[44.83,1.1,-25.6],"use":"stove","foot":[44.83,1.05,-25.6],"yaw":90,"room":"guard_mess","on":"top"},
+      {"id":"guard_mess_tea","kind":"use","pos":[33.1,1.1,-21.16],"use":"tea","foot":[33.097,0,-20.8],"yaw":0,"room":"guard_mess"},
+      {"id":"guard_mess_fridge","kind":"use","pos":[33.26,1.1,-33.61],"use":"fridge","foot":[32.6,0,-33.609],"yaw":-90,"room":"guard_mess","store":90,"owner":"garrison","things":[{"kind":"ration"},{"kind":"ration"},{"kind":"bottle"}]},
+      {"id":"guard_mess_radio","kind":"use","pos":[45,1.42,-33.69],"use":"radio","foot":[45.2,0,-33.692],"yaw":90,"room":"guard_mess"},
+      {"id":"guard_mess_medkit","kind":"use","pos":[33.65,1.46,-33.83],"use":"medkit","foot":[33.65,0,-34],"yaw":-180,"room":"guard_mess","store":12,"owner":"garrison","things":[{"kind":"medpen"},{"kind":"medpen"}],"aid":true},
+      {"id":"guard_mess_note","kind":"use","pos":[34.27,1.45,-33.98],"use":"note","foot":[34.269,0,-34],"yaw":-180,"room":"guard_mess","note":"prison_mess"},
+      {"id":"guard_bunks_sink","kind":"use","pos":[35.15,1.02,-48.9],"use":"sink","foot":[35.148,0,-49.2],"yaw":-180,"room":"guard_bunks"},
+      {"id":"guard_bunks_shower","kind":"use","pos":[32.72,1.12,-38.25],"use":"shower","foot":[32.6,0,-38.249],"yaw":-90,"room":"guard_bunks"},
+      {"id":"guard_bunks_chest","kind":"use","pos":[36.05,0.66,-48.72],"use":"chest","foot":[36.048,0,-49.2],"yaw":-180,"room":"guard_bunks","store":60,"owner":"garrison","things":[{"kind":"battery"},{"kind":"cup"}]},
+      {"id":"warden_chest","kind":"use","pos":[13.4,0.66,-42.88],"use":"chest","foot":[13.396,0,-42.4],"yaw":0,"room":"warden","store":60,"owner":"garrison","things":[{"kind":"chip","name":"Чип с личными делами"},{"kind":"medpen"}]},
+      {"id":"warden_plant","kind":"use","pos":[11.17,0.62,-48.9],"use":"plant","foot":[11.168,0,-49.2],"yaw":-180,"room":"warden"},
+      {"id":"warden_note","kind":"use","pos":[31.98,1.45,-43.2],"use":"note","foot":[32,0,-43.205],"yaw":90,"room":"warden","note":"prison_warden"},
+      {"id":"cell_1_sink","kind":"use","pos":[-35.3,-6.98,-42.74],"use":"sink","foot":[-35.6,-8,-42.736],"yaw":-90,"room":"cell_1"},
+      {"id":"cell_2_sink","kind":"use","pos":[-29.72,-6.98,-40.5],"use":"sink","foot":[-29.718,-8,-40.2],"yaw":0,"room":"cell_2"},
+      {"id":"cell_3_sink","kind":"use","pos":[-20.5,-6.98,-43.56],"use":"sink","foot":[-20.2,-8,-43.561],"yaw":90,"room":"cell_3"},
+      {"id":"cell_4_sink","kind":"use","pos":[-17.66,-6.98,-45.1],"use":"sink","foot":[-17.659,-8,-45.4],"yaw":-180,"room":"cell_4"},
+      {"id":"cell_5_sink","kind":"use","pos":[-13.7,-6.98,-42.76],"use":"sink","foot":[-14,-8,-42.764],"yaw":-90,"room":"cell_5"},
+      {"id":"cell_6_sink","kind":"use","pos":[-8.15,-6.98,-40.5],"use":"sink","foot":[-8.147,-8,-40.2],"yaw":0,"room":"cell_6"},
+      {"id":"cell_1_note","kind":"use","pos":[-35.26,-6.55,-40.22],"use":"note","foot":[-35.259,-8,-40.2],"yaw":0,"room":"cell_1","note":"prison_cell_1"},
+      {"id":"cell_2_note","kind":"use","pos":[-25.62,-6.55,-43.66],"use":"note","foot":[-25.6,-8,-43.664],"yaw":90,"room":"cell_2","note":"prison_cell_2"},
+      {"id":"cell_3_note","kind":"use","pos":[-23.45,-6.55,-45.38],"use":"note","foot":[-23.447,-8,-45.4],"yaw":-180,"room":"cell_3","note":"prison_cell_3"},
+      {"id":"cell_4_note","kind":"use","pos":[-19.38,-6.55,-42.87],"use":"note","foot":[-19.4,-8,-42.867],"yaw":-90,"room":"cell_4","note":"prison_cell_4"},
+      {"id":"mess_radio","kind":"use","pos":[-35.8,-6.58,-35.62],"use":"radio","foot":[-36,-8,-35.625],"yaw":-90,"room":"mess"},
+      {"id":"mess_note","kind":"use","pos":[-25,-6.55,-24.02],"use":"note","foot":[-25,-8,-24],"yaw":0,"room":"mess","note":"prison_board"},
+      {"id":"mess_stove","kind":"use","pos":[-12.3,-7.02,-35.42],"use":"stove","foot":[-12,-8,-35.425],"yaw":90,"room":"mess"},
+      {"id":"wash_sink","kind":"use","pos":[-41.92,-6.98,-43.7],"use":"sink","foot":[-41.919,-8,-44],"yaw":-180,"room":"wash"},
+      {"id":"wash_shower","kind":"use","pos":[-45.88,-6.88,-38.1],"use":"shower","foot":[-46,-8,-38.1],"yaw":-90,"room":"wash"},
+      {"id":"wash_shower_2","kind":"use","pos":[-43.97,-6.88,-34.12],"use":"shower","foot":[-43.973,-8,-34],"yaw":0,"room":"wash"},
+      {"id":"office_chest","kind":"use","pos":[31.52,-2.74,-1.81],"use":"chest","foot":[32,-3.4,-1.814],"yaw":90,"room":"office","store":60,"owner":"garrison","things":[{"kind":"keycard","name":"Старый пропуск"},{"kind":"bottle"}]},
+      {"id":"office_note","kind":"use","pos":[24.66,-1.95,4.58],"use":"note","foot":[24.656,-3.4,4.6],"yaw":0,"room":"office","note":"prison_office"}
     ],
     "decor": [
       {"kind":"sign","text":"ТИШИНА","pos":[0,8.2,50.35],"facing":[0,0,1],"w":8,"h":0.95,"big":true},
@@ -3245,7 +3480,10 @@
       {"id":"loot_2_4","kind":"crate","min":[30.72,0,-0.64],"max":[31.92,1.22,0.56],"style":"crate","good":"modules","n":1},
       {"id":"loot_2_5","kind":"crate","min":[30.72,0,0.68],"max":[31.92,1.22,1.88],"style":"crate","good":"water","n":1},
       {"id":"mast_-18_4","kind":"mast","min":[-18.22,0,3.78],"max":[-17.78,7,4.22],"style":"mast","hidden":true},
-      {"id":"mast_38_-24","kind":"mast","min":[37.78,0,-24.22],"max":[38.22,7,-23.78],"style":"mast","hidden":true}
+      {"id":"mast_38_-24","kind":"mast","min":[37.78,0,-24.22],"max":[38.22,7,-23.78],"style":"mast","hidden":true},
+      {"id":"raiders_den_tea_body","kind":"fixture","min":[-40.87,0,-43.19],"max":[-40.07,1.5,-42.72],"style":"none","hidden":true},
+      {"id":"raiders_den_fridge_body","kind":"fixture","min":[-27.66,0,-40.83],"max":[-27.01,1.76,-40.17],"style":"none","hidden":true},
+      {"id":"raiders_den_chest_body","kind":"fixture","min":[-27.48,0,-32.47],"max":[-27.01,0.84,-31.65],"style":"none","hidden":true}
     ],
     "floors": [
       {"id":"main_lock_floor","min":[-18.3,-30],"max":[-15.7,-27.2],"y":0,"in":"main_lock"},
@@ -3304,7 +3542,20 @@
       {"id":"raiders_guard_1","kind":"guard","pos":[7.4,0,40],"yaw":-180,"pose":"stand","role":"охрана","name":"Дозор у входа","post":[7.4,0,40],"suit":true},
       {"id":"raiders_guard_2","kind":"guard","pos":[-19.4,0,-24.6],"yaw":-180,"pose":"stand","role":"охрана","name":"Дозор у трюма","post":[-19.4,0,-24.6],"suit":true},
       {"id":"raiders_guard_3","kind":"guard","pos":[44,0,-34],"yaw":140,"pose":"walk","role":"охрана","name":"Дозор у стоянки","post":[44,0,-34],"suit":true},
-      {"id":"raiders_guard_4","kind":"guard","pos":[-36,0,8],"yaw":-160,"pose":"stand","role":"охрана","name":"Дозор у скал","post":[-36,0,8],"suit":true}
+      {"id":"raiders_guard_4","kind":"guard","pos":[-36,0,8],"yaw":-160,"pose":"stand","role":"охрана","name":"Дозор у скал","post":[-36,0,8],"suit":true},
+      {"id":"raiders_den_switch_1","kind":"use","pos":[-27.05,1.23,-35.98],"use":"switch","foot":[-27,0,-35.98],"yaw":90,"room":"den"},
+      {"id":"raiders_market_room_switch_1","kind":"use","pos":[-15.98,1.23,-30.85],"use":"switch","foot":[-15.98,0,-30.8],"yaw":0,"room":"market_room"},
+      {"id":"raiders_market_room_switch_2","kind":"use","pos":[-26.35,1.23,-38.02],"use":"switch","foot":[-26.4,0,-38.02],"yaw":-90,"room":"market_room"},
+      {"id":"raiders_den_stove","kind":"use","pos":[-42.88,0.97,-38],"use":"stove","foot":[-42.88,0.92,-38],"yaw":-90,"room":"den","on":"top"},
+      {"id":"raiders_den_tea","kind":"use","pos":[-40.47,1.1,-42.84],"use":"tea","foot":[-40.466,0,-43.2],"yaw":-180,"room":"den"},
+      {"id":"raiders_den_fridge","kind":"use","pos":[-27.66,1.1,-40.5],"use":"fridge","foot":[-27,0,-40.497],"yaw":90,"room":"den","store":90,"owner":"rust","things":[{"kind":"ration"},{"kind":"ration"},{"kind":"bottle"}]},
+      {"id":"raiders_den_radio","kind":"use","pos":[-43,1.42,-40.4],"use":"radio","foot":[-43.2,0,-40.399],"yaw":-90,"room":"den"},
+      {"id":"raiders_den_chest","kind":"use","pos":[-27.48,0.66,-32.06],"use":"chest","foot":[-27,0,-32.06],"yaw":90,"room":"den","store":60,"owner":"rust","things":[{"kind":"chip","name":"Чип с чужими маршрутами"},{"kind":"medpen"}]},
+      {"id":"raiders_den_note","kind":"use","pos":[-42.8,1.45,-30.82],"use":"note","foot":[-42.803,0,-30.8],"yaw":0,"room":"den","note":"raiders_den"},
+      {"id":"raiders_den_dice","kind":"use","pos":[-34,0.79,-36],"use":"dice","foot":[-34,0.76,-36],"yaw":0,"room":"den","npc":"raiders_player","stake":25,"on":"top"},
+      {"id":"raiders_market_room_bell","kind":"use","pos":[-20,1.08,-39.35],"use":"bell","foot":[-20,1.02,-39.35],"yaw":-180,"room":"market_room","npc":"raiders_fence","on":"top"},
+      {"id":"raiders_market_room_fire","kind":"use","pos":[-8.93,0.95,-42.84],"use":"fire","foot":[-8.8,0,-42.839],"yaw":90,"room":"market_room","things":[{"kind":"extinguisher"}]},
+      {"id":"raiders_market_room_note","kind":"use","pos":[-8.82,1.45,-42.31],"use":"note","foot":[-8.8,0,-42.313],"yaw":90,"room":"market_room","note":"raiders_hold"}
     ],
     "decor": [
       {"kind":"building","id":"main_lock_porch","min":[-18.65,0,-30],"max":[-15.35,3.15,-26.85],"rooms":["main_lock"],"opens":[{"min":[-17.7,0,-27.2],"max":[-16.3,2.3,-26.85],"as":"door"}],"side":"S","name":"Трюм"},
@@ -3425,7 +3676,15 @@
       {"id":"hostel_locker_4","kind":"locker","pos":[5.64,1.2,4.06],"yaw":0},
       {"id":"hostel_shelf","kind":"shelf","pos":[0.8,0.95,2.7],"yaw":-90,"size":[0.4,1.2],"things":[{"kind":"canteen","at":[0,-0.35]},{"kind":"air","at":[0,0.15]}],"name":"Полка"},
       {"id":"hostel_keeper","kind":"npc","pos":[5.7,0,0.7],"yaw":140,"pose":"folded","role":"смотрительница","name":"Баба Лёля"},
-      {"id":"hostel_guest","kind":"npc","pos":[3.8,0,-2.34],"yaw":-180,"pose":"sit","role":"водитель","name":"Артём Сизый","seat":"hostel_diner_1"}
+      {"id":"hostel_guest","kind":"npc","pos":[3.8,0,-2.34],"yaw":-180,"pose":"sit","role":"водитель","name":"Артём Сизый","seat":"hostel_diner_1"},
+      {"id":"hostel_common_switch_1","kind":"use","pos":[2.92,1.23,4.55],"use":"switch","foot":[2.92,0,4.6],"yaw":0,"room":"common"},
+      {"id":"hostel_bunks_note","kind":"use","pos":[-6.98,1.45,0.26],"use":"note","foot":[-7,0,0.257],"yaw":-90,"room":"bunks","note":"hostel_bunks"},
+      {"id":"hostel_common_stove","kind":"use","pos":[5.55,0.95,-4.9],"use":"stove","foot":[5.55,0.9,-4.9],"yaw":-180,"room":"common","on":"top"},
+      {"id":"hostel_common_tea","kind":"use","pos":[4.7,1.12,-4.95],"use":"tea","foot":[4.7,0.9,-4.95],"yaw":-180,"room":"common","on":"top"},
+      {"id":"hostel_common_medkit","kind":"use","pos":[6.83,1.46,3.26],"use":"medkit","foot":[7,0,3.258],"yaw":90,"room":"common","store":12,"owner":"kupol","things":[{"kind":"medpen"},{"kind":"medpen"}],"aid":true},
+      {"id":"hostel_common_fire","kind":"use","pos":[6.87,0.95,-3.7],"use":"fire","foot":[7,0,-3.702],"yaw":90,"room":"common","things":[{"kind":"extinguisher"}]},
+      {"id":"hostel_common_note","kind":"use","pos":[6.98,1.45,-3.13],"use":"note","foot":[7,0,-3.132],"yaw":90,"room":"common","note":"hostel_common"},
+      {"id":"hostel_common_radio","kind":"use","pos":[0.95,1.42,-5],"use":"radio","foot":[0.953,0,-5.2],"yaw":-180,"room":"common"}
     ],
     "decor": [
       {"kind":"building","id":"house","min":[-7.4,0,-5.6],"max":[7.4,3.8,5],"rooms":["bunks","common"],"opens":[{"min":[1.2,0,4.6],"max":[2.6,2.3,5],"as":"door"},{"min":[0.2,0,-1.4],"max":[0.6,2.3,0.6],"as":"gap"},{"min":[2.2,1,-5.6],"max":[5.6,2.4,-5.2],"as":"window"},{"min":[7,1,-1.6],"max":[7.4,2.4,0.8],"as":"window"},{"min":[-6.6,0.5,-5.6],"max":[-0.1,2.45,-5.2],"as":"window"}],"style":"pod","tint":"sand"},
@@ -3460,7 +3719,8 @@
       {"id":"garage_seat_seat","kind":"seat","min":[12.38,0,-4.12],"max":[12.82,0.46,-3.68],"style":"stool","yaw":0},
       {"id":"wheels","kind":"tyres","min":[-14.2,0,-8.6],"max":[-12,1.8,-6.6],"style":"wheels"},
       {"id":"mast_gate","kind":"mast","min":[10.38,0,19.78],"max":[10.82,9,20.22],"style":"mast","hidden":true},
-      {"id":"waysign_1","kind":"waysign","min":[6.6,0,26.85],"max":[8.2,2.6,27.15],"style":"waysign","hidden":true}
+      {"id":"waysign_1","kind":"waysign","min":[6.6,0,26.85],"max":[8.2,2.6,27.15],"style":"waysign","hidden":true},
+      {"id":"garage_tea_body","kind":"fixture","min":[13.52,0,-3.6],"max":[13.98,1.5,-2.8],"style":"none","hidden":true}
     ],
     "floors": [
       {"id":"garage_floor","min":[-15,-9],"max":[15,9],"y":0,"style":"deck"}
@@ -3482,7 +3742,11 @@
       {"id":"garage_bench","kind":"table","pos":[12.6,0.9,-5.2],"size":[2.6,1],"things":[{"kind":"part","at":[-0.7,0.1]},{"kind":"cup","at":[0.9,0.2]}],"name":"Верстак"},
       {"id":"garage_seat","kind":"seat","pos":[12.6,0.46,-3.9],"yaw":0,"exit":[11.8,0,-3.1]},
       {"id":"garage_master","kind":"npc","pos":[12.9,0,0.4],"yaw":120,"pose":"tablet","role":"хозяин гаража","name":"Гоша Колесо","suit":true},
-      {"id":"garage_fitter","kind":"npc","pos":[-5.6,0,-4.4],"yaw":90,"pose":"work","role":"механик","name":"Юля Таран","suit":true}
+      {"id":"garage_fitter","kind":"npc","pos":[-5.6,0,-4.4],"yaw":90,"pose":"work","role":"механик","name":"Юля Таран","suit":true},
+      {"id":"garage_fire","kind":"use","pos":[14.27,0.95,-6.4],"use":"fire","foot":[14.4,0,-6.4],"yaw":90,"things":[{"kind":"extinguisher"}],"on":"floor"},
+      {"id":"garage_radio","kind":"use","pos":[13.5,1.02,-5.5],"use":"radio","foot":[13.5,0.9,-5.5],"yaw":0,"on":"top"},
+      {"id":"garage_note","kind":"use","pos":[12,0.91,-5],"use":"note","foot":[12,0.9,-5],"yaw":-180,"note":"garage_bench","on":"top"},
+      {"id":"garage_tea","kind":"use","pos":[13.62,1.1,-3.2],"use":"tea","foot":[13.98,0,-3.2],"yaw":90,"free":true,"on":"floor"}
     ],
     "decor": [
       {"kind":"sign","text":"ГАРАЖ «КОЛЕСО»","pos":[0,6.85,9.05],"facing":[0,0,1],"w":12,"h":0.75,"big":true},
@@ -3531,7 +3795,8 @@
     "zones": [],
     "spots": [
       {"id":"relay_box","kind":"hatch","pos":[0,1.5,-0.8],"normal":[0,0,1],"size":[1,1.2],"tool":"tester","name":"Щит ретранслятора","yaw":-180},
-      {"id":"park_1","kind":"park","pos":[14,0,14],"yaw":-180,"for":"rover"}
+      {"id":"park_1","kind":"park","pos":[14,0,14],"yaw":-180,"for":"rover"},
+      {"id":"relay_note","kind":"use","pos":[0.55,1.6,-0.8],"use":"note","foot":[0.55,1.6,-0.8],"yaw":-180,"note":"relay_box","on":"wall"}
     ],
     "decor": [
       {"kind":"lattice","id":"relay_mast","x":0,"z":0,"y":0.3,"h":40,"w0":5.2,"w1":1.2,"dishes":[[12,160,1.6],[18,40,1.2],[26,200,2.2],[32,-60,1.4]]},
@@ -3596,7 +3861,10 @@
       {"id":"stash_awning","kind":"canopy","min":[12.6,3.9,-4.4],"max":[22.2,4.1,5.2],"style":"pr_awning"},
       {"id":"stash_charge_post","kind":"charger","min":[14.1,0,-4.9],"max":[14.7,1.7,-4.3],"style":"charger","yaw":180},
       {"id":"stash_heater","kind":"heater","min":[-4.4,0,2.6],"max":[-3.4,1.1,3.6],"style":"pr_heater"},
-      {"id":"stash_mast","kind":"mast","min":[8.78,0,2.78],"max":[9.22,5,3.22],"style":"mast","hidden":true}
+      {"id":"stash_mast","kind":"mast","min":[8.78,0,2.78],"max":[9.22,5,3.22],"style":"mast","hidden":true},
+      {"id":"stash_room_tea_body","kind":"fixture","min":[2.92,0,-12.29],"max":[3.39,1.5,-11.49],"style":"none","hidden":true},
+      {"id":"stash_room_chest_body","kind":"fixture","min":[-8.45,0,-9.28],"max":[-7.63,0.84,-8.81],"style":"none","hidden":true},
+      {"id":"stash_room_sink_body","kind":"fixture","min":[-5.83,0,-9.32],"max":[-5.17,0.92,-8.81],"style":"none","hidden":true}
     ],
     "floors": [
       {"id":"stash_lock_floor","min":[-3.3,-8],"max":[-0.7,-5.2],"y":0,"in":"stash_lock"},
@@ -3633,7 +3901,16 @@
       {"id":"stash_keeper","kind":"npc","pos":[1.8,0,-11.4],"yaw":130,"pose":"lean","role":"связная","name":"Сова"},
       {"id":"stash_shelf","kind":"shelf","pos":[9.35,1.05,-16],"yaw":90,"size":[0.5,3],"things":[{"kind":"air","at":[0,-0.9]},{"kind":"air","at":[0,-0.6]},{"kind":"medpen","at":[0,0]},{"kind":"battery","at":[0,0.6]}],"name":"Полка"},
       {"id":"park_1","kind":"park","pos":[17.4,0,0.4],"yaw":-180,"for":"rover","path":[[47,-34],[45,8],[31,27],[17.4,19],[17.4,0.6]]},
-      {"id":"stash_charge","kind":"charge","pos":[14.4,1.15,-4.26],"yaw":-180}
+      {"id":"stash_charge","kind":"charge","pos":[14.4,1.15,-4.26],"yaw":-180},
+      {"id":"stash_room_switch_1","kind":"use","pos":[-0.98,1.23,-8.85],"use":"switch","foot":[-0.98,0,-8.8],"yaw":0,"room":"stash_room"},
+      {"id":"stash_room_switch_2","kind":"use","pos":[3.35,1.23,-13.38],"use":"switch","foot":[3.4,0,-13.38],"yaw":90,"room":"stash_room"},
+      {"id":"stash_store_switch_1","kind":"use","pos":[4.05,1.23,-13.38],"use":"switch","foot":[4,0,-13.38],"yaw":-90,"room":"stash_store"},
+      {"id":"stash_room_tea","kind":"use","pos":[3.04,1.1,-11.89],"use":"tea","foot":[3.4,0,-11.894],"yaw":90,"room":"stash_room"},
+      {"id":"stash_room_radio","kind":"use","pos":[-8.79,1.42,-19.6],"use":"radio","foot":[-8.787,0,-19.8],"yaw":-180,"room":"stash_room"},
+      {"id":"stash_room_chest","kind":"use","pos":[-8.04,0.66,-9.28],"use":"chest","foot":[-8.036,0,-8.8],"yaw":0,"room":"stash_room","store":60,"owner":"rust","things":[{"kind":"medpen"},{"kind":"battery"}]},
+      {"id":"stash_room_note","kind":"use","pos":[3.38,1.45,-19.49],"use":"note","foot":[3.4,0,-19.49],"yaw":90,"room":"stash_room","note":"stash_wall"},
+      {"id":"stash_room_sink","kind":"use","pos":[-5.5,1.02,-9.1],"use":"sink","foot":[-5.497,0,-8.8],"yaw":0,"room":"stash_room"},
+      {"id":"stash_store_fire","kind":"use","pos":[9.47,0.95,-19.49],"use":"fire","foot":[9.6,0,-19.49],"yaw":90,"room":"stash_store","things":[{"kind":"extinguisher"}]}
     ],
     "decor": [
       {"kind":"building","id":"stash_lock_porch","min":[-3.65,0,-8],"max":[-0.35,3.15,-4.85],"rooms":["stash_lock"],"opens":[{"min":[-2.7,0,-5.2],"max":[-1.3,2.3,-4.85],"as":"door"}],"side":"S","name":"Схрон"},
