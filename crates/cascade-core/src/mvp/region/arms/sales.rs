@@ -260,12 +260,19 @@ impl World {
         let Some(s) = d.shops.iter().find(|s| s.place == place) else {
             return Value::Null;
         };
-        let items: Vec<Value> = self
-            .region
-            .person
-            .things
-            .iter()
+        // What is in the hand comes first, what is not taken last.
+        let place_of = |t: &Thing| match t.loc {
+            TLoc::Hand => 0,
+            TLoc::Sling => 1,
+            TLoc::Hip => 2,
+            _ => 3,
+        };
+        let mut mine: Vec<&Thing> = (self.region.person.things.iter())
             .filter(|t| t.carried() && self.sale_kind(t).is_some())
+            .collect();
+        mine.sort_by_key(|t| (self.sale_price(s, t).is_err(), place_of(t)));
+        let items: Vec<Value> = mine
+            .into_iter()
             .map(|t| {
                 let mut v = json!({"id": t.id, "name": t.name, "kind": t.kind,
                                    "module": t.module, "q": self.arms_quality(t), "stolen": t.stolen});

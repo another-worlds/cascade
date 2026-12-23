@@ -40,6 +40,8 @@ function installArms() {
     count: (kind) => R.log.filter((x) => x.kind === kind).length,
     /** The facts of a kind that came since `from` (the core's own list of them). */
     fact: (kind) => (R.facts ?? []).filter((f) => f.kind === kind),
+    /** Health and the suit's armour together. */
+    whole: () => { const f = M.work.W.fight.data.fighter; return f.health + f.armour; },
     say: () => JSON.stringify(M.visorLines?.() ?? null),
     /** The eyes on a point, then E. */
     use: (p, s = 0.6) => { B.eyes(p); const said = R.prompt(); B.key('KeyE'); go(s); return said; },
@@ -164,7 +166,7 @@ await run(async (page) => {
     const load = await step('новая ячейка', (B) => {
       B.M.input({Mouse2: false}); B.go(0.3);
       const F = B.R.W.fight.data.fighter, was = F.spares, S = B.R.arms.held.S; B.key('KeyR', 0.05); B.go(0.9);
-      const mid = {reload: +S.reload.toFixed(2), left: !!B.R.hands.rig.leftOn}; const t = B.until(() => S.reload === 0, 6, 'the cell');
+      const mid = {reload: +S.reload.toFixed(2), left: !!B.R.hands.rig.leftOn}; const t = B.until(() => S.reload === 0, 6, 'the cell'); B.go(0.2);
       return {mid, t, spares: was - B.R.W.fight.data.fighter.spares, left: B.R.st.arms.guns.rifle.left};
     });
     check('перезарядка видна: левая рука меняет ячейку', load.mid.reload > 0 && load.mid.left && load.spares === 1 && load.left > far.left, load);
@@ -244,10 +246,10 @@ await run(async (page) => {
     const stun = await step('светошумовая рядом: слепит самого', (B) => { const to = B.in('works', [-16.4, 0.05, -71]), t = B.toss('Digit5', to, {hold: 0.05, lift: -0.25}); B.boom(); B.go(0.1); const s = B.R.st.arms.stun; return {...t, stun: s && +(s.until - s.t0).toFixed(1), k: s && +s.k.toFixed(2)}; });
     await shot('flash');
     check('вспышка рядом слепит бросившего', stun.kind === 'stun' && stun.stun > 0.8, stun);
-    const frag = await step('граната с придержанным запалом на 25 метров', (B) => { B.go(4); const h = B.health(), to = B.in('works', [15.5, 0.05, -71]), t = B.toss('Digit4', to, {cook: 0.4, near: 3}), t0 = B.g.t; B.boom(); return {...t, s: +(B.g.t - t0).toFixed(1), health: [h, B.health()]}; });
+    const frag = await step('граната с придержанным запалом на 25 метров', (B) => { B.go(4); const h = B.whole(), to = B.in('works', [15.5, 0.05, -71]), t = B.toss('Digit4', to, {cook: 0.4, near: 3}), t0 = B.g.t; B.boom(); return {...t, s: +(B.g.t - t0).toFixed(1), health: [h, B.whole()]}; });
     await shot('frag');
     check('запал идёт от чеки, издали граната не ранит', frag.kind === 'frag' && frag.s < 3.4 && frag.health[1] === frag.health[0], frag);
-    const near = await step('граната под ноги', (B) => { B.go(1); const h = B.health(), to = B.in('works', [-11.6, 0.05, -71]), t = B.toss('Digit6', to, {hold: 0.05, lift: -0.4}); B.boom(7); B.go(0.4); return {...t, health: [h, B.health()]}; });
+    const near = await step('граната под ноги', (B) => { B.go(1); const h = B.whole(), to = B.in('works', [-11.6, 0.05, -71]), t = B.toss('Digit6', to, {hold: 0.05, lift: -0.4}); B.boom(7); B.go(0.1); return {...t, health: [h, B.whole()]}; });
     check('под ногами граната ранит самого', near.health[1] < near.health[0], near);
     await honest('броски');
   }
