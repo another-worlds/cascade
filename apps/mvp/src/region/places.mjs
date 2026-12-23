@@ -33,6 +33,9 @@ export function buildAnyPlace(id, P, buildPlace) {
   const b = buildPlace(id, theirs);
   if (!LISTS.some((k) => ours[k]?.length)) return b;
   const more = buildRegionPlace(`${id}:yard`, ours), was = b.update;
+  // The district's own yards are sunk 6 cm into the ground (tools/gen-region.mjs, SINK), and their paint and light
+  // lie just over it. The outpost's ground is at its zero: there they would lie under it, dark and without a line.
+  if (id === 'outpost') more.group.position.y = 0.055;
   b.group.add(more.group);
   b.colliders.push(...more.colliders);
   for (const [k, list] of Object.entries(more.anchors)) (b.anchors[k] ??= []).push(...list);
