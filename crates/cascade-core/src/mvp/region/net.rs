@@ -67,6 +67,8 @@ const HOUR_PART_S: f64 = 300.0;
 const GATE_STOP: f64 = 16.0;
 /// A new truck comes into service this long after a loss, seconds.
 const NEW_TRUCK_S: f64 = 480.0;
+/// Water or food for fewer minutes than this comes first.
+const THIRST_MIN: f64 = 45.0;
 /// People ration water and food under the share of the tank where the taps
 /// run dry: this part of the normal use is left.
 const RATION: f64 = 0.04;
@@ -818,10 +820,11 @@ impl Net {
                     continue;
                 }
                 let minutes = have as f64 / U as f64 / demand;
-                // People drink and eat here, and it ends within half an hour.
+                // People drink and eat here, and it ends before a truck that is
+                // busy now can bring more.
                 let thirst = (g == self.water || g == self.food)
                     && to.uses[g] > 0.0
-                    && (have < to.cap[g] / 4 || minutes < 30.0);
+                    && (have < to.cap[g] / 4 || minutes < THIRST_MIN);
                 for (a, from) in self.nodes.iter().enumerate() {
                     let source = from.makes[g] || (a == self.hub && !hub);
                     if a == b || !open(from) || !source || !self.gives(a, g) {
