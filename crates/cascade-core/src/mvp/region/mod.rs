@@ -30,6 +30,7 @@ macro_rules! obj {
 pub mod arms;
 pub mod daily;
 pub mod data;
+pub mod folk;
 pub mod forge;
 pub mod geo;
 pub mod labour;
@@ -80,6 +81,7 @@ pub struct Region {
     pub daily: daily::Daily,
     pub toss: toss::Toss,
     pub shops: shops::Shops,
+    pub folk: folk::Folk,
 }
 
 impl Region {
@@ -125,6 +127,7 @@ impl Region {
         r.tare = tare::Tares::new();
         r.story = story::Story::new(&r);
         r.shops = shops::Shops::new();
+        r.folk = folk::Folk::new(seed, places);
         r
     }
 }
@@ -144,6 +147,7 @@ pub const SCENARIOS: &[(&str, &[&str])] = &[
     ("cargo", tare::STAGES),
     ("arms", arms::STAGES),
     ("shops", shops::STAGES),
+    ("folk", folk::STAGES),
 ];
 
 impl World {
@@ -157,6 +161,7 @@ impl World {
         self.hab_tick();
         self.toss_tick();
         self.vehicle_tick(dt);
+        self.folk_tick();
         self.net_tick(dt);
         self.tare_tick(dt);
         self.labour_tick(dt);
@@ -195,6 +200,7 @@ impl World {
             .or_else(|| self.story_act(kind, a))
             .or_else(|| self.daily_act(kind, a))
             .or_else(|| self.hab_act(kind, a))
+            .or_else(|| self.folk_act(kind, a))
     }
 
     /// The district's fixed part for the page: the data file and the roads.
@@ -222,6 +228,7 @@ impl World {
             ("daily", daily::fixed()),
             ("machines", machines::fixed()),
             ("hab", super::hab::fixed()),
+            ("folk", folk::fixed()),
         ] {
             v[k] = x;
         }
@@ -250,6 +257,7 @@ impl World {
             "story": self.story_json(),
             "daily": self.daily_json(),
             "hab": self.hab_json(),
+            "folk": self.folk_json(),
         })
     }
 
@@ -262,6 +270,7 @@ impl World {
         self.arms_leave();
         self.shops_leave();
         self.region.arms.clouds.clear();
+        self.folk_calm();
         // Every start of a story has what the first morning had on the body.
         for kind in ["carbine", "multitool"] {
             self.person_has(kind);
@@ -280,6 +289,7 @@ impl World {
             .or_else(|| self.squads_setup(scenario, stage))
             .or_else(|| self.story_setup(scenario, stage))
             .or_else(|| self.daily_setup(scenario, stage))
+            .or_else(|| self.folk_setup(scenario, stage))
             .or_else(|| Some(Err(format!("нет начала {scenario} · {stage}"))))
     }
 
@@ -353,6 +363,8 @@ impl World {
             self.squads_hit(target, dmg, at, by);
         } else if target.starts_with("guard:") {
             self.prison_hit(target, dmg, at, by);
+        } else if target.starts_with("folk:") {
+            self.folk_hit(target, dmg, at, by);
         }
     }
 
@@ -545,6 +557,7 @@ mod tests {
             ("story", World::story_json),
             ("daily", World::daily_json),
             ("hab", World::hab_json),
+            ("folk", World::folk_json),
         ];
         for (name, f) in parts {
             let n = 200;

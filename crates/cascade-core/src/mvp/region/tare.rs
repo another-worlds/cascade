@@ -648,6 +648,7 @@ impl World {
             }
         }
         self.squads_blast(at, b.r, b.squad, by);
+        self.folk_blast(at, b.r, b.squad, by, "взрывом");
         if self.region.person.mode != 2
             && let Some(e) = self.person_at()
         {
