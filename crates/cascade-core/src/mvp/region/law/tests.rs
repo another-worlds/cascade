@@ -277,7 +277,11 @@ fn stolen_rover(w: &mut World) -> usize {
 fn a_car_theft_calls_the_patrol_and_ends_at_the_prisons_gate() {
     let mut w = World::new(205);
     let rover = stolen_rover(&mut w);
-    run(&mut w, 14.0);
+    run(&mut w, 1.5);
+    let j = w.law_json();
+    assert_eq!(j["report"]["others"], 1, "two of the farm saw it: {j}");
+    assert_eq!(j["said"]["who"], j["report"]["witness"], "one voice: {j}");
+    run(&mut w, 12.5);
     let l = &w.region.law;
     assert_eq!((l.level, l.status.as_str()), (2, "wanted"));
     assert_eq!(l.patrol.state, "call");

@@ -47,6 +47,8 @@ pub const THROW: f64 = 9.0;
 const FLIGHT_S: f64 = 12.0;
 /// Litres in a locker.
 pub const LOCKER_L: f64 = 120.0;
+/// Litres of hand things in the bed of a vehicle (one cargo cell).
+const BED_L: f64 = 480.0;
 /// A meal keeps the body fed for this long, seconds: health comes back faster.
 pub const FED_S: f64 = 2_400.0;
 
@@ -593,10 +595,28 @@ impl World {
                 self.spot(place, id).map(|s| s.1)
             }
             TLoc::Box { id } => self.thing(id).and_then(|b| self.thing_pos(&b)),
-            TLoc::Car { car } => self.fleet_index(car).map(|i| self.region.fleet.cars[i].pos),
+            TLoc::Car { car } => self.fleet_index(car).map(|i| {
+                (self.car_bed(i).and_then(|c| self.fleet_cell(i, c)))
+                    .unwrap_or(self.region.fleet.cars[i].pos)
+            }),
             _ if t.carried() => self.region.person.eyes,
             _ => None,
         }
+    }
+
+    /// The cargo cell of a vehicle where hand things lie: its last one. A
+    /// tanker has tanks, a fighting vehicle has no room.
+    pub(crate) fn car_bed(&self, i: usize) -> Option<usize> {
+        let n = self.fleet_def(i)?.cells.len();
+        (n > 0 && self.region.fleet.cars[i].livery != "water").then(|| n - 1)
+    }
+
+    /// Do hand things lie in this cell of this vehicle?
+    pub(crate) fn car_bed_busy(&self, i: usize, cell: usize) -> bool {
+        let id = &self.region.fleet.cars[i].id;
+        self.car_bed(i) == Some(cell)
+            && (self.region.person.things.iter())
+                .any(|t| matches!(&t.loc, TLoc::Car { car } if car == id))
     }
 
     /// The highest surface under `p` (its floors, solids and pads up to
@@ -1055,9 +1075,21 @@ impl World {
         }
         if let Some(car) = a["car"].as_str() {
             let i = self.fleet_index(car).ok_or("нет такой машины")?;
-            let half = self.fleet_def(i).map_or(2.0, |d| d.len * 0.5);
-            if dist(self.region.fleet.cars[i].pos, p) > half + REACH {
-                return Err("далеко до машины".into());
+            let cell = self.car_bed(i).ok_or("в этой машине нет места для вещей")?;
+            let at = self.fleet_cell(i, cell).ok_or("нет такой машины")?;
+            if dist(at, p) > REACH + 0.6 {
+                return Err("далеко до кузова".into());
+            }
+            if self.fleet_cells(i).get(cell).is_some_and(Option::is_some) {
+                return Err("кузов занят грузом".into());
+            }
+            let vol = |k: &str| self.thing_def(k).map_or(0.0, |d| d.vol);
+            let used: f64 = (self.region.person.things.iter())
+                .filter(|x| matches!(&x.loc, TLoc::Car { car: c } if c == car))
+                .map(|x| vol(&x.kind))
+                .sum();
+            if used + vol(&t.kind) > BED_L + 1e-9 {
+                return Err(full_box(vol(&t.kind), BED_L - used));
             }
             self.thing_move(&t.id, TLoc::Car { car: car.into() });
             return Ok(json!({"thing": t.id, "car": car}));
@@ -1532,6 +1564,22 @@ impl World {
                 }
             }
         }
+        // What lies in the beds of the vehicles near.
+        let mut cars = serde_json::Map::new();
+        for t in &p.things {
+            let TLoc::Car { car } = &t.loc else { continue };
+            if !(p.eyes).is_some_and(|e| self.thing_pos(t).is_some_and(|q| dist(q, e) < 70.0)) {
+                continue;
+            }
+            let mut v = self.thing_json(t);
+            if v["cap"].is_number() {
+                v["items"] = json!(of(&|l| matches!(l, TLoc::Box { id } if *id == t.id)));
+            }
+            let e = cars.entry(car.clone()).or_insert_with(|| json!([]));
+            if let Some(l) = e.as_array_mut() {
+                l.push(v);
+            }
+        }
         // Do the taps near run?
         let mut taps = serde_json::Map::new();
         let vends = p.eyes.map_or(json!({}), |e| self.vends_json(e));
@@ -1558,7 +1606,7 @@ impl World {
             "hand": one(TLoc::Hand), "hands": hands,
             "belt": belt, "sling": one(TLoc::Sling), "hip": one(TLoc::Hip), "back": back,
             "mass_g": g, "vol": vol, "vol_max": vol_max, "lamp": p.lamp,
-            "world": world, "lockers": lockers,
+            "world": world, "lockers": lockers, "cars": cars,
             "slow": 1.0 - heavy, "can_run": p.water > 0.0 && !hands.is_object() && g <= RUN_G,
             // Below a fifth the body runs in bursts of eight seconds, slower.
             "dry_run": p.water < DRY, "fed_s": (p.fed_until - self.t).max(0.0),
@@ -1651,10 +1699,6 @@ fn full_box(need: f64, left: f64) -> String {
     )
 }
 
-/// The feet under the eyes of a standing body.
-pub(crate) fn feet(eyes: V3, up: V3) -> V3 {
-    mad(eyes, scale(up, 1.0), -1.7)
-}
 
 #[cfg(test)]
 mod tests {
@@ -1902,5 +1946,97 @@ mod tests {
         // What is neither water nor food keeps its own price.
         let air = w.thing_def("air").unwrap().price;
         assert_eq!(w.vend_price(&node, "air"), air);
+    }
+
+    #[test]
+    fn a_box_keeps_what_is_in_it_and_is_carried_with_it() {
+        let (mut w, eye) = person(HALL, 0.0);
+        let pos = at(&w, [HALL[0], 0.0, HALL[2] - 0.8]);
+        let b = w.thing_make("handbox", Value::Null, TLoc::World { pos, yaw: 0.0 });
+        let r = do_act(&mut w, eye, json!({"kind": "thing_draw", "slot": 0}));
+        assert_eq!(r["ok"], true, "{r}");
+        let canteen = w.thing_in_hand().unwrap().id;
+        let r = do_act(&mut w, eye, json!({"kind": "thing_put", "into": b}));
+        assert_eq!(r["ok"], true, "{r}");
+        assert!(w.thing_in_hand().is_none());
+        assert_eq!(w.thing(&canteen).unwrap().loc, TLoc::Box { id: b.clone() });
+        // Both hands lift it with its contents: they weigh, nobody runs.
+        let g = w.carried_g();
+        let r = do_act(&mut w, eye, json!({"kind": "thing_take", "thing": b}));
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(w.carried_g(), g + 3_000 + 550);
+        let v = w.person_json();
+        assert_eq!(v["hands"]["items"][0]["kind"], "canteen", "{}", v["hands"]);
+        assert_eq!(v["can_run"], false);
+        // Put down again, the canteen comes out of it; a box in a box does not go.
+        let r = do_act(&mut w, eye, json!({"kind": "thing_drop", "pos": pos}));
+        assert_eq!(r["ok"], true, "{r}");
+        w.thing_make("backpack", Value::Null, TLoc::Hand);
+        let r = do_act(&mut w, eye, json!({"kind": "thing_put", "into": b}));
+        assert_eq!(r["ok"], false);
+        let bag = w.thing_in_hand().unwrap().id;
+        w.thing_gone(&bag, "test");
+        let r = do_act(&mut w, eye, json!({"kind": "thing_take", "thing": canteen}));
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(w.box_volume(&b).0, 0.0);
+    }
+
+    #[test]
+    fn a_box_rides_in_the_bed_of_a_car() {
+        let mut w = World::new(1);
+        let i = w.fleet_index("v_rover1").unwrap();
+        let cell = w.car_bed(i).unwrap();
+        let bed = w.fleet_cell(i, cell).unwrap();
+        let c = &w.region.fleet.cars[i];
+        let eye = c.to_system([0.0, 1.7, 2.6]);
+        w.set_person(&[eye[0], eye[1], eye[2], 0.0, 0.0, 0.0, 0.0]);
+        let b = w.thing_make("handbox", Value::Null, TLoc::Hands);
+        w.thing_make("bottle", Value::Null, TLoc::Box { id: b.clone() });
+        let r = do_act(&mut w, eye, json!({"kind": "thing_put", "car": "v_rover1"}));
+        assert_eq!(r["ok"], true, "{r}");
+        assert!(dist(w.thing_pos(&w.thing(&b).unwrap()).unwrap(), bed) < 1e-9);
+        let v = w.person_json();
+        assert_eq!(
+            v["cars"]["v_rover1"][0]["items"][0]["kind"], "bottle",
+            "{v}"
+        );
+        assert!(w.car_bed_busy(i, cell));
+        // Eight of them fill it.
+        for _ in 0..7 {
+            w.thing_make("handbox", Value::Null, TLoc::Hands);
+            let r = do_act(&mut w, eye, json!({"kind": "thing_put", "car": "v_rover1"}));
+            assert_eq!(r["ok"], true, "{r}");
+        }
+        w.thing_make("handbox", Value::Null, TLoc::Hands);
+        let r = do_act(&mut w, eye, json!({"kind": "thing_put", "car": "v_rover1"}));
+        assert_eq!(r["ok"], false);
+        let last = w.region.person.things.last().unwrap().id.clone();
+        w.thing_gone(&last, "test");
+        let r = do_act(&mut w, eye, json!({"kind": "thing_take", "thing": b}));
+        assert_eq!(r["ok"], true, "{r}");
+        // A tanker and an armoured car take none.
+        for id in ["v_truck1", "v_apc1"] {
+            let i = w.fleet_index(id).unwrap();
+            assert!(w.car_bed(i).is_none(), "{id}");
+        }
+    }
+
+    #[test]
+    fn the_debuggers_starts_fill_the_pack_and_the_locker() {
+        let (mut w, _) = person(HALL, 0.0);
+        for stage in HANDS {
+            assert!(w.person_setup("hands", stage).unwrap().is_ok(), "{stage}");
+        }
+        let v = w.person_json();
+        let kinds: std::collections::BTreeSet<&str> = (v["back"]["items"].as_array().unwrap())
+            .iter()
+            .filter_map(|t| t["kind"].as_str())
+            .collect();
+        assert!(kinds.len() >= 10, "{kinds:?}");
+        let (used, cap) = w.pack_volume();
+        assert!(used < cap, "{used} of {cap}");
+        let locker = v["lockers"]["hub/hub_locker_1"].as_array().unwrap();
+        assert_eq!(locker.len(), 7);
+        assert_eq!(w.econ.money_sum(), 0);
     }
 }
