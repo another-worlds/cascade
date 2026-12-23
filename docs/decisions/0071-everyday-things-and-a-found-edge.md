@@ -54,7 +54,11 @@ ask for a way to make looting faster.
    triangles of a place into a grid and names every body over half a metre that no
    collider covers. Its boxes go into `tools/region/bodies.json`, the generator makes
    hidden solids of them and proves again that every spot can be walked to. The people
-   of the places stop the body too (`folk.mjs`).
+   of the places stop the body too (`folk.mjs`). Leaves and cables give way.
+10. **In a dark room only what burns gives light.** The light of the places is baked, so
+   the surfaces, the people and the small things ask one function how much of it is left
+   at their point (`daily/dark.mjs`), and the sun, which no wall stops for a small thing,
+   goes with it.
 
 ## Consequences
 

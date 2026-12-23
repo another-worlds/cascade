@@ -145,7 +145,7 @@ export const STILL = {
     k.add(bbox(0.46, 0.60, 0.018, 0.006), E.edge, {p: [0, 1.52, 0.009]}); k.add(bbox(0.43, 0.57, 0.004, 0.0015), {c: 0xe6edf0, r: 0.07, m: 1}, {p: [0, 1.52, 0.0195]});
     k.add(bbox(0.40, 0.030, 0.045, 0.010), E.white, {p: [0, 1.855, 0.028]}); k.add(bbox(0.36, 0.010, 0.030, 0.004), E.glow, {p: [0, 1.838, 0.030]});
     // A towel on a rail beside it.
-    k.add(cyl(0.006, 0.13, 0.001, 10), E.chrome, {p: [0.315, 1.30, 0.03], r: [0, 0, PI / 2]}); k.add(bbox(0.012, 0.42, 0.030, 0.005), E.cloth, {p: [0.255, 1.105, 0.031]});
+    k.add(cyl(0.006, 0.13, 0.001, 10), E.chrome, {p: [0.315, 1.30, 0.03], r: [0, 0, PI / 2]}); k.add(bbox(0.112, 0.40, 0.016, 0.006), E.cloth, {p: [0.315, 1.108, 0.032]}); k.label(CELL.towel, 0.108, 0.38, {p: [0.315, 1.104, 0.0405]}, PIC);
   },
   shower(k) {
     // Tiles, a pipe with a head, a knob, a grate for the feet.
