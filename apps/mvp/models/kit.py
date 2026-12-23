@@ -511,34 +511,57 @@ class Kit:
         return self.light
 
     def covered(self):
-        """{tile: its texels under another part}: a door under its panel, a floor under a chair."""
+        """{tile: its texels under another part}: a door under its panel, a floor under a chair.
+        For each part that touches the tile's plane only the texels inside its outline are looked at."""
         T = [k for k, p in enumerate(self.prims) if p[0] in (BOX, TUBE)]
+        tube = np.array([self.prims[k][0] == TUBE for k in T])
         C = np.array([self.prims[k][4:7] for k in T], float)
         S = np.array([self.prims[k][7:10] for k in T], float)
-        S[:, 0] = np.where([self.prims[k][0] == TUBE for k in T], np.maximum(S[:, 0], S[:, 2]), S[:, 0])
-        reach = np.linalg.norm(np.where(np.array([self.prims[k][0] == TUBE for k in T])[:, None], S[:, [0, 1, 0]], S), axis=1)
-        out = {}
-        for (j, i), (x, y, w, h) in self.place.items():
+        thin = np.minimum(S[:, 0], S[:, 2]) * .96
+        S[:, 0] = np.where(tube, np.maximum(S[:, 0], S[:, 2]), S[:, 0])
+        S[:, 2] = np.where(tube, S[:, 0], S[:, 2])
+        reach = np.linalg.norm(S, axis=1)
+        # The parts' own axes in the place's frame, one a row.
+        x, y, z, w = np.array([self.prims[k][10:14] for k in T], float).T
+        A = np.stack([1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w),
+                      2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w),
+                      2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)], 1).reshape(-1, 3, 3)
+        mine = {k: i for i, k in enumerate(T)}
+        ups, out = (.003, .008, .015), {}
+        for (j, i), (_, _, w, h) in self.place.items():
             p = self.prims[j]
             if p[0] != BOX or w < 4 or h < 4:
                 continue
             c = self.corners(p, i)
             eu, ev = c[1] - c[0], c[3] - c[0]
+            lu, lv = max(1e-9, np.linalg.norm(eu)), max(1e-9, np.linalg.norm(ev))
             n = np.cross(eu, ev)
             n /= max(1e-9, np.linalg.norm(n))
             near = np.nonzero(np.linalg.norm(C - c.mean(0), axis=1) < reach + np.linalg.norm(eu + ev) / 2 + .02)[0]
-            q = c[0] + eu * ((np.arange(w) + .5) / w)[None, :, None] + ev * ((np.arange(h) + .5) / h)[:, None, None]
+            near = near[near != mine[j]]
+            if not len(near):
+                continue
+            # How far each part reaches along the normal and along the two sides of the tile.
+            M = np.stack([n, eu / lu, ev / lv], 1)
+            B = A[near] @ M
+            E = (np.abs(B) * S[near][:, :, None]).sum(1)
+            P = (C[near] - c[0]) @ M
+            on = (P[:, 0] - E[:, 0] < ups[-1]) & (P[:, 0] + E[:, 0] > ups[0]) & (P[:, 1:] + E[:, 1:] > 0).all(1) & (P[:, 1:] - E[:, 1:] < (lu, lv)).all(1)
+            if not on.any():
+                continue
             m = np.zeros((h, w), bool)
-            for k in near:
-                o = self.prims[T[k]]
-                if T[k] == j:
+            for k, b, e, q in zip(near[on], B[on], E[on], P[on]):
+                u0, u1 = max(0, math.floor((q[1] - e[1]) / lu * w - .5)), min(w, math.ceil((q[1] + e[1]) / lu * w + .5))
+                v0, v1 = max(0, math.floor((q[2] - e[2]) / lv * h - .5)), min(h, math.ceil((q[2] + e[2]) / lv * h + .5))
+                if u0 >= u1 or v0 >= v1 or m[v0:v1, u0:u1].all():
                     continue
-                for up in (.003, .008, .015):
-                    d = turn((-o[10], -o[11], -o[12], o[13]), q + n * up - np.array(o[4:7]))
-                    if o[0] == BOX:
-                        m |= (np.abs(d) < np.array(o[7:10])).all(-1)
+                U, V = (np.arange(u0, u1) + .5) / w * lu - q[1], (np.arange(v0, v1) + .5) / h * lv - q[2]
+                for up in ups:
+                    d = [b[a, 0] * (up - q[0]) + b[a, 1] * U[None, :] + b[a, 2] * V[:, None] for a in range(3)]
+                    if tube[k]:
+                        m[v0:v1, u0:u1] |= (np.abs(d[1]) < S[k, 1]) & (np.hypot(d[0], d[2]) < thin[k])
                     else:
-                        m |= (np.abs(d[..., 1]) < o[8]) & (np.hypot(d[..., 0], d[..., 2]) < min(o[7], o[9]) * .96)
+                        m[v0:v1, u0:u1] |= (np.abs(d[0]) < S[k, 0]) & (np.abs(d[1]) < S[k, 1]) & (np.abs(d[2]) < S[k, 2])
             if m.any():
                 out[(j, i)] = m
         return out
