@@ -143,8 +143,8 @@ await runBot('route-shops', async ({opt, log, check, shot, ev}) => {
     const t = await ev(() => {
       const B = __bot; B.jump('shop-station-arms'); B.wait(0.8);
       const p = B.pick('station_arms', 'battery'), n = B.count('station_arms'), w = B.R.wallet(), crimes = (B.R.st.law?.records ?? B.R.st.law?.crimes ?? []).length;
-      // Straight out at a run: the line must come while one can still stop.
-      B.goTo([-19.8, -66.5], {near: 0.2, run: false}); B.look(B.g.frames.station.toSys([-19.8, 1.5, -80]));
+      // Out along the front at a run: the line must come while one can still stop.
+      B.goTo([-20.4, -68.3], {near: 0.2, run: false}); B.look(B.g.frames.station.toSys([-8, 1.5, -68.3]));
       const s = {warn: null, over: null, said: null}; B.M.input({KeyW: true, ShiftLeft: true});
       for (let i = 0; i < 60 && s.over == null; i++) { B.M.advance(0.05); const l = B.M.visorLines(); if (s.warn == null && /Не оплачено/.test(l?.[0] ?? '')) { s.warn = B.g.t; s.said = l; } if (!B.owed().length) s.over = B.g.t; }
       B.M.input({KeyW: false, ShiftLeft: false}); B.wait(B.R.data.shops.back_s + 1);
