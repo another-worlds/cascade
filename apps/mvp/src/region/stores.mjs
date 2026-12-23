@@ -234,7 +234,7 @@ export function createStores(R) {
     cancel: (h, d) => say(h, act('store_cancel', h, {thing: d.id}), `Не поедет: ${d.name}`, 2.5),
     give, quote: (h, id) => act('store_quote', h, {thing: id}),
     unpack: (h, d) => { const r = act('store_unpack', h, {thing: d.id}); return say(h, r, () => `Разложено по полкам: ${things(r.things)}`); },
-    send: (h, d, to) => { const r = act('store_send', h, {thing: d.id, to}); return say(h, r, () => `Отправлено в «${short(to)}» за ${r.credits} кр · до ${span(r.s)}`, 5); },
+    send: (h, d, to) => { const r = act('store_send', h, {thing: d.id, to}); return say(h, r, () => `Едет в хранилище «${short(to)}» · ${r.credits} кр · до ${span(r.s)}`, 5); },
   };
   R.screen('store', createStoreScreen(R, X));
 

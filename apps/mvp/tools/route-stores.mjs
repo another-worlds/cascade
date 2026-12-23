@@ -119,7 +119,7 @@ await runBot('route-stores', async ({page, opt, log, check, shot, ev}) => {
     await shot('where-to');
     const way = await ev((id) => {
       const B = __bot, H = 'hub_store', m0 = B.money();
-      const word = B.press(H, 'в «Купол»'); B.wait(0.2);
+      const word = B.press(H, '«Купол»'); B.wait(0.2);
       const w = B.R.st.store.way.find((p) => p.things.some((t) => t.id === id));
       B.press(H, 'В пути'); B.wait(0.3);
       return {word, paid: m0 - B.money(), way: w ?? null, count: B.count(id), n: B.R.st.store.n.hub};

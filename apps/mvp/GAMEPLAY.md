@@ -466,7 +466,7 @@ name?, …}`. Kinds and their fields:
 | `tap` | a water tap: `pos` its mouth, `yaw` out of the wall; `free: true` or a price per litre |
 | `shelf`, `table` | a surface for things: `pos` centre, `size: [w, d]`; `things: [{kind, at: [x, z], …}]` that lie there at the start |
 | `locker` | storage for the person: `pos`, `yaw`, `owner` |
-| `store` | a hatch of the person's store (the generator: `P.store(…)`): `pos` the foot of the wall behind it, `yaw` out of the wall, `name`, `way` metres of belt to the vault. The cabinet is 1,6 m wide, 2,16 m high, 0,74 m deep; outside the district they stand in `data/mvp-stores.json` |
+| `store` | a hatch of the person's store (the generator: `P.store(…)`): `pos` the middle of its face, `foot` the foot of the wall behind it, `yaw` out of the wall, `name`, `store`, `way` metres of belt to the vault. The cabinet is 1,6 m wide, 2,16 m high, 0,74 m deep; outside the district they stand in `data/mvp-stores.json` |
 | `face` | ore to mine by hand: `pos`, `normal`, `good`, `size: [w, h]` |
 | `intake` | a hopper that takes chunks and ingots: `goods: […]` |
 | `machine` | a machine with work: `machine` (its id in the recipe), `type` (pump, furnace, press, saw, sorter, filler, planter), `panel: [x, y, z]`, `in`, `out` |

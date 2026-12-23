@@ -56,16 +56,16 @@ export function createStoreScreen(R, X) {
   /**
    * One thing: its picture, weight, litres, how it is, its name. `o`: `hint`
    * and `run` of a press on it, `more` of the arrow, `mark` [words, colour,
-   * share done] instead of how it is, `where` a word over it.
+   * share done] instead of how it is, `where` the place on the body it is worn at.
    */
   function card(ui, x, y, d, o) {
     const inside = X.inside(d), on = ui.hot({id: `${o.id}:${d.id}`, x, y, w: CW, h: CH, hint: o.hint, onPress: o.run});
     const over = on && !(o.more && ui.cursor && ui.cursor[0] > x + CW - 104 && ui.cursor[1] < y + 96 && ui.cursor[1] > y);
     ui.rect(x, y, CW, CH, over ? COL.hot : COL.panel, 14);
     picture(ui, d.kind, x + 8, y + 8, 146, over, o.dim);
-    const st = o.mark ?? state(d, inside), tx = x + 170, room = CW - 182;
-    ui.text(kg(grams(d, inside)), tx, y + 46, 38, COL.text, {weight: 700, max: o.more ? room - 96 : room, min: 30});
-    ui.text(litres(d.l ?? d.vol ?? 0), tx, y + 90, 36, COL.dim, {max: o.more ? room - 96 : room, min: 30});
+    const st = o.mark ?? state(d, inside), tx = x + 170, room = CW - 182, w = kg(grams(d, inside)), l = litres(d.l ?? d.vol ?? 0);
+    ui.text(o.where ? `${w} · ${l}` : w, tx, y + 46, 38, COL.text, {weight: 700, max: o.more ? room - 96 : room, min: 28});
+    ui.text(o.where ?? l, tx, y + 92, 36, o.where ? COL.cyan : COL.dim, {max: o.more ? room - 96 : room, min: 28});
     if (st) ui.text(st[0], tx, y + 140, 36, st[1], {weight: 700, max: room, min: 27});
     ui.text(d.name, x + 16, y + 190, 38, o.dim ? COL.dim : COL.text, {weight: 700, max: CW - 32, min: 30});
     if (o.mark && o.mark[2] != null) ui.bar(x + 10, y + CH - 9, CW - 20, 6, o.mark[2], o.mark[1]);
@@ -124,9 +124,7 @@ export function createStoreScreen(R, X) {
     const list = X.carried();
     if (!list.length) return empty(ui, 'При себе ничего нет', 'Руки, пояс и рюкзак пусты');
     ui.scroll('me', 0, 190, 1280, FOOT - 194, rowsOf(list.length), (y0) => grid(ui, list, y0 + 2, 190, FOOT, ({d, where}, x, y) => {
-      card(ui, x, y, d, {id: 'give', hint: `сдать: ${d.name}`, run: () => X.give(h, d, where), mark: null});
-      const w = ui.measure(where.word, 28, 700) + 22;
-      ui.rect(x + 14, y + 116, w, 38, 'rgba(7,18,24,0.86)', 8); ui.text(where.word, x + 25, y + 145, 28, COL.cyan, {weight: 700});
+      card(ui, x, y, d, {id: 'give', where: where.word, hint: `сдать: ${d.name}`, run: () => X.give(h, d, where)});
     }), CH + GAP);
   }
 
@@ -219,7 +217,7 @@ export function createStoreScreen(R, X) {
     const col = (lw - GAP) / 2;
     o.quote.to.forEach((q, i) => {
       const x = lx + (i % 2) * (col + GAP), by = 262 + Math.floor(i / 2) * 110, poor = q.credits > R.wallet(), can = !q.why && !poor;
-      const on = ui.hot({id: `send:${q.store}`, x, y: by, w: col, h: 100, hint: can ? `отправить в «${q.short}» за ${q.credits} кр` : q.why ?? 'не хватает денег', onPress: () => (can ? done(t, X.send(h, d, q.store, q)) : {ok: false, reason: q.why ?? 'Не хватает денег'})});
+      const on = ui.hot({id: `send:${q.store}`, x, y: by, w: col, h: 100, hint: can ? `отправить в хранилище «${q.short}» за ${q.credits} кр` : q.why ?? 'не хватает денег', onPress: () => (can ? done(t, X.send(h, d, q.store, q)) : {ok: false, reason: q.why ?? 'Не хватает денег'})});
       ui.rect(x, by, col, 100, on ? COL.hot : COL.panel, 12);
       if (on) ui.frame(x + 1.5, by + 1.5, col - 3, 97, COL.cyan, 3, 12);
       ui.text(q.short, x + 20, by + 44, 38, can ? COL.text : COL.faint, {weight: 700, max: col - 40});

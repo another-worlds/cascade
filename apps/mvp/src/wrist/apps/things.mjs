@@ -118,10 +118,12 @@ export function createThingsApp(X) {
   function stores(ui, x, y, w, h) {
     const q = m.R?.stores?.brief();
     if (!q) return;
-    const top = X.card(ui, {x, y, w, h, title: 'Хранилища', icon: 'box'}), rows = q.rows.slice(0, q.way ? 2 : 3).map((s) => [s.short, String(s.n), C.text]);
-    if (q.way) rows.push([`в пути ${q.way.n}`, `${Math.floor(q.way.s / 60)}:${String(Math.floor(q.way.s % 60)).padStart(2, '0')}`, C.cyan]);
+    const top = X.card(ui, {x, y, w, h, title: 'Хранилища', icon: 'box'}), room = q.way ? 3 : 4, rest = q.rows.length > room ? q.rows.slice(room - 1) : [];
+    const rows = q.rows.slice(0, rest.length ? room - 1 : room).map((s) => [s.short, String(s.n), C.text]);
+    if (rest.length) rows.push(['другие места', String(rest.reduce((a, s) => a + s.n, 0)), C.text]);
+    if (q.way) rows.push([`в пути · ${q.way.n}`, `${Math.floor(q.way.s / 60)}:${String(Math.floor(q.way.s % 60)).padStart(2, '0')}`, C.cyan]);
     if (!rows.length) { ui.wrap('Пусто. Шкаф «Хранилище» есть в порту и на больших базах.', x + 24, top + 26, w - 48, T.xs, C.dim, {weight: 500}); return; }
-    rows.forEach(([a, n, col], i) => { const by = top + 28 + i * 52, tw = ui.text(n, x + w - 24, by, T.xs, col, {align: 'right', weight: 650}); ui.text(a, x + 24, by, T.xs, col === C.text ? C.soft : col, {weight: 550, max: w - 66 - tw}); });
+    rows.forEach(([a, n, col], i) => { const by = top + 26 + i * 45, tw = ui.text(n, x + w - 24, by, T.xs, col, {align: 'right', weight: 650}); ui.text(a, x + 24, by, T.xs, col === C.text ? C.soft : col, {weight: 550, max: w - 66 - tw}); });
   }
 
   /** The nearest places to put things in. */
@@ -138,7 +140,8 @@ export function createThingsApp(X) {
       const n = (p.cars[v.id] ?? []).length, d = v.xz ? Math.hypot(v.xz[0] - me[0], v.xz[1] - me[1]) : Infinity;
       if (d < 60 && (n || (v.mine && (v.spec.cells ?? []).length))) out.push({name: `Кузов: ${/«.+»/.exec(v.name)?.[0] ?? v.name}`, icon: v.icon, d, n});
     }
-    for (const h of m.R?.stores?.list ?? []) if (h.far < 60) out.push({name: 'Хранилище', icon: 'box', d: h.far, n: m.R.stores.X.count(h.store)});
+    const hatch = [...m.R?.stores?.list ?? []].sort((a, b) => a.far - b.far)[0];
+    if (hatch?.far < 60) out.push({name: 'Хранилище', icon: 'box', d: hatch.far, n: 0});
     for (const t of p.world ?? []) if (t.pos && (t.cap ?? spec(t).cap)) out.push({name: t.name, icon: 'cargo', d: dist(t.pos, eye), n: (t.items ?? []).length});
     return out.sort((a, b) => a.d - b.d).slice(0, 3);
   }
