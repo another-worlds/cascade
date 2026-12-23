@@ -228,7 +228,7 @@ export function createTerminals(W) {
         const pb = W.part('power_block');
         line(`Силовой блок: ${pb?.installed ? pb.health : 'снят'} · питание ${W.st.ship?.power_on ? 'вкл' : 'выкл'}`, pb && pb.health < 60 ? '#ffb53d' : '#b9c6cc');
         const fix = W.st.systems?.service;
-        if (fix?.points > 0) row('Обслужить корпус и системы', `${groups(fix.cost)} кр`, () => { const r = W.act('ship_service', {}, W.termPos(t), 2.5); if (r.ok) W.toast('Корпус и системы как новые', `списано ${groups(r.cost)} кр`, 4); return r; }, {accent: fix.points >= 20});
+        if (fix?.points > 0) row('Обслужить судно', `${groups(fix.cost)} кр`, () => { const r = W.act('ship_service', {}, W.termPos(t), 2.5); if (r.ok) W.toast('Корпус и системы как новые', `списано ${groups(r.cost)} кр`, 4); return r; }, {accent: fix.points >= 20});
         row('Диагностика', '20 кр', () => { const r = W.act('repair_diagnose', {}, W.termPos(t), 2.5); if (r.ok) { t.page = {diag: r}; t.sel = 0; } }, {accent: !!pb && pb.health < 60});
         if (W.st.ship?.power_on) row('Выключить питание судна', '', () => W.act('power_off', {}, W.termPos(t), 2.5));
         else if (pb?.installed) row('Проверка и включение', '', () => W.test(W.termPos(t)), {accent: true});

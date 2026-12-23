@@ -5,8 +5,9 @@
 //
 // Query: ?fixed=1 (time moves only through window.__mvp), ?debug (the
 // debugger in the Esc menu, and &jump=<id> — or the older &start= names — a
-// debug warp counted by the core, ADR 0038; src/debug.mjs), ?seed=N,
-// ?lite=1, ?fov=N.
+// debug warp counted by the core, ADR 0038; src/debug.mjs), ?story=<id> (a
+// story of the district from its beginning, as the start screen opens it),
+// ?seed=N, ?lite=1, ?fov=N.
 import * as THREE from 'three';
 import {createView} from './game/view.mjs';
 import {createGame} from './game/play.mjs';
@@ -20,9 +21,10 @@ import {createSound} from './sound.mjs';
 import {createHome} from './home.mjs';
 import {createRegion} from './region/index.mjs';
 import {createCockpit} from './cockpit/index.mjs';
+import {createStart} from './start.mjs';
 import {loadModels} from './models.mjs';
 import {loadKits} from './kit.mjs';
-import {sub, norm, D2R} from './game/math.mjs';
+import {sub, norm, qunrot, D2R} from './game/math.mjs';
 
 const params = new URLSearchParams(location.search);
 const FIXED = params.get('fixed') === '1';
@@ -84,6 +86,7 @@ const sound = createSound(settings, {game, work, view, home, hints, devices, pla
 
 const menu = createMenu(settings, (key) => {
   if (key === 'hints-reset') { hints.reset(); return; }
+  if (key === 'stories') { openStart(!started); return; }
   try { localStorage.setItem('cascade-mvp-settings', JSON.stringify(settings)); } catch { /* private mode */ }
   if (key === 'fov') view.setFov(settings.fov);
   if (key === 'lite') view.setLite(settings.lite);
@@ -91,8 +94,10 @@ const menu = createMenu(settings, (key) => {
 view.setFov(settings.fov);
 
 // ---- the debugger (ADR 0038): only behind ?debug; ?jump=<id> (or the older ?start=)
-const debug = DEBUG ? createDebug({core, game, view, work, devices, autopilot, home, region}) : null;
+const jumps = createDebug({core, game, view, work, devices, autopilot, home, region});
+const debug = DEBUG ? jumps : null;
 function showMenu(v) {
+  if (v && start.open) return;
   menu.show(v);
   debug?.ui.show(v);
   g.menuOpen = !!v;
@@ -107,8 +112,36 @@ if (debug) {
   };
 }
 const startAt = params.get('jump') ?? params.get('start');
+// ---- the start screen: the free day and the stories (start.mjs)
+const start = createStart({stories: () => region.st.story?.list ?? [], onPick: play, onClose: () => openStart(false, false)});
+function openStart(asNew, v = true) {
+  if (v) showMenu(false);
+  start.show(v, asNew);
+  g.startOpen = v;
+  g.menuOpen = v;
+  if (!v && !asNew) showMenu(true);
+}
+/** A card of the start screen: at once on a fresh world, else in a new one. */
+function play(id) {
+  if (started) {
+    const q = new URLSearchParams(location.search);
+    for (const k of ['jump', 'start', 'story']) q.delete(k);
+    q.set('story', id);
+    started = false; // the player has said yes: no second question from the browser
+    location.search = q.toString();
+    return;
+  }
+  if (id !== 'day') jumps.jump(`story-${id}`);
+  start.show(false);
+  g.startOpen = false; g.menuOpen = false;
+  if (!FIXED) { view.renderer.domElement.requestPointerLock?.(); sound.start(); }
+}
+const story = params.get('story');
 if (DEBUG && startAt) debugStart(startAt);
-else home?.startDay();
+else if (story && story !== 'day' && jumps.jump(`story-${story}`)) { /* the story's first step */ } else {
+  home?.startDay();
+  if (!FIXED && !story) openStart(true);
+}
 
 function debugStart(name) {
   if (!debug) return false;
@@ -144,7 +177,7 @@ function wheel(d) {
 }
 addEventListener('keydown', (e) => {
   if (!locked) {
-    if (debug?.ui.open && debug.ui.key(e.code)) e.preventDefault();
+    if (start.open ? start.key(e.code) : debug?.ui.open && debug.ui.key(e.code)) e.preventDefault();
     return;
   }
   if (['Tab', 'Space', 'AltLeft', 'KeyW', 'KeyS', 'KeyD', 'KeyA', 'KeyF', 'KeyV', 'KeyX', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.code)) e.preventDefault();
@@ -322,7 +355,13 @@ window.__mvp = {
     const eye = game.eyeWorld();
     const d = norm(sub(p, eye));
     if (g.seated) { const l = g.frame.dirToLocal(d); g.head.yaw = Math.atan2(-l[0], -l[2]); g.head.pitch = Math.asin(Math.max(-1, Math.min(1, l[1]))); return; }
+    if (g.pose?.kind === 'kneel') { const l = qunrot(g.pose.q, g.frame.dirToLocal(d)); g.head.yaw = Math.atan2(-l[0], -l[2]); g.head.pitch = Math.asin(Math.max(-1, Math.min(1, l[1]))); return; }
     const l = g.frame.dirToLocal(d);
+    if (g.pose) { // a seat, a bed, a knee: the head turns within its limits
+      const v = g.pose.q ? qunrot(g.pose.q, l) : l, L = g.pose.limits ?? {yaw: 2, up: 1.2, down: 1.05};
+      g.head.yaw = Math.max(-L.yaw, Math.min(L.yaw, Math.atan2(-v[0], -v[2]))); g.head.pitch = Math.max(-L.down, Math.min(L.up, Math.asin(Math.max(-1, Math.min(1, v[1])))));
+      return;
+    }
     g.body.yaw = Math.atan2(-l[0], -l[2]);
     g.body.pitch = Math.asin(Math.max(-1, Math.min(1, l[1])));
   },
@@ -342,6 +381,8 @@ window.__mvp = {
   autopilot, game, core, view, places, work, nav, hints, sound, home, region, cockpit,
   wrist: (v) => { wrist.toggle(v); game.updateDevices(0, true); },
   menu: (v) => { showMenu(v); menuInfo(); },
+  /** The start screen: open it, pick a card, play a story. */
+  start: {open: (asNew = true) => openStart(asNew), pick: (id) => start.pick(id), ids: () => start.ids(), get shown() { return start.open; }},
   /** Press the Esc menu's «show the hints again» button. */
   resetHints: () => menu.resetHints(),
   setFov: (f) => view.setFov(f),

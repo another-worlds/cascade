@@ -3,9 +3,12 @@
 // `shift`; here are their keys in one order and the debugger's starts.
 import {createPump} from './pump.mjs';
 import {createSorter} from './sorter.mjs';
+import {addMachineSounds} from './machine-sounds.mjs';
+import {createCarry} from './carry.mjs';
 
 export function createShift(R) {
-  const pump = createPump(R), sorter = createSorter(R);
+  addMachineSounds();
+  const carry = createCarry(R), pump = createPump(R, carry), sorter = createSorter(R, carry);
   const parts = [pump, sorter].filter(Boolean);
   const first = (fn, ...a) => { for (const p of parts) { const v = p[fn]?.(...a); if (v) return v; } return null; };
 
@@ -24,13 +27,14 @@ export function createShift(R) {
   );
 
   return {
-    pump, sorter, jumps,
+    pump, sorter, carry, jumps,
     step(dt) { for (const p of parts) p.step?.(dt); },
-    animate(dt) { for (const p of parts) p.animate?.(dt); },
+    animate(dt) { for (const p of parts) p.animate?.(dt); carry.animate(dt); },
     press: (code) => !!first('press', code),
     release(code) { for (const p of parts) p.release?.(code); },
     wheel: (d) => !!first('wheel', d),
     prompt: () => first('prompt'),
     voices(T, ear) { for (const p of parts) p.voices?.(T, ear); },
+    fact(f) { if (f.kind === 'shift_lost') R.toast(`Уехало по ленте: ${(f.data?.name ?? 'вещь').toLowerCase()}`, 'привезут на стол возврата', 5); },
   };
 }

@@ -169,6 +169,30 @@ function halosOf(list) {
   return o;
 }
 
+/** Steam over kettles and pots: soft puffs that rise, widen and thin out; one draw call a place. */
+function steamOf(list) {
+  const pos = [], q = [], col = [];
+  for (const s of list) for (let i = 0; i < s.n; i++) { pos.push(...s.p); q.push(i / s.n + ((i * 7) % 5) * 0.017, s.h, s.r, s.k); col.push(1, 0.94, 0.86); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+  g.setAttribute('aSteam', new THREE.BufferAttribute(new Float32Array(q), 4));
+  g.computeBoundingSphere(); g.boundingSphere.radius += 1.5;
+  const m = new THREE.PointsMaterial({map: glowTexture(), size: 1, sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false});
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uSteamT = placeUniforms.uTime;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aSteam; uniform float uSteamT;')
+      .replace('#include <color_vertex>', 'float st = fract(aSteam.x + uSteamT * 0.17);\n#include <color_vertex>\n  vColor *= aSteam.w * smoothstep(0.0, 0.16, st) * (1.0 - st) * (1.0 - st);')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed += vec3(sin(uSteamT * 0.8 + aSteam.x * 17.0) * 0.07 * st, aSteam.y * st * (1.35 - 0.35 * st), cos(uSteamT * 0.6 + aSteam.x * 23.0) * 0.07 * st);')
+      .replace('gl_PointSize = size;', 'gl_PointSize = size * aSteam.z * (0.3 + 0.9 * st);')
+      .replace('gl_PointSize *= ( scale / - mvPosition.z );', 'gl_PointSize = min(gl_PointSize * (scale / -mvPosition.z), 420.0);');
+  };
+  m.customProgramCacheKey = () => 'look-steam';
+  const o = new THREE.Points(g, m);
+  o.name = 'look:steam'; o.userData.noCast = true; o.renderOrder = 7;
+  return o;
+}
+
 let glassMat = null;
 function glassOf(list) {
   const pos = [], nor = [], idx = [];
@@ -338,6 +362,7 @@ export function buildLook2(id, P) {
   const gp = [...B.parts.values()].find((p) => p.ground), gg = groundOf(id, B, gp);
   if (gg) { const m = new THREE.Mesh(gg, groundMaterial(u)); m.name = `look:${id}:ground`; m.userData.noCast = true; m.renderOrder = 1; detail.add(m); }
   if (B.halos.length) { const h = halosOf(B.halos); (B.farHalos ? group : detail).add(h); }
+  if (B.steams.length) { const m = steamOf(B.steams); meshes.push({m, near: 26, box: new THREE.Box3().setFromBufferAttribute(m.geometry.attributes.position)}); detail.add(m); }
   if (B.nav?.length) { const n = navLights(B.nav); n.userData.noCast = true; group.add(n); }
   if (B.glass.length) detail.add(glassOf(B.glass));
   for (const l of B.lights) {
@@ -382,7 +407,14 @@ export function buildLook2(id, P) {
     people.update(placeUniforms.uTime.value, eye);
     for (const f of B.tick) f(dt, time, eye);
   };
-  return {group, colliders, anchors, doors: doors.byId, people, look: B, update, dispose() {}};
+  // What the foot meets there, for the sound of the steps: a rug, a room's floor, a deck; null: ask the others.
+  const underfoot = (p) => {
+    for (const [x0, z0, x1, z1, kind] of B.rugs ?? []) if (p[0] > x0 && p[0] < x1 && p[2] > z0 && p[2] < z1 && p[1] < 0.6) return kind;
+    if (!B.steps) return null;
+    for (const r of P.rooms ?? []) if (p[0] > r.min[0] - 0.3 && p[0] < r.max[0] + 0.3 && p[2] > r.min[2] - 0.3 && p[2] < r.max[2] + 0.3 && p[1] > r.min[1] - 0.3 && p[1] < r.max[1]) return B.steps[r.id] ?? B.steps['*'] ?? null;
+    return null;
+  };
+  return {group, colliders, anchors, doors: doors.byId, people, look: B, underfoot, update, dispose() {}};
 }
 
 const view = (id, label, place, x, z, look) => ({id: `look-${id}`, label, group: 'district', at: {place, x, z, look}});

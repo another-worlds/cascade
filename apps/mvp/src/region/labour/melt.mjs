@@ -601,6 +601,8 @@ export function createMelt(R, L) {
   }
   return {
     list, press, release, wheel, step, animate, prompt, deckP,
+    /** For the bots: where a thing of the machine is now, and a slider at a value. */
+    point: (X, id) => cands(X).find((c) => c.id === id)?.p ?? null, faderP: (X, k, v) => deckP(X, [FADERS[k].x, 0.06, faderZ(v)]),
     voices(T, ear) {
       let best = null;
       for (const X of list) if (X.root.visible && (!best || X.d < best.d) && X.d < 45) best = X;

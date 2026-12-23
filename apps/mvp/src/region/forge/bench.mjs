@@ -5,7 +5,7 @@
 // taken. Or the arm does it for a fee. All in the place's own metres; what is
 // where comes from the core (`R.st.forge.bench`), here it only moves.
 import * as THREE from 'three';
-import {Kit, P, cyl, pull, circle, print, cell, solid, lit, glass, ghostMaterial, makeMaterial, plate, once, FONT} from './kit.mjs';
+import {Kit, P, cyl, pull, circle, print, cell, solid, lit, glass, ghostMaterial, makeMaterial, plate, once, low, FONT} from './kit.mjs';
 import {partGeo, fixGeo, seatOf, fixAt, wholeOf, stockGeo} from './parts.mjs';
 
 const PI = Math.PI, D = PI / 180;
@@ -165,7 +165,7 @@ export function createBench(R) {
   function eyeLocal() { const {eye, dir} = R.eyeDir(); return {eye: F.toLocal(eye), dir: F.dirToLocal(dir)}; }
   const ready = (o, p) => (data.parts[p.id].needs ?? []).every((n) => { const b = o.parts.find((x) => x.slot === n); return !b || b.state === 'fixed'; });
   /** The lacking material: the first need that is not full. */
-  const lacking = (o) => o.need.find((n) => n.have < n.g) ?? null;
+  const lacking = (o) => o.need.find((n) => n.have < (n.least ?? n.g)) ?? null;
   const carried = () => { const p = R.st.person ?? {}; return [p.hand, p.hands, ...(p.back?.items ?? []), ...(p.belt ?? [])].filter(Boolean); };
   const mine = (good) => carried().filter((t) => (t.kind === 'ingot' || t.kind === 'chunk') && t.good === good);
 
@@ -319,7 +319,7 @@ export function createBench(R) {
     const o = order();
     if (held && o) {
       const p = o.parts.find((x) => x.slot === held.slot), def = data.parts[p.id];
-      if (!ready(o, p)) { const n = (def.needs ?? []).map((s) => o.parts.find((x) => x.slot === s)).find((x) => x && x.state !== 'fixed'); return [`${def.name}: сначала ${data.parts[n.id].name.toLowerCase()}`, 'E — положить на место']; }
+      if (!ready(o, p)) { const n = (def.needs ?? []).map((s) => o.parts.find((x) => x.slot === s)).find((x) => x && x.state !== 'fixed'); return [`${def.name}: сначала ${low(data.parts[n.id].name)}`, 'E — положить на место']; }
       if (held.turn > data.snap.deg) return [`Колесо — повернуть: ещё ${Math.round(held.turn)}°`, 'ведите деталь к светящемуся гнезду'];
       return ['Ведите деталь к светящемуся гнезду', held.near ? '' : 'E — положить на место'];
     }
@@ -327,24 +327,24 @@ export function createBench(R) {
     switch (look.what) {
       case 'bin': {
         const s = data.stock[look.good], b = st().bench.stock?.[look.good];
-        return [`E — взять: ${s.name.toLowerCase()}, ${b?.free ? 'по наряду' : `${b?.price ?? '—'} кр`}`, b && b.units < 1 ? 'на складе цеха пусто' : ''];
+        return [`E — взять: ${low(s.name)}, ${b?.free ? 'по наряду' : `${b?.price ?? '—'} кр`}`, b && b.units < 1 ? 'на складе цеха пусто' : ''];
       }
       case 'machine': case 'hopper': {
-        if (o.phase === 'build') { const m = o.parts.find((p) => p.state === 'making'); return m ? [`Станок делает: ${data.parts[m.id].name.toLowerCase()}`, `ещё ${Math.max(0, Math.ceil(m.t1 - now()))} с`] : null; }
+        if (o.phase === 'build') { const m = o.parts.find((p) => p.state === 'making'); return m ? [`Станок делает: ${low(data.parts[m.id].name)}`, `ещё ${Math.max(0, Math.ceil(m.t1 - now()))} с`] : null; }
         const n = lacking(o);
         if (!n) return ['E — пуск станка', ''];
-        const have = mine(n.good), s = data.stock[n.good], i = Math.round(n.have / s.g) + 1, of = Math.round(n.g / s.g);
-        return have.length ? [`E — вложить: ${s.name.toLowerCase()} (${i} из ${of})`, have[0].module?.by === 'player' ? `свой, качество ${have[0].quality}` : ''] : [`Нужен ${s.name.toLowerCase()} (${i} из ${of})`, 'возьмите на полке над станком'];
+        const have = mine(n.good), s = data.stock[n.good], of = Math.round(n.g / s.g), i = Math.min(of, Math.round(n.have / s.g) + 1);
+        return have.length ? [`E — вложить: ${low(s.name)} (${i} из ${of})`, have[0].module?.by === 'player' ? `свой, качество ${have[0].quality}` : ''] : [`Нужен ${low(s.name)} (${i} из ${of})`, 'возьмите на полке над станком'];
       }
       case 'start': return lacking(o) ? ['Сначала вложите материал', ''] : ['E — пуск станка', ''];
-      case 'part': { const p = o.parts.find((x) => x.slot === look.slot); return [`E — взять: ${data.parts[p.id].name.toLowerCase()}`, ready(o, p) ? '' : 'ставится позже']; }
+      case 'part': { const p = o.parts.find((x) => x.slot === look.slot); return [`E — взять: ${low(data.parts[p.id].name)}`, ready(o, p) ? '' : 'ставится позже']; }
       case 'fix': {
         const p = o.parts.find((x) => x.slot === look.slot), f = data.parts[p.id].fix[look.i];
         return fast ? [`${FIX[f.k][0].toUpperCase()}${FIX[f.k].slice(1)}: отпустите в зелёном`, R.squares(fast.k)] : [`Держите E — ${FIX[f.k]}`, 'отпустите в зелёном: точнее'];
       }
       case 'arm': return [`E — собрать рукой верстака, ${st().bench.arm_fee} кр`, 'обычное качество, без ваших рук'];
-      case 'strip': { const d = data.parts[o.parts.find((x) => x.slot === look.slot).id], k = R.holdK(`strip:${look.slot}`); return [`Держите E — снять: ${d.short ? d.name.toLowerCase().split(',')[0] : d.name.toLowerCase()}`, k ? R.squares(k) : 'другой узел — на экране или из рюкзака']; }
-      case 'mat': return [`E — положить на мат: ${data.parts[fitting(o)?.module.part]?.name.toLowerCase() ?? 'узел'}`, ''];
+      case 'strip': { const d = data.parts[o.parts.find((x) => x.slot === look.slot).id], k = R.holdK(`strip:${look.slot}`); return [`Держите E — снять: ${d.short ? low(d.name).split(',')[0] : low(d.name)}`, k ? R.squares(k) : 'другой узел — на экране или из рюкзака']; }
+      case 'mat': return [`E — положить на мат: ${low(data.parts[fitting(o)?.module.part]?.name ?? 'Узел')}`, ''];
       case 'check': return [o.kind === 'service' ? 'E — закрыть и проверить' : 'E — проверить сборку', ''];
       case 'take': return [`E — взять: ${st().bench.result?.name ?? o.name}`, ''];
       default: return null;
@@ -520,7 +520,7 @@ export function createBench(R) {
   const T = (c, s, x, y, px, col, w = 700, max = 1e9) => { c.font = `${w} ${px}px ${FONT}`; while (c.measureText(s).width > max && px > 20) { px -= 2; c.font = `${w} ${px}px ${FONT}`; } c.fillStyle = col; c.textBaseline = 'alphabetic'; c.fillText(s, x, y); return c.measureText(s).width; };
   function steps(o) {
     if (!o) return ['Верстак свободен', 'Выберите на экране справа,', 'что собрать'];
-    if (o.phase === 'load') { const n = lacking(o); if (!n) return [o.name, 'Материал загружен.', 'Нажмите зелёный пуск']; const s = data.stock[n.good]; return [o.name, `Вложите: ${s.name.toLowerCase()}`, `${Math.round(n.have / s.g) + 1} из ${Math.round(n.g / s.g)}, приёмник слева`]; }
+    if (o.phase === 'load') { const n = lacking(o); if (!n) return [o.name, 'Материал загружен.', 'Нажмите зелёный пуск']; const s = data.stock[n.good]; return [o.name, `Вложите: ${low(s.name)}`, `${Math.round(n.have / s.g) + 1} из ${Math.round(n.g / s.g)}, приёмник слева`]; }
     if (o.phase === 'ready') return [o.name, 'Готово. Возьмите', `качество ${st().bench.result?.module?.q ?? avgQ(st().bench.result)}`];
     if (o.arm != null) return [o.name, 'Рука собирает,', 'обычное качество'];
     const hold = held && o.parts.find((p) => p.slot === held.slot);

@@ -75,7 +75,7 @@ export function createLawApp(X) {
     ui.field(x, y, w, h1, () => {
       icon(ui.ctx, bad ? 'warn' : 'law', x + 54, y + 62, 62, bad ? C.red : C.green, 1.6);
       ui.text(word, x + 102, y + 58, T.l, bad ? C.red : C.text, {weight: 650, max: w - 126});
-      ui.text(pt ?? (l.status === 'prison' ? l.section || 'Каторга «Тишина»' : l.wanted ? m.org(l.wanted.org).name : 'Свидетели молчат, камеры пусты'), x + 102, y + 98, T.xs, pt ? C.amber : C.soft, {weight: pt ? 600 : 500, max: w - 126});
+      ui.text(pt ?? (l.status === 'prison' ? l.section || 'Каторга «Тишина»' : l.wanted ? m.org(l.wanted.org).name : 'Закон вас не ищет'), x + 102, y + 98, T.xs, pt ? C.amber : C.soft, {weight: pt ? 600 : 500, max: w - 126});
       if (l.report && !held) {
         // Somebody is calling it in right now: the seconds left to stop it.
         ui.text(`Вас сдают: ${l.report.witness}`, x + 28, y + 152, T.xs, C.amber, {weight: 600, max: w - 130}); ui.text(`${Math.ceil(l.report.left_s)} с`, x + w - 28, y + 152, T.xs, C.amber, {align: 'right', weight: 650});
@@ -101,7 +101,8 @@ export function createLawApp(X) {
         const px = rx + 22, right = rx + rw - 16, ww = Number.isFinite(c.t) ? ui.text(ago(m.t - c.t), right, ry + 74, T.xs, C.dim, {align: 'right', weight: 500}) + 16 : 0;
         const fw = c.fine ? ui.text(credits(c.fine), right, ry + 37, T.xs, live ? C.amber : C.dim, {align: 'right', weight: 650}) + 16 : 0;
         ui.text(c.name ?? cap1(c.how ?? c.kind), px, ry + 37, T.xs, C.text, {weight: 600, max: rw - 38 - fw});
-        ui.text(c.witness ? `видел: ${c.witness}` : c.org ? m.org(c.org).short : '', px, ry + 74, T.xs, C.soft, {weight: 500, max: rw - 38 - ww});
+        const saw = c.witness ? `видел: ${c.witness}` : c.org ? m.org(c.org).short : '', room = rw - 38 - ww;
+        ui.text(c.witness && ui.measure(saw, T.xs, 500) > room ? cap1(c.witness) : saw, px, ry + 74, T.xs, C.soft, {weight: 500, max: room, min: 28});
         const due = live && Number.isFinite(c.due_t) ? `платить: ${span(c.due_t - m.t)}` : live && !c.fine ? 'только срок' : said;
         const dw = due ? ui.text(due, right, ry + 110, T.xs, col, {align: 'right', weight: 550}) + 16 : 0;
         ui.text(c.place_name || (c.org ? m.org(c.org).short : ''), px, ry + 110, T.xs, C.dim, {weight: 500, max: rw - 38 - dw});

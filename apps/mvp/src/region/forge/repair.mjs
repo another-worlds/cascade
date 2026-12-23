@@ -3,12 +3,15 @@
 // take the probe of the tester, a lever cuts the power, the cover falls down
 // as a tray, inside sit three units: one of them is burnt, torn or dead, and
 // looks so. The bad one comes out, a new one goes in, the cover shuts, the
-// power comes back, a test tells the truth. Beside the deep way: a wrap of
+// power comes back, a test tells the truth. The player goes down on one knee
+// before the box and gets up with a step. Beside the deep way: a wrap of
 // tape (twenty seconds, 40 %) and, in a workshop, a whole new unit.
 // What is broken and what the readings are is in the core
 // (crates/cascade-core/src/mvp/region/forge/repair.rs, `R.st.forge.repairs`).
 import * as THREE from 'three';
-import {Kit, P, solid, lit, plate, once, FONT} from './kit.mjs';
+import {dist, qYawPitch} from '../../game/math.mjs';
+import {eyeOf} from '../../body.mjs';
+import {Kit, P, solid, lit, plate, once, low, FONT} from './kit.mjs';
 import {W, H, DEEP, SEAT, BOLTS, SOCK, LEVER, SCREEN, KEYS, bodyGeo, coverGeo, leverGeo, boltGeo, keyGeo, probeGeo, bandGeo, unitGeo} from './box.mjs';
 
 const PI = Math.PI, FALL = 1.92;
@@ -101,7 +104,7 @@ export function createRepair(R) {
   const leverPoint = (r) => [LEVER[0], LEVER[1] + (r?.live ?? true ? 0.05 : -0.05), LEVER[2] + 0.04];
   const TRAY = [0, -H - 0.04, DEEP + 0.2];
   function candidates(b, r) {
-    const c = [], at = (p, rad, x) => { const s = toSys(b, p); if (s) c.push({p: s, r: rad, reach: 2.9, b, ...x}); };
+    const c = [], at = (p, rad, x) => { const s = toSys(b, p); if (s) c.push({p: s, r: rad, reach: 2.9, b, at: p, ...x}); };
     if (!r.seen) { at([0, 0.08, 0.1], 0.3, {what: 'see'}); return c; }
     if (r.patch || r.test) { at([0, 0.08, 0.1], 0.32, {what: 'wait'}); return c; }
     at(SOCK.a, 0.035, {what: 'probe', which: 'a'}); at(SOCK.b, 0.035, {what: 'probe', which: 'b'});
@@ -127,18 +130,68 @@ export function createRepair(R) {
     return c;
   }
 
+  // ------------------------------------------------------------ on one knee
+  // The eyes go down to the box and stay there while the hands work; a step
+  // brings them back to where the feet stand.
+  let knee = null; // {b, pose, from, to, k, s, turn, tip, head, out}
+  const wrap = (a) => a - 2 * PI * Math.round(a / (2 * PI));
+  function kneel(b, aim) {
+    if (knee || g.pose || g.anim || g.seated) return false;
+    const F = g.frame, from = eyeOf(g.body), at = toSys(b, [0, 0.2, 0.92]), look1 = toSys(b, aim ?? [0, 0.13, 0.06]);
+    if (!at || !look1) return false;
+    const to = F.toLocal(at), a = F.toLocal(look1);
+    to[1] = clamp(to[1], g.body.pos[1] + 0.86, from[1]);
+    if (dist(from, to) > 2.7) return false;
+    const yaw = Math.atan2(to[0] - a[0], to[2] - a[2]), tip = Math.atan2(a[1] - to[1], Math.hypot(a[0] - to[0], a[2] - to[2]));
+    g.body.vel = [0, 0, 0];
+    g.head = {yaw: 0, pitch: g.body.pitch};
+    g.pose = {kind: 'kneel', eye: from.slice(), q: qYawPitch(g.body.yaw, 0), limits: {yaw: 1.35, up: 0.95, down: 1.3}};
+    knee = {b, pose: g.pose, from, to, k: 0, s: 0.45 + 0.2 * dist(from, to), yaw: g.body.yaw, turn: wrap(yaw - g.body.yaw), tip: tip - g.body.pitch, out: false};
+    R.sfx('rustle', {gain: 0.35});
+    return true;
+  }
+  function rise() {
+    if (!knee || knee.out) return;
+    act = null;
+    Object.assign(knee, {out: true, from: knee.pose.eye.slice(), to: eyeOf(g.body), k: 0, s: 0.5, turn: 0, tip: 0});
+    R.sfx('rustle', {gain: 0.3});
+  }
+  function kneeStep(dt) {
+    if (!knee) return;
+    const p = knee.pose;
+    if (g.pose !== p) { knee = null; return; }
+    if (knee.k < 1) {
+      const e0 = ease(knee.k); knee.k = Math.min(1, knee.k + dt / knee.s);
+      const e = ease(knee.k);
+      for (let i = 0; i < 3; i++) p.eye[i] = lerp(knee.from[i], knee.to[i], e);
+      knee.yaw += knee.turn * (e - e0); p.q = qYawPitch(knee.yaw, 0);
+      g.head.pitch = clamp(g.head.pitch + knee.tip * (e - e0), -1.4, 1.3);
+      if (knee.k < 1) return;
+      if (knee.out) {
+        g.body.yaw = knee.yaw + g.head.yaw; g.body.pitch = clamp(g.head.pitch, -1.4, 1.4);
+        g.head = {yaw: 0, pitch: 0}; g.pose = null; knee = null;
+        R.sfx('step', {surface: 'dust', gain: 0.3, k: 0.4});
+      }
+    } else if (!boxes.has(knee.b.id)) rise();
+  }
+
   const go = (b, kind, extra = {}) => R.act(kind, {id: b.id, ...extra}, toSys(b, [0, 0, 0.1]), 3.2);
   /** Work of the hands: E held for `s` seconds, then `run`. */
   const begin = (b, s, run) => { act = {what: look.what, i: look.i, unit: look.unit, which: look.which, b, s, run, t: 0}; g.toast = null; return true; };
 
   function press(code) {
+    if (knee && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC'].includes(code)) { rise(); return true; }
+    if (knee && (knee.out || knee.k < 1)) return true;
+    if (code === 'KeyE' && knee && !look) { rise(); return true; }
     if (code !== 'KeyE' || !look) return false;
     const {b, what} = look, r = caseOf(b.id), at = look.p, T = data.repair;
     if (!r) return true;
+    // Down to it first: the hands begin when the eyes are there.
+    if (!knee && what !== 'see' && kneel(b, look.at)) { knee.go = true; return true; }
     switch (what) {
       case 'see': {
         const v = go(b, 'forge_repair_look');
-        if (v.ok) { R.sfx('forgeCheck', {gain: 0.4, at}); R.toast(v.symptom, 'два прибора скажут, почему', 5); }
+        if (v.ok) { R.sfx('forgeCheck', {gain: 0.4, at}); R.toast(v.symptom, 'два прибора скажут, почему', 5); kneel(b); }
         return true;
       }
       case 'probe': {
@@ -189,14 +242,14 @@ export function createRepair(R) {
   }
 
   function prompt() {
-    if (!look) return null;
+    if (!look) return knee && knee.k === 1 && !knee.out ? ['Шаг или E — встать', ''] : null;
     const {b, what} = look, r = caseOf(b.id), m = b.m;
     if (!r) return null;
-    const bar = act && act.b === b ? R.squares(clamp(act.t / act.s)) : null, name = (id) => b.units.get(id).u.name.toLowerCase();
+    const bar = act && act.b === b ? R.squares(clamp(act.t / act.s)) : null, name = (id) => low(b.units.get(id).u.name);
     switch (what) {
-      case 'see': return [`E — осмотреть: ${m.name.toLowerCase()}`, `исправность ${r.health} %`];
+      case 'see': return [`E — осмотреть: ${low(m.name)}`, `исправность ${r.health} %`];
       case 'wait': return r.test ? ['Идёт проверка', R.squares(clamp(1 - (r.test - now()) / data.repair.test_s))] : ['Скрутка схватывается', `ещё ${Math.max(0, Math.ceil(r.patch - now()))} с`];
-      case 'probe': { const q = m[look.which]; return [`Держите E — щуп в гнездо ${look.which === 'a' ? 'А' : 'Б'}`, bar ?? `${q.name.toLowerCase()}, норма ${q.norm} ${q.unit}`]; }
+      case 'probe': { const q = m[look.which]; return [`Держите E — щуп в гнездо ${look.which === 'a' ? 'А' : 'Б'}`, bar ?? `${low(q.name)}, норма ${q.norm} ${q.unit}`]; }
       case 'lever': return [r.live ? 'Держите E — снять питание' : 'Держите E — вернуть питание', bar ?? (!r.live && r.open ? 'сначала закройте крышку' : '')];
       case 'cover': return r.live ? ['Крышка под напряжением', 'сначала снимите питание рычагом'] : ['Держите E — открыть крышку', bar ?? ''];
       case 'close': return ['Держите E — закрыть крышку', bar ?? ''];
@@ -301,7 +354,7 @@ export function createRepair(R) {
     look = null;
     const v = R.vehicles;
     if (!v?.byId) return;
-    const {eye} = R.eyeDir(), t = now(), free = !g.seated && !g.anim && !g.pose && !R.screens.focus && !v.riding;
+    const {eye} = R.eyeDir(), t = now(), free = !g.seated && !g.anim && (!g.pose || (!!knee && knee.k === 1 && !knee.out)) && !R.screens.focus && !v.riding;
     for (const r of list()) if (r.car !== 'ship' && !boxes.has(r.id)) make(r);
     const cands = [];
     let best = null;
@@ -317,6 +370,9 @@ export function createRepair(R) {
       if (b.d < 18) drawScreen(b, r, t);
     }
     if (cands.length) look = R.gaze(cands);
+    kneeStep(dt);
+    // E held all the way down goes on as the work.
+    if (knee?.go && knee.k === 1) { if (!g.keys.has('KeyE')) knee.go = false; else if (look) { knee.go = false; press('KeyE'); } }
     // The work of the hands goes on while E is held and the dot stays.
     if (act) {
       const same = look && look.b === act.b && ['what', 'i', 'unit', 'which'].every((k) => look[k] === act[k]);
@@ -349,7 +405,7 @@ export function createRepair(R) {
       if (act?.what === 'bolt') T.forgeDriver = {gain: 0.15, k: clamp(act.t / act.s)};
       if (cur && !cur.done && cur.d < 8 && caseOf(cur.id)?.live && !T.forgeStandHum) T.forgeStandHum = {gain: 0.05 * ear.fall(cur.d, 1, 8), pos: ear.toEar(toSys(cur, [0, 0, 0]))};
     },
-    get look() { return look; }, get act() { return act; },
+    get look() { return look; }, get act() { return act; }, get knee() { return knee; }, rise,
     /** For the bots: a point of a box in the system frame. */
     pointOf(id, what, k = 0) {
       const b = boxes.get(id), r = caseOf(id);

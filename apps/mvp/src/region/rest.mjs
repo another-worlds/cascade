@@ -35,7 +35,9 @@ export function createRest(R) {
     const ex = spot.exit ?? add(spot.pos, [1, -0.5, 0]), d = [ex[0] - spot.pos[0], 0, ex[2] - spot.pos[2]], h = front(yawOf(spot));
     const s = d[0] * h[2] - d[2] * h[0] > 0 ? 1 : -1, side = [h[2] * s, 0, -h[0] * s];
     const eye = add(mad(mad(spot.pos, h, 0.38), side, 0.30), [0, 0.72, 0]);
-    return {eye, yaw: Math.atan2(-side[0], -side[2])};
+    // The eyes go to the open side and along the bed into the room, not at the next bunk's wall.
+    const v = [side[0] * 0.55 - h[0], 0, side[2] * 0.55 - h[2]];
+    return {eye, yaw: Math.atan2(-v[0], -v[2])};
   }
 
   function begin(kind, place, spot0) {
@@ -112,13 +114,13 @@ export function createRest(R) {
     get at() { return cur ? {place: cur.place, spot: cur.spot.id} : null; },
     bind() { R.hands.addFocus(focusOf); },
     press(code) {
-      if (!cur) return false;
+      if (!cur || R.hands.pack.on) return false; // the pack on the lap comes first
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC'].includes(code)) { up(); return true; }
       if (code === 'KeyE' && !R.hands.focus && !R.hands.busy) { up(); return true; }
       return cur.phase !== 'on';
     },
     prompt() {
-      if (!cur || cur.phase !== 'on' || R.hands.focus) return null;
+      if (!cur || cur.phase !== 'on' || R.hands.focus || R.hands.pack.on) return null;
       if (cur.kind === 'lie') return ['E — встать', R.st.person?.health < 100 ? 'лёжа раны заживают вдвое быстрее' : ''];
       return g.t - cur.since < 5 ? ['E или шаг — встать', ''] : null;
     },
@@ -155,7 +157,7 @@ export function createRest(R) {
       }
     },
     jumps: [
-      {id: 'hands_table', label: 'Столовая перевала: чашки, еда, сесть за стол', group: 'district', at: {place: 'hub', x: -61.2, z: -33.4, look: [-62, 0.8, -35]}},
+      {id: 'hands_table', label: 'Столовая «Перевала»: чашки, паёк, сесть за стол', group: 'district', at: {place: 'hub', x: -67.35, z: -26.75, look: [-67.8, 0.78, -28.6]}},
     ],
   };
   return api;

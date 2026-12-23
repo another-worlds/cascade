@@ -97,7 +97,7 @@ function theAtlas() {
 /** The uv rectangle [u0, v0, u1, v1] of a cell. */
 const uvOf = ([x, y, w, h]) => [x / AT, 1 - (y + h) / AT, (x + w) / AT, 1 - y / AT];
 /** A cell with a name written now (module names and the like): two lines, 256 × 64. */
-function nameCell(a, b = '', accent = '#e8752a') {
+export function nameCell(a, b = '', accent = '#e8752a') {
   const key = `${a}|${b}|${accent}`;
   let i = NAMES.get(key);
   if (i == null) {
@@ -693,6 +693,8 @@ function model(kind, d) {
   return m;
 }
 
+/** Another part gives a kind its drawing (labour/carry.mjs), before the first `thingMesh` of it. */
+export const addThing = (kind, build) => { BUILD[kind] = build; };
 /** Kinds this module draws with a model of their own. */
 export const KINDS = Object.keys(BUILD);
 /** Bounding size [w, h, d] of a thing as it lies, m. */

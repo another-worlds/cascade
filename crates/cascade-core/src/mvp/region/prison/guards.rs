@@ -586,12 +586,12 @@ impl World {
         if g.way.is_empty() && door.is_some_and(|c| flat(c, g.pos) > 3.0) {
             g.way = self.region.prison.way(g.pos, "corr_w");
         }
-        if gap > 7.0 || g.way.is_empty() {
+        if gap > 6.6 || g.way.is_empty() {
             g.v = 0.0;
             g.turn_to(feet, dt * 6.0);
             return;
         }
-        g.follow((4.6 - gap * 0.38).clamp(1.9, 4.4), dt);
+        g.follow((4.8 - gap * 0.62).clamp(1.6, 4.5), dt);
     }
 
     fn guard_back(&self, g: &mut Guard, dt: f64) {
