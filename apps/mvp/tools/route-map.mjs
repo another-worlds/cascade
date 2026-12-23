@@ -169,7 +169,7 @@ await runBot('route-map', async ({opt, log, check, shot, ev}) => {
   }
 
   if (part('moon')) {
-    const a = await ev(() => { const B = __bot; B.jump('settlement-hab'); B.open(); B.wait(0.6); const own = B.state(); B.ready('city'); B.w.click('scale:district'); B.wait(0.6); B.w.click('base:city'); B.wait(0.8); const it = B.map.items.find((i) => i.kind === 'shop') ?? B.map.items.find((i) => i.kind === 'contracts'), there = B.down(it.id); B.key('KeyE'); B.wait(0.4); const o = {own, there, ...B.state(), dest: B.g.dests[B.g.sel]?.id ?? null, visor: null}; B.shut(); o.visor = M_lines(B); return o; function M_lines(b) { return b.M.visorLines().find((s) => s.startsWith('◎')) ?? null; } });
+    const a = await ev(() => { const B = __bot; B.jump('settlement-hab'); B.open(); B.wait(0.6); const own = B.state(); B.ready('city'); B.w.click('scale:district'); B.wait(0.6); B.w.click('base:city'); B.wait(0.8); const it = B.map.items.find((i) => i.kind === 'shop') ?? B.map.items.find((i) => i.kind === 'contracts'), there = B.down(it.id); B.key('KeyE'); B.wait(0.4); const o = {own, there, ...B.state(), dest: B.g.dests[B.g.sel]?.id ?? null, visor: null}; B.shut(); o.visor = B.M.nav.visorLine(); return o; });
     log('from the moon to a shop of the city', a);
     check('on the moon the way to the city is the ship too', a.there && a.dest === 'city_approach' && !!a.visor, a);
     await ev(() => __bot.map.clearTarget(true));

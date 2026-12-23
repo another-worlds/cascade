@@ -99,8 +99,8 @@ export function createMapApp(X) {
 
   // ---------------------------------------------------------------- the camera
   function limit(base = cam.base) {
-    const e = town(base)?.ready ? town(base).extent : null; // a whole town fits into the picture
-    return e ? [Math.min(0.32, 620 / Math.max(e.x1 - e.x0, e.z1 - e.z0)), Math.max(LIMIT.place[1], Math.min(24, (cam.part?.fitK ?? 0) * 1.5))] : LIMIT[base] ?? LIMIT.place;
+    const e = town(base)?.ready ? town(base).extent : null; // a whole town fits into the picture, but it gets no smaller than the moon's district
+    return e ? [Math.max(LIMIT.district[0], Math.min(0.32, 620 / Math.max(e.x1 - e.x0, e.z1 - e.z0))), Math.max(LIMIT.place[1], Math.min(24, (cam.part?.fitK ?? 0) * 1.5))] : LIMIT[base] ?? LIMIT.place;
   }
   /** Look at a part of the town: its level lies open. */
   function setPart(q, now = false) { if (q) { cam.part = q; volume.focus(cam.base, q, now); } }
