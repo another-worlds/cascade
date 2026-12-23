@@ -175,6 +175,30 @@ export function createSystemMap({core}) {
       c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(mx, my - h, b[0], b[1]); c.stroke();
       c.setLineDash([]); c.lineDashOffset = 0;
     },
+    /**
+     * The lanes between the ports (mvp/lanes.rs) and the boats on them: thin arcs over the plane, the one with raiders
+     * broken and amber, and a point for every boat in flight, filled with its load's colour, hollow when it flies empty.
+     */
+    lanes(c, spots, l, colour) {
+      const arc = (a, b) => { const h = Math.min(90, Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.22); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - h]; };
+      c.lineCap = 'round';
+      for (const w of l.lanes) {
+        const a = spots[w.a], b = spots[w.b];
+        if (!a || !b) continue;
+        const m = arc(a, b), bad = w.danger && l.safe_s <= 0;
+        c.strokeStyle = bad ? 'rgba(255,187,82,0.5)' : 'rgba(150,215,238,0.26)'; c.lineWidth = bad ? 2 : 1.6; c.setLineDash(bad ? [7, 8] : []);
+        c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(m[0], m[1], b[0], b[1]); c.stroke();
+      }
+      c.setLineDash([]);
+      for (const v of l.boats) {
+        const a = spots[v.at], b = spots[v.goal];
+        if (!a || !b || (v.phase !== 'fly' && v.phase !== 'come')) continue;
+        const m = arc(a, b), k = 1 - v.left_s / Math.max(1, v.of_s), q = 1 - k, at = [0, 1].map((i) => q * q * a[i] + 2 * q * k * m[i] + k * k * b[i]);
+        const full = v.phase === 'fly' && !v.robbed, col = v.robbed ? C.red : full ? colour(v.good) : C.dim;
+        c.beginPath(); c.arc(at[0], at[1], full ? 6.5 : 5, 0, Math.PI * 2); c.fillStyle = full ? col : 'rgba(5,14,19,0.9)'; c.fill();
+        c.strokeStyle = full ? 'rgba(5,14,19,0.9)' : col; c.lineWidth = 2; c.stroke();
+      }
+    },
     mark(c, name, x, y, s, col, on) {
       c.beginPath(); c.arc(x, y, s, 0, Math.PI * 2); c.fillStyle = 'rgba(5,14,19,0.86)'; c.fill();
       c.strokeStyle = on ? C.cyan : alpha(col, 0.8); c.lineWidth = on ? 3 : 2; c.stroke();

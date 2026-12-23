@@ -52,6 +52,7 @@ are poses in the frame of the vehicle or the place.
 | `crates/cascade-core/src/mvp/region/mod.rs` | the hub: `Region`, tick, acts, JSON, setups |
 | `…/region/geo.rs`, `roads.rs` | coordinates, graded roads, routes |
 | `…/region/net.rs` | stocks, production lines, prices, trucks, market, freight jobs |
+| `crates/cascade-core/src/mvp/lanes.rs`, `data/mvp-lanes.json` | the level over the district: the four ports, eight freight goods, ten boats, urgent loads, one's own trade (ADR 0086) |
 | `…/region/tare.rs`, `tare/hand.rs` | containers: condition, cold, seals, racks, charges that go off; the canister, the thermal bag, the hard case (ADR 0069) |
 | `…/region/vehicle.rs` | ground vehicles |
 | `…/region/person.rs` | things, hands, belt, pack, water, air |
@@ -369,6 +370,26 @@ good, lost_g, at, r, by}`, `tare_swept {item, good, g}`, `tare_charged`, `tare_g
 `tare_give`, `tare_cool`, `filled {thing, tank, ml}`, `thing_worse {thing, name,
 quality, lost, why}`. The debugger's scenario is `cargo`: `yard`, `truck`, `warm`,
 `charge`, `seal`, `hand`.
+
+## `lanes()`: the ports and the boats between them
+
+An estimate over the district (ADR 0086), asked for at most once a second and only while
+a board or the wristband shows it (`W.lanes()` in `src/work/index.mjs`):
+
+```
+{ on, goods: [good], safe_s,                                       // so long the short way is free of raiders
+  ports: [{id, name, short, stock: {good: crates}, cap, price, ask, bid,   // ask: the player pays, bid: the port pays
+           makes: [good], needs: [good], sell: {<item id>: credits}}],     // the player's own crates on its lifts
+  boats: [{name, phase: 'rest'|'come'|'load'|'fly'|'unload', at, goal, from, to, good, n, left_s, of_s, danger, robbed}],
+  lanes: [{a, b, s, danger}],
+  log: [{ago_s, kind: 'landed'|'robbed'|'yours', boat, from, to, good, n}] }
+```
+
+An urgent load is a contract like the others with `good` and `until` and an id `f…`:
+`contract_accept` takes its crates out of the port's store onto the freight lift, the
+delivery puts them into the other store and pays by the state of the container. One's own
+trade: `buy {product: 'good:<good>'}` and `sell {item}` at a port's shop, the crate stands
+on the lift. Facts: `lane_offer`, `lane_robbed`, `lane_in`, `lane_safe`.
 
 ## Places of the district
 

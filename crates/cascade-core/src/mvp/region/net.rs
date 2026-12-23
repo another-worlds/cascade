@@ -727,6 +727,29 @@ impl Net {
         }
     }
 
+    /// The usual price of a good and how far the stock moves it, basis points.
+    pub(crate) fn usual(&self, good: &str) -> (i64, i64) {
+        (self.good(good)).map_or((0, 0), |g| (self.base[g], self.swing[g]))
+    }
+
+    /// How busy the line that makes a good at a node was in the last hour.
+    pub(crate) fn line_load(&self, node: &str, good: &str) -> f64 {
+        let (Some(n), Some(g)) = (self.index(node), self.good(good)) else {
+            return 0.0;
+        };
+        (self.nodes[n].lines.iter())
+            .find(|l| l.output.iter().any(|o| o.0 == g))
+            .map_or(0.0, |l| l.load)
+    }
+
+    /// The stock of a good at a node and its room, thousandths.
+    pub(crate) fn store(&self, node: &str, good: &str) -> (i64, i64) {
+        match (self.index(node), self.good(good)) {
+            (Some(n), Some(g)) => (self.nodes[n].stock[g], self.nodes[n].cap[g]),
+            _ => (0, 0),
+        }
+    }
+
     /// The best number of crates to carry from `a` to `b` with the player's
     /// prices, each crate moving both, and what they bring in all.
     pub fn run(&self, a: usize, b: usize, g: usize) -> (i64, i64) {
@@ -2184,7 +2207,7 @@ impl World {
                 .collect();
             nodes.insert(
                 n.id.clone(),
-                json!({"status": status, "why": why, "known": n.known, "stock": stock,
+                obj!({"status": status, "why": why, "known": n.known, "stock": stock,
                     "cap": cap, "price": price, "buy": buy, "lines": lines, "docks": docks}),
             );
         }
@@ -2263,7 +2286,7 @@ impl World {
             .take(40)
             .map(|x| json!([x.t.round(), id(x.from), id(x.to), gid(x.good), x.n]))
             .collect();
-        let mut v = json!({"nodes": nodes, "trucks": trucks, "flows": flows, "events": events,
+        let mut v = obj!({"nodes": nodes, "trucks": trucks, "flows": flows, "events": events,
             "trips": trips});
         self.trade_json(&mut v);
         v["runs"] = self.trade_runs();

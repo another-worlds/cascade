@@ -1,0 +1,61 @@
+{
+  "about": "The level over the district (ADR 0086): what the four ports make and use, crates a minute, and the freight boats between them. An estimate. Prices follow the rule of the district; the goods and their usual prices are in mvp-region.json.",
+  "warm_s": 5400,
+  "spread_bp": 500,
+  "boat": {"crates": 6, "load_s": 40, "unload_s": 40, "rest_s": 25, "wait_s": 15},
+  "rob": {"pct": 20, "safe_s": 1200},
+  "offer": {"crates": 2, "ports": 2, "every_s": 45, "stands_s": 480, "deadline_s": 1800, "load_pay": 20, "base_pay": 20, "danger_pay": 40, "min": 40, "max": 140, "low_pct": 50, "gone_pct": 66},
+  "feed": {"crates": 2, "to_pct": 75},
+  "goods": ["water", "food", "meds", "metal", "alloy", "parts", "cells", "modules"],
+  "ports": [
+    {
+      "id": "city", "name": "Порт Каскад", "short": "Город",
+      "cap": {"food": 40, "meds": 16, "cells": 18, "metal": 24, "alloy": 14, "parts": 20, "modules": 12},
+      "start": {"food": 26, "meds": 10, "cells": 9, "metal": 12, "alloy": 6, "parts": 11, "modules": 6},
+      "makes": [
+        {"good": "food", "per_min": 2.1},
+        {"good": "meds", "per_min": 0.46},
+        {"good": "cells", "per_min": 0.6, "in": {"metal": 0.5}}
+      ],
+      "uses": {"metal": 0.45, "alloy": 0.18, "parts": 0.4, "modules": 0.12}
+    },
+    {
+      "id": "station", "name": "Главная станция", "short": "Станция",
+      "cap": {"parts": 30, "modules": 14, "metal": 24, "alloy": 14, "cells": 14, "food": 30, "water": 30, "meds": 12},
+      "start": {"parts": 17, "modules": 7, "metal": 12, "alloy": 6, "cells": 6, "food": 13, "water": 13, "meds": 5},
+      "makes": [
+        {"good": "parts", "per_min": 1.05, "in": {"metal": 1}},
+        {"good": "modules", "per_min": 0.34, "in": {"alloy": 1, "cells": 0.5}}
+      ],
+      "uses": {"food": 1.2, "water": 0.85, "meds": 0.18, "cells": 0.06}
+    },
+    {
+      "id": "belt_station", "name": "Станция пояса", "short": "Пояс",
+      "cap": {"water": 40, "metal": 40, "food": 20, "meds": 10, "parts": 14, "cells": 12, "modules": 8},
+      "start": {"water": 26, "metal": 24, "food": 9, "meds": 4, "parts": 7, "cells": 5, "modules": 3},
+      "makes": [
+        {"good": "water", "per_min": 1.8},
+        {"good": "metal", "per_min": 1.8}
+      ],
+      "uses": {"food": 0.72, "meds": 0.14, "parts": 0.26, "cells": 0.16, "modules": 0.08}
+    },
+    {
+      "id": "settlement", "name": "Порт «Купола»", "short": "Купол", "feeds": "settlement",
+      "cap": {"alloy": 20, "meds": 10, "cells": 10, "modules": 8},
+      "start": {"alloy": 11, "meds": 4, "cells": 4, "modules": 3},
+      "makes": [
+        {"good": "alloy", "per_min": 0.7, "follows": "smelter", "least": 0.4}
+      ],
+      "uses": {"meds": 0.13, "cells": 0.1, "modules": 0.09}
+    }
+  ],
+  "lanes": [
+    {"a": "city", "b": "station", "min": 2.5},
+    {"a": "station", "b": "settlement", "min": 3.5},
+    {"a": "station", "b": "belt_station", "min": 4, "danger": true},
+    {"a": "city", "b": "settlement", "min": 4},
+    {"a": "settlement", "b": "belt_station", "min": 4.5},
+    {"a": "city", "b": "belt_station", "min": 6}
+  ],
+  "boats": ["Вереск", "Полынь", "Донник", "Ковыль", "Шалфей", "Кипрей", "Чабрец", "Клевер", "Тимьян", "Ирис"]
+}

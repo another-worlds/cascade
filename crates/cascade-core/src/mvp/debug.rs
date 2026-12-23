@@ -352,9 +352,7 @@ impl World {
             status: "accepted".into(),
             // Accepted 2.5 s ago: the lift has brought the crates up already.
             accepted_at: Some(self.t - 2.5),
-            items: Vec::new(),
-            loaded: Vec::new(),
-            delivered: Vec::new(),
+            ..Contract::default()
         };
         self.econ.contracts.push(c);
         self.fact(

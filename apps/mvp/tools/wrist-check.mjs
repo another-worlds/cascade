@@ -337,6 +337,7 @@ const READ = [
   ['Карта, место', "w.map.setScale('place')"], ['Карта, точка места', 'if (w.map.items.length) w.map.choose(0)'],
   ['Карта, система', "w.map.setScale('system')"], ['Карта, цель прыжка', "{ const i = w.map.items.findIndex((q) => q.dest); if (i >= 0) w.map.choose(i); }"],
   ['Сеть, по товару', "w.setPage(3); w.click('tab:good')"], ['Сеть, по узлу', "w.click('tab:node')"], ['Сеть, рейсы', "w.click('tab:runs')"],
+  ['Сеть, порты', "w.click('tab:ports')"], ...['station', 'belt_station', 'settlement'].map((p) => [`Сеть, порты: ${p}`, `w.click('net:p:${p}')`]),
   ['Вещи', 'w.setPage(4)'], ['Вещи, выбрана', "w.click('slot:belt0')"],
   ['Транспорт, судно', "w.setPage(5); w.click('veh:ship')"], ['Транспорт, машина', "{ const h = w.panel.hots.find((q) => /^veh:v/.test(q.id)); if (h) w.click(h.id); }"],
   ['Допуск', 'w.setPage(6)'], ['Допуск, организация', "w.click('org:pereval')"], ['Связь', 'w.setPage(7)'],

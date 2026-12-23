@@ -39,6 +39,9 @@ export function createWork({core, game, view, devices}) {
   // ---- helpers for the modules
   W.toast = (a, b = '', s = 3) => game.toast(a, b, s);
   W.refresh = () => { W.st = JSON.parse(core.state()); W.stT = g.t; };
+  /** The ports and the boats between them (mvp/lanes.rs): asked once a second, and only while a board or the band shows them. */
+  let lanes = null, lanesT = -9;
+  W.lanes = (now = false) => { if (!lanes || now || Math.abs(g.t - lanesT) >= 1) { lanes = JSON.parse(core.lanes()); lanesT = g.t; } return lanes; };
   W.placeQ = (place) => g.frames[place]?.q ?? [1, 0, 0, 0];
   W.termPos = (t) => g.frames[t.place].toSys(t.pos);
   W.part = (key) => W.st.ship?.parts?.find((p) => p.key === key);
@@ -65,6 +68,7 @@ export function createWork({core, game, view, devices}) {
     const actorPos = actor === 'ship' ? game.ship.pos.slice() : game.eyeWorld();
     const r = JSON.parse(core.act(JSON.stringify({kind, actor_pos: actorPos, ...extra})));
     W.refresh();
+    lanesT = -9;
     const tgt = target2 ?? target;
     const d = tgt ? dist(actorPos, tgt) : null;
     W.log.push({t: +g.t.toFixed(2), kind, actor, ok: !!r.ok, reason: r.reason ?? null, d: d == null ? null : +d.toFixed(3), reach,

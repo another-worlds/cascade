@@ -163,7 +163,7 @@ pub struct Item {
 }
 
 /// A freight contract.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Contract {
     pub id: String,
     pub title: String,
@@ -180,6 +180,12 @@ pub struct Contract {
     pub items: Vec<String>,
     pub loaded: Vec<String>,
     pub delivered: Vec<String>,
+    /// An urgent load of a port's store (`lanes.rs`): the good in its
+    /// crates, and the time when an offer that nobody took goes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub good: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub until: Option<f64>,
 }
 
 /// A refinery job.
@@ -349,10 +355,7 @@ impl Economy {
                     deliver_pay: deliver,
                     deadline_s: DEADLINE_S,
                     status: "open".into(),
-                    accepted_at: None,
-                    items: Vec::new(),
-                    loaded: Vec::new(),
-                    delivered: Vec::new(),
+                    ..Contract::default()
                 });
             }
         };
@@ -654,6 +657,9 @@ impl World {
         if c.status != "open" {
             return Err("контракт уже взят".into());
         }
+        if c.good.is_some() {
+            return self.lane_accept(&c);
+        }
         let place = self
             .places
             .get(&c.from)
@@ -920,13 +926,19 @@ impl World {
                 && c.status == "accepted"
             {
                 let late = c.accepted_at.is_some_and(|t0| self.t - t0 > c.deadline_s);
+                let paid = if c.good.is_some() {
+                    self.lane_delivered(&c, &it, late)
+                } else if late {
+                    0
+                } else {
+                    c.deliver_pay
+                };
                 self.move_item(
                     &id,
                     Loc::Delivered {
                         contract: cid.clone(),
                     },
                 );
-                let paid = if late { 0 } else { c.deliver_pay };
                 if paid > 0 {
                     self.pay(
                         "contracts",
@@ -1011,12 +1023,6 @@ impl World {
             .ok_or("нет лифта")?;
         let id = a["item"].as_str().ok_or("нет item")?.to_string();
         let it = self.econ.item(&id)?.clone();
-        let on_platform = |pos: V3| {
-            let l = pl.frame.to_local(pos);
-            (l[0] - term.pos[0]).abs() <= PLATFORM_HALF
-                && (l[2] - term.pos[2]).abs() <= PLATFORM_HALF
-                && (l[1] - term.pos[1]).abs() <= 2.0
-        };
         if up {
             if it.loc
                 != (Loc::Storage {
@@ -1028,21 +1034,8 @@ impl World {
             if matches!(it.kind, ItemKind::Batch) {
                 return Err("партии добычи идут только в переработку".into());
             }
-            // The first free spot of a 2 × 2 grid on the platform.
-            let taken: Vec<V3> = self
-                .econ
-                .items
-                .iter()
-                .filter_map(|i| match &i.loc {
-                    Loc::Place { place: q, pos } if *q == place && on_platform(*pos) => Some(*pos),
-                    _ => None,
-                })
-                .collect();
-            let spot = [(-0.7, -0.7), (0.7, -0.7), (-0.7, 0.7), (0.7, 0.7)]
-                .into_iter()
-                .map(|(x, z)| pl.frame.to_system(add(term.pos, [x, SCU * 0.5, z])))
-                .find(|s| taken.iter().all(|t| dist(*t, *s) > 1.0))
-                .ok_or("платформа лифта занята")?;
+            let spots = self.lift_spots(&place, &term);
+            let spot = *spots.first().ok_or("платформа лифта занята")?;
             self.move_item(
                 &id,
                 Loc::Place {
@@ -1055,7 +1048,7 @@ impl World {
             let Loc::Place { place: q, pos } = &it.loc else {
                 return Err("этого нет на платформе".into());
             };
-            if *q != place || !on_platform(*pos) {
+            if *q != place || !self.on_lift(&place, &term, *pos) {
                 return Err("этого нет на платформе".into());
             }
             if it.contract.is_some() {
@@ -1612,6 +1605,9 @@ impl World {
         let (place, _) = self.at_terminal(p, "shop")?;
         let id = a["item"].as_str().ok_or("нет item")?;
         let it = self.econ.item(id)?.clone();
+        if it.good.is_some() {
+            return self.lane_sell(&place, &it);
+        }
         if it.loc != (Loc::Storage { place }) {
             return Err("этот предмет не на складе здесь".into());
         }
@@ -1626,7 +1622,8 @@ impl World {
         let (place, _) = self.at_terminal(p, "shop")?;
         match a["product"].as_str() {
             Some("power_block") => {}
-            _ => return Err("в продаже только силовой блок".into()),
+            Some(p) if p.starts_with("good:") => return self.lane_buy(&place, &p[5..]),
+            _ => return Err("в продаже силовой блок и товары порта".into()),
         }
         self.pay("player", "shop", BUY_POWER_BLOCK, "покупка силового блока")?;
         let id = self.add_item(
@@ -1821,6 +1818,7 @@ impl World {
             }
         }
         for id in failed {
+            self.lane_failed(&id);
             self.fact("contract", json!({"contract": id, "status": "failed"}));
         }
     }

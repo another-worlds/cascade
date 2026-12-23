@@ -1,11 +1,13 @@
 // «Сеть»: the living trade of the district as the core counts it. Three
 // readings of one table: a good over the nodes, a node over its goods, and
-// the best runs for this wallet and this machine. Prices: «отдают» is what a
+// the best runs for this wallet and this machine; and the level over it, the
+// four ports of the system (ports.mjs). Prices: «отдают» is what a
 // node asks for a unit, «берут» what it pays; ▼ below the usual price, ▲
 // above it, always with the number.
 import {C, T, icon, goodIcon, nodeIcon, tone, alpha, credits, groups, dist as fmt, span, ago, plural, cap1} from '../style.mjs';
+import {createPorts} from './ports.mjs';
 
-const TABS = [['good', 'По товару'], ['node', 'По узлу'], ['runs', 'Выгодные рейсы']];
+const TABS = [['good', 'По товару'], ['node', 'По узлу'], ['runs', 'Выгодные рейсы'], ['ports', 'Порты']];
 const STATUS = {ok: 'работает', short: 'нехватка', stopped: 'стоит', captured: 'захвачен'};
 const LINE = {run: ['идёт', 'ok'], no_input: ['нет сырья', 'warn'], full: ['склад полон', 'dim'], broken: ['поломка', 'bad'], captured: ['захвачено', 'bad']};
 const DANGER_WORD = ['спокойно', 'бывают засады', 'опасно', 'очень опасно'];
@@ -217,16 +219,19 @@ export function createNetApp(X) {
     });
   }
 
+  const ports = createPorts(X, {leftList, price, stock, head});
+
   return {
     id: 'net', title: 'Сеть', icon: 'net',
     open(o = {}) {
+      if (o.port) { ports.open(o.port); tab = 'ports'; }
       if (o.good) { good = o.good; tab = 'good'; }
       if (o.node) { node = o.node; tab = 'node'; }
       node ??= m.where().node?.id ?? 'settlement';
       X.dirty();
     },
     draw(ui, b) {
-      const tw = b.w / 3;
+      const tw = b.w / TABS.length;
       TABS.forEach(([id, name], i) => {
         const on = id === tab, x = b.x + i * tw;
         const hv = ui.hot({id: `tab:${id}`, x, y: b.y, w: tw - 10, h: 58, onPress: () => { tab = id; X.sfx('select'); X.dirty(); }, hint: name});
@@ -245,11 +250,11 @@ export function createNetApp(X) {
       } else if (tab === 'node') {
         leftList(ui, b.x, y, h, m.nodes().map((n) => ({id: n.id, name: n.short, icon: nodeIcon(n), color: n.status && n.status !== 'ok' ? tone(n.status) : C.cyan, right: n.status && n.status !== 'ok' ? STATUS[n.status] : '', rightColor: tone(n.status)})), node, (id) => { node = id; X.panel.resetScroll('net:goods'); }, 'n');
         byNode(ui, rx, y, rw, h);
-      } else byRuns(ui, b.x, y, b.w, h);
+      } else if (tab === 'ports') ports.draw(ui, b.x, y, b.w, h, LEFT); else byRuns(ui, b.x, y, b.w, h);
     },
     /** The node being read, or where the best run begins. */
     leadTo: () => (tab === 'node' && node ? m.resolve({node}) : tab === 'runs' && bestRuns()[0] ? m.resolve({node: bestRuns()[0].a.id}) : null),
     back() { if (tab !== 'good') { tab = 'good'; X.dirty(); return true; } return false; },
-    sig: () => `${tab}|${good}|${node}|${Math.floor(m.t)}`,
+    sig: () => `${tab}|${good}|${node}|${ports.port}|${Math.floor(m.t)}`,
   };
 }

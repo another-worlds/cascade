@@ -263,6 +263,13 @@ impl MvpWorld {
         self.0.region_state_json().to_string()
     }
 
+    /// The ports of the system, the freight boats between them and the last
+    /// news (`cascade_core::mvp::lanes`): asked about once a second while a
+    /// board or the wristband shows it.
+    pub fn lanes(&self) -> String {
+        self.0.lanes_json().to_string()
+    }
+
     /// Every ground vehicle as 24 numbers (layout above).
     pub fn vehicles(&self) -> Vec<f64> {
         self.0.vehicles_array()

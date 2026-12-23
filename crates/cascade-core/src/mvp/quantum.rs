@@ -499,6 +499,7 @@ impl World {
         self.guard_tick(dt);
         self.systems_tick(dt);
         self.region_tick(dt);
+        self.lanes_tick(dt);
     }
 
     fn start_travel(&mut self) {

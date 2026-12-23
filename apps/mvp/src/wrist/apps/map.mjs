@@ -482,6 +482,9 @@ export function createMapApp(X) {
       if (!pole) { c.beginPath(); c.ellipse(foot[0], foot[1], 6, 6 * FLAT, 0, 0, Math.PI * 2); c.stroke(); }
     }
     const spotOf = (it) => { const o = order.find((q) => q.it === it); return [o.x, o.y]; };
+    // The freight boats between the four ports, as the ports' own boards tell of them.
+    const boats = m.W?.lanes?.();
+    if (boats?.on) system.lanes(c, Object.fromEntries(order.filter((o) => o.it.place && !off(o.x, o.y, 400)).map((o) => [o.it.place, [o.x, o.y]])), boats, (q) => m.good(q).color);
     if (cu && cu !== picked) system.jump(c, at, spotOf(cu), alpha(C.soft, 0.5), [3, 12]);
     if (picked && X.jumping()) system.jump(c, at, spotOf(picked), C.route, [16, 12], S.mode === MODE.travel ? g.t : 0);
     // The beacons first, so that a station covers a beacon behind it.
@@ -909,6 +912,12 @@ export function createMapApp(X) {
       if (j?.ok) out.rows.push(['В пути', span(j.eta_s)], ['Топливо', `${(j.fuel_g / 1000).toFixed(1).replace('.', ',')} кг`]);
       else if (j) out.warn = cap1(j.reason);
       out.buttons.push(['Цель прыжка', () => quantum(it), true, 'quantum']);
+      const boats = m.W?.lanes?.(), port = boats?.on ? boats.ports.find((p) => p.id === it.place) : null;
+      if (port) {
+        const n = boats.boats.filter((b) => b.goal === port.id && b.phase === 'fly').length, dry = port.needs.filter((q) => port.stock[q] < port.cap[q] * 0.15).map((q) => m.good(q).short);
+        if (n) out.rows.push(['Рейсов сюда', String(n)]);
+        if (dry.length) out.rows.push(['Кончается', dry.slice(0, 2).join(', ')]);
+      }
       if (it.place) out.buttons.push(['Открыть', () => enter(it.place), false, 'enter']);
     } else if (it.kind === 'node') {
       const n = it.node;
@@ -990,7 +999,7 @@ export function createMapApp(X) {
       for (const [a, b] of c.rows) { ui.text(a, px, ly + 28, T.xs, C.dim, {weight: 500}); ui.text(b, right, ly + 28, T.xs, C.text, {align: 'right', weight: 600, max: pw - 150}); ly += 40; }
       if (c.danger !== null) { icon(g2, 'danger', px + 13, ly + 18, 26, DANGER[c.danger], 2); ui.text(`Дорога: ${DANGER_WORD[c.danger]}`, px + 36, ly + 28, T.xs, DANGER[c.danger], {weight: 600, max: pw - 36}); ly += 42; }
       if (c.warn) ui.wrap(c.warn, px, ly + 28, pw, T.xs, C.amber, {weight: 550, lines: 2, lh: 1.2});
-      const by = y + h - 64, two = c.buttons.length > 1, w1 = two ? pw * 0.64 : pw;
+      const by = y + h - 64, two = c.buttons.length > 1, w1 = two ? pw * (c.buttons[1][0].length > 5 ? 0.58 : 0.64) : pw;
       c.buttons.forEach(([s, run, main, id], i) => X.button(ui, {id: `card:${id}`, x: i ? px + w1 + 10 : px, y: by, w: i ? pw - w1 - 10 : w1, h: 50, text: s, main, onPress: run}));
     });
   }

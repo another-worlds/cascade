@@ -288,8 +288,8 @@ export function createModel({core, game, work, region, places}) {
     for (const c of m.ws.contracts ?? []) {
       if (c === carried) continue;
       const group = c.status === 'open' ? 'open' : c.status === 'done' ? 'done' : c.status === 'failed' ? 'failed' : 'active';
-      const n = c.items?.length ?? c.crates ?? 0;
-      out.push({id: `contract:${c.id}`, src: 'contract', part: 'far', raw: c, group, icon: 'ship', kind: 'Рейс', title: `${PLACE_TINY[c.from] ?? m.placeShort(c.from)} — ${PLACE_TINY[c.to] ?? m.placeShort(c.to)}`, text: `Ящики: ${n} ${plural(n, 'место', 'места', 'мест')}. Берут на доске контрактов: ${m.placeShort(c.from)}.`, org: null, pay: (c.load_pay ?? 0) + (c.deliver_pay ?? 0), rep: null, steps: [], now: null, target: m.resolve({place: c.from, spot: `${c.from === 'belt_station' ? 'belt' : c.from}_contracts`, label: `Доска контрактов · ${m.placeShort(c.from)}`}), until: null, from: c.from, to: c.to});
+      const n = c.items?.length || c.crates?.length || 0, gd = c.good ? m.good(c.good) : null;
+      out.push({id: `contract:${c.id}`, src: 'contract', part: 'far', raw: c, group, icon: 'ship', kind: gd ? 'Срочный рейс' : 'Рейс', title: `${PLACE_TINY[c.from] ?? m.placeShort(c.from)} — ${PLACE_TINY[c.to] ?? m.placeShort(c.to)}`, sub: gd ? `${cap1(gd.short)} × ${n}` : null, text: `${gd ? `${m.placeShort(c.to)}: на складе порта кончается ${gd.short}. ` : ''}Ящики: ${n} ${plural(n, 'место', 'места', 'мест')}. Берут на доске контрактов: ${m.placeShort(c.from)}.`, org: null, pay: (c.load_pay ?? 0) + (c.deliver_pay ?? 0), rep: null, steps: [], now: null, target: m.resolve({place: c.from, spot: `${c.from === 'belt_station' ? 'belt' : c.from}_contracts`, label: `Доска контрактов · ${m.placeShort(c.from)}`}), until: null, from: c.from, to: c.to});
     }
     const rank = {active: 0, open: 1, done: 2, failed: 3}, src = {story: 0, haul: 1, craft: 2, shop: 3, now: 4, far: 5};
     out.sort((a, b) => rank[a.group] - rank[b.group] || src[a.part] - src[b.part]);

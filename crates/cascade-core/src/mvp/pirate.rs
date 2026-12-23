@@ -657,6 +657,7 @@ impl World {
             let (field, name) = (p.field, p.name.clone());
             self.set_interdictor(field, false);
             self.fact("pirate_destroyed", json!({"pirate": id, "at": pos}));
+            self.lanes_safe();
             let why = format!("награда: {name}");
             let _ = self.pay("bounty", "player", BOUNTY, &why);
         }

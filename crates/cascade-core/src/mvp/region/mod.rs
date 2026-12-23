@@ -16,6 +16,17 @@
 //! Money and masses are whole (ADR 0003), every change is a fact (ADR 0004),
 //! every action has an executor within reach (BODY-2).
 
+/// An object of JSON that takes its values as they are. `json!` copies every
+/// `Value` that it is given, once more at every depth, and the district's
+/// state is made five times a second.
+macro_rules! obj {
+    ({ $($key:literal : $value:expr),* $(,)? }) => {{
+        let mut m = serde_json::Map::new();
+        $( m.insert($key.into(), serde_json::Value::from($value)); )*
+        serde_json::Value::Object(m)
+    }};
+}
+
 pub mod arms;
 pub mod daily;
 pub mod data;
@@ -214,7 +225,7 @@ impl World {
         if !self.region.on {
             return Value::Null;
         }
-        json!({
+        obj!({
             "t": self.t,
             "person": self.person_json(),
             "vehicles": self.vehicle_json(),
@@ -484,4 +495,57 @@ pub(crate) fn local3(v: &Value) -> Option<V3> {
         return None;
     }
     Some([a[0].as_f64()?, a[1].as_f64()?, a[2].as_f64()?])
+}
+
+/// How long the parts of the district's state take:
+/// `cargo test --release -p cascade-core --lib cost_of_the_state -- --ignored --nocapture`.
+#[cfg(test)]
+mod tests {
+    use super::super::World;
+    use std::time::Instant;
+
+    #[test]
+    #[ignore = "prints a table"]
+    fn cost_of_the_state() {
+        let mut w = World::new(1);
+        for _ in 0..200 {
+            w.step(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0], 0.05);
+        }
+        type Part = (&'static str, fn(&World) -> serde_json::Value);
+        let parts: [Part; 15] = [
+            ("all", World::region_state_json),
+            ("person", World::person_json),
+            ("vehicles", World::vehicle_json),
+            ("net", World::net_json),
+            ("tare", World::tare_json),
+            ("labour", World::labour_json),
+            ("shift", World::shift_json),
+            ("forge", World::forge_json),
+            ("arms", World::arms_json),
+            ("law", World::law_json),
+            ("prison", World::prison_json),
+            ("squads", World::squads_json),
+            ("story", World::story_json),
+            ("daily", World::daily_json),
+            ("hab", World::hab_json),
+        ];
+        for (name, f) in parts {
+            let n = 200;
+            let t = Instant::now();
+            for _ in 0..n {
+                std::hint::black_box(f(&w));
+            }
+            let made = t.elapsed().as_secs_f64() * 1e3 / n as f64;
+            let v = f(&w);
+            let t = Instant::now();
+            for _ in 0..n {
+                std::hint::black_box(v.to_string());
+            }
+            let said = t.elapsed().as_secs_f64() * 1e3 / n as f64;
+            println!(
+                "{name:9} {made:7.3} ms + text {said:6.3} ms, {} bytes",
+                v.to_string().len()
+            );
+        }
+    }
 }

@@ -24,6 +24,7 @@ pub mod flight;
 pub mod guard;
 pub mod hab;
 pub mod impact;
+pub mod lanes;
 pub mod math;
 pub mod near;
 pub mod noise;
@@ -92,6 +93,8 @@ pub struct World {
     pub hab: hab::Hab,
     /// The moon's district: its trade, roads, vehicles, law and stories.
     pub region: region::Region,
+    /// The trade between the ports, an estimate over the district's.
+    pub lanes: lanes::Lanes,
     /// World time, seconds (one world second per real second).
     pub t: f64,
     /// The caller's real clock: the sum of every `dt` given to `step`.
@@ -126,6 +129,7 @@ impl World {
         let belt = Belt::new(seed, moon_near, field_at, clear);
         let econ = Economy::new(seed, &places);
         let fight = fight::Fight::new(&places);
+        let lanes = lanes::Lanes::new(seed, &places, &region);
         let mut w = World {
             seed,
             terrain,
@@ -146,6 +150,7 @@ impl World {
             near: near::Near::default(),
             hab: hab::Hab::default(),
             region,
+            lanes,
             t: 0.0,
             real: 0.0,
             frame_real: 0.0,
@@ -183,6 +188,7 @@ impl World {
                 w.ship.mode = Mode::Flight;
             }
         }
+        w.lanes_open();
         w
     }
 

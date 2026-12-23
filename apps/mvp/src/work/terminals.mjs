@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import {sub, add, dot, dist, norm, cross, mad} from '../game/math.mjs';
 import {fmtTime, groups} from '../mfd.mjs';
+import {flightsOf, left} from '../wrist/apps/ports.mjs';
 
 const CW = 640, CH = 400;
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
@@ -16,7 +17,10 @@ const TITLE = {contracts: 'Контракты', cargo: 'Грузовой лиф�
 /** Where the lines start and their pitch on the 640 × 400 screen. */
 const LINE_Y0 = 120, LINE_H = 44, ROW_H = 58;
 export const PLACE_SHORT = {city: 'Город', station: 'Главная станция', belt_station: 'Поясная станция', settlement: 'Купол', outpost: 'Рудный-7'};
+/** Shorter still, for two names in one row. */
+const PLACE_TINY = {...PLACE_SHORT, station: 'Станция', belt_station: 'Пояс'};
 const KIND_RU = {ice: 'лёд', ore: 'руда', stone: 'камень'};
+const FLIGHT_COL = {text: '#eef3f6', soft: '#b9c6cc', dim: '#7f939b', ok: '#5fe08a', bad: '#ff6a5e'};
 
 export function createTerminals(W) {
   const {view, game} = W;
@@ -101,13 +105,16 @@ export function createTerminals(W) {
   // ---- what each terminal shows
   const wallet = () => W.st.wallet ?? 0;
   const here = (t) => W.st.items?.filter((i) => i.loc?.at === 'storage' && i.loc.place === t.place) ?? [];
-  const placeName = (id) => PLACE_SHORT[id] ?? id;
+  const placeName = (id) => PLACE_SHORT[id] ?? id, tiny = (id) => PLACE_TINY[id] ?? id;
+  const goodName = (id) => W.region?.data?.goods?.[id]?.short ?? id;
+  /** This port's store and prices (mvp/lanes.rs), or null. */
+  const portOf = (t) => W.lanes().ports.find((p) => p.id === t.place) ?? null;
   const shipHere = (t) => W.shipPlace() === t.place;
 
   function build(t) {
-    const out = {lines: [], rows: [], title: `${TITLE[t.kind]} · ${placeName(t.place)}`};
+    const out = {lines: [], rows: [], title: `${TITLE[t.kind]} · ${tiny(t.place)}`};
     const row = (text, right, action, o = {}) => out.rows.push({text, right, action, ...o});
-    const line = (text, col) => out.lines.push({text, col});
+    const line = (text, col, right = '', size = 32) => out.lines.push({text, col, right, size});
     const page = t.page;
     // A bolt in the screen puts it out (mvp/impact.rs): it answers nothing until somebody restores it.
     t.dark = W.st.impact?.dark?.find((d) => d.id === t.id) ?? null;
@@ -130,15 +137,28 @@ export function createTerminals(W) {
       line('Пешком · бой из-за укрытий', '#7f939b');
       if (m.status === 'open') row('Принять контракт', `${m.reward} кр`, () => W.act('mission_accept', {mission: m.id}, W.termPos(t), 2.5), {accent: true});
       row('Назад', '', () => { t.page = null; t.sel = 0; });
+    } else if (t.kind === 'contracts' && page?.flights) {
+      // The boats of this port and the minutes they still need.
+      const l = W.lanes();
+      out.title = `Рейсы · ${tiny(t.place)}`;
+      if (l.safe_s > 0 && l.lanes.some((w) => w.danger && (w.a === t.place || w.b === t.place))) line('Короткий путь чист от налётчиков', '#5fe08a', left(l.safe_s), 28);
+      const list = flightsOf(l, t.place, goodName);
+      for (const f of list.slice(0, 5 - out.lines.length)) line(`«${f.name}» ${f.what}`, FLIGHT_COL[f.tone], f.s === null ? '' : left(f.s), 28);
+      if (!list.length) line('Рейсов сейчас нет', '#7f939b');
+      row('Назад', '', () => { t.page = null; t.sel = 0; });
     } else if (t.kind === 'contracts') {
       if (page?.contract) {
         const c = W.st.contracts.find((x) => x.id === page.contract);
+        // An urgent load that nobody took is off the board by now.
+        if (!c) { t.page = null; return build(t); }
         const n = c.crates.length, kg = c.crates.reduce((s, x) => s + x[1], 0) / 1000;
-        out.title = `Контракт ${c.crates.map((x) => x[0]).join('/')}`;
+        out.title = c.good ? `Срочно: ${goodName(c.good)}` : `Контракт ${c.crates.map((x) => x[0]).join('/')}`;
         line(`${placeName(c.from)} → ${placeName(c.to)}`);
-        line(`${n} SCU · ${groups(kg)} кг · срок 45 мин`, '#b9c6cc');
+        line(`${n} SCU · ${groups(kg)} кг · срок ${Math.round(c.deadline_s / 60)} мин`, '#b9c6cc');
         line(`Погрузка ${n} × ${c.load_pay} · доставка ${n} × ${c.deliver_pay} кр`);
-        if (c.to === 'station' && c.from === 'belt_station') line('Короткий путь: здесь видели пиратов', '#ffb53d');
+        const l = c.good ? W.lanes() : null, to = l?.ports.find((p) => p.id === c.to);
+        if (to) line(`${tiny(c.to)}: ${Math.round(to.stock[c.good])} из ${to.cap[c.good]}${l.safe_s <= 0 && l.lanes.some((w) => w.danger && [w.a, w.b].includes(c.from) && [w.a, w.b].includes(c.to)) ? ' · путь опасен' : ''}`, '#ffb53d', c.status === 'open' && c.until ? `ещё ${left(Math.max(0, c.until - W.st.t))}` : '', 28);
+        else if (c.to === 'station' && c.from === 'belt_station') line('Короткий путь: здесь видели пиратов', '#ffb53d');
         else line('Ящики придут на грузовой лифт', '#7f939b');
         if (c.status === 'open') row('Принять контракт', `${n * (c.load_pay + c.deliver_pay)} кр`, () => accept(t, c), {accent: true});
         row('Назад', '', () => { t.page = null; t.sel = 0; });
@@ -149,14 +169,17 @@ export function createTerminals(W) {
           if (m.status === 'open') row(label, `${m.reward} кр`, () => { t.page = {mission: m.id}; t.sel = 0; }, {accent: true});
           else row(label, m.status === 'accepted' ? 'взят' : m.status === 'done' ? 'выполнен' : 'закрыт', null, {dim: true});
         }
-        for (const c of mine.slice(0, 4 - missions.length)) {
+        // What can be taken comes first: the freight of the port, then the loads that a store cannot wait for.
+        const open = mine.filter((c) => c.status === 'open'), shut = mine.filter((c) => c.status !== 'open').reverse();
+        for (const c of [...open.filter((c) => !c.good), ...open.filter((c) => c.good), ...shut].slice(0, 4 - missions.length)) {
           const n = c.crates.length;
           const pay = n * (c.load_pay + c.deliver_pay);
-          const label = `${c.crates.map((x) => x[0]).join('/')} → ${placeName(c.to)}`;
+          const label = c.good ? `Срочно: ${goodName(c.good)} → ${tiny(c.to)}` : `${c.crates.map((x) => x[0]).join('/')} → ${placeName(c.to)}`;
           if (c.status === 'open') row(label, `${pay} кр`, () => { t.page = {contract: c.id}; t.sel = 0; });
           else row(label, c.status === 'accepted' ? 'взят' : c.status === 'done' ? 'сдан' : 'сорван', null, {dim: true});
         }
         if (!mine.length && !missions.length) line('Отсюда грузов сейчас нет', '#7f939b');
+        row('Рейсы порта', 'табло ›', () => { t.page = {flights: true}; t.sel = 0; });
       }
     } else if (t.kind === 'cargo') {
       const plate = (W.st.items ?? []).filter((i) => i.loc?.at === 'place' && i.loc.place === t.place && W.onPlate(i, t));
@@ -235,6 +258,16 @@ export function createTerminals(W) {
         else if (pb?.installed) row('Проверка и включение', '', () => W.test(W.termPos(t)), {accent: true});
         line('Блок меняют у люка на правом борту', '#7f939b');
       }
+    } else if (t.kind === 'shop' && page?.store && portOf(t)) {
+      // The store of the port: what is made here is sold by the crate, for whoever wants to carry it on their own account.
+      const p = portOf(t), dear = p.needs.filter((q) => p.cap[q]).sort((a, b) => p.bid[b] - p.bid[a]).slice(0, 2);
+      out.title = `Склад порта · ${tiny(t.place)}`;
+      line(`Берёт дорого: ${dear.map((q) => `${goodName(q)} ${p.bid[q]}`).join(', ')} кр`, '#b9c6cc', '', 28);
+      for (const q of p.makes.slice(0, 3)) {
+        const have = Math.floor(p.stock[q]);
+        row(`Купить: ${goodName(q)} · ${have}`, `${p.ask[q]} кр`, have >= 1 ? () => buyGood(t, q) : null, {dim: have < 1});
+      }
+      row('Назад', '', () => { t.page = null; t.sel = 0; });
     } else if (t.kind === 'shop') {
       row('Купить силовой блок', '80 кр', () => W.act('buy', {product: 'power_block'}, W.termPos(t), 2.5));
       const price = {drive_a: 120, drive_b: 160, power_block: 70};
@@ -242,6 +275,11 @@ export function createTerminals(W) {
         const p = price[i.kind] ?? Math.floor(i.mass_g / 10_000);
         row(`Продать: ${i.name}${i.kind === 'water' ? ` ${groups(Math.round(i.mass_g / 1000))} кг` : ''}`, `+${p} кр`, () => W.act('sell', {item: i.id}, W.termPos(t), 2.5));
       }
+      // The player's own crates on the freight lift, one line for a good: a press sells one.
+      const port = portOf(t), mine = new Map();
+      for (const id of Object.keys(port?.sell ?? {})) { const i = W.st.items.find((x) => x.id === id); if (i) mine.set(i.good, [...(mine.get(i.good) ?? []), id]); }
+      for (const [q, ids] of [...mine].slice(0, 4 - out.rows.length)) row(`Продать: ${goodName(q)}${ids.length > 1 ? ` · ещё ${ids.length - 1}` : ''}`, `+${port.sell[ids[0]]} кр`, () => W.act('sell', {item: ids[0]}, W.termPos(t), 2.5), {accent: true});
+      if (port) row('Склад порта', 'товары ›', () => { t.page = {store: true}; t.sel = 0; });
     }
     return layout(t, out);
   }
@@ -261,7 +299,12 @@ export function createTerminals(W) {
 
   function accept(t, c) {
     const r = W.act('contract_accept', {contract: c.id}, W.termPos(t), 2.5);
-    if (r.ok) { t.page = null; t.sel = 0; W.toast('Контракт принят', `ящики ${c.crates.map((x) => x[0]).join(', ')} — на грузовом лифте`, 5); }
+    if (r.ok) { t.page = null; t.sel = 0; W.toast('Контракт принят', c.good ? `${c.crates.length} ящика ждут: ${r.lift}` : `ящики ${c.crates.map((x) => x[0]).join(', ')} — на грузовом лифте`, 5); }
+    return r;
+  }
+  function buyGood(t, good) {
+    const r = W.act('buy', {product: `good:${good}`}, W.termPos(t), 2.5);
+    if (r.ok) W.toast(`Куплено: ${goodName(good)} за ${r.credits} кр`, `ящик ждёт: ${r.lift}`, 5);
     return r;
   }
   function refine(t, b, method) {
@@ -289,7 +332,12 @@ export function createTerminals(W) {
     const ww = c.measureText(`${groups(wallet())} кр`).width;
     txt(t.title, 20, 50, 36, '#eaf6ff', 700, 'left', CW - 60 - ww);
     if (!t.dark) txt(`${groups(wallet())} кр`, CW - 20, 50, 32, '#5fe08a', 600, 'right');
-    for (const l of t.lines) txt(l.text, 20, l.y, 32, l.col ?? '#eef3f6');
+    for (const l of t.lines) {
+      c.font = `600 ${l.size}px ${FONT}`;
+      const rw = l.right ? c.measureText(l.right).width + 16 : 0;
+      txt(l.text, 20, l.y, l.size, l.col ?? '#eef3f6', 600, 'left', CW - 40 - rw);
+      if (l.right) txt(l.right, CW - 20, l.y, l.size, l.col ?? '#eef3f6', 600, 'right');
+    }
     t.rows.forEach((r, i) => {
       const sel = hot && i === t.sel && r.action;
       c.fillStyle = sel ? '#1b4a5a' : r.accent && r.action ? '#123744' : '#0d1c23';
