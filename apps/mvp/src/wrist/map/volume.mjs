@@ -6,7 +6,7 @@
 //
 // There is one camera and one model for each base: the moon's district (relief
 // and the buildings of its places) and every place without roads (town.mjs:
-// its blocks, cut open round the rooms one looks at, and the floors in them).
+// its blocks, each as high as it hides no ground one walks, and the floors).
 import * as THREE from 'three';
 import {EXTENT} from './relief.mjs';
 import {PW, PH} from '../style.mjs';
@@ -14,6 +14,8 @@ import {OWN_DEPTH} from '../holo.mjs';
 
 /** The mesh of the ground, m; its picture, px across; heights are shown HIGH times (the buildings' TALL); the focus of the view, canvas units. */
 const STEP = 80, TEX = 2048, HIGH = 5.2, TALL = 3.4, FOCUS = 1500;
+/** Of a town's model: nothing stands higher over the level one looks at than this part of the way to the eye. */
+const ROOF = 0.45;
 const W = EXTENT.x1 - EXTENT.x0, H = EXTENT.z1 - EXTENT.z0, NX = W / STEP + 1, NZ = H / STEP + 1;
 
 const VIEW = /* glsl */`
@@ -196,7 +198,7 @@ export function createVolume({band, relief, rect, boxes = []}) {
       q.mesh = m; waits.push(map);
     }
     group.add(G);
-    const M = {group: G, high: 1, cam: {yaw: 0.5, pitch: 0.86}, town: t, own, sets, cap: new Float32Array(many), rev: 0, key: '', deep: [Math.min(...t.boxes.map((b) => b.y0)), Math.max(...t.boxes.map((b) => b.y1))], caps: null, from: null, turn: 1, level: t.main.y, goal: t.main.y, focus: null, h0: (x, z, last) => (last ? M.goal : M.level), y: (x, z, up) => up ?? M.goal, ready: () => true};
+    const M = {group: G, high: 1, cam: {yaw: 0.5, pitch: 0.86}, town: t, own, sets, cap: new Float32Array(many), goals: new Float32Array(many), eye: null, still: true, rev: 0, key: '', deep: [Math.min(...t.boxes.map((b) => b.y0)), Math.max(...t.boxes.map((b) => b.y1))], turn: 1, level: t.main.y, goal: t.main.y, focus: null, h0: (x, z, last) => (last ? M.goal : M.level), y: (x, z, up) => up ?? M.goal, ready: () => true};
     models.set(t.id, M);
     focus(t.id, t.main, true);
     return true;
@@ -205,14 +207,25 @@ export function createVolume({band, relief, rect, boxes = []}) {
   function focus(id, part, now = false) {
     const M = models.get(id);
     if (!M?.town || !part || M.focus === part) return;
-    M.focus = part; M.goal = part.y; M.from = M.caps ?? M.town.cuts(part); M.caps = M.town.cuts(part); M.was = M.level;
-    M.turn = now ? 1 : 0;
-    if (now) { M.level = M.goal; spread(M); }
+    M.focus = part; M.goal = part.y; M.was = M.level; M.turn = now ? 1 : 0;
+    if (now) { M.level = M.goal; M.eye = null; } else M.again = true;
   }
-  function spread(M) {
-    const e = M.turn * M.turn * (3 - 2 * M.turn);
-    M.caps.forEach((c, i) => { M.cap[i] = M.from[i] + (c - M.from[i]) * e; }); M.rev++;
-    M.level = (M.was ?? M.goal) + (M.goal - (M.was ?? M.goal)) * e;
+  /** The blocks for the eye as it stands now: counted again when it has moved, and they grow or sink to it. */
+  function carve(M) {
+    if (now.high < 0.05) return; // from right above all is flat
+    const F = FOCUS / now.k, eye = [now.cx - F * now.cp * now.sy, now.cz + F * now.cp * now.cy, now.h0 + F * now.sp / now.high], first = !M.eye;
+    if (!first && !M.again && Math.hypot(eye[0] - M.eye[0], eye[1] - M.eye[1], (eye[2] - M.eye[2]) * now.high) < 0.02 * F) return;
+    M.eye = eye; M.again = false;
+    M.town.cuts(M.focus, eye, now.h0 + Math.min(ROOF, now.sp * 0.6) * F / now.high, M.goals);
+    if (first) { M.cap.set(M.goals); M.rev++; } else M.still = false;
+  }
+  function grow(M, dt) {
+    if (M.still) return;
+    const f = 1 - Math.exp(-dt / 0.12);
+    let most = 0;
+    for (let i = 0; i < M.cap.length; i++) { const d = M.goals[i] - M.cap[i]; M.cap[i] += d * f; most = Math.max(most, Math.abs(d)); }
+    if (most < 0.5) { M.cap.set(M.goals); M.still = true; }
+    M.rev++; pick(M);
   }
 
   /** The blocks in the glass's sight now, up to the height each is cut at: the rest of the city costs nothing. */
@@ -254,7 +267,14 @@ export function createVolume({band, relief, rect, boxes = []}) {
     has: (id) => !!models.get(id)?.ready(),
     get ready() { return cur.ready(); },
     /** A model that changes by itself (another part opens): true while it does. */
-    animate(dt) { if (cur.turn === undefined || cur.turn >= 1) return false; cur.turn = Math.min(1, cur.turn + dt / 0.45); spread(cur); return true; },
+    animate(dt) {
+      if (cur.town) grow(cur, dt); // under the canvas: nothing that is drawn on it stands on a roof
+      if (cur.turn === undefined || cur.turn >= 1) return false;
+      cur.turn = Math.min(1, cur.turn + dt / 0.45);
+      const e = cur.turn * cur.turn * (3 - 2 * cur.turn), from = cur.was ?? cur.goal;
+      cur.level = from + (cur.goal - from) * e;
+      return true;
+    },
     /** The camera for `px` and `inv`: the flat map's own, and how far it leans, 0…1. The meshes take it with `commit`. `last`: as it will be when the model has come to rest. */
     aim(cx, cz, k, tilt, last = false) {
       const e = tilt * tilt * (3 - 2 * tilt), yaw = cur.cam.yaw * e, pitch = Math.PI / 2 + (cur.cam.pitch - Math.PI / 2) * e;
@@ -268,7 +288,7 @@ export function createVolume({band, relief, rect, boxes = []}) {
         // From afar the houses stand as tall as they are; nearer they are cut lower and lower.
         const c = Math.max(0, Math.min(1, Math.log(now.k / 0.11) / Math.log(0.42 / 0.11)));
         uniforms.uLift.value = 1750 * (1 - c) ** 2.2; uniforms.uTone.value = 1 - 0.42 * c; uniforms.uFoot.value = cur.town.ground?.y ?? cur.town.main.y;
-        uniforms.uWin.value.set(...seen(cur.deep)); pick(cur);
+        uniforms.uWin.value.set(...seen(cur.deep)); carve(cur); pick(cur);
         cur.own.uReach.value = 5200 / now.k; cur.own.uY.value = cur.town.ground ? cur.town.ground.y - 0.9 : cur.level - 1.2;
       }
     },

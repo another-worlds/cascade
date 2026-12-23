@@ -20,8 +20,8 @@ const SOFT = new Set(['thing', 'floor', 'lining', 'door', 'railing', 'roof', 'gl
 const APART = 45, LEVEL = 3;
 /** Parts whose plans are closer than this lie one over the other, m. */
 const STACK = 120;
-/** The wall that is left of a cut block round the rooms one looks at, and how fast the blocks grow away from them. */
-export const WALL = 2.4, SLOPE = 0.30;
+/** The wall that is left of a block that would hide a room one looks at; a hull that rooms lie in is cut under their floors, m. */
+const WALL = 1.2, HULL = -1.6;
 /** The picture of a part's floor: the most points across it; how many to a canvas unit at the closest look at the model. */
 const TEX = 2048, FINE = 1.45;
 
@@ -29,7 +29,7 @@ const gap = (a, b) => Math.max(0, Math.max(a.x0 - b.x1, b.x0 - a.x1), Math.max(a
 
 export function createTown({id, place: p, name = p.name, line = () => null, vend = () => []}) {
   const walk = createWalk({place: p, line});
-  let parts = [], boxes = [], rail = [], names = [], points = null, job = null, done = false, broken = false;
+  let parts = [], boxes = [], order = [], rail = [], names = [], points = null, job = null, done = false, broken = false;
   const extent = {x0: 0, z0: 0, x1: 0, z1: 0};
 
   // ---------------------------------------------------------------- the parts
@@ -88,14 +88,63 @@ export function createTown({id, place: p, name = p.name, line = () => null, vend
     const A = line();
     if (A) { const L = A.line, n = Math.ceil(L.length / 16); rail = Array.from({length: n + 1}, (_, i) => { const q = L.pose(L.length * i / n).p; return [q[0], q[2], q[1]]; }); }
   }
+  /** What each block stands on: the lower one that carries the most of it. What is cut away takes along what stood on it. */
+  function* stack() {
+    order = boxes.map((b, i) => i).sort((a, b) => boxes[a].y0 - boxes[b].y0);
+    for (let n = 0; n < order.length; n++) {
+      const b = boxes[order[n]];
+      let most = 0;
+      b.on = -1;
+      for (let m = 0; m < n; m++) {
+        const o = boxes[order[m]], w = Math.min(b.x1, o.x1) - Math.max(b.x0, o.x0), d = Math.min(b.z1, o.z1) - Math.max(b.z0, o.z0);
+        if (w > 0 && d > 0 && w * d > most && o.y0 < b.y0 - 0.5 && o.y1 > b.y0 - 1.5) { most = w * d; b.on = order[m]; }
+      }
+      if (!(n % 40)) yield;
+    }
+  }
+  /** Where one can walk in a part, as sums over its cells: `has(x0, z0, x1, z1)` tells in one look whether there is such ground in a rectangle. */
+  function* sums(q) {
+    const C = walk.CELL, w = Math.ceil((q.x1 - q.x0) / C) + 1, h = Math.ceil((q.z1 - q.z0) / C) + 1, W = w + 1, N = new Uint32Array(W * (h + 1));
+    for (const L of q.sheets) {
+      const i0 = Math.round((L.x0 - q.x0) / C) + 1, j0 = Math.round((L.z0 - q.z0) / C) + 1;
+      for (let j = 0; j < L.h; j++) { for (let i = 0; i < L.w; i++) if (walk.lit(L, i, j)) N[(j0 + j) * W + i0 + i] = 1; if (!(j % 40)) yield; }
+    }
+    for (let j = 1; j <= h; j++) for (let i = 1, row = 0; i <= w; i++) { row += N[j * W + i]; N[j * W + i] = N[(j - 1) * W + i] + row; }
+    q.has = (x0, z0, x1, z1) => { // the cells whose middles lie in it
+      const a = Math.max(0, Math.ceil((x0 - q.x0) / C - 0.5)), b = Math.min(w, Math.floor((x1 - q.x0) / C + 0.5)), c = Math.max(0, Math.ceil((z0 - q.z0) / C - 0.5)), d = Math.min(h, Math.floor((z1 - q.z0) / C + 0.5));
+      return a < b && c < d && N[d * W + b] - N[c * W + b] - N[d * W + a] + N[c * W + a] > 0;
+    };
+    yield;
+  }
   /**
-   * The height each block is cut at while one looks at a part: low walls round
-   * its rooms, higher and higher away from them, so that no house hides a
-   * street. Parts that lie elsewhere are open too; those over or under it not.
+   * How high each block stands for an eye at [x, z, y] that looks at a part:
+   * all of it, or as much as hides no ground one can walk there, low walls at
+   * least. So the houses behind a street stand and those before it are cut.
+   * What lies elsewhere and what hangs over the part is kept in sight too;
+   * what is under it is not. `roof`: nothing stands higher than this.
    */
-  function cuts(focus) {
-    const near = parts.filter((q) => q === focus || gap(q, focus) > 260), out = new Float32Array(boxes.length);
-    boxes.forEach((b, i) => { let c = Infinity; for (const q of near) c = Math.min(c, q.y + (b.hollow ? -1.6 : WALL) + gap(b, q) * SLOPE); out[i] = c; });
+  function cuts(focus, [ex, ez, ey], roof, out) {
+    const near = parts.filter((q) => q.has && ey > q.y + 1 && (q === focus || gap(q, focus) > 260 || q.y > focus.y + LEVEL));
+    for (const i of order) {
+      const b = boxes[i], on = boxes[b.on];
+      let cap = b.y1 < roof ? b.y1 + 1 : roof;
+      for (const q of near) {
+        const H = ey - q.y, wall = b.hollow ? HULL : WALL, top = Math.min(cap, b.y1) - q.y;
+        if (top <= Math.max(0, wall)) continue;
+        // What a block hides of a floor is its own plan drawn away from the eye, the larger the higher the block is.
+        const low = Math.max(0, b.y0 - q.y), high = Math.min(top, H * 0.9), hides = (h0, h1) => {
+          const m = H / (H - h0), n = H / (H - h1);
+          return q.has(ex + (b.x0 - ex) * (b.x0 > ex ? m : n), ez + (b.z0 - ez) * (b.z0 > ez ? m : n), ex + (b.x1 - ex) * (b.x1 > ex ? n : m), ez + (b.z1 - ez) * (b.z1 > ez ? n : m));
+        };
+        if (low >= high) { cap = Math.min(cap, q.y + high); continue; }
+        if (!hides(low, high)) { if (high < top) cap = q.y + high; continue; }
+        let free = low;
+        for (let step = (high - low) / 2; step > 0.4; step /= 2) if (!hides(free, free + step)) free += step;
+        cap = Math.min(cap, q.y + (free > low ? Math.max(free, wall) : wall));
+      }
+      if (on && Math.min(on.y1, out[b.on]) < b.y0 - 1.5) cap = b.y0 - 1;
+      out[i] = cap;
+    }
     return out;
   }
 
@@ -141,7 +190,8 @@ export function createTown({id, place: p, name = p.name, line = () => null, vend
     while (!walk.step(1.4)) yield;
     split(); yield;
     blocks(); yield;
-    for (const q of parts) yield* paint(q);
+    yield* stack();
+    for (const q of parts) { yield* sums(q); yield* paint(q); }
     done = true;
   }
 
@@ -154,7 +204,7 @@ export function createTown({id, place: p, name = p.name, line = () => null, vend
     if (H?.door) out.push({id: 'home', kind: 'home', name: 'Ваша квартира', pos: [(H.door.min[0] + H.door.max[0]) / 2, H.fy ?? H.door.min[1], (H.door.min[2] + H.door.max[2]) / 2]});
     walk.anchors.filter((a) => a.kind === 'stop').forEach((a) => {
       const q = A.line.stops[a.link], twin = A.line.stops.some((o) => o !== q && o.name === q.name);
-      out.push({id: `stop:${q.id ?? a.link}`, kind: 'stop', name: twin && q.short?.includes('·') ? `${q.short.split('·')[1].trim().replace(/^./, (l) => l.toUpperCase())} · ${q.name}` : q.name, stop: a.link, pos: a.at.slice()});
+      out.push({id: `stop:${q.id ?? a.link}`, kind: 'stop', name: twin && q.short?.includes('·') ? q.short : q.name, stop: a.link, pos: a.at.slice()});
     });
     for (const a of walk.anchors) if (a.kind === 'lift') out.push({id: `lift:${a.link}:${a.end}`, kind: 'lift', name: a.name ? `Лифт · ${a.name.split('·')[0].trim()}` : 'Лифт', pos: a.at.slice(), link: a.link, end: a.end});
     const seen = new Set();

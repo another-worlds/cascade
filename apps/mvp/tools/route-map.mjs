@@ -52,7 +52,7 @@ function installMap() {
         const lift = leg?.kind === 'lift' ? leg : next?.kind === 'lift' && near < 0.8 ? next : null, ride = leg?.kind === 'ride' ? leg : next?.kind === 'ride' && near < 1.2 ? next : null;
         if (lift) {
           press(false); tick(0.2);
-          if (!M.home.inCar()) { const c = r.pts[lift.i0]; turn(c[0], c[1]); if (M.home.gaze()?.kind === 'call') { B.key('KeyE'); until(() => M.home.st.lift.phase === 'idle', 40); } press(true); tick(0.3); press(false); if (++stuck > 60) return {...out, why: 'the lift', said: [...said]}; continue; }
+          if (!M.home.inCar()) { const c = r.pts[lift.i0 + 1]; turn(c[0], c[1]); if (M.home.gaze()?.kind === 'call') { B.key('KeyE'); until(() => M.home.st.lift.phase === 'idle', 40); } press(true); tick(0.3); press(false); if (++stuck > 60) return {...out, why: 'the lift', said: [...said]}; continue; }
           const y = g.body.pos[1];
           if (M.home.gaze()?.kind !== 'lift-go') { tick(); if (++stuck > 60) return {...out, why: 'the lift does not go', gaze: M.home.gaze(), said: [...said]}; continue; }
           B.key('KeyE'); until(() => M.home.st.lift.phase === 'idle' && Math.abs(g.body.pos[1] - y) > 1, 60); out.lift = Math.round(g.body.pos[1] - y); stuck = 0; tick(0.4);

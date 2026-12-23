@@ -148,7 +148,7 @@ export function createTownView({X, view, off, label, badge, tip, take}) {
     r.legs.forEach((l, i) => {
       if (i < left.i) return;
       const len = i === left.i ? left.near : l.len;
-      if (l.kind === 'walk') { if (len > 3) rows.push([l.on === 'lift' ? 'До лифта' : l.on === 'stop' ? 'До поезда' : r.via === 'ship' ? 'К судну' : rows.length ? 'Дальше пешком' : 'Пешком', `${fmt(len)} · ${span(len / 3.4)}`]); } else if (l.kind === 'lift') rows.push(['На лифте', `${Math.abs(Math.round(l.rise))} м ${l.rise > 0 ? 'вверх' : 'вниз'}`]); else { if (i === left.i && l.at !== null) rows.push(['Поезд', left.stay < 1 ? 'стоит, входите' : `через ${mmss(left.stay)}`]); rows.push(['На поезде', span(i === left.i ? l.s * Math.min(1, len / Math.max(1, l.len)) : l.s)]); if ((r.legs[i + 1]?.len ?? 0) > 3) rows.push(['Выйти', l.to]); }
+      if (l.kind === 'walk') { if (len > 3) rows.push([l.on === 'lift' ? 'До лифта' : l.on === 'stop' ? 'До поезда' : r.via === 'ship' ? 'К судну' : 'Пешком', `${fmt(len)} · ${span(len / 3.4)}`]); } else if (l.kind === 'lift') rows.push(['На лифте', `${Math.abs(Math.round(l.rise))} м ${l.rise > 0 ? 'вверх' : 'вниз'}`]); else { if (i === left.i && l.at !== null) rows.push(['Поезд', left.stay < 1 ? 'стоит, входите' : `через ${mmss(left.stay)}`]); rows.push(['На поезде', span(i === left.i ? l.s * Math.min(1, len / Math.max(1, l.len)) : l.s)]); if ((r.legs[i + 1]?.len ?? 0) > 3) rows.push(['Выйти', l.to]); }
     });
     if (rows.length > 1) rows.push(['Всего', span(left.s)]);
     return rows;
@@ -159,7 +159,7 @@ export function createTownView({X, view, off, label, badge, tip, take}) {
     if (!A || !Number.isFinite(it.stop)) return [];
     // The two platforms of one stop have one name: the next stop is the first of another.
     const wait = A.line.wait(g.S.t, it.stop), all = A.line.stops, next = [...all.slice(it.stop + 1), ...all.slice(0, it.stop)].find((q) => q.name !== all[it.stop].name);
-    return [['Поезд', wait < 1 ? 'стоит' : `через ${mmss(wait)}`], ...(next ? [['Следующая', next.name]] : [])];
+    return [['Поезд', wait < 1 ? 'стоит' : `через ${mmss(wait)}`], ...(next ? [['Дальше', next.name]] : [])];
   }
 
   return {items, wanted, open, shown, rail, trains, lifts, names, way, joints, legs, legRows, stopRows};

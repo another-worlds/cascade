@@ -1100,14 +1100,14 @@ export function createMapApp(X) {
     const d = has ? `${Math.round(has.have)} / ${Math.round(has.cap)}` : has === null ? '—' : Number.isFinite(it.d) ? fmt(it.d) : '', dw = d ? ui.measure(d, T.xs, 500) + 14 : 0;
     ui.field(x, y, w - edge + 6, h, () => {
       if (h > ROW) {
-        ui.text(it.name, x + 60, y + 36, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 128, min: 28});
+        ui.text(it.name, x + 60, y + 36, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 128, min: 28.4});
         const dw2 = d ? ui.measure(d, T.xs, 500) + 24 : 0, room = w - (arrow ? 128 : 78);
         ui.text(it.body, x + 60, y + 69, T.xs, C.dim, {weight: 500, max: room - dw2});
         if (d) ui.text(d, x + 60 + room, y + 69, T.xs, C.dim, {align: 'right', weight: 500});
         return;
       }
-      const name = it.count > 1 ? `${it.name} × ${it.count}` : it.name, bold = on ? 650 : 550, room = w - 60 - edge, tight = arrow && !has && ui.measure(name, 28, bold) > room - dw;
-      ui.text(name, x + 60, y + h / 2 + 11, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: bold, max: tight ? room : room - dw, min: 28});
+      const name = it.count > 1 ? `${it.name} × ${it.count}` : it.name, bold = on ? 650 : 550, room = w - 60 - edge, tight = arrow && !has && ui.measure(name, 28.4, bold) > room - dw;
+      ui.text(name, x + 60, y + h / 2 + 11, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: bold, max: tight ? room : room - dw, min: 28.4});
       if (d && !tight) ui.text(d, x + w - edge, y + h / 2 + 11, T.xs, C.dim, {align: 'right', weight: 500});
     });
     if (!arrow) return;
@@ -1223,7 +1223,7 @@ export function createMapApp(X) {
         }
         ly += 8;
       }
-      for (const [a, b] of c.rows) { ui.text(a, px, ly + 28, T.xs, C.dim, {weight: 500}); ui.text(b, right, ly + 28, T.xs, C.text, {align: 'right', weight: 600, max: pw - ui.measure(a, T.xs, 500) - 16, min: 24}); ly += 40; }
+      for (const [a, b] of c.rows) { ui.text(a, px, ly + 28, T.xs, C.dim, {weight: 500}); ui.text(b, right, ly + 28, T.xs, C.text, {align: 'right', weight: 600, max: pw - ui.measure(a, T.xs, 500) - 16, min: 27.6}); ly += 40; }
       if (c.danger !== null) { icon(g2, 'danger', px + 13, ly + 18, 26, DANGER[c.danger], 2); ui.text(`Дорога: ${DANGER_WORD[c.danger]}`, px + 36, ly + 28, T.xs, DANGER[c.danger], {weight: 600, max: pw - 36}); ly += 42; }
       if (c.warn) ui.wrap(c.warn, px, ly + 28, pw, T.xs, C.amber, {weight: 550, lines: 2, lh: 1.2});
       const by = y + h - 64, two = c.buttons.length > 1, w1 = two ? pw * (c.buttons[1][0].length > 5 ? 0.58 : 0.64) : pw;

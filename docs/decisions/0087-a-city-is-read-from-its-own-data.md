@@ -38,7 +38,11 @@ between two points goes by a lift or a train. What others learned from it:
   ([a patent of it](https://patents.google.com/patent/US10094675),
   [survey of metro maps](https://www.ac.tuwien.ac.at/files/pub/metromapsurvey-2020.pdf)).
 
-I found no source on how a map that tilts should cut a house open. That part is ours.
+- The Sims 4 looks into a house from above. Its cutaway view hides the outer walls that
+  would stand before the camera and leaves the others
+  ([a player's words, seen only in a search result](https://forums.ea.com/discussions/the-sims-4-feedback-en/suggestion-new-walls-view-mode/13103932)).
+
+I found no source on how the map of a whole city does it. The rule below is ours.
 
 ## Decision
 
@@ -51,11 +55,12 @@ I found no source on how a map that tilts should cut a house open. That part is 
    together are one part. The city comes out as the port, the tier of the home over it
    and the gate at the far end of the line; the station as the port and the quarter in
    the ring. The list follows them, the reader's part first, each with «на 120 м ниже».
-3. **The model opens where one looks.** Blocks near the rooms of the part are cut to low
-   walls and grow higher with the distance, so a house never hides a street, and the
-   city still stands round it. From afar the houses have their full height. Another
-   part opens in half a second. A part that is small from afar is one mark; its points
-   come when it is wide enough, so the marks never cover the city.
+3. **The model opens to the eye.** A block stands in its full height unless it would hide
+   ground one can walk there. Then it is cut to the height that hides none, a low wall
+   at the least, and what stood on it goes too. So the houses behind a street stand, the
+   ones before it are cut, and they change places as the model turns. Another part opens
+   in half a second. A part that is small from afar is one mark; its points come when it
+   is wide enough, so the marks never cover the city.
 4. **The way is one the legs can go.** Cells of half a metre on the floors, without what
    the body itself would run into, joined by steps, lifts and trains. A lift costs its
    ride, a train its wait by the timetable and its ride. So the train is taken when it is
