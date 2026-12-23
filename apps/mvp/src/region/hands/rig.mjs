@@ -101,9 +101,9 @@ const HOLD = {
   keycard: {type: 'palm', p: [0, 0, 0], drop: 0.006, yaw: 0.5}, chip: {type: 'palm', p: [0, 0, 0], drop: 0.004},
   handbox: {type: 'two'}, module: {type: 'two'}, parcel: {type: 'two'}, backpack: {type: 'grip', R: 0.0105, p: [0, 0.474, -0.045], r: [0, Math.PI / 2, 0]},
 };
-/** Another part says how its thing is held (labour/carry.mjs); `rest` is the wrist's own place for it, `left` {w, q, pose} the other hand's. */
+/** Another part says how its thing is held (labour/carry.mjs); `rest` is the wrist's own place for it, `left` {w, q, pose} the other hand's; `fit(data)` changes the hold for this very thing when the hand goes to it (gunkit/things.mjs). */
 export const addHold = (kind, h) => { HOLD[kind] = h; };
-export const holdOf = (kind) => HOLD[kind] ?? {type: 'palm', p: [0, 0, 0]};
+export const holdOf = (kind, data = null) => { const h = HOLD[kind]; if (data) h?.fit?.(data); return h ?? {type: 'palm', p: [0, 0, 0]}; };
 export const isTwo = (kind) => holdOf(kind).type === 'two';
 /** The thing's matrix in the frame of the hand that holds it. */
 export function gripMatrix(kind, out = new THREE.Matrix4()) {
@@ -227,6 +227,7 @@ export function createRig(scene) {
 
   /** What the hands hold now: {kind, group, data} or null; the thing keeps its place and slides into the grip. */
   rig.take = (h, slide = true) => {
+    if (h) holdOf(h.kind, h.data);
     rig.held = h; rig.two = !!h && isTwo(h.kind);
     if (!h) return;
     gripMatrix(h.kind, rel.to);

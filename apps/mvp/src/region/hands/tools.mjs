@@ -28,7 +28,7 @@ export function createTools(ctx) {
   /** What works in the hand now. */
   function want() {
     const h = ctx.held;
-    if (!h || !TOOL[h.kind] || h.data.folded || S.low || ctx.pack?.on) return null;
+    if (!h || !TOOL[h.kind] || h.data.folded || R.gunkit?.odd?.(h) || S.low || ctx.pack?.on) return null; // folded, moving in its joints, in parts: a thing (gunkit/fold.mjs)
     if (g.seated || riding() || R.st.law?.status === 'arrest') return null;
     if (rig.cur && S.id !== h.id) return null; // it comes up when the arm that took it is back
     return TOOL[h.kind];
@@ -39,7 +39,7 @@ export function createTools(ctx) {
     W.tool = w;
     if (W.fight) W.fight.carbine = w === 'carbine';
     if (!w) return;
-    if (say) { R.toast(SAYS[w][0], SAYS[w][1], 2.5); if (w === 'carbine') W.sfx?.('draw', {gain: 0.6}); else R.sfx('hand_stow', {where: 'belt', gain: 0.45, out: true}); }
+    if (say) { R.toast(SAYS[w][0], SAYS[w][1] + (R.gunkit?.fold?.folds(ctx.held.data) ? ' · F — сложить' : ''), 2.5); if (w === 'carbine') W.sfx?.('draw', {gain: 0.6}); else R.sfx('hand_stow', {where: 'belt', gain: 0.45, out: true}); }
   }
   /** Follow the hand. */
   function step() {

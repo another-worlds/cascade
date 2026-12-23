@@ -63,8 +63,8 @@ function buildCarbine() {
   flash.visible = false;
   g.add(flash);
   for (const o of g.children) o.renderOrder = 4;
-  // `old`, `dot`: what a weapon from the big bench takes the place of (region/forge/gun.mjs).
-  return {group: g, battery, flash, ringMat, counter, muzzle: [0, 0.03, -0.77], old: [parts.body, ring], dot: [pane, sightDot]};
+  // `old`, `dot`, `screen`: what a weapon drawn by its parts takes the place of or moves (region/forge/gun.mjs).
+  return {group: g, battery, flash, ringMat, counter, screen, muzzle: [0, 0.03, -0.77], old: [parts.body, ring], dot: [pane, sightDot]};
 }
 
 // ---------------------------------------------------------------- a gunman
