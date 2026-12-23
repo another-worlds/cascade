@@ -1360,6 +1360,7 @@ impl World {
             }
             "truck" => {
                 let i = self.trade_stand("v_truck2", "hub", "dock_1")?;
+                self.region.fleet.cars[i].energy = 62.0; // something for the rack to do
                 for id in self.fleet_cells(i).into_iter().flatten() {
                     self.move_item(&id, Loc::Gone);
                 }

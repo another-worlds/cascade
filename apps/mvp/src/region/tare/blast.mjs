@@ -18,12 +18,12 @@ const FIRE = [
 ];
 
 function burnTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const x = c.getContext('2d', {willReadFrequently: true}), g = x.createRadialGradient(64, 64, 6, 64, 64, 63);
-  g.addColorStop(0, 'rgba(0,0,0,0.92)'); g.addColorStop(0.45, 'rgba(0,0,0,0.72)'); g.addColorStop(0.8, 'rgba(0,0,0,0.25)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-  // Rays of soot, no even disc.
-  for (let i = 0; i < 26; i++) { const a = i * 2.399, r = 34 + (i * 37 % 26); x.strokeStyle = `rgba(0,0,0,${0.16 + (i % 4) * 0.06})`; x.lineWidth = 2 + i % 5; x.beginPath(); x.moveTo(64 + Math.cos(a) * 14, 64 + Math.sin(a) * 14); x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); x.stroke(); }
+  const c = document.createElement('canvas'), N2 = 256; c.width = c.height = N2;
+  const x = c.getContext('2d', {willReadFrequently: true}), soft = (r, k) => { const g = x.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, `rgba(0,0,0,${k})`); g.addColorStop(0.45, `rgba(0,0,0,${k * 0.62})`); g.addColorStop(1, 'rgba(0,0,0,0)'); return g; };
+  const spot = (px, py, turn, long, wide, k) => { x.save(); x.translate(px, py); x.rotate(turn); x.scale(long, wide); x.fillStyle = soft(1, k); x.fillRect(-1, -1, 2, 2); x.restore(); };
+  spot(128, 128, 0, 92, 92, 0.86);
+  // Soft tongues of soot outward, longer and thinner the farther they lie: no even disc.
+  for (let i = 0; i < 74; i++) { const a = i * 2.399, r = 22 + (i * 53 % 74), long = 18 + (i * 31 % 24); if (r + long < 124) spot(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, a, long, 5 + (i * 17 % 11), 0.2 + (i % 5) * 0.045); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -41,7 +41,7 @@ export function createBlast(R) {
     G.add(bits, burn, ...fire); G.visible = false; root.add(G);
     return {G, bits, burn, fire, t: 1e9, at: null, up: null, p: []};
   });
-  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), Ax = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), Ax = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0), Lie = new THREE.Quaternion(), Yaw = new THREE.Quaternion();
   const rnd = (a = 1, b = null) => (b == null ? (Math.random() * 2 - 1) * a : a + Math.random() * (b - a));
 
   return {
@@ -52,7 +52,7 @@ export function createBlast(R) {
       Object.assign(s, {t: 0, at: at.slice(), up: up.slice(), low});
       s.p = Array.from({length: N}, (_, i) => {
         const a = (i / N) * 6.283 + rnd(0.2), slow = i % 2 ? 1 : 0.38, h = rnd(1.6, 6.2) * slow, out = rnd(1.2, 6.5) * slow, wall = i % 3 === 0;
-        return {p: add(at, add(x.map((v) => v * Math.cos(a) * 0.4), y.map((v) => v * Math.sin(a) * 0.4))), v: add(add(x.map((v) => v * Math.cos(a) * out), y.map((v) => v * Math.sin(a) * out)), up.map((v) => v * h)), ax: norm([rnd(), rnd(), rnd()]), w: rnd(2, 9), a: rnd(3), size: wall ? [rnd(0.28, 0.5), 0.03, rnd(0.24, 0.42)] : [rnd(0.05, 0.12), rnd(0.05, 0.1), rnd(0.12, 0.5)], still: false};
+        return {p: add(at, add(x.map((v) => v * Math.cos(a) * 0.4), y.map((v) => v * Math.sin(a) * 0.4))), v: add(add(x.map((v) => v * Math.cos(a) * out), y.map((v) => v * Math.sin(a) * out)), up.map((v) => v * h)), ax: norm([rnd(), rnd(), rnd()]), w: rnd(2, 9), a: rnd(3), size: wall ? [rnd(0.28, 0.5), 0.03, rnd(0.24, 0.42)] : [rnd(0.05, 0.12), rnd(0.05, 0.1), rnd(0.12, 0.5)], still: false, flat: 0, yaw: rnd(3)};
       });
       s.G.visible = true;
       s.bits.count = N; s.burn.visible = true; s.burn.scale.setScalar(rnd(3.6, 4.4));
@@ -74,14 +74,14 @@ export function createBlast(R) {
         if (s.t > BURN) { s.G.visible = false; continue; }
         if (s.t > STAY) { s.bits.count = 0; continue; }
         for (const b of s.p) {
-          if (b.still) continue;
+          if (b.still) { b.flat = Math.min(1, b.flat + dt * 4); continue; } // the last roll, onto its flat side
           b.v = mad(b.v, s.up, -GRAV * dt); b.p = mad(b.p, b.v, dt); b.a += b.w * dt;
           const h = dot(sub(b.p, s.at), s.up) + s.low;
           if (h < 0.05 && dot(b.v, s.up) < 0) {
             const vn = dot(b.v, s.up);
             b.p = mad(b.p, s.up, 0.05 - h);
             b.v = mad(b.v, s.up, -1.3 * vn).map((q) => q * 0.5); b.w *= 0.4;
-            if (Math.hypot(...b.v) < 0.5) b.still = true;
+            if (Math.hypot(...b.v) < 0.5) { b.still = true; b.p = mad(b.p, s.up, b.size[1] * 0.5 - 0.04); }
           }
         }
       }
@@ -103,7 +103,9 @@ export function createBlast(R) {
         if (s.bits.count) {
           s.p.forEach((b, i) => {
             const q = sub(b.p, eye);
-            s.bits.setMatrixAt(i, M4.compose(P.set(q[0], q[1], q[2]), Q.setFromAxisAngle(Ax.set(b.ax[0], b.ax[1], b.ax[2]), b.a), S.set(b.size[0], b.size[1], b.size[2])));
+            Q.setFromAxisAngle(Ax.set(b.ax[0], b.ax[1], b.ax[2]), b.a);
+            if (b.flat > 0) Q.slerp(Lie.setFromUnitVectors(Y, Ax.set(s.up[0], s.up[1], s.up[2])).multiply(Yaw.setFromAxisAngle(Y, b.yaw)), b.flat);
+            s.bits.setMatrixAt(i, M4.compose(P.set(q[0], q[1], q[2]), Q, S.set(b.size[0], b.size[1], b.size[2])));
           });
           s.bits.instanceMatrix.needsUpdate = true;
         }

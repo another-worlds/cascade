@@ -365,7 +365,7 @@ export function createTare(R) {
     const l = offSide(side, m.l);
     if (s.pack === 'rack' && Math.hypot(l[0] - SOCKET[0], l[1] - SOCKET[1]) < 0.13) {
       const gun = gunLow() && s.open;
-      return {...out, id: `${c.id}:socket`, p: toS(c, onSide(side, SOCKET)), r: 0.09, lines: () => [`Розетка стойки · заряд ${Math.round(s.juice)} %`, s.car ? `держать E — зарядить: ${carName(s.car)}` : gun ? 'E — зарядить карабин' : 'подгоните машину ближе 5 м'], press: E(() => (s.car ? charge(c, side, false) : gun ? charge(c, side, true) : deny('Рядом нет машины, которой нужен заряд')))};
+      return {...out, id: `${c.id}:socket`, p: toS(c, onSide(side, SOCKET)), r: 0.09, lines: () => [`Розетка стойки · заряд ${Math.round(s.juice)} %`, s.car ? `держать E — зарядить: ${carName(s.car)}` : gun ? 'E — зарядить карабин' : R.vehicles.near(c.p, 5.5).length ? 'машина рядом уже заряжена' : 'подгоните машину ближе 5 м'], press: E(() => (s.car ? charge(c, side, false) : gun ? charge(c, side, true) : deny('Рядом нет машины, которой нужен заряд')))};
     }
     if (!s.open) {
       const cuts = s.pack === 'sealed' && !s.cut, job = c.it.contract && !s.owner;

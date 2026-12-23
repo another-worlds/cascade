@@ -96,11 +96,12 @@ What other games and real freight do, and what is taken from them:
 
 ## How it was checked
 
-- `tare/tests.rs`, 15 tests: the threshold of a fall and of a crash, the battery and
-  the warmth, grams in and out, the seal and its witness, the tank and the canister,
-  the chain of blasts with every gram accounted for, a box of charges on a truck of
-  the network, the pay by the condition, the rack, the bag and the case, spoiled
-  medicine, a half-empty crate in a store.
+- `tare/tests.rs`, 16 tests: every start of the debugger in a fresh world, the
+  threshold of a fall and of a crash, the battery and the warmth, grams in and out,
+  the seal and its witness, the tank and the canister, the chain of blasts with every
+  gram accounted for, a box of charges on a truck of the network, the pay by the
+  condition, the rack, the bag and the case, spoiled medicine, a half-empty crate in
+  a store.
 - `net/tests.rs` (ADR 0060) passes unchanged: ledgers exact, the sum of money 0.
 - `apps/mvp/tools/route-cargo.mjs` plays it by keys and gaze: every kind opened,
   a trip with four kinds at 100 %, a thermal container warmed and sold for less, a

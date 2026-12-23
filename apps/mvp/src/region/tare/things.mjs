@@ -49,8 +49,9 @@ function chest(k, {w, d, h, t, out, inner, r}) {
 addThing('coolbag', (k) => {
   const w = 0.39, d = 0.27, h = 0.24, C = {c: 0xe7eef2, r: 0.82}, I = {c: 0xc9d6dd, r: 0.3, m: 0.55}, S = {c: 0x2f7fc4, r: 0.85}, lid = new Kit();
   chest(k, {w, d, h, t: 0.03, out: C, inner: I, r: 0.018});
-  k.add(bbox(w + 0.004, 0.032, d + 0.004, 0.012), S, {p: [0, 0.06, 0]});
   for (const s of [-1, 1]) {
+    // A belt round it, outside only: the room within stays free to the floor.
+    k.add(bbox(w + 0.006, 0.032, 0.005, 0.002), S, {p: [0, 0.06, s * (d / 2 + 0.0012)]}); k.add(bbox(0.005, 0.032, d + 0.004, 0.002), S, {p: [s * (w / 2 + 0.0012), 0.06, 0]});
     // Two straps to the ends, stitched to the sides.
     k.add(bbox(0.036, h - 0.02, 0.004, 0.0015), S, {p: [s * 0.115, 0.016 + h / 2, d / 2 + 0.002]}); k.add(bbox(0.036, h - 0.02, 0.004, 0.0015), S, {p: [s * 0.115, 0.016 + h / 2, -d / 2 - 0.002]});
     k.add(tube([[s * (w / 2 - 0.004), 0.17, -0.062], [s * (w / 2 + 0.022), 0.186, -0.056], [s * (w / 2 + 0.027), 0.188, 0], [s * (w / 2 + 0.022), 0.186, 0.056], [s * (w / 2 - 0.004), 0.17, 0.062]], 0.0095, 20, 9), S);

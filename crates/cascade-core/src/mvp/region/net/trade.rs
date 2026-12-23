@@ -2146,6 +2146,9 @@ impl World {
     /// A vehicle of the player in a dock of a node; a truck of the network
     /// that has it leaves the world for a while.
     pub(crate) fn trade_stand(&mut self, car: &str, node: &str, dock: &str) -> Res<usize> {
+        if !self.region.net.placed {
+            self.net_place_trucks(); // the docks are known from then on
+        }
         let i = self.fleet_index(car).ok_or("нет такой машины")?;
         let n = self.region.net.index(node).ok_or("нет такого узла")?;
         let d = self.region.net.nodes[n]

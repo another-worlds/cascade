@@ -349,7 +349,8 @@ await runBot('route-cargo', async ({opt, log, check, shot, ev}) => {
   if (part('cold')) {
     const buy = await ev(() => {
       const B = __bot, {R, W} = B, t = 'hub_market_2';
-      B.jump('net-market'); B.wait(1);
+      // This start clears the bed of what the earlier parts have left in it.
+      B.jump('cargo_seal'); B.wait(0.5); B.jump('net-market'); B.wait(1);
       const car = R.st.net.here.car, had = new Set(W.st.items.map((i) => i.id)), w = R.wallet();
       B.rowOf(t, 'Медикаменты'); B.press(t, 'buy1');
       const mine = () => W.st.items.find((i) => !had.has(i.id) && i.loc?.at === 'car' && i.loc.car === car);
@@ -392,7 +393,7 @@ await runBot('route-cargo', async ({opt, log, check, shot, ev}) => {
   if (part('jobs')) {
     const taken = await ev(() => {
       const B = __bot, {R} = B, t = 'hub_jobs';
-      B.jump('net-jobs'); B.wait(1);
+      B.jump('cargo_seal'); B.wait(0.5); B.jump('net-jobs'); B.wait(1);
       const open = R.st.net.jobs.filter((j) => j.status === 'open' && j.care && j.from === 'hub'), got = [];
       for (const care of ['danger', 'cold']) {
         const j = open.find((x) => x.care === care);

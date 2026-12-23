@@ -160,6 +160,23 @@ fn cold_holds_on_the_battery_then_the_goods_warm_up() {
     assert!(c.fed && c.cond == was && c.temp == 40, "{c:?}");
 }
 
+/// Every start of the debugger works in a world that has just begun.
+#[test]
+fn every_start_of_the_debugger_begins_a_fresh_world() {
+    for stage in ["yard", "truck", "warm", "charge", "hand", "seal"] {
+        let mut w = World::new(1);
+        let r = w.region_setup("cargo", stage).expect("a scenario");
+        assert!(r.is_ok(), "{stage}: {r:?}");
+        run(&mut w, 2.0);
+        assert_eq!(sum(&w), 0);
+        // And once more in the same world: what was left goes away with it.
+        let n = w.econ.items.iter().filter(|i| i.loc != Loc::Gone).count();
+        assert!(w.region_setup("cargo", stage).unwrap().is_ok());
+        let m = w.econ.items.iter().filter(|i| i.loc != Loc::Gone).count();
+        assert_eq!(n, m, "{stage}");
+    }
+}
+
 #[test]
 fn what_a_hand_takes_leaves_the_grams_of_the_crate() {
     let mut w = World::new(1);
