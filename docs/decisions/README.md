@@ -88,3 +88,4 @@ stays free for the next ones.
 | [0084](0084-everyday-things-and-a-found-edge.md) | Everyday things live in the core, and an edge to lean on is found, not placed | proposed, 2026-12-23 |
 | [0085](0085-drivers-have-manners.md) | Drivers have manners, and a truck of others is a guest at the docks | proposed, 2026-12-23 |
 | [0086](0086-an-estimate-between-the-ports.md) | Between the ports the trade is an estimate, and every number of it leaves a trace that a player meets | proposed, 2026-12-23 |
+| [0087](0087-a-city-is-read-from-its-own-data.md) | The map of a city and of a station is made from the place itself, and any district opens from anywhere | proposed, 2026-12-24 |
