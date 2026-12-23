@@ -9,8 +9,8 @@
 import * as THREE from 'three';
 
 const N = 4;
-/** What is left of a room's light: screens and what comes through the doors. */
-export const LEAST = 0.055;
+/** What is left of a room's light: screens and what comes through the doors; the way out is still seen. */
+export const LEAST = 0.11;
 export const DARK = {
   uDarkV: {value: new THREE.Matrix4()},
   uDarkA: {value: Array.from({length: N}, () => new THREE.Vector4(0, 0, 0, 0))},

@@ -51,7 +51,7 @@ export async function createHands(R) {
 
   const person = () => R.st.person ?? {};
   const heldData = () => force ?? person().hands ?? person().hand ?? null;
-  const onFeet = () => !g.seated && !g.anim && (!g.pose || g.pose.kind === 'sit' || g.pose.kind === 'lie' || g.pose.kind === 'kneel');
+  const onFeet = () => !g.seated && !g.anim && (!g.pose || g.pose.kind === 'sit' || g.pose.kind === 'lie' || g.pose.kind === 'kneel' || g.pose.kind === 'lean');
   const free = () => shown && onFeet() && !R.devices.wrist?.open && R.st.law?.status !== 'arrest';
   const upHere = () => game.frameUp(g.frame);
 

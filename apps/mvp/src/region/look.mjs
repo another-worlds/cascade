@@ -203,7 +203,7 @@ const FRAG_SHUT = /* glsl */`
   }`;
 const FRAG_ROOM = /* glsl */`
   float rgRoom = roomLight(-vViewPosition); // the room's light is off (daily/dark.mjs); a screen works on
-  if (int(vPm.z + 0.5) != 18) rgGlow *= rgRoom;`;
+  if (int(vPm.z + 0.5) != 18) rgGlow *= rgRoom * rgRoom;`;
 const BODY = {solid: FRAG_PAINT + FRAG_OPEN + FRAG_MADE + FRAG_SHUT, rock: FRAG_PAINT + FRAG_OPEN + FRAG_ROCK + FRAG_SHUT};
 const FRAG_NORMAL = /* glsl */`
   if (rgTilt.x != 0.0 || rgTilt.y != 0.0) {

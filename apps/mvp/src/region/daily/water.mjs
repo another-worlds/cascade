@@ -35,7 +35,7 @@ export function createWater(R) {
   const rope = new THREE.Mesh(geo, mat);
   rope.name = 'daily:stream'; rope.visible = false; rope.frustumCulled = false; rope.renderOrder = 3; rope.castShadow = false;
   // ---- drops: the shower's, and the splashes at a stream's foot
-  const COUNT = 110, dropMat = mat.clone(); dropMat.opacity = 0.5;
+  const COUNT = 190, dropMat = mat.clone(); dropMat.opacity = 0.5;
   const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5), dropMat, COUNT);
   drops.name = 'daily:drops'; drops.visible = false; drops.frustumCulled = false; drops.renderOrder = 3; drops.castShadow = false;
   scene.add(rope, drops);
@@ -120,10 +120,10 @@ export function createWater(R) {
       if (live && st.on && a > fallT(st.floor)) for (let i = 0; i < 7; i++) { const u = st.clock * 2.1 + i * 0.37, t = u % 1, q = i * 2.4 + Math.floor(u) * 1.7; put(st, st.floor - (0.24 * t - 0.62 * t * t) * 0.5, Math.cos(q) * t * 0.06, Math.sin(q) * t * 0.06, 0.0034 * (1 - t * 0.6), 1.1); }
       const T = fallT(sh.floor, S0), sb = st.clock - sh.t1;
       if (sh.p && (sh.on || sb < T + 0.4)) {
-        for (let i = 0; i < 84; i++) {
+        for (let i = 0; i < 156; i++) {
           const u = st.clock / T + i * 0.618034, t = (u % 1) * T, born = st.clock - t;
           if (born < sh.t0 || (!sh.on && born > sh.t1)) continue;
-          const q = i * 2.39996 + Math.floor(u) * 1.3, r = 0.078 * Math.sqrt((i % 21) / 21) * (1 + 0.8 * t), y = S0 * t + G * t * t / 2;
+          const q = i * 2.39996 + Math.floor(u) * 1.3, r = 0.080 * Math.sqrt((i % 39) / 39) * (1 + 0.8 * t), y = S0 * t + G * t * t / 2;
           put(sh, y, Math.cos(q) * r, Math.sin(q) * r, 0.0030, 3.2 + 2.2 * t);
         }
         if (st.clock - sh.t0 > T) for (let i = 0; i < 18; i++) { const u = st.clock * 1.7 + i * 0.29, t = u % 1, q = i * 2.4 + Math.floor(u) * 1.7, r = 0.16 * Math.abs(Math.sin(q * 3)) + t * 0.10; if (!sh.on && sb > T) continue; put(sh, sh.floor - (0.42 * t - 0.6 * t * t) * 0.5, Math.cos(q) * r, Math.sin(q) * r, 0.0036 * (1 - t * 0.6), 1.1); }

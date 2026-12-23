@@ -116,7 +116,7 @@ export const PLATES = {stove: [[-0.17, 0.925, 0.30], [0.17, 0.925, 0.30]], stove
 export const HOLDS = {
   fridge: {trays: [[0, 1.105, 0.30, 0.55, 0.44], [0, 0.735, 0.30, 0.55, 0.44], [0, 0.365, 0.30, 0.55, 0.44]], hinge: [-0.325, 0, 0.590], max: 1.78, handle: [0.60, 1.10, 0.052], turn: 'y', name: 'Холодильник', w: 0.65},
   medkit: {trays: [[0, 1.462, 0.072, 0.37, 0.085], [0, 1.292, 0.072, 0.37, 0.085]], hinge: [-0.215, 0, 0.146], max: 1.9, handle: [0.385, 1.46, 0.026], turn: 'y', name: 'Аптечка на стене', w: 0.43},
-  chest: {trays: [[0, 0.585, 0.235, 0.68, 0.36]], hinge: [0, 0, 0], max: 0.335, handle: [0, 0.672, 0.475], turn: 'z', name: 'Комод', w: 0.8},
+  chest: {trays: [[0, 0.585, 0.165, 0.68, 0.24]], hinge: [0, 0, 0], max: 0.335, handle: [0, 0.672, 0.475], turn: 'z', name: 'Комод', w: 0.8},
   stone: {trays: [[0, 0.004, 0, 0.44, 0.34]], hinge: [0, 0.0, -0.24], max: 1.32, handle: [0, 0.115, 0.46], turn: 'x', name: 'Плоский камень', w: 0.6},
 };
 /** The hook of the extinguisher: its foot. */
@@ -171,7 +171,7 @@ export const STILL = {
       k.add(bbox(0.80, 0.40, 0.012, 0.004), E.in, {p: [0, 1.10, 0.006]});
       k.add(bbox(0.78, 0.018, 0.200, 0.005), E.wood, {p: [0, 1.380, 0.105]}); for (const s of [-1, 1]) k.add(bbox(0.020, 0.090, 0.180, 0.004), E.steel, {p: [s * 0.34, 1.33, 0.095]});
       k.add(bbox(0.78, 0.010, 0.010, 0.003), E.steel, {p: [0, 1.420, 0.200]}); for (const s of [-1, 0, 1]) k.add(bbox(0.010, 0.045, 0.010, 0.003), E.steel, {p: [s * 0.385, 1.402, 0.200]});
-      k.label(CELL.tea, 0.23, 0.102, {p: [-0.245, 1.20, 0.0128]}, PIC);
+      k.label(CELL.tea, 0.205, 0.0907, {p: [-0.285, 1.105, 0.0128]}, PIC);
     } else {
       // On a table: the urn on a tray, the cups in a wire rack beside it.
       k.add(bbox(0.250, 0.012, 0.270, 0.004), E.dark, {p: [0, 0.006, -0.020]});

@@ -455,6 +455,9 @@ impl World {
             d.soak = (d.soak.0 + 1, now);
             n = d.soak.0;
             done = n >= int("wash", "portions");
+            if done {
+                d.soak.0 = 0;
+            }
         }
         if done {
             let s = num("wash", if shower { "shower_s" } else { "sink_s" });

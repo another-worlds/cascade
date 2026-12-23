@@ -104,6 +104,12 @@ const HOUSE = {
     {use: 'tea', room: 'stash_room'}, {use: 'radio', room: 'stash_room'}, {use: 'chest', room: 'stash_room', t: [['medpen'], ['battery']]}, {use: 'note', room: 'stash_room', note: 'stash_wall'}, {use: 'sink', room: 'stash_room'}, {use: 'fire', room: 'stash_store'},
   ],
 };
+/** Edges where the view is worth it (`lean` spots, src/region/lean.mjs): a point of the edge, where one looks, its name. */
+export const VIEWS = {
+  garrison: [{id: 'garrison_view', pos: [-40, 10.4, 36.075], yaw: 0, name: 'Вышка Кордона'}, {id: 'garrison_view_road', pos: [-36.075, 10.4, 38.4], yaw: -90, name: 'Вышка Кордона: дорога'}],
+  prison: [{id: 'prison_view', pos: [-40, 12.4, 36.075], yaw: 0, name: 'Вышка «Тишины»'}, {id: 'prison_view_road', pos: [-36.075, 12.4, 38.4], yaw: -90, name: 'Вышка «Тишины»: дорога'}, {id: 'prison_well', pos: [20.8, 1.1, -38.55], yaw: 0, name: 'Колодец в карьер'}],
+  relay: [{id: 'relay_view', pos: [0, 1.4, -5.95], yaw: 0, name: 'Релейная: весь район'}, {id: 'relay_view_w', pos: [-5.95, 1.4, 0], yaw: 90, name: 'Релейная: запад'}, {id: 'relay_view_e', pos: [5.95, 1.4, 0], yaw: -90, name: 'Релейная: восток'}],
+};
 /** Whose the things in the fridges and drawers are (an organisation of the district). */
 const OWNER = {hub: 'pereval', icework: 'kupol', smelter: 'pereval', works: 'pereval', farm: 'free', camp: 'free', garrison: 'garrison', prison: 'garrison', raiders: 'rust', hostel: 'kupol', garage: 'kupol', stash: 'rust'};
 
@@ -222,6 +228,15 @@ export function dress(P, walk) {
       if (done) break;
     }
     if (!done) faults.push(`${o.id}: no free wall in ${o.room} (${[...new Set(why)].slice(0, 6).join(', ')})`);
+  }
+  // Edges with a view: the edge is there, and somebody can come and stand before it.
+  for (const v of VIEWS[P.id] ?? []) {
+    const o = [Math.sin(v.yaw * RAD), Math.cos(v.yaw * RAD)], at = [v.pos[0] + o[0] * 0.42, v.pos[2] + o[1] * 0.42], near = (a, i) => a.min[i] - 0.1 < v.pos[i] && a.max[i] + 0.1 > v.pos[i];
+    if (!P.solids.some((s) => !s.ghost && Math.abs(s.max[1] - v.pos[1]) < 0.02 && near(s, 0) && near(s, 2))) faults.push(`${v.id}: no edge at ${v.pos}`);
+    let come = false;
+    for (let i = -2; i <= 2 && !come; i++) for (let j = -2; j <= 2 && !come; j++) come = (walk.seen.get((Math.round(at[0] / walk.S) + i) * 65536 + Math.round(at[1] / walk.S) + j) ?? []).some((h) => v.pos[1] - h > 0.8 && v.pos[1] - h < 1.25);
+    if (!come) faults.push(`${v.id}: nobody comes there`);
+    P.spot('lean', v.id, v.pos, {yaw: v.yaw, name: v.name});
   }
   if (faults.length) throw new Error(`${P.id}:\n  ${faults.join('\n  ')}`);
 }
