@@ -424,6 +424,9 @@ rooms, zones, spots, decor, cuts?, paved?, lanes?}}`. A place id that exists in
 flattening and heights are written by the generator: for a new place it asks the
 wasm core for the ground (`--pkg=`), so a place sits level on the natural
 ground; without `--pkg` (and so with a plain `--check`) the heights stay.
+`flatten.rim` makes the place the floor of a small crater (ADR 0096): `{height,
+crest, fall, ways: [[[x, z], …], …], pass}`, the wall begins where the flat
+ground ends, along `ways` it is open for `pass` metres to each side.
 `paved` (rectangles) and `lanes` (`{w, pts}`) are slabs: painted by the page,
 driven on by the core as a road.
 
