@@ -6,7 +6,7 @@
 // that lie on the ground, fold and come apart (region/gunkit).
 import * as THREE from 'three';
 import {Kit, P, solid, once, tubeDark} from './kit.mjs';
-import {partGeo, seatOf, wholeGeo} from './parts.mjs';
+import {partGeo, seatOf, wholeGeo, COUNTER, counterLeaf} from './parts.mjs';
 
 export function createGun(R) {
   const {g} = R, data = R.data.forge, F = R.W?.fight, cb = F?.model;
@@ -35,6 +35,21 @@ export function createGun(R) {
     scope.position.set(0, 0, -0.16);
     R.view.scene.add(scope);
   }
+  // The counter: a thin screen that opens from the side of the body toward the
+  // eyes when the weapon is up, and shuts into its seat when it is put away or
+  // folded (region/gunkit/fold.mjs draws it then, the leaf goes along).
+  const leaf = new THREE.Mesh(counterLeaf(), solid()), lcd = cb.screen;
+  leaf.position.set(...COUNTER.at); leaf.add(lcd); leaf.name = 'counter';
+  lcd.position.set(-0.0032, 0, -COUNTER.w / 2 - 0.0002); lcd.rotation.set(0, -Math.PI / 2, 0);
+  for (const m of [leaf, lcd]) { m.renderOrder = 4; m.userData.noCast = true; }
+  root.add(leaf);
+  let open = 0;
+  function counter(dt) {
+    const A = R.gunkit?.fold?.A, host = A?.J && A.kind === 'carbine' ? A.J.root : root;
+    if (leaf.parent !== host) host.add(leaf);
+    open = Math.max(0, Math.min(1, open + (host === root && F.draw > 0.8 ? dt : -dt) / 0.2));
+    leaf.rotation.y = COUNTER.open * open * open * (3 - 2 * open); lcd.material.color.setScalar(0.04 + 0.96 * open);
+  }
   const factory = Object.fromEntries(Object.entries(data.weapons.carbine.factory).map(([s, id]) => [s, {id}]));
   let shown = null, cellY = 0, bore = -0.77, x3 = false;
   function sync() {
@@ -57,11 +72,12 @@ export function createGun(R) {
     cb.flash.position.z = bore - 0.02; F.muzzle = [0, 0.03, bore - 0.01];
     glow.position.set(0, 0.03, bore + 0.01); lamp.position.set(0, 0.06, bore + 0.05);
     x3 = !!ps.find((p) => p.slot === 'sight' && data.parts[p.id].shape === 'scope');
-    for (const o of cb.dot) o.visible = !x3;
+    // The hood of the parts is open: the dot stands in it without a pane.
+    cb.dot[0].visible = false; cb.dot[1].visible = !x3;
   }
   return {
-    step() {
-      sync();
+    step(dt) {
+      sync(); counter(dt);
       if (!root.visible) return;
       const k = F.hold > 0 ? Math.min(1, (F.charge ?? 0) / F.hold) : 0, rl = F.reloadAnim > 0 ? Math.sin(Math.min(1, F.reloadAnim / (R.st.forge?.gun?.reload ?? 1.6)) * Math.PI) : 0;
       cell.position.y = cellY - rl * 0.17; cell.rotation.x = rl * 0.25;

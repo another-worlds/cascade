@@ -46,6 +46,7 @@ const SHAPES = {
     if (!heavy && (all || o.piece === 'leaf')) leaf(K);
     if (o.piece && o.piece !== 'bare') return;
     if (heavy) stockLatch(K); else knuckle(K);
+    counterSeat(K);
     side(K, [[-0.108, 0.064], [-0.118, 0.052], [-0.118, 0], [-0.1, -0.014], [-0.06, -0.022], [0.076, -0.022], [0.086, -0.04], [0.176, -0.04], [0.186, -0.022], [0.285, -0.018], [0.298, -0.004], [0.298, 0.058], [0.292, 0.066], [-0.1, 0.066]], 0.05, m, 0.003);
     both((s) => {
       side(K, [[0.008, 0.055], [-0.012, 0.04], [-0.012, 0.006], [0.006, -0.01], [0.168, -0.01], [0.196, 0.014], [0.196, 0.046], [0.187, 0.055]], 0.006, P.white, 0.0018, s * 0.0262);
@@ -313,6 +314,24 @@ function stockLatch(K, z = 0.094, x = -0.0265, y = 0.02) {
   K.x([[0, 0], [0.0062, 0], [0.0062, 0.005], [0.005, 0.006], [0, 0.006]], P.steel, x - 0.005, [y, z], 18);
   K.box([x - 0.0045, y - 0.0045, z - 0.03], [x + 0.0005, y + 0.0045, z + 0.002], P.orange, 0.0015);
 }
+/** The counter of a carbine: the pin that its leaf opens about (the weapon's axes), the size of the leaf, how far it opens toward the eyes. */
+export const COUNTER = {at: [-0.0346, 0.05, 0.0442], w: 0.06, h: 0.032, open: 0.55};
+const LCD = {c: 0x0b161b, r: 0.14, m: 0.25};
+/** Its seat in the left side of the body, with the same dark face: the leaf that stands open in the hands lies here in a pack, on the back, on the ground. */
+function counterSeat(K) {
+  const {at: [x, y, z], w, h} = COUNTER;
+  K.box([x, y - h / 2 - 0.0015, z - w - 0.0015], [-0.0245, y + h / 2 + 0.0015, z + 0.0015], P.graph, 0.002);
+  K.box([x - 0.0004, y - h / 2 + 0.002, z - w + 0.002], [x + 0.0004, y + h / 2 - 0.002, z - 0.005], LCD, 0);
+  for (const s of [-1, 1]) K.add(cyl(0.0023, 0.007, 0.0004, 12), P.steel, {p: [x - 0.0006, y + s * 0.0105 - 0.0035, z - 0.0004]});
+}
+/** The leaf itself, its zero on the pin, its free end forward: a thin case with an orange lip for the thumb. Its screen is of `gun.mjs`. */
+export const counterLeaf = () => once('counter:leaf', () => {
+  const {w, h} = COUNTER, K = new Kit();
+  K.box([-0.0028, -h / 2, -w], [0, h / 2, -0.0014], P.graph, 0.0009);
+  K.box([-0.0032, -0.0055, -w - 0.0018], [0.0002, 0.0055, -w + 0.001], P.orange, 0.0007);
+  K.add(cyl(0.0021, 0.0135, 0.0004, 12), P.steel, {p: [-0.0006, -0.00675, -0.0004]});
+  return K.merge();
+});
 /** The hinge at the body's front, on its right: the pin with the body's leaf, and the leaf that goes with the front half. */
 export const HINGE = {x: 0.0395, z: -0.302};
 function knuckle(K) {
