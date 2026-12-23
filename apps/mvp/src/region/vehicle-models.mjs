@@ -516,6 +516,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
       if (recoil) recoil.position.z = (T.back ?? 0.09) * (a < 0.03 ? a / 0.03 : Math.max(0, 1 - (a - 0.03) / 0.16)) + (recoil.userData.z ??= recoil.position.z);
       if (a > 0.3) shot = 0;
     }
+    bones.visible = level < 2 || !!shot; // far away there is only the whole body to draw
   }
   const update = THREE.Object3D.prototype.updateMatrixWorld;
   rig.updateMatrixWorld = function (force) { blink(); if (level < 2) pose(); update.call(this, force); };

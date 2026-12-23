@@ -13,6 +13,7 @@ import {R_P, MOON_C, R_M, MODE} from './frames.mjs';
 import {dist, norm} from './math.mjs';
 import {createShadows} from './shadows.mjs';
 import {createLightPool} from './lights.mjs';
+import {placeSeen} from './walk.mjs';
 import {shipContact} from './contact.mjs';
 
 const tq = (q) => new THREE.Quaternion(q[1], q[2], q[3], q[0]);
@@ -35,6 +36,7 @@ export function createView(world, places, opts = {}) {
   const camera = new THREE.PerspectiveCamera(opts.fov ?? 75, 16 / 9, 0.05, 1e12);
   camera.position.set(0, 0, 0);
   const scene = new THREE.Scene();
+  scene.matrixWorldAutoUpdate = false; // render() below places what is seen (walk.mjs)
   scene.background = new THREE.Color(0, 0, 0);
   // Fog for the city's haze; zero density away from the city (always set,
   // so no material is rebuilt when it comes and goes).
@@ -223,6 +225,7 @@ export function createView(world, places, opts = {}) {
     // One draw of everything into a corner of the canvas, 32 × 18 pixels.
     const px = renderer.getPixelRatio();
     renderer.setViewport(0, 0, 32 / px, 18 / px);
+    placeSeen(scene, true);
     renderer.render(scene, camera);
     shadows.after();
     for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; }
@@ -231,6 +234,7 @@ export function createView(world, places, opts = {}) {
 
   function render() {
     renderer.info.reset();
+    placeSeen(scene);
     renderer.render(scene, camera);
     shadows.after();
   }
