@@ -262,7 +262,7 @@ try {
     report.pass.ship = on.fitted.length === 1 && on.bonus?.ship?.thrust > 1.1 && Math.abs(s.sum) < 1e-6 && s.far.length === 0;
   }
   if (want('garage')) {
-    await go('forge_garage');
+    await open('forge_garage'); // a world of its own: the whole unit is dear, the parts before have spent the wallet
     await bot('at the customer', 'advance', 0.6);
     const l = await bot('what is broken', 'repairs');
     const id = l.list.map((x) => x.split(' ')[0]).find((x) => x.endsWith('wheel_rl'));

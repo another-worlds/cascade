@@ -32,7 +32,7 @@ export function createForge(R) {
   }
   /** Before a part of a vehicle, a step and a half away, looking at it. */
   function beside(car, part, or) {
-    R.refresh();
+    R.vehicles?.fresh();
     const F = R.g.frames[data.place], s = R.st.vehicles?.find?.((v) => v.id === car), c = R.vehicles?.byId?.(car), p = part === 'fit' ? c?.m && fit.spot(c) : c?.m && mechanism(c, part);
     if (!p || !c.pos || !s) return or;
     const a = R.vehicles.toSys(c, p.center), b = R.vehicles.toSys(c, [p.center[0] + p.normal[0] * 1.6, p.center[1], p.center[2] + p.normal[2] * 1.6]);

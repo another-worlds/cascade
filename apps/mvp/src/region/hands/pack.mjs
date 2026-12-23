@@ -114,8 +114,13 @@ export function createPack(ctx) {
 
   /** Where the pack's floor is for eyes at `eye` looking along `yaw` (the frame's own metres). */
   const spotOf = (eye, yaw) => add(eye, [-Math.sin(yaw) * AHEAD, -DOWN, -Math.cos(yaw) * AHEAD]);
+  /** The chair or the sofa one sits in, when it is one solid with its back: the knees are in it, not behind it. */
+  const under = (c) => {
+    const s = g.pose?.kind === 'sit' ? R.rest.spot?.pos : null;
+    return !!s && s[0] > c.min[0] && s[0] < c.max[0] && s[2] > c.min[2] && s[2] < c.max[2] && s[1] > c.min[1] && s[1] < c.max[1] && c.max[1] < s[1] + 0.8;
+  };
   /** Does a solid cross this box? (`colliders` answers by its grid: more than what is there.) */
-  const crossed = (f, x0, z0, x1, z1, y0, y1) => (f.colliders(x0, z0, x1, z1) ?? []).some((c) => (c.type === 'box' && c.min[1] < y1 && c.max[1] > y0 && c.min[0] < x1 && c.max[0] > x0 && c.min[2] < z1 && c.max[2] > z0)
+  const crossed = (f, x0, z0, x1, z1, y0, y1) => (f.colliders(x0, z0, x1, z1) ?? []).some((c) => (c.type === 'box' && c.min[1] < y1 && c.max[1] > y0 && c.min[0] < x1 && c.max[0] > x0 && c.min[2] < z1 && c.max[2] > z0 && !under(c))
     || (c.type === 'obb' && c.y0 < y1 && c.y1 > y0 && Math.hypot(c.x - (x0 + x1) / 2, c.z - (z0 + z1) / 2) < Math.max(c.hx, c.hz) + (x1 - x0) / 2));
   const empty = (x, z, r, y0, y1) => !crossed(g.frame, x - r, z - r, x + r, z + r, y0, y1);
   /** Is the floor of the pack free there, and (lid) the air where its lid stands? */

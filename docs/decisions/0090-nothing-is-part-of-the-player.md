@@ -64,7 +64,9 @@ ways round it: the mounts, the special bags, folding and taking apart.
    and a detector finds it (ADR 0094).
 
 The keys stay: 1 takes the multitool from wherever it is worn and puts it back, 2 the long
-weapon used last, again the other one, again free hands. The tool in use comes up at once,
+weapon used last, again the other one, again free hands. With one in the hand and one on
+each mount there is no place for the third, so 2 goes round the three, the one longest out
+of the hand first. The tool in use comes up at once,
 without the arm's long way: it is work, not a scene.
 
 ## Consequences

@@ -642,6 +642,8 @@ export function createVehicles(R) {
 
   const self = {
     cars, FLAG, byId, st, handle, seatEye, frame, enter, leave, changeSeat, drop, jumpInto, before, moved, step, draw, press, prompt, fact, voices,
+    /** Every vehicle as the core has it at this moment: a start of the debugger has just made or moved one. */
+    fresh() { R.refresh(); read(); slowLook(); },
     get riding() { return me ? {...me, car: cars[me.i], kind: cars[me.i].kind} : null; },
     toSys(id, p) { const c = typeof id === 'string' ? byId(id) : id; return c ? toSys(c, p) : null; },
     cellPos(id, cell) { const c = byId(id); return c && c.def.cells[cell] ? toSys(c, c.def.cells[cell]) : null; },
