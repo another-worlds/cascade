@@ -36,7 +36,9 @@ function wedge(k, st, kind, u, y, d, floor) {
 /** The heights of the surface things stand on, by the kind of a fixture. */
 const FLOOR = {rack: 0.9965, case: 0.893, bench: 0.82, tray: 0.016, pass: 0.33, stand: 0.868, packs: 0.128, pair: 0};
 /** The step of a tray's back row: its prices are seen over the cups before it. */
-const RISER = 0.125;
+const RISER = 0.165;
+/** A plate hangs so far under a weapon: under the eyes' height the magazine would lie over the name, so there it hangs lower. */
+const under = (y) => (y > 1.7 ? 0.205 : 0.262);
 /** A long weapon hangs by its middle: the grip is so far to the right of its place. */
 const HANG = {rack: 0.36, pair: 0.18};
 
@@ -55,7 +57,7 @@ const BUILD = {
     for (const x of [-w, -w / 3, w / 3, w]) k.box([x - 0.03, 0.99, 0], [x + 0.03, top + 0.02, 0.046], st.line, 0.006);
     canopy(o, w, top);
     f.slots.forEach(([u, y, d], i) => { if (y > 1.2) hooks(k, st, u + HANG.rack, y, d); else if (o.goods[i] && FLAT[o.goods[i].kind]) wedge(k, st, o.goods[i].kind, u, wedgeAt(o.goods[i].kind, y, FLOOR.rack), d, FLOOR.rack); });
-    return f.slots.map(([u, y]) => (y > 1.2 ? ['row', o.plate([u + 0.37, y - 0.205, 0.052], 0.64, 0.105)] : ['two', o.plate([u, 0.905, 0.584], 0.27, 0.105, 0.34)]));
+    return f.slots.map(([u, y]) => (y > 1.2 ? ['row', o.plate([u + 0.37, y - under(y), 0.052], 0.64, 0.105)] : ['two', o.plate([u, 0.905, 0.584], 0.27, 0.105, 0.34)]));
   },
   /** The same without a shelf, over what stands there. */
   pair(o) {
@@ -66,7 +68,7 @@ const BUILD = {
     k.box([-w - 0.03, 1.24, 0], [w + 0.03, 1.275, 0.05], st.line, 0.005);
     canopy(o, w, top, 0.22);
     f.slots.forEach(([u, y, d]) => hooks(k, st, u + HANG.pair, y, d));
-    return f.slots.map(([u, y]) => ['row', o.plate([u + 0.18, y - 0.205, 0.052], 0.64, 0.105)]);
+    return f.slots.map(([u, y]) => ['row', o.plate([u + 0.18, y - Math.min(under(y), 0.232), 0.052], 0.64, 0.105)]);
   },
   /** A glass case open from above: pads that lean to the eyes, light along the back. */
   case(o) {
@@ -130,13 +132,13 @@ const BUILD = {
   },
   /** A tray on a counter: two rows, the back one higher. */
   tray(o) {
-    const {k, st, f, food} = o, a = f.w / 2 + 0.03, D = Math.max(...f.slots.map((s) => s[2])) + 0.15, step = Math.abs(f.slots[1][0] - f.slots[0][0]);
+    const {k, st, f, food} = o, back = food ? 0.145 : 0.065, a = f.w / 2 + 0.03, D = Math.max(...f.slots.map((s) => s[2])) + 0.15, step = Math.abs(f.slots[1][0] - f.slots[0][0]);
     k.box([-a, 0, 0.02], [a, 0.012, D], st.steel, 0.004); k.box([-a + 0.014, 0.010, 0.05], [a - 0.014, 0.016, D - 0.03], st.mat, 0.002);
     for (const s of [-1, 1]) k.box(s < 0 ? [-a, 0, 0.02] : [a - 0.012, 0, 0.02], s < 0 ? [-a + 0.012, 0.03, D] : [a, 0.03, D], st.line, 0.003);
     k.box([-a + 0.012, 0.012, 0.05], [a - 0.012, RISER - 0.004, 0.335], st.steel, 0.004); k.box([-a + 0.02, RISER - 0.005, 0.06], [a - 0.02, RISER, 0.322], st.mat, 0.002);
-    k.box([-a, 0, 0.02], [a, food ? 0.27 : 0.19, 0.036], st.line, 0.005); k.box([-a + 0.02, food ? 0.245 : 0.165, 0.034], [a - 0.02, food ? 0.261 : 0.181, 0.044], st.lamp, 0.002);
+    k.box([-a, 0, 0.02], [a, RISER + back, 0.036], st.line, 0.005); k.box([-a + 0.02, RISER + back - 0.025, 0.034], [a - 0.02, RISER + back - 0.009, 0.044], st.lamp, 0.002);
     k.box([-a, 0.0, D - 0.008], [a, 0.02, D + 0.004], st.trim, 0.003);
-    for (let i = 0; i < 3; i++) o.lamp([(i - 1) * a * 0.7, food ? 0.32 : 0.24, 0.10], 0.06);
+    for (let i = 0; i < 3; i++) o.lamp([(i - 1) * a * 0.7, RISER + back + 0.05, 0.10], 0.06);
     f.slots.forEach(([u, y, d], i) => { const kd = o.goods[i]?.kind, fl = d < 0.35 ? RISER : FLOOR.tray; if (FLAT[kd]) wedge(k, st, kd, u, wedgeAt(kd, y, fl), d, fl); });
     const w = Math.min(0.32, step - 0.012);
     return f.slots.map(([u, , d]) => ['flag', d < 0.35 ? o.plate([u, RISER - 0.034, 0.3485], w, 0.06, 0.38) : o.plate([u, 0.049, D - 0.026], w, 0.06, 0.75)]);

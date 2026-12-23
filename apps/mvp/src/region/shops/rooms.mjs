@@ -56,7 +56,7 @@ function wall(k, s, st, blind = 0) {
 /** A shop window: a sill with a ledge, a frame, panes. */
 function pane(k, glass, s, st) {
   const t = thin(s), l = 2 - t, put = along(k, s), a0 = s.min[l], a1 = s.max[l], c0 = s.min[t], c1 = s.max[t], y0 = s.min[1], y1 = s.max[1], F = 0.06, m = (c0 + c1) / 2, sill = y0 + 0.52;
-  put(a0, a1, y0, sill, c0 + 0.016, c1 - 0.016, st.deep, 0.003);
+  put(a0, a1, y0, sill - 0.02, c0 + 0.016, c1 - 0.016, st.deep, 0.003);
   const n = Math.max(1, Math.round((a1 - a0) / 1.2)), w = (a1 - a0) / n;
   for (let i = 0; i < n; i++) for (const o of [[c0, c0 + 0.016], [c1 - 0.016, c1]]) put(a0 + i * w + 0.005, a0 + (i + 1) * w - 0.005, y0 + 0.11, sill - 0.05, ...o, st.low, 0.004);
   put(a0, a1, sill - 0.045, sill, c0 - 0.006, c1 + 0.006, st.trim, 0.004);
@@ -190,6 +190,8 @@ export const SIGNS = [
   {shop: 'station_arms', pos: [-20.72, 3.1 + 0.42, -67.86], n: [0, 0, -1], w: 4.4, h: 0.74, big: 'ОРУЖИЕ', feet: 3.02},
   // The hall's own name on the wall behind would look out over this roof by half.
   {shop: 'city_modules', pos: [-51, 23.15 + 0.41, -13.79], n: [0, 0, -1], w: 6.4, h: 0.68, big: 'ТЕРМИНАЛ 1', feet: 23.07, hall: true},
+  // The side wall that looks at the passage from the pads.
+  {shop: 'city_arms', pos: [4.572, 21.98, -24.2], n: [-1, 0, 0], w: 2.6, h: 0.5, big: 'ОРУЖИЕ', small: '«Калибр»'},
   // The side walls that look at the door of the works.
   {shop: 'station_arms', pos: [-16.352, 1.98, -66.35], n: [1, 0, 0], w: 2.2, h: 0.5, big: 'ОРУЖИЕ', small: '«Затвор»'},
   {shop: 'station_modules', pos: [-19.972, 1.98, -77.1], n: [1, 0, 0], w: 2.6, h: 0.5, big: 'МОДУЛИ', small: '«Форсаж»'},
@@ -201,6 +203,8 @@ export const WAYS = [
   {place: 'city', pos: [39, 23.89, -41.5], n: [1, 0, 0], to: ['city_arms', 'city_modules']},
   {place: 'city', pos: [2.5, 23.89, -36], n: [0, 0, -1], to: ['city_arms', 'city_modules']},
   {place: 'city', pos: [-32.9, 24.12, -16], n: [1, 0, 0], to: ['city_modules']},
+  // The other side of the same post: for who comes from the pads.
+  {place: 'city', pos: [-32.97, 24.27, -16], n: [-1, 0, 0], to: ['city_arms', 'city_food']},
   {place: 'station', pos: [0, 3.71, -49.6], n: [0, 0, 1], to: ['station_arms', 'station_modules']},
 ];
 const WORD = {arms: 'Оружие', modules: 'Модули', food: 'Еда'};

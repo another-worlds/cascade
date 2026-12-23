@@ -63,13 +63,24 @@ export function createShops(R) {
     // Lamps for what lies here and for hands; the room itself is lit by its paint.
     const roof = solids.find((q) => q.look === 'roof');
     if (roof) {
-      const [x0, , z0] = roof.min, [x1, , z1] = roof.max, wide = x1 - x0 > z1 - z0;
+      const [x0, , z0] = roof.min, [x1, top, z1] = roof.max, wide = x1 - x0 > z1 - z0;
+      roofed(built.group, roof, top);
       for (const e of [0.27, 0.73]) lamp(G, st.light, 6.5, 7.5, wide ? [x0 + (x1 - x0) * e, floor + 2.22, (z0 + z1) / 2] : [(x0 + x1) / 2, floor + 2.22, z0 + (z1 - z0) * e]);
     } else for (const f of s.fixtures) { const M = new THREE.Matrix4().makeRotationY(f.yaw * D2R + Math.PI).setPosition(...f.at); lamp(G, st.light, 2.6, 3.4, new THREE.Vector3(0, f.type === 'pair' ? 2.35 : 0.72, f.type === 'pair' ? 0.9 : 0.42).applyMatrix4(M).toArray()); }
     const q = s.seller, people = q?.at ? makePeople({stand: [[q.at[0], q.at[1], q.yaw * D2R, q.pose ?? 'stand', q.figure]], walk: []}, G, {y: floor, light: () => ({c: [st.light >> 16 & 255, st.light >> 8 & 255, st.light & 255].map((c) => (c / 255) ** 2.2 * 0.62), d: [0.1, 0.95, 0.3], sun: 0})}) : null;
     built.group.add(G);
     const f0 = g.frames[s.place];
     all.push({s, st, G, words, fixtures, till, people, floor, F: f0, tag: `shop:${s.id}`, sys: f0.toSys(s.till.at), key: '', n: 0, near: false, seats: new Map(), says: 0, saidT: -1e9, was: 1e9});
+  }
+  /** A lamp of the hall that hangs over a shop shines on its roof, not on the goods under it: lights know no walls, so its reach ends there. */
+  function roofed(group, {min, max}, top) {
+    const p = new THREE.Vector3(), inv = new THREE.Matrix4();
+    group.updateMatrixWorld(true); inv.copy(group.matrixWorld).invert();
+    group.traverse((o) => {
+      if (!o.isPointLight || !o.userData.air?.dir) return;
+      o.getWorldPosition(p).applyMatrix4(inv);
+      if (p.x > min[0] && p.x < max[0] && p.z > min[2] && p.z < max[2] && p.y > top) o.distance = Math.min(o.distance, p.y - top + 0.05);
+    });
   }
   function lamp(G, c, power, far, p) { const l = new THREE.PointLight(c, power, far, 1.7); l.name = G.name; l.position.set(...p); G.add(l); }
   /** Large words over a front or on a side wall. */
