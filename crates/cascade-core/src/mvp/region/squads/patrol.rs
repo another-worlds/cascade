@@ -182,6 +182,9 @@ impl World {
         }
         p.greeted = t + 240.0;
         let id = c.id.clone();
+        if self.law_meets(i) {
+            return;
+        }
         self.region.fleet.cars[i].horn_until = t + 0.32;
         let who = p.name.clone();
         let line = if self.law_rep_of("garrison") <= -100 {

@@ -121,6 +121,9 @@ export function createFight(W) {
   cb.group.visible = false;
   view.scene.add(cb.group);
   F.model = cb;
+  /** A bolt of another weapon in the hands (region/forge/sidearm.mjs), from its own muzzle. */
+  F.bolt = (from, r) => { const s = dist(from, r.to) / BOLT_VIS; addBolt('player', from, r.to, g.t, g.t + s, {hit: r.hit, solid: r.solid}); W.impacts?.shot(r, s); };
+  F.toggle = toggle;
 
   // ---- the gunmen in the outpost's group
   const root = new THREE.Group();

@@ -13,6 +13,8 @@ export function installStory() {
   const rot = (q, v) => { const [w, x, y, z] = q, t = [2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])]; return [v[0] + w * t[0] + y * t[2] - z * t[1], v[1] + w * t[1] + z * t[0] - x * t[2], v[2] + w * t[2] + x * t[1] - y * t[0]]; };
   Object.assign(B, {
     stop,
+    /** The walk of region-bot: [x, z] in the frame the body is in (`walk` below takes the district's metres). */
+    walkHere: B.walk,
     /** The world goes on for `s` seconds; doors move although nothing is drawn. */
     wait: (s) => { for (let t = s; t > 1e-6; t -= 0.1) { M.advance(Math.min(0.1, t)); const c = G.camera(); M.view.place(c.eye, c.q, G.ship, g.t); } },
     until: (f, max = 60, what = 'wait') => { const t0 = g.t; while (!f()) { if (g.t - t0 > max) stop(`${what}: not in ${max} s; the visor: ${JSON.stringify(M.visorLines())}`); B.wait(0.1); } return +(g.t - t0).toFixed(1); },

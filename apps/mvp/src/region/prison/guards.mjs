@@ -71,6 +71,8 @@ export function createGuards(R) {
   for (const s of g.places.prison.spots) {
     if (s.kind !== 'guard') continue;
     built.people?.show(s.id, false);
+    // Who walks a round there is hidden by standing far away.
+    const p = built.people?.byId?.[s.id]?.person; if (p?.way) Object.assign(p, {way: null, x: 1e6, z: 1e6, pose: 0, amp: 0});
     const f = buildGuard(!!s.lamp);
     root.add(f.group); list.set(s.id, f);
   }

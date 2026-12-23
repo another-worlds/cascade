@@ -339,6 +339,63 @@ fn out_of_the_walls_a_chase_and_the_register_comes_clean() {
     assert_eq!(w.econ.money_sum(), 0);
 }
 
+/// A new sentence begins where the body is put, not where the last start of
+/// the debugger left it: old eyes over the wall are no escape.
+#[test]
+fn a_sentence_does_not_begin_with_an_escape() {
+    let mut w = World::new(1);
+    stand(&mut w, "prison", [0.0, 0.0, 70.0]);
+    let r = w.act(&json!({"kind": "debug_setup", "scenario": "story_prison", "stage": "cell"}));
+    assert_eq!(r["ok"], true, "{r}");
+    run(&mut w, 0.3);
+    assert_eq!(w.region.prison.phase, Phase::Held);
+    stand(&mut w, "prison", [-33.3, -8.0, -42.0]);
+    run(&mut w, 0.3);
+    assert_eq!(w.region.prison.phase, Phase::Held);
+    stand(&mut w, "prison", [0.0, 0.0, 70.0]);
+    run(&mut w, 0.1);
+    assert_eq!(w.region.prison.phase, Phase::Escaped);
+}
+
+/// The guards see lights from afar and a dark vehicle only from near, and
+/// they turn round when the prison is too far behind them.
+#[test]
+fn the_dark_or_the_long_way_ends_the_chase() {
+    let chase = |lit: bool| {
+        let mut w = World::new(1);
+        stand(&mut w, "prison", [-14.0, 0.0, 28.0]);
+        let r =
+            w.act(&json!({"kind": "debug_setup", "scenario": "story_prison", "stage": "chase"}));
+        assert_eq!(r["ok"], true, "{r}");
+        let me = w.fleet_index("v_rover3").unwrap();
+        w.region.fleet.player = Some((me, 0));
+        w.region.fleet.cars[me].lights = lit;
+        let mut at = [0.0, 0.0, 330.0];
+        let mut t = 0.0;
+        while !keys(&w).contains(&"law_away".to_string()) && t < 200.0 {
+            // Always 260 m ahead of whoever comes.
+            let e = sys(&w, "prison", [at[0], 1.7, at[2]]);
+            w.region.fleet.cars[me].pos = sys(&w, "prison", at);
+            w.set_person(&[e[0], e[1], e[2], 2.0, 0.0, 0.0, 0.0]);
+            w.t += 0.1;
+            w.prison_tick(0.1);
+            t += 0.1;
+            let c = w.chase_json();
+            if c["dist"].as_f64().unwrap_or(9e9) < 260.0 {
+                at[2] += 2.0;
+            }
+        }
+        (t, at[2])
+    };
+    let (dark, _) = chase(false);
+    let (lit, _) = chase(true);
+    assert!(dark < 60.0, "in the dark: {dark} s");
+    assert!(
+        lit > dark + 10.0,
+        "with the lights on: {lit} s, dark {dark} s"
+    );
+}
+
 /// Cells and galleries lie under the yard: what is put on the slab stays on
 /// it, the stairs stay open.
 #[test]

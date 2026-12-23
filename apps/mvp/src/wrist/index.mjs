@@ -58,6 +58,7 @@ export function createWristband() {
       if (want === target) return;
       target = want;
       if (!want) { closedAt = X.m?.t ?? 0; apps[page]?.release?.(); return; }
+      ctx?.game.g.keys.delete('Mouse0'); ctx?.game.g.keys.delete('Mouse2'); // the arm goes up: the aim and the trigger go down
       if ((X.m?.t ?? 0) - closedAt > 90) { page = 0; history = []; }
       if (page === 0) cursor = [PW * 0.5, PH * 0.42];
       apps[page]?.open?.({byKey: page === 2, keep: true});
