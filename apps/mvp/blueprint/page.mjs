@@ -21,7 +21,8 @@ import {loadBaked, buildBaked} from './bkit.mjs';
 import {createSheet, patchLast} from './sheet.mjs';
 import {createPanel} from './panel.mjs';
 import {createOutside} from './outside.mjs';
-import {createTown, MODELS, KITS} from './town.mjs';
+import {createTown, MODELS, KITS, toCity} from './town.mjs';
+import {createBoard} from './city/board.mjs';
 import {markShip} from './ship-marks.mjs';
 import {createWalk} from './walk.mjs';
 import {createState, STATES} from './ship-state.mjs';
@@ -158,10 +159,10 @@ const people = makePeople({
     [...at(F.crew, 5.2, 5.2), front(F.crew), 'talk'], [...at(F.crew, 6.1, 5.9), back(F.crew), 'stand'],
     [1.7, 28.4, face(-1, 0.1), 'talk'], [0.55, 28.6, face(1, -0.1), 'folded'],
     [...at(F.store, 7.4, 3.4), back(F.store), 'stand', 'docker'],
-    [-14.6, 50.6, face(0.3, 1), 'tablet', 'docker'], [-13.5, 51.2, face(-0.6, 1), 'folded'],
+    ...(YARD ? [[-14.6, 50.6, face(0.3, 1), 'tablet', 'docker'], [-13.5, 51.2, face(-0.6, 1), 'folded']] : []),
   ],
   walk: [
-    {a: [-13.4, 9], b: [-13.4, 33], n: 1, v: 1.25}, {a: [-30, 45.8], b: [24, 45.8], n: 2, v: 1.3}, {a: [13.6, 31], b: [13.6, 7], n: 1, v: 1.35}, {a: at(F.store, 9, 9.6), b: at(F.repair, 3.2, 9.4), n: 1, v: 1.1, figure: 'mechanic'},
+    {a: [-13.4, 9], b: [-13.4, 33], n: 1, v: 1.25}, ...(YARD ? [{a: [-30, 45.8], b: [24, 45.8], n: 2, v: 1.3}] : []), {a: [13.6, 31], b: [13.6, 7], n: 1, v: 1.35}, {a: at(F.store, 9, 9.6), b: at(F.repair, 3.2, 9.4), n: 1, v: 1.1, figure: 'mechanic'},
   ],
 }, world, {y: 0, light: (x, y, z) => (z > 37.4 ? {c: [0.42, 0.42, 0.45], d: [0, 0.05, 0], sun: 1} : hall.light(x, y, z))});
 
@@ -182,7 +183,7 @@ const sheet = createSheet(air, S.draw, {axes, norms: N});
 const flow = {boxes: Number(Q.get('boxes') ?? 100), world: Q.get('world') in WORLDS ? Q.get('world') : 'core'};
 note('people, air');
 const port = YARD ? createOutside({head, glow: {day: 6, day2: 2.2, warm: 2, window: 1.2, red: 4, cyan: 3, amber: 3}, cut: hall.cut, world, air, shadows}) : null;
-const town = YARD ? null : createTown({world, env: env0});
+const town = YARD ? null : createTown({world, env: env0, weak: card.weak});
 if (port) { port.now.env = env0; port.set(flow); } else { shadows.apply(town.root); lamps.adopt(town.root); markAdditive(town.root); }
 // A second ship of the same make waits on the next table.
 const guest = buildShip(); guest.group.rotation.y = 0.0; guest.set({stair: 0, cargoDoor: 0, gear: 1, landingLights: 0, interiorLights: 1, thrust: {main: 0, vtol: 0}, cells: [true, true, true, true, true, true]});
@@ -219,11 +220,13 @@ export const VIEWS = {
   tower: {eye: [-22, 31.7, 86.3], yaw: 186, pitch: -13, name: 'Порт с башни', port: true, group: 'Порт'},
   general: {eye: [0, 1150, 150], yaw: 180, pitch: -89.9, fov: 17, name: 'Генплан порта', port: true, group: 'Порт'},
   } : {
-  gate: {eye: [6.6, 1.75, 30.6], yaw: 171, pitch: 3, name: 'Из ангара', port: true, group: 'Город'},
-  arm: {eye: [60, 14, 160], yaw: 28, pitch: -6, name: 'Ангары над Расколом', port: true, group: 'Город'},
-  air: {eye: [-420, 420, 760], yaw: -34, pitch: -20, name: 'Порт с воздуха', port: true, group: 'Город'},
-  high: {eye: [-2600, 2600, 5200], yaw: -38, pitch: -28, name: 'Город с высоты', port: true, group: 'Город'},
-  city: {eye: [600, 26000, 0], yaw: 0, pitch: -89.9, fov: 46, name: 'Генплан', port: true, group: 'Город'},
+  gate: {eye: [6.6, 1.75, 30.6], yaw: 171, pitch: 3, name: 'Из ангара', city: true, group: 'Город'},
+  cross: {eye: [244, 58.4, -450], yaw: 75, pitch: -9, name: 'Перекрёсток', city: true, group: 'Город'},
+  trade: {eye: [225.4, 53.6, -447.5], yaw: 262, pitch: -5, name: 'Торговля у светофора', city: true, group: 'Город'},
+  bridge: {eye: [160, 66, 388], yaw: -40, pitch: -12, name: 'Мост к порту', city: true, group: 'Город'},
+  air: {eye: [-420, 420, 1060], yaw: -34, pitch: -20, name: 'Порт с воздуха', city: true, group: 'Город'},
+  high: {eye: [-2600, 2600, 5200], yaw: -38, pitch: -28, name: 'Город с высоты', city: true, group: 'Город'},
+  city: {eye: [3800, 28400, -62], yaw: 0, pitch: -89.9, fov: 48, name: 'Генплан', city: true, group: 'Город'},
   }),
 };
 
@@ -291,7 +294,9 @@ setMarks(marks);
 const REACH = 900;
 if (draw.want) { draw.open = REACH; draw.full = draw.want === 2 ? 1 : 0; }
 
+if (town) { const o = {}; for (const k of ['hour', 'cargo', 'years', 'day']) if (Q.has(k)) o[k] = Number(Q.get(k)); for (const k of ['shifts', 'layer', 'good', 'event']) if (Q.has(k)) o[k] = Q.get(k); if (Q.has('closed')) o.closed = Q.get('closed') !== '0'; if (Object.keys(o).length) town.show.set(o); }
 panel = createPanel({
+  board: town && createBoard(town.show, {onLayer: (v) => { if (v === 'price') { go('city'); panel.set({view: 'city'}); panel.act.draw(2); } }}),
   views: VIEWS, plan: found, game: {...cost(BY_EYE), at: BY_EYE}, eye: EYE, swap: () => { Q.set('set', EYE ? 'plan' : 'eye'); Q.set('view', panel.now.view ?? 'hangar'); Q.set('draw', draw.want); location.search = Q; }, count: S.count, inks: S.inks.length, draw: S.draw, norms: N,
   flow, worlds: WORLDS, chain: port && (() => port.now.P.c), setFlow: (o) => { Object.assign(flow, o); port.set(flow); seat(); panel.calc(); },
   speed: () => `Рисует ${card.name}, ${quality.now().lines} строк.${card.weak ? ' Это слабая карта. Если в ноутбуке есть вторая, быстрая: Параметры Windows → Система → Дисплей → Графика → добавить браузер → «Высокая производительность», потом перезапустить браузер.' : ''}`,
@@ -301,7 +306,7 @@ if (Q.get('ui') === '0') panel.root.style.display = 'none';
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const n = /^\d$/.test(e.key) ? Object.keys(VIEWS)[(Number(e.key) || 10) - 1] : null;
-  if (n) { go(n); panel.set({view: n}); } else if (e.code === 'Minus') { go('general'); panel.set({view: 'general'}); } else if (e.code === 'KeyB') panel.act.draw((draw.want + 1) % 3); else if (e.code === 'KeyM') panel.act.marks(!marks);
+  if (n) { go(n); panel.set({view: n}); } else if (e.code === 'Minus') { go(YARD ? 'general' : 'city'); panel.set({view: YARD ? 'general' : 'city'}); } else if (e.code === 'KeyB') panel.act.draw((draw.want + 1) % 3); else if (e.code === 'KeyM') panel.act.marks(!marks);
   else { keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); }
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -335,9 +340,11 @@ function capture(key) {
 
 const quat = new THREE.Quaternion(), ax = new THREE.Vector3(1, 0, 0), ay = new THREE.Vector3(0, 1, 0), frame = {x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1]};
 /** What is written where the person looks, or what holds where the person stands: every mark is one thing with a rule. */
-const ways = new THREE.Vector3(), zero = new THREE.Vector3();
+const ways = new THREE.Vector3(), zero = new THREE.Vector3(), cityEye = new THREE.Vector3();
 function readRule() {
-  if (cut < 100 || !marks || eye.y > 12) return null;
+  if (cut < 100) return null;
+  if (town && (eye.z > HALL.z1 || eye.y > HALL.h + 2 || eye.z < -11 || Math.abs(eye.x) > 35)) return eye.y > 9000 ? null : town.show.seen(cityEye.set(...toCity(eye.toArray())), camera.getWorldDirection(ways));
+  if (!marks || eye.y > 12) return null;
   const m = skin.seen(zero, camera.getWorldDirection(ways)); if (m) return m;
   if (eye.y > 2.2) return null;
   const on = (S.rules ?? []).filter((q) => q.r && eye.x > q.r[0] && eye.x < q.r[2] && eye.z > q.r[1] && eye.z < q.r[3]).sort((a, b) => (a.r[2] - a.r[0]) * (a.r[3] - a.r[1]) - (b.r[2] - b.r[0]) * (b.r[3] - b.r[1]))[0];
@@ -348,14 +355,16 @@ function place(t, dt) {
   camera.quaternion.setFromAxisAngle(ay, look.yaw).multiply(quat.setFromAxisAngle(ax, look.pitch)); camera.updateMatrixWorld();
   world.position.copy(eye).negate(); world.updateMatrixWorld(true);
   const e = eye.toArray(), room = hall.at(...e), inHall = !room || room.sun;
-  people.update(t, e); state.update(dt, t, still !== null); town?.update(dt, e);
+  people.update(t, e); state.update(dt, t, still !== null); town?.update(dt, e, t, still !== null);
   if (town) town.root.visible = cut > 100;
   for (const r of hall.rooms) { const u = [r.mesh].map((q) => q.material.userData.own.uKitEye.value); u.forEach((v) => v.copy(eye)); }
   lamps.update();
-  const c = hall.light(e[0], 1.4, e[2])?.c ?? [0.2, 0.2, 0.2], out = eye.z > HALL.z1 + 1, up = cut < 100;
+  const c = hall.light(e[0], 1.4, e[2])?.c ?? [0.2, 0.2, 0.2], out = eye.z > HALL.z1 + 1 || eye.z < -11 || eye.y > HALL.h + 2 || Math.abs(eye.x) > 35, up = cut < 100;
   const l = Math.max(0.03, 0.3 * c[0] + 0.55 * c[1] + 0.15 * c[2]), g = Math.min(0.26, Math.max(0.05, l)) / l * 0.8;
   const want = {exposure: 1, bloom: 0.07, vignette: 0.2, contrast: 1.05, shade: [0.92, 0.98, 1.07], room: out || up ? [0, 0, 0, 0] : [c[0] * g, c[1] * g, c[2] * g, inHall ? 0.0032 : 0.002], lampAir: inHall ? 0.007 : 0.006, sun: inHall && !up ? 0.5 : 0};
-  airUniform.value[3] = e[1]; airUniform.value[11] = e[1] > 300 ? 0 : 1 / 2400;
+  airUniform.value[3] = e[1]; airUniform.value[11] = port ? (e[1] > 300 ? 0 : 1 / 2400) : e[1] > 9000 ? 0 : 1 / 3200;
+  hemi.intensity += ((town && out ? 0.85 : 0.35) - hemi.intensity) * (still === null ? Math.min(1, dt * 3) : 1);
+  town?.show.size(air.target.width, air.target.height);
   air.gather({frame, eye: e, group: world}, want, {box: [[-32, 0, -8], [32, HALL.h, HALL.z1 + 0.6]], room: room?.name, beams: [], jets: []}, dt, t);
   hall.cut.value = cut; section.visible = up; dark.visible = !up;
   section.position.y = cut - 0.002; section.material.color.setRGB(...(draw.want === 2 ? [0.5, 0.75, 1] : [0.012, 0.013, 0.015]));
@@ -371,7 +380,8 @@ function tick(now) {
   draw.full += ((draw.want === 2 ? 1 : 0) - draw.full) * (dt ? 1 - Math.exp(-dt * 5) : 1);
   place(t, dt);
   renderer.info.reset();
-  paper.uBp.value.set(draw.open, draw.full * (draw.open > 0 ? 1 : 0), eye.y > 300 ? 33 : STEP, 0); paper.uBpEye.value.copy(eye);
+  const over = town && eye.y > 9000 ? Math.min(1, draw.open / 60) : 0; town?.show.sheet.set(over * (0.72 + 0.28 * draw.full));      // from high above the sheet is the general plan of the city
+  paper.uBp.value.set(over ? 0 : draw.open, draw.full * (draw.open > 0 ? 1 : 0), eye.y > 300 ? 33 : STEP, 0); paper.uBpEye.value.copy(eye);
   const wide = eye.z > 37.2 || eye.y > 300, high = eye.y > 300, both = !wide && eye.z > 18 && Math.cos(look.yaw) < -0.3; paper.uBpFar.value = high ? 9 : wide || both ? 3.5 : 1;
   hall.gloss.value = 1 - draw.full * 0.8;
   air.render(scene, {after: shadows.after});
@@ -413,7 +423,7 @@ const warmTri = new THREE.BufferGeometry(); warmTri.setAttribute('position', new
   renderer.shadowMap.autoUpdate = true;
   note('sent to the card');
 }
-window.__bp = {tick, town, quality, card, air, tri: warmTri, set hold(v) { hold = v; if (!v) requestAnimationFrame(tick); }, port, flow, eye, look, go, draw, setMarks, hall, S, plan, renderer, get frames() { return frames; }, info: () => ({calls: renderer.info.render.calls, tris: renderer.info.render.triangles, scale: hall.sheet.scale}), sheet: hall.sheet, scene, camera, set cut(v) { cut = v; }};
+window.__bp = {tick, town, show: town?.show, quality, card, air, tri: warmTri, set hold(v) { hold = v; if (!v) requestAnimationFrame(tick); }, port, flow, eye, look, go, draw, setMarks, hall, S, plan, renderer, get frames() { return frames; }, info: () => ({calls: renderer.info.render.calls, tris: renderer.info.render.triangles, scale: hall.sheet.scale}), sheet: hall.sheet, scene, camera, set cut(v) { cut = v; }};
 if (still !== null) while (shots.length) tick(performance.now());
 document.body.dataset.ready = '1'; if (still !== null) document.body.dataset.still = '1';
 requestAnimationFrame(tick);

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import {buildPlace, setDusk} from '../src/places.mjs';
 import {lookOf} from '../src/game/looks.mjs';
 import data from './town.json';
+import {createCityShow} from './city/show.mjs';
 
 export const HALL_AT = data.hall;
 /** The city's metres to the hall's and back. */
@@ -14,18 +15,20 @@ export const toCity = ([x, y, z]) => [x + HALL_AT[0], y + HALL_AT[1], z + HALL_A
 /** What load() has to bring before createTown(). */
 export const MODELS = ['city'], KITS = ['stop', 'tram', 'bay'];
 
-export function createTown({world, env}) {
+export function createTown({world, env, weak = false}) {
   setDusk(0.3);
   const b = buildPlace('city', data.place), root = new THREE.Group();
   root.name = 'town'; root.position.set(...HALL_AT).negate(); root.add(b.group);
-  // The painted number and the frame of А1 are the hall's own business now.
+  // The plan of the city (city/): uses, streets, lights, trade, all in the city's metres.
+  const show = createCityShow({place: data.place, weak}); show.tint(b.group); root.add(show.root); show.count();
   world.add(root);
   const kits = [...b.anchors.kits ?? [], b.anchors.line].filter(Boolean), light = (t) => { for (const k of kits) k.material.envMap = t; };
   light(env);
   const eyeAt = [0, 0, 0];
   return {
-    root, place: b, light, edge: 37.1,
+    root, show, place: b, light, edge: 37.1,
     smog: lookOf({place: 'city', room: null, day: 1, smog: 1}),
-    update(dt, eye) { eye.forEach((v, i) => { eyeAt[i] = v + HALL_AT[i]; }); b.update(dt, eyeAt); },
+    update(dt, eye, t, still) { eye.forEach((v, i) => { eyeAt[i] = v + HALL_AT[i]; }); b.update(dt, eyeAt); show.update(dt, t, eyeAt, still); },
+    at: eyeAt,
   };
 }

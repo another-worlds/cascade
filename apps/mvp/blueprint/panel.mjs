@@ -2,7 +2,7 @@
 // game the drawing would be shown by a visor or by the table of the shift master.
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
-export function createPanel({views, plan, game, norms, go, setDraw, setMarks, flow, worlds, chain, setFlow, eye, swap, speed, states, state, setState}) {
+export function createPanel({views, plan, game, norms, go, setDraw, setMarks, flow, worlds, chain, setFlow, eye, swap, speed, states, state, setState, board = null}) {
   const root = el('div', 'panel'), now = {view: null, draw: 0, marks: true};
   const row = el('div', 'views'), heads = new Map();
   const tabs = Object.entries(views).map(([id, v], i) => { const b = el('button', '', v.name); b.onclick = () => { go(id); set({view: id}); b.blur(); }; if (!heads.has(v.group)) { const g = el('div', 'group'); g.append(el('span', '', v.group)); heads.set(v.group, g); row.append(g); } heads.get(v.group).append(b); if (i < 10) b.title = `Клавиша ${(i + 1) % 10}`; return [id, b]; });
@@ -27,7 +27,7 @@ export function createPanel({views, plan, game, norms, go, setDraw, setMarks, fl
   const lab = el('label', '', 'Контейнеров в сутки: '); lab.htmlFor = 'boxes'; lab.append(many);
   range.oninput = () => { many.textContent = range.value; }; range.onchange = () => { setFlow({boxes: Number(range.value)}); range.blur(); };
   const wb = Object.entries(worlds).map(([id, w]) => { const b = el('button', '', w.name); b.onclick = () => { setFlow({world: id}); b.blur(); }; ws.append(b); return [id, b]; });
-  side.append(el('h1', '', 'Порт, посчитанный от груза'), lab, range, ws, list); root.prepend(side);
+  side.append(el('h1', '', 'Порт, посчитанный от груза'), lab, range, ws, list); root.prepend(side); if (board) root.prepend(board.root);
   function calc() {
     if (!chain) return;
     const c = chain(); many.textContent = c.boxes; list.replaceChildren();
@@ -41,7 +41,7 @@ export function createPanel({views, plan, game, norms, go, setDraw, setMarks, fl
     for (const [id, b] of tabs) b.classList.toggle('on', id === now.view);
     modes.forEach((b, i) => b.classList.toggle('on', i === now.draw));
     mk.classList.toggle('on', now.marks);
-    const out = !!views[now.view]?.port; facts.classList.toggle('show', now.draw > 0 && !out); side.classList.toggle('show', out && !!chain);
+    const out = !!views[now.view]?.port, city = !!views[now.view]?.city; board?.show(city); root.classList.toggle('side', city || (out && !!chain)); sw.style.display = city ? 'none' : ''; sg.style.display = city ? 'none' : ''; facts.classList.toggle('show', now.draw > 0 && !out && !city); side.classList.toggle('show', out && !!chain);
   }
   let shown = '';
   /** The rule of the mark the person looks at or stands on. */
