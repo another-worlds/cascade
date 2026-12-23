@@ -925,7 +925,9 @@ impl World {
             }
             (Some("pack"), _) => {
                 let (used, cap) = self.pack_volume();
-                let big = matches!(d.slot.as_str(), "hands" | "back" | "sling");
+                // A second long weapon has no strap: it lies in the pack.
+                let big = matches!(d.slot.as_str(), "hands" | "back")
+                    || (d.slot == "sling" && free(&TLoc::Sling));
                 if big || cap <= 0.0 || used + d.vol > cap + 1e-9 {
                     return Err(match d.slot.as_str() {
                         "back" => "рюкзак в рюкзак не положить".into(),
@@ -1195,6 +1197,7 @@ impl World {
                 Ok(json!({"used": "ammo", "spares": spares}))
             }
             "tool" | "weapon" => Err("наведите и нажмите левую кнопку".into()),
+            "throw" => Err("держите левую кнопку и отпустите, чтобы бросить".into()),
             _ => Err("этим нечего делать здесь".into()),
         }
     }

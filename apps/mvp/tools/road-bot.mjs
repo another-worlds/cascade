@@ -19,6 +19,7 @@ export async function createBot({build, out, opt, name, info = {}}) {
   await mkdir(out, {recursive: true});
   const wall = Date.now(), report = {bot: name, ...info, steps: [], checks: {}, errors: []};
   let page, close = async () => {}, shots = 0;
+  const old = []; // errors of the worlds before this one
   async function open() {
     if (opt.node) {
       const {openNodePage} = await import(process.env.NODE_PAGE ? pathToFileURL(resolve(process.env.NODE_PAGE)).href : './node-page.mjs');
@@ -46,6 +47,13 @@ export async function createBot({build, out, opt, name, info = {}}) {
     await page.evaluate(install);
     return page;
   }
+  /** The same start again: a new world. */
+  async function fresh() {
+    old.push(...(page.errors ?? [])); if (page.errors) page.errors.length = 0;
+    if (opt.node) { await page.close?.(); await open(); return page; }
+    await page.reload(); await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 180_000}); await page.evaluate(install);
+    return page;
+  }
   const check = (what, ok, more) => { report.checks[what] = !!ok; if (!ok) { report.errors.push({what, more: more ?? null}); console.log('FAIL', what, JSON.stringify(more ?? null).slice(0, 600)); } else console.log('ok  ', what); return !!ok; };
   async function step(label, fn, arg) {
     const r = await page.evaluate(async ([src, a]) => { try { return {ok: true, v: new Function('B', 'a', `return (${src})(B, a)`)(window.__bot, a), t: window.__mvp.game.g.t}; } catch (e) { return {ok: false, why: e.stack ?? e.message, at: window.__bot?.where?.()}; } }, [fn.toString(), arg]);
@@ -62,14 +70,15 @@ export async function createBot({build, out, opt, name, info = {}}) {
   /** Runs the bot's play, then writes the report and ends the process. */
   async function run(play) {
     try { await open(); await play(page); } catch (e) { report.errors.push({what: String(e.message).slice(0, 900)}); process.exitCode = 1; }
-    check('страница без ошибок', (page?.errors?.length ?? 0) === 0, page?.errors?.slice(0, 4));
+    const bad = [...old, ...(page?.errors ?? [])];
+    check('страница без ошибок', bad.length === 0, bad.slice(0, 4));
     report.wall_s = Math.round((Date.now() - wall) / 1000);
     await writeFile(join(out, `${name}.json`), JSON.stringify(report, null, 1));
     await close();
     console.log(report.errors.length ? `FAILED: ${report.errors.length}` : 'PASS', join(out, `${name}.json`), JSON.stringify(report.end ?? {}));
     process.exit(report.errors.length ? 1 : 0);
   }
-  return {run, step, check, shot, report};
+  return {run, step, check, shot, report, fresh};
 }
 
 /* eslint-disable no-undef */

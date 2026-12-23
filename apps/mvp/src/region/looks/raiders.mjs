@@ -153,8 +153,8 @@ function buggy(B, p, yaw) {
 
 const probes = (B, r) => { const nx = Math.max(1, Math.round((r.max[0] - r.min[0]) / 4)), nz = Math.max(1, Math.round((r.max[2] - r.min[2]) / 4)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) B.probe('in', [r.min[0] + (r.max[0] - r.min[0]) * (i + 0.5) / nx, r.min[1] + 1.2, r.min[2] + (r.max[2] - r.min[2]) * (j + 0.5) / nz]); };
 /** The hull's hoops inside: a frame every 4 m with a knee, cables along the ceiling. */
-function frames(B, r, step = 4) {
-  for (let x = Math.ceil((r.min[0] + 0.4) / step) * step; x < r.max[0] - 0.3; x += step) for (const [z, k] of [[r.min[2], 1], [r.max[2], -1]]) { B.box(RUST2, [x - 0.09, FLOOR, Math.min(z, z + k * 0.14)], [x + 0.09, r.max[1], Math.max(z, z + k * 0.14)], {cut: 0.02, grid: 0.6}); B.obox(RUST2, [x, r.max[1] - 0.28, z + k * 0.3], [0.16, 0.14, 0.78], 0, k * 45, 0, {cut: 0.02}); }
+function frames(B, r, step = 4, free = () => false) {
+  for (let x = Math.ceil((r.min[0] + 0.4) / step) * step; x < r.max[0] - 0.3; x += step) for (const [z, k] of [[r.min[2], 1], [r.max[2], -1]]) { if (free(x, k)) continue; B.box(RUST2, [x - 0.09, FLOOR, Math.min(z, z + k * 0.14)], [x + 0.09, r.max[1], Math.max(z, z + k * 0.14)], {cut: 0.02, grid: 0.6}); B.obox(RUST2, [x, r.max[1] - 0.28, z + k * 0.3], [0.16, 0.14, 0.78], 0, k * 45, 0, {cut: 0.02}); }
   for (let x = Math.ceil((r.min[0] + 0.4) / step) * step; x < r.max[0] - 0.3; x += step) B.box(RUST2, [x - 0.09, r.max[1] - 0.12, r.min[2]], [x + 0.09, r.max[1], r.max[2]], {cut: 0.02, grid: 0.6});
   for (const [dz, q, m] of [[0.7, 0.05, 'dark'], [0.86, 0.03, ['orange', {tint: 0.7}]], [0.98, 0.03, 'rubber']]) B.tube(m, [r.min[0], r.max[1] - 0.2, r.min[2] + dz], [r.max[0], r.max[1] - 0.2, r.min[2] + dz], q, {n: 7, grid: 1});
 }
@@ -236,7 +236,7 @@ function rifle(B, p, k) {
 }
 
 function hold(B, r, P) {
-  probes(B, r); frames(B, r);
+  probes(B, r); frames(B, r, 4, (x, k) => k < 0 && x > -23.2 && x < -18.4); // the rack of the arms hangs there (region/arms/racks.mjs)
   const Q = byId(P.solids);
   // The lamps are the hauler's own headlights, hung over what is for sale; red from below, a cold island at the registry.
   for (const [x, z, k] of [[-19.7, -34.7, 1], [-24.7, -33.0, 0.55], [-13.6, -40.2, 0.7], [-11.2, -33.6, 0.6]]) headlight(B, [x, 2.3, z], r.max[1], k);
@@ -265,7 +265,7 @@ function hold(B, r, P) {
   B.shineAt([-9.6, 1.4, -39.6], CYAN, 3.4, {r: 0.3}); strip(B, [-9.5, r.max[1] - 0.12, -41.8], [-9.5, r.max[1] - 0.12, -36.0], {mat: ['cyan', {glow: 3}], w: 0.05, power: 36, body: DARK});
   for (let i = 0; i < 5; i++) B.sweep('rubber', Array.from({length: 19}, (_, j) => { const t = j / 18, h = Math.sin(Math.PI * t); return [-9.36 - (0.42 + 0.17 * i) * h ** 0.8 - 0.07 * h * Math.sin(t * 11 + i * 2.1), FLOOR + 0.018, -39.5 + i * 0.1 + (2.9 - i * 0.16) * t]; }), 0.016, {n: 5});
   B.box(DARK, [-9.5, FLOOR, -36.86], [r.max[0], 0.13, -36.38], {cut: 0.015}); B.box('yellow', [-9.51, 0.05, -36.8], [-9.5, 0.09, -36.44], {cut: 0});
-  B.label('НЕ СПРАШИВАЙ,\nОТКУДА', [-20.6, 2.35, r.max[2] - 0.02], [0, 0, -1], 2.2, 0.62, {fg: '#ff6a55', bg: null, glow: 1.6, weight: 800}); B.shineAt([-20.6, 2.3, r.max[2] - 0.5], PINK, 3.0, {r: 0.2});
+  B.label('НЕ СПРАШИВАЙ,\nОТКУДА', [-20.8, 2.98, r.max[2] - 0.02], [0, 0, -1], 1.9, 0.54, {fg: '#ff6a55', bg: null, glow: 1.6, weight: 800}); B.shineAt([-20.8, 2.9, r.max[2] - 0.5], PINK, 2.2, {r: 0.2});
   bottle(B, [-26.0, FLOOR, -37.4], {r: 0.13, h: 1.25, mat: RUST2}); bottle(B, [-25.7, FLOOR, -37.7], {r: 0.13, h: 1.1, mat: 'teal'});
   // A rail along the ceiling for the hoist, chains.
   B.box('yellow', [-24, r.max[1] - 0.26, -37.2], [-9.4, r.max[1] - 0.12, -37.0], {cut: 0.01, grid: 1});

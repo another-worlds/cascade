@@ -100,7 +100,7 @@ const HOLD = {
   keycard: {type: 'palm', p: [0, 0, 0], drop: 0.006, yaw: 0.5}, chip: {type: 'palm', p: [0, 0, 0], drop: 0.004},
   handbox: {type: 'two'}, module: {type: 'two'}, parcel: {type: 'two'}, backpack: {type: 'grip', R: 0.0105, p: [0, 0.474, -0.045], r: [0, Math.PI / 2, 0]},
 };
-/** Another part says how its thing is held (labour/carry.mjs); `rest` is the wrist's own place for it. */
+/** Another part says how its thing is held (labour/carry.mjs); `rest` is the wrist's own place for it, `left` {w, q, pose} the other hand's. */
 export const addHold = (kind, h) => { HOLD[kind] = h; };
 export const holdOf = (kind) => HOLD[kind] ?? {type: 'palm', p: [0, 0, 0]};
 export const isTwo = (kind) => holdOf(kind).type === 'two';
@@ -213,9 +213,12 @@ export function createRig(scene) {
   const holder = new THREE.Group(); // the thing in the hand(s)
   holder.name = 'arms:held'; holder.matrixAutoUpdate = false;
   root.add(holder);
-  const rig = {root, R, L, holder, k: SMALL, cur: null, held: null, two: false, show: true, lag: V(), walk: 0, amp: 0, near: 1, low: 0, due: 0, camQ: new THREE.Quaternion(), eye: [0, 0, 0]};
+  const rig = {root, R, L, holder, k: SMALL, cur: null, held: null, two: false, show: true, lag: V(), walk: 0, amp: 0, near: 1, low: 0, due: 0, hide: false, // `hide`: the eye is at a scope, the hands are out of the picture
+    camQ: new THREE.Quaternion(), eye: [0, 0, 0]};
   const rel = {from: new THREE.Matrix4(), to: new THREE.Matrix4(), t: 1, s: 0.18, a: {p: V(), q: new THREE.Quaternion()}, b: {p: V(), q: new THREE.Quaternion()}};
   const inv = new THREE.Quaternion(), P = V(), W = V(), Q = new THREE.Quaternion(), bW = V(), bQ = new THREE.Quaternion(), sc = V(), tmpM = new THREE.Matrix4();
+  /** Is the other hand on the weapon that this one holds (a long one)? Then there is no arm for the wristband. */
+  Object.defineProperty(rig, 'leftOn', {get: () => !!rig.held && !rig.two && !!holdOf(rig.held.kind).left});
   rig.toCam = (sys, out = V()) => out.set(sys[0] - rig.eye[0], sys[1] - rig.eye[1], sys[2] - rig.eye[2]).applyQuaternion(inv.copy(rig.camQ).invert());
 
   /** What the hands hold now: {kind, group, data} or null; the thing keeps its place and slides into the grip. */
@@ -266,8 +269,9 @@ export function createRig(scene) {
 
   const base = (arm, dt) => {
     // Where the hand is when nothing plays.
-    const h = rig.held, on = rig.show && !!h && (arm.side > 0 || rig.two);
+    const h = rig.held, left = arm.side < 0 && h && !rig.two ? holdOf(h.kind).left : null, on = rig.show && !!h && (arm.side > 0 || rig.two || !!left);
     let b = HIDE;
+    if (on && left) { bW.copy(left.w); bQ.copy(left.q); return on; } // a long weapon: the other hand works it (arms/held.mjs)
     if (on && !rig.two) b = restOf(h.kind);
     if (on && rig.two) {
       const T = touchOf(h.kind, h.data, carryPose(h.kind, h.data).m, arm.side);
@@ -295,7 +299,7 @@ export function createRig(scene) {
       W.x += Math.sin(ph) * 0.0065 * bob - rig.lag.x; W.y += -Math.abs(Math.cos(ph)) * 0.011 * bob + rig.lag.y; W.z += Math.cos(ph) * 0.006 * bob;
       if (on) W.y -= sink; // idle arms leave a device that the eyes work with
       Q.copy(bQ);
-      let pose = on ? poseOf(rig.held.kind, rig.held.data) : POSES.rest, fp = f, snap = false;
+      let pose = on ? (arm.side < 0 && !rig.two && holdOf(rig.held.kind).left?.pose) || poseOf(rig.held.kind, rig.held.data) : POSES.rest, fp = f, snap = false;
       if (mine) {
         const r = c.frame(arm, clamp01(c.t / c.s), {W, Q, pose, k: SMALL, on});
         if (r) { pose = r.pose ?? pose; kWant = Math.max(kWant, r.k ?? SMALL); fp = r.f ?? Math.min(1, dt * 26); snap = true; }
@@ -321,7 +325,7 @@ export function createRig(scene) {
       holder.visible = own !== 'hide' && (rig.show || !!c);
       any ||= holder.visible;
     }
-    root.visible = any;
+    root.visible = any && !rig.hide;
     root.position.set(0, 0, 0); root.quaternion.copy(camQ); root.scale.setScalar(rig.k);
     c?.placed?.(clamp01(c.t / c.s)); // what a movement draws in the hands besides the held thing
     root.updateMatrixWorld(true);

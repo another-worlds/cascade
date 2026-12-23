@@ -4,7 +4,7 @@
 // The carbine's page (src/work/fight.mjs) keeps the hands, the aim and the
 // trigger; without a passport the factory model stays as it was.
 import * as THREE from 'three';
-import {Kit, P, solid, once} from './kit.mjs';
+import {Kit, P, solid, once, tubeDark} from './kit.mjs';
 import {partGeo, seatOf, wholeGeo} from './parts.mjs';
 
 export function createGun(R) {
@@ -25,7 +25,7 @@ export function createGun(R) {
   // else a lit sign or a glass behind the tube would shine through it.
   const scope = new THREE.Group(); scope.visible = false; scope.name = 'scope';
   {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.078, 0.6, 72), new THREE.MeshBasicMaterial({color: 0x040506, transparent: true, toneMapped: false, depthTest: false, depthWrite: false}));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.078, 0.6, 72), tubeDark());
     const rim = new THREE.Mesh(new THREE.RingGeometry(0.0745, 0.0785, 72), new THREE.MeshBasicMaterial({color: 0x20282e, transparent: true, toneMapped: false, depthTest: false, depthWrite: false}));
     const k = new THREE.MeshBasicMaterial({color: 0xd8f4ff, transparent: true, opacity: 0.85, toneMapped: false, depthTest: false}), red = new THREE.MeshBasicMaterial({color: 0xff4a30, transparent: true, toneMapped: false, depthTest: false});
     const bar = (w, h, x, y, m = k) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(x, y, 0.0005); return q; };

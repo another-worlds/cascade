@@ -8,7 +8,9 @@ import {SHOTS, out, env, tone, burst, metal} from '../../audio/shots.mjs';
 
 const N = 96;
 const EV = {flash: 1, dust: 2, spark: 3, body: 4, blast: 5, wreck: 6, stone: 7};
-const GUN = {carbine: 0, rocket: 1, light: 2, heavy: 3};
+const GUN = {carbine: 0, rocket: 1, light: 2, heavy: 3, shotgun: 4, smg: 5, rifle: 6};
+/** The hands' weapons by their code: the voice (arms/sounds.mjs), where it is full and where it ends, the size of the flash, of the hit, of the streak [length, thickness]. */
+const HAND = {0: ['sqRifle', 11, 620, 0.8, 1, 0.45, 1, 1], 4: ['sqShotgun', 15, 640, 0.95, 1.7, 0.3, 0.4, 0.8], 5: ['sqSmg', 9, 480, 0.62, 0.8, 0.3, 0.6, 0.72], 6: ['sqMarksman', 20, 1000, 1, 1.9, 0.7, 2.3, 1.5]};
 /** The light of a shot by side: ours cold, theirs hot. */
 const GLOW = [new THREE.Color(0.55, 1.5, 1.9), new THREE.Color(2.4, 0.95, 0.28)];
 const HEAVY = [new THREE.Color(1.5, 1.9, 1.25), new THREE.Color(2.7, 1.25, 0.32)];
@@ -178,7 +180,7 @@ export function createShots(R) {
   function event(kind, at, n, gun, hot, player) {
     const eye = game(), d = dist(at, eye);
     if (d > 1300) return;
-    const up = R.geo.axes(...R.geo.xz(at))[1], heavy = gun === GUN.heavy, big = heavy ? 1 : gun === GUN.light ? 0.7 : 0.45;
+    const up = R.geo.axes(...R.geo.xz(at))[1], heavy = gun === GUN.heavy, hand = HAND[gun] ?? HAND[0], big = heavy ? 1 : gun === GUN.light ? 0.7 : hand[5];
     if (kind === EV.flash) {
       count.flash++;
       if (gun === GUN.light || gun === GUN.heavy) {
@@ -192,8 +194,9 @@ export function createShots(R) {
         grain('smoke', mad(at, n, -1.6), scale(n, -5), 14, 1.6, 0.35, 0.9);
         grain('dust', mad(mad(at, n, -1.8), up, -0.9), add(scale(n, -3), scale(up, 1.2)), 10, 1.4, 0.3, 1.3);
       } else {
-        sound('sqRifle', at, 11, 620, 0.8);
-        grain('spark', mad(at, n, 0.06), scale(n, 2), 1, 0, seenFrom(d, 0.34, 0.0028), 0.055, 0);
+        sound(hand[0], at, hand[1], hand[2], hand[3]);
+        grain('spark', mad(at, n, 0.06), scale(n, 2), 1, 0, seenFrom(d, 0.34, 0.0028) * hand[4], 0.055, 0);
+        if (gun === GUN.shotgun) grain('smoke', mad(at, n, 0.3), scale(n, 3), 3, 0.7, 0.16, 0.5);
         kick(at);
         grain('spark', mad(at, n, 0.2), scale(n, 6), 1, 0.3, 0.16, 0.06, 0);
       }
@@ -278,11 +281,11 @@ export function createShots(R) {
         streak(k++, sub(tail, eye), s.dir, 1.5, Math.max(0.07, d * 0.0016), GLOW[1], 0.8);
         continue;
       }
-      const heavy = s.gun === GUN.heavy, G = (heavy || s.gun === GUN.light ? HEAVY : GLOW)[hot];
-      const L = Math.min(s.flown + 0.2, Math.max(clamp(s.speed * 0.028, 3, 12) * (heavy ? 1.15 : 0.85), d * 0.022));
+      const heavy = s.gun === GUN.heavy, own = HAND[s.gun], G = (heavy || s.gun === GUN.light ? HEAVY : GLOW)[hot];
+      const L = Math.min(s.flown + 0.2, Math.max(clamp(s.speed * 0.028, 3, 12) * (heavy ? 1.15 : 0.85), d * 0.022)) * (own?.[6] ?? 1);
       // One that passes the eyes stays a thread of light: its nearest point counts.
       const back = clamp(dot(rel, s.dir), 0, L), near = Math.hypot(rel[0] - s.dir[0] * back, rel[1] - s.dir[1] * back, rel[2] - s.dir[2] * back);
-      const r = Math.min(Math.max(heavy ? 0.035 : 0.02, d * (heavy ? 0.00105 : 0.00075)), near * 0.0035);
+      const r = Math.min(Math.max(heavy ? 0.035 : 0.02, d * (heavy ? 0.00105 : 0.00075)), near * 0.0035) * (own?.[7] ?? 1);
       // From the eyes' own gun it starts thin, so it never fills the glass.
       const shy = s.player ? clamp(s.flown / 30, 0.15, 1) : 1;
       C.copy(G).lerp(WHITE, 0.55);

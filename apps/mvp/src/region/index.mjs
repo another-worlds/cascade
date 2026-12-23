@@ -18,12 +18,14 @@ import {createTare} from './tare.mjs';
 import {createLabour} from './labour.mjs';
 import {createShift} from './shift.mjs';
 import {createForge} from './forge.mjs';
+import {createArms} from './arms.mjs';
 import {createLaw} from './law.mjs';
 import {createPrison} from './prison.mjs';
 import {createSquads} from './squads.mjs';
 import {createStory} from './story.mjs';
 import {createPlaceSounds} from './place-sounds.mjs';
 import {JUMPS as VIEWS} from './look2.mjs';
+import {JUMPS as HALLS} from './air.mjs';
 
 /** `pause(words)`: before each part, so the page answers while the world is being made (main.mjs). */
 export async function createRegion({core, game, view, devices, work, places, pause}) {
@@ -128,15 +130,17 @@ export async function createRegion({core, game, view, devices, work, places, pau
   await part('labour', 'Забои и печи', createLabour);
   await part('shift', 'Сортировка', createShift);
   R.forge = createForge(R);
+  await pause?.();
+  R.arms = createArms(R);
   R.law = createLaw(R);
   await part('prison', 'Каторга «Тишина»', createPrison);
   await part('squads', 'Люди', createSquads);
   R.story = createStory(R);
   R.air = createPlaceSounds(R);
   // Keys go through the parts in this order, prompts too.
-  R.parts = [R.screens, R.vehicles, R.prison, R.law, R.squads, R.forge, R.shift, R.labour, R.rest, R.hands, R.net, R.tare, R.story, R.roads, R.ground, R.air];
+  R.parts = [R.screens, R.vehicles, R.prison, R.law, R.squads, R.arms, R.forge, R.shift, R.labour, R.rest, R.hands, R.net, R.tare, R.story, R.roads, R.ground, R.air];
   // The parts' own starts for the debugger (GAMEPLAY.md, `jumps`).
-  R.jumpList = () => [...R.parts.flatMap((p) => (typeof p?.jumps === 'function' ? p.jumps() : p?.jumps) ?? []), ...VIEWS];
+  R.jumpList = () => [...R.parts.flatMap((p) => (typeof p?.jumps === 'function' ? p.jumps() : p?.jumps) ?? []), ...VIEWS, ...HALLS];
   /** What is under the feet there, for the footsteps: null when it is not ours. */
   R.surface = (place, pos) => {
     if (g.frame.kind === 'ground') return 'dust';
@@ -174,7 +178,7 @@ export async function createRegion({core, game, view, devices, work, places, pau
     release(code) { for (const p of R.parts) p?.release?.(code); },
     wheel(d) { return !!first('wheel', d); },
     /** The line for the visor, asked in the same order as the key: what is written is what E does. */
-    prompt() { for (const p of asked) { const v = p?.prompt?.(); if (v) { R.asker = p; R.askedT = g.t; return v; } } R.asker = null; return null; },
+    prompt() { if (R.arms?.throws?.busy) { const v = R.arms.prompt(); if (v) return v; } for (const p of asked) { const v = p?.prompt?.(); if (v) { R.asker = p; R.askedT = g.t; return v; } } R.asker = null; return null; },
     /** A new fact of the core, for every part that listens (`fact(f)`). */
     fact(f) { for (const p of R.parts) p?.fact?.(f); },
     /** The sound's director asks each frame: a part sets continuous voices in T (`voices(T, ear)`). */

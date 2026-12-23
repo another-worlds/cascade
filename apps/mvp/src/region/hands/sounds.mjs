@@ -22,7 +22,7 @@ export function addSounds() {
     },
     /** Set down: soft for a light thing, a knock for a heavy one. */
     hand_set(E, t, o) {
-      const d = out(E, t, o), heavy = HEAVY.includes(o.kind) || ['ingot', 'parcel', 'chunk', 'drill', 'carbine'].includes(o.kind), glass = ['bottle', 'cup', 'canteen'].includes(o.kind);
+      const d = out(E, t, o), heavy = HEAVY.includes(o.kind) || ['ingot', 'parcel', 'chunk', 'drill', 'carbine', 'shotgun', 'smg', 'rifle'].includes(o.kind), glass = ['bottle', 'cup', 'canteen'].includes(o.kind);
       T.tone(E, d, t, 'sine', heavy ? 95 : 210, heavy ? 48 : 120, heavy ? 0.16 : 0.08, heavy ? 0.7 : 0.4);
       T.noise(E, d, t, 'lowpass', heavy ? 900 : 1800, 300, 0.7, 0.06, 0.35);
       if (glass) { T.tone(E, d, t, 'triangle', 1450, 1380, 0.09, 0.10); T.tone(E, d, t, 'sine', 2630, 2600, 0.06, 0.05); }
