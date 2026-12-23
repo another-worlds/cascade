@@ -129,8 +129,11 @@ await runBot('route-map', async ({opt, log, check, shot, ev}) => {
   }
 
   if (part('others')) {
+    // He has stood still for so long that the band blinks at him; M is the map all the same.
+    const n = await ev(() => { const B = __bot, idle = B.M.hints.idle; B.jump('city-court'); idle.last = B.g.t - 60; idle.lastNudge = -1e9; B.wait(0.2); const nudged = idle.on; B.open(); return {nudged, open: B.w.open, page: B.w.page}; });
+    check('M opens the map for one who stood still as well', n.nudged && n.open && n.page === 2, n);
     const a = await ev(() => {
-      const B = __bot, out = {}; B.jump('city-court'); B.open(); B.ready('city');
+      const B = __bot, out = {}; B.ready('city');
       for (const id of ['district', 'station', 'belt_station', 'city']) {
         B.ready(id); const clicked = B.w.click(`base:${id}`); B.wait(0.9); const t = B.texts();
         out[id] = {clicked, ...B.state(), here: t.filter((s) => /вы здесь/i.test(s)).length, me: t.find((s) => /^Вы: /.test(s)) ?? null, title: t.filter((s) => /Купол|Каскад|станция|Пояс/i.test(s)).slice(0, 3)};
@@ -160,13 +163,13 @@ await runBot('route-map', async ({opt, log, check, shot, ev}) => {
   }
 
   if (part('space')) {
-    const a = await ev(() => { const B = __bot, out = {}; B.jump('orbit'); B.open(); B.wait(0.5); out.first = B.map.scale(); for (const id of ['city', 'station', 'belt_station', 'district']) B.ready(id); B.w.click('scale:district'); B.wait(0.8); out.near = B.state(); for (const id of ['district', 'city', 'belt_station', 'station']) { const ok = B.w.click(`base:${id}`); B.wait(0.7); out[id] = ok && B.map.cam.base === id && B.map.scale() === 'district' && !B.texts().some((s) => /вы здесь/i.test(s)); } return out; });
+    const a = await ev(() => { const B = __bot, out = {}; B.jump('orbit'); B.open(); B.key('KeyM'); B.wait(0.5); out.first = B.map.scale(); for (const id of ['city', 'station', 'belt_station', 'district']) B.ready(id); B.w.click('scale:district'); B.wait(0.8); out.near = B.state(); for (const id of ['district', 'city', 'belt_station', 'station']) { const ok = B.w.click(`base:${id}`); B.wait(0.7); out[id] = ok && B.map.cam.base === id && B.map.scale() === 'district' && !B.texts().some((s) => /вы здесь/i.test(s)); } return out; });
     log('from the ship in orbit', a);
     check('from the flying ship every district opens, «вы здесь» nowhere', a.first === 'system' && a.near.scale === 'district' && a.district && a.city && a.belt_station && a.station, a);
   }
 
   if (part('moon')) {
-    const a = await ev(() => { const B = __bot; B.jump('settlement-hab'); B.open(); B.wait(0.6); const own = B.state(); B.ready('city'); B.w.click('base:city'); B.wait(0.8); const it = B.map.items.find((i) => i.kind === 'shop') ?? B.map.items.find((i) => i.kind === 'contracts'), there = B.down(it.id); B.key('KeyE'); B.wait(0.4); const o = {own, there, ...B.state(), dest: B.g.dests[B.g.sel]?.id ?? null, visor: null}; B.shut(); o.visor = M_lines(B); return o; function M_lines(b) { return b.M.visorLines().find((s) => s.startsWith('◎')) ?? null; } });
+    const a = await ev(() => { const B = __bot; B.jump('settlement-hab'); B.open(); B.wait(0.6); const own = B.state(); B.ready('city'); B.w.click('scale:district'); B.wait(0.6); B.w.click('base:city'); B.wait(0.8); const it = B.map.items.find((i) => i.kind === 'shop') ?? B.map.items.find((i) => i.kind === 'contracts'), there = B.down(it.id); B.key('KeyE'); B.wait(0.4); const o = {own, there, ...B.state(), dest: B.g.dests[B.g.sel]?.id ?? null, visor: null}; B.shut(); o.visor = M_lines(B); return o; function M_lines(b) { return b.M.visorLines().find((s) => s.startsWith('◎')) ?? null; } });
     log('from the moon to a shop of the city', a);
     check('on the moon the way to the city is the ship too', a.there && a.dest === 'city_approach' && !!a.visor, a);
     await ev(() => __bot.map.clearTarget(true));
