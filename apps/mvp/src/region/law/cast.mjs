@@ -48,39 +48,29 @@ export function createCast(R) {
   function witness(l, dt) {
     for (const c of l.calling ?? []) {
       if (calls.has(c.id)) { calls.get(c.id).end = null; continue; }
-      const p = view.built[c.place]?.people?.byId?.[c.id]?.person;
-      if (!p) continue;
-      calls.set(c.id, {place: c.place, p, t0: g.t, end: null, was: {yaw: p.yaw, pose: p.pose, way: p.way, amp: p.amp}, y: view.built[c.place].people.byId[c.id].y ?? 0});
-      if (p.way) { p.way = null; p.amp = 0; }
+      const r = R.folk.find(c.place, c.id), p = r?.p;
+      if (!p || p.dead || p.gone) continue;
+      calls.set(c.id, {place: c.place, r, p, t0: g.t, end: null, was: {yaw: p.yaw, pose: p.pose}, y: r.y});
+      R.folk.hold(r, 'call');
       p.pose = CALL;
-      const f = g.frames[c.place];
-      R.sfx('lawDial', {gain: 0.5 * near(f.toSys([p.x, 1.5, p.z]), 60), at: f.toSys([p.x, 1.5, p.z])});
+      const at = g.frames[c.place].toSys([p.x, r.y + 1.5, p.z]);
+      R.sfx('lawDial', {gain: 0.5 * near(at, 60), at});
     }
     for (const [id, w] of calls) {
       const {p, was} = w;
-      if (w.end == null && !(l.calling ?? []).some((c) => c.id === id)) { w.end = g.t + 3; p.pose = was.way ? FOLK.indexOf('stand') : was.pose; }
-      if (w.end != null && g.t > w.end) { p.yaw = was.yaw; p.pose = was.pose; if (was.way) { p.way = was.way; p.amp = was.amp; } calls.delete(id); continue; }
+      if (p.dead || p.gone) { calls.delete(id); continue; }
+      if (w.end == null && !(l.calling ?? []).some((c) => c.id === id)) { w.end = g.t + 3; p.pose = w.r.way ? FOLK.indexOf('stand') : was.pose; }
+      if (w.end != null && g.t > w.end) { over(id, w); continue; }
       const e = g.frames[w.place].toLocal(game.eyeWorld());
       p.yaw += turn(Math.atan2(p.x - e[0], p.z - e[2]) - p.yaw) * Math.min(1, dt * 5);
     }
   }
-  /** Somebody the player hit goes down on their heels and stays there. */
-  const down = new Map(); // spot id → {p, until, way, amp}
-  function hurt(d) {
-    const p = view.built[d.place]?.people?.byId?.[d.spot]?.person;
-    if (!p || down.has(d.spot)) return;
-    down.set(d.spot, {p, until: g.t + (d.s ?? 90), way: p.way, amp: p.amp});
-    p.way = null; p.amp = 0;
-    R.dust?.emit({p: d.at, v: [0, 0, 0], n: 7, spread: 0.7, size: 0.05, life: 0.5});
-    R.sfx('lawHurt', {gain: 0.6 * near(d.at, 60), at: d.at});
-  }
-  function wounded(dt) {
-    for (const [id, w] of down) {
-      if (g.t < w.until) { w.p.duck = Math.min(1, (w.p.duck ?? 0) + dt * 6); continue; }
-      if (w.way) { w.p.way = w.way; w.p.amp = w.amp; }
-      down.delete(id);
-    }
-  }
+  /** The call is over: back to what this one did. */
+  function over(id, {r, p, was}) { p.yaw = was.yaw; p.pose = was.pose; R.folk.free(r, 'call'); calls.delete(id); }
+  /** Whom the player hit: they stay on their heels, or lie there (region/folk.mjs draws it). */
+  const down = new Map(); // spot id → {p, until}
+  function hurt(d) { const p = R.folk.find(d.place, d.spot)?.p; if (p) down.set(d.spot, {p, until: g.t + (d.s ?? 90)}); }
+  function wounded() { for (const [id, w] of down) if (g.t > w.until) down.delete(id); }
   /** How well a sound at a point is heard, 0…1. */
   const near = (p, far) => { const d = dist(p, game.eyeWorld()); return d > far ? 0 : Math.min(1, 6 / Math.max(6, d)) * clamp01((far - d) / (far * 0.3)) + 0.12 * (d < far ? 1 : 0); };
 
@@ -253,8 +243,8 @@ export function createCast(R) {
     /** The bracelets close on the wrists (or open). */
     lock(on) { shut = !!on; },
     /** The debugger was here: nobody plays anything. */
-    clear() { for (const [id, w] of calls) { w.p.yaw = w.was.yaw; w.p.pose = w.was.pose; if (w.was.way) { w.p.way = w.was.way; w.p.amp = w.was.amp; } calls.delete(id); } for (const w of down.values()) w.until = 0; wounded(0); mode = null; shut = false; talk.seat = -1; O.pos = null; O.group.visible = false; },
-    step(l, dt) { witness(l, dt); wounded(dt); officer(l, dt); lean += ((talk.seat === 1 && g.t < talk.until ? 1 : 0) - lean) * Math.min(1, dt * 3.5); },
+    clear() { for (const [id, w] of calls) over(id, w); down.clear(); mode = null; shut = false; talk.seat = -1; O.pos = null; O.group.visible = false; },
+    step(l, dt) { witness(l, dt); wounded(); officer(l, dt); lean += ((talk.seat === 1 && g.t < talk.until ? 1 : 0) - lean) * Math.min(1, dt * 3.5); },
     draw(eye) {
       if (O.group.visible) {
         const xz = R.geo.xz(O.pos), q = R.geo.level(xz[0], xz[1], O.yaw), p = sub(O.pos, eye);
