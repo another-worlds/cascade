@@ -968,7 +968,9 @@ impl World {
         let soft = level && vs > -self.ship.land_speed();
         // A bump under a corner does not hold up a ship that comes down softly
         // on its legs: before this rule it hung over uneven ground for ever.
-        if foot.0 > 0.0 && (hull.0 > 0.0 || soft && foot.0 < LEG_REACH) {
+        // The side of a hill still does.
+        let bump = soft && foot.0 < LEG_REACH && hull.0 > -LEG_REACH;
+        if foot.0 > 0.0 && (hull.0 > 0.0 || bump) {
             return;
         }
         if soft && foot.0 <= 0.0 {

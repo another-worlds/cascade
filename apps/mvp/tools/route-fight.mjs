@@ -233,7 +233,7 @@ async function outpost() {
   const o = await bot('outpost', 'outpost');
   const end = await bot('mission-done', 'mission');
   await ev(() => { __mvp.look(0, 12); });
-  await bot('to-yard', 'walk', [[-2, 0, 4], [-8, 0, 20]], {tol: 0.4});
+  await bot('to-yard', 'walk', [[-2, 0, 4], [-6, 0, 10], [-6, 0, 16]], {tol: 0.4});
   await ev(() => { const f = __mvp.game.g.frames.outpost; __mvp.lookAt(f.toSys([-10, 9, -4])); });
   await shot('outpost-free');
   const c = await bot('checks', 'checks');

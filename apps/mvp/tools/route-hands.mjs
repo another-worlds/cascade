@@ -96,7 +96,7 @@ await runBot('route-hands', async ({opt, log, check, shot, ev}) => {
     check('up by E, on the floor beside the bunk', Math.abs(up[1]) < 0.05, up);
     const dry = await ev(() => {
       const B = __bot;
-      B.walk([{in: 'hostel', at: [-2.6, 1]}, {in: 'hostel', at: [-1.2, -0.4]}, {in: 'hostel', at: [1.6, -0.4]}, {in: 'hostel', at: [5.6, -4.2]}], {run: false, tol: 0.2});
+      B.walk([[-1.6, -1.6], [-1.2, -0.4], [1.6, -0.4], [5.6, -4.2]].map((at) => ({in: 'hostel', at})), {run: false, tol: 0.2});
       B.look(B.R.spot('hostel', 'hostel_tap').sys);
       const said = B.M.visorLines(), w0 = B.person().water;
       B.key('KeyE'); B.wait(2.2);
@@ -156,7 +156,8 @@ await runBot('route-hands', async ({opt, log, check, shot, ev}) => {
     await shot('table');
     const lie = await ev(() => {
       const B = __bot;
-      B.walk([{in: 'hostel', at: [2.6, 0.3]}, {in: 'hostel', at: [1.2, -0.4]}, {in: 'hostel', at: [-1.2, -0.4]}, {in: 'hostel', at: [-2.5, 1.4]}, {in: 'hostel', at: [-2.2, 3.1]}], {run: false, tol: 0.2});
+      const out = B.R.spot('hostel', 'hostel_bed_1').spot.exit; // beside the bunk
+      B.walk([[2.6, 0.3], [1.2, -0.4], [-1.2, -0.4], [out[0] - 0.4, (out[2] - 0.4) / 2], [out[0], out[2] + 0.15]].map((at) => ({in: 'hostel', at})), {run: false, tol: 0.2});
       const said = B.rest('hostel', 'hostel_bed_1', 'lie'); B.wait(1);
       return {said, eye: +B.g.pose.eye[1].toFixed(2), words: B.M.visorLines(), pos: B.up('KeyE')};
     });
@@ -166,12 +167,12 @@ await runBot('route-hands', async ({opt, log, check, shot, ev}) => {
   if (part('pack')) {
     const p = await ev(() => {
       const B = __bot; B.jump('hands_pack'); B.until(() => B.H.pack.on && B.H.pack.st.phase === 'on', 4, 'the pack opens'); B.wait(0.4);
-      return {kinds: B.open().map((x) => x[1]), words: B.M.visorLines()};
+      return {kinds: B.open().map((x) => x[1]), words: B.M.visorLines(), table: B.H.pack.st.table, seat: B.R.rest.at?.spot};
     });
-    check('the open pack shows ten different things', new Set(p.kinds).size >= 10, p);
+    check('at the table of the canteen: the open pack on it shows ten different things', new Set(p.kinds).size >= 10 && p.table === true, p);
     await shot('pack');
-    const w = await ev(() => { const B = __bot, id = B.open().find((x) => x[1] === 'wrench')[0]; B.grab(id); const a = B.held().kind; B.key('KeyW'); B.until(() => !B.H.pack.on && !B.g.pose, 4, 'a step closes the pack'); const still = B.held()?.kind; B.key('KeyG'); B.idle(); return {a, still}; });
-    check('a step closes the pack, the wrench stays in the hand', w.a === 'wrench' && w.still === 'wrench', w);
+    const w = await ev(() => { const B = __bot, id = B.open().find((x) => x[1] === 'wrench')[0]; B.grab(id); const a = B.held().kind; B.key('KeyW'); B.until(() => !B.H.pack.on, 4, 'a step closes the pack'); const still = B.held()?.kind, sits = B.g.pose?.kind ?? null; B.key('KeyG'); B.idle(); const up = B.up('KeyW'); return {a, still, sits, up}; });
+    check('a step closes the pack, the wrench stays in the hand, the next step gets up', w.a === 'wrench' && w.still === 'wrench' && w.sits === 'sit', w);
   }
 
   if (part('locker')) {

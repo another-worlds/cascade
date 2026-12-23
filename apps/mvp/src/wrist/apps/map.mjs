@@ -6,7 +6,7 @@
 // row leads there (E). The route it draws is `wrist.route`.
 import {C, T, RAIL, HEAD, FOOT, PW, PH, alpha, tone, icon, nodeIcon, goodIcon, dist as fmt, span, groups, plural, cap1} from '../style.mjs';
 import {createSurface, FILTERS, DANGER} from '../map/surface.mjs';
-import {createSystemMap, GAP, MS, FLAT, lean as slope, plane, near} from '../map/system.mjs';
+import {createSystemMap, GAP, FLAT, lean as slope, plane, near} from '../map/system.mjs';
 import {createRelief, EXTENT} from '../map/relief.mjs';
 import {createMini} from '../map/mini.mjs';
 import {createVolume} from '../map/volume.mjs';
@@ -374,7 +374,7 @@ export function createMapApp(X) {
 
   // ---------------------------------------------------------------- drawing: labels and marks
   const free = (r) => r[0] > RECT.x + 6 && r[2] < RECT.x + RECT.w - 6 && r[1] > RECT.y + 8 && r[3] < RECT.y + RECT.h - 8 && !occ.some((o) => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]);
-  function label(ui, s, x, y, gap, color, {sides = 'rldu', size = T.xs, weight = 600, force = false, back = true} = {}) {
+  function label(ui, s, x, y, gap, color, {sides = 'rldu', size = T.xs, weight = 600, force = false} = {}) {
     // A mark at the very edge or under the controls says nothing of itself.
     if (force && (off(x, y, -12) || covers.some((o) => x > o[0] && x < o[2] && y > o[1] && y < o[3]))) force = false;
     const w = ui.measure(s, size, weight), h = size, q = gap * 0.72;
@@ -398,7 +398,7 @@ export function createMapApp(X) {
     }
     const p = at[pick], r = box(pick);
     occ.push(r);
-    if (back) ui.rect(r[0], r[1], r[2] - r[0], r[3] - r[1], 'rgba(5,14,19,0.62)', 5);
+    ui.rect(r[0], r[1], r[2] - r[0], r[3] - r[1], 'rgba(5,14,19,0.62)', 5);
     ui.text(s, p[0], p[1] + h * 0.88, size, color, {weight});
     return true;
   }
@@ -445,7 +445,12 @@ export function createMapApp(X) {
   function drawSystem(ui) {
     const c = ui.ctx, S = game.ship;
     system.drawStill(ui, view, g.t);
-    for (const [x0, n] of [[0, 'Планета'], [GAP, 'Луна']]) { const [x, y] = view.px(x0, 0); if (!off(x, y, 200)) label(ui, n, x, y, 24, C.soft, {sides: 'd', weight: 500}); }
+    // Their names stand over the globes, beside the stem of the pole.
+    for (const [x0, n] of [[0, 'Планета'], [GAP, 'Луна']]) {
+      const [x, y] = view.px(x0, 0), ty = y - system.bodyOf(x0).R * view.k - 30, w = ui.measure(n, T.s, 600), box = [x - 34 - w, ty - 34, x - 14, ty + 10];
+      if (off(x, ty, -20) || !free(box)) continue;
+      ui.text(n, x - 24, ty, T.s, C.soft, {align: 'right', weight: 600}); occ.push(box);
+    }
     const mine = system.flat(here.eye), at = view.px(...mine);
     mineAt(mine);
     const picked = items.find((i) => i.dest === g.dests[g.sel]?.id), cu = cur();
@@ -477,7 +482,8 @@ export function createMapApp(X) {
     const spotOf = (it) => { const o = order.find((q) => q.it === it); return [o.x, o.y]; };
     if (cu && cu !== picked) system.jump(c, at, spotOf(cu), alpha(C.soft, 0.5), [3, 12]);
     if (picked && X.jumping()) system.jump(c, at, spotOf(picked), C.route, [16, 12], S.mode === MODE.travel ? g.t : 0);
-    for (const {it, i, x, y, tx, ty, hid} of order) {
+    // The beacons first, so that a station covers a beacon behind it.
+    for (const {it, i, x, y, tx, ty, hid} of order.slice().reverse()) {
       if (off(x, y)) continue;
       if (Math.hypot(x - tx, y - ty) > 6) { c.strokeStyle = 'rgba(190,226,240,0.55)'; c.lineWidth = 2; c.beginPath(); c.moveTo(tx, ty); c.lineTo(x, y); c.stroke(); ui.circle(tx, ty, 4.5, C.text); }
       const small = it.kind === 'beacon' && view.k < 0.5;
@@ -494,9 +500,6 @@ export function createMapApp(X) {
       if (it.kind === 'beacon' && !on && view.k < 0.62) continue;
       label(ui, it.name, x, y, it.kind === 'beacon' ? 24 : 31, on ? C.cyan : it.kind === 'beacon' ? C.dim : C.text, {sides: {settlement: 'lud', outpost: 'dlr', station: 'udr', city_approach: 'dlr', belt_station: 'dlu'}[it.id] ?? 'rldu', force: on || it.kind !== 'beacon', weight: it.kind === 'beacon' ? 500 : 600});
     }
-    // How far the two bodies are, where the names left room for it.
-    const [ax, ay] = view.px((1750 + GAP - 760 * MS) / 2, 0);
-    if (!off(ax, ay, 0) && (GAP - 760 * MS - 1750) * view.k > 40) for (const gap of [14, 62, 104, 146]) if (label(ui, '60 000 км', ax, ay, gap, C.dim, {sides: 'ud', back: false, weight: 500})) break;
     me(ui, mine, null, 13);
   }
 
@@ -932,11 +935,11 @@ export function createMapApp(X) {
       out.buttons.push([isTarget(it) ? 'Снять цель' : 'Проложить путь', () => lead(it), true, 'lead']);
     } else {
       out.sub = it.kind === 'sub' ? 'Место округа' : it.id === 'ship' ? 'Стоит на площадке' : {work: 'Работа', trade: 'Лавка', water: 'Вода', rest: 'Отдых', move: 'Транспорт', order: 'Порядок'}[it.cat] ?? '';
-      if (Number.isFinite(it.d) && !(isTarget(it) && m.route)) out.rows.push(['Отсюда', fmt(it.d)]);
+      if (Number.isFinite(it.d) && !(isTarget(it) && X.onWay())) out.rows.push(['Отсюда', fmt(it.d)]);
       if (it.pos && here?.place === it.place && Number.isFinite(here.feet)) { const dy = it.pos[1] - here.feet; if (Math.abs(dy) > 4) out.rows.push(['Уровень', `${Math.abs(Math.round(dy))} м ${dy > 0 ? 'выше' : 'ниже'}`]); }
       out.buttons.push([isTarget(it) ? 'Снять цель' : 'Вести', () => lead(it), true, 'lead']);
     }
-    if (isTarget(it) && m.route) {
+    if (isTarget(it) && X.onWay()) {
       const ride = X.riding(), car = ride ? m.vehicles().find((v) => v.id === X.region?.vehicles?.riding?.id) : null;
       const way = `${fmt(m.route.len)} · `;
       if (ride) {

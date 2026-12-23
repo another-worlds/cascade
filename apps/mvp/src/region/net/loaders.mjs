@@ -3,7 +3,7 @@
 // stands in the dock, what is being loaded, what E does; the others show one
 // of a few shared pictures.
 import * as THREE from 'three';
-import {dist} from '../../game/math.mjs';
+import {dist, dot, sub} from '../../game/math.mjs';
 import {createPanel} from '../../ui/panel.mjs';
 import {COL} from './kit.mjs';
 import {createArms} from './arms.mjs';
@@ -74,10 +74,10 @@ export function createLoaders(R, K) {
       ui.rect(0, 0, PW, 88, '#10303c'); ui.rect(0, 88, PW, 6, hc);
       ui.text(K.dockName(p.dock), 30, 62, 54, COL.text, {weight: 700});
       ui.text(head, PW - 30, 60, 46, hc, {align: 'right', weight: 700, max: 400});
-      ui.text(a, 30, 172, 50, COL.text, {weight: 650, max: PW - 60});
-      if (b) ui.text(b, 30, 236, 46, COL.dim, {weight: 600, max: PW - 60});
+      ui.text(a, 30, 172, 50, COL.text, {weight: 650, max: PW - 60, min: 34});
+      if (b) ui.text(b, 30, 236, 46, COL.dim, {weight: 600, max: PW - 60, min: 30});
       if (k !== null) ui.bar(30, 276, PW - 60, 30, k, hc);
-      if (act) { ui.rect(20, 262, PW - 40, 120, '#123744', 14); ui.frame(22, 264, PW - 44, 116, COL.cyan, 3, 14); ui.text(act.text, PW / 2, 316, 46, COL.cyan, {align: 'center', weight: 700, max: PW - 70}); ui.text(act.sub, PW / 2, 362, 36, COL.green, {align: 'center', weight: 600, max: PW - 70}); }
+      if (act) { ui.rect(20, 262, PW - 40, 120, '#123744', 14); ui.frame(22, 264, PW - 44, 116, COL.cyan, 3, 14); ui.text(act.text, PW / 2, 316, 46, COL.cyan, {align: 'center', weight: 700, max: PW - 70, min: 32}); ui.text(act.sub, PW / 2, 362, 36, COL.green, {align: 'center', weight: 600, max: PW - 70, min: 26}); }
       else if (k === null) ui.text(p.filler ? 'Налив включают здесь' : 'Погрузчик нагрузит сам', 30, 350, 38, COL.dim, {weight: 500, max: PW - 60});
     }, {t: g.t});
     live.tex.needsUpdate = true;
@@ -90,12 +90,14 @@ export function createLoaders(R, K) {
       clock -= dt;
       if (clock > 0) return;
       clock = 0.1;
-      const eye = R.game.eyeWorld();
+      const {eye, dir} = R.eyeDir();
       let best = null;
       for (const p of panels) {
         const d = p.d = dist(p.sys, eye);
         p.mesh.visible = d < 90;
-        if (d < 14 && (!best || d < best.d)) best = p;
+        // Two panels of one island stand back to back: the one in view is the live one.
+        p.score = d - 1.5 * dot(sub(p.sys, eye), dir) / (d || 1);
+        if (d < 14 && (!best || p.score < best.score)) best = p;
       }
       if (near && near !== best) near.mesh.material = stills(near).idle;
       near = best;

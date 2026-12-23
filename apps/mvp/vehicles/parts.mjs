@@ -264,7 +264,7 @@ export function yoke(s, p, {tilt = 24, w = 0.36, deg = 46, name = 'yoke', parent
   (s.meta.turns ??= {})[name] = {node: name, axis: [0, sin(a), cos(a)], deg: -deg};
   // Where the driver's hands are: the middle of each handle, its way up, the way back to the wrist.
   const lean = (x, y, z) => [x, y * cos(a) + z * sin(a), z * cos(a) - y * sin(a)];
-  (s.meta.grips ??= {}).driver = [-1, 1].map((g) => ({node: name, p: add(p, lean(g * w * 0.4925, 0.05, -0.002)), a: lean(g * -0.08, 1, -0.08), b: lean(g * 0.31, 0, 0.95), r: 0.0215}));
+  (s.meta.grips ??= {}).driver = [-1, 1].map((g) => ({node: name, p: add(p, lean(g * w * 0.4925, 0.05, -0.002)), a: lean(g * -0.08, 1, -0.08), b: lean(g * 0.55, 0, 0.84), r: 0.0215}));
   s.into('int', () => {
     // The column stays, the yoke turns.
     s.place(p, [-tilt, 0, 0], () => {

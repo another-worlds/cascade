@@ -150,7 +150,8 @@ export function createShipsApp(X) {
 
   return {
     id: 'ships', title: 'Транспорт', icon: 'ship',
-    open(o = {}) { if (o.id) sel = o.id; X.dirty(); },
+    /** At the wheel it opens on the vehicle one sits in. */
+    open(o = {}) { sel = o.id ?? X.region?.vehicles?.riding?.id ?? sel; X.dirty(); },
     /** The figure of light that hangs over the page now (index.mjs asks each frame). */
     figure: () => fig,
     drag(dx) { if (holding) X.holo.turn(dx * 0.0062); },

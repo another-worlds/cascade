@@ -11,12 +11,13 @@ import * as THREE from 'three';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {createShadows} from '../src/game/shadows.mjs';
 import {createLightPool} from '../src/game/lights.mjs';
-import {buildVehicle, LIVERIES} from '../src/region/vehicle-models.mjs';
+import {buildVehicle, loadVehicles, LIVERIES} from '../src/region/vehicle-models.mjs';
 import {createRig} from '../src/region/hands/rig.mjs';
 import {createSeatHands} from '../src/region/cars/arms.mjs';
 import {drawScreen, PPM} from '../src/region/cars/dash.mjs';
 import head from '../vehicles/vehicles.json';
 
+await loadVehicles();
 const D = Math.PI / 180;
 const renderer = new THREE.WebGLRenderer({antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: true});
 renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);

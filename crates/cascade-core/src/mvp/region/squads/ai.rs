@@ -672,7 +672,7 @@ impl World {
         let l = d.seats.get(s).map_or_else(
             || {
                 let k = s - d.seats.len();
-                let side = if k.is_multiple_of(2) { -0.8 } else { 0.8 };
+                let side = if k % 2 == 0 { -0.8 } else { 0.8 };
                 [side, 0.0, d.len * 0.5 + 0.8 + (k / 2) as f64]
             },
             |s| s.exit,

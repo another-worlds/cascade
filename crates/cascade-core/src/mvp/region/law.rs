@@ -806,6 +806,30 @@ impl World {
                 },
             ));
         }
+        // The garrison's soldiers on foot.
+        for g in &self.region.squads.groups {
+            for (n, m) in g.men.iter().enumerate() {
+                let on_foot = g.side == Side::Garrison && m.fights() && m.seat.is_none();
+                let eye = mad(m.pos, norm(sub(m.pos, MOON_CENTER)), m.eye());
+                let d = dist(eye, at);
+                if !on_foot || d > max {
+                    continue;
+                }
+                let f = self.region.geo.axes(m.at[0], m.at[1]);
+                out.push((
+                    d,
+                    Witness {
+                        id: format!("{}/{n}", g.id),
+                        kind: "squad".into(),
+                        name: m.name.clone(),
+                        pos: eye,
+                        look: mad(scale(f.0, -m.yaw.sin()), f.2, -m.yaw.cos()),
+                        state: "look".into(),
+                        ..Witness::default()
+                    },
+                ));
+            }
+        }
         let scared = &self.region.law.scared;
         out.retain(|(_, w)| scared.get(&w.id).is_none_or(|t| *t < self.t));
         out.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -942,6 +966,7 @@ impl World {
         let mut deeds = std::mem::take(&mut self.region.law.deeds);
         let mut done: Vec<(Deed, Witness)> = Vec::new();
         for d in deeds.iter_mut() {
+            let loud = matches!(d.kind.as_str(), "gunfire" | "wound" | "murder");
             for k in 0..d.wits.len() {
                 let mut w = d.wits[k].clone();
                 // A driver's eyes move with the vehicle.
@@ -951,6 +976,13 @@ impl World {
                     let c = &self.region.fleet.cars[i];
                     w.pos = c.to_system(s.eye);
                     w.look = c.fwd();
+                }
+                // A shot turns every head.
+                if loud
+                    && w.kind != "camera"
+                    && let Some((p, _)) = shape
+                {
+                    w.look = sub(p, w.pos);
                 }
                 let sees = shape.is_some_and(|(p, car)| self.law_sees(&w, p, lit, car.is_some()));
                 match w.state.as_str() {
@@ -1999,6 +2031,7 @@ impl World {
             ..Said::default()
         };
         self.law_rep("garrison", 70, "помощь посту");
+        self.debug_credits(200);
         let desks = self.places.terminals_of("law");
         let desk = ["settlement", "garrison"]
             .iter()

@@ -40,6 +40,8 @@ function contextGL(canvas) {
     getParameter: (p) => { const k = names.get(p) ?? ''; if (k === 'VERSION') return 'WebGL 2.0 (nobody draws)'; if (k === 'SHADING_LANGUAGE_VERSION') return 'WebGL GLSL ES 3.00'; if (k === 'VIEWPORT' || k === 'SCISSOR_BOX') return [0, 0, canvas.width, canvas.height]; if (/RENDERER|VENDOR/.test(k)) return 'none'; return BIG[k] ?? 0; },
     getShaderPrecisionFormat: () => ({rangeMin: 127, rangeMax: 127, precision: 23}), getSupportedExtensions: () => [], getExtension: () => gl,
     getShaderParameter: () => true, getProgramParameter: (p, k) => (/ACTIVE_/.test(names.get(k) ?? '') ? 0 : true), getShaderInfoLog: () => '', getProgramInfoLog: () => '', getShaderSource: () => '', getError: () => 0,
+    // The texts of the programs go to `globalThis.__programs`, if somebody asks for them (tools/shaders.mjs).
+    createShader: (t) => ({kind: names.get(t)}), shaderSource: (o, text) => { if (globalThis.__programs) o.text = text; }, attachShader: (p, o) => { if (globalThis.__programs) (p.shaders ??= []).push(o); }, linkProgram: (p) => { globalThis.__programs?.push(p.shaders); },
     checkFramebufferStatus: () => id('FRAMEBUFFER_COMPLETE'), getAttribLocation: () => 0, getUniformLocation: () => ({}), getUniformBlockIndex: () => 0, clientWaitSync: () => id('ALREADY_SIGNALED'), getSyncParameter: () => id('SIGNALED'), getBufferSubData: nop, readPixels: nop, getActiveUniform: () => ({name: 'none', type: 0, size: 1}), getActiveAttrib: () => ({name: 'none', type: 0, size: 1}),
   };
   const gl = new Proxy(own, {get: (t, k) => {
@@ -108,7 +110,7 @@ function install(dist, query) {
   set('WebGL2RenderingContext', class {}); set('WebGLRenderingContext', class {});
   const was = globalThis.fetch;
   set('fetch', async (u, o) => {
-    const s = String(u?.url ?? u);
+    const s = new URL(String(u?.url ?? u), globalThis.location.href).href;
     if (s.startsWith('file:')) return new Response(await readFile(fileURLToPath(s.split('?')[0])), {headers: {'Content-Type': s.includes('.wasm') ? 'application/wasm' : 'application/octet-stream'}});
     if (s.startsWith('blob:') || s.startsWith('data:')) return new Response(new Uint8Array(0));
     return was(u, o);

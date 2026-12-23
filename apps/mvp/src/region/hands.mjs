@@ -74,6 +74,17 @@ export function createHands(R) {
     return r;
   }
   const play = (m) => { rig.play(m); return true; };
+  /**
+   * Free hands at a waking and at a debugger's start: a small thing goes to the
+   * belt or the pack, a big one (or one without room) is left at the feet.
+   */
+  function empty() {
+    rig.stop(); after.length = 0; X.t = -1;
+    const big = !!person().hands;
+    if (!big && !person().hand) return;
+    if (big || !R.act('thing_stow', {}, null, 2.5, {quiet: true}).ok) R.act('thing_drop', {}, null, 2.5, {quiet: true});
+    adopt(false); store.sync();
+  }
   /** Now, or right after the movement that plays. */
   const soon = (fn) => { if (!rig.cur) fn(); else if (after.length < 1) after.push(fn); return true; };
 
@@ -226,7 +237,7 @@ export function createHands(R) {
   }
   /** The last thing put away, back into the hand; or away with what is in it. */
   function quick() {
-    const p = person(), all = [...(p.belt ?? []), p.hip, ...(p.back?.items ?? [])].filter(Boolean);
+    const p = person(), all = [...(p.belt ?? []), p.hip, p.sling, ...(p.back?.items ?? [])].filter(Boolean);
     const d = all.find((x) => x.id === lastAway) ?? (p.belt ?? []).find(Boolean);
     if (!d) { if (held) return stow(); R.toast('На поясе ничего нет'); return true; }
     return draw(d, {thing: d.id}, whereOf(d.loc));
@@ -377,6 +388,7 @@ export function createHands(R) {
     ],
     /** The hands let go of a thing by themselves (an arrest, a death). */
     sync() { adopt(false); store.sync(); },
+    empty,
 
     press(code) {
       if (!free()) return false;

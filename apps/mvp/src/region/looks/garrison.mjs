@@ -66,7 +66,7 @@ export function garrison(B, P) {
   for (const w of [S.dock_1.path, S.dock_1.out]) B.ruts(w, 2.9, 0.9);
   for (const [x, z, r] of [[-2, -17.5, 4], [-5.9, 50.4, 2.2], [5.9, 44, 2.2], [20, 26, 5], [-35, 41, 3], [32, -23, 6]]) B.trodden(x, z, r, r, 0.6);
   // Two on their rounds, one between the rooms.
-  B.walks = [{a: [22, 28], b: [-10, 30], n: 1, v: 1.1, figure: 'stoker', suit: true}, {a: [-39, -36.8], b: [14, -36.8], n: 1, v: 1.2, figure: 'mechanic'}];
+  B.walks = [{id: 'guard_yard', a: [22, 28], b: [-10, 30], n: 1, v: 1.1, figure: 'stoker', suit: true}, {a: [-39, -36.8], b: [14, -36.8], n: 1, v: 1.2, figure: 'mechanic'}];
   B.noPeople = new Set(['guard_yard']);
   B.figures = {duty_officer: 'clerk', armourer: 'mechanic', garrison_eater: 'docker', garrison_rest: 'woman', garrison_mechanic: 'mechanic'};
   B.nav = [[-40, 19.6, 40, 0, 0], [-47.4, 5, 47.4, 0, 0.3], [47.4, 5, 47.4, 0, 0.6], [47.4, 5, -51.4, 0, 0.1], [-47.4, 5, -51.4, 0, 0.8]];
