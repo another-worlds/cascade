@@ -2185,17 +2185,15 @@ impl World {
                 && !matches!(&t.loc, TLoc::Spot { place, .. } if *place == self.region.forge.data.place)
         });
         match stage {
-            // Before the camp's board: the story is there to be taken.
+            // Before the camp's board: the story has begun, its job waits to be taken.
             "start" => {
                 if let Some(i) = self.region.story.index("forge") {
                     self.region.story.runs[i] = super::story::Run {
                         status: "open".into(),
                         ..Default::default()
                     };
-                    if self.region.story.active == Some(i) {
-                        self.region.story.active = None;
-                    }
                 }
+                let _ = self.story_begin("forge");
                 return Some(Ok(json!({"place": "camp", "terminal": "camp_jobs"})));
             }
             "make" => {

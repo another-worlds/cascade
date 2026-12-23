@@ -658,7 +658,9 @@ fn a_bullet_in_a_soldier_is_a_wound_of_the_second_level() {
     w.region_hit(&format!("squad:{id}/3"), 12, chest, "player");
     run(&mut w, 3.0);
     let r = &w.region.law.records;
-    let seen = r.first().map(|r| (r.kind.as_str(), r.org.as_str(), r.level));
+    let seen = r
+        .first()
+        .map(|r| (r.kind.as_str(), r.org.as_str(), r.level));
     assert_eq!(seen, Some(("wound", "garrison", 2)), "{r:?}");
     assert_eq!(w.law_rep_of("garrison"), -100);
     assert!(w.region.squads.groups[k].hostile, "they fire back");
