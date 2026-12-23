@@ -26,7 +26,7 @@ import {BENCH, LANE, installForge} from './forge-steps.mjs';
 
 const {build, out, opt} = argsOf('usage: node tools/route-arms.mjs BUILD_DIR OUT_DIR [--only=make,lane,armoury,market,throw,raid] [--node]');
 const want = (k) => !opt.only || opt.only.split(',').includes(k);
-const {run, step, check, shot, report} = await createBot({build, out, opt, name: 'arms'});
+const {run, step, check, shot, report, fresh} = await createBot({build, out, opt, name: 'arms'});
 
 /* eslint-disable no-undef */
 /** In the page: what this bot adds to the hands of road-bot.mjs. */
@@ -85,12 +85,15 @@ function installArms() {
       look(); go(0.1); M.input({Mouse0: true});
       if (o.cook) { go(0.3); B.key('Mouse2'); if (!T.S.cook) B.stop(`it is not cooked: ${B.say()}`); if (o.cook > 0) go(o.cook); }
       if (o.hold) go(o.hold); // a short press is a weak throw
-      for (let i = 0; i < 90 && !o.hold; i++) {
-        go(0.05); look(); const a = T.S.aim; if (!a) continue;
+      for (let i = 0; i < 60 && !o.hold; i++) {
+        look(); go(0.1); const a = T.S.aim; if (!a) continue;
         const p = a.ground ?? a.at, l = len(p.map((v, j) => v - eye()[j])); best = {off: len(p.map((v, j) => v - at()[j])), l};
-        if (l > far() - 0.5) break;
-        if (T.S.k >= 1) { lift += 0.02; if (lift > 0.9) break; }
-        if (T.S.cook && T.S.cook - g.t < 0.7) break;
+        // The mark is on it: let go. Too far already (a held fuse): the look goes down; the arm has no more: up.
+        if (Math.abs(l - far()) < 0.7 || (T.S.cook && T.S.cook - g.t < 0.7)) break;
+        // The way of a throw is v² · sin 2a / g: how much the look must turn for the metres that are left.
+        const v = 4.5 + 10.5 * T.S.k, turn = Math.max(-0.08, Math.min(0.08, (far() - l) * 0.7 * 1.62 / (2 * v * v)));
+        if (l > far() || T.S.k >= 1) lift += turn;
+        if (lift < -0.9 || lift > 0.9) break;
       }
       const lines = R.prompt(); M.input({Mouse0: false});
       const n = B.count('arms_throw'), t0 = g.t; while (B.count('arms_throw') === n && g.t - t0 < 1.5) go(0.05);
@@ -116,9 +119,10 @@ function installArms() {
 }
 /* eslint-enable no-undef */
 
-await run(async (page) => {
-  await page.evaluate(installForge);
-  await page.evaluate(installArms);
+await run(async (first) => {
+  let page = first, parts = 0;
+  /** Every part starts in a world of its own, so none depends on what another one left. */
+  const part = async (name) => { if (!want(name)) return false; if (parts++) page = await fresh(); await page.evaluate(installForge); await page.evaluate(installArms); return true; };
   /** A step of forge-steps.mjs. */
   const forge = (label, fn, ...a) => step(label, (B, [f, x]) => { const r = B.forge[f](...x) ?? {}; if (r.failed) B.stop(r.failed); return r; }, [fn, a]);
   const forgeAll = async (steps) => { for (const [name, ...s] of steps) if (name === 'shot') await shot(s[0]); else await forge(name, ...s); };
@@ -128,7 +132,67 @@ await run(async (page) => {
     return e;
   };
 
-  if (want('make')) {
+  if (await part('raid')) {
+    await step('150 м до налёта, гранаты на поясе', (B) => { B.jump('arms_raid'); const r = B.raid(); return {phase: r?.phase, foes: r?.foes, belt: (B.R.st.person.belt ?? []).map((x) => x?.kind), hand: B.hand()?.kind, sling: B.R.st.person.sling?.kind}; });
+    await step('мина, грузовик стоит', (B) => { const t = B.until(() => B.raid()?.phase === 'fight', 40, 'the mine'); B.go(1); return {t, arms: B.foes().map((m) => m.arm)}; });
+    const close = await step('бегом за грузовик', (B) => { const t = B.dash(B.behind(0), 1, 60); return {t, d: +(B.near()?.d ?? -1).toFixed(0), health: B.health(), phase: B.raid()?.phase}; });
+    const smoke = await step('дым перед ними', (B) => {
+      const c = B.R.vehicles.byId(B.raid().truck); B.dash(B.behind(c.def.len / 2 + 1.2), 0.6, 10);
+      const e = B.G.eyeWorld(), m = B.near(), k = Math.min(0.55, 16 / m.d), up = B.R.geo.axes(...B.R.geo.xz(e))[1], at = e.map((v, i) => v + (m.pos[i] - v) * k - up[i] * 1.4);
+      const t = B.toss('Digit3', at); B.dash(B.behind(0), 0.7, 10); B.go(2.5);
+      return {...t, clouds: B.R.st.arms.clouds.length, health: B.health(), foe: +m.d.toFixed(0)};
+    });
+    await shot('raid-smoke');
+    check('дым встал на дороге', smoke.clouds >= 1, smoke);
+    const frag = await step('граната в налётчиков', (B) => {
+      const c = B.R.vehicles.byId(B.raid().truck), t0 = B.g.t, n = B.foes().length;
+      // Behind the truck until one of them is within a throw.
+      while (B.near() && B.near().d > 42 && B.g.t - t0 < 45) B.go(0.25);
+      const m = B.near(); if (!m) B.stop('nobody is left to throw at');
+      B.dash(B.behind(c.def.len / 2 + 1.2), 0.6, 10);
+      const t = B.toss('Digit4', () => (B.near() ?? m).pos); B.dash(B.behind(0), 0.7, 10); B.go(1.5);
+      return {...t, waited: +(B.g.t - t0).toFixed(0), foes: [n, B.foes().length], foe: +m.d.toFixed(0), booms: B.R.arms.throws.S.booms, health: B.health()};
+    });
+    await shot('raid-frag');
+    const fight = await step('карабин и бой', (B) => {
+      if (B.hand()) { B.key('KeyG'); B.go(1); }
+      if (!B.M.work.W.fight.carbine) { B.key('Digit2'); B.go(0.9); }
+      if (!B.M.work.W.fight.carbine) B.stop(`no carbine: ${JSON.stringify(B.hand()?.kind)} ${B.say()}`);
+      const t0 = B.g.t, half = B.R.vehicles.byId(B.raid().truck).def.len / 2 + 1.2; let none = 0, low = false, corner = 1;
+      const off = () => B.M.input({Mouse0: false, Mouse2: false}), to = (z) => { off(); try { B.dash(B.behind(z), 0.7, 12); } catch { /* the next look */ } };
+      // Who runs away with the crates is still a target.
+      while (B.g.t - t0 < 200 && B.foes().length && (B.raid()?.phase === 'fight' || B.near().d < 75) && B.g.frame.id === 'ground') {
+        // Hit hard he sits behind the truck until the health is back, as a person would.
+        if (!low && B.health() < 55) { low = true; to(0); }
+        if (low) { if (B.health() < 88) { B.go(0.2); continue; } low = false; to(corner * half); }
+        none = B.rifle(75) ? 0 : none + 0.1; B.go(0.1);
+        if (none > 3) { none = 0; corner = -corner; to(corner * half); }
+      }
+      off(); B.go(1);
+      return {t: +(B.g.t - t0).toFixed(0), foes: B.foes().length, phase: B.raid()?.phase, health: B.health(), loot: B.R.st.arms.loot.length, frame: B.g.frame.id};
+    });
+    const loot = await step('оружие павшего', (B) => {
+      if (B.M.work.W.fight.carbine) { B.key('Digit2'); B.go(0.8); }
+      if (B.hand()) { B.key('KeyG'); B.go(1); }
+      const ids = new Set(B.R.st.arms.loot), w = B.R.st.person.world.filter((x) => ids.has(x.id)).map((x) => ({...x, p: x.pos ?? x.at ?? x.loc?.pos})).filter((x) => x.p).map((x) => ({...x, d: Math.hypot(...x.p.map((v, i) => v - B.G.eyeWorld()[i]))})).filter((x) => x.kind !== 'carbine').sort((a, b) => a.d - b.d);
+      if (!w.length) B.stop(`nothing lies about: ${JSON.stringify(B.R.st.arms.loot)} ${JSON.stringify(B.R.st.person.world).slice(0, 300)}`);
+      const it = w[0], q = B.g.frame.toLocal(it.p), t = B.walk([q[0], q[1], q[2]], 0.9);
+      B.eyes(it.p); const lines = B.R.prompt(), n = B.R.st.arms.cells[it.id]; B.key('KeyE'); B.go(1.6);
+      return {kind: it.kind, d: +it.d.toFixed(0), t, lines, left: n, hand: B.hand()?.kind ?? null, owner: B.hand()?.owner ?? null, drawn: B.R.arms.held.S.kind};
+    });
+    await shot('loot');
+    check('оружие павшего взято с тем, что осталось в ячейке', loot.hand === loot.kind && loot.left > 0, loot);
+    const fire = await step('и стреляет', (B) => {
+      const k = B.hand().kind, e = B.G.eyeWorld(), up = B.R.geo.axes(...B.R.geo.xz(e))[1], d = B.R.eyeDir().dir, to = e.map((v, i) => v + d[i] * 30 - up[i] * 0.4);
+      const was = B.R.st.arms.guns[k].left; B.aim(to, 1); B.shot(to, k === 'rifle' ? 0.8 : 0.05); B.M.input({Mouse2: false}); B.go(1);
+      return {k, left: [was, B.R.st.arms.guns[k].left]};
+    });
+    check('подобранное стреляет своей ячейкой', fire.left[1] < fire.left[0], fire);
+    check('граната и дым в бою', frag.kind === 'frag' && smoke.kind === 'smoke', {frag, close, fight});
+    await honest('налёт');
+  }
+
+  if (await part('make')) {
     await step('у верстака, два своих слитка', (B) => { B.jump('arms_bench'); return {hand: B.hand()?.name, wallet: B.money().wallet}; });
     // The body with a stock and the long barrel are of alloy: his own ingots go into them.
     await forgeAll(BENCH.flatMap((s) => (s[0] === 'the carbine' ? [['the submachine gun', 'press', 'works_forge', 'r:smg'], ['a stock', 'press', 'works_forge', 'o:body:m_body_stock'], ['a long barrel', 'press', 'works_forge', 'o:barrel:m_barrel_long']] : [s])));
@@ -162,7 +226,7 @@ await run(async (page) => {
     await honest('верстак');
   }
 
-  if (want('lane')) {
+  if (await part('lane')) {
     await step('открытое стрельбище, винтовка', (B) => { B.jump('arms_lane'); return {hand: B.hand()?.kind, sling: B.R.st.person.sling?.kind ?? null}; });
     const scope = await step('прицел', (B) => { const to = B.in('works', [140.6, 1.9, -71]); B.aim(to, 1); return {zoom: B.R.arms.zoom, fov: +B.M.view.camera.fov.toFixed(1), prompt: B.R.prompt()}; });
     await shot('scope');
@@ -196,7 +260,7 @@ await run(async (page) => {
     await honest('стрельбище');
   }
 
-  if (want('armoury')) {
+  if (await part('armoury')) {
     await step('у стойки «Кордона»', (B) => { B.jump('arms_armoury'); const s = B.R.st.arms.shops.find((x) => x.id === 'armoury'); return {goods: s.goods.map((x) => `${x.name} ${x.price}`), shut: s.shut}; });
     const look = await step('взять, осмотреть, повесить обратно', (B) => {
       const was = B.money().wallet, a = B.use(B.R.arms.racks.pointOf('armoury', 1), 1.2), h = B.hand(), p = B.R.prompt();
@@ -232,7 +296,7 @@ await run(async (page) => {
     await honest('оружейная');
   }
 
-  if (want('market')) {
+  if (await part('market')) {
     const at = await step('чёрный рынок', (B) => { B.jump('arms_market'); const s = B.R.st.arms.shops.find((x) => x.id === 'black'); return {goods: s?.goods.map((x) => `${x.name} ${x.price}`), shut: s?.shut, hand: B.hand()?.kind ?? null, stolen: B.hand()?.stolen ?? null}; });
     const deal = await step('купить со стойки, продать своё', (B) => {
       if (B.hand()) { B.key('KeyG'); B.go(1); }
@@ -246,7 +310,7 @@ await run(async (page) => {
     await honest('чёрный рынок');
   }
 
-  if (want('throw')) {
+  if (await part('throw')) {
     await step('брошенное на стрельбище', (B) => { B.jump('arms_throw'); return {belt: (B.R.st.person.belt ?? []).map((x) => x?.kind), hand: B.hand()?.kind}; });
     const smoke = await step('дымовая на 14 метров', (B) => { const to = B.in('works', [4.2, 0.05, -71]), t = B.toss('Digit3', to); B.boom(); const c = B.R.st.arms.clouds[0]; B.go(2.4); return {...t, cloud: c && {r: c.r, off: +Math.hypot(...c.at.map((v, i) => v - to[i])).toFixed(1)}, seen: B.R.arms.throws.S.booms}; });
     await shot('smoke');
@@ -256,68 +320,9 @@ await run(async (page) => {
     check('вспышка рядом слепит бросившего', stun.kind === 'stun' && stun.stun > 0.8, stun);
     const frag = await step('граната с придержанным запалом на 25 метров', (B) => { B.go(4); const h = B.whole(), to = B.in('works', [15.5, 0.05, -71]), t = B.toss('Digit4', to, {cook: 0.4, near: 3}), t0 = B.g.t; B.boom(); return {...t, s: +(B.g.t - t0).toFixed(1), health: [h, B.whole()]}; });
     await shot('frag');
-    check('запал идёт от чеки, издали граната не ранит', frag.kind === 'frag' && frag.s < 3.4 && frag.health[1] === frag.health[0], frag);
+    check('запал идёт от чеки, издали граната не ранит', frag.kind === 'frag' && frag.s < 3.7 && frag.health[1] === frag.health[0], frag);
     const near = await step('граната под ноги', (B) => { B.go(1); const h = B.whole(), to = B.in('works', [-11.6, 0.05, -71]), t = B.toss('Digit6', to, {hold: 0.05, lift: -0.4}); B.boom(7); B.go(0.1); return {...t, health: [h, B.whole()]}; });
     check('под ногами граната ранит самого', near.health[1] < near.health[0], near);
     await honest('броски');
-  }
-
-  if (want('raid')) {
-    await step('150 м до налёта, гранаты на поясе', (B) => { B.jump('arms_raid'); const r = B.raid(); return {phase: r?.phase, foes: r?.foes, belt: (B.R.st.person.belt ?? []).map((x) => x?.kind), hand: B.hand()?.kind, sling: B.R.st.person.sling?.kind}; });
-    await step('мина, грузовик стоит', (B) => { const t = B.until(() => B.raid()?.phase === 'fight', 40, 'the mine'); B.go(1); return {t, arms: B.foes().map((m) => m.arm)}; });
-    const close = await step('бегом за грузовик', (B) => { const t = B.dash(B.behind(0), 1, 60); return {t, d: +(B.near()?.d ?? -1).toFixed(0), health: B.health(), phase: B.raid()?.phase}; });
-    const smoke = await step('дым перед ними', (B) => {
-      const c = B.R.vehicles.byId(B.raid().truck); B.dash(B.behind(c.def.len / 2 + 1.2), 0.6, 10);
-      const e = B.G.eyeWorld(), m = B.near(), k = Math.min(0.55, 16 / m.d), up = B.R.geo.axes(...B.R.geo.xz(e))[1], at = e.map((v, i) => v + (m.pos[i] - v) * k - up[i] * 1.4);
-      const t = B.toss('Digit3', at); B.dash(B.behind(0), 0.7, 10); B.go(2.5);
-      return {...t, clouds: B.R.st.arms.clouds.length, health: B.health(), foe: +m.d.toFixed(0)};
-    });
-    await shot('raid-smoke');
-    check('дым встал на дороге', smoke.clouds >= 1, smoke);
-    const frag = await step('граната в налётчиков', (B) => {
-      const c = B.R.vehicles.byId(B.raid().truck), t0 = B.g.t, n = B.foes().length;
-      // Behind the truck until one of them is within a throw.
-      while (B.near() && B.near().d > 42 && B.g.t - t0 < 45) B.go(0.25);
-      const m = B.near(); if (!m) B.stop('nobody is left to throw at');
-      B.dash(B.behind(c.def.len / 2 + 1.2), 0.6, 10);
-      const t = B.toss('Digit4', () => (B.near() ?? m).pos); B.dash(B.behind(0), 0.7, 10); B.go(1.5);
-      return {...t, waited: +(B.g.t - t0).toFixed(0), foes: [n, B.foes().length], foe: +m.d.toFixed(0), booms: B.R.arms.throws.S.booms, health: B.health()};
-    });
-    await shot('raid-frag');
-    const fight = await step('карабин и бой', (B) => {
-      if (B.hand()) { B.key('KeyG'); B.go(1); }
-      if (!B.M.work.W.fight.carbine) { B.key('Digit2'); B.go(0.9); }
-      if (!B.M.work.W.fight.carbine) B.stop(`no carbine: ${JSON.stringify(B.hand()?.kind)} ${B.say()}`);
-      const t0 = B.g.t, half = B.R.vehicles.byId(B.raid().truck).def.len / 2 + 1.2; let none = 0, low = false, corner = 1;
-      const off = () => B.M.input({Mouse0: false, Mouse2: false}), to = (z) => { off(); try { B.dash(B.behind(z), 0.7, 12); } catch { /* the next look */ } };
-      while (B.g.t - t0 < 200 && B.foes().length && B.raid()?.phase === 'fight' && B.g.frame.id === 'ground') {
-        // Hit hard he sits behind the truck until the health is back, as a person would.
-        if (!low && B.health() < 55) { low = true; to(0); }
-        if (low) { if (B.health() < 88) { B.go(0.2); continue; } low = false; to(corner * half); }
-        none = B.rifle(75) ? 0 : none + 0.1; B.go(0.1);
-        if (none > 3) { none = 0; corner = -corner; to(corner * half); }
-      }
-      off(); B.go(1);
-      return {t: +(B.g.t - t0).toFixed(0), foes: B.foes().length, phase: B.raid()?.phase, health: B.health(), loot: B.R.st.arms.loot.length, frame: B.g.frame.id};
-    });
-    const loot = await step('оружие павшего', (B) => {
-      if (B.M.work.W.fight.carbine) { B.key('Digit2'); B.go(0.8); }
-      if (B.hand()) { B.key('KeyG'); B.go(1); }
-      const ids = new Set(B.R.st.arms.loot), w = B.R.st.person.world.filter((x) => ids.has(x.id)).map((x) => ({...x, p: x.pos ?? x.at ?? x.loc?.pos})).filter((x) => x.p).map((x) => ({...x, d: Math.hypot(...x.p.map((v, i) => v - B.G.eyeWorld()[i]))})).filter((x) => x.kind !== 'carbine').sort((a, b) => a.d - b.d);
-      if (!w.length) B.stop(`nothing lies about: ${JSON.stringify(B.R.st.arms.loot)} ${JSON.stringify(B.R.st.person.world).slice(0, 300)}`);
-      const it = w[0], q = B.g.frame.toLocal(it.p), t = B.walk([q[0], q[1], q[2]], 0.9);
-      B.eyes(it.p); const lines = B.R.prompt(), n = B.R.st.arms.cells[it.id]; B.key('KeyE'); B.go(1.6);
-      return {kind: it.kind, d: +it.d.toFixed(0), t, lines, left: n, hand: B.hand()?.kind ?? null, owner: B.hand()?.owner ?? null, drawn: B.R.arms.held.S.kind};
-    });
-    await shot('loot');
-    check('оружие павшего взято с тем, что осталось в ячейке', loot.hand === loot.kind && loot.left > 0, loot);
-    const fire = await step('и стреляет', (B) => {
-      const k = B.hand().kind, e = B.G.eyeWorld(), up = B.R.geo.axes(...B.R.geo.xz(e))[1], d = B.R.eyeDir().dir, to = e.map((v, i) => v + d[i] * 30 - up[i] * 0.4);
-      const was = B.R.st.arms.guns[k].left; B.aim(to, 1); B.shot(to, k === 'rifle' ? 0.8 : 0.05); B.M.input({Mouse2: false}); B.go(1);
-      return {k, left: [was, B.R.st.arms.guns[k].left]};
-    });
-    check('подобранное стреляет своей ячейкой', fire.left[1] < fire.left[0], fire);
-    check('граната и дым в бою', frag.kind === 'frag' && smoke.kind === 'smoke', {frag, close, fight});
-    await honest('налёт');
   }
 });

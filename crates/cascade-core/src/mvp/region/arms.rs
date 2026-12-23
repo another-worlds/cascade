@@ -425,6 +425,11 @@ impl World {
         if scenario != "arms" {
             return None;
         }
+        // A whole suit and full spares, whatever was before.
+        self.fight.fighter = crate::mvp::fight::Fighter {
+            deaths: self.fight.fighter.deaths,
+            ..Default::default()
+        };
         Some(match stage {
             "bench" => {
                 self.forge_give(2);
