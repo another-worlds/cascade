@@ -1080,7 +1080,7 @@ impl World {
                 }
             }
             Side::Garrison => {
-                let kind = if down { "murder" } else { "assault" };
+                let kind = if down { "murder" } else { "wound" };
                 self.law_crime(kind, "garrison", at, "стрельба по гарнизону");
                 self.raid_join(None);
                 let band = self.region.squads.groups[k].band;

@@ -1,7 +1,8 @@
 // The light that reaches each corner of a model: rays from it over its half
 // of the sky against the model itself, 255 open … 0 closed. A wheel and other
 // parts that turn see only themselves; everything else sees the whole model
-// at rest. A tree of boxes keeps it to seconds.
+// at rest. `guest(node)`: parts that are not always there (the driver) take
+// their light from everything and keep it from nobody. A tree of boxes keeps it to seconds.
 
 const LEAF = 6;
 
@@ -45,7 +46,7 @@ function tree(P) {
  * them, 0…255 as the root of its share: {layer: Uint8Array}. The page turns
  * it up and down with the lamps, so a room is lit without a light source.
  */
-export function lamps(layers, lamp, {full = 0.16} = {}) {
+export function lamps(layers, lamp, {full = 0.16, known = null, guest = () => false} = {}) {
   const out = {}, S = [];
   for (const [name, L] of Object.entries(layers)) {
     out[name] = new Uint8Array(L.pos.length / 3);
@@ -65,12 +66,14 @@ export function lamps(layers, lamp, {full = 0.16} = {}) {
     }
   }
   if (!S.length) return out;
-  const T = tree(solid(layers, () => true));
+  const alone = tree(solid(layers, (n) => !guest(n))), manned = tree(solid(layers, () => true));
   for (const [name, L] of Object.entries(layers)) {
     if (name === 'glass') continue;
     const res = out[name], n = L.pos.length / 3;
     for (let i = 0; i < n; i++) {
-      const nx = L.nor[i * 3], ny = L.nor[i * 3 + 1], nz = L.nor[i * 3 + 2];
+      const was = known?.(name, L, i);
+      if (was) { res[i] = was[1]; continue; }
+      const T = guest(L.node[i]) ? manned : alone, nx = L.nor[i * 3], ny = L.nor[i * 3 + 1], nz = L.nor[i * 3 + 2];
       const ox = L.pos[i * 3] + nx * 0.006, oy = L.pos[i * 3 + 1] + ny * 0.006, oz = L.pos[i * 3 + 2] + nz * 0.006;
       let sum = 0;
       for (const [x, y, z, a, b, c, area] of S) {
@@ -132,8 +135,8 @@ function hit(T, ox, oy, oz, dx, dy, dz, far, any = false) {
  * share of the sky it hides from each, 0…255, the rearmost row first. Indoors
  * the light has no shadows, and without this a vehicle hangs over the floor.
  */
-export function ground(layers, {step = 0.06, edge = 0.55, fast = false} = {}) {
-  const T = tree(solid(layers, () => true)), b = [1e9, 1e9, -1e9, -1e9];
+export function ground(layers, {step = 0.06, edge = 0.55, fast = false, guest = () => false} = {}) {
+  const T = tree(solid(layers, (n) => !guest(n))), b = [1e9, 1e9, -1e9, -1e9];
   for (let i = 0; i < T.P.length; i += 3) {
     if (T.P[i + 1] > 1.7) continue; // an antenna shades nothing
     b[0] = Math.min(b[0], T.P[i]); b[1] = Math.min(b[1], T.P[i + 2]); b[2] = Math.max(b[2], T.P[i]); b[3] = Math.max(b[3], T.P[i + 2]);
@@ -152,15 +155,30 @@ export function ground(layers, {step = 0.06, edge = 0.55, fast = false} = {}) {
   return {x, z, w: nx * step, d: nz * step, nx, nz, data};
 }
 
+/**
+ * A trinket is smaller than the steps between the rays, and spots of light
+ * fall on it: its corners get the best `a + b · normal` for what was measured
+ * on all of them.
+ */
+export function even(L, val, node) {
+  const own = [], A = Array.from({length: 4}, () => new Float64Array(5));
+  for (let i = 0; i < val.length; i++) if (L.node[i] === node) own.push(i);
+  const dir = (i) => [1, L.nor[i * 3], L.nor[i * 3 + 1], L.nor[i * 3 + 2]];
+  for (const i of own) { const v = dir(i); for (let r = 0; r < 4; r++) { for (let c = 0; c < 4; c++) A[r][c] += v[r] * v[c]; A[r][4] += v[r] * val[i]; } }
+  for (let r = 0; r < 4; r++) A[r][r] += 1e-3 * (own.length + 1);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) if (r !== c) { const k = A[r][c] / A[c][c]; for (let j = c; j < 5; j++) A[r][j] -= k * A[c][j]; }
+  for (const i of own) val[i] = Math.round(Math.min(255, Math.max(0, dir(i).reduce((sum, v, r) => sum + v * A[r][4] / A[r][r], 0))));
+}
+
 /** {layer: Uint8Array} of the open sky at each corner. */
-export function light(layers, nodes, {fast = false, detail = 0} = {}) {
+export function light(layers, nodes, {fast = false, detail = 0, known = null, guest = () => false} = {}) {
   const out = {};
   for (const [name, L] of Object.entries(layers)) out[name] = new Uint8Array(L.pos.length / 3).fill(255);
   if (fast || detail === 2) return out;
   // Which wheel a node belongs to, or −1.
   const wheelOf = nodes.map((n) => { let k = n; while (k) { const m = /^(spin|squash)_(\d+)$/.exec(k.name); if (m) return +m[2]; k = nodes.find((x) => x.name === k.parent); } return -1; });
   const wheels = [...new Set(wheelOf)].filter((w) => w >= 0);
-  const whole = tree(solid(layers, () => true));
+  const whole = tree(solid(layers, (n) => !guest(n))), manned = tree(solid(layers, () => true));
   // All wheels are alike: the first one's own light would do, but the mirror is not exact; measure each.
   const own = new Map(wheels.map((w) => [w, tree(solid(layers, (n) => wheelOf[n] === w))]));
   const N = detail === 0 ? 72 : 40;
@@ -173,12 +191,14 @@ export function light(layers, nodes, {fast = false, detail = 0} = {}) {
     const far = inside ? 0.75 : 0.9;
     const res = out[name], n = L.pos.length / 3, seen = new Map();
     for (let i = 0; i < n; i++) {
+      const old = known?.(name, L, i);
+      if (old) { res[i] = old[0]; continue; }
       const w = wheelOf[L.node[i]];
       // Neighbouring faces share their corners: each place and direction is measured once.
-      const key = `${Math.round(L.pos[i * 3] * 1000)},${Math.round(L.pos[i * 3 + 1] * 1000)},${Math.round(L.pos[i * 3 + 2] * 1000)},${Math.round(L.nor[i * 3] * 40)},${Math.round(L.nor[i * 3 + 1] * 40)},${Math.round(L.nor[i * 3 + 2] * 40)},${w}`;
+      const key = `${Math.round(L.pos[i * 3] * 1000)},${Math.round(L.pos[i * 3 + 1] * 1000)},${Math.round(L.pos[i * 3 + 2] * 1000)},${Math.round(L.nor[i * 3] * 40)},${Math.round(L.nor[i * 3 + 1] * 40)},${Math.round(L.nor[i * 3 + 2] * 40)},${w},${guest(L.node[i])}`;
       const was = seen.get(key);
       if (was !== undefined) { res[i] = was; continue; }
-      const T = w >= 0 ? own.get(w) : whole;
+      const T = w >= 0 ? own.get(w) : guest(L.node[i]) ? manned : whole;
       const nx = L.nor[i * 3], ny = L.nor[i * 3 + 1], nz = L.nor[i * 3 + 2];
       const ox = L.pos[i * 3] + nx * 0.004, oy = L.pos[i * 3 + 1] + ny * 0.004, oz = L.pos[i * 3 + 2] + nz * 0.004;
       // A frame round the normal.

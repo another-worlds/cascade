@@ -3,18 +3,18 @@
 // sparks and shakes the glass, the lamps flicker, a worn power block and an
 // open hull smoke and tear the screens (screens.mjs). Two alarm bars on the
 // dash: red — act now, amber — know it; dark while all is well. And the
-// dust that the engines raise from the ground of the moon.
+// dust that the engines raise from the ground of the moon (the sheet itself
+// is plume.mjs, the clods and wisps in it are here).
 import * as THREE from 'three';
 import {facing} from '../ship.mjs';
 import {MODE, MOON_C} from '../game/frames.mjs';
-import {add, sub, dot, norm, mad, cross, dist, clamp, qrot} from '../game/math.mjs';
-import {SUN_DIR} from '../planet.mjs';
+import {add, sub, norm, mad, cross, dist, clamp, qrot} from '../game/math.mjs';
 import {createParticles} from './particles.mjs';
+import {createPlume, dustLight} from './plume.mjs';
 
 const rnd = (a = -1, b = 1) => a + Math.random() * (b - a);
 /** Where the cockpit sparks: under the dash's wings, by the centre screens, overhead. */
 const FAULTS = [[-0.52, 0.56, -5.78], [0.52, 0.56, -5.78], [-0.2, 0.44, -5.86], [0.24, 0.44, -5.86], [0.34, 1.72, -5.2]];
-const SUN = norm(SUN_DIR);
 
 export function createHarm({game, view, work, C, screens, controls, impacts}) {
   const g = game.g, W = work.W, group = view.ship.group;
@@ -120,14 +120,16 @@ export function createHarm({game, view, work, C, screens, controls, impacts}) {
   }
 
   // ---- the dust under the engines, on the open ground of the moon
+  const plume = createPlume({game, view});
   let owed = 0;
   function dust(dt) {
     const S = game.ship;
+    plume.step(dt);
     if (S.mode !== MODE.flight || S.clear > 24 || dist(S.pos, MOON_C) > 340_000) { owed = 0; return; }
     const up = norm(sub(S.pos, MOON_C)), pad = S.over >= 0, k = (1 - S.clear / 24) ** 1.2 * clamp(0.55 + S.acc[1] / 30, 0.4, 1) * (pad ? 0.35 : 1);
     owed += dt * 90 * k;
     const Pw = impacts.particles, foot = mad(S.pos, up, -(S.clear + 3.4)), x = norm(cross(qrot(S.q, [0, 0, -1]), up)), y = cross(up, x);
-    const L = (0.12 + Math.max(0, dot(SUN, up))) * Math.min(1.2, view.sun.intensity / 3.2);
+    const L = dustLight(up, view);
     while (owed >= 1) {
       owed -= 1;
       // No air to stop it: a low sheet that runs out on all sides, faster than it falls.
@@ -141,8 +143,9 @@ export function createHarm({game, view, work, C, screens, controls, impacts}) {
   function touch(sink) {
     const S = game.ship;
     if (dist(S.pos, MOON_C) > 340_000) return;
+    plume.touch(clamp(sink / 3, 0.3, 1));
     const up = norm(sub(S.pos, MOON_C)), Pw = impacts.particles, foot = mad(S.pos, up, -3.3), x = norm(cross(qrot(S.q, [0, 0, -1]), up)), y = cross(up, x);
-    const L = (0.12 + Math.max(0, dot(SUN, up))) * Math.min(1.2, view.sun.intensity / 3.2), k = clamp(sink / 3, 0.3, 1) * (S.over >= 0 ? 0.5 : 1);
+    const L = dustLight(up, view), k = clamp(sink / 3, 0.3, 1) * (S.over >= 0 ? 0.5 : 1);
     for (let i = 0; i < 44 * k; i++) {
       const a = rnd(0, 6.283), out = add(x.map((v) => v * Math.cos(a)), y.map((v) => v * Math.sin(a)));
       Pw.P.puff(g.t, Pw.at(mad(foot, out, rnd(2.5, 5))), mad(out.map((v) => v * rnd(6, 18) * (0.6 + 0.4 * k)), up, rnd(0.8, 2.6)),
@@ -152,7 +155,7 @@ export function createHarm({game, view, work, C, screens, controls, impacts}) {
 
   const white = new THREE.Color(1, 0.96, 0.9), red = new THREE.Color(1, 0.12, 0.08), tint = new THREE.Color();
   function draw(eye, dt) {
-    P.draw(g.t);
+    P.draw(g.t); plume.draw(eye);
     const u = shell.material.uniforms;
     if (u.uK.value > 0) u.uK.value = Math.max(0, u.uK.value - dt * 1.7);
     shell.visible = u.uK.value > 0; u.uT.value = g.t;
@@ -169,5 +172,5 @@ export function createHarm({game, view, work, C, screens, controls, impacts}) {
       lamp.intensity = base * on * (C.flicker * 0.7 + 0.3);
     }
   }
-  return {step, draw, touch, fault, struck, shell, P, bars};
+  return {step, draw, touch, fault, struck, shell, P, bars, plume};
 }

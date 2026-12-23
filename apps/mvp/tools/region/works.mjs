@@ -96,6 +96,13 @@ export function build() {
   P.table('works_desk', 58, -21.4, [2.4, 1.1], {style: 'desk', things: [['cup', 0.8, 0.2], ['tester', -0.7, 0.1]]});
   P.seat('works_desk_seat', 58, -20.2, 0, {style: 'operator'});
   P.seat('works_sofa_1', 57.4, -14.2, 180, {style: 'bench'}); P.seat('works_sofa_2', 58.4, -14.2, 180, {style: 'bench'});
+  // The clerks' corner: a carpet, low walls round the desk, shelves; more shelves where the walls were bare.
+  P.deco('zone', {min: [54.4, -24.6], max: [62.2, -18.6], fill: 0x35495b, line: 0.07, c: 0xe39a1f});
+  P.solid('screenwall', [54.4, 0, -24.8], [62.2, 1.4, -24.6], {id: 'office_screen_1', style: 'partition'});
+  P.solid('screenwall', [54.2, 0, -24.8], [54.4, 1.4, -19.6], {id: 'office_screen_2', style: 'partition'});
+  P.solid('shelf', [59.6, 0, -24.56], [62.0, 1.05, -24.06], {id: 'office_shelf', style: 'shelf', yaw: 180, top: 1.6});
+  P.solid('shelf', [45.5, 0, -13.56], [48.7, 1.05, -13.04], {id: 'crew_shelf_1', style: 'shelf', yaw: 0});
+  P.solid('shelf', [68.44, 0, -26.9], [68.96, 1.05, -23.5], {id: 'crew_shelf_2', style: 'shelf', yaw: 90});
   P.bed('works_bed_1', 68.4, -15.2, 0, {side: -1});
   P.bed('works_bed_2', 68.4, -19.4, 0, {side: -1});
   P.solid('screenwall', [64, 0, -22.4], [69, 2.2, -22.2], {id: 'bunk_screen', style: 'partition'});

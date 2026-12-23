@@ -63,7 +63,7 @@ export function takeMove(rig, o) {
  */
 export function placeMove(rig, o) {
   const two = isTwo(o.kind), h = holdOf(o.kind), s = o.s ?? (two ? 0.9 : 0.5), at = o.share ?? 0.55;
-  const c = {clip: 'put', s, at, both: two, side: 1, run: o.run, end: o.end, loop: o.loop, step: o.step};
+  const c = {clip: o.clip ?? 'put', s, at, both: two, side: 1, run: o.run, end: o.end, loop: o.loop, step: o.step};
   const rest = new THREE.Matrix4(), M = new THREE.Matrix4(), now = new THREE.Matrix4(), held = new THREE.Matrix4();
   let have = false;
   const where = () => { const t = o.to(); return camM(rig, t.p, t.q, M); };

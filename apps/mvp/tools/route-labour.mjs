@@ -4,7 +4,7 @@
 // camp's scale, melts four into two ingots at «Горн»; then a run of the press
 // at «Север» and a cassette at the planting post of the greenhouses.
 //
-// Usage: node tools/route-labour.mjs BUILD_DIR OUT_DIR [--shots=0] [--node] [--only=chain|careless|norm|prison|press|planter]
+// Usage: node tools/route-labour.mjs BUILD_DIR OUT_DIR [--shots=0] [--node] [--only=chain|careless|norm|stand|prison|press|planter]
 import {runBot} from './region-bot.mjs';
 import {installLabour} from './labour-kit.mjs';
 
@@ -96,6 +96,29 @@ await runBot('route-labour', async ({opt, log, check, shot, ev}) => {
     const after = await acc();
     log('the salt', {...did, before, after});
     check('the norm is done and paid with the receipt', did.norm.status === 'done' && after - before === did.sold.receipt.pay + did.norm.pay, {norm: did.norm, before, after, receipt: did.sold.receipt?.pay});
+  }
+
+  if (only('stand')) {
+    // Bare hands before the ice: the visor leads to the stand, E takes the drill; put away, E at the vein draws it again.
+    const p = await ev(() => {
+      const B = __bot, M = B.M, L = B.labour, out = {}, far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])); B.jump('labour-scale');
+      L.toFace('icework', 'face_2', 1.8); M.advance(1); out.hand = B.hand()?.kind ?? null; out.bare = M.visorLines();
+      const e = B.G.eyeWorld(), t = B.R.st.person.world.filter((x) => x.kind === 'drill').sort((a, b) => far(a.pos, e) - far(b.pos, e))[0];
+      if (!t) return out;
+      out.at = B.g.frames.icework.toLocal(t.pos).map((v) => +v.toFixed(2)); out.metres = +far(t.pos, e).toFixed(1);
+      L.put('icework', out.at[0], out.at[2] + 1.15, out.at); out.see = M.visorLines(); B.take('drill'); out.took = B.hand()?.kind;
+      L.toFace('icework', 'face_2'); out.ready = M.visorLines();
+      B.key('KeyG', 0.1); M.advance(1.8); B.R.refresh(); out.away = B.hand()?.kind ?? null; out.again = M.visorLines();
+      B.key('KeyE', 0.1); M.advance(0.8); out.back = B.hand()?.kind;
+      out.ice = L.mine('icework', 'face_2');
+      return out;
+    });
+    log('the stand at the ice', p);
+    check('bare hands are told where a drill is', p.hand !== 'drill' && /нужен ручной бур: \d+ м/.test(p.bare?.join(' ')) && p.metres < 12, p);
+    check('the drill is taken from its stand', p.took === 'drill', p);
+    check('put away, it comes back by E at the vein', p.away == null && p.back === 'drill' && /взять бур/.test(p.again?.join(' ')), p);
+    check('and it drills the ice', p.ice?.what === 'chunk', p.ice);
+    await shot('stand');
   }
 
   if (only('prison')) {

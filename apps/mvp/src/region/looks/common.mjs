@@ -25,7 +25,8 @@ export const FLOOR = 0.034;
  */
 export function face(B, mat, ax, s, c, lo, hi, holes = [], o = {}) {
   const m = B.mat(mat), g = o.grid ?? B.grid, u = (ax + 1) % 3, v = (ax + 2) % 3;
-  const H = holes.filter((h) => h.min[ax] < c + 0.02 && h.max[ax] > c - 0.02 && h.max[u] > lo[u] && h.min[u] < hi[u] && h.max[v] > lo[v] && h.min[v] < hi[v]);
+  // A wall ends 6 mm behind the frame of its opening: an edge that lies in the frame's own face shows as a row of dashes.
+  const H = holes.filter((h) => h.min[ax] < c + 0.02 && h.max[ax] > c - 0.02 && h.max[u] > lo[u] && h.min[u] < hi[u] && h.max[v] > lo[v] && h.min[v] < hi[v]).map((h) => (ax !== 1 && ['door', 'window', 'gap'].includes(h.as) ? {min: h.min.map((q) => q - 0.006), max: h.max.map((q) => q + 0.006)} : h));
   const cuts = (a) => {
     const S = [lo[a], hi[a]];
     for (const h of H) for (const q of [h.min[a], h.max[a]]) if (q > lo[a] + 0.004 && q < hi[a] - 0.004) S.push(q);
@@ -63,8 +64,10 @@ export function room(B, R, opens, o = {}) {
   const h = low ? low[1] : 0;
   for (const [ax, s, c] of [[0, 1, min[0]], [0, -1, max[0]], [2, 1, min[2]], [2, -1, max[2]]]) {
     if (o.skip?.includes((s > 0 ? 'xyz' : 'XYZ')[ax])) continue;
-    if (low) face(B, low[0], ax, s, c, min, [max[0], min[1] + h, max[2]], opens, {grid});
-    face(B, wall, ax, s, c, [min[0], min[1] + h, min[2]], max, opens, {grid});
+    // `pull`: a porch stands against the shell of the house, its own wall there comes a little into the room.
+    const cw = c + s * (o.pull ?? 0);
+    if (low) face(B, low[0], ax, s, cw, min, [max[0], min[1] + h, max[2]], opens, {grid});
+    face(B, wall, ax, s, cw, [min[0], min[1] + h, min[2]], max, opens, {grid});
     // A skirting board and the rail over the panelling, broken at the doors.
     const u = ax === 0 ? 2 : 0, doors = opens.filter((q) => q.min[ax] < c + 0.02 && q.max[ax] > c - 0.02 && q.min[1] < min[1] + 0.2 && q.max[u] > min[u] && q.min[u] < max[u]);
     const wins = opens.filter((q) => q.min[ax] < c + 0.02 && q.max[ax] > c - 0.02 && q.min[1] < min[1] + h && q.max[1] > min[1] + h && q.max[u] > min[u] && q.min[u] < max[u]);
@@ -166,8 +169,8 @@ export function strip(B, a, b, {mat = 'warm', w = 0.12, h = 0.05, power = 30, ha
 export function pendant(B, p, top, {r = 0.24, shade = 'orange', power = 60, mat = 'warm'} = {}) {
   B.tube('rubber', [p[0], p[1] + 0.1, p[2]], [p[0], top, p[2]], 0.007, {n: 6, caps: false, grid: 9});
   B.tube('dark', [p[0], top - 0.03, p[2]], [p[0], top, p[2]], 0.05, {n: 12});
-  B.lathe(shade, p, [[r, -0.09], [r * 0.93, -0.02], [r * 0.6, 0.06], [r * 0.22, 0.1], [0.02, 0.12]], {n: 24, two: true});
-  B.lathe('brass', p, [[r * 1.015, -0.1], [r * 1.02, -0.088], [r, -0.085]], {n: 24, two: true});
+  B.lathe(shade, p, [[r, -0.09], [r * 0.985, -0.055], [r * 0.93, -0.02], [r * 0.82, 0.015], [r * 0.66, 0.047], [r * 0.46, 0.073], [r * 0.24, 0.093], [r * 0.1, 0.106], [0.02, 0.125]], {n: 28, two: true});
+  B.lathe('brass', p, [[r * 1.015, -0.1], [r * 1.02, -0.088], [r, -0.085]], {n: 28, two: true});
   const s = r * 0.62;
   B.ball(mat, [p[0], p[1] - 0.05, p[2]], [s * 0.7, 0.055, s * 0.7], {n: 14, rows: 6});
   const m = B.mat(mat);
@@ -219,8 +222,8 @@ export function mast(B, d, {mat = 'cold', I = 320, tone = COLD, beacon = true, p
 // ---------- furniture ----------
 
 /** A made bed 0.95 × 2.05 m, its head at −z of its frame (yaw: from the feet to the head). */
-export function bed(B, s, {blanket = 'blanket', frameMat = 'wood', h = 0.55, seed = 1, mess = 0.5} = {}) {
-  const R = rng(seed * 131 + 7);
+export function bed(B, s, {blanket = 'blanket', frameMat = 'wood', h = 0.55, seed = 1, mess = 0.5, fine = false} = {}) {
+  const R = rng(seed * 131 + 7); // `fine`: the bed that one wakes up in is seen from 20 cm
   B.at([s.pos[0], s.pos[1] - h, s.pos[2]], s.yaw, () => {
     // The box of drawers under it, a plinth in shadow.
     B.box('dark', [-0.42, 0, -0.98], [0.42, 0.07, 0.96], {cut: 0});
@@ -236,12 +239,12 @@ export function bed(B, s, {blanket = 'blanket', frameMat = 'wood', h = 0.55, see
       const drop = e > 0 ? -e * 1.9 : 0;
       return [Math.sign(x) * Math.min(Math.abs(x), 0.487 + 0.004 * Math.sin(z * 11)), 0.543 + wave * (e > 0 ? 0.3 : 1) + drop - f * 1.4 - (v < 0.04 ? 0.02 : 0), z];
     };
-    B.sheet(blanket, 20, 14, (u, v) => { const p = top(1 - u, v); return p; });
+    B.sheet(blanket, fine ? 44 : 20, fine ? 32 : 14, (u, v) => { const p = top(1 - u, v); return p; });
     // The fold: a paler strip.
-    B.sheet('linen', 14, 4, (u, v) => { const x = (0.5 - u) * 0.98, a = v * Math.PI; return [x, 0.558 + 0.02 * Math.sin(a) + 0.006 * Math.sin(x * 11 + 1), z0 - 0.1 + 0.2 * v + 0.01 * Math.sin(x * 7)]; });
+    B.sheet('linen', fine ? 40 : 14, fine ? 10 : 4, (u, v) => { const x = (0.5 - u) * 0.98, a = v * Math.PI; return [x, 0.558 + 0.02 * Math.sin(a) + 0.006 * Math.sin(x * 11 + 1), z0 - 0.1 + 0.2 * v + 0.01 * Math.sin(x * 7)]; });
     // The pillow with a dent.
     const dent = 0.028 + 0.02 * R();
-    B.sheet('linen', 16, 9, (u, v) => {
+    B.sheet('linen', fine ? 56 : 20, fine ? 18 : 9, (u, v) => {
       const a = u * Math.PI * 2, f = Math.PI * (v - 0.5), pw = (x, q) => Math.sign(x) * Math.abs(x) ** q, cf = pw(Math.cos(f), 0.6), X = pw(Math.sin(a), 0.5) * cf * 0.34, Z = pw(Math.cos(a), 0.5) * cf * 0.23;
       return [X + 0.02 * (R() - 0.5) * 0, 0.615 + Math.sin(f) * 0.095 - (f > 0 ? dent * Math.exp(-((X / 0.16) ** 2) - ((Z / 0.12) ** 2)) : 0), -0.74 + Z];
     });
@@ -339,13 +342,10 @@ export function terminal(B, t, {mat = 'dark', accent = 'amber', name = t.name} =
     B.box('black', [-w / 2 - 0.035, y - h / 2 - 0.035, -0.055], [w / 2 + 0.035, y + h / 2 + 0.035, -0.004], {cut: 0.014});
     B.box(accent, [-0.64, y - h / 2 - 0.1, -0.052], [0.64, y - h / 2 - 0.085, -0.042], {cut: 0});
     // Below: a shelf for the hands, a slot for cards and one for what it gives.
-    B.box('steel', [-0.62, y - h / 2 - 0.2, -0.06], [0.62, y - h / 2 - 0.175, 0.05], {cut: 0.008});
+    if (t.kind !== 'vend') B.box('steel', [-0.62, y - h / 2 - 0.2, -0.06], [0.62, y - h / 2 - 0.175, 0.05], {cut: 0.008});
     if (t.kind === 'vend') {
-      // The tray where the core drops what was bought (person.rs, vend_tray: 0.74 below the screen's middle, 0.17 before it).
-      const ty = y - 0.74;
-      B.box('steel', [-0.36, ty - 0.034, -0.07], [0.36, ty - 0.002, 0.31], {cut: 0.008}); B.box('steel', [-0.36, ty - 0.004, 0.295], [0.36, ty + 0.034, 0.31], {cut: 0.004}); for (const k of [-1, 1]) { B.box('steel', [k * 0.345, ty - 0.004, -0.05], [k * 0.36, ty + 0.034, 0.31], {cut: 0.004}); B.tube('dark', [k * 0.3, ty - 0.03, 0.26], [k * 0.3, ty - 0.3, -0.05], 0.014, {n: 7}); }
-      B.box('rubber', [-0.34, ty - 0.002, -0.05], [0.34, ty, 0.293], {cut: 0}); B.box('black', [-0.36, ty, -0.054], [0.36, ty + 0.125, -0.042], {cut: 0.008}); for (let i = 0; i < 9; i++) B.box('rubber', [-0.34 + i * 0.076, ty + 0.002, -0.044], [-0.34 + i * 0.076 + 0.07, ty + 0.118, -0.036], {cut: 0});
-      B.lamp('warm', [-0.32, y - h / 2 - 0.206, 0.0], [0.32, y - h / 2 - 0.2, 0.04], {power: 20, cut: 0}); B.box('dark', [-0.5, fl + 0.18, -0.052], [0.5, fl + 0.34, -0.044], {cut: 0.01}); for (let i = 0; i < 5; i++) B.box('black', [-0.44, fl + 0.2 + i * 0.027, -0.045], [0.44, fl + 0.212 + i * 0.027, -0.04], {cut: 0});
+      // The mouth, the tray and the hatch at the floor are the hands' part (hands/vend.mjs): here only their lamp.
+      B.lamp('warm', [-0.32, y - h / 2 - 0.206, 0.0], [0.32, y - h / 2 - 0.2, 0.04], {power: 20, cut: 0});
     } else { B.box('black', [-0.5, fl + 0.3, -0.052], [0.5, fl + 0.68, -0.044], {cut: 0.01}); B.box('graphite', [-0.46, fl + 0.34, -0.05], [0.46, fl + 0.64, -0.036], {cut: 0.02}); }
     // Over it: the name, a hood with a lamp.
     B.box(mat, [-0.74, top - 0.02, back], [0.74, top + 0.05, 0.12], {cut: 0.012});

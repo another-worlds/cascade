@@ -34,6 +34,9 @@ const PLAYER_V: f64 = 12.5;
 const MOST_JOBS: usize = 3;
 /// The council's water for the settlement, crates.
 pub const COUNCIL: usize = 6;
+/// So long a working pump waits for the player's tanker before the network's
+/// own ones carry water to the settlement, seconds.
+const ERRAND_S: f64 = 1_800.0;
 const COUNCIL_MARK: &str = "council";
 
 /// A dock that is kept for the player.
@@ -150,6 +153,10 @@ pub struct Trade {
     pub jobs: Vec<Job>,
     /// Crates of the council's water that are home.
     pub council_home: usize,
+    /// The settlement's water is left to the player's tanker, and for how
+    /// long the pump has worked since.
+    errand: bool,
+    waited: f64,
     next: u64,
     acc: f64,
     think: f64,
@@ -182,6 +189,12 @@ impl Trade {
             && net.water < net.goods.len()
         {
             promised[i][net.water] += (COUNCIL - self.council_home) as i64;
+        }
+        if self.errand
+            && let Some(i) = net.index("settlement")
+            && net.water < net.goods.len()
+        {
+            coming[i][net.water] += net.nodes[i].cap[net.water] / U;
         }
     }
 }
@@ -470,11 +483,26 @@ impl World {
             self.trade_docked();
             self.trade_thefts();
             self.trade_deadlines();
+            self.trade_errand(0.5);
         }
         if self.region.net.trade.think >= 6.0 {
             self.region.net.trade.think = 0.0;
             self.trade_new_jobs(0);
         }
+    }
+
+    /// While the council's errand is the player's, the network's tankers do
+    /// not race it: the taps open with the water that the player brings.
+    fn trade_errand(&mut self, dt: f64) {
+        let on = self.region.net.trade.council_home < COUNCIL && self.story_active("water");
+        let net = &mut self.region.net;
+        let pours = net
+            .index("icework")
+            .is_some_and(|i| net.gives(i, net.water));
+        if on && pours {
+            net.trade.waited += dt;
+        }
+        net.trade.errand = on && net.trade.waited < ERRAND_S;
     }
 
     /// What the boards show when the day begins.
@@ -2042,13 +2070,25 @@ impl World {
                 self.pump_sound();
                 self.trade_story_at("fill");
                 self.region.net.trade.council_home = 0;
+                self.region.net.trade.waited = 0.0;
                 let i = self.trade_stand("v_truck1", "icework", "dock_1")?;
+                self.region.net.trade.ops.retain(|o| o.car != Some(i));
+                // The tanker is empty: what a start before left in it goes back.
+                let (ice, water) = (self.region.net.index("icework"), self.region.net.water);
+                for id in self.fleet_cells(i).into_iter().flatten() {
+                    self.move_item(&id, Loc::Gone);
+                    if let Some(n) = ice {
+                        self.region.net.nodes[n].stock[water] += U;
+                        self.region.net.ledger.given[water] += U;
+                    }
+                }
                 Ok(json!({"car": "v_truck1", "idx": i}))
             }
             "tanker" => {
                 self.pump_sound();
                 self.trade_story_at("back");
                 self.region.net.trade.council_home = 0;
+                self.region.net.trade.waited = 0.0;
                 let i = self.trade_stand("v_truck1", "settlement", "dock_2")?;
                 let water = self.region.net.water;
                 let have: Vec<Option<String>> = self.fleet_cells(i);

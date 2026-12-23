@@ -11,29 +11,32 @@ import {add, mad, cross, norm, dist, clamp} from '../../game/math.mjs';
 /** The tray's floor under the middle of the screen (the core puts the bought thing there). */
 const TRAY = -0.74;
 const CARDS = 3, GAP = 14, CARD = [396, 288];
-const HATCH = {c: 0x14181b, r: 0.9};
+const HATCH = {c: 0x14181b, r: 0.9}, SHELL = {c: 0xd3d6d4, r: 0.5, m: 0.02};
+/** The face of the cabinet lies this far behind the screen (looks/common.mjs, terminal): the module goes back to it. */
+const BACK = -0.058;
 
 /** The tray, its hood over it and the hatch at the floor; x along the wall, y from the tray's floor, z out of the wall. */
 function trayGeo(floor) {
   const k = new Kit();
   // The hood round the mouth.
-  k.add(bbox(0.66, 0.040, 0.120, 0.008), P.slate, {p: [0, 0.200, 0.046]});
-  for (const s of [-1, 1]) k.add(bbox(0.055, 0.262, 0.120, 0.008), P.slate, {p: [s * 0.302, 0.088, 0.046]});
+  const hd = 0.106 - BACK, hz = (0.106 + BACK) / 2;
+  k.add(bbox(0.66, 0.040, hd, 0.008), SHELL, {p: [0, 0.200, hz]});
+  for (const s of [-1, 1]) k.add(bbox(0.055, 0.262, hd, 0.008), SHELL, {p: [s * 0.302, 0.088, hz]});
   k.add(bbox(0.55, 0.19, 0.008, 0.002), {c: 0x05080a, r: 0.95}, {p: [0, 0.09, -0.004]});
   k.add(bbox(0.66, 0.008, 0.012, 0.003), P.orange, {p: [0, 0.178, 0.107]});
   // The tray: floor with a ribbed mat, sides, a lip.
-  k.add(bbox(0.64, 0.024, 0.330, 0.008), P.slate, {p: [0, -0.017, 0.150]});
+  k.add(bbox(0.64, 0.024, 0.315 - BACK, 0.008), SHELL, {p: [0, -0.017, (0.315 + BACK) / 2]});
   k.add(bbox(0.545, 0.006, 0.270, 0.002), {c: 0x6c7781, r: 0.85}, {p: [0, -0.0035, 0.160]});
   for (let i = 0; i < 9; i++) k.add(bbox(0.535, 0.003, 0.007, 0.001), {c: 0x55606a, r: 0.85}, {p: [0, 0.0, 0.048 + i * 0.028]});
-  for (const s of [-1, 1]) k.add(bbox(0.028, 0.085, 0.225, 0.008), {c: 0x6a747d, r: 0.55, m: 0.05}, {p: [s * 0.300, 0.026, 0.208]});
-  k.add(bbox(0.64, 0.085, 0.026, 0.009), {c: 0x6a747d, r: 0.55, m: 0.05}, {p: [0, 0.026, 0.318]});
+  for (const s of [-1, 1]) k.add(bbox(0.028, 0.085, 0.225, 0.008), SHELL, {p: [s * 0.300, 0.026, 0.208]});
+  k.add(bbox(0.64, 0.085, 0.026, 0.009), SHELL, {p: [0, 0.026, 0.318]});
   k.add(bbox(0.60, 0.006, 0.014, 0.0025), P.orange, {p: [0, 0.070, 0.318]});
   // Two brackets carry it.
-  for (const s of [-1, 1]) { k.add(bbox(0.030, 0.150, 0.024, 0.004), P.steel, {p: [s * 0.22, -0.095, 0.012]}); k.add(bbox(0.024, 0.020, 0.250, 0.004), P.steel, {p: [s * 0.22, -0.085, 0.120], r: [-0.50, 0, 0]}); }
+  for (const s of [-1, 1]) { k.add(bbox(0.030, 0.150, 0.024 - BACK, 0.004), P.steel, {p: [s * 0.22, -0.095, (0.024 + BACK) / 2]}); k.add(bbox(0.024, 0.020, 0.250, 0.004), P.steel, {p: [s * 0.22, -0.085, 0.120], r: [-0.50, 0, 0]}); }
   // The hatch at the floor: a frame and rubber strips.
-  const y0 = floor, H = 0.50;
-  for (const s of [-1, 1]) k.add(bbox(0.05, H + 0.05, 0.05, 0.008), P.graph, {p: [s * 0.395, y0 + (H + 0.05) / 2, 0.016]});
-  k.add(bbox(0.84, 0.05, 0.05, 0.008), P.graph, {p: [0, y0 + H + 0.03, 0.016]});
+  const y0 = floor, H = 0.50, fd = 0.041 - BACK, fz = (0.041 + BACK) / 2;
+  for (const s of [-1, 1]) k.add(bbox(0.05, H + 0.05, fd, 0.008), SHELL, {p: [s * 0.395, y0 + (H + 0.05) / 2, fz]});
+  k.add(bbox(0.84, 0.05, fd, 0.008), SHELL, {p: [0, y0 + H + 0.03, fz]});
   k.add(bbox(0.74, H, 0.008, 0.002), {c: 0x050708, r: 0.95}, {p: [0, y0 + H / 2, -0.004]});
   for (let i = 0; i < 9; i++) k.add(bbox(0.076, H - 0.015, 0.007, 0.002), HATCH, {p: [-0.328 + i * 0.082, y0 + H / 2, 0.010 + (i % 2) * 0.006]});
   k.add(bbox(0.74, 0.012, 0.030, 0.003), P.yellow, {p: [0, y0 + 0.008, 0.032]});
@@ -42,15 +45,15 @@ function trayGeo(floor) {
 function flapGeo() {
   // Hinged at its upper edge.
   const k = new Kit();
-  k.add(bbox(0.540, 0.150, 0.010, 0.003), P.slate, {p: [0, -0.075, 0]});
+  k.add(bbox(0.540, 0.150, 0.010, 0.003), {c: 0xaeb5b9, r: 0.45, m: 0.1}, {p: [0, -0.075, 0]});
   k.add(bbox(0.430, 0.014, 0.012, 0.004), P.steel, {p: [0, -0.128, 0.006]});
   return k.merge();
 }
 function signTex(text) {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96;
   const c = cv.getContext('2d');
-  c.fillStyle = '#6a747d'; c.fillRect(0, 0, 512, 96);
-  c.fillStyle = '#eef3f6'; c.font = `800 62px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 256, 52);
+  c.fillStyle = '#d3d6d4'; c.fillRect(0, 0, 512, 96);
+  c.fillStyle = '#22292e'; c.font = `800 62px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 256, 52);
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;

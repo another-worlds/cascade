@@ -115,7 +115,7 @@ export function createPack(ctx) {
     const f = g.frame, eye = g.pose.eye, fw = [-Math.sin(yaw), 0, -Math.cos(yaw)], rt = [Math.cos(yaw), 0, -Math.sin(yaw)];
     const hw = W / 2 + WALL + 0.012, hd = D / 2 + WALL + 0.012;
     let busy = false;
-    for (const s of [0, 0.16, -0.16, 0.32, -0.32]) for (const d of [0.48, 0.53, 0.58, 0.64, 0.70, 0.78]) {
+    for (const s of [0, 0.08, -0.08, 0.16, -0.16, 0.24, -0.24, 0.32, -0.32, 0.42, -0.42]) for (const d of [0.48, 0.53, 0.58, 0.64, 0.70, 0.78]) {
       const c = mad(mad(eye, fw, d), rt, s), h = surfaceBelow(f, c, -0.26, 0.5);
       if (h == null) continue;
       const corner = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => mad(mad(c, rt, a * hw), fw, b * hd));

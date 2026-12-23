@@ -136,7 +136,7 @@ The studies proposed numbers before the systems existed. These changed:
 - **The pull of the wheels** is 5.6 m/s² by magnets in the hubs. The study
   proposed 4.4 m/s² by small nozzles under the floor.
 - **The trucks** carry 6 crates, the study asked for 12. The network holds
-  because the settlement drinks less (0.22 crates a minute, a tank of 18) and
+  because the settlement drinks less (0.16 crates a minute, a tank of 18) and
   four trucks carry nothing but water.
 - **The patrol** that is called does not always drive all the way from the
   garrison: it appears on the road out of the player's sight, about 1.1 km away
@@ -176,6 +176,10 @@ The studies proposed numbers before the systems existed. These changed:
 - [ ] Is a sentence of 8 or 15 minutes the right weight? Star Citizen counts in
   hours. Ours can be worked off in a few minutes, and an escape takes about as
   long.
+- [ ] May a bad name close the garage, the market and the haul board? The vision
+  says that a rank «не запрещает корабль, груз или инструмент». Here the garage
+  lends no car to a name below −50, and from −300 down an organisation's market
+  and haul board refuse.
 - [ ] May the settlement stay dry when the player does nothing? Now it does:
   the taps are dry for more than an hour until somebody brings water or mends
   the pump. It shows that the story matters, and it is harsh.
@@ -279,5 +283,6 @@ Newest first. Types: created, added, changed, outdated, checked, superseded.
 
 | Date | Who | Type | What |
 | --- | --- | --- | --- |
+| 2026-12-23 | the gameplay build of 23 December | added | an open question: a bad name and the vision's words about rank |
 | 2026-12-23 | the gameplay build of 23 December | changed | links to ADR 0059 to 0065; the row about the good name says where it moves prices and what a served sentence gives back |
 | 2026-12-23 | the gameplay build of 23 December | created | four studies (law and prison, interface, network and roads, hands with bench and repair), the summary, what the build took with its real numbers |

@@ -11,6 +11,8 @@ const W = 0.6, D = 0.52, T = 0.022;
 /** Shelves by height over the floor, m: the eyes' one first. */
 const SHELF = [1.105, 0.635, 1.60, 0.10], ROOM = [0.42, 0.42, 0.36, 0.48];
 const CAP = 120;
+/** Whose shelf is whose when the locker is first seen: food and water before the eyes, the heavy below, small tools above. */
+const HOME = {air: 1, battery: 1, canteen: 1, ingot: 1, chunk: 1, part: 1, handbox: 3, module: 3, parcel: 3, backpack: 3, drill: 3, carbine: 3, tester: 2, wrench: 2, medpen: 2, keycard: 2, chip: 2, pistol: 2};
 
 function doorGeo(mine) {
   const k = new Kit(), h = 1.875, w = W - 0.012, C = {c: mine ? 0x6d7a86 : 0x5d6670, r: 0.42, m: 0.25}, L = {c: 0x3d454d, r: 0.5, m: 0.2};
@@ -93,7 +95,7 @@ export function createLockers(ctx) {
     for (const id of l.shelfOf.keys()) if (!ids.has(id)) l.shelfOf.delete(id);
     for (const t of list_) {
       if (l.shelfOf.has(t.id)) continue;
-      const order = [want, 0, 1, 2, 3].filter((x, i, a) => a.indexOf(x) === i);
+      const order = [l.seen ? want : HOME[t.kind] ?? 0, 0, 1, 2, 3].filter((x, i, a) => a.indexOf(x) === i);
       let to = null;
       for (const s of order) {
         l.lays[s].sync([...list_.filter((x) => l.shelfOf.get(x.id) === s), t]);
@@ -103,6 +105,7 @@ export function createLockers(ctx) {
       l.shelfOf.set(t.id, to ?? want);
     }
     SHELF.forEach((_, s) => l.lays[s].sync(list_.filter((t) => l.shelfOf.get(t.id) === s)));
+    l.seen = true;
   }
   const P0 = {p: new THREE.Vector3(), q: new THREE.Quaternion()};
   function standsAt(l, id) {

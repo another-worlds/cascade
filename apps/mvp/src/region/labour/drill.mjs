@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import {add, sub, mad, dot, dist, norm, cross, clamp} from '../../game/math.mjs';
 import {Build, M, lamp, Screen, plate, Motes, Sparks, ORES, chunkMesh, seedOf} from './kit.mjs';
-import {veinMaterial, wallOf, keepRock, reliefGeometry, lumpGeometry, domeAt, crumbGeometry} from './vein.mjs';
+import {veinMaterial, wallOf, keepRock, reliefGeometry, lumpGeometry, lumpSteps, domeAt, crumbGeometry} from './vein.mjs';
 import {grip, PALM_Y} from '../hands/rig.mjs';
 import {TOOL_HANDS, TOOL_REST, POD} from './carry.mjs';
 
@@ -128,6 +128,29 @@ export function buildDrill() {
   return {group: g, screen, ring: ringMat, head, tip, tipMat, light, reach, pod};
 }
 
+/** A stand for two drills by a face: two shelves with a lip, a board over them, a lamp under the board. */
+function buildStand(shelves) {
+  const g = new THREE.Group(), b = new Build(), gra = M.graphite(), shell = M.shell(), org = M.orange(), rub = M.rubber(), steel = M.steel();
+  g.name = 'drill-stand';
+  for (const x of [-0.47, 0.47]) {
+    for (const z of [-0.17, 0.17]) b.box(gra, [0.05, z < 0 ? 1.98 : 1.28, 0.05], [x, z < 0 ? 0.79 : 0.44, z], [0, 0, 0], 0.01, 2);
+    b.box(gra, [0.05, 0.05, 0.4], [x, 0.1, 0], [0, 0, 0], 0.01, 2); b.box(rub, [0.09, 0.025, 0.5], [x, 0.012, 0], [0, 0, 0], 0.008, 1);
+  }
+  for (const h of shelves) {
+    b.box(gra, [0.94, 0.03, 0.42], [0, h - 0.015, 0], [0, 0, 0], 0.01, 2);
+    b.box(org, [0.94, 0.045, 0.014], [0, h - 0.002, 0.212], [0, 0, 0], 0.005, 2);
+    b.box(shell, [0.94, 0.07, 0.014], [0, h + 0.02, -0.205], [0, 0, 0], 0.005, 2);
+    b.bolts(steel, [[-0.43, h - 0.006, 0.2205], [0.43, h - 0.006, 0.2205]], 0.008);
+  }
+  b.box(gra, [1.06, 0.3, 0.06], [0, 1.72, -0.17], [0, 0, 0], 0.02, 3);
+  b.box(shell, [1.1, 0.03, 0.09], [0, 1.885, -0.165], [0, 0, 0], 0.012, 3);
+  b.into(g, {name: 'drill-stand:body'});
+  const t = plate('РУЧНЫЕ БУРЫ', 0.96, 0.17, {bg: '#e8752a', fg: '#1a0d05', size: 0.7, w: 1024}); t.position.set(0, 1.74, -0.1385); g.add(t);
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.012, 0.03), lamp(0xeaf4ff, 1.4)); strip.position.set(0, 1.565, -0.155); strip.userData.noCast = true; g.add(strip);
+  const l = new THREE.PointLight(0xeaf4ff, 1.5, 3.2, 1.8); l.position.set(0, 1.62, 0.42); g.add(l);
+  return g;
+}
+
 // ---------------------------------------------------------------- the module
 
 export function createDrill(R, L) {
@@ -171,7 +194,7 @@ export function createDrill(R, L) {
     const meshes = [];
     for (const l of lumps) {
       yield;
-      const one = new THREE.Group(), body = new THREE.Mesh(lumpGeometry(l, F.good, F.wall(l.u, l.v)), VM);
+      const one = new THREE.Group(), body = new THREE.Mesh(yield* lumpSteps(l, F.good, F.wall(l.u, l.v)), VM);
       body.castShadow = !!F.near; body.receiveShadow = true;
       one.position.set(l.u, l.v, 0); one.visible = !l.gone;
       one.add(body); G.add(one);
@@ -198,6 +221,8 @@ export function createDrill(R, L) {
     warm.add(new THREE.Mesh(lumpGeometry(l, good), VM), chunkMesh({good, kind: good === 'crystal' ? 'crystal' : 'chunk'}));
   }
   view.scene.add(warm);
+  // By the faces that have no shelf of tools near (the core lays two drills on each stand).
+  for (const s of def.stands?.at ?? []) { const n = buildStand(def.stands.shelves); n.position.set(...s.pos); n.rotation.y = s.yaw * Math.PI / 180; root(s)?.add(n); }
 
   // ---- the tool, the motes, what flies
   const tool = buildDrill();
@@ -312,6 +337,7 @@ export function createDrill(R, L) {
   const holds = () => R.st.person?.hand?.kind === 'drill';
   const trigger = () => g.keys.has('Mouse0') || g.keys.has('KeyF');
   function press(code) {
+    if (code === 'KeyE' && D.bare?.own) return drawn(D.bare.own);
     if (g.seated || g.pose || !holds() || !D.vein) return false;
     if (code === 'Mouse0' || code === 'KeyF') return true; // the drill has the hands
     if (code === 'Mouse2') return true;
@@ -324,8 +350,26 @@ export function createDrill(R, L) {
     return true;
   }
 
+  // ---- bare hands before a vein: the visor says where a drill is, E takes the own one off the strap or out of the pack
+  const words = ['впереди', 'справа', 'позади', 'слева'];
+  function bare(a, eye) {
+    const P = R.st.person ?? {}, own = [P.sling, P.hip, ...(P.belt ?? []), ...(P.back?.items ?? [])].find((t) => t?.kind === 'drill') ?? null;
+    let l2 = 'E — взять бур в руки';
+    if (!own) {
+      let best = null, bd = 70;
+      for (const t of P.world ?? []) if (t.kind === 'drill' && t.pos) { const d = dist(t.pos, eye); if (d < bd) { bd = d; best = t; } }
+      l2 = 'нужен ручной бур';
+      if (best) { const q = sub(best.pos, eye), {dir} = R.eyeDir(), up = a.F.uS, side = cross(dir, up), x = dot(q, side), z = dot(q, dir); l2 += `: ${bd < 2.6 ? 'лежит рядом' : `${Math.round(bd)} м, ${words[Math.abs(x) > Math.abs(z) ? (x > 0 ? 1 : 3) : z > 0 ? 0 : 2]}`}`; }
+    }
+    return {F: a.F, own, l1: `Жила: ${(def.ores[a.F.good]?.name ?? '').toLowerCase()}`, l2};
+  }
+  function drawn(t) {
+    if (R.act('thing_draw', {thing: t.id}).ok) { R.hands?.sync?.(); D.bare = null; D.raise = true; R.sfx('hand_stow', {where: 'sling', gain: 0.45, out: true}); }
+    return true;
+  }
+
   // ---- the frame
-  let shakeT = 0, lookT = 0;
+  let shakeT = 0, lookT = 0, bareT = 0;
   function step(dt) {
     const eye = game.eyeWorld();
     // Faces near the eyes: the nearest first, looked at again when the core's rev moves.
@@ -350,8 +394,11 @@ export function createDrill(R, L) {
     bind();
     const rig = R.hands?.rig, cur = rig?.cur, theirs = !!cur && !(cur.side < 0 && !cur.both), has = holds();
     D.held = has && !theirs && !g.seated && !g.pose && (rig?.show ?? true);
-    if (!has || theirs) { D.up = 0; D.swap = true; } else if (D.held && D.swap) { D.up = 1; D.low = 0; D.swap = false; pose.p.copy(TOOL_REST.p); pose.q.copy(TOOL_REST.q); } else D.up += clamp((D.held ? 1 : 0) - D.up, -dt * 5, dt * 3.4);
+    if (!has || theirs) { D.up = 0; D.swap = true; } else if (D.held && D.swap) { D.up = D.raise ? 0.02 : 1; D.raise = false; D.low = 0; D.swap = false; pose.p.copy(TOOL_REST.p); pose.q.copy(TOOL_REST.q); } else D.up += clamp((D.held ? 1 : 0) - D.up, -dt * 5, dt * 3.4);
     D.aim = D.held ? gaze() : null;
+    bareT -= dt;
+    if (has || !D.vein || g.seated || g.pose || R.W?.tool || R.hands?.focus || cur) D.bare = null;
+    else if (bareT <= 0) { bareT = 0.2; const a = gaze(); D.bare = a && a.t < 3.4 ? bare(a, eye) : null; }
     const near = D.aim && D.aim.t <= REACH;
     const want = !!(D.held && trigger() && near);
     if (want && !D.on) R.sfx('lbClick', {gain: 0.5, f: 300});
@@ -392,14 +439,14 @@ export function createDrill(R, L) {
     for (let i = 0; i < n; i++) { const q = Math.random() * 6.283; dust.emit(a.u, a.v, 0.17, Math.cos(q) * 0.5, Math.sin(q) * 0.5 + 0.3, 0.5 + Math.random() * 0.6, 0.9 + Math.random() * 0.6, c, 0.3, -F.spot.pos[1] + 0.02); }
   }
   let owe = 0;
-  const cS = new THREE.Color(), cD = new THREE.Color();
+  const cS = new THREE.Color(), cD = new THREE.Color(), PALE = new THREE.Color(0xffffff);
   function chips(dt) {
     const a = D.aim, F = a.F, o = ORES[F.good];
     place(F);
     const l = a.lump, z = l ? domeAt(l, a.u - l.u, a.v - l.v) : 0.09;
     const load = clamp(D.energy / 80, 0, 1.2);
     owe += dt * (50 + 210 * load * Math.max(0.3, D.power));
-    cS.set(l ? o.spark : 0xd9c7a8); cD.set(l ? o.rock : 0x77736d).lerp(new THREE.Color(0xffffff), 0.12);
+    cS.set(l ? o.spark : 0xd9c7a8); cD.set(l ? o.rock : 0x77736d).lerp(PALE, 0.12);
     while (owe > 1) {
       owe--;
       const q = Math.random() * 6.283, s = 0.4 + Math.random() * (0.8 + load);
@@ -449,6 +496,7 @@ export function createDrill(R, L) {
   const lowQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.75, 0.1, 0.08));
   const lerp = (a, b, k) => a + (b - a) * k;
   const inv = new THREE.Quaternion(), kickQ = new THREE.Quaternion(), AXIS_X = new THREE.Vector3(1, 0, 0);
+  const vH = new THREE.Vector3(), vN = new THREE.Vector3(), qN = new THREE.Quaternion(), bX = new THREE.Vector3(), bY = new THREE.Vector3(), bZ = new THREE.Vector3();
 
   // ---- the arms (hands/rig.mjs): both hands stay on the tool, the left one lets go for a chunk
   const mA = new THREE.Matrix4(), mB = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), sA = new THREE.Vector3(), wL = new THREE.Vector3(), qL = new THREE.Quaternion();
@@ -513,13 +561,13 @@ export function createDrill(R, L) {
         const p = add(a.F.sys, add(add(a.F.rS.map((x) => x * a.u), a.F.uS.map((x) => x * a.v)), a.F.nS.map((x) => x * z)));
         vA.set(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]).applyQuaternion(inv.copy(camQ).conjugate());
         // The bar's own line lies 5 cm over the grip.
-        const G = vG.clone(); G.y += 0.05;
+        const G = vH.copy(vG); G.y += 0.05;
         const L0 = vA.distanceTo(G), back = Math.max(0, NOSE + 0.17 - L0);
-        mT.lookAt(G, vA, UP); const q = new THREE.Quaternion().setFromRotationMatrix(mT);
+        mT.lookAt(G, vA, UP); const q = qN.setFromRotationMatrix(mT);
         const k = clamp((a.t < REACH ? 1 : 0.35) * (0.25 + 0.75 * D.ext) + (a.t < REACH ? 0.35 : 0), 0, 1);
         qT.slerp(q, k);
-        vG.addScaledVector(vA.clone().sub(G).normalize(), -back * D.ext);
-        len_ = 0.6 + Math.max(0, L0 + back * 0 - 0.6 + (back > 0 ? -0 : 0)) * D.ext + (D.on ? 0.012 : 0);
+        vG.addScaledVector(vN.copy(vA).sub(G).normalize(), -back * D.ext);
+        len_ = 0.6 + Math.max(0, L0 - 0.6) * D.ext + (D.on ? 0.012 : 0);
       }
       const s = Math.min(1, dt * 16);
       pose.p.lerp(vG, s); pose.q.slerp(qT, s);
@@ -545,7 +593,7 @@ export function createDrill(R, L) {
     if (fxFace) {
       const F = fxFace;
       fx.position.set(F.sys[0] - eye[0], F.sys[1] - eye[1], F.sys[2] - eye[2]);
-      mT.makeBasis(vA.set(...F.rS), new THREE.Vector3(...F.uS), new THREE.Vector3(...F.nS));
+      mT.makeBasis(bX.set(...F.rS), bY.set(...F.uS), bZ.set(...F.nS));
       fx.quaternion.setFromRotationMatrix(mT);
     }
   }
@@ -574,7 +622,7 @@ export function createDrill(R, L) {
   }
 
   function prompt() {
-    if (!D.held) return null;
+    if (!D.held) return D.bare ? [D.bare.l1, D.bare.l2] : null;
     const a = D.aim;
     if (g.t - D.noteT < 1.5 && D.note) return [D.note[0].toUpperCase() + D.note.slice(1), 'бур достаёт на два с половиной метра'];
     if (!a) return null;
