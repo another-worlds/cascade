@@ -205,6 +205,8 @@ function plates() {
   k.add(bbox(0.044, 0.003, 0.006, 0.0014), ORANGE, {p: [0.0005, 0.0245, -0.031], r: [0.035, 0, 0]});
   // The strap round the wrist.
   k.add(lathe([[0.0328, -0.004], [0.0345, -0.0025], [0.0345, 0.0135], [0.0328, 0.015]], 30), BAND, {p: [0, -0.0008, 0.006], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.80]});
+  // Closed inside: nobody looks through a bent wrist into the sleeve.
+  k.add(lathe([[0, 0], [0.0325, 0], [0.0325, 0.0018], [0, 0.0028]], 30), BAND, {p: [0, -0.0008, 0.0170], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.80]});
   k.add(bbox(0.022, 0.006, 0.015, 0.002), STEEL, {p: [0.002, 0.0275, 0.0115]});
   out.push(rigid(k, 2));
   FINGERS.forEach((f, i) => {
@@ -264,6 +266,9 @@ function sleeve() {
   // On the forearm: a shell on the back of the arm, a line, the steel ring of the glove's lock.
   const f = new Kit();
   f.add(lathe([[0.0385, 0], [0.0405, 0.0015], [0.0405, 0.0105], [0.0385, 0.012]], 34), STEEL, {p: [0, 0, 0.024], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.86]});
+  // The sleeve's own end, and the ribbed rubber of the joint in it.
+  f.add(lathe([[0, 0], [0.0378, 0], [0.0378, 0.002], [0, 0.003]], 34), BAND, {p: [0, 0, 0.0075], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.84]});
+  f.add(lathe(Array.from({length: 25}, (_, i) => { const a = (i / 24 - 0.5) * Math.PI; return [i === 0 || i === 24 ? 0 : 0.0318 * Math.cos(a) * (0.985 + 0.015 * Math.cos(i * 2.1)), 0.0245 * Math.sin(a)]; }), 30), BAND, {p: [0, -0.0008, 0.002], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.80]});
   f.add(shell(0.0515, 0.056, 0.055, 0.205, 0.95), PLATE);
   f.add(bbox(0.007, 0.0035, 0.13, 0.0015), ORANGE, {p: [0.0, 0.0535, 0.13], r: [-0.028, 0, 0]});
   f.add(bbox(0.03, 0.004, 0.02, 0.0018), BAND, {p: [0, 0.0535, 0.186], r: [-0.028, 0, 0]});

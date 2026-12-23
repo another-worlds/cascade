@@ -136,7 +136,7 @@ The studies proposed numbers before the systems existed. These changed:
 - **The pull of the wheels** is 5.6 m/s² by magnets in the hubs. The study
   proposed 4.4 m/s² by small nozzles under the floor.
 - **The trucks** carry 6 crates, the study asked for 12. The network holds
-  because the settlement drinks less (0.22 crates a minute, a tank of 18) and
+  because the settlement drinks less (0.16 crates a minute, a tank of 18) and
   four trucks carry nothing but water.
 - **The patrol** that is called does not always drive all the way from the
   garrison: it appears on the road out of the player's sight, about 1.1 km away

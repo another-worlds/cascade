@@ -72,3 +72,4 @@ stay as a record.
 | [0063](0063-law-prison-and-the-way-out.md) | Law and prison: a deed counts when somebody saw it, and nobody is teleported | proposed, 2026-12-23 |
 | [0064](0064-stories-are-data.md) | Stories are data that lead through the systems | proposed, 2026-12-23 |
 | [0065](0065-bots-play-the-page-in-node.md) | Bots play the page in Node, without a browser | proposed, 2026-12-23 |
+| [0066](0066-the-big-bench-and-one-engine-of-repair.md) | The big bench and one engine of repair: a thing is its parts, a fault is a pair of readings | proposed, 2026-12-23 |

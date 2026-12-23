@@ -291,7 +291,7 @@ export function createPrison(R) {
   ];
 
   return {
-    S, P, W, G, T, lamp, say, jumps, step, voices,
+    S, P, W, G, T, lamp, robe, say, jumps, step, voices,
     get aim() { return aim; },
     draw(eye, camQ, dt) { lamp.draw(eye, camQ, dt); },
     press(code) {

@@ -399,6 +399,25 @@ fn the_intake_keeps_the_things_until_the_time_is_out() {
     assert!(r["things"].as_u64().unwrap_or(0) >= 3, "{r}");
 }
 
+/// Who walks off on the way to the cell is a runaway at once, with a chase;
+/// the story does not count it for the way out.
+#[test]
+fn who_leaves_the_guide_is_chased() {
+    let mut w = World::new(1);
+    stand(&mut w, "prison", [4.6, 0.0, 26.0]);
+    let _ = w.story_begin("prison");
+    w.prison_begin(480);
+    run(&mut w, 1.0);
+    assert_eq!(w.region.prison.phase, Phase::Intake);
+    stand(&mut w, "prison", [2.3, 0.0, 62.0]);
+    run(&mut w, 0.2);
+    assert_eq!(w.region.prison.phase, Phase::Escaped);
+    assert!(!keys(&w).contains(&"law_out".to_string()));
+    run(&mut w, 6.0);
+    let cars = w.chase_json()["cars"].as_array().map_or(0, Vec::len);
+    assert!(cars > 0, "{}", w.chase_json());
+}
+
 /// A new sentence begins where the body is put, not where the last start of
 /// the debugger left it: old eyes over the wall are no escape.
 #[test]

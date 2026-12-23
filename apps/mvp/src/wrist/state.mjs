@@ -58,7 +58,7 @@ export function createModel({core, game, work, region, places}) {
       health: num(p.health) ?? num(f.health) ?? 100, water: num(p.water), air: num(p.air_s), airMax: num(p.air_max_s) || 2700,
       breathing: p.breathing ?? null, armour: num(f.armour), battery: num(f.battery), spares: num(f.spares),
       hand: p.hand ?? null, hands: p.hands ?? null, belt: p.belt ?? null, sling: p.sling ?? null, hip: p.hip ?? null, back: p.back ?? null,
-      mass: num(p.mass_g), vol: num(p.vol), volMax: num(p.vol_max), lamp: p.lamp ?? null, world: p.world ?? [], lockers: p.lockers ?? {}, has: !!m.st.person,
+      mass: num(p.mass_g), vol: num(p.vol), volMax: num(p.vol_max), lamp: p.lamp ?? null, world: p.world ?? [], lockers: p.lockers ?? {}, cars: p.cars ?? {}, has: !!m.st.person,
     };
   };
 

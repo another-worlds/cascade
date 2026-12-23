@@ -75,13 +75,14 @@ only death ends in another bed (EX-4). The review
   `a_wall_the_dark_and_the_back_hide_a_deed`,
   `a_report_is_stopped_by_money_a_threat_or_out_of_sight`,
   `a_car_theft_calls_the_patrol_and_ends_at_the_prisons_gate`,
-  `who_dies_on_the_run_wakes_a_prisoner`; 8 in `prison/tests.rs`, among them
+  `who_dies_on_the_run_wakes_a_prisoner`; 11 in `prison/tests.rs`, among them
   `a_guard_leads_from_the_gate_to_the_cell`, `the_way_out_goes_hand_by_hand`,
-  `out_of_the_walls_a_chase_and_the_register_comes_clean`. In the run of 05:42
-  (ADR 0059) all passed but one, `the_dark_or_the_long_way_ends_the_chase`: with
-  the lights on and off the guards gave up after the same 18 s. A merge at 05:37
-  changed the chase and this test, and this record has seen no run of it.
-- Bots (ADR 0065). `story-prison.mjs --way=serve` passed at 04:53: the machine
-  mended, the time served, the things back, out of the gate after 414 s of play.
-  `route-law.mjs` goes from the theft to the prison's gate, 3.4 km by road (commit
-  `f83cb26`). A pass of the way `escape` by the bot this record has not seen.
+  `the_dark_ends_the_chase`, `lights_are_seen_from_afar_and_the_leash_ends_it`,
+  `out_of_the_walls_a_chase_and_the_register_comes_clean`. An earlier test of the
+  chase drove the player through a hill, where lights do not matter; the two on
+  the real ground stand in its place.
+- Bots (ADR 0065). `story-prison.mjs --from=story` plays the whole story in one
+  world, from its card on the start screen: the theft, the patrol, 3.4 km by road,
+  the intake, the cell. Then `--way=serve` goes through work and the open gate to
+  the rover that drives home (06:23, no check failed), `--way=escape` through the
+  old tunnel, the yard, the chase and the stash to a clean register (06:12).
