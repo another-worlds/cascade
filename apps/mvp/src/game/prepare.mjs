@@ -37,8 +37,12 @@ function kindOf(o) {
     + 16384 * (m.position ?? m.normal ?? m.color ?? []).length;
 }
 
-/** `adopt(root)`: lamps of new things become sources first (lights.mjs), or the count of lights in every program is wrong. */
-export function createPrepare({renderer, scene, camera, adopt}) {
+/**
+ * `adopt(root)`: lamps of new things become sources first (lights.mjs), or the
+ * count of lights in every program is wrong. `target`: what the scene is drawn
+ * into (air.mjs); a program for the screen is another one.
+ */
+export function createPrepare({renderer, scene, camera, adopt, target = null}) {
   const seen = new Map(); // material and kind → the material's version when its program was asked for
   const asked = new WeakSet(), after = [];
   const gl = renderer.getContext();
@@ -73,7 +77,10 @@ export function createPrepare({renderer, scene, camera, adopt}) {
       if (is) fresh.push(o);
     });
     if (!fresh.length) { settle(); return 0; }
+    const was = renderer.getRenderTarget();
+    renderer.setRenderTarget(target);
     renderer.compile({traverse: (f) => fresh.forEach(f), traverseVisible() {}}, camera, scene);
+    renderer.setRenderTarget(was);
     for (const [k, m] of keys) seen.set(k, m.version); // compile() itself marks two-sided glass as changed
     settle();
     gl.flush();
@@ -93,8 +100,8 @@ export function createPrepare({renderer, scene, camera, adopt}) {
     let news = performance.now();
     while (left.size && performance.now() - news < 1000) {
       await breathe();
-      const n = left.size;
-      for (const p of left) if (p.isReady()) left.delete(p);
+      const n = left.size, live = new Set(renderer.info.programs);
+      for (const p of left) if (!live.has(p) || p.isReady()) left.delete(p); // one that is thrown away meanwhile has no answer
       if (left.size < n) news = performance.now();
       settle(30);
     }

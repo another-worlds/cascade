@@ -206,7 +206,9 @@ export function createDirector({game, work, view, home, hints, devices, places})
       const cf = g.frames.city;
       if (vents && !inShip) {
         let best = null, bd = Infinity;
-        for (const [x, y, z] of vents.list) { const p = cf.toSys([x, y + 0.3, z]); const d = dist(p, eye); if (d < bd) { bd = d; best = p; } }
+        // The leaks of steam in the port's rooms hiss too (stage 9).
+        const leaks = (view.built.city?.anchors?.kits ?? []).flatMap((k) => k.jets ?? []);
+        for (const [x, y, z] of leaks.length ? vents.list.concat(leaks) : vents.list) { const p = cf.toSys([x, y + 0.3, z]); const d = dist(p, eye); if (d < bd) { bd = d; best = p; } }
         const k = clamp(1 - bd / 28, 0, 1) ** 1.5;
         if (k > 0) T.vent = {gain: 0.13 * k * cityK, pos: toEar(best), lp: cityLp, d: +bd.toFixed(1)};
       }

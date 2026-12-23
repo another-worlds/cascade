@@ -46,11 +46,20 @@ class Side:
         return tuple(-v for v in FACING[self.s])
 
 
+# What a lamp with a shade shines with (pools), and what a shop's sign throws on the floor.
+POOL = {'warm': 0xffb46a, 'cold': 0xb4dcff, 'amber': 0xff8a2c, 'red': 0xff3a22, 'cyan': 0x5fe0ff, 'pink': 0xff4a86, 'green': 0x5cff9c, 'blue': 0x4a96ff}
+SPILL = {'shop': 0xff9a44, 'food': 0xff5a24, 'place': 0xffc468, 'house': 0xffb468, 'door': 0x4ad0d8, 'warn': 0xffc030, 'cross': 0x4affa4}
+
+
 class Dress(Kit):
-    def __init__(self, name, seed=1, plan=(), paint=None):
+    def __init__(self, name, seed=1, plan=(), paint=None, glow=None, pools=False):
+        """paint: other colours, glow: other strengths of the lit parts, pools: ceiling lamps have shades and light patches of the floor."""
         super().__init__(name, seed)
         for m, colour in (paint or {}).items():
             MATS[m] = (colour, *MATS[m][1:])
+        for m, power in (glow or {}).items():
+            MATS[m] = (*MATS[m][:3], power)
+        self.pools = pools
         self.signs, self.plan = [], {q['id']: q for q in plan}
 
     def eyes(self, *ids, step=1.6):
@@ -72,8 +81,14 @@ class Dress(Kit):
                 walls[s] = self.wall(b, s, holes[s], bays.get(s) if isinstance(bays, dict) else bays, step, light=light)
         return b, holes, walls
 
-    def sign(self, w, t, y, d, width, height, text, style='shop', sub=None):
-        """Words on a plate: the page writes them."""
+    def sign(self, w, t, y, d, width, height, text, style='shop', sub=None, tint=None):
+        """Words on a plate: the page writes them. tint: a tube of this colour round it, and its light on the floor."""
+        if tint:
+            for a, b, c, e in ((-width / 2 - .07, width / 2 + .07, height / 2 + .05, height / 2 + .075), (-width / 2 - .07, width / 2 + .07, -height / 2 - .075, -height / 2 - .05), (-width / 2 - .07, -width / 2 - .045, -height / 2 - .05, height / 2 + .05), (width / 2 + .045, width / 2 + .07, -height / 2 - .05, height / 2 + .05)):
+                w.box(t + a, t + b, y + c, y + e, d - .035, d - .01, tint, 0)
+        if self.pools and style in SPILL:
+            a, f = w.p(t, y, d - .12), w.inward()
+            self.area(a, (f[0], -.45, f[2]), width, height, POOL[tint] if tint else SPILL[style], (7 if tint else 3.2) * width * height + (7 if tint else 1.5))
         self.signs.append({'pos': [round(v, 3) for v in w.p(t, y, d)], 'facing': list(w.inward()), 'w': width, 'h': height, 'text': text, 'style': style, **({'sub': sub} if sub else {})})
 
     # ---- walls
@@ -456,6 +471,10 @@ class Dress(Kit):
             mat = lamps if isinstance(lamps, str) else lamps[i % len(lamps)]
             b(u - L / 2 - .06, q - .17, u + L / 2 + .06, q + .17, y1 + .02, y1 + .16, 'dark', .02)
             b(u - L / 2, q - .11, u + L / 2, q + .11, y1, y1 + .03, mat, 0)
+            if self.pools:
+                if power:
+                    self.spot(P(u, y1 - .06, q), P(u, box[1], q + r.uniform(-.3, .3)), POOL[mat], 1.35 * math.pi * (y1 - box[1]) ** 2 * power, angle=88, soft=.8)
+                continue
             self.lamp(P(u, y1 - .25, q), 0xffc98a if mat == 'warm' else 0xdcebff, round(9 * power, 1), 9)
 
     def holes(self, rooms, me):

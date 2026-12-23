@@ -5,27 +5,31 @@
 // the live route, 22.12). Here the places and the ship keep their lamps as
 // plain sources (position, colour, strength), and each frame the ones that
 // reach the eyes best are copied onto POINTS point lights and SPOTS spots
-// that never come or go.
+// that never come or go. A lamp with a shade (a kit's lamp that has a
+// direction, kit.mjs) takes one of the first CONES spots: people walk from one
+// patch of light into the next.
 import * as THREE from 'three';
 
-const POINTS = 8, SPOTS = 2;
+const POINTS = 6, SPOTS = 2;
+/** The first spots carry shaded lamps: their straight light is baked into the kits already. */
+export const CONES = 5;
 /** A layer no camera draws: a light on it is a source, not a light of the scene. */
 const SOURCE = 31;
 
 export function createLightPool(scene) {
-  const sources = {point: [], spot: []};
-  const pool = {point: [], spot: []};
+  const sources = {point: [], cone: [], spot: []};
+  const pool = {point: [], cone: [], spot: []};
   for (let i = 0; i < POINTS; i++) {
     const l = new THREE.PointLight(0xffffff, 0, 1, 2);
     l.name = 'pool-point';
     pool.point.push(l); scene.add(l);
   }
-  for (let i = 0; i < SPOTS; i++) {
+  for (let i = 0; i < CONES + SPOTS; i++) {
     const l = new THREE.SpotLight(0xffffff, 0, 1, 0.5, 0.5, 2);
     l.name = 'pool-spot';
-    pool.spot.push(l); scene.add(l, l.target);
+    pool[i < CONES ? 'cone' : 'spot'].push(l); scene.add(l, l.target);
   }
-  const ours = new Set([...pool.point, ...pool.spot]);
+  const ours = new Set([...pool.point, ...pool.cone, ...pool.spot]);
 
   /** Take every lamp under `root` as a source (new things of the world: call again). */
   function adopt(root) {
@@ -33,11 +37,13 @@ export function createLightPool(scene) {
       if (!(o.isPointLight || o.isSpotLight) || ours.has(o) || o.userData.source) return;
       o.userData.source = true;
       o.layers.set(SOURCE);
-      sources[o.isSpotLight ? 'spot' : 'point'].push(o);
+      sources[o.isSpotLight ? 'spot' : o.userData.air?.dir ? 'cone' : 'point'].push(o);
     });
   }
 
   const p = new THREE.Vector3();
+  /** The lamps near the eyes, for the air they shine in (air.mjs): {s, out, x, y, z}, system axes. */
+  const all = [];
   function shown(o) {
     let top = o;
     for (let q = o; q; q = q.parent) { if (!q.visible) return false; top = q; }
@@ -45,7 +51,8 @@ export function createLightPool(scene) {
   }
   /** Each frame, after the world is placed round the eyes (the scene's origin). */
   function update() {
-    for (const kind of ['point', 'spot']) {
+    all.length = 0;
+    for (const kind of ['point', 'cone', 'spot']) {
       const near = [];
       for (const s of sources[kind]) {
         if (!(s.intensity > 0) || !shown(s)) continue;
@@ -55,6 +62,7 @@ export function createLightPool(scene) {
         if (out < 400) near.push({s, out, x: p.x, y: p.y, z: p.z});
       }
       near.sort((a, b) => a.out - b.out);
+      if (kind !== 'spot') all.push(...near);
       pool[kind].forEach((l, i) => {
         const n = near[i];
         if (!n) { l.intensity = 0; return; }
@@ -65,8 +73,13 @@ export function createLightPool(scene) {
           l.angle = s.angle; l.penumbra = s.penumbra;
           s.target.getWorldPosition(l.target.position);
         }
+        if (kind === 'cone') {
+          const a = s.userData.air;
+          l.angle = Math.acos(a.from); l.penumbra = 1 - Math.acos(a.to) / l.angle;
+          l.target.position.set(...a.dir).transformDirection(s.matrixWorld).add(l.position);
+        }
       });
     }
   }
-  return {adopt, update, sources};
+  return {adopt, update, sources, near: all};
 }

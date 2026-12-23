@@ -24,6 +24,14 @@ MODE = (sys.argv[sys.argv.index('--') + 1:] or ['final'])[0] if '--' in sys.argv
 R = {q['id']: q['box'] for q in PLAN['rooms']}
 CAR = [66.2, 0, -69.2, 69.4, 2.6, -66.2]  # as LIFT in gen-places.mjs
 
+# Stage 9: the same dark paint and lamps with shades as the port under it
+# (make_hub.py); the flat keeps its wood and warm light, the city's haze is outside.
+PAINT = {
+    'wall': (.185, .172, .152), 'pale': (.400, .368, .318), 'dark': (.042, .044, .047), 'plate': (.066, .066, .067), 'concrete': (.170, .163, .150), 'teal': (.032, .115, .122),
+    'warm': (1, .66, .34), 'cold': (.68, .87, 1),
+}
+GLOW = {'warm': 14, 'cold': 12, 'amber': 9, 'red': 7, 'window': 1.1, 'cyan': 3}
+
 
 class Home(Dress):
     """The things of a flat. In a thing's front, d runs into the thing."""
@@ -392,8 +400,14 @@ def flat(k):
         k.tube((x, H + .3, z), (x, H - .02, z), .02, 'rubber', n=8, caps=False)
         k.tube((x, H - .16, z), (x, H - .02, z), .2, 'brass', n=28, r2=.05)
         k.tube((x, H - .162, z), (x, H - .17, z), .165, 'warm', n=20)
-    k.lamp((61, 2.3, -72.4), 0xffcf9a, 5, 7)
-    k.lamp((58.6, 1.5, -73.7), 0xffcf9a, 3, 4)
+        k.spot((x, H - .18, z), (x, 0, z), 0xffb066, 1.15 * math.pi * 2.5 ** 2, angle=104, soft=.9, air=.5)
+    k.spot((58.9, 1.5, -74.2), (58.9, .9, -74.45), 0xffc890, 1.6, angle=130, soft=1, air=0)
+    k.spot((64.35, 2.17, -70.4), (64.35, .8, -70.75), 0xffb878, 3.4, angle=110, soft=1, air=.3)
+    k.spot((64.2, 2.13, -74.7), (64.2, .5, -75.1), 0xff9c50, 3.2, angle=120, soft=1, air=.3)
+    # The sky over the port and its low sun, in the dust of the room.
+    k.area((65.35, 1.5, -72.9), (-1, -.25, 0), 4.6, 1.9, (.62, .74, .86), 1.5)
+    for z in (-73.75, -72.41, -71.07):
+        k.beam((62.7, 0, z - 2.7, 64.3, 2.4, z - 1.65), 0xffb878, .030, slant=(1.31, 1.71), soft=.25, foot=.7)
     for t in PLAN['things'][:8]:
         k.dens = 56
         k.thing(t)
@@ -444,7 +458,7 @@ def suit(k, w, t):
 def corridor(k):
     b, _, w = k.lined('corridor', 'x', {
         '-z': ('door', 'pipes', 'door', 'cabinet', 'panel', 'door'), '+z': ('panel', 'door', 'pipes', 'door', 'vent'), '-x': ('door',),
-    }, ('warm', 'cold', 'warm'), dens=28, near=('hall', 'lift_pass', 'door'), step=3.9, side=.42, skip=('+x',), power=.8)
+    }, ('warm', 'warm', 'cold', 'warm', 'cold', 'warm'), dens=28, near=('hall', 'lift_pass', 'door'), step=3.9, side=.42, skip=('+x',), power=.8)
     doors = {'-z': [(43.94, '7-116'), (51.69, '7-118')], '+z': [(47.37, '7-117'), (54.53, '7-119')]}
     for s, list_ in doors.items():
         for t, n in list_:
@@ -452,10 +466,14 @@ def corridor(k):
     k.sign(w['-z'], 63.8, 2.51, .135, .62, .2, '7-122', 'door')
     k.portal('z', -69.24, 57.5, 58.7, 2.2, .5, strip='warm', kerb=False)
     k.sign(w['-z'], 58.1, 2.4, -.012, .8, .26, '7-120', 'house')
-    k.sign(w['-x'], -67.7, 2.51, .135, .9, .2, 'ЛЕСТНИЦА', 'door')
+    k.sign(w['-x'], -67.7, 2.51, .135, .9, .2, 'ЛЕСТНИЦА', 'door', tint='green')
+    # Steam from a joint of the pipes, where the way is darkest; the city's light at its far end.
+    k.jet((50.6, .35, -68.86), (.25, 1.5, .55), .05, .42, color=(.16, .13, .10), density=.55, speed=.9)
+    k.area((65.35, 1.45, -67.7), (-1, -.12, 0), 2.4, 2.2, (.55, .70, .86), 2.6)
+    k.beam((61.2, 0, -69, 63.6, 2.5, -66.5), 0xffc48c, .020, slant=(1.31, 1.71), soft=.3, foot=.6)
     k.portal('x', 52.6, -69, -66.4, 2.7, .4, strip='amber')
     k.portal('x', 65.72, -69, -66.4, 2.6, .46, strip='cold')
-    b, _, w = k.lined('hall', 'x', {'+z': ('panel', 'vent'), '-x': ('panel',)}, 'warm', dens=28, near=('corridor',), step=2.8, side=0, skip=('+x', '-z'), power=.7)
+    b, _, w = k.lined('hall', 'x', {'+z': ('panel', 'vent'), '-x': ('panel',)}, 'warm', dens=28, near=('corridor',), step=2.8, side=0, skip=('+x', '-z'), power=.8, every=2)
     k.sign(w['+z'], 61.35, 1.9, .03, 2.2, .5, 'ЯРУС 7 · 120 М', 'place', 'Лифт · двор 7 внизу')
     # The hall's window by the lift.
     o = PLAN['openings']['hall_window']
@@ -527,7 +545,7 @@ def car(k):
     for z in (z0 + 1.05, z1 - 1.05):
         k.tube((x0 + 1.6, h + .6, z - .05), (x0 + 1.6, h + .6, z + .05), .3, 'steel', n=24)
         k.tube((x0 + 1.6, h + .6, z - .07), (x0 + 1.6, h + .6, z + .07), .08, 'dark', n=16)
-    k.lamp((x0 + w / 2, 2.2, (z0 + z1) / 2), 0xffe0b8, 5, 5)
+    k.spot((x0 + w / 2, h - .06, (z0 + z1) / 2), (x0 + w / 2, 0, (z0 + z1) / 2), 0xffb872, 1.2 * math.pi * 2.5 ** 2, angle=112, soft=.9, air=.35)
 
 
 def leaves(k):
@@ -559,7 +577,7 @@ def leaves(k):
 
 
 def main():
-    k = Home('home', 5, PLAN['rooms'])
+    k = Home('home', 5, PLAN['rooms'], paint=PAINT, glow=GLOW, pools=True)
     flat(k)
     corridor(k)
     car(k)
@@ -581,7 +599,7 @@ def main():
         blocks += [[face[0], face[1], z, face[3], face[4], o[2]], [face[0], face[1], o[2], face[3], o[1] - .02, o[5]], [face[0], o[4] + .02, o[2], face[3], face[4], o[5]]]
         z = o[5]
     blocks.append([face[0], face[1], z, face[3], face[4], face[5]])
-    k.bake(blocks, samples={'grey': 48, 'nocull': 32, 'draft': 256}.get(MODE, 1600), sky=(.62, .56, .49), sun=4.6)
+    k.bake(blocks, samples={'grey': 48, 'nocull': 32, 'draft': 256}.get(MODE, 1600), sky=(.18, .150, .120), sun=2.4)
     k.write(HERE)
 
 

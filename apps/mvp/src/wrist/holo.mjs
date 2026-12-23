@@ -9,7 +9,19 @@
 import * as THREE from 'three';
 
 const PARTS = 10;
-const DEPTH = 'gl_FragDepth = clamp(vD * 0.8, 0.0, 0.999);';
+/**
+ * A depth of its own, 0 near … 1 far, for what is drawn on the glass. All of it
+ * lies a hand from the eyes, so the pass that lights the air (game/air.mjs)
+ * lays none over the band.
+ */
+export const OWN_DEPTH = /* glsl */`
+#ifdef USE_REVERSED_DEPTH_BUFFER
+  #define OWN_DEPTH(x) (1.0 - 0.5 * (x))
+#else
+  #define OWN_DEPTH(x) (0.002 * (x))
+#endif
+`;
+const DEPTH = 'gl_FragDepth = OWN_DEPTH(clamp(vD * 0.8, 0.0, 0.999));';
 const VERT = /* glsl */`
   varying vec3 vN, vP, vV; varying float vD;
   void main() {
@@ -18,7 +30,7 @@ const VERT = /* glsl */`
     vV = -mv.xyz; vD = -mv.z;
     gl_Position = projectionMatrix * mv;
   }`;
-const LOOK = /* glsl */`
+const LOOK = /* glsl */`${OWN_DEPTH}
   uniform vec3 uCol; uniform float uT, uK, uRise, uSpan; uniform vec4 uPart[${PARTS}]; uniform vec3 uTint[${PARTS}];
   varying vec3 vN, vP, vV; varying float vD;
   void main() {
@@ -38,6 +50,7 @@ const LOOK = /* glsl */`
     float pulse = 1.0 + hot * 0.22 * sin(uT * 4.0);
     vec3 col = (c * (0.035 + 0.44 * lit * lit + 0.80 * rim + 0.18 * back) + vec3(0.55, 0.9, 1.0) * (rim * rim * 0.35 + edge * 0.9)) * line * pulse;
     gl_FragColor = vec4(col, uK * 0.94);
+    #include <tonemapping_fragment>
     #include <colorspace_fragment>
     ${DEPTH}
   }`;
@@ -55,14 +68,14 @@ export function createHolo({unitX, unitY, onGlass}) {
   };
   const clear = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
     vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'void main() { gl_FragColor = vec4(0.0); gl_FragDepth = 1.0; }',
-    transparent: true, colorWrite: false, depthWrite: true, depthTest: true, depthFunc: THREE.AlwaysDepth,
+    fragmentShader: `${OWN_DEPTH} void main() { gl_FragColor = vec4(0.0); gl_FragDepth = OWN_DEPTH(1.0); }`,
+    transparent: true, colorWrite: false, depthWrite: true, depthTest: true, // not AlwaysDepth: three.js turns it into «never» with a reversed depth
   }));
   const depth = new THREE.Mesh(blank, new THREE.ShaderMaterial({
-    uniforms, vertexShader: VERT, fragmentShader: `uniform float uRise; varying vec3 vP; varying float vD; void main() { if (vP.y > uRise) discard; gl_FragColor = vec4(0.0); ${DEPTH} }`,
+    uniforms, vertexShader: VERT, fragmentShader: `${OWN_DEPTH} uniform float uRise; varying vec3 vP; varying float vD; void main() { if (vP.y > uRise) discard; gl_FragColor = vec4(0.0); ${DEPTH} }`,
     transparent: true, colorWrite: false, depthWrite: true, side: THREE.DoubleSide,
   }));
-  const light = new THREE.Mesh(blank, new THREE.ShaderMaterial({uniforms, vertexShader: VERT, fragmentShader: LOOK, transparent: true, depthWrite: false, depthFunc: THREE.LessEqualDepth, side: THREE.DoubleSide}));
+  const light = new THREE.Mesh(blank, new THREE.ShaderMaterial({uniforms, vertexShader: VERT, fragmentShader: LOOK, transparent: true, depthWrite: false, depthFunc: THREE.LessEqualDepth, side: THREE.DoubleSide, toneMapped: false}));
 
   // The ring it stands on: two circles, ticks and a soft light in the middle.
   const ringTex = (() => {
