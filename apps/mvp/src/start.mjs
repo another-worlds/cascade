@@ -7,7 +7,18 @@
 // The cards are there a second after the page opens, long before the world: a
 // card can be picked meanwhile, then it stands alone with its first steps and
 // the keys, and the bar tells how far the world is.
+//
+// Behind the cards of a fresh page stands a picture of the place of the card in
+// question, taken in the game itself (tools/start-pics.mjs makes them again).
+// Over a world in play there is no picture: the world itself is there.
+import day from '../models/start/day.webp';
+import water from '../models/start/water.webp';
+import forge from '../models/start/forge.webp';
+import convoy from '../models/start/convoy.webp';
+import prison from '../models/start/prison.webp';
+import shift from '../models/start/shift.webp';
 
+const PICTURES = {day, water, forge, convoy, prison, shift};
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 
 /** The free day; the stories' own words come from the core (mvp-stories.json). */
@@ -37,9 +48,10 @@ export function createStart({stories, onPick, onClose, onBack}) {
     if (text != null) e.textContent = text;
     return e;
   };
-  const root = el('div', {position: 'fixed', inset: '0', zIndex: 20, display: 'none', fontFamily: FONT, color: '#eef3f6',
-    background: 'linear-gradient(180deg, rgba(6,10,12,0.90), rgba(6,10,12,0.74) 45%, rgba(6,10,12,0.92))', overflow: 'hidden'});
+  const root = el('div', {position: 'fixed', inset: '0', zIndex: 20, display: 'none', fontFamily: FONT, color: '#eef3f6', overflow: 'hidden'});
   root.id = 'start';
+  const places = el('div', {position: 'absolute', inset: '0', background: '#060a0c'}), shade = el('div', {position: 'absolute', inset: '0'});
+  root.append(places, shade);
   // The layout is drawn for 1920 × 1080 and scaled to the window.
   const page = el('div', {position: 'absolute', left: '50%', top: '50%', width: '1720px', height: '960px', transformOrigin: '0 0'});
   const head = el('div', {display: 'flex', alignItems: 'baseline', justifyContent: 'space-between'});
@@ -70,8 +82,22 @@ export function createStart({stories, onPick, onClose, onBack}) {
   }
   function paint() {
     cards.forEach((c, i) => Object.assign(c.box.style, i === at
-      ? {background: 'rgba(24,62,76,0.94)', borderColor: '#4fd6ff'}
-      : {background: 'rgba(13,20,24,0.88)', borderColor: '#24363e'}));
+      ? {background: 'rgba(20,56,70,0.90)', borderColor: '#4fd6ff'}
+      : {background: 'rgba(10,16,20,0.84)', borderColor: 'rgba(120,160,175,0.28)'}));
+    if (cards[at]) picture(cards[at].id);
+  }
+  /** Show the place of a story: its picture comes up over the last one. */
+  const pics = {};
+  let seen = null;
+  function picture(id) {
+    if (!fresh || !PICTURES[id] || seen === id) return;
+    seen = id;
+    const up = (p) => { places.append(p); p.style.transition = 'none'; p.style.opacity = '0'; void p.offsetWidth; p.style.transition = 'opacity 0.45s'; p.style.opacity = '1'; };
+    if (pics[id]) { if (pics[id].there) up(pics[id]); return; }
+    const p = pics[id] = el('img', {position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', objectFit: 'cover', opacity: '0'});
+    p.alt = ''; p.decoding = 'async';
+    p.onload = () => { p.there = true; if (seen === id) up(p); };
+    p.src = PICTURES[id];
   }
   function build() {
     const list = [DAY, ...stories().map((s) => ({id: s.id, title: s.title, text: s.text, time: `${s.minutes} минут`, pay: s.reward?.credits}))];
@@ -112,6 +138,13 @@ export function createStart({stories, onPick, onClose, onBack}) {
     one.append(left, right);
     return true;
   }
+  /** What stands behind the cards: a picture on a fresh page, the world in play. */
+  function ground() {
+    places.style.display = fresh ? '' : 'none';
+    shade.style.background = fresh
+      ? 'linear-gradient(180deg, rgba(4,8,10,0.86), rgba(4,8,10,0.30) 34%, rgba(4,8,10,0.36) 70%, rgba(4,8,10,0.90))'
+      : 'linear-gradient(180deg, rgba(6,10,12,0.90), rgba(6,10,12,0.74) 45%, rgba(6,10,12,0.92))';
+  }
   /** Which of the two is seen: the cards, or the picked one. */
   function face() {
     grid.style.display = alone ? 'none' : 'grid'; one.style.display = alone ? 'flex' : 'none';
@@ -132,14 +165,14 @@ export function createStart({stories, onPick, onClose, onBack}) {
       if (v) {
         fresh = asNew; alone = null;
         why.textContent = fresh ? '' : 'Новая история начинается в новом мире: то, что вы делали сейчас, не сохранится.';
-        build(); fit(); face();
+        ground(); build(); fit(); face();
       }
       root.style.display = v ? '' : 'none';
     },
     /** A card was picked before the world is ready: it alone, until show(false). `can`: there are cards to go back to. False: no such card. */
     wait(id, can = true) {
       if (id && !buildOne(id)) return false;
-      alone = id; known = can; fit(); face();
+      alone = id; known = can; ground(); fit(); face(); picture(id);
       root.style.display = '';
       return true;
     },

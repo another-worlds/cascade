@@ -57,7 +57,10 @@ export function build() {
   P.terminal('garrison_vend', 'vend', [3.7, 1.45, -26.3], 'W', 'Снаряжение', {wall: true});
   P.solid('counter', [4.05, 0.95, -31.9], [4.55, 1.05, -28.1], {id: 'armoury_counter', style: 'counter'});
   P.npc('armourer', 6, -30, 90, 'folded', 'оружейник', 'старшина Брок');
-  P.shelf('armoury_shelf', 19.2, -30, 90, {w: 5, d: 0.6, name: 'Стойка', things: [['carbine', 0, -1.8], ['carbine', 0, -0.9], ['pistol', 0, 0.3], ['battery', 0, 1.1], ['battery', 0, 1.6]]});
+  // The rack of what is for sale (region/arms/shop.rs hangs it, src/region/arms/rack.mjs draws it), its desk beside the door to the yard's wall.
+  P.solid('shelf', [18.66, 0, -32.6], [19.2, 0.96, -28.2], {id: 'armoury_rack_box', style: 'shelf', hidden: true});
+  P.spot('rack', 'armoury_rack', [18.9, 1.4, -30.4], {yaw: 90, name: 'Стойка'});
+  P.terminal('garrison_arms', 'arms', [16.6, 1.45, -25.3], 'N', 'Оружейная', {wall: true});
   P.diner('garrison_diner1', -27, -31.2, {w: 1.7, d: 0.9, things: [['cup', 0.4, 0.1]]});
   P.diner('garrison_diner2', -20, -31.2, {w: 1.7, d: 0.9, things: [['ration', -0.3, 0.1]]});
   P.tap('garrison_tap', -14.6, -33, 90, {price: 1});
@@ -67,14 +70,14 @@ export function build() {
   P.npc('garrison_rest', -16.6, -42, 100, 'lean', 'капрал', 'капрал Нуари');
   P.bed('cell_bed', -42.4, -29, 0);
   P.zone('cell', 'cell_zone', [-43.2, 0, -35], [-32.6, 3.2, -25]);
-  P.zone('restricted', 'armoury_zone', [4.6, 0, -35], [19.2, 3.6, -25], {org: 'garrison'});
+  P.zone('restricted', 'armoury_zone', [4.6, 0, -35], [19.2, 3.6, -25], {org: 'garrison', rep: 50});
   P.crates('garrison_store', -11, -46, 8, 2, 2, ['ammo', 'food', 'meds', 'parts'], {seed: 4});
   // What the look stands in these rooms (looks/garrison.mjs).
   P.solid('table', [-0.9, 0, -32.1], [1.9, 0.92, -30.5], {id: 'duty_map', style: 'steel'});
   P.solid('rack', [0.2, 0, -25.6], [2.4, 2.05, -25.02], {id: 'duty_armour', style: 'rack'});
   P.solid('cabinet', [-14, 0, -34.6], [-13.45, 1.5, -31.5], {id: 'duty_files', style: 'steel'});
   P.solid('table', [10, 0, -31], [14, 0.95, -29.6], {id: 'armoury_island', style: 'steel'});
-  for (const [id, x0, x1, z0, z1] of [['1', 5.2, 10.6, -35, -34.5], ['2', 14, 19, -35, -34.5], ['3', 5.6, 18, -25.5, -25]]) P.solid('rack', [x0, 0, z0], [x1, 2.3, z1], {id: `armoury_rifles_${id}`, style: 'rack'});
+  for (const [id, x0, x1, z0, z1] of [['1', 5.2, 10.6, -35, -34.5], ['2', 14, 19, -35, -34.5], ['3', 5.6, 14.4, -25.5, -25]]) P.solid('rack', [x0, 0, z0], [x1, 2.3, z1], {id: `armoury_rifles_${id}`, style: 'rack'});
   P.solid('counter', [-32, 0, -34.5], [-31.1, 0.94, -29.3], {id: 'mess_kitchen', style: 'counter'});
   P.solid('cabinet', [-32, 0, -28.9], [-31.25, 2.0, -27.5], {id: 'mess_fridge', style: 'steel'});
   P.diner('garrison_diner3', -27, -27.4, {w: 1.7, d: 0.9, things: [['cup', -0.5, 0.1]]});

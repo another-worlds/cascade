@@ -16,6 +16,7 @@
 //! Money and masses are whole (ADR 0003), every change is a fact (ADR 0004),
 //! every action has an executor within reach (BODY-2).
 
+pub mod arms;
 pub mod data;
 pub mod forge;
 pub mod geo;
@@ -55,6 +56,7 @@ pub struct Region {
     pub law: law::Law,
     pub prison: prison::Prison,
     pub forge: forge::Forge,
+    pub arms: arms::Armoury,
     pub squads: squads::Squads,
     pub labour: labour::Labour,
     pub shift: shift::Shift,
@@ -98,6 +100,7 @@ impl Region {
         r.law = law::Law::new(&r);
         r.prison = prison::Prison::new(seed, &r, places);
         r.forge = forge::Forge::new(seed, &r, places);
+        r.arms = arms::Armoury::new(seed, &r);
         r.squads = squads::Squads::new(seed, &r);
         r.labour = labour::Labour::new(seed, &r, places);
         r.shift = shift::Shift::new(seed, &r, places);
@@ -119,6 +122,7 @@ pub const SCENARIOS: [(&str, &[&str]); 9] = [
     ("region", vehicle::STAGES),
     ("trade", net::STAGES),
     ("cargo", tare::STAGES),
+    ("arms", arms::STAGES),
 ];
 
 impl World {
@@ -134,6 +138,7 @@ impl World {
         self.labour_tick(dt);
         self.shift_tick(dt);
         self.forge_tick(dt);
+        self.arms_tick(dt);
         self.law_tick(dt);
         self.prison_tick(dt);
         self.squads_tick(dt);
@@ -155,6 +160,7 @@ impl World {
             .or_else(|| self.labour_act(kind, a))
             .or_else(|| self.shift_act(kind, a))
             .or_else(|| self.forge_act(kind, a))
+            .or_else(|| self.arms_act(kind, a))
             .or_else(|| self.law_act(kind, a))
             .or_else(|| self.prison_act(kind, a))
             .or_else(|| self.squads_act(kind, a))
@@ -177,6 +183,7 @@ impl World {
             ("labour", labour::fixed()),
             ("shift", shift::fixed()),
             ("forge", forge::fixed()),
+            ("arms", arms::fixed()),
             ("law", law::fixed()),
             ("prison", prison::fixed()),
             ("squads", squads::fixed()),
@@ -201,6 +208,7 @@ impl World {
             "labour": self.labour_json(),
             "shift": self.shift_json(),
             "forge": self.forge_json(),
+            "arms": self.arms_json(),
             "law": self.law_json(),
             "prison": self.prison_json(),
             "squads": self.squads_json(),
@@ -214,6 +222,8 @@ impl World {
             return None;
         }
         self.law_before_setup(scenario, stage);
+        self.arms_leave();
+        self.region.arms.clouds.clear();
         self.person_setup(scenario, stage)
             .or_else(|| self.vehicle_setup(scenario, stage))
             .or_else(|| self.net_setup(scenario, stage))
@@ -221,6 +231,7 @@ impl World {
             .or_else(|| self.labour_setup(scenario, stage))
             .or_else(|| self.shift_setup(scenario, stage))
             .or_else(|| self.forge_setup(scenario, stage))
+            .or_else(|| self.arms_setup(scenario, stage))
             .or_else(|| self.law_setup(scenario, stage))
             .or_else(|| self.prison_setup(scenario, stage))
             .or_else(|| self.squads_setup(scenario, stage))
@@ -235,6 +246,7 @@ impl World {
             return None;
         }
         self.law_wake();
+        self.arms_leave();
         let p = &mut self.region.person;
         p.water = p.water.max(55.0);
         p.air_s = p.air_max_s;

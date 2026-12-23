@@ -24,7 +24,7 @@ export function numbersOf(data, kind, parts) {
 }
 /** What a screen says of a weapon: [short name, value, digits, unit, is less better]. */
 const SAY = [
-  ['дальность', (n) => n.range, 0, ' м', 0], ['разброс', (n) => n.spread * 5.52, 1, ' см', 1], ['выстрел', (n) => n.every, 2, ' с', 1], ['урон', (n) => Math.max(n.damage, n.charge_dmg), 0, '', 0],
+  ['дальность', (n) => n.range, 0, ' м', 0], ['разброс', (n) => (n.spread + (n.cone ?? 0)) * 5.52, 1, ' см', 1], ['выстрел', (n) => n.every, 2, ' с', 1], ['урон', (n) => Math.max(n.damage, n.charge_dmg) * (n.pellets ?? 1), 0, '', 0],
   ['в ячейке', (n) => Math.floor(Math.floor(n.battery) / Math.max(1, n.cost)), 0, '', 0], ['слышно за', (n) => n.heard, 0, ' м', 1], ['вскинуть', (n) => n.draw, 2, ' с', 1],
 ];
 /** What changes most between two sets of numbers: «дальность 40 → 53 м · …». */
@@ -48,6 +48,8 @@ export function changesOf(data, module) {
 export function effectOf(data, module, count = 2) {
   return changesOf(data, module).slice(0, count).map(([k, f]) => { const d = data.stats[STAT(k)], b = d.base ?? 100, v = b * f; return `${low(d.name)} ${num(b)} → ${num(v, v < 100 && Math.abs(v - Math.round(v)) > 0.05 ? 1 : 0)} ${d.unit}`; }).join(' · ');
 }
+/** A weapon on its tile: the class and what it is for. */
+const WHAT = {shotgun: ['Дробовик', 'вблизи, веером'], smg: ['Пистолет-пулемёт', 'очередь, до 45 м'], carbine: ['Карабин', 'на все случаи'], rifle: ['Винтовка', 'заряд, до 220 м'], pistol: ['Пистолет', 'тихий, на бедре']};
 export const TARGET = {suit: 'скафандр', car: 'машина', ship: 'корабль'};
 
 export function createForgeScreen(R, bench) {
@@ -92,13 +94,15 @@ export function createForgeScreen(R, bench) {
     s.recipe = id; s.job = null; s.opts = data.weapons[id] ? {...data.weapons[id].start} : {};
   }
   function list(ui, t, C) {
-    const W = 604, tile = (id, x, y, name, sub, right, accent) => ui.button({id: `r:${id}`, x, y, w: W, h: 98, text: name, sub, right, accent, size: 42, hint: `открыть: ${name}`, onPress: () => open(t, id)});
-    const own = pieces('alloy').filter((p) => p.module?.by === 'player').length;
-    Object.entries(data.weapons).forEach(([id, w], i) => tile(id, 28 + i * (W + 16), 190, w.name, `${id === 'carbine' ? (own ? '6 узлов' : 'шесть узлов на выбор') : (own ? 'на бедре' : 'тихий, на бедре')}${own ? ' · из своих слитков' : ''}`, '', own > 1 && id === 'carbine'));
-    ui.text('Модули', 34, 338, 40, C.dim, {weight: 700}); ui.rect(200, 324, ui.w - 228, 3, C.line);
+    const tile = (id, x, y, w, h, name, sub, right, size, accent) => ui.button({id: `r:${id}`, x, y, w, h, text: name, sub, right, accent, size, pad: 22, hint: `открыть: ${name}`, onPress: () => open(t, id)});
+    const own = pieces('alloy').filter((p) => p.module?.by === 'player').length, W = (ui.w - 56 - 24) / 3, V = (ui.w - 56 - 12) / 2;
+    // The weapons by what they are for, near to far; what one has of his own melt makes a carbine first.
+    ['shotgun', 'smg', 'carbine', 'rifle', 'pistol'].filter((id) => data.weapons[id]).forEach((id, i) => tile(id, 28 + (i % 3) * (W + 12), 186 + Math.floor(i / 3) * 92, W, 86, WHAT[id][0], WHAT[id][1], '', 39, own > 1 && id === 'carbine'));
+    if (own) ui.wrap(`Свои слитки: ${own} — узлы выйдут лучше.`, 28 + 2 * (W + 12) + 8, 312, W - 16, 32, C.green, {lines: 2}); else ui.wrap('У каждого свои узлы и крепёж.', 28 + 2 * (W + 12) + 8, 312, W - 16, 32, C.dim, {lines: 2});
+    ui.text('Модули', 34, 408, 38, C.dim, {weight: 700}); ui.rect(196, 394, ui.w - 224, 3, C.line);
     Object.entries(data.modules).forEach(([id, m], i) => {
       const v = Math.round((changesOf(data, {module: id})[0][1] - 1) * 100);
-      tile(id, 28 + (i % 2) * (W + 16), 356 + Math.floor(i / 2) * 106, m.name, `${TARGET[m.target]} · ${m.short}`, `${v > 0 ? '+' : '−'}${Math.abs(v)} %`);
+      tile(id, 28 + (i % 2) * (V + 12), 424 + Math.floor(i / 2) * 91, V, 85, m.name, `${TARGET[m.target]} · ${m.short}`, `${v > 0 ? '+' : '−'}${Math.abs(v)} %`, 39);
     });
   }
 
@@ -114,7 +118,7 @@ export function createForgeScreen(R, bench) {
   const massOf = (ids) => ids.reduce((a, id) => a + (data.parts[id]?.g ?? 0), 0);
   /** What the person carries now of this kind: its numbers and its mass. */
   function nowOf(kind) {
-    const n = kind === 'pistol' ? st().pistol : st().gun, c = (st().items ?? []).find((x) => x.id && x.id === n?.thing);
+    const n = R.st.arms?.guns?.[kind]?.gun ?? (kind === 'pistol' ? st().pistol : kind === 'carbine' ? st().gun : null), c = (st().items ?? []).find((x) => x.id && x.id === n?.thing);
     return {n: n ?? numbersOf(data, kind, null), g: c?.g ?? massOf(Object.values(data.weapons[kind].factory))};
   }
 

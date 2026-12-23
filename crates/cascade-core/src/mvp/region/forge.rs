@@ -15,6 +15,7 @@
 //! chips go back to the works' stock. A result is worth 1 + A(q − 500)/500 of
 //! its numbers; the shop's quality is 500, so nothing here is random.
 pub mod data;
+pub mod range;
 pub mod repair;
 #[cfg(test)]
 mod tests;
@@ -22,9 +23,9 @@ mod tests;
 use super::super::World;
 use super::super::economy::Res;
 use super::super::fight::{CARBINE_DMG, CARBINE_RANGE, SHOT_HEARD};
-use super::super::math::{V3, cross, dist, len, mad, norm, sub};
+use super::super::math::{V3, cross, dist, len, mad, norm};
 use super::super::noise::{hash3, unit};
-use super::person::{TLoc, Thing, in_box};
+use super::person::{TLoc, Thing};
 use super::{Region, local3};
 use data::ForgeData;
 use serde::Serialize;
@@ -113,9 +114,10 @@ pub struct Stand {
     pub rows: Vec<Value>,
 }
 
-/// The series on the range's target.
+/// The series on one target of the range.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Range {
+    pub target: String,
     /// {y, z (metres from the middle), r, ring, t}
     pub shots: Vec<Value>,
     pub fired: usize,
@@ -132,16 +134,17 @@ pub struct Forge {
     /// Grams taken from the stock above its whole thousandths, by good.
     pub owe: BTreeMap<String, i64>,
     pub stand: Option<Stand>,
+    /// The last series, and the last one of every other target.
     pub range: Range,
+    pub faces: BTreeMap<String, Range>,
     pub repairs: Vec<repair::Repair>,
     pub kits: BTreeMap<String, i64>,
     pub jobs: Vec<repair::Job>,
     /// What the fitted modules change: target → what → a factor.
     pub bonus: BTreeMap<String, BTreeMap<String, f64>>,
-    /// The pistol's own battery (the carbine's is the fighter's).
+    /// The pistol's own battery (the carbine's is the fighter's, the others'
+    /// are in `region/arms.rs`).
     pub pistol: i64,
-    /// The battery that goes in now is the pistol's.
-    pub pistol_reloads: bool,
     pub next: u64,
     seen: usize,
 }
@@ -193,6 +196,43 @@ pub struct Gun {
     pub hold: f64,
     pub charge_dmg: i64,
     pub charge_cost: i64,
+    /// It fires only charged.
+    pub must: bool,
+    /// Needles of one shot, and how wide they fan (milliradians).
+    pub pellets: i64,
+    pub cone: f64,
+    /// Full damage up to here, then less and less to nothing at the range;
+    /// 0: full up to the range.
+    pub fall: f64,
+    /// It fires on while the button is held.
+    pub auto: bool,
+    /// The heat of a shot, what cools away in a second, the wait when too hot.
+    pub heat: f64,
+    pub cool: f64,
+    pub hot: f64,
+    /// Milliradians that a shot throws the muzzle up by.
+    pub climb: f64,
+    /// Its action is worked by hand after every shot.
+    pub pump: bool,
+}
+
+impl Gun {
+    /// Units that one shot takes, and what a bolt of it does.
+    pub fn shot(&self, charged: bool) -> (i64, i64) {
+        if charged {
+            (self.charge_cost, self.charge_dmg)
+        } else {
+            (self.cost, self.damage)
+        }
+    }
+    /// The damage of a bolt that flew `t` metres.
+    pub fn hurts(&self, dmg: i64, t: f64) -> i64 {
+        if self.fall <= 0.0 {
+            return World::bolt_dmg(dmg, self.range, t);
+        }
+        let k = 1.0 - (t - self.fall) / (self.range - self.fall).max(1.0);
+        ((dmg as f64 * k.clamp(0.0, 1.0)).round() as i64).max(1)
+    }
 }
 
 /// A share of quality above the shop's: −1…1.
@@ -354,19 +394,61 @@ impl World {
             hold: f("hold", 0.0),
             charge_dmg: f("charge_dmg", 0.0).floor() as i64,
             charge_cost: f("charge_cost", 0.0) as i64,
+            must: f("must", 0.0) > 0.0,
+            pellets: f("pellets", 1.0) as i64,
+            cone: f("cone", 0.0),
+            fall: f("fall", 0.0),
+            auto: f("auto", 0.0) > 0.0,
+            heat: f("heat", 0.0),
+            cool: f("cool", 0.0),
+            hot: f("hot", 0.0),
+            climb: f("climb", 0.0),
+            pump: f("pump", 0.0) > 0.0,
         }
     }
 
-    /// Does an act of fire mean the pistol: `weapon: "pistol"`, and it is in
-    /// the hand.
-    pub(crate) fn forge_pistol(&self, a: &Value) -> Res<bool> {
-        if a["weapon"].as_str() != Some("pistol") {
-            return Ok(false);
+    /// Which weapon an act of fire means: `weapon` is a kind that is in the
+    /// hand, without it the carbine.
+    pub(crate) fn forge_armed(&self, a: &Value) -> Res<String> {
+        let kind = a["weapon"].as_str().unwrap_or("carbine");
+        if kind == "carbine" {
+            return Ok(kind.into());
         }
-        match self.forge_gun_thing("pistol") {
-            Some(t) if matches!(t.loc, TLoc::Hand) => Ok(true),
-            _ => Err("пистолет не в руке".into()),
+        let name = self
+            .thing_def(kind)
+            .filter(|_| self.region.forge.data.weapons.contains_key(kind))
+            .map(|d| d.name.to_lowercase())
+            .ok_or("нет такого оружия")?;
+        match self.forge_gun_thing(kind) {
+            Some(t) if matches!(t.loc, TLoc::Hand) => Ok(kind.into()),
+            _ => Err(format!("{name} не в руке")),
         }
+    }
+
+    /// The needles of one shot: the first along the aim, the others in two
+    /// rings about it. The fan is the weapon's own, only its turn differs from
+    /// shot to shot.
+    pub(crate) fn forge_fan(&self, g: &Gun, dir: V3, shot: u64) -> Vec<V3> {
+        let n = g.pellets.max(1);
+        if n == 1 || g.cone <= 0.0 {
+            return vec![dir];
+        }
+        let side = if dir[1].abs() < 0.9 {
+            [0.0, 1.0, 0.0]
+        } else {
+            [1.0, 0.0, 0.0]
+        };
+        let u = norm(cross(dir, side));
+        let v = cross(dir, u);
+        let turn = unit(hash3(self.seed ^ 0xFA4, shot as i64, 0, 0), 1) * std::f64::consts::TAU;
+        let mut out = vec![dir];
+        for i in 1..n {
+            let a = turn + std::f64::consts::TAU * i as f64 / (n - 1) as f64;
+            let r = g.cone * 0.001 * if i % 2 == 0 { 0.94 } else { 0.5 };
+            let (s, c) = a.sin_cos();
+            out.push(norm(mad(mad(dir, u, c * r), v, s * r)));
+        }
+        out
     }
 
     /// A shot's own turn away from the aim: inside the weapon's spread, the
@@ -1285,13 +1367,33 @@ impl World {
     /// What is left in the cell of a weapon from the bench: a new one comes
     /// charged, a changed one keeps what it had, as far as its cell holds it.
     fn forge_cell(&mut self, kind: &str, fresh: bool) {
+        self.arms_sync();
         let full = self.forge_gun(kind).battery;
-        let cell = match kind {
-            "pistol" => &mut self.region.forge.pistol,
-            "carbine" => &mut self.fight.fighter.battery,
-            _ => return,
-        };
-        *cell = if fresh { full } else { full.min(*cell) };
+        let left = self.arms_cell(kind);
+        self.arms_set_cell(kind, if fresh { full } else { full.min(left) });
+    }
+
+    /// The weapon that the player has nearest at hand.
+    fn forge_any_gun(&self) -> Option<Thing> {
+        let d = &self.region.forge.data;
+        self.thing_in_hand()
+            .filter(|t| d.weapons.contains_key(&t.kind))
+            .or_else(|| {
+                let on = |l: &TLoc| matches!(l, TLoc::Sling | TLoc::Hip);
+                let p = &self.region.person.things;
+                p.iter()
+                    .find(|t| on(&t.loc) && t.kind != "carbine" && d.weapons.contains_key(&t.kind))
+                    .filter(|_| self.forge_gun_thing("carbine").is_none())
+                    .cloned()
+            })
+            .or_else(|| {
+                let first = ["carbine", "pistol"];
+                first
+                    .iter()
+                    .copied()
+                    .chain(d.weapons.keys().map(String::as_str))
+                    .find_map(|k| self.forge_gun_thing(k).cloned())
+            })
     }
 
     /// The strap is for the new weapon: the old one of its kind goes into the
@@ -1328,14 +1430,13 @@ impl World {
         }
         let t = match a["thing"].as_str() {
             Some(id) => self.thing(id),
-            None => self
-                .thing_in_hand()
-                .filter(|t| d.weapons.contains_key(&t.kind))
-                .or_else(|| self.forge_gun_thing("carbine").cloned())
-                .or_else(|| self.forge_gun_thing("pistol").cloned()),
+            None => self.forge_any_gun(),
         }
         .filter(|t| t.carried() && d.weapons.contains_key(&t.kind))
         .ok_or("у вас нет оружия, которое можно разобрать")?;
+        if t.owner.is_some() && !t.stolen {
+            return Err("оно ещё не ваше: сначала оплатите".into());
+        }
         self.forge_service(&t, None);
         Ok(json!({"thing": t.id}))
     }
@@ -1743,10 +1844,12 @@ impl World {
             let shots = |m: &BTreeMap<String, f64>| {
                 (f(m, "battery").floor() / f(m, "cost").max(1.0)).floor()
             };
-            let hit =
-                |m: &BTreeMap<String, f64>| f(m, "damage").floor().max(f(m, "charge_dmg").floor());
-            // Milliradians to the width of a group at the range, cm.
-            let cm = |m: &BTreeMap<String, f64>| f(m, "spread") * 2.0 * 2.76;
+            let hit = |m: &BTreeMap<String, f64>| {
+                f(m, "damage").floor().max(f(m, "charge_dmg").floor()) * f(m, "pellets").max(1.0)
+            };
+            // Milliradians to the width of a group at the range, cm: of a fan,
+            // the whole fan.
+            let cm = |m: &BTreeMap<String, f64>| (f(m, "spread") + f(m, "cone")) * 2.0 * 2.76;
             let g0: i64 = w
                 .factory
                 .values()
@@ -1800,8 +1903,7 @@ impl World {
             None => self
                 .thing_in_hand()
                 .filter(good)
-                .or_else(|| self.forge_gun_thing("carbine").cloned())
-                .or_else(|| self.forge_gun_thing("pistol").cloned()),
+                .or_else(|| self.forge_any_gun()),
         }
         .filter(|t| t.carried() && good(t))
         .ok_or("на стенд ставят оружие или модуль")?;
@@ -1876,129 +1978,6 @@ impl World {
         }
         if own {
             self.story_done("own_tested");
-        }
-    }
-
-    /// `forge_target {}`: a clean target, from the range's counter.
-    fn a_forge_target(&mut self, a: &Value) -> Res<Value> {
-        let p = self.actor_pos(a)?;
-        let d = self.fdata();
-        let (_, at) = self
-            .spot(&d.place, &d.range)
-            .ok_or("здесь нет стрельбища")?;
-        if dist(at, p) > d.reach + 0.6 {
-            return Err("подойдите к стойке".into());
-        }
-        self.region.forge.range = Range::default();
-        self.fact("range_clean", json!({}));
-        Ok(json!({}))
-    }
-
-    /// A shot that leaves and ends inside a shooting range troubles nobody:
-    /// no alarm, no crime.
-    pub(crate) fn forge_at_range(&self, from: V3, to: V3) -> bool {
-        let Some(pl) = self.places.get(&self.region.forge.data.place) else {
-            return false;
-        };
-        if dist(pl.frame.origin, from) > pl.radius + 60.0 {
-            return false;
-        }
-        let (a, b) = (pl.frame.to_local(from), pl.frame.to_local(to));
-        // The bullet wall is the zone's edge: a point behind its face is in.
-        let b = mad(b, norm(sub(a, b)), 0.6);
-        pl.zones
-            .iter()
-            .any(|z| z["kind"].as_str() == Some("range") && in_box(z, a) && in_box(z, b))
-    }
-
-    /// The player's shots inside the range's zone meet the target.
-    fn forge_shots(&mut self) {
-        let from = std::mem::replace(&mut self.region.forge.seen, self.facts.len());
-        let shots: Vec<Value> = self.facts[from.min(self.facts.len())..]
-            .iter()
-            .filter(|f| f.kind == "shot" && f.data["by"].as_str() == Some("player"))
-            .map(|f| f.data.clone())
-            .collect();
-        if shots.is_empty() {
-            return;
-        }
-        let d = self.fdata();
-        let Some(pl) = self.places.get(&d.place) else {
-            return;
-        };
-        let frame = pl.frame.clone();
-        let zone = pl
-            .zones
-            .iter()
-            .find(|z| z["kind"].as_str() == Some("range"))
-            .cloned();
-        for s in shots {
-            let (Some(o), Some(to)) = (local3(&s["from"]), local3(&s["to"])) else {
-                continue;
-            };
-            let (a, b) = (frame.to_local(o), frame.to_local(to));
-            if !zone.as_ref().is_some_and(|z| in_box(z, a)) {
-                continue;
-            }
-            let gun = self.forge_gun(s["weapon"].as_str().unwrap_or("carbine"));
-            let dir = norm(sub(b, a));
-            let t = &d.target;
-            let r = &mut self.region.forge.range;
-            if r.weapon != gun.thing || self.t - r.last_t > 40.0 || r.fired >= 12 {
-                *r = Range {
-                    weapon: gun.thing.clone(),
-                    ..Range::default()
-                };
-            }
-            r.fired += 1;
-            r.last_t = self.t;
-            let m = if dir[0] > 0.05 {
-                (t.c[0] - a[0]) / dir[0]
-            } else {
-                f64::MAX
-            };
-            if m > gun.range {
-                self.fact(
-                    "range_miss",
-                    json!({"short": m < 60.0, "range": gun.range, "m": m.min(99.0)}),
-                );
-                continue;
-            }
-            let y = a[1] + dir[1] * m - t.c[1];
-            let z = a[2] + dir[2] * m - t.c[2];
-            let off = y.hypot(z);
-            if off > t.r {
-                self.fact("range_miss", json!({"short": false, "y": y, "z": z}));
-                continue;
-            }
-            let ring = (10.0 - (off / t.r * 10.0).floor()).max(1.0) as i64;
-            let hit = json!({"y": y, "z": z, "r": off, "ring": ring, "t": self.t});
-            let r = &mut self.region.forge.range;
-            r.shots.push(hit.clone());
-            r.hits += 1;
-            // The widest pair of the series.
-            let pts: Vec<(f64, f64)> = r
-                .shots
-                .iter()
-                .map(|s| {
-                    (
-                        s["y"].as_f64().unwrap_or(0.0),
-                        s["z"].as_f64().unwrap_or(0.0),
-                    )
-                })
-                .collect();
-            let mut wide: f64 = 0.0;
-            for (i, p) in pts.iter().enumerate() {
-                for q in &pts[i + 1..] {
-                    wide = wide.max((p.0 - q.0).hypot(p.1 - q.1));
-                }
-            }
-            r.group_cm = (wide * 1000.0).round() / 10.0;
-            let (hits, group) = (r.hits, r.group_cm);
-            self.fact("range_hit", hit);
-            if hits >= t.need && !gun.thing.is_empty() {
-                self.forge_tested(&gun.thing, json!({"group_cm": group, "hits": hits}));
-            }
         }
     }
 
@@ -2149,7 +2128,7 @@ impl World {
             "bench": {"order": f.order, "stock": stock, "prices": prices,
                       "arm_fee": d.arm.fee, "result": result, "spares": spares,
                       "gauge": self.forge_gauge()},
-            "stand": stand, "range": f.range, "fitted": fitted,
+            "stand": stand, "range": f.range, "faces": f.faces, "fitted": fitted,
             "gun": self.forge_gun("carbine"), "pistol": self.forge_gun("pistol"),
             "pistol_battery": f.pistol, "pistol_parts": self.forge_gun_thing("pistol").and_then(|t| t.module.as_ref()).map(|m| m["parts"].clone()),
             "gun_parts": self.forge_gun_thing("carbine").and_then(|t| t.module.as_ref()).map(|m| m["parts"].clone()),

@@ -109,6 +109,28 @@ function handCrate() {
   out.push([box(0.3, 0.09, s + 0.004, 0, 0, 0), '#e8752a', 0, 0.5, 0.05]);
   return solids(out);
 }
+/**
+ * What a man holds when it is not the common rifle, in the frame of his arms
+ * (the barrel's line x 0.04, y −0.04, the muzzle to −z): a fat short shotgun
+ * with a tube under the barrel, a small gun with a tall cell, a long rifle
+ * with a scope. Far away the outline tells them apart.
+ */
+function weapons() {
+  const X = 0.04, Y = -0.04;
+  const cyl = (r0, r1, z0, z1, y = 0, k = 14) => new THREE.CylinderGeometry(r1, r0, z0 - z1, k).rotateX(-Math.PI / 2).translate(X, Y + y, (z0 + z1) / 2);
+  const box = (w, a, d, y, z, tilt = 0) => new THREE.BoxGeometry(w, a, d).rotateX(tilt).translate(X, Y + y, z);
+  const G = '#23272c', S = '#4a5058', L = '#8c949b', W = '#ffffff';
+  const grip = [box(0.036, 0.12, 0.05, -0.085, -0.06, 0.32), G, 0, 0.7, 0.1], cell = (h, z) => [box(0.036, h, 0.062, -0.04 - h / 2, z), G, 0, 0.5, 0.2];
+  return [
+    solids([[box(0.066, 0.092, 0.31, -0.005, -0.17), S, 0, 0.45, 0.3], [box(0.07, 0.05, 0.2, 0.0, -0.16), W, 1, 0.45, 0.1], [cyl(0.032, 0.032, -0.32, -0.80), G, 0, 0.4, 0.5], [cyl(0.041, 0.041, -0.78, -0.83), L, 0, 0.35, 0.7],
+      [cyl(0.023, 0.023, -0.32, -0.72, -0.056), S, 0, 0.45, 0.4], [cyl(0.044, 0.044, -0.38, -0.54, -0.052), W, 1, 0.6, 0.05], [box(0.044, 0.085, 0.17, -0.02, 0.07, 0.12), G, 0, 0.6, 0.1], grip, cell(0.11, -0.25)]),
+    solids([[box(0.058, 0.082, 0.24, 0, -0.14), S, 0, 0.45, 0.3], [box(0.062, 0.045, 0.17, 0.004, -0.14), W, 1, 0.45, 0.1], [cyl(0.027, 0.027, -0.25, -0.38), L, 0, 0.4, 0.6], [cyl(0.015, 0.015, -0.38, -0.47), G, 0, 0.4, 0.5],
+      [box(0.036, 0.05, 0.035, 0.066, -0.17), G, 0, 0.5, 0.2], [box(0.034, 0.09, 0.036, -0.075, -0.33), G, 0, 0.7, 0.1], grip, cell(0.21, -0.19)]),
+    solids([[box(0.052, 0.08, 0.38, 0, -0.17), S, 0, 0.45, 0.3], [box(0.056, 0.046, 0.3, 0.004, -0.17), W, 1, 0.45, 0.1], [cyl(0.038, 0.038, -0.36, -0.53), L, 0, 0.4, 0.6], [cyl(0.014, 0.013, -0.53, -1.16), G, 0, 0.4, 0.5], [cyl(0.024, 0.024, -1.10, -1.19), L, 0, 0.4, 0.6],
+      [cyl(0.021, 0.021, -0.07, -0.30, 0.092), G, 0, 0.35, 0.4], [cyl(0.03, 0.021, -0.30, -0.37, 0.092), G, 0, 0.35, 0.4], [cyl(0.021, 0.028, -0.02, -0.07, 0.092), G, 0, 0.35, 0.4], [box(0.03, 0.045, 0.05, 0.058, -0.18), G, 0, 0.5, 0.2],
+      [box(0.04, 0.095, 0.2, -0.02, 0.10, 0.10), W, 1, 0.5, 0.1], grip, cell(0.12, -0.27)]),
+  ];
+}
 /** The launcher on the shoulder: −z forward, its middle at 0. */
 function launcher() {
   const cyl = (r0, r1, len, z, k = 18) => new THREE.CylinderGeometry(r1, r0, len, k).rotateX(-Math.PI / 2).translate(0, 0, z);
@@ -148,9 +170,12 @@ export function createPeople(R) {
     thigh: make(gather(parts.thigh), N * 2), shin: make(gather(parts.shin), N * 2),
     visor: make(gather(parts.head, () => true, true), N, glowMat),
     tube: make(launcher(), 8), box: make(handCrate(), 8),
+    ...Object.fromEntries(weapons().map((w, i) => [['shotgun', 'smg', 'long'][i], make(w, 16)])),
   };
   S.visor.castShadow = S.visor.receiveShadow = false; S.visor.userData.noCast = true;
   for (const [k, im] of Object.entries(S)) im.name = `squads-${k}`;
+  /** By the core's code of a man's gun (squads/fire.rs, `Gun`). */
+  const GUNS = [S.rifle, S.tube, S.shotgun, S.smg, S.long];
 
   // One set of joints for everybody: set, read, next.
   const J = {root: new THREE.Object3D(), legs: [], upper: new THREE.Object3D(), head: new THREE.Object3D(), arms: new THREE.Object3D(), tube: new THREE.Object3D(), box: new THREE.Object3D()};
@@ -171,7 +196,7 @@ export function createPeople(R) {
 
   function man(key) {
     let m = seen.get(key);
-    if (!m) seen.set(key, m = {key, pos: [0, 0, 0], base: new THREE.Quaternion(), baseAt: null, yaw: 0, ph: Math.random() * TAU, amp: 0, kneel: 0, both: 0, bow: 0, aim: 0, pitch: 0, fall: 0, up: 0, sit: 0, gun: 0, carry: 0, run: 0, turn: 0, lean: 0, side: 0, kick: 0, flinch: 0, rnd: Math.random(), stamp: 0, born: g.t});
+    if (!m) seen.set(key, m = {key, pos: [0, 0, 0], base: new THREE.Quaternion(), baseAt: null, yaw: 0, ph: Math.random() * TAU, amp: 0, kneel: 0, both: 0, bow: 0, aim: 0, pitch: 0, fall: 0, up: 0, sit: 0, gun: 0, carry: 0, run: 0, daze: 0, turn: 0, lean: 0, side: 0, kick: 0, flinch: 0, rnd: Math.random(), stamp: 0, born: g.t});
     return m;
   }
 
@@ -187,7 +212,7 @@ export function createPeople(R) {
       m.fresh = m.stamp !== stamp - 1; m.stamp = stamp;
       m.group = a[o]; m.n = a[o + 1]; m.side = a[o + 2];
       m.pos[0] = a[o + 3]; m.pos[1] = a[o + 4]; m.pos[2] = a[o + 5];
-      m.want = a[o + 6]; m.pitchTo = a[o + 7]; m.pose = a[o + 8]; m.hp = a[o + 9]; m.v = a[o + 10]; m.launcher = a[o + 11] > 0.5; m.flags = a[o + 12]; m.downT = a[o + 13]; m.seat = a[o + 14]; m.car = a[o + 15];
+      m.want = a[o + 6]; m.pitchTo = a[o + 7]; m.pose = a[o + 8]; m.hp = a[o + 9]; m.v = a[o + 10]; m.arm = a[o + 11]; m.flags = a[o + 12]; m.downT = a[o + 13]; m.seat = a[o + 14]; m.car = a[o + 15];
       m.d = dist(m.pos, eye);
       if (m.fresh) { m.yaw = m.want; settle(m, 1); m.fall = m.pose === POSE.down ? 1 : 0; }
       list.push(m);
@@ -214,6 +239,7 @@ export function createPeople(R) {
     m.sit = ease(m.sit, p === POSE.sit ? 1 : 0, k);
     m.gun = ease(m.gun, p === POSE.gunner ? 1 : 0, k);
     m.carry = ease(m.carry, p === POSE.carry ? 1 : 0, k);
+    m.daze = ease(m.daze, (m.flags & 16) && p !== POSE.down ? 1 : 0, k);
     const moving = p === POSE.walk || p === POSE.run || p === POSE.carry;
     m.amp = ease(m.amp, moving ? Math.min(1, m.v / 1.2) : 0, k);
     m.run = ease(m.run, moving ? Math.min(1, Math.max(0, (m.v - 2.2) / 2)) : 0, k);
@@ -265,15 +291,15 @@ export function createPeople(R) {
     }
     if (m.flags & 2) m.flinch = 1;
     m.flinch *= Math.exp(-dt * 6); m.kick *= Math.exp(-dt * 16);
-    const bow = (0.06 + 0.20 * m.run) * m.amp + 0.50 * m.bow * kneel + 0.05 * m.aim - 0.06 * m.both - 0.10 * m.sit - (0.30 * m.flinch + 0.03 * m.kick) * (1 - e);
+    const bow = (0.06 + 0.20 * m.run) * m.amp + 0.50 * m.bow * kneel + 0.05 * m.aim - 0.06 * m.both + 0.42 * m.daze - 0.10 * m.sit - (0.30 * m.flinch + 0.03 * m.kick) * (1 - e);
     // `face`: turned to whom he speaks, radians to the left.
     m.turn = ease(m.turn, m.face ?? 0, 1 - Math.exp(-dt * 5));
-    J.upper.rotation.set(-bow * (1 - e), 0.09 * m.amp * Math.sin(m.ph) * (1 - m.aim) + 0.32 * m.turn, 0);
+    J.upper.rotation.set(-bow * (1 - e), 0.09 * m.amp * Math.sin(m.ph) * (1 - m.aim) + 0.32 * m.turn + 0.2 * m.daze * Math.sin(g.t * 2.7 + m.rnd * 9), 0.12 * m.daze * Math.sin(g.t * 1.9 + m.rnd * 5));
     const slow = Math.sin(g.t * 0.55 + m.rnd * 40) * Math.max(0, 1 - Math.abs(m.turn));
-    J.head.rotation.set((bow * 0.7 + m.pitch * 0.4 * m.aim) * (1 - e) - 0.25 * m.up, (1 - m.aim) * 0.45 * slow * (1 - 0.6 * m.amp) * (1 - e) + 0.68 * m.turn, 0);
+    J.head.rotation.set((bow * 0.7 + m.pitch * 0.4 * m.aim) * (1 - e) - 0.25 * m.up - 0.3 * m.daze, 0.5 * m.daze * Math.sin(g.t * 4.1 + m.rnd * 7) + (1 - m.aim) * 0.45 * slow * (1 - 0.6 * m.amp) * (1 - e) + 0.68 * m.turn, 0);
     const calm = -0.92 + 0.05 * m.amp * Math.sin(m.ph * 2);
     let arms = ease(calm, m.pitch, m.aim) + bow + 0.055 * m.kick;
-    arms = ease(arms, 1.45, m.up); arms = ease(arms, -0.42, m.sit); arms = ease(arms, -0.62, m.carry); arms = ease(arms, -0.18, m.gun);
+    arms = ease(arms, -1.05, m.daze); arms = ease(arms, 1.45, m.up); arms = ease(arms, -0.42, m.sit); arms = ease(arms, -0.62, m.carry); arms = ease(arms, -0.18, m.gun);
     J.arms.rotation.set(ease(arms, -0.7, e), 0, 0);
     J.root.updateMatrixWorld(true);
     return e;
@@ -299,7 +325,8 @@ export function createPeople(R) {
       const c = hit && m.d > 45 ? HIT : L.plate;
       put(S.torso, J.upper, c); put(S.head, J.head, c); put(S.arms, J.arms, c);
       const hands = m.pose !== POSE.giveUp && m.pose !== POSE.sit && m.pose !== POSE.gunner && m.pose !== POSE.carry;
-      if (hands) put(m.launcher ? S.tube : S.rifle, m.launcher ? J.tube : J.arms, c);
+      // Flag 8: his weapon lies beside him (an empty tube stays on his back).
+      if (hands && (!(m.flags & 8) || m.arm === 1)) put(GUNS[m.arm ?? 0] ?? S.rifle, m.arm === 1 ? J.tube : J.arms, c);
       if ((m.flags & 4) && m.pose === POSE.carry) put(S.box, J.box, L.plate);
       for (const G of J.legs) { put(S.thigh, G.hip, c); put(S.shin, G.knee, c); }
       tint.copy(L.visor); if (e > 0.6) tint.lerp(DARK, (e - 0.6) / 0.4); else if (m.flags & 1) tint.multiplyScalar(1.5);

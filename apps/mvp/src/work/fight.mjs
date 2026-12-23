@@ -123,7 +123,7 @@ export function createFight(W) {
   view.scene.add(cb.group);
   F.model = cb;
   /** A bolt of another weapon in the hands (region/forge/sidearm.mjs), from its own muzzle. */
-  F.bolt = (from, r) => { const s = dist(from, r.to) / BOLT_VIS; addBolt('player', from, r.to, g.t, g.t + s, {hit: r.hit, solid: r.solid}); W.impacts?.shot(r, s); };
+  F.bolt = (from, r, look = null) => { const s = dist(from, r.to) / BOLT_VIS; addBolt('player', from, r.to, g.t, g.t + s, {hit: r.hit, solid: r.solid, look}); W.impacts?.shot(r, s); };
   F.toggle = toggle;
 
   // ---- the gunmen in the outpost's group
@@ -158,6 +158,7 @@ export function createFight(W) {
   const nBoltGeo = new THREE.CylinderGeometry(0.03, 0.03, 1.3, 8);
   nBoltGeo.rotateX(Math.PI / 2);
   const nBoltMat = new THREE.MeshBasicMaterial({color: new THREE.Color(1, 0.42, 0.2), toneMapped: false});
+  const boltMats = new Map(), boltOf = (c) => { if (!boltMats.has(c)) boltMats.set(c, new THREE.MeshBasicMaterial({color: new THREE.Color(c).multiplyScalar(3), toneMapped: false})); return boltMats.get(c); };
   const live = []; // {kind, from, to, t0, t1, mesh, glow, after}
   const flashes = []; // {pos, t0, life, sprite, vel}
   function addFlash(pos, color, size, life = 0.25, sparks = 0) {
@@ -176,6 +177,8 @@ export function createFight(W) {
   function addBolt(kind, from, to, t0, t1, extra = {}) {
     const mesh = new THREE.Mesh(kind === 'player' ? pBoltGeo : nBoltGeo, kind === 'player' ? pBoltMat : nBoltMat);
     const gl = glowSprite(kind === 'player' ? new THREE.Color(0x8ff6ff) : new THREE.Color(1, 0.35, 0.15), kind === 'player' ? 0.6 : 1.1, 0.9);
+    const k = extra.look; // {r, l, glow, c}: thinner, longer, of another colour (region/arms/held.mjs)
+    if (k) { mesh.material = boltOf(k.c); mesh.scale.set(k.r, k.r, k.l); gl.material.color.setHex(k.c); gl.scale.multiplyScalar(k.glow); }
     fx.add(mesh, gl);
     live.push({kind, from, to, t0, t1, mesh, glow: gl, ...extra});
   }
@@ -484,7 +487,7 @@ export function createFight(W) {
     }
     // The visor's edge.
     const fi = F.data?.fighter;
-    const inFight = F.carbine || (fi && (fi.health < 100 || fi.armour < 20)) || (F.lastHit && g.t - F.lastHit.t < 8);
+    const inFight = F.carbine || W.region?.arms?.armed || (fi && (fi.health < 100 || fi.armour < 20)) || (F.lastHit && g.t - F.lastHit.t < 8);
     edge.style.opacity = !g.seated && fi && inFight ? '1' : '0';
     if (fi) {
       hpBar.fill.style.width = `${fi.health}%`;

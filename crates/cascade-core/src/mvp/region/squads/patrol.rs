@@ -268,7 +268,7 @@ impl World {
         let name = m.name.clone();
         let side = self.region.squads.groups[k].side;
         // He stays where he kneels: the patrol picks him up when nobody looks.
-        self.region.squads.groups[k].men[n].disarmed = true;
+        self.squad_drop(k, n);
         self.fact("squad_disarm", json!({"group": id, "n": n, "name": name}));
         if side == super::Side::Rust {
             self.law_rep("garrison", 12, "сдан живым");

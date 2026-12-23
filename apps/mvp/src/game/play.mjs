@@ -444,7 +444,7 @@ export function createGame({core, places, view, devices, settings, params}) {
   // ---- mouse look on foot
   function look(dx, dy) {
     if (devices.wrist.look?.(dx, dy)) return; // the raised band: the mouse moves the cursor on its panel
-    const sens = settings.sens ?? 1, inv = settings.invertY ? -1 : 1;
+    const sens = (settings.sens ?? 1) * (g.lookK ?? 1), inv = settings.invertY ? -1 : 1; // lookK: slower behind a strong scope
     if (g.seated || g.anim) { g.mouse.dx += dx; g.mouse.dy += dy; return; }
     if (g.pose) {
       const L = g.pose.limits ?? {yaw: 115 * D2R, up: 70 * D2R, down: 60 * D2R};
