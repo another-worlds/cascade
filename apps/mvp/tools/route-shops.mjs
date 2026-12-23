@@ -143,11 +143,14 @@ await runBot('route-shops', async ({opt, log, check, shot, ev}) => {
     const t = await ev(() => {
       const B = __bot; B.jump('shop-station-arms'); B.wait(0.8);
       const p = B.pick('station_arms', 'battery'), n = B.count('station_arms'), w = B.R.wallet(), crimes = (B.R.st.law?.records ?? B.R.st.law?.crimes ?? []).length;
-      B.goTo([-16.95, -68.35], {near: 0.2, run: false}); B.wait(0.3); const said = B.M.visorLines();
-      B.goTo([-14.4, -70.4], {near: 0.4, run: false}); B.wait(B.R.data.shops.back_s + 1);
-      return {...p, warn: said, owed: B.owed().length, paid: w - B.R.wallet(), n: [n, B.count('station_arms')], toast: B.g.toast, crimes: [crimes, (B.R.st.law?.records ?? B.R.st.law?.crimes ?? []).length], stolen: B.held()?.data.stolen ?? null, law: JSON.stringify(B.R.st.law ?? {}).slice(0, 260)};
+      // Straight out at a run: the line must come while one can still stop.
+      B.goTo([-19.8, -66.5], {near: 0.2, run: false}); B.look(B.g.frames.station.toSys([-19.8, 1.5, -80]));
+      const s = {warn: null, over: null, said: null}; B.M.input({KeyW: true, ShiftLeft: true});
+      for (let i = 0; i < 60 && s.over == null; i++) { B.M.advance(0.05); const l = B.M.visorLines(); if (s.warn == null && /Не оплачено/.test(l?.[0] ?? '')) { s.warn = B.g.t; s.said = l; } if (!B.owed().length) s.over = B.g.t; }
+      B.M.input({KeyW: false, ShiftLeft: false}); B.wait(B.R.data.shops.back_s + 1);
+      return {...p, warn: s.said, ahead: s.over - s.warn, at: B.g.body.pos.map((v) => +v.toFixed(1)), owed: B.owed().length, paid: w - B.R.wallet(), n: [n, B.count('station_arms')], toast: B.g.toast, crimes: [crimes, (B.R.st.law?.records ?? B.R.st.law?.crimes ?? []).length], stolen: B.held()?.data.stolen ?? null, law: JSON.stringify(B.R.st.law ?? {}).slice(0, 260)};
     });
-    check('у порога видно, сколько не оплачено', /Не оплачено/.test(t.warn?.[0] ?? ''), t);
+    check('на бегу к выходу видно, сколько не оплачено, и ещё можно остановиться', !!t.warn && t.ahead > 0.4, t);
     check('вынесенное без оплаты — краденое, долга уже нет', t.owed === 0 && t.paid === 0 && !!t.stolen, t);
   }
 

@@ -27,6 +27,8 @@ import {createWords, money} from './shops/words.mjs';
 
 /** Goods are drawn from so near, m; so many new ones a tenth of a second. */
 const NEAR = 46, STEP = 2;
+/** Who will be over the edge of a shop in so many seconds hears what is owed. */
+const AHEAD = 0.9;
 const num = (v, d = 0) => (+v).toFixed(d).replace('.', ',');
 
 Object.assign(SHOTS, {
@@ -72,7 +74,7 @@ export function createShops(R) {
     // A person like any other of the place: can be hurt, falls, and somebody else comes (folk.mjs).
     if (people) R.folk?.add?.(s.place, `${s.place}/seller_${s.id}`, people.list[0], floor, null, crowds.at(-1));
     const f0 = g.frames[s.place];
-    all.push({s, st, G, words, fixtures, till, people, floor, F: f0, tag: `shop:${s.id}`, sys: f0.toSys(s.till.at), key: '', n: 0, near: false, seats: new Map(), says: 0, saidT: -1e9, was: 1e9});
+    all.push({s, st, G, words, fixtures, till, people, floor, walls: solids.filter((b) => b.min[1] < floor + 1.2 && b.max[1] > floor + 0.5), F: f0, tag: `shop:${s.id}`, sys: f0.toSys(s.till.at), key: '', n: 0, near: false, seats: new Map(), says: 0, saidT: -1e9, was: 1e9});
   }
   /** A lamp of the hall that hangs over a shop shines on its roof, not on the goods under it: lights know no walls, so its reach ends there. */
   function roofed(group, {min, max}, top) {
@@ -189,15 +191,30 @@ export function createShops(R) {
   }
 
   // ---------- the threshold
-  /** Unpaid goods near the edge of their shop: what is owed. */
-  function edge() {
-    let best = null;
-    for (const [, u] of Object.entries(unpaid())) {
-      const x = all.find((y) => y.s.id === u.shop); if (!x) continue;
-      const e = x.F.toLocal(R.game.eyeWorld()), z = x.s.zone, d = Math.min(e[0] - z.min[0], z.max[0] - e[0], e[2] - z.min[2], z.max[2] - e[2]);
-      if (d < 0.75) best = {sum: (best?.sum ?? 0) + u.price, x};
+  /** Does the way from `a` along `v` meet a box before the share `t1` of it? */
+  const meets = (a, v, b, t1) => {
+    let t0 = 0;
+    for (const i of [0, 2]) {
+      if (Math.abs(v[i]) < 1e-6) { if (a[i] < b.min[i] || a[i] > b.max[i]) return false; continue; }
+      const p = (b.min[i] - a[i]) / v[i], q = (b.max[i] - a[i]) / v[i];
+      t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q));
     }
-    return best;
+    return t0 <= t1;
+  };
+  /** Is one at the edge of a shop, or over it in a moment at this pace, with no wall in between? */
+  function leaving(x) {
+    const {min, max} = x.s.zone, e = x.F.toLocal(R.game.eyeWorld()), v = g.seated ? [0, 0, 0] : x.F.dirToLocal(g.frame.dirToSys(g.body.vel));
+    let t = AHEAD;
+    for (const i of [0, 2]) {
+      if (Math.min(e[i] - min[i], max[i] - e[i]) < 0.75) return true;
+      if (Math.abs(v[i]) > 0.5) t = Math.min(t, ((v[i] > 0 ? max[i] : min[i]) - e[i]) / v[i]);
+    }
+    return t < AHEAD && !x.walls.some((b) => meets(e, v, b, t));
+  }
+  /** Unpaid goods on the way out of their shop: what is owed. */
+  function edge() {
+    const owed = Object.values(unpaid()), out = all.filter((x) => owed.some((u) => u.shop === x.s.id) && leaving(x));
+    return out.length ? {sum: owed.reduce((a, u) => a + (out.some((x) => x.s.id === u.shop) ? u.price : 0), 0)} : null;
   }
 
   let clock = 0, warn = null;
