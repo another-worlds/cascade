@@ -72,6 +72,8 @@ pub struct Guard {
     way_t: f64,
     /// On the way to the one who fell behind.
     fetch: bool,
+    /// Seconds more that he stands eye to eye with the one he leads.
+    wait: f64,
     health: i64,
     down: f64,
 }
@@ -141,6 +143,7 @@ impl Guard {
         self.duty = Duty::Lead;
         self.way.clear();
         self.fetch = false;
+        self.wait = 1.4;
         self.meter = 0.0;
     }
 
@@ -581,6 +584,17 @@ impl World {
             }
             g.fetch = false;
             g.way.clear();
+            g.wait = 2.4;
+        }
+        // First they look at each other; who is still in the car gets out.
+        if self.region.fleet.player.is_some() {
+            g.wait = 3.4;
+        }
+        if g.wait > 0.0 {
+            g.wait -= dt;
+            g.v = 0.0;
+            g.turn_to(feet, dt * 6.0);
+            return;
         }
         let door = self.region.prison.cfg.nodes.get("corr_w").copied();
         if g.way.is_empty() && door.is_some_and(|c| flat(c, g.pos) > 3.0) {

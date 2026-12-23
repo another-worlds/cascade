@@ -56,6 +56,7 @@ only death ends in another bed (EX-4). The review
   number, or garages from which they really drive out.
 - The ride takes about 130 s. For that the car goes 30 to 40 m/s, and the same car
   in the player's hands makes 24.
+<<<<<<< HEAD
 - **Two things differ from the vision that Alex accepted on 22 December**
   (`docs/vision.md` in `main`, this branch still has the older page). A rank «не
   запрещает корабль, груз или инструмент»: here a name below −50 gets no car on
@@ -64,6 +65,11 @@ only death ends in another bed (EX-4). The review
   leaves nothing behind, and the ship stands on its pad again (`mvp/fight.rs`).
   Alex decides which side changes.
 - The crime `wound` stands in the data, but no code records it.
+=======
+- A shot that hits a soldier of the garrison is a `wound` (level 2), one that
+  kills him is a `murder` (level 3). People of the towns are no targets yet: a shot
+  among them is only `gunfire` (level 1).
+>>>>>>> claude/2026-12-23-gp-law
 
 ## How it was checked
 

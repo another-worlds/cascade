@@ -561,7 +561,7 @@ export function createVehicles(R) {
     if (s.seats[h.seat]) return [`${h.c.def.short}: место занято`, ''];
     if (s.locked && !mine) return [`${h.c.def.name}: заперт`, s.owner === 'garage' ? 'аренда — у стойки гаража' : 'чужая машина'];
     // Another's wheel: the crime is named before it is done (law.rs, `car_theft`).
-    if (seat.id === 'driver' && !mine && !['player', 'raiders', ''].includes(s.owner ?? '')) return [`E — угнать чужой ${{rover: 'вездеход', truck: 'грузовик', apc: 'броневик', buggy: 'багги'}[h.c.kind] ?? 'вездеход'}`, 'увидят — патруль и срок на каторге «Тишина»'];
+    if (seat.id === 'driver' && !mine && !['player', 'raiders', ''].includes(s.owner ?? '')) return [`E — угнать чужой ${{rover: 'вездеход', truck: 'грузовик', apc: 'броневик', buggy: 'багги'}[h.c.kind] ?? 'вездеход'}`, ['prison', 'escaped'].includes(R.st.law?.status) ? 'караул услышит мотор' : 'увидят — патруль и срок на каторге «Тишина»'];
     return [`E — ${seatName[seat.id] ?? 'сесть'}`, `${h.c.def.name} · заряд ${Math.round(s.energy)} %`];
   }
 
