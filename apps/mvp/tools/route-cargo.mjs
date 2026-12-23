@@ -130,17 +130,24 @@ function installCargo() {
       B.walkHere(way.map(([x, z]) => { const p = g.frame.toLocal(V.toSys(car, [x, 0, z])); return [p[0], p[2]]; }), {tol: 0.3});
       return B.enter(car);
     },
-    /** By the wheel, quick: nothing is drawn. */
-    ride: (place, spot, via = [], max = 1500) => {
+    /** The docks of a node that no truck stands in or drives to, as its board of docks tells. */
+    freeDocks: (node) => (R.st.net.nodes[node]?.docks ?? []).filter((d) => !d.truck && (!d.guest || d.guest === R.vehicles.riding?.car.id)).map((d) => d.id),
+    /** By the wheel, quick: nothing is drawn. To a spot, or to a `dock` that is free: somebody may take it while we are on the way. */
+    ride: (place, to, via = [], max = 1500) => {
+      const any = to === 'dock'; let spot = any ? B.freeDocks(place)[0] ?? 'dock_1' : to;
       if (!R.vehicles.autoTo({place, spot}, {speed: 19, via})) B.stop('nobody at the wheel');
       const len = R.vehicles.auto.len, from = g.t;
       const seq = W.st.facts.at(-1)?.seq ?? 0;
-      for (let t = 0; t < max && R.vehicles.auto && !R.vehicles.auto.done; t++) M.advance(1, {render: false});
+      for (let t = 0; t < max && R.vehicles.auto && !R.vehicles.auto.done; t++) {
+        M.advance(1, {render: false});
+        const left = R.vehicles.auto?.left ?? 0, free = any && left > 90 && left < 320 ? B.freeDocks(place) : [];
+        if (free.length && !free.includes(spot)) { spot = free[0]; R.vehicles.autoTo({place, spot}, {speed: 19}); }
+      }
       if (!R.vehicles.auto) B.stop(`out of the seat on the way to ${place}: ${JSON.stringify({t: Math.round(g.t), frame: g.frame.id, health: W.fight.data.fighter.health, law: R.st.law.status, said: M.visorLines(), facts: W.st.facts.filter((f) => f.seq > seq).slice(-24).map((f) => [f.kind, Math.round(f.t ?? 0), JSON.stringify(f.data).slice(0, 130)])})}`);
       if (!R.vehicles.auto.done) {
         const a = R.vehicles.auto, c = R.vehicles.riding?.car, F = g.frames[place], at = (p) => F.toLocal(p).filter((_, i) => i !== 1).map((v) => +v.toFixed(1));
         const by = c && R.vehicles.cars.filter((o) => o && o !== c && !(o.flags & 512) && far(o.pos, c.pos) < 40).map((o) => [o.id, ...at(o.pos), +o.v.toFixed(1), o.flags, o.driver]);
-        B.stop(`the way to ${place} is not over: ${JSON.stringify({left: Math.round(a.left), len: Math.round(len), want: +a.v.toFixed(2), off: +a.off.toFixed(1), stuck: a.stuck, t: Math.round(g.t), at: c && at(c.pos), nose: c && at(R.vehicles.toSys(c.id, [0, 0, -c.def.len / 2])), by, energy: R.st.vehicles.find((q) => q.id === c?.id)?.energy})}`);
+        B.stop(`the way to ${place}, ${spot}, is not over: ${JSON.stringify({docks: R.st.net.nodes[place]?.docks, left: Math.round(a.left), len: Math.round(len), want: +a.v.toFixed(2), off: +a.off.toFixed(1), stuck: a.stuck, t: Math.round(g.t), at: c && at(c.pos), nose: c && at(R.vehicles.toSys(c.id, [0, 0, -c.def.len / 2])), by, energy: R.st.vehicles.find((q) => q.id === c?.id)?.energy})}`);
       }
       R.vehicles.autoStop(); B.wait(1);
       return {km: +(len / 1000).toFixed(1), s: Math.round(g.t - from)};
@@ -392,7 +399,7 @@ await runBot('route-cargo', async ({opt, log, check, shot, ev}) => {
     const sale = await ev(({id, car, to}) => {
       const B = __bot, {R} = B, node = to ?? 'settlement';
       B.board(car);
-      const way = B.ride(node, 'dock_1', B.wayOut('hub', 'dock_1')), after = {...B.can(id)};
+      const way = B.ride(node, 'dock', B.wayOut('hub', 'dock_1')), after = {...B.can(id)};
       B.leave();
       const t = B.atTerm(node, 'market'), h = R.st.net.here, worn = h.worn?.meds ?? null, w = R.wallet(), price = h.offers.meds.sell1;
       B.rowOf(t, 'Медикаменты'); B.press(t, 'sell1');
@@ -431,7 +438,7 @@ await runBot('route-cargo', async ({opt, log, check, shot, ev}) => {
       for (let k = 0; k < 4; k++) {
         const here = R.st.net.here, node = here.node, open = () => R.st.net.jobs.filter((x) => x.status === 'open' && x.care === care), cost = (x) => far(node, x.from) + far(x.from, x.to);
         const j0 = open().sort((a, b) => cost(a) - cost(b))[0] ?? B.stop(`no ${care} freight on the boards: ${JSON.stringify(R.st.net.jobs.map((x) => [x.id, x.care, x.from, x.to]))}`);
-        if (j0.from !== node) way.push(B.ride(j0.from, 'dock_1', B.wayOut(node, here.dock)));
+        if (j0.from !== node) way.push(B.ride(j0.from, 'dock', B.wayOut(node, here.dock)));
         const j = open().find((x) => x.id === j0.id) ?? open().find((x) => x.from === j0.from);
         if (!j) continue; // somebody was quicker
         B.leave(); const t = B.atTerm(j.from, 'jobs'), job = () => R.st.net.jobs.find((x) => x.id === j.id) ?? null;
@@ -449,7 +456,7 @@ await runBot('route-cargo', async ({opt, log, check, shot, ev}) => {
     const bring = (j) => ev((j) => {
       const B = __bot, {R} = B, w = R.wallet(), job = () => R.st.net.jobs.find((x) => x.id === j.id) ?? null, here = R.st.net.here, before = job(), said = B.M.visorLines();
       B.blows();
-      const way = B.ride(j.to, 'dock_1', B.wayOut(here.node, here.dock));
+      const way = B.ride(j.to, 'dock', B.wayOut(here.node, here.dock));
       B.until(() => !job() || job().status === 'done', 120, () => `the freight is handed over: ${JSON.stringify(job())}`); B.wait(1);
       return {title: j.title, care: j.care, way, said, temp: before?.temp ?? null, cond: before?.cond ?? null, pay: j.pay, paid: R.wallet() - w, blows: B.blows()};
     }, j);

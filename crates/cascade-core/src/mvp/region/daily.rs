@@ -1164,6 +1164,9 @@ mod tests {
         assert_eq!(r["on"], false, "{r}");
         run(&mut w, e, 40.0);
         assert_eq!(w.region.daily.off.len(), 1);
+        // A start of the debugger finds every room lit.
+        w.a_debug_warp(&json!({"name": "a start"})).unwrap();
+        assert!(w.region.daily.off.is_empty());
     }
 
     #[test]

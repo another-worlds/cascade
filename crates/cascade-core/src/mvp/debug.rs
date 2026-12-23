@@ -83,6 +83,7 @@ impl World {
             json!({"body": true})
         };
         self.law_before_warp();
+        self.region.daily.off.clear(); // every room is lit
         self.warps += 1;
         self.fact(
             "debug_warp",
@@ -96,6 +97,7 @@ impl World {
         let sc = a["scenario"].as_str().ok_or("нет scenario")?.to_string();
         // The district's starts (stories): each part prepares its own.
         let stage = a["stage"].as_str().unwrap_or("start").to_string();
+        self.region.daily.off.clear(); // every room is lit
         if let Some(r) = self.region_setup(&sc, &stage) {
             let mut v = r?;
             self.warps += 1;
