@@ -217,9 +217,10 @@ await runBot('route-hands', async ({opt, log, check, shot, ev}) => {
     await shot('box');
     const carry = await ev(() => {
       const B = __bot, p = B.g.body.pos.slice(), n = B.g.frame, l = B.R.screens.byId.hub_vend.n;
-      const to = [p[0] + l[0] * 4, p[2] + l[2] * 4];
+      // The canteen's rail stands five metres off.
+      const far = 2.6, to = [p[0] + l[0] * far, p[2] + l[2] * far];
       const s = B.walk([{in: 'hub', at: to}], {run: true, tol: 0.25});
-      const v = +(4 / s).toFixed(2);
+      const v = +(far / s).toFixed(2);
       B.key('KeyI'); const packed = B.H.pack.on;
       const q = [to[0] + l[0] * 1.1, 0.02, to[1] + l[2] * 1.1], off = B.put(n.toSys(q));
       return {s, v, packed, off};

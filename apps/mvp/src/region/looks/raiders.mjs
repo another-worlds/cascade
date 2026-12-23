@@ -53,8 +53,7 @@ export function raiders(B, P) {
   for (const w of [S.dock_1.path, S.dock_1.out]) B.ruts(w, 2.9, 0.9);
   B.ruts([[6, 34], [8, 10], [9, -14], [9, -34]], 1.9, 0.8); B.ruts([[2, 40], [14, 14], [17, -12], [16, -34]], 1.9, 0.6);
   for (const [x, z, r] of [[-4, -11.6, 3.8], [-17, -24.5, 4], [24, -39, 4.5], [31, -2, 4], [7, 40, 2.6], [-36, 8, 2.6]]) B.trodden(x, z, r, r * 0.8, 0.6);
-  B.figures = {raiders_fence: 'woman', raiders_hacker: 'traveller', raiders_player: 'coat', raiders_mechanic: 'mechanic'}; B.noPeople = new Set(['raiders_guard_3']);
-  B.walks = [{id: 'raiders_guard_3', a: [44, -34], b: [39, -14], n: 1, v: 0.9, figure: 'stoker', suit: true}, {a: [-32, -23], b: [-2, -24.5], n: 1, v: 1.0, figure: 'coat', suit: true}, {a: [2, -26], b: [34, -25], n: 1, v: 0.9, figure: 'docker', suit: true}];
+  B.figures = {raiders_fence: 'woman', raiders_hacker: 'traveller', raiders_player: 'coat', raiders_mechanic: 'mechanic'};
 }
 
 // ---------- the hauler ----------

@@ -67,9 +67,11 @@ export function build() {
   P.crates('loot', 30, -4, 2, 5, 2, ['water', 'food', 'modules', 'ammo', 'metal'], {seed: 8});
 
   // ----- the guards' posts
-  P.guard('raiders_guard_1', 7.4, 40, 180, 'Дозор у входа', {suit: true});
+  P.guard('raiders_guard_1', 8.2, 43.6, 180, 'Дозор у входа', {suit: true}); // behind the shields, out of the trucks' way
   P.guard('raiders_guard_2', -19.4, -24.6, 180, 'Дозор у трюма', {suit: true});
-  P.guard('raiders_guard_3', 44, -34, 140, 'Дозор у стоянки', {suit: true, pose: 'walk'});
+  P.guard('raiders_guard_3', 44, -34, 140, 'Дозор у стоянки', {suit: true, pose: 'walk', patrol: [[44, -34], [39, -14]]});
+  P.npc('raiders_walker_1', -32, -23, -90, 'walk', 'стрелок', 'Рваный Йон', {suit: true, patrol: [[-32, -23], [-2, -24.5]]});
+  P.npc('raiders_walker_2', 2, -26, -90, 'walk', 'механик', 'Болт', {suit: true, patrol: [[2, -26], [34, -25]], figure: 'docker'});
   P.guard('raiders_guard_4', -36, 8, 200, 'Дозор у скал', {suit: true});
   for (const [x, z] of [[-18, 4], [38, -24]]) P.mast(`mast_${x}_${z}`, x, z, 7, 1);
   P.zone('restricted', 'den_zone', [-43.2, 0, -43.2], [-27, 3.4, -30.8], {org: 'rust'});

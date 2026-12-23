@@ -510,6 +510,10 @@ impl World {
             };
             put(t, back, On::Target(target), mat, "");
         }
+        // The people of the places: nobody is a picture (ADR 0095).
+        if let Some((t, target, place)) = self.folk_ray(o, d, max) {
+            put(t, back, On::Target(target), Mat::Body, &place);
+        }
         for (i, out) in self.fight.outposts.iter().enumerate() {
             let Some(pl) = self.places.get(&out.place) else {
                 continue;
@@ -791,7 +795,8 @@ impl World {
                 None => ("port".into(), 900.0),
             };
             let d = dist(pl.frame.origin, p);
-            if d <= r && best.as_ref().is_none_or(|b| d < b.0) {
+            let here = d <= r || self.folk_about(pid, p, 60.0);
+            if here && best.as_ref().is_none_or(|b| d < b.0) {
                 best = Some((d, pid.clone(), org));
             }
         }
@@ -836,7 +841,10 @@ impl World {
         }
         if now >= self.impact.next_report {
             self.impact.next_report = now + REPORT_EVERY;
-            self.law_crime("shooting", &org, at, how);
+            // Blood is told of already: its shots are no crime of their own.
+            if !self.folk_told(&org) {
+                self.law_crime("shooting", &org, at, how);
+            }
         }
     }
 

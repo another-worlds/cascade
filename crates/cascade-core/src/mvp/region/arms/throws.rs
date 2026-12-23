@@ -363,7 +363,7 @@ impl World {
     }
 
     /// Is the way from a burst to a body free of walls?
-    fn burst_reaches(&self, at: V3, body: V3) -> bool {
+    pub(crate) fn burst_reaches(&self, at: V3, body: V3) -> bool {
         // From the body, which is never inside a solid.
         let l = dist(at, body);
         l < 0.4
@@ -457,7 +457,7 @@ impl World {
                 self.region_hit(&id, dmg.max(1), at, "player");
             }
         }
-        self.throw_people(at, k.r * 0.7);
+        self.folk_blast(at, k.r, k.dmg, "player", "гранатой");
         if let Some(c) = self.player_chest() {
             let l = dist(c, at);
             if l < k.r && self.burst_reaches(at, c) {
@@ -499,37 +499,6 @@ impl World {
                 });
                 self.fact("player_stun", json!({"s": s}));
             }
-        }
-    }
-
-    /// People of a town near a burst are wounded: that is a crime of its own.
-    fn throw_people(&mut self, at: V3, r: f64) {
-        let mut found: Option<(String, String, String, V3)> = None;
-        for (pid, pl) in &self.places.list {
-            if dist(pl.frame.origin, at) > pl.radius.max(700.0) + r || pid == "raiders" {
-                continue;
-            }
-            for s in &pl.spots {
-                if !matches!(s["kind"].as_str(), Some("npc" | "guard")) {
-                    continue;
-                }
-                let Some(q) = local3(&s["pos"]) else { continue };
-                let c = pl.frame.to_system([q[0], q[1] + 1.0, q[2]]);
-                if dist(c, at) < r && self.burst_reaches(at, c) {
-                    let word = |k: &str| s[k].as_str().unwrap_or("").to_string();
-                    found = Some((pid.clone(), word("id"), word("name"), c));
-                }
-            }
-        }
-        let Some((place, spot, name, c)) = found else {
-            return;
-        };
-        self.fact(
-            "person_hit",
-            json!({"place": place, "spot": spot, "name": name, "at": c, "s": 60.0}),
-        );
-        if let Some((_, org)) = self.peopled(c) {
-            self.law_crime("wound", &org, c, &format!("граната: ранен человек, {name}"));
         }
     }
 }
