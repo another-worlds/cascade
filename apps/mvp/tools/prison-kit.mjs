@@ -66,9 +66,10 @@ export function installPrison(as = '__bot') {
         if (a) {
           const l = trail.at(-1), gap = Math.hypot(a.pos[0] - b[0], a.pos[2] - b[2]);
           gaps.push(gap);
-          // Beside him: from here on it is his new steps that count.
-          if (gap < 3.4) { trail.length = i = 0; if (on) { M.autopilot.stop(); on = false; } }
+          // Beside him it stands; then it goes on by all his steps, never straight to him: a rail may be between them.
+          if (gap < 3.4 && on) { if (!M.autopilot.done) i--; M.autopilot.stop(); on = false; }
           if (!l || Math.hypot(a.pos[0] - l[0], a.pos[2] - l[1]) > 0.6) trail.push([a.pos[0], a.pos[2]]);
+          for (let k = trail.length - 1; k > i; k--) if (Math.hypot(trail[k][0] - b[0], trail[k][1] - b[2]) < 0.6) { i = k; break; }
           if (gap > 3.6 && i < trail.length && (!on || M.autopilot.done)) { M.autopilot.walk([trail[i++]], {tol: 0.35}); on = true; }
         }
         go(0.1);
