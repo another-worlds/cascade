@@ -109,6 +109,9 @@ export function installStory() {
       const t0 = g.t;
       if (R.vehicles.riding?.seat !== 0) stop(`not at the wheel: ${JSON.stringify(R.vehicles.riding?.seat ?? null)}`);
       R.vehicles.autoTo(to, {speed: 19, ...o});
+      // It rolls within a few seconds, or something is wrong with the start.
+      B.wait(4);
+      if (!R.vehicles.auto?.done && !(R.vehicles.auto?.v > 0)) { const c = R.vehicles.riding?.car, near = R.vehicles.cars.filter((q) => q && q !== c).map((q) => ({id: q.id, d: +Math.hypot(...q.pos.map((v, i) => v - c.pos[i])).toFixed(1), flags: q.flags})).filter((q) => q.d < 30); stop(`the vehicle does not start: ${JSON.stringify({auto: R.vehicles.auto, v: c?.v, flags: c?.flags, pose: g.pose?.kind, anim: !!g.anim, menu: !!g.menuOpen, near, visor: M.visorLines()})}`); }
       B.until(() => R.vehicles.auto?.done || o.stopWhen?.(), o.max ?? 600, `the way to ${JSON.stringify(to)}: ${JSON.stringify(R.vehicles.auto)}`);
       if (o.stopWhen) R.vehicles.autoStop();
       return +(g.t - t0).toFixed(1);

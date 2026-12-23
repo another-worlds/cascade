@@ -229,7 +229,7 @@ const PLAIN = head.figures.map((f) => f.name), NAMES = [...PLAIN, ...PLAIN.map((
 // What suits are made of: cream, ochre, grey, orange.
 const SUITS = [5, 5, 3, 8, 2];
 // A top the colour of the wearer's skin reads as a bare chest: such a person wears the next one.
-const bare = (top, skin) => Math.hypot(...TOPS[top].map((v, k) => Math.sqrt(v) - Math.sqrt(SKIN[skin][k]))) < 0.12;
+const bare = (top, skin) => Math.hypot(...TOPS[top].map((v, k) => Math.sqrt(v) - Math.sqrt(SKIN[skin][k]))) < 0.26;
 const topFor = (top, skin) => { while (bare(top, skin)) top = (top + 1) % TOPS.length; return top; };
 
 export function makePeople(d, group, {y = 0, light = null} = {}) {
