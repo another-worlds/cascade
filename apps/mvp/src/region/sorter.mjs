@@ -126,7 +126,11 @@ export function createSorter(R, carry) {
       const text = (t, x, y, px, c, align = 'left', max = 0, w = 700) => { gg.font = `${w} ${px}px ${FONT}`; if (max) { const m = gg.measureText(t).width; if (m > max) gg.font = `${w} ${px * max / m}px ${FONT}`; } gg.fillStyle = c; gg.textAlign = align; gg.textBaseline = 'middle'; gg.fillText(t, x, y); };
       gg.fillStyle = '#08141b'; gg.fillRect(0, 0, W, H);
       gg.fillStyle = '#10303c'; gg.fillRect(0, 0, W, 104);
-      if (l.stage === 'work') {
+      if (l.halt) {
+        gg.fillStyle = '#5a1f18'; gg.fillRect(0, 0, W, H);
+        text('ЧЕЛОВЕК НА ЛЕНТЕ', W / 2, 270, 190, '#ffffff', 'center', W - 80, 800);
+        text('линия стоит, пока вы не сойдёте', W / 2, 480, 92, '#ffc9bd', 'center', W - 80);
+      } else if (l.stage === 'work') {
         text(`${l.ok} из ${l.norm}`, 36, 54, 72, '#ffffff');
         for (let i = 0; i < l.norm; i++) { gg.fillStyle = i < l.ok ? '#5fe08a' : '#1d4654'; gg.fillRect(360 + i * 36, 30, 28, 46); }
         text(`${num(l.due, 0)} кр`, W - 36, 54, 72, '#5fe08a', 'right');
@@ -164,7 +168,7 @@ export function createSorter(R, carry) {
   }
   function redraw(l) {
     const p = st.now, fresh = l.last && g.t - l.last.t < 5 ? l.last.t : 0;
-    const key = [l.stage, l.ok, l.bad, l.due, p?.id, p?.to, st.next?.id, fresh].join('|');
+    const key = [l.halt, l.stage, l.ok, l.bad, l.due, p?.id, p?.to, st.next?.id, fresh].join('|');
     if (key !== st.key) { st.key = key; drawScreen(l); }
     // The scales: what stands on the deck.
     const on = l.parcels.find((x) => x.at === 'in' && Math.abs(x.s - d.stop) < 0.35), sk = on ? `${on.id}` : '-';
@@ -324,10 +328,25 @@ export function createSorter(R, carry) {
       e.group.position.x += v[0] * k; e.group.position.y += v[1] * k; e.group.position.z += v[2] * k;
     }
   }
+  /** Whoever stands on a running belt rides with it. */
+  function carryBody(l, dt) {
+    const b = g.body, f = F();
+    if (l.halt || g.seated || g.pose || g.anim || g.frame !== f || !b.grounded || b.pos[1] < 0.8 || b.pos[1] > 1.0) return;
+    const [x, , z] = b.pos, on = (k, q, s) => q > -0.1 && q < B[k].len + 0.1 && Math.abs(s) < 0.72;
+    if (Math.abs(x - gx) < 1.5 && z < gz + 1.62 && z > gz - 1.62) { b.pos[2] -= 1.6 * dt; return; }
+    for (const k of ['in', ...K]) {
+      const c = B[k], q = (x - c.from[0]) * c.dir[0] + (z - c.from[2]) * c.dir[2], s = (x - c.from[0]) * c.dir[2] - (z - c.from[2]) * c.dir[0];
+      if (!on(k, q, s)) continue;
+      const v = (k === 'in' ? l.speed : d.out_speed) * dt;
+      b.pos[0] += c.dir[0] * v; b.pos[2] += c.dir[2] * v;
+      return;
+    }
+  }
   function step(dt) {
     const l = R.st.shift?.line;
     if (!l) return;
     st.l = l;
+    carryBody(l, dt);
     const D = dist(F().toSys(d.console), R.game.eyeWorld());
     live = D < 60; group.visible = D < 170;
     if (live) news();
@@ -336,6 +355,7 @@ export function createSorter(R, carry) {
     if (!live) return;
     if (st.stage === 'work' && l.stage === 'done') { R.sfx('shift_over', {gain: 0.8, at: F().toSys(SC)}); R.toast('Норма сделана', 'расчёт: доска нарядов в проходной', 6); }
     st.stage = l.stage;
+    if (l.halt !== st.halt) { if (l.halt) R.sfx('trip', {gain: 0.7, at: F().toSys([gx, 1.6, sz])}); else if (st.halt) R.sfx('line_start', {gain: 0.6, at: F().toSys([gx, 1, sz])}); st.halt = l.halt; }
     redraw(l);
     // The scanner reads: a beep and a flash once for each.
     for (const p of l.parcels) {
@@ -356,7 +376,7 @@ export function createSorter(R, carry) {
     way.run(st.l.stage === 'taken' ? 1 : st.l.stage === 'done' ? -1 : 0); way.tick(dt);
     if (!live) return;
     const l = st.l, ago = (o) => Math.min(0.5, g.t - o.t0);
-    rubber.offset.y -= dt * d.out_speed / 1.24;
+    if (!l.halt) rubber.offset.y -= dt * d.out_speed / 1.24;
     ride();
     for (const k of [...K, 'start']) {
       const c = caps[k];
@@ -401,9 +421,9 @@ export function createSorter(R, carry) {
     arm.position.x = gx + st.armX; paddle.position.y = -1.16 + st.lift * 0.95;
     // The scanner, the lights.
     st.flash = Math.max(0, st.flash - dt);
-    const green = st.flash > 0;
+    const green = st.flash > 0 && !l.halt;
     curtain.position.y = 1.0 + (Math.sin(g.t * 5.2) * 0.5 + 0.5) * 1.06;
-    curtain.material.color.set(green ? 0x5fe08a : 0xff4a3a); veil.material.color.copy(curtain.material.color); veil.material.opacity = green ? 0.26 : 0.07;
+    curtain.material.color.set(green ? 0x5fe08a : 0xff4a3a); veil.material.color.copy(curtain.material.color); veil.material.opacity = green ? 0.26 : l.halt ? 0.2 : 0.07;
     let wait = false;
     for (const p of l.parcels) if (p.at === 'in' && !p.dest && p.s > d.stop - 0.3) wait = true;
     const blink = Math.sin(g.t * 14) > 0;
@@ -411,7 +431,7 @@ export function createSorter(R, carry) {
     col.set(wait ? 0x20352a : 0x46d977); lamps.setColorAt(1, col); lamps.setColorAt(3, col);
     K.forEach((k, i) => {
       const v = st.lamp[k]; st.lamp[k] = v > 0 ? Math.max(0, v - dt) : Math.min(0, v + dt);
-      lamps.setColorAt(4 + i, col.set(v > 0 ? 0x46d977 : v < 0 ? (blink ? 0xff4130 : 0x50201b) : LANES[LANE[i]].dim));
+      lamps.setColorAt(4 + i, col.set(l.halt ? (blink ? 0xff4130 : 0x50201b) : v > 0 ? 0x46d977 : v < 0 ? (blink ? 0xff4130 : 0x50201b) : LANES[LANE[i]].dim));
     });
     lamps.instanceColor.needsUpdate = true;
   }
@@ -423,7 +443,7 @@ export function createSorter(R, carry) {
     voices(T, ear) {
       if (!live || !st.l) return;
       const e = F().toLocal(ear.eye), z = clamp(e[2], -31, -10), at = F().toSys([gx, 0.8, z]);
-      T.line_run = {gain: 0.17 * ear.fall(dist(at, ear.eye), 2.4, 46), pos: ear.toEar(at), speed: st.l.speed};
+      T.line_run = {gain: (st.l.halt ? 0.03 : 0.17) * ear.fall(dist(at, ear.eye), 2.4, 46), pos: ear.toEar(at), speed: st.l.halt ? 0.2 : st.l.speed};
     },
     get focus() { return focus; },
     get now() { return st.now; },

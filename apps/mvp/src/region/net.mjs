@@ -57,7 +57,7 @@ export function createNet(R) {
       if (opAt(p.place, p.dock)) { R.toast('Погрузчик уже работает'); return true; }
       const o = offer(p);
       if (o?.why) { R.toast(o.why); R.sfx('ui', {kind: 'deny', gain: 0.4}); return true; }
-      const r = R.act('net_loader', {}, p.sys, 3.2);
+      const r = R.act('net_loader', {dock: p.dock}, p.sys, 3.2);
       R.sfx('ui', {kind: r.ok ? 'ok' : 'deny', gain: 0.5});
       return true;
     },
