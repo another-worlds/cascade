@@ -353,8 +353,17 @@ impl Folk {
                     crowd(&data, seed, pid, i, d, &mut own);
                 }
             }
-            // The sellers that the shops brought with them (`shops.rs`).
-            own.extend((super::shops::sellers(pid).iter()).filter_map(|s| spot(&data, pid, s)));
+            // The sellers of the shops (`shops.rs`): new people, or the name and
+            // the trade of who stood behind that counter before.
+            for s in super::shops::sellers(pid) {
+                let Some(new) = spot(&data, pid, &s) else {
+                    continue;
+                };
+                match own.iter_mut().find(|o| dist(o.at, new.at) < 0.3) {
+                    Some(o) => (o.name, o.role, o.set) = (new.name, new.role, new.set),
+                    None => own.push(new),
+                }
+            }
             if own.is_empty() {
                 continue;
             }

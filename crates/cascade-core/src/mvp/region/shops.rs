@@ -236,17 +236,18 @@ pub fn fixed() -> Value {
     RAW.clone()
 }
 
-/// The sellers that came with the shops, as spots of a place: they are people
-/// like all others there (`folk.rs`).
+/// Who stands behind the counters of a place, as its spots: they are people
+/// like all others there, with a trade and belongings (`folk.rs`).
 pub fn sellers(place: &str) -> Vec<Value> {
     let shops = RAW["shops"].as_array().into_iter().flatten();
-    (shops.filter(|s| s["place"] == place && s["seller"]["at"].is_array()))
-        .map(|s| {
-            let (id, q) = (s["id"].as_str().unwrap_or(""), &s["seller"]);
-            let floor = s["zone"]["min"][1].as_f64().unwrap_or(0.0) + 0.5;
-            json!({"kind": "npc", "id": format!("seller_{id}"), "name": q["name"],
-                   "role": "торговец", "pos": [q["at"][0], floor, q["at"][1]],
-                   "yaw": q["yaw"], "pose": "stand"})
+    (shops.filter(|s| s["place"] == place))
+        .filter_map(|s| {
+            let (id, q) = (s["id"].as_str()?, &s["seller"]);
+            let at = q["at"].as_array().or(q["old"].as_array())?;
+            let floor = s["zone"]["min"][1].as_f64()? + 0.5;
+            Some(json!({"kind": "npc", "id": format!("seller_{id}"), "name": q["name"],
+                        "role": q["role"], "pos": [at[0], floor, at[1]], "yaw": q["yaw"],
+                        "pose": "stand"}))
         })
         .collect()
 }
@@ -383,17 +384,18 @@ impl World {
         (f.goods.get(i).and_then(Option::as_ref)).map_or(0, |g| g.price)
     }
 
+    /// Who sells here: their number among the people (`folk.rs`).
+    fn shops_seller(&self, s: &ShopDef) -> Option<usize> {
+        let [x, z] = s.seller.at.or(s.seller.old)?;
+        let near = |p: V3| (p[0] - x).hypot(p[2] - z) < 0.3 && (p[1] - s.till.at[1]).abs() < 2.0;
+        (self.region.folk.list.iter()).position(|p| p.place == s.place && near(p.at))
+    }
+
     /// Is nobody behind the counter: the seller is dead, and nobody has taken
     /// the place yet? The till is locked then; the shelves are not.
     fn shops_alone(&self, s: &ShopDef) -> bool {
-        let f = &self.region.folk;
-        let Some([x, z]) = s.seller.at.or(s.seller.old) else {
-            return false;
-        };
-        let near = |p: V3| (p[0] - x).hypot(p[2] - z) < 0.8 && (p[1] - s.till.at[1]).abs() < 2.0;
-        (f.who.iter()).any(|(i, o)| {
-            o.dead.is_some() && f.list[*i].place == s.place && near(f.list[*i].at)
-        })
+        let who = &self.region.folk.who;
+        (self.shops_seller(s)).is_some_and(|i| who.get(&i).is_some_and(|o| o.dead.is_some()))
     }
 
     /// The till works while somebody stands at it.
@@ -966,6 +968,7 @@ impl World {
                 .then(|| self.shops_offers(s));
             list.push(json!({
                 "id": s.id, "shut": self.law_refuses(&s.org), "alone": self.shops_alone(s),
+                "who": self.shops_seller(s).map(|i| self.folk_name(i)),
                 "goods": goods, "empty": empty, "sell": sell, "store": self.shops_shown(s),
             }));
         }

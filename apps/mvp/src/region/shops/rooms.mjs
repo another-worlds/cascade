@@ -94,7 +94,7 @@ function front(k, s, st, out, words, shop) {
   const q = words.plate(at(p, n), w, h, Math.min(200, 1000 / w));
   // Beside the name plain panels.
   for (const [e0, e1] of [[a0 + 0.02, m - w / 2 - 0.035], [m + w / 2 + 0.035, a1 - 0.02]]) { const c = Math.max(1, Math.round((e1 - e0) / 1.1)); for (let i = 0; i < c; i++) put(e0 + (e1 - e0) * i / c + 0.004, e0 + (e1 - e0) * (i + 1) / c - 0.004, y0 + 0.07, y1 - 0.07, out < 0 ? c0 - 0.006 : c1 - 0.01, out < 0 ? c0 + 0.01 : c1 + 0.006, st.low, 0.004); }
-  const above = SIGNS.some((x) => x.shop === shop.id && x.feet != null);
+  const above = SIGNS.some((x) => x.shop === shop.id && x.feet != null && !x.hall);
   return (redo = '') => words.paint(q, `sign${redo}`, (c, W, H) => (above ? signOf(c, W, H, st.sign, null, `«${shop.name}»`, shop.sub) : signOf(c, W, H, st.sign, shop.kind, shop.what.toUpperCase(), `«${shop.name}»`)));
 }
 
@@ -111,6 +111,12 @@ export function signOf(c, W, H, s, glyph, big, small) {
   const room = W - x - pad, sw = small ? Math.min(room * 0.42, small.length * H * 0.27) : 0;
   const w = line(c, big, x, H * 0.49, Math.round(H * 0.66), room - sw - (small ? pad : 0), s.fg, {weight: 800, min: 16});
   if (small) line(c, small, Math.min(x + w + pad * 1.4, W - pad - sw), H * 0.51, Math.round(H * 0.40), W - pad - Math.min(x + w + pad * 1.4, W - pad - sw), s.sub, {weight: 600});
+}
+
+/** A hall's own name, as the city writes it: white on dark, a yellow edge. */
+export function hallOf(c, W, H, text) {
+  c.fillStyle = '#1d2024'; c.fillRect(0, 0, W, H); c.fillStyle = '#f2c230'; c.fillRect(0, 0, 8, H);
+  line(c, text, W / 2, H * 0.53, Math.round(H * 0.68), W - 60, '#f4f6f8', {weight: 800, align: 'center'});
 }
 
 /** Tiles over the hall's own floor: the shop's ground. */
@@ -182,6 +188,8 @@ export const SIGNS = [
   // On the roof's edge, towards the hall.
   {shop: 'city_arms', pos: [8.55, 23.22 + 0.50, -26.03], n: [0, 0, -1], w: 5.4, h: 0.92, big: 'ОРУЖИЕ', feet: 23.22},
   {shop: 'station_arms', pos: [-20.72, 3.1 + 0.42, -67.86], n: [0, 0, -1], w: 4.4, h: 0.74, big: 'ОРУЖИЕ', feet: 3.02},
+  // The hall's own name on the wall behind would look out over this roof by half.
+  {shop: 'city_modules', pos: [-51, 23.15 + 0.41, -13.79], n: [0, 0, -1], w: 6.4, h: 0.68, big: 'ТЕРМИНАЛ 1', feet: 23.07, hall: true},
   // The side walls that look at the door of the works.
   {shop: 'station_arms', pos: [-16.352, 1.98, -66.35], n: [1, 0, 0], w: 2.2, h: 0.5, big: 'ОРУЖИЕ', small: '«Затвор»'},
   {shop: 'station_modules', pos: [-19.972, 1.98, -77.1], n: [1, 0, 0], w: 2.6, h: 0.5, big: 'МОДУЛИ', small: '«Форсаж»'},

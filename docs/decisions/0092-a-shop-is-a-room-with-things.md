@@ -46,7 +46,7 @@ How Star Citizen does it (read on 2026-12-24):
 3. **A counter that exists gets its trade, a shop that is missing gets a room.** The
    noodle stall in the city's court, the canteen «Орбита», «Ким и дочери», «Второй
    пилот» and the shop of old things have their rooms and their people; they got a tray
-   and a till. Four rooms are new: «Калибр» (weapons) in the hall of the shaft and
+   and a till. Four rooms are new: «Калибр» (weapons) in the hall «Колодец» and
    «Резьба» (modules) in Terminal 1, «Затвор» and «Форсаж» in the station's works.
 4. **One file for the walls and the shelves.** `mvp-shops.json` holds the solids, the
    shelves and the goods. The core lays the solids over the places, so a wall stops a

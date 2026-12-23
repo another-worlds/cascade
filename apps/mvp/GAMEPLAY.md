@@ -209,8 +209,8 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
             shops: [{id, place, name, shut, goods: [{i, rack, id, kind, name, price, q}]}], sell: {shop, items: [{id, name, price, next} | {…, why}]},
             flying: [{id, kind, t0, boom, at, from}], clouds: [{id, at, r, t0, t1, grow}], cook, stun: {t0, until, k, at} | null, loot: [thing] },
   shops:  { unpaid: {thing: {shop, f, i, price, name, left}},                      // f: the id of a shelf, i: its place
-            list: [{id, shut, alone, goods: [{f, i, id, kind, name, price, g, ml, tea, module, q, hot, used}], empty: {'<f>#<i>': why},
-                    sell: [{id, name, kind, q, price, next} | {…, why}] | null, store: {good, n, cap, k} | null}] },   // within 70 m; sell: at the till; alone: nobody behind the counter
+            list: [{id, shut, alone, who, goods: [{f, i, id, kind, name, price, g, ml, tea, module, q, hot, used}], empty: {'<f>#<i>': why},
+                    sell: [{id, name, kind, q, price, next} | {…, why}] | null, store: {good, n, cap, k} | null}] },   // within 70 m; sell: at the till; who: the seller's name; alone: they are dead, the till is locked
   law:    { rep: {org: n}, rank: {org: name}, wanted: {org: 0…3}, fine, crimes: […],
             status: 'free'|'wanted'|'arrest'|'transport'|'prison'|'escaped', sentence_s, left_s,
             price: {org: k}, moved: {org: {d, why, t}}, link, relay_off,       // k: the shops' price for this name
@@ -625,8 +625,9 @@ carbine, 1 launcher, 2 shotgun, 3 submachine gun, 4 rifle; the shares of a side 
 
 Facts: `shop_taken`, `shop_back`, `shop_paid`, `shop_stolen`, `shop_sold`. `thing_use` and
 `forge_fit` ask `shops_guard`: what is not paid for is refused. A new shop is an entry of
-`mvp-shops.json`: `kind` (`arms`, `modules`, `food`), `till`, `seller` (`at`: a new one, `old`:
-who stands there already), `fixtures` (`rack`, `pair`, `case`, `packs`, `stand`, `bench`,
+`mvp-shops.json`: `kind` (`arms`, `modules`, `food`), `till`, `seller` (`name`; `role`, which gives
+what they have on them, `roles` of `mvp-folk.json`; `at`: a new one, `old`: who stands there
+already), `fixtures` (`rack`, `pair`, `case`, `packs`, `stand`, `bench`,
 `tray`, `pass`) with `goods`, and its walls in `places` (`look`: `wall`, `window`, `front`,
 `roof`, `counter`; without it a collider under a shelf). A till is a terminal of kind
 `shop-till` or `shop-cash` with the id `till:<shop>`. The debugger's scenario is `shops`,

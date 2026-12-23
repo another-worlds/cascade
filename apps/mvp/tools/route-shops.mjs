@@ -87,7 +87,7 @@ await runBot('route-shops', async ({opt, log, check, shot, ev}) => {
     const until = async (name, expr, max) => { const r = await ev(([e, m]) => __mvp.runUntil(e, m), [expr, max]); if (!r.ok) fail(name, `not in ${max} s`); };
     await leaveHome({ev, walk, until, log, fail});
     await setup('city_food');
-    const food = await ev(() => __bot.come('city_food')); log('у «Лапши у шахты»', food); await shot('city-food');
+    const food = await ev(() => __bot.come('city_food')); log('у «Лапши у колодца»', food); await shot('city-food');
     await buy('city_food', 'noodles', 'city-food');
     const meal = await ev(() => __bot.use(9)); await shot('city-meal');
     check('лапша съедена', meal.log.some((x) => x[0]) && meal.left === null, meal);
@@ -140,8 +140,8 @@ await runBot('route-shops', async ({opt, log, check, shot, ev}) => {
     const t = await ev(() => {
       const B = __bot; B.jump('shop-station-arms'); B.wait(0.8);
       const p = B.pick('station_arms', 'battery'), n = B.count('station_arms'), w = B.R.wallet(), crimes = (B.R.st.law?.records ?? B.R.st.law?.crimes ?? []).length;
-      B.goTo([-20.4, -68.9], {near: 0.15, run: false}); const said = B.M.visorLines();
-      B.goTo([-17, -71.5], {near: 0.4, run: false}); B.wait(0.6);
+      B.goTo([-16.95, -68.35], {near: 0.2, run: false}); B.wait(0.3); const said = B.M.visorLines();
+      B.goTo([-14.4, -70.4], {near: 0.4, run: false}); B.wait(R.data.shops.back_s + 1);
       return {...p, warn: said, owed: B.owed().length, paid: w - B.R.wallet(), n: [n, B.count('station_arms')], toast: B.g.toast, crimes: [crimes, (B.R.st.law?.records ?? B.R.st.law?.crimes ?? []).length], stolen: B.held()?.data.stolen ?? null, law: JSON.stringify(B.R.st.law ?? {}).slice(0, 260)};
     });
     check('у порога видно, сколько не оплачено', /Не оплачено/.test(t.warn?.[0] ?? ''), t);

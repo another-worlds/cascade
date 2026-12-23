@@ -19,7 +19,7 @@ import {makePeople} from '../people.mjs';
 import {dist, D2R} from '../game/math.mjs';
 import {SHOTS, out, tone} from '../audio/shots.mjs';
 import {placeMove} from './hands/moves.mjs';
-import {STYLE, SIGNS, WAYS, buildRoom, buildWay, bake, signOf, at} from './shops/rooms.mjs';
+import {STYLE, SIGNS, WAYS, buildRoom, buildWay, bake, signOf, hallOf, at} from './shops/rooms.mjs';
 import {buildFixture, shortOf} from './shops/shelves.mjs';
 import {buildTill, tillPages} from './shops/till.mjs';
 import {createEating} from './shops/food.mjs';
@@ -79,7 +79,7 @@ export function createShops(R) {
     k.box(mn, mx, st.line, 0.01);
     if (q.feet != null) for (const e of [-0.36, 0.36]) { const a = [x, q.feet, z], b = [x, mn[1] + 0.01, z]; a[l] += e * q.w - 0.03; b[l] += e * q.w + 0.03; a[t] -= 0.024; b[t] += 0.024; k.box(a, b, st.line, 0.005); }
     const c = words.plate(at([x + q.n[0] * 0.0325, y, z + q.n[2] * 0.0325], q.n), q.w, q.h, Math.min(200, 1000 / q.w));
-    return () => words.paint(c, 'big', (cx, W, H) => signOf(cx, W, H, st.sign, s.kind, q.big, q.small));
+    return () => words.paint(c, 'big', (cx, W, H) => (q.hall ? hallOf(cx, W, H, q.big) : signOf(cx, W, H, st.sign, s.kind, q.big, q.small)));
   }
   // The boards at the forks, one mesh and one picture a place.
   for (const place of new Set(WAYS.map((w) => w.place))) {
@@ -157,14 +157,13 @@ export function createShops(R) {
   });
 
   // ---------- the people behind the counters
-  const WHO = {arms: 'Продавец', modules: 'Продавец', food: 'Повар'}, CALL = {ring_bar: 'Бармен', ring_old: 'Хозяин лавки', ring_noodle: 'Ким'};
   const VOICE = {city_arms: 0.1, city_modules: 0.7, city_food: 0.9, station_arms: 0, station_modules: 1, station_food: 0.2, ring_noodle: 0.3, ring_bar: 0.05, ring_old: 0.15};
   /** The words on the visor now: gone as soon as the eyes are on a thing or on a screen. */
   let said = null;
   const looks = () => !!(R.hands.focus || R.screens.focus || R.hands.busy);
   function speak(x, line) {
     x.saidT = g.t; x.says++;
-    R.toast(CALL[x.s.id] ?? WHO[x.s.kind], line, 4.5); said = g.toast;
+    R.toast(live(x.s.id)?.who ?? x.s.seller.name, line, 4.5); said = g.toast;
     const at0 = x.s.seller?.at ?? x.s.seller?.old;
     R.sfx('shop_word', {gain: 0.30, k: VOICE[x.s.id] ?? 0.3, at: at0 ? x.F.toSys([at0[0], x.floor + 1.55, at0[1]]) : x.sys});
   }
@@ -196,6 +195,8 @@ export function createShops(R) {
   };
   return {
     ahead: 1, all, pages, eating, ways,
+    /** For the wristband's map; the canteen and the ring's counters are there by the names of their rooms. */
+    mapPoints: () => all.filter((x) => x.s.seller?.at || x.s.id === 'city_food').map(({s, floor}) => ({id: `shop:${s.id}`, place: s.place, kind: {arms: 'arms', modules: 'shop', food: 'eat'}[s.kind], name: `«${s.name}» · ${s.what}`, pos: [s.stand.at[0], floor, s.stand.at[1]]})),
     /** F and the left button with a thing in the hand: null when it is not of a shop (hands/uses.mjs). */
     use(d) {
       const u = unpaid()[d.id];
@@ -210,7 +211,8 @@ export function createShops(R) {
       if (clock <= 0 || R.stT >= g.t - 0.001) { clock = 0.1; for (const x of all) { show(x); if (x.near && x.far < 12) talk(x); } warn = Object.keys(unpaid()).length ? edge() : null; }
     },
     draw(eye) {
-      for (const x of all) if (x.people) { const on = x.far < 80 && x.G.visible !== false; x.people.root && (x.people.root.visible = on); if (on) x.people.update(g.t, x.F.toLocal(eye)); }
+      // Who was killed lies on the floor as a body (folk.rs), not behind the counter.
+      for (const x of all) if (x.people) { const on = x.far < 80 && x.G.visible !== false && !live(x.s.id)?.alone; x.people.root && (x.people.root.visible = on); if (on) x.people.update(g.t, x.F.toLocal(eye)); }
     },
     prompt: () => (warn && !R.hands.busy ? [`Не оплачено: ${money(warn.sum)}`, 'касса на прилавке · вынести — это кража'] : null),
     fact(f) {
@@ -224,7 +226,7 @@ export function createShops(R) {
     jumps: [
       jump('shop-city-arms', 'Город · «Калибр»: оружие, витрина, касса', 'city_arms', 20),
       jump('shop-city-modules', 'Город · «Резьба»: модули на стойках', 'city_modules', 20),
-      jump('shop-city-food', 'Город · «Лапша у шахты»: взять, оплатить, съесть', 'city_food', 20),
+      jump('shop-city-food', 'Город · «Лапша у колодца»: взять, оплатить, съесть', 'city_food', 20),
       jump('shop-sell', 'Город · «Калибр»: продать своё оружие', 'city_arms', 20),
       jump('shop-station-arms', 'Станция · «Затвор»: оружие в ремонтном цехе', 'station_arms', 0),
       jump('shop-station-modules', 'Станция · «Форсаж»: модули', 'station_modules', 0),

@@ -459,12 +459,16 @@ fn a_bought_module_is_fitted_and_an_unpaid_one_is_not() {
 fn every_counter_has_its_seller_and_without_one_the_till_is_locked() {
     let (mut w, s) = shop("city_arms");
     for s in &data(&w).shops {
-        let [x, z] = s.seller.at.or(s.seller.old).expect("a seller");
-        let mut list = w.region.folk.list.iter().filter(|p| p.place == s.place);
-        let there = list.any(|p| {
-            (p.at[0] - x).hypot(p.at[2] - z) < 0.8 && (p.at[1] - s.till.at[1]).abs() < 2.0
-        });
-        assert!(there, "nobody sells in {}", s.id);
+        let i = (w.shops_seller(s)).unwrap_or_else(|| panic!("nobody sells in {}", s.id));
+        let p = &w.region.folk.list[i];
+        assert!(!s.seller.name.is_empty() && w.folk_name(i) == s.seller.name, "{p:?}");
+        let set = match (s.kind.as_str(), s.id.as_str()) {
+            ("arms", "ring_old") | (_, "ring_bar") => "trader",
+            ("arms", _) => "gunsmith",
+            ("modules", _) => "fitter",
+            _ => "cook",
+        };
+        assert_eq!(p.set, set, "{}: {}", s.id, p.role);
     }
     let id = take(&mut w, &s, "ca_case", 0);
     let eye = to_till(&mut w, &s);
