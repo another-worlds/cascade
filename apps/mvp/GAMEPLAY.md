@@ -542,6 +542,7 @@ The scene is drawn in light, and the last pass brings it to the screen (ADR 0070
 | an own shader without `colorspace_fragment` | its colours were those of the screen: `pow(c, vec3(2.2))` first |
 | a picture drawn into a target of your own | `target.isXRRenderTarget = true; target.texture.internalFormat = 'RGBA8'` keeps its colours as they are |
 | an own depth (`gl_FragDepth`, a shift of `gl_Position.z`) | the depth is reversed: near is 1, far is 0, `?depth=log` is the old one; see `wrist/holo.mjs` and `cockpit/marks.mjs`. Never `depthFunc: AlwaysDepth`: three.js turns it into «never» there |
+| a varying that fades to 0 or 1 at an edge | `pow(max(v, 0.0), n)`: at the rim it runs a hair past the end, `pow` of a number below 0 is not a number, and in this frame a black dotted line stays there |
 
 What is nearer than 12 cm to the eye is read, not looked at: no bloom, no mirror
 and no dark corners there (`game/air.mjs`).
