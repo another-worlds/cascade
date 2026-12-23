@@ -42,7 +42,7 @@ export function lookOf({place, room, day, smog}) {
   const S = smog > 0 ? {level: true, height: 360, density: smog / 1500, sky: [0.150 * k, 0.118 * k, 0.092 * k], sun: [0.62 * k, 0.36 * k, 0.17 * k]} : NONE;
   const look = place === 'ring' ? {...RING} : {...SPACE, smog: S};
   if (smog > 0) Object.assign(look, {exposure: 1 - 0.1 * smog, bloom: 0.05 + 0.05 * smog, vignette: 0.12 + 0.1 * smog, contrast: 1 + 0.06 * smog, shade: [1 - 0.07 * smog, 1 - 0.02 * smog, 1 + 0.05 * smog], lampAir: 0.004 + 0.02 * smog, sun: smog, sunlight: 1 + 1.1 * smog});
-  const r = room && !room.sun && ROOMS[room.kit];
+  const r = room && !room.sun && (ROOMS[`${room.kit}/${room.name}`] ?? ROOMS[room.kit]);
   if (r) {
     // air: the colour of the dust, where the light at the eyes would say it wrong (a cold patch in a warm place).
     const {dust, air, ...rest} = r, c = air ?? room.light?.c ?? [0.2, 0.18, 0.15];
