@@ -19,11 +19,11 @@ const SUN = norm(SUN_DIR);
 export const DUST_FROM = 30;
 /** The sheet: its spokes and rings, its first and last metre, its speed in m/s. */
 const SPOKES = 60, RINGS = 22, NEAR = 3.4, FAR = 210, RUN = 85;
-/** The light on flying dust, 0…1: its grains take the sun from any side, so a
- *  low sun over dark ground lights it as well as a high one. */
+/** The light on flying dust, 0…1: its grains take the sun from any side, so it
+ *  is lit as soon as the sun is up, about twice the ground under a low one. */
 export function dustLight(up, view) {
-  const k = clamp((dot(SUN, up) + 0.03) / 0.11, 0, 1);
-  return (0.1 + 0.85 * k * k * (3 - 2 * k)) * Math.min(1.2, view.sun.intensity / 3.2);
+  const mu = dot(SUN, up), k = clamp((mu + 0.03) / 0.11, 0, 1);
+  return (0.08 + k * k * (3 - 2 * k) * (0.45 + 0.5 * Math.max(0, mu))) * Math.min(1.2, view.sun.intensity / 3.2);
 }
 /** The ground is measured again when the ship has moved this far, metres. */
 const RELAY = 5, RELAY_S = 0.25;
