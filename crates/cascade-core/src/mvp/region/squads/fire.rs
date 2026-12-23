@@ -296,12 +296,15 @@ impl World {
     /// Does a bullet pass this target (the shooter's own side)?
     fn squad_spares(&self, b: &Bullet, target: &str) -> bool {
         if let Some((g, _)) = super::man_of(target) {
-            return !b.player
-                && self
-                    .region
-                    .squads
-                    .group(g)
-                    .is_some_and(|k| self.region.squads.groups[k].side == b.side);
+            // The crew of the player's own convoy keeps out of his line.
+            return self.region.squads.group(g).is_some_and(|k| {
+                let g = &self.region.squads.groups[k];
+                if b.player {
+                    g.what == "convoy" && !g.hostile
+                } else {
+                    g.side == b.side
+                }
+            });
         }
         if let Some(id) = target.strip_prefix("car:") {
             return !b.player
@@ -331,7 +334,14 @@ impl World {
                 } else if target.starts_with("car:") {
                     self.squad_event(SPARK, b.pos, back, b.gun, b.side, b.player);
                     self.squad_riders(&target, b);
-                    self.region_hit(&target, b.dmg, b.pos, &b.by);
+                    // A gunner who catches his own trucks scratches them and hears about it.
+                    let own = b.player && self.convoy_own(&target);
+                    let dmg = if own {
+                        (b.dmg / 10).max(1)
+                    } else {
+                        self.squad_spare_prey(&target, b)
+                    };
+                    self.region_hit(&target, dmg, b.pos, &b.by);
                 } else {
                     self.squad_event(BODY, b.pos, back, b.gun, b.side, b.player);
                     self.region_hit(&target, b.dmg, b.pos, &b.by);
@@ -339,6 +349,30 @@ impl World {
             }
         }
         self.squad_scare(b.pos, b.side, if b.gun >= G_LIGHT { 3.0 } else { 1.8 });
+    }
+
+    /// Raiders came for the crates: they aim off the truck that they want
+    /// to rob, and what hits it all the same does little.
+    fn squad_spare_prey(&self, target: &str, b: &Bullet) -> i64 {
+        let prey = b.side == Side::Rust
+            && target
+                .strip_prefix("car:")
+                .and_then(|id| self.fleet_index(id))
+                .is_some_and(|i| self.squad_prey(i));
+        if prey { (b.dmg / 6).max(1) } else { b.dmg }
+    }
+
+    /// A truck that raiders are robbing now: of the convoy or of a raid.
+    pub(super) fn squad_prey(&self, i: usize) -> bool {
+        let c = &self.region.squads.convoy;
+        let convoy = !matches!(c.phase.as_str(), "" | "home") && c.trucks.contains(&i);
+        convoy
+            || self
+                .region
+                .squads
+                .raids
+                .iter()
+                .any(|r| r.truck == i && r.phase != "over")
     }
 
     /// A shot that comes in over the side of an open vehicle finds a rider.
@@ -431,7 +465,8 @@ impl World {
             if k > 0.0 {
                 let c = &self.region.fleet.cars[i];
                 let (p, id) = (c.to_system(q), format!("car:{}", c.id));
-                self.region_hit(&id, (b.dmg as f64 * k) as i64, p, &b.by);
+                let dmg = self.squad_spare_prey(&id, b);
+                self.region_hit(&id, (dmg as f64 * k) as i64, p, &b.by);
             }
         }
         for k in 0..self.region.squads.groups.len() {

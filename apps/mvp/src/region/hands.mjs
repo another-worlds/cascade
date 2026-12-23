@@ -26,7 +26,7 @@ import {createThirst} from './hands/thirst.mjs';
 import {lookSurface, surfaceBelow, hidden} from './hands/ray.mjs';
 import {thingMesh, thingSize, levelWater} from './things.mjs';
 import {addSounds} from './hands/sounds.mjs';
-import {add, sub, mad, dist, norm, qrot, qmul, qYawPitch, clamp} from '../game/math.mjs';
+import {add, sub, mad, dot, dist, norm, qrot, qmul, qYawPitch, clamp} from '../game/math.mjs';
 
 addSounds();
 const comma = (x, n = 1) => x.toFixed(n).replace('.', ',');
@@ -118,6 +118,36 @@ export function createHands(R) {
       cands.splice(j, 1);
     }
     return null;
+  }
+  // ---- idle arms (these and the wristband's) go down out of the view of a device
+  // that the player stands at or reads; they are back when he walks or acts.
+  let quietT = -1e9;
+  /** A screen of the district under the dot, near enough to read its lines. */
+  function board() {
+    const {eye, dir} = R.eyeDir();
+    for (const t of R.screens.list) {
+      if (!t.mesh.visible) continue;
+      const f = g.frames[t.place], c = f.toSys(t.center);
+      if (dist(c, eye) > 6.5) continue;
+      const n = f.dirToSys(t.n), dn = dot(dir, n);
+      if (dn > -0.2) continue;
+      const v = sub(mad(eye, dir, dot(sub(c, eye), n) / dn), c), u = Math.abs(dot(v, f.dirToSys(t.xa))) / t.size[0], w = Math.abs(dot(v, f.dirToSys(t.ya))) / t.size[1];
+      if (u < 0.62 && w < 0.72) return true;
+    }
+    return false;
+  }
+  function atDevice() {
+    if (board() || R.work?.terminals?.focus) return true;
+    if (held && isTwo(held.kind)) return false; // a box in both hands is what one works with there
+    const by = g.t - (R.askedT ?? -1e9) < 2.5 ? R.asker : null;
+    if (by && [R.shift, R.forge, R.labour, R.prison].includes(by)) return true;
+    return !!g.toast && g.t < g.toast.until && g.toast.a.startsWith('На месте');
+  }
+  function stepAside(dt, v) {
+    const idle = !rig.cur && v < 0.5 && !pack.on && !g.pose && !g.seated && focus?.kind !== 'thing';
+    if (!idle) quietT = -1e9; else if (atDevice()) quietT = g.t;
+    api.quiet = g.t - quietT < 0.35;
+    rig.low = clamp(rig.low + (api.quiet ? dt : -dt) / 0.25, 0, 1);
   }
   const same = (a, b) => (a && b ? a.kind === b.kind && (a.e?.id ?? a.id) === (b.e?.id ?? b.id) : a === b);
 
@@ -302,7 +332,7 @@ export function createHands(R) {
   /** Two lines about a thing: what it is, what the keys do with it. */
   function describe(d) {
     const bits = [d.name];
-    if (d.ml_max > 0) bits.push(d.ml > 0 ? `${d.ml} мл` : 'пусто');
+    if (d.ml_max > 0) bits.push(d.ml > 0 ? `${d.ml} мл` : d.kind === 'seedtray' ? 'сухая' : 'пусто');
     if (d.quality) bits.push(`качество ${Math.round(d.quality)}`);
     if (d.kind === 'battery' && d.charge != null) bits.push(`заряд ${Math.round(d.charge)} %`);
     bits.push(kg(d.g ?? 0));
@@ -322,6 +352,8 @@ export function createHands(R) {
     held: () => held,
     get busy() { return !!rig.cur || after.length > 0; },
     get focus() { return focus; },
+    /** The player stands at a device or reads a board: nothing idle may cover it (the wristband asks too). */
+    quiet: false,
     play(clip, o = {}) { if (o.target) leanFor(typeof o.target === 'function' ? o.target() : o.target, 0.8); return rig.play(goClip(rig, clip, o)); },
     show(on) { shown = !!on; },
     /** Load and thirst slow the walk that the keys ask for (play.mjs calls it). */
@@ -334,6 +366,7 @@ export function createHands(R) {
       {id: 'hands_locker', label: 'Ваш шкафчик на перевале, с вещами', group: 'district', scenario: 'hands', stage: 'locker', at: {place: 'hub', x: -72.05, z: -20.85, look: [-73.4, 1.25, -21]}},
       {id: 'hands_tap', label: 'Кран на ферме течёт: напиться, налить флягу', group: 'district', at: {place: 'farm', x: 22.98, z: -22.4, look: [21.8, 1.02, -22.4]}},
       {id: 'hands_vend', label: 'Автомат в ночлежке: вода падает в лоток', group: 'district', at: {place: 'hostel', x: 2.2, z: -3.3, look: [0.9, 1.4, -3.3]}},
+      {id: 'hands_box', label: 'Автомат на «Перевале»: ящик в двух руках, рюкзак, инструмент', group: 'district', at: {place: 'hub', terminal: 'hub_vend'}},
     ],
     /** The hands let go of a thing by themselves (an arrest, a death). */
     sync() { adopt(false); store.sync(); },
@@ -402,6 +435,7 @@ export function createHands(R) {
       if (!same(f, focus)) { if (f?.kind === 'thing') R.sfx('tick', {gain: 0.05}); }
       focus = f;
       store.light(focus?.kind === 'thing' && !rig.cur ? focus.e.id : null);
+      stepAside(dt, v);
       uses.step(dt); taps.step(dt); lockers.step(dt); pack.step(dt); vend.step(dt); thirst.step(dt);
       // The outline of where X puts it: when the player stands and looks at a surface.
       const want = held && !rig.cur && free() && !R.W.tool && !focus && !pack.on && v < 0.6 && Math.abs(tn[0]) + Math.abs(tn[1]) < 0.5;

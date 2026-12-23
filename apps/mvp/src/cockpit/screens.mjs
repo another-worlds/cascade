@@ -75,7 +75,7 @@ export function createScreens({game, view, work, C}) {
     }
     const h = F.height == null ? null : Math.max(0, F.height);
     return {pad: P?.number ?? null, height: h == null ? null : round(h, h < 10 ? 10 : 1), vs: round(F.vs, 10), vx: round(F.v[0], 20), vz: round(F.v[2], 20), ax: round(F.a[0], 5), az: round(F.a[2], 5),
-      tilt: Math.round(F.tilt), gear: g.gearTarget > 0.5, assist: S.assist, outline, inside};
+      tilt: Math.round(F.tilt), gear: g.gearTarget > 0.5, assist: S.assist, landed: S.mode === MODE.landed, outline, inside};
   };
 
   const PAGES = {

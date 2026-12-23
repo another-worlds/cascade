@@ -4,7 +4,6 @@
 // What stays broken until the port (OLD) is said for eight seconds; then it
 // is a quiet line, and what is new comes before it.
 import {MODE} from '../game/frames.mjs';
-import {dot, qrot} from '../game/math.mjs';
 
 const OLD = new Set(['power', 'hull', 'shield', 'fuel', 'boost']);
 
@@ -61,6 +60,5 @@ export function createAlerts({W, game, C}) {
   /** Drawn now: a line blinks at 2 a second for ten seconds, then stands. */
   A.lit = (x) => x.age > 10 || (g.t * 4) % 2 < 1.35;
   A.step = step;
-  void dot; void qrot;
   return A;
 }

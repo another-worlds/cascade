@@ -140,7 +140,9 @@ export function createRegion({core, game, view, devices, work, places}) {
     for (const z of P.zones ?? []) if (z.kind === 'air' && pos.every((v, i) => v > z.min[i] - 0.4 && v < z.max[i] + 0.4)) return 'metal';
     return pos[1] > 0.12 ? 'concrete' : 'dust';
   };
-  const first = (fn, ...a) => { for (const p of R.parts) { const v = p?.[fn]?.(...a); if (v) return v; } return null; };
+  // A part with `ahead` is asked before the others: a wheel to change is smaller than the door above it.
+  const asked = [...R.parts].sort((a, b) => (b?.ahead ?? 0) - (a?.ahead ?? 0));
+  const first = (fn, ...a) => { for (const p of asked) { const v = p?.[fn]?.(...a); if (v) return v; } return null; };
 
   /** Tell the core where the person is (needs, law, fights). */
   function report() {
@@ -164,7 +166,7 @@ export function createRegion({core, game, view, devices, work, places}) {
     press(code) { return !!first('press', code); },
     release(code) { for (const p of R.parts) p?.release?.(code); },
     wheel(d) { return !!first('wheel', d); },
-    prompt() { return first('prompt'); },
+    prompt() { for (const p of R.parts) { const v = p?.prompt?.(); if (v) { R.asker = p; R.askedT = g.t; return v; } } R.asker = null; return null; },
     /** A new fact of the core, for every part that listens (`fact(f)`). */
     fact(f) { for (const p of R.parts) p?.fact?.(f); },
     /** The sound's director asks each frame: a part sets continuous voices in T (`voices(T, ear)`). */

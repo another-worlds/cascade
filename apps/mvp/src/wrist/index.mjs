@@ -190,7 +190,7 @@ export function createWristband() {
     if (want) { k = Math.min(1, k + dt / RISE); if (k > 0.5) on = Math.min(1, on + dt / 0.17); } else { on = Math.max(0, on - dt / 0.11); if (on < 0.5) k = Math.max(0, k - dt / FALL); }
     glance = Math.max(0, glance - dt);
     const g = ctx?.game.g;
-    const look = !want && (peekOn || (glance > 0 && g && !g.seated && !g.anim && !g.pose));
+    const look = !want && !ctx?.region?.hands?.quiet && (peekOn || (glance > 0 && g && !g.seated && !g.anim && !g.pose));
     pk += Math.max(-dt * 3.4, Math.min(dt * 3.4, (look ? 1 : 0) - pk));
     blink += dt;
     bob += dt * (g && !g.seated ? Math.min(3, Math.hypot(g.body?.vel?.[0] ?? 0, g.body?.vel?.[2] ?? 0)) : 0) * 2.6;
@@ -365,15 +365,16 @@ export function createWristband() {
     t(m.clock, 26, 98, 92, '#f2fbff', 'left', 600);
     if (news || peekOn) { c.fillStyle = C.cyan; c.beginPath(); c.roundRect(W - 116, 30, 92, 66, 14); c.fill(); icon(c, 'comm', W - 70, 63, 50, C.ink, 2.1); }
     c.fillStyle = 'rgba(120,200,225,0.22)'; c.fillRect(26, 122, W - 52, 3);
-    const cell = (x, ic, k2, s, bad) => {
+    const cell = (x, ic, k2, s, bad, unit = '') => {
       const col = bad ? C.amber : '#dff4fb';
       icon(c, ic, x + 26, 168, 50, bad ? C.amber : C.cyan, 2);
       t(s, x + 60, 186, 50, col);
+      if (unit) { const w = c.measureText(s).width; t(unit, x + 67 + w, 186, 30, col, 'left', 550); }
       c.fillStyle = 'rgba(120,200,225,0.18)'; c.fillRect(x, 216, 172, 14);
       c.fillStyle = bad ? C.amber : C.cyan; c.fillRect(x, 216, 172 * Math.max(0.03, Math.min(1, k2)), 14);
     };
     if (p.water !== null) cell(26, 'water', p.water / 100, `${Math.round(p.water)}%`, p.water < 25); else cell(26, 'heart', p.health / 100, `${Math.round(p.health)}`, p.health < 35);
-    if (p.air !== null) { const room = p.breathing === 'room'; cell(222, 'air', room ? 1 : p.air / p.airMax, room ? 'есть' : `${Math.round(p.air / 60)} м`, !room && p.air / p.airMax < 0.2); } else if (p.battery !== null) cell(222, 'bolt', Math.min(1, p.battery / 24), String(p.battery), p.battery < 3);
+    if (p.air !== null) { const room = p.breathing === 'room'; cell(222, 'air', room ? 1 : p.air / p.airMax, room ? 'есть' : String(Math.round(p.air / 60)), !room && p.air / p.airMax < 0.2, room ? '' : 'мин'); } else if (p.battery !== null) cell(222, 'bolt', Math.min(1, p.battery / 24), String(p.battery), p.battery < 3);
     band.faceTex.needsUpdate = true;
   }
 

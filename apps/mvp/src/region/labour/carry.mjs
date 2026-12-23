@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import {P, bbox, cyl, ring, lathe, tube, addThing} from '../things.mjs';
 import {addHold, PALM_Y, V} from '../hands/rig.mjs';
 import {rng} from './kit.mjs';
+import {pieceGeometry} from './vein.mjs';
 
 const PI = Math.PI;
 
@@ -15,7 +16,7 @@ const PI = Math.PI;
 /** The tool's own frame (drill.mjs): −z forward, origin at the top of the rear grip. */
 const GRIP = {c: [0, -0.052, 0.02], tilt: 0.24, R: 0.0185}, SIDE = {c: [-0.135, 0.05, -0.235], R: 0.0175};
 /** The gauge's stand on the tool. */
-export const POD = {p: [-0.026, 0.198, 0.0], r: [-0.36, -0.3, 0.02]};
+export const POD = {p: [-0.018, 0.182, 0.0], r: [-0.36, -0.3, 0.02], s: 0.84};
 /** How the tool lies: on its right side, the bit to −x; origin at the middle of its underside. */
 const LIE = new THREE.Matrix4().makeBasis(V(0, -1, 0), V(0, 0, -1), V(1, 0, 0)).setPosition(0.265, 0.062, 0.08);
 
@@ -45,11 +46,11 @@ addThing('drill', (k) => {
   k.add(cyl(0.011, 0.05, 0.001, 16), P.graph, {p: [-0.04, 0.05, -0.235], r: [0, 0, PI / 2]});
   k.add(cyl(0.0195, 0.008, 0.002, 22), P.orange, {p: [-0.186, 0.05, -0.235], r: [0, 0, PI / 2]});
   // The gauge: a dark glass with a line of light.
-  const at = (x, y, z) => new THREE.Vector3(x, y, z).applyEuler(new THREE.Euler(...POD.r)).add(V(...POD.p)).toArray();
-  k.add(bbox(0.214, 0.142, 0.016, 0.006), P.graph, {p: at(0, 0, -0.01), r: POD.r});
-  k.add(bbox(0.222, 0.012, 0.02, 0.004), P.white, {p: at(0, 0.071, -0.009), r: POD.r});
-  k.add(bbox(0.2, 0.128, 0.002, 0.0008), P.screen, {p: at(0, 0, -0.0015), r: POD.r});
-  k.add(bbox(0.09, 0.005, 0.0016, 0.0005), P.cyan, {p: at(-0.03, -0.045, 0), r: POD.r});
+  const q = POD.s, at = (x, y, z) => new THREE.Vector3(x * q, y * q, z * q).applyEuler(new THREE.Euler(...POD.r)).add(V(...POD.p)).toArray();
+  k.add(bbox(0.214 * q, 0.142 * q, 0.016, 0.006), P.graph, {p: at(0, 0, -0.01), r: POD.r});
+  k.add(bbox(0.222 * q, 0.012, 0.02, 0.004), P.white, {p: at(0, 0.071, -0.009), r: POD.r});
+  k.add(bbox(0.2 * q, 0.128 * q, 0.002, 0.0008), P.screen, {p: at(0, 0, 0), r: POD.r});
+  k.add(bbox(0.09, 0.005, 0.0016, 0.0005), P.cyan, {p: at(-0.03, -0.045, 0.002), r: POD.r});
   for (const [x, a] of [[-0.045, 0.1], [0.03, -0.1]]) k.add(bbox(0.012, 0.09, 0.014, 0.004), P.graph, {p: [x, 0.142, -0.02], r: [-0.25, 0, a]});
   for (const g of k.list) g.applyMatrix4(LIE);
   return {size: [0.66, 0.255, 0.375]};
@@ -77,7 +78,14 @@ export const TOOL_REST = {p: V(0.205, -0.235, -0.33), q: new THREE.Quaternion().
   addHold('drill', {type: 'grip', R: GRIP.R, p: c.toArray(), b: [inHand(V(0, 0, 1)), inHand(V(-1, 0, 0)), inHand(V(0, -1, 0))], tool: true, rest: {w: w.toArray(), q}});
 }
 
-// ---------------------------------------------------------------- crystals, a blank, a cassette of seedlings
+// ---------------------------------------------------------------- a piece of ore, crystals, a blank, a cassette of seedlings
+
+/** What the drill broke off: cut faces of fresh ore, a crust of the wall on some. */
+addThing('chunk', (k, d, key) => {
+  const [, good, vr] = key.split(':'), p = pieceGeometry(good, Number(vr) * 97 + 13, [0.106, 0.08, 0.094]), g = k.add(p.geo, {});
+  g.setAttribute('color', p.col); g.setAttribute('aM', p.am);
+  return {size: [0.2, 0.15, 0.18]};
+});
 
 addThing('crystal', (k, d, key) => {
   const rnd = rng(key.length * 7 + 5);
@@ -125,6 +133,8 @@ addThing('seedtray', (k) => {
       k.add(g, {c: c.getHex(), r: 0.6}, {p: [ox, y, oz]});
     }
   }
-  return {size: [W + 0.02, 0.112, D + 0.02]};
+  // The water between the plugs: the planting post fills it, the hands carry it.
+  const water = {geo: new THREE.BoxGeometry(W - 0.024, 0.047, D - 0.024).translate(0, 0.0325, 0), y0: 0.009, y1: 0.056, r: 0.1, ml: 2300};
+  return {size: [W + 0.02, 0.112, D + 0.02], water};
 });
 addHold('seedtray', {type: 'two'});
