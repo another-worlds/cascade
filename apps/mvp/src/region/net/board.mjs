@@ -53,20 +53,20 @@ export function boardPage(R, K) {
     ui.rect(x, y + 14, 7, h - 28, on ? COL.orange : col, 3);
     icon(ui.ctx, it.good && it.kind !== 'story' ? goodIcon(it.good) : ic, x + 48, y + h / 2, 48, it.good ? K.good(it.good).color : col, 1.9);
     const [state, sc] = STATE[it.status] ?? ['', COL.dim];
-    ui.text(it.title, x + 90, y + 48, 37, it.status === 'done' ? COL.dim : COL.text, {weight: 650, max: w - 120});
+    ui.text(it.title, x + 90, y + 48, 37, it.status === 'done' ? COL.dim : COL.text, {weight: 650, min: 30, max: w - 120});
     const pay = it.pay ? credits(it.pay) : it.payNote ?? '', pw = pay ? ui.measure(pay, 36, 700) + 26 : 0;
     if (pay) ui.text(pay, x + w - 26, y + 90, 36, COL.green, {align: 'right', weight: 700});
     const info = [over ? null : word, it.minutes ? `${it.minutes} мин` : null, it.urgent ? 'срочно' : null].filter(Boolean).join(' · ');
     let cx = x + 90;
     if (over) cx += ui.text(state, cx, y + 88, 31, sc, {weight: 700}) + 14;
-    ui.text(info, cx, y + 88, 31, it.urgent && !over ? COL.amber : COL.dim, {weight: 500, max: x + w - pw - cx - 16});
+    ui.text(info, cx, y + 88, 31, it.urgent && !over ? COL.amber : COL.dim, {weight: 500, min: 26, max: x + w - pw - cx - 16});
   }
 
   function detail(ui, t, it) {
     const [word, ic, col] = KIND[it.kind], H = ui.h - TOP - 24;
     ui.rect(DX, TOP, DW, H, COL.panel, 12);
     icon(ui.ctx, ic, PX + 18, TOP + 42, 38, col, 2);
-    ui.text([word, it.org ? K.org(it.org).name : null].filter(Boolean).join(' · '), PX + 48, TOP + 54, 32, COL.dim, {weight: 600, max: PW - 50});
+    ui.text([word, it.org ? K.org(it.org).name : null].filter(Boolean).join(' · '), PX + 48, TOP + 54, 32, COL.dim, {weight: 600, min: 26, max: PW - 50});
     let y = TOP + 112;
     y += ui.wrap(it.title, PX, y, PW, 46, COL.text, {weight: 700, lines: 2, lh: 1.14}) + 2;
     const taken = it.status === 'taken' || it.status === 'active', by = TOP + H - 100;
@@ -83,9 +83,9 @@ export function boardPage(R, K) {
       f.forEach(([a, b, c, who], i) => {
         const x = PX + (i % 2) * (fw + 14), fy = y0 + Math.floor(i / 2) * 104;
         ui.rect(x, fy, fw, 92, '#0a171e', 10);
-        ui.text(a, x + 20, fy + 36, 28, COL.dim, {weight: 500, max: fw - 34});
-        const w = ui.text(b, x + 20, fy + 78, 38, c, {weight: 700, max: fw - 34});
-        if (who) ui.text(who, x + 32 + w, fy + 78, 30, COL.text, {weight: 600, max: fw - 46 - w});
+        ui.text(a, x + 20, fy + 36, 28, COL.dim, {weight: 500, min: 26, max: fw - 34});
+        const w = ui.text(b, x + 20, fy + 78, 38, c, {weight: 700, min: 30, max: fw - 34});
+        if (who) ui.text(who, x + 32 + w, fy + 78, 30, COL.text, {weight: 600, min: 26, max: fw - 46 - w});
       });
     } else {
       // The steps, the present one marked; the list keeps it in view.
@@ -112,7 +112,7 @@ export function boardPage(R, K) {
     const sum = b.reduce((a, x) => a + x.w, 0), gap = 14, unit = (PW - gap * (b.length - 1)) / Math.max(sum, 1.5);
     let bx = PX;
     for (const x of b) { ui.button({...x, x: bx, y: by, w: x.w * unit, h: 80, size: 40, align: 'center'}); bx += x.w * unit + gap; }
-    if (!b.length) ui.text(it.status === 'done' ? 'Сделано' : it.kind === 'story' ? 'Идёт: дорогу показывает браслет' : 'Условия у бригадира', PX, by + 52, 34, it.status === 'done' ? COL.green : COL.cyan, {weight: 600, max: PW});
+    if (!b.length) ui.text(it.status === 'done' ? 'Сделано' : it.kind === 'story' ? 'Идёт: дорогу показывает браслет' : 'Условия у бригадира', PX, by + 52, 34, it.status === 'done' ? COL.green : COL.cyan, {weight: 600, min: 27, max: PW});
   }
 
   return {
