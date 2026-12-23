@@ -42,7 +42,7 @@
     "shelves": [0.62, 1.08],
     "at": [
       {"place": "icework", "pos": [-28.5, 0, -71.3], "yaw": 0},
-      {"place": "outpost", "pos": [83.3, 0, 72.25], "yaw": -90}
+      {"place": "outpost", "pos": [77.3, 0, 72.25], "yaw": -90}
     ]
   },
   "jobs": [

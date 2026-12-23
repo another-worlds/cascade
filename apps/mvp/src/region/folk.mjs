@@ -93,9 +93,9 @@ export function createFolk(R) {
   }
   /** Is there a table before one who sits? */
   function table(r) {
-    const f = g.frames[r.place], x = r.p.x - Math.sin(r.p.yaw) * 0.5, z = r.p.z - Math.cos(r.p.yaw) * 0.5;
-    const l = f.colliders(x - 0.05, z - 0.05, x + 0.05, z + 0.05) ?? [];
-    return l.some((c) => c.type === 'box' && c.max[1] > r.y + 0.6 && c.max[1] < r.y + 0.95 && x > c.min[0] && x < c.max[0] && z > c.min[2] && z < c.max[2]);
+    const f = g.frames[r.place], s = Math.sin(r.p.yaw), c = Math.cos(r.p.yaw), x = r.p.x - s * 0.55, z = r.p.z - c * 0.55;
+    const l = f.colliders(x - 0.15, z - 0.15, x + 0.15, z + 0.15) ?? [];
+    return l.some((b) => b.type === 'box' && b.max[1] > r.y + 0.6 && b.max[1] < r.y + 0.95 && x > b.min[0] - 0.14 && x < b.max[0] + 0.14 && z > b.min[2] - 0.14 && z < b.max[2] + 0.14);
   }
   const hear = (r, name, gain, far, h = 1) => { const p = g.frames[r.place].toSys([r.p.x, r.y + h, r.p.z]), d = dist(p, game.eyeWorld()); if (d < far) R.sfx(name, {gain: gain * Math.min(1, 7 / Math.max(7, d)), at: p}); };
   function dies(r, w, ago) {

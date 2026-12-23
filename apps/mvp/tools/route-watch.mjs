@@ -47,8 +47,8 @@ runBot('route-watch', async ({opt, log, check, shot, ev}) => {
     };
     B.hold = (s) => { M.input({KeyE: true}); M.advance(s); M.input({KeyE: false}); M.advance(0.3); };
     B.sys = (place, p) => g.frames[place].toSys(p);
-    /** Straight on with W towards a point of a place; doors move only where the page draws, so the places are laid out at every step. */
-    B.pass = (place, to, done, max = 25) => {
+    /** Straight on with W towards a point of a place, a chamber on the way takes its seconds; doors move only where the page draws, so the places are laid out at every step. */
+    B.pass = (place, to, done, max = 45) => {
       M.input({KeyW: true}); const t = B.until(done, max, () => { const c = M.game.camera(); M.view.place(c.eye, c.q, M.game.ship, g.t); M.lookAt(B.sys(place, to)); }); M.input({KeyW: false}); M.advance(0.2);
       if (t == null) throw new Error(`no way through at ${g.body.pos.map((v) => v.toFixed(2))} in ${g.frame.id}`);
       return t;
