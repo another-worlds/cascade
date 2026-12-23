@@ -849,6 +849,22 @@ node apps/mvp/tools/jumps.mjs /tmp/mvp /tmp/jumps --shots=0    # только п
 
 ## Боты: как запустить
 
+Все проверки запускает одна команда из корня репозитория
+([ADR 0100](../../docs/decisions/0100-one-command-for-the-checks.md)): она сама
+собирает страницу, сама выбирает ботов по тому, что изменилось, и играет их в
+Node рядом друг с другом.
+
+```sh
+node scripts/check.mjs                      # после правки
+node scripts/check.mjs push                 # перед отправкой ветки
+node scripts/check.mjs full                 # перед слиянием веток и показом сборки
+node scripts/check.mjs route-hands:box      # один бот или его часть
+node scripts/check.mjs --list               # что запустится и почему
+```
+
+Новый бот или новая часть бота — строка в `scripts/checks.mjs`, иначе команда
+не запустится. Дальше — как запустить одного бота руками, с браузером и кадрами.
+
 Пять ботов проходят игру сами настоящим вводом и проверяют правила (ниже —
 что каждый проверяет). Им нужен Playwright с Chromium. На Windows один раз,
 из папки `apps\mvp`:

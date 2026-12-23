@@ -867,6 +867,11 @@ the step `choice`, a new term to `cell`.
 
 ## Checks
 
+One command runs them: `node scripts/check.mjs` after a change, `push` before a push,
+`full` before branches are joined ([ADR 0100](../../docs/decisions/0100-one-command-for-the-checks.md)).
+Which bots play which system is the table `scripts/checks.mjs`; a new bot gets its line
+there. What there is:
+
 `node scripts/check-docs.mjs`, `cargo fmt`, `clippy`, `cargo test`, the bots of
 `apps/mvp/tools/route-*.mjs` (each story has its own: `story-water.mjs`,
 `story-forge.mjs`, `story-convoy.mjs`, `story-prison.mjs`, `story-shift.mjs`; the

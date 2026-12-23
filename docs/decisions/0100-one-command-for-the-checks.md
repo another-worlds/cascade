@@ -1,0 +1,53 @@
+# 0100. One command for the checks, three depths (Одна команда для всех проверок, три глубины)
+
+Date: 2026-12-24. Status: built on the branch `claude/2026-12-24-light-checks`, from the
+gameplay branch. Alex asked for it on 2026-12-24 («Максимально облегчи и оптимизируй все
+проверки для всех сессий»); the answer is the agent's, he has not looked.
+
+The command is `scripts/check.mjs`, its table `scripts/checks.mjs`. The practice behind it is
+[ПВ-053](../research/2026-12-24-light-checks.md). It stands on
+[ADR 0065](0065-bots-play-the-page-in-node.md): bots play the built page in Node.
+
+## Context
+
+Five sessions work on one machine, each in its own working copy. Each ran `cargo test`, then
+the bots it remembered, one after another. Measured on the gameplay branch (`aa7991fa`):
+
+- `cargo test --all` took 408 s and stopped at the first red set. Seven sets after it never
+  ran, and nobody was told.
+- 315 s of that was one set, `day`: `Day` was cloned with its whole journal for every
+  command, so a day of n commands copied n² of them.
+- The bots in 157 independent parts are 236 minutes of processor time. No document said
+  which of them a change needs, so a session played too few or all of them.
+- The checks of each session did not know of the others.
+- The narrow place is the memory. A bot walks through half a gigabyte of scene every frame:
+  one alone takes 8 s, 10 at once 23 s each, 28 at once 65 s each. Eight at once and
+  twenty-eight at once play the same number a minute.
+
+## Decision
+
+1. **One command, three depths.** Without a word: after a change. `push`: before a push.
+   `full`: before branches are joined or the build is shown. A bot or its part by name:
+   `route-hands:box`.
+2. **What is played follows from what was touched.** `AREAS` names for each system its files,
+   its short parts (after a change) and its whole bots (before a push). A file that no line
+   names is shared by all.
+3. **Every push plays one short part of every system** (`EVERY`), whatever was touched. Our
+   systems lean on each other where no table sees it; this is the net under the table.
+4. **All sets of the core run to their end, side by side**, built with light optimisation.
+   The checks of overflow and the asserts stay on. The settings live in the command, not in
+   `Cargo.toml`, which is a shared file.
+5. **What passed is not played again** while the page, the bot and Node are the same bytes.
+   The memory is one for the machine.
+6. **Eight slots for the machine**, whoever plays. Everything runs below normal priority.
+7. **An old red is told apart from a new one.** `full` on a committed state remembers what is
+   red and why. After that `quick` and `push` fail only on what is new against the last such
+   ancestor, and still name the old ones. `full` fails on any red.
+8. **A bot without a line in the table stops the command**, so none is forgotten.
+9. **The reason for `day` is gone**, the test is as it was: the journal of `Day` is shared
+   until it is written to.
+
+## What it is not
+
+It does not look at the picture, the sound or the time of a frame: those need a browser and
+the graphics card (`shot.mjs`, `audio-check.mjs`, `frame-time.mjs`), as before.
