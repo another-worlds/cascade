@@ -64,7 +64,7 @@ const PUFF_F = /* glsl */`
     #include <logdepthbuf_fragment>
     float r = length(vUv);
     float w = n(vUv * 2.2 + vS * 9.0) * 0.65 + n(vUv * 5.1 - vS * 7.0) * 0.35;
-    float k = smoothstep(1.0, 0.25, r + (w - 0.5) * 0.75) * smoothstep(0.0, 0.05, vA) * pow(1.0 - vA, 1.3);
+    float k = smoothstep(1.0, 0.25, r + (w - 0.5) * 0.75) * smoothstep(0.0, 0.05, vA) * pow(max(1.0 - vA, 0.0), 1.3);
     if (k < 0.004) discard;
     gl_FragColor = vec4(vC.rgb * (0.82 + 0.36 * w), vC.a * k);
     #include <tonemapping_fragment>
