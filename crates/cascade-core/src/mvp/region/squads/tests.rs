@@ -282,7 +282,33 @@ fn convoy_runs(seat: u64) -> World {
     assert!(w.region.squads.convoy.paid > 0);
     assert_eq!(w.econ.money_sum(), 0);
     no_friendly_fire(&w);
+    unloads(&mut w);
     w
+}
+
+/// The loaders of the works take the column's crates off one by one; then
+/// the trucks drive out and leave the docks to others.
+fn unloads(w: &mut World) {
+    let trucks = w.region.squads.convoy.trucks.clone();
+    let on = |w: &World| -> usize {
+        let cars = trucks.iter().map(|i| &w.region.fleet.cars[*i]);
+        cars.filter(|c| !c.hidden && !c.wreck)
+            .map(|c| c.load.iter().flatten().count())
+            .sum()
+    };
+    let mut was = on(w);
+    assert!(was > 0, "crates still stand on the trucks");
+    for _ in 0..30 * 150 {
+        tick(w, 1.0 / 30.0);
+        let now = on(w);
+        assert!(was - now <= 2, "one by one: {was}, then {now}");
+        was = now;
+    }
+    assert_eq!(was, 0, "every crate is in the store");
+    let node = w.region.net.index("works").unwrap();
+    for d in &w.region.net.nodes[node].docks {
+        assert!(d.guest.is_none(), "dock {} is free again", d.id);
+    }
 }
 
 #[test]

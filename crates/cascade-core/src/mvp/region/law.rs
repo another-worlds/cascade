@@ -556,7 +556,7 @@ impl World {
             return None;
         }
         match kind {
-            "vehicle_enter" if forced => None,
+            "vehicle_enter" | "vehicle_leave" if forced => None,
             "vehicle_leave" | "vehicle_seat" => Some("дверь заперта: вы задержаны".into()),
             _ => Some("руки в наручниках".into()),
         }

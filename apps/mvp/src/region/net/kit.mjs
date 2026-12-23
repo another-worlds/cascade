@@ -8,6 +8,13 @@ import {icon, goodIcon, nodeIcon, groups, credits, dist as metres, span, clock, 
 export {COL, icon, goodIcon, nodeIcon, groups, credits, metres, span, clock, plural, cap1};
 
 /** 1 ящик, 3 ящика, 6 ящиков. */
+/** A truck that is not the network's own in a dock, or on its way to it. */
+export function guestOf(R, dock, at) {
+  const c = dock?.guest ? R.vehicles?.byId(dock.guest) : null, s = c ? R.vehicles.st(dock.guest) : null;
+  if (!s) return null;
+  const n = (s.load ?? []).filter(Boolean).length, here = !at || Math.hypot(...c.pos.map((v, i) => v - at[i])) < 16;
+  return {name: s.name || 'Грузовик', load: s.load ?? [], n, here, word: !here ? 'ждут' : n ? 'разгружают' : 'уезжает'};
+}
 export const crates = (n) => `${n} ${plural(n, 'ящик', 'ящика', 'ящиков')}`;
 export const DANGER = ['тихая дорога', 'обычная дорога', 'бывают засады', 'опасная дорога'];
 export const DANGER_COL = [COL.green, COL.dim, COL.amber, COL.red];

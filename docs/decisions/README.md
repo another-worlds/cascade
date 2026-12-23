@@ -86,3 +86,4 @@ stays free for the next ones.
 | [0082](0082-weapons-of-the-hands.md) | Weapons of the hands: a class is what the hands do, a shop is a real rack, a price forgets | proposed, 2026-12-23 |
 | [0083](0083-the-start-at-once-and-panels-that-paint-what-changed.md) | The start screen is there at once, and a panel paints only what changed | proposed, 2026-12-23 |
 | [0084](0084-everyday-things-and-a-found-edge.md) | Everyday things live in the core, and an edge to lean on is found, not placed | proposed, 2026-12-23 |
+| [0085](0085-drivers-have-manners.md) | Drivers have manners, and a truck of others is a guest at the docks | proposed, 2026-12-23 |

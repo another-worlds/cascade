@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {dist, dot, sub} from '../../game/math.mjs';
 import {createPanel} from '../../ui/panel.mjs';
-import {COL} from './kit.mjs';
+import {COL, crates, guestOf} from './kit.mjs';
 import {createArms} from './arms.mjs';
 import {P} from '../machine.mjs';
 import {Lean} from './lean.mjs';
@@ -63,10 +63,11 @@ export function createLoaders(R, K) {
   function drawLive(p) {
     const st = R.st.net, h = st?.here, op = (st?.ops ?? []).find((o) => o.place === p.place && o.dock === p.dock);
     const d = K.live(p.node?.id)?.docks?.find((x) => x.id === p.dock), T = d?.truck ? st.trucks.find((q) => q.id === d.truck) : null;
-    const mine = h?.place === p.place && h.dock === p.dock, o = R.net?.offer?.(p) ?? null;
+    const mine = h?.place === p.place && h.dock === p.dock, o = R.net?.offer?.(p) ?? null, G = guestOf(R, d, p.sys);
     let head = 'Док свободен', hc = COL.green, a = 'Поставьте сюда', b = p.filler ? 'водовоз' : 'свою машину', k = null, act = null;
     if (op) { head = op.why === 'council' ? (op.to === 'store' ? 'Слив' : 'Налив') : op.to === 'car' ? 'Погрузка' : op.to === 'yard' ? 'Во двор' : 'Разгрузка'; hc = COL.cyan; a = K.good(op.good).name; b = `${Math.min(op.all, op.all - op.left + 1)} из ${op.all}`; k = Math.max(0, op.all - op.left + op.k) / op.all; }
     else if (T) { head = T.state === 'unload' ? 'Разгрузка' : T.state === 'load' ? 'Погрузка' : 'Занят'; hc = COL.amber; a = `Грузовик ${T.id.slice(2)}`; b = T.good ? K.good(T.good).name : 'ждёт рейса'; k = T.state === 'load' || T.state === 'unload' ? T.load.filter(Boolean).length / 6 : null; }
+    else if (G) { head = !G.here ? 'Занят' : G.n ? 'Разгрузка' : 'Занят'; hc = COL.amber; a = G.name; b = !G.here ? 'ждут с грузом' : G.n ? `осталось ${crates(G.n)}` : 'уезжает'; k = G.here && G.n ? G.n / 6 : null; }
     else if (mine) { head = 'Ваша машина'; hc = COL.orange; a = `свободно ячеек: ${h.free}`; b = o?.text ? '' : h.council ? o?.why ?? '' : 'ящиков рядом нет'; if (o?.text) act = o; }
     const key = `${p.place}${p.dock}|${head}|${a}|${b}|${k === null ? '' : Math.round(k * 60)}|${act?.text ?? ''}`;
     if (key === shown) return;
@@ -105,7 +106,7 @@ export function createLoaders(R, K) {
       for (const p of panels) {
         if (!p.mesh.visible || p === near) continue;
         const dock = K.live(p.node?.id)?.docks?.find((x) => x.id === p.dock);
-        p.mesh.material = dock?.truck || (st?.ops ?? []).some((o) => o.place === p.place && o.dock === p.dock) ? stills(p).busy : stills(p).idle;
+        p.mesh.material = dock?.truck || dock?.guest || (st?.ops ?? []).some((o) => o.place === p.place && o.dock === p.dock) ? stills(p).busy : stills(p).idle;
       }
       if (near) { near.mesh.material = live.mat; drawLive(near); }
     },

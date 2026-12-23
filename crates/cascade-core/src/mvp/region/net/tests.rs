@@ -566,3 +566,64 @@ fn a_hidden_place_comes_onto_the_map_once() {
     assert_eq!(known(&w, "stash"), Some(true));
     assert_eq!(said(&w), 2);
 }
+
+/// Two trucks of others with crates come to a node with one dock while the
+/// player stands at its gate: one after the other goes in, unloads and drives
+/// away, nobody stands in the gate or vanishes before the player's eyes.
+#[test]
+fn a_truck_of_others_unloads_in_a_dock_and_leaves_the_gate_free() {
+    let mut w = World::new(1);
+    let node = w.region.net.index("camp").unwrap();
+    let pl = w.region.net.nodes[node].place.clone();
+    let frame = w.places.get(&pl).unwrap().frame.clone();
+    let near = frame.to_system([14.0, 1.7, 62.0]);
+    eyes(&mut w, near, 0.0);
+    run(&mut w, 1.0, 0.05, |_| {});
+    let road = w.region.roads.route("works", "camp").unwrap();
+    let mut cars = Vec::new();
+    for back in [420.0, 520.0] {
+        let p = w.region.roads.along(&road, road.len - back, 2.0);
+        let i = w.fleet_spawn("truck", "cargo", "pereval", p.x, p.z, p.yaw);
+        w.region.fleet.cars[i].load[0] = Some("metal".into());
+        w.region.fleet.cars[i].load[3] = Some("metal".into());
+        let lane = w.fleet_lane(&road);
+        let far = |k: usize| gap(lane[k], [p.x, p.z]);
+        let from = (0..lane.len())
+            .min_by(|a, b| far(*a).total_cmp(&far(*b)))
+            .unwrap();
+        let rest = lane[from + 1..].to_vec();
+        w.guest_send(i, ("works", "camp"), rest, 15.0);
+        cars.push(i);
+    }
+    let gate = w.region.data.node("camp").unwrap().gate;
+    let mut last = [0.0; 2];
+    let (mut idle, mut worst) = (0.0, 0.0f64);
+    run(&mut w, 420.0, 0.05, |w| {
+        let inside = (0..w.region.fleet.cars.len())
+            .filter(|i| !w.region.fleet.cars[*i].hidden && w.net_car_in(*i, node, 0, 1.2))
+            .count();
+        assert!(inside < 2, "two trucks stand in one dock");
+        let mut stands = false;
+        for (k, i) in cars.iter().enumerate() {
+            let c = &w.region.fleet.cars[*i];
+            if c.hidden {
+                assert!(last[k] > 300.0, "it vanished {:.0} m away", last[k]);
+                continue;
+            }
+            last[k] = gap(w.fleet_at(*i).0, w.region.geo.xz(near));
+            stands |= c.v < 0.1 && gap(w.fleet_at(*i).0, gate) < 9.0;
+        }
+        idle = if stands { idle + 0.05 } else { 0.0 };
+        worst = worst.max(idle);
+    });
+    let came = w.facts.iter().filter(|f| f.kind == "guest_crate").count();
+    assert_eq!(came, 4, "every crate went into the store");
+    assert!(worst < 12.0, "somebody stood in the gate for {worst:.0} s");
+    at_home(&mut w);
+    run(&mut w, 2.0, 0.05, |_| {});
+    assert!(w.region.net.guests.is_empty());
+    assert!(cars.iter().all(|i| w.region.fleet.cars[*i].hidden));
+    let mut docks = w.region.net.nodes.iter().flat_map(|n| &n.docks);
+    assert!(docks.all(|d| d.guest.is_none()));
+    sane(&w);
+}

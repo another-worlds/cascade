@@ -27,6 +27,8 @@ pub const JOBS: [&str; 3] = [
 const JOB_S: f64 = 2.6;
 /// How long the column waits for the player after the stop, s.
 const BOARD_S: f64 = 90.0;
+/// The docks of the works where the two trucks unload.
+const DOCKS: [&str; 2] = ["dock_2", "dock_3"];
 
 /// The convoy of the story.
 #[derive(Clone, Debug, Default)]
@@ -215,6 +217,14 @@ impl World {
         let c = &mut self.region.squads.convoy;
         c.phase = to.into();
         c.since = t;
+        // From here on the works keep two docks for the column.
+        if matches!(to, "fight" | "on") {
+            let trucks = c.trucks.clone();
+            let node = self.region.squads.cfg.convoy.to.clone();
+            for (i, dock) in trucks.into_iter().zip(DOCKS) {
+                self.guest_keep(i, &node, dock);
+            }
+        }
         self.fact("convoy", json!({"phase": to}));
     }
 
@@ -558,8 +568,7 @@ impl World {
             pts.push([at[0] + f[0] * 12.0, at[1] + f[1] * 12.0]);
             s = 14.0;
         }
-        let spot = ["dock_2", "dock_3"][k.min(1)];
-        pts.extend(self.convoy_way(s, dock.then_some(spot)));
+        pts.extend(self.convoy_way(s, dock.then_some(DOCKS[k.min(1)])));
         self.fleet_go(i, &pts, v);
     }
 
@@ -892,9 +901,8 @@ impl World {
                         continue;
                     }
                     let i = c.trucks[k];
-                    let spot = ["dock_2", "dock_3"][k.min(1)];
                     let there = self
-                        .squad_spot_way(&cfg.to, spot, "path")
+                        .squad_spot_way(&cfg.to, DOCKS[k.min(1)], "path")
                         .last()
                         .is_some_and(|p| d2(*p, self.fleet_at(i).0) < 9.0);
                     if self.region.fleet.cars[i].wreck {
@@ -1338,19 +1346,13 @@ impl World {
 
     // ----- the end -----
 
-    /// A truck stands at its dock: the crates go in, the pay comes.
+    /// A truck stands at its dock: its crates are counted and paid; the loader
+    /// takes them off one by one, then the truck drives home.
     fn convoy_unload(&mut self, k: usize) {
         let cfg = self.region.squads.cfg.convoy.clone();
         let i = self.region.squads.convoy.trucks[k];
-        let load: Vec<String> = self.region.fleet.cars[i]
-            .load
-            .iter_mut()
-            .filter_map(Option::take)
-            .collect();
-        for good in &load {
-            self.squad_store(&cfg.to, good, 1, "конвой");
-        }
-        let n = load.len() as i64;
+        self.guest_stand(i, (&cfg.to, DOCKS[k.min(1)]), "hub", "конвой");
+        let n = self.region.fleet.cars[i].load.iter().flatten().count() as i64;
         let sum = n * cfg.pay_crate;
         if sum > 0
             && self
@@ -1429,27 +1431,9 @@ impl World {
         let t = self.t;
         let riding = self.region.fleet.player.is_some_and(|p| p.0 == c.apc);
         let old = t - c.since;
-        // Trucks leave the works, raiders leave the bend.
+        // The raiders leave the bend; the trucks go when they are empty.
         if old > 20.0 && c.told & 8 == 0 {
             self.region.squads.convoy.told |= 8;
-            let to = self.region.squads.cfg.convoy.to.clone();
-            for (k, i) in c.trucks.iter().enumerate() {
-                if self.region.fleet.cars[*i].wreck || self.region.fleet.cars[*i].hidden {
-                    continue;
-                }
-                let spot = ["dock_2", "dock_3"][k.min(1)];
-                let there = self
-                    .squad_spot_way(&to, spot, "path")
-                    .last()
-                    .is_some_and(|p| d2(*p, self.fleet_at(*i).0) < 9.0);
-                if there {
-                    let mut pts = self.squad_spot_way(&to, spot, "out");
-                    if let Some(r) = self.region.roads.route(&to, "hub") {
-                        pts.extend(self.fleet_lane(&r).into_iter().skip(1));
-                    }
-                    self.fleet_go(*i, &pts, 14.0);
-                }
-            }
             let mut bands: Vec<u32> = c
                 .foes
                 .iter()
@@ -1497,7 +1481,16 @@ impl World {
                     .data
                     .node("garrison")
                     .map_or([650.0, 5180.0], |n| n.gate);
-                let pts = self.squad_way(at, home);
+                let mut pts = self.squad_way(at, home);
+                // On from the gate to its own place in the yard.
+                let own = self.region.squads.cfg.convoy.clone();
+                let place = self.region.data.node(&own.from).map(|n| n.place.clone());
+                if let Some(pl) = place.and_then(|p| self.places.get(&p)) {
+                    let yard = own.apc_in.iter();
+                    pts.extend(
+                        yard.map(|p| self.region.geo.xz(pl.frame.to_system([p[0], 0.0, p[1]]))),
+                    );
+                }
                 let id = c.crew.clone();
                 self.squad_order(&id, SquadOrder::Go(pts, 14.0));
                 self.region.fleet.cars[c.apc].rented = false;

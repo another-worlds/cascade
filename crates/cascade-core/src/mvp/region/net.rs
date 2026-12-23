@@ -32,6 +32,7 @@ use super::{Region, local3};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+mod guests;
 mod runs;
 pub mod trade;
 
@@ -170,6 +171,8 @@ pub struct Dock {
     pub drop: V3,
     /// The truck of the network that stands in it or is on its way to it.
     pub taken: Option<usize>,
+    /// The same of a vehicle that is not the network's: its fleet number.
+    pub guest: Option<usize>,
 }
 
 /// A node of the network.
@@ -317,6 +320,8 @@ pub struct Net {
     swing: Vec<i64>,
     pub nodes: Vec<Node>,
     pub trucks: Vec<Truck>,
+    /// Trucks of others that come to its docks.
+    pub guests: Vec<guests::Guest>,
     pub trips: VecDeque<Trip>,
     pub events: Vec<Event>,
     pub ledger: Ledger,
@@ -1466,6 +1471,7 @@ impl World {
                         path,
                         out,
                         taken: None,
+                        guest: None,
                     })
                 })
                 .collect();
@@ -1483,25 +1489,33 @@ impl World {
         gap(self.fleet_at(car).0, d.pos) < r
     }
 
-    /// A dock that truck `k` may use: free, and the player's is left alone.
-    fn net_free_dock(&self, node: usize, k: usize) -> Option<usize> {
-        let net = &self.region.net;
-        let n = &net.nodes[node];
-        let own = net.trucks[k].car;
-        let hold = self.trade_dock_for_player(node);
+    /// The docks that a truck (`own`: its fleet number) may use: nobody's,
+    /// nobody stands in them, and the player's is left alone.
+    fn net_docks(&self, node: usize, own: Option<usize>) -> Vec<usize> {
+        let n = &self.region.net.nodes[node];
         let mut free: Vec<usize> = (0..n.docks.len())
             .filter(|d| {
-                n.docks[*d].taken.is_none()
+                let dock = &n.docks[*d];
+                dock.taken.is_none()
+                    && (dock.guest.is_none() || dock.guest == own)
                     && !self.region.fleet.cars.iter().enumerate().any(|(i, c)| {
                         !c.hidden && Some(i) != own && self.net_car_in(i, node, *d, 6.5)
                     })
             })
             .collect();
-        match hold {
+        match self.trade_dock_for_player(node) {
             trade::Hold::Dock(d) => free.retain(|x| *x != d),
-            trade::Hold::Any if n.docks.len() > 1 && free.len() < 2 => return None,
+            trade::Hold::Any if n.docks.len() > 1 && free.len() < 2 => free.clear(),
             _ => {}
         }
+        free
+    }
+
+    /// A dock for truck `k` of the network.
+    fn net_free_dock(&self, node: usize, k: usize) -> Option<usize> {
+        let net = &self.region.net;
+        let n = &net.nodes[node];
+        let mut free = self.net_docks(node, net.trucks[k].car);
         let tank = net.trucks[k].tank;
         free.sort_by_key(|d| n.docks[*d].filler != tank);
         // At the hub they spread over the docks.
@@ -1704,16 +1718,28 @@ impl World {
         let t = &self.region.net.trucks[k];
         let (goal, tail) = (t.goal, t.tail.clone());
         let Some(car) = t.car else { return };
+        self.region.net.nodes[goal].docks[d].taken = Some(k);
+        let after = self.net_into(car, &tail, goal, d);
+        let t = &mut self.region.net.trucks[k];
+        t.dock = Some(d);
+        t.tail.clear();
+        t.after = after;
+        if t.stopped {
+            self.fleet_halt(car, true);
+        }
+    }
+
+    /// The line of a truck before a gate goes on, by the last metres of its
+    /// lane, into dock `d` of the node. How long the dock's own line is.
+    fn net_into(&mut self, car: usize, tail: &[P2], node: usize, d: usize) -> f64 {
         let mut pts: Vec<P2> = match &self.region.fleet.cars[car].go {
             Some(g) => g.pts[g.s.partition_point(|s| *s <= g.at + 1.5)..].to_vec(),
             None => Vec::new(),
         };
-        join(&mut pts, &tail);
+        join(&mut pts, tail);
         let (at, _) = self.fleet_at(car);
         let road = pts.first().map_or(0.0, |p| gap(at, *p)) + length(&pts);
-        let dock = &mut self.region.net.nodes[goal].docks[d];
-        dock.taken = Some(k);
-        let mut path = dock.path.clone();
+        let mut path = self.region.net.nodes[node].docks[d].path.clone();
         // The front axle stops half a wheelbase past the middle.
         let half = self.fleet_def(car).map_or(2.85, |d| wheelbase(d) * 0.5);
         let (a, b) = (path[path.len() - 2], path[path.len() - 1]);
@@ -1738,13 +1764,7 @@ impl World {
         self.fleet_go(car, &pts, speed);
         self.fleet_square(car, DOCK_SQUARE);
         self.net_slow(car, 0.0, road);
-        let t = &mut self.region.net.trucks[k];
-        t.dock = Some(d);
-        t.tail.clear();
-        t.after = after;
-        if t.stopped {
-            self.fleet_halt(car, true);
-        }
+        after
     }
 
     /// Truck `k` stands in its dock.
@@ -2020,6 +2040,7 @@ impl World {
                     self.net_truck_step(k, step);
                 }
             }
+            self.guests_tick(step);
         } else {
             net.dream(step);
         }
@@ -2154,7 +2175,10 @@ impl World {
                 .iter()
                 .map(|d| {
                     let t = d.taken.map(|k| &net.trucks[k]);
-                    json!({"id": d.id, "truck": t.map(|t| t.id.clone()),
+                    let guest = d.guest.map(|i| &self.region.fleet.cars[i].id);
+                    let at = net.guests.iter().find(|g| Some(g.car) == d.guest);
+                    json!({"id": d.id, "truck": t.map(|t| t.id.clone()), "guest": guest,
+                        "guest_k": at.and_then(guests::Guest::crate_k), "guest_s": guests::CRATE_S,
                         "state": t.map(|t| self.net_truck_state(t))})
                 })
                 .collect();

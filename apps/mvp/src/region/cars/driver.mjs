@@ -112,6 +112,7 @@ export function createDriver(R, {cars, byId, defs}) {
       if (ahead < 0) want = Math.min(want, 3.4); // the way is behind: round slowly
       if (J.pass) want = Math.min(want, 5);
       // On the open road a light vehicle passes a standing one on the move, seen from afar; a truck waits, and in a yard everybody does: it is a queue.
+      // Nobody waits for ever: round one who stands nose to nose after nine seconds, round one who has forgotten himself in the way after forty.
       const open = c.kind !== 'truck' && J.left > 160 && S[bi] > 90;
       let block = null;
       // Somebody stands or goes slower in front.
@@ -122,8 +123,8 @@ export function createDriver(R, {cars, byId, defs}) {
         if (z > 0 && Math.abs(x - bend) < (o.def.wid + c.def.wid) / 2 + 0.25) { const gap = z - (o.def.len + c.def.len) / 2 - 2.5; if (gap < 26 && Math.abs(o.v) < 0.4) block = o; want = Math.min(want, Math.max(0, dot(o.vel, f)) + Math.sqrt(Math.max(0, 2 * 1.6 * gap))); }
       }
       // It stands and will not go: round it by the side that is free, the left one first.
-      J.wait = block && open ? (J.wait ?? 0) + dt : 0;
-      if (J.wait > 0.6) {
+      J.wait = block ? (J.wait ?? 0) + dt : 0;
+      if (J.wait > (open ? 0.6 : dot(qrot(block?.q ?? c.q, [0, 0, -1]), f) < -0.3 ? 9 : 40) && J.left > 30) {
         const lat = (o) => { const q = geo.xz(o.pos); return -(q[0] - L[bi][0]) * hz + (q[1] - L[bi][1]) * hx; }, room = (o) => (o.def.wid + c.def.wid) / 2 + 1.1;
         const at = lat(block), free = (s) => !cars.some((o) => o && o !== c && o !== block && !(o.flags & HIDDEN) && dist(o.pos, block.pos) < 16 && Math.abs(lat(o) - s) < room(o) - 0.6);
         J.pass = {o: block, side: [at - room(block), at + room(block)].find(free) ?? at - room(block)};

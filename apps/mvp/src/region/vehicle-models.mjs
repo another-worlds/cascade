@@ -399,7 +399,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
   let ajar = 0;
 
   // ---- lamps
-  const on = {head: false, brake: false, tail: false, beacon: false, work: false, engine: false};
+  const on = {head: false, brake: false, tail: false, beacon: false, work: false, engine: false, reverse: false};
   let steady = 1; // the left head lamp of a beaten vehicle goes out for moments
   const dead = {headL: false, headR: false, tailL: false};
   const set = (name, r, g, b) => lamp[lampId(name)].set(r, g, b);
@@ -413,6 +413,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     set('marker', m, m * 0.42, m * 0.06);
     const power = (partOk.battery ?? 100) > 0, work = on.work || (loading && power), k = w * (work ? 5 : 0);
     set('work', k, k, k * 0.96);
+    const rv = w * (on.reverse ? 3 : 0); set('reverse', rv, rv, rv);
     const lit = opened && power, c = w * (on.engine ? 1 : awake || lit ? 0.6 : 0);
     set('cabin', c * 1.5, c * 1.38, c * 1.15); own.uCabin.value = wreck ? 0 : on.engine || awake || lit ? 0.05 : 0.012; own.uRoom.value.set(1.5, 1.34, 1.1).multiplyScalar(c * 1.4);
     spot.intensity = h * (dead.headL || dead.headR ? 700 : 1400); steady = 1;
@@ -422,7 +423,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     glow.visible = !wreck && (on.beacon || hurt >= 0.75 || shining.some((c) => c.x + c.y + c.z > 0.02));
   }
   const lampSwitch = (k) => (v) => { v = !!v; if (on[k] === v) return; on[k] = v; lampsNow(); };
-  const lamps = {head: lampSwitch('head'), brake: lampSwitch('brake'), tail: lampSwitch('tail'), beacon: lampSwitch('beacon'), work: lampSwitch('work')};
+  const lamps = {head: lampSwitch('head'), brake: lampSwitch('brake'), tail: lampSwitch('tail'), beacon: lampSwitch('beacon'), work: lampSwitch('work'), reverse: lampSwitch('reverse')};
 
   // ---- the turret
   let turret = null, shot = 0;

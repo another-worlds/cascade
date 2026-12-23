@@ -151,6 +151,9 @@ pub struct ConvoyDef {
     pub pay_crate: i64,
     pub pay_lost: i64,
     pub apc_out: Vec<[f64; 2]>,
+    /// And back from the gate to its place.
+    #[serde(default)]
+    pub apc_in: Vec<[f64; 2]>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -1259,7 +1262,8 @@ impl World {
     }
 
     /// The vehicle of a group that is no more: out of the world.
-    fn squad_free_car(&mut self, i: usize) {
+    pub(crate) fn squad_free_car(&mut self, i: usize) {
+        self.guest_drop(i);
         for s in self.region.fleet.cars[i].seats.iter_mut() {
             if s != "player" {
                 s.clear();

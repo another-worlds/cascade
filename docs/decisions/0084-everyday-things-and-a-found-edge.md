@@ -65,6 +65,15 @@ ask for a way to make looting faster.
    the surfaces, the people and the small things ask one function how much of it is left
    at their point (`daily/dark.mjs`), and the sun, which no wall stops for a small thing,
    goes with it.
+11. **Outside the district a seat is found in the models and proved, not placed.** The
+   furniture of the port, the stations, the ring's city, the moon town and the outpost
+   is the showcase's and is only drawn. `tools/gen-seats.mjs` reads the models' own lists
+   (a bench, a row of seats, a round table, capsules), works out the single seats the
+   way the models lay them, and keeps only what it can prove on the built page: a drawn
+   top under the body, room for the body, free floor beside it, none of the people of
+   the place there. So a new model gets its seats with one command. The train's benches
+   are worked out the same way from the wagon's list, and one keeps the seat while the
+   train goes, because a seat belongs to a frame and not to the world (WORLD-2).
 
 ## Consequences
 
@@ -72,6 +81,8 @@ ask for a way to make looting faster.
   line in the table `DOES` of `daily.mjs`.
 - After a change of what a place looks like, run `check-bodies.mjs` again. A body that
   moves is named in its list `MAY` with the reason.
+- After `gen-places.mjs` or a new model of the showcase run `gen-seats.mjs`; `--check`
+  says if its file is due.
 - After the same change run `check-seen.mjs`. What the looks draw on a wall and a switch
   must not hide under is named in `RIBS` of `tools/region/daily.mjs`.
 - Such a box can stand where only a thin thing is drawn (a handrail over a stair, the

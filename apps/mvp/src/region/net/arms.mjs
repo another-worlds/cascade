@@ -196,6 +196,11 @@ export function createArms(R, K) {
       if (loads && n >= t.all) continue; // it only waits for the clamp to go up
       tasks.set(`${place}/${t.dock}`, {id: `${t.id}:${t.from}>${t.to}:${t.good}`, n: out ? -n : n, T, k: comes ? -9 : t.k, comes, good: t.good, car: t.id, from: out ? 'car' : 'store', to: out ? 'store' : 'car', left: out ? n : t.all - n, cell: out ? t.load.findLastIndex(Boolean) : t.load.findIndex((x) => !x)});
     }
+    // A truck that is not the network's own: the loader empties it too.
+    for (const S of sites) for (const d of K.live(K.nodeAt(S.place)?.id)?.docks ?? []) {
+      const load = d.guest && d.guest_k != null ? R.vehicles.st(d.guest)?.load ?? [] : [], left = load.filter(Boolean).length, cell = load.findLastIndex(Boolean);
+      if (left) tasks.set(`${S.place}/${d.id}`, {id: `guest:${d.guest}`, n: -left, T: d.guest_s ?? T, k: d.guest_k, good: load[cell], car: d.guest, from: 'car', to: 'store', left, cell});
+    }
     for (const o of st.ops ?? []) tasks.set(`${o.place}/${o.dock}`, {id: `op${o.id}`, n: o.all - o.left, T: o.crate_s ?? 4, k: o.k, good: o.good, car: o.car, from: o.from, to: o.to, left: o.left, cell: o.cell, spot: o.spot, item: o.item});
   }
 

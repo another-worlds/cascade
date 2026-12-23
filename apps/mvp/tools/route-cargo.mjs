@@ -134,8 +134,14 @@ function installCargo() {
     ride: (place, spot, via = [], max = 1500) => {
       if (!R.vehicles.autoTo({place, spot}, {speed: 19, via})) B.stop('nobody at the wheel');
       const len = R.vehicles.auto.len, from = g.t;
-      for (let t = 0; t < max && !R.vehicles.auto.done; t++) M.advance(1, {render: false});
-      if (!R.vehicles.auto.done) { const a = R.vehicles.auto, c = R.vehicles.riding?.car; B.stop(`the way to ${place} is not over: ${JSON.stringify({left: Math.round(a.left), len: Math.round(len), at: c && R.geo.xz(c.pos).map(Math.round), energy: R.st.vehicles.find((q) => q.id === c?.id)?.energy})}`); }
+      const seq = W.st.facts.at(-1)?.seq ?? 0;
+      for (let t = 0; t < max && R.vehicles.auto && !R.vehicles.auto.done; t++) M.advance(1, {render: false});
+      if (!R.vehicles.auto) B.stop(`out of the seat on the way to ${place}: ${JSON.stringify({t: Math.round(g.t), frame: g.frame.id, health: W.fight.data.fighter.health, law: R.st.law.status, said: M.visorLines(), facts: W.st.facts.filter((f) => f.seq > seq).slice(-24).map((f) => [f.kind, Math.round(f.t ?? 0), JSON.stringify(f.data).slice(0, 130)])})}`);
+      if (!R.vehicles.auto.done) {
+        const a = R.vehicles.auto, c = R.vehicles.riding?.car, F = g.frames[place], at = (p) => F.toLocal(p).filter((_, i) => i !== 1).map((v) => +v.toFixed(1));
+        const by = c && R.vehicles.cars.filter((o) => o && o !== c && !(o.flags & 512) && far(o.pos, c.pos) < 40).map((o) => [o.id, ...at(o.pos), +o.v.toFixed(1), o.flags, o.driver]);
+        B.stop(`the way to ${place} is not over: ${JSON.stringify({left: Math.round(a.left), len: Math.round(len), want: +a.v.toFixed(2), off: +a.off.toFixed(1), stuck: a.stuck, t: Math.round(g.t), at: c && at(c.pos), nose: c && at(R.vehicles.toSys(c.id, [0, 0, -c.def.len / 2])), by, energy: R.st.vehicles.find((q) => q.id === c?.id)?.energy})}`);
+      }
       R.vehicles.autoStop(); B.wait(1);
       return {km: +(len / 1000).toFixed(1), s: Math.round(g.t - from)};
     },

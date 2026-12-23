@@ -153,7 +153,9 @@ Other parts talk through these calls (each owner keeps the signature):
 | `thing_make(kind, extra: Value, loc) -> String`, `thing_in_hand() -> Option<Thing>`, `thing_drop_all_to(…)` | person | things |
 | `person_at() -> Option<V3>`, `person_mode() -> u8` | person | the eyes and the pose |
 | `fleet_index(id)`, `fleet_at(i) -> ([x, z], yaw)`, `fleet_spawn(kind, livery, owner, x, z, yaw) -> usize`, `fleet_hide(i)`, `fleet_place(i, x, z, yaw)` | vehicle | vehicles; the network's trucks are `tr1…`, spares `sp_…` are hidden until spawned |
-| `fleet_lane(&route)`, `fleet_go(i, &points, v_max)`, `fleet_halt(i, bool)`, `fleet_left(i) -> Option<metres>` | vehicle | a vehicle that drives itself along a line; `None`: arrived |
+| `fleet_lane(&route)`, `fleet_go(i, &points, v_max)`, `fleet_halt(i, bool)`, `fleet_left(i) -> Option<metres>` | vehicle | a vehicle that drives itself along a line; `None`: arrived. It turns round where it must, goes round one who stands, backs up, waits and sounds the horn by itself (`vehicle/manners.rs`, ADR 0085) |
+| `fleet_go_back(i, &points, v_max, metres)` | vehicle | the same, but it backs up so far first, while nobody is behind it |
+| `guest_send(car, (from, to), &lane, v)`, `guest_keep(car, node, dock)`, `guest_stand(car, (node, dock), to, why)`, `guest_drop(car)` | net | a truck that is not the network's own comes to a node: it waits before the gate, takes a free dock, its crates go off one by one, it drives back until nobody sees it. A dock kept for a car; a car that stands in its dock already; no guest any more |
 | `fleet_hit(i, damage, at, by)`, `fleet_fix(i, part, points) -> health`, `fleet_player_out()` | vehicle | damage and repair by parts |
 | `region_ray(o, d, max, skip)`, `region_hit(target, dmg, at, by)`, `wall_ray(o, d, max)`, `player_hit(by, dmg, at)`, `hurt_player(by, dmg, at)` | hub, fight | shots: targets are `car:<id>`, `squad:<group>/<n>`, `guard:<id>` |
 | `shot_trace(o, d, max, by_ship) -> Option<Trace>`, `shot_lands(&trace, arms, dmg, by) -> number` | impact | where a bolt meets something, and what it does there (mark, damage, fear, the report of a shot) |
@@ -238,6 +240,11 @@ dock's loader, without `dock` the nearest one; `net_job_take`, `net_job_drop`,
          offers: {good: {n, buy: [for 1, 3, 6], sell, to: [{node, buy, n, gain}]}}} | null,   // the yard one stands in
   trips: [[t, from, to, good, n]], receipt, council: {home, all}
 ```
+
+A dock (`nodes.<id>.docks`) also says `guest`, the id of a truck that is not the
+network's own (a convoy, a truck saved from a raid), and while its crates go off
+`guest_k`, how far the crate in the clamp is, 0…1, and `guest_s`, the seconds of one
+crate. Nobody else is sent into a dock with a guest.
 
 The state of a container goes through trade (ADR 0069): a job has `care: 'cold'|
 'fragile'|'danger'|null, cond, temp?, lost, pay_now`; `here.worn: {good: [{cond, cut,
@@ -449,7 +456,11 @@ top of your module: synthesized, no files.
 look: [x, y, z], hint?, pitch?}` (place-local), `{car, seat?}` (in a vehicle's
 seat), `{xz: [x, z], yaw?}` (the open ground), `{lie: [place, bed]}`, `{aboard:
 [x, y, z], look: [x, y, z], pad: [place, pad]}` (in the ship on a pad); or a function
-of the setup's answer. Groups: `stories`, `district`, `roads`.
+of the setup's answer. Groups: `stories`, `district`, `roads`. A function may stand the
+body itself and answer `{done: {frame, pos, seated}}`: a wagon on its way is no place.
+`pad: [place, pad]` of a jump sends the ship there first, so that a start in the port or
+on a station finds it at its berth. A start takes the player out of any vehicle, also
+one that drives (`vehicle_leave {force: true}`: it stands where he left it).
 
 `R` gives: `R.data` (`region()`), `R.st` (`region_state()`), `R.act(kind, extra,
 target, reach)` (as `W.act`), `R.W` (the work hub), `R.game`, `R.g`, `R.view`,
@@ -491,6 +502,7 @@ sources for the fixed pool (`game/lights.mjs`).
 | `R.rest.wakeIn(place, bed)`, `.sitIn(place, seat)` | at once and with free hands: a waking, a start |
 | `R.rest.from(fn)`, `R.lean.from(fn)` | seats, beds and edges of another frame (a ship): `fn() → [{place: 'ship' \| id \| frame, spot}]` |
 | `R.rest.exit()` | the feet after standing up: free floor, nobody there, no wall between |
+| `R.seats` | the benches, chairs and capsules outside the district and the benches of the wagons (`region/seats.mjs`). The places are in `region/seats.json`, written by `tools/gen-seats.mjs`, never by hand |
 | `R.lean.at()`, `.on(edge)`, `.off()`, `.state` | the edge before the player or null; down and up; `'edge'`, `'wall'` or null (person mode 5). `.find(frame, feet, yaw)` asks for any place |
 | `R.hands.pack.where()` | how the pack would open on this seat: `{how: 'table' \| 'lap' \| 'side' \| 'tight' \| 'bed', …}`; it never refuses |
 | `R.hands.rig.brace = (side) => {w, q, k, pose, s?, pole?}` | holds a hand on something of the world, in the camera's frame, whatever the head does |
@@ -571,7 +583,7 @@ carbine, 1 launcher, 2 shotgun, 3 submachine gun, 4 rifle; the shares of a side 
 | `R.vehicles.cellPos(id, cell)`, `.partPoint(id, part)` | a cargo cell's centre; a part's `{pos, normal, local}` for the tester and the wrench |
 | `R.vehicles.door(id, 'hood', 0…1)` | open or shut a door, the bonnet, a truck's side, the ramp |
 | `R.vehicles.autoTo(target, {speed, stop, via, safe})`, `.auto`, `.autoStop()` | the bots' driver: `{node}`, `{place, spot}` or `{x, z}`; `auto.done`, `auto.left` |
-| `R.vehicles.enter(id, seat)`, `.leave()`, `.changeSeat()` | what the keys do |
+| `R.vehicles.enter(id, seat)`, `.leave()`, `.changeSeat()`, `.drop()` | what the keys do; `drop()` is the debugger's: out at any speed |
 | `R.roads.nearest(x, z)`, `.here` | `{i, road, s, d, side, edge}`: the nearest road, under the eyes |
 | `R.roads.pointAt(i, s)` | `{x, z, yaw}` on a road's middle |
 | `R.dust.emit({p, v, n, spread, size, life, kind, jitter})` | `kind`: `dust`, `smoke`, `steam`, `water`, `spark`, `ember`; `p`, `v` in the system frame; it flies in an arc at 1.62 m/s² |
@@ -695,6 +707,9 @@ containers have `route-cargo.mjs`, by parts: `--only=yard,cold`; the weapons
 `route-arms.mjs`; what one touches `route-touch.mjs`; the ship beside walls, from
 every pad, `route-near.mjs`; living in it `route-aboard.mjs`), `jumps.mjs` (every
 debugger entry). `check-seen.mjs BUILD_DIR` finds what one is told to use and cannot see.
+`gen-seats.mjs BUILD_DIR` finds where one can sit and lie in the places of the showcase
+and proves every seat on the built page (`--check`: is `seats.json` still true);
+`route-seats.mjs` sits down on every one of them, and rides the train on a seat.
 `check-bodies.mjs BUILD_DIR` finds what one walks through; run it
 after a change of a place's look (`--write`, then `gen-region.mjs`, a build of the
 core, and it again). `route-caught.mjs`: a capture or a death at every step of the

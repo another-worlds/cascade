@@ -7,6 +7,13 @@ use super::super::super::math::dist;
 use super::{Phase, SquadOrder, d2, round1};
 use serde_json::{Value, json};
 
+/// A patrol stands so far before a gate, and its middle so far outside the
+/// edge of the road, metres.
+const BEFORE: f64 = 16.0;
+const OUTSIDE: f64 = 1.7;
+/// Over so many metres it leaves the lane for the shoulder.
+const DRIFT: f64 = 26.0;
+
 /// A patrol and its round.
 #[derive(Clone, Debug, Default)]
 pub struct Patrol {
@@ -63,19 +70,45 @@ impl World {
         Some(self.region.data.node(id)?.gate)
     }
 
-    /// The point of the road just before a gate where the patrol stands.
+    /// A point of the road just before a gate: here a patrol comes into the
+    /// world when nobody looks.
     fn patrol_post(&self, k: usize, to: usize) -> Option<[f64; 2]> {
         let g = self.patrol_gate(k, to)?;
         let (r, s, _) = self.region.roads.nearest(g[0], g[1])?;
         let road = &self.region.roads.list[r];
-        // Sixteen metres from the gate along its road, on the right side.
         let s = if s < road.len * 0.5 {
-            s + 16.0
+            s + BEFORE
         } else {
-            s - 16.0
+            s - BEFORE
         };
         let p = road.pose(s);
         Some([p.x, p.z])
+    }
+
+    /// The way to a gate of the round. It ends before the gate on the
+    /// shoulder: who drives in, and who waits there for a dock, has the lane.
+    fn patrol_way(&self, from: [f64; 2], k: usize, to: usize) -> Option<Vec<[f64; 2]>> {
+        let gate = self.patrol_gate(k, to)?;
+        let mut way = self.squad_way(from, gate);
+        let mut left = BEFORE;
+        while way.len() > 3 && left > 0.0 {
+            let p = way.pop()?;
+            left -= d2(p, way[way.len() - 1]);
+        }
+        let last = *way.last()?;
+        let (r, _, _) = self.region.roads.nearest(last[0], last[1])?;
+        let side = self.region.roads.list[r].width * 0.25 + OUTSIDE;
+        let lane = way.clone();
+        let mut back = 0.0;
+        for i in (1..lane.len()).rev() {
+            let (a, b) = (lane[i - 1], lane[i]);
+            let l = d2(a, b).max(1e-6);
+            let t = (1.0 - back / DRIFT).clamp(0.0, 1.0);
+            let off = side * t * t * (3.0 - 2.0 * t) / l;
+            way[i] = [b[0] - (b[1] - a[1]) * off, b[1] + (b[0] - a[0]) * off];
+            back += l;
+        }
+        Some(way)
     }
 
     fn patrol_step(&mut self, k: usize, p: &mut Patrol) {
@@ -109,10 +142,9 @@ impl World {
                     return;
                 }
                 let next = (p.to + 1) % def.nodes.len().max(1);
-                let Some(to) = self.patrol_post(k, next) else {
+                let Some(way) = self.patrol_way(from, k, next) else {
                     return;
                 };
-                let way = self.squad_way(from, to);
                 let yaw = way
                     .iter()
                     .find(|q| d2(**q, from) > 12.0)
@@ -145,8 +177,10 @@ impl World {
                 self.patrol_greet(p);
                 if t >= p.until {
                     let next = (p.to + 1) % def.nodes.len().max(1);
-                    if let Some(to) = self.patrol_post(k, next) {
-                        self.squad_go_to(&p.group.clone(), to, def.v);
+                    if let Some(i) = self.patrol_car(p)
+                        && let Some(way) = self.patrol_way(self.fleet_at(i).0, k, next)
+                    {
+                        self.squad_order(&p.group.clone(), SquadOrder::Go(way, def.v));
                     }
                     p.to = next;
                     p.phase = "drive".into();
@@ -326,8 +360,8 @@ impl World {
             self.region.squads.groups[g].what = "patrol".into();
         }
         let def = self.region.squads.cfg.patrols[k].clone();
-        let gate = self.patrol_post(k, next)?;
-        self.squad_go_to(&id, gate, def.v);
+        let way = self.patrol_way([from.x, from.z], k, next)?;
+        self.squad_order(&id, SquadOrder::Go(way, def.v));
         let p = &mut self.region.squads.patrols[k];
         p.group = id;
         p.to = next;

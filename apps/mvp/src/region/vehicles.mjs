@@ -292,7 +292,7 @@ export function createVehicles(R) {
     me = null; calm(); g.rideSpeed = 0;
     if (g.pose?.kind === 'ride') g.pose = null;
     if (g.anim?.kind === 'ride') g.anim = null;
-    if (R.st.vehicles?.some((v) => v.player != null)) JSON.parse(core.act(JSON.stringify({kind: 'vehicle_leave', actor_pos: game.eyeWorld()})));
+    if (R.st.vehicles?.some((v) => v.player != null)) JSON.parse(core.act(JSON.stringify({kind: 'vehicle_leave', force: true, actor_pos: game.eyeWorld()})));
     R.refresh();
   }
   /** The debugger's start: in the seat at once. */
@@ -489,6 +489,7 @@ export function createVehicles(R) {
       const wreck = has(c, FLAG.wreck);
       c.m.lamps.head(has(c, FLAG.lights) && !wreck); c.m.lamps.tail((has(c, FLAG.lights) || has(c, FLAG.engine)) && !wreck);
       c.m.lamps.brake(has(c, FLAG.braking) && (has(c, FLAG.engine) || s) && !wreck);
+      c.m.lamps.reverse(c.v < -0.3 && (has(c, FLAG.engine) || s) && !wreck);
       c.m.lamps.beacon((has(c, FLAG.siren) || (s && c.kind === 'truck')) && !wreck);
       c.m.engine((has(c, FLAG.engine) || s) && !wreck);
       // At the wheel: the player's own legs, or a driver.

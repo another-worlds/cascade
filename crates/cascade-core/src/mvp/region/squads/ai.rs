@@ -1246,6 +1246,10 @@ impl World {
         }
         g.wheel.plan = t + 4.0 + 2.5 * self.squad_roll();
         g.wheel.ring = self.squad_between(ring);
+        // Somebody stands before its nose: it backs up and goes another way.
+        let back = if g.wheel.stuck > 2.5 { 6.0 } else { 0.0 };
+        let here = [here[0] - h[0] * back, here[1] - h[1] * back];
+        let far = d2(here, f);
         let rel = [here[0] - f[0], here[1] - f[1]];
         let round = rel[0] * h[1] - rel[1] * h[0];
         if g.wheel.stuck > 2.5 {
@@ -1254,7 +1258,8 @@ impl World {
         } else if round.abs() > 0.2 * far {
             g.wheel.dir = round.signum();
         }
-        let mut pts = vec![[here[0] + h[0] * 9.0, here[1] + h[1] * 9.0]];
+        let on = if back > 0.0 { 3.0 } else { 9.0 };
+        let mut pts = vec![[here[0] + h[0] * on, here[1] + h[1] * on]];
         let mut a = rel[1].atan2(rel[0]);
         let mut r = far;
         for _ in 0..10 {
@@ -1269,7 +1274,7 @@ impl World {
         } else {
             v * (0.9 + 0.35 * self.squad_roll())
         };
-        self.fleet_go(i, &pts, v);
+        self.fleet_go_back(i, &pts, v, back);
     }
 
     /// Push the points of a vehicle's way out of the rocks.

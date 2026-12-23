@@ -144,7 +144,7 @@ impl World {
 
     /// Crates go into a store; what has no room there goes to the hub.
     /// Nothing vanishes without a word: what nobody keeps is written down.
-    pub(super) fn squad_store(&mut self, node: &str, good: &str, n: i64, why: &str) {
+    pub(crate) fn squad_store(&mut self, node: &str, good: &str, n: i64, why: &str) {
         let mut left = n as f64 - self.net_give(node, good, n as f64, why);
         if left > 1e-6 && node != "hub" && node != "raiders" {
             left -= self.net_give("hub", good, left, why);
@@ -336,7 +336,8 @@ impl World {
                 if let Some(s) = c.seats.first_mut() {
                     *s = "водитель".into();
                 }
-                self.fleet_go(i, &lane, 15.0);
+                // At the end of the road it is a guest of the node there.
+                self.guest_send(i, (&a, &to), lane, 15.0);
                 (i, String::new(), to, load.len() as i64, load)
             }
         };
@@ -523,24 +524,14 @@ impl World {
                     self.raid_hold(r, false);
                 }
                 let gone = self.raid_up(&r.foes) == 0;
-                let done = truck.wreck
-                    || if r.net.is_empty() {
-                        self.region.fleet.cars[r.truck].go.is_none()
-                    } else {
-                        r.fixed
-                    };
-                if done && r.fixed && r.net.is_empty() && !truck.wreck {
-                    self.raid_arrive(r);
-                }
+                let done = truck.wreck || r.fixed;
                 if (gone && done && t - r.since > 60.0) || t - r.since > 420.0 {
-                    if r.net.is_empty() {
-                        if !self.region.fleet.cars[r.truck].hidden
-                            && self.squad_far_from_player(truck.pos) < 330.0
-                        {
-                            // Somebody looks at it: later.
-                            if t - r.since < 900.0 {
-                                return;
-                            }
+                    // Our own truck goes its way as a guest of the network;
+                    // its wreck stays while somebody looks at it.
+                    if r.net.is_empty() && truck.wreck {
+                        let seen = self.squad_far_from_player(truck.pos) < 330.0;
+                        if seen && t - r.since < 900.0 {
+                            return;
                         }
                         self.squad_free_car(r.truck);
                     }
@@ -941,25 +932,6 @@ impl World {
             json!({"car": id, "cell": cell, "good": good, "item": item}),
         );
         Ok(json!({"item": item, "good": good}))
-    }
-
-    /// Our own truck at the end of its road: the rest of the load goes in.
-    fn raid_arrive(&mut self, r: &mut Raid) {
-        let load: Vec<String> = self.region.fleet.cars[r.truck]
-            .load
-            .iter_mut()
-            .filter_map(Option::take)
-            .collect();
-        if load.is_empty() {
-            return;
-        }
-        for good in &load {
-            self.squad_store(&r.to, good, 1, "грузовик дошёл");
-        }
-        self.fact(
-            "raid_arrived",
-            json!({"id": r.id, "to": r.to, "crates": load.len()}),
-        );
     }
 
     pub(super) fn raids_json(&self) -> Value {

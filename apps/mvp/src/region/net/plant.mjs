@@ -2,7 +2,7 @@
 // they stand, what lies in its store, which trucks are in its docks and what
 // came and went last. It only shows: the lines are started and mended at the
 // machines themselves.
-import {COL, icon, goodIcon, credits, clock, crates, metres} from './kit.mjs';
+import {COL, icon, goodIcon, credits, clock, crates, guestOf, metres} from './kit.mjs';
 
 const X0 = 24, TOP = 196, W = 1232;
 const STATE = {run: ['Работает', COL.green], no_input: ['Ждёт сырьё', COL.amber], full: ['Ждёт заказ', COL.cyan], broken: ['Сломано', COL.red], captured: ['Захвачено', COL.red]};
@@ -51,10 +51,17 @@ export function plantPage(R, K) {
     const st = R.st.net, list = s.docks ?? [], h = Math.max(72, Math.min(110, Math.floor((ui.h - TOP - 20) / Math.max(1, list.length))));
     if (!list.length) { ui.text('Доков для грузовиков здесь нет', 34, TOP + 80, 40, COL.dim); return; }
     ui.list('docks', X0, TOP, W, ui.h - TOP - 20, list, h, (d, x, y, w, hh) => {
-      const cy = y + hh / 2 + 13, T = d.truck ? st.trucks.find((q) => q.id === d.truck) : null, mine = st.here?.node === node.id && st.here.dock === d.id;
+      const cy = y + hh / 2 + 13, T = d.truck ? st.trucks.find((q) => q.id === d.truck) : null, mine = st.here?.node === node.id && st.here.dock === d.id, V = T ? null : guestOf(R, d);
       ui.rect(x, y + 4, w - 6, hh - 8, mine ? COL.panel2 : COL.panel, 10);
-      ui.rect(x, y + 14, 7, hh - 28, T ? COL.cyan : mine ? COL.orange : COL.line, 3);
+      ui.rect(x, y + 14, 7, hh - 28, T || V ? COL.cyan : mine ? COL.orange : COL.line, 3);
       ui.text(K.dockName(d.id), x + 30, cy, 38, COL.text, {weight: 700});
+      if (V) {
+        icon(ui.ctx, 'truck', x + 210, cy - 13, 44, COL.dim, 2);
+        ui.text(V.name, x + 244, cy, 36, COL.text, {weight: 650, min: 28, max: 300});
+        V.load.forEach((q, i) => { ui.rect(x + 566 + i * 40, cy - 30, 34, 34, q ? K.good(q).color : '#16262e', 5); });
+        ui.text('приехал с грузом', x + 826, cy, 32, COL.dim, {weight: 500, min: 26, max: w - 850});
+        return;
+      }
       if (!T) { ui.text(mine ? 'Ваша машина' : 'Свободен', x + 190, cy, 36, mine ? COL.orange : COL.dim, {weight: 600}); return; }
       const [word, col] = T.tank && T.state === 'idle' ? ['ждёт воду', COL.amber] : TRUCK[T.state] ?? [T.state, COL.dim];
       icon(ui.ctx, 'truck', x + 210, cy - 13, 44, T.tank ? K.good('water').color : COL.dim, 2);

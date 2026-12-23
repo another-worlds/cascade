@@ -327,7 +327,7 @@ impl World {
     }
 
     /// Metres from `a` toward `b` that are free of buildings for a vehicle.
-    fn law_free(&self, a: P2, b: P2) -> f64 {
+    pub(crate) fn law_free(&self, a: P2, b: P2) -> f64 {
         let up = |p: P2| self.region.geo.point(&self.terrain, p[0], p[1], 1.1);
         let (pa, pb) = (up(a), up(b));
         let l = dist(pa, pb);
