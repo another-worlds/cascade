@@ -60,6 +60,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
     W.qtLog = JSON.parse(core.log()); W.qtT = g.t;
     work.step(0);
     if (work.items.held.id) work.items.release();
+    region?.hands?.tools?.rest(); // what the hand works with goes where it is worn
     W.tool = null;
     const M = work.mining.M;
     if (M.collecting || M.firing) { M.collecting = null; M.firing = false; }
@@ -73,6 +74,11 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
     if (devices.wrist.open) devices.wrist.toggle(false);
     if (g.pose) region?.vehicles.drop?.();
     g.pose = null; g.crouch = false; g.body.crouch = 0;
+  }
+  /** The multitool or the carbine in the hand, ready. */
+  function tool(kind) {
+    region?.refresh();
+    if (region?.hands?.tools && !region.hands.tools.raise(kind)) throw new Error(`нет при себе: ${kind}`);
   }
   /** The ship moved in the core: read it and move the frames along. */
   function sync() {
@@ -359,7 +365,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
     };
     const carbine = () => {
       const F = work.fight.F;
-      work.W.tool = 'carbine'; F.carbine = true; F.draw = 1; F.aim = 0;
+      tool('carbine'); F.draw = 1; F.aim = 0;
     };
     const pad = ['outpost', places.outpost.pads[0].id];
     add_('outpost', 'outpost-approach', 'Аванпост: посадка', () => {
@@ -479,7 +485,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
   stage('stage-freight', 'Перевозка: контракт взят, ящики на лифте Д1', () => {
     const r = setup('freight', 'stage-freight');
     shipOpen(true);
-    work.W.tool = 'beam';
+    tool('multitool');
     const t = places.station.terminals.find((x) => x.id === 'station_cargo');
     return {...standAt('station', t.pos[0] - 4.6, t.pos[2], [t.pos[0], 0.7, t.pos[2]], {pitch: -0.28}), result: r};
   }, {scenario: 'freight'});
@@ -490,7 +496,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
   stage('stage-freight-deliver', 'Перевозка: сели в городе, у двери «ГРУЗ»', () => {
     const r = setup('freight_deliver', 'stage-freight-deliver');
     shipOpen(true);
-    work.W.tool = 'beam';
+    tool('multitool');
     // At the stern, the beam on the crates in the cassette's front row.
     const f = g.frames.city;
     const spot = f.toLocal(shipSys([0.3, -2, 9.8]));

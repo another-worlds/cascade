@@ -16,7 +16,11 @@ import {eyeOf} from '../../body.mjs';
 import {goes} from '../../game/frames.mjs';
 import {add, mad, clamp, qmul, qrot, qYawPitch, yawPitchOf} from '../../game/math.mjs';
 
-const W = 0.56, D = 0.40, H = 0.15, WALL = 0.018, TILT = 0.34;
+const WALL = 0.018, TILT = 0.34;
+/** The open bag from above: width, depth, height. One for long weapons lies across the knees. */
+const BAGS = {backpack: {W: 0.56, D: 0.40, H: 0.15}, gunpack: {W: 1.12, D: 0.30, H: 0.13}};
+/** The bag that is open now. */
+let {W, D, H} = BAGS.backpack;
 /** From the eyes to the middle of its floor: down, forward. */
 const DOWN = 0.56, AHEAD = 0.45, KNEEL = 1.02;
 /** Who sits at a table straightens up and leans over the pack: the eyes go up and forward. */
@@ -66,16 +70,27 @@ export function createPack(ctx) {
   root.name = 'things:pack'; root.visible = false; root.add(tray);
   R.view.scene.add(root);
   const mat = solidMaterial({key: 'pack'});
-  const base = new THREE.Mesh(trayGeo(), mat), lid = new THREE.Mesh(lidGeo(), mat);
+  const FORM = Object.fromEntries(Object.entries(BAGS).map(([kind, b]) => { ({W, D, H} = b); return [kind, {...b, tray: trayGeo(), lid: lidGeo(), lay: createLay(W - 0.02, D - 0.02, {low: true, layers: 3})}]; }));
+  const base = new THREE.Mesh(FORM.backpack.tray, mat), lid = new THREE.Mesh(FORM.backpack.lid, mat);
   base.name = 'pack:tray'; lid.name = 'pack:lid'; base.receiveShadow = lid.receiveShadow = true; base.castShadow = lid.castShadow = true;
-  hinge.position.set(0, H + 0.002, -(D / 2 + WALL)); hinge.add(lid); tray.add(base, hinge);
+  hinge.add(lid); tray.add(base, hinge);
   // The screen in the lid.
   const cv = document.createElement('canvas'); cv.width = 768; cv.height = 288;
   const cx = cv.getContext('2d', {willReadFrequently: true}), tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.312, 0.117), new THREE.MeshStandardMaterial({color: 0x000000, roughness: 0.25, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 1.25}));
-  scr.position.set(0, -0.0155, (D + WALL * 2) * 0.27); scr.rotation.set(Math.PI / 2, 0, 0); scr.scale.set(1, 1, 1); scr.name = 'pack:screen';
+  scr.rotation.set(Math.PI / 2, 0, 0); scr.name = 'pack:screen';
   hinge.add(scr);
+  let lay = null;
+  /** The bag on the back takes its form. */
+  function form(kind) {
+    const F0 = FORM[kind] ?? FORM.backpack;
+    if (F0.lay === lay) return;
+    ({W, D, H, lay} = F0);
+    base.geometry = F0.tray; lid.geometry = F0.lid;
+    hinge.position.set(0, H + 0.002, -(D / 2 + WALL)); scr.position.set(0, -0.0155, (D + WALL * 2) * 0.27);
+  }
+  form('backpack');
   let drawn = '';
   function face() {
     const p = R.st.person, over = ctx.focus?.e?.where === 'placed' && ctx.focus.e.tag === 'pack' ? ctx.focus.e.data : null;
@@ -94,7 +109,6 @@ export function createPack(ctx) {
   }
   void COL;
 
-  const lay = createLay(W - 0.02, D - 0.02, {low: true, layers: 3});
   const st = {on: false, k: 0, phase: 'shut', t: 0, eye: null, yaw: 0, own: false, kind: 'kneel', bed: null, how: null, from: null, lidK: 0, end: null, tilt: TILT, off: [0, 0, 0], head: null, table: false};
   let seen = null, frame = null;
 
@@ -106,9 +120,14 @@ export function createPack(ctx) {
   const empty = (x, z, r, y0, y1) => !crossed(g.frame, x - r, z - r, x + r, z + r, y0, y1);
   /** Is the floor of the pack free there, and (lid) the air where its lid stands? */
   function clear(eye, yaw, lidToo) {
-    const p = spotOf(eye, yaw);
-    if (!empty(p[0], p[2], 0.30, p[1] - 0.05, p[1] + 0.35)) return false;
-    return !lidToo || empty(p[0] - Math.sin(yaw) * 0.36, p[2] - Math.cos(yaw) * 0.36, 0.22, p[1] + 0.12, p[1] + 0.55);
+    const p = spotOf(eye, yaw), far = W / 2 - 0.26;
+    // A long one asks for its whole length.
+    for (const s of far > 0.1 ? [-far, 0, far] : [0]) {
+      const x = p[0] + Math.cos(yaw) * s, z = p[2] - Math.sin(yaw) * s;
+      if (!empty(x, z, 0.30, p[1] - 0.05, p[1] + 0.35)) return false;
+      if (lidToo && !empty(x - Math.sin(yaw) * 0.36, z - Math.cos(yaw) * 0.36, 0.22, p[1] + 0.12, p[1] + 0.55)) return false;
+    }
+    return true;
   }
   /**
    * A free place for it on the table before the one who sits: {at, yaw},
@@ -164,6 +183,7 @@ export function createPack(ctx) {
     if (g.pose?.kind === 'lean') { R.lean.off(); return true; }
     if (g.pose && !(['sit', 'lie'].includes(g.pose.kind) && ['sit', 'lie'].includes(R.rest.state))) return true; // on the way down or up
     if (!g.pose && !g.body.grounded) return true;
+    form(p.back.kind);
     // Who sits or lies: `where`; who stands: on the free side of the floor.
     let yaw = g.body.yaw;
     const low = [g.body.pos[0], g.body.pos[1] + KNEEL, g.body.pos[2]], w = g.pose ? where() : null;
@@ -172,7 +192,7 @@ export function createPack(ctx) {
       if (a === undefined) return no('Здесь тесно', 'рюкзак некуда поставить: отойдите на шаг');
       yaw += a;
     }
-    if (R.W.tool) R.W.tool = null;
+    ctx.tools.rest();
     frame = g.frame;
     st.on = true; st.phase = 'in'; st.t = 0; seen = null;
     st.how = w?.how ?? 'knee'; st.table = st.how === 'table'; st.tilt = w?.tilt ?? TILT; st.off = [0, 0, 0]; st.yaw = yaw; st.kind = g.pose?.kind ?? 'kneel'; st.bed = null;
@@ -246,7 +266,9 @@ export function createPack(ctx) {
     const h = ctx.held;
     if (!h || rig.cur) return !!h;
     const p = R.st.person, vol = h.data.vol ?? 0;
-    if (h.kind === 'backpack' || ctx.two(h.kind)) { R.toast('Это в рюкзак не положить'); return true; }
+    if (h.data.slot === 'back' || ctx.two(h.kind)) return no('Это в рюкзак не положить');
+    const why = ctx.wrong(h.data, p.back);
+    if (why) return no(...why);
     if ((p.vol ?? 0) + vol > (p.vol_max ?? 0) + 1e-6) { R.toast('Не помещается', `нужно ${ctx.litres(vol)}, свободно ${ctx.litres(p.vol_max - p.vol)}`); R.sfx('ui', {kind: 'deny', gain: 0.3}); return true; }
     lay.sync([...items(), h.data]);
     const to = standsAt(h.id);
@@ -267,7 +289,8 @@ export function createPack(ctx) {
   const tq = new THREE.Quaternion(), tq2 = new THREE.Quaternion();
   const Q = (q, o) => o.set(q[1], q[2], q[3], q[0]);
   return {
-    st, open, close, putIn, items, lay, where,
+    st, open, close, putIn, items, where,
+    get lay() { return lay; },
     get on() { return st.on; },
     press(code) {
       if (code === 'KeyI') return open();

@@ -667,6 +667,40 @@ impl World {
         }
     }
 
+    /// Who is in the patrol's hands holds nothing: what the hand had goes to its
+    /// place on the body, or falls at the feet.
+    fn held_hand_opens(&mut self) {
+        if !self.law_holds() {
+            return;
+        }
+        let Some(t) = self.thing_in_hand() else {
+            return;
+        };
+        let to = self.stow_place(&t).or_else(|| {
+            let e = self.region.person.eyes?;
+            let pos = self.surface_under(e, 0.3).pos;
+            Some(TLoc::World { pos, yaw: 0.0 })
+        });
+        if let Some(to) = to {
+            self.thing_move(&t.id, to);
+        }
+    }
+
+    /// The person carries such a thing, for a start of the debugger that needs
+    /// it: a new one when there is none on them and it has a place.
+    pub(crate) fn person_has(&mut self, kind: &str) {
+        let mut own = self.region.person.things.iter();
+        if own.any(|t| t.kind == kind && t.carried()) {
+            return;
+        }
+        let id = self.thing_make(kind, Value::Null, TLoc::Gone);
+        let to = self.thing(&id).and_then(|t| self.stow_place(&t));
+        match to {
+            Some(to) => self.thing_move(&id, to),
+            None => self.thing_gone(&id, "нет места"),
+        }
+    }
+
     /// The system position of a thing that lies somewhere.
     pub(crate) fn thing_pos(&self, t: &Thing) -> Option<V3> {
         match &t.loc {
@@ -818,6 +852,7 @@ impl World {
     // ----- the clock -----
 
     pub(crate) fn person_tick(&mut self, dt: f64) {
+        self.held_hand_opens();
         if self.region.person.still {
             return;
         }
@@ -2056,10 +2091,10 @@ mod tests {
         let r = act(&mut w, json!({"kind": "thing_stow"}));
         assert_eq!(r["ok"], false, "{r}");
         let why = r["reason"].as_str().unwrap();
-        assert!(why.contains("66 см") && why.contains("крепления"), "{why}");
+        assert!(why.contains("75 см") && why.contains("крепления"), "{why}");
         // Folded it is short enough for the pack, and does not fire.
         w.region.person.get_mut(&third).unwrap().folded = true;
-        assert_eq!(w.thing_cm(&w.thing(&third).unwrap()), 43);
+        assert_eq!(w.thing_cm(&w.thing(&third).unwrap()), 51);
         let r = act(
             &mut w,
             json!({"kind": "carbine_fire", "weapon": "smg", "dir": [0.0, 1.0, 0.0]}),
@@ -2079,6 +2114,42 @@ mod tests {
         assert!(of(&w, "carbine").carried() && of(&w, "rifle").carried());
         assert!(matches!(of(&w, "multitool").loc, TLoc::Belt { .. }));
         assert_eq!(w.thing(&third).unwrap().loc, TLoc::Pack);
+    }
+
+    #[test]
+    fn whoever_is_arrested_holds_nothing() {
+        let mut w = World::new(1);
+        let eye = at(&w, HALL);
+        w.set_person(&[eye[0], eye[1], eye[2], 0.0, 0.0, 0.0, 0.0]);
+        // Three long ones: two hang, the third is in the hand.
+        w.thing_make("shotgun", Value::Null, TLoc::Sling2);
+        let held = w.thing_make("rifle", Value::Null, TLoc::Hand);
+        w.region.law.status = "arrest".into();
+        w.person_tick(0.1);
+        assert!(w.thing_in_hand().is_none());
+        assert!(matches!(w.thing(&held).unwrap().loc, TLoc::World { .. }));
+        // What has a place on the body goes there.
+        w.region.law.status = "free".into();
+        let r = do_act(&mut w, eye, json!({"kind": "thing_draw", "from": "sling"}));
+        assert_eq!(r["ok"], true, "{r}");
+        w.region.law.status = "arrest".into();
+        w.person_tick(0.1);
+        assert_eq!(w.thing(&held).unwrap().kind, "rifle");
+        let hung = (w.region.person.things.iter()).find(|t| t.loc == TLoc::Sling);
+        assert_eq!(hung.unwrap().kind, "carbine");
+        // A start of the debugger gives back what the first morning had.
+        w.region.person.things.retain(|t| t.kind != "carbine");
+        w.person_has("carbine");
+        w.person_has("carbine");
+        let n = |w: &World| {
+            (w.region
+                .person
+                .things
+                .iter()
+                .filter(|t| t.kind == "carbine"))
+            .count()
+        };
+        assert_eq!(n(&w), 1);
     }
 
     #[test]

@@ -44,7 +44,7 @@ export function installPrison(as = '__bot') {
       if (!B.has(kind)) stop(`${kind} not taken at ${d(t.pos).toFixed(2)} m, the visor says ${JSON.stringify(R.prompt?.())}`);
       return {name: t.name, d: +d(t.pos).toFixed(2), by};
     },
-    all: () => { const p = R.st.person; return [p.hand, p.hands, p.sling, p.hip, ...(p.belt ?? []), ...(p.back?.items ?? []), ...(p.pack?.items ?? (Array.isArray(p.pack) ? p.pack : []))].filter((x) => x?.kind); },
+    all: () => { const p = R.st.person; return [p.hand, p.hands, p.sling, p.sling2, p.hip, ...(p.belt ?? []), ...(p.back?.items ?? []), ...(p.pack?.items ?? (Array.isArray(p.pack) ? p.pack : []))].filter((x) => x?.kind); },
     has: (kind) => B.all().some((x) => x.kind === kind),
     /** Press a button of a terminal by its words: the eyes on it, E. */
     button: (id, text) => {
