@@ -26,8 +26,10 @@ await run(async (page) => {
     await step('наряд взят', (B) => {
       const id = 'garrison_jobs', list = B.R.screens.buttons(id);
       B.button(id, list.find((x) => x.includes('Конвой')) ?? 'Конвой');
-      if (B.story().status !== 'active') { const more = B.R.screens.buttons(id), take = more.find((x) => /взять/i.test(x)); if (!take) B.stop(`no «взять»: ${more.join(' | ')}`); B.button(id, take); }
-      if (B.story().status !== 'active') B.stop('the story did not begin');
+      // Begun or not: the job itself waits on the board (`asks`).
+      const open = () => B.story().status !== 'active' || B.story().asks;
+      if (open()) { const more = B.R.screens.buttons(id), take = more.find((x) => /взять/i.test(x)); if (!take) B.stop(`no «взять»: ${more.join(' | ')}`); B.button(id, take); }
+      if (open()) B.stop('the job was not taken');
       return {pressed: B.R.log.at(-1), at: B.where()};
     });
     await step('в броневике', (B, a) => B.sit('v_apc1', a), seat);

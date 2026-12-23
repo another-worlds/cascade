@@ -82,6 +82,7 @@ impl World {
         } else {
             json!({"body": true})
         };
+        self.law_before_warp();
         self.warps += 1;
         self.fact(
             "debug_warp",
@@ -110,6 +111,7 @@ impl World {
             return Err(format!("нет такого этапа: {sc}"));
         }
         self.debug_needs(&sc)?;
+        self.law_before_warp();
         let out = match sc.as_str() {
             "freight" => self.setup_freight(0),
             "freight_loaded" => self.setup_freight(1),

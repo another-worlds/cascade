@@ -107,10 +107,25 @@ export function createHands(R) {
   // ---- what is under the dot
   const occupied = new Set();
   for (const P of Object.values(R.places)) for (const s of P?.spots ?? []) if (s.kind === 'npc' && s.seat) occupied.add(s.seat);
-  const cands = [];
+  const cands = [], ro = V(), rd = V(), rq = new THREE.Quaternion();
+  /** How far along the look the box of a thing is met; -1: the dot is beside it. */
+  function met(e, eye, dir) {
+    rq.copy(e.q).invert();
+    ro.set(eye[0] - e.sys[0], eye[1] - e.sys[1], eye[2] - e.sys[2]).applyQuaternion(rq); ro.y -= e.size[1] / 2;
+    rd.set(dir[0], dir[1], dir[2]).applyQuaternion(rq);
+    let a = 0, b = REACH + 0.5;
+    for (let i = 0; i < 3; i++) {
+      const h = e.size[i] / 2 + 0.003, o = ro.getComponent(i), d = rd.getComponent(i);
+      if (Math.abs(d) < 1e-6) { if (Math.abs(o) > h) return -1; continue; }
+      const k = Math.sign(d) * h;
+      a = Math.max(a, (-k - o) / d); b = Math.min(b, (k - o) / d);
+      if (a > b) return -1;
+    }
+    return a;
+  }
   function pick() {
     cands.length = 0;
-    const eye = game.eyeWorld();
+    const {eye, dir} = R.eyeDir();
     for (const e of store.list) {
       if (e.fly || !e.sys) continue;
       const d = dist(e.sys, eye);
@@ -120,6 +135,14 @@ export function createHands(R) {
     }
     // With something in the hand an open pack or locker is a place to put it.
     if (!held) for (const e of store.placed) if (e.sys && dist(e.sys, eye) < REACH + 0.3) cands.push({kind: 'thing', e, p: e.mid ?? e.sys, r: e.r ?? 0.05, reach: REACH, sure: true, bias: -0.15});
+    // Among things that lie close together the one that the dot is really on.
+    let on = null, near = 1e9;
+    for (const c of cands) {
+      if (c.e.id === boxes.st.id) continue; // an open box: what lies in it
+      const t = met(c.e, eye, dir);
+      if (t >= 0 && t < near) { near = t; on = c; }
+    }
+    if (on) { on.p = mad(eye, dir, Math.max(0.06, near)); on.bias = (on.bias ?? 0) - 0.25; }
     for (const fn of extra) fn(eye, cands);
     if (!cands.length) return null;
     for (let i = 0; i < 4; i++) {
