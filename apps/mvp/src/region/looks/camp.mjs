@@ -171,7 +171,7 @@ function mess(B, r, P) {
   // The wall of the camp: a map with pins, seven photographs, a guitar, a small flag.
   B.label('карта', [-18.0, 1.85, r.min[2] + 0.02], [0, 0, 1], 2.0, 1.25, {draw: veinsMap, rough: 0.7}); for (let i = 0; i < 4; i++) B.label(`снимок${i}`, [-15.9 + i * 0.62, 2.0 + (i % 2) * 0.14, r.min[2] + 0.02], [0, 0, 1], 0.5, 0.38, {draw: photo(i + 5), rough: 0.5});
   B.at([-19.52, 1.75, -20.6], 90, () => guitar(B)); B.label('СЕМЬ ВЕТРОВ', [r.min[0] + 0.02, 2.35, -23.4], [1, 0, 0], 2.2, 0.36, {fg: '#ffd9a0', bg: null, glow: 0.5, weight: 800});
-  mug(B, [-15.4, 0.76, -22.6], 'white', 30); mug(B, [-14.4, 0.76, -22.15], ['orange', {}], 120); plant(B, [-19.1, FLOOR, -16.0], {h: 1.1, n: 22, r: 0.19, seed: 5, pot: 'white'}); plant(B, [-12.9, 1.04, -15.65], {h: 0.36, n: 14, r: 0.08, seed: 8});
+  mug(B, [-15.4, 0.76, -22.6], 'white', 30); mug(B, [-14.4, 0.76, -22.15], ['orange', {}], 120); plant(B, [-19.1, FLOOR, -17.4], {h: 1.1, n: 22, r: 0.19, seed: 5, pot: 'white'}); plant(B, [-12.9, 1.04, -15.65], {h: 0.36, n: 14, r: 0.08, seed: 8});
 }
 
 function tools(B, r) {

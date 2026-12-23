@@ -45,7 +45,8 @@ function draw(c, n) {
   let y = top + (n.style === 'scratch' ? 110 : n.style === 'tablet' ? 100 : 96);
   g.font = `${fat} ${px}px ${face}`;
   for (const r of rows) { for (const s of r) { g.fillText(s, M, y); if (n.style === 'scratch') { g.save(); g.globalAlpha = 0.35; g.fillStyle = '#000'; g.fillText(s, M + 3, y + 4); g.restore(); } y += px * 1.32; } y += px * 0.42; }
-  if (n.sign) { g.font = `${n.style === 'order' || n.style === 'tablet' ? 700 : 600} ${Math.round(px * 0.92)}px ${face}`; g.textAlign = n.style === 'child' ? 'left' : 'right'; g.fillText(n.sign, n.style === 'child' ? M : w - M, Math.min(h - 58, Math.max(y + px * 0.5, n.style === 'child' ? 0 : h - 150))); g.textAlign = 'left'; }
+  // The hand holds the lower right corner: a name stands on the left.
+  if (n.sign) { g.font = `${n.style === 'order' || n.style === 'tablet' ? 700 : 600} ${Math.round(px * 0.92)}px ${face}`; const low = {child: 0, order: h - 330}[n.style] ?? h - 150, right = n.style === 'scratch' || (n.style === 'order' && y + px * 0.5 > low); g.textAlign = right ? 'right' : 'left'; g.fillText(n.sign, right ? w - M : M, Math.min(h - 58, Math.max(y + px * 0.5, right ? h - 150 : low))); g.textAlign = 'left'; }
   if (n.style === 'order') { g.save(); g.translate(230, h - 170); g.rotate(-0.16); g.globalAlpha = 0.5; g.strokeStyle = g.fillStyle = '#2f5fa8'; g.lineWidth = 9; g.beginPath(); g.arc(0, 0, 106, 0, 7); g.stroke(); g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 84, 0, 7); g.stroke(); g.font = `800 38px ${FONT}`; g.textAlign = 'center'; g.fillText('ВЕРНО', 0, 14); g.restore(); }
 }
 

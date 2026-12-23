@@ -12,7 +12,7 @@
 // stays level when the hand tilts the bottle and goes down as it is drunk.
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {withDark} from './daily/dark.mjs';
+import {dimAll} from './daily/dark.mjs';
 
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 
@@ -133,10 +133,8 @@ export function solidMaterial({map = theAtlas(), extra = null, key = ''} = {}) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vM;\nuniform float uHi;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vM.x;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vM.y;')
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vM.z;${RIM}`)
-      // In a room whose light is off only the lamps that still burn light a thing.
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ float room = roomLight(-vViewPosition); reflectedLight.indirectDiffuse *= room; reflectedLight.indirectSpecular *= room; }');
-    withDark(sh);
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vM.z;${RIM}`);
+    dimAll(sh); // in a room whose light is off only the lamps that still burn light a thing
     extra?.(sh, m);
   };
   m.customProgramCacheKey = () => (extra ? 'thing-solid' + key : 'thing-solid'); // the same code, the same program
@@ -148,12 +146,14 @@ function mats() {
   const solid = solidMaterial(), hi = solidMaterial();
   hi.userData.uHi.value = 1;
   const glass = new THREE.MeshStandardMaterial({color: 0xcfe6f2, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.24, depthWrite: false});
+  glass.onBeforeCompile = (sh) => dimAll(sh); glass.customProgramCacheKey = () => 'thing-glass';
   MAT = {solid, hi, glass};
   return MAT;
 }
 /** Water cut by the horizon: `userData.plane` is the surface in the vessel's own frame (normal, height). */
+const WATER = 0x6fc3ea, TEA = 0x8a4413;
 function waterMaterial() {
-  const m = new THREE.MeshStandardMaterial({color: 0x6fc3ea, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide});
+  const m = new THREE.MeshStandardMaterial({color: WATER, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide});
   m.userData.plane = {value: new THREE.Vector4(0, 1, 0, 0)};
   m.userData.top = {value: new THREE.Color(0.75, 0.92, 1.0)};
   m.onBeforeCompile = (sh) => {
@@ -162,6 +162,7 @@ function waterMaterial() {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTop;\nvarying float vCut;\nvarying vec3 vUpV;')
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vCut > 0.0) discard;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (!gl_FrontFacing) { normal = normalize(vUpV); diffuseColor.rgb = mix(diffuseColor.rgb, uTop, 0.5); diffuseColor.a = 0.7; }');
+    dimAll(sh);
   };
   m.customProgramCacheKey = () => 'thing-water';
   return m;
@@ -794,7 +795,7 @@ export function syncThing(group, data) {
     if (u.gauge) { const f = Math.max(0, Math.min(1, u.ml / u.model.gauge.ml)); u.gauge.visible = f > 0.005; u.gauge.scale.y = u.model.gauge.h * Math.max(0.01, f); }
     if (u.water) {
       const w = u.water.material, tea = !!data.tea;
-      if (w.userData.tea !== tea) { w.userData.tea = tea; w.color.setHex(tea ? 0x7a3a12 : 0x6fc3ea); w.opacity = tea ? 0.9 : 0.62; w.userData.top.value.setRGB(...(tea ? [0.42, 0.17, 0.05] : [0.75, 0.92, 1.0])); }
+      if (w.userData.tea !== tea) { w.userData.tea = tea; w.color.setHex(tea ? TEA : WATER); w.opacity = tea ? 0.93 : 0.62; w.userData.top.value.setRGB(...(tea ? [0.42, 0.17, 0.05] : [0.75, 0.92, 1.0])); }
       u.water.visible = u.ml > 2; levelWater(group, null);
     }
   }

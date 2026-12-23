@@ -17,6 +17,7 @@ import {fileURLToPath} from 'node:url';
 
 globalThis.keepPageCopies = true; // the numbers of the geometry are read here (src/region/slim.mjs)
 const {openNodePage} = await import('./node-page.mjs');
+const {PATTERN} = await import('../src/region/looks/build.mjs');
 
 const args = process.argv.slice(2), build = args.find((a) => !a.startsWith('--'));
 const opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => { const i = a.indexOf('='); return i < 0 ? [a.slice(2), true] : [a.slice(2, i), a.slice(i + 1)]; }));
@@ -119,9 +120,11 @@ for (const place of only) {
     name ||= '?';
     if (MAY.some(([p, re, , at]) => (!p || p === place) && !at && re.test(name))) return;
     const pos = o.geometry.attributes.position, idx = o.geometry.index, n = idx ? idx.count : pos.count, d = o.geometry.drawRange, end = Math.min(n, d.start + d.count);
+    const par = o.geometry.attributes.aPar; // the leaves of a pot plant give way, its pot is a body in bodies.json
     for (let q = 0; q < (o.isInstancedMesh ? o.count : 1); q++) {
       m.multiplyMatrices(inv, o.matrixWorld); if (o.isInstancedMesh) { o.getMatrixAt(q, one); m.multiply(one); }
       for (let t = d.start; t + 2 < end; t += 3) {
+        if (par && Math.round(par.getZ(idx ? idx.getX(t) : t) * 255) === PATTERN.leaf) continue;
         for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(pos, idx ? idx.getX(t + k) : t + k).applyMatrix4(m);
         const [A, B, D] = v;
         if (Math.abs(A.x) > FAR - 1 || Math.abs(A.z) > FAR - 1 || Math.abs(B.x) > FAR - 1 || Math.abs(B.z) > FAR - 1 || Math.abs(D.x) > FAR - 1 || Math.abs(D.z) > FAR - 1) continue;
