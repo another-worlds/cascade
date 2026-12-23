@@ -5,6 +5,7 @@ import {HALL, GATE, BELT, NICHE_H, SHIP, SLOTS, STATIONS, RED, LETTERS} from './
 import {Solids} from './solids.mjs';
 import {INK, words, arrow, axis, keepClear, zone, plate, tag, flowTag} from './pen.mjs';
 import {shop, rack, block, WALL} from './shop.mjs';
+import {Paint, near} from './paint.mjs';
 
 /** The frame of a slot: t to the right of a person who looks into it, d from its back wall. */
 export function frameOf(S, slot) {
@@ -142,28 +143,29 @@ function gateWall(S) {
     const n = Math.max(1, Math.round((e - c) / 1.2));
     for (let i = 0; i < n; i++) { const u = c + (e - c) * i / n + 0.008, v = c + (e - c) * (i + 1) / n - 0.008; if (v > door - 0.7 && u < door + 0.7) continue; F.box(u, v, 0.12, 1.1, -0.5, -0.1, 'panel', 0.02); F.box(u, v, 1.14, 4.9, -0.5, -0.14, 'panelw', 0.02); }
     F.box(c, e, 0, 0.12, -0.5, -0.12, 'dark', 0);
-    exit(F, door, -0.1, 'НА ПЕРРОН');
+    exit(F, door, -0.1, 'БАЛКОН ВОРОТ', true);
   }
   F.box(b + 1.3, b + 1.9, 0.9, 1.7, -0.12, 0.02, 'mark_y', 0.02); F.ink(b + 1.6, 1.55, 0.02, 0.5, 0.14, 'wall', tag('ВОРОТА', '#15171a'), {ppm: 400}); ['mark_g', 'panelw', 'mark_r'].forEach((m, i) => F.tube([b + 1.6, 1.38 - i * 0.14, 0.02], [b + 1.6, 1.38 - i * 0.14, 0.05], 0.045, m, 20));
 }
 
-/** A way out: a door in a green frame, its sign lit, the floor before it free. */
-function exit(F, t, d, s) {
-  const w = N.exit.v;
+/** A door: a way out in a green frame, or a door for the staff in a white one; its sign lit, the floor before it free. */
+function exit(F, t, d, s, staff = false) {
+  const w = N.exit.v, rim = staff ? 'mark_w' : 'mark_g';
   F.box(t - w / 2 - 0.12, t + w / 2 + 0.12, 0, 2.35, d - 0.4, d - 0.02, 'dark', 0.02); F.box(t - w / 2, t + w / 2, 0.02, 2.2, d - 0.06, d, 'panelw', 0.02);
-  for (const e of [-1, 1]) F.box(t + e * (w / 2 + 0.06) - 0.05, t + e * (w / 2 + 0.06) + 0.05, 0, 2.3, d - 0.02, d + 0.05, 'mark_g', 0.01);
-  F.box(t - w / 2 - 0.11, t + w / 2 + 0.11, 2.2, 2.3, d - 0.02, d + 0.05, 'mark_g', 0.01);
+  for (const e of [-1, 1]) F.box(t + e * (w / 2 + 0.06) - 0.05, t + e * (w / 2 + 0.06) + 0.05, 0, 2.3, d - 0.02, d + 0.05, rim, 0.01);
+  F.box(t - w / 2 - 0.11, t + w / 2 + 0.11, 2.2, 2.3, d - 0.02, d + 0.05, rim, 0.01);
   F.box(t - 0.42, t - 0.36, 0.95, 1.15, d, d + 0.05, 'steel', 0.008); F.box(t - 0.25, t + 0.25, 1.35, 1.95, d - 0.01, d + 0.006, 'black', 0.01);
   F.box(t - 0.8, t + 0.8, 2.5, 2.86, d - 0.08, d + 0.04, 'dark', 0.02);
-  F.ink(t, 2.68, d + 0.04, 1.54, 0.3, 'wall', (p, a, b) => { p.fill(0, 0, a, b, '#0b5a33'); p.arrow(b * 0.75, b / 2, b * 1.0, b * 0.62, '#e8fff2', -Math.PI / 2); p.text(b * 1.45, b / 2, s, b * 0.42, {color: '#e8fff2', max: a - b * 1.6}); }, {ppm: 300, glow: 1.4});
-  F.ink(t, 0, d + 0.75, w + 0.1, 1.3, 'floor', keepClear(INK.green, null, 0, 0.17), {ppm: 160});
+  F.ink(t, 2.68, d + 0.04, 1.54, 0.3, 'wall', (p, a, b) => { const c = staff ? '#e9e9e4' : '#e8fff2'; p.fill(0, 0, a, b, staff ? '#23282d' : '#0b5a33'); if (staff) p.circle(b * 0.75, b / 2, b * 0.3, b * 0.07, INK.red); else p.arrow(b * 0.75, b / 2, b * 1.0, b * 0.62, c, -Math.PI / 2); p.text(b * 1.45, b / 2, s, b * 0.42, {color: c, max: a - b * 1.6}); }, {ppm: 300, glow: staff ? 0.7 : 1.4});
+  // As wide as the way that ends here, on the same axis.
+  F.ink(t, 0, d + 0.75, staff ? w : N.people.v, 1.3, 'floor', keepClear(staff ? INK.white : INK.green, null, 0, staff ? 0.26 : 0.17), {ppm: 160, say: 'перед дверью'});
 }
 
 function northWall(S) {
   const F = S.frame(SIDE['-z']);
   // Two short walls between the niches: a way out in each, the fire main, first aid.
-  for (const [a, b, s] of [[12.4, 17.6, 'ВЫХОД А'], [30.4, 35.6, 'ВЫХОД Б']]) {
-    const m = (a + b) / 2;
+  for (const {id, t: m} of EXITS) {
+    const a = m - 2.6, b = m + 2.6, s = `ВЫХОД ${id}`;
     F.box(a, b, -0.02, 4.4, -1.0, -0.3, 'dark', 0);
     for (let i = 0; i < 4; i++) { const u = a + (b - a) * i / 4 + 0.008, v = a + (b - a) * (i + 1) / 4 - 0.008; if (v > m - 0.75 && u < m + 0.75) { F.box(Math.max(u, i < 2 ? u : m + 0.74), Math.min(v, i < 2 ? m - 0.74 : v), 0.12, 4.2, -0.5, -0.02, 'panel', 0.02); continue; } F.box(u, v, 0.12, 1.1, -0.5, 0.0, 'panel', 0.02); F.box(u, v, 1.14, 4.2, -0.5, -0.03, 'panelw', 0.02); }
     F.box(m - 0.74, m + 0.74, 2.95, 4.2, -0.5, -0.03, 'panelw', 0.02); F.box(a, b, 0, 0.12, -0.5, -0.02, 'dark', 0);
@@ -175,7 +177,7 @@ function northWall(S) {
   F.box(16.2, 31.8, 5.0, 9.3, -2.4, -0.05, 'panel', 0.08); F.box(16.6, 31.4, 6.0, 8.5, -0.2, 0.0, 'dark', 0.03); F.box(16.8, 31.2, 6.15, 8.35, -0.02, 0.012, 'window', 0);
   for (let i = 0; i <= 6; i++) F.box(16.8 + i * 2.4 - 0.05, 16.8 + i * 2.4 + 0.05, 6.1, 8.4, -0.02, 0.08, 'dark', 0.01);
   F.box(15.9, 32.1, 9.2, 9.6, -2.4, 0.25, 'dark', 0.05); F.box(16.2, 31.8, 9.16, 9.2, 0.05, 0.15, 'day', 0); F.box(15.9, 32.1, 4.9, 5.2, -2.4, 0.15, 'dark', 0.05);
-  F.ink(24, 9.4, 0.25, 5.4, 0.3, 'wall', words('ДИСПЕТЧЕР · АНГАР 7', 0.19), {ppm: 140, glow: 0.7});
+  F.ink(24, 9.4, 0.25, 5.4, 0.3, 'wall', words('ДИСПЕТЧЕР · АНГАР А1', 0.19), {ppm: 140, glow: 0.7});
 }
 
 /** The niche's shell, plain: for the stations that are not built to the end yet. */
@@ -222,7 +224,7 @@ const FILL = {
   lift(S, F) {
     // The platform of the freight lift, level with the floor: 6 containers on their marked places.
     F.box(2.2, 9.8, 0, 0.012, 1.6, 6.4, 'steel', 0); F.frameLine(2.0, 10.0, 1.4, 6.6, 0.16, 'hazard');
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const t = 2.8 + i * 2.2, d = 2.05 + j * 2.0; F.corners(t - 0.06, t + 1.56, d - 0.06, d + 1.56, 0.06, 0.3, 'mark_w'); F.ink(t + 0.75, 0.012, d + 0.75, 0.5, 0.5, 'floor', words(`${'АБ'[j]}${i + 1}`, 0.24), {ppm: 200}); if ((i + j) % 3 !== 1) crate(S, F, t + 0.125, d + 0.125, j ? 'mark_b' : 'panelw', `${'АБ'[j]}${i + 1}`); }
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const t = 2.8 + i * 2.2, d = 2.05 + j * 2.0; F.corners(t - 0.06, t + 1.56, d - 0.06, d + 1.56, 0.06, 0.3, 'mark_w'); F.ink(t + 0.75, 0.012, d + 0.75, 0.5, 0.5, 'floor', words(`${'АБ'[j]}${i + 1}`, 0.24), {ppm: 200, say: 'МЕСТО ' + 'АБ'[j] + (i + 1)}); if ((i + j) % 3 !== 1) crate(S, F, t + 0.125, d + 0.125, j ? 'mark_b' : 'panelw', `${'АБ'[j]}${i + 1}`); }
     for (const t of [1.7, 10.3]) { F.box(t - 0.22, t + 0.22, 0, 4.1, 1.2, 1.7, 'panel', 0.03); F.box(t - 0.22, t + 0.22, 0, 4.1, 6.3, 6.8, 'panel', 0.03); F.box(t - 0.08, t + 0.08, 0, 4.1, 1.7, 6.3, 'dark', 0); for (const y of [0.5, 1.0]) F.tube([t, y, 1.6], [t, y, 6.4], 0.03, 'mark_y', 10); }
   },
   fluids(S, F) {
@@ -266,41 +268,68 @@ export function crate(S, F, t, d, mat, s, y = 0.012) {
   F.ink(t + a / 2, y + a * 0.56, d + a - 0.03, 0.8, 0.26, 'wall', tag(s, mat === 'panelw' ? '#15171a' : INK.white, null, 0.18), {ppm: 260});
 }
 
-/** The paint of the pad: everything here is the ship's own drawing laid on the floor. */
+/** Where a person leaves the hall: the doors stand in the back wall, and the green way ends on their axis. */
+export const EXITS = [{id: 'А', t: 15}, {id: 'Б', t: 33}].map((e) => ({...e, x: HALL.x0 + e.t, z: HALL.z0}));
+/** What lies under the gate's sill (the city: the floor of the hangars at +20, the bed of the rift at −470). */
+const DROP = 490;
+
+/**
+ * The paint of the pad: the ship's own drawing laid on the floor. One chain gives
+ * every place: hull → red line → way of the people → door. Strong marks first.
+ */
 function pad(S, at) {
-  const w = S.world, R = RED, lw = N.padLine.v, {gear, points: P} = SHIP;
+  const w = S.world, R = RED, lw = N.padLine.v, {gear, engines} = SHIP, P = new Paint(w), g = N.people.v;
   S.dens = 16;
-  // The red line: nothing but the service in hand stands inside.
-  w.frameLine(R.x0, R.x1, R.z0, R.z1, lw, 'mark_r');
-  // The way of the nose wheel, the stop, the crosses of the gear.
-  w.line(-lw / 2, lw / 2, R.z1 + 0.4, 35.6, 'mark_y'); w.line(-lw / 2, lw / 2, 27.4, R.z1 - 0.2, 'mark_y'); w.line(-1.6, 1.6, 27.1, 27.3, 'mark_y');
-  w.ink(2.6, 0, 27.2, 1.7, 0.3, 'floor', words('СТОП НОСА', 0.17, {color: INK.yellow}), {ppm: 200, turn: 2});
-  for (const [x, z] of gear) { w.line(x - 0.75, x + 0.75, z - 0.05, z + 0.05, 'mark_w'); w.line(x - 0.05, x + 0.05, z - 0.75, z + 0.75, 'mark_w'); w.arc(x, z, 0.9, 0.98, 0, 6.2832, 'mark_w', {y: 0.0022}); }
-  // The plan of the hull on the floor, thin: where the ship will stand, seen when it is away.
-  for (const [x, z] of [...SHIP.fans]) w.arc(x, z, 1.25, 1.31, 0, 6.2832, 'mark_y', {dash: 0.3, gap: 0.2, y: 0.0024});
-  // The ring of the people's way outside the red line.
-  const a = R.x0 - 1.2, b = R.x1 + 1.2, c = 0.9, d = R.z1 + 1.0, g = N.people.v;
-  for (const [x, s] of [[a, -1], [b, 1]]) { w.dashes(x, x + s * 0.1, c + 0.2, 33.5, 0.9, 0.5, 'mark_g'); w.dashes(x + s * g, x + s * g + s * 0.1, c + 0.2, 33.5, 0.9, 0.5, 'mark_g'); }
-  for (const z of [10, 26]) for (const x of [a - g / 2, b + g / 2]) w.ink(x, 0, z, 0.7, 1.0, 'floor', walker, {ppm: 180, turn: x < 0 ? 0 : 2});
-  // A line without a word is only guessed (the blind look, 2026-12-23): the way out and the red line say what they are.
-  for (const z of [10, 26]) for (const x of [a - g / 2, b + g / 2]) w.ink(x, 0, z + (x < 0 ? 0.95 : -0.95), 1.0, 0.34, 'floor', words('ВЫХОД', 0.21, {color: INK.green, weight: 700}), {ppm: 220, turn: x < 0 ? 0 : 2});
-  for (const [x, t] of [[R.x0 + 0.3, 1], [R.x1 - 0.3, 3]]) for (const z of [10.2, 21]) w.ink(x, 0, z, 4.2, 0.26, 'floor', (p, l, h) => { p.fill(0, 0, l, h, INK.red); p.text(l / 2, h / 2, 'КОРАБЛЬ ДВИЖЕТСЯ: НЕ ВХОДИТЬ', 0.17, {align: 'center', color: INK.white, weight: 700, track: 0.05, max: l * 0.94}); }, {ppm: 220, turn: t});
-  // Places of service: a box at each port of the hull, its number and what is done there.
-  const zones = [['1', 'УЗЛЫ', R.x0 + 0.25, -5.25, 15.0, 19.2, 3], ['2', 'ГРУЗ', -2.6, 2.6, R.z0 + 0.25, 8.6, 0], ['3', 'ЗАПРАВКА', 5.25, R.x1 - 0.25, 11.8, 16.2, 1], ['4', 'ПИТАНИЕ', 5.25, R.x1 - 0.25, 22.4, 25.6, 1], ['5', 'ЭКИПАЖ', -1.6, 1.6, 27.45, R.z1 - 0.25, 2]];
-  for (const [n, s, x0, x1, z0, z1, turn] of zones) {
-    w.corners(Math.min(x0, x1), Math.max(x0, x1), z0, z1, 0.1, 0.5, 'mark_w');
-    const X = turn === 3 ? R.x0 - 0.42 : turn === 1 ? R.x1 + 0.42 : (x0 + x1) / 2 + (turn === 2 ? -3.2 : 0), Z = turn === 0 ? R.z0 - 0.42 : turn === 2 ? R.z1 + 0.42 : (z0 + z1) / 2;
-    w.ink(X, 0, Z, 2.7, 0.56, 'floor', zone(n, s), {ppm: 170, turn: {0: 2, 1: 3, 2: 0, 3: 1}[turn]});
-  }
-  // Lanes from the ports to their stations, as the trips go; arrows show the way of the load.
-  const lane = (z, xa, xb, s) => { const h = N.people.v / 2; for (const e of [-h, h]) w.dashes(xa, xb, z + e - 0.05, z + e + 0.05, 0.6, 0.3, 'mark_w'); for (const f of [0.3, 0.72]) w.ink(xa + (xb - xa) * f, 0, z, 1.1, 0.6, 'floor', arrow(INK.white, s > 0 ? 0 : Math.PI), {ppm: 160}); };
-  lane(17.1, R.x0 - 0.9, HALL.x0 + 0.3, -1);
-  for (const e of [-1.55, 1.55]) w.line(e - 0.05, e + 0.05, 0.3, R.z0 - 0.75, 'mark_w');
-  w.ink(0, 0, 2.6, 1.0, 1.8, 'floor', arrow(INK.white, -Math.PI / 2), {ppm: 140});
+  // Граница: nothing but the service in hand stands inside. The line is whole, nothing lies on it.
+  P.stage('граница').frame(R.x0, R.x1, R.z0, R.z1, lw, 'mark_r').rule('Красная линия', 'Корабль движется: не входить', [R.x0, R.z0, R.x1, R.z1], {id: 'red', when: 'move'});
+  // Запрет: the edge of the floor, the engines' jet, the floor before a door.
+  P.stage('запрет');
+  for (const [a, b] of [[GATE.x0, -0.5], [0.5, GATE.x1]]) { w.box(a, b, 0, 0.0025, 35.2, 35.55, 'hazard', 0); P.keep(a, 35.2, b, 35.55); }
+  P.rule('Край', `За воротами пол кончается: вниз ${DROP} м`, [GATE.x0, 35.2, GATE.x1, 36.8], {id: 'edge', when: 'always'});
+  for (const [x, z] of engines) { const d0 = R.z0 + lw + 0.12, d1 = z - 0.75; P.plate(x + Math.sign(x) * 0.4, (d0 + d1) / 2, 2.0, d1 - d0, keepClear(INK.yellow, ['СТРУЯ', 'НЕ СТОЯТЬ'], 0.19, 0.3), {ppm: 130, turn: 2, say: 'СТРУЯ'}); P.rule('Струя двигателя', 'Двигатель работает: струя бьёт к задней стене', [x - 1.4, R.z0, x + 1.4, z], {id: 'jet', when: 'engine'}); }
+  for (const e of EXITS) P.keep(e.x - g / 2, 0, e.x + g / 2, 1.42).rule(`Выход ${e.id}`, 'Перед дверью всегда пусто', [e.x - g / 2, 0, e.x + g / 2, 1.42], {id: 'exit', when: 'always'});
+  // Место: what stands here, or comes to stand: gear, nose, a service at each port of the hull.
+  P.stage('место');
+  P.strip(-1.6, 1.6, 27.1, 27.3, 'mark_y');
+  for (const [x, z] of gear) { w.line(x - 0.75, x + 0.75, z - 0.05, z + 0.05, 'mark_w'); w.line(x - 0.05, x + 0.05, z - 0.75, z + 0.75, 'mark_w'); w.arc(x, z, 0.9, 0.98, 0, 6.2832, 'mark_w', {y: 0.0022}); P.keep(x - 0.98, z - 0.98, x + 0.98, z + 0.98); }
+  const zones = [['1', 'УЗЛЫ', R.x0 + 0.27, -5.25, 15.0, 19.2], ['2', 'ГРУЗ', -2.4, 2.4, R.z0 + 0.27, 8.6], ['3', 'ЗАПРАВКА', 5.25, R.x1 - 0.27, 11.8, 16.2], ['4', 'ПИТАНИЕ', 5.25, R.x1 - 0.27, 22.4, 25.6], ['5', 'ЭКИПАЖ', -1.6, 1.6, 27.45, R.z1 - 0.27]];
+  for (const [n, s, x0, x1, z0, z1] of zones) P.corners(x0, x1, z0, z1, 0.1, 0.5, 'mark_w').rule(`Место ${n}`, `${s[0]}${s.slice(1).toLowerCase()}: только техника этой работы`, [x0, z0, x1, z1], {id: 'zone', when: 'always'});
   // Hoses come out of the floor at the port they serve: pits, not hoses across the hall.
-  for (const [x, z, m, s] of [[7.4, 13.1, 'pipe_fuel', 'Т'], [7.4, 14.0, 'pipe_air', 'К'], [7.4, 14.9, 'pipe_wtr', 'О'], [7.4, 24.0, 'mark_y', 'П']]) { w.box(x - 0.34, x + 0.34, 0, 0.02, z - 0.34, z + 0.34, 'steel', 0.004); w.box(x - 0.28, x + 0.28, 0.02, 0.026, z - 0.28, z + 0.28, m, 0.003); w.ink(x, 0.026, z, 0.34, 0.34, 'floor', (p, a, b) => p.text(a / 2, b / 2, s, 0.22, {align: 'center', color: INK.white, weight: 600, turn: Math.PI}), {ppm: 260, turn: 1}); }
-  // The hall's name, the axes on the floor at the gate.
-  w.ink(-17.5, 0, 32.6, 5.6, 2.3, 'floor', words('7', 1.7, {weight: 700}), {ppm: 90, turn: 2, dens: 10});
+  for (const [x, z, m, s] of [[7.3, 13.1, 'pipe_fuel', 'Т'], [7.3, 14.0, 'pipe_air', 'К'], [7.3, 14.9, 'pipe_wtr', 'О'], [7.3, 24.0, 'mark_y', 'П']]) { w.box(x - 0.34, x + 0.34, 0, 0.02, z - 0.34, z + 0.34, 'steel', 0.004); w.box(x - 0.28, x + 0.28, 0.02, 0.026, z - 0.28, z + 0.28, m, 0.003); P.keep(x - 0.34, z - 0.34, x + 0.34, z + 0.34); w.ink(x, 0.026, z, 0.34, 0.34, 'floor', (p, a, b) => p.text(a / 2, b / 2, s, 0.22, {align: 'center', color: INK.white, weight: 600, turn: Math.PI}), {ppm: 260, turn: 1}); }
+  // The lift fans over the floor: where air is blown down when the ship lands.
+  for (const [x, z] of SHIP.fans) P.ring(x, z, 1.25, 1.31, 0, 6.2832, 'mark_y', {dash: 0.3, gap: 0.2, y: 0.0024});
+  // Путь: the ship's guide line, then the people from their doors, then the carts, which stop before people.
+  P.stage('путь');
+  P.strip(-lw / 2, lw / 2, 27.42, R.z1 - lw - 0.1, 'mark_y').strip(-lw / 2, lw / 2, R.z1 + 0.1, 35.6, 'mark_y');
+  const front = R.z1 + 0.3 + g / 2, [A, B] = EXITS, crew = SLOTS[at.crew], cz = crew.mid[1];
+  P.way('people', [[A.x, 1.5], [A.x, front], [B.x, front], [B.x, 1.5]], g);
+  if (crew.side !== '-z') { const s = Math.sign(crew.mid[0]), x = s < 0 ? A.x : B.x, z = Math.abs(cz - front) < 3 ? front : Math.min(cz, front); P.way('people', [[x, z], [crew.mid[0] - s * 0.5, z]], g); }
+  // The lane of the units and the lane of the cargo, from the port to the station's mouth.
+  const lane = (port, id) => { const m = SLOTS[at[id]], q = SHIP.points[port]; if (m.side === '-z') return P.way('carts', [[0, R.z0], [0, 0.4]], 3.2, {solid: true}); const s = Math.sign(m.mid[0]), z = Math.max(m.a + 1.6, Math.min(m.b - 1.6, q.at[1])); return s < 0 ? P.way('carts', [[R.x0, z], [HALL.x0 + 0.3, z]], g) : null; };
+  lane('hatch', 'repair'); if (SLOTS[at.lift].side === '-z') lane('cargo', 'lift');
+  P.layWays();
+  // Слово: a line without a word is only guessed (the blind look, 2026-12-23).
+  P.stage('слово');
+  const no = (p, l, h) => p.text(l / 2, h / 2, 'КОРАБЛЬ ДВИЖЕТСЯ: НЕ ВХОДИТЬ', 0.2, {align: 'center', color: INK.red, weight: 700, track: 0.06, max: l * 0.99}), off = lw + 0.1 + 0.14;
+  for (const z of [10.5, 25.5]) for (const s of [-1, 1]) P.word('НЕ ВХОДИТЬ', near(z, z - 7, z + 7, (v) => [s < 0 ? R.x0 + off : R.x1 - off, v, s < 0 ? 1 : 3]).filter(([, v]) => v > R.z0 + 2.6 && v < R.z1 - 2.6), 4.6, 0.28, no, {ppm: 220, gap: 0.08});
+  for (const s of [-1, 1]) P.word('НЕ ВХОДИТЬ', near(s * 4.9, -7.4, 7.4, (v) => [v, R.z1 - off, 0]), 4.6, 0.28, no, {ppm: 220, gap: 0.08});
+  P.word('СТОП НОСА', [[2.8, 27.2, 2]], 1.7, 0.3, words('СТОП НОСА', 0.17, {color: INK.yellow}), {ppm: 200});
+  // The way says where it leads, for those who walk on it: always towards the nearer door.
+  const exitSign = (id) => (p, l, h) => { walker(p, l, h * 0.5, 0); p.text(l / 2, h * 0.66, `ВЫХОД ${id}`, 0.2, {align: 'center', color: INK.green, weight: 700, max: l}); p.arrow(l / 2, h * 0.87, h * 0.2, l * 0.42, INK.green, -Math.PI / 2); };
+  for (const e of EXITS) for (const z of [6, 13, 25]) P.word(`ВЫХОД ${e.id}`, near(z, z - 2, z + 2, (v) => [e.x, v, 0]), 0.98, 1.9, exitSign(e.id), {ppm: 190});
+  for (const e of EXITS) P.word(`ВЫХОД ${e.id}`, near(Math.sign(e.x) * 5.2, -7.4, 7.4, (v) => [v, front, e.x < 0 ? 3 : 1]).filter(([v]) => v * e.x > 0), 0.98, 1.9, exitSign(e.id), {ppm: 190});
+  // The number of a service stands beside the way that leads to it, turned to the person who comes.
+  const side = g + 0.3 + 0.16 + 0.28;
+  P.word('1 УЗЛЫ', [...near(19.7, 18.9, 23, (v) => [R.x0 - side, v, 1]), ...near(14.4, 10, 15, (v) => [R.x0 - side, v, 1])], 2.7, 0.56, zone('1', 'УЗЛЫ'), {ppm: 170});
+  P.word('2 ГРУЗ', [[0, R.z0 - 0.42, 2]], 2.4, 0.56, zone('2', 'ГРУЗ'), {ppm: 170});
+  for (const [n, s, z] of [['3', 'ЗАПРАВКА', 14], ['4', 'ПИТАНИЕ', 24]]) P.word(`${n} ${s}`, near(z, z - 3, z + 3, (v) => [R.x1 + side, v, 3]), 2.7, 0.56, zone(n, s), {ppm: 170});
+  P.word('5 ЭКИПАЖ', near(-2.2, -8, -1.6, (v) => [v, front + g / 2 + 0.16 + 0.28, 0]), 2.7, 0.56, zone('5', 'ЭКИПАЖ'), {ppm: 170});
+  P.word('ГРУЗ', [[0, 2.8, 0]], 1.0, 1.8, arrow(INK.white, -Math.PI / 2), {ppm: 140});
+  for (const f of [0.34, 0.74]) for (const w1 of P.ways.filter((q) => q.kind === 'carts' && !q.v)) P.word('СТРЕЛКА', near(w1.r[2] + (w1.r[0] - w1.r[2]) * f, w1.r[0] + 0.8, w1.r[2] - 0.8, (v) => [v, w1.a[1], 0]), 1.1, 0.6, arrow(INK.white, Math.PI), {ppm: 160});
+  for (const x of [-6, 6]) P.word('КРАЙ', [[x, 34.86, 2]], 5.4, 0.36, words(`КРАЙ · ВНИЗ ${DROP} М`, 0.24, {color: INK.yellow, weight: 700}), {ppm: 160});
+  P.word('А1', [[-17.5, 32.7, 2], [-17.5, 28, 2]], 5.6, 2.3, words('А1', 1.7, {weight: 700}), {ppm: 90, dens: 10});
+  if (P.lost.length) throw new Error(`the pad's marks do not fit: ${P.lost.join('; ')}`);
+  S.rules = P.rules;
 }
 function walker(p, w, h) { p.circle(w / 2, h * 0.13, h * 0.09, 0, '', {fill: INK.green}); p.line([[w / 2, h * 0.26], [w / 2, h * 0.58]], h * 0.13, INK.green, {cap: 'round'}); p.line([[w * 0.5, h * 0.58], [w * 0.28, h * 0.92]], h * 0.08, INK.green, {cap: 'round'}); p.line([[w * 0.5, h * 0.58], [w * 0.74, h * 0.9]], h * 0.08, INK.green, {cap: 'round'}); p.line([[w * 0.5, h * 0.3], [w * 0.22, h * 0.5]], h * 0.06, INK.green, {cap: 'round'}); p.line([[w * 0.5, h * 0.3], [w * 0.8, h * 0.46]], h * 0.06, INK.green, {cap: 'round'}); }
 

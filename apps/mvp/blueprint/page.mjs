@@ -21,6 +21,12 @@ import {loadBaked, buildBaked} from './bkit.mjs';
 import {createSheet, patchLast} from './sheet.mjs';
 import {createPanel} from './panel.mjs';
 import {createOutside} from './outside.mjs';
+import {createTown, MODELS, KITS} from './town.mjs';
+import {markShip} from './ship-marks.mjs';
+import {createWalk} from './walk.mjs';
+import {createState, STATES} from './ship-state.mjs';
+import {CELLS} from './ship-plan.mjs';
+import {loadCases, whole, dress} from '../src/cases.mjs';
 import {WORLDS} from './yard-model.mjs';
 import {cardOf, createQuality, setQuality, plainEnv} from './quality.mjs';
 import binUrl from './bp_hall_parts.bin';
@@ -60,7 +66,9 @@ scene.fog = new THREE.FogExp2(0x000000, 0);
 patchAir();
 { const A = airUniform.value; A.set([0, 1, 0, 0, SUN.x, SUN.y, SUN.z, 350, 0.150, 0.150, 0.160, 1 / 2400, 0.46, 0.29, 0.15, 25, 900, 0, 0, 0]); }
 
-await Promise.all([loadModels(['ship']), loadKits(['cabin']), loadPeople()]);
+// Outside the gate stands the game's own city; ?out=yard: the port counted from the day's cargo, on level ground.
+const YARD = Q.get('out') === 'yard';
+await Promise.all([loadModels(YARD ? ['ship'] : ['ship', ...MODELS]), loadKits(YARD ? ['cabin'] : ['cabin', ...KITS]), loadPeople(), loadCases()]);
 const kit = await (EYE ? loadBaked(binEye, webpEye, headEye) : loadBaked(binUrl, webpUrl, head));
 note('files loaded');
 
@@ -130,8 +138,13 @@ const ship = buildShip();
 ship.group.position.set(SHIP.at[0], 3.5, SHIP.at[1]);
 ship.group.rotation.y = Math.PI;
 world.add(ship.group); ship.cabin.material.envMap = env0;
-const shipState = {stair: 1, cargoDoor: 1, gear: 1, landingLights: 0, interiorLights: 1, thrust: {main: 0, vtol: 0}, cells: [true, false, true, false, false, true]};
-ship.set(shipState);
+// Two boxes are aboard: the lamp of a cell burns only where a box stands.
+const LOADED = [1, 4];
+ship.set({stair: 1, cargoDoor: 1, bayDoor: 1, gear: 1, landingLights: 0, interiorLights: 1, thrust: {main: 0, vtol: 0}, cells: CELLS.map((_, i) => LOADED.includes(i))});
+{ const m = dress(new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.5, metalness: 0.06})); for (const i of LOADED) { const q = new THREE.Mesh(whole(i === 1 ? 'crate' : 'sealed'), m), b = q.geometry.boundingBox; q.position.set(CELLS[i].x, -2.5 - b.min.y, CELLS[i].z); q.rotation.y = CELLS[i].x > 0 ? -Math.PI / 2 : Math.PI / 2; ship.group.add(q); } }
+const skin = markShip(ship, {owner: Q.get('owner') ?? 'teal'});
+const state = createState({world, ship});
+state.set(Q.get('state') in STATES ? Q.get('state') : 'stand'); state.update(0, 0, true);
 
 const at = (F, t, d) => { const p = F.p(t, 0, d); return [p[0], p[2]]; };
 const face = (dx, dz) => Math.atan2(-dx, -dz);
@@ -167,13 +180,15 @@ const sheet = createSheet(air, S.draw, {axes, norms: N});
 // ---------- the port outside: counted from the day's cargo ----------
 
 const flow = {boxes: Number(Q.get('boxes') ?? 100), world: Q.get('world') in WORLDS ? Q.get('world') : 'core'};
-const port = createOutside({head, glow: {day: 6, day2: 2.2, warm: 2, window: 1.2, red: 4, cyan: 3, amber: 3}, cut: hall.cut, world, air, shadows});
-note('people, air'); port.now.env = env0; port.set(flow);
+note('people, air');
+const port = YARD ? createOutside({head, glow: {day: 6, day2: 2.2, warm: 2, window: 1.2, red: 4, cyan: 3, amber: 3}, cut: hall.cut, world, air, shadows}) : null;
+const town = YARD ? null : createTown({world, env: env0});
+if (port) { port.now.env = env0; port.set(flow); } else { shadows.apply(town.root); lamps.adopt(town.root); markAdditive(town.root); }
 // A second ship of the same make waits on the next table.
 const guest = buildShip(); guest.group.rotation.y = 0.0; guest.set({stair: 0, cargoDoor: 0, gear: 1, landingLights: 0, interiorLights: 1, thrust: {main: 0, vtol: 0}, cells: [true, true, true, true, true, true]});
-const seat = () => { const p = port.now.P.pads[1]; guest.group.visible = !!p; if (p) guest.group.position.set(p[0], 3.5, p[1]); };
+const seat = () => { const p = port?.now.P.pads[1]; guest.group.visible = !!p; if (p) guest.group.position.set(p[0], 3.5, p[1]); };
 seat(); world.add(guest.group); guest.cabin.material.envMap = env0; shadows.apply(guest.group); lamps.adopt(guest.group);
-note('port built');
+note('outside built');
 
 const quality = createQuality({renderer, card, fixed: Q.has('lines') ? Number(Q.get('lines')) : null, start: Q.has('step') ? Number(Q.get('step')) : null, apply: () => { resize(); panel?.speed(); }});
 let panel = null;
@@ -184,17 +199,32 @@ addEventListener('resize', resize); resize();
 
 const shopEye = (t, y, d, dt = 0, pitch = -8) => { const p = shopAt.p(t, y, d); return {eye: p, yaw: Math.atan2(shopAt.n[0], shopAt.n[1]) / rad + dt, pitch}; };
 export const VIEWS = {
-  bench: {...shopEye(7.55, 1.66, 3.7, 27, -11), name: 'Рабочее место'},
-  shop: {...shopEye(6.2, 1.72, 8.8, 0, -5), name: 'Мастерская'},
-  hand: {...shopEye(4.62, 1.66, 1.5, -34, -30), name: 'Верстак вблизи'},
-  hangar: {eye: [-17.4, 1.72, 32.6], yaw: -40, pitch: 3, fov: 56, name: 'Ангар'},
-  service: {eye: [-14.2, 1.72, 9.6], yaw: 226, pitch: 2, name: 'Обслуживание корабля'},
-  above: {eye: [21.6, 9.2, 33.5], yaw: 42, pitch: -22, name: 'Сверху'},
-  plan: {eye: [0, 178, 15.2], yaw: 0, pitch: -89.9, cut: 3.6, fov: 17, name: 'План ангара'},
-  gate: {eye: [6.6, 1.75, 30.6], yaw: 171, pitch: 3, name: 'Из ангара в порт', port: true},
-  apron: {eye: [-26.5, 1.75, 93], yaw: 187, pitch: 5, name: 'Порт с земли', port: true},
-  tower: {eye: [-22, 31.7, 86.3], yaw: 186, pitch: -13, name: 'Порт с башни', port: true},
-  general: {eye: [0, 1150, 150], yaw: 180, pitch: -89.9, fov: 17, name: 'Генплан порта', port: true},
+  bench: {...shopEye(7.55, 1.66, 3.7, 27, -11), name: 'Рабочее место', group: 'Ангар'},
+  shop: {...shopEye(6.2, 1.72, 8.8, 0, -5), name: 'Мастерская', group: 'Ангар'},
+  hand: {...shopEye(4.62, 1.66, 1.5, -34, -30), name: 'Верстак вблизи', group: 'Ангар'},
+  hangar: {eye: [-17.4, 1.72, 32.6], yaw: -40, pitch: 3, fov: 56, name: 'Ангар', group: 'Ангар'},
+  service: {eye: [-14.2, 1.72, 9.6], yaw: 226, pitch: 2, name: 'Обслуживание', group: 'Ангар'},
+  above: {eye: [21.6, 9.2, 33.5], yaw: 42, pitch: -22, name: 'Сверху', group: 'Ангар'},
+  plan: {eye: [0, 178, 15.2], yaw: 0, pitch: -89.9, cut: 3.6, fov: 17, name: 'План', group: 'Ангар'},
+  side: {eye: [-11.4, 1.7, 21.4], yaw: -57, pitch: 11, fov: 60, name: 'Борт', group: 'Корабль'},
+  podtop: {eye: [-7.9, 6.3, 23.4], yaw: -28, pitch: -27, fov: 60, name: 'Верх гондолы', group: 'Корабль'},
+  nose: {eye: [3.3, 1.7, 33.2], yaw: 21, pitch: 5, fov: 56, name: 'Нос и трап', group: 'Корабль'},
+  tail: {eye: [-3.4, 1.7, 1.6], yaw: 201, pitch: 9, name: 'Корма', group: 'Корабль'},
+  hold: {eye: [0.2, 2.68, 9.5], yaw: 180, pitch: -15, fov: 74, name: 'Трюм', group: 'Корабль'},
+  corridor: {eye: [0.1, 2.68, 24.4], yaw: 2, pitch: -13, fov: 74, name: 'Коридор', group: 'Корабль'},
+  living: {eye: [-0.45, 4.98, 17.1], yaw: 199, pitch: -9, fov: 74, name: 'Каюта', group: 'Корабль'},
+  ...(YARD ? {
+  gate: {eye: [6.6, 1.75, 30.6], yaw: 171, pitch: 3, name: 'Из ангара в порт', port: true, group: 'Порт'},
+  apron: {eye: [-26.5, 1.75, 93], yaw: 187, pitch: 5, name: 'Порт с земли', port: true, group: 'Порт'},
+  tower: {eye: [-22, 31.7, 86.3], yaw: 186, pitch: -13, name: 'Порт с башни', port: true, group: 'Порт'},
+  general: {eye: [0, 1150, 150], yaw: 180, pitch: -89.9, fov: 17, name: 'Генплан порта', port: true, group: 'Порт'},
+  } : {
+  gate: {eye: [6.6, 1.75, 30.6], yaw: 171, pitch: 3, name: 'Из ангара', port: true, group: 'Город'},
+  arm: {eye: [60, 14, 160], yaw: 28, pitch: -6, name: 'Ангары над Расколом', port: true, group: 'Город'},
+  air: {eye: [-420, 420, 760], yaw: -34, pitch: -20, name: 'Порт с воздуха', port: true, group: 'Город'},
+  high: {eye: [-2600, 2600, 5200], yaw: -38, pitch: -28, name: 'Город с высоты', port: true, group: 'Город'},
+  city: {eye: [600, 26000, 0], yaw: 0, pitch: -89.9, fov: 46, name: 'Генплан', port: true, group: 'Город'},
+  }),
 };
 
 // ---------- moving about ----------
@@ -209,20 +239,17 @@ function go(name, soft = true) {
   let turn = v.yaw * rad - look.yaw; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
   fly = {t: 0, from: eye.clone(), to: new THREE.Vector3(...v.eye), yaw: look.yaw, turn, pitch: look.pitch, tilt: v.pitch * rad - look.pitch, cut: v.cut ?? 1e3, was: cut, fov: camera.fov, lens: (v.fov ?? FOV) - camera.fov};
 }
-// What a person cannot walk through: the drawing's own boxes, and the ship.
-const solid = [];
-for (const o of S.ops) if (o[0] === 'box') { const [, a, b, m] = o, lo = a.map((v, i) => Math.min(v, b[i])), hi = a.map((v, i) => Math.max(v, b[i])); if (hi[1] > 0.4 && lo[1] < 1.6 && !m.startsWith('mark_')) solid.push([lo[0], lo[2], hi[0], hi[2]]); }
-solid.push([-2.4, 11, 2.4, 23]); for (const [x, z] of SHIP.gear) solid.push([x - 0.35, z - 0.45, x + 0.35, z + 0.45]);
-function stop(x, z) {
-  const list = z > 37.4 ? port.now.feet : solid;
-  for (let n = 0; n < 3; n++) for (const b of list) {
+// What a person cannot walk through, and what is a floor: the drawing's own boxes (walk.mjs).
+const walk = createWalk({S, ship, more: LOADED.map((i) => ({lo: [-CELLS[i].x - 0.55, 1, 18 - CELLS[i].z - 0.55], hi: [-CELLS[i].x + 0.55, 2.2, 18 - CELLS[i].z + 0.55]}))});
+function stop(x, z) {      // the port's own boxes, on level ground
+  for (let n = 0; n < 3; n++) for (const b of port.now.feet) {
     const px = Math.max(b[0], Math.min(b[2], x)), pz = Math.max(b[1], Math.min(b[3], z)), dx = x - px, dz = z - pz, r = Math.hypot(dx, dz), R = 0.26;
-    if (r >= R) continue;
-    if (r > 1e-6) { x = px + dx / r * R; z = pz + dz / r * R; }
-    else { const m = [x - b[0], b[2] - x, z - b[1], b[3] - z], i = m.indexOf(Math.min(...m)); if (i === 0) x = b[0] - R; else if (i === 1) x = b[2] + R; else if (i === 2) z = b[1] - R; else z = b[3] + R; }
+    if (r < R && r > 1e-6) { x = px + dx / r * R; z = pz + dz / r * R; } else if (r < R) { const m = [x - b[0], b[2] - x, z - b[1], b[3] - z], i = m.indexOf(Math.min(...m)); if (i === 0) x = b[0] - R; else if (i === 1) x = b[2] + R; else if (i === 2) z = b[1] - R; else z = b[3] + R; }
   }
   return [x, z];
 }
+let told = null;           // the rule that has just worked on the person
+const was = new THREE.Vector3();
 function move(dt) {
   if (fly) {
     fly.t = Math.min(1, fly.t + dt / 1.5);
@@ -233,11 +260,15 @@ function move(dt) {
     return;
   }
   const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0), s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-  if (!f && !s) return;
+  if (!f && !s) { if (cut > 100 && eye.y < 8 && eye.z < 37.4) { was.copy(eye); told = state.act(eye, was, dt); } return; }
+  was.copy(eye);
   const v = (keys.has('ShiftLeft') ? 5 : 2.2) * dt / Math.hypot(f, s), c = Math.cos(look.yaw), n = Math.sin(look.yaw);
-  let x = eye.x + (-n * f + c * s) * v, z = eye.z + (-c * f - n * s) * v;
-  if (cut > 100) { [x, z] = stop(x, z); eye.y += (1.68 - eye.y) * Math.min(1, dt * 4); }
-  eye.x = Math.max(-128, Math.min(128, x)); eye.z = Math.max(-9, Math.min(port.now.P.end + 50, z));
+  const dx = (-n * f + c * s) * v, dz = (-c * f - n * s) * v;
+  if (cut <= 100) { eye.x = Math.max(-40, Math.min(40, eye.x + dx)); eye.z = Math.max(-14, Math.min(50, eye.z + dz)); return; }
+  if (port && eye.z > 37.4) { [eye.x, eye.z] = stop(eye.x + dx, eye.z + dz); eye.x = Math.max(-128, Math.min(128, eye.x)); eye.z = Math.min(port.now.P.end + 50, eye.z); eye.y += (1.68 - eye.y) * Math.min(1, dt * 4); told = null; return; }
+  if (eye.y > 14 || eye.z > 60) { const k = Math.max(1, eye.y / 12); eye.x += dx * k; eye.z += dz * k; told = null; return; }      // over the city the eyes fly level
+  walk.step(eye, dx, dz); eye.z = Math.max(-9, eye.z); if (!port) eye.z = Math.min(town.edge, eye.z);
+  told = state.act(eye, was, dt); walk.settle(eye, dt);
 }
 {
   let drag = null;
@@ -255,16 +286,16 @@ function move(dt) {
 
 const draw = {want: Number(Q.get('draw') ?? 0), open: 0, full: 0};
 let marks = Q.get('marks') !== '0';
-const setMarks = (v) => { marks = v; for (const r of hall.rooms) for (const q of [r.words, r.lines]) if (q) q.visible = v; };
+const setMarks = (v) => { marks = v; for (const r of hall.rooms) for (const q of [r.words, r.lines]) if (q) q.visible = v; skin.show(v); };
 setMarks(marks);
 const REACH = 900;
 if (draw.want) { draw.open = REACH; draw.full = draw.want === 2 ? 1 : 0; }
 
 panel = createPanel({
   views: VIEWS, plan: found, game: {...cost(BY_EYE), at: BY_EYE}, eye: EYE, swap: () => { Q.set('set', EYE ? 'plan' : 'eye'); Q.set('view', panel.now.view ?? 'hangar'); Q.set('draw', draw.want); location.search = Q; }, count: S.count, inks: S.inks.length, draw: S.draw, norms: N,
-  flow, worlds: WORLDS, chain: () => port.now.P.c, setFlow: (o) => { Object.assign(flow, o); port.set(flow); seat(); panel.calc(); },
+  flow, worlds: WORLDS, chain: port && (() => port.now.P.c), setFlow: (o) => { Object.assign(flow, o); port.set(flow); seat(); panel.calc(); },
   speed: () => `Рисует ${card.name}, ${quality.now().lines} строк.${card.weak ? ' Это слабая карта. Если в ноутбуке есть вторая, быстрая: Параметры Windows → Система → Дисплей → Графика → добавить браузер → «Высокая производительность», потом перезапустить браузер.' : ''}`,
-  go: (n) => go(n), setDraw: (v) => { if (v && !draw.want) draw.open = 0; draw.want = v; panel.set({draw: v}); }, setMarks: (v) => { setMarks(v); panel.set({marks: v}); },
+  states: STATES, state: state.now, setState: (s) => { state.set(s); }, go: (n) => go(n), setDraw: (v) => { if (v && !draw.want) draw.open = 0; draw.want = v; panel.set({draw: v}); }, setMarks: (v) => { setMarks(v); panel.set({marks: v}); },
 });
 if (Q.get('ui') === '0') panel.root.style.display = 'none';
 addEventListener('keydown', (e) => {
@@ -287,7 +318,7 @@ panel.set({view, draw: draw.want, marks});
 
 const pm = new THREE.PMREMGenerator(renderer), cube = new THREE.WebGLCubeRenderTarget(256, {type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter});
 cube.texture.colorSpace = THREE.LinearSRGBColorSpace; cube.isXRRenderTarget = true;
-const shots = [...hall.keys(), 'port'];
+const shots = [...hall.keys(), 'port'], light = (t) => { (port ?? town).light(t); guest.cabin.material.envMap = t; };
 /** One room's picture; the page takes one every few frames, so nothing stands still. */
 function capture(key) {
   const b = key === 'port' ? {at: new THREE.Vector3(4, 7, 62)} : boxes[key], cam = new THREE.CubeCamera(0.05, 5000, cube);
@@ -296,19 +327,29 @@ function capture(key) {
   cam.update(renderer, scene); shadows.after();
   const t = pm.fromCubemap(cube.texture).texture;
   if (key !== 'port') hall.reflect(key, t);
-  if (key === 'port') { port.light(t); guest.cabin.material.envMap = t; }
+  if (key === 'port') light(t);
   if (key === 'hall') { scene.environment = t; ship.cabin.material.envMap = t; }
 }
 
 // ---------- the frame ----------
 
 const quat = new THREE.Quaternion(), ax = new THREE.Vector3(1, 0, 0), ay = new THREE.Vector3(0, 1, 0), frame = {x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1]};
+/** What is written where the person looks, or what holds where the person stands: every mark is one thing with a rule. */
+const ways = new THREE.Vector3(), zero = new THREE.Vector3();
+function readRule() {
+  if (cut < 100 || !marks || eye.y > 12) return null;
+  const m = skin.seen(zero, camera.getWorldDirection(ways)); if (m) return m;
+  if (eye.y > 2.2) return null;
+  const on = (S.rules ?? []).filter((q) => q.r && eye.x > q.r[0] && eye.x < q.r[2] && eye.z > q.r[1] && eye.z < q.r[3]).sort((a, b) => (a.r[2] - a.r[0]) * (a.r[3] - a.r[1]) - (b.r[2] - b.r[0]) * (b.r[3] - b.r[1]))[0];
+  return on ? {say: on.name, rule: on.says, from: null} : null;
+}
 let hold = false, last = null, frames = 0, still = Q.has('t') ? Number(Q.get('t')) : null;
 function place(t, dt) {
   camera.quaternion.setFromAxisAngle(ay, look.yaw).multiply(quat.setFromAxisAngle(ax, look.pitch)); camera.updateMatrixWorld();
   world.position.copy(eye).negate(); world.updateMatrixWorld(true);
   const e = eye.toArray(), room = hall.at(...e), inHall = !room || room.sun;
-  people.update(t, e);
+  people.update(t, e); state.update(dt, t, still !== null); town?.update(dt, e);
+  if (town) town.root.visible = cut > 100;
   for (const r of hall.rooms) { const u = [r.mesh].map((q) => q.material.userData.own.uKitEye.value); u.forEach((v) => v.copy(eye)); }
   lamps.update();
   const c = hall.light(e[0], 1.4, e[2])?.c ?? [0.2, 0.2, 0.2], out = eye.z > HALL.z1 + 1, up = cut < 100;
@@ -336,8 +377,9 @@ function tick(now) {
   air.render(scene, {after: shadows.after});
   const on = D2 || draw.open > 0 ? 1 : 0;
   if (!wide) sheet.render(renderer, camera, eye.toArray(), draw.open, on, t, cut < 100 ? 1e4 : 40);
-  if (wide || both) port.now.sheet.render(renderer, camera, eye.toArray(), draw.open, on, t, high ? 1e4 : 400);
+  if (port && (wide || both)) port.now.sheet.render(renderer, camera, eye.toArray(), draw.open, on, t, high ? 1e4 : 400);
   frames++;
+  if (frames % 6 === 0) panel.tip(told ?? readRule());
   if (frames < 6) note(`frame ${frames}`);
   if (shots.length && (frames % 4 === 0 || still !== null)) { capture(shots.shift()); if (!shots.length) { cube.dispose(); pm.dispose(); note('reflections captured'); } }
   if (!hold) { quality.frame(shots.length ? 0 : dt * 1000); requestAnimationFrame(tick); }
@@ -371,7 +413,7 @@ const warmTri = new THREE.BufferGeometry(); warmTri.setAttribute('position', new
   renderer.shadowMap.autoUpdate = true;
   note('sent to the card');
 }
-window.__bp = {tick, quality, card, air, tri: warmTri, set hold(v) { hold = v; if (!v) requestAnimationFrame(tick); }, port, flow, eye, look, go, draw, setMarks, hall, S, plan, renderer, get frames() { return frames; }, info: () => ({calls: renderer.info.render.calls, tris: renderer.info.render.triangles, scale: hall.sheet.scale}), sheet: hall.sheet, scene, camera, set cut(v) { cut = v; }};
+window.__bp = {tick, town, quality, card, air, tri: warmTri, set hold(v) { hold = v; if (!v) requestAnimationFrame(tick); }, port, flow, eye, look, go, draw, setMarks, hall, S, plan, renderer, get frames() { return frames; }, info: () => ({calls: renderer.info.render.calls, tris: renderer.info.render.triangles, scale: hall.sheet.scale}), sheet: hall.sheet, scene, camera, set cut(v) { cut = v; }};
 if (still !== null) while (shots.length) tick(performance.now());
 document.body.dataset.ready = '1'; if (still !== null) document.body.dataset.still = '1';
 requestAnimationFrame(tick);

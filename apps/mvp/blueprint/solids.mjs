@@ -134,7 +134,7 @@ export class Frame {
     const n = [U[1] * V[2] - U[2] * V[1], U[2] * V[0] - U[0] * V[2], U[0] * V[1] - U[1] * V[0]];
     const p0 = c.map((q, i) => q - U[i] * w / 2 - V[i] * h / 2);
     const id = this.S.inks.length;
-    this.S.inks.push({id, p0, u: U, v: V, n, w, h, art, glow: o.glow ?? 0, ppm: o.ppm ?? 256, rough: o.rough ?? 0.5});
+    this.S.inks.push({id, p0, u: U, v: V, n, w, h, art, glow: o.glow ?? 0, ppm: o.ppm ?? 256, rough: o.rough ?? 0.5, say: o.say});
     const lift = o.lift ?? 0.0014, q = p0.map((a, i) => a + U[i] * w + V[i] * h + n[i] * lift);
     this.S.op('ink', p0, q, n.map(Math.round), id, o.dens ?? 0);
     return this;

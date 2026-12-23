@@ -4,6 +4,7 @@
 //
 //   in → rack «ПРИНЯТО» → the trolley's place → crane → bench → test stand → rack «ГОТОВО» → store
 //                                                                   ↘ box «БРАК» → waste
+import {Paint} from './paint.mjs';
 import {N} from './norms.mjs';
 import {INK, words, arrow, keepClear, tag, flowTag, zone} from './pen.mjs';
 import {BOARD, TOOLS, MAT, shadowBoard, benchMat, kanban, stepScreen, testScreen, volt, flame, level} from './shop-art.mjs';
@@ -187,7 +188,6 @@ function logistics(S, F) {
   const hk = e(1.42); F.tilt(hk[0], 2.88, hk[1], 0.3, 0.16, 0.14, 'dark', {ry: -a, cut: 0.02}); F.tilt(hk[0], 2.88, hk[1], 0.2, 0.1, 0.145, 'orange', {ry: -a, cut: 0.01});
   F.tube([hk[0], 1.72, hk[1]], [hk[0], 2.82, hk[1]], 0.007, 'steel', 8, {caps: false}); F.box(hk[0] - 0.05, hk[0] + 0.05, 1.58, 1.74, hk[1] - 0.03, hk[1] + 0.03, 'mark_y', 0.012); F.tube([hk[0], 1.5, hk[1]], [hk[0], 1.58, hk[1]], 0.012, 'steel', 10);
   F.box(hk[0] - 0.2, hk[0] + 0.2, 1.46, 1.5, hk[1] - 0.03, hk[1] + 0.03, 'orange', 0.008); for (const s of [-0.17, 0.17]) F.tube([hk[0] + s, 1.32, hk[1]], [hk[0] + s, 1.47, hk[1]], 0.008, 'steel', 8);
-  F.arc(c[0], c[1], R - 0.04, R + 0.04, 0.03, 1.72, 'mark_y', {dash: 0.32, gap: 0.16});
   F.ink(3.2, 0, 3.72, 1.24, 0.17, 'floor', words('КРАН 125 КГ', 0.1, {color: INK.yellow}), {ppm: 300});
   // The trolley on its place: the paint keeps the place when it is away.
   const T = {t0: 2.65, t1: 3.75, d0: 1.28, d1: 1.94};
@@ -204,6 +204,8 @@ function logistics(S, F) {
     F.ink((a0 + a1) / 2, 0, 7.5, 1.2, 0.2, 'floor', words(s, 0.11), {ppm: 300});
   }
   F.ink(6.3, 0, 6.6, 2.7, 0.7, 'floor', zone('Р-1', 'РАБОЧЕЕ МЕСТО'), {ppm: 200});
+  // The crane's reach is laid last: its dashes give way to the lanes.
+  { const P = new Paint(F), l = N.lineW.v; for (const [q, d] of [[2.5, 2.5], [2.5 + LANE - l, 2.5], [9.6, 1.75], [9.6 + LANE - l, 1.75]]) P.keep(q, d, q + l, 7.9); P.keep(2.58, 3.63, 3.82, 3.81); P.ring(c[0], c[1], R - 0.04, R + 0.04, 0.03, 1.72, 'mark_y', {dash: 0.32, gap: 0.16}); }
   // The place of work: a yellow line the trolleys do not cross.
   F.line(4.12, 9.4, 2.18, 2.255, 'mark_y'); F.line(4.12, 4.195, 1.1, 2.18, 'mark_y');
 }
@@ -237,21 +239,21 @@ function stand(S, F) {
 
 function safety(S, F) {
   S.dens = 36;
-  const L = F.sub(WALL, D, 0, 'left'), R = F.sub(W - WALL, 0, 0, 'right');
+  const L = F.sub(WALL, D, 0, 'left'), R = F.sub(W - WALL, -0.55, 0, 'right');
   // The switchboard: the floor before it stays empty, and says why.
   const e0 = D - 5.3, e1 = D - 4.2, m = (e0 + e1) / 2;
   L.box(e0, e1, 0.1, 2.05, 0, 0.42, 'panel', 0.016); L.box(e0 + 0.02, m - 0.004, 0.14, 2.01, 0.41, 0.436, 'panelw', 0.01); L.box(m + 0.004, e1 - 0.02, 0.14, 2.01, 0.41, 0.436, 'panelw', 0.01); L.box(e0, e1, 0, 0.1, 0.02, 0.38, 'dark', 0);
   L.box(m - 0.07, m - 0.045, 0.95, 1.2, 0.43, 0.455, 'dark', 0.006); L.ink(e0 + 0.28, 1.62, 0.436, 0.24, 0.21, 'wall', volt, {ppm: 600}); L.ink(e1 - 0.28, 1.62, 0.436, 0.36, 0.14, 'wall', tag(['ЩИТ Р', '400 В'], '#1a1d20'), {ppm: 600});
   for (let i = 0; i < 4; i++) L.box(e1 - 0.42, e1 - 0.12, 0.4 + i * 0.04, 0.415 + i * 0.04, 0.434, 0.44, 'dark', 0);
   for (const t of [e0 + 0.3, e0 + 0.5]) L.tube([t, 2.05, 0.2], [t, H, 0.2], 0.04, 'steel', 14, {caps: false});
-  F.ink(0.44 + N.panelClear.v / 2, 0, 4.75, 1.1, N.panelClear.v, [[0, 0, 1], [1, 0, 0]], keepClear(INK.yellow, ['НЕ СТАВИТЬ', 'ЩИТ 400 В'], 0.13, 0.2), {ppm: 220});
+  F.ink(1.5, 0, 4.75, 1.1, N.panelClear.v - 0.06, [[0, 0, 1], [1, 0, 0]], keepClear(INK.yellow, ['НЕ СТАВИТЬ', 'ЩИТ 400 В'], 0.13, 0.2), {ppm: 220});
   // The queue of the day, where the next unit is taken from.
   L.box(5.0, 6.9, 1.2, 2.36, 0.02, 0.05, 'dark', 0.01); L.ink(5.95, 1.78, 0.05, 1.8, 1.06, 'wall', kanban, {ppm: 620, glow: 0.25});
   // The fire point at the mouth.
   R.box(7.0, 7.62, 0.45, 2.3, 0.02, 0.045, 'mark_r', 0.012); R.tube([7.2, 0.62, 0.16], [7.2, 1.12, 0.16], 0.085, 'mark_r', 24); R.ball([7.2, 1.12, 0.16], 0.085, 'mark_r', 20); R.tube([7.2, 1.18, 0.16], [7.2, 1.27, 0.16], 0.026, 'dark', 14); R.box(7.13, 7.27, 1.26, 1.29, 0.13, 0.27, 'dark', 0.006);
   R.hose([[7.22, 1.24, 0.18], [7.32, 1.22, 0.22], [7.34, 1.0, 0.24], [7.31, 0.8, 0.2]], 0.014, 'black', 8, 0.05); R.tube([7.2, 0.86, 0.16], [7.2, 1.02, 0.16], 0.0865, 'panelw', 24, {caps: false}); R.box(7.4, 7.56, 1.3, 1.5, 0.045, 0.09, 'mark_r', 0.01); R.tube([7.48, 1.4, 0.09], [7.48, 1.4, 0.1], 0.035, 'panelw', 18);
   R.ink(7.31, 2.02, 0.045, 0.5, 0.42, 'wall', flame, {ppm: 400});
-  F.ink(W - 0.45, 0, 7.31, 0.62, 0.8, [[0, 0, -1], [-1, 0, 0]], keepClear(INK.red, null, 0, 0.14), {ppm: 260});
+  F.ink(W - 0.54, 0, 6.76, 0.62, 0.8, [[0, 0, -1], [-1, 0, 0]], keepClear(INK.red, null, 0, 0.14), {ppm: 260});
 }
 
 /** The drawing over the scene: what was counted, and from what. */
@@ -260,7 +262,7 @@ function sheet(S, F) {
   F.dim([b.t0, b.h, b.d1 + 0.15], [b.t1, b.h, b.d1 + 0.15], 'benchL').dim([b.t0 - 0.12, 0, b.d1], [b.t0 - 0.12, b.h, b.d1], 'benchH').dim([7.25, 0, b.d1], [7.25, 0, b.d1 + N.standDepth.v], 'standDepth').dim([8.0, b.h, 0.95], [8.0, N.reachTop.v, 0.95], 'reachTop');
   F.dim([2.5, 0, 5.5], [2.5 + LANE, 0, 5.5], 'people').dim([0.44, 0, 5.45], [0.44 + c, 0, 5.45], 'panelClear').dim([0, 0, 7.95], [W, 0, 7.95], 'module').dim([2.35, 0.01, 0.42], [2.35 + N.jibR.v * Math.cos(1.5), 0.01, 0.42 + N.jibR.v * Math.sin(1.5)], 'jibR');
   F.zone('hands', 'РУКИ, ЧАСТО', 4.7, 6.5, 0.3, 0.92, {y0: b.h, y1: N.reachEasy.v, why: 'reachEasy', label: [4.35, 1.3, 0.9]}).zone('hands2', 'РУКИ, РЕДКО', 4.35, 6.85, 0.05, 0.92, {y0: b.h, y1: N.reachTop.v, why: 'reachTop', label: [4.7, 2.2, 0.9]});
-  F.zone('body', 'ЧЕЛОВЕК', 4.6, 6.6, b.d1, b.d1 + N.standDepth.v, {y1: 1.95, why: 'standDepth', label: [6.6, 0.12, 1.92]}).zone('clear', 'ПУСТО', 0.44, 0.44 + c, 4.2, 5.3, {y1: 2.05, why: 'panelClear'}).zone('clear', 'ПУСТО', 11.15, 11.95, 7.0, 7.62, {y1: 2.0, why: 'fire'});
+  F.zone('body', 'ЧЕЛОВЕК', 4.6, 6.6, b.d1, b.d1 + N.standDepth.v, {y1: 1.95, why: 'standDepth', label: [6.6, 0.12, 1.92]}).zone('clear', 'ПУСТО', 0.44, 0.44 + c, 4.2, 5.3, {y1: 2.05, why: 'panelClear'}).zone('clear', 'ПУСТО', 11.15, 11.95, 6.45, 7.07, {y1: 2.0, why: 'fire'});
   F.zone('people', 'ПРОХОД', 4.2, 9.4, 2.3, 2.3 + N.people.v, {why: 'people'});
   F.flow('unit', 'узел', [[3.2, 0.02, 9.5], [3.2, 0.02, 2.3], [3.2, 0.9, 1.6], [3.3, 1.9, 1.5], [4.6, 1.9, 0.8], [5.4, 1.0, 0.52], [7.0, 1.0, 0.52], [8.7, 1.0, 0.62], [9.2, 1.0, 1.35], [10.3, 0.02, 2.0], [10.3, 0.02, 3.4], [11.5, 0.6, 3.5]], 8);
   F.flow('waste', 'брак', [[9.2, 1.0, 1.2], [9.9, 0.9, 1.1], [10.4, 0.8, 0.5]], 1);

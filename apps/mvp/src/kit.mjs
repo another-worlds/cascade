@@ -427,7 +427,7 @@ uniform vec3 uKitCol[${N.length}]; uniform vec3 uKitPar[${N.length}];`)
     if (kits[name].drawn) drawSurface(sh, id);
   };
   m.userData.eye = uniforms.uKitEye.value;
-  m.userData.dim = uniforms.uKitDim;
+  m.userData.dim = uniforms.uKitDim; m.userData.light = uniforms.uKitLight; m.userData.range = head.range;
   // The city's kits have one list of materials (models/city.py): one program draws them all.
   m.customProgramCacheKey = () => `kit:${kits[name].drawn ? 'city' : name}`;
   return m;

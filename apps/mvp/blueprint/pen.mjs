@@ -35,7 +35,7 @@ export class Pen {
   /** Slanted stripes in a box: a place that stays empty. */
   hatch(x, y, w, h, step, t, color) {
     const {g, k} = this; g.save(); g.beginPath(); g.rect(x * k, y * k, w * k, h * k); g.clip(); g.strokeStyle = color; g.lineWidth = t * k; g.beginPath();
-    for (let c = -h; c < w + h; c += step * Math.SQRT2) { g.moveTo((x + c) * k, (y + h) * k); g.lineTo((x + c + h) * k, y * k); }
+    for (let c = -h - t; c < w + h; c += step * Math.SQRT2) { g.moveTo((x + c - t) * k, (y + h + t) * k); g.lineTo((x + c + h + t) * k, (y - t) * k); }
     g.stroke(); g.restore(); return this;
   }
   /** A dimension with its number, as on a drawing: from a to b. */

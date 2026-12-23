@@ -9,7 +9,6 @@ import {SOURCE} from '../src/game/lights.mjs';
 import {Pen} from './pen.mjs';
 
 const GLOW = {warm: 5, cold: 4.2, day: 4.2, amber: 3, red: 2.6, cyan: 1.6, window: 0.9, furnace: 5, pink: 4, green: 2.4, blue: 4};
-const SHEET = 4096;
 
 export async function loadBaked(binUrl, webpUrl, head) {
   const [bytes, webp] = await Promise.all([fileBytes(binUrl), fileBytes(webpUrl)]);
@@ -21,8 +20,8 @@ export async function loadBaked(binUrl, webpUrl, head) {
 
 // ---------- the paint ----------
 
-/** Every ink of the drawing on one sheet: the texture and a table that says where each lies. */
-export function paintSheet(inks) {
+/** Every ink of the drawing on one sheet (`SHEET` texels wide): the texture and a table that says where each lies. */
+export function paintSheet(inks, SHEET = 4096) {
   let k = 1, place;
   for (;;) {
     const list = inks.map((q) => ({q, w: Math.max(4, Math.ceil(q.w * q.ppm * k)), h: Math.max(4, Math.ceil(q.h * q.ppm * k))})).sort((a, b) => b.h - a.h);
