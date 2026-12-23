@@ -5,7 +5,7 @@
 // mushroom on the plinth is the power, pressed it stays down.
 import {THREE, C, DEG, PI, slab, plateOf, heads, socket, name, lathe, cyl, tube, pull, print, geo, part, line, lerp, clamp} from './common.mjs';
 
-const UP = 0.225, NOTCH = 36 * DEG, SLOPE = Math.atan2(0.062, 0.18);
+const UP = 0.225, NOTCH = 36 * DEG, WELL = -0.165, DESK = 0.165, SLOPE = 38 * DEG;
 /** A card on its edge along +z from the drum's core. */
 function card(k, {bad = false, tab = false, n = 0} = {}) {
   k.box([-0.0035, 0.014, 0.046], [0.0035, 0.142, 0.104], bad ? C.ash : C.pcb, 0.0015);
@@ -17,28 +17,31 @@ function card(k, {bad = false, tab = false, n = 0} = {}) {
   if (tab) { k.box([-0.0075, 0.064, 0.106], [0.0075, 0.092, 0.127], bad ? C.ash : C.orange, 0.003); }
 }
 export default {
-  id: 'computer', eye: [0, 0.66, 0.86], look: [0, 0.03, 0.09], size: 0.24, tester: [0.44, 0.10, 0.10], flat: true,
+  id: 'computer', eye: [0, 0.62, 0.84], look: [0, 0.07, 0.03], size: 0.26, tester: [0.50, 0.12, 0.05], flat: true,
+  tape: {w: 0.18, d: 0.07, at: [WELL, 0, 0]},
   feel: {handle: 'twist', drum: 'servo', power: 'snap', lock: 'ratchet'},
   build(B) {
     const {grip} = B;
+    const well = B.group(B.root, [WELL, 0, 0]), desk = B.group(B.root, [DESK, 0, 0]);
     B.mesh('base', (k) => {
       k.add(lathe([[0.128, -0.05], [0.174, -0.05], [0.174, 0.012], [0.166, 0.022], [0.146, 0.026], [0.131, 0.026], [0.128, 0.023], [0.128, -0.05]], 60), C.graph);
       k.add(lathe([[0.1285, 0.0225], [0.1305, 0.0275], [0.1375, 0.0275], [0.1395, 0.025]], 60), C.steel); k.add(lathe([[0, 0], [0.13, 0], [0.13, 0.002], [0, 0.002]], 44), C.bore, {p: [0, -0.002, 0]});
-      for (let i = 0; i < 10; i++) { const a = (i + 0.5) / 10 * PI * 2; if (Math.sin(a) > 0.72) continue; k.add(cyl(0.0058, 0.005, 0.001, 6), C.steel, {p: [0.156 * Math.cos(a), 0.0235, 0.156 * Math.sin(a)]}); }
-      // The plinth, its slope looks up at the person.
-      k.add(pull([[0.118, -0.06], [0.338, -0.06], [0.338, -0.004], [0.328, 0.006], [0.148, 0.068], [0.118, 0.068]], 0.46, 0.005), C.graph, {r: [0, -PI / 2, 0]});
-    });
-    const top = B.group(B.root, [0, 0.0375, 0.2375], [-(PI / 2 - SLOPE), 0, 0]);
+      for (let i = 0; i < 10; i++) { const a = (i + 0.5) / 10 * PI * 2; k.add(cyl(0.0058, 0.005, 0.001, 6), C.steel, {p: [0.156 * Math.cos(a), 0.0235, 0.156 * Math.sin(a)]}); }
+      name(k, 'БОРТОВОЙ БЛОК', 0.17, 0.021, [0, 0.0268, 0.156], 'y');
+    }, well);
+    // The desk beside it: its slope looks at the person.
+    B.mesh('desk', (k) => k.add(pull([[-0.11, -0.06], [0.165, -0.06], [0.165, 0.004], [0.157, 0.012], [-0.072, 0.012 + 0.229 * Math.tan(SLOPE)], [-0.11, 0.012 + 0.229 * Math.tan(SLOPE)]], 0.246, 0.005), C.graph, {r: [0, -PI / 2, 0]}), desk);
+    const top = B.group(desk, [0, 0.012 + 0.1145 * Math.tan(SLOPE) + 0.001, 0.0425], [-(PI / 2 - SLOPE), 0, 0]);
     B.mesh('top', (k) => {
-      slab(k, plateOf(0.438, 0.178, 0.014), 0, 0.003, C.panel, 0.001); name(k, 'БОРТОВОЙ БЛОК', 0.2, 0.026, [-0.108, 0.0705, 0.0033]);
-      k.z([[0, 0], [0.040, 0], [0.040, 0.003], [0, 0.003]], C.yellow, 0.002, [0.172, -0.018], 40); k.z([[0.017, 0], [0.024, 0], [0.024, 0.011], [0.017, 0.011]], C.graph, 0.004, [0.172, -0.018], 32);
-      k.mark(print('СТОП', {w: 100, h: 40, bg: '#cdd4d9', fg: '#b3261a'}), 0.05, 0.02, [0.172, 0.0405, 0.0034]);
+      slab(k, plateOf(0.23, 0.282, 0.014), 0, 0.003, C.panel, 0.001);
+      k.z([[0, 0], [0.034, 0], [0.034, 0.003], [0, 0.003]], C.yellow, 0.002, [0.07, -0.1], 40); k.z([[0.017, 0], [0.024, 0], [0.024, 0.011], [0.017, 0.011]], C.graph, 0.004, [0.07, -0.1], 32);
+      k.mark(print('СТОП', {w: 100, h: 40, bg: '#cdd4d9', fg: '#b3261a', size: 40}), 0.09, 0.036, [-0.03, -0.1, 0.0034]);
     }, top);
-    B.table('wide', 0.318, top, [-0.045, -0.0155, 0.0036]);
-    const mush = B.group(top, [0.172, -0.018, 0.004]), red = B.mesh('mush', (k) => k.z([[0, 0], [0.0155, 0], [0.0155, 0.017], [0.026, 0.021], [0.030, 0.027], [0.0285, 0.035], [0.019, 0.041], [0, 0.0435]], C.red, 0, [0, 0], 36), mush);
+    B.table('tall', 0.19, top, [0, 0.037, 0.0036]);
+    const mush = B.group(top, [0.07, -0.1, 0.004]), red = B.mesh('mush', (k) => k.z([[0, 0], [0.0155, 0], [0.0155, 0.017], [0.026, 0.021], [0.030, 0.027], [0.0285, 0.035], [0.019, 0.041], [0, 0.0435]], C.red, 0, [0, 0], 36), mush);
     grip.power = B.hand(red, [0, 0, 0.044], 0.05);
     // The drum: the core and its crown stand, the cards turn.
-    const lift = B.group();
+    const lift = B.group(well);
     B.mesh('core', (k) => {
       k.add(cyl(0.044, 0.15, 0.002, 34), C.gun); k.add(lathe([[0, -0.01], [0.106, -0.01], [0.112, -0.006], [0.112, 0.004], [0.108, 0.008], [0, 0.008]], 56), C.steel);
       k.add(lathe([[0, 0.147], [0.11, 0.147], [0.113, 0.150], [0.113, 0.222], [0.110, 0.225], [0, 0.225]], 56), C.white); k.add(lathe([[0.1132, 0.151], [0.1145, 0.153], [0.1145, 0.157], [0.1132, 0.159]], 56), C.graph);
@@ -47,7 +50,7 @@ export default {
       for (const a of [-62, 62]) { const c = new k.constructor(); c.box([-0.026, 0.163, 0.106], [0.026, 0.215, 0.1155], C.graph, 0.002); c.box([-0.016, 0.172, 0.115], [0.016, 0.206, 0.1165], C.bore, 0.0005); c.all({r: [0, a * DEG, 0]}); k.take(c); }
     }, lift);
     const at = (a, y, z) => [Math.sin(a * DEG) * z, y, Math.cos(a * DEG) * z];
-    grip.a = B.hand(lift.children[0], at(-22, 0.178, 0.122), 0.03); grip.b = B.hand(lift.children[0], at(22, 0.178, 0.122), 0.03);
+    for (const [id, a] of [['a', -22], ['b', 22]]) { grip[id] = B.hand(lift.children[0], at(a, 0.178, 0.122), 0.03); grip[id].n = at(a, 0, 1); }
     const ring = B.group(lift), cards = B.mesh('cards', (k) => {
       for (let i = 0; i < 10; i++) { if (i === 7) continue; const c = new k.constructor(); card(c, {n: i}); c.all({r: [0, i * NOTCH, 0]}); k.take(c); }
       k.add(lathe([[0.046, 0.008], [0.11, 0.008], [0.11, 0.0125], [0.046, 0.0125]], 50), C.graph);
@@ -89,7 +92,7 @@ export default {
         mush.position.z = 0.004 - 0.010 * (1 - S.on); mush.rotation.z = 0.7 * (1 - S.on);
         const deep = dk > 0.02; ring.visible = deep;
       },
-      smoke: [0, 0.10, 0.05], spark: [0.1, 0.06, 0.1],
+      smoke: [WELL, 0.06, 0.05], spark: [WELL + 0.12, 0.04, 0.06],
     };
   },
 };

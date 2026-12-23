@@ -25,6 +25,7 @@ function cell(k, x, z, r, h, {bad = false, band = C.mint, ringed = true} = {}) {
 
 export default {
   id: 'battery', eye: [0.03, 0.36, 1.0], look: [0.03, -0.02, 0.12], size: 0.27, tester: [0.46, 0.05, 0.03],
+  tape: {w: 0.31, d: 0.075},
   feel: {latch: 'snap', drawer: 'roll', power: 'pull', lock: 'twist'},
   build(B) {
     const {grip} = B, tilt = clamp(0.80 - B.o.elev, 0.16, 0.60);

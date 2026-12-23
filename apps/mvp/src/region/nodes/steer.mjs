@@ -6,7 +6,8 @@ import {THREE, C, DEG, PI, Cord, slab, plateOf, heads, socket, name, lathe, cyl,
 
 const RZ = 0.082, SHUT = 0.125, OPEN = -0.225, HALF = 0.142;
 export default {
-  id: 'steer', eye: [0.02, 0.40, 0.98], look: [0.02, -0.03, 0.08], size: 0.27, tester: [0.50, -0.02, 0.17],
+  id: 'steer', eye: [0.02, 0.34, 0.86], look: [0.02, -0.05, 0.08], size: 0.27, tester: [0.50, -0.02, 0.17],
+  tape: {w: 0.2, d: 0.15, at: [0.11, 0, 0]},
   feel: {stud: 'pull', sleeve: 'roll', power: 'screw', lock: 'ratchet'},
   build(B) {
     const {grip} = B;
@@ -24,8 +25,8 @@ export default {
       k.mark(print('РУЛЬ', {w: 120, h: 40, bg: '#cdd4d9', fg: '#1b2024'}), 0.058, 0.0193, [-0.4, 0.0395 - 0.001 + 0.0, 0.1243]);
       for (const s of [-1, 1]) k.box([0.03 + s * 0.12 - 0.011, -0.12, -0.03], [0.03 + s * 0.12 + 0.011, -0.045, 0.012], C.gun, 0.003);
     });
-    const base = B.root.children[0], flap = B.group(B.root, [0.03, -0.158, 0.022], [-0.22, 0, 0]);
-    B.mesh('flap', (k) => slab(k, plateOf(0.336, 0.14, 0.014), -0.014, -0.001, C.graph, 0.003), flap); B.table('wide', 0.322, flap, [0, 0, 0.0006]);
+    const base = B.root.children[0], flap = B.group(B.root, [0.03, -0.178, 0.026], [-0.30, 0, 0]);
+    B.mesh('flap', (k) => slab(k, plateOf(0.438, 0.18, 0.014), -0.014, -0.001, C.graph, 0.003), flap); B.table('wide', 0.42, flap, [0, 0, 0.0006]);
     grip.a = B.hand(base, [-0.4, -0.012, 0.137], 0.032); grip.b = B.hand(base, [0.4, -0.012, 0.137], 0.032);
     // The sleeve and its stud.
     const sleeveG = B.group(B.root, [SHUT, 0, RZ]), sleeve = B.mesh('sleeve', (k) => {

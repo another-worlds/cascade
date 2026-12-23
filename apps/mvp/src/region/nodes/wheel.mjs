@@ -15,7 +15,8 @@ function petal(k, i) {
   k.z([[0, 0], [0.005, 0], [0.005, 0.003], [0, 0.003]], C.gun, 0, [0, 0], 12);
 }
 export default {
-  id: 'wheel', eye: [0.02, 0.36, 1.02], look: [-0.02, -0.02, 0.06], size: 0.2, tester: [0.40, 0.04, 0.06],
+  id: 'wheel', eye: [0.02, 0.34, 0.92], look: [-0.02, -0.05, 0.06], size: 0.2, tester: [0.42, 0.04, 0.06],
+  tape: {w: 0.19, d: 0.095},
   feel: {cap: 'twist', iris: 'ratchet', power: 'twist', lock: 'ratchet'},
   build(B) {
     const {grip} = B;
@@ -32,9 +33,10 @@ export default {
       k.z([[0.0, 0], [0.026, 0], [0.026, 0.004], [0.02, 0.007], [0.0, 0.007]], C.steel, 0.028, [0.172, -0.142], 26);
       k.box([0.169, -0.156, 0.034], [0.175, -0.128, 0.036], C.bore, 0.0005);
       // The plate of the table, under the hub.
-      slab(k, plateOf(0.33, 0.138, 0.014, 0, -0.262), -0.03, 0.0, C.graph, 0.004); k.box([-0.05, -0.2, -0.04], [0.05, -0.155, -0.004], C.graph, 0.004);
+      k.box([-0.05, -0.235, -0.04], [0.05, -0.155, -0.012], C.graph, 0.004);
     });
-    B.table('wide', 0.318, B.root, [0, -0.262, 0.0012]);
+    const flap = B.group(B.root, [-0.035, -0.292, 0.012], [-0.36, 0, 0]);
+    B.mesh('flap', (k) => slab(k, plateOf(0.418, 0.172, 0.014), -0.014, -0.001, C.graph, 0.003), flap); B.table('wide', 0.4, flap, [0, 0, 0.0006]);
     // Copper of the stator round the bearing.
     B.mesh('stator', (k) => {
       for (let i = 0; i < 12; i++) {

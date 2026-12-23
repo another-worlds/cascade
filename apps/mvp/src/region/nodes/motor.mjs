@@ -7,7 +7,8 @@ import {THREE, C, DEG, PI, slab, plateOf, heads, socket, name, lathe, cyl, tube,
 const BX = 0.115, BY = 0, R = 0.135, D = 0.092;
 const sector = (r0, r1, a0, a1, n = 8) => { const p = []; for (let i = 0; i <= n; i++) { const a = lerp(a0, a1, i / n); p.push([r1 * Math.cos(a), r1 * Math.sin(a)]); } for (let i = n; i >= 0; i--) { const a = lerp(a0, a1, i / n); p.push([r0 * Math.cos(a), r0 * Math.sin(a)]); } return p; };
 export default {
-  id: 'motor', eye: [-0.02, 0.30, 1.04], look: [-0.02, -0.02, 0.08], size: 0.27, tester: [-0.50, 0.03, 0.05],
+  id: 'motor', eye: [-0.02, 0.28, 0.98], look: [-0.02, -0.02, 0.08], size: 0.27, tester: [-0.50, 0.03, 0.05],
+  tape: {w: 0.34, d: 0.165},
   feel: {breech: 'twist', block: 'roll', power: 'snap', lock: 'twist'},
   build(B) {
     const {grip} = B;
@@ -43,7 +44,7 @@ export default {
       }, B.root, [x, 0.098, 0]);
       grip[b ? 'b' : 'a'] = B.hand(m, [0, -0.008, D + 0.02], 0.034);
     }
-    B.table('tall', 0.205, B.root, [-0.158, -0.075, D + 0.0012]);
+    B.table('tall', 0.2, B.root, [-0.155, -0.063, D + 0.0012]);
     // The knife switch: two copper blades and a red grip, on a hinge below.
     const knife = B.group(B.root, [-0.332, -0.045, 0.047]), blade = B.mesh('knife', (k) => {
       k.add(cyl(0.0052, 0.04, 0.001, 14), C.steel, {p: [0.02, 0, 0], r: [0, 0, PI / 2]});
@@ -66,7 +67,7 @@ export default {
       for (let i = 0; i < 3; i++) { const a = i / 3 * PI * 2 + 0.6; k.add(cyl(0.013, 0.016, 0.002, 18), C.brass, {p: [0.058 * Math.cos(a), 0.058 * Math.sin(a), 0.014], r: [-PI / 2, 0, 0]}); }
       k.add(lathe([[0.075, 0], [0.09, 0], [0.09, 0.003], [0.075, 0.003]], 40), C.copper, {p: [0, 0, 0.013], r: [-PI / 2, 0, 0]});
     }, turn);
-    grip.steps.push(B.hand(block, [0.186, 0, D + 0.056], 0.06), B.hand(block, [0.186, 0, D + 0.05], 0.075));
+    grip.steps.push(B.hand(block, [0.186, 0, D + 0.056], 0.06), B.hand(block, [0.075, 0, D + 0.045], 0.08));
     // The chamber: a fan of plates round the seat of the switch.
     B.mesh('chamber', (k) => {
       k.box([-0.052, -0.062, 0.002], [0.068, 0.036, 0.012], C.graph, 0.003);

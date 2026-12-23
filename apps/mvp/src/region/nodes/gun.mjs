@@ -16,7 +16,8 @@ function shell(k, r0, r1, a0, a1, y0, y1, paint, b = 0.002) {
 /** Teeth round an upright body. */
 const teeth = (k, r, y0, y1, n, w, paint) => { for (let i = 0; i < n; i++) { k.box([-w, y0, r - 0.002], [w, y1, r + 0.0065], paint, 0.0012); const g = k.list.pop(); g.rotateY(i / n * PI * 2); k.list.push(g); } };
 export default {
-  id: 'gun', eye: [0, 0.18, 1.08], look: [0, -0.02, 0.12], size: 0.25, tester: [-0.52, 0.02, 0.05],
+  id: 'gun', eye: [-0.03, 0.17, 0.92], look: [-0.04, -0.05, 0.10], size: 0.25, tester: [-0.52, 0.02, 0.05],
+  tape: {w: 0.12, d: 0.265},
   feel: {pin: 'pull', claw: 'snap', clam: 'roll', power: 'snap', lock: 'twist'},
   build(B) {
     const {grip} = B;
@@ -34,9 +35,9 @@ export default {
       socket(k, -0.272, 0.002, 0.0162, false, [0, 0.035]); socket(k, -0.205, 0.002, 0.0162, true, [0, 0.035]);
       k.box([0.2, -0.042, 0.015], [0.3, 0.042, 0.03], C.gun, 0.004); k.z([[0, 0], [0.012, 0], [0.012, 0.004], [0.008, 0.007], [0, 0.007]], C.steel, 0.029, [0.25, -0.012], 24);
       k.mark(print('БАШНЯ', {w: 150, h: 40, bg: '#4a525a', fg: '#e6eaed'}), 0.07, 0.0187, [0.25, -0.0305 - 0.0265, 0.0165]);
-      slab(k, plateOf(0.336, 0.138, 0.014, 0, -0.262), -0.05, 0.012, C.graph, 0.004);
+      slab(k, plateOf(0.218, 0.226, 0.016, -0.238, -0.185), -0.03, 0.012, C.graph, 0.004); k.box([-0.27, -0.09, -0.03], [-0.206, -0.05, 0.006], C.graph, 0.003);
     });
-    B.table('wide', 0.32, B.root, [0, -0.262, 0.0132]);
+    B.table('tall', 0.2, B.root, [-0.238, -0.185, 0.0132]);
     const base = B.root.children[0];
     grip.a = B.hand(base, [-0.272, 0.002, 0.03], 0.032); grip.b = B.hand(base, [-0.205, 0.002, 0.03], 0.032);
     // The two halves, on one hinge at the back.

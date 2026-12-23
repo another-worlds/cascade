@@ -8,6 +8,7 @@ import {THREE, C, DEG, PI, slab, plateOf, heads, socket, name, lathe, cyl, ring,
 const TOP = 0.158, FACE = 0.062, A = [0.2575, -0.145, 0.046], WING = [0.2575, -0.105, 0.012], UP = new THREE.Vector3(0, 1, 0);
 export default {
   id: 'cooler', eye: [0, 0.22, 1.06], look: [0, -0.06, 0.08], size: 0.28, tester: [-0.50, 0.02, 0.05],
+  tape: {w: 0.29, d: 0.105},
   feel: {valve: 'twist', wing: 'strut', power: 'roll', lock: 'ratchet'},
   build(B) {
     const {grip} = B;
@@ -39,7 +40,7 @@ export default {
       for (const s of [-1, 1]) k.box([s * 0.12 - 0.01, -0.30, -0.02], [s * 0.12 + 0.01, -0.262, 0.02], C.gun, 0.003);
     });
     const flap = B.group(B.root, [0, -0.352, 0.022], [-0.30, 0, 0]);
-    B.mesh('flap', (k) => slab(k, plateOf(0.336, 0.14, 0.014), -0.014, -0.001, C.graph, 0.003), flap); B.table('wide', 0.322, flap, [0, 0, 0.0006]);
+    B.mesh('flap', (k) => slab(k, plateOf(0.418, 0.172, 0.014), -0.014, -0.001, C.graph, 0.003), flap); B.table('wide', 0.4, flap, [0, 0, 0.0006]);
     grip.a = B.hand(B.root.children[0], [-0.316, 0.046, 0.042], 0.032); grip.b = B.hand(B.root.children[0], [-0.316, -0.044, 0.042], 0.032);
     // The glass: the coolant, its bubbles and the rotor.
     const pipe = B.mesh('coolant', (k) => { for (const s of [-1, 1]) k.x([[0, 0], [0.0135, 0], [0.0135, 0.109], [0, 0.109]], C.coolant, s < 0 ? -0.145 : 0.036, [-0.225, 0.046], 22); });

@@ -19,7 +19,7 @@ const FACES = Object.fromEntries(Object.entries(FACE).map(([k, v]) => [k, {...CO
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, Number.isFinite(v) ? v : a));
 const health = (v) => (v >= 60 ? COL.green : v >= 25 ? COL.amber : COL.red);
-export const PART_RU = {wheel_fl: 'колесо ПЛ', wheel_fr: 'колесо ПП', wheel_rl: 'колесо ЗЛ', wheel_rr: 'колесо ЗП', wheel_ml: 'колесо СЛ', wheel_mr: 'колесо СП', battery: 'батарея', motor: 'мотор', computer: 'компьютер', cooler: 'охладитель'};
+export const PART_RU = {wheel_fl: 'колесо ПЛ', wheel_fr: 'колесо ПП', wheel_rl: 'колесо ЗЛ', wheel_rr: 'колесо ЗП', wheel_ml: 'колесо СЛ', wheel_mr: 'колесо СП', battery: 'батарея', motor: 'мотор', computer: 'компьютер', cooler: 'охладитель', steer: 'руль', gun: 'привод башни'};
 
 /** Metres as the devices say them: the number and its unit. */
 const far = (m) => (!Number.isFinite(m) ? ['—', ''] : m < 995 ? [String(Math.round(m / 5) * 5), 'м'] : [m < 99500 ? (m / 1000).toFixed(1).replace('.', ',') : String(Math.round(m / 1000)), 'км']);

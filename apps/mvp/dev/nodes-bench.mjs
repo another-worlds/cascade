@@ -60,7 +60,7 @@ const bench = {
     const done = k.reduce((a, b) => a + b, 0), st = {k, on: S.on ?? 1, l: S.l ?? [0, 0, 0], u: S.u ?? {}, hurt: S.hurt ?? 0, t: S.t ?? 1.3, flow: S.flow ?? 1};
     for (let i = 0; i < 40; i++) { st.t += 0.05; x.pose(st); }
     for (const u of Object.values(x.B.units)) {
-      const w = st.u[u.id] ?? 0, deep = node.units[u.id].open;
+      const w = st.u[u.id] ?? 0, deep = node.steps.slice(0, node.units[u.id].open).reduce((a, e) => a + e.n, 0);
       u.mesh.geometry = u.shape(S.bad === u.id);
       u.mesh.position.set(u.p[0] + u.way[0] * w, u.p[1] + u.way[1] * w, u.p[2] + u.way[2] * w);
       u.mesh.visible = done > deep - 1 + 0.02;
