@@ -825,6 +825,9 @@ impl World {
                 continue;
             }
             let l = pl.frame.to_local(p);
+            if let Some(b) = self.region.locks.air(pid, l) {
+                return b; // a chamber breathes by its pressure (locks.rs)
+            }
             for z in &pl.zones {
                 if z["kind"].as_str() == Some("air") && in_box(z, l) {
                     return true;
