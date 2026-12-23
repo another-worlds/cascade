@@ -547,6 +547,7 @@ export function createVehicles(R) {
     if (code !== 'KeyE') return false;
     const h = doorAt();
     if (!h) return false;
+    if (R.hands?.full) { R.toast('Руки заняты', 'X — поставить, или в кузов'); return true; }
     enter(h.c, h.seat);
     return true;
   }
