@@ -1,5 +1,8 @@
 # Передача витрины Cascade на ПК Лёши
 
+> **Устарело 24.12.2026.** Это состояние на 22.12. Что сделано, что дальше и что плохо:
+> [журнал витрины](docs/plans/showcase/README.md) и описание PR #133.
+
 22.12.2026. Ветка `claude/2026-12-22-showcase`, черновой PR #133 поверх PR #126
 (сборка MVP, ветка `claude/2026-12-21-mvp-duet-fresh`). План и журнал:
 [docs/plans/showcase/README.md](docs/plans/showcase/README.md).
