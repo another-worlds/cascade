@@ -173,9 +173,12 @@ impl Forge {
     }
 }
 
-/// The part's own data for the page (`region().forge`).
+/// The part's own data for the page (`region().forge`), with the mechanisms
+/// of the units (`nodes`).
 pub fn fixed() -> Value {
-    serde_json::from_str(data::FORGE_JSON).unwrap_or(Value::Null)
+    let mut v: Value = serde_json::from_str(data::FORGE_JSON).unwrap_or(Value::Null);
+    v["nodes"] = super::nodes::fixed();
+    v
 }
 
 /// The numbers of a player's weapon now.

@@ -39,6 +39,7 @@ pub mod law;
 pub mod locks;
 pub mod machines;
 pub mod net;
+pub mod nodes;
 pub mod person;
 pub mod prison;
 pub mod roads;
@@ -50,6 +51,7 @@ pub mod story;
 pub mod tare;
 pub mod toss;
 pub mod vehicle;
+pub mod watch;
 
 use super::World;
 use super::economy::Res;
@@ -86,6 +88,7 @@ pub struct Region {
     pub toss: toss::Toss,
     pub shops: shops::Shops,
     pub store: store::Stores,
+    pub watch: watch::Watch,
     pub locks: locks::Locks,
     pub folk: folk::Folk,
 }
@@ -135,8 +138,10 @@ impl Region {
         r.story = story::Story::new(&r);
         r.shops = shops::Shops::new();
         r.store = store::Stores::new(places);
+        r.watch = watch::Watch::new(places);
         r.locks = locks::Locks::new(places);
         r.folk = folk::Folk::new(seed, places);
+        r.watch.enlist(&mut r.folk);
         r
     }
 }
@@ -157,6 +162,7 @@ pub const SCENARIOS: &[(&str, &[&str])] = &[
     ("arms", arms::STAGES),
     ("shops", shops::STAGES),
     ("stores", store::STAGES),
+    ("watch", watch::STAGES),
     ("folk", folk::STAGES),
     ("gunkit", gunkit::STAGES),
 ];
@@ -182,6 +188,7 @@ impl World {
         self.arms_tick(dt);
         self.shops_tick(dt);
         self.gunkit_tick(dt);
+        self.watch_tick(dt);
         self.law_tick(dt);
         self.prison_tick(dt);
         self.locks_tick(dt);
@@ -210,6 +217,7 @@ impl World {
             .or_else(|| self.arms_act(kind, a))
             .or_else(|| self.shops_act(kind, a))
             .or_else(|| self.gunkit_act(kind, a))
+            .or_else(|| self.watch_act(kind, a))
             .or_else(|| self.law_act(kind, a))
             .or_else(|| self.prison_act(kind, a))
             .or_else(|| self.squads_act(kind, a))
@@ -241,6 +249,7 @@ impl World {
             ("shops", shops::fixed()),
             ("gunkit", gunkit::fixed()),
             ("law", law::fixed()),
+            ("watch", watch::fixed()),
             ("prison", prison::fixed()),
             ("squads", squads::fixed()),
             ("story", story::fixed()),
@@ -274,6 +283,7 @@ impl World {
             "shops": self.shops_state(),
             "gunkit": self.gunkit_json(),
             "law": self.law_json(),
+            "watch": self.watch_json(),
             "prison": self.prison_json(),
             "squads": self.squads_json(),
             "story": self.story_json(),
@@ -305,11 +315,13 @@ impl World {
             .or_else(|| self.store_setup(scenario, stage))
             .or_else(|| self.labour_setup(scenario, stage))
             .or_else(|| self.shift_setup(scenario, stage))
+            .or_else(|| self.nodes_setup(scenario, stage))
             .or_else(|| self.forge_setup(scenario, stage))
             .or_else(|| self.arms_setup(scenario, stage))
             .or_else(|| self.shops_setup(scenario, stage))
             .or_else(|| self.gunkit_setup(scenario, stage))
             .or_else(|| self.law_setup(scenario, stage))
+            .or_else(|| self.watch_setup(scenario, stage))
             .or_else(|| self.prison_setup(scenario, stage))
             .or_else(|| self.squads_setup(scenario, stage))
             .or_else(|| self.story_setup(scenario, stage))
@@ -565,7 +577,7 @@ mod tests {
             w.step(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0], 0.05);
         }
         type Part = (&'static str, fn(&World) -> serde_json::Value);
-        let parts: [Part; 18] = [
+        let parts: [Part; 19] = [
             ("all", World::region_state_json),
             ("person", World::person_json),
             ("vehicles", World::vehicle_json),
@@ -578,6 +590,7 @@ mod tests {
             ("arms", World::arms_json),
             ("shops", World::shops_state),
             ("law", World::law_json),
+            ("watch", World::watch_json),
             ("prison", World::prison_json),
             ("squads", World::squads_json),
             ("story", World::story_json),

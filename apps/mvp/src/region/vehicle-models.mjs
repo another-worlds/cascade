@@ -517,7 +517,8 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
       const q = squash[i]; q.scale.y = flat ? 0.84 : 1; q.position.y = flat ? -restY[i] * 0.16 : 0;
       q.rotation.z = flat && !wreck ? (i % 2 ? -0.05 : 0.05) : 0;
     });
-    for (const id of ['battery', 'motor', 'computer', 'cooler']) { partOk[id] = parts[id] ?? 100; const o = node(`hang_${id}`); if (o) o.scale.setScalar(partOk[id] < 12 || wreck ? 1 : 0.0001); }
+    // Torn cables hang from a wreck; a unit that is broken shows its own mechanism there (nodes.mjs).
+    for (const id of ['battery', 'motor', 'computer', 'cooler']) { partOk[id] = parts[id] ?? 100; const o = node(`hang_${id}`); if (o) o.scale.setScalar(wreck ? 1 : 0.0001); }
     stateLamps(0);
     lampsNow(); seated(); show();
   }

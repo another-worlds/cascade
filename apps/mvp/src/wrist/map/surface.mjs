@@ -295,7 +295,7 @@ export function createSurface({m, relief, towns = null}) {
         if (['machine', 'face', 'tap', 'bed', 'intake', 'stand', 'locker', 'gate'].includes(s.kind)) add(s, s.pos, {name: s.name ?? (s.kind === 'face' && s.good ? `Жила: ${m.good(s.good).short}` : POINT[s.kind][2]), good: s.good ?? null});
       }
       for (const pad of p.pads ?? []) add({...pad, kind: 'pad'}, pad.center, {name: pad.name ?? `Площадка ${pad.number}`, size: pad.size, number: pad.number});
-      for (const q of more) add(q, q.pos);
+      for (const q of more) add(q, q.pos, q.where ? {where: q.where} : {});
       if (T?.ready) for (const q of T.extra()) add(q, q.pos, q);
       // The same thing many times in one spot (a row of beds): one mark with a count.
       const merged = [], near = {bed: 12, face: 45, locker: 16, machine: 9, vend: 6};
@@ -305,7 +305,7 @@ export function createSurface({m, relief, towns = null}) {
       }
       merged.sort((a, b) => (RANK[a.kind] ?? 19) - (RANK[b.kind] ?? 19) || a.name.localeCompare(b.name, 'ru'));
       if (stamp) {
-        for (const it of merged) { it.part = T.partOf(it.pos); it.room = T.roomAt(it.pos)?.name.replace(` · ${it.name}`, '') ?? null; }
+        for (const it of merged) { it.part = T.partOf(it.pos); it.room = it.where ?? T.roomAt(it.pos)?.name.replace(` · ${it.name}`, '') ?? null; }
         kept.set(id, {stamp, list: merged.slice()});
       }
       return merged;

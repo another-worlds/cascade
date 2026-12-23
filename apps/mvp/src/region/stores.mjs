@@ -305,7 +305,7 @@ export function createStores(R) {
   return {
     list, F, X, putIn, give, gate, phase, jumps, sync,
     /** For the map of the wristband: where one stands before each hatch. */
-    mapPoints: list.map((h) => ({id: `store:${h.id}`, place: h.place, kind: 'store', name: 'Хранилище', pos: mad(h.pos, h.n, FRONT + 0.6)})),
+    mapPoints: list.map((h) => ({id: `store:${h.id}`, place: h.place, kind: 'store', name: 'Хранилище', where: h.name, pos: mad(h.pos, h.n, FRONT + 0.6)})),
     byId: (id) => list.find((h) => h.id === id),
     /** What lies where, for the wristband. */
     brief() {

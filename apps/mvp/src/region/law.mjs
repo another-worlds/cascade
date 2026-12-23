@@ -186,6 +186,8 @@ export function createLaw(R) {
     return null;
   }
   function report(q) {
+    // A camera is not talked to: it is made dark before its report is through (watch.mjs).
+    if (q.kind === 'camera') return [`${q.witness} записала вас: доклад через ${secs(q.left_s)} с`, 'погаснет раньше — доклада не будет'];
     const t = target();
     if (t) return [`E — заплатить за молчание: ${q.price} кр`, armed() ? 'E держать — пригрозить' : `доложит через ${secs(q.left_s)} с`];
     const d = dist(q.pos, game.eyeWorld());

@@ -1,23 +1,25 @@
-// The wheel that is changed at the roadside: the core keeps the three jobs
-// (squads/convoy.rs), here the broken wheel comes off and lies in the dust,
-// the spare leans on the truck's side, then sits on the hub.
+// What stands round the wheel that is changed at the roadside: the tool box on
+// the armoured car, the jack, the old wheel in the dust. The core keeps the
+// jobs (squads/convoy.rs), the hands do them (forge/repair.mjs) and draw both
+// wheels meanwhile (nodes/tire.mjs).
 import * as THREE from 'three';
 import {add, sub, qrot} from '../../game/math.mjs';
 import {loosePart} from '../vehicle-models.mjs';
+import {wound} from '../nodes/tire.mjs';
 import {solids, sideMaterial} from './people.mjs';
 
 export function createWheel(R) {
   const {view} = R, def = R.data.vehicles.truck, r = def.radius, W = 0.42, at = def.wheels[1];
   const mat = sideMaterial();
-  // The truck's own wheel, twice.
-  const broken = loosePart('truck', 'cargo', ['spin_1', 'squash_1']), spare = loosePart('truck', 'cargo', ['spin_1', 'squash_1']);
-  broken.name = 'wheel-broken'; spare.name = 'wheel-spare';
+  /** The truck's own wheel as a thing of its own. */
+  const CASE = 'convoy/wheel', loose = () => loosePart('truck', 'cargo', ['spin_1', 'squash_1']), broken = wound(loose(), Math.PI / 2);
+  broken.name = 'wheel-broken'; broken.scale.y = 0.84;
   const jack = new THREE.Mesh(solids([
     [new THREE.BoxGeometry(0.34, 0.05, 0.26).translate(0, 0.025, 0), '#33393f', 0, 0.5, 0.4], [new THREE.CylinderGeometry(0.05, 0.06, 0.34, 18).translate(0, 0.2, 0), '#e8752a', 0, 0.45, 0.2],
     [new THREE.CylinderGeometry(0.032, 0.032, 0.22, 16).translate(0, 0.45, 0), '#c6cace', 0, 0.3, 0.7], [new THREE.BoxGeometry(0.16, 0.03, 0.12).translate(0, 0.57, 0), '#33393f', 0, 0.5, 0.4],
     [new THREE.CylinderGeometry(0.014, 0.014, 0.5, 10).rotateX(1.15).translate(0, 0.17, 0.27), '#33393f', 0, 0.5, 0.4]]), mat);
   jack.name = 'wheel-jack';
-  for (const m of [broken, spare, jack]) { m.visible = false; m.castShadow = m.receiveShadow = true; view.scene.add(m); }
+  for (const m of [broken, jack]) { m.visible = false; m.castShadow = m.receiveShadow = true; view.scene.add(m); }
   // The tool box on the armoured car's side: it hangs there while the convoy runs.
   const box = new THREE.Group(), lid = new THREE.Group();
   const face = (() => {
@@ -42,7 +44,7 @@ export function createWheel(R) {
   lid.position.set(-0.12, 0.15, 0); lid.add(cover);
   box.add(shell, front, lid, tools); box.name = 'tool-box'; box.visible = false; view.scene.add(box);
   let open = 0, carrier = null;
-  const P = {broken: null, spare: null, jack: null};
+  const P = {broken: null, jack: null};
   let truck = null, hidden = null, until = 0;
   const Q = new THREE.Quaternion(), E = new THREE.Euler();
 
@@ -71,25 +73,27 @@ export function createWheel(R) {
       if (truck !== c) {
         if (hidden) { hide(hidden, false); hidden = null; }
         truck = c; P.broken = null;
-        // The driver has put the spare and the jack out.
-        P.spare = ground(c, at[0] + 0.62, at[1] - 1.55, r * 0.97, [0, 0, 0.24]);
+        // The driver has put the jack under it, the spare leans on the side.
         P.jack = ground(c, at[0] - 0.10, at[1] + 0.95, 0, [0, 0.4, 0]);
       }
       until = R.g.t + 90;
-      if (mend.job >= 1 && !P.broken) P.broken = ground(c, at[0] + 1.35, at[1] + 1.35, W * 0.5, [0, 0, Math.PI / 2]);
-      if (mend.job >= 1 && !hidden) { hide(c, true); hidden = c; }
-      if (mend.job >= 2) P.spare = lay(c, [at[0], r + (c.travel?.[1] ?? 0), at[1]], [0, 0, 0]);
+      // While the hands draw them the truck's own wheel steps aside; the old one is kept where it fell.
+      const rep = R.forge?.repair, x = rep?.cases.get(CASE), away = !!x || mend.job >= 2;
+      if (x && mend.job >= 2 && !P.broken && x.S.k[1] > 0.999) P.broken = rep.placed(CASE, x.rig.fallen);
+      if (x) x.S.gone = !!P.broken;
+      if (away !== !!hidden) { hide(c, away); hidden = away ? c : null; }
     } else if (truck) {
       // Done: the truck stands on its own wheel again; the old one stays in the dust.
       if (hidden) { hide(hidden, false); hidden = null; }
-      P.spare = null;
       if (truck.v > 0.5) P.jack = null;
       if (R.g.t > until) { P.broken = null; P.jack = null; truck = null; }
     }
   }
   const show = (m, o, eye) => { m.visible = !!o; if (o) { const q = sub(o.p, eye); m.position.set(q[0], q[1], q[2]); m.quaternion.copy(o.q); } };
   return {
-    step, job() {},
+    step, CASE,
+    /** What the mechanism asks of the truck: its wheel and the size of it. */
+    more: {radius: r, half: W / 2, wheel: loose},
     draw(eye) {
       box.visible = !!carrier && carrier.d < 260;
       if (box.visible) {
@@ -97,7 +101,7 @@ export function createWheel(R) {
         box.position.set(p[0], p[1], p[2]); box.quaternion.set(c.q[1], c.q[2], c.q[3], c.q[0]);
         lid.rotation.z = open * 1.75; tools.visible = open < 0.5;
       }
-      show(broken, P.broken, eye); show(spare, P.spare, eye); show(jack, P.jack, eye);
+      show(broken, P.broken, eye); show(jack, P.jack, eye);
     },
   };
 }
