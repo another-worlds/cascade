@@ -46,5 +46,10 @@ the usual way out: a loading screen, a fade, a teleport.
   worlds in one frame. Neither exists; the way in is the train.
 - The station's towers, its rows of windows and the big sign are gone from the
   outside; the berths, the guide signs and the length of the station stayed.
+- The first live run of this stage stood still for 7.7 s in the quantum jump:
+  the lamps of a wagon came into the scene with the wagon, and the number of
+  lights rebuilt every shader, against ADR 0057. A kit's lamps are sources from
+  their first frame now, and `tools/jumps.mjs` fails when a shader is built
+  after the warm-up.
 - The core knows the quarter as one more floor of the station. Gravity in the
   ring is the station's own; the drum does not turn.

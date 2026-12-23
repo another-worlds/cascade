@@ -11,7 +11,7 @@
 // cannot hold: the sun in the open rooms and the glints of the lamps.
 import * as THREE from 'three';
 import {cached} from './places.mjs';
-import {CONES} from './game/lights.mjs';
+import {CONES, SOURCE} from './game/lights.mjs';
 import {fileBytes} from './files.mjs';
 import hubParts from '../models/hub_parts.bin';
 import hubLight from '../models/hub_light.webp';
@@ -445,6 +445,8 @@ export function buildKit(name, group, {at = [0, 0, 0], env = null, rooms: behind
   const lights = head.lights.map(([x, ly, z, color, power, reach]) => {
     const l = new THREE.PointLight(color, power, reach, 2);
     l.position.set(x, ly, z);
+    // A source from its first frame: one lamp more in the scene, and every shader is built again (lights.mjs).
+    l.layers.set(SOURCE);
     root.add(l);
     return l;
   });

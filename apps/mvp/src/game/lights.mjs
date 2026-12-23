@@ -14,7 +14,7 @@ const POINTS = 6, SPOTS = 2;
 /** The first spots carry shaded lamps: their straight light is baked into the kits already. */
 export const CONES = 5;
 /** A layer no camera draws: a light on it is a source, not a light of the scene. */
-const SOURCE = 31;
+export const SOURCE = 31;
 
 export function createLightPool(scene) {
   const sources = {point: [], cone: [], spot: []};

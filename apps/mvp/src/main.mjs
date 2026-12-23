@@ -29,6 +29,7 @@ import {loadKits} from './kit.mjs';
 import {loadPeople} from './people.mjs';
 import {loadVehicles} from './region/vehicle-models.mjs';
 import {loadLooks} from './region/look2.mjs';
+import {buildPirateShip} from './work/pirate.mjs';
 import {sub, norm, qunrot, D2R} from './game/math.mjs';
 
 const params = new URLSearchParams(location.search);
@@ -304,7 +305,11 @@ function draw(dt, budget = 0) {
 { const cam = game.camera(); view.place(cam.eye, cam.q, game.ship, g.t); }
 performance.mark('start:warm');
 await pause?.('последние штрихи');
+// The pirate comes into the world in the middle of a flight: its shaders are built now, not then (ADR 0057).
+const later = buildPirateShip().group;
+view.scene.add(later);
 await view.warm(pause && (async (k) => { far(0.74 + 0.26 * k, 'Мир просыпается: последние штрихи'); await breathe(); }));
+later.removeFromParent();
 performance.mark('start:ready');
 ready = true;
 start.progress(1);

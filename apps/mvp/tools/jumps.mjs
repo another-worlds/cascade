@@ -193,6 +193,9 @@ try {
     await page.screenshot({path: join(outDir, '00-menu-station.png'), timeout: 180000});
     await page.evaluate(() => __mvp.menu(false));
   }
+  // Every shader is built before the first frame (ADR 0057): one more later, and the live picture stands still.
+  const programs = () => page.evaluate(() => __mvp.view.renderer.info.programs.length);
+  let built = await programs();
   let n = 0;
   for (const e of list) {
     n++;
@@ -211,6 +214,9 @@ try {
       if (warps1 !== warps0 + 1) res.fails.push(`warps ${warps0} → ${warps1}`);
       if (SHOTS) {
         await page.evaluate((k) => __mvp.settle(k), FRAMES);
+        const now = await programs();
+        if (now > built) res.fails.push(`${now - built} shaders were built after the warm-up`);
+        built = now;
         await page.screenshot({path: join(outDir, `${String(n).padStart(2, '0')}-${e.id}.png`), timeout: 180000});
       }
       if (e.expect.scenario === 'risk') {

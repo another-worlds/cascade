@@ -1348,17 +1348,11 @@ function addLocalLights(placeId, place, group) {
     group.add(l);
   };
   if (placeId === 'station') {
-    add([0, 3.4, -75], 0xfff1dc, 120, 40);
-    // Д1: the floodlights on the pad; the walkway and the gallery.
+    // Д1: the floodlights on the pad. The rooms have the lamps of their kits.
     add([0, 11, 2], 0xfff1dc, 160, 52);
-    add([8, 3.2, -34], 0xe6f4ff, 40, 16);
   }
   if (placeId === 'belt_station') {
-    add([-398, 3.4, 55], 0xfff1dc, 120, 40);
     add([-380, 13, 130], 0xe0f0ff, 300, 50);
-    // The workshop (the bench room): two warm ceiling lights under its strips.
-    add([-370, 3.6, 70], 0xffe9c8, 110, 26);
-    add([-358, 3.6, 70], 0xffe9c8, 110, 26);
   }
   if (placeId === 'settlement') {
     add([0, 10, 470], 0xe0f0ff, 300, 60);
