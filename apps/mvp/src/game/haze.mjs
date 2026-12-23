@@ -1,4 +1,4 @@
-// The smog of the city (showcase stage 9, ADR 0062): one function, airHaze(),
+// The smog of the city (showcase stage 9, ADR 0070): one function, airHaze(),
 // for every material of the scene (three's fog chunk), for the ground and for
 // the sky, so a tower, the ground at its foot and the sky behind it fade into
 // the same air. It is denser below and thins out with height; toward the sun
@@ -31,7 +31,7 @@ vec4 airHaze(vec3 p) {
   if (e > 5.0 * H) {
     if (s >= 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
     float skip = (e - 5.0 * H) / (-s * H);
-    thick = 1.0 + 2.6 * smoothstep(5.0 * H, 15.0 * H, e);
+    thick = 1.0 + 4.4 * smoothstep(5.0 * H, 16.0 * H, e);
     d -= skip; e = 5.0 * H; near = 0.0;
   }
   d = clamp(d - uAir[3].w, 0.0, 9000.0);

@@ -1,4 +1,4 @@
-// How the air and the picture look in each place (showcase stage 9, ADR 0062):
+// How the air and the picture look in each place (showcase stage 9, ADR 0070):
 // what the dust of a room is lit by, how much the lamps glow in it, how thick
 // the smog of the city is, and the last touches of the picture. Numbers for the
 // eye, chosen by pictures; the world itself is in the core.

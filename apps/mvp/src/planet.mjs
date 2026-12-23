@@ -126,6 +126,15 @@ function planetAlbedo(cls, h, slope, d, R, sp) {
   if (cls !== C.WATER && cls !== C.CITY) {
     const rocky = sstep(0.9, 0.72, slope);
     if (rocky > 0) c = mix3(c, cls === C.SNOW ? [0.30, 0.30, 0.31] : PAL.rock, rocky);
+    // Two hundred years of works round the city: slag and ash lie on the land in
+    // long uneven tongues, or the core's rings of bare ground and grass show from
+    // the air as a plate (showcase stage 9).
+    const off = Math.hypot(x - 2600, z + 1800);
+    if (y > 0 && off < 42000) {
+      const w1 = vnoise(x / 9000, y / 9000, z / 9000, 91), w2 = vnoise(x / 3100, y / 3100, z / 3100, 93);
+      const ash = 1 - sstep(12500, 27000, off + 21000 * (w1 - 0.5) + 6000 * (w2 - 0.5));
+      if (ash > 0) c = mix3(c, mix3([0.052, 0.045, 0.038], [0.098, 0.080, 0.060], bl(vnoise(x / 900, y / 900, z / 900, 95), 900, sp) * 0.6 + w2 * 0.4), ash * 0.94);
+    }
   }
   return c;
 }
@@ -322,12 +331,15 @@ void main() {
   // The city's ground stands in the same smog as the masses on it
   // (game/haze.mjs), or it shines like sand between them.
   float inSmog = smoothstep(1500.0, 300.0, uAir[0].w);
-  float lid = smoothstep(1500.0, 4000.0, uAir[0].w) * smoothstep(13500.0, 7000.0, length(bd.xz) + 2600.0 * (aNoise(bd / 1900.0) - 0.5)) * step(0.0, bd.y);
+  float lid = smoothstep(1500.0, 4000.0, uAir[0].w) * smoothstep(23000.0, 7500.0, length(bd.xz - vec2(1800.0, -1200.0)) + 13000.0 * (aNoise(bd / 6100.0) - 0.5) + 3600.0 * (aNoise(bd / 1700.0) - 0.5)) * step(0.0, bd.y);
   vec4 lidH = vec4(0.0, 0.0, 0.0, 1.0);
   if (uOwnAir > 0.5 && lid > 0.0) {
     // From above the sun lies on the smog itself.
     lidH = airHaze(vView);
-    lidH.rgb *= mix(1.0, 1.45, smoothstep(3000.0, 9000.0, uAir[0].w));
+    // Slow banks of smoke in it: the smog over a working city is not one even sheet.
+    float bank = aNoise(bd / 760.0) * 0.6 + aNoise(bd / 260.0) * 0.4;
+    lidH.rgb *= mix(vec3(1.0), vec3(0.86, 0.77, 0.66), smoothstep(2500.0, 9000.0, uAir[0].w)) * (0.72 + 0.62 * bank);
+    lidH.a = mix(lidH.a, sqrt(lidH.a), smoothstep(0.55, 0.25, bank));
     lidH = mix(vec4(0.0, 0.0, 0.0, 1.0), lidH, lid);
   }
   if (uOwnAir > 0.5 && max(city, inSmog) > 0.0) {

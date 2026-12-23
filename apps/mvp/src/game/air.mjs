@@ -1,4 +1,4 @@
-// The air and the picture (showcase stage 9, ADR 0062). Alex, 23.12: «слишком
+// The air and the picture (showcase stage 9, ADR 0070). Alex, 23.12: «слишком
 // чистый воздух, освещение примитивное». The scene is drawn into a half-float
 // target with a depth texture; then, at half the size, the air between the eyes
 // and every point is lit: lamps glow in it, shafts of light stand in it, the sun

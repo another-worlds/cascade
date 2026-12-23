@@ -49,7 +49,7 @@ def down(k, p, color, bright=1.3, floor=0.0, angle=80, **o):
 
 
 def house(k):
-    b, _, w = k.lined('house', 'x', {'-x': ('panel', 'panel'), '-z': ('light', 'panel', 'door', 'panel', 'light'), '+z': ('panel', 'door', 'panel'), '+x': ('panel',)}, ('warm', 'warm', 'warm', 'warm', 'cold'), near=('house_south',), power=1.2, every=2)
+    b, _, w = k.lined('house', 'x', {'-x': ('panel', 'panel'), '-z': ('light', 'panel', 'door', 'panel', 'light'), '+z': ('panel', 'door', 'panel'), '+x': ('panel',)}, ('warm', 'warm', 'cold', 'warm', 'warm'), near=('house_south',), power=.95)
     k.portal('x', 65.75, -69, -66.4, 2.6, .5, strip='cold')
     k.sign(w['-z'], 54.8, 3.35, -.03, 3.6, .5, 'ЖИЛОЙ БЛОК 7', 'house', 'Лифт · квартиры 7-001…7-240')
     b, _, w = k.lined('house_south', 'z', {'-x': ('light', 'panel', 'pipes'), '+x': ('panel', 'cabinet', 'panel')}, 'warm', near=('house', 'house_door'), skip=('-z',), power=1.0, every=2)
