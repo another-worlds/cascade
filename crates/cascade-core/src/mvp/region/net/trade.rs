@@ -2063,6 +2063,16 @@ impl World {
                 self.region.net.trade.council_home = 0;
                 self.region.net.trade.waited = 0.0;
                 let i = self.trade_stand("v_truck1", "icework", "dock_1")?;
+                self.region.net.trade.ops.retain(|o| o.car != Some(i));
+                // The tanker is empty: what a start before left in it goes back.
+                let (ice, water) = (self.region.net.index("icework"), self.region.net.water);
+                for id in self.fleet_cells(i).into_iter().flatten() {
+                    self.move_item(&id, Loc::Gone);
+                    if let Some(n) = ice {
+                        self.region.net.nodes[n].stock[water] += U;
+                        self.region.net.ledger.given[water] += U;
+                    }
+                }
                 Ok(json!({"car": "v_truck1", "idx": i}))
             }
             "tanker" => {
