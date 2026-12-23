@@ -1426,6 +1426,13 @@ function buildOutpost() {
   for (const [x, z, r, h] of O.tanks) plain('tank', [x - r, 0, z - r, x + r, h, z + r], {shape: 'cyl_y'});
   for (const [x, y, z, r] of O.spheres) plain('tank', [x - r, y - r, z - r, x + r, y + r, z + r], {shape: 'sphere'});
   for (const [x, z, r, h] of O.heaps) plain('heap', [x - r * 0.62, 0, z - r * 0.62, x + r * 0.62, h * 0.6, z + r * 0.62]);
+  // The field of solar panels, the same rows as in make_rudny.py: a panel slopes up from 0.9 to 3.1 m over 3.6 m,
+  // so its low half stops a body and one may stand under the high edge.
+  const [sx0, sz0, sx1, sz1] = O.solar;
+  for (let x = sx0; x + 7 <= sx1; x += 7) for (let z = sz0; z + 8 <= sz1; z += 8) {
+    plain('works', [x, 0, z, x + 6.2, 2.2, z + 2.1]);
+    plain('works', [x, 2.15, z + 2.1, x + 6.2, 3.24, z + 3.6]);
+  }
   // The comm mast (drawn by the page: its light shows who holds the outpost).
   const [mx, , mz] = POST.mast;
   P.solid('mast', [mx - 0.4, 0, mz - 0.4], [mx + 0.4, POST.mast_h, mz + 0.4], {hidden: true, id: 'outpost_mast'});
