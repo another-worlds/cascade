@@ -15,7 +15,8 @@
 //      (the soft edge of a curve cut in two may differ a little, a letter not);
 //   3. counts redraws: none while the band is down or still, at most 13 a
 //      second on the live map;
-//   4. saves pictures: bright ground, a dark room, the cockpit, a vehicle.
+//   4. saves pictures: bright ground, a dark room, the cockpit, a vehicle, the
+//      maps of the city and of the stations.
 //
 // Usage: node tools/wrist-check.mjs BUILD_DIR OUT_DIR [--shots=0] [--node]
 // Prints the results, writes OUT_DIR/wrist-check.json, exits 1 on a failure.
@@ -345,6 +346,15 @@ const READ = [
 const WORLDS = [['настоящий мир', null], ['розыск', {law: 'wanted', raiders: true}], ['каторга', {law: 'prison'}], ['донос', {law: 'report'}]];
 const PLACES = [['светлый грунт', 'settlement-pad-1'], ['тёмная комната', 'city-home-wake'], ['кабина', 'settlement-pad-1-seat'], ['за рулём', 'car-rover'], ['орбита', 'orbit'], ['станция', 'station-hall']];
 
+/** The map of the places without roads (ADR 0087), from the flat in the city: [name, what to do in the page]. */
+const LEAD = (find) => `{ const it = w.map.items.find((q) => ${find}); if (!it) throw new Error('нет точки'); w.map.choose(w.map.items.indexOf(it)); w.map.clearTarget(true); w.map.lead(it); }`;
+const TOWNS = [
+  ['город', "w.map.openBase('city')"], ['весь город', "w.map.setScale('district')"], ['путь к терминалу', `w.map.openBase('city'); ${LEAD("q.kind === 'contracts'")}`],
+  ['путь поездом', LEAD("q.kind === 'stop' && q.d > 500")], ['к своему судну', LEAD("q.id === 'ship'")], ['план дома', "w.map.clearTarget(true); w.map.openBase('city'); w.map.setScale('place')"],
+  ['станция из города', "w.map.openBase('station')"], ['часть станции', "w.map.choose(w.map.items.findIndex((q) => q.kind === 'part' && !q.part.main))"], ['план станции', "w.map.setScale('place')"],
+  ['цель на станции', `w.map.openBase('station'); ${LEAD("q.kind === 'contracts'")}`], ['путь к судну', "w.map.openBase('city')"], ['поясная станция', "w.map.clearTarget(true); w.map.openBase('belt_station')"], ['луна из города', "w.map.openBase('district')"],
+];
+
 try {
   const page = NODE ? await bare.openNodePage(build) : await browser.newPage({viewport: {width: W, height: H}});
   if (NODE) report.errors = page.errors;
@@ -397,6 +407,8 @@ try {
     await read(`${name} · Главная`); await save(`place-${jump}-home`);
     await go('w.setPage(2, {byKey: true}); run(0.6)'); await read(`${name} · Карта`); await save(`place-${jump}-map`);
   }
+  await go("if (w.open) window.__wc.key('Tab'); M.advance(0.4); M.debug.jump('city-hab'); M.advance(0.3); window.__wc.open(); w.setPage(2, {byKey: true}); for (const id of [...w.map.towns.ids, 'district']) for (let i = 0; i < 3000 && !w.map.volume.has(id); i++) w.map.prepare(8)");
+  for (const [name, js] of TOWNS) { await go(`${js}; run(1.6); w.hover(1590, 990)`); await read(`карта города · ${name}`); await save(`town-${TOWNS.findIndex((q) => q[0] === name)}`); }
   // 4. Other angles of view keep the panel's share of the frame.
   for (const fov of [60, 95]) { await go(`M.setFov(${fov}); w.setPage(0); run(0.3); w.hover(1590, 990)`); await read(`угол ${fov}° · Главная`); await save(`fov-${fov}`); }
   await go('M.setFov(75); run(0.1)');

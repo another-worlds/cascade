@@ -41,7 +41,7 @@ export function createTownView({X, view, off, label, badge, tip, take}) {
           body: q === mine ? 'вы здесь' : [d > 300 ? fmt(d) : '', up].filter(Boolean).join(' · ') || (d !== null && d > 0 ? fmt(d) : what)});
       }
       for (const it of list) out.push({...it, at: [it.pos[0], it.pos[2], it.pos[1]], d: me ? Math.hypot(it.pos[0] - me[0], it.pos[1] - me[1], it.pos[2] - me[2]) : null, color: it.id === 'ship' ? C.green : COLOR[it.cat] ?? C.soft,
-        body: it.room && it.room !== it.name ? it.room : CAT[it.cat] ?? ''});
+        body: it.kind === 'stop' ? 'Остановка поезда' : it.room && it.room !== it.name ? it.room : CAT[it.cat] ?? ''});
     }
     return out;
   }

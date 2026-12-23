@@ -85,7 +85,7 @@ export function createHomeApp(X) {
         const d = X.wayTo(t);
         icon(ui.ctx, 'target', x + 40, y + h - 37, 30, C.route, 2);
         const s = fmt(d ?? NaN), dw = ui.measure(s, T.xs, 600);
-        ui.text(m.shortOf(t), x + 66, y + h - 27, T.xs, C.text, {weight: 600, max: w - 118 - dw}); ui.text(s, x + w - 24, y + h - 27, T.xs, C.route, {align: 'right', weight: 600});
+        ui.text(t.place && t.place === p.place ? t.name : m.shortOf(t), x + 66, y + h - 27, T.xs, C.text, {weight: 600, max: w - 118 - dw}); ui.text(s, x + w - 24, y + h - 27, T.xs, C.route, {align: 'right', weight: 600});
       } else if (p.near && p.xz && !p.node) { icon(ui.ctx, 'route', x + 40, y + h - 37, 30, C.dim, 2); ui.text(`Ближе всех: ${p.near.short}, ${fmt(p.nearD)}`, x + 66, y + h - 27, T.xs, C.dim, {weight: 500, max: w - 90}); } else { icon(ui.ctx, 'map', x + 40, y + h - 37, 30, C.dim, 2); ui.text('Открыть карту', x + 66, y + h - 27, T.xs, C.dim, {weight: 500}); }
     });
   }

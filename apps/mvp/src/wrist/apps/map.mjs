@@ -46,7 +46,7 @@ export function createMapApp(X) {
   let ware = null; // the good the stock layer shows at every node, or null: what each lacks
   let layer = 'traffic', filter = 'all', items = [], itemsKey = '', lastScale = '', sel = -1, itemsT = -9;
   let trans = null, drag = null, snap = null, safe = false, pin = null, here = null;
-  let listRect = {x: 0, y: 0, w: 0, h: 0}, revealSel = false, occ = [], covers = [], tipNow = null, stripW = 620, tabsRow = 0, tabsW = 440;
+  let listRect = {x: 0, y: 0, w: 0, h: 0}, revealSel = false, occ = [], covers = [], tipNow = null, stripW = 620, wayW = 0, tabsRow = 0, tabsW = 440;
   const view = {
     base: null, cx: 0, cz: 0, k: 1, rect: RECT,
     /** A point of the base (and its height over the map's plane: km in the system) → canvas units, and back for the plane. */
@@ -389,6 +389,8 @@ export function createMapApp(X) {
         it.color = it.id === 'ship' ? C.green : {water: '#4fd6ff', trade: '#f2c230', work: '#ff9a4d', rest: '#b9a5ff', order: '#ff8f84', move: '#b9cdd6'}[it.cat] ?? C.soft;
         out.push(it);
       }
+      const v = (q) => (t && q.kind === 'vend' ? 1 : 0); // a town has many machines: the nearest first, after all else
+      out.sort((a, b) => v(a) - v(b) || (v(a) && me ? a.d - b.d : 0));
     }
     return out;
   }
@@ -754,12 +756,15 @@ export function createMapApp(X) {
     const hits = [];
     // On the model a mark stands on a stem over its point.
     const lift = tilted() && s === 'district' ? 46 * lean.t : 0;
+    const hid = (x, y) => covers.some((o) => x > o[0] - 9 && x < o[2] + 9 && y > o[1] - 9 && y < o[3] + 9); // half a mark from under the controls says nothing: a shorter stem, or none of it
     const alone = city && s === 'district' && cur() && cur().kind !== 'part' && !townView.open(city, cur().part) ? cur().part : null; // the chosen thing stands for its part
-    items.forEach((it, i) => { if (city && s === 'district' && i !== sel && (!townView.shown(city, it) || it.part === alone)) return; if (it.kind === 'part' && !townView.shown(city, it)) return; const [x, y] = view.px(...pointOf(it)); if (!off(x, y) && !(city && i !== sel && covers.some((o) => x > o[0] - 9 && x < o[2] + 9 && y - lift > o[1] - 9 && y - lift < o[3] + 9))) hits.push([it, i, x, y - lift]); }); // nor half a mark from under the controls
+    items.forEach((it, i) => { if (city && s === 'district' && i !== sel && (!townView.shown(city, it) || it.part === alone)) return; if (it.kind === 'part' && !townView.shown(city, it)) return; const [x, y] = view.px(...pointOf(it)); if (off(x, y)) return; let up = lift; if (city) { while (up > 0 && hid(x, y - up)) up -= lift / 2; if (i !== sel && hid(x, y - up)) return; } hits.push([it, i, x, y - up, y]); });
+    const own = lift ? null : hits.find((h) => h[0].id === 'ship'); // on the flat map the ship hides the pad it stands on
+    if (own) for (let k = hits.length; k--;) { const h = hits[k]; if (h[0].kind === 'pad' && h[1] !== sel && Math.hypot(h[2] - own[2], h[3] - own[3]) < 30) hits.splice(k, 1); }
     if (lift) {
       // Marks that would hide each other stand one over the other, the nodes lowest.
       const rank = (h) => (h[0].kind === 'node' || h[0].kind === 'part' ? 0 : h[0].kind === 'raid' ? 1 : 2), set = [];
-      for (const h of [...hits].sort((a, b) => rank(a) - rank(b))) { h[4] = h[3] + lift; for (let n = 0; n < 4 && set.some((q) => Math.hypot(q[2] - h[2], q[3] - h[3]) < 45 * lean.t); n++) h[3] -= 47; set.push(h); }
+      for (const h of [...hits].sort((a, b) => rank(a) - rank(b))) { for (let n = 0; n < 4 && set.some((q) => Math.hypot(q[2] - h[2], q[3] - h[3]) < 45 * lean.t); n++) h[3] -= 47; set.push(h); }
     }
     if (lift) for (const [it, i, x, y, foot] of hits) {
       const col = i === sel ? C.cyan : it.color;
@@ -1004,7 +1009,7 @@ export function createMapApp(X) {
     const y = RECT.y + 82 + (scale() === 'district' ? tabsRow : 0), x = RECT.x + 16, rest = X.rest();
     const ride = X.riding(), d = rest && !m.route.via ? `${fmt(rest.len)} · ${ride || m.route.legs ? '' : 'пешком '}${span(rest.s)}` : fmt(m.distTo(t) ?? NaN);
     const dw = ui.measure(d, T.xs, 550), w = Math.min(RECT.w - 112, ui.measure(t.name, T.xs, 650) + dw + 152);
-    stripW = w;
+    stripW = w; wayW = 0;
     ui.rect(x, y, w, 50, GLASS, 10); ui.frame(x, y, w, 50, alpha(C.route, 0.55), 1.5, 10);
     icon(ui.ctx, 'target', x + 27, y + 25, 28, C.route, 2);
     ui.field(x, y, w, 50, () => {
@@ -1014,6 +1019,7 @@ export function createMapApp(X) {
     const ch = X.onWay() ? m.route.choice : null;
     if (ch && scale() === 'district') {
       const s = ch.safe ? `Дорогой ${fmt(ch.len)}, но опасно` : `Безопаснее ${ch.ground ? 'по грунту' : 'в обход'}: ${fmt(ch.len)}`, cw = ui.measure(s, T.xs, 600) + 74, cy = y + 58, ic = ch.safe ? 'danger' : 'shield', col = ch.safe ? C.amber : C.green;
+      wayW = cw;
       const on = ui.hot({id: 'target:way', x, y: cy, w: cw, h: 46, onPress: () => { safe = !safe; route(); X.sfx('select'); X.dirty(); }, hint: s});
       ui.rect(x, cy, cw, 46, on ? '#123b49' : GLASS, 9); ui.frame(x, cy, cw, 46, on ? col : alpha(col, 0.5), 1.5, 9);
       icon(ui.ctx, ic, x + 28, cy + 23, 27, col, 2); ui.text(s, x + 52, cy + 33, T.xs, on ? C.text : C.soft, {weight: 600});
@@ -1021,6 +1027,7 @@ export function createMapApp(X) {
     if (rest && m.route.legs && (rest.leg?.kind !== 'walk' || m.route.legs.length - rest.i > 1 || m.route.via)) {
       // The way in its stretches: on foot, a lift, a train, the ship.
       const list = townView.legs(m.route, rest), ws = list.map((q) => ui.measure(q.text, T.xs, 600) + 44), cw = ws.reduce((a, b) => a + b, 0) + (list.length - 1) * 26 + 26, cy = y + 56;
+      wayW = cw;
       ui.rect(x, cy, cw, 46, GLASS, 9); ui.frame(x, cy, cw, 46, alpha(C.route, 0.35), 1.5, 9);
       let lx = x + 14;
       list.forEach((q, i) => {
@@ -1166,7 +1173,7 @@ export function createMapApp(X) {
       if (Number.isFinite(it.d) && !(isTarget(it) && X.onWay())) out.rows.push(['Отсюда', fmt(it.d)]);
       if (it.pos && here?.place === it.place && Number.isFinite(here.feet) && !(isTarget(it) && X.onWay())) { const dy = it.pos[1] - here.feet; if (Math.abs(dy) > 4) out.rows.push(['Уровень', `${Math.abs(Math.round(dy))} м ${dy > 0 ? 'выше' : 'ниже'}`]); }
       if (town(it.place)?.ready) {
-        if (it.room && it.room !== it.name && it.id !== 'ship') out.sub = it.room;
+        if (it.kind === 'stop') out.sub = 'Остановка поезда'; else if (it.room && it.room !== it.name && it.id !== 'ship') out.sub = it.room;
         if (it.kind === 'stop' && !isTarget(it)) out.rows.push(...townView.stopRows(town(it.place), it));
         if (here.place !== it.place) out.rows.push(['Добраться', 'судном']);
       }
@@ -1240,7 +1247,7 @@ export function createMapApp(X) {
     const R1 = RECT.x + RECT.w, B1 = RECT.y + RECT.h, sc = scale(), sy = sc === 'district' ? tabsRow : 0;
     occ = [[RECT.x, RECT.y, sc === 'district' && !tabsRow ? RECT.x + 470 + tabsW : RECT.x + 458, RECT.y + 78], [R1 - 74, RECT.y, R1, RECT.y + (sc === 'district' ? (tilted() ? 300 : 242) : 188)]];
     if (sy) occ.push([RECT.x, RECT.y + 74, RECT.x + tabsW + 26, RECT.y + 74 + sy]);
-    if (m.target && sc !== 'system') occ.push([RECT.x, RECT.y + 76 + sy, RECT.x + stripW + 26, RECT.y + sy + ((m.route?.choice && sc === 'district') || m.route?.legs ? 198 : 140)]);
+    if (m.target && sc !== 'system') { occ.push([RECT.x, RECT.y + 76 + sy, RECT.x + stripW + 26, RECT.y + sy + 140]); if (wayW && m.route) occ.push([RECT.x, RECT.y + sy + 134, RECT.x + wayW + 26, RECT.y + sy + 198]); }
     if (sc === 'district' && cam.base === 'district') { occ.push([RECT.x, B1 - 74, RECT.x + 800, B1]); if (layer === 'stock' || layer === 'danger') occ.push([RECT.x, B1 - 136, RECT.x + (layer === 'stock' ? 760 : 920), B1 - 70]); }
     if (sc !== 'system') occ.push([R1 - (tilted() ? 160 : 190), B1 - 74, R1, B1]);
     covers = occ.slice();

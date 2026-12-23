@@ -115,7 +115,7 @@ export function createTown({id, place: p, name = p.name, line = () => null, vend
     for (const s of walls) {
       const thin = s.kind === 'thing' || s.kind === 'rack' ? 0.12 : rim;
       a.clearRect(s.min[0], s.min[2], s.max[0] - s.min[0], s.max[2] - s.min[2]); b.clearRect(s.min[0] - thin, s.min[2] - thin, s.max[0] - s.min[0] + thin * 2, s.max[2] - s.min[2] + thin * 2);
-      if (!(++n % 160)) yield;
+      if (!(++n % 40)) yield;
     }
     yield;
     // Only what the feet reach: the cells, a little wider.
@@ -124,10 +124,11 @@ export function createTown({id, place: p, name = p.name, line = () => null, vend
     c.setTransform(k, 0, 0, k, -x0 * k, -z0 * k); c.fillStyle = '#fff';
     for (const L of q.sheets) for (let j = 0; j < L.h; j++) {
       for (let i = 0; i < L.w; i++) { if (!walk.lit(L, i, j)) continue; const s = i; while (i + 1 < L.w && walk.lit(L, i + 1, j)) i++; c.fillRect(L.x0 + s * C - 0.7, L.z0 + j * C - 0.7, (i - s + 1) * C + 1.4, C + 1.4); }
-      if (!(j % 60)) yield;
+      if (!(j % 12)) yield;
     }
+    yield;
     a.setTransform(1, 0, 0, 1, 0, 0); b.setTransform(1, 0, 0, 1, 0, 0);
-    b.globalCompositeOperation = 'source-over'; a.drawImage(B, 0, 0);
+    b.globalCompositeOperation = 'source-over'; a.drawImage(B, 0, 0); yield;
     a.globalCompositeOperation = 'destination-in'; a.drawImage(mask, 0, 0); a.globalCompositeOperation = 'source-over';
     A.version = 1;
     q.plate = {canvas: A, x0, z0, w, h, k};
@@ -152,7 +153,7 @@ export function createTown({id, place: p, name = p.name, line = () => null, vend
     if (H?.door) out.push({id: 'home', kind: 'home', name: 'Ваша квартира', pos: [(H.door.min[0] + H.door.max[0]) / 2, H.fy ?? H.door.min[1], (H.door.min[2] + H.door.max[2]) / 2]});
     walk.anchors.filter((a) => a.kind === 'stop').forEach((a) => {
       const q = A.line.stops[a.link], twin = A.line.stops.some((o) => o !== q && o.name === q.name);
-      out.push({id: `stop:${q.id ?? a.link}`, kind: 'stop', name: twin && q.short?.includes('·') ? `${q.name} · ${q.short.split('·')[1].trim()}` : q.name, stop: a.link, pos: a.at.slice()});
+      out.push({id: `stop:${q.id ?? a.link}`, kind: 'stop', name: twin && q.short?.includes('·') ? `${q.short.split('·')[1].trim().replace(/^./, (l) => l.toUpperCase())} · ${q.name}` : q.name, stop: a.link, pos: a.at.slice()});
     });
     for (const a of walk.anchors) if (a.kind === 'lift') out.push({id: `lift:${a.link}:${a.end}`, kind: 'lift', name: a.name ? `Лифт · ${a.name.split('·')[0].trim()}` : 'Лифт', pos: a.at.slice(), link: a.link, end: a.end});
     const seen = new Set();
