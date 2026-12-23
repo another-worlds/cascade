@@ -4,14 +4,16 @@
 // megabytes for the district. Only for what nobody reads, paints again or
 // hits with a ray afterwards.
 
-function forget() { this.array = null; }
-
-/** A still geometry: its arrays live until they are on the card. Call it when the geometry is ready. */
+/**
+ * A still geometry: its arrays live until they are on the card. Call it when
+ * the geometry is ready. Who reads it later says so before the first frame:
+ * `g.userData.keep = true` (the rock round a vein, labour/vein.mjs).
+ */
 export function slimGeometry(g) {
   // Asked for later, and then there is nothing to count them from.
   if (!g.boundingSphere) g.computeBoundingSphere();
   if (!g.boundingBox) g.computeBoundingBox();
-  for (const a of [...Object.values(g.attributes), g.index]) a?.onUpload(forget);
+  for (const a of [...Object.values(g.attributes), g.index]) a?.onUpload(function () { if (!g.userData.keep) this.array = null; });
   return g;
 }
 

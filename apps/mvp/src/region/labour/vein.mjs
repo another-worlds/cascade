@@ -124,6 +124,17 @@ function* clearRing(I, P, e, F) {
   if (a) done(I.length);
   return any;
 }
+/** The rock near a face stays in the page after it is on the card (region/slim.mjs): wallOf reads it when the eyes come near. */
+export function keepRock(group, F) {
+  if (!group) return;
+  const at = new THREE.Vector3(...F.spot.pos).applyMatrix4((group.updateWorldMatrix(true, true), group.matrixWorld)), c = new THREE.Vector3();
+  group.traverse((o) => {
+    if (!paintOf(o)) return;
+    const g = o.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    if (c.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(at) <= g.boundingSphere.radius + 4) g.userData.keep = true;
+  });
+}
 /**
  * The wall behind a face in the face's frame (x right, y up, z out), read off
  * the triangles of rock or ice of the built place:
