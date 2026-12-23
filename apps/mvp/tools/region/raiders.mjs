@@ -45,6 +45,7 @@ export function build() {
   P.solid('counter', [-43.2, 0, -40.0], [-42.55, 0.92, -36.9], {id: 'den_kitchen', style: 'kitchen'});
   P.solid('sofa', [-41.6, 0, -31.9], [-39.0, 0.84, -31.0], {id: 'den_sofa', style: 'sofa'});
   P.solid('cabinet', [-27.6, 0, -34.7], [-27.0, 2.0, -32.6], {id: 'den_arms', style: 'cabinet'});
+  P.solid('bike', [-31.75, 0, -39.15], [-29.35, 1.15, -38.25], {id: 'den_bike', style: 'bike'});
   P.solid('bag', [-28.75, 0.5, -41.35], [-28.25, 1.9, -40.85], {id: 'den_bag', style: 'bag'});
 
   // ----- ribs of the hauler and the canopies between them

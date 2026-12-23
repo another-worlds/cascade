@@ -701,10 +701,7 @@ impl World {
                 // on its rim, the lock and the port's halls (models/mine.json).
                 "settlement"
                     if ((l[0] + 12.0).hypot(l[2] - 248.5) < 114.0 && l[1] < 48.0)
-                        || (l[0].abs() < 90.0
-                            && l[2] > 350.0
-                            && l[2] < 442.0
-                            && l[1] < 14.0) =>
+                        || (l[0].abs() < 90.0 && l[2] > 350.0 && l[2] < 442.0 && l[1] < 14.0) =>
                 {
                     return true;
                 }
@@ -836,6 +833,9 @@ impl World {
         }
         if let TLoc::Spot { .. } = t.loc {
             return Err("эта вещь стоит на месте: снимите её там".into());
+        }
+        if let Some(why) = self.prison_locks(&t.loc) {
+            return Err(why);
         }
         let at = self.thing_pos(&t).ok_or("этой вещи здесь нет")?;
         let d = dist(at, p);

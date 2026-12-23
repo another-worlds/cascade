@@ -135,7 +135,7 @@ export function createDrill(R, L) {
   const def = data.labour;
   const D = {
     held: false, on: false, power: 0.6, gauge: null, aim: null, energy: 0, k: 0, ext: 0, up: 0, kick: 0, spin: 0, last: null,
-    mined: 0, log: [], heat: 0, note: '', noteT: -9,
+    mined: 0, log: [], heat: 0, note: '', noteT: -9, built: {ms: 0, top: 0}, // the time the faces' pictures took: all of it, the longest frame
   };
   const VM = veinMaterial();
 
@@ -146,46 +146,40 @@ export function createDrill(R, L) {
     return {
       key: `${place}/${spot.id}`, place, spot, good: spot.good, sys, n, right, f,
       nS: f.dirToSys(n), rS: f.dirToSys(right), uS: f.dirToSys([0, 1, 0]),
-      w: spot.size?.[0] ?? 2.4, h: spot.size?.[1] ?? 1.8, group: null, lumps: null, rev: -1, meshes: [],
+      w: spot.size?.[0] ?? 2.4, h: spot.size?.[1] ?? 1.8, group: null, lumps: null, rev: -1, meshes: [], job: null,
     };
   });
   const root = (F) => { const G = view.built[F.place]?.group; return G?.children.find((c) => c.name === 'detail') ?? G; };
   function look(F) {
     const r = JSON.parse(core.act(JSON.stringify({kind: 'labour_look', actor_pos: game.eyeWorld(), place: F.place, spot: F.spot.id})));
     if (!r.ok) return;
-    const first = !F.group;
-    const old = F.lumps;
     F.rev = r.rev;
-    F.lumps = r.lumps.map((l, i) => ({...l, i, seed: seedOf(`${F.key}:${i}:${l.u.toFixed(3)}`)}));
-    if (first) {
-      F.group = new THREE.Group();
-      F.group.name = `face:${F.key}`;
-      F.group.position.set(...F.spot.pos);
-      F.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...F.right), new THREE.Vector3(0, 1, 0), new THREE.Vector3(...F.n)));
-      root(F)?.add(F.group);
-      F.wall = wallOf(view.built[F.place]?.group, F);
+    const lumps = r.lumps.map((l, i) => ({...l, i, seed: seedOf(`${F.key}:${i}:${l.u.toFixed(3)}`)}));
+    if (F.group && lumps.every((l, i) => F.meshes[i]?.seed === l.seed)) { F.lumps = lumps; lumps.forEach((l, i) => { F.meshes[i].group.visible = !l.gone; crack(F, i, l.k); }); } else F.job = carve(F, lumps);
+  }
+  /** The picture of a face, made a step at a time; the old one stays until the new one is whole. */
+  function* carve(F, lumps) {
+    F.wall ??= yield* wallOf(view.built[F.place]?.group, F);
+    const G = new THREE.Group();
+    G.name = `face:${F.key}`;
+    G.position.set(...F.spot.pos);
+    G.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...F.right), new THREE.Vector3(0, 1, 0), new THREE.Vector3(...F.n)));
+    const relief = new THREE.Mesh(yield* reliefGeometry(F, lumps, F.wall, seedOf(F.key)), VM);
+    relief.receiveShadow = true;
+    G.add(relief);
+    const meshes = [];
+    for (const l of lumps) {
+      yield;
+      const one = new THREE.Group(), body = new THREE.Mesh(lumpGeometry(l, F.good, F.wall(l.u, l.v)), VM);
+      body.castShadow = !!F.near; body.receiveShadow = true;
+      one.position.set(l.u, l.v, 0); one.visible = !l.gone;
+      one.add(body); G.add(one);
+      meshes.push({seed: l.seed, group: one, body, shake: 0, k: 0});
     }
-    const moved = first || F.lumps.some((l, i) => Math.abs(l.u - old[i].u) > 1e-6);
-    if (moved) {
-      if (F.relief) { F.relief.geometry.dispose(); F.group.remove(F.relief); }
-      F.relief = new THREE.Mesh(reliefGeometry(F, F.lumps, F.wall, seedOf(F.key)), VM);
-      F.relief.castShadow = false; F.relief.receiveShadow = true;
-      F.group.add(F.relief);
-    }
-    F.lumps.forEach((l, i) => {
-      const was = F.meshes[i];
-      if (was && was.seed === l.seed) { was.group.visible = !l.gone; return; }
-      if (was) { F.group.remove(was.group); was.group.traverse((o) => o.geometry?.dispose()); }
-      const G = new THREE.Group();
-      G.position.set(l.u, l.v, 0);
-      const body = new THREE.Mesh(lumpGeometry(l, F.good, F.wall(l.u, l.v)), VM);
-      body.castShadow = true; body.receiveShadow = true;
-      G.add(body);
-      G.visible = !l.gone;
-      F.group.add(G);
-      F.meshes[i] = {seed: l.seed, group: G, body, shake: 0, k: 0};
-    });
-    F.lumps.forEach((l, i) => crack(F, i, l.k));
+    if (F.group) { F.group.traverse((o) => o.geometry?.dispose()); F.group.removeFromParent(); }
+    root(F)?.add(G);
+    Object.assign(F, {group: G, relief, meshes, lumps});
+    lumps.forEach((l, i) => crack(F, i, l.k));
   }
   function crack(F, i, k) {
     const m = F.meshes[i];
@@ -333,18 +327,23 @@ export function createDrill(R, L) {
   let shakeT = 0, lookT = 0;
   function step(dt) {
     const eye = game.eyeWorld();
-    // Faces near the eyes: built one a frame, looked at again when the core's rev moves.
+    // Faces near the eyes: the nearest first, looked at again when the core's rev moves.
     lookT -= dt;
-    let built = 0;
+    let F0 = null, d0 = 70;
     D.vein = false;
     for (const F of faces) {
       const d = dist(F.sys, eye);
       if (d < 6.5) D.vein = true;
       if (F.group) F.group.visible = d < 75;
       if (F.meshes.length && (d < 9) !== F.near) { F.near = d < 9; for (const m of F.meshes) m.body.castShadow = F.near; }
-      if (d > 70 || built) continue;
-      const rev = R.st.labour?.veins?.[F.key]?.rev ?? 0;
-      if (!F.group || (F.rev !== rev && lookT <= 0)) { look(F); built++; lookT = 0.25; }
+      if (d < d0 && (F.job || !F.group || (F.rev !== (R.st.labour?.veins?.[F.key]?.rev ?? 0) && lookT <= 0))) { F0 = F; d0 = d; }
+    }
+    if (F0) {
+      if (!F0.job) { look(F0); lookT = 0.25; }
+      // At hand at once (after a jump in the debugger); from afar, a few milliseconds a frame.
+      const t0 = performance.now(), now = !F0.group && d0 < 14;
+      while (F0.job) { if (F0.job.next().done) F0.job = null; else if (!now && performance.now() - t0 > 2.5) break; }
+      D.built.ms += performance.now() - t0; D.built.top = Math.max(D.built.top, now ? 0 : performance.now() - t0);
     }
     // A movement of the hands (from a bench, onto the back) has the drill itself; after it the tool is where the hand left it.
     bind();

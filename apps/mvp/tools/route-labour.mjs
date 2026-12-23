@@ -133,7 +133,7 @@ await runBot('route-labour', async ({opt, log, check, shot, ev}) => {
       at('die'); B.key('KeyE'); M.advance(1.4); B.R.refresh(); out.laid = W.X.st.blank;
       // The blank drawn straight: the hand on it, the eyes and the wheel lead.
       at('blank'); M.input({KeyE: true}); M.advance(0.15);
-      for (let i = 0; i < 40 && Math.abs(W.X.skew) > 0.6; i++) { M.wheel(W.X.skew > 0 ? 1 : -1); M.advance(0.08); if (i > 2 && Math.abs(W.X.skew) > Math.abs(out.laid?.skew ?? 0) + 1) break; }
+      for (let i = 0; i < 40 && Math.abs(W.X.skew) > 0.6; i++) { M.wheel(W.X.skew > 0 ? -1 : 1); M.advance(0.08); }
       const t0 = B.g.t; while (Math.abs(W.X.off) > 2 && B.g.t - t0 < 4) { M.input({dx: W.X.off > 0 ? -3 : 3}); M.advance(0.05); }
       M.input({KeyE: false}); M.advance(0.3); B.R.refresh(); out.set = W.X.st.blank;
       at('guard'); B.key('KeyE'); M.advance(1.6);
