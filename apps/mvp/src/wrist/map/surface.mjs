@@ -4,7 +4,7 @@
 // {base, cx, cz, k}: metres of the base plane, k canvas units per metre, north
 // (−z) up. The still layer is kept in a canvas a little larger than the view
 // and drawn anew only when the view leaves it or the zoom has settled.
-import {C, icon, alpha} from '../style.mjs';
+import {alpha} from '../style.mjs';
 
 const ROAD = {main: 5.2, side: 3.8, track: 2.6};
 const MARGIN = 1.3;
@@ -257,7 +257,6 @@ export function createSurface({m, relief}) {
       merged.sort((a, b) => (rank[a.kind] ?? 19) - (rank[b.kind] ?? 19) || a.name.localeCompare(b.name, 'ru'));
       return merged;
     },
-    icon,
   };
 }
 
@@ -269,4 +268,3 @@ export function termName(t) {
   if (['contracts', 'shop', 'rent', 'refinery', 'bench', 'repair'].includes(t.kind)) return d[2];
   return t.name ?? d?.[2] ?? t.kind;
 }
-export const legend = C;
