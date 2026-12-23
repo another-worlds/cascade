@@ -154,7 +154,7 @@ pub struct JobDef {
     pub title: String,
     pub text: String,
     pub pay: i64,
-    /// `repair` or `module`.
+    /// `repair`, `module` or `weapon` (a customer's one that does not fire).
     pub kind: String,
     pub module: String,
     pub min_q: i64,
