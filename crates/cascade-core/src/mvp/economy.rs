@@ -823,7 +823,7 @@ impl World {
                 dist(pl.frame.origin, pos) <= r
             })
             .min_by(|a, b| dist(a.1.frame.origin, pos).total_cmp(&dist(b.1.frame.origin, pos)));
-        for (pid, pl) in here {
+        if let Some((pid, pl)) = here {
             let l = pl.frame.to_local(pos);
             let mut top: Option<f64> = None;
             for t in pl.terminals.iter().filter(|t| t.kind == "cargo") {
