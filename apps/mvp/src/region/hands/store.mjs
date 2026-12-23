@@ -47,7 +47,7 @@ export function createStore(R) {
     list: [],
     /** Things inside something open: a pack, a locker, a box ({mid, r, take} more). */
     placed: [],
-    /** Show these things inside `tag`: [{d, p: system point, q, mid?, r?, take?}]. What is gone is put away. */
+    /** Show these things inside `tag`: [{d, p: system point, q, mid?, r?, take?, may?}] (`may`: not a theft although it is somebody's). What is gone is put away. */
     place(tag, items) {
       const ids = new Set();
       for (const it of items) {
@@ -55,7 +55,7 @@ export function createStore(R) {
         const e = entry(it.d);
         if (e.where === 'hand') continue;
         ids.add(it.d.id);
-        e.where = 'placed'; e.tag = tag; e.sys = it.p; e.q.copy(it.q); e.mid = it.mid ?? null; e.r = it.r ?? null; e.take = it.take ?? null;
+        e.where = 'placed'; e.tag = tag; e.sys = it.p; e.q.copy(it.q); e.mid = it.mid ?? null; e.r = it.r ?? null; e.take = it.take ?? null; e.may = !!it.may;
         if (e.group.parent !== root) { root.add(e.group); e.group.scale.set(1, 1, 1); }
       }
       for (const [id, e] of all) if (e.where === 'placed' && e.tag === tag && !ids.has(id)) { if (e.group.parent === root) { dropThing(e.group); all.delete(id); } }

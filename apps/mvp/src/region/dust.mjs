@@ -13,6 +13,7 @@ const KINDS = {
   smoke: {color: [0.10, 0.10, 0.105], a: 0.5, grow: 2.6, glow: 0},
   steam: {color: [0.75, 0.80, 0.84], a: 0.32, grow: 3.0, glow: 0},
   water: {color: [0.55, 0.75, 0.85], a: 0.55, grow: 1.1, glow: 0},
+  foam: {color: [0.86, 0.89, 0.91], a: 0.62, grow: 2.4, glow: 0},
   spark: {color: [3.4, 1.9, 0.6], a: 1, grow: 0.5, glow: 1},
   ember: {color: [2.4, 0.7, 0.15], a: 0.9, grow: 0.8, glow: 1},
 };

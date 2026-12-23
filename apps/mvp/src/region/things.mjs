@@ -12,6 +12,7 @@
 // stays level when the hand tilts the bottle and goes down as it is drunk.
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {withDark} from './daily/dark.mjs';
 
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 
@@ -132,7 +133,10 @@ export function solidMaterial({map = theAtlas(), extra = null, key = ''} = {}) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vM;\nuniform float uHi;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vM.x;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vM.y;')
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vM.z;${RIM}`);
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vM.z;${RIM}`)
+      // In a room whose light is off only the lamps that still burn light a thing.
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ float room = roomLight(-vViewPosition); reflectedLight.indirectDiffuse *= room; reflectedLight.indirectSpecular *= room; }');
+    withDark(sh);
     extra?.(sh, m);
   };
   m.customProgramCacheKey = () => 'thing-solid' + key;
