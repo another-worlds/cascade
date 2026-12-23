@@ -775,10 +775,16 @@ export const addThing = (kind, build) => { BUILD[kind] = build; };
 const DRESS = new Map();
 /** Another part draws a made thing by its passport (forge/sidearm.mjs): `fn(group, data)` after the common drawing. */
 export const dressThing = (kind, fn) => { DRESS.set(kind, fn); };
+/** The same drawn thing after its passport changed (hands/store.mjs). */
+export const dressAgain = (group, data) => { const u = group.userData.thing; if (u) DRESS.get(u.kind)?.(group, {kind: u.kind, ...data}); };
+const BOX = new Map();
+/** Another part knows the true box of a kind by its passport (gunkit/things.mjs): `fn(data)` → {size, mid} or null; `mid`: the middle of its underside from its own zero. */
+export const boxThing = (kind, fn) => { BOX.set(kind, fn); };
+export const thingBox = (kind, data = {}) => BOX.get(kind)?.({kind, ...data}) ?? null;
 /** Kinds this module draws with a model of their own. */
 export const KINDS = Object.keys(BUILD);
 /** Bounding size [w, h, d] of a thing as it lies, m. */
-export const thingSize = (kind, data = {}) => model(kind, data).size;
+export const thingSize = (kind, data = {}) => thingBox(kind, data)?.size ?? model(kind, data).size;
 /** Where the two hands hold a big thing: ±x and y, or null. */
 export const thingHandles = (kind, data = {}) => model(kind, data).handles ?? null;
 

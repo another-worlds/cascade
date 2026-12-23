@@ -33,6 +33,7 @@ pub mod data;
 pub mod folk;
 pub mod forge;
 pub mod geo;
+pub mod gunkit;
 pub mod labour;
 pub mod law;
 pub mod locks;
@@ -44,6 +45,7 @@ pub mod prison;
 pub mod roads;
 pub mod shift;
 pub mod squads;
+pub mod store;
 pub mod story;
 pub mod tare;
 pub mod toss;
@@ -74,6 +76,7 @@ pub struct Region {
     pub prison: prison::Prison,
     pub forge: forge::Forge,
     pub arms: arms::Armoury,
+    pub gunkit: gunkit::Gunkit,
     pub squads: squads::Squads,
     pub labour: labour::Labour,
     pub shift: shift::Shift,
@@ -81,6 +84,7 @@ pub struct Region {
     pub story: story::Story,
     pub daily: daily::Daily,
     pub toss: toss::Toss,
+    pub store: store::Stores,
     pub locks: locks::Locks,
     pub folk: folk::Folk,
 }
@@ -122,11 +126,13 @@ impl Region {
         r.prison = prison::Prison::new(seed, &r, places);
         r.forge = forge::Forge::new(seed, &r, places);
         r.arms = arms::Armoury::new(seed, &r);
+        r.gunkit = gunkit::Gunkit::new(&r);
         r.squads = squads::Squads::new(seed, &r);
         r.labour = labour::Labour::new(seed, &r, places);
         r.shift = shift::Shift::new(seed, &r, places);
         r.tare = tare::Tares::new();
         r.story = story::Story::new(&r);
+        r.store = store::Stores::new(places);
         r.locks = locks::Locks::new(places);
         r.folk = folk::Folk::new(seed, places);
         r
@@ -147,7 +153,9 @@ pub const SCENARIOS: &[(&str, &[&str])] = &[
     ("touch", daily::STAGES),
     ("cargo", tare::STAGES),
     ("arms", arms::STAGES),
+    ("stores", store::STAGES),
     ("folk", folk::STAGES),
+    ("gunkit", gunkit::STAGES),
 ];
 
 impl World {
@@ -164,10 +172,12 @@ impl World {
         self.folk_tick();
         self.net_tick(dt);
         self.tare_tick(dt);
+        self.store_tick(dt);
         self.labour_tick(dt);
         self.shift_tick(dt);
         self.forge_tick(dt);
         self.arms_tick(dt);
+        self.gunkit_tick(dt);
         self.law_tick(dt);
         self.prison_tick(dt);
         self.locks_tick(dt);
@@ -188,10 +198,12 @@ impl World {
             .or_else(|| self.vehicle_act(kind, a))
             .or_else(|| self.net_act(kind, a))
             .or_else(|| self.tare_act(kind, a))
+            .or_else(|| self.store_act(kind, a))
             .or_else(|| self.labour_act(kind, a))
             .or_else(|| self.shift_act(kind, a))
             .or_else(|| self.forge_act(kind, a))
             .or_else(|| self.arms_act(kind, a))
+            .or_else(|| self.gunkit_act(kind, a))
             .or_else(|| self.law_act(kind, a))
             .or_else(|| self.prison_act(kind, a))
             .or_else(|| self.squads_act(kind, a))
@@ -211,6 +223,7 @@ impl World {
         v["roads"] = self.region.roads.json();
         v["origin"] = json!(self.region.geo.frame.origin);
         v["fleet"] = self.fleet_json();
+        v["store"] = self.store_fixed();
         // Each part's own data file.
         for (k, x) in [
             ("net", net::fixed()),
@@ -219,6 +232,7 @@ impl World {
             ("shift", shift::fixed()),
             ("forge", forge::fixed()),
             ("arms", arms::fixed()),
+            ("gunkit", gunkit::fixed()),
             ("law", law::fixed()),
             ("prison", prison::fixed()),
             ("squads", squads::fixed()),
@@ -245,10 +259,12 @@ impl World {
             "vehicles": self.vehicle_json(),
             "net": self.net_json(),
             "tare": self.tare_json(),
+            "store": self.store_json(),
             "labour": self.labour_json(),
             "shift": self.shift_json(),
             "forge": self.forge_json(),
             "arms": self.arms_json(),
+            "gunkit": self.gunkit_json(),
             "law": self.law_json(),
             "prison": self.prison_json(),
             "squads": self.squads_json(),
@@ -277,11 +293,13 @@ impl World {
             .or_else(|| self.vehicle_setup(scenario, stage))
             .or_else(|| self.net_setup(scenario, stage))
             .or_else(|| self.tare_setup(scenario, stage))
+            .or_else(|| self.store_setup(scenario, stage))
             .or_else(|| self.labour_setup(scenario, stage))
             .or_else(|| self.shift_setup(scenario, stage))
             .or_else(|| self.nodes_setup(scenario, stage))
             .or_else(|| self.forge_setup(scenario, stage))
             .or_else(|| self.arms_setup(scenario, stage))
+            .or_else(|| self.gunkit_setup(scenario, stage))
             .or_else(|| self.law_setup(scenario, stage))
             .or_else(|| self.prison_setup(scenario, stage))
             .or_else(|| self.squads_setup(scenario, stage))
@@ -537,12 +555,13 @@ mod tests {
             w.step(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0], 0.05);
         }
         type Part = (&'static str, fn(&World) -> serde_json::Value);
-        let parts: [Part; 16] = [
+        let parts: [Part; 17] = [
             ("all", World::region_state_json),
             ("person", World::person_json),
             ("vehicles", World::vehicle_json),
             ("net", World::net_json),
             ("tare", World::tare_json),
+            ("store", World::store_json),
             ("labour", World::labour_json),
             ("shift", World::shift_json),
             ("forge", World::forge_json),

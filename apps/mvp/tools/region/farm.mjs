@@ -77,6 +77,7 @@ export function build() {
   P.npc('farm_elder', 38.2, -24, 200, 'folded', 'старшая общины', 'Агния Вест');
   P.npc('farm_trader', 46.8, -24, 160, 'stand', 'лавочник', 'Пётр Лоу');
   P.tap('farm_tap', 21.6, -22.4, -90, {free: true});
+  P.store('farm_store', 42.5, -25.2, 180, {way: 60, name: 'Общая комната'});
   P.solid('counter', [24, 0, -25.4], [30, 0.95, -24.7], {id: 'farm_kitchen', style: 'counter'});
   P.diner('farm_diner1', 28, -19.4, {w: 2.2, d: 1, things: [['cup', -0.7, 0.2], ['ration', 0.2, -0.1], ['bottle', 0.8, 0.2]]});
   P.diner('farm_diner2', 34.6, -16.4, {w: 1.7, d: 0.9, things: [['cup', 0.3, 0.1]]});

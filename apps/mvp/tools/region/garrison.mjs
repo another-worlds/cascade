@@ -55,6 +55,7 @@ export function build() {
   P.solid('counter', [-9, 0, -30.6], [-8.2, 1.05, -26.6], {id: 'duty_desk', style: 'counter'});
   P.npc('duty_officer', -10.2, -28.6, -90, 'tablet', 'дежурный', 'сержант Анна Рид');
   P.terminal('garrison_vend', 'vend', [3.7, 1.45, -26.3], 'W', 'Снаряжение', {wall: true});
+  P.store('garrison_store', -7.9, -34.92, 180, {way: 40, name: 'Дежурная часть'});
   P.solid('counter', [4.05, 0.95, -31.9], [4.55, 1.05, -28.1], {id: 'armoury_counter', style: 'counter'});
   P.npc('armourer', 6, -30, 90, 'folded', 'оружейник', 'старшина Брок');
   // The rack of what is for sale (region/arms/shop.rs hangs it, src/region/arms/rack.mjs draws it), its desk beside the door to the yard's wall.

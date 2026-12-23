@@ -8,6 +8,8 @@
 // in degrees, as the body's: 0 looks north (−z), + turns left, so 90 looks
 // west (−x), 180 south (+z), −90 east (+x).
 
+import {readFileSync} from 'node:fs';
+
 // ---------- numbers ----------
 
 export const r2 = (v) => Math.round(v * 100) / 100;
@@ -23,6 +25,8 @@ export const len = (a) => Math.hypot(...a);
 export const norm = (a) => scale(a, 1 / len(a));
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const RAD = Math.PI / 180;
+/** The cabinet of a store's hatch: across, up, out of the wall. */
+const STORE = JSON.parse(readFileSync(new URL('../../../../crates/cascade-core/data/mvp-stores.json', import.meta.url), 'utf8')).size;
 /** The way a yaw looks: [x, z]. */
 export const ahead = (yaw) => [-Math.sin(yaw * RAD), -Math.cos(yaw * RAD)];
 /** The yaw that looks along [x, z]. */
@@ -306,6 +310,16 @@ export class Place {
     const f = ahead(yaw), {y = 0, ...more} = extra;
     this.solid('locker', ...foot(x + f[0] * 0.26, z + f[1] * 0.26, yaw, 0.6, 0.52, y, y + 2), {id: `${id}_box`, style: 'locker', yaw});
     return this.spot('locker', id, [x + f[0] * 0.54, y + 1.2, z + f[1] * 0.54], {yaw, ...more});
+  }
+  /**
+   * The hatch of the person's store (region/store.rs, src/region/stores.mjs): a
+   * cabinet at the wall's face (x, z), out of the wall by `yaw`. `store`: whose
+   * it is, `way`: metres of belt to the vault.
+   */
+  store(id, x, z, yaw, {y = 0, store = this.id, way = 40, name = 'Хранилище'} = {}) {
+    const f = ahead(yaw), [w, h, d] = STORE;
+    this.solid('store', ...foot(x + f[0] * d / 2, z + f[1] * d / 2, yaw, w, d, y, y + h), {id: `${id}_box`, hidden: true, yaw});
+    return this.spot('store', id, [x + f[0] * d, y + 1.2, z + f[1] * d], {yaw, foot: v2([x, y, z]), store, way, name});
   }
   /** Steps up from (x, z) at the middle of the first step's front edge, going `side` (N, S, E, W). */
   stairs(id, x, y, z, side, rise, {w = 1.6, step = 0.17, run = 0.36, base = y, style = 'step', rail = true} = {}) {

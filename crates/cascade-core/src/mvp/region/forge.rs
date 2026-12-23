@@ -78,6 +78,9 @@ pub struct Part {
     /// It does not work. The page is not told: the two gauges say it.
     #[serde(skip)]
     pub dead: bool,
+    /// Whose it is when it is not the weapon owner's (gunkit.rs, `mark`).
+    #[serde(skip)]
+    pub from: Value,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -1316,12 +1319,16 @@ impl World {
         let mut parts = json!({});
         for p in &o.parts {
             parts[p.slot.as_str()] = json!({"id": p.id, "q": p.q, "own": p.own});
+            if !p.from.is_null() {
+                parts[p.slot.as_str()]["from"] = p.from.clone();
+            }
         }
         let own = own_part(o);
         m["parts"] = parts;
         m["type"] = json!("weapon");
         m["weapon"] = json!(o.recipe);
         m["own"] = json!(own);
+        super::gunkit::checked(&mut m);
         if let Some(x) = self.region.person.get_mut(&id) {
             x.empty_g = g;
             x.module = Some(m.clone());
@@ -1438,6 +1445,8 @@ impl World {
         if t.owner.is_some() && !t.stolen {
             return Err("оно ещё не ваше: сначала оплатите".into());
         }
+        self.gunkit_mend(&t)?;
+        let t = self.thing(&t.id).ok_or("нет такой вещи")?;
         self.forge_service(&t, None);
         Ok(json!({"thing": t.id}))
     }
@@ -1467,6 +1476,7 @@ impl World {
                 fixed: def.fix.len(),
                 fix: def.fix.len(),
                 dead: p["dead"].as_bool().unwrap_or(false),
+                from: p["from"].clone(),
                 ..Part::default()
             });
         }
@@ -1559,9 +1569,10 @@ impl World {
             Some(s) if p.dead => format!("{}: не работает", s.name),
             _ => def.name.clone(),
         };
+        let (owner, stolen) = self.gunkit_whose(&o, &p.from);
         let id = self.thing_make(
             "part",
-            json!({"name": name,
+            json!({"name": name, "owner": owner, "stolen": stolen,
                    "g": def.g, "quality": p.q,
                    "module": {"type": "part", "part": p.id, "q": p.q, "own": p.own, "by": "вы",
                               "dead": p.dead, "job": o.job}}),
@@ -1620,6 +1631,8 @@ impl World {
         let def = d.parts.get(&id).ok_or("нет такой детали")?.clone();
         let m = t.module.clone().unwrap_or_default();
         self.thing_gone(&t.id, "на верстак");
+        self.gunkit_cell_in(o.thing.as_deref(), &m);
+        let from = self.gunkit_from(&o, &t);
         self.order_mut()?.parts.push(Part {
             id: id.clone(),
             slot: def.slot.clone(),
@@ -1627,6 +1640,7 @@ impl World {
             q: m["q"].as_i64().unwrap_or(SHOP_Q),
             own: m["own"].as_bool().unwrap_or(false),
             fix: def.fix.len(),
+            from,
             ..Part::default()
         });
         self.fact("forge_insert", json!({"slot": def.slot, "part": id}));

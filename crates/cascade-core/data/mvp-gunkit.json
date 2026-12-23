@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "about": "Weapons that fold by hand, weapons in parts and the portable micro-bench (region/gunkit.rs, ADR 0091). Millimetres run along the barrel from the grip, as in the drawn parts (apps/mvp/src/region/forge/parts.mjs, long.mjs); whole centimetres of a weapon come out of them. A body: `front` and `back` its ends in use, `in` its back end when its butt is pushed in or its brace lies along the side, `fold`: `middle` the front half swings back about the hinge at the body's front, `slide` the barrel goes back through the coil up to its front sight; no `fold`: only a bench makes it short. `stock`: the butt that comes off as a thing of its own, `g` whole grams out of the body's own, `mm` its length, `bare` the body's back end without it. `mm`: the longest side of every other part. Decided by the agent, not seen by Alex.",
+  "bench": {"thing": "microbench", "reach": 2.6, "open_s": 1.4, "need": ["body", "coil", "barrel", "cell"]},
+  "fold": {"s": 1.5, "hinge": 302, "nose": 308, "slide": 387},
+  "bodies": {
+    "body": {"front": 303, "back": 260, "in": 152, "fold": "middle"},
+    "body_light": {"front": 303, "back": 128, "in": 128, "fold": "middle"},
+    "body_heavy": {"front": 303, "back": 260, "in": 260, "stock": {"name": "Приклад тяжёлого карабина", "g": 600, "mm": 174, "bare": 118}},
+    "p_body": {"front": 99, "back": 72, "in": 72},
+    "s_body": {"front": 305, "back": 292, "in": 292, "stock": {"name": "Приклад дробовика", "g": 600, "mm": 212, "bare": 124}},
+    "s_body_short": {"front": 305, "back": 183, "in": 183},
+    "m_body": {"front": 229, "back": 262, "in": 126, "fold": "slide"},
+    "m_body_stock": {"front": 229, "back": 226, "in": 226, "stock": {"name": "Приклад «Осы»", "g": 350, "mm": 160, "bare": 96}},
+    "r_body": {"front": 303, "back": 296, "in": 296, "stock": {"name": "Приклад винтовки", "g": 800, "mm": 214, "bare": 120}},
+    "r_body_light": {"front": 303, "back": 280, "in": 280, "stock": {"name": "Лёгкий приклад винтовки", "g": 450, "mm": 198, "bare": 120}}
+  },
+  "coils": {"coil_std": 470, "coil_fast": 470, "coil_strong": 470, "s_coil": 472, "s_coil_wide": 472, "m_coil": 326, "m_coil_cool": 326, "r_coil": 470, "r_coil_heavy": 470, "p_coil": 165, "p_coil_strong": 165},
+  "barrels": {"barrel_std": 770, "barrel_long": 930, "barrel_short": 650, "s_barrel": 790, "s_barrel_short": 650, "m_barrel": 490, "m_barrel_long": 600, "r_barrel": 905, "r_barrel_long": 1005, "p_barrel": 250, "p_barrel_long": 310},
+  "muzzles": {"silencer": 170, "s_choke": 70, "r_brake": 60},
+  "mm": {
+    "coil_std": 172, "coil_fast": 172, "coil_strong": 172, "s_coil": 174, "s_coil_wide": 174, "m_coil": 151, "m_coil_cool": 156, "r_coil": 172, "r_coil_heavy": 172, "p_coil": 73, "p_coil_strong": 73,
+    "barrel_std": 301, "barrel_long": 461, "barrel_short": 181, "s_barrel": 323, "s_barrel_short": 183, "m_barrel": 172, "m_barrel_long": 282, "r_barrel": 444, "r_barrel_long": 544, "p_barrel": 90, "p_barrel_long": 150,
+    "cell_std": 134, "cell_big": 194, "p_cell": 99, "sight_std": 100, "sight_x3": 193, "r_scope": 267, "silencer": 171, "s_choke": 73, "r_brake": 64
+  }
+}
