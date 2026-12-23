@@ -125,6 +125,17 @@ function* clearRing(I, P, e, F) {
   if (a) done(I.length);
   return any;
 }
+/** The rock near a face stays in the page after it is on the card (region/slim.mjs): wallOf reads it when the eyes come near. */
+export function keepRock(group, F) {
+  if (!group) return;
+  const at = new THREE.Vector3(...F.spot.pos).applyMatrix4((group.updateWorldMatrix(true, true), group.matrixWorld)), c = new THREE.Vector3();
+  group.traverse((o) => {
+    if (!paintOf(o)) return;
+    const g = o.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    if (c.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(at) <= g.boundingSphere.radius + 4) g.userData.keep = true;
+  });
+}
 /**
  * The wall behind a face in the face's frame (x right, y up, z out), read off
  * the triangles of rock or ice of the built place:
@@ -208,8 +219,11 @@ export function* reliefGeometry(F, lumps, wall, seed) {
   };
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     yield;
-    const x = ((i + 0.5) / nx - 0.5) * W + (rnd() - 0.5) * 0.2, y = ((j + 0.5) / ny - 0.5) * H + (rnd() - 0.5) * 0.2, d = off(x, y), e = Math.max(Math.abs(x) / (W / 2), Math.abs(y) / (H / 2));
-    const size = 0.17 + 0.13 * rnd(), r = rnd();
+    let x = ((i + 0.5) / nx - 0.5) * W + (rnd() - 0.5) * 0.2, y = ((j + 0.5) / ny - 0.5) * H + (rnd() - 0.5) * 0.2;
+    // No straight side, no corners: the outline swings out and in round the middle.
+    const e = ((x / W * 2) ** 4 + (y / H * 2) ** 4) ** 0.25, a = Math.atan2(y / H, x / W), k = 1 + 0.5 * clamp(e - 0.5, 0, 0.5) * noise2(Math.cos(a) * 1.6 + 5, Math.sin(a) * 1.6 + 5, seed + 7);
+    x *= k; y *= k;
+    const d = off(x, y), size = 0.17 + 0.13 * rnd(), r = rnd();
     // The edge is ragged: a slab is missing here, one sticks out there.
     if (e > 0.74 && d > 1.15 && r < (e - 0.66) * 1.7) continue;
     const h = d < 0.95 ? 0.016 + 0.022 * rnd() : Math.min(0.035 + 0.13 * rnd() * (1.25 - 0.7 * e), 0.03 + 0.15 * clamp((d - 0.95) / 0.8, 0, 1));

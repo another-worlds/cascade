@@ -262,11 +262,16 @@ await view.warm();
 status.remove();
 
 let last = performance.now();
+const faults = new Map(); // message → how often; one broken part never stops the picture
 function loop(now) {
+  requestAnimationFrame(loop);
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  frame(dt);
-  requestAnimationFrame(loop);
+  try { frame(dt); } catch (e) {
+    const n = (faults.get(e.message) ?? 0) + 1;
+    faults.set(e.message, n);
+    if (n === 1) console.error(e);
+  }
 }
 if (!FIXED) requestAnimationFrame((t) => { last = t; loop(t); });
 else draw(0, 64);

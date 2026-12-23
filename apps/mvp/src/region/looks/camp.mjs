@@ -41,7 +41,7 @@ export function camp(B, P) {
   B.part('yard', {sun: 1, cast: true, near: 420, grid: 1.1});
   for (const s of P.spots) if (s.kind === 'face') vein(B, s, {seed: +s.id.slice(5)});
   heater(B, Q.heater, {power: 1.6});
-  B.sheet('wood', 40, 3, (u, v) => { const a = u * Math.PI * 2, r = 0.62 + 2.7 * v + 0.05 * Math.sin(a * 9); return [-5 + Math.sin(a) * r, 0.03, -4 + Math.cos(a) * r]; });
+  B.sheet('wood', 40, 3, (u, v) => { const a = -u * Math.PI * 2, r = 0.62 + 2.7 * v + 0.05 * Math.sin(a * 9); return [-5 + Math.sin(a) * r, 0.03, -4 + Math.cos(a) * r]; });
   for (const i of [1, 2]) { const q = Q[`lamps_${i}`], x = (q.min[0] + q.max[0]) / 2, z = (q.min[2] + q.max[2]) / 2; B.tube('wood', [x, 0, z], [x, 4.9, z], 0.055, {n: 8, grid: 2}); B.box('concrete', [x - 0.24, 0, z - 0.24], [x + 0.24, 0.2, z + 0.24], {cut: 0.04}); }
   const p1 = [-10.5, 4.8, 3.5], p2 = [1.8, 4.8, -5.5];
   lampString(B, [-13, 4.45, -14.7], p1, {n: 12, sag: 0.9, I: 0.9}); lampString(B, p1, p2, {n: 11, sag: 1.1, I: 0.9}); lampString(B, p2, [2.6, 4.2, -17.6], {n: 9, sag: 0.8, I: 0.9}); lampString(B, p1, [-26, 4.2, -15.6], {n: 14, sag: 1.0, I: 0.8});

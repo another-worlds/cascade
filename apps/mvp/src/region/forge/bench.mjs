@@ -555,7 +555,7 @@ export function createBench(R) {
     if (m) return {say: `Станок делает ${ACC[m.slot]}: ещё ${Math.max(0, Math.ceil(m.t1 - now()))} с`, sub: short(m), at: 'machine', slot: m.slot};
     if (o.kind === 'service') {
       const free = data.weapons[o.recipe].slots.find((q) => !q.opts.includes('') && !o.parts.some((p) => p.slot === q.slot));
-      return free ? {say: `Выберите ${ACC[free.slot]} на экране справа`, sub: 'или положите свой узел на мат', at: 'screen'} : {say: 'Держите E на узле, чтобы снять', sub: 'E на корпусе: проверить и закрыть', at: 'strip'};
+      return free ? {say: `Выберите ${ACC[free.slot]} на экране справа`, here: `Выберите ${ACC[free.slot]}: какой поставить`, sub: 'или положите свой узел на мат', at: 'screen'} : {say: 'Держите E на узле, чтобы снять', sub: 'E на корпусе: проверить и закрыть', at: 'strip'};
     }
     return {say: 'Нажмите E на сборке: проверка', sub: 'всё закреплено', at: 'check'};
   }
