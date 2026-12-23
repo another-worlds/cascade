@@ -34,6 +34,11 @@ export function longShapes({side, both, winding, disc, crystal, screwX, bore, mo
     const n = Math.floor((z1 - z0 - 0.008) / 0.0228);
     for (let i = 0; i < n; i++) K.box([-0.0118, 0.0725, z0 + 0.008 + i * 0.0228], [0.0118, 0.0775, z0 + 0.02 + i * 0.0228], P.dark, 0.0008);
   };
+  /** The front sight at z: a blade with a green bead, its top at the line of the bare sights (arms/held.mjs, BARE). */
+  const front = (K, z) => {
+    side(K, [[-z - 0.030, 0.046], [-z, 0.046], [-z - 0.001, 0.082], [-z - 0.008, 0.082]], 0.0046, P.graph, 0.0009);
+    K.box([-0.0021, 0.0812, z + 0.0004], [0.0021, 0.0862, z + 0.0084], P.on, 0.0007);
+  };
   const plateOf = (K, text, w, at, fg = '#20262b', bg = '#e6eaed') => { for (const s of [-1, 1]) K.mark(print(text, {w: 320, h: 72, bg, fg, weight: 800}), w, w * 0.225, [s * at[0], at[1], at[2]], s < 0 ? '-x' : 'x', P.white); };
   const mine = (K, at) => K.mark(print('СВОЙ СЛИТОК', {w: 320, h: 48, bg: '#cfd2d2', fg: '#3a3d3f'}), 0.06, 0.009, at, '-x', P.titan);
 
@@ -95,7 +100,7 @@ export function longShapes({side, both, winding, disc, crystal, screwX, bore, mo
       const u = long ? L * 0.78 : L * 0.6;
       disc(K, -0.49 - u, -0.488, 0.0145, m, [0, -0.012]); disc(K, -0.492 - u, -0.47 - u, 0.0165, P.graph, [0, -0.012], 0.003);
       K.add(pull([[-0.013, -0.022], [0.013, -0.022], [0.019, -0.012], [0.027, 0.03], [0.0245, 0.0355], [-0.0245, 0.0355], [-0.027, 0.03], [-0.019, -0.012]], 0.014, 0.002, [circle(0, 0.03, 0.0236, 28), circle(0, -0.012, 0.0138, 20)]), P.gun, {p: [0, 0, -0.478 - u]});
-      K.box([-0.0022, 0.0555, end + 0.006], [0.0022, 0.066, end + 0.018], P.on, 0.0006);
+      front(K, end + 0.006);
       if (o.own) mine(K, [-0.0332, 0.03, -0.515]);
     },
     s_choke(K, o) {
@@ -158,7 +163,7 @@ export function longShapes({side, both, winding, disc, crystal, screwX, bore, mo
       for (let i = 0; i < n; i++) { const z = -0.386 - i * 0.0185; both((s) => K.box([s * 0.0197 - 0.0006, 0.025, z - 0.0115], [s * 0.0197 + 0.0006, 0.035, z], P.bore, 0.0002)); K.box([-0.005, 0.0492, z - 0.0115], [0.005, 0.0502, z], P.bore, 0.0002); }
       disc(K, end + 0.026, end + 0.034, 0.0226, WASP); disc(K, end, end + 0.028, 0.0135, m, AX, 0.0025); disc(K, end + 0.008, end + 0.012, 0.0148, m);
       bore(K, end - 0.0004, 0.0075);
-      K.box([-0.002, 0.05, end + 0.028], [0.002, 0.0615, end + 0.038], P.on, 0.0006);
+      front(K, end + 0.029);
       if (o.own) mine(K, [-0.0216, 0.03, -0.41]);
     },
 

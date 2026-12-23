@@ -127,6 +127,7 @@ export async function createRegion({core, game, view, devices, work, places, pau
   await part('labour', 'Забои и печи', createLabour);
   await part('shift', 'Сортировка', createShift);
   R.forge = createForge(R);
+  await pause?.();
   R.arms = createArms(R);
   R.law = createLaw(R);
   await part('prison', 'Каторга «Тишина»', createPrison);

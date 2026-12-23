@@ -42,9 +42,9 @@ export function createRacks(R) {
     k.box([-w, 0.962, 0.05], [w, 0.985, 0.55], st.frame, 0.004); k.box([-w + 0.04, 0.985, 0.07], [w - 0.04, 0.996, 0.53], P.rubber, 0.003); k.box([-w, 0.955, 0.55], [w, 1.0, 0.562], st.trim, 0.003);
     k.box([-w, 0, 0.0], [w, 0.1, 0.5], st.frame, 0.004); for (let i = 0; i < 4; i++) { const a = -w + i * W / 4 + 0.03, b = a + W / 4 - 0.06; k.box([a, 0.13, 0.53], [b, 0.93, 0.552], st.board, 0.006); k.box([(a + b) / 2 - 0.09, 0.79, 0.552], [(a + b) / 2 + 0.09, 0.81, 0.572], st.peg, 0.003); }
     k.box([-w + 0.004, 0.1, 0.02], [w - 0.004, 0.955, 0.535], st.frame, 0.002);
-    k.mark(print(st.sign, {w: 1024, h: 132, bg: st.bg, fg: st.fg, weight: 800, size: 100}), 2.1, 0.27, [0, 2.475, 0.012], 'z', {c: 0xffffff, r: 0.5, g: 0.55});
+    k.mark(print(st.sign, {w: 1024, h: 132, bg: st.bg, fg: st.fg, weight: 800, size: 100}), 2.1, 0.27, [0, 2.56, 0.012], 'z', {c: 0xffffff, r: 0.5, g: 0.55});
     k.mark(print(st.sub, {w: 1024, h: 72, bg: st.bg, fg: '#d9e2e6', weight: 600, size: 50}), 2.1, 0.1475, [0, 2.262 + 0.004, 0.0515], 'z', {c: 0xffffff, r: 0.5, g: 0.3});
-    k.box([-1.09, 2.33, 0], [1.09, 2.62, 0.01], st.frame, 0.003);
+    k.box([-1.09, 2.415, 0], [1.09, 2.705, 0.01], st.frame, 0.003);
     root.add(new THREE.Mesh(k.merge(), solid()));
     // The prices: one plate a hook, one strip under the shelf's lip.
     const tags = D.racks.guns.map(([u, y]) => { const t = plate(0.62, 0.105, 744, 126); t.mesh.position.set(u + 0.4, y - 0.208, 0.045); root.add(t.mesh); return t; }); // beside the cell, under the grip and the butt

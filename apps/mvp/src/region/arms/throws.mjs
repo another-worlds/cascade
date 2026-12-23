@@ -32,6 +32,18 @@ function puffTexture() {
   return t;
 }
 
+/** Billows that repeat without a seam, for the smoke seen from inside. */
+function billows() {
+  const n = 128, px = new Uint8Array(n * n * 4), h = (i, j, m, s) => { const v = Math.sin(((i % m) + m) % m * 127.1 + ((j % m) + m) % m * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    let v = 0, a = 0.5, sum = 0;
+    for (const m of [4, 8, 16, 32]) { const x = i / n * m, y = j / n * m, p = Math.floor(x), q = Math.floor(y), u = x - p, w = y - q, e = u * u * (3 - 2 * u), o = w * w * (3 - 2 * w); v += a * ((h(p, q, m, m) * (1 - e) + h(p + 1, q, m, m) * e) * (1 - o) + (h(p, q + 1, m, m) * (1 - e) + h(p + 1, q + 1, m, m) * e) * o); sum += a; a *= 0.55; }
+    const k = (j * n + i) * 4; px[k] = px[k + 1] = px[k + 2] = Math.round(255 * cl((v / sum - 0.5) * 1.7 + 0.5)); px[k + 3] = 255;
+  }
+  const t = new THREE.DataTexture(px, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
+}
+
 export function createThrows(R) {
   const {g, view} = R, data = R.data.arms.throw, rig = R.hands.rig, ctx = R.hands.ctx;
   const S = {on: false, k: 0, aim: null, aimT: -1, cook: 0, thrown: 0, booms: 0, since: 0, id: null};
@@ -92,8 +104,52 @@ export function createThrows(R) {
       }`,
   });
   const smoke = new THREE.Mesh(cloudGeo, cloudMat); smoke.name = 'arms-smoke'; smoke.frustumCulled = false; smoke.renderOrder = 9; smoke.userData.noCast = true; root.add(smoke);
-  // Inside a cloud the glass itself is grey.
-  const veil = new THREE.Mesh(new THREE.PlaneGeometry(4, 3), new THREE.MeshBasicMaterial({color: 0x8d9297, transparent: true, opacity: 0, depthTest: false, depthWrite: false})); veil.visible = false; veil.renderOrder = 10; veil.frustumCulled = false; root.add(veil);
+  // Inside a cloud: shells round the eyes, the farthest first, each as thick as the smoke between it and the one before.
+  // So a wall two steps away is seen, and a man ten steps away is not.
+  const SHELL = [0.55, 0.9, 1.3, 1.75, 2.3, 3.0, 3.9, 5.2, 7.2, 11.5];
+  const fogGeo = new THREE.InstancedBufferGeometry(), shells = new Float32Array(SHELL.length * 2);
+  { const q = new THREE.SphereGeometry(1, 48, 28); fogGeo.index = q.index; fogGeo.setAttribute('position', q.attributes.position); }
+  SHELL.forEach((x, i) => { const k = (SHELL.length - 1 - i) * 2; shells[k] = SHELL[i - 1] ?? 0.1; shells[k + 1] = x; });
+  fogGeo.setAttribute('aR', new THREE.InstancedBufferAttribute(shells, 2)); fogGeo.instanceCount = SHELL.length;
+  const fogMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.BackSide,
+    uniforms: {uN: {value: billows()}, uC: {value: new THREE.Vector4()}, uUp: cloudMat.uniforms.uUp, uE: {value: new THREE.Vector3(1, 0, 0)}, uLit: cloudMat.uniforms.uLit, uK: {value: 0}, uT: {value: 0}},
+    vertexShader: /* glsl */`
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      attribute vec2 aR; uniform float uT; varying vec3 vD; varying vec2 vR;
+      void main() {
+        vD = position; vR = aR;
+        // The shells are wavy, so no circles are seen on the ground.
+        float w = sin(position.x * 7.0 + aR.y * 5.1 + uT * 0.31) * sin(position.y * 9.0 - aR.y * 3.7 + uT * 0.23) * sin(position.z * 8.0 + aR.y * 7.3 - uT * 0.27);
+        gl_Position = projectionMatrix * viewMatrix * vec4(position * aR.y * (1.0 + 0.17 * w), 1.0);
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: /* glsl */`
+      #include <common>
+      #include <logdepthbuf_pars_fragment>
+      uniform sampler2D uN; uniform vec4 uC; uniform vec3 uUp, uE; uniform float uLit, uK, uT; varying vec3 vD; varying vec2 vR;
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec3 v = normalize(vD);
+        float b = dot(v, uC.xyz), q = b * b - dot(uC.xyz, uC.xyz) + uC.w * uC.w;
+        if (q <= 0.0) discard;
+        float s = sqrt(q), l = min(b + s, vR.y) - max(max(b - s, 0.0), vR.x);
+        if (l <= 0.0) discard;
+        // Thinner to the edge of the cloud: no circle is seen on the sky.
+        l *= smoothstep(1.0, 0.6, sqrt(max(dot(uC.xyz, uC.xyz) - (b > 0.0 ? b * b : 0.0), 0.0)) / uC.w);
+        float h = dot(v, uUp), a = atan(dot(v, uE), dot(v, cross(uUp, uE))) / 6.2831853;
+        vec2 uv = vec2(a * 5.0 + vR.y * 0.37 + uT * 0.017 / (0.6 + vR.y * 0.3), h * 1.2 + vR.y * 0.61 - uT * 0.017);
+        float n = texture2D(uN, uv).r * 0.62 + texture2D(uN, uv * 2.0 + 0.31).r * 0.38;
+        n = mix(n, 0.5, smoothstep(0.72, 0.97, abs(h)));
+        float A = 1.0 - exp(-uK * l * (0.05 + 2.3 * n * n));
+        vec3 c = mix(vec3(0.30, 0.32, 0.35), vec3(0.86, 0.88, 0.90), clamp(h * 0.42 + 0.52, 0.0, 1.0)) * (0.42 + 0.95 * n) * uLit;
+        gl_FragColor = vec4(c, A);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const fog = new THREE.Mesh(fogGeo, fogMat); fog.name = 'arms-fog'; fog.frustumCulled = false; fog.renderOrder = 10; fog.userData.noCast = true; fog.visible = false; root.add(fog);
   const seeds = new Map(); // cloud → its lumps
   function lumps(id) {
     if (!seeds.has(id)) {
@@ -108,12 +164,15 @@ export function createThrows(R) {
   const grown = (c, t) => { const k = cl((t - c.t0) / Math.max(0.01, c.grow)); return [1 - (1 - k) * (1 - k), cl((c.t1 - t) / 4)]; };
   function drawSmoke(eye) {
     const list = R.st.arms?.clouds ?? [], t = now(), up = upHere(), X = Math.abs(up[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], a = norm([up[1] * X[2] - up[2] * X[1], up[2] * X[0] - up[0] * X[2], up[0] * X[1] - up[1] * X[0]]), b = [up[1] * a[2] - up[2] * a[1], up[2] * a[0] - up[0] * a[2], up[0] * a[1] - up[1] * a[0]];
-    let n = 0, inside = 0;
+    let n = 0, inside = 0, near = 0;
     for (const c of list.slice(-CLOUDS)) {
       const d = dist(c.at, eye); if (d > 500) continue;
       const [k, thin] = grown(c, t), rr = c.r * k * (1 + 0.28 * (1 - thin));
       if (k <= 0) continue;
       inside = Math.max(inside, cl((rr * 0.95 - d) / 1.6) * thin);
+      // How much of the shells there is: they come as the eyes come near the cloud.
+      const s = cl((rr * 0.95 + 1.8 - d) / 1.8) * thin;
+      if (s > near) { near = s; fogMat.uniforms.uC.value.set(c.at[0] - eye[0], c.at[1] - eye[1], c.at[2] - eye[2], rr * 0.95); }
       for (const m of lumps(c.id)) {
         const w = t * m[5] + m[6], x = m[0] * rr + Math.sin(w) * 0.22, z = m[2] * rr + Math.cos(w * 0.8) * 0.22, y = m[1] * rr + Math.sin(w * 0.6 + 1) * 0.16;
         for (let i = 0; i < 3; i++) at[n * 3 + i] = c.at[i] - eye[i] + a[i] * x + up[i] * y + b[i] * z;
@@ -122,7 +181,8 @@ export function createThrows(R) {
     }
     cloudGeo.instanceCount = n; smoke.visible = n > 0;
     if (n) { cloudGeo.attributes.aAt.needsUpdate = true; cloudGeo.attributes.aS.needsUpdate = true; cloudMat.uniforms.uUp.value.set(up[0], up[1], up[2]); }
-    veil.material.opacity = 0.72 * inside; veil.visible = inside > 0.02;
+    fog.visible = near > 0.01;
+    if (fog.visible) { const u = fogMat.uniforms; u.uK.value = 0.95 * near; u.uT.value = t % 4096; u.uE.value.set(a[0], a[1], a[2]); }
     S.inside = inside;
   }
 
@@ -240,7 +300,6 @@ export function createThrows(R) {
     },
     draw(eye, cq) {
       drawSmoke(eye);
-      if (veil.visible) { veil.quaternion.copy(cq); veil.position.set(0, 0, -0.5).applyQuaternion(cq); }
       for (const f of flying) {
         const t = g.t - f.t0, x = Math.min(f.path.length - 1.0001, Math.max(0, t / f.dt)), i = Math.floor(x), k = x - i, a = f.path[i], b = f.path[Math.min(i + 1, f.path.length - 1)], up = R.geo.axes(...R.geo.xz(a))[1];
         f.m.visible = true; f.m.position.set(a[0] + (b[0] - a[0]) * k - eye[0], a[1] + (b[1] - a[1]) * k - eye[1], a[2] + (b[2] - a[2]) * k - eye[2]);

@@ -325,7 +325,8 @@ export function createPeople(R) {
       const c = hit && m.d > 45 ? HIT : L.plate;
       put(S.torso, J.upper, c); put(S.head, J.head, c); put(S.arms, J.arms, c);
       const hands = m.pose !== POSE.giveUp && m.pose !== POSE.sit && m.pose !== POSE.gunner && m.pose !== POSE.carry;
-      if (hands) put(GUNS[m.arm ?? 0] ?? S.rifle, m.arm === 1 ? J.tube : J.arms, c);
+      // Flag 8: his weapon lies beside him (an empty tube stays on his back).
+      if (hands && (!(m.flags & 8) || m.arm === 1)) put(GUNS[m.arm ?? 0] ?? S.rifle, m.arm === 1 ? J.tube : J.arms, c);
       if ((m.flags & 4) && m.pose === POSE.carry) put(S.box, J.box, L.plate);
       for (const G of J.legs) { put(S.thigh, G.hip, c); put(S.shin, G.knee, c); }
       tint.copy(L.visor); if (e > 0.6) tint.lerp(DARK, (e - 0.6) / 0.4); else if (m.flags & 1) tint.multiplyScalar(1.5);

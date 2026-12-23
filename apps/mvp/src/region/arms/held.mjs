@@ -16,7 +16,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), ONE = V(1, 1, 1),
 const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ease = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
 const euler = (p, y, r) => new THREE.Quaternion().setFromEuler(new THREE.Euler(p, y, r, 'YXZ'));
 /** Height of the line of sight over a weapon's zero, by its sight. */
-const SIGHT = {sight_std: 0.128, sight_x3: 0.128, r_scope: 0.134}, BARE = 0.092;
+const SIGHT = {sight_std: 0.128, sight_x3: 0.128, r_scope: 0.134}, BARE = 0.0862;
 /**
  * How each one lies in the hands, in metres of the eyes' frame: `hip` place and
  * turn, `far` from the eye to the grip in the aim, `left`: what the left hand

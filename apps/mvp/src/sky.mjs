@@ -536,6 +536,8 @@ export function createAtmosphere(radius, top = 100_000, sunDir = SUN_DIR, opts =
         float ang = atan(vOff.y, vOff.x);
         float spikes = pow(abs(cos(ang * 2.0)), 90.0) * exp(-a / 0.07) * 0.02 + pow(abs(cos(ang * 2.0 + 0.785)), 160.0) * exp(-a / 0.035) * 0.008;
         glare += uGlare * uSpace * (0.004 * exp(-a / 0.12) + spikes);
+        // In a scope the glare is wider than this square and has to go out before its edge; without one nothing changes.
+        glare *= mix(1.0, smoothstep(0.9, 0.55, length(vOff)), smoothstep(0.42, 0.3, uTanHalf));
         vec3 c = uColor * (disc * 60.0 * step(0.001, uGlare + disc) + glare * 6.0);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
