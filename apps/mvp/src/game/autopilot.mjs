@@ -117,6 +117,7 @@ export function createAutopilot(game) {
       // Stuck detection.
       if (task.last && Math.hypot(p[0] - task.last[0], p[2] - task.last[2]) < 0.002 * (task.run ? 2 : 1)) task.stuck += dt; else task.stuck = 0;
       task.last = p.slice();
+      if (g.waits) task.stuck = 0; // a chamber takes its time (region/locks.mjs)
       if (task.stuck > 4) { task.done = true; task.failed = `stuck at ${p.map((x) => x.toFixed(2))} in ${g.frame.id}`; return {walk: {}}; }
       return {walk: {fwd: Math.abs(err) < 0.6 ? Math.min(1, dd / 0.4 + 0.2) : 0, run: task.run && dd > 2}};
     }

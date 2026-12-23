@@ -123,7 +123,7 @@ export function install() {
       B.walk((path.length > 1 && d(net[from], [p[0], p[2]]) < 0.4 ? path.slice(1) : path).map((n) => net[n]), o);
     },
     /** Is it already on the belt, in the pack or in the hand? */
-    has: (like) => { const p = R.st.person, is = (x) => x && (x.kind === like || x.name === like); return is(B.hand()) || (p.belt ?? []).some(is) || (p.pack?.items ?? (Array.isArray(p.pack) ? p.pack : [])).some(is); },
+    has: (like) => { const p = R.st.person, is = (x) => x && (x.kind === like || x.name === like); return is(B.hand()) || (p.belt ?? []).some(is) || (p.back?.items ?? []).some(is); },
     /** Take the thing `like` (a name or a kind) that lies nearest: the eyes on it, E. */
     take: (like) => {
       const f = g.frame, e = G.eyeWorld();
@@ -143,7 +143,7 @@ export function install() {
     /** What the belt or the pack holds, into the hand. */
     draw: (like) => {
       if (B.hand()?.kind === like || B.hand()?.name === like) return;
-      const p = R.st.person, all = [...(p.belt ?? []), ...(p.pack?.items ?? p.pack ?? [])].filter(Boolean);
+      const p = R.st.person, all = [...(p.belt ?? []), ...(p.back?.items ?? [])].filter(Boolean);
       const slot = (p.belt ?? []).findIndex((x) => x && (x.kind === like || x.name === like));
       const t = all.find((x) => x.kind === like || x.name === like) ?? err(`not carried: ${like}`);
       if (slot >= 0) { B.key(`Digit${slot + 3}`); M.advance(0.9); }
