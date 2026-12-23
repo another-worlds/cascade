@@ -439,8 +439,7 @@ impl World {
             .things
             .iter()
             .filter(|x| matches!(&x.loc, TLoc::Box { id: b } if b == id))
-            .filter_map(|x| self.thing_def(&x.kind))
-            .map(|d| d.vol)
+            .map(|x| self.thing_vol(x))
             .sum();
         let cap = self
             .thing(id)
@@ -547,7 +546,7 @@ impl World {
             .things
             .iter()
             .filter(|t| t.loc == TLoc::Pack)
-            .map(|t| self.thing_def(&t.kind).map_or(0.0, |d| d.vol))
+            .map(|t| self.thing_vol(t))
             .sum();
         let cap = p
             .back()
@@ -558,10 +557,20 @@ impl World {
 
     /// The longest side of a thing as it is now, centimetres.
     pub(crate) fn thing_cm(&self, t: &Thing) -> i64 {
+        // A weapon is as long as its parts make it (gunkit.rs).
+        if let Some(cm) = self.gunkit_cm(t) {
+            return cm;
+        }
         self.thing_def(&t.kind).map_or(0, |d| match t.folded {
             true if d.fold_cm > 0 => d.fold_cm,
             _ => d.cm,
         })
+    }
+
+    /// The litres that a thing takes as it is now.
+    pub(crate) fn thing_vol(&self, t: &Thing) -> f64 {
+        let table = || self.thing_def(&t.kind).map_or(0.0, |d| d.vol);
+        self.gunkit_vol(t).unwrap_or_else(table)
     }
 
     /// Why a bag or a box of this kind does not take a thing, whatever is in it
@@ -584,8 +593,7 @@ impl World {
     /// Does a thing go into the pack on the back as it is now?
     pub(crate) fn pack_takes(&self, t: &Thing) -> bool {
         let (used, cap) = self.pack_volume();
-        let vol = self.thing_def(&t.kind).map_or(0.0, |d| d.vol);
-        cap > 0.0 && used + vol <= cap + 1e-9 && self.pack_takes_not(t).is_none()
+        cap > 0.0 && used + self.thing_vol(t) <= cap + 1e-9 && self.pack_takes_not(t).is_none()
     }
 
     /// Whole grams on the person.
@@ -612,8 +620,8 @@ impl World {
         let pack = || self.pack_takes(t).then_some(TLoc::Pack);
         match d.slot.as_str() {
             "back" => free(&TLoc::Back).then_some(TLoc::Back),
-            // Folded to be hidden: the pack before the mounts.
-            "sling" if t.folded => pack().or_else(|| MOUNTS.into_iter().find(free)),
+            // Folded or taken apart to be hidden: the pack before the mounts.
+            "sling" if t.folded || self.gunkit_whole(t).is_err() => pack().or_else(|| MOUNTS.into_iter().find(free)),
             "sling" => MOUNTS.into_iter().find(free).or_else(pack),
             "hip" if free(&TLoc::Hip) => Some(TLoc::Hip),
             "belt" => (0..BELT)
@@ -941,7 +949,7 @@ impl World {
         if let TLoc::Spot { .. } = t.loc {
             return Err("эта вещь стоит на месте: снимите её там".into());
         }
-        if let Some(why) = self.prison_locks(&t.loc) {
+        if let Some(why) = self.prison_locks(&t.loc).or_else(|| self.gunkit_holds(&t)) {
             return Err(why);
         }
         let at = self.thing_pos(&t).ok_or("этой вещи здесь нет")?;
@@ -989,9 +997,9 @@ impl World {
                     ""
                 }
             ),
-            Some(d) if cap > 0.0 => format!(
+            Some(_) if cap > 0.0 => format!(
                 "в рюкзаке нет места: нужно {} л, свободно {} л",
-                litres(d.vol),
+                litres(self.thing_vol(t)),
                 litres((cap - used).max(0.0))
             ),
             _ => "рюкзака на спине нет".into(),
@@ -1030,7 +1038,7 @@ impl World {
                 let (used, cap) = self.pack_volume();
                 let big = matches!(d.slot.as_str(), "hands" | "back");
                 let why = self.pack_takes_not(&t);
-                if big || why.is_some() || cap <= 0.0 || used + d.vol > cap + 1e-9 {
+                if big || why.is_some() || cap <= 0.0 || used + self.thing_vol(&t) > cap + 1e-9 {
                     return Err(match d.slot.as_str() {
                         "back" => "рюкзак в рюкзак не положить".into(),
                         "sling" if why.is_some() && MOUNTS.iter().any(free) => format!(
@@ -1163,7 +1171,7 @@ impl World {
                 return Err("далеко до ящика".into());
             }
             let (used, cap) = self.box_volume(&b.id);
-            let vol = self.thing_def(&t.kind).map_or(0.0, |d| d.vol);
+            let vol = self.thing_vol(&t);
             let nest = self.thing_def(&t.kind).is_some_and(|d| d.cap > 0.0);
             if cap <= 0.0 || b.id == t.id || nest {
                 return Err("сюда это не положить".into());
@@ -1190,13 +1198,13 @@ impl World {
             if let Some(why) = too_long(self.thing_cm(&t), BED_CM) {
                 return Err(why);
             }
-            let vol = |k: &str| self.thing_def(k).map_or(0.0, |d| d.vol);
+            let vol = self.thing_vol(&t);
             let used: f64 = (self.region.person.things.iter())
                 .filter(|x| matches!(&x.loc, TLoc::Car { car: c } if c == car))
-                .map(|x| vol(&x.kind))
+                .map(|x| self.thing_vol(x))
                 .sum();
-            if used + vol(&t.kind) > BED_L + 1e-9 {
-                return Err(full_box(vol(&t.kind), BED_L - used));
+            if used + vol > BED_L + 1e-9 {
+                return Err(full_box(vol, BED_L - used));
             }
             self.thing_move(&t.id, TLoc::Car { car: car.into() });
             return Ok(json!({"thing": t.id, "car": car}));
@@ -1214,13 +1222,13 @@ impl World {
         if let Some(why) = too_long(self.thing_cm(&t), super::daily::cm_of(&s)) {
             return Err(why);
         }
-        let vol = |k: &str| self.thing_def(k).map_or(0.0, |d| d.vol);
+        let vol = self.thing_vol(&t);
         let used: f64 = (self.region.person.things.iter())
             .filter(|x| matches!(&x.loc, TLoc::Locker { place: q, id: i } if q == place && i == id))
-            .map(|x| vol(&x.kind))
+            .map(|x| self.thing_vol(x))
             .sum();
-        if used + vol(&t.kind) > litres + 1e-9 {
-            return Err(full_box(vol(&t.kind), litres - used));
+        if used + vol > litres + 1e-9 {
+            return Err(full_box(vol, litres - used));
         }
         self.thing_move(
             &t.id,
@@ -1648,7 +1656,7 @@ impl World {
         v["hot"] = json!(t.hot_until > self.t);
         if let Some(d) = self.thing_def(&t.kind) {
             v["class"] = json!(d.class);
-            v["vol"] = json!(d.vol);
+            v["vol"] = json!(self.thing_vol(t));
             v["cm"] = json!(self.thing_cm(t));
             if d.fold_cm > 0 {
                 v["fold_cm"] = json!(d.fold_cm);
@@ -2056,10 +2064,10 @@ mod tests {
         let r = act(&mut w, json!({"kind": "thing_stow"}));
         assert_eq!(r["ok"], false, "{r}");
         let why = r["reason"].as_str().unwrap();
-        assert!(why.contains("66 см") && why.contains("крепления"), "{why}");
+        assert!(why.contains("75 см") && why.contains("крепления"), "{why}");
         // Folded it is short enough for the pack, and does not fire.
         w.region.person.get_mut(&third).unwrap().folded = true;
-        assert_eq!(w.thing_cm(&w.thing(&third).unwrap()), 43);
+        assert_eq!(w.thing_cm(&w.thing(&third).unwrap()), 51);
         let r = act(
             &mut w,
             json!({"kind": "carbine_fire", "weapon": "smg", "dir": [0.0, 1.0, 0.0]}),

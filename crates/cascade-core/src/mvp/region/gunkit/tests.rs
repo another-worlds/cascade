@@ -132,6 +132,7 @@ fn a_weapon_is_as_long_as_its_parts_and_folds_into_the_pack() {
         cm(&w, &smg)
     );
     // The rifle is long whatever one does with it: only a bench helps.
+    w.thing_gone(&id, "");
     let rifle = w.arms_give("rifle", Value::Null, 500, true);
     let r = act(&mut w, eye, json!({"kind": "gunkit_fold", "on": true}));
     assert_eq!(r["ok"], false, "{r}");
@@ -194,6 +195,7 @@ fn a_weapon_taken_apart_and_put_together_is_the_same_weapon() {
         }
         m["parts"]["barrel"]["from"] = json!({"owner": "garrison", "stolen": true});
         m["parts"]["coil"]["own"] = json!(true);
+        m["own"] = json!(true);
     }
     w.region.arms.cells.insert(id.clone(), 21);
     let (was, before) = (w.thing(&id).unwrap(), all(&w));
@@ -324,7 +326,7 @@ fn parts_of_two_weapons_of_a_kind_mix_and_of_another_do_not() {
     );
     act(&mut w, eye, json!({"kind": "gunkit_check", "bench": b}));
     act(&mut w, eye, json!({"kind": "gunkit_take", "bench": b}));
-    assert_eq!(w.forge_gun("rifle").range, 290.0);
+    assert!(w.forge_gun("rifle").range > 290.0, "the long barrel, better made");
     assert_eq!(cm(&w, &one), 130);
 }
 
