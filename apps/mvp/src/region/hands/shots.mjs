@@ -25,6 +25,14 @@ export function createShots(renderer) {
     room.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
     return {scene, cam, rt, gen, env};
   }
+  /** Hand the programs of the pictures over to the card, so that take() finds them ready (game/prepare.mjs). */
+  function order(kinds) {
+    rig ??= studio();
+    const {scene, cam, rt} = rig, was = renderer.getRenderTarget(), all = kinds.map(([kind, data]) => thingMesh(kind, {kind, ...data}));
+    for (const o of all) { o.traverse((x) => { x.visible = true; }); scene.add(o); }
+    renderer.setRenderTarget(rt); renderer.compile(scene, cam); renderer.setRenderTarget(was);
+    for (const o of all) { scene.remove(o); dropThing(o); }
+  }
   function take(kind, data = {}) {
     if (got.has(kind)) return got.get(kind);
     got.set(kind, null);
@@ -59,7 +67,7 @@ export function createShots(renderer) {
     return got.get(kind);
   }
   return {
-    take,
+    take, order,
     get: (kind) => got.get(kind) ?? null,
     /** All pictures are taken: the small scene goes. */
     done() { if (rig) { rig.rt.dispose(); rig.env.dispose(); rig.gen.dispose(); rig = null; } },

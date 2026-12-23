@@ -19,7 +19,7 @@ const GATHER = new Set(['chunk', 'crystal', 'ingot', 'part', 'blank']);
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-export function createLabour(R) {
+export async function createLabour(R) {
   const {g} = R;
   const def = R.data.labour;
   if (!def) return {};
@@ -54,8 +54,10 @@ export function createLabour(R) {
     return true;
   }
   const drill = createDrill(R, L);
+  await R.pause?.();
   const melt = createMelt(R, L);
   const scales = createScales(R, L);
+  await R.pause?.();
   const press = createPress(R, L);
   const planter = createPlanter(R, L);
   const parts = [drill, melt, scales, press, planter];
