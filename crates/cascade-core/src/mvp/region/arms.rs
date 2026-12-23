@@ -330,7 +330,10 @@ impl World {
     pub(crate) fn arms_too_hot(&self, g: &Gun) -> Res<()> {
         let h = self.region.arms.heat.get(&g.thing);
         match h.filter(|h| g.heat > 0.0 && self.t < h.until) {
-            Some(h) => Err(format!("ствол перегрет: ещё {:.0} с", (h.until - self.t).ceil())),
+            Some(h) => Err(format!(
+                "ствол перегрет: ещё {:.0} с",
+                (h.until - self.t).ceil()
+            )),
             None => Ok(()),
         }
     }

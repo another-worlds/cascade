@@ -44,12 +44,19 @@ impl World {
         }
         let up = norm(sub(pos, MOON_CENTER));
         let a = unit(h, 2) * std::f64::consts::TAU;
-        let side_v = norm(super::super::super::math::cross(up, [a.cos(), 0.3, a.sin()]));
+        let side_v = norm(super::super::super::math::cross(
+            up,
+            [a.cos(), 0.3, a.sin()],
+        ));
         let at = self
             .surface_under(mad(mad(pos, side_v, 0.75), up, 0.6), 0.2)
             .pos;
         let owner = soldier.then_some("garrison");
-        let by = if soldier { "гарнизон" } else { "Ржавые" };
+        let by = if soldier {
+            "гарнизон"
+        } else {
+            "Ржавые"
+        };
         let id = self.arms_make(kind, &parts, q, by, owner, TLoc::World { pos: at, yaw: a });
         if id.is_empty() {
             return id;

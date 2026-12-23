@@ -64,11 +64,9 @@ impl World {
     /// What hangs at a place of a rack.
     fn rack_thing(&self, s: &ShopDef, i: usize) -> Option<&Thing> {
         let id = hook(s.rack.as_ref()?, i);
-        self.region
-            .person
-            .things
-            .iter()
-            .find(|t| matches!(&t.loc, TLoc::Spot { id: x, place } if *x == id && *place == s.place))
+        self.region.person.things.iter().find(
+            |t| matches!(&t.loc, TLoc::Spot { id: x, place } if *x == id && *place == s.place),
+        )
     }
 
     /// Why a shop does not deal with the player, if so.
@@ -414,13 +412,17 @@ impl World {
                     let Some(t) = self.rack_thing(s, i) else {
                         continue;
                     };
-                    goods.push(json!({"i": i, "rack": r.id, "id": t.id, "kind": t.kind, "name": t.name,
+                    goods.push(
+                        json!({"i": i, "rack": r.id, "id": t.id, "kind": t.kind, "name": t.name,
                         "price": self.shop_price(s, t), "g": t.g(), "module": t.module,
-                        "q": self.arms_quality(t), "mine": t.owner.is_none()}));
+                        "q": self.arms_quality(t), "mine": t.owner.is_none()}),
+                    );
                 }
             }
-            out.push(json!({"id": s.id, "place": s.place, "name": s.name, "org": s.org,
-                "shut": self.shop_shut(s), "goods": goods}));
+            out.push(
+                json!({"id": s.id, "place": s.place, "name": s.name, "org": s.org,
+                "shut": self.shop_shut(s), "goods": goods}),
+            );
         }
         json!(out)
     }

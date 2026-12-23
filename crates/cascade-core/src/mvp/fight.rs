@@ -471,9 +471,7 @@ impl World {
         let lead = traces.iter().position(met).unwrap_or(0);
         let tr = traces[lead].clone();
         let (end, to) = (tr.as_ref().map_or(reach, |t| t.t), ends[lead]);
-        let on_solid = tr
-            .as_ref()
-            .is_some_and(|t| !matches!(t.on, On::Gunman(..)));
+        let on_solid = tr.as_ref().is_some_and(|t| !matches!(t.on, On::Gunman(..)));
         let hit = match &tr {
             Some(Trace {
                 on: On::Gunman(i, k),

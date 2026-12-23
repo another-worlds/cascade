@@ -371,7 +371,15 @@ impl World {
                 }
             }
         }
-        self.squad_scare(b.pos, b.side, if matches!(b.gun, G_LIGHT | G_HEAVY) { 3.0 } else { 1.8 });
+        self.squad_scare(
+            b.pos,
+            b.side,
+            if matches!(b.gun, G_LIGHT | G_HEAVY) {
+                3.0
+            } else {
+                1.8
+            },
+        );
     }
 
     /// Raiders came for the crates: they aim off the truck that they want

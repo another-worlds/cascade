@@ -59,10 +59,10 @@ fn a_fan_of_needles_is_deadly_close_and_nothing_far() {
     w.arms_give("shotgun", Value::Null, 500, true);
     let g = w.forge_gun("shotgun");
     let one = g.shot(false).1;
-    assert!(g.pellets >= 7 && one * g.pellets as i64 >= 90, "{g:?}");
+    assert!(g.pellets >= 7 && one * g.pellets >= 90, "{g:?}");
     assert_eq!(g.hurts(one, 8.0), one, "whole at eight metres");
     assert!(g.hurts(one, 22.0) < one * 2 / 3, "weak at twenty two");
-    assert!(g.hurts(one, 40.0) * g.pellets as i64 <= 9, "a push at forty");
+    assert!(g.hurts(one, 40.0) * g.pellets <= 9, "a push at forty");
     // The same trigger, the same fan: only its turn differs.
     let m8 = at(&w, "works", [48.6, 1.42, -59.75]);
     let r = fire(&mut w, eye, "shotgun", m8, false);
@@ -71,7 +71,10 @@ fn a_fan_of_needles_is_deadly_close_and_nothing_far() {
     w.forge_tick(0.05);
     let range = &w.region.forge.range;
     assert_eq!(range.target, "m8");
-    assert!(range.hits >= 6, "most needles in the near target: {range:?}");
+    assert!(
+        range.hits >= 6,
+        "most needles in the near target: {range:?}"
+    );
     // At fifty metres of the open range nothing arrives.
     let eye = stand(&mut w, "works", LANE);
     w.t += 3.0;
@@ -93,7 +96,11 @@ fn the_rifle_is_charged_and_reaches_the_far_target_alone() {
     assert_eq!(r["ok"], true, "{r}");
     w.forge_tick(0.05);
     let miss = w.facts.iter().rev().find(|f| f.kind == "range_miss");
-    assert_eq!(miss.unwrap().data["short"], true, "it does not carry so far");
+    assert_eq!(
+        miss.unwrap().data["short"],
+        true,
+        "it does not carry so far"
+    );
     w.t += 1.0;
     let smg = w.thing_in_hand().unwrap().id;
     w.thing_gone(&smg, "");
@@ -107,7 +114,11 @@ fn the_rifle_is_charged_and_reaches_the_far_target_alone() {
         w.forge_tick(0.05);
     }
     let range = &w.region.forge.range;
-    assert_eq!((range.target.as_str(), range.hits), ("l150", 3), "{range:?}");
+    assert_eq!(
+        (range.target.as_str(), range.hits),
+        ("l150", 3),
+        "{range:?}"
+    );
     // Nobody is troubled by the open range, and the shots are no crime.
     assert!(!w.facts.iter().any(|f| f.kind == "crime"));
 }
@@ -448,11 +459,21 @@ fn fragments_hurt_by_distance_and_a_wall_shields() {
     let mut w = World::new(1);
     let c = w.region.geo.xz(at(&w, "works", [20.0, 0.0, -110.0]));
     let id = raiders(&mut w, c, 2);
-    let k = w.region.squads.groups.iter().position(|g| g.id == id).unwrap();
+    let k = w
+        .region
+        .squads
+        .groups
+        .iter()
+        .position(|g| g.id == id)
+        .unwrap();
     let man = w.region.squads.groups[k].men[0].pos;
     let up = norm(sub(man, MOON));
     let hp = w.region.squads.groups[k].men[0].hp;
-    let far = mad(man, norm(super::super::super::math::cross(up, [0.3, 0.1, 0.9])), 6.0);
+    let far = mad(
+        man,
+        norm(super::super::super::math::cross(up, [0.3, 0.1, 0.9])),
+        6.0,
+    );
     w.set_person(&[0.0; 7]);
     w.region.person.eyes = Some(mad(man, up, 60.0));
     w.throw_boom("frag", mad(far, up, 0.1), far);
@@ -461,7 +482,10 @@ fn fragments_hurt_by_distance_and_a_wall_shields() {
     assert!(hurt > 0 && m.up(), "six metres wound: {hurt}");
     let near = m.pos;
     w.throw_boom("frag", mad(near, up, 0.1), near);
-    assert!(!w.region.squads.groups[k].men[0].up(), "at the feet it kills");
+    assert!(
+        !w.region.squads.groups[k].men[0].up(),
+        "at the feet it kills"
+    );
     // His weapon lies beside him with a part of its charge.
     let loot = w.region.arms.dropped.first().cloned();
     if let Some((id, _)) = loot {
@@ -507,7 +531,13 @@ fn a_flash_blinds_who_sees_it_and_a_held_one_goes_off_in_the_hand() {
     let mut w = World::new(1);
     let c = w.region.geo.xz(at(&w, "works", [20.0, 0.0, -110.0]));
     let id = raiders(&mut w, c, 2);
-    let k = w.region.squads.groups.iter().position(|g| g.id == id).unwrap();
+    let k = w
+        .region
+        .squads
+        .groups
+        .iter()
+        .position(|g| g.id == id)
+        .unwrap();
     let man = w.region.squads.groups[k].men[0].pos;
     let eye = stand(&mut w, "works", [20.0, 1.66, -72.0]);
     w.throw_boom("stun", man, man);

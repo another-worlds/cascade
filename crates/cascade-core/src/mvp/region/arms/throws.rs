@@ -271,7 +271,13 @@ impl World {
     pub(super) fn throws_tick(&mut self, _dt: f64) {
         let now = self.t;
         self.region.arms.clouds.retain(|c| now < c.t1);
-        if self.region.arms.stun.as_ref().is_some_and(|s| now > s.until) {
+        if self
+            .region
+            .arms
+            .stun
+            .as_ref()
+            .is_some_and(|s| now > s.until)
+        {
             self.region.arms.stun = None;
         }
         // One whose lever went in the hand and was never let go.
