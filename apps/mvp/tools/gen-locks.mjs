@@ -34,7 +34,10 @@ const NAMES = {
   'prison/far_lock': 'Шлюз забоя', 'raiders/main_lock': 'Шлюз базы', 'stash/stash_lock': 'Шлюз схрона',
 };
 /** A panel and the lever beside it on one plate, metres. */
-const PLATE = {w: 0.62, h: 0.56, y: 1.36};
+const PLATE = {w: 0.64, h: 0.58, y: 1.36};
+/** What only the look draws (pipes, a map, a shelf of bottles) is not in the data: here the other hand, other vents;
+ *  a plate on rough rock stands `off` it on a bracket. Found by tools/route-locks.mjs --only=walls. */
+const OTHER_HAND = ['hub/lobby_lock/room', 'garrison/main_lock/room'], VENTS_AT = {'prison/far_lock': [0.12, 0.86]}, ROCK = {'prison/far_lock': 0.2};
 
 // ----- the chamber that no place's data has
 
@@ -64,10 +67,17 @@ const OWN = {
 /** The hangar's gate (models/bay.json, `gate`): the field stands 0.25 m inside of its outer edge. */
 const BAY = {x: 15, h: 12, z: 39.85};
 const bay = (place, id, name, [x, y, z]) => ({id, place, name, n: 2, air: -1, kind: 'gate', min: [x - BAY.x, y, z + BAY.z], max: [x + BAY.x, y + BAY.h, z + BAY.z]});
+/** The way for people beside a gate that stands open (models/bay.json, `doors.front`). */
+const front = (place, id, name, [x, y, z]) => ({id, place, name, n: 2, air: -1, kind: 'door', min: [x - 24.5, y, z + BAY.z], max: [x - 22.5, y + 2.6, z + BAY.z]});
 const CURTAINS = [
   bay('settlement', 'town_a1', 'Завеса ангара А1', [-62, 0, 402]), bay('settlement', 'town_a2', 'Завеса ангара А2', [62, 0, 402]),
   bay('station', 'station_d2', 'Завеса ангара Д2', [-172, 0, -100]), bay('station', 'station_d3', 'Завеса ангара Д3', [-92, 0, -100]),
   bay('station', 'station_d4', 'Завеса ангара Д4', [92, 0, -100]), bay('station', 'station_d5', 'Завеса ангара Д5', [172, 0, -100]),
+  // The main station's own ways out into the open (models/dock.json): the glass way to the berth, the lock's two side doors, the doors of the docks.
+  {id: 'station_d1', place: 'station', name: 'Завеса причала Д1', n: 2, air: -1, kind: 'door', min: [-3, 0, -24.2], max: [3, 3.4, -24.2]},
+  {id: 'station_west', place: 'station', name: 'Завеса выхода к докам Д2 и Д3', n: 0, air: 1, kind: 'door', min: [-4.25, 0, -59.4], max: [-4.25, 2.6, -57]},
+  {id: 'station_east', place: 'station', name: 'Завеса выхода к докам Д4 и Д5', n: 0, air: -1, kind: 'door', min: [4.25, 0, -59.4], max: [4.25, 2.6, -57]},
+  ...[[2, -172], [3, -92], [4, 92], [5, 172]].map(([k, x]) => front('station', `station_d${k}_door`, `Завеса двери дока Д${k}`, [x, 0, -100])),
   bay('belt_station', 'belt_1', 'Завеса ангара 1', [-380, 0, 110]), bay('belt_station', 'belt_2', 'Завеса ангара 2', [-310, 0, 110]), bay('belt_station', 'belt_3', 'Завеса ангара 3', [-240, 0, 110]),
   {id: 'post_door', place: 'outpost', name: 'Завеса двери поста', n: 2, air: -1, kind: 'door', min: [-1.2, 0, -7.62], max: [1.2, 2.6, -7.62], hold: {min: [-1.2, 0, -9.05], max: [1.2, 2.6, -7.62]}},
 ];
@@ -93,7 +103,7 @@ function facesOf(P, s, n) {
 /** A free piece of wall for a plate: `n` out of the wall, `at(u)` the point of its face at u metres. */
 function plate(P, n, at, us) {
   const na = n[0] ? 0 : 2, ua = 2 - na, sg = n[na], solid = (P.solids ?? []).filter((s) => !s.ghost);
-  const doors = (P.spots ?? []).filter((s) => s.kind === 'door' && s.min);
+  const doors = (P.spots ?? []).filter((s) => s.kind === 'door' && s.min), uses = (P.spots ?? []).filter((s) => s.kind === 'use' && s.pos);
   for (const u of us) {
     const p = at(u), lo = p.slice(), hi = p.slice();
     // Behind it a wall, no pane and no gap.
@@ -104,6 +114,8 @@ function plate(P, n, at, us) {
     lo[1] = p[1] - 0.85;
     lo[na] = Math.min(p[na] + sg * 0.01, p[na] + sg * 0.6); hi[na] = Math.max(p[na] + sg * 0.01, p[na] + sg * 0.6);
     if (solid.some((s) => cuts(s, lo, hi)) || doors.some((s) => cuts(s, lo, hi))) continue;
+    // Nor on a switch, a radio, a hook.
+    if (uses.some((s) => { const h = s.use === 'switch' ? 0.08 : 0.3; return Math.abs(s.pos[na] - p[na]) < 0.5 && Math.abs(s.pos[ua] - p[ua]) < PLATE.w / 2 + h && Math.abs(s.pos[1] - p[1]) < PLATE.h / 2 + h; })) continue;
     return {pos: v3(p), n};
   }
   return null;
@@ -125,9 +137,11 @@ function chambers(id, P) {
     for (const i of [0, 1]) {
       const d = doors[i], face = d.faces[sg[i] > 0 ? 1 : 0], right = n === 2 ? sg[i] : -sg[i], half = (d.max[u] - d.min[u]) / 2;
       const at = (k) => { const p = [0, y + PLATE.y, 0]; p[n] = face; p[u] = mid(d, u) + k * right; return p; }, nv = [0, 0, 0]; nv[n] = sg[i];
-      const near = [0.48, 0.56, 0.66, 0.42, 0.8, 1, 1.25, 1.5, 1.8].map((q) => half + q), q = plate(P, nv, at, near.flatMap((k) => [k, -k]));
+      const near = [0.46, 0.56, 0.66, 0.42, 0.8, 1, 1.25, 1.5, 1.8].map((q) => half + q), side = i ? 'out' : 'room', off = ROCK[`${id}/${name}`] ?? 0;
+      const q = plate(P, nv, at, near.flatMap((k) => (OTHER_HAND.includes(`${id}/${name}/${side}`) ? [-k] : [k, -k])));
       if (!q) throw new Error(`${id}/${name}: no free wall by the door ${d.id}`);
-      panels.push({at: i ? 'out' : 'room', ...q});
+      if (off) { q.pos = v3(q.pos.map((v, a) => v + nv[a] * off)); q.off = off; }
+      panels.push({at: side, ...q});
     }
     // Inside: on the side wall, right of who comes in from the vacuum.
     const cm = mid(box, n), right = n === 2 ? sg[1] : -sg[1];
@@ -143,10 +157,10 @@ function chambers(id, P) {
 }
 
 /** Vents: two low and two high on the walls beside the way, off the panel. */
-function vents(c) {
+function vents(c, [a, b] = [0.24, 0.76]) {
   const n = c.axis, u = 2 - n, L = c.max[n] - c.min[n], y0 = c.min[1], out = [], inner = c.panels.find((p) => p.at === 'in');
   const wall = inner.n[u] < 0 ? 1 : -1; // the panel's own wall
-  for (const [side, k, y] of [[-wall, 0.24, 0.34], [-wall, 0.76, 0.34], [wall, 0.14, 2.28], [wall, 0.86, 2.28]]) {
+  for (const [side, k, y] of [[-wall, a, 0.34], [-wall, b, 0.34], [wall, 0.14, 2.28], [wall, 0.86, 2.28]]) {
     const p = [0, y0 + y, 0], q = [0, 0, 0]; p[n] = c.min[n] + L * k; p[u] = side > 0 ? c.max[u] : c.min[u]; q[u] = -side;
     out.push({pos: v3(p), n: q});
   }
@@ -158,7 +172,7 @@ function vents(c) {
 const at = {};
 for (const [id, P] of Object.entries(REGION)) { const l = P?.spots ? chambers(id, P) : []; if (l.length) at[id] = l; }
 for (const [id, l] of Object.entries(OWN)) at[id] = [...(at[id] ?? []), ...l.map((c) => ({...c, vol: r3((c.max[0] - c.min[0]) * (c.max[1] - c.min[1]) * (c.max[2] - c.min[2]))}))];
-for (const l of Object.values(at)) for (const c of l) c.vents ??= vents(c);
+for (const [place, l] of Object.entries(at)) for (const c of l) c.vents ??= vents(c, VENTS_AT[`${place}/${c.id}`]);
 const curtains = [...CURTAINS];
 for (const {place, door, name, ...more} of DOOR_CURTAINS) {
   const P = REGION[place], s = P.spots.find((q) => q.id === door), n = s.axis === 'x' ? 2 : 0, f = facesOf(P, s, n);

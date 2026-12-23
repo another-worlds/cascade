@@ -382,6 +382,25 @@ fn a_guard_close_behind_comes_in_with_the_runaway() {
 }
 
 #[test]
+fn a_guard_on_his_round_does_not_call_it() {
+    // The round of the gallery turns three metres before the chamber of the face.
+    let mut w = world();
+    let i = lock(&w, "prison", "far_lock");
+    let me = Walker::new("prison", before(&w.region.locks.list[i], VOID, 6.0));
+    let mut near = f64::MAX;
+    for _ in 0..(90.0 / DT) as usize {
+        me.stand(&mut w);
+        tick(&mut w);
+        let l = &w.region.locks.list[i];
+        for g in &w.region.prison.guards {
+            near = near.min(dist(g.pos, before(l, ROOM, 0.0)));
+        }
+        assert_eq!((l.side, l.p), (VOID, 0.0), "a guard called it");
+    }
+    assert!(near < 4.0, "nobody came near: {near:.1} m");
+}
+
+#[test]
 fn a_guard_waits_for_the_one_he_leads() {
     // Caught in the yard, led back to the cell through the main chamber.
     let (mut w, mut me, i, g) = chased(1.0);

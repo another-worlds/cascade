@@ -378,8 +378,12 @@ impl Lock {
                     0.0
                 };
                 let closing = -(out * b.v[d.axis] * d.way_out(i) + side * sv) / r;
-                let here = on && r < 2.6 && (!b.guard || closing > 0.2);
-                let soon = closing > 0.6 && r < 45.0 && r / closing < whole + 1.2;
+                // A guard on his round calls it only when he stands before it.
+                let means = !b.guard || b.key || b.leads;
+                let here = on
+                    && r < if means { NEAR + 0.3 } else { STOP + 0.35 }
+                    && (!b.guard || closing > 0.2);
+                let soon = means && closing > 0.6 && r < 45.0 && r / closing < whole + 1.2;
                 if here || (soon && (!b.guard || side < 1.5)) {
                     ask[i] = true;
                     comes[i] = (who, comes[i].1 || b.key);

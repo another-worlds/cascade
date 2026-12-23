@@ -378,9 +378,9 @@ export class Look {
       for (const f of [0, 1]) { const p = d.c.slice(); p[1] = d.spot.max[1] + 0.24; p[d.nx] = f ? wall[1] + 0.03 : wall[0] - 0.03; M.makeRotationY(d.ax === 0 ? 0 : Math.PI / 2); M.setPosition(p[0], p[1], p[2]); lamps.setMatrixAt(i * 2 + f, M); lamps.setColorAt(i * 2 + f, q.setRGB(1, 1, 1)); }
       d.colour = -1;
       d.show = () => {
-        const v = d.lock || d.hold === 'shut' ? 0 : d.k > 0.05 || !(d.pair && d.pair.k > 0.05) ? 1 : 2;
+        const v = d.tone ?? (d.lock || d.hold === 'shut' ? 0 : d.k > 0.05 || !(d.pair && d.pair.k > 0.05) ? 1 : 2); // tone: locks.mjs, 3 is dark
         if (v === d.colour) return;
-        d.colour = v; for (const f of [0, 1]) lamps.setColorAt(i * 2 + f, v === 0 ? q.setRGB(2.4, 0.16, 0.08) : v === 1 ? q.setRGB(0.2, 1.9, 0.75) : q.setRGB(2.2, 1.1, 0.1));
+        d.colour = v; for (const f of [0, 1]) lamps.setColorAt(i * 2 + f, v === 0 ? q.setRGB(2.4, 0.16, 0.08) : v === 1 ? q.setRGB(0.2, 1.9, 0.75) : v === 2 ? q.setRGB(2.2, 1.1, 0.1) : q.setRGB(0.16, 0.1, 0.03));
         lamps.instanceColor.needsUpdate = true;
       };
       d.show();

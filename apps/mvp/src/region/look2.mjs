@@ -310,10 +310,10 @@ function doorsOf(B, P, u, root, colliders) {
   for (const d of all) d.pair = d.pair ? byId[d.pair] ?? null : null;
   const M = new THREE.Matrix4(), q = new THREE.Color(), lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(0.44, 0.036, 0.014), new THREE.MeshBasicMaterial({color: 0xffffff}), all.length * 2);
   lamps.name = 'look:door-lamps'; lamps.frustumCulled = false; lamps.userData.keep = lamps.userData.noCast = true;
-  const TONES = [[2.4, 0.16, 0.08], [0.2, 1.9, 0.75], [2.2, 1.1, 0.1]];
+  const TONES = [[2.4, 0.16, 0.08], [0.2, 1.9, 0.75], [2.2, 1.1, 0.1], [0.16, 0.1, 0.03]];
   const show = (d) => {
     // Red: locked. Green: come in. Yellow: wait, the other door of the lock is open.
-    const v = d.lock || d.hold === 'shut' ? 0 : d.k > 0.05 || !(d.pair && d.pair.k > 0.05) ? 1 : 2;
+    const v = d.tone ?? (d.lock || d.hold === 'shut' ? 0 : d.k > 0.05 || !(d.pair && d.pair.k > 0.05) ? 1 : 2); // tone: locks.mjs, 3 is dark
     if (v === d.colour) return;
     d.colour = v;
     for (const f of [0, 1]) lamps.setColorAt(d.i * 2 + f, q.setRGB(...TONES[v]));
