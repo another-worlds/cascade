@@ -16,7 +16,7 @@ Full Russian texts: the four notes in
 | Domain | play (игра) |
 | Also | interface (интерфейс), tech (техника) |
 | Tags | law-and-politics, cargo-and-logistics, economy, interface-and-help, body-and-hands, repair-and-modules |
-| Links | [The plan of the gameplay build](../plans/gameplay/README.md): the five stories these systems carry. [ПВ-039](2026-12-20-sc-professions.md): the same game seen by profession; this review adds law, interface and network. [ПВ-020](2026-12-16-cargo-loop.md): the cargo loop. [ПВ-022](2026-12-16-weapon-crafting.md) and [ПВ-028](2026-12-17-workbench-handling.md): the bench. [ПВ-026](2026-12-17-text-size-full-hd.md): the size of text. [ADR 0049](../decisions/0049-wear-is-the-history-of-events.md): things break from events, not from time. The decisions that rest on this review: [ADR 0060](../decisions/0060-the-supply-network.md) (the network), [ADR 0062](../decisions/0062-ground-vehicles.md) (the vehicles), [ADR 0063](../decisions/0063-law-prison-and-the-way-out.md) (law and prison). Of the same build: [ADR 0059](../decisions/0059-the-district-is-data.md) (the district is data), [ADR 0061](../decisions/0061-roads-are-part-of-the-ground.md) (roads as part of the ground), [ADR 0064](../decisions/0064-stories-are-data.md) (the stories), [ADR 0065](../decisions/0065-bots-play-the-page-in-node.md) (the bots). BODY-2 (hands reach what they touch), BODY-3 (an interface is a device in the world), WORLD-1 to WORLD-4 (no loading screen, teleport, pause or separate world), EX-4 (a death ends in a bed) |
+| Links | [The plan of the gameplay build](../plans/gameplay/README.md): the five stories these systems carry. [ПВ-039](2026-12-20-sc-professions.md): the same game seen by profession; this review adds law, interface and network. [ПВ-020](2026-12-16-cargo-loop.md): the cargo loop. [ПВ-022](2026-12-16-weapon-crafting.md) and [ПВ-028](2026-12-17-workbench-handling.md): the bench. [ПВ-026](2026-12-17-text-size-full-hd.md): the size of text. [ADR 0049](../decisions/0049-wear-is-the-history-of-events.md): things break from events, not from time. The decisions that rest on this review: [ADR 0060](../decisions/0060-the-supply-network.md) (the network), [ADR 0062](../decisions/0062-ground-vehicles.md) (the vehicles), [ADR 0063](../decisions/0063-law-prison-and-the-way-out.md) (law and prison). Of the same build: [ADR 0059](../decisions/0059-the-district-is-data.md) (the district is data), [ADR 0061](../decisions/0061-roads-are-part-of-the-ground.md) (roads as part of the ground), [ADR 0064](../decisions/0064-stories-are-data.md) (the stories), [ADR 0065](../decisions/0065-bots-play-the-page-in-node.md) (the bots). Of the afternoon: [ADR 0069](../decisions/0069-containers-with-character.md) (containers), [ADR 0072](../decisions/0072-the-ship-keeps-off-walls-and-one-lives-in-it.md) (the ship near walls), [ADR 0074](../decisions/0074-weapons-of-the-hands.md) (weapons), [ADR 0076](../decisions/0076-everyday-things-and-a-found-edge.md) (everyday things). BODY-2 (hands reach what they touch), BODY-3 (an interface is a device in the world), WORLD-1 to WORLD-4 (no loading screen, teleport, pause or separate world), EX-4 (a death ends in a bed) |
 
 ## Question
 
@@ -28,6 +28,11 @@ Four studies read the web on 2026-12-23, one per topic. A mark like [L2] or
 [N9] is a row of the table «Sources». «Search only» there means that the page
 did not open and the fact comes from a search engine's extract. «Our count»
 is a calculation of the study, not a fact from a game.
+
+In the afternoon of the same day the build looked a second time, at four things
+it had only begun: containers, weapons of the hands, the ship near walls and life
+in it, everyday things. The rows of these are marked C, W, S and T. They have no
+notes of their own; what each one gave to the design stands in its ADR.
 
 ## Conclusion in one line
 
@@ -95,6 +100,32 @@ end in one evening, at the cost of fewer kinds of everything and no long tail.
    there is 25 to 35 seconds of waiting [H15]. Better games ask a question: in
    Car Mechanic Simulator each instrument sees only its own thing [H17], and
    Assemble with Care became pleasant with fewer parts and no spare ones [H13].
+8. **Containers: every kind fears another thing, and the pay shows the damage.**
+   In Sea of Thieves each kind of crate has an enemy of its own, and a damaged one
+   still pays, in four steps [C3]. Euro Truck Simulator 2 takes 4 % of the pay for
+   one per cent of damage, so careful driving costs nothing and careless driving
+   costs much [C4]. A developer of BeamNG adds the threshold: small blows do not
+   count (search only) [C5]. Star Citizen keeps one corner size for all its boxes
+   and tells them apart by what is inside [C1]; its quantainium warns before it
+   goes off (search only) [C2].
+9. **Weapons: a class is what the hands do, not only its numbers.** The makers of
+   VALORANT gave each weapon its own rhythm of drawing and reloading and let a
+   silencer trade something for its quiet [W1]. In Star Citizen every piece on the
+   barrel costs something too [W2]. What a dead man wore lies where he fell since
+   3.15 (search only) [W3]; since 4.1 a thing that was picked up works until its
+   owner reports it (search only) [W4].
+10. **The ship near walls: brake only the motion toward the wall.** Two autopilots
+    of real drones limit the speed so that the machine stops at a set distance, and
+    split the pilot's wish into a part along the wall and a part toward it [S2]
+    [S3]. Star Citizen damps the acceleration near surfaces, on by default [S1]; a
+    digest of its 4.3.1 says that the help once kept ships from taking off (search
+    only) [S6]. The players of Ostranauts hated an alarm that goes on after the
+    docking is done [S5].
+11. **Everyday things: a sound of their own, and nobody waits.** Half-Life: Alyx
+    gives nearly every object its own sound [T1], and its makers chose to have no
+    fights by simulated physics [T2]. Red Dead Redemption 2 shows every movement,
+    and its players look for ways to make looting faster (search only) [T3]. We
+    found no game page about leaning on a rail or a counter: that part is ours.
 
 ## What we take
 
@@ -128,6 +159,27 @@ is `crates/cascade-core/src/mvp/region/`, `data/` is `crates/cascade-core/data/`
 | **Quality is a formula without luck,** and the shop's goods stand in its middle | The player knows beforehand what better ore will give | [H8], [H9] | `data/mvp-forge.json`: value × (1 + A·(q − 500)/500), A from 0.1 to 0.25 by the property; eight modules for the suit, the car and the ship | решено агентом, Лёша не смотрел |
 | **One order of deep repair for every machine, and a quick way beside it** | A repair is a question with an answer: symptom, two readings, one of three causes | [H16], [H17], [H18], [H19] | `region/forge/repair.rs`: six kinds of machine; a spare for 5 to 34 credits gives all the health back, a patch takes 20 s and gives 40 %; `region/shift.rs`: the pump with five gauges and three causes behind three hatches | решено агентом, Лёша не смотрел |
 | **Six ores that differ by a decision** | Which ore to carry is a choice, not a price list | [H20], [H21] | `region/labour.rs`, `data/mvp-labour.json`: ice holds the drill's charge between 40 and 70 and forgives, a crystal between 47 and 61 and bursts at 74; a clean melt gives 57 % of the metal, a fast one 45 % | решено агентом, Лёша не смотрел |
+
+### Added in the afternoon of 23 December
+
+| What | Why: which rule or player experience it serves | From | Where in Cascade, with its real numbers | Status |
+| --- | --- | --- | --- | --- |
+| **Seven kinds of container of one size,** each asks for one other thing | A cargo differs by what one does with it, and the network goes on counting whole units | [C1], [C3], [C9] | `region/tare.rs`, `data/mvp-tare.json`: crate, bin, tank with a tap, thermal container, case with a seal, rack of batteries, box of charges; E at any side opens it, and real things lie inside | решено агентом, Лёша не смотрел |
+| **The pay falls faster than the state, and an ordinary trip costs nothing** | Care is rewarded, a small bump is forgiven | [C3], [C4], [C5], [C6] | `data/mvp-tare.json`: a fall counts from 2.4 m/s, a crash from 5 m/s, a shot always; full pay from 90 %, below it 2 % less for every per cent; cold freight brings 30 % more, fragile 35 %, dangerous 50 % | решено агентом, Лёша не смотрел |
+| **Cold lives on a battery, and an open door eats it** | The way becomes a choice: a truck that feeds the box, or haste | [C7] | `data/mvp-tare.json`: 360 s of battery, an open door takes it six times as fast; a dock, a store, a truck and the ship's hold feed it | решено агентом, Лёша не смотрел |
+| **What can go off warns first** | A player who did nothing wrong has time to step back | [C2] | `data/mvp-tare.json`: below 45 % or after a crash over 7 m/s it warns for 4 s, then hurts within 7.5 m | решено агентом, Лёша не смотрел |
+| **A seal shows that a box was opened** | A theft leaves a trace that others can read | [C8] | `region/tare.rs`: a cut seal takes 40 % off the price; «Ржавые» pay 60 % and do not ask | решено агентом, Лёша не смотрел |
+| **Five weapons told apart by the work of the hands** | The hands know the weapon before the eyes read its numbers | [W1], [W2], [W5] | `region/arms.rs`, `data/mvp-forge.json`: the carbine and the pistol of the night; a shotgun of nine needles with a pump worked by hand; a submachine gun that climbs, heats and is silent for 2.2 s; a rifle that fires only charged, with a scope of ×6 | решено агентом, Лёша не смотрел |
+| **What is thrown is a thing with a fuse, and the time of the button is the strength** | One key, and the hand can learn it | [W6] | `data/mvp-arms.json`: 4.5 to 15 m/s by up to 1.1 s of holding; smoke after 1.6 s, 5.5 m wide for 26 s; fragments after 4 s, 9 m; a flash after 2.2 s, 10 m | решено агентом, Лёша не смотрел |
+| **The fallen leave what they fired** | A fight leaves a trace, and a soldier's weapon is not a gift | [W3], [W4] | `region/arms.rs`: it lies for 15 minutes with what is left in its cell; the garrison knows the number of a soldier's weapon | решено агентом, Лёша не смотрел |
+| **A price forgets** | One can live by the bench, but not by one thing sold twenty times | our own | `data/mvp-arms.json`: every next piece of a kind brings 0.86 of the price, one piece is forgotten in 15 minutes; the armoury asks 1.2 of a weapon's worth and pays 0.72 | решено агентом, Лёша не смотрел |
+| **The ship brakes only the motion toward a wall; the way out is always open** | The pilot's wish is changed as little as it can be | [S1], [S2], [S3] | `crates/cascade-core/src/mvp/near.rs`: the ship rests 0.5 m before a solid; in free flight (C) nothing holds it, a line on the glass counts the seconds | решено агентом, Лёша не смотрел |
+| **A tone only while a wall comes nearer** | A cockpit is quiet while all is well | [S4], [S5] | `src/cockpit/near.mjs`: from 10 m, quicker as it closes; silent at rest, on the ground and over the pad one lands on | решено агентом, Лёша не смотрел |
+| **A take-off as soft as a landing** | The first metre is read by the eyes | [S1] | `mvp/flight.rs`: 1.5 m/s and 1.6 m/s more for each metre of height | решено агентом, Лёша не смотрел |
+| **One lives in the ship, in flight too** | The ship is a place, not a seat | [S7] | `mvp/hab.rs`, `data/mvp-hab.json`: tea, a warm plate, a tank of 60 l, a bunk, two lockers, racks for the suits | решено агентом, Лёша не смотрел |
+| **Everyday things are one press each and no work waits for them** | Touch is there for who wants it | [T1], [T3], [T4] | `region/daily.rs`, `data/mvp-region-places.json`: 217 points of 15 kinds in 13 places, 147 seats, 37 beds; light, tap, kettle, stove, shower, notes, radio, dice, extinguisher | решено агентом, Лёша не смотрел |
+| **What a hand changes is a fact of the core** | Another player would see the same (WORLD-4) | our own | `region/daily.rs`: with the light off a witness sees 12 m in place of 35; the taps run from the place's tank and are dry when it is dry | решено агентом, Лёша не смотрел |
+| **An edge to lean on is found, not placed** | A new counter or a crate that was just put down works at once | our own | `src/region/lean.mjs`: the top of a face from 0.70 to 1.26 m over the feet; the words come after 0.7 s of standing still | решено агентом, Лёша не смотрел |
 
 ### Where the build differs from the studies
 
@@ -170,6 +222,12 @@ The studies proposed numbers before the systems existed. These changed:
 | Waiting for a machine for tens of minutes | A ship's gun for 86 or 151 minutes is not play | [H10] |
 | A repair that is holding a beam; one small part that puts out the whole ship at once | There is no question in the first and no time to answer in the second | [H14], [H15] |
 | Wear from time | Star Citizen switched almost all of it off; ours comes from events (ADR 0049) | [H14] |
+| A size for every kind of container | The network, the trucks and the loaders count one unit for one cell | [C1] |
+| A field that pushes away from walls | It moves a ship that nobody moves | [S3] |
+| An alarm that goes on at rest | One stops hearing it | [S5] |
+| A mode with a slower walk for taking things | The hands are always there | [T5] |
+| Long movements that cannot be skipped | They make one wait for what is optional | [T3] |
+| Fights by simulated physics | The makers of Half-Life left them out as well, and our core has to give everybody the same answer | [T2] |
 
 ## Open questions
 
@@ -188,6 +246,10 @@ The studies proposed numbers before the systems existed. These changed:
   nozzles that press the car down and raise dust.
 - [ ] Is half a litre an hour the right pace of thirst? It asks for a drink
   about once an evening.
+- [ ] Is a price that forgets right for weapons made by hand? The second one
+  brings 14 % less than the first, and after a quarter of an hour it is forgotten.
+- [ ] May what is thrown and what the fallen leave be taken by anybody? Star
+  Citizen went from «whoever finds it» to «until the owner reports it».
 
 ## Sources
 
@@ -276,6 +338,33 @@ gave, stand at the end of the four notes. The rows below carry this review.
 | **H19.** Hardspace: Shipbreaker | Wikipedia; TheGamer | 2022 game | opened | https://en.wikipedia.org/wiki/Hardspace:_Shipbreaker , https://www.thegamer.com/hardspace-shipbreaker-class-two-reactor-safe-removal-guide/ |
 | **H20.** Mining: the guide and the pages of ores | CIG and starcitizen.tools | 4.10.3 | opened | https://api.star-citizen.wiki/comm-links/20050 , https://starcitizen.tools/Mining |
 | **H21.** Refining: nine ways, a yield of 45, 38 or 31.5 % (a guide to 4.10.1 says 90 to 93 %, not settled) | starcitizen.tools; timesaver.gg | 4.10 | opened | https://starcitizen.tools/Refining , https://timesaver.gg/blog/star-citizen-refinery-guide-alpha-4-10-1 |
+| **C1.** Container; design notes on cargo: one corner size, told apart by what is inside | starcitizen.tools; CIG, copied there | no date; 2015 | opened | https://starcitizen.tools/Container , https://starcitizen.tools/Comm-Link:Design_Notes_-_Cargo_Interaction |
+| **C2.** Quantainium (raw): it gets worse with time and warns before it goes off | starcitizen.tools | no date | search only | https://starcitizen.tools/Quantainium_(Raw) |
+| **C3.** Sea of Thieves: cargo crates | seaofthieves.wiki.gg | no date | opened | https://seaofthieves.wiki.gg/wiki/Cargo_Crates |
+| **C4.** Euro Truck Simulator 2: economy | trucksimulator.wiki.gg | no date | opened | https://trucksimulator.wiki.gg/wiki/Economy |
+| **C5.** BeamNG: damage of cargo above a threshold | BeamNG forum | no date | search only | https://beamng.com/goto/post?id=1669646 |
+| **C6.** Death Stranding: damaged cargo | gamepressure | 2019 game | search only | https://www.gamepressure.com/death-stranding/how-to-repair-a-damaged-cargo/z3cc94 |
+| **C7.** A cold box for vaccines, rules for its test | WHO | no date | search only | https://extranet.who.int/prequal/sites/default/files/document_files/WHO_PQS_E004_CB05_VP.3.pdf |
+| **C8.** Seals for sea freight | customs of New Zealand | no date | search only | https://www.customs.govt.nz/media/crbdcszr/seals-for-sea-freight.pdf |
+| **C9.** Foxhole: fuel container | foxhole.wiki.gg | no date | search only | https://foxhole.wiki.gg/wiki/Fuel_Container |
+| **W1.** How the VALORANT arsenal was built | Riot Games | no date | opened | https://playvalorant.com/en-gb/news/dev/how-the-valorant-arsenal-was-built/ |
+| **W2.** Barrel attachment; weapon attachments | starcitizen.tools | no date | the first opened, the second search only | https://starcitizen.tools/Barrel_attachment , https://starcitizen.tools/Weapon_attachments |
+| **W3.** Alpha 3.15, Deadly Consequences | CIG | 3.15 | search only | https://robertsspaceindustries.com/en/comm-link/transmission/18338-Deadly-Consequences-Alpha-315 |
+| **W4.** Changes to looting and getting gear back | Simulation Daily | 4.1 | search only | https://simulationdaily.com/news/star-citizen-devs-big-changes-looting-gear-recovery/ |
+| **W5.** Something you may want to know about an FPS arsenal; Battlefield V, gunplay | Game Developer; EA | no date; 2018 game | search only | https://gamedeveloper.com/design/something-you-may-want-to-know-about-fps-v---fps-arsenal , https://www.ea.com/games/battlefield/news/gunplay-weapons-improvements-features-battlefield-5 |
+| **W6.** Grenades held before the throw | Giant Bomb | no date | search only | https://www.giantbomb.com/wiki/Concepts/Grenade_Cooking |
+| **S1.** Proximity assist; the flight model of Alpha 2.0 with its precision mode | CIG | no date; 2.0 | opened | https://api.star-citizen.wiki/comm-links/17296 , https://robertsspaceindustries.com/comm-link/transmission/15031-Star-Citizen-Alpha-20-Flight-Model-Changes |
+| **S2.** Collision prevention | PX4 | current | opened | https://docs.px4.io/main/en/computer_vision/collision_prevention |
+| **S3.** Simple object avoidance; control barrier functions | ArduPilot; Ames and others | current; 2017 | opened | https://ardupilot.org/copter/docs/common-simple-object-avoidance.html , https://arxiv.org/abs/1609.06408 |
+| **S4.** Parking distance warning: the tone quickens in steps | Kia, owner's manual | no date | opened | https://ownersmanual.kia.com/docview/webhelp/Kia/9f1f29ff-d831-418a-9964-8c1c4ad70708/topics/t00600.html |
+| **S5.** Ostranauts: the proximity alarm after docking | players, Steam | no date | opened | https://steamcommunity.com/app/1022980/discussions/1/5311389137853679922 |
+| **S6.** A digest of Alpha 4.3.1 (the address was cut off) | recapio.com | 4.3.1 | search only | recapio.com |
+| **S7.** Drake Corsair: interior and life aboard | The Impound | no date | opened | https://theimpound.com/blogs/ships-and-vehicles/drake-corsair-interior-crew-life-aboard |
+| **T1.** The details of Half-Life: Alyx | Road to VR | 2020 game | opened by extracts | https://www.roadtovr.com/these-details-make-half-life-alyx-unlike-any-other-vr-game-inside-xr-design/ |
+| **T2.** Valve on Alyx and Boneworks; physical gameplay in Half-Life 2 | UploadVR; Game Developer | 2020; GDC | opened by extracts | https://uploadvr.com/half-life-alyx-boneworks-physics/ , https://gamedeveloper.com/game-platforms/feature-post-gdc-physical-gameplay-in-i-half-life-2-i- |
+| **T3.** Red Dead Redemption 2: its controls; how to speed up looting | Push Square; GameRevolution | 2018-11; no date | search only | https://www.pushsquare.com/news/2018/11/red_dead_redemption_2s_sluggish_controls_analysed , https://www.gamerevolution.com/guides/449965-red-dead-redemption-2-slow-looting-speed-up-animations-walking |
+| **T4.** Star Citizen: grabby hands | PC Gamer | no date | opened, cut | https://www.pcgamer.com/uk/star-citizen-latest-feature-is-grabby-hands |
+| **T5.** Star Citizen Alpha 3.0.0: the mode for taking things and its slow walk | fextralife wiki | 3.0 | search only | https://starcitizen.wiki.fextralife.com/Star+Citizen+Alpha+3.0.0 |
 
 ## Change log
 
@@ -283,6 +372,7 @@ Newest first. Types: created, added, changed, outdated, checked, superseded.
 
 | Date | Who | Type | What |
 | --- | --- | --- | --- |
+| 2026-12-23 | the gameplay build of 23 December, afternoon | added | a second look at containers, weapons, the ship near walls and everyday things: points 8 to 11 of the summary, sixteen rows of «What we take», six of «What we do not take», two open questions, sources C, W, S and T |
 | 2026-12-23 | the gameplay build of 23 December | added | an open question: a bad name and the vision's words about rank |
 | 2026-12-23 | the gameplay build of 23 December | changed | links to ADR 0059 to 0065; the row about the good name says where it moves prices and what a served sentence gives back |
 | 2026-12-23 | the gameplay build of 23 December | created | four studies (law and prison, interface, network and roads, hands with bench and repair), the summary, what the build took with its real numbers |
