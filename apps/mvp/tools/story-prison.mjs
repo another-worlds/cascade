@@ -340,7 +340,7 @@ async function escape(from = opt.from ?? 'cell', one = false) {
   await shot('clean');
   const end = await page.evaluate(() => ({t: __mvp.game.g.t, p: __mvp.region.st.prison, story: __mvp.region.st.stories?.active ?? null}));
   report.ways[way].game_s = +(end.t - t0).toFixed(1);
-  check('out of the walls and the register is clean', end.p.phase === 'escaped' && !end.p.records.length, end.p);
+  check('out of the walls and the register is clean', end.p.phase === 'none' && end.p.erased > 0 && !end.p.records.length, {phase: end.p.phase, erased: end.p.erased, records: end.p.records, story: end.story});
 }
 
 /** From the gate to the cell after the guard, and once more after being caught. */

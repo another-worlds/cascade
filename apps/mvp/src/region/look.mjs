@@ -317,6 +317,9 @@ class Buf {
 
 const byte = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : Math.round(v * 255));
 const PLAIN = {c: 0xc8cdd2, r: 0.6, m: 0.05, p: 0, q: 0, g: 0};
+const ROCKS = [PAT.rock, PAT.ore, PAT.ice, PAT.slag];
+/** Is there rock or ice in it: a wall that somebody may cut a face in? */
+const rocky = (g) => { const M = g.attributes.aMat.array; for (let i = 2; i < M.length; i += 4) if (ROCKS.includes(M[i])) return true; return false; };
 
 export class Kit {
   /** theme: {accent, shell, trim, floor, wall}: colours of the place. */
@@ -515,7 +518,7 @@ export class Kit {
       const [chunk, kind] = key.split('|');
       if (!b.k) continue;
       const mat = kind === 'word' ? (this.words.material ??= placeMaterial('word', this.words.texture())) : placeMaterial(kind);
-      const m = new THREE.Mesh(slimGeometry(b.geometry()), mat);
+      const g = b.geometry(), m = new THREE.Mesh(rocky(g) ? g : slimGeometry(g), mat);
       m.name = `${this.id}:${chunk}:${kind}`;
       m.matrixAutoUpdate = false;
       m.userData.keep = true;

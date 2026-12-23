@@ -6,7 +6,7 @@
 // row leads there (E). The route it draws is `wrist.route`.
 import {C, T, RAIL, HEAD, FOOT, PW, PH, alpha, tone, icon, nodeIcon, goodIcon, dist as fmt, span, groups, plural, cap1} from '../style.mjs';
 import {createSurface, FILTERS, DANGER} from '../map/surface.mjs';
-import {createSystemMap, GAP, MS} from '../map/system.mjs';
+import {createSystemMap, GAP, MS, FLAT, lean as slope, plane, near} from '../map/system.mjs';
 import {createRelief, EXTENT} from '../map/relief.mjs';
 import {createMini} from '../map/mini.mjs';
 import {createVolume} from '../map/volume.mjs';
@@ -44,8 +44,9 @@ export function createMapApp(X) {
   let listRect = {x: 0, y: 0, w: 0, h: 0}, revealSel = false, occ = [], covers = [], tipNow = null, stripW = 620;
   const view = {
     base: null, cx: 0, cz: 0, k: 1, rect: RECT,
-    px: (x, z) => (tilted() ? volume.px(x, z) : [RECT.x + RECT.w / 2 + (x - view.cx) * view.k, RECT.y + RECT.h / 2 + (z - view.cz) * view.k]),
-    inv: (sx, sy) => (tilted() ? volume.inv(sx, sy) : [view.cx + (sx - RECT.x - RECT.w / 2) / view.k, view.cz + (sy - RECT.y - RECT.h / 2) / view.k]),
+    /** A point of the base (and its height over the map's plane: km in the system) → canvas units, and back for the plane. */
+    px: (x, z, up = 0) => { if (tilted()) return volume.px(x, z, up); let u = x - view.cx, v = z - view.cz; if (cam.base === 'system') [u, v] = slope(u, v, up); return [RECT.x + RECT.w / 2 + u * view.k, RECT.y + RECT.h / 2 + v * view.k]; },
+    inv: (sx, sy) => { if (tilted()) return volume.inv(sx, sy); let u = (sx - RECT.x - RECT.w / 2) / view.k, v = (sy - RECT.y - RECT.h / 2) / view.k; if (cam.base === 'system') [u, v] = plane(u, v); return [view.cx + u, view.cz + v]; },
   };
 
   // ---------------------------------------------------------------- where the reader is
@@ -98,11 +99,13 @@ export function createMapApp(X) {
   }
   function myPoint(base = cam.base) {
     if (!here) look();
-    if (base === 'system') { const p = system.flat(here.eye); return [p[0], p[1]]; }
+    if (base === 'system') return under(system.flat(here.eye));
     if (base === 'district') return here.xz;
     return here.place === base && here.local ? [here.local[0], here.local[2]] : null;
   }
-  const openSystem = (at = null) => setCam('system', at?.[0] ?? 1700, at?.[1] ?? 0, at?.[2] ?? 0.168, {zoomIn: false});
+  /** The point of the system's plane that the picture shows where it shows `p`. */
+  const under = (p) => { const [u, v] = plane(...slope(...p)); return [u, v]; };
+  const openSystem = (at = null) => { const [x, y] = plane(1660, 200); setCam('system', at?.[0] ?? x, at?.[1] ?? y, at?.[2] ?? 0.176, {zoomIn: false}); };
   /** The whole district: every known node inside the part of the map that nothing covers. */
   function openDistrict(o = {}) {
     if (o.x !== undefined) { setCam('district', o.x, o.z, o.k ?? 0.42, o); return; }
@@ -207,7 +210,7 @@ export function createMapApp(X) {
     } else if (Math.abs(cam.k / cam.kT - 1) > 0.002) {
       cam.k *= (cam.kT / cam.k) ** (1 - Math.exp(-dt * 16));
       if (Math.abs(cam.k / cam.kT - 1) < 0.004) cam.k = cam.kT;
-      if (cam.a && tilted()) { volume.aim(cam.cx, cam.cz, cam.k, lean.t); const q = volume.inv(cam.a.sx, cam.a.sy); cam.cx += cam.a.x - q[0]; cam.cz += cam.a.z - q[1]; } else if (cam.a) { cam.cx = cam.a.x - (cam.a.sx - RECT.x - RECT.w / 2) / cam.k; cam.cz = cam.a.z - (cam.a.sy - RECT.y - RECT.h / 2) / cam.k; }
+      if (cam.a && tilted()) { volume.aim(cam.cx, cam.cz, cam.k, lean.t); const q = volume.inv(cam.a.sx, cam.a.sy); cam.cx += cam.a.x - q[0]; cam.cz += cam.a.z - q[1]; } else if (cam.a && cam.base === 'system') { const q = plane((cam.a.sx - RECT.x - RECT.w / 2) / cam.k, (cam.a.sy - RECT.y - RECT.h / 2) / cam.k); cam.cx = cam.a.x - q[0]; cam.cz = cam.a.z - q[1]; } else if (cam.a) { cam.cx = cam.a.x - (cam.a.sx - RECT.x - RECT.w / 2) / cam.k; cam.cz = cam.a.z - (cam.a.sy - RECT.y - RECT.h / 2) / cam.k; }
       moving = true;
     } else if (cam.a) cam.a = null;
     if (cam.follow && !cam.pan && !drag && cam.base !== 'system') {
@@ -247,7 +250,7 @@ export function createMapApp(X) {
       const S = game.ship, known = Object.keys(DEST_PLACE);
       for (const d of g.dests) {
         const p = system.flat(d.pos), isPlace = !!DEST_PLACE[d.id];
-        out.push({id: d.id, kind: isPlace ? 'dest' : 'beacon', dest: d.id, name: isPlace ? system.names[d.id] : beaconName(d.name), icon: DEST_ICON[d.id] ?? 'beacon', place: DEST_PLACE[d.id] ?? null, at: [p[0], p[1]], color: isPlace ? C.text : C.dim, sys: d.pos,
+        out.push({id: d.id, kind: isPlace ? 'dest' : 'beacon', dest: d.id, name: isPlace ? system.names[d.id] : beaconName(d.name), icon: DEST_ICON[d.id] ?? 'beacon', place: DEST_PLACE[d.id] ?? null, at: p, color: isPlace ? C.text : C.dim, sys: d.pos,
           body: d.pos[1] > 30_000_000 ? 'Луна' : 'Планета', d: Math.hypot(d.pos[0] - S.pos[0], d.pos[1] - S.pos[1], d.pos[2] - S.pos[2])});
       }
       out.sort((a, b) => (known.indexOf(a.id) + 1 || 99) - (known.indexOf(b.id) + 1 || 99));
@@ -299,7 +302,7 @@ export function createMapApp(X) {
       const p = pointOf(it), me = myPoint(), s = scale();
       if (s === 'system') {
         const [x, y] = view.px(...p);
-        if (Math.abs(x - RECT.x - RECT.w / 2) > RECT.w * 0.42 || Math.abs(y - RECT.y - RECT.h / 2) > RECT.h * 0.42) setCam('system', p[0], p[1], cam.kT);
+        if (Math.abs(x - RECT.x - RECT.w / 2) > RECT.w * 0.42 || Math.abs(y - RECT.y - RECT.h / 2) > RECT.h * 0.42) setCam('system', ...under(p), cam.kT);
       } else if (me && s === 'district' && lean.on && volume?.ready) fit([p, me], {min: 0.07, max: 0.42});
       else if (me && (s === 'district' || here.place === curPlace())) frame([p, me], s === 'place' ? {pad: 130, max: 4.2, min: cam.base === 'district' ? 0.76 : 0} : {pad: 150, max: 0.42, min: 0.07});
       else setCam(cam.base, p[0], p[1], cam.kT);
@@ -401,7 +404,7 @@ export function createMapApp(X) {
   }
   const off = (x, y, e = 30) => x < RECT.x - e || y < RECT.y - e || x > RECT.x + RECT.w + e || y > RECT.y + RECT.h + e;
   function me(ui, p, head, r = 15) {
-    const c = ui.ctx, [x, y] = view.px(p[0], p[1]);
+    const c = ui.ctx, [x, y] = view.px(...p);
     if (off(x, y, 20)) return;
     let a = head ? Math.atan2(head[1], head[0]) : -Math.PI / 2;
     if (head && tilted()) {
@@ -422,7 +425,7 @@ export function createMapApp(X) {
     occ.push([x - r * 1.4, y - r * 1.4, x + r * 1.4, y + r * 1.4]);
   }
   /** The reader's own mark keeps its room from the labels. */
-  function mineAt(p) { if (p) { const [x, y] = view.px(p[0], p[1]); occ.push([x - 19, y - 19, x + 19, y + 19]); } }
+  function mineAt(p) { if (p) { const [x, y] = view.px(...p); occ.push([x - 19, y - 19, x + 19, y + 19]); } }
   function badge(c, x, y, r, col, fill = 'rgba(5,14,19,0.9)', lw = 2.4) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = fill; c.fill(); c.strokeStyle = col; c.lineWidth = lw; c.stroke(); }
   /** An item's area on the map: true while the cursor is on it. */
   function hotItem(ui, i, x, y, r) {
@@ -443,12 +446,15 @@ export function createMapApp(X) {
     const c = ui.ctx, S = game.ship;
     system.drawStill(ui, view, g.t);
     for (const [x0, n] of [[0, 'Планета'], [GAP, 'Луна']]) { const [x, y] = view.px(x0, 0); if (!off(x, y, 200)) label(ui, n, x, y, 24, C.soft, {sides: 'd', weight: 500}); }
-    const mine = system.flat(here.eye), at = view.px(mine[0], mine[1]);
+    const mine = system.flat(here.eye), at = view.px(...mine);
     mineAt(mine);
     const picked = items.find((i) => i.dest === g.dests[g.sel]?.id), cu = cur();
     // The way of the jump: to the chosen destination, and to the one being read.
     // Marks that would cover each other (or the reader) step aside on a thin leader.
-    const order = items.map((it, i) => { const [tx, ty] = view.px(...it.at); return {it, i, tx, ty, x: tx, y: ty}; }).sort((a, b) => (a.it.kind === 'beacon') - (b.it.kind === 'beacon'));
+    const order = items.map((it, i) => {
+      const [tx, ty] = view.px(...it.at), b = system.bodyOf(it.at[0]), dx = it.at[0] - b.x, dy = it.at[1], z = it.at[2], [bx, by] = view.px(b.x, 0);
+      return {it, i, tx, ty, x: tx, y: ty, b, dx, dy, z, hid: near(dx, dy, z) < 0 && Math.hypot(tx - bx, ty - by) < b.R * view.k * 0.98};
+    }).sort((a, b) => (a.it.kind === 'beacon') - (b.it.kind === 'beacon'));
     const big = order.filter((o) => o.it.kind !== 'beacon');
     for (let n = 0; n < 6; n++) big.forEach((o, i) => {
       const push = (x, y, min, ux, uy) => {
@@ -460,17 +466,25 @@ export function createMapApp(X) {
       push(at[0], at[1], 48, -0.8, 0.5);
       for (let j = 0; j < i; j++) push(big[j].x, big[j].y, 60, 0.35, 0.95);
     });
+    // What stands off the plane stands on a stem: from the plane, or from the pole of its globe.
+    for (const o of order) {
+      if (Math.abs(o.z) < 60 || off(o.tx, o.ty, 0)) continue;
+      const far = Math.hypot(o.dx, o.dy), pole = far < o.b.R, foot = view.px(pole ? o.b.x + o.dx * o.b.R / Math.hypot(far, o.z) : o.it.at[0], pole ? o.dy * o.b.R / Math.hypot(far, o.z) : o.it.at[1], pole ? o.z * o.b.R / Math.hypot(far, o.z) : 0);
+      if (Math.hypot(o.tx - foot[0], o.ty - foot[1]) < 10) continue;
+      c.strokeStyle = 'rgba(150,215,238,0.34)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(...foot); c.lineTo(o.tx, o.ty); c.stroke();
+      if (!pole) { c.beginPath(); c.ellipse(foot[0], foot[1], 6, 6 * FLAT, 0, 0, Math.PI * 2); c.stroke(); }
+    }
     const spotOf = (it) => { const o = order.find((q) => q.it === it); return [o.x, o.y]; };
     if (cu && cu !== picked) system.jump(c, at, spotOf(cu), alpha(C.soft, 0.5), [3, 12]);
     if (picked && X.jumping()) system.jump(c, at, spotOf(picked), C.route, [16, 12], S.mode === MODE.travel ? g.t : 0);
-    for (const {it, i, x, y, tx, ty} of order) {
+    for (const {it, i, x, y, tx, ty, hid} of order) {
       if (off(x, y)) continue;
       if (Math.hypot(x - tx, y - ty) > 6) { c.strokeStyle = 'rgba(190,226,240,0.55)'; c.lineWidth = 2; c.beginPath(); c.moveTo(tx, ty); c.lineTo(x, y); c.stroke(); ui.circle(tx, ty, 4.5, C.text); }
       const small = it.kind === 'beacon' && view.k < 0.5;
       const r = small ? 11 : it.kind === 'beacon' ? 17 : 24;
       const on = hotItem(ui, i, x, y, Math.max(22, r)) || i === sel;
       if (it === picked && X.jumping()) { c.strokeStyle = C.route; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r + 8, 0, Math.PI * 2); c.stroke(); }
-      if (small && !on) { c.save(); c.translate(x, y); c.rotate(Math.PI / 4); c.strokeStyle = C.dim; c.lineWidth = 2; c.strokeRect(-6, -6, 12, 12); c.restore(); } else system.mark(c, it.icon, x, y, r, it.color, on);
+      if (small && !on) { c.save(); c.translate(x, y); c.rotate(Math.PI / 4); c.strokeStyle = hid ? alpha(C.dim, 0.4) : C.dim; c.lineWidth = 2; c.strokeRect(-6, -6, 12, 12); c.restore(); } else system.mark(c, it.icon, x, y, r, it.color, on);
       if (on && i !== sel) tip(x, y, it.name, `${it.body} · ${fmt(it.d)}`);
       occ.push([x - r, y - r, x + r, y + r]);
     }
@@ -572,6 +586,7 @@ export function createMapApp(X) {
     mineAt(p);
     const tp = T0 ? (cam.base === 'district' ? T0.xz : T0.place === cam.base && T0.pos ? [T0.pos[0], T0.pos[2]] : null) : null;
     drawRoute(c, p, tp);
+    if (tp && tilted()) { const [x, y] = view.px(...tp), ry = 36 * volume.squash; occ.push([x - 36, y - ry, x + 36, y + ry]); }
     const hits = [];
     // On the model a mark stands on a stem over its point.
     const lift = tilted() && s === 'district' ? 46 * lean.t : 0;
@@ -799,7 +814,7 @@ export function createMapApp(X) {
     const t = m.target;
     if (!t || scale() === 'system') return;
     const y = RECT.y + 82, x = RECT.x + 16, left = m.route ? X.left() : 0;
-    const ride = X.riding(), d = m.route ? `${fmt(left)} · ${ride ? '' : 'пешком '}${span(X.routes.time({len: left, off: Math.min(m.route.off, left)}, ride))}` : fmt(m.distTo(t) ?? NaN);
+    const ride = X.riding(), d = X.onWay() ? `${fmt(left)} · ${ride ? '' : 'пешком '}${span(X.routes.time({len: left, off: Math.min(m.route.off, left)}, ride))}` : fmt(m.distTo(t) ?? NaN);
     const dw = ui.measure(d, T.xs, 550), w = Math.min(RECT.w - 112, ui.measure(t.name, T.xs, 650) + dw + 152);
     stripW = w;
     ui.rect(x, y, w, 50, GLASS, 10); ui.frame(x, y, w, 50, alpha(C.route, 0.55), 1.5, 10);
@@ -808,7 +823,7 @@ export function createMapApp(X) {
       ui.text(t.name, x + 52, y + 35, T.xs, C.text, {weight: 650, max: w - 134 - dw});
       ui.text(d, x + w - 62, y + 35, T.xs, C.soft, {align: 'right', weight: 550});
     });
-    const ch = m.route?.choice;
+    const ch = X.onWay() ? m.route.choice : null;
     if (ch && scale() === 'district') {
       const s = ch.safe ? `Дорогой ${fmt(ch.len)}, но опасно` : `Безопаснее ${ch.ground ? 'по грунту' : 'в обход'}: ${fmt(ch.len)}`, cw = ui.measure(s, T.xs, 600) + 74, cy = y + 58, ic = ch.safe ? 'danger' : 'shield', col = ch.safe ? C.amber : C.green;
       const on = ui.hot({id: 'target:way', x, y: cy, w: cw, h: 46, onPress: () => { safe = !safe; route(); X.sfx('select'); X.dirty(); }, hint: s});
@@ -856,22 +871,25 @@ export function createMapApp(X) {
   function row(ui, it, x, y, w, h, i) {
     const on = i === sel, isT = isTarget(it) || (it.dest && X.jumping() && it.dest === g.dests[g.sel]?.id);
     const hv = ui.hot({id: `row:${it.id}`, x, y: y + 2, w: w - 62, h: h - 4, onPress: () => { choose(i); X.sfx('select'); }, hint: 'показать'});
-    if (on || hv) ui.rect(x, y + 2, w, h - 4, on ? C.cyanSoft : C.card, 9);
+    const bx = x + w - 56, go = ui.hot({id: `go:${it.id}`, x: bx, y: y + 6, w: 52, h: h - 12, onPress: () => { sel = i; lead(it); }, hint: isT ? 'снять цель' : it.dest ? 'цель прыжка' : 'вести'});
+    // The arrow comes with the cursor: twelve of them would only be noise, and take the room of the names.
+    const arrow = on || hv || go || isT, edge = arrow ? 68 : 18;
+    if (on || hv || go) ui.rect(x, y + 2, w, h - 4, on ? C.cyanSoft : C.card, 9);
     if (on) ui.rect(x, y + 10, 5, h - 20, C.cyan, 2);
     icon(ui.ctx, it.icon, x + 32, y + h / 2, 31, isT ? C.route : on ? C.cyan : it.color, 1.9);
     const has = layer === 'stock' && ware && it.kind === 'node' && scale() === 'district' ? wareAt(it.node) : undefined;
     const d = has ? `${Math.round(has.have)} / ${Math.round(has.cap)}` : has === null ? '—' : Number.isFinite(it.d) ? fmt(it.d) : '', dw = d ? ui.measure(d, T.xs, 500) + 14 : 0;
-    ui.field(x, y, w - 62, h, () => {
+    ui.field(x, y, w - edge + 6, h, () => {
       if (h > ROW) {
         ui.text(it.name, x + 60, y + 36, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 128, min: 28});
         ui.text(`${it.body} · ${d}`, x + 60, y + 69, T.xs, C.dim, {weight: 500, max: w - 128});
         return;
       }
-      ui.text(it.count > 1 ? `${it.name} × ${it.count}` : it.name, x + 60, y + h / 2 + 11, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 130 - dw, min: 28});
-      if (d) ui.text(d, x + w - 70, y + h / 2 + 11, T.xs, C.dim, {align: 'right', weight: 500});
+      const name = it.count > 1 ? `${it.name} × ${it.count}` : it.name, bold = on ? 650 : 550, room = w - 60 - edge, tight = arrow && !has && ui.measure(name, 28, bold) > room - dw;
+      ui.text(name, x + 60, y + h / 2 + 11, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: bold, max: tight ? room : room - dw, min: 28});
+      if (d && !tight) ui.text(d, x + w - edge, y + h / 2 + 11, T.xs, C.dim, {align: 'right', weight: 500});
     });
-    const bx = x + w - 56;
-    const go = ui.hot({id: `go:${it.id}`, x: bx, y: y + 6, w: 52, h: h - 12, onPress: () => { sel = i; lead(it); }, hint: isT ? 'снять цель' : it.dest ? 'цель прыжка' : 'вести'});
+    if (!arrow) return;
     if (go) ui.rect(bx, y + 6, 52, h - 12, C.cyanHot, 8);
     icon(ui.ctx, isT && !it.dest ? 'cross' : 'right', bx + 26, y + h / 2, 28, isT ? C.route : go ? C.cyan : on ? C.soft : C.faint, 2.2);
   }
@@ -920,13 +938,13 @@ export function createMapApp(X) {
     }
     if (isTarget(it) && m.route) {
       const ride = X.riding(), car = ride ? m.vehicles().find((v) => v.id === X.region?.vehicles?.riding?.id) : null;
-      out.rows.push(['По дорогам', fmt(m.route.len)]);
+      const way = `${fmt(m.route.len)} · `;
       if (ride) {
         // In a machine: its own time, and whether the charge is enough.
         const need = ride.km ? Math.ceil(m.route.len / 10 / ride.km) : null, have = car?.energy ?? null;
-        out.rows.push(['На этой машине', span(X.routes.time(m.route, ride))]);
+        out.rows.push(['На машине', way + span(X.routes.time(m.route, ride))]);
         if (need !== null && have !== null) { if (need * 1.1 > have) out.warn = `Заряда не хватит: нужно ${need} %, есть ${Math.round(have)} %`; else out.rows.push(['Заряда уйдёт', `${need} из ${Math.round(have)} %`]); }
-      } else out.rows.push(['Пешком', span(m.route.foot)], ['На вездеходе', span(m.route.rover)]);
+      } else out.rows.push(['Пешком', way + span(m.route.foot)], ['На вездеходе', span(m.route.rover)]);
       out.danger = m.route.danger;
     }
     return out;
@@ -1051,7 +1069,7 @@ export function createMapApp(X) {
         volume.aim(cam.cx, cam.cz, cam.k, lean.t);
         const p = X.dev.cursor, a = volume.inv(p[0] - dx, p[1] - dy), b = volume.inv(p[0], p[1]);
         cam.cx += a[0] - b[0]; cam.cz += a[1] - b[1]; cam.follow = false; cam.pan = null; cam.a = null; cam.kT = cam.k; lean.turned = g.t; X.dirty();
-      } else if (drag.moved > 6 && tilted()) { volume.turn(dx * 0.0042, dy * 0.0034); lean.turned = g.t; X.dirty(); } else if (drag.moved > 6) { cam.cx -= dx / cam.k; cam.cz -= dy / cam.k; cam.follow = false; cam.pan = null; cam.a = null; cam.kT = cam.k; X.dirty(); }
+      } else if (drag.moved > 6 && tilted()) { volume.turn(dx * 0.0042, dy * 0.0034); lean.turned = g.t; X.dirty(); } else if (drag.moved > 6) { const [u, v] = cam.base === 'system' ? plane(dx / cam.k, dy / cam.k) : [dx / cam.k, dy / cam.k]; cam.cx -= u; cam.cz -= v; cam.follow = false; cam.pan = null; cam.a = null; cam.kT = cam.k; X.dirty(); }
       return true;
     },
     release() { if (drag && !drag.slide && drag.moved <= 6 && sel >= 0) { sel = -1; pin = null; X.dirty(); } drag = null; },

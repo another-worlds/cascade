@@ -50,7 +50,7 @@ async function open(query = '') {
     requestAnimationFrame(beat);
   });
   const t0 = Date.now();
-  await page.goto(url + query);
+  await page.goto(url + query, {timeout: 240000});
   await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 180_000});
   return {page, errors, load_s: +((Date.now() - t0) / 1000).toFixed(1)};
 }
@@ -63,6 +63,8 @@ for (const id of IDS) {
   await page.waitForTimeout(1500);
   check(`${id}: the start screen is open`, (await where(page)).start, await where(page));
   if (id === IDS[0]) await page.screenshot({path: join(out, 'start.png')});
+  await page.waitForTimeout(1500);
+  await frames(page); // what was before the click (the load itself) is not the jump
   await page.click(`#start [data-story=${id}]`);
   await page.waitForTimeout(2500);
   const jump = await frames(page);

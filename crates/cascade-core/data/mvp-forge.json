@@ -105,6 +105,8 @@
       "make": {"good": "alloy", "g": 6000, "s": 16}, "fix": [{"k": "latch", "at": [-0.13, 0.02, 0.12], "s": 0.5}], "quality": {}},
     "board": {"slot": "board", "name": "Плата управления", "short": "плата", "g": 300, "shape": "board", "c": [0, 0.1, 0.14], "turn": 45, "needs": ["case", "core"],
       "ready": {"good": "parts", "g": 300, "price": 18}, "fix": [{"k": "latch", "at": [-0.06, 0.115, 0.14], "s": 0.5}]},
+    "board_x": {"slot": "board", "name": "Плата с кристаллом", "short": "с кристаллом", "g": 500, "shape": "board_x", "c": [0, 0.1, 0.14], "turn": 45, "needs": ["case", "core"],
+      "ready": {"good": "parts", "g": 300, "price": 26}, "make": {"good": "crystal", "g": 200, "s": 8}, "fix": [{"k": "latch", "at": [-0.06, 0.115, 0.14], "s": 0.5}]},
     "cover_m": {"slot": "cover", "name": "Крышка", "short": "крышка", "g": 600, "shape": "cover", "c": [0, 0.142, 0], "turn": 45, "needs": ["case", "core", "board"],
       "ready": {"good": "parts", "g": 600, "price": 8}, "fix": [{"k": "screw", "at": [-0.115, 0.158, -0.19], "s": 0.7}, {"k": "screw", "at": [-0.115, 0.158, 0.19], "s": 0.7}]},
     "core_air": {"slot": "core", "name": "Два баллона с клапаном", "short": "баллоны", "g": 1800, "shape": "core_air", "c": [0, 0.085, -0.05], "turn": -45, "needs": ["case"],
@@ -125,14 +127,14 @@
       "ready": {"good": "parts", "g": 5400, "price": 72}, "fix": [{"k": "latch", "at": [-0.1, 0.09, -0.05], "s": 0.5}]}
   },
   "modules": {
-    "air_block": {"name": "Дыхательный блок", "short": "воздух", "target": "suit", "slot": "air", "text": "Больше воздуха в скафандре", "effect": {"air": 0.3}, "a": 0.1, "parts": ["case_m", "core_air", "board", "cover_m"]},
-    "recycler": {"name": "Рециркулятор воды", "short": "вода", "target": "suit", "slot": "water", "text": "Жажда приходит позже", "effect": {"thirst": -0.35}, "a": 0.1, "parts": ["case_m", "core_water", "board", "cover_m"]},
-    "frame": {"name": "Рама рюкзака", "short": "рама", "target": "suit", "slot": "frame", "text": "Рюкзак вмещает больше", "effect": {"pack": 0.4}, "a": 0.1, "parts": ["case_m", "core_frame", "board", "cover_m"]},
-    "governor": {"name": "Регулятор хода", "short": "ход", "target": "car", "slot": "motor", "text": "Машина быстрее и резче", "effect": {"vmax": 0.15, "accel": 0.2}, "a": 0.12, "parts": ["case_h", "core_motor", "board", "cover_m"]},
-    "plate": {"name": "Бронеплита", "short": "броня", "target": "car", "slot": "plate", "text": "Попадания вредят меньше", "effect": {"damage": -0.35}, "a": 0.12, "parts": ["case_h", "core_plate", "board", "cover_m"]},
-    "bigcell": {"name": "Тяговая батарея", "short": "запас", "target": "car", "slot": "cell", "text": "Дальше на одной зарядке", "effect": {"km": 0.4}, "a": 0.12, "parts": ["case_h", "core_cell", "board", "cover_m"]},
-    "thrust": {"name": "Регулятор тяги", "short": "тяга", "target": "ship", "slot": "drive", "text": "Корабль тянет сильнее", "effect": {"thrust": 0.12}, "a": 0.1, "parts": ["case_h", "core_thrust", "board", "cover_m"]},
-    "radiator": {"name": "Радиатор квантового привода", "short": "привод", "target": "ship", "slot": "cooler", "text": "Привод быстрее готов к новому прыжку", "effect": {"spool": -0.3}, "a": 0.12, "parts": ["case_h", "core_heat", "board", "cover_m"]}
+    "air_block": {"name": "Дыхательный блок", "short": "воздух", "target": "suit", "slot": "air", "text": "Больше воздуха в скафандре", "effect": {"air": 0.3}, "boost": {"air": 0.45}, "cost": {"pack": -0.1}, "a": 0.1, "parts": ["case_m", "core_air", "board", "cover_m"]},
+    "recycler": {"name": "Рециркулятор воды", "short": "жажда", "target": "suit", "slot": "water", "text": "Жажда приходит позже", "effect": {"thirst": -0.35}, "boost": {"thirst": -0.5}, "cost": {"pack": -0.1}, "a": 0.1, "parts": ["case_m", "core_water", "board", "cover_m"]},
+    "frame": {"name": "Рама рюкзака", "short": "объём", "target": "suit", "slot": "frame", "text": "Рюкзак вмещает больше", "effect": {"pack": 0.4}, "boost": {"pack": 0.6}, "cost": {"thirst": 0.15}, "a": 0.1, "parts": ["case_m", "core_frame", "board", "cover_m"]},
+    "governor": {"name": "Регулятор хода", "short": "ход", "target": "car", "slot": "motor", "text": "Машина быстрее и резче", "effect": {"vmax": 0.15, "accel": 0.2}, "boost": {"vmax": 0.22, "accel": 0.3}, "cost": {"km": -0.12}, "a": 0.12, "parts": ["case_h", "core_motor", "board", "cover_m"]},
+    "plate": {"name": "Бронеплита", "short": "урон", "target": "car", "slot": "plate", "text": "Попадания вредят меньше", "effect": {"damage": -0.35}, "boost": {"damage": -0.5}, "cost": {"accel": -0.1}, "a": 0.12, "parts": ["case_h", "core_plate", "board", "cover_m"]},
+    "bigcell": {"name": "Тяговая батарея", "short": "запас", "target": "car", "slot": "cell", "text": "Дальше на одной зарядке", "effect": {"km": 0.4}, "boost": {"km": 0.6}, "cost": {"accel": -0.1}, "a": 0.12, "parts": ["case_h", "core_cell", "board", "cover_m"]},
+    "thrust": {"name": "Регулятор тяги", "short": "тяга", "target": "ship", "slot": "drive", "text": "Корабль тянет сильнее", "effect": {"thrust": 0.12}, "boost": {"thrust": 0.18}, "cost": {"spool": 0.15}, "a": 0.1, "parts": ["case_h", "core_thrust", "board", "cover_m"]},
+    "radiator": {"name": "Радиатор привода", "short": "раскрутка", "target": "ship", "slot": "cooler", "text": "Привод быстрее готов к новому прыжку", "effect": {"spool": -0.3}, "boost": {"spool": -0.42}, "cost": {"thrust": -0.05}, "a": 0.12, "parts": ["case_h", "core_heat", "board", "cover_m"]}
   },
   "stats": {
     "range": {"name": "Дальность", "unit": "м", "best": "more"},
