@@ -501,6 +501,18 @@ fn who_is_on_duty_can_die_and_then_nobody_asks_and_nobody_comes() {
     run(&mut w, 1.2);
     assert_eq!(kinds(&w, "watch_ring"), 1);
     assert_eq!(kinds(&w, "watch_ask"), 0, "it rings and nobody asks");
+
+    // Who asked for the bag is shot: nobody looks into it, nobody waits.
+    let mut w = start(7, "frame");
+    stand(&mut w, "hub", OUT);
+    walk(&mut w, "hub", &[OUT, IN]);
+    run(&mut w, 1.0);
+    assert_eq!(w.watch_json()["ask"]["what"], "ask");
+    falls(&mut w, "hub/hub_guard_1");
+    run(&mut w, 25.0);
+    assert!(w.watch_json()["ask"].is_null());
+    let looked = kinds(&w, "watch_shown") + kinds(&w, "watch_run");
+    assert_eq!((looked, records(&w).len()), (0, 0));
 }
 
 #[test]

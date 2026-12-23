@@ -273,10 +273,19 @@ impl World {
         }
     }
 
+    /// Who is on duty now: after a death it is somebody else.
+    fn watch_duty_name(&self, k: usize) -> String {
+        let d = &self.region.watch.data.duty[k];
+        let (key, list) = (d.key(), &self.region.folk.list);
+        match list.iter().position(|s| s.key == key) {
+            Some(i) => format!("{} {}", list[i].role, self.folk_name(i)),
+            None => d.name.clone(),
+        }
+    }
+
     /// A line of who is on duty, for who is near enough to hear it.
     fn watch_duty_says(&mut self, k: usize, key: &str, place: &str, job: &str) {
-        let d = &self.region.watch.data.duty[k];
-        let (name, y) = (d.name.clone(), d.y);
+        let (name, y) = (self.watch_duty_name(k), self.region.watch.data.duty[k].y);
         let at = self.region.watch.duty[k].at;
         let Some(pl) = self.places.get(place) else {
             return;

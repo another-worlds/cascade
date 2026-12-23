@@ -81,6 +81,8 @@ export function createMen(R, D) {
     return best;
   }
   const acts = new Map(); // one of folk.mjs → what he does now
+  /** Before a barrel, or running from it: a warning to the player changes nothing for them. */
+  const afraid = (r) => { const a = acts.get(r); return !!a && !a.back && (a.how === 'hands' || a.how === 'run'); };
   const busy = (r) => r.p.dead || r.p.gone || r.spot?.off || r.why.has('hurt') || r.why.has('call');
   /** Is the floor free there? The walls of the place's frame. */
   function free(place, y, a, b) {
@@ -116,7 +118,7 @@ export function createMen(R, D) {
   function back(place, caller = null) {
     const f = g.frames[place], me = f?.toLocal(game.eyeWorld());
     if (!me) return 0;
-    const l = of(place).filter((x) => Math.abs(x.y + 1.6 - me[1]) < 1.3).map((x) => ({x, d: Math.hypot(x.p.x - me[0], x.p.z - me[2])})).filter((q) => q.d < NEAR && !busy(q.x)).sort((a, b) => a.d - b.d).slice(0, MOST);
+    const l = of(place).filter((x) => Math.abs(x.y + 1.6 - me[1]) < 1.3).map((x) => ({x, d: Math.hypot(x.p.x - me[0], x.p.z - me[2])})).filter((q) => q.d < NEAR && !busy(q.x) && !afraid(q.x)).sort((a, b) => a.d - b.d).slice(0, MOST);
     l.forEach(({x, d}, i) => {
       const sits = x.p.pose === SIT, call = caller ? caller === x : i === 0;
       if (sits) return;

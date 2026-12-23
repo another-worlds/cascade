@@ -432,8 +432,12 @@ impl World {
         let n = self.region.watch.data.numbers.clone();
         let l = (self.person_at().zip(self.places.get(&f.place)))
             .map(|(p, pl)| f.axes(pl.frame.to_local(p)));
-        // In a seat, in cuffs, far away by a jump: nobody waits any more.
-        let gone = l.is_none_or(|l| len(l) > 90.0) || self.law_holds() || self.person_mode() == 1;
+        // In a seat, in cuffs, far away by a jump, or whoever asked is hurt or
+        // left the post: nobody waits any more.
+        let gone = l.is_none_or(|l| len(l) > 90.0)
+            || self.law_holds()
+            || self.person_mode() == 1
+            || self.watch_post(&f).is_none();
         let Some(l) = l.filter(|_| !gone) else {
             self.watch_gate(i, "", 0.0);
             return;

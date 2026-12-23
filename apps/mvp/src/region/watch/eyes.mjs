@@ -57,11 +57,8 @@ function bracketOf(c) {
   k.add(cyl(0.05, 0.035, 0.006, 22), STEEL, {p: [0, -0.035, OUT]});
   k.add(bbox(0.028, 0.62, 0.028, 0.006), CASE, {p: [0.13, 0.33, 0.016]});
   k.add(tube([[0.13, 0.06, 0.03], [0.12, 0.02, 0.07], [0.05, 0.05, 0.12]], 0.008, 12, 7), P.rubber);
-  // Somebody pays for its silence: a chalk cross on the arm for who knows where to look.
-  if (c.honesty < 0.5) for (const r of [-Math.PI / 4, Math.PI / 4]) {
-    for (const s of [-1, 1]) k.add(bbox(0.002, 0.011, 0.08, 0.0006), CHALK, {p: [s * 0.0362, 0.02, 0.17], r: [r, 0, 0]});
-    k.add(bbox(0.011, 0.002, 0.08, 0.0006), CHALK, {p: [0, -0.0162, 0.17], r: [0, r, 0]});
-  }
+  // Somebody pays for its silence: a chalk cross on the wall plate for who knows where to look.
+  if (c.honesty < 0.5) for (const s of [-1, 1]) k.add(bbox(0.016, 0.29, 0.002, 0.0006), CHALK, {p: [0, 0.02, 0.0365], r: [0, 0, s * 0.63]});
   return k.merge().applyMatrix4(wallBasis(c.at, c.wall));
 }
 function coverGeometry() {
