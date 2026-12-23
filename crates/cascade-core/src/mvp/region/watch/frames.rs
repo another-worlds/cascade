@@ -20,6 +20,14 @@ pub struct PostDef {
     pub name: String,
 }
 
+impl PostDef {
+    /// Is it this one of a picture who stands at the post?
+    pub(super) fn is(&self, s: &Stand) -> bool {
+        self.at
+            .is_some_and(|q| (q[0] - s.at[0]).hypot(q[2] - s.at[2]) < 0.6)
+    }
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct FrameDef {
@@ -276,8 +284,10 @@ impl World {
                 s["yaw"].as_f64().unwrap_or(0.0).to_radians(),
             )
         } else if let Some(q) = f.guard.at {
+            let him = (self.region.folk.list.iter())
+                .find(|s| s.place == f.place && s.id == s.key && f.guard.is(s))?;
             (
-                format!("post:{}", f.id),
+                him.id.clone(),
                 add(q, [0.0, 1.62, 0.0]),
                 f.guard.yaw.to_radians(),
             )
@@ -289,7 +299,7 @@ impl World {
             }
             (d.id.clone(), [s.at[0], d.y + 1.62, s.at[1]], s.yaw)
         };
-        if self.law_hurt(&id) {
+        if self.law_hurt(&id) || !self.folk_there(&f.place, &id) {
             return None;
         }
         Some(Witness {

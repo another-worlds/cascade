@@ -28,7 +28,7 @@ pub struct Duty {
     pub at: [f64; 2],
     /// Radians, 0 looks along −z.
     pub yaw: f64,
-    /// "" at the post, `go`, `fix`, `back`.
+    /// "" at the post, `go`, `fix`, `back`, `down`: dead.
     pub state: &'static str,
     /// The box or the camera they go to.
     pub job: String,
@@ -36,6 +36,30 @@ pub struct Duty {
     /// The last point they were at, and the next ones, the nearest last.
     node: String,
     path: Vec<String>,
+}
+
+impl Watch {
+    /// Who is on duty is hurt and dies like everybody (folk.rs).
+    pub fn enlist(&self, folk: &mut Folk) {
+        for d in &self.data.duty {
+            let on = |p: &[f64; 2]| [p[0], d.y, p[1]];
+            let (role, name) = d.name.split_once(' ').unwrap_or(("дежурный", &d.name));
+            let s = Stand {
+                key: d.key(),
+                place: d.place.clone(),
+                id: d.id.clone(),
+                name: name.into(),
+                role: role.into(),
+                set: "guard".into(),
+                guard: true,
+                at: d.points.get(&d.home).map(on).unwrap_or_default(),
+                yaw: d.yaw.to_radians(),
+                ..Stand::default()
+            };
+            let far = d.points.values().map(|p| len(on(p))).fold(0.0, f64::max);
+            folk.enlist(s, far);
+        }
+    }
 }
 
 impl Duty {
@@ -50,6 +74,11 @@ impl Duty {
 }
 
 impl DutyDef {
+    /// What folk.rs and the page call them.
+    fn key(&self) -> String {
+        format!("{}/{}", self.place, self.id)
+    }
+
     /// The points from one to another, the nearest last (few ways: by steps).
     pub fn path(&self, from: &str, to: &str) -> Option<Vec<String>> {
         let mut came: BTreeMap<&str, &str> = BTreeMap::new();
@@ -125,14 +154,39 @@ impl World {
         boxes.chain(cams).filter(|j| j.s >= 0.0).collect()
     }
 
+    /// Who died is at no post until somebody else comes; who was hurt sits on
+    /// the heels. Answers whether they go on with what they do.
+    fn watch_duty_lives(&mut self, k: usize) -> bool {
+        let d = &self.region.watch.data.duty[k];
+        let s = &self.region.watch.duty[k];
+        let (key, y) = (d.key(), d.y);
+        if !self.folk_there(&d.place, &d.id) {
+            self.region.watch.duty[k].state = "down";
+            return false;
+        }
+        if s.state == "down" {
+            self.region.watch.duty[k] = Duty::at_home(d);
+        }
+        let well = !self.law_hurt(&self.region.watch.data.duty[k].id);
+        let s = &self.region.watch.duty[k];
+        let (at, yaw) = ([s.at[0], y, s.at[1]], s.yaw);
+        self.folk_put(&key, at, yaw);
+        well
+    }
+
     pub(super) fn watch_duty(&mut self, dt: f64) {
         let jobs = self.watch_jobs();
+        let well: Vec<bool> = (0..self.region.watch.duty.len())
+            .map(|k| self.watch_duty_lives(k))
+            .collect();
         let n = &self.region.watch.data.numbers;
         let (far, back) = (n.far_fix_s, n.shot_back_s);
         let mut fixed = Vec::new();
         for j in &jobs {
-            let mine = (self.region.watch.data.duty.iter())
-                .any(|d| d.place == j.place && d.points.contains_key(&j.near));
+            let w = &self.region.watch;
+            let mine = (w.data.duty.iter().zip(&w.duty)).any(|(d, s)| {
+                d.place == j.place && s.state != "down" && d.points.contains_key(&j.near)
+            });
             if !mine && j.s >= if j.shot { back } else { far } {
                 fixed.push(j.id.clone());
             }
@@ -140,7 +194,7 @@ impl World {
         for id in fixed {
             self.watch_restore(&id);
         }
-        for k in 0..self.region.watch.duty.len() {
+        for k in (0..well.len()).filter(|k| well[*k]) {
             let d = &self.region.watch.data.duty[k];
             let state = self.region.watch.duty[k].state;
             let next = (jobs.iter())

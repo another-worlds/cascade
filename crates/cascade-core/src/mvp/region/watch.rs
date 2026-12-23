@@ -25,6 +25,7 @@ use super::super::math::{V3, add, dist, dot, len, mad, norm, scale, sub};
 use super::super::noise::{hash3, unit};
 use super::super::places::{Place, Places};
 use super::super::terrain::{MOON_CENTER, R_M};
+use super::folk::{Folk, Stand};
 use super::law::Witness;
 use super::local3;
 use super::person::{TLoc, in_box};
@@ -114,9 +115,11 @@ pub struct Numbers {
 #[serde(default)]
 pub struct RuleDef {
     pub name: String,
-    /// A weapon in the hand is minded; a weapon on view is minded.
+    /// A weapon in the hand is minded; a weapon on view is minded; one held at
+    /// a person is.
     pub drawn: bool,
     pub open: bool,
+    pub aim: bool,
 }
 
 /// A place that minds something.
@@ -218,7 +221,6 @@ pub struct WatchData {
     /// Bags in which a weapon travels as it should.
     pub cases: Vec<String>,
     pub contraband: Vec<String>,
-    pub folk: BTreeMap<String, String>,
     pub lines: BTreeMap<String, Vec<String>>,
 }
 
@@ -238,25 +240,12 @@ pub struct Cam {
     on: bool,
 }
 
-/// Somebody of a place's own picture who stands or sits there for good.
-#[derive(Clone, Debug, Default, PartialEq)]
-struct Folk {
-    id: String,
-    place: String,
-    name: String,
-    eye: V3,
-    /// Radians, 0 looks along −z.
-    yaw: f64,
-}
-
 /// What the page says of the hand.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Hand {
     t: f64,
     aim: bool,
     dir: V3,
-    /// Somebody that only the page knows of (who walks there): (id, name, where).
-    on: Option<(String, String, V3)>,
 }
 
 /// Something about the player that is minded now.
@@ -295,7 +284,6 @@ pub struct Watch {
     pub cut: Vec<Option<f64>>,
     pub gates: Vec<Gate>,
     pub duty: Vec<Duty>,
-    folk: Vec<Folk>,
     /// The boxes of the zones, and the named rooms of the places.
     zones: Vec<Vec<Value>>,
     rooms: BTreeMap<String, Vec<(String, Value)>>,
@@ -344,7 +332,6 @@ impl Watch {
             cut: vec![None; data.boxes.len()],
             gates: vec![Gate::default(); data.frames.len()],
             duty: data.duty.iter().map(Duty::at_home).collect(),
-            folk: folk(&data, places),
             zones,
             rooms,
             data,
@@ -372,35 +359,6 @@ impl Watch {
             .cloned()
             .unwrap_or_default()
     }
-}
-
-/// The people whom the places' pictures show standing or sitting. The district
-/// has its people as spots, so only the first places are asked.
-fn folk(data: &WatchData, places: &Places) -> Vec<Folk> {
-    let mut out = Vec::new();
-    for id in data.sites.keys() {
-        if places.get(id).is_none_or(|p| p.region) {
-            continue;
-        }
-        let list = places.raw[id.as_str()]["decor"].as_array();
-        let crowds = list.into_iter().flatten().enumerate();
-        for (i, d) in crowds.filter(|x| x.1["kind"] == "people") {
-            let y = d["y"].as_f64().unwrap_or(0.0);
-            for (k, s) in d["stand"].as_array().into_iter().flatten().enumerate() {
-                let n = |j: usize| s[j].as_f64().unwrap_or(0.0);
-                let tall = if s[3] == "sit" { 1.25 } else { 1.62 };
-                let who = s[4].as_str().unwrap_or("").trim_end_matches("+suit");
-                out.push(Folk {
-                    id: format!("{id}/{i}/{k}"),
-                    place: id.clone(),
-                    name: (data.folk.get(who)).map_or_else(|| "Прохожий".into(), String::clone),
-                    eye: [n(0), y + tall, n(1)],
-                    yaw: n(2),
-                });
-            }
-        }
-    }
-    out
 }
 
 impl CameraDef {
@@ -562,29 +520,33 @@ impl World {
                 put(&c.place, c.reach, c.lens(), dir, x);
             }
         }
-        for f in &w.folk {
+        // The people (folk.rs): the crowds of the pictures, who is on duty, who
+        // came with a shop. One with a spot of the place is the law's own
+        // witness; one who is dead or walks out of sight is none.
+        for (i, s) in self.region.folk.list.iter().enumerate() {
+            let Some(pl) = self.places.get(&s.place).filter(|_| max > 0.0) else {
+                continue;
+            };
+            if dist(pl.frame.to_system(s.at), at) > max + 90.0 {
+                continue;
+            }
+            let Some((feet, yaw, tall)) = self.folk_at(i) else {
+                continue;
+            };
+            if s.id != s.key && pl.spots.iter().any(|x| x["id"] == s.id.as_str()) {
+                continue;
+            }
             // Who stands at a frame is its guard.
-            let post = (w.data.frames.iter()).find(|g| {
-                let at = g.guard.at.filter(|_| g.place == f.place);
-                at.is_some_and(|q| (q[0] - f.eye[0]).hypot(q[2] - f.eye[2]) < 0.6)
-            });
+            let post = (w.data.frames.iter()).find(|g| g.place == s.place && g.guard.is(s));
+            let guard = s.guard || post.is_some();
             let x = Witness {
-                id: f.id.clone(),
-                kind: if post.is_some() { "guard" } else { "npc" }.into(),
-                name: post.map_or(&f.name, |g| &g.guard.name).clone(),
+                id: s.id.clone(),
+                kind: if guard { "guard" } else { "npc" }.into(),
+                name: post.map_or_else(|| self.folk_name(i), |g| g.guard.name.clone()),
                 ..Witness::default()
             };
-            put(&f.place, max, f.eye, way(f.yaw, 0.0), x);
-        }
-        for (d, s) in w.data.duty.iter().zip(&w.duty) {
-            let x = Witness {
-                id: d.id.clone(),
-                kind: "guard".into(),
-                name: d.name.clone(),
-                ..Witness::default()
-            };
-            let eye = [s.at[0], d.y + 1.62, s.at[1]];
-            put(&d.place, max, eye, way(s.yaw, 0.0), x);
+            let eye = [feet[0], feet[1] + tall - 0.12, feet[2]];
+            put(&s.place, max, eye, way(yaw, 0.0), x);
         }
         out
     }
@@ -953,7 +915,7 @@ impl World {
             .and_then(|p| Some((p, self.watch_here(p)?)))
             .filter(|(_, x)| {
                 let r = self.region.watch.data.rules.get(&x.rule);
-                r.is_some_and(|r| r.drawn)
+                r.is_some_and(|r| r.aim)
             });
         let Some((p, here)) = here else {
             self.region.watch.aim = Aim::default();
@@ -965,22 +927,7 @@ impl World {
             (n.point_m, n.point_s)
         };
         let dir = norm(h.dir);
-        let on = self.watch_target(p, dir, max).or_else(|| {
-            // Who walks there only the page knows.
-            let (id, name, pos) = h.on.clone()?;
-            let v = sub(pos, p);
-            let l = len(v);
-            let near = l < max && dot(scale(v, 1.0 / l.max(0.1)), dir) > 0.97;
-            let w = Witness {
-                id,
-                name,
-                pos,
-                kind: "npc".into(),
-                ..Witness::default()
-            };
-            (near && self.law_clear(p, pos)).then_some((w, l))
-        });
-        let Some((w, l)) = on else {
+        let Some((w, l)) = self.watch_target(p, dir, max) else {
             self.region.watch.aim = Aim::default();
             return;
         };
@@ -1029,20 +976,14 @@ impl World {
         })
     }
 
-    /// `watch_hand {aim, dir, on?}`: the page's news of the hand, some times a
-    /// second while a weapon is in it: over the sights or from the hip, and the
-    /// way it points (system). `on {id, name, at}`: somebody under the sights
-    /// whom only the page knows (who walks there).
+    /// `watch_hand {aim, dir}`: the page's news of the hand, some times a second
+    /// while a weapon is in it: over the sights or from the hip, and the way it
+    /// points (system). Where those are who walk there `folk_here` tells.
     fn a_watch_hand(&mut self, a: &Value) -> Res<Value> {
-        let on = (a["on"]["id"].as_str()).and_then(|id| {
-            let name = a["on"]["name"].as_str().unwrap_or("Прохожий");
-            Some((id.to_string(), name.to_string(), local3(&a["on"]["at"])?))
-        });
         self.region.watch.hand = Hand {
             t: self.t,
             aim: a["aim"].as_bool() == Some(true),
             dir: local3(&a["dir"]).unwrap_or([0.0; 3]),
-            on,
         };
         Ok(json!({}))
     }

@@ -7,9 +7,10 @@
     "cover_notice_s": 45, "shot_notice_s": 25, "shot_back_s": 300, "far_fix_s": 40, "cut_s": 2.5, "cover_s": 1.2, "ammo_max": 3
   },
   "rules": {
-    "free": {"name": "Здесь оружие никого не волнует", "drawn": false, "open": false},
-    "carried": {"name": "Оружие — на ремне, не в руке", "drawn": true, "open": false},
-    "packed": {"name": "Оружие — в сумке или в шкафу", "drawn": true, "open": true}
+    "free": {"name": "Здесь оружие никого не волнует"},
+    "shop": {"name": "Оружие можно взять в руки, на людей не наводить", "aim": true},
+    "carried": {"name": "Оружие — на ремне, не в руке", "drawn": true, "aim": true},
+    "packed": {"name": "Оружие — в сумке или в шкафу", "drawn": true, "open": true, "aim": true}
   },
   "sites": {
     "city": {"name": "Город Каскад", "org": "port", "rule": "carried", "radius": 2400, "voice": "Охрана порта"},
@@ -30,6 +31,8 @@
   },
   "zones": [
     {"id": "city_home", "place": "city", "name": "Ваша квартира", "rule": "free", "rooms": ["city_flat"]},
+    {"id": "city_arms_shop", "place": "city", "name": "Лавка «Калибр»", "rule": "shop", "boxes": [[4.6, 19.5, -26.35, 12.6, 23.6, -22.0]]},
+    {"id": "station_arms_shop", "place": "station", "name": "Лавка «Затвор»", "rule": "shop", "boxes": [[-25.1, -0.5, -69.4, -16.3, 3.4, -64.8]]},
     {"id": "station_in", "place": "station", "name": "Внутренние ряды станции", "rule": "packed", "rooms": ["station_neck", "station_sort", "station_shop", "station_works", "station_quarters", "station_bunks", "station_to_line"]},
     {"id": "works_range", "place": "works", "name": "Слесарная и пристрелка", "rule": "free", "rooms": ["range_lock", "fitters", "range"], "boxes": [[34, -1, -100, 70, 8, -54]]},
     {"id": "garrison_arms", "place": "garrison", "name": "Оружейная", "rule": "free", "rooms": ["armoury"]},
@@ -117,7 +120,6 @@
   ],
   "cases": ["guncase", "gunpack", "guncrate", "hardcase"],
   "contraband": ["chip"],
-  "folk": {"docker": "Докер", "clerk": "Служащий", "woman": "Прохожая", "coat": "Прохожий", "mechanic": "Механик", "stoker": "Моторист", "traveller": "Приезжий"},
   "lines": {
     "npc/drawn": ["Эй! У него ствол!", "Убери оружие, тут люди!", "Ты чего? Спрячь его!"],
     "guard/drawn": ["Оружие на ремень. Сейчас же.", "Уберите ствол. Повторять не буду."],

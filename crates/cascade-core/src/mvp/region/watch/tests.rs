@@ -60,6 +60,14 @@ fn records(w: &World) -> Vec<(String, String, String)> {
         .collect()
 }
 
+/// Nobody of the pictures looks: only the things do.
+fn nobody(w: &mut World) {
+    let all: Vec<String> = (w.region.folk.list.iter()).map(|s| s.id.clone()).collect();
+    for id in all {
+        w.law_silent(&id);
+    }
+}
+
 fn id_of(w: &World, kind: &str) -> String {
     let t = w.region.person.things.iter();
     t.filter(|t| t.carried())
@@ -385,7 +393,7 @@ fn a_camera_that_goes_dark_reports_nothing() {
     // Only the camera of the technical way sees this corner.
     let seen = |cut: bool| {
         let mut w = start(7, "blind");
-        w.region.watch.folk.clear();
+        nobody(&mut w);
         let c = w.region.watch.camera("city_service").unwrap();
         w.region.watch.data.cameras[c].accuracy = 1.0;
         w.region.watch.data.cameras[c].sweep = 0.0;
@@ -411,7 +419,7 @@ fn a_camera_that_goes_dark_reports_nothing() {
 #[test]
 fn a_bought_camera_looks_and_is_silent() {
     let mut w = start(7, "blind");
-    w.region.watch.folk.clear();
+    nobody(&mut w);
     let c = w.region.watch.camera("city_service_2").unwrap();
     w.region.watch.data.cameras[c].sweep = 0.0;
     w.region.watch.data.cameras[c].accuracy = 1.0;
@@ -438,6 +446,61 @@ fn who_is_on_duty_walks_to_a_dark_box_and_back() {
     assert_eq!(kinds(&w, "camera_on"), 1);
     run(&mut w, 120.0);
     assert_eq!(w.region.watch.duty[0].state, "", "at the post again");
+}
+
+/// Somebody falls where they are: a shot that is not the player's.
+fn falls(w: &mut World, key: &str) {
+    let i = w.region.folk.find(key).unwrap();
+    let (at, ..) = w.folk_at(i).unwrap();
+    let place = key.split('/').next().unwrap();
+    let p = (w.places.get(place).unwrap().frame).to_system(add(at, [0.0, 1.0, 0.0]));
+    w.folk_hit(&format!("folk:{key}"), 500, p, "Ржавые");
+}
+
+#[test]
+fn who_is_on_duty_can_die_and_then_nobody_asks_and_nobody_comes() {
+    let mut w = start(7, "blind");
+    stand(&mut w, "city", [18.6, 21.65, -43.8]);
+    let r = act(&mut w, json!({"kind": "watch_cut", "id": "city_box_court"}));
+    assert_eq!(r["ok"], true, "{r}");
+    run(&mut w, 60.0);
+    // On the way, not at the post: the shot meets them where they walk.
+    assert_eq!(w.region.watch.duty[0].state, "go");
+    let (home, now) = (
+        w.region.watch.data.duty[0].points["post"],
+        w.region.watch.duty[0].at,
+    );
+    assert!((now[0] - home[0]).hypot(now[1] - home[1]) > 8.0);
+    falls(&mut w, "city/city_duty");
+    let body = w.region.folk.bodies.last().unwrap().thing.clone();
+    assert_eq!(w.thing(&body).unwrap().name, "Лев Оман, дежурный");
+    run(&mut w, 1.0);
+    assert_eq!(w.watch_json()["duty"][0]["st"], "down");
+    assert_eq!(kinds(&w, "camera_on"), 0);
+    // Later the box is switched on from afar, and the next one is at the post.
+    run(&mut w, 100.0);
+    assert_eq!(kinds(&w, "camera_on"), 1);
+    w.folk_calm();
+    run(&mut w, 1.0);
+    assert_eq!(w.region.watch.duty[0].state, "");
+    assert_eq!(w.region.watch.duty[0].at, home);
+
+    // The one who stands at «Досмотр» is one of the city's picture.
+    let mut w = start(7, "gate");
+    let f = (w.region.watch.data.frames.iter())
+        .find(|f| f.id == "city_gate")
+        .cloned()
+        .unwrap();
+    let him = w.watch_post(&f).expect("somebody is at the post").id;
+    falls(&mut w, &him);
+    assert!(w.watch_post(&f).is_none());
+    let at = add(f.at, [0.0, 1.65, 0.0]);
+    let (a, b) = (add(at, [-1.4, 0.0, 0.0]), add(at, [1.4, 0.0, 0.0]));
+    stand(&mut w, "city", a);
+    walk(&mut w, "city", &[a, b]);
+    run(&mut w, 1.2);
+    assert_eq!(kinds(&w, "watch_ring"), 1);
+    assert_eq!(kinds(&w, "watch_ask"), 0, "it rings and nobody asks");
 }
 
 #[test]

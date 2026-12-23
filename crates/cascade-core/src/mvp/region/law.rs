@@ -12,7 +12,6 @@
 //! `law/patrol.rs`.
 use super::super::World;
 use super::super::economy::{Loc, Res};
-use super::super::impact::DEFENCE_S;
 use super::super::math::{V3, dist, dot, len, mad, norm, scale, sub};
 use super::super::terrain::{MOON, MOON_CENTER, R_M};
 use super::Region;
@@ -43,8 +42,6 @@ pub const STAGES: &[&str] = &["start", "records", "amends", "arrest", "ride"];
 const SUN: V3 = [0.55, 0.42, 0.72];
 /// Seconds between two looks of everybody who watches.
 const LOOK: f64 = 0.2;
-/// Somebody of a town hit by the player sits on their heels that long, seconds.
-const HURT_S: f64 = 90.0;
 
 // ---------------------------------------------------------------- the data
 
@@ -1465,20 +1462,16 @@ impl World {
         }
     }
 
-    /// Deeds that the core's other parts tell only as facts: shots of the
-    /// player among people, crates that are not theirs.
+    /// Deeds that the core's other parts tell only as facts: crates that are
+    /// not the player's, the port's fines.
     fn law_read(&mut self) {
         let from = self.region.law.read.min(self.facts.len());
         self.region.law.read = self.facts.len();
         let mut deeds: Vec<(&str, String, V3, String, Option<i64>)> = Vec::new();
         let mut fines: Vec<(i64, String)> = Vec::new();
-        let mut shots: Vec<(V3, V3)> = Vec::new();
         let mut works: Vec<amends::Work> = Vec::new();
         for f in &self.facts[from..] {
             match f.kind.as_str() {
-                "shot" if f.data["by"] == "player" => {
-                    shots.extend(local3(&f.data["from"]).zip(local3(&f.data["to"])));
-                }
                 // The port takes its fines at once: one register for all.
                 "fine" => {
                     let why = f.data["why"].as_str().unwrap_or("нарушение посадки");
@@ -1515,9 +1508,6 @@ impl World {
         for (kind, org, at, how, fine) in deeds {
             self.law_deed(kind, &org, at, &how, fine);
         }
-        for (a, b) in shots {
-            self.law_wound(a, b);
-        }
         for (fine, how) in fines {
             let id = self.law_id("r");
             let def = self.region.law.data.crimes.get("corridor").cloned();
@@ -1538,75 +1528,33 @@ impl World {
         }
     }
 
-    /// A bolt of the player goes through somebody of a town: a wound, worse
-    /// than gunfire. In a fight with raiders nobody asks about a stray one.
-    fn law_wound(&mut self, from: V3, to: V3) {
+    // ----- the people of the places (folk.rs) -----
+
+    /// Somebody was hit: until when they sit on their heels.
+    pub(crate) fn law_hits(&mut self, id: &str, until: f64) {
         let now = self.t;
-        let l = dist(from, to);
-        let raid = (self.region.squads.groups.iter())
-            .filter(|g| g.side == Side::Rust)
-            .flat_map(|g| &g.men)
-            .any(|m| m.fights() && dist(m.pos, from) < 150.0);
-        let fight = raid || now - self.fight.fighter.last_hit_t < DEFENCE_S;
-        if l < 0.1 || fight || self.law_holds() || self.prison_holds() {
-            return;
-        }
-        let dir = scale(sub(to, from), 1.0 / l);
-        let mut best: Option<(f64, String, Value, V3)> = None;
-        for (pid, pl) in &self.places.list {
-            let near = dist(pl.frame.origin, from) < pl.radius.max(700.0) + l;
-            if !near || matches!(pid.as_str(), "raiders" | "prison") {
-                continue;
-            }
-            let up = pl.frame.dir_to_system([0.0, 1.0, 0.0]);
-            for s in &pl.spots {
-                if !matches!(s["kind"].as_str(), Some("npc" | "guard")) {
-                    continue;
-                }
-                let Some(feet) = local3(&s["pos"]).map(|q| pl.frame.to_system(q)) else {
-                    continue;
-                };
-                let tall = if s["pose"] == "sit" { 1.25 } else { 1.7 };
-                let k = dot(sub(mad(feet, up, tall * 0.5), from), dir);
-                if k <= 0.0 || k > l + 0.3 || best.as_ref().is_some_and(|b| b.0 < k) {
-                    continue;
-                }
-                let p = mad(from, dir, k);
-                let h = dot(sub(p, feet), up).clamp(0.2, tall - 0.12);
-                if dist(p, mad(feet, up, h)) < 0.3 {
-                    best = Some((k, pid.clone(), s.clone(), p));
-                }
-            }
-        }
-        let Some((_, place, spot, at)) = best else {
-            return;
-        };
-        let id = spot["id"].as_str().unwrap_or("").to_string();
-        let name = spot["name"].as_str().unwrap_or("прохожий").to_string();
         let hurt = &mut self.region.law.hurt;
         hurt.retain(|_, t| now < *t);
-        if hurt.insert(id.clone(), now + HURT_S).is_some() {
-            return;
+        hurt.insert(id.into(), until);
+    }
+
+    /// The dead see nothing and report nothing, not even what they began to.
+    pub(crate) fn law_silent(&mut self, id: &str) {
+        let l = &mut self.region.law;
+        l.hurt.remove(id);
+        l.scared.insert(id.into(), f64::MAX);
+        for w in l.deeds.iter_mut().flat_map(|d| d.wits.iter_mut()) {
+            if w.id == id {
+                w.state = "quiet".into();
+            }
         }
-        self.fact(
-            "person_hit",
-            json!({"place": place, "spot": id, "name": name, "at": at, "s": HURT_S}),
-        );
-        let Some((_, org)) = self.peopled(at) else {
-            return;
-        };
-        let how = format!("ранен человек: {name}");
-        // The shots that were just heard are this very deed.
-        let deeds = &mut self.region.law.deeds;
-        if let Some(d) = deeds
-            .iter_mut()
-            .find(|d| d.kind == "gunfire" && d.org == org)
-        {
-            d.kind = "wound".into();
-            d.how = how;
-            return;
-        }
-        self.law_crime("wound", &org, at, &how);
+    }
+
+    /// Somebody else stands there and sees again.
+    pub(crate) fn law_speaks(&mut self, id: &str) {
+        let l = &mut self.region.law;
+        l.hurt.remove(id);
+        l.scared.remove(id);
     }
 
     /// Terms that ran out: the fine doubles once and the garrison looks for
