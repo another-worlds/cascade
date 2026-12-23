@@ -22,7 +22,7 @@ export function createLoaders(R, K) {
     const tex = new THREE.CanvasTexture(p.canvas);
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const mat = new THREE.MeshBasicMaterial({map: tex, toneMapped: false});
-    if (draw) { p.draw(draw); slimTexture(tex); tex.needsUpdate = true; }
+    if (draw) { p.draw(draw); slimTexture(tex); tex.needsUpdate = true; } // painted once: the canvas goes after its way to the card
     return {p, tex, mat};
   };
   /** The pictures of the panels one is not at. */
@@ -47,6 +47,7 @@ export function createLoaders(R, K) {
       m.rotation.set(-32 * RAD, yaw, 0, 'YXZ');
       m.name = `loader-panel-${place}-${s.id}`;
       m.visible = false;
+      live.p.onto(m, live.tex, () => m.material === live.mat);
       view.built[place].group.add(m);
       // Its housing and the neck that holds it on the head of the post.
       body.at(m.position.toArray(), new THREE.Euler(-32 * RAD, yaw, 0, 'YXZ')).box('paint', P.slate, [0, 0, -0.036], [SIZE[0] + 0.07, SIZE[1] + 0.07, 0.064], 0.018).box('paint', P.orange, [0, -SIZE[1] / 2 - 0.022, -0.002], [SIZE[0] * 0.5, 0.012, 0.012], 0.003).box('paint', P.dark, [0, 0.02, -0.09], [0.3, 0.2, 0.06], 0.02);
@@ -80,7 +81,6 @@ export function createLoaders(R, K) {
       if (act) { ui.rect(20, 262, PW - 40, 120, '#123744', 14); ui.frame(22, 264, PW - 44, 116, COL.cyan, 3, 14); ui.text(act.text, PW / 2, 316, 46, COL.cyan, {align: 'center', weight: 700, max: PW - 70, min: 32}); ui.text(act.sub, PW / 2, 362, 36, COL.green, {align: 'center', weight: 600, max: PW - 70, min: 26}); }
       else if (k === null) ui.text(p.filler ? 'Налив включают здесь' : 'Погрузчик нагрузит сам', 30, 350, 38, COL.dim, {weight: 500, max: PW - 60});
     }, {t: g.t});
-    live.tex.needsUpdate = true;
   }
 
   return {

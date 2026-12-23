@@ -10,6 +10,9 @@
 //      (src/wrist/mock.mjs): nothing leaves its field, no text lies on another,
 //      the smallest is at least 22 px on a 1920 × 1080 frame, its contrast on
 //      the finished picture is at least 4.5 (3 for letters of 30 px and more);
+//      each page, painted by its changed parts (src/ui/sheet.mjs), is the same
+//      picture as the page painted whole, and so are the boards of the district
+//      (the soft edge of a curve cut in two may differ a little, a letter not);
 //   3. counts redraws: none while the band is down or still, at most 13 a
 //      second on the live map;
 //   4. saves pictures: bright ground, a dark room, the cockpit, a vehicle.
@@ -34,6 +37,12 @@ if (!build || !outDir) { console.error('usage: node tools/wrist-check.mjs BUILD_
 const WIDTHS = args.find((a) => a.startsWith('--widths='))?.slice(9) ?? null;
 const NODE = args.includes('--node'), SHOTS = !NODE && !args.includes('--shots=0');
 const MIN_PX = 22, MIN_CONTRAST = 4.5, LARGE_PX = 30, LARGE_CONTRAST = 3, W = 1920, H = 1080;
+/**
+ * Painted by parts against painted whole: how many points may differ by more
+ * than 96 of 255 and by more than 6. A line cut by the edge of a part gets a
+ * slightly other soft edge there; a letter that is missing has far more points.
+ */
+const PART = [24, 3000];
 await mkdir(outDir, {recursive: true});
 
 const root = resolve(build);
@@ -370,6 +379,10 @@ try {
     report.pages.push({name, texts: r.n, minPx: +r.minPx.toFixed(1), minAt: r.minAt, contrast: +r.minC.toFixed(1), contrastAt: r.minCAt, bad: r.bad, cut: r.cut});
     for (const s of r.cut) (report.cut[s] ??= []).push(name);
     for (const b of [...new Set(r.bad)].slice(0, 8)) fail(`${name}: ${b}`);
+    if (NODE) return;
+    // Twice when they differ: the labels of the map may settle for one more drawing.
+    const d = await page.evaluate(([far, many]) => { let r; for (let i = 0; i < 2; i++) { r = window.__wc.w.compare(); if (r.far <= far && r.bad <= many) break; } return {bad: r.bad, far: r.far, most: r.most, box: r.box}; }, PART);
+    if (d.far > PART[0] || d.bad > PART[1]) fail(`${name}: по частям нарисовано не то, что целиком: точек ${d.bad}, разница до ${d.most}, место ${d.box}`);
   };
   for (const [world, o] of WORLDS) {
     await page.evaluate(`(() => { const T = window.__wc; T.mock(${mockState}, ${JSON.stringify(o)}); return 1; })()`);
@@ -386,6 +399,29 @@ try {
   // 4. Other angles of view keep the panel's share of the frame.
   for (const fov of [60, 95]) { await go(`M.setFov(${fov}); w.setPage(0); run(0.3); w.hover(1590, 990)`); await read(`угол ${fov}° · Главная`); await save(`fov-${fov}`); }
   await go('M.setFov(75); run(0.1)');
+  // The boards of the district: each one with the cursor over ten places of it, one after another.
+  if (!NODE) {
+    const boards = await page.evaluate(([far, many]) => {
+      const {R, M} = window.__wc, bad = [], seen = new Set();
+      let n = 0;
+      for (const t of R.screens.list) {
+        if (seen.has(t.kind + t.place)) continue;
+        seen.add(t.kind + t.place);
+        for (let i = 0; i < 10; i++) {
+          M.game.g.t += 0.31;
+          const h = R.screens.byId[t.id].panel.hots, q = h.length ? h[(i * 7) % h.length] : null;
+          if (q && i === 5) R.screens.byId[t.id].panel.wheel(1);
+          const d = R.screens.compare(t.id, q ? [q.x + q.w * 0.4, q.y + q.h * 0.5] : null);
+          if (!d) break;
+          n++;
+          if (d.far > far || d.bad > many) { bad.push(`${t.id}: точек ${d.bad}, разница до ${d.most}, место ${d.box}`); break; }
+        }
+      }
+      return {n, bad};
+    }, PART);
+    for (const b of boards.bad) fail(`табло ${b}`);
+    console.log(boards.bad.length ? 'FAIL' : 'ok  ', `табло округа по частям и целиком одинаковы (${boards.n} рисунков)`);
+  }
   // 5. Redraws and the price of a frame.
   await page.evaluate(`(() => { window.__wc.mock(${mockState}, {law: 'wanted', raiders: true}); return 1; })()`);
   await go("if (w.open) window.__wc.key('Tab'); M.advance(0.4); M.debug.jump('settlement-pad-1'); M.advance(0.2)");

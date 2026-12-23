@@ -106,7 +106,8 @@ function install(dist, query) {
   set('innerWidth', 1920); set('innerHeight', 1080); set('devicePixelRatio', 1); set('screen', {width: 1920, height: 1080}); set('matchMedia', () => ({matches: false, addEventListener: nop, addListener: nop}));
   set('HTMLElement', El); set('HTMLCanvasElement', CanvasEl); set('HTMLImageElement', ImageEl); set('HTMLVideoElement', class {}); set('Image', ImageEl); set('ImageBitmap', BitmapEl); set('OffscreenCanvas', class extends CanvasEl { constructor(w, h) { super(); this.width = w; this.height = h; } });
   set('ImageData', class { constructor(a, b, c) { if (typeof a === 'number') { this.width = a; this.height = b; this.data = new Uint8ClampedArray(a * b * 4); } else { this.data = a; this.width = b; this.height = c ?? a.length / 4 / b; } } });
-  set('Path2D', class { constructor() { return yes(this); } }); set('createImageBitmap', async () => new BitmapEl()); set('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
+  const Path2D = class {}; for (const k of ['moveTo', 'lineTo', 'closePath', 'rect', 'roundRect', 'arc', 'ellipse', 'arcTo', 'quadraticCurveTo', 'bezierCurveTo', 'addPath']) Path2D.prototype[k] = nop;
+  set('Path2D', Path2D); set('DOMMatrix', class { constructor(m = [1, 0, 0, 1, 0, 0]) { [this.a, this.b, this.c, this.d, this.e, this.f] = m; } }); set('createImageBitmap', async () => new BitmapEl()); set('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
   set('WebGL2RenderingContext', class {}); set('WebGLRenderingContext', class {});
   const was = globalThis.fetch;
   set('fetch', async (u, o) => {

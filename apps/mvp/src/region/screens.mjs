@@ -11,6 +11,8 @@ import {sub, add, dot, dist, norm, cross, mad} from '../game/math.mjs';
 import {createPanel, COL} from '../ui/panel.mjs';
 
 export const REGION_KINDS = new Set(['market', 'jobs', 'vend', 'garage', 'forge', 'law', 'prison', 'registry', 'plant']);
+/** Milliseconds of a frame for painting all the boards near the player. */
+const PAINT = 5;
 /** The canvas of a district screen; its physical size comes from the kiosk (1.28 × 0.8 m). */
 export const SCREEN_PX = [1280, 800];
 
@@ -22,7 +24,7 @@ export function createScreens(R) {
     for (const t of b.anchors?.terminals ?? []) {
       if (!REGION_KINDS.has(t.kind) || !t.screen) continue;
       const panel = createPanel({w: SCREEN_PX[0], h: SCREEN_PX[1]});
-      panel.canvas.width = panel.canvas.height = 1; // its real size only while somebody is near (wake, sleep)
+      panel.sleep(); // its real size only while somebody is near
       const tex = new THREE.CanvasTexture(panel.canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 8;
@@ -34,6 +36,7 @@ export function createScreens(R) {
       mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...xa), new THREE.Vector3(...ya), new THREE.Vector3(...n)));
       mesh.visible = false;
       mesh.name = `region-screen-${t.id}`;
+      panel.onto(mesh, tex);
       b.group.add(mesh);
       list.push({id: t.id, kind: t.kind, name: t.name, place, pos: t.pos, center: c, n, xa, ya, size: [sw, sh], panel, tex, mesh, st: {}, clock: 0, note: null, awake: false});
     }
@@ -72,13 +75,13 @@ export function createScreens(R) {
     if (t.awake === on) return;
     t.awake = on;
     t.tex.dispose(); // the card's copy cannot change its size
-    [t.panel.canvas.width, t.panel.canvas.height] = on ? SCREEN_PX : [1, 1];
+    if (on) t.panel.wake(); else t.panel.sleep();
   }
 
-  function draw(t, cursor) {
+  /** The page of a terminal as it is now: its name, the player's money, what its part draws, the word of the last press, the cursor. */
+  function frame(t, cursor) {
     const page = pages[t.kind];
-    size(t, true);
-    t.panel.draw((ui) => {
+    return (ui) => {
       ui.rect(0, 0, ui.w, 96, '#10303c');
       ui.rect(0, 96, ui.w, 5, COL.orange);
       const money = `${String(R.wallet()).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} кр`;
@@ -90,9 +93,10 @@ export function createScreens(R) {
         ui.text(t.note.text, 34, ui.h - 28, 42, t.note.ok ? COL.green : COL.amber, {weight: 700, max: ui.w - 68});
       }
       if (cursor) { ui.circle(cursor[0], cursor[1], 9, '#ffffff', false, 3); }
-    }, {cursor, t: g.t});
-    t.tex.needsUpdate = true;
+    };
   }
+  /** The buttons are there at once, the picture is painted in step(). */
+  function draw(t, cursor) { size(t, true); t.panel.draw(frame(t, cursor), {cursor, t: g.t, lazy: true}); }
 
   let focus = null;
   function step(dt) {
@@ -106,6 +110,14 @@ export function createScreens(R) {
       t.clock -= dt;
       const hot = focus?.t === t;
       if (t.clock <= 0) { draw(t, hot ? focus.cursor : null); t.clock = hot ? 0.05 : 0.5; }
+    }
+    // The one that is read first; the others in what is left of the time a frame has for boards.
+    const t0 = performance.now();
+    for (const t of [focus?.t, ...list]) {
+      if (!t?.awake || !t.panel.waits) continue;
+      const left = PAINT - (performance.now() - t0);
+      if (left <= 0) break;
+      t.panel.paint(left);
     }
   }
   function press(code) {
@@ -146,6 +158,8 @@ export function createScreens(R) {
     },
     /** The system point of a pixel of a terminal's panel. */
     pointAt(id, x, y) { const t = byId[id], s = t && sys(t); return s && add(add(s.c, s.x.map((v) => v * (x / t.panel.w - 0.5) * t.size[0])), s.y.map((v) => v * (0.5 - y / t.panel.h) * t.size[1])); },
+    /** For the checks (tools/wrist-check.mjs): how many points of a board differ from the same page painted whole. */
+    compare(id, cursor = null) { const t = byId[id]; if (!t || !pages[t.kind]) return null; size(t, true); return t.panel.compare(frame(t, cursor), {cursor, t: g.t}); },
     /** What a terminal shows now: the texts of its buttons. */
     buttons(id) { const t = byId[id]; if (!t) return null; draw(t, null); return t.panel.hots.map((x) => String(x.hint ?? x.id)); },
   };

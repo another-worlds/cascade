@@ -7,6 +7,8 @@
 // sides, so the smallest text (T.xs, 29 units) reads as 22 px and more
 // (tools/wrist-check.mjs measures it).
 
+import {Shape} from '../ui/sheet.mjs';
+
 export const PW = 1600, PH = 1000;
 /** The left rail of apps, the header and the footer. */
 export const RAIL = 172, HEAD = 84, FOOT = 56;
@@ -168,7 +170,7 @@ const cache = new Map();
 /** A line icon of `s` units with its centre at (x, y). */
 export function icon(g, name, x, y, s, color, w = 1.8) {
   let p = cache.get(name);
-  if (!p) { p = new Path2D(PATHS[name] ?? c(12, 12, 4)); cache.set(name, p); }
+  if (!p) { p = new Shape(PATHS[name] ?? c(12, 12, 4), [0, 0, 24, 24]); cache.set(name, p); }
   g.save();
   g.translate(x - s / 2, y - s / 2);
   g.scale(s / 24, s / 24);
