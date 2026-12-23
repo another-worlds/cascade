@@ -921,7 +921,7 @@ impl World {
                 (k.clone(), json!({"rev": v.rev, "gone": gone}))
             })
             .collect();
-        json!({"stations": stations, "jobs": jobs, "veins": veins, "mined": l.drill.count,
+        obj!({"stations": stations, "jobs": jobs, "veins": veins, "mined": l.drill.count,
             "held": self.prison_holds()})
     }
 

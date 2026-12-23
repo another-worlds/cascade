@@ -2122,14 +2122,10 @@ impl World {
                 }})
             })
             .collect();
-        v["ops"] = json!(ops);
-        v["jobs"] = json!(
-            net.trade
-                .jobs
-                .iter()
-                .map(|j| self.trade_job_json(j))
-                .collect::<Vec<_>>()
-        );
+        v["ops"] = Value::Array(ops);
+        v["jobs"] = (net.trade.jobs.iter())
+            .map(|j| self.trade_job_json(j))
+            .collect();
         v["here"] = self.trade_here();
         v["receipt"] = json!(net.trade.receipt);
         v["council"] = json!({"home": net.trade.council_home, "all": COUNCIL});

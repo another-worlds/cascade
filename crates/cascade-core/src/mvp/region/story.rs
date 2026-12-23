@@ -506,13 +506,16 @@ impl World {
                 let asks = r.status == "active"
                     && !d.boards.is_empty()
                     && !r.keys.contains(&format!("take:{}", d.id));
-                json!({"id": d.id, "title": d.title, "org": d.org, "text": d.text,
+                let mut v = json!({"id": d.id, "title": d.title, "org": d.org, "text": d.text,
                     "status": r.status, "asks": asks, "boards": d.boards, "minutes": d.minutes,
                     "reward": {"credits": d.reward.credits, "rep": d.reward.rep},
-                    "steps": steps, "end": d.end, "began": r.began, "ended": r.ended})
+                    "end": d.end, "began": r.began, "ended": r.ended});
+                v["steps"] = Value::Array(steps);
+                v
             })
             .collect();
-        json!({"active": s.active.map(|i| s.defs[i].id.clone()), "list": list, "says": s.says})
+        obj!({"active": s.active.map(|i| s.defs[i].id.clone()), "list": list,
+            "says": json!(s.says)})
     }
 
     pub(crate) fn story_setup(&mut self, _scenario: &str, _stage: &str) -> Option<Res<Value>> {

@@ -1878,7 +1878,7 @@ impl World {
                 })
             })
             .collect();
-        json!(list)
+        Value::Array(list)
     }
 
     /// The fixed part of the fleet for the page.

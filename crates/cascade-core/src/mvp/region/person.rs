@@ -1607,11 +1607,21 @@ impl World {
         };
         let mut back = one(TLoc::Back);
         if back.is_object() {
-            back["items"] = json!(of(&|l| *l == TLoc::Pack));
+            back["items"] = Value::from(of(&|l| *l == TLoc::Pack));
         }
+        // The lockers and drawers of the places near and of the ship: nobody
+        // looks into the far ones.
+        let near = |place: &str| {
+            let (Some(e), Some(pl)) = (p.eyes, self.places.get(place)) else {
+                return true;
+            };
+            dist(pl.frame.to_system([0.0; 3]), e) < pl.radius + 100.0
+        };
         let mut lockers = serde_json::Map::new();
         for t in &p.things {
-            if let TLoc::Locker { place, id } = &t.loc {
+            if let TLoc::Locker { place, id } = &t.loc
+                && near(place)
+            {
                 let e = lockers
                     .entry(format!("{place}/{id}"))
                     .or_insert_with(|| json!([]));
@@ -1632,7 +1642,8 @@ impl World {
                 if at.is_some_and(|q| dist(q, e) < 70.0) {
                     let mut v = self.thing_json(t);
                     if v["cap"].is_number() {
-                        v["items"] = json!(of(&|l| matches!(l, TLoc::Box { id } if *id == t.id)));
+                        v["items"] =
+                            Value::from(of(&|l| matches!(l, TLoc::Box { id } if *id == t.id)));
                     }
                     world.push(v);
                 }
@@ -1647,7 +1658,7 @@ impl World {
             }
             let mut v = self.thing_json(t);
             if v["cap"].is_number() {
-                v["items"] = json!(of(&|l| matches!(l, TLoc::Box { id } if *id == t.id)));
+                v["items"] = Value::from(of(&|l| matches!(l, TLoc::Box { id } if *id == t.id)));
             }
             let e = cars.entry(car.clone()).or_insert_with(|| json!([]));
             if let Some(l) = e.as_array_mut() {
@@ -1672,14 +1683,15 @@ impl World {
         let mut hands = one(TLoc::Hands);
         if hands.is_object() && hands["cap"].is_number() {
             let id = hands["id"].as_str().unwrap_or("").to_string();
-            hands["items"] = json!(of(&|l| matches!(l, TLoc::Box { id: b } if *b == id)));
+            hands["items"] = Value::from(of(&|l| matches!(l, TLoc::Box { id: b } if *b == id)));
         }
         let (vol, vol_max) = self.pack_volume();
         let g = self.carried_g();
         // Load and thirst slow the body (the page walks it).
         let heavy = ((g as f64 / 1000.0 - 18.0) / 150.0).clamp(0.0, 0.35);
         let belt: Vec<Value> = (0..BELT).map(|slot| one(TLoc::Belt { slot })).collect();
-        json!({
+        let can_run = p.water > 0.0 && !hands.is_object() && g <= RUN_G;
+        obj!({
             "water": p.water, "air_s": p.air_s, "air_max_s": p.air_max_s,
             "breathing": if p.room { "room" } else { "suit" },
             "health": self.fight.fighter.health,
@@ -1687,7 +1699,7 @@ impl World {
             "belt": belt, "sling": one(TLoc::Sling), "hip": one(TLoc::Hip), "back": back,
             "mass_g": g, "vol": vol, "vol_max": vol_max, "lamp": p.lamp,
             "world": world, "lockers": lockers, "cars": cars,
-            "slow": 1.0 - heavy, "can_run": p.water > 0.0 && !hands.is_object() && g <= RUN_G,
+            "slow": 1.0 - heavy, "can_run": can_run,
             // Below a fifth the body runs in bursts of eight seconds, slower.
             "dry_run": p.water < DRY, "fed_s": (p.fed_until - self.t).max(0.0),
             "taps": taps, "vends": vends,
@@ -2114,6 +2126,16 @@ mod tests {
         assert!(kinds.len() >= 10, "{kinds:?}");
         let (used, cap) = w.pack_volume();
         assert!(used < cap, "{used} of {cap}");
+        // Its owner sees it from the hub, not from another place.
+        assert!(v["lockers"]["hub/hub_locker_1"].is_null());
+        let hub = w
+            .places
+            .get("hub")
+            .unwrap()
+            .frame
+            .to_system([0.0, 1.6, 0.0]);
+        w.region.person.eyes = Some(hub);
+        let v = w.person_json();
         let locker = v["lockers"]["hub/hub_locker_1"].as_array().unwrap();
         assert_eq!(locker.len(), 7);
         assert_eq!(w.econ.money_sum(), 0);
