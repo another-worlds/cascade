@@ -92,64 +92,6 @@ def wash(k, w, mat):
         w.box(a, c, 4.92, 4.95, .02, .12, mat, 0)
 
 
-def court(k):
-    q = R['court']
-    b = q['box']
-    k.room('court', 15, eyes=k.eyes('court', 'house_door', 'pass1', step=1.8) + k.eyes('well', step=4))
-    holes = k.holes(PLAN['rooms'], q)
-    low = [*b[:4], 4.3, b[5]]
-    bays = {'-x': ('cabinet', 'shutter', 'panel'), '+x': ('door', 'light', 'vent', 'panel'), '-z': ('panel', 'vent', 'panel', 'door'), '+z': ('shutter', 'glass', 'panel')}
-    w = {}
-    for s in ('-x', '+x', '-z', '+z'):
-        w[s] = k.wall(low, s, [(a, c, y) for a, c, y in holes[s]], bays[s], 4.0)
-        k.wall(b, s, (), ['panel', 'vpipes', 'glass', 'vent', 'pipes', 'light'], 4.0, lo=4.9, light=0)
-        w[s].box(w[s].t0, w[s].t1, 4.3, 4.92, .0, .6, 'dark', .04)
-    k.floor(b, 'x', 1.0)
-    for s in w:
-        wash(k, w[s], 'warm')
-    for s in ('-x', '-z'):
-        k.gallery(w[s], w[s].t0, w[s].t1, 4.62)
-    # The slit to the sky and the beams that cross under it.
-    x0, _, z0, x1, _, z1 = R['court_slit']['box']
-    for p, r in (((b[0] - .5, b[2] - .5), (b[3] + .5, z0)), ((b[0] - .5, z1), (b[3] + .5, b[5] + .5)), ((b[0] - .5, z0), (x0, z1)), ((x1, z0), (b[3] + .5, z1))):
-        k.box((p[0], 11, p[1]), (r[0], 12.1, r[1]), 'dark', 0)
-    for p, r in (((x0 - .3, z0 - .3), (x1 + .3, z0)), ((x0 - .3, z1), (x1 + .3, z1 + .3)), ((x0 - .3, z0), (x0, z1)), ((x1, z0), (x1 + .3, z1))):
-        k.box((p[0], 10.6, p[1]), (r[0], 11, r[1]), 'orange', .03)
-    for x in (41.8, 45.4, 49.0):
-        k.box((x, 11.2, z0), (x + .25, 11.7, z1), 'dark', .02)
-    for z, y in ((-45.3, 7.4), (-41.4, 8.6), (-35.2, 6.2), (-33.3, 9.2)):
-        k.box((b[0] - .3, y, z - .22), (b[3] + .3, y + .55, z + .22), 'dark', .04)
-        k.box((b[0] - .3, y + .1, z - .24), (b[3] + .3, y + .16, z + .24), 'steel', 0)
-        for i in range(3):
-            k.tube((b[0] - .3, y + .68 + i * .02, z - .15 + i * .15), (b[3] + .3, y + .68 + i * .02, z - .15 + i * .15), .05, ('steel', 'teal', 'brass')[i], n=8, caps=False)
-    for x, z, y in ((41, -45.3, 7.3), (51.5, -45.3, 7.3), (40.6, -35.2, 6.1), (52, -35.2, 6.1), (46, -33.3, 9.1), (42.5, -41.4, 8.5), (50.4, -41.4, 8.5)):
-        d = y - (4.9 if y > 7 else 3.9)
-        k.tube((x, y, z), (x, y - d, z), .02, 'rubber', n=6, caps=False)
-        k.tube((x, y - d, z), (x, y - d - .22, z), .1, 'dark', n=14, r2=.26)
-        k.tube((x, y - d - .2, z), (x, y - d - .24, z), .22, 'warm', n=14)
-        if (x, z) not in ((52, -35.2), (41, -45.3)):
-            down(k, (x, y - d - .27, z), SODIUM, 1.15, angle=82)
-    # The sky of the port comes down through the slit in four shafts.
-    k.area((45.5, 10.5, -44.3), (.0, -1, .22), 10.6, 4.2, SKY, 170, spread=60)
-    for x0_, x1_ in ((40.1, 41.7), (42.2, 45.3), (45.8, 48.9), (49.4, 50.9)):
-        k.beam([x0_, .0, -46.4, x1_, 10.7, -42.2], SKY, .020, slant=(0, .22), soft=.3, foot=.3)
-    # The noodle bar: a pink tube, steam from the pots.
-    v = Side(k, [49.4, 0, -36.4, 54, 2.7, -36.4], '+z')
-    v.box(49.7, 53.8, 3.02, 3.05, -.6, -.57, 'pink', 0)
-    k.area((51.7, 2.95, -37.1), (0, -.7, -1), 4.0, .3, 0xff4a86, 15)
-    k.jet((52.6, 1.25, -34.3), (-.3, 2.6, -.9), .14, .62, (.60, .27, .22), 1.5, speed=.7)
-    k.jet((50.6, 1.25, -34.0), (.2, 2.2, -.6), .10, .45, (.55, .30, .20), 1.3, speed=.8)
-    # The laundry breathes out over the shutter; a grate steams by the column.
-    k.jet((44.6, 3.6, -32.3), (.3, 1.3, -2.4), .10, .70, (.30, .25, .19), 1.6, speed=1.6)
-    k.jet((39.0, .0, -40.6), (.2, 2.9, .3), .22, .60, (.26, .24, .20), .9, speed=.9)
-    k.portal('x', 38, -44.5, -38.5, 4.3, .6, strip='amber')
-    k.sign(w['+z'], 40, 3.05, -.02, 3.2, .55, 'ПРАЧЕЧНАЯ 24', 'shop')
-    k.sign(w['-x'], -35.4, 3.0, -.02, 2.6, .5, 'ДВОР 7', 'place', 'Каскад · ярус 0')
-    s = Side(k, [49.4, 0, -36.4, 54, 2.7, -36.4], '+z')
-    k.sign(s, 51.7, 2.72, -.53, 3.6, .42, 'ЛАПША У ШАХТЫ', 'food')
-    k.sign(w['+x'], -43.5, 3.0, -.02, 2.2, .45, 'АРЕНДА', 'shop')
-
-
 def passage1(k):
     b, _, w = k.lined('pass1', 'x', {'-z': ('pipes', 'cabinet', 'panel', 'vent', 'panel', 'shutter'), '+z': ('door', 'vent', 'light', 'pipes', 'panel', 'cabinet')}, ('cold', 'warm', 'warm', 'warm', 'cold'), near=('court', 'well'), step=3.7, every=2, power=.9)
     k.portal('x', 27, -44.5, -38.5, 4.4, .5)
@@ -589,7 +531,6 @@ def main():
     k = Dress('hub', 7, PLAN['rooms'], paint=PAINT, glow=GLOW, pools=True)
     house(k)
     to_train(k)
-    court(k)
     passage1(k)
     well(k)
     passage2(k)
@@ -602,9 +543,14 @@ def main():
     # The things of the plan go to the room they stand in.
     for t in PLAN['things']:
         c = [(t['box'][i] + t['box'][i + 3]) / 2 for i in range(3)]
-        home = next(i for i, q in enumerate(k.rooms) if q['name'] in R and all(R[q['name']]['box'][a] - .5 <= c[a] <= R[q['name']]['box'][a + 3] + .5 for a in (0, 2)))
+        home = next((i for i, q in enumerate(k.rooms) if q['name'] in R and all(R[q['name']]['box'][a] - .5 <= c[a] <= R[q['name']]['box'][a + 3] + .5 for a in (0, 2))), None)
+        if home is None:
+            continue  # it stands in a place with a kit of its own (make_court.py)
         k.group, k.dens = home, 20
         k.thing(t)
+    # «Двор 7» has a kit of its own: here only its light, at the two mouths that open into it.
+    k.area((38.3, 2.1, -41.5), (-1, -.15, 0), 5.0, 3.6, 0x9ccdf5, 24)
+    k.area((47.2, 1.5, -48.0), (0, -.2, -1), 2.7, 2.4, 0x9ccdf5, 9)
     # The light of the spots where people stand and walk.
     stuff = PLAN['things'] + PLAN['berth_things']
     for g, q in enumerate(k.rooms):
