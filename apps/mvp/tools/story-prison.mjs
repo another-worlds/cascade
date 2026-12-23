@@ -139,7 +139,6 @@ async function escape(from = opt.from ?? 'cell', one = false, again = false) {
     await shot('four-screws');
     await step('four screws and the grate', (B) => B.grate());
     await step('the crawl', (B) => B.crawl());
-    await step('the old lock stands open', (B) => { const o = B.S().lever.open; if (!o) B.stop('the old lock is shut again'); B.walk([[-62.5, -38.2], [-62.5, -33.4], [-63, -30], [-63, -22]]); B.look([-63, -11.8, -8]); return {open: o, air_s: B.R.st.person.air_s, ...B.told()}; });
   } else if (on(1)) {
     await step('the pump roars', (B) => { B.look([-46, -7.3, -39.2]); return {waited: B.until(() => B.S().pump.loud, 40, 'the pump')}; });
     await shot('grate');
@@ -152,6 +151,8 @@ async function escape(from = opt.from ?? 'cell', one = false, again = false) {
     await shot('crawl');
     await step('the well', (B) => { B.walk([[-60.4, -39.1], [-62.5, -39.1]]); B.until(() => B.g.body.grounded && B.g.body.pos[1] < -12.5, 12, 'the bottom'); if (B.g.crouch) B.key('KeyC'); B.go(0.4); return B.where(); });
     await shot('well');
+  }
+  if (on(1)) {
     await step('the old lock', (B) => {
       B.walk([[-62.5, -38.2], [-62.5, -35.6]]);
       B.look([-61, -11.75, -35.6]);

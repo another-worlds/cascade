@@ -288,7 +288,7 @@ export function createPrison(R) {
   const HEAR = {
     screw_out: () => R.sfx('screwOut', {gain: 0.5, at: sysAt('grate')}),
     grate_open: () => { R.sfx('gratOff', {gain: 0.8, at: sysAt('grate')}); R.toast('Решётка снята', 'C — присесть', 4); },
-    old_lock: () => { R.sfx('airOut', {gain: 0.8, at: sysAt('lever')}); },
+    old_lock: (d) => { if (d.open) R.sfx('airOut', {gain: 0.8, at: sysAt('lever')}); },
     air_machine: (d) => { if (d.runs) R.sfx('airRuns', {gain: 0.7, at: sysAt('air')}); },
     merit: (d) => { R.sfx('merit', {gain: 0.6}); R.toast(`Срок −${mmss(d.seconds)}`, `осталось ${mmss(d.left_s)}`, 3); },
     prison_day: (d) => { if (!INNER.has(S().section)) return; R.sfx('bell', {gain: 0.6}); R.toast('Громкая связь «Тишины»', d.what === 'meal' ? 'Обед. Пайки на раздаче в столовой.' : 'Поверка. Встать в коридоре и не двигаться.', 5); },

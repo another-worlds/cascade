@@ -94,6 +94,37 @@ fn the_next_step_is_true_in_every_room() {
 }
 
 #[test]
+fn the_old_lock_can_be_passed_a_second_time() {
+    let open = |w: &World, id: &str| w.region.prison.doors.iter().any(|d| d.id == id && d.open);
+    let mut w = start("tunnel", [-63.0, -13.0, -22.0]);
+    run(&mut w, 0.2);
+    // While the runner is in the workings the chamber is empty: no way back.
+    stand(&mut w, "prison", [-62.5, -13.0, -35.6]);
+    run(&mut w, 0.2);
+    assert!(w.region.prison.lock_open && !open(&w, "old_lock_in"));
+    assert!(open(&w, "old_lock_out"));
+    // A capture in the haulage hall; then he goes down the well once more.
+    stand(&mut w, "prison", [9.0, -13.0, 30.0]);
+    run(&mut w, 0.1);
+    let i = guard(&w, "guard_haulage");
+    w.prison_caught(i);
+    run(&mut w, 0.1);
+    assert!(!w.region.prison.lock_open);
+    w.region.prison.phase = Phase::Held;
+    stand(&mut w, "prison", [-62.5, -13.0, -38.4]);
+    run(&mut w, 0.2);
+    assert_eq!(step(&w).2["spot"], "old_lever");
+    assert!(open(&w, "old_lock_in"), "the inner door lets him in again");
+    stand(&mut w, "prison", [-62.5, -13.0, -35.2]);
+    run(&mut w, 0.2);
+    assert!(!open(&w, "old_lock_out"));
+    hold(&mut w, "lever", 5.3);
+    run(&mut w, 0.2);
+    assert!(open(&w, "old_lock_out"));
+    assert_eq!(step(&w).2["spot"], "haulage_door");
+}
+
+#[test]
 fn a_capture_shuts_the_way_and_the_story_goes_back() {
     // In the haulage hall, in the office, in the yard: by who is there.
     for (feet, by) in [
@@ -119,12 +150,12 @@ fn a_capture_shuts_the_way_and_the_story_goes_back() {
             ("choice", &json!("Караульный"))
         );
         assert!(text.starts_with("Вернуться"), "{text}");
-        // Shut: the grate, with a screw more; the card is on its desk. Kept:
-        // the old lock, the knowledge, what the bag holds.
+        // Shut: the grate, with a screw more, and the old lock; the card is on
+        // its desk. Kept: the knowledge, what the bag holds.
         let s = &w.region.prison;
         assert_eq!(
             (s.screws.len(), s.grate_open, s.lock_open),
-            (4, false, true)
+            (4, false, false)
         );
         assert!((s.left_s - left - 180.0).abs() < 1.0);
         assert!(s.hinted && !w.prison_card());
@@ -177,7 +208,7 @@ fn the_debuggers_start_after_a_capture_is_the_same_as_a_capture() {
     let s = &w.region.prison;
     assert_eq!(
         (s.phase, s.tries, s.screws.len(), s.grate_open, s.lock_open),
-        (Phase::Held, 1, 4, false, true)
+        (Phase::Held, 1, 4, false, false)
     );
     let (id, text, to) = step(&w);
     assert_eq!(

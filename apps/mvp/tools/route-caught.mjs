@@ -82,7 +82,7 @@ runBot('route-caught', async (bot) => {
     log('shaft: awake', b);
     check('shaft: who runs out of air wakes in the cell, held, three minutes more', b.phase === 'held' && b.frame === 'prison' && b.at[1] < -7 && b.tries === 1 && b.left > a.left - b.t + 170, {before: a.left, ...b});
     shut('shaft', {...b, card: false});
-    check('shaft: the old lock that was opened stays open', b.lever, b);
+    check('shaft: the old lock has filled again, it can be passed a second time', !b.lever, b);
     await shot('shaft-awake');
     await grate('shaft');
   }

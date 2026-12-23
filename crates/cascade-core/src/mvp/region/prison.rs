@@ -665,6 +665,15 @@ impl World {
             s.here = id.clone();
         }
         let here = s.here.clone();
+        // The old lock fills again behind who has left it: its inner door holds
+        // against an empty chamber, and the second way out would end there.
+        let by_lock = matches!(here.as_str(), "crawl" | "well" | "lock" | "tunnel");
+        if s.lock_open && !by_lock {
+            s.lock_open = false;
+            s.lever = 0.0;
+            self.fact("old_lock", json!({"open": false}));
+        }
+        let s = &mut self.region.prison;
         // The keycard's home is where it lies at first.
         if s.card.is_none() {
             let things = &self.region.person.things;
@@ -1270,8 +1279,10 @@ impl World {
             s.screws = vec![1.0; s.cfg.grate.screws];
             s.off = 1.0;
             s.grate_open = true;
-            s.lever = 1.0;
-            s.lock_open = true;
+            if stage == "tunnel" {
+                s.lever = 1.0;
+                s.lock_open = true;
+            }
             self.story_done("law_grate");
         }
         if matches!(stage, "yard" | "chase") {

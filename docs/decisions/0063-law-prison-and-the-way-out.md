@@ -53,9 +53,11 @@ inside left the mark on a door that was shut, and nothing gave a bad name back.
    the wristband read the same answer, so none of them can point at a shut door.
 8. **A capture is one function, wherever it happens.** The grate stands again, on
    four screws instead of three; the staff's card and the register's key go back to
-   where they lay; three minutes more, once. What was learnt stays, and so does the
-   old lock that was opened. From then on a guard looks into the showers for five
-   seconds as the pump falls silent. A death on the way out counts as a capture.
+   where they lay; three minutes more, once. What was learnt stays. The old lock
+   fills with air again behind who has left it: its inner door holds against an
+   empty chamber, and a second way out would end there. From then on a guard looks
+   into the showers for five seconds as the pump falls silent. A death on the way
+   out counts as a capture.
 9. **Inside, people help for a price** (`prison/day.rs`): a meal every five minutes, a
    count that takes twenty seconds off, a guard who looks away for a pack of food, a
    wrench from under the counter for a minute and a half. Who stays away from all of
