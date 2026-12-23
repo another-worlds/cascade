@@ -119,12 +119,12 @@ export function createBench(R) {
   const onCase = (p) => { v2.set(p[0], p[1], p[2]).applyMatrix4(WEAPON); return [v2.x, v2.y, v2.z]; };
   /** Where a weapon lies in the clamps as a thing: {p: system point, q}. */
   const cradle = (kind) => { M.copy(WEAPON).multiply(M2.copy(lieOf(kind)).invert()).decompose(v2, q1, sc); return {p: sysOf([v2.x, v2.y, v2.z]), q: S.e.q.clone().multiply(q1)}; };
-  const feet = () => { const f = g.frame; return g.body.pos[1] - f.toLocal(S.e.sys)[1]; };
-  const isLow = () => -feet() < LOW;
+  const isLow = (e = S.e) => g.frame.toLocal(e.sys)[1] - g.body.pos[1] < LOW;
+  /** Where the eyes go to over a case on the ground, and what they look at. */
+  const kneelTo = (e) => knee.down(e.id, sysOf([-0.06, 0.74, 0.56], e), sysOf([0, 0.13, -0.02], e));
 
   // ---- names and what is where
   const slotName = (kind, slot) => (slot === 'stock' ? 'Приклад' : D.forge.weapons[kind]?.slots.find((s) => s.slot === slot)?.name ?? slot);
-  const short = (id) => (D.forge.parts[id]?.name ?? '').split(',')[0];
   const partOf = (slot) => S.L?.ps.find((p) => p.slot === slot)?.id;
   const onIt = (slot) => (slot === 'stock' ? !!S.L?.butt && !S.L.off : !!S.L?.on(slot));
   const missing = () => ORDER.filter((s) => (s === 'stock' ? S.L.off : T.need.includes(s) && !S.L.on(s)));
@@ -154,14 +154,14 @@ export function createBench(R) {
     const n = (D.forge.parts[d.module.part].needs ?? []).find((s) => !onIt(s));
     return n ? `сначала поставьте: ${low(slotName(S.L.kind, n))}` : '';
   }
-  /** Weapons that may go into the clamps by themselves: from the hand, else what is carried in parts, else a mount. */
+  /** The weapon that goes into the clamps: from the hand, else what is carried in parts, else from a mount, first the one that does not fold. */
   function weaponAtHand() {
     const p = R.st.person ?? {}, w = D.forge.weapons, may = (d) => d && w[d.kind] && !d.folded && !(d.owner && d.owner !== 'player' && !d.stolen);
     if (may(p.hand)) return {d: p.hand, from: 'hand'};
     const inPack = (p.back?.items ?? []).filter((d) => may(d) && lookOf(D, d)?.apart);
     if (inPack.length) return {d: inPack[0], from: 'pack'};
-    for (const m of ['sling', 'sling2', 'hip']) if (may(p[m])) return {d: p[m], from: m};
-    return null;
+    const l = ['sling', 'sling2', 'hip'].filter((m) => may(p[m])).map((m) => ({d: p[m], from: m}));
+    return l.find((x) => !lookOf(D, x.d).fold) ?? l[0] ?? null;
   }
 
   /**
@@ -299,7 +299,7 @@ export function createBench(R) {
     return begin(j);
   }
   function begin(j) {
-    job = j; g.toast = null;
+    job = j; g.toast = null; ctx.leanFor(S.e.sys, 0.8);
     R.sfx('rustle', {gain: 0.14});
     j.clip = reach({at: (P, Q) => handAt(j, P, Q), thing: () => (j.what === 'on' && !j.gone ? 'hide' : false), end: () => { if (job === j) drop(); }});
     return ctx.play(j.clip);
@@ -421,7 +421,7 @@ export function createBench(R) {
   const edge = (e, k) => { const a = ease(k / 0.45) * CASE.turn, L = CASE.d - 0.01; return sysOf([0.03, CASE.hinge[1] + 0.03 * Math.cos(a) + Math.sin(a) * L, CASE.hinge[2] + Math.cos(a) * L + 0.03 * Math.sin(a)], e); };
   function toggle(e, on) {
     if (rig.cur || job) return true;
-    if (on && !knee.on) { S.e = e; if (isLow() && knee.down(e.id, sysOf([-0.06, 0.74, 0.56], e), sysOf([0, 0.13, -0.02], e))) { S.open = {id: e.id, t: g.t}; return true; } }
+    if (on && !knee.on && isLow(e) && kneelTo(e)) { S.open = {id: e.id, t: g.t}; return true; }
     if (!on && S.gun) return no('Сначала заберите оружие', 'E по корпусу');
     if (on && S.id && S.id !== e.id) leave();
     ctx.leanFor(e.sys, 0.8);
@@ -441,7 +441,7 @@ export function createBench(R) {
   }
   /** This bench is the one that is worked on. */
   function take(e) {
-    if (S.id === e.id) return;
+    if (S.id === e.id) { S.e = e; return; }
     leave();
     S.id = e.id; S.e = e; S.on = isOpen(e); S.k = S.on ? 1 : 0; S.key = ''; S.gunId = null; S.jaw = S.jawTo = 0; S.lamps = 0;
     look(); S.jaw = S.jawTo = S.gun ? 1 : 0;
@@ -511,12 +511,12 @@ export function createBench(R) {
     const L = S.L, kind = L?.kind;
     switch (what) {
       case 'unit': {
-        const why = holdsOff(slot), id = partOf(slot), n = slot === 'stock' ? '' : ` · ${low(short(id))}`;
-        return [`${slotName(kind, slot)}${n}`, why || 'держать E — снять'];
+        const n = slot === 'stock' ? D.kit.bodies[L.body]?.stock?.name : D.forge.parts[partOf(slot)]?.name;
+        return [n ?? slotName(kind, slot), holdsOff(slot) || 'держать E — снять'];
       }
       case 'seat': {
-        const d = carried().get(slot), why = d ? holdsOn(slot, d) : 'этого узла у вас нет';
-        return [`Место: ${low(slotName(kind, slot))}`, why || `держать E — ${WAYS[slot].say}`];
+        const d = carried().get(slot);
+        return [d?.name ?? `Место: ${low(slotName(kind, slot))}`, d ? holdsOn(slot, d) || `держать E — ${WAYS[slot].say}` : 'этого узла у вас нет'];
       }
       case 'body': {
         const name = D.forge.weapons[kind].name, miss = missing().length;
@@ -533,7 +533,7 @@ export function createBench(R) {
     if (code !== 'KeyE') return false;
     if (busy()) return true;
     // Down to it first: the hands begin when the eyes are there.
-    if (!knee.on && isLow() && what !== 'case' && knee.down(S.id, sysOf([-0.06, 0.74, 0.56]), sysOf([0, 0.13, -0.02]))) { S.wait = {act: [what, slot], t: g.t}; return true; }
+    if (!knee.on && isLow() && what !== 'case' && kneelTo(S.e)) { S.wait = {act: [what, slot], t: g.t}; return true; }
     switch (what) {
       case 'unit': return takeOff(slot);
       case 'seat': return putOn(slot);
@@ -563,7 +563,8 @@ export function createBench(R) {
     get job() { return job; }, sysOf, onCase, carried, missing,
     press(code) {
       if (knee.on && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC'].includes(code)) { if (job) { job = null; fly.visible = false; look(); rig.stop(); } S.wait = null; knee.up(); return true; }
-      if (knee.on && knee.moving) return ['KeyE', 'KeyF'].includes(code);
+      if (knee.on && knee.moving) return ['KeyE', 'KeyF', 'KeyI'].includes(code);
+      if (knee.on && code === 'KeyI') { if (!job) { S.wait = {pack: true, t: g.t}; knee.up(); } return true; } // the pack is put down before who stands
       if (!ctx.free()) return false;
       const f = focus();
       if (f && (code === 'KeyE' || code === 'KeyF')) return act(code, f.what, f.slot);
@@ -605,7 +606,7 @@ export function createBench(R) {
       // What waits for the knee or for a thing out of the pack.
       const w = S.wait;
       if (w && !rig.cur && !knee.moving) {
-        if (w.act) { S.wait = null; if (g.keys.has('KeyE') || !['unit', 'seat', 'test'].includes(w.act[0])) act('KeyE', ...w.act); } else if (w.clamp && ctx.held?.id === w.clamp) { S.wait = null; clampIt(); } else if (w.slot && ctx.held?.id === w.id) { S.wait = null; if (g.keys.has('KeyE')) putOn(w.slot); } else if (g.t - w.t > 3) S.wait = null;
+        if (w.pack) { S.wait = null; ctx.pack.open(); } else if (w.act) { S.wait = null; if (g.keys.has('KeyE') || !['unit', 'seat', 'test'].includes(w.act[0])) act('KeyE', ...w.act); } else if (w.clamp && ctx.held?.id === w.clamp) { S.wait = null; clampIt(); } else if (w.slot && ctx.held?.id === w.id) { S.wait = null; if (g.keys.has('KeyE')) putOn(w.slot); } else if (g.t - w.t > 3) S.wait = null;
       }
     },
     prompt() {

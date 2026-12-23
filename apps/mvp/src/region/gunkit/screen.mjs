@@ -43,8 +43,8 @@ function fit(g, text, size, weight, max) { let s = size; do { g.font = `${weight
 
 export function createBenchScreen(D, w, h) {
   const p = plate(w, h, W, H);
-  /** `s`: {gun, name, tag, tone, say, sub, next, have: Set of slots carried, lamps 0…3, dark}. */
-  p.show = (s) => p.draw(s.dark ? 'dark' : JSON.stringify([s.gun?.module, s.gun?.kind, s.name, s.tag, s.say, s.sub, s.next, [...(s.have ?? [])], s.lamps, s.blink]), (g) => {
+  /** `s`: {gun, name, tag, fits — the tag is good, tone, say, sub, next, have: Set of slots carried, lamps 0…3, dark}. */
+  p.show = (s) => p.draw(s.dark ? 'dark' : JSON.stringify([s.gun?.module, s.gun?.kind, s.name, s.tag, s.say, s.sub, s.next, [...(s.have ?? [])], s.lamps, s.blink, s.fits]), (g) => {
     g.fillStyle = s.dark ? '#05090b' : C.bg; g.fillRect(0, 0, W, H);
     if (s.dark) return;
     g.textBaseline = 'middle';
@@ -53,7 +53,7 @@ export function createBenchScreen(D, w, h) {
     g.textAlign = 'left'; g.fillStyle = C.text;
     let tw = 0; if (s.tag) { g.font = `700 60px ${FONT}`; tw = g.measureText(s.tag).width + 30; }
     fit(g, s.name, 84, 800, W - 84 - tw); g.fillText(s.name, 42, 66);
-    if (s.tag) { g.font = `700 60px ${FONT}`; g.textAlign = 'right'; g.fillStyle = s.tone === 'good' ? C.green : C.amber; g.fillText(s.tag, W - 42, 68); }
+    if (s.tag) { g.font = `700 60px ${FONT}`; g.textAlign = 'right'; g.fillStyle = s.fits ? C.green : C.amber; g.fillText(s.tag, W - 42, 68); }
     g.fillStyle = C.line; g.fillRect(42, 120, W - 84, 3);
     weapon(g, s);
     g.textAlign = 'left';

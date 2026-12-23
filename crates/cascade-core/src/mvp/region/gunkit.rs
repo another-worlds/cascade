@@ -804,8 +804,16 @@ impl World {
                 let Some(e) = self.region.person.eyes else {
                     return Some(Err("неизвестно, где вы стоите".into()));
                 };
-                let pos = self.surface_under(e, 0.3).pos;
-                let b = self.thing_make(&bench, json!({"module": m}), TLoc::World { pos, yaw: 0.0 });
+                // A step before the player, its handle to him (the lane looks along +x).
+                let p = self.places.get("works").map_or(e, |pl| {
+                    let l = pl.frame.to_local(e);
+                    pl.frame.to_system([l[0] + 1.15, l[1], l[2]])
+                });
+                let at = TLoc::World {
+                    pos: self.surface_under(p, 0.3).pos,
+                    yaw: -std::f64::consts::FRAC_PI_2,
+                };
+                let b = self.thing_make(&bench, json!({"module": m}), at);
                 let id = self.arms_give("rifle", Value::Null, 560, true);
                 self.thing_move(&id, TLoc::Box { id: b.clone() });
                 Ok(json!({"place": "works", "spot": "works_lane", "bench": b}))
