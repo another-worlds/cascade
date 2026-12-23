@@ -3,7 +3,7 @@
 //! and the doors.
 use super::super::super::World;
 use super::super::super::fight::{ray_capsule, ray_solids};
-use super::super::super::math::{V3, dist};
+use super::super::super::math::{V3, dist, mad};
 use super::{Cfg, EYE, Phase, Prison, line};
 use serde_json::{Value, json};
 use std::f64::consts::{PI, TAU};
@@ -644,9 +644,13 @@ impl World {
         let cfg = s.cfg.clone();
         let wanted = s.phase == Phase::Held && here == "yard" && self.region.person.mode != 2;
         let c = s.light(self.t);
+        // The lamp looks over its own parapet.
+        let from = cfg.light.from;
+        let (d, l) = line(from, eyes);
+        let lamp = mad(from, d, l.min(3.0));
         let lit = wanted
             && (c[0] - feet[0]).hypot(c[1] - feet[2]) < cfg.light.r
-            && self.prison_clear(cfg.light.from, eyes);
+            && self.prison_clear(lamp, eyes);
         let s = &mut self.region.prison;
         if lit {
             s.light_m = (s.light_m + dt / cfg.light.fill_s.max(0.1)).min(1.0);

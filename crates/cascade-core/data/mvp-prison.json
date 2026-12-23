@@ -61,7 +61,7 @@
     "guard_tower": {"see": 0, "cone": 0, "hear": 0}
   },
   "guard": {"run": 5.0, "catch_m": 1.5, "lost_s": 9, "search_s": 8, "calm_s": 40, "health": 60, "back_s": 90},
-  "light": {"from": [-36.6, 12.6, 36.6], "r": 5.2, "cycle_s": 14, "fill_s": 1.1, "path": [[21, -14], [12, -2], [-2, 4], [-16, 16], [-19, 31], [2, 34], [26, 20], [33, 0]]},
+  "light": {"from": [-36.6, 12.6, 36.6], "r": 5.2, "cycle_s": 14, "fill_s": 0.8, "path": [[21, -14], [12, -2], [-2, 4], [-16, 16], [-19, 31], [2, 34], [26, 20], [33, 0]]},
   "chase": {"motor_s": 20, "v": 16.2, "v_far": 19, "far_m": 260, "away_m": 620, "away_s": 5, "blind_m": 150, "blind_s": 14, "stop_m": 11, "stop_s": 2.5, "second_s": 9, "leash_m": 1150, "see_m": 900, "dark_m": 170, "hot_s": 24},
   "hack": {"reach": 2.8, "need_s": 9, "band": 0.17, "band_step": 0.02, "chip": "chip"},
   "rep": {"garrison": -50, "rust": 138},

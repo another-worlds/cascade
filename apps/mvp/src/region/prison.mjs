@@ -170,6 +170,7 @@ export function createPrison(R) {
       return ['Срок вышел', `${box ? 'вещи в приёмной, за коридором' : 'ворота открыты, за ними вездеход'} · ${Math.round(dist(to, game.eyeWorld()))} м`];
     }
     if (s.phase === 'held') {
+      if (s.section === 'hut') return ['Двор под прожектором', 'пропустить луч и бежать следом'];
       if (s.grate?.open && !g.crouch && b[1] > L - 0.5 && b[0] < -43.4 && b[0] > -46.2 && Math.abs(b[2] + 39.1) < 1) return ['C — присесть', 'лаз 1,3 м в высоту'];
       if (b[1] < O + 0.6 && b[1] > O - 0.5 && b[0] < -60 && b[2] > -19 && b[2] < -13.6 && Math.cos(g.body.yaw) < -0.5) return ['Shift + W, у края Пробел', 'провал 6 м, карниз слева'];
     }
@@ -284,7 +285,7 @@ export function createPrison(R) {
     J('grate', 'у решётки за насосом', 'grate', {place: 'prison', x: -44.5, z: -39.1, look: [-46, L + 0.95, -39.3], hint: L}),
     J('tunnel', 'старая выработка, перед провалом', 'tunnel', {place: 'prison', x: -63, z: -22, look: [-63, O + 1.2, -8], hint: O}, true),
     J('office', 'нижний кабинет, пропуск на столе', 'office', {place: 'prison', x: 26, z: 3.4, look: [23.6, L + 5.4, -0.4], hint: L + 4.6}),
-    J('yard', 'двор под прожектором', 'yard', {place: 'prison', x: 22.2, z: -13.4, look: [2, 0.8, 8], hint: 0}),
+    J('yard', 'двор под прожектором', 'yard', {place: 'prison', x: 25.3, z: -13.4, look: [2, 0.8, -8], hint: 0}),
     J('chase', 'за рулём, погоня', 'chase', {car: 'v_rover3', seat: 0}),
     J('stash', 'схрон, запись в реестре', 'stash', {place: 'stash', terminal: 'stash_registry'}),
     J('served', 'срок выходит', 'served', {place: 'prison', x: -5.4, z: -38.1, look: [-2.4, L + 1.5, -38.1], hint: L}),
