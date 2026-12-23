@@ -82,6 +82,8 @@ pub struct Go {
     /// The last metres on which the rear wheels steer too, so that it stands
     /// straight at the end (0: only the front ones steer).
     pub square: f64,
+    /// Metres to the right of the line: it makes room for one who comes head-on.
+    pub aside: f64,
 }
 
 /// A quaternion that is the identity by default.
@@ -1272,6 +1274,16 @@ impl World {
         };
         let wb = wheelbase(&d);
         let ahead = self.fleet_way(i, &d, near);
+        let head_on = self.fleet_head_on(i, &d);
+        let t = self.t;
+        if head_on.is_some_and(|(gap, close)| gap < close * 3.0)
+            && self.region.fleet.cars[i].horn_until + 5.0 < t
+        {
+            let c = &mut self.region.fleet.cars[i];
+            c.horn_until = t + 0.6;
+            let id = c.id.clone();
+            self.fact("horn", json!({"vehicle": id}));
+        }
         let geo = self.region.geo.clone();
         let (at, yaw) = self.fleet_at(i);
         let c = &mut self.region.fleet.cars[i];
@@ -1301,6 +1313,16 @@ impl World {
         } else {
             g.blocked = 0.0;
         }
+        // Somebody comes head-on in its lane: it brakes so as to stand when they
+        // meet and keeps to the shoulder, as far as its wheels carry it there.
+        let mut room = 0.0;
+        if let Some((gap, close)) = head_on {
+            let own = gap * c.v.max(0.0) / close.max(1.0);
+            want = want.min((2.0 * d.brake * 0.35 * (own - 2.0).max(0.0)).sqrt());
+            room = SHOULDER;
+        }
+        let step = (c.v / 6.0).clamp(0.0, 1.0) * dt * 1.6;
+        g.aside += (room - g.aside).clamp(-step * 0.5, step);
         let before = c.v;
         c.v = if want > c.v {
             (c.v + d.accel * 0.55 * dt).min(want)
@@ -1317,7 +1339,11 @@ impl World {
         let k = g.s.partition_point(|s| *s < g.at).clamp(1, g.pts.len() - 1);
         let t = ((g.at - g.s[k - 1]) / (g.s[k] - g.s[k - 1]).max(1e-9)).clamp(0.0, 1.0);
         let (p0, p1) = (g.pts[k - 1], g.pts[k]);
-        let front = [p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t];
+        let along = unit2([p1[0] - p0[0], p1[1] - p0[1]]);
+        let front = [
+            p0[0] + (p1[0] - p0[0]) * t - along[1] * g.aside,
+            p0[1] + (p1[1] - p0[1]) * t + along[0] * g.aside,
+        ];
         let rear = [at[0] + yaw.sin() * wb * 0.5, at[1] + yaw.cos() * wb * 0.5];
         let dir = [front[0] - rear[0], front[1] - rear[1]];
         let dir = if dir[0].hypot(dir[1]) < 1e-6 {
@@ -1463,6 +1489,45 @@ impl World {
             see(mad(e, c.up(), -1.6), 0.4, 0.4);
         }
         best
+    }
+
+    /// Somebody at the wheel comes head-on in the lane of a vehicle that drives
+    /// itself: (metres between the two along its line, how fast they close).
+    /// Two that drive themselves never meet so: both keep to the right. Who
+    /// chases with a siren, and the raiders, make no room for anybody.
+    fn fleet_head_on(&self, i: usize, d: &VehicleDef) -> Option<(f64, f64)> {
+        let (j, _) = self.region.fleet.player?;
+        let (c, o) = (&self.region.fleet.cars[i], self.region.fleet.cars.get(j)?);
+        let g = c.go.as_ref()?;
+        let toward = -dot(o.vel, c.fwd());
+        if j == i || o.go.is_some() || c.siren || c.owner == "raiders" || toward < 2.0 {
+            return None;
+        }
+        if dist(o.pos, c.pos) > HEAD_ON {
+            return None;
+        }
+        let od = self.region.data.vehicles.get(&o.kind)?;
+        // The point of the line ahead that is nearest to the other's middle.
+        let (p, _) = self.fleet_at(j);
+        let mut best = (f64::MAX, 0.0);
+        for k in g.s.partition_point(|s| *s < g.at).max(1)..g.pts.len() {
+            if g.s[k - 1] > g.at + HEAD_ON {
+                break;
+            }
+            let (a, b) = (g.pts[k - 1], g.pts[k]);
+            let l = [b[0] - a[0], b[1] - a[1]];
+            let n = (l[0] * l[0] + l[1] * l[1]).max(1e-9);
+            let t = (((p[0] - a[0]) * l[0] + (p[1] - a[1]) * l[1]) / n).clamp(0.0, 1.0);
+            let side = (p[0] - a[0] - l[0] * t).hypot(p[1] - a[1] - l[1] * t);
+            if side < best.0 {
+                best = (side, g.s[k - 1] + (g.s[k] - g.s[k - 1]) * t);
+            }
+        }
+        if best.0 > (d.wid + od.wid) * 0.5 + 0.3 {
+            return None;
+        }
+        let gap = best.1 - g.at - (d.len - wheelbase(d) + od.len) * 0.5;
+        Some((gap.max(0.0), c.v.max(0.0) + toward))
     }
 
     // ----- acts -----
@@ -1966,6 +2031,11 @@ fn nlerp(a: Quat, b: Quat, t: f64) -> Quat {
 /// Half a crate: its centre above the floor of a cell.
 pub const CRATE_HALF: f64 = SCU * 0.5;
 
+/// How far a driver sees one who comes head-on in the lane, metres.
+const HEAD_ON: f64 = 150.0;
+/// How far a driver keeps to the shoulder then, metres.
+const SHOULDER: f64 = 1.0;
+
 #[cfg(test)]
 mod tests {
     use super::super::super::World;
@@ -2048,6 +2118,64 @@ mod tests {
         let (xz, _) = w.fleet_at(i);
         let end = lane[lane.len() - 1];
         assert!((xz[0] - end[0]).hypot(xz[1] - end[1]) < 8.0);
+    }
+
+    /// A truck on its lane, a rover of the player 200 m ahead that comes with
+    /// 14 m/s, `right` metres to the right of the truck's line: the truck's
+    /// speed when they are nearest, how far aside it is, the horns.
+    fn meets(right: f64) -> (f64, f64, usize) {
+        let mut w = World::new(1);
+        let i = w.fleet_index("tr1").unwrap();
+        let r = w.region.roads.route("settlement", "smelter").unwrap();
+        let lane = w.fleet_lane(&r);
+        let p = w.region.roads.along(&r, 900.0, 2.25);
+        w.fleet_place(i, p.x, p.z, p.yaw);
+        w.region.fleet.cars[i].hidden = false;
+        let near = (0..lane.len())
+            .min_by(|a, b| {
+                let far = |k: usize| (lane[k][0] - p.x).hypot(lane[k][1] - p.z);
+                far(*a).total_cmp(&far(*b))
+            })
+            .unwrap();
+        w.fleet_go(i, &lane[near + 1..], 16.0);
+        w.region.fleet.cars[i].v = 14.0;
+        let j = enter(&mut w, "v_rover1");
+        let (mut s, mut best, mut out) = (1100.0, f64::MAX, (0.0, 0.0));
+        let from = w.facts.len();
+        for _ in 0..60 * 12 {
+            // The rover is led by hand along the same lane, against the way.
+            s -= 14.0 / 60.0;
+            let q = w.region.roads.along(&r, s, 2.25 + right);
+            w.fleet_place(j, q.x, q.z, q.yaw + std::f64::consts::PI);
+            let v = scale(w.region.fleet.cars[j].fwd(), 14.0);
+            w.region.fleet.cars[j].vel = v;
+            w.fleet_follow(i, 1.0 / 60.0, true);
+            w.t += 1.0 / 60.0;
+            let c = &w.region.fleet.cars[i];
+            let gap = dist(c.pos, w.region.fleet.cars[j].pos);
+            if gap < best {
+                best = gap;
+                out = (c.v, c.go.as_ref().map_or(0.0, |g| g.aside));
+            }
+            if gap < 6.6 && right.abs() < 0.5 {
+                break;
+            }
+        }
+        let horns = w.facts[from..].iter().filter(|f| f.kind == "horn").count();
+        (out.0, out.1, horns)
+    }
+
+    #[test]
+    fn a_driver_makes_room_for_one_who_comes_head_on() {
+        // In its lane: it brakes, keeps to the shoulder and sounds the horn once.
+        let (v, aside, horns) = meets(0.0);
+        assert!(v < 3.0, "it all but stands when they meet: {v:.1} m/s");
+        assert!(aside > 0.6, "it keeps to the shoulder: {aside:.2} m");
+        assert_eq!(horns, 1);
+        // In the lane of one's own: nothing happens.
+        let (v, aside, horns) = meets(-4.5);
+        assert!(v > 12.0, "it goes on: {v:.1} m/s");
+        assert!(aside < 0.01 && horns == 0, "{aside:.2} m, {horns} horns");
     }
 
     #[test]
