@@ -26,7 +26,7 @@ use super::person::{TLoc, Thing, in_box};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 pub const SHOPS_JSON: &str = include_str!("../../../data/mvp-shops.json");
 
@@ -91,6 +91,17 @@ pub struct TillDef {
     pub yaw: f64,
 }
 
+/// Who stands behind the counter: `at` came with the shop, `old` stood there
+/// before it (a crowd of the place's picture).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct SellerDef {
+    pub name: String,
+    pub at: Option<[f64; 2]>,
+    pub old: Option<[f64; 2]>,
+    pub yaw: f64,
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct ShopDef {
@@ -114,6 +125,7 @@ pub struct ShopDef {
     pub capital: i64,
     pub zone: Value,
     pub till: TillDef,
+    pub seller: SellerDef,
     pub fixtures: Vec<FixtureDef>,
 }
 
@@ -216,9 +228,27 @@ impl Shops {
     }
 }
 
+static RAW: LazyLock<Value> =
+    LazyLock::new(|| serde_json::from_str(SHOPS_JSON).unwrap_or(Value::Null));
+
 /// The part's own data for the page (`region().shops`).
 pub fn fixed() -> Value {
-    serde_json::from_str(SHOPS_JSON).unwrap_or(Value::Null)
+    RAW.clone()
+}
+
+/// The sellers that came with the shops, as spots of a place: they are people
+/// like all others there (`folk.rs`).
+pub fn sellers(place: &str) -> Vec<Value> {
+    let shops = RAW["shops"].as_array().into_iter().flatten();
+    (shops.filter(|s| s["place"] == place && s["seller"]["at"].is_array()))
+        .map(|s| {
+            let (id, q) = (s["id"].as_str().unwrap_or(""), &s["seller"]);
+            let floor = s["zone"]["min"][1].as_f64().unwrap_or(0.0) + 0.5;
+            json!({"kind": "npc", "id": format!("seller_{id}"), "name": q["name"],
+                   "role": "торговец", "pos": [q["at"][0], floor, q["at"][1]],
+                   "yaw": q["yaw"], "pose": "stand"})
+        })
+        .collect()
 }
 
 /// The walls, the shelves and the counters, by place (`places.rs`).
@@ -353,6 +383,27 @@ impl World {
         (f.goods.get(i).and_then(Option::as_ref)).map_or(0, |g| g.price)
     }
 
+    /// Is nobody behind the counter: the seller is dead, and nobody has taken
+    /// the place yet? The till is locked then; the shelves are not.
+    fn shops_alone(&self, s: &ShopDef) -> bool {
+        let f = &self.region.folk;
+        let Some([x, z]) = s.seller.at.or(s.seller.old) else {
+            return false;
+        };
+        let near = |p: V3| (p[0] - x).hypot(p[2] - z) < 0.8 && (p[1] - s.till.at[1]).abs() < 2.0;
+        (f.who.iter()).any(|(i, o)| {
+            o.dead.is_some() && f.list[*i].place == s.place && near(f.list[*i].at)
+        })
+    }
+
+    /// The till works while somebody stands at it.
+    fn shops_served(&self, s: &ShopDef) -> Res<()> {
+        if self.shops_alone(s) {
+            return Err("за прилавком никого: касса заперта".into());
+        }
+        Ok(())
+    }
+
     // ----- the till and the port's store -----
 
     fn shops_has(&self, s: &ShopDef) -> i64 {
@@ -477,6 +528,9 @@ impl World {
     /// Fill what is empty: the whole shop at first sight, later one thing
     /// after another, and not before the buyer's eyes (the cook may).
     fn shops_fill(&mut self, s: &ShopDef, e: V3) {
+        if self.shops_alone(s) {
+            return;
+        }
         let inside = (self.places.get(&s.place))
             .is_some_and(|p| in_box(&s.zone, p.frame.to_local(e)));
         for f in &s.fixtures {
@@ -629,6 +683,7 @@ impl World {
         let p = self.actor_pos(a)?;
         let s = self.shops_find(a)?;
         self.shops_at_till(&s, p)?;
+        self.shops_served(&s)?;
         if let Some(why) = self.law_refuses(&s.org) {
             return Err(why);
         }
@@ -793,6 +848,7 @@ impl World {
         let p = self.actor_pos(a)?;
         let s = self.shops_find(a)?;
         self.shops_at_till(&s, p)?;
+        self.shops_served(&s)?;
         if let Some(why) = self.law_refuses(&s.org) {
             return Err(why);
         }
@@ -909,8 +965,8 @@ impl World {
             let sell = (till.is_some_and(|d| d < 5.0) && !s.buys.is_empty())
                 .then(|| self.shops_offers(s));
             list.push(json!({
-                "id": s.id, "shut": self.law_refuses(&s.org), "goods": goods, "empty": empty,
-                "sell": sell, "store": self.shops_shown(s),
+                "id": s.id, "shut": self.law_refuses(&s.org), "alone": self.shops_alone(s),
+                "goods": goods, "empty": empty, "sell": sell, "store": self.shops_shown(s),
             }));
         }
         json!({"unpaid": st.unpaid, "list": list})

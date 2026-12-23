@@ -456,6 +456,34 @@ fn a_bought_module_is_fitted_and_an_unpaid_one_is_not() {
 }
 
 #[test]
+fn every_counter_has_its_seller_and_without_one_the_till_is_locked() {
+    let (mut w, s) = shop("city_arms");
+    for s in &data(&w).shops {
+        let [x, z] = s.seller.at.or(s.seller.old).expect("a seller");
+        let mut list = w.region.folk.list.iter().filter(|p| p.place == s.place);
+        let there = list.any(|p| {
+            (p.at[0] - x).hypot(p.at[2] - z) < 0.8 && (p.at[1] - s.till.at[1]).abs() < 2.0
+        });
+        assert!(there, "nobody sells in {}", s.id);
+    }
+    let id = take(&mut w, &s, "ca_case", 0);
+    let eye = to_till(&mut w, &s);
+    let chest = w.places.get("city").unwrap().frame.to_system([11.9, 21.2, -24.6]);
+    w.folk_hit("folk:city/seller_city_arms", 500, chest, "player");
+    assert!(w.shops_alone(&s));
+    let r = act(&mut w, eye, json!({"kind": "shop_pay", "shop": s.id}));
+    assert!(r["reason"].as_str().unwrap().contains("касса заперта"), "{r}");
+    // What is carried out now is a theft like any other.
+    stand(&mut w, "city", [9.2, 21.66, -31.0]);
+    run(&mut w, 0.2);
+    assert!(w.thing(&id).unwrap().stolen);
+    // Somebody else takes the place: the till is open again.
+    w.folk_manned("city");
+    assert!(!w.shops_alone(&s) && w.shops_served(&s).is_ok());
+    assert_eq!(w.econ.money_sum(), 0);
+}
+
+#[test]
 fn every_start_of_the_debugger_names_a_shop() {
     let mut w = World::new(1);
     for stage in STAGES {

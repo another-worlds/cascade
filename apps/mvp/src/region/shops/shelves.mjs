@@ -14,8 +14,8 @@ import {at} from './rooms.mjs';
 import {line, lines, money} from './words.mjs';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-/** What lies flat: how much its wedge leans to the eyes, the wedge's width and depth. */
-const FLAT = {pistol: [0.44, 0.25, 0.17], multitool: [0.44, 0.38, 0.23], tester: [0.5, 0.13, 0.22], battery: [0.35, 0.17, 0.08], wrench: [0.32, 0.33, 0.12], medpen: [0.35, 0.18, 0.07], ration: [0.3, 0.2, 0.15]};
+/** What lies flat: how much its wedge leans to the eyes, the wedge's width and depth, how far its middle is off the place's. */
+const FLAT = {pistol: [0.44, 0.30, 0.17, -0.07], multitool: [0.44, 0.38, 0.23], tester: [0.5, 0.13, 0.22], battery: [0.35, 0.17, 0.08], wrench: [0.32, 0.33, 0.12], medpen: [0.35, 0.18, 0.07], ration: [0.3, 0.2, 0.15]};
 /** A short name for a small plate. */
 const SHORT = {battery: 'Батарея', medpen: 'Аптечка', smoke: 'Дымовая', multitool: 'Мультитул', tester: 'Тестер', wrench: 'Ключ', pistol: 'Пистолет', guncase: 'Оружейный кейс', guncrate: 'Оружейный ящик', gunpack: 'Оружейный рюкзак', handbox: 'Ручной ящик', microbench: 'Микроверстак', ration: 'Паёк', bottle: 'Вода 0,5 л', noodles: 'Лапша', bun: 'Пирожок'};
 export const shortOf = (it) => (it.module ? it.name : it.kind === 'takecup' || it.kind === 'bun' || it.kind === 'noodles' ? it.name ?? SHORT[it.kind] : SHORT[it.kind] ?? it.name ?? '');
@@ -26,7 +26,8 @@ export const frameOf = (f) => new THREE.Matrix4().makeRotationY(f.yaw * D2R + Ma
 /** A wedge under a flat thing: `y` the height wanted for its middle, `floor` what it stands on. Returns the height it got. */
 function wedgeAt(kind, y, floor) { const [a, , d] = FLAT[kind], s = Math.sin(a) * d / 2; return Math.max(y, floor + 0.008 + s); }
 function wedge(k, st, kind, u, y, d, floor) {
-  const [a, w, dep] = FLAT[kind], c = Math.cos(a) * dep / 2, s = Math.sin(a) * dep / 2;
+  const [a, w, dep, off = 0] = FLAT[kind], c = Math.cos(a) * dep / 2, s = Math.sin(a) * dep / 2;
+  u += off;
   k.add(pull([[-c, floor - y], [c, floor - y], [c, s - 0.005], [-c, -s - 0.005]], w, 0.002), st.dark, {p: [u, y, d], r: [0, Math.PI / 2, 0]});
   k.add(box(w - 0.012, 0.004, dep - 0.012, 0.0015), st.mat, {p: [u, y - 0.004, d], r: [a, 0, 0]});
   k.add(box(w, 0.012, 0.005, 0.0015), st.trim, {p: [u, y - s + 0.001, d + c + 0.001], r: [a, 0, 0]});
@@ -34,7 +35,10 @@ function wedge(k, st, kind, u, y, d, floor) {
 
 /** The heights of the surface things stand on, by the kind of a fixture. */
 const FLOOR = {rack: 0.9965, case: 0.893, bench: 0.82, tray: 0.016, pass: 0.33, stand: 0.868, packs: 0.128, pair: 0};
-const RISER = 0.085;
+/** The step of a tray's back row: its prices are seen over the cups before it. */
+const RISER = 0.125;
+/** A long weapon hangs by its middle: the grip is so far to the right of its place. */
+const HANG = {rack: 0.36, pair: 0.18};
 
 const BUILD = {
   /** A wall of hooks with a shelf and drawers under it. */
@@ -50,7 +54,7 @@ const BUILD = {
     for (let i = 0; i < 8; i++) k.box([-w + 0.02, 1.075 + i * 0.165, 0.028], [w - 0.02, 1.087 + i * 0.165, 0.034], st.line, 0.001);
     for (const x of [-w, -w / 3, w / 3, w]) k.box([x - 0.03, 0.99, 0], [x + 0.03, top + 0.02, 0.046], st.line, 0.006);
     canopy(o, w, top);
-    f.slots.forEach(([u, y, d], i) => { if (y > 1.2) hooks(k, st, u, y, d); else if (o.goods[i] && FLAT[o.goods[i].kind]) wedge(k, st, o.goods[i].kind, u, wedgeAt(o.goods[i].kind, y, FLOOR.rack), d, FLOOR.rack); });
+    f.slots.forEach(([u, y, d], i) => { if (y > 1.2) hooks(k, st, u + HANG.rack, y, d); else if (o.goods[i] && FLAT[o.goods[i].kind]) wedge(k, st, o.goods[i].kind, u, wedgeAt(o.goods[i].kind, y, FLOOR.rack), d, FLOOR.rack); });
     return f.slots.map(([u, y]) => (y > 1.2 ? ['row', o.plate([u + 0.37, y - 0.205, 0.052], 0.64, 0.105)] : ['two', o.plate([u, 0.905, 0.584], 0.27, 0.105, 0.34)]));
   },
   /** The same without a shelf, over what stands there. */
@@ -61,12 +65,12 @@ const BUILD = {
     for (const x of [-w, w]) k.box([x - 0.03, 1.25, 0], [x + 0.03, top + 0.02, 0.046], st.line, 0.006);
     k.box([-w - 0.03, 1.24, 0], [w + 0.03, 1.275, 0.05], st.line, 0.005);
     canopy(o, w, top, 0.22);
-    f.slots.forEach(([u, y, d]) => hooks(k, st, u, y, d));
+    f.slots.forEach(([u, y, d]) => hooks(k, st, u + HANG.pair, y, d));
     return f.slots.map(([u, y]) => ['row', o.plate([u + 0.18, y - 0.205, 0.052], 0.64, 0.105)]);
   },
   /** A glass case open from above: pads that lean to the eyes, light along the back. */
   case(o) {
-    const {k, st, f, glass} = o, w = 0.7, D = 0.6, y1 = 0.88, rim = 1.065;
+    const {k, st, f, glass} = o, w = 0.85, D = 0.6, y1 = 0.88, rim = 1.065;
     k.box([-w + 0.03, 0, 0.03], [w - 0.03, 0.09, D - 0.03], st.deep, 0.003); k.box([-w + 0.008, 0.09, 0.008], [w - 0.008, y1, D - 0.008], st.deep, 0.004);
     for (let i = 0; i < 3; i++) for (const z of [[D - 0.012, D + 0.004], [-0.004, 0.012]]) k.box([-w + i * 2 * w / 3 + 0.006, 0.115, z[0]], [-w + (i + 1) * 2 * w / 3 - 0.006, y1 - 0.075, z[1]], i === 1 ? st.trim : st.low, 0.005);
     for (const s of [-1, 1]) k.box(s < 0 ? [-w - 0.002, 0.115, 0.02] : [w - 0.014, 0.115, 0.02], s < 0 ? [-w + 0.014, y1 - 0.075, D - 0.02] : [w + 0.002, y1 - 0.075, D - 0.02], st.low, 0.005);
@@ -76,9 +80,9 @@ const BUILD = {
     for (const z of [0.008, D - 0.008]) k.box([-w, rim, z - 0.007], [w, rim + 0.012, z + 0.007], st.steel, 0.002);
     for (const x of [-w + 0.007, w - 0.007]) k.box([x - 0.007, rim, 0.008], [x + 0.007, rim + 0.012, D - 0.008], st.steel, 0.002);
     k.box([-w + 0.03, rim - 0.022, 0.016], [w - 0.03, rim - 0.006, 0.034], st.lamp, 0.002);
-    for (const x of [-0.45, 0, 0.45]) o.lamp([x, rim - 0.01, 0.07], 0.10);
+    for (const x of [-0.6, -0.2, 0.2, 0.6]) o.lamp([x, rim - 0.01, 0.07], 0.09);
     const at0 = f.slots.map(([u, y, d], i) => { const kd = o.goods[i]?.kind ?? 'pistol', h = wedgeAt(kd, y - 0.02, FLOOR.case); wedge(k, st, FLAT[kd] ? kd : 'pistol', u, h, d - 0.03, FLOOR.case); return [u, h, d - 0.03]; });
-    return at0.map(([u, , d]) => ['two', o.plate([u, 0.925, d + 0.175], 0.27, 0.095, 0.85)]);
+    return at0.map(([u, , d]) => ['two', o.plate([u - 0.05, 0.928, d + 0.222], 0.34, 0.098, 0.85)]);
   },
   /** Shelves for packs, cases and boxes: a high bay on the left. */
   packs(o) {
@@ -130,12 +134,12 @@ const BUILD = {
     k.box([-a, 0, 0.02], [a, 0.012, D], st.steel, 0.004); k.box([-a + 0.014, 0.010, 0.05], [a - 0.014, 0.016, D - 0.03], st.mat, 0.002);
     for (const s of [-1, 1]) k.box(s < 0 ? [-a, 0, 0.02] : [a - 0.012, 0, 0.02], s < 0 ? [-a + 0.012, 0.03, D] : [a, 0.03, D], st.line, 0.003);
     k.box([-a + 0.012, 0.012, 0.05], [a - 0.012, RISER - 0.004, 0.335], st.steel, 0.004); k.box([-a + 0.02, RISER - 0.005, 0.06], [a - 0.02, RISER, 0.322], st.mat, 0.002);
-    k.box([-a, 0, 0.02], [a, food ? 0.24 : 0.15, 0.036], st.line, 0.005); k.box([-a + 0.02, food ? 0.215 : 0.125, 0.034], [a - 0.02, food ? 0.231 : 0.141, 0.044], st.lamp, 0.002);
+    k.box([-a, 0, 0.02], [a, food ? 0.27 : 0.19, 0.036], st.line, 0.005); k.box([-a + 0.02, food ? 0.245 : 0.165, 0.034], [a - 0.02, food ? 0.261 : 0.181, 0.044], st.lamp, 0.002);
     k.box([-a, 0.0, D - 0.008], [a, 0.02, D + 0.004], st.trim, 0.003);
-    for (let i = 0; i < 3; i++) o.lamp([(i - 1) * a * 0.7, food ? 0.30 : 0.2, 0.10], 0.06);
+    for (let i = 0; i < 3; i++) o.lamp([(i - 1) * a * 0.7, food ? 0.32 : 0.24, 0.10], 0.06);
     f.slots.forEach(([u, y, d], i) => { const kd = o.goods[i]?.kind, fl = d < 0.35 ? RISER : FLOOR.tray; if (FLAT[kd]) wedge(k, st, kd, u, wedgeAt(kd, y, fl), d, fl); });
     const w = Math.min(0.32, step - 0.012);
-    return f.slots.map(([u, , d]) => ['flag', d < 0.35 ? o.plate([u, 0.052, 0.3485], w, 0.06, 0.38) : o.plate([u, 0.036, D - 0.022], w, 0.06, 0.75)]);
+    return f.slots.map(([u, , d]) => ['flag', d < 0.35 ? o.plate([u, RISER - 0.034, 0.3485], w, 0.06, 0.38) : o.plate([u, 0.049, D - 0.026], w, 0.06, 0.75)]);
   },
   /** A raised shelf between the cook and the guest. */
   pass(o) {
@@ -185,9 +189,10 @@ export function buildFixture(R, k, glass, words, shop, f, st, lamps) {
     const [u, y, d] = f.slots[i], long = LIE[it.kind] ?? LIE_OLD[it.kind], hang = (f.type === 'rack' || f.type === 'pair') && y > 1.2;
     if (hang && long) {
       // The muzzle to the left of who looks, the rail up.
-      B.makeBasis(V(0, 0, -1), V(0, 1, 0), V(1, 0, 0)).setPosition(u + 0.02, y, d);
+      const x = u + HANG[f.type];
+      B.makeBasis(V(0, 0, -1), V(0, 1, 0), V(1, 0, 0)).setPosition(x + 0.02, y, d);
       T.multiplyMatrices(M, B).multiply(I.copy(long).invert());
-      return {m: T.clone(), mid: V(u, y + 0.02, d).applyMatrix4(M).toArray(), r: 0.2};
+      return {m: T.clone(), mid: V(x, y + 0.02, d).applyMatrix4(M).toArray(), r: 0.2};
     }
     const size = thingSize(it.kind, it), fl = f.type === 'tray' ? (d < 0.35 ? RISER : FLOOR.tray) : FLOOR[f.type], flat = FLAT[it.kind];
     let h = Math.max(y, fl);
@@ -232,7 +237,7 @@ const LOOK = {
   /** A small flag by a plate of food. */
   flag(c, w, h, it, st) {
     ground(c, w, h, it, st, 5);
-    if (it.state === 'free') return;
+    if (it.state === 'free') { line(c, 'свободно', 13, h / 2, h * 0.36, w - 22, INK.grey, {weight: 600}); return; }
     const right = it.state === 'on' ? money(it.price) : it.state === 'mine' ? '' : '—';
     if (w > 215) { const rw = line(c, right, w - 9, h / 2 + 1, h * 0.62, w * 0.4, INK.price, {weight: 800, align: 'right'}); line(c, it.name, 13, h / 2 + 1, h * 0.55, w - rw - 28, ink(it)); return; }
     line(c, it.name, 12, h * 0.29, h * 0.46, w - 18, ink(it)); line(c, right, 12, h * 0.75, h * 0.50, w - 18, INK.price, {weight: 800});

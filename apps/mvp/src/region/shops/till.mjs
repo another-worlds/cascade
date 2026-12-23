@@ -79,6 +79,7 @@ export function tillPages(R) {
       const C = ui.COL, s = t.shop, S = live(s);
       if (!S) { ui.text('Связи нет', 34, 200, 46, C.dim); return; }
       if (S.shut) { ui.text('Вам не продают', 34, 200, 60, C.amber, {weight: 700}); ui.wrap(S.shut[0].toUpperCase() + S.shut.slice(1), 34, 290, ui.w - 68, 46, C.text); return; }
+      if (S.alone) { ui.text('За прилавком никого', 34, 200, 60, C.amber, {weight: 700}); ui.wrap('Касса заперта, пока не придёт другой продавец.', 34, 290, ui.w - 68, 46, C.text); return; }
       const un = unpaid(s), sell = S.sell ?? [], list = mine();
       let y = 114;
       if (un.length) {
@@ -123,6 +124,7 @@ export function tillPages(R) {
       if (said) { ui.wrap(said.text, 24, 160, w - 48, 58, said.ok ? C.green : C.amber, {weight: 700, lines: 3}); return; }
       if (!S) { ui.text('Связи нет', 24, 200, 60, C.dim); return; }
       if (S.shut) { ui.text('Вам не продают', 24, 160, 60, C.amber, {weight: 700}); ui.wrap(S.shut, 24, 230, w - 48, 44, C.text, {lines: 3}); return; }
+      if (S.alone) { ui.text('Никого нет', 24, 160, 60, C.amber, {weight: 700}); ui.wrap('Касса заперта', 24, 230, w - 48, 44, C.text, {lines: 3}); return; }
       if (!un.length) {
         const [a, b] = NONE.food; ui.text(a, 24, 168, 62, C.text, {weight: 700, max: w - 48, min: 44}); ui.text(b, 24, 236, 54, C.dim, {weight: 600});
         ui.text('В кошельке', 24, 340, 44, C.dim, {weight: 600}); ui.text(money(R.wallet()), w - 24, 340, 58, C.green, {weight: 700, align: 'right'}); return;

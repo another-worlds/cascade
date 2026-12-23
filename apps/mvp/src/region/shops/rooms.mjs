@@ -11,13 +11,13 @@ import {line, GLYPH} from './words.mjs';
 
 const lamp = (c, g = 3.4) => ({c, r: 0.5, g});
 const WARM = {
-  deep: {c: 0x1b1917, r: 0.62, m: 0.1}, wall: {c: 0x6b6157, r: 0.62}, low: {c: 0x3b3531, r: 0.55, m: 0.05}, trim: {c: 0xe8752a, r: 0.45}, board: {c: 0x9a9186, r: 0.68}, line: {c: 0x26221f, r: 0.5, m: 0.3},
-  steel: {c: 0xa9adb0, r: 0.3, m: 0.75}, floor: {c: 0x4d463f, r: 0.34}, seam: {c: 0x161412, r: 0.6}, dark: {c: 0x2a2724, r: 0.5, m: 0.1}, mat: {c: 0x25282a, r: 0.9}, lamp: lamp(0xffe0b8), light: 0xffd9a8,
+  deep: {c: 0x1a1a1b, r: 0.62, m: 0.1}, wall: {c: 0x727170, r: 0.62}, low: {c: 0x3a3b3d, r: 0.55, m: 0.05}, trim: {c: 0xe8752a, r: 0.45}, board: {c: 0xa09d98, r: 0.68}, line: {c: 0x242424, r: 0.5, m: 0.3},
+  steel: {c: 0xa9adb0, r: 0.3, m: 0.75}, floor: {c: 0x4a4948, r: 0.56}, seam: {c: 0x151515, r: 0.6}, dark: {c: 0x282828, r: 0.5, m: 0.1}, mat: {c: 0x25282a, r: 0.9}, lamp: lamp(0xfff0dc), light: 0xffeedb,
   sign: {bg: '#15110d', fg: '#ffd49a', sub: '#c99c68', bar: '#e8752a', ink: '#15110d'},
 };
 const COLD = {
   deep: {c: 0x191c20, r: 0.6, m: 0.12}, wall: {c: 0x6d757d, r: 0.6}, low: {c: 0x3a4048, r: 0.52, m: 0.08}, trim: {c: 0xe8752a, r: 0.45}, board: {c: 0x9aa4ab, r: 0.66}, line: {c: 0x22272c, r: 0.5, m: 0.3},
-  steel: {c: 0xaab3bb, r: 0.28, m: 0.8}, floor: {c: 0x474d54, r: 0.32}, seam: {c: 0x14171a, r: 0.6}, dark: {c: 0x272c31, r: 0.48, m: 0.12}, mat: {c: 0x23282c, r: 0.9}, lamp: lamp(0xf1f6ff), light: 0xeaf2ff,
+  steel: {c: 0xaab3bb, r: 0.28, m: 0.8}, floor: {c: 0x474d54, r: 0.54}, seam: {c: 0x14171a, r: 0.6}, dark: {c: 0x272c31, r: 0.48, m: 0.12}, mat: {c: 0x23282c, r: 0.9}, lamp: lamp(0xf1f6ff), light: 0xeaf2ff,
   sign: {bg: '#0d0f12', fg: '#f4f6f8', sub: '#aebac4', bar: '#e8752a', ink: '#0d0f12'},
 };
 /** How each shop looks: the port's own are warm like the city, the station's cold like its works. */
@@ -73,7 +73,7 @@ function counter(k, s, st, lamps) {
   put(a0 + 0.012, a1 - 0.012, y0 + 0.1, y1 - 0.075, c0 + 0.018, c1 - 0.018, st.deep, 0.004);
   const n = Math.max(2, Math.round((a1 - a0) / 0.62)), w = (a1 - a0) / n;
   for (let i = 0; i < n; i++) for (const o of [[c0 + 0.004, c0 + 0.02], [c1 - 0.02, c1 - 0.004]]) {
-    const p = (i + (n > 3 ? 1 : 0)) % 3 === 1 ? st.trim : st.low;
+    const p = i === n - 2 ? st.trim : st.low;
     put(a0 + i * w + 0.007, a0 + (i + 1) * w - 0.007, y0 + 0.125, y1 - 0.1, ...o, p, 0.006);
   }
   for (const e of [a0, a1]) { const o = e === a0 ? [a0 + 0.002, a0 + 0.016] : [a1 - 0.016, a1 - 0.002]; put(...o, y0 + 0.125, y1 - 0.1, c0 + 0.03, c1 - 0.03, st.low, 0.004); }
@@ -82,7 +82,7 @@ function counter(k, s, st, lamps) {
   void lamps;
 }
 
-/** What stands over a way in: a deep beam, a lamp under it, the name in light on the side of the hall. */
+/** What stands over a way in: a deep beam, a lamp under it, the name in light on the side of the hall. Under a large word on the roof the firm's name comes first. */
 function front(k, s, st, out, words, shop) {
   const t = thin(s), l = 2 - t, put = along(k, s), a0 = s.min[l], a1 = s.max[l], c0 = s.min[t], c1 = s.max[t], y0 = s.min[1], y1 = s.max[1], len = a1 - a0;
   put(a0, a1, y0, y1, c0 + 0.01, c1 - 0.01, st.deep, 0.006);
@@ -94,7 +94,8 @@ function front(k, s, st, out, words, shop) {
   const q = words.plate(at(p, n), w, h, Math.min(200, 1000 / w));
   // Beside the name plain panels.
   for (const [e0, e1] of [[a0 + 0.02, m - w / 2 - 0.035], [m + w / 2 + 0.035, a1 - 0.02]]) { const c = Math.max(1, Math.round((e1 - e0) / 1.1)); for (let i = 0; i < c; i++) put(e0 + (e1 - e0) * i / c + 0.004, e0 + (e1 - e0) * (i + 1) / c - 0.004, y0 + 0.07, y1 - 0.07, out < 0 ? c0 - 0.006 : c1 - 0.01, out < 0 ? c0 + 0.01 : c1 + 0.006, st.low, 0.004); }
-  return (redo = '') => words.paint(q, `sign${redo}`, (c, W, H) => signOf(c, W, H, st.sign, shop.kind, shop.what.toUpperCase(), `«${shop.name}»`));
+  const above = SIGNS.some((x) => x.shop === shop.id && x.feet != null);
+  return (redo = '') => words.paint(q, `sign${redo}`, (c, W, H) => (above ? signOf(c, W, H, st.sign, null, `«${shop.name}»`, shop.sub) : signOf(c, W, H, st.sign, shop.kind, shop.what.toUpperCase(), `«${shop.name}»`)));
 }
 
 /** A frame for a plate: its middle, the way it looks. */

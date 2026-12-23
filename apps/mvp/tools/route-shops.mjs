@@ -74,7 +74,8 @@ await runBot('route-shops', async ({opt, log, check, shot, ev}) => {
     if (file) await shot(`${file}-hand`);
     const q = await ev((s) => __bot.pay(s), id), n = await ev((s) => __bot.count(s), id);
     if (file) await shot(`${file}-paid`);
-    check(`${id}: ${r.name} взято, оплачено, полка пустеет`, q.paid === r.price && q.left === 0 && n === r.n - 1, {...r, ...q, now: n});
+    // The price moves with the port's store until the hand is on the thing.
+    check(`${id}: ${r.name} взято, оплачено, полка пустеет`, q.paid > 0 && q.paid === q.owed && Math.abs(q.owed - r.price) <= 1 + r.price * 0.03 && q.left === 0 && n === r.n - 1, {...r, ...q, now: n});
     return {...r, ...q};
   };
 

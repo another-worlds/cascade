@@ -61,6 +61,7 @@ are poses in the frame of the vehicle or the place.
 | `…/region/shift.rs` | the pump at «Ледник» (find, mend, run) and the sorting shift at «Перевал» |
 | `…/region/forge.rs` | the big bench, modules, weapons, deep repair |
 | `…/region/arms.rs`, `arms/*.rs`, `data/mvp-arms.json` | weapons as things: cells, heat, the racks and the desks, what is thrown, what the fallen leave (ADR 0082) |
+| `…/region/shops.rs`, `data/mvp-shops.json` | the shops of the city, of the main station and of the ring: shelves out of the port's store, tills, theft, one's own sold; their walls lie over `mvp-places.json` (ADR 0092) |
 | `…/region/law.rs` | reputation, crimes, witnesses, records, fines, wanted, arrest; `law/amends.rs`: work instead of a fine, the way back to a good name |
 | `…/region/prison.rs` | the sentence and the work in «Тишина», the way out, the register's hack; `prison/next.rs`: the next step that is true now, what a capture takes and leaves; `prison/day.rs`: the meal, the count, the guard who looks away |
 | `…/region/squads.rs` | raids, patrols, convoys |
@@ -88,6 +89,7 @@ are poses in the frame of the vehicle or the place.
 | `apps/mvp/tools/region/daily.mjs`, `bodies.mjs`, `bodies.json` | the generator's side: where an everyday thing hangs, hidden solids for what only the look draws |
 | `…/src/region/net.mjs`, `labour.mjs`, `shift.mjs`, `forge.mjs`, `law.mjs`, `prison.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
 | `…/src/region/arms.mjs`, `arms/*.mjs`, `forge/long.mjs`, `forge/targets.mjs` | the shotgun, the submachine gun and the rifle in the hands, throws, racks, the desk; their shapes; the targets of both lanes |
+| `…/src/region/shops.mjs`, `shops/*.mjs` | the shops' rooms, shelves, plates, tills, signs and sellers; noodles, buns and cups in the hands |
 | `…/src/region/dust.mjs`, `cars/driver.mjs`, `cars/sounds.mjs` | dust, smoke, steam and sparks for everybody; the bots' driver; the vehicles' sounds |
 | `…/src/wrist/*` | the wristband's apps and the star map |
 | `apps/mvp/src/cockpit/index.mjs` | ship: the cockpit's half of the page: keys in the seat, the flight as the pilot feels it |
@@ -130,7 +132,7 @@ Helpers of the hub: `self.actor_pos(a)?` (the eyes, system frame),
 `self.region.roads.along(&route, s, right)`, `self.t` (world seconds).
 A refused act returns `Err("причина по-русски")`; the page shows it.
 Acts are named by their part: `law_…`, `forge_…`, `net_…`, `labour_…`,
-`vehicle_…`, `thing_…`, `person_…`, `squad_…`, `story_…`, `use_…` (the everyday things).
+`vehicle_…`, `thing_…`, `person_…`, `shop_…`, `squad_…`, `story_…`, `use_…` (the everyday things).
 
 Other parts talk through these calls (each owner keeps the signature):
 
@@ -206,6 +208,9 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
   arms:   { guns: {kind: {gun, left, name, parts, heat, hot_until}}, cells: {thing: units}, unpaid: {thing: {shop, slot, price, name}},
             shops: [{id, place, name, shut, goods: [{i, rack, id, kind, name, price, q}]}], sell: {shop, items: [{id, name, price, next} | {…, why}]},
             flying: [{id, kind, t0, boom, at, from}], clouds: [{id, at, r, t0, t1, grow}], cook, stun: {t0, until, k, at} | null, loot: [thing] },
+  shops:  { unpaid: {thing: {shop, f, i, price, name, left}},                      // f: the id of a shelf, i: its place
+            list: [{id, shut, alone, goods: [{f, i, id, kind, name, price, g, ml, tea, module, q, hot, used}], empty: {'<f>#<i>': why},
+                    sell: [{id, name, kind, q, price, next} | {…, why}] | null, store: {good, n, cap, k} | null}] },   // within 70 m; sell: at the till; alone: nobody behind the counter
   law:    { rep: {org: n}, rank: {org: name}, wanted: {org: 0…3}, fine, crimes: […],
             status: 'free'|'wanted'|'arrest'|'transport'|'prison'|'escaped', sentence_s, left_s,
             price: {org: k}, moved: {org: {d, why, t}}, link, relay_off,       // k: the shops' price for this name
@@ -608,6 +613,25 @@ fallen one. The gun of a man of the squads is a code in the people's array: 0
 carbine, 1 launcher, 2 shotgun, 3 submachine gun, 4 rifle; the shares of a side are
 `arms` of `data/mvp-squads.json`.
 
+### What the shops give (`R.shops`, the acts `shop_…`)
+
+| Call | Meaning |
+| --- | --- |
+| `shop_take {shop, f, i}`, `shop_put {}` | off a shelf into the hand, back to its place: `{thing, price, name}` |
+| `shop_pay {shop}` | at the till, everything unpaid of this shop that one carries: `{price, things}` |
+| `shop_sell {shop, thing}` | at the till, one's own: `{price, next, shown, name}`; `shown`: it stands on a shelf now |
+| `R.shops.pointOf(shop, f, i)`, `.all` | the system point of a place of a shelf; the shops that are built, for the bots |
+| `R.shops.eating` | noodles, buns and cups: how they are held, eaten and drunk |
+
+Facts: `shop_taken`, `shop_back`, `shop_paid`, `shop_stolen`, `shop_sold`. `thing_use` and
+`forge_fit` ask `shops_guard`: what is not paid for is refused. A new shop is an entry of
+`mvp-shops.json`: `kind` (`arms`, `modules`, `food`), `till`, `seller` (`at`: a new one, `old`:
+who stands there already), `fixtures` (`rack`, `pair`, `case`, `packs`, `stand`, `bench`,
+`tray`, `pass`) with `goods`, and its walls in `places` (`look`: `wall`, `window`, `front`,
+`roof`, `counter`; without it a collider under a shelf). A till is a terminal of kind
+`shop-till` or `shop-cash` with the id `till:<shop>`. The debugger's scenario is `shops`,
+a stage a shop and `sell`.
+
 ### What the vehicles, the roads and the dust give (`R.vehicles`, `R.roads`, `R.dust`)
 
 | Call | Meaning |
@@ -741,7 +765,7 @@ the step `choice`, a new term to `cell`.
 `apps/mvp/tools/route-*.mjs` (each story has its own: `story-water.mjs`,
 `story-forge.mjs`, `story-convoy.mjs`, `story-prison.mjs`, `story-shift.mjs`; the
 containers have `route-cargo.mjs`, by parts: `--only=yard,cold`; the weapons
-`route-arms.mjs`; what one touches `route-touch.mjs`; the ship beside walls, from
+`route-arms.mjs`; the shops `route-shops.mjs`; what one touches `route-touch.mjs`; the ship beside walls, from
 every pad, `route-near.mjs`; living in it `route-aboard.mjs`), `jumps.mjs` (every
 debugger entry). `check-seen.mjs BUILD_DIR` finds what one is told to use and cannot see.
 `gen-furniture.mjs BUILD_DIR` finds where one can sit and lie in the places of the showcase

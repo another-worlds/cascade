@@ -353,6 +353,8 @@ impl Folk {
                     crowd(&data, seed, pid, i, d, &mut own);
                 }
             }
+            // The sellers that the shops brought with them (`shops.rs`).
+            own.extend((super::shops::sellers(pid).iter()).filter_map(|s| spot(&data, pid, s)));
             if own.is_empty() {
                 continue;
             }

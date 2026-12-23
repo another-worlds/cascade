@@ -64,7 +64,7 @@ export function createShops(R) {
     const roof = solids.find((q) => q.look === 'roof');
     if (roof) {
       const [x0, , z0] = roof.min, [x1, , z1] = roof.max, wide = x1 - x0 > z1 - z0;
-      for (const e of [0.27, 0.73]) lamp(G, st.light, 9, 7.5, wide ? [x0 + (x1 - x0) * e, floor + 2.55, (z0 + z1) / 2] : [(x0 + x1) / 2, floor + 2.55, z0 + (z1 - z0) * e]);
+      for (const e of [0.27, 0.73]) lamp(G, st.light, 6.5, 7.5, wide ? [x0 + (x1 - x0) * e, floor + 2.22, (z0 + z1) / 2] : [(x0 + x1) / 2, floor + 2.22, z0 + (z1 - z0) * e]);
     } else for (const f of s.fixtures) { const M = new THREE.Matrix4().makeRotationY(f.yaw * D2R + Math.PI).setPosition(...f.at); lamp(G, st.light, 2.6, 3.4, new THREE.Vector3(0, f.type === 'pair' ? 2.35 : 0.72, f.type === 'pair' ? 0.9 : 0.42).applyMatrix4(M).toArray()); }
     const q = s.seller, people = q?.at ? makePeople({stand: [[q.at[0], q.at[1], q.yaw * D2R, q.pose ?? 'stand', q.figure]], walk: []}, G, {y: floor, light: () => ({c: [st.light >> 16 & 255, st.light >> 8 & 255, st.light & 255].map((c) => (c / 255) ** 2.2 * 0.62), d: [0.1, 0.95, 0.3], sun: 0})}) : null;
     built.group.add(G);
@@ -159,17 +159,20 @@ export function createShops(R) {
   // ---------- the people behind the counters
   const WHO = {arms: 'Продавец', modules: 'Продавец', food: 'Повар'}, CALL = {ring_bar: 'Бармен', ring_old: 'Хозяин лавки', ring_noodle: 'Ким'};
   const VOICE = {city_arms: 0.1, city_modules: 0.7, city_food: 0.9, station_arms: 0, station_modules: 1, station_food: 0.2, ring_noodle: 0.3, ring_bar: 0.05, ring_old: 0.15};
+  /** The words on the visor now: gone as soon as the eyes are on a thing or on a screen. */
+  let said = null;
+  const looks = () => !!(R.hands.focus || R.screens.focus || R.hands.busy);
   function speak(x, line) {
     x.saidT = g.t; x.says++;
-    R.toast(CALL[x.s.id] ?? WHO[x.s.kind], line, 4.5);
+    R.toast(CALL[x.s.id] ?? WHO[x.s.kind], line, 4.5); said = g.toast;
     const at0 = x.s.seller?.at ?? x.s.seller?.old;
     R.sfx('shop_word', {gain: 0.30, k: VOICE[x.s.id] ?? 0.3, at: at0 ? x.F.toSys([at0[0], x.floor + 1.55, at0[1]]) : x.sys});
   }
   function talk(x) {
-    const says = x.s.seller?.says; if (!says?.length || g.seated || g.t < g.toast?.until) return;
+    const says = x.s.seller?.says; if (!says?.length || g.seated || g.t < g.toast?.until || live(x.s.id)?.alone) return;
     const e = x.F.toLocal(R.game.eyeWorld()), a = x.s.stand.at, d = Math.hypot(e[0] - a[0], e[2] - a[1]), near = d < 2.3 && Math.abs(e[1] - x.floor - 1.6) < 1;
     // A word when one comes up, another one on the next visit.
-    if (near && !x.here && g.t - x.saidT > 60) speak(x, says[x.says % says.length]);
+    if (near && !x.here && g.t - x.saidT > 60) { if (looks()) return; speak(x, says[x.says % says.length]); }
     x.here = near || (x.here && d < 6);
   }
 
@@ -202,6 +205,7 @@ export function createShops(R) {
     /** The system point of a place of a shelf, for the bots' gaze: by shop, fixture and place. */
     pointOf(id, f, i) { const x = all.find((y) => y.s.id === id), it = live(id)?.goods.find((q) => q.f === f && q.i === i); return x ? seat(x, f, i, it ?? {kind: shelf(x, f).f.goods?.[i]?.kind ?? 'battery'}).mid : null; },
     step(dt) {
+      if (said) { if (g.toast !== said) said = null; else if (looks()) { g.toast = null; said = null; } }
       clock -= dt;
       if (clock <= 0 || R.stT >= g.t - 0.001) { clock = 0.1; for (const x of all) { show(x); if (x.near && x.far < 12) talk(x); } warn = Object.keys(unpaid()).length ? edge() : null; }
     },
