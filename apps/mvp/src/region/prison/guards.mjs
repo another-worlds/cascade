@@ -96,9 +96,12 @@ export function createGuards(R) {
         if (far) f.pos = n.pos.slice();
       }
     }
+    // Behind the rock of another floor nobody is drawn.
+    const eye = g.frames.prison.toLocal(R.game.eyeWorld());
     for (const f of list.values()) {
       if (!f.pos) continue;
       const k = Math.min(1.2, (g.t - f.t0) / period), was = f.pos;
+      f.group.visible = Math.abs(was[1] + 1.6 - eye[1]) < 3.6 || Math.hypot(was[0] - eye[0], was[2] - eye[2]) < 14;
       const x = f.from[0] + (f.to[0] - f.from[0]) * k, y = f.from[1] + (f.to[1] - f.from[1]) * Math.min(1, k), z = f.from[2] + (f.to[2] - f.from[2]) * k;
       const v = dt > 0 ? Math.hypot(x - was[0], z - was[2]) / dt : 0;
       f.pos = [x, y, z];
