@@ -77,11 +77,18 @@ export function build() {
   P.npc('works_fitter', 53.4, -45.1, 180, 'work', 'слесарь-сборщик', 'Рия Штольц');
   P.npc('works_master', 60.6, -39.6, -60, 'folded', 'мастер верстака', 'Аким Доу');
 
+  // The rest of the room is a model (models/fitters.json has the same numbers, src/depot.mjs): machines, posts, an engine under the crane.
+  const drawn = (id, x0, y0, z0, x1, y1, z1) => P.solid('counter', [x0, y0, z0], [x1, y1, z1], {id, style: 'counter'});
+  for (const [n, x] of [40.4, 47, 53.8, 59.8, 66].entries()) { drawn(`fit_col_n${n + 1}`, x, 0, -51.2, x + 0.4, 4.4, -50.8); drawn(`fit_col_s${n + 1}`, x, 0, -36.2, x + 0.4, 4.4, -35.8); }
+  for (const [id, ...q] of [['engine', 42.3, 0, -41.5, 49.3, 3.1, -37.7], ['mill_1', 41.3, 0, -50, 45.3, 2.5, -47.2], ['mill_2', 48.1, 0, -50, 52.1, 2.5, -47.2], ['booth', 55, 0, -49.9, 59.4, 2.9, -46.7], ['maker', 42.3, 0, -34, 45.9, 2.46, -33], ['probe', 62.3, 0, -39.1, 65.3, 2.3, -37.3], ['rods', 35, 0, -41.25, 35.65, 2.3, -37.55], ['gas', 64.6, 0, -54, 67.2, 1.75, -53.3], ['arms', 54.2, 0, -33.46, 61.7, 1, -33], ['chest', 50.1, 0, -39.5, 50.8, 1.1, -38.1], ['bin', 39.3, 0, -48.6, 40.3, 0.95, -47.5]]) drawn(`fit_${id}`, ...q);
+
   // ----- the firing lane: 27 m from the rest to the target
   P.zone('range', 'range_zone', [35, 0, -61], [69, 3.2, -54.6]);
   P.solid('counter', [40, 0, -60.4], [40.7, 1, -56], {id: 'range_rest', style: 'counter'});
   P.spot('stand', 'works_range', [40.35, 1.05, -58.2], {yaw: -90, target: [68, 1.4, -58.2], name: 'Пристрелка'});
   P.deco('target', {pos: [68.4, 1.4, -58.2], facing: 'W', size: 1.6});
+  // The corner behind the rest is a model as well (models/range.json has the same numbers).
+  for (const [id, ...q] of [['bench', 35, 0, -59.3, 35.5, 0.46, -56.7], ['cells', 35, 0, -56.4, 35.6, 1.92, -54.8], ['ears', 35, 0, -60.3, 35.42, 1.92, -59.45], ['post_n', 40.2, 0, -60.56, 40.5, 2.8, -60.4], ['post_s', 40.2, 0, -56, 40.5, 2.8, -55.84]]) drawn(`rng_${id}`, ...q);
   // The open range behind the hall: a stand under a roof, targets at 50, 100
   // and 150 m to the east (src/region/forge/range.mjs draws them), a bank of
   // ground behind the last one. What flies on over it troubles nobody.
