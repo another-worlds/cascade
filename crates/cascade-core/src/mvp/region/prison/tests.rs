@@ -339,6 +339,26 @@ fn out_of_the_walls_a_chase_and_the_register_comes_clean() {
     assert_eq!(w.econ.money_sum(), 0);
 }
 
+/// One's own things stay behind the intake's door until the time is out.
+#[test]
+fn the_intake_keeps_the_things_until_the_time_is_out() {
+    let mut w = held();
+    let mine = |t: &super::super::person::Thing| matches!(&t.loc, TLoc::Locker { id, .. } if id == "intake_locker");
+    let list = &w.region.person.things;
+    let id = list.iter().find(|t| mine(t)).unwrap().id.clone();
+    stand(&mut w, "prison", [-2.4, -8.0, -37.0]);
+    let r = act(&mut w, "thing_take", json!({"thing": id}));
+    assert_eq!(r["ok"], false, "{r}");
+    assert!(r["reason"].as_str().unwrap().contains("срок"), "{r}");
+    stand(&mut w, "prison", [-20.0, -8.0, -38.1]);
+    w.region.prison.left_s = 0.05;
+    run(&mut w, 0.2);
+    assert_eq!(w.region.prison.phase, Phase::Served);
+    stand(&mut w, "prison", [-2.4, -8.0, -37.0]);
+    let r = act(&mut w, "prison_things", json!({}));
+    assert!(r["things"].as_u64().unwrap_or(0) >= 3, "{r}");
+}
+
 /// A new sentence begins where the body is put, not where the last start of
 /// the debugger left it: old eyes over the wall are no escape.
 #[test]
@@ -370,30 +390,32 @@ fn the_dark_or_the_long_way_ends_the_chase() {
         let me = w.fleet_index("v_rover3").unwrap();
         w.region.fleet.player = Some((me, 0));
         w.region.fleet.cars[me].lights = lit;
-        let mut at = [0.0, 0.0, 330.0];
-        let mut t = 0.0;
-        while !keys(&w).contains(&"law_away".to_string()) && t < 200.0 {
-            // Always 260 m ahead of whoever comes.
-            let e = sys(&w, "prison", [at[0], 1.7, at[2]]);
-            w.region.fleet.cars[me].pos = sys(&w, "prison", at);
-            w.set_person(&[e[0], e[1], e[2], 2.0, 0.0, 0.0, 0.0]);
-            w.t += 0.1;
-            w.prison_tick(0.1);
-            t += 0.1;
-            let c = w.chase_json();
-            if c["dist"].as_f64().unwrap_or(9e9) < 260.0 {
-                at[2] += 2.0;
+        let (mut z, mut t) = (62.0, 0.0);
+        while !keys(&w).contains(&"law_away".to_string()) && t < 150.0 {
+            w.t += 0.05;
+            t += 0.05;
+            w.vehicle_tick(0.05);
+            // Straight on over the plain, never more than 230 m ahead.
+            let gap = w.chase_json()["dist"].as_f64().unwrap_or(9_999.0);
+            if gap < 230.0 || z < 330.0 {
+                z += 16.9 * 0.05;
             }
+            let e = sys(&w, "prison", [2.0, 1.7, z]);
+            w.region.fleet.cars[me].pos = sys(&w, "prison", [2.0, 0.6, z]);
+            w.region.fleet.cars[me].vel = [0.0; 3];
+            w.set_person(&[e[0], e[1], e[2], 2.0, 0.0, 0.0, 0.0]);
+            w.prison_tick(0.05);
         }
-        (t, at[2])
+        (t, z)
     };
-    let (dark, _) = chase(false);
-    let (lit, _) = chase(true);
-    assert!(dark < 60.0, "in the dark: {dark} s");
+    let (dark, a) = chase(false);
+    let (lit, b) = chase(true);
+    assert!((30.0..80.0).contains(&dark), "in the dark: {dark} s, {a} m");
     assert!(
         lit > dark + 10.0,
-        "with the lights on: {lit} s, dark {dark} s"
+        "lights on: {lit} s, {b} m, dark {dark} s"
     );
+    assert!((1000.0..1400.0).contains(&b), "they turned round at {b} m");
 }
 
 /// Cells and galleries lie under the yard: what is put on the slab stays on

@@ -834,6 +834,9 @@ impl World {
         if let TLoc::Spot { .. } = t.loc {
             return Err("эта вещь стоит на месте: снимите её там".into());
         }
+        if let Some(why) = self.prison_locks(&t.loc) {
+            return Err(why);
+        }
         let at = self.thing_pos(&t).ok_or("этой вещи здесь нет")?;
         let d = dist(at, p);
         if d > REACH {

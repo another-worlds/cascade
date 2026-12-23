@@ -166,6 +166,8 @@ struct ChaseCfg {
     /// How far they see a vehicle with its lights on, and in the dark.
     see_m: f64,
     dark_m: f64,
+    /// Seconds from the start when they need not see to know.
+    hot_s: f64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -472,6 +474,23 @@ impl World {
             self.region.prison.phase,
             Phase::Intake | Phase::Held | Phase::Escort
         )
+    }
+
+    /// Why the things at the intake are not given out now.
+    fn prison_keeps(&self) -> Option<String> {
+        let left = self.region.prison.left_s.ceil() as i64;
+        let (m, s) = (left / 60, left % 60);
+        self.prison_holds()
+            .then(|| format!("вещи отдадут, когда выйдет срок: {m}:{s:02}"))
+    }
+
+    /// The same for one thing (`thing_take`): what lies in the intake's locker
+    /// is not taken out by a prisoner's own hand.
+    pub(crate) fn prison_locks(&self, at: &TLoc) -> Option<String> {
+        let c = &self.region.prison.cfg;
+        let there =
+            matches!(at, TLoc::Locker { place, id } if *place == c.place && *id == c.locker);
+        self.prison_keeps().filter(|_| there)
     }
 
     /// The bed a prisoner wakes in after a death: (place, spot).
@@ -1006,10 +1025,8 @@ impl World {
         } else {
             return Err("вещи в шкафу приёмной".into());
         };
-        if self.prison_holds() {
-            let left = self.region.prison.left_s.ceil() as i64;
-            let (m, s) = (left / 60, left % 60);
-            return Err(format!("вещи отдадут, когда выйдет срок: {m}:{s:02}"));
+        if let Some(why) = self.prison_keeps() {
+            return Err(why);
         }
         // The work bag stays here when there is a pack of one's own.
         let kit = std::mem::take(&mut self.region.prison.kit);
