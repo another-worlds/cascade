@@ -176,7 +176,7 @@ export function installForge() {
       }
       M.input({Mouse2: false}); M.advance(0.3);
       const r = st().range;
-      return {rings: out, hits: r.hits, fired: r.fired, group_cm: r.group_cm, battery: pistol ? R.st.forge.pistol_battery : R.W.fight.data?.fighter?.battery, wanted: R.st.law?.wanted ?? null};
+      return {rings: out, hits: r.hits, fired: r.fired, group_cm: r.group_cm, battery: pistol ? R.st.forge.pistol_battery : R.W.fight.data?.fighter?.battery, wanted: Math.max(0, ...Object.values(R.st.law?.wanted ?? {}).map(Number))};
     },
     holster: () => { if (R.W.fight.carbine) key('Digit2'); M.advance(0.5); return {carbine: R.W.fight.carbine}; },
     stand: () => {
@@ -197,7 +197,7 @@ export function installForge() {
       const pr = R.prompt?.(), seen = F.repair.look?.what;
       if (!hold) key('KeyE'); else { M.input({KeyE: true}); M.advance(hold + 0.15); M.input({KeyE: false}); M.advance(0.1); }
       const c = st().repairs.find((x) => x.id === id), last = R.log.at(-1);
-      return {seen, prompt: pr, act: last && `${last.kind} ${last.ok ? 'ok' : last.reason}`, a: c?.a, b: c?.b, live: c?.live, open: c?.open, units: c?.units, health: c?.health};
+      return {seen, prompt: pr, act: last && `${last.kind} ${last.ok ? 'ok' : last.reason}`, a: c?.a, b: c?.b, live: c?.live, open: c?.open, units: c?.units, health: c?.health, next: F.repair.next(id)?.say};
     },
     repairs: () => ({list: st().repairs.map((r) => `${r.id} ${r.machine} ${r.health}`), at: at(), boxes: [...F.repair.boxes.keys()]}),
     /** What the two readings mean, by the table a player reads on the box. */
