@@ -28,6 +28,8 @@ function install() {
     key: (code, hold = 0.1) => { M.input({[code]: true}); W.go(hold); M.input({[code]: false}); W.go(0.08); },
     /** The two lines on the visor now. */
     lines: () => { G.updateDevices?.(0, true); return g.toast && g.t < g.toast.until ? [g.toast.a, g.toast.b] : R.prompt(); },
+    /** The eyes on a point `h` metres over somebody's feet. */
+    look: (p, h = 0) => { const up = R.geo.axes(...R.geo.xz(p))[1], q = p.map((v, i) => v + up[i] * h); M.lookAt(q); W.go(0.05); M.lookAt(q); W.go(0.05); },
     /** Turn the head in a seat by the mouse. */
     sitLook: (sys) => {
       for (let i = 0; i < 40; i++) {
@@ -104,6 +106,15 @@ export async function giveUp({ev, log, check, shot}, tag = 'story') {
 /** From the arrest to the prison's yard: the same way after any arrest. */
 export async function toTheGate({ev, log, check, shot}, tag = 'story') {
   await ev(install);
+  // The sergeant gets out and comes nearer.
+  await ev(() => {
+    const W = window.__law, {M, g, R} = W, o = () => W.law().patrol?.officer;
+    const out = () => { M.input({KeyY: !!R.vehicles.riding && o()?.act === 'out' && !g.anim}); };
+    W.until(() => o()?.pos && !R.vehicles.riding && !g.anim, 40, out);
+    M.input({KeyY: false});
+    if (o()?.pos) W.look(o().pos, 1.35);
+  });
+  await shot(`${tag}-officer`);
   const a = await ev(() => {
     const W = window.__law, {M, g, R} = W, w0 = W.jumps();
     const t = W.until(() => W.law().patrol?.state === 'board', 60, () => { if (R.vehicles.riding && W.law().patrol?.officer?.act === 'out' && !g.anim) M.input({KeyY: true}); else M.input({KeyY: false}); });
@@ -114,6 +125,8 @@ export async function toTheGate({ev, log, check, shot}, tag = 'story') {
   check(`${tag}: the officer walks up and cuffs`, a.t != null && a.mode === 'cuffed' && a.jumps === 0, a);
   await ev(() => { window.__law.go(1.2); });
   await shot(`${tag}-cuffed`);
+  await ev(() => { const W = window.__law; W.go(1.6); if (W.law().patrol?.door) W.look(W.law().patrol.door, 0.2); });
+  await shot(`${tag}-led`);
   const b = await ev(() => {
     const W = window.__law, {g, R} = W, w0 = W.jumps(), e0 = W.G.eyeWorld();
     const t = W.until(() => R.vehicles.riding?.seat === 2 && !g.anim, 50);
@@ -126,14 +139,26 @@ export async function toTheGate({ev, log, check, shot}, tag = 'story') {
   const no = await ev(() => { const W = window.__law; W.key('KeyY'); return {riding: !!W.R.vehicles.riding, last: W.R.log.at(-1)}; });
   check(`${tag}: the door is locked on the way`, no.riding && no.last.kind === 'vehicle_leave' && !no.last.ok, no);
   await shot(`${tag}-ride`);
-  const c = await ev(() => {
-    const W = window.__law, {R} = W, w0 = W.jumps();
-    let far = 0, was = R.vehicles.riding.car.pos.slice(), top = 0;
-    const t = W.until(() => W.law().status !== 'transport', 230, () => {
+  await ev(() => {
+    const W = window.__law, {R} = W;
+    Object.assign(W, {w0: W.jumps(), far: 0, was: R.vehicles.riding.car.pos.slice(), top: 0, t: 0});
+    W.ride = (test, max) => { const t = W.until(() => W.law().status !== 'transport' || test(), max, () => {
       const c = R.vehicles.riding?.car; if (!c) return;
-      far += Math.hypot(...c.pos.map((v, i) => v - was[i])); was = c.pos.slice(); top = Math.max(top, Math.abs(c.v));
-    });
-    return {t, metres: Math.round(far), top: +top.toFixed(1), status: W.law().status, state: W.law().patrol?.state, jumps: W.jumps() - w0};
+      W.far += Math.hypot(...c.pos.map((v, i) => v - W.was[i])); W.was = c.pos.slice(); W.top = Math.max(W.top, Math.abs(c.v));
+    }); W.t += t ?? max; return t; };
+    // The sergeant says what for and how long.
+    W.ride(() => W.M.visorLines?.()?.[0]?.startsWith?.('Сержант'), 30); W.ride(() => false, 1.5);
+  });
+  await shot(`${tag}-ride-word`);
+  // Out of the side window, then ahead to the gate.
+  await ev(() => { const W = window.__law; W.ride(() => false, 12); const c = W.R.vehicles.riding.car; W.sitLook(W.R.vehicles.toSys(c, [30, 0.6, -14])); });
+  await shot(`${tag}-window`);
+  await ev(() => { const W = window.__law; W.ride(() => W.law().patrol?.way_left_m < 105, 230); const c = W.R.vehicles.riding?.car; if (c) W.sitLook(W.R.vehicles.toSys(c, [0, 1.6, -30])); });
+  await shot(`${tag}-gate`);
+  const c = await ev(() => {
+    const W = window.__law;
+    W.ride(() => false, 230);
+    return {t: +W.t.toFixed(1), metres: Math.round(W.far), top: +W.top.toFixed(1), status: W.law().status, state: W.law().patrol?.state, jumps: W.jumps() - W.w0};
   });
   log(`${tag}: the ride`, c);
   check(`${tag}: a real ride by road to the prison`, c.t != null && c.t < 200 && c.metres > 200 && c.status === 'prison' && c.jumps === 0, c);
