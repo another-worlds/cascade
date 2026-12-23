@@ -41,7 +41,7 @@ export async function run(B, steps) { let r = {}; for (const [name, ...s] of ste
 
 /** The works' own metres: the yard, the lock, the crew's room, the fitters' room. */
 export const IN = [
-  ['into the works', 'walk', [[52, 0, -4], [52, 0, -14.6], [52, 0, -24], [52, 0, -31.4], [52, 0, -35], [60, 0, -36.4], [66, 0, -40.4], [67.5, 0, -41.4]], {tol: 0.3, max: 240}],
+  ['into the works', 'walk', [[52, 0, -4], [52, 0, -14.6], [52, 0, -24], [52, 0, -31.4], [52, 0, -35], [52.2, 0, -40.8], [60, 0, -41.2], [67.5, 0, -41.4]], {tol: 0.3, max: 240}],
 ];
 export const BENCH = [
   ['before the screen', 'near', [67.5, 0, -41.4]],
@@ -63,7 +63,7 @@ export const BENCH = [
   ['check', 'use', 'whole'], ['lamps', 'advance', 0.8], ['shot', 'ready'],
   ['take', 'use', 'whole'],
 ];
-export const LANE = [['to the range', 'walk', [[66.4, 0, -46], [66.4, 0, -52.4], [38, 0, -52.6], [38, 0, -56], [39.35, 0, -58.2]], {tol: 0.15}], ['shot', 'range']];
+export const LANE = [['to the range', 'walk', [[64, 0, -46], [63, 0, -52.4], [38, 0, -52.6], [38, 0, -56], [39.35, 0, -58.2]], {tol: 0.15}], ['shot', 'range']];
 export const STAND = [
   ['to the stand', 'walk', [[38, 0, -56], [38, 0, -52.4], [56, 0, -52.0]], {tol: 0.15}],
   ['on the stand', 'stand'], ['the run', 'advance', 5], ['shot', 'stand-run'], ['to the end', 'advance', 6],
@@ -83,6 +83,8 @@ export function installForge() {
   const facts = (kind) => R.log.filter((x) => x.kind === kind).length;
   const why = () => JSON.stringify(M.visorLines?.() ?? g.toast ?? null);
   const at = () => g.body.pos.map((x) => +x.toFixed(2));
+  /** On the knee, if he goes down now. */
+  const settled = () => { for (let i = 0; i < 80 && F.repair.knee && F.repair.knee.k < 1; i++) M.advance(0.05); M.advance(0.05); return null; };
   const S = {
     /** On foot over points in the works' metres. */
     walk: (pts, o = {}) => {
@@ -186,21 +188,50 @@ export function installForge() {
       return {prompt: pr, stand: st().stand && {name: st().stand.name, done: st().stand.done}, note: why()};
     },
     rows: () => ({rows: st().stand?.rows?.map((r) => `${r.name}: ${r.factory} → ${r.measured} ${r.unit}`)}),
-    /** Press or hold E on a point of a service box until its work is done. */
+    /** Press or hold E on a place of a broken unit's mechanism (repair.pointOf) until its work is done. */
     box: (id, what, k, hold = 0) => {
-      // Down on the knee first.
-      for (let i = 0; i < 60 && F.repair.knee && F.repair.knee.k < 1; i++) M.advance(0.05);
-      M.advance(0.05);
-      const p = F.repair.pointOf(id, what, k);
-      if (!p) return {failed: `no box ${id}: ${JSON.stringify([...F.repair.boxes.keys()])}`};
+      const p = settled(id) ?? F.repair.pointOf(id, what, k);
+      if (!p) return {failed: `no mechanism ${id}: ${JSON.stringify([...F.repair.cases.keys()])}`};
       M.lookAt(p); M.advance(0.12);
       const pr = R.prompt?.(), seen = F.repair.look?.what;
       if (!hold) key('KeyE'); else { M.input({KeyE: true}); M.advance(hold + 0.15); M.input({KeyE: false}); M.advance(0.1); }
       const c = st().repairs.find((x) => x.id === id), last = R.log.at(-1);
-      return {seen, prompt: pr, act: last && `${last.kind} ${last.ok ? 'ok' : last.reason}`, a: c?.a, b: c?.b, live: c?.live, open: c?.open, units: c?.units, health: c?.health, next: F.repair.next(id)?.say};
+      return {seen, prompt: pr, act: last && `${last.kind} ${last.ok ? 'ok' : last.reason}`, a: c?.a, b: c?.b, live: c?.live, steps: c?.steps, units: c?.units, health: c?.health, next: F.repair.next(id)?.say};
     },
-    repairs: () => ({list: st().repairs.map((r) => `${r.id} ${r.machine} ${r.health}`), at: at(), boxes: [...F.repair.boxes.keys()]}),
-    /** What the two readings mean, by the table a player reads on the box. */
+    /** The next move that the mechanism wants, done with E on its handle: looked at, opened, measured, the bad unit out, a new one in, shut. */
+    move: (id, {push = 0} = {}) => {
+      settled(id);
+      for (let i = 0; i < 80 && F.repair.next(id)?.busy; i++) M.advance(0.05);
+      const q = F.repair.next(id);
+      if (!q) return {over: true, say: F.repair.cases.get(id)?.done ? 'mended' : 'gone'};
+      if (q.what === 'wait' || q.what === 'test') { M.advance(0.5); return {what: q.what, say: q.say}; }
+      M.lookAt(q.p); M.advance(0.12);
+      const pr = R.prompt?.(), seen = F.repair.look?.what, t = g.t, n = R.log.length;
+      if (q.what === 'see') key('KeyE');
+      else {
+        M.input({KeyE: true});
+        for (let i = 0; i < 240 && R.log.length === n && t + q.s + 1.4 > g.t; i++) { if (push) { const w = F.repair.act; if (w) { g.head.yaw -= w.tan[0] * push * 0.0022; g.head.pitch += w.tan[1] * push * 0.0022; } } M.advance(1 / 60); }
+        M.input({KeyE: false}); M.advance(0.1);
+      }
+      const last = R.log.at(-1), hit = R.log.length > n;
+      const out = {what: q.what, say: q.say, seen, prompt: pr?.[0], did: hit ? `${last.kind.replace('forge_repair_', '')} ${last.ok ? 'ok' : last.reason}` : 'nothing', s: +(g.t - t).toFixed(2)};
+      return hit && last.ok ? out : {...out, failed: `${id}: ${JSON.stringify(out)} ${why()}`};
+    },
+    /** E held down and nothing else: how far the mechanism goes by itself. */
+    alone: (id, s) => {
+      settled(id);
+      const n = R.log.length;
+      M.input({KeyE: true}); for (let i = 0; i < s * 60; i++) M.advance(1 / 60); M.input({KeyE: false}); M.advance(0.2);
+      return {did: R.log.slice(n).map((x) => `${x.kind.replace('forge_repair_', '')} ${x.ok ? 'ok' : x.reason}`), next: F.repair.next(id)?.say};
+    },
+    /** A motion out of its order: what the mechanism answers. */
+    wrong: (id) => {
+      const q = F.repair.next(id), c = st().repairs.find((x) => x.id === id), node = F.data.nodes.kinds[c.machine], n = c.steps.reduce((x, y) => x + y, 0), M1 = node.steps.flatMap((x) => Array(x.n).fill(x));
+      const r = R.act('forge_repair_step', {id, step: M1.at(-1).id}, null, 3.2, {quiet: true}), after = st().repairs.find((x) => x.id === id);
+      return {asked: M1.at(-1).id, before: n, ok: r.ok, reason: r.reason, same: JSON.stringify(after.steps) === JSON.stringify(c.steps), next: q?.say};
+    },
+    repairs: () => ({list: st().repairs.map((r) => `${r.id} ${r.machine} ${r.health}`), at: at(), boxes: [...F.repair.cases.keys()]}),
+    /** What the two readings mean, by the table a player reads on the mechanism. */
     cause: (id) => { const c = st().repairs.find((x) => x.id === id), m = F.data.machines[c.machine], q = m.causes.find((x) => x.a === c.a && x.b === c.b); return q ? {cause: q.id, bolts: m.units.find((u) => u.id === q.id).bolts, s: m.units.find((u) => u.id === q.id).s} : {failed: `the readings ${c.a}/${c.b} fit nothing`}; },
     car: (id) => { const v = R.st.vehicles?.find((x) => x.id === id); return v ? {parts: v.parts, name: v.name} : {failed: `no car ${id}`}; },
     /** Read the pages of the bench's screen: a line that is cut or leaves its field is named. */

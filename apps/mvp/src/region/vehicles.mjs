@@ -402,7 +402,7 @@ export function createVehicles(R) {
     const P = s.parts ?? {}, warn = [];
     if (s.energy <= 0) warn.push('Батарея пуста'); else if (s.energy < 12) warn.push('Заряд на исходе');
     if (s.hull / s.hull_max < 0.35) warn.push('Корпус повреждён');
-    for (const [k, n] of [['cooler', 'Охлаждение: неисправность'], ['motor', 'Мотор: неисправность'], ['battery', 'Батарея: неисправность'], ['computer', 'Компьютер: неисправность']]) if ((P[k] ?? 100) < 25) warn.push(n);
+    for (const [k, n] of [['cooler', 'Охлаждение: неисправность'], ['motor', 'Мотор: неисправность'], ['battery', 'Батарея: неисправность'], ['computer', 'Компьютер: неисправность'], ['steer', 'Руль: неисправность'], ['gun', 'Привод башни: неисправность']]) if ((P[k] ?? 100) < 25) warn.push(n);
     if (Object.entries(P).some(([k, v]) => k.startsWith('wheel') && v < 12)) warn.push('Колесо разбито');
     if (R.vehicles_warn) warn.push(...R.vehicles_warn(c, s));
     const goods = data.goods, items = R.W.st.items ?? [];
@@ -642,6 +642,8 @@ export function createVehicles(R) {
 
   const self = {
     cars, FLAG, byId, st, handle, seatEye, frame, enter, leave, changeSeat, drop, jumpInto, before, moved, step, draw, press, prompt, fact, voices,
+    /** Every vehicle as the core has it at this moment: a start of the debugger has just made or moved one. */
+    fresh() { R.refresh(); read(); slowLook(); },
     get riding() { return me ? {...me, car: cars[me.i], kind: cars[me.i].kind} : null; },
     toSys(id, p) { const c = typeof id === 'string' ? byId(id) : id; return c ? toSys(c, p) : null; },
     cellPos(id, cell) { const c = byId(id); return c && c.def.cells[cell] ? toSys(c, c.def.cells[cell]) : null; },

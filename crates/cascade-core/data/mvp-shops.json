@@ -1,0 +1,233 @@
+{
+ "version": 1,
+ "about": "The shops of the city's port and of the main station (ADR 0092, region/shops.rs; drawn by apps/mvp/src/region/shops.mjs). `layouts`: places of a shelf, [to the right of who faces it, up, out of its back], metres. `shops`: the goods; `price` is one at an even store of the port, without it a thing costs what went into it. `places` lies over the places of mvp-places.json: every wall and counter stops a body and a shot (`look`: how the page draws it; shelves are drawn by their fixture).",
+ "reach": 2.6,
+ "near": 70,
+ "back_s": 5,
+ "swing": [0.7, 1.6],
+ "from": {"weapon": "parts", "throw": "parts", "tool": "parts", "bag": "parts", "box": "parts", "bench": "parts", "ammo": "cells", "med": "meds", "module": "modules", "food": "food", "drink": "food", "*": "parts"},
+ "layouts": {
+  "rack": [[-1.42, 1.86, 0.17], [0, 1.86, 0.17], [1.42, 1.86, 0.17], [-1.42, 1.44, 0.17], [0, 1.44, 0.17], [1.42, 1.44, 0.17], [-1.9, 1.0, 0.32], [-1.6, 1.0, 0.32], [-1.3, 1.0, 0.32], [-0.75, 1.0, 0.32], [-0.35, 1.0, 0.32], [0.35, 1.0, 0.32], [1.0, 1.0, 0.32], [1.6, 1.0, 0.32]],
+  "pair": [[-0.72, 1.98, 0.17], [0.72, 1.98, 0.17], [-0.72, 1.56, 0.17], [0.72, 1.56, 0.17]],
+  "case": [[-0.58, 0.96, 0.3], [-0.16, 0.96, 0.3], [0.26, 0.96, 0.3], [0.68, 0.96, 0.3]],
+  "packs": [[-0.86, 0.13, 0.28], [-0.86, 1.36, 0.28], [0.42, 0.13, 0.28], [0.42, 0.74, 0.28], [0.0, 1.36, 0.28], [0.8, 1.36, 0.28]],
+  "stand": [[0, 0.87, 0.28]]
+ },
+ "things": {
+  "noodles": {"name": "Лапша", "class": "food", "vol": 0.7, "cm": 16, "g": 420, "price": 9, "slot": "pack"},
+  "bun": {"name": "Пирожок", "class": "food", "vol": 0.4, "cm": 13, "g": 160, "price": 4, "slot": "pack"},
+  "takecup": {"name": "Чашка", "class": "drink", "vol": 0.4, "cm": 11, "g": 20, "ml": 300, "price": 3, "slot": "pack"}
+ },
+ "shops": [
+  {
+   "id": "city_arms", "kind": "arms", "name": "Калибр", "what": "оружие", "sub": "оружие · батареи · чехлы", "place": "city", "port": "city", "org": "port",
+   "ask": 1.1, "pay": 0.6, "buys": ["weapon", "tool"], "cost": 0.7, "again_s": 600, "capital": 4000,
+   "zone": {"min": [4.6, 19.5, -26.35], "max": [12.6, 23.6, -22.0]},
+   "till": {"at": [11.12, 21.04, -23.62], "yaw": 90},
+   "seller": {"name": "Юрген Грин", "role": "продавец оружия", "at": [11.9, -24.6], "yaw": 90, "figure": "mechanic", "pose": "stand", "says": ["Берите в руки, смотрите.", "Гранат в городе не продаём: закон порта."]},
+   "stand": {"at": [9.2, -25.1], "look": [7.4, 21.4, -22.3]},
+   "fixtures": [
+    {"id": "ca_rack", "type": "rack", "at": [7.55, 20, -22.24], "yaw": 0, "layout": "rack", "takes": ["sling"], "goods": [
+      {"kind": "shotgun", "q": 520, "parts": {"body": "s_body", "coil": "s_coil", "barrel": "s_barrel", "cell": "cell_std"}},
+      {"kind": "rifle", "q": 540, "parts": {"body": "r_body", "coil": "r_coil", "barrel": "r_barrel", "cell": "cell_std", "sight": "r_scope"}},
+      {"kind": "carbine", "q": 610, "parts": {"body": "body_light", "coil": "coil_fast", "barrel": "barrel_long", "cell": "cell_big", "sight": "sight_std", "muzzle": "silencer"}},
+      {"kind": "smg", "q": 520, "parts": {"body": "m_body_stock", "coil": "m_coil", "barrel": "m_barrel", "cell": "cell_std", "sight": "sight_std"}},
+      {"kind": "carbine", "q": 520, "parts": {"body": "body", "coil": "coil_std", "barrel": "barrel_std", "cell": "cell_std", "sight": "sight_std"}},
+      null,
+      {"kind": "battery", "price": 14}, {"kind": "battery", "price": 14}, {"kind": "battery", "price": 14}, {"kind": "medpen", "price": 30}, {"kind": "medpen", "price": 30}, {"kind": "tester", "price": 35}, {"kind": "multitool", "price": 85}, {"kind": "multitool", "price": 85}
+    ]},
+    {"id": "ca_case", "type": "case", "at": [7.3, 20, -24.12], "yaw": 0, "layout": "case", "takes": ["hip"], "goods": [
+      {"kind": "pistol", "q": 520, "parts": {"body": "p_body", "coil": "p_coil", "barrel": "p_barrel", "cell": "p_cell"}},
+      {"kind": "pistol", "q": 640, "parts": {"body": "p_body", "coil": "p_coil_strong", "barrel": "p_barrel_long", "cell": "p_cell"}},
+      {"kind": "pistol", "q": 580, "parts": {"body": "p_body", "coil": "p_coil", "barrel": "p_barrel_long", "cell": "p_cell"}},
+      null
+    ]},
+    {"id": "ca_packs", "type": "packs", "at": [4.74, 20, -24.6], "yaw": -90, "layout": "packs", "goods": [
+      {"kind": "gunpack", "price": 140}, {"kind": "backpack", "price": 60}, {"kind": "guncrate", "price": 260}, {"kind": "guncase", "price": 170}, {"kind": "handbox", "price": 25}, {"kind": "microbench", "price": 180}
+    ]}
+   ]
+  },
+  {
+   "id": "city_modules", "kind": "modules", "name": "Резьба", "what": "модули", "sub": "модули для скафандра, машины и корабля", "place": "city", "port": "city", "org": "port",
+   "ask": 1.1, "pay": 0.6, "buys": ["module"], "cost": 0.7, "again_s": 600, "capital": 4000,
+   "zone": {"min": [-57.1, 19.5, -15.6], "max": [-46.3, 23.6, -10.9]},
+   "till": {"at": [-47.52, 21.04, -12.62], "yaw": 0},
+   "seller": {"name": "Эмма Штерн", "role": "продавец модулей", "at": [-48.32, -11.85], "yaw": 0, "figure": "clerk", "pose": "stand", "says": ["Скафандр поставлю прямо здесь.", "Модуль меняет одно число. Какое — на экране."]},
+   "stand": {"at": [-51.7, -15.1], "look": [-52.6, 21.1, -11.6]},
+   "fixtures": [
+    {"id": "cm_a", "type": "stand", "at": [-55.45, 20, -12.62], "yaw": 0, "layout": "stand", "goods": [{"kind": "module", "module": "air_block", "q": 520}]},
+    {"id": "cm_b", "type": "stand", "at": [-52.85, 20, -12.62], "yaw": 0, "layout": "stand", "goods": [{"kind": "module", "module": "governor", "q": 520}]},
+    {"id": "cm_c", "type": "stand", "at": [-50.25, 20, -12.62], "yaw": 0, "layout": "stand", "goods": [{"kind": "module", "module": "thrust", "q": 520}]},
+    {"id": "cm_wall", "type": "bench", "at": [-52.9, 20, -11.14], "yaw": 0, "w": 7.6, "slots": [[3.15, 0.82, 0.27], [1.95, 0.82, 0.27], [0.55, 0.82, 0.27], [-0.65, 0.82, 0.27], [-2.05, 0.82, 0.27], [-3.25, 0.82, 0.27]], "goods": [
+      {"kind": "module", "module": "recycler", "q": 520}, {"kind": "module", "module": "frame", "q": 520}, {"kind": "module", "module": "plate", "q": 520}, {"kind": "module", "module": "bigcell", "q": 520}, {"kind": "module", "module": "radiator", "q": 520}, {"kind": "multitool", "price": 85}
+    ]}
+   ]
+  },
+  {
+   "id": "city_food", "kind": "food", "name": "Лапша у колодца", "what": "еда", "place": "city", "port": "city", "org": "port",
+   "ask": 1.0, "pay": 0, "cost": 0, "again_s": 14, "capital": 300,
+   "zone": {"min": [48.4, 19.5, -39.4], "max": [54.3, 23.6, -31.9]},
+   "till": {"at": [51.22, 21.08, -36.12], "yaw": 0},
+   "stand": {"at": [51.75, -37.2], "look": [51.8, 21.15, -35.9]},
+   "seller": {"name": "Марк Оуэн", "role": "повар", "old": [51.8, -34.9], "says": ["Лапша горячая, сесть можно у колонны.", "Платите — и ешьте на здоровье."]},
+   "fixtures": [
+    {"id": "cf_tray", "type": "tray", "at": [51.96, 21.08, -35.66], "yaw": 0, "w": 1.02, "slots": [[-0.375, 0.17, 0.18], [-0.125, 0.17, 0.18], [0.125, 0.17, 0.18], [0.375, 0.17, 0.18], [-0.375, 0.02, 0.5], [-0.125, 0.02, 0.5], [0.125, 0.02, 0.5], [0.375, 0.02, 0.5]], "goods": [
+      {"kind": "ration", "price": 9}, {"kind": "noodles", "hot": true, "price": 9}, {"kind": "noodles", "hot": true, "price": 9}, {"kind": "bottle", "ml": 500, "price": 6},
+      {"kind": "bun", "hot": true, "price": 4}, {"kind": "takecup", "name": "Чашка чая", "tea": true, "hot": true, "price": 3}, {"kind": "takecup", "name": "Чашка кофе", "tea": true, "hot": true, "price": 5}, {"kind": "takecup", "name": "Чашка бульона", "tea": true, "hot": true, "price": 4}
+    ]}
+   ]
+  },
+  {
+   "id": "station_arms", "kind": "arms", "name": "Затвор", "what": "оружие", "sub": "оружие · батареи · кейсы", "place": "station", "port": "station", "org": "port",
+   "ask": 1.1, "pay": 0.6, "buys": ["weapon", "tool"], "cost": 0.7, "again_s": 600, "capital": 4000,
+   "zone": {"min": [-25.1, -0.5, -69.4], "max": [-16.3, 3.4, -64.8]},
+   "till": {"at": [-17.4, 1.04, -66.72], "yaw": 0},
+   "seller": {"name": "Кай Лоренц", "role": "продавец оружия", "at": [-18.25, -65.8], "yaw": 0, "figure": "coat", "pose": "stand", "says": ["Дымовые есть, осколочных на станции нет.", "Длинное по станции несут в кейсе. Кейсы на полке."]},
+   "stand": {"at": [-20.4, -68.3], "look": [-21.4, 1.35, -65.1]},
+   "fixtures": [
+    {"id": "sa_rack", "type": "rack", "at": [-21.7, 0, -65.06], "yaw": 0, "layout": "rack", "takes": ["sling"], "goods": [
+      {"kind": "rifle", "q": 600, "parts": {"body": "r_body", "coil": "r_coil_heavy", "barrel": "r_barrel_long", "cell": "cell_std", "sight": "r_scope", "muzzle": "r_brake"}},
+      {"kind": "shotgun", "q": 520, "parts": {"body": "s_body", "coil": "s_coil_wide", "barrel": "s_barrel", "cell": "cell_big"}},
+      {"kind": "smg", "q": 580, "parts": {"body": "m_body_stock", "coil": "m_coil_cool", "barrel": "m_barrel_long", "cell": "cell_big", "sight": "sight_std"}},
+      {"kind": "carbine", "q": 520, "parts": {"body": "body", "coil": "coil_std", "barrel": "barrel_std", "cell": "cell_std", "sight": "sight_std"}},
+      {"kind": "carbine", "q": 600, "parts": {"body": "body_heavy", "coil": "coil_strong", "barrel": "barrel_long", "cell": "cell_big", "sight": "sight_x3"}},
+      null,
+      {"kind": "battery", "price": 14}, {"kind": "battery", "price": 14}, {"kind": "battery", "price": 14}, {"kind": "smoke", "price": 18}, {"kind": "smoke", "price": 18}, {"kind": "smoke", "price": 18}, {"kind": "medpen", "price": 30}, {"kind": "medpen", "price": 30}
+    ]},
+    {"id": "sa_case", "type": "case", "at": [-21.8, 0, -66.9], "yaw": 0, "layout": "case", "takes": ["hip"], "goods": [
+      {"kind": "pistol", "q": 520, "parts": {"body": "p_body", "coil": "p_coil", "barrel": "p_barrel", "cell": "p_cell"}},
+      {"kind": "pistol", "q": 600, "parts": {"body": "p_body", "coil": "p_coil_strong", "barrel": "p_barrel_long", "cell": "p_cell"}},
+      {"kind": "multitool", "price": 85},
+      null
+    ]},
+    {"id": "sa_packs", "type": "packs", "at": [-24.94, 0, -66.4], "yaw": -90, "layout": "packs", "goods": [
+      {"kind": "gunpack", "price": 140}, {"kind": "backpack", "price": 60}, {"kind": "guncrate", "price": 260}, {"kind": "guncase", "price": 170}, {"kind": "handbox", "price": 25}, {"kind": "microbench", "price": 180}
+    ]}
+   ]
+  },
+  {
+   "id": "station_modules", "kind": "modules", "name": "Форсаж", "what": "модули", "sub": "модули для скафандра, машины и корабля", "place": "station", "port": "station", "org": "port",
+   "ask": 1.05, "pay": 0.6, "buys": ["module"], "cost": 0.7, "again_s": 600, "capital": 4000,
+   "zone": {"min": [-25.2, -0.5, -79.6], "max": [-19.9, 3.4, -73.4]},
+   "till": {"at": [-21.32, 1.04, -76.58], "yaw": 90},
+   "seller": {"name": "Нора Сато", "role": "продавец модулей", "at": [-20.52, -75.75], "yaw": 90, "figure": "woman", "pose": "stand", "says": ["Модули корабля ставят у сервисного люка.", "Здесь их и собирают: дешевле не найдёте."]},
+   "stand": {"at": [-22.1, -74.2], "look": [-23.4, 1.0, -78.4]},
+   "fixtures": [
+    {"id": "sm_a", "type": "stand", "at": [-23.0, 0, -77.55], "yaw": 180, "layout": "stand", "goods": [{"kind": "module", "module": "radiator", "q": 540}]},
+    {"id": "sm_b", "type": "stand", "at": [-23.0, 0, -76.1], "yaw": 180, "layout": "stand", "goods": [{"kind": "module", "module": "thrust", "q": 540}]},
+    {"id": "sm_back", "type": "bench", "at": [-22.3, 0, -79.26], "yaw": 180, "w": 4.2, "slots": [[-1.5, 0.82, 0.27], [-0.4, 0.82, 0.27], [0.7, 0.82, 0.27], [1.65, 0.82, 0.27]], "goods": [
+      {"kind": "module", "module": "governor", "q": 540}, {"kind": "module", "module": "plate", "q": 540}, {"kind": "module", "module": "bigcell", "q": 540}, {"kind": "multitool", "price": 85}
+    ]},
+    {"id": "sm_side", "type": "bench", "at": [-24.93, 0, -76.8], "yaw": -90, "w": 3.4, "slots": [[1.15, 0.82, 0.27], [0, 0.82, 0.27], [-1.15, 0.82, 0.27]], "goods": [
+      {"kind": "module", "module": "frame", "q": 540}, {"kind": "module", "module": "recycler", "q": 540}, {"kind": "module", "module": "air_block", "q": 540}
+    ]}
+   ]
+  },
+  {
+   "id": "station_food", "kind": "food", "name": "Столовая «Орбита»", "what": "еда", "place": "station", "port": "station", "org": "port",
+   "ask": 1.0, "pay": 0, "cost": 0, "again_s": 14, "capital": 300,
+   "zone": {"min": [7.9, -0.5, -50.6], "max": [22.2, 3.9, -39.9]},
+   "till": {"at": [18.12, 1.08, -46.72], "yaw": 180},
+   "stand": {"at": [17.3, -45.3], "look": [17.3, 1.15, -46.9]},
+   "seller": {"name": "Вера Лехт", "role": "повариха", "old": [17.4, -47.6], "says": ["Берите поднос, столы свободны.", "Суп и чай сегодня горячие."]},
+   "fixtures": [
+    {"id": "sf_tray", "type": "tray", "at": [17.2, 1.08, -47.22], "yaw": 180, "w": 1.24, "slots": [[-0.48, 0.17, 0.2], [-0.24, 0.17, 0.2], [0, 0.17, 0.2], [0.24, 0.17, 0.2], [0.48, 0.17, 0.2], [-0.48, 0.02, 0.56], [-0.24, 0.02, 0.56], [0, 0.02, 0.56], [0.24, 0.02, 0.56], [0.48, 0.02, 0.56]], "goods": [
+      {"kind": "noodles", "name": "Суп с лапшой", "hot": true, "price": 8}, {"kind": "noodles", "name": "Суп с лапшой", "hot": true, "price": 8}, {"kind": "ration", "price": 9}, {"kind": "ration", "price": 9}, {"kind": "bottle", "ml": 500, "price": 6},
+      {"kind": "bun", "name": "Хлеб с сыром", "price": 4}, {"kind": "bun", "name": "Хлеб с сыром", "price": 4}, {"kind": "takecup", "name": "Чашка чая", "tea": true, "hot": true, "price": 3}, {"kind": "takecup", "name": "Чашка чая", "tea": true, "hot": true, "price": 3}, {"kind": "takecup", "name": "Чашка кофе", "tea": true, "hot": true, "price": 5}
+    ]}
+   ]
+  },
+  {
+   "id": "ring_noodle", "kind": "food", "name": "Ким и дочери", "what": "еда", "place": "station", "port": "station", "org": "port",
+   "ask": 1.0, "pay": 0, "cost": 0, "again_s": 14, "capital": 300,
+   "zone": {"min": [0.6, -370.5, -1587.7], "max": [8.9, -366.5, -1579.3]},
+   "till": {"at": [3.92, -368.9, -1585.29], "yaw": 90},
+   "stand": {"at": [2.35, -1584.55], "look": [4.3, -368.7, -1585.1]},
+   "seller": {"name": "Сона Ким", "role": "повариха", "old": [5.2, -1582.2], "says": ["С пылу с жару. Садитесь, место есть.", "Кимчи сегодня острое, предупреждаю."]},
+   "fixtures": [
+    {"id": "rn_pass", "type": "pass", "at": [4.52, -368.9, -1585.15], "yaw": 90, "w": 2.44, "slots": [[-1.08, 0.33, 0.16], [-0.84, 0.33, 0.16], [-0.6, 0.33, 0.16], [-0.36, 0.33, 0.16], [-0.12, 0.33, 0.16], [0.12, 0.33, 0.16], [0.36, 0.33, 0.16], [0.6, 0.33, 0.16], [0.84, 0.33, 0.16], [1.08, 0.33, 0.16]], "goods": [
+      {"kind": "noodles", "hot": true, "price": 10}, {"kind": "noodles", "hot": true, "price": 10}, {"kind": "bun", "name": "Паровая булочка", "hot": true, "price": 5}, {"kind": "takecup", "name": "Чашка бульона", "tea": true, "hot": true, "price": 4},
+      {"kind": "noodles", "hot": true, "price": 10}, {"kind": "takecup", "name": "Чашка чая", "tea": true, "hot": true, "price": 3}, {"kind": "noodles", "hot": true, "price": 10}, {"kind": "takecup", "name": "Чашка чая", "tea": true, "hot": true, "price": 3},
+      {"kind": "noodles", "hot": true, "price": 10}, {"kind": "bun", "name": "Паровая булочка", "hot": true, "price": 5}
+    ]}
+   ]
+  },
+  {
+   "id": "ring_bar", "kind": "food", "name": "Второй пилот", "what": "бар", "place": "station", "port": "station", "org": "port",
+   "ask": 1.0, "pay": 0, "cost": 0, "again_s": 14, "capital": 300,
+   "zone": {"min": [-14.5, -370.5, -1595.1], "max": [-2.2, -366.4, -1584.9]},
+   "till": {"at": [-11.95, -368.9, -1588.8], "yaw": -70},
+   "stand": {"at": [-10.2, -1590.6], "look": [-12.1, -368.8, -1590.3]},
+   "seller": {"name": "Лия Рид", "role": "бармен", "old": [-13.1, -1589.4], "says": ["Первый пилот платит. Второй пьёт.", "Квас, эль, кофе. Что нальём?"]},
+   "fixtures": [
+    {"id": "rb_tray", "type": "tray", "at": [-12.42, -368.9, -1590.45], "yaw": -90, "w": 0.96, "slots": [[-0.36, 0.17, 0.22], [-0.12, 0.17, 0.22], [0.12, 0.17, 0.22], [0.36, 0.17, 0.22], [-0.36, 0.02, 0.54], [-0.12, 0.02, 0.54], [0.12, 0.02, 0.54], [0.36, 0.02, 0.54]], "goods": [
+      {"kind": "takecup", "name": "Кружка эля", "tea": true, "price": 7}, {"kind": "takecup", "name": "Кружка эля", "tea": true, "price": 7}, {"kind": "takecup", "name": "Кружка кваса", "tea": true, "price": 4}, {"kind": "bottle", "ml": 500, "price": 6},
+      {"kind": "bun", "name": "Сэндвич с рыбой", "price": 6}, {"kind": "bun", "name": "Сэндвич с рыбой", "price": 6}, {"kind": "takecup", "name": "Чашка кофе", "tea": true, "hot": true, "price": 5}, {"kind": "takecup", "name": "Кружка кваса", "tea": true, "price": 4}
+    ]}
+   ]
+  },
+  {
+   "id": "ring_old", "kind": "arms", "name": "Лавка старых вещей", "what": "скупка", "sub": "купим · продадим", "place": "station", "port": "station", "org": "port",
+   "ask": 1.05, "pay": 0.65, "buys": ["weapon", "tool", "module", "bag", "box"], "cost": 0.6, "again_s": 900, "capital": 2000,
+   "zone": {"min": [1.9, -370.5, -1560.5], "max": [8.5, -366.5, -1553.5]},
+   "till": {"at": [6.32, -368.9, -1556.55], "yaw": 90, "w": 0.6},
+   "stand": {"at": [5.0, -1556.9], "look": [6.7, -368.8, -1557.3]},
+   "seller": {"name": "Отто Климт", "role": "лавочник", "old": [7.3, -1556.8], "says": ["Старое — не значит плохое.", "Несёте своё? Гляну, скажу цену."]},
+   "fixtures": [
+    {"id": "ro_tray", "type": "tray", "at": [6.92, -368.9, -1557.4], "yaw": 90, "w": 0.98, "takes": ["hip", "belt", "pack"], "slots": [[-0.29, 0.17, 0.2], [0.04, 0.17, 0.2], [0.36, 0.17, 0.2], [-0.36, 0.02, 0.56], [0, 0.02, 0.56], [0.36, 0.02, 0.56]], "goods": [
+      {"kind": "pistol", "q": 360, "parts": {"body": "p_body", "coil": "p_coil", "barrel": "p_barrel", "cell": "p_cell"}}, {"kind": "multitool", "price": 62}, null, {"kind": "tester", "price": 24}, {"kind": "wrench", "price": 28}, null
+    ]},
+    {"id": "ro_pair", "type": "pair", "at": [3.9, -370, -1553.62], "yaw": 0, "layout": "pair", "takes": ["sling"], "goods": [
+      {"kind": "shotgun", "q": 340, "parts": {"body": "s_body_short", "coil": "s_coil", "barrel": "s_barrel_short", "cell": "cell_std"}}, null, {"kind": "carbine", "q": 380, "parts": {"body": "body", "coil": "coil_std", "barrel": "barrel_short", "cell": "cell_std", "sight": "sight_std"}}, null
+    ]}
+   ]
+  }
+ ],
+ "places": {
+  "city": {"solids": [
+   {"id": "shop_ca_back", "kind": "shop", "hidden": true, "shop": "city_arms", "look": "wall", "min": [4.6, 20, -22.24], "max": [12.5, 23.1, -22.1]},
+   {"id": "shop_ca_west", "kind": "shop", "hidden": true, "shop": "city_arms", "look": "wall", "min": [4.6, 20, -26.1], "max": [4.74, 23.1, -22.24]},
+   {"id": "shop_ca_east", "kind": "shop", "hidden": true, "shop": "city_arms", "look": "wall", "min": [12.36, 20, -26.1], "max": [12.5, 23.1, -22.24]},
+   {"id": "shop_ca_window_w", "kind": "shop", "hidden": true, "shop": "city_arms", "look": "window", "min": [4.74, 20, -26.1], "max": [8.3, 22.45, -25.98]},
+   {"id": "shop_ca_window_e", "kind": "shop", "hidden": true, "shop": "city_arms", "look": "window", "min": [10.1, 20, -26.1], "max": [12.36, 22.45, -25.98]},
+   {"id": "shop_ca_front", "kind": "shop", "hidden": true, "shop": "city_arms", "look": "front", "min": [4.6, 22.45, -26.1], "max": [12.5, 23.1, -25.98]},
+   {"id": "shop_ca_roof", "kind": "shop", "hidden": true, "shop": "city_arms", "look": "roof", "min": [4.6, 23.1, -26.1], "max": [12.5, 23.22, -22.1]},
+   {"id": "shop_ca_rack", "kind": "shop", "hidden": true, "shop": "city_arms", "min": [5.3, 20, -22.8], "max": [9.8, 21, -22.24]},
+   {"id": "shop_ca_packs", "kind": "shop", "hidden": true, "shop": "city_arms", "min": [4.74, 20, -25.9], "max": [5.3, 21.9, -23.3]},
+   {"id": "shop_ca_case", "kind": "shop", "hidden": true, "shop": "city_arms", "min": [6.45, 20, -24.72], "max": [8.15, 20.95, -24.12]},
+   {"id": "shop_ca_counter", "kind": "shop", "hidden": true, "shop": "city_arms", "look": "counter", "min": [10.9, 20, -25.5], "max": [11.45, 21.04, -23]},
+   {"id": "shop_cm_back", "kind": "shop", "hidden": true, "shop": "city_modules", "look": "wall", "min": [-57, 20, -11.14], "max": [-46.4, 22.95, -11]},
+   {"id": "shop_cm_west", "kind": "shop", "hidden": true, "shop": "city_modules", "look": "wall", "min": [-57, 20, -13.7], "max": [-56.86, 22.95, -11.14]},
+   {"id": "shop_cm_east", "kind": "shop", "hidden": true, "shop": "city_modules", "look": "wall", "min": [-46.54, 20, -13.7], "max": [-46.4, 22.95, -11.14]},
+   {"id": "shop_cm_front", "kind": "shop", "hidden": true, "shop": "city_modules", "look": "front", "min": [-57, 22.5, -13.88], "max": [-46.4, 23.15, -13.7]},
+   {"id": "shop_cm_roof", "kind": "shop", "hidden": true, "shop": "city_modules", "look": "roof", "min": [-57, 22.95, -13.7], "max": [-46.4, 23.07, -11]},
+   {"id": "shop_cm_a", "kind": "shop", "hidden": true, "shop": "city_modules", "min": [-55.76, 20, -13.18], "max": [-55.14, 20.85, -12.62]},
+   {"id": "shop_cm_b", "kind": "shop", "hidden": true, "shop": "city_modules", "min": [-53.16, 20, -13.18], "max": [-52.54, 20.85, -12.62]},
+   {"id": "shop_cm_c", "kind": "shop", "hidden": true, "shop": "city_modules", "min": [-50.56, 20, -13.18], "max": [-49.94, 20.85, -12.62]},
+   {"id": "shop_cm_bench", "kind": "shop", "hidden": true, "shop": "city_modules", "min": [-56.7, 20, -11.68], "max": [-49.1, 20.8, -11.14]},
+   {"id": "shop_cm_counter", "kind": "shop", "hidden": true, "shop": "city_modules", "look": "counter", "min": [-48.75, 20, -12.95], "max": [-47.05, 21.04, -12.4]}
+  ]},
+  "station": {"solids": [
+   {"id": "shop_sa_back", "kind": "shop", "hidden": true, "shop": "station_arms", "look": "wall", "min": [-25.06, 0, -65.06], "max": [-16.38, 2.9, -64.93]},
+   {"id": "shop_sa_west", "kind": "shop", "hidden": true, "shop": "station_arms", "look": "wall", "min": [-25.06, 0, -67.75], "max": [-24.94, 2.9, -65.06]},
+   {"id": "shop_sa_east", "kind": "shop", "hidden": true, "shop": "station_arms", "look": "wall", "min": [-16.5, 0, -67.75], "max": [-16.38, 2.9, -65.06]},
+   {"id": "shop_sa_front", "kind": "shop", "hidden": true, "shop": "station_arms", "look": "front", "min": [-25.06, 2.45, -67.93], "max": [-16.38, 3.1, -67.75]},
+   {"id": "shop_sa_roof", "kind": "shop", "hidden": true, "shop": "station_arms", "look": "roof", "min": [-25.06, 2.9, -67.75], "max": [-16.38, 3.02, -64.93]},
+   {"id": "shop_sa_rack", "kind": "shop", "hidden": true, "shop": "station_arms", "min": [-23.95, 0, -65.62], "max": [-19.45, 1, -65.06]},
+   {"id": "shop_sa_packs", "kind": "shop", "hidden": true, "shop": "station_arms", "min": [-24.94, 0, -67.7], "max": [-24.38, 1.9, -65.1]},
+   {"id": "shop_sa_case", "kind": "shop", "hidden": true, "shop": "station_arms", "min": [-22.65, 0, -67.5], "max": [-20.95, 0.95, -66.9]},
+   {"id": "shop_sa_counter", "kind": "shop", "hidden": true, "shop": "station_arms", "look": "counter", "min": [-18.7, 0, -67.05], "max": [-16.9, 1.04, -66.5]},
+   {"id": "shop_sm_back", "kind": "shop", "hidden": true, "shop": "station_modules", "look": "wall", "min": [-25.06, 0, -79.46], "max": [-20, 2.9, -79.26]},
+   {"id": "shop_sm_west", "kind": "shop", "hidden": true, "shop": "station_modules", "look": "wall", "min": [-25.06, 0, -79.33], "max": [-24.93, 2.9, -74.9]},
+   {"id": "shop_sm_east", "kind": "shop", "hidden": true, "shop": "station_modules", "look": "wall", "min": [-20.12, 0, -79.33], "max": [-20, 2.9, -74.9]},
+   {"id": "shop_sm_window", "kind": "shop", "hidden": true, "shop": "station_modules", "look": "window", "min": [-21.5, 0, -74.92], "max": [-20.12, 2.45, -74.8]},
+   {"id": "shop_sm_front", "kind": "shop", "hidden": true, "shop": "station_modules", "look": "front", "min": [-25.06, 2.45, -74.9], "max": [-20, 3.1, -74.72]},
+   {"id": "shop_sm_roof", "kind": "shop", "hidden": true, "shop": "station_modules", "look": "roof", "min": [-25.06, 2.9, -79.46], "max": [-20, 3.02, -74.9]},
+   {"id": "shop_sm_a", "kind": "shop", "hidden": true, "shop": "station_modules", "min": [-23.31, 0, -77.55], "max": [-22.69, 0.85, -76.99]},
+   {"id": "shop_sm_b", "kind": "shop", "hidden": true, "shop": "station_modules", "min": [-23.31, 0, -76.1], "max": [-22.69, 0.85, -75.54]},
+   {"id": "shop_sm_bench_back", "kind": "shop", "hidden": true, "shop": "station_modules", "min": [-24.4, 0, -79.26], "max": [-20.2, 0.8, -78.72]},
+   {"id": "shop_sm_bench_side", "kind": "shop", "hidden": true, "shop": "station_modules", "min": [-24.93, 0, -78.5], "max": [-24.39, 0.8, -75.1]},
+   {"id": "shop_sm_counter", "kind": "shop", "hidden": true, "shop": "station_modules", "look": "counter", "min": [-21.5, 0, -77.05], "max": [-20.95, 1.04, -75.35]}
+  ]}
+ }
+}

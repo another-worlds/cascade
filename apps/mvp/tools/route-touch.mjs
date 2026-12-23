@@ -66,6 +66,16 @@ function installTouch() {
       }
       return B.stop(`nowhere to stand ${d} m from ${p} in ${place}`);
     },
+    /** Does a person (a body since ADR 0095) sit or stand between the eyes and this system point? */
+    behind: (sys) => {
+      const f = g.frame, o = f.toLocal(G.eyeWorld()), q = f.toLocal(sys), v = q.map((x, i) => x - o[i]);
+      return (f.colliders(Math.min(o[0], q[0]), Math.min(o[2], q[2]), Math.max(o[0], q[0]), Math.max(o[2], q[2])) ?? []).some((c) => {
+        if (c.id !== 'folk' || c.type !== 'box') return false;
+        let a = 0, b = 1;
+        for (let i = 0; i < 3; i++) { const t = [(c.min[i] - o[i]) / v[i], (c.max[i] - o[i]) / v[i]].sort((x, y) => x - y); a = Math.max(a, t[0]); b = Math.min(b, t[1]); }
+        return a <= b;
+      });
+    },
     /** How far each wrist is from the line of the edge that one leans on, m. */
     onEdge: () => {
       M.settle(1); // the arms are put where they are when a picture is drawn
@@ -367,7 +377,7 @@ await runBot('route-touch', async ({opt, log, check, shot, ev}) => {
 
   for (const kind of ['seat', 'bed']) if (part(kind + 's')) {
     const all = await ev((kind) => {
-      const B = __bot, {R, g, G, M} = B, H = B.H, bad = [], how = {}; let n = 0, taken = 0;
+      const B = __bot, {R, g, G, M} = B, H = B.H, bad = [], how = {}; let n = 0, taken = 0, behind = 0;
       for (const {place, spot, sys} of R.spots(kind)) {
         const id = `${place}/${spot.id}`;
         B.stand(place, spot.exit, spot.pos); H.empty();
@@ -376,6 +386,8 @@ await runBot('route-touch', async ({opt, log, check, shot, ev}) => {
         // Of a bed also its foot and its head: a bunk has a hood over one half.
         const y = spot.yaw / 57.29578, ax = kind === 'bed' ? g.frame.dirToSys([-Math.sin(y), 0, -Math.cos(y)]) : [0, 0, 0];
         for (let i = 0; i < 6 && H.focus?.id !== spot.id; i++) B.look(sys.map((v, k) => v + G.frameUp(g.frame)[k] * ((i % 3) * 0.05) + ax[k] * [0, -0.5, 0.5, -0.65, 0, 0][i]));
+        // The inner place of a booth whose outer one is taken: nobody climbs over the neighbour.
+        if (H.focus?.id !== spot.id && B.behind(sys)) { behind++; continue; }
         if (H.focus?.id !== spot.id) { bad.push([id, 'the dot does not find it', H.focus?.kind, H.focus?.id ?? H.focus?.e?.kind]); continue; }
         B.key('KeyE');
         const want = kind === 'bed' ? 'lie' : 'sit';
@@ -389,7 +401,9 @@ await runBot('route-touch', async ({opt, log, check, shot, ev}) => {
         // It is before the eyes, and not in a wall or a table.
         const {eye, dir} = R.eyeDir(), c = g.frame.toSys(st.end), v = c.map((q, i) => q - eye[i]), L = Math.hypot(...v), a = Math.acos(v.reduce((s, q, i) => s + q * dir[i], 0) / L) * 57.3;
         if (a > 32) bad.push([id, `the pack is ${a.toFixed(0)}° off the look`]);
-        const p = st.end, hit = (g.frame.colliders(p[0] - 1, p[2] - 1, p[0] + 1, p[2] + 1) ?? []).filter((q) => q.type === 'box' && q.max[1] > p[1] + 0.05 && q.min[1] < p[1] + 0.13 && p[0] > q.min[0] - 0.16 && p[0] < q.max[0] + 0.16 && p[2] > q.min[2] - 0.16 && p[2] < q.max[2] + 0.16).map((q) => q.id);
+        // The chair itself is under the knees that hold it, not in its way.
+        const own = (q) => spot.pos[0] > q.min[0] && spot.pos[0] < q.max[0] && spot.pos[2] > q.min[2] && spot.pos[2] < q.max[2] && spot.pos[1] > q.min[1] && spot.pos[1] < q.max[1] && q.max[1] < spot.pos[1] + 0.8;
+        const p = st.end, hit = (g.frame.colliders(p[0] - 1, p[2] - 1, p[0] + 1, p[2] + 1) ?? []).filter((q) => q.type === 'box' && !own(q) && q.max[1] > p[1] + 0.05 && q.min[1] < p[1] + 0.13 && p[0] > q.min[0] - 0.16 && p[0] < q.max[0] + 0.16 && p[2] > q.min[2] - 0.16 && p[2] < q.max[2] + 0.16).map((q) => q.id);
         if (hit.length) bad.push([id, `the pack stands in ${hit}`]);
         B.key('KeyI');
         for (let t = 0; t < 1.5 && H.pack.on; t += 0.1) B.wait(0.1);
@@ -400,8 +414,9 @@ await runBot('route-touch', async ({opt, log, check, shot, ev}) => {
         if (!B.free(g.frame, g.body.pos)) bad.push([id, 'the feet are in a solid']);
         if (Math.hypot(g.body.pos[0] - spot.pos[0], g.body.pos[2] - spot.pos[2]) > Math.max(1.5, Math.hypot(spot.exit[0] - spot.pos[0], spot.exit[2] - spot.pos[2]) + 0.1)) bad.push([id, 'thrown away from it']);
       }
-      return {n, taken, how, bad};
+      return {n, taken, behind, how, bad};
     }, kind);
+    log(`every ${kind}`, {n: all.n, taken: all.taken, behind: all.behind, how: all.how});
     check(kind === 'bed' ? 'every bed: lie down, the pack opens over the knees, it shuts, up on free floor' : 'every seat: sit down, the pack opens, it shuts, up on free floor', all.n > 30 && !all.bad.length, {...all, bad: all.bad.slice(0, 20)});
   }
 });

@@ -289,6 +289,8 @@ pub struct Law {
     /// What the garrison's squads were told last: "war", "wanted", "held"
     /// or "free".
     war: &'static str,
+    /// Wanted away from the moon: the story of the arrest begins there.
+    pub(crate) later: bool,
 }
 
 impl Law {
@@ -670,11 +672,11 @@ impl World {
             return None;
         }
         let e = self.person_at()?;
-        let r = sub(e, MOON_CENTER);
-        if len(r) > R_M + 6_000.0 {
-            return None;
+        if !World::on_moon(e) {
+            // In the city and on the stations: where something watches at all.
+            return self.watch_up(e).map(|up| (mad(e, up, -0.25), None));
         }
-        Some((mad(e, norm(r), -0.25), None))
+        Some((mad(e, norm(sub(e, MOON_CENTER)), -0.25), None))
     }
 
     /// Is the way between two points free of walls, floors and ground? Glass
@@ -765,8 +767,14 @@ impl World {
         dot(sun, up) > 0.0 && self.law_clear(mad(p, up, 0.3), mad(p, sun, 160.0))
     }
 
-    /// Everybody whose eyes may reach a point, the nearest first, at most six.
+    /// Everybody whose eyes may reach a point, the nearest first: every guard
+    /// and camera, and six of the others.
     pub(crate) fn law_watchers(&self, at: V3) -> Vec<Witness> {
+        self.law_eyes(at, 6)
+    }
+
+    /// The same with so many of the others.
+    pub(crate) fn law_eyes(&self, at: V3, others: usize) -> Vec<Witness> {
         let see = &self.region.law.data.see;
         let max = see.light_m * see.car_k + 4.0;
         let mut out: Vec<(f64, Witness)> = Vec::new();
@@ -870,11 +878,23 @@ impl World {
                 ));
             }
         }
+        // Cameras, the people of the first places, who is on duty (watch.rs).
+        out.extend(self.watch_eyes(at, max));
         let scared = &self.region.law.scared;
         out.retain(|(_, w)| scared.get(&w.id).is_none_or(|t| *t < self.t));
         out.sort_by(|a, b| a.0.total_cmp(&b.0));
-        out.truncate(6);
+        let mut n = 0;
+        out.retain(|(_, w)| {
+            let own = matches!(w.kind.as_str(), "guard" | "squad" | "camera");
+            n += usize::from(!own);
+            own || n <= others
+        });
         out.into_iter().map(|x| x.1).collect()
+    }
+
+    /// Does somebody of a place sit on their heels, hit by the player?
+    pub(crate) fn law_hurt(&self, id: &str) -> bool {
+        (self.region.law.hurt.get(id)).is_some_and(|t| self.t < *t)
     }
 
     /// A car of the garrison's own squads (squads.rs) with people in it.
@@ -887,10 +907,13 @@ impl World {
     }
 
     /// Does this witness see a point now? One who is alarmed turns after it.
-    fn law_sees(&self, w: &Witness, p: V3, lit: bool, car: bool) -> bool {
+    pub(crate) fn law_sees(&self, w: &Witness, p: V3, lit: bool, car: bool) -> bool {
         let see = &self.region.law.data.see;
         let (reach, deg) = if w.kind == "camera" {
-            (see.camera_m, see.camera_deg)
+            // Each camera has its own coverage (watch.rs).
+            let own = self.watch_reach(&w.id);
+            let (m, deg) = own.unwrap_or((see.camera_m, see.camera_deg));
+            (if lit { m } else { m * 0.6 }, deg)
         } else {
             (if lit { see.light_m } else { see.dark_m }, see.angle_deg)
         };
@@ -912,6 +935,10 @@ impl World {
     /// Does a radio at this point reach the register: the relay, or a node
     /// with a link of its own?
     pub(crate) fn law_link(&self, p: V3) -> bool {
+        // The city and the stations have the register in the house.
+        if !World::on_moon(p) {
+            return true;
+        }
         let link = &self.region.law.data.link;
         let q = self.region.geo.xz(p);
         let far = |c: [f64; 2]| (c[0] - q[0]).hypot(c[1] - q[1]);
@@ -932,6 +959,10 @@ impl World {
 
     /// The name of the place (or the road) round a point: (id, name).
     pub(crate) fn law_where(&self, p: V3) -> (String, String) {
+        if !World::on_moon(p) {
+            let h = self.watch_here(p);
+            return h.map_or_else(|| (String::new(), "Рейс".into()), |h| (h.place, h.name));
+        }
         let q = self.region.geo.xz(p);
         let d = &self.region.data;
         // A place of the first file has its flat ground there.
@@ -1026,6 +1057,15 @@ impl World {
                 {
                     w.look = sub(p, w.pos);
                 }
+                // A camera that was put out has seen nothing that anybody reads.
+                if !self.watch_moves(&mut w) && w.state != "quiet" {
+                    let told = w.state == "call";
+                    w.state = "quiet".into();
+                    if told {
+                        let (a, b) = ("Доклад не прошёл: камера погасла", "записи не будет");
+                        self.law_no_report(d, &w, "dark", a, b);
+                    }
+                }
                 let sees = shape.is_some_and(|(p, car)| self.law_sees(&w, p, lit, car.is_some()));
                 match w.state.as_str() {
                     "look" => {
@@ -1102,10 +1142,15 @@ impl World {
                 self.region.law.last_seen = Some(p);
             }
             if d.kind == "seen" {
+                let who = if World::on_moon(d.at) {
+                    "патруль едет сюда"
+                } else {
+                    "сюда идёт охрана"
+                };
                 self.law_say(
                     &w.name,
                     &format!("{}: «Вижу разыскиваемого»", w.name),
-                    "патруль едет сюда",
+                    who,
                     "alarm",
                     Some(w.pos),
                 );
@@ -1128,6 +1173,29 @@ impl World {
             .get(&w.kind)
             .copied()
             .unwrap_or(12.0);
+        // A camera has its own delay; now and then it does not make it out, and
+        // some of them somebody pays for (watch.rs).
+        match self.watch_report(&w.id, &d.id) {
+            Some(Ok(s)) => w.total_s = s,
+            Some(Err(why)) => {
+                w.state = "quiet".into();
+                self.fact(
+                    "camera_silent",
+                    json!({"deed": d.id, "id": w.id, "place": w.place, "why": why}),
+                );
+                let more = |x: &Witness| matches!(x.state.as_str(), "call" | "wait");
+                if d.kind != "seen" && !d.wits.iter().any(more) {
+                    let (a, b) = if why == "bought" {
+                        ("Камера видела вас и молчит", "эту запись никто не смотрит")
+                    } else {
+                        ("Камера вас не разглядела", "записи не будет")
+                    };
+                    self.law_say("", a, b, "ok", Some(w.pos));
+                }
+                return;
+            }
+            None => {}
+        }
         w.left_s = w.total_s;
         if d.kind == "seen" {
             return;
@@ -1207,7 +1275,9 @@ impl World {
         } else {
             format!("Записано: {}", def.short)
         };
-        let b = if def.level > 1 {
+        let b = if def.level > 1 && !World::on_moon(at) {
+            "вас ищет охрана порта".to_string()
+        } else if def.level > 1 {
             "гарнизон высылает патруль".to_string()
         } else {
             format!("оплатить за {min}: Tab — Допуск")
@@ -1257,7 +1327,10 @@ impl World {
             self.region.law.status = "wanted".into();
         }
         if was < 2 {
-            if !self.story_active("prison") {
+            // In the city nobody drives to the prison: that waits for the moon.
+            let moon = self.person_at().is_none_or(World::on_moon);
+            self.region.law.later = !moon;
+            if moon && !self.story_active("prison") {
                 let _ = self.story_begin("prison");
             }
             self.story_done("law_wanted");
@@ -1533,6 +1606,10 @@ impl World {
         let Some((p, car)) = self.law_shape() else {
             return;
         };
+        let calm = self.guard.state.is_empty() && self.t - self.guard.since > 45.0;
+        if !World::on_moon(p) && !calm {
+            return;
+        }
         let lit = self.law_lit(p);
         let wits: Vec<Witness> = self
             .law_watchers(p)
@@ -1909,7 +1986,7 @@ impl World {
     // ----- the debugger's starts -----
 
     /// The register as it was at the start, no patrol, nobody watching.
-    fn law_clean(&mut self) {
+    pub(crate) fn law_clean(&mut self) {
         self.law_hide_all();
         let start: BTreeMap<String, i64> = self
             .region
@@ -1939,6 +2016,7 @@ impl World {
     /// prison's own starts there is a record that brought the player there.
     pub(crate) fn law_before_setup(&mut self, scenario: &str, stage: &str) {
         self.prison_forget();
+        self.watch_calm();
         let l = &self.region.law;
         if l.status != "free" || !l.patrol.state.is_empty() || !l.deeds.is_empty() {
             if self.law_holds() {
@@ -1964,6 +2042,7 @@ impl World {
     /// Before any other jump of the debugger: who is held (the arrest, the
     /// ride, a term) is free first. Who is wanted stays wanted.
     pub(crate) fn law_before_warp(&mut self) {
+        self.watch_calm();
         if self.law_holds() || self.prison_holds() {
             self.law_before_setup("", "");
         }

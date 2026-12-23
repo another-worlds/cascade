@@ -25,7 +25,7 @@ impl World {
     }
 
     /// Nobody of the part is in the world.
-    fn squads_none(&mut self) {
+    pub(crate) fn squads_none(&mut self) {
         if !self.region.squads.convoy.phase.is_empty() {
             self.convoy_over();
         }

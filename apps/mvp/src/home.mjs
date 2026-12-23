@@ -89,7 +89,10 @@ export function createHome({game, view, places, work}) {
     const l = st.lift;
     const y0 = l.y;
     if (l.phase === 'closing') {
-      l.doors = Math.max(0, l.doors - dt / 1.1);
+      // Who stands on the sill is taken in first: the leaves meet behind the back, they do not push out.
+      const b = g.body, clear = cx0 + 0.05 + BODY.radius + 0.03;
+      if (inCar() && b.pos[0] < clear) b.pos[0] = Math.min(clear, b.pos[0] + dt * 1.6);
+      else l.doors = Math.max(0, l.doors - dt / 1.1);
       if (l.doors <= 0) { l.phase = 'moving'; l.v = 0; }
     } else if (l.phase === 'moving') {
       const goal = L.floors[l.target];

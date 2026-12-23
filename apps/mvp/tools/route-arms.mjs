@@ -242,15 +242,14 @@ await run(async (first) => {
       return {mid, t, spares: was - B.R.W.fight.data.fighter.spares, left: B.R.st.arms.guns.rifle.left};
     });
     check('перезарядка видна: левая рука меняет ячейку', load.mid.reload > 0 && load.mid.left && load.spares === 1 && load.left > far.left, load);
-    await step('дробовик из рюкзака', (B) => {
-      const H = B.R.hands; B.key('KeyI'); B.until(() => H.pack.on && H.pack.st.phase === 'on', 4, 'the pack opens');
-      B.key('KeyG'); B.go(1.2); const e = H.store.placed.find((x) => x.kind === 'shotgun');
-      if (!e) B.stop(`no shotgun in the pack: ${H.store.placed.map((x) => x.kind)} ${B.say()}`);
-      const said = B.grab(e);
-      B.key('KeyI'); B.until(() => !H.pack.on && !B.g.pose, 4, 'the pack closes'); B.go(0.8);
-      if (B.hand()?.kind !== 'shotgun') B.stop(`in the hand: ${JSON.stringify(B.hand()?.kind)} ${B.say()}`);
-      return {hand: B.hand().kind, said, sling: B.R.st.person.sling?.kind ?? null};
+    // Three long ones are the hand and the two mounts on the back: key 2 goes round them (ADR 0090).
+    const round = await step('дробовик с крепления за спиной', (B) => {
+      const back = () => { const p = B.R.st.person; return [p.sling?.kind ?? null, p.sling2?.kind ?? null]; }, was = back();
+      let n = 0; for (; n < 4 && B.hand()?.kind !== 'shotgun'; n++) { B.key('Digit2'); B.go(1.4); }
+      if (B.hand()?.kind !== 'shotgun') B.stop(`in the hand: ${JSON.stringify(B.hand()?.kind)} on the back: ${back()} ${B.say()}`);
+      return {hand: B.hand().kind, presses: n, was, back: back()};
     });
+    check('клавиша 2 меняет ствол в руке на висящий, ни один не пропал', round.was.includes('shotgun') && [round.hand, ...round.back].sort().join() === 'carbine,rifle,shotgun', round);
     const wide = await step('дробовик на 50 метров', (B) => { const to = B.in('works', [40.6, 1.6, -72.6]); B.aim(to, 0.8); B.shot(to); B.go(1); return B.series('l50'); });
     check('дробовик на 50 метров бесполезен', wide.hits <= 1, wide);
     await step('в зал', (B) => { B.M.input({Mouse2: false}); const t = B.walk([39.35, 0, -58.2], 0.3); return {t}; });

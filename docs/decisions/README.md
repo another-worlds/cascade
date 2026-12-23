@@ -90,8 +90,12 @@ stays free for the next ones. 0097 to 0099 are left to the branches beside 0100.
 | [0086](0086-an-estimate-between-the-ports.md) | Between the ports the trade is an estimate, and every number of it leaves a trace that a player meets | proposed, 2026-12-23 |
 | [0087](0087-a-city-is-read-from-its-own-data.md) | The map of a city and of a station is made from the place itself, and any district opens from anywhere | proposed, 2026-12-24 |
 | [0088](0088-a-chamber-between-the-air-and-the-vacuum.md) | A chamber stands between the air and the vacuum, and it works by itself; curtains of air in the gates | proposed, 2026-12-24 |
+| [0089](0089-a-store-of-ones-own-at-every-large-place.md) | A store of one's own at every large place: a hatch, a belt to the vault, and a post that really travels | proposed, 2026-12-24 |
 | [0090](0090-nothing-is-part-of-the-player.md) | Nothing is part of the player: the carbine and the multitool are things, and a length decides where a thing goes | built, the scheme agreed with Alex, 2026-12-24 |
 | [0091](0091-a-long-weapon-is-its-joints-and-its-units.md) | A long weapon is its joints and its units: what folds is folded by hand, the rest goes together on a case that is a bench | built, Alex has not looked, 2026-12-24 |
+| [0092](0092-a-shop-is-a-room-with-things.md) | A shop is a room with real things on its shelves, and the shelves are the port's store | proposed, 2026-12-24 |
+| [0093](0093-every-unit-opens-in-its-own-way.md) | Every kind of broken unit opens in its own way: data in the core, a shape on the page, a motion of the hand | proposed, 2026-12-24 |
+| [0094](0094-a-place-sees-with-things.md) | A place sees with things: rules about weapons, cameras, frames, and what each of them misses | proposed, 2026-12-24 |
 | [0095](0095-nobody-is-immortal.md) | Nobody is immortal: everyone in a place has health, belongings and somebody who comes after them | built, the numbers not seen by Alex, 2026-12-24 |
 | [0096](0096-the-mine-lies-in-a-crater.md) | The mining outpost lies on the floor of a small crater: a place may have a wall of ground round it | built, not seen by Alex, 2026-12-24 |
 | [0100](0100-one-command-for-the-checks.md) | One command for the checks, three depths: after a change, before a push, before branches are joined; what is played follows from what was touched | built, not seen by Alex, 2026-12-24 |

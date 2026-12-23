@@ -56,15 +56,19 @@ are poses in the frame of the vehicle or the place.
 | `…/region/tare.rs`, `tare/hand.rs` | containers: condition, cold, seals, racks, charges that go off; the canister, the thermal bag, the hard case (ADR 0069) |
 | `…/region/vehicle.rs` | ground vehicles |
 | `…/region/person.rs` | things, hands, belt, pack, water, air |
+| `…/region/store.rs`, `data/mvp-stores.json` | the person's own stores: hatches, the belt under the floor, the post between the places (ADR 0089) |
 | `…/region/folk.rs`, `data/mvp-folk.json` | the people of all places, the crowds of the city and the station too: health, death, the body with what they had on them, who comes after them (ADR 0095) |
 | `…/region/daily.rs`, `toss.rs`, `data/mvp-daily.json` | the everyday things of the rooms (switches, sinks, tea, stoves, drawers, notes, foam); what falls, rolls and is knocked |
 | `…/region/locks.rs`, `data/mvp-locks.json` | the chambers between the air and the vacuum: pressure, pumps, two doors, the lever; the curtains of air (ADR 0088). The data is **generated** by `tools/gen-locks.mjs` |
 | `…/region/labour.rs` | work of the chain: mine face, intake, furnace, press, planter |
 | `…/region/shift.rs` | the pump at «Ледник» (find, mend, run) and the sorting shift at «Перевал» |
 | `…/region/forge.rs` | the big bench, modules, weapons, deep repair |
+| `…/region/nodes.rs`, `data/mvp-nodes.json` | the mechanisms of broken units: their motions in order, what each needs, where they sit on every vehicle (ADR 0093) |
 | `…/region/arms.rs`, `arms/*.rs`, `data/mvp-arms.json` | weapons as things: cells, heat, the racks and the desks, what is thrown, what the fallen leave (ADR 0082) |
+| `…/region/shops.rs`, `data/mvp-shops.json` | the shops of the city, of the main station and of the ring: shelves out of the port's store, tills, theft, one's own sold; their walls lie over `mvp-places.json` (ADR 0092) |
 | `…/region/gunkit.rs`, `data/mvp-gunkit.json` | the length of a weapon by its parts, folding, a weapon in units and the portable micro-bench (ADR 0091) |
 | `…/region/law.rs` | reputation, crimes, witnesses, records, fines, wanted, arrest; `law/amends.rs`: work instead of a fine, the way back to a good name |
+| `…/region/watch.rs`, `watch/frames.rs`, `watch/duty.rs`, `data/mvp-watch.json` | what a place sees and minds: its rule about weapons, cameras and their boxes, frames at the entrances, cupboards for weapons, the men on duty (ADR 0094) |
 | `…/region/prison.rs` | the sentence and the work in «Тишина», the way out, the register's hack; `prison/next.rs`: the next step that is true now, what a capture takes and leaves; `prison/day.rs`: the meal, the count, the guard who looks away |
 | `…/region/squads.rs` | raids, patrols, convoys |
 | `…/region/story.rs`, `crates/cascade-core/data/mvp-stories.json` | the stories' steps |
@@ -85,6 +89,7 @@ are poses in the frame of the vehicle or the place.
 | `…/src/region/vehicles.mjs` | placing and driving vehicles |
 | `…/src/region/vehicle-models.mjs` | the models: `buildVehicle(kind, livery)` |
 | `…/src/region/hands.mjs`, `things.mjs` | taking, carrying, drinking; the things' meshes |
+| `…/src/region/stores.mjs`, `stores/*.mjs` | the cabinet «Хранилище» at every hatch, its screen, the hand that lays a thing on the rollers |
 | `…/src/region/tare.mjs`, `tare/*.mjs`, `net/crates.mjs` | the seven containers: bodies and doors, displays, what lies in them, the blast; the models of the canister, the bag and the case |
 | `…/src/region/rest.mjs`, `lean.mjs` | sit, lie, stand up; lean on an edge or against a wall |
 | `…/src/region/daily.mjs`, `daily/*.mjs` | the everyday things under the hand |
@@ -93,6 +98,9 @@ are poses in the frame of the vehicle or the place.
 | `…/src/region/locks.mjs`, `locks/look.mjs`, `locks/sounds.mjs` | the chambers on the page: who opens a leaf, lamps, panels, vents, the hiss that dies with the air; the curtains of air |
 | `…/src/region/net.mjs`, `labour.mjs`, `shift.mjs`, `forge.mjs`, `law.mjs`, `prison.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
 | `…/src/region/arms.mjs`, `arms/*.mjs`, `forge/long.mjs`, `forge/targets.mjs` | the shotgun, the submachine gun and the rifle in the hands, throws, racks, the desk; their shapes; the targets of both lanes |
+| `…/src/region/shops.mjs`, `shops/*.mjs` | the shops' rooms, shelves, plates, tills, signs and sellers; noodles, buns and cups in the hands |
+| `…/src/region/nodes.mjs`, `nodes/*.mjs`, `forge/repair.mjs` | the seven mechanisms of broken units and the convoy's wheel at the roadside, their signs from outside, the tester beside them, their sounds; the hands that work them |
+| `…/src/region/watch.mjs`, `watch/*.mjs` | the cameras on the walls, the boxes that feed them, the frames, the cupboards, the boards with the rule, who is on duty, who steps back from a weapon |
 | `…/src/region/gunkit.mjs`, `gunkit/*.mjs` | folding in the hands, the case that is a bench, units off and on; every weapon as it is now, with its true box, wherever it lies |
 | `…/src/region/dust.mjs`, `cars/driver.mjs`, `cars/sounds.mjs` | dust, smoke, steam and sparks for everybody; the bots' driver; the vehicles' sounds |
 | `…/src/wrist/*` | the wristband's apps and the star map |
@@ -136,7 +144,7 @@ Helpers of the hub: `self.actor_pos(a)?` (the eyes, system frame),
 `self.region.roads.along(&route, s, right)`, `self.t` (world seconds).
 A refused act returns `Err("причина по-русски")`; the page shows it.
 Acts are named by their part: `law_…`, `forge_…`, `net_…`, `labour_…`,
-`vehicle_…`, `thing_…`, `person_…`, `squad_…`, `story_…`, `use_…` (the everyday things).
+`vehicle_…`, `thing_…`, `person_…`, `shop_…`, `squad_…`, `story_…`, `use_…` (the everyday things).
 
 Other parts talk through these calls (each owner keeps the signature):
 
@@ -181,6 +189,10 @@ The data file as it is, with `roads` replaced by the graded ones: `[{id, name,
 a, b, class, width, danger, hidden, len, pts: [[x, z, height], …]}]` (a point
 every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
 
+`store: {litres, cm, size, open, stores: {id: {name, short, port?, node?}}, hatches: [{id,
+store, place, name, pos, yaw, way, sys, s}]}`: the person's stores and every hatch of
+them, in the district and outside it; `s`: so many seconds a thing is on the belt.
+
 ## `region_state()`: the changing part, about 5 Hz
 
 ```
@@ -212,10 +224,14 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
             veins: {'place/spot': {rev, gone: [lump]}}, mined, held },   // rev: the face changed, ask `labour_look`
   forge:  { bench: {order: {recipe, kind, phase, parts, need, job}, stock, prices, spares, result, gauge},
             stand, range: {target, fired, shots, hits, group_cm, weapon}, faces: {target: the same}, gun: {range, every, damage, …}, pistol, fitted, bonus,
-            items: [{id, kind: 'module'|'weapon', rows, module}], jobs: […], repairs: [{id: '<car>/<part>', a, b, live, open, units, …}] },
+            items: [{id, kind: 'module'|'weapon', rows, module}], jobs: […], 
+            repairs: [{id: '<car>/<part>', machine, a, b, live, steps: [n], open, bolts, units: {unit: 'new'|'out'}, health, kit, shop, …}] },   // steps: how many times each motion is made; open: all of them; a unit not named is the old one
   arms:   { guns: {kind: {gun, left, name, parts, heat, hot_until}}, cells: {thing: units}, unpaid: {thing: {shop, slot, price, name}},
             shops: [{id, place, name, shut, goods: [{i, rack, id, kind, name, price, q}]}], sell: {shop, items: [{id, name, price, next} | {…, why}]},
             flying: [{id, kind, t0, boom, at, from}], clouds: [{id, at, r, t0, t1, grow}], cook, stun: {t0, until, k, at} | null, loot: [thing] },
+  shops:  { unpaid: {thing: {shop, f, i, price, name, left}},                      // f: the id of a shelf, i: its place
+            list: [{id, shut, alone, who, goods: [{f, i, id, kind, name, price, g, ml, tea, module, q, hot, used}], empty: {'<f>#<i>': why},
+                    sell: [{id, name, kind, q, price, next} | {…, why}] | null, store: {good, n, cap, k} | null}] },   // within 70 m; sell: at the till; who: the seller's name; alone: they are dead, the till is locked
   gunkit: { turn: {thing, folded, t0, t1} | null,          // a weapon that folds in the hand now; `folded`: what it will be
             benches: {<thing id>: {open, gun: thing | null, cell: [left, holds] | null, missing: name | null}} },   // within 70 m; what the clamps hold, its charge, the unit without which it does not fire
   law:    { rep: {org: n}, rank: {org: name}, wanted: {org: 0…3}, fine, crimes: […],
@@ -227,6 +243,17 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
             amends: {org: {t, until, left_s, jobs, paid, fine, left, need, last, steps}},   // work instead of a fine, now; a record: `work: true`, then `worked`
             jobs: [{id: 'amends_<org>', node, org, title, text, button?, act, drop, …}],   // rows of the boards
             patrol: {state: 'call'|'search'|'order'|'chase'|'arrest'|'board'|'ride'|'gate'|'leave', cars: [id], dist, sees, eta_s, left_s, yield, officer, door, way_left_m} | null },
+  watch:  { rule: {id: 'free'|'carried'|'packed', text, place, name, org} | null, drawn: name|null, open: name|null,   // a weapon in the hand; one on view
+            breach: {kind: 'drawn'|'open', what, left_s, total_s, fine, by, name, says, seen, done} | null,
+            aim: {id, name, k: 0…1} | null,
+            ask: {frame, what: 'ask'|'open'|'round', name, says, left_s, total_s, price, locker} | null,
+            cams: [[id, yaw, pitch, see: 0|1|2, off: ''|'cover'|'shot'|'power']],   // of this place, nearer than 90 m; radians
+            frames: {id: ''|'clean'|'pass'|'alone'|'ask'|'open'|'round'}, off: [box], lockers: {id: [kind]},
+            duty: [{id, pos, yaw, st: ''|'go'|'fix'|'back', job}] },
+  store:  { n: {<store>: [things, litres]},   // what lies where
+            gates: {<hatch>: {lies, moves: {thing, out, t0, t1} | null, queue: [{thing, s}]}},   // only the busy ones
+            way: [{id, from, to, things: [{id, kind, name}], by, late, s, k, credits}],   // by: who carries it now, in words
+            items?: {<store>: [thing]}, inside?: {<bag>: [{id, kind, name, g}]} },   // only within 14 m of a hatch
   prison: { phase: 'none'|'intake'|'held'|'served'|'escaped'|'escort', section, left_s, grate: {open, k}, screws: [0…1], lever: {k, open}, pump: {loud, left_s},
             guards: [{id, pos, yaw, v, duty, meter}], guide, alarm, light, card, hinted, note, caught, tries, chase, hack, locked: [door], …,
             next: {text, target, at} | null,       // the step that is true now
@@ -305,6 +332,53 @@ town hurts them: they sit on their heels for a while, or die (`region/folk.rs`,
 «What the people of the places give» below). It is a crime `wound` or `murder`; shots, a
 wound and a death within 20 seconds are one deed under its gravest name. In a
 fight for one's own life nobody asks about a stray bolt.
+
+### What a place sees and minds (`watch`, ADR 0094)
+
+A place has a rule about weapons (`mvp-watch.json`, `sites` and `zones`):
+`free`, `shop` (a weapon in the hand is what one comes for, aiming at people is
+not), `carried` (on the back or at the hip, not in the hand), `packed` (not on
+view at all). A weapon is on view in the hand, on both mounts of the back and at
+the hip; in a pack, a case or a crate only a frame feels it. The multitool and
+the drill are no weapons. `watch_here(p)` says which rule holds at a point.
+
+Everybody who sees is one list, `law_eyes(at, max)`: the people of the places
+(`folk.rs`, ADR 0095), guards, soldiers, drivers, cameras (`cam:<id>`). `law_sees` asks one of them, `law_crime` tells
+the law, off the moon too: there the hands of the law are `guard.rs`
+(`guard_called(place, why)`), and the patrol and the prison wait on the moon.
+
+The two men on duty (`duty` of the data) are people of the same list with a key
+`<place>/<id>`: they can be hit. Dead: `down` in `watch.duty`, nobody asks at
+the frame, a dark camera is switched on from afar. A part that draws a person of
+its own gives him to the others by `R.folk.add(place, key, p, y, null, crowd)`.
+
+A camera and a frame have four knobs in the data: coverage, delay, accuracy,
+honesty. `everything_hangs_on_a_wall_that_is_there` (Rust) says which camera,
+box, board or frame hangs in the air, looks into a wall or cannot be reached:
+run it after a change of the places.
+
+| Act | What the hands do |
+| --- | --- |
+| `watch_hand {aim, dir}` | the page's news of a weapon in the hand, five times a second: over the sights or not, where it points. No act of the player: it is not logged |
+| `watch_show {}` | the bag on the desk of the frame that asks: a small record for a hidden weapon, stolen and forbidden things stay there |
+| `watch_pay {}` | a word and money, where somebody takes it → `{taken, credits?}` |
+| `watch_locker {id}` | the weapons into the cupboard; with none on the person, back → `{in, things}` |
+| `watch_cut {id}` | the lever of a camera box, down or up → `{on}` |
+| `watch_cover {id}` | a cloth on a lens, or off → `{on}` |
+
+The facts: `watch_warn {place, kind, what, by, name, id, at, voice, says, s}`,
+`watch_ok {place, kind, done}`, `watch_aimed {place, id, name, at, how:
+'hands'|'run'|'guard', says, s}`, `watch_pass {frame, place, rings, missed}`,
+`watch_ring`, `watch_ask {frame, place, what, name, id, at, says, s}`,
+`watch_round {frame, place, seen}`, `watch_back`, `watch_run`, `watch_shown
+{frame, arms, ammo, taken, worn}`, `watch_refused`, `watch_bribe`,
+`watch_locker {locker, in, things}`, `camera_off {id, how: 'power'|'cover'|
+'shot', at}`, `camera_on {id}`, `camera_silent {deed, id, place, why}`,
+`watch_duty {id, place, job, what, says, at}`. The starts are the scenario
+`watch`: `court`, `frame`, `round`, `gate`, `blind`, `station`, `prison`.
+
+The crimes of it (`mvp-law.json`): `brandish`, `open_arms`, `threat`,
+`hidden_arms`, `smuggle`, `dodge`, `blind`.
 
 Work instead of a fine (`law/amends.rs`, ADR 0063) knows no other part: a wage
 is a fact `money` from a node to the player whose `why` begins with a word of
@@ -412,6 +486,29 @@ good, lost_g, at, r, by}`, `tare_swept {item, good, g}`, `tare_charged`, `tare_g
 quality, lost, why}`. The debugger's scenario is `cargo`: `yard`, `truck`, `warm`,
 `charge`, `seal`, `hand`.
 
+The person's own stores (`store`, ADR 0089), the eyes within 2.6 m of the hatch's
+mouth. One store a place, reached from every hatch of it: a cubic metre, a thing up to
+1,5 m long, free. A thing there has `loc: {at: 'store', place}`; a death and an arrest do
+not touch it. Food does not age there.
+
+| Act | What the hands do |
+| --- | --- |
+| `store_put {hatch, thing?}` | what the hand holds onto the rollers: the door shuts, the belt takes it. A bag or a box goes with all that is in it. What was not paid for does not go in |
+| `store_call {hatch, thing}`, `store_cancel` | the thing comes up to this hatch: `{s}`; up to eight, one after another. Called at another hatch, it goes there. What nobody takes goes back after 90 s with nobody near |
+| `store_take {hatch, thing?, to?: 'stow'}` | off the rollers into the hand; `stow`: past a busy hand to its place on the body |
+| `store_unpack {hatch, thing}` | everything out of a bag or a box onto the shelves: `{things}` |
+| `store_quote {hatch, thing}` | what the post asks: `{from, to: [{store, short, credits, s, joins, why}]}`, for a thing that lies elsewhere only this place |
+| `store_send {hatch, thing, to?}` | paid and on its way; a thing that lies in another store comes here |
+
+Facts: `store_put`, `store_called`, `store_ready {hatch, thing}`, `store_back`,
+`store_cancelled`, `store_taken`, `store_unpacked`, `store_sent {parcel, from, to, credits,
+s}`, `store_rides {parcel, by}`, `store_late`, `store_arrived {parcel, store, short,
+things, names}`. The post rides with what leaves anyway: a truck of the network from node
+to node, a boat of the lanes from port to port; if nothing leaves for a minute, its own
+van or boat goes. A wreck makes a parcel late, never lost. The debugger's scenario is
+`stores`, its stage a store: `city`, `station`, `belt_station`, `settlement`, `hub`,
+`works`, `garrison`, `farm`, `camp`.
+
 ## `lanes()`: the ports and the boats between them
 
 An estimate over the district (ADR 0086), asked for at most once a second and only while
@@ -463,6 +560,7 @@ name?, …}`. Kinds and their fields:
 | `tap` | a water tap: `pos` its mouth, `yaw` out of the wall; `free: true` or a price per litre |
 | `shelf`, `table` | a surface for things: `pos` centre, `size: [w, d]`; `things: [{kind, at: [x, z], …}]` that lie there at the start |
 | `locker` | storage for the person: `pos`, `yaw`, `owner` |
+| `store` | a hatch of the person's store (the generator: `P.store(…)`): `pos` the middle of its face, `foot` the foot of the wall behind it, `yaw` out of the wall, `name`, `store`, `way` metres of belt to the vault. The cabinet is 1,6 m wide, 2,16 m high, 0,74 m deep; outside the district they stand in `data/mvp-stores.json` |
 | `face` | ore to mine by hand: `pos`, `normal`, `good`, `size: [w, h]` |
 | `intake` | a hopper that takes chunks and ingots: `goods: […]` |
 | `machine` | a machine with work: `machine` (its id in the recipe), `type` (pump, furnace, press, saw, sorter, filler, planter), `panel: [x, y, z]`, `in`, `out` |
@@ -578,6 +676,16 @@ sources for the fixed pool (`game/lights.mjs`).
 | `thingMesh(kind, data)`, `thingShell(group)` (`things.mjs`) | the model of a thing; one geometry of it for an outline |
 | `store.place(tag, [{d, p, q, f?, mid?, may?}])` (`R.hands.ctx.store`) | draws the things of a shelf, a locker or a clamp; with `f`, a frame, `p` and `q` are its own and fly with it |
 
+### What the stores give (`R.stores`)
+
+| Call | Meaning |
+| --- | --- |
+| `R.stores.list`, `.byId(id)` | the hatches: `{id, store, place, name, pos, n, f, far, mouth(), t}`; `far` metres from the eyes, `t` its screen, one of `R.screens` under the hatch's id |
+| `R.stores.brief()` | what lies where, for a list: `{rows: [{id, short, name, n}], way: {n, s} \| null}`, the fullest first |
+| `R.stores.gate(h)`, `.phase(h, thing)` | what the hatch does now; where a thing is on its way: `{is: 'lies'\|'up'\|'down'\|'comes', s, k}` or null |
+| `R.stores.X.items(store)`, `.inside(thing)`, `.way()` | the things of a store (near a hatch), of a bag in it, what is under way |
+| `R.stores.mapPoints` | every hatch as a mark «Хранилище» of the wristband's map (kind `store`) |
+
 ### What the chambers give (`R.locks`)
 
 | Call | Meaning |
@@ -625,17 +733,47 @@ In the core: `World::near` (`free`, `strike`, `wedged()`), and every solid of
 | Call | Meaning |
 | --- | --- |
 | `R.forge.bench.next()` | the next move at the bench in at most eight words: `{say, here, sub, at, slot}`; its wall, its screen and the lamps show the same |
-| `R.forge.bench.pointOf(what, slot, i)`, `.repair.pointOf(id, what, k)`, `.range.pointOf(…)`, `.fit.pointOf(…)` | the system point of what a hand touches there: the bots look at it |
-| `R.forge.busy()` | the dot is on a service box or a module's place: E belongs to it |
+| `R.forge.bench.pointOf(what, slot, i)`, `.range.pointOf(…)`, `.fit.pointOf(…)` | the system point of what a hand touches there: the bots look at it |
+| `R.forge.busy()` | the dot is on a broken unit or a module's place: E belongs to it |
 | `forge_choose {recipe, opts, job?}`, `_buy {good}`, `_load`, `_start`, `_place {slot, off, turn}`, `_fasten {slot, k}`, `_arm`, `_check`, `_take`, `_cancel` | from the choice to the thing in the hand |
 | `forge_open`, `_strip {slot}`, `_spare {part}`, `_insert {thing?}` | a weapon in the cradle: a unit off, another one on |
 | `forge_fit {thing, car?}`, `_unfit {thing}`, `_stand`, `_stand_take`, `_target` | a module on the suit, a vehicle or the ship; the test stand; a clean target |
-| `forge_repair_look`, `_measure {at}`, `_power {on}`, `_open {open}`, `_bolt`, `_pull {unit}`, `_put {unit, how}`, `_test`, `_patch`, `_swap`, all with `{id}` | the deep repair of a vehicle's part (ADR 0066) |
+| `forge_repair_look`, `_measure {at}`, `_power {on}`, `_step {step?, back?}`, `_open {open}`, `_bolt`, `_pull {unit}`, `_put {unit, how}`, `_test`, `_patch`, `_swap`, all with `{id}` | the deep repair of a vehicle's part (ADR 0066, 0093) |
 | `forge_job_take {id}`, `_job_hand {id}`, `_job_drop {id}` | the paid jobs of the bench; `kind`: `repair`, `module`, `weapon` |
 
 In the core others ask `forge_bonus(target, what)` (a factor, 1.0 without a module),
 `forge_gun(kind)` (the numbers of the player's weapon) and `forge_at_range(from, to)`
 (a shot inside the lane troubles nobody).
+
+### What the mechanisms of broken units give (`R.forge.repair`)
+
+A broken part of a vehicle (`battery`, `motor`, `cooler`, `computer`, `steer`, `gun`,
+`wheel_*`) is a mechanism of its own on the body. Its motions are data:
+`region().forge.nodes` = `{kinds: {kind: {name, power, steps: [{id, name, n, s, power:
+'any'|'off'|'on', why, open, shut}], lock, reads: {a, b}, units: {unit: {open}}}},
+places: {vehicle: {kind: {p, yaw, pitch?, s, hang?}}}, jobs: {tire: {name, steps}}}`.
+`reads` and `units.open` count steps. `p` is on the outer face of the body, and for `wheel`
+metres from the wheel's middle outward, clear of the vehicle's own hub; `hang`: the free side
+where the tester goes, in the mechanism's metres (+x to the person's right, +z to him).
+
+| Call | Meaning |
+| --- | --- |
+| `forge_repair_step {id, step?, back?}` | the next motion, or the last one back. The answer and the fact `repair_step`: `{step, n, of, back, open, shut}`. It refuses with the reason: under power, without it, out of order, over an empty seat |
+| `forge_repair_open {id, open}` | all the motions that are left, at once: for the bots and the workshop's men |
+| `.next(id)` | the next move at a mechanism with the cause in it: `{what, say, j, i, unit, which, secret, s, busy, p}`; `secret`: the player reads it off the table himself |
+| `.pointOf(id, what, k)` | the system point of `step`, `lock`, `unit`, `seat`, `power`, `a`, `b`, `tape`, `tag`, `screen` |
+| `squad_mend {}` | the convoy's wheel: the next of the five motions of `jobs.tire` is done, with the key in the hands. State: `squads.convoy.mend = {at, kit_at, job, of, kit}`; the page's case is `R.squads.mendCase()`, id `convoy/wheel` |
+| `.placed(id, o)` | where a piece of a mechanism is now, `{p, q}` in the system: for the one who keeps it after the work |
+| `.knee`, `.act`, `.cur`, `.cases` | on one knee before it (the view narrows to 52°); what the hand works now; the mechanism in reach; all of them |
+
+E held works a motion, and E that stays down goes on with the next plain move; the
+mouse along the handle's way makes it quicker. A step stands up. A new kind: a record in
+`mvp-nodes.json`, a file in `region/nodes/` with `build(B)` and its pose, a row in
+`nodes/sounds.mjs` and in `KINDS` of `nodes.mjs`; work with no table goes to `jobs` and `JOBS`.
+
+Debugger: `forge_node_<kind>` «Сломанный узел: …», the scenario `story_forge` with the
+stage `node_<kind>`. Bot: `route-forge.mjs --only=nodes [--kinds=wheel,gun]`. Pictures of
+the mechanisms without the game: `tools/nodes-shots.mjs` over `dev/nodes-bench.html`.
 
 ### What the weapons give (`R.arms`, the acts `arms_…`)
 
@@ -655,6 +793,26 @@ Facts: `arms_taken`, `arms_back`, `arms_paid`, `arms_stolen`, `arms_sold`, `arms
 fallen one. The gun of a man of the squads is a code in the people's array: 0
 carbine, 1 launcher, 2 shotgun, 3 submachine gun, 4 rifle; the shares of a side are
 `arms` of `data/mvp-squads.json`.
+
+### What the shops give (`R.shops`, the acts `shop_…`)
+
+| Call | Meaning |
+| --- | --- |
+| `shop_take {shop, f, i}`, `shop_put {}` | off a shelf into the hand, back to its place: `{thing, price, name}` |
+| `shop_pay {shop, send?}` | at the till, everything unpaid of this shop that one carries: `{price, things, store}`; `send`: into the person's own store of the place, fact `shop_sent` |
+| `shop_sell {shop, thing}` | at the till, one's own: `{price, next, shown, name}`; `shown`: it stands on a shelf now |
+| `R.shops.pointOf(shop, f, i)`, `.all` | the system point of a place of a shelf; the shops that are built, for the bots |
+| `R.shops.eating` | noodles, buns and cups: how they are held, eaten and drunk |
+
+Facts: `shop_taken`, `shop_back`, `shop_paid`, `shop_stolen`, `shop_sold`. `thing_use` and
+`forge_fit` ask `shops_guard`: what is not paid for is refused. A new shop is an entry of
+`mvp-shops.json`: `kind` (`arms`, `modules`, `food`), `till`, `seller` (`name`; `role`, which gives
+what they have on them, `roles` of `mvp-folk.json`; `at`: a new one, `old`: who stands there
+already), `fixtures` (`rack`, `pair`, `case`, `packs`, `stand`, `bench`,
+`tray`, `pass`) with `goods`, and its walls in `places` (`look`: `wall`, `window`, `front`,
+`roof`, `counter`; without it a collider under a shelf). A till is a terminal of kind
+`shop-till` or `shop-cash` with the id `till:<shop>`. The debugger's scenario is `shops`,
+a stage a shop and `sell`.
 
 ### What folding and the micro-bench give (`R.gunkit`, the acts `gunkit_…`)
 
@@ -700,6 +858,7 @@ one who walks. Only who was touched is in the state.
 | --- | --- |
 | `R.folk.find(key)`, `.find(place, id)` | `{key, place, p, y, spot, sit, hurt, …}`: `p` is the drawn person of `people.mjs` (`x`, `z`, `yaw`, `pose`, `duck`, `dead`, `gone`) |
 | `R.folk.hold(r, why)`, `.free(r, why)` | one who walks stops for a reason of yours, and goes on when no reason is left; never touch `p.way` |
+| `R.folk.add(place, key, p, y, null, crowds.at(-1))` | one more person, whom a later part has just made with `makePeople` (a seller of a shop) |
 | `R.folk.tell()` | the core hears where those are who walk or stepped aside: call it before an act that shoots or bursts |
 | `R.folk.lying(thing)` | how the one lies whose body the thing is: `{feet, to, up?, sit?}` in the system frame. A part that draws its own fallen gives `lying(name)` (the squads, the guards of the prison, the men of the outpost) |
 | `folk_here {list: [[key, x, y, z, yaw, tall], …]}` | what `tell()` sends; the core checks it against their way, it is true for 0.7 s |
@@ -784,7 +943,7 @@ district from anywhere. A target in another place leads to the ship first, and
 its drive takes the destination.
 
 A part of the page that puts something of its own into such a place names it for
-the map: `mapPoints: () => [{id, place, kind, name, pos: [x, y, z]}]` on the part
+the map: `mapPoints: () => [{id, place, kind, name, pos: [x, y, z], where?}]` on the part
 (as `jumps`), `pos` where one stands to use it. Kinds: `shop`, `stall`, `eat`, `sleep`,
 `fun`, `view`, `arms`, `bench`, `rent`, `repair`, `contracts` and the others of `POINT` in
 `map/surface.mjs`. Terminals, pads, rooms, the home, the lift, the line and the
@@ -876,14 +1035,16 @@ there. What there is:
 `apps/mvp/tools/route-*.mjs` (each story has its own: `story-water.mjs`,
 `story-forge.mjs`, `story-convoy.mjs`, `story-prison.mjs`, `story-shift.mjs`; the
 containers have `route-cargo.mjs`, by parts: `--only=yard,cold`; the weapons
-`route-arms.mjs`; folding and the micro-bench `route-gunkit.mjs`; what one touches `route-touch.mjs`; the ship beside walls, from
+`route-arms.mjs`; the shops `route-shops.mjs`; folding and the micro-bench
+`route-gunkit.mjs`; the stores `route-stores.mjs`; what one touches `route-touch.mjs`; the ship beside walls, from
 every pad, `route-near.mjs`; living in it `route-aboard.mjs`), `jumps.mjs` (every
 debugger entry). `check-seen.mjs BUILD_DIR` finds what one is told to use and cannot see.
 `gen-furniture.mjs BUILD_DIR` finds where one can sit and lie in the places of the showcase
 and where its vending machines stand, and proves each on the built page (`--check`: are
 `seats.json` and `mvp-machines.json` still true); `route-seats.mjs` sits down on every
 seat, buys a can at every machine and rides the train on a seat.
-`check-bodies.mjs BUILD_DIR` finds what one walks through; run it
+`check-nodes.mjs` hangs every broken unit on every vehicle and looks at its handles from
+the eyes: none may be under the paint. `check-bodies.mjs BUILD_DIR` finds what one walks through; run it
 after a change of a place's look (`--write`, then `gen-region.mjs`, a build of the
 core, and it again). `route-caught.mjs`: a capture or a death at every step of the
 escape and the true next step after it (`story-prison.mjs --way=again`: the second

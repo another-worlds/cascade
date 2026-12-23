@@ -114,18 +114,23 @@ export function createPack(ctx) {
 
   /** Where the pack's floor is for eyes at `eye` looking along `yaw` (the frame's own metres). */
   const spotOf = (eye, yaw) => add(eye, [-Math.sin(yaw) * AHEAD, -DOWN, -Math.cos(yaw) * AHEAD]);
+  /** The chair or the sofa one sits in, when it is one solid with its back: straight ahead the knees are in it; to the sides are its arms. */
+  const under = (c) => {
+    const s = g.pose?.kind === 'sit' ? R.rest.spot?.pos : null;
+    return !!s && s[0] > c.min[0] && s[0] < c.max[0] && s[2] > c.min[2] && s[2] < c.max[2] && s[1] > c.min[1] && s[1] < c.max[1] && c.max[1] < s[1] + 0.8;
+  };
   /** Does a solid cross this box? (`colliders` answers by its grid: more than what is there.) */
-  const crossed = (f, x0, z0, x1, z1, y0, y1) => (f.colliders(x0, z0, x1, z1) ?? []).some((c) => (c.type === 'box' && c.min[1] < y1 && c.max[1] > y0 && c.min[0] < x1 && c.max[0] > x0 && c.min[2] < z1 && c.max[2] > z0)
+  const crossed = (f, x0, z0, x1, z1, y0, y1, lap = false) => (f.colliders(x0, z0, x1, z1) ?? []).some((c) => (c.type === 'box' && c.min[1] < y1 && c.max[1] > y0 && c.min[0] < x1 && c.max[0] > x0 && c.min[2] < z1 && c.max[2] > z0 && !(lap && under(c)))
     || (c.type === 'obb' && c.y0 < y1 && c.y1 > y0 && Math.hypot(c.x - (x0 + x1) / 2, c.z - (z0 + z1) / 2) < Math.max(c.hx, c.hz) + (x1 - x0) / 2));
-  const empty = (x, z, r, y0, y1) => !crossed(g.frame, x - r, z - r, x + r, z + r, y0, y1);
+  const empty = (x, z, r, y0, y1, lap) => !crossed(g.frame, x - r, z - r, x + r, z + r, y0, y1, lap);
   /** Is the floor of the pack free there, and (lid) the air where its lid stands? */
-  function clear(eye, yaw, lidToo) {
+  function clear(eye, yaw, lidToo, lap) {
     const p = spotOf(eye, yaw), far = W / 2 - 0.26;
     // A long one asks for its whole length.
     for (const s of far > 0.1 ? [-far, 0, far] : [0]) {
       const x = p[0] + Math.cos(yaw) * s, z = p[2] - Math.sin(yaw) * s;
-      if (!empty(x, z, 0.30, p[1] - 0.05, p[1] + 0.35)) return false;
-      if (lidToo && !empty(x - Math.sin(yaw) * 0.36, z - Math.cos(yaw) * 0.36, 0.22, p[1] + 0.12, p[1] + 0.55)) return false;
+      if (!empty(x, z, 0.30, p[1] - 0.05, p[1] + 0.35, lap)) return false;
+      if (lidToo && !empty(x - Math.sin(yaw) * 0.36, z - Math.cos(yaw) * 0.36, 0.22, p[1] + 0.12, p[1] + 0.55, lap)) return false;
     }
     return true;
   }
@@ -170,7 +175,7 @@ export function createPack(ctx) {
     }
     const yaw = yawPitchOf(qrot(p.q, [0, 0, -1])).yaw, t = onTable(yaw);
     if (t?.at) return {how: 'table', eye: add(eye, [-Math.sin(yaw) * OVER.ahead, OVER.up, -Math.cos(yaw) * OVER.ahead]), at: t.at, yaw, tilt: 0};
-    for (const lid of [true, false]) for (const a of SIDES) if (clear(eye, yaw + a, lid)) return {how: a ? 'side' : 'lap', eye, at: spotOf(eye, yaw + a), yaw: yaw + a, tilt: TILT};
+    for (const lid of [true, false]) for (const a of SIDES) if (clear(eye, yaw + a, lid, !a)) return {how: a ? 'side' : 'lap', eye, at: spotOf(eye, yaw + a), yaw: yaw + a, tilt: TILT};
     return {how: 'tight', eye: add(eye, [0, 0.10, 0]), at: add(eye, [-Math.sin(yaw) * 0.36, -0.44, -Math.cos(yaw) * 0.36]), yaw, tilt: 0.12};
   }
 

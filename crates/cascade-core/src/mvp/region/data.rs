@@ -280,12 +280,25 @@ pub struct RegionData {
 }
 
 impl RegionData {
+    /// The compiled file, with the kinds of things that the shops brought
+    /// (`data/mvp-shops.json`, `region/shops.rs`).
     pub fn load() -> RegionData {
-        RegionData::parse(REGION_JSON).expect("data/mvp-region.json parses")
+        let mut raw: Value =
+            serde_json::from_str(REGION_JSON).expect("data/mvp-region.json parses");
+        if let (Some(all), Some(more)) = (
+            raw["things"].as_object_mut(),
+            super::shops::things().as_object(),
+        ) {
+            all.extend(more.iter().map(|(k, v)| (k.clone(), v.clone())));
+        }
+        RegionData::typed(raw).expect("data/mvp-region.json has its types")
     }
 
     pub fn parse(text: &str) -> Result<RegionData, serde_json::Error> {
-        let raw: Value = serde_json::from_str(text)?;
+        RegionData::typed(serde_json::from_str(text)?)
+    }
+
+    fn typed(raw: Value) -> Result<RegionData, serde_json::Error> {
         let mut d: RegionData = serde_json::from_value(raw.clone())?;
         d.raw = raw;
         Ok(d)

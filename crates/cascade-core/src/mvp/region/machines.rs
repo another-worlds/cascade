@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 /// A hot can stays hot this long, seconds.
-const HOT_S: f64 = 420.0;
+pub(crate) const HOT_S: f64 = 420.0;
 /// So many cans lie in a tray at once.
 const TRAY: usize = 3;
 

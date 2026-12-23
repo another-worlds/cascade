@@ -17,7 +17,7 @@ const SAYS = {
 
 export function createTools(ctx) {
   const {R, rig, g} = ctx, W = R.W;
-  const S = {low: false, id: null, last: null, round: 0, seat: false};
+  const S = {low: false, id: null, last: null, used: [], round: 0, seat: false};
   const person = () => ctx.person();
   const worn = () => { const p = person(); return [p.sling, p.sling2].filter(Boolean); };
   const inPack = () => person().back?.items ?? [];
@@ -47,7 +47,7 @@ export function createTools(ctx) {
     const h = ctx.held, w = want(), fresh = !!w && S.id !== h.id;
     set(w, fresh);
     if (!h || !TOOL[h.kind]) S.id = null; else if (w) S.id = h.id;
-    if (h && isLong(h.data)) S.last = h.id;
+    if (h && isLong(h.data) && S.last !== h.id) { S.last = h.id; S.used = [...S.used.filter((x) => x !== h.id), h.id].slice(-6); }
     if (!h || !isLong(h.data)) S.round = 0;
     // Who sits down at a helm or in a car has free hands: the tool goes where it is worn.
     const sits = g.seated || riding();
@@ -85,14 +85,23 @@ export function createTools(ctx) {
     if (!d) return deny('Мультитула при себе нет', 'он лежит там, где вы его оставили, или его продают в лавке');
     return bring(d);
   }
-  /** Key 2: the long one used last, again — the other one, again — free hands. */
+  /**
+   * Key 2: the long one used last, again — the other one, again — free hands.
+   * With one in the hand and one on each mount there is no place to put the
+   * third: then the key goes round the three, the one longest out of the hand first.
+   */
   function long() {
     if (full()) return deny('Руки заняты', 'X — поставить');
     const h = ctx.held, has = isLong(h?.data) ? h : null, on = worn();
     if (has) {
-      if (!on.length || S.round > 1) return away();
-      S.round = 2;
-      return bring(on[0]);
+      if (!on.length) return away();
+      if (S.round > on.length) {
+        const bag = person().back;
+        if (on.length < 2 || (bag && !ctx.wrong(has.data, bag))) return away();
+        S.round = 1;
+      }
+      S.round = Math.max(1, S.round) + 1;
+      return bring(on.reduce((a, b) => (S.used.indexOf(b.id) < S.used.indexOf(a.id) ? b : a)));
     }
     const all = [...on, ...inPack().filter(isLong)], d = all.find((x) => x.id === S.last) ?? all[0];
     if (!d) return deny('Длинного оружия при себе нет', person().hip ? 'на бедре пистолет: Q' : '');

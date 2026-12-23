@@ -259,7 +259,8 @@ export function createTown({id, place: p, name = p.name, line = () => null, vend
  * All the places without roads, each prepared a little a frame, the one the
  * reader is in first. A module of the page that puts something of its own into
  * a place tells the map about it: `mapPoints: () => [{id, place, kind, name,
- * pos}]` on its part of the region (kinds: surface.mjs POINT).
+ * pos, where?}]` on its part of the region (kinds: surface.mjs POINT; `where`:
+ * the second line, when the room there has no name).
  */
 export function createTowns({m, view}) {
   const all = new Map(), named = Object.keys(WORDS), turn = (id) => named.indexOf(id) + 1 || 99;

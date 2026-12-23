@@ -443,8 +443,18 @@ impl World {
 
     // ----- the call -----
 
-    /// The garrison sends the patrol to where the player was seen.
+    /// The garrison sends the patrol to where the player was seen. The city
+    /// and the stations have no road from here: their own guard comes.
     pub(crate) fn law_call(&mut self, at: V3) {
+        if !World::on_moon(at) {
+            if let Some(h) = self.watch_here(at) {
+                self.guard_called(&h.place, "wanted");
+            }
+            return;
+        }
+        if std::mem::take(&mut self.region.law.later) && !self.story_active("prison") {
+            let _ = self.story_begin("prison");
+        }
         let goal = self.region.geo.xz(at);
         let p = &mut self.region.law.patrol;
         p.goal = goal;

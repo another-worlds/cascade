@@ -6,17 +6,23 @@
 //! cause belongs to the world (its seed, the vehicle, the part, how many
 //! times it broke), it does not depend on what the player does.
 //!
+//! Every kind of machine is a mechanism of its own ([`super::super::nodes`]):
+//! it opens by its own motions in their order, one act for each, and closes by
+//! the same ones backward. Some of them do not yield under power, one needs
+//! it; a unit is reached when the motions before it are made.
+//!
 //! Three ways, by the time they cost: a field patch (twenty seconds, 40 %),
 //! a whole new unit in a workshop (its price), and the deep way, a spare for
-//! a few credits and all of the health back. A cover does not open under
-//! power; a reading taken without power reads nothing; a good unit put in
-//! place of a good one costs a spare and changes nothing.
+//! a few credits and all of the health back. A reading taken without power
+//! reads nothing; a good unit put in place of a good one costs a spare and
+//! changes nothing.
 use super::super::super::World;
 use super::super::super::economy::Res;
 use super::super::super::flight::WearEvent;
 use super::super::super::math::{Quat, V3, dist};
 use super::super::super::noise::hash3;
 use super::super::data::VehicleDef;
+use super::super::nodes::{NodeDef, NodesData, Power};
 use super::super::person::{TLoc, Thing};
 use super::super::vehicle::{Car, Rot};
 use super::data::MachineDef;
@@ -39,11 +45,14 @@ pub struct Repair {
     /// The player looked at it: the symptom is known.
     pub seen: bool,
     pub live: bool,
+    /// Every motion of the mechanism is made: it stands open.
     pub open: bool,
+    /// How many times each motion of the mechanism is made.
+    pub steps: Vec<usize>,
     /// What the gauges showed, while it was live.
     pub a: Option<i64>,
     pub b: Option<i64>,
-    /// Bolts undone.
+    /// Turns of the lock that holds the deep unit.
     pub bolts: usize,
     /// Units that are out, and the ones that are new: `out`, `new`.
     pub units: BTreeMap<String, String>,
@@ -77,34 +86,23 @@ fn machine_of(part: &str) -> &str {
     }
 }
 
-/// Where a vehicle's part is reached, vehicle-local.
-pub fn part_at(d: &VehicleDef, part: &str) -> V3 {
-    let n = d.wheels.len();
-    let k = match part {
-        "wheel_fl" => Some(0),
-        "wheel_fr" => Some(1),
-        "wheel_ml" => Some(2),
-        "wheel_mr" => Some(3),
-        "wheel_rl" => Some(n.saturating_sub(2)),
-        "wheel_rr" => Some(n.saturating_sub(1)),
-        _ => None,
-    };
-    let side = d.wid * 0.5;
-    if let Some(w) = k.and_then(|k| d.wheels.get(k)) {
-        return [side * w[0].signum(), d.radius, w[1]];
-    }
-    match part {
-        "cooler" => [0.0, d.hei * 0.42, -d.len * 0.5],
-        "battery" => [-side, d.hei * 0.36, d.len * 0.3],
-        "computer" => [-side, d.hei * 0.5, -d.len * 0.22],
-        _ => [-side, d.hei * 0.36, d.len * 0.04],
-    }
+/// Where a vehicle's part is reached, vehicle-local: the place of its
+/// mechanism, or the side of the body.
+pub fn part_at(nodes: &NodesData, kind: &str, d: &VehicleDef, part: &str) -> V3 {
+    nodes
+        .at(kind, d, part)
+        .unwrap_or([-d.wid * 0.5, d.hei * 0.36, d.len * 0.04])
 }
 
 impl World {
     /// The machine of a broken part.
     fn machine(&self, r: &Repair) -> Option<&MachineDef> {
         self.region.forge.data.machines.get(&r.machine)
+    }
+
+    /// The mechanism that a broken part opens as.
+    fn node(&self, r: &Repair) -> &NodeDef {
+        self.region.forge.data.nodes.node(&r.machine)
     }
 
     /// The case of a part: the running one, or a new one with a cause of its
@@ -139,6 +137,7 @@ impl World {
         }
         let k = (hash3(self.seed ^ 0xF1C5, h, n, 0) % def.causes.len().max(1) as u64) as usize;
         let cause = def.causes.get(k).map(|c| c.id.clone()).unwrap_or_default();
+        let steps = vec![0; self.region.forge.data.nodes.node(&machine).steps.len()];
         self.region.forge.repairs.push(Repair {
             id: id.into(),
             machine,
@@ -146,6 +145,7 @@ impl World {
             part: part.into(),
             cause,
             live: true,
+            steps,
             ..Repair::default()
         });
         Ok(self.region.forge.repairs.len() - 1)
@@ -167,7 +167,7 @@ impl World {
         let i = self.fleet_index(car)?;
         let d = self.fleet_def(i)?;
         let c = &self.region.fleet.cars[i];
-        Some(c.to_system(part_at(d, part)))
+        Some(c.to_system(part_at(&self.region.forge.data.nodes, &c.kind, d, part)))
     }
 
     /// The case that an act names, with the hands within reach.
@@ -222,6 +222,7 @@ impl World {
             "forge_repair_look" => self.a_repair_look(a),
             "forge_repair_measure" => self.a_repair_measure(a),
             "forge_repair_power" => self.a_repair_power(a),
+            "forge_repair_step" => self.a_repair_step(a),
             "forge_repair_open" => self.a_repair_open(a),
             "forge_repair_bolt" => self.a_repair_bolt(a),
             "forge_repair_pull" => self.a_repair_pull(a),
@@ -279,7 +280,8 @@ impl World {
     }
 
     /// `forge_repair_measure {id, at: "a" | "b"}`: a touch of the tester. The
-    /// player's own, or the one of the vehicle's kit.
+    /// player's own, or the one of the vehicle's kit. Some mechanisms hide
+    /// their points behind the first motions.
     fn a_repair_measure(&mut self, a: &Value) -> Res<Value> {
         let i = self.repair_at(a)?;
         let which = if a["at"].as_str() == Some("b") {
@@ -288,6 +290,8 @@ impl World {
             "a"
         };
         let r = self.region.forge.repairs[i].clone();
+        let deep = self.node(&r).reads.get(which).copied().unwrap_or(0);
+        self.repair_reached(&r, deep)?;
         let v = self.repair_reading(&r, which);
         let (g, live) = {
             let m = self.machine(&r).ok_or("это чинят не здесь")?;
@@ -312,55 +316,135 @@ impl World {
         )
     }
 
-    /// `forge_repair_power {id, on}`: the breaker of this machine.
+    /// The hand gets as deep as this many motions, or a word of what is in
+    /// the way.
+    fn repair_reached(&self, r: &Repair, deep: usize) -> Res<()> {
+        let n = self.node(r);
+        if n.done(&r.steps) >= deep {
+            return Ok(());
+        }
+        let k = n.next(&r.steps, false).unwrap_or(0);
+        Err(format!("сначала: {}", n.steps[k].open))
+    }
+
+    /// Nothing of the mechanism stands open, or a word of what to close.
+    fn repair_is_shut(&self, r: &Repair) -> Res<()> {
+        if r.units.values().any(|u| u == "out") {
+            return Err("внутри пустое место: поставьте узел".into());
+        }
+        let n = self.node(r);
+        match n.next(&r.steps, true) {
+            Some(k) => Err(format!("сначала: {}", n.steps[k].shut)),
+            None => Ok(()),
+        }
+    }
+
+    /// `forge_repair_power {id, on}`: the handle that cuts the power of this
+    /// machine. It does not come back over an empty seat, nor while a motion
+    /// that asks for a dead machine stands open.
     fn a_repair_power(&mut self, a: &Value) -> Res<Value> {
         let i = self.repair_at(a)?;
-        let on = a["on"]
-            .as_bool()
-            .unwrap_or(!self.region.forge.repairs[i].live);
-        let r = &mut self.region.forge.repairs[i];
-        if on && r.open {
-            return Err("сначала закройте крышку".into());
+        let r = self.region.forge.repairs[i].clone();
+        let on = a["on"].as_bool().unwrap_or(!r.live);
+        if on && r.units.values().any(|u| u == "out") {
+            return Err("внутри пустое место: поставьте узел".into());
         }
-        r.live = on;
-        let id = r.id.clone();
-        self.fact("repair_power", json!({"id": id, "on": on}));
+        if on && self.node(&r).bars_power(&r.steps).is_some() {
+            return Err(self.repair_is_shut(&r).err().unwrap_or_default());
+        }
+        let x = &mut self.region.forge.repairs[i];
+        x.live = on;
+        if !on {
+            x.test = None;
+        }
+        self.fact("repair_power", json!({"id": r.id, "on": on}));
         Ok(json!({"on": on}))
     }
 
-    /// `forge_repair_open {id, open}`: the cover. It does not yield under
-    /// power, and does not close over an empty seat.
-    fn a_repair_open(&mut self, a: &Value) -> Res<Value> {
-        let i = self.repair_at(a)?;
-        let r = &mut self.region.forge.repairs[i];
-        let open = a["open"].as_bool().unwrap_or(!r.open);
-        if open && r.live {
-            return Err("крышка под напряжением: снимите питание рычагом".into());
+    /// One motion of the hand: the next one on the way in, or the last one
+    /// back. It is refused when another motion stands before it (`want`),
+    /// when the power is not as the mechanism asks, and over an empty seat.
+    fn repair_motion(&mut self, i: usize, want: Option<&str>, back: bool) -> Res<Value> {
+        let r = self.region.forge.repairs[i].clone();
+        let n = self.node(&r).clone();
+        if r.test.is_some() {
+            return Err("идёт проверка: подождите".into());
         }
-        if !open && r.units.values().any(|u| u == "out") {
+        if r.patch.is_some() {
+            return Err("скрутка ещё схватывается".into());
+        }
+        let k = n.next(&r.steps, back).ok_or(if back {
+            "уже закрыто"
+        } else {
+            "уже открыто"
+        })?;
+        let s = &n.steps[k];
+        let word = if back { &s.shut } else { &s.open };
+        if want.is_some_and(|w| w != s.id) {
+            return Err(format!("сначала: {word}"));
+        }
+        if (s.power == Power::Off && r.live) || (s.power == Power::On && !r.live) {
+            return Err(s.why.clone());
+        }
+        let behind = |u: &String| r.units[u] == "out" && n.seat(u) > k;
+        if back && r.units.keys().any(behind) {
             return Err("внутри пустое место: поставьте узел".into());
         }
-        if !open {
-            r.bolts = 0;
+        let x = &mut self.region.forge.repairs[i];
+        if back {
+            x.steps[k] -= 1;
+            // The lock of the deep unit falls to by itself.
+            x.bolts = 0;
+        } else {
+            x.steps[k] += 1;
         }
-        r.open = open;
-        let id = r.id.clone();
-        self.fact("repair_open", json!({"id": id, "open": open}));
+        let at = x.steps[k];
+        x.open = n.done(&x.steps) == n.steps.len();
+        let v = json!({"id": r.id, "step": s.id, "n": at, "of": s.n, "back": back,
+                       "open": x.open, "shut": n.shut(&x.steps)});
+        self.fact("repair_step", v.clone());
+        Ok(v)
+    }
+
+    /// `forge_repair_step {id, step?, back?}`: one motion of the mechanism.
+    fn a_repair_step(&mut self, a: &Value) -> Res<Value> {
+        let i = self.repair_at(a)?;
+        let back = a["back"].as_bool().unwrap_or(false);
+        self.repair_motion(i, a["step"].as_str(), back)
+    }
+
+    /// `forge_repair_open {id, open}`: every motion that is left on the way in
+    /// or back, one after another; it stops where one is refused.
+    fn a_repair_open(&mut self, a: &Value) -> Res<Value> {
+        let i = self.repair_at(a)?;
+        let open = a["open"]
+            .as_bool()
+            .unwrap_or(!self.region.forge.repairs[i].open);
+        loop {
+            let r = &self.region.forge.repairs[i];
+            if self.node(r).next(&r.steps, !open).is_none() {
+                break;
+            }
+            self.repair_motion(i, None, !open)?;
+        }
         Ok(json!({"open": open}))
     }
 
-    /// `forge_repair_bolt {id}`: one bolt of the deep unit undone.
+    /// `forge_repair_bolt {id}`: one turn of the lock that holds the deep
+    /// unit.
     fn a_repair_bolt(&mut self, a: &Value) -> Res<Value> {
         let i = self.repair_at(a)?;
         let r = self.region.forge.repairs[i].clone();
-        let need = self
+        let (need, seat) = self
             .machine(&r)
-            .map_or(0, |m| m.units.iter().map(|u| u.bolts).max().unwrap_or(0));
-        if !r.open {
-            return Err("сначала откройте крышку".into());
+            .and_then(|m| m.units.iter().max_by_key(|u| u.bolts))
+            .map_or((0, 0), |u| (u.bolts, self.node(&r).seat(&u.id)));
+        self.repair_reached(&r, seat)?;
+        if r.live {
+            return Err(format!("сначала: {}", self.node(&r).power.open));
         }
         if r.bolts >= need {
-            return Err("болты уже отданы".into());
+            return Err("узел уже свободен".into());
         }
         self.region.forge.repairs[i].bolts += 1;
         self.fact("repair_bolt", json!({"id": r.id, "n": r.bolts + 1}));
@@ -377,17 +461,15 @@ impl World {
             .and_then(|m| m.units.iter().find(|u| u.id == unit))
             .cloned()
             .ok_or("такого узла здесь нет")?;
-        if !r.open {
-            return Err("сначала откройте крышку".into());
-        }
+        self.repair_reached(&r, self.node(&r).seat(unit))?;
         if r.live {
-            return Err("снимите питание".into());
+            return Err(format!("сначала: {}", self.node(&r).power.open));
         }
         if r.bolts < u.bolts {
             return Err(format!(
-                "держат болты: {} из {}",
-                u.bolts - r.bolts,
-                u.bolts
+                "держит крепко, сначала: {} (ещё {})",
+                self.node(&r).lock.open,
+                u.bolts - r.bolts
             ));
         }
         if r.units.get(unit).is_some_and(|x| x == "out") {
@@ -462,22 +544,20 @@ impl World {
         let i = self.repair_at(a)?;
         let s = self.region.forge.data.repair.test_s;
         let until = self.t + s;
-        let r = &mut self.region.forge.repairs[i];
-        if r.open {
-            return Err("закройте крышку".into());
-        }
+        let r = self.region.forge.repairs[i].clone();
+        self.repair_is_shut(&r)?;
         if !r.live {
-            return Err("верните питание рычагом".into());
+            return Err(format!("сначала: {}", self.node(&r).power.shut));
         }
-        r.test = Some(until);
-        r.passed = None;
-        let id = r.id.clone();
-        self.fact("repair_test", json!({"id": id, "s": s}));
+        let x = &mut self.region.forge.repairs[i];
+        x.test = Some(until);
+        x.passed = None;
+        self.fact("repair_test", json!({"id": r.id, "s": s}));
         Ok(json!({"s": s}))
     }
 
-    /// `forge_repair_patch {id}`: a field patch: it holds at 40 % until a
-    /// workshop, once.
+    /// `forge_repair_patch {id}`: a field patch round the closed mechanism: it
+    /// holds at 40 % until a workshop, once.
     fn a_repair_patch(&mut self, a: &Value) -> Res<Value> {
         let i = self.repair_at(a)?;
         let d = self.region.forge.data.repair.clone();
@@ -488,6 +568,7 @@ impl World {
         if r.patch.is_some() {
             return Err("уже делается".into());
         }
+        self.repair_is_shut(&r)?;
         if self.repair_health(&r.car, &r.part)? >= d.patch_to {
             return Err("скрутка здесь ничего не добавит".into());
         }
@@ -598,6 +679,7 @@ impl World {
                 car: car.into(),
                 part: part.into(),
                 live: true,
+                steps: vec![0; d.nodes.node(machine_of(part)).steps.len()],
                 ..Repair::default()
             };
             let r = self

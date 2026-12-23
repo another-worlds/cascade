@@ -17,14 +17,14 @@ export const POINT = {
   shop: ['trade', 'shop', 'Магазин'], market: ['trade', 'market', 'Рынок'], vend: ['trade', 'vend', 'Автомат'],
   tap: ['water', 'tap', 'Вода'],
   rent: ['move', 'rent', 'Аренда'], garage: ['move', 'garage', 'Гараж'], cargo: ['move', 'cargo', 'Лифт'], repair: ['move', 'repair', 'Ремонт'], pad: ['move', 'ship', 'Площадка'], ship: ['move', 'ship', 'Ваше судно'], gate: ['move', 'route', 'Въезд'],
-  bed: ['rest', 'bed', 'Кровать'], locker: ['rest', 'lock', 'Ваш шкафчик'],
+  bed: ['rest', 'bed', 'Кровать'], locker: ['rest', 'lock', 'Ваш шкафчик'], store: ['rest', 'box', 'Хранилище'],
   law: ['order', 'law', 'Закон и штрафы'], prison: ['order', 'prison', 'Стойка каторги'], dispatch: ['order', 'dispatch', 'Диспетчер'],
   // A place without roads (town.mjs): the home, the line and its lifts, the rooms one goes to.
   home: ['rest', 'home', 'Ваша квартира'], stop: ['move', 'train', 'Остановка поезда'], lift: ['move', 'lift', 'Лифт'],
   eat: ['trade', 'food', 'Еда'], stall: ['trade', 'shop', 'Лавка'], fun: ['rest', 'star', 'Отдых'], view: ['rest', 'view', 'Смотровая'], sleep: ['rest', 'bed', 'Ночлег'], arms: ['trade', 'gun', 'Оружие'],
 };
 /** The order of a list: what one looks for first. */
-const RANK = {home: -3, stop: -2, contracts: 0, jobs: 1, forge: 2, refinery: 3, bench: 4, plant: 5, machine: 6, face: 7, market: 8, shop: 9, arms: 9.2, eat: 9.4, stall: 9.6, vend: 10, tap: 11, garage: 12, rent: 13, repair: 14, cargo: 15, lift: 9.8, bed: 16, law: 17, prison: 18, view: 18.4, fun: 18.6, sleep: 18.8, pad: 20};
+const RANK = {home: -3, stop: -2, store: -1, contracts: 0, jobs: 1, forge: 2, refinery: 3, bench: 4, plant: 5, machine: 6, face: 7, market: 8, shop: 9, arms: 9.2, eat: 9.4, stall: 9.6, vend: 10, tap: 11, garage: 12, rent: 13, repair: 14, cargo: 15, lift: 9.8, bed: 16, law: 17, prison: 18, view: 18.4, fun: 18.6, sleep: 18.8, pad: 20};
 export const FILTERS = [['all', 'Всё'], ['work', 'Работа'], ['trade', 'Лавки'], ['water', 'Вода'], ['rest', 'Отдых'], ['move', 'Транспорт']];
 
 export function createSurface({m, relief, towns = null}) {
@@ -295,7 +295,7 @@ export function createSurface({m, relief, towns = null}) {
         if (['machine', 'face', 'tap', 'bed', 'intake', 'stand', 'locker', 'gate'].includes(s.kind)) add(s, s.pos, {name: s.name ?? (s.kind === 'face' && s.good ? `Жила: ${m.good(s.good).short}` : POINT[s.kind][2]), good: s.good ?? null});
       }
       for (const pad of p.pads ?? []) add({...pad, kind: 'pad'}, pad.center, {name: pad.name ?? `Площадка ${pad.number}`, size: pad.size, number: pad.number});
-      for (const q of more) add(q, q.pos);
+      for (const q of more) add(q, q.pos, q.where ? {where: q.where} : {});
       if (T?.ready) for (const q of T.extra()) add(q, q.pos, q);
       // The same thing many times in one spot (a row of beds): one mark with a count.
       const merged = [], near = {bed: 12, face: 45, locker: 16, machine: 9, vend: 6};
@@ -305,7 +305,7 @@ export function createSurface({m, relief, towns = null}) {
       }
       merged.sort((a, b) => (RANK[a.kind] ?? 19) - (RANK[b.kind] ?? 19) || a.name.localeCompare(b.name, 'ru'));
       if (stamp) {
-        for (const it of merged) { it.part = T.partOf(it.pos); it.room = T.roomAt(it.pos)?.name.replace(` · ${it.name}`, '') ?? null; }
+        for (const it of merged) { it.part = T.partOf(it.pos); it.room = it.where ?? T.roomAt(it.pos)?.name.replace(` · ${it.name}`, '') ?? null; }
         kept.set(id, {stamp, list: merged.slice()});
       }
       return merged;
