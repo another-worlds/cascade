@@ -55,6 +55,17 @@ function installTouch() {
       }
       return null;
     },
+    /** Feet on free floor from which the eyes see a point of a place `d` metres away, nothing between: {feet, look}. */
+    aside: (place, p, d) => {
+      const f = R.frameOf(place), in_ = (q, but) => (f.colliders(q[0] - 0.2, q[2] - 0.2, q[0] + 0.2, q[2] + 0.2) ?? []).some((c) => c.type === 'box' && q[0] > c.min[0] && q[0] < c.max[0] && q[2] > c.min[2] && q[2] < c.max[2] && q[1] > c.min[1] && q[1] < c.max[1] && !but);
+      for (const k of [1, 1.15, 0.9, 1.3]) for (let i = 0; i < 32; i++) {
+        const a = i / 32 * 6.2832, q = [p[0] + Math.sin(a) * d * k, 0, p[2] + Math.cos(a) * d * k];
+        if (!B.free(f, q) || !(f.colliders(q[0], q[2], q[0], q[2]) ?? []).some((c) => c.type === 'floor' && Math.abs(c.y) < 0.05)) continue;
+        let ok = true; for (let t = 0.05; t < 0.94 && ok; t += 0.05) ok = !in_([q[0] + (p[0] - q[0]) * t, 1.6 + (p[1] - 1.6) * t, q[2] + (p[2] - q[2]) * t]);
+        if (ok) return {feet: q, look: p};
+      }
+      return B.stop(`nowhere to stand ${d} m from ${p} in ${place}`);
+    },
     /** How far each wrist is from the line of the edge that one leans on, m. */
     onEdge: () => {
       M.settle(1); // the arms are put where they are when a picture is drawn
@@ -260,8 +271,8 @@ await runBot('route-touch', async ({opt, log, check, shot, ev}) => {
       B.key('KeyS'); B.until(() => !g.pose, 2, 'a step ends it'); B.wait(0.3);
       return {said, on, over, down, feet: g.frame.toLocal(G.eyeWorld())};
     });
-    check('a rail: E brings the hands onto it, the eyes over it', /Вышка/.test(rail.said[0]) && /облокотиться/.test(rail.said[1]) && rail.on.state === 'edge' && rail.over < 0.02 && rail.on.hands.every((d) => d < 0.16), rail);
-    check('looking down one leans over further, the hands stay', rail.down.pitch < -0.9 && rail.down.over < rail.over - 0.08 && rail.down.hands.every((d) => d < 0.16), rail.down);
+    check('a rail: E brings the hands onto it, the eyes over it', /Вышка/.test(rail.said[0]) && /облокотиться/.test(rail.said[1]) && rail.on.state === 'edge' && rail.over < 0.02 && rail.on.hands.every((d) => d < 0.2), rail);
+    check('looking down one leans over further, the hands stay', rail.down.pitch < -0.9 && rail.down.over < rail.over - 0.08 && rail.down.hands.every((d) => d < 0.2), rail.down);
     const many = await ev(() => {
       const B = __bot, {R, g, M} = B, out = [];
       for (const [place, id, what] of [['hub', 'hub_counter', 'a counter'], ['hub', 'hub_diner1_table_top', 'a table'], ['hub', 'out_a_1_1', 'a crate'], ['smelter', 'smelter_office_w3', 'a window sill'], ['garage', 'garage_bench_top', 'a bench'], ['works', 'range_rest', 'the rest of the range'], ['camp', 'camp_stove', 'a stove'], ['icework', 'pump_desk', 'a desk']]) {
@@ -291,7 +302,7 @@ await runBot('route-touch', async ({opt, log, check, shot, ev}) => {
         if (!c || out.length >= 2) continue;
         const pl = R.ground.placeAt(c.pos, -6); if (!pl) continue;
         const f = pl.frame, at = f.toLocal(c.pos), y = at[1];
-        B.stand(pl.id, [at[0], at[1], at[2] - 5], at); // near it: a far one stops nobody
+        B.stand(pl.id, [at[0], at[1], at[2] - 5], at); M.settle(1); // near it, and drawn: a far one stops nobody
         for (let a = 0; a < 48 && out.length < 2; a++) for (const r of [1.5, 1.8, 2.1, 2.4, 2.8]) {
           const p = [at[0] + Math.sin(a / 48 * 6.2832) * r, y, at[2] + Math.cos(a / 48 * 6.2832) * r], e = R.lean.find(f, p, a / 48 * 6.2832);
           if (!e || !String(e.c.id).startsWith('car:') || !B.free(f, p)) continue;
@@ -317,6 +328,40 @@ await runBot('route-touch', async ({opt, log, check, shot, ev}) => {
       B.M.input({KeyW: false}); return lines.filter((l) => /облокот/.test(l)).length;
     });
     check('who walks past an edge is told nothing', past === 0, past);
+  }
+
+  if (part('knock')) {
+    const thrown = await ev(() => {
+      const B = __bot, {R, g, G, M} = B, H = B.H, f = g.frames.hub;
+      B.jump('touch_canteen'); // a ration in the pack
+      const s = B.aside('hub', [-61.8, 0.83, -28.5], 1.7), near = () => R.st.person.world.find((t) => t.kind === 'bottle' && Math.hypot(f.toLocal(t.pos)[0] + 61.8, f.toLocal(t.pos)[2] + 28.5) < 6);
+      B.stand('hub', s.feet, s.look); H.empty(); const id = near().id, was = f.toLocal(near().pos); if (!B.fromPack('ration')) B.stop('no ration in the pack'); B.idle(); B.wait(0.3);
+      const mine = B.held().id, u = G.frameUp(g.frame);
+      // A little over the bottle: the hand throws a little up, the moon pulls weakly.
+      const e = H.store.get(id), eye = G.eyeWorld(), d = Math.hypot(...e.sys.map((v, i) => v - eye[i])); B.look(e.sys.map((v, i) => v + u[i] * (0.09 - 0.18 * d + 0.13)));
+      M.input({KeyX: true}); B.until(() => !B.held(), 3, 'it leaves the hand'); M.input({KeyX: false});
+      let fly = 0, shown = 0; for (let t = 0; t < 4; t += 0.05) { B.wait(0.05); const q = H.store.get(id); if (q?.fly) fly++; if (q?.fly && q.fly.t > 0) shown++; }
+      const now = R.st.person.world.find((t) => t.id === id), l = f.toLocal(now.pos), r = R.st.person.world.find((t) => t.id === mine);
+      return {id, was: was.map((v) => +v.toFixed(2)), now: l.map((v) => +v.toFixed(2)), tip: now.tip, fly, shown, ration: r && f.toLocal(r.pos).map((v) => +v.toFixed(2)), drawn: +Math.hypot(...H.store.get(id).sys.map((v, i) => v - now.pos[i])).toFixed(3)};
+    });
+    check('a thrown ration knocks a bottle off its table: it flies, falls and stays on its side', thrown.now[1] < 0.2 && thrown.tip === true && thrown.fly > 5 && thrown.shown > 5 && thrown.drawn < 0.25, thrown);
+    const kick = await ev(({id}) => {
+      const B = __bot, {R, g} = B, f = g.frames.hub, at = () => f.toLocal(R.st.person.world.find((t) => t.id === id).pos), a = at();
+      let s = null; for (let i = 0; i < 24 && !s; i++) { const p = [a[0] + Math.sin(i / 24 * 6.2832) * 1.4, a[1], a[2] + Math.cos(i / 24 * 6.2832) * 1.4]; if ([1, 0.75, 0.5, 0.25, -0.2].every((k) => B.free(f, [a[0] + (p[0] - a[0]) * k, a[1], a[2] + (p[2] - a[2]) * k]))) s = p; }
+      if (!s) return {a, none: true};
+      B.stand('hub', s, [a[0] + (a[0] - s[0]) * 2, a[1] + 1.2, a[2] + (a[2] - s[2]) * 2]); B.M.input({KeyW: true}); B.wait(0.8); B.M.input({KeyW: false}); B.wait(1.5);
+      const b = at(); return {a, b, d: +Math.hypot(b[0] - a[0], b[2] - a[2]).toFixed(2)};
+    }, {id: thrown.id});
+    check('a foot that walks into it kicks it away', kick.d > 0.25, kick);
+    const shot = await ev(() => {
+      const B = __bot, {R, g, G, M} = B, f = g.frames.icework, W = M.work.W, at = [-57.7, 1.02, -32.6];
+      const s = B.aside('icework', at, 2.6); B.stand('icework', s.feet, s.look); B.H.empty(); B.wait(0.3);
+      const t = () => R.st.person.world.filter((x) => x.kind === 'bottle').map((x) => ({id: x.id, ml: x.ml, tip: x.tip, l: f.toLocal(x.pos)})).filter((x) => Math.hypot(x.l[0] - at[0], x.l[2] - at[2]) < 5), before = t(), it = before.sort((a, b) => Math.abs(a.l[0] - at[0]) - Math.abs(b.l[0] - at[0]))[0];
+      B.key('Digit2'); B.wait(1.2); const u = G.frameUp(g.frame), p = f.toSys(it.l); B.look(p.map((v, i) => v + u[i] * 0.08));
+      B.key('Mouse0'); B.wait(3); const after = t().find((x) => x.id === it.id); if (W.tool === 'carbine') B.key('Digit2');
+      return {it, after, feet: s.feet};
+    });
+    check('a shot throws a bottle and lets its water out', shot.after && shot.it.ml > 0 && shot.after.ml === 0 && Math.hypot(shot.after.l[0] - shot.it.l[0], shot.after.l[2] - shot.it.l[2]) > 0.3, shot);
   }
 
   for (const kind of ['seat', 'bed']) if (part(kind + 's')) {

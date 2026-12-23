@@ -51,6 +51,7 @@ import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {createGeo, checkPlace, roadLine, roundFrame, yardOf, v2, RAD} from './region/kit.mjs';
 import {dress, dressed} from './region/daily.mjs';
+import {bodies} from './region/bodies.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DATA = resolve(here, '../../../crates/cascade-core/data');
@@ -125,6 +126,7 @@ for (const id of ORDER) {
   const about = {flat: P.walkable ?? n.flat ?? P.flat, roads: roadsOf(n), sizes, extraSolids: extra};
   // The everyday things (switches, sinks, stoves, notes…) find their walls where somebody can walk.
   if (dressed(id)) dress(P, checkPlace(P, {...about, quiet: true}));
+  bodies(P, id);
   checkPlace(P, about);
   const lists = {pads: P.pads, solids: P.solids, floors: P.floors, terminals: P.terminals, rooms: P.rooms, zones: P.zones, spots: P.spots, decor: P.decor, ...(P.cuts.length ? {cuts: P.cuts} : {}), ...(P.paved.length ? {paved: P.paved} : {}), ...(P.lanes?.length ? {lanes: P.lanes} : {})};
   if (exists) {

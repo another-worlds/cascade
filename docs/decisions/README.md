@@ -75,3 +75,4 @@ stay as a record.
 | [0066](0066-the-big-bench-and-one-engine-of-repair.md) | The big bench and one engine of repair: a thing is its parts, a fault is a pair of readings | proposed, 2026-12-23 |
 | [0067](0067-the-wristband-is-one-device.md) | The wristband: one device of eight pages, one map from the system to the room | proposed, 2026-12-23 |
 | [0068](0068-work-by-hand-in-grams.md) | Work by hand: every gram comes from a face or a stock, and the gauge is on the machine | proposed, 2026-12-23 |
+| [0071](0071-everyday-things-and-a-found-edge.md) | Everyday things live in the core, and an edge to lean on is found, not placed | proposed, 2026-12-23 |

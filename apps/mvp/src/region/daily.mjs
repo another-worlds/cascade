@@ -22,6 +22,7 @@ import {addSounds, tuneNote} from './daily/sounds.mjs';
 import {createNotes} from './daily/notes.mjs';
 import {createDice} from './daily/dice.mjs';
 import {createFire} from './daily/fire.mjs';
+import {createToss} from './daily/toss.mjs';
 import {add, mad, dist, qmul, qrot, qYawPitch, clamp, D2R} from '../game/math.mjs';
 
 addSounds();
@@ -85,7 +86,7 @@ export function createDaily(R) {
       if (x.use === 'plant') { const p = M.plantGeo(); x.leaves = p; x.m = mount(x, p.g, [0, 0.35, 0.26], 'leaves'); x.wet = 0; x.drawn = -1; }
     }
   }
-  const notes = createNotes(R, list), dice = createDice(R, list), water = createWater(R), fire = createFire(R, water);
+  const notes = createNotes(R, list), dice = createDice(R, list), water = createWater(R), fire = createFire(R, water), toss = createToss(R);
 
   // ---------- rooms and their light ----------
   const rooms = new Map();
@@ -575,7 +576,7 @@ export function createDaily(R) {
   const stand = (place, id, d = 0.95, look = null) => { const x = byId.get(`${place}/${id}`), o = x.outL, p = x.foot; return {place, x: p[0] + o[0] * d, z: p[2] + o[2] * d, look: look ?? x.spot.pos, hint: p[1] - (x.top ? 0.9 : 0)}; };
   return {
     // A note before the eyes is put away before anything else happens.
-    ahead: 2, list, byId: (id) => byId.get(id), notes, dice, water, fire, rooms, handle, isOpen, items, cupsAt, stand, shower: sh,
+    ahead: 2, list, byId: (id) => byId.get(id), notes, dice, water, fire, toss, rooms, handle, isOpen, items, cupsAt, stand, shower: sh,
     use: (x) => x.c.press('KeyE'),
     dark: (place, room) => rooms.get(`${place}/${room}`)?.k ?? 0,
     jumps: [
@@ -609,7 +610,7 @@ export function createDaily(R) {
           if (x.look > 1.2 && !S().read?.includes(x.spot.note)) { x.look = -5; R.act('use_note', x.arg, x.sys, 2.6, {quiet: true}); }
         }
       }
-      notes.step(dt); dice.step(dt); water.step(dt); fire.step(dt);
+      notes.step(dt); dice.step(dt); water.step(dt); fire.step(dt); toss.step(dt);
       const w = S().warm_s ?? 0;
       if (w > warm + 60) R.toast('Горячий чай', `тепло на ${mins(w)}: раны заживают быстрее, пить хочется реже`, 4);
       warm = w;
@@ -623,7 +624,7 @@ export function createDaily(R) {
       if (f) T.daily_hum = {gain: isOpen(f) ? 0.07 : 0.035, pos: ear.toEar(f.sys)};
     },
     fact(f) {
-      fire.fact(f);
+      fire.fact(f); toss.fact(f);
       const d = f.data ?? f;
       if (f.kind === 'light' && d.by !== 'player') { const x = list.find((q) => q.use === 'switch' && q.place === d.place && q.spot.room === d.room); if (x && x.d < 30) R.sfx('daily_switch', {on: d.on, gain: 0.5, at: x.sys}); }
       if (f.kind === 'burnt') { const x = near.find((q) => q.use === 'stove' && q.on.includes(d.thing)); if (x) { R.sfx('hand_cough', {gain: 0.3, at: x.sys}); if (x.d < 12) R.toast('Паёк подгорел', 'есть ещё можно', 3); } }

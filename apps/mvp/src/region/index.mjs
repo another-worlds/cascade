@@ -15,6 +15,7 @@ import {createHands} from './hands.mjs';
 import {createRest} from './rest.mjs';
 import {createDaily} from './daily.mjs';
 import {createLean} from './lean.mjs';
+import {createFolk} from './folk.mjs';
 import {createNet} from './net.mjs';
 import {createLabour} from './labour.mjs';
 import {createShift} from './shift.mjs';
@@ -123,6 +124,7 @@ export function createRegion({core, game, view, devices, work, places}) {
   R.rest.bind?.();
   R.daily = createDaily(R);
   R.lean = createLean(R);
+  R.folk = createFolk(R);
   R.net = createNet(R);
   R.labour = createLabour(R);
   R.shift = createShift(R);
