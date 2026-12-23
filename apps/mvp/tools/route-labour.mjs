@@ -141,6 +141,8 @@ await runBot('route-labour', async ({opt, log, check, shot, ev}) => {
       L.put('icework', out.at[0], out.at[2] + 1.15, out.at); out.see = M.visorLines(); B.take('drill'); out.took = B.hand()?.kind;
       L.toFace('icework', 'face_2'); out.ready = M.visorLines();
       B.key('KeyG', 0.1); M.advance(1.8); B.R.refresh(); out.away = B.hand()?.kind ?? null; out.again = M.visorLines();
+      // A word about something else (his medicine warms up at the station) stands there for a few seconds.
+      for (let i = 0; i < 6 && !/бур/.test(out.again.join(' ')); i++) { M.advance(0.8); out.again = M.visorLines(); }
       B.key('KeyE', 0.1); M.advance(0.8); out.back = B.hand()?.kind;
       out.ice = L.mine('icework', 'face_2');
       return out;
