@@ -627,7 +627,7 @@ impl World {
                 continue;
             }
             for (part, h) in &c.parts {
-                if *h < d.repair.from {
+                if *h < d.repair.from && !self.squad_minds(i, part) {
                     one(format!("{}/{part}", c.id), &c.id, part, *h);
                 }
             }

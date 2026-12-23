@@ -636,6 +636,8 @@ export function createVehicles(R) {
     door(id, door, k = 1) { const c = byId(id); if (c) c.want[door] = k; },
     /** Vehicles within `r` metres of a system point, the nearest first. */
     near(p, r = 8) { return cars.filter((c) => c && !has(c, FLAG.hidden) && dist(c.pos, p) < r).sort((a, b) => dist(a.pos, p) - dist(b.pos, p)); },
+    /** A push to the head in the seat (a hit, a blast near), m/s in the vehicle's axes. */
+    kick(v) { if (me) for (let i = 0; i < 3; i++) neck.v[i] += v[i]; },
     autoTo: (target, o) => driver.go(target, o), autoStop: () => driver.stop(),
     get auto() { return driver.auto; },
     input,
