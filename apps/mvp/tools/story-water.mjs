@@ -58,7 +58,8 @@ await runBot('story-water', async ({log, check, shot, ev}) => {
   await shot('tap-dry');
   const take = await ev(() => {
     const B = __bot;
-    B.walk([{in: 'hostel', at: [5.2, 0.6]}, {in: 'hostel', at: [5.4, 2.1]}], {run: false, tol: 0.2});
+    // Round the keeper of the inn: whoever stands there stops the body (folk.mjs).
+    B.walk([[5.3, -0.3], [5.0, 0.15], [5.0, 1.35], [5.4, 2.1]].map((at) => ({in: 'hostel', at})), {run: false, tol: 0.12});
     const row = B.button('hostel_jobs', 'Сухой кран'); B.wait(0.4);
     const b = B.button('hostel_jobs', 'Взять'); B.wait(0.8);
     return {row, b, step: B.step()};
