@@ -373,7 +373,9 @@ await runBot('route-touch', async ({opt, log, check, shot, ev}) => {
         B.stand(place, spot.exit, spot.pos); H.empty();
         if (H.ctx.occupied.has(spot.id)) { taken++; B.look(sys); if (H.focus?.id === spot.id) bad.push([id, 'offers a place where somebody sits']); continue; }
         n++;
-        for (let i = 0; i < 4 && H.focus?.id !== spot.id; i++) B.look(sys.map((v, k) => v + G.frameUp(g.frame)[k] * (i * 0.05)));
+        // Of a bed also its foot and its head: a bunk has a hood over one half.
+        const y = spot.yaw / 57.29578, ax = kind === 'bed' ? g.frame.dirToSys([-Math.sin(y), 0, -Math.cos(y)]) : [0, 0, 0];
+        for (let i = 0; i < 6 && H.focus?.id !== spot.id; i++) B.look(sys.map((v, k) => v + G.frameUp(g.frame)[k] * ((i % 3) * 0.05) + ax[k] * [0, -0.5, 0.5, -0.65, 0, 0][i]));
         if (H.focus?.id !== spot.id) { bad.push([id, 'the dot does not find it', H.focus?.kind, H.focus?.id ?? H.focus?.e?.kind]); continue; }
         B.key('KeyE');
         const want = kind === 'bed' ? 'lie' : 'sit';
