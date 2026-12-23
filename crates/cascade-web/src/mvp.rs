@@ -19,7 +19,7 @@
 //! | 8 | the pilot's speed limit, m/s (0: none) |
 //! | 9 | mining laser power, 0..1 (optional) |
 //! | 10 | space brake held, 0 or 1 (optional): rest in the local frame with full thrust, coupled or decoupled |
-//! | 11 | landing mode, 0 or 1 (optional; the gear is out): finer speeds, a soft sink, levelling to the pad |
+//! | 11 | landing mode, 0 or 1 (optional; the gear is out): finer speeds, «down» along the pad's down, levelling to the pad |
 //!
 //! `dt` is the frame's real time in seconds (at most 1 s is used per call);
 //! world time moves by the same amount and the core substeps internally.

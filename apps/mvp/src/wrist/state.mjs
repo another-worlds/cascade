@@ -91,8 +91,8 @@ export function createModel({core, game, work, region, places}) {
     }
     return best;
   };
-  /** A hidden place is on the map once the core says it is known; the stash also from the fugitive's note, or from inside. */
-  m.nodeKnown = (n) => !n.hidden || !!m.st.net?.nodes?.[n.id]?.known || g.frame?.id === n.id || (n.id === 'stash' && !!(m.st.prison?.note || m.st.net?.nodes?.[n.node]?.known));
+  /** A hidden place is on the map once the core says it is known (net.rs, net_find); the stash also from the fugitive's note, or from inside. */
+  m.nodeKnown = (n) => !n.hidden || !!m.st.net?.nodes?.[n.id]?.known || g.frame?.id === n.id || (n.id === 'stash' && !!m.st.prison?.note);
   m.roadKnown = (r) => !r.hidden || ['a', 'b'].some((k) => { const n = nodeById.get(r[k]); return n?.hidden && m.nodeKnown(n); });
   /** Rooms off the plan that the reader has been in, `place:room`. */
   m.walked = new Set();
@@ -235,7 +235,8 @@ export function createModel({core, game, work, region, places}) {
   }
   function shopTask(j) {
     const mend = j.kind === 'repair', to = mend ? (j.car ? {car: j.car, label: 'Вездеход заказчика'} : {node: j.node}) : {place: j.node, terminal: 'works_forge'};
-    const steps = mend ? [{id: 'find', text: 'Проверить машину заказчика тестером и найти причину', done: false}, {id: 'mend', text: 'Починить узел', done: false}] : [{id: 'make', text: 'Собрать на большом верстаке', done: false}, {id: 'give', text: j.min_q ? `Сдать здесь же, качество от ${j.min_q}` : 'Сдать здесь же', done: false}];
+    const steps = mend ? [{id: 'find', text: 'Проверить машину заказчика тестером и найти причину', done: false}, {id: 'mend', text: 'Починить узел', done: false}]
+      : j.kind === 'weapon' ? [{id: 'find', text: 'Найти мёртвый узел по приборам верстака', done: false}, {id: 'mend', text: 'Заменить узел и сдать карабин здесь же', done: false}] : [{id: 'make', text: 'Собрать на большом верстаке', done: false}, {id: 'give', text: j.min_q ? `Сдать здесь же, качество от ${j.min_q}` : 'Сдать здесь же', done: false}];
     if (j.status === 'taken') steps[0].now = true;
     return {src: 'shop', part: 'shop', icon: mend ? 'repair' : 'forge', kind: 'Заказ', steps, now: steps.find((s) => s.now) ?? null, target: m.resolve(to), take: j.act ?? null};
   }

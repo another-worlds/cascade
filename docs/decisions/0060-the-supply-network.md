@@ -59,8 +59,9 @@ other games do it.
   a raid makes a truck of its own and does not look at the answer of `net_take`:
   if the store has refused, the six crates are still on the truck. At «Седловина»
   it is always so, the truck carries crystals and «Горн» keeps none. Both make
-  mass out of nothing (ADR 0003) and must be closed before the frame of the MVP
-  takes the network over.
+  mass out of nothing. ADR 0003 forbids it, and so does the vision («Масса, деньги
+  и энергия не берутся из воздуха»). They must be closed before the frame of the
+  MVP takes the network over.
 - A lost truck comes back after 8 minutes: the same vehicle, whole again, in a dock
   of the hub, when nobody is within 350 m of the wreck and of the dock. It costs
   nobody anything, and by the letter of WORLD-2 a thing must not jump.

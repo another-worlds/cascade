@@ -212,7 +212,7 @@ export function installForge() {
         ui.audit = []; R.screens.buttons('works_forge');
         for (const a of ui.audit) { n++; if (a.cut || a.x0 < a.field[0] - 1 || a.x1 > a.field[2] + 1) bad.push(`${name}: ${a.s} (${Math.round(a.x0)}…${Math.round(a.x1)}, ${Math.round(a.size)})`); }
       }
-      ui.audit = null; Object.assign(t.st, was);
+      ui.audit = null; for (const k of Object.keys(t.st)) delete t.st[k]; Object.assign(t.st, was);
       return {lines: n, bad};
     },
     hands: () => { const p = R.st.person ?? {}; return {hand: p.hand?.name ?? p.hands?.name ?? null, sling: p.sling?.name ?? null, gun: st().gun, own: st().gun_parts}; },

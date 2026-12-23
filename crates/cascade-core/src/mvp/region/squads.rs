@@ -1069,7 +1069,7 @@ impl World {
                 }
             }
             Side::Garrison => {
-                let kind = if down { "murder" } else { "assault" };
+                let kind = if down { "murder" } else { "wound" };
                 self.law_crime(kind, "garrison", at, "стрельба по гарнизону");
                 let band = self.region.squads.groups[k].band;
                 for g in self.region.squads.groups.iter_mut() {

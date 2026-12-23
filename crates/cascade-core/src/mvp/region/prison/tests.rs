@@ -437,19 +437,13 @@ fn lights_are_seen_from_afar_and_the_leash_ends_it() {
     assert!(w.prison_sees(a, b, cfg.see_m), "lights at 200 m");
     assert!(!w.prison_sees(a, b, cfg.dark_m), "a dark one at 200 m");
     let mut away = None;
-    for (z, seconds) in [(300.0, 16.0), (cfg.leash_m + 20.0, 2.0)] {
+    for (z, seconds) in [(300.0, 26.0), (cfg.leash_m + 20.0, 2.0)] {
         for _ in 0..(seconds / 0.05) as usize {
             w.t += 0.05;
             drive(&mut w, me, z);
             // They stay 90 m behind, whatever the ground is.
-            for i in w
-                .region
-                .prison
-                .chase
-                .iter()
-                .flat_map(|c| c.cars.clone())
-                .collect::<Vec<_>>()
-            {
+            let chase = w.region.prison.chase.as_ref();
+            for i in chase.map(|c| c.cars.clone()).unwrap_or_default() {
                 let at = w.region.geo.xz(sys(&w, "prison", [2.0, 0.0, z - 90.0]));
                 w.fleet_place(i, at[0], at[1], 0.0);
             }
