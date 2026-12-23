@@ -170,7 +170,7 @@ export function createLaw(R) {
   function lines(l) {
     const p = l.patrol, r = riding();
     if (p?.state === 'board') return ['Сержант ведёт вас к машине', `срок — ${many(Math.round((l.sentence_s ?? 0) / 60), 'минута', 'минуты', 'минут')}`];
-    if (p?.state === 'ride') return stateT < 7 ? ['Вас везут в «Тишину»', 'мышь — осмотреться'] : null;
+    if (p?.state === 'ride') return stateT < 7 ? ['Вас везут в «Тишину»', 'мышь — осмотреться'] : p.road_s > 0 ? ['Дорога идёт в срок', `осталось ${mmss(l.sentence_s - p.road_s)}`] : null;
     if (p?.state === 'gate' && r) return ['Приехали. Выходите', 'Y — выйти'];
     if (l.status === 'arrest') return p?.officer?.act === 'out' ? ['Y — выйти из машины', ''] : ['Не двигайтесь', 'сержант идёт к вам'];
     if (p?.yield) {
@@ -234,6 +234,7 @@ export function createLaw(R) {
     J('law-arrest', 'Тишина: патруль рядом, приказ стоять', 'arrest', (r) => ({xz: r.xz, look: r.look})),
     J('law-ride', 'Тишина: в машине патруля, 300 м до ворот', 'ride', (r) => ({car: r.car, seat: r.seat})),
     J('law-records', 'Закон: у стойки, две записи открыты', 'records', (r) => ({place: r.place, terminal: r.terminal})),
+    J('law-amends', 'Закон: отработать штраф, у доски «Оранжерей»', 'amends', (r) => ({place: r.place, terminal: r.terminal})),
   ];
 
   return {

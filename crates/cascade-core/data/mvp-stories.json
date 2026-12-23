@@ -5,7 +5,7 @@
     {
       "id": "water", "title": "Сухой кран", "org": "kupol", "boards": ["hostel", "settlement", "hub"],
       "text": "На «Леднике» встал насос, в «Куполе» кончается вода. Довезти воду может любой, кто сядет за руль водовоза.",
-      "minutes": 20, "reward": {"credits": 260, "from": "n:settlement", "rep": {"kupol": 60, "pereval": 30}},
+      "minutes": 30, "reward": {"credits": 260, "from": "n:settlement", "rep": {"kupol": 60, "pereval": 30}},
       "steps": [
         {"id": "wake", "text": "Встать с койки", "when": {"mode": 0}, "target": {"place": "hostel", "spot": "hostel_bed_1"}},
         {"id": "tap", "text": "Напиться из крана", "when": {"any": [{"key": "tap_dry"}, {"key": "take:water"}]}, "target": {"place": "hostel", "spot": "hostel_tap"}},
@@ -63,9 +63,9 @@
       "steps": [
         {"id": "crime", "text": "Нарушить закон при свидетеле", "when": {"key": "law_wanted"}},
         {"id": "arrest", "text": "Встретить патруль: сдаться или уходить", "when": {"key": "law_arrest"}},
-        {"id": "cell", "text": "Доехать до каторги «Тишина»", "when": {"key": "law_cell"}, "target": {"node": "prison"}},
-        {"id": "choice", "text": "Отработать срок в забое или найти выход", "when": {"any": [{"key": "law_free"}, {"key": "law_grate"}]}, "target": {"place": "prison", "terminal": "prison_desk"}},
-        {"id": "tunnel", "text": "Пройти старую выработку", "when": {"any": [{"key": "law_free"}, {"key": "law_out"}]}, "target": {"place": "prison", "spot": "office_desk"}},
+        {"id": "cell", "text": "Доехать до каторги «Тишина»", "when": {"any": [{"key": "law_cell"}, {"key": "law_away"}]}, "target": {"node": "prison"}},
+        {"id": "choice", "text": "Отработать срок в забое или найти выход", "when": {"any": [{"key": "law_free"}, {"key": "law_grate"}, {"key": "law_out"}, {"key": "law_away"}]}, "target": {"place": "prison", "terminal": "prison_desk"}},
+        {"id": "tunnel", "text": "Пройти старую выработку", "when": {"any": [{"key": "law_free"}, {"key": "law_out"}, {"key": "law_away"}]}, "target": {"place": "prison", "spot": "office_desk"}},
         {"id": "ride", "text": "Уйти от погони", "when": {"any": [{"key": "law_free"}, {"key": "law_away"}]}, "target": {"place": "stash", "terminal": "stash_registry"}},
         {"id": "clean", "text": "Стереть запись в реестре", "when": {"any": [{"key": "law_free"}, {"key": "law_clean"}]}, "target": {"place": "stash", "terminal": "stash_registry"}}
       ],

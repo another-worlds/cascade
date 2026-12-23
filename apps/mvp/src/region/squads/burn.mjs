@@ -111,7 +111,7 @@ export function createBurn(R, shots) {
     fires.push({car: c, t0: g.t, burst: g.t + 5 + Math.random() * 9, seed: Math.random() * 50});
     if (fires.length > 8) fires.shift();
   }
-  const power = (f) => { const a = g.t - f.t0; return a < 0 || a > BURN ? 0 : Math.min(1, 0.35 + a / 2.2) * clamp((BURN - a) / 26, 0, 1); };
+  const power = (f) => { const a = g.t - f.t0; return a < 0 || a > BURN ? 0 : Math.min(1, 0.35 + a / 2.2) * clamp((BURN - a) / 26, 0, 1) * (R.daily?.fire.heatOf(f.car.id) ?? 1); }; // foam takes it down (daily/fire.mjs)
 
   /** The flares that are in the air: {p, k 0…1, d}. */
   function flares() {

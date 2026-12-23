@@ -47,6 +47,8 @@ Object.assign(SHOTS, {
   leverMove(E, t, o) { const d = out(E, t, o); burst(E, d, t, 'pink', 'bandpass', 620, 480, 3, 0.24, 0.35, 0.05); tone(E, d, t, 'sawtooth', 86, 74, 0.22, 0.09, 0.05); },
   crankTurn(E, t, o) { const d = out(E, t, o); tone(E, d, t, 'sawtooth', 120, 190, 0.18, 0.07, 0.04); burst(E, d, t + 0.05, 'white', 'bandpass', 3100, 2700, 4, 0.03, 0.2); },
   airRuns(E, t, o) { const d = out(E, t, o); tone(E, d, t, 'triangle', 90, 420, 1.1, 0.16, 0.2); burst(E, d, t + 0.3, 'pink', 'lowpass', 400, 1500, 0.7, 1.0, 0.4, 0.3); beep(E, d, t + 1.0, 880, 0.08, 0.07); beep(E, d, t + 1.14, 1175, 0.12, 0.07); },
+  /** The bell of the loudspeaker: a meal, a count. */
+  bell(E, t, o) { const d = out(E, t, {...o, wet: 0.12}); for (const k of [0, 0.38]) metal(E, d, t + k, 620, 0.8, 0.15, [1, 2.01, 2.74, 5.4]); },
   merit(E, t, o) { const d = out(E, t, o); beep(E, d, t, 988, 0.05, 0.08); beep(E, d, t + 0.09, 1319, 0.09, 0.08); },
   caught(E, t, o) { const d = out(E, t, o); tone(E, d, t, 'sine', 120, 52, 0.25, 0.9, 0.003); burst(E, d, t, 'brown', 'lowpass', 1100, 260, 0.8, 0.2, 0.9); metal(E, d, t + 0.35, 1450, 0.18, 0.14, [1, 1.7, 2.9]); metal(E, d, t + 0.5, 1650, 0.14, 0.12, [1, 1.7, 2.9]); },
   bitStream(E, t, o) { const d = out(E, t, o); for (let i = 0; i < 3; i++) beep(E, d, t + i * 0.035, 1500 + 700 * Math.random(), 0.014, 0.03, 'square'); },

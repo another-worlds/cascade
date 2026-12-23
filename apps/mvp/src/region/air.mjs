@@ -8,9 +8,14 @@
 //   roomsAir(id, {rooms, lampsOf, light, look}) → the same answer as a kit
 //       gives (kit.mjs): {name, air(eye), beams, jets, glows, update, material}
 //   shut(id, room)   what a real lamp of the room needs to stay in it
+//   dark.of(id)      whose light is switched off now (daily.mjs, named by index.mjs)
 //
 // Numbers for the eye, chosen by the agent by pictures; the world is in the core.
 import * as THREE from 'three';
+import {LEAST, lightLeft} from './daily/dark.mjs';
+
+/** The rooms of a place whose light is off: [{key, min, max, k: 0 lit … 1 dark}]. */
+export const dark = {of: () => []};
 
 const LOOK = {
   office: {dust: 0.0035, lampAir: 0.008, bloom: 0.07, shade: [0.94, 0.98, 1.05], contrast: 1.03, vignette: 0.18, exposure: 1},
@@ -112,16 +117,31 @@ export function roomsAir(id, {rooms, lampsOf = () => [], light, look = null}) {
     const x = (r.min[0] + r.max[0]) / 2;
     r.beams = [-4.9, 0, 4.9].map((q) => [x + q - 1, 0.7, r.min[2] + 1, x + q + 1, q ? 3.35 : 4.6, r.max[2] - 3.8, 0, 0, 0.45, 0.35, 1, 0.84, 0.92, 0.035, 0, 0]);
   }
-  const answers = new Map(), none = [];
-  let now = null;
+  const answers = new Map(), none = [], jets = (JETS[id] ?? []).map((q) => q.slice());
+  let now = null, was = '';
+  // What a switch puts out: a lamp stops glowing, dust, shafts and smoke keep what comes through the doors.
+  const lamps = glows.map((q) => ({q, full: q.slice(4, 7), p: [0, 1, 2].map((i) => Math.min(q[7].max[i] - 0.1, Math.max(q[7].min[i] + 0.1, q[i])))}));
+  const clouds = jets.map((q) => ({q, full: q.slice(8, 11)})), shafts = list.flatMap((r) => (r.beams ?? []).map((q) => ({q, full: q[13], p: [(r.min[0] + r.max[0]) / 2, r.min[1] + 1, (r.min[2] + r.max[2]) / 2]})));
+  function follow(off) {
+    const key = off.map((r) => `${r.key} ${r.k.toFixed(2)}`).join();
+    if (key === was) return;
+    was = key;
+    const burns = (p) => Math.max(0, (lightLeft(off, p) - LEAST) / (1 - LEAST));
+    for (const {q, full, p} of lamps) { const k = burns(p); for (let i = 0; i < 3; i++) q[4 + i] = full[i] * k; }
+    for (const {q, full, p} of shafts) q[13] = full * burns(p);
+    for (const {q, full} of clouds) { const k = lightLeft(off, q); for (let i = 0; i < 3; i++) q[8 + i] = full[i] * k; }
+  }
   /** What the eyes at a point of the place breathe: null outside the rooms. */
   function air(eye) {
-    const r = now = list.find((q) => inside(q, eye, 0.3)) ?? null;
+    const r = now = list.find((q) => inside(q, eye, 0.3)) ?? null, off = dark.of(id);
+    follow(off);
     if (!r) return null;
     if (!answers.has(r)) answers.set(r, {kit: id, look: r.look, room: r.name, name: r.id, sun: false, box: r.box, light: {c: lit(r)}});
-    return answers.get(r);
+    const a = answers.get(r), k = off.length ? lightLeft(off, eye) : 1;
+    a.light.c = k > 0.999 ? lit(r) : lit(r).map((v) => v * k);
+    return a;
   }
-  return {name: `rooms:${id}`, air, get beams() { return now?.beams ?? none; }, jets: JETS[id] ?? [], glows, update() {}, material: {}, root: new THREE.Object3D()};
+  return {name: `rooms:${id}`, air, get beams() { return now?.beams ?? none; }, jets, glows, update() {}, material: {}, root: new THREE.Object3D()};
 }
 
 const view = (id, label, place, x, z, look, hint = 0) => ({id: `look-${id}`, label, group: 'district', at: {place, x, z, look, hint}});

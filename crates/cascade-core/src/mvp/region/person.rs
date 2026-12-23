@@ -42,9 +42,8 @@ pub const AIR_BOTTLE_S: f64 = 1_800.0;
 pub const RUN_G: i64 = 40_000;
 /// Below this much water (0…100) the body runs only in short bursts, slower.
 pub const DRY: f64 = 20.0;
-/// How far a thrown thing may start, m/s, and how long it may fly, seconds.
+/// How fast a thrown thing may start, m/s.
 pub const THROW: f64 = 9.0;
-const FLIGHT_S: f64 = 12.0;
 /// Litres in a locker.
 pub const LOCKER_L: f64 = 120.0;
 /// Litres of hand things in the bed of a vehicle (one cargo cell).
@@ -126,6 +125,12 @@ pub struct Thing {
     pub owner: Option<String>,
     /// Taken from its owner without right.
     pub stolen: bool,
+    /// Hot until this time of the world (off a stove, out of a kettle).
+    pub hot_until: f64,
+    /// What is in the vessel is tea.
+    pub tea: bool,
+    /// It fell and lies on its side (toss.rs).
+    pub tip: bool,
     pub loc: TLoc,
 }
 
@@ -161,7 +166,8 @@ pub struct Person {
     pub room: bool,
     /// The eyes this frame (system), when the page has told them.
     pub eyes: Option<V3>,
-    /// 0 on foot, 1 in the pilot's seat, 2 in a vehicle, 3 sitting, 4 lying.
+    /// 0 on foot, 1 in the pilot's seat, 2 in a vehicle, 3 sitting, 4 lying,
+    /// 5 leaning on something.
     pub mode: u8,
     pub run: bool,
     pub crouch: bool,
@@ -241,7 +247,7 @@ impl Person {
                     if extra["owner"].is_null() && !s["owner"].is_null() {
                         extra["owner"] = s["owner"].clone();
                     }
-                    if s["kind"].as_str() == Some("locker") {
+                    if super::daily::litres_of(s).is_some() {
                         let id = s["id"].as_str().unwrap_or("").to_string();
                         put(
                             r,
@@ -320,6 +326,9 @@ fn make(r: &Region, next: &mut u64, kind: &str, extra: &Value, loc: TLoc) -> Opt
         module: (!extra["module"].is_null()).then(|| extra["module"].clone()),
         owner: extra["owner"].as_str().map(str::to_string),
         stolen: extra["stolen"].as_bool().unwrap_or(false),
+        hot_until: 0.0,
+        tea: false,
+        tip: false,
         loc,
     })
 }
@@ -376,6 +385,7 @@ impl World {
         let Some(t) = p.get_mut(id) else {
             return;
         };
+        t.tip = false;
         let from = std::mem::replace(&mut t.loc, to.clone());
         let bag = TLoc::Box { id: id.to_string() };
         let (was, now) = match (&from, &to) {
@@ -480,7 +490,8 @@ impl World {
         self.region.person.eyes
     }
 
-    /// 0 on foot, 1 in the pilot's seat, 2 in a vehicle, 3 sitting, 4 lying.
+    /// 0 on foot, 1 in the pilot's seat, 2 in a vehicle, 3 sitting, 4 lying,
+    /// 5 leaning on something.
     pub(crate) fn person_mode(&self) -> u8 {
         self.region.person.mode
     }
@@ -746,7 +757,8 @@ impl World {
             (_, 2) => self.fleet_cabin_air(),
             _ => self.region.person.eyes.is_none_or(|e| self.air_at(e)),
         };
-        let thirst = self.forge_bonus("suit", "thirst");
+        let thirst = self.forge_bonus("suit", "thirst") * self.daily_thirst();
+        let care = self.daily_heal();
         let p = &mut self.region.person;
         if p.eyes.is_none() {
             return;
@@ -805,11 +817,13 @@ impl World {
             let now = self.t;
             let f = &mut self.fight.fighter;
             if f.health > 0 && f.health < HEALTH {
-                if mode >= 3 {
+                if matches!(mode, 3 | 4) {
                     f.last_hit_t = f.last_hit_t.min(now - REGEN_AFTER);
                 }
                 if now - f.last_hit_t >= REGEN_AFTER {
-                    let k = if mode == 4 { 1.0 } else { 0.0 } + if now < fed { 0.5 } else { 0.0 };
+                    let k = if mode == 4 { 1.0 } else { 0.0 }
+                        + if now < fed { 0.5 } else { 0.0 }
+                        + care;
                     f.regen += REGEN * k * dt;
                 }
             }
@@ -867,8 +881,15 @@ impl World {
         Ok(r)
     }
 
-    /// A thing was taken from where it lay: somebody else's is a theft.
+    /// A thing was taken from where it lay: somebody else's is a theft (not
+    /// the medicine that a hurt person takes from a cabinet).
     fn took(&mut self, t: &Thing) {
+        if self.daily_may(t) {
+            if let Some(x) = self.region.person.get_mut(&t.id) {
+                x.owner = None;
+            }
+            return;
+        }
         let Some(o) = t.owner.clone().filter(|o| o != "player" && !t.stolen) else {
             return;
         };
@@ -1010,43 +1031,20 @@ impl World {
         if l > top {
             v = scale(v, top / l);
         }
-        let mut x = local3(&a["pos"])
+        let x = local3(&a["pos"])
             .filter(|q| dist(*q, p) < 1.2)
             .unwrap_or_else(|| mad(p, norm(v), 0.4));
-        let up = self.surface_under(x, 0.1).up;
-        let r = dist(x, MOON_CENTER);
-        let grav = if r < R_M + 50_000.0 { 1.62 } else { 9.81 };
-        const DT: f64 = 1.0 / 30.0;
-        let (mut path, mut t_s, mut hits, mut blow) = (vec![x], 0.0, 0, 0.0f64);
-        let rest = loop {
-            v = mad(v, up, -grav * DT);
-            let step = super::super::math::len(v) * DT;
-            let dir = norm(v);
-            if let Some((_, n)) = self.wall_ray(x, dir, step + 0.08) {
-                let vn = v[0] * n[0] + v[1] * n[1] + v[2] * n[2];
-                if vn < 0.0 {
-                    blow = blow.max(super::super::math::len(v));
-                    // Off the wall with a third of the speed across it.
-                    v = scale(mad(v, n, -1.33 * vn), 0.6);
-                    hits += 1;
-                }
-            }
-            let next = add(x, scale(v, DT));
-            let s = self.surface_under(next, 0.15);
-            t_s += DT;
-            let d = sub(next, s.pos);
-            let above = d[0] * up[0] + d[1] * up[1] + d[2] * up[2];
-            if above <= 0.0 || hits > 6 || t_s >= FLIGHT_S {
-                path.push(s.pos);
-                break s;
-            }
-            x = next;
-            path.push(x);
-        };
+        // The way it goes: an arc, a bounce, a roll (toss.rs).
+        let super::toss::Flight { path, rest, blow } = self.toss(x, v, &t.kind);
         let yaw = a["yaw"].as_f64().unwrap_or(0.0);
         self.thing_move(&t.id, TLoc::World { pos: rest.pos, yaw });
-        self.hand_fell(&t.id, blow.max(super::super::math::len(v)));
-        Ok(json!({"thing": t.id, "path": path, "dt": DT, "pos": rest.pos, "place": rest.place}))
+        self.hand_fell(&t.id, blow);
+        let ml = self.toss_tumbled(&t.id, path.len());
+        self.toss_among(&t, &path);
+        let dt = super::toss::DT;
+        Ok(
+            json!({"thing": t.id, "path": path, "dt": dt, "pos": rest.pos, "place": rest.place, "spilled_ml": ml}),
+        )
     }
 
     /// `thing_put {into: thing id of a box | place + spot of a locker | car}`.
@@ -1101,8 +1099,9 @@ impl World {
         let place = a["place"].as_str().ok_or("нет place")?;
         let id = a["spot"].as_str().ok_or("нет spot")?;
         let (s, at) = self.spot(place, id).ok_or("нет такого шкафа")?;
-        if s["kind"].as_str() != Some("locker") {
-            return Err("это не шкаф".into());
+        let litres = super::daily::litres_of(&s).ok_or("это не шкаф")?;
+        if let Some(no) = super::daily::not_here(&s, &t) {
+            return Err(no);
         }
         if dist(at, p) > REACH {
             return Err("далеко до шкафа".into());
@@ -1112,8 +1111,8 @@ impl World {
             .filter(|x| matches!(&x.loc, TLoc::Locker { place: q, id: i } if q == place && i == id))
             .map(|x| vol(&x.kind))
             .sum();
-        if used + vol(&t.kind) > LOCKER_L + 1e-9 {
-            return Err(full_box(vol(&t.kind), LOCKER_L - used));
+        if used + vol(&t.kind) > litres + 1e-9 {
+            return Err(full_box(vol(&t.kind), litres - used));
         }
         self.thing_move(
             &t.id,
@@ -1158,15 +1157,21 @@ impl World {
                 let left = t.ml - sip;
                 if let Some(x) = p.get_mut(&t.id) {
                     x.ml = left;
+                    if left <= 0 && x.tea {
+                        x.tea = false;
+                        x.name = x.name.replace("Кружка чая", "Кружка");
+                    }
                 }
+                self.daily_sip(&t);
                 self.fact("drink", json!({"thing": t.id, "ml": sip, "water": water}));
                 Ok(json!({"used": "drink", "ml": sip, "left": left, "water": water}))
             }
             "food" => {
+                let (gives, more) = self.daily_meal(&t);
                 let h = &mut self.fight.fighter;
-                h.health = (h.health + 25 * fresh / 1000).min(super::super::fight::HEALTH);
+                h.health = (h.health + gives * fresh / 1000).min(super::super::fight::HEALTH);
                 let health = h.health;
-                self.region.person.fed_until = self.t + FED_S * fresh as f64 / 1000.0;
+                self.region.person.fed_until = self.t + (FED_S + more) * fresh as f64 / 1000.0;
                 self.thing_gone(&t.id, "съедено");
                 Ok(json!({"used": "food", "health": health}))
             }
@@ -1221,7 +1226,7 @@ impl World {
 
     /// Water out of a node's tank, millilitres; the tank counts thousandths
     /// of a unit, the rest is owed until it makes one.
-    fn tap_take(&mut self, node: &str, ml: i64) {
+    pub(crate) fn tap_take(&mut self, node: &str, ml: i64) {
         // A thousandth of a unit is unit_kg grams of water (1 g = 1 ml).
         let per = self
             .region
@@ -1502,9 +1507,15 @@ impl World {
 
     // ----- the page's side -----
 
+    /// A thing as the page knows it.
+    pub(crate) fn thing_public(&self, t: &Thing) -> Value {
+        self.thing_json(t)
+    }
+
     fn thing_json(&self, t: &Thing) -> Value {
         let mut v = json!(t);
         v["g"] = json!(t.g());
+        v["hot"] = json!(t.hot_until > self.t);
         if let Some(d) = self.thing_def(&t.kind) {
             v["class"] = json!(d.class);
             v["vol"] = json!(d.vol);
@@ -1659,7 +1670,7 @@ impl World {
     }
 
     /// Where the person is this frame: eyes (system frame), mode (0 on foot,
-    /// 1 in the pilot's seat, 2 in a vehicle, 3 sitting, 4 lying), running,
+    /// 1 in the pilot's seat, 2 in a vehicle, 3 sitting, 4 lying, 5 leaning), running,
     /// crouching, aboard the ship.
     pub fn set_person(&mut self, v: &[f64]) {
         if v.len() < 7 || !v.iter().all(|x| x.is_finite()) {
@@ -1667,7 +1678,7 @@ impl World {
         }
         let p = &mut self.region.person;
         p.eyes = Some([v[0], v[1], v[2]]);
-        p.mode = v[3].clamp(0.0, 4.0) as u8;
+        p.mode = v[3].clamp(0.0, 5.0) as u8;
         p.run = v[4] > 0.5;
         p.crouch = v[5] > 0.5;
         p.aboard = v[6] > 0.5;

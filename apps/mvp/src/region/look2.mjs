@@ -17,10 +17,12 @@ import {hashOf, PATTERN} from './looks/build.mjs';
 import {SCREEN} from './looks/common.mjs';
 import {slimGeometry, slimTexture} from './slim.mjs';
 import {lookMaterial, groundMaterial, DOORS} from './looks/material.mjs';
+import {withDark} from './daily/dark.mjs';
 import {fileBytes} from '../files.mjs';
 import {roomsAir, shut} from './air.mjs';
 import lightUrl from '../../models/looks_light.bin';
 import lightHead from '../../models/looks_light.json';
+import {planRooms} from './seen.mjs';
 
 let lightBin = null;
 /** Fetch the baked light, before the first place is built. */
@@ -167,8 +169,9 @@ function halosOf(list) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSize;')
       .replace('gl_PointSize = size;', 'gl_PointSize = size * aSize;')
       // A little nearer to the eye than the lamp, so that its own glass does not cut the glow.
-      .replace('#include <project_vertex>', '#include <project_vertex>\n  mvPosition.xyz *= 1.0 - 0.22 / max(0.4, -mvPosition.z); gl_Position = projectionMatrix * mvPosition;')
-      .replace('gl_PointSize *= ( scale / - mvPosition.z );', 'gl_PointSize = min(gl_PointSize * (scale / -mvPosition.z), 420.0);');
+      .replace('#include <project_vertex>', '#include <project_vertex>\n  float lampOn = roomLight(mvPosition.xyz); mvPosition.xyz *= 1.0 - 0.22 / max(0.4, -mvPosition.z); gl_Position = projectionMatrix * mvPosition;')
+      .replace('gl_PointSize *= ( scale / - mvPosition.z );', 'gl_PointSize = min(gl_PointSize * (scale / -mvPosition.z), 420.0) * lampOn;');
+    withDark(sh, {vertex: true});
   };
   m.customProgramCacheKey = () => 'look-halo';
   const o = new THREE.Points(g, m);
@@ -262,7 +265,7 @@ function peopleOf(P, B, root, light) {
       if (p.way) { p.kept ??= p.way; p.way = on ? p.kept : {...p.kept, a: [1e6, 1e6], b: [1e6, 1e6 + p.L]}; } else if (!on) { p.kept ??= p.x; p.x = 1e6; } else if (p.kept !== undefined) p.x = p.kept;
       return true;
     },
-    update(t, eye) { for (const c of crowd) c.update(t, eye); },
+    update(t, eye, unseen) { for (const c of crowd) c.update(t, eye, unseen); },
   };
 }
 /** The baked light where somebody stands: the nearest points of the bake. */
@@ -422,7 +425,7 @@ export function buildLook2(id, P) {
     for (const q of meshes) q.m.visible = q.box.distanceToPoint(p) < q.near;
     doors.step(dt, eye);
     for (const s of spins) s.m.rotation[s.axis] = time * s.v;
-    people.update(placeUniforms.uTime.value, eye);
+    people.update(placeUniforms.uTime.value, eye, B.unseen);
     for (const f of B.tick) f(dt, time, eye);
   };
   // What the foot meets there, for the sound of the steps: a rug, a room's floor, a deck; null: ask the others.
@@ -432,7 +435,7 @@ export function buildLook2(id, P) {
     for (const r of P.rooms ?? []) if (p[0] > r.min[0] - 0.3 && p[0] < r.max[0] + 0.3 && p[2] > r.min[2] - 0.3 && p[2] < r.max[2] + 0.3 && p[1] > r.min[1] - 0.3 && p[1] < r.max[1]) return B.steps[r.id] ?? B.steps['*'] ?? null;
     return null;
   };
-  return {group, colliders, anchors, doors: doors.byId, people, look: B, underfoot, update, dispose() {}};
+  return {group, colliders, anchors, doors: doors.byId, people, look: B, underfoot, update, dispose() {}, plan: planRooms(id, P)?.hang(doors.byId) ?? null};
 }
 
 const view = (id, label, place, x, z, look) => ({id: `look-${id}`, label, group: 'district', at: {place, x, z, look}});
@@ -444,7 +447,7 @@ export const JUMPS = [
   view('garrison-gate', '«Кордон»: ворота и вышка', 'garrison', 3, 60, [-14, 8, 10]),
   view('garrison-yard', '«Кордон»: двор', 'garrison', 6, 24, [-10, 3, -21]),
   view('garrison-duty', '«Кордон»: дежурная часть', 'garrison', -4, -26.4, [-11, 1.2, -31.5]),
-  view('garrison-mess', '«Кордон»: столовая', 'garrison', -15.6, -26.2, [-28, 0.9, -32.4]),
+  view('garrison-mess', '«Кордон»: столовая', 'garrison', -16.0, -26.6, [-28, 0.9, -32.4]),
   view('camp-gate', '«Семь ветров»: въезд, семь флагов', 'camp', 2, 44, [-4, 4.5, -16]),
   view('camp-fire', '«Семь ветров»: у грелки', 'camp', -1, 2, [-6.2, 1.1, -7]),
   view('camp-mess', '«Семь ветров»: кают-компания', 'camp', -8.6, -16.6, [-17.6, 0.8, -22.6]),

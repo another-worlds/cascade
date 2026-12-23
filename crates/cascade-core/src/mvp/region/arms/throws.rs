@@ -225,6 +225,9 @@ impl World {
         if t.kind == "smoke" {
             return Err("дымовая откроется там, куда упадёт".into());
         }
+        if self.region.arms.unpaid.contains_key(&t.id) {
+            return Err("сначала оплатите".into());
+        }
         if self.region.arms.cook.is_none() {
             self.region.arms.cook = Some((t.id.clone(), self.t));
             self.fact("arms_cook", json!({"thing": t.id, "s": k.fuse}));

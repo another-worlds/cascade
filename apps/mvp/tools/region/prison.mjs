@@ -234,7 +234,10 @@ export function build() {
   // Up to the guards' office and out into the yard.
   P.building('up', {box: [20, -5.2, 33, 28], y: L - 0.4, h: 7.8, style: 'rock_in', kind: 'rockmass'}, {
     office: {box: [21, -4, 32, 4.6], y: OFFICE, h: 2.7, name: 'Нижний кабинет'},
-  }, [P.gap(24.6, L - 0.4, 5.2, 27.4, OFFICE + 2.7, 26, 'shaft'), P.gap(25.2, OFFICE, 4.6, 26.8, OFFICE + 2.3, 5.2, 'door'), P.gap(25, OFFICE, -5.2, 27, OFFICE + 2.7, -4, 'gap')]);
+  }, [
+    // The shaft's own steps are its floor: a flat one across it would stop who goes back down.
+    {...P.gap(24.6, L - 0.4, 5.2, 27.4, OFFICE + 2.7, 26, 'shaft'), walk: false},
+    P.gap(25.2, OFFICE, 4.6, 26.8, OFFICE + 2.3, 5.2, 'door'), P.gap(25, OFFICE, -5.2, 27, OFFICE + 2.7, -4, 'gap')]);
   P.zone('air', 'shaft_air', [24.6, O, 5.2], [27.4, OFFICE + 2.7, 31]);
   P.stairs('up_stairs', 26, O, 25.36, 'N', OFFICE - O, {w: 2.6, base: O - 0.3});
   P.table('office_desk', 23.4, -0.6, [0.9, 2], {y: OFFICE, style: 'desk', things: [['keycard', 0.1, 0.3], ['cup', -0.1, -0.6]], name: 'Стол караула'});

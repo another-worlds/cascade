@@ -1085,6 +1085,18 @@ impl World {
         }
     }
 
+    /// Seconds of the ride that count as served: a long way by road is no
+    /// punishment of its own.
+    pub(crate) fn law_road(&self) -> i64 {
+        let l = &self.region.law;
+        if l.patrol.state != "ride" {
+            return 0;
+        }
+        let s = &l.data.sentence;
+        let over = (l.patrol.t - s.road_s).max(0.0) as i64;
+        over.min((l.sentence_s - s.least).max(0))
+    }
+
     /// Cuffed: what is stolen goes back, the rest into the prison's locker,
     /// the sentence is written.
     fn law_book(&mut self) {
@@ -1112,6 +1124,8 @@ impl World {
             self.story_done("law_wanted");
         }
         self.story_done("law_arrest");
+        // Taken a second time: the story is on the road to «Тишина» again.
+        self.prison_again();
         if let Some(o) = self.region.law.patrol.officer.as_mut() {
             o.act = "lead".into();
         }
@@ -1235,6 +1249,7 @@ impl World {
             self.message(&l.who, &text, "prison");
         }
         if left.is_none() && t > 2.0 {
+            self.region.law.sentence_s -= self.law_road();
             self.law_siren(false);
             self.region.law.status = "prison".into();
             self.law_phase("gate");
@@ -1334,6 +1349,7 @@ impl World {
             "cars": self.law_car_ids(), "officer": p.officer,
             "door": if p.state == "board" { self.law_door() } else { None },
             "way_m": p.way, "way_left_m": if p.state == "ride" { left } else { None },
+            "road_s": self.law_road(),
             "yield": hunt && p.sees && p.dist < 90.0,
         })
     }

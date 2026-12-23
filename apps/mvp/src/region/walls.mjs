@@ -1,6 +1,6 @@
 // What makes a room lived in: on the free runs of its walls boards with
-// papers, cabinets, first aid, posters, clocks, grilles; a duct and a cable
-// tray under the ceiling; in a hall pipes along the walls, numbers of the
+// papers, cabinets, posters, clocks, grilles (first aid and extinguishers are
+// real things: daily.mjs); a duct and a cable tray under the ceiling; in a hall pipes along the walls, numbers of the
 // bays, painted ways on the floor. All of it is chosen by a seed from the
 // room's place, stands off doors, windows, kiosks and tall furniture, and is
 // thin enough to need no colliders.
@@ -30,13 +30,6 @@ const THINGS = {
     [0x5dffa0, 0x5dffa0, 0xffb03a].forEach((c, i) => { K.set({c, g: 2.6}); bx(0.12 + i * 0.075, 1.72, 0.182, 0.15 + i * 0.075, 1.75, 0.19); }); say(`ЩС-${1 + Math.floor(R() * 9)}`, -0.2, 1.74, {h: 0.1, d: 0.184, color: '#20262b', glow: 0});
     K.set({c: T.steel, r: 0.4, m: 0.6}); for (const u of [-0.25, -0.12]) bx(u - 0.02, 1.95, 0.05, u + 0.02, 9, 0.09);
   }},
-  aid: {w: 0.6, n: 1, draw({K, bx}) {
-    K.set({c: 0xeef1f0, r: 0.4}); bx(-0.2, 1.35, 0, 0.2, 1.8, 0.13, {bevel: 0.02}); K.set({c: 0x2f9a58, r: 0.5}); bx(-0.035, 1.46, 0.13, 0.035, 1.69, 0.134); bx(-0.115, 1.54, 0.13, 0.115, 1.61, 0.1345);
-  }},
-  fire: {w: 0.7, n: 1, draw({K, T, bx, at, say}) {
-    K.set({c: T.trim, r: 0.5}); bx(-0.17, 0.55, 0, 0.17, 1.2, 0.02); K.set({c: 0xc2281a, r: 0.35, m: 0.1}); K.cyl(at(0, 0.62, 0.11), at(0, 1.02, 0.11), 0.085, 0.085, 16); K.ball(at(0, 1.02, 0.11), 0.085, 16, 6, {t1: Math.PI / 2}); K.set({c: 0x15181b, r: 0.6}); K.cyl(at(0, 1.08, 0.11), at(0, 1.17, 0.11), 0.03, 0.02, 10); K.tube([at(0.02, 1.13, 0.11), at(0.12, 1.08, 0.12), at(0.12, 0.8, 0.12)], 0.013, 6);
-    K.set({c: 0xc2281a, r: 0.5}); bx(-0.3, 1.4, 0, 0.3, 1.8, 0.008); K.set({c: 0xffffff, r: 0.5, g: 0.3}); bx(-0.045, 1.55, 0.008, 0.035, 1.7, 0.011); bx(-0.022, 1.7, 0.008, 0.012, 1.725, 0.011); bx(-0.03, 1.725, 0.008, 0.075, 1.74, 0.011); bx(0.06, 1.63, 0.008, 0.075, 1.725, 0.011); say('ОГНЕТУШИТЕЛЬ', 0, 1.465, {h: 0.075, w: 0.54, d: 0.012, glow: 0.6});
-  }},
   poster: {w: 1.1, n: 2, draw({K, T, bx, say, R, taken}) {
     let i = Math.floor(R() * POSTERS.length); while (taken.has(i) && taken.size < POSTERS.length) i = (i + 1) % POSTERS.length; taken.add(i);
     const [a, b, c, col] = POSTERS[i]; K.set({c: T.trim, r: 0.5}); bx(-0.46, 0.98, 0, 0.46, 2.18, 0.018); K.set({c: col, r: 0.75}); bx(-0.44, 1.0, 0.018, 0.44, 2.16, 0.021); K.set({c: mix(col, 0xffffff, 0.82), r: 0.75}); bx(-0.44, 1.0, 0.021, 0.44, 1.3, 0.023);
@@ -59,7 +52,9 @@ const THINGS = {
     K.set({c: 0xc2281a, r: 0.4}); const c = at(-0.14, 1.25, 0.24); K.cyl(at(-0.14, 1.25, 0.12), c, 0.015, 0.015, 6); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, b = (i + 1) / 12 * 6.283; K.cyl(at(-0.14 + Math.cos(a) * 0.09, 1.25 + Math.sin(a) * 0.09, 0.24), at(-0.14 + Math.cos(b) * 0.09, 1.25 + Math.sin(b) * 0.09, 0.24), 0.011, 0.011, 5, {caps: ''}); }
   }},
 };
-const DECK = ['board', 'poster', 'info', 'aid', 'cabinet', 'fire', 'grille', 'clock', 'poster', 'riser', 'cabinet', 'grille'];
+const DECK = ['board', 'poster', 'info', 'cabinet', 'grille', 'clock', 'poster', 'riser', 'cabinet', 'grille'];
+/** Half a width of the everyday things on the walls: nothing hangs over them. */
+const DAILY = {switch: 0.1, sink: 0.36, shower: 0.52, tea: 0.42, stove: 0.4, fridge: 0.7, chest: 0.44, medkit: 0.5, fire: 0.2, radio: 0.24, note: 0.16, plant: 0.28};
 
 /** The parts of a wall where something may hang: no opening, kiosk or tall thing within `m`. */
 function free(B, r, ax, s, c, from = 1.0) {
@@ -69,6 +64,7 @@ function free(B, r, ax, s, c, from = 1.0) {
     if (s > 0 ? q.max[ax] > c - 0.9 : q.min[ax] < c + 0.9) blocks.push([q.min[u] - 0.12, q.max[u] + 0.12]);
   }
   for (const s0 of B.P.spots ?? []) if (['shelf', 'bench', 'stand', 'tap', 'locker'].includes(s0.kind) && Math.abs(s0.pos[1] - y) < 2 && Math.abs(s0.pos[ax] - c) < 1.0 && s0.pos[u] > r.min[u] - 0.1 && s0.pos[u] < r.max[u] + 0.1) { const w = s0.size ? Math.max(...s0.size) / 2 : 0.4; blocks.push([s0.pos[u] - w - 0.1, s0.pos[u] + w + 0.1]); }
+  for (const s0 of B.P.spots ?? []) if (s0.kind === 'use' && s0.foot && Math.abs(s0.foot[1] - y) < 2 && Math.abs(s0.foot[ax] - c) < 0.35 && s0.foot[u] > r.min[u] - 0.1 && s0.foot[u] < r.max[u] + 0.1) { const w = (DAILY[s0.use] ?? 0.3) + 0.08; blocks.push([s0.foot[u] - w, s0.foot[u] + w]); }
   for (const t of B.P.terminals ?? []) if (Math.abs((t.floor ?? 0) - y) < 1 && Math.abs(t.pos[ax] - c) < 1.1) blocks.push([t.pos[u] - 0.95, t.pos[u] + 0.95]);
   return runs(r.min[u] + 0.25, r.max[u] - 0.25, blocks);
 }

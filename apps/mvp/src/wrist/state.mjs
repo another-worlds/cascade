@@ -240,6 +240,15 @@ export function createModel({core, game, work, region, places}) {
     if (j.status === 'taken') steps[0].now = true;
     return {src: 'shop', part: 'shop', icon: mend ? 'repair' : 'forge', kind: 'Заказ', steps, now: steps.find((s) => s.now) ?? null, target: m.resolve(to), take: j.act ?? null};
   }
+  /** A guilt that is worked off (law/amends.rs): it leads to the work that counts, the one at hand or the nearest on offer. */
+  function amendsTask(org, a, all) {
+    const also = m.data.law?.amends?.also?.[org] ?? [], D = (t) => (t.target ? m.distTo(t.target) ?? 1e12 : 1e12);
+    const near = (group) => all.filter((t) => t.group === group && ['haul', 'craft', 'shop'].includes(t.part) && (t.org === org || also.includes(t.org))).sort((p, q) => D(p) - D(q))[0] ?? null;
+    const on = near('active'), free = on ? null : near('open'), who = m.data.law?.amends?.whose?.[org] ?? `«${m.org(org).short}»`;
+    const steps = [{id: 'job', text: on ? `Сделать: ${on.title}` : free ? `Взять работу: ${free.title}` : `Дождаться наряда ${who}`, done: false, now: true}, ...(a.steps ?? []).slice(1)];
+    return {id: `amends:${org}`, src: 'amends', part: 'now', raw: a, group: 'active', icon: 'law', kind: 'Отработка', title: a.left > 0 ? `Отработать ${a.left} кр` : `Вернуть доверие: ещё ${a.need}`,
+      text: a.left > 0 ? `Любая работа ${who} идёт в счёт штрафа, плата считается вдвое.` : `Любая работа ${who} без платы, доверия за неё втрое больше.`, org, pay: null, rep: null, until: num(a.until), steps, now: steps[0], target: (on ?? free)?.target ?? null, drop: {kind: 'law_amends', org, quit: true}};
+  }
   const HAUL = {freight: ['truck', 'Перевозка'], salvage: ['cargo', 'Спасти груз'], escort: ['apc', 'Охрана'], repair: ['repair', 'Ремонт'], deliver: ['cargo', 'Доставка'], raid: ['raid', 'Бой']};
   function haulTask(j) {
     const now = j.status === 'open' ? null : (j.steps ?? []).find((x) => x.now) ?? (j.steps ?? []).find((x) => !x.done), [icon, kind] = HAUL[j.kind] ?? ['jobs', 'Работа'], care = R?.tare?.care(j) ?? null;
@@ -264,6 +273,7 @@ export function createModel({core, game, work, region, places}) {
     for (const j of m.st.labour?.jobs ?? []) out.push({...common(j, `norm:${j.id}`), ...normTask(j)});
     for (const j of m.st.shift?.jobs ?? []) { const t = {...common(j, `shift:${j.id}`), ...shiftTask(j)}; if (t.claim) t.group = 'active'; out.push(t); }
     for (const j of m.st.forge?.jobs ?? []) out.push({...common(j, `shop:${j.id}`), ...shopTask(j)});
+    for (const [org, a] of Object.entries(m.st.law?.amends ?? {})) out.push(amendsTask(org, a, out));
     const cur = work?.wrist ? work.wrist().task : null;
     const carried = (m.ws.contracts ?? []).find((c) => c.status === 'accepted');
     if (cur && (cur.steps ?? []).length) {
@@ -300,7 +310,7 @@ export function createModel({core, game, work, region, places}) {
       let i = 0;
       while (i + 1 < steps.length && n >= steps[i + 1].from) i++;
       const give = m.data.law?.ranks ?? [];
-      return {id, name: o.name, short: o.short, color: o.color, n, rank: names[id] ?? steps[i]?.name ?? '', step: i, next: steps[i + 1] ?? null, wanted: m.st.law?.wanted?.[id] ?? 0, text: o.text ?? '', gives: give[i]?.gives ?? '', opens: give[i + 1]?.gives ?? '', moved: m.st.law?.moved?.[id] ?? null};
+      return {id, name: o.name, short: o.short, color: o.color, n, rank: names[id] ?? steps[i]?.name ?? '', step: i, next: steps[i + 1] ?? null, wanted: m.st.law?.wanted?.[id] ?? 0, text: o.text ?? '', gives: give[i]?.gives ?? '', opens: give[i + 1]?.gives ?? '', moved: m.st.law?.moved?.[id] ?? null, way: m.st.law?.way?.[id] ?? null};
     });
   };
   /** The register: records with their state, the wanted level, who is on the way, who is calling it in. */

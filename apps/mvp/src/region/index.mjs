@@ -13,6 +13,9 @@ import {createRoads} from './roads.mjs';
 import {createVehicles} from './vehicles.mjs';
 import {createHands} from './hands.mjs';
 import {createRest} from './rest.mjs';
+import {createDaily} from './daily.mjs';
+import {createLean} from './lean.mjs';
+import {createFolk} from './folk.mjs';
 import {createNet} from './net.mjs';
 import {createTare} from './tare.mjs';
 import {createLabour} from './labour.mjs';
@@ -25,7 +28,7 @@ import {createSquads} from './squads.mjs';
 import {createStory} from './story.mjs';
 import {createPlaceSounds} from './place-sounds.mjs';
 import {JUMPS as VIEWS} from './look2.mjs';
-import {JUMPS as HALLS} from './air.mjs';
+import {JUMPS as HALLS, dark as DARK_ROOMS} from './air.mjs';
 
 /** `pause(words)`: before each part, so the page answers while the world is being made (main.mjs). */
 export async function createRegion({core, game, view, devices, work, places, pause}) {
@@ -125,6 +128,11 @@ export async function createRegion({core, game, view, devices, work, places, pau
   await part('hands', 'Вещи', createHands);
   R.rest = createRest(R);
   R.rest.bind?.();
+  await part('daily', 'Быт', createDaily);
+  // The air of a room goes dark with its light.
+  if (R.daily) DARK_ROOMS.of = (id) => { const out = [], place = id.split(':')[0]; for (const r of R.daily.rooms.values()) if (r.k > 0.002 && r.place === place) out.push(r); return out; };
+  R.lean = createLean(R);
+  R.folk = createFolk(R);
   R.net = createNet(R);
   await part('tare', 'Контейнеры', createTare);
   await part('labour', 'Забои и печи', createLabour);
@@ -138,7 +146,7 @@ export async function createRegion({core, game, view, devices, work, places, pau
   R.story = createStory(R);
   R.air = createPlaceSounds(R);
   // Keys go through the parts in this order, prompts too.
-  R.parts = [R.screens, R.vehicles, R.prison, R.law, R.squads, R.arms, R.forge, R.shift, R.labour, R.rest, R.hands, R.net, R.tare, R.story, R.roads, R.ground, R.air];
+  R.parts = [R.screens, R.vehicles, R.prison, R.law, R.squads, R.arms, R.forge, R.shift, R.labour, R.rest, R.hands, R.daily, R.net, R.tare, R.lean, R.story, R.roads, R.ground, R.air];
   // The parts' own starts for the debugger (GAMEPLAY.md, `jumps`).
   R.jumpList = () => [...R.parts.flatMap((p) => (typeof p?.jumps === 'function' ? p.jumps() : p?.jumps) ?? []), ...VIEWS, ...HALLS];
   /** What is under the feet there, for the footsteps: null when it is not ours. */
@@ -158,7 +166,7 @@ export async function createRegion({core, game, view, devices, work, places, pau
   /** Tell the core where the person is (needs, law, fights). */
   function report() {
     const e = game.eyeWorld();
-    const mode = g.seated ? 1 : g.pose?.kind === 'ride' ? 2 : g.pose?.kind === 'lie' ? 4 : g.pose ? 3 : 0;
+    const mode = g.seated ? 1 : g.pose?.kind === 'ride' ? 2 : g.pose?.kind === 'lie' ? 4 : g.pose?.kind === 'lean' ? 5 : g.pose ? 3 : 0;
     const run = mode === 0 && (g.keys.has('ShiftLeft') || g.running) && Math.hypot(g.body.vel[0], g.body.vel[2]) > 2.5 ? 1 : 0;
     core.set_person(new Float64Array([e[0], e[1], e[2], mode, run, g.body.crouch ? 1 : 0, g.frame === g.shipFrame ? 1 : 0]));
   }

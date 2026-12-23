@@ -51,7 +51,7 @@ export async function createHands(R) {
 
   const person = () => R.st.person ?? {};
   const heldData = () => force ?? person().hands ?? person().hand ?? null;
-  const onFeet = () => !g.seated && !g.anim && (!g.pose || g.pose.kind === 'sit' || g.pose.kind === 'lie' || g.pose.kind === 'kneel');
+  const onFeet = () => !g.seated && !g.anim && (!g.pose || g.pose.kind === 'sit' || g.pose.kind === 'lie' || g.pose.kind === 'kneel' || g.pose.kind === 'lean');
   const free = () => shown && onFeet() && !R.devices.wrist?.open && R.st.law?.status !== 'arrest';
   const upHere = () => game.frameUp(g.frame);
 
@@ -137,7 +137,7 @@ export async function createHands(R) {
       const d = dist(e.sys, eye);
       if (d > REACH + 0.5) continue;
       const u = qrot([e.q.w, e.q.x, e.q.y, e.q.z], [0, 1, 0]);
-      cands.push({kind: 'thing', e, p: mad(e.sys, u, e.size[1] * 0.5), r: clamp(Math.max(...e.size) * 0.45, 0.045, 0.30), reach: REACH, ...(boxes.opens(e.kind) ? boxes.focus(e) : null)});
+      cands.push({kind: 'thing', e, p: e.mid ?? mad(e.sys, u, e.size[1] * 0.5), r: clamp(Math.max(...e.size) * 0.45, 0.045, 0.30), reach: REACH, ...(boxes.opens(e.kind) ? boxes.focus(e) : null)});
     }
     // With something in the hand an open pack or locker is a place to put it.
     if (!held) for (const e of store.placed) if (e.sys && dist(e.sys, eye) < REACH + 0.3) cands.push({kind: 'thing', e, p: e.mid ?? e.sys, r: e.r ?? 0.05, reach: REACH, sure: true, bias: -0.15, ...(e.say ? {lines: e.say} : null)});
@@ -364,7 +364,7 @@ export async function createHands(R) {
         const r = send('thing_throw', {vel: add(d.map((x) => x * v), body), pos: mad(eye, dir, 0.45), yaw: g.body.yaw}, null);
         if (!r.ok) return;
         store.settle(h.id, m, 0.08);
-        store.fly(h.id, r.path, r.dt, (e) => R.sfx('hand_set', {kind: e.kind, gain: 0.8, at: e.sys, hard: true}));
+        store.fly(h.id, r.path, r.dt, null); R.daily.toss.sounds(h.id, r.path, r.dt, 0, r.spilled_ml);
         R.sfx('hand_throw', {gain: 0.4});
       },
     }));
@@ -448,7 +448,7 @@ export async function createHands(R) {
         return quick();
       }
       if (code === 'KeyF' || code === 'Mouse0') {
-        if (held && !R.W.tool) { if (rig.cur) { if (!['drink', 'eat', 'air', 'med', 'ammo'].includes(rig.cur.clip)) soon(() => held && uses.use(held.data, code)); return true; } return uses.use(held.data, code); }
+        if (held && !R.W.tool) { if (rig.cur) { if (!['drink', 'eat', 'air', 'med', 'ammo', 'spray'].includes(rig.cur.clip)) soon(() => held && uses.use(held.data, code)); return true; } return uses.use(held.data, code); }
         return false;
       }
       if (code === 'KeyX') { if (held && !rig.cur) { X.t = 0; return true; } return !!held; }
@@ -473,8 +473,8 @@ export async function createHands(R) {
       if (focus && !rig.cur) {
         if (focus.lines) return focus.lines();
         const d = focus.e.data, two = isTwo(d.kind);
-        if (focus.e.where === 'placed') return [describe(d), `E — взять${focus.e.foreign ? ' (это кража)' : ''}${focus.e.tag === 'box' || focus.e.shut ? ' · F — закрыть' : ''}`];
-        const own = d.owner && d.owner !== 'player' && !d.stolen;
+        const own = d.owner && d.owner !== 'player' && !d.stolen && !focus.e.may;
+        if (focus.e.where === 'placed') return [describe(d) + (own ? ' · чужое' : ''), `E — взять${own || focus.e.foreign ? ' (это кража)' : ''}${focus.e.tag === 'box' || focus.e.shut ? ' · F — закрыть' : ''}`];
         return [describe(d) + (own ? ' · чужое' : ''), own ? 'E — взять (это кража)' : two ? 'E — взять двумя руками' : `E — взять · G — ${placeFor(d) === 'pack' ? 'в рюкзак' : 'на пояс'}`];
       }
       if (held && g.t - takenT < 5 && !R.W.tool && !R.arms?.armed) return [describe(held.data), keysOf(held.data)];

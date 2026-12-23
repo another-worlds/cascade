@@ -589,3 +589,6 @@ fn the_yard_carries_what_stands_over_the_cells() {
     assert!((under([-33.3, -7.9, -42.0]) + 8.0).abs() < 0.05);
     assert!(under([24.0, -0.5, -39.8]) < -1.0);
 }
+
+mod caught;
+mod day;
