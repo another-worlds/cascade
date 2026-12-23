@@ -12,8 +12,8 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), ONE = V(1, 1, 1);
 const money = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 /** How a rack looks: the garrison's is painted and straight, the raiders' is what they had. */
 const STYLE = {
-  armoury: {board: {c: 0x3d4a42, r: 0.6, m: 0.2}, frame: {c: 0x20262a, r: 0.5, m: 0.4}, peg: P.steel, trim: P.orange, sign: 'ОРУЖЕЙНАЯ «КОРДОНА»', sub: 'взять, осмотреть, оплатить у терминала', bg: '#141b18', fg: '#ffd9a0', lamp: {c: 0xe9f3ff, r: 0.5, g: 2.6}},
-  black: {board: {c: 0x5a4030, r: 0.82, m: 0.15}, frame: {c: 0x2a221c, r: 0.7, m: 0.35}, peg: {c: 0x8a6a4a, r: 0.5, m: 0.7}, trim: {c: 0xb4522a, r: 0.5}, sign: 'СТВОЛЫ', sub: 'трогать можно, уносить — за деньги', bg: '#24130c', fg: '#ffb35a', lamp: {c: 0xffb469, r: 0.5, g: 2.4}},
+  armoury: {board: {c: 0x7c8a80, r: 0.7, m: 0.1, g: 0.05}, frame: {c: 0x20262a, r: 0.5, m: 0.4}, peg: P.steel, trim: P.orange, sign: 'ОРУЖЕЙНАЯ «КОРДОНА»', sub: 'взять, осмотреть, оплатить у терминала', bg: '#141b18', fg: '#ffd9a0', lamp: {c: 0xe9f3ff, r: 0.5, g: 2.6}},
+  black: {board: {c: 0x8a6548, r: 0.82, m: 0.1, g: 0.05}, frame: {c: 0x2a221c, r: 0.7, m: 0.35}, peg: {c: 0x8a6a4a, r: 0.5, m: 0.7}, trim: {c: 0xb4522a, r: 0.5}, sign: 'СТВОЛЫ', sub: 'трогать можно, уносить — за деньги', bg: '#24130c', fg: '#ffb35a', lamp: {c: 0xffb469, r: 0.5, g: 2.4}},
 };
 
 export function createRacks(R) {
@@ -47,8 +47,10 @@ export function createRacks(R) {
     k.box([-1.09, 2.33, 0], [1.09, 2.62, 0.01], st.frame, 0.003);
     root.add(new THREE.Mesh(k.merge(), solid()));
     // The prices: one plate a hook, one strip under the shelf's lip.
-    const tags = D.racks.guns.map(([u, y]) => { const t = plate(0.62, 0.105, 744, 126); t.mesh.position.set(u, y - 0.205, 0.045); root.add(t.mesh); return t; });
+    const tags = D.racks.guns.map(([u, y]) => { const t = plate(0.62, 0.105, 744, 126); t.mesh.position.set(u + 0.4, y - 0.208, 0.045); root.add(t.mesh); return t; }); // beside the cell, under the grip and the butt
     const small = D.racks.small.map(([u]) => { const t = plate(0.25, 0.105, 300, 126); t.mesh.position.set(u, 0.905, 0.556); root.add(t.mesh); return t; });
+    // What hangs is lit from the canopy: a dark weapon must be seen on its board.
+    const lamp = new THREE.PointLight(st.lamp.c, 11, 7, 1.7); lamp.name = `rack-${s.id}`; lamp.position.set(0, 2.05, 1.15); root.add(lamp);
     built.group.add(root);
     racks.push({s, st, root, tags, small, key: '', near: false, tag: `rack:${s.id}`});
   }

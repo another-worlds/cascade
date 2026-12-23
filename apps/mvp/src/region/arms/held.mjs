@@ -20,12 +20,14 @@ const SIGHT = {sight_std: 0.128, sight_x3: 0.128, r_scope: 0.134}, BARE = 0.092;
 /**
  * How each one lies in the hands, in metres of the eyes' frame: `hip` place and
  * turn, `far` from the eye to the grip in the aim, `left`: what the left hand
- * holds (weapon's axes) and how it is turned, `back` and `up` of a shot.
+ * holds (weapon's axes) and how it is turned, near the line of the forearm
+ * so the wrist hardly bends (`cup`: a hand under a tube is half open), `back`
+ * and `up` of a shot.
  */
 const KIND = {
-  shotgun: {hip: [[0.155, -0.172, -0.255], [0.0, 0.075, -0.05]], far: 0.25, left: {p: [0, -0.016, -0.402], R: 0.0375, f: [0.82, 0.50, -0.28], b: [0.50, -0.86, 0]}, back: 0.075, up: 0.16, sound: 'armShotgun', bolt: {r: 0.34, l: 0.42, glow: 0.42, c: 0xffc27a}, flash: 1.9},
-  smg: {hip: [[0.135, -0.158, -0.285], [0.01, 0.07, -0.05]], far: 0.27, left: {p: [0, -0.046, -0.281], R: 0.0185, f: [0.28, -0.05, -0.96], b: [-0.95, 0.05, -0.28]}, back: 0.016, up: 0.028, sound: 'armSmg', bolt: {r: 0.42, l: 0.6, glow: 0.5, c: 0xffe27a}, flash: 0.9},
-  rifle: {hip: [[0.150, -0.176, -0.225], [0.02, 0.085, -0.07]], far: 0.23, left: {p: [0, -0.010, -0.385], R: 0.031, f: [0.84, 0.46, -0.30], b: [0.46, -0.88, 0]}, back: 0.095, up: 0.13, sound: 'armRifle', bolt: {r: 0.75, l: 3.4, glow: 1.15, c: 0xb9a4ff}, flash: 2.3},
+  shotgun: {hip: [[0.155, -0.172, -0.255], [0.0, 0.075, -0.05]], far: 0.25, left: {p: [0, -0.016, -0.402], R: 0.0375, f: [0.66, 0.34, -0.67], b: [0.34, -0.92, -0.14], cup: 0.05}, back: 0.075, up: 0.16, sound: 'armShotgun', bolt: {r: 0.34, l: 0.42, glow: 0.42, c: 0xffc27a}, flash: 1.9},
+  smg: {hip: [[0.135, -0.158, -0.285], [0.01, 0.07, -0.05]], far: 0.27, left: {p: [0, -0.046, -0.281], R: 0.0185, f: [0.46, 0.20, -0.86], b: [-0.88, 0.05, -0.46]}, back: 0.016, up: 0.028, sound: 'armSmg', bolt: {r: 0.42, l: 0.6, glow: 0.5, c: 0xffe27a}, flash: 0.9},
+  rifle: {hip: [[0.150, -0.176, -0.225], [0.02, 0.085, -0.07]], far: 0.23, left: {p: [0, -0.010, -0.385], R: 0.031, f: [0.66, 0.30, -0.69], b: [0.30, -0.94, -0.13], cup: 0.045}, back: 0.095, up: 0.13, sound: 'armRifle', bolt: {r: 0.75, l: 3.4, glow: 1.15, c: 0xb9a4ff}, flash: 2.3},
 };
 const KEYS = {
   shotgun: 'ЛКМ — выстрел · ПКМ — прицел · R — ячейка',
@@ -173,7 +175,7 @@ export function createHeld(R) {
       la.p.lerp(lb.p, on); la.q.slerp(lb.q, on); la.R += (lb.R - la.R) * on;
       const cue = d > 0.72 ? 2 : d > 0.24 ? 1 : 0; if (cue > S.cue) { S.cue = cue; R.sfx(cue === 1 ? 'armCellOut' : 'armCellIn', {gain: 0.6}); if (cue === 2) S.kick = Math.max(S.kick, 0.4); }
     }
-    lh.q.copy(q).multiply(la.q); lh.w.copy(la.p).applyQuaternion(q).add(p).sub(HAND.set(0, PALM_Y - la.R, -0.066).applyQuaternion(lh.q)); lh.pose = grip(Math.round(la.R * 400) / 400);
+    lh.q.copy(q).multiply(la.q); lh.w.copy(la.p).applyQuaternion(q).add(p).sub(HAND.set(0, PALM_Y - la.R, -0.066).applyQuaternion(lh.q)); lh.pose = grip(L.cup && la.R === L.R ? L.cup : Math.round(la.R * 400) / 400);
     hold.left = low < 0.6 && !R.devices.wrist?.open && !(R.devices.wrist?.k > 0.04) ? lh : null; // it goes when the wristband comes up
     void dt;
   }
@@ -184,7 +186,7 @@ export function createHeld(R) {
     if (S.owed > 0 && moved < 0) S.owed = Math.max(0, S.owed + moved); // the player holds it down himself
     const up = S.climb * Math.min(1, dt * 22); S.climb -= up; let d = up;
     if (S.climb < 1e-5) S.climb = 0;
-    if (g.t - S.shot > 0.14 && S.owed > 0) { const back = Math.min(S.owed, S.owed * dt * 6 + dt * 0.004) * 0.85; S.owed -= back / 0.85; d -= back; }
+    if (g.t - S.shot > 0.14 && S.owed > 0) { const back = Math.min(S.owed, S.owed * dt * 6 + dt * 0.004); S.owed -= back; d -= back; }
     b.pitch = cl(b.pitch + d, -1.48, 1.48); S.pitch = b.pitch;
   }
 

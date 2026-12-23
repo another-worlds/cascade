@@ -470,7 +470,7 @@ export function createHands(R) {
         const own = d.owner && d.owner !== 'player' && !d.stolen;
         return [describe(d) + (own ? ' · чужое' : ''), own ? 'E — взять (это кража)' : two ? 'E — взять двумя руками' : `E — взять · G — ${placeFor(d) === 'pack' ? 'в рюкзак' : 'на пояс'}`];
       }
-      if (held && g.t - takenT < 5 && !R.W.tool) return [describe(held.data), keysOf(held.data)];
+      if (held && g.t - takenT < 5 && !R.W.tool && !R.arms?.armed) return [describe(held.data), keysOf(held.data)];
       return pack.prompt();
     },
     step(dt) {

@@ -15,7 +15,7 @@
 //!   eyes of the squads, the gunmen and the law;
 //! - [`loot`]: the weapon of the fallen lies where he fell.
 //!
-//! The data is `data/mvp-arms.json`. Decided by the agent (ADR 0070), Лёша не
+//! The data is `data/mvp-arms.json`. Decided by the agent (ADR 0074), Лёша не
 //! смотрел: the numbers.
 pub mod loot;
 pub mod sales;
