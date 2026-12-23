@@ -25,12 +25,12 @@ OWN = {
     'grow': ((1, .44, .80), 15), 'seat': ((.27, .090, .030), 0), 'salad': ((.15, .33, .06), 0), 'stew': ((.46, .10, .028), 0), 'grain': ((.60, .40, .10), 0), 'white2': ((.62, .635, .63), 0),
     'mat': ((.020, .046, .078), 0), 'yell': ((.62, .33, .030), 0), 'red2': ((.42, .035, .022), 0),
     'scr': ((.030, .095, .135), 1), 'scr2': ((.075, .26, .34), 1), 'dull': ((.012, .014, .017), 0),
-    'enam': ((.045, .135, .105), 0), 'film': ((.80, .17, .028), 0), 'heat': ((.33, .19, .12), 0), 'neon': ((1, .17, .045), 5),
+    'enam': ((.045, .135, .105), 0), 'film': ((.80, .17, .028), 0), 'heat': ((.33, .19, .12), 0), 'neon': ((1, .17, .045), 5), 'foam': ((.060, .064, .072), 0), 'pad': ((.052, .054, .058), 0),
 }
 PAINT = {'cold': (.62, .80, 1), 'plate': (.070, .074, .080), 'dark': (.040, .044, .052), 'wall': (.205, .220, .240), 'pale': (.46, .48, .49), 'steel': (.24, .25, .265), 'concrete': (.15, .152, .15)}
 for name, (colour, glow) in OWN.items():
     if name not in kitlib.NAMES:
-        kitlib.MATS[name] = (colour, .7 if name in ('slab', 'bay', 'line', 'board', 'field', 'dull', 'heat') else .5, 0, glow)
+        kitlib.MATS[name] = (colour, .7 if name in ('slab', 'bay', 'line', 'board', 'field', 'dull', 'heat', 'pad') else .9 if name == 'foam' else .5, 0, glow)
         kitlib.NAMES.append(name)
 
 

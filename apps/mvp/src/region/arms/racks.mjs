@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import {Kit, P, solid, print, plate, pull, FONT} from '../forge/kit.mjs';
 import {add, mad, dist, sub} from '../../game/math.mjs';
 import {LIE, LIE_OLD, THROWN} from './shapes.mjs';
+import {thingBox} from '../things.mjs';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), ONE = V(1, 1, 1);
 const money = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -69,6 +70,7 @@ export function createRacks(R) {
       M.multiplyMatrices(B, I.copy(LIE[it.kind] ?? LIE_OLD[it.kind]).invert());
     } else M.makeRotationY(Math.atan2(n[0], n[2]) + (it.kind === 'battery' ? 0 : -0.5)).setPosition(l[0], l[1], l[2]);
     M.decompose(p0, q0, s0);
+    const own = long && thingBox(it.kind, it)?.mid; if (own) p0.add(V(...own).applyQuaternion(q0)); // the store lays it by its middle
     const f = F.q, q = new THREE.Quaternion(f[1], f[2], f[3], f[0]).multiply(q0);
     return {p: F.toSys([p0.x, p0.y, p0.z]), q, mid: F.toSys(long ? [l[0], l[1] + 0.02, l[2]] : [l[0], l[1] + 0.06, l[2]]), r: long ? 0.2 : 0.05};
   }

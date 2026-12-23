@@ -26,7 +26,7 @@ export function createArms(R) {
       if (o.kind !== 'thing' || o.lines || !o.e || c[o.e.id] == null || o.e.where !== 'world') continue;
       const d = o.e.data, w = R.data.forge.weapons[d.kind]; if (!w) continue;
       const own = d.owner && d.owner !== 'player' && !d.stolen;
-      o.lines = () => { const n = R.st.arms?.cells?.[d.id] ?? 0, q = d.quality ?? null; return [`${d.name}${q ? ` · качество ${Math.round(q)}` : ''} · в ячейке ${n}${own ? ' · чужое' : ''}`, own ? 'E — взять (это кража)' : 'E — взять']; };
+      o.lines = () => { const n = R.st.arms?.cells?.[d.id] ?? 0, q = d.quality ?? null, odd = R.gunkit?.word?.(d); return [`${d.name}${odd ? ` · ${odd}` : ''}${q ? ` · качество ${Math.round(q)}` : ''} · в ячейке ${n}${own ? ' · чужое' : ''}`, own ? 'E — взять (это кража)' : 'E — взять']; };
     }
   });
   return {
@@ -47,7 +47,7 @@ export function createArms(R) {
     voices(T, ear) { for (const p of parts) p.voices?.(T, ear); void g; },
     jumps: [
       {id: 'arms_bench', label: 'Верстак: дробовик, пистолет-пулемёт, винтовка', group: 'district', scenario: 'arms', stage: 'bench', at: {place: 'works', terminal: 'works_forge'}},
-      {id: 'arms_range', label: 'Стрельбище: пистолет-пулемёт в руках, дробовик в рюкзаке', group: 'district', scenario: 'arms', stage: 'range', at: at('works', 39.4, -58.2, [68.4, 1.4, -58.2])},
+      {id: 'arms_range', label: 'Стрельбище: пистолет-пулемёт в руках, дробовик за спиной', group: 'district', scenario: 'arms', stage: 'range', at: at('works', 39.4, -58.2, [68.4, 1.4, -58.2])},
       {id: 'arms_lane', label: 'Открытое стрельбище: винтовка, щиты 50, 100, 150 м', group: 'district', scenario: 'arms', stage: 'lane', at: at('works', -9.9, -71, [140.6, 1.9, -71])},
       {id: 'arms_armoury', label: 'Оружейная «Кордона»: стойка и терминал', group: 'district', scenario: 'arms', stage: 'armoury', at: at('garrison', 17.2, -30.4, [19.2, 1.5, -30.4])},
       {id: 'arms_market', label: 'Чёрный рынок «Ржавой»: стойка с оружием', group: 'district', scenario: 'arms', stage: 'market', at: at('raiders', -20.8, -32.9, [-20.8, 1.5, -30.8])},
