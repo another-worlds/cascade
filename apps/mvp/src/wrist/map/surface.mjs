@@ -19,12 +19,18 @@ export const POINT = {
   rent: ['move', 'rent', 'Аренда'], garage: ['move', 'garage', 'Гараж'], cargo: ['move', 'cargo', 'Лифт'], repair: ['move', 'repair', 'Ремонт'], pad: ['move', 'ship', 'Площадка'], ship: ['move', 'ship', 'Ваше судно'], gate: ['move', 'route', 'Въезд'],
   bed: ['rest', 'bed', 'Кровать'], locker: ['rest', 'lock', 'Ваш шкафчик'],
   law: ['order', 'law', 'Закон и штрафы'], prison: ['order', 'prison', 'Стойка каторги'], dispatch: ['order', 'dispatch', 'Диспетчер'],
+  // A place without roads (town.mjs): the home, the line and its lifts, the rooms one goes to.
+  home: ['rest', 'home', 'Ваша квартира'], stop: ['move', 'train', 'Остановка поезда'], lift: ['move', 'lift', 'Лифт'],
+  eat: ['trade', 'food', 'Еда'], stall: ['trade', 'shop', 'Лавка'], fun: ['rest', 'star', 'Отдых'], view: ['rest', 'view', 'Смотровая'], sleep: ['rest', 'bed', 'Ночлег'], arms: ['trade', 'gun', 'Оружие'],
 };
+/** The order of a list: what one looks for first. */
+const RANK = {home: -3, stop: -2, contracts: 0, jobs: 1, forge: 2, refinery: 3, bench: 4, plant: 5, machine: 6, face: 7, market: 8, shop: 9, arms: 9.2, eat: 9.4, stall: 9.6, vend: 10, tap: 11, garage: 12, rent: 13, repair: 14, cargo: 15, lift: 9.8, bed: 16, law: 17, prison: 18, view: 18.4, fun: 18.6, sleep: 18.8, pad: 20};
 export const FILTERS = [['all', 'Всё'], ['work', 'Работа'], ['trade', 'Лавки'], ['water', 'Вода'], ['rest', 'Отдых'], ['move', 'Транспорт']];
 
-export function createSurface({m, relief}) {
+export function createSurface({m, relief, towns = null}) {
   const {places, g, R} = m;
   let layer = null;
+  const kept = new Map(); // the points of a town, until something is added to it
 
   // ---- a place's plane in the district's plane: x' = a·x + c·z + e, z' = b·x + d·z + f
   const inDistrict = new Map();
@@ -67,6 +73,7 @@ export function createSurface({m, relief}) {
       if (r.name) out.named.push({name: r.name, x: q[0] + q[2] / 2, z: q[1] + q[3] / 2, w: q[2], h: q[3]});
     }
     for (const s of p.solids ?? []) {
+      if (s.far) continue; // a hull that only ships meet
       if (s.kind === 'stairs' || s.kind === 'step') { // a ladder of thin lines, up and down from this floor
         if (s.max[1] > level - 3 && s.max[1] < level + 3.2 && !off(s.min, s.max, s.max[1] + 0.8)) out.steps.rect(s.min[0], s.min[2], s.max[0] - s.min[0], s.max[2] - s.min[2]);
         continue;
@@ -148,6 +155,44 @@ export function createSurface({m, relief}) {
     c.restore();
   }
 
+  /** The walls and the things of a part of a town at its level, each as one shape. */
+  const floors = new Map();
+  function floorOf(t, q) {
+    const key = `${t.id}:${q.i}`;
+    if (floors.has(key)) return floors.get(key);
+    const out = {walls: new Path2D(), things: new Path2D(), blocks: new Path2D()};
+    for (const b of t.boxes) if (!b.hollow && b.y1 > q.y + 0.4 && b.x1 - b.x0 < 2400) out.blocks.rect(b.x0, b.z0, b.x1 - b.x0, b.z1 - b.z0);
+    for (const s of t.place.solids ?? []) {
+      if (s.far || s.min[1] > q.y + 1.78 || s.max[1] < q.y + 0.37 || s.kind === 'stairs' || s.kind === 'step' || s.max[0] < q.x0 - 60 || s.min[0] > q.x1 + 60 || s.max[2] < q.z0 - 60 || s.min[2] > q.z1 + 60) continue;
+      (['thing', 'rack', 'kiosk', 'railing', 'glass'].includes(s.kind) ? out.things : out.walls).rect(s.min[0], s.min[2], s.max[0] - s.min[0], s.max[2] - s.min[2]);
+    }
+    floors.set(key, out);
+    return out;
+  }
+  /** A place without roads from above: dark blocks, and lit between them what one can walk of the part `q`. */
+  function drawTown(c, t, view, q) {
+    const k = view.k, F = floorOf(t, q);
+    if (t.ground) for (const [ax, az, bx, bz, r] of t.ground.clefts) for (const [w, col] of [[r * 2 + 3 / k, 'rgba(120,200,225,0.30)'], [r * 2, '#02070a']]) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(ax, az); c.lineTo(bx, bz); c.stroke(); }
+    // The line is drawn first and the fill over it: where blocks touch no line is left.
+    const block = (p, w, line, fill) => { c.strokeStyle = line; c.lineWidth = w * 2 / k; c.lineJoin = 'miter'; c.stroke(p); c.fillStyle = fill; c.fill(p); };
+    block(F.blocks, 1, 'rgba(96,160,184,0.42)', '#132a35');
+    for (const o of t.parts) {
+      if (o !== q && Math.abs(o.y - q.y) > 60) continue; // far over or under this level: not on this sheet
+      c.save(); if (o !== q) c.globalAlpha = 0.45;
+      c.fillStyle = '#33697a'; for (const L of o.sheets) for (const r of L.rects) c.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0);
+      const G = o === q ? F : floorOf(t, o);
+      for (const r of t.place.rooms ?? []) { const col = t.tint(r); if (col && Math.abs(r.min[1] - o.y) < 1.5) { c.fillStyle = col; c.fillRect(r.min[0], r.min[2], r.max[0] - r.min[0], r.max[2] - r.min[2]); } }
+      block(G.walls, k > 0.8 ? 1.8 : 1, k > 0.8 ? '#a9e9fb' : 'rgba(140,215,238,0.7)', '#10232d');
+      if (k > 0.9) { c.fillStyle = 'rgba(150,212,232,0.55)'; c.fill(G.things); }
+      c.restore();
+    }
+    for (const h of t.place.hangars ?? []) { if (Math.abs((h.center[1] ?? q.y) - q.y) > 6) continue; c.strokeStyle = 'rgba(180,215,228,0.5)'; c.lineWidth = 2 / k; c.strokeRect(h.center[0] - h.size[0] / 2, h.center[2] - h.size[1] / 2, h.size[0], h.size[1]); }
+    for (const pad of t.place.pads ?? []) {
+      if (Math.abs(pad.center[1] - q.y) > 6) continue;
+      c.strokeStyle = 'rgba(214,238,247,0.8)'; c.lineWidth = 2 / k; c.setLineDash([9 / k, 7 / k]); c.strokeRect(pad.center[0] - pad.size[0] / 2, pad.center[2] - pad.size[1] / 2, pad.size[0], pad.size[1]); c.setLineDash([]);
+    }
+  }
+
   /** A road's line: its width in canvas units and its colour on a layer. */
   const roadLook = (r, k, layerName) => ({w: (ROAD[r.class] ?? 3.6) * Math.min(1.5, Math.max(0.8, 0.62 + k * 1.6)), color: layerName === 'danger' ? DANGER[Math.min(3, r.danger ?? 0)] : r.class === 'main' ? '#c9d8df' : '#93a8b2', dash: r.class === 'track' || (layerName === 'danger' && r.danger >= 3)});
   function roadStyle(c, r, k, layerName) {
@@ -167,8 +212,8 @@ export function createSurface({m, relief}) {
 
   /** The still layer for a view, kept between frames. `settled` false: only scale what we have if it is near enough. */
   function still(view, o) {
-    const {rect} = view;
-    const key = `${view.base}|${o.layer}|${o.here}|${o.level}|${relief?.version ?? 0}|${o.known}|${m.walked.size}`;
+    const {rect} = view, T = towns?.get(view.base), part = T?.ready ? T.parts[o.part ?? 0] ?? T.main : null;
+    const key = part ? `${view.base}|${part.i}` : `${view.base}|${o.layer}|${o.here}|${o.level}|${relief?.version ?? 0}|${o.known}|${m.walked.size}`;
     const L = layer;
     if (L && L.key === key && L.rw === rect.w && L.rh === rect.h) {
       const r = view.k / L.k;
@@ -197,7 +242,7 @@ export function createSurface({m, relief}) {
       if (quiet > 0) { c.fillStyle = `rgba(5,15,21,${quiet})`; c.fillRect(x0, z0, x1 - x0, z1 - z0); }
       for (const r of m.data.roads ?? []) if (m.roadKnown(r)) roadStyle(c, r, view.k, o.layer);
       for (const id of inDistrict.keys()) { const n = m.node(id); if (n && n.hidden && !m.nodeKnown(n)) continue; drawPlace(c, id, view, o.here, o.y); }
-    } else drawPlace(c, view.base, view, o.here, o.y);
+    } else if (part) drawTown(c, T, view, part); else drawPlace(c, view.base, view, o.here, o.y);
     cv.version = (cv.version ?? 0) + 1; // the panel paints it again only then (ui/sheet.mjs)
     layer = {canvas: cv, key, k: view.k, cx: view.cx, cz: view.cz, w, h, rw: rect.w, rh: rect.h};
     return layer;
@@ -238,8 +283,10 @@ export function createSurface({m, relief}) {
     drop() { layer = null; },
     /** Pickable points of a place: [{id, kind, cat, icon, name, pos}]. */
     points(id) {
-      const p = places[id];
+      const p = places[id], T = towns?.get(id) ?? null, more = towns?.more(id) ?? [];
       if (!p) return [];
+      const stamp = T?.ready ? `${id}:${more.length}:${m.R?.vending?.list?.length ?? 0}` : null;
+      if (stamp && kept.get(id)?.stamp === stamp) return kept.get(id).list.slice();
       const out = [];
       const add = (o, pos, extra = {}) => { const d = POINT[o.kind]; if (d && pos && !m.offPlan(id, pos, 0.2)) out.push({id: o.id, kind: o.kind, cat: d[0], icon: d[1], name: extra.name ?? o.name ?? d[2], pos: pos.slice(), place: id, ...extra}); };
       for (const t of p.terminals ?? []) add(t, t.pos, {name: termName(t)});
@@ -248,14 +295,19 @@ export function createSurface({m, relief}) {
         if (['machine', 'face', 'tap', 'bed', 'intake', 'stand', 'locker', 'gate'].includes(s.kind)) add(s, s.pos, {name: s.name ?? (s.kind === 'face' && s.good ? `Жила: ${m.good(s.good).short}` : POINT[s.kind][2]), good: s.good ?? null});
       }
       for (const pad of p.pads ?? []) add({...pad, kind: 'pad'}, pad.center, {name: pad.name ?? `Площадка ${pad.number}`, size: pad.size, number: pad.number});
+      for (const q of more) add(q, q.pos);
+      if (T?.ready) for (const q of T.extra()) add(q, q.pos, q);
       // The same thing many times in one spot (a row of beds): one mark with a count.
-      const merged = [], near = {bed: 12, face: 45, locker: 16, machine: 9};
+      const merged = [], near = {bed: 12, face: 45, locker: 16, machine: 9, vend: 6};
       for (const it of out) {
         const twin = near[it.kind] && merged.find((x) => x.kind === it.kind && x.name === it.name && x.all.some((q) => Math.abs(q[1] - it.pos[1]) < 2.5 && Math.hypot(q[0] - it.pos[0], q[2] - it.pos[2]) < near[it.kind]));
         if (twin) { twin.count = (twin.count ?? 1) + 1; twin.all.push(it.pos); } else { it.all = [it.pos]; merged.push(it); }
       }
-      const rank = {contracts: 0, jobs: 1, forge: 2, refinery: 3, bench: 4, plant: 5, machine: 6, face: 7, market: 8, shop: 9, vend: 10, tap: 11, garage: 12, rent: 13, repair: 14, cargo: 15, bed: 16, law: 17, prison: 18, pad: 20};
-      merged.sort((a, b) => (rank[a.kind] ?? 19) - (rank[b.kind] ?? 19) || a.name.localeCompare(b.name, 'ru'));
+      merged.sort((a, b) => (RANK[a.kind] ?? 19) - (RANK[b.kind] ?? 19) || a.name.localeCompare(b.name, 'ru'));
+      if (stamp) {
+        for (const it of merged) { it.part = T.partOf(it.pos); it.room = T.roomAt(it.pos)?.name.replace(` · ${it.name}`, '') ?? null; }
+        kept.set(id, {stamp, list: merged.slice()});
+      }
       return merged;
     },
   };

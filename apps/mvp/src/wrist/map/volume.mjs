@@ -1,9 +1,12 @@
-// The district as a model on the glass: the same relief and the same camera as
-// the flat map, seen from the side. The ground and the buildings are two
-// meshes drawn under the panel's canvas, whose rectangle the page leaves
-// clear; roads, marks, names and the way are drawn over them by the flat map's
-// own code at the points `px` gives. At tilt 0 the two pictures are the same,
-// so the map leans over without a cut.
+// A district as a model on the glass: the same ground and the same camera as
+// the flat map, seen from the side. Its meshes are drawn under the panel's
+// canvas, whose rectangle the page leaves clear; roads, marks, names and the
+// way are drawn over them by the flat map's own code at the points `px` gives.
+// At tilt 0 the two pictures are the same, so the map leans over without a cut.
+//
+// There is one camera and one model for each base: the moon's district (relief
+// and the buildings of its places) and every place without roads (town.mjs:
+// its blocks, cut open round the rooms one looks at, and the floors in them).
 import * as THREE from 'three';
 import {EXTENT} from './relief.mjs';
 import {PW, PH} from '../style.mjs';
@@ -15,25 +18,30 @@ const W = EXTENT.x1 - EXTENT.x0, H = EXTENT.z1 - EXTENT.z0, NX = W / STEP + 1, N
 
 const VIEW = /* glsl */`
   uniform vec4 uAt, uTurn, uGlass; uniform vec3 uMid; uniform float uHigh;
-  varying vec2 vC; varying float vD;
+  varying vec2 vC; varying float vI; // the point on the canvas; how near it is, straight across the glass
   vec4 onGlass(vec3 w) {
     vec3 p = vec3(w.x - uAt.x, (w.y - uAt.y) * uHigh, w.z - uAt.z);
     float x = p.x * uTurn.x + p.z * uTurn.y, z = p.z * uTurn.x - p.x * uTurn.y;
-    float far = uMid.z - (z * uTurn.z + p.y * uTurn.w) * uAt.w;
-    vC = uMid.xy + vec2(x, z * uTurn.w - p.y * uTurn.z) * uAt.w * uMid.z / max(far, uMid.z * 0.04);
-    vD = far / (uMid.z * 8.0);
+    float far = max(uMid.z - (z * uTurn.z + p.y * uTurn.w) * uAt.w, uMid.z * 0.04);
+    vI = uMid.z / far;
+    vC = uMid.xy + vec2(x, z * uTurn.w - p.y * uTurn.z) * uAt.w * vI;
     float a = (vC.x / ${PW}.0 - 0.5) * uGlass.x / uGlass.z;
     return projectionMatrix * modelViewMatrix * vec4(sin(a) * uGlass.z, (0.5 - vC.y / ${PH}.0) * uGlass.y, (1.0 - cos(a)) * uGlass.z, 1.0);
   }`;
 const CUT = /* glsl */`${OWN_DEPTH}
-  uniform vec4 uRect; uniform float uOn; varying vec2 vC; varying float vD;
+  uniform vec4 uRect; uniform float uOn; varying vec2 vC; varying float vI;
+  #define vD (0.125 / vI)
   void cut() { if (vC.x < uRect.x || vC.y < uRect.y || vC.x > uRect.z || vC.y > uRect.w) discard; }
   vec3 mist(vec3 c) { return mix(c, vec3(0.004, 0.014, 0.020), 0.82 * smoothstep(0.135, 0.40, vD)); }`;
+const END = /* glsl */`
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>`;
 
 export function createVolume({band, relief, rect, boxes = []}) {
   const uniforms = {
     uAt: {value: new THREE.Vector4(0, 0, 0, 0.1)}, uTurn: {value: new THREE.Vector4(1, 0, 0, 1)}, uMid: {value: new THREE.Vector3(0, 0, FOCUS)}, uHigh: {value: 0},
     uGlass: {value: new THREE.Vector4(band.size[0], band.size[1], band.size[2], 0)}, uRect: {value: new THREE.Vector4(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h)}, uOn: {value: 1}, uMap: {value: null},
+    uLift: {value: 0}, uTone: {value: 1}, uWin: {value: new THREE.Vector4(-1, -1, 1, 1)}, uFoot: {value: 0}, // a town: how much higher its blocks stand from afar, how light they are, what of the plane can be seen (x0, z0, x1, z1), its street's height
   };
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
   let tex = new THREE.CanvasTexture(canvas), painted = 0, filled = false;
@@ -47,9 +55,8 @@ export function createVolume({band, relief, rect, boxes = []}) {
       void main() { vU = uv; float X = mix(uRect.x, uRect.z, uv.x), Y = mix(uRect.w, uRect.y, uv.y), a = (X / ${PW}.0 - 0.5) * uGlass.x / uGlass.z;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(sin(a) * uGlass.z, (0.5 - Y / ${PH}.0) * uGlass.y, (1.0 - cos(a)) * uGlass.z, 1.0); }`,
     fragmentShader: /* glsl */`${OWN_DEPTH} uniform float uOn; varying vec2 vU;
-      void main() { gl_FragColor = vec4(mix(vec3(0.0045, 0.0125, 0.0175), vec3(0.010, 0.034, 0.046), smoothstep(0.35, 1.0, vU.y)), uOn * 0.97);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
+      void main() { gl_FragColor = vec4(mix(vec3(0.0045, 0.0125, 0.0175), vec3(0.010, 0.034, 0.046), smoothstep(0.35, 1.0, vU.y)), uOn * 0.985);
+        ${END}
         gl_FragDepth = OWN_DEPTH(1.0); }`,
     transparent: true, depthWrite: true, depthTest: true, toneMapped: false,
   }));
@@ -65,8 +72,7 @@ export function createVolume({band, relief, rect, boxes = []}) {
         float grid = 1.0 - smoothstep(0.25, 1.15, min(q.x, q.y));
         vec3 t = texture2D(uMap, vU).rgb; t *= 0.80 * pow(max(dot(t, vec3(0.2126, 0.7152, 0.0722)), 0.004) / 0.09, 0.45); // more light and shade than on the flat map
         gl_FragColor = vec4(mist(t + vec3(0.013, 0.058, 0.077) * grid), uOn * smoothstep(0.0, 1100.0, min(e.x, e.y)));
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
+        ${END}
         gl_FragDepth = OWN_DEPTH(clamp(vD, 0.0, 0.999)); }`,
     transparent: true, depthWrite: true, side: THREE.DoubleSide, toneMapped: false,
   }));
@@ -86,17 +92,17 @@ export function createVolume({band, relief, rect, boxes = []}) {
       // Light edges, but not on a wall a few pixels wide: from afar a town would be nothing but lines.
       void main() { cut(); vec2 f = max(fwidth(vU), vec2(1e-4)), e = min(vU, 1.0 - vU) / f; float line = (1.0 - smoothstep(0.6, 1.7, min(e.x, e.y))) * smoothstep(5.0, 18.0, 1.0 / max(f.x, f.y));
         gl_FragColor = vec4(mist(vec3(0.075, 0.235, 0.300) * vL * (0.55 + 0.45 * vB) + vec3(0.10, 0.42, 0.54) * line * 0.8), uOn);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
+        ${END}
         gl_FragDepth = OWN_DEPTH(clamp(vD - 0.0004, 0.0, 0.999)); }`,
     transparent: true, depthWrite: true, toneMapped: false,
   }));
-  const group = new THREE.Group();
+  const group = new THREE.Group(), moon = new THREE.Group();
   group.name = 'wrist-volume'; group.visible = false;
-  [[back, 49.2], [ground, 49.4], [town, 49.5]].forEach(([m, o]) => { m.renderOrder = o; m.frustumCulled = false; group.add(m); });
-  band.stage.add(group);
+  const put = (g, m, order) => { m.renderOrder = order; m.frustumCulled = false; g.add(m); return m; };
+  put(group, back, 49.2); put(moon, ground, 49.4); put(moon, town, 49.5);
+  group.add(moon); band.stage.add(group);
 
-  // ---- heights
+  // ---- heights of the moon's ground
   /** The heights once the relief has them. */
   function fill() {
     if (filled || !relief?.ready) return filled;
@@ -113,25 +119,153 @@ export function createVolume({band, relief, rect, boxes = []}) {
   /** The ground's middle height round a point: it moves softly under the camera. */
   function middle(x, z) { let s = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) s += height(x + i * 260, z + j * 260); return s / 25; }
 
-  const cam = {yaw: 0.6, pitch: 0.8}, now = {cx: 0, cz: 0, k: 0.1, h0: 0, cy: 1, sy: 0, cp: 0, sp: 1, high: 0, mx: 0, my: 0};
+  // ---------------------------------------------------------------- a place without roads
+  const waits = []; // pictures not yet on the card
+  const models = new Map([['district', {group: moon, high: HIGH, cam: {yaw: 0.6, pitch: 0.8}, h0: middle, y: (x, z, up) => height(x, z) + up, ready: fill}]]);
+  let base = 'district', cur = models.get('district');
+  // A block as one cube; a wide one has more points along it, or its straight side would leave the curved glass.
+  const cubes = [new THREE.BoxGeometry(1, 1, 1, 6, 1, 6), new THREE.BoxGeometry(1, 1, 1)].map((q) => q.translate(0.5, 0.5, 0.5)), WIDE = 40;
+  const sheet = (() => { // the ground under the camera, finer near its middle
+    const n = 28, g = new THREE.PlaneGeometry(2, 2, n * 2, n * 2).rotateX(-Math.PI / 2), a = g.attributes.position;
+    for (let i = 0; i < a.count; i++) { const f = (v) => Math.sign(v) * Math.abs(v) ** 1.9; a.setXYZ(i, f(a.getX(i)), 0, f(a.getZ(i))); }
+    return g;
+  })();
+  const leaf = new THREE.PlaneGeometry(1, 1, 36, 36).rotateX(-Math.PI / 2).translate(0.5, 0, 0.5);
+
+  /** The model of a place (town.mjs), made once when its data is ready. */
+  function add(t) {
+    if (models.has(t.id) || !t.ready) return models.has(t.id);
+    const G = new THREE.Group(), wide = (b) => Math.max(b.x1 - b.x0, b.z1 - b.z0) > WIDE, sets = [];
+    G.visible = false;
+    // Each block up to the height it is cut at now (aLow.w, and uLift more from afar); one that begins over it is not there.
+    const look = new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: `${VIEW} attribute vec4 aLow, aHigh; uniform float uLift, uFoot; uniform vec4 uWin; varying vec2 vU; varying float vL, vB, vS, vH;
+        void main() { float cap = aLow.w + uLift, top = min(aHigh.y, cap); vec2 a = max(aLow.xz, uWin.xy), b = min(aHigh.xz, uWin.zw);
+          vB = position.y; vS = step(cap, aHigh.y); vL = normal.y > 0.5 ? 1.0 : 0.46 + 0.26 * dot(normal.xz, vec2(-0.7, 0.7)); vH = clamp((top - uFoot) / 260.0, 0.0, 1.0);
+          if (top < aLow.y + 0.05 || a.x >= b.x || a.y >= b.y) { vU = vec2(0.5); vC = vec2(0.0); vI = 1.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+          vec3 lo = aLow.xyz, hi = vec3(aHigh.x, top, aHigh.z), p = vec3(mix(a.x, b.x, position.x), mix(lo.y, top, position.y), mix(a.y, b.y, position.z)), f = (p - lo) / max(hi - lo, vec3(1e-3));
+          vU = abs(normal.y) > 0.5 ? f.xz : abs(normal.x) > 0.5 ? f.zy : f.xy; gl_Position = onGlass(p); }`,
+      fragmentShader: /* glsl */`uniform float uTone; varying vec2 vU; varying float vL, vB, vS, vH; ${CUT}
+        void main() { cut(); vec2 f = max(fwidth(vU), vec2(1e-5)), e = min(vU, 1.0 - vU) / f; float line = (1.0 - smoothstep(0.6, 1.7, min(e.x, e.y))) * smoothstep(5.0, 18.0, 1.0 / max(f.x, f.y));
+          // What is cut shows a darker inside: a wall of a plan, not a roof. A high roof is lighter than a low one.
+          vec3 c = mix(vec3(0.044, 0.137, 0.177) * uTone * (0.72 + 0.62 * vH), vec3(0.0115, 0.036, 0.048), vS * step(0.99, vL)) * vL * (0.45 + 0.55 * vB);
+          gl_FragColor = vec4(mist(c + vec3(0.07, 0.31, 0.40) * line * mix(0.42, 0.72, uTone)), uOn);
+          ${END}
+          gl_FragDepth = OWN_DEPTH(clamp(vD, 0.0, 0.999)); }`,
+      transparent: true, depthWrite: true, toneMapped: false,
+    });
+    cubes.forEach((cube, k) => {
+      const list = t.boxes.flatMap((b, i) => (wide(b) === !k ? [i] : [])), low = new Float32Array(Math.max(1, list.length) * 4), high = new Float32Array(low.length), g = new THREE.InstancedBufferGeometry();
+      list.forEach((i, n) => { const b = t.boxes[i]; low.set([b.x0, b.y0, b.z0, 1e4], n * 4); high.set([b.x1, b.y1, b.z1, 0], n * 4); });
+      g.index = cube.index; for (const q of ['position', 'normal', 'uv']) g.setAttribute(q, cube.attributes[q]);
+      const at = new THREE.InstancedBufferAttribute(low, 4); at.setUsage?.(THREE.DynamicDrawUsage);
+      g.setAttribute('aLow', at); g.setAttribute('aHigh', new THREE.InstancedBufferAttribute(high, 4)); g.instanceCount = list.length;
+      sets.push({list, low, at}); put(G, new THREE.Mesh(g, look), 49.5);
+    });
+    // The ground: a grid of 100 m and of a kilometre, the clefts dark. In space only the grid hangs there.
+    const N = Math.max(1, t.ground?.clefts.length ?? 0), own = {...uniforms, uY: {value: 0}, uReach: {value: 5000}, uFirm: {value: t.ground ? 1 : 0}, uCleft: {value: Array.from({length: N}, (_, i) => new THREE.Vector4(...(t.ground?.clefts[i]?.slice(0, 4) ?? [0, 0, 1, 0])))}, uWide: {value: Array.from({length: N}, (_, i) => t.ground?.clefts[i]?.[4] ?? 0)}};
+    put(G, new THREE.Mesh(sheet, new THREE.ShaderMaterial({
+      uniforms: own,
+      vertexShader: `${VIEW} uniform float uY, uReach; varying vec2 vW; void main() { vec3 w = vec3(uAt.x + position.x * uReach, uY, uAt.z + position.z * uReach); gl_Position = onGlass(w); vW = position.xz * uReach * vI; }`,
+      fragmentShader: /* glsl */`uniform vec4 uAt, uCleft[${N}]; uniform float uWide[${N}], uFirm; varying vec2 vW; ${CUT}
+        float net(vec2 p) { vec2 q = abs(fract(p - 0.5) - 0.5) / max(fwidth(p), vec2(1e-6)); return (1.0 - smoothstep(0.25, 1.2, min(q.x, q.y))) * (1.0 - smoothstep(0.12, 0.4, max(fwidth(p).x, fwidth(p).y))); }
+        void main() { cut(); vec2 p = vW / vI + uAt.xz; float d = 1e6;
+          for (int i = 0; i < ${N}; i++) { vec2 a = uCleft[i].xy, b = uCleft[i].zw - a; d = min(d, distance(p, a + b * clamp(dot(p - a, b) / max(dot(b, b), 1e-6), 0.0, 1.0)) - uWide[i]); }
+          float px = max(fwidth(p.x), fwidth(p.y)), deep = 1.0 - smoothstep(0.0, 26.0, d + 26.0), brink = 1.0 - smoothstep(px, px * 2.4, abs(d));
+          float g = net(p / 1000.0) * 0.9 + net(p / 100.0) * 0.38;
+          vec3 c = mix(mix(vec3(0.0070, 0.0230, 0.0310), vec3(0.002, 0.006, 0.009), deep * uFirm) + vec3(0.013, 0.058, 0.077) * g * mix(1.0, 0.35, deep * uFirm) + vec3(0.05, 0.22, 0.29) * brink * uFirm, vec3(0.016, 0.070, 0.092), 1.0 - uFirm);
+          gl_FragColor = vec4(mist(c), uOn * mix(g, 1.0, uFirm) * (1.0 - smoothstep(0.30, 0.52, vD)));
+          ${END}
+          gl_FragDepth = OWN_DEPTH(clamp(vD, 0.0, 0.999)); }`,
+      transparent: true, depthWrite: !!t.ground, side: THREE.DoubleSide, toneMapped: false,
+    })), 49.4);
+    // The floors one walks: each part's picture lies at its own height.
+    for (const q of t.parts) {
+      if (!q.plate) continue;
+      const map = new THREE.CanvasTexture(q.plate.canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.flipY = false;
+      const m = put(G, new THREE.Mesh(leaf, new THREE.ShaderMaterial({
+        uniforms: {...uniforms, uMap: {value: map}, uLie: {value: new THREE.Vector4(q.plate.x0, q.plate.z0, q.plate.w, q.plate.h)}, uY: {value: q.y + 0.15}},
+        vertexShader: `${VIEW} uniform vec4 uLie; uniform float uY; varying vec2 vU; void main() { gl_Position = onGlass(vec3(uLie.x + position.x * uLie.z, uY, uLie.y + position.z * uLie.w)); vU = position.xz * vI; }`,
+        fragmentShader: /* glsl */`uniform sampler2D uMap; varying vec2 vU; ${CUT}
+          void main() { cut(); vec4 t = texture2D(uMap, vU / vI); if (t.a < 0.3) discard;
+            gl_FragColor = vec4(mist(t.rgb), uOn * smoothstep(0.3, 0.6, t.a));
+            ${END}
+            gl_FragDepth = OWN_DEPTH(clamp(vD, 0.0, 0.999)); }`,
+        transparent: true, depthWrite: true, side: THREE.DoubleSide, toneMapped: false,
+      })), 49.6);
+      q.mesh = m; waits.push(map);
+    }
+    group.add(G);
+    const M = {group: G, high: 1, cam: {yaw: 0.5, pitch: 0.86}, town: t, own, sets, deep: [Math.min(...t.boxes.map((b) => b.y0)), Math.max(...t.boxes.map((b) => b.y1))], caps: null, from: null, turn: 1, level: t.main.y, goal: t.main.y, focus: null, h0: (x, z, last) => (last ? M.goal : M.level), y: (x, z, up) => up ?? M.goal, ready: () => true};
+    models.set(t.id, M);
+    focus(t.id, t.main, true);
+    return true;
+  }
+  /** Look at a part of a place: its rooms lie open, the camera stands at its level. */
+  function focus(id, part, now = false) {
+    const M = models.get(id);
+    if (!M?.town || !part || M.focus === part) return;
+    M.focus = part; M.goal = part.y; M.from = M.caps ?? M.town.cuts(part); M.caps = M.town.cuts(part); M.was = M.level;
+    M.turn = now ? 1 : 0;
+    if (now) { M.level = M.goal; spread(M); }
+  }
+  function spread(M) {
+    const e = M.turn * M.turn * (3 - 2 * M.turn);
+    for (const S of M.sets) { S.list.forEach((i, n) => { S.low[n * 4 + 3] = M.from[i] + (M.caps[i] - M.from[i]) * e; }); S.at.needsUpdate = true; }
+    M.level = (M.was ?? M.goal) + (M.goal - (M.was ?? M.goal)) * e;
+  }
+
+  /** What the glass can show of the plane between two heights, with a little more round it: [x0, z0, x1, z1]. */
+  function seen([low, high]) {
+    const out = [Infinity, Infinity, -Infinity, -Infinity], F = FOCUS / now.k;
+    for (const h of [Math.max(low, now.h0 - 2.6 * F), now.h0, Math.min(high, now.h0 + 0.45 * F)]) {
+      const y = (h - now.h0) * now.high;
+      for (const sy of [rect.y - 24, rect.y + rect.h + 24]) for (const sx of [rect.x - 24, rect.x + rect.w + 24]) {
+        const v = sy - now.my, b = (v * (1 - y * now.sp / F) + y * now.cp * now.k) / (now.k * Math.max(0.1, now.sp + v * now.cp / FOCUS)), s = 1 / Math.max(0.04, 1 - (b * now.cp + y * now.sp) / F), a = (sx - now.mx) / (now.k * s);
+        const x = now.cx + a * now.cy - b * now.sy, z = now.cz + a * now.sy + b * now.cy;
+        out[0] = Math.min(out[0], x); out[1] = Math.min(out[1], z); out[2] = Math.max(out[2], x); out[3] = Math.max(out[3], z);
+      }
+    }
+    return out;
+  }
+
+  const now = {cx: 0, cz: 0, k: 0.1, h0: 0, cy: 1, sy: 0, cp: 0, sp: 1, high: 0, mx: 0, my: 0};
   return {
-    group, cam,
-    /** Can it be shown: are the heights there? */
-    get ready() { return fill(); },
-    /** The camera for `px` and `inv`: the flat map's own, and how far it leans, 0…1. The meshes take it with `commit`. */
-    aim(cx, cz, k, tilt) {
-      const e = tilt * tilt * (3 - 2 * tilt), yaw = cam.yaw * e, pitch = Math.PI / 2 + (cam.pitch - Math.PI / 2) * e;
-      Object.assign(now, {cx, cz, k, h0: middle(cx, cz), cy: Math.cos(yaw), sy: Math.sin(yaw), cp: Math.cos(pitch), sp: Math.sin(pitch), high: HIGH * e, mx: rect.x + rect.w / 2, my: rect.y + rect.h * (0.5 + 0.05 * e)});
+    group, add, focus,
+    /** The yaw and the pitch of the model that is shown. */
+    get cam() { return cur.cam; },
+    /** Which model the camera, `px` and `inv` are for: 'district' or a place's id. */
+    use(id) { base = models.has(id) ? id : 'district'; cur = models.get(base); },
+    /** Can the model of a base be shown: is everything of it there? */
+    has: (id) => !!models.get(id)?.ready(),
+    get ready() { return cur.ready(); },
+    /** A model that changes by itself (another part opens): true while it does. */
+    animate(dt) { if (cur.turn === undefined || cur.turn >= 1) return false; cur.turn = Math.min(1, cur.turn + dt / 0.45); spread(cur); return true; },
+    /** The camera for `px` and `inv`: the flat map's own, and how far it leans, 0…1. The meshes take it with `commit`. `last`: as it will be when the model has come to rest. */
+    aim(cx, cz, k, tilt, last = false) {
+      const e = tilt * tilt * (3 - 2 * tilt), yaw = cur.cam.yaw * e, pitch = Math.PI / 2 + (cur.cam.pitch - Math.PI / 2) * e;
+      Object.assign(now, {cx, cz, k, h0: cur.h0(cx, cz, last), cy: Math.cos(yaw), sy: Math.sin(yaw), cp: Math.cos(pitch), sp: Math.sin(pitch), high: cur.high * e, mx: rect.x + rect.w / 2, my: rect.y + rect.h * (0.5 + 0.05 * e)});
     },
     /** The meshes stand as the camera does now: called with each drawing of the canvas, so the two never part. */
-    commit() { uniforms.uAt.value.set(now.cx, now.h0, now.cz, now.k); uniforms.uTurn.value.set(now.cy, now.sy, now.cp, now.sp); uniforms.uMid.value.set(now.mx, now.my, FOCUS); uniforms.uHigh.value = now.high; },
-    /** A district point → canvas units, `up` metres over the ground. */
-    px(x, z, up = 0) {
-      const dx = x - now.cx, dz = z - now.cz, y = (height(x, z) + up - now.h0) * now.high, a = dx * now.cy + dz * now.sy, b = dz * now.cy - dx * now.sy;
+    commit() {
+      uniforms.uAt.value.set(now.cx, now.h0, now.cz, now.k); uniforms.uTurn.value.set(now.cy, now.sy, now.cp, now.sp); uniforms.uMid.value.set(now.mx, now.my, FOCUS); uniforms.uHigh.value = now.high;
+      for (const [id, M] of models) M.group.visible = id === base;
+      if (cur.town) {
+        // From afar the houses stand as tall as they are; nearer they are cut lower and lower.
+        const c = Math.max(0, Math.min(1, Math.log(now.k / 0.11) / Math.log(0.42 / 0.11)));
+        uniforms.uLift.value = 1750 * (1 - c) ** 2.2; uniforms.uTone.value = 1 - 0.42 * c; uniforms.uFoot.value = cur.town.ground?.y ?? cur.town.main.y;
+        uniforms.uWin.value.set(...seen(cur.deep));
+        cur.own.uReach.value = 5200 / now.k; cur.own.uY.value = cur.town.ground ? cur.town.ground.y - 0.9 : cur.level - 1.2;
+      }
+    },
+    /** A point of the base → canvas units, `up` metres over the ground (in a place: its own height there). */
+    px(x, z, up) {
+      const dx = x - now.cx, dz = z - now.cz, y = (cur.y(x, z, cur.town ? up : up ?? 0) - now.h0) * now.high, a = dx * now.cy + dz * now.sy, b = dz * now.cy - dx * now.sy;
       const s = now.k * FOCUS / Math.max(FOCUS * 0.04, FOCUS - (b * now.cp + y * now.sp) * now.k);
       return [now.mx + a * s, now.my + (b * now.sp - y * now.cp) * s];
     },
-    /** Canvas units → the district point at the middle height. */
+    /** Canvas units → the point of the base at the middle height. */
     inv(sx, sy) {
       const v = sy - now.my, b = v * FOCUS / (now.k * Math.max(FOCUS * 0.12, now.sp * FOCUS + v * now.cp)), s = now.k * FOCUS / Math.max(FOCUS * 0.04, FOCUS - b * now.cp * now.k), a = (sx - now.mx) / s;
       return [now.cx + a * now.cy - b * now.sy, now.cz + a * now.sy + b * now.cy];
@@ -140,10 +274,10 @@ export function createVolume({band, relief, rect, boxes = []}) {
     get squash() { return now.sp; },
     /** The turn of the view, for the compass. */
     get yaw() { return Math.atan2(now.sy, now.cy); },
-    turn(dx, dy) { cam.yaw += dx; cam.pitch = Math.max(0.40, Math.min(1.25, cam.pitch + dy)); },
+    turn(dx, dy) { cur.cam.yaw += dx; cur.cam.pitch = Math.max(0.40, Math.min(1.25, cur.cam.pitch + dy)); },
     /** The ground's picture, painted again when the relief got better; true when it was. */
     paint() {
-      if (relief.version === painted) return false;
+      if (!relief || !relief.ready || relief.version === painted) return false;
       painted = relief.version;
       if (canvas.width !== TEX) { canvas.width = TEX; canvas.height = Math.round(TEX * H / W); tex.dispose(); tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; uniforms.uMap.value = tex; }
       const c = canvas.getContext('2d', {willReadFrequently: true}), k = TEX / W;
@@ -153,6 +287,8 @@ export function createVolume({band, relief, rect, boxes = []}) {
       tex.needsUpdate = true;
       return true;
     },
+    /** One picture a call goes to the card before anyone looks; true when it did. */
+    send(renderer) { const t = waits.shift(); if (t) renderer?.initTexture?.(t); return !!t; },
     show(on) { group.visible = on > 0.01; uniforms.uOn.value = on; },
   };
 }
