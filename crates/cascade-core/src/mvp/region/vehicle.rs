@@ -216,16 +216,45 @@ pub struct Fleet {
     pub drive: Drive,
 }
 
-/// The serviceable parts of a kind.
-fn part_names(d: &VehicleDef) -> Vec<&'static str> {
+/// The serviceable parts of a kind: every one is a mechanism of its own
+/// ([`super::nodes`]).
+pub(crate) fn part_names(d: &VehicleDef) -> Vec<&'static str> {
     let mut v = vec!["wheel_fl", "wheel_fr"];
     if d.wheels.len() == 6 {
         v.extend(["wheel_ml", "wheel_mr"]);
     }
     v.extend([
-        "wheel_rl", "wheel_rr", "battery", "motor", "computer", "cooler",
+        "wheel_rl", "wheel_rr", "battery", "motor", "computer", "cooler", "steer",
     ]);
+    if d.turret.is_some() {
+        v.push("gun");
+    }
     v
+}
+
+/// The part that a blow at a point takes when no wheel is near, by where the
+/// parts sit: the steering low under the nose, the gun's drive high beside its
+/// ring, the rest by thirds of the body.
+fn part_struck(d: &VehicleDef, l: V3) -> &'static str {
+    let ring = d
+        .turret
+        .as_ref()
+        .is_some_and(|t| l[1] > d.hei * 0.72 && (l[2] - t.pivot[2]).abs() < d.len * 0.2);
+    if ring {
+        "gun"
+    } else if l[2] < -d.len * 0.25 {
+        if l[1] < d.hei * 0.38 {
+            "steer"
+        } else {
+            "cooler"
+        }
+    } else if l[2] > d.len * 0.25 {
+        "battery"
+    } else if l[1] > d.hei * 0.55 {
+        "computer"
+    } else {
+        "motor"
+    }
 }
 
 /// The part of a wheel by its number.
@@ -643,15 +672,7 @@ impl World {
             }
         }
         if part.is_empty() {
-            part = if l[2] < -d.len * 0.25 {
-                "cooler"
-            } else if l[2] > d.len * 0.25 {
-                "battery"
-            } else if l[1] > d.hei * 0.55 {
-                "computer"
-            } else {
-                "motor"
-            };
+            part = part_struck(&d, l);
         }
         let was = c.hull;
         c.hull = (c.hull - dmg).max(0);
@@ -966,6 +987,8 @@ impl World {
         }
         // Worn parts, an empty battery and the load weaken it.
         let motor = 0.25 + 0.75 * c.part("motor") as f64 / 100.0;
+        // A worn steering drive turns the wheels slower and not so far.
+        let helm = c.part("steer") as f64 / 100.0;
         let limp = if c.energy <= 0.0 { 0.12 } else { 1.0 };
         let boost = if inp.boost { 1.0 } else { 0.0 };
         let light = d.mass / m;
@@ -997,10 +1020,10 @@ impl World {
             let v0 = c.speed();
             // Steering: slower and smaller the faster it goes.
             let safe = (wb * d.grip * 1.5 / (v0 * v0).max(1.0)).atan().max(0.03);
-            let lim = d.steer.to_radians().min(safe);
+            let lim = d.steer.to_radians().min(safe) * (0.7 + 0.3 * helm);
             let want = -inp.steer * lim;
             let back = if want.abs() < c.steer.abs() { 1.8 } else { 1.0 };
-            let rate = (lim * 3.4 + 0.03) * back * h;
+            let rate = (lim * 3.4 + 0.03) * back * h * (0.35 + 0.65 * helm);
             c.steer += (want - c.steer).clamp(-rate, rate);
             // The ground under every wheel.
             let gr: Vec<(V3, V3)> = d

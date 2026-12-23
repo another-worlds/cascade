@@ -781,18 +781,23 @@ fn a_wounded_truck_is_mended_by_its_readings() {
     for part in ["wheel_ml", "motor"] {
         let id = format!("{car}/{part}");
         let d = w.fleet_def(i).cloned().unwrap();
-        let at = repair::part_at(&d, part);
+        let at = repair::part_at(&w.region.forge.data.nodes, "truck", &d, part);
         let eye = w.region.fleet.cars[i].to_system([at[0] * 1.8, 1.2, at[2]]);
         w.set_person(&[eye[0], eye[1], eye[2], 0.0, 0.0, 0.0, 0.0]);
         let r = act(&mut w, eye, json!({"kind": "forge_repair_look", "id": id}));
         assert_eq!(r["ok"], true, "{r}");
-        let bad = read_cause(&mut w, eye, &id);
-        // The cover does not yield under power.
         let go = |w: &mut World, a: Value| {
             let mut a = a;
             a["id"] = json!(id);
             act(w, eye, a)
         };
+        // The hub shows its points behind the cap, the breech outside.
+        if part == "wheel_ml" {
+            let r = go(&mut w, json!({"kind": "forge_repair_step", "step": "cap"}));
+            assert_eq!(r["ok"], true, "{r}");
+        }
+        let bad = read_cause(&mut w, eye, &id);
+        // Deeper it does not yield under power.
         assert_eq!(
             go(&mut w, json!({"kind": "forge_repair_open", "open": true}))["ok"],
             false

@@ -36,6 +36,7 @@ pub mod labour;
 pub mod law;
 pub mod machines;
 pub mod net;
+pub mod nodes;
 pub mod person;
 pub mod prison;
 pub mod roads;
@@ -258,6 +259,7 @@ impl World {
             .or_else(|| self.tare_setup(scenario, stage))
             .or_else(|| self.labour_setup(scenario, stage))
             .or_else(|| self.shift_setup(scenario, stage))
+            .or_else(|| self.nodes_setup(scenario, stage))
             .or_else(|| self.forge_setup(scenario, stage))
             .or_else(|| self.arms_setup(scenario, stage))
             .or_else(|| self.law_setup(scenario, stage))

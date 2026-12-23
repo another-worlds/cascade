@@ -1,6 +1,7 @@
 //! The bench's data (`data/mvp-forge.json`), typed; the whole file goes to
 //! the page as it is ([`ForgeData::raw`]).
 use super::super::super::math::V3;
+use super::super::nodes::NodesData;
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -110,7 +111,7 @@ pub struct UnitDef {
     pub name: String,
     pub price: i64,
     pub s: f64,
-    /// Bolts to undo before it comes out.
+    /// Turns of its lock before it comes out.
     pub bolts: usize,
 }
 
@@ -219,6 +220,9 @@ pub struct ForgeData {
     pub machines: BTreeMap<String, MachineDef>,
     pub repair: RepairNums,
     pub jobs: Vec<JobDef>,
+    /// How every machine opens and where it sits (`mvp-nodes.json`).
+    #[serde(skip)]
+    pub nodes: NodesData,
     #[serde(skip)]
     pub raw: Value,
 }
@@ -228,6 +232,7 @@ impl ForgeData {
         let raw: Value = serde_json::from_str(FORGE_JSON).expect("data/mvp-forge.json parses");
         let mut d: ForgeData = serde_json::from_value(raw.clone()).expect("mvp-forge.json types");
         d.raw = raw;
+        d.nodes = NodesData::load();
         d
     }
 }
