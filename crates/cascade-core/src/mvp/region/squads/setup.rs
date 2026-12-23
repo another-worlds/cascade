@@ -211,15 +211,6 @@ impl World {
     fn squads_raid_setup(&mut self) -> Option<Value> {
         self.squads_rocks();
         self.squads_none();
-        let site = "amb2";
-        let def = self
-            .region
-            .squads
-            .sites
-            .iter()
-            .find(|s| s.def.id == site)?
-            .def
-            .clone();
         // Two kilometres away: the first minutes are the player's.
         self.patrol_near("r4", 1870.0);
         if let Some(p) = self
@@ -233,7 +224,7 @@ impl World {
             self.squad_order(&id, SquadOrder::Hold);
         }
         self.squads_fill();
-        let at = self.raid_now(site)?;
+        let at = self.raid_now("amb2")?;
         Some(json!({"x": at[0], "z": at[1]}))
     }
 }

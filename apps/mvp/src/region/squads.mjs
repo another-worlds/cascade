@@ -141,7 +141,7 @@ export function createSquads(R) {
 
   // ---- the debugger's starts
   const S = {scenario: 'story_convoy', group: 'district'};
-  const road = (id, s, right) => { const i = R.roads.list?.findIndex((r) => r.id === id) ?? -1; if (i < 0) return null; const p = R.roads.pointAt(i, s), y = p.yaw; return [p.x + Math.cos(y) * right, p.z - Math.sin(y) * right]; };
+  const road = (id, s, right) => { const i = (R.data.roads ?? []).findIndex((r) => r.id === id); if (i < 0) return null; const p = R.roads.pointAt(i, s), y = p.yaw; return [p.x + Math.cos(y) * right, p.z - Math.sin(y) * right]; };
   const jumps = [
     {id: 'story-convoy', label: 'Конвой: доска заставы', group: 'stories', scenario: 'story_convoy', stage: 'start', at: {place: 'garrison', terminal: 'garrison_jobs'}},
     {...S, id: 'convoy-ambush', label: 'Конвой: у пулемёта «Рыси», 200 м до засады', stage: 'ambush', at: {car: 'v_apc1', seat: 1}},
