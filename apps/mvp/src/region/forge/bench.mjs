@@ -530,6 +530,8 @@ export function createBench(R) {
   function next() {
     const o = order();
     if (!o) {
+      const tale = (R.st.story?.list ?? []).find((s) => s.id === 'forge' && s.status === 'active');
+      if (tale?.steps?.find((x) => x.now)?.id === 'test') return {say: 'Проверьте оружие на стенде или в тире', sub: 'слева у стены стенд, дальше дверь в тир'};
       const own = mine('alloy').filter((t) => t.module?.by === 'player').length;
       return {say: 'Выберите на экране справа, что собрать', sub: own ? `своих слитков с вами: ${own}` : 'оружие или модуль', at: 'screen'};
     }

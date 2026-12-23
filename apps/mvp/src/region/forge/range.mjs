@@ -84,27 +84,39 @@ export function createRange(R) {
     c.fillStyle = '#e9e6dc'; c.fillRect(x - R0 * 1.09, y - R0 * 1.09, R0 * 2.18, R0 * 2.18);
     [[0.92, '#20252a'], [0.72, '#e9e6dc'], [0.52, '#20252a'], [0.32, '#e9e6dc'], [0.14, '#d8341f']].forEach(([k, col]) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, R0 * k, 0, 7); c.fill(); });
   };
+  /** The next move at the lane, in at most eight words. */
+  function next(r) {
+    if (r.hits >= 3) return 'Оружие проверено';
+    const W = R.W?.fight, p = R.st.person ?? {}, pistol = p.hand?.kind === 'pistol', has = (k) => carried().some((t) => t.kind === k);
+    if (!pistol && !W?.carbine) return has('carbine') ? 'Клавиша 2: карабин в руки' : has('pistol') ? 'Клавиша Q: пистолет в руку' : 'Возьмите оружие с верстака';
+    const gun = (pistol ? st().pistol : st().gun) ?? {}, left = pistol ? st().pistol_battery : W?.data?.fighter?.battery;
+    if (left != null && left < (gun.cost ?? 1)) return 'Клавиша R: новая ячейка';
+    if ((pistol ? R.forge?.sidearm?.S?.aim : W?.aim) < 0.5) return 'Держите правую кнопку: прицел';
+    return gun.charge_dmg > 0 ? 'Держите левую кнопку: заряд, потом отпустите' : 'Левая кнопка: выстрел';
+  }
   function drawMonitor(r) {
-    const gun = st().gun ?? {}, own = !!gun.thing, last = r.shots.at(-1);
+    const gun = st().gun ?? {}, last = r.shots.at(-1), say = next(r);
     const short = miss && g.t - miss.t < 4 ? miss : null;
-    const key = `${shown}|${r.fired}|${gun.thing}|${gun.range}|${short?.short ?? ''}`;
+    const key = `${shown}|${r.fired}|${gun.thing}|${gun.range}|${short?.short ?? ''}|${say}`;
     glassy.draw(key, (c, w, h) => {
       c.fillStyle = '#071218'; c.fillRect(0, 0, w, h);
-      target(c, 400, 400, 345);
+      target(c, 350, 350, 298);
       // The series: numbered, the last one bright.
       r.shots.forEach((s, i) => {
-        const x = 400 + s.z / 0.8 * 345, y = 400 - s.y / 0.8 * 345, on = i === r.shots.length - 1;
+        const x = 350 + s.z / 0.8 * 298, y = 350 - s.y / 0.8 * 298, on = i === r.shots.length - 1;
         c.beginPath(); c.arc(x, y, on ? 17 : 13, 0, 7); c.fillStyle = on ? '#ffe27a' : '#4fd6ff'; c.fill(); c.lineWidth = 5; c.strokeStyle = '#071218'; c.stroke();
       });
-      const X = 806, W = w - X - 24;
-      text(c, 'Пристрелка', X, 92, 66, '#8fb3c2', {max: W});
-      const ok = r.hits >= 3;
-      text(c, `${Math.min(r.hits, 99)}`, X, 268, 170, ok ? '#5fe08a' : '#eaf6ff', {max: 220});
-      text(c, r.hits < 3 ? 'из 3' : 'попад.', X + 150 + (r.hits > 9 ? 70 : 0), 268, 74, '#8fb3c2', {max: W - 150});
-      if (r.hits > 1) { text(c, 'Кучность', X, 372, 60, '#8fb3c2', {max: W}); text(c, `${num(r.group_cm, 1)} см`, X, 462, 92, '#eaf6ff', {max: W}); } else { text(c, 'До мишени', X, 372, 60, '#8fb3c2', {max: W}); text(c, '28 м', X, 462, 92, '#eaf6ff', {max: W}); }
-      const line = short ? (short.short ? ['Не долетает:', `бьёт на ${num(short.range)} м`, '#ffb53d'] : ['Мимо', 'щита', '#ffb53d']) : last ? ['Последний:', `${last.ring} из 10`, '#ffe27a'] : own ? ['Три попадания —', 'ствол проверен', '#4fd6ff'] : ['Клавиша 2 —', 'карабин в руки', '#4fd6ff'];
-      text(c, line[0], X, 572, 58, '#8fb3c2', {max: W}); text(c, line[1], X, 652, 68, line[2], {max: W});
-      if (ok) { c.fillStyle = '#0f3a26'; c.beginPath(); c.roundRect(X, 690, W, 88, 14); c.fill(); text(c, 'Ствол проверен', X + W / 2, 752, 54, '#5fe08a', {max: W - 30, align: 'center'}); }
+      const X = 716, W = w - X - 30, ok = r.hits >= 3;
+      text(c, 'Попадания', X, 82, 56, '#8fb3c2', {max: W});
+      const n = text(c, `${Math.min(r.hits, 99)}`, X, 232, 160, ok ? '#5fe08a' : '#eaf6ff', {max: 220});
+      if (!ok) text(c, 'из 3', X + n + 22, 232, 74, '#8fb3c2', {max: W - 150});
+      const two = r.hits > 1;
+      text(c, two ? 'Кучность' : 'До мишени', X, 334, 54, '#8fb3c2', {max: W}); text(c, two ? `${num(r.group_cm, 1)} см` : '28 м', X, 424, 88, '#eaf6ff', {max: W});
+      const line = short ? (short.short ? ['Не долетает:', `бьёт на ${num(short.range)} м`, '#ffb53d'] : ['Последний:', 'мимо щита', '#ffb53d']) : last ? ['Последний:', `${last.ring} из 10`, '#ffe27a'] : null;
+      if (line) { text(c, line[0], X, 540, 54, '#8fb3c2', {max: W}); text(c, line[1], X, 624, 72, line[2], {max: W}); }
+      // The next move across the whole foot of the screen.
+      c.fillStyle = ok ? '#0f3a26' : '#10303c'; c.fillRect(0, 696, w, 104);
+      text(c, say, w / 2, 770, 64, ok ? '#5fe08a' : '#7fe0ff', {max: w - 60, align: 'center'});
     });
   }
 
