@@ -88,8 +88,9 @@ function makeMaterials() {
     hullDark: std(0x2f343a, 0.55, 0.15),
     metal: std(0xa48660, 0.38, 0.55),
     accent: std(0xe07428, 0.5, 0.05),
-    // The back of the inside's walls: what a gap between two panels shows.
-    innerBack: std(0x14161a, 0.9, 0.0, {side: THREE.BackSide}),
+    // The back of the inside's walls: what a gap between two panels shows. No light falls there:
+    // the sun, which the hull does not stop, made every gap a white sliver.
+    innerBack: new THREE.MeshBasicMaterial({color: 0x050607, side: THREE.BackSide}),
     graphite: std(0x272c31, 0.62, 0.12),
     // Canopy: tinted from outside, nearly clear from inside (two meshes).
     glass: new THREE.MeshStandardMaterial({color: 0x23323d, roughness: 0.08, metalness: 0.35,
@@ -227,6 +228,7 @@ class Batch {
       const mesh = new THREE.Mesh(g, mats[key]);
       mesh.name = key;
       if (cls) mesh.userData.cls = MAT_CLASS[key] ?? 'other';
+      if (key === 'innerBack') mesh.userData.noCast = true; // the hull round it casts the shadow
       if (key === 'glass') {
         mesh.renderOrder = 2;
         const inner = new THREE.Mesh(g, mats.glassIn);

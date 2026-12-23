@@ -80,10 +80,16 @@ const FACES = [];
 for (let a = 0; a < 3; a++) for (const s of [1, -1]) FACES.push([a, s, (a + 1) % 3, (a + 2) % 3]);
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 
-/** The triangles of a cut box with some of its faces: made once per set of faces. */
+/**
+ * The triangles of a cut box (half sizes `h`) with some of its faces: made once per set of faces and order of sizes.
+ * A cut edge and a corner take their light from the largest face they touch: a small one often lies in the
+ * dark against a neighbour or under a lamp, and a panel got black and white slivers at its corners.
+ */
 const templates = new Map();
-function boxTemplate(mask) {
-  if (templates.has(mask)) return templates.get(mask);
+function boxTemplate(mask, h) {
+  const larger = (a, b) => h[a] < h[b] || (h[a] === h[b] && a < b); // is the face across axis a larger than the one across b?
+  const key = mask | larger(0, 1) << 6 | larger(1, 2) << 7 | larger(0, 2) << 8;
+  if (templates.has(key)) return templates.get(key);
   const slot = new Array(6).fill(-1), P = [];
   let n = 0;
   FACES.forEach(([a, s, u, v], i) => {
@@ -105,23 +111,25 @@ function boxTemplate(mask) {
   for (let i = 0; i < 6; i++) if (slot[i] >= 0) { const o = slot[i]; tri(o, o + 1, o + 2); tri(o, o + 2, o + 3); }
   const faces = n / 4;
   const flat = idx.length, edges = [];
-  for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) {
-    const [a, sa] = FACES[i], [b, sb] = FACES[j];
-    if (a === b || slot[i] < 0 || slot[j] < 0) continue;
+  // The last vertex of a triangle gives an edge its texel (the flat varying): one for both halves.
+  const last = (t, v) => { while (t[2] !== v) t.push(t.shift()); idx.push(...t); };
+  for (let p = 0; p < 6; p++) for (let q = p + 1; q < 6; q++) {
+    if (FACES[p][0] === FACES[q][0] || slot[p] < 0 || slot[q] < 0) continue;
+    const [i, j] = larger(FACES[p][0], FACES[q][0]) ? [p, q] : [q, p], [a, sa] = FACES[i], [b, sb] = FACES[j];
     const c = 3 - a - b, g0 = [0, 0, 0], g1 = [0, 0, 0];
     g0[a] = g1[a] = sa; g0[b] = g1[b] = sb; g0[c] = -1; g1[c] = 1;
-    // The last vertex of a triangle gives an edge its texel (the flat varying): one for both halves.
-    const last = (t, v) => { while (t[2] !== v) t.push(t.shift()); idx.push(...t); }, u = at(i, g0), a1 = [], a2 = [];
+    const u = at(i, g0), a1 = [], a2 = [];
     tri(u, at(i, g1), at(j, g1), a1); tri(u, at(j, g1), at(j, g0), a2);
     edges.push({at: idx.length, axis: c, v: [u, at(i, g1), at(j, g1), at(j, g0)]});
     last(a1, u); last(a2, u);
   }
   for (const x of [0, 1]) for (const y of [2, 3]) for (const z of [4, 5]) if (slot[x] >= 0 && slot[y] >= 0 && slot[z] >= 0) {
-    const g = [FACES[x][1], FACES[y][1], FACES[z][1]];
-    tri(at(x, g), at(y, g), at(z, g));
+    const g = [FACES[x][1], FACES[y][1], FACES[z][1]], c = [];
+    tri(at(x, g), at(y, g), at(z, g), c);
+    last(c, at(larger(0, 1) && larger(0, 2) ? x : larger(1, 2) && !larger(0, 1) ? y : z, g));
   }
   const t = {slot, idx, flat, faces, edges};
-  templates.set(mask, t);
+  templates.set(key, t);
   return t;
 }
 
@@ -154,7 +162,7 @@ function geometryOf(kit, room) {
     const tile = (s) => [0, 1, 2, 3].map((i) => dv.getUint16(o + 64 + s * 8 + i * 2, true));
     const base = pos.length / 3;
     if (kind === BOX) {
-      const t = boxTemplate(mask);
+      const t = boxTemplate(mask, h);
       FACES.forEach(([a, s, u, v], i) => {
         if (t.slot[i] < 0) return;
         const [x, y, w, d] = tile(i), n = [0, 0, 0];
@@ -167,7 +175,7 @@ function geometryOf(kit, room) {
       });
       const n = k > 0.0005 ? t.idx.length : t.flat, from = idx.length;
       for (let i = 0; i < n; i++) idx.push(base + t.idx[i]);
-      // Along a long edge the light changes: it takes the whole rim of its first face.
+      // Along a long edge the light changes: it takes the whole rim of its larger face.
       if (n > t.flat) for (const e of t.edges) {
         if (h[e.axis] < 0.35) continue;
         const o2 = pos.length / 3, own = e.v.map((v, q) => {
