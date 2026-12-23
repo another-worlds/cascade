@@ -3,6 +3,7 @@
 //   tare/panels.mjs    the displays in the headers
 //   tare/things.mjs    the canister, the thermal bag, the hard case
 //   tare/cable.mjs     the cable from a rack to a vehicle
+//   tare/blast.mjs     a box of charges goes off
 //   tare/sounds.mjs    bolts, the seal, the fuse
 // Here: what the dot finds on a container, E held at its door, the real
 // things on its shelves, the tap of a tank, the socket of a rack, a box of
@@ -16,6 +17,7 @@ import * as THREE from 'three';
 import {containers, openCase, packOf, roomOf, FAR, PULL, TAP, SOCKET, H} from './net/crates.mjs';
 import {createPanels} from './tare/panels.mjs';
 import {createCable} from './tare/cable.mjs';
+import {createBlast} from './tare/blast.mjs';
 import {CANISTER} from './tare/things.mjs';
 import './tare/sounds.mjs';
 import {thingSize} from './things.mjs';
@@ -38,7 +40,7 @@ const turnOf = (n) => [Math.cos(n * Math.PI / 4), 0, Math.sin(n * Math.PI / 4), 
 export function createTare(R) {
   const {g, view, game} = R, D = R.data.tare, goods = R.data.goods, ctx = R.hands.ctx, {store, rig} = ctx;
   const REACH = D.reach;
-  const panels = createPanels(view.scene), cable = createCable(view.scene);
+  const panels = createPanels(view.scene), cable = createCable(view.scene), blast = createBlast(R);
   const root = new THREE.Group();
   root.name = 'tare'; view.scene.add(root);
   const st = () => R.st.tare ?? {list: {}, hand: {}};
@@ -80,6 +82,17 @@ export function createTare(R) {
     if (s.g < s.full_g * 0.995) bits.push(`${Math.round(100 * s.g / s.full_g)} % груза`);
     return bits.join(' · ');
   }
+  /** The same in three or four words, for a narrow line on the wristband. */
+  function brief(s) {
+    if (s.fuse != null) return 'сейчас взорвётся';
+    if (s.pack === 'cold') return s.temp > D.cold.warm ? `нагрелся: ${temp(s.temp)}` : `${temp(s.temp)} · ${s.fed ? 'питание есть' : `холод ${clock(s.power_s)}`}`;
+    if (s.cut) return 'пломба сорвана';
+    if (s.cond < 100 && s.why) return s.why;
+    if (s.pack === 'rack') return `заряд ${Math.round(s.juice)} %`;
+    if (s.pack === 'sealed') return 'пломба цела';
+    if (s.pack === 'charge') return 'не бить';
+    return s.g < s.full_g * 0.995 ? `осталось ${mass(s.g)}` : `полный, ${mass(s.g)}`;
+  }
   /** What its display says (tare/panels.mjs). */
   function words(s) {
     const {AMBER, RED, GREEN, ICE} = panels.COLORS;
@@ -101,14 +114,14 @@ export function createTare(R) {
     const [icon, col] = CARE[j.care], here = j.status !== 'open' && (j.aboard > 0 || j.home > 0 || j.cond < 100), hot = j.temp != null && j.temp > D.cold.warm;
     return {name: c.name, line: c.line, icon, col, now: here ? `${j.cond} %${j.temp != null ? ` · ${temp(j.temp)}` : ''}` : null, bad: hot || j.cond < D.pay.whole, pay: j.pay_now};
   }
-  /** The containers of the player and of his freight, the nearest first: {id, name, good, cond, note, bad, d}. */
+  /** The containers of the player and of his freight, the nearest first: {id, name, good, cond, note, bad, d}; `note` is short: the wristband shows it. */
   function cargo() {
     const eye = game.eyeWorld(), out = [];
     for (const it of items()) {
       const s = list()[it.id];
       if (!s || !(s.mine || String(it.contract ?? '').startsWith('net:'))) continue;
       const o = poseOf(it);
-      out.push({id: it.id, name: `${pack(s).name}: ${good(s).short}`, good: s.good, cond: s.cond, note: note(it.id, s), bad: s.cond < D.pay.whole || (s.pack === 'cold' && s.temp > D.cold.warm) || s.cut || s.fuse != null, d: o ? dist(o.p, eye) : 1e9});
+      out.push({id: it.id, name: cap(good(s).short), good: s.good, cond: s.cond, note: brief(s), bad: s.cond < D.pay.whole || (s.pack === 'cold' && s.temp > D.cold.warm) || s.cut || s.fuse != null, d: o ? dist(o.p, eye) : 1e9});
     }
     return out.sort((a, b) => a.d - b.d);
   }
@@ -420,6 +433,7 @@ export function createTare(R) {
 
   // ---- a box of charges that is about to go off
   let puff = 0, beep = 0;
+  const lit = new Map(); // where the boxes stood that are about to go off: {up, low}
   function fuses(dt) {
     puff += dt; beep -= dt;
     const L = list(), eye = game.eyeWorld();
@@ -429,6 +443,7 @@ export function createTare(R) {
       const o = poseOf(it);
       if (!o || dist(o.p, eye) > 90) continue;
       const up = qrot(o.q, [0, 1, 0]), k = clamp(1 - s.fuse / D.blast.fuse_s, 0, 1);
+      lit.set(it.id, {up, low: it.loc.at === 'car' ? 1.9 : 0.6});
       if (puff > 0.07) for (const n of [0, 1, 2, 3]) {
         const p = add(o.p, qrot(o.q, onSide(n, [(Math.random() - 0.5) * 0.8, 0.28 - Math.random() * 0.7, 0.56]))), v = qrot(o.q, onSide(n, [0, 0.4, 0.8]));
         R.dust.emit({p, v, n: 1, spread: 0.3, size: 0.12 + 0.16 * k, life: 0.9, kind: 'smoke', jitter: 0.03});
@@ -485,8 +500,9 @@ export function createTare(R) {
       hum.p = null;
       for (const c of near) if (c.s.pack === 'cold' && (c.s.fed || c.s.power_s > 0)) { hum.p = c.p; hum.d = c.d; break; }
       cable.step(feed && {from: feed.at, car: R.vehicles.byId(feed.car)});
+      blast.step(dt);
     },
-    draw(eye) { cable.draw(eye); },
+    draw(eye) { cable.draw(eye); blast.draw(eye); },
     voices(T, ear) {
       if (hum.p) T.tare_cold = {gain: 0.06 * clamp(1.4 - hum.d / 6, 0, 1), pos: ear.toEar(hum.p)};
       if (feed) T.tare_charge = {gain: 0.10, pos: ear.toEar(feed.at), k: feed.k};
@@ -497,10 +513,18 @@ export function createTare(R) {
       if (k === 'tare_worse') {
         const ours = list()[d.item]?.mine || items().find((x) => x.id === d.item)?.contract, p = now(d.item)?.p ?? null;
         if (d.why !== 'согрелся' && (p || R.vehicles.riding)) R.sfx('tareKnock', {gain: 0.35, ...(p ? {at: p} : {})});
-        if (ours && !quiet()) R.toast(`${nameOf(d.item)}: ${d.cond} %`, `${d.why ?? 'повреждение'}, −${d.lost} %`, 3.5);
+        // Warmth takes one by one: a line at the first per cent, then at every ten.
+        const tell = d.why !== 'согрелся' || d.cond + d.lost >= 100 || Math.ceil(d.cond / 10) < Math.ceil((d.cond + d.lost) / 10);
+        if (ours && tell && !quiet()) R.toast(`${nameOf(d.item)}: ${d.cond} %`, `${d.why ?? 'повреждение'}, −${d.lost} %`, 3.5);
       }
       if (k === 'tare_fuse') R.toast('Заряды греются', `отойдите на ${Math.ceil(D.blast.r)} м: взрыв через ${Math.round(d.s)} с`, 4);
-      if (k === 'tare_blast' && d.at && dist(d.at, game.eyeWorld()) < 60) R.toast('Ящик зарядов взорвался', `пропало ${mass(d.lost_g)}`, 4);
+      if (k === 'tare_blast' && d.at) {
+        const far = dist(d.at, game.eyeWorld()), o = lit.get(d.item);
+        lit.delete(d.item); said = g.t; // what it did to the crates beside it is on their displays
+        if (far < 900) blast.boom(d.at, o?.up ?? game.frameUp(g.frame), o?.low);
+        if (far < 400) R.sfx('explosion', {gain: clamp(12 / (6 + far), 0.05, 1), at: d.at});
+        if (far < 60) R.toast('Ящик зарядов взорвался', `пропало ${mass(d.lost_g)}`, 4);
+      }
       if (k === 'tare_charged') R.toast('Машина заряжена', '100 %', 3);
       if (k === 'thing_worse' && !quiet()) R.toast(`${d.name ?? 'Вещь'}: качество ${Math.round(d.quality)}`, 'упала без кейса', 3);
     },

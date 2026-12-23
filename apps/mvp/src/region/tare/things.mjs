@@ -13,7 +13,7 @@ function flake(k, r, paint, at, turn = 0) { for (let i = 0; i < 3; i++) k.add(bb
 export const CANISTER = {w: 0.33, h: 0.32, d: 0.205, neck: [0.085, 0]}; // it stands under every tap: their mouths are a third of a metre above the grate
 export const ROOMS = {
   handbox: {w: 0.462, d: 0.302, floor: 0.024, edge: 0.27, turn: 1.85, lid: 0.352, back: -0.17},
-  coolbag: {w: 0.33, d: 0.21, floor: 0.03, edge: 0.255, turn: 1.75, lid: 0.25, back: -0.125},
+  coolbag: {w: 0.33, d: 0.21, floor: 0.03, edge: 0.255, turn: 1.75, lid: 0.25, back: -0.125, deep: true},
   hardcase: {w: 0.50, d: 0.33, floor: 0.026, edge: 0.215, turn: 1.7, lid: 0.37, back: -0.182},
 };
 

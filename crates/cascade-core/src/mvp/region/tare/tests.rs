@@ -153,6 +153,11 @@ fn cold_holds_on_the_battery_then_the_goods_warm_up() {
     run(&mut w, 900.0);
     assert_eq!(w.tare(&id).cond, was, "for ever where it has power");
     assert!(w.tare(&id).power > 350.0, "and its battery is full again");
+    // So does the hold of the ship.
+    w.move_item(&id, Loc::Cell { cell: 0 });
+    run(&mut w, 900.0);
+    let c = w.tare(&id);
+    assert!(c.fed && c.cond == was && c.temp == 40, "{c:?}");
 }
 
 #[test]
@@ -366,6 +371,17 @@ fn a_rack_charges_the_vehicle_beside_it() {
         "60 % of a truck are 15 % of a rack: {juice}"
     );
     assert!(w.tare_share(&id, false) < 1000);
+    // A battery for the carbine out of the open rack: one of a hundred.
+    w.thing_make("carbine", Value::Null, TLoc::Sling);
+    w.fight.fighter.battery = 3;
+    let full = w.forge_gun("carbine").battery;
+    let gun = json!({"kind": "tare_charge", "item": id, "gun": true});
+    assert_eq!(act(&mut w, eye, gun.clone())["ok"], false, "it is shut");
+    ok(&act(&mut w, eye, json!({"kind": "tare_open", "item": id})));
+    ok(&act(&mut w, eye, gun.clone()));
+    assert_eq!(w.fight.fighter.battery, full);
+    assert!((w.tare(&id).juice - juice + 1.0).abs() < 0.01);
+    assert_eq!(act(&mut w, eye, gun)["ok"], false, "it is full");
 }
 
 #[test]

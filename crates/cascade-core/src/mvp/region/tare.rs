@@ -273,6 +273,8 @@ pub struct Tares {
     acc: f64,
     ran_t: f64,
     placed: bool,
+    /// A blast is being reckoned: what it hits was not shot.
+    bursts: bool,
 }
 
 impl Tares {
@@ -470,7 +472,12 @@ impl World {
         if !goods || !self.region.on {
             return false;
         }
-        let now = self.tare_worse(id, dmg.max(1), 0, "прострелен");
+        let why = if self.region.tare.bursts {
+            "взрыв рядом"
+        } else {
+            "прострелен"
+        };
+        let now = self.tare_worse(id, dmg.max(1), 0, why);
         if self.tare(id).pack != "charge" {
             return false;
         }
@@ -669,7 +676,9 @@ impl World {
                     self.tare_fuse(&x, b.chain_s, by);
                 }
             } else if dmg > 0 {
+                self.region.tare.bursts = true;
                 self.crate_hit(&x, dmg, p, by);
+                self.region.tare.bursts = false;
             }
         }
         self.startle(at);
@@ -1328,6 +1337,15 @@ impl World {
                 self.region.person.things.retain(|t| t.id != id);
             }
         }
+        // The carbine: to shoot a box of charges, to fill up at a rack.
+        if matches!(stage, "yard" | "charge") {
+            if self.forge_gun_thing("carbine").is_none() {
+                let id = self.thing_make("carbine", Value::Null, TLoc::Sling);
+                self.region.tare.hand.props.push(id);
+            }
+            let full = self.forge_gun("carbine").battery;
+            self.fight.fighter.battery = if stage == "yard" { full / 3 } else { full };
+        }
         let mut made = Vec::new();
         const ROW: [&str; 7] = [
             "metal", "ore_cu", "water", "food", "modules", "cells", "ammo",
@@ -1371,10 +1389,6 @@ impl World {
                 made.push(self.tare_own("ammo", loc));
                 let loc = stand(self, x0 + 9.4, z0);
                 made.push(self.tare_own("metal", loc));
-                if self.forge_gun_thing("carbine").is_none() {
-                    let id = self.thing_make("carbine", Value::Null, TLoc::Sling);
-                    self.region.tare.hand.props.push(id);
-                }
             }
             "hand" => {
                 let loc = stand(self, x0 + 4.6, z0);

@@ -20,7 +20,7 @@ function foot(kind, data, low, spin) {
  * for the new; `at(id)` → {x, y, z, q}: the thing's origin in the tray's
  * frame (its middle at floor level, +z toward the viewer).
  */
-export function createLay(w, d, {low = false, gap = 0.008, layers = 3, layerH = 0.085} = {}) {
+export function createLay(w, d, {low = false, gap = 0.008, layers = 3, layerH = 0.085, far = false} = {}) {
   const at = new Map();
   const hit = (a, x, z, f) => Math.abs(a.x - x) < (a.f.w + f.w) / 2 + gap && Math.abs(a.z - z) < (a.f.d + f.d) / 2 + gap;
   function find(kind, data) {
@@ -30,7 +30,8 @@ export function createLay(w, d, {low = false, gap = 0.008, layers = 3, layerH = 
       for (const spin of [false, true]) {
         const f = foot(kind, data, low, spin);
         const fw = Math.min(f.w, w), fd = Math.min(f.d, d);
-        for (let z = d / 2 - fd / 2; z >= -d / 2 + fd / 2 - 1e-6; z -= 0.015) {
+        for (let near = d / 2 - fd / 2; near >= -d / 2 + fd / 2 - 1e-6; near -= 0.015) {
+          const z = far ? -near : near; // a deep box is filled from the far wall: the near one hides what lies at it
           for (let x = -w / 2 + fw / 2; x <= w / 2 - fw / 2 + 1e-6; x += 0.015) {
             if (here.every((a) => !hit(a, x, z, f))) return {x, z, layer, f};
           }

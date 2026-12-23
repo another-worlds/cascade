@@ -1,0 +1,114 @@
+// A box of charges goes off: a white flash, fire that swells and goes dark,
+// smoke, pieces of its walls that fly far over the moon and lie there for a
+// while, a black burn on the ground. All of it is made once, before the first
+// frame (ADR 0057); where it is and who is hurt is said by the core
+// (region/tare.rs, the fact `tare_blast`).
+import * as THREE from 'three';
+import {glowSprite} from '../../outpost.mjs';
+import {add, mad, dot, norm, sub, cross, clamp} from '../../game/math.mjs';
+
+const N = 24, STAY = 45, BURN = 150, GRAV = 1.62;
+const WALLS = [0xa5231d, 0xa5231d, 0x7d1814, 0x15181b, 0x15181b, 0x59626a];
+/** The glows: size, seconds, start colour, end colour, place beside the middle. */
+const FIRE = [
+  {size: 15, s: 0.2, a: [1, 0.96, 0.88], b: [1, 0.7, 0.4], at: [0, 0.2, 0]},
+  {size: 7.5, s: 0.8, a: [1, 0.5, 0.13], b: [0.6, 0.08, 0.01], at: [0.3, 0.5, 0.1]},
+  {size: 6, s: 1.1, a: [1, 0.4, 0.08], b: [0.4, 0.05, 0.01], at: [-0.5, 0.8, -0.2]},
+  {size: 5, s: 1.5, a: [1, 0.32, 0.05], b: [0.25, 0.03, 0.01], at: [0.1, 1.3, 0.4]},
+];
+
+function burnTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d', {willReadFrequently: true}), g = x.createRadialGradient(64, 64, 6, 64, 64, 63);
+  g.addColorStop(0, 'rgba(0,0,0,0.92)'); g.addColorStop(0.45, 'rgba(0,0,0,0.72)'); g.addColorStop(0.8, 'rgba(0,0,0,0.25)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  // Rays of soot, no even disc.
+  for (let i = 0; i < 26; i++) { const a = i * 2.399, r = 34 + (i * 37 % 26); x.strokeStyle = `rgba(0,0,0,${0.16 + (i % 4) * 0.06})`; x.lineWidth = 2 + i % 5; x.beginPath(); x.moveTo(64 + Math.cos(a) * 14, 64 + Math.sin(a) * 14); x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export function createBlast(R) {
+  const {view, g} = R, root = new THREE.Group();
+  root.name = 'tare:blast'; view.scene.add(root);
+  const box = new THREE.BoxGeometry(1, 1, 1), mat = new THREE.MeshStandardMaterial({roughness: 0.62, metalness: 0.25});
+  const disc = new THREE.PlaneGeometry(1, 1), soot = new THREE.MeshBasicMaterial({map: burnTexture(), transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3});
+  // Three at a time: a chain of boxes goes off one after another.
+  const sets = [0, 1, 2].map(() => {
+    const G = new THREE.Group(), bits = new THREE.InstancedMesh(box, mat, N), burn = new THREE.Mesh(disc, soot), fire = FIRE.map((f) => glowSprite(new THREE.Color(...f.a), f.size, 1));
+    for (let i = 0; i < N; i++) bits.setColorAt(i, new THREE.Color(WALLS[i % WALLS.length]));
+    bits.frustumCulled = false; bits.castShadow = false; burn.renderOrder = 1; for (const m of fire) m.renderOrder = 6; // before the smoke
+    G.add(bits, burn, ...fire); G.visible = false; root.add(G);
+    return {G, bits, burn, fire, t: 1e9, at: null, up: null, p: []};
+  });
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), Ax = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
+  const rnd = (a = 1, b = null) => (b == null ? (Math.random() * 2 - 1) * a : a + Math.random() * (b - a));
+
+  return {
+    /** `at` — the middle of the box, `up` — away from the ground, `low` — how far below the middle the ground is. */
+    boom(at, up, low = 0.58) {
+      const s = sets.reduce((a, b) => (b.t > a.t ? b : a));
+      const x = norm(cross(up, Math.abs(up[0]) < 0.9 ? [1, 0, 0] : [0, 0, 1])), y = cross(up, x);
+      Object.assign(s, {t: 0, at: at.slice(), up: up.slice(), low});
+      s.p = Array.from({length: N}, (_, i) => {
+        const a = (i / N) * 6.283 + rnd(0.2), slow = i % 2 ? 1 : 0.38, h = rnd(1.6, 6.2) * slow, out = rnd(1.2, 6.5) * slow, wall = i % 3 === 0;
+        return {p: add(at, add(x.map((v) => v * Math.cos(a) * 0.4), y.map((v) => v * Math.sin(a) * 0.4))), v: add(add(x.map((v) => v * Math.cos(a) * out), y.map((v) => v * Math.sin(a) * out)), up.map((v) => v * h)), ax: norm([rnd(), rnd(), rnd()]), w: rnd(2, 9), a: rnd(3), size: wall ? [rnd(0.28, 0.5), 0.03, rnd(0.24, 0.42)] : [rnd(0.05, 0.12), rnd(0.05, 0.1), rnd(0.12, 0.5)], still: false};
+      });
+      s.G.visible = true;
+      s.bits.count = N; s.burn.visible = true; s.burn.scale.setScalar(rnd(3.6, 4.4));
+      s.burn.quaternion.setFromUnitVectors(Z, Ax.set(up[0], up[1], up[2]));
+      for (let i = 0; i < 26; i++) {
+        const v = add(add(x.map((q) => q * rnd(1.6)), y.map((q) => q * rnd(1.6))), up.map((q) => q * rnd(0.4, 2.2)));
+        R.dust.emit({p: add(at, v.map((q) => q * 0.18)), v, n: 1, spread: 0.4, size: rnd(0.35, 0.75), life: rnd(1.6, 3.4), kind: 'smoke', jitter: 0.3});
+      }
+      for (let i = 0; i < 34; i++) {
+        const v = add(add(x.map((q) => q * rnd(5)), y.map((q) => q * rnd(5))), up.map((q) => q * rnd(1, 7)));
+        R.dust.emit({p: at, v, n: 1, spread: 0.6, size: rnd(0.03, 0.07), life: rnd(0.7, 2.2), kind: i % 3 ? 'spark' : 'ember', jitter: 0.25});
+      }
+      R.dust.emit({p: mad(at, up, -low + 0.05), v: up.map((q) => q * 0.8), n: 14, spread: 3.4, size: 0.4, life: 2.6, kind: 'dust', jitter: 0.8});
+    },
+    step(dt) {
+      for (const s of sets) {
+        if (!s.G.visible) continue;
+        s.t += dt;
+        if (s.t > BURN) { s.G.visible = false; continue; }
+        if (s.t > STAY) { s.bits.count = 0; continue; }
+        for (const b of s.p) {
+          if (b.still) continue;
+          b.v = mad(b.v, s.up, -GRAV * dt); b.p = mad(b.p, b.v, dt); b.a += b.w * dt;
+          const h = dot(sub(b.p, s.at), s.up) + s.low;
+          if (h < 0.05 && dot(b.v, s.up) < 0) {
+            const vn = dot(b.v, s.up);
+            b.p = mad(b.p, s.up, 0.05 - h);
+            b.v = mad(b.v, s.up, -1.3 * vn).map((q) => q * 0.5); b.w *= 0.4;
+            if (Math.hypot(...b.v) < 0.5) b.still = true;
+          }
+        }
+      }
+    },
+    draw(eye) {
+      for (const s of sets) {
+        if (!s.G.visible) continue;
+        const o = sub(s.at, eye);
+        s.burn.position.set(...mad(o, s.up, 0.03 - s.low));
+        s.fire.forEach((m, i) => {
+          const f = FIRE[i], k = s.t / f.s;
+          m.visible = k < 1;
+          if (k >= 1) return;
+          m.position.set(...mad(add(o, f.at), s.up, k * 0.9));
+          m.scale.setScalar(f.size * (0.45 + 0.75 * Math.sqrt(k)));
+          m.material.opacity = clamp(1.25 * (1 - k), 0, 1);
+          m.material.color.setRGB(f.a[0] + (f.b[0] - f.a[0]) * k, f.a[1] + (f.b[1] - f.a[1]) * k, f.a[2] + (f.b[2] - f.a[2]) * k).multiplyScalar(i ? 1.5 - 0.7 * k : 2.2);
+        });
+        if (s.bits.count) {
+          s.p.forEach((b, i) => {
+            const q = sub(b.p, eye);
+            s.bits.setMatrixAt(i, M4.compose(P.set(q[0], q[1], q[2]), Q.setFromAxisAngle(Ax.set(b.ax[0], b.ax[1], b.ax[2]), b.a), S.set(b.size[0], b.size[1], b.size[2])));
+          });
+          s.bits.instanceMatrix.needsUpdate = true;
+        }
+      }
+      void g;
+    },
+  };
+}

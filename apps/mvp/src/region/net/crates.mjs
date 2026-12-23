@@ -33,12 +33,12 @@ export const PULL = {x: 0.055, y: -0.21, z: 0.55};
 
 /** Shapes of three sorts: plain paint, the good's colour, light of their own (`r` — a wall that is lit softly). */
 class Body {
-  constructor() { this.s = new Lean(); this.c = new Lean(); this.l = new Lean(); this.r = new Lean(); }
+  constructor() { this.s = new Lean(); this.c = new Lean(); this.l = new Lean(); this.r = new Lean(); this.g = new Lean(); }
   /** What comes next stands on side `q` (0 — its +z, then by quarters): x along it, y up, z out of it. */
-  on(q = 0, at = [0, 0, 0]) { const e = new THREE.Euler(0, q * Math.PI / 2, 0), p = new THREE.Vector3(...at).applyEuler(e).toArray(); for (const x of [this.s, this.c, this.l, this.r]) x.at(p, e); return this; }
-  geo() { return join([[this.s, 0, 0], [this.c, 1, 0], [this.l, 0, 2.4], [this.r, 0, 0.22]]); }
+  on(q = 0, at = [0, 0, 0]) { const e = new THREE.Euler(0, q * Math.PI / 2, 0), p = new THREE.Vector3(...at).applyEuler(e).toArray(); for (const x of [this.s, this.c, this.l, this.r, this.g]) x.at(p, e); return this; }
+  geo() { return join([[this.s, 0, 0], [this.c, 1, 0], [this.l, 0, 2.4], [this.r, 0, 0.22], [this.g, 2, 0]]); }
 }
-/** Shapes to one geometry; `tint` says how much of the good's colour a face takes, `glow` how much it shines by itself. */
+/** Shapes to one geometry; `tint` says how much of the good's colour a face takes (2 — a piece of rock: grey, unless the good itself is light), `glow` how much it shines by itself. */
 function join(list) {
   const out = [];
   for (const [shape, tint, glow] of list) for (const gs of shape.lists.values()) for (const g of gs) {
@@ -189,13 +189,13 @@ function bin() {
     B.s.box('paint', P.grey, [0, -0.09, 0.5], [0.98, 0.78, 0.04], 0.008);
     for (const u of [-0.42, -0.36, 0.36, 0.42]) B.s.box('paint', P.slate, [u, -0.09, 0.524], [0.03, 0.74, 0.02], 0.004);
   }
-  const s = B.on().s, c = B.c;
+  const s = B.on().s, c = B.c, rock = B.g;
   s.box('paint', P.slate, [0, -0.52, 0], [0.98, 0.04, 0.98], 0);
   // Lumps of what was dug, up to a hand below the rim.
-  c.box('paint', 0x9a9a9a, [0, 0.36, 0], [0.95, 0.1, 0.95], 0);
+  rock.box('paint', 0x9a9a9a, [0, 0.36, 0], [0.95, 0.1, 0.95], 0);
   for (let i = 0; i < 34; i++) {
     const g = new THREE.IcosahedronGeometry(1, 0), k = 0.1 + r() * 0.09, v = 0.62 + r() * 0.5;
-    c.put('paint', new THREE.Color(v, v, v), g, [(r() - 0.5) * 0.82, 0.38 + r() * 0.11, (r() - 0.5) * 0.82], new THREE.Euler(r() * 6, r() * 6, r() * 6), [k, k * (0.7 + r() * 0.4), k * (0.8 + r() * 0.4)]);
+    (i % 5 < 3 ? rock : c).put('paint', new THREE.Color(v, v, v), g, [(r() - 0.5) * 0.82, 0.38 + r() * 0.11, (r() - 0.5) * 0.82], new THREE.Euler(r() * 6, r() * 6, r() * 6), [k, k * (0.7 + r() * 0.4), k * (0.8 + r() * 0.4)]);
   }
   return B.geo();
 }
@@ -282,7 +282,7 @@ function build(goods) {
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const body = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.5, metalness: 0.06});
   body.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tint;\nattribute float glow;\nvarying float vGlow;').replace('#include <color_vertex>', 'vGlow = glow;\nvColor = vec4( 1.0 );\n#ifdef USE_COLOR\n vColor.rgb *= color;\n#endif\n#ifdef USE_INSTANCING_COLOR\n vColor.rgb *= mix( vec3( 1.0 ), instanceColor.rgb, tint );\n#endif');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tint;\nattribute float glow;\nvarying float vGlow;').replace('#include <color_vertex>', 'vGlow = glow;\nvColor = vec4( 1.0 );\n#ifdef USE_COLOR\n vColor.rgb *= color;\n#endif\n#ifdef USE_INSTANCING_COLOR\n vColor.rgb *= tint > 1.5 ? mix( vec3( 0.125, 0.115, 0.105 ), instanceColor.rgb, smoothstep( 0.42, 0.6, dot( instanceColor.rgb, vec3( 0.333 ) ) ) ) : mix( vec3( 1.0 ), instanceColor.rgb, tint );\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow;');
   };
   body.customProgramCacheKey = () => 'goods-body';

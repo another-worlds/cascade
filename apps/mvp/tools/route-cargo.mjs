@@ -7,6 +7,16 @@
 //          piece of ore off the heap; a flask and a canister at the tank's
 //          tap; a ration out of the cold, eaten; the seal cut; a battery out
 //          of the rack; the leaves shut
+//   hand   a canister filled at the tank, poured into a flask both ways
+//   give   the full canister carried to a tap where water is short
+//   gun    the carbine filled up at an open rack
+//   bag    a medpen in the thermal bag and one in the pack, ten minutes
+//   hard   a module thrown bare and thrown in the hard case
+//   rack   four kinds by road, all come whole; the rack charges the truck
+//   cold   a thermal container bought, left in the yard, sold warm
+//   jobs   a dangerous, a fragile and a cold freight in one round
+//   seal   a foreign seal cut before a loader's eyes
+//   charge a box of charges shot from twelve metres and from four
 //
 // Usage: node tools/route-cargo.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=yard,…]
 import {runBot} from './region-bot.mjs';
@@ -168,8 +178,9 @@ await runBot('route-cargo', async ({opt, log, check, shot, ev}) => {
       B.before(id, 1.35);
       const g0 = B.can(id).g; B.look(B.face(id, 0, 0.3)); const said = B.M.visorLines(), a = B.out(id);
       const left = g0 - B.can(id).g; B.look(B.face(id, 0, 0.2)); const back = B.M.visorLines(); B.key('KeyE'); B.idle(); B.wait(0.3);
-      return {said, a, left, back, hand: B.held()?.kind ?? null, g: [g0, B.can(id).g]};
+      return {said, a, left, back, next: B.can(id).next, hand: B.held()?.kind ?? null, g: [g0, B.can(id).g]};
     });
+    log('the bin', bin);
     check('a piece of ore comes off the heap of the bin and goes back', bin.a.kind === 'chunk' && bin.left === bin.a.g && !bin.hand && bin.g[0] === bin.g[1], bin);
     const tank = await ev(() => {
       const B = __bot, id = B.find('water');
@@ -235,6 +246,37 @@ await runBot('route-cargo', async ({opt, log, check, shot, ev}) => {
     log('the canister', can);
     check('twenty litres run into the canister, and the tank has as much less', can.two && can.ml === 20000 && can.took === 20000, can);
     check('it fills a flask, standing and out of both hands', can.flask[1] > can.flask[0] && can.left[0] - can.left[1] === can.flask[1] - can.flask[0] && can.left[1] - can.left[2] === can.flask[2] - can.flask[1], can);
+  }
+
+  if (part('give')) {
+    const give = await ev(() => {
+      const B = __bot, {R, M, g} = B;
+      B.jump('cargo_hand'); B.wait(0.8);
+      const c = B.lies('canister'), id = c.id, tank = B.find('water'), [x, , z] = g.frame.toLocal(c.pos), short = R.st.tare.hand.short.hub ?? null;
+      if (!short) B.stop(`the hub has water enough: ${JSON.stringify(R.st.tare.hand.short)}`);
+      B.to(x, z + 1.4); B.grab(id); B.before(tank, 1.5); B.look(B.face(tank, 0.31, -0.108));
+      B.hold('KeyE', () => B.held()?.data.ml >= 20000, 16, 'the canister fills'); B.idle();
+      const {spot} = R.spot('hub', 'hub_tap'), w = R.wallet(), n = spot.normal ?? [0, 0, 1];
+      B.goTo([spot.pos[0], spot.pos[2] + 1.2 * (n[2] || 1)]); B.wait(0.3);
+      B.look(g.frames.hub.toSys([spot.pos[0], spot.pos[1] - 0.1, spot.pos[2]]));
+      const said = M.visorLines(); B.key('KeyE'); B.idle(); B.wait(0.4);
+      return {short, said, hand: B.held()?.kind ?? null, left: B.held()?.data.ml ?? null, income: R.wallet() - w, log: R.log.slice(-1).map((l) => [l.kind, l.ok, l.reason ?? null]), at: g.body.pos.map((v) => +v.toFixed(1))};
+    });
+    log('twenty litres where water is short', give);
+    check('a dry tap takes the canister and pays for it', give.left === 0 && give.income > 0, give);
+  }
+
+  if (part('gun')) {
+    const gun = await ev(() => {
+      const B = __bot, {W, M} = B, f = () => W.fight.data.fighter;
+      B.jump('cargo_yard'); B.wait(0.8);
+      const id = B.find('cells'), b0 = f().battery, j0 = B.can(id).juice;
+      B.before(id); B.open(id); B.look(B.face(id, 0.395, 0.39));
+      const said = M.visorLines(); B.key('KeyE'); B.idle(); B.wait(0.3);
+      return {said, battery: [b0, f().battery], juice: [j0, B.can(id).juice], shut: B.shut(id)};
+    });
+    log('the carbine at the rack', gun);
+    check('an open rack fills the carbine up', gun.battery[1] > gun.battery[0] && gun.juice[1] < gun.juice[0], gun);
   }
 
   if (part('bag')) {

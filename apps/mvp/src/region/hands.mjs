@@ -473,7 +473,7 @@ export async function createHands(R) {
       if (focus && !rig.cur) {
         if (focus.lines) return focus.lines();
         const d = focus.e.data, two = isTwo(d.kind);
-        if (focus.e.where === 'placed') return [describe(d), `E — взять${focus.e.foreign ? ' (это кража)' : ''}${focus.e.tag === 'box' ? ' · F — закрыть ящик' : focus.e.shut ? ' · F — закрыть' : ''}`];
+        if (focus.e.where === 'placed') return [describe(d), `E — взять${focus.e.foreign ? ' (это кража)' : ''}${focus.e.tag === 'box' || focus.e.shut ? ' · F — закрыть' : ''}`];
         const own = d.owner && d.owner !== 'player' && !d.stolen;
         return [describe(d) + (own ? ' · чужое' : ''), own ? 'E — взять (это кража)' : two ? 'E — взять двумя руками' : `E — взять · G — ${placeFor(d) === 'pack' ? 'в рюкзак' : 'на пояс'}`];
       }

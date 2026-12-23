@@ -27,7 +27,7 @@ export function createBoxes(ctx) {
 
   function shutNow() { const l = lid(now()); if (l) l.rotation.x = 0; store.unplace('box'); st.id = null; st.want = 0; st.k = 0; st.seen = null; }
   function toggle(e, on) {
-    if (on) { if (st.id && st.id !== e.id) shutNow(); if (!st.id) { st.id = e.id; st.k = 0; M = ROOMS[e.kind]; st.lay = createLay(M.w, M.d, {low: true, layers: 3}); } st.seen = null; }
+    if (on) { if (st.id && st.id !== e.id) shutNow(); if (!st.id) { st.id = e.id; st.k = 0; M = ROOMS[e.kind]; st.lay = createLay(M.w, M.d, {low: true, layers: 3, far: !!M.deep}); } st.seen = null; }
     st.want = on ? 1 : 0;
     R.sfx('hand_latch', {gain: 0.45, at: e.sys}); if (on) R.sfx('hand_hinge', {gain: 0.22, at: e.sys, delay: 0.06});
   }
