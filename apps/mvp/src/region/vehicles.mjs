@@ -25,6 +25,7 @@ import {VOICES} from '../audio/voices.mjs';
 import {SHOTS} from '../audio/shots.mjs';
 import {addCarSounds} from './cars/sounds.mjs';
 import {createDriver} from './cars/driver.mjs';
+import {containers} from './net/crates.mjs';
 
 addCarSounds(VOICES, SHOTS);
 
@@ -419,40 +420,22 @@ export function createVehicles(R) {
     return 0;
   }
 
-  // The goods that a truck of the network carries are no things of the player's: simple crates, all in one draw.
-  const crates = (() => {
-    const n = 72, parts = [], push = (w, h, d, x, y, z, k) => { const b = new THREE.BoxGeometry(w, h, d); b.translate(x, y, z); parts.push([b, k]); };
-    const s = 1.2, e = 0.075, h = s / 2 - e / 2;
-    push(s - 0.05, s - 0.05, s - 0.05, 0, 0, 0, 1);
-    for (const a of [-1, 1]) for (const b of [-1, 1]) { push(e, e, s, a * h, b * h, 0, 0.12); push(s, e, e, 0, a * h, b * h, 0.12); push(e, s, e, a * h, 0, b * h, 0.12); }
-    const pos = [], nor = [], col = [], ind = [];
-    for (const [b, k] of parts) { const o = pos.length / 3; pos.push(...b.attributes.position.array); nor.push(...b.attributes.normal.array); for (let i = 0; i < b.attributes.position.count; i++) col.push(k, k, k); ind.push(...[...b.index.array].map((i) => i + o)); }
-    const gm = new THREE.BufferGeometry();
-    gm.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gm.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); gm.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); gm.setIndex(ind);
-    const im = new THREE.InstancedMesh(gm, new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.55, metalness: 0.05}), n);
-    im.name = 'truck-loads'; im.frustumCulled = false; im.count = 0;
-    for (let i = 0; i < n; i++) im.setColorAt(i, new THREE.Color(1, 1, 1));
-    view.scene.add(im);
-    return {im, n};
-  })();
-  const M4 = new THREE.Matrix4(), One = new THREE.Vector3(1, 1, 1), Pv = new THREE.Vector3(), Cc = new THREE.Color();
+  // The goods that a truck of the network carries are no things of the player's: all of them in a few draws (net/crates.mjs).
+  const crates = containers(data.goods, 72, 'truck-loads');
+  view.scene.add(crates.group);
+  const M4 = new THREE.Matrix4(), One = new THREE.Vector3(1, 1, 1), Pv = new THREE.Vector3();
   function drawLoads(eye) {
-    let k = 0;
+    crates.begin();
     for (const s of R.st.vehicles ?? []) {
       const c = cars[s.idx];
       if (!c || !s.load?.some(Boolean) || has(c, FLAG.hidden) || c.d > 1500 || (s.kind === 'truck' && s.livery === 'water')) continue;
       s.load.forEach((good, i) => {
-        if (!good || k >= crates.n || s.cells?.[i]) return;
-        const p = sub(toSys(c, c.def.cells[i]), eye);
-        crates.im.setMatrixAt(k, M4.compose(Pv.set(...p), tq(c.q), One));
-        crates.im.setColorAt(k, Cc.set(data.goods[good]?.color ?? '#c9cfd4').lerp(WHITE, 0.35));
-        k++;
+        if (!good || s.cells?.[i]) return;
+        crates.add(M4.compose(Pv.set(...sub(toSys(c, c.def.cells[i]), eye)), tq(c.q), One), good);
       });
     }
-    crates.im.count = k; crates.im.visible = k > 0;
-    if (k) { crates.im.instanceMatrix.needsUpdate = true; crates.im.instanceColor.needsUpdate = true; }
+    crates.end();
   }
-  const WHITE = new THREE.Color(0xffffff);
 
   function dust(c, dt) {
     if (c.d > 260 || has(c, FLAG.air) || has(c, FLAG.hidden)) return;
