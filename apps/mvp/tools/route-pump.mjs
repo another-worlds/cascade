@@ -15,7 +15,7 @@ const CAUSES = ['filter', 'valve', 'coupling'];
 const NET = {desk: [-32.2, -14.9], front: [-36.2, -13.3], lane: [-39.2, -14.6], wheel: [-35.3, -16.2], h0: [-41, -16.3], h1: [-37.4, -16.3], h2: [-38.5, -25.7], bypass: [-43, -16.25], nw: [-45.4, -15.2], sw: [-45.4, -26.8], shelf: [-49.3, -28.5]};
 const WAYS = [['desk', 'front'], ['front', 'lane'], ['lane', 'wheel'], ['lane', 'h0'], ['lane', 'h1'], ['lane', 'bypass'], ['lane', 'nw'], ['nw', 'bypass'], ['nw', 'sw'], ['sw', 'h2'], ['sw', 'shelf']];
 
-await runBot('route-pump', async ({opt, log, check, shot, ev}) => {
+await runBot('route-pump', async ({opt, log, check, shot, sound, ev}) => {
   await ev(([net, ways]) => {
     const B = __bot, {M, R} = B, P = R.shift.pump;
     const need = (ok, why) => { if (!ok) throw new Error(why); };
@@ -43,7 +43,9 @@ await runBot('route-pump', async ({opt, log, check, shot, ev}) => {
     const i = CAUSES.indexOf(cause);
     const started = await ev((c) => { __bot.jump(`pump-${c}`); return {t: __bot.g.t, step: __bot.p().step, next: __bot.p().next}; }, cause);
     log(`${cause}: at the desk`, started);
-    const peak = await ev(() => { const B = __bot; B.press('lever'); B.M.advance(9.2); return {peak: B.p().peak, guess: B.guess()}; });
+    await ev(() => { const B = __bot; B.press('lever'); B.M.advance(4.2); });
+    await sound(`${cause}: the sick run`, 3, ['pump_run']);
+    const peak = await ev(() => { const B = __bot; B.M.advance(2); return {peak: B.p().peak, guess: B.guess()}; });
     log(`${cause}: test run`, peak);
     check(`${cause}: the needles name the cause`, peak.guess === cause, peak);
     await shot(`${cause}-needles`);
@@ -95,6 +97,7 @@ await runBot('route-pump', async ({opt, log, check, shot, ev}) => {
     const norms = await ev(() => __bot.R.data.shift.pump.gauges.map((x) => x.norm));
     check(`${cause}: the pump runs, every needle in the green`, run.works && run.gauges.every((v, k) => v >= norms[k][0] - 0.05 && v <= norms[k][1] + 0.05), run);
     await shot(`${cause}-runs`);
+    await sound(`${cause}: the sound run`, 2.5, ['pump_run', 'pump_flow']);
   }
   if (!opt.only || opt.only === 'bypass') {
     const by = await ev(() => {
