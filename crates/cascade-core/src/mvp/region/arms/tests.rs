@@ -288,11 +288,24 @@ fn an_unpaid_weapon_does_not_fire_and_hangs_again_after_a_death() {
     w.law_rep("garrison", 80, "");
     let eye = stand(&mut w, "garrison", [18.1, 1.65, -30.4]);
     run(&mut w, 0.2);
+    let take = |i: usize| json!({"kind": "arms_take", "rack": "armoury_rack", "i": i});
+    // A grenade neither: not its lever, not the throw.
+    let r = act(&mut w, eye, take(10));
+    assert_eq!(r["ok"], true, "{r}");
+    for a in [
+        json!({"kind": "arms_cook"}),
+        json!({"kind": "arms_throw", "vel": [0.0, 1.0, 5.0]}),
+    ] {
+        let r = act(&mut w, eye, a);
+        assert!(r["reason"].as_str().unwrap().contains("оплатите"), "{r}");
+    }
     let r = act(
         &mut w,
         eye,
-        json!({"kind": "arms_take", "rack": "armoury_rack", "i": 2}),
+        json!({"kind": "arms_put", "rack": "armoury_rack"}),
     );
+    assert_eq!(r["ok"], true, "{r}");
+    let r = act(&mut w, eye, take(2));
     assert_eq!(r["ok"], true, "{r}");
     let t = w.thing_in_hand().unwrap();
     let to = mad(eye, aim(eye, at(&w, "garrison", [12.0, 1.65, -30.0])), 5.0);
