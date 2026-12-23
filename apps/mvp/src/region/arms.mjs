@@ -52,8 +52,8 @@ export function createArms(R) {
       {id: 'arms_armoury', label: 'Оружейная «Кордона»: стойка и терминал', group: 'district', scenario: 'arms', stage: 'armoury', at: at('garrison', 17.2, -30.4, [19.2, 1.5, -30.4])},
       {id: 'arms_market', label: 'Чёрный рынок «Ржавой»: стойка с оружием', group: 'district', scenario: 'arms', stage: 'market', at: at('raiders', -20.8, -32.9, [-20.8, 1.5, -30.8])},
       {id: 'arms_sell', label: 'Скупка «Севера»: продать своё оружие', group: 'district', scenario: 'arms', stage: 'sell', at: {place: 'works', terminal: 'works_arms'}},
-      {id: 'arms_throw', label: 'Дымовая, осколочная, светошумовая: бросить на стрельбище', group: 'district', scenario: 'arms', stage: 'throw', at: at('works', -9.9, -71, [6, 0.6, -71])},
-      {id: 'arms_raid', label: 'Налёт на дороге: дым, гранаты, дробовик', group: 'district', scenario: 'arms', stage: 'raid', at: (r) => R.squads.jumps.find((j) => j.id === 'raid-now').at(r)},
+      {id: 'arms_throw', label: 'Гранаты на стрельбище: 3 — дым, 4 и 6 — осколочная, 5 — вспышка', group: 'district', scenario: 'arms', stage: 'throw', at: at('works', -9.9, -71, [6, 0.6, -71])},
+      {id: 'arms_raid', label: 'Налёт на дороге: дым и гранаты на поясе (3–6)', group: 'district', scenario: 'arms', stage: 'raid', at: (r) => R.squads.jumps.find((j) => j.id === 'raid-now').at(r)},
     ],
   };
 }

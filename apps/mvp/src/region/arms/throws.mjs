@@ -219,7 +219,9 @@ export function createThrows(R) {
       if (h?.id !== S.id) { S.id = h?.id ?? null; S.since = g.t; }
       if (!h && S.on) stopThrow();
       if (S.on) {
-        S.t += dt; S.k = cl(S.t / data.wind_s); aimNow();
+        // The strength is what the button gathered: the arm's swing after it adds nothing, so the mark tells the truth.
+        if (g.keys.has('Mouse0')) S.t += dt;
+        S.k = cl(S.t / data.wind_s); aimNow();
         if (S.cook) { const n = Math.ceil((S.cook - g.t) * 2); if (n < S.beep) { S.beep = n; R.sfx('armBeep', {gain: 0.35}); } }
       }
       if (S.cook && g.t > S.cook + 0.5) S.cook = 0;

@@ -456,22 +456,30 @@ impl World {
                 Ok(json!({"place": "works", "terminal": "works_arms"}))
             }
             "throw" => {
-                for k in ["smoke", "frag", "stun", "frag"] {
-                    let id = self.thing_make(k, Value::Null, super::person::TLoc::Gone);
-                    self.thing_give(&id);
-                }
+                self.arms_belt();
                 self.arms_give("shotgun", Value::Null, 540, false);
                 Ok(json!({"place": "works", "spot": "works_lane"}))
             }
             "raid" => {
-                for k in ["smoke", "frag", "frag", "stun"] {
-                    let id = self.thing_make(k, Value::Null, super::person::TLoc::Gone);
-                    self.thing_give(&id);
-                }
+                self.arms_belt();
                 return self.squads_setup("story_convoy", "raid");
             }
             _ => return None,
         })
+    }
+
+    /// The debugger's belt: smoke, a grenade, a flash, a grenade under the keys
+    /// 3 to 6; what hung there goes into the pack.
+    fn arms_belt(&mut self) {
+        use super::person::TLoc;
+        for (slot, kind) in ["smoke", "frag", "stun", "frag"].into_iter().enumerate() {
+            let to = TLoc::Belt { slot };
+            let was = self.region.person.things.iter().find(|t| t.loc == to);
+            if let Some(was) = was.map(|t| t.id.clone()) {
+                self.thing_move(&was, TLoc::Pack);
+            }
+            self.thing_make(kind, Value::Null, to);
+        }
     }
 
     /// The debugger's purse: a loan of the works, so that the accounts still
