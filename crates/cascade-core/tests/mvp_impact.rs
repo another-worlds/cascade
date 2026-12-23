@@ -117,13 +117,20 @@ fn a_shot_leaves_a_mark_on_what_it_hits_by_its_material() {
     let r = shoot(&mut w, e, up);
     assert!(r["on"].is_null(), "{r}");
     assert_eq!(w.impact.marks.len(), 4);
-    // The marks are a ring: the oldest goes, the numbers run on.
+    // The marks are a ring: the oldest goes, the numbers run on. The gunmen of
+    // the outpost fire back, and their bolts leave marks as well.
     let d = dir(&w, "outpost", [0.1, -1.0, 0.1]);
     for _ in 0..MARKS + 20 {
         shoot(&mut w, e, d);
     }
     assert_eq!(w.impact.marks.len(), MARKS);
-    assert_eq!(w.impact.n, MARKS as u64 + 24);
+    let all = facts(&w, "impact");
+    let own = all.iter().filter(|f| f["by"] == "player").count();
+    assert_eq!(own, MARKS + 24, "one impact for each shot of one's own");
+    assert_eq!(w.impact.n, all.len() as u64);
+    let n: Vec<u64> = w.impact.marks.iter().map(|m| m.n).collect();
+    assert!(n.windows(2).all(|p| p[0] < p[1]), "{n:?}");
+    assert!(n[0] > 24 && n[MARKS - 1] <= w.impact.n, "{n:?}");
     let r = w.act(&json!({"kind": "marks_info"}));
     assert_eq!(r["marks"].as_array().unwrap().len(), MARKS);
 }
