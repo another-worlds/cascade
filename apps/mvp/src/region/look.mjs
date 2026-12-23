@@ -14,6 +14,7 @@
 // the face (aUv), sharp near and calm far away: seams, ribs, tiles, stripes.
 import * as THREE from 'three';
 import {placeUniforms, FONT, cached} from '../places.mjs';
+import {slimGeometry, slimTexture} from './slim.mjs';
 
 // ---------- numbers ----------
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -228,7 +229,7 @@ export function placeMaterial(kind = 'solid', atlas = null) {
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + FRAG_NORMAL)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * rgGlow;')
         .replace('#include <lights_fragment_begin>', lights)
-        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  reflectedLight.indirectDiffuse *= vLit.a; reflectedLight.indirectSpecular *= vLit.a;');
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  reflectedLight.indirectDiffuse *= vLit.a;\n  // The page mirrors one studio with a big lamp for everything: in a room only metal may show it, or a white pool lies on every floor.\n  reflectedLight.indirectSpecular *= vLit.a * mix(1.0, 0.2 + 0.8 * metalnessFactor, step(0.25, vIn));');
     };
     m.customProgramCacheKey = () => `region:${kind}:${atlas ? 1 : 0}`;
     return m;
@@ -514,7 +515,7 @@ export class Kit {
       const [chunk, kind] = key.split('|');
       if (!b.k) continue;
       const mat = kind === 'word' ? (this.words.material ??= placeMaterial('word', this.words.texture())) : placeMaterial(kind);
-      const m = new THREE.Mesh(b.geometry(), mat);
+      const m = new THREE.Mesh(slimGeometry(b.geometry()), mat);
       m.name = `${this.id}:${chunk}:${kind}`;
       m.matrixAutoUpdate = false;
       m.userData.keep = true;
@@ -570,6 +571,7 @@ class Atlas {
     const t = new THREE.CanvasTexture(cv);
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     t.repeat.set(1, 1);
+    slimTexture(t);
     this.k = 4096 / this.H;
     return t;
   }

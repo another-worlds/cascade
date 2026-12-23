@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import {EYE} from '../ship.mjs';
 import {MODE} from '../game/frames.mjs';
 import {add, sub, mad, norm, len, dot, cross, qunrot, clamp, dist} from '../game/math.mjs';
-import {fmtDist, fmtTime, groups} from '../mfd.mjs';
+import {fmtDist, groups} from '../mfd.mjs';
 import {createVector} from './vector.mjs';
 
 /** Pixels of a 1080-line frame in one unit of tan at the seat's field of view (75°). */
@@ -105,14 +105,14 @@ export function createHud({game, view, work, C}) {
     if (mark != null) V.line(q + width * mark, y - 5, q + width * mark, y + 19, 2, w, 0.9);
   }
 
-  function draw(dt) {
+  function draw() {
     const S = game.ship, st = W.st, t = g.t;
     const on = (g.seated || g.anim) && C.live > 0;
     V.uK.value = 1.12 * C.live * (C.flicker ?? 1);
     V.begin();
     if (!on) { V.end(); return; }
     V.shade(-X, Y0 + 4, 2 * X, 62, 0.34); // the foot of the glass is smoked: its marks are read over a lit wall too
-    const M = C.flight, Y = st.systems, sp = S.speed, at = st.atc;
+    const M = C.flight, sp = S.speed, at = st.atc;
     const vl = qunrot(S.q, S.vel);
     const travel = S.mode === MODE.travel, landed = S.mode === MODE.landed;
 
@@ -249,11 +249,9 @@ export function createHud({game, view, work, C}) {
       if (foe || S.gunEnergy < 99) gauge(rx + 14 - 66, -112, 96, S.gunEnergy / 100, 'ОРУД', S.hot || S.gunEnergy < 15 ? red : cyan);
     }
     // The pips: engines, weapons, systems.
-    const names = ['ДВГ', 'ОРЖ', 'СИС'];
     for (let i = 0; i < 3; i++) {
       const x = rx - 46 + i * 62;
       for (let k = 0; k < 4; k++) { if (k < S.pips[i]) V.fill(x + k * 11, -138, 8, 13, C.pipLit === i ? w : i === 0 ? cyan : i === 1 ? red : green, 0.95); else V.rect(x + k * 11, -138, 8, 13, 1, dim, 0.55); }
-      void names;
     }
 
     // ---- the course on top
@@ -305,7 +303,6 @@ export function createHud({game, view, work, C}) {
       if (C.alerts.list.length > 1) V.text(`+${C.alerts.list.length - 1}`, (al.old ? V.width(al.text, 24) / 2 : q / 2) + 10, y + 3, 24, amber);
     }
     V.end();
-    void dt; void Y; void fmtTime;
   }
 
   function show(on) { root.visible = on; }

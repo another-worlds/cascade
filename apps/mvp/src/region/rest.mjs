@@ -27,7 +27,9 @@ export function createRest(R) {
   function rested(kind, spot) {
     const yaw = yawOf(spot);
     if (kind === 'sit') return {eye: add(mad(spot.pos, front(yaw), 0.03), [0, SIT.eye, 0]), q: qYawPitch(yaw, -0.06), limits: {yaw: 118 * D2R, up: 65 * D2R, down: 68 * D2R}};
-    const h = front(yaw); // from the feet to the head
+    const h = front(yaw), z = spot.gaze; // from the feet to the head
+    // A bunk by a window: the head lies turned to it on a high pillow (yaw from the feet, + left; degrees).
+    if (z) return {eye: add(mad(spot.pos, h, 0.72), [0, LIE.eye + z.lift, 0]), q: qYawPitch(yaw + Math.PI + z.yaw * D2R, z.pitch * D2R), limits: {yaw: 85 * D2R, up: 78 * D2R, down: 40 * D2R}};
     return {eye: add(mad(spot.pos, h, 0.72), [0, LIE.eye, 0]), q: qYawPitch(yaw + Math.PI, 76 * D2R), limits: {yaw: 85 * D2R, up: 12 * D2R, down: 74 * D2R}};
   }
   /** On the edge of a bed, on the side of its exit: on the way down and up. */
@@ -35,7 +37,9 @@ export function createRest(R) {
     const ex = spot.exit ?? add(spot.pos, [1, -0.5, 0]), d = [ex[0] - spot.pos[0], 0, ex[2] - spot.pos[2]], h = front(yawOf(spot));
     const s = d[0] * h[2] - d[2] * h[0] > 0 ? 1 : -1, side = [h[2] * s, 0, -h[0] * s];
     const eye = add(mad(mad(spot.pos, h, 0.38), side, 0.30), [0, 0.72, 0]);
-    return {eye, yaw: Math.atan2(-side[0], -side[2])};
+    // The eyes go to the open side and along the bed into the room, not at the next bunk's wall.
+    const v = [side[0] * 0.55 - h[0], 0, side[2] * 0.55 - h[2]];
+    return {eye, yaw: Math.atan2(-v[0], -v[2])};
   }
 
   function begin(kind, place, spot0) {

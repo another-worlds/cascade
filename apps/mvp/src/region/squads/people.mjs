@@ -171,7 +171,7 @@ export function createPeople(R) {
 
   function man(key) {
     let m = seen.get(key);
-    if (!m) seen.set(key, m = {key, pos: [0, 0, 0], base: new THREE.Quaternion(), baseAt: null, yaw: 0, ph: Math.random() * TAU, amp: 0, kneel: 0, both: 0, bow: 0, aim: 0, pitch: 0, fall: 0, up: 0, sit: 0, gun: 0, carry: 0, run: 0, lean: 0, side: 0, rnd: Math.random(), stamp: 0, born: g.t});
+    if (!m) seen.set(key, m = {key, pos: [0, 0, 0], base: new THREE.Quaternion(), baseAt: null, yaw: 0, ph: Math.random() * TAU, amp: 0, kneel: 0, both: 0, bow: 0, aim: 0, pitch: 0, fall: 0, up: 0, sit: 0, gun: 0, carry: 0, run: 0, turn: 0, lean: 0, side: 0, rnd: Math.random(), stamp: 0, born: g.t});
     return m;
   }
 
@@ -190,6 +190,13 @@ export function createPeople(R) {
       m.want = a[o + 6]; m.pitchTo = a[o + 7]; m.pose = a[o + 8]; m.hp = a[o + 9]; m.v = a[o + 10]; m.launcher = a[o + 11] > 0.5; m.flags = a[o + 12]; m.downT = a[o + 13]; m.seat = a[o + 14]; m.car = a[o + 15];
       m.d = dist(m.pos, eye);
       if (m.fresh) { m.yaw = m.want; settle(m, 1); m.fall = m.pose === POSE.down ? 1 : 0; }
+      list.push(m);
+    }
+    // Soldiers that another part seats in its vehicles (the law's patrol).
+    for (const q of api.guests?.() ?? []) {
+      const m = Object.assign(man(q.key), q);
+      m.fresh = m.stamp !== stamp - 1; m.stamp = stamp; m.d = dist(m.pos, eye);
+      if (m.fresh) settle(m, 1);
       list.push(m);
     }
     if (seen.size > 90) for (const [k, m] of seen) if (m.stamp < stamp - 600) seen.delete(k);
@@ -254,9 +261,11 @@ export function createPeople(R) {
       L.hip.rotation.set(hip, out, 0); L.knee.rotation.x = -knee;
     }
     const bow = (0.06 + 0.20 * m.run) * m.amp + 0.50 * m.bow * kneel + 0.05 * m.aim - 0.06 * m.both - 0.10 * m.sit;
-    J.upper.rotation.set(-bow * (1 - e), 0.09 * m.amp * Math.sin(m.ph) * (1 - m.aim), 0);
-    const slow = Math.sin(g.t * 0.55 + m.rnd * 40);
-    J.head.rotation.set((bow * 0.7 + m.pitch * 0.4 * m.aim) * (1 - e) - 0.25 * m.up, (1 - m.aim) * 0.45 * slow * (1 - 0.6 * m.amp) * (1 - e), 0);
+    // `face`: turned to whom he speaks, radians to the left.
+    m.turn = ease(m.turn, m.face ?? 0, 1 - Math.exp(-dt * 5));
+    J.upper.rotation.set(-bow * (1 - e), 0.09 * m.amp * Math.sin(m.ph) * (1 - m.aim) + 0.32 * m.turn, 0);
+    const slow = Math.sin(g.t * 0.55 + m.rnd * 40) * Math.max(0, 1 - Math.abs(m.turn));
+    J.head.rotation.set((bow * 0.7 + m.pitch * 0.4 * m.aim) * (1 - e) - 0.25 * m.up, (1 - m.aim) * 0.45 * slow * (1 - 0.6 * m.amp) * (1 - e) + 0.68 * m.turn, 0);
     const calm = -0.92 + 0.05 * m.amp * Math.sin(m.ph * 2);
     let arms = ease(calm, m.pitch, m.aim) + bow;
     arms = ease(arms, 1.45, m.up); arms = ease(arms, -0.42, m.sit); arms = ease(arms, -0.62, m.carry); arms = ease(arms, -0.18, m.gun);
@@ -308,5 +317,7 @@ export function createPeople(R) {
     return out;
   });
 
-  return {read, draw, list, S};
+  /** `guests`: () => people of another part who sit in vehicles: [{key, side, pos, pose, car, seat, face, …}]. */
+  const api = {read, draw, list, S, guests: null};
+  return api;
 }

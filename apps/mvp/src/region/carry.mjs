@@ -14,6 +14,7 @@ export function createCarry(R) {
   const worn = new WeakMap(); // the thing's group → what it wears
   const bright = new Map(); // a material → the same one lit under the dot
   let doing = false; // a thing is on its way to the hands or out of them
+  let last = null; // the movement that takes or sets down: a second press waits for its end
   const hands = () => R.hands;
   const eye = () => R.game.camera().eye;
 
@@ -44,11 +45,17 @@ export function createCarry(R) {
     return w;
   }
 
-  /** The hand goes to a system point (or a function of one) and back. */
-  function hand(clip, target, o = {}) {
+  const moving = (H) => !!last && H?.rig?.cur === last;
+
+  /**
+   * The hand goes to a system point (or a function of one) and back. While the
+   * right hand holds a thing the left one goes; `tool`: with the thing itself.
+   */
+  function hand(clip, target, {tool = false, ...o} = {}) {
     const H = hands();
     if (!H?.play || H.busy) return null;
-    return H.play(clip, {target, ...o});
+    const full = !tool && H.held?.() && !H.rig?.two;
+    return H.play(clip, {target, ...o, ...(full ? {two: false, side: -1} : {})});
   }
   /** The hand stays at the point while `on()` is true. */
   const stay = (target, on, o = {}) => hand('reach', target, {s: 0.5, at: 0.42, loop: on, ...o});
@@ -59,7 +66,7 @@ export function createCarry(R) {
    */
   function grab({p, q, act, two = false, at = null}) {
     const H = hands();
-    if (doing) return;
+    if (doing || moving(H)) return;
     const run = () => {
       doing = false;
       const r = act();
@@ -75,18 +82,18 @@ export function createCarry(R) {
     };
     if (!H?.play || H.busy) { run(); return; }
     doing = true;
-    H.play('take', {target: at ?? p, two, s: two ? 0.56 : 0.46, at: 0.42, run});
+    last = H.play('take', {target: at ?? p, two, s: two ? 0.56 : 0.46, at: 0.42, run});
   }
   /** The held thing goes from the hands to its place `p`, `q`; `act()` runs when it stands there. */
   function lay({p, q, act}) {
     const H = hands(), h = H?.held?.();
-    if (doing) return;
+    if (doing || moving(H)) return;
     if (!h || H.busy || !H.ctx) { act(); H?.sync?.(); return; }
     doing = true;
     const e = H.store.get(h.id), w = e && wear(e);
     if (w) w.laying = true;
     H.ctx.leanFor(p);
-    H.rig.play(placeMove(H.rig, {kind: h.kind, data: h.data, release: true, s: 0.62, share: 0.5, to: () => ({p, q}), run: () => { doing = false; if (w) w.laying = false; act(); H.sync(); }}));
+    last = H.rig.play(placeMove(H.rig, {kind: h.kind, data: h.data, release: true, s: 0.62, share: 0.5, to: () => ({p, q}), run: () => { doing = false; if (w) w.laying = false; act(); H.sync(); }}));
   }
 
   return {

@@ -3,8 +3,8 @@
 // the back, panels from other people's machines (clean, but each in its own
 // colour), a gun on a ring behind the driver. Numbers: data/mvp-region.json,
 // vehicles.buggy.
-import {SIGNS, wheel, suspension, fender, seat, yoke, pedals, lever, lampRound, lampBar, rail, bolts, handle, statusLamp, towHook, bent, torn, charm, rounded, rrect, mad, norm} from './parts.mjs';
-import {both, screenBox, switches} from './shapes.mjs';
+import {SIGNS, wheel, suspension, fender, seat, yoke, pedals, lever, lampRound, lampBar, rail, bolts, handle, statusLamp, towHook, bent, torn, charm, screws, rounded, rrect, mad, norm} from './parts.mjs';
+import {both, screenBox} from './shapes.mjs';
 
 export const EYE = [-0.4, 1.4, -0.2];
 export const GUN_EYE = [0, 2.02, 0.98];
@@ -80,15 +80,18 @@ function muzzle(s) {
 /** Skins from other machines: no two alike. */
 function panels(s) {
   const side = (g, pts, mat, x = 0.735, o = {}) => s.panel(mat, rounded(pts, 0.04, 2).map(([z, y]) => [g * (x + (y - 0.6) * 0.1), y, z]), {out: [g, -0.1, 0], t: 0.016, lift: 0.016, b: 0.007, ...o});
+  const Q = (g, z, y) => [g * (0.7512 + (y - 0.6) * 0.1), y, z], row = (g, a, b, mat = 'inkDark') => s.small(() => screws(s, Q(g, ...a), Q(g, ...b), [g, -0.1, 0], 0.024, mat));
   // The rust one hangs by its front corner after a blow.
   bent(s, 'bent_panel', [-0.76, 0.86, -0.80], [1, 0, 0.2], 13, () => {
     side(-1, [[-0.80, 0.50], [-0.86, 0.90], [-0.02, 0.86], [0.02, 0.46]], 'patch1');
     s.small(() => {
-      s.sign(SIGNS.shakal, [-0.7635, 0.72, -0.44], [-1, -0.1, 0], [0, 1, 0], 0.13, 'accent');
+      s.sign(SIGNS.shakal, [-0.7635, 0.72, -0.44], [-1, -0.1, 0], [0, 1, 0], 0.13, 'accent'); row(-1, [-0.72, 0.858], [-0.12, 0.832]); row(-1, [-0.68, 0.53], [-0.10, 0.50]);
       bolts(s, 'steel', [[-0.76, 0.54], [-0.80, 0.86], [-0.06, 0.82], [-0.03, 0.50]].map(([z, y]) => [-(0.751 + (y - 0.6) * 0.1), y, z]), [-1, 0, 0], 0.012);
     });
   });
-  side(-1, [[0.06, 0.46], [0.02, 0.86], [0.50, 1.0], [0.48, 0.5]], 'patch4');
+  side(-1, [[0.06, 0.46], [0.02, 0.86], [0.50, 1.0], [0.48, 0.5]], 'patch4'); row(-1, [0.10, 0.848], [0.44, 0.948]);
+  s.small(() => { const c = Q(-1, 0.268, 0.685), n = [-1, -0.1, 0], up = norm([0.1, 1, 0.045]); s.sign(SIGNS.solid, c, n, up, 0.27, 'ink', 230 / 300); s.sign(SIGNS.wanted, c, n, up, 0.27, 'inkDark'); });
+  row(1, [-0.72, 0.858], [-0.02, 0.832]); row(1, [-0.68, 0.53], [0.02, 0.50]); row(1, [0.18, 0.848], [0.40, 0.93]);
   side(1, [[-0.80, 0.50], [-0.86, 0.90], [0.10, 0.86], [0.10, 0.46]], 'patch3'); side(1, [[0.14, 0.46], [0.14, 0.87], [0.50, 1.0], [0.48, 0.5]], 'paint');
   s.small(() => {
     s.sign(SIGNS.num9, [0.7615, 0.70, -0.5], [1, -0.1, 0], [0, 1, 0], 0.26, 'inkDark');
@@ -100,7 +103,7 @@ function panels(s) {
     // Work lamps on the front hoop.
     for (const x of [-0.3, 0.3]) lampBar(s, 'work', [x, 1.865, -0.32], [0, 0, -1], 0.2, 0.06, {deep: 0.05});
     s.box('dark', [0, 1.86, -0.29], [0.9, 0.02, 0.03], 0.004);
-    s.lathe('beacon', [[0.03, 0], [0.03, 0.05], [0, 0.07]], {p: [0.44, 1.885, 0.18], d: [0, 1, 0], seg: 10});
+    s.lathe('beacon', [[0.03, 0], [0.03, 0.045], [0.024, 0.06], [0.012, 0.068], [0, 0.07]], {p: [0.44, 1.885, 0.18], d: [0, 1, 0], seg: 18, crease: 60});
   });
 }
 
@@ -149,9 +152,8 @@ function inside(s) {
       s.box('seat2', [0.44, 1.03, -0.90], [0.1, 0.07, 0.08], 0.02); // a mascot's box
       s.sign(SIGNS.jackal, [0.44, 1.035, -0.8595], [0, 0, 1], [0, 1, 0], 0.05, 'inkDark');
     });
-    screenBox(s, 'main', {eye: EYE, az: 0, el: -28, d: 0.66, w: 0.55, h: 0.174, hood: 0.045, rim: 0.02});
+    screenBox(s, 'main', {eye: EYE, az: 0, el: -28, d: 0.66, w: 0.55, h: 0.174, hood: 0.045, rim: 0.02, chin: ['swLight', 'swEngine', 'swBrake', 'swWarn']});
     screenBox(s, 'side', {eye: EYE, az: 37, el: -24, d: 0.76, w: 0.25, h: 0.167, hood: 0.0, rim: 0.022, turn: 0.75, mat: 'patch4'});
-    switches(s, [-0.4, 0.965, -0.765], [0, 0.18, 1], ['swLight', 'swEngine', 'swBrake', 'swWarn'], 0.06);
     lever(s, 'gear', [0.0, 0.725, -0.42], [0.0, 0.90, -0.44], {deg: -24, knob: 'inaccent', r: 0.026}); lever(s, 'hand', [0.06, 0.70, -0.22], [0.06, 0.80, -0.35], {deg: 34, r: 0.017});
   });
   charm(s, [-0.10, 0.985, -0.93], 0.175, ([x, y, z]) => {
@@ -170,7 +172,7 @@ function inside(s) {
     s.box('grip', P([0, 0.45, 1.52]), [0.014, 0.01, 0.008], 0.002);
   }, true);
   seat(s, [-0.4, 0.72, 0.06], {w: 0.48, d: 0.46, h: 0.58, base: 0.28, tilt: 16}); seat(s, [0.4, 0.72, 0.06], {w: 0.48, d: 0.46, h: 0.58, base: 0.28, tilt: 16, accent: 'accent'});
-  yoke(s, [-0.4, 0.94, -0.54], {tilt: 30, w: 0.35, column: 0.24}); pedals(s, [-0.4, 0.80, -0.86]);
+  yoke(s, [-0.4, 0.94, -0.54], {tilt: 30, w: 0.35, column: 0.24, badge: 'jackal'}); pedals(s, [-0.4, 0.80, -0.86]);
 }
 
 /** The gun on its ring: a shield of two plates, grips, a sight. */
@@ -187,6 +189,8 @@ function gun(s) {
     s.box('dark', [0, py, pz - 0.06], [0.13, 0.14, 0.52], 0.016); s.cyl('steel', [-0.11, py, pz], [0.11, py, pz], 0.024, {seg: 10});
     // The shield: one plate rust, one green.
     s.panel('patch1', rounded([[-0.36, -0.16], [-0.09, -0.16], [-0.09, 0.02], [-0.05, 0.2], [-0.30, 0.2]], 0.03, 2).map(([x, y]) => [x, py + y, pz - 0.36 + Math.abs(x) * 0.3]), {out: [-0.3, 0, -1], t: 0.016, b: 0.006});
+    // What the gunner has written on their backs.
+    s.sign(SIGNS.tally, [-0.215, py - 0.015, pz - 0.2787], [0.287, 0, 0.958], [0, 1, 0], 0.062, 'inkDark'); s.sign(SIGNS.jokeBuggy, [0.205, py + 0.052, pz - 0.2817], [-0.287, 0, 0.958], [0, 1, 0], 0.042, 'ink');
     s.panel('patch4', rounded([[0.36, -0.16], [0.09, -0.16], [0.09, 0.02], [0.05, 0.2], [0.30, 0.2]], 0.03, 2).map(([x, y]) => [x, py + y, pz - 0.36 + Math.abs(x) * 0.3]), {out: [0.3, 0, -1], t: 0.016, b: 0.006});
     s.small(() => {
       s.panel('patch2', rounded([[-0.052, -0.30], [0.052, -0.30], [0.052, 0.16], [-0.052, 0.16]], 0.012, 2).map(([x, z]) => [x, py + 0.07, pz + z]), {out: [0, 1, 0], t: 0.016, lift: 0.016, b: 0.005, back: false});
@@ -194,7 +198,7 @@ function gun(s) {
       for (let k = 0; k < 3; k++) s.box('accent', [0, py + 0.0875, pz + 0.03 + k * 0.025], [0.07, 0.003, 0.01], 0);
       s.tube('steel', [[-0.065, py + 0.03, pz - 0.1], [-0.12, py + 0.03, pz - 0.1]], 0.009, {seg: 7}); s.lathe('patch1', [[0.01, 0], [0.016, 0.008], [0.016, 0.026], [0, 0.03]], {p: [-0.115, py + 0.03, pz - 0.1], d: [-1, 0, 0], seg: 10});
       s.box('patch3', [0.15, py - 0.02, pz - 0.02], [0.15, 0.17, 0.24], 0.014); s.sign(SIGNS.ammo, [0.2255, py - 0.02, pz - 0.02], [1, 0, 0], [0, 1, 0], 0.03, 'inkDark');
-      s.tube('dark', [[0.13, py + 0.06, pz - 0.02], [0.10, py + 0.10, pz - 0.06], [0.05, py + 0.06, pz - 0.1]], 0.024, {seg: 6, bend: 0.04, k: 2});
+      s.tube('dark', [[0.13, py + 0.06, pz - 0.02], [0.10, py + 0.10, pz - 0.06], [0.05, py + 0.06, pz - 0.1]], 0.024, {seg: 12, bend: 0.045, k: 4});
     });
     s.into('int', () => {
       for (const g of [-1, 1]) {
@@ -205,7 +209,7 @@ function gun(s) {
       const d = 0.58, w = 0.44, h = 0.27, c = [0, GUN_EYE[1], GUN_EYE[2] - d];
       s.small(() => {
         s.panel('patch2', rrect(-w / 2 - 0.016, -h / 2 - 0.016, w / 2 + 0.016, h / 2 + 0.016, 0.02, 2).map(([x, y]) => [x, c[1] + y, c[2]]), {out: [0, 0, 1], t: 0.014, lift: 0.007, b: 0.003, holes: [rrect(-w / 2, -h / 2, w / 2, h / 2, 0.012, 2).map(([x, y]) => [x, c[1] + y, c[2]])]});
-        s.into('glass', () => s.quad('glass', [-w / 2, c[1] - h / 2, c[2]], [w / 2, c[1] - h / 2, c[2]], [w / 2, c[1] + h / 2, c[2]], [-w / 2, c[1] + h / 2, c[2]], [0, 0, 1]));
+        s.into('glass', () => s.quad('glass', [w / 2, c[1] - h / 2, c[2]], [-w / 2, c[1] - h / 2, c[2]], [-w / 2, c[1] + h / 2, c[2]], [w / 2, c[1] + h / 2, c[2]], [0, 0, -1]));
         s.box('dash', [0, c[1] - h / 2 - 0.045, c[2]], [0.03, 0.1, 0.02], 0.004);
       });
       s.screen('sight', [c[0], c[1], c[2] + 0.004], [0, 0, 1], [0, 1, 0], w, h);

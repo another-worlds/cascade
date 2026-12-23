@@ -114,6 +114,7 @@ Other parts talk through these calls (each owner keeps the signature):
 | `net_price(node, good) -> i64` | net | the price of a unit there now |
 | `net_machine(node, machine, ok: bool)` | net | a line's machine broke or works again |
 | `net_truck_lost(truck, why)`, `net_captured(node, bool)` | net | a truck is destroyed; a node changes hands |
+| `net_trucks() -> Vec<NetTruck {id, idx, road, s, from, to, good, units}>`, `net_truck_stop(id, bool)` | net | the trucks on the roads now; one stands at gunpoint or goes on |
 | `law_crime(kind, org, at: V3, how: &str)` | law | something forbidden was done; law looks for witnesses |
 | `law_rep(org, delta, why)`, `law_rep_of(org) -> i64` | law | reputation −1000…1000 |
 | `prison_begin(sentence_s)`, `prison_merit(seconds, why)`, `prison_holds() -> bool` | prison | the law hands the player over; work shortens the sentence |
@@ -160,6 +161,23 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
             patrols: [{id, name, group, phase, car, x, z}] },
   story:  { active, list: [{id, title, text, status, reward, steps: [{id, text, done, now, target?}]}] } }
 ```
+
+Trade adds to `net` (acts: `net_buy {good, units, load?}`, `net_sell {good,
+units}`, `net_return {}` at a `market`; `net_loader {}` at the panel of a dock's
+loader; `net_job_take`, `net_job_drop`, `net_job_out {job}` at a board):
+
+```
+  trucks: [{…, node, dock, load: [good|null ×6], all, k}],  // at a dock: k, how far the crate in the clamp is, 0…1; all, crates of the trip
+  ops: [{id, node, place, dock, car?, from: 'store'|'yard'|'car', to, good, cell, spot?, item?, holds, k, crate_s, left, all,
+         why: 'buy'|'sell'|'job'|'council'|'shift'|'return'}],   // the loaders at work for the player; k < 0: the first crate is on its way
+  here: {node, place, dock?, car?, free, mine: {good: n}, foreign, fee, aboard, lies: {dock: n}, council: {n, why?}|null,
+         offers: {good: {n, buy: [for 1, 3, 6], sell, to: [{node, buy, n, gain}]}}} | null,   // the yard one stands in
+  trips: [[t, from, to, good, n]], receipt, council: {home, all}
+```
+
+A line's `k` is the share of the last hour it worked. The council's water of
+«Сухой кран»: E at the filler's panel of `icework`, or by itself for the
+driver in the cab; it is taken off by itself in dock 2 of the settlement.
 
 A `thing`: `{id, kind, name, g, ml?, ml_max?, charge?, good?, quality?, module?,
 loc: {at: 'hand'|'hands'|'belt'|'pack'|'sling'|'hip'|'back'|'world'|'locker'|'spot', …}, pos?}`.
@@ -294,6 +312,11 @@ core's answers for every page, `apps/*` the eight pages, `map/*` relief, plans,
 routes, `holo.mjs` figures of light over the glass, `ui/panel.mjs` the shared
 canvas kit. It only reads the core and sends acts with `wrist: true`.
 
+From afar the map of the district is a model: `map/volume.mjs` draws the ground
+and the buildings under the panel's canvas with the flat map's own camera, the
+canvas keeps roads, marks and names. The left button held turns it, the right
+one held slides it, close to a place it lies down into the plan.
+
 | For other parts (`devices.wrist`) | |
 | --- | --- |
 | `route` | `{to, pts: [[x, z], …], len, eta, danger, off}` along the roads, or null |
@@ -305,6 +328,7 @@ canvas kit. It only reads the core and sends acts with `wrist: true`.
 
 `tools/wrist-check.mjs` presses through it as a player does and measures every
 text of every page: at least 22 px, contrast 4.5, nothing outside its field.
+With `--node` it runs without a browser: the presses and the drawing only.
 
 ## Stories
 

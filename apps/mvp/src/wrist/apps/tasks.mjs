@@ -152,19 +152,20 @@ export function createTasksApp(X) {
           }
         });
       }
-      const act = t.group === 'active', tracked = m.trackedTask(list)?.id === t.id, open = t.group === 'open', can = open && t.take;
+      const act = t.group === 'active', tracked = m.trackedTask(list)?.id === t.id, open = t.group === 'open', can = (open || (act && t.raw?.asks)) && t.take; // a story one woke up in still waits to be taken as a job
       const row2 = [];
-      if (t.claim) row2.push({id: 'task:claim', w: 1.7, text: 'Получить расчёт', icon: 'credit', main: true, onPress: () => claim(t)});
-      if (can) row2.push({id: 'task:take', w: 1.1, text: 'Взять', icon: 'check', main: true, onPress: () => take(t)});
-      if (act && !tracked) row2.push({id: 'task:track', w: 1.4, text: 'Отслеживать', icon: 'target', main: !t.claim, onPress: () => follow(t)});
+      if (t.claim) row2.push({id: 'task:claim', text: 'Получить расчёт', icon: 'credit', main: true, onPress: () => claim(t)});
+      if (can) row2.push({id: 'task:take', text: act ? 'Взять наряд' : 'Взять', icon: 'check', main: true, onPress: () => take(t)});
+      if (act && !tracked && !t.claim) row2.push({id: 'task:track', text: 'Отслеживать', icon: 'target', main: true, onPress: () => follow(t)}); // it leads there too
       if (t.target && t.group !== 'done') {
-        row2.push({id: 'task:map', w: 1.55, text: t.src === 'story' && open ? 'Где доска' : 'На карте', icon: 'map', main: !can && !t.claim && (tracked || !act), onPress: () => X.go('map', {target: t.target})});
-        if (!can) row2.push({id: 'task:lead', w: 1, text: m.target?.id === t.target.id ? 'Ведёт' : 'Вести', icon: 'route', disabled: m.target?.id === t.target.id, onPress: () => { if (act) follow(t); X.dev.map.setTarget({...t.target}); X.dirty(); }});
+        row2.push({id: 'task:map', text: t.src === 'story' && open ? 'Где доска' : 'На карте', icon: 'map', main: !can && !t.claim && (tracked || !act), onPress: () => X.go('map', {target: t.target})});
+        if (!can && !(act && !tracked && !t.claim)) row2.push({id: 'task:lead', text: m.target?.id === t.target.id ? 'Ведёт' : 'Вести', icon: 'route', disabled: m.target?.id === t.target.id, onPress: () => { if (act) follow(t); X.dev.map.setTarget({...t.target}); X.dirty(); }});
       }
-      if (act && t.drop) { const ask = sure?.id === t.id && m.t < sure.t; row2.push({id: 'task:drop', w: 1.2, text: ask ? 'Точно?' : 'Отказаться', danger: true, onPress: () => drop(t)}); }
-      const sum = row2.reduce((a, b) => a + b.w, 0), gap = 12, unit = Math.min(212, (pw - gap * (row2.length - 1)) / Math.max(1, sum));
+      if (act && t.drop) { const ask = sure?.id === t.id && m.t < sure.t; row2.push({id: 'task:drop', text: ask ? 'Точно?' : 'Отказаться', danger: true, onPress: () => drop(t)}); }
+      // Each as wide as its words, and a little more where there is room.
+      const gap = 12, need = row2.map((b) => Math.max(150, ui.measure(b.text, T.xs, 650) + (b.icon ? 86 : 50))), k = Math.min(1.3, (pw - gap * (row2.length - 1)) / Math.max(1, need.reduce((a, b) => a + b, 0)));
       let bx = px;
-      for (const b of row2) { X.button(ui, {...b, x: bx, y: by, w: b.w * unit, h: 56}); bx += b.w * unit + gap; }
+      row2.forEach((b, i) => { X.button(ui, {...b, x: bx, y: by, w: need[i] * k, h: 56}); bx += need[i] * k + gap; });
       if (!row2.length && open) ui.text('Берут у доски или у человека: здесь только условия.', px, by + 38, T.xs, C.dim, {weight: 500, max: pw});
     });
   }

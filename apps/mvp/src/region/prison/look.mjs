@@ -5,7 +5,7 @@
 // the lanterns that somebody left.
 import {register, PAT, SHELL, FAR_STYLES, makeLight, lerp, rng, hash, YARD_Y} from '../pieces.mjs';
 import {turned, shade} from '../parts.mjs';
-import {tunnel, wall, slab, boulder, ramp, stroke, arrow, arch, rails} from './rock.mjs';
+import {tunnel, wall, slab, boulder, ramp, stroke, arrow, arch, rails, backing, mouth} from './rock.mjs';
 
 const L = -8, O = -13, F = -3.4;
 const ORANGE = 0xd9812e, BLUE = 0x3f7fb4;
@@ -193,6 +193,19 @@ function sitter(K, x, y, z, yaw) {
   K.set({c: 0xc3b8a6, r: 0.55}).ball(P(0.04, 0.86, -0.07), 0.165, 18, 12); K.set({c: 0x1b2730, r: 0.2, m: 0.7}).ball(P(0.05, 0.855, -0.035), 0.146, 18, 12); K.set({c: 0xbfe9ff, g: 2.6}).ball(P(0.15, 0.97, 0.03), 0.026, 10, 6);
 }
 
+/** What lies behind the rock of the tunnels and the gallery: more rock, never the sky. */
+function behind(K) {
+  K.in(makeLight([], {amb: [0.004, 0.0042, 0.0046]}), 'in'); K.set({c: 0x3a3733, r: 0.95, p: PAT.rock, q: 0});
+  backing(K, [
+    {a: [-65, O, -34.4], b: [-61, O + 3, 31], open: 'N'}, {a: [-65, O - 4, -14], b: [-61, O + 3, -8]}, {a: [-65, O - 4, 2], b: [-61, O + 3, 11]},
+    {a: [-80, O, 19], b: [-65, O + 2.8, 22]}, {a: [-61, O, 28], b: [-6, O + 3, 31], open: 'E'},
+  ]);
+  backing(K, [
+    {a: [-64, O, -40.6], b: [-61, L - 0.4, -36.8], open: 'S'}, {a: [-64, O, -40.6], b: [-61, L + 1.9, -37.6]}, {a: [-61, L, -39.55], b: [-46, L + 1.3, -38.65], open: 'E'},
+  ]);
+  backing(K, [{a: [-32, L, -24], b: [-22, L + 4, 16.6], open: 'NS'}]); backing(K, [{a: [-34, L, 20], b: [-20, L + 4, 45], open: 'N'}]);
+}
+
 function oldWorking(B, K) {
   const light = makeLight(LANTERNS.map((l) => ({...l, i: l.i * 1})), {amb: [0.0105, 0.011, 0.012]});
   K.in(light, 'in');
@@ -207,6 +220,7 @@ function oldWorking(B, K) {
   wall(K, {ax: 2, s: 1, c: -34, u: c, v: y, holes: holes('old_way_1', 'N', 2, -1, -34), paints: ROCK}); wall(K, {ax: 2, s: -1, c: 31, u: c, v: y, paints: ROCK});
   const dead = tunnel(K, {ax: 'x', s: [-80, -65.3], c: [19, 22], y: [O, O + 2.8], r: 0.75, bump: 0.18, step: 0.48, paints: ROCK, ground: DIRT, calm: [flatX('lo', -76.4, 1.2, 19, O + 1.27, 0.16)]}); wall(K, {ax: 0, s: 1, c: -80, u: [19, 22], v: [O, O + 2.8], paints: ROCK});
   const t4 = tunnel(K, {ax: 'x', s: [-60.7, -6.6], c: [28, 31], y, r: 0.8, bump: 0.18, step: 0.5, paints: ROCK, ground: DIRT, calm: [flatX('hi', -57.4), flatX('lo', -41), flatX('hi', -19)]}); const h4 = holes('old_way_4', 'E', 0, 1, -6.6); wall(K, {ax: 0, s: -1, c: -6.6, u: [28, 31], v: y, holes: h4, paints: ROCK});
+  mouth(K, {x: [-65.3, -64.86], z: [19, 22], y: [O, O + 2.2], into: -1, top: O + 2.8, paints: ROCK, ground: DIRT}); mouth(K, {x: [-61.14, -60.7], z: [28, 31], y: [O, O + 2.2], into: 1, top: O + 3, paints: ROCK, ground: DIRT});
   for (const h of holes('old_way_1', 'N', 2, -1, -34)) B.frame(2, 1, -34, h, light, 'in', 0x59636b); for (const h of h4) B.frame(0, -1, -6.6, h, light, 'in', 0x59636b);
   // Rails from the lock to the hall, torn at the drops; the arches that still stand.
   const X = -63.05; rails(K, {from: -33.3, to: -14.05, c: X, y: O, hang: [0, 1]}); rails(K, {from: -7.95, to: 1.95, c: X, y: O, hang: [1, 1]}); rails(K, {from: 11.05, to: 28.9, c: X, y: O, hang: [1, 0]}); rails(K, {ax: 'x', from: -60.6, to: -7.2, c: 29.5, y: O});
@@ -282,6 +296,9 @@ function convicts(B, K) {
   // ----- the mess
   K.in(at('mess'), 'in');
   board(K, [-20, L + 1.95, -35.98], 'S', ['РАСПОРЯДОК', 'Кусок руды — минус минута', 'Воздушная машина — минус три', 'Кружка воды — бесплатно по утрам', 'Тише едешь — раньше выйдешь']);
+  // Lines on the floor: from the door to the convict's desk, to the stall and through to work.
+  K.set({c: ORANGE, r: 0.6}); for (const [x0, z0, x1, z1] of [[-23.45, -36, -23.35, -33.55], [-23.45, -33.65, -13.3, -33.55], [-13.4, -33.55, -13.3, -29.2], [-27.95, -33.65, -23.35, -33.55], [-27.95, -33.55, -27.85, -24]]) K.box([x0, L, z0], [x1, L + 0.004, z1], {faces: 'T', step: 3});
+  K.word('К СТОЛУ', {pos: [-18.6, L + 0.006, -33.95], facing: 'T', h: 0.36, color: '#e8923e', yaw: 180}); K.word('В ЗАБОЙ', {pos: [-28.3, L + 0.006, -28.6], facing: 'T', h: 0.36, color: '#e8923e', yaw: 90});
   sign(K, 'ЗАБОЙ', [-27, L + 2.75, -24.02], 'N', 0.3, 1.5); sign(K, 'ЛАРЁК', [-14.6, L + 2.7, -24.02], 'N', 0.3, 1.5);
   K.set({c: 0x59636b, r: 0.5, m: 0.4}); for (const [y, n] of [[1.0, 6], [1.55, 7], [2.1, 5]]) { K.set({c: 0x7f8a92, r: 0.45, m: 0.4}).box([-16.6, L + y - 0.03, -24.36], [-12.6, L + y, -24], {bevel: 0.008}); const R = rng(y * 100); for (let i = 0; i < n; i++) { const w = 0.16 + R() * 0.18, x = -16.4 + i * 3.7 / n; K.set({c: [0xd9812e, 0x4b7f94, 0xd2a54a, 0xc9cfd2, 0x6f9a3c][Math.floor(R() * 5)], r: 0.6}); if (R() > 0.4) K.box([x, L + y, -24.3], [x + w, L + y + 0.18 + R() * 0.12, -24.06], {bevel: 0.012}); else K.cyl([x + 0.09, L + y, -24.18], [x + 0.09, L + y + 0.24, -24.18], 0.07, 0.07, 14); } }
   for (const x of [-30, -24, -18]) K.set({c: 0x59636b, r: 0.5, m: 0.4}).box([x - 0.09, L + 3.18, -36], [x + 0.09, L + 3.4, -24], {faces: 'EWB', step: 3});
@@ -362,7 +379,7 @@ function ownPrison(id, P, B) {
 
 function dressPrison(B, K) {
   shaft(B, K);
-  oldWorking(B, K); crawlAndWell(B, K);
+  behind(K); oldWorking(B, K); crawlAndWell(B, K);
   const t = mine(B, K, 'gallery', [-18.2, -14.6, -9.1, -3.1, 3.7, 9.9, 14.9], {rock: ROCK, lamp: 0xfff0d8});
   // The gallery's own: a walkway, a duct from the air machine, pipes, the numbers of the faces.
   K.set({c: 0x747e86, r: 0.5, m: 0.45, p: PAT.grate}).grid('y', 1, L + 0.018, [-27.9, -27, -26.1], Array.from({length: 21}, (_, i) => -23.3 + i * 1.96)); K.set({c: ORANGE, r: 0.6}); for (const x of [-27.98, -26.1]) K.box([x, L, -23.3], [x + 0.08, L + 0.02, 15.9], {faces: 'NSEWT', step: 4});

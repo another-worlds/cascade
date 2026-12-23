@@ -8,8 +8,8 @@ import * as THREE from 'three';
 import {EXTENT} from './relief.mjs';
 import {PW, PH} from '../style.mjs';
 
-/** The mesh of the ground, m; its picture, px across; heights are shown HIGH times; the focus of the view, canvas units. */
-const STEP = 80, TEX = 2048, HIGH = 4.2, FOCUS = 1500;
+/** The mesh of the ground, m; its picture, px across; heights are shown HIGH times (the buildings' TALL); the focus of the view, canvas units. */
+const STEP = 80, TEX = 2048, HIGH = 5.2, TALL = 3.4, FOCUS = 1500;
 const W = EXTENT.x1 - EXTENT.x0, H = EXTENT.z1 - EXTENT.z0, NX = W / STEP + 1, NZ = H / STEP + 1;
 
 const VIEW = /* glsl */`
@@ -56,10 +56,13 @@ export function createVolume({band, relief, rect, boxes = []}) {
   for (let z = 0, i = 0; z < NZ - 1; z++) for (let x = 0; x < NX - 1; x++, i += 6) { const a = z * NX + x; idx.set([a, a + NX, a + 1, a + 1, a + NX, a + NX + 1], i); }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
   const ground = new THREE.Mesh(geo, new THREE.ShaderMaterial({
-    uniforms, vertexShader: `${VIEW} varying vec2 vU; void main() { vU = uv; gl_Position = onGlass(position); }`,
-    fragmentShader: /* glsl */`uniform sampler2D uMap; varying vec2 vU; ${CUT}
-      void main() { cut(); vec2 e = min(vU, 1.0 - vU) * vec2(${W}.0, ${H}.0);
-        gl_FragColor = vec4(mist(texture2D(uMap, vU).rgb), uOn * smoothstep(0.0, 1100.0, min(e.x, e.y)));
+    uniforms, vertexShader: `${VIEW} varying vec2 vU, vP; void main() { vU = uv; vP = position.xz / 1000.0; gl_Position = onGlass(position); }`,
+    // The painted relief and a thin grid of one kilometre: the model's scale.
+    fragmentShader: /* glsl */`uniform sampler2D uMap; varying vec2 vU, vP; ${CUT}
+      void main() { cut(); vec2 e = min(vU, 1.0 - vU) * vec2(${W}.0, ${H}.0), q = abs(fract(vP - 0.5) - 0.5) / fwidth(vP);
+        float grid = 1.0 - smoothstep(0.4, 1.4, min(q.x, q.y));
+        vec3 t = texture2D(uMap, vU).rgb; t *= 0.80 * pow(max(dot(t, vec3(0.2126, 0.7152, 0.0722)), 0.004) / 0.09, 0.45); // more light and shade than on the flat map
+        gl_FragColor = vec4(mist(t + vec3(0.024, 0.105, 0.138) * grid), uOn * smoothstep(0.0, 1100.0, min(e.x, e.y)));
         #include <colorspace_fragment>
         gl_FragDepth = clamp(vD, 0.0, 0.999); }`,
     transparent: true, depthWrite: true, side: THREE.DoubleSide,
@@ -75,9 +78,10 @@ export function createVolume({band, relief, rect, boxes = []}) {
     vertexShader: `${VIEW} attribute vec4 aAt, aSize; varying vec2 vU; varying float vL, vB;
       void main() { float c = cos(aAt.w), s = sin(aAt.w); vec2 q = position.xz * aSize.xz; vU = uv; vB = position.y;
         vec2 n = vec2(normal.x * c - normal.z * s, normal.x * s + normal.z * c); vL = normal.y > 0.5 ? 1.0 : 0.46 + 0.26 * dot(n, vec2(-0.7, 0.7));
-        gl_Position = onGlass(vec3(aAt.x + q.x * c - q.y * s, aAt.y + position.y * aSize.y - 2.0, aAt.z + q.x * s + q.y * c)); }`,
+        gl_Position = onGlass(vec3(aAt.x + q.x * c - q.y * s, aAt.y + position.y * aSize.y * ${(TALL / HIGH).toFixed(3)} - 1.0, aAt.z + q.x * s + q.y * c)); }`,
     fragmentShader: /* glsl */`varying vec2 vU; varying float vL, vB; ${CUT}
-      void main() { cut(); vec2 e = min(vU, 1.0 - vU) / max(fwidth(vU), vec2(1e-4)); float line = 1.0 - smoothstep(0.6, 1.7, min(e.x, e.y));
+      // Light edges, but not on a wall a few pixels wide: from afar a town would be nothing but lines.
+      void main() { cut(); vec2 f = max(fwidth(vU), vec2(1e-4)), e = min(vU, 1.0 - vU) / f; float line = (1.0 - smoothstep(0.6, 1.7, min(e.x, e.y))) * smoothstep(5.0, 18.0, 1.0 / max(f.x, f.y));
         gl_FragColor = vec4(mist(vec3(0.075, 0.235, 0.300) * vL * (0.55 + 0.45 * vB) + vec3(0.10, 0.42, 0.54) * line * 0.8), uOn);
         #include <colorspace_fragment>
         gl_FragDepth = clamp(vD - 0.0004, 0.0, 0.999); }`,

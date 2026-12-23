@@ -14,11 +14,13 @@ The page builds the same geometry from the same parts (src/kit.mjs); the
 file stays small and the lamps cost it nothing. Metres, x right, y up, -z
 forward, as everywhere in the MVP.
 """
+import hashlib
 import json
 import math
 import os
 import random
 import struct
+import tempfile
 import time
 
 import numpy as np
@@ -160,6 +162,14 @@ class Kit:
         """Drop the faces of boxes that no eye point sees."""
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
+        # The same parts seen from the same points: a bake in another light takes the last answer.
+        key = hashlib.sha1(repr((self.prims, [r['eyes'] for r in self.rooms])).encode()).hexdigest()[:16]
+        note = os.path.join(tempfile.gettempdir(), f'cascade-cull-{self.name}-{key}.json')
+        if os.path.exists(note):
+            for p, m in zip(self.prims, json.load(open(note))):
+                p[15] = m
+            print(f'{self.name}: the faces seen are known from the last bake', flush=True)
+            return self.drop()
         verts, polys = [], []
         for p in self.prims:
             if NAMES[int(p[1])] == 'grate' or p[7] == .01:
@@ -219,10 +229,15 @@ class Kit:
                 else:
                     gone += 1
             p[15] = mask
+        json.dump([int(p[15]) for p in self.prims], open(note, 'w'))
+        self.drop()
+        print(f'{self.name}: {kept} faces of boxes stay, {gone} never seen, {time.time() - t0:.0f} s', flush=True)
+
+    def drop(self):
+        """Forget the boxes without a face."""
         far = {id(self.prims[i]) for i in self.probes}
         self.prims = [p for p in self.prims if p[0] != BOX or p[15]]
         self.probes = [i for i, p in enumerate(self.prims) if id(p) in far]
-        print(f'{self.name}: {kept} faces of boxes stay, {gone} never seen, {time.time() - t0:.0f} s', flush=True)
 
     def pack(self, W=2048, H=2048):
         """Shelves of light map tiles; the texels are set thinner until all fit."""

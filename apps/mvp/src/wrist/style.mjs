@@ -16,7 +16,7 @@ export const BODY = {x: RAIL + 26, y: HEAD + 20, w: PW - RAIL - 52, h: PH - HEAD
 export const T = {xs: 29, s: 32, m: 36, l: 46, xl: 62, xxl: 84};
 
 export const C = {
-  glassTop: 'rgba(9,22,30,0.955)', glassLow: 'rgba(5,13,19,0.97)',
+  glassTop: 'rgba(9,22,30,0.968)', glassLow: 'rgba(5,13,19,0.978)',
   text: '#ecf5f9', soft: '#b4c7d0', dim: '#8ba3af', faint: '#75909c',
   cyan: '#58d9ff', cyanSoft: 'rgba(88,217,255,0.14)', cyanLine: 'rgba(88,217,255,0.42)', cyanHot: 'rgba(88,217,255,0.24)',
   card: 'rgba(140,205,228,0.055)', card2: 'rgba(140,205,228,0.10)', line: 'rgba(140,205,228,0.17)', hair: 'rgba(140,205,228,0.10)',

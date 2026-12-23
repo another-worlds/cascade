@@ -101,7 +101,7 @@
       "uses": {"water": 0.05, "food": 0.05, "ammo": 0.04}, "recipes": []}
   ],
   "subplaces": [
-    {"id": "hostel", "node": "settlement", "name": "Ночлежка «У шлюза»", "short": "Ночлежка", "pos": [-46, 330], "yaw": 90, "flat": 0},
+    {"id": "hostel", "node": "settlement", "name": "Ночлежка «У шлюза»", "short": "Ночлежка", "pos": [-13.9, 340.3], "yaw": 0, "flat": 0},
     {"id": "garage", "node": "settlement", "name": "Гараж «Колесо»", "short": "Гараж", "pos": [140, 540], "yaw": 0, "gate": [140, 572], "flat": 0},
     {"id": "relay", "node": "hub", "name": "Ретранслятор", "short": "Ретранслятор", "pos": [1250, 2100], "yaw": 180, "flat": 40},
     {"id": "stash", "node": "raiders", "name": "Схрон «Ржавых»", "short": "Схрон", "pos": [-4100, 4250], "yaw": 0, "flat": 44, "hidden": true}
@@ -143,11 +143,11 @@
       "cells": [[-0.68, 2.03, 0.1], [0.68, 2.03, 0.1], [-0.68, 2.03, 1.45], [0.68, 2.03, 1.45], [-0.68, 2.03, 2.8], [0.68, 2.03, 2.8]]},
     "apc": {"name": "Броневик «Рысь»", "short": "Рысь", "class": "combat", "mass": 6200, "len": 5.6, "wid": 2.6, "hei": 2.5, "road": 24, "off": 15, "accel": 4.0, "brake": 8, "steer": 32, "grip": 5.0, "energy": 100, "km": 50, "hull": 420, "armour": 12, "price": 7800, "rent": 0,
       "wheels": [[-1.08, -1.75], [1.08, -1.75], [-1.08, 1.7], [1.08, 1.7]], "radius": 0.58, "steered": 2,
-      "seats": [{"id": "driver", "eye": [-0.5, 1.72, -0.95], "exit": [-2.1, 0, -0.6]}, {"id": "gunner", "eye": [0, 2.5, 0.25], "exit": [2.1, 0, 0.8]}, {"id": "rear", "eye": [0.55, 1.6, 1.4], "exit": [0, 0, 3.6]}],
+      "seats": [{"id": "driver", "eye": [-0.5, 1.74, -0.95], "exit": [-2.1, 0, -0.6]}, {"id": "gunner", "eye": [0, 2.62, 0.42], "exit": [2.1, 0, 0.8]}, {"id": "rear", "eye": [0.55, 1.6, 1.4], "exit": [0, 0, 3.6]}],
       "cells": [], "turret": {"pivot": [0, 2.35, 0.25], "muzzle": 1.5, "damage": 34, "rate": 3.2, "range": 420, "speed": 380, "heat": 9}},
     "buggy": {"name": "Багги «Шакал»", "short": "Шакал", "class": "combat", "mass": 1300, "len": 3.9, "wid": 2.2, "hei": 2.0, "road": 27, "off": 20, "accel": 5.6, "brake": 8, "steer": 35, "grip": 5.0, "energy": 100, "km": 35, "hull": 140, "price": 1500, "rent": 0,
       "wheels": [[-0.95, -1.35], [0.95, -1.35], [-0.95, 1.35], [0.95, 1.35]], "radius": 0.48, "steered": 2,
-      "seats": [{"id": "driver", "eye": [-0.4, 1.4, -0.2], "exit": [-1.8, 0, -0.1]}, {"id": "gunner", "eye": [0, 1.95, 0.75], "exit": [0, 0, 2.6]}],
+      "seats": [{"id": "driver", "eye": [-0.4, 1.4, -0.2], "exit": [-1.8, 0, -0.1]}, {"id": "gunner", "eye": [0, 2.02, 0.98], "exit": [0, 0, 2.6]}],
       "cells": [], "turret": {"pivot": [0, 1.75, 0.6], "muzzle": 1.0, "damage": 12, "rate": 5, "range": 260, "speed": 320, "heat": 7}}
   },
   "parked": [

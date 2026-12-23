@@ -26,7 +26,7 @@
     "cars": 2, "speed": 14, "call": 24, "off": 13, "far_m": 1100, "gap_m": 22, "see_m": 110, "dark_m": 75, "chase_k": 3.2, "order_m": 70, "stop_m": 9,
     "order_s": [15, 10, 8], "check_s": 5, "still_s": 3, "fire_m": 75, "fire_s": 1.1, "foot_dmg": 9, "wheel_dmg": 34, "down_health": 30,
     "foot_s": 60, "car_s": 90, "lose_s": 12, "alarm_s": 25,
-    "walk": 1.7, "cuff_s": 3, "ride_s": 170, "ride_v": [24, 38]
+    "walk": 1.7, "cuff_s": 3, "ride_s": 130, "ride_v": [30, 40]
   },
   "links": {
     "kupol": {"garrison": 30, "pereval": 20, "free": 10, "rust": -15},
@@ -37,13 +37,13 @@
   },
   "accounts": {"kupol": "n:settlement", "pereval": "n:hub", "garrison": "n:garrison", "free": "n:camp", "rust": "n:raiders"},
   "ranks": [
-    {"from": -1000, "price": 1.25, "gives": "не торгуют, нарядов не дают, ворота закрыты"},
+    {"from": -1000, "price": 1.25, "gives": "не торгуют, нарядов и машин не дают"},
     {"from": -300, "price": 1.1, "gives": "цены выше на 10 %, машину в аренду не дают"},
     {"from": -50, "price": 1.0, "gives": "обычные цены"},
-    {"from": 50, "price": 0.95, "gives": "скидка 5 %"},
-    {"from": 200, "price": 0.93, "gives": "скидка 7 %, открыты служебные помещения"},
-    {"from": 450, "price": 0.9, "gives": "скидка 10 %, доверяют конвои"},
-    {"from": 800, "price": 0.85, "gives": "скидка 15 %, штраф первого раза прощают"}
+    {"from": 50, "price": 0.95, "gives": "скидка 5 % на рынке, в автоматах и гараже"},
+    {"from": 200, "price": 0.93, "gives": "открыты служебные помещения, автоматы и гараж −7 %"},
+    {"from": 450, "price": 0.9, "gives": "автоматы и гараж −10 %"},
+    {"from": 800, "price": 0.85, "gives": "автоматы и гараж −15 %"}
   ],
   "witness": {
     "npc": ["Эй! Я всё видел!", "Стой! Это не твоё!", "Гарнизон, приём. Тут нарушение."],

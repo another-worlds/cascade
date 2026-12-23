@@ -193,6 +193,50 @@ fn a_barrel_of_own_ore_goes_from_two_ingots_to_the_range() {
 }
 
 #[test]
+fn the_pistol_in_the_hand_fires_by_its_own_numbers() {
+    let mut w = World::new(1);
+    assert!(w.forge_setup("story_forge", "pistol").unwrap().is_ok());
+    let eye = stand(&mut w, [39.4, 1.65, -58.2]);
+    w.set_body(Some(eye));
+    let to = w.region.forge.data.target.c;
+    let to = w.places.get("works").unwrap().frame.to_system(to);
+    let dir = norm(sub(to, eye));
+    let gun = w.forge_gun("pistol");
+    assert!(!gun.thing.is_empty() && gun.range > 32.0, "{gun:?}");
+    assert!(gun.hold > 0.0, "a crystal in the coil");
+    let (own, spares) = (w.fight.fighter.battery, w.fight.fighter.spares);
+    let fire = json!({"kind": "carbine_fire", "weapon": "pistol", "dir": dir});
+    for n in 1..=3 {
+        w.t += 0.6;
+        let r = act(&mut w, eye, fire.clone());
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(r["battery"], gun.battery - n * gun.cost);
+        w.forge_tick(0.1);
+        assert_eq!(w.region.forge.range.hits as i64, n);
+    }
+    assert_eq!(
+        w.fight.fighter.battery, own,
+        "the carbine's cell is its own"
+    );
+    assert_eq!(w.region.forge.range.weapon, gun.thing);
+    // The same batteries for both; the full one goes into the pistol.
+    let r = act(
+        &mut w,
+        eye,
+        json!({"kind": "carbine_reload", "weapon": "pistol"}),
+    );
+    assert_eq!(r["ok"], true, "{r}");
+    w.t += gun.reload + 0.1;
+    w.fight_tick(0.1);
+    assert_eq!(w.region.forge.pistol, gun.battery);
+    assert_eq!(w.fight.fighter.spares, spares - 1);
+    // On the hip it does not fire.
+    w.thing_move(&gun.thing, TLoc::Hip);
+    let r = act(&mut w, eye, fire);
+    assert_eq!(r["ok"], false, "{r}");
+}
+
+#[test]
 fn a_cancelled_order_gives_everything_back() {
     let mut w = World::new(1);
     let eye = stand(&mut w, BENCH);
@@ -465,6 +509,47 @@ fn another_barrel_goes_on_an_opened_carbine() {
         "the old barrel is kept"
     );
     assert_eq!(matter(&w), g0);
+}
+
+#[test]
+fn light_ingots_are_enough_and_no_gram_is_lost() {
+    let mut w = World::new(1);
+    let eye = stand(&mut w, BENCH);
+    for (g, face) in [(6300, 5), (3000, 3)] {
+        let m = json!({"by": "player", "vein": format!("camp/face_{face}")});
+        w.thing_make(
+            "ingot",
+            json!({"good": "alloy", "g": g, "quality": 700, "module": m}),
+            TLoc::Pack,
+        );
+    }
+    let g0 = matter(&w);
+    let r = act(
+        &mut w,
+        eye,
+        json!({"kind": "forge_choose", "recipe": "carbine"}),
+    );
+    assert_eq!(r["ok"], true, "{r}");
+    act(&mut w, eye, json!({"kind": "forge_load"}));
+    let r = act(&mut w, eye, json!({"kind": "forge_start"}));
+    assert_eq!(r["ok"], false, "one is not enough: {r}");
+    act(&mut w, eye, json!({"kind": "forge_load"}));
+    let r = act(&mut w, eye, json!({"kind": "forge_start"}));
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(matter(&w), g0);
+    run(&mut w, 45.0);
+    assemble(&mut w, eye, 1.0);
+    act(&mut w, eye, json!({"kind": "forge_check"}));
+    assert_eq!(act(&mut w, eye, json!({"kind": "forge_take"}))["ok"], true);
+    assert_eq!(matter(&w), g0);
+    let m = w
+        .forge_gun_thing("carbine")
+        .unwrap()
+        .module
+        .clone()
+        .unwrap();
+    let vein = m["vein"].as_str().unwrap();
+    assert!(vein.starts_with("забой 3 и 5, "), "{vein}");
 }
 
 #[test]

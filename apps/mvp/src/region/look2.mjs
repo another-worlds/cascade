@@ -15,6 +15,7 @@ import {makePeople} from '../people.mjs';
 import {LOOKS, dressed} from './looks/index.mjs';
 import {hashOf} from './looks/build.mjs';
 import {SCREEN} from './looks/common.mjs';
+import {slimGeometry, slimTexture} from './slim.mjs';
 import {lookMaterial, groundMaterial, DOORS} from './looks/material.mjs';
 import lightBin from '../../models/looks_light.bin';
 import lightHead from '../../models/looks_light.json';
@@ -66,7 +67,7 @@ function atlasOf(B) {
     // The order of quad(): the lower row, then the upper one.
     [[u0, v0], [u1, v0], [u0, v1], [u1, v1]].forEach(([a, b], i) => { p.uv[(l.from + i) * 2] = a; p.uv[(l.from + i) * 2 + 1] = b; });
   }
-  return t;
+  return slimTexture(t);
 }
 
 // ---------- geometry ----------
@@ -355,12 +356,15 @@ export function buildLook2(id, P) {
     m.name = `look:${id}:${p.name}`;
     m.userData.noCast = !p.cast; m.userData.keep = true;
     if (p.spin) { m.geometry.translate(...p.spin.c.map((v) => -v)); m.position.set(...p.spin.c); spins.push({m, ...p.spin}); } else m.matrixAutoUpdate = false;
+    slimGeometry(m.geometry);
     (p.far ? group : detail).add(m);
     // Doors and labels move or lie outside the box of their corners at rest only by a little.
     if (p.near) meshes.push({m, near: p.near, box: m.geometry.boundingBox});
   }
   const gp = [...B.parts.values()].find((p) => p.ground), gg = groundOf(id, B, gp);
-  if (gg) { const m = new THREE.Mesh(gg, groundMaterial(u)); m.name = `look:${id}:ground`; m.userData.noCast = true; m.renderOrder = 1; detail.add(m); }
+  if (gg) { const m = new THREE.Mesh(slimGeometry(gg), groundMaterial(u)); m.name = `look:${id}:ground`; m.userData.noCast = true; m.renderOrder = 1; detail.add(m); }
+  // The parts are on their meshes: plain lists of their numbers would stay as long as the page (130 MB).
+  for (const q of B.parts.values()) { q.pos = []; q.nor = []; q.col = []; q.par = []; q.idx = []; q.uv &&= []; q.mv &&= []; }
   if (B.halos.length) { const h = halosOf(B.halos); (B.farHalos ? group : detail).add(h); }
   if (B.steams.length) { const m = steamOf(B.steams); meshes.push({m, near: 26, box: new THREE.Box3().setFromBufferAttribute(m.geometry.attributes.position)}); detail.add(m); }
   if (B.nav?.length) { const n = navLights(B.nav); n.userData.noCast = true; group.add(n); }
@@ -419,8 +423,9 @@ export function buildLook2(id, P) {
 
 const view = (id, label, place, x, z, look) => ({id: `look-${id}`, label, group: 'district', at: {place, x, z, look}});
 export const JUMPS = [
-  view('inn-front', 'Ночлежка «У шлюза»: у дверей', 'hostel', 4, 12, [1.9, 1.8, 4.8]),
-  view('inn-bunks', 'Ночлежка «У шлюза»: спальня', 'hostel', -6.4, 2.2, [-0.6, 0.9, -1.6]),
+  view('inn-front', 'Ночлежка «У шлюза»: у дверей', 'hostel', 4.6, 13.6, [0.6, 1.9, 4.8]),
+  view('inn-bunks', 'Ночлежка «У шлюза»: спальня', 'hostel', -0.7, 1.4, [-3.6, 1.0, -4.6]),
+  view('inn-bridge', 'Ночлежка «У шлюза»: на мостике над стволом', 'hostel', 1.5, 6.6, [6.5, -6, -2]),
   view('inn-common', 'Ночлежка «У шлюза»: общая комната', 'hostel', 2.0, 3.7, [4.6, 0.9, -3.4]),
   view('garrison-gate', '«Кордон»: ворота и вышка', 'garrison', 3, 60, [-14, 8, 10]),
   view('garrison-yard', '«Кордон»: двор', 'garrison', 6, 24, [-10, 3, -21]),
