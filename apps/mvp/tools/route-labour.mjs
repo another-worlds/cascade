@@ -4,13 +4,17 @@
 // camp's scale, melts four into two ingots at «Горн»; then a run of the press
 // at «Север» and a cassette at the planting post of the greenhouses.
 //
-// Usage: node tools/route-labour.mjs BUILD_DIR OUT_DIR [--shots=0] [--node] [--only=chain|careless|norm|stand|prison|press|planter]
+// Usage: node tools/route-labour.mjs BUILD_DIR OUT_DIR [--shots=0] [--node] [--only=PART,PART…]
+// Parts: chain, careless, norm, stand, prison, press, planter; without `--only` all of them.
 import {runBot} from './region-bot.mjs';
 import {installLabour} from './labour-kit.mjs';
 
 await runBot('route-labour', async ({opt, log, check, shot, ev}) => {
   await ev(installLabour);
-  const only = (n) => !opt.only || opt.only === n;
+  const PARTS = ['chain', 'careless', 'norm', 'stand', 'prison', 'press', 'planter'], want = opt.only ? String(opt.only).split(',') : PARTS;
+  const only = (n) => want.includes(n);
+  // A name with a slip in it would check nothing and still pass.
+  check('the parts asked for exist', want.every((n) => PARTS.includes(n)), want);
   const acc = () => ev(() => { const s = JSON.parse(__mvp.core.state()); return s.wallet; });
 
   if (only('chain')) {
