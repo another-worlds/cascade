@@ -2,7 +2,8 @@
 // after that the page needs neither the numbers of its geometry nor the
 // canvas its words were painted on, and lets both go: some hundreds of
 // megabytes for the district. Only for what nobody reads, paints again or
-// hits with a ray afterwards.
+// hits with a ray afterwards. A tool that draws the scene without a card
+// (tools/node-shot.mjs) sets `keepPageCopies` before the page starts.
 
 function forget() { this.array = null; }
 
@@ -11,6 +12,7 @@ export function slimGeometry(g) {
   // Asked for later, and then there is nothing to count them from.
   if (!g.boundingSphere) g.computeBoundingSphere();
   if (!g.boundingBox) g.computeBoundingBox();
+  if (globalThis.keepPageCopies) return g;
   for (const a of [...Object.values(g.attributes), g.index]) a?.onUpload(forget);
   return g;
 }
