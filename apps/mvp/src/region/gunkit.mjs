@@ -15,7 +15,7 @@
 // bench asks for now.
 import './gunkit/sounds.mjs';
 import {useThings} from './gunkit/things.mjs';
-import {createFold} from './gunkit/fold.mjs';
+import {createFold, CARBINE_HIP} from './gunkit/fold.mjs';
 import {createBench} from './gunkit/bench.mjs';
 
 export function createGunkit(R) {
@@ -26,8 +26,10 @@ export function createGunkit(R) {
   const lane = {place: 'works', x: -9.9, z: -71, look: [140.6, 1.9, -71]};
   return {
     fold, bench,
-    /** Where a weapon is kept at the hip: [place, turn] or null (arms/held.mjs). */
-    hip: (kind) => R.arms?.held?.hip?.(kind) ?? null,
+    /** Where a weapon is kept at the hip: [place, turn] or null (arms/held.mjs, work/fight.mjs). */
+    hip: (kind) => (kind === 'carbine' ? CARBINE_HIP : R.arms?.held?.hip?.(kind) ?? null),
+    /** The hands fold or unfold a weapon now: they do not go down before a screen. */
+    get busy() { return !!fold.A.id; },
     odd: (h) => { if (!h) return false; if (fold.turning(h.id)) return true; const L = fold.look(h.data); return !!L && (L.folded || L.apart); },
     ready: (id) => fold.ready(id),
     step(dt) { for (const p of parts) p.step(dt); },

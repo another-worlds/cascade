@@ -34,6 +34,8 @@ const WORK = {
 };
 /** Seconds to bring it before the chest and back. */
 const BRING = 0.24;
+/** The carbine at the hip, as work/fight.mjs keeps it: [its grip, its turn], the camera's frame. */
+export const CARBINE_HIP = [[0.15, -0.165, -0.34], [0, 0.05, 0]];
 
 export function createFold(R) {
   const {g} = R, ctx = R.hands.ctx, {rig} = ctx, D = {forge: R.data.forge, kit: R.data.gunkit};
@@ -43,6 +45,8 @@ export function createFold(R) {
   const look = (d) => (d && D.forge.weapons[d.kind] ? lookOf(D, d) : null);
   const held = () => { const h = R.hands.held?.(); return h && D.forge.weapons[h.kind] ? h : null; };
   const folds = (d) => !!WORK[d.kind] && !!look(d)?.fold;
+  /** The carbine that is up is drawn by work/fight.mjs, everything else by the hands. */
+  const F = R.W?.fight, up = (h) => h.kind === 'carbine' && R.W.tool === 'carbine' && !!F?.model;
 
   // ---- the poses: the weapon's own axes in the eyes' frame
   const from = new THREE.Matrix4(), to = new THREE.Matrix4(), W = new THREE.Matrix4(), H = new THREE.Matrix4(), T = new THREE.Matrix4(), pa = V(), pb = V(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), sc = V();
@@ -63,7 +67,11 @@ export function createFold(R) {
     const L = look(h.data), key = L.key;
     if (!cache.has(key)) cache.set(key, jointed(D, h.data, solid()));
     // As it is in the hand now.
-    from.copy(rig.R.H).multiply(fist(h.kind, T));
+    if (up(h)) {
+      const m = F.model.group; qa.copy(rig.camQ).invert();
+      from.compose(pa.copy(m.position).applyQuaternion(qa), qb.copy(qa).multiply(m.quaternion), ONE);
+      ctx.tools.low(); F.draw = F.aim = 0;
+    } else from.copy(rig.R.H).multiply(fist(h.kind, T));
     Object.assign(A, {id: h.id, kind: h.kind, on, t: 0, s: r.s, J: cache.get(key), end: -1, w: 0, k: on ? 0 : 1});
     holdOf(h.kind).rest = null; // the pose of the end is asked for without ours
     g.toast = null;
@@ -74,8 +82,10 @@ export function createFold(R) {
     const h = held();
     if (A.J) { const u = A.J.root.parent?.userData?.thing; if (u?.body) u.body.visible = true; A.J.root.removeFromParent(); }
     const o = holdOf(A.kind); if (o.rest === rest) o.rest = null; if (o.left === lh) o.left = null;
-    if (h?.id === A.id && !A.on) { fresh = A.id; freshT = g.t; }
+    const open = h?.id === A.id && !A.on && !h.data.folded;
+    if (open) { fresh = A.id; freshT = g.t; }
     A.id = null; A.J = null;
+    if (open && h.kind === 'carbine') { if (F) F.draw = 1; ctx.tools.step(); } // it is up already
   }
 
   function pose() {
@@ -119,7 +129,7 @@ export function createFold(R) {
       if (code === 'Digit1' || code === 'Digit2') digit = g.t;
       if (A.id) return ['Mouse0', 'Mouse2', 'KeyF', 'KeyG', 'KeyX', 'KeyQ', 'KeyR', 'KeyE', 'Digit1', 'Digit2'].includes(code);
       const h = held();
-      if (!h || !ctx.free() || rig.cur || R.W.tool) return false;
+      if (!h || !ctx.free() || rig.cur || (R.W.tool && !up(h))) return false;
       const L = look(h.data);
       if (L.apart && ['Mouse0', 'Mouse2', 'KeyR', 'KeyF'].includes(code)) { if (R.hands.focus?.keys?.includes(code)) return false; R.toast('Оружие в разборе', 'соберите его на верстаке', 2.5); R.sfx('ui', {kind: 'deny', gain: 0.3}); return true; }
       if (h.data.folded && ['Mouse0', 'Mouse2', 'KeyF', 'KeyR'].includes(code)) { if (code === 'KeyF' && R.hands.focus?.keys?.includes(code)) return false; return start(h, false); }

@@ -16,8 +16,8 @@ const mat = (r, p) => new THREE.Matrix4().compose(V(...p), new THREE.Quaternion(
 export const LONG = ['shotgun', 'smg', 'rifle'];
 /** What is thrown, and the colour of its band. */
 export const THROWN = {smoke: 0x7fc4ff, frag: 0xe8752a, stun: 0xf4f7fa};
-/** Half of a weapon's thickness and its length, as it lies. */
-const LIES = {shotgun: {h: 0.0365, size: [0.98, 0.08, 0.24]}, smg: {h: 0.031, size: [0.66, 0.066, 0.24]}, rifle: {h: 0.031, size: [1.36, 0.07, 0.27]}};
+/** Half of a weapon's thickness and its box, as it lies; what each one really takes by its parts, folded or not, is in gunkit/things.mjs. */
+const LIES = {shotgun: {h: 0.0365, size: [1.08, 0.08, 0.24]}, smg: {h: 0.031, size: [0.75, 0.066, 0.24]}, rifle: {h: 0.031, size: [1.2, 0.07, 0.27]}};
 /** From a weapon's axes (the muzzle along −z, up is y) to how the thing lies: on its left side, the muzzle to −x. */
 export const LIE = Object.fromEntries(LONG.map((k) => [k, mat([0, PI / 2, 0], [0, 0, 0]).multiply(mat([0, 0, PI / 2], [0.02, LIES[k].h, 0.06])).multiply(mat([0, 0, 0], [0, -0.024, 0.03]))]));
 /** The same for the two that were here before (forge/sidearm.mjs). */

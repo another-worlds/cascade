@@ -15,6 +15,7 @@ import {Kit, P, cyl, ring, solid, lit, once, ghostMaterial, low} from '../forge/
 import {takeMove, placeMove} from '../hands/moves.mjs';
 import {easeIO, grip, isTwo, SMALL, PALM_Y, POSES} from '../hands/rig.mjs';
 import {CASE, SCREEN, lieOf} from './things.mjs';
+import {thingBox} from '../things.mjs';
 import {createBenchScreen} from './screen.mjs';
 import {createKnee} from './knee.mjs';
 import {WAYS, ORDER, BACK, wayM} from './ways.mjs';
@@ -117,8 +118,13 @@ export function createBench(R) {
   const inCase = (s, e = S.e) => { v.set(s[0] - e.sys[0], s[1] - e.sys[1], s[2] - e.sys[2]).applyQuaternion(q0.copy(e.q).invert()); return [v.x, v.y, v.z]; };
   /** A point of the weapon in the case's axes. */
   const onCase = (p) => { v2.set(p[0], p[1], p[2]).applyMatrix4(WEAPON); return [v2.x, v2.y, v2.z]; };
-  /** Where a weapon lies in the clamps as a thing: {p: system point, q}. */
-  const cradle = (kind) => { M.copy(WEAPON).multiply(M2.copy(lieOf(kind)).invert()).decompose(v2, q1, sc); return {p: sysOf([v2.x, v2.y, v2.z]), q: S.e.q.clone().multiply(q1)}; };
+  /** Where a weapon lies in the clamps as a thing: {p: the middle of its underside, zero: its own, both system points, q}. */
+  const cradle = (d) => {
+    M.copy(WEAPON).multiply(M2.copy(lieOf(d.kind)).invert()).decompose(v2, q1, sc);
+    const zero = sysOf([v2.x, v2.y, v2.z]), c = thingBox(d.kind, d)?.mid;
+    if (c) v2.add(v.set(...c).applyQuaternion(q1));
+    return {p: sysOf([v2.x, v2.y, v2.z]), zero, q: S.e.q.clone().multiply(q1)};
+  };
   const isLow = (e = S.e) => g.frame.toLocal(e.sys)[1] - g.body.pos[1] < LOW;
   /** Where the eyes go to over a case on the ground, and what they look at. */
   const kneelTo = (e) => knee.down(e.id, sysOf([-0.06, 0.74, 0.56], e), sysOf([0, 0.13, -0.02], e));
@@ -365,7 +371,7 @@ export function createBench(R) {
     if (h.data.folded) return no('Сначала разложите оружие', 'F');
     S.jaw = Math.min(S.jaw, 0.01); S.jawTo = 0;
     return ctx.play(placeMove(rig, {
-      kind: h.kind, data: h.data, release: true, s: 0.72, to: () => cradle(h.kind),
+      kind: h.kind, data: h.data, release: true, s: 0.72, to: () => cradle(h.data),
       run: () => {
         const r = R.act('gunkit_clamp', {bench: S.id, thing: h.id}, sysOf(onCase([0, 0, -0.1])), T.reach);
         if (!r.ok) return deny();
@@ -382,12 +388,12 @@ export function createBench(R) {
     const gun = S.gun;
     S.jawTo = 0; R.sfx('gkClamp', {gain: 0.4, at: S.e.sys, s: 0.22});
     return ctx.play(takeMove(rig, {
-      kind: gun.kind, data: gun, up: V(...ctx.upHere()), s: 0.62, share: 0.52, at: () => cradle(gun.kind),
+      kind: gun.kind, data: gun, up: V(...ctx.upHere()), s: 0.62, share: 0.52, at: () => cradle(gun),
       run: () => {
-        const at = cradle(gun.kind), r = R.act('gunkit_take', {bench: S.id}, at.p, T.reach);
+        const at = cradle(gun), r = R.act('gunkit_take', {bench: S.id}, at.p, T.reach);
         if (!r.ok) { S.jawTo = 1; return deny(); }
         const d = R.st.person?.hand, e = d && store.entry(d), eye = rig.eye;
-        if (e) place(e.group, M.compose(v2.set(at.p[0] - eye[0], at.p[1] - eye[1], at.p[2] - eye[2]), at.q, ONE));
+        if (e) place(e.group, M.compose(v2.set(at.zero[0] - eye[0], at.zero[1] - eye[1], at.zero[2] - eye[2]), at.q, ONE));
         ctx.adopt(true); store.sync(); look();
         R.sfx('hand_grab', {kind: gun.kind, gain: 0.5});
       },

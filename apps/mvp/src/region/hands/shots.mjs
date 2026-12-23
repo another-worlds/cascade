@@ -3,7 +3,7 @@
 // ground. The vend's cards use them, and any other page may:
 // R.hands.picture(kind) → a canvas 256 × 256 or null.
 import * as THREE from 'three';
-import {thingMesh, thingSize, dropThing} from '../things.mjs';
+import {thingMesh, thingSize, thingBox, dropThing} from '../things.mjs';
 
 const PX = 256;
 
@@ -48,6 +48,7 @@ export function createShots(renderer) {
     try {
       rig ??= studio();
       const {scene, cam, rt} = rig, o = thingMesh(kind, {kind, ...data}), [w, h, d] = thingSize(kind, data);
+      const mid = thingBox(kind, {kind, ...data})?.mid; if (mid) o.position.set(-mid[0], -mid[1], -mid[2]);
       const r = Math.hypot(w, h, d) / 2, away = r / Math.sin(12 * Math.PI / 180) * 1.02;
       scene.add(o);
       o.traverse((x) => { x.visible = true; x.frustumCulled = false; });

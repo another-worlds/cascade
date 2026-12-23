@@ -89,3 +89,4 @@ stays free for the next ones.
 | [0085](0085-drivers-have-manners.md) | Drivers have manners, and a truck of others is a guest at the docks | proposed, 2026-12-23 |
 | [0086](0086-an-estimate-between-the-ports.md) | Between the ports the trade is an estimate, and every number of it leaves a trace that a player meets | proposed, 2026-12-23 |
 | [0090](0090-nothing-is-part-of-the-player.md) | Nothing is part of the player: the carbine and the multitool are things, and a length decides where a thing goes | built, the scheme agreed with Alex, 2026-12-24 |
+| [0091](0091-a-long-weapon-is-its-joints-and-its-units.md) | A long weapon is its joints and its units: what folds is folded by hand, the rest goes together on a case that is a bench | built, Alex has not looked, 2026-12-24 |

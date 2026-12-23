@@ -1,7 +1,8 @@
 // What this part gives to the things of the world (region/things.mjs): the
 // micro-bench, a flat case with everything folded into it, and weapons and
 // their parts drawn as they are now, with their true boxes, wherever they lie:
-// in the hand, on the ground, in a pack.
+// in the hand, on the ground, in a pack. A box has its middle: a long weapon
+// has its zero at the grip and lies by the middle of its length.
 //
 // The case, in metres: its zero is the middle of its underside, the front (the
 // handle, the latches) at +z, the lid turns up about its back edge.
@@ -94,12 +95,20 @@ addHold('microbench', {type: 'grip', R: 0.0118, p: CASE.handle, b: [V(1, 0, 0), 
 
 // ------------------------------------------------------------ weapons and parts as they are
 
-/** The geometry of a folded weapon, of one in parts, of a butt that was taken off, as it lies; null: the common drawing is right. */
+/** A weapon without a passport is the factory's: it is drawn by its parts too, and has their length. */
+const passport = (D, d) => (d.module?.parts ? d.module : {type: 'weapon', weapon: d.kind, parts: Object.fromEntries(Object.entries(D.forge.weapons[d.kind].factory).map(([s, id]) => [s, {id}]))});
+/** A whole weapon as it lies: the same geometry as in arms/shapes.mjs and forge/sidearm.mjs. */
+function wholeAsItLies(D, d) {
+  const g = lieOf(d.kind) && wholeOf(D.forge, passport(D, d));
+  return g && once(`lie:${d.kind}:${g.uuid}`, () => boxed(g.clone().applyMatrix4(lieOf(d.kind))));
+}
+/** The geometry of a folded weapon, of one in parts or without a passport, of a butt that was taken off, as it lies; null: the common drawing is right. */
 function oddOf(d) {
   const D = data();
   if (!D) return null;
   if (d.kind === 'part') { const g = d.module?.type === 'piece' ? buttGeo(D, d) : null; return g && once(`lie:${g.uuid}`, () => flat(g)); }
-  if (!lieOf(d.kind) || !isOdd(D, d)) return null;
+  if (!lieOf(d.kind)) return null;
+  if (!isOdd(D, d)) return d.module?.parts ? null : wholeAsItLies(D, d);
   const g = gunGeo(D, d);
   return g && once(`lie:${d.kind}:${g.uuid}`, () => boxed(g.clone().applyMatrix4(lieOf(d.kind))));
 }
@@ -128,6 +137,6 @@ function partAsItLies(d) {
 
 export function useThings(R) {
   setData({forge: R.data.forge, kit: R.data.gunkit});
-  for (const kind of Object.keys(R.data.forge.weapons)) boxThing(kind, (d) => boxOf(oddOf(d)));
+  for (const kind of Object.keys(R.data.forge.weapons)) boxThing(kind, (d) => boxOf(oddOf(d) ?? wholeAsItLies(data(), d)));
   boxThing('part', (d) => boxOf(oddOf(d) ?? partAsItLies(d)));
 }

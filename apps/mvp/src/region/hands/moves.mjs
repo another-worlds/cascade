@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import {gripMatrix, holdOf, isTwo, grip, handQ, mirrorQ, easeIO, easeOut, carryPose, restOf, SMALL, V, POSES} from './rig.mjs';
 import {touchOf, natural} from './touch.mjs';
-import {thingSize} from '../things.mjs';
+import {thingSize, thingBox} from '../things.mjs';
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const mix = (a, b, k) => a + (b - a) * k;
@@ -15,6 +15,8 @@ export function camM(rig, p, q, out = new THREE.Matrix4()) {
   const v = rig.toCam(p, V());
   return out.compose(v, inv.copy(rig.camQ).invert().multiply(q), ONE);
 }
+/** The same for a thing whose own zero is not the middle of its underside: a weapon's is at its grip (things.mjs, `boxThing`). */
+const zeroM = (rig, o, t, out) => { const M = camM(rig, t.p, t.q, out), c = thingBox(o.kind, o.data)?.mid; return c ? M.multiply(new THREE.Matrix4().makeTranslation(-c[0], -c[1], -c[2])) : M; };
 /** Up of the world in the camera's frame. */
 export const camUp = (rig, up = UPV) => V().copy(up).applyQuaternion(new THREE.Quaternion().copy(rig.camQ).invert());
 /** The horizontal way from the shoulder to a camera-frame point. */
@@ -43,7 +45,7 @@ export function takeMove(rig, o) {
     const w = there(p, at);
     let T = T0[arm.side > 0 ? 'R' : 'L'];
     if (p <= at || !T) {
-      const t = o.at(), M = camM(rig, t.p, t.q), u = camUp(rig, o.up);
+      const t = o.at(), M = zeroM(rig, o, t), u = camUp(rig, o.up);
       if (!two && holdOf(o.kind).type === 'grip') { const P = V().setFromMatrixPosition(M); M.compose(P, natural(o.kind, reachDir(P, u), u), ONE); }
       T = T0[arm.side > 0 ? 'R' : 'L'] = touchOf(o.kind, o.data, M, arm.side);
     }
@@ -66,7 +68,7 @@ export function placeMove(rig, o) {
   const c = {clip: o.clip ?? 'put', s, at, both: two, side: 1, run: o.run, end: o.end, loop: o.loop, step: o.step};
   const rest = new THREE.Matrix4(), M = new THREE.Matrix4(), now = new THREE.Matrix4(), held = new THREE.Matrix4();
   let have = false;
-  const where = () => { const t = o.to(); return camM(rig, t.p, t.q, M); };
+  const where = () => zeroM(rig, o, o.to(), M);
   c.frame = (arm, p, x) => {
     const w = there(p, at, o.release ? 0.05 : 0.02), let_ = o.release && p > at;
     if (two) held.copy(carryPose(o.kind, o.data).m);
