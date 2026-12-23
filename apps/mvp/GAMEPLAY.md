@@ -187,8 +187,9 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
 ```
 
 Trade adds to `net` (acts: `net_buy {good, units, load?}`, `net_sell {good,
-units}`, `net_return {}` at a `market`; `net_loader {}` at the panel of a dock's
-loader; `net_job_take`, `net_job_drop`, `net_job_out {job}` at a board):
+units}`, `net_return {}` at a `market`; `net_loader {dock?}` at the panel of a
+dock's loader, without `dock` the nearest one; `net_job_take`, `net_job_drop`,
+`net_job_out {job}` at a board):
 
 ```
   trucks: [{…, node, dock, load: [good|null ×6], all, k}],  // at a dock: k, how far the crate in the clamp is, 0…1; all, crates of the trip
@@ -202,6 +203,12 @@ loader; `net_job_take`, `net_job_drop`, `net_job_out {job}` at a board):
 A line's `k` is the share of the last hour it worked. The council's water of
 «Сухой кран»: E at the filler's panel of `icework`, or by itself for the
 driver in the cab; it is taken off by itself in dock 2 of the settlement.
+
+A hidden place (`hidden` of a node or of a place inside one) comes onto the map
+once: when the player is within 900 m of it on the ground or in a car, or, for
+the raiders' stash, with the prison's note in his hands. The fact is `net_known
+{node}`, the state is `nodes.<id>.known`; the stash stands there as a node with
+empty stocks. `net_reveal(id)` does it from another part.
 
 Work by hand (`labour`): every gram comes from a face or from a node's stock
 and goes into a thing, a stock or the shop's floor.
