@@ -55,6 +55,28 @@ const VERT_MAIN = /* glsl */`#include <begin_vertex>
     vTurn = normalMatrix;
   #endif
 }`;
+// The sun's near map has texels of 4 cm and is looked up round each point, so
+// a slanted side would hatch itself: the more slanted, the further out along
+// its normal it looks. The map's third row is the way of the light.
+const SHADOW_OUT = /* glsl */`
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+{
+  vec3 out1 = inverseTransformDirection(transformedNormal, viewMatrix);
+  float along = dot(out1, normalize(vec3(directionalShadowMatrix[0][0][2], directionalShadowMatrix[0][1][2], directionalShadowMatrix[0][2][2])));
+  worldPosition.xyz += out1 * 0.075 * sqrt(max(0.0, 1.0 - along * along));
+}
+#endif
+#include <shadowmap_vertex>`;
+// three turns its five taps of the shadow map by a random angle in every pixel:
+// on a flat painted panel the soft edge of a shadow reads as woven cloth. A
+// body takes nine taps in fixed places instead: the same width, no grain.
+const softEdge = () => THREE.ShaderChunk.shadowmap_pars_fragment.replace(/float phi = interleavedGradientNoise[\s\S]*?\) \* 0\.2;/, /* glsl */`
+				shadow = 0.0;
+				for ( int i = 0; i < 9; i ++ ) {
+					vec2 o = vec2( float( i % 3 ) - 1.0, float( i / 3 ) - 1.0 );
+					shadow += texture( shadowMap, vec3( shadowCoord.xy + o * radius * 0.72, shadowCoord.z ) ) * ( 2.0 - abs( o.x ) ) * ( 2.0 - abs( o.y ) );
+				}
+				shadow *= 0.0625;`);
 const FRAG_PARS = /* glsl */`#include <common>
 flat varying vec4 vPalA; flat varying vec2 vPalB; flat varying vec3 vGlow; varying float vOpen; varying float vLit; varying vec3 vRest; varying vec3 vRestN; flat varying mat3 vTurn;
 uniform vec4 uDent[${DENTS}]; uniform vec4 uDmg; uniform float uCabin; uniform vec3 uRoom;
@@ -93,9 +115,10 @@ export function bodyMaterial(pal, own) {
   const m = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 1, metalness: 0});
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, pal, own);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_PARS).replace('#include <begin_vertex>', VERT_MAIN);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_PARS).replace('#include <begin_vertex>', VERT_MAIN).replace('#include <shadowmap_vertex>', SHADOW_OUT);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', FRAG_PARS)
+      .replace('#include <shadowmap_pars_fragment>', softEdge())
       .replace('#include <color_fragment>', /* glsl */`
   diffuseColor.rgb = vPalA.rgb;
   if (uDmg.x > 0.0 && vPalB.y < 0.01) { blows(vRest, normalize(vRestN)); gSoot *= uDmg.y; gBare *= 1.0 - 0.75 * uDmg.z; }
@@ -142,7 +165,7 @@ export function glassMaterial(own) {
     cr = max(1.0 - smoothstep(0.0, 0.012 + fwidth(q.x * 2.3), w), 0.7 * (1.0 - smoothstep(0.0, 0.02 + fwidth(q.y * 3.1), ring))) * smoothstep(0.3, 0.9, uDmg.x) * 0.5;
   }
   // From inside the sun must not shine back from the pane, it comes through; of the room only a breath is mirrored.
-  outgoingLight = totalDiffuse * a + reflectedLight.directSpecular * (1.0 - inner) + mix(reflectedLight.indirectSpecular, min(reflectedLight.indirectSpecular * 0.2, vec3(0.006)), inner) + vec3(0.32, 0.36, 0.38) * cr * 0.25;
+  outgoingLight = totalDiffuse * a + reflectedLight.directSpecular * (1.0 - inner) + mix(reflectedLight.indirectSpecular, min(reflectedLight.indirectSpecular * 0.12, vec3(0.003)), inner) + vec3(0.32, 0.36, 0.38) * cr * 0.25;
   gl_FragColor = vec4(outgoingLight, clamp(a + cr * 0.5, 0.0, 1.0));`);
   };
   m.customProgramCacheKey = () => 'car-glass';
@@ -153,8 +176,12 @@ let signs = null;
 /** The painted signs; `plate` shifts to the vehicle's own number plate. */
 export function decalMaterial(pal, own, plate) {
   if (!signs) {
-    signs = new THREE.CanvasTexture(drawSigns());
-    signs.anisotropy = 8; signs.colorSpace = THREE.NoColorSpace;
+    // Only the shape is kept, a byte for a point, the lowest row first.
+    const cv = drawSigns(), w = cv.width, h = cv.height, px = cv.getContext('2d').getImageData(0, 0, w, h).data, one = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0, i = (h - 1 - y) * w, j = y * w * 4 + 3; x < w; x++, i++, j += 4) one[i] = px[j];
+    signs = new THREE.DataTexture(one, w, h, THREE.RedFormat);
+    signs.generateMipmaps = true; signs.minFilter = THREE.LinearMipmapLinearFilter; signs.magFilter = THREE.LinearFilter;
+    signs.anisotropy = 8; signs.needsUpdate = true;
   }
   const m = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.55, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
   const plateId = NAMES.indexOf('plate');
@@ -162,15 +189,17 @@ export function decalMaterial(pal, own, plate) {
     Object.assign(sh.uniforms, pal, own, {uSigns: {value: signs}, uPlate: {value: plate}});
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', VERT_PARS + '\nattribute vec2 aUv; varying vec2 vSign; uniform vec2 uPlate;')
+      .replace('#include <shadowmap_vertex>', SHADOW_OUT)
       .replace('#include <begin_vertex>', VERT_MAIN + `\n  vSign = aUv + (int(aTag.x + 0.5) == ${plateId} ? uPlate : vec2(0.0));`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', FRAG_PARS + '\nvarying vec2 vSign; uniform sampler2D uSigns;')
+      .replace('#include <shadowmap_pars_fragment>', softEdge())
       .replace('#include <color_fragment>', /* glsl */`
-  diffuseColor.rgb = vPalA.rgb; diffuseColor.a = texture2D(uSigns, vSign).a;
+  diffuseColor.rgb = vPalA.rgb; diffuseColor.a = texture2D(uSigns, vSign).r;
   if (diffuseColor.a < 0.02) discard;
   if (uDmg.x > 0.0) { blows(vRest, normalize(vRestN)); diffuseColor.a *= 1.0 - max(max(gSoot * uDmg.y, gBare), uDmg.z) * 0.96; }`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = diffuseColor.rgb * vPalB.y * uCabin;')
-      .replace('#include <aomap_fragment>', '');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = diffuseColor.rgb * (vPalB.y * uCabin + uRoom * vLit);')
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vOpen; reflectedLight.indirectSpecular *= vOpen;');
   };
   m.customProgramCacheKey = () => 'car-sign';
   return m;

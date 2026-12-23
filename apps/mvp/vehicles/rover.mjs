@@ -3,8 +3,8 @@
 // crate. Numbers: data/mvp-region.json, vehicles.rover (−z forward, y 0 the
 // ground under the unloaded wheels).
 import {onPlane} from './solid.mjs';
-import {SIGNS, wheel, suspension, fender, seat, yoke, pedals, lever, lampRound, lampBar, rail, bolts, handle, statusLamp, towHook, numberPlate, ribbon, bent, torn, charm, rounded, rrect, mad, norm} from './parts.mjs';
-import {both, chain, clipY, offsetPoly, strips, screenBox, switches} from './shapes.mjs';
+import {SIGNS, wheel, suspension, fender, seat, yoke, pedals, lever, lampRound, lampBar, rail, bolts, handle, statusLamp, towHook, numberPlate, ribbon, bent, torn, charm, screws, rounded, rrect, mad, norm} from './parts.mjs';
+import {both, chain, clipY, offsetPoly, sidestop, strips, screenBox} from './shapes.mjs';
 
 export const EYE = [-0.42, 1.42, -0.12];
 
@@ -68,7 +68,7 @@ export function rover(s) {
       {p: [-0.68, 0.66, 1.88], d: [0, 0, 1], lamp: 'tailL', size: 0.26}, {p: [0.68, 0.66, 1.88], d: [0, 0, 1], lamp: 'tailR', size: 0.26},
       {p: [0.52, 1.99, 0.22], d: [0, 1, 0], lamp: 'beacon', size: 0.7}, {p: [0, 1.93, -0.42], d: [0, 0, -1], lamp: 'work', size: 0.5},
     ],
-    spot: {pos: [0, 0.74, -1.9], target: [0, -0.4, -14]}, work: [0, 1.9, 0.5],
+    spot: {pos: [0, 0.74, -1.9], target: [0, -0.4, -14]}, work: [0, 2.45, 1.25],
     dents: [[0.5, 0.8, -1.62, 0.24], [-0.86, 0.78, 0.2, 0.26], [0.86, 0.72, -0.3, 0.3], [-0.3, 0.95, -1.5, 0.22], [0.8, 1.3, 0.44, 0.2], [-0.6, 1.86, 0.1, 0.26], [0.2, 0.7, 1.86, 0.24], [0.72, 0.66, 0.7, 0.2]],
     sparks: [[0.2, 0.95, -1.4], [0.84, 0.62, 0.7]],
   });
@@ -108,8 +108,8 @@ function cab(s, {belt, roof, yb, W, w, sx}) {
   s.pane(wind, {out: [0, 0.5, -1], frit: 0.022});
   for (const g of [-1, 1]) s.pane(corner.map((p) => [g * p[0], p[1], p[2]]), {out: [g, 0.3, -0.8], frit: 0.022});
   s.pane(rear, {out: [0, 0.1, 1], frit: 0.028});
-  // Seals of the opening: a dark lip round the door hole.
   for (const g of [-1, 1]) {
+    sidestop(s, g, door, {y: belt, x: W, k: (W - w) / (roof - belt), t: 0.045});
     const name = g < 0 ? 'door_l' : 'door_r';
     s.node(name, 'body', [g * 0.835, 0.9, -0.64]);
     (s.meta.doors ??= {})[name] = {node: name, axis: [0, 1, 0], deg: g * 66};
@@ -131,6 +131,8 @@ function cab(s, {belt, roof, yb, W, w, sx}) {
           s.box('dash', [g * (W - 0.05), 0.70, -0.1], [0.03, 0.2, 0.66], 0.012);
           rail(s, 'inmetal', [g * (W - 0.05), 0.99, 0.02], [g * (W - 0.05), 0.99, 0.24], [-g * 0.045, 0, 0], {r: 0.009});
           s.box('inaccent', [g * (W - 0.1), 0.958, 0.16], [0.02, 0.012, 0.06], 0.004);
+          s.sign(SIGNS.pane, [g * (sx(1.09) - 0.0125), 1.09, 0.22], norm([-g * (roof - belt), w - W, 0]), [0, 1, 0], 0.05, 'inink');
+          s.sign(SIGNS.helmet, [g * (W - 0.0652), 0.745, -0.06], [-g, 0, 0], [0, 1, 0], 0.03, 'inink'); s.sign(SIGNS.iHelmet, [g * (W - 0.0652), 0.745, -0.06 - g * 0.155], [-g, 0, 0], [0, 1, 0], 0.045, 'inaccent');
         });
       });
     });
@@ -143,6 +145,7 @@ function cab(s, {belt, roof, yb, W, w, sx}) {
       s.box('paint', [g * 0.985, 1.052, -0.745], [0.075, 0.062, 0.1], 0.018);
       s.box('glassDark', [g * 0.985, 1.052, -0.693], [0.055, 0.042, 0.006], 0.002);
       s.box('marker', [g * 1.021, 1.052, -0.75], [0.005, 0.02, 0.05], 0.002);
+      s.sign(SIGNS.jack, [g * (W + 0.0002), 0.497, -0.1], [g, 0, 0], [0, 1, 0], 0.036, 'inkDark'); s.sign(SIGNS.jackMark, [g * (W + 0.0002), 0.497, -0.1 + g * 0.14], [g, 0, 0], [0, 1, 0], 0.036, 'accent');
     }
   });
 }
@@ -176,6 +179,7 @@ function nose(s) {
     towHook(s, [0.2, 0.53, -1.84], -1); towHook(s, [-0.2, 0.53, -1.84], -1);
     });
   });
+  for (const g of [-1, 1]) screws(s, pt(g, 0.645, -1.70), pt(g, 0.645, -1.06), [g, 0, -0.085], 0.02);
   torn(s, 'motor', [-0.43, 0.862, -1.46], [-1, 0, 0], 0.2);
   torn(s, 'computer', [0.44, 0.878, -1.3], [1, 0, 0], 0.2);
   // The lid.
@@ -225,7 +229,7 @@ function bed(s) {
   for (const g of [-1, 1]) {
     // Side rail with the locks, the post at its front.
     s.box('paint', [g * 0.715, 0.8, 1.18], [0.05, 0.13, 1.3], 0.014);
-    s.box('accent', [g * 0.7415, 0.8, 1.18], [0.004, 0.028, 1.1], 0.0015);
+    s.box('accent', [g * 0.7415, 0.8, 1.18], [0.004, 0.028, 1.1], 0.0015); screws(s, [g * 0.7402, 0.842, 0.62], [g * 0.7402, 0.842, 1.76], [g, 0, 0], 0.02);
     s.small(() => {
       for (const z of [0.6, 1.8]) {
         s.box('metal', [g * 0.66, 0.83, z], [0.06, 0.075, 0.075], 0.012);
@@ -315,13 +319,13 @@ function inside(s) {
       s.box('trim', [0.3, 0.935, -0.742], [0.9, 0.052, 0.02], 0.008, [-8, 0, 0]);
       s.box('inaccent', [0.3, 0.9635, -0.735], [0.9, 0.006, 0.012], 0.002, [-8, 0, 0]);
       for (const x of [0.36, 0.66]) { s.box('grip', [x, 1.0, -0.745], [0.17, 0.044, 0.02], 0.008, [-18, 0, 0]); for (let k = -1; k <= 1; k++) s.box('trim', [x, 1.0 + k * 0.011, -0.735 + k * -0.0035], [0.15, 0.003, 0.012], 0.001, [-18, 0, 0]); }
+      s.sign(SIGNS.jokeRover, [0.5, 0.9365, -0.7321], [0, 0.139, 0.99], [0, 1, 0], 0.027, 'inkDark');
       rail(s, 'inmetal', [0.3, 0.905, -0.742], [0.66, 0.905, -0.742], [0, -0.012, 0.055], {r: 0.011});
       s.box('grip', [0.48, 0.82, -0.8], [0.4, 0.09, 0.03], 0.01, [16, 0, 0]);
     });
     // Two screens: the wide one before the driver, the small one turned to him.
-    screenBox(s, 'main', {eye: EYE, az: 0, el: -28.4, d: 0.72, w: 0.6, h: 0.19, hood: 0.06});
+    screenBox(s, 'main', {eye: EYE, az: 0, el: -28.4, d: 0.72, w: 0.6, h: 0.19, hood: 0.06, chin: ['swLight', 'swEngine', 'swBrake', 'swWarn']});
     screenBox(s, 'side', {eye: EYE, az: 37.5, el: -25.5, d: 0.83, w: 0.27, h: 0.18, hood: 0.035, turn: 0.75});
-    switches(s, [-0.42, 0.955, -0.73], [0, 0.22, 1], ['swLight', 'swEngine', 'swBrake', 'swWarn'], 0.062);
     // Levers between the seats.
     lever(s, 'gear', [0.02, 0.775, -0.5], [0.02, 0.90, -0.5], {deg: -26, knob: 'grip'});
     lever(s, 'hand', [-0.05, 0.75, -0.28], [-0.05, 0.835, -0.42], {deg: 34, knob: 'inaccent', r: 0.016});
@@ -341,14 +345,14 @@ function inside(s) {
       // Behind the seats: a rack with two bottles of air and a first aid box.
       s.box('dash', [0, 0.78, 0.4], [1.3, 0.5, 0.05], 0.012);
       for (const x of [-0.12, 0.02]) { s.cyl('inmetal', [x, 0.62, 0.34], [x, 0.98, 0.34], 0.05, {seg: 16, b: 0.02}); s.box('inaccent', [x, 0.86, 0.34], [0.105, 0.02, 0.105], 0.004); }
-      s.box('trim', [0.5, 1.13, 0.40], [0.3, 0.17, 0.07], 0.012); s.box('inaccent', [0.5, 1.13, 0.363], [0.09, 0.026, 0.004], 0.001); s.box('inaccent', [0.5, 1.13, 0.363], [0.026, 0.09, 0.004], 0.001);
+      s.box('trim', [0.5, 1.13, 0.40], [0.3, 0.17, 0.07], 0.012); s.box('inaccent', [0.5, 1.13, 0.363], [0.09, 0.026, 0.004], 0.001); s.box('inaccent', [0.5, 1.13, 0.363], [0.026, 0.09, 0.004], 0.001); s.sign(SIGNS.aid, [0.5, 1.067, 0.3645], [0, 0, -1], [0, 1, 0], 0.022, 'inkDark'); s.sign(SIGNS.air, [-0.05, 1.005, 0.3745], [0, 0, -1], [0, 1, 0], 0.026, 'inink');
     });
   });
   // A little helmet on a cord.
   charm(s, [-0.18, 1.772, -0.50], 0.155, ([x, y, z]) => {
-    s.lathe('inink', [[0, -0.021], [0.012, -0.0175], [0.0195, -0.007], [0.0195, 0.007], [0.012, 0.0175], [0, 0.021]], {p: [x, y - 0.02, z], seg: 12, crease: 70});
-    s.lathe('black', [[0.016, 0.013], [0.012, 0.0195], [0, 0.0225]], {p: [x, y - 0.02, z], d: [-0.55, -0.1, 0.8], seg: 10, crease: 70});
-    s.lathe('inaccent', [[0.012, -0.024], [0.014, -0.0165]], {p: [x, y - 0.02, z], seg: 10});
+    s.lathe('inink', Array.from({length: 15}, (_, i) => { const a = (i / 14 - 0.5) * Math.PI; return [i % 14 ? 0.0203 * Math.cos(a) ** 0.85 : 0, 0.021 * Math.sin(a)]; }), {p: [x, y - 0.02, z], seg: 30, crease: 70});
+    s.lathe('black', Array.from({length: 7}, (_, i) => { const a = (36 + 9 * i) * Math.PI / 180; return [i < 6 ? 0.0212 * Math.cos(a) : 0, 0.0225 * Math.sin(a)]; }), {p: [x, y - 0.02, z], d: [-0.55, -0.1, 0.8], seg: 26, crease: 70});
+    s.lathe('inaccent', [[0.012, -0.024], [0.014, -0.0165]], {p: [x, y - 0.02, z], seg: 26});
   });
   for (const g of [-1, 1]) seat(s, [g * 0.42, 0.75, 0.12], {w: 0.5, d: 0.47, h: 0.6, base: 0.24, tilt: 15});
   yoke(s, [-0.42, 0.95, -0.5], {tilt: 28, w: 0.36, column: 0.28});

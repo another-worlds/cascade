@@ -67,7 +67,7 @@ export function lamps(layers, lamp, {full = 0.16} = {}) {
   if (!S.length) return out;
   const T = tree(solid(layers, () => true));
   for (const [name, L] of Object.entries(layers)) {
-    if (name === 'glass' || name === 'decal') continue;
+    if (name === 'glass') continue;
     const res = out[name], n = L.pos.length / 3;
     for (let i = 0; i < n; i++) {
       const nx = L.nor[i * 3], ny = L.nor[i * 3 + 1], nz = L.nor[i * 3 + 2];
@@ -127,6 +127,31 @@ function hit(T, ox, oy, oz, dx, dy, dz, far, any = false) {
   return best;
 }
 
+/**
+ * The shade of the model on the ground under it: for spots `step` apart, the
+ * share of the sky it hides from each, 0…255, the rearmost row first. Indoors
+ * the light has no shadows, and without this a vehicle hangs over the floor.
+ */
+export function ground(layers, {step = 0.06, edge = 0.55, fast = false} = {}) {
+  const T = tree(solid(layers, () => true)), b = [1e9, 1e9, -1e9, -1e9];
+  for (let i = 0; i < T.P.length; i += 3) {
+    if (T.P[i + 1] > 1.7) continue; // an antenna shades nothing
+    b[0] = Math.min(b[0], T.P[i]); b[1] = Math.min(b[1], T.P[i + 2]); b[2] = Math.max(b[2], T.P[i]); b[3] = Math.max(b[3], T.P[i + 2]);
+  }
+  const nx = Math.ceil((b[2] - b[0] + 2 * edge) / step), nz = Math.ceil((b[3] - b[1] + 2 * edge) / step), x = (b[0] + b[2]) / 2, z = (b[1] + b[3]) / 2;
+  const N = fast ? 40 : 160, far = 2.4, data = new Uint8Array(nx * nz), dirs = [];
+  for (let i = 0; i < N; i++) { const u = (i + 0.5) / N, a = i * 2.399963229, r = Math.sqrt(u); dirs.push([r * Math.cos(a), Math.sqrt(1 - u), r * Math.sin(a)]); }
+  const soft = (v) => { v = Math.min(1, Math.max(0, v)); return v * v * (3 - 2 * v); };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const X = x + (i + 0.5 - nx / 2) * step, Z = z - (j + 0.5 - nz / 2) * step;
+    let hid = 0;
+    for (const d of dirs) { const t = hit(T, X, 0.004, Z, d[0], d[1], d[2], far) / far; hid += 1 - t * t * t; }
+    const rim = Math.min(i + 0.5, nx - 0.5 - i, j + 0.5, nz - 0.5 - j) * step;
+    data[j * nx + i] = Math.round(255 * hid / N * soft(rim / edge));
+  }
+  return {x, z, w: nx * step, d: nz * step, nx, nz, data};
+}
+
 /** {layer: Uint8Array} of the open sky at each corner. */
 export function light(layers, nodes, {fast = false, detail = 0} = {}) {
   const out = {};
@@ -143,7 +168,7 @@ export function light(layers, nodes, {fast = false, detail = 0} = {}) {
   const dirs = [];
   for (let i = 0; i < N; i++) { const u = (i + 0.5) / N, a = i * 2.399963229; const r = Math.sqrt(u); dirs.push([r * Math.cos(a), r * Math.sin(a), Math.sqrt(1 - u)]); }
   for (const [name, L] of Object.entries(layers)) {
-    if (name === 'glass' || name === 'decal') continue;
+    if (name === 'glass') continue;
     const inside = name === 'int';
     const far = inside ? 0.75 : 0.9;
     const res = out[name], n = L.pos.length / 3, seen = new Map();

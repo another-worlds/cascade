@@ -5,6 +5,7 @@
 //               [azimuth, height] in degrees, seat, damage, parts, lamps, s
 //               (the dash), doors, steer, yaw, travel, crates, man, dist}
 //   measure(k)  draws and triangles of one vehicle near, in the middle and far
+//   fleet()     the time to build the moon's whole fleet
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {createShadows} from '../src/game/shadows.mjs';
@@ -117,6 +118,17 @@ const bench = {
     shadows.apply(scene);
     draw(); draw();
     return {calls: renderer.info.render.calls, triangles: renderer.info.render.triangles};
+  },
+  /** Builds as many vehicles as the moon has from the start, ms: all of them, and the longest one. */
+  fleet() {
+    const t0 = performance.now(), all = [];
+    let most = 0;
+    for (const [kind, livery, n] of [['rover', 'civil', 3], ['truck', 'water', 5], ['truck', 'cargo', 12], ['apc', 'army', 2], ['rover', 'guard', 3], ['buggy', 'rust', 5], ['apc', 'patrol', 4]]) for (let i = 0; i < n; i++) {
+      const t = performance.now(); all.push(buildVehicle(kind, livery)); most = Math.max(most, performance.now() - t);
+    }
+    const ms = performance.now() - t0;
+    for (const v of all) v.dispose();
+    return {n: all.length, ms: Math.round(ms), most: Math.round(most)};
   },
   /** Calls the whole API of every kind and livery; returns what is wrong with it. */
   check() {
