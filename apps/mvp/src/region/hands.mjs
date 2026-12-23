@@ -140,16 +140,19 @@ export function createHands(R) {
   }
   function atDevice() {
     if (board() || R.work?.terminals?.focus) return true;
-    if (held && isTwo(held.kind)) return false; // a box in both hands is what one works with there
+    if (held && (isTwo(held.kind) || held.kind === 'pistol')) return false; // a box in both hands is what one works with there, a pistol speaks for itself
     const by = g.t - (R.askedT ?? -1e9) < 2.5 ? R.asker : null;
     if (by && [R.shift, R.forge, R.labour, R.prison].includes(by)) return true;
     return !!g.toast && g.t < g.toast.until && g.toast.a.startsWith('На месте');
   }
+  /** Both hands on the carbine, or the pistol before the eye: the wristband's arm waits. */
+  const armed = () => !!R.W?.fight?.carbine || (R.forge?.sidearm?.S.aim ?? 0) > 0.15;
   function stepAside(dt, v) {
     const idle = !rig.cur && v < 0.5 && !pack.on && !g.pose && !g.seated && focus?.kind !== 'thing';
     if (!idle) quietT = -1e9; else if (atDevice()) quietT = g.t;
-    api.quiet = g.t - quietT < 0.35;
-    rig.low = clamp(rig.low + (api.quiet ? dt : -dt) / 0.25, 0, 1);
+    const quiet = g.t - quietT < 0.35;
+    api.quiet = quiet || armed();
+    rig.low = clamp(rig.low + (quiet ? dt : -dt) / 0.25, 0, 1);
   }
   const same = (a, b) => (a && b ? a.kind === b.kind && (a.e?.id ?? a.id) === (b.e?.id ?? b.id) : a === b);
 

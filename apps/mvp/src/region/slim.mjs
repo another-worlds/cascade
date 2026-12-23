@@ -2,7 +2,8 @@
 // after that the page needs neither the numbers of its geometry nor the
 // canvas its words were painted on, and lets both go: some hundreds of
 // megabytes for the district. Only for what nobody reads, paints again or
-// hits with a ray afterwards. A tool that draws the scene without a card
+// hits with a ray afterwards: rock and ice stay (the work at a face reads
+// the wall it is cut in, labour/vein.mjs). A tool that draws the scene without a card
 // (tools/node-shot.mjs) sets `keepPageCopies` before the page starts.
 
 /**

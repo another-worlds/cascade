@@ -50,8 +50,11 @@ async function open(query = '') {
     requestAnimationFrame(beat);
   });
   const t0 = Date.now();
-  await page.goto(url + query);
-  await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 180_000});
+  await page.goto(url + query, {timeout: 240000});
+  try { await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 300_000}); } catch (e) {
+    console.log('the page did not open:', JSON.stringify(errors), await Promise.race([page.evaluate(() => document.body.innerText.slice(0, 300)), new Promise((r) => setTimeout(r, 5000, 'the page does not answer'))]));
+    throw e;
+  }
   return {page, errors, load_s: +((Date.now() - t0) / 1000).toFixed(1)};
 }
 const frames = (page) => page.evaluate(() => { const v = window.__frames.splice(0).sort((a, b) => a - b), q = (k) => +(v[Math.min(v.length - 1, Math.floor(v.length * k))] ?? 0).toFixed(1); return {n: v.length, mid: q(0.5), p95: q(0.95), max: q(1), over100: v.filter((x) => x > 100).length}; });
@@ -63,6 +66,8 @@ for (const id of IDS) {
   await page.waitForTimeout(1500);
   check(`${id}: the start screen is open`, (await where(page)).start, await where(page));
   if (id === IDS[0]) await page.screenshot({path: join(out, 'start.png')});
+  await page.waitForTimeout(1500);
+  await frames(page); // what was before the click (the load itself) is not the jump
   await page.click(`#start [data-story=${id}]`);
   await page.waitForTimeout(2500);
   const jump = await frames(page);

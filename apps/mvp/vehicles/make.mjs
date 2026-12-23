@@ -3,6 +3,9 @@
 //
 //   node apps/mvp/vehicles/make.mjs [kind …]      (from the repository's root;
 //                                                  without kinds: all of them)
+//   --near   only the light of corners that are new since the last time is
+//            measured: seconds instead of ten minutes after a small change
+//   --fast   no light at all, for a look at the shapes; never to be committed
 //
 // How it works: each kind has its own module (rover.mjs …) that puts it
 // together from shapes with cut edges (solid.mjs) and shared parts (parts.mjs:
@@ -20,7 +23,7 @@ import {fileURLToPath} from 'node:url';
 import {dirname, join} from 'node:path';
 import {Solid} from './solid.mjs';
 import {INDEX} from '../src/region/cars/surfaces.mjs';
-import {light, lamps, ground} from './light.mjs';
+import {light, lamps, ground, even} from './light.mjs';
 import {rover} from './rover.mjs';
 import {truck} from './truck.mjs';
 import {apc} from './apc.mjs';
@@ -34,7 +37,23 @@ const SCALE = 4000;
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const fast = process.argv.includes('--fast'); // no rays: for a quick look
 const jsonFile = join(here, 'vehicles.json'), binFile = join(here, 'vehicles.bin');
-const old = existsSync(jsonFile) && only.length ? {head: JSON.parse(readFileSync(jsonFile, 'utf8')), bin: readFileSync(binFile)} : null;
+const old = existsSync(jsonFile) && (only.length || process.argv.includes('--near')) ? {head: JSON.parse(readFileSync(jsonFile, 'utf8')), bin: readFileSync(binFile)} : null;
+const near = process.argv.includes('--near') && !fast && old && !old.head.fast;
+/** The light of a corner as the last file has it: (layer, L, i) → [sky, lamps] or undefined. */
+function before(kind) {
+  if (!near || !old.head.kinds[kind]) return null;
+  const key = (p, n, i) => `${p[i * 3]},${p[i * 3 + 1]},${p[i * 3 + 2]},${n[i * 3]},${n[i * 3 + 1]},${n[i * 3 + 2]}`, all = {};
+  for (const [name, m] of Object.entries(old.head.kinds[kind].models)) {
+    const get = ([o, n], T) => new T(new Uint8Array(old.bin.subarray(o, o + n)).buffer);
+    const p = get(m.pos, Int16Array), n = get(m.nor, Int8Array), t = get(m.tag, Uint8Array);
+    all[name] = new Map(Array.from({length: m.n}, (_, i) => [key(p, n, i), [t[i * 4 + 1], t[i * 4 + 3]]]));
+  }
+  const P = [0, 0, 0], N = [0, 0, 0];
+  return (name, L, i) => {
+    for (let k = 0; k < 3; k++) { P[k] = Math.round(L.pos[i * 3 + k] * SCALE); N[k] = Math.round(L.nor[i * 3 + k] * 127); }
+    return all[name]?.get(key(P, N, 0));
+  };
+}
 
 const chunks = [];
 let at = 0;
@@ -46,9 +65,9 @@ function put(arr) {
   chunks.push(b); at += b.length;
   return o;
 }
-const head = {scale: SCALE, kinds: {}};
+const head = {scale: SCALE, ...(fast || (only.length && old?.head.fast) ? {fast: true} : {}), kinds: {}};
 for (const [kind, make] of Object.entries(KINDS)) {
-  if (old && !only.includes(kind) && old.head.kinds[kind]) {
+  if (old && only.length && !only.includes(kind) && old.head.kinds[kind]) {
     // Keep what was made before.
     const K = structuredClone(old.head.kinds[kind]);
     for (const m of Object.values(K.models)) for (const f of ['pos', 'nor', 'tag', 'uv', 'idx']) if (m[f]) { const [o, n] = m[f]; const c = Buffer.from(old.bin.subarray(o, o + n)); m[f] = [put(c), n]; }
@@ -57,11 +76,11 @@ for (const [kind, make] of Object.entries(KINDS)) {
     continue;
   }
   const t0 = Date.now();
-  const K = {models: {}};
+  const K = {models: {}}, known = before(kind);
   for (const detail of [0, 1, 2]) {
     const s = new Solid(INDEX, detail);
     make(s);
-    if (detail === 0) s.split(['lining', 'floor'], 0.42);
+    if (detail === 0) s.split(['lining', 'floor'], 0.32);
     const layers = s.pack();
     if (detail === 0) {
       Object.assign(K, s.meta);
@@ -83,7 +102,8 @@ for (const [kind, make] of Object.entries(KINDS)) {
       // The simple models use the nodes of the full one.
       all.node = all.node.map((i) => { const j = K.nodes.findIndex((x) => x.name === s.nodes[i].name); return j < 0 ? 0 : j; });
     }
-    const ao = light(layers, K.nodes, {fast, detail}), glow = lamps(detail === 0 ? layers : {}, INDEX.cabin);
+    const ao = light(layers, K.nodes, {fast, detail, known}), glow = lamps(detail === 0 ? layers : {}, INDEX.cabin, {known});
+    if (detail === 0 && K.charm) for (const l of [ao, glow]) even(layers.int, l.int, K.nodes.findIndex((n) => n.name === K.charm.node));
     for (const [name, L] of Object.entries(layers)) {
       const n = L.pos.length / 3;
       if (!L.idx.length) continue;

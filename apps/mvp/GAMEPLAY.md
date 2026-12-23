@@ -186,10 +186,13 @@ loc: {at: 'hand'|'hands'|'belt'|'pack'|'sling'|'hip'|'back'|'world'|'locker'|'sp
 
 `mvp-region-places.json`: `{version, <place id>: {name, region: true, frame,
 gravity, spawn, ground, radius, flatten, pads, solids, floors, terminals,
-rooms, zones, spots, decor, cuts?}}`. A place id that exists in
+rooms, zones, spots, decor, cuts?, paved?, lanes?}}`. A place id that exists in
 `mvp-places.json` (the settlement, the outpost) only adds its lists. Frames,
-flattening and heights are written by the generator: it asks the wasm core for
-the ground (`--pkg=`), so a place sits level on the natural ground.
+flattening and heights are written by the generator: for a new place it asks the
+wasm core for the ground (`--pkg=`), so a place sits level on the natural
+ground; without `--pkg` (and so with a plain `--check`) the heights stay.
+`paved` (rectangles) and `lanes` (`{w, pts}`) are slabs: painted by the page,
+driven on by the core as a road.
 
 A **spot** is a point of use, place-local: `{id, kind, pos: [x, y, z], yaw?,
 name?, …}`. Kinds and their fields:
@@ -262,7 +265,12 @@ run, tap)` (holding E), `R.toast(a, b, s)`, `R.sfx(name, o)`,
 `R.screen(kind, {title, build(t, ui)})` (a new kind of terminal).
 
 New meshes must exist before `view.warm()` (hidden), or the first frame that
-shows them stops (ADR 0057). Lights: `PointLight`/`SpotLight` objects are only
+shows them stops (ADR 0057). After it a still mesh needs no numbers in the page
+and a sheet painted once no canvas: `slimGeometry(g)` and `slimTexture(t)`
+(`region/slim.mjs`) let them go. Only for what nobody reads, paints again or
+hits with a ray later: the meshes of the places are such (`attributes.*.array`
+is null), but rock and ice keep their numbers for the work at a face. A tool
+that draws without a card sets `globalThis.keepPageCopies` before the page. Lights: `PointLight`/`SpotLight` objects are only
 sources for the fixed pool (`game/lights.mjs`).
 
 ### What the vehicles, the roads and the dust give (`R.vehicles`, `R.roads`, `R.dust`)
@@ -315,7 +323,10 @@ canvas kit. It only reads the core and sends acts with `wrist: true`.
 From afar the map of the district is a model: `map/volume.mjs` draws the ground
 and the buildings under the panel's canvas with the flat map's own camera, the
 canvas keeps roads, marks and names. The left button held turns it, the right
-one held slides it, close to a place it lies down into the plan.
+one held slides it, close to a place it lies down into the plan. The map of the
+system is a scheme seen at an angle (`map/system.mjs`): the bodies stand on one
+plane of circles, what is off the plane stands on a stem, real distances are in
+the list and on the cards.
 
 | For other parts (`devices.wrist`) | |
 | --- | --- |

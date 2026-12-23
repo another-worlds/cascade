@@ -147,7 +147,7 @@ impl World {
     }
 
     /// Does a driver at `from` see the player: nothing but the vacuum between?
-    fn prison_sees(&self, from: V3, eyes: V3, far: f64) -> bool {
+    pub(super) fn prison_sees(&self, from: V3, eyes: V3, far: f64) -> bool {
         let a = mad(from, norm(sub(from, MOON_CENTER)), 1.7);
         let (d, l) = line(a, eyes);
         l < far && self.wall_ray(a, d, l - 2.5).is_none()
