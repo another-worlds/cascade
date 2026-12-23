@@ -190,6 +190,9 @@ pub struct Node {
     pub docks: Vec<Dock>,
     /// A shortage of this good was announced.
     low: Vec<bool>,
+    /// What the player's name adds to the price here, basis points: below
+    /// zero a discount (law.rs, `law_prices`).
+    pub terms: i64,
 }
 
 /// One trip: units of a good from a node to a node.
@@ -413,6 +416,7 @@ impl Net {
                 keep,
                 docks: Vec::new(),
                 low: vec![false; n_goods],
+                terms: 0,
             });
         }
         let hub = nodes.iter().position(|n| n.id == "hub").unwrap_or(0);
@@ -712,10 +716,13 @@ impl Net {
         self.price_at(node, g, self.nodes[node].stock[g])
     }
 
-    /// What a unit costs the player here when `gone` units are bought already.
+    /// What a unit costs the player here when `gone` units are bought
+    /// already: with the trader's part, which a good name takes away.
     pub fn ask(&self, node: usize, g: usize, gone: i64) -> i64 {
         let p = self.price_at(node, g, self.nodes[node].stock[g] - gone * U);
-        (p * (10_000 + SPREAD_BP) + 9_999) / 10_000
+        let part = (SPREAD_BP + self.nodes[node].terms).max(0);
+        let back = (p * (10_000 - SPREAD_BP) / 10_000).max(1);
+        ((p * (10_000 + part) + 9_999) / 10_000).max(back + 1)
     }
 
     /// What the node pays the player for a unit after `more` units.

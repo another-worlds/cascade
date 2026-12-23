@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {cached, FONT} from '../places.mjs';
+import {slimGeometry, slimTexture} from './slim.mjs';
 
 /** Paints of the two machines: few, clean, one accent for what is touched. */
 export const P = {
@@ -86,7 +87,9 @@ export class Shape {
     const g = new THREE.Group();
     g.name = name;
     for (const [kind, list] of this.lists) {
-      const m = new THREE.Mesh(mergeGeometries(list), material(kind));
+      const geo = mergeGeometries(list);
+      // The lamps keep their numbers: a shot looks for them with a ray (cockpit/impacts.mjs).
+      const m = new THREE.Mesh(kind === 'lit' ? geo : slimGeometry(geo), material(kind));
       m.name = `${name}:${kind}`;
       g.add(m);
     }
@@ -150,7 +153,7 @@ export class Plates {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    const tex = new THREE.CanvasTexture(this.cv);
+    const tex = slimTexture(new THREE.CanvasTexture(this.cv));
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const o = {map: tex, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false};
     const mat = lit ? new THREE.MeshBasicMaterial({...o, toneMapped: false}) : new THREE.MeshStandardMaterial({...o, roughness: 0.6, metalness: 0, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12});

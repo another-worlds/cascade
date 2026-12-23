@@ -204,6 +204,7 @@ uniform float uPxK;        // pixels per radian of the view (lines / 2 tan(fov/2
 uniform mat4 uCutM;        // the scene to the frame of the place that stands in a cut
 uniform vec4 uCut;         // the cut in that frame: x0, z0, x1, z1 (empty: none)
 uniform vec4 uCut2;        // and another one
+uniform float uUnder;      // round a place with rooms under its yard: no skirts hang into them, metres
 varying vec3 vCol;
 varying vec4 vSurf;
 varying vec3 vN;
@@ -217,7 +218,8 @@ varying float vShadow;
 float dn(vec3 p, float metres) { return aNoise(p / metres); }
 void main() {
   // Under the port's body no ground is drawn: its shafts and halls go down there.
-  vec2 cutP = (uCutM * vec4(vView, 1.0)).xz;
+  vec3 cutL = (uCutM * vec4(vView, 1.0)).xyz; vec2 cutP = cutL.xz;
+  if (cutL.y < -0.25 && dot(cutP, cutP) < uUnder * uUnder) discard;
   if (cutP.x > uCut.x && cutP.x < uCut.z && cutP.y > uCut.y && cutP.y < uCut.w) discard;
   if (cutP.x > uCut2.x && cutP.x < uCut2.z && cutP.y > uCut2.y && cutP.y < uCut2.w) discard;
   #include <logdepthbuf_fragment>
@@ -460,6 +462,7 @@ export function createBody(world, bodyId, opts = {}) {
     uCutM: {value: new THREE.Matrix4()},
     uCut: {value: new THREE.Vector4(0, 0, 0, 0)},
     uCut2: {value: new THREE.Vector4(0, 0, 0, 0)},
+    uUnder: {value: 0},
     ...shadowUniforms,
     uRego: {value: isPlanet ? null : regolithTexture()},
   };

@@ -58,6 +58,7 @@ export function createWristband() {
       if (want === target) return;
       target = want;
       if (!want) { closedAt = X.m?.t ?? 0; apps[page]?.release?.(); return; }
+      ctx?.game.g.keys.delete('Mouse0'); ctx?.game.g.keys.delete('Mouse2'); // the arm goes up: the aim and the trigger go down
       if ((X.m?.t ?? 0) - closedAt > 90) { page = 0; history = []; }
       if (page === 0) cursor = [PW * 0.5, PH * 0.42];
       apps[page]?.open?.({byKey: page === 2, keep: true});
@@ -190,7 +191,8 @@ export function createWristband() {
     if (want) { k = Math.min(1, k + dt / RISE); if (k > 0.5) on = Math.min(1, on + dt / 0.17); } else { on = Math.max(0, on - dt / 0.11); if (on < 0.5) k = Math.max(0, k - dt / FALL); }
     glance = Math.max(0, glance - dt);
     const g = ctx?.game.g;
-    const look = !want && !ctx?.region?.hands?.quiet && (peekOn || (glance > 0 && g && !g.seated && !g.anim && !g.pose));
+    const arms = ctx?.region?.hands?.rig, busy = !!(arms?.two || arms?.cur?.both); // both hands are taken: no third arm
+    const look = !want && !busy && !ctx?.region?.hands?.quiet && (peekOn || (glance > 0 && g && !g.seated && !g.anim && !g.pose));
     pk += Math.max(-dt * 3.4, Math.min(dt * 3.4, (look ? 1 : 0) - pk));
     blink += dt;
     bob += dt * (g && !g.seated ? Math.min(3, Math.hypot(g.body?.vel?.[0] ?? 0, g.body?.vel?.[2] ?? 0)) : 0) * 2.6;

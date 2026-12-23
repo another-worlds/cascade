@@ -135,7 +135,7 @@ export function createWorks(R) {
     const beam = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 40, 1, true).translate(0, -0.5, 0).rotateX(Math.PI / 2), beamMaterial(1, 0xf2f6ff, 0.1));
     beam.position.set(...at); beam.renderOrder = 3; beam.userData.noCast = true; beam.userData.keep = true; root.add(beam);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(r * 1.12, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: {uC: {value: new THREE.Color(0.62, 0.62, 0.6)}},
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: {uC: {value: new THREE.Color(0.17, 0.17, 0.16)}},
       vertexShader: `varying vec2 vP;
 #include <common>
 #include <logdepthbuf_pars_vertex>
@@ -147,7 +147,7 @@ void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix
 #include <logdepthbuf_pars_fragment>
 void main() {
 #include <logdepthbuf_fragment>
-  float d = length(vP) / ${r.toFixed(2)}, a = (1.0 - smoothstep(0.86, 1.06, d)) * (0.62 + 0.38 * smoothstep(0.55, 0.95, d));
+  float d = length(vP) / ${r.toFixed(2)}, a = (1.0 - smoothstep(0.80, 1.06, d)) * (0.8 + 0.2 * smoothstep(0.5, 0.86, d));
   gl_FragColor = vec4(uC * a, a);
 #include <colorspace_fragment>
 }`,
@@ -248,7 +248,7 @@ void main() {
     W.beam.scale.set(D.light.r * 0.92, D.light.r * 0.92, len);
     W.disc.position.set(p[0], 0.045, p[1]);
     const hot = (S.light ?? 0) > 0.02;
-    W.disc.material.uniforms.uC.value.setRGB(0.62 + (hot ? 0.3 : 0), hot ? 0.4 : 0.62, hot ? 0.3 : 0.6);
+    W.disc.material.uniforms.uC.value.setRGB(hot ? 0.36 : 0.17, hot ? 0.13 : 0.17, hot ? 0.09 : 0.16);
     // The alarm.
     const al = S.alarm ? Math.max(0, Math.sin(t * 5.2)) : 0;
     for (const q of W.alarm) { q.m.material.color.setRGB(0.12 + 2.2 * al, 0.01 + 0.1 * al, 0.01 + 0.06 * al); q.l.intensity = 14 * al; }

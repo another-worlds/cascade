@@ -8,6 +8,7 @@ import {model, glowing} from '../../models.mjs';
 import {glowSprite} from '../../outpost.mjs';
 import {POSES as FOLK} from '../../people.mjs';
 import {POSES, makeHandQ as handQ, mirrorQ, easeIO} from '../hands/rig.mjs';
+import {FLAG} from '../vehicles.mjs';
 
 const TAU = Math.PI * 2, STRIDE = 1.5;
 const turn = (a) => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
@@ -123,6 +124,26 @@ export function createCast(R) {
     return out;
   }
 
+  // ----- the siren's two lights on the roof, in turn: seen from a kilometre
+  const SIREN = [[-0.6, 2.62, -0.3], [0.6, 2.62, -0.3]], FLASH = [new THREE.Color(0.28, 0.6, 1.7), new THREE.Color(1.8, 0.16, 0.1)];
+  const sirens = Array.from({length: 6}, (_, i) => { const s = glowSprite(FLASH[i % 2], 1, 0.95); s.visible = false; s.userData.noCast = true; s.name = 'law-siren'; view.scene.add(s); return s; });
+  function drawSirens(eye) {
+    let n = 0;
+    for (const c of R.vehicles.cars) {
+      if (n >= sirens.length) break;
+      if (!c || !(c.flags & FLAG.siren) || c.flags & (FLAG.hidden | FLAG.wreck) || c.d > 4000) continue;
+      const inside = R.vehicles.riding?.i === c.idx;
+      for (const s of [0, 1]) {
+        const o = sirens[n++], f = (g.t * 1.2 + s * 0.5) % 1;
+        o.visible = !inside && (f < 0.17 || (f > 0.23 && f < 0.46));
+        if (!o.visible) continue;
+        const p = sub(R.vehicles.toSys(c, SIREN[s]), eye);
+        o.position.set(p[0], p[1], p[2]); o.scale.setScalar(Math.max(1.1, c.d * 0.03));
+      }
+    }
+    for (; n < sirens.length; n++) sirens[n].visible = false;
+  }
+
   // ----- shots of the patrol
   const fx = new THREE.Group(); fx.name = 'law-shots'; view.scene.add(fx);
   const boltGeo = new THREE.CylinderGeometry(0.035, 0.035, 2.2, 8).rotateX(Math.PI / 2), boltMat = new THREE.MeshBasicMaterial({color: new THREE.Color(1, 0.72, 0.3).multiplyScalar(3), toneMapped: false});
@@ -154,7 +175,7 @@ export function createCast(R) {
   const X = V(1, 0, 0), Y = V(0, 1, 0), P = V(), q0 = new THREE.Quaternion(), qy = new THREE.Quaternion(), qx = new THREE.Quaternion();
   const UP = {w: [0.285, -0.055, -0.44], q: handQ([-0.06, 1, -0.12], [0, 0.1, 1])};
   const TIED = {w: [0.052, -0.265, -0.385], q: handQ([-0.16, 0.30, -0.94], [0.93, 0.30, -0.12])};
-  const LAP = {w: [0.052, -0.43, -0.40], q: handQ([-0.16, 0.12, -0.98], [0.90, 0.42, -0.1])};
+  const LAP = {w: [0.054, -0.325, -0.47], q: handQ([-0.16, 0.20, -0.97], [0.90, 0.42, -0.1])};
   let mode = null;
   /** A place in the body's own frame: it does not follow the head's nod. */
   function toHead(v, q, side) {
@@ -232,6 +253,7 @@ export function createCast(R) {
       }
       for (; i < lights.length; i++) lights[i].visible = false;
       drawShots(eye);
+      drawSirens(eye);
     },
     animate(dt) { drawCuffs(dt); },
     tools: {mad, D2R},

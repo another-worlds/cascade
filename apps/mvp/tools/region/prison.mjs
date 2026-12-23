@@ -29,7 +29,7 @@ export function build() {
   P.building('gatehouse', {box: [-20, 38, -9, 48.6], h: 4, style: 'pr_guard'}, {gate_room: {box: [-19.4, 38.6, -9.6, 48], h: 3, name: 'Проходная'}},
     [P.porch('gate_lock', {side: 'N', at: -14.5, c: 38, wall: 0.6}), P.window('gate_window', {side: 'E', at: 43.6, c: -9, wall: 0.6, w: 4, y: 1.1, h: 1.3})]);
   P.terminal('prison_law', 'law', [-19.1, 1.45, 43.6], 'E', 'Проходная: дело', {wall: true});
-  P.npc('gate_clerk', -11.2, 46.2, 90, 'tablet', 'дежурный проходной', 'Отто Крамм');
+  P.npc('gate_clerk', -11.2, 46.2, 90, 'tablet', 'дежурный проходной', 'Отто Крамм', {figure: 'docker', staff: true});
   const way = roundPath([[2.3, G], [2.3, 46], [37, 20], [37, 0], [10, 0], [10, 18]]), out = roundPath([[10, 18], [10, 32], [-2.3, 47], [-2.3, G]]);
   P.dock('dock_1', 10, 18, way, out);
   P.solid('console', [13, 0, 17.6], [13.5, 1.1, 18.4], {id: 'loader_1_post', style: 'post', yaw: 90});
@@ -72,12 +72,12 @@ export function build() {
   P.solid('rail', [12.6, 0, -41.1], [31, 1.1, -41], {id: 'well_rail_n', style: 'pr_rail'});
   P.cuts.push([12.6, -41, 31, -38.6]);
   P.solid('counter', [24, 0, -30.6], [28, 1.05, -29.8], {id: 'guard_desk', style: 'counter'});
-  P.npc('prison_officer', 26, -31.6, 180, 'tablet', 'старший караула', 'лейтенант Хольм');
+  P.npc('prison_officer', 26, -31.6, 180, 'tablet', 'старший караула', 'лейтенант Хольм', {figure: 'mechanic', staff: true});
   P.diner('guard_diner', 38.6, -28, {things: [['cup', 0.3, 0.1]]});
   P.tap('guard_tap', 45.2, -32.6, 90, {price: 0});
   for (let i = 0; i < 3; i++) P.bed(`guard_bed_${i + 1}`, 34.2 + i * 4, -47.9, 0, {side: i % 2 ? -1 : 1});
   P.shelf('guard_weapons', 32, -30, 90, {w: 4, d: 0.5, name: 'Стойка караула', things: [['carbine', 0, -1.2], ['carbine', 0, -0.4], ['battery', 0, 0.6]]});
-  P.npc('prison_warden', 24, -46.6, 0, 'folded', 'начальник тюрьмы', 'Вальтер Рау');
+  P.npc('prison_warden', 24, -46.6, 0, 'folded', 'начальник тюрьмы', 'Вальтер Рау', {figure: 'coat', staff: true});
   P.zone('restricted', 'guards_zone', [10.8, 0, -49.2], [45.2, 3.6, -20.8], {org: 'garrison'});
 
   // ===== the convicts' level, 8 m down =====
@@ -117,7 +117,7 @@ export function build() {
   P.zone('air', 'stairwell_air', [12, L, -41], [31, 0, -38.6]);
   // Intake: the desk where a sentence is read, the box for the prisoner's things.
   P.solid('counter', [2, L, -38.4], [6, L + 1.05, -37.6], {id: 'intake_desk', style: 'counter'});
-  P.npc('intake_guard', 4, -36.6, 0, 'tablet', 'приёмщик', 'капрал Освальд', {y: L});
+  P.npc('intake_guard', 4, -36.6, 0, 'tablet', 'приёмщик', 'капрал Освальд', {y: L, figure: 'docker', staff: true});
   P.locker('intake_locker', -2.4, -36, -90, {y: L, owner: 'player', name: 'Изъятое'}); P.locker('intake_locker_2', -2.4, -35.3, -90, {y: L});
   P.spot('stand', 'intake_mark', [2.6, L, -42], {yaw: 180, name: 'Встать на отметку'});
   // Cells: a bed and a shelf in each.
@@ -126,16 +126,21 @@ export function build() {
   P.diner('prison_diner1', -31, -31, {y: L, w: 2, d: 0.9, things: [['cup', 0.5, 0.1], ['ration', -0.4, 0]]});
   P.diner('prison_diner2', -31, -27, {y: L, w: 2, d: 0.9, things: [['cup', -0.5, 0.1]]});
   P.diner('prison_diner3', -24.4, -31, {y: L, w: 2, d: 0.9, things: [['ration', 0.4, 0]]});
+  P.diner('prison_diner4', -24.4, -27, {y: L, w: 2, d: 0.9, things: [['cup', 0.5, 0.1], ['ration', -0.4, 0]]});
+  P.diner('prison_diner5', -18.6, -31, {y: L, w: 2, d: 0.9, things: [['cup', -0.4, -0.1]]});
+  P.diner('prison_diner6', -19, -27, {y: L, w: 2, d: 0.9, things: []});
   P.tap('prison_tap', -36, -34, -90, {y: L, price: 0.5});
   P.terminal('prison_desk', 'prison', [-12.3, L + 1.45, -33], 'W', 'Стол заключённого', {wall: true, floor: L});
   P.terminal('prison_vend', 'prison', [-12.3, L + 1.45, -29.6], 'W', 'Ларёк', {wall: true, floor: L});
   P.solid('counter', [-16.4, L, -27.4], [-13, L + 1.05, -26.6], {id: 'vendor_counter', style: 'counter'});
-  P.npc('prison_vendor', -14.6, -25.4, 0, 'folded', 'ларёчник', 'дядя Мих', {y: L});
-  P.npc('convict_1', -31.4, -31.79, 180, 'sit', 'заключённый', 'Рыжий Эд', {y: L, seat: 'prison_diner1_1', convict: true});
-  P.npc('convict_2', -24.8, -30.21, 0, 'sit', 'заключённая', 'Вера Шип', {y: L, seat: 'prison_diner3_3', convict: true});
-  P.npc('convict_3', -30.4, 1, 90, 'work', 'заключённый', 'Молчун', {y: L, convict: true});
-  P.npc('convict_4', -23.6, 8, -90, 'work', 'заключённый', 'Тощий Гай', {y: L, convict: true});
-  P.npc('convict_5', -37.4, -42.6, 100, 'lean', 'заключённый', 'Старик Лом', {y: L, convict: true});
+  P.npc('prison_vendor', -14.6, -25.4, 0, 'folded', 'ларёчник', 'дядя Мих', {y: L, figure: 'mechanic', convict: true});
+  P.npc('convict_1', -31.4, -31.79, 180, 'sit', 'заключённый', 'Рыжий Эд', {y: L, seat: 'prison_diner1_1', figure: 'mechanic', convict: true});
+  P.npc('convict_2', -24.8, -30.21, 0, 'sit', 'заключённая', 'Вера Шип', {y: L, seat: 'prison_diner3_3', figure: 'woman', convict: true});
+  P.npc('convict_6', -19, -31.79, 180, 'sit', 'заключённый', 'Профессор', {y: L, seat: 'prison_diner5_1', figure: 'mechanic', convict: true});
+  P.npc('convict_7', -24.8, -26.21, 0, 'sit', 'заключённый', 'Братец Тук', {y: L, seat: 'prison_diner4_3', figure: 'mechanic', convict: true});
+  P.npc('convict_3', -30.4, 1, 90, 'work', 'заключённый', 'Молчун', {y: L, figure: 'stoker', convict: true});
+  P.npc('convict_4', -23.6, 8, -90, 'work', 'заключённый', 'Тощий Гай', {y: L, figure: 'mechanic', convict: true});
+  P.npc('convict_5', -37.4, -42.6, 100, 'lean', 'заключённый', 'Старик Лом', {y: L, figure: 'mechanic', convict: true});
   // The mine: veins on both sides, the hopper by the door.
   [[-32, -12, 1], [-32, 1, 1], [-32, 12, 1], [-22, -6, -1], [-22, 8, -1]].forEach(([x, z, s], i) => P.spot('face', `face_${i + 1}`, [x, L + 1.35, z], {normal: [s, 0, 0], good: 'ore_fe', size: [2.4, 1.8]}));
   [[-34, 27, 1], [-34, 35, 1], [-20, 31, -1], [-20, 40, -1]].forEach(([x, z, s], i) => P.spot('face', `far_face_${i + 1}`, [x, L + 1.35, z], {normal: [s, 0, 0], good: 'ore_ti', size: [2.4, 1.8], rich: true}));

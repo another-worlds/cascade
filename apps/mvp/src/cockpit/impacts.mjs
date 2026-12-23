@@ -157,16 +157,29 @@ export function createImpacts({core, game, view, work}) {
   const v3 = new THREE.Vector3();
   const broken = new Map(); // id → {s, panel}
   let lastEye = game.eyeWorld().slice();
-  function lampAt(at) {
+  /** The light source with the smallest `far(its place)`, a number or null. */
+  function lampBy(far) {
     let best = null;
     for (const kind of ['point', 'spot']) view.lamps.sources[kind].forEach((s, i) => {
       if (s.name === 'impact-lamp' || !(s.intensity > 0) || !s.visible) return;
       for (let q = s; q; q = q.parent) if (q === view.ship.group || q.name === 'guards') return;
       s.getWorldPosition(v3);
-      const d = Math.hypot(v3.x + lastEye[0] - at[0], v3.y + lastEye[1] - at[1], v3.z + lastEye[2] - at[2]);
-      if (d < 3.4 && (!best || d < best.d)) best = {s, d, id: `${kind}:${i}`};
+      const d = far([v3.x + lastEye[0], v3.y + lastEye[1], v3.z + lastEye[2]]);
+      if (d != null && (!best || d < best.d)) best = {s, d, id: `${kind}:${i}`};
     });
     return best;
+  }
+  const lampAt = (at) => lampBy((p) => { const d = dist(p, at); return d < 3.4 ? d : null; });
+  /** The lamp whose light the bolt crossed close to the wall it hit: a room
+   *  baked as one mesh has no glowing part of its own (ADR 0058). */
+  function lampCrossed(from, to) {
+    const d = norm(sub(to, from)), len = dist(from, to);
+    return lampBy((p) => {
+      const along = dot(sub(p, from), d);
+      if (along < 0.5 || along > len + 0.5 || len - along > 1.8) return null;
+      const off = dist(p, mad(from, d, along));
+      return off < 0.35 ? off : null;
+    });
   }
   // The places' glowing meshes: a bolt that goes through one bursts it.
   const glows = new Map();
@@ -192,9 +205,10 @@ export function createImpacts({core, game, view, work}) {
   }
   function tryLamp(i, t) {
     if (i.on !== 'wall' && i.on !== 'ground') return;
-    const spot = glowing(i.from ?? game.eyeWorld(), i.at);
-    if (!spot) return;
-    const l = lampAt(spot.at) ?? {id: `glow:${spot.at.map((v) => v.toFixed(1)).join(',')}`, s: null};
+    const from = i.from ?? game.eyeWorld(), glass = glowing(from, i.at);
+    const l = glass ? lampAt(glass.at) ?? {id: `glow:${glass.at.map((v) => v.toFixed(1)).join(',')}`, s: null} : lampCrossed(from, i.at);
+    if (!l) return;
+    const spot = glass ?? {at: i.at, n: i.normal};
     const r = JSON.parse(core.act(JSON.stringify({kind: 'lamp_hit', lamp: l.id, at: i.at, actor_pos: game.eyeWorld()})));
     if (!r.ok) return;
     S.lamps++;
