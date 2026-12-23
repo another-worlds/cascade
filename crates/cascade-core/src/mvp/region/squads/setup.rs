@@ -47,11 +47,32 @@ impl World {
             self.squad_free_car(i);
         }
         for i in 0..self.region.fleet.cars.len() {
-            if self.region.fleet.cars[i].id.starts_with("sp_") {
-                self.fleet_hide(i);
+            let c = &self.region.fleet.cars[i];
+            if c.id.starts_with("sp_") && !c.hidden {
+                self.squad_free_car(i);
             }
         }
         self.region.squads.raid_next = self.t + self.region.squads.cfg.raids.first_s;
+    }
+
+    /// A start of the debugger finds goods in the stores, however long it was
+    /// played before: what the column and a raid's truck will ask for is
+    /// brought there from outside, by name.
+    fn squads_fill(&mut self) {
+        let cfg = self.region.squads.cfg.convoy.clone();
+        let mut need: std::collections::BTreeMap<&str, f64> = std::collections::BTreeMap::new();
+        for good in cfg.load.iter().flatten() {
+            *need.entry(good).or_default() += 1.0;
+        }
+        for (good, n) in need {
+            let have = |w: &World, s: &String| w.net_stock(s, good).floor();
+            let mut miss = n - cfg.stores.iter().map(|s| have(self, s)).sum::<f64>();
+            for s in &cfg.stores {
+                if miss > 0.0 {
+                    miss -= self.net_give(s, good, miss, "отладчик: склад");
+                }
+            }
+        }
     }
 
     /// The convoy on its road, the leading truck `before` metres before the
@@ -59,6 +80,7 @@ impl World {
     fn convoy_at(&mut self, before: f64) -> Option<()> {
         self.squads_rocks();
         self.squads_none();
+        self.squads_fill();
         self.story_begin("convoy").ok()?;
         self.story_done("take:convoy");
         let cfg = self.region.squads.cfg.convoy.clone();
@@ -96,6 +118,7 @@ impl World {
             // Before the garrison's board: the story has begun, its job waits to be taken.
             "start" => {
                 self.squads_none();
+                self.squads_fill();
                 let _ = self.story_begin("convoy");
                 Some(json!({"car": car}))
             }
@@ -188,16 +211,8 @@ impl World {
     fn squads_raid_setup(&mut self) -> Option<Value> {
         self.squads_rocks();
         self.squads_none();
-        let site = "amb2";
-        let def = self
-            .region
-            .squads
-            .sites
-            .iter()
-            .find(|s| s.def.id == site)?
-            .def
-            .clone();
-        self.patrol_near(&def.road, def.at - 420.0);
+        // Two kilometres away: the first minutes are the player's.
+        self.patrol_near("r4", 1870.0);
         if let Some(p) = self
             .region
             .squads
@@ -208,7 +223,8 @@ impl World {
             let id = p.group.clone();
             self.squad_order(&id, SquadOrder::Hold);
         }
-        let at = self.raid_now(site)?;
+        self.squads_fill();
+        let at = self.raid_now("amb2")?;
         Some(json!({"x": at[0], "z": at[1]}))
     }
 }

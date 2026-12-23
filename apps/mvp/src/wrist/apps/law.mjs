@@ -88,7 +88,7 @@ export function createLawApp(X) {
       } else if (l.fine > 0) {
         const can = m.wallet >= l.fine && !held;
         ui.text('Штраф', x + 28, y + 206, T.xs, C.dim, {weight: 500}); ui.text(credits(l.fine), x + 28, y + 242, T.m, C.amber, {weight: 650});
-        X.button(ui, {id: 'law:pay', x: x + w - 262, y: y + h1 - 78, w: 238, h: 56, text: can ? 'Оплатить' : `не хватает ${credits(l.fine - m.wallet)}`, icon: can ? 'credit' : null, main: can, disabled: !can, onPress: can ? () => pay() : null});
+        X.button(ui, {id: 'law:pay', x: x + w - 262, y: y + h1 - 78, w: 238, h: 56, text: can ? 'Оплатить' : held ? 'под стражей' : `не хватает ${credits(l.fine - m.wallet)}`, icon: can ? 'credit' : null, main: can, disabled: !can, onPress: can ? () => pay() : null});
       } else ui.text(l.quiet > 0 ? `Ретранслятор молчит ещё ${span(l.quiet)}: не сдадут.` : bad ? 'Скройтесь из виду: след остывает.' : 'Штрафов нет.', x + 28, y + 226, T.xs, l.quiet > 0 ? C.green : C.soft, {weight: 500, max: w - 56});
     });
     const y2 = y + h1 + 18, h2 = h - h1 - 18, list = l.crimes;
@@ -116,7 +116,7 @@ export function createLawApp(X) {
   }
 
   return {
-    id: 'law', title: 'Допуск', icon: 'law',
+    id: 'law', title: 'Допуск', icon: 'law', tellsLaw: true,
     badge: () => (m.law().fine > 0 ? 1 : 0),
     open(o = {}) { if (!o.keep) sel = null; X.dirty(); },
     draw(ui, b) {

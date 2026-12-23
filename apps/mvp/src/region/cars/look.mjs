@@ -4,7 +4,7 @@
 // painted signs, and the halos of the lamps. A livery is a set of colours, so
 // all vehicles of all liveries share their programs and their shapes.
 import * as THREE from 'three';
-import {SURFACES, NAMES, LIVERY, LAMPS} from './surfaces.mjs';
+import {SURFACES, NAMES, INDEX, LIVERY, LAMPS} from './surfaces.mjs';
 import {drawSigns} from './signs.mjs';
 
 const N = NAMES.length, L = LAMPS.length, DENTS = 8;
@@ -37,17 +37,22 @@ export function ownUniforms(dents = []) {
     uDmg: {value: new THREE.Vector4(0, 0, 0, 0)}, // dents 0…1, soot 0…1, burnt 0…1, −
     uCabin: {value: 0.0},
     uRoom: {value: new THREE.Vector3()}, // the cabin's lamps on the walls
+    uMine: {value: 0}, // 1: the one in the driver's seat is the player, his plates are his own
   };
 }
 
+/** The player's plates and lines, as on his sleeves (hands/rig.mjs). */
+const MINE = ['#6a747f', '#e8752a'].map((v) => { const c = new THREE.Color(v); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; });
 const VERT_PARS = /* glsl */`#include <common>
 attribute vec4 aTag;
-uniform vec4 uPalA[${N}]; uniform vec4 uPalB[${N}]; uniform vec3 uLamp[${L}];
+uniform vec4 uPalA[${N}]; uniform vec4 uPalB[${N}]; uniform vec3 uLamp[${L}]; uniform float uMine;
 flat varying vec4 vPalA; flat varying vec2 vPalB; flat varying vec3 vGlow; varying float vOpen; varying float vLit; varying vec3 vRest; varying vec3 vRestN; flat varying mat3 vTurn;`;
 const VERT_MAIN = /* glsl */`#include <begin_vertex>
 {
   int id = int(aTag.x + 0.5);
-  vPalA = uPalA[id]; vec4 b = uPalB[id]; vPalB = b.xy; vGlow = uLamp[int(b.z + 0.5)];
+  vPalA = uPalA[id]; vec4 b = uPalB[id];
+  if (uMine > 0.5) { if (id == ${INDEX.coat}) vPalA.rgb = ${MINE[0]}; else if (id == ${INDEX.stripe}) vPalA.rgb = ${MINE[1]}; }
+  vPalB = b.xy; vGlow = uLamp[int(b.z + 0.5)];
   vOpen = aTag.y / 255.0; vLit = aTag.w * aTag.w / 65025.0; vRest = position; vRestN = normal;
   #ifdef USE_SKINNING
     vTurn = normalMatrix * mat3(skinMatrix);

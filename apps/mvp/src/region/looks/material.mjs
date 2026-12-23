@@ -133,7 +133,13 @@ const COLOR = /* glsl */`
     vec2 d = vec2(kq.x + kq.y, kq.x - kq.y) * 0.7071; float wr = max(lkL(lkP(d.x, 0.075), 0.0045, fwidth(d.x)), lkL(lkP(d.y, 0.075), 0.0045, fwidth(d.y))) * (1.0 - smoothstep(0.006, 0.022, kfw));
     kc = mix(kc, vec3(0.30, 0.31, 0.32), wr * 0.8); kRough = mix(kRough, 0.45, wr);
   } else if (${is('rock')}) {
-    kc *= 0.70 + 0.34 * kn1.x + 0.30 * kn2.x; kBump = texture2D(uKitNoise, kq * 0.6).x * 3.0 + kn2.y; kBumpK = 0.02 * (1.0 - smoothstep(0.02, 0.12, kfw));
+    // Blocks of two or three metres with thin cracks between them, open here and closed there, each a shade of its own; faint beds across.
+    float fr = 1.0 - smoothstep(0.05, 0.22, kfw); vec2 w = vec2(texture2D(uKitNoise, kq * 0.021 + 0.13).x, texture2D(uKitNoise, kq * 0.021 + 0.61).x) * 1.5 + vec2(0.1, -0.1) * kn1.x;
+    vec3 s = lkStones(vec2(0.94 * kq.x - 0.34 * kq.y, 0.34 * kq.x + 0.94 * kq.y) * vec2(0.30, 0.52) + w);
+    float th = 0.35 + 0.65 * smoothstep(0.35, 0.62, kn1.x), cr = (1.0 - smoothstep(0.004, 0.035, s.y)) * fr * th;
+    kc *= (0.70 + 0.34 * kn1.x + 0.30 * kn2.x) * mix(1.0, 0.90 + 0.20 * s.z, fr) * (1.0 - 0.42 * cr);
+    if (kn.y < 0.75) kc *= 1.0 + 0.06 * sin(kq.y * 5.1 + w.x * 6.0) * fr;
+    kOcc = 1.0 - 0.35 * cr; kBump = texture2D(uKitNoise, kq * 0.6).x * 3.0 + kn2.y + 2.2 * smoothstep(0.0, 0.07, s.y) * fr * th; kBumpK = 0.02 * (1.0 - smoothstep(0.02, 0.12, kfw));
   } else if (${is('quilt')}) {
     // Coated cloth under pressure: welded seams, small creases across them.
     kc *= 0.93 + 0.12 * kn1.x;
@@ -181,7 +187,9 @@ export function lookMaterial(id, u, {glass = false} = {}) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (kBumpK > 0.0) normal = kitBump(normal, kBump, kBumpK);')
       // The page mirrors one studio with a big lamp for everything: only metal may show it, the rest keeps a sheen as bright as its own light, or a white pool lies on every floor and ceiling.
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-  { vec3 s = reflectedLight.indirectSpecular; float top = 0.03 + 0.28 * dot(vKl, vec3(0.3, 0.55, 0.15)), m = max(s.r, max(s.g, s.b)); reflectedLight.indirectSpecular = s * mix(top / (top + m), 1.0, metalnessFactor); }`)
+  { vec3 s = reflectedLight.indirectSpecular, q = normalize(cross(dFdx(vKp), dFdy(vKp))); if (dot(q, uKitEye - vKp) < 0.0) q = -q;
+    // A ceiling mirrors the floor and not the lamps.
+    float down = smoothstep(0.5, 0.95, -q.y), top = (0.03 + 0.28 * dot(vKl, vec3(0.3, 0.55, 0.15))) * (1.0 - 0.88 * down), m = max(s.r, max(s.g, s.b)); reflectedLight.indirectSpecular = s * mix(top / (top + m), 1.0 - 0.8 * down, metalnessFactor); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   if (${is('room')}) { vec3 q = normalize(cross(dFdx(vKp), dFdy(vKp))); if (dot(q, uKitEye - vKp) < 0.0) q = -q; totalEmissiveRadiance += kitRoom(vKp, normalize(vKp - uKitEye), q); }
   else totalEmissiveRadiance += diffuseColor.rgb * kGlow;`)

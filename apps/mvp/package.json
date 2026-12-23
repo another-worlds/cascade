@@ -5,5 +5,8 @@
   "devDependencies": {
     "esbuild": "0.25.10",
     "three": "0.186.1"
+  },
+  "scripts": {
+    "bundle": "esbuild src/main.mjs --bundle --format=esm --minify --target=es2022 --loader:.glb=file --loader:.bin=file --loader:.webp=file --asset-names=models/[name]-[hash] --outfile=dist/main.js"
   }
 }

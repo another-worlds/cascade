@@ -42,32 +42,34 @@ export function createSquads(R) {
     if (g.pose || g.anim || g.seated) return null;
     const mend = st().convoy?.mend;
     if (mend) {
-      if (!mend.kit) cands.push({kind: 'kit', p: mend.kit_at, r: 0.38, reach: 2.75});
-      cands.push({kind: 'wheel', p: mend.at, r: 0.62, reach: 2.75});
+      // They answer from farther away than the hands reach: the look finds them first.
+      if (!mend.kit) cands.push({kind: 'kit', p: mend.kit_at, r: 0.38, reach: SEEN});
+      cands.push({kind: 'wheel', p: mend.at, r: 0.62, reach: SEEN});
     }
     // The crates of a truck that raiders have stopped.
     for (const r of st().raids ?? []) {
       if (r.phase !== 'fight' && r.phase !== 'leave') continue;
       const c = R.vehicles.byId(r.truck);
-      if (!c || c.d > 10 || Math.abs(c.v) > 0.4) continue;
+      if (!c || Math.abs(c.v) > 0.4 || dist(c.pos, R.game.eyeWorld()) > 12) continue;
       const load = R.vehicles.st(c.id)?.load ?? [];
       load.forEach((good, cell) => { const p = good && R.vehicles.cellPos(c.id, cell); if (p) cands.push({kind: 'rob', p, r: 0.6, reach: 3.05, car: c.id, cell, good}); });
     }
     for (const m of people.list) if (m.pose === POSE.giveUp && !(m.flags & 8) && m.d < 6) cands.push({kind: 'disarm', p: mad(m.pos, R.geo.axes(...R.geo.xz(m.pos))[1], 1.0), r: 0.5, reach: 2.6, m});
     return cands.length ? R.gaze(cands) : null;
   }
-  const JOB = 2.8;
+  const JOB = 2.8, HANDS = 2.75, SEEN = 4.5;
 
   function press(code) {
     if (code !== 'KeyE') return false;
     const t = look();
     if (!t) return false;
+    if ((t.kind === 'kit' || t.kind === 'wheel') && t.d > HANDS) return true;
     if (t.kind === 'kit') { if (R.act('squad_kit', {}, t.p, 2.9).ok) R.sfx('clink', {gain: 0.6, at: t.p}); return true; }
     if (t.kind === 'wheel') {
       const mend = st().convoy.mend;
       if (!mend.kit) { R.act('squad_mend', {}, t.p, 2.9); return true; }
       const job = mend.job;
-      return R.hold(`mend${job}`, JOB, () => { const r = R.act('squad_mend', {}, t.p, 2.9); if (r.ok) R.sfx(job === 1 ? 'clunk' : 'clank', {gain: 0.6, at: t.p}); }, {keep: () => { const q = look(); return q?.kind === 'wheel' && st().convoy?.mend?.job === job; }});
+      return R.hold(`mend${job}`, JOB, () => { const r = R.act('squad_mend', {}, t.p, 2.9); if (r.ok) R.sfx(job === 1 ? 'clunk' : 'clank', {gain: 0.6, at: t.p}); }, {keep: () => { const q = look(); return q?.kind === 'wheel' && q.d <= HANDS && st().convoy?.mend?.job === job; }});
     }
     if (t.kind === 'rob') return R.hold(`rob${t.car}/${t.cell}`, 1.5, () => { if (R.act('squad_rob', {car: t.car, cell: t.cell}, t.p, 3.2).ok) R.sfx('clunk', {gain: 0.7, at: t.p}); }, {keep: () => { const q = look(); return q?.kind === 'rob' && q.cell === t.cell; }});
     if (t.kind === 'disarm') {
@@ -80,11 +82,12 @@ export function createSquads(R) {
   function prompt() {
     const t = look();
     if (!t) return null;
-    if (t.kind === 'kit') return ['E — взять ключ и домкрат', 'ящик «Рыси»'];
+    if (t.kind === 'kit') return t.d > HANDS ? ['Ящик «Рыси»: ключ и домкрат', 'подойдите ближе'] : ['E — взять ключ и домкрат', 'ящик «Рыси»'];
     if (t.kind === 'rob') { const k = R.holdK(`rob${t.car}/${t.cell}`); return [`E — снять ящик: ${(R.data.goods?.[t.good]?.name ?? t.good).toLowerCase()}`, k ? R.squares(k) : 'чужой груз']; }
     if (t.kind === 'wheel') {
       const mend = st().convoy.mend, k = R.holdK(`mend${mend.job}`), what = mend.jobs[mend.job] ?? 'Колесо на месте';
       if (!mend.kit) return ['Колесо пробито', 'ключ и домкрат — в ящике «Рыси», справа на борту'];
+      if (t.d > HANDS) return ['Пробитое колесо', 'подойдите ближе'];
       return [`E — ${what.charAt(0).toLowerCase()}${what.slice(1)}`, k ? R.squares(k) : `шаг ${Math.min(3, mend.job + 1)} из ${mend.jobs.length}`];
     }
     const k = R.holdK(`arm${t.m.group}/${t.m.n}`), who = person(t.m);
@@ -111,7 +114,7 @@ export function createSquads(R) {
       test(mad(m.pos, qrot(c.q, [0, 1, 0]), 0.95), 0.7, m.side > 0.5 ? 'Ржавый' : 'свой', m.side > 0.5);
     }
     for (const v of R.vehicles.cars) {
-      if (!v || v.idx === c.idx || v.d > 720 || (v.flags & (R.vehicles.FLAG.hidden | R.vehicles.FLAG.wreck))) continue;
+      if (!v || v.idx === c.idx || (v.flags & (R.vehicles.FLAG.hidden | R.vehicles.FLAG.wreck))) continue;
       test(add(v.pos, qrot(v.q, [0, 1.2, 0])), 1.8, KIND[v.kind] ?? v.def.short, v.owner === 'raiders' || v.livery === 'rust');
     }
     return (T.target = best);
@@ -128,7 +131,7 @@ export function createSquads(R) {
     else if (f.kind === 'turret_cool') R.sfx('sqHot', {gain: 0.6, on: false});
     else if (f.kind === 'convoy_mend') wheel.job(d.job);
     else if (f.kind === 'vehicle_wreck') burn.wreck(d.vehicle);
-    else if (f.kind === 'vehicle_hit' && d.vehicle === R.vehicles.riding?.car.id && d.by && !['bump', 'landing', 'wall'].includes(d.by)) {
+    else if (f.kind === 'vehicle_hit' && d.vehicle === R.vehicles.riding?.car.id && d.by && !['удар', 'жёсткое приземление'].includes(d.by)) {
       // In the seat a hit is a knock in the plates, a heavy one throws the head.
       const k = Math.min(1, (d.damage ?? 1) / 26), r = () => Math.random() - 0.5;
       R.sfx('sqHull', {gain: 0.3 + 0.6 * k, big: k > 0.5});
@@ -138,7 +141,7 @@ export function createSquads(R) {
 
   // ---- the debugger's starts
   const S = {scenario: 'story_convoy', group: 'district'};
-  const road = (id, s, right) => { const i = R.roads.list?.findIndex((r) => r.id === id) ?? -1; if (i < 0) return null; const p = R.roads.pointAt(i, s), y = p.yaw; return [p.x + Math.cos(y) * right, p.z - Math.sin(y) * right]; };
+  const road = (id, s, right) => { const i = (R.data.roads ?? []).findIndex((r) => r.id === id); if (i < 0) return null; const p = R.roads.pointAt(i, s), y = p.yaw; return [p.x + Math.cos(y) * right, p.z - Math.sin(y) * right]; };
   const jumps = [
     {id: 'story-convoy', label: 'Конвой: доска заставы', group: 'stories', scenario: 'story_convoy', stage: 'start', at: {place: 'garrison', terminal: 'garrison_jobs'}},
     {...S, id: 'convoy-ambush', label: 'Конвой: у пулемёта «Рыси», 200 м до засады', stage: 'ambush', at: {car: 'v_apc1', seat: 1}},
@@ -152,6 +155,8 @@ export function createSquads(R) {
     ahead: 1,
     people, shots, stones, burn, jumps, press, prompt, fact, aimAt, names,
     get state() { return st(); },
+    /** Is it the armoured car whose crew rides with the player? */
+    mates(id) { const c = st().convoy; return c?.car === id && ['road', 'fight', 'mend', 'on'].includes(c.phase); },
     onGunner(on, car) { T.gunner = on ? car : null; T.target = null; T.at = -1; if (on) R.sfx('powerUp', {gain: 0.25}); },
     step(dt) { read(); wheel.step(dt); burn.step(dt); shots.step(dt); },
     draw(eye, camQ, dt) {

@@ -57,17 +57,17 @@ other games do it.
 - Only the player's account cannot go below zero. A node buys on credit without
   end, so nobody goes bankrupt.
 - **The ledger does not ask where a crate comes from that another part gives in.**
-  Two such sources are open. The 12 crates of the convoy are written in
-  `mvp-squads.json`, no store gives them. And when no truck of the network is near,
-  a raid makes a truck of its own and does not look at the answer of `net_take`:
-  if the store has refused, the six crates are still on the truck. At «Седловина»
-  it is always so, the truck carries crystals and «Горн» keeps none. Both make
-  mass out of nothing. ADR 0003 forbids it, and so does the vision («Масса, деньги
-  и энергия не берутся из воздуха»). They must be closed before the frame of the
-  MVP takes the network over.
+  Two such sources were open, both are closed. The 12 crates of the convoy and the
+  load of the truck that a raid makes of its own now come out of the sender's store
+  through `net_take` (`convoy_crate` in `squads/convoy.rs`, `raid_load` in
+  `squads/raid.rs`). What is short is another good that the store can spare, or the
+  cell stays empty; when the sender has nothing to send, there is no raid at that
+  place. What nobody can keep, and what burns with a truck, is the fact
+  `cargo_lost`. A start of the debugger fills the stores by name, never the trucks.
 - A lost truck comes back after 8 minutes: the same vehicle, whole again, in a dock
-  of the hub, when nobody is within 350 m of the wreck and of the dock. It costs
-  nobody anything, and by the letter of WORLD-2 a thing must not jump.
+  of the hub, when nobody is within 350 m of the wreck and of the dock. The hub pays
+  the garage of the settlement a tenth of the truck's price for the repair. By the
+  letter of WORLD-2 a thing must not jump.
 
 ## How it was checked
 
@@ -85,6 +85,7 @@ now waits for him, and the test compares the price with the price before.
   `the_player_buys_loads_and_sells_crates`, `a_freight_job_is_loaded_carried_and_paid`,
   `a_lost_truck_leaves_its_crates_and_a_new_one_comes`.
 - `squads/tests.rs`: `a_truck_of_the_network_is_stopped_robbed_and_goes_on` (the
-  ledger exact after a robbery), `a_raid_far_away_costs_crates_and_a_patrol_saves_them`.
+  ledger exact after a robbery), `a_raid_far_away_costs_crates_and_a_patrol_saves_them`,
+  `the_crates_of_our_own_trucks_are_somebodys`, `an_empty_store_loads_no_truck`.
 - The page's bots are `apps/mvp/tools/route-trade.mjs` and `story-water.mjs`
   (ADR 0065).

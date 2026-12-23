@@ -2031,6 +2031,7 @@ impl World {
             ..Said::default()
         };
         self.law_rep("garrison", 70, "помощь посту");
+        self.debug_credits(200);
         let desks = self.places.terminals_of("law");
         let desk = ["settlement", "garrison"]
             .iter()

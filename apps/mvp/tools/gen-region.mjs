@@ -28,7 +28,9 @@
 //   post only), `slide` the rollers from a dock's port down into the hall.
 // - What only looks, with no body, is `deco`: `zone` (a field on the floor:
 //   `text`, `fill`, `planks`), `guide` (a coloured line to a door), `hang` (a
-//   board under a ceiling), `sparks`, `floormark`, `stripe`. A kind or a
+//   board under a ceiling), `sparks`, `floormark`, `stripe`, `waysign`
+//   (`lines` with arrows; `k` its size; `hang` the height of the roof it
+//   hangs from; one on legs gets hidden solids beside it). A kind or a
 //   `style` is drawn in src/region/machines.mjs, halls.mjs, parts.mjs or
 //   pieces.mjs; the life on the walls of a room comes by itself (walls.mjs).
 //
