@@ -647,6 +647,15 @@ node tools\route-showcase.mjs dist $env:TEMP\bot-show --live    # маршрут
 браузера и видеокарты (`tools/node-page.mjs`): все проверки те же, снимков
 нет. Для времени кадра и для звука нужен настоящий браузер.
 
+Собираются ли все шейдеры страницы, тоже видно без браузера: `shaders.mjs`
+проходит входы отладчика в Node и пишет тексты программ, `shaders.py`
+собирает их библиотекой Mesa без окна (Linux; в Windows — подсистема Linux):
+
+```sh
+node apps/mvp/tools/shaders.mjs /tmp/mvp /tmp/shaders.json          # --only=^look- : часть входов
+python3 apps/mvp/tools/shaders.py /tmp/shaders.json                 # код 1, если что-то не собралось
+```
+
 ## Бот работы
 
 `tools/route-work.mjs` проходит этапы 2–5 подряд настоящим вводом (клавиши,
