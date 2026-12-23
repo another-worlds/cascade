@@ -17,6 +17,7 @@ import {hashOf, PATTERN} from './looks/build.mjs';
 import {SCREEN} from './looks/common.mjs';
 import {slimGeometry, slimTexture} from './slim.mjs';
 import {lookMaterial, groundMaterial, DOORS} from './looks/material.mjs';
+import {withDark} from './daily/dark.mjs';
 import {fileBytes} from '../files.mjs';
 import {roomsAir, shut} from './air.mjs';
 import lightUrl from '../../models/looks_light.bin';
@@ -167,8 +168,9 @@ function halosOf(list) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSize;')
       .replace('gl_PointSize = size;', 'gl_PointSize = size * aSize;')
       // A little nearer to the eye than the lamp, so that its own glass does not cut the glow.
-      .replace('#include <project_vertex>', '#include <project_vertex>\n  mvPosition.xyz *= 1.0 - 0.22 / max(0.4, -mvPosition.z); gl_Position = projectionMatrix * mvPosition;')
-      .replace('gl_PointSize *= ( scale / - mvPosition.z );', 'gl_PointSize = min(gl_PointSize * (scale / -mvPosition.z), 420.0);');
+      .replace('#include <project_vertex>', '#include <project_vertex>\n  float lampOn = roomLight(mvPosition.xyz); mvPosition.xyz *= 1.0 - 0.22 / max(0.4, -mvPosition.z); gl_Position = projectionMatrix * mvPosition;')
+      .replace('gl_PointSize *= ( scale / - mvPosition.z );', 'gl_PointSize = min(gl_PointSize * (scale / -mvPosition.z), 420.0) * lampOn;');
+    withDark(sh, {vertex: true});
   };
   m.customProgramCacheKey = () => 'look-halo';
   const o = new THREE.Points(g, m);
@@ -444,7 +446,7 @@ export const JUMPS = [
   view('garrison-gate', '«Кордон»: ворота и вышка', 'garrison', 3, 60, [-14, 8, 10]),
   view('garrison-yard', '«Кордон»: двор', 'garrison', 6, 24, [-10, 3, -21]),
   view('garrison-duty', '«Кордон»: дежурная часть', 'garrison', -4, -26.4, [-11, 1.2, -31.5]),
-  view('garrison-mess', '«Кордон»: столовая', 'garrison', -15.6, -26.2, [-28, 0.9, -32.4]),
+  view('garrison-mess', '«Кордон»: столовая', 'garrison', -16.0, -26.6, [-28, 0.9, -32.4]),
   view('camp-gate', '«Семь ветров»: въезд, семь флагов', 'camp', 2, 44, [-4, 4.5, -16]),
   view('camp-fire', '«Семь ветров»: у грелки', 'camp', -1, 2, [-6.2, 1.1, -7]),
   view('camp-mess', '«Семь ветров»: кают-компания', 'camp', -8.6, -16.6, [-17.6, 0.8, -22.6]),

@@ -416,6 +416,8 @@ export function checkPlace(P, {flat = 0, roads = [], sizes = {}, floorOnly = fal
     const c0 = [t.pos[0] + f[0] * a, t.pos[2] + f[2] * a], c1 = [t.pos[0] + f[0] * b, t.pos[2] + f[2] * b], w = [Math.abs(f[2]) * 0.72, Math.abs(f[0]) * 0.72];
     solids.push({id: `${t.id} (kiosk)`, kind: 'kiosk', min: [Math.min(c0[0], c1[0]) - w[0], y, Math.min(c0[1], c1[1]) - w[1]], max: [Math.max(c0[0], c1[0]) + w[0], y + 2.2, Math.max(c0[1], c1[1]) + w[1]]});
   }
+  // Whoever stands there stops the body too (src/region/folk.mjs).
+  for (const s of P.spots) if (s.kind === 'npc' && s.pose !== 'sit' && s.pose !== 'walk' && !s.unseen) solids.push({id: `${s.id} (himself)`, kind: 'folk', who: s.id, min: [s.pos[0] - 0.22, s.pos[1], s.pos[2] - 0.22], max: [s.pos[0] + 0.22, s.pos[1] + 1.78, s.pos[2] + 0.22]});
   // ----- a coarse grid of solids
   const CELL = 4, grid = new Map(), key = (i, j) => i * 100003 + j;
   for (const s of solids) {
@@ -424,7 +426,8 @@ export function checkPlace(P, {flat = 0, roads = [], sizes = {}, floorOnly = fal
   }
   const near = (x, z) => grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? [];
   const inCut = (x, z) => P.cuts.some((c) => x > c[0] && x < c[2] && z > c[1] && z < c[3]);
-  const hits = (x, z, y, r) => near(x, z).find((s) => s.max[1] > y + BODY.step && s.min[1] < y + BODY.h && x + r > s.min[0] && x - r < s.max[0] && z + r > s.min[2] && z - r < s.max[2]);
+  // Beside a person or a loose body (bodies.mjs) one passes with his shoulders, 0.68 m; walls and furniture leave the whole metre.
+  const hits = (x, z, y, w, who = null) => near(x, z).find((s) => { const r = s.who || s.kind === 'body' ? Math.min(w, 0.34) : w; return (!who || s.who !== who) && s.max[1] > y + BODY.step && s.min[1] < y + BODY.h && x + r > s.min[0] && x - r < s.max[0] && z + r > s.min[2] && z - r < s.max[2]; });
   /** The heights one can stand at over (x, z). */
   const floorsAt = (x, z) => {
     const out = [];
@@ -495,7 +498,7 @@ export function checkPlace(P, {flat = 0, roads = [], sizes = {}, floorOnly = fal
     if (['npc', 'guard'].includes(s.kind)) {
       const h = stand(x, z, y + 0.05);
       if (h === null || Math.abs(h - y) > 0.06) bad.push(`${name}: no floor under the feet at ${s.pos}`);
-      const b = s.pose === 'sit' ? null : hits(x, z, y, 0.24);
+      const b = s.pose === 'sit' ? null : hits(x, z, y, 0.24, s.id);
       if (b) bad.push(`${name}: stands inside ${b.id}`);
       if (!reach(x, y, z, 1.3)) bad.push(`${name}: nobody can come to it (${s.pos})`);
       continue;
@@ -545,7 +548,7 @@ export function checkPlace(P, {flat = 0, roads = [], sizes = {}, floorOnly = fal
   function carHit(x, z, yaw, l, w, m) {
     const f = ahead(yaw), rt = [-f[1], f[0]], hl = l / 2 + m, hw = w / 2 + m, rad = Math.hypot(hl, hw);
     return solids.find((s) => {
-      if (s.ghost || s.min[1] > TRUCK.hei + 0.4 || s.max[1] < 0.16) return false;
+      if (s.ghost || s.who || s.min[1] > TRUCK.hei + 0.4 || s.max[1] < 0.16) return false;
       if (s.min[0] > x + rad || s.max[0] < x - rad || s.min[2] > z + rad || s.max[2] < z - rad) return false;
       // The box's corners against the car's axes and the car's corners against the box.
       const cs = [[s.min[0], s.min[2]], [s.max[0], s.min[2]], [s.max[0], s.max[2]], [s.min[0], s.max[2]]].map(([a, b]) => [(a - x) * rt[0] + (b - z) * rt[1], (a - x) * f[0] + (b - z) * f[1]]);

@@ -641,6 +641,7 @@ impl World {
             json!({"n": n, "at": tr.at, "normal": tr.normal, "on": tr.on.word(), "mat": tr.mat,
                    "power": arms.power(), "place": tr.place, "by": by, "target": target, "mark": mark}),
         );
+        self.toss_shot(tr, arms, by);
         n
     }
 

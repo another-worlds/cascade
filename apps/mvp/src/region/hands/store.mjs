@@ -25,6 +25,15 @@ export function createStore(R) {
     const q = qmul(base, qYawPitch(yaw ?? 0, 0));
     return new THREE.Quaternion(q[1], q[2], q[3], q[0]);
   }
+  /** Where a thing of the world is drawn: on its foot, or on its side after a fall. */
+  function lie(e, d) {
+    e.q.copy(turnAt(d.pos, d.yaw)); e.sys = d.pos; e.mid = null; e.tip = !!d.tip;
+    if (!d.tip) return;
+    const h = e.size[1] / 2, r = Math.min(e.size[0], e.size[2]) / 2;
+    tmpV.set(0, 1, 0).applyQuaternion(e.q); e.mid = [d.pos[0] + tmpV.x * r, d.pos[1] + tmpV.y * r, d.pos[2] + tmpV.z * r];
+    e.q.multiply(tmpQ.setFromAxisAngle(tmpV.set(1, 0, 0), Math.PI / 2));
+    tmpV.set(0, h, 0).applyQuaternion(e.q); e.sys = [e.mid[0] - tmpV.x, e.mid[1] - tmpV.y, e.mid[2] - tmpV.z];
+  }
 
   function entry(d) {
     let e = all.get(d.id);
@@ -47,7 +56,7 @@ export function createStore(R) {
     list: [],
     /** Things inside something open: a pack, a locker, a box ({mid, r, take} more). */
     placed: [],
-    /** Show these things inside `tag`: [{d, p: system point, q, mid?, r?, take?, say?}]; `say()` gives the visor's lines. What is gone is put away. */
+    /** Show these things inside `tag`: [{d, p: system point, q, mid?, r?, take?, may?, say?}] (`may`: not a theft although it is somebody's; `say()` gives the visor's lines). What is gone is put away. */
     place(tag, items) {
       const ids = new Set();
       for (const it of items) {
@@ -55,7 +64,7 @@ export function createStore(R) {
         const e = entry(it.d);
         if (e.where === 'hand') continue;
         ids.add(it.d.id);
-        e.where = 'placed'; e.tag = tag; e.sys = it.p; e.q.copy(it.q); e.mid = it.mid ?? null; e.r = it.r ?? null; e.take = it.take ?? null; e.shut = it.shut ?? null; e.foreign = !!it.foreign; e.say = it.say ?? null;
+        e.where = 'placed'; e.tag = tag; e.sys = it.p; e.q.copy(it.q); e.mid = it.mid ?? null; e.r = it.r ?? null; e.take = it.take ?? null; e.may = !!it.may; e.shut = it.shut ?? null; e.foreign = !!it.foreign; e.say = it.say ?? null;
         if (e.group.parent !== root) { root.add(e.group); e.group.scale.set(1, 1, 1); }
       }
       for (const [id, e] of all) if (e.where === 'placed' && e.tag === tag && !ids.has(id)) { if (e.group.parent === root) { dropThing(e.group); all.delete(id); } }
@@ -72,8 +81,9 @@ export function createStore(R) {
       for (const d of p.world ?? []) {
         const e = entry(d);
         live.add(d.id);
-        if (e.where !== 'world' || !e.sys || e.yaw !== d.yaw || dist(e.sys, d.pos) > 1e-4) {
-          e.sys = d.pos; e.yaw = d.yaw; e.q.copy(turnAt(d.pos, d.yaw));
+        if (e.where !== 'world' || !e.sys || e.yaw !== d.yaw || e.tip !== !!d.tip || dist(e.at, d.pos) > 1e-4) {
+          (e.q0 ??= new THREE.Quaternion()).copy(e.q); e.sys0 = e.sys;
+          e.at = d.pos; e.yaw = d.yaw; lie(e, d);
           if (e.group.parent !== root) { root.add(e.group); e.group.scale.set(1, 1, 1); }
         }
         e.where = 'world';
@@ -98,8 +108,8 @@ export function createStore(R) {
       const eye = R.game.camera().eye;
       e.settle = {from: [p.x + eye[0], p.y + eye[1], p.z + eye[2]], q, k: sc.x, t: 0, s};
     },
-    /** It flies along these points, one every `dt` seconds; unseen before `wait` is over. */
-    fly(id, path, dt, end, {wait = 0, spin = null} = {}) { const e = all.get(id); if (e) e.fly = {path, dt, t: -wait, end, axis: new THREE.Vector3(Math.random() - 0.5, 0.2, Math.random() - 0.5).normalize(), w: spin ?? 5 + Math.random() * 3}; },
+    /** It flies along these points, one every `dt` seconds; unseen before `wait` is over, or (`stay`) seen where it stood. */
+    fly(id, path, dt, end, {wait = 0, spin = null, stay = false} = {}) { const e = all.get(id); if (e) e.fly = {path, dt, t: -wait, end, stay, axis: new THREE.Vector3(Math.random() - 0.5, 0.2, Math.random() - 0.5).normalize(), w: spin ?? 5 + Math.random() * 3}; },
     light(id) { for (const L of [S.list, S.placed]) for (const e of L) { const on = e.id === id; if (e.lit !== on) { e.lit = on; litThing(e.group, on); } } },
     step(dt) {
       for (const e of all.values()) {
@@ -117,11 +127,15 @@ export function createStore(R) {
         let p = e.sys;
         Q.copy(e.q);
         if (e.fly) {
-          if (e.fly.t < 0) { G.visible = false; continue; }
-          const f = e.fly, x = Math.min(f.path.length - 1.0001, f.t / f.dt), i = Math.floor(x), k = x - i, a = f.path[i], b = f.path[i + 1];
+          if (e.fly.t < 0 && !e.fly.stay) { G.visible = false; continue; }
+          const f = e.fly, x = Math.max(0, Math.min(f.path.length - 1.0001, f.t / f.dt)), i = Math.floor(x), k = x - i, a = f.path[i], b = f.path[i + 1], left = (f.path.length - 1) * f.dt - Math.max(0, f.t);
           p = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-          const left = (f.path.length - 1) * f.dt - f.t;
-          Q.multiply(tmpQ2.setFromAxisAngle(f.axis, f.w * left * Math.min(1, left * 2)));
+          if (f.t < 0) { p = e.sys0 ?? p; Q.copy(e.q0 ?? e.q); } else {
+            Q.multiply(tmpQ2.setFromAxisAngle(f.axis, f.w * left * Math.min(1, left * 2)));
+            if (f.stay && f.t < 0.16 && e.q0) Q.slerp(e.q0, 1 - f.t / 0.16);
+            // The last steps bring it onto its side or its foot exactly.
+            if (left < 0.2) { const w = 1 - left / 0.2; p = [p[0] + (e.sys[0] - p[0]) * w, p[1] + (e.sys[1] - p[1]) * w, p[2] + (e.sys[2] - p[2]) * w]; }
+          }
         } else if (e.settle) {
           const s = e.settle, k = easeIO(s.t / s.s);
           p = [s.from[0] + (p[0] - s.from[0]) * k, s.from[1] + (p[1] - s.from[1]) * k, s.from[2] + (p[2] - s.from[2]) * k];

@@ -7,9 +7,17 @@
 //   R.rest.wakeIn(place, spot) — the player opens the eyes in this bed (a
 //     story's start, after a death); .sitIn — a start on this seat
 //   R.rest.off — how far the eyes lean from the seat (the pack on the table)
+//
+// `place` is a place's id, 'ship', or any frame ({toSys, toLocal, …}); `spot`
+// is a spot's id or the spot itself, in that frame's metres: {id, pos: the top
+// of the seat (of a bed: the middle of its top), yaw: degrees, 0 looks −z, +
+// left (of a bed: from its foot to its head), exit: the feet beside it}.
+//   R.rest.from(fn) — more seats and beds that the dot finds: fn() → a list
+//     of {place, kind: 'sit' | 'lie', spot, lines?: () => [a, b]}
 import * as THREE from 'three';
 import {add, mad, dist, qYawPitch, qrot, yawPitchOf, clamp, D2R} from '../game/math.mjs';
 import {BODY, eyeOf} from '../body.mjs';
+import {surfaceBelow} from './hands/ray.mjs';
 
 const easeIO = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const Q = (q) => new THREE.Quaternion(q[1], q[2], q[3], q[0]);
@@ -22,7 +30,38 @@ export function createRest(R) {
 
   const yawOf = (spot) => (spot.yaw ?? 0) * D2R;
   const front = (yaw) => [-Math.sin(yaw), 0, -Math.cos(yaw)];
+  /** The frame of a place: a district's or the city's place, the ship, or the frame itself. */
+  const frameOf = (place) => (place === 'ship' ? g.shipFrame : typeof place === 'string' ? g.frames[place] : place) ?? null;
   const spotOf = (place, spot) => (typeof spot === 'string' ? R.spot(place, spot)?.spot : spot);
+
+  // ---- where a body stands: not in a wall, not in somebody
+  const someone = (sys, r) => (R.squads?.people?.list ?? []).some((m) => m.pose !== 7 && dist(m.pos, sys) < r);
+  const inside = (c, x, z, r) => { if (c.type === 'obb') { const dx = x - c.x, dz = z - c.z; return Math.abs(dx * c.cos - dz * c.sin) < c.hx + r && Math.abs(dx * c.sin + dz * c.cos) < c.hz + r; } return x + r > c.min[0] && x - r < c.max[0] && z + r > c.min[2] && z - r < c.max[2]; };
+  /** Is there a solid within `r` of a point between two heights (the frame's metres)? */
+  function solid(f, x, z, r, y0, y1) {
+    for (const c of f.colliders?.(x - 1, z - 1, x + 1, z + 1) ?? []) if (c.type !== 'floor' && (c.type === 'box' ? c.min[1] : c.y0) < y1 && (c.type === 'box' ? c.max[1] : c.y1) > y0 && inside(c, x, z, r)) return true;
+    return false;
+  }
+  /** Can the feet be put at `p` by who rises from `spot`: room for a body, a floor, nobody there, no wall between (`h` — over the seat or the bed). */
+  function fits(f, spot, p, h) {
+    if (solid(f, p[0], p[2], BODY.radius + 0.002, p[1] + BODY.step, p[1] + BODY.height - 0.02) || someone(f.toSys(p), 0.5)) return false;
+    const y = surfaceBelow(f, [p[0], p[1] + 0.3, p[2]], 0.1, 0.9);
+    if (y == null || Math.abs(y - p[1]) > 0.3) return false;
+    for (let i = 1; i < 8; i++) { const k = i / 8; if (solid(f, spot.pos[0] + (p[0] - spot.pos[0]) * k, spot.pos[2] + (p[2] - spot.pos[2]) * k, 0.06, spot.pos[1] + h, spot.pos[1] + h + 0.25)) return false; }
+    return true;
+  }
+  /** Where the feet go: the spot's own exit; where that is taken, where one came from; else round the seat. */
+  function exitOf(c) {
+    const {spot, frame: f} = c, H = c.kind === 'lie' ? 0.35 : 0.75, h = front(yawOf(spot)), own = spot.exit ?? add(spot.pos, [h[0] * 0.6, -0.46, h[2] * 0.6]);
+    if (fits(f, spot, own, H)) return own;
+    if (c.came && dist(c.came, spot.pos) < 1.5 && fits(f, spot, c.came, H)) return c.came;
+    const a0 = Math.atan2(own[0] - spot.pos[0], own[2] - spot.pos[2]);
+    for (const r of [0.75, 0.95, 1.2]) for (const a of [0.5, -0.5, 1.05, -1.05, 1.57, -1.57, 2.2, -2.2, Math.PI]) {
+      const p = [spot.pos[0] + Math.sin(a0 + a) * r, own[1], spot.pos[2] + Math.cos(a0 + a) * r];
+      if (fits(f, spot, p, H)) return p;
+    }
+    return own;
+  }
 
   /** The eyes on a spot and the way they look there (the place's frame). */
   function rested(kind, spot) {
@@ -44,10 +83,12 @@ export function createRest(R) {
   }
 
   function begin(kind, place, spot0) {
-    const spot = spotOf(place, spot0), frame = g.frames[place];
+    const spot = spotOf(place, spot0), frame = frameOf(place);
     if (!spot || !frame || g.seated || g.anim || g.pose) return false;
     const h = R.hands.held();
     if (h && R.hands.ctx?.two?.(h.kind)) { R.toast('Руки заняты', 'X — поставить'); return true; }
+    if (R.hands.ctx?.occupied.has(spot.id) || someone(frame.toSys(spot.pos), 0.55)) { R.toast('Место занято'); return true; }
+    const came = g.frame === frame ? g.body.pos.slice() : null;
     if (g.frame !== frame) game.switchFrame(frame);
     if (kind === 'lie' && h) R.hands.ctx.stow({});
     g.crouch = false;
@@ -60,7 +101,7 @@ export function createRest(R) {
     g.body.vel = [0, 0, 0];
     g.pose = {kind, eye: eye0.slice(), q: q0, limits: {yaw: 0.5, up: 0.4, down: 0.4}};
     api.off = [0, 0, 0];
-    cur = {kind, place, spot, frame, phase: 'in', t: 0, s: kind === 'lie' ? LIE.s : SIT.s, keys, end, since: g.t};
+    cur = {kind, place, spot, frame, came, phase: 'in', t: 0, s: kind === 'lie' ? LIE.s : SIT.s, keys, end, since: g.t};
     R.sfx('rustle', {gain: 0.35});
     return true;
   }
@@ -70,8 +111,7 @@ export function createRest(R) {
     if (!cur || cur.phase !== 'on') return !!cur;
     const {spot, kind} = cur, p = g.pose, look = toQ(Q(p.q).multiply(Q(qYawPitch(g.head.yaw, g.head.pitch))));
     const yp = yawPitchOf(qrot(look, [0, 0, -1]));
-    const ex = spot.exit ?? add(spot.pos, [front(yawOf(spot))[0] * 0.6, -0.46, front(yawOf(spot))[2] * 0.6]);
-    const e = edge(spot);
+    const ex = exitOf(cur), e = edge(spot);
     let yaw = kind === 'lie' ? e.yaw : yp.yaw;
     yaw = near(yaw, yp.yaw);
     const pitch = clamp(kind === 'lie' ? -0.05 : yp.pitch, -0.5, 0.3), feet = ex.slice();
@@ -88,7 +128,7 @@ export function createRest(R) {
   }
 
   function wakeIn(place, spot0, kind = 'lie') {
-    const spot = spotOf(place, spot0), frame = g.frames[place];
+    const spot = spotOf(place, spot0), frame = frameOf(place);
     if (!spot || !frame) return false;
     const end = rested(kind, spot);
     R.hands.empty();
@@ -104,21 +144,26 @@ export function createRest(R) {
 
   // The dot finds seats and beds after things (they are big).
   let spots = null;
+  const more = []; // lists of others: () => [{place, kind, spot, lines?}]
+  const offer = (s, sys, out) => out.push({kind: 'seat', id: s.spot.id, p: sys, r: s.kind === 'sit' ? 0.26 : 0.55, reach: 2.4, bias: 0.55, slack: 0.7, lines: s.lines ?? (() => [s.kind === 'sit' ? 'E — сесть' : 'E — лечь', '']), press: (code) => code === 'KeyE' && begin(s.kind, s.place, s.spot)});
   function focusOf(eye, out) {
     if (g.pose || g.seated) return;
     spots ??= [...R.spots('seat').map((s) => ({...s, kind: 'sit'})), ...R.spots('bed').map((s) => ({...s, kind: 'lie'}))].filter((s) => !R.hands.ctx.occupied.has(s.spot.id));
-    for (const s of spots) {
-      if (dist(s.sys, eye) > 2.6) continue;
-      out.push({kind: 'seat', id: s.spot.id, p: s.sys, r: s.kind === 'sit' ? 0.26 : 0.55, reach: 2.4, bias: 0.55, slack: 0.7, lines: () => [s.kind === 'sit' ? 'E — сесть' : 'E — лечь', ''], press: (code) => code === 'KeyE' && begin(s.kind, s.place, s.spot)});
-    }
+    for (const s of spots) if (dist(s.sys, eye) <= 2.6) offer(s, s.sys, out);
+    // The seats of a frame that moves (a ship) have no fixed point in the system.
+    for (const fn of more) for (const s of fn() ?? []) { const sys = frameOf(s.place)?.toSys(s.spot.pos); if (sys && dist(sys, eye) <= 2.6) offer(s, sys, out); }
   }
 
   const tq = new THREE.Quaternion();
   const api = {
     sit: (place, spot) => begin('sit', place, spot), lie: (place, spot) => begin('lie', place, spot), up, wakeIn,
     sitIn: (place, spot) => wakeIn(place, spot, 'sit'), off: [0, 0, 0],
+    /** Where the feet would go now (for the bots): the frame's metres. */
+    exit: () => (cur ? exitOf(cur) : null),
     get state() { return cur && cur.phase === 'on' ? cur.kind : cur ? 'moving' : null; },
-    get at() { return cur ? {place: cur.place, spot: cur.spot.id} : null; },
+    get spot() { return cur?.spot ?? null; },
+    get at() { return cur ? {place: typeof cur.place === 'string' ? cur.place : cur.frame.id, spot: cur.spot.id} : null; },
+    from(fn) { more.push(fn); },
     bind() { R.hands.addFocus(focusOf); },
     press(code) {
       if (!cur || R.hands.pack.on) return false; // the pack on the lap comes first

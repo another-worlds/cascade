@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import {cached, placeUniforms} from '../../places.mjs';
 import {bakedLight} from '../../kit.mjs';
 import {PATTERN, GLOW_MAX} from './build.mjs';
+import {DARK, DARK_HEAD} from '../daily/dark.mjs';
 
 /** Smooth noise in four channels, 256 texels that tile (the same picture as kit.mjs makes; the key is its own, whoever comes first makes it). */
 export function noiseTexture() {
@@ -87,7 +88,8 @@ const COLOR = /* glsl */`
   float kfw = max(length(kf), 1e-5), kNear = 1.0 - smoothstep(0.004, 0.02, kfw);
   vec4 kn1 = texture2D(uKitNoise, kq * 0.31), kn2 = texture2D(uKitNoise, kq * 1.9 + 0.37);
   float kRough = vKr.x, kMetal = vKr.y, kBump = 0.0, kBumpK = 0.0, kOcc = 1.0;
-  vec3 kc = vKc, kGlow = vec3(vKr.z);
+  float kRoom = roomLight(-vViewPosition); // the room's light is off (daily/dark.mjs)
+  vec3 kc = vKc, kGlow = vec3(vKr.z * (${is('label')} ? 1.0 : kRoom * kRoom));
   if (${is('label')}) {
     vec4 t = texture2D(uAtlas, vKuv);
     if (t.a < 0.35) discard;
@@ -173,14 +175,14 @@ export function lookMaterial(id, u, {glass = false} = {}) {
   const m = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 1, metalness: 1});
   m.name = `look:${id}`;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, {uKitNoise: {value: noiseTexture()}, uAtlas: {value: u.atlas}, uHaze: {value: u.haze}, uKitEye: {value: u.eye}, uDoor: {value: u.doors}, uTime: placeUniforms.uTime});
+    Object.assign(sh.uniforms, {uKitNoise: {value: noiseTexture()}, uAtlas: {value: u.atlas}, uHaze: {value: u.haze}, uKitEye: {value: u.eye}, uDoor: {value: u.doors}, uTime: placeUniforms.uTime}, DARK);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
   transformed += aMv.xyz * uDoor[int(aMv.w + 0.5)];
   vKp = transformed; vKc = aCol.rgb * aCol.rgb; vKm = floor(aCol.a * 255.0 + 0.5); vKr = vec3(aPar.xy, aPar.z * ${GLOW_MAX.toFixed(1)}); vKsun = aPar.w; vKl = aLit * aLit * ${u.range.toFixed(1)}; vKuv = aUv;`);
-    sh.fragmentShader = bakedLight(sh.fragmentShader, 'vKsun', '    vec3 lm = vKl * kOcc;')
-      .replace('#include <common>', `#include <common>\n${FRAG}`)
+    sh.fragmentShader = bakedLight(sh.fragmentShader, 'vKsun', '    vec3 lm = vKl * kOcc * kRoom;')
+      .replace('#include <common>', `#include <common>\n${DARK_HEAD}\n${FRAG}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(kRough, 0.12, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = kMetal;')
@@ -189,7 +191,7 @@ export function lookMaterial(id, u, {glass = false} = {}) {
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
   { vec3 s = reflectedLight.indirectSpecular, q = normalize(cross(dFdx(vKp), dFdy(vKp))); if (dot(q, uKitEye - vKp) < 0.0) q = -q;
     // A ceiling mirrors the floor and not the lamps.
-    float down = smoothstep(0.5, 0.95, -q.y), top = (0.03 + 0.28 * dot(vKl, vec3(0.3, 0.55, 0.15))) * (1.0 - 0.88 * down), m = max(s.r, max(s.g, s.b)); reflectedLight.indirectSpecular = s * mix(top / (top + m), 1.0 - 0.8 * down, metalnessFactor); }`)
+    float down = smoothstep(0.5, 0.95, -q.y), top = (0.03 + 0.28 * dot(vKl * kRoom, vec3(0.3, 0.55, 0.15))) * (1.0 - 0.88 * down), m = max(s.r, max(s.g, s.b)); reflectedLight.indirectSpecular = s * mix(top / (top + m), 1.0 - 0.8 * down, metalnessFactor); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   if (${is('room')}) { vec3 q = normalize(cross(dFdx(vKp), dFdy(vKp))); if (dot(q, uKitEye - vKp) < 0.0) q = -q; totalEmissiveRadiance += kitRoom(vKp, normalize(vKp - uKitEye), q); }
   else totalEmissiveRadiance += diffuseColor.rgb * kGlow;`)
