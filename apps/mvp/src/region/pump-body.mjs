@@ -10,14 +10,14 @@ import {P, Shape, Plates, ease, clamp} from './machine.mjs';
 const Z = new THREE.Euler(), BACK = new THREE.Euler(0, Math.PI, 0);
 const PIPE = 0.085, GLASS = 0.1;
 
-/** `x`: the middles of the hatches «Фильтр» and «Клапан», of the inlet and of the tank's glass. */
+/** `x`: the middles of the hatches «Фильтр» and «Клапан», of the inlet and of the tank's glass; the rotor's window. */
 export function pumpBody(group, x) {
   const s = new Shape(), plates = new Plates(2048, 1024);
   // The cover and the ribs of the casing.
-  s.box('paint', P.light, [-38.25, 5.24, -21], [8.72, 0.16, 6.22], 0.04).box('paint', P.orange, [-38.25, 5.13, -17.985], [8.56, 0.05, 0.02], 0.004);
+  s.box('paint', P.light, [-38.25, 5.8, -21], [8.72, 0.16, 6.22], 0.04).box('paint', P.orange, [-38.25, 5.69, -17.985], [8.56, 0.05, 0.02], 0.004);
   for (const [z, k, list] of [[-17.96, 1, [-42.36, -36.25, -34.12]], [-24.04, -1, [-42.36, -40.3, -36.7, -34.12]]]) for (const rx of list) {
-    s.box('paint', P.slate, [rx, 2.78, z], [0.15, 4.62, 0.1], 0.016);
-    for (let y = 0.7; y < 5; y += 0.62) s.cyl('metal', P.steel, [rx, y, z + k * 0.055], 0.018, 0.016, 'z', {seg: 6, ch: 0.002});
+    s.box('paint', P.slate, [rx, 3.1, z], [0.15, 5.26, 0.1], 0.016);
+    for (let y = 0.7; y < 5.6; y += 0.62) s.cyl('metal', P.steel, [rx, y, z + k * 0.055], 0.018, 0.016, 'z', {seg: 6, ch: 0.002});
   }
   s.box('paint', P.slate, [-38.25, 0.47, -17.965], [8.4, 0.14, 0.09], 0.016);
   // The impeller's housing: a turned cover on a ring of bolts.
@@ -27,15 +27,11 @@ export function pumpBody(group, x) {
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; s.box('paint', 0xb7c0c8, [IX + Math.cos(a) * 0.36, IY + Math.sin(a) * 0.36, -17.8], [0.24, 0.045, 0.03], 0.01, new THREE.Euler(0, 0, a)); }
   s.ring('metal', P.iron, [IX, IY, -17.8], 0.2, 0.022, 'z', {seg: 40});
   plates.add('РАБОЧЕЕ КОЛЕСО', [IX, IY - 0.4, -17.797], Z, 0.46, 0.075, {bg: null, fg: '#39434c', size: 0.86, pxm: 1100});
-  // The motor: fins on both sides of the rotor's window, the end bell, the box of its cables.
-  for (const [a, b] of [[-33.86, -32.62], [-31.58, -30.34]]) {
-    s.box('paint', P.slate, [(a + b) / 2, 2.95, -18.79], [b - a, 1.06, 0.03], 0.008);
-    for (let i = 0; i < 9; i++) s.box('paint', P.light, [(a + b) / 2, 2.51 + i * 0.11, -18.73], [b - a - 0.06, 0.028, 0.12], 0.008);
-  }
-  s.box('paint', P.light, [-32.1, 3.64, -21], [3.94, 0.12, 4.52], 0.03);
-  s.cyl('paint', P.slate, [-30.12, 2.0, -21], 1.42, 0.16, 'x', {seg: 64, ch: 0.03}).cyl('paint', P.light, [-29.98, 2.0, -21], 1.12, 0.2, 'x', {seg: 64, ch: 0.07}).cyl('metal', P.iron, [-29.86, 2.0, -21], 0.26, 0.1, 'x', {seg: 36});
-  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; s.bolt([-30.03, 2.0 + Math.sin(a) * 1.29, -21 + Math.cos(a) * 1.29], 0.022, 'x'); }
-  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; s.box('soft', P.black, [-29.88, 2.0 + Math.sin(a) * 0.72, -21 + Math.cos(a) * 0.72], [0.012, 0.07, 0.42], 0.004, new THREE.Euler(-a, 0, 0)); }
+  // The port in the motor's drum: a stub out to the rotor's window.
+  const [MX, MY, MZ] = x[4];
+  s.cyl('paint', P.light, [MX, MY, (MZ - 19.75) / 2 - 0.02], 0.4, MZ + 19.71, 'z', {seg: 56, ch: 0.004}).cyl('metal', P.iron, [MX, MY, MZ - 0.05], 0.455, 0.06, 'z', {seg: 56, ch: 0.01});
+  s.cyl('paint', P.slate, [MX, MY, -19.46], 0.5, 0.1, 'z', {seg: 56, ch: 0.02});
+  for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * Math.PI * 2; s.bolt([MX + Math.cos(a) * 0.455, MY + Math.sin(a) * 0.455, -19.41], 0.014); }
 
   // ---- the water's way
   const y1 = 2.94, y2 = 2.42, y3 = 3.52, zf = -17.62, zb = -17.85, [xf, xv, xi, xt] = x;
@@ -71,18 +67,18 @@ export function pumpBody(group, x) {
   for (const px of [-38.7, -35.6]) s.box('paint', P.slate, [px, y1 - 0.11, zf - 0.16], [0.05, 0.06, 0.4], 0.008);
 
   // The name over it all, on both sides, and the light that tells its state.
-  for (const [z, rot, nx] of [[-17.93, Z, -39.15], [-24.07, BACK, -38.5]]) {
+  for (const [z, rot, nx] of [[-17.93, Z, -38.22], [-24.07, BACK, -38.5]]) {
     const k = rot === Z ? 1 : -1;
-    s.box('paint', P.dark, [nx, 4.28, z - k * 0.02], [3.7, 0.74, 0.06], 0.02);
-    for (const i of [-1, 1]) for (const y of [4.0, 4.56]) s.cyl('metal', P.steel, [nx + i * 1.76, y, z + k * 0.014], 0.02, 0.016, 'z', {seg: 6, ch: 0.002});
-    plates.add('ГЛАВНЫЙ НАСОС', [nx, 4.38, z + k * 0.0125], rot, 3.3, 0.4, {bg: null, fg: '#eef3f6', size: 0.92, pxm: 440});
-    plates.add('«Ледник» · вода района', [nx, 4.075, z + k * 0.0125], rot, 3.3, 0.17, {bg: null, fg: '#9fb4bf', size: 0.88, pxm: 440, weight: 600});
+    s.box('paint', P.dark, [nx, 4.68, z - k * 0.02], [3.6, 0.74, 0.06], 0.02);
+    for (const i of [-1, 1]) for (const y of [4.4, 4.96]) s.cyl('metal', P.steel, [nx + i * 1.71, y, z + k * 0.014], 0.02, 0.016, 'z', {seg: 6, ch: 0.002});
+    plates.add('ГЛАВНЫЙ НАСОС', [nx, 4.78, z + k * 0.0125], rot, 3.3, 0.4, {bg: null, fg: '#eef3f6', size: 0.92, pxm: 440});
+    plates.add('«Ледник» · вода района', [nx, 4.475, z + k * 0.0125], rot, 3.3, 0.17, {bg: null, fg: '#9fb4bf', size: 0.88, pxm: 440, weight: 600});
   }
   group.add(s.build('pump-dress'), plates.build('pump-dress-text'));
 
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.05, 0.05), new THREE.MeshBasicMaterial({color: 0xff5a3a, toneMapped: false}));
-  bar.position.set(-39.15, 3.86, -17.92); bar.name = 'pump-state';
-  const bar2 = bar.clone(); bar2.position.set(-38.5, 3.86, -24.08);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.05, 0.05), new THREE.MeshBasicMaterial({color: 0xff5a3a, toneMapped: false}));
+  bar.position.set(-38.22, 4.26, -17.92); bar.name = 'pump-state';
+  const bar2 = bar.clone(); bar2.position.set(-38.5, 4.26, -24.08);
   group.add(bar, bar2);
 
   // The hub behind the housing turns with the rotor.

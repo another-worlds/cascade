@@ -83,6 +83,8 @@ export function createWork({core, game, view, devices}) {
     W.toast(rc.late ? 'Сдано с опозданием: без оплаты' : `Сдано: +${rc.paid} кр`, rc.done ? 'контракт выполнен · Tab — Счёт' : 'положите остальные ящики', 5);
   };
 
+  /** Hear the core's facts now, not at the next look at its state (0.2 s). */
+  W.hear = () => { W.refresh(); takeFacts(); };
   function takeFacts() {
     const facts = W.st.facts ?? [];
     const fresh = facts.filter((f) => f.seq > W.lastSeq);

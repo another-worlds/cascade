@@ -169,6 +169,8 @@ pub struct LineDef {
     pub table_s: f64,
     /// How long one lies on the floor before the storekeeper picks it up.
     pub floor_s: f64,
+    /// What rode off a belt is back on the table after this, s.
+    pub lost_s: f64,
     /// Heavier than this only the belt moves it.
     pub hand_g: i64,
     pub idle_every_s: f64,
@@ -350,6 +352,10 @@ pub struct Line {
     stolen: Vec<String>,
     /// The parcel taken off the scales: the line waits for it.
     kept: Option<u64>,
+    /// Other things on the running belts, and how they go (the hub's frame, m/s).
+    rides: Vec<(String, V3)>,
+    /// What rode off the end of a belt, and when it comes to the table.
+    away: Vec<(String, f64)>,
 }
 
 impl Line {
@@ -1137,7 +1143,7 @@ impl World {
             return if p.bypass {
                 ("run", "Работает по обводу, 40 % мощности".into())
             } else {
-                ("run", "Насос работает".into())
+                ("run", "Вода идёт в район".into())
             };
         }
         if p.lever {
@@ -1385,13 +1391,16 @@ impl World {
             _ => false,
         };
         self.line_sent();
+        self.line_brings(&d);
         if !near {
+            self.region.shift.line.rides.clear();
             return;
         }
         let v = self.line_speed();
         self.line_spawn(dt, work, &d);
         self.line_loose(dt, &d);
         self.line_move(dt, v, work, &d);
+        self.line_rides(dt, v, &d);
         self.line_judge(dt, &d);
         self.line_guard(&d);
         // The norm is done: the last ones leave by the line's own hand.
@@ -1493,6 +1502,111 @@ impl World {
             } else if lay > d.floor_s {
                 self.line_set(i, &id, (At::Back, 0.0), d);
             }
+        }
+    }
+
+    /// Whatever else lies on a running belt rides with it, a cup or a whole
+    /// backpack; behind a parcel that waits at the light it waits too.
+    fn line_rides(&mut self, dt: f64, v: f64, d: &LineDef) {
+        let Some(f) = self.places.get(&d.place).map(|p| p.frame.clone()) else {
+            return;
+        };
+        let mid = f.to_system(d.turn);
+        let l = &self.region.shift.line;
+        let row: Vec<f64> = l
+            .parcels
+            .iter()
+            .filter(|p| p.at == At::In)
+            .map(|p| p.s)
+            .collect();
+        let mut rides = Vec::new();
+        let mut moved = Vec::new();
+        for th in &self.region.person.things {
+            let TLoc::World { pos, yaw } = &th.loc else {
+                continue;
+            };
+            if dist(*pos, mid) > 40.0 || l.parcels.iter().any(|p| p.thing.as_ref() == Some(&th.id))
+            {
+                continue;
+            }
+            let at = f.to_local(*pos);
+            let Some((go, left)) = line_ride(at, v, d) else {
+                continue;
+            };
+            let s = d.belts["in"].from[2] - at[2];
+            if s < d.stop + 0.4 && row.iter().any(|q| *q > s && *q - s < 0.65) {
+                continue;
+            }
+            let off = left <= d.out_speed * dt;
+            let to = if off {
+                [at[0], -6.0, at[2]]
+            } else {
+                rides.push((th.id.clone(), go));
+                [at[0] + go[0] * dt, at[1], at[2] + go[2] * dt]
+            };
+            let name = if off { th.name.clone() } else { String::new() };
+            moved.push((th.id.clone(), f.to_system(to), *yaw, name));
+        }
+        let t = self.t;
+        for (id, pos, yaw, name) in moved {
+            if let Some(th) = self.region.person.get_mut(&id) {
+                th.loc = TLoc::World { pos, yaw };
+            }
+            if !name.is_empty() {
+                self.region.shift.line.away.push((id.clone(), t + d.lost_s));
+                self.fact("shift_lost", json!({"thing": id, "name": name}));
+            }
+        }
+        self.region.shift.line.rides = rides;
+    }
+
+    /// What rode away comes back by hand, onto the table of returns.
+    fn line_brings(&mut self, d: &LineDef) {
+        let t = self.t;
+        let l = &mut self.region.shift.line;
+        if l.away.iter().all(|x| x.1 > t) {
+            return;
+        }
+        let due: Vec<String> = l
+            .away
+            .iter()
+            .filter(|x| x.1 <= t)
+            .map(|x| x.0.clone())
+            .collect();
+        l.away.retain(|x| x.1 > t);
+        let Some(f) = self.places.get(&d.place).map(|p| p.frame.clone()) else {
+            return;
+        };
+        for id in due {
+            let Some(th) = self.thing(&id) else {
+                continue;
+            };
+            // Still where the belt left it.
+            if !matches!(th.loc, TLoc::World { pos, .. } if f.to_local(pos)[1] < -3.0) {
+                continue;
+            }
+            let n = self
+                .region
+                .person
+                .things
+                .iter()
+                .filter(|x| matches!(x.loc, TLoc::World { pos, .. } if dist(pos, f.to_system(d.table)) < 1.4))
+                .count();
+            let at = [
+                d.table[0] + 0.95 - 0.42 * (n % 5) as f64,
+                d.table[1],
+                d.table[2] + 0.4,
+            ];
+            let pos = f.to_system(at);
+            self.thing_move(&id, TLoc::World { pos, yaw: 0.5 });
+            self.message(
+                "Гай Мерц, старший",
+                &format!(
+                    "По ленте уехало не наше: {}. Лежит на столе возврата.",
+                    th.name.to_lowercase()
+                ),
+                "shift",
+            );
         }
     }
 
@@ -2260,7 +2374,8 @@ impl World {
             "speed": self.line_speed(), "parcels": parcels, "due": due, "clean": clean,
             "time": match l.stage.as_str() { "work" => self.t - l.started, "done" => l.ended - l.started, _ => 0.0 },
             "last": l.last.as_ref().map(|(id, ok, t, why)| json!({"parcel": id, "ok": ok, "t": t, "text": why})),
-            "road": l.sent.len(), "prize": l.prize, "prize_end": l.prize_end})
+            "road": l.sent.len(), "prize": l.prize, "prize_end": l.prize_end,
+            "rides": l.rides.iter().map(|(id, v)| json!({"thing": id, "v": v})).collect::<Vec<_>>()})
     }
 
     /// The board's entries of this part (net/board.mjs draws them): `status`
@@ -2336,6 +2451,28 @@ const TURN_OUT: f64 = 1.9;
 /// the reader's judgement before the end.
 fn len_ok(b: &BeltDef, d: &LineDef) -> f64 {
     (b.len - d.reader).max(0.4)
+}
+
+/// How a thing at this point of the place is carried: metres a second, and
+/// the metres left to the end of the belt. The turntable without a word sends
+/// it straight on, to belt Б.
+fn line_ride(l: V3, v: f64, d: &LineDef) -> Option<(V3, f64)> {
+    let x = [l[0] - d.turn[0], l[1] - d.turn[1], l[2] - d.turn[2]];
+    if x[0].abs() < 1.5 && x[1].abs() < 0.35 && x[2].abs() < 1.62 {
+        return Some(([0.0, 0.0, -1.6], f64::MAX));
+    }
+    d.belts.iter().find_map(|(k, b)| {
+        let v0 = [l[0] - b.from[0], l[1] - b.from[1], l[2] - b.from[2]];
+        let s = v0[0] * b.dir[0] + v0[2] * b.dir[2];
+        let side = (v0[0] * b.dir[2]).abs() + (v0[2] * b.dir[0]).abs();
+        if side > 0.75 || v0[1].abs() > 0.35 || !(-0.25..=b.len).contains(&s) {
+            return None;
+        }
+        let own = k == "in";
+        let go = if own { v } else { d.out_speed };
+        let left = if own { f64::MAX } else { b.len - 0.5 - s };
+        Some(([b.dir[0] * go, 0.0, b.dir[2] * go], left))
+    })
 }
 
 /// What a thing at rest at this point of the place lies on: a belt (and how
@@ -2948,6 +3085,43 @@ mod tests {
                 .count()
                 == 0
         );
+    }
+
+    #[test]
+    fn a_thing_put_on_a_belt_rides_away_and_comes_to_the_table() {
+        let mut w = World::new(1);
+        w.region.person.still = true;
+        w.region_tick(0.1);
+        w.region_setup("story_shift", "sorter").unwrap().unwrap();
+        let at = |w: &World, id: &str| match w.thing(id).unwrap().loc {
+            TLoc::World { pos, .. } => w.places.get("hub").unwrap().frame.to_local(pos),
+            x => panic!("{x:?}"),
+        };
+        // By the rollers it goes straight over the turntable to belt Б.
+        let pos = eye(&w, "hub", [6.0, 0.92, -29.0]);
+        let cup = w.thing_make("cup", json!({}), TLoc::World { pos, yaw: 0.0 });
+        go(&mut w, "hub", POST, json!({"kind": "look"}));
+        let (mut far, mut over) = (0.0_f64, false);
+        for _ in 0..600 {
+            run(&mut w, 0.1);
+            let l = at(&w, &cup);
+            if l[1] < -3.0 {
+                over = true;
+                break;
+            }
+            assert!((l[0] - 6.0).abs() < 0.01 && (l[1] - 0.92).abs() < 0.01, "{l:?}");
+            far = far.max(-29.0 - l[2]);
+        }
+        assert!(over && far > 24.0, "{far} {:?}", at(&w, &cup));
+        let s = w.region.shift.d.line.lost_s + 1.0;
+        run(&mut w, s);
+        let l = at(&w, &cup);
+        assert!((l[1] - 0.8).abs() < 0.01 && (l[0] + 0.6).abs() < 1.3, "{l:?}");
+        // On the floor nothing moves.
+        let pos = eye(&w, "hub", [3.0, 0.0, -27.0]);
+        let can = w.thing_make("canteen", json!({}), TLoc::World { pos, yaw: 0.0 });
+        run(&mut w, 2.0);
+        assert!((at(&w, &can)[2] + 27.0).abs() < 0.01);
     }
 
     #[test]

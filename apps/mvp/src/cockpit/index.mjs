@@ -224,7 +224,7 @@ export function createCockpit({core, game, view, devices, work}) {
     traffic.draw(eye, dt);
     impacts.draw(eye, dt);
     harm.draw(eye, dt);
-    hud.draw(dt);
+    hud.draw();
   }
   return {press, wheel, step, draw, traffic, impacts, screens, hud, alerts, controls, harm, C};
 }

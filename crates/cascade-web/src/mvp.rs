@@ -101,8 +101,8 @@
 //! From the pilot's seat (actor: the ship; `cascade_core::mvp::{atc, systems,
 //! assist}`): `atc_request`, `atc_cancel` (the dispatcher and the pad),
 //! `power_pip {to: engines|weapons|systems}`, `power_balance`,
-//! `cockpit_power {on, quick?}`, `autoland {on}` (the landing help); at the
-//! service hatch of a landed ship: `ship_service`.
+//! `cockpit_power {on, quick?}`, `autoland {on}` (the landing help). At a
+//! repair terminal of the place where the ship stands: `ship_service`.
 //!
 //! ## `pirates()`
 //!

@@ -165,7 +165,7 @@ export function createBench(R) {
   function eyeLocal() { const {eye, dir} = R.eyeDir(); return {eye: F.toLocal(eye), dir: F.dirToLocal(dir)}; }
   const ready = (o, p) => (data.parts[p.id].needs ?? []).every((n) => { const b = o.parts.find((x) => x.slot === n); return !b || b.state === 'fixed'; });
   /** The lacking material: the first need that is not full. */
-  const lacking = (o) => o.need.find((n) => n.have < n.g) ?? null;
+  const lacking = (o) => o.need.find((n) => n.have < (n.least ?? n.g)) ?? null;
   const carried = () => { const p = R.st.person ?? {}; return [p.hand, p.hands, ...(p.back?.items ?? []), ...(p.belt ?? [])].filter(Boolean); };
   const mine = (good) => carried().filter((t) => (t.kind === 'ingot' || t.kind === 'chunk') && t.good === good);
 
@@ -333,7 +333,7 @@ export function createBench(R) {
         if (o.phase === 'build') { const m = o.parts.find((p) => p.state === 'making'); return m ? [`Станок делает: ${low(data.parts[m.id].name)}`, `ещё ${Math.max(0, Math.ceil(m.t1 - now()))} с`] : null; }
         const n = lacking(o);
         if (!n) return ['E — пуск станка', ''];
-        const have = mine(n.good), s = data.stock[n.good], i = Math.round(n.have / s.g) + 1, of = Math.round(n.g / s.g);
+        const have = mine(n.good), s = data.stock[n.good], of = Math.round(n.g / s.g), i = Math.min(of, Math.round(n.have / s.g) + 1);
         return have.length ? [`E — вложить: ${low(s.name)} (${i} из ${of})`, have[0].module?.by === 'player' ? `свой, качество ${have[0].quality}` : ''] : [`Нужен ${low(s.name)} (${i} из ${of})`, 'возьмите на полке над станком'];
       }
       case 'start': return lacking(o) ? ['Сначала вложите материал', ''] : ['E — пуск станка', ''];

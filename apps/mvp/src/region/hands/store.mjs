@@ -3,7 +3,7 @@
 // blinks when it changes its place. The core says where each thing is; this
 // part puts it there and plays the last centimetres (settling, an arc).
 import * as THREE from 'three';
-import {thingMesh, syncThing, dropThing, thingSize, litThing} from '../things.mjs';
+import {thingMesh, syncThing, dropThing, thingSize, litThing, levelWater} from '../things.mjs';
 import {dist, qmul, qYawPitch} from '../../game/math.mjs';
 
 const easeIO = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
@@ -31,7 +31,7 @@ export function createStore(R) {
     if (e && e.kind !== d.kind) { dropThing(e.group); all.delete(d.id); e = null; }
     if (!e) {
       const group = thingMesh(d.kind, d), size = thingSize(d.kind, d);
-      e = {id: d.id, kind: d.kind, data: d, group, size, see: seeOf(size), where: null, sys: null, q: new THREE.Quaternion(), yaw: 0, ml: d.ml ?? 0, fly: null, settle: null, lit: false};
+      e = {id: d.id, kind: d.kind, data: d, group, size, see: seeOf(size), where: null, sys: null, q: new THREE.Quaternion(), yaw: 0, ml: d.ml ?? 0, fly: null, settle: null, lit: false, water: !!group.userData.thing?.model.water};
       all.set(d.id, e);
     } else if (e.data !== d) {
       if (d.charge !== e.data.charge || (d.ml == null) !== (e.data.ml == null)) syncThing(e.group, {...d, ml: e.ml});
@@ -108,7 +108,7 @@ export function createStore(R) {
       }
     },
     draw(eye) {
-      const Q = tmpQ;
+      const Q = tmpQ, up = R.game.frameUp(g.frame);
       for (const L of [S.list, S.placed]) for (const e of L) {
         const G = e.group;
         if (G.parent !== root) continue;
@@ -129,9 +129,11 @@ export function createStore(R) {
         G.visible = d2 < e.see * e.see;
         if (!G.visible) continue;
         G.position.set(x, y, z); G.quaternion.copy(Q);
+        // The water stays level in what lies on its side or flies.
+        if (e.water && d2 < 36 && (e.where === 'placed' || e.fly || e.settle)) levelWater(G, tmpV.set(up[0], up[1], up[2]).applyQuaternion(tmpQ2.copy(Q).invert()));
       }
     },
   };
-  const tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion();
+  const tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion(), tmpV = new THREE.Vector3();
   return S;
 }

@@ -17,10 +17,20 @@
 // How to add to a place: open its module, use the methods of `Place`
 // (building, door, porch, window, seat, bed, tap, table, shelf, locker, dock,
 // park, npc, guard, terminal, solid, floor, deco, stairs, crates, pave,
-// lane). `paved` [[x0, z0, x1, z1], …] and `lanes` [{w, pts}] are painted on
-// the ground by src/region/roads.mjs. Coordinates are the place's own: x
-// right, y up, z back; the road comes in at [0, G]. All yaws are degrees as
-// the body's: 0 looks −z, + to the left.
+// lane, portal, slide). Coordinates are the place's own: x right, y up, z
+// back; the road comes in at [0, G]. All yaws are degrees as the body's: 0
+// looks −z, + to the left.
+//
+// - `paved` [[x0, z0, x1, z1], …] and `lanes` [{w, pts}] are painted on the
+//   ground by src/region/roads.mjs (the core drives on them as on a road);
+//   let two rectangles overlap by some metres, or dust lies along the seam.
+// - `portal` is the gate with the place's name over the road (`side`: one
+//   post only), `slide` the rollers from a dock's port down into the hall.
+// - What only looks, with no body, is `deco`: `zone` (a field on the floor:
+//   `text`, `fill`, `planks`), `guide` (a coloured line to a door), `hang` (a
+//   board under a ceiling), `sparks`, `floormark`, `stripe`. A kind or a
+//   `style` is drawn in src/region/machines.mjs, halls.mjs, parts.mjs or
+//   pieces.mjs; the life on the walls of a room comes by itself (walls.mjs).
 //
 // The script stops with a list of faults if
 // - from the gate (or `entry`) a corridor 1 m wide does not lead to every
