@@ -15,7 +15,7 @@
 //   R.rest.from(fn) — more seats and beds that the dot finds: fn() → a list
 //     of {place, kind: 'sit' | 'lie', spot, lines?: () => [a, b]}
 import * as THREE from 'three';
-import {add, mad, dist, qYawPitch, qrot, yawPitchOf, clamp, D2R} from '../game/math.mjs';
+import {add, sub, mad, dot, dist, qYawPitch, qrot, yawPitchOf, clamp, D2R} from '../game/math.mjs';
 import {BODY, eyeOf} from '../body.mjs';
 import {surfaceBelow} from './hands/ray.mjs';
 
@@ -145,7 +145,14 @@ export function createRest(R) {
   // The dot finds seats and beds after things (they are big).
   let spots = null;
   const more = []; // lists of others: () => [{place, kind, spot, lines?}]
-  const offer = (s, sys, out) => out.push({kind: 'seat', id: s.spot.id, p: sys, r: s.kind === 'sit' ? 0.26 : 0.55, reach: 2.4, bias: 0.55, slack: 0.7, lines: s.lines ?? (() => [s.kind === 'sit' ? 'E — сесть' : 'E — лечь', '']), press: (code) => code === 'KeyE' && begin(s.kind, s.place, s.spot)});
+  /** A bed is long: the point of its middle line that the gaze goes by. The hood over the head of a bunk hides only that half. */
+  function along(s, sys) {
+    const f = frameOf(s.place), y = (s.spot.yaw ?? 0) * D2R, {eye, dir} = R.eyeDir();
+    if (!f) return sys;
+    const a = f.dirToSys([-Math.sin(y), 0, -Math.cos(y)]), w = sub(sys, eye), b = dot(a, dir), k = 1 - b * b;
+    return k < 1e-3 ? sys : mad(sys, a, clamp((b * dot(dir, w) - dot(a, w)) / k, -0.7, 0.7));
+  }
+  const offer = (s, sys, out) => out.push({kind: 'seat', id: s.spot.id, p: s.kind === 'sit' ? sys : along(s, sys), r: s.kind === 'sit' ? 0.26 : 0.5, reach: 2.4, bias: 0.55, slack: 0.7, lines: s.lines ?? (() => [s.kind === 'sit' ? 'E — сесть' : 'E — лечь', '']), press: (code) => code === 'KeyE' && begin(s.kind, s.place, s.spot)});
   function focusOf(eye, out) {
     if (g.pose || g.seated) return;
     spots ??= [...R.spots('seat').map((s) => ({...s, kind: 'sit'})), ...R.spots('bed').map((s) => ({...s, kind: 'lie'}))].filter((s) => !R.hands.ctx.occupied.has(s.spot.id));
