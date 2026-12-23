@@ -583,8 +583,10 @@ export function buildPlace(placeId, data) {
 
   // --- pads: painted markings, edge lights ---
   for (const p of place.pads ?? []) {
+    // own: the place's model draws the plates, the marks and the lamps (models/make_pad.py); the page keeps where it is and its floor.
     anchors.pads.push({id: p.id, name: p.name, number: p.number, center: p.center.slice(), size: p.size.slice(), hangar: p.hangar ?? null});
     colliders.push({type: 'floor', min: [p.center[0] - p.size[0] / 2, p.center[2] - p.size[1] / 2], max: [p.center[0] + p.size[0] / 2, p.center[2] + p.size[1] / 2], y: p.center[1], id: p.id});
+    if (p.own) continue;
     if (!p.hangar) batch.box('padplate', std('padplate', 0x4f565e, 0.85, 0.1), [p.center[0] - p.size[0] / 2 - 1, p.center[1] - 0.06, p.center[2] - p.size[1] / 2 - 1], [p.center[0] + p.size[0] / 2 + 1, p.center[1] + 0.02, p.center[2] + p.size[1] / 2 + 1]);
     const paint = floorDecal(padTexture(p), p.center[0], p.center[1] + 0.03, p.center[2], p.size[0], p.size[1]);
     // On a hangar's floor the light is baked, the paint has a brightness of its own.
