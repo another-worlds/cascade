@@ -400,7 +400,7 @@ export function createLocks(R) {
     of: (key) => chambers.find((c) => c.key === key) ?? null,
     step,
     /** One line for a part that has its own words now (who is led by a guard, prison.mjs). */
-    word() { const c = near.find((x) => x.come || (x.inside && x.wait > 0.35)); return !c ? null : c.come ? 'войдите в шлюз: дверь закроется за вами' : `шлюз: ${c.side === ROOM ? 'наддув' : 'откачка'} · ${secs(c)} с`; },
+    word() { const c = near.find((x) => x.come || x.wait > 0.35); return !c ? null : c.come ? 'войдите в шлюз: дверь закроется за вами' : `шлюз: ${c.side === ROOM ? 'наддув' : 'откачка'} · ${secs(c)} с`; },
     /** Words on the visor only for who must wait. */
     prompt() {
       const c = near.find((x) => x.wait > 0.35 || x.taken || x.come || (x.stuck && g.t - x.stuck > 1.2));

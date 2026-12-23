@@ -62,7 +62,8 @@ Real minutes would kill the everyday walk; the doors of before had no chamber at
 4. **It waits for the one behind, not for a pursuer.** Up to three seconds for somebody who
    comes on, longer for a prisoner whom a guard leads. A guard of «Тишина» on the run has a
    key and is through in 2.2 s; before that a shut leaf holds him as it holds the player.
-   On his round he calls it only when he stands before it.
+   On his round he calls it only when he stands before it. No leaf shuts on a body: whoever
+   the chamber waits for is called in on the visor.
 5. **The lever costs the air.** Held for a moment, it opens the shut door at once. What air
    there is goes through it with a blow that carries a body along; the next filling takes up
    to 1.8 times as long, because the bottles lack that gas. The lever takes no money and
@@ -71,7 +72,8 @@ Real minutes would kill the everyday walk; the doors of before had no chamber at
    each door: green, go in; amber that blinks, it pumps; red, no way. The strips under the
    ceiling are white with air and blue without. The hiss, the seals and the two notes at the
    end are carried by the pressure at the ears; in the vacuum the pump comes through the
-   boots and one hears one's own breath. The visor speaks only to who must wait.
+   boots and one hears one's own breath. The visor speaks only to who must wait or holds the
+   chamber up.
 7. **Where a vehicle or a load must pass, a curtain of air.** A thin lit field in the gates
    of the ports' hangars and in the ways that the main station has open to the berths, in
    the torn door of the outpost, before the two single doors of the prison on the runaway's
