@@ -422,12 +422,16 @@ const SIGN = {
   cross: ['#0f3d2e', '#d9fff0', '#8fe0c0', '#5fd3a0'], number: [null, '#eee6d8', '#eee6d8', null], wall: [null, '#e6ddcc', '#e6ddcc', null],
 };
 
-/** Every sign of the walk on one picture: the lit plates in one mesh, the painted letters in another. */
+/** Words of light (stage 11): the colour of the letters. */
+const NEON = {npink: '#ff5c9e', ncyan: '#6fe4ff', namber: '#ffb060', ngreen: '#7dffb0', nblue: '#8ea2ff'};
+for (const [k, c] of Object.entries(NEON)) SIGN[k] = ['#07080d', c, '#f4f6f8', null, c];
+
+/** Every sign of the walk on one picture: the lit plates in one mesh, the painted letters in another, neon in a third. */
 function buildSigns(list, y0, group) {
   const W = 2048, PX = 170, at = [];
   let x = 0, y = 0, row = 0;
   for (const s of [...list].sort((a, b) => b.h / b.w - a.h / a.w)) {
-    const k = Math.min(PX, 1000 / s.w), w = Math.round(s.w * k), h = Math.round(s.h * k);
+    const k = Math.min(PX, 1000 / s.w, 1000 / s.h), w = Math.round(s.w * k), h = Math.round(s.h * k);
     if (x + w > W) { x = 0; y += row + 4; row = 0; }
     at.push({s, x, y, w, h});
     x += w + 4; row = Math.max(row, h);
@@ -437,7 +441,7 @@ function buildSigns(list, y0, group) {
   cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
   for (const {s, x, y, w, h} of at) {
-    const [bg, ink, small, frame] = SIGN[s.style] ?? SIGN.shop;
+    const [bg, ink, small, frame, neon] = SIGN[s.style] ?? SIGN.shop;
     g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip();
     if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
     if (frame) { g.fillStyle = frame; g.fillRect(0, h * 0.94, w, h * 0.06); g.fillRect(0, 0, Math.max(3, h * 0.05), h); }
@@ -447,8 +451,17 @@ function buildSigns(list, y0, group) {
       g.font = `${weight} ${size}px ${FONT}`;
       const m = g.measureText(t).width;
       if (m > w * 0.92) g.font = `${weight} ${size * w * 0.92 / m}px ${FONT}`;
-      g.fillText(t, w / 2, yy);
+      if (neon && color === ink) { g.shadowColor = neon; g.shadowBlur = size * 0.32; g.fillText(t, w / 2, yy); g.shadowBlur = size * 0.12; g.fillText(t, w / 2, yy); g.shadowBlur = 0; g.globalAlpha = 0.55; g.fillStyle = '#ffffff'; }
+      g.fillText(t, w / 2, yy); g.globalAlpha = 1;
     };
+    if (neon) { const f = g.createLinearGradient(0, 0, 0, h); f.addColorStop(0, '#0a0c14'); f.addColorStop(1, `${neon}2c`); g.fillStyle = f; g.fillRect(0, 0, w, h); }
+    if (s.tall) {
+      const n = s.text.length, step = Math.min(w * 1.06, h * 0.94 / n);
+      [...s.text].forEach((q, i) => text(q, step * 0.94, h / 2 + (i - (n - 1) / 2) * step, ink, 800));
+      g.strokeStyle = neon ?? ink; g.lineWidth = Math.max(2, w * 0.03); g.strokeRect(w * 0.05, w * 0.05, w * 0.9, h - w * 0.1);
+      g.restore();
+      continue;
+    }
     text(s.text, h * (s.sub ? 0.46 : 0.62), h * (s.sub ? 0.36 : 0.5), ink, 800);
     if (s.sub) text(s.sub, h * 0.24, h * 0.76, small, 600);
     g.restore();
@@ -474,7 +487,8 @@ function buildSigns(list, y0, group) {
     m.name = name; m.userData.keep = true;
     group.add(m);
   };
-  mesh(([bg]) => bg, new THREE.MeshBasicMaterial({map: tex, color: new THREE.Color(1.15, 1.15, 1.15)}), 'city:signs');
+  mesh(([bg, , , , neon]) => bg && !neon, new THREE.MeshBasicMaterial({map: tex, color: new THREE.Color(1.15, 1.15, 1.15)}), 'city:signs');
+  mesh(([, , , , neon]) => neon, new THREE.MeshBasicMaterial({map: tex, color: new THREE.Color(2.3, 2.3, 2.3)}), 'city:neon');
   mesh(([bg]) => !bg, new THREE.MeshStandardMaterial({map: tex, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}), 'city:letters');
 }
 
@@ -642,9 +656,12 @@ export function lvLamp(batch, x, y, z, h, side = 1) {
 /** The decor entries «kit» and «people» of a place; `anchors.kits` collects the kits (the kit first: the people take its light). */
 export function buildWalk(d, group, detail, animated, anchors) {
   anchors.kits ??= [];
+  // What stands in the station's ring is drawn only from inside it (view.mjs).
+  if (d.ring === 'in') { const g = new THREE.Group(); g.name = `ring:${d.kind}`; g.userData = {keep: true, ring: 'in'}; g.visible = false; group.add(g); group = detail = g; }
+  if (d.kind === 'line' && d.ring) anchors.line = buildLine(d, group, anchors.kits.filter((k) => k.name === 'halt'), anchors.ring);
   if (d.kind === 'kit') {
     const at = d.at ?? [0, d.y, 0];
-    const kit = buildKit(d.name, group, {at});
+    const kit = buildKit(d.name, group, {at, rooms: d.name === 'quarter' ? 0.5 : 1});
     anchors.kits.push(kit);
     // A kit that stands in many places: what this one goes without, and its own words.
     for (const r of kit.rooms) if (d.hide?.includes(r.name)) { r.moved = true; r.mesh.visible = false; }

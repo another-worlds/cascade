@@ -34,10 +34,11 @@ CAR = [(x, y, -1.7) for x in range(-16, 17, 2) for y in (1.65,)]
 OUT = [(x, y, -1.7 - d) for x in range(-90, 91, 12) for y, d in ((1.65, 0), (10, 26), (-9, 22))] + [(x, 26, -60) for x in (-60, 0, 60)]
 
 
-def platform(k):
+def platform(k, lookout=True, line='Кольцо 1'):
+    """The platform; make_halt.py builds the station's with it, where no lookout is."""
     q = R['platform']
     b = q['box']
-    k.room('platform', 15, eyes=k.eyes('platform') + k.eyes('lookout', 'exit', step=3) + CAR)
+    k.room('platform', 15, eyes=k.eyes('platform') + k.eyes(*(('lookout', 'exit') if lookout else ('exit',)), step=3) + CAR)
     holes = k.holes(PLAN['rooms'], q)
     w = {'+z': k.wall(b, '+z', holes['+z'], ('panel', 'cabinet', 'light', 'panel', 'vent', 'pipes', 'panel'), 3.7, light=2),
          '-x': k.wall(b, '-x', holes['-x'], ('panel',), 3.0, light=0), '+x': k.wall(b, '+x', (), ('cabinet', 'vpipes'), 3.2, light=0)}
@@ -92,12 +93,14 @@ def platform(k):
             k.tube((x, 3.6, z), (x, 4.7, z), .025, 'steel', n=8, caps=False)
     k.box((PLAN['map'][0] - .06, PLAN['map'][1] - .06, 6.36), (PLAN['map'][2] + .06, PLAN['map'][3] + .06, 6.46), 'dark', .02)
     k.area(((PLAN['map'][0] + PLAN['map'][2]) / 2, 1.75, 6.3), (0, -.3, -1), 2.2, 1.2, 0x9fd6ff, 6)
-    k.sign(w['+z'], .4, 3.0, -.03, 5.4, .74, '{stop}', 'place', 'Кольцо 1')
+    k.sign(w['+z'], .4, 3.0, -.03, 5.4, .74, '{stop}', 'place', line)
     k.sign(w['+z'], 13.3, 3.56, -.02, 3.6, .5, '{exit}', 'door')
-    k.sign(w['-x'], 3.3, 3.2, -.02, 2.4, .42, 'СМОТРОВАЯ', 'place')
+    if lookout:
+        k.sign(w['-x'], 3.3, 3.2, -.02, 2.4, .42, 'СМОТРОВАЯ', 'place')
     k.jet((-16.4, .0, .3), (.3, 1.9, .6), .12, .5, (.26, .25, .25), 1.1, speed=1.0)
     k.jet((16.4, .0, .3), (-.3, 2.1, .5), .12, .5, (.26, .25, .25), 1.1, speed=1.1)
-    k.portal('x', -17.25, 2.0, 4.6, 2.8, .5, strip='amber')
+    if lookout:
+        k.portal('x', -17.25, 2.0, 4.6, 2.8, .5, strip='amber')
     for t in PLAN['things']:
         k.group, k.dens = 0, 19
         k.thing(t)
@@ -241,4 +244,5 @@ def main():
     k.write(HERE)
 
 
-main()
+if __name__ == '__main__':
+    main()

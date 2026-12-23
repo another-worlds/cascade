@@ -17,6 +17,8 @@ import {add, sub, norm, dist, cross, qrot, yawPitchOf} from './game/math.mjs';
 import {BODY} from './body.mjs';
 import {MODE} from './game/frames.mjs';
 import {resetAtc} from './dock.mjs';
+import {stopPlace} from './line.mjs';
+import QUARTER from '../models/quarter.json';
 
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 const R_P = 1_000_000;
@@ -235,16 +237,17 @@ export function createDebug({core, game, view, work, devices, autopilot, home, t
     at('city-engine', 'Терминал 1 · у окна, машинный зал', -57, -19.4, [-60, Y - 4, -36], {pitch: -0.2});
     at('city-gate', 'Досмотр · выход к судам', -80.5, -16.6, [-100, Y + 1.6, -16.5]);
     at('city-berth', 'Площадка 1 · причал у судна', -103.5, -16.4, [-140, Y + 3, 0]);
-    for (const q of tram?.line.stops ?? []) {
+    const line = tram?.of('city');
+    for (const q of line?.line.stops ?? []) {
       const [x, y, z] = q.origin, name = q.id === 'home' ? '' : `-${q.id}`;
       at(`city-stop${name}`, `Кольцо 1 · платформа «${q.name}»`, x + 9.6, z + 3.4, [x - 12, y + 1.7, z + 1.2], {hint: y});
       at(`city-lookout${name}`, `Кольцо 1 · смотровая «${q.name}»`, x - 20.6, z + 1.4, [x - 60, y - 14, z - 90], {hint: y, pitch: -0.12});
     }
-    if (tram) at('city-to-train', 'Проход к поездам', 59.4, -71.6, [59.4, Y + 1.6, -96]);
-    if (tram) add_('city', 'city-tram', 'Кольцо 1 · в вагоне', () => {
+    if (line) at('city-to-train', 'Проход к поездам', 59.4, -71.6, [59.4, Y + 1.6, -96]);
+    if (line) add_('city', 'city-tram', 'Кольцо 1 · в вагоне', () => {
       shipNear('city', 'city-tram');
       g.seated = false; g.anim = null;
-      tram.board(0, 0, [0, 0, -5.8]);
+      line.board(0, 0, [0, 0, -5.8]);
       g.body.yaw = 0; g.body.pitch = -0.02; g.body.grounded = true;
       return {frame: 'tram', pos: g.body.pos.slice(), seated: false};
     });
@@ -299,6 +302,46 @@ export function createDebug({core, game, view, work, devices, autopilot, home, t
     onFoot('station-quarters', 'Станция · жилой ряд', 6.9, -100.2, [6.4, 1.6, -80]);
     onFoot('station-bunks', 'Станция · капсулы', 5.6, -104.6, [-4, 1.2, -106.8]);
     onFoot('station-ledge', 'Станция · ход к докам Д2 и Д3', -7.2, -58.2, [-40, 1.7, -58.2]);
+    ringLine(onFoot);
+  }
+  /**
+   * The line «Виток» and the quarter «Полночь» in the station's ring (showcase
+   * stage 11): the halt behind the capsules, a wagon, every room of the
+   * quarter (models/quarter.json) and its two lookouts.
+   */
+  function ringLine(onFoot) {
+    const line = tram?.of('station');
+    if (!line) return;
+    onFoot('station-to-train', 'Проход к поездам', 13.3, -107.6, [13.3, 1.6, -130]);
+    const at = stopPlace(line.line.stops[0]), foot = (x, z) => { const p = at.out([x, 0, z]); return [p[0], p[2]]; };
+    onFoot('station-halt', 'Виток · платформа «Грузовой район»', ...foot(9.6, 3.4), at.out([-12, 1.7, 1.2]));
+    const ride = (id, label, after) => add_('station', id, label, () => {
+      shipTo('station', 'station_pad_1', id);
+      g.seated = false; g.anim = null;
+      // The train that is `after` seconds out of the cargo district now.
+      const k = [...Array(line.line.trains ?? 6).keys()].reduce((b, i) => { const w = (j) => Math.abs(line.line.eta(g.S.t, j, 1) - (line.line.leg(1) - after)); return w(i) < w(b) ? i : b; }, 0);
+      line.board(k, 0, [0, 0, -5.8]);
+      g.body.yaw = 0; g.body.pitch = -0.02; g.body.grounded = true;
+      return {frame: 'tram', pos: g.body.pos.slice(), seated: false};
+    });
+    ride('station-tram', 'Виток · в вагоне, к кольцу', 8);
+    const [qx, Q, qz] = QUARTER.at;
+    const inRing = (id, label, x, z, look, pitch) => add_('station', id, label, () => {
+      shipTo('station', 'station_pad_1', id);
+      return standAt('station', qx + x, qz + z, [qx + look[0], Q + look[1], qz + look[2]], {hint: Q, pitch});
+    }, {pad: ['station', 'station_pad_1']});
+    inRing('ring-platform', 'Кольцо · платформа прибытия', 21.4, 9.2, [24, 1.7, -14]);
+    inRing('ring-back', 'Кольцо · платформа к причалу Д1', -21.4, -9.2, [-24, 1.7, 14]);
+    inRing('ring-square', 'Кольцо · площадь «Полночь»', 4.4, 0.4, [-6, 4.4, -4]);
+    inRing('ring-lane', 'Кольцо · Лапшичный переулок', 0.2, -7.4, [0, 2.6, -30]);
+    inRing('ring-noodle', 'Кольцо · лапшичная «Ким и дочери»', 2.7, -9.9, [8, 1.4, -16.4]);
+    inRing('ring-bar', 'Кольцо · бар «Второй пилот»', -4.9, -19.6, [-14, 1.5, -20.6]);
+    inRing('ring-lookout', 'Кольцо · смотровая «Подъём»', 1.6, -32.4, [2, 16, -200]);
+    inRing('ring-lookout-down', 'Кольцо · смотровая «Подъём», вниз', -4.6, -35.2, [-20, -70, -130]);
+    inRing('ring-lane-south', 'Кольцо · Тихий переулок', 0, 7, [0, 2.4, 30]);
+    inRing('ring-shop', 'Кольцо · лавка старых вещей', 2.7, 14.4, [7.4, 1.4, 11.4]);
+    inRing('ring-arcade', 'Кольцо · аркада «Ринг»', -4.4, 17.5, [-10, 1.4, 17]);
+    inRing('ring-lookout-south', 'Кольцо · смотровая «Спуск»', 1.6, 32.4, [2, 16, 200]);
   }
 
   // The outpost «Рудный-7» (showcase stage 5): the landing, the entrance with

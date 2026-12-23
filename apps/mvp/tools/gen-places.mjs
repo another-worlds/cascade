@@ -14,7 +14,8 @@
 import {writeFileSync, readFileSync, existsSync} from 'node:fs';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {dirname, resolve} from 'node:path';
-import {createLine} from '../src/line.mjs';
+import {createLine, stopPlace} from '../src/line.mjs';
+import {createRing} from '../src/ring.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
@@ -341,6 +342,8 @@ const HOME = JSON.parse(readFileSync(resolve(here, '../models/home.json'), 'utf8
 // The line round the port and its stops (showcase stage 10): the way is kept clear, the stops are boxes with rooms.
 const {comment: _, ...LINE} = JSON.parse(readFileSync(resolve(here, '../models/line.json'), 'utf8'));
 const STOP = JSON.parse(readFileSync(resolve(here, '../models/stop.json'), 'utf8'));
+// The ring of the main station, its line and the quarter one walks in (showcase stage 11).
+const RING = JSON.parse(readFileSync(resolve(here, '../models/ring.json'), 'utf8')), QUARTER = JSON.parse(readFileSync(resolve(here, '../models/quarter.json'), 'utf8'));
 const DOCK = JSON.parse(readFileSync(resolve(here, '../models/dock.json'), 'utf8'));
 /** Two people who talk, turned to each other: [x, z] twice, their poses and figures. */
 const pair = (a, b, pa, pb, fa, fb) => { const y = Math.atan2(a[0] - b[0], a[1] - b[1]); return [[...a, y, pa, fa], [...b, y + Math.PI, pb, fb]]; };
@@ -811,6 +814,9 @@ function berthD1(P) {
   };
 }
 
+/** The line in the ring without its points: the page finds them itself (src/ring.mjs). */
+const {halt: _halt, stops: _stops, ...LINE2} = RING.line;
+
 function buildStation(rng) {
   const P = new Place('station', 'Главная станция');
   // Д1: the open pad at the frame origin, on its own platform out over space.
@@ -848,15 +854,50 @@ function buildStation(rng) {
     rooms.push({min: [cx - 24.5, 0, -61.6], max: [cx - 22.5, 2.6, -59.9]});
   }
   const walkRooms = DOCK.rooms.map((r) => ({...r, min: r.box.slice(0, 3), max: r.box.slice(3)}));
+  // The line «Виток» (models/ring.json): its halt behind the capsules, its tunnel, the tubes under the belly.
+  const ring = createRing(RING), track = createLine(ring.line()), [qx, qy, qz] = QUARTER.at;
+  const HALTS = [{origin: [0, 0, -140], yaw: 0}, {origin: [26, qy, qz], yaw: -Math.PI / 2}, {origin: [-26, qy, qz], yaw: Math.PI / 2}].map((h) => ({...h, ...stopPlace(h)}));
+  const haltRooms = STOP.rooms.filter((r) => !r.id.startsWith('lookout')).map((r) => ({...r, id: `halt_${r.id}`, ...HALTS[0].box(r.box.slice(0, 3), r.box.slice(3))}));
+  walkRooms.push(...haltRooms);
+  // Boxes round the way, `l` metres each: [half width, over the floor, under it].
+  const along = (from, to, l, half, up, down) => { const out = []; for (let s = from; s < to; s += l) { const P0 = [0, 1, 2].map((i) => track.pose(s + (to - s < l ? to - s : l) * i / 2).p); out.push({min: [0, 1, 2].map((i) => Math.min(...P0.map((p) => p[i])) - (i === 1 ? down : half)), max: [0, 1, 2].map((i) => Math.max(...P0.map((p) => p[i])) + (i === 1 ? up : half))}); } return out; };
+  const s0 = track.stops[0].s, reach = (dir, test) => { let s = s0; while (!test(track.pose(s).p)) s += dir; return s; };
+  const mouth = [reach(-1, (p) => p[1] < -21), reach(1, (p) => p[1] < -21)], join = [reach(-1, (p) => p[2] < -300), reach(1, (p) => p[2] < -300)], gate = reach(1, (p) => ring.radius(p) < RING.out + 20);
+  const tunnel = along(mouth[0], mouth[1], 13, 5.4, 6.4, 5);
   for (const r of walkRooms) if (!r.door) P.room(`station_${r.id}`, r.kind ?? 'passage', r.min, r.max, r.name ? {name: r.name} : {});
   for (const r of walkRooms) P.floor(`station_${r.id}_floor`, r.min[0], r.min[2], r.max[0], r.max[2], 0);
   const pit = {min: DOCK.sight.pit.slice(0, 3), max: DOCK.sight.pit.slice(3)};
   const wide = [...walkRooms, pit].map((r) => grown(r.min, r.max, 1.2));
+  const ways = [...wide, ...tunnel];
   const box6 = (b) => ({min: b.slice(0, 3), max: b.slice(3)});
   // The district is drawn clear of the works behind the rooms' walls; the body meets the walls themselves.
   const block = {min: [-300, -14, -260], max: [300, 24, -60]};
-  for (const b of carveBlock(block, [...rooms, ...wide, box6(DOCK.face)])) P.solid('district', b.min, b.max);
+  for (const b of carveBlock(block, [...rooms, ...ways, box6(DOCK.face)])) P.solid('district', b.min, b.max);
   for (const b of carveBlock({min: [-30, -14, -112], max: [26, 12, -60]}, walkRooms)) P.solid('mass', b.min, b.max, {hidden: true});
+  for (const b of carveBlock({min: [-30, -14, -139.98], max: [26, 12, -112]}, walkRooms)) P.solid('mass', b.min, b.max, {hidden: true});
+  // A platform: the glass before the cars, open at each door (the doors: src/tram.mjs), the wall over them.
+  const platform = (id, h) => {
+    const cuts = [-17.6, ...STOP.doors.flatMap((x) => [x - STOP.door_w / 2, x + STOP.door_w / 2]), 17.6], put = (a, b, o) => { const q = h.box(a, b); P.solid('glass', q.min, q.max, {hidden: true, ...o}); };
+    for (let i = 0; i < cuts.length; i += 2) put([cuts[i], 0, -0.06], [cuts[i + 1], STOP.door_h, 0.02], {id: `${id}_glass_${i / 2}`});
+    put([-17.6, STOP.door_h, -0.06], [17.6, 5.5, 0.02]);
+  };
+  platform('station_halt', HALTS[0]);
+  for (const t of STOP.things) { const q = HALTS[0].box(t.box.slice(0, 3), t.box.slice(3)); P.solid('thing', q.min, q.max, {hidden: true}); }
+  // ---- the quarter «Полночь» in the ring (models/quarter.json): boxes round its rooms, terraces with rails
+  {
+    const at = (b) => ({min: [b[0] + qx, b[1] + qy, b[2] + qz], max: [b[3] + qx, b[4] + qy, b[5] + qz]}), rooms = QUARTER.rooms.map((r) => ({...r, ...at(r.box)}));
+    // Toward the trains the platforms have no wall of the block: panes and doors stand there (the glass of the stops).
+    const fronts = rooms.filter((r) => r.id === 'pa' || r.id === 'pw').map(({min, max}) => ({min: [min[0] - 1, min[1], min[2]], max: [max[0] + 1, max[1], max[2]]}));
+    for (const b of carveBlock(at(QUARTER.block), [...rooms, ...fronts.map(({min, max}) => (min[0] > 0 ? {min: [max[0] - 1, min[1], min[2]], max} : {min, max: [min[0] + 1, max[1], max[2]]}))])) P.solid('mass', b.min, b.max, {hidden: true});
+    for (const r of rooms) {
+      if (!r.door) P.room(`station_ring_${r.id}`, r.kind ?? 'passage', r.min, r.max, {name: r.name});
+      P.floor(`station_ring_${r.id}_floor`, r.min[0], r.min[2], r.max[0], r.max[2], qy);
+      // A terrace hangs before the block: its slab.
+      if (r.id.startsWith('look')) P.solid('mass', [r.min[0], qy - 0.9, r.min[2]], [r.max[0], qy, r.max[2]], {hidden: true});
+    }
+    platform('station_ring_in', HALTS[1]); platform('station_ring_out', HALTS[2]);
+    for (const t of QUARTER.things) { const q = at(t.box); P.solid('thing', q.min, q.max, {hidden: true}); }
+  }
   // The pit goes deeper than the district: its lower half hangs under it.
   for (const q of DOCK.shell) for (const b of carveBlock(box6(q), [wide.at(-1)])) P.solid('module', b.min, b.max, {style: 'hullg'});
   for (const q of DOCK.module) for (const b of carveBlock(box6(q), walkRooms)) P.solid('mass', b.min, b.max, {hidden: true});
@@ -895,13 +936,15 @@ function buildStation(rng) {
   const shells = {};
   const shell = (name, [w, h, l], a, b, back = false) => (shells[name] ??= []).push(
     [(a[0] + b[0]) / 2, a[1], (a[2] + b[2]) / 2, back ? Math.PI : 0, (b[0] - a[0]) / w, (b[1] - a[1]) / h, (b[2] - a[2]) / l].map((v) => Math.round(v * 1e4) / 1e4));
-  const POD = [150, 130, 190], HAB = [80, 300, 230], TOP = [72, 66, 148];
+  const POD = [150, 130, 190];
   const nav = [];      // [x, y, z, colour 0 red 1 green 2 white 3 amber, phase]
   const stencils = []; // big painted numbers on hulls
   const district = {x0: -360, x1: 360};
   // Cargo spine: a tube with warm ribs every 150 m.
   const CS = {y: 10, z: -370, r: 45};
-  P.solid('spine', [-3000, CS.y - CS.r, CS.z - CS.r], [3000, CS.y + CS.r, CS.z + CS.r], {id: 'station_cargo_spine', style: 'hullg', shape: 'cyl_x'});
+  P.solid('spine', [-3000, CS.y - CS.r, CS.z - CS.r], [3000, CS.y + CS.r, CS.z + CS.r], {id: 'station_cargo_spine', hidden: true, shape: 'cyl_x'});
+  const spine = (S, skip) => { for (let x = -3000, i = 0; x < 3000; x += 150, i++) if (x + 150 <= -skip || x >= skip) shell(i % 2 ? 'spine_a' : 'spine_b', [150, 90, 90], [x, S.y, S.z - S.r], [x + 150, S.y + 2 * S.r, S.z + S.r], i % 4 > 1); };
+  spine(CS, 0);
   for (let x = -2925; x < 3000; x += 150) {
     if (x > district.x0 && x < district.x1) continue;
     P.solid('rib', [x - 4, CS.y - CS.r - 7, CS.z - CS.r - 7], [x + 4, CS.y + CS.r + 7, CS.z + CS.r + 7], {style: 'rib', shape: 'cyl_x'});
@@ -983,12 +1026,13 @@ function buildStation(rng) {
     P.solid('mast', [mx - 1.5, 158, -190], [mx + 1.5, 230 + (Math.abs(mx) < 200 ? 50 : 0), -187], {style: 'mast'});
     nav.push([mx, 232 + (Math.abs(mx) < 200 ? 50 : 0), -188.5, 0, mx * 0.001]);
   }
-  // Civil group: a spine, hab towers with lit windows on both sides,
-  // set-backs and masts with aviation lights, a stepped concourse with a ring.
+  // The far group: a spine with blind machines on both sides (Alex, 22.12: no
+  // towers, no windows), in its middle the heart of the station in the ring.
   const VS = {y: 70, z: -1560, r: 60};
-  P.solid('spine', [-3000, VS.y - VS.r, VS.z - VS.r], [3000, VS.y + VS.r, VS.z + VS.r], {id: 'station_civil_spine', style: 'hullg', shape: 'cyl_x'});
+  P.solid('spine', [-3000, VS.y - VS.r, VS.z - VS.r], [3000, VS.y + VS.r, VS.z + VS.r], {id: 'station_civil_spine', hidden: true, shape: 'cyl_x'});
+  spine(VS, 200); // the middle is inside the heart
   for (let x2 = -2940; x2 < 3000; x2 += 120) {
-    if (Math.abs(x2) < 300) continue;
+    if (Math.abs(x2) < 300 || Math.abs(x2) < RING.wall + 20) continue;
     P.solid('rib', [x2 - 4, VS.y - VS.r - 7, VS.z - VS.r - 7], [x2 + 4, VS.y + VS.r + 7, VS.z + VS.r + 7], {style: 'rib', shape: 'cyl_x'});
   }
   for (const sx of [-1, 1]) {
@@ -1007,16 +1051,11 @@ function buildStation(rng) {
       ci++;
       const z0 = side > 0 ? VS.z + VS.r + 6 : -1860 + rng() * 40;
       const z1 = side > 0 ? -1260 - rng() * 50 : VS.z - VS.r - 6;
-      const yb = -40 - rng() * 70, yt = 160 + rng() * 200;
+      const yb = -40 - rng() * 50, yt = 40 + rng() * 75;
       P.solid('module', [x0, yb, z0], [x1, yt, z1], {id: `station_civil_m${ci}`, hidden: true});
-      shell(['hab_a', 'hab_b', 'hab_c'][ci % 3], HAB, [x0, yb, z0], [x1, yt, z1], side < 0);
-      // Set-back top and a crown.
-      const s = 0.18 + rng() * 0.12;
-      const zm = (z0 + z1) / 2, hd = (z1 - z0) * (0.5 - s);
-      const t2 = yt + 30 + rng() * 60;
-      P.solid('module', [x0 + 4, yt, zm - hd - 4], [x1 - 4, t2 + 6, zm + hd + 4], {hidden: true});
-      shell('hab_top', TOP, [x0 + 4, yt, zm - hd - 4], [x1 - 4, t2 + 6, zm + hd + 4]);
-      if (rng() < 0.6) {
+      shell(['pod_a', 'pod_b', 'pod_c'][ci % 3], POD, [x0, yb, z0], [x1, yt, z1], side < 0);
+      const zm = (z0 + z1) / 2, t2 = yt - 6;
+      if (rng() < 0.2) {
         const mh = 40 + rng() * 60;
         P.solid('mast', [(x0 + x1) / 2 - 1.2, t2 + 6, zm - 1.2], [(x0 + x1) / 2 + 1.2, t2 + 6 + mh, zm + 1.2], {style: 'mast'});
         nav.push([(x0 + x1) / 2, t2 + 8 + mh, zm, 0, rng()]);
@@ -1031,25 +1070,22 @@ function buildStation(rng) {
   P.solid('box', [-116, 360, -1686], [116, 368, -1454], {hidden: true});
   P.solid('mast', [-2, 368, -1572], [2, 470, -1568], {style: 'mast'});
   nav.push([0, 474, -1570, 2, 0]);
-  // The ring round the concourse, 600 m radius, axis along x; its tube is
-  // drawn as a torus, the solids are its chords.
-  const RING = {y: 150, z: -1570, R: 600, r: 30};
-  for (let k = 0; k < 40; k++) {
-    const a0 = k / 40 * Math.PI * 2, a1 = (k + 1) / 40 * Math.PI * 2;
-    const y0 = RING.y + RING.R * Math.cos(a0), z0 = RING.z + RING.R * Math.sin(a0);
-    const y1 = RING.y + RING.R * Math.cos(a1), z1 = RING.z + RING.R * Math.sin(a1);
-    P.solid('ring', [-RING.r, Math.min(y0, y1) - RING.r, Math.min(z0, z1) - RING.r], [RING.r, Math.max(y0, y1) + RING.r, Math.max(z0, z1) + RING.r], {style: 'ring'});
+  // The ring round the heart: a closed drum 1.2 km across and 300 m wide, a city on its inner side (src/ringcity.mjs).
+  // Its hull is a model (make_station.py, `drum`); what ships meet are slabs of it across z, `far`: the body walks inside and never meets them.
+  const [ry, rz] = RING.centre, far = {far: true, hidden: true}, SLAB = 22;
+  for (let z = -RING.out; z < RING.out - 1; z += SLAB) {
+    const near = z < 0 && z + SLAB > 0 ? 0 : Math.min(Math.abs(z), Math.abs(z + SLAB)), mid = Math.abs(z + SLAB / 2), hi = Math.sqrt(Math.max(0, RING.out ** 2 - ((near + mid) / 2) ** 2)), lo = Math.sqrt(Math.max(0, RING.in ** 2 - mid ** 2));
+    for (const [a, b] of lo > 12 ? [[lo, hi], [-hi, -lo]] : [[-hi, hi]]) P.solid('ring', [-RING.wall, ry + a, rz + z], [RING.wall, ry + b, rz + z + SLAB], far);
   }
-  for (const [dy, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const inner = dy > 0 ? [360, 0] : dy < 0 ? [-80, 0] : dz > 0 ? [0, -1262] : [0, -1880];
-    const a = [-8, dy ? inner[0] : RING.y - 8, dz ? inner[1] : RING.z - 8];
-    const b = [8, dy ? RING.y + dy * (RING.R - RING.r + 2) : RING.y + 8, dz ? RING.z + dz * (RING.R - RING.r + 2) : RING.z + 8];
-    P.solid('spoke', a, b, {style: 'hullw'});
+  for (const [a, b] of [[[-15, 360, rz - 15], [15, ry + RING.in + 4, rz + 15]], [[-15, ry - RING.in - 4, rz - 15], [15, -80, rz + 15]], [[-15, ry - 15, -1262], [15, ry + 15, rz + RING.in + 4]], [[-15, ry - 15, rz - RING.in - 4], [15, ry + 15, -1880]]]) P.solid('spoke', a, b, far);
+  for (let k = 0; k < 16; k++) for (const sx of [-1, 1]) {
+    const a = (k + 0.5) / 16 * Math.PI * 2;
+    nav.push([sx * (RING.wall + 3), ry + (RING.out + 6) * Math.cos(a), rz + (RING.out + 6) * Math.sin(a), sx < 0 ? 0 : 1, k / 16]);
   }
-  for (let k = 0; k < 8; k++) {
-    const a = k / 8 * Math.PI * 2;
-    nav.push([0, RING.y + (RING.R + RING.r + 2) * Math.cos(a), RING.z + (RING.R + RING.r + 2) * Math.sin(a), 2, k / 8]);
-  }
+  // The tubes of the line under the belly: single ones to the node, then one for both ways.
+  for (const b of [...along(join[0], mouth[0], 14, 4.4, 5.8, 4.4), ...along(mouth[1], join[1], 14, 4.4, 5.8, 4.4)]) P.solid('tube', b.min, b.max, far);
+  for (const b of along(join[1], gate, 15, 0, 6, 4.8)) P.solid('tube', [-10.4, b.min[1], b.min[2]], [10.4, b.max[1], b.max[2]], far);
+  P.solid('tube', [-13, -57, -308], [13, -33, -292], far);
   // Cross bridges over the gap: lit tubes between the groups.
   for (const bx of [-2200, -900, 900, 2200]) {
     P.solid('bridge', [bx - 12, 64, -1262], [bx + 12, 88, -658], {style: 'bridge'});
@@ -1066,12 +1102,10 @@ function buildStation(rng) {
   P.decor.push(
     {kind: 'groups', cargo: GROUPS.cargo, civil: GROUPS.civil, x: [-3000, 3000]},
     {kind: 'masses', file: 'station', list: shells},
-    {kind: 'ring', axis: 'x', center: [0, RING.y, RING.z], R: RING.R, r: RING.r},
+    {kind: 'drum', file: 'station', centre: [0, ry, rz], n: 48, sectors: ['drum_a', 'drum_b', 'drum_c', 'drum_a', 'drum_c'], spokes: {model: 'spoke', at: [0, 90, 180, 270]}},
     {kind: 'navlights', list: nav.map((n) => n.map(r2))},
     {kind: 'stencils', list: stencils.map((s) => ({...s, pos: v2(s.pos), h: r2(s.h)}))},
     {kind: 'lamps', line: [[-298, -41.5], [298, -41.5]], step: 24, h: 4.5, skip: [[-187, -157], [-107, -77], [-36, 36], [77, 107], [157, 187]]},
-    // Raised above the district's cornice so it reads whole from Д1 (showcase, 22.12).
-    {kind: 'sign', pos: [0, 63, -99.8], facing: [0, 0, 1], text: 'КАСКАД · ГРУЗОВОЙ РАЙОН', w: 220, h: 18, big: true},
     {kind: 'waysign', pos: [0, 3.05, -49.6], facing: [0, 0, 1], hang: true, lines: [['↑', 'Зал · Магазин · Цех'], ['→', 'Столовая · Галерея']]},
     {kind: 'waysign', pos: [0, 2.95, -56.2], facing: [0, 0, 1], hang: true, lines: [['←', 'Доки Д2 · Д3'], ['→', 'Доки Д4 · Д5']]},
     {kind: 'waysign', pos: [0, 3.05, -62.9], facing: [0, 0, -1], hang: true, lines: [['↑', 'Причал Д1 · 40 м'], ['↑', 'Столовая · Аренда']]},
@@ -1096,6 +1130,14 @@ function buildStation(rng) {
       {a: [1.4, -41], b: [1.4, -60], n: 1, v: 1.25}, {a: [-7.6, -65], b: [-7.6, -76], n: 1, v: 1.2}, {a: [7.4, -65], b: [7.4, -77], n: 2, v: 1.25}, {a: [6.4, -82], b: [6.4, -100], n: 2, v: 1.3},
       {a: [-14, -3], b: [-14, 5], n: 1, v: 1.2}, {a: [-1.4, -26], b: [-1.4, -37], n: 1, v: 1.2}, {a: [-7, -58.2], b: [-30, -58.2], n: 1, v: 1.3},
     ]},
+    // The trains: the halt, the quarter, the way.
+    {kind: 'kit', name: 'halt', at: HALTS[0].origin, words: {stop: 'Грузовой район', exit: 'Причал Д1 · капсулы'}},
+    {kind: 'people', y: 0, at: HALTS[0].origin, stand: [
+      [-1.0, 5.98, 0, 'sit', 'traveller'], [2.2, 5.98, 0, 'sit', 'woman'], [-13.6, 6.0, 0, 'sit', 'docker'], [-9.4, 4.7, 3.1, 'work', 'coat'], ...pair([-6.2, 2.3], [-5.3, 2.9], 'talk', 'folded', 'stoker', 'docker'), [6.6, 2.4, -0.2, 'tablet', 'coat'], [10.4, 1.9, 0.3, 'stand', 'clerk'],
+    ].map(([x1, z1, ...r]) => [x1, r2(z1 - 140), ...r]), walk: [{a: [-15, -136.6], b: [9, -136.6], n: 1, v: 1.2}]},
+    {kind: 'kit', name: 'quarter', at: QUARTER.at, ring: 'in'},
+    {kind: 'people', y: qy, at: QUARTER.at, ring: 'in', stand: QUARTER.people.stand.map(([x1, z1, ...r]) => [r2(x1 + qx), r2(z1 + qz), ...r]), walk: QUARTER.people.walk.map((w) => ({...w, a: [w.a[0] + qx, w.a[1] + qz], b: [w.b[0] + qx, w.b[1] + qz]}))},
+    {kind: 'line', ring: true, ...LINE2, stops: RING.line.stops.map((s, i) => ({...s, origin: HALTS[i].origin, yaw: HALTS[i].yaw})), stop: {doors: STOP.doors, w: STOP.door_w, h: STOP.door_h, edge: STOP.edge, boards: STOP.boards, map: STOP.map}},
     // The controllers in the tower's cab.
     {kind: 'people', y: 17.6, kit: null, stand: [[-30, -17.8, -1.57, 'work', 'clerk'], [-30.1, -13.4, -1.4, 'tablet', 'coat'], [-35.5, -12, 3.1, 'work', 'woman']]},
     dock,
@@ -1381,7 +1423,7 @@ function checkWalk(P, walk, y, label) {
         || P.pads.some((p) => Math.abs(x - p.center[0]) <= p.size[0] / 2 && Math.abs(z - p.center[2]) <= p.size[1] / 2);
       if (!onFloor) throw new Error(`${label}: no floor at ${x.toFixed(1)}, ${z.toFixed(1)}`);
       for (const so of P.solids) {
-        if (so.max[1] <= y + 0.05 || so.min[1] >= y + 1.9) continue;
+        if (so.far || so.max[1] <= y + 0.05 || so.min[1] >= y + 1.9) continue;
         if (x + R > so.min[0] && x - R < so.max[0] && z + R > so.min[2] && z - R < so.max[2]) {
           throw new Error(`${label}: ${so.id} (${so.kind}) blocks the walk at ${x.toFixed(1)}, ${z.toFixed(1)}`);
         }
@@ -1470,6 +1512,7 @@ const lens = {
   home: checkWalk(city.P, city.home.walk_up.slice(0, -1), city.home.fy, 'city apartment') + checkWalk(city.P, city.home.walk_down.slice(1), CITY_Y, 'city lobby'),
   station: checkWalk(station.P, station.walk, 0, 'station'),
   station_ways: Object.entries(DOCK.paths).map(([k, w]) => checkWalk(station.P, w, 0, `station, to the ${k}`)),
+  ring_ways: Object.entries(QUARTER.paths).map(([k, w]) => checkWalk(station.P, w.map(([x, z]) => [x + QUARTER.at[0], z + QUARTER.at[2]]), QUARTER.at[1], `ring, ${k}`)),
   belt_ways: Object.entries(BELT.paths).map(([k, w]) => checkWalk(belt.P, w, 0, `belt, to the ${k}`)),
   belt_station: checkWalk(belt.P, belt.walk, 0, 'belt'),
   settlement_ways: Object.entries(MINE.paths).map(([k, w]) => checkWalk(sett.P, w, 0, `settlement, to the ${k}`)),

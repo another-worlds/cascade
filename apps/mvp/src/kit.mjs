@@ -43,8 +43,18 @@ import stopHead from '../models/stop_parts.json';
 import tramParts from '../models/tram_parts.bin';
 import tramLight from '../models/tram_light.webp';
 import tramHead from '../models/tram_parts.json';
+import ringcityParts from '../models/ringcity_parts.bin';
+import ringcityLight from '../models/ringcity_light.webp';
+import ringcityHead from '../models/ringcity_parts.json';
 
-const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead], dock: [dockParts, dockLight, dockHead], bay: [bayParts, bayLight, bayHead], belt: [beltParts, beltLight, beltHead], mine: [mineParts, mineLight, mineHead], post: [postParts, postLight, postHead], cabin: [cabinParts, cabinLight, cabinHead], stop: [stopParts, stopLight, stopHead], tram: [tramParts, tramLight, tramHead]};
+import haltParts from '../models/halt_parts.bin';
+import haltLight from '../models/halt_light.webp';
+import haltHead from '../models/halt_parts.json';
+import quarterParts from '../models/quarter_parts.bin';
+import quarterLight from '../models/quarter_light.webp';
+import quarterHead from '../models/quarter_parts.json';
+
+const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead], dock: [dockParts, dockLight, dockHead], bay: [bayParts, bayLight, bayHead], belt: [beltParts, beltLight, beltHead], mine: [mineParts, mineLight, mineHead], post: [postParts, postLight, postHead], cabin: [cabinParts, cabinLight, cabinHead], stop: [stopParts, stopLight, stopHead], tram: [tramParts, tramLight, tramHead], ringcity: [ringcityParts, ringcityLight, ringcityHead], halt: [haltParts, haltLight, haltHead], quarter: [quarterParts, quarterLight, quarterHead]};
 const kits = {};
 
 /** How bright the page shows a glowing material (the bake has its own strength for it). */
@@ -283,11 +293,12 @@ ${code}
   }`);
 }
 
-function kitMaterial(name) {
+/** @param turned the parts are drawn many times, turned: the eyes are found for each of them in the shader, not by the page. */
+function kitMaterial(name, turned = false, {rooms = 1, sun = 1} = {}) {
   const {head, light} = kits[name], N = head.names;
   const id = (...l) => l.map((n) => `mk == ${N.indexOf(n)}`).join(' || ');
   const uniforms = {
-    uKitEye: {value: new THREE.Vector3()},
+    uKitEye: {value: new THREE.Vector3()}, uKitStreet: {value: 1}, uKitRooms: {value: rooms}, uKitSun: {value: sun},
     uKitLight: {value: light}, uKitDim: {value: 1}, uKitGloss: {value: 0.75}, uKitNoise: {value: noiseTexture()},
     uKitCol: {value: head.mats.map((m) => new THREE.Vector3(...m[0]))},
     uKitPar: {value: head.mats.map((m, i) => new THREE.Vector3(m[1], m[2], m[3] ? GLOW[N[i]] ?? 1 : 0))},
@@ -299,9 +310,9 @@ function kitMaterial(name) {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec2 aLuv; attribute vec4 aMat;
-varying vec3 vKp; varying vec2 vLuv; flat varying vec2 vLuvF; flat varying float vKm; flat varying float vKsun;`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vKp = position; vLuv = aLuv; vLuvF = aLuv; vKm = aMat.x; vKsun = aMat.y / 255.0;');
-    sh.fragmentShader = bakedLight(sh.fragmentShader, 'vKsun', `
+varying vec3 vKp; varying vec2 vLuv; flat varying vec2 vLuvF; flat varying float vKm; flat varying float vKsun;${turned ? '\nflat varying vec3 vKeye;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vKp = position; vLuv = aLuv; vLuvF = aLuv; vKm = aMat.x; vKsun = aMat.y / 255.0;${turned ? '\n  vKeye = transpose(mat3(modelMatrix)) * (cameraPosition - modelMatrix[3].xyz);' : ''}`);
+    sh.fragmentShader = bakedLight(sh.fragmentShader, '(vKsun * uKitSun)', `
     // On a cut edge the map's coordinate runs from one tile to another: there the edge takes one texel.
     vec2 lp = vLuv * vec2(textureSize(uKitLight, 0));
     float du = length(vec2(length(dFdx(lp)), length(dFdy(lp)))), dp = length(vec2(length(dFdx(vKp)), length(dFdy(vKp))));
@@ -310,7 +321,7 @@ varying vec3 vKp; varying vec2 vLuv; flat varying vec2 vLuvF; flat varying float
       .replace('#include <common>', `#include <common>
 varying vec3 vKp; varying vec2 vLuv; flat varying vec2 vLuvF; flat varying float vKm; flat varying float vKsun;
 uniform sampler2D uKitLight; uniform sampler2D uKitNoise;
-uniform vec3 uKitEye; uniform float uKitDim; uniform float uKitGloss;
+${turned ? 'flat varying vec3 vKeye; uniform float uKitStreet;\n#define uKitEye vKeye\n' : 'uniform vec3 uKitEye;'} uniform float uKitDim; uniform float uKitGloss; uniform float uKitRooms; uniform float uKitSun;
 /** A lit room behind a pane, drawn on the pane: the ray goes on into a box and takes the colour of what it hits. */
 vec3 kitRoom(vec3 p, vec3 d, vec3 n) {
   vec3 U = abs(n.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
@@ -382,8 +393,15 @@ uniform vec3 uKitCol[${N.length}]; uniform vec3 uKitPar[${N.length}];`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(kRough, 0.12, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uKitPar[mk].y;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-  if (${id('window')}) { vec3 q = normalize(cross(dFdx(vKp), dFdy(vKp))); if (dot(q, uKitEye - vKp) < 0.0) q = -q; totalEmissiveRadiance += kitRoom(vKp, normalize(vKp - uKitEye), q); }
-  else totalEmissiveRadiance += uKitCol[mk] * uKitPar[mk].z * uKitDim;`)
+  if (${id('window')}) { vec3 q = normalize(cross(dFdx(vKp), dFdy(vKp))); if (dot(q, uKitEye - vKp) < 0.0) q = -q; vec3 room = kitRoom(vKp, normalize(vKp - uKitEye), q);${turned ? `
+    // Far away a room is one light, farther a wall of windows is one tone: nothing crawls.
+    vec4 rid = texture2D(uKitNoise, (floor(vec2(kq.x, vKp.y) / vec2(2.3, 2.7)) + 0.5) / 256.0 * 7.0);
+    vec3 one = mix(vec3(1.0, 0.70, 0.40), vec3(0.72, 0.86, 1.0), step(0.62, rid.w)) * (rid.z > 0.35 ? 0.42 : 0.07);
+    room = mix(mix(room, one, smoothstep(0.12, 0.4, kfw)), vec3(0.27, 0.20, 0.13), smoothstep(0.9, 2.2, kfw));` : ''}
+    totalEmissiveRadiance += room * uKitRooms; }
+  else totalEmissiveRadiance += uKitCol[mk] * uKitPar[mk].z * uKitDim;${turned ? `
+  // The streets are full of light and steam: it climbs the feet of the houses (y counts from the street).
+  { vec4 sn = texture2D(uKitNoise, vKp.xz * 0.006 + 0.37); totalEmissiveRadiance += mix(vec3(0.215, 0.108, 0.050), vec3(0.165, 0.050, 0.110), smoothstep(0.42, 0.62, sn.x)) * (0.5 + 0.9 * sn.y) * exp(-max(vKp.y, 0.0) / 11.0) * uKitStreet; }` : ''}`)
       // A polished floor leaves its shine out of the alpha: the mirror pass finds it there (game/air.mjs).
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
   if (${id('plate', 'stone')}) gl_FragColor.a = 1.0 - uKitGloss * smoothstep(0.9, 0.99, normalize(cross(dFdx(vKp), dFdy(vKp))).y * (gl_FrontFacing ? 1.0 : 1.0));`);
@@ -395,14 +413,21 @@ uniform vec3 uKitCol[${N.length}]; uniform vec3 uKitPar[${N.length}];`)
   return m;
 }
 
+/** The rooms of a kit as plain geometry and its material, for code that sets them up itself (ringcity.mjs). */
+export function kitRooms(name, {turned = false} = {}) {
+  const kit = kits[name];
+  return {head: kit.head, material: kitMaterial(name, turned), rooms: kit.head.rooms.map((r, i) => ({name: r.name, geometry: (kit.made ??= [])[i] ??= geometryOf(kit, i)}))};
+}
+
 // ---------- the place ----------
 
 /** The rooms seen from far away: only the ones under the open sky. */
 const SEEN = 90;
 
-export function buildKit(name, group, {at = [0, 0, 0], env = null} = {}) {
+/** rooms: how bright the rooms behind its panes are, sun: how much of the sun gets in. */
+export function buildKit(name, group, {at = [0, 0, 0], env = null, rooms: behind = 1, sun: open = 1} = {}) {
   const kit = kits[name], {head} = kit;
-  const mat = kitMaterial(name);
+  const mat = kitMaterial(name, false, {rooms: behind, sun: open});
   mat.envMap = env;
   const root = new THREE.Group();
   root.name = `kit:${name}`;
