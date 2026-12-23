@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import './sounds.mjs';
 import {Shape, material, P} from '../machine.mjs';
+import {containers} from './crates.mjs';
 import {dist} from '../../game/math.mjs';
 
 const TAKEN = 0.4; // of a crate's time: the clamp has it (region/net.rs)
@@ -162,12 +163,9 @@ export function createArms(R, K) {
     }
     if (F.lists.size) { const m = F.build(`dock-${place}-static`); m.traverse((o) => { o.userData.keep = true; }); group.add(m); }
     if (rollers.length) { const r = new Many(group, `${place}-roller`, SHAPES.roller(), rollers.length, ball, false); rollers.forEach((p, i) => r.set(i, p)); }
-    // The crates on belts, lifts and in the clamps look like those on the trucks.
-    const src = view.scene.getObjectByName('truck-loads');
-    S.crates = new THREE.InstancedMesh(src.geometry, src.material, Math.max(1, arms * 8));
-    S.crates.name = `dock-${place}-crates`; S.crates.boundingSphere = ball; S.crates.count = 0; S.crates.userData.keep = true;
-    for (let i = 0; i < S.crates.instanceMatrix.count; i++) S.crates.setColorAt(i, C.set(0xffffff));
-    group.add(S.crates);
+    // The crates on belts, lifts and in the clamps.
+    S.crates = containers(R.data.goods, Math.max(1, arms * 8), `dock-${place}-crates`);
+    S.crates.ball(ball); group.add(S.crates.group);
     for (const d of docks) pose(S, d);
     return S;
   }
@@ -343,12 +341,8 @@ export function createArms(R, K) {
   }
   /** Every crate the machines have now; the lamps blink while they work. */
   function crates(S) {
-    let n = 0;
-    const put = (x, y, z, good) => {
-      if (n >= S.crates.instanceMatrix.count) return;
-      S.crates.setMatrixAt(n, M.makeTranslation(x, y, z));
-      S.crates.setColorAt(n, C.set(K.good(good).color).lerp(WHITE, 0.35)); n++;
-    };
+    S.crates.begin();
+    const put = (x, y, z, good) => S.crates.add(M.makeTranslation(x, y, z), good);
     for (const d of S.docks) {
       if (d.kind === 'filler') continue;
       if (d.holds) put(d.p[0], d.p[1] - HALF, d.p[2], d.holds);
@@ -357,10 +351,8 @@ export function createArms(R, K) {
       const lit = d.busy && Math.sin(g.t * 7) > -0.2 ? 1 : 0;
       if (lit !== d.lit) { d.lit = lit; S.lamp.color(d.a, lit ? 0xffa030 : 0x3a2a18); }
     }
-    S.crates.count = n; S.crates.visible = n > 0;
-    if (n) { S.crates.instanceMatrix.needsUpdate = true; S.crates.instanceColor.needsUpdate = true; }
+    S.crates.end();
   }
-  const WHITE = new THREE.Color(0xffffff);
 
   /** The nearest arm and the nearest pipe at work are heard. */
   function voices(T, ear) {

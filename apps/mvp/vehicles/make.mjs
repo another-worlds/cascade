@@ -10,7 +10,8 @@
 // full model, a simple one for 40…250 m and a few boxes for further. For every
 // corner the light that reaches it is measured with rays (light.mjs) and kept
 // with it: the darkness under a seat, behind a wheel, the light of the cabin's
-// lamps on the walls cost nothing in the page. vehicles.bin holds the numbers, vehicles.json what they mean: nodes
+// lamps on the walls, the shade on the ground cost nothing in the page.
+// vehicles.bin holds the numbers, vehicles.json what they mean: nodes
 // (moving parts), doors, links of the suspension, lamps, screens, parts for
 // the repair, boxes for feet and shots. src/region/vehicle-models.mjs reads
 // both. How to look at them: apps/mvp/tools/cars-shots.mjs.
@@ -19,7 +20,7 @@ import {fileURLToPath} from 'node:url';
 import {dirname, join} from 'node:path';
 import {Solid} from './solid.mjs';
 import {INDEX} from '../src/region/cars/surfaces.mjs';
-import {light, lamps} from './light.mjs';
+import {light, lamps, ground} from './light.mjs';
 import {rover} from './rover.mjs';
 import {truck} from './truck.mjs';
 import {apc} from './apc.mjs';
@@ -51,6 +52,7 @@ for (const [kind, make] of Object.entries(KINDS)) {
     // Keep what was made before.
     const K = structuredClone(old.head.kinds[kind]);
     for (const m of Object.values(K.models)) for (const f of ['pos', 'nor', 'tag', 'uv', 'idx']) if (m[f]) { const [o, n] = m[f]; const c = Buffer.from(old.bin.subarray(o, o + n)); m[f] = [put(c), n]; }
+    if (K.ground) { const [o, n] = K.ground.at; K.ground.at = [put(Buffer.from(old.bin.subarray(o, o + n))), n]; }
     head.kinds[kind] = K;
     continue;
   }
@@ -64,6 +66,8 @@ for (const [kind, make] of Object.entries(KINDS)) {
     if (detail === 0) {
       Object.assign(K, s.meta);
       K.nodes = s.nodes; K.screens = s.screens;
+      const {data, ...g} = ground(layers, {fast});
+      K.ground = {...g, at: [put(data), data.byteLength]};
     } else {
       // One mesh: everything solid in it.
       const all = {pos: [], nor: [], mat: [], node: [], uv: [], idx: []};

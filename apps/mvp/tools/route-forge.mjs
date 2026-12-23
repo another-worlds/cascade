@@ -12,13 +12,14 @@
 //   module  a module by the arm for the fee, worn in the suit; the carbine on
 //           the bench again, its barrel off, another one from the shelf
 //   fit     a ready module onto the own rover and off again
+//   ship    a ready thrust governor into the ship's service hatch
 //   truck   a wounded truck: tester, power, hatch, the unit, the test run
 //   garage  the customer's rover: a patch, then the whole unit; the pay
 //
 // Checks: the core's money sum stays 0, every accepted action was within its
 // reach (BODY-2), the story's keys come, no error on the page.
 //
-// Usage: node apps/mvp/tools/route-forge.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=bench,range,stand,arrive,pistol,module,fit,truck,garage]
+// Usage: node apps/mvp/tools/route-forge.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=bench,range,stand,arrive,pistol,module,fit,ship,truck,garage]
 // --node: the page in Node without a browser (node-page.mjs), no pictures.
 // Writes OUT_DIR/*.png (1920 × 1080) and OUT_DIR/route-forge.json.
 import {createServer} from 'node:http';
@@ -176,6 +177,15 @@ try {
     const off = await bot('off', 'mount', 'off', car);
     const s = await bot('sums', 'sums');
     report.pass.fit = on.fitted.length === 1 && on.bonus?.[`car:${car}`]?.vmax > 1.15 && off.fitted.length === 0 && s.far.length === 0;
+  }
+  if (want('ship')) {
+    await open('forge_ship');
+    await bot('under the hatch', 'advance', 0.6);
+    await shot('hatch');
+    const on = await bot('into the hatch', 'mount', 'fit', 'ship');
+    await shot('ship');
+    const s = await bot('sums', 'sums');
+    report.pass.ship = on.fitted.length === 1 && on.bonus?.ship?.thrust > 1.1 && Math.abs(s.sum) < 1e-6 && s.far.length === 0;
   }
   if (want('garage')) {
     await open('forge_garage');

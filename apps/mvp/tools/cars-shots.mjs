@@ -81,6 +81,8 @@ try {
   try { await page.waitForFunction(() => window.__ready === true, null, {timeout: 60_000}); } catch { console.log('the bench did not start:\n' + errors.join('\n')); process.exitCode = 1; }
   if (!process.exitCode) {
     if (opt.check) {
+      const f = await page.evaluate(() => window.__bench.fleet());
+      console.log(`fleet: ${f.n} vehicles built in ${f.ms} ms, the longest ${f.most} ms`);
       const wrong = await page.evaluate(() => window.__bench.check());
       console.log(wrong.length ? wrong.join('\n') : 'check: every kind and livery answers the whole API');
       bad += wrong.length;

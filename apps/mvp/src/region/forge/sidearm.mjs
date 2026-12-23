@@ -93,6 +93,8 @@ export function createSidearm(R) {
   return {
     S,
     press(code) {
+      // The carbine that hangs in the hand comes up at the first press.
+      if ((code === 'Mouse0' || code === 'Mouse2') && !F.carbine && F.toggle && free() && !R.W.tool && R.hands.held?.()?.kind === 'carbine') return F.toggle(true);
       if (!held() || !free()) return false;
       if (code === 'Mouse0') { if (gun().hold > 0) S.charge = 1e-3; else fire(false); return true; }
       if (code === 'KeyR') { reload(); return true; }
