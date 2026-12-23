@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import {add, sub, mad, dot, dist, norm, cross, clamp} from '../../game/math.mjs';
 import {Build, M, lamp, Screen, plate, Motes, Sparks, ORES, chunkMesh, seedOf} from './kit.mjs';
-import {veinMaterial, wallOf, whole as allOf, reliefGeometry, lumpGeometry, domeAt, crumbGeometry} from './vein.mjs';
+import {veinMaterial, wallOf, reliefGeometry, lumpGeometry, domeAt, crumbGeometry} from './vein.mjs';
 import {grip, PALM_Y} from '../hands/rig.mjs';
 import {TOOL_HANDS, TOOL_REST, POD} from './carry.mjs';
 
@@ -149,8 +149,6 @@ export function createDrill(R, L) {
       w: spot.size?.[0] ?? 2.4, h: spot.size?.[1] ?? 1.8, group: null, lumps: null, rev: -1, meshes: [], job: null,
     };
   });
-  // The walls are read now: the numbers of a still mesh leave the page once it is on the card (slim.mjs).
-  for (const F of faces) F.wall = allOf(wallOf(view.built[F.place]?.group, F));
   const root = (F) => { const G = view.built[F.place]?.group; return G?.children.find((c) => c.name === 'detail') ?? G; };
   function look(F) {
     const r = JSON.parse(core.act(JSON.stringify({kind: 'labour_look', actor_pos: game.eyeWorld(), place: F.place, spot: F.spot.id})));
