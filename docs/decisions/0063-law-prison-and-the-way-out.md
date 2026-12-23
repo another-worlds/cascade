@@ -45,6 +45,34 @@ only death ends in another bed (EX-4). The review
    its shot, wakes in the prison. A prisoner wakes in the bed of his cell, everybody
    else at the inn.
 
+Added the same day, after the first night's build had shown two holes: a capture
+inside left the mark on a door that was shut, and nothing gave a bad name back.
+
+7. **The next step is worked out from what is true now** (`prison/next.rs`): the
+   phase, the room, the grate, the old lock, the card. The story's line, its mark and
+   the wristband read the same answer, so none of them can point at a shut door.
+8. **A capture is one function, wherever it happens.** The grate stands again, on
+   four screws instead of three; the staff's card and the register's key go back to
+   where they lay; three minutes more, once. What was learnt stays, and so does the
+   old lock that was opened. From then on a guard looks into the showers for five
+   seconds as the pump falls silent. A death on the way out counts as a capture.
+9. **Inside, people help for a price** (`prison/day.rs`): a meal every five minutes, a
+   count that takes twenty seconds off, a guard who looks away for a pack of food, a
+   wrench from under the counter for a minute and a half. Who stays away from all of
+   it loses nothing.
+10. **A long ride counts as served**: what is over two minutes of it, as long as four
+    minutes are left at the gate. From «Кордон» it is 10.8 km and six minutes.
+11. **A fine can be worked off** (`law/amends.rs`) at any paid job that already exists
+    with the organisation that was wronged. The wage goes to it and counts twice
+    against the fine. The record waits for twenty minutes without work, and the patrol
+    with it. Work closes the record and brings the lost name back whole, money brings a
+    third, the sentence a half. With a bad name and no fine the same work is unpaid and
+    brings three times the trust. Who is looked for (level 2) signs in person; a murder
+    is not worked off.
+12. **A bad name shuts what it says it shuts.** From −300 down the shops, the boards and
+    the garage of that organisation refuse, except work of point 11, and each refusal
+    names the way back in one line.
+
 ## Consequences
 
 - A deed that nobody saw costs nothing. That is wanted.
@@ -56,6 +84,8 @@ only death ends in another bed (EX-4). The review
   number, or garages from which they really drive out.
 - The ride takes about 130 s. For that the car goes 30 to 40 m/s, and the same car
   in the player's hands makes 24.
+- No money appears by point 11: a wage is paid from the organisation's account and goes
+  back to it, and the sum of all accounts stays 0.
 - **Two things differ from the vision that Alex accepted on 22 December**
   (`docs/vision.md` in `main`, this branch still has the older page). A rank «не
   запрещает корабль, груз или инструмент»: here a name below −50 gets no car on
@@ -81,6 +111,10 @@ only death ends in another bed (EX-4). The review
   `out_of_the_walls_a_chase_and_the_register_comes_clean`. An earlier test of the
   chase drove the player through a hill, where lights do not matter; the two on
   the real ground stand in its place.
+- For points 7 to 12: `prison/tests/caught.rs`, `prison/tests/day.rs`,
+  the tests of `law/amends.rs`; `tools/route-caught.mjs` is caught at eight places and asks
+  each time whether the next step can be reached, `tools/route-amends.mjs` works a fine
+  off by hand.
 - Bots (ADR 0065). `story-prison.mjs --from=story` plays the whole story in one
   world, from its card on the start screen: the theft, the patrol, 3.4 km by road,
   the intake, the cell. Then `--way=serve` goes through work and the open gate to

@@ -50,8 +50,8 @@ pub struct Guard {
     cone: f64,
     hear: f64,
     cycle: f64,
-    walk: f64,
-    home: V3,
+    pub(super) walk: f64,
+    pub(super) home: V3,
     home_yaw: f64,
     patrol: Vec<[f64; 2]>,
     /// Feet, place-local.
@@ -68,8 +68,8 @@ pub struct Guard {
     /// Where the player was seen last, and how long ago.
     seen: V3,
     lost: f64,
-    way: Vec<V3>,
-    way_t: f64,
+    pub(super) way: Vec<V3>,
+    pub(super) way_t: f64,
     /// On the way to the one who fell behind.
     fetch: bool,
     /// Seconds more that he stands eye to eye with the one he leads.
@@ -199,7 +199,7 @@ impl Guard {
     }
 
     /// One step along the way; false when it is walked.
-    fn follow(&mut self, speed: f64, dt: f64) -> bool {
+    pub(super) fn follow(&mut self, speed: f64, dt: f64) -> bool {
         let Some(to) = self.way.first().copied() else {
             self.v = 0.0;
             return false;
@@ -229,7 +229,7 @@ impl Guard {
         self.yaw = wrap(self.yaw + d.clamp(-most, most));
     }
 
-    fn turn_to(&mut self, p: V3, most: f64) {
+    pub(super) fn turn_to(&mut self, p: V3, most: f64) {
         self.turn(yaw_of(p[0] - self.pos[0], p[2] - self.pos[2]), most);
     }
 }
@@ -461,7 +461,7 @@ impl World {
                 }
                 continue;
             }
-            let rate = if wanted {
+            let rate = if wanted && !self.prison_blind(g) {
                 self.guard_senses(g, eyes, feet)
             } else {
                 0.0
@@ -480,7 +480,7 @@ impl World {
             }
             match g.duty {
                 Duty::Post => {
-                    if !self.guard_peek(g, dt) {
+                    if !self.guard_day(g, dt, feet) && !self.guard_peek(g, dt) {
                         self.guard_post(g, dt);
                     }
                 }
@@ -557,7 +557,7 @@ impl World {
 
     /// The way of a guard to a point: straight when nothing is between, else
     /// by the known nodes.
-    fn guard_way(&self, from: V3, to: V3) -> Vec<V3> {
+    pub(super) fn guard_way(&self, from: V3, to: V3) -> Vec<V3> {
         if (from[1] - to[1]).abs() < 1.2 && self.prison_clear(waist(from), waist(to)) {
             return vec![to];
         }
@@ -701,7 +701,8 @@ impl World {
     }
 
     /// When the guard looks into the showers next: {in_s} until he stands
-    /// there, or {now: true}; null while nobody has tried the grate.
+    /// there, or {now: true}, or {off_s}: so long he is elsewhere; null while
+    /// nobody has tried the grate.
     pub(super) fn peek_json(&self) -> Value {
         let s = &self.region.prison;
         if s.tries == 0 || s.phase != Phase::Held {
@@ -709,8 +710,9 @@ impl World {
         }
         let (loud, wait) = s.pump(self.t);
         let silent = s.cfg.pump.cycle_s - s.cfg.pump.loud_s - wait;
-        let now = !loud && silent < s.cfg.peek.s;
-        json!({"now": now, "in_s": if loud { wait } else { wait + s.cfg.pump.loud_s }})
+        let off = self.prison_off_s();
+        let now = !loud && silent < s.cfg.peek.s && off <= 0.0;
+        json!({"now": now, "in_s": if loud { wait } else { wait + s.cfg.pump.loud_s }, "off_s": off})
     }
 
     /// After a first try he goes to the showers while the pump roars, opens

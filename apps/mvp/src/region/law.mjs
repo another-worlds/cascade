@@ -170,7 +170,7 @@ export function createLaw(R) {
   function lines(l) {
     const p = l.patrol, r = riding();
     if (p?.state === 'board') return ['Сержант ведёт вас к машине', `срок — ${many(Math.round((l.sentence_s ?? 0) / 60), 'минута', 'минуты', 'минут')}`];
-    if (p?.state === 'ride') return stateT < 7 ? ['Вас везут в «Тишину»', 'мышь — осмотреться'] : null;
+    if (p?.state === 'ride') return stateT < 7 ? ['Вас везут в «Тишину»', 'мышь — осмотреться'] : p.road_s > 0 ? ['Дорога идёт в срок', `осталось ${mmss(l.sentence_s - p.road_s)}`] : null;
     if (p?.state === 'gate' && r) return ['Приехали. Выходите', 'Y — выйти'];
     if (l.status === 'arrest') return p?.officer?.act === 'out' ? ['Y — выйти из машины', ''] : ['Не двигайтесь', 'сержант идёт к вам'];
     if (p?.yield) {

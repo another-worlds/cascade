@@ -591,3 +591,4 @@ fn the_yard_carries_what_stands_over_the_cells() {
 }
 
 mod caught;
+mod day;

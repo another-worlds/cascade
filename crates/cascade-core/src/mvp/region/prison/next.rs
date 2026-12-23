@@ -241,14 +241,17 @@ impl World {
     /// one to be found again. Answers their names.
     pub(super) fn prison_search(&mut self) -> Vec<String> {
         let c = self.region.prison.cfg.clone();
+        let staffs = |k: &str| k == "keycard" || k == c.hack.chip;
         let theirs = |l: &TLoc| matches!(l, TLoc::Locker { place, id } if *place == c.place && *id == c.locker);
         let list: Vec<(String, String, bool)> = self
             .region
             .person
             .things
             .iter()
-            .filter(|t| t.kind == "keycard" || t.kind == c.hack.chip)
-            .filter(|t| t.carried() || theirs(&t.loc))
+            .filter(|t| {
+                (staffs(&t.kind) && (t.carried() || theirs(&t.loc)))
+                    || (t.kind == c.day.under.thing && t.carried())
+            })
             .map(|t| (t.id.clone(), t.name.clone(), t.carried()))
             .collect();
         let mut names = Vec::new();

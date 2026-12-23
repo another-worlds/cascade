@@ -8,10 +8,12 @@
 //   shaft    without air in the old working: a death, the bed in the cell
 //   hall     before the guard of the haulage hall, led back on foot
 //   office   with the keycard from the desk, caught beside it
-//   yard     in the searchlight; runs from the escort and is caught again
+//   yard     in the searchlight; runs from the one who leads back, and is fetched
 //   road     gives up behind the gate and rides back in the guard's rover
 //   stash    a death at the register: the inn, the key, the same register
 //   patrol   the law's patrol a second time: a new term, the hint still known
+//   day      a second try with friends: a pack from the meal for the guard of the
+//            corridor, a wrench from the stall, seconds off for the count
 //
 // The second way out from the cell to a clean register is `story-prison.mjs
 // --way=again`.
@@ -39,7 +41,8 @@ runBot('route-caught', async (bot) => {
     return grate(n);
   };
   const grate = async (n) => {
-    const b = await ev(() => { const B = window.__jail, t = B.told(); B.corridor(); B.walk([[-33.3, -38.1], [-39, -38.1], [-42, -38.6], [-44.5, -39.1]]); B.look([-46, -7.3, -39.2]); const m = B.told(); return {...t, near: m.far, prompt: B.R.prompt?.()}; });
+    // Two steps aside until the pump roars: in the silence the guard looks in.
+    const b = await ev(() => { const B = window.__jail, t = B.told(); B.corridor(); B.walk([[-33.3, -38.1], [-39, -38.1], [-41, -37]]); B.until(() => B.S().pump.loud && B.S().pump.left_s > 6, 60, 'the pump'); B.walk([[-42, -38.6], [-44.5, -39.1]]); B.look([-46, -7.3, -39.2]); const m = B.told(); return {...t, near: m.far, prompt: B.R.prompt?.()}; });
     log(`${n}: at the mark`, b);
     check(`${n}: the mark is on the grate and can be reached, four screws are left`, b.step === 'choice' && b.to === 'prison_grate' && /4 винта/.test(b.text ?? '') && b.near < 2.5 && /винт 1 из 4/.test(b.prompt?.[0] ?? '') && /винта/.test(b.task ?? ''), b);
     return b;
@@ -122,15 +125,16 @@ runBot('route-caught', async (bot) => {
     guide('yard', c); shut('yard', c);
     await shot('yard-caught');
     const d = await ev(() => {
-      const B = window.__jail, left = B.S().left_s;
-      B.walk([[4, 4], [-6, 14], [-16, 24], [-16, 10]], {tol: 0.6, run: true, stop: () => B.S().phase === 'held'});
-      const free = B.until(() => B.S().phase === 'held', 20, 'he shouts');
-      return {free, left, visor: B.R.prompt?.(), ...B.told()};
+      const B = window.__jail, left = B.S().left_s, gap = () => { const s = B.S(), q = s.guards.find((x) => x.id === s.guide), b = B.g.body.pos; return q ? Math.hypot(q.pos[0] - b[0], q.pos[2] - b[2]) : 1e9; };
+      let far = 0;
+      B.walk([[4, 4], [-6, 14], [-16, 24], [-16, 10]], {tol: 0.6, run: true, stop: () => { far = Math.max(far, gap()); return B.S().phase === 'held'; }});
+      // Up to 15 m he stands and waits, farther off he comes for the one he leads.
+      const t = B.until(() => { far = Math.max(far, gap()); return B.S().phase === 'held' || gap() < 15.5; }, 40, 'he comes after'); B.go(3);
+      return {t, far: +far.toFixed(1), gap: +gap().toFixed(1), left, now: B.S().left_s, prompt: B.R.prompt?.(), ...B.told()};
     });
-    log('yard: runs from the escort', d);
-    const e = await caught(60);
-    check('yard: who runs from the escort is caught again, no more minutes', e.left <= d.left, {before: d.left, after: e.left});
-    guide('yard, the second time', e);
+    log('yard: runs from the one who leads', d);
+    check('yard: he comes after the one who runs, no more minutes for it', d.far > 6 && d.now <= d.left, d);
+    if (d.phase === 'held') guide('yard, the second time', await caught(60)); else guide('yard, fetched', d);
     await home('yard');
     void a;
   }
@@ -198,6 +202,70 @@ runBot('route-caught', async (bot) => {
     check('stash: the next step is still the register, by way of its key when it is lost', b.step === 'clean' && b.to === (b.chip ? 'stash_registry' : 'stash_box') && b.at !== null, b);
   }
 
+  if (on('day')) {
+    const a = await jump('prison-day');
+    log('day: before the meal', a);
+    const b = await ev(() => {
+      const B = window.__jail;
+      B.until(() => B.S().day?.now === 'meal', 20, 'the meal'); B.go(1.6);
+      const said = [B.g.toast?.a, B.g.toast?.b], way = B.R.prompt?.();
+      B.walk([[-33.4, -31.6], [-34.5, -28.9]]); B.look([-35.5, -6.88, -28.9]);
+      return {said, way, prompt: B.R.prompt?.()};
+    });
+    log('day: the meal', b);
+    check('day: the loudspeaker calls to the meal, the visor says where the pack is', /Обед/.test(b.said?.[1] ?? '') && /паёк на раздаче/.test(b.way?.[0] ?? '') && /взять паёк/.test(b.prompt?.[0] ?? ''), b);
+    await shot('day-line');
+    const c = await ev(() => { const B = window.__jail; B.key('KeyE'); B.go(0.6); return {has: B.has('ration'), food: B.S().day.food, prompt: B.R.prompt?.()}; });
+    check('day: E takes one pack, there is no second', c.has && !c.food && !/взять паёк/.test(c.prompt?.[0] ?? ''), c);
+    // The guard of the corridor comes to eat: the pack is for him.
+    const d = await ev(() => {
+      const B = window.__jail, man = () => B.S().guards.find((q) => q.id === 'guard_corridor');
+      const t = B.until(() => man().v < 0.05 && man().pos[2] > -35, 60, 'he comes to eat'), p = man().pos;
+      B.walk([[-33.6, -31.4], [p[0], p[2] + 1.3]], {tol: 0.2}); B.look([p[0], p[1] + 1.35, p[2]]);
+      const first = B.R.prompt?.(), left = B.S().left_s;
+      return {t, at: p.map((v) => +v.toFixed(1)), first, left};
+    });
+    log('day: he eats', d);
+    await shot('day-guard');
+    const e = await ev(() => { const B = window.__jail; B.key('KeyE'); B.go(0.8); return {has: B.has('ration'), said: [B.g.toast?.a, B.g.toast?.b], away: B.S().day.away_s, off: B.S().peek?.off_s, prompt: B.R.prompt?.()}; });
+    log('day: he takes the pack', e);
+    check('day: the pack makes him look away for two minutes, and he says so', /отдать паёк/.test(d.first?.[0] ?? '') && !e.has && e.away > 110 && e.off > 110 && /Лукин/.test(e.said?.[0] ?? '') && /не смотрит/.test(e.prompt?.[1] ?? ''), {...d, ...e});
+    // Now the silence at the grate is safe.
+    const f = await ev(() => {
+      const B = window.__jail;
+      B.walk([[-30, -33.6], [-24, -34.4], [-24, -38.1], [-39, -38.1], [-42, -38.6], [-44.5, -39.1]], {tol: 0.25}); B.look([-46, -7.3, -39.2]);
+      B.until(() => !B.S().pump.loud, 60, 'silence'); B.go(8);
+      const quiet = B.S().phase, now = B.S().peek?.now;
+      B.until(() => B.S().pump.loud, 60, 'the pump'); B.go(0.5);
+      return {quiet, now, off: B.S().peek?.off_s, prompt: B.R.prompt?.()};
+    });
+    log('day: at the grate through a silence', f);
+    check('day: nobody looks into the showers meanwhile, the visor says why', f.quiet === 'held' && !f.now && f.off > 0 && /караульный ест/.test(f.prompt?.[1] ?? ''), f);
+    // A wrench from under the counter, for a minute and a half.
+    const h = await ev(() => {
+      const B = window.__jail;
+      B.walk([[-42, -38.6], [-39, -38.1], [-24, -38.1], [-24, -34.4], [-21.6, -33.4], [-15.6, -33], [-14.6, -28]], {tol: 0.25}); B.look([-14.6, -6.7, -25.4]);
+      const prompt = B.R.prompt?.(), left = B.S().left_s; B.key('KeyE'); B.go(0.6);
+      return {prompt, left, now: B.S().left_s, wrench: B.has('wrench'), said: B.g.toast?.b};
+    });
+    log('day: the stall', h);
+    check('day: the stall sells a wrench for seconds of the sentence', /ключ для винтов/.test(h.prompt?.[0] ?? '') && h.wrench && h.now > h.left + 85, h);
+    await shot('day-stall');
+    // The count: still in the corridor for four seconds.
+    const k = await ev(() => {
+      const B = window.__jail;
+      B.walk([[-15.6, -33], [-21.6, -33.4], [-24, -34.4], [-24, -38.1], [-28, -37.4]], {tol: 0.25});
+      const t = B.until(() => B.S().day.now === 'count', 200, 'the count'); B.go(0.3); const said = B.g.toast?.b, prompt = B.R.prompt?.(), left = B.S().left_s, m = B.S().merits;
+      B.go(5); return {t, said, prompt, got: B.S().merits - m, off: +(left - B.S().left_s).toFixed(1), counted: B.S().day.counted};
+    });
+    log('day: the count', k);
+    check('day: who stands still for the count gets twenty seconds off', /Поверка/.test(k.prompt?.[0] ?? '') && k.got === 20 && k.counted && k.off > 24, k);
+    const w = await ev(() => { const B = window.__jail; B.walk([[-39, -38.1], [-41, -37]], {tol: 0.25}); B.until(() => !B.S().pump.loud, 60, 'silence'); B.until(() => B.S().pump.loud, 60, 'the pump'); return {...B.grate(60), open: B.S().grate.open, hand: B.R.st.person.hand?.kind ?? null}; });
+    log('day: the screws with the wrench', w);
+    check('day: with the wrench four screws and the grate take one roar of the pump', w.open && w.goes === 1 && w.screws === 4 && w.s < 14, w);
+    await shot('day-grate');
+  }
+
   if (on('patrol')) {
     const a = await jump('prison-stash');
     log('patrol: at the stash', a);
@@ -209,14 +277,16 @@ runBot('route-caught', async (bot) => {
       const t = B.until(() => ['order', 'arrest', 'call', 'search'].includes(R.st.law?.patrol?.state), 60, 'the patrol');
       const t2 = B.until(() => ['order', 'arrest'].includes(R.st.law?.patrol?.state), 200, 'the order');
       const said = R.prompt?.();
-      M.input({KeyR: true}); B.go(1.8); M.input({KeyR: false}); B.go(0.3);
+      M.input({KeyH: true}); B.go(1.8); M.input({KeyH: false}); B.go(0.3);
       return {before, t, t2, said, status: R.st.law?.status, toast: g.toast && [g.toast.a, g.toast.b]};
     });
     log('patrol: gives up', b);
     check('patrol: the law takes the fugitive a second time', b.status === 'arrest', b);
-    await toTheGate({...bot, check: (n, ok, more) => (/^again: (the officer|led on foot|a real ride|out in the yard|the hands)/.test(n) ? check(n, ok, more) : ok)}, 'again');
-    const c = await ev(() => { const B = window.__jail; return {tries: B.S().tries, screws: B.S().screws.length, hinted: B.S().hinted, lever: B.S().lever.open, chip: B.has('chip'), ...B.told()}; });
+    await toTheGate({...bot, check: (n, ok, more) => (/^again: (the officer|led on foot|out in the yard|the hands)/.test(n) ? check(n, ok, more) : ok)}, 'again');
+    const c = await ev(() => { const B = window.__jail; return {left: B.S().left_s, tries: B.S().tries, screws: B.S().screws.length, hinted: B.S().hinted, lever: B.S().lever.open, chip: B.has('chip'), ...B.told()}; });
     log('patrol: a new term', c);
+    // From «Кордон» it is six minutes by road: what is over two of them is served.
+    check('patrol: a long ride counts as served', c.left >= 240 && c.left < 400, c);
     check('patrol: a new term begins with the way after the guard; the hint is still known', c.phase === 'intake' && c.to === 'guide' && c.step === 'cell' && c.screws === 4 && c.hinted, c);
     await toTheCell({...bot, check: () => true}, 'again');
     await grate('patrol');

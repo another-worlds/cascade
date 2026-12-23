@@ -97,6 +97,10 @@ pub struct SentenceDef {
     pub three: i64,
     pub extra: i64,
     pub cap: i64,
+    /// What a ride to the prison takes over so many seconds counts as served,
+    /// as long as so much of the sentence is left at the gate.
+    pub road_s: f64,
+    pub least: i64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

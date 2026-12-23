@@ -6,6 +6,7 @@
 //   prison/works.mjs    the grate, the pump's clock, the lever, the air machine,
 //                       the searchlight, the alarm, the suit of the stash
 //   prison/guards.mjs   the guards as the core moves them
+//   prison/meal.mjs     the packs of the meal on the line in the mess
 //   prison/screens.mjs  the convict's desk and stall, the register and its hack
 //   prison/rock.mjs     the old working: round uneven walls, the miners' marks
 //   prison/look.mjs     how the rooms of the prison and the stash look
@@ -13,6 +14,7 @@
 import {dist, sub} from '../game/math.mjs';
 import {createGuards} from './prison/guards.mjs';
 import {createWorks} from './prison/works.mjs';
+import {createMeal} from './prison/meal.mjs';
 import {addScreens, mmss} from './prison/screens.mjs';
 import {createLamp} from './lamp.mjs';
 import {createRobe} from './prison/robe.mjs';
@@ -41,7 +43,9 @@ export function createPrison(R) {
     /** Where the eyes go to hold the signal at `k` (0…1) of the band: for the bots. */
     bandPoint: (t, k) => R.screens.pointAt(t.id, 80 + k * (t.panel.w - 160), t.panel.h * 0.5),
   };
-  const W = createWorks(R), G = createGuards(R), robe = createRobe(R);
+  const W = createWorks(R), G = createGuards(R), robe = createRobe(R), meal = createMeal(R);
+  /** The day of the prison (region/prison/day.rs): the meal, the count, the guard of the corridor, the wrench of the stall. */
+  const DAY = D.day ?? {}, INNER = new Set(['cell', 'corridor', 'mess', 'wash', 'gallery', 'far_lock', 'far']);
   addScreens(R, P);
 
   /** Something of this kind on the person, or null. */
@@ -64,6 +68,8 @@ export function createPrison(R) {
     locker: target('prison', D.locker, 0, {r: 0.45}),
     gate: target('prison', 'gate_things', 0, {r: 0.45}),
     suit: target('stash', D.stash.suit, 0, {r: 0.6}),
+    meal: DAY.meal ? {id: 'prison_meal', place: 'prison', p: F.prison.toSys(DAY.meal.line), r: 0.4, reach: 2.5} : null,
+    friend: DAY.friend ? {id: DAY.friend.guard, place: 'prison', p: null, r: 0.36, reach: 3.0, friend: true, name: DAY.friend.name} : null,
   };
   if (T.note) { T.note.p = F.prison.toSys([-78.62, O + 0.42, 19.74]); T.note.r = 0.35; }
   const folk = D.talk.map((t) => { const place = t.npc.startsWith('stash') ? 'stash' : 'prison', s = spotOf(place, t.npc); return s && target(place, t.npc, s.pose === 'sit' ? 0.95 : 1.3, {r: 0.32, reach: 3.0, talk: t, name: s.name}); }).filter(Boolean);
@@ -76,6 +82,10 @@ export function createPrison(R) {
       if (s.phase === 'held' && !s.grate?.open) list.push(T.grate);
       if (s.phase === 'held' && !s.lever?.open) list.push(T.lever);
       if (s.phase === 'held') list.push(T.air);
+      if (s.day?.food) list.push(T.meal);
+      // The guard of the corridor, where he walks now.
+      const man = s.phase === 'held' && INNER.has(s.section) && T.friend && G.list.get(T.friend.id);
+      if (man?.pos && man.duty === 'post') { T.friend.p = F.prison.toSys([man.pos[0], man.pos[1] + 1.35, man.pos[2]]); list.push(T.friend); }
       if (!s.note || s.phase === 'held') list.push(T.note);
       if ((R.st.person?.lockers?.['prison/intake_locker'] ?? []).length) list.push(T.locker);
       if ((R.st.person?.lockers?.['prison/gate_things'] ?? []).length) list.push(T.gate);
@@ -123,9 +133,18 @@ export function createPrison(R) {
   }
 
   const gift = () => { const h = inHand(); return h && ((h.ml ?? 0) >= 150 || h.kind === 'chunk') ? h : null; };
+  /** What the guard of the corridor would take from the hand, while he still looks. */
+  const treat = () => { const h = inHand(); return h && !(S().day?.away_s > 0) && DAY.friend.things.includes(h.kind) ? h : null; };
+  const under = (a) => S().day?.under && a.id === DAY.under.npc;
   function use(a) {
     const s = S();
     if (a.hold) { if (a.hold === 'mend' && s.mend?.runs) return true; hold.what = a.hold; hold.clock = 0; hold.beat = 0; g.toast = null; words.length = 0; grasp(a.hold); return true; }
+    if (a.friend || (a.talk && under(a))) {
+      const r = a.friend ? R.act(treat() ? 'prison_give' : 'prison_talk', {npc: a.id}, a.p, 3.2) : R.act('prison_under', {}, a.p, 3.2);
+      if (r.ok) { say(r.who, r.text); R.sfx('soft', {gain: 0.4}); }
+      return true;
+    }
+    if (a.id === T.meal?.id) { const r = R.act('prison_meal', {}, a.p, 2.5); if (r.ok) R.sfx('soft', {gain: 0.6}); return true; }
     if (a.talk) {
       const give = a.talk.give && !s.hinted && gift();
       const r = R.act(give ? 'prison_give' : 'prison_talk', {npc: a.id}, a.p, 3.2);
@@ -149,11 +168,16 @@ export function createPrison(R) {
       // Once somebody has tried it, the guard looks into the showers as the pump falls silent.
       if (s.peek?.now) return ['Отойдите от решётки', 'караульный смотрит в душевую'];
       if (!s.pump?.loud) return [what, `тихо, услышат: насос заревёт через ${Math.ceil(s.pump?.left_s ?? 0)} с`];
+      const off = s.peek?.off_s ?? 0;
+      if (off > s.pump.left_s) return [what, `${bar(k)}  ещё ${Math.ceil(s.pump.left_s)} с, караульный ест`];
       if (s.peek && s.pump.left_s < 5) return [what, `${bar(k)}  караульный заглянет через ${Math.ceil(s.pump.left_s)} с: отойдите`];
       return [what, `${bar(k)}  насос ревёт ещё ${Math.ceil(s.pump.left_s)} с`];
     }
     if (a.hold === 'lever') return ['E держать — выпустить воздух', s.lever?.k > 0.01 ? bar(s.lever.k) : 'за дверью не дышат: проверьте баллон'];
     if (a.hold === 'mend') return s.mend?.runs ? ['Воздушная машина работает', `встанет через ${mmss(s.mend.left_s)}`] : [`E держать — завести воздушную машину`, s.mend?.k > 0.01 ? bar(s.mend.k) : `срок −${mmss(D.mend.merit_s)}`];
+    if (a.friend) { const h = treat(), t = s.day?.away_s ?? 0; return h ? [`E — ${a.name}: отдать ${h.kind === 'ration' ? 'паёк' : 'аптечку'}`, 'отвернётся на две минуты'] : [`E — ${a.name}: поговорить`, t > 0 ? `не смотрит ещё ${mmss(t)}` : '']; }
+    if (a.id === T.meal?.id) return ['E — взять паёк', `обед ещё ${mmss(s.day.left_s)}`];
+    if (a.talk && under(a)) return [`E — ${a.name}: ключ для винтов`, `из-под прилавка, срок +${mmss(DAY.under.s)}`];
     if (a.talk) { const h = a.talk.give && !s.hinted && gift(); return [h ? `E — ${a.name}: отдать ${h.kind === 'chunk' ? 'кусок руды' : 'воду'}` : `E — ${a.name}: поговорить`, '']; }
     if (a.id === T.note?.id) return ['E — прочитать записку', ''];
     if (a.id === T.suit?.id) return ['E — надеть скафандр', 'воздуха на час'];
@@ -171,6 +195,11 @@ export function createPrison(R) {
     if (s.phase === 'served') {
       const box = (R.st.person?.lockers?.['prison/intake_locker'] ?? []).length, to = box ? T.locker.p : F.prison.toSys([2.3, 1.6, 47]);
       return ['Срок вышел', `${box ? 'вещи в приёмной, за коридором' : 'ворота открыты, за ними вездеход'} · ${Math.round(dist(to, game.eyeWorld()))} м`];
+    }
+    if (s.phase === 'held' && s.day && ['cell', 'corridor', 'mess'].includes(s.section)) {
+      const d = s.day;
+      if (d.now === 'count' && !d.counted) return s.section === 'corridor' ? ['Поверка: стойте на месте', bar(d.stood)] : ['Поверка: встать в коридоре', `срок −${mmss(DAY.count.merit_s)}, ещё ${Math.ceil(d.left_s)} с`];
+      if (d.food && !carried(DAY.meal.thing)) return ['Обед: паёк на раздаче в столовой', `ещё ${mmss(d.left_s)}`];
     }
     if (s.phase === 'held') {
       if (s.section === 'hut') return ['Двор под прожектором', 'пропустить луч и бежать следом'];
@@ -231,7 +260,7 @@ export function createPrison(R) {
     // A prisoner's things are behind a door that only rattles.
     const box = here && R.hands?.lockers?.byId?.('prison/intake_locker');
     if (box) box.mine = !s.held;
-    W.step(dt, here); W.stashStep(nearStash < 90);
+    W.step(dt, here); W.stashStep(nearStash < 90); meal.step(dt, here);
     look(); stepHold(dt); stepHack(dt); robe.step(!!s.robe);
     // Words go on by themselves.
     if (words.length) {
@@ -262,6 +291,7 @@ export function createPrison(R) {
     old_lock: () => { R.sfx('airOut', {gain: 0.8, at: sysAt('lever')}); },
     air_machine: (d) => { if (d.runs) R.sfx('airRuns', {gain: 0.7, at: sysAt('air')}); },
     merit: (d) => { R.sfx('merit', {gain: 0.6}); R.toast(`Срок −${mmss(d.seconds)}`, `осталось ${mmss(d.left_s)}`, 3); },
+    prison_day: (d) => { if (!INNER.has(S().section)) return; R.sfx('bell', {gain: 0.6}); R.toast('Громкая связь «Тишины»', d.what === 'meal' ? 'Обед. Пайки на раздаче в столовой.' : 'Поверка. Встать в коридоре и не двигаться.', 5); },
     prison_alarm: (d) => { R.sfx('siren', {gain: 0.5}); R.toast('Тревога', d.why ?? '', 4); },
     prison_caught: () => { R.sfx('caught', {gain: 0.9}); lamp.set(false, true); },
     prison_strays: () => R.sfx('caught', {gain: 0.6}),
@@ -293,13 +323,14 @@ export function createPrison(R) {
     J('office', 'нижний кабинет, пропуск на столе', 'office', {place: 'prison', x: 26, z: 3.4, look: [23.6, L + 5.4, -0.4], hint: L + 4.6}),
     J('yard', 'двор под прожектором', 'yard', {place: 'prison', x: 25.3, z: -13.4, look: [2, 0.8, -8], hint: 0}),
     J('caught', 'после поимки: четыре винта, караульный заглядывает', 'caught', {place: 'prison', x: -33.4, z: -43, look: [-33.3, L + 1.35, -38], hint: L}),
+    J('day', 'столовая перед обедом: караульный, ларёк, поверка', 'day', {place: 'prison', x: -30, z: -33.4, look: [-35.4, L + 1, -28.9], hint: L}),
     J('chase', 'за рулём, погоня', 'chase', {car: 'v_rover3', seat: 0}),
     J('stash', 'схрон, запись в реестре', 'stash', {place: 'stash', terminal: 'stash_registry'}),
     J('served', 'срок выходит', 'served', {place: 'prison', x: -5.4, z: -38.1, look: [-2.4, L + 1.5, -38.1], hint: L}),
   ];
 
   return {
-    S, P, W, G, T, lamp, robe, say, jumps, step, voices,
+    S, P, W, G, T, lamp, robe, meal, say, jumps, step, voices,
     get aim() { return aim; },
     draw(eye, camQ, dt) { lamp.draw(eye, camQ, dt); },
     press(code) {

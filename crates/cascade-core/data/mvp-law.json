@@ -21,7 +21,7 @@
   "hush_pct": 150, "talk_m": 2.8, "threat_m": 5, "threat_rep": -30, "warn_s": 60,
   "zone_step_s": 5, "zone_free_rep": 200,
   "surrender_pct": 25,
-  "sentence": {"two": 480, "three": 900, "extra": 60, "cap": 1200},
+  "sentence": {"two": 480, "three": 900, "extra": 60, "cap": 1200, "road_s": 120, "least": 240},
   "patrol": {
     "cars": 2, "speed": 14, "call": 24, "off": 13, "far_m": 1100, "gap_m": 22, "see_m": 110, "dark_m": 75, "chase_k": 3.2, "order_m": 70, "stop_m": 9,
     "order_s": [15, 10, 8], "check_s": 5, "still_s": 3, "fire_m": 75, "fire_s": 1.1, "foot_dmg": 9, "wheel_dmg": 34, "down_health": 30,

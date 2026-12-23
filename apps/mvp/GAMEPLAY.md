@@ -58,7 +58,7 @@ are poses in the frame of the vehicle or the place.
 | `…/region/shift.rs` | the pump at «Ледник» (find, mend, run) and the sorting shift at «Перевал» |
 | `…/region/forge.rs` | the big bench, modules, weapons, deep repair |
 | `…/region/law.rs` | reputation, crimes, witnesses, records, fines, wanted, arrest; `law/amends.rs`: work instead of a fine, the way back to a good name |
-| `…/region/prison.rs` | the sentence and the work in «Тишина», the way out, the register's hack; `prison/next.rs`: the next step that is true now, what a capture takes and leaves |
+| `…/region/prison.rs` | the sentence and the work in «Тишина», the way out, the register's hack; `prison/next.rs`: the next step that is true now, what a capture takes and leaves; `prison/day.rs`: the meal, the count, the guard who looks away |
 | `…/region/squads.rs` | raids, patrols, convoys |
 | `…/region/story.rs`, `crates/cascade-core/data/mvp-stories.json` | the stories' steps |
 | `crates/cascade-core/src/mvp/atc.rs` | ship: the dispatcher of Д1, corridors, warnings, fines, bans, the shuttles |
@@ -193,7 +193,8 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
   prison: { phase: 'none'|'intake'|'held'|'served'|'escaped'|'escort', section, left_s, grate: {open, k}, screws: [0…1], lever: {k, open}, pump: {loud, left_s},
             guards: [{id, pos, yaw, v, duty, meter}], guide, alarm, light, card, hinted, note, caught, tries, chase, hack, locked: [door], …,
             next: {text, target, at} | null,       // the step that is true now
-            peek: {now, in_s} | null },            // after a first try: when the guard looks into the showers
+            peek: {now, in_s, off_s} | null,       // after a first try: when the guard looks into the showers; off_s: so long he does not
+            day: {now: 'meal'|'count'|'', left_s, meal_s, count_s, food, counted, stood, away_s, under} | null },   // the term's own clock (prison/day.rs)
   squads: { groups: [{id, side, kind, x, z, state, alive, members}], convoy?,
             raids: [{id, name, road, x, z, phase: 'warn'|'fight'|'leave'|'over', outcome, foes, help, to, text, since, until,
                      truck, crates, taken, ally, robbed, pay}],  // the player with the raiders, his crates, what he was paid
@@ -254,7 +255,7 @@ cell of «Тишина» is one function for every bot: `storyToCell(bot)` of
 town tells the fact `person_hit {place, spot, name, at, s}`: they sit on
 their heels for `s` seconds, and it is a crime `wound`.
 
-Work instead of a fine (`law/amends.rs`, ADR 0073) knows no other part: a wage
+Work instead of a fine (`law/amends.rs`, ADR 0063) knows no other part: a wage
 is a fact `money` from a node to the player whose `why` begins with a word of
 `amends.wages` (`mvp-law.json`), a job is `norm`, `shift_paid`, `job_done` or
 `net_job` with the status done. Who adds paid work gives its `pay` a reason
@@ -265,6 +266,14 @@ how?}`, `amends_work {org, what, credits, off, left, need, rep}`,
 A capture on the way out of «Тишина» is one function (`prison_taken`),
 wherever it happens: the facts are `prison_caught {first, left_s, taken, in}`,
 `prison_found` (a death on the way), `prison_strays` (ran from the escort).
+
+The day of the prison (`prison/day.rs`, data `day`): `prison_meal {}` takes the
+pack of the meal at the line of the mess; `prison_talk` and `prison_give {npc:
+'guard_corridor'}` are a word with the guard who walks there, and a pack or a
+medpen for two minutes of his eyes; `prison_under {}` buys the wrench of the
+stall for seconds. The facts: `prison_day {what, s}`, `prison_meal`,
+`prison_friend {thing, s}`. Of a ride to the prison what is over two minutes
+counts as served (`law.patrol.road_s`).
 
 A `thing`: `{id, kind, name, g, ml?, ml_max?, charge?, good?, quality?, module?,
 loc: {at: 'hand'|'hands'|'belt'|'pack'|'sling'|'hip'|'back'|'world'|'locker'|'box'|'car'|'spot', …}, pos?}`.

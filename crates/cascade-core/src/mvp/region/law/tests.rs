@@ -745,6 +745,21 @@ fn a_bullet_in_a_soldier_is_a_wound_of_the_second_level() {
 }
 
 #[test]
+fn a_long_ride_counts_as_served() {
+    let mut w = World::new(205);
+    w.region.law.sentence_s = 480;
+    let mut road = |state: &str, t: f64| {
+        w.region.law.patrol.state = state.into();
+        w.region.law.patrol.t = t;
+        w.law_road()
+    };
+    assert_eq!(road("ride", 110.0), 0, "a common way changes nothing");
+    assert_eq!(road("ride", 200.5), 80);
+    assert_eq!(road("ride", 900.0), 240, "half of the term is served there");
+    assert_eq!(road("chase", 900.0), 0);
+}
+
+#[test]
 fn who_answered_for_it_gets_half_of_the_name_back() {
     let mut w = World::new(205);
     let p = eyes(&w, "farm", YARD);

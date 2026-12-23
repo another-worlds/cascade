@@ -10,6 +10,7 @@
 //! ([`guards`]) walk known circles, see in a cone and hear a run; who is
 //! caught walks back. Outside begins the chase ([`chase`]).
 mod chase;
+mod day;
 mod guards;
 mod next;
 
@@ -28,8 +29,8 @@ use std::sync::Arc;
 /// The debugger's starts of this story: `start` is the law's (a crime that
 /// is about to be seen), the others are the prison's.
 pub const STAGES: &[&str] = &[
-    "start", "intake", "cell", "grate", "tunnel", "office", "yard", "caught", "chase", "stash",
-    "served",
+    "start", "intake", "cell", "grate", "tunnel", "office", "yard", "caught", "day", "chase",
+    "stash", "served",
 ];
 
 const PRISON_JSON: &str = include_str!("../../../data/mvp-prison.json");
@@ -69,6 +70,7 @@ struct Cfg {
     talk: Vec<Talk>,
     note: Note,
     stash: StashCfg,
+    day: day::DayCfg,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -339,6 +341,8 @@ pub struct Prison {
     /// Things given at the intake: a bag, a mug.
     kit: Vec<String>,
     said: BTreeMap<String, usize>,
+    /// The meal, the count, the guard who looks away.
+    day: day::Day,
     /// The last change of the sentence: {t, s, why}.
     last: Value,
     /// Free to walk the prison until the player leaves it.
@@ -589,6 +593,7 @@ impl World {
         s.hinted = s.known;
         s.stray = 0.0;
         s.said.clear();
+        s.day = day::Day::default();
         s.phase = Phase::None;
     }
 
@@ -683,7 +688,10 @@ impl World {
                 self.prison_out();
             }
             Phase::Intake | Phase::Escort => self.prison_led(dt, &here, feet),
-            Phase::Held => self.prison_serve(dt, &here, out),
+            Phase::Held => {
+                self.prison_day(dt, &here, feet);
+                self.prison_serve(dt, &here, out);
+            }
             Phase::Served => {
                 if out || matches!(here.as_str(), "yard" | "gatehouse") {
                     self.prison_let_go();
@@ -900,6 +908,8 @@ impl World {
             "prison_give" => self.a_prison_talk(a, true),
             "prison_note" => self.a_prison_note(a),
             "prison_kiosk" => self.a_prison_kiosk(a),
+            "prison_meal" => self.a_prison_meal(a),
+            "prison_under" => self.a_prison_under(a),
             "prison_things" => self.a_prison_things(a),
             "prison_suit" => self.a_prison_suit(a),
             "prison_hack" => self.a_prison_hack(a),
@@ -1011,6 +1021,9 @@ impl World {
     fn a_prison_talk(&mut self, a: &Value, give: bool) -> Res<Value> {
         let cfg = self.region.prison.cfg.clone();
         let npc = a["npc"].as_str().ok_or("нет npc")?.to_string();
+        if npc.starts_with("guard_") {
+            return self.prison_guard_talk(a, give);
+        }
         let t = cfg.talk.iter().find(|t| t.npc == npc).ok_or("молчит")?;
         let place = if npc.starts_with("stash") {
             &cfg.stash.place
@@ -1195,7 +1208,7 @@ impl World {
             "card": card, "hinted": s.hinted, "note": s.note, "things_back": s.things_back,
             "chase": self.chase_json(), "hack": self.hack_json(), "records": records, "erased": s.erased,
             "robe": self.prison_holds() || (s.on && p.air_max_s <= s.cfg.air_s + 1.0),
-            "last": s.last, "next": self.next_json(), "tries": s.tries, "peek": self.peek_json(),
+            "last": s.last, "next": self.next_json(), "tries": s.tries, "peek": self.peek_json(), "day": self.day_json(),
         })
     }
 
@@ -1247,7 +1260,7 @@ impl World {
         p.air_s = p.air_max_s;
         if matches!(
             stage,
-            "tunnel" | "office" | "yard" | "caught" | "chase" | "stash"
+            "tunnel" | "office" | "yard" | "caught" | "day" | "chase" | "stash"
         ) {
             p.air_s = 240.0;
             let s = &mut self.region.prison;
@@ -1295,6 +1308,16 @@ impl World {
                 s.here = "cell".into();
                 s.left_s = s.cfg.cap_s;
                 Ok(json!({"place": "prison", "bed": "prison_bed_1"}))
+            }
+            // The same, a few seconds before the meal, in the mess.
+            "day" => {
+                self.prison_find_card();
+                self.prison_taken();
+                self.prison_day_at(8.0);
+                let s = &mut self.region.prison;
+                s.here = "mess".into();
+                s.left_s = 600.0;
+                Ok(json!({"place": "prison", "spot": "prison_desk"}))
             }
             "stash" => {
                 self.prison_out();
