@@ -4,6 +4,7 @@
 // strict: a grey-green shell, white lamps where people work, warm ones where
 // they eat and sleep.
 import {interior, doors, standard, shell, frame, windowIn, gabions, sandbags, dock, bay, pad, loader, ground, strip, pendant, bulkhead, washer, bigSign, rail, cable, clutter, rack, mug, plant, coat, boots, bottle, facing, crate, chair, sofa, helmet, locker, GOODS, WARM, COLD, AMBER, RED, FLOOR} from './common.mjs';
+import {wireLamps} from './field.mjs';
 
 const BACK = {corridor: 14, bunks: 5, stores: 5, cell: 5}; // rooms without a window: from how far each is drawn
 const ARMY = ['ribs', {color: [.150, .175, .150]}], ARMY2 = ['wall', {color: [.115, .135, .118]}], TRIM = 'graphite', SAND = ['sand', {color: [.36, .325, .26]}];
@@ -11,7 +12,7 @@ const ARMY = ['ribs', {color: [.150, .175, .150]}], ARMY2 = ['wall', {color: [.1
 export function garrison(B, P) {
   const S = Object.fromEntries(P.spots.map((s) => [s.id, s])), Q = Object.fromEntries(P.solids.map((s) => [s.id, s]));
   const D = P.decor.find((d) => d.id === 'barracks'), porch = P.decor.find((d) => d.id === 'main_lock_porch');
-  B.steps = {bunks: 'wood', mess: 'stone', main_lock: 'grate', '*': 'concrete'};
+  B.steps = {bunks: 'wood', mess: 'stone', main_lock: 'grate', '*': 'concrete'}; B.sounds = [{kind: 'rack', p: [-13.7, 1.4, -34.1]}, {kind: 'cooler', p: [-31.4, 1, -28.2]}, {kind: 'tick', p: [-17.6, 2.35, -34.9]}];
   B.haze = [0.10, 0.10, 0.095, 0.004]; B.low = [0.085, 0.082, 0.075]; B.sky = [0.03, 0.032, 0.04];
 
   // ----- the walls and the gate
@@ -56,7 +57,7 @@ export function garrison(B, P) {
     corridor: {...back('corridor'), dress: corridor}, mess: {...base, fill: [0.16, 0.13, 0.095], wall: ['pale', {color: [.60, .54, .44]}], low: [['teal', {tint: 1.5}], 1.1], floor: ['stone', {color: [.33, .29, .24], rough: 0.36}], dress: mess},
     cell: {...back('cell'), wall: 'concrete', low: null, floor: 'concrete', dress: cell}, bunks: {...back('bunks'), fill: [0.15, 0.118, 0.082], wall: ['pale', {color: [.56, .51, .43]}], floor: ['wood', {color: [.27, .19, .12], rough: 0.5}], dress: bunks}, stores: {...back('stores'), wall: 'concrete', floor: 'concrete', dress: stores},
   });
-  interior(B, porch, P, {'*': {...base, grid: 0.4, low: ['hazard', 0.16], rail: null, dress: (b, r) => { strip(b, [r.min[0] + 0.5, r.max[1], (r.min[2] + r.max[2]) / 2], [r.max[0] - 0.5, r.max[1], (r.min[2] + r.max[2]) / 2], {mat: 'cold', w: 0.3, power: 26}); for (const x of [r.min[0] + 0.02, r.max[0] - 0.02]) b.box('steel', [x - 0.03, 1.0, r.min[2] + 0.3], [x + 0.03, 1.06, r.max[2] - 0.3], {cut: 0.01}); b.probe('in', [(r.min[0] + r.max[0]) / 2, 1.2, (r.min[2] + r.max[2]) / 2]); }}}, {opens: D.opens});
+  interior(B, porch, P, {'*': {...base, pull: 0.006, grid: 0.4, low: ['hazard', 0.16], rail: null, dress: (b, r) => { strip(b, [r.min[0] + 0.5, r.max[1], (r.min[2] + r.max[2]) / 2], [r.max[0] - 0.5, r.max[1], (r.min[2] + r.max[2]) / 2], {mat: 'cold', w: 0.3, power: 26}); for (const x of [r.min[0] + 0.02, r.max[0] - 0.02]) b.box('steel', [x - 0.03, 1.0, r.min[2] + 0.3], [x + 0.03, 1.06, r.max[2] - 0.3], {cut: 0.01}); b.probe('in', [(r.min[0] + r.max[0]) / 2, 1.2, (r.min[2] + r.max[2]) / 2]); }}}, {opens: D.opens});
   doors(B, P, {'*': {mat: ARMY2, sun: 0}, main_lock_out: {mat: ['orange', {tint: 0.75}], sun: 1}, main_lock_in: {mat: ['orange', {tint: 0.75}], sun: 0}, cell_door: {style: 'cell'}, armoury_door: {mat: ['wall', {color: [.30, .06, .04]}]}});
   B.part('in');
   for (const o of D.opens.filter((q) => q.as === 'window')) windowIn(B, o, {mat: TRIM, bars: Math.max(1, Math.round(Math.max(o.max[0] - o.min[0], o.max[2] - o.min[2]) / 2) - 1)});
@@ -83,8 +84,9 @@ function wire(B) {
 
 function gate(B, Q) {
   for (const id of ['gate_post_l', 'gate_post_r']) {
-    const {min: a, max: b} = Q[id], k = a[0] < 0 ? 1 : -1, x = k > 0 ? b[0] : a[0];
-    B.box(ARMY, a, b, {cut: 0.05, grid: 1.2}); B.box('concrete', [a[0] - 0.15, 0, a[2] - 0.15], [b[0] + 0.15 - (k > 0 ? 0.15 : 0), 0.7, b[2] + 0.15], {cut: 0.05});
+    // Its side to the road stands 2 cm out of the end of the stone wall.
+    const a = Q[id].min.slice(), b = Q[id].max.slice(), k = a[0] < 0 ? 1 : -1; if (k > 0) b[0] += 0.02; else a[0] -= 0.02; const x = k > 0 ? b[0] : a[0];
+    B.box(ARMY, a, b, {cut: 0.05, grid: 1.2}); B.box('concrete', [a[0] + (k > 0 ? -0.15 : 0.02), 0, a[2] - 0.15], [b[0] + (k > 0 ? -0.02 : 0.15), 0.7, b[2] + 0.15], {cut: 0.05});
     B.box('hazard', [x - 0.004, 0.75, a[2] + 0.05], [x + k * 0.012, 2.1, b[2] - 0.05], {cut: 0});
     B.box('hazard', [a[0] + 0.05, 0.75, b[2] - 0.004], [b[0] - 0.05, 2.1, b[2] + 0.012], {cut: 0});
     B.box('amber', [a[0] + 0.2, 6.4, b[2] - 0.5], [b[0] - 0.2, 6.55, b[2] - 0.2], {cut: 0.02});
@@ -124,17 +126,23 @@ function tower(B, P, Q) {
   // The roof, its lamps, the dish that is seen from the road.
   B.box(ARMY2, [-44.4, 12.05, 35.6], [-35.6, 12.3, 44.4], {cut: 0.06, grid: 2});
   for (const [x, z] of [[-42, 38], [-38, 42]]) { B.lamp('warm', [x - 0.5, 12.0, z - 0.08], [x + 0.5, 12.045, z + 0.08], {power: 50, cut: 0}); }
-  B.tube(TRIM, [X - 1.4, 12.3, Z], [X - 1.4, 13.6, Z], 0.16, {n: 10, grid: 9});
+  B.tube(TRIM, [X - 1.0, 12.3, Z], [X - 1.0, 14.9, Z], 0.2, {n: 12, grid: 9}); for (const [dx, dz] of [[1.5, 1.5], [-1.5, 1.5], [0, -2.1]]) B.tube(TRIM, [X - 1.0 + dx, 12.3, Z + dz], [X - 1.0, 13.9, Z], 0.05, {n: 6, caps: false, grid: 9});
   // It turns: the post listens to the whole district.
-  const was = B.cur; B.part('radar', {sun: 1, cast: true, far: true, grid: 1.2, spin: {c: [X - 1.4, 14.3, Z], axis: 'y', v: 0.3}});
-  B.at([X - 1.4, 14.3, Z], -150, () => {
-    B.sheet('white', 28, 7, (u, v) => { const a = u * Math.PI * 2, r = 1.75 * (1 - v); return [Math.sin(a) * r, Math.cos(a) * r, 0.42 * (1 - v) * (1 - v) * -1]; }, {two: true});
-    B.tube(TRIM, [0, 0, 0], [0, 0, 0.5], 0.14, {n: 10});
-    for (let i = 0; i < 3; i++) { const a = i * 2.094; B.tube(TRIM, [Math.sin(a) * 1.55, Math.cos(a) * 1.55, -0.34], [0, 0, -1.35], 0.022, {n: 5, caps: false, grid: 9}); }
-    B.box('red', [-0.08, -0.08, -1.48], [0.08, 0.08, -1.32], {cut: 0.02});
+  const was = B.cur; B.part('radar', {sun: 1, cast: true, far: true, grid: 1.2, spin: {c: [X - 1.0, 15.9, Z], axis: 'y', v: 0.3}});
+  B.at([X - 1.0, 15.9, Z], -150, () => {
+    B.sheet('white', 36, 8, (u, v) => { const a = u * Math.PI * 2, r = 2.9 * (1 - v); return [Math.sin(a) * r, Math.cos(a) * r, 0.78 * (1 - v) * (1 - v) * -1]; }, {two: true});
+    B.sheet(['orange', {tint: 0.8}], 36, 1, (u, v) => { const a = u * Math.PI * 2, r = 2.9 + 0.05 * v; return [Math.sin(a) * r, Math.cos(a) * r, -0.80 + 0.08 * v]; }, {two: true});
+    B.tube(TRIM, [0, 0, 0], [0, 0, 0.7], 0.2, {n: 12}); B.box(TRIM, [-0.34, -0.42, 0.3], [0.34, 0.42, 0.95], {cut: 0.04}); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; B.tube(TRIM, [0, 0, 0.42], [Math.sin(a) * 2.2, Math.cos(a) * 2.2, -0.42], 0.03, {n: 5, caps: false, grid: 9}); }
+    for (let i = 0; i < 3; i++) { const a = i * 2.094; B.tube(TRIM, [Math.sin(a) * 2.6, Math.cos(a) * 2.6, -0.62], [0, 0, -2.2], 0.03, {n: 5, caps: false, grid: 9}); }
+    B.box('red', [-0.1, -0.1, -2.4], [0.1, 0.1, -2.16], {cut: 0.02});
   }, 24);
   B.part(was.name);
   B.tube('white', [X + 2.4, 12.3, Z - 1.5], [X + 2.4, 19.5, Z - 1.5], 0.07, {r2: 0.025, n: 8, grid: 9}); for (const y of [14.5, 16.2, 17.8]) { B.tube(TRIM, [X + 1.8, y, Z - 1.5], [X + 3.0, y, Z - 1.5], 0.018, {n: 5}); B.tube(TRIM, [X + 2.4, y + 0.25, Z - 2.0], [X + 2.4, y + 0.25, Z - 1.0], 0.018, {n: 5}); }
+  for (const [x, z, k] of [[X - 4.9, Z + 4.9, 1], [X + 4.9, Z + 4.9, -1], [X + 4.9, Z - 4.9, -1]]) {
+    const s = z > Z ? -1 : 1; B.box(TRIM, [x - 0.3, 0, z - 0.3], [x + 0.3, 0.24, z + 0.3], {cut: 0.03}); B.at([x, 0.46, z], k > 0 ? (s < 0 ? -45 : -135) : (s < 0 ? 45 : 135), () => { B.box(TRIM, [-0.3, -0.16, -0.14], [0.3, 0.16, 0.14], {cut: 0.03}); B.box(['cold', {glow: 4}], [-0.26, -0.12, -0.152], [0.26, 0.12, -0.14], {cut: 0}); B.halo([0, 0, -0.24], COLD, 1.5, {k: 0.5}); }, 58);
+    B.shineAt([x, 0.7, z], COLD, 210, {dir: [k * 0.42, 1, s * 0.42], angle: 38, r: 0.16});
+  }
+  B.shineAt([X + 2.2, 12.7, Z + 3.2], COLD, 46, {dir: [-0.62, 0.62, -0.62], angle: 44, r: 0.1});
   B.nav = []; B.halo([X + 2.4, 19.6, Z - 1.5], RED, 2.2, {k: 0.8});
   for (const [x, z] of [[X + 2.4 - 0.03, Z - 1.5 - 0.03]]) B.box('red', [x, 19.5, z], [x + 0.06, 19.62, z + 0.06], {cut: 0});
   // The ladder in its cage.
@@ -160,6 +168,7 @@ function barracks(B, D) {
   for (const z of [x0]) for (let q = z1 - 6; q > z0; q -= 6) B.box('concrete', [z - 0.45, 0, q - 0.35], [z + 0.05, 3.6, q + 0.35], {cut: 0.08, grid: 1.2});
   B.box(['orange', {tint: 0.8}], [x0 + 0.1, 4.45, z1 - 0.002], [x1 - 0.1, 4.62, z1 + 0.012], {cut: 0, grid: 3});
   for (const x of [-40, -32, -16.5, -5.6, 8, 16]) facing(B, [x, 3.4, z1], 180, () => bulkhead(B, {mat: x === -5.6 ? 'cold' : 'warm', power: 900, halo: 1.3}));
+  for (const x of [-36, -24.4, -12, 4, 12]) washer(B, [x, 4.78, z1], [0, 0, 1], {power: 420, L: 1.6, out: 0.75, halo: 0.9});
   B.label('КАЗАРМА', [-38, 4.0, z1 + 0.01], [0, 0, 1], 3.0, 0.5, {fg: '#d9cfb8', bg: null, weight: 800, far: false}); B.label('СКЛАД', [12.5, 2.4, z1 + 0.01], [0, 0, 1], 2.4, 0.5, {fg: '#d9cfb8', bg: null, weight: 800});
   // The windows' shutters, hooked open.
   for (const o of D.opens.filter((q) => q.as === 'window' && q.max[2] > z1 - 0.1)) for (const k of [-1, 1]) { const x = k < 0 ? o.min[0] - 0.1 : o.max[0] + 0.1; B.box(ARMY2, [Math.min(x, x + k * 1.1), o.min[1] - 0.05, z1], [Math.max(x, x + k * 1.1), o.max[1] + 0.05, z1 + 0.06], {cut: 0.015}); for (const y of [0.25, 0.5, 0.75]) { const h = o.min[1] + (o.max[1] - o.min[1]) * y; B.box(TRIM, [Math.min(x, x + k * 1.1) + 0.08, h - 0.02, z1 + 0.06], [Math.max(x, x + k * 1.1) - 0.08, h + 0.02, z1 + 0.075], {cut: 0}); } }
@@ -250,15 +259,15 @@ function duty(B, r, P) {
   B.box('dark', [-4.2, 1.0, -34.99], [1.4, 3.2, -34.93], {cut: 0.02}); B.label('ui:wall', [-1.4, 2.1, -34.925], [0, 0, 1], 5.4, 2.05, {glow: 0.85, px: 200, draw: tactic}); B.shineAt([-1.4, 2.1, -34.3], [.4, .8, 1], 1.1, {r: 0.6});
   // Seats for those who wait, notices, a plant.
   for (let i = 0; i < 4; i++) { const x = -6.4 + i * 0.62; B.sheet(['orange', {tint: 0.7}], 6, 8, (u, v) => { const q = (u - 0.5) * 0.52; return v < 0.5 ? [x + q, 0.46 - 0.02 * Math.cos(q * 6), -25.62 + v * 0.8] : [x + q, 0.46 + (v - 0.5) * 0.95, -25.22 + (v - 0.5) * 0.2]; }, {two: true}); } B.box('dark', [-6.75, 0.36, -25.5], [-4.2, 0.42, -25.36], {cut: 0.01}); for (const x of [-6.5, -4.5]) B.box('dark', [x - 0.03, FLOOR, -25.55], [x + 0.03, 0.4, -25.3], {cut: 0});
-  B.label('wanted', [-3.2, 1.75, -25.012], [0, 0, -1], 1.5, 1.0, {draw: board, rough: 0.7}); B.box('wood', [-4.0, 1.2, -25.01], [-2.4, 1.24, -24.99], {cut: 0});
+  B.label('wanted', [-3.98, 1.75, -25.012], [0, 0, -1], 1.5, 1.0, {draw: board, rough: 0.7}); B.box('wood', [-4.78, 1.2, -25.03], [-3.18, 1.24, -24.99], {cut: 0});
   plant(B, [3.5, FLOOR, -34.4], {h: 1.1, n: 18, r: 0.17, seed: 4, pot: ['wall', {tint: 0.7}]});
-  B.label('ОРУЖЕЙНАЯ', [3.985, 2.62, -30], [-1, 0, 0], 2.2, 0.3, {fg: '#ffd9a0', bg: '#14171a', glow: 0.9}); B.box(TRIM, [3.95, 2.5, -32.1], [4.0, 2.56, -27.9], {cut: 0});
+  B.label('ОРУЖЕЙНАЯ', [3.985, 2.74, -30], [-1, 0, 0], 2.2, 0.3, {fg: '#ffd9a0', bg: '#14171a', glow: 0.9}); B.box(TRIM, [3.95, 2.5, -32.1], [4.0, 2.56, -27.9], {cut: 0});
   for (let i = 0; i < 9; i++) B.tube('steel', [4.3, 1.05, -31.8 + i * 0.45], [4.3, 2.4, -31.8 + i * 0.45], 0.012, {n: 6, caps: false, grid: 9});
 }
 function armoury(B, r) {
   lines(B, r, 'cold', 30, 2); probes(B, r);
   B.light([12, 3, -30], COLD, 12, 10);
-  B.box(ARMY2, [4.05, 0.95, -31.9], [4.55, 1.05, -28.1], {cut: 0.015, grid: 0.4});
+  B.box(ARMY2, [4.05, 0.95, -31.9], [4.55, 1.066, -28.1], {cut: 0.015, grid: 0.4});
   // Racks with rifles behind a mesh, both long walls; a bench with a lamp; a red line on the floor.
   for (const [x0, x1, z, k] of [[5.2, 10.6, -34.98, 1], [14, 19, -34.98, 1], [5.6, 18, -25.02, -1]]) {
     B.box('graphite', [x0, 0.2, Math.min(z, z + k * 0.04)], [x1, 2.3, Math.max(z, z + k * 0.04)], {cut: 0, grid: 0.6}); B.box(ARMY2, [x0, 0.1, Math.min(z, z + k * 0.45)], [x1, 0.55, Math.max(z, z + k * 0.45)], {cut: 0.015, grid: 0.5});
@@ -353,7 +362,7 @@ function bunks(B, r, P) {
   // The lockers of the shift along the other wall, bags and helmets on them.
   for (let i = 0; i < 16; i++) { const x = -40.7 + i * 0.6 + 0.3; if (x > -31.2) break; facing(B, [x, 0, -38.62], 0, () => locker(B, {n: i + 5, mat: ['wall', {color: [.14, .165, .14]}]})); if (i % 4 === 1) helmet(B, [x, 2.18, -38.9], {yaw: 180 + i * 9, mat: i % 8 === 1 ? 'white' : 'orange', visor: 'black'}); else if (i % 4 === 3) B.cushion(['cloth', {color: [.10, .115, .085]}], [x - 0.1, 2.14, -38.88], [0.62, 0.28, 0.32], 5, {p: 3, py: 3, n: 16, rows: 6}); }
   // Cards under a lamp, a rug; a sofa with a floor lamp; the corner with the weights.
-  B.sheet(['blanket', {color: [.055, .13, .13]}], 40, 2, (u, v) => { const a = -u * Math.PI * 2, q = 1.75 * v; return [-19.6 + Math.sin(a) * q, FLOOR + 0.01, -41.3 + Math.cos(a) * q]; }); B.sheet(['blanket', {color: [.40, .28, .13]}], 40, 1, (u, v) => { const a = -u * Math.PI * 2, q = 1.6 + 0.07 * v; return [-19.6 + Math.sin(a) * q, FLOOR + 0.0115, -41.3 + Math.cos(a) * q]; });
+  B.sheet(['blanket', {color: [.055, .13, .13]}], 64, 8, (u, v) => { const a = -u * Math.PI * 2, q = 1.75 * v; return [-19.6 + Math.sin(a) * q, FLOOR + 0.01, -41.3 + Math.cos(a) * q]; }); B.sheet(['blanket', {color: [.40, .28, .13]}], 64, 1, (u, v) => { const a = -u * Math.PI * 2, q = 1.6 + 0.07 * v; return [-19.6 + Math.sin(a) * q, FLOOR + 0.0115, -41.3 + Math.cos(a) * q]; });
   pendant(B, [-19.6, 1.95, -41.3], r.max[1], {r: 0.36, shade: ['red', {tint: 0.6}], power: 170}); mug(B, [-19.2, 0.76, -41.05], 'white', 30); mug(B, [-20.05, 0.76, -41.55], ['teal', {tint: 1.6}], 200);
   for (let i = 0; i < 13; i++) { const a = i * 2.4, q = 0.06 + (i % 5) * 0.045; B.obox(i % 4 === 3 ? ['red', {tint: 0.8}] : 'linen', [-19.62 + Math.sin(a) * q, 0.7612 + i * 0.0006, -41.28 + Math.cos(a) * q * 0.7], [0.058, 0.001, 0.088], i * 47); }
   sofa(B, [-14.46, FLOOR, -45], 90, 2.76, {seats: 3, mat: ['blanket', {color: [.27, .12, .06]}], throwOver: ['blanket', {color: [.10, .16, .15]}]}); B.tube('dark', [-14.4, FLOOR, -43.2], [-14.4, FLOOR + 0.02, -43.2], 0.14, {n: 16}); B.tube('brass', [-14.4, FLOOR, -43.2], [-14.4, 1.66, -43.2], 0.012, {n: 8}); B.lathe(['linen', {tint: 0.9}], [-14.4, 1.7, -43.2], [[0.2, -0.13], [0.13, 0.13]], {n: 20, two: true}); B.ball('warm', [-14.4, 1.68, -43.2], [0.05, 0.06, 0.05], {n: 10, rows: 6}); B.shineAt([-14.45, 1.62, -43.2], WARM, 5.5, {r: 0.08}); B.halo([-14.4, 1.7, -43.2], WARM, 0.9, {k: 0.3});
@@ -392,6 +401,8 @@ function yard(B, P, S) {
   for (let i = 0; i < 6; i++) bottle(B, [40.4 + (i % 3) * 0.42, 0, 36 + Math.floor(i / 3) * 0.42], {r: 0.17, h: 1.35, mat: i % 2 ? 'white' : 'orange'});
   // A parked generator with a cable to the barracks; crates of old filters.
   B.box(ARMY2, [-46, 0.25, -14], [-43.2, 1.9, -10.6], {cut: 0.06, grid: 0.8}); B.box(TRIM, [-46.1, 0, -14.1], [-43.1, 0.25, -10.5], {cut: 0.03}); for (let i = 0; i < 6; i++) B.box('dark', [-43.22, 0.6 + i * 0.16, -13.6], [-43.18, 0.7 + i * 0.16, -11], {cut: 0}); cable(B, [-44.6, 1.9, -13.9], [-41, 4.6, -24], {sag: 0.7, r: 0.03});
+  // Lamps on wires over the yard: the wall keeps the low sun out, the drivers want to see the bays.
+  wireLamps(B, [-36, 11.6, 38.6], [42, 11.2, 42], {at: [0.27, 0.52, 0.77], I: 95}); wireLamps(B, [-36, 11.6, 37], [43, 11.2, -20], {at: [0.42, 0.61, 0.8], I: 95}); wireLamps(B, [-44, 11.2, -18], [43, 11.2, -20], {at: [0.3, 0.52, 0.76], I: 80});
   // Out of the wall: rocks.
   for (const [x, z, s] of [[-56, 60, 2.4], [22, 66, 1.6], [58, 40, 3], [-62, 10, 2.8], [57, -30, 2.2], [-24, 72, 1.3]]) rock(B, [x, 0, z], s, x);
   for (const [x, z] of [[-26, 24], [12, -2], [30, 20], [-4, 34], [-5.9, 50.4], [5.9, 44], [-5.4, -19.4], [20, 26], [32, -32.4], [-10, 30]]) B.probe('out', [x, 1.2, z], 1);

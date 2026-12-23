@@ -2,7 +2,7 @@
 // house, a heater with people round it, strings of lamps, pennants on rods
 // (there is no wind here, a wire holds them), a tank, tools on a wall.
 import {rng, vec} from './build.mjs';
-import {WARM, HEAT, AMBER, cable, facing, clutter} from './common.mjs';
+import {WARM, COLD, HEAT, AMBER, cable, facing, clutter} from './common.mjs';
 
 // ---------- stone ----------
 
@@ -62,25 +62,18 @@ export function heap(B, x, z, r, h, {seed = 1, mat = 'soil', stones = 10, stone 
 }
 
 /** A vein in a wall of rock: lumps of the ore round a spot. `n` looks out of the wall. */
-export const ORE = {ore_li: ['pale', {color: [.52, .40, .56], rough: 0.35}], ore_cu: ['teal', {color: [.05, .34, .27], rough: 0.4}], ore_ti: ['steel', {color: [.16, .19, .26], rough: 0.35, metal: 0.7}], crystal: ['cyan', {color: [.30, .75, .9], glow: 0.55, rough: 0.15}]};
+export const ORE = {ore_li: ['pale', {color: [.52, .40, .56], rough: 0.35}], ore_cu: ['teal', {color: [.05, .34, .27], rough: 0.4}], ore_ti: ['steel', {color: [.16, .19, .26], rough: 0.35, metal: 0.7}], crystal: ['cyan', {color: [.40, .17, .86], glow: 0.7, rough: 0.15}]};
 export function vein(B, s, {seed = 1} = {}) {
   const R = rng(seed * 31 + 5), m = ORE[s.good] ?? 'steel', [w, h] = s.size;
-  // The face itself, with its lumps to be won, is drawn by labour/drill.mjs: a sheet
-  // w × h in the wall's plane. Here is what it is broken out of: a ragged
-  // frame of stones over its edges, ore that shows between them, what fell down.
+  // The face itself, its edge and its lumps to be won are drawn by labour/drill.mjs: a sheet
+  // w × h in the wall's plane. Here is what goes on round it: the band of ore in the rock, what fell down.
   B.at(s.pos, 0, () => {
-    const L = 2 * (w + h), n = Math.round(L / 0.3);
-    for (let i = 0; i < n; i++) {
-      let t = (i + 0.5 * R()) / n * L, x, y; const o = 0.06 + R() * 0.12;
-      if (t < w) { x = -w / 2 + t; y = h / 2 + o; } else if (t < w + h) { x = w / 2 + o; y = h / 2 - (t - w); } else if (t < 2 * w + h) { x = w / 2 - (t - w - h); y = -h / 2 - o; } else { x = -w / 2 - o; y = -h / 2 + (t - 2 * w - h); }
-      rock(B, [x, y, -0.02 + R() * 0.05], 0.17 + R() * 0.17, seed * 40 + i, R() < 0.16 ? m : 'moon', {n: 7});
-    }
     // The band goes on into the rock on both sides.
     for (let i = 0; i < 10; i++) { const k = i % 2 ? 1 : -1, x = k * (w / 2 + 0.35 + R() * 0.9), y = 0.42 * Math.sign(x) * 0.6 + (R() - 0.5) * 0.7; rock(B, [x, y, 0.0], 0.07 + R() * 0.12, seed * 100 + i, m, {n: 6}); }
     for (let i = 0; i < 7; i++) rock(B, [(R() - 0.5) * w * 1.1, -s.pos[1] + 0.03, 0.25 + R() * 0.5], 0.06 + R() * 0.12, seed * 70 + i, i % 3 ? 'moon' : m, {n: 6});
     if (s.good === 'crystal') for (let i = 0; i < 12; i++) { const k = i % 2 ? 1 : -1, x = k * (w / 2 + 0.05 + R() * 0.3), y = (R() - 0.5) * h * 1.1, l = 0.16 + R() * 0.3, a = k * (0.3 + R() * 0.9), b = (R() - 0.5) * 1.1; B.tube(m, [x, y, 0], [x + Math.sin(a) * l, y + Math.sin(b) * l, Math.cos(a) * l * 0.9 + 0.05], 0.03 + R() * 0.03, {n: 6, r2: 0.004}); }
   });
-  if (s.good === 'crystal') { B.halo([s.pos[0], s.pos[1], s.pos[2] + 0.3], [.25, .8, 1], 2.4, {k: 0.28}); B.shineAt([s.pos[0], s.pos[1], s.pos[2] + 0.45], [.25, .8, 1], 0.7, {r: 0.2}); }
+  if (s.good === 'crystal') { B.halo([s.pos[0], s.pos[1], s.pos[2] + 0.3], [.46, .20, 1], 2.4, {k: 0.28}); B.shineAt([s.pos[0], s.pos[1], s.pos[2] + 0.45], [.46, .20, 1], 0.7, {r: 0.2}); }
 }
 
 // ---------- an inflated house ----------
@@ -137,6 +130,18 @@ export function lampString(B, a, b, {n = 9, sag = 0.8, color = WARM, mat = 'warm
     const t = (i + 0.5) / n, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t) - 0.09, a[2] + (b[2] - a[2]) * t];
     B.tube('dark', p, [p[0], p[1] + 0.09, p[2]], 0.016, {n: 5}); B.ball([mat, {glow: 5}], [p[0], p[1] - 0.04, p[2]], size, {n: 8, rows: 5});
     B.halo([p[0], p[1] - 0.04, p[2]], color, 0.75, {k}); B.shineAt([p[0], p[1] - 0.12, p[2]], color, I, {r: 0.05});
+  }
+}
+
+/** Flat round lamps that hang over a yard on a wire from a to b, at the shares `at` of its length: a wide pool of light under each. */
+export function wireLamps(B, a, b, {at = [0.5], sag = 1.6, I = 700, tone = COLD, mat = 'cold', angle = 66, r = 0.34} = {}) {
+  cable(B, a, b, {sag, r: 0.014, n: 18});
+  for (const t of at) {
+    const p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t) - 0.62, a[2] + (b[2] - a[2]) * t];
+    B.tube('dark', [p[0], p[1] + 0.2, p[2]], [p[0], p[1] + 0.62, p[2]], 0.016, {n: 5, grid: 9});
+    B.lathe('dark', p, [[r, 0], [r * 0.98, 0.05], [r * 0.8, 0.1], [r * 0.4, 0.15], [0.05, 0.2], [0.001, 0.22]], {n: 18, two: true});
+    B.tube([mat, {glow: 5}], [p[0], p[1] + 0.012, p[2]], [p[0], p[1] - 0.012, p[2]], r * 0.86, {n: 16, grid: 9});
+    B.halo([p[0], p[1] - 0.08, p[2]], tone, 1.9, {k: 0.6}); B.shineAt([p[0], p[1] - 0.2, p[2]], tone, I, {dir: [0, -1, 0], angle, r: r * 0.7});
   }
 }
 

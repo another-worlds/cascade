@@ -21,6 +21,7 @@ import {createLaw} from './law.mjs';
 import {createPrison} from './prison.mjs';
 import {createSquads} from './squads.mjs';
 import {createStory} from './story.mjs';
+import {createPlaceSounds} from './place-sounds.mjs';
 import {JUMPS as VIEWS} from './look2.mjs';
 
 export function createRegion({core, game, view, devices, work, places}) {
@@ -126,8 +127,9 @@ export function createRegion({core, game, view, devices, work, places}) {
   R.prison = createPrison(R);
   R.squads = createSquads(R);
   R.story = createStory(R);
+  R.air = createPlaceSounds(R);
   // Keys go through the parts in this order, prompts too.
-  R.parts = [R.screens, R.vehicles, R.prison, R.law, R.squads, R.forge, R.shift, R.labour, R.rest, R.hands, R.net, R.story, R.roads, R.ground];
+  R.parts = [R.screens, R.vehicles, R.prison, R.law, R.squads, R.forge, R.shift, R.labour, R.rest, R.hands, R.net, R.story, R.roads, R.ground, R.air];
   // The parts' own starts for the debugger (GAMEPLAY.md, `jumps`).
   R.jumpList = () => [...R.parts.flatMap((p) => (typeof p?.jumps === 'function' ? p.jumps() : p?.jumps) ?? []), ...VIEWS];
   /** What is under the feet there, for the footsteps: null when it is not ours. */

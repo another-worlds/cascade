@@ -19,8 +19,8 @@ export const INN = [[1.9, 3.4], [1.9, 8]];
 export const TOWN = [[-12, 354], [-1, 354], [0, 358], [0, 362.6], [-4.6, 364], [-4.6, 379.2], [1.4, 380], [1.4, 384], [0, 391], [0, 402], [0, 420], [-1.3, 422.6], [-1.3, 428], [1.4, 430.6], [1.4, 437], [0, 440], [0, 445]];
 /** From there east of the pad, between the racks and the crates, round the end of the field's wall to the garage. */
 export const FIELD = [[38, 446], [38, 495], [60, 500], [64, 540], [100, 566], [143.2, 572]];
-/** From the second bay of the freight yard back to the lock. */
-export const YARD = [[-116.2, 590], [-116.2, 572], [-104, 570], [-60, 560], [-38, 527], [-37.9, 446], [0, 445]];
+/** From the second bay of the freight yard, between the two posts at the end of its island, back to the lock. */
+export const YARD = [[-116.5, 590], [-116.5, 572], [-104, 570], [-60, 560], [-38, 527], [-37.9, 446], [0, 445]];
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   await runBot('route-town', async ({opt, log, check, shot, ev}) => {
