@@ -53,6 +53,7 @@ export function createForge(R) {
     jumps: [
       {id: 'forge_make', label: 'Большой верстак: два своих слитка', group: 'district', scenario: 'story_forge', stage: 'make', at: {place: data.place, terminal: data.terminal}},
       {id: 'forge_build', label: 'Верстак: пять узлов на мате', group: 'district', scenario: 'story_forge', stage: 'build', at: at(67.45, -44.95, [68.38, 1.12, -44.95])},
+      {id: 'forge_broken', label: 'Наряд: карабин охраны не стреляет', group: 'district', scenario: 'story_forge', stage: 'broken', at: at(67.45, -44.95, [68.38, 1.12, -44.95])},
       {id: 'forge_range', label: 'Пристрелка со своим карабином', group: 'district', scenario: 'story_forge', stage: 'range', at: at(39.4, -58.2, [68.4, 1.4, -58.2])},
       {id: 'forge_pistol', label: 'Пристрелка с пистолетом: катушка с кристаллом', group: 'district', scenario: 'story_forge', stage: 'pistol', at: at(39.4, -58.2, [68.4, 1.4, -58.2])},
       {id: 'forge_stand', label: 'Стенд проверки', group: 'district', scenario: 'story_forge', stage: 'stand', at: at(56, -52.1, [56, 1.2, -53.6])},
