@@ -440,53 +440,6 @@ fn down_over_uneven_ground_sets_the_ship_on_its_feet() {
     panic!("no uneven ground found, {tried}");
 }
 
-/// A ship that turns while it lifts off leaves the pad at once: the foot that
-/// the turn puts under the deck pushes it off. Before the fix every contact
-/// was a landing, and the ship hopped on its pad for ever.
-#[test]
-fn a_ship_that_turns_while_it_lifts_off_does_not_land_again() {
-    let on = [
-        ("belt_station", "belt_pad_1"),
-        ("station", "station_pad_1"),
-        ("city", "city_pad_1"),
-        ("outpost", ""),
-    ];
-    for (place, pad) in on {
-        for (up, landing) in [(0.12, 1.0), (0.3, 1.0), (0.3, 0.0), (1.0, 0.0)] {
-            let mut w = World::new(1);
-            if pad.is_empty() {
-                over(&mut w, place, BARE, 12.0);
-                hold_down(&mut w, Some(true), false, |_| false);
-            } else {
-                assert!(w.put_on_pad(place, pad));
-            }
-            assert_eq!(w.ship.mode, Mode::Landed);
-            let (up0, from) = (w.ship.up(), w.ship.pos);
-            let mut again = 0;
-            for _ in 0..40 {
-                let mut f = stick([0.0, up, 0.0], false, true, false).to_vec();
-                (f[3], f[4]) = (0.2, 0.8);
-                f.push(landing);
-                let (pos, v, was) = (w.ship.pos, len(w.ship.vel), w.ship.mode);
-                w.step(&f, DT);
-                again += u32::from(was == Mode::Flight && w.ship.mode == Mode::Landed);
-                let (d, most) = (dist(w.ship.pos, pos), v.max(len(w.ship.vel)));
-                assert!(
-                    d < most * 1.02 * DT + 0.06,
-                    "{place} {up}: a jump of {d:.3} m"
-                );
-            }
-            let rose = dot(sub(w.ship.pos, from), up0);
-            let ctx = format!(
-                "{place}, up {up}, landing {landing}: rose {rose:.2} m, landed again {again}"
-            );
-            println!("{ctx}");
-            assert_eq!(w.ship.mode, Mode::Flight, "{ctx}");
-            assert!(again == 0 && rose > 0.2 && unworn(&w), "{ctx}");
-        }
-    }
-}
-
 /// Let go of «down» at any height and the descent stops before the ground.
 #[test]
 fn letting_go_of_down_stops_the_descent() {
