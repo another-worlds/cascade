@@ -31,7 +31,8 @@ export function build() {
   // ----- the canopy for a rover, beside the hut
   for (const x of [13.4, 21.4]) for (const z of [-3.6, 4.4]) P.solid('column', [x - 0.15, 0, z - 0.15], [x + 0.15, 3.9, z + 0.15], {id: `pole_${x}_${z}`, style: 'column'});
   P.solid('canopy', [12.6, 3.9, -4.4], [22.2, 4.1, 5.2], {id: 'stash_awning', style: 'pr_awning'});
-  P.park('park_1', 17.4, 0.4, 180, {for: 'rover'});
+  // Whoever drives here goes round the rocks and in from the south.
+  P.park('park_1', 17.4, 0.4, 180, {for: 'rover', path: [[47, -34], [45, 8], [31, 27], [17.4, 19], [17.4, 0.6]]});
   P.charge('stash_charge', 14.4, -4.6, 180);
   P.solid('heater', [-4.4, 0, 2.6], [-3.4, 1.1, 3.6], {id: 'stash_heater', style: 'pr_heater'});
   P.mast('stash_mast', 9, 3, 5, 1);

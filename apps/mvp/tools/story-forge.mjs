@@ -17,6 +17,8 @@ await runBot('story-forge', async (bot) => {
   const {log, check, shot, ev} = bot;
   await ev(installStory);
   await ev(installLabour);
+  // The labour kit walks in the metres of the place it works at.
+  await ev(() => { const B = __bot; for (const k of ['mine', 'gather', 'sell', 'melt']) { const f = B.labour[k]; B.labour[k] = (...a) => { const w = B.walk; B.walk = B.walkHere; try { return f(...a); } finally { B.walk = w; } }; } });
   await installForge(bot);
 
   await ev(() => { __bot.jump('story-forge'); __bot.wait(1); });

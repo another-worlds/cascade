@@ -161,6 +161,11 @@ struct ChaseCfg {
     stop_m: f64,
     stop_s: f64,
     second_s: f64,
+    /// How far from the prison they go after somebody who is not caught yet.
+    leash_m: f64,
+    /// How far they see a vehicle with its lights on, and in the dark.
+    see_m: f64,
+    dark_m: f64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -296,6 +301,9 @@ pub struct Prison {
     pub erased: usize,
     /// A start of the debugger in the middle: the officer keeps silent.
     quiet: bool,
+    /// The body was within the walls since the sentence began: only then can
+    /// it be out of them.
+    within: bool,
     free_car: Option<usize>,
     /// Things given at the intake: a bag, a mug.
     kit: Vec<String>,
@@ -427,6 +435,7 @@ impl World {
         s.things_back = false;
         s.guest = false;
         s.kit = vec![bag, mug];
+        s.within = false;
         s.guide = s.guards.iter().position(|g| g.id == "guard_gate");
         s.last = Value::Null;
         s.own.clear();
@@ -556,8 +565,10 @@ impl World {
             return;
         };
         let far = len(eyes);
-        let out = outside(feet);
+        let gone = outside(feet);
         let s = &mut self.region.prison;
+        s.within |= !gone && far < 120.0;
+        let out = gone && s.within;
         let sec = s.section(eyes).map(|x| (x.id.clone(), x.watch));
         // Between two boxes (in a wall's thickness) the last one still counts.
         if out {
@@ -1165,6 +1176,7 @@ impl World {
                 let c = &mut self.region.fleet.cars[i];
                 c.locked = false;
                 self.region.prison.alarm = Some((self.t, "пропал вездеход".into()));
+                self.region.prison.within = true;
                 Ok(json!({"car": "v_rover3", "seat": 0, "idx": i}))
             }
             "stash" => {
