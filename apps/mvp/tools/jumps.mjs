@@ -53,11 +53,19 @@ function check(id) {
   const ok = (cond, why) => { if (!cond) fails.push(why); };
   ok(st.money_sum === 0, `money sum ${st.money_sum}`);
   ok(g.warps === st.warps, `page warps ${g.warps} ≠ core ${st.warps}`);
-  ok(g.frame.id === last.frame, `frame ${g.frame.id}, want ${last.frame}`);
+  // Two places may share a floor (the inn over the town's shaft): the spot in the world decides, not the name of the frame.
+  const spot = last.seated || !last.pos ? null : g.frames[last.frame]?.toSys(last.pos);
+  const ride = M.region?.vehicles?.riding ?? null;
+  if (!ride) ok(g.frame.id === last.frame || (spot && dist(g.frame.toSys(g.body.pos), spot) < 3), `frame ${g.frame.id}, want ${last.frame}`);
   ok(g.seated === !!last.seated, `seated ${g.seated}`);
   const out = {frame: g.frame.id, seated: g.seated, warps: st.warps, mode: S.mode};
-  if (!last.seated) {
-    const d = dist(g.body.pos, last.pos);
+  if (ride) {
+    // In a vehicle the body goes with its seat: it must sit in it, wherever the road has led by now.
+    out.ride = {car: ride.id, seat: ride.seat, v: +(ride.car.v ?? 0).toFixed(1)};
+    ok(g.pose?.kind === 'ride', `in ${ride.id}, but not on a seat`);
+    ok(dist(G.eyeWorld(), ride.car.pos) < 7, `the eyes are ${dist(G.eyeWorld(), ride.car.pos).toFixed(1)} m from ${ride.id}`);
+  } else if (!last.seated) {
+    const d = g.frame.id === last.frame || !spot ? dist(g.body.pos, last.pos) : dist(g.frame.toSys(g.body.pos), spot);
     out.body = g.body.pos.map((x) => +x.toFixed(2));
     out.moved = +d.toFixed(2);
     ok(d < 3, `the body is ${d.toFixed(2)} m from its spot`);

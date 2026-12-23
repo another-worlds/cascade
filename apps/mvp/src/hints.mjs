@@ -120,7 +120,7 @@ export function createHints({game, work, view, devices, persist = true}) {
       ctx.fillStyle = '#eef3f6'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(r.key, 12 + kw / 2, y + 3);
       // The action: shrink the letters to fit, then cut.
-      const max = CW - kw - 40;
+      const max = CW - kw - 40 - 100; // from the seat the frame of the left screen stands before the right edge
       let px = TEXT_PX;
       ctx.font = `600 ${px}px ${FONT}`;
       while (px > MIN_PX && ctx.measureText(r.text).width > max) { px -= 2; ctx.font = `600 ${px}px ${FONT}`; }

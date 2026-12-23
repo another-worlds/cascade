@@ -369,9 +369,18 @@ impl World {
                 Ok(json!({"thing": x.id, "ml": x.ml}))
             }
             "valve" => {
+                // The post stands at the greenhouses' own tank: an empty one gives nothing.
+                let node = self.node_of_place(&p.place).unwrap_or_default();
+                let floor = &self.region.labour.floor;
+                let dry = floor.get(&format!("{node}/water")).is_none_or(|g| *g <= 0)
+                    && self.net_stock(&node, "water") < 0.001;
                 let q = &mut self.region.labour.planters[i];
                 if q.bench.is_none() {
                     return Err("поставьте кассету под кран".into());
+                }
+                if dry && a["on"].as_bool().unwrap_or(false) {
+                    q.valve = false;
+                    return Err("кран сухой: в теплицах кончилась вода, ждут водовоз".into());
                 }
                 q.valve = a["on"].as_bool().unwrap_or(false);
                 q.seen = t;

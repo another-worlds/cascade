@@ -16,7 +16,9 @@ use super::{Phase, SiteDef, SquadOrder, d2, round1};
 use serde_json::{Value, json};
 
 /// Whoever stands beside a raid for this long, s, is a foe too.
-const STOOD_S: f64 = 8.0;
+const STOOD_S: f64 = 15.0;
+/// The last word to him before that, s of standing.
+const LAST_WORD_S: f64 = 7.0;
 
 /// A raid, from the first dust on the horizon to the empty road.
 #[derive(Clone, Debug, Default)]
@@ -596,7 +598,11 @@ impl World {
                 );
             }
             if v < 3.0 {
+                let was = r.stood;
                 r.stood += dt;
+                if was < LAST_WORD_S && r.stood >= LAST_WORD_S {
+                    self.message_now("«Ржавые»", "Чего встал? Последний раз: мимо, и быстро.", "");
+                }
             }
             if r.stood < STOOD_S {
                 return;

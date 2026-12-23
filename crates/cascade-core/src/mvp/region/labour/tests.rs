@@ -498,6 +498,40 @@ fn a_tray_is_filled_to_the_mark_and_six_make_a_rack() {
 }
 
 #[test]
+fn a_dry_greenhouse_says_so_at_the_planting_post() {
+    let mut w = World::new(1);
+    let bench = at(&w, "farm", [8.7, 1.5, -19.6]);
+    stand(&mut w, bench);
+    w.labour_setup("story_forge", "planter").unwrap().unwrap();
+    let base = json!({"kind": "labour_plant", "place": "farm", "spot": "farm_planter"});
+    ok(act(&mut w, bench, &base, json!({"do": "take"})));
+    ok(act(&mut w, bench, &base, json!({"do": "bench"})));
+    // The last of the water goes elsewhere.
+    let left = w.net_milli("farm", "water") as f64 / 1000.0;
+    w.net_take("farm", "water", left, "a test").unwrap();
+    w.region.labour.floor.remove("farm/water");
+    let r = act(&mut w, bench, &base, json!({"do": "valve", "on": true}));
+    assert_eq!(r["ok"], false, "{r}");
+    assert!(r["reason"].as_str().unwrap().contains("кран сухой"), "{r}");
+    // A tanker came: it pours again.
+    w.net_give("farm", "water", 1.0, "a test");
+    ok(act(
+        &mut w,
+        bench,
+        &base,
+        json!({"do": "valve", "on": true}),
+    ));
+    step(&mut w, 0.2);
+    let r = ok(act(
+        &mut w,
+        bench,
+        &base,
+        json!({"do": "valve", "on": true}),
+    ));
+    assert!(r["ml"].as_i64().unwrap() > 0, "{r}");
+}
+
+#[test]
 fn norms_are_taken_at_their_own_board() {
     let mut w = World::new(1);
     let camp = at(&w, "camp", [-12.4, 1.7, -13.4]);

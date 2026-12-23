@@ -111,17 +111,19 @@ export function createDriver(R, {cars, byId, defs}) {
       if (bd > 3) want = Math.min(want, 7);
       if (ahead < 0) want = Math.min(want, 3.4); // the way is behind: round slowly
       if (J.pass) want = Math.min(want, 5);
+      // On the open road a standing vehicle is seen from afar and passed on the move; in a yard it is a queue: wait.
+      const open = J.left > 160 && S[bi] > 90;
       let block = null;
       // Somebody stands or goes slower in front.
       for (const o of cars) {
         if (!o || o === c || o === J.pass?.o || (o.flags & HIDDEN) || dist(o.pos, c.pos) > 60) continue;
         const l = sub(o.pos, c.pos), z = dot(l, f), x = dot(l, qrot(c.q, [1, 0, 0]));
         const bend = right / Math.max(1, ahead) * z * 0.5;
-        if (z > 0 && Math.abs(x - bend) < (o.def.wid + c.def.wid) / 2 + 0.25) { const gap = z - (o.def.len + c.def.len) / 2 - 2.5; if (gap < 6 && Math.abs(o.v) < 0.4) block = o; want = Math.min(want, Math.max(0, dot(o.vel, f)) + Math.sqrt(Math.max(0, 2 * 1.6 * gap))); }
+        if (z > 0 && Math.abs(x - bend) < (o.def.wid + c.def.wid) / 2 + 0.25) { const gap = z - (o.def.len + c.def.len) / 2 - 2.5; if (gap < 26 && Math.abs(o.v) < 0.4) block = o; want = Math.min(want, Math.max(0, dot(o.vel, f)) + Math.sqrt(Math.max(0, 2 * 1.6 * gap))); }
       }
       // It stands and will not go: round it by the side that is free, the left one first.
-      J.wait = block && v < 1.5 ? (J.wait ?? 0) + dt : 0;
-      if (J.wait > 2.5) {
+      J.wait = block && open ? (J.wait ?? 0) + dt : 0;
+      if (J.wait > 0.6) {
         const lat = (o) => { const q = geo.xz(o.pos); return -(q[0] - L[bi][0]) * hz + (q[1] - L[bi][1]) * hx; }, room = (o) => (o.def.wid + c.def.wid) / 2 + 1.1;
         const at = lat(block), free = (s) => !cars.some((o) => o && o !== c && o !== block && !(o.flags & HIDDEN) && dist(o.pos, block.pos) < 16 && Math.abs(lat(o) - s) < room(o) - 0.6);
         J.pass = {o: block, side: [at - room(block), at + room(block)].find(free) ?? at - room(block)};
