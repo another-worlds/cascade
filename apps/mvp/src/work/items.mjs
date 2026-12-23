@@ -106,7 +106,7 @@ export function createItems(W) {
   // The scene is mixed in light (ADR 0070): a bright plate that is to look faint is far clearer than its look.
   const ghostMat = new THREE.MeshBasicMaterial({color: 0x5fe08a, transparent: true, opacity: 0.015, depthWrite: false});
   const ghostEdge = new THREE.LineBasicMaterial({color: 0x5fe08a, transparent: true, opacity: 0.25});
-  const ghostLook = (m, hot) => { m.children[0].material.opacity = hot ? 0.07 : 0.015; m.children[1].material.opacity = hot ? 1 : 0.25; };
+  const ghostLook = (m, hot) => { m.children[0].material.opacity = hot ? 0.035 : 0.015; m.children[1].material.opacity = hot ? 1 : 0.25; };
   const ghosts = CELLS.map((c) => {
     const gg = new THREE.Group();
     const s = SCU - 0.06;
