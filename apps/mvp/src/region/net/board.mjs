@@ -38,7 +38,7 @@ export function boardPage(R, K) {
       if (j.status === 'open' && j.kind === 'freight' && j.from !== node.id && j.to !== node.id) continue;
       const w = K.way(j.from, j.to), full = j.aboard >= j.units, G = K.good(j.good);
       const where = j.kind === 'salvage' ? 'у обломков' : j.from === node.id ? `в «${K.short(j.to)}»` : j.to === node.id ? `из «${K.short(j.from)}»` : `«${K.short(j.from)}» → «${K.short(j.to)}»`;
-      out.push({key: `f:${j.id}`, kind: j.kind === 'salvage' ? 'salvage' : 'freight', rank: j.status === 'taken' ? 1 : j.kind === 'salvage' ? 3 : 4, job: j, title: `${cap1(G.short)} × ${j.units} ${where}`, org: j.org, text: j.text, pay: j.pay, rep: [j.org, j.rep], minutes: j.minutes, status: j.status, steps: j.steps, urgent: j.urgent, danger: j.danger, len: w?.len, good: j.good, units: j.units, kg: j.kg, until: j.until,
+      out.push({key: `f:${j.id}`, kind: j.kind === 'salvage' ? 'salvage' : 'freight', care: R.tare?.care(j) ?? null, rank: j.status === 'taken' ? 1 : j.kind === 'salvage' ? 3 : 4, job: j, title: `${cap1(G.short)} × ${j.units} ${where}`, org: j.org, text: j.text, pay: j.pay, rep: [j.org, j.rep], minutes: j.minutes, status: j.status, steps: j.steps, urgent: j.urgent, danger: j.danger, len: w?.len, good: j.good, units: j.units, kg: j.kg, until: j.until,
         take: () => { const r = R.act('net_job_take', {job: j.id}, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, j.kind === 'salvage' ? 'Взято. Место на карте браслета' : j.from === node.id ? 'Взято. Встаньте в док: погрузчик нагрузит сам' : `Взято. Груз ждёт: «${K.short(j.from)}»`); return r; },
         out: j.status === 'taken' && j.from === node.id && j.kind === 'freight' && !full ? () => { const r = R.act('net_job_out', {job: j.id}, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, `${K.dockName(r.dock)}: погрузчик выносит ящики во двор`); return r; } : null,
         drop: () => { const r = R.act('net_job_drop', {job: j.id}, sys(t), 2.8, {quiet: true}); if (r.ok) R.screens.note(t, 'Отказ записан, доверия стало меньше'); return r; }});
@@ -46,8 +46,10 @@ export function boardPage(R, K) {
     return out.sort((a, b) => a.rank - b.rank || (a.kind === 'freight' && b.kind === 'freight' ? (a.job.to === node.id) - (b.job.to === node.id) || b.urgent - a.urgent || b.pay - a.pay : 0));
   }
 
+  /** Freight with character (region/tare.mjs) goes under its own word and colour. */
+  const kindOf = (it) => (it.care ? [it.care.name, it.care.icon, it.care.col] : KIND[it.kind]);
   function row(ui, t, it, x, y, w, h) {
-    const [word, ic, col] = KIND[it.kind], on = t.st.sel === it.key, over = it.status !== 'open';
+    const [word, ic, col] = kindOf(it), on = t.st.sel === it.key, over = it.status !== 'open';
     const hot = ui.hot({id: `job:${it.key}`, x, y: y + 4, w: w - 6, h: h - 8, onPress: () => { t.st.sel = it.key; t.panel.resetScroll('steps'); }, hint: it.title});
     ui.rect(x, y + 4, w - 6, h - 8, on ? COL.panel2 : hot ? COL.hot : COL.panel, 10);
     ui.rect(x, y + 14, 7, h - 28, on ? COL.orange : col, 3);
@@ -63,13 +65,22 @@ export function boardPage(R, K) {
   }
 
   function detail(ui, t, it) {
-    const [word, ic, col] = KIND[it.kind], H = ui.h - TOP - 24;
+    const [word, ic, col] = kindOf(it), H = ui.h - TOP - 24;
     ui.rect(DX, TOP, DW, H, COL.panel, 12);
     icon(ui.ctx, ic, PX + 18, TOP + 42, 38, col, 2);
     ui.text([word, it.org ? K.org(it.org).name : null].filter(Boolean).join(' · '), PX + 48, TOP + 54, 32, COL.dim, {weight: 600, min: 26, max: PW - 50});
     let y = TOP + 112;
     y += ui.wrap(it.title, PX, y, PW, 46, COL.text, {weight: 700, lines: 2, lh: 1.14}) + 2;
     const taken = it.status === 'taken' || it.status === 'active', by = TOP + H - 100;
+    // The rule of a freight with character, and how it is now.
+    if (it.care) {
+      const c = it.care, tone = c.now ? (c.bad ? COL.red : COL.green) : c.col, w = c.now ? ui.measure(c.now, 34, 700) + 20 : 0;
+      ui.rect(PX - 12, y - 30, PW + 24, 62, '#0a171e', 10); ui.rect(PX - 12, y - 30, 6, 62, c.col, 3);
+      icon(ui.ctx, c.icon, PX + 22, y + 1, 36, c.col, 2.1);
+      ui.text(cap1(c.line), PX + 50, y + 12, 34, COL.text, {weight: 600, min: 26, max: PW - 52 - w});
+      if (c.now) ui.text(c.now, PX + PW, y + 12, 34, tone, {align: 'right', weight: 700});
+      y += 74;
+    }
     if (!taken && it.text) y += ui.wrap(it.text, PX, y, PW, 34, COL.text, {weight: 450, lines: 5, lh: 1.26}) + 6;
     if (!taken) {
       // Pay and conditions: what is known, two in a row.

@@ -61,6 +61,74 @@ function installCargo() {
       if (!h || h.id === name) B.stop(`it did not come into the hand: ${JSON.stringify({said, hand: h?.id ?? null, log: R.log.slice(-2)})}`);
       return {said, kind: h.kind, name: h.data.name, g: h.data.g, id: h.id};
     },
+    /** A button of a terminal by its id: the eyes on it, E. */
+    press: (t, name) => { const p = R.screens.pointOf(t, name) ?? B.stop(`no ${name} on ${t}: ${R.screens.buttons(t)}`); B.look(p); B.key('KeyE'); },
+    /** The nearest thing of a kind that stands in the world. */
+    lies: (kind) => { const e = G.eyeWorld(); return R.st.person.world.filter((t) => t.kind === kind && t.pos).sort((a, b) => far(a.pos, e) - far(b.pos, e))[0] ?? B.stop(`no ${kind} lies here`); },
+    mid: (id) => { const e = H.store.get(id) ?? B.stop(`nothing drawn of ${id}`), u = G.frameUp(g.frame); return e.mid ?? e.sys.map((v, i) => v + u[i] * e.size[1] * 0.5); },
+    /** The eyes on a thing, E: it is in the hand, or in both. */
+    grab: (id) => {
+      B.look(B.mid(id));
+      const said = M.visorLines();
+      B.key('KeyE'); B.idle();
+      if (B.held()?.id !== id) B.stop(`${id} did not come into the hand: ${JSON.stringify({said, hand: B.held()?.id ?? null, log: R.log.slice(-2)})}`);
+      return said;
+    },
+    /** On foot to a point of the place; X with the eyes on a point of its ground. */
+    to: (x, z, tol = 0.12) => { B.walkHere([[x, z]], {tol}); B.wait(0.2); },
+    put: (x, z) => { B.look(g.frame.toSys([x, 0.02, z])); const said = M.visorLines(); B.key('KeyX'); B.idle(); B.wait(0.3); if (B.held()) B.stop(`it stays in the hand: ${JSON.stringify({said, log: R.log.slice(-2)})}`); },
+    /** X held with the eyes along [x, up, z]: thrown. */
+    fling: (x, z, up = 0.12) => { const e = G.eyeWorld(), d = g.frame.dirToSys([x, up, z]); B.look(e.map((v, i) => v + d[i] * 5)); B.key('KeyX', 1.1); B.wait(2.6); if (B.held()) B.stop(`it was not thrown: ${JSON.stringify(R.log.slice(-2))}`); },
+    /** The lid of a box, a bag or a case: F with the eyes on it. */
+    lid: (id, on) => { B.look(B.mid(id)); const said = M.visorLines(); B.key('KeyF'); B.until(() => (on ? H.boxes.st.id === id : !H.boxes.st.id) && !H.busy, 4, `the lid of ${id}`); B.wait(0.5); return said; },
+    /** What the hand holds goes into the open one. */
+    into: (id) => { B.look(B.mid(id)); const said = M.visorLines(); B.key('KeyE'); B.idle(); if (B.held()) B.stop(`it did not go in: ${JSON.stringify({said, log: R.log.slice(-2)})}`); return said; },
+    /** The driver's way out of a dock, district points. */
+    wayOut: (place, spot) => (R.spot(place, spot).spot.out ?? []).map((p) => R.geo.xz(g.frames[place].toSys([p[0], 0, p[1]]))),
+    /** A row of a list on a terminal by its words, the wheel turns to it. */
+    rowOf: (term, text) => {
+      for (let i = 0; i < 14; i++) {
+        const k = R.screens.buttons(term).findIndex((x) => x.includes(text));
+        if (k >= 0) return B.button(term, text);
+        B.look(R.screens.pointAt(term, 300, 420)); M.wheel(1); B.wait(0.15);
+      }
+      return B.stop(`no «${text}» on ${term}: ${R.screens.buttons(term)}`);
+    },
+    /** The tool's beam (1 is in the hand) takes a container and brings it to a point. */
+    beam: (id, to, near = false) => {
+      const loc = B.item(id).loc;
+      B.look(loc.at === 'car' ? R.vehicles.cellPos(loc.car, loc.cell) : loc.pos); M.input({Mouse0: true}); B.wait(0.3);
+      if (W.beam.id !== id) { M.input({Mouse0: false}); B.stop(`the beam did not take ${id}: ${JSON.stringify(M.visorLines())}`); }
+      const n = Math.round((W.beam.dist - far(to, G.eyeWorld())) / 0.35);
+      for (let i = 0; i < Math.abs(n); i++) M.wheel(Math.sign(n));
+      B.look(to); B.wait(1.6); if (near) B.look(to);
+      M.input({Mouse0: false}); B.wait(0.5);
+      const q = B.item(id).loc;
+      return {at: q.at, cell: q.cell ?? null};
+    },
+    /** From the side of a vehicle to its door, round the back when it is on the other side; in. */
+    board: (car) => {
+      const V = R.vehicles, c = V.byId(car), e = c.def.seats[0].exit, a = Math.sign(e[0]) || 1, l = c.toLocal ? c.toLocal(G.eyeWorld()) : rot(inv(c.q), G.eyeWorld().map((v, i) => v - c.pos[i])), b = Math.sign(l[0]) || 1;
+      const way = [...(a === b ? [] : [[b * 4.3, 6.6], [a * 4.3, 6.6]]), [a * 2.55, 4.8], [a * 2.55, e[2]]]; // between the truck and the post of the loader
+      B.walkHere(way.map(([x, z]) => { const p = g.frame.toLocal(V.toSys(car, [x, 0, z])); return [p[0], p[2]]; }), {tol: 0.3});
+      return B.enter(car);
+    },
+    /** By the wheel, quick: nothing is drawn. */
+    ride: (place, spot, via = [], max = 1500) => {
+      if (!R.vehicles.autoTo({place, spot}, {speed: 19, via})) B.stop('nobody at the wheel');
+      const len = R.vehicles.auto.len, from = g.t;
+      for (let t = 0; t < max && !R.vehicles.auto.done; t++) M.advance(1, {render: false});
+      if (!R.vehicles.auto.done) { const a = R.vehicles.auto, c = R.vehicles.riding?.car; B.stop(`the way to ${place} is not over: ${JSON.stringify({left: Math.round(a.left), len: Math.round(len), at: c && R.geo.xz(c.pos).map(Math.round), energy: R.st.vehicles.find((q) => q.id === c?.id)?.energy})}`); }
+      R.vehicles.autoStop(); B.wait(1);
+      return {km: +(len / 1000).toFixed(1), s: Math.round(g.t - from)};
+    },
+    /** On foot to a terminal of the place the body is in, round everything. */
+    atTerm: (place, kind) => {
+      const t = R.places[place].terminals.find((x) => x.kind === kind) ?? B.stop(`no ${kind} in ${place}`), n = t.normal ?? [0, 0, 1];
+      const p = g.frame.toLocal(g.frames[place].toSys([t.pos[0] + n[0] * 1.5, t.pos[1], t.pos[2] + n[2] * 1.5]));
+      B.goTo([p[0], p[2]]); B.look(R.screens.pointAt(t.id, 640, 360));
+      return t.id;
+    },
     /** What its display says. */
     words: (id) => Object.values(T.words(T.list()[id])).join(' · '),
     /** F with the eyes away from everything: the thing in the hand is used. */
@@ -141,6 +209,241 @@ await runBot('route-cargo', async ({opt, log, check, shot, ev}) => {
       return {opened, a, said, spares: [sp0, W.fight.data.fighter.spares], shut: B.shut(id)};
     });
     check('a charge out of the red box becomes a spare battery', ammo.a.kind === 'battery' && ammo.spares[1] === ammo.spares[0] + 1, ammo);
+  }
+
+  if (part('hand')) {
+    const can = await ev(() => {
+      const B = __bot, {R, g} = B;
+      B.jump('cargo_hand'); B.wait(0.8);
+      const c = B.lies('canister'), id = c.id, tank = B.find('water'), [x, , z] = g.frame.toLocal(c.pos);
+      B.to(x, z + 1.4); const word = B.grab(id), two = B.H.rig.two;
+      B.before(tank, 1.5); B.look(B.face(tank, 0.31, -0.108));
+      const said = B.M.visorLines(), g0 = B.can(tank).g, s = B.hold('KeyE', () => B.held()?.data.ml >= 20000, 16, 'the canister fills'); B.idle();
+      const ml = B.held().data.ml, took = g0 - B.can(tank).g;
+      B.to(x, z + 1.0); B.put(x + 0.9, z + 0.6);
+      const lies = () => R.st.person.world.find((t) => t.id === id);
+      B.key('Digit3'); B.idle(); if (!B.held()) B.stop(`no flask by 3: ${JSON.stringify({belt: R.st.person.belt, said: B.M.visorLines(), log: R.log.slice(-3), toast: R.toasts?.slice?.(-2)})}`); const f0 = B.held().data.ml;
+      B.look(B.mid(id)); const pour = B.M.visorLines(); B.key('KeyE', 1.3); B.idle();
+      if (!lies()) B.stop(`the canister was taken instead of poured: ${JSON.stringify({pour, hand: B.held()?.kind, log: R.log.slice(-3)})}`); const f1 = B.held().data.ml, c1 = lies().ml;
+      B.key('KeyG'); B.idle();
+      B.grab(id); const tilt = B.use(1.3), c2 = B.held().data.ml, f2 = (R.st.person.belt ?? []).find((t) => t && t.ml_max > 0 && t.kind !== 'canister')?.ml ?? null;
+      B.put(x + 0.9, z + 0.6);
+      return {word, two, said, s, ml, took, pour, flask: [f0, f1, f2], left: [ml, c1, c2], tilt};
+    });
+    log('the canister', can);
+    check('twenty litres run into the canister, and the tank has as much less', can.two && can.ml === 20000 && can.took === 20000, can);
+    check('it fills a flask, standing and out of both hands', can.flask[1] > can.flask[0] && can.left[0] - can.left[1] === can.flask[1] - can.flask[0] && can.left[1] - can.left[2] === can.flask[2] - can.flask[1], can);
+  }
+
+  if (part('bag')) {
+    const bag = await ev(() => {
+      const B = __bot, {R, g} = B; B.jump('cargo_hand'); B.wait(0.8);
+      const cold = B.find('meds'), c = B.lies('coolbag'), id = c.id, [x, , z] = g.frame.toLocal(c.pos);
+      const kept = () => R.st.tare.hand.bags?.[id] ?? null, inside = () => R.st.person.world.find((t) => t.id === id)?.items ?? [];
+      B.before(cold); B.open(cold); const pen = B.out(cold);
+      B.to(x, z + 1.2); const words = [B.lid(id, true), B.into(id)]; B.lid(id, false);
+      B.before(cold); const other = B.out(cold); B.key('KeyG'); B.idle(); B.shut(cold);
+      // A while in the yard: the bag gives its cold away, the open door gives it back.
+      B.M.advance(150, {render: false}); const had = kept();
+      B.before(cold); B.open(cold); B.to(x, z + 1.2); B.grab(id);
+      B.before(cold); B.look(B.face(cold, 0, 0.1)); words.push(B.M.visorLines()); B.key('KeyE'); B.idle(); B.wait(0.3); const now = kept();
+      B.to(x, z + 1.2); B.put(x, z); B.before(cold); B.shut(cold);
+      B.M.advance(620, {render: false});
+      const all = [...(R.st.person.belt ?? []), ...(R.st.person.back?.items ?? [])].filter(Boolean);
+      return {words, pen: pen.kind, had, now, inBag: inside().map((t) => [t.kind, t.quality]), inPack: all.filter((t) => t.id === other.id).map((t) => [t.kind, t.quality])};
+    });
+    log('the thermal bag', bag);
+    check('an open thermal container gives the bag its cold back', bag.now > bag.had, bag);
+    check('a medpen in the bag stays good, one in the pack gets worse', bag.inBag.length === 1 && bag.inPack.length === 1 && bag.inBag[0][1] > bag.inPack[0][1], bag);
+  }
+
+  if (part('hard')) {
+    const hard = await ev(() => {
+      const B = __bot, {R, g} = B; B.jump('cargo_hand'); B.wait(0.8);
+      const box = B.find('modules'), c = B.lies('hardcase'), id = c.id, [x, , z] = g.frame.toLocal(c.pos);
+      const world = (k) => R.st.person.world.find((t) => t.id === k);
+      B.before(box); B.open(box);
+      const a = B.out(box), q0 = B.held().data.quality; B.to(x - 1.1, z + 1.6); B.fling(0, 1); const q1 = world(a.id)?.quality ?? null, log = R.log.slice(-2);
+      B.before(box); const b = B.out(box), p0 = B.held().data.quality;
+      B.to(x, z + 1.2); const words = [B.lid(id, true), B.into(id)]; B.lid(id, false);
+      B.grab(id); B.to(x - 1.1, z + 1.6); B.fling(0, 1);
+      const p1 = world(id)?.items?.find((t) => t.id === b.id)?.quality ?? null;
+      return {kind: a.kind, bare: [q0, q1], cased: [p0, p1], words, log};
+    });
+    log('the hard case', hard);
+    check('a module thrown bare gets worse, in the hard case it does not', hard.bare[1] < hard.bare[0] && hard.cased[1] === hard.cased[0], hard);
+    await shot('hand');
+  }
+
+  if (part('rack')) {
+    const road = await ev(() => {
+      const B = __bot, {R} = B, car = 'v_truck2';
+      B.jump('cargo_truck'); B.wait(1);
+      const v = () => R.st.vehicles.find((x) => x.id === car);
+      const mine = () => Object.fromEntries(Object.entries(B.T.list()).filter(([, s]) => s.mine).map(([id, s]) => [s.good, [id, s.cond, s.temp ?? null, s.fed ?? null]]));
+      const before = mine(), e0 = v().energy, s = B.drive({place: 'settlement', spot: 'dock_2'}, {via: B.wayOut('hub', 'dock_1')});
+      return {s, before, after: mine(), energy: [e0, v().energy], hull: v().hull};
+    });
+    log('the road to the settlement with four kinds aboard', road);
+    check('careful driving costs nothing: every container comes at 100 %, the bed feeds the cold one', ['food', 'modules', 'ammo', 'cells'].every((k) => road.after[k]?.[1] === 100) && road.after.food[3] === true, road);
+    const plug = await ev(() => {
+      const B = __bot, {R, g} = B, V = R.vehicles, car = 'v_truck2', c = V.byId(car), v = () => R.st.vehicles.find((x) => x.id === car);
+      const id = B.find('cells'), cell = c.def.cells[B.item(id).loc.cell], e = c.def.seats[0].exit, a = Math.sign(e[0]) || 1, b = Math.sign(cell[0]) || 1;
+      B.leave();
+      const way = a === b ? [[b * 2.7, cell[2]]] : [[a * 2.9, 6.2], [b * 2.9, 6.2], [b * 2.7, cell[2]]];
+      B.walkHere(way.map(([x, z]) => { const p = g.frame.toLocal(V.toSys(car, [x, 0, z])); return [p[0], p[2]]; }), {tol: 0.2});
+      B.look(B.face(id, 0.395, 0.39));
+      const said = B.M.visorLines(), e0 = v().energy, j0 = B.can(id).juice;
+      const s = B.hold('KeyE', () => v().energy >= 99.5, 60, 'the truck charges'); B.idle();
+      return {said, s, energy: [e0, v().energy], juice: [j0, B.can(id).juice]};
+    });
+    log('the socket of the rack', plug);
+    check('the rack in its bed charges the truck', plug.energy[1] > plug.energy[0] && plug.juice[1] < plug.juice[0], plug);
+    await shot('rack');
+  }
+
+  if (part('cold')) {
+    const buy = await ev(() => {
+      const B = __bot, {R, W} = B, t = 'hub_market_2';
+      B.jump('net-market'); B.wait(1);
+      const car = R.st.net.here.car, had = new Set(W.st.items.map((i) => i.id)), w = R.wallet();
+      B.rowOf(t, 'Медикаменты'); B.press(t, 'buy1');
+      const mine = () => W.st.items.find((i) => !had.has(i.id) && i.loc?.at === 'car' && i.loc.car === car);
+      B.until(() => mine() && !R.st.net.ops.length, 90, 'the loader');
+      const id = mine().id, s = B.can(id);
+      return {car, id, paid: w - R.wallet(), state: [s.pack, s.cond, s.temp, s.fed], to: R.st.net.here.offers.meds?.to?.[0]?.node ?? null};
+    });
+    log('a thermal container of medicines, bought', buy);
+    check('the thermal container stands in the truck, cold, on its power', buy.paid > 0 && buy.state[0] === 'cold' && buy.state[1] === 100 && buy.state[3] === true, buy);
+    const warm = await ev(({id, car}) => {
+      const B = __bot, {R, M, g} = B, V = R.vehicles, p = g.frames.hub.toLocal(V.toSys(car, [4.3, 0, 3.4]));
+      B.walk([[-50, 2], [-37, 14], [p[0], p[2]]].map((q) => ({in: 'hub', at: q})), {run: false, tol: 0.4});
+      B.key('Digit1'); B.wait(0.5);
+      const down = B.beam(id, V.toSys(car, [3.4, 0.65, 7.2])); B.key('Digit1'); B.wait(0.5);
+      const s0 = {...B.can(id)}, way = [];
+      let s = 0;
+      while (B.can(id).cond > 78 && s < 1800) { M.advance(10, {render: false}); s += 10; if (s % 120 === 0) way.push([s, B.can(id).temp, Math.round(B.can(id).power_s), B.can(id).cond]); }
+      B.look(B.face(id)); const said = M.visorLines(), panel = B.words(id), cond = B.can(id).cond;
+      B.key('Digit1'); B.wait(0.5);
+      const up = B.beam(id, V.cellPos(car, 1), true); B.key('Digit1'); B.wait(0.5);
+      return {down, fed: s0.fed, power: s0.power_s, s, way, said, panel, cond, up};
+    }, buy);
+    log('it stands in the yard without power', warm);
+    check('the cold holds for minutes, then it warms and gets worse', warm.down.at === 'place' && warm.fed === false && warm.s > 300 && warm.cond < 90 && warm.up.at === 'car', warm);
+    const sale = await ev(({id, car, to}) => {
+      const B = __bot, {R} = B, node = to ?? 'settlement';
+      B.board(car);
+      const way = B.ride(node, 'dock_1', B.wayOut('hub', 'dock_1')), after = {...B.can(id)};
+      B.leave();
+      const t = B.atTerm(node, 'market'), h = R.st.net.here, worn = h.worn?.meds ?? null, w = R.wallet(), price = h.offers.meds.sell1;
+      B.rowOf(t, 'Медикаменты'); B.press(t, 'sell1');
+      B.until(() => !R.st.net.ops.length, 60, 'the loader takes it'); B.wait(0.5);
+      return {node, way, after: [after.temp, after.cond, after.fed], worn, price, income: R.wallet() - w};
+    }, buy);
+    log('sold warm', sale);
+    check('on the road the truck cools it again; it is sold for what it is worth', sale.after[0] < 80 && sale.after[2] === true && sale.worn?.[0]?.cond < 90 && sale.income === sale.price && sale.income > 0, sale);
+    await shot('cold-sold');
+  }
+
+  if (part('jobs')) {
+    const taken = await ev(() => {
+      const B = __bot, {R} = B, t = 'hub_jobs';
+      B.jump('net-jobs'); B.wait(1);
+      const open = R.st.net.jobs.filter((j) => j.status === 'open' && j.care && j.from === 'hub'), got = [];
+      for (const care of ['danger', 'cold']) {
+        const j = open.find((x) => x.care === care);
+        if (!j) B.stop(`no ${care} job at the hub: ${JSON.stringify(R.st.net.jobs.map((x) => [x.id, x.care, x.from, x.to]))}`);
+        B.rowOf(t, j.title); B.wait(0.3); B.press(t, 'take'); B.wait(0.4);
+        got.push({id: j.id, care, title: j.title, to: j.to, good: j.good, units: j.units, pay: j.pay, status: R.st.net.jobs.find((x) => x.id === j.id)?.status});
+      }
+      const car = R.st.net.here.car;
+      const s = B.until(() => { const l = got.map((q) => R.st.net.jobs.find((x) => x.id === q.id)); return l.every((x) => x.aboard >= x.units) && !R.st.net.ops.length; }, 160, 'the loader puts both freights in');
+      return {got, car, s, wallet: R.wallet()};
+    });
+    log('two freights with character', taken);
+    check('a dangerous and a cold freight are taken at the board and loaded', taken.got.every((j) => j.status === 'taken'), taken);
+    await shot('jobs-board');
+    const first = await ev(({car, got}) => {
+      const B = __bot, {R, g} = B, V = R.vehicles, p = g.frames.hub.toLocal(V.toSys(car, [4.3, 0, 3.4]));
+      B.walk([[-55.4, -20], [-55.4, -10], [-55.4, -3], [-37, 14], [p[0], p[2]]].map((q) => ({in: 'hub', at: q})), {run: true, tol: 0.4});
+      B.board(car);
+      const j = got[0], w = R.wallet(), way = B.ride(j.to, 'dock_1', B.wayOut('hub', 'dock_1'));
+      const job = () => R.st.net.jobs.find((x) => x.id === j.id) ?? null;
+      const said = B.M.visorLines();
+      B.until(() => !job() || job().status === 'done', 120, () => `the danger is handed over: ${JSON.stringify(job())}`); B.wait(1);
+      return {way, said, paid: R.wallet() - w, pay: j.pay, cond: job()?.cond ?? null, to: j.to};
+    }, taken);
+    log('the charges are handed over', first);
+    check('the dangerous freight is paid in full', first.paid === first.pay, first);
+    const second = await ev(({car}) => {
+      const B = __bot, {R} = B, from = R.st.net.here?.node;
+      // The nearest board with a fragile freight.
+      const j = R.st.net.jobs.filter((x) => x.status === 'open' && x.care === 'fragile').sort((a, b) => (a.from !== 'works') - (b.from !== 'works') || a.minutes - b.minutes)[0];
+      if (!j) return {none: R.st.net.jobs.map((x) => [x.id, x.care, x.from, x.to, x.status]), from};
+      const way = [B.ride(j.from, 'dock_1', B.wayOut(from, R.st.net.here.dock))];
+      B.leave(); const t = B.atTerm(j.from, 'jobs');
+      B.rowOf(t, j.title); B.wait(0.3); B.press(t, 'take'); B.wait(0.4);
+      const job = () => R.st.net.jobs.find((x) => x.id === j.id) ?? null;
+      B.until(() => job()?.aboard >= j.units && !R.st.net.ops.length, 160, () => `the loader: ${JSON.stringify(job())}`);
+      const V = R.vehicles, c = V.byId(car), e = c.def.seats[0].exit, p = B.g.frame.toLocal(V.toSys(car, [Math.sign(e[0]) * 3.4, 0, e[2]]));
+      B.goTo([p[0], p[2]]); B.enter(car);
+      const w = R.wallet(); way.push(B.ride(j.to, 'dock_1', B.wayOut(j.from, R.st.net.here.dock)));
+      B.until(() => !job() || job().status === 'done', 120, () => `the glass is handed over: ${JSON.stringify(job())}`); B.wait(1);
+      return {title: j.title, from: j.from, to: j.to, way, pay: j.pay, paid: R.wallet() - w, cond: job()?.cond ?? null};
+    }, taken);
+    log('a fragile freight on the way', second);
+    check('the fragile freight comes whole and is paid in full', second.paid === second.pay, second);
+    const third = await ev(({got}) => {
+      const B = __bot, {R} = B, j = got[1], w = R.wallet(), job = () => R.st.net.jobs.find((x) => x.id === j.id) ?? null;
+      const before = job(), way = B.ride(j.to, 'dock_1', B.wayOut(R.st.net.here.node, R.st.net.here.dock));
+      B.until(() => !job() || job().status === 'done', 120, () => `the cold is handed over: ${JSON.stringify(job())}`); B.wait(1);
+      return {title: j.title, way, temp: before?.temp, cond: before?.cond, pay: j.pay, paid: R.wallet() - w};
+    }, taken);
+    log('the medicines at last', third);
+    check('the cold chain holds to the end, paid in full', third.paid === third.pay && third.temp < 80, third);
+    await shot('jobs-done');
+  }
+
+  if (part('seal')) {
+    const s = await ev(() => {
+      const B = __bot, {R} = B;
+      B.jump('cargo_seal'); B.wait(1);
+      const id = B.find('modules', (x) => x.owner), n0 = R.st.law.crimes.length;
+      B.look(B.face(id, 0.055, -0.21)); const words = B.M.visorLines();
+      B.open(id); const panel = B.words(id);
+      let said = null;
+      const t = B.until(() => { const q = R.st.law.said; if (q?.who) said ??= [q.who, q.a, q.b]; return R.st.law.crimes.length > n0; }, 40, () => `the report: ${JSON.stringify({said, law: R.st.law.status})}`);
+      return {words, panel, said, t, before: R.st.law.crimes.slice(0, n0).map((c) => [c.kind, c.how, c.place]), crime: R.st.law.crimes.at(-1), status: R.st.law.status, cut: B.can(id).cut};
+    });
+    log('a foreign seal', s);
+    check('a seal cut on a foreign case is seen and reported as theft', s.cut && /преступление/.test(s.words.join(' ')) && s.crime?.kind === 'theft', s);
+    await shot('seal');
+  }
+
+  if (part('charge')) {
+    const blast = async (z) => ev((stand) => {
+      const B = __bot, {M, g} = B, W = B.W, f = () => W.fight.data.fighter;
+      B.jump('cargo_charge'); B.wait(0.8);
+      const ammo = B.find('ammo'), metal = B.find('metal'), aim = W.items.poseOf(B.item(ammo)).p;
+      if (stand != null) B.to(g.body.pos[0], stand);
+      B.key('Digit2'); B.wait(1.2);
+      const tool = W.tool, hp0 = f().health, m0 = B.can(metal).cond;
+      let shots = 0;
+      M.input({Mouse2: true}); B.look(aim); B.wait(0.5);
+      while (B.can(ammo) && B.can(ammo).fuse == null && shots < 40) { M.lookAt(aim); M.input({Mouse0: true}); B.wait(0.1); M.input({Mouse0: false}); B.wait(0.25); shots++; }
+      M.input({Mouse2: false});
+      const cond = B.can(ammo)?.cond ?? null, said = M.visorLines(), panel = B.can(ammo) ? B.words(ammo) : null;
+      const s = B.until(() => !B.can(ammo), 9, () => `the blast: ${JSON.stringify({tool, shots, state: B.can(ammo)})}`); B.wait(0.6);
+      const e = g.body.pos;
+      return {tool, shots, cond, said, panel, s, health: [hp0, f().health], metal: [m0, B.can(metal)?.cond ?? null], at: e.map((v) => +v.toFixed(1))};
+    }, z);
+    const far = await blast(null);
+    log('a box of charges, from twelve metres', far);
+    check('shot below 45 %, it warns for seconds and goes off; the crate beside it is hurt, the one who stands off is not', far.cond != null && far.cond < 45 && far.s > 2 && far.metal[1] < far.metal[0] && far.health[1] === far.health[0], far);
+    await shot('blast');
+    const near = await blast(-2.4);
+    log('the same from four metres', near);
+    check('who stands four metres off is hurt', near.health[1] < near.health[0], near);
   }
 
   const eyes = await ev(() => ({w2: __bot.g.checks.world2Body}));

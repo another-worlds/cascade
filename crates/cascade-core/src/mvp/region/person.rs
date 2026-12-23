@@ -1015,7 +1015,7 @@ impl World {
         let r = dist(x, MOON_CENTER);
         let grav = if r < R_M + 50_000.0 { 1.62 } else { 9.81 };
         const DT: f64 = 1.0 / 30.0;
-        let (mut path, mut t_s, mut hits) = (vec![x], 0.0, 0);
+        let (mut path, mut t_s, mut hits, mut blow) = (vec![x], 0.0, 0, 0.0f64);
         let rest = loop {
             v = mad(v, up, -grav * DT);
             let step = super::super::math::len(v) * DT;
@@ -1023,6 +1023,7 @@ impl World {
             if let Some((_, n)) = self.wall_ray(x, dir, step + 0.08) {
                 let vn = v[0] * n[0] + v[1] * n[1] + v[2] * n[2];
                 if vn < 0.0 {
+                    blow = blow.max(super::super::math::len(v));
                     // Off the wall with a third of the speed across it.
                     v = scale(mad(v, n, -1.33 * vn), 0.6);
                     hits += 1;
@@ -1042,7 +1043,7 @@ impl World {
         };
         let yaw = a["yaw"].as_f64().unwrap_or(0.0);
         self.thing_move(&t.id, TLoc::World { pos: rest.pos, yaw });
-        self.hand_fell(&t.id, super::super::math::len(v));
+        self.hand_fell(&t.id, blow.max(super::super::math::len(v)));
         Ok(json!({"thing": t.id, "path": path, "dt": DT, "pos": rest.pos, "place": rest.place}))
     }
 

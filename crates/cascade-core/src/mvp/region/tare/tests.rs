@@ -395,6 +395,84 @@ fn a_cold_bag_keeps_fresh_and_a_hard_case_keeps_whole() {
     w.tare_jolt(i, 8.0);
     assert_eq!(q(&w, &loose), 800 - 270);
     assert_eq!(q(&w, &safe), 800);
+    // The same out of the hands: the bounce off the ground counts too.
+    let f = w.places.get("hub").unwrap().frame.clone();
+    let vel = f.dir_to_system([0.0, 0.6, 4.0]);
+    let bare = w.thing_make("module", json!({"quality": 800}), TLoc::Hands);
+    ok(&act(
+        &mut w,
+        eye,
+        json!({"kind": "thing_throw", "vel": vel}),
+    ));
+    assert!(q(&w, &bare) < 750, "{}", q(&w, &bare));
+    let case = w.thing_make("hardcase", Value::Null, TLoc::Hands);
+    let kept = w.thing_make("module", json!({"quality": 800}), TLoc::Box { id: case });
+    ok(&act(
+        &mut w,
+        eye,
+        json!({"kind": "thing_throw", "vel": vel}),
+    ));
+    assert_eq!(q(&w, &kept), 800);
+}
+
+/// What was spoiled helps less, and what is out of a crate says how good it is.
+#[test]
+fn spoiled_medicine_helps_less() {
+    let mut w = World::new(1);
+    let (id, eye) = stand(&mut w, "meds");
+    let heals = |w: &mut World, q: i64| {
+        w.fight.fighter.health = 10;
+        w.thing_make("medpen", json!({"quality": q}), TLoc::Hand);
+        ok(&act(w, eye, json!({"kind": "thing_use"})));
+        w.fight.fighter.health
+    };
+    assert_eq!(heals(&mut w, 1000), 70);
+    assert_eq!(heals(&mut w, 500), 40);
+    w.tare_mut(&id).cond = 60;
+    ok(&act(&mut w, eye, json!({"kind": "tare_open", "item": id})));
+    let next = w.tare_json()["list"][&id]["next"].clone();
+    ok(&act(&mut w, eye, json!({"kind": "tare_take", "item": id})));
+    let t = w.thing_in_hand().unwrap();
+    assert_eq!((t.kind.as_str(), t.quality), ("medpen", Some(600)));
+    assert_eq!(
+        next["name"],
+        json!(t.name),
+        "the shelf shows what comes out"
+    );
+}
+
+/// The wholesale of the hub stands in the sight of its loader man: a seal cut
+/// there is reported as a theft from its owner.
+#[test]
+fn a_foreign_seal_is_seen() {
+    let mut w = World::new(1);
+    run(&mut w, 1.0);
+    let yard: Vec<(String, V3)> = w
+        .econ
+        .items
+        .iter()
+        .filter(|i| i.owner == "n:hub" && i.good.as_deref() == Some("modules"))
+        .filter_map(|i| match &i.loc {
+            Loc::Place { pos, .. } => Some((i.id.clone(), *pos)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(yard.len(), 1, "one sealed case stands in the yard");
+    let (id, at) = yard[0].clone();
+    let f = w.places.get("hub").unwrap().frame.clone();
+    let p = f.to_local(at);
+    let eye = f.to_system([p[0] - 1.5, 1.7, p[2]]);
+    eyes(&mut w, eye);
+    let n = facts(&w, "crime_reported");
+    ok(&act(&mut w, eye, json!({"kind": "tare_open", "item": id})));
+    run(&mut w, 20.0);
+    assert_eq!(facts(&w, "crime_reported"), n + 1);
+    assert_eq!(w.tare_share(&id, false), 600, "a cut seal is a discount");
+    assert_eq!(
+        w.tare_share(&id, true),
+        1000,
+        "nobody asks on the black market"
+    );
 }
 
 #[test]

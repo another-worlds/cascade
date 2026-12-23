@@ -93,6 +93,26 @@ export function createTare(R) {
     return w;
   }
 
+  /** Freight with character: {name, line — its rule, icon, col, now — how it is at the moment, bad}, or null. */
+  const CARE = {cold: ['ice', '#8fdcff'], fragile: ['glass', '#ffb27a'], danger: ['warn', '#ff8a7d']};
+  function care(j) {
+    const c = D.care[j?.care];
+    if (!c) return null;
+    const [icon, col] = CARE[j.care], here = j.status !== 'open' && (j.aboard > 0 || j.home > 0 || j.cond < 100), hot = j.temp != null && j.temp > D.cold.warm;
+    return {name: c.name, line: c.line, icon, col, now: here ? `${j.cond} %${j.temp != null ? ` · ${temp(j.temp)}` : ''}` : null, bad: hot || j.cond < D.pay.whole, pay: j.pay_now};
+  }
+  /** The containers of the player and of his freight, the nearest first: {id, name, good, cond, note, bad, d}. */
+  function cargo() {
+    const eye = game.eyeWorld(), out = [];
+    for (const it of items()) {
+      const s = list()[it.id];
+      if (!s || !(s.mine || String(it.contract ?? '').startsWith('net:'))) continue;
+      const o = poseOf(it);
+      out.push({id: it.id, name: `${pack(s).name}: ${good(s).short}`, good: s.good, cond: s.cond, note: note(it.id, s), bad: s.cond < D.pay.whole || (s.pack === 'cold' && s.temp > D.cold.warm) || s.cut || s.fuse != null, d: o ? dist(o.p, eye) : 1e9});
+    }
+    return out.sort((a, b) => a.d - b.d);
+  }
+
   // ---- where they are
   const items = () => R.W.st.items ?? [];
   const poseOf = (it) => R.W.items?.poseOf(it) ?? null;
@@ -245,6 +265,14 @@ export function createTare(R) {
     return e ? ctx.soon(() => ctx.takeThing(e)) : deny(c.s.n > 0 ? 'Подойдите ближе' : 'Пусто');
   }
 
+  /** The thermal bag held at the open door takes the cold in. */
+  function cool(c, l) {
+    if (rig.cur) return true;
+    const h = ctx.held, at = toS(c, onSide(c.s.side, [clamp(l[0], -0.3, 0.3), 0, 0.5]));
+    ctx.leanFor(at, 0.7);
+    return ctx.play(ctx.clip('hold', {target: at, s: 1.6, at: 0.5, two: true, run: () => { const r = ctx.send('tare_cool', {item: c.id, thing: h.id}, at); if (r.ok) { R.sfx('tareOpen', {gain: 0.3, at, cold: true}); R.toast('Термосумка охлаждена', `холода на ${Math.round((D.hand.coolbag.cold_s ?? 0) / 60)} минут`, 4); } }}));
+  }
+
   // ---- the tap of a tank
   const neck = (kind) => (kind === 'canister' ? CANISTER.neck[0] : 0);
   function fill(c) {
@@ -331,6 +359,7 @@ export function createTare(R) {
       return {...out, lines: () => [title(s), cuts ? (s.owner ? 'держать E — сорвать пломбу (это преступление)' : 'держать E — сорвать пломбу: цена ниже на 40 %') : `держать E — открыть${job ? ' · груз наряда' : ''}`], press: E(() => open(c))};
     }
     const back = fits(s, h);
+    if (s.pack === 'cold' && h?.kind === 'coolbag') return {...out, bias: 0.9, keys: ['KeyF'], lines: () => [`${title(s)} · ${pieces(s)}`, 'E — охладить сумку · F — закрыть'], press: (code) => (code === 'KeyF' ? shut(c.id) : code === 'KeyE' ? cool(c, l) : false)};
     return {...out, bias: 0.9, keys: ['KeyF'], lines: () => [`${title(s)} · ${pieces(s)}`, h ? (back ? 'E — положить обратно · F — закрыть' : 'F — закрыть') : s.n > 0 ? `E — взять${s.owner ? ' (это кража)' : ''} · F — закрыть` : 'пусто · F — закрыть'], press: (code) => {
       if (code === 'KeyF') return shut(c.id);
       if (code !== 'KeyE') return false;
@@ -353,7 +382,7 @@ export function createTare(R) {
     if (!v?.ml_max || v.kind === 'canister' || v.ml >= v.ml_max) return;
     for (const e of store.list) if (e.kind === 'canister' && e.data.ml > 0 && e.sys && dist(e.sys, eye) < 2.6) {
       const p = add(e.sys, qrot([e.q.w, e.q.x, e.q.y, e.q.z], [0, 0.18, 0]));
-      out.push({kind: 'pour', id: e.id, p, r: 0.24, reach: 2.4, bias: -0.3, lines: () => [`Канистра · ${comma(e.data.ml / 1000)} л`, `E — налить: ${v.name.toLowerCase()}`], press: (code) => (code === 'KeyE' ? pour(e.id, v, p) : false)});
+      out.push({kind: 'pour', id: e.id, p, r: 0.24, reach: 2.4, bias: -1.1, lines: () => [`Канистра · ${comma(e.data.ml / 1000)} л`, `E — налить: ${v.name.toLowerCase()}`], press: (code) => (code === 'KeyE' ? pour(e.id, v, p) : false)});
     }
   });
   /** Out of the canister into a flask while the key is down: the canister stands (`at`), or both hands tilt it. */
@@ -410,13 +439,23 @@ export function createTare(R) {
     if (puff > 0.07) puff = 0;
   }
 
+  // Freight with character says its rule once, when it is aboard.
+  const told = new Set();
+  function rules() {
+    for (const j of R.st.net?.jobs ?? []) {
+      const c = j.status === 'taken' && j.aboard > 0 && !told.has(j.id) && care(j);
+      if (!c) continue;
+      told.add(j.id);
+      R.toast(`${c.name}: ${c.line}`, `${cap(good(j).short)}: ${c.now}`, 6);
+    }
+  }
   let said = -1e9;
   const quiet = () => { if (g.t - said < 2.5 && g.t >= said) return true; said = g.t; return false; };
   const nameOf = (id) => cap(goods[list()[id]?.good ?? items().find((x) => x.id === id)?.good]?.short ?? 'Груз');
   const hum = {p: null, d: 1e9};
   const look = (h) => { const q = h; return {place: 'hub', x: q[0], z: q[1], look: [q[0], q[2] ?? 0.7, -6.4]}; };
   return {
-    D, note, title, words, list, temp, cases, panels, closed, neck, pour, gunLow,
+    D, note, title, words, care, cargo, list, temp, cases, panels, closed, neck, pour, gunLow,
     near: () => near,
     /** The bodies of a frame: work/items.mjs knows where each stands, `put` draws it there. */
     frame() { closed.begin(); panels.begin(); for (const K of cases.values()) K.C.group.visible = false; },
@@ -442,7 +481,7 @@ export function createTare(R) {
       }};
     },
     step(dt) {
-      survey(); sync(dt); contents(); fuses(dt);
+      survey(); sync(dt); contents(); fuses(dt); rules();
       hum.p = null;
       for (const c of near) if (c.s.pack === 'cold' && (c.s.fed || c.s.power_s > 0)) { hum.p = c.p; hum.d = c.d; break; }
       cable.step(feed && {from: feed.at, car: R.vehicles.byId(feed.car)});
@@ -470,6 +509,7 @@ export function createTare(R) {
       {id: 'cargo_truck', label: 'Грузовик с хрупким и холодным: довезти на 100 %', group: 'district', scenario: 'cargo', stage: 'truck', at: {car: 'v_truck2', seat: 0}},
       {id: 'cargo_warm', label: 'Нагретые медикаменты рядом с холодной едой', group: 'district', scenario: 'cargo', stage: 'warm', at: look([-14.2, -3.6])},
       {id: 'cargo_charge', label: 'Ящик зарядов: выстрел, четыре секунды, взрыв', group: 'district', scenario: 'cargo', stage: 'charge', at: look([-13.1, 6.0, 0.6])},
+      {id: 'cargo_seal', label: 'Чужой кейс под пломбой на глазах у грузчика', group: 'district', scenario: 'cargo', stage: 'seal', at: {place: 'hub', x: -45.0, z: 15.2, look: [-43.4, 0.4, 15.2]}},
       {id: 'cargo_hand', label: 'Канистра, термосумка и кейс у контейнеров', group: 'district', scenario: 'cargo', stage: 'hand', at: {place: 'hub', x: -13.1, z: -2.9, look: [-13.1, 0.2, -4.9]}},
     ],
   };

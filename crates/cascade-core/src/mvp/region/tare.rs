@@ -34,7 +34,7 @@ mod tests;
 const TARE_JSON: &str = include_str!("../../../data/mvp-tare.json");
 
 /// The debugger's starts of the scenario `cargo`.
-pub const STAGES: &[&str] = &["yard", "truck", "warm", "charge", "hand"];
+pub const STAGES: &[&str] = &["yard", "truck", "warm", "charge", "hand", "seal"];
 
 /// The page's copy of the data.
 pub fn fixed() -> Value {
@@ -1292,7 +1292,8 @@ impl World {
     /// `cargo`: `yard` (a row of every container by the hub's docks), `truck`
     /// (they stand in a truck in the dock), `warm` (a thermal container that
     /// has been without power), `charge` (a box of charges, a truck and a
-    /// carbine), `hand` (a canister, a thermal bag, a hard case and a tank).
+    /// carbine), `hand` (a canister, a thermal bag, a hard case and a tank),
+    /// `seal` (nothing new: the containers of the hub's wholesale by the docks).
     pub(crate) fn tare_setup(&mut self, scenario: &str, stage: &str) -> Option<Res<Value>> {
         if scenario != "cargo" {
             return None;
@@ -1403,6 +1404,7 @@ impl World {
                     made.push(id);
                 }
             }
+            "seal" => {}
             _ => return Err(format!("нет начала cargo · {stage}")),
         }
         self.region.tare.hand.props.extend(made.clone());

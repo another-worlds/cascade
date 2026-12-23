@@ -54,5 +54,9 @@
     "fresh": {"kinds": ["ration", "medpen"], "spoil_s": 420, "step_s": 6, "floor": 300},
     "hard": {"kinds": ["module", "medpen", "crystal", "tester"], "free": 2.2, "per": 90, "floor": 200}
   },
-  "yard": []
+  "yard": [
+    {"place": "hub", "pos": [-43.4, 0.6, 15.2], "good": "modules", "owner": "n:hub"},
+    {"place": "hub", "pos": [-43.4, 0.6, 17.3], "good": "meds", "owner": "n:hub"},
+    {"place": "hub", "pos": [-41.5, 0.6, 17.3], "good": "parts", "owner": "n:hub"}
+  ]
 }

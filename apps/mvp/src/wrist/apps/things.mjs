@@ -2,7 +2,7 @@
 // and mass, and what the chosen thing can do now. Every action goes to the
 // core with the eyes as its executor (`thing_…`); a refusal is shown in the
 // core's words.
-import {C, T, icon, thingIcon, kg, litres, dist as fmt, plural} from '../style.mjs';
+import {C, T, icon, goodIcon, thingIcon, kg, litres, dist as fmt, plural} from '../style.mjs';
 import {dist} from '../../game/math.mjs';
 
 const SLOT = {hand: 'В руке', hands: 'В обеих руках', sling: 'На ремне', hip: 'На бедре', back: 'На спине', belt: 'Пояс', pack: 'Рюкзак'};
@@ -177,12 +177,24 @@ export function createThingsApp(X) {
           list.forEach(([text, run, main], i) => X.button(ui, {id: `thing:${i}`, x: px + 20, y: b.y + 130 + i * 64, w: pw - 40, h: 54, text, main, onPress: run}));
         });
       }
-      const items = p.back?.items ?? [], y = b.y + ch, n = near(p), nh = n.length ? 78 + n.length * 48 : 0, h = b.h - ch - (nh ? nh + 18 : 0);
+      const items = p.back?.items ?? [], y = b.y + ch, load = (m.R?.tare?.cargo() ?? []).slice(0, 3), n = near(p).slice(0, load.length ? 2 : 3), gh = load.length ? 74 + load.length * 78 : 0, nh = n.length ? 78 + n.length * 48 : 0, h = b.h - ch - (nh ? nh + 18 : 0) - (gh ? gh + 18 : 0);
       const t1 = X.card(ui, {x: px, y, w: pw, h, title: p.back ? 'Рюкзак' : 'Рюкзака нет', icon: 'box', right: p.back ? `${litres(p.vol ?? 0).slice(0, -2)} из ${litres(p.volMax ?? 0)}` : null});
       let ly = t1;
       if (p.back) { ui.bar(px + 24, t1 + 4, pw - 48, 10, p.volMax ? (p.vol ?? 0) / p.volMax : 0, (p.vol ?? 0) / (p.volMax || 1) > 0.9 ? C.amber : C.cyan, C.track); ly += 28; }
       if (!items.length) ui.wrap(p.back ? 'Пусто. G убирает вещь из руки: на пояс, а нет места — сюда.' : 'Рюкзак продают в автоматах и лавках. Без него вещи держатся только на поясе и в руках.', px + 24, ly + 34, pw - 48, T.xs, C.dim, {weight: 500});
       ui.list('pack', px + 8, ly, pw - 16, h - (ly - y) - 10, items, 84, (t, x, ry, w, rh2) => row(ui, x, ry, w, rh2, `pack:${t.id}`, t));
+      // The containers of one's own and of one's freight: how they are.
+      if (gh) {
+        const gy = b.y + b.h - (nh ? nh + 18 : 0) - gh, t3 = X.card(ui, {x: px, y: gy, w: pw, h: gh, title: 'Груз', icon: 'cargo'});
+        load.forEach((q, i) => {
+          const ry = t3 + i * 78 - 6, col = q.bad ? C.amber : C.green, w2 = ui.measure(`${q.cond} %`, T.s, 650) + 18;
+          icon(ui.ctx, goodIcon(q.good), px + 40, ry + 38, 34, q.bad ? C.amber : C.soft, 1.9);
+          ui.field(px, ry, pw, 78, () => {
+            ui.text(q.name, px + 66, ry + 32, T.xs, C.text, {weight: 600, max: pw - 90 - w2}); ui.text(`${q.cond} %`, px + pw - 22, ry + 32, T.s, col, {align: 'right', weight: 650});
+            ui.text(q.note.replace(/^\d+ %: /, '') || (q.d < 1e8 ? fmt(q.d) : ''), px + 66, ry + 66, T.xs, q.bad ? C.amber : C.dim, {weight: 500, max: pw - 88});
+          });
+        });
+      }
       if (nh) {
         const ny = b.y + b.h - nh, t2 = X.card(ui, {x: px, y: ny, w: pw, h: nh, title: 'Рядом', icon: 'pin'});
         n.forEach((q, i) => {

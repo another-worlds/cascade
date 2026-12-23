@@ -2025,9 +2025,9 @@ impl World {
         let mut offers = Map::new();
         for g in (0..net.goods.len()).filter(|g| n.cap[*g] > 0) {
             let sum = |k: i64| (0..k).map(|x| net.ask(i, g, x)).sum::<i64>();
-            let sell: i64 = (each.get(&net.goods[g]).into_iter().flatten().zip(0i64..))
+            let sell: Vec<i64> = (each.get(&net.goods[g]).into_iter().flatten().zip(0i64..))
                 .map(|(id, x)| self.trade_worth(id, net.bid(i, g, x), black))
-                .sum();
+                .collect();
             // Where it is worth carrying it, the best first.
             let mut to: Vec<(i64, i64, i64, usize)> = net
                 .nodes
@@ -2050,7 +2050,7 @@ impl World {
             offers.insert(
                 net.goods[g].clone(),
                 json!({"n": (n.stock[g] / U).max(0), "buy": [sum(1), sum(3), sum(6)],
-                    "sell": sell, "to": to}),
+                    "sell": sell.iter().sum::<i64>(), "sell1": sell.first(), "to": to}),
             );
         }
         // What the loader's panel of a dock can do: crates to load, crates to
