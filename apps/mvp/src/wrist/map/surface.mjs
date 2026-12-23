@@ -17,14 +17,14 @@ export const POINT = {
   shop: ['trade', 'shop', 'Магазин'], market: ['trade', 'market', 'Рынок'], vend: ['trade', 'vend', 'Автомат'],
   tap: ['water', 'tap', 'Вода'],
   rent: ['move', 'rent', 'Аренда'], garage: ['move', 'garage', 'Гараж'], cargo: ['move', 'cargo', 'Лифт'], repair: ['move', 'repair', 'Ремонт'], pad: ['move', 'ship', 'Площадка'], ship: ['move', 'ship', 'Ваше судно'], gate: ['move', 'route', 'Въезд'],
-  bed: ['rest', 'bed', 'Кровать'], locker: ['rest', 'lock', 'Ваш шкафчик'],
+  bed: ['rest', 'bed', 'Кровать'], locker: ['rest', 'lock', 'Ваш шкафчик'], store: ['rest', 'box', 'Хранилище'],
   law: ['order', 'law', 'Закон и штрафы'], prison: ['order', 'prison', 'Стойка каторги'], dispatch: ['order', 'dispatch', 'Диспетчер'],
   // A place without roads (town.mjs): the home, the line and its lifts, the rooms one goes to.
   home: ['rest', 'home', 'Ваша квартира'], stop: ['move', 'train', 'Остановка поезда'], lift: ['move', 'lift', 'Лифт'],
   eat: ['trade', 'food', 'Еда'], stall: ['trade', 'shop', 'Лавка'], fun: ['rest', 'star', 'Отдых'], view: ['rest', 'view', 'Смотровая'], sleep: ['rest', 'bed', 'Ночлег'], arms: ['trade', 'gun', 'Оружие'],
 };
 /** The order of a list: what one looks for first. */
-const RANK = {home: -3, stop: -2, contracts: 0, jobs: 1, forge: 2, refinery: 3, bench: 4, plant: 5, machine: 6, face: 7, market: 8, shop: 9, arms: 9.2, eat: 9.4, stall: 9.6, vend: 10, tap: 11, garage: 12, rent: 13, repair: 14, cargo: 15, lift: 9.8, bed: 16, law: 17, prison: 18, view: 18.4, fun: 18.6, sleep: 18.8, pad: 20};
+const RANK = {home: -3, stop: -2, store: -1, contracts: 0, jobs: 1, forge: 2, refinery: 3, bench: 4, plant: 5, machine: 6, face: 7, market: 8, shop: 9, arms: 9.2, eat: 9.4, stall: 9.6, vend: 10, tap: 11, garage: 12, rent: 13, repair: 14, cargo: 15, lift: 9.8, bed: 16, law: 17, prison: 18, view: 18.4, fun: 18.6, sleep: 18.8, pad: 20};
 export const FILTERS = [['all', 'Всё'], ['work', 'Работа'], ['trade', 'Лавки'], ['water', 'Вода'], ['rest', 'Отдых'], ['move', 'Транспорт']];
 
 export function createSurface({m, relief, towns = null}) {

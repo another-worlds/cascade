@@ -56,6 +56,7 @@ are poses in the frame of the vehicle or the place.
 | `…/region/tare.rs`, `tare/hand.rs` | containers: condition, cold, seals, racks, charges that go off; the canister, the thermal bag, the hard case (ADR 0069) |
 | `…/region/vehicle.rs` | ground vehicles |
 | `…/region/person.rs` | things, hands, belt, pack, water, air |
+| `…/region/store.rs`, `data/mvp-stores.json` | the person's own stores: hatches, the belt under the floor, the post between the places (ADR 0089) |
 | `…/region/folk.rs`, `data/mvp-folk.json` | the people of all places, the crowds of the city and the station too: health, death, the body with what they had on them, who comes after them (ADR 0095) |
 | `…/region/daily.rs`, `toss.rs`, `data/mvp-daily.json` | the everyday things of the rooms (switches, sinks, tea, stoves, drawers, notes, foam); what falls, rolls and is knocked |
 | `…/region/locks.rs`, `data/mvp-locks.json` | the chambers between the air and the vacuum: pressure, pumps, two doors, the lever; the curtains of air (ADR 0088). The data is **generated** by `tools/gen-locks.mjs` |
@@ -85,6 +86,7 @@ are poses in the frame of the vehicle or the place.
 | `…/src/region/vehicles.mjs` | placing and driving vehicles |
 | `…/src/region/vehicle-models.mjs` | the models: `buildVehicle(kind, livery)` |
 | `…/src/region/hands.mjs`, `things.mjs` | taking, carrying, drinking; the things' meshes |
+| `…/src/region/stores.mjs`, `stores/*.mjs` | the cabinet «Хранилище» at every hatch, its screen, the hand that lays a thing on the rollers |
 | `…/src/region/tare.mjs`, `tare/*.mjs`, `net/crates.mjs` | the seven containers: bodies and doors, displays, what lies in them, the blast; the models of the canister, the bag and the case |
 | `…/src/region/rest.mjs`, `lean.mjs` | sit, lie, stand up; lean on an edge or against a wall |
 | `…/src/region/daily.mjs`, `daily/*.mjs` | the everyday things under the hand |
@@ -181,6 +183,10 @@ The data file as it is, with `roads` replaced by the graded ones: `[{id, name,
 a, b, class, width, danger, hidden, len, pts: [[x, z, height], …]}]` (a point
 every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
 
+`store: {litres, cm, size, open, stores: {id: {name, short, port?, node?}}, hatches: [{id,
+store, place, name, pos, yaw, way, sys, s}]}`: the person's stores and every hatch of
+them, in the district and outside it; `s`: so many seconds a thing is on the belt.
+
 ## `region_state()`: the changing part, about 5 Hz
 
 ```
@@ -227,6 +233,10 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
             amends: {org: {t, until, left_s, jobs, paid, fine, left, need, last, steps}},   // work instead of a fine, now; a record: `work: true`, then `worked`
             jobs: [{id: 'amends_<org>', node, org, title, text, button?, act, drop, …}],   // rows of the boards
             patrol: {state: 'call'|'search'|'order'|'chase'|'arrest'|'board'|'ride'|'gate'|'leave', cars: [id], dist, sees, eta_s, left_s, yield, officer, door, way_left_m} | null },
+  store:  { n: {<store>: [things, litres]},   // what lies where
+            gates: {<hatch>: {lies, moves: {thing, out, t0, t1} | null, queue: [{thing, s}]}},   // only the busy ones
+            way: [{id, from, to, things: [{id, kind, name}], by, late, s, k, credits}],   // by: who carries it now, in words
+            items?: {<store>: [thing]}, inside?: {<bag>: [{id, kind, name, g}]} },   // only within 14 m of a hatch
   prison: { phase: 'none'|'intake'|'held'|'served'|'escaped'|'escort', section, left_s, grate: {open, k}, screws: [0…1], lever: {k, open}, pump: {loud, left_s},
             guards: [{id, pos, yaw, v, duty, meter}], guide, alarm, light, card, hinted, note, caught, tries, chase, hack, locked: [door], …,
             next: {text, target, at} | null,       // the step that is true now
@@ -412,6 +422,29 @@ good, lost_g, at, r, by}`, `tare_swept {item, good, g}`, `tare_charged`, `tare_g
 quality, lost, why}`. The debugger's scenario is `cargo`: `yard`, `truck`, `warm`,
 `charge`, `seal`, `hand`.
 
+The person's own stores (`store`, ADR 0089), the eyes within 2.6 m of the hatch's
+mouth. One store a place, reached from every hatch of it: a cubic metre, a thing up to
+1,5 m long, free. A thing there has `loc: {at: 'store', place}`; a death and an arrest do
+not touch it. Food does not age there.
+
+| Act | What the hands do |
+| --- | --- |
+| `store_put {hatch, thing?}` | what the hand holds onto the rollers: the door shuts, the belt takes it. A bag or a box goes with all that is in it. What was not paid for does not go in |
+| `store_call {hatch, thing}`, `store_cancel` | the thing comes up to this hatch: `{s}`; up to eight, one after another. Called at another hatch, it goes there. What nobody takes goes back after 90 s with nobody near |
+| `store_take {hatch, thing?, to?: 'stow'}` | off the rollers into the hand; `stow`: past a busy hand to its place on the body |
+| `store_unpack {hatch, thing}` | everything out of a bag or a box onto the shelves: `{things}` |
+| `store_quote {hatch, thing}` | what the post asks: `{from, to: [{store, short, credits, s, joins, why}]}`, for a thing that lies elsewhere only this place |
+| `store_send {hatch, thing, to?}` | paid and on its way; a thing that lies in another store comes here |
+
+Facts: `store_put`, `store_called`, `store_ready {hatch, thing}`, `store_back`,
+`store_cancelled`, `store_taken`, `store_unpacked`, `store_sent {parcel, from, to, credits,
+s}`, `store_rides {parcel, by}`, `store_late`, `store_arrived {parcel, store, short,
+things, names}`. The post rides with what leaves anyway: a truck of the network from node
+to node, a boat of the lanes from port to port; if nothing leaves for a minute, its own
+van or boat goes. A wreck makes a parcel late, never lost. The debugger's scenario is
+`stores`, its stage a store: `city`, `station`, `belt_station`, `settlement`, `hub`,
+`works`, `garrison`, `farm`, `camp`.
+
 ## `lanes()`: the ports and the boats between them
 
 An estimate over the district (ADR 0086), asked for at most once a second and only while
@@ -463,6 +496,7 @@ name?, …}`. Kinds and their fields:
 | `tap` | a water tap: `pos` its mouth, `yaw` out of the wall; `free: true` or a price per litre |
 | `shelf`, `table` | a surface for things: `pos` centre, `size: [w, d]`; `things: [{kind, at: [x, z], …}]` that lie there at the start |
 | `locker` | storage for the person: `pos`, `yaw`, `owner` |
+| `store` | a hatch of the person's store (the generator: `P.store(…)`): `pos` the middle of its face, `foot` the foot of the wall behind it, `yaw` out of the wall, `name`, `store`, `way` metres of belt to the vault. The cabinet is 1,6 m wide, 2,16 m high, 0,74 m deep; outside the district they stand in `data/mvp-stores.json` |
 | `face` | ore to mine by hand: `pos`, `normal`, `good`, `size: [w, h]` |
 | `intake` | a hopper that takes chunks and ingots: `goods: […]` |
 | `machine` | a machine with work: `machine` (its id in the recipe), `type` (pump, furnace, press, saw, sorter, filler, planter), `panel: [x, y, z]`, `in`, `out` |
@@ -577,6 +611,16 @@ sources for the fixed pool (`game/lights.mjs`).
 | `R.daily.byId('place/spot')`, `.use(x)`, `.stand(place, spot, d)`, `.dark(place, room)` | an everyday thing; what E does with it; where to stand before it (for a jump); how dark a room is, 0…1 |
 | `thingMesh(kind, data)`, `thingShell(group)` (`things.mjs`) | the model of a thing; one geometry of it for an outline |
 | `store.place(tag, [{d, p, q, f?, mid?, may?}])` (`R.hands.ctx.store`) | draws the things of a shelf, a locker or a clamp; with `f`, a frame, `p` and `q` are its own and fly with it |
+
+### What the stores give (`R.stores`)
+
+| Call | Meaning |
+| --- | --- |
+| `R.stores.list`, `.byId(id)` | the hatches: `{id, store, place, name, pos, n, f, far, mouth(), t}`; `far` metres from the eyes, `t` its screen, one of `R.screens` under the hatch's id |
+| `R.stores.brief()` | what lies where, for a list: `{rows: [{id, short, name, n}], way: {n, s} \| null}`, the fullest first |
+| `R.stores.gate(h)`, `.phase(h, thing)` | what the hatch does now; where a thing is on its way: `{is: 'lies'\|'up'\|'down'\|'comes', s, k}` or null |
+| `R.stores.X.items(store)`, `.inside(thing)`, `.way()` | the things of a store (near a hatch), of a bag in it, what is under way |
+| `R.stores.mapPoints` | every hatch as a mark «Хранилище» of the wristband's map (kind `store`) |
 
 ### What the chambers give (`R.locks`)
 
@@ -871,7 +915,7 @@ the step `choice`, a new term to `cell`.
 `apps/mvp/tools/route-*.mjs` (each story has its own: `story-water.mjs`,
 `story-forge.mjs`, `story-convoy.mjs`, `story-prison.mjs`, `story-shift.mjs`; the
 containers have `route-cargo.mjs`, by parts: `--only=yard,cold`; the weapons
-`route-arms.mjs`; folding and the micro-bench `route-gunkit.mjs`; what one touches `route-touch.mjs`; the ship beside walls, from
+`route-arms.mjs`; folding and the micro-bench `route-gunkit.mjs`; the stores `route-stores.mjs`; what one touches `route-touch.mjs`; the ship beside walls, from
 every pad, `route-near.mjs`; living in it `route-aboard.mjs`), `jumps.mjs` (every
 debugger entry). `check-seen.mjs BUILD_DIR` finds what one is told to use and cannot see.
 `gen-furniture.mjs BUILD_DIR` finds where one can sit and lie in the places of the showcase
