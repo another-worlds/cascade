@@ -1,10 +1,9 @@
-// The outpost «Рудный-7» on the moon (showcase stage 5): what the generic
-// place builder does not draw — the comm mast with the light that tells who
-// holds the outpost (red blinking: captured; green: free), red warning
-// beacons on the modules (they turn while the alarm is on), the door frame
-// of the command module, roof units, solar rows, lamp masts, a few warm
-// floodlights. Clean surfaces only (no dirty metal): light panels, graphite,
-// one orange accent. All in the outpost's frame, y up, ground at 0.
+// The outpost «Рудный-7» on the moon (showcase stage 5): what moves and what
+// tells who holds it — the comm mast with its light (red blinking: captured;
+// green: free), red warning beacons on the modules (they turn while the alarm
+// is on), the door broken out of its track, the lights of the yard, stones on
+// the field. The machines, the crates and the room are models (stage 7:
+// models/make_rudny.py, models/make_post.py). In the outpost's frame, y up.
 //
 // buildOutpostExtras(place, {group, detail, batch, detailBatch, colliders,
 // animated}) → {set({alarm, cleared}), mastTop, state}
@@ -85,66 +84,24 @@ export function buildOutpostExtras(place, {group, detail, batch, detailBatch, co
   const graphite = std('graphite', C.graphite, 0.45, 0.4);
   const panel = std('outpost_panel', 0xaeb4ba, 0.5, 0.2);
   const orange = std('outpost_orange', C.orange, 0.5, 0.15);
-
-  // --- the command module's room: a deck floor, the door frame, a broken-in door.
-  const room = (place.rooms ?? []).find((r) => r.id === 'outpost_cmd');
-  if (room) {
-    batch.box('outpost_floor', std('outpost_deck', 0x5c636b, 0.85, 0.1), [room.min[0], -0.04, room.min[2]], [room.max[0], 0.02, room.max[2]]);
-    // Screens of the console desk (dark, a few lit lines: no text over the view).
-    for (let i = 0; i < 3; i++) batch.box('outpost_screen', glow('outpost_screenglow', 0x2a6f8a, 0.9), [-5.6 + i * 1.6, 1.05, -22.75], [-4.4 + i * 1.6, 1.85, -22.7]);
-  }
   const door = d.door ?? [0, 0, -8];
-  for (const [a, b] of [[[-1.45, 0, -0.18], [-1.2, 2.85, 0.12]], [[1.2, 0, -0.18], [1.45, 2.85, 0.12]], [[-1.45, 2.6, -0.18], [1.45, 2.85, 0.12]]]) {
-    batch.box('outpost_doorframe', orange, [door[0] + a[0], door[1] + a[1], door[2] + a[2]], [door[0] + b[0], door[1] + b[1], door[2] + b[2]]);
-  }
   // The door slab: forced, half out of its track and leaning on the wall.
   const slab = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.5, 0.12), panel);
   slab.position.set(door[0] + 2.2, 1.22, door[2] + 0.25);
   slab.rotation.set(0, 0.15, -0.08);
   detail.add(slab);
   colliders.push({type: 'box', min: [door[0] + 1.5, 0, door[2] + 0.1], max: [door[0] + 2.9, 2.5, door[2] + 0.45], id: 'outpost_door_slab'});
-  // Roof units on the modules (graphite boxes, an orange hatch).
-  for (const [x0, z0, x1, z1, y] of [[-6, -20, -1, -16, 5], [2, -14, 6, -11, 5], [17, -20, 22, -15, 4.5], [-24, -19, -17, -14, 4]]) {
-    batch.box('outpost_roofunit', graphite, [x0, y, z0], [x1, y + 0.9, z1]);
-    batch.box('outpost_roofhatch', orange, [x0 + 0.4, y + 0.9, z0 + 0.4], [x0 + 1.4, y + 1.0, z0 + 1.4]);
-  }
-  // Steps and a light strip along the module bases.
-  batch.box('outpost_strip', glow('outpost_strip', 0xffd9a8, 1.4), [-9, 4.62, -7.99], [9, 4.72, -7.9]);
-  batch.box('outpost_strip', glow('outpost_strip', 0xffd9a8, 1.4), [14, 4.12, -7.99], [26, 4.22, -7.9]);
-
-  // --- solar rows (tilted to the low sun), on graphite legs.
-  if (d.solar) {
-    const [x0, z0, x1, z1] = d.solar;
-    const cell = std('solar', 0x1b2a44, 0.25, 0.6);
-    const geo = new THREE.BoxGeometry(1, 1, 1);
-    for (let z = z0; z < z1; z += 8) {
-      for (let x = x0; x < x1; x += 7) {
-        const m = new THREE.Mesh(geo, cell);
-        m.scale.set(6, 0.12, 3.4);
-        m.position.set(x + 3, 1.9, z + 2);
-        m.rotation.x = -0.45;
-        detail.add(m);
-        detailBatch.box('solarleg', graphite, [x + 2.85, 0, z + 1.85], [x + 3.15, 1.9, z + 2.15]);
-      }
-    }
-  }
-
-  // --- lamp masts with warm heads.
-  for (const [x, z] of d.lamps ?? []) {
-    batch.box('outpost_lampmast', std('lamppost', 0x6a7078, 0.4, 0.6), [x - 0.12, 0, z - 0.12], [x + 0.12, 9, z + 0.12]);
-    batch.box('outpost_lamphead', glow('outpost_lamphead', C.lamp, 2.6), [x - 0.6, 9, z - 0.3], [x + 0.6, 9.25, z + 0.3]);
-    colliders.push({type: 'box', min: [x - 0.12, 0, z - 0.12], max: [x + 0.12, 9, z + 0.12], id: 'outpost_lamp'});
-  }
   const flood = (pos, color, intensity, distance) => {
     const l = new THREE.PointLight(color, intensity, distance, 2);
     l.position.set(...pos);
     group.add(l);
     return l;
   };
-  flood([0, 10, 24], 0xffe9c8, 420, 60);
-  flood([4, 9, -4], 0xffe9c8, 300, 45);
-  // Inside the room: a cool ceiling light.
-  flood([0, 3.3, -16], 0xe6f4ff, 60, 14);
+  // Under the conveyor and under the pipe bridge: the yard's own lamps.
+  flood([1, 6.4, 23], 0xffe9c8, 260, 46);
+  flood([4, 5.8, 1], 0xffe3bd, 200, 40);
+  // Inside the room: for what is not baked (the gunman, the carbine).
+  flood([0, 3.0, -13], 0xe6f4ff, 14, 12);
   // The alarm's red wash over the yard (its intensity follows the alarm).
   const alarmLight = flood([0, 7, -6], 0xff2a1a, 0, 55);
 

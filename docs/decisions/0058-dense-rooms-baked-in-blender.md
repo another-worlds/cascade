@@ -63,8 +63,8 @@ To Ground» (gamedeveloper.com), and «Level Design of Star Citizen» (80.lv).
 - A plan and its model can part only if one of the two scripts is not run after
   a change. The walk checks of `gen-places.mjs` catch a blocked way, not a
   missing picture.
-- The page grew from 2.2 to 26 MB: the baked places, the masses and the things
-  are 18 MB of files, written into `main.js` as text. For play on Alex's computer
+- The page grew from 2.2 to 34 MB: the baked places, the masses and the things
+  are 24 MB of files, written into `main.js` as text. For play on Alex's computer
   it does not matter; before a public link they must become separate files and
   the masses' coordinates shorter numbers.
 - Lamps in the baked rooms cost nothing at run time. They do not light what
