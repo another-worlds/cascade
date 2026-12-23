@@ -155,7 +155,7 @@ impl World {
     pub(super) fn prison_sees(&self, from: V3, eyes: V3, far: f64) -> bool {
         let a = mad(from, norm(sub(from, MOON_CENTER)), 1.7);
         let (d, l) = line(a, eyes);
-        l < far && self.wall_ray(a, d, l - 2.5).is_none()
+        l < far && !self.smoke_between(a, eyes) && self.wall_ray(a, d, l - 2.5).is_none()
     }
 
     /// A vehicle for the chase: a guards' rover left in the yard, else one

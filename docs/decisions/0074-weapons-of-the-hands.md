@@ -66,8 +66,9 @@ a thing is its parts (ADR 0066), money and mass are whole and move between owner
 - At 1.62 m/s² a throw is long and flat: a grenade held for its full second flies
   over 40 m and may burst in the air. A weak throw still rolls for six or seven
   metres.
-- Smoke does not hide from the guards of the prison yet: they have eyes of their own
-  (`prison.rs`).
+- Smoke hides from the guards of the prison and from those who chase out of it too:
+  they have eyes of their own (`prison/guards.rs`, `prison/chase.rs`), both ask the
+  same question.
 - The launcher of the raiders cannot be taken: the hands have no launcher.
 - One weapon goes on the sling; a second one lies in the pack if there is room.
 

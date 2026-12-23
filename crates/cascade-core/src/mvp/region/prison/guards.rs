@@ -367,8 +367,8 @@ impl World {
         }
     }
 
-    /// Is the straight line between two place-local points free of walls and
-    /// of shut doors?
+    /// Is the straight line between two place-local points free of walls, of
+    /// shut doors and of smoke?
     fn prison_clear(&self, a: V3, b: V3) -> bool {
         let Some(pl) = self.places.get(&self.region.prison.cfg.place) else {
             return false;
@@ -376,6 +376,9 @@ impl World {
         let (d, l) = line(a, b);
         if l < 0.05 {
             return true;
+        }
+        if self.smoke_between(pl.frame.to_system(a), pl.frame.to_system(b)) {
+            return false;
         }
         let free = |s: &[super::Solid]| ray_solids(s, a, d, l).is_none_or(|t| t >= l - 0.05);
         free(&pl.solids)
