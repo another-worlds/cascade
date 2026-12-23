@@ -29,8 +29,15 @@ await run(async (page) => {
     });
     await shot('truck');
     const end = await step('бой', (B) => {
-      let none = 0;
+      let none = 0, low = false, hid = 0;
+      const V = B.R.vehicles, c = V.byId(B.raid().truck), foes = () => B.R.squads.people.list.filter((m) => m.side > 0.5 && m.pose !== 7 && m.pose !== 8);
+      // The side of the truck that the raiders do not see: its middle is a wall, its corner a place to fire from.
+      const behind = (z) => { const l = foes().reduce((a, m) => a + B.R.helpers.qunrot(c.q, m.pos.map((v, i) => v - c.pos[i]))[0], 0); return B.g.frame.toLocal(V.toSys(c.id, [-(Math.sign(l) || 1) * (c.def.wid / 2 + 1.0), 0, z])); };
+      const walk = (p) => { B.M.input({Mouse0: false, Mouse2: false}); try { B.walk(p, 0.7); } catch { /* the next look */ } };
       const t = B.until(() => B.raid()?.phase !== 'fight' || B.g.frame.id !== 'ground', 240, 'the fight', () => {
+        // Hit hard he sits behind the truck until the health is back, as a person would.
+        if (!low && B.health() < 55) { low = true; hid++; walk(behind(0)); }
+        if (low) { if (B.health() < 88 && foes().length) return; low = false; walk(behind(c.def.len / 2 + 0.4)); }
         const d = B.rifle(75);
         none = d ? 0 : none + 0.1;
         // Nobody near enough: towards the nearest of them.
@@ -43,7 +50,7 @@ await run(async (page) => {
       B.M.input({Mouse0: false, Mouse2: false});
       B.go(0.5);
       const r = B.raid();
-      return {t, phase: r?.phase, outcome: r?.outcome, foes: r?.foes, crates: r?.crates, pay: r?.pay, health: B.health(), hits: B.S().turret?.hits, shots: B.M.work.W.fight.shots, frame: B.g.frame.id};
+      return {t, phase: r?.phase, outcome: r?.outcome, foes: r?.foes, crates: r?.crates, pay: r?.pay, health: B.health(), hid, hits: B.S().turret?.hits, shots: B.M.work.W.fight.shots, frame: B.g.frame.id};
     });
     await shot('after');
     const last = await page.evaluate(() => { const B = window.__bot; B.go(3); return {wallet: B.R.wallet(), raid: B.raid(), said: B.said('Кордон').at(-1), rep: B.R.st.law?.rep, reach: B.reach(), money: JSON.parse(B.M.core.state()).money_sum}; });
