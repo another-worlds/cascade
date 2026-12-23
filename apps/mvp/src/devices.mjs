@@ -18,6 +18,8 @@ export function createVisor() {
   Object.assign(lines.style, {position: 'absolute', left: '0', right: '0', bottom: '42px', textAlign: 'center', fontSize: '22px', lineHeight: '30px', fontWeight: '600', textShadow: '0 1px 3px rgba(0,0,0,0.9), 0 0 8px rgba(0,0,0,0.6)'});
   const l1 = document.createElement('div'), l2 = document.createElement('div');
   l2.style.color = '#b9c6cc';
+  // A soft shade under the letters: a white sign or a hazard stripe behind them does not eat the words.
+  for (const l of [l1, l2]) Object.assign(l.style, {width: 'fit-content', margin: '0 auto', padding: '0 44px', background: 'linear-gradient(90deg, rgba(6,10,12,0), rgba(6,10,12,0.46) 40px, rgba(6,10,12,0.46) calc(100% - 40px), rgba(6,10,12,0))'});
   lines.append(l1, l2);
   root.append(dot, lines);
   document.body.appendChild(root);

@@ -117,7 +117,14 @@ fn a_shot_leaves_a_mark_on_what_it_hits_by_its_material() {
     let r = shoot(&mut w, e, up);
     assert!(r["on"].is_null(), "{r}");
     assert_eq!(w.impact.marks.len(), 4);
-    // The marks are a ring: the oldest goes, the numbers run on.
+    // The marks are a ring: the oldest goes, the numbers run on. Far out on the
+    // open ground: in the yard the «Ржавые» shoot back, and their misses leave
+    // marks of their own.
+    let up = norm(sub(at(&w, "outpost", [0.0, 0.0, 1500.0]), MOON_CENTER));
+    let r = R_M
+        + w.terrain
+            .surface_height(cascade_core::mvp::terrain::MOON, up);
+    let e = add(MOON_CENTER, scale(up, r + 1.7));
     let d = dir(&w, "outpost", [0.1, -1.0, 0.1]);
     for _ in 0..MARKS + 20 {
         shoot(&mut w, e, d);
