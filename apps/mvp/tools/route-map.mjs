@@ -24,7 +24,7 @@ function installMap() {
     /** Everything written on the open page. */
     texts: () => { w.panel.ui.audit = []; w.redraw(); M.settle(1); const list = w.panel.ui.audit.map((t) => t.s); w.panel.ui.audit = null; return list; },
     /** The map by its key, and its town ready. */
-    open: () => { if (!w.open || map.scale === undefined || w.page !== 2) B.key('KeyM'); B.wait(0.5); return w.open; },
+    open: () => { if (!w.open && g.seated) { B.key('Tab'); B.wait(0.4); } if (!w.open || w.page !== 2) B.key('KeyM'); B.wait(0.5); return w.open; }, // in the seat M is the ship's own key: the band first
     shut: () => { if (w.open) B.key('Tab'); B.wait(0.4); return !w.open; },
     ready: (id) => { for (let i = 0; i < 400 && !map.volume.has(id); i++) { M.advance(1 / 30); map.prepare(8); } return map.volume.has(id); },
     /** The keys go down the list to a row. */
@@ -38,7 +38,7 @@ function installMap() {
     follow: (max = 240) => {
       const t0 = g.t, said = new Set(), out = {legs: [], far: 0};
       const press = (on) => M.input({KeyW: on, ShiftLeft: on});
-      const tick = (s = 0.1) => { B.wait(s); const v = M.visorLines().find((q) => q.startsWith('◎')); if (v) said.add(norm(v)); };
+      const tick = (s = 0.1) => { M.advance(s, {dt: 1 / 30}); const c = G.camera(); M.view.place(c.eye, c.q, G.ship, g.t); const v = M.visorLines().find((q) => q.startsWith('◎')); if (v) said.add(norm(v)); };
       const until = (f, s) => { for (let t = 0; t < s && !f(); t += 0.1) tick(); return f(); };
       let stuck = 0, last = null;
       const turn = (x, z) => { g.body.yaw = Math.atan2(-(x - g.body.pos[0]), -(z - g.body.pos[2])); g.body.pitch = 0; };

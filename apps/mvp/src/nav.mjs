@@ -87,7 +87,7 @@ export function createNav({core, game, view, places, devices, work, region, sett
         const a = wrist.X.routes.along(r, p, r.at ?? 0), [far, late] = LOST[r.legs ? 'town' : 'district'];
         r.at = a.i;
         if ((r.legs && r.ride !== train) || (a.d > far && g.t - routeT > late)) { routeT = g.t; map.route(); }
-      } else if (g.t - routeT > 3 && !g.seated && (town ? town.ready : m.xz(eye) && t.place !== place)) { routeT = g.t; map.route(); }
+      } else if (g.t - routeT > 3 && !g.seated && (town ? town.ready : m.xz(eye) && (r || t.place !== place))) { routeT = g.t; map.route(); }
     }
     const next = signOf(t);
     for (const [id, b] of Object.entries(view.built)) for (const w of b.anchors?.waysigns ?? []) w.set(next && next.place === id ? next : null);

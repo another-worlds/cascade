@@ -82,5 +82,7 @@ whole; cargo lifts and vending machines are only on the plan, not on the model.
   wall on the map, and a door narrower than 0.9 m is not found.
 - A room with no floor that joins it to the rest is drawn but gets no way. Two hangars
   of the belt station are such now: one reaches them only by ship.
-- A place costs about 0.3 s of work, spread over the first seconds, and three draws
-  while its map is open.
+- A place costs about 0.3 s of work, spread over the first seconds in slices of a few
+  milliseconds. While its map is open the card draws the ground, a picture for each part
+  and, of the city's 2800 blocks, only those in sight: about 150 near, under a thousand
+  from afar.

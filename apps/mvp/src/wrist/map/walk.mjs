@@ -113,7 +113,7 @@ export function createWalk({place: p, line = () => null}) {
       }
     }
     // ---- the same ground close together: numbers from 0, neighbours, prices
-    M = order.length; cellOf = Int32Array.from(order); sheetOf = new Uint8Array(M); price = new Uint8Array(M); comp = new Uint8Array(M); next = new Int32Array(M * 8).fill(-1);
+    M = order.length; cellOf = Int32Array.from(order); sheetOf = new Uint16Array(M); price = new Uint8Array(M); comp = new Uint8Array(M); next = new Int32Array(M * 8).fill(-1);
     for (let i = 0; i < colour.length; i++) comp.fill(Math.min(255, i + 1), colour[i], colour[i + 1] ?? M);
     yield;
     for (let u = 0; u < M; u++) {
@@ -231,7 +231,7 @@ export function createWalk({place: p, line = () => null}) {
    */
   function find(a, b, {t = 0, ride = null} = {}) {
     if (!done) return null;
-    const A = line(), goal = idNear(b, 4, 6), from = ride ? -1 : idNear(a, 5);
+    const A = line(), goal = idNear(b, 4, 6), from = ride ? -1 : idNear(a, 5, 6);
     if (goal < 0 || (from < 0 && !ride)) return null;
     const n = anchors.length, L = lifts(), walk = (d) => (d < FAR ? d / 20 / PACE : Infinity);
     let F = null; // the walk straight to the goal, when the two are on one ground

@@ -55,7 +55,7 @@ export function createVolume({band, relief, rect, boxes = []}) {
       void main() { vU = uv; float X = mix(uRect.x, uRect.z, uv.x), Y = mix(uRect.w, uRect.y, uv.y), a = (X / ${PW}.0 - 0.5) * uGlass.x / uGlass.z;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(sin(a) * uGlass.z, (0.5 - Y / ${PH}.0) * uGlass.y, (1.0 - cos(a)) * uGlass.z, 1.0); }`,
     fragmentShader: /* glsl */`${OWN_DEPTH} uniform float uOn; varying vec2 vU;
-      void main() { gl_FragColor = vec4(mix(vec3(0.0045, 0.0125, 0.0175), vec3(0.010, 0.034, 0.046), smoothstep(0.35, 1.0, vU.y)), uOn * 0.985);
+      void main() { gl_FragColor = vec4(mix(vec3(0.0045, 0.0125, 0.0175), vec3(0.010, 0.034, 0.046), smoothstep(0.35, 1.0, vU.y)), uOn);
         ${END}
         gl_FragDepth = OWN_DEPTH(1.0); }`,
     transparent: true, depthWrite: true, depthTest: true, toneMapped: false,
@@ -123,8 +123,8 @@ export function createVolume({band, relief, rect, boxes = []}) {
   const waits = []; // pictures not yet on the card
   const models = new Map([['district', {group: moon, high: HIGH, cam: {yaw: 0.6, pitch: 0.8}, h0: middle, y: (x, z, up) => height(x, z) + up, ready: fill}]]);
   let base = 'district', cur = models.get('district');
-  // A block as one cube; a wide one has more points along it, or its straight side would leave the curved glass.
-  const cubes = [new THREE.BoxGeometry(1, 1, 1, 6, 1, 6), new THREE.BoxGeometry(1, 1, 1)].map((q) => q.translate(0.5, 0.5, 0.5)), WIDE = 40;
+  // A block as one cube; one that is wide on the glass (canvas units) has more points along it, or its straight side would leave the curve.
+  const cubes = [new THREE.BoxGeometry(1, 1, 1, 6, 1, 6), new THREE.BoxGeometry(1, 1, 1)].map((q) => q.translate(0.5, 0.5, 0.5)), WIDE = 70;
   const sheet = (() => { // the ground under the camera, finer near its middle
     const n = 28, g = new THREE.PlaneGeometry(2, 2, n * 2, n * 2).rotateX(-Math.PI / 2), a = g.attributes.position;
     for (let i = 0; i < a.count; i++) { const f = (v) => Math.sign(v) * Math.abs(v) ** 1.9; a.setXYZ(i, f(a.getX(i)), 0, f(a.getZ(i))); }
@@ -135,7 +135,7 @@ export function createVolume({band, relief, rect, boxes = []}) {
   /** The model of a place (town.mjs), made once when its data is ready. */
   function add(t) {
     if (models.has(t.id) || !t.ready) return models.has(t.id);
-    const G = new THREE.Group(), wide = (b) => Math.max(b.x1 - b.x0, b.z1 - b.z0) > WIDE, sets = [];
+    const G = new THREE.Group(), sets = [], many = Math.max(1, t.boxes.length);
     G.visible = false;
     // Each block up to the height it is cut at now (aLow.w, and uLift more from afar); one that begins over it is not there.
     const look = new THREE.ShaderMaterial({
@@ -155,14 +155,13 @@ export function createVolume({band, relief, rect, boxes = []}) {
           gl_FragDepth = OWN_DEPTH(clamp(vD, 0.0, 0.999)); }`,
       transparent: true, depthWrite: true, toneMapped: false,
     });
-    cubes.forEach((cube, k) => {
-      const list = t.boxes.flatMap((b, i) => (wide(b) === !k ? [i] : [])), low = new Float32Array(Math.max(1, list.length) * 4), high = new Float32Array(low.length), g = new THREE.InstancedBufferGeometry();
-      list.forEach((i, n) => { const b = t.boxes[i]; low.set([b.x0, b.y0, b.z0, 1e4], n * 4); high.set([b.x1, b.y1, b.z1, 0], n * 4); });
+    for (const cube of cubes) {
+      const g = new THREE.InstancedBufferGeometry(), at = [0, 1].map(() => new THREE.InstancedBufferAttribute(new Float32Array(many * 4), 4));
       g.index = cube.index; for (const q of ['position', 'normal', 'uv']) g.setAttribute(q, cube.attributes[q]);
-      const at = new THREE.InstancedBufferAttribute(low, 4); at.setUsage?.(THREE.DynamicDrawUsage);
-      g.setAttribute('aLow', at); g.setAttribute('aHigh', new THREE.InstancedBufferAttribute(high, 4)); g.instanceCount = list.length;
-      sets.push({list, low, at}); put(G, new THREE.Mesh(g, look), 49.5);
-    });
+      for (const q of at) q.setUsage?.(THREE.DynamicDrawUsage);
+      g.setAttribute('aLow', at[0]); g.setAttribute('aHigh', at[1]); g.instanceCount = 0;
+      sets.push({n: 0, at, g, mesh: put(G, new THREE.Mesh(g, look), 49.5)});
+    }
     // The ground: a grid of 100 m and of a kilometre, the clefts dark. In space only the grid hangs there.
     const N = Math.max(1, t.ground?.clefts.length ?? 0), own = {...uniforms, uY: {value: 0}, uReach: {value: 5000}, uFirm: {value: t.ground ? 1 : 0}, uCleft: {value: Array.from({length: N}, (_, i) => new THREE.Vector4(...(t.ground?.clefts[i]?.slice(0, 4) ?? [0, 0, 1, 0])))}, uWide: {value: Array.from({length: N}, (_, i) => t.ground?.clefts[i]?.[4] ?? 0)}};
     put(G, new THREE.Mesh(sheet, new THREE.ShaderMaterial({
@@ -197,7 +196,7 @@ export function createVolume({band, relief, rect, boxes = []}) {
       q.mesh = m; waits.push(map);
     }
     group.add(G);
-    const M = {group: G, high: 1, cam: {yaw: 0.5, pitch: 0.86}, town: t, own, sets, deep: [Math.min(...t.boxes.map((b) => b.y0)), Math.max(...t.boxes.map((b) => b.y1))], caps: null, from: null, turn: 1, level: t.main.y, goal: t.main.y, focus: null, h0: (x, z, last) => (last ? M.goal : M.level), y: (x, z, up) => up ?? M.goal, ready: () => true};
+    const M = {group: G, high: 1, cam: {yaw: 0.5, pitch: 0.86}, town: t, own, sets, cap: new Float32Array(many), rev: 0, key: '', deep: [Math.min(...t.boxes.map((b) => b.y0)), Math.max(...t.boxes.map((b) => b.y1))], caps: null, from: null, turn: 1, level: t.main.y, goal: t.main.y, focus: null, h0: (x, z, last) => (last ? M.goal : M.level), y: (x, z, up) => up ?? M.goal, ready: () => true};
     models.set(t.id, M);
     focus(t.id, t.main, true);
     return true;
@@ -212,8 +211,22 @@ export function createVolume({band, relief, rect, boxes = []}) {
   }
   function spread(M) {
     const e = M.turn * M.turn * (3 - 2 * M.turn);
-    for (const S of M.sets) { S.list.forEach((i, n) => { S.low[n * 4 + 3] = M.from[i] + (M.caps[i] - M.from[i]) * e; }); S.at.needsUpdate = true; }
+    M.caps.forEach((c, i) => { M.cap[i] = M.from[i] + (c - M.from[i]) * e; }); M.rev++;
     M.level = (M.was ?? M.goal) + (M.goal - (M.was ?? M.goal)) * e;
+  }
+
+  /** The blocks in the glass's sight now, up to the height each is cut at: the rest of the city costs nothing. */
+  function pick(M) {
+    const {x: x0, y: z0, z: x1, w: z1} = uniforms.uWin.value, up = uniforms.uLift.value, key = [x0, z0, x1, z1, up, M.rev].join();
+    if (key === M.key) return;
+    M.key = key; for (const S of M.sets) S.n = 0;
+    M.town.boxes.forEach((b, i) => {
+      if (b.x0 > x1 || b.x1 < x0 || b.z0 > z1 || b.z1 < z0 || Math.min(b.y1, M.cap[i] + up) < b.y0 + 0.05) return;
+      const S = M.sets[Math.max(Math.min(b.x1, x1) - Math.max(b.x0, x0), Math.min(b.z1, z1) - Math.max(b.z0, z0)) * now.k > WIDE ? 0 : 1], [lo, hi] = S.at, q = S.n++ * 4;
+      lo.array[q] = b.x0; lo.array[q + 1] = b.y0; lo.array[q + 2] = b.z0; lo.array[q + 3] = M.cap[i];
+      hi.array[q] = b.x1; hi.array[q + 1] = b.y1; hi.array[q + 2] = b.z1;
+    });
+    for (const S of M.sets) { S.g.instanceCount = S.n; S.mesh.visible = S.n > 0; for (const q of S.at) { q.clearUpdateRanges?.(); q.addUpdateRange?.(0, S.n * 4); q.needsUpdate = true; } }
   }
 
   /** What the glass can show of the plane between two heights, with a little more round it: [x0, z0, x1, z1]. */
@@ -255,7 +268,7 @@ export function createVolume({band, relief, rect, boxes = []}) {
         // From afar the houses stand as tall as they are; nearer they are cut lower and lower.
         const c = Math.max(0, Math.min(1, Math.log(now.k / 0.11) / Math.log(0.42 / 0.11)));
         uniforms.uLift.value = 1750 * (1 - c) ** 2.2; uniforms.uTone.value = 1 - 0.42 * c; uniforms.uFoot.value = cur.town.ground?.y ?? cur.town.main.y;
-        uniforms.uWin.value.set(...seen(cur.deep));
+        uniforms.uWin.value.set(...seen(cur.deep)); pick(cur);
         cur.own.uReach.value = 5200 / now.k; cur.own.uY.value = cur.town.ground ? cur.town.ground.y - 0.9 : cur.level - 1.2;
       }
     },

@@ -22,14 +22,14 @@ const APART = 45, LEVEL = 3;
 const STACK = 120;
 /** The wall that is left of a cut block round the rooms one looks at, and how fast the blocks grow away from them. */
 export const WALL = 2.4, SLOPE = 0.30;
-/** The most points across the picture of a part's floor. */
-const TEX = 2048;
+/** The picture of a part's floor: the most points across it; how many to a canvas unit at the closest look at the model. */
+const TEX = 2048, FINE = 1.45;
 
 const gap = (a, b) => Math.max(0, Math.max(a.x0 - b.x1, b.x0 - a.x1), Math.max(a.z0 - b.z1, b.z0 - a.z1));
 
 export function createTown({id, place: p, name = p.name, line = () => null, vend = () => []}) {
   const walk = createWalk({place: p, line});
-  let parts = [], boxes = [], rail = [], names = [], points = null, job = null, done = false;
+  let parts = [], boxes = [], rail = [], names = [], points = null, job = null, done = false, broken = false;
   const extent = {x0: 0, z0: 0, x1: 0, z1: 0};
 
   // ---------------------------------------------------------------- the parts
@@ -57,9 +57,10 @@ export function createTown({id, place: p, name = p.name, line = () => null, vend
     parts.forEach((q, i) => {
       const room = (p.rooms ?? []).filter((r) => r.name && has(q, [(r.min[0] + r.max[0]) / 2, r.min[1], (r.min[2] + r.max[2]) / 2], 0)).sort((a, b) => (b.max[0] - b.min[0]) * (b.max[2] - b.min[2]) - (a.max[0] - a.min[0]) * (a.max[2] - a.min[2]))[0];
       q.i = i; q.id = `part:${i}`; q.main = i === 0; q.rise = Math.round(q.y - parts[0].y);
-      q.name = parts.length === 1 ? 'Вся станция' : q.home ? 'Ваш дом' : q.pads ? 'Порт' : q.stops[0]?.name ?? room?.name ?? `Уровень ${i + 1}`;
+      q.name = parts.length === 1 ? name : q.home ? 'Ваш дом' : q.pads ? 'Порт' : q.stops[0]?.name ?? room?.name ?? `Уровень ${i + 1}`;
       q.icon = q.home ? 'home' : q.pads ? 'ship' : q.stops.length ? 'train' : 'pin';
-      q.fitK = Math.min(690 / (q.x1 - q.x0 + 16), 540 / (q.z1 - q.z0 + 16));
+      q.fitK = Math.min(690 / (q.x1 - q.x0 + 16), 540 / (q.z1 - q.z0 + 16)); // the zoom that shows all of it, and the one from which it is a flat plan, canvas units a metre
+      q.flatK = Math.max(2.9, Math.min(9, q.fitK * 1.6));
     });
   }
   /** The part a point [x, y, z] is in: by its level first, then the nearest. */
@@ -101,7 +102,7 @@ export function createTown({id, place: p, name = p.name, line = () => null, vend
   // ---------------------------------------------------------------- the floor of a part as a picture
   /** Its canvas and where it lies: the floors with a light rim along every wall, only what one can walk to. */
   function* paint(q) {
-    const e = 2, x0 = q.x0 - e, z0 = q.z0 - e, w = q.x1 - q.x0 + e * 2, h = q.z1 - q.z0 + e * 2, k = Math.min(10, TEX / Math.max(w, h));
+    const e = 2, x0 = q.x0 - e, z0 = q.z0 - e, w = q.x1 - q.x0 + e * 2, h = q.z1 - q.z0 + e * 2, k = Math.min(10, q.flatK * FINE, TEX / Math.max(w, h));
     const make = () => { const cv = document.createElement('canvas'); cv.width = Math.max(4, Math.round(w * k)); cv.height = Math.max(4, Math.round(h * k)); const c = cv.getContext('2d', {willReadFrequently: true}); c.setTransform(k, 0, 0, k, -x0 * k, -z0 * k); return [cv, c]; };
     const [A, a] = make(), [B, b] = make(), rim = Math.max(0.28, 1.6 / k);
     const near = (s) => s.max[0] > x0 && s.min[0] < x0 + w && s.max[2] > z0 && s.min[2] < z0 + h;
@@ -175,13 +176,14 @@ export function createTown({id, place: p, name = p.name, line = () => null, vend
   return {
     id, place: p, name, tab: WORDS[id] ?? name, walk, line, extent,
     get ready() { return done; },
+    /** The data was not what this module can read: the place keeps its flat plan. */
+    get broken() { return broken; },
     get parts() { return parts; }, get main() { return parts[0] ?? null; }, get boxes() { return boxes; }, get rail() { return rail; },
     /** Prepare a little; true when all of it is ready. */
     step(ms) {
-      if (done) return true;
+      if (done || broken) return done;
       const end = performance.now() + ms;
-      job ??= build();
-      while (!job.next().done) if (performance.now() > end) break;
+      try { job ??= build(); while (!job.next().done) if (performance.now() > end) break; } catch (e) { broken = true; console.error(`the map of «${id}» could not be made`, e); }
       return done;
     },
     partOf, cuts, extra, roomAt, tint,
@@ -221,11 +223,5 @@ export function createTowns({m, view}) {
     get ids() { return [...all.keys()]; },
     /** What the parts of the page put into a place (region/index.mjs). */
     more: (id) => (m.R?.parts ?? []).flatMap((q) => (typeof q?.mapPoints === 'function' ? q.mapPoints() : q?.mapPoints) ?? []).filter((q) => q.place === id),
-    /** Prepare a little: true when one of them has just become ready. */
-    step(ms, first = null) {
-      const t = (first && !all.get(first)?.ready ? all.get(first) : null) ?? [...all.values()].find((q) => !q.ready);
-      return !!t && t.step(ms);
-    },
-    get ready() { return [...all.values()].every((q) => q.ready); },
   };
 }

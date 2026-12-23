@@ -89,13 +89,11 @@ export function createMapApp(X) {
     }
     return best;
   }
-  /** From this zoom on a part of a town is its flat plan, no longer its model. */
-  const flatAt = (q) => Math.max(2.9, Math.min(9, q.fitK * 1.6));
   /** Which scale the camera is in now. */
   const scale = () => {
     if (cam.base === 'system') return 'system';
     if (cam.base === 'district') return cam.kT >= 0.72 && placeAt(cam.cx, cam.cz) ? 'place' : 'district';
-    return town()?.ready && cam.kT < flatAt(cam.part) ? 'district' : 'place';
+    return town()?.ready && cam.kT < cam.part.flatK ? 'district' : 'place'; // from there on a part is its flat plan, no longer its model
   };
   const curPlace = () => (cam.base === 'district' ? placeAt(cam.cx, cam.cz) : cam.base === 'system' ? null : cam.base);
 
@@ -179,7 +177,7 @@ export function createMapApp(X) {
     const own = part ?? (at ? t.partOf(at) : me ? t.partOf(me) : t.main), q = part ?? t.root(own), wide = whole ? t.main : q, over = part ? [] : t.parts.filter((p) => p !== q && t.root(p) === q);
     const pts = whole ? t.parts.flatMap(corners) : at ? [[at[0], at[2], at[1]], ...(me ? [[me[0], me[2], me[1]]] : gist(id, q))] : [...gist(id, q), ...over.flatMap(corners)];
     // A small part (a stop, a tier) is shown with what stands round it.
-    fit(pts, {base: id, part: wide, max: at ? 2.4 : q.cells > 2500 ? flatAt(q) * 0.92 : 1.1, ...o});
+    fit(pts, {base: id, part: wide, max: at ? 2.4 : q.cells > 2500 ? q.flatK * 0.92 : 1.1, ...o});
   }
   /** Any district from anywhere: the moon's, or a town. */
   function openBase(id) {
@@ -199,7 +197,7 @@ export function createMapApp(X) {
     const me = here?.place === id ? here.local : null, t = town(id);
     if (t?.ready) { // the flat plan of one of its parts, the reader's own if he is there
       const q = o.part ?? (me ? t.partOf(feetIn(id)) : t.main), mine = me && t.partOf(feetIn(id)) === q, k = q.fitK > 8 ? q.fitK : mine ? 3.1 : Math.min(q.fitK, 6); // a tier of a few rooms is seen whole
-      setCam(id, mine ? me[0] : (q.x0 + q.x1) / 2, mine ? me[2] : (q.z0 + q.z1) / 2, Math.max(flatAt(q) * 1.02, k), {...o, part: q});
+      setCam(id, mine ? me[0] : (q.x0 + q.x1) / 2, mine ? me[2] : (q.z0 + q.z1) / 2, Math.max(q.flatK * 1.02, k), {...o, part: q});
       return;
     }
     const b = surface.plan(id, surface.levelOf(id, here?.place, here?.feet)).bounds;
@@ -325,11 +323,11 @@ export function createMapApp(X) {
   function prepare(ms) {
     // First the town one is in, and at once when its map is open already.
     const id = g.frame.kind === 'place' ? g.frame.id : g.frame.place ?? (game.ship.mode === MODE.landed ? g.order?.[game.ship.landedPlace] : null), mine = town(id);
-    if (mine && !volume.has(id)) return townStep(mine, dev.open && cam.base === id ? 8 : ms);
+    if (mine && !mine.broken && !volume.has(id)) return townStep(mine, dev.open && cam.base === id ? 8 : ms);
     if (relief && !relief.done && !(cam.base === 'system' && dev.open && !system.done)) return relief.step(ms);
     if (!system.done) return system.step(ms);
     if (volume.has('district') && volume.paint()) return true; // the model's ground, once, before anyone looks
-    const next = town(cam.base) && !volume.has(cam.base) ? town() : towns.ids.map(town).find((q) => !volume.has(q.id));
+    const next = [town(cam.base), ...towns.ids.map(town)].find((q) => q && !q.broken && !volume.has(q.id));
     return next ? townStep(next, dev.open && next.id === cam.base ? 8 : ms) : volume.send(X.view?.renderer) && false;
   }
   /** A little of a town, then its model; its programs go to the card at once. True when what is on the map got better. */
@@ -1291,7 +1289,7 @@ export function createMapApp(X) {
     open(o = {}) {
       drag = null; pin = null;
       game.loadDests();
-      if (o.ware) { ware = o.ware; layer = 'stock'; look(); sel = -1; cam.follow = false; openDistrict({animate: false}); } else if (o.target) { if (!show(o.target)) openHere(); } else if (cam.base === null || !o.keep) openHere();
+      if (o.ware) { ware = o.ware; layer = 'stock'; look(); sel = -1; cam.follow = false; openDistrict({animate: false}); } else if (o.target) { if (!show(o.target)) openHere(); } else if (cam.base === null || !o.keep) { openHere(); X.panel.resetScroll('map'); }
       refresh(true);
       if (o.byKey && sel < 0 && town() && scale() === 'district') { // the whole list stays in sight, the cursor on the first thing that is not beside him
         const it = items.find((q) => q.kind !== 'part' && !(q.d < 15));
