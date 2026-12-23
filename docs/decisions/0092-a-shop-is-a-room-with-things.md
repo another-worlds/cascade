@@ -54,9 +54,9 @@ How Star Citizen does it (read on 2026-12-24):
    and of the station are not touched. Tests prove that a body walks into every shop
    and reaches every place, and that nothing stands on the ways, before the terminals or
    the machines.
-5. **Out of the door unpaid is a theft**, as on the moon: at the threshold the visor says
-   what is owed, one step on the port writes it down. What is not paid for cannot be
-   eaten, injected or fitted.
+5. **Out of the door unpaid is a theft**, as on the moon: on the way out the visor says
+   what is owed while one can still stop, also at a run; one step on the port writes it
+   down. What is not paid for cannot be eaten, injected or fitted.
 6. **The law of the port decides what is sold.** No grenades in the city, smoke only on
    the station. Clothes are not sold: they do nothing yet.
 7. **A shop buys.** A weapon, a tool or a module of one's own goes for 0.6 of its worth,
@@ -99,4 +99,6 @@ Rejected: one large hall of shops; it would need a new place of the model.
 - `apps/mvp/tools/route-shops.mjs` does it with the keys and the gaze: out of the flat to
   the three shops of the city, the same on the station, the ring's night quarter, a
   theft and a sale.
-- Two rounds of Full HD pictures of every shop.
+- Two rounds of Full HD pictures of every shop. What was corrected after the second one is
+  not seen in a picture yet: the step of the trays, the plates under the hung weapons, the
+  hall's lamp over «Калибр», its sign to the west and the board for who comes from the pads.
