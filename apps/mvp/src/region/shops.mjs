@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {Kit, solid, glass as glassMat} from './forge/kit.mjs';
 import {numbersOf, effectOf} from './forge/screen.mjs';
-import {makePeople} from '../people.mjs';
+import {makePeople, crowds} from '../people.mjs';
 import {dist, D2R} from '../game/math.mjs';
 import {SHOTS, out, tone} from '../audio/shots.mjs';
 import {placeMove} from './hands/moves.mjs';
@@ -70,7 +70,7 @@ export function createShops(R) {
     const q = s.seller, people = q?.at ? makePeople({stand: [[q.at[0], q.at[1], q.yaw * D2R, q.pose ?? 'stand', q.figure]], walk: []}, G, {y: floor, light: () => ({c: [st.light >> 16 & 255, st.light >> 8 & 255, st.light & 255].map((c) => (c / 255) ** 2.2 * 0.62), d: [0.1, 0.95, 0.3], sun: 0})}) : null;
     built.group.add(G);
     // A person like any other of the place: can be hurt, falls, and somebody else comes (folk.mjs).
-    if (people) R.folk?.join?.(s.place, `seller_${s.id}`, people, floor);
+    if (people) R.folk?.add?.(s.place, `${s.place}/seller_${s.id}`, people.list[0], floor, null, crowds.at(-1));
     const f0 = g.frames[s.place];
     all.push({s, st, G, words, fixtures, till, people, floor, F: f0, tag: `shop:${s.id}`, sys: f0.toSys(s.till.at), key: '', n: 0, near: false, seats: new Map(), says: 0, saidT: -1e9, was: 1e9});
   }
