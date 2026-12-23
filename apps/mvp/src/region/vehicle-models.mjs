@@ -19,7 +19,8 @@
 // All points this module gives (colliders, parts, anchors, crateSlots, seats)
 // are [x, y, z] in the vehicle's own metres.
 import * as THREE from 'three';
-import bin from '../../vehicles/vehicles.bin';
+import {fileBytes} from '../files.mjs';
+import binUrl from '../../vehicles/vehicles.bin';
 import head from '../../vehicles/vehicles.json';
 import {palette, ownUniforms, bodyMaterial, glassMaterial, decalMaterial, halos} from './cars/look.mjs';
 import {LAMPS, LIVERIES} from './cars/surfaces.mjs';
@@ -37,7 +38,9 @@ const now = () => performance.now() / 1000;
 
 // ---- shapes, once for each kind
 
-const file = bin.byteOffset % 4 ? bin.slice() : bin;
+let file = null;
+/** Fetch the machines, before the first of them is built. */
+export async function loadVehicles() { file = await fileBytes(binUrl); }
 const view = ([at, bytes], T) => new T(file.buffer, file.byteOffset + at, bytes / T.BYTES_PER_ELEMENT);
 const BALL = new THREE.Sphere(new THREE.Vector3(0, 1.4, 0), 6.2);
 const shapes = new Map();

@@ -1,11 +1,12 @@
 // The models of the showcase: the carbine with the hands, the gunman, the
 // interceptor «Скат» (stage 5, models/make_models.py), the big masses of the
-// places (stage 7, models/make_masses.py, make_station.py, make_works.py, make_town.py), the things you
+// places (stage 7, models/make_masses.py, make_station.py, make_works.py, make_town.py, make_rudny.py), the things you
 // use from half a metre: terminals, the bench, crates, the multitool
 // (make_items.py). Made by script in Blender, bundled into main.js as bytes, parsed once before
 // the first frame. A file's nodes are the parts the page moves.
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {fileBytes} from './files.mjs';
 import carbine from '../models/carbine.glb';
 import gunman from '../models/gunman.glb';
 import skat from '../models/skat.glb';
@@ -13,19 +14,21 @@ import city from '../models/city.glb';
 import station from '../models/station.glb';
 import works from '../models/works.glb';
 import town from '../models/town.glb';
+import rudny from '../models/rudny.glb';
 import items from '../models/items.glb';
 
-const FILES = {carbine, gunman, skat, city, station, works, town, items};
+const FILES = {carbine, gunman, skat, city, station, works, town, rudny, items};
 const loaded = {};
 
 export async function loadModels() {
   const loader = new GLTFLoader();
-  for (const [name, bytes] of Object.entries(FILES)) {
+  await Promise.all(Object.entries(FILES).map(async ([name, url]) => {
+    const bytes = await fileBytes(url);
     const gltf = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
     const parts = {};
     for (const o of [...gltf.scene.children]) { o.removeFromParent(); parts[o.name] = o; }
     loaded[name] = parts;
-  }
+  }));
 }
 
 /**

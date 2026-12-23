@@ -1150,6 +1150,7 @@ function buildBelt(rng) {
 // ---------- the moon settlement ----------
 
 const MINE = JSON.parse(readFileSync(resolve(here, '../models/mine.json'), 'utf8'));
+const POST = JSON.parse(readFileSync(resolve(here, '../models/post.json'), 'utf8'));
 
 /**
  * «Купол»: a town on the walls of a closed mine shaft (stage 7). The walk
@@ -1202,7 +1203,7 @@ function buildSettlement(rng) {
   const plain = (kind, b, extra = {}) => P.solid(kind, b.slice(0, 3), b.slice(3), {...hid, ...extra});
   plain('canopy', O.canopy);
   plain('derrick', O.derrick, {style: 'mast'});
-  for (const b of [...O.racks, O.smelter, O.gallery, O.power, ...O.radiators, ...O.walls, O.deflector, ...O.freight]) plain('works', b);
+  for (const b of [...O.relief, ...O.racks, O.smelter, O.gallery, O.power, ...O.radiators, ...O.walls, O.deflector, ...O.freight]) plain('works', b);
   for (const [x, z, r, h] of [...O.stacks, ...O.silos, ...O.tanks]) P.solid('tank', [x - r, 0, z - r], [x + r, h, z + r], {shape: 'cyl_y', style: 'refinery', ...hid});
   for (const [x, y, z, r] of O.spheres) P.solid('tank', [x - r, y - r, z - r], [x + r, y + r, z + r], {shape: 'sphere', ...hid});
   for (const [x, z, r, h] of O.heaps) P.solid('heap', [x - r * 0.62, 0, z - r * 0.62], [x + r * 0.62, h * 0.6, z + r * 0.62], hid);
@@ -1267,52 +1268,48 @@ function buildSettlement(rng) {
 // ---------- the outpost on the moon (showcase stage 5) ----------
 
 /**
- * «Рудный-7», a small mining outpost 6.5 km south-west of the settlement,
- * captured by pirates (ТЗ 11; SC 5.0's PvE bunker missions): a landing pad
- * in the south, a yard with low crates (1.25 m, the ТЗ's containers) and
- * two concrete screens 3 × 1 × 2 m along the approach, the command module
- * (enterable: one room behind a door), the store module, the power module
- * with radiators, a comm mast, solar rows. Four gunmen at posts behind
- * cover (`npcs`, read by the core). Everything in the outpost's own frame,
- * y up, ground at 0, the ship lands nose to −z.
+ * «Рудный-7», a mining outpost 6.5 km south-west of the settlement, captured
+ * by pirates (ТЗ 11; SC 5.0's PvE bunker missions). The yard one fights in is
+ * a slot between working machines: the crusher under its bins in the west,
+ * freight in the east, the modules in the north, a wall with a gate toward the
+ * pad; a conveyor and a pipe bridge go over the heads. All of it comes from
+ * models/post.json: the crates (1.25 m, the ТЗ's containers) and the two
+ * concrete screens 3 × 1 × 2 m stand where the fight needs them. Four gunmen
+ * at posts behind cover (`npcs`, read by the core). Everything in the
+ * outpost's own frame, y up, ground at 0, the ship lands nose to −z.
  */
 function buildOutpost() {
   const P = new Place('outpost', 'Аванпост «Рудный-7»');
+  const O = POST.outside, hid = {hidden: true};
+  const box6 = (b) => ({min: b.slice(0, 3), max: b.slice(3)});
+  const plain = (kind, b, extra = {}) => P.solid(kind, b.slice(0, 3), b.slice(3), {...hid, ...extra});
   P.floor('outpost_apron', -36, -32, 36, 34, 0);
   P.floor('outpost_ground', -60, 34, 60, 110, 0);
   P.pad('outpost_pad_1', [0, 0, 66], PAD, 'Площадка аванпоста', {number: '1', open: true});
-  // The command module: one room, a door in its south wall.
-  const cmd = {min: [-9, 0, -24], max: [9, 5, -8]};
-  const room = {min: [-8, 0, -23], max: [8, 3.6, -9]};
-  const door = {min: [-1.2, 0, -9.01], max: [1.2, 2.6, -7.99]};
-  for (const b of carveBlock(cmd, [room, door])) P.solid('module', b.min, b.max, {style: 'outpost_module', group: 'cmd'});
-  P.room('outpost_cmd', 'outpost_room', room.min, room.max, {name: 'Командный модуль'});
-  P.floor('outpost_cmd_floor', room.min[0], room.min[2], room.max[0], room.max[2], 0);
-  P.floor('outpost_cmd_door', door.min[0], door.min[2], door.max[0], door.max[2], 0);
-  // Inside: a console desk along the north wall and a crate as cover.
-  P.solid('desk', [-6, 0, -23], [-1, 1.0, -22.2], {style: 'outpost_dark'});
-  P.solid('crate', [-3.2, 0, -16.4], [0.6, 1.25, -15.15], {style: 'outpost_crate', id: 'outpost_crate_in'});
-  P.solid('rack', [5.6, 0, -22.8], [7.8, 2.6, -18], {style: 'outpost_dark'});
-  // The store module (east) and the power module (west), tubes between.
-  P.solid('module', [14, 0, -24], [26, 4.5, -8], {style: 'outpost_module', id: 'outpost_store'});
-  P.solid('module', [-26, 0, -22], [-14, 4, -10], {style: 'outpost_module', id: 'outpost_power'});
-  P.solid('tube', [9, 1.2, -17.5], [14, 3.4, -14.5], {shape: 'cyl_x', style: 'outpost_tube'});
-  P.solid('tube', [-14, 1.2, -17.5], [-9, 3.4, -14.5], {shape: 'cyl_x', style: 'outpost_tube'});
-  for (let i = 0; i < 3; i++) P.solid('radiator', [-30, 0.4, -21 + i * 4], [-26.2, 3.4, -20.6 + i * 4], {style: 'radiator'});
-  // The yard: low crates (cover for both sides) and the concrete screens.
-  P.solid('crate', [-4, 0, 14], [2, 1.25, 15.25], {style: 'outpost_crate', id: 'outpost_crate_1'});
-  P.solid('crate', [6, 0, 8], [12, 1.25, 9.25], {style: 'outpost_crate', id: 'outpost_crate_2'});
-  P.solid('crate', [-15, 0, 4], [-9, 1.25, 5.25], {style: 'outpost_crate', id: 'outpost_crate_3'});
-  P.solid('crate', [13, 0, -4], [19, 1.25, -2.75], {style: 'outpost_crate', id: 'outpost_crate_4'});
-  P.solid('crate', [20, 0, 12], [22.5, 2.5, 14.5], {style: 'outpost_crate', id: 'outpost_crate_5'});
-  P.solid('screen', [-8, 0, 38], [-5, 2, 39], {style: 'outpost_screen', id: 'outpost_screen_1'});
-  P.solid('screen', [4, 0, 30], [7, 2, 31], {style: 'outpost_screen', id: 'outpost_screen_2'});
+  // The command room behind its door, and what stands in it.
+  const rooms = POST.rooms.map((r) => ({...r, ...box6(r.box)}));
+  for (const b of carveBlock(box6(O.command), rooms)) P.solid('module', b.min, b.max, hid);
+  for (const r of rooms) {
+    if (!r.door) P.room(`outpost_${r.id}`, r.kind, r.min, r.max, {name: r.name});
+    P.floor(`outpost_${r.id}_floor`, r.min[0], r.min[2], r.max[0], r.max[2], 0);
+  }
+  for (const t of POST.things) plain('thing', t.box, t.id ? {id: t.id} : {});
+  for (const [id, ...b] of POST.covers) plain(id.includes('screen') ? 'screen' : 'crate', b, {id});
+  // The machine round the yard, drawn by models/make_rudny.py.
+  for (const b of [O.tower, O.store, O.power, ...O.links, O.porch, O.bins, O.west, O.stacks, O.pump, O.cells, O.conveyor, ...O.conveyor_legs, O.bridge, ...O.bridge_legs,
+    ...O.blast, ...O.gate_posts, O.gate_beam, ...O.racks, O.deflector, O.headframe, O.hoist, O.ore_west, O.ore_south, ...O.ore_legs, ...O.radiators, ...O.freight]) plain('works', b);
+  for (const [x, z, r, h] of O.tanks) plain('tank', [x - r, 0, z - r, x + r, h, z + r], {shape: 'cyl_y'});
+  for (const [x, y, z, r] of O.spheres) plain('tank', [x - r, y - r, z - r, x + r, y + r, z + r], {shape: 'sphere'});
+  for (const [x, z, r, h] of O.heaps) plain('heap', [x - r * 0.62, 0, z - r * 0.62, x + r * 0.62, h * 0.6, z + r * 0.62]);
   // The comm mast (drawn by the page: its light shows who holds the outpost).
-  P.solid('mast', [-18.4, 0, -2.4], [-17.6, 22, -1.6], {hidden: true, id: 'outpost_mast'});
+  const [mx, , mz] = POST.mast;
+  P.solid('mast', [mx - 0.4, 0, mz - 0.4], [mx + 0.4, POST.mast_h, mz + 0.4], {hidden: true, id: 'outpost_mast'});
   P.decor.push(
-    {kind: 'outpost', mast: [-18, 0, -2], mast_h: 22, solar: [32, -34, 60, 14], lamps: [[-30, 24], [30, 24], [-30, -28], [30, -30]],
-      beacons: [[0, 5.2, -16], [20, 4.7, -16], [-20, 4.2, -16]], door: [0, 0, -8]},
-    {kind: 'sign', pos: [0, 4.0, -7.95], facing: [0, 0, 1], text: 'РУДНЫЙ-7', w: 8, h: 1.1, big: true},
+    {kind: 'outpost', mast: POST.mast, mast_h: POST.mast_h, beacons: [[-8, 5.2, -9], [20, 7, -9.2], [-20, 8, -11]], door: [0, 0, O.command[5]]},
+    {kind: 'masses', file: 'rudny', list: Object.fromEntries(['rudny_yard', 'rudny_far'].map((n) => [n, [[0, 0, 0, 0, 1, 1, 1]]]))},
+    {kind: 'kit', name: 'post', y: 0},
+    {kind: 'sign', pos: [1.1, 6.35, 36.26], facing: [0, 0, 1], text: 'РУДНЫЙ-7', w: 10, h: 1.5, big: true},
+    {kind: 'sign', pos: [0, 4.3, O.command[5] + 0.06], facing: [0, 0, 1], text: 'КОМАНДНЫЙ МОДУЛЬ', w: 5.6, h: 0.6, big: true},
   );
   // The gunmen: a post behind cover, facing the approach (+z, the pad).
   const npcs = [
@@ -1322,7 +1319,7 @@ function buildOutpost() {
     {id: 'npc_4', name: 'Стрелок в модуле', pos: [-1.4, 0, -17.8], face: [0, 0, 1]},
   ];
   const spawn = [0, 1.8, 50];
-  const walk = [[0, 52], [0, 20], [-6, 20], [-6, 10], [-0.2, 0], [0, -12]];
+  const walk = POST.walk;
   console.error(`outpost: ${P.solids.length} solids`);
   return {P, spawn, walk, npcs};
 }
