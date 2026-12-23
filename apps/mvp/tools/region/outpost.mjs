@@ -29,8 +29,8 @@ export function build() {
     P.dock(`dock_${i + 1}`, x, DOCK, way, out);
     P.solid('console', [x - 3.5, 0, DOCK - 0.4], [x - 3, 1.1, DOCK + 0.4], {id: `loader_${i + 1}_post`, style: 'post', yaw: -90});
     P.spot('loader', `loader_${i + 1}`, [x - 2.95, 0, DOCK], {dock: `dock_${i + 1}`, yaw: -90, panel: [x - 2.95, 1.05, DOCK], drop: [x - 3.4, 0, DOCK + 5], tail: [x, 1.2, DOCK + 4.6]});
-    P.deco('stripe', {min: [x - 2.4, DOCK - 7], max: [x - 2.2, DOCK + 7]});
-    P.deco('stripe', {min: [x + 2.2, DOCK - 7], max: [x + 2.4, DOCK + 7]});
+    // The number of the bay, on the loader's column (src/region/net/arms.mjs draws it there): for who drives in and who walks from the road.
+    for (const [z, side] of [[DOCK + 3.24, 'S'], [DOCK + 2.76, 'N']]) P.sign(`${i + 1}`, [x - 2.95, 3.05, z], side, 0.95, 0.95);
   }
   P.crates('ore_stock', 58.9, 47.6, 2, 7, 2, ['ore_fe', 'ore_ti', 'ore_cu'], {seed: 21});
   // The scales of the quarry, between the outcrop and the road.
