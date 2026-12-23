@@ -57,8 +57,10 @@ only death ends in another bed (EX-4). The review
 - The ride takes about 130 s. For that the car goes 30 to 40 m/s, and the same car
   in the player's hands makes 24.
 - A shot that hits a soldier of the garrison is a `wound` (level 2), one that
-  kills him is a `murder` (level 3). People of the towns are no targets yet: a shot
-  among them is only `gunfire` (level 1).
+  kills him is a `murder` (level 3). A shot among the people of a town is `gunfire`
+  (level 1). Who of them is hit sits on their heels for a minute and a half, and that
+  is a `wound` too: nobody of a town can be killed. A stray bolt under fire is no
+  crime. (Decided by the agent.)
 
 ## How it was checked
 

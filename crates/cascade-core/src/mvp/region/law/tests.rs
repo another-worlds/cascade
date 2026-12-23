@@ -374,6 +374,7 @@ fn a_car_theft_calls_the_patrol_and_ends_at_the_prisons_gate() {
     }
     assert!(out, "the patrol is still in the yard after {t:.0} s");
     assert_eq!(kinds(&w, "delivered"), 1);
+    assert!(w.region.fleet.cars[car].locked, "nobody gets back in");
     let said = |f: &&crate::mvp::FactRec| {
         f.kind == "message" && matches!(f.data["who"].as_str(), Some("Сержант Рид" | "Рядовой Чен"))
     };
@@ -645,6 +646,41 @@ fn a_passing_patrol_knows_who_owes_and_who_is_wanted() {
 }
 
 #[test]
+fn a_bolt_through_somebody_of_a_town_is_a_wound() {
+    let mut w = World::new(205);
+    let p = eyes(&w, "farm", YARD);
+    stand(&mut w, p);
+    run(&mut w, 0.3);
+    let feet = w.spot("farm", "farm_loader").unwrap().1;
+    let up = norm(sub(feet, MOON_CENTER));
+    let fire = |w: &mut World, high: f64| {
+        let dir = norm(sub(mad(feet, up, high), p));
+        let r = act(
+            w,
+            json!({"kind": "carbine_fire", "actor_pos": p, "dir": dir}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        run(w, 1.0);
+    };
+    // Over the head: gunfire, and nobody is hurt.
+    fire(&mut w, 3.0);
+    assert_eq!(kinds(&w, "person_hit"), 0);
+    let deed = |w: &World| w.region.law.deeds[0].kind.clone();
+    assert_eq!(deed(&w), "gunfire");
+    // Into the chest: the same deed is a wound now.
+    fire(&mut w, 1.2);
+    assert_eq!(kinds(&w, "person_hit"), 1);
+    assert_eq!((w.region.law.deeds.len(), deed(&w)), (1, "wound".into()));
+    fire(&mut w, 1.2);
+    assert_eq!(kinds(&w, "person_hit"), 1, "one wound, not one a bolt");
+    run(&mut w, 13.0);
+    let r = &w.region.law.records;
+    let all: Vec<_> = r.iter().map(|r| (r.kind.as_str(), r.level)).collect();
+    assert_eq!(all, [("wound", 2)]);
+    assert_eq!(w.region.law.status, "wanted");
+}
+
+#[test]
 fn a_bullet_in_a_soldier_is_a_wound_of_the_second_level() {
     let mut w = World::new(205);
     let p = eyes(&w, "farm", YARD);
@@ -658,7 +694,9 @@ fn a_bullet_in_a_soldier_is_a_wound_of_the_second_level() {
     w.region_hit(&format!("squad:{id}/3"), 12, chest, "player");
     run(&mut w, 3.0);
     let r = &w.region.law.records;
-    let seen = r.first().map(|r| (r.kind.as_str(), r.org.as_str(), r.level));
+    let seen = r
+        .first()
+        .map(|r| (r.kind.as_str(), r.org.as_str(), r.level));
     assert_eq!(seen, Some(("wound", "garrison", 2)), "{r:?}");
     assert_eq!(w.law_rep_of("garrison"), -100);
     assert!(w.region.squads.groups[k].hostile, "they fire back");
