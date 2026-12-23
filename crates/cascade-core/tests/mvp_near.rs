@@ -339,7 +339,8 @@ fn full_boost_at_a_wall_stops_before_it() {
 
 /// The hull of the station's ring is a stair of boxes: beside each one the
 /// next stands in the way. With the boost held at it from every side, not
-/// square on, the ship still stops with a whole hull.
+/// square on, the ship comes to it with a whole hull, and then it stands there
+/// or has glanced off and flies free.
 #[test]
 fn full_boost_at_the_ring_from_any_side_strikes_nothing() {
     let w0 = World::new(1);
@@ -356,16 +357,21 @@ fn full_boost_at_the_ring_from_any_side_strikes_nothing() {
             let at = f.to_system(add(aim, scale(from, 2_500.0)));
             let go = f.dir_to_system(scale(from, -1.0));
             w.put_in_space(at, go, f.dir_to_system([1.0, 0.0, 0.0]));
-            let mut top = 0.0_f64;
-            for _ in 0..(20.0 / DT) as usize {
+            let (mut top, mut told, mut near) = (0.0_f64, 0.0_f64, f64::INFINITY);
+            for _ in 0..(25.0 / DT) as usize {
                 w.step(&stick(SIDES[5], [0.0; 3], true, true, false), DT);
                 top = top.max(len(w.ship.vel));
+                told = told.max(w.near.brake);
+                near = near.min(w.near.gap);
             }
             let (l, v) = (f.to_local(w.ship.pos), len(w.ship.vel));
-            println!("{deg}: top {top:.0} m/s, now {v:.1} at {l:.0?}");
+            println!("{deg}: top {top:.0} m/s, nearest {near:.1} m, now {v:.1} at {l:.0?}");
             assert!(top > 180.0, "only {top:.0} m/s");
             assert!(unworn(&w), "{deg} {dx} {turn} {off}: hull {}", hull(&w));
-            assert!(v < 30.0, "{deg}: still {v:.0} m/s");
+            assert!(near < 40.0, "{deg}: never nearer than {near:.0} m");
+            let away = len(sub(l, mid)) - round;
+            assert!(v < 30.0 || away > 500.0, "{deg}: {v:.0} m/s, {away:.0} m");
+            assert!(told > 20.0, "{deg}: the devices say only {told:.1} m/s²");
         }
     }
 }

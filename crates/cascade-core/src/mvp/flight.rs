@@ -839,14 +839,14 @@ impl World {
             ]
         };
         // Near walls and ceilings the ship brakes itself (near.rs): coupled only.
-        self.near.brake = 0.0;
+        (self.near.brake, self.near.last_way) = (0.0, false);
         let want = if input.coupled && !input.brake && f > 0.0 {
             self.near_hold(want, main)
         } else {
             want
         };
         let s = &mut self.ship;
-        let hard = input.brake || (self.near.sure && input.coupled);
+        let hard = input.brake || self.near.last_way;
         let jerk = if hard { JERK_BRAKE } else { JERK };
         s.acc = if f > 0.0 {
             slew(s.acc, want, jerk * h)
