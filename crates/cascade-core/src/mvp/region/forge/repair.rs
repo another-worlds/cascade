@@ -231,6 +231,7 @@ impl World {
             "forge_repair_swap" => self.a_repair_swap(a),
             "forge_job_take" => self.a_forge_job_take(a),
             "forge_job_hand" => self.a_job_hand(a),
+            "forge_job_drop" => self.a_forge_job_drop(a),
             _ => return None,
         })
     }
@@ -626,7 +627,7 @@ impl World {
                 continue;
             }
             for (part, h) in &c.parts {
-                if *h < d.repair.from {
+                if *h < d.repair.from && !self.squad_minds(i, part) {
                     one(format!("{}/{part}", c.id), &c.id, part, *h);
                 }
             }
@@ -656,7 +657,9 @@ impl World {
             .map(|(d, j)| {
                 json!({"id": d.id, "node": f.data.node, "org": "pereval", "title": d.title,
                        "text": d.text, "pay": d.pay, "status": j.status, "kind": d.kind,
-                       "module": d.module, "min_q": d.min_q, "car": j.car, "part": j.part,
+                       "module": d.module, "min_q": d.min_q, "car": j.car,
+                       // Which unit is dead the gauges say, not the order.
+                       "part": if d.kind == "weapon" { "" } else { j.part.as_str() },
                        "act": {"kind": "forge_job_take", "id": d.id}})
             })
             .collect();
@@ -682,6 +685,9 @@ impl World {
         if self.region.forge.jobs[i].status != "open" {
             return Err("этот наряд уже взят".into());
         }
+        if d.jobs[i].kind == "weapon" && self.region.forge.order.is_some() {
+            return Err("верстак занят: закончите начатое".into());
+        }
         self.job_begin(i);
         Ok(json!({"job": id, "car": self.region.forge.jobs[i].car}))
     }
@@ -699,6 +705,27 @@ impl World {
             c.name = "Вездеход заказчика".into();
             c.parts.insert(part.clone(), 18);
             car = c.id.clone();
+        }
+        let weapon = d.weapons.get(&d.jobs[i].module);
+        if let Some(w) = weapon.filter(|_| d.jobs[i].kind == "weapon") {
+            part = ["coil", "cell", "barrel"][(n as usize - 1) % 3].to_string();
+            let mut parts = json!({});
+            for (slot, id) in &w.factory {
+                parts[slot.as_str()] = json!({"id": id, "q": super::SHOP_Q, "own": false,
+                                              "dead": *slot == part});
+            }
+            let id = self.thing_make(
+                &w.thing,
+                json!({"name": "Карабин охраны", "quality": super::SHOP_Q,
+                       "module": {"type": "weapon", "weapon": d.jobs[i].module, "parts": parts}}),
+                TLoc::Spot {
+                    place: d.place.clone(),
+                    id: d.spot.clone(),
+                },
+            );
+            if let Some(t) = self.thing(&id) {
+                self.forge_service(&t, Some(d.jobs[i].id.clone()));
+            }
         }
         self.region.forge.jobs[i] = Job {
             id: d.jobs[i].id.clone(),
@@ -738,6 +765,15 @@ impl World {
             .position(|j| j.id == id)
             .ok_or("нет такого наряда")?;
         let j = &d.jobs[i];
+        if self.region.forge.jobs[i].status == "taken" && j.kind == "weapon" {
+            let done = |o: &super::Order| o.job.as_deref() == Some(id) && o.phase == "ready";
+            if !self.region.forge.order.as_ref().is_some_and(done) {
+                return Err("он ещё не стреляет: почините и проверьте".into());
+            }
+            self.job_weapon_away(id, "сдано по наряду");
+            self.job_pay(i)?;
+            return Ok(json!({"job": id, "paid": j.pay}));
+        }
         if self.region.forge.jobs[i].status != "taken" || j.kind != "module" {
             return Err("этот наряд не взят".into());
         }
@@ -769,6 +805,51 @@ impl World {
         self.net_give(&d.node, "modules", 0.07, "наряд верстака");
         self.job_pay(i)?;
         Ok(json!({"job": id, "paid": j.pay}))
+    }
+
+    /// The customer's weapon leaves the bench, and with it every unit that
+    /// was taken off it.
+    fn job_weapon_away(&mut self, id: &str, why: &str) {
+        let of = |o: &super::Order| o.job.as_deref() == Some(id);
+        let o = self.region.forge.order.take_if(|o| of(o));
+        let mut away: Vec<String> = o.and_then(|o| o.thing).into_iter().collect();
+        let loose = |t: &&Thing| {
+            let m = t.module.as_ref();
+            t.kind == "part" && m.is_some_and(|m| m["job"].as_str() == Some(id))
+        };
+        let things = &self.region.person.things;
+        away.extend(things.iter().filter(loose).map(|t| t.id.clone()));
+        for t in away {
+            self.thing_gone(&t, why);
+        }
+    }
+
+    /// `forge_job_drop {id}`: the customer's weapon goes back as it is.
+    fn a_forge_job_drop(&mut self, a: &Value) -> Res<Value> {
+        let p = self.actor_pos(a)?;
+        self.at_terminal_within(p, "forge", 2.8)?;
+        let id = a["id"].as_str().ok_or("нет id")?;
+        let d = self.fdata();
+        let mine = |j: &super::data::JobDef| j.id == id && j.kind == "weapon";
+        let i = d.jobs.iter().position(mine).ok_or("нет такого наряда")?;
+        if self.region.forge.jobs[i].status != "taken" {
+            return Err("этот наряд не взят".into());
+        }
+        self.job_weapon_away(id, "возвращено заказчику");
+        self.region.forge.jobs[i].status = "open".into();
+        self.fact("job_dropped", json!({"job": id}));
+        Ok(json!({"job": id}))
+    }
+
+    /// The debugger empties the bench: a customer's weapon in it is not taken
+    /// yet.
+    pub(crate) fn job_weapon_reset(&mut self) {
+        let d = self.fdata();
+        for (j, run) in d.jobs.iter().zip(&mut self.region.forge.jobs) {
+            if j.kind == "weapon" && run.status == "taken" {
+                run.status = "open".into();
+            }
+        }
     }
 
     fn job_pay(&mut self, i: usize) -> Res<()> {

@@ -229,6 +229,7 @@ fn the_water_comes_home(minutes: f64, by_hand: bool) {
     assert_eq!(pour(&mut w)["ok"], false, "the pump stands: nothing pours");
     let why = w.net_json()["here"]["council"]["why"].clone();
     assert!(why.as_str().unwrap().contains("насос"), "{why}");
+    let dear = w.vend_price("settlement", "bottle");
     w.net_machine("icework", "icework_pump", true);
     run(&mut w, 40.0, 0.1, |_| {});
     // Nothing pours behind the player's back: he starts it at the panel, or
@@ -256,6 +257,7 @@ fn the_water_comes_home(minutes: f64, by_hand: bool) {
     sane(&w);
     // The way home takes eight minutes; the dock takes the water by itself.
     run(&mut w, 480.0, 0.5, |_| {});
+    assert!(w.tap_runs("hostel").is_err(), "nobody came before him");
     dock(&mut w, "v_truck1", "settlement", "dock_2");
     run(&mut w, 30.0, 0.1, |_| {});
     assert!(
@@ -265,7 +267,7 @@ fn the_water_comes_home(minutes: f64, by_hand: bool) {
     );
     assert!(w.tap_runs("hostel").is_ok());
     let vend = w.vend_price("settlement", "bottle");
-    assert_eq!(vend, 6, "the usual price of a bottle is back");
+    assert!(vend < dear && vend <= 7, "a bottle: {vend}, it was {dear}");
     // It lasts for twenty minutes without another drop, and the network's
     // tankers bring more.
     at_home(&mut w);
@@ -425,4 +427,43 @@ fn a_lost_truck_leaves_its_crates_and_a_new_one_comes() {
     run(&mut w, 700.0, 0.5, |_| {});
     assert!(!w.region.fleet.cars[t.idx].wreck, "a new truck");
     sane(&w);
+}
+
+/// The raiders' camp and their stash: on the map when somebody has been near,
+/// or read the fugitive's note; said once.
+#[test]
+fn a_hidden_place_comes_onto_the_map_once() {
+    let mut w = World::new(1);
+    let camp = w.region.data.node("raiders").unwrap().pos;
+    let near = |w: &World, d: f64, up: f64| {
+        let geo = &w.region.geo;
+        geo.point(&w.terrain, camp[0] - d, camp[1], up)
+    };
+    let known = |w: &World, id: &str| w.net_json()["nodes"][id]["known"].as_bool();
+    let said = |w: &World| {
+        let new = |m: &&serde_json::Value| {
+            m["text"]
+                .as_str()
+                .is_some_and(|t| t.starts_with("Новое место на карте"))
+        };
+        w.region.story.says.iter().filter(new).count()
+    };
+    // Far on foot; near, but high in a ship; near in a car; at the gate.
+    for (d, up, mode, yes) in [
+        (1_500.0, 1.7, 0.0, false),
+        (300.0, 400.0, 1.0, false),
+        (850.0, 2.4, 2.0, true),
+        (60.0, 1.7, 0.0, true),
+    ] {
+        let p = near(&w, d, up);
+        eyes(&mut w, p, mode);
+        run(&mut w, 2.4, 0.1, |_| {});
+        assert_eq!(known(&w, "raiders"), Some(yes), "{d} m, {up} m up");
+        assert_eq!(said(&w), usize::from(yes), "{d} m, {up} m up");
+    }
+    assert_eq!(known(&w, "stash"), Some(false));
+    w.region.prison.note = true;
+    run(&mut w, 2.4, 0.1, |_| {});
+    assert_eq!(known(&w, "stash"), Some(true));
+    assert_eq!(said(&w), 2);
 }

@@ -35,6 +35,7 @@ use std::sync::Arc;
 /// The debugger's starts of this part.
 pub const STAGES: &[&str] = &[
     "start", "make", "build", "range", "stand", "pistol", "truck", "garage", "fit", "ship",
+    "broken",
 ];
 /// The quality of everything a shop sells.
 pub const SHOP_Q: i64 = 500;
@@ -73,6 +74,9 @@ pub struct Part {
     /// How exactly the hands led it (0…1) and how many fine fasteners.
     pub lead: f64,
     pub fine: usize,
+    /// It does not work. The page is not told: the two gauges say it.
+    #[serde(skip)]
+    pub dead: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -636,6 +640,14 @@ impl World {
         };
         let (parts, need, buy) = self.forge_plan(&ids)?;
         let job = a["job"].as_str().map(str::to_string);
+        // Only what the taken job asks for is made out of the works' material.
+        if let Some(j) = &job {
+            let mut of = d.jobs.iter().zip(&self.region.forge.jobs);
+            let made = |x: &data::JobDef| x.kind == "module" && x.id == *j && x.module == id;
+            if !of.any(|(x, run)| made(x) && run.status == "taken") {
+                return Err("по этому наряду делают другое".into());
+            }
+        }
         // The parts of a job come from the works.
         let cost: i64 = if job.is_some() {
             0
@@ -1166,6 +1178,9 @@ impl World {
                 if o.parts.iter().any(|p| p.id == CRYSTAL_BOARD) {
                     m["board"] = json!(CRYSTAL_BOARD);
                 }
+                if let Some(j) = &o.job {
+                    m["job"] = json!(j);
+                }
                 "module".to_string()
             }
             _ => {
@@ -1207,6 +1222,9 @@ impl World {
         {
             return Err(format!("не хватает узла: {}", s.name.to_lowercase()));
         }
+        if o.parts.iter().any(|p| p.dead) {
+            return Err("не стреляет: показания не в норме".into());
+        }
         let id = o.thing.clone().ok_or("проверять нечего")?;
         let t = self.thing(&id).ok_or("проверять нечего")?;
         let mut m = t.module.clone().unwrap_or(json!({}));
@@ -1225,7 +1243,7 @@ impl World {
         }
         self.order_mut()?.phase = "ready".into();
         self.fact("forge_made", json!({"thing": id, "g": g, "module": m}));
-        if own {
+        if own && o.job.is_none() {
             self.story_done("own_made");
         }
         Ok(json!({"thing": id, "g": g}))
@@ -1251,6 +1269,9 @@ impl World {
         let o = self.region.forge.order.clone().ok_or("брать нечего")?;
         if o.phase != "ready" {
             return Err("ещё не готово".into());
+        }
+        if o.kind == "service" && o.job.is_some() {
+            return Err("это карабин заказчика: сдайте его на экране".into());
         }
         let id = o.thing.ok_or("брать нечего")?;
         let t = self.thing(&id).ok_or("брать нечего")?;
@@ -1315,6 +1336,13 @@ impl World {
         }
         .filter(|t| t.carried() && d.weapons.contains_key(&t.kind))
         .ok_or("у вас нет оружия, которое можно разобрать")?;
+        self.forge_service(&t, None);
+        Ok(json!({"thing": t.id}))
+    }
+
+    /// A weapon lies opened in the cradle: the player's own, or a customer's.
+    pub(crate) fn forge_service(&mut self, t: &Thing, job: Option<String>) {
+        let d = self.fdata();
         let w = d.weapons.get(&t.kind).cloned().unwrap_or_default();
         let spec = t.module.clone().unwrap_or(Value::Null);
         let mut parts = Vec::new();
@@ -1336,6 +1364,7 @@ impl World {
                 own: p["own"].as_bool().unwrap_or(false),
                 fixed: def.fix.len(),
                 fix: def.fix.len(),
+                dead: p["dead"].as_bool().unwrap_or(false),
                 ..Part::default()
             });
         }
@@ -1353,10 +1382,38 @@ impl World {
             phase: "build".into(),
             parts,
             thing: Some(t.id.clone()),
+            job,
             ..Order::default()
         });
         self.fact("forge_open", json!({"thing": t.id}));
-        Ok(json!({"thing": t.id}))
+    }
+
+    /// The two gauges of the cradle for a customer's weapon: the cell's volts
+    /// and the coil's current. A dead unit in its place shows itself, a
+    /// missing one stops the current.
+    fn forge_gauge(&self) -> Value {
+        let f = &self.region.forge;
+        let Some((o, m)) = f
+            .order
+            .as_ref()
+            .filter(|o| o.kind == "service" && o.job.is_some())
+            .and_then(|o| Some((o, f.data.machines.get(&o.recipe)?)))
+        else {
+            return Value::Null;
+        };
+        let run = f.jobs.iter().find(|j| Some(&j.id) == o.job.as_ref());
+        let Some(c) = run.and_then(|j| m.causes.iter().find(|c| c.id == j.part)) else {
+            return Value::Null;
+        };
+        let stands = |s: &str| o.parts.iter().any(|p| p.slot == s && p.state == "fixed");
+        let whole = ["cell", "coil", "barrel"].iter().all(|s| stands(s));
+        let out = !o.parts.iter().any(|p| p.dead);
+        let volts = if out { m.a.norm } else { c.a };
+        let amps = if out { m.b.norm } else { c.b };
+        json!({"a": if stands("cell") { volts } else { 0 }, "b": if whole { amps } else { 0 },
+               "whole": whole, "out": out, "ok": whole && out,
+               // What they showed when it came: a player may look at it again.
+               "was": [c.a, c.b], "symptom": c.symptom})
     }
 
     /// `forge_strip {slot}`: a part off the opened weapon, into the hand.
@@ -1374,6 +1431,10 @@ impl World {
         if slot == "body" {
             return Err("корпус держит всё остальное".into());
         }
+        // The coil is not touched under current: the cell comes out first.
+        if slot == "coil" && o.parts.iter().any(|p| p.slot == "cell") {
+            return Err("катушка под током: сначала снимите ячейку".into());
+        }
         let p = o
             .parts
             .iter()
@@ -1390,10 +1451,18 @@ impl World {
             }
         }
         let def = d.parts.get(&p.id).ok_or("нет такой детали")?;
+        let place = |s: &data::SlotDef| s.slot == slot;
+        let place = (d.weapons.get(&o.recipe)).and_then(|w| w.slots.iter().find(|s| place(s)));
+        let name = match place {
+            Some(s) if p.dead => format!("{}: не работает", s.name),
+            _ => def.name.clone(),
+        };
         let id = self.thing_make(
             "part",
-            json!({"name": def.name, "g": def.g, "quality": p.q,
-                   "module": {"type": "part", "part": p.id, "q": p.q, "own": p.own, "by": "вы"}}),
+            json!({"name": name,
+                   "g": def.g, "quality": p.q,
+                   "module": {"type": "part", "part": p.id, "q": p.q, "own": p.own, "by": "вы",
+                              "dead": p.dead, "job": o.job}}),
             TLoc::Gone,
         );
         self.thing_give(&id);
@@ -1416,7 +1485,12 @@ impl World {
             .ok_or("сначала положите оружие в ложемент")?;
         let w = d.weapons.get(&o.recipe).cloned().unwrap_or_default();
         let part_of = |t: &Thing| -> Option<String> {
-            let id = t.module.as_ref()?["part"].as_str()?.to_string();
+            let m = t.module.as_ref()?;
+            let id = m["part"].as_str()?.to_string();
+            let strange = m["job"].is_string() && m["job"].as_str() != o.job.as_deref();
+            if m["dead"] == true || strange {
+                return None;
+            }
             let slot = &d.parts.get(&id)?.slot;
             let ok = w
                 .slots
@@ -1437,6 +1511,9 @@ impl World {
                 .cloned(),
         }
         .ok_or("нет детали на свободное место")?;
+        if t.module.as_ref().is_some_and(|m| m["dead"] == true) {
+            return Err("этот узел не работает: нужен новый".into());
+        }
         let id = part_of(&t).ok_or("эта деталь сюда не встаёт")?;
         let def = d.parts.get(&id).ok_or("нет такой детали")?.clone();
         let m = t.module.clone().unwrap_or_default();
@@ -1583,6 +1660,9 @@ impl World {
             .unwrap_or("")
             .to_string();
         let def = d.modules.get(&id).ok_or("это не модуль")?;
+        if t.module.as_ref().is_some_and(|m| m["job"].is_string()) {
+            return Err("сделано по наряду: сдайте на экране верстака".into());
+        }
         let target = self.fit_target(a["car"].as_str(), p, &def.target)?;
         let spot = TLoc::Spot {
             place: format!("fit:{target}"),
@@ -2067,7 +2147,8 @@ impl World {
         json!({
             "t": self.t,
             "bench": {"order": f.order, "stock": stock, "prices": prices,
-                      "arm_fee": d.arm.fee, "result": result, "spares": spares},
+                      "arm_fee": d.arm.fee, "result": result, "spares": spares,
+                      "gauge": self.forge_gauge()},
             "stand": stand, "range": f.range, "fitted": fitted,
             "gun": self.forge_gun("carbine"), "pistol": self.forge_gun("pistol"),
             "pistol_battery": f.pistol, "pistol_parts": self.forge_gun_thing("pistol").and_then(|t| t.module.as_ref()).map(|m| m["parts"].clone()),
@@ -2097,23 +2178,22 @@ impl World {
         self.region.forge.order = None;
         self.region.forge.stand = None;
         self.region.forge.range = Range::default();
+        self.job_weapon_reset();
         self.region.person.things.retain(|t| {
             !matches!(t.loc, TLoc::Hand | TLoc::Hands)
                 && !(t.carried() && t.kind == "ingot")
                 && !matches!(&t.loc, TLoc::Spot { place, .. } if *place == self.region.forge.data.place)
         });
         match stage {
-            // Before the camp's board: the story is there to be taken.
+            // Before the camp's board: the story has begun, its job waits to be taken.
             "start" => {
                 if let Some(i) = self.region.story.index("forge") {
                     self.region.story.runs[i] = super::story::Run {
                         status: "open".into(),
                         ..Default::default()
                     };
-                    if self.region.story.active == Some(i) {
-                        self.region.story.active = None;
-                    }
                 }
+                let _ = self.story_begin("forge");
                 return Some(Ok(json!({"place": "camp", "terminal": "camp_jobs"})));
             }
             "make" => {
@@ -2169,6 +2249,12 @@ impl World {
                 }
             }
             "truck" | "garage" => return Some(self.repair_setup(stage)),
+            // A guard's carbine that does not fire, in the cradle.
+            "broken" => {
+                let is = |j: &data::JobDef| j.kind == "weapon";
+                let i = self.region.forge.data.jobs.iter().position(is);
+                self.job_begin(i.unwrap_or(0));
+            }
             _ => return None,
         }
         Some(Ok(json!({"place": self.region.forge.data.place})))

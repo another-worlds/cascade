@@ -63,6 +63,8 @@ are poses in the frame of the vehicle or the place.
 | `…/region/story.rs`, `crates/cascade-core/data/mvp-stories.json` | the stories' steps |
 | `apps/mvp/src/region/index.mjs` | the page's hub: static data, state at 5 Hz, hooks of the parts |
 | `…/src/region/places.mjs`, `look.mjs` | building the places of the district |
+| `…/src/region/look2.mjs`, `looks/*.mjs`, `models/looks_light.*` | the inn, «Кордон», «Семь ветров», «Ржавая», «Колесо» and the relay: parts built in code (`looks/build.mjs`), their light baked into the corners. After a change of a look run `node apps/mvp/tools/bake-looks.mjs --only=<place>` (`--check` says what is out of date) |
+| `…/src/region/place-sounds.mjs` | the sounds of the places: doors, the air of the rooms and their echo, the things of a look (`B.sounds`) |
 | `…/src/region/roads.mjs` | the ribbons, signs and posts of the roads |
 | `…/src/region/ground.mjs`, `geo.mjs` | the ground frame, coordinates |
 | `…/src/region/vehicles.mjs` | placing and driving vehicles |
@@ -117,6 +119,8 @@ Other parts talk through these calls (each owner keeps the signature):
 | `net_trucks() -> Vec<NetTruck {id, idx, road, s, from, to, good, units}>`, `net_truck_stop(id, bool)` | net | the trucks on the roads now; one stands at gunpoint or goes on |
 | `law_crime(kind, org, at: V3, how: &str)` | law | something forbidden was done; law looks for witnesses |
 | `law_rep(org, delta, why)`, `law_rep_of(org) -> i64` | law | reputation −1000…1000 |
+| `law_fair(node, price)`, `law_price_k(org)`, `law_refuses(org)`, `law_no_lend(org)` | law | what a name costs: the price for this player, who does not trade, who does not lend a vehicle |
+| `law_meets(car) -> bool` | law | a passing patrol of the garrison: it knew the player and has said its own word |
 | `prison_begin(sentence_s)`, `prison_merit(seconds, why)`, `prison_holds() -> bool` | prison | the law hands the player over; work shortens the sentence |
 | `law_release(how)` (`served`, `escaped`), `law_records() -> [(id, what)]`, `law_erase(id)` | law | what the prison and the hack do to the law |
 | `thing_make(kind, extra: Value, loc) -> String`, `thing_in_hand() -> Option<Thing>`, `thing_drop_all_to(…)` | person | things |
@@ -157,7 +161,11 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
             veins: {'place/spot': {rev, gone: [lump]}}, mined, held },   // rev: the face changed, ask `labour_look`
   forge:  { benches: {…}, items: [{id, kind: 'module'|'weapon', …}], jobs: […], repairs: […] },
   law:    { rep: {org: n}, rank: {org: name}, wanted: {org: 0…3}, fine, crimes: […],
-            status: 'free'|'wanted'|'arrest'|'transport'|'prison'|'escaped', sentence_s, left_s },
+            status: 'free'|'wanted'|'arrest'|'transport'|'prison'|'escaped', sentence_s, left_s,
+            price: {org: k}, moved: {org: {d, why, t}}, link, relay_off,       // k: the shops' price for this name
+            report: {witness, id, kind, place, pos, left_s, total_s, price, talk, others} | null,   // the one that comes through first
+            calling: [{id, place, left_s}], said: {n, who, a, b, tone, at},   // who speaks into the wristband; the last word of the law
+            patrol: {state: 'call'|'search'|'order'|'chase'|'arrest'|'board'|'ride'|'gate'|'leave', cars: [id], dist, sees, eta_s, left_s, yield, officer, door, way_left_m} | null },
   squads: { groups: [{id, side, kind, x, z, state, alive, members}], convoy?,
             raids: [{id, name, road, x, z, phase: 'warn'|'fight'|'rob'|'leave'|'over', outcome, foes, help, to, text}],
             patrols: [{id, name, group, phase, car, x, z}] },
@@ -196,6 +204,14 @@ and goes into a thing, a stock or the shop's floor.
 | `labour_job {job, quit?, wrist?}` | a norm of a node, taken at its board; what is done counts by itself, a full one pays and opens again after 7 minutes |
 
 A chunk and an ingot remember their origin: `module: {vein, by: 'player', …}`.
+
+The law's acts: `law_pay {record?}` at a `law` terminal, on the wristband or to
+the patrol; `law_talk {how: 'pay'|'threat', armed?}` beside a witness who
+reports; `law_surrender {}` while the patrol sees the player; `law_relay {}` at
+the box of the relay: no reports for ten minutes. A crime that nobody saw or
+reported leaves no record. The way from the first look at «Оранжереи» to the
+cell of «Тишина» is one function for every bot: `storyToCell(bot)` of
+`tools/law-way.mjs`.
 
 A `thing`: `{id, kind, name, g, ml?, ml_max?, charge?, good?, quality?, module?,
 loc: {at: 'hand'|'hands'|'belt'|'pack'|'sling'|'hip'|'back'|'world'|'locker'|'spot', …}, pos?}`.

@@ -93,8 +93,10 @@ impl World {
         }
         let car = self.region.squads.cfg.convoy.car.clone();
         let ok = match stage {
+            // Before the garrison's board: the story has begun, its job waits to be taken.
             "start" => {
                 self.squads_none();
+                let _ = self.story_begin("convoy");
                 Some(json!({"car": car}))
             }
             "ambush" | "driver" => self.convoy_at(200.0).map(|()| {

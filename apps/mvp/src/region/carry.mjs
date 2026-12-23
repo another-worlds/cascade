@@ -6,12 +6,20 @@
 // a thing, it comes into them from where it stood, and they set it down where
 // it will stand; for a button, a wheel or a bolt they go to the very point.
 import * as THREE from 'three';
+import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {placeMove} from './hands/moves.mjs';
 import {carryPose, SMALL} from './hands/rig.mjs';
 import {touchOf} from './hands/touch.mjs';
 import {ease, clamp} from './machine.mjs';
 
 const FORE = new THREE.Vector3(0, 0, 1);
+const shells = new Map();
+/** The shell of the outline where a thing of ours would stand (hands/ghost.mjs). */
+function boxOf([w, h, d]) {
+  const key = [w, h, d].join();
+  if (!shells.has(key)) shells.set(key, new RoundedBoxGeometry(w, h, d, 2, Math.min(0.02, h * 0.2)).translate(0, h / 2, 0));
+  return shells.get(key);
+}
 
 export function createCarry(R) {
   const makers = [];
@@ -42,7 +50,7 @@ export function createCarry(R) {
       for (const c of e.group.children) c.visible = false;
       Object.assign(w, {mid: w.mid ?? 0, small: w.small ?? 1, hold: w.hold ?? [0, 0, 0], k: e.where === 'hand' ? w.small ?? 1 : 1, shown: -1, lit: false, laying: false});
       e.group.add(w.inner);
-      if (w.size) e.size = w.size;
+      if (w.size) { e.size = w.size; e.group.userData.thing.shape = boxOf(w.size); }
       apply(w);
     }
     worn.set(e.group, w);

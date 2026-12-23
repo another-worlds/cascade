@@ -4,6 +4,7 @@
 // colour), a gun on a ring behind the driver. Numbers: data/mvp-region.json,
 // vehicles.buggy.
 import {SIGNS, wheel, suspension, fender, seat, yoke, pedals, lever, lampRound, lampBar, rail, bolts, handle, statusLamp, towHook, bent, torn, charm, screws, rounded, rrect, mad, norm} from './parts.mjs';
+import {crew} from './crew.mjs';
 import {both, screenBox} from './shapes.mjs';
 
 export const EYE = [-0.4, 1.4, -0.2];
@@ -173,6 +174,7 @@ function inside(s) {
   }, true);
   seat(s, [-0.4, 0.72, 0.06], {w: 0.48, d: 0.46, h: 0.58, base: 0.28, tilt: 16}); seat(s, [0.4, 0.72, 0.06], {w: 0.48, d: 0.46, h: 0.58, base: 0.28, tilt: 16, accent: 'accent'});
   yoke(s, [-0.4, 0.968, -0.54], {tilt: 30, w: 0.35, column: 0.24, badge: 'jackal'}); pedals(s, [-0.4, 0.80, -0.86]);
+  crew(s, [-0.4, 0.72, 0.06], {eye: EYE, floor: 0.28, pedals: [-0.4, 0.80, -0.86], badge: 'jackal'});
 }
 
 /** The gun on its ring: a shield of two plates, grips, a sight. */

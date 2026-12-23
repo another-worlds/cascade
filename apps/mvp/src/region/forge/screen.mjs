@@ -89,12 +89,12 @@ export function createForgeScreen(R, bench) {
   // ---- what the bench can make
   function open(t, id) {
     const s = t.st;
-    s.recipe = id; s.opts = data.weapons[id] ? {...data.weapons[id].start} : {};
+    s.recipe = id; s.job = null; s.opts = data.weapons[id] ? {...data.weapons[id].start} : {};
   }
   function list(ui, t, C) {
     const W = 604, tile = (id, x, y, name, sub, right, accent) => ui.button({id: `r:${id}`, x, y, w: W, h: 98, text: name, sub, right, accent, size: 42, hint: `открыть: ${name}`, onPress: () => open(t, id)});
     const own = pieces('alloy').filter((p) => p.module?.by === 'player').length;
-    Object.entries(data.weapons).forEach(([id, w], i) => tile(id, 28 + i * (W + 16), 190, w.name, `${id === 'carbine' ? 'шесть узлов на выбор' : 'тихий, на бедре'}${own ? ' · из своих слитков' : ''}`, '', own > 1 && id === 'carbine'));
+    Object.entries(data.weapons).forEach(([id, w], i) => tile(id, 28 + i * (W + 16), 190, w.name, `${id === 'carbine' ? (own ? '6 узлов' : 'шесть узлов на выбор') : (own ? 'на бедре' : 'тихий, на бедре')}${own ? ' · из своих слитков' : ''}`, '', own > 1 && id === 'carbine'));
     ui.text('Модули', 34, 338, 40, C.dim, {weight: 700}); ui.rect(200, 324, ui.w - 228, 3, C.line);
     Object.entries(data.modules).forEach(([id, m], i) => {
       const v = Math.round((changesOf(data, {module: id})[0][1] - 1) * 100);
@@ -194,12 +194,31 @@ export function createForgeScreen(R, bench) {
       opts.forEach((id, j) => ui.button({id: `s:${sl.slot}:${id}`, x: 236 + j * k, y, w: k - 10, h: 54, text: data.parts[id].short, right: `${sp[id] ?? '—'} кр`, size: 37, align: 'left', pad: 20, accent: true, disabled: R.wallet() < (sp[id] ?? 0), hint: diffOf(was, numbersOf(data, o.recipe, full({...has, [sl.slot]: {id, q: SHOP}}))) || `узел с полки: ${data.parts[id].name}`, onPress: () => act(t, 'forge_spare', {part: id}, 'Узел на мате: ведите к гнезду')}));
     });
     ui.rect(28, 618, ui.w - 56, 2, C.line);
+    if (st().bench.gauge) return gauges(ui, C, st().bench.gauge, data.machines[o.recipe]);
     grid(ui, C, 618, was, n, mass(base), mass(full(has)));
+  }
+  /** A customer's weapon: what its two gauges showed and what the pairs mean. */
+  function gauges(ui, C, ga, m) {
+    const v = ga.ok ? [m.a.norm, m.b.norm] : ga.was;
+    [m.a, m.b].forEach((x, i) => {
+      const X = 34 + i * 270;
+      ui.text(x.name, X, 656, 36, C.dim, {weight: 600, max: 250});
+      ui.text(`${v[i]} ${x.unit}`, X, 726, 66, v[i] === x.norm ? COLS.good : COLS.bad, {weight: 700});
+      ui.text(`норма ${x.norm}`, X, 774, 34, C.dim);
+    });
+    ui.rect(566, 634, 2, 148, C.line);
+    m.causes.forEach((c, i) => {
+      const y = 664 + i * 52;
+      ui.text(`${c.a} ${m.a.unit} и ${c.b} ${m.b.unit}`, 596, y, 38, C.text, {weight: 700});
+      ui.text(low(c.name), 846, y, 38, C.dim, {weight: 600, max: 400});
+    });
   }
   function progress(ui, t, C, o) {
     if (o.kind === 'service' && o.phase === 'build') return service(ui, t, C, o);
     const n = o.parts.length, h = Math.min(66, 400 / n);
-    ui.text(bench.next().say, 34, 234, 46, C.cyan, {weight: 700, max: ui.w - 68});
+    const nx = bench.next(), job = o.kind === 'service' && (st().jobs ?? []).find((j) => j.id === o.job);
+    ui.text(nx.here ?? nx.say, 34, 234, 46, C.cyan, {weight: 700, max: ui.w - 68});
+    if (job) ui.button({id: 'hand', x: 28, y: 712, w: 700, h: 76, text: 'Сдать заказчику', right: `${job.pay} кр`, size: 42, accent: true, onPress: () => act(t, 'forge_job_hand', {id: job.id}, `Заказ сдан, ${job.pay} кр`)});
     o.parts.forEach((p, i) => {
       const y = 254 + i * h, on = p.state === 'fixed';
       ui.rect(28, y + 2, ui.w - 56, h - 6, on ? '#0f2a1f' : C.panel, 8);
@@ -238,17 +257,21 @@ export function createForgeScreen(R, bench) {
 
   // ---- paid orders
   function orders(ui, t, C, jobs) {
-    ui.list('jobs', 28, 192, ui.w - 56, 590, jobs, 194, (j, x, y, w) => {
-      ui.rect(x, y + 4, w, 184, j.status === 'taken' ? C.panel2 : C.panel, 10);
-      ui.text(j.title, x + 26, y + 56, 44, C.text, {weight: 700, max: w - 380}); ui.text(`${j.pay} кр`, x + w - 26, y + 58, 48, C.green, {align: 'right', weight: 700});
-      ui.wrap(j.text, x + 26, y + 104, w - 390, 34, C.dim, {lines: 3});
-      const B = {x: x + w - 330, y: y + 88, w: 304, h: 84, size: 42, align: 'center', accent: true};
-      if (j.status === 'open') ui.button({...B, id: `take:${j.id}`, text: 'Взять', onPress: () => act(t, 'forge_job_take', {id: j.id}, j.kind === 'repair' ? 'Машина ждёт во дворе, место 3' : 'Заказ ваш: соберите и сдайте')});
+    ui.list('jobs', 28, 192, ui.w - 56, 590, jobs, 147, (j, x, y, w) => {
+      ui.rect(x, y + 3, w, 140, j.status === 'taken' ? C.panel2 : C.panel, 10);
+      ui.text(j.title, x + 26, y + 48, 42, C.text, {weight: 700, max: w - 380}); ui.text(`${j.pay} кр`, x + w - 26, y + 50, 46, C.green, {align: 'right', weight: 700});
+      ui.wrap(j.text, x + 26, y + 90, w - 390, 34, C.dim, {lines: 2});
+      const B = {x: x + w - 330, y: y + 64, w: 304, h: 72, size: 42, align: 'center', accent: true};
+      if (j.status === 'open') ui.button({...B, id: `take:${j.id}`, text: 'Взять', disabled: j.kind === 'weapon' && !!order(), hint: j.kind === 'weapon' && order() ? 'сначала закончите начатое на верстаке' : `взять: ${low(j.title)}`, onPress: () => { const r = act(t, 'forge_job_take', {id: j.id}, {repair: 'Машина ждёт во дворе, место 3', weapon: 'Карабин в ложементе верстака'}[j.kind] ?? 'Заказ ваш: соберите и сдайте'); if (r.ok && j.kind === 'weapon') t.st.tab = 'make'; return r; }});
+      else if (j.status === 'taken' && j.kind === 'weapon') {
+        if (order()?.phase === 'ready') ui.button({...B, id: `hand:${j.id}`, text: 'Сдать', onPress: () => act(t, 'forge_job_hand', {id: j.id}, `Заказ сдан, ${j.pay} кр`)});
+        else ui.button({...B, id: `drop:${j.id}`, text: 'Отказаться', accent: false, hint: 'вернуть карабин как есть', onPress: () => act(t, 'forge_job_drop', {id: j.id}, 'Карабин вернули охране')});
+      }
       else if (j.status === 'taken' && j.kind === 'module') {
         const has = (st().items ?? []).some((c) => c.module?.module === j.module && (c.module?.q ?? SHOP) >= (j.min_q ?? 0));
         if (has) ui.button({...B, id: `hand:${j.id}`, text: 'Сдать', onPress: () => act(t, 'forge_job_hand', {id: j.id}, `Заказ сдан, ${j.pay} кр`)});
         else ui.button({...B, id: `make:${j.id}`, text: 'Собрать', disabled: !!order(), onPress: () => { t.st.tab = 'make'; open(t, j.module); t.st.job = j.min_q ? null : j.id; }});
-      } else ui.text(j.status === 'taken' ? 'в работе: двор, место 3' : 'сдан', x + w - 26, y + 140, 36, j.status === 'taken' ? C.amber : C.green, {align: 'right'});
+      } else ui.text(j.status === 'taken' ? 'в работе: двор, место 3' : 'сдан', x + w - 26, y + 112, 36, j.status === 'taken' ? C.amber : C.green, {align: 'right'});
     });
   }
 }
