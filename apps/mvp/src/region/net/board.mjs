@@ -7,7 +7,7 @@
 //     status: 'open'|'taken'|'done'|'failed', steps?, act: {kind, …},
 //     button?, drop?: {kind, …}}]
 // `node` is a node's id or a subplace's.
-import {COL, icon, goodIcon, credits, groups, metres, span, crates, cap1, DANGER, DANGER_COL} from './kit.mjs';
+import {COL, icon, goodIcon, credits, groups, metres, span, cap1, DANGER, DANGER_COL} from './kit.mjs';
 
 const PARTS = ['labour', 'shift', 'squads', 'forge', 'law', 'prison', 'person'];
 const LX = 24, TOP = 122, LW = 596, ROW = 112, DX = 636, DW = 620, PX = 664, PW = 564;
@@ -24,13 +24,13 @@ export function boardPage(R, K) {
     for (const s of st.story?.list ?? []) {
       if (!(s.boards ?? []).some((b) => here.has(b)) || s.status === 'locked') continue;
       const rep = Object.entries(s.reward?.rep ?? {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])[0];
-      out.push({key: `s:${s.id}`, kind: 'story', rank: s.status === 'done' ? 9 : 0, title: s.title, org: s.org, text: s.text, pay: s.reward?.credits ?? 0, rep: rep ? [rep[0], rep[1]] : null, minutes: s.minutes, status: s.status === 'active' ? 'active' : s.status === 'done' ? 'done' : 'open', steps: s.steps,
+      out.push({key: `s:${s.id}`, kind: 'story', rank: s.status === 'done' ? 9 : 0, title: s.title, org: s.org, text: s.text, pay: s.reward?.credits ?? 0, rep: rep ? [rep[0], rep[1]] : null, minutes: s.minutes, status: s.asks ? 'open' : s.status === 'active' ? 'active' : s.status === 'done' ? 'done' : 'open', steps: s.steps,
         take: () => { const r = R.act('story_take', {story: s.id}, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, `Взято: ${s.title}. Браслет поведёт`); return r; }});
     }
     for (const part of PARTS) for (const j of st[part]?.jobs ?? []) {
-      if (!here.has(j.node) || j.status === 'done' || j.status === 'failed') continue;
+      if (!here.has(j.board ?? j.node) || j.status === 'done' || j.status === 'failed') continue;
       const send = (a, text) => () => { const {kind, ...o} = a; const r = R.act(kind, o, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, r.text ?? text); return r; };
-      out.push({key: `p:${part}:${j.id}`, kind: 'work', rank: j.status === 'taken' ? 1 : 2, title: j.title, org: j.org, text: j.text, pay: j.pay, payNote: j.pay_note, rep: j.rep ? [j.org, j.rep] : null, minutes: j.minutes, status: j.status ?? 'open', steps: j.steps ?? [], button: j.button,
+      out.push({key: `p:${part}:${j.id}`, kind: 'work', rank: j.status === 'taken' || j.status === 'active' ? 1 : 2, title: j.title, org: j.org, text: j.text, pay: j.pay, payNote: j.pay_note, rep: j.rep ? [j.org, j.rep] : null, minutes: j.minutes, status: j.status ?? 'open', steps: j.steps ?? [], button: j.button,
         take: j.act ? send(j.act, `Взято: ${j.title}`) : null, drop: j.drop ? send(j.drop, 'Отказ принят') : null});
     }
     for (const j of st.net?.jobs ?? []) {
@@ -131,4 +131,3 @@ export function boardPage(R, K) {
     },
   };
 }
-void crates;

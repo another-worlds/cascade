@@ -7,12 +7,18 @@
 //   hush    out of the rover and to the witness in time: money, no record
 //   desk    at the law's desk: one record paid, then the rest, the reputation
 //   run     drives on when told to stop: shots at the wheels
+//   story   (--from=story) the story «Тишина» in one run: the card of the start
+//           screen → the theft → the patrol → the ride → the intake → the cell;
+//           story-prison.mjs goes on from there in the same page (law-way.mjs)
 //
-// Usage: node tools/route-law.mjs BUILD_DIR OUT_DIR [--only=theft] [--shots=0]
+// Usage: node tools/route-law.mjs BUILD_DIR OUT_DIR [--only=theft] [--from=story] [--shots=0]
 // Out: OUT_DIR/route-law.json and pictures; exit code 1 when a check fails.
 import {runBot} from './region-bot.mjs';
+import {storyToCell, crime, giveUp, toTheGate} from './law-way.mjs';
 
 runBot('route-law', async ({opt, log, check, shot, ev}) => {
+  const bot = {ev, log, check, shot};
+  if (opt.from === 'story') { await storyToCell(bot); return; }
   const on = (n) => !opt.only || opt.only.split(',').includes(n);
   await ev(() => {
     const B = window.__bot, {M, R, g} = B;
@@ -32,108 +38,11 @@ runBot('route-law', async ({opt, log, check, shot, ev}) => {
     };
   });
 
-  /** From the cuffs to the prison's gate: the same way after any arrest. */
-  async function toTheGate(tag) {
-    const a = await ev(() => {
-      const B = window.__bot, {M, g, R} = B, w0 = B.jumps0();
-      const t = B.until(() => B.law().patrol?.state === 'board', 60, () => { if (R.vehicles.riding && B.law().patrol?.officer?.act === 'out' && !g.anim) M.input({KeyY: true}); else M.input({KeyY: false}); });
-      M.input({KeyY: false});
-      return {t, status: B.law().status, sentence: B.law().sentence_s, mode: R.law.cast.mode, carried: (R.st.person?.belt ?? []).filter(Boolean).length, jumps: B.jumps0() - w0};
-    });
-    log(`${tag}: cuffed`, a);
-    check(`${tag}: the officer walks up and cuffs`, a.t != null && a.mode === 'cuffed' && a.jumps === 0, a);
-    await ev(() => { window.__bot.M.advance(1.2); });
-    await shot(`${tag}-cuffed`);
-    const b = await ev(() => {
-      const B = window.__bot, {M, g, R} = B, w0 = B.jumps0(), e0 = B.G.eyeWorld();
-      const t = B.until(() => R.vehicles.riding?.seat === 2 && !g.anim, 50);
-      const e = B.G.eyeWorld();
-      M.advance(0.5);
-      const c = R.vehicles.riding?.car;
-      return {t, walked: +Math.hypot(...e.map((v, i) => v - e0[i])).toFixed(1), car: c?.id, status: B.law().status, jumps: B.jumps0() - w0};
-    });
-    log(`${tag}: in the car`, b);
-    check(`${tag}: led on foot to the rear door and seated`, b.t != null && b.status === 'transport' && b.jumps === 0, b);
-    const no = await ev(() => { const B = window.__bot; B.key('KeyY'); return {riding: !!B.R.vehicles.riding, last: B.R.log.at(-1)}; });
-    check(`${tag}: the door is locked on the way`, no.riding && no.last.kind === 'vehicle_leave' && !no.last.ok, no);
-    await shot(`${tag}-ride`);
-    const c = await ev(() => {
-      const B = window.__bot, {M, R, g} = B, w0 = B.jumps0(), said = [];
-      let far = 0, was = R.vehicles.riding.car.pos.slice(), top = 0, n0 = B.M.facts?.length;
-      void n0;
-      const t = B.until(() => B.law().status !== 'transport', 230, () => {
-        const c = R.vehicles.riding?.car; if (!c) return;
-        far += Math.hypot(...c.pos.map((v, i) => v - was[i])); was = c.pos.slice(); top = Math.max(top, Math.abs(c.v));
-        const l = g.toast && g.t < g.toast.until ? g.toast.a : null;
-        void l;
-        const m = R.story.line?.name; void m;
-      });
-      void said;
-      return {t, metres: Math.round(far), top: +top.toFixed(1), status: B.law().status, state: B.law().patrol?.state, jumps: B.jumps0() - w0};
-    });
-    log(`${tag}: the ride`, c);
-    check(`${tag}: a real ride by road to the prison`, c.t != null && c.t < 200 && c.metres > 200 && c.status === 'prison' && c.jumps === 0, c);
-    const d = await ev(() => {
-      const B = window.__bot, {M, R, g} = B, w0 = B.jumps0();
-      const t = B.until(() => !R.vehicles.riding && !g.anim, 9);
-      M.advance(1);
-      return {t, frame: g.frame.id, at: g.body.pos.map((v) => +v.toFixed(1)), prison: R.st.prison?.phase, left: Math.round(R.st.prison?.left_s ?? 0), jumps: B.jumps0() - w0, mode: R.law.cast.mode};
-    });
-    log(`${tag}: at the gate`, d);
-    check(`${tag}: out at the gate, the prison takes over`, d.t != null && d.prison === 'intake' && d.jumps === 0 && !d.mode, d);
-    await shot(`${tag}-gate`);
-  }
-
   if (on('theft')) {
-    const a = await ev(() => {
-      const B = window.__bot, {R} = B;
-      B.jump('story-prison');
-      const lines = B.lines();
-      return {lines, status: B.law().status};
-    });
-    log('at the farm', a);
-    check('the farm\'s rover is one key away', /за руль/.test(a.lines?.[0] ?? ''), a);
-    await shot('farm');
-    const b = await ev(() => {
-      const B = window.__bot, {M, R, g} = B;
-      B.key('KeyE'); M.advance(1.6);
-      const t = B.until(() => B.law().report, 6);
-      return {t, riding: R.vehicles.riding?.id, seat: R.vehicles.riding?.seat, report: B.law().report, lines: B.lines(), calls: [...R.law.cast.calls.keys()], g: !!g.anim};
-    });
-    log('the theft is seen', b);
-    check('the loader sees it and reports', b.riding === 'v_farm1' && b.report?.witness === 'Бен Ортега' && b.calls.includes('farm_loader'), b);
-    await ev(() => { const B = window.__bot, q = B.law().report; B.sitLook(q.pos); B.M.input({Mouse2: true}); B.M.advance(0.7); });
-    await shot('witness-from-the-seat');
-    const c = await ev(() => {
-      const B = window.__bot, {M, R} = B;
-      M.input({Mouse2: false});
-      const t = B.until(() => B.law().crimes.length, 16);
-      M.advance(0.3);
-      const l = B.law();
-      return {t, crime: l.crimes[0], level: l.level, status: l.status, patrol: l.patrol, rep: l.rep.kupol, story: R.st.story?.list?.find((s) => s.id === 'prison')?.steps?.map((s) => [s.id, s.done])};
-    });
-    log('written down', c);
-    check('a report becomes a record of the second level', c.crime?.kind === 'car_theft' && c.level === 2 && c.status === 'wanted' && c.rep < 0, c);
-    check('the patrol sets off', c.patrol?.state === 'call' && c.patrol.eta_s > 5, c.patrol);
-    await ev(() => { window.__bot.M.advance(0.4); });
-    await shot('recorded');
-    const d = await ev(() => {
-      const B = window.__bot, {M, R} = B, t = B.until(() => ['order', 'arrest'].includes(B.law().patrol?.state), 170);
-      M.advance(0.5);
-      const c = R.vehicles.byId(B.law().patrol.cars[0]);
-      B.sitLook(R.vehicles.toSys(c, [0, 1.2, 0])); M.advance(0.4);
-      return {t, state: B.law().patrol?.state, dist: B.law().patrol?.dist, siren: !!(c.flags & 64), lines: B.lines()};
-    });
-    log('the order', d);
-    check('the patrol comes by road with the siren and orders to stop', d.t != null && d.siren && /остановите|стойте|вас видит|Не двигайтесь/i.test(d.lines?.[0] ?? ''), d);
-    await shot('order');
-    const e = await ev(() => {
-      const B = window.__bot, {M} = B;
-      M.input({KeyR: true}); M.advance(1.7); M.input({KeyR: false}); M.advance(0.3);
-      return {status: B.law().status, last: B.R.log.filter((x) => x.kind === 'law_surrender').at(-1)};
-    });
-    check('R held at the wheel gives up', e.status === 'arrest' && e.last?.ok, e);
-    await toTheGate('theft');
+    await ev(() => { window.__mvp.debug.jump('story-prison'); });
+    await crime(bot, 'theft');
+    await giveUp(bot, 'theft');
+    await toTheGate(bot, 'theft');
   }
 
   if (on('foot')) {
@@ -151,7 +60,7 @@ runBot('route-law', async ({opt, log, check, shot, ev}) => {
     log('surrendered', c);
     check('H held gives up', c.status === 'arrest' && !!c.officer, c);
     await shot('officer');
-    await toTheGate('foot');
+    await toTheGate(bot, 'foot');
   }
 
   if (on('hush')) {
@@ -206,16 +115,33 @@ runBot('route-law', async ({opt, log, check, shot, ev}) => {
       B.key('KeyE'); M.advance(1.6);
       B.until(() => B.law().patrol?.state === 'call', 25);
       const t = B.until(() => B.law().patrol?.state === 'order', 170);
-      // Away along the yard and out: the throttle is held.
-      M.input({KeyW: true});
-      const c = B.until(() => B.law().patrol?.state === 'chase', 40);
-      const s0 = R.vehicles.riding?.car, w0 = s0 ? R.vehicles.st(s0.id).parts : null;
-      const s = B.until(() => { const c = R.vehicles.riding?.car; return c && Object.entries(R.vehicles.st(c.id).parts).some(([k, v]) => k.startsWith('wheel') && v < 70); }, 60);
-      M.input({KeyW: false});
-      return {t, c, s, crimes: B.law().crimes.map((x) => x.kind), w0, parts: R.vehicles.riding ? R.vehicles.st(R.vehicles.riding.id).parts : null, lines: B.lines(), v: R.vehicles.riding?.car.v, g: g.frame.id};
+      // Away past them over the open ground, by the keys: W held, A and D to the next point.
+      const way = [[-2203, 1236], [-2150, 1220], [-1900, 1222], [-1400, 1232], [-900, 1240]];
+      B.flee = () => {
+        const c = R.vehicles.riding?.car; if (!c) return M.input({KeyW: false, KeyA: false, KeyD: false});
+        const me = R.geo.xz(c.pos), f = R.vehicles.toSys(c, [0, 0, -10]), h = R.geo.xz(f);
+        while (way.length > 1 && Math.hypot(way[0][0] - me[0], way[0][1] - me[1]) < 16) way.shift();
+        let a = Math.atan2(way[0][0] - me[0], me[1] - way[0][1]) - Math.atan2(h[0] - me[0], me[1] - h[1]);
+        while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI;
+        M.input({KeyW: Math.abs(a) < 0.5 || c.v < 6, KeyD: a > 0.06, KeyA: a < -0.06});
+      };
+      const c = B.until(() => B.law().patrol?.state === 'chase', 40, B.flee);
+      const s0 = R.vehicles.riding?.car, w0 = s0 ? {...R.vehicles.st(s0.id).parts} : null;
+      const s = B.until(() => { const c = R.vehicles.riding?.car; return !c || Object.entries(R.vehicles.st(c.id).parts).some(([k, v]) => k.startsWith('wheel') && v < 70); }, 60, B.flee);
+      return {t, c, s, crimes: B.law().crimes.map((x) => x.kind), w0, parts: R.vehicles.riding ? R.vehicles.st(R.vehicles.riding.id).parts : null, lines: B.lines(), v: R.vehicles.riding?.car.v, dist: B.law().patrol?.dist, g: g.frame.id};
     });
     log('drives on', a);
-    check('who drives on is written down and shot at the wheels', a.c != null && a.crimes.includes('resist') && a.s != null, a);
+    check('who drives on is written down and shot at the wheels', a.c != null && a.crimes.includes('resist') && a.s != null && !!a.parts, a);
+    // A look back over the shoulder.
+    await ev(() => { const B = window.__bot, {M, R} = B, c = R.vehicles.byId(B.law().patrol.cars[0]); B.sitLook(R.vehicles.toSys(c, [0, 1.4, 0])); M.advance(0.1); });
     await shot('chase');
+    const b = await ev(() => {
+      const B = window.__bot, {M, R} = B;
+      const t = B.until(() => !R.vehicles.riding || B.law().status !== 'wanted', 150, B.flee);
+      M.input({KeyW: false, KeyA: false, KeyD: false});
+      return {t, status: B.law().status, parts: R.vehicles.riding ? R.vehicles.st(R.vehicles.riding.id).parts : null, v: R.vehicles.riding?.car.v, lines: B.lines()};
+    });
+    log('the end of the run', b);
+    check('they stop the car: wheels, then the motor', b.t != null && b.status === 'arrest', b);
   }
 });

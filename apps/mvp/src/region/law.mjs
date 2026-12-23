@@ -29,6 +29,7 @@ export function createLaw(R) {
   const L = () => R.st.law ?? {};
   const cast = createCast(R);
   addDesk(R);
+  let seated = false; // the crew is given to the squads' people once they exist
   let saidN = L().said?.n ?? 0, state0 = '', stateT = 0, upT = 0, tick = 0, side = null, stuck = 0, slip = 0, slipDir = 1;
 
   const riding = () => R.vehicles?.riding ?? null;
@@ -44,6 +45,7 @@ export function createLaw(R) {
     R.toast(s.a, s.b ?? '', readTime(s.a, s.b ?? ''));
     const at = s.at ?? null, k = at ? cast.near(at, 70) : 1;
     if (s.who === 'Реестр') R.sfx(s.tone === 'ok' ? 'lawClear' : 'lawRecord', {gain: 0.6});
+    else if (s.who === 'Сова') R.sfx('message', {gain: 0.55});
     else if (s.who === 'Патруль') { const c = car(); R.sfx('lawHail', {gain: 0.35 + 0.5 * (c ? cast.near(c.pos, 200) : 0), at: c?.pos ?? null}); } else if (s.who) R.sfx('lawRadio', {gain: 0.55 * Math.max(0.25, k), at});
   }
 
@@ -160,6 +162,8 @@ export function createLaw(R) {
 
   function step(dt) {
     const l = L();
+    if (!seated && R.squads?.people) { seated = true; R.squads.people.guests = cast.guests; }
+    g.urgent = !!(l.patrol?.yield || l.report || l.status === 'arrest' || cuffed());
     if (l.said && l.said.n !== saidN) { const fresh = l.said.n > saidN; saidN = l.said.n; if (fresh) hear(l.said); }
     cast.step(l, dt);
     giveUp(l, dt);
@@ -178,6 +182,7 @@ export function createLaw(R) {
     patrol_shot: (d) => { cast.shot(d); if (d.hit && riding()) R.sfx('carHit', {gain: 0.7}); },
     transport: () => R.sfx('carDoor', {gain: 0.6, open: false}),
     delivered: () => R.sfx('lawRadio', {gain: 0.4}),
+    message: (d) => { if (cuffed() && d.story === 'prison') cast.speak(/Рид/.test(d.who) ? 1 : 0, 2.5 + (d.text ?? '').length * 0.05); },
   };
 
   /** The two nearest cars with the siren on; from the inside it is dull. */
@@ -190,7 +195,7 @@ export function createLaw(R) {
   }
 
   // ----- the debugger's starts
-  const J = (id, label, stage, at) => ({id, label, group: 'stories', scenario: 'story_prison', stage, at, after: () => { cast.clear(); saidN = L().said?.n ?? 0; gaveUp = false; state0 = ''; g.lead = null; }});
+  const J = (id, label, stage, at) => ({id, label, group: 'stories', scenario: 'story_prison', stage, at, after: () => { cast.clear(); saidN = (L().said?.n ?? 0) - (stage === 'start' ? 1 : 0); gaveUp = false; state0 = ''; g.lead = null; }}); // the first words of the story are heard
   const jumps = [
     J('story-prison', 'Тишина: чужой вездеход у «Оранжерей»', 'start', {place: 'farm', x: -0.1, z: 23.0, look: [-1.95, 1.12, 22.1], hint: 0.2}),
     J('law-arrest', 'Тишина: патруль рядом, приказ стоять', 'arrest', (r) => ({xz: r.xz, look: r.look})),

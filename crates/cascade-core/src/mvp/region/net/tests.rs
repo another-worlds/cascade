@@ -196,28 +196,53 @@ fn dock(w: &mut World, car: &str, node: &str, dock: &str) -> usize {
 #[test]
 fn six_tanks_of_water_open_the_taps_and_the_network_goes_on() {
     // The player may mend the pump early or late in the evening.
-    for minutes in [10.0, 30.0, 55.0] {
-        the_water_comes_home(minutes);
+    for (minutes, by_hand) in [(10.0, true), (30.0, false), (55.0, true)] {
+        the_water_comes_home(minutes, by_hand);
     }
 }
 
-fn the_water_comes_home(minutes: f64) {
+/// The panel of a dock's loader, at the eyes.
+fn at_loader(w: &mut World, place: &str, dock: &str) -> V3 {
+    let p = w.places.get(place).unwrap();
+    let s = p
+        .spots
+        .iter()
+        .find(|s| s["kind"] == "loader" && s["dock"] == dock)
+        .unwrap();
+    let l: Vec<f64> = serde_json::from_value(s["panel"].clone()).unwrap();
+    let at = p.frame.to_system([l[0], l[1] + 0.4, l[2] - 0.6]);
+    eyes(w, at, 0.0);
+    at
+}
+
+fn the_water_comes_home(minutes: f64, by_hand: bool) {
     let mut w = World::new(1);
     at_home(&mut w);
     w.story_begin("water").unwrap();
     w.story_done("take:water");
     // So long the player plays before the pump runs again.
     run(&mut w, minutes * 60.0, 0.5, |_| {});
-    dock(&mut w, "v_truck1", "icework", "dock_1");
+    let i = dock(&mut w, "v_truck1", "icework", "dock_1");
+    let at = at_loader(&mut w, "icework", "dock_1");
     run(&mut w, 40.0, 0.1, |_| {});
-    assert_eq!(
-        w.region.net.trade.ops.len(),
-        0,
-        "the pump stands: nothing pours"
-    );
+    let pour = |w: &mut World| w.act(&json!({"kind": "net_loader", "actor_pos": at}));
+    assert_eq!(pour(&mut w)["ok"], false, "the pump stands: nothing pours");
+    let why = w.net_json()["here"]["council"]["why"].clone();
+    assert!(why.as_str().unwrap().contains("насос"), "{why}");
     w.net_machine("icework", "icework_pump", true);
     run(&mut w, 40.0, 0.1, |_| {});
-    let i = w.fleet_index("v_truck1").unwrap();
+    // Nothing pours behind the player's back: he starts it at the panel, or
+    // it works by itself for the driver in the cab.
+    assert_eq!(w.fleet_cells(i).iter().flatten().count(), 0);
+    if by_hand {
+        assert_eq!(w.net_json()["here"]["council"]["n"], 6);
+        let r = pour(&mut w);
+        assert_eq!((&r["ok"], &r["units"]), (&json!(true), &json!(6)), "{r}");
+    } else {
+        w.region.fleet.player = Some((i, 0));
+    }
+    run(&mut w, 40.0, 0.1, |_| {});
+    w.region.fleet.player = None;
     assert_eq!(
         w.fleet_cells(i).iter().flatten().count(),
         6,
@@ -295,7 +320,8 @@ fn the_player_buys_loads_and_sells_crates() {
         json!({"kind": "net_buy", "good": "food", "units": 2}),
     );
     assert_eq!(r["yard"], 2, "{r}");
-    run(&mut w, 15.0, 0.1, |_| {});
+    // Five seconds for the first crate to come out, four for each.
+    run(&mut w, 18.0, 0.1, |_| {});
     let i = w.fleet_index("v_truck2").unwrap();
     assert_eq!(w.fleet_cells(i).iter().flatten().count(), 3);
     let lies = w

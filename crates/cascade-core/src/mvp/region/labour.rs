@@ -853,7 +853,9 @@ impl World {
                 json!({"id": d.id, "node": d.node, "board": d.board, "org": org,
                     "title": d.title, "text": d.text, "pay": d.pay, "rep": d.rep,
                     "status": j.status, "have": j.have, "need": d.need, "unit": d.unit,
-                    "act": {"kind": "labour_job", "job": d.id}})
+                    "steps": if j.status == "active" { self.job_steps(d, j) } else { json!([]) },
+                    "act": {"kind": "labour_job", "job": d.id},
+                    "drop": {"kind": "labour_job", "job": d.id, "quit": true}})
             })
             .collect();
         let veins: serde_json::Map<String, Value> = l
@@ -866,6 +868,36 @@ impl World {
             .collect();
         json!({"stations": stations, "jobs": jobs, "veins": veins, "mined": l.drill.count,
             "held": self.prison_holds()})
+    }
+
+    /// The two lines of a norm at work: how it is done, how much of it is.
+    fn job_steps(&self, d: &JobDef, j: &Job) -> Value {
+        let begun = j.have > 0
+            || d.kind == "ore"
+                && self
+                    .region
+                    .person
+                    .things
+                    .iter()
+                    .any(|t| t.carried() && t.good.as_deref() == Some(d.good.as_str()));
+        let how = match (d.kind.as_str(), d.good.as_str()) {
+            ("ore", "ice") => "Наколоть льда буром в забое",
+            ("ore", "crystal") => "Отколоть буром целые кристаллы",
+            ("ore", _) => "Наколоть руды буром в забое",
+            ("melt", _) => "У тигля: пуск, жар в полосе, слив",
+            ("part", _) => "У пресса: заготовка ровно, щиток, обе кнопки",
+            _ => "Кассету под кран, воды по черту, на стеллаж",
+        };
+        let kg = |g: i64| format!("{:.1}", g as f64 / 1000.0).replace('.', ",");
+        let count = match (d.kind.as_str(), d.unit.as_str()) {
+            ("ore", "g") => format!("Сдать на весы: {} из {} кг", kg(j.have), d.need / 1000),
+            ("ore", _) => format!("Сдать на весы: {} из {}", j.have, d.need),
+            ("melt", _) => format!("Плавки: {} из {}", j.have, d.need),
+            ("part", _) => format!("Годные детали: {} из {}", j.have, d.need),
+            _ => format!("Кассеты на стеллаже: {} из {}", j.have, d.need),
+        };
+        json!([{"id": "do", "text": how, "done": begun, "now": !begun},
+            {"id": "count", "text": count, "done": false, "now": begun}])
     }
 
     /// The debugger's starts: at the vein with the drill in the hands, at a

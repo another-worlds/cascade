@@ -27,6 +27,11 @@ export function build() {
   P.terminal('hostel_vend', 'vend', [0.9, 1.45, -3.3], 'E', 'Автомат', {wall: true});
   P.npc('hostel_keeper', 5.7, 0.7, 140, 'folded', 'смотрительница', 'Баба Лёля');
   P.npc('hostel_guest', 3.8, -2.34, 180, 'sit', 'водитель', 'Артём Сизый', {seat: 'hostel_diner_1'});
+  // What the look stands in the rooms (looks/hostel.mjs): the kitchen, the benches under the windows, the chests between the berths.
+  P.solid('counter', [1.96, 0, -5.2], [6.28, 0.9, -4.55], {id: 'hostel_kitchen', style: 'counter'});
+  P.solid('bench', [6.46, 0, -1.62], [7, 0.44, 0.38], {id: 'hostel_bench_e', style: 'bench'});
+  P.solid('bench', [-7, 0, -1.35], [-6.58, 0.48, 0.75], {id: 'hostel_bench_w', style: 'bench'});
+  for (const [i, x, z] of [[1, -2.5, 4.2], [2, -5.05, 4.2], [3, -2.45, -5.2], [4, -5.0, -5.2]]) P.solid('bench', [x - 0.4, 0, z], [x + 0.4, 0.46, z + 0.4], {id: `hostel_chest_${i}`, style: 'bench'});
   P.sign('НОЧЛЕЖКА', [-3, 3.2, 5.05], 'S', 4.2, 0.62, {big: true});
   return P;
 }

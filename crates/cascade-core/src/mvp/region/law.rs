@@ -1715,6 +1715,15 @@ impl World {
     /// At «Оранжереи» beside the farm's rover, the loader looks this way.
     fn law_setup_start(&mut self) -> Res<Value> {
         self.law_farm_rover()?;
+        // «Сова» is the voice that meets the fugitive after the prison: the
+        // story ends where it began.
+        self.law_say(
+            "Сова",
+            "Сова: у «Оранжерей» вездеход, ключ в замке",
+            "возьмите его, а попадётесь — найдите меня",
+            "",
+            None,
+        );
         Ok(json!({"place": "farm", "car": FARM_CAR, "witness": "farm_loader"}))
     }
 

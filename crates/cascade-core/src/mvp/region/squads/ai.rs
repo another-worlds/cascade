@@ -305,7 +305,8 @@ impl World {
     ) -> Option<(Body, bool)> {
         let men = &self.region.squads.cfg.men;
         let fresh = self.t - g.alarm_t < men.memory;
-        let see = men.see * if turret { 1.15 } else { 1.0 };
+        // Who was told where the enemy is looks further.
+        let see = men.see * if turret { 1.15 } else { 1.0 } * if fresh { 1.7 } else { 1.0 };
         let mut list: Vec<(f64, &Body)> = bodies
             .iter()
             .filter(|b| self.squad_fights(g, b))

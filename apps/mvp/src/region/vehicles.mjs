@@ -135,6 +135,7 @@ export function createVehicles(R) {
 
   function doorAt() {
     if (g.seated || g.anim || g.pose || me || g.frame === g.shipFrame) return null;
+    if (R.forge?.busy?.()) return null; // the hands are at a broken part or hold a module for it
     const eye = game.eyeWorld(), cands = [];
     for (const c of cars) {
       if (!c || has(c, FLAG.hidden) || dist(c.pos, eye) > 9) continue;
@@ -379,7 +380,7 @@ export function createVehicles(R) {
       }
       const key = `${s.hull}|${s.wreck}|${Object.values(s.parts).join()}`;
       if (key !== c.look) { c.look = key; c.m.damage(s.wreck ? 1 : Math.min(0.99, 1 - s.hull / s.hull_max), s.parts); }
-      if (s.kind === 'truck' && s.livery === 'water') c.m.fill((s.load ?? []).filter(Boolean).length / 6);
+      if (s.kind === 'truck' && s.livery === 'water') c.m.fill((s.cells ?? []).filter((x, i) => x ?? s.load?.[i]).length / 6);
     }
   }
   const limitOf = (c) => { const r = R.roads.here; return c && r && r.edge < 1 ? (r.road.class === 'main' ? 20 : r.road.class === 'side' ? 15 : 9) : 0; };
@@ -567,6 +568,8 @@ export function createVehicles(R) {
     if (!s || s.wreck) return [`${h.c.def.name}: разбит`, ''];
     if (s.seats[h.seat]) return [`${h.c.def.short}: место занято`, ''];
     if (s.locked && !mine) return [`${h.c.def.name}: заперт`, s.owner === 'garage' ? 'аренда — у стойки гаража' : 'чужая машина'];
+    // Another's wheel: the crime is named before it is done (law.rs, `car_theft`).
+    if (seat.id === 'driver' && !mine && !['player', 'raiders', ''].includes(s.owner ?? '')) return [`E — угнать чужой ${{rover: 'вездеход', truck: 'грузовик', apc: 'броневик', buggy: 'багги'}[h.c.kind] ?? 'вездеход'}`, 'увидят — патруль и срок на каторге «Тишина»'];
     return [`E — ${seatName[seat.id] ?? 'сесть'}`, `${h.c.def.name} · заряд ${Math.round(s.energy)} %`];
   }
 

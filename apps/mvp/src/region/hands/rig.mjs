@@ -84,7 +84,8 @@ const ON_PALM = new THREE.Matrix4().makeBasis(V(-1, 0, 0), V(0, -1, 0), V(0, 0, 
 const HOLD = {
   bottle: {type: 'grip', R: 0.0345, p: [0, 0.088, 0], mouth: [0, 0.226, 0]},
   canteen: {type: 'grip', R: 0.047, p: [0.012, 0.086, 0], r: [0, 0.5, 0], mouth: [0, 0.236, 0], pour: 0.236},
-  cup: {type: 'grip', R: 0.0105, p: [0.0665, 0.054, 0], r: [0, 0.35, 0], mouth: [-0.040, 0.094, 0]},
+  // Round its body, the handle looks away from the palm: the fist never meets it.
+  cup: {type: 'grip', R: 0.0405, p: [0, 0.047, 0], r: [0, -2.36, 0], mouth: [0.0284, 0.094, 0.0282]},
   air: {type: 'grip', R: 0.052, p: [0, 0.12, 0]},
   medpen: {type: 'grip', R: 0.0135, p: [0.012, 0.0135, 0], r: [0, 0, -Math.PI / 2]},
   battery: {type: 'grip', R: 0.028, p: [0.0, 0.019, 0], r: [0, 0, -Math.PI / 2]},
@@ -97,6 +98,8 @@ const HOLD = {
   keycard: {type: 'palm', p: [0, 0, 0], drop: 0.006, yaw: 0.5}, chip: {type: 'palm', p: [0, 0, 0], drop: 0.004},
   handbox: {type: 'two'}, module: {type: 'two'}, parcel: {type: 'two'}, backpack: {type: 'grip', R: 0.0105, p: [0, 0.474, -0.045], r: [0, Math.PI / 2, 0]},
 };
+/** Another part says how its thing is held (labour/carry.mjs); `rest` is the wrist's own place for it. */
+export const addHold = (kind, h) => { HOLD[kind] = h; };
 export const holdOf = (kind) => HOLD[kind] ?? {type: 'palm', p: [0, 0, 0]};
 export const isTwo = (kind) => holdOf(kind).type === 'two';
 /** The thing's matrix in the frame of the hand that holds it. */
@@ -118,6 +121,7 @@ export function handQ(fingers, back, out = new THREE.Quaternion()) {
 /** Where a hand rests with a thing in it: the wrist, its turn (right hand; the left is mirrored). */
 export function restOf(kind) {
   const h = holdOf(kind);
+  if (h.rest) return h.rest;
   if (h.tool) return {w: [0.205, -0.205, -0.330], q: handQ([-0.10, 0.03, -1], [0.97, 0.20, 0])};
   if (h.type === 'grip') return {w: [0.222, -0.212, -0.345], q: handQ([-0.28, 0.16, -0.95], [0.95, 0.10, -0.26])};
   return {w: [0.212, -0.236, -0.315], q: handQ([-0.46, 0.20, -0.87], [0.12, -0.95, -0.24])};
@@ -207,7 +211,7 @@ export function createRig(scene) {
   const holder = new THREE.Group(); // the thing in the hand(s)
   holder.name = 'arms:held'; holder.matrixAutoUpdate = false;
   root.add(holder);
-  const rig = {root, R, L, holder, k: SMALL, cur: null, held: null, two: false, show: true, lag: V(), walk: 0, amp: 0, near: 1, camQ: new THREE.Quaternion(), eye: [0, 0, 0]};
+  const rig = {root, R, L, holder, k: SMALL, cur: null, held: null, two: false, show: true, lag: V(), walk: 0, amp: 0, near: 1, low: 0, camQ: new THREE.Quaternion(), eye: [0, 0, 0]};
   const rel = {from: new THREE.Matrix4(), to: new THREE.Matrix4(), t: 1, s: 0.18, a: {p: V(), q: new THREE.Quaternion()}, b: {p: V(), q: new THREE.Quaternion()}};
   const inv = new THREE.Quaternion(), P = V(), W = V(), Q = new THREE.Quaternion(), bW = V(), bQ = new THREE.Quaternion(), sc = V(), tmpM = new THREE.Matrix4();
   rig.toCam = (sys, out = V()) => out.set(sys[0] - rig.eye[0], sys[1] - rig.eye[1], sys[2] - rig.eye[2]).applyQuaternion(inv.copy(rig.camQ).invert());
@@ -238,7 +242,7 @@ export function createRig(scene) {
   };
 
   /** Start a movement: see `hands.mjs` for the fields. */
-  rig.play = (m) => { const c = {t: 0, s: 0.45, at: 0.5, side: 1, ran: false, ...m}; if (rig.cur && !rig.cur.ran && !rig.cur.dead) { rig.cur.dead = true; rig.cur.run?.(); rig.cur.end?.(); } rig.cur = c; return c; };
+  rig.play = (m) => { const c = Object.assign(m, {t: 0, s: m.s ?? 0.45, at: m.at ?? 0.5, side: m.side ?? 1, ran: false, dead: false}); if (rig.cur && !rig.cur.ran && !rig.cur.dead) { rig.cur.dead = true; rig.cur.run?.(); rig.cur.end?.(); } rig.cur = c; return c; };
   rig.stop = () => { const c = rig.cur; if (c && !c.dead) { c.dead = true; rig.cur = null; c.end?.(); } };
 
   /** Clocks: the movement, the slide of the thing into the grip, the walk. */
@@ -277,13 +281,14 @@ export function createRig(scene) {
     rig.eye = eye; rig.camQ.copy(camQ);
     const c = rig.cur;
     let kWant = SMALL, any = false;
-    const f = Math.min(1, dt * 14), bob = rig.amp * (rig.two ? 0.6 : 1);
+    const f = Math.min(1, dt * 14), bob = rig.amp * (rig.two ? 0.6 : 1), sink = easeIO(rig.low) * 0.56;
     for (const arm of [R, L]) {
       const on = base(arm, dt), mine = c && (c.both || c.side === arm.side) && (c.weight ? true : true);
       // Idle life: the walk, the lag behind a turn of the head, breath.
       const ph = rig.walk + (arm.side > 0 ? 0 : Math.PI);
       W.copy(bW);
       W.x += Math.sin(ph) * 0.0065 * bob - rig.lag.x; W.y += -Math.abs(Math.cos(ph)) * 0.011 * bob + rig.lag.y; W.z += Math.cos(ph) * 0.006 * bob;
+      if (on) W.y -= sink; // idle arms leave a device that the eyes work with
       Q.copy(bQ);
       let pose = on ? poseOf(rig.held.kind, rig.held.data) : POSES.rest, fp = f, snap = false;
       if (mine) {
@@ -305,7 +310,7 @@ export function createRig(scene) {
     if (h) {
       const own = c?.thing?.(clamp01(c.t / c.s), holder.matrix);
       if (!own) {
-        if (rig.two) { relNow(carryPose(h.kind, h.data).m, holder.matrix); holder.matrix.elements[12] -= rig.lag.x; holder.matrix.elements[13] += rig.lag.y - Math.abs(Math.cos(rig.walk)) * 0.009 * bob; }
+        if (rig.two) { relNow(carryPose(h.kind, h.data).m, holder.matrix); holder.matrix.elements[12] -= rig.lag.x; holder.matrix.elements[13] += rig.lag.y - Math.abs(Math.cos(rig.walk)) * 0.009 * bob - sink; }
         else holder.matrix.multiplyMatrices(R.H, relNow(rel.to, tmpM));
       }
       holder.visible = own !== 'hide' && (rig.show || !!c);
