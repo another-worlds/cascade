@@ -196,7 +196,7 @@ export function createView(world, places, opts = {}) {
     const want = lookOf({place: ring ? 'ring' : here && hereD < 60_000 || inside ? here.id : 'space', room, day: sunUp, smog: dust.k});
     const A = airUniform.value, S = want.smog;
     A.set([up[0], up[1], up[2], S.level ? hereD < 60_000 && here.id !== 'ship' && !car ? here.eye[1] : alt - 20 : 0, SUN[0], SUN[1], SUN[2], S.height, ...S.sky, S.density, ...S.sun, room && !room.sun ? 15 : 0, lite ? 0 : NEAR, 0, 0, 0]);
-    sun.intensity *= 0.35 + 0.65 * sunThroughHaze();
+    sun.intensity *= (0.35 + 0.65 * sunThroughHaze()) * (want.sunlight ?? 1);
     if (ring) {
       // The air of the ring is even: no height in it, and what glows is not the sun but the streets below.
       const F = built.station.frame, u = ring.up(eyeRing), D = [0, 1, 2].map((i) => -(F.x[i] * u[0] + F.y[i] * u[1] + F.z[i] * u[2]));
