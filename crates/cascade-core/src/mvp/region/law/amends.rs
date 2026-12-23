@@ -10,7 +10,8 @@
 //! Meanwhile the register waits: the records that are worked off do not grow
 //! and call no patrol. Twenty minutes without work end that.
 //!
-//! The law hears of the work from the facts of the other parts, so none of
+//! The law hears of the work from the facts of the other parts (a wage is
+//! money from a node to the player, a job is what brings trust), so none of
 //! them knows of this. The numbers are `amends` of `data/mvp-law.json`.
 use super::super::super::World;
 use super::super::super::economy::Res;
@@ -25,6 +26,8 @@ pub(super) const REFUSED: i64 = -300;
 const GRACE_S: f64 = 120.0;
 /// The trust an ordinary job brings: for the count of jobs that are told.
 const USUAL: i64 = 8;
+/// So many credits of a fine at once are worth a line on the visor.
+const TOLD: i64 = 10;
 
 /// `amends` of the law's data.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -42,6 +45,8 @@ pub struct AmendsDef {
     pub below: i64,
     /// Seconds the register waits for the next piece of work.
     pub wait_s: f64,
+    /// What the payments for work begin with, as the parts write them.
+    pub wages: Vec<String>,
     /// Whose work counts for an organisation besides its own.
     pub also: BTreeMap<String, Vec<String>>,
 }
@@ -61,12 +66,12 @@ pub struct Amends {
     pub last: String,
 }
 
-/// A job that was done for somebody, as the facts tell it.
+/// Work for somebody, as the facts tell it: a wage that was paid (credits)
+/// or a job that is done (the trust it brought by itself).
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Work {
     pub org: String,
     pub credits: i64,
-    /// The trust it brought by itself.
     pub rep: i64,
     pub what: String,
 }
@@ -217,69 +222,64 @@ impl World {
         Ok(json!({"org": org, "on": true, "fine": fine, "rep": rep, "text": title}))
     }
 
-    /// The job that a fact tells of, and for whom it was done.
+    /// The wage or the job that a fact tells of, and for whom it was done.
     pub(super) fn amends_work_of(&self, kind: &str, d: &Value) -> Option<Work> {
         let r = &self.region;
         if r.law.amends.is_empty() {
             return None;
         }
         let org_of = |node: &str| r.data.node(node).map(|n| n.org.clone());
-        let work = |org: String, credits: i64, rep: i64, what: String| {
+        let job = |org: String, rep: i64, what: String| {
             Some(Work {
                 org,
-                credits,
+                credits: 0,
                 rep,
                 what,
             })
         };
         match kind {
+            "money" if d["to"] == "player" => {
+                let why = d["why"].as_str()?;
+                let wages = &r.law.data.amends.wages;
+                if !wages.iter().any(|w| why.starts_with(w.as_str())) {
+                    return None;
+                }
+                Some(Work {
+                    org: org_of(d["from"].as_str()?.strip_prefix("n:")?)?,
+                    credits: d["credits"].as_i64()?,
+                    rep: 0,
+                    what: why.into(),
+                })
+            }
             "norm" if d["status"] == "done" => {
                 let j = r.labour.data.jobs.iter().find(|j| d["job"] == j.id)?;
-                let pay = d["pay"].as_i64().unwrap_or(j.pay);
-                work(org_of(&j.node)?, pay, j.rep, j.title.clone())
+                job(org_of(&j.node)?, j.rep, j.title.clone())
+            }
+            "shift_paid" if d["job"] == "pump" => {
+                let p = &r.shift.d.pump;
+                job(p.org.clone(), p.rep, "ремонт насоса".into())
             }
             "shift_paid" => {
-                let pay = d["credits"].as_i64()?;
-                if d["job"] == "pump" {
-                    let p = &r.shift.d.pump;
-                    work(p.org.clone(), pay, p.rep, "ремонт насоса".into())
-                } else {
-                    let l = &r.shift.d.line;
-                    work(l.org.clone(), pay, l.rep, "смена на сортировке".into())
-                }
+                let l = &r.shift.d.line;
+                job(l.org.clone(), l.rep, "смена на сортировке".into())
             }
             "job_done" => {
                 let j = r.forge.data.jobs.iter().find(|j| d["job"] == j.id)?;
-                let pay = d["paid"].as_i64()?;
-                work("pereval".into(), pay, USUAL, j.title.clone())
+                job("pereval".into(), USUAL, j.title.clone())
             }
             "net_job" if d["status"] == "done" => {
                 let j = r.net.trade.jobs.iter().find(|j| d["job"] == j.id)?;
                 let good = r.net.goods.get(j.good).and_then(|g| r.data.goods.get(g));
                 let good = good.map_or("груз", |g| g.short.as_str());
-                let pay = d["credits"].as_i64()?;
                 let what = format!("довезено: {}", good.to_lowercase());
-                work(r.data.nodes.get(j.to)?.org.clone(), pay, j.rep, what)
-            }
-            "sold_ore" => {
-                let pay = d["pay"].as_i64().filter(|p| *p > 0)?;
-                let org = org_of(d["node"].as_str()?)?;
-                work(org, pay, pay / 6, "руда на весах".into())
-            }
-            // A truck saved on the road, a raider given up alive (squads).
-            "money" if d["to"] == "player" && d["from"] == "n:garrison" => {
-                let why = d["why"].as_str()?;
-                if !matches!(why, "отбит налёт" | "сдан живым") {
-                    return None;
-                }
-                work("garrison".into(), d["credits"].as_i64()?, 12, why.into())
+                job(r.data.nodes.get(j.to)?.org.clone(), j.rep, what)
             }
             _ => None,
         }
     }
 
-    /// A job was done: what it paid goes against the fine, or is given for
-    /// the good name.
+    /// Work was done. A wage goes against the fine, or is given for the good
+    /// name; a job that no fine takes brings its trust once more and again.
     pub(super) fn amends_did(&mut self, w: Work) {
         if self.law_holds() || self.prison_holds() {
             return;
@@ -314,20 +314,25 @@ impl World {
         if take > 0 && self.pay("player", &account, take, why).is_err() {
             return;
         }
-        let off = if take == all {
+        let off = if owed > 0 && take == all {
             owed
         } else {
             (take * pct / 100).min(owed)
         };
-        if owed > 0 {
+        if off > 0 {
             self.amends_take_off(&org, off);
+        }
+        let more = if owed == 0 {
+            w.rep * (d.rep_pct - 100) / 100
         } else {
-            let more = (w.rep * (d.rep_pct - 100) / 100).max(1);
+            0
+        };
+        if more > 0 {
             self.law_rep(&org, more, "работа без платы");
         }
         let until = self.t + d.wait_s;
         if let Some(x) = self.region.law.amends.get_mut(&org) {
-            x.jobs += 1;
+            x.jobs += i64::from(w.rep > 0);
             x.paid += take;
             x.until = until;
             x.last.clone_from(&w.what);
@@ -342,15 +347,18 @@ impl World {
             self.amends_end(&org, "done");
             return;
         }
+        // Small change of a piece of work is counted without a word.
+        let a = if off >= TOLD {
+            format!("В счёт штрафа: {off} кр")
+        } else if more > 0 {
+            "Работа засчитана без платы".into()
+        } else {
+            return;
+        };
         let b = if left > 0 {
             format!("осталось {left} кр")
         } else {
             format!("до обычного доверия ещё {need}")
-        };
-        let a = if owed > 0 {
-            format!("В счёт штрафа: {off} кр")
-        } else {
-            "Работа засчитана без платы".into()
         };
         self.law_say("Реестр", &a, &b, "ok", None);
     }
@@ -698,7 +706,11 @@ mod tests {
         assert_eq!((x.status.as_str(), x.fine), ("worked", 0));
         assert!(w.region.law.amends.is_empty());
         assert_eq!(purse(&w), had + 22, "two credits closed the last of it");
-        assert_eq!(w.law_rep_of("kupol"), 24, "all of the lost name and the jobs' own");
+        assert_eq!(
+            w.law_rep_of("kupol"),
+            24,
+            "all of the lost name and the jobs' own"
+        );
         assert!(w.amends_way("kupol").is_null());
     }
 
@@ -708,7 +720,10 @@ mod tests {
         record(&mut w, "theft", "kupol", Some(48));
         assert_eq!(sign(&mut w, "kupol")["ok"], true);
         run(&mut w, 1190.0);
-        assert!(w.region.law.records[0].work, "longer than the fine's own time");
+        assert!(
+            w.region.law.records[0].work,
+            "longer than the fine's own time"
+        );
         run(&mut w, 15.0);
         let x = w.region.law.records[0].clone();
         assert!(!x.work && x.status == "open" && x.fine == 48, "{x:?}");
@@ -732,7 +747,11 @@ mod tests {
         assert_eq!(w.law_rep_of("kupol"), -38, "three times the trust");
         assert!(w.region.law.amends.is_empty());
         assert_eq!(w.law_no_lend("kupol"), None);
-        assert_eq!(sign(&mut w, "kupol")["ok"], false, "nothing is left to mend");
+        assert_eq!(
+            sign(&mut w, "kupol")["ok"],
+            false,
+            "nothing is left to mend"
+        );
     }
 
     #[test]
@@ -774,6 +793,45 @@ mod tests {
         // No licence to go on with it.
         record(&mut w, "trespass", "kupol", None);
         assert_eq!(w.law_level(), 1);
+    }
+
+    #[test]
+    fn a_wage_is_known_by_its_words_and_a_sale_is_none() {
+        let mut w = World::new(205);
+        let pump = json!({"kind": "debug_setup", "scenario": "story_shift", "stage": "pump_paid"});
+        assert_eq!(w.act(&pump)["ok"], true);
+        record(&mut w, "damage", "pereval", Some(300));
+        assert_eq!(sign(&mut w, "pereval")["ok"], true);
+        let fine = |w: &World| w.region.law.records[0].fine;
+        let _ = w.pay("n:hub", "player", 40, "продан ящик: вода");
+        run(&mut w, 0.5);
+        assert_eq!(fine(&w), 300, "a sale is no work");
+        // The pump of «Ледник» is mended for real, its pay is 180.
+        w.region.shift.pump.job = "done".into();
+        let r = w.act(&json!({"kind": "shift_pay", "job": "pump", "wrist": true,
+            "actor_pos": [0.0, 0.0, 0.0]}));
+        assert_eq!(r["ok"], true, "{r}");
+        run(&mut w, 0.5);
+        assert_eq!(w.region.law.records[0].status, "worked", "{}", fine(&w));
+        assert_eq!(purse(&w), 200 + 40 + 30, "150 credits closed a fine of 300");
+        // The words of every part that pays for work.
+        for why in [
+            "норма: проверка",
+            "смена на сортировке: 20 посылок",
+            "ремонт насоса",
+            "наряд: проверка",
+            "фрахт: проверка",
+            "сдана руда",
+            "плавка смены",
+            "деталь с пресса",
+            "кассета рассады",
+            "отбит налёт",
+            "сдан живым",
+            "конвой: за бой",
+        ] {
+            let l = &w.region.law.data.amends.wages;
+            assert!(l.iter().any(|x| why.starts_with(x.as_str())), "{why}");
+        }
     }
 
     #[test]

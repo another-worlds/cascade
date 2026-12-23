@@ -21,15 +21,16 @@ runBot('route-amends', async ({opt, log, check, shot, ev}) => {
     B.law = () => { R.refresh(); return R.st.law; };
     B.lines = () => { R.game?.updateDevices?.(0, true); return g.toast && g.t < g.toast.until ? [g.toast.a, g.toast.b] : R.prompt(); };
     /** At a terminal as a person stands at it: a step before it, the eyes on it. */
-    B.at = (place, id) => { const t = R.screens.byId[id], f = t.facing ?? [0, 0, 1]; B.labour.put(place, t.pos[0] + f[0] * 1.35, t.pos[2] + f[2] * 1.35, t.pos, t.pos[1] - 1.45); };
+    B.at = (place, id) => { const t = R.screens.byId[id]; B.labour.put(place, t.center[0] + t.n[0] * 1.35, t.center[2] + t.n[2] * 1.35, t.center, t.pos[1] - 1.45); };
     B.reason = () => R.log.at(-1)?.reason ?? null;
+    B.task = () => B.g.devices.wrist.state.tasks().find((x) => x.id === 'amends:kupol') ?? null;
     /** The wristband on a page, as Tab and its number do it. */
     B.band = (n) => { const w = g.devices.wrist; if (!w.open) B.key('Tab'); M.advance(0.6); B.key(`Digit${n}`); M.advance(0.6); return w; };
     B.bandOff = () => { if (g.devices.wrist.open) B.key('Tab'); M.advance(0.5); };
     /** One tray at the planting post, from the cart to the rack. */
     B.tray = () => {
       const W = R.labour.planter, at = (id) => { const q = W.point(id); if (!q) throw new Error(`nothing for ${id} at the post: ${JSON.stringify(M.visorLines())}`); B.look(q); };
-      B.walk([[9, -18.9]], {tol: 0.3});
+      B.walk([[7.9, -18.95]], {tol: 0.25});
       at('cart'); B.key('KeyE'); M.advance(1.6);
       at('bench'); B.key('KeyE'); M.advance(1.6); R.refresh();
       const [lo, hi] = R.data.labour.plant.good, t0 = g.t;
@@ -37,7 +38,9 @@ runBot('route-amends', async ({opt, log, check, shot, ev}) => {
       while (W.X.ml < (lo + hi) / 2 - 60 && g.t - t0 < 8) M.advance(0.05);
       M.input({KeyE: false}); M.advance(1); R.refresh();
       at('lift'); B.key('KeyE'); M.advance(1.6);
-      B.walk([[10.6, -18.9]], {tol: 0.25});
+      // Before the free cell of the rack that comes next.
+      const c = B.g.frame.toLocal(W.point('rack'));
+      B.walk([[Math.min(c[0], 12.2), -18.9]], {tol: 0.25});
       at('rack'); B.key('KeyE'); M.advance(1.6); R.refresh();
       return R.st.labour.jobs.find((j) => j.id === 'farm_trays')?.have ?? null;
     };
@@ -84,12 +87,13 @@ runBot('route-amends', async ({opt, log, check, shot, ev}) => {
     check('signed at the board: the register waits, nothing is paid yet', b.on[0] === 'kupol' && b.work && b.due === null && b.level === 0 && b.wallet === a.w0, b);
     await shot('board-signed');
     const c = await ev(() => {
-      const B = window.__bot, {M, R} = B, w = B.band(2), m = w.state ?? w.m ?? null;
-      const t = m?.tasks().find((x) => x.id === 'amends:kupol');
-      return {task: t ? {title: t.title, steps: t.steps.map((s) => s.text), to: t.target?.name ?? t.target?.id ?? null} : null, m: !!m};
+      const B = window.__bot;
+      B.band(2);
+      const t = B.task(), on = B.g.devices.wrist.state.trackedTask();
+      return {task: t ? {title: t.title, steps: t.steps.map((s) => s.text), to: t.target?.name ?? t.target?.id ?? null} : null, tracked: on?.id ?? null};
     });
     log('the wristband', c);
-    check('the wristband has the agreement as a task that leads to work', !c.m || (!!c.task && /работу|Сделать/.test(c.task.steps[0]) && !!c.task.to), c);
+    check('the wristband has the agreement as a task that leads to work', !!c.task && /Взять работу|Сделать/.test(c.task.steps[0]) && !!c.task.to && c.tracked === 'amends:kupol', c);
     await shot('band-task');
     const d = await ev(() => {
       const B = window.__bot, {M, R} = B;
@@ -97,7 +101,7 @@ runBot('route-amends', async ({opt, log, check, shot, ev}) => {
       B.at('farm', 'farm_jobs'); M.advance(0.3);
       B.labour.button('farm_jobs', 'Шесть кассет рассады'); B.labour.button('farm_jobs', 'Взять: Шесть кассет рассады');
       const job = B.labour.norm('farm_trays').status, have = [];
-      B.labour.put('farm', 9, -18.9, [9, 1.1, -20.5]);
+      B.labour.put('farm', 7.9, -18.95, [8.7, 1.5, -20.7]);
       const t0 = B.g.t;
       for (let i = 0; i < 6; i++) have.push(B.tray());
       M.advance(0.6);
@@ -106,7 +110,8 @@ runBot('route-amends', async ({opt, log, check, shot, ev}) => {
     });
     log('six trays', d);
     check('the norm is done by hand', d.job === 'active' && d.have.slice(0, 5).join() === '1,2,3,4,5', d.have);
-    check('24 credits of wages closed the fine of 48, the pocket is as it was', d.crimes[0][2] === 'worked' && d.fine === 0 && d.wallet === a.w0 && !d.on.length, d);
+    // Six trays pay 3 each and the norm 24: 24 of the 42 close the fine of 48.
+    check('24 credits of wages closed the fine of 48, the rest is in the pocket', d.crimes[0][2] === 'worked' && d.fine === 0 && d.wallet === a.w0 + 18 && !d.on.length, d);
     check('the lost trust came back, nothing is shut any more', d.rep >= -50 && d.way === null, d);
     await shot('done');
     const yes = await rent();

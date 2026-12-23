@@ -53,6 +53,8 @@ export function createWristband() {
     get cursor() { return cursor.slice(); },
     get route() { return X.m?.route ?? null; },
     get target() { return X.m?.target ?? null; },
+    /** What the band knows (state.mjs): for the bots. */
+    get state() { return X.m; },
     toggle(v) {
       const want = (v ?? target < 0.5) ? 1 : 0;
       if (want === target) return;

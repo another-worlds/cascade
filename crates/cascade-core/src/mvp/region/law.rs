@@ -1928,8 +1928,7 @@ impl World {
         };
         let price: BTreeMap<&String, f64> =
             l.rep.keys().map(|o| (o, self.law_price_k(o))).collect();
-        let way: BTreeMap<&String, Value> =
-            l.rep.keys().map(|o| (o, self.amends_way(o))).collect();
+        let way: BTreeMap<&String, Value> = l.rep.keys().map(|o| (o, self.amends_way(o))).collect();
         json!({
             "rep": l.rep, "rank": rank, "moved": moved, "wanted": wanted, "level": l.level,
             "price": price, "way": way, "amends": self.amends_json(),
