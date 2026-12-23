@@ -36,8 +36,8 @@ function installShops() {
       const x = S.all.find((y) => y.s.id === id), q = x.fixtures.find((y) => y.f.id === f).f, s = q.slots ?? D.layouts[q.layout], [u] = s[i], n = [-Math.sin(q.yaw * a), -Math.cos(q.yaw * a)], r = [n[1], -n[0]], d = q.type === 'tray' || q.type === 'pass' ? null : (q.type === 'rack' ? 0.56 : 0.6) + far - 0.35;
       if (d != null) B.before([q.at[0] + r[0] * u, q.at[2] + r[1] * u], n, d, 0.2);
     },
-    /** Where in the data the first thing of a kind stands now: [f, i]. */
-    where: (id, like) => { const it = B.shop(id).goods.find((q) => q.kind === like || q.name === like || q.module?.module === like); return it ? [it.f, it.i, it] : B.stop(`no ${like} in ${id}: ${B.shop(id).goods.map((q) => q.name)}`); },
+    /** Where the nearest thing of a kind lies now: [f, i]. */
+    where: (id, like) => { const e = R.game.eyeWorld(), far = (q) => { const p = S.pointOf(id, q.f, q.i); return Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]); }, it = B.shop(id).goods.filter((q) => q.kind === like || q.name === like || q.module?.module === like).sort((q, w) => far(q) - far(w))[0]; return it ? [it.f, it.i, it] : B.stop(`no ${like} in ${id}: ${B.shop(id).goods.map((q) => q.name)}`); },
     /** The eyes on a thing of a shelf, E: it comes into the hand. */
     pick: (id, like) => {
       const [f, i, it] = B.where(id, like); B.front(id, f, i);

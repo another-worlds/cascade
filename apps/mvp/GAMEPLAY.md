@@ -636,6 +636,7 @@ already), `fixtures` (`rack`, `pair`, `case`, `packs`, `stand`, `bench`,
 `roof`, `counter`; without it a collider under a shelf). A till is a terminal of kind
 `shop-till` or `shop-cash` with the id `till:<shop>`. The debugger's scenario is `shops`,
 a stage a shop and `sell`.
+
 ### What the people of the places give (`R.folk`, the act `folk_here`)
 
 Whoever stands, sits or walks in a place is a person with health: the spots `npc` and
