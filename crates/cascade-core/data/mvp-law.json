@@ -35,6 +35,7 @@
     "free": {"kupol": 10, "pereval": -10},
     "rust": {"garrison": -25, "kupol": -10, "pereval": -10}
   },
+  "amends": {"orgs":["kupol","pereval","garrison","free"],"fine_pct":200,"back_pct":100,"rep_pct":300,"below":-50,"wait_s":1200,"also":{"garrison":["kupol","pereval","free"]}},
   "accounts": {"kupol": "n:settlement", "pereval": "n:hub", "garrison": "n:garrison", "free": "n:camp", "rust": "n:raiders"},
   "ranks": [
     {"from": -1000, "price": 1.25, "gives": "не торгуют, нарядов и машин не дают"},

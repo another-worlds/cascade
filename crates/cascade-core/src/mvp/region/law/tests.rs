@@ -623,7 +623,11 @@ fn a_name_has_its_price_in_the_shops_the_market_and_the_garage() {
         .unwrap();
     let rent = json!({"kind": "vehicle_rent", "car": car.id, "actor_pos": desk});
     let r = act(&mut w, rent.clone());
-    assert_eq!(r["reason"], "вы под подозрением: машину не дадут", "{r}");
+    // The refusal names the way back (amends.rs).
+    assert_eq!(
+        r["reason"], "машину не дадут: доверие −60. Отработать — на доске нарядов",
+        "{r}"
+    );
     // A good name takes the trader's part away, but there is no free money.
     w.law_rep("kupol", 2_000, "дела");
     run(&mut w, 0.3);

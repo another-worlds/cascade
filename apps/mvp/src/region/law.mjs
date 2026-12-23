@@ -234,6 +234,7 @@ export function createLaw(R) {
     J('law-arrest', 'Тишина: патруль рядом, приказ стоять', 'arrest', (r) => ({xz: r.xz, look: r.look})),
     J('law-ride', 'Тишина: в машине патруля, 300 м до ворот', 'ride', (r) => ({car: r.car, seat: r.seat})),
     J('law-records', 'Закон: у стойки, две записи открыты', 'records', (r) => ({place: r.place, terminal: r.terminal})),
+    J('law-amends', 'Закон: отработать штраф, у доски «Оранжерей»', 'amends', (r) => ({place: r.place, terminal: r.terminal})),
   ];
 
   return {
