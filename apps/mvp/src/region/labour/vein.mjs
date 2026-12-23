@@ -42,7 +42,7 @@ export function veinMaterial() {
     const lights = THREE.ShaderChunk.lights_fragment_begin
       .replace(/getDirectionalLightInfo\([^;]*\);/, '$&\n\tdirectLight.color *= 1.0 - step(0.75, vIn);\n\t#if NUM_DIR_LIGHT_SHADOWS == 0\n\t\tdirectLight.color *= 1.0 - step(0.25, vIn);\n\t#endif')
       .replace(/getPointLightInfo\([^;]*\);/, '$&\n\tdirectLight.color *= vPm.w / 255.0;')
-      .replace(/getSpotLightInfo\([^;]*\);/, '$&\n\tdirectLight.color *= vPm.w / 255.0;');
+      .replace(/getSpotLightInfo\([^;]*\);/, '$&\n\tdirectLight.color *= vPm.w / 255.0 * (1.0 - step(0.25, vIn) * step(40.0, spotLight.distance));'); // beams of cars stop at the walls, as in look.mjs
     sh.fragmentShader = sh.fragmentShader.replace(HOLD, lights);
   };
   m.customProgramCacheKey = () => 'labour:vein';

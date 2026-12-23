@@ -119,6 +119,56 @@ fn four_chunks_come_off_the_vein_and_the_story_knows() {
 }
 
 #[test]
+fn a_drill_lies_near_the_faces_of_every_place() {
+    let mut w = World::new(1);
+    for _ in 0..20 {
+        step(&mut w, 0.05);
+    }
+    let places: std::collections::BTreeSet<String> =
+        w.spots_of("face").into_iter().map(|(p, _, _)| p).collect();
+    assert!(places.len() >= 4, "{places:?}");
+    for place in places {
+        let faces: Vec<V3> = w
+            .spots_of("face")
+            .into_iter()
+            .filter(|(p, _, _)| *p == place)
+            .map(|(_, _, at)| at)
+            .collect();
+        let near = w
+            .region
+            .person
+            .things
+            .iter()
+            .filter(|t| t.kind == "drill")
+            .filter_map(|t| w.thing_pos(t))
+            .map(|q| faces.iter().map(|f| dist(*f, q)).fold(f64::MAX, f64::min))
+            .fold(f64::MAX, f64::min);
+        assert!(
+            near < 25.0,
+            "{place}: the nearest drill is {near:.0} m away"
+        );
+    }
+    // One on a stand is within the reach of who stands before it.
+    let eye = at(&w, "icework", [-28.5, 1.7, -70.2]);
+    stand(&mut w, eye);
+    let id = w
+        .region
+        .person
+        .things
+        .iter()
+        .find(|t| t.kind == "drill" && w.thing_pos(t).is_some_and(|q| dist(q, eye) < REACH))
+        .map(|t| t.id.clone())
+        .expect("a drill on the stand");
+    ok(act(
+        &mut w,
+        eye,
+        &json!({"kind": "thing_take", "thing": id}),
+        json!({}),
+    ));
+    assert_eq!(w.thing_in_hand().unwrap().kind, "drill");
+}
+
+#[test]
 fn a_box_under_the_vein_catches_the_chunk() {
     let mut w = World::new(1);
     let eye = at(&w, "camp", [-7.0, 1.7, -44.6]);
