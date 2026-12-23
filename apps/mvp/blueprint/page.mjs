@@ -30,9 +30,12 @@ import headEye from './bp_eye_parts.json';
 
 const Q = new URLSearchParams(location.search), rad = Math.PI / 180;
 const SUN = new THREE.Vector3(0.55, 0.42, 0.72).normalize();
+const note = Q.has('perf') ? (s) => console.log(`perf: ${s} ${(performance.now() / 1000).toFixed(2)} s`) : () => {};
+note('script starts');
 
 const EYE = Q.get('set') === 'eye', found = solve(), plan = EYE ? {...found, ...cost(BY_EYE), at: BY_EYE} : found, D = drawing(plan.at), S = buildHall(D);
 const shopAt = frameOf(S, plan.at.repair);
+note('drawing solved');
 
 // ---------- the renderer: as the game's (src/game/view.mjs) ----------
 
@@ -49,6 +52,7 @@ patchAir();
 
 await Promise.all([loadModels(['ship']), loadKits(['cabin']), loadPeople()]);
 const kit = await (EYE ? loadBaked(binEye, webpEye, headEye) : loadBaked(binUrl, webpUrl, head));
+note('files loaded');
 
 const world = new THREE.Group();       // stands at −eye: the camera stays at the origin, as in the game
 scene.add(world);
@@ -60,6 +64,7 @@ for (const [id, slot] of Object.entries(plan.at)) {
   boxes[id] = box(p.map((v, i) => Math.min(v, q[i])), p.map((v, i) => Math.max(v, q[i])), at);
 }
 const hall = buildBaked(kit, world, {inks: S.inks, boxes});
+note('hall built');
 
 // Where the plan cuts the walls they are filled, as on any plan.
 const CUT = 3.6, section = (() => {
@@ -151,11 +156,12 @@ const sheet = createSheet(air, S.draw, {axes, norms: N});
 
 const flow = {boxes: Number(Q.get('boxes') ?? 100), world: Q.get('world') in WORLDS ? Q.get('world') : 'core'};
 const port = createOutside({head, glow: {day: 6, day2: 2.2, warm: 2, window: 1.2, red: 4, cyan: 3, amber: 3}, cut: hall.cut, world, air, shadows});
-port.set(flow);
+note('people, air'); port.set(flow);
 // A second ship of the same make waits on the next table.
 const guest = buildShip(); guest.group.rotation.y = 0.0; guest.set({stair: 0, cargoDoor: 0, gear: 1, landingLights: 0, interiorLights: 1, thrust: {main: 0, vtol: 0}, cells: [true, true, true, true, true, true]});
 const seat = () => { const p = port.now.P.pads[1]; guest.group.visible = !!p; if (p) guest.group.position.set(p[0], 3.5, p[1]); };
 seat(); world.add(guest.group); shadows.apply(guest.group); lamps.adopt(guest.group);
+note('port built');
 
 function resize() {
   const lines = Number(Q.get('lines') ?? 1080);
@@ -289,7 +295,7 @@ function capture() {
 // ---------- the frame ----------
 
 const quat = new THREE.Quaternion(), ax = new THREE.Vector3(1, 0, 0), ay = new THREE.Vector3(0, 1, 0), frame = {x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1]};
-let last = null, frames = 0, still = Q.has('t') ? Number(Q.get('t')) : null;
+let hold = false, last = null, frames = 0, still = Q.has('t') ? Number(Q.get('t')) : null;
 function place(t, dt) {
   camera.quaternion.setFromAxisAngle(ay, look.yaw).multiply(quat.setFromAxisAngle(ax, look.pitch)); camera.updateMatrixWorld();
   world.position.copy(eye).negate(); world.updateMatrixWorld(true);
@@ -324,11 +330,13 @@ function tick(now) {
   if (!wide) sheet.render(renderer, camera, eye.toArray(), draw.open, on, t, cut < 100 ? 1e4 : 40);
   if (wide || both) port.now.sheet.render(renderer, camera, eye.toArray(), draw.open, on, t, high ? 1e4 : 400);
   frames++;
-  requestAnimationFrame(tick);
+  if (frames < 6) note(`frame ${frames}`);
+  if (!hold) requestAnimationFrame(tick);
 }
 renderer.info.autoReset = false;
 place(still ?? 0, 0);
 capture();
-window.__bp = {port, flow, eye, look, go, draw, setMarks, hall, S, plan, renderer, get frames() { return frames; }, info: () => ({calls: renderer.info.render.calls, tris: renderer.info.render.triangles, scale: hall.sheet.scale}), sheet: hall.sheet, scene, camera, set cut(v) { cut = v; }};
+note('reflections captured');
+window.__bp = {tick, set hold(v) { hold = v; if (!v) requestAnimationFrame(tick); }, port, flow, eye, look, go, draw, setMarks, hall, S, plan, renderer, get frames() { return frames; }, info: () => ({calls: renderer.info.render.calls, tris: renderer.info.render.triangles, scale: hall.sheet.scale}), sheet: hall.sheet, scene, camera, set cut(v) { cut = v; }};
 document.body.dataset.ready = '1'; if (still !== null) document.body.dataset.still = '1';
 requestAnimationFrame(tick);
