@@ -28,9 +28,14 @@ function installHands() {
     lying: (kind) => R.st.person.world.filter((t) => t.kind === kind).sort((a, b) => far(a.pos, G.eyeWorld()) - far(b.pos, G.eyeWorld()))[0] ?? B.stop(`no ${kind} lies here`),
     /** The middle of a thing that is drawn. */
     mid: (id) => { const e = H.store.get(id) ?? B.stop(`nothing drawn for ${id}`), u = G.frameUp(g.frame); return e.mid ?? e.sys.map((v, i) => v + u[i] * e.size[1] * 0.5); },
-    /** The eyes on a thing, E: it comes into the hand. */
+    /** Points on a thing: its middle, then along its longest side (another thing may stand before the middle). */
+    along: (id) => {
+      const m = B.mid(id), e = H.store.get(id), i = e.size.indexOf(Math.max(...e.size)), v = e.group.position.clone().set(0, 0, 0).setComponent(i, e.size[i] / 2).applyQuaternion(e.q);
+      return [0, 0.5, -0.5, 0.85, -0.85].map((k) => [m[0] + v.x * k, m[1] + v.y * k, m[2] + v.z * k]);
+    },
+    /** The eyes on a thing until it lights up, E: it comes into the hand. */
     grab: (id) => {
-      B.look(B.mid(id));
+      for (const p of B.along(id)) { B.look(p); if (H.focus?.e?.id === id) break; }
       const said = M.visorLines();
       B.key('KeyE'); B.idle();
       if (B.held()?.id !== id) B.stop(`${id} did not come into the hand, the visor said ${JSON.stringify(said)}`);
