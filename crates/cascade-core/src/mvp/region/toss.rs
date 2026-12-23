@@ -1,4 +1,4 @@
-//! Small things that fly, bounce, roll and come to rest (ADR 0071).
+//! Small things that fly, bounce, roll and come to rest (ADR 0076).
 //!
 //! One short solver for a throw, a shot that catches a cup on a table, a foot
 //! that kicks a bottle, a thing knocked by another. It runs once, here, when

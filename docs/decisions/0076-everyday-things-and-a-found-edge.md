@@ -1,7 +1,8 @@
-# 0071. Everyday things live in the core, and an edge to lean on is found, not placed (Осязаемость: быт живёт в ядре, а край, на который можно опереться, игра находит сама)
+# 0076. Everyday things live in the core, and an edge to lean on is found, not placed (Осязаемость: быт живёт в ядре, а край, на который можно опереться, игра находит сама)
 
 Date: 2026-12-23. Status: proposed by Claude inside the gameplay build (branch
-`claude/2026-12-23-gp2-touch`), Alex has not read it.
+`claude/2026-12-23-gp2-touch`), Alex has not read it. The number 0071 is the
+showcase's train.
 
 The core is `crates/cascade-core/src/mvp/region/daily.rs` (what stands in the rooms)
 and `region/toss.rs` (what falls and rolls), the numbers and the texts are in

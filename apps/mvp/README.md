@@ -917,7 +917,7 @@ node apps/mvp/tools/route-arms.mjs /tmp/mvp /tmp/arms --node --shots=0 --only=la
   невидимые ящики в `tools/region/bodies.json`; потом нужны `gen-region` и новая
   сборка. Такой ящик может перегородить дорогу или линию огня: за проходами
   тюрьмы следит тест ядра, за остальными — боты
-  ([ADR 0071](../../docs/decisions/0071-everyday-things-and-a-found-edge.md)).
+  ([ADR 0076](../../docs/decisions/0076-everyday-things-and-a-found-edge.md)).
 - `tools/start-pics.mjs СБОРКА` снимает в самой игре картинки для карточек
   начального экрана (`models/start/*.webp`). Нужен браузер. Запускать, когда
   места стали выглядеть иначе, потом собрать заново.
