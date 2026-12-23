@@ -114,9 +114,9 @@ for (const id of ORDER) {
   const exists = !!BASE[id];
   const onBase = !exists && !!n.node && !n.flat ? BASE[n.node] : exists ? BASE[id] : null;
   const extra = onBase ? neighbours(exists ? {...n, pos: [0, 0], yaw: 0} : n, onBase, P.radius ?? 60) : [];
-  // Nothing of ours may touch what stands there.
+  // Nothing of ours may touch what stands there (`twin`: a copy of it for the bodies in this place's frame).
   const touch = [];
-  for (const s of P.solids) for (const e of extra) if (!s.ghost && !e.ghost && [0, 1, 2].every((i) => s.min[i] < e.max[i] - 0.02 && s.max[i] > e.min[i] + 0.02)) touch.push(`${s.id} touches ${e.id}`);
+  for (const s of P.solids) for (const e of extra) if (!s.ghost && !s.twin && !e.ghost && [0, 1, 2].every((i) => s.min[i] < e.max[i] - 0.02 && s.max[i] > e.min[i] + 0.02)) touch.push(`${s.id} touches ${e.id}`);
   if (touch.length) throw new Error(`${id}:\n  ${touch.slice(0, 20).join('\n  ')}`);
   P.paved ??= yardOf(P);
   checkPlace(P, {flat: P.walkable ?? n.flat ?? P.flat, roads: roadsOf(n), sizes, extraSolids: extra});
