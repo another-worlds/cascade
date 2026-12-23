@@ -198,7 +198,8 @@ class Kit:
 
     # A face longer than NET metres is looked at through a net of points, not five of them. A box whose
     # cut edge is wider than WHOLE keeps all its faces: without a neighbour the cut would be a hole.
-    NET, WHOLE = 7, 9
+    # A sheet with next to no texels (under BACKING a metre) stands behind the slits between other things: it stays.
+    NET, WHOLE, BACKING = 7, 9, 1
 
     def cull(self):
         """Drop the faces of boxes that no eye point sees."""
@@ -229,7 +230,7 @@ class Kit:
             if p[0] != BOX or p[7] == .01:
                 continue
             E = eyes[int(p[2])]
-            if not len(E):
+            if not len(E) or p[3] < self.BACKING:
                 continue
             mask = 0
             order = np.argsort(((E - np.array(p[4:7])) ** 2).sum(1))
@@ -239,6 +240,8 @@ class Kit:
             if p[3] < 3:  # far away: a step aside changes little
                 near = E[order[::max(1, len(order) // 14)]]
             for i, (a, s, u, v) in enumerate(FACES):
+                if not int(p[15]) >> i & 1:
+                    continue
                 c = self.corners(p, i)
                 n = np.cross(c[1] - c[0], c[3] - c[0])
                 n /= max(1e-9, np.linalg.norm(n))
@@ -247,6 +250,9 @@ class Kit:
                 if max(np.linalg.norm(c[1] - c[0]), np.linalg.norm(c[3] - c[0])) > 3:
                     pts += [(m + q) / 2 + n * .004 for q in c] + [((c[k] + c[(k + 1) % 4]) / 2 - m) * .93 + m + n * .004 for k in range(4)]
                 L1, L2 = np.linalg.norm(c[1] - c[0]), np.linalg.norm(c[3] - c[0])
+                if L1 * L2 > .35 and p[3] >= 10:
+                    # A sign may cover the middle of a beam and the ceiling its corners.
+                    pts += [c[0] + (c[1] - c[0]) * a + (c[3] - c[0]) * b + n * .004 for a in (.12, .36, .64, .88) for b in (.2, .5, .8)]
                 if max(L1, L2) > self.NET:
                     # A long face shows in slits between the things before it: look at a net of points.
                     # What is only seen from far away (few texels a metre) takes a wider net.
