@@ -23,12 +23,14 @@ OWN = {
     'frost': ((.13, .58, .84), 9), 'signw': ((.70, .95, .80), 4), 'signo': ((1, .46, .13), 4), 'signg': ((.26, 1, .50), 4), 'signb': ((.30, .70, 1), 4),
     'duty': ((1, .40, .10), 6), 'dim': ((.40, .68, 1), 15), 'back': ((.26, .48, .78), 10), 'board': ((.33, .235, .155), 0), 'field': ((.30, .125, .026), 0),
     'grow': ((1, .44, .80), 15), 'seat': ((.27, .090, .030), 0), 'salad': ((.15, .33, .06), 0), 'stew': ((.46, .10, .028), 0), 'grain': ((.60, .40, .10), 0), 'white2': ((.62, .635, .63), 0),
-    'mat': ((.020, .046, .078), 0),
+    'mat': ((.020, .046, .078), 0), 'yell': ((.62, .33, .030), 0), 'red2': ((.42, .035, .022), 0),
+    'scr': ((.030, .095, .135), 1), 'scr2': ((.075, .26, .34), 1), 'dull': ((.012, .014, .017), 0),
+    'enam': ((.045, .135, .105), 0), 'film': ((.80, .17, .028), 0), 'heat': ((.33, .19, .12), 0), 'neon': ((1, .17, .045), 5),
 }
 PAINT = {'cold': (.62, .80, 1), 'plate': (.070, .074, .080), 'dark': (.040, .044, .052), 'wall': (.205, .220, .240), 'pale': (.46, .48, .49), 'steel': (.24, .25, .265), 'concrete': (.15, .152, .15)}
 for name, (colour, glow) in OWN.items():
     if name not in kitlib.NAMES:
-        kitlib.MATS[name] = (colour, .7 if name in ('slab', 'bay', 'line', 'board', 'field') else .5, 0, glow)
+        kitlib.MATS[name] = (colour, .7 if name in ('slab', 'bay', 'line', 'board', 'field', 'dull', 'heat') else .5, 0, glow)
         kitlib.NAMES.append(name)
 
 
@@ -42,8 +44,10 @@ class Hard(Dress):
     def side(self, s):
         return Side(self, self.B, s)
 
-    def slant(self, w, t0, t1, a, b, thick, mat, cut=.012, dens=None):
-        """A plate whose face runs from a to b, each (y, d); its body lies behind the face."""
+    def slant(self, w, t0, t1, a, b, thick, mat, cut=.012, dens=None, front=False):
+        """A plate whose face runs from a to b, each (y, d); its body lies behind the face.
+        front: only that face, for a slit painted on a plate: its thin sides would catch the light as white lines."""
+        faces = 1 << {'-x': 0, '+x': 1, '-z': 4, '+z': 5}[w.s] if front else 63
         (y0, d0), (y1, d1) = a, b
         L = math.hypot(y1 - y0, d1 - d0)
         n = (-(d1 - d0) / L, (y1 - y0) / L)
@@ -52,9 +56,9 @@ class Hard(Dress):
         c = w.p((t0 + t1) / 2, (y0 + y1) / 2 + n[0] * thick / 2, (d0 + d1) / 2 + n[1] * thick / 2)
         q = math.atan2(d1 - d0, y1 - y0)
         if 'z' in w.s:
-            self.obox(c, (t1 - t0, L, thick), mat, rx=q if w.s == '+z' else -q, cut=cut, dens=dens)
+            self.obox(c, (t1 - t0, L, thick), mat, rx=q if w.s == '+z' else -q, cut=cut, dens=dens, faces=faces)
         else:
-            self.obox(c, (thick, L, t1 - t0), mat, rz=-q if w.s == '+x' else q, cut=cut, dens=dens)
+            self.obox(c, (thick, L, t1 - t0), mat, rz=-q if w.s == '+x' else q, cut=cut, dens=dens, faces=faces)
 
     def word(self, text, pos, facing, h, w, color='#e8e8e4', glow=0, yaw=0):
         """Letters the page writes on a finished face."""
@@ -80,8 +84,9 @@ class Hard(Dress):
             self.box((cx - hx + c, y0, a), (cx + hx - c, y1, b), mat, cut, dens=dens)
             for u in (-1, 1):
                 # The slanted edge: a hand lower than the slab, so that no two faces share a plane.
+                # Stripes are drawn along x or z: on a slanted face they fall to pieces, it is plain yellow.
                 k = c / math.sqrt(8)
-                self.obox((cx + u * (hx - c / 2 - k / math.sqrt(2)), (y0 + y1) / 2 - .001, cz + s * (hz - c / 2 - k / math.sqrt(2))), (c * math.sqrt(2), y1 - y0 - .002, 2 * k), mat, ry=u * s * math.pi / 4, cut=0, dens=dens)
+                self.obox((cx + u * (hx - c / 2 - k / math.sqrt(2)), (y0 + y1) / 2 - .001, cz + s * (hz - c / 2 - k / math.sqrt(2))), (c * math.sqrt(2), y1 - y0 - .002, 2 * k), 'yell' if mat == 'hazard' else mat, ry=u * s * math.pi / 4, cut=0, dens=dens)
 
     def blade(self, p, d, L, w, mat='leaf', dens=None):
         """A leaf: two faces, from p along d."""
@@ -94,6 +99,47 @@ class Hard(Dress):
         d /= np.linalg.norm(d)
         c = math.cos(math.radians(angle) / 2)
         self.lights.append([*[round(float(v), 2) for v in p], color, power, reach, *[round(float(v), 3) for v in d], round(c, 3), round(c + (1 - c) * soft, 3)])
+
+    def loop(self, cx, cz, hx, hz, c, y0, y1, w, mat, cut=.0, dens=None):
+        """A frame of eight bars lying flat: a rectangle hx by hz with its corners cut by c, the bars w wide."""
+        for s in (-1, 1):
+            a, b = sorted((cz + s * hz, cz + s * (hz - w)))
+            self.box((cx - hx + c, y0, a), (cx + hx - c, y1, b), mat, cut, dens=dens)
+            a, b = sorted((cx + s * hx, cx + s * (hx - w)))
+            self.box((a, y0, cz - hz + c), (b, y1, cz + hz - c), mat, cut, dens=dens)
+            for u in (-1, 1):
+                k = w / 2 / math.sqrt(2)
+                self.obox((cx + u * (hx - c / 2 - k), (y0 + y1) / 2 - .0005, cz + s * (hz - c / 2 - k)), (c * math.sqrt(2) + w * .82, y1 - y0 - .001, w), mat, ry=u * s * math.pi / 4, cut=cut, dens=dens)
+
+    def channel(self, box, lamp, power=0, color=0xff8a2c, sides=None):
+        """A grate in the floor over a lit channel. box: [x0, z0, x1, z1]."""
+        x0, z0, x1, z1 = box
+        self.box((x0, -.03, z0), (x1, .004, z1), 'grate', 0)
+        for p, q in (((x0 - .03, -.05, z0 - .03), (x0, .008, z1 + .03)), ((x1, -.05, z0 - .03), (x1 + .03, .008, z1 + .03)), ((x0, -.05, z0 - .03), (x1, .008, z0)), ((x0, -.05, z1), (x1, .008, z1 + .03))):
+            self.box(p, q, 'steel', .003)
+        if x1 - x0 > z1 - z0:
+            self.box((x0 + .05, -.20, (z0 + z1) / 2 - .02), (x1 - .05, -.18, (z0 + z1) / 2 + .02), lamp, 0)
+        else:
+            self.box(((x0 + x1) / 2 - .02, -.20, z0 + .05), ((x0 + x1) / 2 + .02, -.18, z1 - .05), lamp, 0)
+        if power:
+            self.area(((x0 + x1) / 2, .012, (z0 + z1) / 2), (0, 1, 0), (x1 - x0) * .8, (z1 - z0) * .95, color, power, 170)
+
+    def lift(self, dy):
+        """The room was built from its floor at 0: raise it to where it is. The last call before cull()."""
+        for p in self.prims:
+            p[5] = float(p[5]) + dy
+        for P in self.sheets:
+            P[..., 1] += dy
+        for q in (*self.lights, *self.beams, *self.jets):
+            q[1] = round(q[1] + dy, 2)
+        for q in self.beams:
+            q[4] = round(q[4] + dy, 2)
+        self.spots = [((c[0], c[1] + dy, c[2]), *o) for c, *o in self.spots]
+        self.areas = [((c[0], c[1] + dy, c[2]), *o) for c, *o in self.areas]
+        for q in self.signs:
+            q['pos'][1] = round(q['pos'][1] + dy, 3)
+        for q in self.rooms:
+            q['eyes'] = [[e[0], e[1] + dy, e[2]] for e in q['eyes']]
 
     # ---- walls
 
@@ -222,14 +268,14 @@ class Hard(Dress):
                 w.tube((t + rr, y - .03, .13), (t + rr, y + .03, .13), rr * 1.22, 'dark', n=12)
             t += 2 * rr + r.uniform(.03, .09)
 
-    def flat(self, w, a, b, rail=True):
+    def flat(self, w, a, b, rail=True, top=LOW + .02):
         """A plain piece of wall up to the low ceiling: a switch or a radio of the place hangs on it."""
         w.box(a, b, 0, .14, .03, .24, 'dark', 0)
         w.box(a, b, .15, .955, .004, .24, 'upper', .02)
         if rail:
             w.box(a, b, .965, 1.045, -.02, .2, 'ora', .012)
         w.box(a, b, 1.055, 2.32, .004, .24, 'wall', .02)
-        w.box(a, b, 2.335, LOW + .02, .004, .24, 'upper', .02)
+        w.box(a, b, 2.335, top, .004, .24, 'upper', .02)
 
     def back(self, w, a, b, y0=-.05, y1=LOW + .1, d=.31):
         """Behind the linings of a wall: in a slit between two panels one sees the dark, not the next room."""
@@ -250,16 +296,18 @@ class Hard(Dress):
         if lamp:
             w.box(t0 + .3, t1 - .3, y - .034, y + .01, -out + .06, -out + .11, lamp, 0)
 
-    def doorway(self, w, a, b, text=None, plate='signw', lamp='cold', frame='ora', out=.30, deep=.6):
-        """The frame of an opening a…b, 2.3 m high: jambs, a beam with a lamp under it, the sign, a duty lamp, a sill through the wall."""
+    def doorway(self, w, a, b, text=None, plate='signw', lamp='cold', frame='ora', out=.30, deep=.6, trim=(1, 1)):
+        """The frame of an opening a…b, 2.3 m high: jambs, a beam with a lamp under it, the sign, a duty lamp, a sill through the wall.
+        `trim`: whether a dark strip goes along the jamb at a and at b (a switch of the place may hang close to it)."""
         if deep:
             self.sill(w, a, b, deep)
         for s, t in ((-1, a), (1, b)):
             p, q = sorted((t + s * .025, t + s * .23))
             w.box(p, q, 0, 2.36, -.10, .24, frame, .03)
             w.box(p - .004, q + .004, .0, .42, -.106, .0, 'hazard', 0)
-            p, q = sorted((t + s * .23, t + s * .30))
-            w.box(p, q, 0, 2.36, -.05, .24, 'dark', .012)
+            if trim[s > 0]:
+                p, q = sorted((t + s * .23, t + s * .30))
+                w.box(p, q, 0, 2.36, -.05, .24, 'dark', .012)
         self.head(w, a - .30, b + .30, 2.33, out, lamp)
         w.box(a - .30, b + .30, 2.33, 2.37, -out - .012, -out + .03, frame, .008)
         w.box(b + .10, b + .2, 2.42, 2.47, -out - .014, -out + .01, 'duty', 0)
@@ -290,7 +338,10 @@ class Hard(Dress):
             if cove:
                 # The strip lies deep behind the lip: one sees its light on the walls, never the strip.
                 w.box(t0 + .2, t1 - .2, LOW + .54, LOW + .56, d1 + .34, d1 + .44, 'dim', 0)
-        w.box(t0, t1, LOW + .12, LOW + .16, d1 + .06, d0, 'dark', 0)
+        # Behind the slits of the plates one sees the dark, not the strip.
+        w.box(t0, t1, LOW + .12, LOW + .16, d1 + .06, d0, 'dark', 0, dens=.5)
+        if fascia:
+            self.slant(w, t0, t1, (LOW + .06, d1 + .07), (LOW + .60, d1 + .24), .02, 'dark', 0, dens=.5)
 
     def down(self, w, t, d, colour, power, mat='warm', to=0, angle=96, reach=6.5, air=.4, size=.27):
         """A lamp in the low ceiling, its patch on the floor."""
@@ -335,3 +386,21 @@ class Hard(Dress):
         for x, h, z in grid(box, step, (y,), pad):
             if not any(q[0] - .03 < x < q[2] + .03 and q[1] - .03 < z < q[3] + .03 for q in bodies):
                 self.probe((x, h, z))
+
+
+class Face:
+    """A turned plate: u to the right, v up, q toward who looks at it. With yaw 0 it looks to +z, -pi/2 to -x; tilt leans its top back."""
+
+    def __init__(self, k, c, yaw=0.0, tilt=0.0):
+        self.k, self.c, self.yaw, self.tilt = k, np.array(c, float), yaw, tilt
+        self.q = kitlib.quat(-tilt, yaw, 0)
+
+    def p(self, u, v, q=0.0):
+        return tuple(kitlib.turn(self.q, (u, v, q)) + self.c)
+
+    def box(self, u0, u1, v0, v1, q0, q1, mat, cut=0.0, dens=None):
+        self.k.obox(self.p((u0 + u1) / 2, (v0 + v1) / 2, (q0 + q1) / 2), (abs(u1 - u0), abs(v1 - v0), abs(q1 - q0)), mat, rx=-self.tilt, ry=self.yaw, cut=cut, dens=dens)
+
+    def looks(self):
+        """Where it looks."""
+        return tuple(kitlib.turn(self.q, (0, 0, 1)))

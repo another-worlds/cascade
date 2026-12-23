@@ -255,6 +255,7 @@ export function createFight(W) {
     const d3 = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.q);
     const dir = [d3.x, d3.y, d3.z];
     const eye = game.eyeWorld();
+    W.region?.folk?.tell?.(); // where those are who walk near (ADR 0095)
     const r = W.act('carbine_fire', charged ? {dir, charged} : {dir}, eye, 40);
     if (!r.ok) { F.refused++; return r; }
     F.shots++;
@@ -555,7 +556,13 @@ export function createFight(W) {
     });
   }
 
-  return {F, step, draw, animate, press, toggle, tryFire, reload, vitals, task, prompt, targets, carbinePose, get carbineOn() { return F.carbine; }};
+  /** How one who fell lies (region/folk.mjs). */
+  function lying(id) {
+    const f = frame(), n = F.data?.outposts?.[0]?.npcs.find((x) => x.id === id && x.state === 'down');
+    return n && f ? {feet: f.toSys(n.post), to: f.dirToSys([0, 0, 1]), up: f.dirToSys([0, 1, 0])} : null;
+  }
+
+  return {F, step, draw, animate, press, toggle, tryFire, reload, vitals, task, prompt, targets, lying, carbinePose, get carbineOn() { return F.carbine; }};
 }
 
 export {qrot};

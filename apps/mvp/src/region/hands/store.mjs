@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import {thingMesh, syncThing, dropThing, thingSize, litThing, levelWater} from '../things.mjs';
 import {goes} from '../../game/frames.mjs';
-import {dist, qmul, qYawPitch} from '../../game/math.mjs';
+import {dist, mad, cross, qmul, qYawPitch} from '../../game/math.mjs';
+import {LIES, SITS} from '../folk/wear.mjs';
 
 const easeIO = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 /** How far a thing is drawn, m, by its size. */
@@ -43,6 +44,14 @@ export function createStore(R) {
     return {p: [mid[0] - tmpV.x, mid[1] - tmpV.y, mid[2] - tmpV.z], q, mid};
   }
 
+  /** A body has no picture of its own: under the dot it is the one who lies there (region/folk.mjs). */
+  function lain(e) {
+    const l = R.folk?.lying(e.id);
+    if (!l) return;
+    const up = l.up ?? R.game.frameUp(g.frame), x = cross(up, l.to);
+    e.size = l.sit ? SITS : LIES; e.sys = l.sit ? l.feet : mad(l.feet, l.to, 0.85);
+    e.q.setFromRotationMatrix(tmpM.set(x[0], up[0], l.to[0], 0, x[1], up[1], l.to[1], 0, x[2], up[2], l.to[2], 0, 0, 0, 0, 1));
+  }
   /** What is in a frame that moves (the ship) goes with it: `e.f` the frame, `e.l` {p, q, mid} its place there. */
   function carry(e) {
     const f = e.f;
@@ -56,7 +65,7 @@ export function createStore(R) {
     if (e && e.kind !== d.kind) { dropThing(e.group); all.delete(d.id); e = null; }
     if (!e) {
       const group = thingMesh(d.kind, d), size = thingSize(d.kind, d);
-      e = {id: d.id, kind: d.kind, data: d, group, size, see: seeOf(size), where: null, sys: null, q: new THREE.Quaternion(), yaw: 0, ml: d.ml ?? 0, fly: null, settle: null, lit: false, water: !!group.userData.thing?.model.water};
+      e = {id: d.id, kind: d.kind, data: d, group, size, see: d.kind === 'body' ? 0 : seeOf(size), where: null, sys: null, q: new THREE.Quaternion(), yaw: 0, ml: d.ml ?? 0, fly: null, settle: null, lit: false, water: !!group.userData.thing?.model.water};
       all.set(d.id, e);
     } else if (e.data !== d) {
       if (d.charge !== e.data.charge || (d.ml == null) !== (e.data.ml == null)) syncThing(e.group, {...d, ml: e.ml});
@@ -104,6 +113,7 @@ export function createStore(R) {
           if (e.f) { const q = qYawPitch(d.yaw ?? 0, 0); e.mid = null; e.tip = !!d.tip; e.l = rest(e, d.aboard, new THREE.Quaternion(q[1], q[2], q[3], q[0])); carry(e); } else lie(e, d);
           if (e.group.parent !== root) { root.add(e.group); e.group.scale.set(1, 1, 1); }
         }
+        if (e.kind === 'body') lain(e);
         e.where = 'world';
         S.list.push(e);
       }
@@ -180,6 +190,6 @@ export function createStore(R) {
       }
     },
   };
-  const tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion(), tmpV = new THREE.Vector3();
+  const tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion(), tmpV = new THREE.Vector3(), tmpM = new THREE.Matrix4();
   return S;
 }
