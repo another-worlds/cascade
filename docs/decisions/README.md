@@ -91,3 +91,4 @@ stays free for the next ones.
 | [0088](0088-a-chamber-between-the-air-and-the-vacuum.md) | A chamber stands between the air and the vacuum, and it works by itself; curtains of air in the gates | proposed, 2026-12-24 |
 | [0090](0090-nothing-is-part-of-the-player.md) | Nothing is part of the player: the carbine and the multitool are things, and a length decides where a thing goes | built, the scheme agreed with Alex, 2026-12-24 |
 | [0095](0095-nobody-is-immortal.md) | Nobody is immortal: everyone in a place has health, belongings and somebody who comes after them | built, the numbers not seen by Alex, 2026-12-24 |
+| [0096](0096-the-mine-lies-in-a-crater.md) | The mining outpost lies on the floor of a small crater: a place may have a wall of ground round it | built, not seen by Alex, 2026-12-24 |
