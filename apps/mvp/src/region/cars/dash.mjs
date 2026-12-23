@@ -125,7 +125,7 @@ function drive(c, w, h, s, kind, C) {
   row(140, 'Корпус', hu, health(hu * 100));
   const deg = Number.isFinite(s.temp) ? `${Math.round(s.temp)} °C` : '';
   if (kind === 'truck' || kind === 'tanker') p.text(`${(s.cargo_t ?? 0).toFixed(1).replace('.', ',')} т`, C0, 236 - low * 0.8, 42, COL.text);
-  else if (s.turret?.target) p.text(metres(s.turret.target.dist), C0, 236 - low * 0.8, 42, COL.red, {max: CW - 116});
+  else if (s.turret?.target) p.text(metres(s.turret.target.dist), C0, 236 - low * 0.8, 42, s.turret.target.foe === false ? COL.green : COL.red, {max: CW - 116});
   else if (s.turret) {
     const y = 236 - low * 0.8, hot = clamp(s.turret.heat ?? 0), col = hot > 0.85 ? COL.red : hot > 0.6 ? COL.amber : COL.cyan;
     p.box(C0, y - 27, 40, 26, COL.dim, 5); p.box(C0 + 40, y - 20, 62, 12, '#13222a', 3);

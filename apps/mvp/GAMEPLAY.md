@@ -125,8 +125,9 @@ Other parts talk through these calls (each owner keeps the signature):
 | `fleet_lane(&route)`, `fleet_go(i, &points, v_max)`, `fleet_halt(i, bool)`, `fleet_left(i) -> Option<metres>` | vehicle | a vehicle that drives itself along a line; `None`: arrived |
 | `fleet_hit(i, damage, at, by)`, `fleet_fix(i, part, points) -> health`, `fleet_player_out()` | vehicle | damage and repair by parts |
 | `region_ray(o, d, max, skip)`, `region_hit(target, dmg, at, by)`, `wall_ray(o, d, max)`, `player_hit(by, dmg, at)`, `hurt_player(by, dmg, at)` | hub, fight | shots: targets are `car:<id>`, `squad:<group>/<n>`, `guard:<id>` |
-| `squad_spawn(side, car, n, at, yaw, hostile) -> id`, `squad_order(id, SquadOrder)`, `squad_hostile(id, bool)`, `squad_view(id)` | squads | groups of armed people, also for the law's patrols |
-| `story_done(key: &str)`, `story_begin(id)`, `story_active(id)`, `message(who, text, story)` | story | a part reports what happened; a message on the wristband |
+| `squad_spawn(side, car, n, at, yaw, hostile) -> id`, `squad_order(id, SquadOrder)`, `squad_hostile(id, bool)` | squads | groups of armed people, also for the law's patrols |
+| `raid_join(car?)` | squads | the player fired at a truck under a raid: for the raiders he is one of theirs |
+| `story_done(key: &str)`, `story_begin(id)`, `story_active(id)`, `message(who, text, story)`, `message_now(…)` | story | a part reports what happened; a message on the wristband; one that does not wait for the others |
 
 ## `region()`: the fixed part
 
@@ -157,7 +158,8 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
   law:    { rep: {org: n}, rank: {org: name}, wanted: {org: 0…3}, fine, crimes: […],
             status: 'free'|'wanted'|'arrest'|'transport'|'prison'|'escaped', sentence_s, left_s },
   squads: { groups: [{id, side, kind, x, z, state, alive, members}], convoy?,
-            raids: [{id, name, road, x, z, phase: 'warn'|'fight'|'rob'|'leave'|'over', outcome, foes, help, to, text}],
+            raids: [{id, name, road, x, z, phase: 'warn'|'fight'|'leave'|'over', outcome, foes, help, to, text, since, until,
+                     truck, crates, taken, ally, robbed, pay}],  // the player with the raiders, his crates, what he was paid
             patrols: [{id, name, group, phase, car, x, z}] },
   story:  { active, list: [{id, title, text, status, reward, steps: [{id, text, done, now, target?}]}] } }
 ```

@@ -18,7 +18,8 @@
   "convoy": {
     "car": "v_apc1", "site": "amb1", "from": "garrison", "to": "works", "road": "r10", "speed": 12.5,
     "a_at": 46, "b_road": "r9", "b_at": -30, "trigger": 34, "far": 85, "near": 48, "alone_s": 150, "fight_s": 260,
-    "load": [["metal", "metal", "cells", "metal", "cells", "metal"], ["metal", "cells", "metal", "metal", "cells", "metal"]],
+    "stores": ["smelter", "garrison"],
+    "load": [["metal", "alloy", "cells", "metal", "alloy", "metal"], ["alloy", "metal", "cells", "metal", "alloy", "metal"]],
     "pay_crate": 15, "pay_lost": 25,
     "apc_out": [[28, -30], [28, -8], [27, 14], [20, 27], [9, 36], [0, 43], [-2.3, 52], [-2.3, 70]]
   },

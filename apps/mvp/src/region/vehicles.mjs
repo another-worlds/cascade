@@ -552,11 +552,13 @@ export function createVehicles(R) {
     if (!h) return null;
     const s = st(h.c.id), seat = h.c.def.seats[h.seat], mine = s?.rented || s?.owner === 'player';
     if (!s || s.wreck) return [`${h.c.def.name}: разбит`, ''];
-    if (s.seats[h.seat]) return [`${h.c.def.short}: место занято`, ''];
+    // The convoy's soldier makes room for the player, nobody else does.
+    const mate = s.seats[h.seat] && R.squads?.mates(h.c.id) ? s.seats[h.seat] : '';
+    if (s.seats[h.seat] && !mate) return [`${h.c.def.short}: место занято`, ''];
     if (s.locked && !mine) return [`${h.c.def.name}: заперт`, s.owner === 'garage' ? 'аренда — у стойки гаража' : 'чужая машина'];
     // Another's wheel: the crime is named before it is done (law.rs, `car_theft`).
     if (seat.id === 'driver' && !mine && !['player', 'raiders', ''].includes(s.owner ?? '')) return [`E — угнать чужой ${{rover: 'вездеход', truck: 'грузовик', apc: 'броневик', buggy: 'багги'}[h.c.kind] ?? 'вездеход'}`, 'увидят — патруль и срок на каторге «Тишина»'];
-    return [`E — ${seatName[seat.id] ?? 'сесть'}`, `${h.c.def.name} · заряд ${Math.round(s.energy)} %`];
+    return [`E — ${seatName[seat.id] ?? 'сесть'}`, mate ? `${mate} уступит место` : `${h.c.def.name} · заряд ${Math.round(s.energy)} %`];
   }
 
   // ---- what happened, and how it sounds
@@ -565,7 +567,7 @@ export function createVehicles(R) {
       const c = byId(f.vehicle);
       if (!c) return;
       const at = f.at ?? c.pos, k = clamp((f.damage ?? 5) / 30, 0.15, 1);
-      const shot = !!f.by && !['bump', 'landing', 'wall'].includes(f.by);
+      const shot = !!f.by && !['удар', 'жёсткое приземление'].includes(f.by);
       R.sfx(shot ? 'carHit' : 'carBump', {gain: 0.35 + 0.5 * k, at});
       R.dust.emit({p: at, v: [0, 0, 0], n: Math.round(4 + 12 * k), spread: 1.6 + 2 * k, size: 0.05, life: 0.7, kind: 'spark'});
       if (me?.i === c.idx) { neck.v[0] += (Math.random() - 0.5) * 2 * k; neck.v[1] += 0.9 * k; neck.v[2] += (Math.random() - 0.5) * 2 * k; }

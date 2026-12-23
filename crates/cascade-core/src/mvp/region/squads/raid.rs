@@ -43,8 +43,10 @@ pub struct Raid {
     /// The player's hits when it began: did he take part?
     pub hits: u64,
     pub fixed: bool,
-    /// The crates on the truck when it began.
+    /// The crates on the truck when it began, and what is in them by cells
+    /// when the truck is our own.
     pub had: i64,
+    pub load: Vec<Option<String>>,
     /// The player took the raiders' side.
     pub ally: bool,
     /// Crates that the player took off the truck.
@@ -118,6 +120,52 @@ impl World {
         }
     }
 
+    /// A crate of a truck of the network is gone from its load.
+    fn raid_net_cell(&mut self, id: &str, cell: usize) {
+        let net = &mut self.region.net;
+        if let Some(t) = net.trucks.iter_mut().find(|t| t.id == id)
+            && let Some(g) = t.load.get_mut(cell).and_then(Option::take)
+        {
+            net.ledger.lost[g] += super::super::net::U;
+        }
+    }
+
+    /// Crates go into a store; what has no room there goes to the hub.
+    /// Nothing vanishes without a word: what nobody keeps is written down.
+    pub(super) fn squad_store(&mut self, node: &str, good: &str, n: i64, why: &str) {
+        let mut left = n as f64 - self.net_give(node, good, n as f64, why);
+        if left > 1e-6 && node != "hub" && node != "raiders" {
+            left -= self.net_give("hub", good, left, why);
+        }
+        if left > 1e-6 {
+            self.fact(
+                "cargo_lost",
+                json!({"good": good, "units": left, "by": why}),
+            );
+        }
+    }
+
+    /// Crates that were dropped on the way are loaded again.
+    fn raid_reload(&mut self, r: &Raid) {
+        let net = &self.region.net;
+        let was: Vec<Option<String>> = match net.trucks.iter().find(|t| t.id == r.net) {
+            Some(t) => t
+                .load
+                .iter()
+                .map(|g| g.map(|g| net.goods[g].clone()))
+                .collect(),
+            None => r.load.clone(),
+        };
+        let load = &mut self.region.fleet.cars[r.truck].load;
+        let mut miss = r.had - load.iter().flatten().count() as i64 - r.taken;
+        for (x, was) in load.iter_mut().zip(was) {
+            if miss > 0 && x.is_none() && was.is_some() {
+                *x = was;
+                miss -= 1;
+            }
+        }
+    }
+
     /// What the raiders took out of a truck of the network is gone from its
     /// load too: (good, crates) that go to their store.
     fn raid_net_load(&mut self, id: &str, car: usize) -> Vec<String> {
@@ -175,7 +223,8 @@ impl World {
     }
 
     /// Choose a place that has rested and a truck for it: more often one that
-    /// the player sees or can reach in time.
+    /// the player sees or can reach in time. A place whose sender has nothing
+    /// to send is passed by.
     fn raid_begin(&mut self) {
         let near = self.raid_open(260.0, 3_200.0);
         let site = if near.is_some() && self.squad_roll() < 0.7 {
@@ -184,8 +233,25 @@ impl World {
             let k = self.squad_roll() * 1e4;
             self.raid_open(260.0 + k % 4_000.0, 1e12).or(near)
         };
-        if let Some(site) = site.or_else(|| self.raid_open(260.0, 1e12)) {
-            self.raid_make(&site, 620.0);
+        let Some(site) = site.or_else(|| self.raid_open(260.0, 1e12)) else {
+            return;
+        };
+        if self.raid_make(&site, 620.0) {
+            return;
+        }
+        let s = &self.region.squads;
+        let rest: Vec<SiteDef> = s
+            .sites
+            .iter()
+            .map(|x| &x.def)
+            .filter(|d| d.id != site.id && s.cfg.raids.roads.contains(&d.id))
+            .filter(|d| s.site_rest.get(&d.id).is_none_or(|v| *v <= self.t))
+            .cloned()
+            .collect();
+        for d in rest {
+            if self.raid_make(&d, 620.0) {
+                return;
+            }
         }
     }
 
@@ -211,11 +277,16 @@ impl World {
                 self.raid_ahead(p, site.at)
                     .is_some_and(|g| reach.contains(&g))
             });
-        let (truck, net, to, had) = match found {
-            Some(p) => (p.car, p.net, p.to, p.units),
+        let (truck, net, to, had, load) = match found {
+            Some(p) => (p.car, p.net, p.to, p.units, Vec::new()),
             None => {
                 let l = &self.region.roads.list[road];
                 let (len, a, to) = (l.len, l.a.clone(), l.b.clone());
+                // Real crates out of the sender's store. With nothing to
+                // send there is no truck, and no raid here this time.
+                if self.squad_spare(&a, &to).is_empty() {
+                    return false;
+                }
                 // It comes from where the player does not see it appear.
                 let from = if before < 150.0 {
                     (site.at - before).max(20.0)
@@ -241,23 +312,20 @@ impl World {
                 let p = self.region.roads.along(&r, 0.0, l.width * 0.25);
                 let i = self.fleet_spawn("truck", "cargo", "pereval", p.x, p.z, p.yaw);
                 let lane = self.fleet_lane(&r);
-                // What the end of this road waits for, out of the start's stock.
-                let good = self.raid_good(&to);
+                let cells = self.region.fleet.cars[i].load.len();
+                let load = self.raid_load(&a, &to, cells);
                 let c = &mut self.region.fleet.cars[i];
+                for (x, good) in c.load.iter_mut().zip(&load) {
+                    x.clone_from(good);
+                }
                 c.engine = true;
                 c.locked = true;
                 c.name = "Вол".into();
                 if let Some(s) = c.seats.first_mut() {
                     *s = "водитель".into();
                 }
-                for x in c.load.iter_mut() {
-                    *x = Some(good.clone());
-                }
-                let n = c.load.len() as f64;
-                let _ = self.net_take(&a, &good, n, "грузовик ушёл");
                 self.fleet_go(i, &lane, 15.0);
-                let had = self.region.fleet.cars[i].load.len() as i64;
-                (i, String::new(), to, had)
+                (i, String::new(), to, load.len() as i64, load)
             }
         };
         let foes = self.squad_ambush(site, 3, 1);
@@ -282,6 +350,7 @@ impl World {
             net,
             to,
             had,
+            load,
             foes,
             text,
             hits,
@@ -303,15 +372,37 @@ impl World {
         true
     }
 
-    /// The good that the end of a road uses.
-    fn raid_good(&self, to: &str) -> String {
-        let uses = self
-            .region
-            .data
-            .node(to)
-            .map(|n| n.uses.keys().cloned().collect::<Vec<_>>())
-            .unwrap_or_default();
-        uses.first().cloned().unwrap_or_else(|| "metal".into())
+    /// What one store can spare for another now, (good, crates): first what
+    /// brings most on this way.
+    pub(super) fn squad_spare(&self, from: &str, to: &str) -> Vec<(String, i64)> {
+        let net = &self.region.net;
+        let (Some(a), Some(b)) = (net.index(from), net.index(to)) else {
+            return Vec::new();
+        };
+        let mut list: Vec<(i64, i64, usize)> = (0..net.goods.len())
+            .filter(|g| !net.nodes[b].makes[*g])
+            .map(|g| (net.run(a, b, g).1, net.spare(a, b, g), g))
+            .filter(|x| x.1 > 0)
+            .collect();
+        list.sort_unstable_by(|x, y| y.cmp(x));
+        let name = |(_, n, g): (i64, i64, usize)| (net.goods[g].clone(), n);
+        list.into_iter().map(name).collect()
+    }
+
+    /// The load of a truck that leaves for `to` now: only what the sender's
+    /// store really gives.
+    fn raid_load(&mut self, from: &str, to: &str, cells: usize) -> Vec<Option<String>> {
+        let mut load = Vec::new();
+        for (good, n) in self.squad_spare(from, to) {
+            for _ in 0..n {
+                let full = load.len() == cells;
+                if full || self.net_take(from, &good, 1.0, "грузовик ушёл").is_err() {
+                    break;
+                }
+                load.push(Some(good.clone()));
+            }
+        }
+        load
     }
 
     fn raid_phase(&mut self, r: &mut Raid, to: &str) {
@@ -383,7 +474,7 @@ impl World {
                     // Whoever has a quiet moment goes for the crates.
                     for id in r.foes.clone() {
                         if let Some(k) = self.region.squads.group(&id) {
-                            self.squad_loot_step(k, r.truck);
+                            r.taken += self.squad_loot_step(k, r.truck).len() as i64;
                         }
                     }
                     if t > r.loot_t && here == 0 {
@@ -391,7 +482,6 @@ impl World {
                         self.squad_send_loot(&r.foes, r.truck);
                     }
                 }
-                self.raid_count(r);
                 let left = self.region.fleet.cars[r.truck]
                     .load
                     .iter()
@@ -401,7 +491,9 @@ impl World {
                     r.outcome = "lost".into();
                     self.raid_leave(r);
                 } else if foes == 0 || self.raid_fled(r) {
-                    r.outcome = if r.taken > 0 { "robbed" } else { "saved" }.into();
+                    // Beaten off: the most of the load is still there.
+                    let kept = left as i64 * 2 > r.had;
+                    r.outcome = if kept { "saved" } else { "robbed" }.into();
                     self.raid_leave(r);
                 } else if r.taken >= cfg.crates || left == 0 || t > r.until {
                     r.outcome = if r.taken > 0 { "robbed" } else { "saved" }.into();
@@ -480,24 +572,6 @@ impl World {
         }
     }
 
-    /// Crates that reached the raiders' stones count as theirs.
-    fn raid_count(&mut self, r: &mut Raid) {
-        let had = r.had;
-        let left = self.region.fleet.cars[r.truck]
-            .load
-            .iter()
-            .flatten()
-            .count() as i64;
-        let hands = r
-            .foes
-            .iter()
-            .filter_map(|id| self.region.squads.group(id))
-            .flat_map(|k| &self.region.squads.groups[k].men)
-            .filter(|m| m.crate_of.is_some())
-            .count() as i64;
-        r.taken = (had - left - hands).max(r.taken);
-    }
-
     /// The living soldiers beside the truck.
     fn raid_help_near(&self, r: &Raid) -> usize {
         let at = self.region.fleet.cars[r.truck].pos;
@@ -536,6 +610,7 @@ impl World {
                 let c = &mut self.region.fleet.cars[r.truck];
                 if let Some(x) = c.load.iter_mut().find(|x| x.is_some()) {
                     x.take();
+                    r.taken += 1;
                 }
             }
             return;
@@ -603,6 +678,7 @@ impl World {
                 }
             }
         }
+        self.raid_reload(r);
         self.region.squads.prey.clear();
         let helped = self.region.squads.hits > r.hits;
         if helped {
@@ -612,19 +688,22 @@ impl World {
         // What the player took off is his affair, not the raiders'.
         let n = (r.taken - r.robbed).max(0);
         if r.net.is_empty() {
-            if n > 0 {
-                let good = self.raid_good(&r.to);
-                self.net_give("raiders", &good, n as f64, "добыча");
+            let cells = self.region.fleet.cars[r.truck].load.clone();
+            let gone = r.load.iter_mut().zip(cells).filter(|x| x.1.is_none());
+            let gone: Vec<String> = gone.filter_map(|x| x.0.take()).collect();
+            for good in gone {
+                self.squad_store("raiders", &good, 1, "добыча");
             }
         } else {
             for good in self.raid_net_load(&r.net.clone(), r.truck) {
-                self.net_give("raiders", &good, 1.0, "добыча");
+                self.squad_store("raiders", &good, 1, "добыча");
             }
             if r.outcome == "lost" {
                 self.net_truck_lost(&r.net.clone(), "налёт");
             }
         }
         r.text = match r.outcome.as_str() {
+            "saved" if n > 0 => format!("{name}: грузовик отбит, унесли {}", boxes(n)),
             "saved" => format!("{name}: грузовик отбит"),
             "robbed" if n == 0 => format!("{name}: груз растащили"),
             "robbed" => format!("{name}: унесли {}", boxes(n)),
@@ -755,7 +834,9 @@ impl World {
             .ok_or("ячейка пуста")?;
         let net = self.region.squads.raids[k].net.clone();
         if !net.is_empty() {
-            self.raid_net_load(&net, i);
+            self.raid_net_cell(&net, cell);
+        } else if let Some(x) = self.region.squads.raids[k].load.get_mut(cell) {
+            *x = None;
         }
         let to = self.region.squads.raids[k].to.clone();
         let q = self.region.fleet.cars[i].to_system([side * (wid * 0.5 + 1.0), 1.0, l[2]]);
@@ -804,7 +885,7 @@ impl World {
             return;
         }
         for good in &load {
-            self.net_give(&r.to, good, 1.0, "грузовик дошёл");
+            self.squad_store(&r.to, good, 1, "грузовик дошёл");
         }
         self.fact(
             "raid_arrived",
