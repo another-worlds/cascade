@@ -16,11 +16,11 @@ cd "$here"
 rm -rf "$out"
 mkdir -p "$out/dev"
 # One bundle per page: src/main.mjs for the game, dev/*.mjs for test benches.
-./node_modules/.bin/esbuild src/main.mjs --bundle --format=esm --minify --loader:.glb=binary --loader:.bin=binary --loader:.webp=binary \
+./node_modules/.bin/esbuild src/main.mjs --bundle --format=esm --minify --loader:.glb=file --loader:.bin=file --loader:.webp=file --asset-names='models/[name]-[hash]' \
     --target=es2022 --legal-comments=inline --log-level=warning --outfile="$out/main.js"
 for entry in dev/*.mjs; do
     [ -f "$entry" ] || continue
-    ./node_modules/.bin/esbuild "$entry" --bundle --format=esm --loader:.glb=binary --loader:.bin=binary --loader:.webp=binary \
+    ./node_modules/.bin/esbuild "$entry" --bundle --format=esm --loader:.glb=file --loader:.bin=file --loader:.webp=file --asset-names='models/[name]-[hash]' \
         --target=es2022 --log-level=warning --outfile="$out/dev/$(basename "$entry" .mjs).js" \
         || echo "build.sh: $entry failed, skipped" >&2
 done

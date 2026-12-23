@@ -4,19 +4,20 @@
 //   shot(o)     set the scene and draw it: {kind, livery, cam, look, fov, sun:
 //               [azimuth, height] in degrees, seat, damage, parts, lamps, s
 //               (the dash), doors, steer, yaw, travel, crates, man, dist,
-//               hands: false (without his own hands)}
+//               hands: false (without his own hands), who: 1 (a driver sits in it)}
 //   measure(k)  draws and triangles of one vehicle near, in the middle and far
 //   fleet()     the time to build the moon's whole fleet
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {createShadows} from '../src/game/shadows.mjs';
 import {createLightPool} from '../src/game/lights.mjs';
-import {buildVehicle, LIVERIES} from '../src/region/vehicle-models.mjs';
+import {buildVehicle, loadVehicles, LIVERIES} from '../src/region/vehicle-models.mjs';
 import {createRig} from '../src/region/hands/rig.mjs';
 import {createSeatHands} from '../src/region/cars/arms.mjs';
 import {drawScreen, PPM} from '../src/region/cars/dash.mjs';
 import head from '../vehicles/vehicles.json';
 
+await loadVehicles();
 const D = Math.PI / 180;
 const renderer = new THREE.WebGLRenderer({antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: true});
 renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);
@@ -99,7 +100,7 @@ const bench = {
     for (const k of Object.keys(L)) v.lamps[k](L[k]);
     v.engine(!!(o.engine ?? true));
     v.fill?.(o.fill ?? 0.7);
-    v.dash.wake(!!o.seat);
+    v.dash.wake(!!o.seat); v.crew(o.who ?? (o.seat === 'driver' ? 2 : 0));
     if (o.seat) { v.dash.draw({...STATE, ...(o.s ?? {}), t: Math.random()}); await wait(120); v.dash.draw({...STATE, parts: {}, ...(o.s ?? {})}); }
     for (const c of crates) if (c) c.visible = false;
     (o.crates ?? []).forEach((on, i) => {
@@ -161,6 +162,22 @@ const bench = {
         const cells = truck && livery !== 'water' ? 6 : kind === 'rover' ? 1 : 0;
         if (v.crateSlots.length !== cells || !v.crateSlots.every(pt)) say(id, `${v.crateSlots.length} crate slots`);
         for (const d of [5, 30, 100, 400, 5]) v.lod(d);
+        // The driver's fists stay on the yoke and his arms reach them, however far it is turned.
+        for (const who of [1, 2, 0, 1]) v.crew(who);
+        for (const steer of [-0.6, 0, 0.6]) {
+          for (const w of v.wheels) if (w.steer) w.pivot.rotation.y = steer;
+          v.group.updateMatrixWorld(true);
+          const bone = (n) => v.group.getObjectByName(n), A = new THREE.Vector3(), B = new THREE.Vector3();
+          for (const [i, a] of head.kinds[kind === 'truck' && livery === 'water' ? 'tanker' : kind].crew.arms.entries()) {
+            bone(a.fist).getWorldPosition(A); v.grips.driver[i].o.getWorldPosition(B);
+            if (A.distanceTo(B) > 0.002) say(id, `the driver's fist is ${A.distanceTo(B).toFixed(3)} m from the yoke`);
+            // The wrist at the end of the forearm against the wrist of the fist.
+            A.set(...a.g).sub(B.set(...a.e)); bone(a.fore).localToWorld(A); B.set(...a.g).sub(new THREE.Vector3(...a.fistAt)); bone(a.fist).localToWorld(B);
+            if (A.distanceTo(B) > 0.03) say(id, `the driver's arm ends ${A.distanceTo(B).toFixed(3)} m from his fist`);
+          }
+        }
+        for (const w of v.wheels) w.pivot.rotation.y = 0;
+        v.crew(0);
         const S = {...STATE, turret: armed ? {heat: 0.5, target: {name: 'Цель', dist: 180}} : null, warn: ['Мало заряда']};
         v.dash.draw(S); v.dash.wake(true); v.dash.draw(S); v.dash.draw({...S, dest: null, road: '', handbrake: true}); v.dash.wake(false);
         for (const k of [0, 0.4, 0.8, 1, 0]) v.damage(k, {wheel_fl: 0, battery: 0, motor: 30});

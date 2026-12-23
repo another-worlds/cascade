@@ -58,7 +58,7 @@ if (opt.only) { const w = String(opt.only).split(','); plan = plan.filter((s) =>
 const {buildSync} = await import('esbuild');
 const dist = join(out, '.page');
 await mkdir(dist, {recursive: true});
-buildSync({entryPoints: [join(here, '../dev/cars-bench.mjs')], bundle: true, format: 'esm', target: 'es2022', loader: {'.glb': 'binary', '.bin': 'binary', '.webp': 'binary'}, outfile: join(dist, 'cars-bench.js'), logLevel: 'warning'});
+buildSync({entryPoints: [join(here, '../dev/cars-bench.mjs')], bundle: true, format: 'esm', target: 'es2022', loader: {'.glb': 'file', '.bin': 'file', '.webp': 'file'}, assetNames: 'models/[name]-[hash]', outfile: join(dist, 'cars-bench.js'), logLevel: 'warning'});
 const types = {'.html': 'text/html', '.js': 'text/javascript'};
 const server = createServer(async (req, res) => {
   const name = decodeURIComponent(req.url.split('?', 1)[0]).slice(1) || 'cars-bench.html';

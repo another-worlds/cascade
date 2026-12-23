@@ -17,8 +17,13 @@ import {hashOf, PATTERN} from './looks/build.mjs';
 import {SCREEN} from './looks/common.mjs';
 import {slimGeometry, slimTexture} from './slim.mjs';
 import {lookMaterial, groundMaterial, DOORS} from './looks/material.mjs';
-import lightBin from '../../models/looks_light.bin';
+import {fileBytes} from '../files.mjs';
+import lightUrl from '../../models/looks_light.bin';
 import lightHead from '../../models/looks_light.json';
+
+let lightBin = null;
+/** Fetch the baked light, before the first place is built. */
+export async function loadLooks() { lightBin = await fileBytes(lightUrl); }
 
 export const LOOKS2 = Object.fromEntries(Object.keys(LOOKS).map((id) => [id, true]));
 

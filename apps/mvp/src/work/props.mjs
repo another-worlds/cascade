@@ -14,38 +14,16 @@ const M = {
   orange: new THREE.MeshStandardMaterial({color: 0xe8752a, roughness: 0.5, metalness: 0.1}),
   yellow: new THREE.MeshStandardMaterial({color: 0xf2c230, roughness: 0.5, metalness: 0.1}),
   glow: new THREE.MeshStandardMaterial({color: 0x4fd6ff, emissive: 0x4fd6ff, emissiveIntensity: 1.4}),
-  copper: new THREE.MeshStandardMaterial({color: 0xc07a45, roughness: 0.35, metalness: 0.8}),
   // A lamp's face: glows warm, unlit.
   lampWarm: new THREE.MeshBasicMaterial({color: new THREE.Color(0xfff0d0).multiplyScalar(2.2)}),
 };
 const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-const cyl = (r, h, m, n = 16) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, n), m);
 
-/** A part of a recipe as a small mesh (index in the recipe, recipe key). */
+/** Step i of a recipe, from models/make_items.py: the parts lie round the cradle's middle. */
+let steps = null;
 function partMesh(recipe, i) {
-  const g = new THREE.Group();
-  if (recipe === 'power_block') {
-    if (i === 0) { // cells: a row of cylinders on a tray
-      const tray = box(0.42, 0.03, 0.26, M.graphite); tray.position.set(0, -0.06, 0); g.add(tray);
-      for (let k = 0; k < 6; k++) { const c = cyl(0.035, 0.12, M.copper, 12); c.position.set(-0.16 + (k % 3) * 0.16, 0.01, k < 3 ? -0.06 : 0.06); g.add(c); }
-    } else if (i === 1) { // housing: an open shell
-      for (const [w, h, d, x, y, z] of [[0.5, 0.02, 0.3, 0, -0.1, 0], [0.02, 0.2, 0.3, -0.24, 0, 0], [0.02, 0.2, 0.3, 0.24, 0, 0], [0.5, 0.2, 0.02, 0, 0, -0.14]]) {
-        const b = box(w, h, d, M.panel); b.position.set(x, y + 0.08, z); g.add(b);
-      }
-      const s = box(0.5, 0.025, 0.02, M.yellow); s.position.set(0, 0.17, -0.15); g.add(s);
-    } else if (i === 2) { // controller: a board with a light
-      g.add(box(0.2, 0.02, 0.14, M.graphite));
-      const l = box(0.04, 0.02, 0.04, M.glow); l.position.set(0.05, 0.02, 0.03); g.add(l);
-    } else { // fasteners: four bolts
-      for (let k = 0; k < 4; k++) { const b = cyl(0.012, 0.06, M.warm, 8); b.position.set(k % 2 ? 0.22 : -0.22, 0.2, k < 2 ? 0.13 : -0.13); g.add(b); }
-    }
-  } else {
-    if (i === 0) { const r = cyl(0.09, 0.3, M.warm, 20); r.rotation.z = Math.PI / 2; g.add(r); }
-    else if (i === 1) { const c = cyl(0.16, 0.34, M.panel, 24); c.rotation.z = Math.PI / 2; g.add(c); }
-    else if (i === 2) { const c = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.035, 10, 24), M.copper); c.rotation.y = Math.PI / 2; g.add(c); }
-    else for (let k = 0; k < 4; k++) { const b = cyl(0.012, 0.05, M.warm, 8); b.position.set(0.17, Math.cos(k * 1.57) * 0.12, Math.sin(k * 1.57) * 0.12); b.rotation.z = Math.PI / 2; g.add(b); }
-  }
-  return g;
+  steps ??= model('items').parts;
+  return steps[`${recipe === 'power_block' ? 'power' : 'drive'}_${i}`].clone(true);
 }
 
 /**
@@ -123,17 +101,13 @@ export function buildHatch(ship) {
   // The sides of the opening, seen when the door is up.
   for (const z of [-0.36, 0.36]) { const w = box(0.34, 0.6, 0.02, M.graphite); w.position.set(4.47, 0, 1.0 + z); g.add(w); }
   for (const y of [-0.3, 0.3]) { const w = box(0.34, 0.02, 0.72, M.graphite); w.position.set(4.47, y, 1.0); g.add(w); }
-  // The block: 0.5 × 0.4 × 0.3 m, graphite with a yellow band and a lamp.
-  const block = new THREE.Group();
-  const bb = box(0.3, 0.4, 0.5, M.graphite); block.add(bb);
-  const band = box(0.31, 0.06, 0.51, M.yellow); band.position.y = 0.12; block.add(band);
-  const lamp = box(0.02, 0.04, 0.04, M.glow); lamp.position.set(0.16, -0.1, 0.18); block.add(lamp);
+  // The block, 0.5 × 0.4 × 0.3 m, and the stand on the pad with its two cradles, port of the hatch line.
+  const made = model('items').parts;
+  const block = made.block;
   g.add(block);
-  // The stand on the pad: two cradles, port of the hatch line.
   const stand = new THREE.Group();
   stand.position.set(5.75, -3.5, 1.0);
-  for (const [x, z] of [[-0.3, -0.75], [0.3, -0.75], [-0.3, 0.75], [0.3, 0.75]]) { const l = box(0.05, 0.85, 0.05, M.graphite); l.position.set(x, 0.425, z); stand.add(l); }
-  for (const z of [-0.4, 0.4]) { const c = box(0.66, 0.05, 0.62, M.panel); c.position.set(0, 0.87, z); stand.add(c); const e = box(0.66, 0.02, 0.02, M.orange); e.position.set(0, 0.9, z + 0.31); stand.add(e); }
+  stand.add(made.stand);
   g.add(stand);
   const oldBlock = block.clone(); oldBlock.visible = false; stand.add(oldBlock); oldBlock.position.set(0, 1.1, -0.4);
   const newBlock = block.clone(); newBlock.visible = false; stand.add(newBlock); newBlock.position.set(0, 1.1, 0.4);

@@ -132,6 +132,8 @@ pub struct ConvoyDef {
     pub near: f64,
     pub alone_s: f64,
     pub fight_s: f64,
+    /// The stores that load the trucks, and what they ask of them.
+    pub stores: Vec<String>,
     pub load: Vec<Vec<String>>,
     pub pay_crate: i64,
     pub pay_lost: i64,
@@ -154,6 +156,12 @@ pub struct RaidDef {
     pub patrol_v: f64,
     pub rep_help: i64,
     pub rep_save: i64,
+    /// What the garrison pays the one who beat a raid off: for the fight and
+    /// for every crate that stayed on the truck.
+    pub pay_save: i64,
+    pub pay_crate: i64,
+    /// What the raiders give their helper for a crate.
+    pub share: i64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -231,6 +239,7 @@ pub enum SquadOrder {
     Leave,
 }
 
+#[cfg(test)]
 /// What the other parts may know of a group.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SquadView {
@@ -884,6 +893,7 @@ impl World {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn squad_view(&self, id: &str) -> Option<SquadView> {
         let g = &self.region.squads.groups[self.region.squads.group(id)?];
         let pos = self.squad_centre(g);
@@ -917,6 +927,7 @@ impl World {
         mad(first.pos, s, 1.0 / n)
     }
 
+    #[cfg(test)]
     fn squad_sees_player(&self, g: &Squad) -> bool {
         let Some(e) = self.squad_player() else {
             return false;
@@ -1025,7 +1036,7 @@ impl World {
                 m.at = self.region.geo.xz(m.pos);
             }
         }
-        if by == "player" {
+        if by == "player" && side == Side::Rust {
             self.region.squads.hits += 1;
         }
         self.fact(
@@ -1071,6 +1082,7 @@ impl World {
             Side::Garrison => {
                 let kind = if down { "murder" } else { "wound" };
                 self.law_crime(kind, "garrison", at, "стрельба по гарнизону");
+                self.raid_join(None);
                 let band = self.region.squads.groups[k].band;
                 for g in self.region.squads.groups.iter_mut() {
                     if g.band == band {
@@ -1146,11 +1158,28 @@ impl World {
                 s.clear();
             }
         }
-        if self.region.fleet.cars[i].id.starts_with("sp_")
-            || self.region.fleet.cars[i].id.starts_with("nv")
-        {
-            self.fleet_hide(i);
+        let c = &mut self.region.fleet.cars[i];
+        let ours = c.id.starts_with("sp_");
+        if !ours && !c.id.starts_with("nv") {
+            return;
         }
+        // Crates that are still on our truck go back into a store, or they
+        // burnt with it.
+        if ours {
+            let burnt = c.wreck;
+            let load: Vec<String> = c.load.iter_mut().filter_map(Option::take).collect();
+            for good in load {
+                if burnt {
+                    self.fact(
+                        "cargo_lost",
+                        json!({"good": good, "units": 1, "by": "сгорел с грузовиком"}),
+                    );
+                } else {
+                    self.squad_store("hub", &good, 1, "грузовик вернулся");
+                }
+            }
+        }
+        self.fleet_hide(i);
     }
 
     pub(crate) fn squads_act(&mut self, kind: &str, a: &Value) -> Option<Res<Value>> {
@@ -1158,6 +1187,7 @@ impl World {
             "squad_kit" => self.a_squad_kit(a),
             "squad_mend" => self.a_squad_mend(a),
             "squad_disarm" => self.a_squad_disarm(a),
+            "squad_rob" => self.a_squad_rob(a),
             _ => return None,
         })
     }

@@ -582,6 +582,15 @@ impl Net {
         stores + trucks * U
     }
 
+    /// Whole crates of a good that a node can spare for another one that has
+    /// room: its people and its lines keep three of what they live on.
+    pub fn spare(&self, a: usize, b: usize, g: usize) -> i64 {
+        let (a, b) = (&self.nodes[a], &self.nodes[b]);
+        let own = if a.demand[g] > 0.0 { 3 * U } else { 0 };
+        let can = a.stock[g] - a.keep[g].max(own);
+        can.min(b.cap[g] - b.stock[g]).max(0) / U
+    }
+
     /// Does the filler (or the loader) of a node give this good now?
     fn gives(&self, node: usize, g: usize) -> bool {
         let n = &self.nodes[node];
@@ -1967,7 +1976,12 @@ impl World {
         t.left = 5.0;
         t.idle = 0.0;
         let id = t.id.clone();
-        self.fact("truck_new", json!({"truck": id}));
+        // The hub, whose truck it is, pays the garage of the settlement for
+        // the repair: a tenth of the price of a new one.
+        let bill = self.fleet_def(car).map_or(0, |d| d.price / 10);
+        let hub = format!("n:{}", self.region.net.nodes[hub].id);
+        let _ = self.pay(&hub, "n:settlement", bill, "ремонт грузовика");
+        self.fact("truck_new", json!({"truck": id, "repair": bill}));
     }
 
     // ----- the clock -----

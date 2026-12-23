@@ -63,6 +63,8 @@ export function addMachineSounds() {
     /** The lid on its hinges: a short creak, or a heavy shut and four snaps. */
     lid_open(E, t, o) { const d = out(E, t, o); burst(E, d, t, 'white', 'highpass', 2600, 4200, 0.7, 0.25, 0.22, 0.01); tone(E, d, t + 0.03, 'sawtooth', 210, 330, 0.28, 0.045, 0.06); tone(E, d, t + 0.2, 'sawtooth', 300, 240, 0.22, 0.03, 0.05); tone(E, d, t + 0.5, 'sine', 84, 60, 0.12, 0.35, 0.004); metal(E, d, t + 0.5, 260, 0.3, 0.07, [1, 2.1, 3.4]); },
     lid_shut(E, t, o) { const d = out(E, t, {...o, wet: 0.15}); burst(E, d, t, 'pink', 'bandpass', 700, 400, 1, 0.22, 0.12, 0.08); tone(E, d, t + 0.28, 'sine', 96, 40, 0.28, 1.0, 0.002); burst(E, d, t + 0.28, 'brown', 'lowpass', 1100, 240, 0.7, 0.16, 0.9, 0.002); metal(E, d, t + 0.285, 230, 0.4, 0.13, [1, 1.83, 2.9, 4.2]); for (let i = 0; i < 4; i++) { burst(E, d, t + 0.46 + i * 0.075, 'white', 'highpass', 2800, 2200, 0.8, 0.018, 0.4, 0.001); tone(E, d, t + 0.46 + i * 0.075, 'sine', 230, 140, 0.04, 0.35, 0.001); } },
+    /** One drop of a leaking parcel. */
+    drip(E, t, o) { const d = out(E, t, o), f = 780 + 520 * Math.random(); tone(E, d, t, 'sine', f, f * 1.9, 0.045, 0.5, 0.002); burst(E, d, t + 0.01, 'white', 'bandpass', 3200, 2200, 2, 0.012, 0.18, 0.001); },
     /** Knuckles on a glass pipe: a dull one is full, a ringing one is empty. */
     knock(E, t, o) {
       const d = out(E, t, o), f = o.full ?? 0;
@@ -71,7 +73,7 @@ export function addMachineSounds() {
         metal(E, d, t + x, 1180 - 320 * f, 0.75 - 0.6 * f, (0.2 - 0.16 * f) * k, [1, 2.31, 3.87]);
       }
     },
-    /** A box shaken six times: what is in it has its own voice (`good`; `wet` when it leaks; `load` −1 half empty, 1 packed tight). */
+    /** A box shaken six times: what is in it has its own voice (`good`; `leak`: water in it; `load` −1 half empty, 1 packed tight). */
     shake(E, t, o) {
       const d = out(E, t, o), g = o.good, load = o.load ?? 0, r = () => 0.8 + 0.4 * Math.random();
       for (let i = 0; i < 6; i++) {
@@ -83,7 +85,7 @@ export function addMachineSounds() {
         else if (g === 'ammo') for (let j = 0; j < n(5); j++) burst(E, d, a + j * 0.016 * r(), 'white', 'bandpass', 1500 + 900 * Math.random(), 1100, 2.2, 0.02, 0.36 * v, 0.001);
         else if (g === 'modules') burst(E, d, a, 'pink', 'bandpass', 720, 500, 1.2, 0.05, 0.4 * v, 0.003);
         else { burst(E, d, a, 'pink', 'bandpass', 1500, 700, 0.9, 0.12, 0.42 * v, 0.02); tone(E, d, a + 0.02, 'sine', 112, 60, 0.08, 0.35 * v, 0.003); }
-        if (o.wet) { burst(E, d, a + 0.02, 'pink', 'bandpass', 480, 1500, 2.4, 0.16, 0.7 * v, 0.03); tone(E, d, a + 0.06, 'sine', 300, 640, 0.08, 0.10 * v, 0.02); }
+        if (o.leak) { burst(E, d, a + 0.02, 'pink', 'bandpass', 480, 1500, 2.4, 0.16, 0.7 * v, 0.03); tone(E, d, a + 0.06, 'sine', 300, 640, 0.08, 0.10 * v, 0.02); }
       }
       // A ship module under a seal wakes up and answers.
       if (g === 'modules') { beep(E, d, t + 1.05, 1568, 0.05, 0.10); beep(E, d, t + 1.17, 2093, 0.09, 0.11); }

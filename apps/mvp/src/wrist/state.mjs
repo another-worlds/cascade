@@ -58,7 +58,7 @@ export function createModel({core, game, work, region, places}) {
       health: num(p.health) ?? num(f.health) ?? 100, water: num(p.water), air: num(p.air_s), airMax: num(p.air_max_s) || 2700,
       breathing: p.breathing ?? null, armour: num(f.armour), battery: num(f.battery), spares: num(f.spares),
       hand: p.hand ?? null, hands: p.hands ?? null, belt: p.belt ?? null, sling: p.sling ?? null, hip: p.hip ?? null, back: p.back ?? null,
-      mass: num(p.mass_g), vol: num(p.vol), volMax: num(p.vol_max), lamp: p.lamp ?? null, world: p.world ?? [], lockers: p.lockers ?? {}, has: !!m.st.person,
+      mass: num(p.mass_g), vol: num(p.vol), volMax: num(p.vol_max), lamp: p.lamp ?? null, world: p.world ?? [], lockers: p.lockers ?? {}, cars: p.cars ?? {}, has: !!m.st.person,
     };
   };
 
@@ -327,6 +327,11 @@ export function createModel({core, game, work, region, places}) {
     if (m.feed.length > 160) seen.delete(m.feed.shift().key);
     if (!quiet) { m.unread++; m.onMessage?.(msg); }
   };
+  /** The words without the name of who says them: the row above has it already. */
+  const unnamed = (s, ...names) => {
+    for (const n of names) if (n) for (const q of [n, `«${n}»`]) if (s.startsWith(`${q}: `)) return cap1(s.slice(q.length + 2));
+    return s;
+  };
   let feedT = -1, first = true, steps = new Map();
   /** Collect what is new, about four times a second. */
   m.step = () => {
@@ -335,14 +340,14 @@ export function createModel({core, game, work, region, places}) {
     walk();
     for (const e of m.st.net?.events ?? []) {
       if (!e.text) continue;
-      const n = e.node ? m.node(e.node) : null;
-      push(`e:${e.id}`, {t: e.t ?? g.t, icon: EVENT_ICON[e.kind] ?? 'comm', tone: EVENT_TONE[e.kind] ?? 'info', text: e.text, who: n?.short ?? (e.road ? m.road(e.road)?.name : null) ?? 'Округ', at: Number.isFinite(e.x) ? {x: e.x, z: e.z, label: n?.short ?? m.road(e.road)?.name ?? 'Место события'} : n ? {node: n.id, label: n.name} : null, until: e.until, kind: e.kind}, first);
+      const n = e.node ? m.node(e.node) : null, who = n?.short ?? (e.road ? m.road(e.road)?.name : null) ?? 'Округ';
+      push(`e:${e.id}`, {t: e.t ?? g.t, icon: EVENT_ICON[e.kind] ?? 'comm', tone: EVENT_TONE[e.kind] ?? 'info', text: unnamed(e.text, who, n?.name), who, at: Number.isFinite(e.x) ? {x: e.x, z: e.z, label: n?.short ?? m.road(e.road)?.name ?? 'Место события'} : n ? {node: n.id, label: n.name} : null, until: e.until, kind: e.kind}, first);
     }
     for (const s of m.st.story?.says ?? []) {
       const law = s.who === 'Реестр', org = Object.values(m.data.orgs ?? {}).some((o) => o.name === s.who);
       // Word of a raid carries its place: the map can show it.
       const raid = m.raids().find((r) => r.name && s.text.includes(r.name));
-      push(`s:${s.t}:${s.who}:${s.text}`, {t: s.t, icon: raid ? 'raid' : law || org ? 'law' : 'comm', tone: raid ? (raid.good ? 'ok' : 'bad') : law ? 'warn' : 'info', text: s.text, who: s.who, kind: raid ? 'news' : law || org ? 'law' : 'say', task: s.story ? `story:${s.story}` : null, at: raid ? {x: raid.xz[0], z: raid.xz[1], label: raid.name} : null}, first);
+      push(`s:${s.t}:${s.who}:${s.text}`, {t: s.t, icon: raid ? 'raid' : law || org ? 'law' : 'comm', tone: raid ? (raid.good ? 'ok' : 'bad') : law ? 'warn' : 'info', text: unnamed(s.text, s.who), who: s.who, kind: raid ? 'news' : law || org ? 'law' : 'say', task: s.story ? `story:${s.story}` : null, at: raid ? {x: raid.xz[0], z: raid.xz[1], label: raid.name} : null}, first);
     }
     for (const l of W?.ledger ?? []) {
       push(`m:${l.t}:${l.credits}:${l.why}`, {t: l.t, icon: 'credit', tone: l.credits > 0 ? 'ok' : 'dim', text: `${l.credits > 0 ? '+' : '−'}${credits(Math.abs(l.credits))} · ${l.why}`, who: 'Счёт', kind: 'money', money: l.credits}, true);

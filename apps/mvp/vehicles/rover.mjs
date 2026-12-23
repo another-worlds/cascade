@@ -4,6 +4,7 @@
 // ground under the unloaded wheels).
 import {onPlane} from './solid.mjs';
 import {SIGNS, wheel, suspension, fender, seat, yoke, pedals, lever, lampRound, lampBar, rail, bolts, handle, statusLamp, towHook, numberPlate, ribbon, bent, torn, charm, screws, rounded, rrect, mad, norm} from './parts.mjs';
+import {crew} from './crew.mjs';
 import {both, chain, clipY, offsetPoly, sidestop, strips, screenBox} from './shapes.mjs';
 
 export const EYE = [-0.42, 1.42, -0.12];
@@ -357,4 +358,5 @@ function inside(s) {
   for (const g of [-1, 1]) seat(s, [g * 0.42, 0.75, 0.12], {w: 0.5, d: 0.47, h: 0.6, base: 0.24, tilt: 15});
   yoke(s, [-0.42, 0.978, -0.5], {tilt: 28, w: 0.36, column: 0.28});
   pedals(s, [-0.42, 0.82, -0.86]);
+  crew(s, [-0.42, 0.75, 0.12], {eye: EYE, floor: 0.24, pedals: [-0.42, 0.82, -0.86]});
 }
