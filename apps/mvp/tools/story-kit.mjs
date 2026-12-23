@@ -27,6 +27,59 @@ export function installStory() {
       B.wait(0.2);
       return +(g.t - from).toFixed(1);
     },
+    /**
+     * On foot to a point [x, z] of the frame the body is in, round everything
+     * that stops it: a grid over the frame's own colliders. A leaf of a door
+     * is no wall, it opens when somebody comes near.
+     */
+    goTo: (goal, o = {}) => {
+      const f = g.frame, near = o.near ?? 0.35, L = 0.35, pad = 0.4, from = g.t;
+      for (let tries = 0; tries < 4; tries++) {
+        const P = g.body.pos, m = o.margin ?? 18;
+        const x0 = Math.min(P[0], goal[0]) - m, z0 = Math.min(P[2], goal[1]) - m, nx = Math.ceil((Math.max(P[0], goal[0]) + m - x0) / L), nz = Math.ceil((Math.max(P[2], goal[1]) + m - z0) / L);
+        const block = new Uint8Array(nx * nz);
+        for (const c of f.colliders(x0, z0, x0 + nx * L, z0 + nz * L)) {
+          if (c.type === 'floor' || /_leaf$/.test(c.id ?? '')) continue;
+          const lo = c.type === 'box' ? c.min[1] : c.y0 ?? -9, hi = c.type === 'box' ? c.max[1] : c.y1 ?? 9;
+          if (hi < P[1] + 0.45 || lo > P[1] + 1.9) continue;
+          const h = c.type === 'obb' ? Math.hypot(c.hx, c.hz) : c.r;
+          const r = c.type === 'box' ? [c.min[0], c.min[2], c.max[0], c.max[2]] : [c.x - h, c.z - h, c.x + h, c.z + h];
+          for (let i = Math.max(0, Math.floor((r[0] - pad - x0) / L)); i <= Math.min(nx - 1, Math.ceil((r[2] + pad - x0) / L)); i++) for (let j = Math.max(0, Math.floor((r[1] - pad - z0) / L)); j <= Math.min(nz - 1, Math.ceil((r[3] + pad - z0) / L)); j++) {
+            const x = x0 + i * L, z = z0 + j * L;
+            let inside;
+            if (c.type === 'obb') { const dx = x - c.x, dz = z - c.z; inside = Math.abs(dx * c.cos - dz * c.sin) < c.hx + pad && Math.abs(dx * c.sin + dz * c.cos) < c.hz + pad; } else if (c.type === 'box') inside = x > r[0] - pad && x < r[2] + pad && z > r[1] - pad && z < r[3] + pad; else inside = Math.hypot(x - c.x, z - c.z) < c.r + pad;
+            if (inside) block[i * nz + j] = 1;
+          }
+        }
+        const key = (i, j) => i * nz + j, cell = (x, z) => [Math.round((x - x0) / L), Math.round((z - z0) / L)];
+        const [si, sj] = cell(P[0], P[2]), [gi, gj] = cell(...goal);
+        const came = new Map([[key(si, sj), -1]]), cost = new Map([[key(si, sj), 0]]), open = [[0, si, sj]];
+        let end = null;
+        while (open.length) {
+          let b = 0; for (let k = 1; k < open.length; k++) if (open[k][0] < open[b][0]) b = k;
+          const [, i, j] = open.splice(b, 1)[0];
+          if (Math.hypot(i - gi, j - gj) * L <= near + L * 0.7) { end = [i, j]; break; }
+          for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+            const p = i + a, q = j + c;
+            if (p < 0 || q < 0 || p >= nx || q >= nz || (block[key(p, q)] && !(p === gi && q === gj))) continue;
+            // No cutting of corners.
+            if (a && c && (block[key(p, j)] || block[key(i, q)])) continue;
+            const d = cost.get(key(i, j)) + Math.hypot(a, c);
+            if (d < (cost.get(key(p, q)) ?? 1e9) - 1e-9) { cost.set(key(p, q), d); came.set(key(p, q), key(i, j)); open.push([d + Math.hypot(p - gi, q - gj), p, q]); }
+          }
+        }
+        if (!end) stop(`no way on foot to ${goal.map((v) => v.toFixed(1))} in ${f.id} from ${P.map((v) => v.toFixed(1))}`);
+        const pts = []; let k = key(...end);
+        while (k !== -1) { pts.unshift([x0 + Math.floor(k / nz) * L, z0 + (k % nz) * L]); k = came.get(k); }
+        // Only the turns: straight pieces need no points between.
+        const way = pts.filter((q, i) => i > 0 && (i === pts.length - 1 || Math.abs((pts[i + 1][0] - q[0]) * (q[1] - pts[i - 1][1]) - (pts[i + 1][1] - q[1]) * (q[0] - pts[i - 1][0])) > 1e-6));
+        M.autopilot.walk(way.map(([x, z]) => ({frame: f.id, p: [x, P[1], z]})), {tol: 0.22, run: o.run ?? true, timeout: 120});
+        while (!M.autopilot.done && g.t - from < (o.max ?? 240)) B.wait(0.1);
+        const b2 = g.body.pos;
+        if (Math.hypot(b2[0] - goal[0], b2[2] - goal[1]) < near + 0.5) { B.wait(0.15); return +(g.t - from).toFixed(1); }
+      }
+      return stop(`on foot to ${goal.map((v) => v.toFixed(1))}: stands at ${g.body.pos.map((v) => v.toFixed(1))} in ${g.frame.id}`);
+    },
     look: (s) => { M.lookAt(s); B.wait(0.1); M.lookAt(s); B.wait(0.1); },
     lookIn: (place, p) => { const s = g.frames[place].toSys(p); B.look(s); return s; },
     key: (code, hold = 0.1) => { M.input({[code]: true}); B.wait(hold); M.input({[code]: false}); B.wait(0.1); },

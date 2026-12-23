@@ -61,6 +61,9 @@ const LEAD_S: f64 = 5.0;
 const LEAD_TANK_S: f64 = 2.0;
 /// The loader is clear of the truck so long after the last crate, seconds.
 const CLEAR_S: f64 = 2.0;
+/// The load of a line is what it did in the last hour, kept in these parts.
+const HOUR_PARTS: usize = 12;
+const HOUR_PART_S: f64 = 300.0;
 const GATE_STOP: f64 = 16.0;
 /// A new truck comes into service this long after a loss, seconds.
 const NEW_TRUCK_S: f64 = 480.0;
@@ -118,8 +121,29 @@ pub struct Line {
     due: f64,
     /// Seconds since it last made something.
     idle: f64,
-    /// How busy it was lately, 0…1.
+    /// How busy it was in the last hour, 0…1.
     pub load: f64,
+    /// Seconds of work in each part of the last hour, and the line's clock.
+    work: [f64; HOUR_PARTS],
+    clock: f64,
+}
+
+impl Line {
+    /// `dt` seconds have gone by, at work or not.
+    fn note(&mut self, dt: f64, works: bool) {
+        let part = |t: f64| (t / HOUR_PART_S) as usize;
+        let (was, now) = (part(self.clock), part(self.clock + dt));
+        self.clock += dt;
+        if now != was {
+            self.work[now % HOUR_PARTS] = 0.0;
+        }
+        if works {
+            self.work[now % HOUR_PARTS] += dt;
+        }
+        let whole = (HOUR_PARTS - 1) as f64 * HOUR_PART_S + self.clock % HOUR_PART_S;
+        let seen = self.clock.min(whole).max(1.0);
+        self.load = (self.work.iter().sum::<f64>() / seen).min(1.0);
+    }
 }
 
 /// A dock of a node, in the district's coordinates.
@@ -559,7 +583,6 @@ impl Net {
         let led = &mut self.ledger;
         for n in &mut self.nodes {
             for l in &mut n.lines {
-                let was = l.load;
                 l.idle += dt;
                 if n.captured || !l.ok {
                     l.state = if n.captured {
@@ -567,7 +590,7 @@ impl Net {
                     } else {
                         LineState::Broken
                     };
-                    l.load = 0.0;
+                    l.note(dt, false);
                     l.need.clear();
                     continue;
                 }
@@ -599,7 +622,7 @@ impl Net {
                     l.due -= 1.0;
                     l.idle = 0.0;
                 }
-                l.load = was + ((why.is_none() as i64 as f64) - was) * (dt / 90.0).min(1.0);
+                l.note(dt, why.is_none());
                 // A short wait between two crates is not a stop.
                 match why {
                     Some(w) if l.idle > 2.0 / rate.max(1e-6) + 6.0 => {
@@ -1896,6 +1919,15 @@ impl World {
         }
         self.region.net.clock = self.t;
         self.trade_tick(dt);
+        // The loaders move all the time: the page shows every crate go in.
+        let at_dock = |t: &Truck| matches!(t.phase, Phase::Load | Phase::Unload);
+        if self.region.net.placed {
+            for k in 0..self.region.net.trucks.len() {
+                if at_dock(&self.region.net.trucks[k]) {
+                    self.net_truck_step(k, dt);
+                }
+            }
+        }
         let net = &mut self.region.net;
         net.acc += dt;
         if net.acc < STEP {
@@ -1905,7 +1937,9 @@ impl World {
         net.make(step);
         if net.placed {
             for k in 0..self.region.net.trucks.len() {
-                self.net_truck_step(k, step);
+                if !at_dock(&self.region.net.trucks[k]) {
+                    self.net_truck_step(k, step);
+                }
             }
         } else {
             net.dream(step);
