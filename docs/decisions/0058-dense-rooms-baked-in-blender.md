@@ -52,8 +52,12 @@ To Ground» (gamedeveloper.com), and «Level Design of Star Citizen» (80.lv).
    Its colliders are plain volumes.
 5. **Things used from half a metre** (terminals, the bench, crates, the
    multitool) are models of their own (`models/make_items.py`).
-6. **Clean surfaces.** No dirt pictures. Wear is not drawn; richness comes from
-   depth, small parts and light.
+   The ship is both kinds: the hull and what moves on it are a model
+   (`models/make_ship.py`), its four rooms a baked kit (`models/make_cabin.py`)
+   that stands behind the same colliders as before.
+6. **Clean surfaces.** No dirt pictures and, since stage 8, no noise either: the
+   speckle on paint, concrete and steel read as a poor texture. Wear is not
+   drawn; richness comes from depth, small parts and light.
 
 ## Consequences
 
@@ -63,7 +67,7 @@ To Ground» (gamedeveloper.com), and «Level Design of Star Citizen» (80.lv).
 - A plan and its model can part only if one of the two scripts is not run after
   a change. The walk checks of `gen-places.mjs` catch a blocked way, not a
   missing picture.
-- The baked places, the masses, the things and the people are 26 MB of files.
+- The baked places, the masses, the things and the people are 30 MB of files.
   They lie beside the page (`models/` next to `main.js`, esbuild's `file` loader),
   not inside its code as ADR 0056 had it: the code alone is 1.3 MB. All of them
   are read before the first frame, so there is still no second load. Before a public
