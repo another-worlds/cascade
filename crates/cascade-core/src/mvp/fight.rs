@@ -421,6 +421,7 @@ impl World {
         // The numbers of the weapon in the hands (its parts, `region/forge.rs`).
         let kind = self.forge_armed(a)?;
         self.arms_paid_for(&kind)?;
+        self.gunkit_fires(&kind)?;
         self.arms_sync();
         let gun = self.forge_gun(&kind);
         let charged = a["charged"].as_bool() == Some(true) && gun.hold > 0.0;

@@ -656,8 +656,20 @@ impl World {
         self.region.arms.unpaid.remove(id);
     }
 
+    /// Onto a shelf: a weapon hangs there unfolded, and the shop has checked
+    /// one that was put together from its units.
+    fn shops_lay(&mut self, id: &str, loc: TLoc) {
+        if let Some(x) = self.region.person.get_mut(id) {
+            x.folded = false;
+            if let Some(m) = x.module.as_mut().and_then(Value::as_object_mut) {
+                m.remove("loose");
+            }
+        }
+        self.thing_move(id, loc);
+    }
+
     fn shops_back(&mut self, s: &ShopDef, f: &FixtureDef, id: &str, i: usize) {
-        self.thing_move(id, Self::shops_loc(s, f, i));
+        self.shops_lay(id, Self::shops_loc(s, f, i));
         self.shops_forget(id);
         self.fact("shop_back", json!({"thing": id, "shop": s.id}));
     }
@@ -826,6 +838,7 @@ impl World {
         if t.module.as_ref().is_some_and(|m| m["job"].is_string()) {
             return Err("сделано по наряду: сдайте на верстаке".into());
         }
+        self.gunkit_whole(t)?;
         if t.stolen || t.owner.as_ref().is_some_and(|o| o != "player") {
             return Err("номер в розыске: чужое здесь не берут".into());
         }
@@ -887,7 +900,7 @@ impl World {
                 if let Some(x) = self.region.person.get_mut(id) {
                     x.owner = Some(s.org.clone());
                 }
-                self.thing_move(id, loc);
+                self.shops_lay(id, loc);
             }
             None => {
                 self.region.arms.cells.remove(id);

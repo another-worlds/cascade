@@ -3,7 +3,7 @@
 // blinks when it changes its place. The core says where each thing is; this
 // part puts it there and plays the last centimetres (settling, an arc).
 import * as THREE from 'three';
-import {thingMesh, syncThing, dropThing, thingSize, litThing, levelWater} from '../things.mjs';
+import {thingMesh, syncThing, dropThing, thingSize, thingBox, dressAgain, litThing, levelWater} from '../things.mjs';
 import {goes} from '../../game/frames.mjs';
 import {dist, mad, cross, qmul, qYawPitch} from '../../game/math.mjs';
 import {LIES, SITS} from '../folk/wear.mjs';
@@ -11,6 +11,10 @@ import {LIES, SITS} from '../folk/wear.mjs';
 const easeIO = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 /** How far a thing is drawn, m, by its size. */
 const seeOf = (size) => (Math.max(...size) > 0.35 ? 60 : Math.max(...size) > 0.18 ? 40 : 26);
+
+/** A weapon that was folded, or whose parts came off or are others, looks different now (region/gunkit.mjs). */
+const swapped = (a, b) => { for (const s in b) if (a?.[s]?.id !== b[s].id || !!a[s].own !== !!b[s].own) return true; return false; };
+const reshaped = (a, b) => !!a.folded !== !!b.folded || (!!b.module && (a.g !== b.g || a.module?.own !== b.module.own || swapped(a.module?.parts, b.module.parts)));
 
 export function createStore(R) {
   const {view, g} = R;
@@ -65,9 +69,10 @@ export function createStore(R) {
     if (e && e.kind !== d.kind) { dropThing(e.group); all.delete(d.id); e = null; }
     if (!e) {
       const group = thingMesh(d.kind, d), size = thingSize(d.kind, d);
-      e = {id: d.id, kind: d.kind, data: d, group, size, see: d.kind === 'body' ? 0 : seeOf(size), where: null, sys: null, q: new THREE.Quaternion(), yaw: 0, ml: d.ml ?? 0, fly: null, settle: null, lit: false, water: !!group.userData.thing?.model.water};
+      e = {id: d.id, kind: d.kind, data: d, group, size, see: d.kind === 'body' ? 0 : seeOf(size), where: null, sys: null, q: new THREE.Quaternion(), yaw: 0, ml: d.ml ?? 0, fly: null, settle: null, lit: false, water: !!group.userData.thing?.model.water, off: thingBox(d.kind, d)?.mid ?? null};
       all.set(d.id, e);
     } else if (e.data !== d) {
+      if (reshaped(e.data, d)) { dressAgain(e.group, d); e.size = thingSize(d.kind, d); e.see = seeOf(e.size); e.off = thingBox(d.kind, d)?.mid ?? null; }
       if (d.charge !== e.data.charge || (d.ml == null) !== (e.data.ml == null)) syncThing(e.group, {...d, ml: e.ml});
       e.data = d;
     }
@@ -113,6 +118,8 @@ export function createStore(R) {
           if (e.f) { const q = qYawPitch(d.yaw ?? 0, 0); e.mid = null; e.tip = !!d.tip; e.l = rest(e, d.aboard, new THREE.Quaternion(q[1], q[2], q[3], q[0])); carry(e); } else lie(e, d);
           if (e.group.parent !== root) { root.add(e.group); e.group.scale.set(1, 1, 1); }
         }
+        // What it was in a pack or a box is over: it is taken as a thing of the world again.
+        if (e.where !== 'world') { e.take = e.shut = e.say = e.r = null; e.may = e.foreign = false; }
         if (e.kind === 'body') lain(e);
         e.where = 'world';
         S.list.push(e);
@@ -134,6 +141,7 @@ export function createStore(R) {
       const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
       m.decompose(p, q, sc);
       const eye = R.game.camera().eye;
+      if (e.off) p.add(tmpV.set(...e.off).applyQuaternion(q).multiplyScalar(sc.x));
       const from = [p.x + eye[0], p.y + eye[1], p.z + eye[2]], f = e.f;
       e.settle = {from: f ? f.toLocal(from) : from, q: f ? new THREE.Quaternion(f.q[1], f.q[2], f.q[3], f.q[0]).invert().multiply(q) : q, k: sc.x, t: 0, s};
     },
@@ -185,6 +193,7 @@ export function createStore(R) {
         G.visible = d2 < e.see * e.see;
         if (!G.visible) continue;
         G.position.set(x, y, z); G.quaternion.copy(Q);
+        if (e.off) G.position.sub(tmpV.set(...e.off).applyQuaternion(Q)); // its zero is at the grip, it lies by its middle
         // The water stays level in what lies on its side or flies.
         if (e.water && d2 < 36 && (e.where === 'placed' || e.fly || e.settle)) levelWater(G, tmpV.set(up[0], up[1], up[2]).applyQuaternion(tmpQ2.copy(Q).invert()));
       }

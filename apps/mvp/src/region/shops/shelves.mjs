@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import {Kit, box, pull} from '../forge/kit.mjs';
 import {effectOf, TARGET} from '../forge/screen.mjs';
-import {thingSize} from '../things.mjs';
+import {thingSize, thingBox} from '../things.mjs';
 import {LIE, LIE_OLD} from '../arms/shapes.mjs';
 import {D2R} from '../../game/math.mjs';
 import {at} from './rooms.mjs';
@@ -185,7 +185,9 @@ export function buildFixture(R, k, glass, words, shop, f, st, lamps) {
   k.take(own);
 
   const B = new THREE.Matrix4(), I = new THREE.Matrix4(), T = new THREE.Matrix4();
-  /** The thing's own frame in the place's metres, its middle, how large it is for the dot. */
+  /** The place a shelf gives is a weapon's grip; the store lays it by the middle of its underside (things.mjs, `boxThing`). */
+  const laid = (it) => { const mid = thingBox(it.kind, it)?.mid; return mid ? T.clone().multiply(I.makeTranslation(...mid)) : T.clone(); };
+  /** Where a thing is laid and how it is turned in the place's metres, its middle, how large it is for the dot. */
   function seat(i, it) {
     const [u, y, d] = f.slots[i], long = LIE[it.kind] ?? LIE_OLD[it.kind], hang = (f.type === 'rack' || f.type === 'pair') && y > 1.2;
     if (hang && long) {
@@ -193,7 +195,7 @@ export function buildFixture(R, k, glass, words, shop, f, st, lamps) {
       const x = u + HANG[f.type];
       B.makeBasis(V(0, 0, -1), V(0, 1, 0), V(1, 0, 0)).setPosition(x + 0.02, y, d);
       T.multiplyMatrices(M, B).multiply(I.copy(long).invert());
-      return {m: T.clone(), mid: V(x, y + 0.02, d).applyMatrix4(M).toArray(), r: 0.2};
+      return {m: laid(it), mid: V(x, y + 0.02, d).applyMatrix4(M).toArray(), r: 0.2};
     }
     const size = thingSize(it.kind, it), fl = f.type === 'tray' ? (d < 0.35 ? RISER : FLOOR.tray) : FLOOR[f.type], flat = FLAT[it.kind];
     let h = Math.max(y, fl);
@@ -201,7 +203,7 @@ export function buildFixture(R, k, glass, words, shop, f, st, lamps) {
     const turn = flat || ['module', 'gunpack', 'backpack', 'guncase', 'guncrate', 'handbox', 'microbench'].includes(it.kind) ? 0 : (((i * 37 + it.kind.length * 11) % 9) - 4) * 0.06;
     if (flat) { h = wedgeAt(it.kind, f.type === 'case' ? y - 0.02 : f.type === 'tray' ? 0 : y, fl); B.makeRotationX(flat[0]).setPosition(u, h - 0.001, f.type === 'case' ? d - 0.03 : d); } else B.makeRotationY(turn).setPosition(u, h, d);
     T.multiplyMatrices(M, B);
-    return {m: T.clone(), mid: V(0, size[1] / 2, 0).applyMatrix4(T).toArray(), r: Math.min(0.3, Math.max(0.05, Math.max(...size) * 0.42))};
+    return {m: laid(it), mid: V(0, size[1] / 2, 0).applyMatrix4(T).toArray(), r: Math.min(0.3, Math.max(0.05, Math.max(...size) * 0.42))};
   }
 
   const F = R.data.forge;

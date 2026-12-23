@@ -64,6 +64,7 @@ are poses in the frame of the vehicle or the place.
 | `…/region/forge.rs` | the big bench, modules, weapons, deep repair |
 | `…/region/arms.rs`, `arms/*.rs`, `data/mvp-arms.json` | weapons as things: cells, heat, the racks and the desks, what is thrown, what the fallen leave (ADR 0082) |
 | `…/region/shops.rs`, `data/mvp-shops.json` | the shops of the city, of the main station and of the ring: shelves out of the port's store, tills, theft, one's own sold; their walls lie over `mvp-places.json` (ADR 0092) |
+| `…/region/gunkit.rs`, `data/mvp-gunkit.json` | the length of a weapon by its parts, folding, a weapon in units and the portable micro-bench (ADR 0091) |
 | `…/region/law.rs` | reputation, crimes, witnesses, records, fines, wanted, arrest; `law/amends.rs`: work instead of a fine, the way back to a good name |
 | `…/region/prison.rs` | the sentence and the work in «Тишина», the way out, the register's hack; `prison/next.rs`: the next step that is true now, what a capture takes and leaves; `prison/day.rs`: the meal, the count, the guard who looks away |
 | `…/region/squads.rs` | raids, patrols, convoys |
@@ -94,6 +95,7 @@ are poses in the frame of the vehicle or the place.
 | `…/src/region/net.mjs`, `labour.mjs`, `shift.mjs`, `forge.mjs`, `law.mjs`, `prison.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
 | `…/src/region/arms.mjs`, `arms/*.mjs`, `forge/long.mjs`, `forge/targets.mjs` | the shotgun, the submachine gun and the rifle in the hands, throws, racks, the desk; their shapes; the targets of both lanes |
 | `…/src/region/shops.mjs`, `shops/*.mjs` | the shops' rooms, shelves, plates, tills, signs and sellers; noodles, buns and cups in the hands |
+| `…/src/region/gunkit.mjs`, `gunkit/*.mjs` | folding in the hands, the case that is a bench, units off and on; every weapon as it is now, with its true box, wherever it lies |
 | `…/src/region/dust.mjs`, `cars/driver.mjs`, `cars/sounds.mjs` | dust, smoke, steam and sparks for everybody; the bots' driver; the vehicles' sounds |
 | `…/src/wrist/*` | the wristband's apps and the star map |
 | `apps/mvp/src/cockpit/index.mjs` | ship: the cockpit's half of the page: keys in the seat, the flight as the pilot feels it |
@@ -158,6 +160,8 @@ Other parts talk through these calls (each owner keeps the signature):
 | `prison_next() -> Option<Next {text, target, at}>` | prison | the next step of a prisoner or a fugitive by what is true now; `story_json` puts it into the current step |
 | `law_release(how)` (`served`, `escaped`), `law_records() -> [(id, what)]`, `law_erase(id)` | law | what the prison and the hack do to the law |
 | `thing_make(kind, extra: Value, loc) -> String`, `thing_in_hand() -> Option<Thing>`, `thing_drop_all_to(…)` | person | things |
+| `thing_cm(&thing) -> cm`, `thing_vol(&thing) -> litres` | person | how long a thing is and how much it takes as it is now; a weapon by its parts, folded or not |
+| `gunkit_ready(&thing) -> Res<()>`, `gunkit_whole(&thing) -> Res<()>` | gunkit | why a weapon does not fire (folded, on its way, a unit off, not checked); why nobody buys it and no big bench takes it |
 | `person_at() -> Option<V3>`, `person_mode() -> u8` | person | the eyes and the pose |
 | `fleet_index(id)`, `fleet_at(i) -> ([x, z], yaw)`, `fleet_spawn(kind, livery, owner, x, z, yaw) -> usize`, `fleet_hide(i)`, `fleet_place(i, x, z, yaw)` | vehicle | vehicles; the network's trucks are `tr1…`, spares `sp_…` are hidden until spawned |
 | `fleet_lane(&route)`, `fleet_go(i, &points, v_max)`, `fleet_halt(i, bool)`, `fleet_left(i) -> Option<metres>` | vehicle | a vehicle that drives itself along a line; `None`: arrived. It turns round where it must, goes round one who stands, backs up, waits and sounds the horn by itself (`vehicle/manners.rs`, ADR 0085) |
@@ -217,6 +221,8 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
   shops:  { unpaid: {thing: {shop, f, i, price, name, left}},                      // f: the id of a shelf, i: its place
             list: [{id, shut, alone, who, goods: [{f, i, id, kind, name, price, g, ml, tea, module, q, hot, used}], empty: {'<f>#<i>': why},
                     sell: [{id, name, kind, q, price, next} | {…, why}] | null, store: {good, n, cap, k} | null}] },   // within 70 m; sell: at the till; who: the seller's name; alone: they are dead, the till is locked
+  gunkit: { turn: {thing, folded, t0, t1} | null,          // a weapon that folds in the hand now; `folded`: what it will be
+            benches: {<thing id>: {open, gun: thing | null, cell: [left, holds] | null, missing: name | null}} },   // within 70 m; what the clamps hold, its charge, the unit without which it does not fire
   law:    { rep: {org: n}, rank: {org: name}, wanted: {org: 0…3}, fine, crimes: […],
             status: 'free'|'wanted'|'arrest'|'transport'|'prison'|'escaped', sentence_s, left_s,
             price: {org: k}, moved: {org: {d, why, t}}, link, relay_off,       // k: the shops' price for this name
@@ -675,6 +681,39 @@ already), `fixtures` (`rack`, `pair`, `case`, `packs`, `stand`, `bench`,
 `shop-till` or `shop-cash` with the id `till:<shop>`. The debugger's scenario is `shops`,
 a stage a shop and `sell`.
 
+### What folding and the micro-bench give (`R.gunkit`, the acts `gunkit_…`)
+
+The length of a weapon is a sum: the ends of its body, the reach of its barrel, what is on
+the muzzle (`data/mvp-gunkit.json`, millimetres from the grip). A folded one, one without
+its units and one with a long barrel have their own `cm`, and the drawing is made of the
+same parts. The table's `cm` and `fold_cm` are those of the factory parts (a test
+compares). A weapon in the clamps lies in the box of the bench
+(`loc: {at: 'box', id: <bench>}`) and is in `gunkit.benches`, not in `person.world`.
+
+| Act | What the hands do |
+| --- | --- |
+| `gunkit_fold {thing?, on?}` | the weapon in the hand folds or unfolds in `s` seconds, if it is still held then: `{thing, folded, s}` |
+| `gunkit_open {bench}`, `gunkit_shut {bench}` | the case that stands is unfolded; folded again, empty |
+| `gunkit_clamp {bench, thing?}`, `gunkit_take {bench}` | a weapon, whole or in parts, into the clamps; what they hold into the hand. A whole one only after the check |
+| `gunkit_off {bench, slot}`, `gunkit_on {bench, thing?}` | a unit off into the hand (`stock` is the butt), one from the hand or the pack on: the coil only without the cell, what `needs` a unit after it |
+| `gunkit_check {bench}` | the test: from here on it fires |
+
+Facts: `gunkit_fold`, `gunkit_folded {thing, folded, cm}`, `gunkit_open {bench, on}`,
+`gunkit_clamp`, `gunkit_off {bench, gun, slot, thing}`, `gunkit_on`, `gunkit_check`,
+`gunkit_take`. In a passport (`module`): `off: ['stock']` the butt is off, `loose: true` put
+together and not checked; a butt alone is `{type: 'piece', piece: 'stock', of: <body>}`; a
+cell off a weapon has `left`, its charge, and brings it to the next one. The debugger's
+scenario is `gunkit`: `start`, `open`, `fold`.
+
+| Call | Meaning |
+| --- | --- |
+| `R.gunkit.odd(held)` | the weapon is folded, moving in its joints or in parts: nobody aims or fires it, it is drawn as a thing |
+| `R.gunkit.word(thing)` | what a line about a weapon says of it: «сложен», «в разборе» or nothing |
+| `R.gunkit.bench.next()` | what the bench asks for now: `{do: 'clamp'\|'off'\|'on'\|'none'\|'check'\|'take', unit?, say, sub}`; its screen, the visor and the bot read this one answer |
+| `R.gunkit.bench.targets()` | the places under the dot: `{what: 'unit'\|'seat'\|'body'\|'test'\|'clamps'\|'case', slot?, p}` |
+| `boxThing(kind, fn)`, `thingBox(kind, data)` (`things.mjs`) | the true box of a thing by its passport: `{size, mid}`; `mid` is the middle of its underside from its own zero. A thing lies by its middle everywhere: on the ground, in a pack, in a case |
+| `addHold(kind, {…, fit(data)})` (`hands/rig.mjs`) | `fit` changes the hold for this very thing when the hand goes to it: a unit of a weapon is held in the fist as it is worked with, any other part lies on the palm |
+
 ### What the people of the places give (`R.folk`, the act `folk_here`)
 
 Whoever stands, sits or walks in a place is a person with health: the spots `npc` and
@@ -725,7 +764,7 @@ stands there) and `bodies: [[thing, of], …]`, `of` a key or `squad:<group>/<n>
 | On foot | |
 | --- | --- |
 | E | act: take, put, press, sit, lie, board; hold E: work, fill, drag |
-| F | use what is in the hand (drink, eat, drill, tester); open or shut a hand box under the dot |
+| F | use what is in the hand (drink, eat, drill, tester); fold or unfold a weapon in the hand; open or shut a hand box or the micro-bench under the dot |
 | G | put away: hand → pack; with nothing in the hand: take off the last thing |
 | X | put down where the outline shows (the wheel turns it); hold X: throw |
 | Q | the last thing put away, back into the hand |
@@ -858,7 +897,8 @@ the step `choice`, a new term to `cell`.
 `apps/mvp/tools/route-*.mjs` (each story has its own: `story-water.mjs`,
 `story-forge.mjs`, `story-convoy.mjs`, `story-prison.mjs`, `story-shift.mjs`; the
 containers have `route-cargo.mjs`, by parts: `--only=yard,cold`; the weapons
-`route-arms.mjs`; the shops `route-shops.mjs`; what one touches `route-touch.mjs`; the ship beside walls, from
+`route-arms.mjs`; the shops `route-shops.mjs`; folding and the micro-bench
+`route-gunkit.mjs`; what one touches `route-touch.mjs`; the ship beside walls, from
 every pad, `route-near.mjs`; living in it `route-aboard.mjs`), `jumps.mjs` (every
 debugger entry). `check-seen.mjs BUILD_DIR` finds what one is told to use and cannot see.
 `gen-furniture.mjs BUILD_DIR` finds where one can sit and lie in the places of the showcase

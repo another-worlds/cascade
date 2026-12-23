@@ -33,6 +33,7 @@ pub mod data;
 pub mod folk;
 pub mod forge;
 pub mod geo;
+pub mod gunkit;
 pub mod labour;
 pub mod law;
 pub mod locks;
@@ -74,6 +75,7 @@ pub struct Region {
     pub prison: prison::Prison,
     pub forge: forge::Forge,
     pub arms: arms::Armoury,
+    pub gunkit: gunkit::Gunkit,
     pub squads: squads::Squads,
     pub labour: labour::Labour,
     pub shift: shift::Shift,
@@ -123,6 +125,7 @@ impl Region {
         r.prison = prison::Prison::new(seed, &r, places);
         r.forge = forge::Forge::new(seed, &r, places);
         r.arms = arms::Armoury::new(seed, &r);
+        r.gunkit = gunkit::Gunkit::new(&r);
         r.squads = squads::Squads::new(seed, &r);
         r.labour = labour::Labour::new(seed, &r, places);
         r.shift = shift::Shift::new(seed, &r, places);
@@ -151,6 +154,7 @@ pub const SCENARIOS: &[(&str, &[&str])] = &[
     ("arms", arms::STAGES),
     ("shops", shops::STAGES),
     ("folk", folk::STAGES),
+    ("gunkit", gunkit::STAGES),
 ];
 
 impl World {
@@ -172,6 +176,7 @@ impl World {
         self.forge_tick(dt);
         self.arms_tick(dt);
         self.shops_tick(dt);
+        self.gunkit_tick(dt);
         self.law_tick(dt);
         self.prison_tick(dt);
         self.locks_tick(dt);
@@ -198,6 +203,7 @@ impl World {
             .or_else(|| self.forge_act(kind, a))
             .or_else(|| self.arms_act(kind, a))
             .or_else(|| self.shops_act(kind, a))
+            .or_else(|| self.gunkit_act(kind, a))
             .or_else(|| self.law_act(kind, a))
             .or_else(|| self.prison_act(kind, a))
             .or_else(|| self.squads_act(kind, a))
@@ -226,6 +232,7 @@ impl World {
             ("forge", forge::fixed()),
             ("arms", arms::fixed()),
             ("shops", shops::fixed()),
+            ("gunkit", gunkit::fixed()),
             ("law", law::fixed()),
             ("prison", prison::fixed()),
             ("squads", squads::fixed()),
@@ -257,6 +264,7 @@ impl World {
             "forge": self.forge_json(),
             "arms": self.arms_json(),
             "shops": self.shops_state(),
+            "gunkit": self.gunkit_json(),
             "law": self.law_json(),
             "prison": self.prison_json(),
             "squads": self.squads_json(),
@@ -291,6 +299,7 @@ impl World {
             .or_else(|| self.forge_setup(scenario, stage))
             .or_else(|| self.arms_setup(scenario, stage))
             .or_else(|| self.shops_setup(scenario, stage))
+            .or_else(|| self.gunkit_setup(scenario, stage))
             .or_else(|| self.law_setup(scenario, stage))
             .or_else(|| self.prison_setup(scenario, stage))
             .or_else(|| self.squads_setup(scenario, stage))

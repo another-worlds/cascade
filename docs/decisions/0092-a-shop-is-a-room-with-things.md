@@ -86,13 +86,14 @@ Rejected: one large hall of shops; it would need a new place of the model.
   build, «отправить на свой склад» is one more button of the till.
 - `things` of the file adds three kinds of food (`noodles`, `bun`, `takecup`) to the
   district's things.
-- The kind `microbench` has its place on the shelves of both weapon shops; until the
-  build knows it, the place stays free.
+- Both weapon shops sell the micro-bench of [ADR 0091](0091-a-long-weapon-is-its-joints-and-its-units.md).
+  A weapon that was folded in the hand hangs unfolded again, and a till does not take one
+  without its units.
 - The numbers, the goods and the names are the agent's own; Alex has not looked at them.
 
 ## How it was checked
 
-- Eleven tests in `region/shops/tests.rs`: every place is reached, taken and put back; the
+- Twelve tests in `region/shops/tests.rs`: every place is reached, taken and put back; the
   rooms can be walked; the ways stay free; grams and credits add up to the same; a price
   rises on a low store; an empty store is an empty shelf; a theft is recorded; a sold
   weapon hangs on a free hook; a module is fitted; without a seller the till is locked.

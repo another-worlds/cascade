@@ -490,6 +490,33 @@ fn a_used_weapon_is_bought_for_less_and_stands_on_a_free_hook() {
 }
 
 #[test]
+fn half_a_weapon_is_not_bought_and_a_folded_one_hangs_unfolded() {
+    let (mut w, s) = shop("city_arms");
+    let f = s.fixture("ca_rack").unwrap();
+    let i = (0..f.slots.len())
+        .find(|i| w.shops_thing(&s, f, *i).is_some_and(|t| t.kind == "smg"))
+        .expect("a submachine gun on the wall");
+    let id = take(&mut w, &s, "ca_rack", i);
+    w.region.person.get_mut(&id).unwrap().folded = true;
+    let at = spot(&w, &s, f, i);
+    let eye = stand(&mut w, &s.place, at);
+    let r = act(&mut w, eye, json!({"kind": "shop_put"}));
+    assert_eq!(r["i"], json!(i), "{r}");
+    assert!(!w.shops_thing(&s, f, i).unwrap().folded);
+    // Without its units it is not a weapon that somebody buys.
+    let id = w.arms_give("rifle", Value::Null, 560, true);
+    let x = w.region.person.get_mut(&id).unwrap();
+    x.module = Some(json!({"type": "weapon", "weapon": "rifle", "parts": {}}));
+    let eye = to_till(&mut w, &s);
+    let r = act(
+        &mut w,
+        eye,
+        json!({"kind": "shop_sell", "shop": s.id, "thing": id}),
+    );
+    assert!(r["reason"].as_str().unwrap().contains("в разборе"), "{r}");
+}
+
+#[test]
 fn a_bought_module_is_fitted_and_an_unpaid_one_is_not() {
     let (mut w, s) = shop("station_modules");
     let id = take(&mut w, &s, "sm_side", 2);
