@@ -38,7 +38,10 @@ const PLATE = {w: 0.64, h: 0.58, y: 1.36};
 /** What only the look draws (pipes, a map, a shelf of bottles) is not in the data: here the other hand, other vents;
  *  a plate on rough rock or over a pilaster stands `off` the wall on a bracket. Found by tools/check-plates.mjs. */
 const OTHER_HAND = ['hub/lobby_lock/room', 'garrison/main_lock/room'], FARTHER = {'raiders/main_lock/room': 0.8}, VENTS_AT = {'prison/far_lock': [0.12, 0.86]};
-const OFF = {'prison/far_lock/room': 0.2, 'prison/far_lock/out': 0.2, 'works/range_lock/out': 0.125};
+const OFF = {'prison/far_lock/room': 0.2, 'prison/far_lock/out': 0.2, 'works/range_lock/out': 0.125, 'hub/lobby_lock/room': 0.11};
+/** A face of a door that is a model of its own has a jamb, a beam and a sign where the light would hang (models/hard.py, `doorway`): the light lies
+ *  on them. `jamb`: metres outside of the opening, out of the wall, over the floor; `bars`: along, up, width, height, out of the wall. */
+const TRIM = {'hub/lobby_lock/room': {jamb: [0.128, 0.108, 0.46], bars: [[0, 2.35, 1.96, 0.034, 0.318], [-0.9, 2.585, 0.13, 0.25, 0.306], [0.9, 2.585, 0.13, 0.25, 0.306]]}};
 
 // ----- the chamber that no place's data has
 
@@ -142,6 +145,8 @@ function chambers(id, P) {
       const q = plate(P, nv, at, near.flatMap((k) => (OTHER_HAND.includes(`${id}/${name}/${side}`) ? [-k] : [k, -k])));
       if (!q) throw new Error(`${id}/${name}: no free wall by the door ${d.id}`);
       if (off) { q.pos = v3(q.pos.map((v, a) => v + nv[a] * off)); q.off = off; }
+      const trim = TRIM[`${id}/${name}/${side}`];
+      if (trim) d.trim = sg[i] > 0 ? [null, trim] : [trim, null];
       panels.push({at: side, ...q});
     }
     // Inside: on the side wall, right of who comes in from the vacuum.

@@ -380,7 +380,7 @@ export class Look {
       d.show = () => {
         const v = d.tone ?? (d.lock || d.hold === 'shut' ? 0 : d.k > 0.05 || !(d.pair && d.pair.k > 0.05) ? 1 : 2); // tone: locks.mjs, 3 is dark
         if (v === d.colour) return;
-        d.colour = v; for (const f of [0, 1]) lamps.setColorAt(i * 2 + f, v === 0 ? q.setRGB(2.4, 0.16, 0.08) : v === 1 ? q.setRGB(0.2, 1.9, 0.75) : v === 2 ? q.setRGB(2.2, 1.1, 0.1) : q.setRGB(0.16, 0.1, 0.03));
+        d.colour = v; for (const f of [0, 1]) lamps.setColorAt(i * 2 + f, v === 0 ? q.setRGB(1.05, 0.016, 0.01) : v === 1 ? q.setRGB(0.0, 0.62, 0.10) : v === 2 ? q.setRGB(1.15, 0.40, 0.0) : q.setRGB(0.10, 0.055, 0.015));
         lamps.instanceColor.needsUpdate = true;
       };
       d.show();

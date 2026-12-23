@@ -197,7 +197,7 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
             radio: {'place/spot': {station: 1…3, name, line}}, plants: {'place/spot': 0…1}, read: [note],
             fires: [{car, heat: 0…1, out, left_s}], mug, clean_s, warm_s },   // what is in a drawer: person.lockers
   locks:  [{ place, id, p: 0…1, phase: 'air'|'vacuum'|'up'|'down', side: 0 rooms | 1 vacuum, k: [0…1, 0…1],   // chambers within 70 m; k: the two leaves
-             left, s, busy, ask: [bool, bool], call, dump, rush, blown, lack }],   // seconds to go; dump: the door the lever opens; lack: the air it cost
+             left, s, busy, ask: [bool, bool], call, dump, rush, blown, lack, waits }],   // seconds to go; dump: the door the lever opens; lack: the air it cost; waits: somebody in it is ready, the door waits for the one behind
   tare:   { list: {<item id>: {pack, good, cond, why, g, full_g, n, open, side, share, mine, owner, next?,   // near ones and the player's own; n pieces, next: the one a hand takes
                                temp?, power_s?, fed?,  seal?, cut?,  juice?, car?,  fuse?}},   // cold (tenths of a degree) · sealed · rack · charge
             hand: {bags: {<thing id>: seconds of cold}, warm, short: {<place>: {k, pay}}} },   // short: whose taps want a canister of water
@@ -572,13 +572,16 @@ sources for the fixed pool (`game/lights.mjs`).
 | `R.locks.airAt(place, pos)` | the pressure 0…1 at a point of a place, if a chamber or a curtain knows it, else null: what a sound is carried by |
 | `R.locks.of('hub/lobby_lock')`, `.chambers`, `.curtains` | one chamber: `p`, `phase`, `side`, `left`, `doors`; all of them; the fields of air |
 | `R.locks.target(c, 'room' \| 'in' \| 'out')`, `.handle(c, at)` | the system point of a panel's button and of its lever, for a bot's eyes |
+| `R.locks.word()` | one line about the chamber that the player is in or holds up, or null: for a part that has the visor now (a guard leads, `prison.mjs`) |
 | `R.locks.minds(door)` | does this part order that leaf? It alone sets `d.hold` and `d.tone` (0 red, 1 green, 2 amber, 3 dark) of a chamber's doors |
 | `g.waits` | the body stands before a leaf that is coming: a bot's walk is not stuck |
 
 A new building with `porch()` (`tools/region/kit.mjs`) gets its chamber by
 `node tools/gen-locks.mjs`; `node tools/check-air.mjs` floods every place of the moon from
 outside and names each room that is open to the vacuum and each door without a second one;
-`node tools/check-plates.mjs BUILD_DIR` names what of a place's look covers a panel.
+`node tools/check-plates.mjs BUILD_DIR` names what of a place's look covers a panel. Where a wall
+becomes a model of its own (`models/hard.py`), the light of the door goes on its jambs and its beam:
+`TRIM` in `gen-locks.mjs`, a plate over a post stands on a bracket: `OFF`.
 
 ### What the ship gives (`R.aboard`, `cockpit.near`, `game.ship`)
 

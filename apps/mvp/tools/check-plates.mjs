@@ -6,18 +6,14 @@
 // chambers are read from data/mvp-locks.json, so a changed plate needs no build.
 //
 // Usage: node tools/check-plates.mjs BUILD_DIR [--only=hub,prison]
-import {readFileSync, writeFileSync, unlinkSync} from 'node:fs';
-import {join} from 'node:path';
+import {readFileSync} from 'node:fs';
 import {openNodePage} from './node-page.mjs';
 
 const [build] = process.argv.slice(2).filter((a) => !a.startsWith('--')), only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',');
 if (!build) { console.error('usage: node tools/check-plates.mjs BUILD_DIR [--only=hub,prison]'); process.exit(2); }
 const DATA = JSON.parse(readFileSync(new URL('../../../crates/cascade-core/data/mvp-locks.json', import.meta.url), 'utf8'));
-// The page lets its arrays go once the card has them (region/slim.mjs, seen.mjs): here they have to stay.
-const kept = join(build, 'main-keep.js');
-writeFileSync(kept, readFileSync(join(build, 'main.js'), 'utf8').replaceAll('this.array=null', '0'));
-let page;
-try { page = await openNodePage(build, undefined, 'main-keep.js'); } finally { unlinkSync(kept); }
+globalThis.keepPageCopies = true; // the numbers of the geometry are read here (src/region/slim.mjs)
+const page = await openNodePage(build);
 
 /* eslint-disable no-undef */
 const rows = await page.evaluate(([only, at]) => {

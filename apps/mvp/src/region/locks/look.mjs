@@ -193,7 +193,13 @@ export function buildLook(R, chambers, curtains) {
       c.lamps = d.doors.map((q) => {
         const half = (q.max[u] - q.min[u]) / 2, cu = mid(q, u), y0 = q.min[1], y1 = q.max[1], out = [];
         for (const [i, s] of [[0, -1], [1, 1]]) {
-          const f = q.faces[i], at = (du, y, z) => { const p = [0, y, 0]; p[u] = cu + du; p[n] = f + s * z; return p; }, low = d.own ? 1.06 : 0.12;
+          const f = q.faces[i], at = (du, y, z) => { const p = [0, y, 0]; p[u] = cu + du; p[n] = f + s * z; return p; }, low = d.own ? 1.06 : 0.12, t = q.trim?.[i];
+          if (t) {
+            // The place's own model has a jamb and a beam there: the light lies on them.
+            for (const e of [-1, 1]) out.push(lamp(n, at(e * (half + t.jamb[0]), (y0 + t.jamb[2] + y1) / 2, t.jamb[1]), 0.036, y1 - y0 - t.jamb[2], 0.014));
+            for (const [du, y, w, h, z] of t.bars) out.push(lamp(n, at(du, y0 + y, z), w, h, 0.014));
+            continue;
+          }
           for (const e of [-1, 1]) out.push(lamp(n, at(e * (half + 0.05), (y0 + low + y1) / 2, 0.056), 0.028, y1 - y0 - low, 0.014));
           out.push(lamp(n, at(0, y1 + 0.05, 0.056), half * 2 + 0.128, 0.028, 0.014));
           const y = d.own ? y1 + 0.26 : y1 + 0.27, w = d.own ? 2.6 : 1.0;

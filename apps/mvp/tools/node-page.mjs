@@ -125,11 +125,11 @@ function install(dist, query) {
 
 let opened = 0;
 /** The page of a build folder; a second one replaces `window.__mvp`. */
-export async function openNodePage(dist, query = '?debug&fixed=1', main = 'main.js') {
+export async function openNodePage(dist, query = '?debug&fixed=1') {
   const dir = resolve(dist), s = install(dir, query);
   globalThis.__mvpReady = false;
   s.doc.body.replaceChildren();
-  await import(pathToFileURL(join(dir, main)).href + `?n=${++opened}`);
+  await import(pathToFileURL(join(dir, 'main.js')).href + `?n=${++opened}`);
   if (!globalThis.__mvpReady) throw new Error('the page did not get ready');
   return {
     errors: s.errors, node: true,
