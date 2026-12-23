@@ -6,6 +6,7 @@
 // the first frame. A file's nodes are the parts the page moves.
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {fileBytes} from './files.mjs';
 import carbine from '../models/carbine.glb';
 import gunman from '../models/gunman.glb';
 import skat from '../models/skat.glb';
@@ -21,12 +22,13 @@ const loaded = {};
 
 export async function loadModels() {
   const loader = new GLTFLoader();
-  for (const [name, bytes] of Object.entries(FILES)) {
+  await Promise.all(Object.entries(FILES).map(async ([name, url]) => {
+    const bytes = await fileBytes(url);
     const gltf = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
     const parts = {};
     for (const o of [...gltf.scene.children]) { o.removeFromParent(); parts[o.name] = o; }
     loaded[name] = parts;
-  }
+  }));
 }
 
 /**

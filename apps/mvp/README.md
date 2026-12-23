@@ -49,7 +49,7 @@ cargo build -p cascade-web --release --target wasm32-unknown-unknown
 wasm-bindgen target\wasm32-unknown-unknown\release\cascade_web.wasm --target web --no-typescript --out-dir apps\mvp\dist\pkg
 cd apps\mvp
 npm ci
-npx esbuild src/main.mjs --bundle --format=esm --minify --target=es2022 --loader:.glb=binary --loader:.bin=binary --loader:.webp=binary --outfile=dist/main.js
+npm run bundle
 copy index.html dist\
 ```
 
@@ -430,6 +430,7 @@ node apps/mvp/tools/audio-check.mjs /tmp/mvp /tmp/snd
 | Главная станция | переход, вестибюль 14 × 12 м, столовая, галерея, сортировочный зал 22 × 18 м, цех, капсулы | планета за окном, работающая сортировка грузов |
 | Станция пояса | каюты, зал дробилки 22 × 24 м, переработка, мастерская, проход 4,4 м | приёмка льда за стеклом: глыба, фрезы, грейфер |
 | «Купол» на Луне | каюты смены, галерея 6 м, буровой зал 23 × 22 м, проходы 7 м, шлюз 5 м | город на стенах шахты: 200 м в ширину, 270 м в глубину, лифты, мосты |
+| Аванпост «Рудный-7» | двор между дробилкой, контейнерами и модулями, над головой конвейер и мост с трубами; командный модуль 16 × 14 м | копёр шахты, баки, огни на мачте |
 | 11 ангаров | одна комната на всех, `bay` | ворота в мир |
 
 **Из чего сделано:**
@@ -440,11 +441,13 @@ node apps/mvp/tools/audio-check.mjs /tmp/mvp /tmp/snd
 - **Комнаты** — `models/make_<место>.py` на библиотеках `kit.py` (детали, свет) и
   `dress.py` (стены, полы, вещи). Файлы `<место>_parts.bin`, `_parts.json`,
   `_light.webp`; рисует их `src/kit.mjs`. Места: `hub` (порт города), `home`
-  (квартира), `dock` (главная станция), `bay` (ангар), `belt`, `mine` («Купол»).
+  (квартира), `dock` (главная станция), `bay` (ангар), `belt`, `mine` («Купол»),
+  `post` (командный модуль аванпоста).
 - **Что видно снаружи** — `make_masses.py` (город), `make_station.py`,
-  `make_works.py` (станция пояса), `make_town.py` («Купол»); рисует
-  `src/masses.mjs`.
-- **Предметы вблизи** — `make_items.py`: терминалы, верстак, ящики, мультитул
+  `make_works.py` (станция пояса), `make_town.py` («Купол»), `make_rudny.py`
+  (аванпост); рисует `src/masses.mjs`.
+- **Предметы вблизи** — `make_items.py`: терминалы, верстак, детали, которые на
+  нём собирают, силовой блок судна и стойка для него, ящики, мультитул
   (`src/models.mjs`, `src/work/`). **Люди с позами** — `make_people.py`,
   `src/people.mjs`.
 
@@ -455,7 +458,9 @@ $B apps/mvp/models/make_town.py -- apps/mvp/models
 node apps/mvp/tools/gen-places.mjs --pkg=<папка pkg>   # стены и проверка пути; потом собрать ядро заново
 ```
 
-Blender нужен, только чтобы менять места. Готовые файлы лежат в git.
+Blender нужен, только чтобы менять места. Готовые файлы лежат в git. В сборке
+они кладутся рядом со страницей, в папку `models` (26 МБ), и читаются до первого
+кадра (`src/files.mjs`); сам код страницы — 1,3 МБ.
 
 ## Маршрут этапа 1
 
@@ -581,7 +586,7 @@ node apps/mvp/tools/jumps.mjs /tmp/mvp /tmp/jumps --shots=0    # только п
    wasm-bindgen target\wasm32-unknown-unknown\release\cascade_web.wasm --target web --no-typescript --out-dir apps\mvp\dist\pkg
    cd apps\mvp
    npm ci
-   npx esbuild src/main.mjs --bundle --format=esm --minify --target=es2022 --loader:.glb=binary --loader:.bin=binary --loader:.webp=binary --outfile=dist/main.js
+   npm run bundle
    copy index.html dist\
    ```
 

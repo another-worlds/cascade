@@ -121,6 +121,7 @@ export function createView(world, places, opts = {}) {
       const d = dist(b.origin, cameraWorld);
       b.group.visible = d < 1_500_000;
       if (!b.group.visible) continue;
+      for (const c of b.group.children) if (c.userData.lodFar) c.visible = d < c.userData.lodFar;
       b.group.position.set(b.origin[0] - cameraWorld[0], b.origin[1] - cameraWorld[1], b.origin[2] - cameraWorld[2]);
       if (b.cut) {
         b.group.updateMatrix();

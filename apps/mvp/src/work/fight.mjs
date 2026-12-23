@@ -122,6 +122,7 @@ export function createFight(W) {
 
   // ---- the gunmen in the outpost's group
   const root = new THREE.Group();
+  root.userData.lodFar = 900; // from the town 6.5 km away nobody is seen (view.mjs)
   root.name = 'gunmen';
   place?.group.add(root);
   function figure(n) {
@@ -337,8 +338,6 @@ export function createFight(W) {
   function animate(dt) {
     const o = F.data?.outposts?.[0];
     if (!o) return;
-    // From the town 6.5 km away nobody is seen.
-    root.visible = !root.parent || root.parent.position.length() < 900;
     for (const n of o.npcs) {
       const f = figure(n);
       const down = n.state === 'down';
