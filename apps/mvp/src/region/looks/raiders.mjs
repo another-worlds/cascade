@@ -196,7 +196,7 @@ function den2(B, r, P) {
   { const {min: a, max: b} = Q.den_arms, z = (a[2] + b[2]) / 2; facing(B, [b[0], 0, z], 90, () => { const w = b[2] - a[2]; B.box('graphite', [-w / 2, FLOOR, 0], [w / 2, 0.42, 0.58], {cut: 0.015, grid: 0.5}); B.box('graphite', [-w / 2, 0.42, 0], [w / 2, 2.0, 0.05], {cut: 0, grid: 0.5}); for (const x of [-w / 2 + 0.03, w / 2 - 0.03]) B.box('graphite', [x - 0.03, 0.42, 0], [x + 0.03, 2.0, 0.58], {cut: 0.006, grid: 0.5}); B.box('graphite', [-w / 2, 1.94, 0], [w / 2, 2.0, 0.58], {cut: 0.01, grid: 0.5});
     B.lamp(['red', {glow: 4}], [-w / 2 + 0.1, 1.925, 0.3], [w / 2 - 0.1, 1.94, 0.34], {power: 46, cut: 0});
     for (let i = 0; i < 6; i++) rifle(B, [-0.78 + i * 0.31, 0.45, 0.2], i); for (let i = 0; i <= 12; i++) B.tube('steel', [-w / 2 + 0.07 + (w - 0.14) * i / 12, 0.42, 0.55], [-w / 2 + 0.07 + (w - 0.14) * i / 12, 1.94, 0.55], 0.008, {n: 5, caps: false}); B.box('brass', [-0.06, 1.1, 0.53], [0.06, 1.24, 0.6], {cut: 0.015}); }); }
-  { const {min: a, max: b} = Q.den_bike; bike(B, [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2]); }
+  if (Q.den_bike) { const {min: a, max: b} = Q.den_bike; bike(B, [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2]); }
   // The bag: cloth of a parachute, tape in the middle.
   { const {min: a, max: b} = Q.den_bag, x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2; B.lathe(['cloth', {color: [.30, .085, .05]}], [x, 0.5, z], [[0.001, 0], [0.17, 0.01], [0.215, 0.09], [0.225, 0.4], [0.21, 1.2], [0.17, 1.34], [0.001, 1.36]], {n: 20}); B.lathe('steel', [x, 0.5, z], [[0.229, 0.52], [0.231, 0.55], [0.231, 0.72], [0.226, 0.75]], {n: 20, two: true}); for (const k of [-1, 1]) B.tube('dark', [x + k * 0.13, 1.84, z], [x, 2.3, z], 0.009, {n: 5}); B.tube('dark', [x, 2.3, z], [x, r.max[1], z], 0.012, {n: 6}); }
 }
