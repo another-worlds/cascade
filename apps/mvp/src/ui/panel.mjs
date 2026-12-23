@@ -68,8 +68,10 @@ export function createPanel({w, h, bg = COL.bg, scale = 1, font = FONT}) {
     field(x, y, ww, hh, fn) { fields.push([x, y, x + ww, y + hh]); fn(); fields.pop(); },
     measure(s, size, weight = 600) { ui.font(size, weight); return ctx.measureText(String(s)).width; },
     /** One line; cut with an ellipsis at `max` pixels. Returns its width. */
-    text(s, x, y, size = 40, color = COL.text, {weight = 600, align = 'left', max = Infinity} = {}) {
+    /** `max`: the width it may take, longer texts end with …; `min`: the size it may shrink to before that. */
+    text(s, x, y, size = 40, color = COL.text, {weight = 600, align = 'left', max = Infinity, min = size} = {}) {
       ui.font(size, weight);
+      if (min < size) { const w = ctx.measureText(String(s ?? '')).width; if (w > max) { size = Math.max(min, size * max / w * 0.995); ui.font(size, weight); } }
       ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
       s = String(s ?? '');
       if (ctx.measureText(s).width > max) {
