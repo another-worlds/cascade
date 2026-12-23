@@ -44,6 +44,8 @@ export function createSeatHands(rigOf, away = () => false) {
     hold(grips, dt) {
       const rig = rigOf();
       if (!rig) return;
+      // A still picture (dt = 0) shows the end of the way, not its first moment.
+      if (!dt) dt = 1;
       const mine = rig.cur === move;
       if (grips && !away()) {
         G = grips;
@@ -53,7 +55,7 @@ export function createSeatHands(rigOf, away = () => false) {
       } else if (mine) {
         if (!leaving) { leaving = true; hidden(0); hidden(1); }
         k -= dt / 0.28;
-        if (k <= 0) { k = 0; G = null; rig.stop(); }
+        if (k <= 0) { k = 0; G = null; rig.stop(); [rig.L, rig.R].forEach((a, i) => { a.w.copy(from[i].w); a.q.copy(from[i].q); }); }
       } else k = 0;
     },
   };
