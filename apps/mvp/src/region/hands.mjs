@@ -400,6 +400,7 @@ export async function createHands(R) {
     if (d.ml_max > 0) bits.push(d.ml > 0 ? `${d.ml} мл` : d.kind === 'seedtray' ? 'сухая' : 'пусто');
     if (d.quality && !(d.quality >= 1000 && d.module?.from === 'crate')) bits.push(`качество ${Math.round(d.quality)}`);
     if (d.kind === 'battery' && d.charge != null) bits.push(`заряд ${Math.round(d.charge)} %`);
+    if (d.kind === 'extinguisher' && d.charge < 100) bits.push(`баллон ${Math.round(d.charge)} %`);
     bits.push(kg((d.items ?? []).reduce((s, x) => s + (x.g ?? 0), d.g ?? 0)));
     return bits.join(' · ');
   }

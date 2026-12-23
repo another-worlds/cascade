@@ -93,8 +93,10 @@ pub struct Daily {
     /// Portions of the shower that ran just now, and when the last one did.
     soak: (i64, f64),
     pub fires: Vec<Burn>,
-    /// What is left of a percent of foam.
+    /// What is left of a percent of foam, and of one that runs back into a
+    /// bottle on its hook.
     foam: f64,
+    fill: f64,
     /// What the players at the tables lost: npc → (credits, when).
     purse: BTreeMap<String, (i64, f64)>,
     /// How many times in a row each of them lost.
@@ -219,6 +221,7 @@ impl World {
         self.daily_facts();
         self.daily_lights();
         self.daily_fires(dt);
+        self.daily_hooks(dt);
         let now = self.t;
         // A ration forgotten on a plate burns.
         let late = num("stove", "burn_s");
@@ -331,6 +334,31 @@ impl World {
     fn daily_n(&mut self) -> u64 {
         self.region.daily.lines += 1;
         self.region.daily.lines
+    }
+
+    /// An extinguisher on its hook fills again.
+    fn daily_hooks(&mut self, dt: f64) {
+        let low: Vec<(String, String, String)> = (self.region.person.things.iter())
+            .filter(|t| t.kind == "extinguisher" && t.charge < 100)
+            .filter_map(|t| match &t.loc {
+                TLoc::Locker { place, id } => Some((t.id.clone(), place.clone(), id.clone())),
+                _ => None,
+            })
+            .collect();
+        if low.is_empty() {
+            self.region.daily.fill = 0.0;
+            return;
+        }
+        self.region.daily.fill += dt * 100.0 / num("fire", "fill_s").max(1.0);
+        let n = self.region.daily.fill.floor();
+        self.region.daily.fill -= n;
+        for (id, place, spot) in low {
+            let hook =
+                (self.spot(&place, &spot)).is_some_and(|(s, _)| s["use"].as_str() == Some("fire"));
+            if let Some(t) = self.region.person.get_mut(&id).filter(|_| hook) {
+                t.charge = (t.charge + n as i64).min(100);
+            }
+        }
     }
 
     fn daily_fires(&mut self, dt: f64) {
@@ -1337,6 +1365,15 @@ mod tests {
         assert!(w.law_rep_of("kupol") > rep);
         let left = w.thing(&ext).unwrap().charge;
         assert!((45..=60).contains(&left), "{left}");
+        // On a common shelf the bottle stays as it is, on its hook it fills.
+        let put = |w: &mut World, place: &str, id: &str| {
+            let (place, id) = (place.to_string(), id.to_string());
+            w.region.person.get_mut(&ext).unwrap().loc = TLoc::Locker { place, id };
+            run(w, eye, 25.0);
+            w.thing(&ext).unwrap().charge
+        };
+        assert_eq!(put(&mut w, "hub", "hub_canteen_medkit"), left);
+        assert_eq!(put(&mut w, "garage", "garage_fire"), 100);
         // Its battery lies beside it.
         assert!((w.region.person.things.iter()).any(|t| t.kind == "battery"
             && matches!(&t.loc, TLoc::World { pos, .. } if dist(*pos, c.pos) < 4.0)));

@@ -5,7 +5,7 @@
   "tea": {"rack": 6, "fill_ml": 500, "hot_s": 600, "warm_s": 900, "back_s": 240},
   "stove": {"cook_s": 8, "hot_s": 900, "burn_s": 180, "plates": 2, "health": 40, "fed_s": 1800, "table_s": 1800, "burnt": 10},
   "light": {"back_s": 25},
-  "fire": {"burn_s": 62, "aim_s": 4.5, "reach": 5.5, "foam_s": 11, "near_m": 3.1, "hurt_s": 4, "rep": 6},
+  "fire": {"burn_s": 62, "aim_s": 4.5, "reach": 5.5, "foam_s": 11, "fill_s": 40, "near_m": 3.1, "hurt_s": 4, "rep": 6},
   "plant": {"ml": 100, "fresh_s": 5400, "thanks_s": 2400, "rep": 2},
   "dice": {"purse": 200, "back_s": 30},
   "mug": {"credits": 25, "rep": 10},

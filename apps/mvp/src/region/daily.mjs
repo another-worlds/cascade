@@ -265,7 +265,7 @@ export function createDaily(R) {
     ctx.leanFor(p, 0.8);
     return ctx.play(placeMove(rig, {
       kind: 'cup', data: h.data, release: true, s: 0.62, to: () => ({p, q}),
-      run: () => { const r = ctx.send('use_rack', x.arg, x.sys); if (!r.ok) { deny(); return; } store.forget(h.id); R.sfx('clink', {gain: 0.4, at: p}); if (r.home) R.toast('Синяя кружка дома', 'чай на «Перевале» теперь даром', 5); },
+      run: () => { const r = ctx.send('use_rack', x.arg, x.sys); if (!r.ok) { deny(); return; } store.forget(h.id); R.sfx('clink', {gain: 0.4, at: p}); if (g.toast?.a?.startsWith('Чай')) g.toast = null; if (r.home) R.toast('Синяя кружка дома', 'чай на «Перевале» теперь даром', 5); },
     }));
   }
   function stepCups(x) {

@@ -33,7 +33,8 @@ ask for a way to make looting faster.
    water from the place's tank and stay dry when it is dry. A drawer of somebody else
    is a theft. In a dark room a witness sees 12 m and not 35, until somebody calls the
    light back on. The radio tells the district's own news. A burning vehicle can be put
-   out while it burns.
+   out while it burns; the extinguisher fills again on its hook in 40 s, as in Star
+   Citizen since 4.5 (seen in a search extract only).
 4. **They find their walls themselves.** The generator walks a place as a player does,
    and puts a switch by a door, a sink on a free wall, an extinguisher beside the way
    out. A thing that nobody can come to stops the generator.

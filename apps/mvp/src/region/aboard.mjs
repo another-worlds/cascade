@@ -258,7 +258,7 @@ export function createAboard(R) {
     if (ctx.held?.kind !== 'cup') return false;
     return lay({p: CUPS[clamp(cups(), 0, 3)], q: cupQ}, (h) => {
       const r = send('use_rack', 'ship_tea');
-      if (r.ok) { store.forget(h.id); stepCups(); R.sfx('clink', {gain: 0.4, at: sys(CUPS[0])}); }
+      if (r.ok) { store.forget(h.id); stepCups(); R.sfx('clink', {gain: 0.4, at: sys(CUPS[0])}); if (g.toast?.a?.startsWith('Чай')) g.toast = null; }
       return r.ok;
     });
   }
