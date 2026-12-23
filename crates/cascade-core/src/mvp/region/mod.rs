@@ -23,6 +23,7 @@ pub mod forge;
 pub mod geo;
 pub mod labour;
 pub mod law;
+pub mod machines;
 pub mod net;
 pub mod person;
 pub mod prison;
@@ -200,6 +201,7 @@ impl World {
             ("squads", squads::fixed()),
             ("story", story::fixed()),
             ("daily", daily::fixed()),
+            ("machines", machines::fixed()),
             ("hab", super::hab::fixed()),
         ] {
             v[k] = x;

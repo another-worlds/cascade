@@ -869,7 +869,7 @@ impl World {
             .filter(|t| self.thing_def(&t.kind).is_some_and(|d| d.class == "drink"))
             .ok_or("нужна вода в руке")?;
         if t.tea {
-            return Err("чаем цветы не поливают".into());
+            return Err("цветам нужна простая вода".into());
         }
         if t.ml < need {
             return Err("воды в руке не хватает".into());

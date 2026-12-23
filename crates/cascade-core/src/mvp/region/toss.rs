@@ -41,7 +41,7 @@ pub(crate) struct Flight {
 fn round(kind: &str) -> bool {
     matches!(
         kind,
-        "bottle" | "canteen" | "cup" | "air" | "medpen" | "extinguisher"
+        "bottle" | "canteen" | "can" | "cup" | "air" | "medpen" | "extinguisher"
     )
 }
 

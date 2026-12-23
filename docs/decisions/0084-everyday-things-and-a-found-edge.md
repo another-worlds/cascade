@@ -67,13 +67,20 @@ ask for a way to make looting faster.
    goes with it.
 11. **Outside the district a seat is found in the models and proved, not placed.** The
    furniture of the port, the stations, the ring's city, the moon town and the outpost
-   is the showcase's and is only drawn. `tools/gen-seats.mjs` reads the models' own lists
+   is the showcase's and is only drawn. `tools/gen-furniture.mjs` reads the models' own lists
    (a bench, a row of seats, a round table, capsules), works out the single seats the
    way the models lay them, and keeps only what it can prove on the built page: a drawn
    top under the body, room for the body, free floor beside it, none of the people of
    the place there. So a new model gets its seats with one command. The train's benches
    are worked out the same way from the wagon's list, and one keeps the seat while the
    train goes, because a seat belongs to a frame and not to the world (WORLD-2).
+12. **A vending machine outside the district is found the same way, and the core sells.**
+   The tool writes the front of each of the 27 machines into `data/mvp-machines.json`,
+   `region/machines.rs` checks the reach and the money, the page (`vending.mjs`) draws
+   the tray, the words on the screen and the cans as they are sold. There is no menu: a
+   shelf is a drink, the dot chooses it, the can falls into the tray and the hand takes
+   it from there (BODY-2, BODY-3). The money goes to the wide world and the drink comes
+   from it, because these machines stand in no node of the district's supply.
 
 ## Consequences
 
@@ -81,7 +88,7 @@ ask for a way to make looting faster.
   line in the table `DOES` of `daily.mjs`.
 - After a change of what a place looks like, run `check-bodies.mjs` again. A body that
   moves is named in its list `MAY` with the reason.
-- After `gen-places.mjs` or a new model of the showcase run `gen-seats.mjs`; `--check`
+- After `gen-places.mjs` or a new model of the showcase run `gen-furniture.mjs`; `--check`
   says if its file is due.
 - After the same change run `check-seen.mjs`. What the looks draw on a wall and a switch
   must not hide under is named in `RIBS` of `tools/region/daily.mjs`.
@@ -101,3 +108,6 @@ ask for a way to make looting faster.
 - `apps/mvp/tools/route-touch.mjs` does it with the keys and the gaze: thirteen parts
   from the light switch to the last bed, every seat and every bed of the district.
 - `apps/mvp/tools/check-bodies.mjs` finds nothing one walks through.
+- `apps/mvp/tools/route-seats.mjs` sits and lies on every seat outside the district and
+  buys a can at every machine by the body; `region/machines.rs` tests that each can can
+  be taken, that a full tray sells nothing and that the money sums to zero.

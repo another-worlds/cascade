@@ -26,6 +26,7 @@ export function addSounds() {
       T.tone(E, d, t, 'sine', heavy ? 95 : 210, heavy ? 48 : 120, heavy ? 0.16 : 0.08, heavy ? 0.7 : 0.4);
       T.noise(E, d, t, 'lowpass', heavy ? 900 : 1800, 300, 0.7, 0.06, 0.35);
       if (glass) { T.tone(E, d, t, 'triangle', 1450, 1380, 0.09, 0.10); T.tone(E, d, t, 'sine', 2630, 2600, 0.06, 0.05); }
+      if (o.kind === 'can') { T.tone(E, d, t, 'triangle', 1180, 1160, 0.10, 0.13); T.tone(E, d, t, 'triangle', 2090, 2060, 0.07, 0.07); T.tone(E, d, t, 'sine', 3320, 3290, 0.05, 0.04); }
       if (o.hard) { T.tone(E, d, t + 0.10, 'sine', heavy ? 90 : 230, 70, 0.07, 0.25); T.noise(E, d, t + 0.10, 'lowpass', 1200, 300, 0.7, 0.05, 0.2); }
     },
     /** Into a clip of the belt, or the pack's flap. */

@@ -52,7 +52,7 @@ const BED_L: f64 = 480.0;
 pub const FED_S: f64 = 2_400.0;
 
 /// The part's own numbers (what the vends sell).
-fn own() -> &'static Value {
+pub(super) fn own() -> &'static Value {
     static OWN: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
     OWN.get_or_init(|| {
         serde_json::from_str(include_str!("../../../data/mvp-hands.json")).unwrap_or(Value::Null)
@@ -1187,6 +1187,9 @@ impl World {
                         x.tea = false;
                         x.name = x.name.replace("Кружка чая", "Кружка");
                     }
+                    if left <= 0 && x.kind == "can" {
+                        x.name = "Банка".into();
+                    }
                 }
                 self.daily_sip(&t);
                 self.fact("drink", json!({"thing": t.id, "ml": sip, "water": water}));
@@ -1419,7 +1422,11 @@ impl World {
     }
 
     /// `vend_buy {thing: kind}` at a vend: the thing falls into its tray.
+    /// With `machine` it is one of those outside the district (machines.rs).
     fn a_vend_buy(&mut self, a: &Value) -> Res<Value> {
+        if a["machine"].is_array() {
+            return self.a_machine_buy(a);
+        }
         let p = self.actor_pos(a)?;
         let (place, _) = self.at_terminal_within(p, "vend", 2.8)?;
         let kind = a["thing"].as_str().ok_or("нет thing")?.to_string();

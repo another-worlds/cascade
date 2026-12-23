@@ -1,7 +1,7 @@
 // One sits and lies outside the district too: on the benches and chairs of the
 // port, the stations, the ring's night city and the moon town, in their free
 // capsules, in a wagon by the window while the train goes. The places are the
-// showcase's models; tools/gen-seats.mjs finds the single seats in the models'
+// showcase's models; tools/gen-furniture.mjs finds the single seats in the models'
 // lists and proves them on the built page (seats.json). How one goes down and
 // gets up is rest.mjs, the same as for the district's own chairs.
 import {D2R} from '../game/math.mjs';
@@ -62,12 +62,12 @@ export function createSeats(R) {
   };
   /** In a wagon of the station's line that left the cargo district `after` seconds ago, by the window. */
   const byWindow = (id, label, after) => {
-    const line = R.game.tram?.of('station');
-    if (!line) return null;
     let q = null;
     return {
       id, label, group: 'station', pad: ['station', 'station_pad_1'],
       at: () => {
+        const line = R.game.tram?.of('station'); // made after the district: looked for when it is asked
+        if (!line) return null;
         const T = line.line, off = (i) => Math.abs(T.eta(g.S.t, i, 1) - (T.leg(1) - after));
         const k = [...Array(T.trains ?? 6).keys()].reduce((b, i) => (off(i) < off(b) ? i : b), 0);
         line.board(k, 0, [0, 0, 0.8]);

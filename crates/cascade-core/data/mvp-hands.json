@@ -1,10 +1,17 @@
 {
-  "about": "What the vends sell, by the place of the vend, in the order of the cards. Prices come from `things` of mvp-region.json; water and food follow the node's shortage.",
+  "about": "What the vends sell, by the place of the vend, in the order of the cards. Prices come from `things` of mvp-region.json; water and food follow the node's shortage. `machine`: the vending machines outside the district (region/machines.rs), a drink a shelf, the uppermost first.",
   "vend": {
     "hostel": ["bottle", "ration", "canteen", "air", "medpen", "cup", "canister"],
     "hub": ["bottle", "ration", "canteen", "air", "medpen", "battery", "backpack", "handbox", "canister", "coolbag", "hardcase", "tester", "wrench"],
     "garrison": ["battery", "medpen", "air", "ration", "bottle", "backpack", "canister", "hardcase"],
     "prison": ["bottle", "ration", "medpen"]
   },
-  "vend_other": ["bottle", "ration", "air", "medpen"]
+  "vend_other": ["bottle", "ration", "air", "medpen"],
+  "machine": [
+    {"id": "water", "name": "Вода", "price": 4},
+    {"id": "tonic", "name": "Тоник", "price": 5},
+    {"id": "coffee", "name": "Кофе", "price": 6, "hot": true},
+    {"id": "juice", "name": "Сок", "price": 6},
+    {"id": "broth", "name": "Бульон", "price": 7, "hot": true}
+  ]
 }

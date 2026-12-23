@@ -85,6 +85,7 @@ const ON_PALM = new THREE.Matrix4().makeBasis(V(-1, 0, 0), V(0, -1, 0), V(0, 0, 
 const HOLD = {
   bottle: {type: 'grip', R: 0.0345, p: [0, 0.088, 0], mouth: [0, 0.226, 0]},
   canteen: {type: 'grip', R: 0.047, p: [0.012, 0.086, 0], r: [0, 0.5, 0], mouth: [0, 0.236, 0], pour: 0.236},
+  can: {type: 'grip', R: 0.0335, p: [0, 0.078, 0], mouth: [-0.0276, 0.1575, 0]},
   // Round its body, the handle looks away from the palm: the fist never meets it.
   cup: {type: 'grip', R: 0.0405, p: [0, 0.047, 0], r: [0, -2.36, 0], mouth: [0.0284, 0.094, 0.0282]},
   air: {type: 'grip', R: 0.052, p: [0, 0.12, 0]},

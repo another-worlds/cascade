@@ -326,6 +326,7 @@ Things by hand (`person`), everything within 2.5 m of the eyes:
 | `thing_use {thing?}` | a sip of 125 ml, a meal, the air bottle, the medpen, a battery for the carbine |
 | `thing_fill {place, spot, thing?}`, `person_sip {place, spot}` | under the tap while E is held; a sip from the hand. A dry tap answers `{dry: true, text}` |
 | `vend_buy {thing: kind}` | at a `vend`: it falls into the tray, the price is the node's |
+| `vend_buy {machine: [place, n], row}` | at a machine outside the district (`region().machines`): the can of this shelf, the uppermost is 0, falls into its tray; three lie there at most |
 | `person_lamp {on}` | the helmet's lamp |
 | `hab_water {spot}` | the toggle of the ship's tank, sent while it is held: water and oxygen run out of the pad's line; each started ten litres is paid to the place |
 | `hab_suit {spot}` | at a suit's rack of the ship: air out of the ship's oxygen, a gram a minute. Aboard the suit does not fill by itself |
@@ -502,7 +503,8 @@ sources for the fixed pool (`game/lights.mjs`).
 | `R.rest.wakeIn(place, bed)`, `.sitIn(place, seat)` | at once and with free hands: a waking, a start |
 | `R.rest.from(fn)`, `R.lean.from(fn)` | seats, beds and edges of another frame (a ship): `fn() → [{place: 'ship' \| id \| frame, spot}]` |
 | `R.rest.exit()` | the feet after standing up: free floor, nobody there, no wall between |
-| `R.seats` | the benches, chairs and capsules outside the district and the benches of the wagons (`region/seats.mjs`). The places are in `region/seats.json`, written by `tools/gen-seats.mjs`, never by hand |
+| `R.seats` | the benches, chairs and capsules outside the district and the benches of the wagons (`region/seats.mjs`). The places are in `region/seats.json`, written by `tools/gen-furniture.mjs`, never by hand |
+| `R.vending` | the vending machines outside the district (`region/vending.mjs`): `list`, `goods`, `pointOf(machine, row)` for a bot's eyes. Where they stand is in the core's `data/mvp-machines.json`, written by the same tool; what they sell is `machine` in `mvp-hands.json` |
 | `R.lean.at()`, `.on(edge)`, `.off()`, `.state` | the edge before the player or null; down and up; `'edge'`, `'wall'` or null (person mode 5). `.find(frame, feet, yaw)` asks for any place |
 | `R.hands.pack.where()` | how the pack would open on this seat: `{how: 'table' \| 'lap' \| 'side' \| 'tight' \| 'bed', …}`; it never refuses |
 | `R.hands.rig.brace = (side) => {w, q, k, pose, s?, pole?}` | holds a hand on something of the world, in the camera's frame, whatever the head does |
@@ -707,9 +709,10 @@ containers have `route-cargo.mjs`, by parts: `--only=yard,cold`; the weapons
 `route-arms.mjs`; what one touches `route-touch.mjs`; the ship beside walls, from
 every pad, `route-near.mjs`; living in it `route-aboard.mjs`), `jumps.mjs` (every
 debugger entry). `check-seen.mjs BUILD_DIR` finds what one is told to use and cannot see.
-`gen-seats.mjs BUILD_DIR` finds where one can sit and lie in the places of the showcase
-and proves every seat on the built page (`--check`: is `seats.json` still true);
-`route-seats.mjs` sits down on every one of them, and rides the train on a seat.
+`gen-furniture.mjs BUILD_DIR` finds where one can sit and lie in the places of the showcase
+and where its vending machines stand, and proves each on the built page (`--check`: are
+`seats.json` and `mvp-machines.json` still true); `route-seats.mjs` sits down on every
+seat, buys a can at every machine and rides the train on a seat.
 `check-bodies.mjs BUILD_DIR` finds what one walks through; run it
 after a change of a place's look (`--write`, then `gen-region.mjs`, a build of the
 core, and it again). `route-caught.mjs`: a capture or a death at every step of the

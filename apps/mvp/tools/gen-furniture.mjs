@@ -1,22 +1,29 @@
-// Where one can sit and lie in the showcase's places: the port and its flat,
+// What of the furniture works in the showcase's places: the port and its flat,
 // the main station with the night city in its ring, the belt station, the moon
-// town, the outpost. The district's own chairs and beds are spots of its data
-// (tools/region/*.mjs); here the furniture is a picture of the models, and what
-// it is stands in the models' lists (models/hub.json, home.json, dock.json …,
-// `things`): a bench, a row of seats, a round table with its stools, sleeping
-// capsules. This tool finds every such list in the place again (its boxes are
-// the place's solids, moved and turned by gen-places.mjs), works out the single
-// seats the way the models lay them (models/dress.py), and proves each of them
-// on the built page in Node:
+// town, the outpost. The district's own chairs, beds and vending machines are
+// spots and terminals of its data (tools/region/*.mjs); here the furniture is a
+// picture of the models, and what it is stands in the models' lists
+// (models/hub.json, home.json, dock.json …, `things`): a bench, a row of seats,
+// a round table with its stools, sleeping capsules, a vending machine. This tool
+// finds every such list in the place again (its boxes are the place's solids,
+// moved and turned by gen-places.mjs), works out the single seats and the front
+// of every machine the way the models lay them (models/dress.py), and proves
+// each of them on the built page in Node:
 //
-//   - the seat is drawn: an upper side of a drawn triangle lies there;
-//   - a body fits on it, and there is a free floor beside it to come and to rise;
+//   - the seat is drawn: an upper side of a drawn triangle lies there; the
+//     machine's screen is drawn where a hand and the eyes will look for it;
+//   - a body fits on it, and there is a free floor beside it to come and to rise
+//     (before a machine: to stand);
 //   - none of the people of the place sits there or stands where the feet go.
 //
-// Usage: node tools/gen-seats.mjs BUILD_DIR [--check] [--all]
+// Usage: node tools/gen-furniture.mjs BUILD_DIR [--check] [--all]
 // Writes src/region/seats.json: {place: [[kind, x, y, z, yaw, exit x, exit z] …]},
 // the place's metres, y the top of the seat; yaw in degrees as for the spots of
-// the district (0 looks along −z, + left; of a bed: from its foot to its head).
+// the district (0 looks along −z, + left; of a bed: from its foot to its head),
+// and crates/cascade-core/data/mvp-machines.json, which the core reads (it sells,
+// and it checks the reach): {place: [[x, y, z, yaw, width, side, feet x, feet z] …]},
+// the foot of the front's middle, yaw out of the front, `side` 1 when the shelves
+// are to the right of who stands before it, −1 to the left.
 // Run it again after gen-places.mjs or a new model; `--check` says if it is due.
 import {readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
@@ -25,9 +32,9 @@ import {fileURLToPath} from 'node:url';
 globalThis.keepPageCopies = true; // the numbers of the geometry are read here (src/region/slim.mjs)
 const {openNodePage} = await import('./node-page.mjs');
 
-const HERE = dirname(fileURLToPath(import.meta.url)), OUT = join(HERE, '../src/region/seats.json');
+const HERE = dirname(fileURLToPath(import.meta.url)), OUT = join(HERE, '../src/region/seats.json'), OUT2 = join(HERE, '../../../crates/cascade-core/data/mvp-machines.json');
 const args = process.argv.slice(2), build = args.find((a) => !a.startsWith('--')), has = (f) => args.includes(f);
-if (!build) { console.error('usage: node tools/gen-seats.mjs BUILD_DIR [--check] [--all]'); process.exit(2); }
+if (!build) { console.error('usage: node tools/gen-furniture.mjs BUILD_DIR [--check] [--all]'); process.exit(2); }
 const model = (n) => JSON.parse(readFileSync(join(HERE, `../models/${n}.json`), 'utf8'));
 /** The lists of furniture and the places they stand in (tools/gen-places.mjs). */
 const LISTS = [
@@ -148,7 +155,7 @@ const stops = (f, x, z, r, a, b) => (f.colliders(x - 1, z - 1, x + 1, z + 1) ?? 
 
 // ---------- the work ----------
 
-const r2 = (v) => Math.round(v * 100) / 100, res = {}, say = [];
+const r2 = (v) => Math.round(v * 100) / 100, res = {}, sells = {}, say = [];
 /** The people of a place who keep to one point: [x, y, z, do they sit]. They are part of its data, so the free seats are known here. */
 const folkOf = (P) => P.decor.filter((d) => d.kind === 'people').flatMap((d) => (d.stand ?? []).map(([x, z, , pose]) => [x, d.y ?? 0, z, pose === 'sit']));
 let faults = 0;
@@ -206,15 +213,43 @@ for (const [place, file, keys] of LISTS) {
     if (!best) { close++; if (has('--all')) say.push(`${place}: ${name}: no room for a body (${[...why].join(', ')})`); continue; }
     res[place].push([s.kind, r2(p[0]), r2(p[1]), r2(p[2]), yawOf(best.v), r2(best.x), r2(best.z)]);
   }
+  // The vending machines (dress.py, t_vending): the screen lies 45 mm behind the front, beside the shelves.
+  const m0 = (sells[place] ??= []).length;
+  const mach = at.flatMap((T) => list.filter((t) => t.type === 'vending').map((t) => {
+    const b = t.box, [a, c] = along(b, t.face), W = c - a, q = a + W * 0.68, side = t.face === '-z' || t.face === '+x' ? 1 : -1;
+    const v = T.dir(FRONT[t.face]), p = T.at(inside(b, t.face, (a + c) / 2, b[1], 0));
+    const A = T.at(inside(b, t.face, q + 0.08, b[1] + 1.3, 0.045)), C = T.at(inside(b, t.face, c - 0.1, b[1] + 1.5, 0.045));
+    return {p, v, W, side, A, C, drawn: false};
+  }));
+  const flat = 0.004, lies = (m, q) => Math.abs((q.x - m.A[0]) * m.v[0] + (q.z - m.A[2]) * m.v[2]) < flat && [0, 1, 2].every((i) => [q.x, q.y, q.z][i] > Math.min(m.A[i], m.C[i]) - flat && [q.x, q.y, q.z][i] < Math.max(m.A[i], m.C[i]) + flat);
+  triangles(group, mach.map((m) => ({min: m.A.map((x, i) => Math.min(x, m.C[i]) - 0.01), max: m.A.map((x, i) => Math.max(x, m.C[i]) + 0.01), hit: (A, B, C) => { if (lies(m, A) && lies(m, B) && lies(m, C)) m.drawn = true; }})), null);
+  for (const m of mach) {
+    const name = `vending at ${m.p.map(r2).join(' ')} (${file}.json)`;
+    if (!m.drawn) { faults++; say.push(`${place}: ${name}: its screen is not drawn there`); continue; }
+    let feet = null; const why = new Set();
+    for (const d of [0, 0.2, -0.2, 0.4, -0.4]) for (const k of [0.78, 0.66, 0.95]) {
+      if (feet) continue;
+      const x = m.p[0] + m.v[0] * k + m.v[2] * d, z = m.p[2] + m.v[2] * k - m.v[0] * d, h = floorAt(f, x, z, m.p[1] + 0.3);
+      if (h == null || Math.abs(h - m.p[1]) > 0.2) { why.add('no floor'); continue; }
+      const c = stops(f, x, z, BODY.r, h + 0.37, h + BODY.h - 0.02);
+      if (c) { why.add(c.id ?? '?'); continue; }
+      if (folk.some(([fx, y, fz]) => Math.abs(h - y) < 0.6 && Math.hypot(fx - x, fz - z) < 0.5)) { why.add('somebody'); continue; }
+      feet = [x, z];
+    }
+    if (!feet) { say.push(`${place}: ${name}: nobody can stand before it (${[...why].join(', ')})`); continue; }
+    sells[place].push([...m.p.map(r2), yawOf(m.v), r2(m.W), m.side, r2(feet[0]), r2(feet[1])]);
+  }
   const now = res[place].slice(had), sit = now.filter((s) => s[0] === 'sit').length;
-  console.log(`${place} · ${file}.json ×${at.length}: ${sit} seats, ${now.length - sit} beds${taken ? `, ${taken} are taken` : ''}${shut ? `, ${shut} capsules are shut` : ''}${close ? `, ${close} have no room for a body` : ''}`);
+  console.log(`${place} · ${file}.json ×${at.length}: ${sit} seats, ${now.length - sit} beds${taken ? `, ${taken} are taken` : ''}${shut ? `, ${shut} capsules are shut` : ''}${close ? `, ${close} have no room for a body` : ''}${mach.length ? `, ${sells[place].length - m0} of ${mach.length} vending machines` : ''}`);
 }
 for (const s of say) console.log('  ' + s);
 if (page.errors.length) console.log('errors on the page:', page.errors.slice(0, 3));
-const text = `{\n${Object.entries(res).map(([k, l]) => ` "${k}": [\n${l.map((s) => `  ${JSON.stringify(s)}`).join(',\n')}\n ]`).join(',\n')}\n}\n`;
-if (has('--check')) {
-  let was = ''; try { was = readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n'); } catch { /* none yet */ }
-  if (was !== text) { console.log('src/region/seats.json is out of date: run node apps/mvp/tools/gen-seats.mjs BUILD_DIR'); process.exit(1); }
-  console.log('src/region/seats.json is up to date');
-} else { writeFileSync(OUT, text); console.log(`${OUT}: ${Object.values(res).flat().length} places to sit and lie`); }
+const textOf = (o) => `{\n${Object.entries(o).filter(([, l]) => l.length).map(([k, l]) => ` "${k}": [\n${l.map((s) => `  ${JSON.stringify(s)}`).join(',\n')}\n ]`).join(',\n')}\n}\n`;
+for (const [path, name, o, what] of [[OUT, 'src/region/seats.json', res, 'places to sit and lie'], [OUT2, 'mvp-machines.json', sells, 'vending machines']]) {
+  const text = textOf(o);
+  if (has('--check')) {
+    let was = ''; try { was = readFileSync(path, 'utf8').replace(/\r\n/g, '\n'); } catch { /* none yet */ }
+    if (was !== text) { faults++; console.log(`${name} is out of date: run node apps/mvp/tools/gen-furniture.mjs BUILD_DIR`); } else console.log(`${name} is up to date`);
+  } else { writeFileSync(path, text); console.log(`${name}: ${Object.values(o).flat().length} ${what}`); }
+}
 process.exit(faults ? 1 : 0);

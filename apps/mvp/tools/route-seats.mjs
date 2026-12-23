@@ -1,4 +1,4 @@
-// The bot that sits down everywhere (src/region/seats.mjs): in the port and its
+// The bot of the everyday outside the district. It sits down everywhere (src/region/seats.mjs): in the port and its
 // flat, in both stations, in the night city of the ring, in the moon town and
 // at the outpost. For every seat and every free capsule of seats.json: it comes
 // to it on free floor, looks at it, reads the word, presses E, is on it, sees
@@ -6,8 +6,11 @@
 // Then the train: it gets into a wagon with the keys, sits down by the window
 // while the train stands, rides into the ring on the seat, gets up at the stop
 // and walks out onto the platform.
+// And it buys a can at every vending machine (src/region/vending.mjs): the dot on a
+// shelf, E, the can falls into the tray, the dot on it, E, it is in the hand; the
+// price is paid. One hot one it drinks to the bottom.
 //
-// Usage: node tools/route-seats.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=places,train]
+// Usage: node tools/route-seats.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=places,train,machines]
 import {runBot} from './region-bot.mjs';
 import {installStory} from './story-kit.mjs';
 
@@ -68,6 +71,55 @@ await runBot('route-seats', async ({opt, log, check, shot, ev}) => {
       return {n, bad: bad.length, first: bad.slice(0, 12)};
     }, place);
     check(`${place}: every seat and every free capsule`, !r.bad && r.n.sit > 2, r);
+  }
+
+  if (part('machines')) {
+    const all = await ev(() => {
+      const B = __bot, {R, g, M} = B, out = {};
+      R.vending.list.forEach((m, i) => {
+        const q = out[m.place] ??= {ok: 0, bad: []}, row = i % R.vending.goods.length, want = R.vending.goods[row], no = (...why) => q.bad.push([m.id, ...why]);
+        B.stand(m.place, m.feet, [0, 1, 2].map((k) => m.pos[k] + (k === 1 ? 1.2 : 0))); R.hands.empty();
+        if (g.frame.id !== m.place) return no('another place', g.frame.id);
+        const p = B.full(g.frame, g.body.pos, 0.285, 0.38, 1.7); if (p) return no('stands in a solid', p.id);
+        for (let k = 0; k < 3 && R.hands.focus?.id !== `${m.id}/${row}`; k++) B.look(R.vending.pointOf(m, row));
+        if (R.hands.focus?.id !== `${m.id}/${row}`) return no('the dot does not find the shelf', R.hands.focus?.id ?? null);
+        const said = M.visorLines().join(' | '), w = R.wallet();
+        if (!said.includes(want.name) || !said.includes(`${want.price} кр`) || !/E — купить/.test(said)) return no('the visor does not say it', said);
+        B.key('KeyE'); B.wait(1.6);
+        if (w - R.wallet() !== want.price) return no('the price', w - R.wallet());
+        const cans = R.hands.store.list.filter((e) => e.kind === 'can' && Math.hypot(...e.sys.map((v, k) => v - m.sys[k])) < 1.5);
+        if (cans.length !== 1 || cans[0].fly) return no('no can in the tray', cans.length);
+        const e = cans[0], up = g.frame.dirToSys([0, 1, 0]);
+        for (let k = 0; k < 3 && R.hands.focus?.e?.id !== e.id; k++) B.look(e.sys.map((v, a) => v + up[a] * (0.07 + 0.03 * k)));
+        if (R.hands.focus?.e?.id !== e.id) return no('the dot does not find the can', R.hands.focus?.id ?? null);
+        B.key('KeyE'); for (let t = 0; t < 3 && R.hands.held()?.id !== e.id; t += 0.1) B.wait(0.1);
+        if (R.hands.held()?.id !== e.id) return no('it is not in the hand', M.visorLines());
+        if (R.hands.held().data.name !== want.name) return no('another drink', R.hands.held().data.name);
+        q.ok++;
+      });
+      R.hands.empty();
+      return {out, far: B.reach?.().far ?? null};
+    });
+    for (const [place, q] of Object.entries(all.out)) check(`${place}: a can from every machine, by the body`, !q.bad.length && q.ok > 0, q);
+    check('nothing was bought from out of reach', !all.far?.length, all.far);
+    // The one in the ring: coffee, to the bottom.
+    const cup = await ev(() => {
+      const B = __bot, {R, g, M} = B, m = R.vending.list.find((q) => q.place === 'station' && q.pos[1] < -300), row = R.vending.goods.findIndex((q) => q.hot), out = {row};
+      const thirst = () => R.st.person.water;
+      B.stand(m.place, m.feet, [0, 1, 2].map((k) => m.pos[k] + (k === 1 ? 1.2 : 0))); R.hands.empty();
+      for (let t = 0; t < 4000 && thirst() > 60; t += 10) M.advance(10, {dt: 0.1});
+      out.water0 = thirst(); out.warm0 = R.st.daily?.warm_s ?? 0;
+      for (let k = 0; k < 3; k++) B.look(R.vending.pointOf(m, row));
+      B.key('KeyE'); B.wait(1.6);
+      const e = R.hands.store.list.find((q) => q.kind === 'can'), up = g.frame.dirToSys([0, 1, 0]);
+      for (let k = 0; k < 3; k++) B.look(e.sys.map((v, a) => v + up[a] * 0.08));
+      B.key('KeyE'); B.wait(1.6); out.held = R.hands.held()?.data.name; out.shut = R.hands.held()?.group.userData.thing.key;
+      for (let k = 0; k < 6 && (R.hands.held()?.data.ml ?? 0) > 0; k++) { B.key('KeyF', 3); B.wait(1.2); }
+      out.name = R.hands.held()?.data.name; out.ml = R.hands.held()?.data.ml; out.open = R.hands.held()?.group.userData.thing.key; out.water = thirst(); out.warm = R.st.daily?.warm_s ?? 0; out.toast = g.toast?.a ?? null;
+      return out;
+    });
+    log('a hot one', cup);
+    check('hot coffee is drunk to the bottom: thirst goes, it warms, the empty can stays in the hand', cup.held === 'Кофе' && cup.ml === 0 && cup.name === 'Банка' && cup.water > cup.water0 + 5 && cup.warm > cup.warm0 && /shut$/.test(cup.shut) && /open$/.test(cup.open), cup);
   }
 
   if (part('train')) {

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import {thingSize} from '../things.mjs';
 
 /** Things that lie on their side in a low bag (they stand taller than this part of it). */
-const LIES = new Set(['bottle', 'canteen', 'air']);
+const LIES = new Set(['bottle', 'canteen', 'can', 'air']);
 
 /** Footprint of a thing: {w, d, h, turn} — `turn` lays it on its side, `spin` turns it by a quarter. */
 function foot(kind, data, low, spin) {

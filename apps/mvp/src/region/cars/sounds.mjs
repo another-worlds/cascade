@@ -67,6 +67,8 @@ export function addCarSounds(VOICES, SHOTS) {
     /** A shot on the plates. */
     carHit(E, t, o) { const d = out(E, t, o); burst(E, d, t, 'white', 'bandpass', 3600, 1500, 1.4, 0.07, 0.7); metal(E, d, t, 740 + 260 * Math.random(), 0.32, 0.22, [1, 1.62, 2.71, 4.1]); tone(E, d, t, 'sine', 140, 60, 0.12, 0.6, 0.002); },
     carWreck(E, t, o) { const d = out(E, t, {...o, wet: 0.3}); tone(E, d, t, 'sine', 78, 24, 1.1, 1.3, 0.004); burst(E, d, t, 'brown', 'lowpass', 2400, 120, 0.7, 1.0, 1.4); burst(E, d, t, 'white', 'bandpass', 2200, 500, 0.8, 0.35, 0.6); for (let i = 0; i < 5; i++) metal(E, d, t + 0.12 + 0.17 * i * (0.7 + 0.6 * Math.random()), 260 + 420 * Math.random(), 0.25, 0.10, [1, 1.9, 3.3]); },
+    /** A big one backs up: a dull beep once a second, so that nobody stays behind it. */
+    carBack(E, t, o) { const d = out(E, t, o), lp = E.filt('lowpass', o.own ? 1000 : 2600, 0.7); lp.connect(d); beep(E, lp, t, 1120, 0.34, 0.30, 'triangle'); beep(E, lp, t, 2240, 0.34, 0.05); },
     horn(E, t, o) {
       const d = out(E, t, o), f = o.big ? [174.6, 220, 261.6] : [349.2, 440];
       for (const x of f) { const q = E.ac.createOscillator(), l = E.filt('lowpass', 1500, 0.7), g = E.gain(0); q.type = 'sawtooth'; q.frequency.value = x; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.03); g.gain.setValueAtTime(0.16, t + 0.42); g.gain.linearRampToValueAtTime(0, t + 0.52); q.connect(l); l.connect(g); g.connect(d); q.start(t); q.stop(t + 0.6); }

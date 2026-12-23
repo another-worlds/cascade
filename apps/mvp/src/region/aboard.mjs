@@ -207,7 +207,7 @@ export function createAboard(R) {
     if (full()) return busy();
     const v = drink();
     if (v && v.data.ml < v.data.ml_max) return pour();
-    if (v) { R.toast(v.data.tea ? 'Чай ещё не выпит' : 'Полная', 'F — пить'); return true; }
+    if (v) { R.toast(v.kind === 'can' ? 'Банка ещё не пуста' : v.data.tea ? 'Чай ещё не выпит' : 'Полная', 'F — пить'); return true; }
     if (ctx.held) return ctx.stow({then: () => { if (!ctx.held) cup(); }});
     return cup();
   }

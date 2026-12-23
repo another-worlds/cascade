@@ -1116,11 +1116,17 @@ impl World {
         for k in late {
             self.trade_job_fails(k, "срок вышел");
         }
-        self.region
-            .net
-            .trade
-            .jobs
-            .retain(|j| j.state == JobState::Taken || now < j.until);
+        // An open order leaves the board with its hour, and at once when its
+        // goods are gone: used up, or taken by a truck of the network.
+        let net = &mut self.region.net;
+        let nodes = &net.nodes;
+        net.trade.jobs.retain(|j| match j.state {
+            JobState::Taken => true,
+            JobState::Open if j.wreck.is_none() => {
+                now < j.until && nodes[j.from].stock[j.good] / U >= j.units as i64
+            }
+            _ => now < j.until,
+        });
     }
 
     fn trade_job_fails(&mut self, k: usize, why: &str) {

@@ -35,7 +35,7 @@ export function createToss(R) {
     if (!all.length) all.push({t: Math.max(0, (path.length - 2) * dt), at: last, k: 0.25, floor: true});
     for (const [i, x] of all.slice(0, 5).entries()) due.push({t: wait + x.t, at: x.at, f, kind, k: x.k * 0.8 ** i, wet: i === 0 ? spilled : 0});
     // What is round rolls to its rest.
-    if (['bottle', 'canteen', 'cup', 'air', 'medpen', 'extinguisher'].includes(kind) && path.length > 12) due.push({t: wait + (path.length - 7) * dt, at: last, f, kind, k: 0.16, roll: true});
+    if (['bottle', 'canteen', 'can', 'cup', 'air', 'medpen', 'extinguisher'].includes(kind) && path.length > 12) due.push({t: wait + (path.length - 7) * dt, at: last, f, kind, k: 0.16, roll: true});
   }
   return {
     sounds,

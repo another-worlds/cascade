@@ -487,6 +487,43 @@ fn a_freight_job_is_loaded_carried_and_paid() {
 }
 
 #[test]
+fn an_order_whose_goods_are_gone_leaves_the_board() {
+    let mut w = World::new(1);
+    at_home(&mut w);
+    run(&mut w, 30.0, 0.5, |_| {});
+    let j = (w.region.net.trade.jobs.iter())
+        .find(|j| j.state == trade::JobState::Open && j.wreck.is_none())
+        .cloned()
+        .expect("the boards have jobs");
+    let on = |w: &World| {
+        let v = w.net_json();
+        let jobs = v["jobs"].as_array().unwrap();
+        jobs.iter().any(|x| x["id"] == json!(j.id))
+    };
+    assert!(on(&w));
+    // Others carry it all away before the player comes to the board.
+    let left = std::mem::take(&mut w.region.net.nodes[j.from].stock[j.good]);
+    run(&mut w, 1.0, 0.1, |_| {});
+    assert!(!on(&w), "a dead order hangs on the board");
+    let home = w.person_at().unwrap();
+    let r = w.act(&json!({"kind": "net_job_take", "job": j.id, "wrist": true, "actor_pos": home}));
+    assert_eq!(r["ok"], false, "{r}");
+    w.region.net.nodes[j.from].stock[j.good] += left;
+    // One that the player took stays theirs, though the shelves are empty.
+    let (k, own) = (w.region.net.trade.jobs.iter())
+        .position(|x| x.state == trade::JobState::Open && x.wreck.is_none())
+        .map(|k| (k, w.region.net.trade.jobs[k].clone()))
+        .expect("another job");
+    let r =
+        w.act(&json!({"kind": "net_job_take", "job": own.id, "wrist": true, "actor_pos": home}));
+    assert_eq!(r["ok"], true, "{r}");
+    let left = std::mem::take(&mut w.region.net.nodes[own.from].stock[own.good]);
+    run(&mut w, 1.0, 0.1, |_| {});
+    assert_eq!(w.region.net.trade.jobs[k].id, own.id);
+    w.region.net.nodes[own.from].stock[own.good] += left;
+}
+
+#[test]
 fn a_lost_truck_leaves_its_crates_and_a_new_one_comes() {
     let mut w = World::new(1);
     at_home(&mut w);

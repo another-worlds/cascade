@@ -35,7 +35,10 @@ const CELL = {
   cell: [16, 376, 256, 128], box: [288, 376, 224, 96], parcel: [512, 264, 384, 256], fragile: [904, 0, 112, 112], up: [904, 120, 112, 112],
   card: [512, 528, 256, 164], chip: [776, 528, 160, 110], tester: [16, 512, 200, 240], canteen: [232, 512, 256, 96], ingot: [232, 616, 256, 80],
   pack: [352, 160, 144, 96], pistol: [776, 648, 160, 60],
+  can_water: [276, 298, 166, 52], can_tonic: [232, 706, 166, 52], can_coffee: [512, 712, 166, 52], can_juice: [682, 712, 166, 52], can_broth: [852, 712, 166, 52],
 };
+/** The drinks of the vending machines (mvp-hands.json, `machine`): the word on the can, its paint, the darker one of the word. */
+const DRINK = {water: ['ВОДА', 0x2f7fc4, '#1c4f80'], tonic: ['ТОНИК', 0x2f9e90, '#17645a'], coffee: ['КОФЕ', 0x6b442b, '#4a2c18'], juice: ['СОК', 0xe8842a, '#a8500d'], broth: ['БУЛЬОН', 0xb8402f, '#8a2417']};
 let atlas = null;
 const NAMES = new Map(); // text → cell of the lower rows
 
@@ -82,6 +85,10 @@ function drawAtlas(g) {
   cell('ingot', '#ffffff', (w, h) => { g.globalAlpha = 0.55; t('КУПОЛ 6 кг', w / 2, h / 2, 40, '#22262a', 800, 'center'); g.globalAlpha = 1; });
   cell('pack', '#0a1114', (w, h) => { t('32 л', w / 2, 34, 40, '#7fe0ff', 800, 'center'); g.fillStyle = '#7fe0ff'; g.fillRect(18, 64, 70, 14); g.fillStyle = '#27424c'; g.fillRect(88, 64, 38, 14); });
   cell('pistol', '#22272c', (w, h) => t('Купол П-9', w / 2, h / 2, 28, '#c9d2d9', 700, 'center'));
+  for (const [id, [word, , ink]] of Object.entries(DRINK)) cell(`can_${id}`, '#f4f7f9', (w, h) => {
+    let px = 46; do g.font = `800 ${px}px ${FONT}`; while (g.measureText(word).width > w - 10 && --px > 20);
+    t(word, w / 2, h / 2 + 2, px, ink, 800, 'center');
+  });
 }
 
 function theAtlas() {
@@ -330,6 +337,8 @@ export function partLook(d = {}) {
 }
 /** A number out of the core's id ("t12" → 12). */
 const num = (id) => parseInt(String(id ?? 0).replace(/\D/g, ""), 10) || 0;
+/** A can once drunk from is open for ever, though it was filled again at a tap (an emptied one is called «Банка»). */
+export const canOpen = (d) => (d.ml ?? 500) < (d.ml_max ?? 500) || d.name === 'Банка';
 /** Copies with the same key share their geometry. */
 function keyOf(kind, d) {
   if (kind === 'battery') return `battery:${Math.max(0, Math.min(4, Math.round((d.charge ?? 100) / 25)))}`;
@@ -338,6 +347,7 @@ function keyOf(kind, d) {
   if (kind === 'part') return `part:${partLook(d)}`;
   if (kind === 'module') return `module:${d.name ?? 'Модуль'}`;
   if (kind === 'parcel') return `parcel:${num(d.id) % 2}`;
+  if (kind === 'can') return `can:${d.good in DRINK ? d.good : 'tonic'}:${canOpen(d) ? 'open' : 'shut'}`;
   return kind;
 }
 
@@ -357,7 +367,37 @@ function gearShape(r0, r1, n) {
 }
 const circle = (r, n = 20, cx = 0, cy = 0) => Array.from({length: n}, (_, i) => [cx + Math.cos(-i / n * PI * 2) * r, cy + Math.sin(-i / n * PI * 2) * r]);
 
+/**
+ * A can of a drink, half a litre, its label's middle at +z: in the hand, and (`low`)
+ * one of those that stand on a machine's shelves (vending.mjs), lit there by `g`.
+ */
+export function canOf(good, {low = false, open = false, g = 0} = {}) {
+  const k = new Kit(), id = good in DRINK ? good : 'tonic', [, c, ink] = DRINK[id], seg = low ? 14 : 32;
+  const tin = {...P.steel, c: 0xc6ccd1, r: 0.34, m: low ? 0.4 : 0.85, g: g * 0.6}, paint = {c, r: 0.34, m: 0.18, g}, white = {c: 0xf4f7f9, r: 0.4, g};
+  // On a shelf it is straight down to its foot: it covers the can of the model there.
+  k.add(lathe([...(low ? [[0.0327, 0], [0.0335, 0.0008]] : [[0, 0.005], [0.0213, 0.0025], [0.0246, 0], [0.0272, 0.0012], [0.0321, 0.0062], [0.0335, 0.0105]]), [0.0335, 0.1465], [0.0327, 0.1500], [0.0288, 0.1535]], seg), paint);
+  k.add(lathe(low ? [[0.0288, 0.1535], [0.0288, 0.158], [0.0262, 0.158], [0.0258, 0.1545], [0, 0.1545]] : [[0.0288, 0.1535], [0.0277, 0.1526], [0.0277, 0.1535], [0.0290, 0.1547], [0.0290, 0.1568], [0.0280, 0.1580], [0.0268, 0.1572], [0.0260, 0.1524], [0.0238, 0.1520], [0, 0.1528]], seg), tin);
+  // A white belt with the name before and behind, a thin line over and under.
+  k.add(lathe([[0.0335, 0.0640], [0.0338, 0.0643], [0.0338, 0.0937], [0.0335, 0.0940]], seg), white);
+  for (const at of low ? [PI / 2] : [PI / 2, -PI / 2]) k.wrap(CELL[`can_${id}`], 0.0342, 0.0678, 0.0902, 0.34, white, at);
+  for (const y of low ? [] : [0.0615, 0.0949]) k.add(lathe([[0.0335, y], [0.0338, y + 0.0003], [0.0338, y + 0.0013], [0.0335, y + 0.0016]], seg), {...white, c: ink});
+  if (low) return k;
+  // The mouth is at −x: a line round the leaf, and the hole when it is pushed in.
+  k.add(ring(0.0066, 0.0074, 0.0007, 0.0002, 22), {...tin, r: 0.5}, {p: [-0.0142, 0.1523, 0], s: [1, 1, 1.2]});
+  if (open) k.add(cyl(0.0067, 0.0009, 0.0002, 22), {c: 0x0a0c0d, r: 0.95}, {p: [-0.0142, 0.1523, 0], s: [1, 1, 1.2]});
+  k.add(cyl(0.0027, 0.0022, 0.0006, 12), tin, {p: [0, 0.1522, 0]});
+  return k;
+}
+
 const BUILD = {
+  can(k, d, key) {
+    const [, good, state] = key.split(':'), C = new Kit(), ear = [];
+    k.list.push(...canOf(good, {open: state === 'open'}).list);
+    // The ring of its lid lies over the rivet to +x and is lifted at a drink.
+    for (let i = 0; i < 22; i++) { const a = i / 22 * 2 * PI; ear.push([0.0086 + Math.cos(a) * 0.0118, Math.sin(a) * 0.0082]); }
+    C.add(extr(ear, 0.0015, 0.0004, [circle(0.0052, 16, 0.0126)]), {...P.steel, r: 0.3}, {r: [-PI / 2, 0, 0], p: [0, 0.0008, 0]});
+    return {size: [0.067, 0.158, 0.067], cap: {geo: C.merge(), p: [0, 0.1544, 0], sip: true, turn: 1.05}};
+  },
   bottle(k) {
     k.add(lathe([[0.0125, 0.186], [0.0168, 0.187], [0.0168, 0.191], [0.0125, 0.192]], 20), P.orange);
     // The cap on its hinge: open at a tap; one drinks through its spout.
@@ -789,7 +829,7 @@ const UP = new THREE.Vector3(0, 1, 0), nTmp = new THREE.Vector3();
 export function syncThing(group, data) {
   const u = group.userData.thing;
   if (!u) return;
-  if (u.kind === 'battery') { const m = model('battery', data); if (m.key !== u.key) { u.key = m.key; u.body.geometry = m.solid; } }
+  if (u.kind === 'battery' || u.kind === 'can') { const m = model(u.kind, data); if (m.key !== u.key) { u.key = m.key; u.body.geometry = m.solid; } }
   if (data.ml != null || u.water || u.gauge) {
     u.ml = data.ml ?? 0;
     if (u.gauge) { const f = Math.max(0, Math.min(1, u.ml / u.model.gauge.ml)); u.gauge.visible = f > 0.005; u.gauge.scale.y = u.model.gauge.h * Math.max(0.01, f); }

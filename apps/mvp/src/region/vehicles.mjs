@@ -489,7 +489,11 @@ export function createVehicles(R) {
       const wreck = has(c, FLAG.wreck);
       c.m.lamps.head(has(c, FLAG.lights) && !wreck); c.m.lamps.tail((has(c, FLAG.lights) || has(c, FLAG.engine)) && !wreck);
       c.m.lamps.brake(has(c, FLAG.braking) && (has(c, FLAG.engine) || s) && !wreck);
-      c.m.lamps.reverse(c.v < -0.3 && (has(c, FLAG.engine) || s) && !wreck);
+      const back = c.v < -0.3 && (has(c, FLAG.engine) || s) && !wreck;
+      c.m.lamps.reverse(back);
+      if (back && (c.kind === 'truck' || c.kind === 'apc') && c.d < 70 && (g.t >= (c.beeps ?? 0) || c.beeps > g.t + 2)) {
+        c.beeps = g.t + 0.95; const own = me?.i === c.idx; R.sfx('carBack', own ? {gain: 0.16, own} : {gain: 0.34, at: c.pos});
+      }
       c.m.lamps.beacon((has(c, FLAG.siren) || (s && c.kind === 'truck')) && !wreck);
       c.m.engine((has(c, FLAG.engine) || s) && !wreck);
       // At the wheel: the player's own legs, or a driver.

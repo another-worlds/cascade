@@ -185,6 +185,17 @@ try {
   const list = await page.evaluate(() => __mvp.debug.list());
   console.log(`${list.length} entries`);
   report.count = list.length;
+  // Every start that the player's list names is there (README.md, the tables with «Точка»).
+  const known = new Set(list.map((e) => e.id)), lost = [];
+  let col = -1, named = 0;
+  for (const l of (await readFile(new URL('../README.md', import.meta.url), 'utf8')).split(/\r?\n/)) {
+    const cells = l.startsWith('|') ? l.split('|').slice(1, -1).map((x) => x.trim()) : null;
+    if (!cells) { col = -1; continue; }
+    if (cells.includes('Точка')) { col = cells.indexOf('Точка'); continue; }
+    if (col >= 0) for (const [, id] of (cells[col] ?? '').matchAll(/`([\w-]+)`/g)) { named++; if (!known.has(id)) lost.push(id); }
+  }
+  console.log(`${lost.length ? 'FAIL' : 'ok  '} ${named} starts are named in README.md${lost.length ? `, these are not there: ${lost}` : ''}`);
+  if (lost.length || !named) { failed++; report.errors.push({lost, named}); }
   // The menu itself, on the stages group.
   if (SHOTS) {
     await page.evaluate(() => { __mvp.menu(true); for (let i = 0; i < 5; i++) __mvp.debug.key('ArrowRight'); __mvp.debug.key('ArrowDown'); __mvp.settle(2); });

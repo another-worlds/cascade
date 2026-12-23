@@ -10,7 +10,7 @@
 //
 // Their drawing is in daily/models.mjs, a room without light in daily/dark.mjs.
 import * as THREE from 'three';
-import {Kit, thingMesh, thingSize, syncThing} from './things.mjs';
+import {Kit, thingMesh, thingSize, syncThing, canOpen} from './things.mjs';
 import {slimGeometry} from './slim.mjs';
 import {takeMove, placeMove, keysMove, camUp} from './hands/moves.mjs';
 import {POSES, handQ, V, gripMatrix} from './hands/rig.mjs';
@@ -207,7 +207,7 @@ export function createDaily(R) {
     if (full()) return busy();
     const v = drink();
     if (v && v.data.ml < v.data.ml_max) return pour(x, true);
-    if (v) { R.toast(v.data.tea ? 'Чай ещё не выпит' : 'Полная', 'F — пить'); return true; }
+    if (v) { R.toast(v.kind === 'can' ? 'Банка ещё не пуста' : v.data.tea ? 'Чай ещё не выпит' : 'Полная', 'F — пить'); return true; }
     const n = cupsAt(x);
     if (n <= 0) { R.toast('Кружек нет', 'верните пустую на полку: G'); return deny(), true; }
     const i = n - 1, go = () => {
@@ -470,7 +470,7 @@ export function createDaily(R) {
   }
   function drip(x) {
     const h = drink();
-    if (!h || h.data.ml < (D.plant?.ml ?? 100) || h.data.tea) { R.toast('Герань сухая', h?.data.tea ? 'чаем цветы не поливают' : 'нужна вода в руке: бутылка или фляга'); return true; }
+    if (!h || h.data.ml < (D.plant?.ml ?? 100) || h.data.tea) { R.toast('Герань сухая', h?.data.tea ? 'цветам нужна простая вода' : 'нужна вода в руке: бутылка или фляга'); return true; }
     const soil = x.sysOf([0.02, 0.36, 0.30]), at = (hh, t) => ({w: () => pouring(h.kind, h.data, soil, hh, t).w, q: () => pouring(h.kind, h.data, soil, hh, t).q, k: 1});
     let r = null;
     ctx.leanFor(soil, 0.7);
@@ -561,14 +561,16 @@ export function createDaily(R) {
     for (const x of was) if (x.d >= 32) { store.unplace('use:' + x.id); if (x.use === 'stove') { store.unplace('stove:' + x.id); x.on = [null, null]; } x.seen = null; x.shown = false; }
   }
   const HOT = [];
+  /** A hot thing steams; a can only when it is open. */
+  const steams = (e) => !!e?.data.hot && (e.kind !== 'can' || canOpen(e.data));
   function steam(eye) {
     HOT.length = 0;
     const h = ctx.held;
-    if (h?.data.hot && rig.holder.visible) {
+    if (steams(h) && rig.holder.visible) {
       const s = thingSize(h.kind, h.data), v = vh.set(0, s[1] * 0.9, 0).applyMatrix4(rig.holder.matrixWorld);
       if (v.length() > 0.05) water.steam([eye[0] + v.x, eye[1] + v.y, eye[2] + v.z], 0.20 * rig.k, 0.055 * rig.k, 0.34);
     }
-    for (const L of [store.placed, store.list]) for (const e of L) if (e.data.hot && e.sys && dist(e.sys, eye) < 5) HOT.push(e);
+    for (const L of [store.placed, store.list]) for (const e of L) if (steams(e) && e.sys && dist(e.sys, eye) < 5) HOT.push(e);
     for (const e of HOT) { const u = ctx.upHere(); water.steam(mad(e.sys, u, e.size[1] * 0.8), 0.20, 0.06, 0.26); }
     for (const x of near) if (x.use === 'stove' && x.d < 5) for (const o of onStove(x)) if (o.s > 3) water.steam(x.sysOf(add(x.pl[plateOf(x, o.thing.id)], [0, 0.04, 0])), 0.22, 0.07, 0.12 + Math.min(0.2, (o.s - 3) * 0.03));
   }
@@ -612,7 +614,7 @@ export function createDaily(R) {
       }
       notes.step(dt); dice.step(dt); water.step(dt); fire.step(dt); toss.step(dt);
       const w = S().warm_s ?? 0;
-      if (w > warm + 60) R.toast('Горячий чай', `тепло на ${mins(w)}: раны заживают быстрее, пить хочется реже`, 4);
+      if (w > warm + 60) R.toast(ctx.held?.kind === 'can' ? 'Горячее питьё' : 'Горячий чай', `тепло на ${mins(w)}: раны заживают быстрее, пить хочется реже`, 4);
       warm = w;
     },
     draw(eye, camQ, dt) { drawRooms(eye, camQ); steam(eye); water.draw(eye); notes.draw(eye, camQ); fire.draw(eye, camQ, dt); },

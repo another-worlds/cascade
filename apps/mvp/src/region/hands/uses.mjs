@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import {drinkMove, keysMove, atLips, K} from './moves.mjs';
 import {gripMatrix, handQ, easeIO, V, POSES, SMALL} from './rig.mjs';
+import {canOpen} from '../things.mjs';
 
 const WORD = {drink: 'пить', food: 'есть', med: 'уколоть', air: 'в скафандр', ammo: 'в запас'};
 const ONE = V(1, 1, 1);
@@ -16,6 +17,7 @@ export function createUses(ctx) {
     if (d.ml <= 0) { R.toast('Пусто', 'наполните из крана'); R.sfx('ui', {kind: 'deny', gain: 0.3}); return true; }
     if ((R.st.person?.water ?? 0) > 99) { R.toast('Пить не хочется'); return true; }
     stop = false;
+    const can = d.kind === 'can', full = can && !canOpen(d);
     const id = d.id, now = () => (ctx.held?.id === id ? ctx.held.data : null);
     const held = () => g.keys.has('KeyF') || (g.keys.has('Mouse0') && !R.W.tool);
     return ctx.play(drinkMove(rig, {
@@ -24,9 +26,10 @@ export function createUses(ctx) {
       more: () => !stop && held() && (now()?.ml ?? 0) > 0 && (R.st.person?.water ?? 100) <= 99,
       sip: (n) => {
         const r = ctx.send('thing_use', {thing: id}, null, {quiet: n > 1});
+        if (r.ok && full && n === 1) R.sfx('can_open', {gain: 0.5});
         if (r.ok) R.sfx('hand_gulp', {gain: 0.55, k: Math.random()}); else stop = true;
       },
-      end: () => { const left = now()?.ml ?? 0; R.sfx(left > 0 ? 'clink' : 'rustle', {gain: 0.12}); if (left <= 0) R.toast('Бутылка пуста'.replace('Бутылка', d.name.split(' ')[0]), 'наполните из крана · X — поставить', 2.5); },
+      end: () => { const left = now()?.ml ?? 0; R.sfx(left > 0 ? 'clink' : 'rustle', {gain: 0.12}); if (left <= 0) R.toast(`${can ? 'Банка' : d.name.split(' ')[0]} пуста`, can ? 'X — поставить · держать X — бросить' : 'наполните из крана · X — поставить', 2.5); },
     }));
   }
 
@@ -142,7 +145,7 @@ export function createUses(ctx) {
       const want = c && ((c.clip === 'drink' && m.sip) || c.clip === 'fill') && p > 0.05 && p < 0.84 ? 1 : 0;
       if (was === want) return;
       u.capT = Math.max(0, Math.min(1, was + (want ? dt : -dt) / 0.16));
-      u.cap.rotation.z = easeIO(u.capT) * 2.1;
+      u.cap.rotation.z = easeIO(u.capT) * (m.turn ?? 2.1);
       if (want ? was === 0 : u.capT === 0) R.sfx('tick', {gain: want ? 0.10 : 0.16});
     },
     atLips, easeIO, handQ, ONE, SMALL,

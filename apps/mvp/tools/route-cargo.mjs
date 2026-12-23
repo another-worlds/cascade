@@ -434,13 +434,14 @@ await runBot('route-cargo', async ({opt, log, check, shot, ev}) => {
         if (j0.from !== node) way.push(B.ride(j0.from, 'dock_1', B.wayOut(node, here.dock)));
         const j = open().find((x) => x.id === j0.id) ?? open().find((x) => x.from === j0.from);
         if (!j) continue; // somebody was quicker
-        B.leave(); const t = B.atTerm(j.from, 'jobs');
-        B.rowOf(t, B.rowText(j)); B.wait(0.3); B.press(t, 'take'); B.wait(0.4);
-        const job = () => R.st.net.jobs.find((x) => x.id === j.id) ?? null;
-        if (job()?.status !== 'taken') B.stop(`the board does not give it: ${JSON.stringify({log: R.log.slice(-3), t, buttons: R.screens.buttons(t)})}`);
+        B.leave(); const t = B.atTerm(j.from, 'jobs'), job = () => R.st.net.jobs.find((x) => x.id === j.id) ?? null;
+        if (job()) { B.rowOf(t, B.rowText(j)); B.wait(0.3); if (job()) B.press(t, 'take'); B.wait(0.4); }
+        const got = job()?.status === 'taken', back = () => { const c = V.byId(car), e = c.def.seats[0].exit, p = g.frame.toLocal(V.toSys(car, [Math.sign(e[0]) * 3.4, 0, e[2]])); B.goTo([p[0], p[2]]); B.enter(car); };
+        // The goods went while it walked to the board: into the truck again and on to the next one.
+        if (!got && (!job() || /уже нет|уже забрали/.test(R.log.at(-1)?.reason ?? ''))) { way.push(`${j.title}: gone at the board`); back(); continue; }
+        if (!got) B.stop(`the board does not give it: ${JSON.stringify({log: R.log.slice(-3), t, buttons: R.screens.buttons(t)})}`);
         B.until(() => job()?.aboard >= j.units && !R.st.net.ops.length, 200, () => `the loader: ${JSON.stringify(job())}`);
-        const c = V.byId(car), e = c.def.seats[0].exit, p = g.frame.toLocal(V.toSys(car, [Math.sign(e[0]) * 3.4, 0, e[2]]));
-        B.goTo([p[0], p[2]]); B.enter(car);
+        back();
         return {id: j.id, care, title: j.title, from: j.from, to: j.to, units: j.units, pay: j.pay, way};
       }
       return B.stop(`no ${care} freight could be taken`);

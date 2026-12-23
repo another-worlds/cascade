@@ -166,6 +166,7 @@
     "bottle": {"name": "Бутылка воды", "class": "drink", "vol": 0.7, "g": 120, "ml": 500, "price": 6, "slot": "belt"},
     "canteen": {"name": "Фляга", "class": "drink", "vol": 1.8, "g": 300, "ml": 1500, "price": 28, "slot": "belt"},
     "cup": {"name": "Кружка", "class": "drink", "vol": 0.5, "g": 180, "ml": 300, "price": 4, "slot": "pack"},
+    "can": {"name": "Банка", "class": "drink", "vol": 0.6, "g": 20, "ml": 500, "price": 0, "slot": "belt"},
     "ration": {"name": "Паёк", "class": "food", "vol": 0.6, "g": 350, "price": 9, "slot": "pack"},
     "air": {"name": "Баллон воздуха", "class": "air", "vol": 2.0, "g": 1600, "price": 22, "slot": "belt"},
     "medpen": {"name": "Аптечка-инъектор", "class": "med", "vol": 0.3, "g": 90, "price": 30, "slot": "belt"},
