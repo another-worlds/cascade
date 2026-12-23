@@ -214,6 +214,10 @@ impl World {
         let Some(pl) = self.places.get(&place).cloned() else {
             return Some(Err("нет места".into()));
         };
+        // A column that waits for its wheel holds the same spare truck.
+        if !self.region.squads.convoy.phase.is_empty() {
+            self.squads_none();
+        }
         for i in 0..self.region.fleet.cars.len() {
             if self.region.fleet.cars[i].name == STAND {
                 self.fleet_hide(i);

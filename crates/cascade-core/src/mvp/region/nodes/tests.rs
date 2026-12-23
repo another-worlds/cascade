@@ -420,6 +420,8 @@ fn a_blow_finds_the_drive_that_sits_there() {
 #[test]
 fn the_debugger_stands_one_before_every_kind() {
     let mut w = World::new(1);
+    // The one from the roadside comes here at once: its wheel waits no more.
+    w.squads_setup("story_convoy", "mend").unwrap().unwrap();
     let mut seen = Vec::new();
     for s in STAGES {
         let r = w.nodes_setup("story_forge", s).unwrap().unwrap();
@@ -434,6 +436,7 @@ fn the_debugger_stands_one_before_every_kind() {
         let id = format!("{car}/{part}");
         let r = w.act(&json!({"kind": "forge_repair_look", "id": id, "actor_pos": eye}));
         assert_eq!(r["ok"], true, "{s}: {r}");
+        assert!(w.region.squads.convoy.phase.is_empty());
         assert_eq!(
             w.region
                 .fleet
