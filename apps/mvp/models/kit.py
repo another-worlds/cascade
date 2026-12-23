@@ -510,12 +510,64 @@ class Kit:
                     self.light[y:y + h, x:x + w] = self.light[y:y + h, x:x + w] * .35 + mean * .65
         return self.light
 
+    def covered(self):
+        """{tile: its texels under another part}: a door under its panel, a floor under a chair."""
+        T = [k for k, p in enumerate(self.prims) if p[0] in (BOX, TUBE)]
+        C = np.array([self.prims[k][4:7] for k in T], float)
+        S = np.array([self.prims[k][7:10] for k in T], float)
+        S[:, 0] = np.where([self.prims[k][0] == TUBE for k in T], np.maximum(S[:, 0], S[:, 2]), S[:, 0])
+        reach = np.linalg.norm(np.where(np.array([self.prims[k][0] == TUBE for k in T])[:, None], S[:, [0, 1, 0]], S), axis=1)
+        out = {}
+        for (j, i), (x, y, w, h) in self.place.items():
+            p = self.prims[j]
+            if p[0] != BOX or w < 4 or h < 4:
+                continue
+            c = self.corners(p, i)
+            eu, ev = c[1] - c[0], c[3] - c[0]
+            n = np.cross(eu, ev)
+            n /= max(1e-9, np.linalg.norm(n))
+            near = np.nonzero(np.linalg.norm(C - c.mean(0), axis=1) < reach + np.linalg.norm(eu + ev) / 2 + .02)[0]
+            q = c[0] + eu * ((np.arange(w) + .5) / w)[None, :, None] + ev * ((np.arange(h) + .5) / h)[:, None, None]
+            m = np.zeros((h, w), bool)
+            for k in near:
+                o = self.prims[T[k]]
+                if T[k] == j:
+                    continue
+                for up in (.003, .008, .015):
+                    d = turn((-o[10], -o[11], -o[12], o[13]), q + n * up - np.array(o[4:7]))
+                    if o[0] == BOX:
+                        m |= (np.abs(d) < np.array(o[7:10])).all(-1)
+                    else:
+                        m |= (np.abs(d[..., 1]) < o[8]) & (np.hypot(d[..., 0], d[..., 2]) < min(o[7], o[9]) * .96)
+            if m.any():
+                out[(j, i)] = m
+        return out
+
+    @staticmethod
+    def fill(t, ok):
+        """The texels that are not `ok` take the mean of the nearest ones that are."""
+        a, m, steps = t * ok[..., None], ok, []
+        while not m.all():
+            steps.append((a, m))
+            H, W = -(-m.shape[0] // 2), -(-m.shape[1] // 2)
+            A, M = np.zeros((2 * H, 2 * W, 3), np.float32), np.zeros((2 * H, 2 * W), np.float32)
+            A[:a.shape[0], :a.shape[1]], M[:m.shape[0], :m.shape[1]] = a, m
+            n = M.reshape(H, 2, W, 2).sum((1, 3))
+            a = A.reshape(H, 2, W, 2, 3).sum((1, 3)) / np.maximum(n, 1)[..., None]
+            m = n > 0
+        for b, k in reversed(steps):
+            up = a.repeat(2, 0).repeat(2, 1)[:b.shape[0], :b.shape[1]]
+            a = np.where(k[..., None], b, up)
+        return a
+
     def repair(self, light, noise):
         """Two faults of a bake, tile by tile: a lone bright texel (a lucky ray) falls to its
         neighbours' level; a texel shut inside another part (a floor under a chair) takes the
-        light next to it, or its black would show round the chair's foot."""
+        light next to it, or its black would show round the chair's foot, and the picture's
+        packing would throw spots of colour over the lit rim of a panel."""
         around = [(i, j) for i in (-1, 0, 1) for j in (-1, 0, 1) if i or j]
-        for (j, _), (x, y, w, h) in self.place.items():
+        under = self.covered()
+        for (j, slot), (x, y, w, h) in self.place.items():
             if w < 4 or h < 4 or MATS[NAMES[int(self.prims[j][1])]][3]:
                 continue
             t = light[y:y + h, x:x + w]
@@ -523,6 +575,8 @@ class Kit:
             near = np.sort(np.stack([p[1 + a:1 + a + h, 1 + b:1 + b + w] for a, b in around]), 0)
             top, lum = near[-2] * 1.15 + 1e-4, t.max(-1)
             t *= np.minimum(1, top / np.maximum(lum, 1e-6))[..., None]
+            if (j, slot) in under and not under[(j, slot)].all():
+                t = self.fill(t, ~under[(j, slot)])
             shut = t.max(-1) < 1.5e-3
             if shut.any() and not shut.all():
                 for _ in range(6):

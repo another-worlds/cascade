@@ -836,7 +836,7 @@ def hold(k):
         for t in np.linspace(z0 + .25, z1 - .45, 7):
             w.tube((t, -.64, -.05), (t, -.64, .06), .011, 'steel', n=8)
     # The ceiling: beams, trays, a hoist on its rail, four lines of light.
-    k.box((-2.24, top + .06, z0), (2.24, top + .1, z1), 'dark', 0)
+    k.box((-2.38, top + .06, z0), (2.38, top + .1, z1), 'dark', 0)  # out to the backs of the walls, no gap between
     n = 6
     for i in range(n + 1):
         z = max(z0 + .05, min(z1 - .05, lerp(z0, z1, i / n)))
