@@ -16,6 +16,7 @@
 //! Money and masses are whole (ADR 0003), every change is a fact (ADR 0004),
 //! every action has an executor within reach (BODY-2).
 
+pub mod daily;
 pub mod data;
 pub mod forge;
 pub mod geo;
@@ -28,6 +29,7 @@ pub mod roads;
 pub mod shift;
 pub mod squads;
 pub mod story;
+pub mod toss;
 pub mod vehicle;
 
 use super::World;
@@ -58,6 +60,8 @@ pub struct Region {
     pub labour: labour::Labour,
     pub shift: shift::Shift,
     pub story: story::Story,
+    pub daily: daily::Daily,
+    pub toss: toss::Toss,
 }
 
 impl Region {
@@ -106,7 +110,7 @@ impl Region {
 
 /// The debugger's starts that the district prepares: (scenario, stages).
 /// `debug_setup {scenario, stage}` runs `region_setup`.
-pub const SCENARIOS: [(&str, &[&str]); 8] = [
+pub const SCENARIOS: [(&str, &[&str]); 9] = [
     ("story_water", person::STAGES),
     ("hands", person::HANDS),
     ("story_forge", forge::STAGES),
@@ -115,6 +119,7 @@ pub const SCENARIOS: [(&str, &[&str]); 8] = [
     ("story_shift", shift::STAGES),
     ("region", vehicle::STAGES),
     ("trade", net::STAGES),
+    ("touch", daily::STAGES),
 ];
 
 impl World {
@@ -124,6 +129,8 @@ impl World {
             return;
         }
         self.person_tick(dt);
+        self.daily_tick(dt);
+        self.toss_tick();
         self.vehicle_tick(dt);
         self.net_tick(dt);
         self.labour_tick(dt);
@@ -153,6 +160,7 @@ impl World {
             .or_else(|| self.prison_act(kind, a))
             .or_else(|| self.squads_act(kind, a))
             .or_else(|| self.story_act(kind, a))
+            .or_else(|| self.daily_act(kind, a))
     }
 
     /// The district's fixed part for the page: the data file and the roads.
@@ -174,6 +182,7 @@ impl World {
             ("prison", prison::fixed()),
             ("squads", squads::fixed()),
             ("story", story::fixed()),
+            ("daily", daily::fixed()),
         ] {
             v[k] = x;
         }
@@ -197,6 +206,7 @@ impl World {
             "prison": self.prison_json(),
             "squads": self.squads_json(),
             "story": self.story_json(),
+            "daily": self.daily_json(),
         })
     }
 
@@ -216,6 +226,7 @@ impl World {
             .or_else(|| self.prison_setup(scenario, stage))
             .or_else(|| self.squads_setup(scenario, stage))
             .or_else(|| self.story_setup(scenario, stage))
+            .or_else(|| self.daily_setup(scenario, stage))
             .or_else(|| Some(Err(format!("нет начала {scenario} · {stage}"))))
     }
 

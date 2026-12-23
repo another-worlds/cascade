@@ -635,6 +635,7 @@ impl World {
             }
             On::Wall | On::Ground | On::Rock(_) => {}
         }
+        self.toss_shot(tr, arms, by);
         n
     }
 

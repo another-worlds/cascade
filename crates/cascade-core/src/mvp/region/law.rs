@@ -706,8 +706,12 @@ impl World {
 
     /// Is a point lit: a room, a yard's mast, the sun, the person's own lamp?
     pub(crate) fn law_lit(&self, p: V3) -> bool {
-        if self.region.person.lamp || self.air_at(p) {
+        if self.region.person.lamp {
             return true;
+        }
+        // A room whose light somebody put out is dark (daily.rs).
+        if self.air_at(p) {
+            return !self.daily_dark(p);
         }
         if let Some((i, _)) = self.region.fleet.player
             && self.region.fleet.cars[i].lights

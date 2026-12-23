@@ -27,6 +27,7 @@ const FIX = {
   fire: {w: 0.36, d: 0.24, y: [0.55, 1.75], at: [0.95, 0.13]},
   radio: {w: 0.40, d: 0.22, y: [1.20, 1.62], at: [1.42, 0.20]},
   note: {w: 0.26, d: 0.02, y: [1.24, 1.66], at: [1.45, 0.02], near: 0.14},
+  stone: {w: 0.6, d: 0.5, y: [0, 0.16], at: [0.14, 0]},
   plant: {w: 0.52, d: 0.52, y: [0, 1.35], at: [0.62, 0.30], body: [0, 0.50]},
 };
 /** What stands on a table or a counter: its touch over the foot. */
@@ -45,7 +46,7 @@ const HOUSE = {
     {use: 'tea', room: 'hub_control', wall: 'W', u: 0.5}, {use: 'chest', room: 'hub_control', t: [['battery'], ['chip', {name: 'Чип со сводкой смены'}]]}, {use: 'note', room: 'hub_control', note: 'hub_control'},
   ],
   icework: [
-    {use: 'radio', room: 'office'}, {use: 'fire', room: 'office'}, {use: 'chest', room: 'office', t: [['wrench'], ['cup']]}, {use: 'note', room: 'office', note: 'ice_pump'},
+    {use: 'radio', room: 'office'}, {use: 'fire', room: 'office'}, {use: 'chest', room: 'office', t: [['wrench'], ['cup', {name: 'Синяя кружка', ml: 0, owner: 'player'}]]}, {use: 'note', room: 'office', note: 'ice_pump'},
     {use: 'tea', room: 'crew', wall: 'N', u: 0.75}, {use: 'stove', room: 'crew', wall: 'N', u: 0.9}, {use: 'fridge', room: 'crew', t: FOOD}, {use: 'sink', room: 'crew'}, {use: 'medkit', room: 'crew'}, {use: 'shower', room: 'crew'}, {use: 'note', room: 'crew', note: 'ice_crew'},
   ],
   smelter: [
@@ -84,7 +85,7 @@ const HOUSE = {
     ...[1, 2, 3, 4, 5, 6].map((i) => ({use: 'sink', room: `cell_${i}`})), ...[1, 2, 3, 4].map((i) => ({use: 'note', room: `cell_${i}`, note: `prison_cell_${i}`})),
     {use: 'radio', room: 'mess'}, {use: 'note', room: 'mess', note: 'prison_board'}, {use: 'stove', room: 'mess'},
     {use: 'sink', room: 'wash'}, {use: 'shower', room: 'wash'}, {use: 'shower', room: 'wash'},
-    {use: 'chest', room: 'office', t: [['keycard', {name: 'Старый пропуск'}], ['bottle']]}, {use: 'note', room: 'office', note: 'prison_office'},
+    {use: 'chest', room: 'office', t: [['medpen'], ['battery']]}, {use: 'note', room: 'office', note: 'prison_office'},
   ],
   raiders: [
     {use: 'stove', room: 'den', at: [-42.88, 0.92, -38.0], yaw: -90}, {use: 'tea', room: 'den'}, {use: 'fridge', room: 'den', t: FOOD}, {use: 'radio', room: 'den'}, {use: 'chest', room: 'den', t: [['chip', {name: 'Чип с чужими маршрутами'}], ['medpen']]}, {use: 'note', room: 'den', note: 'raiders_den'}, {use: 'dice', room: 'den', at: [-34.0, 0.76, -36.0], yaw: 0, npc: 'raiders_player', stake: 25},
@@ -97,7 +98,8 @@ const HOUSE = {
   garage: [
     {use: 'fire', wall: 'W', at: [14.4, 0, -6.4], yaw: 90}, {use: 'radio', at: [13.5, 0.9, -5.5], yaw: 0}, {use: 'note', at: [12.0, 0.9, -5.0], yaw: 180, note: 'garage_bench'}, {use: 'tea', at: [13.98, 0, -3.2], yaw: 90, free: true},
   ],
-  relay: [{use: 'note', at: [0.55, 1.6, -0.8], yaw: 180, pin: true, note: 'relay_box'}],
+  // Under a flat stone behind the relay: what the note in the camp tells of.
+  relay: [{use: 'note', at: [0.55, 1.6, -0.8], yaw: 180, pin: true, note: 'relay_box'}, {use: 'stone', at: [2.2, 0, -8.2], yaw: 180, t: [['battery'], ['medpen'], ['crystal', {good: 'crystal', quality: 720}]]}],
   stash: [
     {use: 'tea', room: 'stash_room'}, {use: 'radio', room: 'stash_room'}, {use: 'chest', room: 'stash_room', t: [['medpen'], ['battery']]}, {use: 'note', room: 'stash_room', note: 'stash_wall'}, {use: 'sink', room: 'stash_room'}, {use: 'fire', room: 'stash_store'},
   ],
@@ -172,8 +174,8 @@ export function dress(P, walk) {
   };
   const add = (o, id, foot, yaw, pos, room) => {
     const {use, room: _r, wall: _w, u: _u, at: _a, id: _i, yaw: _y, t, ...more} = o, own = OWNER[P.id];
-    const store = {fridge: 90, chest: 60, medkit: 12}[use];
-    P.spot('use', id, pos, {use, foot: foot.map(r2), yaw, ...(room ? {room} : {}), ...(store ? {store, owner: own, things: (t ?? (use === 'medkit' ? [['medpen'], ['medpen']] : [])).map(([kind, x]) => ({kind, ...(x && typeof x === 'object' ? x : {})}))} : {}), ...(use === 'fire' ? {things: [{kind: 'extinguisher'}]} : {}), ...(use === 'medkit' ? {aid: true} : {}), ...more});
+    const store = {fridge: 90, chest: 60, medkit: 12, stone: 14, fire: 6}[use];
+    P.spot('use', id, pos, {use, foot: foot.map(r2), yaw, ...(room ? {room} : {}), ...(store ? {store, ...(use === 'stone' || use === 'fire' ? {} : {owner: own}), things: (t ?? (use === 'medkit' ? [['medpen'], ['medpen']] : use === 'fire' ? [['extinguisher']] : [])).map(([kind, x]) => ({kind, ...(x && typeof x === 'object' ? x : {})}))} : {}), ...(use === 'medkit' ? {aid: true} : {}), ...more});
   };
   const name = (o) => { const k = `${o.room ?? P.id}_${o.use}`; count[k] = (count[k] ?? 0) + 1; return `${P.id === 'prison' || !o.room || o.room.startsWith(P.id) ? '' : `${P.id}_`}${k}${count[k] > 1 ? `_${count[k]}` : ''}`; };
   // Light switches: inside every room with walls, beside its doors, at the hand's height.
@@ -189,7 +191,7 @@ export function dress(P, walk) {
         for (let k = 0; k < 12 && !done; k++) for (const q of [1, -1]) {
           const u = (q > 0 ? d.max[ua] : d.min[ua]) + q * (0.24 + k * 0.08), got = clash(P, S, r, side, FIX.switch, u, false);
           if (typeof got === 'string') continue;
-          put({use: 'switch', id: `${P.id === 'prison' ? 'pr_' : ''}${r.id.startsWith(P.id) || P.id === 'prison' ? '' : `${P.id}_`}${r.id}_switch_${++n}`}, r, side, u, got); done = true; break;
+          put({use: 'switch', box: [r.min.map(r2), r.max.map(r2)], id: `${P.id === 'prison' ? 'pr_' : ''}${r.id.startsWith(P.id) || P.id === 'prison' ? '' : `${P.id}_`}${r.id}_switch_${++n}`}, r, side, u, got); done = true; break;
         }
       }
     }
