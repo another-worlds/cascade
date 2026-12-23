@@ -15,11 +15,12 @@ import {SHOTS} from './shots.mjs';
 import {Voice} from './engine.mjs';
 import {MODE} from '../game/frames.mjs';
 import {sub, qrot, qunrot, dist, clamp} from '../game/math.mjs';
+import {cityVoices} from '../city/sounds.mjs';
 import QUARTER from '../../models/quarter.json';
 
 /** Surfaces under the feet (footsteps), by place and room kind. */
 const SURFACE = {
-  city: {apartment: 'wood', home_corridor: 'carpet', home_lobby: 'grate', hall: 'grate', passage: 'grate', works: 'grate', _: 'grate'},
+  city: {apartment: 'wood', home_corridor: 'carpet', home_lobby: 'grate', hall: 'grate', passage: 'grate', works: 'grate', yard: 'metal', _: 'grate'},
   station: {hab: 'carpet', hall: 'metal', corridor: 'metal', storage: 'metal', hangar: 'grate', _: 'grate'},
   belt_station: {hab: 'carpet', hall: 'metal', refinery: 'metal', workshop: 'metal', hangar: 'grate', _: 'grate'},
   settlement: {_: 'dust', refinery: 'metal', workshop: 'metal', hangar: 'concrete', hangar_rec: 'concrete'},
@@ -27,7 +28,7 @@ const SURFACE = {
 };
 /** Reverb sends (room, hall) by place and room kind. */
 const VERB = {
-  city: {apartment: [0.14, 0], home_corridor: [0.22, 0], home_lobby: [0.16, 0.06], hall: [0.08, 0.26], passage: [0.2, 0.05], works: [0.08, 0.3], lift: [0.05, 0.06], car: [0.12, 0], _: [0.02, 0.14]},
+  city: {apartment: [0.14, 0], home_corridor: [0.22, 0], home_lobby: [0.16, 0.06], hall: [0.08, 0.26], passage: [0.2, 0.05], works: [0.08, 0.3], yard: [0.06, 0.2], lift: [0.05, 0.06], car: [0.12, 0], _: [0.02, 0.14]},
   station: {hab: [0.12, 0], corridor: [0.25, 0.02], hall: [0.1, 0.24], hangar: [0.04, 0.36], storage: [0.18, 0.05], works: [0.06, 0.2], car: [0.12, 0], _: [0.03, 0.26]},
   belt_station: {hab: [0.12, 0], hall: [0.1, 0.24], refinery: [0.12, 0.2], workshop: [0.16, 0.08], hangar: [0.04, 0.36], intake: [0.02, 0.3], _: [0.03, 0.26]},
   settlement: {refinery: [0.12, 0.2], workshop: [0.16, 0.08], hangar: [0.04, 0.3], hangar_rec: [0.04, 0.3], _: [0.02, 0.04]},
@@ -155,9 +156,10 @@ export function createDirector({game, work, view, home, tram, hints, devices, pl
         cityK = 0.32 + 0.4 * o; cityLp = 480 + 2600 * o;
       } else if (room === 'home_lobby') { cityK = 0.35; cityLp = 650; }
       else if (room === 'hall') { cityK = 0.3; cityLp = 900; }
-      // Inside the machine the city is a low hum in the walls; the court has a slit to the sky.
+      // Inside the machine the city is a low hum in the walls; a yard is open to the sky.
       else if (room === 'passage') { cityK = 0.35; cityLp = 520; }
       else if (room === 'works') { cityK = 0.55; cityLp = 1100; }
+      else if (room === 'yard') { cityK = 0.8; cityLp = 2600; }
       else { cityK = 1; cityLp = 6000; }
     } else if (inShip && nearCity && S.altitude < 3000) {
       const stairOpen = view.ship.state.stair ?? 0;
@@ -173,6 +175,7 @@ export function createDirector({game, work, view, home, tram, hints, devices, pl
       if (room === 'hall') T.hall = {gain: 0.06, tc: 0.6};
       else if (room === 'works') T.hall = {gain: 0.045, tc: 0.6};
       else if (room === 'passage') T.room = {gain: 0.04};
+      if (f.id === 'city') cityVoices(T, {eye: eyeL, room, t: g.t, rnd, toEar: (p) => toEar(g.frames.city.toSys(p)), fall, fire});
     }
     // Far industrial clanks over the walls (city, outdoors or in the glass lift).
     if (place === 'city' && cityK >= 0.5 && g.t >= st.nextClank) {

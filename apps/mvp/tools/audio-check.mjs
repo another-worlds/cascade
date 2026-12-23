@@ -34,7 +34,7 @@ const types = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'applica
 const server = createServer(async (req, res) => {
   const file = resolve(root, '.' + decodeURIComponent(req.url.split('?', 1)[0]));
   if (!file.startsWith(root + sep) && file !== root) return res.writeHead(403).end();
-  try { res.writeHead(200, {'Content-Type': types[extname(file)] ?? 'application/octet-stream'}).end(await readFile(file)); }
+  try { const data = await readFile(file); res.writeHead(200, {'Content-Type': types[extname(file)] ?? 'application/octet-stream'}).end(data); }
   catch { res.writeHead(404).end(); }
 });
 server.listen(0, '127.0.0.1');
@@ -52,6 +52,9 @@ const MOMENTS = [
   {id: 'lift', jump: 'city-lift-top', seconds: 14, pre: 0.3,
     setup: () => { __mvp.home.act(); },
     voices: ['lift', 'city'], events: ['door'], lpRise: true},
+  {id: 'court', jump: 'city-court', seconds: 6,
+    setup: () => { __mvp.input({KeyW: true}); },
+    voices: ['city', 'kitchen', 'murmur', 'fans'], events: ['step'], surface: 'metal'},
   {id: 'shaft', jump: 'city-shaft', seconds: 5,
     setup: () => { __mvp.input({KeyW: true}); },
     voices: ['city'], events: ['step'], surface: 'grate', any: ['vent']},

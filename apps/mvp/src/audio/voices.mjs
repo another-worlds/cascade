@@ -20,6 +20,8 @@ function kit(E) {
   };
 }
 
+export {kit};
+
 /** An electric train on a beam; p: speed 0..1, pitch (doppler), lp. */
 function tramVoice(E, g) {
   const k = kit(E);
