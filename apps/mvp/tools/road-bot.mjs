@@ -173,12 +173,24 @@ function install() {
       M.input({Mouse0: on}); if (on) B.firing++;
       return L;
     },
+    /** No vehicle beside the eyes stands between them and a point: nobody fires into his own cover. */
+    clear: (a, b) => {
+      const c = R.vehicles.byId(R.st.squads?.raids?.[0]?.truck ?? ''), {qunrot, sub} = R.helpers;
+      if (!c) return true;
+      const p = qunrot(c.q, sub(a, c.pos)), q = qunrot(c.q, sub(b, c.pos)), lo = [-c.def.wid / 2 - 0.15, -0.5, -c.def.len / 2 - 0.15], hi = [c.def.wid / 2 + 0.15, c.def.hei, c.def.len / 2 + 0.15];
+      let t0 = 0, t1 = 1;
+      for (let i = 0; i < 3; i++) {
+        const d = q[i] - p[i] || 1e-9, u = (lo[i] - p[i]) / d, v = (hi[i] - p[i]) / d;
+        t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+      }
+      return t0 > t1;
+    },
     /** One moment on foot with the carbine (key 2): the mouse brings the sight to a raider, the button fires. */
     rifle: (max = 62) => {
       const F = M.work.W.fight, fi = F.data?.fighter, eye = G.camera().eye, f = g.frame, o = f.toLocal(eye);
       if (g.seated || g.anim || !F.carbine) return null;
       if (fi && fi.battery < 3 && !fi.reload_until) { M.input({Mouse0: false}); B.key('KeyR', 0.05); return 'reload'; }
-      const T = R.squads.people.list.filter((m) => m.side > 0.5 && m.pose !== 7 && m.pose !== 8 && m.d < max).map((m) => { const up = R.geo.axes(...R.geo.xz(m.pos))[1], h = [4, 6].includes(m.pose) ? 0.78 : m.car >= 0 ? 0.5 : 1.15; return {m, p: m.pos.map((v, i) => v + up[i] * h), d: m.d - ([1, 2, 3, 5].includes(m.pose) ? 25 : 0)}; }).sort((a, b) => a.d - b.d);
+      const T = R.squads.people.list.filter((m) => m.side > 0.5 && m.pose !== 7 && m.pose !== 8 && m.d < max).map((m) => { const up = R.geo.axes(...R.geo.xz(m.pos))[1], h = [4, 6].includes(m.pose) ? 0.78 : m.car >= 0 ? 0.5 : 1.15; return {m, p: m.pos.map((v, i) => v + up[i] * h), d: m.d - ([1, 2, 3, 5].includes(m.pose) ? 25 : 0)}; }).filter((x) => B.clear(eye, x.p)).sort((a, b) => a.d - b.d);
       if (!T.length) { M.input({Mouse0: false}); return null; }
       const t = T[0], q = f.toLocal(t.p), l = [q[0] - o[0], q[1] - o[1], q[2] - o[2]], n = () => (Math.random() - 0.5) * 0.006;
       const dy = wrap(Math.atan2(-l[0], -l[2]) - g.body.yaw) + n(), dp = Math.atan2(l[1], Math.hypot(l[0], l[2])) - g.body.pitch + n(), k = 0.16;
