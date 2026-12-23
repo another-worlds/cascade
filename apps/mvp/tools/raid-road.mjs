@@ -35,9 +35,9 @@ await run(async (page) => {
       const behind = (z) => { const l = foes().reduce((a, m) => a + B.R.helpers.qunrot(c.q, m.pos.map((v, i) => v - c.pos[i]))[0], 0); return B.g.frame.toLocal(V.toSys(c.id, [-(Math.sign(l) || 1) * (c.def.wid / 2 + 1.0), 0, z])); };
       const walk = (p) => { B.M.input({Mouse0: false, Mouse2: false}); try { B.walk(p, 0.7); } catch { /* the next look */ } };
       const t = B.until(() => B.raid()?.phase !== 'fight' || B.g.frame.id !== 'ground', 240, 'the fight', () => {
-        // Hit hard he sits behind the truck until the health is back, as a person would.
-        if (!low && B.health() < 55) { low = true; hid++; walk(behind(0)); }
-        if (low) { if (B.health() < 88 && foes().length) return; low = false; walk(behind(corner * (c.def.len / 2 + 1.2))); }
+        // Hit hard he crouches behind the truck until he can stand a burst again, as a person would.
+        if (!low && B.health() < 45) { low = true; hid++; walk(behind(0)); if (!B.g.crouch) B.key('KeyC'); }
+        if (low) { if (B.health() < 64 && foes().length) return; low = false; if (B.g.crouch) B.key('KeyC'); walk(behind(corner * (c.def.len / 2 + 1.2))); }
         const d = B.rifle(75);
         none = d ? 0 : none + 0.1;
         // Nobody in the sight: from the other corner of the truck, then towards the nearest of them.
