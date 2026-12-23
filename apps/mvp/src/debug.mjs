@@ -494,7 +494,8 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
      * An entry of a part: {id, label, group, scenario?, stage?, at, after?}.
      * at: {place, terminal} | {place, spot, d?, look?} | {place, x, z, look,
      * hint?, pitch?} | {car, seat?} | {xz: [x, z], yaw?} (open ground) |
-     * {lie: [place, bed]}. The parts give them as `jumps`.
+     * {lie: [place, bed]} | {aboard: [x, y, z], look, pad: [place, pad]} (in
+     * the ship). The parts give them as `jumps`.
      */
     const goTo = (at, r) => {
       if (!at) return {};
@@ -513,6 +514,13 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
       }
       if (at.lie) { const s = region.spot(at.lie[0], at.lie[1]); const q = standAt(at.lie[0], ...(s?.spot.exit ? [s.spot.exit[0], s.spot.exit[2]] : [s.spot.pos[0], s.spot.pos[2]]), s.spot.pos, {hint: (s.spot.exit ?? s.spot.pos)[1]}); region.rest.wakeIn?.(at.lie[0], at.lie[1]); return q; }
       if (at.terminal) return atTerminal(at.place, at.terminal);
+      if (at.aboard) { // in the ship on a pad: the feet and the look in its own metres
+        shipTo(at.pad[0], at.pad[1], 'aboard'); shipOpen();
+        g.seated = false; g.anim = null; g.frame = g.shipFrame;
+        const b = g.body, yp = yawPitchOf(sub(at.look, [at.aboard[0], at.aboard[1] + BODY.eye, at.aboard[2]]));
+        b.pos = at.aboard.slice(); b.vel = [0, 0, 0]; b.grounded = true; b.air = 0; b.yaw = yp.yaw; b.pitch = yp.pitch;
+        return {frame: 'ship', pos: b.pos.slice(), seated: false};
+      }
       if (at.spot) {
         const s = region.spot(at.place, at.spot)?.spot;
         if (!s) throw new Error(`нет точки ${at.place}/${at.spot}`);

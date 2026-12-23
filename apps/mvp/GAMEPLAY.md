@@ -69,6 +69,8 @@ are poses in the frame of the vehicle or the place.
 | `…/mvp/guard.rs` | ship: the guards of a place: the warning, the drone, the bolts |
 | `…/mvp/systems.rs` | ship: the ship's boost, heat, pips, shield by sectors, hull, the start of the cockpit |
 | `…/mvp/assist.rs` | ship: the landing help |
+| `…/mvp/near.rs` | ship: what stands near the hull: the help that keeps off walls, the six free distances, the contacts (ADR 0072) |
+| `…/mvp/hab.rs`, `data/mvp-hab.json` | ship: its inside as the place `ship`: water, oxygen, suits, what is put down aboard |
 | `apps/mvp/src/region/index.mjs` | the page's hub: static data, state at 5 Hz, hooks of the parts |
 | `…/src/region/places.mjs`, `look.mjs` | building the places of the district |
 | `…/src/region/look2.mjs`, `looks/*.mjs`, `models/looks_light.*` | the inn, «Кордон», «Семь ветров», «Ржавая», «Колесо» and the relay: parts built in code (`looks/build.mjs`), their light baked into the corners. After a change of a look run `node apps/mvp/tools/bake-looks.mjs --only=<place>` (`--check` says what is out of date) |
@@ -93,6 +95,8 @@ are poses in the frame of the vehicle or the place.
 | `…/cockpit/controls.mjs`, `harm.mjs`, `plume.mjs` | ship: stick, throttle, pedals, the head, the legs; what hits do in the cockpit; the dust under the engines |
 | `…/cockpit/impacts.mjs`, `marks.mjs`, `particles.mjs`, `drone.mjs`, `noises.mjs` | ship: what shots do to the world, for everybody: `W.impacts.burst(i, t)`, `.particles` |
 | `…/cockpit/atc.mjs`, `traffic.mjs`, `geo.mjs` | ship: the dispatcher's calls and lights, the shuttles and turrets, painted pieces in one mesh |
+| `…/cockpit/near.mjs` | ship: the walls on the glass, on the landing page, in the ear and in words |
+| `…/src/region/aboard.mjs` | ship: its inside under the hand (`R.aboard`) |
 
 A part's own numbers live in its own file `crates/cascade-core/data/mvp-<part>.json`
 (`include_str!`), and `<part>::fixed()` gives them to the page as
@@ -213,6 +217,7 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
             next: {text, target, at} | null,       // the step that is true now
             peek: {now, in_s, off_s} | null,       // after a first try: when the guard looks into the showers; off_s: so long he does not
             day: {now: 'meal'|'count'|'', left_s, meal_s, count_s, food, counted, stood, away_s, under} | null },   // the term's own clock (prison/day.rs)
+  hab:    { water_g, oxy_g, line: {place, price} | {why}, got_g },   // the ship's tank and oxygen; the pad's line: a price for ten litres, or why there is none
   squads: { groups: [{id, side, kind, x, z, state, alive, members}], convoy?,
             raids: [{id, name, road, x, z, phase: 'warn'|'fight'|'leave'|'over', outcome, foes, help, to, text, since, until,
                      truck, crates, taken, ally, robbed, pay}],  // the player with the raiders, his crates, what he was paid
@@ -315,6 +320,8 @@ Things by hand (`person`), everything within 2.5 m of the eyes:
 | `thing_fill {place, spot, thing?}`, `person_sip {place, spot}` | under the tap while E is held; a sip from the hand. A dry tap answers `{dry: true, text}` |
 | `vend_buy {thing: kind}` | at a `vend`: it falls into the tray, the price is the node's |
 | `person_lamp {on}` | the helmet's lamp |
+| `hab_water {spot}` | the toggle of the ship's tank, sent while it is held: water and oxygen run out of the pad's line; each started ten litres is paid to the place |
+| `hab_suit {spot}` | at a suit's rack of the ship: air out of the ship's oxygen, a gram a minute. Aboard the suit does not fill by itself |
 
 The everyday things (`daily`): a spot of kind `use`, everything with `{place,
 spot}` and the eyes within 2.6 m. A dry tank answers `{dry: true, text}`.
@@ -400,6 +407,15 @@ name?, …}`. Kinds and their fields:
 `cuts`: rectangles `[x0, z0, x1, z1]` where the moon's drawn ground is open
 (the way down into a mine). Under them the body needs floors.
 
+**The ship is a place too**: `ship`, with its spots in `region().hab.spots` in the
+ship's own metres (−z forward, +x starboard, the decks at −2.5 and −0.2). The acts
+of a spot (`thing_fill`, `person_sip`, `thing_put`, `thing_take`, `use_tea`,
+`use_stove`) work there as anywhere, at rest and in flight. Three fields of a spot
+are new and work in the district as well: `rack` (how many cups hang there), `holds`
+(the one kind of thing a clamp takes) and `store` (its litres). A thing that lies
+aboard has `aboard: [x, y, z]` instead of a place. A point of the ship moves with it:
+keep ship metres and ask for the system point (`g.shipFrame.toSys`) anew each frame.
+
 Terminals of the district (as `terminals` of any place: `{id, kind, pos,
 facing, name}`): `market` (trade), `jobs` (the board), `vend` (water, food,
 small things), `garage` (rent, charge), `forge` (the big bench's screen),
@@ -431,7 +447,8 @@ top of your module: synthesized, no files.
 
 `at` of a jump: `{place, terminal}`, `{place, spot, d?, look?}`, `{place, x, z,
 look: [x, y, z], hint?, pitch?}` (place-local), `{car, seat?}` (in a vehicle's
-seat), `{xz: [x, z], yaw?}` (the open ground), `{lie: [place, bed]}`; or a function
+seat), `{xz: [x, z], yaw?}` (the open ground), `{lie: [place, bed]}`, `{aboard:
+[x, y, z], look: [x, y, z], pad: [place, pad]}` (in the ship on a pad); or a function
 of the setup's answer. Groups: `stories`, `district`, `roads`.
 
 `R` gives: `R.data` (`region()`), `R.st` (`region_state()`), `R.act(kind, extra,
@@ -480,6 +497,21 @@ sources for the fixed pool (`game/lights.mjs`).
 | `R.hands.store.fly(id, path, dt, end, {wait, spin, stay})` | a thing goes along the core's points |
 | `R.daily.byId('place/spot')`, `.use(x)`, `.stand(place, spot, d)`, `.dark(place, room)` | an everyday thing; what E does with it; where to stand before it (for a jump); how dark a room is, 0…1 |
 | `thingMesh(kind, data)`, `thingShell(group)` (`things.mjs`) | the model of a thing; one geometry of it for an outline |
+| `store.place(tag, [{d, p, q, f?, mid?, may?}])` (`R.hands.ctx.store`) | draws the things of a shelf, a locker or a clamp; with `f`, a frame, `p` and `q` are its own and fly with it |
+
+### What the ship gives (`R.aboard`, `cockpit.near`, `game.ship`)
+
+| Call | Meaning |
+| --- | --- |
+| `game.ship.free` | metres to the nearest solid on the six sides: right, left, up, down, back, ahead; 999 when nothing stands within 60 m. `game.ship` is a new object after every step: never keep it |
+| `game.ship.gap`, `.holds`, `.blocked`, `.wedged`, `.touch` | the nearest solid; the help brakes now; the side that was asked for and has no room (−1: none); solids press from both sides; the sides that touch, as bits |
+| `game.ship.strikeT`, `.strikeV` | the seconds to a blow the ship no longer stops before (−1: none) and its speed |
+| `cockpit.near.way()` | the key to the side with the most room, in words |
+| `R.aboard.points`, `.at(id)`, `.use(id)` | the points of the inside, the system point of one now, what E does there |
+| `R.aboard.panel()` | the words of the wall screen in the galley: water, oxygen, the line of the pad |
+
+In the core: `World::near` (`free`, `strike`, `wedged()`), and every solid of
+`mvp-places.json` and of the district is kept off by itself.
 
 ### What the containers give (`R.tare`)
 
@@ -628,6 +660,7 @@ The scene is drawn in light, and the last pass brings it to the screen (ADR 0070
 | an own shader without `colorspace_fragment` | its colours were those of the screen: `pow(c, vec3(2.2))` first |
 | a picture drawn into a target of your own | `target.isXRRenderTarget = true; target.texture.internalFormat = 'RGBA8'` keeps its colours as they are |
 | an own depth (`gl_FragDepth`, a shift of `gl_Position.z`) | the depth is reversed: near is 1, far is 0, `?depth=log` is the old one; see `wrist/holo.mjs` and `cockpit/marks.mjs`. Never `depthFunc: AlwaysDepth`: three.js turns it into «never» there |
+| a varying that fades to 0 or 1 at an edge | `pow(max(v, 0.0), n)`: at the rim it runs a hair past the end, `pow` of a number below 0 is not a number, and in this frame a black dotted line stays there |
 
 What is nearer than 12 cm to the eye is read, not looked at: no bloom, no mirror
 and no dark corners there (`game/air.mjs`).
@@ -659,11 +692,11 @@ the step `choice`, a new term to `cell`.
 `apps/mvp/tools/route-*.mjs` (each story has its own: `story-water.mjs`,
 `story-forge.mjs`, `story-convoy.mjs`, `story-prison.mjs`, `story-shift.mjs`; the
 containers have `route-cargo.mjs`, by parts: `--only=yard,cold`; the weapons
-`route-arms.mjs`; what one touches `route-touch.mjs`), `jumps.mjs` (every debugger
-entry). `check-bodies.mjs BUILD_DIR` finds what one walks through; run it after a
-change of a place's look (`--write`, then `gen-region.mjs`, a build of the core, and
-it again). `route-caught.mjs`: a
-capture or a death at every step of the escape and the true next step after it
-(`story-prison.mjs --way=again`: the second way out, to a clean register).
-`route-amends.mjs`: a fine and a bad name are worked off. `same-picture.mjs`: a
-place drawn whole and by what the openings show, compared.
+`route-arms.mjs`; what one touches `route-touch.mjs`; the ship beside walls, from
+every pad, `route-near.mjs`; living in it `route-aboard.mjs`), `jumps.mjs` (every
+debugger entry). `check-bodies.mjs BUILD_DIR` finds what one walks through; run it
+after a change of a place's look (`--write`, then `gen-region.mjs`, a build of the
+core, and it again). `route-caught.mjs`: a capture or a death at every step of the
+escape and the true next step after it (`story-prison.mjs --way=again`: the second
+way out, to a clean register). `route-amends.mjs`: a fine and a bad name are worked
+off. `same-picture.mjs`: a place drawn whole and by what the openings show, compared.

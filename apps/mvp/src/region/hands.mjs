@@ -318,7 +318,7 @@ export async function createHands(R) {
     const yaw0 = g.body.yaw + (g.pose ? g.head.yaw : 0) + turn;
     const sysQ = qmul(f.q, qYawPitch(yaw0, 0));
     // The core keeps the yaw in the frame of the place the thing lies in.
-    const pl = R.ground.placeAt(p, 0), base = pl ? pl.frame.q : f.q;
+    const pl = f === g.shipFrame ? null : R.ground.placeAt(p, 0), base = pl ? pl.frame.q : f.q;
     const fw = qrot([base[0], -base[1], -base[2], -base[3]], qrot(sysQ, [0, 0, 1]));
     return {p, yaw: Math.atan2(fw[0], fw[2]), q: new THREE.Quaternion(sysQ[1], sysQ[2], sysQ[3], sysQ[0]), ok: !why, why, h};
   }
@@ -337,13 +337,14 @@ export async function createHands(R) {
     }
     if (!t.ok) { R.toast(t.why === 'занято' ? 'Здесь уже что-то стоит' : 'Здесь оно упадёт', 'посмотрите рядом'); R.sfx('ui', {kind: 'deny', gain: 0.3}); return true; }
     leanFor(t.p);
+    const to = store.still(t.p, t.q);
     return play(placeMove(rig, {
-      kind: h.kind, data: h.data, release: true, to: () => ({p: t.p, q: t.q}),
+      kind: h.kind, data: h.data, release: true, to,
       run: () => {
         h.group.updateWorldMatrix(true, false);
         const m = h.group.matrixWorld.clone(), up = upHere();
-        const r = send('thing_drop', {pos: add(t.p, [up[0] * 0.02, up[1] * 0.02, up[2] * 0.02]), yaw: t.yaw}, t.p);
-        if (r.ok) { store.settle(h.id, m, 0.10); R.sfx('hand_set', {kind: h.kind, gain: 0.6, at: t.p}); turn = 0; }
+        const p = to().p, r = send('thing_drop', {pos: add(p, [up[0] * 0.02, up[1] * 0.02, up[2] * 0.02]), yaw: t.yaw}, p);
+        if (r.ok) { store.settle(h.id, m, 0.10); R.sfx('hand_set', {kind: h.kind, gain: 0.6, at: p}); turn = 0; }
       },
     }));
   }
@@ -364,7 +365,7 @@ export async function createHands(R) {
         const r = send('thing_throw', {vel: add(d.map((x) => x * v), body), pos: mad(eye, dir, 0.45), yaw: g.body.yaw}, null);
         if (!r.ok) return;
         store.settle(h.id, m, 0.08);
-        store.fly(h.id, r.path, r.dt, null); R.daily.toss.sounds(h.id, r.path, r.dt, 0, r.spilled_ml);
+        store.fly(h.id, r.path, r.dt, null); R.daily.toss.sounds(h.id, r.path, r.dt, 0, r.spilled_ml, r.place === 'ship' ? g.shipFrame : null);
         R.sfx('hand_throw', {gain: 0.4});
       },
     }));
@@ -483,7 +484,7 @@ export async function createHands(R) {
     step(dt) {
       rig.show = shown && onFeet() && !R.W.tool && !(R.devices.wrist?.open);
       g.handsFull = !!held || !!rig.cur || pack.on; // no idle nudge of the wristband then (hints.mjs)
-      adopt(false); store.sync();
+      adopt(false); store.sync(); store.follow();
       // Another tool was drawn while the hand held something: it stays in the pack's order.
       if (X.t >= 0) { X.t += dt; if (X.t > 0.35 && held && !rig.cur) { X.t = -1; throwIt(); } }
       if (rig.cur?.clip === 'throw' && g.keys.has('KeyX')) X.power = Math.min(1, X.power + dt * 0.9);

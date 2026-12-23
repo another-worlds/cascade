@@ -14,13 +14,14 @@ import {MODE} from '../game/frames.mjs';
 import {add, sub, mad, norm, len, dot, cross, qunrot, clamp, dist} from '../game/math.mjs';
 import {fmtDist, groups} from '../mfd.mjs';
 import {createVector} from './vector.mjs';
+import {INK} from './ink.mjs';
 
 /** Pixels of a 1080-line frame in one unit of tan at the seat's field of view (75°). */
 const F = 1080 / 2 / Math.tan(37.5 * Math.PI / 180);
 const D = 0.72, PX = D / F;
 /** The glass, pixels from the nose. */
 const X = 412, Y0 = -152, Y1 = 268;
-export const INK = {w: [0.8, 0.95, 1], g: [0.4, 0.95, 0.58], c: [0.33, 0.85, 1], a: [1, 0.72, 0.26], r: [1, 0.34, 0.3], m: [1, 0.42, 0.85], d: [0.52, 0.66, 0.72]};
+export {INK};
 const R2D = 180 / Math.PI;
 const ru = (v, n = 1) => v.toFixed(n).replace('.', ',').replace('-', '−');
 
@@ -163,6 +164,9 @@ export function createHud({game, view, work, C}) {
       for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) V.line(x * 7, y * 7, x * 17, y * 17, 2, w, 0.95);
     }
 
+    // ---- the walls round the ship
+    C.near.glass(V);
+
     // ---- the way the ship flies
     if (sp > 0.6 && !travel && !landed) {
       const back = vl[2] > 0, p = hold(aim(back ? vl.map((v) => -v) : vl), 226, -84, 122);
@@ -276,6 +280,7 @@ export function createHud({game, view, work, C}) {
       if (g.flight[10] > 0.5) chips.push(['ТОРМОЗ', amber]); else if (!g.coupled) chips.push(['СВОБ', amber]);
       if (g.gearTarget > 0.5) chips.push(['ШАССИ', green]);
       if (S.assist) chips.push(['ПОМОЩЬ ПОСАДКИ', cyan]);
+      if (C.near.holds) chips.push(['ДИСТАНЦИЯ', amber]);
       if (S.boosting) chips.push(['БУСТ', amber]);
       if (g.flight[8] > 0) chips.push([`ПРЕДЕЛ ${g.flight[8]}`, cyan]);
     }

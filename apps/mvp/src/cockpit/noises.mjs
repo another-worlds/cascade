@@ -94,6 +94,8 @@ Object.assign(SHOTS, {
       case 'red': for (let i = 0; i < 2; i++) { beep(E, d, t + i * 0.17, 988, 0.075, 0.075, 'square'); beep(E, d, t + 0.08 + i * 0.17, 740, 0.075, 0.075, 'square'); } break;
       case 'amber': beep(E, d, t, 660, 0.12, 0.07); beep(E, d, t + 0.17, 660, 0.16, 0.05); break;
       case 'hot': for (let i = 0; i < 3; i++) beep(E, d, t + i * 0.12, 520 - i * 70, 0.1, 0.08, 'triangle'); burst(E, d, t, 'pink', 'bandpass', 2600, 900, 0.8, 0.9, 0.12, 0.05); break;
+      // A wall comes nearer (o.k 0…1): short, higher as it comes.
+      case 'near': beep(E, d, t, 1180 + 420 * (o.k ?? 0.5), 0.04, 0.05, 'triangle'); break;
       // Keys and wheels.
       case 'pip': beep(E, d, t, 620 + 160 * (o.n ?? 1), 0.035, 0.07); burst(E, d, t, 'white', 'highpass', 3600, 3000, 1, 0.012, 0.12, 0.0005); break;
       case 'page': burst(E, d, t, 'white', 'bandpass', 2600, 2200, 1.4, 0.018, 0.3, 0.0005); beep(E, d, t + 0.012, 1180, 0.03, 0.035); break;

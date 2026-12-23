@@ -13,8 +13,8 @@ export function createToss(R) {
   const store = () => R.hands.store;
   const up = () => R.game.frameUp(g.frame);
   /** The touches of a way: where the speed across it turns at once. */
-  function touches(path, dt) {
-    const u = up(), out = [];
+  function touches(path, dt, u = up()) {
+    const out = [];
     let was = null;
     for (let i = 1; i < path.length; i++) {
       const v = scale(sub(path[i], path[i - 1]), 1 / dt);
@@ -27,15 +27,15 @@ export function createToss(R) {
     }
     return out;
   }
-  /** The sounds of a way that begins in `wait` seconds; what ran out of the cup splashes at the first knock. */
-  function sounds(id, path, dt, wait = 0, spilled = 0) {
-    const e = store().get(id), kind = e?.kind, eye = R.game.eyeWorld(), last = path[path.length - 1];
+  /** The sounds of a way that begins in `wait` seconds; what ran out of the cup splashes at the first knock. `f`: the way is in this frame's own metres (a ship). */
+  function sounds(id, path, dt, wait = 0, spilled = 0, f = null) {
+    const e = store().get(id), kind = e?.kind, eye = f ? f.toLocal(R.game.eyeWorld()) : R.game.eyeWorld(), last = path[path.length - 1];
     if (dist(last, eye) > HEARD && dist(path[0], eye) > HEARD) return;
-    const all = touches(path, dt);
+    const all = touches(path, dt, f ? [0, 1, 0] : undefined);
     if (!all.length) all.push({t: Math.max(0, (path.length - 2) * dt), at: last, k: 0.25, floor: true});
-    for (const [i, x] of all.slice(0, 5).entries()) due.push({t: wait + x.t, at: x.at, kind, k: x.k * 0.8 ** i, wet: i === 0 ? spilled : 0});
+    for (const [i, x] of all.slice(0, 5).entries()) due.push({t: wait + x.t, at: x.at, f, kind, k: x.k * 0.8 ** i, wet: i === 0 ? spilled : 0});
     // What is round rolls to its rest.
-    if (['bottle', 'canteen', 'cup', 'air', 'medpen', 'extinguisher'].includes(kind) && path.length > 12) due.push({t: wait + (path.length - 7) * dt, at: last, kind, k: 0.16, roll: true});
+    if (['bottle', 'canteen', 'cup', 'air', 'medpen', 'extinguisher'].includes(kind) && path.length > 12) due.push({t: wait + (path.length - 7) * dt, at: last, f, kind, k: 0.16, roll: true});
   }
   return {
     sounds,
@@ -44,9 +44,10 @@ export function createToss(R) {
         const s = due[i];
         if ((s.t -= dt) > 0) continue;
         due.splice(i, 1);
-        if (s.roll) { R.sfx('daily_roll', {gain: 0.5, at: s.at}); continue; }
-        R.sfx('hand_set', {kind: s.kind, gain: 0.35 + 0.65 * s.k, at: s.at});
-        if (s.wet > 0) { R.sfx('daily_splash', {gain: 0.55, at: s.at}); R.dust?.emit({p: mad(s.at, up(), 0.05), v: scale(up(), 0.7), n: 9, spread: 0.5, size: 0.05, life: 0.5, kind: 'foam', jitter: 0.03}); }
+        const at = s.f ? s.f.toSys(s.at) : s.at;
+        if (s.roll) { R.sfx('daily_roll', {gain: 0.5, at}); continue; }
+        R.sfx('hand_set', {kind: s.kind, gain: 0.35 + 0.65 * s.k, at});
+        if (s.wet > 0) { R.sfx('daily_splash', {gain: 0.55, at}); R.dust?.emit({p: mad(at, up(), 0.05), v: scale(up(), 0.7), n: 9, spread: 0.5, size: 0.05, life: 0.5, kind: 'foam', jitter: 0.03}); }
       }
     },
     fact(f) {

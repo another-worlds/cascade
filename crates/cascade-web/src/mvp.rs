@@ -24,7 +24,7 @@
 //! `dt` is the frame's real time in seconds (at most 1 s is used per call);
 //! world time moves by the same amount and the core substeps internally.
 //!
-//! ## `ship()`: the output array (48 numbers)
+//! ## `ship()`: the output array (58 numbers)
 //!
 //! | index | value |
 //! | --- | --- |
@@ -64,6 +64,10 @@
 //! | 45 | the power's six pips: engines × 100 + weapons × 10 + systems |
 //! | 46 | the guns' energy, 0..100 |
 //! | 47 | the engines' share by the pips and the cargo's weight, 1 at two pips and an empty hold |
+//! | 48–53 | the free way of the hull, m: right, left, up, down (of the gear), back, ahead; 999: nothing within 60 m |
+//! | 54, 55 | the strike ahead on this line that the ship cannot stop before: seconds until then (−1: none), m/s |
+//! | 56 | near solids: 1 the help brakes, 2 held between two solids, 4 the asked side has no room, 8…256 the sides that touch, from 512 on the asked side's number + 1 |
+//! | 57 | the nearest solid from the hull, m |
 //!
 //! ## `terrain(body, dirs)`
 //!
@@ -175,7 +179,7 @@ impl MvpWorld {
         self.0.beacons_json().to_string()
     }
 
-    /// The ship and the drive as 48 numbers (layout above).
+    /// The ship and the drive as 58 numbers (layout above).
     pub fn ship(&self) -> Vec<f64> {
         self.0.ship_array()
     }
@@ -331,7 +335,7 @@ mod tests {
     #[test]
     fn the_wrapper_answers_in_its_documented_shapes() {
         let mut w = MvpWorld::new(1);
-        assert_eq!(w.ship().len(), 48);
+        assert_eq!(w.ship().len(), 58);
         assert_eq!(w.terrain(0, &[0.0, 1.0, 0.0, 1.0, 0.0, 0.0]).len(), 4);
         w.step(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], 1.0 / 60.0);
         let bad: serde_json::Value = serde_json::from_str(&w.act("{")).unwrap();
