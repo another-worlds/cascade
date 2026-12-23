@@ -47,6 +47,8 @@ export function build() {
   P.npc('camp_old', -5 + Math.sin(18 * Math.PI / 180) * 2.4, -4 + Math.cos(18 * Math.PI / 180) * 2.4, 18, 'sit', 'старшая артели', 'Марфа Гейл', {suit: true, seat: 'fire_1'});
   P.npc('camp_young', -5 + Math.sin(162 * Math.PI / 180) * 2.4, -4 + Math.cos(162 * Math.PI / 180) * 2.4, 162, 'sit', 'старатель', 'Юрка Белый', {suit: true, seat: 'fire_3'});
   P.npc('camp_digger', -30, -44.6, 0, 'work', 'старатель', 'Гюнтер', {suit: true});
+  P.npc('camp_walker_1', -12, -40, -95, 'walk', 'старатель', 'Осип Кельн', {suit: true, patrol: [[-12, -40], [16, -37.4]]});
+  P.npc('camp_walker_2', -28.5, -10, -90, 'walk', 'механик', 'Тоня Бур', {suit: true, patrol: [[-28.5, -10], [-9, -11]]});
   P.solid('hopper', [16.4, 0, -42.4], [20, 1.1, -40], {id: 'ore_hopper', style: 'hopper'});
   P.spot('intake', 'camp_intake', [18.2, 1.1, -40], {goods: ['ore_li', 'ore_cu', 'ore_ti', 'crystal'], yaw: 180, name: 'Весы и бункер'});
 

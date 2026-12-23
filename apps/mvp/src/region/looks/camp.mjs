@@ -72,7 +72,7 @@ export function camp(B, P) {
   for (const w of [S.dock_1.path, S.dock_1.out]) B.ruts(w, 2.9, 0.9);
   B.ruts([[-18.5, 44], [-18.5, 28], [-17, 18], [-16, 10]], 1.9, 0.8); B.ruts([[-4, 50], [-14, 34], [-21, 22], [-21, 10]], 1.9, 0.6);
   for (const [x, z, r] of [[-5, -4, 4.4], [-15, -11.5, 5], [-31.5, -11, 3], [8, -13, 3], [18.2, -38, 4], [-30, -43, 5], [-15, -43, 5], [6, -42.5, 5]]) B.trodden(x, z, r, r * 0.8, 0.6);
-  void helmet; B.walks = [{a: [-12, -40], b: [16, -37.4], n: 1, v: 0.9, figure: 'docker', suit: true}, {a: [-28.5, -10], b: [-9, -11], n: 1, v: 1.0, figure: 'mechanic', suit: true}];
+  void helmet;
   B.figures = {camp_cook: 'woman', camp_player: 'docker', camp_smith: 'mechanic', camp_old: 'woman', camp_young: 'docker', camp_trader: 'stoker', camp_digger: 'docker'};
   B.nav = [[-2, 17.4, -30.5, 0, 0], [44, 9.2, -40, 0, 0.5], [-50, 11, -44, 0, 0.7]];
 }

@@ -25,6 +25,7 @@ export function build() {
   P.seat('garage_seat', 12.6, -3.9, 0, {style: 'stool', exit: [11.8, -3.1]});
   P.npc('garage_master', 12.9, 0.4, 120, 'tablet', 'хозяин гаража', 'Гоша Колесо', {suit: true});
   P.npc('garage_fitter', -5.6, -4.4, 90, 'work', 'механик', 'Юля Таран', {suit: true});
+  P.npc('garage_walker', -12, 10.4, -90, 'walk', 'грузчик', 'Савва Норд', {suit: true, patrol: [[-12, 10.4], [8, 10.4]], figure: 'docker'});
   P.solid('tyres', [-14.2, 0, -8.6], [-12, 1.8, -6.6], {id: 'wheels', style: 'wheels'});
   P.mast('mast_gate', 10.6, 20, 9, 1);
   P.deco('waysign', {pos: [7.4, 0, 27], yaw: 180, lines: ['ГАРАЖ «КОЛЕСО»', 'Вездеход — 25 ₡', 'Грузовик — по наряду']});
