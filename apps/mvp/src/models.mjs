@@ -21,9 +21,10 @@ import ship from '../models/ship.glb';
 const FILES = {carbine, gunman, skat, city, station, works, town, rudny, items, ship};
 const loaded = {};
 
-export async function loadModels() {
+/** `only`: the names to unpack; without it all of them. */
+export async function loadModels(only = null) {
   const loader = new GLTFLoader();
-  await Promise.all(Object.entries(FILES).map(async ([name, url]) => {
+  await Promise.all(Object.entries(FILES).filter(([name]) => !only || only.includes(name)).map(async ([name, url]) => {
     const bytes = await fileBytes(url);
     const gltf = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
     const parts = {};

@@ -60,8 +60,9 @@ const kits = {};
 /** How bright the page shows a glowing material (the bake has its own strength for it). */
 const GLOW = {warm: 5, cold: 4.5, amber: 3, red: 2.6, cyan: 1.6, window: 0.8, furnace: 5, pink: 4, green: 2.4, blue: 4};
 
-export async function loadKits() {
-  await Promise.all(Object.entries(FILES).map(async ([name, [binUrl, webpUrl, head]]) => {
+/** `only`: the names to unpack; without it all of them. */
+export async function loadKits(only = null) {
+  await Promise.all(Object.entries(FILES).filter(([name]) => !only || only.includes(name)).map(async ([name, [binUrl, webpUrl, head]]) => {
     const [bin, webp] = await Promise.all([fileBytes(binUrl), fileBytes(webpUrl)]);
     const bmp = await createImageBitmap(new Blob([webp], {type: 'image/webp'}), {imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none'});
     const light = new THREE.Texture(bmp);
@@ -133,8 +134,8 @@ function boxTemplate(mask, h) {
   return t;
 }
 
-/** Geometry of the parts of one room. */
-function geometryOf(kit, room) {
+/** Geometry of the parts of one room. A part whose fourth number is 1000 or more is a sheet of paint: its number goes with the vertex (blueprint/). */
+export function geometryOf(kit, room) {
   const {bytes, head} = kit;
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const [W, H] = head.size, sun = head.rooms[room].sun ? 255 : 0;
@@ -143,7 +144,7 @@ function geometryOf(kit, room) {
   const sheets = new Map((head.sheets ?? []).map(([i, at, rows]) => [i, {at, rows}]));
   for (let o = 0; o < (head.parts ?? bytes.byteLength); o += REC) {
     if (F(o, 2) !== room) continue;
-    const kind = F(o, 0), m = F(o, 1);
+    const kind = F(o, 0), m = F(o, 1), ink = Math.max(0, F(o, 3) - 1000);
     const c = [F(o, 4), F(o, 5), F(o, 6)], h = [F(o, 7), F(o, 8), F(o, 9)], qx = F(o, 10), qy = F(o, 11), qz = F(o, 12), qw = F(o, 13), k = F(o, 14), mask = F(o, 15);
     const turned = qx || qy || qz;
     const turn = (x, y, z) => {
@@ -156,7 +157,7 @@ function geometryOf(kit, room) {
       pos.push(q[0] + c[0], q[1] + c[1], q[2] + c[2]);
       nor.push(w[0] * 127, w[1] * 127, w[2] * 127, 0);
       uv.push(u / W * 65535, v / H * 65535);
-      mat.push(m, sun, 0, 0);
+      mat.push(m, sun, ink & 255, ink >> 8);
     };
     /** The atlas tile of a slot: from the middle of its first texel to the middle of its last. */
     const tile = (s) => [0, 1, 2, 3].map((i) => dv.getUint16(o + 64 + s * 8 + i * 2, true));
@@ -242,7 +243,7 @@ function geometryOf(kit, room) {
 // ---------- the material ----------
 
 /** Smooth noise in four channels, 256 texels that tile: every grain is read from it. */
-function noiseTexture() {
+export function noiseTexture() {
   return cached('tex:kit-noise', () => {
     const N = 256, px = new Uint8Array(N * N * 4);
     let s = 9973;

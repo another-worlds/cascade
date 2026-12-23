@@ -10,3 +10,5 @@
 /.claude/settings.local.json
 /apps/mvp/node_modules
 /apps/mvp/dist
+/apps/mvp/blueprint/build
+/apps/mvp/blueprint/dist
