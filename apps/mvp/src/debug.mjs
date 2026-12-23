@@ -527,6 +527,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
     };
     for (const e of region.jumpList()) {
       add_(e.group ?? 'district', e.id, e.label, () => {
+        region.hands?.empty?.(); // what was held goes to the belt or the pack
         const r = e.scenario ? act({kind: 'debug_setup', scenario: e.scenario, stage: e.stage ?? 'start', name: e.id}) : (act({kind: 'debug_warp', name: e.id}), null);
         sync();
         region.refresh();

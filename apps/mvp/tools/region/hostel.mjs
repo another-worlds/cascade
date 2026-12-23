@@ -20,7 +20,7 @@ export function build() {
   const beds = [[-1.15, -4.68, -90, 1], [-1.2, 3.4, 180, 1], [-5.93, -0.6, 90, -1], [-5.93, -3.3, 90, -1], [-6.3, 3.4, 180, -1], [-3.8, 3.4, 180, 1]];
   beds.forEach(([x, z, yaw, side], i) => P.bed(`hostel_bed_${i + 1}`, x, z, yaw, {side, ...(i ? {} : {owner: 'player', gaze: {yaw: -62, pitch: -5, lift: 0.12}})}));
   // The table, the water, the lockers.
-  P.diner('hostel_diner', 4.2, -1.6, {w: 1.6, d: 0.8, things: [['cup', 0.45, 0.12], ['ration', -0.3, -0.1], ['bottle', -0.5, 0.2]]});
+  P.diner('hostel_diner', 4.2, -1.6, {w: 1.6, d: 0.8, things: [['cup', 0.64, 0.2], ['ration', -0.3, -0.1], ['bottle', -0.5, 0.2]]});
   P.tap('hostel_tap', 7, -4.3, 90, {free: true});
   for (let i = 0; i < 4; i++) P.locker(`hostel_locker_${i + 1}`, 3.6 + i * 0.68, 4.6, 0, i ? {} : {owner: 'player'});
   P.shelf('hostel_shelf', 0.6, 2.7, -90, {w: 1.2, d: 0.4, h: 0.95, name: 'Полка', things: [['canteen', 0, -0.35], ['air', 0, 0.15]]});
