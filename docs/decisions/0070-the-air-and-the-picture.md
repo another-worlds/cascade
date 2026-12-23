@@ -54,5 +54,5 @@ nothing.
   Sun's shadows and its shafts in the air; the rest stays.
 - Screens of the world (`toneMapped: false`) are painted in screen values; the
   page turns them into the light that the last pass brings back unchanged.
-- A new material that adds light must be known to the haze (`markAdditive`), or
-  it brings a rectangle of smog with it.
+- A material that adds light is only dimmed by the haze; the page finds such
+  materials itself (`markAdditive`), or each would bring a rectangle of smog.
