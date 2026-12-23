@@ -175,7 +175,7 @@ function look(m) {
     case 'screen': return ['paint', 1, gun ? 1.2 : 0.14 * big, false];
     case 'lamp': return ['paint', 2, 0.5, false];
     case 'concrete': return gun ? ['multiply', 4, 1.7, true] : ['multiply', 1, 0.15 * big, true];
-    case 'regolith': case 'sand': return gun ? ['multiply', 5, 3.8, true] : ['multiply', 2, 0.3 * big, false];
+    case 'regolith': case 'sand': return gun ? ['multiply', 5, 4.4, true] : ['multiply', 2, 0.3 * big, false];
     case 'rock': return gun ? ['multiply', 4, 2.4, true] : ['multiply', 3, 0.17 * big, true];
     default: return gun ? ['multiply', 4, 1.5, true] : ['multiply', 0, 0.105 * big, true];
   }
