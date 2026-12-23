@@ -228,6 +228,9 @@ const hash = (i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return 
 const PLAIN = head.figures.map((f) => f.name), NAMES = [...PLAIN, ...PLAIN.map((n) => `${n}+suit`)];
 // What suits are made of: cream, ochre, grey, orange.
 const SUITS = [5, 5, 3, 8, 2];
+// A top the colour of the wearer's skin reads as a bare chest: such a person wears the next one.
+const bare = (top, skin) => Math.hypot(...TOPS[top].map((v, k) => Math.sqrt(v) - Math.sqrt(SKIN[skin][k]))) < 0.12;
+const topFor = (top, skin) => { while (bare(top, skin)) top = (top + 1) % TOPS.length; return top; };
 
 export function makePeople(d, group, {y = 0, light = null} = {}) {
   const list = [];
@@ -238,7 +241,7 @@ export function makePeople(d, group, {y = 0, light = null} = {}) {
     // Workers wear their firms' orange and yellow, the rest what they like.
     const work = ['docker', 'mechanic', 'stoker'].includes(NAMES[f]);
     if (f >= PLAIN.length) { const c = SUITS[pick(i * 1.9 + 2, SUITS)]; return {f, k: 0.97 + hash(i * 5.1) * 0.07, pal: [c, c, AT.skin, AT.hair], accent: AT.accent + pick(i * 6.1 + 6, ACCENT), ph: hash(i * 7.7) * TAU}; }
-    return {f, k: 0.95 + hash(i * 5.1) * 0.09, pal: [pick(i * 1.9 + 2, TOPS), AT.legs + pick(i * 2.3 + 3, LEGS), AT.skin + pick(i * 3.1 + 4, SKIN), AT.hair + pick(i * 4.3 + 5, HAIR)], accent: AT.accent + (work ? pick(i * 6.1 + 6, [0, 1, 2]) : pick(i * 6.1 + 6, ACCENT)), ph: hash(i * 7.7) * TAU};
+    return {f, k: 0.95 + hash(i * 5.1) * 0.09, pal: [topFor(pick(i * 1.9 + 2, TOPS), pick(i * 3.1 + 4, SKIN)), AT.legs + pick(i * 2.3 + 3, LEGS), AT.skin + pick(i * 3.1 + 4, SKIN), AT.hair + pick(i * 4.3 + 5, HAIR)], accent: AT.accent + (work ? pick(i * 6.1 + 6, [0, 1, 2]) : pick(i * 6.1 + 6, ACCENT)), ph: hash(i * 7.7) * TAU};
   };
   let i = 0;
   for (const [x, z, yaw, pose = 'stand', figure] of d.stand ?? []) {

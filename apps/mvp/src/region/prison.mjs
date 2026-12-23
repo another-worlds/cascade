@@ -171,6 +171,8 @@ export function createPrison(R) {
     }
     if (s.phase === 'held') {
       if (s.section === 'hut') return ['Двор под прожектором', 'пропустить луч и бежать следом'];
+      // With the card the way goes on to the bay; the story's own mark still lies on the office's desk.
+      if (s.section === 'yard' && s.card) return [`Вездеходы караула · ${Math.round(dist(F.prison.toSys([-16, 1.2, 28]), game.eyeWorld()))} м`, 'в середину двора луч не заходит'];
       if (s.grate?.open && !g.crouch && b[1] > L - 0.5 && b[0] < -43.4 && b[0] > -46.2 && Math.abs(b[2] + 39.1) < 1) return ['C — присесть', 'лаз 1,3 м в высоту'];
       if (b[1] < O + 0.6 && b[1] > O - 0.5 && b[0] < -60 && b[2] > -19 && b[2] < -13.6 && Math.cos(g.body.yaw) < -0.5) return ['Shift + W, у края Пробел', 'провал 6 м, карниз слева'];
     }

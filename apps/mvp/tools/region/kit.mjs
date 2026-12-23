@@ -443,7 +443,7 @@ export function checkPlace(P, {flat = 0, roads = [], sizes = {}, floorOnly = fal
   for (const s of P.spots) if (s.kind === 'gate') starts.push([s.pos[0], s.pos[1], s.pos[2]]);
   if (P.entry) starts.push(...P.entry);
   if (!starts.length) bad.push('no gate and no entry to start the walk from');
-  const pts = [...P.spots.map((s) => s.pos), ...P.terminals.map((t) => t.pos), ...(P.entry ?? []), ...P.drops.flatMap((d) => [d.from, d.to])];
+  const pts = [...P.spots.map((s) => s.pos), ...P.terminals.map((t) => t.pos), ...(P.entry ?? []), ...(P.reach ?? []), ...P.drops.flatMap((d) => [d.from, d.to])];
   const lim = [Math.min(...pts.map((p) => p[0])) - 12, Math.min(...pts.map((p) => p[2])) - 12, Math.max(...pts.map((p) => p[0])) + 12, Math.max(...pts.map((p) => p[2])) + 12];
   const seen = new Map(); // cell → list of heights
   const queue = [];
@@ -485,6 +485,9 @@ export function checkPlace(P, {flat = 0, roads = [], sizes = {}, floorOnly = fal
     }
     return best;
   }
+
+  // ----- the points a place names itself (`reach`: [x, y, z]): one can walk there from the gate
+  for (const p of P.reach ?? []) if (!reach(p[0], p[1], p[2], 0.6)) bad.push(`nobody can walk to ${v2(p)}`);
 
   // ----- every spot
   for (const s of P.spots) {

@@ -66,7 +66,8 @@ function buildStones(group) {
     for (let i = 0; i < n;) {
       const a = rnd() * Math.PI * 2, r = 45 + 185 * Math.sqrt(rnd());
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (Math.abs(x) < 66 && z > -40 && z < 116) continue;
+      if (x > -66 && x < 112 && z > -44 && z < 116) continue; // the machine, the solar field, the trucks' yard
+      if (x > 0 && Math.abs(z - Math.min(37, 37 - (x - 150) * 0.4)) < 9) continue; // the ore road
       const size = 0.12 + 1.9 * rnd() ** 7;
       e.set(0, rnd() * 6.28, (rnd() - 0.5) * 0.5);
       m4.compose(new THREE.Vector3(x, size * 0.28, z), q.setFromEuler(e), new THREE.Vector3(size, size * (0.8 + 0.4 * rnd()), size * (0.8 + 0.5 * rnd())));

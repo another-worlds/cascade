@@ -124,11 +124,14 @@ export function createHomeApp(X) {
   function standing(ui, x, y, w, h) {
     const top = X.card(ui, {x, y, w, h, title: 'Как к вам относятся', icon: 'law', id: 'home:law', onPress: () => X.go('law', {})});
     const list = m.ranks(), rh = (h - 84) / Math.max(1, list.length);
+    // One width for every bar: the widest word leaves the room.
+    const words = list.map((o) => RANK_SHORT[o.rank] ?? o.rank);
+    const bw = Math.max(60, Math.min(130, w - 244 - Math.max(0, ...words.map((s) => ui.measure(s, T.xs, 600)))));
     list.forEach((o, i) => {
       const ry = top - 2 + i * rh;
       ui.rect(x + 24, ry + rh / 2 - 11, 6, 22, o.color, 3);
       ui.text(o.short, x + 42, ry + rh / 2 + 10, T.xs, C.text, {weight: 550, max: 150});
-      const word = RANK_SHORT[o.rank] ?? o.rank, bx = x + 196, bw = Math.max(60, Math.min(130, w - 244 - ui.measure(word, T.xs, 600))), c0 = bx + bw * (300 / 1300);
+      const word = words[i], bx = x + 196, c0 = bx + bw * (300 / 1300);
       ui.rect(bx, ry + rh / 2 - 4, bw, 8, C.track, 4);
       const k = Math.max(-300, Math.min(1000, o.n)), xk = c0 + bw * (k / 1300);
       const col = o.n < -50 ? C.red : o.n >= 50 ? C.green : C.soft;
