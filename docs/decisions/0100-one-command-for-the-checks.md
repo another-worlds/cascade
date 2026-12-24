@@ -138,6 +138,12 @@ ancestor of all branches: the command, its table, the journal of `Day`, a page n
 for every `measure.mjs`. It merges into all six without a conflict and brings four files. To
 merge `claude/2026-12-24-light-checks` instead brings the whole gameplay, about a thousand commits.
 
+**What it found on the way.** The newest gameplay (`f3e017b2`) turned three parts of the forge
+bot red: `fit` with the diagnostic case (`8cd53684`), `stand` and `range` with the robot that
+walks round vehicles (between `dbf8dccc` and `beedede2`). The last two show a hole of the
+table too: the robot's legs were a matter of the cockpit's bots only. They have a row now, with
+these two parts after every change of them.
+
 ## What we risk
 
 - A fault on the seam of two systems that no short part touches lives until `full`. This
