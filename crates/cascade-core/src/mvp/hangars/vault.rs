@@ -74,7 +74,12 @@ impl Hangars {
         self.plan.grid.cols * self.plan.grid.rows.len()
     }
     pub(super) fn all_cells(plan: &Plan) -> usize {
-        plan.grid.cols * plan.grid.rows.len() + 2 * plan.private.vault.cols
+        plan.grid.cols * plan.grid.rows.len() + 2 * plan.private.vault.berths.len() + 1
+    }
+    /// The cell of the store's lane straight behind the stand; the cells
+    /// before berth 0, 1… come after it.
+    pub(super) fn door(&self) -> usize {
+        self.main_cells()
     }
     /// The place for a ship in the pilot's own hangar.
     pub fn stand(&self) -> usize {
@@ -82,29 +87,30 @@ impl Hangars {
         c[1] * self.plan.grid.cols + c[0]
     }
     pub fn berth(&self, k: usize) -> usize {
-        self.main_cells() + self.plan.private.vault.cols + k
+        self.main_cells() + self.berths() + 1 + k
     }
     /// The number of a berth, or none.
     pub fn is_berth(&self, c: usize) -> Option<usize> {
-        c.checked_sub(self.main_cells() + self.plan.private.vault.cols)
+        c.checked_sub(self.berth(0))
     }
-    /// The middle of a cell, place-local x and z.
+    /// The middle of a cell in the flat plan, x and z ([`Hangars::shift`]).
     pub(super) fn mid(&self, c: usize) -> [f64; 2] {
-        let main = self.main_cells();
-        if c < main {
+        if c < self.main_cells() {
             return self.plan.cell(self.at_cell(c));
         }
         let v = &self.plan.private.vault;
-        let k = (c - main) % v.cols;
-        let x = self.mid(self.stand())[0] + (k as f64 - v.door as f64) * v.pitch;
-        [x, if c < main + v.cols { v.lane } else { v.row }]
+        if c == self.door() {
+            return [self.mid(self.stand())[0], v.lane];
+        }
+        match self.is_berth(c) {
+            Some(k) => [v.berths[k], v.row],
+            None => [v.berths[c - self.door() - 1], v.lane],
+        }
     }
     /// The free berth that is nearest to the gate.
     fn free_berth(&self) -> Option<usize> {
-        let v = &self.plan.private.vault;
-        (0..v.cols)
-            .filter(|k| self.cells[self.berth(*k)].is_none())
-            .min_by_key(|k| (k.abs_diff(v.door), *k))
+        (0..self.berths())
+            .find(|k| self.cells[self.berth(*k)].is_none())
             .map(|k| self.berth(k))
     }
 
@@ -122,7 +128,7 @@ impl Hangars {
                 self.hulls[PLAYER].name = o.name.clone();
                 continue;
             }
-            let berth = self.berth((self.plan.private.vault.door + 1 + k) % self.berths());
+            let berth = self.berth(self.berths() - k);
             self.cells[berth] = Some(self.hulls.len());
             self.vault.own.push(self.hulls.len());
             self.hulls.push(Hull {
@@ -135,6 +141,7 @@ impl Hangars {
                 ..Hull::default()
             });
         }
+        self.dock();
     }
     /// The debugger's word: the ship that lives is on the stand, on a pallet
     /// of the fuller magazine; another own ship there goes to a free berth.
@@ -156,10 +163,11 @@ impl Hangars {
         let h = &mut self.hulls[PLAYER];
         (h.at, h.cell, h.legs) = (At::Box, Some(stand), Vec::new());
         (h.yaw, h.off, h.until) = (0.0, [0.0; 3], NEVER);
+        self.dock();
     }
 
     pub fn berths(&self) -> usize {
-        self.plan.private.vault.cols.max(1)
+        self.plan.private.vault.berths.len()
     }
 
     /// Another ship of the pilot is the one that lives now: the two hulls
@@ -194,8 +202,8 @@ impl Hangars {
 
     /// Does a pallet at `p` with these legs still ahead stand in, or go
     /// through, the gate at the line `z`?
-    fn through(&self, i: usize, z: f64) -> bool {
-        let (h, p) = (&self.hulls[i], self.pose(i, 1.0).pos);
+    pub(super) fn through(&self, i: usize, z: f64) -> bool {
+        let (h, p) = (&self.hulls[i], self.flat(i, 1.0).pos);
         let x = self.mid(self.stand())[0];
         let own = |q: f64| (q - x).abs() < 1.0;
         if own(p[0]) && (p[2] - z).abs() < self.plan.pallet.l * 0.5 + CLEAR {
@@ -224,60 +232,18 @@ impl Hangars {
             })
     }
 
-    /// A person in the store of ships, or in the doorway to it.
-    fn in_vault(&self, env: &Env) -> bool {
-        let v = &self.plan.private.vault;
-        env.eyes.is_some_and(|e| {
-            (self.plan.floor..v.ceiling).contains(&e[1])
-                && (v.x[0]..v.x[1]).contains(&e[0])
-                && e[2] > v.z[0]
-                && e[2] < self.plan.private.back + 0.4
-        })
-    }
-
-    /// A person where a gate comes down.
-    fn under_gate(&self, z: f64, env: &Env) -> bool {
-        let x = self.mid(self.stand())[0];
-        env.eyes.is_some_and(|e| {
-            (self.plan.floor..self.plan.top + 4.0).contains(&e[1])
-                && (e[0] - x).abs() < self.plan.private.gate.w * 0.5 + 0.4
-                && (e[2] - z).abs() < 1.3
-        })
-    }
-
-    /// One tick of the two gates. `front` and `back`: somebody needs them.
-    fn gates_tick(&mut self, front: bool, back: bool, env: &Env) {
-        let at = &self.plan.private;
-        let pace = plan::Pace {
-            v: 1.0 / at.gate.s.max(0.5),
-            a: 1.0,
-        };
-        let (zf, zb) = (at.front, at.back);
-        let own = || self.vault.own.iter().copied();
-        let below = |i: &usize| matches!(self.hulls[*i].at, At::Roll | At::Box | At::Stow);
-        let need = |z: f64| own().filter(below).any(|i| self.through(i, z));
-        let front = front || need(zf) || (self.vault.front.x > 0.0 && self.under_gate(zf, env));
-        let back = back
-            || need(zb)
-            || (self.vault.back.x > 0.0 && (self.under_gate(zb, env) || self.in_vault(env)));
-        self.vault.front.to(f64::from(u8::from(front)), pace, true);
-        self.vault.back.to(f64::from(u8::from(back)), pace, true);
-    }
-
     // ----- the orders -----
 
     /// Why the ship on the stand cannot go into the store now.
     fn kept(&self, env: &Env) -> Option<&'static str> {
         let (p, b) = (self.pose(PLAYER, 1.0).pos, self.plan.pallet);
         let on = env.eyes.is_some_and(|e| {
-            e[1] < self.plan.top + 8.0
+            (e[1] - p[1]).abs() < 8.0
                 && (e[0] - p[0]).abs() < b.w * 0.5 + 0.3
                 && (e[2] - p[2]).abs() < b.l * 0.5 + 0.3
         });
         if env.aboard {
             Some("в судне человек: выйдите из него")
-        } else if self.in_vault(env) {
-            Some("человек в хранилище: выйдите из него")
         } else if on {
             Some("человек на паллете: сойдите с неё")
         } else {
@@ -292,8 +258,7 @@ impl Hangars {
         }
         self.vault.why = None;
         let back = self.order_tick(env, news);
-        let front = self.call && self.hulls[PLAYER].at == At::Box;
-        self.gates_tick(front, back, env);
+        self.room_tick(back, env);
     }
 
     /// The order's next step. True: the gate to the store has to be open.
@@ -350,8 +315,9 @@ impl Hangars {
                 self.drop_order(news);
                 return false;
             }
-            if self.in_vault(env) {
-                self.vault.why = Some("человек в хранилище: выйдите из него");
+            // The insides change places now: nobody may be in either ship.
+            if env.aboard {
+                self.vault.why = Some("в судне человек: выйдите из него");
                 return true;
             }
             if open && self.send(j, self.stand()) {
@@ -366,9 +332,7 @@ impl Hangars {
         }
         match at {
             At::Stow => {
-                if self.in_vault(env) {
-                    self.vault.why = Some("человек в хранилище: выйдите из него");
-                } else if open {
+                if open {
                     self.send(PLAYER, self.stand());
                 }
                 true
@@ -378,7 +342,10 @@ impl Hangars {
                 false
             }
             At::Box => {
-                self.vault.order = None;
+                // Done when the room stands in the deep hangar with its walls up.
+                if open {
+                    self.vault.order = None;
+                }
                 false
             }
             At::Pallet if self.gates[self.hulls[PLAYER].gate].stage == Stage::Keep => {
@@ -421,24 +388,13 @@ impl Hangars {
             self.mid(self.stand()),
             self.mid(berth),
         );
-        let leg = |l: f64| {
-            if l > 0.0 {
-                l / v.roll.v + v.roll.v / v.roll.a
-            } else {
-                0.0
-            }
-        };
-        let side = (s[0] - b[0]).abs();
-        if side < 0.1 {
-            return leg((s[1] - b[1]).abs());
-        }
-        leg((s[1] - v.lane).abs()) + leg(side) + leg((v.lane - b[1]).abs())
+        let leg = |l: f64| super::wait::leg(l.abs(), v.roll);
+        leg(s[1] - v.lane) + leg(s[0] - b[0]) + leg(v.lane - b[1])
     }
 
     /// Seconds until an order would be done: an estimate for the terminal.
     pub fn order_s(&self, ship: usize, goal: Goal) -> f64 {
         let me = &self.hulls[PLAYER];
-        let gate = self.plan.private.gate.s;
         let near = self.free_berth().unwrap_or(self.berth(0));
         let lives = ship == self.vault.active;
         let to_stand = match me.at {
@@ -448,9 +404,11 @@ impl Hangars {
                     Stage::Clamp | Stage::Keep | Stage::Down => self.takes("down"),
                     _ => 0.0,
                 };
-                on + self.takes("swap") + 25.0
+                on + self.takes("swap") + 25.0 + self.room_fall_s()
             }
-            At::Roll | At::Wait => 15.0,
+            At::Roll if self.is_deep(PLAYER) => 0.0,
+            At::Roll | At::Wait => 15.0 + self.room_fall_s(),
+            At::Box => self.room_down_s(),
             _ => 0.0,
         };
         let mut s = 0.0;
@@ -458,7 +416,7 @@ impl Hangars {
             s += match me.at {
                 At::Away | At::Stow => 0.0,
                 At::Roll if me.cell.is_some_and(|c| self.is_berth(c).is_some()) => 6.0,
-                _ => to_stand + gate + self.roll_s(near),
+                _ => to_stand + self.roll_s(near),
             };
             if goal == Goal::Store {
                 return s;
@@ -466,12 +424,12 @@ impl Hangars {
         }
         let from = self.hulls[self.vault.own[ship]].cell;
         if let Some(b) = from.filter(|c| self.is_berth(*c).is_some()) {
-            s += self.roll_s(b) + if s > 0.0 { 0.0 } else { gate };
-        } else if lives {
+            s += self.roll_s(b);
+        } else if lives && (goal != Goal::Top || me.at != At::Box) {
             s += to_stand;
         }
         if goal == Goal::Top {
-            s = self.soonest(if self.call { 0.0 } else { s + gate }).1;
+            s = self.soonest(if self.call { 0.0 } else { s }).1;
         }
         s
     }

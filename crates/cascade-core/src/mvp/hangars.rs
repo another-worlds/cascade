@@ -22,6 +22,7 @@
 pub mod own;
 mod plan;
 mod player;
+mod room;
 mod storey;
 mod vault;
 mod wait;
@@ -32,6 +33,7 @@ use super::math::{Quat, V3, dist, lerp, smoothstep};
 use super::places::Places;
 use crate::SplitMix64;
 pub use plan::{Line, Plan, Pose, STAND, wrap};
+pub use room::Room;
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -308,6 +310,7 @@ pub struct Hangars {
     pub down: bool,
     /// The pilot's own hangar and the store of ships.
     pub vault: Vault,
+    pub room: Room,
     pub said: Said,
     pub watch: BTreeMap<&'static str, Stat>,
     /// The most ships of others in the sky at once.
@@ -332,6 +335,7 @@ impl Default for Hangars {
             call: false,
             down: false,
             vault: Vault::default(),
+            room: Room::default(),
             said: Said::default(),
             watch: BTreeMap::new(),
             peak: 0,
@@ -534,7 +538,8 @@ impl Hangars {
                 d.was = d.x;
             }
         }
-        for d in [&mut self.vault.front, &mut self.vault.back] {
+        let (v, r) = (&mut self.vault, &mut self.room);
+        for d in [&mut v.front, &mut v.back, &mut r.y, &mut r.z, &mut r.side] {
             d.was = d.x;
         }
         for h in &mut self.hulls {
@@ -860,7 +865,8 @@ impl Hangars {
         let waits = self.gates[g]
             .next
             .filter(|i| self.hulls[*i].at == At::Wait)
-            .is_some();
+            .is_some()
+            || self.awaits(g);
         match self.gates[g].coming {
             Some(PLAYER) => {
                 self.gates[g].guest = true;
@@ -951,6 +957,7 @@ impl Hangars {
                         self.hulls[i].booked = i != PLAYER;
                     }
                 }
+                None if self.gates[g].pallet && self.awaits(g) => {}
                 None if self.gates[g].pallet => self.stage(g, Stage::Up),
                 None if self.gates[g].store > 0 => {
                     self.gates[g].store -= 1;
@@ -1104,6 +1111,15 @@ impl Hangars {
 
     /// The pose of a hull between the last tick (0) and this one (1).
     pub fn pose(&self, i: usize, f: f64) -> Pose {
+        let (p, s) = (self.flat(i, f), self.shift(i, f));
+        Pose {
+            pos: [p.pos[0] + s[0], p.pos[1] + s[1], p.pos[2] + s[2]],
+            ..p
+        }
+    }
+    /// The same in the flat plan of cells: the room at its place in the storey,
+    /// the store straight behind it (`room.rs`).
+    pub(super) fn flat(&self, i: usize, f: f64) -> Pose {
         let h = &self.hulls[i];
         let level = |x: f64, y: f64, z: f64, yaw: f64, speed: f64| Pose {
             pos: [x, y + STAND, z],
@@ -1225,6 +1241,9 @@ impl Hangars {
             self.vault.front.at(f),
             self.vault.back.at(f),
             self.vault.active as f64,
+            self.room.y.at(f),
+            self.room.z.at(f),
+            self.room.side.at(f),
         ]);
         out
     }

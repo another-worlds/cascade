@@ -91,6 +91,7 @@ pub struct Private {
     pub front: f64,
     pub back: f64,
     pub vault: VaultPlan,
+    pub room: RoomPlan,
     pub posts: Vec<Post>,
     pub own: Vec<OwnPlan>,
 }
@@ -103,22 +104,39 @@ pub struct Shutter {
     pub s: f64,
 }
 
-/// The store of ships: a lane and a row of berths.
+/// The store of ships in the deep hangar: a lane along its back and a row of
+/// berths. In the flat plan of the storey: `room` says how far away it is.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct VaultPlan {
     pub name: String,
-    /// The column straight behind the back gate, and how many there are.
-    pub door: usize,
-    pub cols: usize,
-    pub pitch: f64,
+    /// The middles of the berths, x, the one nearest to the stand first.
+    pub berths: Vec<f64>,
     pub lane: f64,
     pub row: f64,
-    /// The room, place-local.
-    pub x: [f64; 2],
-    pub z: [f64; 2],
-    pub ceiling: f64,
     pub roll: Pace,
+}
+
+/// The room that carries the ship between the storey and the deep hangar.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct RoomPlan {
+    /// Half its floor, x and z, round the stand, and its height.
+    pub half: [f64; 2],
+    pub h: f64,
+    /// Metres down the shaft, then metres to the north along the bridge.
+    pub down: f64,
+    pub along: f64,
+    pub pace_y: Pace,
+    pub pace_z: Pace,
+    /// Seconds: the locks at both ends, the walls, the door to the stairs.
+    pub lock_s: i64,
+    pub wall_s: f64,
+    pub side_s: f64,
+    /// How long an empty room waits on top for whoever called it.
+    pub stay_s: i64,
+    /// Where one stands at its door in the hall of the stairs, eyes.
+    pub landing: V3,
 }
 
 /// A ship terminal: the middle of its screen.

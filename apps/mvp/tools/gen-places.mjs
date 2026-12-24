@@ -241,13 +241,23 @@ function buildStorey(P) {
   const x0 = colX(0) - grid.pitch / 2, x1 = colX(grid.cols - 1) + grid.pitch / 2, [back, a0, a1, south] = grid.edges;
   const is = (list, c, r) => list.some((q) => q[0] === c && q[1] === r);
   const rooms = [{min: [x0, Y0, a0], max: [x1, ceiling, a1]}], boxes = [];
-  // The pilot's own hangar: two boxes in one, round the stairs; the store of ships behind it, its gate and its window (ADR 0099).
-  const {own} = STOREY, {stand, hall, vault, gate: door, front, back: line} = PORT.private, sx = colX(stand[0]), ox0 = sx - STOREY.half, ox1 = colX(hall[0]) + STOREY.half;
-  const dx0 = sx - door.w / 2, dx1 = sx + door.w / 2, [w0, w1] = own.wall, [px0, px1, py0, py1] = own.pane, [vx0, vx1, vy0, vy1] = own.view;
+  // The pilot's hall by the stairs, beside it the shaft of the room that rides, behind it the way to the lift (ADR 0099, ADR 0103).
+  const {own} = STOREY, {stand, hall, gate: door, front} = PORT.private, sx = colX(stand[0]), ox0 = sx - STOREY.half, ox1 = colX(hall[0]) + STOREY.half;
+  const dx0 = sx - door.w / 2, dx1 = sx + door.w / 2, [w0, w1] = own.wall, [px0, px1, py0, py1] = own.pane;
   rooms.push({min: [ox0, Y0, back], max: [ox1, ceiling, a0 + 0.01]});
-  rooms.push({min: [vault.x[0], Y0, vault.z[0]], max: [vault.x[1], vault.ceiling, vault.z[1]]});
-  rooms.push({min: [dx0, Y0, vault.z[1] - 0.01], max: [dx1, Y0 + door.h, back + 0.01]});
-  rooms.push({min: [vx0, Y0 + vy0, vault.z[1] - 0.01], max: [vx1, Y0 + vy1, back + 0.01]});
+  // Down from it: an opening as wide as the storey's box, the wide shaft, the ring, the deep hangar with its bay, the balcony and its lift.
+  const {well, shaft, lift: ride, floor: FD} = DEEP, sz = grid.rows[stand[1]], [hx0, hz0, hx1, hz1] = DEEP.hall, [bx0, bz0, bx1, bz1] = DEEP.balcony;
+  rooms.push({min: [ox0, shaft.top - 0.01, back], max: [own.line - 0.3, Y0 + 0.01, w0]});
+  rooms.push({min: [sx - shaft.half[0], well.top - 0.01, sz - shaft.half[1]], max: [sx + shaft.half[0], shaft.top, sz + shaft.half[1]]});
+  rooms.push({min: [well.at[0] - well.r, -420, well.at[1] - well.r], max: [well.at[0] + well.r, well.top, well.at[1] + well.r]});
+  rooms.push({min: [hx0, FD, hz0], max: [hx1, FD + DEEP.h, hz1]});
+  rooms.push({min: [DEEP.bay[0], FD - DEEP.pit, DEEP.bay[1]], max: [DEEP.bay[2], FD + 0.01, DEEP.bay[3] + 0.01]});
+  rooms.push({min: [DEEP.bay[0], FD - DEEP.pit, DEEP.bay[3] - 0.01], max: [DEEP.bay[2], FD + PORT.private.room.h + 0.7, well.at[1] - well.r + 0.01]});
+  rooms.push({min: [bx0, FD, bz0 - 0.01], max: [bx1, FD + DEEP.balcony_h, bz1]});
+  const [rx0, rz0, rx1, rz1] = ride.car, wallz = 0.3;
+  rooms.push({min: [ride.lobby[0], Y0, ride.lobby[1]], max: [ride.lobby[2], Y0 + ride.lobby_h, ride.lobby[3]]});
+  rooms.push({min: [ride.passage[0], Y0, ride.passage[1]], max: [ride.passage[2], Y0 + ride.lobby_h, back + 0.01]});
+  rooms.push({min: [rx0 - wallz, well.top - 0.01, ride.lobby[3] - 0.01], max: [rx1 + wallz, Y0 + ride.h + 0.6, rz1 + 0.4]});
   for (const row of [0, 3]) for (let c = 0; c < grid.cols; c++) {
     if (is(grid.solid, c, row)) continue;
     if (is([stand, hall], c, row)) { boxes.push({c, row, x: colX(c), own: true}); continue; }
@@ -266,13 +276,20 @@ function buildStorey(P) {
   const [kx0, kz0, kx1, kz1] = people.core;
   rooms.push({min: [kx0, Y0, kz0], max: [kx1, ceiling, kz1]});
   cutPlace(P, rooms, (s) => ['quay', 'mass', 'floor'].includes(s.kind) && !s.far, 1.3);
+  buildDeep(P, put);
 
   // The hangars' floors that move: the core's ground for a ship, drawn and stood on by src/hangars.mjs.
   for (const s of shafts) P.solid('floor', [s.min[0], deck - 0.8, s.min[1]], [s.max[0], deck, s.max[1]], {id: `${s.pad}_lift`, hidden: true, lift: s.id});
-  P.floor('city_storey_floor', x0, back, x1, south, Y0);
-  P.floor('city_vault_floor', vault.x[0], vault.z[0], vault.x[1], back, Y0);
-  P.room('city_own', 'hangar', [ox0, Y0, back], [ox1, ceiling, w0], {name: PORT.private.name});
-  P.room('city_vault', 'hangar', [vault.x[0], Y0, vault.z[0]], [vault.x[1], vault.ceiling, back], {name: vault.name});
+  // The storey's floor goes round the opening of the room; the room brings its own.
+  P.floor('city_storey_floor', x0, a0, x1, south, Y0);
+  P.floor('city_storey_floor_w', x0, back, ox0, a0, Y0);
+  P.floor('city_storey_floor_s', ox0, w0, x1, a0, Y0);
+  P.floor('city_storey_floor_e', own.line - 0.3, back, x1, w0, Y0);
+  P.floor('city_storey_way', ride.passage[0], ride.passage[1], ride.passage[2], back, Y0);
+  P.floor('city_storey_lobby', ride.lobby[0], ride.lobby[1], ride.lobby[2], ride.lobby[3], Y0);
+  P.floor('city_storey_gallery', people.gallery[0], people.gallery[1], people.gallery[2], people.car[1], Y0 + people.gallery_y);
+  P.room('city_hall_own', 'hangar', [own.line, Y0, back], [ox1, ceiling, w0], {name: 'Холл · к личному ангару'});
+  P.room('city_own_way', 'hangar', [ride.lobby[0], Y0, ride.lobby[1]], [ride.lobby[2], Y0 + ride.lobby_h, back], {name: 'Проход к лифту'});
   P.room('city_storey', 'hangar', [x0, Y0, back], [x1, ceiling, south], {name: 'Этаж боксов'});
   // What holds the ceiling, the beams over the boxes' mouths.
   const {z: colZ, half: ch} = STOREY.columns;
@@ -288,9 +305,13 @@ function buildStorey(P) {
   put('mass', [px0, Y0, w0], [px1, Y0 + py0, w1]);
   put('mass', [px0, Y0 + py1, w0], [px1, ceiling, w1]);
   put('glass', [px0, Y0 + py0, front - 0.05], [px1, Y0 + py1, front + 0.05]);
-  put('glass', [vx0, Y0 + vy0, line - 0.05], [vx1, Y0 + vy1, line + 0.05]);
+  // The wall to the shaft of the room: its windows are hard, its door is src/hangars/deep.mjs's.
+  const [lz0, lz1] = DEEP.landing.z, wl = own.line - 0.3, wr = own.line + 0.3;
+  put('mass', [wl, Y0, back], [wr, ceiling, lz0]);
+  put('mass', [wl, Y0, lz1], [wr, ceiling, people.core[1] + 0.01]);
+  put('mass', [wl, Y0 + DEEP.landing.h, lz0], [wr, ceiling, lz1]);
   // What stands in the boxes.
-  for (const b of boxes) for (const t of STOREY.kinds[STOREY.pick[`${b.c},${b.row}`]]) {
+  for (const b of boxes) for (const t of STOREY.kinds[STOREY.pick[`${b.c},${b.row}`]] ?? []) {
     const z = t.u.map((u) => (b.row ? south - u : back + u));
     put('thing', [b.x + t.x[0], Y0, z[0]], [b.x + t.x[1], Y0 + t.h, z[1]]);
   }
@@ -307,7 +328,8 @@ function buildStorey(P) {
   for (const x of [gx0, gx1 - 0.08]) put('railing', [x, gy, gz0], [x + 0.08, gy + 1.1, gz1]);
   const T = 0.3, {rise, tread, from, wide} = people.stairs, [dz0, dz1] = people.doors, [ex0, ex1] = people.out;
   put('mass', [kx0, Y0, kz0], [kx1, ceiling, kz0 + T]);
-  for (const x of [kx0, kx1 - T]) {
+  put('mass', [kx0, Y0, kz0 + T], [kx0 + T, ceiling, kz1]); // to the shaft of the room the stairs have no door
+  for (const x of [kx1 - T]) {
     put('mass', [x, Y0, kz0 + T], [x + T, ceiling, dz0]);
     put('mass', [x, Y0, dz1], [x + T, ceiling, kz1]);
     put('mass', [x, Y0 + 2.2, dz0], [x + T, ceiling, dz1]);
@@ -331,11 +353,36 @@ function buildStorey(P) {
   // A wall between the flights and a rail along the landing's edge.
   put('railing', [kx0 + T + wide, Y0, end + tread], [kx1 - T - wide, gy + 1.1, from]);
   put('railing', [kx0 + T + wide, gy, from - 0.06], [kx1 - T, gy + 1.1, from]);
-  // The own hangar has what a hangar has: a freight lift and the repair post.
-  P.terminal('city_cargo_b1', 'cargo', [sx - 9, Y0, 9.5], [1, 0, 0], `Грузовой лифт · ${PORT.private.name}`, {platform: [4, 8], floor: Y0});
-  P.terminal('city_repair_b1', 'repair', [kx0 - 0.3, Y0 + 1.3, 8], [-1, 0, 0], 'Ремонт', {floor: Y0});
   /** Where the deck, the pads and the ground are no floor for the body. */
   return shafts.map((s) => [...s.min, ...s.max]).concat([[cx0, cz0, cx1, cz1]]).map(v2);
+}
+
+/** The deep hangar at the bottom of the ring shaft (ADR 0103): floors, what stands in it, the balcony; what moves is src/hangars/deep.mjs's. */
+function buildDeep(P, put) {
+  const FD = DEEP.floor, [x0, z0, x1, z1] = DEEP.hall, [b0, bz, b1] = DEEP.bay, [c0, cz0, c1, cz1] = DEEP.balcony, {lift, shelf} = DEEP;
+  P.floor('city_deep_west', x0, z0, b0, z1, FD);
+  P.floor('city_deep_north', b0, z0, b1, bz, FD);
+  P.floor('city_deep_east', b1, z0, x1, z1, FD);
+  P.floor('city_deep_balcony', c0, cz0, c1, cz1, FD);
+  P.floor('city_deep_pit', b0, bz, b1, z1, FD - DEEP.pit);
+  // Three steps out of the pit, in its corner.
+  for (let i = 0; i < 3; i++) put('stairs', [b1 - 1.4, FD - DEEP.pit, bz + 0.02 + i * 0.42], [b1, FD - DEEP.pit + (3 - i) * 0.375, bz + 0.44 + i * 0.42]);
+  P.room('city_deep', 'hangar', [x0, FD, z0], [x1, FD + DEEP.h, z1], {name: PORT.private.name});
+  P.room('city_balcony', 'hangar', [c0, FD, cz0], [c1, FD + DEEP.balcony_h, cz1], {name: 'Балкон над колодцем'});
+  for (const {box: b} of DEEP.things) put('thing', [b[0], FD + b[1], b[2]], [b[3], FD + b[4], b[5]]);
+  // The posts of the hall stand out of its walls by half a metre, the crane's lie high.
+  put('beam', [shelf[0], FD + shelf[4], shelf[1]], [shelf[2], FD + shelf[4] + 0.5, shelf[3]]);
+  for (const [x, z] of [[shelf[0] + 0.5, shelf[1] + 0.5], [shelf[0] + 0.5, shelf[3] - 2], [shelf[2] - 8, shelf[1] + 0.5]]) put('column', [x - 0.25, FD, z - 0.25], [x + 0.25, FD + shelf[4], z + 0.25]);
+  // The balcony's rails, with a gap where the lift is.
+  const rail = (a, b) => put('railing', [a[0], FD, a[1]], [b[0], FD + 1.1, b[1]]), t = 0.06;
+  rail([c0, cz1 - t], [lift.car[0] - 0.12, cz1 + t]); rail([lift.car[2] + 0.12, cz1 - t], [c1, cz1 + t]);
+  rail([c0 - t, -34.6], [c0 + t, cz1]); rail([c1 - t, -31], [c1 + t, cz1]);
+  const [bx, , row] = [PORT.private.vault.berths, 0, PORT.private.vault.row - PORT.private.room.along], w = PORT.pallet.w / 2 + 0.25, l = PORT.pallet.l / 2 + 0.25;
+  for (const x of bx) { put('thing', [x + w + 0.4, FD, row - 1], [x + w + 0.9, FD + 2.1, row + 0.2]); put('stairs', [x - 4, FD, row + l + 0.7], [x + 4, FD + 0.34, row + l + 1.2]); }
+  // What a hangar has: a freight lift, the repair post by the ship, a bench to build at.
+  P.terminal('city_cargo_b1', 'cargo', [90, FD, -67], [-1, 0, 0], `Грузовой лифт · ${PORT.private.name}`, {platform: [8, 6], floor: FD});
+  P.terminal('city_repair_b1', 'repair', [38.5, FD + 1.3, -38.76], [0, 0, -1], 'Ремонт', {floor: FD});
+  P.terminal('city_bench_b1', 'bench', [86.4, FD + 1.1, -94.6], [0, 0, 1], `Верстак · ${PORT.private.name}`, {floor: FD});
 }
 
 // ---------- the city ----------
@@ -478,6 +525,7 @@ const RING = JSON.parse(readFileSync(resolve(here, '../models/ring.json'), 'utf8
 // The storey of boxes under the hangars А1 and А2 (ADR 0098): its cells come from the core's plan, what stands in it from the model's.
 const PORT = JSON.parse(readFileSync(resolve(here, '../../../crates/cascade-core/data/mvp-hangars.json'), 'utf8'));
 const STOREY = JSON.parse(readFileSync(resolve(here, '../models/storey.json'), 'utf8'));
+const DEEP = JSON.parse(readFileSync(resolve(here, '../models/deep.json'), 'utf8')); // the ring shaft and the deep hangar (ADR 0103)
 const DOCK = JSON.parse(readFileSync(resolve(here, '../models/dock.json'), 'utf8'));
 /** Two people who talk, turned to each other: [x, z] twice, their poses and figures. */
 const pair = (a, b, pa, pb, fa, fb) => { const y = Math.atan2(a[0] - b[0], a[1] - b[1]); return [[...a, y, pa, fa], [...b, y + Math.PI, pb, fb]]; };
@@ -1709,6 +1757,11 @@ const data = {
       built: {rx: 11800, rz: 11000, cx: 0, cz: 0, arid: 14500},
       // No floor for the body here: the hangars' floors that move, the lift to the storey of boxes (src/game/frames.mjs).
       holes: city.holes,
+      // The people's lifts under the port, for the map of the wristband (src/wrist/map/walk.mjs): `pass` is their door.
+      lifts: [
+        {car: STOREY.people.car, pass: [STOREY.people.car[0], STOREY.people.car[1] - 0.4, STOREY.people.car[2], STOREY.people.car[1]], floors: [CITY_Y, r2(STOREY.y + STOREY.people.gallery_y)], names: ['Палуба · ангары', 'Холл · этаж боксов'], speed: STOREY.people.v},
+        {car: DEEP.lift.car, pass: [DEEP.lift.car[0], DEEP.lift.car[1] - 0.4, DEEP.lift.car[2], DEEP.lift.car[1]], floors: [STOREY.y, DEEP.floor], names: ['Холл · хаб', 'Личный ангар'], speed: DEEP.lift.v},
+      ],
     },
   }),
   station: pack(station.P, {

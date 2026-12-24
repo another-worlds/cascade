@@ -31,7 +31,7 @@ impl Hangars {
         if c < main {
             Self::lane(self.at_cell(c))
         } else {
-            c < main + self.plan.private.vault.cols
+            c < self.berth(0)
         }
     }
     /// A box of the port: not rock, not a lift, not a lane, not the pilot's
@@ -82,10 +82,7 @@ impl Hangars {
     /// Behind the stand of the own hangar lies the lane of the store.
     fn beside(&self, c: usize) -> Vec<(usize, usize)> {
         let (cols, main) = (self.plan.grid.cols, self.main_cells());
-        let (n, door) = (
-            self.plan.private.vault.cols,
-            self.plan.private.vault.door + main,
-        );
+        let (n, door) = (self.berths(), self.door());
         let mut side = Vec::new();
         if c < main {
             let [x, z] = self.at_cell(c);
@@ -106,16 +103,15 @@ impl Hangars {
             if c == self.stand() && n > 0 {
                 side.push((door, 1));
             }
-        } else if c < main + n {
-            if c > main {
+        } else if c <= door + n {
+            if c > door {
                 side.push((c - 1, 0));
-            }
-            if c + 1 < main + n {
-                side.push((c + 1, 0));
-            }
-            side.push((c + n, 1));
-            if c == door {
+                side.push((c + n, 1));
+            } else {
                 side.push((self.stand(), 1));
+            }
+            if c < door + n {
+                side.push((c + 1, 0));
             }
         } else {
             side.push((c - n, 1));
@@ -203,7 +199,8 @@ impl Hangars {
         let (Some(e), b) = (env.eyes, self.plan.pallet) else {
             return false;
         };
-        if e[1] > self.plan.top + 3.0 || e[1] < self.plan.floor {
+        let up = e[1] - (p[1] - STAND);
+        if !(-0.4..3.0).contains(&up) {
             return false;
         }
         let d = [e[0] - p[0], e[2] - p[2]];
@@ -239,14 +236,15 @@ impl Hangars {
             return;
         }
         let dir = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
-        let p = self.pose(i, 1.0).pos;
-        // Nobody walks in the store of ships: its rollers are faster.
-        let own = &self.plan.private;
-        let deep = self.hulls[i].legs.iter().any(|q| q[1] < own.back);
-        let pace = if deep { own.vault.roll } else { self.plan.roll };
+        let p = self.flat(i, 1.0).pos;
+        let pace = if self.is_deep(i) {
+            self.plan.private.vault.roll
+        } else {
+            self.plan.roll
+        };
         let run = self.hulls[i].run;
         let far = (run.v * run.v / (2.0 * pace.a) + 1.5).min(l - run.x);
-        let halt = self.in_the_way(p, dir, far, env);
+        let halt = self.in_the_way(self.pose(i, 1.0).pos, dir, far, env);
         let go = !halt && !self.shut_ahead(p, dir, far);
         self.hulls[i].run.to(l, pace, go);
         self.hulls[i].halt = halt;
@@ -255,7 +253,7 @@ impl Hangars {
 
     /// Give back the cells that the pallet has left behind.
     fn leave_cells(&mut self, i: usize) {
-        let (p, b) = (self.pose(i, 1.0).pos, self.plan.pallet);
+        let (p, b) = (self.flat(i, 1.0).pos, self.plan.pallet);
         let to = self.hulls[i].cell;
         // A cell still ahead lies on a leg to come.
         let legs = self.hulls[i].legs.clone();

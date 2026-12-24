@@ -1,7 +1,7 @@
-// What the pilot's own hangar has (ADR 0099): the two gates of its stand, the
-// panes of its long windows, the cabinets of the ship terminals, and the
-// pilot's other ships, each in its own paint. The core says how far a gate is
-// open and where a ship stands (`hangar_poses()`, `own_poses()`); the screens
+// What belongs to the pilot under the port (ADR 0099): the gate of the storey to
+// the room that rides (deep.mjs), the panes of the hall's windows, the cabinets
+// of the ship terminals, and the pilot's other ships, each in its own paint. The
+// core says how far a gate is open and where a ship stands (`hangar_poses()`, `own_poses()`); the screens
 // of the terminals are terminal.mjs. Metres of the place `city`.
 import * as THREE from 'three';
 import PLAN from '../../../../crates/cascade-core/data/mvp-hangars.json';
@@ -52,6 +52,13 @@ function buildPane([x0, x1, y0, y1], z) {
   return m;
 }
 
+/** A pane across the hall's window to the shaft of the room: [z0, z1, y0, y1] on the line `OWN.line`. */
+function buildSight([z0, z1, y0, y1]) {
+  const m = buildPane([z0, z1, y0, y1], 0);
+  m.rotation.y = Math.PI / 2; m.position.set(OWN.line, FLOOR + (y0 + y1) / 2, (z0 + z1) / 2);
+  return m;
+}
+
 /** The cabinet of a ship terminal, it stands on the floor: a foot, a plate round the screen, a hood with a lamp, a shelf, the word over it. */
 function buildCabinet(q) {
   const [w, h] = SCREEN, group = new THREE.Group(), p = painter(), lit = painter();
@@ -74,10 +81,10 @@ function buildCabinet(q) {
 
 /** The still and the moving parts of the hangar; `root` is the storey's, `deck` what stands on the floor above. */
 export function buildOwn(root, deck) {
-  const front = buildGate('front', HOME.front, 1), back = buildGate('back', HOME.back, -1);
-  root.add(front.group, back.group, buildPane(OWN.pane, HOME.front), buildPane(OWN.view, HOME.back));
-  for (const q of HOME.posts) (q.pos[1] > 0 ? deck : root).add(buildCabinet(q));
-  return {front, back};
+  const front = buildGate('front', HOME.front, 1);
+  root.add(front.group, buildPane(OWN.pane, HOME.front), ...OWN.sight.map((q) => buildSight(q)));
+  for (const q of HOME.posts) (q.pos[1] > 0 || q.pos[1] < -60 ? deck : root).add(buildCabinet(q));
+  return {front};
 }
 
 /** The name of a ship on both of its pods. */
@@ -123,7 +130,7 @@ export function createOwn({core, game, view, region, swapped}) {
       s.shell.userData.at = s;
       // Those under the deck are seen only from there.
       const d = dist(s.pos, eye);
-      s.shell.visible = !s.lives && (s.at ? storey && d < 160 : d < 3_000);
+      s.shell.visible = !s.lives && (s.at ? storey && d < 190 : d < 3_000);
     }
   }
   /** A hull that was left outside is hard for the body, on whatever ground it stands. */

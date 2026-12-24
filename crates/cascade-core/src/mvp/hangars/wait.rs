@@ -5,11 +5,20 @@
 use super::*;
 
 /// Seconds of one straight piece from standstill to standstill.
-fn leg(l: f64, p: plan::Pace) -> f64 {
+pub(super) fn leg(l: f64, p: plan::Pace) -> f64 {
     if l < p.v * p.v / p.a {
         2.0 * (l.max(0.0) / p.a).sqrt()
     } else {
         l / p.v + p.v / p.a
+    }
+}
+
+/// The same for the rest of a piece at the speed of now.
+pub(super) fn rest(l: f64, v: f64, p: plan::Pace) -> f64 {
+    if l > 0.0 && v > 0.0 {
+        l / p.v + p.v / p.a * 0.5
+    } else {
+        leg(l, p)
     }
 }
 
@@ -44,8 +53,8 @@ impl Hangars {
     }
 
     /// Seconds until the pilot's ship would stand on top of this gate, if it
-    /// may leave its stand in `after` seconds.
-    pub(super) fn up_in(&self, g: usize, after: f64) -> f64 {
+    /// is called in `call` seconds and may leave its stand in `after`.
+    pub(super) fn up_in(&self, g: usize, call: f64, after: f64) -> f64 {
         let (gate, me) = (&self.gates[g], &self.hulls[PLAYER]);
         let takes = |s: Stage| self.takes(s.id());
         let left = |s: Stage| (takes(s) - self.lasts(g) as f64).max(0.0);
@@ -112,7 +121,8 @@ impl Hangars {
         for _ in 0..24 {
             stage = match stage {
                 Stage::Top => {
-                    let below = t.max(if other { ahead } else { front });
+                    // The floor goes down for a called ship at once.
+                    let below = t.max(if other { ahead } else { call });
                     match coming {
                         // It is near: it lands first (`gate_top`).
                         Some(eta) if eta - below <= self.turnaround() => {
@@ -163,21 +173,38 @@ impl Hangars {
         t
     }
 
-    /// The gate where the pilot's ship is on top soonest, and when.
+    /// The gate where the pilot's ship is on top soonest, and when. `after`:
+    /// seconds until it stands in the room, if it does not yet.
     pub(super) fn soonest(&self, after: f64) -> (usize, f64) {
         let me = &self.hulls[PLAYER];
         if self.call && me.leaving && matches!(me.at, At::Roll | At::Wait | At::Pallet) {
-            return (me.gate, self.up_in(me.gate, after));
+            return (me.gate, self.up_in(me.gate, 0.0, after));
         }
+        // The room takes the ship up to the storey first.
+        let call = after;
+        let after = if me.at == At::Box && after == 0.0 {
+            self.room_up_s()
+        } else {
+            after + self.room_trip_s()
+        };
         // A full magazine under a gate takes no pallet from below.
         let full =
             |g: &usize| self.gates[*g].next.is_none() && self.gates[*g].store >= self.plan.magazine;
         let all = (0..self.gates.len()).all(|g| full(&g));
         (0..self.gates.len())
             .filter(|g| all || !full(g))
-            .map(|g| (g, self.up_in(g, after)))
+            .map(|g| (g, self.up_in(g, call, after)))
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .unwrap_or((0, 0.0))
+    }
+
+    /// Is the called ship on its way to this gate? Then its floor waits below.
+    pub(super) fn awaits(&self, g: usize) -> bool {
+        self.call
+            && (self.gates[g].next == Some(PLAYER)
+                || self.gates[g].next.is_none()
+                    && self.hulls[PLAYER].at == At::Box
+                    && self.soonest(0.0).0 == g)
     }
 
     /// Does the pilot's ship wait for this gate, or for any? Then no more ships

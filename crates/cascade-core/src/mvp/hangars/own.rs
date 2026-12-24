@@ -280,7 +280,9 @@ impl World {
         let gate = || h.plan.gates[hull.gate].name.clone();
         match hull.at {
             At::Stow => format!("хранилище, место {}", h.box_name(hull.cell.unwrap_or(0))),
-            At::Box => "личный ангар".into(),
+            At::Box if h.room_docked() => "личный ангар".into(),
+            At::Box if h.room_on_top() => "на платформе, этаж боксов".into(),
+            At::Box => "едет на платформе".into(),
             At::Wait => format!("у подъёмника {}", gate()),
             At::Roll => match hull.cell {
                 Some(c) if h.is_berth(c).is_some() => "едет в хранилище".into(),
@@ -369,6 +371,48 @@ impl World {
         Ok(json!({}))
     }
 
+    /// `hangar_room {to: top | dock}`: the room without a ship, or with whoever
+    /// stands in it. From a ship terminal or from the panel in the room.
+    pub(super) fn own_room(&mut self, a: &Value) -> Res<Value> {
+        let p = self.actor_pos(a)?;
+        let frame = (self.places.get(&self.hangar.plan.place))
+            .map(|x| x.frame.clone())
+            .ok_or("здесь нет ангаров")?;
+        let env = Env {
+            eyes: Some(frame.to_local(p)),
+            ..Env::default()
+        };
+        let door = self.hangar.plan.private.room.landing;
+        let at_door = env.eyes.is_some_and(|e| dist(e, door) < 4.0);
+        if !at_door && !self.hangar.in_room(&env) {
+            self.own_post(a)?;
+        }
+        let h = &mut self.hangar;
+        let up = match a["to"].as_str() {
+            Some("top") => true,
+            Some("dock") => false,
+            _ => return Err("нет to: top или dock".into()),
+        };
+        if h.vault.order.is_some() || h.call {
+            return Err("платформа занята заказом: дождитесь его или отмените".into());
+        }
+        if up && h.room_on_top() || !up && h.room_docked() {
+            return Err("платформа уже здесь".into());
+        }
+        let wait = if up {
+            h.room_up_s() - h.plan.private.gate.s
+        } else {
+            h.room_down_s()
+        };
+        // On top it waits for whoever called it, then goes home by itself.
+        h.room.hold = if up {
+            h.tick + (wait as i64 + h.plan.private.room.stay_s) * HZ
+        } else {
+            0
+        };
+        Ok(json!({"wait_s": wait.round()}))
+    }
+
     /// The pilot's ships for the terminal, a few times a second.
     pub fn own_json(&self) -> Value {
         let h = &self.hangar;
@@ -384,7 +428,8 @@ impl World {
             json!({"ship": o.ship, "goal": o.goal, "for_s": (h.tick - o.since) / HZ, "wait_s": s.round()})
         });
         json!({
-            "ships": ships, "active": v.active, "order": order, "why": v.why,
+            "ships": ships, "active": v.active, "order": order, "why": v.why.or(h.room.why),
+            "room": h.room_json(),
             "front": v.front.x, "back": v.back.x,
             "berths": (0..h.berths()).map(|b| h.cells[h.berth(b)].and_then(|i| {
                 v.own.iter().position(|x| *x == i)

@@ -340,7 +340,7 @@ export async function createView(world, places, opts = {}) {
     renderer.info.reset();
     if (wasBuried && !buried) updateSky(lastCam);
     wasBuried = buried;
-    const away = buried ? [atmo.group, planet.group, moon.group, clouds.group, stars.group, belt.group, ...Object.entries(built).filter(([id]) => id !== 'city').map(([, b]) => b.group), ...built.city.group.children.filter((c) => !c.userData.under)].filter((o) => o.visible) : sealed ? [atmo.group, planet.group, moon.group, clouds.group, stars.group, belt.group, ...Object.entries(built).filter(([id]) => id !== 'station').map(([, b]) => b.group), ...built.station.group.children.filter((c) => !c.userData.ring), ...ship.group.position.length() > 400 ? [ship.group] : []].filter((o) => o.visible) : [];
+    const away = buried ? [atmo.group, planet.group, moon.group, clouds.group, stars.group, belt.group, ...Object.entries(built).filter(([id]) => id !== 'city').map(([, b]) => b.group), ...built.city.group.children.filter((c) => !c.userData.under && (c.position.y > -5 || c.name.startsWith('tram')))].filter((o) => o.visible) : sealed ? [atmo.group, planet.group, moon.group, clouds.group, stars.group, belt.group, ...Object.entries(built).filter(([id]) => id !== 'station').map(([, b]) => b.group), ...built.station.group.children.filter((c) => !c.userData.ring), ...ship.group.position.length() > 400 ? [ship.group] : []].filter((o) => o.visible) : [];
     for (const o of away) o.visible = false;
     seen.before();
     if (seen.info.back) updateSky(lastCam);

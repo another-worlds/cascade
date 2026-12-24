@@ -4,9 +4,10 @@
 
 Two lanes under a deck held by a row of posts, a row of boxes on both sides,
 the two shafts of the floors that are lifts, and the people's way down: the
-shaft of their lift, a gallery under the ceiling, stairs. Round the stairs lies
-the pilot's own hangar, two boxes in one: the stand of the ship and the half to
-live in; behind it the store of ships (ADR 0099). The cells come from crates/cascade-core/data/mvp-hangars.json, what
+shaft of their lift, a gallery under the ceiling, stairs. By the stairs lies
+the hall of the pilot (ADR 0099, ADR 0103): beside it the shaft of the room that
+rides to the deep hangar, behind it a passage to the lift that goes there too. The
+room, the ring shaft and the deep hangar are make_well.py and make_deep.py. The cells come from crates/cascade-core/data/mvp-hangars.json, what
 stands in the boxes from storey.json; gen-places.mjs makes the colliders from
 the same two files. What moves (floors, lids, gates, pallets, ships, the car) is drawn
 by src/hangars.mjs. x and z are the city's metres, y 0 is the storey's floor.
@@ -21,6 +22,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from dress import Dress, Side, grid  # noqa: E402
+from hangar_dress import lamp, panels, plates, window  # noqa: E402
 
 PORT = json.load(open(os.path.join(HERE, '../../../crates/cascade-core/data/mvp-hangars.json'), encoding='utf8'))
 PLAN = json.load(open(os.path.join(HERE, 'storey.json'), encoding='utf8'))
@@ -34,6 +36,7 @@ HALF, HEAD, GAP = PLAN['half'], PLAN['head'], .15
 WAY = PLAN['people']
 GY = WAY['gallery_y']
 OWN, HOME = PORT['private'], PLAN['own']
+DEEP = json.load(open(os.path.join(HERE, 'deep.json'), encoding='utf8'))
 
 
 def col(c):
@@ -41,58 +44,6 @@ def col(c):
 
 
 X0, X1 = col(0) - PITCH / 2, col(GRID['cols'] - 1) + PITCH / 2
-
-
-def panels(k, w, a, b, y0, y1, n, low=4.4):
-    """A big plain wall: ribs, a tall panel over a darker foot, a belt with a lit line, a run of pipes at the top."""
-    r = k.r
-    w.box(a, b, y0, y1 + .3, .5, .6, 'dark', 0)
-    for i in range(n + 1):
-        t = max(a + .18, min(b - .18, a + (b - a) * i / n))
-        w.box(t - .18, t + .18, y0, y1, .02, .5, 'dark', .03)
-    for i in range(n):
-        s, e = a + (b - a) * i / n + .22, a + (b - a) * (i + 1) / n - .22
-        if e - s < .4:
-            continue
-        w.box(s, e, y0 + .1, y0 + 1.0, .1, .4, 'dark', .03)
-        c = r.random()
-        if c < .62:
-            m = r.choice(['wall', 'wall', 'pale'])
-            q = max(1, round((e - s) / 2.4))
-            for j in range(q):
-                w.box(s + (e - s) * j / q + .02, s + (e - s) * (j + 1) / q - .02, y0 + 1.05, y0 + low - .1, .14, .4, m, .04)
-        elif c < .84:
-            y = y0 + 1.3
-            while y < y0 + low - .4:
-                rr = r.choice([.08, .12, .17])
-                w.tube((s - .2, y + rr, .3), (e + .2, y + rr, .3), rr, r.choice(['steel', 'brass', 'pale', 'teal', 'orange']), n=10, caps=False)
-                y += 2 * rr + r.uniform(.12, .3)
-        else:
-            w.box(s, e, y0 + 1.05, y0 + low - .1, .2, .4, 'dark', .02)
-            for j in range(6):
-                w.box(s + .15, e - .15, y0 + 1.4 + j * .42, y0 + 1.6 + j * .42, .1, .24, 'steel', .01)
-        if y1 - y0 > low + 2:
-            w.box(s, e, y0 + low + .45, y1 - 1.5, .16, .4, r.choice(['wall', 'wall', 'pale', 'dark']), .05)
-    if y1 - y0 > low + 2:
-        w.box(a, b, y0 + low, y0 + low + .36, -.04, .5, 'dark', .04)
-        for y, rr, m in ((y1 - 1.15, .16, 'steel'), (y1 - .72, .1, 'brass'), (y1 - .35, .14, 'teal')):
-            w.tube((a, y, .26), (b, y, .26), rr, m, n=10, caps=False)
-
-
-def plates(k, x0, z0, x1, z1, size=3.9):
-    n, m = max(1, round((x1 - x0) / size)), max(1, round((z1 - z0) / size))
-    k.box((x0 - .3, -.2, z0 - .3), (x1 + .3, -.1, z1 + .3), 'dark', 0)
-    for i in range(n):
-        for j in range(m):
-            k.box((x0 + (x1 - x0) * i / n + .008, -.06, z0 + (z1 - z0) * j / m + .008), (x0 + (x1 - x0) * (i + 1) / n - .008, 0, z0 + (z1 - z0) * (j + 1) / m - .008), 'plate', .012)
-
-
-def lamp(k, x, z, y, mat, L=3.0, along='x', w=.3, power=0, reach=24):
-    a, b = (L / 2, w) if along == 'x' else (w, L / 2)
-    k.box((x - a - .12, y, z - b - .12), (x + a + .12, y + .3, z + b + .12), 'dark', .03)
-    k.box((x - a, y - .04, z - b), (x + a, y, z + b), mat, 0)
-    if power:
-        k.lamp((x, y - 1.6, z), 0xffc98a if mat == 'warm' else 0xdcebff, power, reach)
 
 
 EYES = [(x, y, z) for x in range(int(X0) + 4, int(X1), 12) for z in (19, 29, 40, 52, 62) for y in (1.65, 6)]
@@ -238,8 +189,8 @@ def stands(k, c, row):
         k.thing({'type': t['type'], 'box': [x + t['x'][0], 0, u[0], x + t['x'][1], t['h'], u[1]], 'face': f})
 
 
-def tower(k, s, x):
-    """The wall of the stairs seen from the own hangar: panels in three heights, the door."""
+def tower(k, s, x, door=True):
+    """The wall of the stairs seen from the hall, with their door, or from the shaft of the room, blind."""
     kx0, kz0, kx1, kz1 = WAY['core']
     v = Side(k, [kx1, 0, kz0, kx0, TOP, kz1], s)
     d0, d1 = WAY['doors']
@@ -248,6 +199,11 @@ def tower(k, s, x):
         v.box(p + .04, q - .04, 1.05, 4.3, .02, .28, 'wall', .03)
         v.box(p + .04, q - .04, 4.8, TOP, .02, .28, 'pale' if p == 6.0 else 'wall', .03)
     v.box(kz0, kz1, 4.3, 4.8, -.03, .28, 'dark', .02)
+    if not door:
+        v.box(d0 - .06, kz1 - .04, .1, 1.0, .02, .3, 'dark', .02)
+        v.box(d0 - .06, kz1 - .04, 1.05, 4.3, .02, .3, 'wall', .03)
+        v.box(d0 - .06, kz1 - .04, 4.8, TOP, .02, .28, 'wall', .03)
+        return
     v.box(d0 - .1, kz1, 2.55, 4.3, .02, .28, 'wall', .02)
     v.box(d0 - .1, kz1, 4.8, TOP, .02, .28, 'wall', .02)
     v.box(d1, kz1, 0, 2.55, .02, .28, 'dark', .02)
@@ -258,72 +214,47 @@ def tower(k, s, x):
     k.sign(v, (d0 + d1) / 2, 2.9, -.05, 2.2, .5, 'ЛЕСТНИЦА', 'door')
 
 
-def window(k, x0, x1, y0, y1, z0, z1):
-    """The frame of a long window through a wall: a deep sill, posts, a warm line on both sides."""
-    k.box((x0 - .3, y0 - .22, z0 - .06), (x1 + .3, y0, z1 + .06), 'dark', .03)
-    k.box((x0 - .3, y1, z0 - .06), (x1 + .3, y1 + .3, z1 + .06), 'dark', .03)
-    for x in (x0 - .3, x1):
-        k.box((x, y0, z0 - .06), (x + .3, y1, z1 + .06), 'dark', .03)
-    n, m = round((x1 - x0) / 3.6), (z0 + z1) / 2
-    for i in range(1, n):
-        x = x0 + (x1 - x0) * i / n
-        k.box((x - .07, y0, m - .16), (x + .07, y1, m + .16), 'dark', .02)
-    for z in (z0 - .07, z1 + .05):
-        k.box((x0, y1 + .06, z), (x1, y1 + .11, z + .02), 'warm', 0)
-
-
 def own(k):
-    """The pilot's own hangar: the stand of the ship in the west, the half to live in the east, one room round the stairs."""
+    """The pilot's hall: beside the shaft of the riding room, round the stairs; a window and a door to the room, one more window to the lanes."""
     st, hl = col(OWN['stand'][0]), col(OWN['hall'][0])
     x0, x1 = st - HALF, hl + HALF
     kx0, kz0, kx1, kz1 = WAY['core']
     w0, w1 = HOME['wall']
     g0, g1, gh = st - OWN['gate']['w'] / 2, st + OWN['gate']['w'] / 2, OWN['gate']['h']
-    vx0, vx1, vy0, vy1 = HOME['view']
     px0, px1, py0, py1 = HOME['pane']
-    b = [x0, 0, BACK, x1, TOP, w0]
-    eyes = [(x, y, z) for x in (16, 20, 24, 30, 34, 38, 42, 46, 50, 54, 58) for z in (-13, -8, -3, 0) for y in (1.65, 5)]
-    eyes += [(x, y, z) for x in (16, 20, 25, 30, 34, 40, 44, 48, 52, 57) for z in (4, 9, 14) for y in (1.65, 5)]
-    out = [(x, y, z) for x in (14, 25, 37, 48, 60) for z in (20, 26, 32) for y in (1.65, 6)] + [(x, 1.65, z) for x in (25, 45, 55) for z in (-19, -24)]
+    xl, tl = HOME['line'], .3
+    b = [xl + tl, 0, BACK, x1, TOP, w0]
+    eyes = [(x, y, z) for x in (38, 42, 46, 50, 54, 58) for z in (-13, -8, -3, 0) for y in (1.65, 5)]
+    eyes += [(x, y, z) for x in (40, 44, 48, 52, 57) for z in (4, 9, 14) for y in (1.65, 5)]
+    out = [(x, y, z) for x in (14, 25, 37, 48, 60) for z in (20, 26, 32) for y in (1.65, 6)] + [(53, 1.65, z) for z in (-17, -22, -27)] + [(x, 1.65, z) for x in (20, 28) for z in (-8, 8)]
     k.room('own', 7, eyes=eyes + out)
-    plates(k, x0, BACK, x1, kz0)
-    plates(k, x0, kz0, kx0, w0)
+    plates(k, xl + tl, BACK, x1, kz0)
     plates(k, kx1, kz0, x1, w0)
-    # The two ends, the wall of the stairs.
-    panels(k, Side(k, b, '-x'), BACK, w0, 0, TOP - .3, 6)
     panels(k, Side(k, b, '+x'), BACK, w0, 0, TOP - .3, 6)
-    tower(k, '+x', kx0)
     tower(k, '-x', kx1)
     v = Side(k, [kx0, 0, BACK, kx1, TOP, kz0], '+z')
     for y0, y1, m in ((.02, 1.0, 'dark'), (1.05, 4.3, 'wall'), (4.8, TOP, 'wall')):
-        for a, c in ((kx0, 37), (37, kx1)):
+        for a, c in ((xl + tl, 37), (37, kx1)):
             v.box(a + .02, c - .02, y0, y1, .02, .28, m, .03)
-    v.box(kx0, kx1, 4.3, 4.8, -.03, .28, 'dark', .02)
+    v.box(xl + tl, kx1, 4.3, 4.8, -.03, .28, 'dark', .02)
     v.box(36.2, 37.8, 4.5, 4.6, -.06, 0, 'cyan', 0)
-    k.sign(v, 37, 3.1, -.03, 3.3, .7, 'ЛИЧНЫЙ АНГАР', 'door')
-    # The north wall: the gate to the store of ships, the long window beside it.
+    k.sign(v, 37.2, 3.1, -.03, 2.7, .6, 'ХОЛЛ', 'door')
+    # The north wall: a plain one with the way to the lift.
+    p0, _, p1, _ = DEEP['lift']['passage']
+    ph = DEEP['lift']['lobby_h']
     v = Side(k, b, '-z')
-    panels(k, v, x0, g0 - .34, 0, TOP - .3, 1)
-    panels(k, v, g1 + .34, vx0 - .3, 0, TOP - .3, 3)
-    panels(k, v, vx1 + .3, x1, 0, TOP - .3, 1)
-    for i in range(4):
-        a = vx0 - .28 + (vx1 - vx0 + .56) * i / 4
-        c = vx0 - .28 + (vx1 - vx0 + .56) * (i + 1) / 4
-        v.box(a + .02, c - .02, .1, vy0 - .24, .06, .4, 'dark', .03)
-        v.box(a + .02, c - .02, vy1 + .34, 9.6, .12, .4, 'wall' if i % 2 else 'pale', .04)
-        v.box(a + .02, c - .02, 9.9, TOP - .5, .16, .4, 'wall', .04)
-    v.box(vx0 - .3, vx1 + .3, 9.55, 9.92, -.04, .5, 'dark', .04)
-    for i in range(3):
-        a, c = g0 - .3 + (g1 - g0 + .6) * i / 3, g0 - .3 + (g1 - g0 + .6) * (i + 1) / 3
-        v.box(a + .02, c - .02, gh + .45, TOP - .4, .12, .4, 'pale' if i == 1 else 'wall', .04)
-    k.sign(v, st, gh + 3.1, -.05, 7.6, 1.1, 'ХРАНИЛИЩЕ СУДОВ', 'box')
-    window(k, vx0, vx1, vy0, vy1, OWN['vault']['z'][1], BACK)
-    k.portal('z', OWN['back'], g0, g1, gh, 1.5, strip='amber')
-    # The four corners: the linings end there, and no light may come through between them.
-    for a, c in ((x0 - .5, x0), (x1, x1 + .5)):
+    panels(k, v, xl + tl, p0 - .3, 0, TOP - .3, 5)
+    panels(k, v, p1 + .3, x1, 0, TOP - .3, 2)
+    v.box(p0 - .3, p1 + .3, ph + .02, 4.4, .06, .4, 'dark', .03)
+    v.box(p0 - .3, p1 + .3, 4.85, 9.6, .12, .4, 'wall', .04)
+    v.box(p0 - .3, p1 + .3, 9.9, TOP - .5, .16, .4, 'wall', .04)
+    v.box(p0 - .3, p1 + .3, 4.4, 4.85, -.04, .5, 'dark', .04)
+    k.portal('z', BACK - .3, p0, p1, ph, 1.0, strip='amber')
+    k.sign(v, (p0 + p1) / 2, 5.6, -.05, 6.6, .9, 'ЛИФТ В ЛИЧНЫЙ АНГАР', 'box')
+    for a, c in ((x1, x1 + .5),):
         k.box((a, 0, w0 + .02), (c, TOP + .3, w1 - .02), 'dark', 0)
         k.box((a, 0, BACK - .5), (c, TOP + .3, BACK), 'dark', 0)
-    # The front: the gate to the lanes, the window to them. Both faces.
+    # The front: the gate of the storey to the room, the window to the lanes. Both faces.
     zc = (w0 + w1) / 2
     for a, c in ((x0, g0 - .34), (g1 + .34, kx0 + .1)):
         k.box((a, 0, zc - .1), (c, TOP + .3, zc + .1), 'dark', 0)
@@ -338,7 +269,6 @@ def own(k):
     k.box((g0 - .34, TOP - 1.0, w0 - .05), (g1 + .34, TOP - .7, w1 + .05), 'dark', .03)
     k.portal('z', zc, g0, g1, gh, w1 - w0 + .3, strip='warm')
     k.sign(Side(k, [x0, 0, w1, x1, TOP, A1], '-z'), st, 11.9, -.06, 9.4, 1.6, 'ЛИЧНЫЙ АНГАР', 'box')
-    k.sign(Side(k, b, '+z'), st, 11.9, -.02, 5.6, 1.1, 'К ПОДЪЁМНИКАМ', 'box')
     for a, c in ((kx1 - .1, px0 - .3), (px1 + .3, x1)):
         k.box((a, 0, w0 + .02), (c, py1 + .3, w1 - .02), 'wall', .04)
     n = 5
@@ -349,38 +279,38 @@ def own(k):
         k.box((a + .02, 9.8, w0), (c - .02, TOP + .2, w1), 'wall', .04)
     k.box((kx1 - .1, 9.35, w0 - .05), (x1, 9.85, w1 + .05), 'dark', .04)
     window(k, px0, px1, py0, py1, w0, w1)
-    # The place of the pallet, the ways to both gates.
-    zs, w, l = GRID['rows'][OWN['stand'][1]], PORT['pallet']['w'] / 2 + .25, PORT['pallet']['l'] / 2 + .25
-    k.bay_paint(st - w, zs - l, st + w, zs + l, .18)
-    for a, c in ((zs + l, w0 - .2), (BACK + .2, zs - l)):
-        for i in range(3):
-            p, q = a + (c - a) * i / 3 + .2, a + (c - a) * (i + 1) / 3 - .2
-            k.box((st - .06, -.01, p), (st + .06, .012, q), 'cyan', 0)
-    # The edge that the pallet needs: who stands behind it holds nothing up.
-    for z in range(int(BACK) + 2, int(w0) - 1, 2):
-        k.box((st + 6.35, -.01, z - .6), (st + 6.47, .01, z + .6), 'orange', 0)
-        k.box((st - 6.47, -.01, z - .6), (st - 6.35, .01, z + .6), 'orange', 0)
-    # The ceiling: girders across both halves, ducts along, lamps in two rows over the ship.
-    k.box((x0 - .4, TOP + .1, BACK - .4), (x1 + .4, TOP + .2, w0 + .4), 'dark', 0)
+    # The wall to the shaft of the room: windows, the door, its frame in warning colours. Both faces.
+    lz0, lz1, lh = *DEEP['landing']['z'], DEEP['landing']['h']
+    cuts = [BACK, *[q for s in HOME['sight'] for q in s[:2]], kz0]
+    k.box((xl - tl, lh + .02 if lh > 5.4 else 5.75, BACK), (xl + tl, 9.4, kz0), 'wall', .05)
+    k.box((xl - tl, 9.8, BACK), (xl + tl, TOP + .2, kz0), 'wall', .05)
+    k.box((xl - tl - .05, 9.35, BACK), (xl + tl + .05, 9.85, kz0), 'dark', .04)
+    for z0, z1, y0, y1 in HOME['sight']:
+        k.box((xl - tl, .06, z0 - .1), (xl + tl, y0 - .2, z1 + .1), 'dark', .04)
+        k.box((xl - tl - .05, y0 - .22, z0 - .1), (xl + tl + .05, y0, z1 + .1), 'dark', .03)
+        k.box((xl - tl - .05, y1, z0 - .1), (xl + tl + .05, y1 + .34, z1 + .1), 'dark', .03)
+        k.box((xl + tl + .05, y1 + .1, z0), (xl + tl + .07, y1 + .15, z1), 'warm', 0)
+        m = max(1, round((z1 - z0) / 3))
+        for i in range(1, m):
+            z = z0 + (z1 - z0) * i / m
+            k.box((xl - .14, y0, z - .06), (xl + .14, y1, z + .06), 'dark', .02)
+    for a, c in ((BACK, HOME['sight'][0][0] - .1), (HOME['sight'][0][1] + .1, lz0 - .3), (lz1 + .3, HOME['sight'][1][0] - .1), (HOME['sight'][1][1] + .1, kz0)):
+        if c - a > .05:
+            k.box((xl - tl, 0, a), (xl + tl, 5.75, c), 'wall', .04)
+    for z in (lz0 - .15, lz1 + .15):
+        k.box((xl - tl - .08, 0, z - .15), (xl + tl + .08, lh + .5, z + .15), 'hazard', .03)
+    k.box((xl - tl - .08, lh, lz0 - .3), (xl + tl + .08, lh + .5, lz1 + .3), 'dark', .03)
+    k.box((xl - tl, lh + .5, lz0 - .3), (xl + tl, 5.75, lz1 + .3), 'wall', .04)
+    k.box((xl + tl + .08, lh + .16, lz0), (xl + tl + .1, lh + .26, lz1), 'amber', 0)
+    k.sign(Side(k, b, '-x'), (lz0 + lz1) / 2, lh + 1.1, -.03, 4.6, .8, 'ПЛАТФОРМА', 'box')
+    k.box((xl + tl, -.01, lz0 + .1), (xl + tl + 1.2, .012, lz1 - .1), 'hazard', 0)
+    # The ceiling: girders, ducts; a low ceiling of slats with warm light over the half to live in.
+    k.box((xl, TOP + .1, BACK - .4), (x1 + .4, TOP + .2, w0 + .4), 'dark', 0)
     for i in range(1, 6):
         z = BACK + (w0 - BACK) * i / 6
-        k.box((x0, TOP - .7, z - .25), (kx0 if z > kz0 else x1, TOP + .1, z + .25), 'dark', .04)
-        if z > kz0:
-            k.box((kx1, TOP - .7, z - .25), (x1, TOP + .1, z + .25), 'dark', .04)
-    for t, m in ((-3.2, 'steel'), (3.0, 'wall')):
-        k.box((st + t - .6, TOP - .5, BACK), (st + t + .6, TOP + .1, w0), m, .05)
+        k.box((kx1 if z > kz0 else xl, TOP - .7, z - .25), (x1, TOP + .1, z + .25), 'dark', .04)
     for z, m in ((-12.6, 'wall'), (-2.2, 'steel')):
-        k.box((kx0 - 2, TOP - .5, z - .5), (x1, TOP + .1, z + .5), m, .05)
-    for t in (-1.2, -.7, .4, .9):
-        k.tube((st + t, TOP - .3, BACK), (st + t, TOP - .3, w0), .12 if t > 0 else .08, 'teal' if t > 0 else 'brass', n=10, caps=False)
-    for s in (-1, 1):
-        for i in range(3):
-            z = BACK + (w0 - BACK) * (i + .5) / 3
-            if s > 0 and z > kz0:
-                continue
-            lamp(k, st + s * 7.4, z, 8.8, 'warm' if s < 0 or i == 1 else 'cold', 3.2, 'z', .18, power=58 if i != 2 or s < 0 else 0, reach=22)
-            k.tube((st + s * 7.4, 9.1, z), (st + s * 7.4, TOP - .1, z), .03, 'steel', n=6, caps=False)
-    # The half to live in: a low ceiling of slats with warm light, the height of a house and not of a hangar.
+        k.box((xl + 1, TOP - .5, z - .5), (x1, TOP + .1, z + .5), m, .05)
     s0, sy = HOME['shelf']
     k.box((s0, sy, BACK + 1.6), (x1, sy + .34, w0 - .2), 'dark', .05)
     k.box((s0 - .06, sy - .1, BACK + 1.6), (s0 + .16, sy + .5, w0 - .2), 'orange', .03)
@@ -395,72 +325,92 @@ def own(k):
     for z in (BACK + 3, -5, 4, w0 - 2):
         k.tube((s0 + .5, sy + .3, z), (s0 + .5, TOP - .1, z), .04, 'steel', n=8, caps=False)
         k.tube((x1 - 6, sy + .3, z), (x1 - 6, TOP - .1, z), .04, 'steel', n=8, caps=False)
-    # Another floor there, opposite the ship: a warm carpet of slabs with an edge of light.
-    k.box((45.5, -.01, -12.2), (56.2, .02, -1.6), 'cloth', .008)
-    k.box((45.4, -.01, -12.3), (56.3, .012, -1.5), 'orange', 0)
-    for z in (-10, -1, 8):
-        k.lamp((41.4, 7.4, z), 0xffc98a if z == -1 else 0xdcebff, 32, 17)
-    stands(k, *OWN['stand'])
+    for z in (-11, -4):
+        lamp(k, 40.6, z, 8.8, 'cold' if z < -8 else 'warm', 3.2, 'x', .18, power=46, reach=20)
+        k.tube((40.6, 9.1, z), (40.6, TOP - .1, z), .03, 'steel', n=6, caps=False)
+    # Another floor there: a warm carpet of slabs with an edge of light.
+    k.box((45.5, -.01, -12.2), (50.6, .02, -1.6), 'cloth', .008)
+    k.box((45.4, -.01, -12.3), (50.7, .012, -1.5), 'orange', 0)
+    k.lamp((41.4, 7.4, 8), 0xdcebff, 32, 17)
     stands(k, *OWN['hall'])
 
 
-def vault(k):
-    """The store of ships behind the own hangar: a lane, a row of berths, no light but for the machines."""
-    V, st = OWN['vault'], col(OWN['stand'][0])
-    (x0, x1), (z0, z1), h = V['x'], V['z'], V['ceiling'] - Y0
-    b = [x0, 0, z0, x1, h, z1]
-    eyes = [(x, y, z) for x in range(int(x0) + 4, int(x1), 9) for z in (-19, -28, -37, -48) for y in (1.65, 5)]
-    seen = [(x, y, z) for x in (25, 40, 44, 48, 52, 56) for z in (-14, -10, -2) for y in (1.65, 4)]
-    k.room('vault', 4.5, eyes=eyes + seen)
-    plates(k, x0, z0, x1, z1, 5.9)
-    g0, g1, gh = st - OWN['gate']['w'] / 2, st + OWN['gate']['w'] / 2, OWN['gate']['h']
-    vx0, vx1, vy0, vy1 = HOME['view']
-    panels(k, Side(k, b, '-x'), z0, z1, 0, h - .3, 7)
-    panels(k, Side(k, b, '+x'), z0, z1, 0, h - .3, 7)
-    panels(k, Side(k, b, '-z'), x0, x1, 0, h - .3, 10)
-    v = Side(k, b, '+z')
-    panels(k, v, x0, g0 - .34, 0, h - .3, 2)
-    panels(k, v, g1 + .34, vx0 - .3, 0, h - .3, 2)
-    panels(k, v, vx1 + .3, x1, 0, h - .3, 2)
-    v.box(vx0 - .3, vx1 + .3, .1, vy0 - .24, .06, .4, 'dark', .03)
-    v.box(vx0 - .3, vx1 + .3, vy1 + .34, h, .12, .4, 'wall', .04)
-    v.box(g0 - .3, g1 + .3, gh + .42, h, .12, .4, 'wall', .04)
-    # The lane and the berths: a lit guide, the edges of the pallets' sweep, a number over each berth.
-    lane, row = V['lane'], V['row']
-    xs = [st + (i - V['door']) * V['pitch'] for i in range(V['cols'])]
-    w, l = PORT['pallet']['w'] / 2 + .2, PORT['pallet']['l'] / 2 + .2
-    n = 14
-    for i in range(n):
-        a, c = xs[0] + (xs[-1] - xs[0]) * i / n, xs[0] + (xs[-1] - xs[0]) * (i + 1) / n
-        k.box((a + .5, -.01, lane - .06), (c - .5, .012, lane + .06), 'cyan', 0)
-        for s in (-1, 1):
-            k.box((a, -.01, lane + s * l - .09), (c - .5, .008, lane + s * l + .09), 'white' if i % 2 else 'orange', 0)
-    v = Side(k, b, '-z')
-    for i, x in enumerate(xs):
-        k.bay_paint(x - w, row - l, x + w, row + l, .16)
-        k.box((x - .06, -.01, row + l + .2), (x + .06, .012, lane - l - .2), 'cyan', 0)
-        k.sign(v, x, 7.9, -.06, 2.6, 1.5, f'С{i + 1}', 'box')
-        for s in (-1, 1):
-            v.box(x + s * 2.6 - .5, x + s * 2.6 + .5, 7.8, 7.95, -.1, .02, 'amber', 0)
-        lamp(k, x, row + 6.4, h - .5, 'cold' if i % 2 else 'warm', 5.2, 'x', .2, power=46, reach=22)
-        lamp(k, x, row - 5, h - .5, 'warm', 3.2, 'x', .16, power=0)
-        lamp(k, x, lane + 1, h - .5, 'cold', 4.6, 'x', .22, power=44, reach=24)
-    # Posts between the berths: a hazard foot, a lit band.
-    for i in range(V['cols'] + 1):
-        x = xs[0] + (i - .5) * V['pitch']
-        z = row + l + .9
-        k.box((x - .3, 0, z - .3), (x + .3, h, z + .3), 'wall', .04)
-        k.box((x - .34, 0, z - .34), (x + .34, 1.4, z + .34), 'hazard', .03)
-        k.box((x - .2, 3.4, z + .28), (x + .2, 6.2, z + .33), 'cold' if i % 2 else 'warm', 0)
-    # The ceiling: girders over the berths' edges, ducts along the lane.
-    k.box((x0 - .4, h + .1, z0 - .4), (x1 + .4, h + .2, z1 + .4), 'dark', 0)
-    for i in range(V['cols'] + 1):
-        x = xs[0] + (i - .5) * V['pitch']
-        k.box((x - .3, h - .8, z0), (x + .3, h + .1, z1), 'dark', .04)
-    for z, m in ((z1 - 2.2, 'steel'), (lane - 7.2, 'wall')):
-        k.box((x0, h - .56, z - .6), (x1, h + .1, z + .6), m, .05)
-    for j, (rr, m) in enumerate(((.16, 'teal'), (.1, 'brass'), (.13, 'steel'))):
-        k.tube((x0, h - .4, z1 - 4 - j * .5), (x1, h - .4, z1 - 4 - j * .5), rr, m, n=10, caps=False)
+def own_shaft(k):
+    """Where the room leaves the storey: an opening as wide as the room, under the floor a shaft wide enough for its machine."""
+    st, sz = col(OWN['stand'][0]), GRID['rows'][OWN['stand'][1]]
+    x0, x1 = st - HALF, HOME['line'] - .3
+    kx0, kz0, _, _ = WAY['core']
+    w0 = HOME['wall'][0]
+    hx, hz = DEEP['shaft']['half']
+    y0, y1 = DEEP['well']['top'] - Y0, DEEP['shaft']['top'] - Y0
+    k.room('own_shaft', 5, eyes=[(st + a, y, sz + c) for a in (-7, 0, 7) for c in (-13, 0, 13) for y in (-14, -8, -3, 2, 6)] + [(x, 1.7, z) for x in (37, 41) for z in (-13, -9, -3, 0)] + [(st + a, y, sz + c) for a in (-6, 6) for c in (-10, 10) for y in (-22, -34)])
+    b = [x0, 0, BACK, x1, TOP, w0]
+    for s, a, c, n in (('-x', BACK, w0, 6), ('-z', x0, x1, 4)):
+        panels(k, Side(k, b, s), a, c, 0, TOP - .3, n)
+    tower(k, '+x', kx0, door=False)
+    k.box((x0 - .4, TOP + .1, BACK - .4), (x1 + .4, TOP + .2, w0 + .4), 'dark', 0)
+    for i in range(1, 6):
+        z = BACK + (w0 - BACK) * i / 6
+        k.box((x0, TOP - .7, z - .25), (x1, TOP + .1, z + .25), 'dark', .04)
+    for t in (-6, 0, 6):
+        k.box((st + t - 1.6, TOP - .8, sz - .3), (st + t + 1.6, TOP - .7, sz + .3), 'cold' if t else 'warm', 0)
+    # The rim of the opening, warning colours, the slab of the floor.
+    for a in ((x0 - .3, BACK - .3, x0, w0 + .3), (x1, BACK - .3, x1 + .3, kz0), (x0, BACK - .3, x1, BACK), (x0, w0, x1, w0 + .3), (kx0 - .02, kz0, kx0 + .3, w0)):
+        k.box((a[0], y1, a[1]), (a[2], -.02, a[3]), 'dark', .02)
+        k.box((a[0], -.5, a[1]), (a[2], -.1, a[3]), 'hazard', .02)
+    # The wide shaft: walls in two bands, lamps, a slab over it where the storey goes on.
+    c = [st - hx, y0, sz - hz, st + hx, y1, sz + hz]
+    for a in ((c[0], c[2], x0, c[5]), (kx0, c[2], c[3], c[5]), (x0, c[2], kx0, BACK), (x0, w0, kx0, c[5])):
+        if a[2] - a[0] > .05 and a[3] - a[1] > .05:
+            k.box((a[0], y1, a[1]), (a[2], y1 + .3, a[3]), 'dark', 0)
+            k.box((a[0], y1 - .3, a[1]), (a[2], y1, a[3]), 'wall', .03)
+    r = k.r
+    for s in ('-x', '+x', '-z', '+z'):
+        v = Side(k, c, s)
+        v.box(v.t0 - .3, v.t1 + .3, y0 - .5, y1 + .3, .5, .7, 'dark', 0)
+        n = 7
+        for i in range(n):
+            a, e = v.t0 + (v.t1 - v.t0) * i / n + .06, v.t0 + (v.t1 - v.t0) * (i + 1) / n - .06
+            v.box(a, e, y0 + .1, y0 + 6.6, .1, .5, r.choice(['wall', 'wall', 'pale']), .05)
+            v.box(a, e, y0 + 7.4, y1 - .2, .1, .5, r.choice(['wall', 'dark', 'wall']), .05)
+            if i % 2:
+                v.box(a + .5, e - .5, y0 + 6.9, y0 + 7.1, .02, .06, 'amber' if i % 4 == 1 else 'cold', 0)
+        v.box(v.t0, v.t1, y0 + 6.7, y0 + 7.3, .06, .5, 'dark', .03)
+        v.box(v.t0, v.t1, y0 - .4, y0 + .1, -.05, .5, 'hazard', .02)
+
+
+def own_lift(k):
+    """The passage from the pilot's hall to the lift that goes to the deep hangar."""
+    L = DEEP['lift']
+    p0, pz0, p1, pz1 = L['passage']
+    a0, az0, a1, az1 = L['lobby']
+    h = L['lobby_h']
+    c0, _, c1, _ = L['car']
+    k.room('own_lift', 11, eyes=[(53, y, z) for z in (-28, -23, -18, -13, -8) for y in (1.65, .9)] + [(x, y, z) for x in (47, 50, 53) for z in (-29, -27) for y in (1.65, .9)])
+    plates(k, p0, az1, p1, pz1, 1.4)
+    plates(k, a0, az0, a1, az1, 1.6)
+    b = [p0, 0, az1, p1, h, pz1]
+    for s in ('-x', '+x'):
+        k.wall(b, s, bays=('panel', 'pipes', 'panel'), step=2.6)
+    q = [a0, 0, az0, a1, h, az1]
+    k.wall(q, '-z', bays=('panel', 'cabinet', 'panel', 'panel'), step=2.3)
+    k.wall(q, '-x', bays=('panel', 'panel'), step=2.4)
+    k.wall(q, '+x', bays=('panel', 'panel'), step=2.4)
+    v = Side(k, q, '+z')
+    v.box(a0, c0, 0, h, .06, .5, 'wall', .03)
+    v.box(c1, p0, 0, h, .06, .5, 'wall', .03)
+    v.box(c0, c1, 2.6, h, .02, .5, 'dark', .02)
+    v.box(c0 - .12, c0, 0, 2.6, -.05, .4, 'hazard', .01)
+    v.box(c1, c1 + .12, 0, 2.6, -.05, .4, 'hazard', .01)
+    v.box(c0, c1, 2.56, 2.6, -.02, .3, 'warm', 0)
+    k.sign(v, (c0 + c1) / 2, 3.0, -.03, 2.6, .5, 'ЛИЧНЫЙ АНГАР · −140 м', 'door')
+    for x0, z0, x1, z1 in ((p0, az1, p1, pz1), (a0, az0, a1, az1)):
+        k.box((x0 - .3, h + .3, z0 - .3), (x1 + .3, h + .4, z1 + .3), 'dark', 0)
+    for z in (-17.6, -21.6):
+        lamp(k, (p0 + p1) / 2, z, h - .1, 'warm', 1.6, 'x', .12, power=9, reach=8)
+        k.box((p0, h - .02, z - 1.6), (p1, h + .3, z - 1.3), 'dark', .02)
+    for x in (47.6, 51.4):
+        lamp(k, x, -28.2, h - .1, 'cold' if x < 50 else 'warm', 1.8, 'x', .12, power=9, reach=8)
 
 
 def shaft(k, g):
@@ -689,7 +639,8 @@ def main():
             n += 1
             box(k, c, row, f'Б{n}')
     own(k)
-    vault(k)
+    own_shaft(k)
+    own_lift(k)
     for g in PORT['gates']:
         shaft(k, g)
     way(k)
@@ -707,15 +658,13 @@ def main():
                     for z in ((66, 73, 81, 90) if row else (-11, -1, 7, 14)):
                         k.probe((col(c) + a, 4.4 if a == 0 else 1.2, z))
     k.group = where['own']
-    for x in (16.6, 21, 25.3, 30, 34, 41, 46, 51, 56):
+    for x in (38, 41, 46, 51, 56):
         for z in (-12, -6, -1, 5, 11, 15):
-            if not (34.5 < x < 39.5 and z > 0):
-                k.probe((x, 4.6 if x == 25.3 else 1.2, z))
-    k.group = where['vault']
-    for x in (13.5, 25.3, 37.1, 48.9, 60.7):
-        for z in (-20, -27.5, -36, -44, -52):
-            k.probe((x, 4.4, z))
-        k.probe((x + 5.9, 1.2, -27.5))
+            if not (x < 39.5 and z > 0):
+                k.probe((x, 1.2, z))
+    k.group = where['own_lift']
+    for x, z in ((53, -17.5), (53, -21), (53, -24.6), (53, -28), (50, -28), (47.6, -28)):
+        k.probe((x, 1.2, z))
     for g in PORT['gates']:
         k.group = where[f'shaft_{g["id"]}']
         for y in (1.6, 8, 16, 24, 32, 39):

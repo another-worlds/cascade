@@ -48,27 +48,18 @@
     ]
   },
   "private": {
-    "about": "The pilot's own hangar (ADR 0099): two boxes joined round the stairs. `stand`: the one place for a ship, both gates lead there; `hall`: the half to live in. `front`, `back`: the lines (z) of the two gates over the stand's column, to the lanes and to the store of ships; they open in `s` seconds. `vault`: the store behind the back gate, a lane and a row of berths; `door`: the berth's column that lies straight behind the gate; nobody walks there, so its rollers are faster. `posts`: the ship terminals, their screen's middle and where it looks. `own`: the pilot's ships, the first one stands on the pad when a world begins, the others in the store.",
+    "about": "The pilot's own hangar (ADR 0099, ADR 0103). `stand`: the one place for a ship, both gates lead there; it is the floor of the room that rides. `hall`: the storey's box beside it, the hall of the stairs. `front`, `back`: the lines (z) of the room's two gates over the stand's column, to the lanes and to the store of ships; the front one opens in `s` seconds. `room`: half its floor and its height, how far it goes down the shaft and then north along the bridge, how fast; seconds for the locks, the walls that go up in the deep, the door to the stairs. `vault`: the store in the deep hangar, a lane and a row of berths, in the metres of the storey: add the room's way (−`down` in y, −`along` in z). `posts`: the ship terminals, their screen's middle and where it looks. `own`: the pilot's ships, the first one stands on the pad when a world begins, the others in the store.",
     "name": "Личный ангар",
     "stand": [3, 0],
     "hall": [4, 0],
     "gate": {"w": 12.8, "h": 9.3, "s": 4},
     "front": 17.3,
-    "back": -15.7,
-    "vault": {
-      "name": "Хранилище судов",
-      "door": 1,
-      "cols": 5,
-      "pitch": 11.8,
-      "lane": -27.5,
-      "row": -49.5,
-      "x": [6.4, 67.86],
-      "z": [-60.6, -16.4],
-      "ceiling": -9.6,
-      "roll": {"v": 5, "a": 1.4}
-    },
+    "back": -14.5,
+    "room": {"half": [9.5, 15.5], "h": 12.5, "down": 140, "along": 55.5, "pace_y": {"v": 8, "a": 1.3}, "pace_z": {"v": 4.5, "a": 0.9}, "lock_s": 1, "wall_s": 3, "side_s": 2, "stay_s": 45, "landing": [36.2, -18.7, -8.9]},
+    "vault": {"name": "Хранилище судов", "berths": [6.3, -5.7, -17.7, -29.7, -41.7], "lane": -26, "row": 5, "roll": {"v": 4, "a": 1}},
     "posts": [
-      {"id": "home", "name": "Личный ангар", "pos": [39.9, -18.9, -14.45], "face": [0, 0, 1]},
+      {"id": "home", "name": "Личный ангар", "pos": [44.5, -158.9, -47], "face": [0, 0, 1]},
+      {"id": "hall", "name": "Холл", "pos": [39.9, -18.9, -14.45], "face": [0, 0, 1]},
       {"id": "a1", "name": "А1", "pos": [-17.3, 21.4, 62.95], "face": [0, 0, 1]},
       {"id": "a2", "name": "А2", "pos": [52.7, 21.4, 62.95], "face": [0, 0, 1]}
     ],

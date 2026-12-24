@@ -302,17 +302,22 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
     at('city-service', 'Технический ход · к ангарам А1 и А2', -31.2, -8.5, [-31.2, Y + 1.5, 30]);
     // The storey of boxes under А1 and А2 (hangars.mjs, ADR 0098).
     if (hangars) {
-      at('city-storey-lift', 'Технический ход · лифт в личный ангар', 34, 54.4, [37, Y + 1.4, 56], {after: () => hangars.setCar(0)});
+      at('city-storey-lift', 'Технический ход · лифт в холл', 34, 54.4, [37, Y + 1.4, 56], {after: () => hangars.setCar(0)});
       at('city-storey', 'Этаж боксов · галерея под потолком', 37, 50, [20, -17, 34], {hint: -10.5, after: () => hangars.setCar(1)});
       at('city-storey-mouth', 'Этаж боксов · у подъёмника А1', 11, 47, [2, -17, 81], {hint: -20.3});
-      // The own hangar with the ship at home, and the ship terminals (ADR 0099).
+      // The hall of the stairs; the deep hangar with the ship at home (ADR 0099, ADR 0103).
       const own = (id, label, x, z, look, o = {}) => add_('city', id, label, () => {
         act({kind: 'debug_warp', place: 'city', pad: 'city_hangar_1_pad', home: true, name: id}); sync();
         if (o.open) shipOpen();
-        return o.seat ? seat() : standAt('city', x, z, look, {hint: o.hint ?? -20.3, pitch: o.pitch});
+        if (o.lift != null) hangars.setCar(o.lift, 1);
+        return o.seat ? seat() : standAt('city', x, z, look, {hint: o.hint ?? -160.3, pitch: o.pitch});
       });
-      own('city-own-hangar', 'Личный ангар · судно дома, вид от стола', 53.4, -11.6, [27, -18, 0], {open: true});
-      own('city-own-terminal', 'Личный ангар · у терминала кораблей', 39.9, -13, [39.9, -18.9, -14.45]);
+      own('city-hall', 'Холл порта · окно в шахту комнаты, лифт в личный ангар', 44, -4, [35, -18, -9], {hint: -20.3, lift: 0});
+      own('city-own-hangar', 'Личный ангар в глубине · судно дома', 44, -60, [26, -156, -56], {open: true, lift: 1});
+      own('city-own-terminal', 'Личный ангар · у терминала кораблей', 44.5, -45.4, [44.5, -158.9, -47]);
+      own('city-own-shop', 'Личный ангар · мастерская', 72, -86, [64, -158.6, -95]);
+      own('city-own-field', 'Личный ангар · рабочее поле и кран', 80, -52, [56, -156, -70]);
+      own('city-own-balcony', 'Личный ангар · балкон над колодцем, лифт в холл', 48, -30, [30, -150, 20], {lift: 1});
       own('city-own-seat', 'Личный ангар · в кресле судна', 0, 0, null, {seat: true});
       at('city-ships-a1', 'Ангар А1 · у терминала кораблей', -17.3, 64.4, [-17.3, Y + 1.4, 62.95]);
       at('city-ships-a2', 'Ангар А2 · у терминала кораблей', 52.7, 64.4, [52.7, Y + 1.4, 62.95]);

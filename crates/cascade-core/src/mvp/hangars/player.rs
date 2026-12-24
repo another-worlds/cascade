@@ -321,6 +321,7 @@ impl Hangars {
             "sky": {"now": self.flying(), "max": self.plan.sky_max, "peak": self.peak},
             "pallets": {"now": self.pallets(), "all": self.pallets_all()},
             "elsewhere": self.elsewhere,
+            "room": self.room_json(),
             "player": {
                 "at": me.at,
                 "gate": matches!(me.at, At::Pallet | At::Wait)
@@ -548,6 +549,7 @@ impl World {
             "hangar_down" => self.hangar_down(),
             "hangar_order" => self.own_order(a),
             "hangar_stop" => self.own_stop(a),
+            "hangar_room" => self.own_room(a),
             _ => Err(format!("нет действия {kind}")),
         })
     }
@@ -642,10 +644,7 @@ impl World {
             _ => {}
         }
         h.call = true;
-        // The gate of the own hangar opens first.
-        let shut = (1.0 - h.vault.front.x) * h.plan.private.gate.s;
-        let at_home = h.hulls[PLAYER].at == At::Box;
-        let wait = h.soonest(if at_home { shut } else { 0.0 }).1;
+        let wait = h.soonest(0.0).1;
         h.say(
             t,
             &format!("Судно вызвано: наверху через {}", clock(wait)),

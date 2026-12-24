@@ -655,7 +655,11 @@ export function buildPlace(placeId, data) {
   }
 
   // --- terminals: consoles with screens, cargo lift platforms ---
+  // Those of the hangars under the port hang by themselves: down there the rest of the city is not drawn (game/view.mjs).
+  const above = {detail, batch, detailBatch}, below = {detail: new THREE.Group(), batch: new Batch(), detailBatch: new Batch()};
+  below.detail.name = 'detail:below'; below.detail.userData.under = true;
   for (const t of place.terminals ?? []) {
+    const {detail, batch, detailBatch} = placeId === 'city' && t.pos[1] < -5 ? below : above;
     const f = t.facing;
     const yaw = Math.atan2(f[0], f[2]);
     if (t.kind === 'cargo') {
@@ -814,6 +818,8 @@ export function buildPlace(placeId, data) {
   // Static small things (kiosks, consoles, furniture, frames) merged per
   // material: one draw each instead of one per box.
   mergeStatic(detail, placeId);
+  below.batch.build(below.detail, `${placeId}:below`); below.detailBatch.build(below.detail, `${placeId}:below:detail`);
+  if (below.detail.children.length) { mergeStatic(below.detail, placeId); group.add(below.detail); }
 
   // A few real lights near the walk, everything else glows by itself.
   addLocalLights(placeId, place, group);

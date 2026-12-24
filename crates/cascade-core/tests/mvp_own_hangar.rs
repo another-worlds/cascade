@@ -1,7 +1,8 @@
-//! The pilot's own hangar, the store of ships and the ship terminal
-//! (`mvp/hangars/vault.rs`, `own.rs`, ADR 0099): the ship rides home from both
-//! gates, another one comes out with its own fuel and cargo, nobody rides into
-//! the store, and nothing is made or lost on the way.
+//! The pilot's own hangar in the deep, the room that rides there, the store of
+//! ships and the ship terminal (`mvp/hangars/room.rs`, `vault.rs`, `own.rs`,
+//! ADR 0099, ADR 0103): the ship rides home from both gates in its room, another
+//! one comes out with its own fuel and cargo, the machines stop for people, and
+//! nothing is made or lost on the way.
 use cascade_core::SplitMix64;
 use cascade_core::mvp::World;
 use cascade_core::mvp::flight::Mode;
@@ -11,8 +12,11 @@ use serde_json::{Value, json};
 
 const IDLE: [f64; 12] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0];
 const UP: [f64; 12] = [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
-/// By the terminal of the own hangar.
-const HOME: V3 = [39.9, -18.6, -13.6];
+/// By the terminal of the deep hangar.
+const HOME: V3 = [44.5, -158.6, -46.0];
+/// The middle of the stand's ship when the room is on top and in the deep.
+const TOP: V3 = [25.333, -16.5, 1.0];
+const DEEP: V3 = [25.333, -156.5, -54.5];
 
 fn to_system(w: &World, p: V3) -> V3 {
     w.places.get("city").unwrap().frame.to_system(p)
@@ -66,8 +70,9 @@ fn at_home(w: &mut World, pad: &str) {
         w.act(&json!({"kind": "hangar_down", "actor_pos": p}))["ok"],
         true
     );
-    until(w, 200.0, |w| at(w) == At::Box);
+    until(w, 260.0, |w| at(w) == At::Box && w.hangar.room_docked());
     stand(w, HOME);
+    until(w, 10.0, |w| w.hangar.vault.back.x == 1.0);
 }
 fn whole(w: &World) {
     let h = &w.hangar;
@@ -118,12 +123,34 @@ fn both_gates_lead_home() {
                 through = true;
                 assert_eq!(w.hangar.vault.front.x, 1.0, "the gate is shut at z {z}");
             }
-            assert!(w.real < 200.0);
+            assert!(w.real < 200.0, "{}", w.own_json());
         }
         assert!(through);
-        let c = w.hangar.plan.cell(w.hangar.plan.private.stand);
-        assert!((ship(&w)[0] - c[0]).abs() < 0.01 && (ship(&w)[2] - c[1]).abs() < 0.01);
-        until(&mut w, 10.0, |w| w.hangar.vault.front.x == 0.0);
+        assert!(dist(ship(&w), TOP) < 0.01, "{:?}", ship(&w));
+        // The room goes down with its doors shut, the pilot in the seat, and
+        // nothing jumps on the way.
+        let mut was = ship(&w);
+        let (mut fast, from) = (0.0f64, w.real);
+        while !w.hangar.room_docked() {
+            aboard(&mut w);
+            w.step(&IDLE, 0.05);
+            let (now, h) = (ship(&w), &w.hangar);
+            let went = dist(was, now);
+            assert!(went <= 8.0 * 0.05 + 1e-6, "a jump of {went}");
+            if went > 0.0 {
+                let doors = [h.vault.front.x, h.vault.back.x, h.room.side.x];
+                assert_eq!(doors, [0.0; 3], "it moves with a door open");
+            }
+            fast = fast.max(len(w.ship.vel));
+            was = now;
+            assert!(w.real - from < 80.0, "{}", w.own_json());
+        }
+        println!(
+            "the room is down after {:.0} s, at most {fast:.1} m/s",
+            w.real - from
+        );
+        assert!(fast > 7.9 && dist(ship(&w), DEEP) < 0.01, "{:?}", ship(&w));
+        until(&mut w, 10.0, |w| w.hangar.vault.back.x == 1.0);
         whole(&w);
     }
 }
@@ -180,7 +207,6 @@ fn another_ship_comes_with_what_is_its_own() {
     assert_eq!(whole_fuel(&w), fuel);
     let old = w.moored[0].as_ref().unwrap();
     assert_eq!(old.ship.fuel_g, 123_456);
-    until(&mut w, 10.0, |w| w.hangar.vault.back.x == 0.0);
     // And back again: the first one is as it was.
     assert_eq!(order(&mut w, 0, "stand")["ok"], true);
     until(&mut w, 120.0, |w| w.hangar.vault.order.is_none());
@@ -192,7 +218,7 @@ fn the_terminal_sends_a_ship_to_the_deck() {
     let mut w = World::new(2);
     at_home(&mut w, "city_hangar_2_pad");
     // From the post of А1 on the deck, with another ship.
-    let post = w.hangar.plan.private.posts[1].pos;
+    let post = w.hangar.plan.private.posts[2].pos;
     let near = [post[0], post[1] + 0.3, post[2] + 1.2];
     stand(&mut w, near);
     let r = order_from(&mut w, near, 2, "top");
@@ -217,7 +243,7 @@ fn the_terminal_sends_a_ship_to_the_deck() {
 }
 
 #[test]
-fn nobody_rides_into_the_store() {
+fn what_rolls_in_the_deep_stops_for_people() {
     let mut w = World::new(3);
     at_home(&mut w, "city_hangar_1_pad");
     let why = |w: &World| w.hangar.vault.why.unwrap_or("").to_string();
@@ -230,12 +256,12 @@ fn nobody_rides_into_the_store() {
     }
     assert_eq!(at(&w), At::Box);
     // On the pallet beside it.
-    stand(&mut w, [25.3 + 5.2, -18.4, 1.0]);
+    stand(&mut w, [25.3 + 5.2, -158.4, -54.5]);
     until(&mut w, 1.0, |w| why(w).contains("на паллете"));
-    // Out of the way: it goes, and stops for a person in the gate.
+    // Out of the way: it goes, and stops for a person on the lane.
     stand(&mut w, HOME);
     until(&mut w, 20.0, |w| at(w) == At::Roll);
-    stand(&mut w, [25.3, -18.4, -22.0]);
+    stand(&mut w, [25.3, -158.4, -77.5]);
     let from = ship(&w)[2];
     for _ in 0..300 {
         w.step(&IDLE, 0.1);
@@ -243,18 +269,63 @@ fn nobody_rides_into_the_store() {
     assert_eq!(at(&w), At::Roll);
     assert!(why(&w).contains("на пути"), "{}", why(&w));
     assert!(from - ship(&w)[2] < 12.0 && len(w.ship.vel) == 0.0);
-    // Somebody in the store: the gate stays open, nobody is shut in.
-    stand(&mut w, [60.0, -18.4, -20.0]);
+    // Beside it in the hall it goes on, and the walls of the room stay up.
+    stand(&mut w, [45.0, -158.4, -77.5]);
     until(&mut w, 60.0, |w| at(w) == At::Stow);
+    assert_eq!(w.hangar.vault.back.x, 1.0);
+    // In a ship that is about to change places with another one.
+    assert_eq!(order(&mut w, 1, "stand")["ok"], true);
+    aboard(&mut w);
+    until(&mut w, 1.0, |w| why(w).contains("в судне человек"));
+    assert_eq!(w.hangar.vault.active, 0);
+    stand(&mut w, HOME);
+    until(&mut w, 90.0, |w| at(w) == At::Box);
+    whole(&w);
+}
+
+#[test]
+fn the_room_waits_for_people_at_its_doors_and_in_its_bay() {
+    let mut w = World::new(2);
+    at_home(&mut w, "city_hangar_1_pad");
+    let why = |w: &World| w.hangar.room.why.unwrap_or("").to_string();
+    // In the wall's line: the walls stay up.
+    aboard(&mut w);
+    let p = w.ship.pos;
+    let call = json!({"kind": "hangar_call", "actor_pos": p});
+    assert_eq!(w.act(&call)["ok"], true);
+    stand(&mut w, [25.3 + 9.4, -158.6, -50.0]);
+    until(&mut w, 1.0, |w| why(w).contains("в дверях"));
     for _ in 0..100 {
         w.step(&IDLE, 0.1);
     }
-    assert_eq!(w.hangar.vault.back.x, 1.0);
-    assert_eq!(order(&mut w, 1, "stand")["ok"], true);
-    until(&mut w, 1.0, |w| why(w).contains("в хранилище"));
+    assert!(w.hangar.room_docked() && w.hangar.vault.back.x > 0.5);
+    // Out of it, the room goes up and gives the ship to a gate.
     stand(&mut w, HOME);
-    until(&mut w, 90.0, |w| at(w) == At::Box);
-    until(&mut w, 10.0, |w| w.hangar.vault.back.x == 0.0);
+    until(&mut w, 400.0, on_top);
+    // Someone stands in the empty bay: the room comes down and waits on the bridge.
+    until(&mut w, 100.0, |w| w.hangar.room_docked());
+    let up = |w: &mut World, to: &str, at: V3| {
+        let p = to_system(w, at);
+        w.act(&json!({"kind": "hangar_room", "to": to, "actor_pos": p}))
+    };
+    let r = up(&mut w, "top", HOME);
+    assert_eq!(r["ok"], true, "{r}");
+    let took = until(&mut w, 100.0, |w| w.hangar.room_on_top());
+    assert!(
+        (took - r["wait_s"].as_f64().unwrap()).abs() < 5.0,
+        "{r} {took}"
+    );
+    stand(&mut w, [25.3, -158.6, -54.0]);
+    until(&mut w, 120.0, |w| why(w).contains("в проёме"));
+    for _ in 0..100 {
+        w.step(&IDLE, 0.1);
+    }
+    assert_eq!(w.hangar.room.z.x, 0.0);
+    stand(&mut w, HOME);
+    until(&mut w, 30.0, |w| w.hangar.room_docked());
+    // Far from any panel nobody calls it.
+    let r = up(&mut w, "top", [60.0, -158.6, -60.0]);
+    assert!(r["reason"].is_string(), "{r}");
     whole(&w);
 }
 
@@ -284,7 +355,7 @@ fn a_ship_left_on_a_pad_wakes_when_its_pilot_comes() {
 fn an_order_needs_a_hand_at_the_screen() {
     let mut w = World::new(1);
     at_home(&mut w, "city_hangar_1_pad");
-    let r = order_from(&mut w, [48.0, -18.6, 0.0], 0, "store");
+    let r = order_from(&mut w, [60.0, -158.6, -60.0], 0, "store");
     assert!(r["reason"].as_str().unwrap().contains("далеко"), "{r}");
     assert!(order(&mut w, 9, "stand")["reason"].is_string());
     assert!(order(&mut w, 0, "away")["reason"].is_string());
@@ -297,7 +368,7 @@ fn an_order_needs_a_hand_at_the_screen() {
     assert_eq!(w.act(&stop)["ok"], true);
     let own = w.own_json();
     assert_eq!(own["ships"].as_array().unwrap().len(), 3);
-    assert_eq!(own["ships"][1]["where"], "хранилище, место С4");
+    assert_eq!(own["ships"][1]["where"], "хранилище, место С5");
     assert_eq!(own["ships"][2]["care"].as_array().unwrap().len(), 2);
 }
 
@@ -350,7 +421,7 @@ fn the_debugger_puts_the_ship_at_home_and_loses_no_pallet() {
         let a = json!({"kind": "debug_warp", "place": "city", "pad": "city_hangar_1_pad", "home": true});
         assert_eq!(w.act(&a)["ok"], true);
         assert_eq!(at(w), At::Box);
-        assert!(dist(ship(w), [25.333, -16.5, 1.0]) < 0.01, "{:?}", ship(w));
+        assert!(dist(ship(w), DEEP) < 0.01, "{:?}", ship(w));
         whole(w);
     };
     warp(&mut w);

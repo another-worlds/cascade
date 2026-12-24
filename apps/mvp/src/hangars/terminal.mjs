@@ -1,7 +1,7 @@
 // The screen of the ship terminals (ADR 0099): the pilot's ships as cards with
 // filters and an order, one of them opened with its picture, fuel, plating,
 // cargo and what needs care; three buttons that say how long each way takes;
-// a live plan of the storey, where the pallets roll. Everything it says is the
+// a live plan of the deep hangar and the storey, where the room and the pallets go. Everything it says is the
 // core's (`own_ships()`), an order needs a hand at the screen (BODY-2).
 import * as THREE from 'three';
 import PLAN from '../../../../crates/cascade-core/data/mvp-hangars.json';
@@ -10,6 +10,7 @@ import {COL, createPanel} from '../ui/panel.mjs';
 import {SCREEN_PX} from '../region/screens.mjs';
 import {createShots} from '../region/hands/shots.mjs';
 import {buildShell} from '../ship.mjs';
+import DEEP from '../../models/deep.json';
 import {HOME, OWN, SCREEN, STAND} from './own.mjs';
 
 const X0 = 16, LW = 508, RX = X0 + LW + 14, RW = 1280 - X0 - RX, TOP = 176, FOOT = 712, CH = 170;
@@ -128,9 +129,10 @@ export function createTerminals({core, game, view, region: R, poses, port}) {
     ui.text(held ? cap(held) : s.care.length ? `Внимание: ${s.care.join(', ')}` : 'Готов к вылету', RX, y + 162, 32, held || s.care.length ? COL.amber : COL.green, {weight: 700, max: RW, min: 22});
   }
 
-  // ---------- the live plan: the store on the left, the lifts on the right ----------
+  // ---------- the live plan: the deep hangar on the left, the storey with its lifts on the right ----------
   const E = PLAN.grid.edges, colX = (c) => PLAN.grid.x0 + (c - PLAN.grid.col0) * PLAN.grid.pitch, V = HOME.vault;
-  const area = {z0: V.z[0] - 1, z1: 99, x0: -13, x1: 87}, MH = 422, K = Math.min(RW / (area.z1 - area.z0), MH / (area.x1 - area.x0)), mx = RX + (RW - K * (area.z1 - area.z0)) / 2, my = TOP + (MH - K * (area.x1 - area.x0)) / 2;
+  const ROOM = HOME.room, DZ = PLAN.grid.rows[HOME.stand[1]], DOCK = DZ - ROOM.along, ROW = V.row - ROOM.along, LANE = V.lane - ROOM.along, HALL = DEEP.hall;
+  const area = {z0: HALL[1] - 1, z1: 99, x0: HALL[0] - 1, x1: HALL[2] + 1}, MH = 422, K = Math.min(RW / (area.z1 - area.z0), MH / (area.x1 - area.x0)), mx = RX + (RW - K * (area.z1 - area.z0)) / 2, my = TOP + (MH - K * (area.x1 - area.x0)) / 2;
   /** City metres to the screen: south goes right, east goes up. */
   const at = (x, z) => [mx + (z - area.z0) * K, my + (area.x1 - x) * K];
   const block = (ui, x0, z0, x1, z1, color, line = null, r = 4) => { const [a, b] = at(x1, z0), w = (z1 - z0) * K, h = (x1 - x0) * K; ui.rect(a, b, w, h, color, r); if (line) ui.frame(a, b, w, h, line, 2, r); };
@@ -143,11 +145,14 @@ export function createTerminals({core, game, view, region: R, poses, port}) {
   }
   function map(ui, t, d) {
     ui.rect(RX, TOP, RW, MH, '#081820', 10);
-    const P = poses(), nG = P[0], nH = P[1], hG = (i, k) => P[2 + i * 12 + k], hH = (i, k) => P[2 + nG * 12 + i * 14 + k], tail = 2 + nG * 12 + nH * 14, front = P[tail] ?? 0, back = P[tail + 1] ?? 0;
+    const P = poses(), nG = P[0], nH = P[1], hG = (i, k) => P[2 + i * 12 + k], hH = (i, k) => P[2 + nG * 12 + i * 14 + k], tail = 2 + nG * 12 + nH * 14, front = P[tail] ?? 0, back = P[tail + 1] ?? 0, down = P[tail + 3] ?? 0, along = P[tail + 4] ?? 0;
     ui.ctx.save(); ui.ctx.beginPath(); ui.ctx.roundRect(RX, TOP, RW, MH, 10); ui.ctx.clip();
     // The floors.
-    block(ui, V.x[0], V.z[0], V.x[1], V.z[1], '#0f2a36', COL.line);
-    block(ui, STAND - STOREY.half, E[0], colX(HOME.hall[0]) + STOREY.half, OWN.wall[0], '#1a3a34', '#3f8f6a');
+    block(ui, HALL[0], HALL[1], HALL[2], HALL[3], '#1a3a34', '#3f8f6a');
+    block(ui, DEEP.field[0], DEEP.field[1], DEEP.field[2], DEEP.field[3], 'rgba(217,163,34,0.07)', '#4c6a4a', 3);
+    block(ui, OWN.line, E[0], colX(HOME.hall[0]) + STOREY.half, OWN.wall[0], '#0f2a36', COL.line);
+    // The way of the room: down the shaft and into the bay.
+    { const [a, b] = at(STAND, DZ), [c] = at(STAND, DOCK); ui.line([[a, b], [c, b]], '#2c5560', 3, [4, 7]); block(ui, STAND - ROOM.half[0], DOCK - ROOM.half[1], STAND + ROOM.half[0], DOCK + ROOM.half[1], '#0b1f29', COL.line, 3); block(ui, STAND - ROOM.half[0], DZ - ROOM.half[1], STAND + ROOM.half[0], DZ + ROOM.half[1], '#0b1f29', COL.line, 3); }
     block(ui, area.x0, E[1] + 0.6, area.x1, E[2], '#0f2630');
     for (let c = 0; c < PLAN.grid.cols; c++) {
       const x = colX(c), mine = c === HOME.stand[0] || c === HOME.hall[0];
@@ -155,10 +160,15 @@ export function createTerminals({core, game, view, region: R, poses, port}) {
       if (!mine && !PLAN.grid.solid.some(([a, r]) => a === c && r === 0)) block(ui, x - STOREY.half, E[0], x + STOREY.half, E[1], '#0c1f28');
       if (!PLAN.gates.some((q) => q.col === c)) block(ui, x - STOREY.half, E[2], x + STOREY.half, E[3], '#0c1f28');
     }
-    for (let i = 0; i < V.cols; i++) {
-      const x = STAND + (i - V.door) * V.pitch;
-      block(ui, x - 5.3, V.row - 9.3, x + 5.3, V.row + 9.3, '#0b1f29', COL.line, 3);
-      const [a, b] = at(x, V.row - 9.3); ui.text(`С${i + 1}`, a - 2, b + 8, 22, COL.dim, {align: 'right'});
+    V.berths.forEach((x, i) => {
+      block(ui, x - 5.3, ROW - 9.3, x + 5.3, ROW + 9.3, '#0b1f29', COL.line, 3);
+      const [a, b] = at(x, ROW + 9.3); ui.text(`С${i + 1}`, a + 6, b + 8, 22, COL.dim);
+    });
+    // The room where it is, and how deep.
+    {
+      const z = DZ - along, still = down === 0 || (down === ROOM.down && along === ROOM.along), c = still ? COL.green : COL.amber, [a, b] = at(STAND - ROOM.half[0], z - ROOM.half[1]);
+      block(ui, STAND - ROOM.half[0], z - ROOM.half[1], STAND + ROOM.half[0], z + ROOM.half[1], still ? '#17403a' : '#3a2a0c', c, 4);
+      ui.text(still ? 'платформа' : `платформа · −${Math.round(down)} м`, a + 2, b + 24, 23, c, {weight: 700});
     }
     PLAN.gates.forEach((q, i) => {
       const down = hG(i, 0) < PLAN.top + 0.3, [a, b] = at(q.x + PLAN.platform.w / 2, q.z - PLAN.platform.l / 2), w = PLAN.platform.l * K, h = PLAN.platform.w * K;
@@ -167,8 +177,8 @@ export function createTerminals({core, game, view, region: R, poses, port}) {
       ui.text(q.name, a + w - 6, b + 26, 26, COL.text, {align: 'right', weight: 700});
       ui.text(k > 0.99 ? 'наверху' : k < 0.01 ? 'внизу' : `${Math.round((1 - k) * (PLAN.deck - PLAN.top))} м вниз`, a + 6, b + h - 8, 21, down ? COL.cyan : COL.dim);
     });
-    // The two gates of the own hangar: green open, amber on their way.
-    for (const [z, k] of [[HOME.front, front], [HOME.back, back]]) { const [a, b] = at(STAND + HOME.gate.w / 2, z), h = HOME.gate.w * K, c = k > 0.98 ? COL.green : k > 0.02 ? COL.amber : COL.faint; ui.rect(a - 3, b, 6, h * (1 - k) + 0.01, c, 2); if (k > 0.02) { ui.rect(a - 5, b - 4, 10, 5, c); ui.rect(a - 5, b + h - 1, 10, 5, c); } }
+    // The gates of the storey and of the room: green open, amber on their way.
+    for (const [z, k] of [[HOME.front, front], [DZ - along - ROOM.half[1], back]]) { const [a, b] = at(STAND + HOME.gate.w / 2, z), h = HOME.gate.w * K, c = k > 0.98 ? COL.green : k > 0.02 ? COL.amber : COL.faint; ui.rect(a - 3, b, 6, h * (1 - k) + 0.01, c, 2); if (k > 0.02) { ui.rect(a - 5, b - 4, 10, 5, c); ui.rect(a - 5, b + h - 1, 10, 5, c); } }
     // Pallets and ships of the port, the pilot's own over them.
     const yaw = (i) => 2 * Math.atan2(hH(i, 5), hH(i, 4)), mine = port.own(), pick = t.st.ship;
     for (let i = 1; i < nH; i++) {
@@ -186,19 +196,19 @@ export function createTerminals({core, game, view, region: R, poses, port}) {
       const [px, py] = at(p[0], p[2]), hot = ui.hot({id: `map:${k}`, x: px - 9.3 * K, y: py - 5.3 * K, w: 18.6 * K, h: 10.6 * K, hint: s.name, onPress: () => { t.st.ship = k; }});
       if (hot) ui.frame(px - 9.3 * K, py - 5.3 * K, 18.6 * K, 10.6 * K, COL.cyan, 3, 3);
       const goes = d.order?.ship === k;
-      // In the store the name is on the side of the lane, else under the ship.
-      if (p[1] < 0 && p[2] < V.row + 4) ui.text(s.name, px + 9.3 * K + 8, py + 8, 24, goes ? COL.amber : COL.text, {weight: 700});
+      // In a berth the name is on the side of the lane, else under the ship.
+      if (p[1] < 0 && p[2] < 0 && p[0] < STAND - 12) ui.text(s.name, px - 9.3 * K - 8 - ui.measure(s.name, 24, 700), py + 8, 24, goes ? COL.amber : COL.text, {weight: 700});
       else ui.text(s.name, px, py + 5.3 * K + 24, 24, goes ? COL.amber : COL.text, {align: 'center', weight: 700});
     });
     // Where the one that is asked for goes: a dashed way to its end.
     if (d.order) {
-      const q = mine[d.order.ship], p = q && frame.toLocal(q.pos), end = d.order.goal === 'store' ? null : [STAND, PLAN.grid.rows[HOME.stand[1]]];
-      if (p && end && Math.hypot(p[0] - end[0], p[2] - end[1]) > 6 && p[2] < 20) { const pts = p[2] < V.z[1] ? [[p[0], p[2]], [p[0], V.lane], [STAND, V.lane], end] : [[p[0], p[2]], end]; ui.line(pts.map(([x, z]) => at(x, z)), COL.amber, 3, [10, 8]); }
+      const q = mine[d.order.ship], p = q && frame.toLocal(q.pos), end = d.order.goal === 'store' ? null : [STAND, DOCK];
+      if (p && end && Math.hypot(p[0] - end[0], p[2] - end[1]) > 6 && p[2] < 20) { const pts = p[2] < HALL[3] && p[0] < STAND - 6 ? [[p[0], p[2]], [p[0], LANE], [STAND, LANE], end] : [[p[0], p[2]], end]; ui.line(pts.map(([x, z]) => at(x, z)), COL.amber, 3, [10, 8]); }
     }
     // The pilot.
     const e = frame.toLocal(game.eyeWorld()), [ex, ey] = at(e[0], e[2]);
-    if (e[0] > area.x0 && e[0] < area.x1 && e[2] > area.z0 && e[2] < area.z1) { ui.circle(ex, ey, 8, COL.cyan); ui.circle(ex, ey, 12, COL.cyan, false, 2); ui.text(e[1] > 0 ? 'вы, наверху' : 'вы', ex + 18, ey + 8, 24, COL.cyan, {weight: 700}); }
-    ui.text('Хранилище', ...at(V.x[1] + 1.6, V.z[0]), 24, COL.dim); ui.text('Личный ангар', ...at(colX(HOME.hall[0]) + STOREY.half + 1.6, E[0]), 24, COL.green);
+    if (e[0] > area.x0 && e[0] < area.x1 && e[2] > area.z0 && e[2] < area.z1) { ui.circle(ex, ey, 8, COL.cyan); ui.circle(ex, ey, 12, COL.cyan, false, 2); ui.text(e[1] > 0 ? 'вы, наверху' : e[1] < PLAN.floor - 2 && e[2] > HALL[3] ? 'вы, в пути' : 'вы', ex + 18, ey + 8, 24, COL.cyan, {weight: 700}); }
+    { const [a, b] = at(HALL[2], HALL[1]); ui.text('Личный ангар, −140 м', a + 10, b + 30, 25, COL.green, {weight: 700}); const [c, e2] = at(colX(HOME.hall[0]) + STOREY.half + 1.6, E[0]); ui.text('Холл', c, e2, 23, COL.dim); }
     ui.ctx.restore();
   }
   function buttons(ui, t, d, s, k) {
