@@ -1,0 +1,56 @@
+{
+  "about": "Numbers of the two stations on paper. Read by stations.mjs, explained in docs/design/main-station/schemes.md and schemes-moon.md. Unless «from» says otherwise, a number is a guess by Claude.",
+  "from": {
+    "report": "docs/design/main-station/README.md: 200 000 people, ships per day by class, water 800 t, power 10 GW",
+    "city": "branch claude/2026-12-24-city-hangars: peak 1.43, flow per metre, criteria K1–K6, the engine of run.mjs",
+    "model": "the grey models of the first frames, 24 December: sizes and counts of what is drawn"
+  },
+  "criteria": {
+    "note": "fixed before the first run, 2026-12-24",
+    "meanWait": 1, "p95": 3, "p95Peak": 5, "p95Broken": 5, "halfTrolleysPass": 0.7, "call": 3, "boxes": 0.9,
+    "berthsBusy": 0.7, "berthsBusyBroken": 0.9, "trainWait": 5, "walkToTrain": 5
+  },
+  "common": { "peak": 1.43, "flowPerMetre": 1.2, "walk": 1.4, "cassetteTons": 25, "laneMetresPerSecond": 60, "laneGapSeconds": 60, "airKgPerM3": 1.2, "airLeft": 0.001 },
+  "gate": {
+    "name": "Ворота",
+    "residents": 200000,
+    "peoplePerDay": { "жители летят по делам и обратно": 18000, "рабочие с планеты": 14000, "гости": 12000, "пересадка на Луну и дальше": 8000 },
+    "ships": {
+      "own":     { "name": "свои корабли",     "perDay": 720, "people": 2,  "fuel": 2,    "long": 45,  "stayH": 0.18, "cassettes": 0,    "tube": { "path": 1800, "speed": 60, "extra": 65, "tugs": 0 } },
+      "cargo":   { "name": "малые грузовые",   "perDay": 360, "people": 1,  "fuel": 2,    "long": 45,  "stayH": 0.67, "cassettes": 1,    "tube": { "path": 1800, "speed": 60, "extra": 65, "tugs": 0 } },
+      "shuttle": { "name": "челноки на 100 мест", "perDay": 720, "people": 70, "fuel": 15, "long": 60,  "stayH": 0.333, "cassettes": 0,   "tube": { "path": 2200, "speed": 40, "extra": 90, "tugs": 0 } },
+      "feeder":  { "name": "фидеры",           "perDay": 64,  "people": 0,  "fuel": 300,  "long": 290, "stayH": 6,    "cassettes": 23.5, "tube": { "path": 1800, "speed": 15, "extra": 300, "tugs": 2 } },
+      "giant":   { "name": "гиганты",          "perDay": 10,  "people": 0,  "fuel": 6000, "long": 700, "stayH": 24,   "cassettes": 150,  "tube": { "path": 1800, "speed": 8, "extra": 900, "tugs": 4 } },
+      "tanker":  { "name": "танкеры",          "perDay": 3,   "people": 0,  "fuel": 0,    "long": 520, "stayH": 6,    "cassettes": 0,    "tube": { "path": 0, "speed": 15, "extra": 0, "tugs": 0 } }
+    },
+    "berths": {
+      "shuttle": { "where": "вокзалы В и Г", "groups": 2, "each": 14, "waitMinutes": 5 },
+      "feeder":  { "where": "ворота Д1–Д24", "groups": 1, "each": 24, "waitMinutes": 60 },
+      "giant":   { "where": "причалы Е1–Е16", "groups": 1, "each": 16, "waitMinutes": 720 },
+      "tanker":  { "where": "топливный причал Ж1, Ж2", "groups": 1, "each": 2, "timetable": true }
+    },
+    "tubeWorkers": 20000, "shifts": 3,
+    "train": { "lines": 2, "people": 300, "interval": 105, "speed": 50, "pull": 1, "stopSeconds": 30, "tubeMetres": 4000, "spokeMetres": 2000 },
+    "terminal": { "checkSeconds": 30, "posts": 15, "dwellMinutes": 20, "m2PerPerson": 2, "passageMetres": 3 },
+    "homeShips": 1440, "awayShare": 0.1, "guestShips": 18, "garage": 1600,
+    "drinkTons": 800, "rackCassettes": 27000, "cranesPerGiant": 3, "craneMovesPerHour": 15,
+    "fuelBalls": { "count": 12, "days": 30 },
+    "lock": { "size": [56, 40, 16], "hangarNow": [90, 120, 50], "efficiency": 0.5 },
+    "powerGW": 10,
+    "model": { "wells": 128, "hallsKm2": 6, "hallJobs": 20000, "hallM2PerJob": 25, "fuelBallMetres": 360 }
+  },
+  "moon": {
+    "name": "Архипелаг",
+    "iceShare": 0.6667, "iceDensity": 0.92, "rockDensity": 2.7,
+    "cubeMetres": 24, "cutters": 4, "rockHalf": [980, 1400, 900],
+    "melt": { "cells": 12, "cycleHours": 24, "mjPerTonIce": 611, "mjPerTonRock": 144 },
+    "balls": { "work": 8, "metres": 62, "reserveDays": 90 },
+    "tankerTons": 31000, "tankerBerths": 2, "tankerStayH": 6,
+    "metalShareOfRock": 0.039,
+    "people": { "Ледник": 600, "Вода": 400, "Порт и островки": 1000 }, "residents": 3500,
+    "ships": { "own": 5, "cargo": 3, "shuttle": 1 }, "shuttlePeople": 28, "ownPeople": 2, "cargoPeople": 1,
+    "cable": { "hopMetres": 3000, "speed": 30, "pull": 1, "platforms": 2, "platformStop": 600, "cabinSeats": 24, "cabinEvery": 120, "cabinStop": 60, "shiftMinutes": 30 },
+    "tower": { "lifts": 6, "people": 16, "speed": 7, "climb": 400, "stops": 5, "stopSeconds": 10, "doorSeconds": 30 },
+    "model": { "cubeMetres": 140, "ballMetres": 380, "balls": 8, "hopMinutes": 1.5 }
+  }
+}

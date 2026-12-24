@@ -1,0 +1,39 @@
+# Station schemes (числа схем «Ворот» и «Архипелага»)
+
+Status: working note, 2026-12-24, by Claude. The numbers behind
+[the schemes of the gate](../../../design/main-station/schemes.md) and
+[of the archipelago](../../../design/main-station/schemes-moon.md). The demand is a
+guess; the model only answers whether the places are enough for that demand.
+
+| File | What it is |
+| --- | --- |
+| [stations.json](stations.json) | every input: ships and people per day, stays, sizes, and the criteria |
+| [stations.mjs](stations.mjs) | the check: `node stations.mjs` prints what holds, what the grey models got wrong and what the plan breaks; exit code 1 when the plan breaks its own criteria; `json` gives the results for the drawings |
+| [run.mjs](run.mjs) | the docks for small ships, event by event: `node run.mjs`, `size`, `slow` |
+
+The engine of `run.mjs` is the city's, from `docs/research/notes/city-hangars/run.mjs`
+in the branch `claude/2026-12-24-city-hangars`. New here is the lock: a ship waits for
+the roof, the air and the pumps, so one lock takes 299 seconds for a ship in and a ship
+out, against 185 in the city.
+
+## What failed on the way
+
+- **Calling a ship from the garage took 3.6 minutes, the limit is 3.** The trip was
+  shortened: ships of guests stand on the upper floors.
+- **24 boxes on a dock were all taken in the peak.** Now 36: the cargo row has two floors.
+- **12 berths of a terminal were a little too few with one out.** Now 14.
+- **Four lifts in the tower of the port did not carry a shift with one out.** Now six.
+
+## A criterion changed after the run
+
+The other criteria were fixed before it. For tankers the limit on waiting was dropped:
+the formula takes random arrivals and gave 65 hours with one berth out, but three
+tankers a day go by a timetable. What stays is the share of time a berth is taken, 75 %
+with one out against a limit of 90 %, and a stock for 30 days.
+
+## How sure it is
+
+- Every second of the lock is a guess. If it works one and a half times slower, the
+  docks still hold; at twice slower the gate does not: 18 minutes in the peak.
+- Berths of shuttles, feeders and giants are counted by a formula (Erlang C), not by a run.
+- The energy of the pumps is the least that physics allows, doubled for losses.
