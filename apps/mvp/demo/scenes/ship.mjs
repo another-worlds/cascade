@@ -1,0 +1,67 @@
+// Scene 2: the way to the ship and the flight. MODE: 0 landed, 1 flight, 2 spool, 3 calibration, 4 travel.
+export default {
+  title: 'Путь к кораблю и полёт',
+  s: 11, // about so many seconds, for the grouping
+  look: ['apps/mvp/src/ship.mjs', 'apps/mvp/src/cockpit', 'apps/mvp/src/game/play.mjs', 'crates/cascade-core/src/mvp/flight.rs', 'crates/cascade-core/src/mvp/near.rs', 'crates/cascade-core/src/mvp/atc.rs'],
+  tests: [
+    {
+      id: 'to-the-seat', name: 'По трапу в свой корабль и в кресло пилота, и обратно на ноги', start: 'city-pad-1',
+      play(p) {
+        p.aboard('по трапу к креслу пилота');
+        p.use({in: 'ship', at: [0.02, 0.55, -5.4]}, /кресло пилота/);
+        p.until('игрок сидит в кресле пилота', () => p.g.seated, 4);
+        p.press('KeyY');
+        p.until('Y поднимает из кресла', () => !p.g.seated && !p.g.anim, 4);
+      },
+    },
+    {
+      id: 'take-off', name: 'Взлёт с поворотом из любого ангара не бьёт корабль', start: 'belt-pad-1-seat',
+      play(p) {
+        for (const [id, turn, roll] of [['belt-pad-1-seat', {dx: 12}], ['belt-pad-1-seat', {dy: 8}], ['station-hangar-1-pad-seat', {dx: 20, dy: 8}], ['city-hangar-1-pad-seat', {}, 'KeyE']]) {
+          p.start(id);
+          const whole = p.hull();
+          p.M.input({Space: true, ...(roll ? {[roll]: true} : {})});
+          for (let i = 0; i < 40; i++) { p.M.input(turn); p.M.advance(0.05); }
+          p.M.input({Space: false, ...(roll ? {[roll]: false} : {})}); p.wait(1.5);
+          p.must(`корабль взлетел (${id})`, p.G.ship.mode === 1, `режим ${p.G.ship.mode}`);
+          p.must(`корабль цел (${id})`, p.hull() >= whole, `худшая часть ${p.hull()} из ${whole}`);
+        }
+      },
+    },
+    {
+      id: 'landing-help', name: 'Помощь посадки сама сажает корабль целым', start: 'station-d1-approach-150m',
+      play(p) {
+        const atc = p.W.st.atc, whole = p.hull();
+        if (!['cleared', 'corridor'].includes(atc?.phase)) { p.press('KeyT'); p.wait(0.5); }
+        p.press('KeyG');
+        p.must('G включает помощь посадки', p.G.ship.assist, p.visor().join(' / '));
+        p.until('корабль стоит на площадке', () => p.G.ship.mode === 0, 90);
+        p.must('корабль цел', p.hull() >= whole, `худшая часть ${p.hull()}`);
+      },
+    },
+    {
+      id: 'quantum', name: 'Квантовый прыжок от города довозит до станции', start: 'city-approach', look: ['crates/cascade-core/src/mvp/quantum.rs', 'crates/cascade-core/src/mvp/flight.rs', 'apps/mvp/src/cockpit', 'apps/mvp/src/game/play.mjs'],
+      play(p) {
+        const goal = p.g.dests.find((d) => d.id === 'station')?.pos, far = () => Math.hypot(...goal.map((v, i) => v - p.G.ship.pos[i]));
+        p.given('станция есть среди целей прыжка', !!goal, p.g.dests.map((d) => d.id).join(', '));
+        const d0 = far();
+        p.M.autopilot.quantum('station');
+        p.until('привод готовится и прыжок начинается', () => p.G.ship.mode === 4, 60);
+        p.until('прыжок кончается', () => p.G.ship.mode === 1, 90);
+        p.must('корабль у станции', far() < 60_000 && far() < d0, `до станции ${Math.round(far() / 1000)} км`);
+      },
+    },
+    {
+      id: 'full-speed-at-ring', name: 'На полном ходу корабль сам не даёт врезаться в станцию', start: 'station-d1-approach-500m', look: ['crates/cascade-core/src/mvp/near.rs', 'crates/cascade-core/src/mvp/flight.rs'],
+      play(p) {
+        const whole = p.hull();
+        for (const [yaw, pitch] of [[0, 0], [30, 8]]) {
+          p.start('station-d1-approach-500m');
+          p.M.input({dx: yaw * 12, dy: pitch * 12}); p.wait(0.8);
+          p.hold(['KeyW', 'ShiftLeft'], 9);
+          p.must('корабль цел', p.hull() >= whole, `худшая часть ${p.hull()}`);
+        }
+      },
+    },
+  ],
+};
