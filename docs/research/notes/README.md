@@ -19,4 +19,5 @@ Status: index, 2026-12-20. Working material behind the reviews: research notes, 
 | [slice-critique/](slice-critique/README.md) | Research notes behind ПВ-035 (how to review a slice; the loop of three slices) |
 | [workbench-refs/](workbench-refs/README.md) | Notes and picture addresses behind ПВ-030 (the workbench by elements) |
 | [slices/](slices/README.md) | Decision logs of slices built in the Claude project folder (weapon bench v1–v3, the merged slice). Slice material: a proposal, not the vision (CONTRIBUTING.md, «Срезы и общая ветка») |
+| [blueprint-audit/](blueprint-audit/README.md) | The small probes behind ПВ-058 (is the drawing a true foundation for the world), with their conditions of failure |
 | [planets/](planets/README.md) | Research notes behind ПВ-038 (the planet from the ground to orbit: terrain, atmosphere, clouds and ocean, forests and the city, space and the web budget) |
