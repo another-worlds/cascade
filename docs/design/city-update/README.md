@@ -13,6 +13,7 @@ Nothing in the city or the game is changed here.
 | [hangars.md](hangars.md) | the first use of the rules: rotating hangars, with places, numbers and pictures |
 | [passports.md](passports.md) | step 0: passports of the six main bodies and what does not add up |
 | [people.md](people.md) | a plan, waits for Alex: two ring lines of big platforms, stops, lifts, what the player sees |
+| [people-look.md](people-look.md) | samples to choose from, waits for Alex: how the platform, the way, the port's station and «Ступени» look, by which art rules and patterns; own frames in [look/](look/README.md) |
 
 ---
 
