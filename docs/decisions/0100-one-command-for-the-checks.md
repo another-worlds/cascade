@@ -6,7 +6,7 @@ gameplay branch. Alex asked for it on 2026-12-24 («Максимально об�
 
 The command is `scripts/check.mjs`, its table `scripts/checks.mjs`. The practice behind it is
 [ПВ-053](../research/2026-12-24-light-checks.md). It stands on
-[ADR 0065](0065-bots-play-the-page-in-node.md): bots play the built page in Node.
+ADR 0065 of the gameplay branch: bots play the built page in Node.
 
 ## Context
 
@@ -99,6 +99,45 @@ row of the table that did not start at all was found. No harmless fault turned a
 
 It is worth repeating when the table changes much, with faults read before they are counted.
 
+## Where it fits: the audit of 2026-12-24
+
+Alex: «Сделай аудит совместимости для нашего проекта. Хочу заменить рутинные долгие проверки».
+Until then the command worked only in branches that hold the gameplay. It was played in a copy
+of every living branch, with `push` from the common ancestor with `main`:
+
+| Branch | Result | Bots |
+| --- | --- | --- |
+| gameplay with the command | green, 53 of 53 | all 42 |
+| city | green, 20 of 20, 2 min with all builds from nothing | its 6 bots know only a browser and are not played |
+| world from a drawing | green, 21 of 21, 2 min | the same; its check of the city's traffic is in the table now |
+| `main` | green, 17 of 17, 2 min 13 s with all builds from nothing | there is no `apps/mvp` |
+| station | green, 18 of 18, 19 s beside `main` | the same |
+| showcase | green, 20 of 20, 75 s | as in the city |
+
+What had to change for it:
+
+- A bot that is not in the branch yet, or is so old that it knows only a browser, is left out
+  and **named in the output**; `GREEN` there says nothing of what the player meets. Asked by
+  name it is refused. A bot that was here and is deleted stops the command.
+- What changed and no check looks at is named too, instead of «nothing to check».
+- A part that the table asks for and the bot does not have stops the command: such a bot
+  played nothing and was content.
+- The command held less than the list in `AGENTS.md` in one thing: that every `THREE.Name` of a
+  grey page is in the bundle. Now it looks. The core's tests are the same in both, 18 sets and
+  465 tests; there are no tests in the documentation comments, and the command would not play them.
+- What only CI does stays with CI: the grey pages in a real browser, the layers over the view.
+
+**Another computer.** On Linux with four cores (as a server of GitHub, Node 22) the core passed
+in 3 min 9 s with the build and seven bots passed in 3 min 11 s with theirs, nothing changed for it.
+The slots, the memory of what passed and the old reds are of one computer and one user: on a
+new one `full` is played once on the fresh gameplay, or an old red looks like one's own. The
+command says so.
+
+**How a branch takes it.** `claude/2026-12-24-checks-for-all` is one commit from the common
+ancestor of all branches: the command, its table, the journal of `Day`, a page name of its own
+for every `measure.mjs`. It merges into all six without a conflict and brings four files. To
+merge `claude/2026-12-24-light-checks` instead brings the whole gameplay, about a thousand commits.
+
 ## What we risk
 
 - A fault on the seam of two systems that no short part touches lives until `full`. This
@@ -119,6 +158,7 @@ It is worth repeating when the table changes much, with faults read before they 
 - A new system brings a line in `AREAS` and a short part, up to half a minute, in `EVERY`. A
   new bot brings its line in `BOTS`. One bot tells one story; edge cases are tests of the core.
 - Bots and whole sets are started by the command, not past it: the slots are for all.
+- On a computer where the command is new, `full` is played once on the fresh gameplay.
 
 ## What it is not
 

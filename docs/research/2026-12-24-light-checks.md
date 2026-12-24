@@ -15,7 +15,7 @@ decided in [ADR 0100](../decisions/0100-one-command-for-the-checks.md).
 | Домен | процесс (process) |
 | Также | техника (tech) |
 | Теги | process-and-agents, tech |
-| Связи | [ADR 0065](../decisions/0065-bots-play-the-page-in-node.md): боты играют страницу в Node, на этом всё стоит. [ADR 0009](../decisions/0009-scale-and-tests-from-day-one.md): тесты с первого дня. [ПВ-002](2026-12-14-one-simulation-architecture.md): мир в одном ядре, поэтому его можно проверять без картинки. [ПВ-005](2026-12-15-handoff-practices.md): что нужно новой сессии агента |
+| Связи | ADR 0065: боты играют страницу в Node, на этом всё стоит. [ADR 0009](../decisions/0009-scale-and-tests-from-day-one.md): тесты с первого дня. [ПВ-002](2026-12-14-one-simulation-architecture.md): мир в одном ядре, поэтому его можно проверять без картинки. [ПВ-005](2026-12-15-handoff-practices.md): что нужно новой сессии агента |
 
 ## Вопрос
 
