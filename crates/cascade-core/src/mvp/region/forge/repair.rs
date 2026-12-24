@@ -63,6 +63,8 @@ pub struct Repair {
     pub patched: bool,
     /// The last answer of the test.
     pub passed: Option<bool>,
+    /// What the eyes saw, told to the adviser (diag.rs).
+    pub eye: Option<String>,
 }
 
 /// An order of a customer.
@@ -113,19 +115,41 @@ impl World {
         }
         let (car, part) = id.split_once('/').ok_or("нет такой поломки")?;
         let machine = machine_of(part).to_string();
-        let def = self
-            .region
-            .forge
-            .data
-            .machines
-            .get(&machine)
-            .ok_or("это чинят не здесь")?;
+        if !self.region.forge.data.machines.contains_key(&machine) {
+            return Err("это чинят не здесь".into());
+        }
         let from = self.region.forge.data.repair.from;
-        if self.repair_health(car, part)? >= from {
+        // Under a cover of its own one looks whenever one wants to.
+        let well = self.repair_health(car, part)? >= from;
+        if well && !self.diag_house(car, part) {
             return Err("здесь всё исправно".into());
         }
-        // A cause of this world, this part and this time.
+        let cause = if well {
+            String::new()
+        } else {
+            self.repair_cause(id, &machine)
+        };
         self.region.forge.next += 1;
+        let steps = vec![0; self.region.forge.data.nodes.node(&machine).steps.len()];
+        self.region.forge.repairs.push(Repair {
+            id: id.into(),
+            machine,
+            car: car.into(),
+            part: part.into(),
+            cause,
+            seen: well,
+            live: true,
+            steps,
+            ..Repair::default()
+        });
+        Ok(self.region.forge.repairs.len() - 1)
+    }
+
+    /// A cause of this world, this part and this time.
+    pub(crate) fn repair_cause(&self, id: &str, machine: &str) -> String {
+        let Some(def) = self.region.forge.data.machines.get(machine) else {
+            return String::new();
+        };
         let n = self
             .facts
             .iter()
@@ -136,19 +160,7 @@ impl World {
             h = h.wrapping_mul(131).wrapping_add(i64::from(b));
         }
         let k = (hash3(self.seed ^ 0xF1C5, h, n, 0) % def.causes.len().max(1) as u64) as usize;
-        let cause = def.causes.get(k).map(|c| c.id.clone()).unwrap_or_default();
-        let steps = vec![0; self.region.forge.data.nodes.node(&machine).steps.len()];
-        self.region.forge.repairs.push(Repair {
-            id: id.into(),
-            machine,
-            car: car.into(),
-            part: part.into(),
-            cause,
-            live: true,
-            steps,
-            ..Repair::default()
-        });
-        Ok(self.region.forge.repairs.len() - 1)
+        def.causes.get(k).map(|c| c.id.clone()).unwrap_or_default()
     }
 
     fn repair_health(&self, car: &str, part: &str) -> Res<i64> {
@@ -160,7 +172,7 @@ impl World {
     }
 
     /// Where a case is, system frame.
-    fn repair_pos(&self, car: &str, part: &str) -> Option<V3> {
+    pub(crate) fn repair_pos(&self, car: &str, part: &str) -> Option<V3> {
         if car == "ship" {
             return Some(self.ship.to_system([4.6, 0.0, 1.0]));
         }
@@ -171,7 +183,7 @@ impl World {
     }
 
     /// The case that an act names, with the hands within reach.
-    fn repair_at(&mut self, a: &Value) -> Res<usize> {
+    pub(crate) fn repair_at(&mut self, a: &Value) -> Res<usize> {
         let p = self.actor_pos(a)?;
         let id = a["id"].as_str().ok_or("нет id")?.to_string();
         let (car, part) = id.split_once('/').ok_or("нет такой поломки")?;
@@ -209,7 +221,7 @@ impl World {
     }
 
     /// A workshop near a point: the works or a garage sells units.
-    fn repair_shop(&self, p: V3) -> Option<String> {
+    pub(crate) fn repair_shop(&self, p: V3) -> Option<String> {
         ["works", "garage"].into_iter().find_map(|id| {
             let pl = self.places.get(id)?;
             (dist(pl.frame.origin, p) < pl.radius.max(70.0))
@@ -274,9 +286,9 @@ impl World {
             .map_or(g.norm, |c| if which == "b" { c.b } else { c.a })
     }
 
-    /// The unit that caused the trouble is a new one.
+    /// The unit that caused the trouble is a new one, or there is no trouble.
     fn repair_cured(&self, r: &Repair) -> bool {
-        r.units.get(&r.cause).is_some_and(|u| u == "new")
+        r.cause.is_empty() || r.units.get(&r.cause).is_some_and(|u| u == "new")
     }
 
     /// `forge_repair_measure {id, at: "a" | "b"}`: a touch of the tester. The
@@ -292,6 +304,7 @@ impl World {
         let r = self.region.forge.repairs[i].clone();
         let deep = self.node(&r).reads.get(which).copied().unwrap_or(0);
         self.repair_reached(&r, deep)?;
+        self.diag_needs(&r)?;
         let v = self.repair_reading(&r, which);
         let (g, live) = {
             let m = self.machine(&r).ok_or("это чинят не здесь")?;
@@ -358,6 +371,11 @@ impl World {
             x.test = None;
         }
         self.fact("repair_power", json!({"id": r.id, "on": on}));
+        // A machine with a cover checks itself when it is shut and gets its
+        // current back, as every vehicle does at its start.
+        if on && !r.live && self.diag_house(&r.car, &r.part) && self.repair_is_shut(&r).is_ok() {
+            self.repair_test_from(i);
+        }
         Ok(json!({"on": on}))
     }
 
@@ -512,7 +530,10 @@ impl World {
                 .find(|t| t.kind == "part" && t.carried() && t.module.is_none())
                 .map(|t| t.id.clone());
             let kit = self.repair_kit(&r.car);
-            if let Some(node) = self.repair_shop(p) {
+            if self.diag_house(&r.car, &r.part) {
+                let at = self.repair_pos(&r.car, &r.part).unwrap_or(p);
+                self.diag_spend(at, &unit)?;
+            } else if let Some(node) = self.repair_shop(p) {
                 from = "shop";
                 price = u.price;
                 self.pay_node(&node, price, &u.name.to_lowercase())?;
@@ -542,18 +563,24 @@ impl World {
     /// gauges read the norm, or the trouble is still there.
     fn a_repair_test_run(&mut self, a: &Value) -> Res<Value> {
         let i = self.repair_at(a)?;
-        let s = self.region.forge.data.repair.test_s;
-        let until = self.t + s;
         let r = self.region.forge.repairs[i].clone();
         self.repair_is_shut(&r)?;
         if !r.live {
             return Err(format!("сначала: {}", self.node(&r).power.shut));
         }
+        Ok(json!({"s": self.repair_test_from(i)}))
+    }
+
+    /// The test begins now: how long it takes, seconds.
+    fn repair_test_from(&mut self, i: usize) -> f64 {
+        let s = self.region.forge.data.repair.test_s;
+        let until = self.t + s;
         let x = &mut self.region.forge.repairs[i];
         x.test = Some(until);
         x.passed = None;
-        self.fact("repair_test", json!({"id": r.id, "s": s}));
-        Ok(json!({"s": s}))
+        let id = x.id.clone();
+        self.fact("repair_test", json!({"id": id, "s": s}));
+        s
     }
 
     /// `forge_repair_patch {id}`: a field patch round the closed mechanism: it
@@ -569,6 +596,7 @@ impl World {
             return Err("уже делается".into());
         }
         self.repair_is_shut(&r)?;
+        self.diag_needs(&r)?;
         if self.repair_health(&r.car, &r.part)? >= d.patch_to {
             return Err("скрутка здесь ничего не добавит".into());
         }
@@ -617,8 +645,27 @@ impl World {
             json!({"id": r.id, "car": r.car, "part": r.part, "how": how, "health": now + up}),
         );
         if to >= 100 {
+            self.diag_clear(&r);
             self.region.forge.repairs.remove(i);
         }
+    }
+
+    /// Under a cover the health may change while it stands open: a cause comes
+    /// with a break and goes when somebody else mends it. Is it over with it?
+    fn repair_house_tick(&mut self, k: usize, well: bool) -> bool {
+        let r = self.region.forge.repairs[k].clone();
+        if well != r.cause.is_empty() {
+            let cause = if well {
+                String::new()
+            } else {
+                self.repair_cause(&r.id, &r.machine)
+            };
+            let x = &mut self.region.forge.repairs[k];
+            (x.a, x.b, x.eye, x.passed) = (None, None, None, None);
+            x.units.retain(|_, u| u == "out");
+            x.cause = cause;
+        }
+        well && r.live && r.test.is_none() && self.repair_is_shut(&r).is_ok()
     }
 
     pub(crate) fn repair_tick(&mut self, _dt: f64) {
@@ -629,16 +676,21 @@ impl World {
             if r.test.is_some_and(|t| now >= t) {
                 let ok = self.repair_cured(&r);
                 let (a, b) = (self.repair_reading(&r, "a"), self.repair_reading(&r, "b"));
+                // Its own sensors only feel that it is hot: what the probes
+                // would read is not theirs to say.
+                let house = self.diag_house(&r.car, &r.part);
                 let x = &mut self.region.forge.repairs[k];
                 x.test = None;
                 x.passed = Some(ok);
-                x.a = Some(a);
-                x.b = Some(b);
+                if !house {
+                    x.a = Some(a);
+                    x.b = Some(b);
+                }
                 self.fact(
                     "repair_tested",
                     json!({"id": r.id, "ok": ok, "a": a, "b": b}),
                 );
-                if ok {
+                if ok && !r.cause.is_empty() {
                     self.repair_heal(k, 100, "deep");
                     continue;
                 }
@@ -651,11 +703,14 @@ impl World {
                 self.repair_heal(k, to, "patch");
             }
             // Someone else mended it, or it is gone.
-            if r.patch.is_none()
-                && !r.patched
-                && self.repair_health(&r.car, &r.part).unwrap_or(100)
-                    >= self.region.forge.data.repair.from
-            {
+            let well = self.repair_health(&r.car, &r.part).unwrap_or(100)
+                >= self.region.forge.data.repair.from;
+            let over = if self.diag_house(&r.car, &r.part) {
+                self.repair_house_tick(k, well)
+            } else {
+                well
+            };
+            if r.patch.is_none() && !r.patched && over {
                 self.region.forge.repairs.remove(k);
                 continue;
             }
@@ -697,7 +752,9 @@ impl World {
             v["health"] = json!(health);
             v["kit"] = json!(self.repair_kit(car));
             v["shop"] = json!(self.repair_shop(eye).is_some());
-            if !r.seen {
+            if self.diag_house(car, part) {
+                self.diag_case(r, health, &mut v);
+            } else if !r.seen {
                 v["cause"] = Value::Null;
             } else if let Some(c) = m.causes.iter().find(|c| c.id == r.cause) {
                 v["symptom"] = json!(c.symptom);
@@ -709,8 +766,14 @@ impl World {
                 continue;
             }
             for (part, h) in &c.parts {
-                if *h < d.repair.from && !self.squad_minds(i, part) {
-                    one(format!("{}/{part}", c.id), &c.id, part, *h);
+                let id = format!("{}/{part}", c.id);
+                // A machine that is well is told of while its cover is open.
+                let open = || {
+                    self.diag_house(&c.id, part)
+                        && self.region.forge.repairs.iter().any(|r| r.id == id)
+                };
+                if (*h < d.repair.from || open()) && !self.squad_minds(i, part) {
+                    one(id, &c.id, part, *h);
                 }
             }
         }

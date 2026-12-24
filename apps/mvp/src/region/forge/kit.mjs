@@ -23,7 +23,7 @@ export const metalOf = (own) => (own ? P.titan : P.gun);
 
 // ---------- the atlas of printed marks ----------
 
-const AW = 2048, AH = 1024;
+const AW = 2048, AH = 2048;
 let ctx = null, tex = null, sx = 32, sy = 0, sh = 0;
 const cells = new Map();
 function atlas() {

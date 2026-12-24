@@ -1,7 +1,9 @@
 # 0093. Every kind of broken unit opens in its own way: a mechanism is data in the core, a shape on the page and a motion of the hand (Каждый узел открывается по-своему: порядок движений в ядре, форма на странице, движение в руке)
 
 Date: 2026-12-24. Status: proposed by Claude inside the gameplay build (branch
-`claude/2026-12-23-gp3-nodes`), Alex has not seen it.
+`claude/2026-12-23-gp3-nodes`), Alex has not seen it. For the machines that are
+moved over (the cooling of the rover so far)
+[ADR 0097](0097-the-machine-says-and-the-hands-mend.md) replaces its points 3 and 4.
 
 The core is `crates/cascade-core/src/mvp/region/nodes.rs` with
 `forge/repair.rs`, the motions and the places are in `data/mvp-nodes.json`, the

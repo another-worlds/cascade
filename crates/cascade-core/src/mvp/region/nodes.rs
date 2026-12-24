@@ -118,6 +118,12 @@ pub struct PlaceDef {
     /// The way its face looks: degrees round the vertical from −z (ahead) to
     /// the left, as a yaw.
     pub yaw: f64,
+    /// It has a cover of its own on the vehicle: it is there whole and broken,
+    /// and is opened whenever one wants to (ADR 0097).
+    pub house: bool,
+    /// Where the diagnostic case stands beside it, unfolded: x, z in the
+    /// vehicle's metres and its yaw, degrees.
+    pub desk: Option<V3>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
