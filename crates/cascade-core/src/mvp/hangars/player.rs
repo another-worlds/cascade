@@ -445,7 +445,7 @@ impl World {
             return;
         }
         let b = match h.hulls[PLAYER].at {
-            At::Box => "вызовите судно наверх: Y",
+            At::Box => "вызовите судно наверх: T",
             _ => "подождите: пол движется",
         };
         let t = self.t;

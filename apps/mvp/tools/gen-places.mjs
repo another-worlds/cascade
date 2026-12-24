@@ -207,6 +207,119 @@ function hangarRecord(P, id, n, cx, y0, zBack, extra = {}) {
   P.hangars.push({id, n, center: v2([cx, y0, zBack + H.d / 2]), size: [H.w, H.d, H.h], gate: [H.gw, H.gh], gate_dir: [0, 0, 1], ...extra});
 }
 
+/**
+ * Cut open boxes out of what is built already: every solid that `take` allows and every floor in them.
+ * The first piece keeps the id, the others get a number after it, so the ids of the rest stay the same.
+ * A drawn solid gives way `works` metres more: the model's walls stand behind the colliders.
+ */
+function cutPlace(P, rooms, take, works) {
+  const meet = (a, b) => a.min.every((v, i) => v < b.max[i] - 1e-6 && a.max[i] > b.min[i] + 1e-6);
+  P.solids = P.solids.flatMap((s) => {
+    if (!take(s)) return [s];
+    const near = (s.hidden ? rooms : rooms.map((r) => grown(r.min, r.max, works))).filter((r) => meet(s, r));
+    if (!near.length) return [s];
+    return carveBlock(s, near).map((b, i) => ({...s, id: i ? P.uid(`${s.id}_${i + 1}`) : s.id, min: v2(b.min), max: v2(b.max)}));
+  });
+  P.floors = P.floors.flatMap((f) => {
+    const flat = {min: [f.min[0], f.y - 0.1, f.min[1]], max: [f.max[0], f.y + 0.1, f.max[1]]};
+    const near = rooms.filter((r) => r.min[1] < f.y - 0.05 && r.max[1] >= f.y && meet(flat, r)).map((r) => ({min: [r.min[0], f.y - 1, r.min[2]], max: [r.max[0], f.y + 1, r.max[2]]}));
+    if (!near.length) return [f];
+    return carveBlock(flat, near).map((b, i) => ({id: i ? P.uid(`${f.id}_${i + 1}`, 'floor') : f.id, min: v2([b.min[0], b.min[2]]), max: v2([b.max[0], b.max[2]]), y: f.y}));
+  });
+}
+
+/**
+ * The storey of boxes under the hangars А1 and А2: two lanes between two rows of boxes, the shafts of the two floors
+ * that are lifts, and the people's way down: a lift from the technical passage, a gallery under the ceiling, stairs.
+ */
+function buildStorey(P) {
+  const {grid, gates, platform, ceiling, deck} = PORT, Y0 = STOREY.y, {people} = STOREY;
+  let n = 0;
+  /** A hidden solid with a number of its own: the ids of the rest of the city stay as they were. */
+  const put = (kind, a, z) => P.solid(kind, a, z, {id: `city_storey_${++n}`, hidden: true});
+  const colX = (c) => grid.x0 + (c - grid.col0) * grid.pitch, gap = 0.15;
+  const x0 = colX(0) - grid.pitch / 2, x1 = colX(grid.cols - 1) + grid.pitch / 2, [back, a0, a1, south] = grid.edges;
+  const is = (list, c, r) => list.some((q) => q[0] === c && q[1] === r);
+  const rooms = [{min: [x0, Y0, a0], max: [x1, ceiling, a1]}], boxes = [];
+  for (const row of [0, 3]) for (let c = 0; c < grid.cols; c++) {
+    if (is(grid.solid, c, row)) continue;
+    const gate = row === 3 && gates.find((g) => g.col === c), half = gate ? platform.w / 2 + gap : STOREY.half;
+    const [z0, z1] = row ? [a1 - 0.01, south] : [back, a0 + 0.01];
+    rooms.push({min: [colX(c) - half, Y0, z0], max: [colX(c) + half, ceiling, z1]});
+    if (!gate) boxes.push({c, row, x: colX(c)});
+  }
+  // The shafts: from the pit with the magazine up through the deck.
+  const shafts = gates.map((g) => ({id: g.id, pad: g.pad, min: [g.x - platform.w / 2 - gap, g.z - platform.l / 2 - gap], max: [g.x + platform.w / 2 + gap, g.z + platform.l / 2 + gap]}));
+  for (const s of shafts) rooms.push({min: [s.min[0], Y0 - STOREY.pit, s.min[1]], max: [s.max[0], deck + 0.05, s.max[1]]});
+  // The people's lift: its car hangs down from the ceiling to the gallery's height.
+  const [cx0, cz0, cx1, cz1] = people.car, gy = Y0 + people.gallery_y;
+  rooms.push({min: [cx0, ceiling - 0.01, cz0], max: [cx1, deck + people.car_h, cz1]});
+  rooms.push({min: [cx0 + 0.4, deck, people.door - 0.05], max: [cx1 - 0.4, deck + 2.6, cz0 + 0.01]});
+  const [kx0, kz0, kx1, kz1] = people.core;
+  rooms.push({min: [kx0, Y0, kz0], max: [kx1, ceiling, kz1]});
+  cutPlace(P, rooms, (s) => ['quay', 'mass', 'floor'].includes(s.kind) && !s.far, 1.3);
+
+  // The hangars' floors that move: the core's ground for a ship, drawn and stood on by src/hangars.mjs.
+  for (const s of shafts) P.solid('floor', [s.min[0], deck - 0.8, s.min[1]], [s.max[0], deck, s.max[1]], {id: `${s.pad}_lift`, hidden: true, lift: s.id});
+  P.floor('city_storey_floor', x0, back, x1, south, Y0);
+  P.room('city_storey', 'hangar', [x0, Y0, back], [x1, ceiling, south], {name: 'Этаж боксов'});
+  // What holds the ceiling, the beams over the boxes' mouths.
+  const {z: colZ, half: ch} = STOREY.columns;
+  for (let c = 1; c < grid.cols; c++) { const x = x0 + c * grid.pitch; put('column', [x - ch, Y0, colZ - ch], [x + ch, ceiling, colZ + ch]); }
+  for (const b of boxes) {
+    // The stairs stand between the two boxes for guests.
+    const by = !b.row && b.x - STOREY.half < kx1 && b.x + STOREY.half > kx0;
+    const w = [by && b.x > kx0 ? kx1 : b.x - STOREY.half, by && b.x < kx0 ? kx0 : b.x + STOREY.half];
+    put('beam', [w[0], Y0 + STOREY.head, b.row ? a1 : a0 - 1.2], [w[1], ceiling, b.row ? a1 + 1.2 : a0]);
+  }
+  // What stands in the boxes.
+  for (const b of boxes) for (const t of STOREY.kinds[STOREY.pick[`${b.c},${b.row}`]]) {
+    const z = t.u.map((u) => (b.row ? south - u : back + u));
+    put('thing', [b.x + t.x[0], Y0, z[0]], [b.x + t.x[1], Y0 + t.h, z[1]]);
+  }
+  // The people's way: the car's shaft below the ceiling, the gallery with its rails, the stairs.
+  const wall = 0.12, H = people.car_h;
+  put('works', [cx0 - wall, gy - 0.3, cz0], [cx0, ceiling, cz1]);
+  put('works', [cx1, gy - 0.3, cz0], [cx1 + wall, ceiling, cz1]);
+  put('works', [cx0 - wall, gy - 0.3, cz1], [cx1 + wall, ceiling, cz1 + wall]);
+  put('works', [cx0, gy + H, cz0 - wall], [cx1, ceiling, cz0]);
+  const [gx0, gz0, gx1, gz1] = people.gallery;
+  put('gallery', [gx0, gy - 0.3, gz0], [gx1, gy, cz1]);
+  for (const x of [gx0, gx1 - 0.08]) put('railing', [x, gy, gz0], [x + 0.08, gy + 1.1, gz1]);
+  const T = 0.3, {rise, tread, from, wide} = people.stairs, [dz0, dz1] = people.doors;
+  put('mass', [kx0, Y0, kz0], [kx1, ceiling, kz0 + T]);
+  for (const x of [kx0, kx1 - T]) {
+    put('mass', [x, Y0, kz0 + T], [x + T, ceiling, dz0]);
+    put('mass', [x, Y0, dz1], [x + T, ceiling, kz1]);
+    put('mass', [x, Y0 + 2.2, dz0], [x + T, ceiling, dz1]);
+  }
+  put('mass', [kx0 + T, Y0, kz1 - T], [kx1 - T, gy - 0.3, kz1]);
+  put('mass', [kx0 + T, gy - 0.3, kz1 - T], [gx0 + 0.4, ceiling, kz1]);
+  put('mass', [gx1 - 0.4, gy - 0.3, kz1 - T], [kx1 - T, ceiling, kz1]);
+  put('mass', [gx0 + 0.4, gy + 2.6, kz1 - T], [gx1 - 0.4, ceiling, kz1]);
+  put('mass', [kx0, ceiling - 0.3, kz0], [kx1, ceiling, kz1]);
+  // Two flights side by side, a landing at the top, one half way at the north end.
+  const mid = Y0 + people.gallery_y / 2, step = people.gallery_y / 2 / rise, end = from - rise * tread;
+  put('stairs', [kx0 + T, gy - 0.25, from], [kx1 - T, gy, kz1]);
+  put('stairs', [kx0 + T, mid - 0.25, kz0 + T], [kx1 - T, mid, end + tread]);
+  for (let i = 1; i < rise; i++) {
+    const z = from - i * tread, w = [kx0 + T, kx0 + T + wide], e = [kx1 - T - wide, kx1 - T];
+    put('stairs', [w[0], gy - i * step - 0.25, z], [w[1], gy - i * step, z + tread]);
+    put('stairs', [e[0], Y0 + i * step - 0.25, z], [e[1], Y0 + i * step, z + tread]);
+  }
+  // A wall between the flights and a rail along the landing's edge.
+  put('railing', [kx0 + T + wide, Y0, end + tread], [kx1 - T - wide, gy + 1.1, from]);
+  put('railing', [kx0 + T + wide, gy, from - 0.06], [kx1 - T, gy + 1.1, from]);
+  // The boxes for guests have what a hangar has: a freight lift and the repair post.
+  PORT.guests.forEach(([c], i) => {
+    const g = gates[i], s = i ? 1 : -1, x = colX(c) + s * 9;
+    P.terminal(`city_cargo_b${i + 1}`, 'cargo', [x, Y0, 9.5], [-s, 0, 0], `Грузовой лифт · бокс ${g.name}`, {platform: [4, 8], floor: Y0});
+    P.terminal(`city_repair_b${i + 1}`, 'repair', [i ? kx1 + 0.3 : kx0 - 0.3, Y0 + 1.3, 8], [s, 0, 0], 'Ремонт', {floor: Y0});
+  });
+  /** Where the deck, the pads and the ground are no floor for the body. */
+  return shafts.map((s) => [...s.min, ...s.max]).concat([[cx0, cz0, cx1, cz1]]).map(v2);
+}
+
 // ---------- the city ----------
 
 const CITY_Y = 20;
@@ -344,6 +457,9 @@ const {comment: _, ...LINE} = JSON.parse(readFileSync(resolve(here, '../models/l
 const STOP = JSON.parse(readFileSync(resolve(here, '../models/stop.json'), 'utf8'));
 // The ring of the main station, its line and the quarter one walks in (showcase stage 11).
 const RING = JSON.parse(readFileSync(resolve(here, '../models/ring.json'), 'utf8')), QUARTER = JSON.parse(readFileSync(resolve(here, '../models/quarter.json'), 'utf8'));
+// The storey of boxes under the hangars А1 and А2 (ADR 0098): its cells come from the core's plan, what stands in it from the model's.
+const PORT = JSON.parse(readFileSync(resolve(here, '../../../crates/cascade-core/data/mvp-hangars.json'), 'utf8'));
+const STOREY = JSON.parse(readFileSync(resolve(here, '../models/storey.json'), 'utf8'));
 const DOCK = JSON.parse(readFileSync(resolve(here, '../models/dock.json'), 'utf8'));
 /** Two people who talk, turned to each other: [x, z] twice, their poses and figures. */
 const pair = (a, b, pa, pb, fa, fb) => { const y = Math.atan2(a[0] - b[0], a[1] - b[1]); return [[...a, y, pa, fa], [...b, y + Math.PI, pb, fb]]; };
@@ -516,6 +632,7 @@ function buildCity(rng) {
     hangarBay(P, id, cx, Y, hz, {open: ['back'], name: `А${n}`, cargo: `city_cargo_h${n}`, repair: n === 1 ? 'city_repair' : null});
   }
   rail('city_rail_s2', [2 + 28, Y, 99.8], [72 - 28, Y + 1.1, 100]);
+  const holes = buildStorey(P);
 
   // ================= the strelka's buildings over the rooms =================
   for (const b of MASSES.strelka) box6('mass', b);
@@ -750,7 +867,7 @@ function buildCity(rng) {
     {kind: 'waysign', pos: [-32.9, Y + 3.3, -16], facing: [1, 0, 0], hang: true, lines: [['↑', 'Площадка 1 · выход к судам'], ['↑', 'Доска контрактов'], ['←', 'Ангары А1 А2']]},
   );
   console.error(`city: ${nWall} rift modules, ${nWorks} tiles of works, ${Object.entries(models).map(([k, v]) => `${k} ${v.length}`).join(', ')}; ${P.solids.length} solids`);
-  return {P, spawn, walk, oldSpawn, home};
+  return {P, spawn, walk, oldSpawn, home, holes};
 }
 
 // ---------- the main station ----------
@@ -1445,8 +1562,9 @@ function checkTerminals(P, y) {
   for (const t of P.terminals) {
     // A body standing 1.2 m in front of the screen reaches it (2.5 m).
     const f = t.facing;
-    const stand = [t.pos[0] + f[0] * 1.2, y, t.pos[2] + f[2] * 1.2];
-    const blocked = P.solids.find((so) => so.max[1] > y + 0.05 && so.min[1] < y + 1.8
+    const y0 = t.floor ?? y;
+    const stand = [t.pos[0] + f[0] * 1.2, y0, t.pos[2] + f[2] * 1.2];
+    const blocked = P.solids.find((so) => so.max[1] > y0 + 0.05 && so.min[1] < y0 + 1.8
       && stand[0] + 0.3 > so.min[0] && stand[0] - 0.3 < so.max[0] && stand[2] + 0.3 > so.min[2] && stand[2] - 0.3 < so.max[2]);
     if (blocked) throw new Error(`${P.id}: terminal ${t.id} faces ${blocked.id}`);
   }
@@ -1571,6 +1689,8 @@ const data = {
       river: RIFTS.map((r) => ({name: r.name, points: r.points, width: r.width, bed: BED, bank: BANK, dry: true})),
       flatten: {radius: FLAT_R, blend: 4000, height: CITY_Y},
       built: {rx: 11800, rz: 11000, cx: 0, cz: 0, arid: 14500},
+      // No floor for the body here: the hangars' floors that move, the lift to the storey of boxes (src/game/frames.mjs).
+      holes: city.holes,
     },
   }),
   station: pack(station.P, {

@@ -199,7 +199,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
   function atTerminal(place, tid) {
     const t = places[place].terminals.find((x) => x.id === tid);
     const s = terminalSpot(place, t);
-    return standAt(place, s.x, s.z, s.look);
+    return standAt(place, s.x, s.z, s.look, {hint: t.floor});
   }
   /** On foot in front of the ship's nose on its pad, the ship in view. */
   function byShip(place, pad) {

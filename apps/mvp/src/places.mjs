@@ -713,7 +713,7 @@ export function buildPlace(placeId, data) {
     // The kiosk round the screen: housing, lamp hood, a lit name sign on top
     // (on a big board kiosk the sign stands on the board's roof).
     const wallSolid = onWall ? (place.solids ?? []).find((so) => behind.every((v, i) => v >= so.min[i] - 0.01 && v <= so.max[i] + 0.01)) : null;
-    const floorY = Math.floor(t.pos[1] - 1.0 + 1e-6);
+    const floorY = t.floor ?? Math.floor(t.pos[1] - 1.0 + 1e-6);
     const kiosk = kioskAt(detail, colliders, t, {pos: t.pos, floor: floorY, f, onWall, boardTop: wallSolid?.kind === 'kiosk' ? wallSolid.max[1] : null});
     kiosks.push(kiosk);
     anchors.terminals.push({id: t.id, kind: t.kind, name: t.name, pos: t.pos.slice(), facing: f.slice(), screen, kiosk});

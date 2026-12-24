@@ -1,0 +1,50 @@
+{
+  "comment": "The storey of boxes under the hangars А1 and А2 of the port (ADR 0098): what stands in it and the people's way down. The plan of its cells is crates/cascade-core/data/mvp-hangars.json. Metres: x and z of the city, y 0 the storey's floor (place y −20.3). A box's own frame: x across from its middle, u from its back wall to the aisle (the pallet's middle at u 16); the boxes of the south row are the same, turned with their backs to the south. `half`: half the clear width of a box, `head`: the beam over its mouth. `kinds`: what stands in a box, `pick`: which box is of which kind, by column and row. `people`: the car of the lift from the technical passage, the gallery under the ceiling, the stairs between the two boxes for guests. gen-places.mjs makes the colliders from this file, make_storey.py the picture, src/hangars.mjs moves the car.",
+  "y": -20.3,
+  "half": 10.9,
+  "head": 9.3,
+  "pit": 6,
+  "columns": {"z": 40.5, "half": 0.8},
+  "kinds": {
+    "tools": [
+      {"type": "workbench", "x": [-10.9, -10], "u": [5, 13.4], "h": 2.3, "face": "+x"},
+      {"type": "cabinets", "x": [-6.4, 1], "u": [0.1, 1], "h": 2.1, "face": "+u"},
+      {"type": "rack", "x": [7.1, 10.9], "u": [3, 13.8], "h": 6.4, "face": "-x"},
+      {"type": "cart", "x": [-10.4, -8.6], "u": [16.4, 20.5], "h": 1.7},
+      {"type": "crates", "x": [8.3, 10.7], "u": [22, 28], "h": 2.5}
+    ],
+    "fuel": [
+      {"type": "silos", "x": [7.3, 10.9], "u": [4, 15], "h": 7.4, "face": "-x"},
+      {"type": "tank", "x": [-9.6, 1.8], "u": [0.4, 4.2], "h": 3.7},
+      {"type": "cabinets", "x": [-10.9, -10], "u": [8, 15.4], "h": 2.1, "face": "+x"},
+      {"type": "crates", "x": [-10.7, -8.3], "u": [19, 26], "h": 2.5}
+    ],
+    "freight": [
+      {"type": "rack", "x": [-10.9, -7.1], "u": [2.4, 13.2], "h": 6.4, "face": "+x"},
+      {"type": "rack", "x": [7.1, 10.9], "u": [2.4, 13.2], "h": 6.4, "face": "-x"},
+      {"type": "crates", "x": [-4.6, 3.4], "u": [0.4, 3.4], "h": 2.5},
+      {"type": "crates", "x": [-10.7, -8.1], "u": [17, 25], "h": 2.5},
+      {"type": "cart", "x": [8.4, 10.2], "u": [17.4, 21.5], "h": 1.7}
+    ],
+    "guest": [
+      {"type": "cabinets", "x": [-5.4, 2], "u": [0.1, 1], "h": 2.1, "face": "+u"},
+      {"type": "tank", "x": [-10.6, -6.8], "u": [1.4, 12.8], "h": 3.7}
+    ]
+  },
+  "pick": {
+    "0,0": "freight", "1,0": "tools", "3,0": "guest", "4,0": "guest", "6,0": "fuel", "7,0": "freight", "8,0": "tools", "9,0": "fuel",
+    "0,3": "tools", "1,3": "fuel", "3,3": "freight", "4,3": "tools", "6,3": "freight", "7,3": "fuel", "8,3": "tools", "9,3": "freight"
+  },
+  "people": {
+    "car": [35.6, 56.9, 38.4, 59.7],
+    "door": 56,
+    "car_h": 2.7,
+    "v": 4,
+    "a": 1.2,
+    "gallery": [35.6, 17, 38.4, 56.9],
+    "gallery_y": 9.8,
+    "core": [35, 1, 39, 17],
+    "stairs": {"rise": 26, "tread": 0.28, "from": 15, "wide": 1.6},
+    "doors": [15.2, 16.6]
+  }
+}
