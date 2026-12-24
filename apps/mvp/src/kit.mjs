@@ -34,12 +34,6 @@ import postHead from '../models/post_parts.json';
 import cabinParts from '../models/cabin_parts.bin';
 import cabinLight from '../models/cabin_light.webp';
 import cabinHead from '../models/cabin_parts.json';
-import stopParts from '../models/stop_parts.bin';
-import stopLight from '../models/stop_light.webp';
-import stopHead from '../models/stop_parts.json';
-import tramParts from '../models/tram_parts.bin';
-import tramLight from '../models/tram_light.webp';
-import tramHead from '../models/tram_parts.json';
 import ringcityParts from '../models/ringcity_parts.bin';
 import ringcityLight from '../models/ringcity_light.webp';
 import ringcityHead from '../models/ringcity_parts.json';
@@ -53,7 +47,7 @@ import quarterHead from '../models/quarter_parts.json';
 import {CITY_FILES} from './city/kits.mjs';
 import {drawSurface, EDGE, FACE, faceOf} from './city/surface.mjs';
 
-const FILES = {hub: [hubParts, hubLight, hubHead], dock: [dockParts, dockLight, dockHead], bay: [bayParts, bayLight, bayHead], belt: [beltParts, beltLight, beltHead], mine: [mineParts, mineLight, mineHead], post: [postParts, postLight, postHead], cabin: [cabinParts, cabinLight, cabinHead], stop: [stopParts, stopLight, stopHead], tram: [tramParts, tramLight, tramHead], ringcity: [ringcityParts, ringcityLight, ringcityHead], halt: [haltParts, haltLight, haltHead], quarter: [quarterParts, quarterLight, quarterHead], ...CITY_FILES};
+const FILES = {hub: [hubParts, hubLight, hubHead], dock: [dockParts, dockLight, dockHead], bay: [bayParts, bayLight, bayHead], belt: [beltParts, beltLight, beltHead], mine: [mineParts, mineLight, mineHead], post: [postParts, postLight, postHead], cabin: [cabinParts, cabinLight, cabinHead], ringcity: [ringcityParts, ringcityLight, ringcityHead], halt: [haltParts, haltLight, haltHead], quarter: [quarterParts, quarterLight, quarterHead], ...CITY_FILES};
 const kits = {};
 /** A model that comes with its own module (depot.mjs): call it before loadKits(). files: [parts, light, head]. */
 export function addKit(name, files) { FILES[name] = files; }

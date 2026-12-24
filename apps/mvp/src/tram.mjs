@@ -8,12 +8,12 @@
 // Where every train is follows from the core's clock alone (line.mjs), so
 // nothing is saved. A wagon is a frame like the ship: the body keeps its place
 // in it while it moves. The hull and the inside are models/make_tram.py, the
-// stops models/make_stop.py and make_halt.py, the beam and what hangs by it
+// stops models/make_perron.py and make_halt.py, the beam and what hangs by it
 // line-walls.mjs (the station's: ring-track.mjs); here are the panes, the
 // leaves, the boards that count, the people who ride.
 import * as THREE from 'three';
 import {createLine, stopPlace} from './line.mjs';
-import {Soup, mad, sub} from './soup.mjs';
+import {Soup, sub} from './soup.mjs';
 import {buildTrack} from './line-walls.mjs';
 import {buildRingTrack} from './ring-track.mjs';
 import {buildKit} from './kit.mjs';
@@ -28,8 +28,7 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart
 
 const paneMaterial = () => cached('mat:line-glass', () => new THREE.MeshStandardMaterial({color: 0x20282c, roughness: 0.05, metalness: 0, envMapIntensity: 0.12, transparent: true, opacity: 0.045, depthWrite: false, side: THREE.DoubleSide}));
 /** Flat panes joined into one mesh: [axis the pane looks along, its place on it, a0, a1, y0, y1]. */
-function panes(list, name) {
-  const s = new Soup();
+function panes(list, name, s = new Soup()) {
   for (const [axis, at, a0, a1, y0, y1] of list) {
     const P = axis === 'x' ? (a, y) => [at, y, a] : (a, y) => [a, y, at];
     s.quad(P(a0, y0), P(a1, y0), P(a1, y1), P(a0, y1));
@@ -79,28 +78,35 @@ function screens(tex, list, name) {
   return m;
 }
 
+/** The colours of a line's pictures: the ground, the line itself, what is written on it, words, small words, a second ground. */
+const CITY = {ground: '#0d0c0a', key: '#e3a02a', on: '#0d0c0a', text: '#f3ecdc', dim: '#b39f78', box: '#241c10', word: '#f0c878'};
+const STATION = {ground: '#0c1216', key: '#e8752a', on: '#ffffff', text: '#f4f6f8', dim: '#9fb7c4', box: '#17343a', word: '#9fe2e8'};
+
 /** The map of the line on the platform's wall. */
-function mapPicture(line, d) {
+function mapPicture(line, d, c) {
   return canvasTexture(1040, 440, (g, W, H) => {
-    g.fillStyle = '#0d1317'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#e8752a'; g.fillRect(0, 0, W, 8);
-    g.fillStyle = '#f4f6f8'; g.font = `800 44px ${FONT}`; g.textBaseline = 'middle'; g.fillText(d.name.toUpperCase(), 32, 48);
-    g.fillStyle = '#9fb7c4'; g.font = `600 30px ${FONT}`; g.textAlign = 'right';
-    g.fillText(`${(line.length / 1000).toFixed(1).replace('.', ',')} км · поезд каждые ${Math.round(line.period / d.trains)} с`, W - 32, 48);
-    const x0 = -300, x1 = 2300, X = (x) => 60 + (W - 120) * (x - x0) / (x1 - x0), Y = (z) => 236 + z * 0.34;
-    g.lineWidth = 12; g.strokeStyle = '#e8752a'; g.lineJoin = 'round'; g.beginPath();
-    for (let s = 0; s < line.length; s += 15) { const p = line.pose(s).p; g[s ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[2])); }
-    g.closePath(); g.stroke();
+    g.fillStyle = c.ground; g.fillRect(0, 0, W, H);
+    // The line's name on its colour, a slanting end; how long, how often.
+    g.fillStyle = c.key; g.beginPath(); g.moveTo(0, 0); g.lineTo(330, 0); g.lineTo(286, 74); g.lineTo(0, 74); g.fill(); g.fillRect(0, 74, W, 5);
+    g.fillStyle = c.on; g.font = `900 46px ${FONT}`; g.textBaseline = 'middle'; g.fillText(d.name.toUpperCase(), 28, 39, 240);
+    g.fillStyle = c.text; g.font = `600 30px ${FONT}`; g.textAlign = 'right';
+    g.fillText(`${(line.length / 1000).toFixed(1).replace('.', ',')} км · поезд каждые ${Math.round(line.period / d.trains)} с`, W - 32, 40);
+    const x0 = -300, x1 = 2300, X = (x) => 60 + (W - 120) * (x - x0) / (x1 - x0), Y = (z) => 246 + z * 0.32;
+    for (const [w, color] of [[22, c.box], [12, c.key]]) {
+      g.lineWidth = w; g.strokeStyle = color; g.lineJoin = 'round'; g.beginPath();
+      for (let s = 0; s < line.length; s += 15) { const p = line.pose(s).p; g[s ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[2])); }
+      g.closePath(); g.stroke();
+    }
     // Which way it runs.
-    g.fillStyle = '#0d1317';
+    g.fillStyle = c.ground;
     for (let s = 300; s < line.length; s += 700) { const o = line.pose(s); g.save(); g.translate(X(o.p[0]), Y(o.p[2])); g.rotate(Math.atan2(o.f[2], o.f[0])); g.beginPath(); g.moveTo(6, 0); g.lineTo(-4, -5); g.lineTo(-4, 5); g.fill(); g.restore(); }
     line.stops.forEach((q, i) => {
       const p = line.pose(q.s).p, x = X(p[0]), y = Y(p[2]);
-      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill();
-      g.fillStyle = '#0d1317'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill();
-      g.textAlign = i ? 'right' : 'left'; g.fillStyle = '#f4f6f8'; g.font = `700 34px ${FONT}`;
-      g.fillText(q.name, i ? x - 8 : x + 6, y + 46);
-      g.fillStyle = '#9fb7c4'; g.font = `500 25px ${FONT}`; g.fillText(q.note ?? '', i ? x - 8 : x + 6, y + 78);
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, 16, 0, 7); g.fill();
+      g.fillStyle = c.ground; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill();
+      g.textAlign = i ? 'right' : 'left'; g.fillStyle = c.text; g.font = `700 34px ${FONT}`;
+      g.fillText(q.name, i ? x - 8 : x + 6, y + 48);
+      g.fillStyle = c.dim; g.font = `500 25px ${FONT}`; g.fillText(q.note ?? '', i ? x - 8 : x + 6, y + 80);
     });
   });
 }
@@ -137,28 +143,32 @@ function ringPicture(line, d, here) {
   });
 }
 
-/** The long strip over the windows of a wagon. */
-function stripPicture(line, d) {
-  return canvasTexture(2048, 144, (g, W, H) => {
-    g.fillStyle = '#0c1216'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#e8752a'; g.fillRect(0, 0, 250, H);
-    g.fillStyle = '#ffffff'; g.font = `800 48px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(d.name, 125, H / 2 + 2);
+/** The strip between the windows of a wagon's roof: the line, its stops, a word to who rides. */
+function stripPicture(line, d, c) {
+  return canvasTexture(1480, 200, (g, W, H) => {
+    g.fillStyle = c.ground; g.fillRect(0, 0, W, H);
+    g.fillStyle = c.key; g.beginPath(); g.moveTo(0, 0); g.lineTo(236, 0); g.lineTo(192, H); g.lineTo(0, H); g.fill();
+    const [name, no] = d.name.split(' ');
+    g.fillStyle = c.on; g.textBaseline = 'middle'; g.textAlign = 'left';
+    if (no) { g.font = `800 40px ${FONT}`; g.fillText(name, 22, 46, 170); g.font = `900 104px ${FONT}`; g.fillText(no, 20, 130); } else { g.font = `900 56px ${FONT}`; g.fillText(name, 20, H / 2 + 2, 176); }
     // Two halts of one name, the way in and the way back, are one station with two dots.
-    const x0 = 330, x1 = 1370, y = 98, names = [];
+    const x0 = 282, x1 = 966, y = 138, names = [];
     for (const q of [...line.stops, line.stops[0]]) if (names.at(-1)?.name === q.name) names.at(-1).dots++; else names.push({name: q.name, short: q.short, dots: 1});
-    g.strokeStyle = '#e8752a'; g.lineWidth = 10; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke();
+    g.strokeStyle = c.key; g.lineWidth = 12; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke();
+    // The names in the middle take a little more of the way between two dots than those at the ends.
+    const step = (x1 - x0) / Math.max(1, names.length - 1), room = {left: names.length > 2 ? 0.63 : 0.49, right: names.length > 2 ? 0.63 : 0.49, center: 0.74};
     names.forEach((q, i) => {
-      const x = x0 + (x1 - x0) * i / (names.length - 1), side = i === 0 ? 'left' : i === names.length - 1 ? 'right' : 'center';
+      const x = x0 + step * i, side = i === 0 ? 'left' : i === names.length - 1 ? 'right' : 'center';
       for (let k = 0; k < q.dots; k++) {
         const u = x + (k - (q.dots - 1) / 2) * 50;
-        g.fillStyle = '#ffffff'; g.beginPath(); g.arc(u, y, 17, 0, 7); g.fill();
-        g.fillStyle = '#0c1216'; g.beginPath(); g.arc(u, y, 8, 0, 7); g.fill();
+        g.fillStyle = '#ffffff'; g.beginPath(); g.arc(u, y, 19, 0, 7); g.fill();
+        g.fillStyle = c.ground; g.beginPath(); g.arc(u, y, 9, 0, 7); g.fill();
       }
-      g.fillStyle = '#e9eef1'; g.font = `700 ${names.length > 3 ? 34 : 40}px ${FONT}`; g.textAlign = side; g.fillText(q.short ?? q.name, x + (side === 'left' ? -14 : side === 'right' ? 14 : 0), 40);
+      g.fillStyle = c.text; g.font = `700 32px ${FONT}`; g.textAlign = side; g.fillText(q.short ?? q.name, x + (side === 'left' ? -18 : side === 'right' ? 18 : 0), 64, step * room[side]);
     });
-    g.fillStyle = '#17343a'; g.fillRect(1440, 0, W - 1440, H);
-    g.fillStyle = '#9fe2e8'; g.font = `700 44px ${FONT}`; g.textAlign = 'center'; g.fillText('Держитесь за поручень', 1744, 48);
-    g.font = `500 34px ${FONT}`; g.fillText(d.word ?? 'впереди поворот над Расколом', 1744, 100);
+    g.fillStyle = c.box; g.beginPath(); g.moveTo(1052, 0); g.lineTo(W, 0); g.lineTo(W, H); g.lineTo(1008, H); g.fill();
+    g.fillStyle = c.word; g.textAlign = 'center'; g.font = `700 36px ${FONT}`; g.fillText('Держитесь за поручень', 1258, 68, 400);
+    g.font = `500 28px ${FONT}`; g.fillText(d.word ?? 'впереди поворот над Расколом', 1258, 128, 400);
   });
 }
 
@@ -172,7 +182,7 @@ export function buildLine(d, group, kits, ring = null) {
   if (ring) ring.track = track;
 
   // ---- the stops: panes, the platform's leaves, the boards, the map
-  const map = ring ? null : mapPicture(line, d), S = d.stop, W2 = S.w / 2;
+  const color = ring ? STATION : CITY, map = ring ? null : mapPicture(line, d, color), S = d.stop, W2 = S.w / 2;
   const stops = line.stops.map((q, i) => {
     const kit = kits[i] ?? kits[0], root = new THREE.Group(), part = (n) => kit.rooms.find((r) => r.name === n);
     root.name = `line:stop:${q.id}`;
@@ -181,8 +191,8 @@ export function buildLine(d, group, kits, ring = null) {
     root.userData.keep = true; root.userData.ring = ring?.ring.inside(q.origin) ? 'in' : false;
     group.add(root);
     const e = [-17, ...S.doors.flatMap((x) => [x - W2, x + W2]), 17], list = [];
-    for (let k = 0; k < e.length; k += 2) list.push(['z', -0.015, e[k], e[k + 1], 0.16, S.h]);
-    for (let x = -17; x < 17; x += 3.4) list.push(['z', 0.02, x, x + 3.4, 3.02, 4.42]);
+    for (let k = 0; k < e.length; k += 2) list.push(['z', -0.015, e[k], e[k + 1], 0.16, S.glass ?? S.h]);
+    if (!S.glass) for (let x = -17; x < 17; x += 3.4) list.push(['z', 0.02, x, x + 3.4, 3.02, 4.42]);
     root.add(panes(list, 'line:screen'));
     const sets = ['leaf-l', 'leaf-r'].map((n, s) => {
       const r = part(n), at = S.doors[1] + (s ? W2 / 2 : -W2 / 2);
@@ -208,20 +218,21 @@ export function buildLine(d, group, kits, ring = null) {
     for (const [a, b] of CAR.windows) pane.push(['x', s * 1.59, a, b, CAR.sill, CAR.head]);
     pane.push(['z', s * 7.93, CAR.front[0], CAR.front[2], CAR.front[1], CAR.front[3]]);
   }
-  const paneGeo = panes(pane, 'tram:panes').geometry;
+  // The slant between wall and ceiling: s the side, k from its foot to its top, `off` metres out of the car.
+  const [[fx, fy], [rx, ry]] = CAR.roof, rl = Math.hypot(fx - rx, ry - fy), roof = (s, z, k, off) => [s * (fx + (rx - fx) * k + (ry - fy) / rl * off), fy + (ry - fy) * k + (fx - rx) / rl * off, z];
+  const sky = new Soup();
+  for (const s of sides) for (const [a, b] of CAR.sky) sky.quad(roof(s, a, 0, 0.09), roof(s, b, 0, 0.09), roof(s, b, 1, 0.09), roof(s, a, 1, 0.09));
+  const paneGeo = panes(pane, 'tram:panes', sky).geometry;
   const leafPane = ['leaf-a', 'leaf-b'].map((n, i) => { const z = CAR.doors[0] + (i ? 0 : -D); return panes([['x', 1.555, z + 0.11, z + D - 0.11, CAR.sill - 0.02, CAR.head]], 'tram:leaf-pane').geometry; });
   const info = live(1240, 124);
   const plates = sides.flatMap((s) => CAR.doors.map((z) => [s * 1.447, 2.215, z, -s, 0, 1.7, 0.17]));
+  // The same board hangs on the two middle frames: who sits sees it ahead.
+  for (const z of CAR.hoops) if (Math.abs(z) < 3.5) plates.push([0, 2.268, z - Math.sign(z) * (CAR.hoop[0] / 2 + 0.037), 0, -Math.sign(z), 1.24, 0.124]);
   const plateGeo = screens(info.tex, plates, 'tram:plates');
-  // Over the windows: the line, its stops, a word to who rides.
-  // It lies on the slanted panel under the ceiling (make_tram.py: its middle at 1.2, 0.13 under the ceiling, leaning by 0.52).
-  const slant = new Soup();
-  for (const s of sides) {
-    const u = [-s * Math.cos(0.52), Math.sin(0.52), 0], n = [-s * Math.sin(0.52), -Math.cos(0.52), 0], c = mad([s * 1.2, CAR.high - 0.13, 0], n, 0.025);
-    const at = (a, b) => mad(c, [0, 0, s], a * 2.75, u, b * 0.19);
-    slant.quad(at(-1, -1), at(1, -1), at(1, 1), at(-1, 1), [0, 0, 1, 1]);
-  }
-  const strip = slant.mesh(new THREE.MeshBasicMaterial({map: stripPicture(line, d), color: new THREE.Color(0.9, 0.9, 0.9)}), 'tram:strip');
+  // Between the panes of the roof: the line, its stops, a word to who rides. It lies on the slant, on the panel make_tram.py leaves for it.
+  const slant = new Soup(), [long, high] = CAR.strip;
+  for (const s of sides) { const at = (a, b) => roof(s, s * a * long / 2, 0.5 + b * high / rl / 2, -0.026); slant.quad(at(-1, -1), at(1, -1), at(1, 1), at(-1, 1), [0, 0, 1, 1]); }
+  const strip = slant.mesh(new THREE.MeshBasicMaterial({map: stripPicture(line, d, color), color: new THREE.Color(0.9, 0.9, 0.9)}), 'tram:strip');
   const wagons = Array.from({length: d.trains * d.wagons}, (_, i) => {
     const w = new THREE.Group(), train = Math.floor(i / d.wagons), no = i % d.wagons;
     w.name = `tram:${train}:${no}`;
@@ -296,15 +307,15 @@ export function buildLine(d, group, kits, ring = null) {
     const me = trains[nearTrain], nx = me.stop >= 0 && me.left > 3 ? me.stop : line.next(me.s).i, q = line.stops[nx], here = me.stop === nx;
     const other = line.stops[(nx + 1) % line.stops.length], eta = here ? 0 : Math.ceil(line.eta(t, nearTrain, nx));
     if (best.dist < 60) info.draw(`${nx}:${here}:${eta}`, (g, W, H) => {
-      g.fillStyle = '#0a1014'; g.fillRect(0, 0, W, H);
+      g.fillStyle = color.ground; g.fillRect(0, 0, W, H);
       g.textBaseline = 'middle'; g.textAlign = 'left';
-      g.fillStyle = '#e8752a'; g.fillRect(0, 0, 14, H);
+      g.fillStyle = color.key; g.fillRect(0, 0, 14, H);
       g.fillStyle = '#ffffff'; g.font = `800 58px ${FONT}`; g.fillText(q.name, 40, 46);
       g.fillStyle = here ? '#7dffb0' : '#f2b03c'; g.textAlign = 'right';
       g.fillText(here ? (q.side > 0 ? 'выход справа ▸' : '◂ выход слева') : mmss(eta), W - 30, 46);
       const k = here ? 1 : clamp(1 - eta / Math.max(1, line.leg(nx)), 0, 1);
-      g.fillStyle = '#2b3940'; g.fillRect(40, 96, W - 80, 8);
-      g.fillStyle = '#e8752a'; g.fillRect(40, 96, (W - 80) * k, 8);
+      g.fillStyle = '#3a3a38'; g.fillRect(40, 96, W - 80, 8);
+      g.fillStyle = color.key; g.fillRect(40, 96, (W - 80) * k, 8);
       g.fillStyle = '#ffffff'; for (const x of [40, W - 40]) { g.beginPath(); g.arc(x, 100, 11, 0, 7); g.fill(); }
       void other;
     });
@@ -381,6 +392,7 @@ function createRide({game, view, id}) {
     const x0 = s > 0 ? IN : -IN - 0.3, x1 = s > 0 ? IN + 0.3 : -IN;
     for (const [a, b] of [[-END, CAR.doors[0] - D], [CAR.doors[0] + D, CAR.doors[1] - D], [CAR.doors[1] + D, END]]) wall([x0, 0, a], [x1, CAR.high, b], 'wall');
     for (const [a, b] of CAR.benches) wall([s > 0 ? IN - CAR.bench_d : -IN, 0, a], [s > 0 ? IN : -IN + CAR.bench_d, CAR.bench_h, b], 'bench');
+    for (const z of CAR.hoops) wall([s > 0 ? CAR.hoop[1] : -IN, 0, z - CAR.hoop[0] / 2], [s > 0 ? IN : -CAR.hoop[1], CAR.high, z + CAR.hoop[0] / 2], 'hoop');
   }
   const doorBox = (s) => CAR.doors.map((z) => ({type: 'box', min: [s > 0 ? IN : -IN - 0.3, 0, z - D], max: [s > 0 ? IN + 0.3 : -IN, CAR.high, z + D], id: 'tram:door'}));
   const shut = {'-1': doorBox(-1), 1: doorBox(1)};
