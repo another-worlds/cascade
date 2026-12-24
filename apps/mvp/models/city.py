@@ -192,6 +192,43 @@ def glyph(ch):
     return g[0], quads
 
 
+def bent(P):
+    """The normals of a net's points, four for each of its pieces in the order of kit.mesh(), in Blender's axes."""
+    P = np.asarray(P, float)
+
+    def along(axis):
+        g = np.gradient(P, axis=axis) if P.shape[axis] > 2 else np.repeat(np.diff(P, axis=axis), 2, axis)
+        a, b = P.take(0, axis), P.take(-1, axis)
+        if P.shape[axis] > 3 and np.abs(a - b).max() < 1e-4:
+            # A net that closes on itself has no edge there.
+            m = (P.take(1, axis) - P.take(-2, axis)) / 2
+            for i in (0, -1):
+                g[(slice(None), i) if axis else (i,)] = m
+        return g
+    N = np.cross(along(1), along(0))
+    L = np.linalg.norm(N, axis=2, keepdims=True)
+    out = []
+    for i in range(P.shape[1] - 1):
+        for r in range(P.shape[0] - 1):
+            flat = np.cross(P[r, i + 1] - P[r, i], P[r + 1, i] - P[r, i]) + np.cross(P[r + 1, i] - P[r + 1, i + 1], P[r, i + 1] - P[r + 1, i + 1])
+            l = np.linalg.norm(flat)
+            flat = flat / l if l > 1e-12 else np.array((0., 1, 0))
+            q = [N[a, b] / L[a, b] if L[a, b] > 1e-9 else flat for a, b in ((r, i), (r, i + 1), (r + 1, i + 1), (r + 1, i))]
+            q = [v if v @ flat > .05 else flat for v in q]
+            out.append([(v[0], -v[2], v[1]) for v in q])
+    return out
+
+
+def blurred(q, axis, s):
+    """A field smoothed along an axis by a bell of s texels; its edges stay where they are."""
+    n = int(math.ceil(2.5 * s))
+    if s < .3 or q.shape[axis] < 2:
+        return q
+    k = np.exp(-.5 * (np.arange(-n, n + 1) / s) ** 2)
+    e = np.pad(q, [(n, n) if i == axis else (0, 0) for i in range(3)], 'edge')
+    return sum(w * e[tuple(slice(m, m + q.shape[axis]) if i == axis else slice(None) for i in range(3))] for m, w in enumerate(k / k.sum())).astype(q.dtype)
+
+
 # ---------------------------------------------------------------- the city
 
 class City(Dress):
@@ -203,6 +240,38 @@ class City(Dress):
         super().room(name, dens, sun, eyes)
         if seen:
             self.far[name] = seen
+
+    def mesh(self):
+        """Soft things are nets of flat pieces: the bake sees them bent, or low light would draw every piece."""
+        ob = super().mesh()
+        me, out = ob.data, []
+        for p in self.prims:
+            if p[0] == K.BOX:
+                out += [None] * bin(int(p[15]) & 63).count('1')
+            elif p[0] != K.SHEET:
+                n = int(p[14])
+                out += [None] * (n * (1 if p[0] == K.TUBE else max(4, n // 2)))
+            else:
+                out += bent(self.sheets[int(p[15])])
+        N = np.empty((len(out) * 4, 3), np.float32)
+        for i, q in enumerate(out):
+            N[i * 4:i * 4 + 4] = me.polygons[i].normal if q is None else q
+        me.polygons.foreach_set('use_smooth', np.ones(len(out), bool))
+        me.normals_split_custom_set(N)
+        return ob
+
+    def bake(self, *a, **o):
+        """The light of a soft thing runs on from piece to piece."""
+        light = super().bake(*a, **o)
+        for (j, _), (x, y, w, h) in self.place.items():
+            p = self.prims[j]
+            if p[0] == K.SHEET and int(p[14]) >= 8:
+                rows, cols = len(self.sheets[int(p[15])]) - 1, int(p[14])
+                q = light[y:y + h, x:x + w]
+                for axis, s in ((0, .55 * h / rows), (1, .55 * w / cols)):
+                    q = blurred(q, axis, s)
+                light[y:y + h, x:x + w] = q
+        return light
 
     def write(self, folder, quality=90):
         super().write(folder, quality)

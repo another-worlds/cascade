@@ -434,7 +434,7 @@ function buildSigns(list, y0, group) {
   const W = 2048, PX = 170, at = [];
   let x = 0, y = 0, row = 0;
   for (const s of [...list].sort((a, b) => b.h / b.w - a.h / a.w)) {
-    const k = Math.min(s.style in CITY_SIGNS ? CITY_PX : PX, 1000 / s.w, 1000 / s.h), w = Math.round(s.w * k), h = Math.round(s.h * k);
+    const k = Math.min(s.px ?? (s.style in CITY_SIGNS ? CITY_PX : PX), 1000 / s.w, 1000 / s.h), w = Math.round(s.w * k), h = Math.round(s.h * k);
     if (x + w > W) { x = 0; y += row + 4; row = 0; }
     at.push({s, x, y, w, h});
     x += w + 4; row = Math.max(row, h);
@@ -554,29 +554,13 @@ function buildApartment(h, group, detail, anchors) {
   cup.position.set(h.cup[0], h.cup[1] + 0.045, h.cup[2]);
   cup.visible = false; cup.userData.keep = true;
   upper.add(cup);
-  // The screen over the desk: the day's news and the contract of the day. The picture by the window.
+  // The screen over the desk: the day's news and the contract of the day.
   const scr = h.screen;
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(scr.w, scr.h), new THREE.MeshBasicMaterial({map: screenNews(), toneMapped: false}));
   screen.position.set(...scr.pos);
   screen.rotation.y = Math.PI;
   screen.userData.keep = true;
   upper.add(screen);
-  const pic = cached('tex:apt-pic', () => canvasTexture(768, 512, (g, W, H) => {
-    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#e9a35a'); gr.addColorStop(0.55, '#c8693a'); gr.addColorStop(1, '#3b2a22');
-    g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#f6e2c0'; g.beginPath(); g.arc(W * 0.7, H * 0.3, 52, 0, TAU); g.fill();
-    for (const [c, k, y] of [['#9a5636', 0.6, 0.6], ['#5b3626', 0.8, 0.7], ['#2b1d18', 1, 0.84]]) {
-      g.fillStyle = c;
-      for (let n = 0; n < 16; n++) { const w = 26 + ((n * 53) % 40) * k, x = ((n * 131) % 100) / 100 * W, hh = (50 + ((n * 71) % 120)) * k; g.fillRect(x, H * y - hh, w, H); }
-    }
-    g.fillStyle = '#2b1d18'; g.fillRect(W * 0.44, H * 0.18, 54, H);
-    g.fillStyle = '#f3dcb6'; g.font = `800 54px ${FONT}`; g.textAlign = 'center'; g.fillText('КАСКАД', W / 2, H - 28);
-  }));
-  const picture = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.78), new THREE.MeshBasicMaterial({map: pic, color: new THREE.Color(0.5, 0.48, 0.45)}));
-  picture.position.set(64.35, FY + 1.71, scr.pos[2] + 0.112);
-  picture.rotation.y = Math.PI;
-  picture.userData.keep = true;
-  upper.add(picture);
   // The door: its leaf slides into the wall. The place's x of its middle is 0 in its group.
   const dr = h.door, aptDoor = new THREE.Group(), mid = (dr.min[0] + dr.max[0]) / 2;
   aptDoor.position.set(mid, FY, 0);

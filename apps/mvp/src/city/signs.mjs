@@ -14,11 +14,12 @@
 //   c-dep     the board of departures: {text, sub: rows «time~where~pad~state» with «|» between them}
 //   c-jobs    the head of the contract board: {text, sub: rows «what~where» with «|» between them}
 //   c-news    a wide screen in a room: {text, sub}
+//   c-sheet   a paper sheet on the wall of a flat: {text, sub, tag: which picture; 'words': the text alone}, painted as the lamp over it lights it
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 const BLACK = '#0d0c0a', YELLOW = '#dd9a22', WHITE = '#e9e2d3', DIM = '#b39f78', RED = '#ff6a35';
 
 /** The styles as lorville.mjs knows them: background, letters, the smaller line, a frame. */
-export const CITY_SIGNS = Object.fromEntries(['c-name', 'c-board', 'c-food', 'c-menu', 'c-poster', 'c-shop', 'c-led', 'c-lines', 'c-dep', 'c-jobs', 'c-news'].map((k) => [k, [BLACK, WHITE, DIM, null]]));
+export const CITY_SIGNS = Object.fromEntries(['c-name', 'c-board', 'c-food', 'c-menu', 'c-poster', 'c-shop', 'c-led', 'c-lines', 'c-dep', 'c-jobs', 'c-news', 'c-sheet'].map((k) => [k, [BLACK, WHITE, DIM, null]]));
 /** Pixels in a metre: these are read from nearer than the rest. */
 export const CITY_PX = 300;
 
@@ -174,7 +175,54 @@ const PICTURE = {
 };
 const GROUND = {crane: ['#d98d1c', '#a93a12'], gate: ['#c4501f', '#601b10'], water: ['#1a6a70', '#0a313b']};
 
+/** The sheets people put up at home: the ground, the ink, the second colour, the picture. */
+const SHEET = {
+  // A band of the lower city: a mask, sound round it.
+  mask: ['#c9b98f', '#17130f', '#a8341c', (g, w, h, a, b, c) => {
+    g.save(); g.translate(w * 0.5, h * 0.40);
+    g.strokeStyle = c; g.lineWidth = w * 0.022;
+    for (let i = 0; i < 5; i++) for (const q of [-1, 1]) { g.beginPath(); g.arc(0, 0, w * (0.30 + i * 0.062), q < 0 ? Math.PI * 0.80 : -Math.PI * 0.20, q < 0 ? Math.PI * 1.20 : Math.PI * 0.20); g.stroke(); }
+    MARK.mask(g, w * 0.62, b, a);
+    g.fillStyle = b; for (const q of [-1, 1]) { g.beginPath(); g.ellipse(q * w * 0.105, -w * 0.33, w * 0.052, w * 0.024, q * 0.25, 0, 7); g.fill(); }
+    g.restore();
+  }],
+  // Ships between the walls of the rift.
+  race: ['#1f4a50', '#e2d3a8', '#d9792a', (g, w, h, a, b, c) => {
+    for (const q of [-1, 1]) for (let i = 0; i < 5; i++) { const k = i / 5; g.fillStyle = `rgba(10,26,30,${0.30 + 0.14 * (4 - i)})`; g.beginPath(); g.moveTo(w * (0.5 + q * 0.5), 0); g.lineTo(w * (0.5 + q * (0.10 + 0.34 * (1 - k))), h * 0.02); g.lineTo(w * (0.5 + q * (0.05 + 0.18 * (1 - k))), h * (0.30 + 0.09 * i)); g.lineTo(w * (0.5 + q * 0.5), h * (0.52 + 0.08 * i)); g.closePath(); g.fill(); }
+    for (const [x, y, z, r, m] of [[0.47, 0.44, 0.40, 0.22, c], [0.62, 0.24, 0.17, 0.10, b], [0.40, 0.17, 0.10, 0.05, b]]) {
+      g.save(); g.translate(w * x, h * y); g.rotate(r);
+      const t = g.createLinearGradient(0, 0, 0, w * z * 1.9); t.addColorStop(0, m); t.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = t; g.globalAlpha = 0.5; g.fillRect(-w * z * 0.07, 0, w * z * 0.14, w * z * 1.9); g.globalAlpha = 1;
+      MARK.ship(g, w * z, m, a); g.restore();
+    }
+  }],
+  // The ring of the station at night.
+  ring: ['#1b1832', '#e7ddc6', '#d85f8a', (g, w, h, a, b, c) => {
+    g.fillStyle = b; for (let i = 0; i < 46; i++) { g.globalAlpha = 0.3 + 0.6 * ((i * 0.37) % 1); g.fillRect(((i * 0.618) % 1) * w, ((i * 0.755) % 1) * h * 0.72, w * 0.007, w * 0.007); } g.globalAlpha = 1;
+    g.save(); g.translate(w * 0.5, h * 0.38); g.rotate(-0.5);
+    for (const [r, l, m] of [[0.36, 0.105, '#0c0a18'], [0.36, 0.070, c], [0.36, 0.022, b]]) { g.strokeStyle = m; g.lineWidth = w * l; g.beginPath(); g.ellipse(0, 0, w * r, w * r * 0.52, 0, 0, 7); g.stroke(); }
+    g.strokeStyle = b; g.lineWidth = w * 0.010; for (const q of [0.4, 2.0, 3.5, 5.1]) { g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(q) * w * 0.35, Math.sin(q) * w * 0.18); g.stroke(); }
+    g.fillStyle = b; g.beginPath(); g.arc(0, 0, w * 0.055, 0, 7); g.fill(); g.restore();
+  }],
+  words: ['#b5562a', '#15100c', '#15100c', null],
+};
+
 const PAINT = {
+  'c-sheet'(g, w, h, s) {
+    const [a, b, c, draw] = SHEET[s.tag] ?? SHEET.words, m = Math.min(w, h) * 0.07;
+    g.fillStyle = a; g.fillRect(0, 0, w, h);
+    if (draw) {
+      draw(g, w, h, a, b, c);
+      const y = h - w * 0.34;
+      g.fillStyle = a; g.fillRect(0, y, w, h - y); g.fillStyle = b; g.fillRect(m, y + m * 0.2, w - 2 * m, Math.max(1.5, w * 0.010));
+      words(g, s.text, m, y + w * 0.125, w * 0.135, w - 2 * m, b, {weight: 900, space: 0.02});
+      if (s.sub) words(g, s.sub, m, y + w * 0.245, w * 0.052, w - 2 * m, c, {weight: 800, space: 0.04});
+    } else words(g, s.text, w / 2, h * 0.53, h * 0.50, w * 0.92, b, {weight: 900, align: 'center', space: 0.03});
+    // The folds of a sheet that came in the post; then the light: the lamp is over it.
+    g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(w * 0.5, 0, Math.max(1, w * 0.005), h); if (draw) g.fillRect(0, h * 0.5, w, Math.max(1, w * 0.005));
+    g.save(); g.globalCompositeOperation = 'multiply';
+    const f = g.createLinearGradient(0, 0, 0, h); f.addColorStop(0, '#c9ced4'); f.addColorStop(1, draw ? '#7d8084' : '#a5a9ad');
+    g.fillStyle = f; g.fillRect(0, 0, w, h); g.restore();
+  },
   'c-name'(g, w, h, s) {
     g.fillStyle = BLACK; g.fillRect(0, 0, w, h);
     const b = h * 0.62, x = h * 0.16, y = h * 0.13;

@@ -48,7 +48,7 @@ await once(server, 'listening');
 const MOMENTS = [
   {id: 'apartment', jump: 'city-hab', seconds: 4,
     setup: () => { __mvp.home.st.coffee = 'brewing'; __mvp.home.st.brewT = 0; __mvp.input({KeyW: true}); },
-    voices: ['room', 'city'], events: ['coffee', 'step'], surface: 'wood'},
+    voices: ['room', 'city'], events: ['coffee', 'step'], surface: 'metal'},
   {id: 'lift', jump: 'city-lift-top', seconds: 14, pre: 0.3,
     setup: () => { __mvp.home.act(); },
     voices: ['lift', 'city'], events: ['door'], lpRise: true},

@@ -16,9 +16,6 @@ import {fileBytes} from './files.mjs';
 import hubParts from '../models/hub_parts.bin';
 import hubLight from '../models/hub_light.webp';
 import hubHead from '../models/hub_parts.json';
-import homeParts from '../models/home_parts.bin';
-import homeLight from '../models/home_light.webp';
-import homeHead from '../models/home_parts.json';
 import dockParts from '../models/dock_parts.bin';
 import dockLight from '../models/dock_light.webp';
 import dockHead from '../models/dock_parts.json';
@@ -56,7 +53,7 @@ import quarterHead from '../models/quarter_parts.json';
 import {CITY_FILES} from './city/kits.mjs';
 import {drawSurface, EDGE, FACE, faceOf} from './city/surface.mjs';
 
-const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead], dock: [dockParts, dockLight, dockHead], bay: [bayParts, bayLight, bayHead], belt: [beltParts, beltLight, beltHead], mine: [mineParts, mineLight, mineHead], post: [postParts, postLight, postHead], cabin: [cabinParts, cabinLight, cabinHead], stop: [stopParts, stopLight, stopHead], tram: [tramParts, tramLight, tramHead], ringcity: [ringcityParts, ringcityLight, ringcityHead], halt: [haltParts, haltLight, haltHead], quarter: [quarterParts, quarterLight, quarterHead], ...CITY_FILES};
+const FILES = {hub: [hubParts, hubLight, hubHead], dock: [dockParts, dockLight, dockHead], bay: [bayParts, bayLight, bayHead], belt: [beltParts, beltLight, beltHead], mine: [mineParts, mineLight, mineHead], post: [postParts, postLight, postHead], cabin: [cabinParts, cabinLight, cabinHead], stop: [stopParts, stopLight, stopHead], tram: [tramParts, tramLight, tramHead], ringcity: [ringcityParts, ringcityLight, ringcityHead], halt: [haltParts, haltLight, haltHead], quarter: [quarterParts, quarterLight, quarterHead], ...CITY_FILES};
 const kits = {};
 /** A model that comes with its own module (depot.mjs): call it before loadKits(). files: [parts, light, head]. */
 export function addKit(name, files) { FILES[name] = files; }

@@ -2,6 +2,9 @@
 // is a kit of its own, with its own baked light, so one place is changed and
 // baked without the others. kit.mjs spreads CITY_FILES into its list, looks.mjs
 // CITY_ROOMS into its looks.
+import homeParts from '../../models/home_parts.bin';
+import homeLight from '../../models/home_light.webp';
+import homeHead from '../../models/home_parts.json';
 import houseParts from '../../models/house_parts.bin';
 import houseLight from '../../models/house_light.webp';
 import houseHead from '../../models/house_parts.json';
@@ -31,6 +34,7 @@ import padLight from '../../models/pad_light.webp';
 import padHead from '../../models/pad_parts.json';
 
 export const CITY_FILES = {
+  home: [homeParts, homeLight, homeHead],
   house: [houseParts, houseLight, houseHead],
   court: [courtParts, courtLight, courtHead],
   lane: [laneParts, laneLight, laneHead],
@@ -44,6 +48,10 @@ export const CITY_FILES = {
 
 /** How the air and the picture look in these places (game/looks.mjs says what the numbers are); 'kit/room': one room of a kit has an air of its own. */
 export const CITY_ROOMS = {
+  // The flat: cold lamps on the leaning wall, the bed's cabin and the city behind the glass are warm.
+  'home/flat': {dust: 0.010, air: [0.092, 0.104, 0.118], lampAir: 0.028, bloom: 0.11, shade: [0.98, 0.99, 1.02], contrast: 1.12, vignette: 0.28, exposure: 1.05},
+  // Its corridor is the house's.
+  home: {dust: 0.016, air: [0.165, 0.126, 0.066], lampAir: 0.030, bloom: 0.12, shade: [1.0, 0.99, 0.96], contrast: 1.12, vignette: 0.30, exposure: 1.05},
   // The house: olive gold from the lamps of the flats' numbers, the day in one window.
   house: {dust: 0.017, air: [0.165, 0.126, 0.066], lampAir: 0.030, bloom: 0.12, shade: [1.0, 0.99, 0.96], contrast: 1.12, vignette: 0.30, exposure: 1.05},
   // The way to the trains: the light of the water.

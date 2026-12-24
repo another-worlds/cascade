@@ -820,7 +820,7 @@ function buildCity(rng) {
     {kind: 'apartment', ...home},
     // The neighbours on the flat's floor: in the lift hall and in the corridor.
     {kind: 'people', y: FY, kit: 'home', stand: [
-      [61.1, -64.74, 3.14, 'sit', 'woman'], [65.0, -65.7, 1.45, 'lean', 'coat'], [49.4, -66.86, 1.2, 'folded', 'stoker'],
+      [61.1, -64.74, 3.14, 'sit', 'woman'], [65.0, -65.7, 1.45, 'lean', 'coat'], [51.4, -66.86, 1.2, 'folded', 'stoker'],
     ], walk: [{a: [44, -67.4], b: [56, -67.4], n: 1, v: 1.2}]},
     {kind: 'waysign', pos: [39, Y + 3.2, -41.5], facing: [1, 0, 0], hang: true, lines: [['↑', 'Космопорт · Площадка 1 · 170 м'], ['↑', 'Магазин · Контракты']]},
     {kind: 'waysign', pos: [38.85, Y + 3.2, -41.5], facing: [-1, 0, 0], hang: true, lines: [['↑', 'Двор 7 · Жилой блок'], ['↑', 'Аренда · Лапша']]},

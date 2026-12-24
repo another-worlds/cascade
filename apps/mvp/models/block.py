@@ -38,7 +38,7 @@ def lid(k, x0, z0, x1, z1):
             k.box((x - .05, .0, z - .07), (x + .05, .035, z + .07), 'mustard', .008)
 
 
-def front(k, w, a, c, y, num, high=2.26, door=1, leaf='mustard', things='', bright=1.0):
+def front(k, w, a, c, y, num, high=2.26, door=1, leaf='mustard', things='', bright=1.0, size=.70):
     """The face of a flat between two ribs: the yellow plate with its number between a hood and a trough of light, a pale post with a line lamp, the door."""
     D = 1.16
     if door > 0:
@@ -65,7 +65,7 @@ def front(k, w, a, c, y, num, high=2.26, door=1, leaf='mustard', things='', brig
         for v in (y + .62, y + 1.94):
             w.tube((t + (.07 if t < m else -.07), v, -.074), (t + (.07 if t < m else -.07), v, -.05), .02, 'dark', n=8)
     k.word(w, m, y + 1.66, .165, 'БЛОК 7', 'soot', -.064, wide=1.05, dens=60)
-    k.word(w, m, y + .82, .70, num, 'soot', -.064, wide=1.0, dens=44)
+    k.word(w, m, y + .82, size, num, 'soot', -.064, wide=1.0, dens=44)
     k.hatch(w, p0 + .14, p1 - .14, y + .64, y + .72, 'soot', .17, -.064)
     # The hood and the trough.
     w.box(p0 - .06, p1 + .06, y + 2.08, y + 2.19, -.30, .1, 'dark', .03)

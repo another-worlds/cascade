@@ -20,7 +20,7 @@ import QUARTER from '../../models/quarter.json';
 
 /** Surfaces under the feet (footsteps), by place and room kind. */
 const SURFACE = {
-  city: {apartment: 'wood', home_corridor: 'carpet', home_lobby: 'grate', hall: 'grate', passage: 'grate', works: 'grate', yard: 'metal', _: 'grate'},
+  city: {apartment: 'metal', home_corridor: 'metal', home_lobby: 'grate', hall: 'grate', passage: 'grate', works: 'grate', yard: 'metal', _: 'grate'},
   station: {hab: 'carpet', hall: 'metal', corridor: 'metal', storage: 'metal', hangar: 'grate', _: 'grate'},
   belt_station: {hab: 'carpet', hall: 'metal', refinery: 'metal', workshop: 'metal', hangar: 'grate', _: 'grate'},
   settlement: {_: 'dust', refinery: 'metal', workshop: 'metal', hangar: 'concrete', hangar_rec: 'concrete'},

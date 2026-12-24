@@ -17,7 +17,6 @@ const SPACE = {exposure: 1, bloom: 0.05, vignette: 0.12, contrast: 1, shade: [1,
 /** Closed rooms by kit: how dusty, how the lamps glow. */
 const ROOMS = {
   hub: {dust: 0.009, lampAir: 0.030, bloom: 0.10, shade: [0.82, 0.97, 1.12], contrast: 1.12, vignette: 0.30, exposure: 1.0},
-  home: {dust: 0.008, lampAir: 0.03, bloom: 0.09, shade: [0.92, 0.98, 1.06], contrast: 1.03, vignette: 0.25, exposure: 0.95},
   stop: {dust: 0.009, lampAir: 0.030, bloom: 0.10, shade: [0.82, 0.97, 1.12], contrast: 1.10, vignette: 0.28, exposure: 1.0},
   halt: {dust: 0.008, lampAir: 0.028, bloom: 0.11, shade: [0.86, 0.97, 1.10], contrast: 1.10, vignette: 0.28, exposure: 1.0},
   quarter: {dust: 0.010, lampAir: 0.032, bloom: 0.14, shade: [0.90, 0.94, 1.12], contrast: 1.10, vignette: 0.28, exposure: 1.0},

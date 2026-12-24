@@ -81,6 +81,8 @@ Object.assign(VOICES, {
 /** Where it sounds, in the city's metres: the voice, the point, the metres of full level and of silence, the level; room: the kind of room it stands in (a yard if not said, 'open' under the sky). */
 const POINTS = [
   // The house: the fan in the gable, the voices on the benches, the screen of the common room, the pumps of the water works.
+  {voice: 'fans', at: [59.7, 143.0, -72.0], ref: 1.6, far: 11, gain: 0.05, room: 'apartment'},
+  {voice: 'pumps', at: [48.6, 140.8, -69.0], ref: 1.8, far: 12, gain: 0.04, room: 'home_corridor'},
   {voice: 'fans', at: [44.6, 27.1, -67.0], ref: 5, far: 30, gain: 0.08, room: 'home_lobby'},
   {voice: 'murmur', at: [52.6, 21.3, -62.0], ref: 3.5, far: 20, gain: 0.045, room: 'home_lobby'},
   {voice: 'murmur', at: [42.6, 21.6, -55.4], ref: 1.6, far: 11, gain: 0.05, room: 'home_lobby'},
