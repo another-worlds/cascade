@@ -1,7 +1,7 @@
 # The public transport of the city: schemes (Общественный транспорт города: схемы)
 
-Status: a proposal by Claude, 2026-12-24. Alex has not seen the schemes. Nothing is built in the city or in the
-game. The way of working, macro, meso and micro schemes for the whole system: Alex, 2026-12-24. It continues
+Status: accepted by Alex in the main thing, 2026-12-24: the frame with three gates and changeable rooms; the list of
+rooms stays for now. The other numbers are a proposal by Claude. Nothing is built in the city or in the game. The way of working, macro, meso and micro schemes for the whole system: Alex, 2026-12-24. It continues
 [the plan of the people](people.md); how it looks is in [people-look.md](people-look.md), its third version is made from these schemes.
 
 ---
@@ -35,11 +35,13 @@ game. The way of working, macro, meso and micro schemes for the whole system: Al
 | опоры | кольца вокруг пути | держать надо с одной стороны | нога и две руки, борт открыт |
 | если поезд встал | ничего | все на твёрдом полу за 30 минут | трап в опору, лифт и лестница внутри неё |
 
-## Что нужно от Лёши
+## Что решил Лёша, 24.12
 
-1. **Рама и сменные комнаты: верно?** От этого зависит и нутро, и вид снаружи. Клод советует да.
-2. **Какие комнаты лишние, каких не хватает?** В списке девять. Их легко менять, это ведь комнаты.
-3. **Местные линии.** 65 тысяч поездок в час идут туда, где колец нет. Клод советует взяться за них после поезда.
+«снаружи поезд и порт теперь годятся, ворота и сменные комнаты берём, список комнат пока оставь, дальше схемы местных линий»
+
+1. **Рама с постоянными воротами и сменные комнаты:** берём.
+2. **Список из девяти комнат:** пока остаётся как есть.
+3. **Местные линии:** следующая работа, схемы в отдельном документе.
 
 ## Макро: целое
 

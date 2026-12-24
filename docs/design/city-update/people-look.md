@@ -2,7 +2,7 @@
 
 Status: samples to choose from, 2026-12-24. Alex has seen two versions. The second: fine inside, wants rooms of
 different kinds and a better thought-out hold, and very bad outside. The third is made from
-[the schemes](transit.md) and waits for the answer. Nothing is built in the city or in the game. The look: Claude; the big platforms and the two ring lines: Alex. It continues
+[the schemes](transit.md), and its outside is accepted («снаружи поезд и порт теперь годятся»). Nothing is built in the city or in the game. The look: Claude; the big platforms and the two ring lines: Alex. It continues
 [the plan of the lines](people.md) and rests on the art rules Г-1…Г-14 of
 [the visual target](https://github.com/another-worlds/cascade/blob/a893da7b/docs/design/visual-target.md)
 and on the review of patterns [ПВ-060](../../research/2026-12-24-great-platforms.md).
@@ -433,9 +433,9 @@ and on the review of patterns [ПВ-060](../../research/2026-12-24-great-platfor
 
 ## Вопросы Лёше
 
-1. **Третья версия: снаружи теперь можно на это смотреть?** Если нет, скажи, что именно мешает.
-2. **Рама с воротами и сменные комнаты: верно? Какие комнаты лишние, каких не хватает?** Подробно в [схемах](transit.md).
-3. **А или Б?** Мой совет: А. Третья версия сделана по ней.
-4. **«Ступени» площадью, где сидят, а не просто пересадкой?** Мой совет: да.
+**Уже решено 24.12:** «снаружи поезд и порт теперь годятся, ворота и сменные комнаты берём, список комнат пока оставь, дальше схемы местных линий». Это про третью версию.
+
+1. **А или Б?** Мой совет: А. Третья версия сделана по ней, и её вид снаружи принят, так что Б, наверное, можно закрыть.
+2. **«Ступени» площадью, где сидят, а не просто пересадкой?** Мой совет: да.
 
 Четыре вопроса из [плана](people.md) ждут после этого.
