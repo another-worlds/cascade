@@ -1,0 +1,120 @@
+// Three silhouettes of the city on the page of the samples (docs/design/city-update/silhouette.md).
+// The rift, the port and its steps stay where the game has them; every other
+// mass is taken away and models/make_sil.py's bodies stand instead. Nothing
+// here is read by the game: these are samples to choose from.
+import {buildMasses} from '../src/masses.mjs';
+import {buildSteam} from '../src/lorville.mjs';
+
+const R_P = 1_000_000, Y = 20, BANK = 24;
+const drop = (x, z) => R_P + Y - Math.sqrt((R_P + Y) ** 2 - x * x - z * z);
+const segDist = (a, b, x, z) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
+const rand = (seed) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+/** What a body stands on, in its own metres: [x0, z0, x1, z1]… */
+const FOOT = {
+  a_lead: [[1900, -930, 3700, -640], [1600, -640, 3700, 640], [2000, 640, 3700, 920]],
+  b_lead: [[0, 180, 3560, 760], [500, 760, 2800, 1130], [320, -830, 3870, -180], [1900, 900, 3700, 1180]],
+  c_lead: [[-330, -330, 330, 330]], c_two: [[-230, -230, 230, 230]], c_three: [[-190, -190, 190, 190]],
+  mid_store: [[-470, -230, 480, 230]], mid_homes: [[-430, -190, 430, 190]], mid_plant: [[-420, -240, 430, 240]], mid_office: [[-460, -170, 470, 170]],
+  gate: [[-500, -700, 500, 700]], cascade: [[330, -350, 1500, 320]],
+};
+// The main rift runs from the port to the west, a little to the south; «Раскол» stands along it.
+const MAIN = {x: -1700, z: 141, yaw: Math.atan2(-750, -2100)};
+
+const VARIANTS = {
+  a: {
+    lead: [['a_lead', 0, 0, 0, 1, 1]], gate: 0, spans: (x) => x < 700 || x > 3900,
+    // [body, x, z, turn, scale, height]
+    mids: [['mid_office', 610, -900, .1, 1, 1], ['mid_store', 760, 1130, -.28, 1, 1.2], ['mid_homes', -1050, -900, .4, 1.1, .95], ['mid_homes', -980, 1240, -.5, 1, .85], ['mid_plant', -2350, -640, .34, 1.2, .95],
+      ['mid_store', -2500, 1700, .34, 1.2, 1.2], ['mid_homes', 900, -2400, .7, 1.1, .85], ['mid_plant', 1300, 2350, -.6, 1.2, .9], ['mid_office', -700, 2700, -.3, 1.3, 1], ['mid_store', 4700, -900, 1.57, 1.3, 1.1], ['mid_plant', 4900, 1500, 1.1, 1.2, .85], ['mid_office', -1500, -2600, .6, 1.3, .95]],
+  },
+  b: {
+    lead: [['b_lead', MAIN.x, MAIN.z, MAIN.yaw, 1, 1]], gate: .66, spans: (x) => x > 0,
+    mids: [['mid_office', 610, -900, .1, 1, 1], ['mid_store', 760, 1130, -.28, 1, 1.2], ['mid_homes', -500, -1150, .4, 1, .9], ['mid_homes', -480, 1500, -.4, 1, .8], ['mid_plant', 1950, -2300, .7, 1.2, .9],
+      ['mid_store', 2100, 2500, -.55, 1.3, 1.1], ['mid_homes', 3600, -900, 1.2, 1.1, .85], ['mid_plant', 3700, 1000, -1.0, 1.2, .8], ['mid_office', 200, -2700, -.3, 1.3, .95], ['mid_store', -6100, 300, .34, 1.3, 1.1], ['mid_plant', -900, 2900, .3, 1.2, .85], ['mid_office', -3000, -2300, .34, 1.4, 1]],
+  },
+  c: {
+    lead: [['c_lead', 2900, -1962, .1, 1, 1], ['c_two', 2080, -1298, 0, 1, 1], ['c_three', 3700, -2686, .2, 1, 1]], gate: .66, spans: () => true, plume: true,
+    mids: [['mid_office', 610, -900, .1, 1, 1], ['mid_store', 760, 1130, -.28, 1, 1.2], ['mid_homes', -1050, -900, .4, 1.1, .95], ['mid_homes', -980, 1240, -.5, 1, .85], ['mid_plant', 3350, -900, .7, 1.2, .95],
+      ['mid_store', 1500, -2300, -.62, 1.3, 1.2], ['mid_plant', 2100, 2500, -.6, 1.2, .9], ['mid_store', -2500, 1700, .34, 1.2, 1.2], ['mid_plant', 4600, -1700, -.7, 1.2, .8], ['mid_office', -2400, -1500, .34, 1.3, 1], ['mid_homes', 400, 2700, -.3, 1.1, .85], ['mid_office', 4100, 1100, 1.1, 1.3, .95]],
+  },
+};
+
+/** The whole city of a variant: {file: 'city'|'sil', list}. */
+export function cityOf(name, place) {
+  const V = VARIANTS[name], old = place.decor.find((d) => d.kind === 'masses').list, keep = {}, sil = {}, blocks = [], rng = rand(name.charCodeAt(0) * 7919);
+  const put = (n, x, z, yaw, s, sy) => { (sil[n] ??= []).push([x, Y - drop(x, z), z, yaw, s, sy, s]); };
+  const rifts = place.river, bed = (x, z) => Math.min(...rifts.map((r) => { let d = 1e9; for (let i = 1; i < r.points.length; i++) d = Math.min(d, segDist(r.points[i - 1], r.points[i], x, z)); return d - r.width / 2; }));
+  for (const [n, l] of Object.entries(old)) if (/^rift_|^strelka$|^cascade$/.test(n)) keep[n] = l;
+  keep.span = old.span.filter(([x]) => V.spans(x)).map(([x, y, z, yaw, sx, sy, sz]) => [x, y, z, yaw, sx, sy * .8, sz]);
+  blocks.push(...FOOT.cascade.map((f) => [f, 0, 0, 0, 1]), ...keep.span.map(([x, , z, yaw]) => [[-150, -150, 150, 150], x, z, yaw, 1]));
+  if (V.gate) { keep.gate = old.gate.map(([x, y, z, yaw, sx, , sz]) => [x, y, z, yaw, sx, V.gate, sz]); for (const [x, , z, yaw] of keep.gate) blocks.push([FOOT.gate[0], x, z, yaw, 1]); }
+  for (const [n, x, z, yaw, s, sy] of [...V.lead, ...V.mids]) {
+    put(n, x, z, yaw, s, sy);
+    for (const f of FOOT[n]) blocks.push([f, x, z, yaw, s]);
+    if (/^mid/.test(n)) for (const [a, b] of [[0, 1], [0, 3], [2, 1], [2, 3], [0, 0]]) { const f = FOOT[n][0], lx = f[a] * s, lz = f[b === 0 ? 1 : b] * s, c = Math.cos(yaw), q = Math.sin(yaw); if (bed(x + c * lx + q * lz, z - q * lx + c * lz) < BANK) { console.warn(`silhouette ${name}: ${n} at ${x},${z} stands in the rift`); break; } }
+  }
+  const inside = (x, z, m) => blocks.some(([f, bx, bz, yaw, s]) => { const dx = x - bx, dz = z - bz, c = Math.cos(yaw), q = Math.sin(yaw), lx = (c * dx - q * dz) / s, lz = (q * dx + c * dz) / s; return lx > f[0] + m && lx < f[2] - m && lz > f[1] + m && lz < f[3] - m; });
+  // The carpet: cells of 75 m, the largest tile that fits is laid first, so no ground is left between them.
+  // Its grain runs along the main rift; its edge is torn: it follows the rifts out and lets the plain in between them.
+  const C = 75, N = 296, taken = new Uint8Array(N * N), T = MAIN.yaw, ct = Math.cos(T), st = Math.sin(T);
+  const world = (i, j) => { const a = (i - N / 2) * C, b = (j - N / 2) * C; return [ct * a + st * b, -st * a + ct * b]; };
+  const h2 = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const noise = (x, z) => { const a = Math.floor(x), b = Math.floor(z), f = x - a, g = z - b, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (h2(a, b) * (1 - u) + h2(a + 1, b) * u) * (1 - v) + (h2(a, b + 1) * (1 - u) + h2(a + 1, b + 1) * u) * v; };
+  const edge = (x, z) => 7600 + 3900 * noise(x / 2600 + 5, z / 2600 + 9) + 2600 * Math.exp(-Math.max(0, bed(x, z)) / 900);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const [x, z] = world(i + .5, j + .5), r = Math.hypot(x, z);
+    if (r > Math.min(11200, edge(x, z)) || (Math.abs(z) < 215 && x > -330 && x < 720) || (x > -330 && x < 0 && Math.abs(z) < 260) || bed(x, z) < BANK + 40 || inside(x, z, 30)) taken[j * N + i] = 1;
+  }
+  const leads = V.lead.map(([n, x, z, yaw]) => { const f = FOOT[n], cx = (Math.min(...f.map((q) => q[0])) + Math.max(...f.map((q) => q[2]))) / 2; return [x + Math.cos(yaw) * cx, z - Math.sin(yaw) * cx]; });
+  for (const k of [16, 8, 4, 2, 1]) for (let j = 0; j + k <= N; j += k) for (let i = 0; i + k <= N; i += k) {
+    const [x, z] = world(i + k / 2, j + k / 2), r = Math.hypot(x, z);
+    if (k === 16 && r < 5600) continue;
+    let ok = true;
+    for (let b = 0; b < k && ok; b++) for (let a = 0; a < k; a++) if (taken[(j + b) * N + i + a]) { ok = false; break; }
+    if (!ok) continue;
+    for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) taken[(j + b) * N + i + a] = 1;
+    // Higher at the leader's foot and in ridges, flat at the edge; low by the port, so the flat and the pad keep their view.
+    const near = Math.min(...leads.map(([a, b]) => Math.hypot(x - a, z - b))), hill = noise(x / 900 + 31, z / 900 + 7);
+    // A small tile stays low: a tall one would read as a house of its own (Г-1).
+    const h = (r < 900 ? .42 + .2 * rng() : Math.max(.6, 2.0 - near / 3000) * (.35 + 1.7 * hill * hill + .5 * rng())) * (k >= 8 ? 1 : k === 4 ? .7 : k === 2 ? .42 : .3);
+    const fine = k >= 8 && r < 4200;
+    put(fine ? `field_${'abcd'[Math.floor(rng() * 4)]}` : `field_far_${'abc'[Math.floor(rng() * 3)]}`, x, z, T + Math.floor(rng() * 4) * Math.PI / 2, k * C / 600, h);
+  }
+  return {keep, sil, plume: V.plume ? V.lead.map(([n, x, z]) => [x, Y + {c_lead: 1985, c_two: 1080, c_three: 830}[n] + 4, z, n === 'c_lead' ? 95 : 55, 1]) : []};
+}
+
+const VIEWS = [
+  {name: 'подлёт с орбиты', eye: [-19000, 4200, 9000], to: [-200, 300, 0], fov: 38, fly: true},
+  {name: 'с двенадцати километров', eye: [-11200, 1300, 5600], to: [0, 620, -200], fov: 46, fly: true},
+  {name: 'вдоль раскола к порту', eye: [-7600, 420, 2330], to: [-1500, 560, 60], fov: 58, fly: true},
+  {name: 'с востока', eye: [9200, 1500, 5200], to: [600, 560, -200], fov: 46, fly: true},
+  {name: 'с севера, против солнца', eye: [-600, 900, -8200], to: [200, 620, 0], fov: 54, fly: true},
+  {name: 'над портом, на запад', eye: [380, 190, 60], to: [-1500, 420, 40], fov: 72, fly: true},
+  {name: 'над портом, на восток', eye: [-560, 150, 30], to: [1900, 520, 0], fov: 72, fly: true},
+  {name: 'с площадки порта', eye: [-150, 21.7, 8], to: [-1100, 330, 60], fov: 78, fly: true},
+  {name: 'от окна квартиры', eye: [58, 141.65, -106], to: [-1300, 330, -260], fov: 75, fly: true},
+  {name: 'с юга, вплотную', eye: [-3300, 260, 2600], to: [-2300, 900, 200], fov: 74, fly: true},
+];
+
+function scene(name, title, text, lead = []) {
+  return {
+    name: title, text, city: true, views: [...VIEWS.slice(0, 9), ...(lead.length ? lead : [VIEWS[9]])],
+    build(group, {city, off, place}) {
+      if (name) {
+        for (const c of city.group.children) if (/^masses:|^city:steam|^city:gate-name|nav-?lights/.test(c.name)) off.add(c);
+        const {keep, sil, plume} = cityOf(name, place);
+        for (const [file, list] of [['city', keep], ['sil', sil]]) buildMasses({file, list}, group, {curved: true, depth: true});
+        if (plume.length) buildSteam(plume, group);
+      }
+      return {floors: () => [], update() {}, see() {}};
+    },
+  };
+}
+
+export const SILHOUETTES = {
+  cleft: scene('b', 'Силуэт Б · «Раскол»', '<p><b>Главное.</b> Гора, расколотая надвое. Половины стоят по берегам раскола, корабли летят в щель к порту.</p><p><b>Работа.</b> Раскол это главная дорога кораблей, к ней жмутся ворота, склады и жильё.</p>'),
+  cascade: scene('a', 'Силуэт А · «Каскад»', '<p><b>Главное.</b> Гора из уступов: от порта поднимается к мегадоку, сзади обрыв.</p><p><b>Работа.</b> Корабли садятся наверху, груз сходит вниз по уступам к порту.</p>', [{name: 'с юга, вплотную', eye: [1500, 300, 3300], to: [2500, 850, 0], fov: 74, fly: true}]),
+  forges: scene('c', 'Силуэт В · «Горны»', '<p><b>Главное.</b> Трубы-радиаторы встают из раскола.</p><p><b>Работа.</b> На дне раскола плавят руду, жар уходит вверх.</p>', [{name: 'с юга, вплотную', eye: [2100, 300, 300], to: [2850, 1000, -1900], fov: 74, fly: true}]),
+  today: scene(null, 'Город как сейчас', '<p>Для сравнения: город, каким он стоит в игре.</p>'),
+};

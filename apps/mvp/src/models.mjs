@@ -17,8 +17,9 @@ import town from '../models/town.glb';
 import rudny from '../models/rudny.glb';
 import items from '../models/items.glb';
 import ship from '../models/ship.glb';
+import sil from '../models/sil.glb'; // samples of the city's silhouette, only for dev/look.html
 
-const FILES = {carbine, gunman, skat, city, station, works, town, rudny, items, ship};
+const FILES = {carbine, gunman, skat, city, station, works, town, rudny, items, ship, sil};
 const loaded = {};
 
 export async function loadModels() {

@@ -101,7 +101,7 @@ function buildGateName(d, group) {
 
 // ---------- steam ----------
 
-function buildSteam(list, group) {
+export function buildSteam(list, group) {
   const K = 14;
   const n = list.length * K;
   if (!n) return;

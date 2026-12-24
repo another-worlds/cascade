@@ -7,6 +7,7 @@ import {Soup} from '../src/soup.mjs';
 import {cached} from '../src/places.mjs';
 import {createLine} from '../src/line.mjs';
 import {LOOK} from './look-kits.mjs';
+import {SILHOUETTES} from './look-sil.mjs';
 
 /** Where the samples hang: the middle of the main rift, 300 m wide, 490 m to its floor. */
 const O = [-700, 62, 26];
@@ -167,6 +168,7 @@ function carAt(car, x, s) {
 }
 
 export const SCENES = {
+  ...SILHOUETTES,
   stop: {
     name: 'Остановка на опоре',
     text: '<p><b>Что это.</b> Та же нога, что держит путь, только толстая. Она проходит сквозь крышу цеха. Наверху остров, вагоны висят с двух сторон. Под полом острова принимают ящики, за стеклом на западной стороне ходят два лифта.</p><p><b>Образец.</b> Станция CityFlight в Area18 (Star Citizen): светлое тело из плит разной глубины. Силуэт: башня Torre de Jaume I в Барселоне.</p><p><b>Пройти самому.</b> Кликни и иди (WASD). Дождись вагона, войди, он отвезёт на 200 м и вернёт. Лифт у стены «ЦЕХ 14» сам везёт вниз на галерею цеха.</p>',

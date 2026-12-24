@@ -38,7 +38,7 @@ const rest = city.group.children.filter((c) => !KEEP.test(c.name));
 const stand = new THREE.Group();
 stand.name = 'look';
 city.group.add(stand);
-const sample = S.build(stand, {env: view.scene.environment, view, city, off});
+const sample = S.build(stand, {env: view.scene.environment, view, city, off, place: places.city});
 const inner = city.update;
 city.update = (dt, eye) => { inner(dt, eye); for (const c of rest) if (!around) c.visible = false; for (const c of off) c.visible = false; };
 function setCity(v) { around = v; if (v) for (const c of rest) c.visible = true; sample.setCity?.(v); }
@@ -151,6 +151,27 @@ window.look = {
   /** Frames until the ground under the picture is fine, then one to look at. */
   shoot(n = 6, dt = 0.05) { const keep = eye.fly; eye.fly = true; for (let i = 0; i < n; i++) { const on = eye.on; step(i ? 0 : dt, 400); eye.on = on; } eye.fly = keep; view.render(); return view.stats(); },
   tick(dt) { step(dt); view.render(); },
+  /** The city's masses as one black shape on white, no haze and no light: from the side (az: degrees, 0 looks to -z, 90 to -x) or from above. A PNG as a data URL. */
+  mask({az = 0, top = false, wide = 16000, high = 2600, centre = [0, 20, 0], px = 3200} = {}) {
+    const scene = new THREE.Scene(), black = new THREE.MeshBasicMaterial({color: 0, side: THREE.DoubleSide, fog: false}), inv = city.group.matrixWorld.clone().invert(), m = new THREE.Matrix4();
+    scene.background = new THREE.Color(1, 1, 1);
+    city.group.updateMatrixWorld(true);
+    city.group.traverse((o) => {
+      if (!o.isInstancedMesh || !/^mass:/.test(o.name)) return;
+      for (let q = o; q; q = q.parent) if (!q.visible) return;
+      const c = new THREE.InstancedMesh(o.geometry, black, o.count);
+      c.instanceMatrix = o.instanceMatrix; c.frustumCulled = false; c.matrixAutoUpdate = false;
+      c.matrix.copy(m.multiplyMatrices(inv, o.matrixWorld)); scene.add(c);
+    });
+    const tall = top ? wide : high, py = Math.round(px * tall / wide), a = az * Math.PI / 180, cam = new THREE.OrthographicCamera(-wide / 2, wide / 2, top ? tall / 2 : tall, top ? -tall / 2 : 0, 1, 80000);
+    if (top) { cam.position.set(centre[0], 20000, centre[2]); cam.up.set(0, 0, -1); cam.lookAt(centre[0], 0, centre[2]); } else { cam.position.set(centre[0] + 40000 * Math.sin(a), centre[1], centre[2] + 40000 * Math.cos(a)); cam.lookAt(...centre); }
+    const rt = new THREE.WebGLRenderTarget(px, py), r = view.renderer, buf = new Uint8Array(px * py * 4), was = r.getRenderTarget();
+    r.setRenderTarget(rt); r.render(scene, cam); r.readRenderTargetPixels(rt, 0, 0, px, py, buf); r.setRenderTarget(was); rt.dispose();
+    const c = document.createElement('canvas'), g = c.getContext('2d'), _ = [c.width = px, c.height = py], out = g.createImageData(px, py);
+    for (let y = 0; y < py; y++) for (let x = 0; x < px; x++) { const i = ((py - 1 - y) * px + x) * 4, j = (y * px + x) * 4, v = buf[i] < 128 ? 0 : 255; out.data[j] = out.data[j + 1] = out.data[j + 2] = v; out.data[j + 3] = 255; }
+    g.putImageData(out, 0, 0);
+    return c.toDataURL('image/png');
+  },
 };
 window.lookReady = true;
 if (!FIXED) {
