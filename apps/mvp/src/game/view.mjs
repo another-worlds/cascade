@@ -129,6 +129,10 @@ export async function createView(world, places, opts = {}) {
   ship.cabin.material.envMap = scene.environment;
   scene.add(ship.group);
   const contact = shipContact(ship);
+  // The pilot's other ships, each where it stands (hangars/own.mjs): `userData.at` {pos, q} in the system.
+  const moored = new THREE.Group();
+  moored.name = 'moored';
+  scene.add(moored);
 
   // What no opening shows to the eyes is left out of the picture (region/seen.mjs).
   const seen = createSeen({renderer, scene, camera, built, ship: ship.group, sun, shadows});
@@ -196,6 +200,11 @@ export async function createView(world, places, opts = {}) {
     }
     contact.set(shipPose.mode === MODE.landed);
     ship.group.quaternion.copy(tq(shipPose.q));
+    for (const m of moored.children) {
+      if (!m.visible) continue;
+      const {pos, q} = m.userData.at;
+      m.position.set(pos[0] - cameraWorld[0], pos[1] - cameraWorld[1], pos[2] - cameraWorld[2]); m.quaternion.copy(tq(q));
+    }
     const inShip = ship.group.position.clone().negate().applyQuaternion(ship.group.quaternion.clone().invert());
     ship.cabin.update(dt, inShip.toArray());
     // Light: the sun's colour where the eyes are, the sky's fill by daylight.
@@ -342,7 +351,7 @@ export async function createView(world, places, opts = {}) {
     for (const o of away) o.visible = true;
   }
   return {
-    renderer, camera, scene, atmo, planet, moon, clouds, stars, belt, built, ship, marker, streaks, sun,
+    renderer, camera, scene, atmo, planet, moon, clouds, stars, belt, built, ship, moored, marker, streaks, sun,
     place, updateSky, render, warm, lamps, prepare, air, seen,
     setFov(f) { camera.fov = f; camera.updateProjectionMatrix(); },
     setLite(v) { if (!!v !== lite) shadows.set(!v); lite = !!v; clouds.group.visible = !lite; resize(); },

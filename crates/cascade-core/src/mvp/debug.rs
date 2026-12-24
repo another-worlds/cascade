@@ -4,9 +4,10 @@
 //! The core takes them only as two named acts, and counts each in
 //! [`World::warps`]; a real play has none (the route bots check it):
 //!
-//! - `debug_warp {place, pad}` stands the ship on a pad; `debug_warp {pos,
-//!   forward, up}` puts it at rest in flight; `debug_warp {}` moves only the
-//!   body (the page's), and the core just counts it.
+//! - `debug_warp {place, pad}` stands the ship on a pad, with `home: true` in
+//!   the pilot's own hangar; `debug_warp {pos, forward, up}` puts it at rest in
+//!   flight; `debug_warp {}` moves only the body (the page's), and the core
+//!   just counts it.
 //! - `debug_setup {scenario}` sets the world so a stage plays at once (one of
 //!   [`SCENARIOS`]); it places the ship too.
 //!
@@ -72,7 +73,8 @@ impl World {
             self.pad_exists(place, pad)?;
             self.debug_ship_moves();
             self.put_on_pad(place, pad);
-            json!({"place": place, "pad": pad})
+            let home = a["home"] == true && self.hangar_home();
+            json!({"place": place, "pad": pad, "home": home})
         } else if let Some(pos) = v3(&a["pos"]) {
             let fwd = v3(&a["forward"]).unwrap_or([0.0, 0.0, -1.0]);
             let up = v3(&a["up"]).unwrap_or_else(|| norm(pos));

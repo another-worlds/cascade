@@ -46,7 +46,15 @@ export function createImpacts({core, game, view, work}) {
   // Soil that a ship's gun throws out, in the light of its fountain; none where the sun does not reach.
   const soil = (m, n) => (dot(SUN, n) > 0.04 ? (STUFF[m.mat] ?? STUFF.regolith).color.map((c) => c * dustLight(n, view)) : null);
   const M = createMarks(root, 256, 'marks', soil);
-  const onShip = createMarks(view.ship.group, 64, 'ship-marks');
+  /** Every ship of the pilot keeps the marks on its own skin (ADR 0099): the ship of the view shows those of the one that lives. */
+  const hulls = new Map();
+  function onShip() {
+    const k = game.g.shipNo ?? 0;
+    if (!hulls.has(k)) { const group = new THREE.Group(); group.name = `ship-marks:${k}`; view.ship.group.add(group); hulls.set(k, {group, marks: createMarks(group, 64, 'ship-marks')}); }
+    for (const [i, h] of hulls) h.group.visible = i === k;
+    return hulls.get(k).marks;
+  }
+  onShip();
   let anchor = game.eyeWorld().slice();
   const marks = []; // {n, pos, normal, mat, power, radius}
   const later = []; // {t, run}
@@ -160,7 +168,7 @@ export function createImpacts({core, game, view, work}) {
   }
   /** Keep the mark: on the ship in its own frame, else in the world. */
   function keep(i, t) {
-    if (i.frame === 'ship') { onShip.add(i, i.pos, i.normalLocal, t); return; }
+    if (i.frame === 'ship') { onShip().add(i, i.pos, i.normalLocal, t); return; }
     // The paint of a floor lies 3 cm over it; a wall's letters 3 cm before it.
     const flat = dot(around(i.at).up, i.normal) > 0.9;
     const m = {n: i.n, pos: i.at, normal: i.normal, mat: i.mat, power: i.power, radius: i.radius ?? 0, lift: flat ? 0.034 : 0.006};
@@ -397,7 +405,7 @@ export function createImpacts({core, game, view, work}) {
       for (const m of marks) if (dist(m.pos, anchor) < NEAR) M.add(m, sub(m.pos, anchor), m.normal, null, m.radius, m.lift);
     }
     root.position.set(anchor[0] - eye[0], anchor[1] - eye[1], anchor[2] - eye[2]);
-    P.draw(g.t); Big.draw(g.t); M.draw(g.t); onShip.draw(g.t);
+    P.draw(g.t); Big.draw(g.t); M.draw(g.t); onShip().draw(g.t);
     movePieces(dt);
     for (const f of flashes) {
       const a = (g.t - f.t0) / f.life;
@@ -417,7 +425,7 @@ export function createImpacts({core, game, view, work}) {
   // The marks that the core already has (a page opened in a running world).
   try {
     const r = JSON.parse(core.act(JSON.stringify({kind: 'marks_info', actor_pos: game.eyeWorld()})));
-    for (const m of r.marks ?? []) { seen.add(m.n); if (m.frame === 'ship') onShip.add(m, m.pos, m.normal); else keep({...m, at: m.pos}, null); }
+    for (const m of r.marks ?? []) { seen.add(m.n); if (m.frame === 'ship') onShip().add(m, m.pos, m.normal); else keep({...m, at: m.pos}, null); }
   } catch { /* an old core without marks */ }
   const api = {S, fresh: [], shot, step, draw, burst, flash, particles, drones, marks, broken};
   W.impacts = api;

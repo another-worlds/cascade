@@ -129,10 +129,22 @@
 //!
 //! | hull (0 is the player's) | value |
 //! | --- | --- |
-//! | 0 | 0 away, 1 on its way in, 2 on the lift, 3 rolls, 4 waits before the lift, 5 in a box, 6 on its way out |
+//! | 0 | 0 away, 1 on its way in, 2 on the lift, 3 rolls, 4 waits before the lift, 5 in a box, 6 on its way out, 7 in its berth of the store |
 //! | 1–3, 4–7 | origin, m (3.5 over its pallet); quaternion w, x, y, z |
 //! | 8, 9, 10 | speed, m/s; the engines run: 1 or 0; the gear, 0 in to 1 out |
 //! | 11, 12, 13 | on a pallet of its own: 1 or 0; its gate; on its way out: 1 or 0 |
+//!
+//! After the hulls: the gate of the pilot's own hangar to the lanes and the
+//! one to the store of ships, 0 shut to 1 open; the number of the own ship
+//! that lives.
+//!
+//! ## The pilot's ships (ADR 0099, `mvp::hangars::{vault, own}`)
+//!
+//! Acts, at the screen of a ship terminal (2.6 m): `hangar_order {ship, goal:
+//! stand|top|store}` (`{wait_s}`), `hangar_stop`. `own_ships()` is what the
+//! terminal shows, `own_poses()` the frame's numbers: how many ships, then by
+//! ship: its state as above, 1 for the one that lives in `ship()`, position
+//! in the system, quaternion w, x, y, z.
 //!
 //! ## `pirates()`
 //!
@@ -304,6 +316,17 @@ impl MvpWorld {
     /// Everything that moves in the rotating hangars; the layout is above.
     pub fn hangar_poses(&self) -> Vec<f64> {
         self.0.hangar.poses()
+    }
+
+    /// The pilot's ships for the ship terminal: a few times a second while a
+    /// screen is near.
+    pub fn own_ships(&self) -> String {
+        self.0.own_json().to_string()
+    }
+
+    /// Where the pilot's ships are; the layout is above.
+    pub fn own_poses(&self) -> Vec<f64> {
+        self.0.own_poses()
     }
 
     /// Every ground vehicle as 24 numbers (layout above).

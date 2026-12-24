@@ -19,9 +19,12 @@
 //!
 //! Decided by the agent, Лёша не смотрел: the numbers of the plan, the flush
 //! pallets, the lid over the open shaft, which freight boats get a hull.
+pub mod own;
 mod plan;
 mod player;
 mod storey;
+mod vault;
+mod wait;
 
 use super::atc::Said;
 use super::lanes::{Lanes, Phase as BoatPhase};
@@ -33,6 +36,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
+pub use vault::{Goal, Order, Vault};
 
 /// Ticks a second and the length of one.
 pub const HZ: i64 = 10;
@@ -136,6 +140,8 @@ pub enum At {
     Wait,
     Box,
     Out,
+    /// A ship of the pilot in its berth of the store (`vault.rs`).
+    Stow,
 }
 
 /// A ship of the port. The first one is the player's.
@@ -257,6 +263,8 @@ pub struct Env {
     /// It stands on the pad of this gate.
     pub on_gate: Option<usize>,
     pub pilot: bool,
+    /// A person is in the player's ship.
+    pub aboard: bool,
     pub boats: Vec<BoatNow>,
 }
 
@@ -275,6 +283,8 @@ pub struct BoatNow {
 pub enum News {
     Fact(&'static str, Value),
     Say(String, String, &'static str),
+    /// Another ship of the pilot lives now: from this own one to that one.
+    Swap(usize, usize),
 }
 
 #[derive(Clone, Debug)]
@@ -296,6 +306,8 @@ pub struct Hangars {
     pub call: bool,
     /// Do not wait: take the player's ship down now.
     pub down: bool,
+    /// The pilot's own hangar and the store of ships.
+    pub vault: Vault,
     pub said: Said,
     pub watch: BTreeMap<&'static str, Stat>,
     /// The most ships of others in the sky at once.
@@ -319,6 +331,7 @@ impl Default for Hangars {
             ask: None,
             call: false,
             down: false,
+            vault: Vault::default(),
             said: Said::default(),
             watch: BTreeMap::new(),
             peak: 0,
@@ -373,12 +386,13 @@ impl Hangars {
             lines,
             gates: vec![gate; plan.gates.len()],
             hulls,
-            cells: vec![None; plan.grid.cols * plan.grid.rows.len()],
+            cells: vec![None; Hangars::all_cells(&plan)],
             rng: SplitMix64::new(seed ^ 0x4A_96A2),
             plan,
             ..Hangars::default()
         };
         h.settle_in(lanes);
+        h.moor();
         h
     }
 
@@ -412,9 +426,11 @@ impl Hangars {
         }
     }
 
-    /// How many pallets the port has: they are neither made nor lost.
+    /// How many pallets the port has: they are neither made nor lost. The
+    /// pilot's ships that begin in the store have their own.
     pub fn pallets_all(&self) -> i64 {
-        self.plan.magazine * self.gates.len() as i64
+        let moored = self.vault.own.len().saturating_sub(1) as i64;
+        self.plan.magazine * self.gates.len() as i64 + moored
     }
 
     /// The pallets counted where they are now: on the floors of the lifts, in
@@ -423,7 +439,7 @@ impl Hangars {
         let gates: i64 = (self.gates.iter())
             .map(|g| g.store + i64::from(g.pallet) + i64::from(g.shelf.is_some()))
             .sum();
-        let below = |h: &&Hull| matches!(h.at, At::Roll | At::Wait | At::Box);
+        let below = |h: &&Hull| matches!(h.at, At::Roll | At::Wait | At::Box | At::Stow);
         gates + self.hulls.iter().filter(below).count() as i64
     }
 
@@ -518,10 +534,14 @@ impl Hangars {
                 d.was = d.x;
             }
         }
+        for d in [&mut self.vault.front, &mut self.vault.back] {
+            d.was = d.x;
+        }
         for h in &mut self.hulls {
             h.run.was = h.run.x;
         }
         self.guest_tick(env, &mut news);
+        self.vault_tick(env, &mut news);
         if self.tick.rem_euclid(HZ) == HZ / 2 {
             self.boats_tick(env);
             self.arrivals();
@@ -573,7 +593,8 @@ impl Hangars {
     }
 
     /// Is there a way through this gate for one more: nobody else comes, the
-    /// pilot does not ask, a place in the sky, a pallet for the floor, a box.
+    /// pilot does not ask and does not wait below, a place in the sky, a pallet
+    /// for the floor, a box.
     fn may_come(&self, g: usize) -> bool {
         let gate = &self.gates[g];
         // The one before it still has to be given a pallet from below.
@@ -582,6 +603,7 @@ impl Hangars {
         let spare = gate.store + i64::from(gate.next.is_some()) - i64::from(owed);
         gate.coming.is_none()
             && self.ask.is_none()
+            && !self.pilot_first(g)
             && self.sky() < self.plan.sky_max
             && spare > 0
             && !self.free_boxes().is_empty()
@@ -631,8 +653,14 @@ impl Hangars {
             .filter(|i| self.hulls[*i].at == At::Box && self.hulls[*i].until <= self.tick)
             .collect();
         want.sort_by_key(|i| (self.hulls[*i].until, *i));
-        if self.call && self.hulls[PLAYER].at == At::Box {
-            want.insert(0, PLAYER);
+        // The lanes are the pilot's: no other pallet starts for a lift while
+        // the called ship is on its way there. It starts itself when the gate
+        // of the own hangar is open.
+        if self.call && matches!(self.hulls[PLAYER].at, At::Box | At::Roll | At::Wait) {
+            want.clear();
+            if self.hulls[PLAYER].at == At::Box && self.vault.front.x == 1.0 {
+                want.push(PLAYER);
+            }
         }
         for i in want {
             let from = self.hulls[i].cell.map_or(0, |c| c % self.plan.grid.cols);
@@ -644,13 +672,17 @@ impl Hangars {
                         && gate.stage != Stage::Keep
                 })
                 .collect();
+            if i == PLAYER {
+                // The pilot waits: the gate where the ship is on top sooner,
+                // even if another one leaves it first.
+                let best = self.soonest(0.0).0;
+                gates.retain(|g| *g == best);
+            }
             gates.sort_by_key(|g| {
                 let far = self.plan.gates[*g].col.abs_diff(from);
-                // The pilot waits: the gate that is ready sooner.
-                let wait = if i == PLAYER { self.ready_in(*g) } else { 0.0 };
                 // A floor without a pallet goes first: this ship brings one.
                 let bare = self.gates[*g].store == 0 && !self.gates[*g].pallet;
-                (wait.round() as i64, !bare, far)
+                (!bare, far)
             });
             for g in gates {
                 let to = self.front(g);
@@ -815,7 +847,7 @@ impl Hangars {
                 }
                 if left <= 0 || self.down {
                     self.down = false;
-                    self.guest_top(g);
+                    self.guest_top();
                     self.stage(g, Stage::Down);
                 }
             }
@@ -985,7 +1017,8 @@ impl Hangars {
         if h.at == At::In && line.length() - h.run.x < 70.0 && self.foot_on(h.gate, env) {
             return true;
         }
-        if matches!(self.hulls[PLAYER].at, At::Roll | At::Wait | At::Box) {
+        let me = self.hulls[PLAYER].at;
+        if matches!(me, At::Roll | At::Wait | At::Box | At::Stow) {
             return false;
         }
         let far = 40.0 + h.run.v * h.run.v / 8.0;
@@ -1113,7 +1146,7 @@ impl Hangars {
                 level(x, self.plan.top, z, h.yaw, h.run.v)
             }
             _ => {
-                let c = self.plan.cell(self.at_cell(h.cell.unwrap_or(0)));
+                let c = self.mid(h.cell.unwrap_or(0));
                 level(c[0], self.plan.top, c[1], h.yaw, 0.0)
             }
         }
@@ -1180,11 +1213,19 @@ impl Hangars {
                 p.speed,
                 f64::from(u8::from(sky)),
                 gear,
-                f64::from(u8::from(matches!(h.at, At::Roll | At::Wait | At::Box))),
+                f64::from(u8::from(matches!(
+                    h.at,
+                    At::Roll | At::Wait | At::Box | At::Stow
+                ))),
                 h.gate as f64,
                 f64::from(u8::from(h.leaving)),
             ]);
         }
+        out.extend([
+            self.vault.front.at(f),
+            self.vault.back.at(f),
+            self.vault.active as f64,
+        ]);
         out
     }
 

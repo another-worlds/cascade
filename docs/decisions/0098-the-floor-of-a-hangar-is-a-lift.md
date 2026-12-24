@@ -2,6 +2,8 @@
 
 Date: 2026-12-24. Status: step 1 built on Alex's word, Alex has not played it.
 Steps 2 and 3 of the plan (more gates, more hulls, cargo below) wait for his word.
+Since the same day the pilot's ship goes to the pilot's own hangar and not to a common
+box, and terminals replace the call posts: [ADR 0099](0099-the-pilots-own-hangar-is-a-store-of-ships.md).
 The numbers are the agent's guess until the stopwatch says better.
 
 The core: `crates/cascade-core/src/mvp/hangars.rs`, `hangars/plan.rs`,

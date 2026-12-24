@@ -23,8 +23,7 @@
       "pad": "city_hangar_1_pad",
       "x": 2,
       "z": 81,
-      "col": 2,
-      "guest": 0
+      "col": 2
     },
     {
       "id": "h2",
@@ -32,8 +31,7 @@
       "pad": "city_hangar_2_pad",
       "x": 72,
       "z": 81,
-      "col": 5,
-      "guest": 1
+      "col": 5
     }
   ],
   "grid": {
@@ -49,10 +47,38 @@
       [5, 0]
     ]
   },
-  "guests": [
-    [3, 0],
-    [4, 0]
-  ],
+  "private": {
+    "about": "The pilot's own hangar (ADR 0099): two boxes joined round the stairs. `stand`: the one place for a ship, both gates lead there; `hall`: the half to live in. `front`, `back`: the lines (z) of the two gates over the stand's column, to the lanes and to the store of ships; they open in `s` seconds. `vault`: the store behind the back gate, a lane and a row of berths; `door`: the berth's column that lies straight behind the gate; nobody walks there, so its rollers are faster. `posts`: the ship terminals, their screen's middle and where it looks. `own`: the pilot's ships, the first one stands on the pad when a world begins, the others in the store.",
+    "name": "Личный ангар",
+    "stand": [3, 0],
+    "hall": [4, 0],
+    "gate": {"w": 12.8, "h": 9.3, "s": 4},
+    "front": 17.3,
+    "back": -15.7,
+    "vault": {
+      "name": "Хранилище судов",
+      "door": 1,
+      "cols": 5,
+      "pitch": 11.8,
+      "lane": -27.5,
+      "row": -49.5,
+      "x": [6.4, 67.86],
+      "z": [-60.6, -16.4],
+      "ceiling": -9.6,
+      "roll": {"v": 5, "a": 1.4}
+    },
+    "posts": [
+      {"id": "home", "name": "Личный ангар", "pos": [39.9, -18.9, -14.45], "face": [0, 0, 1]},
+      {"id": "a1", "name": "А1", "pos": [-17.3, 21.4, 62.95], "face": [0, 0, 1]},
+      {"id": "a2", "name": "А2", "pos": [52.7, 21.4, 62.95], "face": [0, 0, 1]}
+    ],
+    "own": [
+      {"name": "Кречет", "note": "основной", "hull": "#c8ccd0", "accent": "#e07428", "fuel_g": 160000},
+      {"name": "Сапсан", "note": "запасной, бак на две трети", "hull": "#59636c", "accent": "#35a7d8", "fuel_g": 104000},
+      {"name": "Беркут", "note": "после рейса к поясу", "hull": "#b8a27e", "accent": "#a8322a", "fuel_g": 61000,
+        "wear": [["gear", 34, "грубая посадка"], ["thrusters", 12, "долгий разгон"]], "sectors": [100, 100, 71, 100, 88, 100]}
+    ]
+  },
   "magazine": 9,
   "lift": {
     "v": 2,

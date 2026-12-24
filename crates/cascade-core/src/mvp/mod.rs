@@ -98,6 +98,9 @@ pub struct World {
     pub lanes: lanes::Lanes,
     /// The rotating hangars of the port (ADR 0098).
     pub hangar: hangars::Hangars,
+    /// The pilot's ships that stand, by their numbers; none for the one that
+    /// lives in `ship` (ADR 0099).
+    pub moored: Vec<Option<hangars::own::Moored>>,
     /// World time, seconds (one world second per real second).
     pub t: f64,
     /// The caller's real clock: the sum of every `dt` given to `step`.
@@ -155,6 +158,7 @@ impl World {
             hab: hab::Hab::default(),
             region,
             lanes,
+            moored: hangars::own::first(&hangar, &places),
             hangar,
             t: 0.0,
             real: 0.0,
@@ -194,6 +198,7 @@ impl World {
             }
         }
         w.lanes_open();
+        w.own_begin();
         w
     }
 

@@ -302,10 +302,20 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
     at('city-service', 'Технический ход · к ангарам А1 и А2', -31.2, -8.5, [-31.2, Y + 1.5, 30]);
     // The storey of boxes under А1 and А2 (hangars.mjs, ADR 0098).
     if (hangars) {
-      at('city-storey-lift', 'Технический ход · лифт к боксам', 34, 54.4, [37, Y + 1.4, 56], {after: () => hangars.setCar(0)});
+      at('city-storey-lift', 'Технический ход · лифт в личный ангар', 34, 54.4, [37, Y + 1.4, 56], {after: () => hangars.setCar(0)});
       at('city-storey', 'Этаж боксов · галерея под потолком', 37, 50, [20, -17, 34], {hint: -10.5, after: () => hangars.setCar(1)});
       at('city-storey-mouth', 'Этаж боксов · у подъёмника А1', 11, 47, [2, -17, 81], {hint: -20.3});
-      at('city-storey-box', 'Этаж боксов · Б3, бокс для гостей', 33, 21, [24, -17, 12], {hint: -20.3});
+      // The own hangar with the ship at home, and the ship terminals (ADR 0099).
+      const own = (id, label, x, z, look, o = {}) => add_('city', id, label, () => {
+        act({kind: 'debug_warp', place: 'city', pad: 'city_hangar_1_pad', home: true, name: id}); sync();
+        if (o.open) shipOpen();
+        return o.seat ? seat() : standAt('city', x, z, look, {hint: o.hint ?? -20.3, pitch: o.pitch});
+      });
+      own('city-own-hangar', 'Личный ангар · судно дома, вид от стола', 53.4, -11.6, [27, -18, 0], {open: true});
+      own('city-own-terminal', 'Личный ангар · у терминала кораблей', 39.9, -13, [39.9, -18.9, -14.45]);
+      own('city-own-seat', 'Личный ангар · в кресле судна', 0, 0, null, {seat: true});
+      at('city-ships-a1', 'Ангар А1 · у терминала кораблей', -17.3, 64.4, [-17.3, Y + 1.4, 62.95]);
+      at('city-ships-a2', 'Ангар А2 · у терминала кораблей', 52.7, 64.4, [52.7, Y + 1.4, 62.95]);
       add_('city', 'city-port-approach', 'Порт · заход, 900 м, ангар по T', () => {
         const f = g.frames.city, p = f.toSys([-900, 60, 420]);
         shipInSpace(p, sub(f.toSys([2, 28, 160]), p), f.dirToSys([0, 1, 0]), 'city-port-approach');

@@ -886,6 +886,7 @@ impl World {
             self.collide_solids();
             self.collide_shuttles();
             self.collide_hulls();
+            self.collide_moored();
         }
         // A contact changed the velocity: the step is taken again with it, so
         // the ship moves exactly its speed times the step (WORLD-2).

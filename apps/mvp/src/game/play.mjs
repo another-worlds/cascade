@@ -329,7 +329,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     g.t += dt;
     g.frameNo++;
     const prevMode = S.mode;
-    const prevShipPos = S.pos.slice();
+    const prevShipPos = S.pos.slice(), prevShip = g.shipNo;
     const prevSpeed = S.speed, prevQt = S.qtSpeed;
     const prevEye = eyeWorld();
 
@@ -417,7 +417,7 @@ export function createGame({core, places, view, devices, settings, params}) {
       const r = d / Math.max(bound, 1e-9);
       g.checks.worstBody = Math.max(g.checks.worstBody, r);
       if (d > bound) { g.checks.world2Body++; g.checks.log.push({t: +g.t.toFixed(2), ev: 'world2-body', d, bound}); }
-      const ds = dist(S.pos, prevShipPos);
+      const ds = g.shipNo === prevShip ? dist(S.pos, prevShipPos) : 0; // another ship of the pilot lives now (hangars/own.mjs): nothing jumped
       const bs = Math.max(prevSpeed, S.speed, prevQt, S.qtSpeed) * 1.02 * dt + 0.06;
       g.checks.worstShip = Math.max(g.checks.worstShip, ds / Math.max(bs, 1e-9));
       if (ds > bs) { g.checks.world2Ship++; g.checks.log.push({t: +g.t.toFixed(2), ev: 'world2-ship', d: ds, bound: bs, mode: S.mode}); }

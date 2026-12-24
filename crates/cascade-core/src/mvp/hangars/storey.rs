@@ -25,21 +25,34 @@ impl Hangars {
     fn lane(c: [usize; 2]) -> bool {
         c[1] == 1 || c[1] == 2
     }
-    /// A box: not rock, not a lift, not a lane.
+    /// A lane of the storey or of the store of ships: a way for any pallet.
+    fn is_way(&self, c: usize) -> bool {
+        let main = self.main_cells();
+        if c < main {
+            Self::lane(self.at_cell(c))
+        } else {
+            c < main + self.plan.private.vault.cols
+        }
+    }
+    /// A box of the port: not rock, not a lift, not a lane, not the pilot's
+    /// own hangar.
     pub fn is_box(&self, c: usize) -> bool {
-        let at = self.at_cell(c);
-        !Self::lane(at)
+        let (at, own) = (self.at_cell(c), &self.plan.private);
+        c < self.main_cells()
+            && !Self::lane(at)
+            && at != own.stand
+            && at != own.hall
             && !self.plan.grid.solid.contains(&at)
             && (0..self.gates.len()).all(|g| self.lift_cell(g) != c)
+    }
+    /// The stand of the pilot's own hangar or a berth of the store.
+    pub fn is_own(&self, c: usize) -> bool {
+        c == self.stand() || self.is_berth(c).is_some()
     }
     /// The boxes of the port's own ships that nobody has taken.
     pub fn free_boxes(&self) -> Vec<usize> {
         (0..self.cells.len())
-            .filter(|c| {
-                self.cells[*c].is_none()
-                    && self.is_box(*c)
-                    && !self.plan.guests.contains(&self.at_cell(*c))
-            })
+            .filter(|c| self.cells[*c].is_none() && self.is_box(*c))
             .collect()
     }
     pub(super) fn nearest_box(&mut self, g: usize) -> Option<usize> {
@@ -52,16 +65,67 @@ impl Hangars {
         let k = self.rng.range_i64(0, near.len() as i64 - 1) as usize;
         Some(near[k])
     }
-    /// The number of a box as people say it: Б1…Б16.
+    /// The number of a box as people say it: Б1…Б14; the pilot's own hangar
+    /// and the berths of the store by their names.
     pub fn box_name(&self, c: usize) -> String {
+        if c == self.stand() {
+            return self.plan.private.name.clone();
+        }
+        if let Some(k) = self.is_berth(c) {
+            return format!("С{}", k + 1);
+        }
         let n = (0..c).filter(|k| self.is_box(*k)).count() + 1;
         format!("Б{n}")
+    }
+
+    /// The cells beside a cell and the direction of the step (0: along x).
+    /// Behind the stand of the own hangar lies the lane of the store.
+    fn beside(&self, c: usize) -> Vec<(usize, usize)> {
+        let (cols, main) = (self.plan.grid.cols, self.main_cells());
+        let (n, door) = (
+            self.plan.private.vault.cols,
+            self.plan.private.vault.door + main,
+        );
+        let mut side = Vec::new();
+        if c < main {
+            let [x, z] = self.at_cell(c);
+            if Self::lane([x, z]) {
+                if x > 0 {
+                    side.push((c - 1, 0));
+                }
+                if x + 1 < cols {
+                    side.push((c + 1, 0));
+                }
+            }
+            if z > 0 {
+                side.push((c - cols, 1));
+            }
+            if c + cols < main {
+                side.push((c + cols, 1));
+            }
+            if c == self.stand() && n > 0 {
+                side.push((door, 1));
+            }
+        } else if c < main + n {
+            if c > main {
+                side.push((c - 1, 0));
+            }
+            if c + 1 < main + n {
+                side.push((c + 1, 0));
+            }
+            side.push((c + n, 1));
+            if c == door {
+                side.push((self.stand(), 1));
+            }
+        } else {
+            side.push((c - n, 1));
+        }
+        side
     }
 
     /// The way from a cell to another over free cells of the lanes: the
     /// shortest, and of those the one with the fewest turns.
     fn way(&self, i: usize, from: usize, to: usize) -> Option<Vec<usize>> {
-        let cols = self.plan.grid.cols;
         let free = |c: usize| self.cells[c].is_none_or(|x| x == i);
         if !free(to) {
             return None;
@@ -87,24 +151,8 @@ impl Hangars {
             if cost > best[c][d] {
                 continue;
             }
-            let [x, z] = self.at_cell(c);
-            let mut side = Vec::new();
-            if Self::lane([x, z]) {
-                if x > 0 {
-                    side.push((c - 1, 0));
-                }
-                if x + 1 < cols {
-                    side.push((c + 1, 0));
-                }
-            }
-            if z > 0 {
-                side.push((c - cols, 1));
-            }
-            if c + cols < n {
-                side.push((c + cols, 1));
-            }
-            for (k, e) in side {
-                if !free(k) || (k != to && !Self::lane(self.at_cell(k))) {
+            for (k, e) in self.beside(c) {
+                if !free(k) || (k != to && !self.is_way(k)) {
                     continue;
                 }
                 // The place in front of a lift is left free if it can be.
@@ -131,7 +179,7 @@ impl Hangars {
         for c in &way {
             self.cells[*c] = Some(i);
         }
-        let at = |c: usize| self.plan.cell(self.at_cell(c));
+        let at = |c: usize| self.mid(c);
         // Straight pieces are one leg.
         let mut legs: Vec<[f64; 2]> = Vec::new();
         for (k, c) in way.iter().enumerate() {
@@ -192,11 +240,16 @@ impl Hangars {
         }
         let dir = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
         let p = self.pose(i, 1.0).pos;
-        let (pace, run) = (self.plan.roll, self.hulls[i].run);
+        // Nobody walks in the store of ships: its rollers are faster.
+        let own = &self.plan.private;
+        let deep = self.hulls[i].legs.iter().any(|q| q[1] < own.back);
+        let pace = if deep { own.vault.roll } else { self.plan.roll };
+        let run = self.hulls[i].run;
         let far = (run.v * run.v / (2.0 * pace.a) + 1.5).min(l - run.x);
-        let go = !self.in_the_way(p, dir, far, env);
+        let halt = self.in_the_way(p, dir, far, env);
+        let go = !halt && !self.shut_ahead(p, dir, far);
         self.hulls[i].run.to(l, pace, go);
-        self.hulls[i].halt = !go;
+        self.hulls[i].halt = halt;
         self.leave_cells(i);
     }
 
@@ -210,7 +263,7 @@ impl Hangars {
             if self.cells[c] != Some(i) || Some(c) == to {
                 continue;
             }
-            let m = self.plan.cell(self.at_cell(c));
+            let m = self.mid(c);
             let ahead = legs.windows(2).enumerate().any(|(k, w)| {
                 let a = if k == 0 { [p[0], p[2]] } else { w[0] };
                 let on =
@@ -249,11 +302,25 @@ impl Hangars {
         }
         self.hulls[i].at = At::Box;
         self.hulls[i].until = NEVER;
-        if i == PLAYER {
+        if self.is_berth(to).is_some() {
+            self.hulls[i].at = At::Stow;
+            let (name, berth) = (self.hulls[i].name.clone(), self.box_name(to));
+            news.push(News::Fact(
+                "own_stowed",
+                json!({"ship": name, "berth": berth}),
+            ));
+            if i == PLAYER {
+                news.push(News::Say(
+                    format!("«{name}» в хранилище"),
+                    format!("место {berth} · подать обратно: терминал кораблей"),
+                    "ok",
+                ));
+            }
+        } else if i == PLAYER {
             let name = self.box_name(to);
             news.push(News::Say(
-                format!("Судно в боксе {name}"),
-                "вызвать наверх: T в кабине или пост вызова".into(),
+                format!("«{}» в личном ангаре", self.hulls[i].name),
+                "наверх: T в кабине или терминал кораблей".into(),
                 "ok",
             ));
             news.push(News::Fact("port_player", json!({"box": name, "at": "box"})));

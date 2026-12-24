@@ -131,7 +131,7 @@ game.setHome(home);
 const tram = createTram({game, view});
 game.setTram(tram);
 // The floors of А1 and А2, the storey under them, the port's ships (hangars.mjs, ADR 0098).
-const hangars = createHangars({core, game, view});
+const hangars = createHangars({core, game, view, region});
 game.setHangars(hangars);
 cockpit.port = hangars;
 // Sound for the whole route and the work (showcase stage 4, sound.mjs,

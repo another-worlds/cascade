@@ -26,8 +26,8 @@ pub struct Plan {
     pub disc: f64,
     pub gates: Vec<GatePlan>,
     pub grid: Grid,
-    /// The boxes kept for guests, one by gate, as (column, row).
-    pub guests: Vec<[usize; 2]>,
+    /// The pilot's own hangar and the store of ships behind it (ADR 0099).
+    pub private: Private,
     /// Places for empty pallets under each gate.
     pub magazine: i64,
     pub lift: Pace,
@@ -76,7 +76,73 @@ pub struct GatePlan {
     pub x: f64,
     pub z: f64,
     pub col: usize,
-    pub guest: usize,
+}
+
+/// The pilot's own hangar: `data/mvp-hangars.json`, `private`.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Private {
+    pub name: String,
+    /// The cells of the stand and of the half to live in, (column, row).
+    pub stand: [usize; 2],
+    pub hall: [usize; 2],
+    pub gate: Shutter,
+    /// The lines of the two gates, place-local z.
+    pub front: f64,
+    pub back: f64,
+    pub vault: VaultPlan,
+    pub posts: Vec<Post>,
+    pub own: Vec<OwnPlan>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+pub struct Shutter {
+    pub w: f64,
+    pub h: f64,
+    /// Seconds to open.
+    pub s: f64,
+}
+
+/// The store of ships: a lane and a row of berths.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct VaultPlan {
+    pub name: String,
+    /// The column straight behind the back gate, and how many there are.
+    pub door: usize,
+    pub cols: usize,
+    pub pitch: f64,
+    pub lane: f64,
+    pub row: f64,
+    /// The room, place-local.
+    pub x: [f64; 2],
+    pub z: [f64; 2],
+    pub ceiling: f64,
+    pub roll: Pace,
+}
+
+/// A ship terminal: the middle of its screen.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Post {
+    pub id: String,
+    pub name: String,
+    pub pos: V3,
+    pub face: V3,
+}
+
+/// A ship of the pilot as the world begins.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct OwnPlan {
+    pub name: String,
+    pub note: String,
+    pub hull: String,
+    pub accent: String,
+    pub fuel_g: i64,
+    /// (part, amount, cause).
+    pub wear: Vec<(String, i64, String)>,
+    /// The hull by sectors, 0…100; empty: whole.
+    pub sectors: Vec<i64>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

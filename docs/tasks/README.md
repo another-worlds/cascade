@@ -6,6 +6,7 @@ done stays, with its status line updated.
 
 | Brief | For | Status |
 | --- | --- | --- |
+| [2026-12-24-ship-terminal.md](2026-12-24-ship-terminal.md) | Claude: a ship terminal like ASOP and the pilot's own hangar, where the ship really comes on its pallet; before the water run (Russian) | built, waits for Alex to play it, 2026-12-24 |
 | [2026-12-24-hangars-handover.md](2026-12-24-hangars-handover.md) | Claude, the session after the rotating hangars: what is done and where, Alex's words, the demo test set, and the next work, the water run (Russian) | open, 2026-12-24 |
 | [2026-12-24-stories-after-play.md](2026-12-24-stories-after-play.md) | Claude (the next gameplay session): Alex played the five stories: audit the bench and the mining, find the compromise for the workshops, propose changes to every story and agree them with Alex before building (Russian) | open, 2026-12-24; nothing begun |
 | [2026-12-24-field-diagnostics.md](2026-12-24-field-diagnostics.md) | Claude (the next gameplay session): repair with one's own hands, a diagnostic kit from the vehicle's box, a pack that opens as one stands, screens for the driver and the second, a navigator (Russian) | open, 2026-12-24; the first piece, the cooling of the rover, is played; his corrections (sockets under the cover, the case in the cab, the jack by hand, the free mouse) are built and wait for him; the queue of what is left is handed over there |

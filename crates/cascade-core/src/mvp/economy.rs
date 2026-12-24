@@ -129,6 +129,9 @@ pub enum Loc {
     Car { car: String, cell: usize },
     /// Handed to the receiver of a contract.
     Delivered { contract: String },
+    /// In another ship of the player that stands (hangars/own.rs): its number
+    /// and where in it.
+    Own { ship: usize, was: Box<Loc> },
     /// Sold or used up.
     Gone,
 }

@@ -43,6 +43,21 @@ export default {
       },
     },
     {
+      id: 'ship-terminal', name: 'Терминал кораблей меняет судно в личном ангаре: одно уезжает в хранилище, другое приезжает', start: 'city-own-terminal',
+      look: ['apps/mvp/src/hangars.mjs', 'apps/mvp/src/hangars', 'apps/mvp/src/region/screens.mjs', 'crates/cascade-core/src/mvp/hangars', 'crates/cascade-core/data/mvp-hangars.json'],
+      play(p) {
+        const own = () => p.M.hangars.terminals.fresh(0), at = p.at();
+        p.given('у пилота есть второе судно', own().ships.length > 1, own().ships.map((s) => s.name).join(', '));
+        const k = own().ships.findIndex((s, i) => i !== own().active), was = own().active, {name} = own().ships[k];
+        p.button('ships_home', name);
+        p.button('ships_home', `«${name}» в личный ангар`);
+        p.must('порт принял заказ', own().order?.ship === k, p.visor().join(' / '));
+        p.until(`«${name}» стоит в личном ангаре`, () => own().ships[k].at === 'box' && !own().order, 90);
+        p.must('прежнее судно лежит в хранилище', own().ships[was].at === 'stow', own().ships[was].where);
+        p.must('игрок стоит, где стоял', Math.hypot(...p.at().map((v, i) => v - at[i])) < 0.05, p.at().map((v) => v.toFixed(1)).join(', '));
+      },
+    },
+    {
       id: 'landing-help', name: 'Помощь посадки сама сажает корабль целым', start: 'station-d1-approach-150m',
       play(p) {
         const atc = p.W.st.atc, whole = p.hull();

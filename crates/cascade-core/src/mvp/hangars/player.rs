@@ -19,14 +19,10 @@ fn heading(q: Quat) -> f64 {
 }
 
 impl Hangars {
-    fn guest_cell(&self, g: usize) -> usize {
-        let c = self.plan.guests[self.plan.gates[g].guest];
-        c[1] * self.plan.grid.cols + c[0]
-    }
-
-    /// The box for the pilot's ship is taken before the floor moves.
-    fn guest_box(&mut self, g: usize) {
-        let c = self.guest_cell(g);
+    /// The stand of the pilot's own hangar is taken before the floor moves:
+    /// both gates lead there.
+    fn guest_box(&mut self) {
+        let c = self.stand();
         self.cells[c] = Some(PLAYER);
         let h = &mut self.hulls[PLAYER];
         (h.cell, h.leaving) = (Some(c), false);
@@ -65,7 +61,7 @@ impl Hangars {
                 if let Some(c) = h.cell.take() {
                     self.cells[c] = None;
                 }
-                (self.call, self.down) = (false, false);
+                (self.call, self.down, self.vault.order) = (false, false, None);
                 self.gates[g].on = None;
                 self.gates[g].gone = Some(PLAYER);
                 self.stage(g, Stage::Launch);
@@ -108,15 +104,14 @@ impl Hangars {
         let off = [env.ship[0] - at.x, env.ship[2] - at.z, wrap(env.yaw - base)];
         let h = &mut self.hulls[PLAYER];
         (h.at, h.gate, h.yaw, h.off) = (At::Pallet, g, base, off);
-        self.guest_box(g);
-        (self.call, self.down) = (false, false);
+        self.guest_box();
+        (self.call, self.down, self.vault.order) = (false, false, None);
         let gate = &mut self.gates[g];
         (gate.on, gate.guest, gate.came) = (Some(PLAYER), true, true);
         self.stage(g, Stage::Clamp);
-        let c = self.guest_cell(g);
         news.push(News::Say(
             format!("Пол уйдёт вниз через {} с", self.plan.times.clamp),
-            format!("бокс {} ждёт · взлёт отменит спуск", self.box_name(c)),
+            "едем в личный ангар · взлёт отменит спуск".into(),
             "ok",
         ));
         news.push(News::Fact(
@@ -126,8 +121,8 @@ impl Hangars {
     }
 
     /// The pilot's ship on top and going down for its box again, or up.
-    pub(super) fn guest_top(&mut self, g: usize) {
-        self.guest_box(g);
+    pub(super) fn guest_top(&mut self) {
+        self.guest_box();
     }
 
     /// The debugger put the ship somewhere: what it had here is free again.
@@ -141,7 +136,7 @@ impl Hangars {
             *c = c.filter(|i| *i != PLAYER);
         }
         // Its pallet goes back to a magazine that has room.
-        if matches!(was, At::Roll | At::Wait | At::Box)
+        if matches!(was, At::Roll | At::Wait | At::Box | At::Stow)
             && let Some(g) = (0..self.gates.len()).min_by_key(|g| self.gates[*g].store)
         {
             self.gates[g].store += 1;
@@ -160,6 +155,7 @@ impl Hangars {
             }
         }
         (self.ask, self.call, self.down) = (None, false, false);
+        self.vault.order = None;
         let h = &mut self.hulls[PLAYER];
         (h.at, h.cell, h.leaving) = (At::Away, None, false);
         let Some(g) = gate else {
@@ -169,7 +165,7 @@ impl Hangars {
         self.clear_gate(g);
         let h = &mut self.hulls[PLAYER];
         (h.at, h.gate, h.yaw, h.off) = (At::Pallet, g, 0.0, [0.0; 3]);
-        self.guest_box(g);
+        self.guest_box();
         let gate = &mut self.gates[g];
         (gate.on, gate.guest, gate.keep) = (Some(PLAYER), true, NEVER);
         self.stage(g, Stage::Keep);
@@ -223,7 +219,7 @@ impl Hangars {
             return false;
         };
         match h.at {
-            At::Roll | At::Wait | At::Box => true,
+            At::Roll | At::Wait | At::Box | At::Stow => true,
             At::Pallet => !matches!(self.gates[h.gate].stage, Stage::Clamp | Stage::Keep),
             _ => false,
         }
@@ -257,8 +253,7 @@ impl Hangars {
             .filter(|c| self.on && self.is_box(*c))
             .map(|c| {
                 let at = self.at_cell(c);
-                json!({"name": self.box_name(c), "cell": at, "at": self.plan.cell(at),
-                    "guest": self.plan.guests.contains(&at)})
+                json!({"name": self.box_name(c), "cell": at, "at": self.plan.cell(at)})
             })
             .collect();
         let hulls: Vec<Value> = (self.hulls.iter())
@@ -301,7 +296,8 @@ impl Hangars {
         let hulls: Vec<Value> = (0..self.hulls.len())
             .map(|i| {
                 let h = &self.hulls[i];
-                let cell = h.cell.filter(|c| self.is_box(*c)).map(|c| self.box_name(c));
+                let named = |c: &usize| self.is_box(*c) || self.is_own(*c);
+                let cell = h.cell.filter(named).map(|c| self.box_name(c));
                 let left = (h.at == At::Box && h.until != NEVER)
                     .then(|| ((h.until - self.tick) / HZ).max(0));
                 json!({"name": h.name, "at": h.at, "box": cell, "port": port(i),
@@ -329,9 +325,10 @@ impl Hangars {
                 "at": me.at,
                 "gate": matches!(me.at, At::Pallet | At::Wait)
                     .then(|| self.plan.gates[me.gate].name.clone()),
-                "box": me.cell.filter(|c| self.is_box(*c)).map(|c| self.box_name(c)),
+                "box": me.cell.filter(|c| self.is_own(*c)).map(|c| self.box_name(c)),
                 "held": self.holds_ship(),
                 "called": self.call,
+                "up_s": self.call.then(|| self.soonest(0.0).1.round()),
                 "asked": self.ask.is_some() || mine.is_some(),
                 "granted": mine.filter(|g| self.gates[*g].stage == Stage::Land)
                     .map(|g| self.plan.gates[g].name.clone()),
@@ -349,16 +346,7 @@ impl Hangars {
         }
     }
 
-    /// Seconds until the called ship is on top: an estimate.
-    fn called_in(&self) -> f64 {
-        let up = self.takes("down") + self.takes("swap") + self.takes("up");
-        (0..self.gates.len())
-            .map(|g| self.ready_in(g))
-            .fold(f64::INFINITY, f64::min)
-            + up
-    }
-
-    fn say(&mut self, t: f64, a: &str, b: &str, tone: &str) {
+    pub(super) fn say(&mut self, t: f64, a: &str, b: &str, tone: &str) {
         self.said.n += 1;
         self.said.t = t;
         (self.said.a, self.said.b, self.said.tone) = (a.into(), b.into(), tone.into());
@@ -367,13 +355,18 @@ impl Hangars {
 
 impl World {
     fn hangar_env(&self, frame: &Frame) -> Env {
+        self.hangar_env_of(&self.hangar.plan, frame)
+    }
+
+    /// The same while the hangars are out of the world for a tick.
+    fn hangar_env_of(&self, plan: &Plan, frame: &Frame) -> Env {
         let person = &self.region.person;
         let on_foot = person.mode != 1 && !person.aboard;
         let landed = self.ship.mode == Mode::Landed;
         let q = Quat::from_basis(frame.x, frame.y, frame.z).conj();
         let on_gate = match &self.ship.landed {
-            LandedOn::Pad { place, pad, .. } if landed && *place == self.hangar.plan.place => {
-                (self.hangar.plan.gates.iter()).position(|g| g.pad == *pad)
+            LandedOn::Pad { place, pad, .. } if landed && *place == plan.place => {
+                (plan.gates.iter()).position(|g| g.pad == *pad)
             }
             _ => None,
         };
@@ -384,6 +377,7 @@ impl World {
             landed,
             on_gate,
             pilot: person.mode == 1,
+            aboard: !on_foot,
             boats: Vec::new(),
         }
     }
@@ -406,7 +400,18 @@ impl World {
         for _ in 0..n {
             h.rest -= H;
             env.boats = Hangars::boats(&self.lanes, &h.plan.place);
-            news.extend(h.step(&env));
+            for x in h.step(&env) {
+                if let News::Swap(from, to) = x {
+                    self.own_swap(from, to, &frame, h.pose(PLAYER, 0.0));
+                    let boats = std::mem::take(&mut env.boats);
+                    env = Env {
+                        boats,
+                        ..self.hangar_env_of(&h.plan, &frame)
+                    };
+                } else {
+                    news.push(x);
+                }
+            }
             if h.tick.rem_euclid(HZ) == 0 {
                 self.lanes.hold = (env.boats.iter().enumerate())
                     .map(|(k, b)| h.holds(k, b))
@@ -418,11 +423,12 @@ impl World {
             match x {
                 News::Fact(kind, data) => self.fact(kind, data),
                 News::Say(a, b, tone) => h.say(self.t, &a, &b, tone),
+                News::Swap(..) => {}
             }
         }
         if matches!(
             h.hulls[PLAYER].at,
-            At::Pallet | At::Roll | At::Wait | At::Box
+            At::Pallet | At::Roll | At::Wait | At::Box | At::Stow
         ) && let LandedOn::Pad { local, local_q, .. } = &mut self.ship.landed
         {
             let p = h.pose(PLAYER, h.part());
@@ -436,6 +442,7 @@ impl World {
             self.ship.q = fq.compose(p.q()).normalized();
         }
         self.hangar = h;
+        self.own_near(n > 0);
     }
 
     /// The pilot pulls up while the hangar holds the ship.
@@ -445,7 +452,7 @@ impl World {
             return;
         }
         let b = match h.hulls[PLAYER].at {
-            At::Box => "вызовите судно наверх: T",
+            At::Box => "судно в личном ангаре · наверх: T",
             _ => "подождите: пол движется",
         };
         let t = self.t;
@@ -525,7 +532,7 @@ impl World {
     }
 
     /// `hangar_info`, `hangar_request`, `hangar_cancel`, `hangar_call`,
-    /// `hangar_down`; `None` for other kinds.
+    /// `hangar_down`, `hangar_order`, `hangar_stop`; `None` for other kinds.
     pub(crate) fn hangar_act(&mut self, kind: &str, a: &Value) -> Option<Res<Value>> {
         if !kind.starts_with("hangar_") {
             return None;
@@ -539,6 +546,8 @@ impl World {
             "hangar_cancel" => self.hangar_cancel(),
             "hangar_call" => self.hangar_call(a),
             "hangar_down" => self.hangar_down(),
+            "hangar_order" => self.own_order(a),
+            "hangar_stop" => self.own_stop(a),
             _ => Err(format!("нет действия {kind}")),
         })
     }
@@ -570,8 +579,7 @@ impl World {
         if let Some(g) = g.filter(|g| h.gates[*g].stage == Stage::Top) {
             h.gates[g].coming = Some(PLAYER);
             let name = h.plan.gates[g].name.clone();
-            let c = h.guest_cell(g);
-            let to = h.box_name(c);
+            let to = h.box_name(h.stand());
             return Ok(json!({"gate": name, "granted": true, "wait_s": 0, "box": to}));
         }
         h.ask = Some(Ask { since: h.tick });
@@ -629,11 +637,15 @@ impl World {
                 return Err(format!("судно уже наверху: ангар {name}"));
             }
             At::Away | At::In | At::Out => return Err("вашего судна нет в ангарах".into()),
+            At::Stow => return Err("судно в хранилище: подайте его с терминала кораблей".into()),
             _ if h.call => return Err("судно уже вызвано".into()),
             _ => {}
         }
         h.call = true;
-        let wait = h.called_in();
+        // The gate of the own hangar opens first.
+        let shut = (1.0 - h.vault.front.x) * h.plan.private.gate.s;
+        let at_home = h.hulls[PLAYER].at == At::Box;
+        let wait = h.soonest(if at_home { shut } else { 0.0 }).1;
         h.say(
             t,
             &format!("Судно вызвано: наверху через {}", clock(wait)),

@@ -126,6 +126,11 @@ pub enum TLoc {
     Store {
         place: String,
     },
+    /// In another ship of the player that stands (hangars/own.rs).
+    Own {
+        ship: usize,
+        was: Box<TLoc>,
+    },
     Gone,
 }
 

@@ -2,10 +2,12 @@
 // lifts, a storey of boxes lies under them. The core moves everything and
 // counts it (crates/cascade-core/src/mvp/hangars.rs, `hangar_poses()`,
 // `hangars()`); this file draws it, gives the body its floors and rails, takes
-// a person along, and has the people's own lift from the technical passage.
+// a person along, and has the people's own lift from the technical passage. The
+// pilot's own hangar with its gates, the store of ships and the ship terminals
+// are ADR 0099: hangars/own.mjs, hangars/terminal.mjs.
 //
 //   buildHangars(place, group, anchors, signs)  the storey's model, the floors, lids, rails, pallets, boards (lorville.mjs)
-//   createHangars({core, game, view, devices})  each step: poses, colliders, words, keys
+//   createHangars({core, game, view, region})  each step: poses, colliders, words, keys
 //
 // The storey's model is models/make_storey.py; its walls as colliders are in
 // the place's data (tools/gen-places.mjs). Metres of the place `city`.
@@ -20,10 +22,12 @@ import {addKit, buildKit} from './kit.mjs';
 import {FONT, canvasTexture} from './places.mjs';
 import {painter} from './cockpit/geo.mjs';
 import {glowSprite} from './outpost.mjs';
-import {clamp, lerp, sub, dot, dist, len, D2R} from './game/math.mjs';
+import {clamp, lerp, sub, dot, dist, len, qrot, D2R} from './game/math.mjs';
 import {MODE} from './game/frames.mjs';
 import {makeShips} from './hangars/ships.mjs';
-import {makeBoard, drawBoard, drawPost, postWords, mmss, STAGES} from './hangars/board.mjs';
+import {makeBoard, drawBoard, mmss, STAGES, SAYS} from './hangars/board.mjs';
+import {buildOwn, createOwn, HOME, STAND} from './hangars/own.mjs';
+import {createTerminals} from './hangars/terminal.mjs';
 
 addKit('storey', [storeyParts, storeyLight, storeyHead]);
 
@@ -34,16 +38,10 @@ const CX = PAL.x + 0.12, CZ = PAL.z + 0.12, DISC = PLAN.disc;
 const PIT = STOREY.y - STOREY.pit, WAY = STOREY.people, CAR = WAY.car, GALLERY = STOREY.y + WAY.gallery_y;
 const MOUTH = PLAN.grid.edges[2] + 0.6;
 const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
-const AT = {away: 0, in: 1, pallet: 2, roll: 3, wait: 4, box: 5, out: 6};
+const AT = {away: 0, in: 1, pallet: 2, roll: 3, wait: 4, box: 5, out: 6, stow: 7};
 const STAGE = Object.fromEntries(STAGES.map((s, i) => [s, i]));
 /** Numbers of a gate and of a hull in `hangar_poses()` (crates/cascade-web/src/mvp.rs). */
 const NG = 12, NH = 14;
-
-/** The posts that call the pilot's ship: by the way out of each hangar, by the stairs in both boxes for guests. */
-const POSTS = [
-  {id: 'a1', p: [PLAN.gates[0].x - 14.2, DECK + 1.35, 62.42], n: [0, 0, 1]}, {id: 'a2', p: [PLAN.gates[1].x - 14.2, DECK + 1.35, 62.42], n: [0, 0, 1]},
-  {id: 'b1', p: [WAY.core[0] - 0.06, FLOOR + 1.35, 14.3], n: [-1, 0, 0]}, {id: 'b2', p: [WAY.core[2] + 0.06, FLOOR + 1.35, 14.3], n: [1, 0, 0]},
-];
 
 // ---------- what is built once ----------
 
@@ -245,9 +243,9 @@ export function buildHangars(place, group, anchors, signs) {
   moving.name = 'lifts'; moving.userData = {keep: true, under: true};
   group.add(moving);
   // The people's lift opens into the technical passage: a plate across it, to be read from both ends.
-  const [px, py, pz] = [35.5, DECK + 2.75, 55.3];
-  signs([1, -1].map((s) => ({pos: [px + s * 0.03, 2.75, pz], facing: [s, 0, 0], w: 1.2, h: 0.42, text: 'БОКСЫ ↓', style: 'box'})), DECK, moving);
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 1.26), new THREE.MeshStandardMaterial({color: 0x1c2126, roughness: 0.5, metalness: 0.2}));
+  const [px, py, pz] = [35.5, DECK + 2.75, 54.86];
+  signs([1, -1].map((s) => ({pos: [px + s * 0.03, 2.75, pz], facing: [s, 0, 0], w: 2.1, h: 0.42, text: 'ЛИЧНЫЙ АНГАР ↓', style: 'box'})), DECK, moving);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 2.16), new THREE.MeshStandardMaterial({color: 0x1c2126, roughness: 0.5, metalness: 0.2}));
   plate.position.set(px, py, pz); plate.userData.keep = true;
   moving.add(plate);
   const gates = PLAN.gates.map((g) => {
@@ -265,32 +263,26 @@ export function buildHangars(place, group, anchors, signs) {
     return q;
   });
   // Pallets: all of one kind, one draw.
-  const most = PLAN.magazine * PLAN.gates.length + PLAN.gates.length + PLAN.grid.cols * 4;
+  const most = PLAN.magazine * PLAN.gates.length + PLAN.gates.length + PLAN.grid.cols * 4 + HOME.vault.cols * 2;
   const top = new THREE.MeshStandardMaterial({map: palletPicture(), roughness: 0.62, metalness: 0.12}), side = new THREE.MeshStandardMaterial({color: 0x3a4147, roughness: 0.6, metalness: 0.2});
   const pallets = new THREE.InstancedMesh(new THREE.BoxGeometry(PAL.x * 2, PAL.h, PAL.z * 2), [side, side, top, side, side, side], most);
   pallets.name = 'port:pallets'; pallets.frustumCulled = false; pallets.receiveShadow = true; pallets.count = 0;
   moving.add(pallets);
   const lift = buildCar(root), buoy = buildBuoy();
   group.add(buoy.group);
-  const posts = POSTS.map((q) => {
-    const b = makeBoard({at: [q.p[0] + q.n[0] * 0.05, q.p[1], q.p[2] + q.n[2] * 0.05], facing: q.n, w: 0.52, h: 0.5, px: 320, name: `post:${q.id}`});
-    const c = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.08), side);
-    c.position.set(...q.p); c.rotation.y = Math.atan2(q.n[0], q.n[2]); c.userData.keep = true;
-    (q.p[1] > 0 ? moving : root).add(c, b.mesh);
-    return {...q, board: b};
-  });
+  const own = buildOwn(root, moving);
   const hulls = new THREE.Group();
   hulls.name = 'port:ships'; hulls.userData = {keep: true, under: true};
   group.add(hulls);
 
   // ---- what of it can be seen
-  const own = kit.update, A = {kit, root, moving, gates, pallets, lift, posts, buoy, hulls, buried: false, deep: 0, cut: null, lifts: gates.map(() => [DECK, 0])};
+  const update = kit.update, A = {kit, root, moving, gates, pallets, lift, own, buoy, hulls, under: false, buried: false, deep: 0, cut: null, lifts: gates.map(() => [DECK, 0])};
   kit.update = (dt, eye) => {
-    own(dt, eye);
+    update(dt, eye);
     const under = eye[1] < 13 && !!kit.air(eye);
     const over = A.gates.findIndex((q, i) => Math.abs(eye[0] - q.g.x) < 30 && eye[2] > 58 && eye[2] < 130 && eye[1] >= 13 && A.lifts[i][0] < DECK - 0.05 && A.lifts[i][1] < 0.999);
     const door = Math.hypot(eye[0] - 37, eye[2] - 56) < 34 && eye[1] > 13 && eye[1] < 26;
-    root.visible = under || over >= 0 || door;
+    root.visible = A.under = under || over >= 0 || door;
     A.deep = under ? 1 - smooth(4, 16, eye[1]) : 0;
     A.buried = under && eye[1] < -6.4 && A.gates.every((q, i) => A.lifts[i][1] >= 0.999 || A.lifts[i][0] >= DECK - 0.01 || Math.abs(eye[0] - q.g.x) > PW + 14 || eye[2] < MOUTH - 9);
     // The ground of the planet is open where a shaft goes through it: at the gate that the eyes are nearer to.
@@ -298,8 +290,10 @@ export function buildHangars(place, group, anchors, signs) {
     A.cut = h;
     if (!root.visible) return;
     for (const r of kit.rooms) {
+      // The store of ships is seen through the own hangar's window and gate only.
+      if (r.name === 'vault') { r.mesh.visible = under && eye[0] > -20 && eye[0] < 90 && eye[2] < 62; continue; }
       const d = r.box.distanceToPoint(p3.set(eye[0], eye[1] - STOREY.y, eye[2]));
-      r.mesh.visible = under ? d < (r.name.startsWith('box') ? 130 : 260) : over >= 0 ? r.name === `shaft_${A.gates[over].g.id}` || (/^(lane|box)/.test(r.name) && d < 62) : r.name === 'way';
+      r.mesh.visible = under ? d < (r.name.startsWith('box') ? 130 : 260) : over >= 0 ? r.name === `shaft_${A.gates[over].g.id}` || (/^(lane|box|own)/.test(r.name) && d < 62) : r.name === 'way';
     }
   };
   anchors.hangars = A;
@@ -309,7 +303,7 @@ const p3 = new THREE.Vector3();
 
 // ---------- what goes on ----------
 
-export function createHangars({core, game, view}) {
+export function createHangars({core, game, view, region}) {
   const g = game.g, A = view.built.city?.anchors.hangars, frame = g.frames.city;
   if (!A || !frame || !core.hangar_poses) return null;
   const ask = (kind, extra = {}) => JSON.parse(core.act(JSON.stringify({kind, actor: 'player', actor_pos: game.eyeWorld(), ...extra})));
@@ -324,11 +318,15 @@ export function createHangars({core, game, view}) {
   view.built.city.group.add(dots);
   view.prepare(view.built.city.group);
 
+  const own = createOwn({core, game, view, region, swapped: () => { region?.refresh(); region?.W.refresh(); }});
+  view.prepare(view.moored);
   const st = {data: JSON.parse(core.hangars()), at: -1, poses: core.hangar_poses(), was: null, said: 0, asking: -9};
   st.said = st.data.said.n;
   const car = {y: DECK, at: 0, target: 0, v: 0, doors: 0, phase: 'idle', rides: 0};
-  const FLOORS = [DECK, GALLERY], NAMES = ['Палуба · ангары', 'Этаж боксов'];
+  const FLOORS = [DECK, GALLERY], NAMES = ['Палуба · ангары', 'Личный ангар'];
   const G = (i, k, P = st.poses) => P[2 + i * NG + k], nG = st.poses[0], nH = st.poses[1], H = (i, k, P = st.poses) => P[2 + nG * NG + i * NH + k];
+  /** How far the gates of the own hangar are open: 0 to the lanes, 1 to the store. */
+  const shut = (k, P = st.poses) => 1 - (P[2 + nG * NG + nH * NH + k] ?? 0);
   const yawOf = (i, P) => 2 * Math.atan2(H(i, 5, P), H(i, 4, P)); // the ships here stand level: only the turn about the vertical
 
   // ---- the person goes with the floor
@@ -347,7 +345,7 @@ export function createHangars({core, game, view}) {
       return;
     }
     for (let i = 0; i < nH; i++) {
-      if (H(i, 0, P) !== AT.roll || H(i, 0) !== AT.roll && H(i, 0) !== AT.wait && H(i, 0) !== AT.box) continue;
+      if (H(i, 0, P) !== AT.roll || H(i, 0) !== AT.roll && H(i, 0) !== AT.wait && H(i, 0) !== AT.box && H(i, 0) !== AT.stow) continue;
       if (Math.abs(p[0] - H(i, 1, P)) > PAL.x || Math.abs(p[2] - H(i, 3, P)) > PAL.z || Math.abs(p[1] - LOW) > 0.4) continue;
       p[0] += H(i, 1) - H(i, 1, P); p[2] += H(i, 3) - H(i, 3, P);
       return;
@@ -392,6 +390,8 @@ export function createHangars({core, game, view}) {
       if (i) turned(px, pz, h[0] - 0.3, h[2] - 0.2, yaw, py - h[1] + 0.35, py + h[1]);
       if (H(i, 11) > 0.5) floor(px - PAL.x, pz - PAL.z, px + PAL.x, pz + PAL.z, py - 3.5, 'pallet');
     }
+    // The gates of the own hangar, down to where their leaves are.
+    if (y < 0 && Math.abs(x - STAND) < 20) [HOME.front, HOME.back].forEach((q, k) => { const c = shut(k); if (c > 0.02) wall([STAND - HOME.gate.w / 2, FLOOR + (1 - c) * HOME.gate.h, q - 0.3], [STAND + HOME.gate.w / 2, FLOOR + HOME.gate.h, q + 0.3], 'own_gate'); });
     // The people's lift.
     const [x0, z0, x1, z1] = CAR;
     if (Math.abs(x - 37) < 12 && Math.abs(z - 57) < 14) {
@@ -442,20 +442,18 @@ export function createHangars({core, game, view}) {
     const eye = [b.pos[0], b.pos[1] + BODY.eye, b.pos[2]], cp = Math.cos(b.pitch), dir = [-Math.sin(b.yaw) * cp, Math.sin(b.pitch), -Math.cos(b.yaw) * cp];
     let best = null;
     const see = (c, p, r, reach) => { const v = sub(p, eye), d = dot(v, dir); if (d < 0.15 || len(v) > reach || len(sub(v, dir.map((q) => q * d))) > r + d * Math.tan(5 * D2R)) return; if (!best || d < best.d) best = {...c, d}; };
-    for (const q of POSTS) see({kind: 'post'}, q.p, 0.4, 2.6);
     A.lift.calls.forEach((p, i) => see({kind: 'call', floor: i}, p, 0.5, 2.8));
     if (!best) FLOORS.forEach((f, i) => { if (Math.abs(b.pos[1] - f) < 1 && Math.hypot(b.pos[0] - 37, b.pos[2] - (i ? CAR[1] - 1 : WAY.door - 1)) < 1.7 && !(car.at === i && car.phase === 'idle' && car.doors > 0.9)) best = {kind: 'call', floor: i}; });
     if (!best) return null;
-    if (best.kind === 'call') return {...best, text: car.phase !== 'idle' ? 'Лифт едет…' : car.at === best.floor && car.doors > 0.9 ? 'Лифт здесь — входите' : best.floor ? 'E — вызвать лифт наверх, к ангарам' : 'E — лифт вниз, к боксам'};
-    const [a, w, c] = postWords(st.data.player);
-    return {...best, go: !!c, text: c ? `E — вызвать судно наверх · ${a}` : `Ваше судно: ${a}, ${w}`};
+    if (best.kind === 'call') return {...best, text: car.phase !== 'idle' ? 'Лифт едет…' : car.at === best.floor && car.doors > 0.9 ? 'Лифт здесь — входите' : best.floor ? 'E — вызвать лифт наверх, к ангарам' : 'E — лифт вниз, в личный ангар'};
+    return best;
   }
   /** The pilot's word to the port; the answer comes from the core. */
   function tell(kind) {
     const r = ask(kind);
     st.at = -1;
     if (!r.ok) game.toast('Порт: отказ', r.reason, 4);
-    else if (kind === 'hangar_request' && r.granted) game.toast(`Ангар ${r.gate} ваш: ворота открыты`, `бокс ${r.box} ждёт · посадка внутри, на паллету`, 6);
+    else if (kind === 'hangar_request' && r.granted) game.toast(`Ангар ${r.gate} ваш: ворота открыты`, 'посадка внутри, на паллету · пол отвезёт вас в личный ангар', 6);
     return r;
   }
   function act() {
@@ -463,7 +461,6 @@ export function createHangars({core, game, view}) {
     if (!t) return false;
     if (t.kind === 'send') return send(t.to);
     if (t.kind === 'call') return send(t.floor);
-    if (t.kind === 'post') { if (t.go) tell('hangar_call'); return true; }
     return false;
   }
 
@@ -481,17 +478,18 @@ export function createHangars({core, game, view}) {
   /** Two lines for the pilot, when the glass is free for them; null when there is nothing to say. */
   function lines() {
     const p = st.data.player, i = H(0, 12), at = H(0, 0), stage = G(i, 6), S = game.ship;
+    const soon = p.called && p.up_s != null ? `наверху через ${mmss(p.up_s)}` : '';
     const down = `вниз ${Math.round(Math.max(0, G(i, 0) - LOW))} м`;
     if (at === AT.pallet) {
       if (stage === STAGE.clamp) return [`Пол уйдёт вниз через ${Math.max(0, PLAN.times.clamp - Math.floor(G(i, 7)))} с`, 'T — сразу · взлёт отменит спуск'];
-      if (stage === STAGE.keep) return ['Судно на полу ангара', 'T — вниз, в бокс · Space — взлёт'];
-      if (stage === STAGE.down) return [`Подъёмник ${PLAN.gates[i].name}: ${down}`, `ваш бокс ${p.box ?? ''}`];
+      if (stage === STAGE.keep) return ['Судно на полу ангара', 'T — вниз, в личный ангар · Space — взлёт'];
+      if (stage === STAGE.down) return [`Подъёмник ${PLAN.gates[i].name}: ${down}`, 'едем в личный ангар'];
       if (stage === STAGE.up) return [`Подъёмник ${PLAN.gates[i].name}: вверх ${Math.round(Math.max(0, DECK - G(i, 0)))} м`, G(i, 2) > 0 && G(i, 0) > DECK - 19 ? 'крышка шахты открывается' : ''];
       return [`Подъёмник ${PLAN.gates[i].name}`, G(i, 11) > 0.5 ? st.data.gates[i].why ?? '' : 'паллета сейчас поедет'];
     }
-    if (at === AT.roll) return [H(0, 13) > 0.5 ? 'Паллета везёт судно к подъёмнику' : `Паллета везёт судно в бокс ${p.box ?? ''}`, `${H(0, 8).toFixed(1).replace('.', ',')} м/с`];
-    if (at === AT.wait) return ['Судно ждёт подъёмник', st.data.gates[i]?.text ?? ''];
-    if (at === AT.box) return p.called ? ['Судно вызвано: ждём свободный подъёмник', ''] : [`Бокс ${p.box ?? ''} · T — судно наверх`, 'Y — встать'];
+    if (at === AT.roll) return [`Паллета везёт судно ${H(0, 13) > 0.5 ? 'к подъёмнику' : p.box?.startsWith('С') ? 'в хранилище' : 'в личный ангар'}`, soon || `${H(0, 8).toFixed(1).replace('.', ',')} м/с`];
+    if (at === AT.wait) return [`Судно ждёт подъёмник${soon && ` · ${soon}`}`, st.data.gates[i]?.text ?? ''];
+    if (at === AT.box) return p.called ? [`Судно вызвано: ${soon || 'ждём подъёмник'}`, 'порт пропускает вас первым'] : ['Личный ангар · T — судно наверх', 'Y — встать · терминал кораблей у ворот хранилища'];
     if (S.mode !== MODE.flight || !near()) return null;
     if (p.granted) { const k = PLAN.gates.findIndex((q) => q.name === p.granted); return [`Ангар ${p.granted} открыт: садитесь на паллету`, `ворота ждут ещё ${mmss(PLAN.times.land - G(k, 7))} · T — отказаться`]; }
     if (p.asked) return [`Ангар обещан${p.wait_s != null ? `: через ${mmss(p.wait_s)}` : ''}`, 'ждите у маяка ожидания · T — отказаться'];
@@ -500,9 +498,9 @@ export function createHangars({core, game, view}) {
   /** Where the pilot's ship is when it is not on the floor of a hangar: the word for the glass, the word for T; null in the sky and on top. */
   function where() {
     const at = H(0, 0), i = H(0, 12);
-    if (at === AT.box) return {word: `БОКС ${st.data.player.box ?? ''}`, key: 'наверх'};
+    if (at === AT.box) return {word: 'ЛИЧНЫЙ АНГАР', key: 'наверх'};
     if (at === AT.roll || at === AT.wait) return {word: 'НА ПАЛЛЕТЕ', key: 'наверх'};
-    return at === AT.pallet && G(i, 0) < DECK - 0.05 ? {word: `ПОДЪЁМНИК ${PLAN.gates[i].name}`, key: 'в бокс'} : null;
+    return at === AT.pallet && G(i, 0) < DECK - 0.05 ? {word: `ПОДЪЁМНИК ${PLAN.gates[i].name}`, key: 'в личный ангар'} : null;
   }
   /** What the ears get (audio/director.mjs): the loudest motor near the eyes, and what has just shut or opened. */
   const events = [];
@@ -512,6 +510,7 @@ export function createHangars({core, game, view}) {
     if (Math.hypot(...p) > 400 || !st.was || !(st.dt > 0)) return out;
     PLAN.gates.forEach((q, i) => { add([q.x, G(i, 0), q.z], (G(i, 0) - G(i, 0, st.was)) / st.dt, PLAN.lift.v, 14, 0.2, 0.42); add([q.x, G(i, 0), q.z], (G(i, 1) - G(i, 1, st.was)) / st.dt, 0.2, 10, 0.12, 0.6); });
     for (let i = 0; i < nH; i++) if (H(i, 0) === AT.roll) add([H(i, 1), H(i, 2), H(i, 3)], H(i, 8), PLAN.roll.v, 9, 0.13, 0.7);
+    for (const [k, z] of [[0, HOME.front], [1, HOME.back]]) if (shut(k) !== shut(k, st.was)) add([STAND, FLOOR + 5, z], 1, 1, 10, 0.16, 0.55);
     if (car.phase === 'moving') add([37, car.y, 58], car.v, WAY.v, 3, 0.1, 0.9);
     return out;
   }
@@ -571,6 +570,7 @@ export function createHangars({core, game, view}) {
     dots.geometry.attributes.position.needsUpdate = true; dots.geometry.attributes.color.needsUpdate = true;
     const w = Math.hypot(...sub(eye, PLAN.wait));
     A.buoy.group.visible = w < 9_000; A.buoy.glow.scale.setScalar(clamp(w * 0.03, 14, 120) * (g.t % 2 < 1.2 ? 1 : 0.45));
+    A.own.front.set(1 - shut(0)); A.own.back.set(1 - shut(1));
     // The people's lift.
     A.lift.car.position.y = car.y;
     for (const m of A.lift.doors) m.position.x = m.userData.x0 + m.userData.s * car.doors * 0.94;
@@ -582,7 +582,6 @@ export function createHangars({core, game, view}) {
     // One of the boards at a time: painting takes milliseconds.
     const list = A.gates.flatMap((q, i) => [[q.board, i, false, 90], [q.small, i, true, 75]]).filter(([b, , , r]) => near(b, r));
     if (list.length) { const [b, i, small] = list[turn++ % list.length], q = d.gates[i]; b.show(JSON.stringify([q, d.sky, d.watch, d.player]), (c, W, H2) => drawBoard(c, W, H2, q, d, small)); }
-    for (const q of A.posts) if (dist(q.p, eye) < 14) q.board.show(JSON.stringify(d.player), (c, W, H2) => drawPost(c, W, H2, d.player));
     const l = car, txt = l.phase === 'moving' ? `${NAMES[l.target]}|${Math.round(Math.abs(FLOORS[l.target] - l.y))} м` : `${NAMES[l.at]}|E — ${l.at ? 'вверх' : 'вниз'}`;
     if (Math.hypot(eye[0] - 37, eye[2] - 58) < 8) A.lift.panel.show(txt, (c, W, H2) => {
       const [a, b] = txt.split('|');
@@ -600,6 +599,7 @@ export function createHangars({core, game, view}) {
       if (a !== b && [STAGE.clamp, STAGE.swap, STAGE.launch, STAGE.clear].includes(b)) say('clank', 0.5);
       if ((G(i, 2, st.was) <= 0) !== (G(i, 2) <= 0) || (G(i, 2, st.was) >= 1) !== (G(i, 2) >= 1)) say('door', 0.5, 2.4);
     });
+    if (dt > 0) [HOME.front, HOME.back].forEach((z, k) => { const a = shut(k, st.was), b = shut(k); if ((a >= 1) !== (b >= 1) || (a <= 0) !== (b <= 0)) events.push({name: b >= 1 || b <= 0 ? 'clank' : 'door', gain: 0.55, dur: HOME.gate.s, at: frame.toSys([STAND, FLOOR + 3, z])}); });
     const eye = frame.toLocal(game.eyeWorld()), far = Math.hypot(...eye) > 16_000;
     if (dt > 0) carry();
     stepCar(dt);
@@ -608,10 +608,18 @@ export function createHangars({core, game, view}) {
     if (s.n !== st.said) { st.said = s.n; if (!far) game.toast(s.a, s.b, s.tone === 'ok' ? 5 : 7); }
     colliders(frame.dynamic);
     if (!far) draw(eye);
+    own.step(A.under);
+    own.stair(H(0, 0) === AT.roll, H(0, 0) === AT.box || (H(0, 0) === AT.pallet && G(H(0, 12), 6) === STAGE.keep));
+    terminals?.step();
   }
+  const fwd = (s) => qrot(s.q, [0, 0, -1]);
+  const terminals = createTerminals({core, game, view, region, poses: () => st.poses, port: {
+    own: () => own.list.map((s) => ({pos: s.pos, fwd: fwd(s)})), kind: (i) => info.hulls[i].kind, half: (i) => info.hulls[i].half,
+    gates: () => st.data.gates.map((q) => ({name: q.name, word: q.why ? 'стоит' : SAYS[q.stage].toLowerCase()})),
+  }});
   step(0);
   return {
-    st, step, act, gaze, press, lines, marker, where, heard, inCar, car, ships, info, tell, anchors: A,
+    st, step, act, gaze, press, lines, marker, where, heard, inCar, car, ships, own, terminals, info, tell, anchors: A,
     prompt: () => gaze()?.text ?? null,
     poses: () => st.poses,
     /** Debug: the people's lift at a floor (0 the passage, 1 the gallery), doors open. */

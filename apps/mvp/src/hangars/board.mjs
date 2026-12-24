@@ -13,7 +13,7 @@ const PLAN = {...PORT.plan, cycle: Object.values(PORT.plan).reduce((s, v) => s +
 export const mmss = (s) => { const n = Math.max(0, Math.round(s)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 const PHASES = [['land', 'посадка'], ['clamp', 'захват'], ['down', 'вниз'], ['swap', 'обмен'], ['up', 'вверх'], ['launch', 'взлёт'], ['clear', 'ворота']];
 export const STAGES = ['top', 'land', 'clamp', 'down', 'swap', 'up', 'launch', 'clear', 'keep'];
-const SAYS = {top: 'СВОБОДЕН', land: 'ПОСАДКА', clamp: 'ЗАХВАТ', down: 'СПУСК', swap: 'ОБМЕН ВНИЗУ', up: 'ПОДЪЁМ', launch: 'ВЗЛЁТ', clear: 'ВОРОТА ОСТЫВАЮТ', keep: 'ЖДЁТ ПИЛОТА'};
+export const SAYS = {top: 'СВОБОДЕН', land: 'ПОСАДКА', clamp: 'ЗАХВАТ', down: 'СПУСК', swap: 'ОБМЕН ВНИЗУ', up: 'ПОДЪЁМ', launch: 'ВЗЛЁТ', clear: 'ВОРОТА ОСТЫВАЮТ', keep: 'ЖДЁТ ПИЛОТА'};
 const INK = '#eef4f6', DIM = '#8fa3ad', ORANGE = '#ff9a4a', GREEN = '#7fe0a4', LINE = '#28353d';
 
 /** A lit panel of w × h metres with `px` dots across; `draw(g, W, H)` paints it, `show(key, draw)` only when the key is new. */
@@ -74,7 +74,7 @@ export function drawBoard(g, W, H, gate, st, small) {
     put(g, `в небе ${st.sky.now} из ${st.sky.max}`, L, 625 * u, 56 * u, INK, {weight: 600});
     const p = st.player, mine = p.box && p.at !== 'pallet' ? `ваше судно: ${p.box}` : p.at === 'pallet' && p.gate === gate.name ? 'ваше судно здесь' : gate.next ? `следом ${ship(gate.next)}` : `паллет в магазине ${gate.store}`;
     put(g, mine, L, 730 * u, 66 * u, p.box ? GREEN : INK, {weight: 700, max: R - L});
-    put(g, 'пост вызова — у выхода', L, 815 * u, 50 * u, DIM, {weight: 600});
+    put(g, 'терминал кораблей — у выхода', L, 815 * u, 50 * u, DIM, {weight: 600});
     return;
   }
   put(g, `ПОДЪЁМНИК ${gate.name}`, L, 92 * u, 78 * u, INK, {weight: 800});
@@ -97,23 +97,4 @@ export function drawBoard(g, W, H, gate, st, small) {
   const c = w.cycle;
   put(g, `КРУГ ВОРОТ ${c?.n ? mmss(c.mean) : '—:—'}`, L, 672 * u, 68 * u, INK, {weight: 800});
   put(g, c?.n ? `план ${mmss(PLAN.cycle)} · дольше всех ${mmss(c.max)} · замеров ${c.n}` : `план ${mmss(PLAN.cycle)} · замеров ещё нет`, R, 670 * u, 52 * u, DIM, {weight: 600, align: 'right', max: 880 * u});
-}
-
-/** The face of a call post: where the pilot's ship is, what the button does. */
-export function drawPost(g, W, H, p) {
-  g.fillStyle = '#0c1820'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#e8752a'; g.fillRect(0, 0, W, 8);
-  put(g, 'ВАШЕ СУДНО', W / 2, 56, 34, DIM, {weight: 700, align: 'center'});
-  const [a, b, c] = postWords(p);
-  put(g, a, W / 2, 128, 60, INK, {weight: 800, align: 'center', max: W - 24});
-  put(g, b, W / 2, 186, 38, DIM, {weight: 600, align: 'center', max: W - 24});
-  g.fillStyle = c ? '#e8752a' : '#24313a'; g.fillRect(24, 220, W - 48, 76);
-  put(g, c ?? '—', W / 2, 272, 42, c ? '#15100b' : DIM, {weight: 800, align: 'center', max: W - 64});
-}
-export function postWords(p) {
-  if (p.at === 'away' || p.at === 'in' || p.at === 'out') return ['не здесь', 'в ангарах его нет', null];
-  if (p.called) return [p.box ?? 'едет', p.wait_s != null ? `наверху через ${mmss(p.wait_s)}` : 'поднимается', null];
-  if (p.at === 'pallet') return [p.gate ? `ангар ${p.gate}` : 'подъёмник', p.held ? 'в пути' : 'наверху', null];
-  if (p.at === 'box') return [`бокс ${p.box}`, 'стоит', 'E — НАВЕРХ'];
-  return [p.box ?? '', p.at === 'wait' ? 'ждёт подъёмник' : 'едет', null];
 }

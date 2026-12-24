@@ -71,7 +71,10 @@ fn land(w: &mut World) {
 
 /// The least gap between two pallets of the storey, metres.
 fn gap(h: &Hangars) -> f64 {
-    let below = |i: &usize| matches!(h.hulls[*i].at, At::Roll | At::Wait | At::Box);
+    let below = |i: &usize| {
+        let at = h.hulls[*i].at;
+        matches!(at, At::Roll | At::Wait | At::Box | At::Stow)
+    };
     let p: Vec<V3> = (0..h.hulls.len())
         .filter(below)
         .map(|i| h.pose(i, 1.0).pos)

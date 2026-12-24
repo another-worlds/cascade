@@ -241,8 +241,16 @@ function buildStorey(P) {
   const x0 = colX(0) - grid.pitch / 2, x1 = colX(grid.cols - 1) + grid.pitch / 2, [back, a0, a1, south] = grid.edges;
   const is = (list, c, r) => list.some((q) => q[0] === c && q[1] === r);
   const rooms = [{min: [x0, Y0, a0], max: [x1, ceiling, a1]}], boxes = [];
+  // The pilot's own hangar: two boxes in one, round the stairs; the store of ships behind it, its gate and its window (ADR 0099).
+  const {own} = STOREY, {stand, hall, vault, gate: door, front, back: line} = PORT.private, sx = colX(stand[0]), ox0 = sx - STOREY.half, ox1 = colX(hall[0]) + STOREY.half;
+  const dx0 = sx - door.w / 2, dx1 = sx + door.w / 2, [w0, w1] = own.wall, [px0, px1, py0, py1] = own.pane, [vx0, vx1, vy0, vy1] = own.view;
+  rooms.push({min: [ox0, Y0, back], max: [ox1, ceiling, a0 + 0.01]});
+  rooms.push({min: [vault.x[0], Y0, vault.z[0]], max: [vault.x[1], vault.ceiling, vault.z[1]]});
+  rooms.push({min: [dx0, Y0, vault.z[1] - 0.01], max: [dx1, Y0 + door.h, back + 0.01]});
+  rooms.push({min: [vx0, Y0 + vy0, vault.z[1] - 0.01], max: [vx1, Y0 + vy1, back + 0.01]});
   for (const row of [0, 3]) for (let c = 0; c < grid.cols; c++) {
     if (is(grid.solid, c, row)) continue;
+    if (is([stand, hall], c, row)) { boxes.push({c, row, x: colX(c), own: true}); continue; }
     const gate = row === 3 && gates.find((g) => g.col === c), half = gate ? platform.w / 2 + gap : STOREY.half;
     const [z0, z1] = row ? [a1 - 0.01, south] : [back, a0 + 0.01];
     rooms.push({min: [colX(c) - half, Y0, z0], max: [colX(c) + half, ceiling, z1]});
@@ -262,22 +270,32 @@ function buildStorey(P) {
   // The hangars' floors that move: the core's ground for a ship, drawn and stood on by src/hangars.mjs.
   for (const s of shafts) P.solid('floor', [s.min[0], deck - 0.8, s.min[1]], [s.max[0], deck, s.max[1]], {id: `${s.pad}_lift`, hidden: true, lift: s.id});
   P.floor('city_storey_floor', x0, back, x1, south, Y0);
+  P.floor('city_vault_floor', vault.x[0], vault.z[0], vault.x[1], back, Y0);
+  P.room('city_own', 'hangar', [ox0, Y0, back], [ox1, ceiling, w0], {name: PORT.private.name});
+  P.room('city_vault', 'hangar', [vault.x[0], Y0, vault.z[0]], [vault.x[1], vault.ceiling, back], {name: vault.name});
   P.room('city_storey', 'hangar', [x0, Y0, back], [x1, ceiling, south], {name: 'Этаж боксов'});
   // What holds the ceiling, the beams over the boxes' mouths.
   const {z: colZ, half: ch} = STOREY.columns;
   // The post under the people's gallery ends there: it carries it, the way stays free.
   for (let c = 1; c < grid.cols; c++) { const x = x0 + c * grid.pitch, under = x > people.gallery[0] && x < people.gallery[2]; put('column', [x - ch, Y0, colZ - ch], [x + ch, under ? gy - 0.3 : ceiling, colZ + ch]); }
-  for (const b of boxes) {
-    // The stairs stand between the two boxes for guests.
-    const by = !b.row && b.x - STOREY.half < kx1 && b.x + STOREY.half > kx0;
-    const w = [by && b.x > kx0 ? kx1 : b.x - STOREY.half, by && b.x < kx0 ? kx0 : b.x + STOREY.half];
-    put('beam', [w[0], Y0 + STOREY.head, b.row ? a1 : a0 - 1.2], [w[1], ceiling, b.row ? a1 + 1.2 : a0]);
-  }
+  for (const b of boxes) if (!b.own) put('beam', [b.x - STOREY.half, Y0 + STOREY.head, b.row ? a1 : a0 - 1.2], [b.x + STOREY.half, ceiling, b.row ? a1 + 1.2 : a0]);
+  // The front of the own hangar: a wall with the gate, a wall with a window to the lanes. The gates' leaves are src/hangars.mjs's.
+  put('mass', [ox0, Y0, w0], [dx0, ceiling, w1]);
+  put('mass', [dx1, Y0, w0], [kx0 + 0.01, ceiling, w1]);
+  put('beam', [dx0, Y0 + door.h, w0], [dx1, ceiling, w1]);
+  put('mass', [kx1 - 0.01, Y0, w0], [px0, ceiling, w1]);
+  put('mass', [px1, Y0, w0], [ox1, ceiling, w1]);
+  put('mass', [px0, Y0, w0], [px1, Y0 + py0, w1]);
+  put('mass', [px0, Y0 + py1, w0], [px1, ceiling, w1]);
+  put('glass', [px0, Y0 + py0, front - 0.05], [px1, Y0 + py1, front + 0.05]);
+  put('glass', [vx0, Y0 + vy0, line - 0.05], [vx1, Y0 + vy1, line + 0.05]);
   // What stands in the boxes.
   for (const b of boxes) for (const t of STOREY.kinds[STOREY.pick[`${b.c},${b.row}`]]) {
     const z = t.u.map((u) => (b.row ? south - u : back + u));
     put('thing', [b.x + t.x[0], Y0, z[0]], [b.x + t.x[1], Y0 + t.h, z[1]]);
   }
+  // The cabinets of the ship terminals.
+  for (const {pos: q} of PORT.private.posts) put('thing', [q[0] - 0.9, q[1] - 1.4, q[2] - 0.5], [q[0] + 0.9, q[1] + 0.8, q[2] + 0.04]);
   // The people's way: the car's shaft below the ceiling, the gallery with its rails, the stairs.
   const wall = 0.12, H = people.car_h;
   put('works', [cx0 - wall, gy - 0.3, cz0], [cx0, ceiling, cz1]);
@@ -287,14 +305,16 @@ function buildStorey(P) {
   const [gx0, gz0, gx1, gz1] = people.gallery;
   put('gallery', [gx0, gy - 0.3, gz0], [gx1, gy, cz1]);
   for (const x of [gx0, gx1 - 0.08]) put('railing', [x, gy, gz0], [x + 0.08, gy + 1.1, gz1]);
-  const T = 0.3, {rise, tread, from, wide} = people.stairs, [dz0, dz1] = people.doors;
+  const T = 0.3, {rise, tread, from, wide} = people.stairs, [dz0, dz1] = people.doors, [ex0, ex1] = people.out;
   put('mass', [kx0, Y0, kz0], [kx1, ceiling, kz0 + T]);
   for (const x of [kx0, kx1 - T]) {
     put('mass', [x, Y0, kz0 + T], [x + T, ceiling, dz0]);
     put('mass', [x, Y0, dz1], [x + T, ceiling, kz1]);
     put('mass', [x, Y0 + 2.2, dz0], [x + T, ceiling, dz1]);
   }
-  put('mass', [kx0 + T, Y0, kz1 - T], [kx1 - T, gy - 0.3, kz1]);
+  put('mass', [kx0 + T, Y0, kz1 - T], [ex0, gy - 0.3, kz1]);
+  put('mass', [ex1, Y0, kz1 - T], [kx1 - T, gy - 0.3, kz1]);
+  put('mass', [ex0, Y0 + 2.2, kz1 - T], [ex1, gy - 0.3, kz1]);
   put('mass', [kx0 + T, gy - 0.3, kz1 - T], [gx0 + 0.4, ceiling, kz1]);
   put('mass', [gx1 - 0.4, gy - 0.3, kz1 - T], [kx1 - T, ceiling, kz1]);
   put('mass', [gx0 + 0.4, gy + 2.6, kz1 - T], [gx1 - 0.4, ceiling, kz1]);
@@ -311,12 +331,9 @@ function buildStorey(P) {
   // A wall between the flights and a rail along the landing's edge.
   put('railing', [kx0 + T + wide, Y0, end + tread], [kx1 - T - wide, gy + 1.1, from]);
   put('railing', [kx0 + T + wide, gy, from - 0.06], [kx1 - T, gy + 1.1, from]);
-  // The boxes for guests have what a hangar has: a freight lift and the repair post.
-  PORT.guests.forEach(([c], i) => {
-    const g = gates[i], s = i ? 1 : -1, x = colX(c) + s * 9;
-    P.terminal(`city_cargo_b${i + 1}`, 'cargo', [x, Y0, 9.5], [-s, 0, 0], `Грузовой лифт · бокс ${g.name}`, {platform: [4, 8], floor: Y0});
-    P.terminal(`city_repair_b${i + 1}`, 'repair', [i ? kx1 + 0.3 : kx0 - 0.3, Y0 + 1.3, 8], [s, 0, 0], 'Ремонт', {floor: Y0});
-  });
+  // The own hangar has what a hangar has: a freight lift and the repair post.
+  P.terminal('city_cargo_b1', 'cargo', [sx - 9, Y0, 9.5], [1, 0, 0], `Грузовой лифт · ${PORT.private.name}`, {platform: [4, 8], floor: Y0});
+  P.terminal('city_repair_b1', 'repair', [kx0 - 0.3, Y0 + 1.3, 8], [-1, 0, 0], 'Ремонт', {floor: Y0});
   /** Where the deck, the pads and the ground are no floor for the body. */
   return shafts.map((s) => [...s.min, ...s.max]).concat([[cx0, cz0, cx1, cz1]]).map(v2);
 }

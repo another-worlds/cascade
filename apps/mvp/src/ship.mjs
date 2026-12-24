@@ -328,18 +328,9 @@ function capShape(batch, key, outline, z, normalZ) {
 
 // ------------------------------------------------------------ the build
 
-/**
- * Build the ship. Options: {mfd: true} (draw sample pages on the screens),
- * {screens: false} (no canvases: for workers and tests).
- * Returns {group, colliders, anchors, screens, set(state, dt), update(dt),
- * activeColliders(state), materials}.
- */
-export function buildShip(opts = {}) {
-  const mats = makeMaterials();
-  const group = new THREE.Group();
-  group.name = 'ship';
+/** The glass and the dark lining of the hull, on the sections that the model has too. */
+function skin() {
   const st = new Batch();
-
   // ---- the glass: a loft of chamfered sections. What is round it, the hull
   // with its pods and the parts that move, is ship.glb (models/make_ship.py),
   // built on the same sections.
@@ -374,6 +365,44 @@ export function buildShip(opts = {}) {
     const o0 = S[4].pts[k], o1 = S[4].pts[(k + 1) % NS], i0 = SI[1].pts[k], i1 = SI[1].pts[(k + 1) % NS];
     st.quad('hullDark', [...o0, -4.4], [...o1, -4.4], [...i1, -4.4], [...i0, -4.4], [0, 0, -4.4 - 1], true);
   }
+  return st;
+}
+
+/** The hull of ship.glb with a paint of its own: {parts, paint(hull, accent)}; colours as '#rrggbb'. */
+function painted(mats) {
+  const own = {landing: mats.landing, lamp: mats.lamp, navR: mats.navR, navG: mats.navG, hatchLamp: mats.hatchLamp}, first = model('ship').mats;
+  for (const n of ['hull', 'accent']) { own[n] = first[n].clone(); own[n].side = THREE.FrontSide; }
+  const {parts} = model('ship', own);
+  // The hull is seen from outside only: from inside it would shine white in the gaps.
+  parts.hull.traverse((o) => { if (o.isMesh) o.material.side = THREE.FrontSide; });
+  return {parts, paint(hull, accent) { own.hull.color.set(hull); own.accent.color.set(accent); }};
+}
+
+/**
+ * A ship that stands without its pilot (hangars.mjs, ADR 0099): the same hull and glass, stairs up, doors shut, legs
+ * down, nothing inside. {group, paint(hull, accent)}
+ */
+export function buildShell() {
+  const mats = makeMaterials(), group = new THREE.Group(), {parts, paint} = painted(mats);
+  mats.glass.opacity = 0.92; mats.glass.depthWrite = true;
+  mats.landing.color.setScalar(0.15); mats.lamp.color.setRGB(0.25, 0.24, 0.22);
+  skin().build(mats, group);
+  for (const p of Object.values(parts)) group.add(p);
+  parts.stair.rotation.x = 136 * D2R; parts['upper-leaf'].rotation.x = 0; parts['cargo-door'].rotation.x = 0; parts.gear.position.y = 0;
+  return {group, paint};
+}
+
+/**
+ * Build the ship. Options: {mfd: true} (draw sample pages on the screens),
+ * {screens: false} (no canvases: for workers and tests).
+ * Returns {group, colliders, anchors, screens, set(state, dt), update(dt),
+ * paint(hull, accent), activeColliders(state), materials}.
+ */
+export function buildShip(opts = {}) {
+  const mats = makeMaterials();
+  const group = new THREE.Group();
+  group.name = 'ship';
+  const st = skin();
   // ---- the inside: decks, cockpit, corridor and hold are the kit «cabin»
   // (models/make_cabin.py), its light is baked with it.
 
@@ -391,10 +420,8 @@ export function buildShip(opts = {}) {
   group.add(cellLamps);
 
   // ---- animated parts.
-  const {parts: hull} = model('ship', {landing: mats.landing, lamp: mats.lamp, navR: mats.navR, navG: mats.navG, hatchLamp: mats.hatchLamp});
+  const {parts: hull, paint} = painted(mats);
   for (const p of Object.values(hull)) group.add(p);
-  // The hull is seen from outside only: from inside it would shine white in the gaps.
-  hull.hull.traverse((o) => { if (o.isMesh) o.material.side = THREE.FrontSide; });
   const parts = {groups: {stair: hull.stair, upperLeaf: hull['upper-leaf'], cargoDoor: hull['cargo-door'], gear: hull.gear, bayDoor: hull['bay-door']}};
 
   // ---- engine and VTOL glow.
@@ -526,7 +553,7 @@ export function buildShip(opts = {}) {
   /** Colliders that hold in a given state (doors and stair change them). */
   const activeColliders = (state = {}) => filterColliders(colliders, {...cur, ...state});
 
-  return {group, cabin, colliders, activeColliders, anchors, screens, set, state: cur, materials: mats, lights};
+  return {group, cabin, colliders, activeColliders, anchors, screens, set, paint, state: cur, materials: mats, lights};
 }
 
 const smooth = (t) => t * t * (3 - 2 * t);
