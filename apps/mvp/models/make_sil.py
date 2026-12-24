@@ -60,7 +60,7 @@ class Big(Mass):
         hi = [self.at(Q, u, v) for u, v in ((u0 + cu, v0 + cv), (u1 - cu, v0 + cv), (u1 - cu, v1 - cv), (u0 + cu, v1 - cv))]
         self.hexa([tuple(p[i] - n[i] * sink for i in range(3)) for p in lo], [tuple(p[i] + n[i] * d for i in range(3)) for p in hi], mat)
 
-    def dress(self, Q, n, bay=135, mouths=0, lamps=2, slats=.16, belt=True):
+    def dress(self, Q, n, bay=135, mouths=0, lamps=2, slats=.16, belt=True, rows=(70, 130, 210, 320)):
         R, W, H = self.r, math.dist(Q[0], Q[1]), math.dist(Q[0], Q[3])
         if W < 26 or H < 24:
             return
@@ -77,7 +77,7 @@ class Big(Mass):
                 continue
             v = R.uniform(.03, .10)
             while v < .94:
-                h = min(R.choice((70, 130, 210, 320)) / H, .97 - v)
+                h = min(R.choice(rows) / H, .97 - v)
                 if h * H < 14:
                     break
                 r = R.random()
@@ -104,16 +104,18 @@ class Big(Mass):
         for _ in range(lamps):
             u, v = R.uniform(.05, .9), R.uniform(.06, .95)
             self.plate(Q, n, u, min(.98, u + R.choice((8, 16, 30)) / W), v, v + 2.2 / H, 19.5, 'm_lamp' if R.random() < .8 else 'm_cold', sink=-15)
+        # Docks: a row of small mouths over one deck. A single great mouth would read as a window and shrink the wall.
         for _ in range(mouths):
-            w, h = R.choice(((80, 32), (56, 24), (110, 40)))
-            if w + 30 > W or h + 30 > H:
+            w, h = R.choice(((30, 13), (38, 16), (24, 11)))
+            k = min(R.choice((3, 5, 7)), int((W - 50) / (w + 12)))
+            if k < 1 or h + 40 > H:
                 continue
-            u, v = R.uniform(12, W - w - 12) / W, R.uniform(.12, .8 - h / H)
-            a, b, c, e = u, u + w / W, v, v + h / H
-            self.plate(Q, n, a, b, c, e, 20, 'm_mouth')
-            for A, B, C, D in ((a - 7 / W, b + 7 / W, e, e + 9 / H), (a - 7 / W, a, c, e), (b, b + 7 / W, c, e)):
-                self.plate(Q, n, max(0, A), min(1, B), C, D, 31, 'm_dark')
-            self.plate(Q, n, max(0, a - 12 / W), min(1, b + 12 / W), c - 8 / H, c, 62, 'm_deck')
+            L = k * (w + 12)
+            u, v = R.uniform(16, W - L - 16) / W, R.uniform(.12, .8)
+            self.plate(Q, n, u - 6 / W, u + (L - 6) / W, v - 3 / H, v + (h + 5) / H, 20, 'm_dark')
+            for i in range(k):
+                self.plate(Q, n, u + i * (w + 12) / W, u + (i * (w + 12) + w) / W, v, v + h / H, 22, 'm_mouth')
+            self.plate(Q, n, u - 9 / W, u + (L - 3) / W, v - 5 / H, v, 46, 'm_deck')
 
     def stratum(self, lo, hi, y0, y1, walls='NSEW', roof=3, mat='m_hull', **o):
         """A block between two level rectangles (x0, z0, x1, z1): lo at y0, hi at y1. walls: which sides are dressed."""
@@ -168,7 +170,7 @@ def a_lead():
             back0, back1 = 3660 - step + (46 - 20 * (k % 3)) * i, 3690 - step + (46 - 20 * (k % 3)) * i
             lean = .30 * (y1 - max(y, 0))
             m.stratum((x, z0, back0, z1), (x + lean, z0 + 5, back1, z1 - 5), y, y1, walls='WE' + ('N' if k in (0, 1, 2, 3) else '') + ('S' if k in (2, 3, 4, 5) else ''),
-                      roof=0, at={'W': {'mouths': 2 if i < 4 else 1, 'lamps': 5}, 'E': {'mouths': 1, 'slats': .1}, 'N': {'bay': 150}, 'S': {'bay': 150}})
+                      roof=0, at={'W': {'mouths': 2 if i < 4 else 1, 'lamps': 5}, 'E': {'mouths': 1, 'slats': .1}, 'N': {'bay': 110}, 'S': {'bay': 110}}, rows=(45, 80, 130, 210))
             # The deck that is left in front of the next step: it works, its lip is lit.
             nx = (X[i + 1] + late if i + 1 < n else back1) - 40
             m.plant((x + lean + 60, z0 + 10, nx, z1 - 10), y1, 5)
@@ -220,7 +222,7 @@ def half(m, side, slices, seed):
             # A side wall is dressed only where it looks out over the neighbour.
             seen = ''.join(w for w, j in (('W', k - 1), ('E', k + 1)) if not 0 <= j < len(slices) or y1 > .8 * slices[j][2])
             m.stratum((x0 + tip * .6, za, x1 - tip * .6, zb), (x0 + tip, zc, x1 - tip, zd), y0, y1, walls='NS' + seen, roof=0,
-                      at={cliff: {'mouths': 1 if 100 < y1 < 1300 else 0, 'lamps': 5, 'bay': 80}, back: {'lamps': 3}, 'E': {'bay': 120}, 'W': {'bay': 120}})
+                      at={cliff: {'mouths': 1 if 100 < y1 < 1300 else 0, 'lamps': 5, 'bay': 76}, back: {'lamps': 3, 'mouths': 1 if i == 0 else 0}, 'E': {'bay': 110}, 'W': {'bay': 110}}, rows=(45, 80, 130, 210), bay=115)
             # The terrace towards the city: plant on it, its lip is lit now and then.
             step = R.uniform(.06, .115) * fat
             if i + 1 < n:
@@ -251,6 +253,25 @@ def b_lead():
             m.box((x - 2, y0 - 2, -GAP + 10), (x + 2, y0 + .5, GAP - 10), 'm_lamp')
         for z in (-120, 0, 120):
             m.box((x0 + 10, y0 - 12, z - 9), (x1 - 10, y0, z + 9), 'm_dark')
+    # The head: the tall half leans out over the cleft. From here they watch the road of ships and swing the cranes over it.
+    a, b = 1186, 1604
+    lo = [(a, 1380, 420), (a, 1730, -250), (b, 1730, -250), (b, 1380, 420)]
+    hi = [(a, 2008, 420), (a, 1885, -250), (b, 1885, -250), (b, 2008, 420)]
+    m.hexa(lo, hi, 'm_hull')
+    c = [sum(p[i] for p in lo + hi) / 8 for i in range(3)]
+    for Q, n, o in (((lo[0], lo[1], hi[1], hi[0]), (-1, 0, 0), {'lamps': 6}), ((lo[2], lo[3], hi[3], hi[2]), (1, 0, 0), {'lamps': 6}),
+                    ((lo[1], lo[2], hi[2], hi[1]), (0, 0, -1), {'lamps': 2}), ((lo[0], lo[3], lo[2], lo[1]), (0, -.886, -.463), {'lamps': 3, 'slats': .3})):
+        m.dress(Q, n, **{'bay': 90, 'rows': (45, 80, 130, 210), 'belt': False, **o})
+    m.box((a + 14, 1800, -272), (b - 14, 1809, -240), 'm_lamp')
+    for x in (a + 90, b - 110):
+        m.box((x, 1690, -210), (x + 26, 1760, -170), 'm_steel')
+        m.box((x + 11, 1240, -192), (x + 14, 1700, -189), 'm_dark')
+        m.box((x - 14, 1214, -204), (x + 40, 1242, -176), 'm_pale')
+    # One edge is lit from the foot to the head: the line by which the mountain is known through the haze.
+    for x in (1168, 1622):
+        for (y0, z0), (y1, z1) in (((30, 193), (420, 193)), ((420, 193), (1960, 355))):
+            P = lambda y, z: [(x - 4, y, z - 4), (x + 4, y, z - 4), (x + 4, y, z + 4), (x - 4, y, z + 4)]
+            m.hexa(P(y0, z0), P(y1, z1), 'm_lamp')
     # The long run of cargo up the back of the tall half: a slope of three kilometres.
     for z, y in ((1010, 0), (1074, -22)):
         m.beam((3700, 40 + y, z + 60), (1560, 1420 + y, z - 560), 44, 40, 'm_pale')
@@ -260,8 +281,8 @@ def b_lead():
         x, y, z = 3700 - 2140 * t, 40 + 1380 * t, 1100 - 620 * t
         if t < .55:
             m.box((x - 13, -20, z - 40), (x + 13, y - 18, z + 20), 'm_dark', 3)
-    m.mast(1300, 1955, 420, 120, 9)
-    m.mast(1540, 1955, 440, 70)
+    m.mast(1300, 1955, 470, 120, 9)
+    m.mast(1540, 1955, 490, 70)
     m.mast(2180, 1415, -360, 84)
     m.done()
 
@@ -365,6 +386,21 @@ def mid_office():
     m.stratum((-10, -110, 390, 120), (0, -84, 280, 96), 250, 560, roof=4, slats=.12, lamps=5)
     m.stratum((-330, -110, -84, 110), (-250, -80, -92, 84), 360, 480, roof=3)
     m.stratum((-100, -90, 10, 90), (-100, -80, 10, 80), 300, 352, walls='NS', roof=1)
+    m.done()
+
+
+FLUES = ((-280, 430), (-140, 560), (0, 500), (140, 610), (280, 390))
+
+
+def mid_stacks():
+    """Five flues in a row on one long table: they smoke, the only thin things in the city."""
+    m = Big('mid_stacks', 65)
+    m.stratum((-370, -110, 370, 110), (-350, -70, 350, 90), -60, 120, roof=6, bay=180, belt=False, at={'S': {'mouths': 1}})
+    for x, h in FLUES:
+        m.tube((x, 100, 0), (x, h, 0), 30, 'm_pale', 10, 19)
+        for v in (.6, .97):
+            m.tube((x, h * v, 0), (x, h * v + 10, 0), 30, 'm_dark', 10)
+        m.box((x - 2, h + 12, -28), (x + 2, h + 15, -24), 'm_lamp')
     m.done()
 
 
@@ -483,7 +519,7 @@ def bit(name, seed, high):
 
 
 def bit_near(name, seed, high):
-    """The smallest tile where a person stands close to it: the same works with bays, plates and a gate."""
+    """The smallest tile where a person stands close to it: the same works with bays, plates and docks on the two long sides, that look to the rift."""
     m = Big(name, seed)
     R = m.r
     m.box((-300, -60, -300), (300, 10, 300), 'm_dark')
@@ -491,7 +527,7 @@ def bit_near(name, seed, high):
     for i, r in enumerate(((-292, -292, 292, c - 14), (-292, c + 14, 292, 292))):
         h = high * (1.25 if i == seed % 2 else .7)
         k = R.uniform(.04, .16) * 300
-        m.stratum(r, (r[0] + k, r[1] + 10, r[2] - 10, r[3] - 10), 0, 10 + h, roof=2, bay=290, lamps=1, slats=.12, belt=False, at={'S': {'mouths': 1}})
+        m.stratum(r, (r[0] + k, r[1] + 10, r[2] - 10, r[3] - 10), 0, 10 + h, walls='NS', roof=2, bay=290, lamps=1, slats=.06, belt=False, at={'S': {'mouths': 1}})
     m.done()
 
 
@@ -506,6 +542,7 @@ if __name__ == '__main__':
     mid_homes()
     mid_plant()
     mid_office()
+    mid_stacks()
     for i, (s, h) in enumerate(((81, 85), (82, 115))):
         field(f'field_{"ab"[i]}', s, h, 5, True)
     for i, (s, h) in enumerate(((91, 90), (92, 120))):
