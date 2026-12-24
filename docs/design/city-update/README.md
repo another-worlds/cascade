@@ -1,12 +1,17 @@
 # Rules for the update of the city (Правила обновления города)
 
-Status: draft, 2026-12-24, waits for Alex's «да». The new city is built after this, by these
-rules (Alex, 2026-12-24). Nothing in the city or the game is changed here.
+Status: rules accepted by Alex, 2026-12-24, by voice («А я думаю, норм, да»). They were retold to
+him briefly: work before looks; people, cargo and ships apart, people go by train and lifts, no
+streets with cars; one failure does not stop the city. He did not go through the sixteen one by
+one. ОГ-4 and ОГ-8 still wait for his answers to audit questions 2 and 3. Step 0 is written, step 1
+is allowed, steps 2 and further are not. The new city is built after this, by these rules.
+Nothing in the city or the game is changed here.
 
 | Document | What it is |
 | --- | --- |
 | this page | sixteen rules, what the city breaks today, the order of the work |
 | [hangars.md](hangars.md) | the first use of the rules: rotating hangars, with places, numbers and pictures |
+| [passports.md](passports.md) | step 0: passports of the six main bodies and what does not add up |
 
 ---
 
@@ -131,9 +136,9 @@ rules (Alex, 2026-12-24). Nothing in the city or the game is changed here.
 | **3** | пять корпусов со своими ангарами и второй линией поезда | 30 кораблей в небе, у каждого есть куда сесть |
 | **4** | остальные громады, каждая по паспорту | город целиком работает и выглядит по Г-1…Г-14 |
 
-Шаг 0 это бумага и расчёт, его можно начинать сразу после «да». Проверку машиной пишут на шаге 0:
-паспорта есть у всех, небо не больше мест, одна поломка не останавливает, путь игрока
-проходится.
+Шаг 0 это бумага и расчёт. [Паспорта и проверка машиной](passports.md) готовы 24 декабря 2026.
+Чертёж без улиц ещё не сделан: в паспортах записано, что ему нужно. Путь игрока проверка пока не
+проходит, она считает только шесть громад.
 
 ## Чего правила не умеют
 

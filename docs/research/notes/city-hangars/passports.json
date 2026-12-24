@@ -1,0 +1,53 @@
+{
+  "about": "Numbers of the passports of six bodies (docs/design/city-update/passports.md). Checked by passports.mjs.",
+  "from": {
+    "drawing": "apps/mvp/blueprint/city/city.json, flow.mjs, market.mjs at d292a29b",
+    "game": "the city branch at 48d1a0f1: line «Кольцо 1», lift of block 7",
+    "plan": "run.mjs, PLACES"
+  },
+  "city": {
+    "people": 670923, "jobs": 325385, "tradeJobs": 33546, "peakHour": 15,
+    "commute": 157347, "shop": 33571, "morning": 170846,
+    "cargoPerDay": 7651, "madePerDay": 786, "trucksPerDay": 17870
+  },
+  "guess": {
+    "skyMinutes": 6.43, "peak": 1.43, "shuttleSeats": 8, "ownSeats": 1, "bigShuttleSeats": 40,
+    "cargoShipTons": 4, "heavyTonsPerHour": 480, "workHours": 14,
+    "flowPerMetre": 1.2, "leastEntrance": 3,
+    "lineOneWay": 40000, "walkMetres": 800,
+    "lift": {"people": 16, "speed": 7, "climb": 110, "stops": 10, "stopSeconds": 10, "doorSeconds": 30}
+  },
+  "train": {"lap": 329, "trains": 5, "people": 300, "stops": ["strelka0", "gate0"], "nearestHome": 3013},
+  "bodies": {
+    "strelka0": {
+      "plan": "strelka", "use": "port", "jobs": 5200, "residents": 0, "high": 150, "eats": 69.2, "transit": true,
+      "ships": 55, "gates": 6, "now": {"entrances": 2, "lifts": 0, "stopMetres": 7, "nearestHome": 2917, "riftMetres": 0},
+      "need": {"entrances": [2, 3], "lifts": 7, "lines": 2, "station": "Порт"}
+    },
+    "gate0": {
+      "plan": "gate0", "use": "gate", "jobs": 9000, "residents": 0, "high": 1350, "eats": 119.7,
+      "ships": 9, "gates": 3, "now": {"entrances": 1, "lifts": 0, "stopMetres": 0, "nearestHome": 3813, "riftMetres": 0},
+      "need": {"entrances": [2, 3], "lifts": 8, "lines": 2, "station": "Ворота «Каскад»"}
+    },
+    "span2": {
+      "plan": "span2", "use": "trade", "jobs": 5591, "residents": 0, "high": 635, "eats": 74.4,
+      "ships": 22, "gates": 3, "now": {"entrances": 1, "lifts": 0, "stopMetres": 1391, "nearestHome": 1818, "riftMetres": 0},
+      "need": {"entrances": [2, 3], "lifts": 13, "lines": 2, "station": "новая: торговый корпус"}
+    },
+    "anvil3": {
+      "plan": "anvil3", "use": "home", "jobs": 2522, "residents": 31520, "high": 1331, "eats": 189.7,
+      "ships": 26, "gates": 3, "now": {"entrances": 1, "lifts": 0, "stopMetres": 3013, "nearestHome": 1355, "riftMetres": 2219},
+      "need": {"entrances": [2, 3], "lifts": 16, "lines": 2, "station": "новая: жилая громада"}
+    },
+    "cascade0": {
+      "plan": "cascade0", "use": "desk", "jobs": 52965, "residents": 0, "high": 130, "eats": 704.4,
+      "ships": 18, "gates": 3, "now": {"entrances": 1, "lifts": 0, "stopMetres": 294, "nearestHome": 3074, "riftMetres": 0},
+      "need": {"entrances": [2, 6], "lifts": 37, "lines": 2, "station": "Порт"}
+    },
+    "slab0": {
+      "plan": "slab0", "use": "store", "jobs": 5616, "residents": 0, "high": 1042, "eats": 74.7,
+      "ships": 10, "gates": 2, "now": {"entrances": 1, "lifts": 0, "stopMetres": 405, "nearestHome": 2481, "riftMetres": 161},
+      "need": {"entrances": [2, 3], "lifts": 5, "lines": 2, "station": "Порт"}
+    }
+  }
+}
