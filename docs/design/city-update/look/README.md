@@ -1,12 +1,14 @@
 # Frames of the samples (Кадры образцов)
 
-Status: 2026-12-24. Our own frames of the samples described in [people-look.md](../people-look.md)
-and [local-look.md](../local-look.md),
-1600 × 900, taken by `apps/mvp/tools/look-shots.mjs` in the branch `claude/2026-12-24-city-people-look`.
+Status: 2026-12-24. Our own frames of the samples described in [people-look.md](../people-look.md),
+[local-look.md](../local-look.md) and [silhouette.md](../silhouette.md),
+1600 × 900, taken by `apps/mvp/tools/look-shots.mjs` in the branches `claude/2026-12-24-city-people-look` and
+`claude/2026-12-24-city-silhouette-look`.
 No one else's pictures are here.
 
 | Files | What is on them |
 | --- | --- |
+| `sil-*` | the city's silhouette, 24.12: `a` «Каскад», `b` «Раскол», `c` «Горны», `now` today's city; `sil-shapes` the black shapes |
 | `car-*` | the car of the local lines, 24.12 |
 | `stop-*` | the stop on its mast, the works under it |
 | `shuttle-*` | the shift shuttle and its pad on a roof |
