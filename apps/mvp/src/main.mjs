@@ -453,6 +453,7 @@ window.__mvp = {
   /** The debugger (only with ?debug): its entries, a jump, a click on an entry of the menu. */
   debug: debug && {
     list: () => debug.list(),
+    groups: () => debug.groupList(),
     jump: (id) => debugStart(id),
     last: () => debug.last,
     /** Open the menu and click the entry, as a player does. */

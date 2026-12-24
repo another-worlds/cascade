@@ -6,6 +6,7 @@
 // eyes and go back. The core hears of who stepped aside (`R.folk.tell`).
 import {crowds, makePeople, POSES} from '../../people.mjs';
 import {add, dist, clamp, D2R} from '../../game/math.mjs';
+import {wayFree} from '../folk/way.mjs';
 
 const TAU = Math.PI * 2, STRIDE = 1.42, WALK = POSES.indexOf('walk'), CALL = POSES.indexOf('call'), STAND = POSES.indexOf('stand'), SIT = POSES.indexOf('sit'), FOLDED = POSES.indexOf('folded'), WORK = POSES.indexOf('work');
 /** Who is nearer than this steps back, at most so many of them. */
@@ -84,15 +85,6 @@ export function createMen(R, D) {
   /** Before a barrel, or running from it: a warning to the player changes nothing for them. */
   const afraid = (r) => { const a = acts.get(r); return !!a && !a.back && (a.how === 'hands' || a.how === 'run'); };
   const busy = (r) => r.p.dead || r.p.gone || r.spot?.off || r.why.has('hurt') || r.why.has('call');
-  /** Is the floor free there? The walls of the place's frame. */
-  function free(place, y, a, b) {
-    const f = g.frames[place], r = 0.3, l = f.colliders(Math.min(a[0], b[0]) - 0.6, Math.min(a[1], b[1]) - 0.6, Math.max(a[0], b[0]) + 0.6, Math.max(a[1], b[1]) + 0.6), n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.3));
-    for (let i = 1; i <= n; i++) {
-      const x = a[0] + (b[0] - a[0]) * i / n, z = a[1] + (b[1] - a[1]) * i / n;
-      for (const c of l) if (c.type !== 'floor' && c.id !== 'folk' && x > c.min[0] - r && x < c.max[0] + r && z > c.min[2] - r && z < c.max[2] + r && c.max[1] > y + 0.3 && c.min[1] < y + 1.7) return false;
-    }
-    return true;
-  }
   function act(r, how, until) {
     const {p} = r;
     let a = acts.get(r);
@@ -110,7 +102,7 @@ export function createMen(R, D) {
     const {p} = a.r, dx = p.x - me[0], dz = p.z - me[2], L = Math.hypot(dx, dz) || 1, base = Math.atan2(dz / L, dx / L);
     for (const s of [m, m * 0.6]) for (const t of [0, 0.5, -0.5, 1.0, -1.0, 1.4, -1.4]) {
       const to = [p.x + Math.cos(base + t) * s, p.z + Math.sin(base + t) * s];
-      if (free(a.r.place, a.r.y, [p.x, p.z], to)) { a.to = to; return true; }
+      if (wayFree(g.frames[a.r.place], a.r.y, [p.x, p.z], to)) { a.to = to; return true; }
     }
     return false;
   }

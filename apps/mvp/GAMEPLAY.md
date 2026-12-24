@@ -94,6 +94,7 @@ are poses in the frame of the vehicle or the place.
 | `…/src/region/rest.mjs`, `lean.mjs` | sit, lie, stand up; lean on an edge or against a wall |
 | `…/src/region/daily.mjs`, `daily/*.mjs` | the everyday things under the hand |
 | `…/src/region/folk.mjs`, `folk/wear.mjs`, `src/people.mjs` | the people of the places as they stand, sit on their heels, fall and lie; those of the district stop the body; clothes as things |
+| `…/src/region/folk/cars.mjs`, `folk/way.mjs` | the people of the yards wait for what drives, step out of its way and turn back before what stands there; `wayFree(frame, y, a, b)`: is the floor free for a step, vehicles included |
 | `apps/mvp/tools/region/daily.mjs`, `bodies.mjs`, `bodies.json` | the generator's side: where an everyday thing hangs, hidden solids for what only the look draws |
 | `…/src/region/locks.mjs`, `locks/look.mjs`, `locks/sounds.mjs` | the chambers on the page: who opens a leaf, lamps, panels, vents, the hiss that dies with the air; the curtains of air |
 | `…/src/region/net.mjs`, `labour.mjs`, `shift.mjs`, `forge.mjs`, `law.mjs`, `prison.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
@@ -859,6 +860,7 @@ one who walks. Only who was touched is in the state.
 | `R.folk.find(key)`, `.find(place, id)` | `{key, place, p, y, spot, sit, hurt, …}`: `p` is the drawn person of `people.mjs` (`x`, `z`, `yaw`, `pose`, `duck`, `dead`, `gone`) |
 | `R.folk.hold(r, why)`, `.free(r, why)` | one who walks stops for a reason of yours, and goes on when no reason is left; never touch `p.way` |
 | `R.folk.add(place, key, p, y, null, crowds.at(-1))` | one more person, whom a later part has just made with `makePeople` (a seller of a shop) |
+| `R.folk.road.acts` | who waits for a vehicle now or has stepped aside (`why` has `road`) |
 | `R.folk.tell()` | the core hears where those are who walk or stepped aside: call it before an act that shoots or bursts |
 | `R.folk.lying(thing)` | how the one lies whose body the thing is: `{feet, to, up?, sit?}` in the system frame. A part that draws its own fallen gives `lying(name)` (the squads, the guards of the prison, the men of the outpost) |
 | `folk_here {list: [[key, x, y, z, yaw, tall], …]}` | what `tell()` sends; the core checks it against their way, it is true for 0.7 s |

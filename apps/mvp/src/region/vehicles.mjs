@@ -509,6 +509,9 @@ export function createVehicles(R) {
   let slowT = -1;
   function step(dt) {
     if (g.t - slowT > 0.2 || g.t < slowT) { slowT = g.t; slowLook(); }
+    // Not only when it is drawn: what is near stops the body.
+    const eye = game.eyeWorld();
+    for (const c of cars) if (c) c.d = dist(c.pos, eye);
     // The core took the person out (a death, an arrest): the page follows.
     if (me && !g.anim && R.st.vehicles && !R.st.vehicles.some((v) => v.idx === me.i && v.player != null) && g.t - me.t0 > 0.5) {
       const c = cars[me.i], feet = toSys(c, c.def.seats[me.seat].exit);

@@ -196,6 +196,10 @@ try {
   }
   console.log(`${lost.length ? 'FAIL' : 'ok  '} ${named} starts are named in README.md${lost.length ? `, these are not there: ${lost}` : ''}`);
   if (lost.length || !named) { failed++; report.errors.push({lost, named}); }
+  // A group of the menu may name starts of the others («Новое»): each is there.
+  const refs = (await page.evaluate(() => __mvp.debug.groups())).flatMap((x) => x.refs ?? []), gone = refs.filter((id) => !known.has(id));
+  console.log(`${gone.length ? 'FAIL' : 'ok  '} ${refs.length} starts stand in the first group too${gone.length ? `, these are not there: ${gone}` : ''}`);
+  if (gone.length) { failed++; report.errors.push({gone}); }
   // The menu itself, on the stages group.
   if (SHOTS) {
     await page.evaluate(() => { __mvp.menu(true); for (let i = 0; i < 5; i++) __mvp.debug.key('ArrowRight'); __mvp.debug.key('ArrowDown'); __mvp.settle(2); });

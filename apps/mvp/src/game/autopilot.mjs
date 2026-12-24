@@ -3,6 +3,7 @@
 // P/PD control. No warps: everything moves through the core and the body.
 import {sub, add, norm, len, dot, qrot, qunrot, clamp, D2R, yawPitchOf, dist} from './math.mjs';
 import {MODE} from './frames.mjs';
+import {detour, leaning} from './detour.mjs';
 
 export function createAutopilot(game) {
   const g = game.g;
@@ -13,7 +14,7 @@ export function createAutopilot(game) {
   /** Walk through points [{frame: id|'ship', p: [x, y?, z]}], {sys: a system point} or [x, z] in the current frame. */
   function walk(points, opts = {}) {
     const pts = points.map((p) => (Array.isArray(p) ? {frame: null, p: p.length === 2 ? [p[0], 0, p[1]] : p} : p));
-    task = {kind: 'walk', pts, i: 0, run: !!opts.run, tol: opts.tol ?? 0.25, t: 0, timeout: opts.timeout ?? 180, done: false, stuck: 0, last: null};
+    task = {kind: 'walk', pts, i: 0, run: !!opts.run, tol: opts.tol ?? 0.25, t: 0, timeout: opts.timeout ?? 180, done: false, stuck: 0, last: null, aside: [], tried: new Map()};
   }
 
   function targetLocal(pt) {
@@ -95,12 +96,13 @@ export function createAutopilot(game) {
     const S = game.ship;
     if (task.kind === 'walk') {
       if (g.seated) { task.done = true; return null; }
-      const pt = task.pts[task.i];
-      if (!pt) { task.done = true; return {walk: {}}; }
+      const goal = task.pts[task.i], pt = task.aside[0] ?? goal;
+      if (!goal) { task.done = true; return {walk: {}}; }
       const tl = targetLocal(pt);
       const p = g.body.pos;
       const dx = tl[0] - p[0], dz = tl[2] - p[2];
       const dd = Math.hypot(dx, dz);
+      if (dd < task.tol && task.aside.length) { task.aside.shift(); return {walk: {fwd: 0}}; }
       if (dd < task.tol) {
         task.i++;
         if (task.i >= task.pts.length) { task.done = true; return {walk: {}}; }
@@ -118,7 +120,11 @@ export function createAutopilot(game) {
       if (task.last && Math.hypot(p[0] - task.last[0], p[2] - task.last[2]) < 0.002 * (task.run ? 2 : 1)) task.stuck += dt; else task.stuck = 0;
       task.last = p.slice();
       if (g.waits) task.stuck = 0; // a chamber takes its time (region/locks.mjs)
-      if (task.stuck > 4) { task.done = true; task.failed = `stuck at ${p.map((x) => x.toFixed(2))} in ${g.frame.id}`; return {walk: {}}; }
+      if (task.stuck > 0.6) { // a vehicle on the way: round it
+        const way = detour(g.frame, p, targetLocal(goal), task.tried);
+        if (way) { task.aside = way.map(([x, z]) => ({frame: g.frame.id, p: [x, p[1], z]})); task.stuck = 0; }
+      }
+      if (task.stuck > 4) { task.done = true; task.failed = `stuck at ${p.map((x) => x.toFixed(2))} in ${g.frame.id} by ${leaning(g.frame, p)}, to ${tl.map((x) => x.toFixed(1))}`; return {walk: {}}; }
       return {walk: {fwd: Math.abs(err) < 0.6 ? Math.min(1, dd / 0.4 + 0.2) : 0, run: task.run && dd > 2}};
     }
     if (!g.seated) return null;

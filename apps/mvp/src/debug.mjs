@@ -33,6 +33,40 @@ const PLACE_GROUPS = [
   {id: 'outpost', label: 'Аванпост', place: 'outpost', noHab: true},
 ];
 
+/**
+ * What the newest build brought, in the order it was asked for: the first group
+ * of the menu. The starts live in their own groups, here they have a short name.
+ */
+const FRESH = {id: 'fresh', label: 'Новое 24.12', refs: [
+  ['sorter-work', 'Зал «Перевала», смена идёт'],
+  ['cargo_yard', 'Семь контейнеров: открыть и взять'],
+  ['folk_hall', 'Умирает любой: карабин в руках'],
+  ['folk_body', 'Обыскать тело'],
+  ['hands_pack', 'Свои вещи: рюкзак открыт'],
+  ['watch-court', 'Оружие на людях: двор 7'],
+  ['watch-gate', 'Рамка: в сумке запрещённый чип'],
+  ['watch-blind', 'Камера и её щит'],
+  ['store_city_home', 'Хранилище: дюжина вещей'],
+  ['outpost-entrance', 'Рудник «Рудный-7» в кратере'],
+  ['map_city', 'Карта города'],
+  ['map_station', 'Карта станции'],
+  ['lock_out', 'Шлюз: изнутри наружу'],
+  ['lock_in', 'Шлюз: снаружи внутрь'],
+  ['gunkit_fold', 'Складное оружие: F'],
+  ['gunkit', 'Микроверстак из рюкзака'],
+  ['shop-city-arms', 'Город: купить оружие'],
+  ['shop-city-modules', 'Город: купить модуль'],
+  ['shop-city-food', 'Город: купить и съесть'],
+  ['forge_node_battery', 'Поломка: тяговая батарея'],
+  ['forge_node_wheel', 'Поломка: мотор-колесо'],
+  ['forge_node_motor', 'Поломка: блок тяги'],
+  ['forge_node_cooler', 'Поломка: охлаждение'],
+  ['forge_node_computer', 'Поломка: бортовой блок'],
+  ['forge_node_gun', 'Поломка: привод башни'],
+  ['forge_node_steer', 'Поломка: рулевой привод'],
+  ['convoy-mend', 'Поломка: колесо у обочины'],
+].map(([id, label]) => ({id, label}))};
+
 /** The ?start= names of the first debug starts (README), as entry ids. */
 export const ALIASES = {
   'city-pad': 'city-pad-1', seat: 'city-pad-1-seat', 'station-deck': 'station-pad-1',
@@ -616,7 +650,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
   }
 
   const byId = Object.fromEntries(entries.map((e) => [e.id, e]));
-  const groups = [...(region ? DISTRICT : []), ...PLACE_GROUPS.filter((p) => places[p.place]).map((p) => ({id: p.id, label: p.label})), {id: 'space', label: 'Космос'}, {id: 'stages', label: 'Этапы'}];
+  const groups = [...(region ? [FRESH, ...DISTRICT] : []), ...PLACE_GROUPS.filter((p) => places[p.place]).map((p) => ({id: p.id, label: p.label})), {id: 'space', label: 'Космос'}, {id: 'stages', label: 'Этапы'}];
 
   /** Jump to an entry (or an alias). Returns where the body was put, or null. */
   function jump(id) {
@@ -644,6 +678,8 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
     get last() { return last; },
     set onPick(f) { onPick = f; },
     list: () => entries.map((e) => ({id: e.id, group: e.group, label: e.label, expect: e.expect})),
+    /** The groups of the menu; one with `refs` names starts of the others. */
+    groupList: () => groups.map((x) => ({id: x.id, label: x.label, refs: x.refs?.map((r) => r.id)})),
   };
 }
 
@@ -686,7 +722,7 @@ function createPanel(groups, entries, pick) {
   let eEls = [];
   function render() {
     gEls.forEach((b, i) => Object.assign(b.style, {background: i === gi ? '#1f4a5a' : 'transparent', color: i === gi ? '#ffffff' : '#c7d3d8'}));
-    const list = entries.filter((e) => e.group === groups[gi].id);
+    const list = groups[gi].refs ?? entries.filter((e) => e.group === groups[gi].id);
     // Long groups (a place: 14–22 points) in two columns, read down then across.
     const cols = list.length > 13 ? 2 : 1;
     Object.assign(ecol.style, {gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${Math.ceil(list.length / cols)}, auto)`});
