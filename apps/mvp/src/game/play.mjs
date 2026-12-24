@@ -454,6 +454,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     const sens = (settings.sens ?? 1) * (g.lookK ?? 1), inv = settings.invertY ? -1 : 1; // lookK: slower behind a strong scope
     if (g.seated || g.anim) { g.mouse.dx += dx; g.mouse.dy += dy; return; }
     if (g.pose) {
+      if (extras.region?.free?.look(dx, dy, sens)) return; // the free mouse at a broken unit: the dot goes, the look stands
       const L = g.pose.limits ?? {yaw: 115 * D2R, up: 70 * D2R, down: 60 * D2R};
       g.head.yaw = clamp(g.head.yaw - dx * 0.0022 * sens, -L.yaw, L.yaw);
       g.head.pitch = clamp(g.head.pitch - inv * dy * 0.0022 * sens, -L.down, L.up);
@@ -517,7 +518,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     // At a vehicle's wheel too: its dash is where the lines stand on foot.
     devices.visor.seated(inSeat || (!!extras.region?.vehicles.riding && !g.anim));
     // Never over a screen: looking down at the MFDs fades the lines out.
-    devices.visor.dot(!devices.wrist.open);
+    { const f = extras.region?.free; devices.visor.dot(!devices.wrist.open, f?.on ? [f.x, f.y] : null); }
     devices.visor.fade(devices.wrist.open ? 0 : inSeat ? clamp((g.head.pitch + 0.32) / 0.12, 0, 1) : 1); // the band's own footer shows them
 
     // Quantum marker on the canopy.

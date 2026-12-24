@@ -1,0 +1,11 @@
+{
+  "about": "The cab of a vehicle (ADR 0097): the places where a thing rides and where a hand in a seat takes it and puts it back. Metres of the vehicle: x to the right, y up, z back. `p`: the middle of the thing that rides there. `kinds` and `slots` say what the place holds, `cm` how long it may be, `gives` what lies in it from the factory.",
+  "reach": 1.7,
+  "holds": {
+    "rover": {
+      "dock": {"name": "Место кейса", "p": [0.0, 0.92, 0.03], "kinds": ["diagkit"], "gives": "diagkit"},
+      "rack": {"name": "Держатель оружия", "p": [0.0, 1.705, -0.33], "slots": ["sling"], "cm": 120},
+      "ring": {"name": "Подстаканник", "p": [0.05, 0.86, -0.27], "kinds": ["bottle", "can", "canteen", "cup"], "gives": "bottle"}
+    }
+  }
+}

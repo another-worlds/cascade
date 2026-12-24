@@ -129,6 +129,8 @@ export function restOf(kind) {
   if (h.type === 'grip') return {w: [0.222, -0.212, -0.345], q: handQ([-0.28, 0.16, -0.95], [0.95, 0.10, -0.26])};
   return {w: [0.212, -0.236, -0.315], q: handQ([-0.46, 0.20, -0.87], [0.12, -0.95, -0.24])};
 }
+/** A long weapon in a seat: its butt on the knee, its muzzle up, clear of the glass and of the yoke. */
+const UPRIGHT_LONG = {w: [0.295, -0.43, -0.29], q: handQ([0.02, 0.98, -0.18], [0.93, 0.02, -0.36])};
 const HIDE = {w: [0.27, -0.66, -0.20], q: handQ([-0.1, -0.2, -0.97], [0.35, 0.9, 0])};
 const mirrorQ = (q, out) => out.set(q.x, -q.y, -q.z, q.w);
 
@@ -154,7 +156,7 @@ function setSeg(b, from, to, upV, sz) {
 
 function createArm(side) {
   const A = buildArm(side);
-  const a = {brace: null, side, mesh: A.mesh, bones: A.bones, w: V(HIDE.w[0] * side, HIDE.w[1], HIDE.w[2]), q: new THREE.Quaternion(), pose: {f: FINGERS.map(() => [0, 0, 0, 0]), th: THUMB.dir.map((d) => V(...d))}, H: new THREE.Matrix4(), vis: 0, tip: V()};
+  const a = {brace: null, seat: null, back: 1, side, mesh: A.mesh, bones: A.bones, w: V(HIDE.w[0] * side, HIDE.w[1], HIDE.w[2]), q: new THREE.Quaternion(), pose: {f: FINGERS.map(() => [0, 0, 0, 0]), th: THUMB.dir.map((d) => V(...d))}, H: new THREE.Matrix4(), vis: 0, tip: V()};
   a.q.copy(side > 0 ? HIDE.q : mirrorQ(HIDE.q, new THREE.Quaternion()));
   for (const n of ['f']) POSES.rest[n].forEach((v, i) => { a.pose[n][i] = v.slice(); });
   /** Bend the fingers toward a pose by the share `k`. */
@@ -217,12 +219,13 @@ export function createRig(scene) {
   holder.name = 'arms:held'; holder.matrixAutoUpdate = false;
   root.add(holder);
   // `brace(side)` → where a free hand leans (lean.mjs): {w, q: camera frame, k: 0…1, pose, s: the shoulder, pole: the elbow's side} or null.
-  const rig = {root, R, L, holder, brace: null, k: SMALL, cur: null, held: null, two: false, show: true, lag: V(), walk: 0, amp: 0, near: 1, low: 0, due: 0, hide: false, // `hide`: the eye is at a scope, the hands are out of the picture
+  // `seat(side)` the same for the grips of a seat (cars/arms.mjs): stronger than an edge, and there although nothing may be held; `sits`: he rides in a cab.
+  const rig = {root, R, L, holder, brace: null, seat: null, sits: false, k: SMALL, cur: null, held: null, two: false, show: true, lag: V(), walk: 0, amp: 0, near: 1, low: 0, due: 0, hide: false, // `hide`: the eye is at a scope, the hands are out of the picture
     camQ: new THREE.Quaternion(), eye: [0, 0, 0]};
   const rel = {from: new THREE.Matrix4(), to: new THREE.Matrix4(), t: 1, s: 0.18, a: {p: V(), q: new THREE.Quaternion()}, b: {p: V(), q: new THREE.Quaternion()}};
   const inv = new THREE.Quaternion(), P = V(), W = V(), Q = new THREE.Quaternion(), bW = V(), bQ = new THREE.Quaternion(), sc = V(), tmpM = new THREE.Matrix4();
   /** Is the other hand on the weapon that this one holds (a long one)? Then there is no arm for the wristband. */
-  Object.defineProperty(rig, 'leftOn', {get: () => !!rig.held && !rig.two && !!holdOf(rig.held.kind).left});
+  Object.defineProperty(rig, 'leftOn', {get: () => !!rig.held && !rig.two && !rig.sits && !!holdOf(rig.held.kind).left});
   rig.toCam = (sys, out = V()) => out.set(sys[0] - rig.eye[0], sys[1] - rig.eye[1], sys[2] - rig.eye[2]).applyQuaternion(inv.copy(rig.camQ).invert());
 
   /** What the hands hold now: {kind, group, data} or null; the thing keeps its place and slides into the grip. */
@@ -275,10 +278,11 @@ export function createRig(scene) {
   const base = (arm, dt) => {
     // Where the hand is when nothing plays.
     arm.brace = null;
-    const h = rig.held, left = arm.side < 0 && h && !rig.two ? holdOf(h.kind).left : null, on = rig.show && !!h && (arm.side > 0 || rig.two || !!left);
+    const seat = arm.seat = rig.seat?.(arm.side) ?? null;
+    const h = rig.held, left = arm.side < 0 && h && !rig.two && !rig.sits ? holdOf(h.kind).left : null, on = rig.show && !!h && (arm.side > 0 || rig.two || !!left);
     let b = HIDE;
     if (on && left) { bW.copy(left.w); bQ.copy(left.q); return on; } // a long weapon: the other hand works it (arms/held.mjs)
-    if (on && !rig.two) b = restOf(h.kind);
+    if (on && !rig.two) b = rig.sits && h.data.slot === 'sling' ? UPRIGHT_LONG : restOf(h.kind);
     if (on && rig.two) {
       const T = touchOf(h.kind, h.data, carryPose(h.kind, h.data).m, arm.side);
       bW.copy(T.w); bQ.copy(T.q);
@@ -286,7 +290,7 @@ export function createRig(scene) {
     }
     bW.set(b.w[0] * arm.side, b.w[1], b.w[2]);
     if (arm.side > 0) bQ.copy(b.q); else mirrorQ(b.q, bQ);
-    arm.brace = on || !rig.show ? null : rig.brace?.(arm.side) ?? null;
+    arm.brace = on ? null : seat ?? (rig.show ? rig.brace?.(arm.side) ?? null : null);
     if (arm.brace) { bW.lerp(arm.brace.w, arm.brace.k); bQ.slerp(arm.brace.q, arm.brace.k); }
     return on;
   };
@@ -307,17 +311,19 @@ export function createRig(scene) {
       if (!br) { W.x += Math.sin(ph) * 0.0065 * bob - rig.lag.x; W.y += -Math.abs(Math.cos(ph)) * 0.011 * bob + rig.lag.y; W.z += Math.cos(ph) * 0.006 * bob; }
       if (on) W.y -= sink; // idle arms leave a device that the eyes work with
       Q.copy(bQ);
-      let pose = on ? (arm.side < 0 && !rig.two && holdOf(rig.held.kind).left?.pose) || poseOf(rig.held.kind, rig.held.data) : br ? br.pose : POSES.rest, fp = f, snap = !!br;
+      let pose = on ? (arm.side < 0 && !rig.two && !rig.sits && holdOf(rig.held.kind).left?.pose) || poseOf(rig.held.kind, rig.held.data) : br ? br.pose : POSES.rest, fp = f, snap = !!br;
       if (br) kWant = Math.max(kWant, SMALL + (1 - SMALL) * Math.min(1, br.k * 1.6));
       if (mine) {
         const r = c.frame(arm, clamp01(c.t / c.s), {W, Q, pose, k: SMALL, on});
         if (r) { pose = r.pose ?? pose; kWant = Math.max(kWant, r.k ?? SMALL); fp = r.f ?? Math.min(1, dt * 26); snap = true; }
       }
-      const k = snap ? 1 : f;
+      // Back to the grip of the seat by a way, not at once: something was in the hand a moment ago.
+      arm.back = br && br === arm.seat && !mine ? Math.min(1, arm.back + dt / 0.24) : mine || br ? 1 : 0;
+      const k = !snap ? f : arm.back < 1 ? Math.max(f, arm.back ** 2) : 1;
       if (arm.vis < 0.5 && !snap) { arm.w.copy(W); arm.q.copy(Q); }
       arm.w.lerp(W, k); arm.q.slerp(Q, k); arm.bend(pose, fp);
       const seen = on || !!mine || !!br || arm.w.y > -0.6;
-      arm.vis = seen && rig.near > 0 && (rig.show || mine) ? 1 : 0;
+      arm.vis = seen && rig.near > 0 && (rig.show || mine || arm.seat) ? 1 : 0;
       arm.mesh.visible = arm.vis > 0;
       any ||= arm.mesh.visible;
       if (arm.mesh.visible) arm.solve();

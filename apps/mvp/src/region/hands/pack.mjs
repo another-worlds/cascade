@@ -185,6 +185,7 @@ export function createPack(ctx) {
     if (!p.back) { R.toast('Рюкзака на спине нет', 'его можно купить или найти'); return true; }
     if (rig.cur) return true;
     if (ctx.held && ctx.two(ctx.held.kind)) { R.toast('Руки заняты', 'X — поставить'); return true; }
+    if (g.pose?.kind === 'ride') { R.toast('В кабине рюкзак не разложить', 'G — убрать в него то, что в руке'); return true; }
     if (g.pose?.kind === 'lean') { R.lean.off(); return true; }
     if (g.pose && !(['sit', 'lie'].includes(g.pose.kind) && ['sit', 'lie'].includes(R.rest.state))) return true; // on the way down or up
     if (!g.pose && !g.body.grounded) return true;

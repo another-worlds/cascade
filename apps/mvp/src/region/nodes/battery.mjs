@@ -28,7 +28,7 @@ export default {
   tape: {w: 0.31, d: 0.075},
   feel: {latch: 'snap', drawer: 'roll', power: 'pull', lock: 'twist'},
   build(B) {
-    const {grip} = B, tilt = clamp(0.80 - B.o.elev, 0.16, 0.60);
+    const {grip} = B, tilt = clamp(1.04 - B.o.elev, 0.24, 0.80);
     B.mesh('bezel', (k) => {
       slab(k, plateOf(0.6, 0.37, 0.035), -0.03, 0.03, C.graph, 0.006, [plateOf(0.456, 0.296, 0.014)]);
       slab(k, plateOf(0.476, 0.316, 0.016), 0.026, 0.0335, C.steel, 0.0015, [plateOf(0.456, 0.296, 0.012)]);
@@ -52,7 +52,7 @@ export default {
       grip.steps.push(B.hand(m, [-s * 0.07, 0, 0.012], 0.055));
       return g;
     });
-    // The cassette: it slides, then tips its contents to the eyes.
+    // The cassette: it slides, then tips its contents to the eyes, so far that its own front hides neither the fuse nor the keepers (tools/check-nodes.mjs).
     const slide = B.group(), tip = B.group(slide, PIVOT), body = B.group(tip, PIVOT.map((v) => -v));
     const front = B.mesh('front', (k) => {
       slab(k, plateOf(0.448, 0.288, 0.012), 0.004, 0.034, C.white, 0.004);
@@ -84,7 +84,7 @@ export default {
     }, body);
     // Two keepers hold the collar of the big cell.
     const keep = [-1, 1].map((s) => {
-      const g = B.group(body, [0.115 + s * 0.064, -0.083, -0.12]);
+      const g = B.group(body, [0.115 + s * 0.068, -0.083, -0.1]);
       const m = B.mesh('keep', (k) => { k.add(lathe([[0, 0], [0.0105, 0], [0.0105, 0.016], [0.008, 0.019], [0, 0.019]], 18), C.steel); k.box([-0.034, 0.004, -0.0085], [0.008, 0.0125, 0.0085], C.orange, 0.0025); }, g, null, [0, s < 0 ? Math.PI : 0, 0]);
       grip.locks.push(B.hand(m, [-0.012, 0.014, 0], 0.028));
       return g;

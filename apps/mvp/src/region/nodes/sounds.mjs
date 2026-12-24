@@ -97,7 +97,7 @@ export const CUES = {
   tire: {
     nut: both([[0.12, 'nodeLock', 0.6], [0.31, 'nodeFree', 1], [0.92, 'nodePin', 0.35]], undefined, 'nodeScrew'), off: both([[0.04, 'nodeFree', 0.9], [0.33, 'nodeStop', 0.5], [0.34, 'dust', 4], [0.9, 'nodeThump', 1], [0.9, 'dust', 18]], undefined, 'nodeRoll'),
     roll: both([[0.03, 'nodeGrip', 0.6], [0.16, 'nodeStop', 0.35], [0.93, 'dust', 4]], undefined, 'nodeRoll'), on: both([[0.3, 'nodeGrip', 0.5], [0.9, 'nodeStop', 1]]),
-    tight: both([[0.12, 'nodeLock', 0.6], [0.68, 'nodeTooth', 0.6], [0.74, 'nodeTooth', 0.7], [0.8, 'nodeTooth', 0.8], [0.86, 'nodeTooth', 0.9], [0.95, 'nodeTorque', 1]], undefined, 'nodeScrew'),
+    tight: both([[0.12, 'nodeLock', 0.6], [0.68, 'nodeTooth', 0.6], [0.74, 'nodeTooth', 0.7], [0.8, 'nodeTooth', 0.8], [0.86, 'nodeTooth', 0.9], [0.9, 'nodeTorque', 1]], undefined, 'nodeScrew'),
   },
   battery: {latch: both([[0.02, 'nodeGrip', 0.5], [0.58, 'nodeSnap', 0.8]]), drawer: both([[0.10, 'nodeFree', 0.8], [0.92, 'nodeStop', 0.8]], [[0.06, 'nodeGrip', 0.6], [0.94, 'nodeStop', 1]], 'nodeRoll'), power: both([[0.4, 'nodeOff', 0.8]], [[0.6, 'nodeOn', 0.8]]), lock: both([[0.02, 'nodeGrip', 0.4], [0.85, 'nodeLock', 0.6]])},
   wheel: {cap: both([[0.02, 'nodeGrip', 0.5], [0.42, 'nodeLock', 0.8], [0.95, 'nodeStop', 0.35]], [[0.5, 'nodeStop', 0.4], [0.95, 'nodeLock', 0.9]]), iris: both([[0.05, 'nodePetals', 0.7], [0.5, 'nodePetals', 0.5]]), power: both([[0.5, 'nodeLock', 0.5], [0.85, 'nodeOff', 0.7]], [[0.4, 'nodeLock', 0.5], [0.9, 'nodeOn', 0.7]], 'nodeScrew'), lock: both([[0.9, 'nodeLock', 0.6]])},

@@ -1,15 +1,12 @@
 {
-  "about": "Diagnostics by hand (ADR 0097): the case that every vehicle with a service box carries, the box, the codes of the machines and what the adviser on the laptop knows. Shares are whole percents.",
+  "about": "Diagnostics by hand (ADR 0097): the case that rides in the cab (mvp-cabin.json), the codes of the machines and what the adviser on the laptop knows. Shares are whole percents.",
   "kit": {"thing": "diagkit", "near": 2.4, "reach": 2.6},
-  "box": {
-    "rover": {"p": [-0.745, 1.03, 1.12], "yaw": 90, "size": [0.62, 0.42, 0.20]}
-  },
   "clear_s": 60,
   "codes": {
     "cooler": {
       "code": "О-21",
       "sign": "Перегрев охлаждения",
-      "drive": "остановитесь, кейс в ящике слева",
+      "drive": "остановитесь, кейс между сиденьями",
       "ask": {
         "text": "Ротор в стекле:",
         "answers": [{"id": "stands", "name": "стоит"}, {"id": "crawls", "name": "ползёт"}, {"id": "runs", "name": "крутится"}]

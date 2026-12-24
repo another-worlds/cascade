@@ -12,6 +12,7 @@ import {createDust} from './dust.mjs';
 import {createRoads} from './roads.mjs';
 import {createVehicles} from './vehicles.mjs';
 import {createHands} from './hands.mjs';
+import {createFree} from './hands/free.mjs';
 import {createRest} from './rest.mjs';
 import {createSeats} from './seats.mjs';
 import {createVending} from './vending.mjs';
@@ -30,6 +31,7 @@ import {createShops} from './shops.mjs';
 import {createStores} from './stores.mjs';
 import {createGunkit} from './gunkit.mjs';
 import {createDiag} from './diag.mjs';
+import {createCabin} from './cabin.mjs';
 import {createLaw} from './law.mjs';
 import {createWatch} from './watch.mjs';
 import {createPrison} from './prison.mjs';
@@ -81,16 +83,22 @@ export async function createRegion({core, game, view, devices, work, places, pau
   };
   R.spot = (place, id) => { const s = places[place]?.spots?.find((x) => x.id === id); return s ? {place, spot: s, sys: g.frames[place].toSys(s.pos)} : null; };
   /** The eyes and the way they look (system frame). */
+  R.free = createFree(R);
   R.eyeDir = () => {
     const cam = game.camera();
-    const d = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.q);
+    const d = R.free.ray(cam.q) ?? new THREE.Vector3(0, 0, -1).applyQuaternion(cam.q); // the free mouse of a knee: the dot is not in the middle
     return {eye: cam.eye, dir: [d.x, d.y, d.z]};
   };
   /**
    * What the dot is on: the nearest of `cands` ({p: system point, r: its
-   * radius, reach}) whose centre is within r (and 4° more) of the ray.
+   * radius, reach}) whose centre is within r (and 4° more) of the ray. Parts
+   * whose things can be close to each other name themselves (`who`): then the
+   * nearer of their finds has the key and the line of the visor (`R.mine`), not
+   * the part that happens to be asked first.
    */
-  R.gaze = (cands) => {
+  const claims = new Map();
+  R.mine = (who) => { const own = claims.get(who); return own == null || [...claims.values()].every((s) => s >= own); };
+  R.gaze = (cands, who = null) => {
     const {eye, dir} = R.eyeDir();
     let best = null;
     for (const c of cands) {
@@ -106,6 +114,7 @@ export async function createRegion({core, game, view, devices, work, places, pau
       const score = along + Math.max(0, perp) * 1.5 + (c.bias ?? 0);
       if (!best || score < best.score) best = {...c, along, d: L, score};
     }
+    if (who && best) claims.set(who, best.score);
     return best;
   };
 
@@ -157,6 +166,7 @@ export async function createRegion({core, game, view, devices, work, places, pau
   R.stores = createStores(R);
   R.gunkit = createGunkit(R);
   R.diag = createDiag(R);
+  R.cabin = createCabin(R);
   await part('shops', 'Лавки', createShops);
   R.law = createLaw(R);
   R.watch = createWatch(R);
@@ -166,7 +176,7 @@ export async function createRegion({core, game, view, devices, work, places, pau
   await part('locks', 'Шлюзы', createLocks);
   R.air = createPlaceSounds(R);
   // Keys go through the parts in this order, prompts too.
-  R.parts = [R.screens, R.diag, R.vehicles, R.prison, R.law, R.folk, R.watch, R.squads, R.gunkit, R.arms, R.shops, R.forge, R.shift, R.labour, R.rest, R.seats, R.vending, R.hands, R.stores, R.daily, R.aboard, R.net, R.piles, R.tare, R.lean, R.story, R.roads, R.ground, R.locks, R.air];
+  R.parts = [R.screens, R.diag, R.cabin, R.vehicles, R.prison, R.law, R.folk, R.watch, R.squads, R.gunkit, R.arms, R.shops, R.forge, R.shift, R.labour, R.rest, R.seats, R.vending, R.hands, R.stores, R.daily, R.aboard, R.net, R.piles, R.tare, R.lean, R.story, R.roads, R.ground, R.locks, R.air];
   // The parts' own starts for the debugger (GAMEPLAY.md, `jumps`).
   R.jumpList = () => [...R.parts.flatMap((p) => (typeof p?.jumps === 'function' ? p.jumps() : p?.jumps) ?? []), ...VIEWS, ...HALLS];
   /** What is under the feet there, for the footsteps: null when it is not ours. */
@@ -181,6 +191,8 @@ export async function createRegion({core, game, view, devices, work, places, pau
   };
   // A part with `ahead` is asked before the others: a wheel to change is smaller than the door above it.
   const asked = [...R.parts].sort((a, b) => (b?.ahead ?? 0) - (a?.ahead ?? 0));
+  /** The line of the first part that has one. */
+  const line = () => { if (R.arms?.throws?.busy) { const v = R.arms.prompt(); if (v) return v; } for (const p of asked) { const v = p?.prompt?.(); if (v) { R.asker = p; R.askedT = g.t; return v; } } R.asker = null; return null; };
   const first = (fn, ...a) => { for (const p of asked) { const v = p?.[fn]?.(...a); if (v) return v; } return null; };
 
   /** Tell the core where the person is (needs, law, fights). */
@@ -197,16 +209,17 @@ export async function createRegion({core, game, view, devices, work, places, pau
     step(dt) {
       report();
       if (g.t - R.stT > 0.2 || g.t < R.stT) R.refresh();
+      claims.clear();
       for (const p of R.parts) p?.step?.(dt);
       stepHold(dt);
     },
     draw(eye, camQ, dt) { for (const p of R.parts) p?.draw?.(eye, camQ, dt); R.animate(dt); },
     animate(dt) { for (const p of R.parts) p?.animate?.(dt); },
-    press(code) { return !!first('press', code); },
-    release(code) { for (const p of R.parts) p?.release?.(code); },
+    press(code) { const c = R.free.press(code); return c === true || !!first('press', c ?? code); },
+    release(code) { const c = R.free.release(code) ?? code; for (const p of R.parts) p?.release?.(c); },
     wheel(d) { return !!first('wheel', d); },
     /** The line for the visor, asked in the same order as the key: what is written is what E does. */
-    prompt() { if (R.arms?.throws?.busy) { const v = R.arms.prompt(); if (v) return v; } for (const p of asked) { const v = p?.prompt?.(); if (v) { R.asker = p; R.askedT = g.t; return v; } } R.asker = null; return null; },
+    prompt() { const v = line(); const h = R.free.hint; return !h ? v : !v ? [h, ''] : [v[0], v[1] ? `${v[1]} · ${h}` : h]; },
     /** A new fact of the core, for every part that listens (`fact(f)`). */
     fact(f) { for (const p of R.parts) p?.fact?.(f); },
     /** The sound's director asks each frame: a part sets continuous voices in T (`voices(T, ear)`). */

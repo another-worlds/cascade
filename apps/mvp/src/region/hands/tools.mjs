@@ -74,8 +74,8 @@ export function createTools(ctx) {
   }
   const full = () => ctx.held && ctx.two(ctx.held.kind);
   const find = (kind) => { const p = person(); return [...(p.belt ?? []), p.hip, ...worn(), ...inPack()].find((d) => d?.kind === kind) ?? null; };
-  /** A quick one comes up by itself, the others are brought by the arm. */
-  const bring = (d) => (TOOL[d.kind] && !d.folded && !ctx.pack.on && !full() ? (take(d), true) : ctx.draw(d, {thing: d.id}, ctx.whereOf(d.loc)));
+  /** A quick one comes up by itself, the others are brought by the arm; in a cab nothing works in the hand, so all of them are. */
+  const bring = (d) => (TOOL[d.kind] && !d.folded && !ctx.pack.on && !full() && !riding() ? (take(d), true) : ctx.draw(d, {thing: d.id}, ctx.whereOf(d.loc)));
 
   /** Key 1: the multitool, from wherever it is on the person. */
   function multitool() {

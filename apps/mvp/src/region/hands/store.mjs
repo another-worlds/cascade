@@ -86,7 +86,7 @@ export function createStore(R) {
     list: [],
     /** Things inside something open: a pack, a locker, a box ({mid, r, take} more). */
     placed: [],
-    /** Show these things inside `tag`: [{d, p: system point, q, mid?, r?, take?, may?, say?, f?}] (`may`: not a theft although it is somebody's; `say()` gives the visor's lines; `f`: a frame that moves, then p, q and mid are its own). What is gone is put away. */
+    /** Show these things inside `tag`: [{d, p: system point, q, mid?, r?, take?, may?, say?, f?}] (`cab`: in a vehicle's cab, only for who sits there; `may`: not a theft although it is somebody's; `say()` gives the visor's lines; `f`: a frame that moves, then p, q and mid are its own). What is gone is put away. */
     place(tag, items) {
       const ids = new Set();
       for (const it of items) {
@@ -94,7 +94,7 @@ export function createStore(R) {
         const e = entry(it.d);
         if (e.where === 'hand') continue;
         ids.add(it.d.id);
-        e.where = 'placed'; e.tag = tag; e.f = it.f ?? null; e.sys = it.p; e.q.copy(it.q); e.mid = it.mid ?? null; e.r = it.r ?? null; e.take = it.take ?? null; e.may = !!it.may; e.shut = it.shut ?? null; e.foreign = !!it.foreign; e.say = it.say ?? null;
+        e.where = 'placed'; e.tag = tag; e.f = it.f ?? null; e.sys = it.p; e.q.copy(it.q); e.mid = it.mid ?? null; e.r = it.r ?? null; e.take = it.take ?? null; e.may = !!it.may; e.cab = !!it.cab; e.shut = it.shut ?? null; e.foreign = !!it.foreign; e.say = it.say ?? null;
         if (e.f) { e.l = {p: it.p, q: it.q.clone(), mid: it.mid ?? null}; carry(e); }
         if (e.group.parent !== root) { root.add(e.group); e.group.scale.set(1, 1, 1); }
       }
@@ -119,7 +119,7 @@ export function createStore(R) {
           if (e.group.parent !== root) { root.add(e.group); e.group.scale.set(1, 1, 1); }
         }
         // What it was in a pack or a box is over: it is taken as a thing of the world again.
-        if (e.where !== 'world') { e.take = e.shut = e.say = e.r = null; e.may = e.foreign = false; }
+        if (e.where !== 'world') { e.take = e.shut = e.say = e.r = null; e.may = e.foreign = e.cab = false; }
         if (e.kind === 'body') lain(e);
         e.where = 'world';
         S.list.push(e);

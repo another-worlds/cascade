@@ -10,6 +10,8 @@
 //     system point for real and comes back; clips: reach, take, put, press,
 //     turn, pull, lever, insert, hold; `run` is called at the share `at`
 //   R.hands.show(on) — off in a seat, at a turret, with locked hands
+//   In a cab (region/cabin.mjs) the same hands take and put what rides there
+//     and press what is on the dash; nothing is thrown or dropped there.
 //   R.hands.addFocus(fn) — more things for the dot: fn(eye, out) pushes
 //     {p, r, reach, kind, lines() → [a, b], press(code) → bool}
 import * as THREE from 'three';
@@ -61,7 +63,9 @@ export async function createHands(R) {
 
   const person = () => R.st.person ?? {};
   const heldData = () => force ?? person().hands ?? person().hand ?? null;
-  const onFeet = () => !g.seated && !g.anim && (!g.pose || g.pose.kind === 'sit' || g.pose.kind === 'lie' || g.pose.kind === 'kneel' || g.pose.kind === 'lean');
+  const onFeet = () => !g.seated && !g.anim && (!g.pose || g.pose.kind === 'sit' || g.pose.kind === 'lie' || g.pose.kind === 'kneel' || g.pose.kind === 'lean' || inCab());
+  /** In a seat with free hands: not at the gun. */
+  const inCab = () => g.pose?.kind === 'ride' && !!R.vehicles.riding && !R.vehicles.gunning;
   const free = () => shown && onFeet() && !R.devices.wrist?.open && R.st.law?.status !== 'arrest';
   const upHere = () => game.frameUp(g.frame);
 
@@ -150,7 +154,7 @@ export async function createHands(R) {
       cands.push({kind: 'thing', e, p: e.mid ?? mad(e.sys, u, e.size[1] * 0.5), r: clamp(Math.max(...e.size) * 0.45, 0.045, 0.30), reach: REACH, ...(boxes.opens(e.kind) ? boxes.focus(e) : null)});
     }
     // With something in the hand an open pack or locker is a place to put it.
-    if (!held || boxes.laid) for (const e of store.placed) if (e.sys && (!held || e.tag === 'box') && dist(e.sys, eye) < REACH + 0.3) cands.push({kind: 'thing', e, p: e.mid ?? e.sys, r: e.r ?? 0.05, reach: REACH, sure: true, bias: -0.15, ...(e.say ? {lines: e.say} : null)});
+    if (!held || boxes.laid) for (const e of store.placed) if (e.sys && !e.cab && (!held || e.tag === 'box') && dist(e.sys, eye) < REACH + 0.3) cands.push({kind: 'thing', e, p: e.mid ?? e.sys, r: e.r ?? 0.05, reach: REACH, sure: true, bias: -0.15, ...(e.say ? {lines: e.say} : null)});
     // Among things that lie close together the one that the dot is really on: by
     // their boxes, and where several boxes are met by their drawn shapes.
     let on = null, near = 1e9, n = 0;
@@ -472,6 +476,7 @@ export async function createHands(R) {
         if (held && !R.W.tool) { if (rig.cur) { if (!['drink', 'eat', 'air', 'med', 'ammo', 'spray'].includes(rig.cur.clip)) soon(() => held && uses.use(held.data, code)); return true; } return uses.use(held.data, code); }
         return false;
       }
+      if (code === 'KeyX' && inCab()) return held ? soon(() => R.cabin?.down()) : false;
       if (code === 'KeyX') { if (held && !rig.cur) { X.t = 0; return true; } return !!held; }
       if (code === 'KeyQ') return soon(quick);
       if (/^Digit[3-6]$/.test(code)) { const n = +code[5] - 3; return soon(() => belt(n)); }
@@ -493,11 +498,11 @@ export async function createHands(R) {
         if (focus.e.where === 'placed') return [describe(d) + (own ? ' · чужое' : ''), `E — взять${own || focus.e.foreign ? ' (это кража)' : ''}${(focus.e.tag === 'box' && !boxes.laid) || focus.e.shut ? ' · F — закрыть' : ''}`];
         return [describe(d) + (own ? ' · чужое' : ''), own ? 'E — взять (это кража)' : two ? 'E — взять двумя руками' : `E — взять · G — ${placeFor(d) === 'pack' ? 'в рюкзак' : 'на пояс'}`];
       }
-      if (held && g.t - takenT < 5 && !R.W.tool && !R.arms?.armed) return [describe(held.data), keysOf(held.data)];
+      if (held && g.t - takenT < 5 && !R.W.tool && !R.arms?.armed) return [describe(held.data), inCab() ? keysOf(held.data).replace('X — поставить', 'X — на место в кабине') : keysOf(held.data)];
       return pack.prompt();
     },
     step(dt) {
-      rig.show = shown && onFeet() && !R.W.tool && !(R.devices.wrist?.open);
+      rig.show = shown && onFeet() && !R.W.tool && !(R.devices.wrist?.open); rig.sits = g.pose?.kind === 'ride';
       g.handsFull = !!held || !!rig.cur || pack.on; // no idle nudge of the wristband then (hints.mjs)
       adopt(false); store.sync(); store.follow(); tools.step();
       if (X.t >= 0) { X.t += dt; if (X.t > 0.35 && held && !rig.cur) { X.t = -1; throwIt(); } }
@@ -510,14 +515,14 @@ export async function createHands(R) {
       if (!rig.cur && after.length) after.shift()();
       stepLean(dt);
       store.step(dt);
-      const f = free() && !R.vehicles.riding ? pick() : null;
+      const f = !free() ? null : R.vehicles.riding ? (inCab() ? R.cabin?.pick() ?? null : null) : pick();
       if (!same(f, focus)) { if (f?.kind === 'thing') R.sfx('tick', {gain: 0.05}); }
       focus = f;
       store.light(focus?.kind === 'thing' && !rig.cur ? focus.e.id : null);
       stepAside(dt, v);
       uses.step(dt); taps.step(dt); lockers.step(dt); boxes.step(dt); beds.step(dt); pack.step(dt); vend.step(dt); thirst.step(dt);
       // The outline of where X puts it: when the player stands and looks at a surface.
-      const want = held && !rig.cur && free() && !R.W.tool && !focus && !pack.on && v < 0.6 && Math.abs(tn[0]) + Math.abs(tn[1]) < 0.5;
+      const want = held && !rig.cur && free() && !inCab() && !R.W.tool && !focus && !pack.on && v < 0.6 && Math.abs(tn[0]) + Math.abs(tn[1]) < 0.5;
       ghost.still = want ? ghost.still + dt : 0;
       if (want && ghost.still > 0.3) { const s = spotFor(held.data); if (s && s.p) ghost.set(held, s); else ghost.set(null); }
       else if (!want) ghost.set(null);

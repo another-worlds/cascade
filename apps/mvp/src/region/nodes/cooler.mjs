@@ -1,17 +1,20 @@
-// The cooling loop: a radiator that opens like a wing. Two bayonet valves
-// shut the pipes (pressed in, then a quarter turn), the wing goes up and two
-// gas struts take it over. Between the valves is a glass where the coolant
-// runs past a little rotor: what stands still there is what is broken. The
-// red slider is the pump.
-import {THREE, C, DEG, PI, slab, plateOf, heads, socket, name, lathe, cyl, ring, tube, handle, print, glass, once, flat, part, line, lerp, clamp} from './common.mjs';
+// The cooling loop: a radiator that opens like a wing, two gas struts take it
+// over. Between the valves is a glass where the coolant runs past a little
+// rotor: what stands still there is what is broken. Under the wing, on a plate
+// of its own, are the two sockets of the probes; from outside nothing tells
+// that they are there. The red slider is the pump; two bayonet valves (pressed
+// in, then a quarter turn) shut the pipes before a wet unit comes out.
+import {THREE, C, DEG, PI, slab, plateOf, heads, name, lathe, cyl, ring, tube, handle, print, glass, once, flat, part, line, lerp, clamp} from './common.mjs';
 
 const TOP = 0.158, FACE = 0.062, A = [0.2575, -0.145, 0.046], WING = [0.2575, -0.105, 0.012], UP = new THREE.Vector3(0, 1, 0);
+/** The panel under the wing: the middle of its plate, the mouths of the two sockets. */
+const PANEL = [-0.159, -0.071], SOCKET = {a: [-0.174, -0.046, 0.03], b: [-0.174, -0.102, 0.03]};
 export default {
   id: 'cooler', eye: [0, 0.22, 1.06], look: [0, -0.06, 0.08], size: 0.28, tester: [-0.50, 0.02, 0.05],
   tape: {w: 0.29, d: 0.105},
   // On a vehicle, mended by hand (diag/module.mjs): where the eyes kneel, the
   // small lamp as it is seen from afar, the line of small print on the wing.
-  house: {eye: [0, 0.44, 1.25], lamp: [0.114, -0.126, 0.0962], strip: {p: [0.165, -0.284, 0.0334], w: 0.13, h: 0.026}},
+  house: {cover: 0, eye: [0, 0.44, 1.25], lamp: [0.114, -0.126, 0.0962], strip: {p: [0.165, -0.284, 0.0334], w: 0.13, h: 0.026}},
   feel: {valve: 'twist', wing: 'strut', power: 'roll', lock: 'ratchet'},
   build(B) {
     const {grip} = B;
@@ -35,9 +38,13 @@ export default {
       slab(k, plateOf(0.545, 0.098, 0.02, 0, -0.225), -0.05, 0.026, C.panel, 0.005);
       for (const s of [-1, 1]) { k.z([[0, 0], [0.034, 0], [0.036, 0.003], [0.036, 0.012], [0.03, 0.017], [0.024, 0.018], [0, 0.018]], C.steel, 0.025, [s * 0.205, -0.225], 40); k.x([[0.0, 0], [0.0225, 0], [0.0225, 0.016], [0.0, 0.016]], C.steel, s < 0 ? -0.158 : 0.142, [-0.225, 0.046], 28); k.box([s * 0.163 - 0.012, -0.238, 0.024], [s * 0.163 + 0.012, -0.212, 0.05], C.steel, 0.003); }
       k.z([[0.026, 0.002], [0.028, 0], [0.036, 0], [0.038, 0.003], [0.038, 0.032], [0.035, 0.036], [0.028, 0.036], [0.026, 0.034], [0.026, 0.002]], C.graph, 0.025, [0, -0.225], 44); k.z([[0, 0], [0.027, 0], [0.027, 0.003], [0, 0.003]], C.white, 0.026, [0, -0.225], 30);
-      // The plates at the sides, and the flap of the table that looks up.
-      slab(k, plateOf(0.074, 0.24, 0.016, -0.316, 0), -0.05, 0.03, C.graph, 0.005); slab(k, plateOf(0.074, 0.27, 0.016, 0.316, 0), -0.05, 0.03, C.graph, 0.005);
-      socket(k, -0.316, 0.046, 0.0302, false); socket(k, -0.316, -0.044, 0.0302, true);
+      // The panel of the probes in the well, two bores with a thin ring; the plate of the pump at the side.
+      slab(k, plateOf(0.082, 0.13, 0.008, PANEL[0], PANEL[1]), 0.004, 0.026, C.graph, 0.002); heads(k, [[-0.036, 0.06], [0.036, 0.06], [-0.036, -0.06], [0.036, -0.06]].map(([x, y]) => [PANEL[0] + x, PANEL[1] + y]), 0.0258, 0.003);
+      for (const [[x, y, z], b] of [[SOCKET.a, false], [SOCKET.b, true]]) {
+        k.z([[0.005, 0], [0.011, 0], [0.011, 0.003], [0.0095, 0.004], [0.005, 0.004], [0.005, 0]], C.steel, 0.026, [x, y], 24); k.z([[0.0088, 0], [0.0106, 0], [0.0106, 0.0006], [0.0088, 0.0006]], b ? C.sky : C.yellow, z, [x, y], 24); k.z([[0, 0], [0.0052, 0], [0.0052, 0.0008], [0, 0.0008]], C.bore, 0.0258, [x, y], 16);
+        k.mark(print(b ? 'Б' : 'А', {w: 64, h: 64, bg: '#3b4248', fg: '#e6eaed', size: 58}), 0.022, 0.022, [-0.142, y, 0.0264]);
+      }
+      slab(k, plateOf(0.074, 0.27, 0.016, 0.316, 0), -0.05, 0.03, C.graph, 0.005);
       k.box([0.311, -0.095, 0.0285], [0.321, 0.095, 0.031], C.bore, 0.0005); for (let i = 0; i < 7; i++) k.box([0.33, -0.0825 + i * 0.0275 - 0.001, 0.0297], [0.342, -0.0825 + i * 0.0275 + 0.001, 0.0308], i === 0 ? C.red : C.white, 0.0002);
       name(k, 'ПОМПА', 0.062, 0.018, [0.316, 0.119, 0.0312], 'z', {bg: '#2c3238', fg: '#e6eaed'});
       for (const s of [-1, 1]) k.box([s * 0.12 - 0.01, -0.318, -0.02], [s * 0.12 + 0.01, -0.262, 0.018], C.gun, 0.003);
@@ -46,7 +53,7 @@ export default {
       const flap = B.group(B.root, [0, -0.371, 0.018], [-0.30, 0, 0]); // low enough for its head to be read under the valves
       B.mesh('flap', (k) => slab(k, plateOf(0.418, 0.172, 0.014), -0.014, -0.001, C.graph, 0.003), flap); B.table('wide', 0.4, flap, [0, 0, 0.0006]);
     }
-    grip.a = B.hand(B.root.children[0], [-0.316, 0.046, 0.042], 0.032); grip.b = B.hand(B.root.children[0], [-0.316, -0.044, 0.042], 0.032);
+    grip.a = B.hand(B.root.children[0], SOCKET.a, 0.028); grip.b = B.hand(B.root.children[0], SOCKET.b, 0.028);
     // The glass: the coolant, its bubbles and the rotor.
     const pipe = B.mesh('coolant', (k) => { for (const s of [-1, 1]) k.x([[0, 0], [0.0135, 0], [0.0135, 0.109], [0, 0.109]], C.coolant, s < 0 ? -0.145 : 0.036, [-0.225, 0.046], 22); });
     const bubbles = B.mesh('bubbles', (k) => { for (let i = -3; i < 3; i++) { k.add(new THREE.SphereGeometry(0.0046, 10, 8), C.white, {p: [i * 0.048 + 0.012, -0.2145, 0.0535]}); k.add(new THREE.SphereGeometry(0.0032, 8, 6), C.white, {p: [i * 0.048 + 0.03, -0.219, 0.0585]}); } });
@@ -56,13 +63,13 @@ export default {
     // The slider of the pump.
     const slider = B.mesh('slider', (k) => { k.box([-0.026, -0.0145, 0], [0.026, 0.0145, 0.016], C.graph, 0.003); k.box([-0.023, -0.012, 0.014], [0.023, 0.012, 0.042], C.red, 0.005); for (const y of [-0.005, 0, 0.005]) k.box([-0.018, y - 0.0009, 0.0415], [0.018, y + 0.0009, 0.0432], C.graph, 0.0004); }, B.root, [0.316, 0.08, 0.03]);
     grip.power = B.hand(slider, [0, 0, 0.042], 0.05);
-    // The two valves: pressed, then turned.
-    const valves = [-1, 1].map((s) => {
+    // The two valves: pressed, then turned; they come after the wing.
+    const taps = [], valves = [-1, 1].map((s) => {
       const g = B.group(B.root, [s * 0.205, -0.225, 0.043]), m = B.mesh('valve', (k) => {
         k.z([[0, 0], [0.019, 0], [0.019, 0.013], [0.024, 0.016], [0.024, 0.026], [0.02, 0.031], [0, 0.031]], C.graph, 0, [0, 0], 32);
         k.box([-0.047, -0.0125, 0.013], [0.047, 0.0125, 0.029], C.orange, 0.005); k.box([0.02, -0.003, 0.0285], [0.043, 0.003, 0.0303], C.white, 0.0005);
       }, g);
-      grip.steps.push(B.hand(m, [B.o.house ? 0.036 : 0, 0, 0.032], 0.05)); // a hand that leads it holds the end of its lever
+      taps.push(B.hand(m, [B.o.house ? 0.036 : 0, 0, 0.032], 0.05)); // a hand that leads it holds the end of its lever
       return g;
     });
     // The wing.
@@ -76,7 +83,7 @@ export default {
       // What one sees of it from below: the return pipes.
       k.add(tube([[-0.18, -0.05, -0.004], [0.18, -0.05, -0.004], [0.2, -0.09, -0.004], [0.18, -0.13, -0.004], [-0.18, -0.13, -0.004], [-0.2, -0.17, -0.004], [-0.18, -0.21, -0.004], [0.18, -0.21, -0.004]], 0.0065, 120, 10), C.copper);
     }, wing);
-    grip.steps.push(B.hand(skin, [0, -0.288, 0.066], 0.075));
+    grip.steps.push(B.hand(skin, [0, -0.288, 0.066], 0.075), ...taps);
     const struts = [-1, 1].map((s) => ({s, c: B.mesh('cyl', (k) => { k.add(lathe([[0, 0], [0.0085, 0], [0.0085, 0.16], [0.0065, 0.165], [0, 0.165]], 18), C.graph); k.add(new THREE.SphereGeometry(0.01, 14, 10), C.steel); }), rod: B.mesh('rod', (k) => { k.add(cyl(0.0042, 0.2, 0.001, 14), C.steel); k.add(new THREE.SphereGeometry(0.009, 14, 10), C.steel); })}));
     const w = new THREE.Vector3(), d = new THREE.Vector3();
     // The nuts on both sides of the sensor.
@@ -107,7 +114,7 @@ export default {
     let turn = 0, flow = 0, was = 0;
     return {
       pose(S) {
-        const [v0, v1, wk] = S.k, h = S.hurt, ang = 104 * DEG * wk + h * 0.055;
+        const [wk, v0, v1] = S.k, h = S.hurt, ang = 104 * DEG * wk + h * 0.055;
         valves.forEach((g, i) => { const k = i ? v1 : v0, press = Math.sin(PI * clamp(k * 1.25)) * 0.9; g.position.z = 0.043 - 0.0095 * press; g.rotation.z = PI / 2 * part(k, 0.25, 1); });
         wing.rotation.x = -ang; wing.rotation.z = h * 0.03; wing.position.y = TOP - h * 0.006;
         for (const q of struts) {

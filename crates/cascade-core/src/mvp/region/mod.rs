@@ -28,6 +28,7 @@ macro_rules! obj {
 }
 
 pub mod arms;
+pub mod cabin;
 pub mod daily;
 pub mod data;
 pub mod diag;
@@ -81,6 +82,7 @@ pub struct Region {
     pub arms: arms::Armoury,
     pub gunkit: gunkit::Gunkit,
     pub diag: diag::Diag,
+    pub cabin: cabin::Cabin,
     pub squads: squads::Squads,
     pub labour: labour::Labour,
     pub shift: shift::Shift,
@@ -134,6 +136,7 @@ impl Region {
         r.arms = arms::Armoury::new(seed, &r);
         r.gunkit = gunkit::Gunkit::new(&r);
         r.diag = diag::Diag::load();
+        r.cabin = cabin::Cabin::load();
         r.squads = squads::Squads::new(seed, &r);
         r.labour = labour::Labour::new(seed, &r, places);
         r.shift = shift::Shift::new(seed, &r, places);
@@ -222,6 +225,7 @@ impl World {
             .or_else(|| self.shops_act(kind, a))
             .or_else(|| self.gunkit_act(kind, a))
             .or_else(|| self.diag_act(kind, a))
+            .or_else(|| self.cabin_act(kind, a))
             .or_else(|| self.watch_act(kind, a))
             .or_else(|| self.law_act(kind, a))
             .or_else(|| self.prison_act(kind, a))
@@ -254,6 +258,7 @@ impl World {
             ("shops", shops::fixed()),
             ("gunkit", gunkit::fixed()),
             ("diag", diag::fixed()),
+            ("cabin", cabin::fixed()),
             ("law", law::fixed()),
             ("watch", watch::fixed()),
             ("prison", prison::fixed()),
@@ -289,6 +294,7 @@ impl World {
             "shops": self.shops_state(),
             "gunkit": self.gunkit_json(),
             "diag": self.diag_json(),
+            "cabin": self.cabin_json(),
             "law": self.law_json(),
             "watch": self.watch_json(),
             "prison": self.prison_json(),

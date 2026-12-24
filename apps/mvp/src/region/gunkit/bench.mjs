@@ -590,7 +590,7 @@ export function createBench(R) {
       if (knee.on && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC'].includes(code)) { if (job) { job = null; fly.visible = false; look(); rig.stop(); } S.wait = null; knee.up(); return true; }
       if (knee.on && knee.moving) return ['KeyE', 'KeyF', 'KeyI'].includes(code);
       if (knee.on && code === 'KeyI') { if (!job) { S.wait = {pack: true, t: g.t}; knee.up(); } return true; } // the pack is put down before who stands
-      if (!ctx.free()) return false;
+      if (!ctx.free() || g.pose?.kind === 'ride') return false;
       const f = focus();
       if (f && (code === 'KeyE' || code === 'KeyF')) return act(code, f.what, f.slot);
       if (code === 'KeyF' && heldCase() && !R.W.tool) {
@@ -639,7 +639,7 @@ export function createBench(R) {
       }
     },
     prompt() {
-      if (!ctx.free()) return null;
+      if (!ctx.free() || g.pose?.kind === 'ride') return null;
       if (job?.what === 'check') return ['Проверка', job.done ? '' : R.squares(clamp(job.t / CHECK_S, 0, 1))];
       if (job) { const w = WAYS[job.slot], k = job.what === 'on' ? job.t : 1 - job.t; return [job.what === 'on' ? cap(w.say) : `Снимаете ${w.acc}`, R.squares(k)]; }
       const f = focus();
