@@ -1,6 +1,8 @@
 # ПВ-025. Look references for cargo, combat on foot and the workbench (Референсник облика)
 
-Status: draft, 2026-12-16; copied into the repository 2026-12-20. Not reviewed by Alex (Лёша не смотрел). Source: the Claude Doc https://claude.ai/artifact/5oJmSqsMXwJRyw7Xx6n42x; the Doc may grow, and a later addition is copied here too. The text below is the full Russian text, unchanged except that picture paths point to [images/pv-025](images/pv-025/README.md) where copies exist. Explanation, not norm: rules live in [../rules/](../rules/README.md), decisions in [../decisions/](../decisions/README.md); «what we take» is a proposal until Alex's word or an ADR ([README](README.md), rule 6).
+Status: draft, 2026-12-16; copied into the repository 2026-12-20. Not reviewed by Alex (Лёша не смотрел). Source: the Claude Doc https://claude.ai/artifact/5oJmSqsMXwJRyw7Xx6n42x; the Doc may grow, and a later addition is copied here too. The text below is the full Russian text, unchanged except for the pictures: links to their sources, and the credits in [images/pv-025](images/pv-025/README.md). Explanation, not norm: rules live in [../rules/](../rules/README.md), decisions in [../decisions/](../decisions/README.md); «what we take» is a proposal until Alex's word or an ADR ([README](README.md), rule 6).
+
+**Картинки, 2026-12-24.** Репозиторий открытый, поэтому чужих картинок в нём нет (Лёша: «Да, убирай картинки»). На месте каждой стоит ссылка на источник. Слова «копия» и имена файлов ниже относятся к копиям, которые теперь хранятся вне репозитория; чья картинка и откуда, записано в папке, на которую ссылается текст.
 
 | Field | Value |
 | --- | --- |
@@ -50,7 +52,7 @@ Dec 16, 2026 · @Alex
 
 Файл: hold\_sc\_cargo\_floor\_grid\_lockplates.jpg
 
-![Сетка пола трюма и замки, Star Citizen. © Cloud Imperium Games](<images/pv-025/hold_sc_cargo_floor_grid_lockplates.jpg>)
+[Картинка у источника: Сетка пола трюма и замки, Star Citizen. © Cloud Imperium Games](https://robertsspaceindustries.com/media/bhzktb98l5ie4r/store_large/Cargo_Design_Floor_Grid_Image.jpg)
 
 ### 2. Луч-захват и тросы, Hardspace: Shipbreaker
 
@@ -58,7 +60,7 @@ Dec 16, 2026 · @Alex
 
 Файл: hold\_shipbreaker\_tether\_grapple\_beam.jpg
 
-![Луч-захват и тросы, Hardspace: Shipbreaker. © Blackbird Interactive / Focus Entertainment](<images/pv-025/hold_shipbreaker_tether_grapple_beam.jpg>)
+[Картинка у источника: Луч-захват и тросы, Hardspace: Shipbreaker. © Blackbird Interactive / Focus Entertainment](https://unity.com/resources/shipbreaker)
 
 ### 3. Мостик Hercules, Star Citizen
 
@@ -66,7 +68,7 @@ Dec 16, 2026 · @Alex
 
 Файл: cockpit\_sc\_hercules\_bridge\_concept.jpg
 
-![Мостик Hercules, Star Citizen. © Cloud Imperium Games](<images/pv-025/cockpit_sc_hercules_bridge_concept.jpg>)
+[Картинка у источника: Мостик Hercules, Star Citizen. © Cloud Imperium Games](https://robertsspaceindustries.com/media/pw2rcsipzal1ur/source/CRUS_Starlifter_Cockpit_SM01-Squashed.jpg)
 
 ### 4. Причал, руки и визор, Hardspace: Shipbreaker
 
@@ -74,7 +76,7 @@ Dec 16, 2026 · @Alex
 
 Файл: dock\_shipbreaker\_berth\_hands\_visor.jpg
 
-![Причал, руки и визор, Hardspace: Shipbreaker. © Blackbird Interactive / Focus Entertainment](<images/pv-025/dock_shipbreaker_berth_hands_visor.jpg>)
+[Картинка у источника: Причал, руки и визор, Hardspace: Shipbreaker. © Blackbird Interactive / Focus Entertainment](https://unity.com/resources/shipbreaker)
 
 ### 5. Экран на контейнере, Star Citizen
 
@@ -82,7 +84,7 @@ Dec 16, 2026 · @Alex
 
 Файл: ui\_sc\_cargo\_container\_status\_screen.jpg
 
-![Экран на контейнере, Star Citizen. © Cloud Imperium Games](<images/pv-025/ui_sc_cargo_container_status_screen.jpg>)
+[Картинка у источника: Экран на контейнере, Star Citizen. © Cloud Imperium Games](https://robertsspaceindustries.com/media/08ylxdjhmw5l4r/store_small/Container_by_zane_bien.jpg)
 
 ### 6. Датчик движения в руке, Alien: Isolation
 
@@ -90,7 +92,7 @@ Dec 16, 2026 · @Alex
 
 Файл: ui\_alien\_isolation\_motion\_tracker\_focus.jpg
 
-![Датчик движения в руке, Alien: Isolation. © Creative Assembly / SEGA](<images/pv-025/ui_alien_isolation_motion_tracker_focus.jpg>)
+[Картинка у источника: Датчик движения в руке, Alien: Isolation. © Creative Assembly / SEGA](https://www.gamespot.com/wp-content/uploads/original/1197/11970954/2423669-0009.jpg)
 
 ### 7. Пистолет с коллиматором в ADS, Ready or Not
 
@@ -98,7 +100,7 @@ Dec 16, 2026 · @Alex
 
 Файл: viewmodel\_readyornot\_pistol\_rmr\_ads.jpg
 
-![Пистолет с коллиматором в ADS, Ready or Not. © VOID Interactive](<images/pv-025/viewmodel_readyornot_pistol_rmr_ads.jpg>)
+[Картинка у источника: Пистолет с коллиматором в ADS, Ready or Not. © VOID Interactive](https://www.imfdb.org/images/thumb/d/d8/FluxRaider_RoN_ADS.jpg/600px-FluxRaider_RoN_ADS.jpg)
 
 ### 8. Экран модификации оружия, Escape from Tarkov
 
@@ -106,7 +108,7 @@ M4A1 крупно в центре, квадратные слоты вокруг,
 
 Файл: bench\_tarkov\_weapon\_modding\_m4.jpg
 
-![Экран модификации оружия, Escape from Tarkov. © Battlestate Games](<images/pv-025/bench_tarkov_weapon_modding_m4.jpg>)
+[Картинка у источника: Экран модификации оружия, Escape from Tarkov. © Battlestate Games](https://www.imfdb.org/images/thumb/0/09/EFT_modding_screen_2.jpg/601px-EFT_modding_screen_2.jpg)
 
 ### 9. Коврик-чертёж разборки, Gunsmith Simulator
 
@@ -114,7 +116,7 @@ M1911 на синем коврике-чертеже, у каждой групп�
 
 Файл: bench\_gunsmith\_disassembly\_blueprint\_mat.jpg
 
-![Коврик-чертёж разборки, Gunsmith Simulator. © GameHunters / PlayWay S.A.](<images/pv-025/bench_gunsmith_disassembly_blueprint_mat.jpg>)
+[Картинка у источника: Коврик-чертёж разборки, Gunsmith Simulator. © GameHunters / PlayWay S.A.](https://www.gamespark.jp/imgs/zoom/701104.jpg)
 
 ### 10. Настройки постобработки HDRP, Hardspace: Shipbreaker
 
@@ -122,7 +124,7 @@ M1911 на синем коврике-чертеже, у каждой групп�
 
 Файл: light\_shipbreaker\_hdrp\_post\_settings.jpg
 
-![Настройки постобработки HDRP, Hardspace: Shipbreaker. © Blackbird Interactive / Unity Technologies](<images/pv-025/light_shipbreaker_hdrp_post_settings.jpg>)
+[Картинка у источника: Настройки постобработки HDRP, Hardspace: Shipbreaker. © Blackbird Interactive / Unity Technologies](https://unity.com/resources/shipbreaker)
 
 ## Груз и трюм (не просмотрено Лёшей, 16.12)
 
@@ -134,7 +136,7 @@ M1911 на синем коврике-чертеже, у каждой групп�
 
 Файл: hold\_sc\_hercules\_cargo\_bay\_concept.jpg
 
-![Грузовой отсек Hercules, Star Citizen. © Cloud Imperium Games](<images/pv-025/hold_sc_hercules_cargo_bay_concept.jpg>)
+[Картинка у источника: Грузовой отсек Hercules, Star Citizen. © Cloud Imperium Games](https://robertsspaceindustries.com/media/djjrypvrwblxir/source/CRUS_Starlifter_Promo_Cargo_SM01-Squashed.jpg)
 
 ### Разрез жилого модуля Caterpillar, Star Citizen
 
@@ -142,7 +144,7 @@ M1911 на синем коврике-чертеже, у каждой групп�
 
 Файл: hold\_sc\_caterpillar\_crewpod\_cutaway.jpg
 
-![Разрез жилого модуля Caterpillar, Star Citizen. © Cloud Imperium Games](<images/pv-025/hold_sc_caterpillar_crewpod_cutaway.jpg>)
+[Картинка у источника: Разрез жилого модуля Caterpillar, Star Citizen. © Cloud Imperium Games](https://robertsspaceindustries.com/media/qkpzporfo2bgfr/post/Open-Flightdeck0homework1.jpg)
 
 ### Коридор с мягкой обивкой, Starfield (концепт)
 
@@ -150,7 +152,7 @@ M1911 на синем коврике-чертеже, у каждой групп�
 
 Файл: hold\_starfield\_ship\_corridor\_padded\_concept.jpg
 
-![Коридор с мягкой обивкой, Starfield. © Bethesda Game Studios](<images/pv-025/hold_starfield_ship_corridor_padded_concept.jpg>)
+[Картинка у источника: Коридор с мягкой обивкой, Starfield. © Bethesda Game Studios](https://cdn.mos.cms.futurecdn.net/VxBwvKazd4MyvGp6DLcxJN-960-80.jpg)
 
 ## Кабина и док (не просмотрено Лёшей, 16.12)
 
@@ -162,7 +164,7 @@ M1911 на синем коврике-чертеже, у каждой групп�
 
 Файл: cockpit\_elite\_chieftain\_cockpit\_concept.jpg
 
-![Кабина Alliance Chieftain, Elite Dangerous. © Frontier Developments](<images/pv-025/cockpit_elite_chieftain_cockpit_concept.jpg>)
+[Картинка у источника: Кабина Alliance Chieftain, Elite Dangerous. © Frontier Developments](https://cdn.mos.cms.futurecdn.net/xkqHUhrfjXdYB4RfMTyuQE.png)
 
 ### Самодельная кабина и схема повреждений, Outer Wilds
 
@@ -170,7 +172,7 @@ M1911 на синем коврике-чертеже, у каждой групп�
 
 Файл: cockpit\_outerwilds\_ship\_damage\_diagram.jpg
 
-![Кабина и схема повреждений, Outer Wilds. © Mobius Digital / Annapurna Interactive](<images/pv-025/cockpit_outerwilds_ship_damage_diagram.jpg>)
+[Картинка у источника: Кабина и схема повреждений, Outer Wilds. © Mobius Digital / Annapurna Interactive](https://substackcdn.com/image/fetch/$s_!qvoX!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fba8e24ac-35c6-4552-835d-1ee2cea8e3e6_2400x1340.png)
 
 ### Интерьер корабля в духе NASA-punk, Starfield (концепт)
 
@@ -178,7 +180,7 @@ M1911 на синем коврике-чертеже, у каждой групп�
 
 Файл: cockpit\_starfield\_ship\_interior\_nasapunk\_concept.jpg
 
-![Интерьер корабля NASA-punk, Starfield. © Bethesda Game Studios](<images/pv-025/cockpit_starfield_ship_interior_nasapunk_concept.jpg>)
+[Картинка у источника: Интерьер корабля NASA-punk, Starfield. © Bethesda Game Studios](https://cdn.mos.cms.futurecdn.net/9Y5Uz5E6VR8mNkXyzj5JCS-960-80.jpg)
 
 ### Caterpillar через исцарапанное окно, Star Citizen
 
@@ -186,7 +188,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: dock\_sc\_caterpillar\_through\_scratched\_window.jpg
 
-![Caterpillar через исцарапанное окно, Star Citizen. © Cloud Imperium Games](<images/pv-025/dock_sc_caterpillar_through_scratched_window.jpg>)
+[Картинка у источника: Caterpillar через исцарапанное окно, Star Citizen. © Cloud Imperium Games](https://robertsspaceindustries.com/media/vitzi7c94ff6kr/source/Caterpillar_windowframe_final.jpg)
 
 ### Ангар с порталами кранов, Starfield (концепт)
 
@@ -194,7 +196,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: dock\_starfield\_hangar\_gantry\_concept.jpg
 
-![Ангар с порталами кранов, Starfield. © Bethesda Game Studios](<images/pv-025/dock_starfield_hangar_gantry_concept.jpg>)
+[Картинка у источника: Ангар с порталами кранов, Starfield. © Bethesda Game Studios](https://cdn.mos.cms.futurecdn.net/UcBE6RKugTVk3vqRYFLECN-960-80.jpg)
 
 ### Вестибюль космопорта, Elite Dangerous: Odyssey
 
@@ -202,7 +204,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: dock\_elite\_odyssey\_starport\_concourse.jpg
 
-![Вестибюль космопорта, Elite Dangerous: Odyssey. © Frontier Developments](<images/pv-025/dock_elite_odyssey_starport_concourse.jpg>)
+[Картинка у источника: Вестибюль космопорта, Elite Dangerous: Odyssey. © Frontier Developments](https://cdn.mos.cms.futurecdn.net/zWf9bDywnbp4L7BqLAiDoW.jpg)
 
 ## Диегетический интерфейс (не просмотрено Лёшей, 16.12)
 
@@ -214,7 +216,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: ui\_sc\_mobiglas\_ar\_world\_labels.jpg
 
-![AR-метки mobiGlas, Star Citizen. © Cloud Imperium Games](<images/pv-025/ui_sc_mobiglas_ar_world_labels.jpg>)
+[Картинка у источника: AR-метки mobiGlas, Star Citizen. © Cloud Imperium Games](https://robertsspaceindustries.com/media/w60mbvj0f94qar/post/04_AR4.jpg)
 
 ### Голокарта терминала и хребет RIG, Dead Space (2008)
 
@@ -222,7 +224,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: ui\_deadspace\_holo\_terminal\_rig\_spine.jpg
 
-![Голокарта и хребет RIG, Dead Space. © Electronic Arts / Visceral Games](<images/pv-025/ui_deadspace_holo_terminal_rig_spine.jpg>)
+[Картинка у источника: Голокарта и хребет RIG, Dead Space. © Electronic Arts / Visceral Games](https://substackcdn.com/image/fetch/$s_!Tzgu!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F13ca3205-ce52-45f3-a591-0f42ccabced1_1163x698.webp)
 
 ### Диспетчерская с ЭЛТ, Alien: Isolation
 
@@ -230,7 +232,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: ui\_alien\_isolation\_control\_room\_crt.jpg
 
-![Диспетчерская с ЭЛТ, Alien: Isolation. © Creative Assembly / SEGA](<images/pv-025/ui_alien_isolation_control_room_crt.jpg>)
+[Картинка у источника: Диспетчерская с ЭЛТ, Alien: Isolation. © Creative Assembly / SEGA](https://cdn.mos.cms.futurecdn.net/XDAUtbhPaR6XpAnmbBXRVk.jpg)
 
 ## Вьюмодель и оружие (не просмотрено Лёшей, 16.12)
 
@@ -242,7 +244,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: weapon\_insurgency\_muzzleflash\_as\_keylight.jpg
 
-![Вспышка дула как ключевой свет, Insurgency: Sandstorm. © New World Interactive / Focus Entertainment](<images/pv-025/weapon_insurgency_muzzleflash_as_keylight.jpg>)
+[Картинка у источника: Вспышка дула как ключевой свет, Insurgency: Sandstorm. © New World Interactive / Focus Entertainment](https://cdn2.unrealengine.com/UnrealEngine%2FSpotlights%2FInsurgency+Sandstorm%2FInsurgency_Sandstorm_6-1920x1200-2c5604293e6935d1d3835385e44d42f8c53044b6.jpg)
 
 ### PiP-прицел G36K, Insurgency: Sandstorm
 
@@ -250,7 +252,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: viewmodel\_sandstorm\_g36\_pip\_scope.jpg
 
-![PiP-прицел G36K, Insurgency: Sandstorm. © New World Interactive / Focus Entertainment](<images/pv-025/viewmodel_sandstorm_g36_pip_scope.jpg>)
+[Картинка у источника: PiP-прицел G36K, Insurgency: Sandstorm. © New World Interactive / Focus Entertainment](https://www.imfdb.org/images/thumb/2/24/Sandstorm_G36K_Scope_Reticle.jpg/600px-Sandstorm_G36K_Scope_Reticle.jpg)
 
 ### ПМ с барабанным магазином, Escape from Tarkov
 
@@ -258,7 +260,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: viewmodel\_tarkov\_pm\_drum\_inspect.jpg
 
-![ПМ с барабанным магазином, Escape from Tarkov. © Battlestate Games](<images/pv-025/viewmodel_tarkov_pm_drum_inspect.jpg>)
+[Картинка у источника: ПМ с барабанным магазином, Escape from Tarkov. © Battlestate Games](https://cdn.mos.cms.futurecdn.net/ecb1a544ca7f3f3680d2876999676053.png)
 
 ### Перезарядка MPX с наклоном, Ready or Not
 
@@ -266,7 +268,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: viewmodel\_readyornot\_mpx\_reload\_canted.jpg
 
-![Перезарядка MPX с наклоном, Ready or Not. © VOID Interactive](<images/pv-025/viewmodel_readyornot_mpx_reload_canted.jpg>)
+[Картинка у источника: Перезарядка MPX с наклоном, Ready or Not. © VOID Interactive](https://www.imfdb.org/images/thumb/0/08/RoN_MPX_reload1.jpg/600px-RoN_MPX_reload1.jpg)
 
 ## Верстак (не просмотрено Лёшей, 16.12)
 
@@ -278,7 +280,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: bench\_starfield\_workbench\_slot\_highlight.jpg
 
-![Подсветка слота на верстаке, Starfield. © Bethesda Game Studios](<images/pv-025/bench_starfield_workbench_slot_highlight.jpg>)
+[Картинка у источника: Подсветка слота на верстаке, Starfield. © Bethesda Game Studios](https://shacknews.com/article/137064/modify-weapons-starfield)
 
 ### Взрыв-схема mobiGlas, Star Citizen
 
@@ -286,7 +288,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: bench\_sc\_mobiglas\_exploded\_callouts.jpg
 
-![Взрыв-схема mobiGlas, Star Citizen. © Cloud Imperium Games](<images/pv-025/bench_sc_mobiglas_exploded_callouts.jpg>)
+[Картинка у источника: Взрыв-схема mobiGlas, Star Citizen. © Cloud Imperium Games](https://robertsspaceindustries.com/media/u5fk5ba7vwa76r/post/07_mobiglas_components.jpg)
 
 ### Инструменты на синьке, Gunsmith Simulator
 
@@ -294,7 +296,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: bench\_gunsmith\_tools\_blueprint\_palette.jpg
 
-![Инструменты на синьке, Gunsmith Simulator. © GameHunters / PlayWay S.A.](<images/pv-025/bench_gunsmith_tools_blueprint_palette.jpg>)
+[Картинка у источника: Инструменты на синьке, Gunsmith Simulator. © GameHunters / PlayWay S.A.](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1101120/extras/85278d7e2c11dd1edb4a2a758fbb0572.avif?t=1793297861)
 
 ### Детали разложены по коврику, Gunsmith Simulator
 
@@ -302,7 +304,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: bench\_gunsmith\_parts\_laid\_on\_mat.jpg
 
-![Детали разложены по коврику, Gunsmith Simulator. © GameHunters / PlayWay S.A.](<images/pv-025/bench_gunsmith_parts_laid_on_mat.jpg>)
+[Картинка у источника: Детали разложены по коврику, Gunsmith Simulator. © GameHunters / PlayWay S.A.](https://www.gamespark.jp/imgs/zoom/701107.jpg)
 
 ### Кадр-награда за готовую работу, Gunsmith Simulator
 
@@ -310,7 +312,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: bench\_gunsmith\_job\_complete\_hero.jpg
 
-![Кадр-награда за готовую работу, Gunsmith Simulator. © GameHunters / PlayWay S.A.](<images/pv-025/bench_gunsmith_job_complete_hero.jpg>)
+[Картинка у источника: Кадр-награда за готовую работу, Gunsmith Simulator. © GameHunters / PlayWay S.A.](https://www.gamespark.jp/imgs/zoom/701120.jpg)
 
 ### Утилизатор, Prey (2017)
 
@@ -318,7 +320,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: bench\_prey\_recycler\_fabricator.jpg
 
-![Утилизатор, Prey. © Arkane Studios / Bethesda Softworks](<images/pv-025/bench_prey_recycler_fabricator.jpg>)
+[Картинка у источника: Утилизатор, Prey. © Arkane Studios / Bethesda Softworks](https://res.cloudinary.com/dewzjk72j/image/authenticated/s--8mxI0WPJ--/c_lfill,w_744/f_auto:image,q_auto/v1/contentful/rporu91m20dc/3dGp8fQ4nCQuca4akcwayS/8f0dfd5a62eb49e15e6b1aea9c6a829b/Prey_Recycler_730x257.jpg)
 
 ### Сварочная, Starfield (концепт)
 
@@ -326,7 +328,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: bench\_starfield\_welding\_room\_concept.jpg
 
-![Сварочная, Starfield. © Bethesda Game Studios](<images/pv-025/bench_starfield_welding_room_concept.jpg>)
+[Картинка у источника: Сварочная, Starfield. © Bethesda Game Studios](https://cdn.mos.cms.futurecdn.net/9rzwNG9usKXeAC4hic6QQN-960-80.jpg)
 
 ## Свет и материалы (не просмотрено Лёшей, 16.12)
 
@@ -338,7 +340,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: light\_tarkov\_warehouse\_skylight.jpg
 
-![Склад со световым фонарём, Escape from Tarkov. © Battlestate Games](<images/pv-025/light_tarkov_warehouse_skylight.jpg>)
+[Картинка у источника: Склад со световым фонарём, Escape from Tarkov. © Battlestate Games](https://cdn.mos.cms.futurecdn.net/faec0c9b488c9bcedbbbc78296dafebd.png)
 
 ### Скафандры в полосе синего света, Alien: Isolation
 
@@ -346,7 +348,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: light\_alien\_isolation\_suits\_blue\_slit.jpg
 
-![Скафандры в полосе синего света, Alien: Isolation. © Creative Assembly / SEGA](<images/pv-025/light_alien_isolation_suits_blue_slit.jpg>)
+[Картинка у источника: Скафандры в полосе синего света, Alien: Isolation. © Creative Assembly / SEGA](https://cdn.mos.cms.futurecdn.net/ZTa93QMzRePViMt9JdtRVm.jpg)
 
 ### Коридор в духе Dead Space на трим-листе, 80.lv
 
@@ -354,7 +356,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: light\_80lv\_deadspace\_corridor\_trimsheet.jpg
 
-![Коридор в духе Dead Space на трим-листе, 80.lv. Автор окружения на 80.lv; IP Electronic Arts](<images/pv-025/light_80lv_deadspace_corridor_trimsheet.jpg>)
+[Картинка у источника: Коридор в духе Dead Space на трим-листе, 80.lv. Автор окружения на 80.lv; IP Electronic Arts](https://cdn.80.lv/api/upload/meta/18048/images/61bb0d000b107/contain_1200x630.jpg)
 
 ### Коридор под налобным фонарём, Hardspace: Shipbreaker
 
@@ -362,7 +364,7 @@ Caterpillar и эскорт за тяжёлой рамой окна с цара�
 
 Файл: light\_shipbreaker\_headlamp\_corridor.jpg
 
-![Коридор под налобным фонарём, Hardspace: Shipbreaker. © Blackbird Interactive / Focus Entertainment](<images/pv-025/light_shipbreaker_headlamp_corridor.jpg>)
+[Картинка у источника: Коридор под налобным фонарём, Hardspace: Shipbreaker. © Blackbird Interactive / Focus Entertainment](https://unity.com/resources/shipbreaker)
 
 ### Короткие разборы без картинки
 

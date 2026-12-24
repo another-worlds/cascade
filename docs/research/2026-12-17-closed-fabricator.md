@@ -1,6 +1,8 @@
 # ПВ-032. A closed multi-fabricator or visible machining (Закрытый мультифабрикатор или видимая станочная обработка)
 
-Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed by Alex (Лёша не смотрел). Source: the Claude Doc https://claude.ai/artifact/5oLcEHxDbWbAvhtLYToJvW; the Doc may grow, and a later addition is copied here too. The text below is the full Russian text, unchanged except that picture paths point to [images/pv-032](images/pv-032/README.md) where copies exist. Explanation, not norm: rules live in [../rules/](../rules/README.md), decisions in [../decisions/](../decisions/README.md); «what we take» is a proposal until Alex's word or an ADR ([README](README.md), rule 6).
+Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed by Alex (Лёша не смотрел). Source: the Claude Doc https://claude.ai/artifact/5oLcEHxDbWbAvhtLYToJvW; the Doc may grow, and a later addition is copied here too. The text below is the full Russian text, unchanged except for the pictures: links to their sources, and the credits in [images/pv-032](images/pv-032/README.md). Explanation, not norm: rules live in [../rules/](../rules/README.md), decisions in [../decisions/](../decisions/README.md); «what we take» is a proposal until Alex's word or an ADR ([README](README.md), rule 6).
+
+**Картинки, 2026-12-24.** Репозиторий открытый, поэтому чужих картинок в нём нет (Лёша: «Да, убирай картинки»). На месте каждой стоит ссылка на источник. Слова «копия» и имена файлов ниже относятся к копиям, которые теперь хранятся вне репозитория; чья картинка и откуда, записано в папке, на которую ссылается текст.
 
 | Field | Value |
 | --- | --- |
@@ -59,11 +61,11 @@ Dec 17, 2026 · @Alex
 
 Игрок кладёт оружие в люльку и вставляет ресин (ресурс), машина закрывает створки, внутри работает невидимо, створки открываются и оружие возвращается с улучшением. Обработки не видно, видно только вход, работу корпуса и выход. Это ритуал из трёх тактов, и он держит всё ощущение.
 
-![Half-Life: Alyx, фабрикатор комбайнов в открытом виде](<images/pv-032/01_hla-fabricator-model-open.png>)
+[Картинка у источника: Half-Life: Alyx, фабрикатор комбайнов в открытом виде](https://half-life.fandom.com/wiki/Combine_Fabricator)
 
 *Модель фабрикатора комбайнов, раскрытая: внутри только люлька, механизма обработки нет. Источник: Half-Life Wiki, галерея; Valve.*
 
-![Half-Life: Alyx, люлька фабрикатора](<images/pv-032/02_hla-fabricator-cradle.jpg>)
+[Картинка у источника: Half-Life: Alyx, люлька фабрикатора](https://half-life.fandom.com/wiki/Combine_Fabricator)
 
 *Люлька, куда игрок кладёт оружие. Весь контакт игрока с машиной — здесь. Источник: Half-Life Wiki; Valve.*
 
@@ -73,11 +75,11 @@ Dec 17, 2026 · @Alex
 
 Стенная ниша: человек называет предмет, в нише вспыхивает свет, и предмет появляется. Процесса нет вообще, есть только ниша и результат. Самый чистый пример «закрытой машины», доведённый до бытовой мелочи.
 
-![Star Trek, пищевой репликатор](<images/pv-032/05_startrek-food-replicator.png>)
+[Картинка у источника: Star Trek, пищевой репликатор](https://memory-alpha.fandom.com/wiki/Replicator)
 
 *Пищевой репликатор: ниша в стене, и всё. Источник: Memory Alpha; Paramount.*
 
-![Star Trek, мартини появляется в репликаторе](<images/pv-032/06_startrek-replicator-martini.png>)
+[Картинка у источника: Star Trek, мартини появляется в репликаторе](https://memory-alpha.fandom.com/wiki/Replicator)
 
 *Бокал возникает в нише. Видим только появление. Источник: Memory Alpha; Paramount.*
 
@@ -87,7 +89,7 @@ Dec 17, 2026 · @Alex
 
 Настенный блок с лотком. Игрок выбирает рецепт, внутри работают лучи, лоток выдвигается с готовой вещью. По описанию в игре он «атомарно перестраивает сырьё в полезные предметы». Внутренности тёмные, видно только лоток и свет.
 
-![Subnautica, фабрикатор с выдвинутым лотком](<images/pv-032/04_subnautica-fabricator-open-tray.png>)
+[Картинка у источника: Subnautica, фабрикатор с выдвинутым лотком](https://subnautica.fandom.com/wiki/Fabricator)
 
 *Фабрикатор с выдвинутым лотком: внутри темно, видны только выход и свет работы. Источник: Subnautica Wiki; Unknown Worlds.*
 

@@ -1,8 +1,8 @@
-# Pictures of the reviews (картинки разборов)
+# Pictures of the reviews: credits (картинки разборов: авторство)
 
-Status: index, 2026-12-20. Local copies of the pictures that reviews cite, one folder per review, each with its credits (Alex, 2026-12-17: every review keeps a local copy of its pictures). Copies are reduced to at most 1600 px; full-size originals stay in the Claude project folder. Other examples, sorted by theme rather than by review, are listed with links to their sources in [../../references/](../../references/README.md).
+Status: index, 2026-12-24. Credits of the pictures that reviews cite, one folder per review: what a picture shows, whose it is and where its source is. The pictures themselves are not here: the repository is public, and other people's pictures were taken out of it (Alex, 2026-12-24: «Да, убирай картинки»; this replaces his rule of 2026-12-17 that every review keeps a local copy here). The copies are kept outside the repository. A new review adds a row with the source, not the file. Only our own frames stay: pv-035 and one in pv-031. Other examples, sorted by theme rather than by review, are listed with links to their sources in [../../references/](../../references/README.md).
 
-| Folder | Review | Files |
+| Folder | Review | Pictures listed |
 | --- | --- | --- |
 | [pv-025/](pv-025/README.md) | ПВ-025, look references | 37 |
 | [pv-030/](pv-030/README.md) | ПВ-030, the workbench by elements (with tiers/: the gradient of automation) | 46 |
