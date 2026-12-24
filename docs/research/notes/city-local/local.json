@@ -36,6 +36,7 @@
   {"id": "span4", "mid": [3582, 2284], "dir": [0.792, 0.610], "along": 156, "legs": [156, 312]},
   {"id": "span5", "mid": [-4266, 1077], "dir": [-0.933, 0.360], "along": 175, "legs": [175, 351]}
  ]},
+ "search": {"why": "what `node search.mjs 60` prints: kilometres and trips an hour, line after line, the best first; `all` is every far place and the far home", "all": 70631, "curve": [[12.8, 11849], [25.2, 22274], [38.0, 31382], [50.8, 38083], [63.4, 42851], [76.4, 46983], [88.8, 48753], [100.0, 50178], [102.1, 50358]]},
  "lines": [
   {
    "id": "L3",
