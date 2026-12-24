@@ -71,8 +71,10 @@
   павшего), `route-forge` — «no place on sp_rover1», `route-labour` — подсказка про бур и бур
   по E у жилы. Здесь их не чинили, это к сессии геймплея.
 
-- **Лёгкий набор для демо** (`node scripts/check.mjs demo`) влит 24.12.2026: 38 тестов, красных
-  два, оба про ремонт вездехода. На `6a649c94` они такие же, на геймплее `df8146f2` зелёные. Для
+- **После слияния с геймплеем** `df8146f2` (24.12.2026): `cargo test --all`, `fmt`, `clippy` и бот
+  ангаров зелёные. `route-arms` теперь проходит; `route-forge` и `route-labour` стоят там же, где на
+  чистом геймплее.
+- **Лёгкий набор для демо** (`node scripts/check.mjs demo`) влит: 38 тестов, все зелёные. Для
   ангаров добавлены `floor-goes-down` (видели красным, когда пол не вызван) и `storey-ways`.
 
 ## Решено агентом, Лёша не смотрел
@@ -136,6 +138,6 @@
 - Секундомер — `watch` в состоянии ангаров. Подробный прогон на три часа:
   `cargo test --release -p cascade-core --test mvp_hangars hours -- --nocapture`.
 - Слияние с веткой геймплея: общие файлы, где правки встретятся, — `mvp-places.json` (его
-  не сливают руками, а делают заново `gen-places.mjs`), `game/play.mjs`, `game/view.mjs`, `main.mjs`,
+  не сливают руками, а делают заново: `gen-places.mjs --pkg=ПАПКА_ЯДРА`, без ключа высоты грунта обнулятся), `game/play.mjs`, `game/view.mjs`, `main.mjs`,
   `lorville.mjs`, `cockpit/index.mjs`, `debug.mjs`, `kit.mjs`; в ядре — `mvp/mod.rs`,
   `lanes.rs`, `flight.rs`, `economy.rs`.

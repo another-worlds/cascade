@@ -8,10 +8,9 @@
 ## С чего начать
 
 1. **Спроси, играл ли Лёша в А1 и А2.** Его замечания идут первыми. Как показать, написано ниже.
-2. **Влей свежий геймплей** (`origin/claude/2026-12-23-gameplay`) в ветку ангаров. На `df8146f2`
-   спорят только два списка: `docs/decisions/README.md` и `docs/plans/gameplay/README.md`. Это
-   заодно чинит два красных теста про ремонт вездехода. Потом `cargo test --all`, бот ангаров и
-   `check.mjs demo`.
+2. **Проверь, ушёл ли вперёд геймплей** (`origin/claude/2026-12-23-gameplay`). В ветку ангаров он влит
+   по `df8146f2`. Спорили только списки в `README.md` папок. После слияния: `cargo test --all`, бот
+   ангаров и `check.mjs demo`.
 3. **Рейс воды** строй новой веткой от этого места. План:
    [blueprint/plan.md](https://github.com/another-worlds/cascade/blob/claude/2026-12-24-blueprint-audit/docs/design/blueprint/plan.md),
    начни с шага 1 «Небо не врёт» у причала Д1. Сперва короткое задание в `docs/tasks/`. Лёша выбрал
@@ -42,7 +41,7 @@
 
 | Ветка | Копия | Что в ней |
 | --- | --- | --- |
-| `claude/2026-12-24-rotating-hangars` | `rotate` | игра: подвижный пол А1 и А2, этаж боксов, суда порта, секундомер, набор тестов. Растёт из геймплея `6a649c94` |
+| `claude/2026-12-24-rotating-hangars` | `rotate` | игра: подвижный пол А1 и А2, этаж боксов, суда порта, секундомер, набор тестов; геймплей влит по `df8146f2` |
 | `claude/2026-12-24-city-hangars` | `hangars` | бумага: 16 правил города, план ангаров, паспорта шести громад |
 | `claude/2026-12-24-blueprint-audit` | `audit` | бумага: аудит чертежа, разметка, сигнатуры, план рейса воды, ПВ-054…058 |
 
@@ -62,7 +61,7 @@ cargo build -p cascade-web --release --target wasm32-unknown-unknown
 wasm-bindgen --target web --no-typescript --out-dir $N/pkg target/wasm32-unknown-unknown/release/cascade_web.wasm
 sh apps/mvp/build.sh $N/look $N/pkg
 node apps/mvp/tools/serve.mjs $N/look 8177            # http://127.0.0.1:8177/index.html?debug&jump=city-hangar-1-pad-seat
-node apps/mvp/tools/route-hangars.mjs $N/look $N/out/hangars --node   # бот ангаров
+node apps/mvp/tools/route-hangars.mjs $N/look $N/out/hangars --node   # бот ангаров; другим ботам нужен NOBROWSER=1
 cargo test --release -p cascade-core --test mvp_hangars
 ```
 
@@ -78,21 +77,22 @@ cargo test --release -p cascade-core --test mvp_hangars
   `demo:ship`, один тест: `demo:floor-goes-down`.
 - **В отчёте:** «ИГРА» чинить игру; «ТЕСТ» чинить тест; «НЕЯСНО» повторить один тест и посмотреть
   самому. Был ли красный до тебя: `node apps/mvp/demo/past.mjs КОММИТ тест`.
-- **Перед отправкой ветки** этот набор и короткие проверки (`check.mjs push`). Длинные боты только
-  перед показом сборки.
+- **Перед отправкой ветки** нужен этот набор и короткие проверки. Длинные боты только перед показом
+  сборки. **Команда `check.mjs push` здесь пока не работает:** её таблица ждёт часть `pads-empty` бота
+  `route-near`, а она есть только в `claude/2026-12-24-light-checks`. До тех пор запускай сам: `fmt`,
+  `clippy`, `cargo test --all`, `check.mjs demo` и бота того места, которое менял.
 - **Он не видит** картинку, свет, звук и плавность. Их смотри сам.
 - Как добавить свой тест: [apps/mvp/demo/README.md](../../apps/mvp/demo/README.md).
 
-**Сейчас в ветке ангаров:** 38 тестов, красных два, оба про вездеход: `module-on-rover` и
-`cooler-by-hand`. Они красные и на `6a649c94`, а на геймплее `df8146f2` уже зелёные. Для ангаров
+**Сейчас в ветке ангаров:** 38 тестов, все зелёные. Для ангаров
 добавлены `floor-goes-down` и `storey-ways`. В `city-ways` поправлен отбор: со двора он искал
 дорогу к экранам, которые стоят на 40 м ниже.
 
 ## Что открыто
 
 - **Не измерено:** время кадра целиком, видеокарту занимал браузер другой сессии. Команда в журнале.
-- **Старые отказы ботов** `route-arms`, `route-forge`, `route-labour`: были и до ангаров, это к сессии
-  геймплея. На её свежей ветке не проверялись.
+- **Два бота не проходят:** `route-forge` (колесо `sp_truck2`) и `route-labour` (бур у жилы). На чистом
+  геймплее `df8146f2` они останавливаются там же, это к его сессии. `route-arms` теперь проходит.
 - **Неудобно грузить в А1 и А2:** судно уходит вниз через 10 секунд, а грузовой лифт остался
   наверху. Груз внизу это следующий шаг, его Лёша не разрешал.
 - **Из паспортов громад:** в час пик 53 тысячам человек не на чем ехать, у пяти громад из шести
@@ -106,7 +106,8 @@ cargo test --release -p cascade-core --test mvp_hangars
   файлы не все отправлены. Чужие ветки, копии и порты только читать.
 - **Чужие кадры** в открытый репозиторий не класть. Папка `D:\cascade-work\pc2\blueprint` с ними
   личная.
-- `mvp-places.json` руками не сливать, а делать заново: `apps/mvp/tools/gen-places.mjs`.
+- `mvp-places.json` руками не сливать, а делать заново: `node apps/mvp/tools/gen-places.mjs --pkg=$N/pkg`.
+  **Без `--pkg` он молча обнуляет высоту грунта** у поселения и аванпоста.
 
 ## Если застрял
 
