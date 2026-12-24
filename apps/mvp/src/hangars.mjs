@@ -29,6 +29,7 @@ import {MODE} from './game/frames.mjs';
 import {makeShips} from './hangars/ships.mjs';
 import {createLift} from './hangars/lift.mjs';
 import {buildDeep} from './hangars/deep.mjs';
+import {createCrane} from './hangars/crane.mjs';
 import {makeBoard, drawBoard, mmss, STAGES, SAYS} from './hangars/board.mjs';
 import {buildOwn, createOwn, HOME, STAND} from './hangars/own.mjs';
 import {createTerminals} from './hangars/terminal.mjs';
@@ -300,6 +301,7 @@ export function createHangars({core, game, view, region}) {
   const shut = (k, P = st.poses) => 1 - (P[2 + nG * NG + nH * NH + k] ?? 0);
   /** The room: how far down, how far along, its doors (crates/cascade-web/src/mvp.rs, `hangar_poses`). */
   const roomOf = (P = st.poses) => { const o = 2 + nG * NG + nH * NH; return {front: P[o] ?? 0, back: P[o + 1] ?? 1, y: P[o + 3] ?? 0, z: P[o + 4] ?? 0, side: P[o + 5] ?? 0}; };
+  const craneOf = (P = st.poses) => { const o = 2 + nG * NG + nH * NH + 6; return [P[o] ?? 0, P[o + 1] ?? 0, P[o + 2] ?? 0, P[o + 3] ?? 0]; };
   const yawOf = (i, P) => 2 * Math.atan2(H(i, 5, P), H(i, 4, P)); // the ships here stand level: only the turn about the vertical
 
   // ---- the person goes with the floor
@@ -326,6 +328,16 @@ export function createHangars({core, game, view, region}) {
       p[0] += H(i, 1) - H(i, 1, P); p[2] += H(i, 3) - H(i, 3, P);
       return;
     }
+  }
+
+  /** The core moves what lies in the room; between two looks at its lists the pictures go along. */
+  function lying() {
+    const q = roomOf(st.was), n = roomOf();
+    if (q.y === n.y && q.z === n.z) return;
+    const by = frame.dirToSys([0, q.y - n.y, q.z - n.z]);
+    const go = (pos) => { if (deep.inside(frame.toLocal(pos), q)) for (let i = 0; i < 3; i++) pos[i] += by[i]; };
+    for (const it of region?.W.st.items ?? []) if (it.loc?.at === 'place' && it.loc.place === 'city') go(it.loc.pos);
+    for (const e of region?.hands?.store?.list ?? []) if (e.where === 'world' && e.at && !e.f) { const p = e.at.slice(); go(e.at); if (p[0] !== e.at[0] || p[1] !== e.at[1] || p[2] !== e.at[2]) for (const q of [e.sys, e.mid]) if (q && q !== e.at) for (let i = 0; i < 3; i++) q[i] += by[i]; }
   }
 
   // ---- floors, rails and hulls for the body
@@ -371,6 +383,8 @@ export function createHangars({core, game, view, region}) {
     if (x < 1e5) deep.colliders(D, wall, floor, [x, y, z]);
     A.lift.colliders(D, wall, floor, [x, y, z]);
   }
+  const crane = createCrane({core, game, region, frame, root: deep.hall, ask});
+  view.prepare(view.built.city.group);
   const inCar = () => { const b = me(); return !!b && lifts.some((l) => l.inCar(b.pos)); };
 
   // ---- what the eyes rest on (E)
@@ -381,6 +395,7 @@ export function createHangars({core, game, view, region}) {
     let best = null;
     const see = (c, p, r, reach) => { const v = sub(p, eye), d = dot(v, dir); if (d < 0.15 || len(v) > reach || len(sub(v, dir.map((q) => q * d))) > r + d * Math.tan(5 * D2R)) return; if (!best || d < best.d) best = {...c, d}; };
     let weak = null;
+    { const q = crane.gaze(b, see); if (q) return q; }
     for (const l of lifts) { const q = l.gaze(b, see); if (q && !q.weak) return q; weak ??= q; }
     // The room: its panel inside, the door to it from the hall of the stairs.
     const R = st.data.room, held = st.data.player.called || R?.busy, [rx, ry, rz] = deep.at();
@@ -399,6 +414,7 @@ export function createHangars({core, game, view, region}) {
   function act() {
     const t = gaze();
     if (!t) return false;
+    if (t.kind === 'crane') return crane.act();
     if (t.kind === 'room') { const r = ask('hangar_room', {to: t.to}); st.at = -1; if (!r.ok) game.toast('Платформа', r.reason, 3); else game.toast(t.to === 'top' ? 'Платформа едет наверх' : 'Платформа едет вниз', `${mmss(r.wait_s)} · отойдите от стен`, 3); return true; }
     return lifts.find((l) => l.name === t.lift)?.act(t) ?? false;
   }
@@ -454,6 +470,7 @@ export function createHangars({core, game, view, region}) {
     if (shut(0) !== shut(0, st.was)) add([STAND, FLOOR + 5, HOME.front], 1, 1, 10, 0.16, 0.55);
     // Four big motors, low and loud, by how fast the room goes.
     { const a = roomOf(st.was), b = roomOf(), v = Math.hypot(b.y - a.y, b.z - a.z) / st.dt; if (v) add([STAND, deep.at(b)[1], deep.at(b)[2]], v, HOME.room.pace_y.v, 22, 0.34, 0.3); if (a.back !== b.back) add([STAND, deep.at(b)[1] + 5, deep.at(b)[2]], 1, 1, 14, 0.18, 0.5); }
+    if (crane.st.speed > 0.02) add([crane.st.at[0], DEEP.floor + 18, crane.st.at[2]], crane.st.speed, 3, 16, 0.2, 0.6);
     for (const l of lifts) if (l.car.phase === 'moving') add([l.at[0], l.car.y, l.at[1]], l.car.v, 4, 3, 0.1, 0.9);
     return out;
   }
@@ -514,7 +531,7 @@ export function createHangars({core, game, view, region}) {
     const w = Math.hypot(...sub(eye, PLAN.wait));
     A.buoy.group.visible = w < 9_000; A.buoy.glow.scale.setScalar(clamp(w * 0.03, 14, 120) * (g.t % 2 < 1.2 ? 1 : 0.45));
     A.own.front.set(1 - shut(0));
-    deep.set(roomOf(), g.t);
+    deep.set(roomOf(), g.t); if (deep.hall.visible) crane.draw();
     A.lift.draw();
   }
   let turn = 0;
@@ -545,7 +562,8 @@ export function createHangars({core, game, view, region}) {
     }
     if (dt > 0) [HOME.front].forEach((z, k) => { const a = shut(k, st.was), b = shut(k); if ((a >= 1) !== (b >= 1) || (a <= 0) !== (b <= 0)) events.push({name: b >= 1 || b <= 0 ? 'clank' : 'door', gain: 0.55, dur: HOME.gate.s, at: frame.toSys([STAND, FLOOR + 3, z])}); });
     const eye = frame.toLocal(game.eyeWorld()), far = Math.hypot(...eye) > 16_000;
-    if (dt > 0) carry();
+    if (dt > 0) { carry(); lying(); }
+    crane.step(dt, craneOf(), me());
     for (const l of lifts) l.step(dt, me(), g.t);
     if (g.t - st.at > (far ? 2 : 0.25) || g.t < st.at) { st.at = g.t; st.data = JSON.parse(core.hangars()); if (!far) boards(eye); }
     const s = st.data.said;
@@ -563,8 +581,10 @@ export function createHangars({core, game, view, region}) {
   }});
   step(0);
   return {
-    st, step, act, gaze, press, lines, marker, where, heard, inCar, car: A.lift.car, lifts, deep, ships, own, terminals, info, tell, anchors: A,
+    st, step, act, gaze, press, lines, marker, where, heard, inCar, car: A.lift.car, lifts, deep, crane, ships, own, terminals, info, tell, anchors: A,
     prompt: () => gaze()?.text ?? null,
+    /** The second line under the prompt: what the levers do. */
+    prompt2: () => (crane.on ? crane.lines()[1] : null),
     poses: () => st.poses,
     /** Debug: the people's lift at a floor (0 the passage, 1 the gallery), doors open. */
     setCar(i, k = 0) { lifts[k].set(i, g.t); },

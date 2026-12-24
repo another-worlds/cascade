@@ -253,6 +253,7 @@ function onPress(code) {
   if (nav.press(code)) return;
   if (!g.seated) {
     if (g.pose) { region?.press(code); return; }
+    if (hangars?.crane.key(code)) return; // the hand is on the levers of the crane (hangars/crane.mjs)
     if (code === 'KeyE' && game.act()) return;
     if (region?.press(code)) return;
     if (code === 'KeyC') { g.crouch = !g.crouch; return; }

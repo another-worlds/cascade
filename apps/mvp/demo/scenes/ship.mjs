@@ -52,7 +52,7 @@ export default {
         p.button('ships_home', name);
         p.button('ships_home', `«${name}» в личный ангар`);
         p.must('порт принял заказ', own().order?.ship === k, p.visor().join(' / '));
-        p.until(`«${name}» стоит в личном ангаре`, () => own().ships[k].at === 'box' && !own().order, 90);
+        p.until(`«${name}» стоит в личном ангаре`, () => own().ships[k].at === 'box' && !own().order, 140);
         p.must('прежнее судно лежит в хранилище', own().ships[was].at === 'stow', own().ships[was].where);
         p.must('игрок стоит, где стоял', Math.hypot(...p.at().map((v, i) => v - at[i])) < 0.05, p.at().map((v) => v.toFixed(1)).join(', '));
       },

@@ -443,6 +443,8 @@ impl World {
             self.ship.q = fq.compose(p.q()).normalized();
         }
         self.hangar = h;
+        self.room_carry();
+        self.crane_tick(dt);
         self.own_near(n > 0);
     }
 
@@ -535,7 +537,7 @@ impl World {
     /// `hangar_info`, `hangar_request`, `hangar_cancel`, `hangar_call`,
     /// `hangar_down`, `hangar_order`, `hangar_stop`; `None` for other kinds.
     pub(crate) fn hangar_act(&mut self, kind: &str, a: &Value) -> Option<Res<Value>> {
-        if !kind.starts_with("hangar_") {
+        if !kind.starts_with("hangar_") && !kind.starts_with("crane_") {
             return None;
         }
         if !self.hangar.on {
@@ -550,6 +552,8 @@ impl World {
             "hangar_order" => self.own_order(a),
             "hangar_stop" => self.own_stop(a),
             "hangar_room" => self.own_room(a),
+            "crane_drive" => self.crane_drive(a),
+            "crane_grip" => self.crane_grip(a),
             _ => Err(format!("нет действия {kind}")),
         })
     }

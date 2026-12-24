@@ -873,6 +873,12 @@ impl World {
                 }
             }
             place_id = Some(pid.clone());
+            // The floor of the room that rides under the port (ADR 0103).
+            if *pid == self.hangar.plan.place
+                && let Some(y) = self.hangar.room_floor(l).filter(|y| l[1] >= y - 0.5)
+            {
+                top = Some(y);
+            }
             // Another crate, a table or a dock under it holds it too.
             if on_platform.is_none() {
                 for s in &pl.solids {

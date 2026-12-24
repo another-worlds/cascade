@@ -108,15 +108,24 @@ def walls(k):
     tall(k, v, BX1 + 1.2, X1, 0)
     # Between them: the mouth to the shaft for the room, the opening of the balcony.
     top = ROOM['h'] + .7
-    v.box(BAY[0] - 1.6, BX1 + 1.2, top + .2, H, .2, 1.1, 'wall', .1)
-    v.box(BAY[0] - 1.6, BX1 + 1.2, top + 2.2, top + 2.5, .1, .2, 'orange', 0)
+    a0, a1, cols = BAY[0] - 1.6, BX1 + 1.2, 8
+    v.box(a0, a1, top + .2, H + .3, .9, 1.1, 'dark', 0)
+    for i in range(cols):
+        p, q = a0 + (a1 - a0) * i / cols, a0 + (a1 - a0) * (i + 1) / cols
+        for y0, y1, c in ((top + .3, top + 2.1, 'dark'), (top + 2.6, 22.4, k.r.choice(['wall', 'pale', 'wall'])), (22.8, H - .2, k.r.choice(['wall', 'wall', 'dark']))):
+            v.box(p + .05, q - .05, y0, y1, .3, .9, c, .07)
+    for i in range(cols + 1):
+        t = max(a0 + .25, min(a1 - .25, a0 + (a1 - a0) * i / cols))
+        v.box(t - .25, t + .25, top + .2, H, .06, .9, 'dark', .05)
+    v.box(a0, a1, top + 2.2, top + 2.5, .1, .9, 'orange', .03)
     v.box(BAY[0] - 1.6, BAY[0] - .1, 0, top + .2, -.7, 3.2, 'dark', .1)
     v.box(BAY[2] + .1, BX0, 0, top + .2, -.7, 3.2, 'dark', .1)
     for t in (BAY[0] - .16, BAY[2] + .16):
         v.box(t - .08, t + .08, 0, top, -.8, 3.3, 'hazard', 0)
     v.box(BAY[0] - .1, BAY[2] + .1, top, top + .7, -.8, 3.2, 'hazard', .04)
     v.box(BX1, BX1 + 1.2, 0, top + .2, -.7, 3.2, 'dark', .1)
-    v.box(BX0, BX1, BH, top + .2, -.2, 1.1, 'wall', .06)
+    for i in range(3):
+        v.box(BX0 + (BX1 - BX0) * i / 3 + .04, BX0 + (BX1 - BX0) * (i + 1) / 3 - .04, BH, top + .2, -.2, 1.1, 'wall', .06)
     v.box(BX0, BX1, BH, BH + .5, -.7, 1.4, 'orange', .04)
     k.sign(v, SX, top + 4.6, .12, 15, 2.2, 'ЛИЧНЫЙ АНГАР', 'box')
     k.sign(v, (BX0 + BX1) / 2, BH + 1.6, -.24, 8.4, 1.0, 'ЛИФТ В ХОЛЛ · КОЛОДЕЦ', 'box')

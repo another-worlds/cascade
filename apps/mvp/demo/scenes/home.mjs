@@ -33,17 +33,41 @@ export default {
       },
     },
     {
-      id: 'storey-ways', name: 'На этаже боксов есть дорога в личный ангар: к терминалу кораблей, к судну и к вещам', start: 'city-storey-mouth',
+      id: 'storey-ways', name: 'С этажа боксов есть дорога в холл: к терминалу кораблей, к платформе, к вещам и к лифту вниз', start: 'city-storey-mouth',
       look: ['apps/mvp/src/hangars.mjs', 'apps/mvp/models/storey.json', 'crates/cascade-core/data/mvp-hangars.json', 'crates/cascade-core/data/mvp-places.json'],
       play(p) {
-        const below = p.M.places.city.terminals.filter((x) => x.floor !== undefined && x.floor < 0);
-        p.given('внизу есть экраны', below.length > 0);
-        const post = p.M.region.screens.byId.ships_home;
-        p.given('в личном ангаре есть терминал кораблей', !!post);
+        const post = p.M.region.screens.byId.ships_hall;
+        p.given('в холле есть терминал кораблей', !!post);
         p.open('к терминалу кораблей', [post.center[0] + post.n[0] * 1.25, post.center[2] + post.n[2] * 1.25]);
-        p.open('к судну на его месте', [32.9, -8.8]);
-        for (const h of p.R?.stores.data?.hatches ?? []) if (h.place === 'city' && h.pos[1] < 0) { const a = h.yaw * Math.PI / 180; p.open(`к хранилищу «${h.name}»`, [h.pos[0] - Math.sin(a) * 1.4, h.pos[2] - Math.cos(a) * 1.4]); }
+        p.open('к двери платформы', [37, -8.9]);
+        p.open('к лифту в личный ангар', [47.6, -26.8]);
+        for (const h of p.R?.stores.data?.hatches ?? []) if (h.place === 'city' && h.pos[1] < 0 && h.pos[1] > -60) { const a = h.yaw * Math.PI / 180; p.open(`к хранилищу «${h.name}»`, [h.pos[0] - Math.sin(a) * 1.4, h.pos[2] - Math.cos(a) * 1.4]); }
+      },
+    },
+    {
+      id: 'deep-ways', name: 'В личном ангаре есть дорога от лифта ко всему: к судну, терминалу, верстаку, вещам, грузовому лифту', start: 'city-own-balcony',
+      look: ['apps/mvp/src/hangars.mjs', 'apps/mvp/src/hangars', 'apps/mvp/models/deep.json', 'crates/cascade-core/data/mvp-hangars.json', 'crates/cascade-core/data/mvp-places.json'],
+      play(p) {
+        const below = p.M.places.city.terminals.filter((x) => x.floor !== undefined && x.floor < -60), post = p.M.region.screens.byId.ships_home;
+        p.given('внизу есть экраны', below.length > 0 && !!post);
+        p.open('к терминалу кораблей', [post.center[0] + post.n[0] * 1.25, post.center[2] + post.n[2] * 1.25]);
+        p.open('к судну на платформе', [32.9, -64.3]);
+        p.open('к местам судов', [0.3, -70]);
+        for (const h of p.R?.stores.data?.hatches ?? []) if (h.place === 'city' && h.pos[1] < -60) { const a = h.yaw * Math.PI / 180; p.open(`к хранилищу «${h.name}»`, [h.pos[0] - Math.sin(a) * 1.4, h.pos[2] - Math.cos(a) * 1.4]); }
         for (const t of below) { const l = p.M.work.terminals.byId[t.id], c = l?.center ?? t.pos, n = l?.n ?? t.facing ?? [0, 0, 1], d = l ? 1.25 : 1.6; p.open(`к экрану «${t.name}» (${t.id})`, [c[0] + n[0] * d, c[2] + n[2] * d]); }
+      },
+    },
+    {
+      id: 'map-lifts', name: 'Карта знает лифты под портом и ведёт через них от ангара А1 в личный ангар', start: 'city-own-balcony',
+      look: ['apps/mvp/src/wrist/map/walk.mjs', 'apps/mvp/src/wrist/map/town.mjs', 'crates/cascade-core/data/mvp-places.json'],
+      play(p) {
+        const w = p.g.devices.wrist;
+        p.press('KeyM'); p.wait(0.5);
+        for (let i = 0; i < 900 && !w.map.volume.has('city'); i++) { p.M.advance(1 / 30); w.map.prepare(8); }
+        const walk = w.X.towns.get('city').walk, ends = walk.anchors.filter((a) => a.kind === 'lift').map((a) => a.name);
+        for (const name of ['Палуба · ангары', 'Холл · этаж боксов', 'Холл · хаб', 'Личный ангар']) p.must(`на карте есть лифт «${name}»`, ends.includes(name), ends.join(', '));
+        const way = walk.find([2, 20, 66], [44.5, -160.3, -45.5]);
+        p.must('дорога идёт через два лифта', way?.legs?.filter((l) => l.kind === 'lift').length === 2, way ? way.legs.map((l) => l.kind).join(' ') : 'дороги нет');
       },
     },
     {

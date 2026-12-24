@@ -385,7 +385,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     else if (g.pose) { /* the frame carries the body: a seat, a bed, a vehicle */ }
     else if (!g.seated) {
       // `g.lead`: somebody leads the person by the arm (region/law); the eyes stay free.
-      const intent = g.lead ?? (ext.walk ? {crouch: !!g.crouch, ...ext.walk} : g.menuOpen ? {crouch: !!g.crouch} : walkIntent());
+      const intent = g.lead ?? (extras.hangars?.crane.on && !ext.walk ? {} : ext.walk ? {crouch: !!g.crouch, ...ext.walk} : g.menuOpen ? {crouch: !!g.crouch} : walkIntent());
       if (!ext.walk && !g.lead) extras.region?.hands?.gait?.(intent, dt); // load and thirst slow the body
       if (g.crouch && (intent.jump || intent.run)) g.crouch = false;
       const env = {colliders: (a, b, c, d) => g.frame.colliders(a, b, c, d), ground: g.frame.ground, g: g.frame.gravity};
@@ -487,7 +487,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     } else if (!g.seated && extras.tram?.prompt()) {
       a = extras.tram.prompt();
     } else if (!g.seated && extras.hangars?.prompt()) {
-      a = extras.hangars.prompt();
+      a = extras.hangars.prompt(); b = extras.hangars.prompt2() ?? b;
     } else if (!g.seated && (rgp = extras.region?.prompt())) {
       [a, b] = rgp;
     } else if (wp && !(g.seated && s.mode >= MODE.spool && s.mode <= MODE.travel)) {

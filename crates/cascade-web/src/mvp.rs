@@ -134,9 +134,14 @@
 //! | 8, 9, 10 | speed, m/s; the engines run: 1 or 0; the gear, 0 in to 1 out |
 //! | 11, 12, 13 | on a pallet of its own: 1 or 0; its gate; on its way out: 1 or 0 |
 //!
-//! After the hulls: the gate of the pilot's own hangar to the lanes and the
-//! one to the store of ships, 0 shut to 1 open; the number of the own ship
-//! that lives.
+//! After the hulls: the gate of the storey to the room, the walls of the room
+//! in the deep hangar, 0 shut to 1 open; the number of the own ship that lives;
+//! the room (ADR 0103): metres down, metres along the bridge, its door to the
+//! hall of the stairs; the crane's gripper, x, y, z, and how many crates it holds.
+//!
+//! Acts of the room, at a ship terminal, its panel or its door: `hangar_room
+//! {to: top|dock}`. Of the crane, at its stand (2.2 m): `crane_drive {v}` for
+//! half a second, `crane_grip`; `crane()` says what it holds.
 //!
 //! ## The pilot's ships (ADR 0099, `mvp::hangars::{vault, own}`)
 //!
@@ -322,6 +327,11 @@ impl MvpWorld {
     /// screen is near.
     pub fn own_ships(&self) -> String {
         self.0.own_json().to_string()
+    }
+
+    /// The bridge crane of the deep hangar: what it holds and why it stands.
+    pub fn crane(&self) -> String {
+        self.0.crane_json().to_string()
     }
 
     /// Where the pilot's ships are; the layout is above.

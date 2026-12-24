@@ -19,6 +19,7 @@
 //!
 //! Decided by the agent, Лёша не смотрел: the numbers of the plan, the flush
 //! pallets, the lid over the open shaft, which freight boats get a hull.
+pub mod crane;
 pub mod own;
 mod plan;
 mod player;
@@ -311,6 +312,9 @@ pub struct Hangars {
     /// The pilot's own hangar and the store of ships.
     pub vault: Vault,
     pub room: Room,
+    pub crane: crane::Crane,
+    /// Where the room was when what lies in it was last moved with it.
+    room_was: V3,
     pub said: Said,
     pub watch: BTreeMap<&'static str, Stat>,
     /// The most ships of others in the sky at once.
@@ -336,6 +340,8 @@ impl Default for Hangars {
             down: false,
             vault: Vault::default(),
             room: Room::default(),
+            crane: crane::Crane::default(),
+            room_was: [0.0; 3],
             said: Said::default(),
             watch: BTreeMap::new(),
             peak: 0,
@@ -659,11 +665,13 @@ impl Hangars {
             .collect();
         want.sort_by_key(|i| (self.hulls[*i].until, *i));
         // The lanes are the pilot's: no other pallet starts for a lift while
-        // the called ship is on its way there. It starts itself when the gate
-        // of the own hangar is open.
-        if self.call && matches!(self.hulls[PLAYER].at, At::Box | At::Roll | At::Wait) {
+        // the called ship is on its way there, or while the pilot comes home
+        // with the floor. The called ship starts itself when the gate to its
+        // room is open.
+        let up = self.call && matches!(self.hulls[PLAYER].at, At::Box | At::Roll | At::Wait);
+        if up || self.comes_home() {
             want.clear();
-            if self.hulls[PLAYER].at == At::Box && self.vault.front.x == 1.0 {
+            if up && self.hulls[PLAYER].at == At::Box && self.vault.front.x == 1.0 {
                 want.push(PLAYER);
             }
         }
@@ -1244,6 +1252,10 @@ impl Hangars {
             self.room.y.at(f),
             self.room.z.at(f),
             self.room.side.at(f),
+            self.crane.at[0],
+            self.crane.at[1],
+            self.crane.at[2],
+            self.crane.load.len() as f64,
         ]);
         out
     }

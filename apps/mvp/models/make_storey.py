@@ -328,6 +328,8 @@ def own(k):
     for z in (-11, -4):
         lamp(k, 40.6, z, 8.8, 'cold' if z < -8 else 'warm', 3.2, 'x', .18, power=46, reach=20)
         k.tube((40.6, 9.1, z), (40.6, TOP - .1, z), .03, 'steel', n=6, caps=False)
+    for z, c in ((-9, 0xdcebff), (9, 0xffb46a)):
+        k.spot((42, 12.6, z), (42, 0, z), c, 420, 80, reach=20)
     # Another floor there: a warm carpet of slabs with an edge of light.
     k.box((45.5, -.01, -12.2), (50.6, .02, -1.6), 'cloth', .008)
     k.box((45.4, -.01, -12.3), (50.7, .012, -1.5), 'orange', 0)

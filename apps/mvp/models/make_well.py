@@ -390,14 +390,15 @@ def drive(k):
     k.room('drive', 7, eyes=[(ox + x, y, z) for x in (-8, 3, 8.6) for z in (-13, -6, 0, 6, 13) for y in (1.7, 4.5)] + [(ox + x, y, z) for x in (-30, 14, 34) for z in (-30, 0, 30) for y in (-24, 4, 26)])
     x0, x1 = HW + .5, RACK - .55
     cx = RACK - GEAR
-    k.box((ox + x0, .9, -14.6), (ox + x1, 2.0, 14.6), 'orange', .08)
+    # The beam lies under the floor of the room: who rides standing looks over it.
+    k.box((ox + x0, -1.3, -14.6), (ox + x1, -.2, 14.6), 'orange', .08)
     k.box((ox + x0, 7.0, -14.6), (ox + x1, 7.7, 14.6), 'dark', .06)
-    k.box((ox + x0 + .1, 2.0, -14.6), (ox + x0 + 1.2, 2.06, 14.6), 'grate', 0)
+    k.box((ox + x0 + .1, -.2, -14.6), (ox + x0 + 1.2, -.14, 14.6), 'grate', 0)
     for i in range(13):
         z = -14 + 28 * i / 12
-        k.box((ox + x0 + .04, 1.0, z - .08), (ox + x0 - .04, 1.9, z + .08), 'dark', .01)
+        k.box((ox + x0 + .04, -1.2, z - .08), (ox + x0 - .04, -.3, z + .08), 'dark', .01)
     for z in (-5.6, 0, 5.6):
-        k.box((ox + x1 - .5, 2.0, z - .25), (ox + x1, 7.0, z + .25), 'dark', .04)
+        k.box((ox + x1 - .5, -.2, z - .25), (ox + x1, 7.0, z + .25), 'dark', .04)
     for sz in (-1, 1):
         z = sz * MZ
         # The cheeks of the gear, a window cut between them: the gear itself turns in the page.
@@ -414,7 +415,10 @@ def drive(k):
             q = a - sz * (.5 + i * .42)
             k.tube((ox + cx, GY, q - .08), (ox + cx, GY, q + .08), 1.32, 'dark', n=30)
         k.tube((ox + cx, GY, a - sz * 4.0), (ox + cx, GY, a - sz * 4.5), .8, 'orange', n=26)
-        k.box((ox + cx - .7, 2.0, min(a - sz * .4, a - sz * 3.6)), (ox + cx + .7, GY - .9, max(a - sz * .4, a - sz * 3.6)), 'dark', .06)
+        for q in (.7, 3.2):
+            k.box((ox + cx - .7, -.2, a - sz * q - .22), (ox + cx + .7, GY - .9, a - sz * q + .22), 'dark', .06)
+        k.box((ox + cx - .9, -.2, z - .95), (ox + x1, GY - 2.5, z - .6), 'dark', .05)
+        k.box((ox + cx - .9, -.2, z + .6), (ox + x1, GY - 2.5, z + .95), 'dark', .05)
         k.tube((ox + cx, GY, z + sz * 1.3), (ox + cx, GY, z + sz * 2.4), .95, 'dark', n=26)
         k.tube((ox + cx, GY, z + sz * 2.4), (ox + cx, GY, z + sz * 2.6), .7, 'orange', n=26)
         for j in range(3):
@@ -425,7 +429,7 @@ def drive(k):
                 k.box((ox + x1 - .2, y, z + t * 1.15), (ox + MX + 2.3, y + .5, z + t * 1.5), 'orange', .04)
             k.tube((ox + MX + 1.75, y + .25, z - 1.1), (ox + MX + 1.75, y + .25, z + 1.1), .3, 'steel', n=16)
         k.box((ox + cx - 1.2, 7.7, z - .3), (ox + cx + 1.2, 7.84, z + .3), 'amber', 0)
-        k.box((ox + x0 - .02, 2.3, z - sz * 1.9 - .8), (ox + x0 + .04, 2.44, z - sz * 1.9 + .8), 'warm', 0)
+        k.box((ox + x0 - .02, -.8, z - sz * 1.9 - .8), (ox + x0 + .04, -.66, z - sz * 1.9 + .8), 'warm', 0)
         k.box((ox + x0 + .2, 6.86, z - 1.6), (ox + x0 + .8, 7.0, z + 1.6), 'warm', 0)
         k.spot((ox + x0 + .5, 6.8, z), (ox + cx + .6, GY - 1.6, z), 0xffb46a, 160, 110, reach=12)
         k.spot((ox + cx, 8.0, z), (ox + MX + .6, 40, z), 0xffb46a, 700, 70, reach=40)
@@ -494,7 +498,7 @@ def cell(k):
                 k.tube((ox + s * 7.5 - .3, -.78, z + t), (ox + s * 7.5 + .3, -.78, z + t), .36, 'steel', n=18)
         for z in (-HL + .35, -5, 5, HL - .35):
             k.box((ox + s * (HW - .62), 0, z - .35), (ox + s * HW, 9.6, z + .35), 'dark', .06)
-            k.box((ox + s * (HW - .68), 0, z - .39), (ox + s * (HW + .02), 1.3, z + .39), 'hazard', .02)
+            k.box((ox + s * (HW - .68), 0, z - .39), (ox + s * (HW + .02), 1.3, z + .39), 'hazard', 0)
             k.box((ox + s * (HW - .66), 2.2, z - .06), (ox + s * (HW - .62), 7.6, z + .06), 'warm', 0)
         # The beam over the walls: they go up behind it.
         k.box((ox + s * (HW - .75), 9.6, -HL), (ox + s * (HW - .62), 12.2, HL), 'wall', .04)

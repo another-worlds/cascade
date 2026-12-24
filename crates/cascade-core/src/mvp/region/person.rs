@@ -815,6 +815,12 @@ impl World {
                     up_to(pd.center[1]);
                 }
             }
+            // The floor of the room that rides under the port (ADR 0103).
+            if *pid == self.hangar.plan.place
+                && let Some(y) = self.hangar.room_floor(l)
+            {
+                up_to(y);
+            }
             // The yard covers what is built under it; only its stairs are open.
             let covered = |y: f64| {
                 let c = |c: &[f64; 4]| l[0] > c[0] && l[0] < c[2] && l[2] > c[1] && l[2] < c[3];

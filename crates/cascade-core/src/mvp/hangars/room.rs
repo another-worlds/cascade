@@ -14,6 +14,9 @@
 //!   ship is called, when it comes home, or when somebody asked for the room.
 //! - It moves only with all its doors shut, and stops for a person in the bay
 //!   it is about to fill.
+use super::super::World;
+use super::super::economy::Loc;
+use super::super::region::person::TLoc;
 use super::wait::{leg, rest};
 use super::*;
 
@@ -32,6 +35,51 @@ pub struct Room {
     pub why: Option<&'static str>,
 }
 
+impl World {
+    /// Crates and small things that lie in the room go where it goes.
+    pub(super) fn room_carry(&mut self) {
+        let h = &self.hangar;
+        let (was, now) = (h.room_was, h.room_at(h.part()));
+        let by = [0, 1, 2].map(|k| now[k] - was[k]);
+        self.hangar.room_was = now;
+        // A jump of the debugger is not a ride.
+        let ride = by != [0.0; 3] && dist(was, now) < 20.0;
+        let place = self.hangar.plan.place.clone();
+        let Some(frame) = (self.places.get(&place))
+            .map(|p| p.frame.clone())
+            .filter(|_| ride)
+        else {
+            return;
+        };
+        let plan = &self.hangar.plan;
+        let ([w, d], floor) = (plan.private.room.half, plan.floor);
+        let c = plan.cell(plan.private.stand);
+        let goes = |pos: V3| -> Option<V3> {
+            let l = frame.to_local(pos);
+            let y = l[1] - was[1] - floor;
+            ((l[0] - was[0] - c[0]).abs() <= w
+                && (l[2] - was[2] - c[1]).abs() <= d
+                && (-0.1..9.0).contains(&y))
+            .then(|| frame.to_system([0, 1, 2].map(|k| l[k] + by[k])))
+        };
+        for i in &mut self.econ.items {
+            if let Loc::Place { place: q, pos } = &mut i.loc
+                && *q == place
+                && let Some(p) = goes(*pos)
+            {
+                *pos = p;
+            }
+        }
+        for t in &mut self.region.person.things {
+            if let TLoc::World { pos, .. } = &mut t.loc
+                && let Some(p) = goes(*pos)
+            {
+                *pos = p;
+            }
+        }
+    }
+}
+
 impl Hangars {
     pub fn room_on_top(&self) -> bool {
         self.room.y.x == 0.0 && self.room.z.x == 0.0
@@ -46,6 +94,7 @@ impl Hangars {
         (self.room.y, self.room.z) = (Drive::put(p.down), Drive::put(p.along));
         (self.room.side, self.room.since, self.room.hold) = (Drive::put(0.0), 0, 0);
         (self.vault.front, self.vault.back) = (Drive::put(0.0), Drive::put(1.0));
+        self.room_was = self.deep();
     }
 
     /// How far the room is from its place in the storey, between the last tick
@@ -107,9 +156,17 @@ impl Hangars {
                 .is_some_and(|e| e[0].abs() < w + 0.6 && e[1].abs() < l + 0.6)
     }
 
+    /// The floor of the room under a point of the place, if it is over it.
+    pub(crate) fn room_floor(&self, l: V3) -> Option<f64> {
+        let ([w, d], c) = (self.plan.private.room.half, self.mid(self.stand()));
+        let at = self.room_at(self.part());
+        (self.on && (l[0] - at[0] - c[0]).abs() <= w && (l[2] - at[2] - c[1]).abs() <= d)
+            .then_some(self.plan.floor + at[1])
+    }
+
     /// The pilot's ship is on its way down to the storey: the room has to be
     /// there before it.
-    fn comes_home(&self) -> bool {
+    pub(super) fn comes_home(&self) -> bool {
         let me = &self.hulls[PLAYER];
         me.at == At::Pallet
             && !me.leaving

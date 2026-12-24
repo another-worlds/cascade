@@ -48,7 +48,7 @@
     ]
   },
   "private": {
-    "about": "The pilot's own hangar (ADR 0099, ADR 0103). `stand`: the one place for a ship, both gates lead there; it is the floor of the room that rides. `hall`: the storey's box beside it, the hall of the stairs. `front`, `back`: the lines (z) of the room's two gates over the stand's column, to the lanes and to the store of ships; the front one opens in `s` seconds. `room`: half its floor and its height, how far it goes down the shaft and then north along the bridge, how fast; seconds for the locks, the walls that go up in the deep, the door to the stairs. `vault`: the store in the deep hangar, a lane and a row of berths, in the metres of the storey: add the room's way (−`down` in y, −`along` in z). `posts`: the ship terminals, their screen's middle and where it looks. `own`: the pilot's ships, the first one stands on the pad when a world begins, the others in the store.",
+    "about": "The pilot's own hangar (ADR 0099, ADR 0103). `stand`: the one place for a ship, both gates lead there; it is the floor of the room that rides. `hall`: the storey's box beside it, the hall of the stairs. `front`, `back`: the lines (z) of the room's two gates over the stand's column, to the lanes and to the store of ships; the front one opens in `s` seconds. `room`: half its floor and its height, how far it goes down the shaft and then north along the bridge, how fast; seconds for the locks, the walls that go up in the deep, the door to the stairs. `vault`: the store in the deep hangar, a lane and a row of berths, in the metres of the storey: add the room's way (−`down` in y, −`along` in z). `crane`: how far the hook of the deep hangar's crane goes, x and z, its highest gripper and the floor, where a hand is on its controls and how near, how fast along and across and up and down, half the gripper, how many crates and grams it takes. `posts`: the ship terminals, their screen's middle and where it looks. `own`: the pilot's ships, the first one stands on the pad when a world begins, the others in the store.",
     "name": "Личный ангар",
     "stand": [3, 0],
     "hall": [4, 0],
@@ -56,6 +56,7 @@
     "front": 17.3,
     "back": -14.5,
     "room": {"half": [9.5, 15.5], "h": 12.5, "down": 140, "along": 55.5, "pace_y": {"v": 8, "a": 1.3}, "pace_z": {"v": 4.5, "a": 0.9}, "lock_s": 1, "wall_s": 3, "side_s": 2, "stay_s": 45, "landing": [36.2, -18.7, -8.9]},
+    "crane": {"x": [37.6, 90.4], "z": [-91, -43], "top": -143.4, "floor": -160.3, "post": [59, -158.7, -53.6], "reach": 2.2, "pace": {"v": 3, "a": 1.2}, "hoist": {"v": 2, "a": 1.5}, "grip": 1.6, "most": 16, "most_g": 20000000},
     "vault": {"name": "Хранилище судов", "berths": [6.3, -5.7, -17.7, -29.7, -41.7], "lane": -26, "row": 5, "roll": {"v": 4, "a": 1}},
     "posts": [
       {"id": "home", "name": "Личный ангар", "pos": [44.5, -158.9, -47], "face": [0, 0, 1]},

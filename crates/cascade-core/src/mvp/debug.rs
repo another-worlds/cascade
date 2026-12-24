@@ -74,6 +74,9 @@ impl World {
             self.debug_ship_moves();
             self.put_on_pad(place, pad);
             let home = a["home"] == true && self.hangar_home();
+            if home && a["crates"] == true {
+                self.debug_lift_crates();
+            }
             json!({"place": place, "pad": pad, "home": home})
         } else if let Some(pos) = v3(&a["pos"]) {
             let fwd = v3(&a["forward"]).unwrap_or([0.0, 0.0, -1.0]);
@@ -156,6 +159,32 @@ impl World {
             Ok(())
         } else {
             Err(format!("нет площадки {pad}"))
+        }
+    }
+
+    /// The debugger: four crates of the pilot on the freight lift of the deep
+    /// hangar, for the crane; those of an earlier jump are used again.
+    fn debug_lift_crates(&mut self) {
+        const NAME: &str = "Ящик пробный";
+        let place = self.hangar.plan.place.clone();
+        let Some((pl, term)) = self.places.get(&place).and_then(|p| {
+            let low = |t: &&super::places::Terminal| t.kind == "cargo" && t.pos[1] < -60.0;
+            Some((p.clone(), p.terminals.iter().find(low)?.clone()))
+        }) else {
+            return;
+        };
+        self.hangar.crane = Default::default();
+        self.econ.items.retain(|i| i.name != NAME);
+        for (x, z) in [(-0.7, -0.7), (0.7, -0.7), (-0.7, 0.7), (0.7, 0.7)] {
+            let pos = pl.frame.to_system(add(term.pos, [x, SCU * 0.5, z]));
+            let loc = Loc::Place {
+                place: place.clone(),
+                pos,
+            };
+            let id = self.add_item(ItemKind::Crate, NAME.into(), 400_000, loc, "debug");
+            if let Some(it) = self.econ.item_mut(&id) {
+                it.owner = "player".into();
+            }
         }
     }
 

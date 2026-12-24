@@ -20,6 +20,8 @@ const KEEP = 0.21;
 /** Metres a second on foot, as on the roads (route.mjs). */
 export const PACE = 3.4;
 const TREAD = new Set(['stairs', 'step']);
+/** On stairs two risers may lie between the middles of two cells: the legs take them one by one (the port's stairs: 19 cm over a tread of 28). */
+const RISE = BODY.step + 0.06;
 const FAR = 0x3fffffff;
 /** The eight neighbours of a cell and the price of a step there: twentieths of a metre. */
 const DX = [1, -1, 0, 0, 1, 1, -1, -1], DZ = [0, 0, 1, -1, 1, -1, 1, -1], PRICE = [10, 10, 10, 10, 14, 14, 14, 14];
@@ -83,7 +85,7 @@ export function createWalk({place: p, line = () => null}) {
         const i = (c - S.off) % S.w, x = S.x0 + (i + 0.5) * CELL, z = S.z0 + ((c - S.off - i) / S.w + 0.5) * CELL, y = heightAt(S, c);
         for (let n = -1; n < 4; n++) {
           const d = cellIn(O, x + (n < 0 ? 0 : DX[n] * CELL), z + (n < 0 ? 0 : DZ[n] * CELL));
-          if (d < 0 || !open[d] || Math.abs(heightAt(O, d) - y) > BODY.step) continue;
+          if (d < 0 || !open[d] || Math.abs(heightAt(O, d) - y) > (S.ys || O.ys ? RISE : BODY.step)) continue;
           for (const [u, v] of [[c, d], [d, c]]) { if (!bridges.has(u)) bridges.set(u, []); bridges.get(u).push(v); }
         }
       }
@@ -106,7 +108,7 @@ export function createWalk({place: p, line = () => null}) {
           const i = x + DX[n], j = z + DZ[n];
           if (i < 0 || j < 0 || i >= L.w || j >= L.h) continue;
           const d = L.off + j * L.w + i;
-          if (open[d] && !idOf[d] && (!L.ys || Math.abs(L.ys[d - L.off] - L.ys[c - L.off]) <= BODY.step)) idOf[d] = order.push(d);
+          if (open[d] && !idOf[d] && (!L.ys || Math.abs(L.ys[d - L.off] - L.ys[c - L.off]) <= RISE)) idOf[d] = order.push(d);
         }
         for (const d of bridges.get(c) ?? []) if (open[d] && !idOf[d]) idOf[d] = order.push(d);
         if (!(head & 1023) && late()) yield;
@@ -122,7 +124,7 @@ export function createWalk({place: p, line = () => null}) {
       const at = (dx, dz) => (x + dx < 0 || z + dz < 0 || x + dx >= L.w || z + dz >= L.h ? -1 : idOf[c + dx + dz * L.w] - 1);
       for (let n = 0; n < 8; n++) {
         const v = at(DX[n], DZ[n]);
-        if (v < 0 || (n > 3 && (at(DX[n], 0) < 0 || at(0, DZ[n]) < 0)) || (L.ys && Math.abs(L.ys[cellOf[v] - L.off] - L.ys[c - L.off]) > BODY.step)) continue; // a corner is not cut
+        if (v < 0 || (n > 3 && (at(DX[n], 0) < 0 || at(0, DZ[n]) < 0)) || (L.ys && Math.abs(L.ys[cellOf[v] - L.off] - L.ys[c - L.off]) > RISE)) continue; // a corner is not cut
         next[u * 8 + n] = v;
       }
       // A way keeps to the middle: cells beside a wall cost more, the next ones a little.
