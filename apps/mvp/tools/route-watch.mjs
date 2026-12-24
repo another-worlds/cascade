@@ -12,6 +12,9 @@
 //   prison   the gate room: the cupboard at the door, then the frame
 //   blind    the technical way: a cloth on the lens, a weapon out before it
 //   gate     the city's «Досмотр»: a chip in the bag, a word with the guard
+//   yard     among trucks: a carbine out beside one; a truck comes at a man at
+//            his post and across a guard's round, another stands on it: nobody
+//            is under the wheels, and all go on afterwards
 //
 // Usage: node tools/route-watch.mjs BUILD_DIR OUT_DIR [--only=court] [--shots=0]
 // Out: OUT_DIR/route-watch.json and pictures; exit code 1 when a check fails.
@@ -226,5 +229,54 @@ runBot('route-watch', async ({opt, log, check, shot, ev}) => {
     const b = await ev(() => { const B = window.__bot, {M, R} = B; const had = R.W.st.wallet; B.hold(1.4); const paid = had - R.W.st.wallet, r = {paid, taken: B.said('watch_bribe').length, refused: B.said('watch_refused').length, said: B.lines()}; if (r.refused) { g_wait(); } function g_wait() { M.advance(0.5); B.key('KeyE'); M.advance(0.4); r.shown = B.said('watch_shown')[0]; r.crimes = B.crimes(); } return r; });
     log('a word with the guard', b);
     check('he takes the money or he does not', (b.taken === 1 && b.paid === 60) || (b.refused === 1 && b.paid === 0 && !!b.shown), b);
+  });
+
+  await part('yard', async () => {
+    const a = await ev(() => {
+      const B = window.__bot, {M, R, g} = B; B.start('net-loader');
+      const r = R.folk.find('hub/hub_loader_man'), f = g.frames.hub, from = [r.p.x, r.p.z];
+      g.body.pos = [r.p.x - 3, r.y + 0.05, r.p.z + 1]; g.body.vel = [0, 0, 0]; M.advance(0.5); M.lookAt(B.sys('hub', [r.p.x, r.y + 1.4, r.p.z]));
+      const beside = f.colliders(r.p.x - 2, r.p.z - 2, r.p.x + 2, r.p.z + 2).filter((c) => c.type === 'obb').length;
+      const how = B.arm(true), t = B.until(() => B.w().breach, 6); M.advance(1.5);
+      const x = {beside, how, t, acts: R.watch.men.acts.size, step: +Math.hypot(r.p.x - from[0], r.p.z - from[1]).toFixed(2)};
+      B.arm(false); M.advance(8); return x;
+    });
+    log('a carbine out beside a truck', a);
+    check('beside a truck they step back too', a.beside > 0 && a.t != null && a.acts > 0 && a.step > 0.3, a);
+    const b = await ev(() => {
+      const B = window.__bot, {M, R, g} = B; B.start('arms_armoury');
+      const f = g.frames.garrison, real = R.vehicles, def = R.data.vehicles.truck, acts = R.folk.road.acts, away = f.toSys([0, 0, 900]);
+      g.body.pos = [-3, 0.05, 6]; g.body.vel = [0, 0, 0]; M.advance(0.3);
+      // A truck of the bot's own: it goes where it is told and stops for nobody.
+      const car = {id: 'bot', idx: 999, kind: 'truck', pos: away, q: f.q.slice(), v: 0, vel: [0, 0, 0], flags: 1, def, d: 40, driver: 1, m: {colliders: []}};
+      R.vehicles = Object.create(real, {cars: {get: () => [...real.cars, car]}});
+      const gapTo = (r, x, z) => Math.hypot(Math.max(0, Math.abs(r.p.x - x) - def.wid / 2), Math.max(0, Math.abs(r.p.z - z) - def.len / 2));
+      const drive = (r, x, from, to, v) => {
+        let gap = 1e9, heeded = false; const at = [r.p.x, r.p.z];
+        for (let z = from; z > to; z -= v * 0.05) {
+          car.pos = f.toSys([x, 0, z]); car.vel = f.dirToSys([0, 0, -v]); M.advance(0.05); B.show();
+          gap = Math.min(gap, gapTo(r, x, z)); heeded ||= acts.has(r);
+        }
+        car.pos = away; car.vel = [0, 0, 0];
+        const t = B.until(() => !acts.has(r), 15, B.show);
+        return {gap: +gap.toFixed(2), heeded, t, off: +Math.hypot(r.p.x - at[0], r.p.z - at[1]).toFixed(2), way: !!r.p.way};
+      };
+      const post = R.folk.find('garrison/guard_gate_2'), round = R.folk.find('garrison/guard_yard'), out = {};
+      out.post = drive(post, post.p.x, 80, 10, 8);
+      B.show(); out.wait = B.until(() => round.p.x > 8.2 && round.p.x < 9 && Math.sin(round.p.yaw) > 0.5, 90, B.show);
+      out.round = drive(round, 4, 54, 0, 8);
+      // One that stands on the round.
+      let box = {type: 'obb', x: 4, z: 29, hx: def.wid / 2, hz: def.len / 2, cos: 1, sin: 0, y0: 0, y1: 3, id: 'car:bot'}, near = 1e9, low = 1e9, high = -1e9;
+      R.ground.addColliders((x0, z0, x1, z1, fr) => (fr === f && box ? [box] : null));
+      B.until(() => round.p.x > 12, 90, B.show);
+      for (let t = 0; t < 60; t += 0.1) { M.advance(0.1); B.show(); near = Math.min(near, gapTo(round, 4, 29)); low = Math.min(low, round.p.x); high = Math.max(high, round.p.x); }
+      out.stands = {near: +near.toFixed(2), low: +low.toFixed(1), high: +high.toFixed(1)};
+      box = null; R.vehicles = real;
+      return out;
+    });
+    log('a truck comes', b);
+    check('who stands where it goes is out of its way in time and comes back', b.post.heeded && b.post.gap > 0.3 && b.post.t != null && b.post.off < 0.1, b.post);
+    check('who walks waits until it is by and goes on', b.wait != null && b.round.heeded && b.round.gap > 0.3 && b.round.t != null && b.round.way, b.round);
+    check('before one that stands he turns round', b.stands.near > 0.1 && b.stands.low > 4 && b.stands.high > 15, b.stands);
   });
 });

@@ -18,6 +18,7 @@ import {crowds, DEAD, POSES} from '../people.mjs';
 import {SHOTS, out as soundOut, tone, burst} from '../audio/shots.mjs';
 import {dist} from '../game/math.mjs';
 import './folk/wear.mjs';
+import {createCarSense} from './folk/cars.mjs';
 
 const TAU = Math.PI * 2, SIT = POSES.indexOf('sit');
 /** So far round the eyes the core is told of those who move, m; so often while a weapon is out, s. */
@@ -173,12 +174,14 @@ export function createFolk(R) {
     return out;
   });
 
+  const road = createCarSense(R, {byPlace, hold, free});
   const at = (place, x, z, look, hint = 0) => ({place, x, z, look, hint});
   return {
-    all, add, tell, lying, sync, hold, free,
+    all, add, tell, lying, sync, hold, free, road,
     find: (key, id = null) => all.get(id == null ? key : `${key}/${id}`) ?? all.get(id) ?? null,
     step(dt) {
       sync();
+      road.step(dt);
       const h = R.hands?.held?.();
       if ((ARMED.has(h?.kind) || R.vehicles?.riding) && g.t - told > EACH) tell();
       if (!touched.size) return;

@@ -53,7 +53,12 @@ The page says nothing about the bodies of NPCs; here they work the same way.
    seconds are one deed under its gravest name. Things on a dead one belong to the
    organisation of the place, so taking them is a theft if somebody sees it. In a fight
    for one's own life nobody asks about a stray bolt. The dead report nothing.
-7. **The place does not stay empty.** A body goes when nobody looks and after three
+7. **They mind the wheels.** Who strolls through a yard waits until a moving vehicle has
+   gone by and turns back before one that stands on the way; who stands where it goes gets
+   out of its way and comes back. They look two and a half seconds ahead of it, not
+   through walls. It is a step for the eyes (`src/region/folk/cars.mjs`), the core hears of
+   it as of every walker. Who turns the wheel at somebody late still meets them.
+8. **The place does not stay empty.** A body goes when nobody looks and after three
    minutes at the earliest; after four and a half somebody else stands there, with another
    name and other colours. No list of names grows: the number of the person is in the seed.
 
@@ -61,7 +66,9 @@ The page says nothing about the bodies of NPCs; here they work the same way.
 
 - A shot across a hall has a price now: whoever stands in its line is hit.
 - The convoy's bot of the tests ran over a worker in a yard, which is a murder now; its way
-  ends before the yard. Drivers of trucks brake for people as before (ADR 0085).
+  ends before the yard. Drivers of trucks brake for people as before (ADR 0085). The bot
+  of the freights was arrested at «Кордон» for the guard on his round, who walked under
+  its truck: that is what point 7 is for.
 - A death of a seller leaves the counter without an answer for some minutes. Who sells or
   serves by a person asks `folk_there(place, id)`.
 - Clothes can be taken, stored and sold, not worn: the player has one suit. Wearing them
