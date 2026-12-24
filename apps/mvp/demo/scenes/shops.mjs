@@ -13,19 +13,20 @@ const till = (p, id) => { const s = p.R.data.shops.shops.find((x) => x.id === id
 const look = ['apps/mvp/src/region/shops.mjs', 'apps/mvp/src/region/shops', 'crates/cascade-core/src/mvp/region/shops.rs', 'crates/cascade-core/data/mvp-shops.json', 'apps/mvp/src/region/hands'];
 export default {
   title: 'Магазины',
+  s: 5, // about so many seconds, for the grouping
   look,
   tests: [
     {
-      id: 'noodles', name: 'Лапша: взять, шагнуть назад, заплатить, съесть — и никто не зовёт вором', start: 'shop-city-food',
+      id: 'noodles', name: 'Лапша: взять, шагнуть назад, заплатить, съесть — и никто не зовёт вором', start: 'shop-ring-noodle',
       play(p) {
-        p.until('на прилавке есть лапша', () => goods(p, 'city_food', 'noodles'), 3);
-        const it = goods(p, 'city_food', 'noodles'), w = p.money();
+        p.until('на прилавке есть лапша', () => goods(p, 'ring_noodle', 'noodles'), 3);
+        const it = goods(p, 'ring_noodle', 'noodles'), w = p.money();
         p.take(it.id, 'лапша');
         const b = p.at(), n = [p.g.body.yaw]; p.hold('KeyS', 0.35); p.wait(0.6);
         p.must('шаг назад от прилавка ещё не кража', !p.R.st.law.crimes?.length && !p.hand()?.stolen && owed(p) > 0, p.visor().join(' / '));
         p.walk([[b[0], b[2]]], {tol: 0.12}); p.g.body.yaw = n[0];
         const due = owed(p);
-        p.button('till:city_food', 'оплатить');
+        p.button('till:ring_noodle', 'оплатить');
         p.must('касса взяла цену с полки, долга нет', w - p.money() === due && !owed(p), `ушло ${w - p.money()}, должно было ${due}, осталось должно ${owed(p)}`);
         p.press('KeyF', 3.4); p.still(12);
         p.must('лапша съедена', p.hand()?.kind !== 'noodles', p.hand()?.name);

@@ -1,6 +1,7 @@
 // Scene 4: freight and work.
 export default {
   title: 'Груз и работа',
+  s: 9, // about so many seconds, for the grouping
   look: ['apps/mvp/src/work', 'apps/mvp/src/region/net', 'apps/mvp/src/region/vehicles.mjs', 'apps/mvp/src/region/cars', 'crates/cascade-core/src/mvp/economy.rs'],
   tests: [
     {

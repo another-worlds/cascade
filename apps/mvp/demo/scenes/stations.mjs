@@ -3,6 +3,7 @@ const screens = (p, place) => p.M.places[place].terminals.map((t) => { const l =
 const shops = (p, place, ring) => (p.R?.data.shops?.shops ?? []).filter((s) => s.place === place && /^ring/.test(s.id) === ring).map((s) => [`к магазину ${s.id}`, s.stand.at]);
 export default {
   title: 'Станции',
+  s: 13, // about so many seconds, for the grouping
   look: ['apps/mvp/src/places.mjs', 'apps/mvp/src/ringcity.mjs', 'apps/mvp/src/dock.mjs', 'apps/mvp/src/belt.mjs', 'apps/mvp/src/outpost.mjs', 'apps/mvp/models', 'crates/cascade-core/data/mvp-places.json'],
   tests: [
     {

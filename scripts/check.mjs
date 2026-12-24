@@ -287,32 +287,38 @@ async function bots(list) {
     if (apart.every((x) => x.ok)) tell(r);
   }));
 }
-/** The demo tests: every scene in a process of its own; what is red speaks in the player's words (ADR 0101). */
+/**
+ * The demo tests; what is red speaks in the player's words (ADR 0101). The scenes share four pages:
+ * measured, that takes as long as a page for each (32 and 34 s) and half the memory.
+ */
 async function demo(only) {
-  const report = await import(pathToFileURL(join(DEMO, 'report.mjs')).href), all = report.pick(await report.tests(), only);
-  for (const n of only) if (!all.some((t) => t.id === n || t.scene === n)) die(`no scene and no test «${n}» in apps/mvp/demo/scenes: ${[...new Set((await report.tests()).flatMap((t) => [t.scene, t.id]))].join(', ')}`);
+  const report = await import(pathToFileURL(join(DEMO, 'report.mjs')).href), every = await report.tests(), all = report.pick(every, only);
+  for (const n of only) if (!all.some((t) => t.id === n || t.scene === n)) die(`no scene and no test «${n}» in apps/mvp/demo/scenes: ${[...new Set(every.flatMap((t) => [t.scene, t.id]))].join(', ')}`);
   const dist = await page();
   if (!dist) return;
   mkdirSync(join(OUT, 'demo'), {recursive: true});
-  const bytes = hashOf(dist), scenes = [...new Set(all.map((t) => t.scene))], runner = join(DEMO, 'run.mjs'), left = [];
-  await Promise.all(scenes.map((scene) => {
-    const list = all.filter((t) => t.scene === scene), id = `demo:${scene}`, json = join(OUT, 'demo', `${scene}.json`);
-    const key = sha('demo', bytes, process.version, list.map((t) => t.id).join(), ...[...closure(runner), join(DEMO, 'scenes', `${scene}.mjs`)].map((x) => readFileSync(x)));
+  const bytes = hashOf(dist), runner = join(DEMO, 'run.mjs'), left = [], old = [], groups = [];
+  const scenes = [...new Set(all.map((t) => t.scene))].map((n) => { const list = all.filter((t) => t.scene === n); return {n, list, s: list.reduce((x, t) => x + t.s, 0)}; }).sort((x, y) => y.s - x.s);
+  for (const x of scenes) { const to = groups.length < 4 ? null : groups.reduce((p, q) => (q.s < p.s ? q : p)); if (to) { to.names.push(x.n); to.list.push(...x.list); to.s += x.s; } else groups.push({names: [x.n], list: x.list, s: x.s}); }
+  await Promise.all(groups.map(({names: its, list}) => {
+    const id = `demo:${its.join('+')}`, json = join(OUT, 'demo', `${its.join('+')}.json`);
+    const key = sha('demo', bytes, process.version, list.map((t) => t.id).join(), ...[...closure(runner), ...its.map((n) => join(DEMO, 'scenes', `${n}.mjs`))].map((x) => readFileSync(x)));
     rmSync(json, {force: true});
     return once(id, key, () => run(id, process.execPath, ['--enable-source-maps', runner, dist, `--only=${list.map((t) => t.id).join()}`, `--json=${json}`, ...(opt.dist ? ['--foreign'] : [])], {limit: 180}), (r) => {
       const said = existsSync(json) ? JSON.parse(readFileSync(json, 'utf8')) : null;
-      left.push(...said?.left ?? []);
+      left.push(...said?.left ?? []); old.push(...said?.old ?? []);
       if (r.ok) { rows.push(r); return r; }
       // It hangs or the process has died: the last test it named was the one.
-      const last = [...readFileSync(r.log, 'utf8').matchAll(/^… (.+)$/gm)].at(-1)?.[1], t = list.find((x) => x.id === last) ?? {...list[0], id: scene, name: `Сцена «${list[0].title}» открывается`};
-      const reds = said?.reds ?? [{id: t.id, whose: 'unclear', what: 'тест не кончается', text: report.words({test: t, whose: 'unclear', what: r.late ? `тест завис: сцена остановлена через ${r.s} с` : 'процесс с игрой упал', instead: 'игра или тест попали в бесконечный цикл или кончилась память; тесты сцены после него не сыграны'}, {...report.stateOf(), foreign: Boolean(opt.dist)})}];
+      const last = [...readFileSync(r.log, 'utf8').matchAll(/^… (.+)$/gm)].at(-1)?.[1], t = list.find((x) => x.id === last) ?? {...list[0], id: its[0], name: `Сцена «${list[0].title}» открывается`};
+      const reds = said?.reds ?? [{id: t.id, whose: 'unclear', what: 'тест не кончается', text: report.words({test: t, whose: 'unclear', what: r.late ? `тест завис: остановлен через ${r.s} с` : 'процесс с игрой упал', instead: `игра или тест попали в бесконечный цикл или кончилась память; тесты после него не сыграны (сцены ${its.join(', ')})`}, {...report.stateOf(), foreign: Boolean(opt.dist)})}];
       r.why = reds.map((x) => `FAIL ${x.id} ${x.whose}: ${x.what}`); r.old = r.why.every((l) => before.demo?.includes(plain(l)));
       rows.push(r); console.log(`${r.old ? 'old red' : 'RED'}  ${id} (${r.s} s)  ${relative(ROOT, r.log).replaceAll('\\', '/')}\n\n${reds.map((x) => x.text).join('\n\n')}\n`);
       return r;
     }, 1e3);
   }));
   if (left.length) console.log(`demo tests not played, this branch has no such places: ${left.join(', ')}`);
-  tests += all.length;
+  if (old.length) console.log(`old red demo tests, they have never passed in this branch: ${old.map((x) => `${x.id} (${x.what})`).join('; ')}`);
+  tests += all.length - left.length;
 }
 let tests = 0;
 /** The first day by the route bot, the day of the late station, the hangar: as CI plays them. */

@@ -2,6 +2,7 @@
 const crimes = (p) => { p.R.refresh(); return (p.R.st.law.crimes ?? []).filter((c) => !c.closed); };
 export default {
   title: 'Закон и тюрьма',
+  s: 13, // about so many seconds, for the grouping
   look: ['apps/mvp/src/region/law', 'apps/mvp/src/region/watch', 'crates/cascade-core/src/mvp/region/law.rs', 'crates/cascade-core/src/mvp/region/watch.rs', 'crates/cascade-core/data/mvp-law.json', 'crates/cascade-core/data/mvp-watch.json'],
   tests: [
     {
@@ -23,7 +24,8 @@ export default {
         const r = p.R.folk.find('hub/hub_loader_man');
         p.given('у дока стоит грузчик', !!r);
         const from = [r.p.x, r.p.z];
-        p.goTo([r.p.x - 3, r.p.z + 1], {near: 0.6});
+        p.put([r.p.x - 3, r.y + 0.05, r.p.z + 1]);
+        p.given('рядом с грузчиком стоит грузовик', p.g.frame.colliders(r.p.x - 2, r.p.z - 2, r.p.x + 2, r.p.z + 2).some((c) => c.type === 'obb'));
         p.look({in: 'hub', at: [r.p.x, r.y + 1.4, r.p.z]});
         p.press('Digit2'); p.wait(0.8); p.R.refresh();
         p.must('карабин в руках', !!p.R.st.watch.drawn, p.hand()?.name);
@@ -52,15 +54,16 @@ export default {
       },
     },
     {
-      id: 'prison-grate', name: 'Решётка в душевой откручивается, пока ревёт насос', start: 'prison-grate', look: ['apps/mvp/src/region/prison', 'apps/mvp/src/region/prison.mjs', 'crates/cascade-core/src/mvp/region/prison.rs', 'crates/cascade-core/data/mvp-prison.json'],
+      id: 'prison-grate', name: 'Винт решётки в душевой откручивается, пока ревёт насос', start: 'prison-grate', look: ['apps/mvp/src/region/prison', 'apps/mvp/src/region/prison.mjs', 'crates/cascade-core/src/mvp/region/prison.rs', 'crates/cascade-core/data/mvp-prison.json'],
       play(p) {
-        const S = () => { p.R.refresh(); return p.R.st.prison; };
-        p.given('игрок у решётки, она закрыта', !S().grate.open);
+        const S = () => { p.R.refresh(); return p.R.st.prison; }, done = () => S().screws.filter((k) => k >= 1).length;
+        p.given('игрок у решётки, все винты на месте', !S().grate.open && !done());
         p.look({in: 'prison', at: [-46, -7.3, -39.2]});
-        p.until('насос ревёт', () => S().pump.loud && S().pump.left_s > 6, 60);
+        p.until('насос ревёт', () => S().pump.loud && S().pump.left_s > 8, 60);
         p.M.input({KeyE: true});
-        p.until('решётка снята за один рёв насоса', () => S().grate.open, 19);
+        p.until('первый винт вышел', done, 7);
         p.M.input({KeyE: false});
+        p.must('никто не услышал', !S().alarm, S().alarm);
       },
     },
     {

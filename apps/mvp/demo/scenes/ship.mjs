@@ -1,6 +1,7 @@
 // Scene 2: the way to the ship and the flight. MODE: 0 landed, 1 flight, 2 spool, 3 calibration, 4 travel.
 export default {
   title: 'Путь к кораблю и полёт',
+  s: 11, // about so many seconds, for the grouping
   look: ['apps/mvp/src/ship.mjs', 'apps/mvp/src/cockpit', 'apps/mvp/src/game/play.mjs', 'crates/cascade-core/src/mvp/flight.rs', 'crates/cascade-core/src/mvp/near.rs', 'crates/cascade-core/src/mvp/atc.rs'],
   tests: [
     {
@@ -16,12 +17,12 @@ export default {
     {
       id: 'take-off', name: 'Взлёт с поворотом из любого ангара не бьёт корабль', start: 'belt-pad-1-seat',
       play(p) {
-        for (const id of ['belt-pad-1-seat', 'station-hangar-1-pad-seat', 'city-hangar-1-pad-seat']) {
+        for (const [id, turn, roll] of [['belt-pad-1-seat', {dx: 12}], ['belt-pad-1-seat', {dy: 8}], ['station-hangar-1-pad-seat', {dx: 20, dy: 8}], ['city-hangar-1-pad-seat', {}, 'KeyE']]) {
           p.start(id);
           const whole = p.hull();
-          p.M.input({Space: true});
-          for (let i = 0; i < 40; i++) { p.M.input({dx: 12}); p.M.advance(0.05); }
-          p.M.input({Space: false}); p.wait(1.5);
+          p.M.input({Space: true, ...(roll ? {[roll]: true} : {})});
+          for (let i = 0; i < 40; i++) { p.M.input(turn); p.M.advance(0.05); }
+          p.M.input({Space: false, ...(roll ? {[roll]: false} : {})}); p.wait(1.5);
           p.must(`корабль взлетел (${id})`, p.G.ship.mode === 1, `режим ${p.G.ship.mode}`);
           p.must(`корабль цел (${id})`, p.hull() >= whole, `худшая часть ${p.hull()} из ${whole}`);
         }

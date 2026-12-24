@@ -1,6 +1,7 @@
 // Scene 1: the flat and the city.
 export default {
   title: 'Квартира и город',
+  s: 9, // about so many seconds, for the grouping
   look: ['apps/mvp/src/home.mjs', 'apps/mvp/src/lorville.mjs', 'apps/mvp/src/places.mjs', 'apps/mvp/models/hub.json', 'apps/mvp/models/lorville.json', 'crates/cascade-core/data/mvp-places.json'],
   tests: [
     {

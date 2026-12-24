@@ -1,11 +1,12 @@
 // Scene 6: the rover is mended and made better.
 export default {
   title: 'Ремонт вездехода',
-  look: ['apps/mvp/src/region/forge', 'apps/mvp/src/region/diag', 'apps/mvp/src/region/nodes', 'apps/mvp/src/region/squads', 'crates/cascade-core/src/mvp/region/forge', 'crates/cascade-core/src/mvp/region/diag', 'crates/cascade-core/data/mvp-forge', 'crates/cascade-core/data/mvp-nodes'],
+  s: 9, // about so many seconds, for the grouping
+  look: ['apps/mvp/src/region/forge', 'apps/mvp/src/region/diag', 'apps/mvp/src/region/index.mjs', 'apps/mvp/src/region/nodes', 'apps/mvp/src/region/squads', 'crates/cascade-core/src/mvp/region/forge', 'crates/cascade-core/src/mvp/region/diag', 'crates/cascade-core/data/mvp-forge', 'crates/cascade-core/data/mvp-nodes'],
   tests: [
     {
       id: 'module-on-rover', name: 'Готовый модуль ставится на вездеход и снимается', start: 'forge_fit',
-      look: ['apps/mvp/src/region/forge', 'apps/mvp/src/region/diag', 'crates/cascade-core/src/mvp/region/forge', 'crates/cascade-core/data/mvp-forge.json', 'crates/cascade-core/data/mvp-nodes.json'],
+      look: ['apps/mvp/src/region/forge', 'apps/mvp/src/region/diag', 'apps/mvp/src/region/index.mjs', 'crates/cascade-core/data/mvp-forge.json', 'crates/cascade-core/data/mvp-nodes.json'],
       play(p) {
         const F = p.R.forge, on = () => { p.R.refresh(); return p.R.st.forge.fitted; };
         const car = p.R.st.vehicles.find((x) => x.owner === 'player')?.id ?? p.R.vehicles.near(p.R.eyeDir().eye, 6)[0]?.id;
@@ -42,6 +43,20 @@ export default {
       },
     },
     {
+      id: 'unit-on-its-body', name: 'Сломанный узел висит на той машине, которую видно', start: 'forge_node_wheel', look: ['apps/mvp/src/region/forge/repair.mjs', 'apps/mvp/src/region/vehicles.mjs', 'apps/mvp/src/region/vehicle-models.mjs'],
+      play(p) {
+        // The same spare vehicle comes back as another kind: that is what the starts one after another do.
+        for (const id of ['forge_node_wheel', 'forge_node_cooler', 'forge_node_gun']) {
+          p.start(id); p.wait(0.3);
+          for (const x of p.R.forge.repair.cases.values()) {
+            const body = p.R.vehicles.byId(x.car)?.m.group;
+            let o = x.root; while (o && o !== body) o = o.parent;
+            p.must(`узел ${x.id} на своей машине (${id})`, !!o, 'он остался на прежнем кузове, игрок его не видит');
+          }
+        }
+      },
+    },
+    {
       id: 'cooler-by-hand', name: 'К охлаждению вездехода можно присесть, открыть крыло и встать', start: 'diag_kit', look: ['apps/mvp/src/region/diag', 'crates/cascade-core/src/mvp/region/diag.rs', 'crates/cascade-core/data/mvp-diag.json', 'apps/mvp/vehicles'],
       play(p) {
         const L = p.R.diag.engine, eye = p.G.eyeWorld(), far = (y) => Math.hypot(...L.middle(y).map((v, i) => v - eye[i])), x = [...L.all.values()].sort((a, b) => far(a) - far(b))[0];
@@ -66,14 +81,16 @@ export default {
       },
     },
     {
-      id: 'range', name: 'На тире карабин попадает в мишень, и это не преступление', start: 'forge_range', look: ['apps/mvp/src/region/forge/range.mjs', 'apps/mvp/src/region/forge/targets.mjs', 'crates/cascade-core/src/mvp/region/forge', 'apps/mvp/src/work/fight.mjs'],
+      id: 'range', name: 'На тире карабин попадает в ближнюю и дальнюю мишень, и это не преступление', start: 'forge_range', look: ['apps/mvp/src/region/forge/range.mjs', 'apps/mvp/src/region/forge/targets.mjs', 'crates/cascade-core/src/mvp/region/forge', 'apps/mvp/src/work/fight.mjs'],
       play(p) {
-        const st = () => { p.R.refresh(); return p.R.st.forge.range; }, n = st().hits ?? 0;
+        const st = () => { p.R.refresh(); return p.R.st.forge.range; };
         if (!p.W.fight.carbine) { p.press('Digit2'); p.wait(0.8); }
         p.must('2 берёт карабин в руки', p.W.fight.carbine, `в руке ${p.hand()?.name ?? 'пусто'}`);
-        for (let i = 0; i < 3; i++) { p.look({in: 'works', at: [68.38, 1.4, -58.2]}); p.M.input({Mouse2: true}); p.wait(0.5); p.press('Mouse0', 0.05); p.wait(0.45); }
-        p.M.input({Mouse2: false}); p.wait(0.2);
-        p.must('три выстрела — три попадания', st().hits - n >= 3, `попаданий ${st().hits - n}, выстрелов ${st().fired}`);
+        for (const [far, at] of [[28, [68.38, 1.4, -58.2]], [8, [48.6, 1.42, -59.75]]]) {
+          for (let i = 0; i < 2; i++) { p.look({in: 'works', at}); p.M.input({Mouse2: true}); p.wait(0.5); p.press('Mouse0', 0.05); p.wait(0.45); }
+          p.M.input({Mouse2: false}); p.wait(0.2);
+          p.must(`оба выстрела на ${far} м попали`, st().fired >= 2 && st().hits === st().fired, `попаданий ${st().hits}, выстрелов ${st().fired}`);
+        }
         p.must('за стрельбу в тире не ищут', !Object.values(p.R.st.law?.wanted ?? {}).some((x) => Number(x) > 0), p.R.st.law?.wanted);
       },
     },

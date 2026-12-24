@@ -892,13 +892,15 @@ node apps/mvp/tools/jumps.mjs /tmp/mvp /tmp/jumps --shots=0    # только п
 ## Боты: как запустить
 
 Все проверки запускает одна команда из корня репозитория
-([ADR 0100](../../docs/decisions/0100-one-command-for-the-checks.md)): она сама
+([ADR 0100](../../docs/decisions/0100-one-command-for-the-checks.md),
+[0101](../../docs/decisions/0101-a-light-set-for-the-demo.md)): она сама
 собирает страницу, сама выбирает ботов по тому, что изменилось, и играет их в
 Node рядом друг с другом.
 
 ```sh
 node scripts/check.mjs                      # после правки
-node scripts/check.mjs push                 # перед отправкой ветки
+node scripts/check.mjs demo                 # лёгкий набор демо: что получает игрок в семи сценах (demo/README.md)
+node scripts/check.mjs push                 # перед отправкой ветки, набор демо внутри
 node scripts/check.mjs full                 # перед слиянием веток и показом сборки
 node scripts/check.mjs route-hands:box      # один бот или его часть
 node scripts/check.mjs --list               # что запустится и почему

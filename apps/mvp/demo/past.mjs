@@ -8,7 +8,7 @@
 //                                                       which change broke it, by halves; the good end
 //                                                       is the last commit where it passed on this computer
 import {execFileSync, spawnSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, rmSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -20,7 +20,9 @@ const run = (cmd, argv, o = {}) => { const r = spawnSync(cmd, argv, {cwd: ROOT, 
 /** The page of a repository folder `root` into `out`; the packages may lie in another copy. Errors name the files of the source. */
 export async function bundle(root, out, modules = root) {
   const mvp = join(root, 'apps/mvp'), own = join(modules, 'apps/mvp');
-  await createRequire(join(own, 'package.json'))('esbuild').build({absWorkingDir: mvp, nodePaths: [join(own, 'node_modules')], entryPoints: ['src/main.mjs'], bundle: true, format: 'esm', minify: true, sourcemap: true, sourcesContent: false, target: 'es2022', loader: {'.glb': 'file', '.bin': 'file', '.webp': 'file'}, assetNames: 'models/[name]-[hash]', outfile: join(out, 'main.js'), logLevel: 'silent',
+  // The models lay inside the page once, now beside it: as the build of that commit had it.
+  const lay = ['package.json', 'build.sh'].some((f) => existsSync(join(mvp, f)) && /loader:\.glb=binary/.test(readFileSync(join(mvp, f), 'utf8'))) ? 'binary' : 'file';
+  await createRequire(join(own, 'package.json'))('esbuild').build({absWorkingDir: mvp, nodePaths: [join(own, 'node_modules')], entryPoints: ['src/main.mjs'], bundle: true, format: 'esm', minify: true, sourcemap: true, sourcesContent: false, target: 'es2022', loader: {'.glb': lay, '.bin': lay, '.webp': lay}, assetNames: 'models/[name]-[hash]', outfile: join(out, 'main.js'), logLevel: 'silent',
     // Some old commits import a picture that came with a later one: nobody looks at it here.
     plugins: [{name: 'lost pictures', setup(b) { b.onResolve({filter: /\.(webp|png|jpg)$/}, (a) => (existsSync(join(a.resolveDir, a.path)) ? null : {path: a.path, namespace: 'lost'})); b.onLoad({filter: /./, namespace: 'lost'}, () => ({contents: 'export default ""', loader: 'js'})); }}]});
   cpSync(join(mvp, 'index.html'), join(out, 'index.html'));
@@ -32,7 +34,7 @@ export async function pageOf(commit) {
   // Always the same folder: cargo knows it, and only what differs is built.
   rmSync(tree, {recursive: true, force: true}); mkdirSync(tree, {recursive: true}); mkdirSync(join(OUT, 'core'), {recursive: true});
   const tar = join(OUT, 'tree.tar');
-  run('git', ['archive', '--format=tar', `--output=${tar}`, sha, ...git('ls-tree', '--name-only', sha, 'apps/mvp/', 'crates', 'schema', 'Cargo.toml', 'Cargo.lock').split('\n').filter((f) => /(src|models|vehicles|index\.html|crates|schema|Cargo\.\w+)$/.test(f))]);
+  run('git', ['archive', '--format=tar', `--output=${tar}`, sha, ...git('ls-tree', '--name-only', sha, 'apps/mvp/', 'crates', 'schema', 'Cargo.toml', 'Cargo.lock').split('\n').filter((f) => /(src|models|vehicles|index\.html|package\.json|build\.sh|crates|schema|Cargo\.\w+)$/.test(f))]);
   run('tar', ['-xmf', 'tree.tar', '-C', 'tree'], {cwd: OUT}); rmSync(tar, {force: true});
   const rust = ['crates', 'Cargo.lock', 'Cargo.toml'].map((f) => git('rev-parse', `${sha}:${f}`).slice(0, 10)).join('-'), core = join(OUT, 'core', rust);
   if (!existsSync(core)) {

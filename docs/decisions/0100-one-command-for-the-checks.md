@@ -4,6 +4,10 @@ Date: 2026-12-24. Status: built on the branch `claude/2026-12-24-light-checks`, 
 gameplay branch. Alex asked for it on 2026-12-24 («Максимально облегчи и оптимизируй все
 проверки для всех сессий»); the answer is the agent's, he has not looked.
 
+**Changed the same day by [ADR 0101](0101-a-light-set-for-the-demo.md):** before a push the demo
+tests and the short parts of the touched systems play; the whole bots, and one part of every
+system on every push (points 2 and 3), are left to `full`.
+
 The command is `scripts/check.mjs`, its table `scripts/checks.mjs`. The practice behind it is
 [ПВ-053](../research/2026-12-24-light-checks.md). It stands on
 ADR 0065 of the gameplay branch: bots play the built page in Node.

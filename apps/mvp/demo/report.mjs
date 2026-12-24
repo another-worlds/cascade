@@ -24,7 +24,7 @@ export async function tests() {
     const {default: s} = await import(pathToFileURL(join(dir, f)).href), scene = f.slice(0, -4);
     for (const t of s.tests) {
       if (seen.has(t.id)) throw new Error(`два теста зовутся ${t.id}`);
-      seen.add(t.id); out.push({...t, scene, title: s.title, look: t.look ?? s.look});
+      seen.add(t.id); out.push({...t, scene, title: s.title, s: s.s / s.tests.length, look: t.look ?? s.look});
     }
   }
   return out;
@@ -34,13 +34,26 @@ export const pick = (all, only) => (only?.length ? all.filter((t) => only.includ
 
 // ---------------------------------------------------------------- the memory of what passed
 
-const file = (id) => join(MEMORY, `${id}.json`);
-export const greens = (id) => { try { return JSON.parse(readFileSync(file(id), 'utf8')); } catch { return {}; } };
+const file = (id) => join(MEMORY, `${id}.json`), read = (id) => { try { return JSON.parse(readFileSync(file(id), 'utf8')); } catch { return {}; } };
+export const greens = (id) => read(id);
 /** The test passed on this commit. */
 export function remember(id, commit) {
   mkdirSync(MEMORY, {recursive: true});
   const all = Object.entries({...greens(id), [commit]: new Date().toISOString()}).sort((a, b) => (a[1] < b[1] ? 1 : -1)).slice(0, 60);
   writeFileSync(file(id), JSON.stringify(Object.fromEntries(all), null, 1));
+}
+/** The test was red on this commit, and how. */
+export function rememberRed(id, commit, what) { mkdirSync(MEMORY, {recursive: true}); writeFileSync(file(`${id}.red`), JSON.stringify(Object.fromEntries([[commit, what], ...Object.entries(read(`${id}.red`)).filter(([c]) => c !== commit)].slice(0, 60)), null, 1)); }
+/**
+ * A red that this branch has always had: the test has never passed on a commit
+ * behind this one, and it was red in the same way on one that is on the server
+ * already. So a branch without a repair of its neighbour is not red for ever,
+ * and what a session breaks itself is never called old: there it had passed.
+ */
+export function oldRed(id, commit, what) {
+  const has = read(`${id}.red`);
+  if (!Object.values(has).includes(what) || lastGreen(id, commit)) return null;
+  return git('rev-list', '--max-count=5000', commit).find((c) => has[c] === what && git('branch', '-r', '--contains', c).length) ?? null;
 }
 /** The commit of the page that is played, and whether the page is exactly it. */
 export function stateOf(commit) {
@@ -84,10 +97,10 @@ export function words(r, state) {
     ...(at ? [`  Где: ${at.place}${at.seated ? `, ${at.seated}` : ''}, у [${at.pos.join(', ')}], ${at.s} с от начала`, `  В руках: ${at.hands}. Визор: ${at.visor}`, ...(at.refused ? [`  Последний отказ игры: ${at.refused}`] : [])] : []),
     ...(r.alone ? [`  ${r.alone}`] : []),
     // A test that starts from a wrong place says nothing of the game: no commit is blamed for it.
-    ...(r.whose === 'test' ? [`  Чинить: apps/mvp/demo/scenes/${t.scene}.mjs, тест ${t.id}. Об игре он сейчас ничего не говорит.`]
+    ...(r.whose === 'test' ? [`  Чинить: ${r.step ? `apps/mvp/${r.step}` : `apps/mvp/demo/scenes/${t.scene}.mjs`}, тест ${t.id}. Об игре он сейчас ничего не говорит.`]
       : [...after(t, look, state).map((l) => `  ${l}`), `  Куда смотреть: ${[...new Set([...(r.src ? [r.src] : []), ...t.look])].join(', ')}`]),
-    `  Повторить: node scripts/check.mjs demo:${t.id}${t.start ? ` · своими глазами: index.html?debug&jump=${t.start}` : ''}`,
-    ...(r.whose === 'test' ? [] : [`  Найти правку точно: node apps/mvp/demo/past.mjs --when=${t.id}`]),
+    `  Повторить: node scripts/check.mjs demo:${t.id}${r.step && r.whose !== 'test' ? ` (шаг теста: apps/mvp/${r.step})` : ''}${t.start ? ` · своими глазами: index.html?debug&jump=${t.start}` : ''}`,
+    ...(r.whose === 'test' || state.foreign ? [] : lastGreen(t.id, state.commit) ? [`  Найти правку точно: node apps/mvp/demo/past.mjs --when=${t.id}`] : [`  Было ли так до вас: node apps/mvp/demo/past.mjs origin/ваша-ветка ${t.id}`]),
   ];
   return lines.join('\n');
 }

@@ -108,7 +108,7 @@ export function createPlayer() {
     // ---------------------------------------------------------------- feet
 
     /** The test begins on another spot of the place than its start: only before the first step, never instead of a way. */
-    put(pos) { g.body.pos = pos.slice(); g.body.vel = [0, 0, 0]; p.wait(0.3); },
+    put(pos) { g.body.pos = pos.slice(); g.body.vel = [0, 0, 0]; p.wait(0.3); M.liveFrame(); p.wait(0.1); },
 
     /** Where the feet are, in the metres of the place. */
     at: () => g.body.pos.slice(),
