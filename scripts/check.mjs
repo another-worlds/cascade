@@ -101,6 +101,12 @@ function choose(files) {
 }
 // A name in the table that no bot answers to is found now, not on the day its file is touched.
 for (const id of [...EVERY, ...AREAS.flatMap((a) => [...a.quick, ...a.bots])]) play(id);
+// Neither is a part forgotten: those a bot names in its usage and asks for in its text.
+for (const [bot, b] of Object.entries(BOTS)) if (b.parts) {
+  const text = readFileSync(join(TOOLS, `${bot}.mjs`), 'utf8'), has = Object.keys(partsOf(b));
+  const names = [...[...text.matchAll(new RegExp(`--${b.key ?? 'only'}=([a-z][\\w,|-]+)`, 'g'))].flatMap((m) => m[1].split(/[,|]/)), ...[...text.matchAll(/(?<![.\w])(?:part|on|only|want)\('([a-z][\w-]*)'/g)].map((m) => m[1])];
+  for (const n of names) if (n && !has.some((p) => p === n || p.startsWith(`${n}-`))) die(`${bot}.mjs has a part «${n}» that scripts/checks.mjs does not know`);
+}
 
 // ---------- one set of slots for the machine ----------
 
