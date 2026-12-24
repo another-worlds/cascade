@@ -7,7 +7,8 @@
 //   node scripts/check.mjs route-hands:box route-law    these by name
 //
 //   --list         say what would run and why, run nothing
-//   --since=REF    the change begins at REF (the default: what no remote branch holds yet, and what is not committed)
+//   --since=REF    the change begins at REF (the default: after a change what is not committed, or else
+//                  the last commit; before a push all that no remote branch holds yet)
 //   --again        run also what has passed on the very same build
 //   --dist=DIR     play this built page, build nothing
 //
@@ -41,10 +42,11 @@ for (const f of readdirSync(TOOLS)) if (/^(route|story|raid|check|jumps|wrist)[\
 // ---------- what changed ----------
 
 const git = (...a) => execFileSync('git', ['-c', 'core.quotepath=off', ...a], {cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28}).split('\n').filter(Boolean);
-/** What is not committed, and what the commits touched that no remote branch holds; a merge counts by what it changed itself. */
+/** After a change: what is not committed, or else the last commit. Before a push: that and all the commits that no remote branch holds. A merge counts by what it changed itself. */
 function changed() {
-  const own = opt.since ? git('diff', '--name-only', opt.since) : [...git('log', '--cc', '--format=', '--name-only', 'HEAD', '--not', '--remotes'), ...git('diff', '--name-only', 'HEAD')];
-  return [...new Set([...own, ...git('ls-files', '--others', '--exclude-standard')])];
+  const now = [...git('diff', '--name-only', opt.since ?? 'HEAD'), ...git('ls-files', '--others', '--exclude-standard')], log = (...a) => git('log', '--cc', '--format=', '--name-only', ...a);
+  if (opt.since) return [...new Set(now)];
+  return [...new Set(tier === 'push' ? [...now, ...log('HEAD', '--not', '--remotes')] : now.length ? now : log('-1'))];
 }
 
 // ---------- the bots to play ----------
@@ -114,6 +116,8 @@ for (const [bot, b] of Object.entries(BOTS)) if (b.parts) {
 // narrow place, not the cores: on the owner's PC (24 cores) 8, 16 and 28 at once
 // play the same number of bots a minute (ADR 0100). More than that only makes each slower.
 const SLOTS = Number(process.env.CASCADE_SLOTS) || Math.max(2, Math.min(8, Math.floor(availableParallelism() / 3)));
+/** `full` leaves two of them free: a short check of another session does not wait behind a long one. */
+const OURS = tier === 'full' ? Math.max(1, SLOTS - 2) : SLOTS;
 const sleep = (ms) => new Promise((f) => setTimeout(f, ms));
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 mkdirSync(join(SHARED, 'slots'), {recursive: true}); mkdirSync(join(SHARED, 'passed'), {recursive: true});
@@ -128,7 +132,7 @@ async function serve() { if (serving) return; serving = true; while (waiting.len
 async function take() {
   for (;;) {
     // A page takes about a gigabyte: with less than three free nobody starts one more.
-    if (freemem() > 3e9 || !held.size) for (let i = 0; i < SLOTS; i++) {
+    if (freemem() > 3e9 || !held.size) for (let i = 0; i < OURS; i++) {
       const f = join(SHARED, 'slots', String(i));
       try { writeFileSync(f, String(process.pid), {flag: 'wx'}); held.add(f); return () => { held.delete(f); rmSync(f, {force: true}); }; } catch { /* taken */ }
       // Whoever held it was killed (or an hour has passed, and the number is another program's by now): put it aside, the next round takes it.
