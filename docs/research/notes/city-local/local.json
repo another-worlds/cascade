@@ -1,0 +1,136 @@
+{
+ "about": "The local lines: the ways, the car, the shift shuttle. Read by local.mjs and draw.mjs. Metres of the city, seconds, tonnes. Every number without a source is a guess of the agent. The ways were found by search.mjs, line 7 was laid by hand: it is the only one that goes to a home.",
+ "car": {
+  "why": "one gate and two rooms, half as wide as the train of the rings; hangs under a thin beam. It goes alone",
+  "long": 16,
+  "wide": 6.4,
+  "stand": 52,
+  "seats": 18,
+  "doors": [2, 2.4],
+  "flow": 1.2,
+  "roomy": 2.5,
+  "dense": 4,
+  "speed": 22,
+  "accel": 1.2,
+  "dwell": 25,
+  "doorsMove": 6,
+  "boxes": 2,
+  "tare": 15
+ },
+ "shift": {"why": "the first plan had pairs every 120 s, the second a car every 66 s as in Lille (ПВ-062): both ran a third full. A car every 90 s is enough even for a shift that comes in half an hour", "headway": 90},
+ "quiet": {"why": "between the changes of shift nobody has a reason to go but a mender, a guest, a late one: a few cars go round all day and night and stop where a button is pressed; the rest stand on the side beams at the ends", "every": 300, "speed": 16, "stay": 25, "hours": 17},
+ "shuttle": {"why": "a brigade is a group: ships carry groups (ОГ-8). It waits at the ring's stop and lands on the roof of the works", "seats": 40, "fill": 0.8, "speed": 45, "board": 60, "land": 40, "whyWait": "the flight stands in the timetable of the shift; one comes by the train before", "wait": 120, "pads": 2, "padStay": 150},
+ "box": {"tons": 3.2, "perJob": 0.0133, "exchange": 30},
+ "beam": {"span": 48, "own": 1.3, "depth": 1.8, "flange": 1.4, "plate": 0.035, "web": 0.02, "steel": 210000, "strength": 355, "continuous": 0.42},
+ "mast": {"lifts": 2, "people": 24, "climb": 60, "speed": 5, "doors": 20},
+ "walk": 1.34,
+ "near": 400,
+ "steps": {"why": "a moving way under the roof of «Ступени»: on foot the change took 3.2 min", "metres": 180, "walk": 2.1},
+ "change": {
+  "metres": 60,
+  "why": "people do not like a change: they take a way with one change less if it is at most `feel` seconds longer; the least that ПВ-062 found",
+  "feel": 240
+ },
+ "open": {"why": "the trading giants stand on two legs over the rift, their belly is 110 m up (make_masses.py, gen-places.mjs): the ring goes there, a local line too. Middle, the way of the rift, half of the length along it, the legs from and to across it", "of": [
+  {"id": "span3", "mid": [3226, -2257], "dir": [0.742, -0.671], "along": 169, "legs": [169, 338]},
+  {"id": "span4", "mid": [3582, 2284], "dir": [0.792, 0.610], "along": 156, "legs": [156, 312]},
+  {"id": "span5", "mid": [-4266, 1077], "dir": [-0.933, 0.360], "along": 175, "legs": [175, 351]}
+ ]},
+ "lines": [
+  {
+   "id": "L3",
+   "name": "Линия 3, западная",
+   "stops": [
+    {"at": [-2075, -2330], "ring": "home"},
+    {"at": [-1663, -3454]},
+    {"at": [-2050, -3850]},
+    {"at": [-2700, -3600]},
+    {"at": [-3200, -2800]},
+    {"at": [-3060, -1540]},
+    {"at": [-2835, -778]},
+    {"at": [-3610, 12]},
+    {"at": [-4266, 1077], "ring": "span5", "via": [[-3790, 800]]},
+    {"at": [-2915, 1312], "via": [[-4240, 1160], [-3700, 960]]},
+    {"at": [-2364, 2065]},
+    {"at": [-1600, 1850]},
+    {"at": [-834, 1339]},
+    {"at": [60, 1170]},
+    {"at": [500, 0], "ring": "steps", "via": [[326, 130]]}
+   ]
+  },
+  {
+   "id": "L4",
+   "name": "Линия 4, северная",
+   "stops": [
+    {"at": [800, -6480], "ring": "n2"},
+    {"at": [1925, -5682]},
+    {"at": [1967, -4616]},
+    {"at": [800, -4200]},
+    {"at": [0, -4350]},
+    {"at": [-500, -4000]},
+    {"at": [-765, -2888]},
+    {"at": [60, -2320]},
+    {"at": [20, -1580]},
+    {"at": [-950, -1150]},
+    {"at": [-1629, -1557]},
+    {"at": [-2075, -2330], "ring": "home"}
+   ]
+  },
+  {
+   "id": "L5",
+   "name": "Линия 5, восточная",
+   "stops": [
+    {"at": [3582, 2284], "ring": "span4"},
+    {"at": [3900, 1450], "via": [[3440, 2170], [3560, 1930]]},
+    {"at": [5256, 765]},
+    {"at": [5136, 65]},
+    {"at": [5470, -1260]},
+    {"at": [5100, -1850]},
+    {"at": [4427, -2223]},
+    {"at": [3226, -1850], "ring": "span3", "via": [[3430, -1870]]},
+    {"at": [3550, -3150], "via": [[3095, -2058], [3397, -2411]]},
+    {"at": [2383, -3217]},
+    {"at": [1589, -3634]},
+    {"at": [800, -3100]},
+    {"at": [430, -2360]},
+    {"at": [346, -1654]},
+    {"at": [676, -740], "ring": "store", "via": [[672, -975]]}
+   ]
+  },
+  {
+   "id": "L6",
+   "name": "Линия 6, южная",
+   "stops": [
+    {"at": [4268, 4100], "ring": "se1"},
+    {"at": [3584, 3167]},
+    {"at": [2375, 2063]},
+    {"at": [1557, 1414]},
+    {"at": [757, 1571]},
+    {"at": [384, 2434]},
+    {"at": [34, 2784]},
+    {"at": [-600, 3200]},
+    {"at": [-1220, 4033]},
+    {"at": [-1938, 5740], "ring": "sw1"},
+    {"at": [-805, 4742], "via": [[-1040, 4755]]},
+    {"at": [-129, 4671]},
+    {"at": [340, 4180]},
+    {"at": [1170, 4570]},
+    {"at": [1600, 4330]},
+    {"at": [2927, 4450], "ring": "se2"}
+   ]
+  },
+  {
+   "id": "L7",
+   "name": "Линия 7, к дальнему дому",
+   "stops": [
+    {"at": [-1938, 5740], "ring": "sw1"},
+    {"at": [-1000, 5930], "via": [[-1700, 5742]]},
+    {"at": [-100, 6330], "via": [[-770, 5965]]},
+    {"at": [777, 6980]},
+    {"at": [1500, 6350]},
+    {"at": [2120, 5500]},
+    {"at": [2927, 4450], "ring": "se2", "via": [[2735, 4452]]}
+   ]
+  }
+ ]
+}

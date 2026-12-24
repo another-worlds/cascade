@@ -76,3 +76,4 @@ const bell = (h, a, s) => { let d = Math.abs(h - a); d = Math.min(d, 24 - d); re
 X.hours = [...Array(24).keys()].map((h) => ({h, people: (c15 * change(h) / change(15) + s15 * wave(h) / wave(15)) * M.B.v / (c15 + s15), boxes: X.freight.hour * (T.day.shiftHours.includes(h) ? 0.6 : 1.057), train: T.day.shiftHours.some((a) => Math.abs(h - a) <= 1 || Math.abs(h - a) === 23) ? 'shift' : h >= T.day.night[0] && h < T.day.night[1] ? 'night' : 'city'}));
 X.lifts = Object.fromEntries(M.SIX.map((g) => [g, six[g].need.lifts])); X.use = M.B.use; X.eats = eats;
 if (asJson) say(JSON.stringify(X)); else { say(`\nИтог: ${verdict.map(([id, ok]) => `${id} ${ok ? 'да' : 'НЕТ'}`).join(', ')}`); process.exitCode = verdict.every((v) => v[1]) ? 0 : 1; }
+export {X};
