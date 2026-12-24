@@ -487,10 +487,12 @@ class Kit:
         for m, glow in bsdf_mats:
             if glow:
                 m.node_tree.nodes['Emission'].inputs['Strength'].default_value = 0
-        for s in (0, 1):
-            half[s] += run({'INDIRECT'}, max(32, samples // 4), s + 3)
+        # Under the ground there is no sun: nothing to count.
+        if sun:
+            for s in (0, 1):
+                half[s] += run({'INDIRECT'}, max(32, samples // 4), s + 3)
         light, noise = (half[0] + half[1]) / 2, np.abs(half[0] - half[1]).max(-1) / 2
-        straight = run({'DIRECT'}, 48)
+        straight = run({'DIRECT'}, 48) if sun else np.zeros((H, W, 3), np.float32)
         # Where the page's own sun does not reach, its straight light is baked too.
         for (j, slot), (x, y, w, h) in self.place.items():
             if not self.rooms[int(self.prims[j][2])]['sun']:
