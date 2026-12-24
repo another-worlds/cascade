@@ -118,8 +118,8 @@ async function take() {
     if (freemem() > 3e9 || !held.size) for (let i = 0; i < SLOTS; i++) {
       const f = join(SHARED, 'slots', String(i));
       try { writeFileSync(f, String(process.pid), {flag: 'wx'}); held.add(f); return () => { held.delete(f); rmSync(f, {force: true}); }; } catch { /* taken */ }
-      // Whoever held it was killed: put it aside, the next round takes it.
-      try { const pid = Number(readFileSync(f, 'utf8')); if (pid && !alive(pid)) { const dead = `${f}.${process.pid}`; renameSync(f, dead); rmSync(dead, {force: true}); } } catch { /* somebody was faster */ }
+      // Whoever held it was killed (or an hour has passed, and the number is another program's by now): put it aside, the next round takes it.
+      try { const pid = Number(readFileSync(f, 'utf8')); if (pid && !alive(pid) || Date.now() - statSync(f).mtimeMs > 36e5) { const dead = `${f}.${process.pid}`; renameSync(f, dead); rmSync(dead, {force: true}); } } catch { /* somebody was faster */ }
     }
     await sleep(200 + Math.random() * 300);
   }
