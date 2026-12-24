@@ -17,6 +17,7 @@ Nothing in the city or the game is changed here.
 | [local.md](local.md) | the schemes of the local lines, accepted in the main thing, 2026-12-24: five suspended lines and a shift shuttle to where the rings do not go, macro, meso, micro, with passports |
 | [people-look.md](people-look.md) | samples to choose from, waits for Alex: how the platform, the way, the port's station and «Ступени» look, by which art rules and patterns; own frames in [look/](look/README.md) |
 | [local-look.md](local-look.md) | samples to choose from, wait for Alex: how the local car, its stop and the shift shuttle look, limits and what came out, where they are worse than their samples; own frames in [look/](look/README.md) |
+| [silhouette.md](silhouette.md) | in work: the city's silhouette, what is wrong today in numbers, the samples, three variants, limits set before the draft |
 
 ---
 
