@@ -57,8 +57,8 @@ def body(k):
         if n in ('+z', '-z'):
             W = 20.6
             a, b = .5 - 1.75 / W, .5 + 1.75 / W
-            under(k, part(Q, 0, a), HEART)
-            under(k, part(Q, b, 1), HEART)
+            under(k, part(Q, 0, a), HEART, back='pale', dens=5)
+            under(k, part(Q, b, 1), HEART, back='pale', dens=5)
             for lo, hi, flip in ((0, a, 1), (b, 1, 0)):
                 P = part(Q, lo, hi)
                 cols, deep = [2.6, 3.4, 2.5], [.30, .14, .22]
@@ -82,7 +82,7 @@ def body(k):
                 field(k, Q, HEART, 1, [1, 2], ('pale', 'white'), (.16, .28), cut=.05)
     F = faces(R3, R2)
     for n, Q in F.items():
-        under(k, Q, HEART)
+        under(k, Q, HEART, back='pale', dens=5)
         if n in ('+z', '-z'):
             field(k, Q, HEART, [4.2, 3, 3.4, 3, 4.2], [1.2, 2], ('cloth', 'cloth', 'slate', 'cloth', 'cloth', 'white', 'white', 'slate', 'white', 'white'), (.10, .10, .06, .10, .10, .24, .16, .06, .16, .24), cut=.05)
         else:
@@ -108,6 +108,52 @@ def body(k):
         for e in (-1, 1):
             w.box(e * 1.72 - .16, e * 1.72 + .16, -2.4, -.5, -.06, .50, 'slate', .05)
             w.box(e * 1.55 - .03, e * 1.55 + .03, -1.8, -.75, -.09, -.05, 'green', 0)
+
+
+def service(k, x):
+    """What men look after on the mast: a walk round its neck, hatches and slats in the collar, the mains that go down to the works."""
+    y = -9.4
+    out, inn = ring8(y, 6.5, 5.1, 5.1, 3.7), ring8(y, 5.05, 3.75, 3.8, 2.7)
+    for i in range(8):
+        j = (i + 1) % 8
+        facet(k, [out[i], out[j], inn[j], inn[i]], 'plate', (0, 1, 0))
+        facet(k, [p - (0, .16, 0) for p in (out[i], out[j], inn[j], inn[i])], 'slate', (0, -1, 0))
+        k.bar(out[i] - (0, .10, 0), out[j] - (0, .10, 0), .10, .30, 'slate', cut=.02, more=.03)
+        k.rail(tuple(out[i] * (.985, 1, .985)), tuple(out[j] * (.985, 1, .985)), kind='bars', top='orange', step=1.4)
+        m = (out[i] + out[j]) / 2
+        k.bar(m - (0, .2, 0), m * (.72, 1, .72) - (0, 1.9, 0), .16, .20, 'dark', cut=.03)
+        if i % 2:
+            q = m * (.97, 1, .97)
+            k.box(q - (.10, .24, .10), q - (-.10, .17, -.10), 'warm', 0)
+    x.man(1.6, 4.35, .3, 'tablet', h=y)
+    x.man(-2.6, -4.3, 2.9, 'stand', h=y)
+    # Hatches and slats in the light plates of the collar.
+    F = faces(R3, R2)
+    for n in ('+z', '-z'):
+        for u, kind in ((.10, 'slats'), (.235, 'hatch'), (.77, 'hatch'), (.89, 'slats')):
+            Q = part(F[n], u - .048, u + .048, .08, .30)
+            if kind == 'hatch':
+                plate(k, Q, HEART, .22, .29, 'cloth', .0, .03)
+                plate(k, part(Q, .40, .60, .70, .80), HEART, .29, .34, 'orange', .0, .01)
+            else:
+                strip(k, Q, HEART, 'soot', .245)
+                for i in range(5):
+                    plate(k, part(Q, .03, .97, (i + .12) / 5, (i + .66) / 5), HEART, .24, .31, 'slate', .0, .015)
+        # Handrails for who hangs on a rope here.
+        for u in (.17, .83):
+            Q = part(F[n], u - .02, u + .02, .10, .86)
+            for v in (.1, .32, .54, .76):
+                plate(k, part(Q, 0, 1, v, v + .04), HEART, .26, .34, 'orange', .0, .01)
+    F = faces(R2, R1)
+    for n in ('+x', '-x', '+x+z', '-x-z', '+x-z', '-x+z'):
+        plate(k, part(F[n], .36, .64, .40, .66), HEART, .28, .33, 'slate', .0, .02)
+        strip(k, part(F[n], .39, .61, .46, .60), HEART, 'warm', .345)
+    # The mains: heat, water and air of the works.
+    for s in (-1, 1):
+        for X, q, m in ((1.55, .16, 'rust'), (1.95, .10, 'steel'), (2.22, .10, 'steel')):
+            k.tube((X, -26.4, s * 3.98), (X, -9.0, s * 3.98), q, m, n=14, caps=False, dens=6)
+        for v in (-24, -19.5, -15, -11):
+            k.box((1.25, v - .10, s * 3.62), (2.42, v + .10, s * 4.14), 'dark', .03)
 
 
 def shaft(k):
@@ -201,7 +247,7 @@ def deck(k, x):
         for c, d in ((-2.6, 0), (0, 2.6)):
             tile(a, b, c, d, 'wood' if a < -7.1 else 'plate')
     for a, b, c, d in ((-4.5, -1.8, -2.6, -2.36), (-4.5, -1.8, 2.36, 2.6), (1.9, 2.7, -2.6, 2.6), (2.7, 8.25, -2.6, -1.06), (2.7, 8.25, 1.06, 2.6), (8.25, 10.4, -2.6, 0), (8.25, 10.4, 0, 2.6)):
-        tile(a, b, c, d, 'plate')
+        tile(a, b, c, d, 'pale' if a > 8 else 'plate')
         k.box((a, -.30, c), (b, -.07, d), 'dark', .01)
     for e in (-1, 1):
         m = 'wood' if e < 0 else 'plate'
@@ -341,7 +387,11 @@ def stair(k):
     for s in (-1, 1):
         k.rail((2.7, 0, s * 1.14), (8.1, 0, s * 1.14), kind='panel', top='orange')
         k.bar((a, FL + .92, s * .90), (b, .92, s * .90), .05, .05, 'steel', cut=.012)
-        k.box((2.7, -3.3, s * 1.02 - .04), (8.25, -.02, s * 1.02 + .04), 'slate', .01)
+        k.box((2.7, -.42, s * 1.02 - .04), (8.25, -.02, s * 1.02 + .04), 'slate', .01)
+        k.bar((a - .1, FL + .02, s * 1.02), (b, -.22, s * 1.02), .07, .40, 'slate', cut=.02)
+        for i in range(4):
+            u = (i + .5) / 4
+            k.box((a + (b - a) * u - .02, FL * (1 - u) + .1, s * .92 - .02), (a + (b - a) * u + .02, FL * (1 - u) + .92, s * .92 + .02), 'dark', .005)
         k.bar((a + .3, FL + .40, s * .95), (b - .3, -.02, s * .95), .03, .06, 'warm', cut=0)
     k.rail((2.62, 0, 1.1), (2.62, 0, -1.1), kind='panel', top='orange')
     k.area((5.6, -.9, 0), (0, -1, 0), 4.6, 1.4, 0xffe2b8, 14)
@@ -469,7 +519,7 @@ def canopy(k, x):
         for y, up, m in ((ROOF, -1, 'pale'), (ROOF + .28, 1, 'slate')):
             P = [(e * 9.9, y, 6.2), (e * 13.1, y, 3.2), (e * 13.1, y, -3.2), (e * 9.9, y, -6.2)]
             facet(k, P, m, (0, up, 0))
-        lamp(k, e * 11.6, ROOF + .01, 0, .16, 2.8, 'warm' if e < 0 else 'cold', 0xffd9a0 if e < 0 else 0xe6eef2, 14, floor=0)
+        lamp(k, e * 12.1, ROOF + .01, 0, .16, 2.8, 'warm' if e < 0 else 'cold', 0xffd9a0 if e < 0 else 0xe6eef2, 26 if e < 0 else 60, floor=0)
     for n, Q in faces([p - (0, .05, 0) for p in L], [p + (0, .12, 0) for p in U]).items():
         if n not in ('+z', '-z'):
             plate(k, Q, (0, ROOF, 0), 0, .16, 'white', .01, .05)
@@ -557,10 +607,18 @@ def head(k):
 
 def freight(k, x):
     """Under the floor, three metres high: a box rolls in from the car, the hoist takes it down, a man looks after it."""
-    k.box((-7.2, FL - .22, -4.6), (8.9, FL, 4.6), 'plate', .01)
-    k.box((-7.2, FL - .40, -4.5), (8.9, FL - .23, 4.5), 'dark', .01, dens=2)
+    # The floor leaves the lifts' well free; the well has walls of its own.
+    for a, b, c, d in ((-7.2, -4.45, -4.6, 4.6), (-1.74, 8.9, -4.6, 4.6), (-4.45, -1.74, -4.6, -2.52), (-4.45, -1.74, 2.52, 4.6)):
+        k.box((a, FL - .22, c), (b, FL, d), 'plate', .01)
+        k.box((a, FL - .40, c + .05), (b, FL - .23, d - .05), 'dark', .01, dens=2)
+    k.box((-4.55, -8.8, -2.52), (-4.45, -.30, 2.52), 'cloth', .01)
+    for s in (-1, 1):
+        k.box((-4.55, -8.8, min(s * 2.42, s * 2.52)), (-1.74, -.30, max(s * 2.42, s * 2.52)), 'cloth', .01)
+        k.box((-4.44, -8.0, s * 1.2 - .05), (-4.41, -.8, s * 1.2 + .05), 'cold', 0)
     for X in (-7.2, 8.9):
-        k.box((X - .06, FL, -5.0), (X + .06, -.3, 5.0), 'wall', .01)
+        w = wall_at(k, (X, FL, 0), (0, 0, 1), (1 if X > 0 else -1, 0, 0))
+        k.cladding(w, -4.6, 4.6, 0, 3.1, [2, 3, 2], [1, 2], ('slate', 'pale', 'slate', 'pale', 'white', 'pale'), .0, .1, gap=.03, cut=.02)
+        w.box(-5.4, 5.4, 0, 3.1, .08, .14, 'pale', 0, dens=4)
     for t in (-6.2, -3.9, -1.75, 1.75, 4.2, 6.6):
         for s in (-1, 1):
             k.box((t - .09, -.72, min(s * 2.5, s * 6.2)), (t + .09, -.30, max(s * 2.5, s * 6.2)), 'dark', .02)
@@ -570,8 +628,9 @@ def freight(k, x):
         for z in (1.8, 3.5, 4.4):
             for e in (-1, 1):
                 k.box((e * 1.36 - .08, FL, s * z - .08), (e * 1.36 + .08, BOX - .15, s * z + .08), 'dark', .02)
-        lamp(k, 3.0, -.44, s * 3.4, 1.8, .16, 'cold', 0xe6eef2, 18, floor=FL)
-        lamp(k, -3.4, -.44, s * 3.4, 1.8, .16, 'cold', 0xe6eef2, 18, floor=FL)
+        for X in (-5.2, -2.9, 2.9, 5.4, 7.6):
+            lamp(k, X, -.74, s * 3.0, 1.5, .16, 'cold', 0xe6eef2, 18, floor=FL)
+        k.area((0, -.8, s * 3.6), (0, -1, 0), 2.4, .3, 0xe6eef2, 20)
         for e in (-1, 1):
             k.box((e * 1.62 - .02, BOX + .1, s * 5.9 - .04), (e * 1.62 + .02, BOX + 1.0, s * 5.9 + .04), 'green', 0)
     citybox(k, 0, 5.35, 'teal', 14, 'ЦЕХ 14', y0=BOX + .02, faces=(1, -1))
@@ -602,18 +661,18 @@ def freight(k, x):
     W.box(-5.0, -4.2, FL + .7, FL + 1.1, -.03, .02, 'soot', .01)
     W.box(-4.9, -4.7, FL + .85, FL + .95, -.045, -.02, 'green', 0)
     for z, q, m in ((-1.0, .13, 'rust'), (-.62, .08, 'steel'), (.9, .10, 'rust')):
-        k.tube((-7.1, -.85, z), (-1.8, -.85, z), q, m, n=12, caps=False)
+        k.tube((-7.1, -.85, z), (-4.56, -.85, z), q, m, n=12, caps=False)
 
 
 def crowd(x):
     r = random.Random(11)
-    for a, z, yaw, pose in ((-2.6, 4.3, .1, 'stand'), (-1.6, 5.7, 0, 'tablet'), (1.2, 4.9, .2, 'stand'), (2.2, 5.6, -.3, 'folded'), (4.6, 5.9, .6, 'stand'), (-6.55, 5.25, 2.8, 'tablet'), (6.1, -4.5, 2.0, 'talk'), (5.3, -4.9, -1.0, 'stand'), (-3.0, -3.6, 3.1, 'stand'), (-.2, -3.3, .05, 'stand'), (10.2, 2.1, 3.1, 'stand'), (1.4, -5.7, 3.1, 'stand'), (12.7, .6, 1.4, 'stand')):
+    for a, z, yaw, pose in ((-2.6, 4.3, .1, 'stand'), (-1.6, 5.7, 0, 'tablet'), (1.2, 4.9, .2, 'stand'), (2.2, 5.6, -.3, 'folded'), (4.6, 5.9, .6, 'stand'), (-6.55, 5.25, 2.8, 'tablet'), (6.1, -4.5, 2.0, 'talk'), (5.3, -4.9, -1.0, 'stand'), (-3.0, -3.6, 3.1, 'stand'), (-.2, -3.3, .05, 'stand'), (10.2, 2.1, 3.1, 'stand'), (1.4, -5.7, 3.1, 'stand'), (12.7, .6, -1.4, 'stand')):
         x.man(a, z, yaw + r.uniform(-.15, .15), pose)
     for s in (-1, 1):
         for i in ((0, 1, 4, 6) if s > 0 else (2, 3, 7)):
             x.man(-12.4 + 5.0 * (i + .5) / 8, s * 2.12, math.pi if s > 0 else 0, 'sit')
     x.man(3.2, 2.2, 0, 'tablet', h=FL)
-    x.man(-2.6, 1.7, 1.6, 'stand', h=FL)
+    x.man(-5.7, -.7, 1.2, 'stand', h=FL)
 
 
 def floors(x):
@@ -641,7 +700,7 @@ def floors(x):
     x.floor(9.2, -4.0, 12.9, -1.0)
     x.floor(12.15, -3.2, 13.0, 3.2)
     x.floor(2.98, -.8, 8.3, .8, y0=FL, y1=0)
-    for a, z0, b, z1 in ((1.75, -3.3, 2.98, 2.4), (1.75, 1.2, 8.6, 2.45), (1.75, -3.2, 8.6, -1.2), (-3.4, -2.3, -1.75, 2.4), (-6.9, -2.3, -3.3, 2.2), (4.6, 1.2, 8.6, 4.2)):
+    for a, z0, b, z1 in ((1.75, -3.3, 2.98, 2.4), (1.75, 1.2, 8.6, 2.45), (1.75, -3.2, 8.6, -1.2), (-6.9, -2.3, -4.75, 2.2), (4.6, 1.2, 8.6, 4.2)):
         x.floor(a, z0, b, z1, y0=FL)
 
 
@@ -650,10 +709,10 @@ def make(finish, mode):
     k.signs = []
     walk = [(a, 1.65, s * z) for a in np.arange(-9.6, 9.7, 1.9) for s in (-1, 1) for z in (3.5, 5.6)]
     ends = [(a, 1.65, z) for a in (-13.2, -11.5, -9.2, -6.2, 8.8, 12.6) for z in (-2.9, -1.1, 1.1, 2.9)]
-    low = [(a, FL + 1.65, z) for a in (-6.2, -4.2, -2.4, 2.3, 4.2, 6.6, 8.2) for z in (-2.0, 0, 2.0)] + [(3.2, FL + 1.65, 4.0), (6, -.4, 0)]
+    low = [(a, FL + 1.65, z) for a in (-6.4, -5.1, 2.3, 4.2, 6.6, 8.2) for z in (-2.0, 0, 2.0)] + [(3.2, FL + 1.65, 4.0), (6, -.4, 0)]
     near = [(a, y, s * z) for a in (-34, -20, -9, 0, 9, 20, 34) for s in (-1, 1) for y, z in ((1.65, 9.5), (2, 22), (-7, 13), (-14, 24), (9, 26))]
     far = [(a, y, z) for a in (-95, -40, 40, 95) for y in (-60, -14, 6, 50) for z in (-80, 80)]
-    ride = [(LX, y, z) for y in np.arange(-24, 1, 3.4) for z in (-1.2, 1.2)]
+    ride = [(LX, y, z) for y in np.arange(-24, 1, 2.2) for z in (-1.2, 1.2)]
     out = near + far
     n, m = len(k.spots), len(k.areas)
     k.room('deck', 17, sun=1, eyes=walk + ends + near[::3], seen=900)
@@ -679,13 +738,15 @@ def make(finish, mode):
     k.room('canopy', 11, sun=1, eyes=walk + ends + out, seen=3000)
     canopy(k, x)
     n, m = len(k.spots), len(k.areas)
-    k.room('freight', 13, sun=1, eyes=low + walk[::5] + near[::3], seen=500)
+    k.room('freight', 13, sun=1, eyes=low + ride[::2] + walk[::5] + near[::3], seen=500)
     freight(k, x)
-    gain(k, n, m, 4.5)
+    gain(k, n, m, 5.5)
     k.room('body', 9, sun=1, eyes=out + low[::4], seen=9000)
     body(k)
     k.room('shaft', 6, sun=1, eyes=out + ride, seen=9000)
     shaft(k)
+    k.room('service', 9, sun=1, eyes=out + ride[::3], seen=2500)
+    service(k, x)
     glass_shaft(x)
     k.room('head', 8, sun=1, eyes=out + walk[::6], seen=9000)
     head(k)
@@ -698,7 +759,7 @@ def make(finish, mode):
     for a in (-12.5, -10, -7, -3, 0, 3, 6.5, 10, 12.8):
         for z in (-5, -1.5, 1.5, 5):
             k.probe((a, 1.15, z))
-    for a in (-5, -2.4, 2.4, 6):
+    for a in (-5.6, 2.4, 6):
         for z in (-2, 2):
             k.probe((a, FL + 1.15, z))
     finish(k, x, 'isle')

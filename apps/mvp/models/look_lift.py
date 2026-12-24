@@ -87,7 +87,6 @@ def make(finish, mode):
             d.box(a, b, .01, 2.12, .0, .03, 'pale', .015)
             d.box(a + .10, b - .10, .16, 1.96, -.02, .01, 'slate', .02)
             d.box(*sorted((u * .03, u * .07)), .9, 1.4, -.04, .0, 'orange', .008)
-    x.man(.62, .35 * 1, -1.5, 'stand')
     x.floor(-.95, -1.18, .95, 1.18)
     k.group = 0
     for a in (-.5, .5):

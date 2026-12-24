@@ -19,7 +19,7 @@ import numpy as np
 
 import look_leg
 import look_lift
-from city import COLD, City
+from city import City
 from look_berth import rollers
 from look_parts import Extra, wall_at
 from look_raft import Outside
@@ -90,7 +90,7 @@ def gallery(k, x):
     for i in range(8):
         j = (i + 1) % 8
         facet(k, [ring[i], ring[j], inner[j], inner[i]], 'plate', (0, 1, 0))
-        facet(k, [p - (0, .34, 0) for p in (ring[i], ring[j], inner[j], inner[i])], 'dark', (0, -1, 0), 4)
+        facet(k, [p - (0, .34, 0) for p in (ring[i], ring[j], inner[j], inner[i])], 'cloth', (0, -1, 0), 4)
         w = wall_at(k, tuple(ring[i]), tuple(ring[j] - ring[i]), tuple((ring[i] + ring[j]) / 2 * (1, 0, 1)))
         L = float(np.linalg.norm(ring[j] - ring[i]))
         w.box(-.02, L + .02, -.40, .06, -.10, .08, 'orange' if i in (0, 4) else 'dark', .02)
@@ -105,7 +105,11 @@ def gallery(k, x):
     k.box((8.2, y - .10, -1.4), (16.6, y, 1.4), 'plate', .01)
     k.box((8.2, y - .42, -1.45), (16.6, y - .11, -1.20), 'orange', .03)
     k.box((8.2, y - .42, 1.20), (16.6, y - .11, 1.45), 'orange', .03)
-    k.box((8.2, y - .30, -1.2), (16.6, y - .11, 1.2), 'dark', .02)
+    k.box((8.2, y - .30, -1.2), (16.6, y - .11, 1.2), 'cloth', .02)
+    # Lamps under the gallery: the desk of the boxes stands there.
+    for X, z in ((7.0, 0), (11.5, 0), (0, 5.2), (0, -5.2)):
+        k.box((X - .7, y - .42, z - .10), (X + .7, y - .36, z + .10), 'cold', 0)
+        k.spot((X, y - .5, z), (X, FLOOR, z), 0xe6eef2, 190, angle=130, soft=.8, radius=.3, air=.25)
     k.rail((16.55, y, 1.4), (16.55, y, -1.4), kind='bars', top='orange')
     # Two flights beside each other.
     m = (GAL + FLOOR) / 2
@@ -171,6 +175,16 @@ def section(k):
         k.spot((X, y + .3, z * 1.12), (X, y - 3, z * .8), 0xbfe0ff, 60, angle=170, soft=1, radius=.1, air=.2)
 
 
+def bell(k, x, y, z, color, power, size=.55):
+    """A lamp of a hall: a wide shade on two thin ropes."""
+    k.tube((x, y, z), (x, y + .42, z), size, 'white', n=24, r2=size * .35)
+    k.tube((x, y - .02, z), (x, y + .02, z), size * .86, 'cold' if color == 0xe6eef2 else 'warm', n=24)
+    k.tube((x, y + .4, z), (x, y + .7, z), size * .28, 'dark', n=14)
+    for o in (-.12, .12):
+        k.tube((x + o, y + .7, z), (x + o, UNDER, z), .018, 'steel', n=6, caps=False)
+    k.spot((x, y - .06, z), (x, FLOOR, z), color, power, angle=138, soft=.8, radius=.4, air=.25)
+
+
 def machines(k, x):
     """The other half of the floor: three heavy machines, an oven with a line of fire, racks, the desk of the boxes."""
     r = random.Random(8)
@@ -230,7 +244,7 @@ def machines(k, x):
     k.box((7.4, FLOOR + .97, 2.7), (7.9, FLOOR + 1.2, 3.1), 'orange', .03)
     # Light over the racks and the desk, where hands work.
     for X, z in ((-5, 9.4), (1, 9.4), (7, 6.0), (7, -6.6)):
-        k.downlight((X, FLOOR + 7.4, z), FLOOR, 0xffe2b8, bright=1.2, angle=100, size=.34, stem=11.0, air=.2)
+        bell(k, X, FLOOR + 7.0, z, 0xffd9a0, 260, .34)
     # Marks of the ways over the floor.
     for z in (-7.4, 7.0):
         k.box((-7.5, FLOOR + .0, z - .05), (13.0, FLOOR + .012, z + .05), 'mustard', 0)
@@ -267,15 +281,15 @@ def crane(k):
 def hall(k):
     """The walls: a pale foot, dark plates over it, columns that carry the crane, the big gate to the rift."""
     k.box((A, FLOOR - .30, -Z), (B, FLOOR, Z), 'concrete', .01)
-    k.plates(list(np.linspace(A, B, 11)), list(np.linspace(-Z, Z, 8)), y=FLOOR + .012, mat='concrete', gap=.02, deep=.02)
-    k.box((A, UNDER, -Z), (SKY[0], UNDER + .2, Z), 'slate', .01)
-    k.box((SKY[1], UNDER, -Z), (-11.2, UNDER + .2, Z), 'slate', .01)
-    k.box((11.2, UNDER, -Z), (B, UNDER + .2, Z), 'slate', .01)
+    k.plates(list(np.linspace(A, B, 11)), list(np.linspace(-Z, Z, 8)), y=FLOOR + .012, mat='wall', gap=.02, deep=.02)
+    k.box((A, UNDER, -Z), (SKY[0], UNDER + .2, Z), 'cloth', .01)
+    k.box((SKY[1], UNDER, -Z), (-11.2, UNDER + .2, Z), 'cloth', .01)
+    k.box((11.2, UNDER, -Z), (B, UNDER + .2, Z), 'cloth', .01)
     for s in (-1, 1):
         p, q = sorted((s * 8.6, s * Z))
-        k.box((-11.2, UNDER, p), (11.2, UNDER + .2, q), 'slate', .01)
+        k.box((-11.2, UNDER, p), (11.2, UNDER + .2, q), 'cloth', .01)
         p, q = sorted((s * SKY[3], s * Z))
-        k.box((SKY[0], UNDER, p), (SKY[1], UNDER + .2, q), 'slate', .01)
+        k.box((SKY[0], UNDER, p), (SKY[1], UNDER + .2, q), 'cloth', .01)
     for t in np.linspace(A + 3, B - 3, 6):
         if abs(t) > 11.5 and not SKY[0] < t < SKY[1]:
             k.box((t - .25, UNDER - 1.1, -Z), (t + .25, UNDER, Z), 'dark', .05, dens=4)
@@ -286,7 +300,7 @@ def hall(k):
         for a, b in spans:
             n = max(1, round((b - a) / 4.6))
             k.cladding(w, a, b, FLOOR, FLOOR + 3.0, n, [1, 2], ('pale', 'cloth'), .0, .3, gap=.04, cut=.03)
-            k.cladding(w, a, b, FLOOR + 3.0, UNDER, max(1, n // 2) or 1, [3, 4, 3, 5], ('slate', 'wall', 'slate', 'slate'), .10, .3, gap=.05, cut=.04, dens=6)
+            k.cladding(w, a, b, FLOOR + 3.0, UNDER, max(1, n // 2), [3, 4, 3, 5], ('wall', 'concrete', 'wall', 'pale'), .10, .3, gap=.05, cut=.04, dens=6)
             w.box(a, b, FLOOR, UNDER, .42, .50, 'dark', .0, dens=1.5)
             w.box(a, b, FLOOR + 3.0, FLOOR + 3.16, -.04, .10, 'orange', .01)
         if s > 0:
@@ -297,7 +311,7 @@ def hall(k):
     for e, X in ((-1, A), (1, B)):
         w = wall_at(k, (X, 0, 0), (0, 0, 1), (e, 0, 0))
         k.cladding(w, -Z, Z, FLOOR, FLOOR + 3.0, 6, [1, 2], ('pale', 'cloth'), .0, .3, gap=.04, cut=.03)
-        k.cladding(w, -Z, Z, FLOOR + 3.0, UNDER, 3, [3, 4, 3, 5], ('slate', 'wall', 'slate', 'slate'), .10, .3, gap=.05, cut=.04, dens=6)
+        k.cladding(w, -Z, Z, FLOOR + 3.0, UNDER, 3, [3, 4, 3, 5], ('wall', 'concrete', 'wall', 'pale'), .10, .3, gap=.05, cut=.04, dens=6)
         w.box(-Z, Z, FLOOR, UNDER, .42, .50, 'dark', 0, dens=1.5)
         w.box(-Z, Z, FLOOR + 3.0, FLOOR + 3.16, -.04, .10, 'orange', .01)
         if e < 0:
@@ -318,7 +332,14 @@ def hall(k):
     k.box((a - .4, FLOOR, ZW + 2.6), (b + .4, FLOOR + .02, ZW + 3.1), 'hazard', 0)
     k.rail((a - .3, FLOOR, ZW + 3.1), (b + .3, FLOOR, ZW + 3.1), kind='bars', top='orange')
     for X, z in ((-20, -4), (-20, 9), (-8.5, -9.5), (-8.5, 9.5), (4, -9), (4, 9.5), (13.2, 3)):
-        k.downlight((X, -31.2, z), FLOOR, COLD, bright=1.5, angle=112, size=.7, stem=3.6, air=.3)
+        bell(k, X, -31.4, z, 0xe6eef2, 620)
+    # Two long lamps on the crane's rails wash the walls and the roof.
+    for s in (-1, 1):
+        for a, b in ((-23.5, -15), (-13.5, -6.5), (-4.5, 1.5), (9.8, 16.5)):
+            k.box((a, -29.75, s * 12.9 - .10), (b, -29.6, s * 12.9 + .10), 'cold', 0)
+            k.box((a - .1, -29.95, s * 12.9 - .16), (b + .1, -29.76, s * 12.9 + .16), 'dark', .02)
+            k.area(((a + b) / 2, -29.5, s * 12.8), (0, .5, s), b - a, .3, 0xe6eef2, 70)
+            k.area(((a + b) / 2, -30.0, s * 12.8), (0, -1, -s * .5), b - a, .3, 0xe6eef2, 110)
 
 
 def roof(k, x):
@@ -462,7 +483,7 @@ def side(k, w, a, b, y0, y1, r):
 
 def crowd(x):
     r = random.Random(12)
-    for a, z, yaw, h, pose in ((-19.5, 8.0, 3.1, -42.6, 'stand'), (-13.2, 8.0, 3.0, -42.6, 'stand'), (-15.0, -8.0, .1, -39.2, 'stand'), (-17.5, 1.5, .8, -41.6, 'talk'), (-16.2, 2.2, -2.2, -41.6, 'stand'), (-3.4, -8.6, 3.1, FLOOR, 'stand'), (6.3, -8.7, 3.1, FLOOR, 'tablet'), (6.6, 4.1, 3.0, FLOOR, 'stand'), (9.0, 2.3, 3.1, FLOOR, 'tablet'), (11.8, 9.0, 1.5, FLOOR, 'stand'), (-1.0, 9.8, 0, FLOOR, 'stand'), (2.6, 4.9, 2.6, GAL, 'tablet'), (-5.6, -4.9, .3, GAL, 'stand'), (15.8, .7, 2.0, GAL, 'stand')):
+    for a, z, yaw, h, pose in ((-19.5, 8.0, 3.1, -42.6, 'stand'), (-13.2, 8.0, 3.0, -42.6, 'stand'), (-15.0, -8.0, .1, -39.2, 'stand'), (-17.5, 1.5, .8, -41.6, 'talk'), (-16.2, 2.2, -2.2, -41.6, 'stand'), (-3.4, -8.6, 3.1, FLOOR, 'stand'), (6.3, -8.7, 3.1, FLOOR, 'tablet'), (6.6, 4.1, 3.0, FLOOR, 'stand'), (9.0, 2.3, 3.1, FLOOR, 'tablet'), (11.8, 9.0, -1.5, FLOOR, 'stand'), (-1.0, 9.8, 0, FLOOR, 'stand'), (2.6, 4.9, 2.6, GAL, 'tablet'), (-5.6, -4.9, .3, GAL, 'stand'), (15.8, .7, 2.0, GAL, 'stand')):
         x.man(a, z, yaw + r.uniform(-.1, .1), pose, h=h)
     x.stroll([-6.0, 8.6], [11.5, 8.6], n=2, v=1.2, up=FLOOR)
 

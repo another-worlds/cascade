@@ -30,7 +30,7 @@ DC, DW = 1.40, 1.20                  # a door: its middle, its half
 A, B, C = (G, OUT), (6.2, OUT), (8.0, 1.66)      # the plan of a room: the side, the cut corner, the front
 BOX = -1.63                          # the foot of the two boxes
 SKIN = .30
-GLASS = (.60, 2.08)
+GLASS = (.40, 2.12)
 
 
 def side_wall(k, s, z=IN, y=0.0):
@@ -60,7 +60,7 @@ def cabin(k, x, e, low):
     """A room's hull: one long window from the gate round the corner to the front, a brow over it, a chin, the line's colour, a dark foot."""
     for w, L, kind in segments(e):
         W = Outside(w)
-        g0, g1 = {'side': (.46, L - .10), 'corner': (.09, L - .09), 'front': (.09, L - .09)}[kind]
+        g0, g1 = {'side': (.36, L - .10), 'corner': (.09, L - .09), 'front': (.09, L - .09)}[kind]
         if kind == 'side' and (w.p(0, 0)[0] * e) > 4:      # the second side runs back to the gate
             g0, g1 = L - g1, L - g0
         hole = [(g0, g1, *GLASS)]
@@ -81,7 +81,7 @@ def cabin(k, x, e, low):
         behind(k, w, 0, L, 2.56, 2.80, .24)
         if kind != 'side':
             w.box(.12, L - .12, 2.105, 2.14, .34, .43, ('cold' if e > 0 else 'red') if kind == 'front' else 'dark', 0)
-            w.box(-.02, L + .02, .24, .54, .27, .40, 'white', .05)
+            w.box(-.02, L + .02, .08, .37, .27, .40, 'white', .05)
         w.box(-.01, L + .01, -.30, -.12, .12, .34, 'orange', .025)
         w.box(.0, L, -.62, -.32, .0, .24, 'slate', .05)
         if kind == 'front':
@@ -92,7 +92,7 @@ def cabin(k, x, e, low):
                 W.box(t - .23, t + .23, .02, .12, -.375, -.35, 'cold' if e > 0 else 'red', 0)
         if kind != 'side':
             # A rest along the glass.
-            w.box(.16, L - .16, .50, .57, -.20, -.02, 'wood', .02)
+            w.box(.16, L - .16, .78, .84, -.20, -.02, 'wood', .02)
     X = lambda a, y, z: np.array((e * a, y, z))  # noqa: E731
     heart = X(5.4, 1.4, 0)
     # The head leans back to the roof; the belly draws in to a keel plate: from below it is a face too.
@@ -218,8 +218,14 @@ def hatch_low(k, s, w, W, D):
 
 def freight(k):
     """What stands under the floor, and the cradle it stands on: seen through the hatches, through the floor and from below."""
-    citybox(k, 0, 1.30, 'teal', 14, 'ЦЕХ 14', y0=BOX, faces=(1,))
-    citybox(k, 0, -1.30, 'pale', 41, 'ПУСТОЙ', y0=BOX, faces=(-1,))
+    citybox(k, 0, 1.30, 'teal', 14, 'ЦЕХ 14', y0=BOX, faces=())
+    citybox(k, 0, -1.30, 'pale', 41, 'ПУСТОЙ', y0=BOX, faces=())
+    # One word on the side one sees: where the box goes.
+    for s, text in ((1, 'ЦЕХ 14'), (-1, 'ПУСТОЙ')):
+        W = Outside(wall_at(k, (0, 0, s * 2.48), (1, 0, 0), (0, 0, s)))
+        k.word(W, 0, BOX + .46, .32, text, 'ink', -.006)
+        for t in (-1.0, 1.0):
+            W.box(t - .06, t + .06, BOX + .14, BOX + 1.08, -.05, .02, 'teal' if s > 0 else 'pale', .015)
     for t in (-1.0, 0, 1.0):
         k.box((t - .13, -1.84, -2.7), (t + .13, -1.66, 2.7), 'dark', .03)
     for z in (-2.3, -.3, .3, 2.3):
@@ -406,9 +412,9 @@ def leaves(k, x, s):
     for e in (-1, 1):
         for u in (-1, 1):
             a, b = sorted((e * DC + u * .012, e * DC + u * (DW - .01)))
-            pierced(k, w, a, b, .015, DH - .04, [(a + .13, b - .13, .86, 1.98)], .24, .34, 'pale', .10)
+            pierced(k, w, a, b, .015, DH - .04, [(a + .10, b - .10, .82, 2.02)], .24, .34, 'pale', .10)
             w.box(a + .02, b - .02, .74, .82, .22, .36, 'orange', .012)
-            x.pane(w.p(a + .13, .86, .29), w.p(b - .13, .86, .29), w.p(b - .13, 1.98, .29), w.p(a + .13, 1.98, .29), room=name)
+            x.pane(w.p(a + .10, .82, .29), w.p(b - .10, .82, .29), w.p(b - .10, 2.02, .29), w.p(a + .10, 2.02, .29), room=name)
 
 
 def crowd(x):

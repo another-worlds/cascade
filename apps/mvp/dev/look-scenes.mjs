@@ -174,12 +174,13 @@ export const SCENES = {
       {name: 'снизу, с крыш', eye: at(-34, -20, 42), to: at(0, -1, 0), fov: 58, fly: true},
       {name: 'вся остановка и цех', eye: at(-92, 10, 104), to: at(-2, -22, 0), fov: 50, fly: true},
       {name: 'край острова', on: 'isle', eye: [-6.1, 1.65, 3.7], to: [4, 1.4, 5.6], fov: 74},
-      {name: 'восточный край', on: 'isle', eye: [5.6, 1.65, 4.4], to: [12, 1.2, .4], fov: 74},
+      {name: 'восточный край', on: 'isle', eye: [7.7, 1.65, 4.7], to: [11.4, 1.1, .2], fov: 76},
       {name: 'из лифта на остров', on: 'isle', eye: [-3.1, 1.65, 2.75], to: [1.6, 1.35, 7.5], fov: 78},
       {name: 'где ждут', on: 'isle', eye: [-6.7, 1.65, 1.5], to: [-13.6, 1.0, -.3], fov: 74},
-      {name: 'груз под полом', on: 'isle', eye: [6.9, -1.75, 1.9], to: [-2, -2.35, .4], fov: 74},
+      {name: 'груз под полом', on: 'isle', eye: [7.4, -1.75, 2.6], to: [-1.5, -2.5, .2], fov: 74},
       {name: 'в лифте', on: 'lift1', eye: [.62, 1.65, .5], to: [-9, -1.6, -2.4], fov: 84, t: 22},
-      {name: 'галерея цеха', on: 'works', eye: [-5.7, -34.35, 5.0], to: [-16.5, -39.2, 0], fov: 74},
+      {name: 'галерея цеха', on: 'works', eye: [-5.6, -34.35, 5.2], to: [-16.5, -39.0, -1], fov: 78},
+      {name: 'цех из-под крана', eye: at(8.5, -30.2, 12.2), to: at(-13, -41.5, -3), fov: 70, fly: true},
       {name: 'пол цеха', on: 'works', eye: [10.6, -44.35, 6.6], to: [-9, -41.5, -5], fov: 74},
       {name: 'из цеха вверх', on: 'works', eye: [12, -44.35, 7.6], to: [-2, -20, -1], fov: 80},
       {name: 'против света', eye: at(-30, 6, -50), to: at(0, -3, 0), fov: 52, fly: true},
@@ -209,10 +210,10 @@ export const SCENES = {
     text: '<p><b>Что это.</b> Челнок возит бригаду к дальнему заводу. Посередине тёмные ворота с дверями на оба борта, спереди и сзади ряды лицом друг к другу, на корме два ящика города. Он садится в яму над решёткой, поэтому в дверь входят без ступени.</p><p><b>Образец.</b> Orison Transit Shuttle (Star Citizen, CIG): светлая оболочка поверх тёмного брюха. Нос: Genesis Starliner. Кресла: Valkyrie.</p><p><b>Полететь самому.</b> Кликни, войди с причала и подожди: челнок облетит круг над Расколом и вернётся. Дальние челноки только огни, как решил Лёша.</p>',
     views: [
       {name: 'три четверти', eye: at(20, 6, 21), to: at(0, .6, 0), fov: 50, fly: true},
-      {name: 'борт', eye: at(1.5, 3.2, 13.1), to: at(.2, .7, 0), fov: 78, fly: true},
+      {name: 'борт', on: 'ferry', eye: [1.5, 1.6, 25], to: [.3, .5, 0], fov: 46, fly: true, t: 62},
       {name: 'нос в лицо', eye: at(26, 2.2, 5), to: at(4, .7, 0), fov: 42, fly: true},
       {name: 'корма', eye: at(-20, 4.4, 14), to: at(-3, .6, 0), fov: 50, fly: true},
-      {name: 'бригада ждёт', on: 'pad', eye: [6.8, 1.65, 12.1], to: [-1.6, 1.3, 3.2], fov: 72},
+      {name: 'бригада ждёт', on: 'pad', eye: [5.2, 1.65, 12.9], to: [-2.2, 1.3, 4.2], fov: 74},
       {name: 'причал к двери', on: 'pad', eye: [-1.1, 1.65, 8.2], to: [.4, 1.2, 0], fov: 74},
       {name: 'внутри, от двери', on: 'ferry', eye: [-1.3, 1.65, 1.5], to: [5, 1.2, 1.2], fov: 78},
       {name: 'внутри, между рядами', on: 'ferry', eye: [-4.5, 1.65, -1.5], to: [3, 1.0, -1.6], fov: 76},
@@ -224,7 +225,9 @@ export const SCENES = {
       {name: 'издали, с огнями', eye: at(-150, 60, 210), to: at(30, 26, -60), fov: 60, fly: true},
     ],
     build(group, o) {
-      const pad = put(group, 'pad', at(0, 0, 0), o), one = put(group, 'ferry', at(0, 0, 0), o), two = put(group, 'ferry', at(0, 60, 0), {...o, name: 'ferry2'}), lights = farLights(group, 34);
+      const pad = put(group, 'pad', at(0, 0, 0), o), one = put(group, 'ferry', at(0, 0, 0), o), two = put(group, 'ferry', at(0, 60, 0), {...o, name: 'ferry2', hide: ['hatch-up']}), lights = farLights(group, 34);
+      // The shut leaf of the stern is baked 40 m over its place (models/look_ferry.py, AWAY).
+      for (const c of [one, two]) for (const m of c.kit.rooms) if (m.name === 'hatch-shut') m.mesh.position.y -= 40;
       // Up from the pit, a wide round over the rift, down again: 1 150 m at up to 24 m/s.
       const C = new THREE.CatmullRomCurve3([[0, 0, 0], [0, 7, 0], [6, 22, 0], [60, 38, 6], [170, 50, 40], [280, 58, 20], [300, 62, -70], [200, 62, -112], [40, 60, -118], [-140, 56, -112], [-250, 50, -60], [-250, 44, 40], [-150, 36, 66], [-50, 26, 30], [-8, 18, 2], [0, 7, 0], [0, 0, 0]].map((p) => new THREE.Vector3(...p)), false, 'centripetal');
       const L = C.getLength(), f = trip({dist: L, v: 24, a: 1.4, stay: 45, away: 0}), g = run(-260, 34, 1900), e = new THREE.Vector3(), d = new THREE.Vector3();
@@ -236,7 +239,8 @@ export const SCENES = {
         // Near the pit it keeps its nose along the pit, in the air it looks where it flies.
         const yaw = Math.min(1, Math.max(0, (e.y - 14) / 14)) * (Math.hypot(d.x, d.z) > 0.05 ? Math.atan2(-d.z, d.x) : 0);
         one.move(at(e.x, e.y, e.z), yaw);
-        for (const s of ['shut+', 'shut-']) one.show(s, q.still !== 0);
+        for (const s of ['shut+', 'shut-', 'hatch-shut']) one.show(s, q.still !== 0);
+        one.show('hatch-up', q.still === 0);
         const x2 = g(t), p2 = at(x2 + 330, 34 + 26 * Math.cos(x2 / 700), 62), far = Math.hypot(p2[0] - eye[0], p2[1] - eye[1], p2[2] - eye[2]) > 1000;
         two.move(p2, 0); two.root.visible = !far; lamp.visible = far;
         lamp.geometry.attributes.position.setXYZ(0, ...p2); lamp.geometry.attributes.position.needsUpdate = true;

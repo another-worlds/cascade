@@ -150,8 +150,8 @@ def giant_face(k, w, a, b, y0, y1, r, vent=.24, warm=False, dens=1.4):
             k.bar(w.p(t, v + .1, -3.0), w.p(t, v - 3.2, .2), .4, .4, 'dark', cut=.05)
 
 
-def giant(k, xa, xb, za, zb, steps, seed=0, warm=False):
-    """The body of a works that goes down into the haze: steps (head, foot, how much wider), each stands on a dark ledge."""
+def giant(k, xa, xb, za, zb, steps, seed=0, warm=False, lid=True):
+    """The body of a works that goes down into the haze: steps (head, foot, how much wider), each stands on a dark ledge. lid: False leaves the top open."""
     from look_parts import wall_at
     import random
     r = random.Random(seed)
@@ -159,7 +159,11 @@ def giant(k, xa, xb, za, zb, steps, seed=0, warm=False):
         A, B, C, D = xa - g, xb + g, za - g, zb + g
         for o, along, into, a, b in (((0, 0, D), (1, 0, 0), (0, 0, -1), A, B), ((0, 0, C), (1, 0, 0), (0, 0, 1), A, B), ((A, 0, 0), (0, 0, 1), (1, 0, 0), C, D), ((B, 0, 0), (0, 0, 1), (-1, 0, 0), C, D)):
             giant_face(k, wall_at(k, o, along, into), a, b, y0, y1, r, vent=(.26, .10, 0)[min(n, 2)], warm=warm and n == 0, dens=(1.5, 1.2, .8)[min(n, 2)])
-        k.box((A - 1.1, y1 - .5, C - 1.1), (B + 1.1, y1 + .25, D + 1.1), 'dark', .12, dens=1.2)
+        if n or lid:
+            k.box((A - 1.1, y1 - .5, C - 1.1), (B + 1.1, y1 + .25, D + 1.1), 'dark', .12, dens=1.2)
+        else:
+            for a, b, c, d in ((A - 1.1, B + 1.1, C - 1.1, C + .2), (A - 1.1, B + 1.1, D - .2, D + 1.1), (A - 1.1, A + .2, C + .2, D - .2), (B - .2, B + 1.1, C + .2, D - .2)):
+                k.box((a, y1 - .5, c), (b, y1 + .25, d), 'dark', .10, dens=1.6)
         if n:
             for s, z in ((1, D), (-1, C)):
                 k.box((A, y1 + .3, z + s * .75 - .08), (B, y1 + .42, z + s * .75 + .08), 'amber', 0)

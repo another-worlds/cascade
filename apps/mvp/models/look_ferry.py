@@ -36,6 +36,7 @@ BODY = {-8.5: ((1.95, 2.55), (3.15, 1.85), (3.25, -.10), (2.2, -.95)), -5.2: ((2
         5.0: ((2.05, 2.88), (3.30, 2.00), (3.38, -.15), (2.3, -1.28)), 6.5: ((1.70, 2.52), (2.80, 1.78), (2.92, -.12), (1.95, -1.15)),
         8.3: ((1.25, 1.72), (2.05, 1.25), (2.15, -.05), (1.40, -.88)), 9.35: ((.85, 1.02), (1.40, .80), (1.45, .08), (.95, -.48))}
 HEART = (0, .8, 0)
+AWAY = 40.0
 # The shoulders (x, y, z): their root on the body, their outer edge.
 WING = {1: ((G + .16, 2.00, 3.40), (6.7, 1.70, 2.80), (5.35, 1.02, 4.85), (G + .55, .98, 5.45)),
         -1: ((-G - .16, 2.00, 3.40), (-8.3, 1.86, 3.18), (-8.9, 1.10, 4.75), (-G - .55, .98, 5.45))}
@@ -344,11 +345,15 @@ def bow(k, x):
     k.box((7.0, .0, -1.5), (7.5, .78, 1.5), 'slate', .05)
     k.bar((7.05, .84, 0), (7.72, 1.02, 0), 2.9, .08, 'dark', up=(-.3, 1, 0), cut=.02)
     for z in (-.86, 0, .86):
-        k.bar((7.12, .905, z), (7.58, 1.03, z), .70, .02, 'cyan' if not z else 'soot', up=(-.3, 1, 0), cut=0)
+        k.bar((7.12, .905, z), (7.58, 1.03, z), .70, .02, 'soot', up=(-.3, 1, 0), cut=0)
+        for i in range(4):
+            X = 7.18 + i * .105
+            l = (.26, .18, .24, .12)[(i + int(z * 3)) % 4]
+            k.bar((X, .938 + i * .0285, z - .28), (X, .938 + i * .0285, z - .28 + l * 2), .022, .008, ('cyan', 'pale', 'cyan', 'amber')[(i + int(z * 2)) % 4], up=(-.3, 1, 0), cut=0)
     k.box((5.95, .0, -.18), (6.25, .42, .18), 'dark', .03)
     k.box((5.80, .42, -.28), (6.38, .52, .28), 'teal', .04)
     k.bar((5.84, .52, 0), (5.66, 1.32, 0), .52, .12, 'teal', up=(1, .2, 0), cut=.04)
-    x.man(6.10, 0, math.pi / 2, 'sit')
+    x.man(6.10, 0, -math.pi / 2, 'sit')
     k.spot((5.6, 2.1, 0), (6.2, 0, 0), 0xffd9a0, 5, angle=140, soft=.9, radius=.2, air=.2)
 
 
@@ -372,11 +377,7 @@ def hold(k):
     w.box(-3.2, 3.2, 1.66, 1.88, -.12, .30, 'slate', .05)
     w.box(-2.6, 2.6, 1.70, 1.80, -.135, -.11, 'hazard', 0)
     w.box(-3.2, 3.2, -.42, -.05, -.10, .30, 'dark', .04)
-    # The hatch's leaf folded over the opening, and the radiator that leans to the roof.
-    k.bar((-8.62, 1.96, 0), (-9.35, 2.18, 0), 5.3, .09, 'white', up=(.2, 1, 0), cut=.02)
-    k.bar((-8.60, 1.90, 0), (-9.30, 2.11, 0), 5.0, .04, 'dark', up=(.2, 1, 0), cut=.01)
-    for z in (-2.3, 2.3):
-        k.tube((-8.5, 1.55, z), (-9.1, 2.06, z), .03, 'steel', n=8)
+    # The radiator that leans to the roof.
     g = k.slope((-8.55, 1.95, 0), (-8.30, 2.56, 0), (0, 0, 1))
     g.box(-2.0, 2.0, .0, .64, -.02, .10, 'dark', .03)
     k.louvre(Outside(g), -1.85, 1.85, .05, .60, d=-.10, deep=.08, pitch=.09, rim='slate')
@@ -384,6 +385,24 @@ def hold(k):
     k.area((-8.5, 1.6, 0), (-.4, -1, 0), 4.6, .2, 0xe6f0f4, 8)
     for s in (-1, 1):
         k.box((-8.62, 1.98, s * 2.95 - .16), (-8.54, 2.08, s * 2.95 + .16), 'red', 0)
+
+
+def hatch(k, up):
+    """The leaf of the stern: folded over the opening on the ground, shut in the air. The shut one is baked AWAY
+    metres over its place, or no light would reach the boxes behind it; the page lets it down."""
+    if up:
+        k.bar((-8.62, 1.96, 0), (-9.35, 2.18, 0), 5.3, .09, 'white', up=(.2, 1, 0), cut=.02)
+        k.bar((-8.60, 1.90, 0), (-9.30, 2.11, 0), 5.0, .04, 'dark', up=(.2, 1, 0), cut=.01)
+        for z in (-2.3, 2.3):
+            k.tube((-8.5, 1.55, z), (-9.1, 2.06, z), .03, 'steel', n=8)
+        return
+    w = Outside(wall_at(k, (-8.56, AWAY, 0), (0, 0, 1), (-1, 0, 0)))
+    w.box(-2.70, 2.70, -.04, 1.66, .0, .06, 'dark', .02)
+    for i in range(3):
+        w.box(-2.62, 2.62, .02 + i * .55, .52 + i * .55, -.07, .02, 'white', .035)
+    w.box(-2.62, 2.62, .05, .13, -.085, -.06, 'orange', .005)
+    for z in (-1.3, 1.3):
+        w.box(z - .22, z + .22, .74, .84, -.12, -.06, 'steel', .015)
 
 
 def roofs(k):
@@ -436,6 +455,10 @@ def make(finish, mode):
     gain(k, n, m, 5)
     k.room('hold', 14, sun=1, eyes=near + ends + inner[::4], seen=600)
     hold(k)
+    k.room('hatch-up', 12, sun=1, eyes=near + ends, seen=900)
+    hatch(k, True)
+    k.room('hatch-shut', 12, sun=1, eyes=[(-16, AWAY + y, z) for y in (-3, 2, 7) for z in (-6, 0, 6)], seen=2500)
+    hatch(k, False)
     for s in (-1, 1):
         k.room('shut+' if s > 0 else 'shut-', 16, sun=1, eyes=[q for q in inner + near if q[2] * s >= 0], seen=600)
         doors(k, x, s)

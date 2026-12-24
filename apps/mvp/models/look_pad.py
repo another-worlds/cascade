@@ -83,7 +83,7 @@ def deck(k, x):
     for z in (-3.2, 3.2):
         k.box((PX[0] + .6, PY + .002, z - .09), (PX[1] - .4, PY + .012, z + .09), 'sand', 0)
     g = k.ground(0, '-z')
-    k.word(g, 9.4, -16.4, 3.4, '3', 'ink')
+    k.word(g, 7.6, 8.0, 2.8, '3', 'ink')
     # The brigade's circle with its number, arrows to the pier.
     cx, cz, r = 0, 10.6, 2.5
     n = 28
@@ -133,6 +133,17 @@ def hut(k, x):
     # One thin roof over the house and the benches.
     k.box((A - .4, Y, Z0 - 2.6), (9.4, Y + .26, Z1 + .3), 'white', .06)
     k.box((A - .2, Y - .05, Z0 - 2.4), (9.2, Y, Z0 - .1), 'pale', .02)
+    g = k.ground(Y + .32, '-z')
+    k.cladding(g, 2.6, 9.2, -Z1 - .1, -Z0 + 2.4, [2, 3], [3, 2, 3], ('cloth', 'white', 'pale', 'white'), .0, .10, gap=.05, cut=.03)
+    k.cladding(g, A - .2, 2.4, -Z0 - .1, -Z0 + 2.4, [3, 2, 3], 1, ('white', 'cloth', 'white'), .0, .10, gap=.05, cut=.03)
+    k.box((2.42, Y + .2, Z0 - 2.4), (2.58, Y + .52, Z1 + .1), 'dark', .02)
+    # The back of the house: ribs, slats, one long slit of light.
+    v = wall_at(k, (0, 0, Z1), (1, 0, 0), (0, 0, -1))
+    for t in np.linspace(A + .3, B - .3, 6):
+        v.box(t - .14, t + .14, 0, Y, -.22, .1, 'dark', .04)
+    for a, b in ((A + .6, A + 2.4), (A + 4.8, A + 6.6)):
+        k.louvre(v, a, b, .4, 1.9, d=-.10, deep=.10, pitch=.16, rim='dark')
+    v.box(A + .6, B - .6, 2.30, 2.46, -.06, .02, 'warm', 0)
     k.box((A - .3, Y + .26, Z0 + .3), (B - .2, Y + 1.2, Z1), 'slate', .10)
     k.louvre(wall_at(k, (0, 0, Z0 + .3), (1, 0, 0), (0, 0, 1)), -8.0, 1.2, Y + .38, Y + 1.05, d=-.06, deep=.1, pitch=.14, rim='dark')
     for a, b in ((-8.2, -5.0), (-4.4, -1.2), (2.6, 5.4), (5.9, 8.7)):
@@ -148,7 +159,7 @@ def hut(k, x):
     v.box(3.1, 8.9, 2.4, 2.5, .0, .14, 'white', .02)
     k.box((4.4, .0, 14.9), (7.2, .42, 15.3), 'wood', .03)
     # The board: which works, in how many minutes, what is next.
-    b = wall_at(k, (4.6, 0, 11.4), (1, 0, 0), (0, 0, 1))
+    b = wall_at(k, (-5.3, 0, 8.25), (1, 0, 0), (0, 0, -1))
     for t in (-1.35, 1.35):
         b.box(t - .06, t + .06, 0, 2.95, .02, .14, 'dark', .02)
     b.box(-1.5, 1.5, 1.72, 2.86, .0, .12, 'dark', .04)
@@ -211,7 +222,7 @@ def works(k):
         k.box((X - .1, h, z - .1), (X + .1, h + .4, z + .1), 'amber', 0)
     for z, q, m in ((ZB - .6, .24, 'rust'), (ZB - 1.2, .15, 'steel')):
         k.tube((XA, .5, z), (-9.4, .5, z), q, m, n=14)
-    giant(k, XA - 11.4, XB + .2, ZA, ZB, [(-.75, -66, .5), (-66, -170, 3.2), (-170, -430, 7.0)], seed=7, warm=True)
+    giant(k, XA - 11.4, XB + .2, ZA, ZB, [(-.75, -66, .5), (-66, -170, 3.2), (-170, -430, 7.0)], seed=7, warm=True, lid=False)
 
 
 def crowd(x):
@@ -222,7 +233,7 @@ def crowd(x):
         if 3.9 < a < 5.4:                                   # open toward the pier
             continue
         q = 1.75 + r.uniform(-.3, .35)
-        x.man(q * math.cos(a), 10.6 + q * math.sin(a), math.atan2(-math.cos(a), -math.sin(a)) + r.uniform(-.3, .3), r.choice(('stand', 'talk', 'folded', 'stand')))
+        x.man(q * math.cos(a), 10.6 + q * math.sin(a), math.atan2(math.cos(a), -math.sin(a)) + r.uniform(-.3, .3), r.choice(('stand', 'talk', 'folded', 'stand')))
     x.man(-1.7, 7.75, .7, 'tablet')
     x.man(.5, 6.9, math.pi, 'stand')
     x.man(-.5, 5.4, math.pi, 'stand')

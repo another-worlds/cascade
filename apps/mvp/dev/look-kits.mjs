@@ -1,4 +1,36 @@
 // The files of the samples (models/make_look.py) for dev/look-bench.mjs.
+import carParts from '../models/look-car_parts.bin';
+import carLight from '../models/look-car_light.webp';
+import carHead from '../models/look-car_parts.json';
+import carExtra from '../models/look_car.json';
+import monoParts from '../models/look-mono_parts.bin';
+import monoLight from '../models/look-mono_light.webp';
+import monoHead from '../models/look-mono_parts.json';
+import monoExtra from '../models/look_mono.json';
+import fanParts from '../models/look-fan_parts.bin';
+import fanLight from '../models/look-fan_light.webp';
+import fanHead from '../models/look-fan_parts.json';
+import fanExtra from '../models/look_fan.json';
+import isleParts from '../models/look-isle_parts.bin';
+import isleLight from '../models/look-isle_light.webp';
+import isleHead from '../models/look-isle_parts.json';
+import isleExtra from '../models/look_isle.json';
+import worksParts from '../models/look-works_parts.bin';
+import worksLight from '../models/look-works_light.webp';
+import worksHead from '../models/look-works_parts.json';
+import worksExtra from '../models/look_works.json';
+import liftParts from '../models/look-lift_parts.bin';
+import liftLight from '../models/look-lift_light.webp';
+import liftHead from '../models/look-lift_parts.json';
+import liftExtra from '../models/look_lift.json';
+import ferryParts from '../models/look-ferry_parts.bin';
+import ferryLight from '../models/look-ferry_light.webp';
+import ferryHead from '../models/look-ferry_parts.json';
+import ferryExtra from '../models/look_ferry.json';
+import padParts from '../models/look-pad_parts.bin';
+import padLight from '../models/look-pad_light.webp';
+import padHead from '../models/look-pad_parts.json';
+import padExtra from '../models/look_pad.json';
 import roomsParts from '../models/look-rooms_parts.bin';
 import roomsLight from '../models/look-rooms_light.webp';
 import roomsHead from '../models/look-rooms_parts.json';
@@ -49,6 +81,14 @@ import stepsHead from '../models/look-steps_parts.json';
 import stepsExtra from '../models/look_steps.json';
 
 export const LOOK = {
+  car: {files: [carParts, carLight, carHead], extra: carExtra},
+  mono: {files: [monoParts, monoLight, monoHead], extra: monoExtra},
+  fan: {files: [fanParts, fanLight, fanHead], extra: fanExtra},
+  isle: {files: [isleParts, isleLight, isleHead], extra: isleExtra},
+  works: {files: [worksParts, worksLight, worksHead], extra: worksExtra},
+  lift: {files: [liftParts, liftLight, liftHead], extra: liftExtra},
+  ferry: {files: [ferryParts, ferryLight, ferryHead], extra: ferryExtra},
+  pad: {files: [padParts, padLight, padHead], extra: padExtra},
   rooms: {files: [roomsParts, roomsLight, roomsHead], extra: roomsExtra},
   leg: {files: [legParts, legLight, legHead], extra: legExtra},
   berth: {files: [berthParts, berthLight, berthHead], extra: berthExtra},

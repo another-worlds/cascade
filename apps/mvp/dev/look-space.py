@@ -1,6 +1,6 @@
 """How much of the space of a sample is used: the measure behind «слишком пусто».
 
-    blender --background --factory-startup --python apps/mvp/dev/look-space.py -- [raft quay train port rooms berth]
+    blender --background --factory-startup --python apps/mvp/dev/look-space.py -- [raft quay train port rooms berth car isle works ferry pad]
 
 ПВ-050 measures what is empty on a picture. A hall with nothing in it can pass
 that, because its far wall is full of things. So here we stand in the place, one
@@ -34,6 +34,11 @@ import kit  # noqa: E402
 
 # Which floors to look at: the name, the kit, the storey, the outline x0 z0 x1 z1 for `taken`.
 PLACES = {
+    'car': [('local car', 0, (-8, -2.62, 8, 2.62)), ('local car: gate', 0, (-3, -2.62, 3, 2.62))],
+    'isle': [('stop: island', 0, (-14, -6.9, 14, 6.9)), ('stop: boxes under it', -3.4, (-7.2, -4.5, 8.9, 4.5))],
+    'works': [('stop: gallery of the works', -36, (-8.3, -6.4, 16.6, 6.4)), ('stop: floor of the works', -46, (-25, -14.5, 17.5, 14.5))],
+    'ferry': [('shuttle: rows', 0, (-5, -3.08, 5, 3.08))],
+    'pad': [('shuttle: where one waits', 0, (-9.6, 6.6, 13, 17.4))],
     'rooms': [('train 3: gates', 0, (c - 4, -5.62, c + 4, 5.62)) for c in (-18, 0, 18)] + [
         ('train 3: view', 0, (-31, -5.62, -22, 5.62)), ('train 3: view, between the seats', 0, (-26.8, -5.62, -23.9, 5.62)), ('train 3: tea', 0, (-14, -5.62, -4, 5.62)), ('train 3: hall', 0, (4, -5.62, 14, 5.62)), ('train 3: shops', 0, (22, -5.62, 31, 5.62)),
         ('train 3: rooms with a door', 2.95, (-14, -5.55, -4, 5.55)), ('train 3: saloon', 2.95, (22, -5.55, 27.3, 5.55)), ('train 3: main deck', 0, (-31, -5.62, 31, 5.62))],
