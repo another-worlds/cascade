@@ -13,7 +13,7 @@ city's ground.
     b_lead   «Раскол»: a mountain cleft by the rift, bridges across the cleft
     c_lead, c_two, c_three   «Горны»: radiators that stand out of the rift
     mid_*    a store, homes, a plant, an office: up to half of the leader
-    field_*  the carpet: low works wall to wall, 600 m tiles
+    field_*, bit_*  the carpet: low works wall to wall, 600 m tiles
 """
 import math
 import os
@@ -164,7 +164,8 @@ def a_lead():
             if i and x < X[0] + late + 120:
                 x = X[0] + late + 120
             y1 = H[i] * (1 if n == 5 else .97 if n == 4 else .93) + R.uniform(-22, 22)
-            back0, back1 = 3560 + 26 * i + (k % 2) * 40, 3586 + 26 * i + (k % 2) * 40
+            step = (0, 150, 40, 90, 210, 60)[k]
+            back0, back1 = 3660 - step + (46 - 20 * (k % 3)) * i, 3690 - step + (46 - 20 * (k % 3)) * i
             lean = .30 * (y1 - max(y, 0))
             m.stratum((x, z0, back0, z1), (x + lean, z0 + 5, back1, z1 - 5), y, y1, walls='WE' + ('N' if k in (0, 1, 2, 3) else '') + ('S' if k in (2, 3, 4, 5) else ''),
                       roof=0, at={'W': {'mouths': 2 if i < 4 else 1, 'lamps': 5}, 'E': {'mouths': 1, 'slats': .1}, 'N': {'bay': 150}, 'S': {'bay': 150}})
@@ -216,7 +217,9 @@ def half(m, side, slices, seed):
             z = lambda a, b: (min(side * a, side * b), max(side * a, side * b))
             (za, zb), (zc, zd) = z(inn0, out), z(inn1, o1)
             cliff, back = ('S', 'N') if side < 0 else ('N', 'S')
-            m.stratum((x0 + tip * .6, za, x1 - tip * .6, zb), (x0 + tip, zc, x1 - tip, zd), y0, y1, walls='NSEW', roof=0,
+            # A side wall is dressed only where it looks out over the neighbour.
+            seen = ''.join(w for w, j in (('W', k - 1), ('E', k + 1)) if not 0 <= j < len(slices) or y1 > .8 * slices[j][2])
+            m.stratum((x0 + tip * .6, za, x1 - tip * .6, zb), (x0 + tip, zc, x1 - tip, zd), y0, y1, walls='NS' + seen, roof=0,
                       at={cliff: {'mouths': 1 if 100 < y1 < 1300 else 0, 'lamps': 5, 'bay': 80}, back: {'lamps': 3}, 'E': {'bay': 120}, 'W': {'bay': 120}})
             # The terrace towards the city: plant on it, its lip is lit now and then.
             step = R.uniform(.06, .115) * fat
@@ -332,8 +335,8 @@ def mid_homes():
     m.stratum((-430, -190, 430, 190), (-400, -160, 400, 150), -60, 130, roof=6, at={'S': {'mouths': 1}})
     for i, (x, h, w) in enumerate(((-350, 430, 74), (-185, 640, 84), (0, 800, 92), (190, 560, 80), (352, 360, 70))):
         lean = .20 * h
-        m.stratum((x - w, -150, x + w, 90), (x - w + 12, -150 + lean * .55, x + w - 12, 60 + lean * .55), 120, h * .60, roof=0, bay=60, lamps=5, slats=.3)
-        m.stratum((x - w + 18, -138 + lean * .55, x + w - 18, 40 + lean * .55), (x - w + 34, -90 + lean, x + w - 34, 10 + lean), h * .60, h, roof=2, bay=60, lamps=4, slats=.3)
+        m.stratum((x - w, -150, x + w, 90), (x - w + 12, -150 + lean * .55, x + w - 12, 60 + lean * .55), 120, h * .60, roof=0, bay=74, lamps=5, slats=.2)
+        m.stratum((x - w + 18, -138 + lean * .55, x + w - 18, 40 + lean * .55), (x - w + 34, -90 + lean, x + w - 34, 10 + lean), h * .60, h, roof=2, bay=74, lamps=4, slats=.2)
         for e in (-1, 1):
             m.beam((x + e * (w + 6), 110, -40), (x + e * (w - 26), h * .97, -40 + lean), 12, 26, 'm_pale')
     m.done()
@@ -367,49 +370,128 @@ def mid_office():
 
 # ------------------------------------------------------------------ the carpet
 
-def field(name, seed, high, fine):
-    """600 m of low works from edge to edge: blocks side by side, a trench or two, flues; nobody sees a ground between them."""
+def works(m, x0, z0, x1, z1, h, fine):
+    """One works of the carpet between two trenches: a hall, sheds, tanks, a slope, a stack of two; never a plain slab."""
+    R = m.r
+    w, d = x1 - x0, z1 - z0
+    skin = R.choice(('m_hull', 'm_hull', 'm_hull', 'm_pale', 'm_dark'))
+    P = lambda a, b, c, e, y: [(a, y, b), (c, y, b), (c, y, e), (a, y, e)]
+    kind = R.random()
+    if min(w, d) < 34:
+        kind = .5
+    if kind < .24:  # sheds: a saw of long roofs, their steep sides lit now and then
+        n = max(2, min(5, round(max(w, d) / 48)))
+        for i in range(n):
+            if w > d:
+                a, c = x0 + w * i / n, x0 + w * (i + 1) / n - 3
+                m.hexa(P(a, z0, c, z1, 0), P(a, z0 + 4, a + (c - a) * .3, z1 - 4, 10 + h * (.75 if i % 2 else .9)), skin)
+            else:
+                a, c = z0 + d * i / n, z0 + d * (i + 1) / n - 3
+                m.hexa(P(x0, a, x1, c, 0), P(x0 + 4, a, x1 - 4, a + (c - a) * .3, 10 + h * (.75 if i % 2 else .9)), skin)
+        return
+    if kind < .38:  # tanks on a low table
+        m.hexa(P(x0, z0, x1, z1, 0), P(x0 + 3, z0 + 3, x1 - 3, z1 - 3, 10 + h * .22), 'm_dark')
+        r = min(w, d) * .40
+        n = max(1, min(3, int(max(w, d) / (2.2 * r))))
+        for i in range(n):
+            t = (i + .5) / n
+            c = (x0 + w * t, (z0 + z1) / 2) if w > d else ((x0 + x1) / 2, z0 + d * t)
+            m.tube((c[0], 8, c[1]), (c[0], 10 + h * R.uniform(.55, 1.05), c[1]), r, R.choice(('m_pale', 'm_hull')), 9, r * .9)
+        return
+    if kind < .56:  # a slope: what comes in on top goes out at the foot
+        y = 10 + h * R.uniform(.9, 1.5)
+        k = R.uniform(.25, .4)
+        top = R.choice(((x0, z0, x0 + w * k, z1), (x1 - w * k, z0, x1, z1))) if w > d else R.choice(((x0, z0, x1, z0 + d * k), (x0, z1 - d * k, x1, z1)))
+        m.hexa(P(x0, z0, x1, z1, 0), P(top[0] + 2, top[1] + 2, top[2] - 2, top[3] - 2, y), skin)
+        m.box((top[0] + 6, y - 1, top[1] + 6), ((top[0] + top[2]) / 2, y + h * .16 + 4, top[3] - 6), 'm_steel')
+        return
+    y = 10 + h * R.uniform(.45, 1.0)
+    lean = R.uniform(.04, .2) * h
+    t = (x0 + lean * R.random(), z0 + lean * R.random(), x1 - lean * R.random(), z1 - lean * R.random())
+    m.hexa(P(x0, z0, x1, z1, 0), P(*t, y), skin)
+    if kind < .78 and min(w, d) > 40:  # a stack of two
+        a, c = R.uniform(.05, .4), R.uniform(.05, .4)
+        q = (t[0] + (t[2] - t[0]) * a, t[1] + (t[3] - t[1]) * c, t[2] - (t[2] - t[0]) * R.uniform(.05, .3), t[3] - (t[3] - t[1]) * R.uniform(.05, .3))
+        y1 = y + h * R.uniform(.35, 1.1)
+        m.hexa(P(*q, y - 1), P(q[0] + lean, q[1] + 3, q[2] - 3, q[3] - lean, y1), R.choice(('m_hull', 'm_dark', 'm_pale')))
+        t, y = (q[0] + lean, q[1] + 3, q[2] - 3, q[3] - lean), y1
+    m.plant(t, y, 2 if fine else 1)
+    if fine:
+        v = 10 + h * R.uniform(.15, .4)
+        m.box((x0 - 2, v, z0 - 2), (x1 + 2, v + R.choice((2, 4)), z1 + 2), 'm_dark')
+    if R.random() < .16:
+        x, z = (t[0] + t[2]) / 2, (t[1] + t[3]) / 2
+        m.tube((x, y, z), (x, y + R.uniform(.6, 1.5) * h, z), R.uniform(6, 12), 'm_pale', 7, 6)
+
+
+def field(name, seed, high, deep, fine=False):
+    """600 m of low works from edge to edge: works side by side, lit streets deep between them; nobody sees a ground."""
     m = Big(name, seed)
     R = m.r
     m.box((-300, -60, -300), (300, 10, 300), 'm_dark')
 
-    def cut(x0, z0, x1, z1, deep):
+    def street(x0, z0, x1, z1):
+        """Lamps down in a street, in runs of uneven length."""
+        along, L = (0, x1 - x0) if x1 - x0 > z1 - z0 else (1, z1 - z0)
+        t = R.uniform(0, 60)
+        while t < L - 20:
+            u = min(L, t + R.uniform(30, 120))
+            a, c = (x0 + t, x0 + u) if along == 0 else (z0 + t, z0 + u)
+            e = (z0 + z1) / 2 if along == 0 else (x0 + x1) / 2
+            V = [(a, 10.6, e - 1.7), (c, 10.6, e - 1.7), (c, 10.6, e + 1.7), (a, 10.6, e + 1.7)] if along == 0 else [(e - 1.7, 10.6, a), (e + 1.7, 10.6, a), (e + 1.7, 10.6, c), (e - 1.7, 10.6, c)]
+            m.put('m_lamp', V, [(3, 2, 1, 0)])
+            t = u + R.uniform(20, 160)
+
+    def cut(x0, z0, x1, z1, left):
         w, d = x1 - x0, z1 - z0
-        if deep == 0 or (max(w, d) < 170 and R.random() < .5):
-            h = R.uniform(.18, .95) * high * R.choice((1, 1, 1, 1, 1.5, 2.4))
-            g = R.choice((2, 3, 7))
-            r = (x0 + g, z0 + g, x1 - g, z1 - g)
-            lean = R.uniform(.04, .22) * h
-            t = (r[0] + lean * R.random(), r[1] + lean * R.random(), r[2] - lean * R.random(), r[3] - lean * R.random())
-            y = 10 + h
-            m.hexa([(r[0], 0, r[1]), (r[2], 0, r[1]), (r[2], 0, r[3]), (r[0], 0, r[3])], [(t[0], y, t[1]), (t[2], y, t[1]), (t[2], y, t[3]), (t[0], y, t[3])], R.choice(('m_hull', 'm_hull', 'm_pale', 'm_dark')))
-            m.plant(t, y, 2 if fine else R.random() < .6)
-            if fine:
-                for _ in range(1):
-                    v = y * R.uniform(.35, .8)
-                    m.box((r[0] - 2, v, r[1] - 2), (r[2] + 2, v + R.choice((2, 4)), r[3] + 2), 'm_dark')
-                if R.random() < .5:
-                    u = R.uniform(r[0] + 8, r[2] - 26)
-                    m.box((u, y * .5, r[3] - 1), (u + 18, y * .5 + 1.6, r[3] + 3), 'm_lamp')
-            elif R.random() < .3:
-                u = R.uniform(r[0] + 6, r[2] - 40)
-                m.box((u, y * .6, r[3] - 1), (u + 34, y * .6 + 3, r[3] + 4), 'm_lamp')
-            if R.random() < (.12 if fine else .05):
-                x, z = (t[0] + t[2]) / 2, (t[1] + t[3]) / 2
-                m.tube((x, y, z), (x, y + R.uniform(.5, 1.3) * high, z), R.uniform(6, 13), 'm_pale', 8, 6)
+        if left == 0 or (left < deep - 2 and max(w, d) < 190 and R.random() < .35):
+            g = R.choice((2, 3, 5))
+            works(m, x0 + g, z0 + g, x1 - g, z1 - g, high * R.choice((.6, .8, 1, 1.2, 1.7)), fine)
             return
+        half_ = {deep: 11, deep - 1: 8}.get(left, 0)
         if w > d:
-            c = x0 + w * R.uniform(.34, .66)
-            cut(x0, z0, c, z1, deep - 1), cut(c, z0, x1, z1, deep - 1)
+            c = x0 + w * R.uniform(.36, .64)
+            if half_:
+                street(c - half_, z0, c + half_, z1)
+            cut(x0, z0, c - half_, z1, left - 1), cut(c + half_, z0, x1, z1, left - 1)
         else:
-            c = z0 + d * R.uniform(.34, .66)
-            cut(x0, z0, x1, c, deep - 1), cut(x0, c, x1, z1, deep - 1)
-    cut(-300, -300, 300, 300, 5 if fine else 3)
-    # A main crosses the tile from side to side: tiles laid side by side go on with each other's.
-    y = high * .75 + 16
-    m.prism([(-9, y), (-5, y - 6), (5, y - 6), (9, y), (9, y + 12), (5, y + 17), (-5, y + 17), (-9, y + 12)], 'x', -300, 300, 'm_steel')
-    for x in range(-270, 300, 90 if fine else 180):
-        m.box((x - 4, 0, -4), (x + 4, y, 4), 'm_dark')
+            c = z0 + d * R.uniform(.36, .64)
+            if half_:
+                street(x0, c - half_, x1, c + half_)
+            cut(x0, z0, x1, c - half_, left - 1), cut(x0, c + half_, x1, z1, left - 1)
+    cut(-300, -300, 300, 300, deep)
+    if deep >= 3:
+        # A main crosses the tile from side to side: tiles laid side by side go on with each other's.
+        y = high * .8 + 16
+        m.prism([(-9, y), (-5, y - 6), (5, y - 6), (9, y), (9, y + 12), (5, y + 17), (-5, y + 17), (-9, y + 12)], 'x', -300, 300, 'm_steel')
+        for x in range(-270, 300, 90 if fine else 270):
+            m.box((x - 4, 0, -4), (x + 4, y, 4), 'm_dark')
+    m.done()
+
+
+def bit(name, seed, high):
+    """The smallest tile, 75 or 150 m: two or three works on one table."""
+    m = Big(name, seed)
+    R = m.r
+    m.box((-300, -60, -300), (300, 10, 300), 'm_dark')
+    c = R.uniform(-90, 90)
+    for r in ((-292, -292, 292, c - 10), (-292, c + 10, 292, 292)) if seed % 2 else ((-292, -292, c - 10, 292), (c + 10, -292, 292, 60), (c + 10, 76, 292, 292)):
+        h = high * R.uniform(.5, 1.6)
+        k = R.uniform(.02, .3) * min(r[2] - r[0], r[3] - r[1])
+        m.hexa([(r[0], 0, r[1]), (r[2], 0, r[1]), (r[2], 0, r[3]), (r[0], 0, r[3])], [(r[0] + k, 10 + h, r[1] + 8), (r[2] - 8, 10 + h, r[1] + 8), (r[2] - 8, 10 + h, r[3] - 8), (r[0] + k, 10 + h, r[3] - 8)], R.choice(('m_hull', 'm_hull', 'm_pale', 'm_dark')))
+    m.done()
+
+
+def bit_near(name, seed, high):
+    """The smallest tile where a person stands close to it: the same works with bays, plates and a gate."""
+    m = Big(name, seed)
+    R = m.r
+    m.box((-300, -60, -300), (300, 10, 300), 'm_dark')
+    c = R.uniform(-60, 60)
+    for i, r in enumerate(((-292, -292, 292, c - 14), (-292, c + 14, 292, 292))):
+        h = high * (1.25 if i == seed % 2 else .7)
+        k = R.uniform(.04, .16) * 300
+        m.stratum(r, (r[0] + k, r[1] + 10, r[2] - 10, r[3] - 10), 0, 10 + h, roof=2, bay=290, lamps=1, slats=.12, belt=False, at={'S': {'mouths': 1}})
     m.done()
 
 
@@ -424,8 +506,14 @@ if __name__ == '__main__':
     mid_homes()
     mid_plant()
     mid_office()
-    for i, (s, h) in enumerate(((81, 80), (82, 110), (83, 140), (84, 70))):
-        field(f'field_{"abcd"[i]}', s, h, True)
-    for i, (s, h) in enumerate(((91, 80), (92, 125), (93, 100))):
-        field(f'field_far_{"abc"[i]}', s, h, False)
+    for i, (s, h) in enumerate(((81, 85), (82, 115))):
+        field(f'field_{"ab"[i]}', s, h, 5, True)
+    for i, (s, h) in enumerate(((91, 90), (92, 120))):
+        field(f'field_far_{"ab"[i]}', s, h, 4 - i)
+    for i, (s, h) in enumerate(((95, 95), (96, 120))):
+        field(f'field_big_{"ab"[i]}', s, h, 5)
+    for i, (s, h) in enumerate(((101, 150), (102, 210))):
+        bit(f'bit_{"ab"[i]}', s, h)
+    bit_near('bit_near_a', 111, 170)
+    bit_near('bit_near_b', 112, 215)
     save('sil', normals=False)

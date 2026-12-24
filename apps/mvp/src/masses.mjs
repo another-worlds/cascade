@@ -125,8 +125,8 @@ vec3 massLamps(vec2 p, vec2 w, float id) {
 
 const SECTOR = 3000;
 
-/** d: {file, list: {model: [[x, y, z, yaw, sx, sy, sz]…]}}; `curved`: the ground bends away under the place. */
-export function buildMasses(d, group, {curved = false, depth = false} = {}) {
+/** d: {file, list: {model: [[x, y, z, yaw, sx, sy, sz]…]}}; `curved`: the ground bends away under the place; `sector`: how far apart copies may stand in one mesh. */
+export function buildMasses(d, group, {curved = false, depth = false, sector = SECTOR} = {}) {
   const {parts} = model(d.file);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), t = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
   const Y = new THREE.Vector3(0, 1, 0), up = new THREE.Vector3();
@@ -138,7 +138,7 @@ export function buildMasses(d, group, {curved = false, depth = false} = {}) {
     // Copies far apart go into meshes of their own, so what is behind the camera is not drawn.
     const sectors = new Map();
     for (const it of list) {
-      const key = list.length < 4 ? '' : `${Math.round(it[0] / SECTOR)},${Math.round(it[2] / SECTOR)}`;
+      const key = list.length < 4 ? '' : `${Math.round(it[0] / sector)},${Math.round(it[2] / sector)}`;
       if (!sectors.has(key)) sectors.set(key, []);
       sectors.get(key).push(it);
     }
