@@ -1,8 +1,9 @@
 # The first slice of the drawing: the water run (План: рейс воды от насоса до крана)
 
 Status: draft, 2026-12-24, a proposal of the audit
-([ПВ-058](../../research/2026-12-24-blueprint-audit.md)), not read by Alex. Nothing is
-built until his answer.
+([ПВ-058](../../research/2026-12-24-blueprint-audit.md)). Alex chose the water run as
+the first thing to build, after the moving floors in hangars А1 and А2
+([his words](README.md#ответы-лёши-на-вопросы-5-6-и-7)); he has not read this plan step by step.
 
 ---
 
