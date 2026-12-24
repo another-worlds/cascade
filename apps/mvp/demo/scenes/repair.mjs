@@ -43,7 +43,27 @@ export default {
     },
     {
       id: 'cooler-by-hand', name: 'К охлаждению вездехода можно присесть, открыть крыло и встать', start: 'diag_kit', look: ['apps/mvp/src/region/diag', 'crates/cascade-core/src/mvp/region/diag.rs', 'crates/cascade-core/data/mvp-diag.json', 'apps/mvp/vehicles'],
-      play(p) { p.given('нарисован тест', false, [p.visor(), Object.keys(p.R.diag.engine), p.R.diag.engine.next?.([...p.R.diag.engine.all.keys()][0])]); },
+      play(p) {
+        const L = p.R.diag.engine, eye = p.G.eyeWorld(), far = (y) => Math.hypot(...L.middle(y).map((v, i) => v - eye[i])), x = [...L.all.values()].sort((a, b) => far(a) - far(b))[0];
+        p.given('рядом узел охлаждения', !!x && far(x) < 2.5);
+        p.must('визор предлагает присесть к узлу', p.says(/присесть/), p.visor().join(' / '));
+        p.press('KeyE');
+        p.until('игрок присел к узлу', () => L.knee.ready && !L.knee.moving, 4); p.wait(0.4);
+        const grip = x.rig.B.grip, steps = () => { p.R.refresh(); return L.stateOf(x).steps.slice(); }, was = steps();
+        // E held and the mouse the way of the arrow on the visor, until the motion is made.
+        const lead = (at, what) => {
+          p.look(at()); p.look(at());
+          p.must(`${what}: узел даётся взгляду`, !!L.look?.grip, `визор: ${p.visor().join(' / ')}`);
+          p.M.input({KeyE: true}); p.wait(0.05);
+          for (let i = 0; i < 700 && L.act; i++) { const a = {'→': [1, 0], '←': [-1, 0], '↑': [0, 1], '↓': [0, -1]}[p.R.prompt()?.[1]?.[0]]; if (a) p.M.input({dx: a[0] * 9, dy: -a[1] * 9}); p.M.advance(1 / 60); }
+          p.M.input({KeyE: false}); p.wait(0.15);
+        };
+        lead(() => L.markSys(x, grip.power), 'выключить питание');
+        lead(() => L.markSys(x, grip.steps[0]), 'поднять крыло');
+        p.must('крыло поднято рукой', steps()[0] > was[0], `шаги узла: ${steps()}`);
+        p.press('KeyS', 0.2); p.wait(2);
+        p.must('игрок снова на ногах', !L.knee.on, `визор: ${p.visor().join(' / ')}`);
+      },
     },
     {
       id: 'range', name: 'На тире карабин попадает в мишень, и это не преступление', start: 'forge_range', look: ['apps/mvp/src/region/forge/range.mjs', 'apps/mvp/src/region/forge/targets.mjs', 'crates/cascade-core/src/mvp/region/forge', 'apps/mvp/src/work/fight.mjs'],

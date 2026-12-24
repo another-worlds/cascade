@@ -41,14 +41,13 @@ export default {
     {
       id: 'quantum', name: 'Квантовый прыжок от города довозит до станции', start: 'city-approach', look: ['crates/cascade-core/src/mvp/quantum.rs', 'crates/cascade-core/src/mvp/flight.rs', 'apps/mvp/src/cockpit', 'apps/mvp/src/game/play.mjs'],
       play(p) {
-        const S = p.G.ship, goal = p.g.dests.find((d) => d.id === 'station')?.pos, far = () => Math.hypot(...goal.map((v, i) => v - p.G.ship.pos[i]));
+        const goal = p.g.dests.find((d) => d.id === 'station')?.pos, far = () => Math.hypot(...goal.map((v, i) => v - p.G.ship.pos[i]));
         p.given('станция есть среди целей прыжка', !!goal, p.g.dests.map((d) => d.id).join(', '));
         const d0 = far();
         p.M.autopilot.quantum('station');
         p.until('привод готовится и прыжок начинается', () => p.G.ship.mode === 4, 60);
         p.until('прыжок кончается', () => p.G.ship.mode === 1, 90);
         p.must('корабль у станции', far() < 60_000 && far() < d0, `до станции ${Math.round(far() / 1000)} км`);
-        void S;
       },
     },
     {

@@ -18,8 +18,8 @@ export default {
     {
       id: 'noodles', name: 'Лапша: взять, шагнуть назад, заплатить, съесть — и никто не зовёт вором', start: 'shop-city-food',
       play(p) {
+        p.until('на прилавке есть лапша', () => goods(p, 'city_food', 'noodles'), 3);
         const it = goods(p, 'city_food', 'noodles'), w = p.money();
-        p.given('на прилавке есть лапша', !!it);
         p.take(it.id, 'лапша');
         const b = p.at(), n = [p.g.body.yaw]; p.hold('KeyS', 0.35); p.wait(0.6);
         p.must('шаг назад от прилавка ещё не кража', !p.R.st.law.crimes?.length && !p.hand()?.stolen && owed(p) > 0, p.visor().join(' / '));
@@ -59,7 +59,19 @@ export default {
     },
     {
       id: 'own-store', name: 'Вещь уходит в своё хранилище и возвращается в руку', start: 'store_city_port', look: ['apps/mvp/src/region/stores.mjs', 'apps/mvp/src/region/stores', 'crates/cascade-core/src/mvp/region/store.rs', 'crates/cascade-core/data/mvp-store.json'],
-      play(p) { p.given('нарисован тест', false, [Object.keys(p.R.stores), p.R.st.store]); },
+      play(p) {
+        const st = () => { p.R.refresh(); return p.R.st.store; }, hatch = p.R.stores.list.find((h) => h.id === 'city_port');
+        p.given('в хранилище что-то есть', st().items.city?.length > 0);
+        p.must('у люка визор предлагает выдать вещь', p.says(/выдать/), p.visor().join(' / '));
+        p.press('KeyE');
+        p.until('хранилище подаёт вещь в люк', () => st().gates.city_port?.lies, 20);
+        const id = st().gates.city_port.lies;
+        p.until('люк открывается', () => hatch.door > 0.9, 5);
+        p.take(id, 'вещь в люке');
+        p.must('вещи больше нет в хранилище', !st().items.city.some((x) => x.id === id));
+        p.use(hatch.mouth(), /./); p.still();
+        p.until('вещь снова в хранилище', () => !p.hand() && st().items.city.some((x) => x.id === id), 20);
+      },
     },
   ],
 };

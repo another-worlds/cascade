@@ -6,16 +6,31 @@
 // names the commits after its last pass that touched the files of its place.
 // The proof is another command: past.mjs --when=TEST.
 import {execFileSync} from 'node:child_process';
-import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 /** What the page is made of. */
 export const GAME = ['apps/mvp/src', 'apps/mvp/models', 'apps/mvp/vehicles', 'apps/mvp/index.html', 'apps/mvp/package-lock.json', 'crates', 'Cargo.lock'];
 const MEMORY = join(process.platform === 'win32' && process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'Temp') : tmpdir(), 'cascade-checks', 'demo');
 const git = (...a) => execFileSync('git', ['-c', 'core.quotepath=off', ...a], {cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 27, stdio: ['ignore', 'pipe', 'ignore']}).split('\n').filter(Boolean);
+
+/** All tests of all scenes, in the order of the files. */
+export async function tests() {
+  const out = [], seen = new Set(), dir = join(ROOT, 'apps/mvp/demo/scenes');
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.mjs')).sort()) {
+    const {default: s} = await import(pathToFileURL(join(dir, f)).href), scene = f.slice(0, -4);
+    for (const t of s.tests) {
+      if (seen.has(t.id)) throw new Error(`два теста зовутся ${t.id}`);
+      seen.add(t.id); out.push({...t, scene, title: s.title, look: t.look ?? s.look});
+    }
+  }
+  return out;
+}
+/** Those of the named scenes and tests. */
+export const pick = (all, only) => (only?.length ? all.filter((t) => only.includes(t.scene) || only.includes(t.id)) : all);
 
 // ---------------------------------------------------------------- the memory of what passed
 
@@ -46,6 +61,7 @@ const commits = (range, files) => git('log', '--no-merges', '--date=format:%d.%m
 const few = (l, n = 3) => [...l.slice(0, n).map((x) => `    ${x.slice(0, 150)}`), ...(l.length > n ? [`    и ещё ${l.length - n}`] : [])];
 
 function after(t, look, state) {
+  if (state.foreign) return ['После какой правки: страница собрана не из этой рабочей копии, сказать нельзя'];
   const mine = state.dirty.filter((f) => look.some((l) => f.startsWith(l)));
   const out = mine.length ? [`Похоже, это незаписанная правка: ${mine.slice(0, 4).join(', ')}`] : [];
   const ok = lastGreen(t.id, state.commit);
@@ -63,8 +79,8 @@ export function words(r, state) {
   const {test: t, at} = r, look = [...(r.src ? [r.src.replace(/:\d+$/, '')] : []), ...t.look];
   const lines = [
     `✗ ${WHOSE[r.whose]} · ${t.name}`,
-    `  ${{game: 'Должно быть', test: 'Тест рассчитывал', unclear: 'Что вышло'}[r.whose]}: ${r.what}`,
-    ...(r.instead ? [`  ${r.whose === 'unclear' ? 'Почему' : 'А на деле'}: ${r.instead}`] : []),
+    `  ${r.whose === 'test' ? 'Тест рассчитывал' : r.whose === 'game' || r.alone ? 'Должно быть' : 'Что вышло'}: ${r.what}`,
+    ...(r.instead ? [`  ${r.whose === 'unclear' && !r.alone ? 'Почему' : 'А на деле'}: ${r.instead}`] : []),
     ...(at ? [`  Где: ${at.place}${at.seated ? `, ${at.seated}` : ''}, у [${at.pos.join(', ')}], ${at.s} с от начала`, `  В руках: ${at.hands}. Визор: ${at.visor}`, ...(at.refused ? [`  Последний отказ игры: ${at.refused}`] : [])] : []),
     ...(r.alone ? [`  ${r.alone}`] : []),
     // A test that starts from a wrong place says nothing of the game: no commit is blamed for it.

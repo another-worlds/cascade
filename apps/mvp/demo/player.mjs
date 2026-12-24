@@ -74,8 +74,9 @@ export function createPlayer() {
     still(max = 9) { p.until('руки заканчивают движение', () => !R.hands.busy, max); },
     /** The eyes on a thing that is drawn (its id) until it lights up, and E: it is in the hand. */
     take(id, what) {
+      for (let i = 0; i < 20 && !R.hands.store.get(id)?.sys; i++) p.wait(0.1);
       const e = R.hands.store.get(id);
-      if (!e) throw new Fault('game', `${what} видно`, 'вещь есть, но не нарисована');
+      if (!e?.sys) throw new Fault('game', `${what} видно`, 'вещь есть, но не нарисована');
       const up = G.frameUp(g.frame), mid = e.mid ?? e.sys.map((v, i) => v + up[i] * e.size[1] * 0.5), k = e.size.indexOf(Math.max(...e.size)), v = e.group.position.clone().set(0, 0, 0).setComponent(k, e.size[k] / 2).applyQuaternion(e.q);
       for (const c of [0, 0.4, -0.4, 0.8, -0.8]) { p.look([mid[0] + v.x * c, mid[1] + v.y * c, mid[2] + v.z * c]); if (R.hands.focus?.e?.id === id) break; }
       if (R.hands.focus?.e?.id !== id) throw new Fault('game', `${what} даётся взгляду`, `взгляд на вещи, а визор говорит «${visor().join(' / ') || 'ничего'}»`);
@@ -105,6 +106,9 @@ export function createPlayer() {
     },
 
     // ---------------------------------------------------------------- feet
+
+    /** The test begins on another spot of the place than its start: only before the first step, never instead of a way. */
+    put(pos) { g.body.pos = pos.slice(); g.body.vel = [0, 0, 0]; p.wait(0.3); },
 
     /** Where the feet are, in the metres of the place. */
     at: () => g.body.pos.slice(),

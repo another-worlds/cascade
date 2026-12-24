@@ -56,27 +56,33 @@ export default {
       play(p) {
         const S = () => { p.R.refresh(); return p.R.st.prison; };
         p.given('игрок у решётки, она закрыта', !S().grate.open);
-        const n = S().screws.length;
         p.look({in: 'prison', at: [-46, -7.3, -39.2]});
         p.until('насос ревёт', () => S().pump.loud && S().pump.left_s > 6, 60);
         p.M.input({KeyE: true});
-        p.until('винт выходит', () => S().screws.length < n || S().grate.open, 14);
+        p.until('решётка снята за один рёв насоса', () => S().grate.open, 19);
         p.M.input({KeyE: false});
       },
     },
     {
-      id: 'way-to-the-cell', name: 'По главной лестнице тюрьмы можно спуститься к камере', start: 'prison-intake', look: ['crates/cascade-core/data/mvp-region-places.json', 'crates/cascade-core/data/mvp-prison.json', 'apps/mvp/src/region/prison', 'apps/mvp/src/region/pieces.mjs'],
-      play(p) { p.given('нарисован тест', false, [p.at(), p.R.data.prison.ways ?? Object.keys(p.R.data.prison)]); },
+      id: 'way-to-the-cell', name: 'По главной лестнице тюрьмы можно спуститься до двери приёмной', start: 'prison-intake', look: ['crates/cascade-core/data/mvp-region-places.json', 'crates/cascade-core/data/mvp-prison.json', 'apps/mvp/src/region/prison', 'apps/mvp/src/region/pieces.mjs'],
+      play(p) {
+        // Between the two doors that only a guard opens; the whole way after the guard is the long bot's (story-prison).
+        p.put([16, 0.3, -21.4]);
+        p.walk([[16, -22.6], [20.6, -33.6], [31.4, -37], [30.8, -39.8], [13.4, -39.8]], {road: 'от двери вниз к приёмной', run: true, tol: 0.3});
+        p.must('игрок внизу, у приёмной', p.at()[1] < -6, `высота ${p.at()[1].toFixed(1)} м`);
+      },
     },
     {
       id: 'way-out', name: 'Служебная лестница тюрьмы открыта: с картой можно выйти во двор', start: 'prison-office', look: ['crates/cascade-core/data/mvp-region-places.json', 'crates/cascade-core/data/mvp-prison.json', 'apps/mvp/src/region/prison', 'apps/mvp/src/region/pieces.mjs'],
       play(p) {
-        p.walk([[25.4, 1]], {tol: 0.2});
+        p.walk([[25.4, 1], [24.6, 0.2]], {tol: 0.15});
         const card = p.R.st.person.world.find((x) => x.kind === 'keycard');
         p.given('карта лежит на столе', !!card);
         p.take(card.id, 'карта');
-        p.walk([[26, 1.2], [26, 4.4], [26, 27.4]], {road: 'вниз по служебной лестнице', tol: 0.2, max: 60});
-        p.walk([[26, 4.4], [25.4, 1], [26, -2.6], [26, -5], [26, -13.2]], {road: 'вверх по служебной лестнице и во двор', tol: 0.2, max: 60});
+        p.walk([[25.4, 1], [26, 4.4], [26, 24]], {road: 'вниз по служебной лестнице', tol: 0.2});
+        p.must('лестница ведёт вниз, к забою', p.at()[1] < -11, `высота ${p.at()[1].toFixed(1)} м`);
+        p.walk([[26, 4.4], [25.4, 1], [26, -2.6], [26, -5], [26, -13.2]], {road: 'вверх по служебной лестнице и во двор', run: true, tol: 0.2, from: 21});
+        p.must('игрок во дворе', p.at()[1] > -0.5, `высота ${p.at()[1].toFixed(1)} м`);
       },
     },
   ],

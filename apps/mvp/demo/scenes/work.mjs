@@ -45,8 +45,15 @@ export default {
       },
     },
     {
-      id: 'loader', name: 'Погрузчик ставит купленную воду в цистерну', start: 'net-filler', look: ['apps/mvp/src/region/net', 'crates/cascade-core/src/mvp/region/net.rs', 'crates/cascade-core/data/mvp-net.json'],
-      play(p) { p.given('нарисован тест', false); },
+      id: 'loader', name: 'Погрузчик с пульта ставит на грузовик все шесть баков воды', start: 'net-filler', look: ['apps/mvp/src/region/net', 'crates/cascade-core/src/mvp/region/net.rs', 'crates/cascade-core/data/mvp-net.json'],
+      play(p) {
+        const panel = p.R.net.loaders.panels.find((x) => x.place === 'icework' && x.dock === 'dock_1');
+        const st = () => { p.R.refresh(); return p.R.st; }, tanks = () => st().vehicles.find((v) => v.id === 'v_truck1')?.cells.filter(Boolean).length;
+        p.given('грузовик пуст', tanks() === 0, tanks());
+        p.use(panel.sys, /налить/);
+        p.until('погрузчик взялся за работу', () => st().net.ops.length, 3);
+        p.until('в грузовике шесть баков, погрузчик закончил', () => tanks() >= 6 && !st().net.ops.length, 90);
+      },
     },
     {
       id: 'drill', name: 'Бур откалывает кусок руды, и его можно забрать', start: 'labour-vein', look: ['apps/mvp/src/region/labour', 'crates/cascade-core/src/mvp/region/labour', 'crates/cascade-core/data/mvp-labour.json'],

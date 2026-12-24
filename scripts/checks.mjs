@@ -2,10 +2,11 @@
 //
 // AREAS  a system of the game: the files that make it, the short parts that
 //        play it after every change (`quick`; the parts of `bots` that take ten
-//        seconds or less go with them), the bots that play it whole before a
-//        push (`bots`). The first look of a new system is a line here.
+//        seconds or less go with them), the bots that play it whole
+//        (`bots`). The first look of a new system is a line here.
 //        A file of the game that no line names is shared by all: then one short
-//        part of every system plays (EVERY).
+//        part of every system plays (EVERY). Before a push the same, and the demo
+//        tests in place of the whole bots (ADR 0101): those play in `full`.
 // BOTS   every bot with its parts and their seconds on the owner's PC (taken
 //        2026-12-24, eight at a time); OPEN is the start of the page. The
 //        seconds only give the order, the grouping and the time limit (five
@@ -38,7 +39,7 @@ export const AREAS = [
   {id: 'bench and range', files: re('region/forge', 'region/forge'), quick: ['route-forge:fit,module'], bots: ['route-forge', 'story-forge']},
   {id: 'weapons', files: re('region/arms', 'region/arms'), quick: ['route-arms:armoury', 'route-gunkit:fold'], bots: ['route-arms', 'route-gunkit', 'route-hands:pack']},
   {id: 'broken units', files: re('region/nodes', 'region/nodes', '^apps/mvp/vehicles/'), quick: ['check-nodes', 'route-forge:nodes'], bots: ['check-nodes', 'route-forge', 'route-diag', 'story-convoy']},
-  {id: 'repair by the program and by hand', files: re('region/diag', 'region/diag'), quick: ['route-diag:free'], bots: ['route-diag', 'check-nodes', 'route-forge:nodes']},
+  {id: 'repair by the program and by hand', files: re('region/(?:diag|cabin)', 'region/(?:diag|cabin)'), quick: ['route-diag:free'], bots: ['route-diag', 'check-nodes', 'route-forge:nodes']},
   {id: 'folding and the small bench', files: re('region/gunkit', 'region/gunkit'), quick: ['route-gunkit'], bots: ['route-gunkit', 'route-arms:make']},
   {id: 'shops', files: re('region/shops', 'region/shops'), quick: ['route-shops:sell'], bots: ['route-shops', 'route-arms:market']},
   {id: 'own stores', files: re('region/stores', 'region/stores?'), quick: ['route-stores:town'], bots: ['route-stores', 'route-hands:locker']},
@@ -88,7 +89,7 @@ export const BOTS = {
   'route-arms': {parts: {raid: 25, lane: 9, market: 7, throw: 11, armoury: 13, make: 17}},
   'route-cargo': {parts: {gun: 4, hand: 8, yard: 15, give: 11, hard: 6, seal: 4, charge: 4, rack: 33, jobs: 140, bag: 117, cold: 115}},
   'route-caught': {parts: {showers: 28, office: 30, hall: 38, yard: 38, day: 52, road: 54, stash: 64, shaft: 67, patrol: 106}},
-  'route-diag': {parts: {drive: 24, free: 5}},
+  'route-diag': {parts: {drive: 24, cab: 4, mouse: 5, free: 5}},
   'route-fight': {parts: {death: 5, pirate: 11, outpost: 20}, single: true},
   'route-forge': {parts: {texts: 3, stand: 5, range: 9, bench: 16, pistol: 4, fit: 4, arrive: 19, ship: 4, weapon: 10, module: 17, truck: 8, garage: 10, nodes: 18}},
   'route-gunkit': {parts: {fold: 5, bench: 14}},
@@ -111,7 +112,7 @@ export const BOTS = {
   'route-trade': {parts: {trade: 36, water: 42}, single: true},
   'route-watch': {parts: {court: 13, aim: 8, station: 8, post: 7, frame: 6, round: 17, prison: 7, blind: 12, gate: 4, yard: 25}},
   'route-work': {s: 239, ways: {freight: [50, '--until=freight'], mining: [50, '--from=mining', '--until=mining'], risk: [50, '--from=risk']}},
-  'story-convoy': {parts: {driver: 82, gunner: 94}, key: 'seat'},
+  'story-convoy': {parts: {driver: 82, gunner: 94}, key: 'seat', ways: {mend: [8, '--from=mend']}},
   'story-forge': {s: 158},
   'story-prison': {parts: {led: 39, serve: 68, escape: 90, again: 98, parts: 95}, key: 'way'},
   'story-shift': {s: 39},
