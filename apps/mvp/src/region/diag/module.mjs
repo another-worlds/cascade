@@ -12,7 +12,8 @@
 // The core knows the order of the motions, the cause and the program's shares
 // (region/forge/repair.rs, region/diag.rs); a case of a machine that is well
 // and shut does not exist there: `blank` stands for it.
-import {THREE, PI, DEG, clamp, lerp, ease, placeOf, flatten, inPieces, solid, lit, once, Kit} from '../nodes/common.mjs';
+import {THREE, PI, DEG, clamp, lerp, ease, placeOf, flatten, inPieces, solid, lit, once, coated, dress, Kit} from '../nodes/common.mjs';
+import {coatOf} from '../cars/surfaces.mjs';
 import {plate, FONT} from '../forge/kit.mjs';
 import {KINDS, makeNode, motionsOf, faces, placeOn, seat, eyesOf} from '../nodes.mjs';
 import {createSigns, bandGeo} from '../nodes/signs.mjs';
@@ -77,6 +78,8 @@ export function createModules(R, makeKits) {
   // What is not drawn yet is made little by little: the pieces of each machine and its dead units, then the whole of it.
   const bareNode = (kind) => makeNode(kind, F.machines[kind], {p: [0, 0, 0], yaw: 180, s: 1});
   const todo = Object.keys(D.codes).flatMap((id) => [...inPieces(() => { for (const U of Object.values(bareNode(id).B.units)) U.shape(true); }), ...skin.SIDES.map((_, i) => () => skinOf(id).jobs[i]()), () => { farGeo(id); ready.add(id); }]);
+  /** The paints of the vehicle that a machine hangs on. */
+  const coats = new Map(), coat = (c) => { const k = `${c.kind}/${c.m.livery}`; if (!coats.has(k)) coats.set(k, coatOf(c.kind, c.m.livery)); return coats.get(k); };
   let beat = 0;
   function prepare() { if (todo.length && ++beat % 2 === 0) todo.shift()(); }
 
@@ -85,13 +88,13 @@ export function createModules(R, makeKits) {
     let f = fleet.get(c.id);
     if (f && f.body === c.m.group) return f;
     if (f) f.all.removeFromParent();
-    f = {id: c.id, body: c.m.group, all: new THREE.Mesh(allGeo(c.kind), solid()), split: false}; f.all.name = `diag-all-${c.id}`; c.m.group.add(f.all); fleet.set(c.id, f);
+    f = {id: c.id, body: c.m.group, all: new THREE.Mesh(coated(allGeo(c.kind), coat(c)), solid()), split: false}; f.all.name = `diag-all-${c.id}`; c.m.group.add(f.all); fleet.set(c.id, f);
     return f;
   }
   /** The steered hub of a wheel; none while the column's men change that wheel whole (squads/convoy.rs). */
   const pivotOf = (c, part) => (part === 'wheel_fr' && R.st.squads?.convoy?.trucks?.some((t) => t.hurt && t.car === c.id) ? null : c.m.parts?.[part]?.node ?? null);
   function hang(c, part, place, pivot) {
-    const kind = wheelOf(part), m = F.machines[kind], node = nodes.kinds[kind], M = motionsOf(node), P = proto(kind), far = new THREE.Mesh(farGeo(kind), solid());
+    const kind = wheelOf(part), m = F.machines[kind], node = nodes.kinds[kind], M = motionsOf(node), P = proto(kind), far = new THREE.Mesh(coated(farGeo(kind), coat(c)), solid());
     far.name = `diag-node-${c.id}-${part}`; seat(far, P.def, place); c.m.group.add(far);
     const lamp = new THREE.Mesh(lampGeo(), glow('ok')); P.pose(still(M)); lamp.position.set(...placeOf(P.B.root, P.strip.on, [0, 0, 0], lampAt(P.strip))); lamp.userData.noCast = true;
     const mark = seat(new THREE.Group(), P.def, place); mark.add(lamp); c.m.group.add(mark); // the lamp is seen farther than the machine is a body of its own
@@ -111,7 +114,7 @@ export function createModules(R, makeKits) {
   }
   /** Its moving pieces, while the eyes are near. */
   function wake(x) {
-    x.rig = makeNode(x.kind, x.m, x.place); x.root = x.rig.root;
+    x.rig = makeNode(x.kind, x.m, x.place); x.root = dress(x.rig.root, coat(carOf(x)));
     const {on, p: at, w, h} = x.rig.strip, p = plate(w, h, 416, Math.round(416 * h / w));
     p.mesh.position.set(...at); p.mesh.userData.noCast = true; on.add(p.mesh); x.strip = p;
     x.lamp1 = new THREE.Mesh(lampGeo(), glow('ok')); x.lamp1.position.set(...lampAt(x.rig.strip)); x.lamp1.userData.noCast = true; on.add(x.lamp1);

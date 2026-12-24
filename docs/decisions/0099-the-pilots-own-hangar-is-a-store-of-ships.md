@@ -60,6 +60,25 @@ pallets and the storey under А1 and А2; the pilot's ship went there to a commo
 8. **What rolls stops for a person,** as in ADR 0098, now at the two gates and in the store
    too.
 
+## Alex played it, 24 December
+
+His words, in full: «Терминал удобен. Комната должна ехать с кораблем. Должен быть хаб
+полусоциальный с возможностью выхода к другим людям. Текущая система полностью это делает. Но
+также и полностью увезенный вглубь личный ангар, где достаточно пространства, к примеру, для
+помещения объектов или транспорта внутрь другого транспорта. Такое личное простанство для работы
+со своими вещами. Возможность установки верстаков, использования кранов, тележек, вызова по
+грузовым лифтам техники и грузов, микро, мезо и макро инструментов. Общая база неплохая. Лифт не
+указан на карте маркером правда. Платформы должны ездить комнатой с видимым источником
+передвижения. Не стесняйся использовать тяжелые большие технические устройства для визуализации
+этого. При перемещении из хаба в личный ангар можешь сделать широкое глубокое пространство
+создающее впечателние огромного кольцевого ангара с большой глубиной(дно закрывает смог).»
+
+What it settles: the terminal stays; А1 and А2 are the half-social hub; **the room travels with the
+ship**, and so «The room stands, the ship moves» below is overruled; the own hangar goes deep and
+becomes a large place to work with one's own things. The benches, cranes and carts are his examples
+of that thought, not a list to tick off. The build is described in
+[its brief](../tasks/2026-12-24-deep-hangar.md).
+
 ## Decided by the agent
 
 - **The room stands, the ship moves.** Alex's words can also mean that the whole block of

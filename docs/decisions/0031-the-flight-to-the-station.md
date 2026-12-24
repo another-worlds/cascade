@@ -7,6 +7,8 @@ Takes the ideas, not the code, of the rolled-back Codex flight
 distances, drawing relative to the camera, the station built while the ship
 travels. Input: the city-scale frames of the closed PR #10.
 
+**History** since 2026-12-22: Alex is tearing down the scene this describes. It explains the code while the code is here; do not build from it ([index](README.md)).
+
 ## Context
 
 The first flight of «Первый день» ended over the city with an end card:

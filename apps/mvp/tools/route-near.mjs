@@ -12,6 +12,7 @@
 //   feel       what the hands feel, in numbers: a take-off, a stop, a turn
 //
 // Usage: node tools/route-near.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=pads,sound,decoupled,help,feel] [--quick]
+//        a part of the pads alone: pads-empty, pads-empty-boost, pads-loaded, pads-loaded-boost
 import {runBot} from './region-bot.mjs';
 import {installStory} from './story-kit.mjs';
 
@@ -82,8 +83,10 @@ await runBot('route-near', async ({opt, log, check, shot, ev}) => {
   // First everything with an empty hold, at the end the same with crates in it.
   const seats = await ev(() => __bot.seats());
   check('the pads of the world', seats.length === 15, seats);
+  // The four ways of the pads do not lean on each other: apart they fly side by side.
+  const pad = (loaded, boost) => part('pads') || only.includes(`pads-${loaded ? 'loaded' : 'empty'}${boost ? '-boost' : ''}`);
   const pads = async (loaded) => {
-    for (const boost of [false, true]) {
+    for (const boost of [false, true].filter((b) => pad(loaded, b))) {
       const bad = []; let met = 0, worst = 1e9;
       for (const id of seats) {
         if (opt.quick && !/hangar-1|^(city|settlement|outpost|station)-pad-1/.test(id)) continue;
@@ -96,7 +99,7 @@ await runBot('route-near', async ({opt, log, check, shot, ev}) => {
   };
   let e = null;
   if (part('feel')) { e = await ev(() => __bot.feel()); log('feel, empty', e); }
-  if (part('pads')) await pads(false);
+  await pads(false);
 
   if (part('sound')) {
     const s = await ev(() => {
@@ -144,7 +147,7 @@ await runBot('route-near', async ({opt, log, check, shot, ev}) => {
     check('the landing help brings the ship in from outside', Object.values(h).every((x) => x.on && x.landed && !x.worn), h);
   }
 
-  if (!part('feel') && !part('pads')) return;
+  if (!part('feel') && !pad(true, false) && !pad(true, true)) return;
   log('loaded', await ev(() => { const B = __bot; B.jump('stage-freight-loaded'); B.M.advance(0.2); return {kg: B.W.st.cargo?.mass_g / 1000 || null, crates: (B.W.st.items ?? []).filter((x) => x.loc?.at === 'cell').length}; }).catch((x) => String(x)));
   if (part('feel')) {
     const l = await ev(() => __bot.feel()), f = {empty: e, loaded: l};
@@ -153,5 +156,5 @@ await runBot('route-near', async ({opt, log, check, shot, ev}) => {
     check('it stops from the full speed by itself and twice as soon with X', e['hands off'].s < 18 && e['the space brake'].s < 0.6 * e['hands off'].s && l['the space brake'].s < 1.25 * e['the space brake'].s, f);
     check('it turns as asked and stops turning', e.turn.deg_s > 55 && e.turn.t_90 < 0.4 && e.turn.runs_on_deg < 10 && l.turn.runs_on_deg < 12, f);
   }
-  if (part('pads')) await pads(true);
+  await pads(true);
 });

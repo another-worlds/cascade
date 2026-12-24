@@ -13,7 +13,6 @@ Full Russian text: the Claude page «ПВ-NNN. …», <link>. Template 2 of
 | Kept by | <the task or session that adds to it now; one at a time> |
 | Domain | <one: vision, play, look, interface, tech, process> |
 | Also | <at most two other domains, or —> |
-| Tags | <from the closed list in [README.md](README.md#tags)> |
 | Links | <rule, vision section, ADR, other ПВ; half a line on why> |
 
 ## Question

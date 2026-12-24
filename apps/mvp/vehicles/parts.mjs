@@ -62,17 +62,19 @@ const WHEEL = {
       for (const h of [-1, 1]) s.with(T(h * w * 0.245, r - 0.014, h * 0.0).multiply(Y(h * 0.3)), () => s.slat('tyre', [w * 0.53, 0.028, 2 * PI * r / n * 0.58], 0.008, true));
     });
     for (const h of [-1, 1]) hoop(s, 'steel', h * (w / 2 - 0.02), r - 0.024, 0.024, 0.011, h > 0 ? 34 : 24);
-    // Leaf springs from the hub to the hoops.
-    const leaves = 8;
+    // Leaf springs from the hub to the hoops. The hub is a ring round the drive
+    // (diag-look/wheel.mjs), which stands still in it: the leaves start behind
+    // the arm of its cap and lean out to the tread, so the wheel is a dish.
+    const leaves = 8, R0 = 0.186;
     around(s, leaves, () => {
       for (const h of [-1, 1]) {
-        const pts = [];
-        for (let k = 0; k <= 3; k++) { const a = k / 3, R = 0.13 + (r - 0.04 - 0.13) * a, f = h * (0.75 * Math.sin(a * PI * 0.62)); pts.push([h * (w / 2 - 0.045 - 0.02 * a), cos(f) * R, sin(f) * R]); }
-        ribbon(s, rim, pts, [1, 0, 0], 0.046, 0.004);
+        const pts = [], x0 = h > 0 ? -0.022 : -0.075, x1 = h * (w / 2 - 0.047);
+        for (let k = 0; k <= 3; k++) { const a = k / 3, R = R0 + (r - 0.04 - R0) * a, f = h * (0.62 * Math.sin(a * PI * 0.62)); pts.push([x0 + (x1 - x0) * a, cos(f) * R, sin(f) * R]); }
+        ribbon(s, rim, pts, [1, 0, 0], 0.042, 0.004);
       }
     });
-    s.lathe(rim, [[0.145, -w * 0.4], [0.155, -w * 0.34], [0.155, w * 0.25], [0.145, w * 0.3], [0.1, w * 0.32], [0.09, w * 0.38, 'accent'], [0.075, w * 0.42, 'accent'], [0.0, w * 0.42]], {d: [1, 0, 0], seg: 26});
-    around(s, 6, () => s.nut('steel', [w * 0.3, 0.122, 0], [1, 0, 0], 0.012, w * 0.05));
+    s.lathe(rim, [[0.181, -w * 0.42], [0.192, -w * 0.39], [0.192, -0.004], [0.187, 0.002], [0.181, 0.002], [0.181, -w * 0.42]], {d: [1, 0, 0], seg: 30, crease: 30});
+    s.lathe('dark', [[0, w * 0.40], [0.182, w * 0.40]], {d: [-1, 0, 0], seg: 20});
   },
   /** Rubber in segments on bent spokes, no air in it. */
   tweel(s, r, w, rim) {
@@ -91,10 +93,10 @@ const WHEEL = {
       s.quad('dark', ...[[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([g, i]) => { const a = i ? pts[1] : pts[0]; return [w * 0.39, a[1] + 0, a[2] + g * 0.007]; }), [1, 0, 0]);
       s.quad('dark', ...[[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([g, i]) => { const a = i ? pts[2] : pts[1]; return [w * 0.39, a[1] + 0, a[2] + g * 0.007]; }), [1, 0, 0]);
     });
-    // The rim, a deep dish, planetary hub, bolts.
-    s.lathe(rim, [[0, -w * 0.41, 'dark'], [r * 0.51, -w * 0.41, 'dark'], [r * 0.515, w * 0.4], [r * 0.5, w * 0.43], [r * 0.46, w * 0.43], [r * 0.43, w * 0.2], [r * 0.3, w * 0.12], [r * 0.265, w * 0.32], [r * 0.23, w * 0.35], [0, w * 0.36]], {d: [1, 0, 0], seg: 24});
-    around(s, 7, () => s.nut('steel', [w * 0.14, r * 0.365, 0], [1, 0, 0], 0.02, w * 0.06));
-    s.lathe('accent', [[r * 0.13, w * 0.355], [r * 0.125, w * 0.39], [0, w * 0.4]], {d: [1, 0, 0], seg: 14});
+    // The rim, a deep dish; its floor is a ring round the drive (diag-look/wheel.mjs), which stands still in it.
+    s.lathe(rim, [[r * 0.51, -w * 0.41, 'dark'], [r * 0.515, w * 0.34], [r * 0.503, w * 0.372], [r * 0.490, w * 0.36], [r * 0.484, 0.056], [r * 0.470, 0.046], [0.224, 0.046], [0.220, 0.040], [0.220, -w * 0.30]], {d: [1, 0, 0], seg: 28});
+    s.lathe('dark', [[0, w * 0.30], [r * 0.51, w * 0.30]], {d: [-1, 0, 0], seg: 20}); s.lathe('dark', [[0, -w * 0.41], [r * 0.51, -w * 0.41]], {d: [1, 0, 0], seg: 20});
+    around(s, 10, () => s.nut('steel', [0.046, r * 0.418, 0], [1, 0, 0], 0.013, 0.012));
   },
   /** An armoured disc in a heavy segmented tyre. */
   plate(s, r, w, rim) {
@@ -104,13 +106,14 @@ const WHEEL = {
     around(s, n, () => {
       for (const h of [-1, 1]) s.with(X(h * PI / n / 2).multiply(T(h * w * 0.26, r - 0.024, 0)).multiply(Y(h * 0.34)), () => s.slat('tyre', [w * 0.5, 0.05, 2 * PI * r / n * 0.6], 0.012));
     });
-    s.lathe(rim, [[r * 0.7, w * 0.46], [r * 0.69, w * 0.5], [r * 0.62, w * 0.5], [r * 0.6, w * 0.42], [r * 0.34, w * 0.36], [r * 0.32, w * 0.46], [r * 0.28, w * 0.5], [0, w * 0.52]], {d: [1, 0, 0], seg: 24});
-    s.lathe('dark', [[0, -w * 0.3], [r * 0.7, -w * 0.46]], {d: [1, 0, 0], seg: 14});
+    // The disc is a dish: a heavy ring outside, its floor round the drive (diag-look/wheel.mjs), which stands still in it.
+    s.lathe(rim, [[r * 0.7, w * 0.44], [r * 0.69, w * 0.46], [r * 0.655, w * 0.46], [r * 0.64, w * 0.385], [r * 0.545, w * 0.375], [r * 0.532, 0.052], [r * 0.515, 0.042], [0.224, 0.042], [0.220, 0.036], [0.220, -w * 0.30]], {d: [1, 0, 0], seg: 28});
+    s.lathe('dark', [[0, w * 0.30], [r * 0.7, w * 0.46]], {d: [-1, 0, 0], seg: 20}); s.lathe('dark', [[0, -w * 0.3], [r * 0.7, -w * 0.46]], {d: [1, 0, 0], seg: 14});
     around(s, 6, () => {
-      s.box('dark', [w * 0.405, r * 0.47, 0], [0.02, r * 0.16, r * 0.2], 0.006);
-      s.with(X(PI / 6), () => s.box(rim, [w * 0.42, r * 0.47, 0], [0.035, r * 0.26, 0.05], 0.01));
+      s.box('dark', [w * 0.383, r * 0.592, 0], [0.016, r * 0.075, r * 0.22], 0.005);
+      s.with(X(PI / 6), () => s.nut('steel', [w * 0.38, r * 0.592, 0], [1, 0, 0], 0.018, 0.012));
     });
-    around(s, 6, () => s.nut('steel', [w * 0.5, r * 0.2, 0], [1, 0, 0], 0.018, w * 0.075));
+    around(s, 8, () => s.nut('steel', [0.042, r * 0.45, 0], [1, 0, 0], 0.012, 0.010));
   },
   /** Open spokes, tall paddles: for soft ground. */
   paddle(s, r, w, rim) {
@@ -118,12 +121,12 @@ const WHEEL = {
     const n = 16;
     s.lathe('tyre', [[r * 0.7, -w / 2 + 0.03], [r - 0.08, -w / 2], [r - 0.045, -w / 2 + 0.03], [r - 0.045, w / 2 - 0.03], [r - 0.08, w / 2], [r * 0.7, w / 2 - 0.03], [r * 0.68, 0], [r * 0.7, -w / 2 + 0.03]], {d: [1, 0, 0], seg: 32, crease: 45});
     around(s, n, (k) => s.with(T((k % 2 ? 1 : -1) * w * 0.07, r - 0.03, 0).multiply(Y(k % 2 ? 0.2 : -0.2)), () => s.slat('tyre', [w * 0.84, 0.07, 0.05], 0.014)));
-    hoop(s, rim, w * 0.4, r * 0.71, 0.03, 0.02, 40);
+    hoop(s, rim, w * 0.375, r * 0.71, 0.03, 0.02, 40);
     hoop(s, rim, -w * 0.4, r * 0.71, 0.03, 0.02, 28);
-    around(s, 5, () => {
-      for (const h of [-1, 1]) s.with(X(h * 0.17), () => s.box(rim, [w * 0.3, r * 0.42, 0], [0.04, r * 0.56, 0.035], 0.01, [0, 0, 8]));
-    });
-    s.lathe('steel', [[0, -w * 0.36], [r * 0.24, -w * 0.36], [r * 0.25, -w * 0.3], [r * 0.25, w * 0.28], [r * 0.2, w * 0.34], [0.05, w * 0.36, 'accent'], [0, w * 0.36]], {d: [1, 0, 0], seg: 26});
+    // Pairs of pipes from a ring round the drive (diag-look/wheel.mjs), which stands still in it, out to the hoop.
+    around(s, 5, () => { for (const h of [-1, 1]) s.with(X(h * 0.17), () => s.tube(rim, [[-0.004, 0.184, 0], [0.022, 0.236, 0], [w * 0.36, r * 0.70, 0]], 0.0145, {seg: 7, bend: 0.04, k: 2, caps: false})); });
+    s.lathe('steel', [[0.180, -w * 0.36], [0.192, -w * 0.33], [0.192, -0.004], [0.187, 0.002], [0.180, 0.002], [0.180, -w * 0.36]], {d: [1, 0, 0], seg: 28, crease: 30});
+    s.lathe('dark', [[0, w * 0.34], [0.182, w * 0.34]], {d: [-1, 0, 0], seg: 20});
   },
 };
 
@@ -376,6 +379,13 @@ export function statusLamp(s, lens, p, d, r = 0.016) {
   s.small(() => { s.lathe('dark', [[r * 1.6, 0], [r * 1.6, 0.006], [r * 1.35, 0.009], [r, 0.007]], {p, d, seg: 14}); s.lathe(lens, [[r, 0.006], [r * 0.6, 0.0125], [0, 0.014]], {p, d, seg: 12}); });
 }
 
+/** A bay cut into a wall: `ring` the corners of its mouth on the skin, `n` the way out, `deep` how far it goes in. Its walls look into it. */
+export function niche(s, ring, n, deep, mat = 'dark', back = 'black') {
+  n = norm(n);
+  const mid = mul(ring.reduce((a, p) => add(a, p), [0, 0, 0]), 1 / ring.length), low = ring.map((p) => mad(p, n, -deep));
+  ring.forEach((p, i) => { const j = (i + 1) % ring.length, e = norm(cross(sub(ring[j], p), n)), o = dot(e, sub(mid, p)) < 0 ? mul(e, -1) : e; s.quad(mat, p, ring[j], low[j], low[i], o); });
+  s.quad(back, ...low, n);
+}
 /** A part that a heavy blow bends: it turns about `p` by `deg` as the damage grows. */
 export function bent(s, name, p, axis, deg, fn, parent = 'body') {
   s.node(name, parent, p);

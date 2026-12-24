@@ -28,6 +28,30 @@ export const C = {
   sludge: {c: 0x5a4630, r: 0.8}, coolant: {c: 0x35b8e0, r: 0.2, g: 0.55}, lens: {c: 0xffc470, r: 0.2, g: 0.35},
 };
 
+/**
+ * What a cover wears: the paints of the vehicle that carries it. A negative
+ * glow is a slot of the livery (`coated` fills it), the colour here is the
+ * civil rover's and stands where nobody dresses the shape.
+ */
+export const COAT = {paint: {c: 0xdcd9d1, r: 0.42, m: 0.06, g: -1}, paint2: {c: 0x39424a, r: 0.5, m: 0.12, g: -2}, accent: {c: 0xe8752a, r: 0.42, m: 0.04, g: -3}, rim: {c: 0xc9cdd0, r: 0.36, m: 0.55, g: -4}};
+const SLOTS = Object.keys(COAT), worn = new Map();
+/** A shape in a vehicle's paints: `coat` = {key, paint, paint2, accent, rim} (cars/surfaces.mjs, coatOf). Only the colours are its own. */
+export function coated(g, coat) {
+  const m = g.attributes.aM, col = g.attributes.color;
+  if (!coat || !m || !col) return g;
+  const key = `${g.uuid}:${coat.key}`;
+  if (!worn.has(key)) {
+    let own = null; const c = new THREE.Color();
+    for (let i = 0; i < m.count; i++) { const s = SLOTS[-Math.round(m.getZ(i)) - 1]; if (!s) continue; own ??= col.clone(); c.set(coat[s]); own.setXYZ(i, c.r, c.g, c.b); }
+    let q = g;
+    if (own) { q = new THREE.BufferGeometry(); q.setIndex(g.index); for (const [n, a] of Object.entries(g.attributes)) q.setAttribute(n, n === 'color' ? own : a); q.boundingBox = g.boundingBox; q.boundingSphere = g.boundingSphere; q.userData.of = g; }
+    worn.set(key, q);
+  }
+  return worn.get(key);
+}
+/** All of a mechanism in a vehicle's paints. */
+export const dress = (root, coat) => { if (coat) root.traverse((o) => { if (o.isMesh) o.geometry = coated(o.geometry, coat); }); return root; };
+
 let queue = null;
 const NONE = new THREE.BufferGeometry(), made = (key, fn) => once(`node:${key}`, () => { const k = new Kit(); fn(k); return k.merge(); });
 /** One merged geometry, made once and shared by every copy. */

@@ -2,6 +2,10 @@
 
 Date: 2026-12-12. Status: accepted after Alex's go, 2026-12-12.
 
+**Amended** on 2026-12-22, on Alex's yes to the documents review: the list of hot
+spots (item 3) and the steps before a merge moved from `AGENTS.md` to
+[CONTRIBUTING.md](../../CONTRIBUTING.md), «Горячие места».
+
 ## Context
 
 Alex wants ChatGPT Codex to work in this repository in parallel with Claude.

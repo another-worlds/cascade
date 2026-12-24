@@ -1076,7 +1076,8 @@ and where its vending machines stand, and proves each on the built page (`--chec
 `seats.json` and `mvp-machines.json` still true); `route-seats.mjs` sits down on every
 seat, buys a can at every machine and rides the train on a seat.
 `check-nodes.mjs` hangs every broken unit on every vehicle and looks at its handles from
-the eyes: none may be under the paint. `check-bodies.mjs BUILD_DIR` finds what one walks through; run it
+the eyes: none may be under the paint. Nor may the body cut through a machine where one sees it, nor a
+shut one stand out before the body by more than 6 cm (ADR 0102). `check-bodies.mjs BUILD_DIR` finds what one walks through; run it
 after a change of a place's look (`--write`, then `gen-region.mjs`, a build of the
 core, and it again). `route-caught.mjs`: a capture or a death at every step of the
 escape and the true next step after it (`story-prison.mjs --way=again`: the second
