@@ -139,5 +139,5 @@ reading that fits it or does not. The numbers are the agent's guess.
 - The big station of a workshop, the pack that opens as one stands, the screens of the
   second and the navigator are later pieces.
 - Not solved: a unit that was pulled as good and is still good cannot be tried in
-  another vehicle; the case has three nests, so it serves one kind of machine for now. How many spares it
-  carries, or whether they get a place of their own, Alex decides.
+  another vehicle; the case has three nests, so it serves one kind of machine for now. The spares for the
+  whole vehicle get a compartment of their own (Alex: «Да, делаем отсек»), not built yet.
