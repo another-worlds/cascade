@@ -1,0 +1,58 @@
+// Scene 1: the flat and the city.
+export default {
+  title: 'Квартира и город',
+  look: ['apps/mvp/src/home.mjs', 'apps/mvp/src/lorville.mjs', 'apps/mvp/src/places.mjs', 'apps/mvp/models/hub.json', 'apps/mvp/models/lorville.json', 'crates/cascade-core/data/mvp-places.json'],
+  tests: [
+    {
+      id: 'out-of-flat', name: 'Из квартиры можно выйти: дверь, лифт вниз, двор', start: 'city-home-wake',
+      play(p) {
+        const H = p.M.places.city.home, home = p.M.home;
+        p.goTo(H.paths.door[0]);
+        p.use({in: 'city', at: H.door.panel}, /открыть дверь/);
+        p.until('дверь квартиры открывается', () => home.st.door > 0.99, 4);
+        p.walk(H.paths.lift, {road: 'из квартиры в лифт'});
+        p.must('игрок стоит в кабине лифта', home.inCar(), p.at());
+        p.M.look(-90, -6); p.wait(0.1);
+        p.must('визор предлагает лифт вниз', p.says(/лифт вниз/), p.visor().join(' / '));
+        p.press('KeyE');
+        p.until('лифт приезжает вниз', () => home.st.lift.at === 0 && home.st.lift.phase === 'idle', 40);
+        p.must('игрок приехал вместе с лифтом', Math.abs(p.at()[1] - 20) < 0.3, `высота ${p.at()[1].toFixed(1)}`);
+        p.walk(H.walk_down.slice(1), {road: 'из подъезда во двор'});
+      },
+    },
+    {
+      id: 'city-ways', name: 'Из двора есть дорога ко всем экранам, магазинам, хранилищам, поезду и ангарам', start: 'city-court',
+      play(p) {
+        const to = {'к поезду': [59.4, -71.6], 'к воротам': [-80.5, -16.6], 'на площадку ангара А1': [3.5, 68], 'на площадку ангара А2': [73.5, 68]};
+        for (const s of p.R?.data.shops?.shops ?? []) if (s.place === 'city') to[`к магазину ${s.id}`] = s.stand.at;
+        for (const h of p.R?.stores.data?.hatches ?? []) if (h.place === 'city' && h.pos[1] === 20) { const a = h.yaw * Math.PI / 180; to[`к хранилищу «${h.name}»`] = [h.pos[0] - Math.sin(a) * 1.4, h.pos[2] - Math.cos(a) * 1.4]; }
+        for (const t of p.M.places.city.terminals) { const l = p.M.work.terminals.byId[t.id], c = l?.center ?? t.pos, n = l?.n ?? t.facing ?? [0, 0, 1], d = l ? 1.25 : 1.6; to[`к экрану «${t.name}»`] = [c[0] + n[0] * d, c[2] + n[2] * d]; }
+        for (const [name, at] of Object.entries(to)) p.open(name, at);
+      },
+    },
+    {
+      id: 'city-screens', name: 'Каждый экран города отвечает тому, кто стоит перед ним', start: 'city-contracts',
+      look: ['apps/mvp/src/work/terminals.mjs', 'apps/mvp/src/lorville.mjs', 'apps/mvp/models/lorville.json', 'crates/cascade-core/data/mvp-places.json'],
+      play(p) {
+        // The seven names that the city keeps for the gameplay.
+        for (const id of ['city_contracts', 'city_shop', 'city_rent', 'city_repair', 'city_cargo', 'city_cargo_h1', 'city_cargo_h2']) {
+          p.start(id.replaceAll('_', '-'));
+          const t = p.M.work.terminals.byId[id];
+          if (!t) { p.must(`грузовой лифт ${id} на месте`, p.M.places.city.terminals.some((x) => x.id === id)); continue; }
+          p.must(`экран «${t.name}» перед глазами откликается`, p.M.work.terminals.focus?.t.id === id, `визор: ${p.visor().join(' / ') || 'молчит'}`);
+        }
+      },
+    },
+    {
+      id: 'map-key', name: 'M открывает карту и тому, кто давно стоит на месте', start: 'city-court', look: ['apps/mvp/src/wrist', 'apps/mvp/src/hints.mjs', 'apps/mvp/src/nav.mjs'],
+      play(p) {
+        const w = p.g.devices.wrist, idle = p.M.hints.idle;
+        if (idle) { idle.last = p.g.t - 60; idle.lastNudge = -1e9; p.wait(0.2); }
+        p.press('KeyM'); p.wait(0.5);
+        p.must('браслет открыт на странице карты', w.open && w.page === 2, w.open ? `открыта страница ${w.page}` : 'браслет закрыт');
+        p.press('Tab'); p.wait(0.4);
+        p.must('Tab убирает браслет', !w.open);
+      },
+    },
+  ],
+};
