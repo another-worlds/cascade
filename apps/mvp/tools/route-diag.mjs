@@ -18,6 +18,14 @@
 //   order   the works' order for a customer's rover with a broken wheel: the
 //           case out of that rover's cab, the tape for a while, then the unit
 //           in exchange for the spares in the nests, the order is done
+//   walk    down at a machine, a probe in the hand: W A S D move the body and do
+//           not end the work, along the vehicle one comes to the next machine,
+//           walking away ends it, C stands up
+//   car     the case on the vehicle itself, without its tripod: the outline
+//           shows it, R switches, the machine is mended from there, the vehicle
+//           does not drive off with it; on its tripod where that stands
+//   reach   every socket, handle and unit of every machine in every state is
+//           what the dot is on when one looks at it (--cars, --machines)
 //   each    every machine of every vehicle is broken once and mended by the
 //           moves that the laptop asks for, a cause that the seed gives; the
 //           first one of a vehicle ends with the case back in its cab.
@@ -29,7 +37,7 @@
 // Checks: every accepted act was within the reach of the hands (BODY-2), the
 // eyes never jumped (WORLD-2), the money's sum, no error on the page.
 //
-// Usage: node apps/mvp/tools/route-diag.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=drive,cab,mouse,free,order,each]
+// Usage: node apps/mvp/tools/route-diag.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=drive,cab,mouse,free,order,walk,car,reach,each]
 import {argsOf, createBot} from './road-bot.mjs';
 
 const {build, out, opt} = argsOf('usage: node tools/route-diag.mjs BUILD_DIR OUT_DIR [--only=drive,free] [--node]');
@@ -54,7 +62,7 @@ function installDiag() {
     dash: () => { const c = V.byId(B.car), d = c.m.dash; if (!d.told) { const was = d.draw; d.draw = (s, ...a) => { d.told = s; return was.call(d, s, ...a); }; } go(0.3); B.see(); const s = d.told; return {warn: s?.warn, good: s?.good, note: s?.note}; },
     calm: (s = 8) => B.until(() => !H.rig.cur && !E().knee.moving && !(E().hold && E().act), s, `the hands are still busy (${H.rig.cur?.name ?? H.rig.cur?.id})`, B.see),
     /** A point of the vehicle in the system frame, or where one stands beside it. */
-    car: (q) => V.toSys(B.car, q), stand: (q, near = 0.5) => B.walk(g.frame.toLocal(V.toSys(B.car, q)), near),
+    point: (q) => V.toSys(B.car, q), stand: (q, near = 0.5) => B.walk(g.frame.toLocal(V.toSys(B.car, q)), near),
     /** The eyes on a point, E pressed when the dot says what is wanted. */
     tap: (at, what, ok) => {
       B.eyes(at()); B.eyes(at());
@@ -113,11 +121,27 @@ function installDiag() {
     touch: (what) => { const at = () => R.cabin.spot(B.car, what) ?? B.stop(`${what} is not on the dash`), said = B.tap(at, what, (l, f) => f?.kind === 'dash' && f.id.endsWith(`:${what}`)); B.calm(); go(0.3); B.see(); return said; },
     /** How firmly each hand has the yoke, 0 to 1, when the arms are drawn. */
     wheel: () => { for (let i = 0; i < 20; i++) { const e = G.camera(); V.draw(e.eye, e.q, 0.05); H.draw(e.eye, e.q, 0.05); } return [H.rig.L, H.rig.R].map((a) => a.brace?.k ?? 0); },
+    /** Every socket, handle, valve and unit in every state of the open machine: is it what the dot is on? */
+    reachAll: () => {
+      const L = E(), x = B.x(), out = [], act = (k, a) => R.act(k, {id: x.id, ...a}, null, 9, {quiet: true}); let n = 0;
+      B.tap(() => L.middle(x), 'the machine', (l) => !!l); B.until(() => L.knee.ready, 4, 'on the knee'); go(0.3);
+      const see = (name, at, ok) => { B.eyes(at()); B.eyes(at()); go(0.05); n++; const l = L.look; if (!ok(l)) out.push(`${name} → ${l ? `${l.what} ${l.which ?? l.j ?? l.unit ?? ''}` : 'nothing'}`); };
+      const G = x.rig.B.grip, deep = (k) => x.groups.slice(0, k).reduce((a, q) => a + q.n, 0), kit = [...L.kits.all.values()][0];
+      for (let k = 0; k <= x.M.length; k++) {
+        const st = `${k}/${x.M.length}`; go(0.8);
+        for (const w of ['a', 'b']) if (k >= deep(x.node.reads[w])) { L.loose.pickProbe(x, w, kit); go(0.5); see(`${st} socket ${w}`, () => L.markSys(x, G[w]), (l) => l?.what === 'socket' && l.which === w); L.loose.back(true); go(0.4); }
+        if (k < x.M.length) see(`${st} open ${x.M[k].step.id}`, () => L.markSys(x, G.steps[k]), (l) => l?.what === 'step' && l.j === k);
+        see(`${st} power`, () => L.markSys(x, G.power), (l) => l?.what === 'power');
+        for (const u of x.m.units) if (k >= deep(x.node.units[u.id].open)) see(`${st} unit ${u.id}`, () => L.markSys(x, x.rig.B.units[u.id].hold), (l) => ['pull', 'held', 'lock'].includes(l?.what));
+        if (k < x.M.length) { const s = x.M[k].step, live = B.r().live; if ((s.power === 'off' && live) || (s.power === 'on' && !live)) act('forge_repair_power', {on: !live}); const v = act('forge_repair_step', {step: s.id}); if (!v.ok) out.push(`${st} ${s.id} does not open: ${v.reason}`); R.refresh(); x.went = 'step'; }
+      }
+      return {n, out};
+    },
     /** The case is folded and taken in the hand. */
     packUp: () => {
       const L = E(), K = L.kits, k = [...K.all.values()][0], id = k.id, e = () => H.store.get(id);
       B.eyes(K.sys(k, K.at.body())); const said = R.prompt(); B.key('KeyF'); B.until(() => !K.all.size, 6, `the case is down (${B.say()})`); B.calm();
-      if (L.knee.on) { B.key('KeyS'); B.until(() => !L.knee.on, 3, 'up'); }
+      if (L.knee.on) { B.key('KeyC'); B.until(() => !L.knee.on, 3, 'up'); }
       B.tap(() => e().mid ?? e().sys, 'the case', (l, f) => f?.e?.kind === 'diagkit'); B.until(() => B.hand()?.kind === 'diagkit', 5, `the case in the hand (${B.say()})`); B.calm(); return {said};
     },
     halt: () => { M.input({Space: true}); B.until(() => Math.abs(V.byId(B.car).v) < 0.05, 12, 'the vehicle stands'); go(0.5); M.input({Space: false}); },
@@ -264,6 +288,69 @@ await run(async (first) => {
     const end = await step('сдано', (B) => { B.go(1.5); return {health: B.R.st.vehicles.find((v) => v.id === B.car)?.parts.wheel_rl, job: B.R.st.forge.jobs.find((j) => j.id === 'fix_rover')?.status}; });
     check('колесо починено узлом из мастерской, наряд сдан', end.health === 100 && end.job === 'done' && moves.includes('fill'), {moves, end});
     await honest('наряд');
+  }
+
+  if (await part('walk')) {
+    await step('батарея вездехода', (B) => ({r: B.jump('diag_rover_battery')}));
+    const go1 = await step('щуп в руке, шаг вбок и назад', (B) => {
+      const L = B.R.diag.engine, k = [...L.kits.all.values()][0], eye = () => B.g.pose?.eye.slice() ?? null, far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+      B.tap(() => L.middle(B.x()), 'the machine', (l) => !!l); B.until(() => L.knee.ready, 4, 'on the knee'); B.go(0.3);
+      B.tap(() => L.kits.sys(k, L.kits.at.probe('b')), 'probe b', (l) => l?.what === 'probe' && l.which === 'b'); B.go(0.5);
+      const at = eye(), out = {}; let jump = 0, was = at;
+      const press = (c, s) => { B.M.input({[c]: true}); was = eye(); for (let i = 0; i < s * 60; i++) { B.M.advance(1 / 60); const e = eye(); if (!e) break; jump = Math.max(jump, far(e, was)); was = e; } B.M.input({[c]: false}); B.go(0.2); };
+      press('KeyD', 0.5); out.side = +far(eye(), at).toFixed(2); press('KeyS', 0.3); out.back = +far(eye(), at).toFixed(2); press('KeyW', 1.5);
+      return {...out, on: L.knee.on, hold: L.hold?.what, which: L.hold?.which, jump: +jump.toFixed(3), prompt: B.R.prompt()};
+    });
+    check('шаг двигает и не сбрасывает ни колено, ни щуп в руке', go1.on && go1.hold === 'probe' && go1.which === 'b' && go1.side > 0.25 && go1.jump < 0.03, go1);
+    const along = await step('вдоль борта к соседнему узлу', (B) => {
+      const L = B.R.diag.engine, from = L.knee.id(); B.key('KeyX'); B.go(0.4); B.M.input({KeyA: true}); let t = 0; while (L.knee.on && L.knee.id() === from && t < 4) { B.go(0.05); t += 0.05; } B.M.input({KeyA: false}); B.go(0.3); return {from, to: L.knee.id(), t: +t.toFixed(1), on: L.knee.on};
+    });
+    check('вдоль машины колено доходит до соседнего узла', along.on && along.to && along.to !== along.from, along);
+    const free = await step('то же свободной мышью', (B) => {
+      const L = B.R.diag.engine; B.key('Mouse2'); B.go(1.2); const on = B.R.free.on, at = B.g.pose.eye.slice(); let jump = 0, was = at;
+      B.M.input({KeyD: true}); for (let i = 0; i < 24; i++) { B.M.advance(1 / 60); const e = B.g.pose?.eye; if (!e) break; jump = Math.max(jump, Math.hypot(...e.map((v, k) => v - was[k]))); was = e.slice(); } B.M.input({KeyD: false}); B.go(1);
+      const out = {on, still: B.R.free.on, knee: L.knee.on, way: +Math.hypot(...B.g.pose.eye.map((v, i) => v - at[i])).toFixed(2), jump: +jump.toFixed(3), edge: B.edge()}; B.key('Mouse2'); B.go(1); return out;
+    });
+    check('свободная мышь шагом не сбрасывается, всё остаётся в кадре', free.on && free.still && free.knee && free.way > 0.1 && free.jump < 0.06 && free.edge[0] <= 1 && free.edge[1] <= 1, free);
+    const off = await step('уйти и встать', (B) => {
+      const L = B.R.diag.engine; B.key('KeyC'); B.until(() => !L.knee.on, 3, 'C stands up'); const c = true;
+      B.stand([2.35, 0, 0.7], 0.3); B.tap(() => L.middle(B.x()), 'the machine', (l) => !!l); B.until(() => L.knee.ready, 4, 'on the knee again');
+      B.M.input({KeyS: true}); B.until(() => !L.knee.on, 5, 'walking away ends it'); B.M.input({KeyS: false}); return {c, d: +Math.hypot(...L.middle(B.x()).map((v, i) => v - B.G.eyeWorld()[i])).toFixed(1)};
+    });
+    check('C поднимает на ноги, уйти от машины тоже можно', off.c && off.d > 1.8, off);
+    await honest('шаг у узла');
+  }
+
+  if (await part('car')) {
+    await step('батарея вездехода, кейс в руку', (B) => { const r = B.jump('diag_rover_battery'); B.go(0.6); return {r, took: B.packUp()}; });
+    const show = await step('превью: на штативе и без', (B) => {
+      const L = B.R.diag.engine, at = () => B.point([0.35, 0.8, 1.2]); B.stand([1.8, 0, 1.25], 0.25); B.eyes(at()); B.go(0.8); B.eyes(at()); B.go(0.5);
+      const ghost = () => { const m = B.R.view.scene.getObjectByName('things:ghost'); m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; return +(b.max.y - b.min.y).toFixed(2); };
+      const a = {say: B.R.prompt(), legs: L.legs, tall: ghost()}; B.key('KeyR'); B.go(0.5); return {a, b: {say: B.R.prompt(), legs: L.legs, tall: ghost(), spot: L.spotFor({kind: 'diagkit'}, 0)?.ok}};
+    });
+    check('превью и визор показывают, стоит ли штатив', show.a.legs && !show.b.legs && show.a.tall > show.b.tall + 0.4 && show.a.say.join().includes('на штативе') && show.b.say.join().includes('без штатива') && show.b.spot, show);
+    const up = await step('в кузов и раскрыть', (B) => {
+      const L = B.R.diag.engine; B.eyes(B.point([0.35, 0.8, 1.2])); B.key('KeyF'); B.until(() => [...L.kits.all.values()].some((k) => k.k >= 1), 8, `the case is open (${B.say()})`); B.calm(); const k = [...L.kits.all.values()][0], w = B.R.st.person.world.find((d) => d.id === k.id);
+      return {on: w?.on, legs: w?.module?.legs, note: B.R.cabin.note(B.my())};
+    });
+    check('кейс раскрыт в кузове без штатива', up.on?.car && up.legs === false && up.note.includes('кейс'), up);
+    await shot('kit-on-bed');
+    await step('присесть к узлу', (B) => { const L = B.R.diag.engine; B.stand([2.2, 0, 0.6], 0.3); B.tap(() => L.middle(B.x()), 'the machine', (l) => !!l && !l.kit); B.until(() => L.knee.ready, 4, `on the knee (${B.say()})`); B.go(0.4); return {}; });
+    await shot('kit-on-bed-knee');
+    const moves = []; for (let i = 0; i < 50; i++) { const m = await step(`из кузова, ход ${i + 1}`, (B) => B.move()); if (m.over) break; moves.push(m.what); }
+    const well = await step('узел в норме, машина стоит', (B) => { const health = B.R.st.vehicles.find((v) => v.id === B.car).parts.battery; B.key('KeyC'); B.until(() => !B.R.diag.engine.knee.on, 3, 'up'); B.sit(B.car, 0); const was = B.my().pos.slice(); B.M.input({KeyW: true}); B.go(2); B.M.input({KeyW: false}); const way = Math.hypot(...B.my().pos.map((v, i) => v - was[i])); B.halt(); return {health, way: +way.toFixed(2), told: B.dash().note}; });
+    check('узел починен с кейса в кузове, а машина с ним не едет', well.health > 90 && well.way < 0.2 && moves.includes('put'), {moves, well});
+    const back = await step('сложить, взять, на место в кабину, поехать', (B) => { B.out(); B.calm(); B.stand([1.8, 0, 1.25], 0.3); const a = B.packUp(); B.sit(B.car, 0); B.go(0.6); B.see(); B.place('dock'); const was = B.my().pos.slice(); B.M.input({KeyW: true}); B.go(2); B.M.input({KeyW: false}); const way = Math.hypot(...B.my().pos.map((v, i) => v - was[i])); B.halt(); return {a, way: +way.toFixed(1)}; });
+    check('без кейса на кузове машина едет', back.way > 1, back);
+    await honest('кейс на машине');
+  }
+
+  if (want('reach')) {
+    const cars = (opt.cars ?? 'rover,truck,apc,buggy').split(','), only = opt.machines?.split(',') ?? ['cooler', 'battery', 'motor', 'computer', 'steer', 'wheel', 'gun']; let all = 0; const bad = [];
+    if (await part('reach')) for (const car of cars) for (const machine of only.filter((m) => m !== 'gun' || car === 'apc' || car === 'buggy')) {
+      const q = await step(`${car}_${machine}: всё ли даётся взгляду`, (B, j) => { B.jump(j); B.go(0.8); return B.reachAll(); }, `diag_${car}_${machine}`); all += q.n; bad.push(...q.out.map((w) => `${car}_${machine}: ${w}`));
+    }
+    check('каждое гнездо, ручка и деталь в любом положении узла даётся взгляду', all > 100 && !bad.length, {all, bad});
   }
 
   if (want('each')) {

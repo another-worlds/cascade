@@ -512,6 +512,7 @@ impl World {
         if self.region.fleet.player.is_some_and(|p| p.0 == i) {
             return;
         }
+        self.diag_fall(i);
         let c = &mut self.region.fleet.cars[i];
         c.hidden = true;
         c.go = None;
@@ -978,7 +979,9 @@ impl World {
                 ..Drive::default()
             }
         };
-        if c.wreck || !c.engine {
+        // A case that stands on the body keeps the vehicle where it is.
+        let held = driving && self.diag_rides(&c.id);
+        if c.wreck || !c.engine || held {
             inp.throttle = 0.0;
             inp.boost = false;
         }

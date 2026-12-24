@@ -112,7 +112,7 @@ export function createWords(E) {
   function atMachine(l) {
     const {x} = l, r = E.stateOf(x), W = x.node.power, head = `${x.m.name} · ${title(r)}`, s = l.j != null ? x.M[l.j].step : null;
     switch (l.what) {
-      case 'stand': return [head, 'E — поставить кейс рядом'];
+      case 'stand': return [head, `E — поставить кейс рядом ${E.legs ? 'на штативе' : 'без штатива'} · R — ${E.legs ? 'без штатива' : 'на штатив'}`];
       case 'module': return [head, 'E — присесть к узлу'];
       case 'wait': return r.test ? ['Узел проверяет себя', R.squares(clamp(1 - (r.test - E.now()) / T.test_s))] : ['Скрутка схватывается', `ещё ${left(r.patch)} с`];
       case 'step': return [cap(s.open), HOLDS];
@@ -136,7 +136,7 @@ export function createWords(E) {
     if (act) return atWork(act);
     if (knee.on && knee.moving) return null;
     if (look) return look.kit ? atCase(look) : atMachine(look);
-    if (!hold && knee.on) { const x = E.cur, r = x && E.stateOf(x), k = x && E.kitOf(x); return x && [`${x.m.name} · ${title(r)}`, k ? shown(x, r, k).say : 'беритесь за ручки · W — встать']; }
+    if (!hold && knee.on) { const x = E.cur, r = x && E.stateOf(x), k = x && E.kitOf(x); return x && [`${x.m.name} · ${title(r)}`, k ? shown(x, r, k).say : 'беритесь за ручки · W A S D — ближе, вбок · C — встать']; }
     return hold ? [hold.what === 'unit' ? cap(nameOf(hold.x, hold.item.unit)) : hold.what === 'probe' ? probe(hold.which) : 'Скрутка', 'X — положить обратно'] : null;
   }
 

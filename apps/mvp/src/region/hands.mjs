@@ -300,6 +300,8 @@ export async function createHands(R) {
   let turn = 0;
   /** Where the held thing would stand: {p, q, yaw, ok, why, into?}. */
   function spotFor(d) {
+    const own = R.diag?.spotFor?.(d, turn); // the diagnostic case may stand on a vehicle
+    if (own) return own;
     const s = lookSurface(R, 2.55), f = g.frame, [w, h, dd] = thingSize(d.kind, d), r = Math.max(w, dd) * 0.5;
     if (!s) return null;
     let l = s.l.slice(), why = null;
@@ -334,7 +336,7 @@ export async function createHands(R) {
     // The core keeps the yaw in the frame of the place the thing lies in.
     const pl = f === g.shipFrame ? null : R.ground.placeAt(p, 0), base = pl ? pl.frame.q : f.q;
     const fw = qrot([base[0], -base[1], -base[2], -base[3]], qrot(sysQ, [0, 0, 1]));
-    return {p, yaw: Math.atan2(fw[0], fw[2]), q: new THREE.Quaternion(sysQ[1], sysQ[2], sysQ[3], sysQ[0]), ok: !why, why, h};
+    return {p, yaw: Math.atan2(fw[0], fw[2]), q: new THREE.Quaternion(sysQ[1], sysQ[2], sysQ[3], sysQ[0]), ok: !why, why, h, shape: R.diag?.outline?.(d) ?? null};
   }
   /** The core knows no train: what is left in a wagon would lie on the track. */
   function onTrain() {
@@ -356,7 +358,7 @@ export async function createHands(R) {
       const q = qmul(f.q, qYawPitch(yw, 0));
       t = {p: f.toSys(l), q: new THREE.Quaternion(q[1], q[2], q[3], q[0]), yaw: yw, ok: true};
     }
-    if (!t.ok) { R.toast(t.why === 'занято' ? 'Здесь уже что-то стоит' : 'Здесь оно упадёт', 'посмотрите рядом'); R.sfx('ui', {kind: 'deny', gain: 0.3}); return true; }
+    if (!t.ok) { R.toast({занято: 'Здесь уже что-то стоит', штатив: 'Штатив здесь не встанет', неровно: 'Здесь кейс не ляжет ровно', узел: 'Кейс закроет крышку узла', едет: 'Машина едет'}[t.why] ?? 'Здесь оно упадёт', t.why === 'штатив' ? 'R — без штатива' : 'посмотрите рядом'); R.sfx('ui', {kind: 'deny', gain: 0.3}); return true; }
     leanFor(t.p);
     const to = store.still(t.p, t.q);
     return play(placeMove(rig, {
@@ -364,7 +366,7 @@ export async function createHands(R) {
       run: () => {
         h.group.updateWorldMatrix(true, false);
         const m = h.group.matrixWorld.clone(), up = upHere();
-        const p = to().p, r = send('thing_drop', {pos: add(p, [up[0] * 0.02, up[1] * 0.02, up[2] * 0.02]), yaw: t.yaw}, p);
+        const p = to().p, r = t.act ? send(...t.act, p) : send('thing_drop', {pos: add(p, [up[0] * 0.02, up[1] * 0.02, up[2] * 0.02]), yaw: t.yaw}, p);
         if (r.ok) { store.settle(h.id, m, 0.10); R.sfx('hand_set', {kind: h.kind, gain: 0.6, at: p}); turn = 0; }
       },
     }));
@@ -522,7 +524,7 @@ export async function createHands(R) {
       stepAside(dt, v);
       uses.step(dt); taps.step(dt); lockers.step(dt); boxes.step(dt); beds.step(dt); pack.step(dt); vend.step(dt); thirst.step(dt);
       // The outline of where X puts it: when the player stands and looks at a surface.
-      const want = held && !rig.cur && free() && !inCab() && !R.W.tool && !focus && !pack.on && v < 0.6 && Math.abs(tn[0]) + Math.abs(tn[1]) < 0.5;
+      const want = held && !rig.cur && free() && !inCab() && !R.W.tool && (!focus || (focus.kind === 'bed' && R.diag?.outline?.(held.data))) && !pack.on && v < 0.6 && Math.abs(tn[0]) + Math.abs(tn[1]) < 0.5;
       ghost.still = want ? ghost.still + dt : 0;
       if (want && ghost.still > 0.3) { const s = spotFor(held.data); if (s && s.p) ghost.set(held, s); else ghost.set(null); }
       else if (!want) ghost.set(null);

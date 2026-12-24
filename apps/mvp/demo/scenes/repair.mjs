@@ -85,7 +85,7 @@ export default {
         lead(p, () => L.markSys(x, grip.power), 'выключить питание');
         lead(p, () => L.markSys(x, grip.steps[0]), 'поднять крыло');
         p.must('крыло поднято рукой', steps()[0] > was[0], `шаги узла: ${steps()}`);
-        p.press('KeyS', 0.2); p.wait(2);
+        p.press('KeyC', 0.2); p.wait(2);
         p.must('игрок снова на ногах', !L.knee.on, `визор: ${p.visor().join(' / ')}`);
       },
     },

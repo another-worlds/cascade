@@ -6,8 +6,8 @@
 // next motion. What the wheel is and how it goes is in nodes/tire.mjs, what is
 // done says the core (squads/convoy.rs; `R.squads.mendCase()`).
 import {THREE, FEEL, PI, clamp, lerp, ease, placeOf} from '../nodes/common.mjs';
-import {dist, qYawPitch, qunrot, sub} from '../../game/math.mjs';
-import {eyeOf} from '../../body.mjs';
+import {dist, qunrot, sub} from '../../game/math.mjs';
+import {createKnee, STEPS, RISE} from '../gunkit/knee.mjs';
 import {Kit, P, solid, lit, once} from './kit.mjs';
 import {JOBS, hubOf, makeNode, stand, motionsOf, faces} from '../nodes.mjs';
 import {CUES} from '../nodes/sounds.mjs';
@@ -54,56 +54,30 @@ export function createRepair(R) {
   const grounds = (x) => x.rig.def.stands.map(([a, b]) => { const [u, v] = R.geo.xz(sysOf(x, V.set(a, 0, b).applyMatrix4(x.root.matrix))); return toCar(x, R.geo.point(u, v, 0), V).applyMatrix4(INV.copy(x.root.matrix).invert()).y; });
 
   // ------------------------------------------------------------ on one knee
-  // The eyes go down to the mechanism and stay there while the hands work; the
-  // view grows a little narrower, as when one looks closely (BODY-3). A step
-  // brings them back to where the feet stand.
-  let knee = null; // {x, pose, from, to, k, s, yaw, turn, tip, out, fov, go}
-  const wrap = (a) => a - 2 * PI * Math.round(a / (2 * PI));
+  // The eyes go down to the wheel and stay with it while the hands work
+  // (gunkit/knee.mjs); the view grows a little narrower, as when one looks
+  // closely (BODY-3).
+  const knee = createKnee(R), wrap = (a) => a - 2 * PI * Math.round(a / (2 * PI));
+  let fov0 = 75, go = false, narrow = false;
   function kneel(x, aim) {
-    if (knee || g.pose || g.anim || g.seated) return false;
-    const F = g.frame, from = eyeOf(g.body), at = sysOf(x, V.set(...x.rig.eye)), see = aim ?? lookSys(x), to = F.toLocal(at), a = F.toLocal(see);
-    to[1] = clamp(to[1], g.body.pos[1] + 0.86, Math.max(from[1], g.body.pos[1] + 0.86));
-    if (dist(from, to) > 2.7) return false;
-    const yaw = Math.atan2(to[0] - a[0], to[2] - a[2]), tip = Math.atan2(a[1] - to[1], Math.hypot(a[0] - to[0], a[2] - to[2]));
-    g.body.vel = [0, 0, 0];
-    g.head = {yaw: 0, pitch: g.body.pitch};
-    g.pose = {kind: 'kneel', eye: from.slice(), q: qYawPitch(g.body.yaw, 0), limits: {yaw: 1.35, up: 0.95, down: 1.3}};
-    knee = {x, pose: g.pose, from, to, k: 0, s: 0.45 + 0.2 * dist(from, to), yaw: g.body.yaw, turn: wrap(yaw - g.body.yaw), tip: tip - g.body.pitch, out: false, go: false, fov: Math.max(60, R.view?.camera?.fov ?? 75)};
-    R.sfx('rustle', {gain: 0.35});
-    return true;
+    fov0 = Math.max(60, R.view?.camera?.fov ?? 75);
+    return knee.down(x.id, sysOf(x, V.set(...x.rig.eye)), aim ?? lookSys(x));
   }
-  function rise() {
-    if (!knee || knee.out) return;
-    cancel();
-    Object.assign(knee, {out: true, from: knee.pose.eye.slice(), to: eyeOf(g.body), k: 0, s: 0.5, turn: 0, tip: 0});
-    R.sfx('rustle', {gain: 0.3});
-  }
+  function rise() { cancel(); knee.up(); }
   function kneeStep(dt) {
-    if (!knee) return;
-    const p = knee.pose;
-    if (g.pose !== p) { knee = null; cancel(); g.fovAdd = 0; return; }
-    if (knee.k < 1) {
-      const e0 = ease(knee.k); knee.k = Math.min(1, knee.k + dt / knee.s);
-      const e = ease(knee.k);
-      for (let i = 0; i < 3; i++) p.eye[i] = lerp(knee.from[i], knee.to[i], e);
-      knee.yaw += knee.turn * (e - e0); p.q = qYawPitch(knee.yaw, 0);
-      g.head.pitch = clamp(g.head.pitch + knee.tip * (e - e0), -1.4, 1.3);
-      if (knee.k === 1 && knee.out) {
-        g.body.yaw = knee.yaw + g.head.yaw; g.body.pitch = clamp(g.head.pitch, -1.4, 1.4);
-        g.head = {yaw: 0, pitch: 0}; g.pose = null; g.fovAdd = 0; knee = null;
-        R.sfx('step', {surface: 'dust', gain: 0.3, k: 0.4});
-        return;
-      }
-    } else if (cases.get(knee.x.id) !== knee.x) rise();
-    if (knee?.k === 1 && !knee.out && freely(knee.x, dt)) return;
-    if (knee) g.fovAdd = Math.min(0, (knee.x.rig.def.view ?? VIEW) - knee.fov) * ease(knee.out ? 1 - knee.k : knee.k);
+    knee.step(dt, !act);
+    if (!knee.on) { if (narrow) { narrow = false; g.fovAdd = 0; } go = false; if (act) cancel(); return; }
+    const x = cases.get(knee.id());
+    if (!x && !knee.moving) rise();
+    if (x && knee.ready && freely(x, dt)) { narrow = true; return; }
+    if (x) { g.fovAdd = lerp(g.fovAdd ?? 0, Math.min(0, (x.rig.def.view ?? VIEW) - fov0), 1 - Math.exp(-dt * 5)); narrow = true; }
   }
   /** The free mouse (hands/free.mjs): the wheel is whole in the picture, on its axle and off it. */
   function freely(x, dt) {
     const body = carOf(x)?.m?.group;
     if (!body) return false;
     if (!x.whole) { const {S} = x, was = S.k; x.whole = []; for (const k of [1, 0]) { S.k = was.map(() => k); x.rig.pose(S); x.whole.push(...outline([x.rig.B.root], body)); } S.k = was; x.rig.pose(S); }
-    return R.free.frame({key: x.id, home: knee.to, pts: x.whole.map((p) => sysOf(x, V.set(...p)))}, dt);
+    return R.free.frame({key: x.id, home: knee.home, pts: x.whole.map((p) => sysOf(x, V.set(...p)))}, dt);
   }
   /** Where a point is for the eyes on the knee: [yaw, pitch, distance]. */
   function angles(p, to) {
@@ -143,7 +117,7 @@ export function createRepair(R) {
     const mine = act = {x, j, grip: x.rig.B.grip.steps[j], focus: x.rig.B.grip.marks?.[j] ?? null, s: s.s, t: kept, push: 0, v: 0, tan: [0, 0], feel: FEEL[x.rig.def.feel[s.id]] ?? FEEL.screw, cues: c?.there, voice: c?.voice, ci: 0, last: [0, 0, 0], yaw: g.head?.yaw ?? 0, pitch: g.head?.pitch ?? 0};
     g.toast = null;
     let left = false;
-    if (knee) {
+    if (knee.on) {
       angles(target(act), act.last); left = act.last[0] > 0.17;
       // The way of the handle at the start, as the eyes see it: a look at the pose a little further on.
       const S = x.S, was = S.k[j]; S.k[j] = 0.45; x.rig.pose(S); tangent(act, act.last, angles(target(act), A1), 1); S.k[j] = was; x.rig.pose(S);
@@ -162,8 +136,8 @@ export function createRepair(R) {
     if (!a) return;
     // What falls falls to the end without the hand.
     const falls = a.t / a.s >= (a.x.rig.def.falls?.[a.x.M[a.j].step.id] ?? 9);
-    if ((!g.keys.has('KeyE') && !falls) || (knee && (knee.out || knee.x !== a.x)) || !cases.has(a.x.id)) { cancel(); return; }
-    if (knee && knee.k === 1) {
+    if ((!g.keys.has('KeyE') && !falls) || (knee.on && (knee.moving || knee.id() !== a.x.id)) || !cases.has(a.x.id)) { cancel(); return; }
+    if (knee.ready) {
       // What the mouse did since the last step is the hand's push, not a look round.
       const free = R.free.on, [mx, my] = free ? R.free.take() : [-(g.head.yaw - a.yaw) / MOUSE, (g.head.pitch - a.pitch) / MOUSE], push = (mx * a.tan[0] + my * a.tan[1]) / Math.max(dt, 1e-3) / 480, p = target(a);
       a.push += (clamp(push, -0.85, 3) - a.push) * (1 - Math.exp(-dt * 14));
@@ -188,8 +162,8 @@ export function createRepair(R) {
   function onward() {
     if (!auto) return;
     const {x, at} = auto, r = caseOf(x.id);
-    if (act || !r || !g.keys.has('KeyE') || !knee || knee.out || knee.x !== x) { auto = null; return; }
-    if (g.t < at || knee.k < 1) return;
+    if (act || !r || !g.keys.has('KeyE') || !knee.on || knee.id() !== x.id) { auto = null; return; }
+    if (g.t < at || knee.moving) return;
     auto = null;
     if (!r.kit || r.wait || done(r) >= x.M.length) return;
     x.r = r; start(x, done(r)); if (act.t < 0) act.t = -0.3;
@@ -202,26 +176,27 @@ export function createRepair(R) {
 
   // ------------------------------------------------------------ keys and words
   function press(code) {
-    if (knee && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC'].includes(code)) { rise(); return true; }
-    if (knee && (knee.out || knee.k < 1)) return true;
-    if (code !== 'KeyE' || (!look && !knee) || (!knee && !act && !R.mine('repair'))) return false;
+    if (knee.on && STEPS.includes(code)) return true;
+    if (knee.on && RISE.includes(code)) { rise(); return true; }
+    if (knee.moving) return true;
+    if (code !== 'KeyE' || (!look && !knee.on) || (!knee.on && !act && !R.mine('repair'))) return false;
     if (act) return true;
     // Nothing under the dot: the next motion, or up when all is done.
-    if (!look) { if (caseOf(knee.x.id)) auto = {x: knee.x, at: g.t}; else rise(); return true; }
+    if (!look) { const x = cases.get(knee.id()); if (x && caseOf(x.id)) auto = {x, at: g.t}; else rise(); return true; }
     const {x} = look, r = caseOf(x.id);
     if (!r || look.what === 'wait') return true;
     x.r = r;
     // Down to it first: the hands begin when the eyes are there.
-    if (!knee && kneel(x, look.p)) { knee.go = true; return true; }
+    if (!knee.on && kneel(x, look.p)) { go = true; return true; }
     return start(x, look.j);
   }
   function prompt() {
     if (act) return [cap(act.x.M[act.j].step.open), R.squares(clamp(act.t / act.s))];
-    if (!knee && !R.mine('repair')) return null;
-    const x = look?.x ?? (knee?.k === 1 && !knee.out ? knee.x : null), r = x && caseOf(x.id);
+    if (!knee.on && !R.mine('repair')) return null;
+    const x = look?.x ?? (knee.ready ? cases.get(knee.id()) : null), r = x && caseOf(x.id);
     if (!x) return null;
-    if (!r) return ['Шаг или E — встать', ''];
-    const n = done(r), up = knee ? 'шаг — встать' : '';
+    if (!r) return ['C или E — встать', ''];
+    const n = done(r), up = knee.on ? 'C — встать' : '';
     if (!r.kit) return ['Нужен ключ', up];
     if (r.wait || n >= x.M.length) return [r.wait || 'Колесо на месте', up];
     return [`Держите E — ${x.M[n].step.open}`, look ? `${n + 1} из ${x.M.length}` : up];
@@ -250,7 +225,7 @@ export function createRepair(R) {
     look = null; cur = null;
     if (!R.vehicles?.byId) return;
     if (arm.k < 1) arm.k = Math.min(1, arm.k + dt / 0.18);
-    const {eye} = R.eyeDir(), free = !g.seated && !g.anim && (!g.pose || (!!knee && knee.k === 1 && !knee.out)) && !R.screens.focus && !R.vehicles.riding, job = R.squads?.mendCase?.();
+    const {eye} = R.eyeDir(), free = !g.seated && !g.anim && (!g.pose || knee.ready) && !R.screens.focus && !R.vehicles.riding, job = R.squads?.mendCase?.();
     if (job && !cases.has(job.id)) make(job);
     for (const x of [...cases.values()]) {
       const c = carOf(x), r = caseOf(x.id);
@@ -259,15 +234,15 @@ export function createRepair(R) {
       stand(x.root, hubOf(x.pivot)); x.r = r; x.S.y = grounds(x);
       const p = lookSys(x), n = done(r); x.d = dist(p, eye);
       if (x.d > 48) { drop(x); continue; }
-      if (free && !act && r.kit && x.d < 3.6 && Math.abs(c.v ?? 0) < 0.5 && (knee || faces(x.root.matrix, false, toCar(x, eye, V)))) {
+      if (free && !act && r.kit && x.d < 3.6 && Math.abs(c.v ?? 0) < 0.5 && (knee.on || faces(x.root.matrix, false, toCar(x, eye, V)))) {
         const at = {p, r: x.rig.def.size, reach: 2.9, x}, e = r.wait ? {...at, what: 'wait'} : n < x.M.length ? {...at, what: 'step', j: n, grip: x.rig.B.grip.steps[n]} : null;
         if (e) look = R.gaze([e], 'repair');
       }
-      if (x.d < 3.4 && (!knee || knee.x === x)) cur = x;
+      if (x.d < 3.4 && (!knee.on || knee.id() === x.id)) cur = x;
     }
     kneeStep(dt);
     // E held all the way down goes on as the work.
-    if (knee?.go && knee.k === 1) { knee.go = false; if (g.keys.has('KeyE')) { if (look?.what === 'step') press('KeyE'); else auto = {x: knee.x, at: g.t}; } }
+    if (go && knee.ready) { go = false; const x = cases.get(knee.id()); if (g.keys.has('KeyE') && x) { if (look?.what === 'step') press('KeyE'); else auto = {x, at: g.t}; } }
     onward();
     work(dt);
     for (const x of cases.values()) pose(x, caseOf(x.id), dt);

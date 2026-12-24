@@ -452,3 +452,51 @@ fn the_starts_stand() {
             .sum();
     assert_eq!(seen.len(), all, "a start before every machine");
 }
+
+/// The case stands on the vehicle itself, with its tripod or without: it is
+/// within reach of the machine, goes where the vehicle goes, keeps it from
+/// being driven off and does not vanish with it.
+#[test]
+fn the_case_stands_on_the_vehicle() {
+    let mut m = Man::at(18);
+    m.sit(true);
+    let r = m.yes("cabin_take", json!({"car": m.id, "hold": "dock"}));
+    let kit = r["thing"].as_str().unwrap().to_string();
+    m.sit(false);
+    let level = json!([1.0, 0.0, 0.0, 0.0]);
+    let on = |car: &str, pos: V3, turn: &Value| json!({"car": car, "pos": pos, "turn": turn});
+    let bed = [-0.3, 0.82, 1.3];
+    // Not in the air beside it, not on a slope, not from afar.
+    m.no("diag_stand", on(&m.id.clone(), [-2.0, 0.8, 1.3], &level));
+    let steep = json!([0.9, 0.0, 0.0, (1.0f64 - 0.81).sqrt()]);
+    assert!(
+        m.no("diag_stand", on(&m.id.clone(), bed, &steep))
+            .contains("съедет")
+    );
+    m.no("diag_stand", on(&m.id.clone(), [0.0, 0.94, -1.9], &level));
+    m.yes("diag_stand", on(&m.id.clone(), bed, &level));
+    m.yes("diag_open", json!({"kit": kit, "on": true, "legs": false}));
+    let t = m.w.thing(&kit).unwrap();
+    assert_eq!(t.module.as_ref().unwrap()["legs"], false);
+    let j = m.w.person_json();
+    let shown = (j["world"].as_array().unwrap().iter()).find(|t| t["id"] == json!(kit));
+    assert_eq!(shown.unwrap()["on"]["car"], json!(m.id));
+    // Its cables reach the machine, open it is not taken, folded it is.
+    assert_eq!(m.case().unwrap()["desk"], json!(kit));
+    m.fix("step", json!({}));
+    m.fix("measure", json!({"at": "a"}));
+    m.fix("step", json!({"back": true}));
+    m.no("thing_take", json!({"thing": kit}));
+    // It goes where the vehicle goes.
+    let was = m.w.thing_pos(&m.w.thing(&kit).unwrap()).unwrap();
+    m.w.region.fleet.cars[m.car].pos[0] += 3.0;
+    let now = m.w.thing_pos(&m.w.thing(&kit).unwrap()).unwrap();
+    assert!((dist(was, now) - 3.0).abs() < 1e-6);
+    m.w.region.fleet.cars[m.car].pos[0] -= 3.0;
+    assert!(m.w.diag_rides(&m.id));
+    // The vehicle leaves the world: the case lies where it stood.
+    m.w.fleet_hide(m.car);
+    let t = m.w.thing(&kit).unwrap();
+    assert!(matches!(t.loc, TLoc::World { .. }));
+    assert!(!m.w.diag_rides(&m.id));
+}

@@ -27,8 +27,9 @@ export function createDiag(R) {
     /** The hands are at work or at the case: E is ours, not the door's. */
     busy: () => { const f = R.hands.focus; return !!(E.look?.kit || E.knee.on || E.hold || E.act || f?.e?.kind === D.kit.thing); },
     step(dt) { E.step(dt); },
-    press: (code) => E.press(code) || (code === 'KeyF' && inHand() ? E.setHere() : false),
-    prompt: () => E.prompt() ?? (inHand() && !R.hands.focus ? ['Кейс диагноста', 'F — поставить и раскрыть'] : null),
+    press: (code) => E.press(code) || (!inHand() ? false : code === 'KeyF' ? E.setHere() : code === 'KeyR' ? E.tripod() : false),
+    spotFor: (d, turn) => E.spotFor(d, turn), outline: (d) => E.outline(d),
+    prompt: () => E.prompt() ?? (inHand() && (!R.hands.focus || R.hands.focus.kind === 'bed') ? [`Кейс диагноста · ${E.legs ? 'на штативе' : 'без штатива'}`, `F — поставить и раскрыть · R — ${E.legs ? 'убрать штатив' : 'на штатив'}`] : null),
     /** The dot is nearer to a machine than to this door. */
     nearer: (h) => !!E.look && !E.yields(h),
     /** A machine that is well and shut has E only when nobody else wants it: the last of the parts (index.mjs). */

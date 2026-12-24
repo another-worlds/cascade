@@ -29,7 +29,7 @@ function installJack() {
     /** One step with it: what comes next, done as a player does it; `half`: a motion stops in the middle with E held, the next call ends it. */
     move(half = false) {
       const q = K().next(), was = q.what, at = () => K().next().p ?? q.p, out = {what: was, prompt: null};
-      const away = () => { const t = g.t; while (g.pose && g.t - t < 3) { B.key('KeyS'); go(0.1); } }, near = (d) => { const p = g.frame.toLocal(q.p); if (!K().knee.on) out.way = B.walk(p, d); };
+      const away = () => { const t = g.t; while (g.pose && g.t - t < 3) { B.key('KeyC'); go(0.1); } }, near = (d) => { const p = g.frame.toLocal(q.p); if (!K().knee.on) out.way = B.walk(p, d); };
       const on = (what) => { B.eyes(at()); B.eyes(at()); go(0.05); out.prompt = R.prompt(); if (K().look?.what !== what) B.stop(`the dot is on ${K().look?.what}, not on ${what}: ${JSON.stringify([out.prompt, K().next(), R.log.at(-1)])}`); };
       const settled = (s = 4) => B.until(() => !R.hands.rig.cur && !K().knee.moving, s, 'the hands are busy');
       if (['box', 'stow', 'set'].includes(was)) {
@@ -130,7 +130,7 @@ await run(async (page) => {
     for (let job = 0; job < jobs; job++) {
       // The first job goes without it; the wheel comes off only when it hangs.
       if (job === 1) {
-        const w = await step('без домкрата не снять', (B) => { B.key('KeyS'); B.go(0.8); B.eyes(B.C().mend.at); B.go(0.2); return {prompt: B.R.prompt(), jack: B.C().jack.at}; });
+        const w = await step('без домкрата не снять', (B) => { B.key('KeyC'); B.go(0.8); B.eyes(B.C().mend.at); B.go(0.2); return {prompt: B.R.prompt(), jack: B.C().jack.at}; });
         check('у колеса сказано про домкрат', /домкрат/i.test(w.prompt?.[0] ?? ''), w);
         await jack((what) => what === 'holds', 'up');
         await step('встать к колесу', (B) => { B.until(() => !B.g.pose, 4, 'the eyes rise', () => {}); const w = B.g.frame.toLocal(B.C().mend.at); return B.walk([w[0], w[1], w[2]], 1.5); });
@@ -145,7 +145,7 @@ await run(async (page) => {
       }, job);
       if (job < jobs - 1) await shot(`job-${job + 1}`);
     }
-    await step('от колеса', (B) => { B.key('KeyS'); B.go(0.8); return {prompt: B.R.prompt(), jack: B.C()?.jack}; });
+    await step('от колеса', (B) => { B.key('KeyC'); B.go(0.8); return {prompt: B.R.prompt(), jack: B.C()?.jack}; });
     await jack((what) => what === 'done', 'down');
   }
   if (from === 'mend') {

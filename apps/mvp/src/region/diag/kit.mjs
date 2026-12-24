@@ -75,6 +75,16 @@ dressThing('diagkit', (group) => {
 addHold('diagkit', {type: 'grip', R: 0.0118, p: CASE.handle, b: [V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)], rest: {w: [0.285, -0.315, -0.40], q: handQ([-0.06, -0.97, -0.22], [0.99, -0.04, -0.10])}});
 
 /** All cases that stand unfolded near by. `shape(machine, unit, bad)`: the drawing of a unit. */
+/** The outline of the open case for the one who chooses its place: on its tripod or without. */
+export const outlineOf = (legs) => once(`diagkit:outline${legs ? 1 : 0}`, () => {
+  const K = new Kit(), up = legs ? CASE.rise : 0, lid = new Kit();
+  K.box([-CASE.w / 2, up + 0.004, -CASE.d / 2], [CASE.w / 2, up + CASE.deck, CASE.d / 2], C.panel, 0.01);
+  lid.box([-CASE.w / 2, 0, 0], [CASE.w / 2, CASE.lid, CASE.d], C.panel, 0.01); lid.all({r: [-CASE.turn, 0, 0], p: [CASE.hinge[0], CASE.hinge[1] + up, CASE.hinge[2]]}); K.take(lid);
+  K.box([TRAY[0] - 0.085, up + TRAY[1] - 0.008, -0.13], [TRAY[0] + 0.085, up + TRAY[1] + 0.012, 0.13], C.slate, 0.003);
+  if (legs) for (const [[x, z], [fx, fz]] of LEGS) { const a = new THREE.Vector3(x, up + 0.006, z), d = new THREE.Vector3(fx, 0.004, fz).sub(a), l = d.length(); K.add(new THREE.CylinderGeometry(0.011, 0.014, l, 10).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.normalize())), C.gun, {p: [x + (fx - x) / 2, up / 2 + 0.005, z + (fz - z) / 2]}); }
+  return K.merge();
+});
+
 export function createKits(R, shape) {
   const {store} = R.hands.ctx, D = R.data.diag, T = D.kit, all = new Map(), opening = new Set();
   /** What the nests of a case hold, in their order: the unit and whose it is, or null. */
@@ -123,7 +133,9 @@ export function createKits(R, shape) {
     k.e.group.userData.thing?.body.position.set(0, 0, 0);
   }
   const inNest = (geo, s = 0.78) => bed(geo, 0.122, 0.096, s), onTray = (geo, s) => bed(geo, 0.158, 0.09, s);
-  const lift = (k) => CASE.rise * ease(line(k.k, 0, 0.55)), turn = (k) => CASE.turn * ease(line(k.k, 0.4, 0.95));
+  /** Without its tripod it opens where it lies. */
+  const flat = (k) => k.e.data.module?.legs === false, drop = (k) => (flat(k) ? CASE.rise : 0);
+  const lift = (k) => (CASE.rise - drop(k)) * ease(line(k.k, 0, 0.55)), turn = (k) => CASE.turn * ease(line(k.k, 0.4, 0.95));
   function pose(k) {
     const u = k.e.group.userData.thing, up = lift(k), open = turn(k), out = ease(line(k.k, 0.62, 1));
     if (!u?.lid) return;
@@ -148,8 +160,10 @@ export function createKits(R, shape) {
     for (const w of ['a', 'b']) { k.probes[w].visible = !k.busy[w]; k.probes[w].material = k.hot === `probe:${w}` ? lit() : solid(); }
     k.tape.visible = !k.busy.tape; k.tape.material = k.hot === 'tape' ? lit() : solid();
   }
-  /** A point of the case in the system frame. */
-  const sys = (k, p) => { v.set(p[0], p[1], p[2]).applyQuaternion(k.e.q); return [k.e.sys[0] + v.x, k.e.sys[1] + v.y, k.e.sys[2] + v.z]; };
+  /** A point of the case in the system frame; `at` counts it on its legs. */
+  const sys = (k, p) => raw(k, [p[0], p[1] - drop(k), p[2]]);
+  /** The same for a point that was measured on this very case. */
+  const raw = (k, p) => { v.set(p[0], p[1], p[2]).applyQuaternion(k.e.q); return [k.e.sys[0] + v.x, k.e.sys[1] + v.y, k.e.sys[2] + v.z]; };
   /** Where things are on it, in its own metres. */
   const at = {
     probe: (w) => [DOCK[w][0], DOCK[w][1] + CASE.rise, DOCK[w][2]], cable: (w) => [0.07 + (w === 'b' ? 0.09 : 0), CASE.deck + 0.012 + CASE.rise, 0.08],
@@ -166,7 +180,7 @@ export function createKits(R, shape) {
   /** Where a look meets the screen: [x, y] px, or null. */
   function onScreen(k, eye, dir) {
     if (k.k < 1) return null;
-    q0.copy(k.e.q).invert(); a.set(eye[0] - k.e.sys[0], eye[1] - k.e.sys[1], eye[2] - k.e.sys[2]).applyQuaternion(q0); b.set(...dir).applyQuaternion(q0);
+    q0.copy(k.e.q).invert(); a.set(eye[0] - k.e.sys[0], eye[1] - k.e.sys[1], eye[2] - k.e.sys[2]).applyQuaternion(q0); a.y += drop(k); b.set(...dir).applyQuaternion(q0);
     const o = at.screen(0, 0), X = at.screen(W, 0), Y = at.screen(0, H), n = V(0, -Math.cos(CASE.turn), Math.sin(CASE.turn)), t = v.set(o[0] - a.x, o[1] - a.y, o[2] - a.z).dot(n) / b.dot(n);
     if (!(t > 0) || b.dot(n) >= 0) return null;
     v.copy(a).addScaledVector(b, t).sub(V(...o));
@@ -174,7 +188,7 @@ export function createKits(R, shape) {
     return u >= 0 && u <= 1 && w >= 0 && w <= 1 ? [u * W, w * H] : null;
   }
   return {
-    all, nests, sys, at, lying, onScreen, isOpen, T,
+    all, nests, sys, raw, at, lying, onScreen, isOpen, T,
     entries: () => store.list.filter((e) => e.kind === T.thing),
     get: (id) => all.get(id) ?? null,
     /** The hands unfold it now: it rises, it does not stand there at once. */

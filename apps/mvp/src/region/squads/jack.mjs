@@ -15,7 +15,7 @@ import {addThing, dressThing, bbox, P as THING} from '../things.mjs';
 import {addHold, handQ} from '../hands/rig.mjs';
 import {placeMove} from '../hands/moves.mjs';
 import {createLead, createReach} from '../hands/lead.mjs';
-import {createKnee} from '../gunkit/knee.mjs';
+import {createKnee, STEPS, RISE} from '../gunkit/knee.mjs';
 import {add, sub, dot, qrot, qunrot} from '../../game/math.mjs';
 
 /** Its height when it is down; the lever: its axle, where the hand holds it, how far down it goes; the valve's knob; the height of the closed thing. */
@@ -203,11 +203,12 @@ export function createJack(R, wheel) {
   }
 
   // ------------------------------------------------------------ keys and words
-  const STEPS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC'], HANDS = ['KeyE', 'KeyF', 'KeyX', 'KeyG'];
+  const HANDS = ['KeyE', 'KeyF', 'KeyX', 'KeyG'];
   const mine = () => knee.on || R.mine('jack');
   function press(code) {
     if (!J) return false;
-    if (knee.on && STEPS.includes(code)) { act = S.then = null; knee.up(); return true; }
+    if (knee.on && STEPS.includes(code)) return true;
+    if (knee.on && RISE.includes(code)) { act = S.then = null; knee.up(); return true; }
     if (knee.on && (knee.moving || act)) return HANDS.includes(code);
     const l = look;
     if (!l) return knee.on && code === 'KeyE';
@@ -231,7 +232,7 @@ export function createJack(R, wheel) {
       if (act.what === 'pump') return [J.n < J.free ? 'Качайте: головка идёт к скобе' : 'Качайте: машина поднимается', `мышь ↓ и ↑ · ${R.squares(J.n / J.all)}`];
       return {in: ['Под скобу', 'мышь от себя ↑'], out: ['Из-под машины', 'мышь к себе ↓'], down: ['Клапан', 'мышь ←']}[act.what];
     }
-    if (!look) return knee.ready ? [J.sinks ? 'Машина опускается' : 'Домкрат', 'шаг — встать'] : null;
+    if (!look) return knee.ready ? [J.sinks ? 'Машина опускается' : 'Домкрат', 'C — встать'] : null;
     if (!mine()) return null;
     return {
       box: ['E — взять домкрат', 'поднять угол машины'], stow: ['E — вернуть домкрат в ящик', ''], take: ['E — забрать домкрат', 'его место в ящике «Рыси»'],
@@ -284,7 +285,7 @@ export function createJack(R, wheel) {
     },
     step(dt) {
       const c = conv();
-      J = c?.jack ?? null; look = null; knee.step(dt); hand.step(dt);
+      J = c?.jack ?? null; look = null; knee.step(dt, !act); hand.step(dt);
       const id = c?.mend && c.trucks.find((t) => t.hurt)?.car;
       truck = (id && R.vehicles.byId(id)) || null;
       if (!J) { fill(); if (S.lent != null) store.unplace('jacktruck'); S.P = S.lent = act = null; if (knee.on) knee.up(); return; }
