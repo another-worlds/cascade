@@ -33,8 +33,8 @@ function installSeats() {
       for (let i = 0; i < 6 && H.focus?.id !== q.spot.id; i++) B.look(sys.map((v, k) => v + up[k] * ((i % 3) * 0.05) + ax[k] * [0, -0.5, 0.5, -0.65, 0, 0][i]));
       if (H.focus?.id !== q.spot.id) return ['the dot does not find it', H.focus?.id ?? null];
       let said = M.visorLines().join(' | ');
-      // The words of the law go first: where no weapon may be seen, the carbine on the back is spoken of for five seconds.
-      if (/на виду/.test(said)) { B.wait(5.2); said = M.visorLines().join(' | '); }
+      // Other words may stand on these two lines first, five seconds at most: the law's of a weapon in the open, one's own cargo that gets warm.
+      if (!/E — (сесть|лечь)/.test(said)) { B.wait(5.2); said = M.visorLines().join(' | '); }
       if (!/E — (сесть|лечь)/.test(said)) return ['the visor does not say it', said];
       const want = q.kind;
       B.key('KeyE');
