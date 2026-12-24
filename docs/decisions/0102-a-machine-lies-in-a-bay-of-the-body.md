@@ -1,6 +1,7 @@
 # 0102. A machine lies in a bay of the body and wears the vehicle's own paint (Узел лежит в проёме кузова и носит краску машины)
 
-Date: 2026-12-24. Status: built by the art session, Alex has not looked. It changes
+Date: 2026-12-24. Status: built by the art session; Alex agreed to the two moves (below), he has not
+played it yet. It changes
 the look and the places of [ADR 0097](0097-the-machine-says-and-the-hands-mend.md) and
 none of its rules: the order of the motions, the codes and the hints stay.
 
@@ -43,7 +44,7 @@ places. `check-nodes` asked only whether a hand and an eye reach a handle, so it
 - The bodies are baked: after a change `node apps/mvp/vehicles/make.mjs` runs for about ten
   minutes, `--near` for seconds while one works.
 - Two machines moved: the control unit of the truck lies in the deck at its tail, the drive
-  block of the armoured car over its port rear wheel.
+  block of the armoured car over its port rear wheel. Alex, 2026-12-24, asked whether both stay: «Да, оба».
 
 ## Rejected
 
