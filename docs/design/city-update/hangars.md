@@ -1,6 +1,7 @@
 # Rotating hangars of the city (Ротационные ангары города)
 
-Status: draft plan, 2026-12-24, waits for Alex's «да». Nothing in the game changes before it.
+Status: step 1 approved by Alex, 2026-12-24 («Да, запускай первый шаг»), built in the branch
+`claude/2026-12-24-rotating-hangars`. Steps 2 and 3 and the number 30 wait for his word.
 Idea: Alex. Places, numbers and pictures: Claude. The run behind the numbers:
 [notes/city-hangars](../../research/notes/city-hangars/README.md).
 
@@ -163,8 +164,8 @@ Idea: Alex. Places, numbers and pictures: Claude. The run behind the numbers:
 
 ## Что решает Лёша
 
-1. **Строим ли шаг 1:** подвижный пол в А1 и А2 и этаж боксов под ними. Совет: да. Он маленький
-   и сразу показывает, хорошо ли ехать вниз.
+1. **Строим ли шаг 1:** подвижный пол в А1 и А2 и этаж боксов под ними. **Решено 24 декабря
+   2026: «Да, запускай первый шаг».**
 2. **30 кораблей над городом это та цель?** Число из ПВ-057, решения о нём ещё не было.
 
 **Решено агентом, можно поменять:** места, имена А3–А6, размеры ячеек, «Площадка 1» остаётся
