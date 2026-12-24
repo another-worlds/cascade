@@ -160,23 +160,36 @@ function drive(c, w, h, s, kind, C) {
     p.text('!', 48, y0 + 41, 30, '#241703', {align: 'center', weight: 800});
     p.text(warn[i], 88, y0 + 40, 42, COL.amber, {max: w - 200, weight: 700});
     if (warn.length > 1) p.text(`${i + 1}/${warn.length}`, w - 34, y0 + 40, 40, COL.amber, {align: 'right'});
-  } else if (s.good || (s.note && Math.floor((s.t ?? 0) / 3) % 3 === 0)) { // what was mended a moment ago; now and then what is not in its place
-    p.box(14, y0, w - 28, 50, s.good ? '#0f3a26' : COL.panel, 8);
-    p.text(s.good || s.note, 34, y0 + 40, 42, s.good ? COL.green : COL.dim, {max: w - 68, weight: 700});
+  } else if (s.good) { // what was mended a moment ago
+    p.box(14, y0, w - 28, 50, '#0f3a26', 8);
+    p.text(s.good, 34, y0 + 40, 42, COL.green, {max: w - 68, weight: 700});
   } else {
     p.box(14, y0, w - 28, 50, COL.panel, 8);
     const lamp = (x, name, on, col) => { p.box(x, y0 + 17, 26, 16, on ? col : '#24343c', 4); p.text(name, x + 38, y0 + 40, 40, on ? COL.text : COL.faint, {weight: 500}); };
     lamp(34, 'фары', !!s.lights, COL.cyan);
     lamp(222, 'мотор', !!s.engine, COL.green);
     const steep = d && Math.max(Math.abs(s.pitch ?? 0), Math.abs(s.roll ?? 0)) > 0.35, course = ((Math.round(s.heading ?? 0) % 360) + 360) % 360;
-    p.text(d ? `уклон ${signed(s.pitch)}  крен ${signed(s.roll)}` : `курс ${String(course).padStart(3, '0')}°`, w - 34, y0 + 40, 40, steep ? COL.amber : COL.dim, {align: 'right', weight: 500});
+    if (s.note && Math.floor((s.t ?? 0) / 3) % 3 === 0) p.text(s.note, w - 34, y0 + 40, 40, COL.amber, {align: 'right', weight: 500, max: w - 470}); // now and then what is not in its place
+    else p.text(d ? `уклон ${signed(s.pitch)}  крен ${signed(s.roll)}` : `курс ${String(course).padStart(3, '0')}°`, w - 34, y0 + 40, 40, steep ? COL.amber : COL.dim, {align: 'right', weight: 500});
   }
 }
 /** Pitch and roll arrive in radians; the screen says whole degrees. */
 const signed = (r) => { const d = Math.round((r ?? 0) * 180 / Math.PI); return `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d)}°`; };
 
+/** The small screen, a unit under the finger: how it is, where it is and what to do (cabin.mjs says it). */
+function unit(c, w, h, s, C) {
+  const p = pen(c), u = s.page, col = health(u.v);
+  const cw = u.code ? p.chip(u.code, w - 14 - (p.font(40, 800), c.measureText(u.code).width + 32), 50, C.amber, 40) + 14 : 0;
+  p.text(u.name, 16, 50, 46, C.text, {weight: 700, max: w - 32 - cw});
+  c.fillStyle = C.line; c.fillRect(14, 68, w - 28, 3);
+  u.lines.slice(0, 3).forEach((l, i) => p.text(l, 16, 114 + i * 47, 40, i ? C.dim : u.v < 60 ? C.amber : C.green, {max: w - 32, weight: i ? 500 : 700}));
+  p.box(14, h - 62, 190, 50, C.panel, 8); p.text('‹ назад', 34, h - 23, 40, C.cyan);
+  p.text(`${Math.round(u.v)} %`, w - 16, h - 23, 48, col, {align: 'right', weight: 700});
+}
+
 /** The small screen: the vehicle from above with its parts, the cargo in its cells. */
 function plan(c, w, h, s, kind, C, yaw) {
+  if (s.page) { unit(c, w, h, s, C); return; }
   const COL = C, p = pen(c);
   const P = s.parts ?? {};
   const truck = kind === 'truck' || kind === 'tanker';
@@ -260,6 +273,8 @@ function sight(c, w, h, s, kind, C, yaw) {
 }
 
 const PAGES = {main: drive, side: plan, sight};
+/** How wide the pages are written. */
+export const BASE = {main: 1020, side: 459};
 
 /** A dying computer: now and then the picture slips sideways in bands. Between the fits it reads well. */
 const sick = (s) => (s.parts?.computer ?? 100) < 25;
@@ -283,11 +298,13 @@ export function drawScreen(ctx, id, r, s, kind, yaw = 0) {
   else { ctx.fillStyle = (FACES[kind] ?? COL).bg; ctx.fillRect(0, 0, r.w, r.h); }
   // Pages are written for screens 1020 (459) wide; another size is scaled to
   // its width. The sight is not: its words keep their size on a small glass.
-  const base = {main: 1020, side: 459}[id] ?? r.w;
+  const base = BASE[id] ?? r.w;
   const k = r.w / base;
   ctx.save();
   ctx.scale(k, k);
   PAGES[id]?.(ctx, base, r.h / k, s, kind, FACES[kind] ?? COL, yaw);
+  // What the finger would press: a frame round it.
+  if (s.hot?.screen === id) { const q = s.hot; pen(ctx).frame(q.x + 2, q.y + 2, q.w - 4, q.h - 4, (FACES[kind] ?? COL).cyan, 4, 10); }
   ctx.restore();
   if (id !== 'sight' && sick(s)) slip(ctx, r, s);
   ctx.restore();
@@ -308,5 +325,5 @@ export function dashKey(s) {
   const near = s.dest ? (s.dest.dist < 995 ? Math.round(s.dest.dist / 5) : 1000 + Math.round(s.dest.dist / 100)) : -1;
   return [q(s.speed, 3.6), q(s.limit, 3.6), q(s.energy, 1), q(s.hull, 1), Object.values(s.parts ?? {}).map((v) => Math.round(v / 5)).join(), !!s.reverse, !!s.handbrake, !!s.lights, !!s.engine,
     q(s.pitch, 57.3), q(s.roll, 57.3), s.dest ? 0 : q(s.heading, 0.5), s.road, s.dest?.name, near, s.dest ? Math.round(s.dest.turn / 4) : 0, (s.cargo ?? []).join(), q(s.cargo_t, 10), q(s.temp, 0.5),
-    s.turret ? q(s.turret.heat, 25) + (s.turret.target ? `${s.turret.target.name}${s.turret.target.foe}${Math.round(s.turret.target.dist / 5)}` : '') : '', (s.warn ?? []).join('|'), warn, s.good || (s.note ? `${s.note}${Math.floor((s.t ?? 0) / 3) % 3 === 0}` : ''), sick(s) ? Math.floor((s.t ?? 0) * 7) : ''].join(';');
+    s.turret ? q(s.turret.heat, 25) + (s.turret.target ? `${s.turret.target.name}${s.turret.target.foe}${Math.round(s.turret.target.dist / 5)}` : '') : '', (s.warn ?? []).join('|'), warn, s.good || (s.note ? `${s.note}${Math.floor((s.t ?? 0) / 3) % 3 === 0}` : ''), sick(s) ? Math.floor((s.t ?? 0) * 7) : '', s.hot ? `${s.hot.screen}${s.hot.id}` : '', s.page ? `${s.page.id}${Math.round(s.page.v)}${s.page.lines.join()}` : ''].join(';');
 }

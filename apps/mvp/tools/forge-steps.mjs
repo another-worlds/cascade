@@ -205,7 +205,12 @@ export function installForge() {
       const q = F.repair.next(id);
       if (!q) return {over: true, say: F.repair.cases.get(id)?.done ? 'mended' : 'gone'};
       if (q.what === 'wait' || q.what === 'test') { M.advance(0.5); return {what: q.what, say: q.say}; }
-      M.lookAt(q.p); M.advance(0.12);
+      // With `--mouse` the right button frees the dot as soon as one is down (hands/free.mjs): the look stands, the whole machine and the tester are in the picture.
+      const free = () => { if (!window.__freeMouse) return false; if (R.free.offered && !R.free.on) { key('Mouse2'); M.advance(1.2); } return R.free.on; };
+      const dot = (p) => { for (let i = 0; i < 4; i++) { const w = R.free.onView(p); if (!w || Math.max(Math.abs(w[0]), Math.abs(w[1])) > 0.97) return false; M.input({dx: (w[0] - R.free.x) * innerWidth / 2, dy: -(w[1] - R.free.y) * innerHeight / 2}); M.advance(0.05); } return true; };
+      let edge = null;
+      if (free()) { if (!dot(q.p)) return {what: q.what, failed: `${id}: ${q.what} ${q.say} is not on the picture: ${JSON.stringify(R.free.onView(q.p))}`}; const c = R.vehicles.byId(id.split('/')[0]), x = F.repair.cases.get(id), w = [...(x.whole ?? []), ...(x.beside ?? [])].map((p) => R.free.onView(R.vehicles.toSys(c.id, p)) ?? [9, 9]); edge = [0, 1].map((i) => +Math.max(...w.map((v) => Math.abs(v[i]))).toFixed(2)); } else M.lookAt(q.p);
+      M.advance(0.12);
       const pr = R.prompt?.(), seen = F.repair.look?.what, t = g.t, n = R.log.length;
       if (q.what === 'see') key('KeyE');
       else {
@@ -214,7 +219,7 @@ export function installForge() {
         M.input({KeyE: false}); M.advance(0.1);
       }
       const last = R.log.at(-1), hit = R.log.length > n;
-      const out = {what: q.what, say: q.say, seen, prompt: pr?.[0], did: hit ? `${last.kind.replace('forge_repair_', '')} ${last.ok ? 'ok' : last.reason}` : 'nothing', s: +(g.t - t).toFixed(2)};
+      const out = {what: q.what, say: q.say, seen, prompt: pr?.[0], ...(edge ? {edge, fov: +M.view.camera.fov.toFixed(0)} : {}), did: hit ? `${last.kind.replace('forge_repair_', '')} ${last.ok ? 'ok' : last.reason}` : 'nothing', s: +(g.t - t).toFixed(2)};
       return hit && last.ok ? out : {...out, failed: `${id}: ${JSON.stringify(out)} ${why()}`};
     },
     /** E held down and nothing else: how far the mechanism goes by itself. */

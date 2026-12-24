@@ -1,4 +1,4 @@
-//! One breakdown of the rover from the box to the green strip, as a player's
+//! One breakdown of the rover from the cab to the green strip, as a player's
 //! hands do it: the case is carried, nothing works without it, the adviser
 //! weighs what it is told, and a healthy machine opens like a broken one.
 use super::*;
@@ -66,12 +66,31 @@ impl Man {
     fn health(&self) -> i64 {
         self.w.region.fleet.cars[self.car].part("cooler")
     }
-    /// Out of the box, down on the ground beside the machine, unfolded.
+    /// In the seat (`true`) or beside the machine again, as the page tells it.
+    fn sit(&mut self, on: bool) {
+        let c = &self.w.region.fleet.cars[self.car];
+        let (door, seat, side) = ([-1.4, 1.5, -0.1], [-0.42, 1.42, -0.12], [-2.0, 1.5, 1.0]);
+        let (from, to) = if on { (door, seat) } else { (seat, side) };
+        let (from, to) = (c.to_system(from), c.to_system(to));
+        let see = |w: &mut World, e: V3| w.set_person(&[e[0], e[1], e[2], 0.0, 0.0, 0.0, 0.0]);
+        self.eye = from;
+        see(&mut self.w, from);
+        if on {
+            let car = json!({"car": self.id, "seat": 0});
+            self.yes("vehicle_enter", car);
+        } else {
+            self.yes("vehicle_leave", json!({}));
+        }
+        self.eye = to;
+        see(&mut self.w, to);
+    }
+    /// From its place between the seats, down on the ground beside the
+    /// machine, unfolded.
     fn kit(&mut self) -> String {
-        let car = json!({"car": self.id});
-        let r = self.yes("diag_box", car);
-        let kit = r["kit"].as_str().unwrap().to_string();
-        self.yes("thing_take", json!({"thing": kit}));
+        self.sit(true);
+        let r = self.yes("cabin_take", json!({"car": self.id, "hold": "dock"}));
+        let kit = r["thing"].as_str().unwrap().to_string();
+        self.sit(false);
         let at = self.w.region.fleet.cars[self.car].to_system([-1.6, 0.2, 1.3]);
         self.yes("thing_drop", json!({"pos": at, "yaw": 0.0}));
         self.yes("diag_open", json!({"kit": kit, "on": true}));
@@ -79,7 +98,7 @@ impl Man {
     }
     fn open(&mut self) {
         self.fix("power", json!({"on": false}));
-        for _ in 0..3 {
+        while self.case().is_none_or(|v| v["open"] == false) {
             self.fix("step", json!({}));
         }
     }
@@ -95,16 +114,13 @@ impl Man {
 fn the_data_fits_the_machines_and_the_vehicles() {
     let (g, f) = (Diag::load(), super::super::forge::data::ForgeData::load());
     let r = super::super::data::RegionData::load();
-    let kit = &r.things[&g.data.kit.thing];
-    for (kind, b) in &g.data.boxes {
-        let d = &r.vehicles[kind];
-        assert!(b.p[0].abs() <= d.wid / 2.0 + 0.1 && b.p[2].abs() <= d.len / 2.0 + 0.1);
-        assert!(b.size[0] * 100.0 > kit.cm as f64, "{kind}: the case fits");
-    }
-    // A machine under a cover is on a vehicle with a box, and has a code.
+    assert!(r.things.contains_key(&g.data.kit.thing));
+    let holds = super::super::cabin::Cabin::load().data.holds;
+    // A machine under a cover is on a vehicle that carries a case, and has a code.
     for (kind, parts) in &f.nodes.places {
         for (part, _) in parts.iter().filter(|(_, p)| p.house) {
-            assert!(g.data.boxes.contains_key(kind), "{kind}");
+            let has = |h: &super::super::cabin::HoldDef| h.gives == g.data.kit.thing;
+            assert!(holds[kind].values().any(has), "{kind}");
             assert!(g.data.codes.contains_key(part), "{part}");
         }
     }
@@ -135,7 +151,7 @@ fn the_data_fits_the_machines_and_the_vehicles() {
 /// The whole way: nothing is measured with bare hands, the case is a thing
 /// with one place, the right spare mends, the machine checks itself.
 #[test]
-fn a_hot_rover_is_mended_with_the_case_from_its_box() {
+fn a_hot_rover_is_mended_with_the_case_from_its_cab() {
     let mut m = Man::at(18);
     assert_eq!(m.case().unwrap()["code"], "О-21");
     // Before anybody touched it the glass shows what is wrong, and the program
@@ -154,14 +170,14 @@ fn a_hot_rover_is_mended_with_the_case_from_its_box() {
             .contains("сложите")
     );
     let id = m.id.clone();
-    m.yes("diag_box", json!({"car": id, "on": false}));
-    assert_eq!(
-        m.yes("diag_box", json!({"car": id, "on": true}))["kit"],
-        Value::Null
-    );
+    assert!(m.w.cabin_json()["cars"][&id]["dock"].is_null());
     let grams = |m: &Man| m.w.thing(&kit).unwrap().g();
     let was = grams(&m);
-    // What the probes read points at one cause.
+    // The sockets are under the wing; it goes up under current, the valves do
+    // not. What the probes read points at one cause.
+    assert!(m.fix_no("measure", json!({"at": "a"})).contains("крыло"));
+    m.fix("step", json!({"step": "wing"}));
+    assert!(m.fix_no("step", json!({})).contains("помпу"));
     m.fix("measure", json!({"at": "a"}));
     m.fix("measure", json!({"at": "b"}));
     let v = m.case().unwrap();
@@ -196,10 +212,10 @@ fn a_hot_rover_is_mended_with_the_case_from_its_box() {
     // Home again.
     m.yes("diag_open", json!({"kit": kit, "on": false}));
     m.yes("thing_take", json!({"thing": kit}));
-    m.yes("diag_stow", json!({"car": id}));
+    m.sit(true);
+    m.yes("cabin_put", json!({"car": id, "hold": "dock"}));
     assert_eq!(grams(&m), was);
-    m.yes("diag_box", json!({"car": id, "on": false}));
-    assert!(m.no("thing_take", json!({"thing": kit})).contains("ящик"));
+    assert_eq!(m.w.cabin_json()["cars"][&id]["dock"]["id"], json!(kit));
 }
 
 /// A wrong guess costs its spare, the code stays, the measured values too.
@@ -263,9 +279,34 @@ fn the_adviser_weighs_what_it_is_told() {
             .position(|r| r.id == id)
             .unwrap();
     m.w.region.forge.repairs[k].cause = "filter".into();
+    m.fix("step", json!({}));
     m.fix("measure", json!({"at": "a"}));
     m.fix("measure", json!({"at": "b"}));
     assert_eq!(first(&m)["unit"], "filter", "the probes outweigh the eyes");
+}
+
+/// The current may come back before the cover: the machine checks itself when
+/// the last of the two is done, and only when something new is in it.
+#[test]
+fn it_checks_itself_when_the_cover_comes_down_over_a_new_unit() {
+    let mut m = Man::at(18);
+    m.kit();
+    m.fix("step", json!({}));
+    m.fix("step", json!({"back": true}));
+    assert!(m.case().unwrap()["test"].is_null(), "nothing new is in it");
+    m.fix("step", json!({}));
+    m.fix("power", json!({"on": false}));
+    // The dry unit comes out over open valves, the wet ones do not.
+    assert!(
+        m.fix_no("pull", json!({"unit": "filter"}))
+            .contains("вентиль")
+    );
+    m.fix("pull", json!({"unit": "fuse"}));
+    m.fix("put", json!({"unit": "fuse"}));
+    m.fix("power", json!({"on": true}));
+    assert!(m.case().unwrap()["test"].is_null(), "the cover is up");
+    m.fix("step", json!({"back": true}));
+    assert!(m.case().unwrap()["test"].is_number());
 }
 
 /// A machine that is well opens in the same way; shut and live again nothing
@@ -313,13 +354,10 @@ fn the_other_machines_do_not_ask_for_the_case() {
     m.yes("forge_repair_look", json!({"id": id}));
 }
 
-/// A locked car keeps its box, and the starts of the debugger stand.
+/// The starts of the debugger stand, one after another.
 #[test]
-fn a_locked_car_keeps_its_box_and_the_starts_stand() {
+fn the_starts_stand() {
     let mut m = Man::at(18);
-    m.w.region.fleet.cars[m.car].locked = true;
-    let car = json!({"car": m.id});
-    assert!(m.no("diag_box", car).contains("заперт"));
     for _ in 0..2 {
         for stage in STAGES {
             let r = m.w.diag_setup("diag", stage).unwrap().unwrap();
@@ -333,6 +371,12 @@ fn a_locked_car_keeps_its_box_and_the_starts_stand() {
                     .iter()
                     .filter(|t| t.kind == "diagkit");
             assert_eq!(kits.count(), usize::from(*stage == "rover_cooler_kit"));
+            // What rides in a cab is told to who is near it.
+            let e = m.w.region.fleet.cars[i].to_system([-1.4, 1.5, 0.0]);
+            m.w.set_person(&[e[0], e[1], e[2], 0.0, 0.0, 0.0, 0.0]);
+            let cab = m.w.cabin_json()["cars"][id].clone();
+            assert_eq!(cab["dock"].is_null(), *stage == "rover_cooler_kit");
+            assert_eq!(cab["rack"]["kind"], "carbine");
             if *stage == "rover_cooler_kit" {
                 let at = m.w.repair_pos(id, "cooler").unwrap();
                 assert!(m.w.diag_desk(at).is_some(), "the cables reach");

@@ -16,6 +16,8 @@ export function createKnee(R) {
     get ready() { return !!K && !K.out && K.k >= 1; },
     get moving() { return !!K && (K.out || K.k < 1); },
     id: () => K?.id ?? null,
+    /** Where the eyes are down, of the frame. */
+    get home() { return K?.to ?? null; },
     /** Down to the eye point `at`, looking at `aim` (system points); false when it cannot be. */
     down(id, at, aim) {
       if (K || g.pose || g.anim || g.seated) return false;

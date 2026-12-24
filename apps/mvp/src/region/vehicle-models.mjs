@@ -216,6 +216,7 @@ let count = 0;
  * in 'water' is the tanker). The API is fixed with the integrator; beyond it:
  * `seats` (the eyes and the best look down, radians), `fill(k)` (the tanker's
  * level), `setPlate(i)`, `engine(on)` (the cabin's light and the marker lamps),
+ * `screens` ([{id, w, h, s: {c, x, y, w, h}}], the pictures' own pixels and where each hangs, cabin.mjs),
  * `grips` ({driver, gunner}: [left, right] handles for his hands, cars/arms.mjs),
  * `crew(who)` (0 nobody, 1 a driver sits at the yoke, 2 the player does: only
  * what he sees of himself is drawn, his chest and legs).
@@ -624,7 +625,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     colliders: (D.colliders ?? []).map((c) => ({min: c.min.slice(), max: c.max.slice(), kind: c.kind})),
     parts, damage, anchors: structuredClone(D.anchors ?? {}), crateSlots: (D.crateSlots ?? []).map((p) => p.slice()), lod,
     // beyond the agreed API
-    kind, livery, seats, grips,
+    kind, livery, seats, grips, screens: F.rects,
     engine: lampSwitch('engine'),
     crew(v) { v = v === 1 || v === 2 ? v : 0; if (v !== who) { who = v; seated(); } },
     fill(k) { k = clamp(k); const v = 0.25 + 1.4 * k; set('level', 0.08 * v, 0.7 * v, 1.1 * v); const o = node('level'); if (o) { o.scale.y = Math.max(0.02, k); moved = true; } },

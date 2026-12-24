@@ -283,7 +283,8 @@ function frame(dt, {render = true} = {}) {
   hints.step(dt);
   sound.update(dt);
   // Hold the right mouse button on foot: a narrower field of view (BODY-3: closer to a screen is a narrower view, not a moved camera).
-  const fovWant = g.keys.has('Mouse2') && !(g.seated && work.mining.M.on) ? Math.min(sightZoom() > 1 ? 2 * Math.atan(Math.tan(0.6545) / sightZoom()) * 57.2958 : 40, settings.fov) : settings.fov + (g.fovAdd ?? 0);
+  g.fovBase = settings.fov;
+  const fovWant = g.keys.has('Mouse2') && !region?.free?.offered && !(g.seated && work.mining.M.on) ? Math.min(sightZoom() > 1 ? 2 * Math.atan(Math.tan(0.6545) / sightZoom()) * 57.2958 : 40, settings.fov) : settings.fov + (g.fovAdd ?? 0);
   if (Math.abs(view.camera.fov - fovWant) > 0.05) view.setFov(view.camera.fov + (fovWant - view.camera.fov) * Math.min(1, dt * 10));
   if (g.seated && !lastSeated) game.onSat();
   lastSeated = g.seated;

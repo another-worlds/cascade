@@ -117,9 +117,10 @@ pub enum TLoc {
     Car {
         car: String,
     },
-    /// In the service box of a vehicle (diag.rs).
-    Bay {
+    /// In a place of a vehicle's cab (cabin.rs).
+    Hold {
         car: String,
+        hold: String,
     },
     /// In the person's own store at a place, behind its hatches (store.rs).
     Store {
@@ -399,6 +400,11 @@ impl World {
         );
         self.region.person.things.push(t);
         id
+    }
+
+    /// A thing as it would be made, for a place that only says what is in it.
+    pub(crate) fn thing_blank(&self, kind: &str, extra: &Value) -> Option<Thing> {
+        make(&self.region, &mut 0, kind, extra, TLoc::Gone)
     }
 
     /// What the hand (or both hands) holds.
@@ -741,7 +747,7 @@ impl World {
                 (self.car_bed(i).and_then(|c| self.fleet_cell(i, c)))
                     .unwrap_or(self.region.fleet.cars[i].pos)
             }),
-            TLoc::Bay { car } => self.diag_bay_pos(car),
+            TLoc::Hold { car, hold } => self.cabin_pos(car, hold),
             _ if t.carried() => self.region.person.eyes,
             _ => None,
         }

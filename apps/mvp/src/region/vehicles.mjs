@@ -14,6 +14,7 @@
 //   .byId(id), .st(id)           one of them; its slow state (`region_state().vehicles`)
 //   .toSys(id, p), .cellPos(id, cell), .partPoint(id, part) → {pos, normal}
 //   .door(id, door, k)           open a door, a hood, a ramp or a side board (0…1)
+//   .gunning, .park(on)          he is at the gun; the parking brake (no word: what it is now)
 //   .jumpInto(id, seat), .drop() debugger and wake-ups: sit in, leave without a way
 //   .autoTo(target, {speed, stop}) the bots' driver: {node} | {place, spot} | {x, z}; .auto its state
 import * as THREE from 'three';
@@ -111,6 +112,8 @@ export function createVehicles(R) {
     }
     return e;
   }
+  /** The screens are lit for who sees them: everybody in front and the gunner. */
+  const sees = (c, seat) => c.def.seats[seat]?.id !== 'rear';
   const gunner = (c, seat) => !!c.def.turret && (c.def.seats[seat]?.id === 'gunner');
   function limits(c, seat) {
     if (gunner(c, seat)) return {yaw: Infinity, up: 42 * D2R, down: 12 * D2R};
@@ -192,8 +195,9 @@ export function createVehicles(R) {
           g.head = {yaw: 0, pitch};
           setPose(c, seat);
           me.t0 = g.t;
-          if (seat === 0) { R.sfx('carStart', {gain: 0.5}); c.m.dash.wake(true); }
-          else if (gunner(c, seat)) { g.head.yaw = c.turret[0]; g.head.pitch = c.turret[1]; c.m.dash.wake(true); R.squads?.onGunner?.(true, c); }
+          c.m.dash.wake(sees(c, seat));
+          if (seat === 0) R.sfx('carStart', {gain: 0.5});
+          else if (gunner(c, seat)) { g.head.yaw = c.turret[0]; g.head.pitch = c.turret[1]; R.squads?.onGunner?.(true, c); }
         }
       },
     };
@@ -273,7 +277,7 @@ export function createVehicles(R) {
       a.q = slerp(fromQ, toQ, s);
       if (k >= 1) {
         g.anim = null; g.head = {yaw, pitch}; calm(); setPose(c, me.seat);
-        c.m.dash.wake(me.seat === 0 || gun);
+        c.m.dash.wake(sees(c, me.seat));
         if (gun) R.squads?.onGunner?.(true, c);
       }
     }};
@@ -313,7 +317,7 @@ export function createVehicles(R) {
     const gun = gunner(c, seat);
     g.head = gun ? {yaw: c.turret[0], pitch: c.turret[1]} : {yaw: 0, pitch: (c.m.seats[seat]?.look ?? -6) * D2R};
     setPose(c, seat);
-    c.m.dash.wake(seat === 0 || gun);
+    c.m.dash.wake(sees(c, seat));
     if (gun) R.squads?.onGunner?.(true, c);
     return {frame: 'car', pos: g.pose.eye.slice(), seated: false, car: id};
   }
@@ -332,7 +336,8 @@ export function createVehicles(R) {
       else if (me.seat === 0) {
         input[0] = ax('KeyW', 'KeyS'); input[1] = ax('KeyD', 'KeyA');
         input[3] = !quiet && (k.has('ShiftLeft') || k.has('ShiftRight')) ? 1 : 0;
-        input[6] = !quiet && k.has('Space') ? 1 : 0;
+        if (input[0]) me.park = false; // the parking brake lets go when one drives off
+        input[6] = me.park || (!quiet && k.has('Space')) ? 1 : 0;
       } else input[6] = 0;
       if (gunner(c, me.seat)) {
         input[4] = g.head.yaw; input[5] = g.head.pitch;
@@ -399,7 +404,7 @@ export function createVehicles(R) {
     const east = R.geo.axes(s.x, s.z)[0];
     const heading = Math.atan2(dot(f, east), -dot(f, south)) / D2R;
     const here = R.roads.here;
-    const P = s.parts ?? {}, warn = [], D = R.data.diag, own = R.data.forge?.nodes?.places?.[s.kind] ?? {}, home = R.st.diag?.cars?.[c.id], gone = R.st.diag?.cleared?.[c.id];
+    const P = s.parts ?? {}, warn = [], D = R.data.diag, own = R.data.forge?.nodes?.places?.[s.kind] ?? {}, gone = R.st.diag?.cleared?.[c.id];
     if (s.energy <= 0) warn.push('Батарея пуста'); else if (s.energy < 12) warn.push('Заряд на исходе');
     if (s.hull / s.hull_max < 0.35) warn.push('Корпус повреждён');
     for (const [k, n] of [['cooler', 'Охлаждение: неисправность'], ['motor', 'Мотор: неисправность'], ['battery', 'Батарея: неисправность'], ['computer', 'Компьютер: неисправность'], ['steer', 'Руль: неисправность'], ['gun', 'Привод башни: неисправность']]) {
@@ -409,17 +414,17 @@ export function createVehicles(R) {
     }
     if (Object.entries(P).some(([k, v]) => k.startsWith('wheel') && v < 12)) warn.push('Колесо разбито');
     if (R.vehicles_warn) warn.push(...R.vehicles_warn(c, s));
-    const good = gone ? `${gone.code} снят · ${gone.name}: норма` : '', note = home && !home.home ? 'Кейс диагноста не в ящике' : '';
+    const good = gone ? `${gone.code} снят · ${gone.name}: норма` : '', note = R.cabin?.note(c) ?? '';
     const goods = data.goods, items = R.W.st.items ?? [];
     const cargo = (s.cells ?? []).map((x, i) => { const id = x ?? s.load?.[i]; if (!id) return null; const it = items.find((y) => y.id === id); return goods[it?.good ?? id]?.color ?? '#e8752a'; });
     const guide = R.game.g.devices.wrist.guide?.() ?? null;
-    c.m.dash.draw({
+    c.m.dash.draw(c.told = {
       speed: c.v, limit: limitOf(c), energy: s.energy, hull: 100 * s.hull / s.hull_max, parts: P,
       throttle: Math.abs(input[0]), brake: input[0] < 0 && c.v > 0.8 ? 1 : input[2], reverse: c.v < -0.3, handbrake: input[6] > 0.5, lights: has(c, FLAG.lights), engine: has(c, FLAG.engine),
       pitch: Math.asin(clamp(dot(f, up), -1, 1)), roll: Math.asin(clamp(dot(r, up), -1, 1)), heading,
       road: here && here.edge < 2 ? here.road.name : has(c, FLAG.road) ? yard(s) : '', cargo, cargo_t: (s.load_g ?? 0) / 1e6, temp: 34 + 30 * (s.heat ?? 0) + Math.abs(c.v) * 0.8 + (100 - (P.cooler ?? 100)) * 0.5,
       dest: guide ? {name: guide.name, dist: guide.dist, turn: bearing(c, guide, s)} : null,
-      turret: c.def.turret ? {heat: s.heat ?? 0, target: R.squads?.aimAt?.(c) ?? null} : null, warn, good, note, t: g.t,
+      turret: c.def.turret ? {heat: s.heat ?? 0, target: R.squads?.aimAt?.(c) ?? null} : null, warn, good, note, t: g.t, page: R.cabin?.page(c, P) ?? null, hot: R.cabin?.hot(c) ?? null,
     });
   }
   const yard = (s) => { let b = null, bd = 260; for (const n of data.nodes) { const d = Math.hypot(n.pos[0] - s.x, n.pos[1] - s.z); if (d < bd) { bd = d; b = n; } } return b ? `Двор: ${b.short ?? b.name}` : ''; };
@@ -568,8 +573,10 @@ export function createVehicles(R) {
     if (me) {
       if (g.anim) return null;
       if (R.law?.locked) return R.law.lines();
+      if (R.hands?.focus || R.hands?.held()) return null; // the hands say what they do in the cab
       const c = cars[me.i], left = g.t - me.t0;
       if (left < 12 && !driver.auto) {
+        if (left > 7 && !gunner(c, me.seat) && sees(c, me.seat)) return ['В кабине: посмотрите и E', c.kind === 'rover' ? 'кейс, бутылка, оружие под потолком, экраны, тумблеры' : 'экраны и тумблеры'];
         if (me.seat === 0) return ['W S — ход · A D — руль · Пробел — тормоз', 'Y — выйти · V — пересесть · L — фары · H — гудок'];
         if (gunner(c, me.seat)) return ['Мышь — навести · левая кнопка — огонь', 'Y — выйти · V — пересесть'];
         return ['Y — выйти · V — пересесть', ''];
@@ -652,6 +659,8 @@ export function createVehicles(R) {
     cars, FLAG, byId, st, handle, seatEye, frame, enter, leave, changeSeat, drop, jumpInto, before, moved, step, draw, press, prompt, fact, voices,
     /** Every vehicle as the core has it at this moment: a start of the debugger has just made or moved one. */
     fresh() { R.refresh(); read(); slowLook(); },
+    get gunning() { return !!me && gunner(cars[me.i], me.seat); },
+    park(on = null) { if (me && on !== null) me.park = !!on; return !!me?.park; },
     get riding() { return me ? {...me, car: cars[me.i], kind: cars[me.i].kind} : null; },
     toSys(id, p) { const c = typeof id === 'string' ? byId(id) : id; return c ? toSys(c, p) : null; },
     cellPos(id, cell) { const c = byId(id); return c && c.def.cells[cell] ? toSys(c, c.def.cells[cell]) : null; },

@@ -54,5 +54,8 @@ export function makeNode(machine, m, place, more = null) {
   B.root.userData.noCast = true; root.add(B.root);
   return {root, B, def, s, place, eye: eye.toArray(), look: look.toArray(), elev, ...rig};
 }
+const BACK = new THREE.Matrix4(), SEEN = new THREE.Vector3();
+/** Is a point (the vehicle's metres) before the face of a mechanism whose matrix is `mat`: nobody works at it through the body. */
+export function faces(mat, flat, p) { SEEN.copy(p).applyMatrix4(BACK.copy(mat).invert()); return (flat ? SEEN.y : SEEN.z) > 0.02; }
 /** How many motions a mechanism has, one after another: [{step, i}]. */
 export const motionsOf = (node) => node.steps.flatMap((step) => Array.from({length: step.n}, (_, i) => ({step, i})));

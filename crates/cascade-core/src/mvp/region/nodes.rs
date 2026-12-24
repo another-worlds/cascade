@@ -77,6 +77,8 @@ pub struct StepDef {
     pub why: String,
     pub open: String,
     pub shut: String,
+    /// Only while a jack holds the vehicle.
+    pub up: bool,
 }
 
 /// A unit's seat: how many steps must be open before the hand reaches it.

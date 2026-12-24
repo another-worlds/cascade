@@ -8,9 +8,10 @@
 // engine (module.mjs).
 import {THREE, C, Cord, PI, lerp, ease, placeOf, solid, lit} from '../nodes/common.mjs';
 import {surfaceBelow} from '../hands/ray.mjs';
+import {createReach} from '../hands/lead.mjs';
 import {probeGeo, tapeGeo} from './kit.mjs';
 import {dist, mad} from '../../game/math.mjs';
-import {out} from './words.mjs';
+import {out, bare} from './words.mjs';
 
 export function createLoose(E) {
   const {R, ctx, kits} = E, {g} = R, items = new Set();
@@ -18,23 +19,7 @@ export function createLoose(E) {
   const flat = (q) => q.multiply(Q2.setFromEuler(E3.set(-PI / 2, 0, 0))); // it lies on its back
 
   // ------------------------------------------------------------ the hand
-  const arm = {side: 1, clip: null, from: null, k: 1, last: null, spot: null, on: null};
-  function armAt() {
-    const p = arm.on() ? arm.spot() : null;
-    if (!p) return arm.last;
-    if (arm.k < 1 && arm.from) { const e = ease(arm.k); for (let i = 0; i < 3; i++) p[i] = lerp(arm.from[i], p[i], e); }
-    return (arm.last = p);
-  }
-  /** The free hand goes to `spot()` and stays with it while `on()`. */
-  function reach(spot, on, grab = 0.016) {
-    const p = spot(), side = ctx.held ? -1 : 1, c = arm.clip;
-    if (!p) return;
-    const goes = c && !c.dead && c.t < c.at * c.s + 0.04 && arm.side === side && arm.last && dist(arm.last, p) < 0.9;
-    Object.assign(arm, {spot, on, side, from: goes ? arm.last : null, k: goes ? 0 : 1});
-    if (goes) return;
-    arm.last = p;
-    arm.clip = R.hands.play('hold', {target: armAt, s: 0.8, at: 0.45, side, grab, loop: () => arm.on()});
-  }
+  const hand = createReach(R), reach = hand.to;
   const O1 = new THREE.Vector3(), D1 = new THREE.Vector3(), R1 = new THREE.Vector3();
   /** Before the eyes, low, on the side of the hand; in the vehicle's frame. */
   function inHand(x, p, q, far = 0.44) {
@@ -72,6 +57,8 @@ export function createLoose(E) {
       const o = wands[w], {x, kit: k} = o;
       if (o.at === 'dock' && o.t >= 1) { if (o.wires.parent) { o.wires.removeFromParent(); o.m.visible = false; } if (k) { k.busy[w] = false; o.kit = null; } continue; }
       if (!x?.rig || !k || !kits.get(k.id)) { o.at = 'dock'; o.t = 1; if (E.hold?.what === 'probe' && E.hold.which === w) E.hold = null; continue; }
+      // The cover comes down: the cables pull the probes home before it.
+      if (o.at === 'socket' && (!bare(x, E.stateOf(x), w) || (E.act?.x === x && E.act.what === 'back' && E.act.j < (x.node.reads?.[w] ?? 0)))) { send(w, 'dock'); R.sfx('nodeGrip', {gain: 0.4, at: E.sysOf(x, o.m.position)}); }
       o.t = Math.min(1, o.t + dt / 0.28);
       if (o.at === 'hand') { inHand(x, P1, Q, 0.42); P1.addScaledVector(D1, 0.06); } else if (o.at === 'socket') socketAt(x, w, P1, Q); else docked(x, k, w, P1, Q);
       const e = ease(o.t);
@@ -191,6 +178,6 @@ export function createLoose(E) {
     plugged: (x, w) => wands[w].at === 'socket' && wands[w].x === x,
     /** The dead units of a case are thrown away with it. */
     sweep(id) { for (const it of [...items]) if (it.kit?.id === id) free(it); },
-    step(dt) { arm.k = Math.min(1, arm.k + dt / 0.18); stepWands(dt); stepItems(dt); stepRoll(dt); },
+    step(dt) { hand.step(dt); stepWands(dt); stepItems(dt); stepRoll(dt); },
   };
 }

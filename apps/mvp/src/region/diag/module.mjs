@@ -11,29 +11,28 @@
 // and shut does not exist there: `blank` stands for it.
 import {THREE, PI, DEG, clamp, lerp, ease, placeOf, flatten, solid, lit, once, Kit} from '../nodes/common.mjs';
 import {plate, FONT} from '../forge/kit.mjs';
-import {makeNode, motionsOf} from '../nodes.mjs';
+import {makeNode, motionsOf, faces} from '../nodes.mjs';
 import {createSigns, bandGeo} from '../nodes/signs.mjs';
 import {CUES, KICK} from '../nodes/sounds.mjs';
 import {createKnee} from '../gunkit/knee.mjs';
+import {createLead} from '../hands/lead.mjs';
 import {surfaceBelow} from '../hands/ray.mjs';
+import {outline} from '../hands/free.mjs';
 import {createLoose} from './loose.mjs';
-import {createWords, word, done, out, news, fresh, barred, seatOpen} from './words.mjs';
+import {createWords, word, done, out, news, fresh, barred, seatOpen, bare} from './words.mjs';
 import {dist, qmul, qrot, qunrot, qYawPitch, sub, mad} from '../../game/math.mjs';
 
 /** Metres: seen at all, with its moving pieces, within the reach of the hands. */
 const SEEN = 120, NEAR = 5, REACH = 2.6;
-/** Radians of a look per pixel; pixels of the mouse for a metre of the hand's way, the least and the most for one motion. */
-const MOUSE = 0.0022, PX = 1100, LEAST = 170, MOST = 430;
 /** The angle of the eyes on the knee: at the machine, at the laptop, degrees. */
 const VIEW = 64, READ = 46;
-const wrap = (a) => a - 2 * PI * Math.round(a / (2 * PI));
 const TINT = {ok: 0x62e08a, bad: 0xff6a55, warn: 0xffb347, calm: 0x7fe0ff};
 /** Metal sticks before it goes. */
 const stick = (p) => (p < 0.08 ? p * 0.3 : lerp(0.024, 1, (p - 0.08) / 0.92));
 
 export function createModules(R, makeKits) {
   const {g} = R, ctx = R.hands.ctx, F = R.data.forge, nodes = F.nodes, T = F.repair, D = R.data.diag;
-  const all = new Map(), signs = createSigns(R), knee = createKnee(R);
+  const all = new Map(), signs = createSigns(R), knee = createKnee(R), lead = createLead(R);
   let then = null, setDown = null, fov0 = 75, narrow = false;
   const list = () => R.st.forge?.repairs ?? [], carOf = (x) => R.vehicles.byId(x.car);
   /** What the other files of this part see: the look of the dot, the motion that is made, what is in the hand. */
@@ -70,7 +69,7 @@ export function createModules(R, makeKits) {
   /** Its moving pieces, while the eyes are near. */
   function wake(x) {
     x.rig = makeNode(x.kind, x.m, x.place, {house: true}); x.root = x.rig.root;
-    const {strip} = x.rig.def.house, on = x.rig.B.grip.steps.at(-1).mesh, p = plate(strip.w, strip.h, 416, 84);
+    const {strip, cover} = x.rig.def.house, on = x.rig.B.grip.steps[cover].mesh, p = plate(strip.w, strip.h, 416, 84);
     p.mesh.position.set(...strip.p); p.mesh.userData.noCast = true; on.add(p.mesh); x.strip = p;
     x.lamp1 = new THREE.Mesh(lampGeo(), glow('ok')); x.lamp1.position.set(strip.p[0] - strip.w / 2 + 0.014, strip.p[1], strip.p[2] + 0.0006); x.lamp1.userData.noCast = true; on.add(x.lamp1);
     x.S.l = x.rig.B.grip.locks.map(() => 0); x.body.add(x.root); x.far.visible = false;
@@ -122,7 +121,7 @@ export function createModules(R, makeKits) {
     const whole = (what, bias = 0.5) => to.push({p: middle(x), r: x.rig.def.size * x.s, reach: REACH, x, what, bias});
     if (r.test || r.patch) { whole('wait', 0); return; }
     if (ctx.held?.kind === D.kit.thing && !kitOf(x)) { whole('stand', -0.2); return; }
-    if (h?.what === 'probe') { for (const w of ['a', 'b']) put(G[w], {what: 'socket', which: w}); return; }
+    if (h?.what === 'probe') { if (bare(x, r, h.which)) for (const w of ['a', 'b']) put(G[w], {what: 'socket', which: w}); else whole('hidden', 0); return; }
     if (h?.what === 'tape') { whole('tape', 0); return; }
     if (h) { if (out(r, h.item.unit)) put(x.rig.B.units[h.item.unit].seat, {what: 'put', unit: h.item.unit, bias: -0.08}); return; }
     // Where two handles are close to each other the next move has the dot.
@@ -164,16 +163,6 @@ export function createModules(R, makeKits) {
   }
 
   // ------------------------------------------------------------ a motion led by the hand
-  const spin = (q) => 2 * Math.atan2(q[2], q[0]);
-  /** Where a point is for the eyes on the knee: [yaw, pitch, distance]. */
-  function view(p) { const a = g.frame.toLocal(p), e = g.pose.eye, dx = e[0] - a[0], dz = e[2] - a[2], flat = Math.hypot(dx, dz); return [wrap(Math.atan2(dx, dz) - spin(g.pose.q)), Math.atan2(a[1] - e[1], flat), Math.hypot(flat, a[1] - e[1])]; }
-  /** The way from one to the other on the view, one long: right and up; what goes along the look only: away is up, to oneself is down. */
-  function toward(a, b) {
-    const m = (a[2] + b[2]) / 2, x = -wrap(b[0] - a[0]) * m * Math.cos(a[1]), z = b[2] - a[2]; let y = (b[1] - a[1]) * m;
-    if (Math.hypot(x, y) < 0.35 * Math.hypot(x, y, z)) y += z;
-    const l = Math.hypot(x, y);
-    return l < 1e-5 ? null : [x / l, y / l];
-  }
   /** The machine as it would stand for a moment: where a handle of it is then. */
   function tryPose(x, set, grip) {
     const {S} = x, was = {k: S.k.slice(), on: S.on, l: S.l.slice()};
@@ -181,12 +170,9 @@ export function createModules(R, makeKits) {
     Object.assign(S, was); x.rig.pose(S);
     return at;
   }
-  /** `o`: aim(p) → where the hand is at a share of the way, min: seconds at the quickest, limit: how far it yields, run / no: what follows. */
+  /** `o`: as hands/lead.mjs says; run: what follows. */
   function begin(x, l, o) {
-    const a = E.act = {x, what: l.what, j: l.j, i: l.i, unit: l.unit, item: l.item, p: 0, want: 0, v: 0, ci: 0, limit: 1, gas: 9, yaw: g.head.yaw, pitch: g.head.pitch, ...o};
-    const pts = [0, 0.25, 0.5, 0.75, 1].map(a.aim); let way = 0;
-    for (let i = 1; i < pts.length; i++) way += dist(pts[i], pts[i - 1]);
-    a.travel = o.travel ?? clamp(way * PX, LEAST, MOST); a.chord = o.along ?? toward(view(pts[0]), view(pts[4])) ?? [0, 1]; a.tan = a.chord;
+    const a = E.act = lead.begin({x, what: l.what, j: l.j, i: l.i, unit: l.unit, item: l.item, ci: 0, gas: 9, ...o});
     g.toast = null;
     if (!o.kept) loose.reach(() => a.aim(a.p), () => E.act === a, o.grab);
     return true;
@@ -195,20 +181,10 @@ export function createModules(R, makeKits) {
     const a = E.act;
     if (!a) return;
     if (!all.has(a.x.id) || !a.x.rig || !knee.on || knee.moving) { letGo(true); return; }
-    // What the mouse did since the last step is the hand's push, not a look round.
-    const mx = -(g.head.yaw - a.yaw) / MOUSE, my = (g.head.pitch - a.pitch) / MOUSE, was = a.p;
-    if (a.auto) a.p = clamp(a.p + dt / a.auto);
-    else if (!g.keys.has('KeyE')) { letGo(); if (!E.act) { g.head.yaw = a.yaw; g.head.pitch = a.pitch; } return; }
-    else {
-      if (!a.along) { const p0 = Math.min(a.p, 0.94); a.tan = toward(view(a.aim(p0)), view(a.aim(p0 + 0.06))) ?? a.tan; }
-      // Along the way as it is here, or simply to where it ends: both are right. Where they part, the arrow on the visor (the end) is right.
-      const d1 = mx * a.tan[0] + my * a.tan[1], d2 = mx * a.chord[0] + my * a.chord[1], one = a.tan[0] * a.chord[0] + a.tan[1] * a.chord[1] > 0.2, d = one && Math.abs(d1) > Math.abs(d2) ? d1 : d2;
-      a.want = clamp(a.want + d / a.travel, 0, Math.min(1, a.p + 0.4)); a.p += clamp(Math.min(a.want, a.limit) - a.p, -dt / a.min, dt / a.min);
-    }
+    const was = a.p;
+    if (a.auto) a.p = clamp(a.p + dt / a.auto); else if (g.keys.has('KeyE')) lead.push(a, lead.moved(a), dt); else { lead.back(a); letGo(); return; }
     a.v = Math.abs(a.p - was) / Math.max(dt, 1e-3) * a.min;
-    // The eyes go with the hand, a little behind.
-    const at = a.aim(a.p), t = view(at), k = (1 - Math.exp(-dt * 3.2)) * 0.8;
-    a.yaw = clamp(a.yaw + wrap(t[0] - a.yaw) * k, -1.35, 1.35); a.pitch = clamp(a.pitch + (t[1] - a.pitch) * k, -1.3, 0.95); g.head.yaw = a.yaw; g.head.pitch = a.pitch;
+    const at = a.aim(a.p); lead.follow(a, at, dt);
     if (a.limit < 1 && a.p >= a.limit - 1e-3) { E.act = null; a.run(); a.x.kick = {j: a.j ?? null, t: 0}; refuse(a.x, at); if (a.item) loose.moveTo(a.item, 'hand'); return; }
     while (a.cues && a.ci < a.cues.length && a.p >= a.cues[a.ci][0]) { const [, name, gain] = a.cues[a.ci++]; R.sfx(name, {gain, at, back: a.what === 'back'}); }
     if (a.p >= 0.985) { E.act = null; a.run(); }
@@ -304,6 +280,8 @@ export function createModules(R, makeKits) {
     if (id === 'swap') { const v = go(x, 'forge_repair_swap'); if (v.ok) R.toast('Стоит новый узел', `${v.paid} кр`, 4); } else R.act('diag_answer', {id: x.id, answer: id.slice(7)}, middle(x), 3.2);
     return true;
   }
+  /** The dot may be on a neighbour that is nearer: then the key is not for here. */
+  const mine = () => knee.on || !!E.hold || !!E.act || R.mine('diag');
   const UP_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC'], HANDS = ['KeyE', 'KeyF', 'KeyX', 'KeyG'];
   function press(code) {
     if (knee.on && UP_KEYS.includes(code)) { letGo(true); if (E.hold) loose.back(); knee.up(); return true; }
@@ -311,6 +289,7 @@ export function createModules(R, makeKits) {
     if (code === 'KeyX' && E.hold) { loose.back(); return true; }
     const l = E.look;
     if (!l) return code === 'KeyE' && !!E.hold;
+    if (!mine()) return false;
     if (code === 'KeyF') return l.kit ? unfold(l.kit.e, false) : false;
     if (code !== 'KeyE') return false;
     if (ctx.held && ctx.two(ctx.held.kind)) { R.toast('Руки заняты', 'X — поставить'); return true; }
@@ -319,6 +298,7 @@ export function createModules(R, makeKits) {
       case 'stand': return standBy(x);
       case 'module': return kneel(x);
       case 'step': case 'back': case 'power': case 'lock': case 'pull': case 'put': case 'tape': return knee.on ? start(l) : kneel(x, l);
+      case 'hidden': R.toast('Гнёзда под крышкой', `X — вернуть щуп, потом: ${x.M[x.on.indexOf(false)].step.open}`, 3); return true;
       case 'held': R.toast(x.m.units.find((u) => u.id === l.unit).name, `сначала: ${x.node.lock.open}`, 2.5); return true;
       case 'empty': { const it = loose.lying(x, l.unit); if (it) loose.take(it); else loose.out(x, l.unit, caseOf(x)?.cause === l.unit); return true; }
       case 'socket': {
@@ -411,6 +391,16 @@ export function createModules(R, makeKits) {
     for (const k of kits.all.values()) k.hot = l?.kit === k ? {spare: `spare:${l.unit}`, probe: `probe:${l.which}`, roll: 'tape'}[l.what] ?? null : null;
   }
 
+  /** The free mouse: the machine with its cover open and the case beside it are both whole in the picture. */
+  function freely(x, dt) {
+    if (!x?.rig) return false;
+    const k = kitOf(x), {S} = x, was = S.k;
+    if (!x.whole) { S.k = was.map(() => 1); x.rig.pose(S); x.whole = [...outline([x.rig.B.root], x.body)]; S.k = was.map(() => 0); x.rig.pose(S); x.whole.push(...outline([x.rig.B.root], x.body)); S.k = was; x.rig.pose(S); }
+    if (k && k.k >= 1 && !k.whole) { const u = k.e.group.userData.thing; k.whole = outline([k.top, u.body, u.lid], k.e.group); }
+    const pts = x.whole.map((p) => sysOf(x, V.set(...p))); if (k?.whole && k.k >= 1) pts.push(...k.whole.map((p) => kits.sys(k, p)));
+    return R.free.frame({key: `${x.id}:${k?.id ?? ''}`, home: knee.home, pts}, dt);
+  }
+
   const able = () => !g.seated && !g.anim && !R.screens.focus && !R.vehicles.riding && !R.devices.wrist?.open && !ctx.pack?.on && (!g.pose || (knee.on && !knee.moving));
   function step(dt) {
     const {eye, dir} = R.eyeDir(), hidden = R.vehicles.FLAG.hidden, wreck = R.vehicles.FLAG.wreck, cands = [], ok = able();
@@ -428,7 +418,7 @@ export function createModules(R, makeKits) {
       x.d = dist(middle(x), eye); x.speed = Math.abs(c.v ?? 0); x.vel = c.vel;
       if (!x.rig && x.d < NEAR) wake(x); else if (x.rig && x.d > NEAR + 2) sleep(x);
       if (x.rig && E.act?.x !== x) count(x, r);
-      if (x.rig && x.d < 3 && x.speed < 0.4 && !(c.flags & wreck)) { if (ok && !E.act) targets(x, r, cands); if (!best || x.d < best.d) best = x; }
+      if (x.rig && x.d < 3 && x.speed < 0.4 && !(c.flags & wreck)) { if (ok && !E.act && (knee.on || faces(x.mat, x.rig.def.flat, toCar(x, eye, V)))) targets(x, r, cands); if (!best || x.d < best.d) best = x; }
       if (r.code && !r.patched && done(r) === 0 && x.d < 34) { Object.assign(x.sig, {d: x.d, speed: x.speed, vel: x.vel}); signs.step(x.sig, r, dt, (q) => sysAt(x, q)); }
       face(x, r);
     }
@@ -438,7 +428,7 @@ export function createModules(R, makeKits) {
       for (const x of all.values()) if (x.rig) { const d = dist(middle(x), k.e.sys); if (d < d1) { d1 = d; k.x = x; } }
       if (ok && !E.act) desk(k, k.x, eye, dir, cands);
     }
-    if (cands.length) E.look = R.gaze(cands);
+    if (cands.length) E.look = R.gaze(cands, 'diag');
     // E held all the way down goes on as the work.
     if (then && knee.ready) { then = null; if (g.keys.has('KeyE') && E.look?.grip) press('KeyE'); } else if (!knee.on) then = null;
     const h = E.hold;
@@ -451,7 +441,8 @@ export function createModules(R, makeKits) {
     // The case that was just put down rises.
     if (setDown) { const e = ctx.store.get(setDown.id); if (e?.where === 'world' && !ctx.rig.cur && !e.settle) { setDown = null; unfold(e, true); } else if (g.t - setDown.t > 4) setDown = null; }
     // The eyes come nearer to what is small: the machine, more so the screen.
-    if (knee.on) { const to = E.look?.kit && kits.onScreen(E.look.kit, eye, dir) ? READ : VIEW; g.fovAdd = lerp(g.fovAdd ?? 0, Math.min(0, to - fov0), 1 - Math.exp(-dt * 5)); narrow = true; } else if (narrow) { narrow = false; g.fovAdd = 0; }
+    if (knee.ready && freely(cur, dt)) narrow = true;
+    else if (knee.on) { const to = E.look?.kit && kits.onScreen(E.look.kit, eye, dir) ? READ : VIEW; g.fovAdd = lerp(g.fovAdd ?? 0, Math.min(0, to - fov0), 1 - Math.exp(-dt * 5)); narrow = true; } else if (narrow) { narrow = false; g.fovAdd = 0; }
   }
 
   // The folded case as a thing: F unfolds it where it stands.
@@ -466,7 +457,7 @@ export function createModules(R, makeKits) {
   });
 
   return Object.assign(E, {
-    step, press, middle, prompt: () => words.prompt(),
+    step, press, middle, prompt: () => (mine() ? words.prompt() : null),
     /** The case is in the hand: down with it here, and up on its legs. */
     setHere() { if (ctx.rig.cur) return true; setDown = {id: ctx.held.id, t: g.t}; return ctx.put(); },
     /** For the bots: the next move, where it is, the way the mouse goes. */

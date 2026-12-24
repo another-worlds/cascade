@@ -189,6 +189,7 @@
     "stun": {"name": "Светошумовая граната", "class": "throw", "vol": 0.4, "cm": 13, "g": 360, "price": 26, "slot": "belt"},
     "drill": {"name": "Ручной бур", "class": "tool", "vol": 6, "cm": 66, "g": 4200, "price": 90, "slot": "sling"},
     "multitool": {"name": "Мультитул", "class": "tool", "vol": 1.2, "cm": 36, "g": 900, "price": 85, "slot": "belt"},
+    "jack": {"name": "Домкрат", "class": "tool", "vol": 9, "cm": 50, "g": 7000, "price": 0, "slot": "pack"},
     "tester": {"name": "Тестер", "class": "tool", "vol": 0.8, "cm": 19, "g": 500, "price": 35, "slot": "belt"},
     "diagkit": {"name": "Диагностический кейс", "class": "tool", "vol": 17, "cm": 46, "g": 5200, "price": 240, "slot": "pack"},
     "microbench": {"name": "Микроверстак", "class": "tool", "vol": 21, "cm": 48, "g": 5600, "price": 180, "slot": "pack"},

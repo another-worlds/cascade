@@ -303,8 +303,8 @@ impl World {
         };
         let r = self.region.forge.repairs[i].clone();
         let deep = self.node(&r).reads.get(which).copied().unwrap_or(0);
-        self.repair_reached(&r, deep)?;
         self.diag_needs(&r)?;
+        self.repair_reached(&r, deep)?;
         let v = self.repair_reading(&r, which);
         let (g, live) = {
             let m = self.machine(&r).ok_or("это чинят не здесь")?;
@@ -421,6 +421,13 @@ impl World {
         let v = json!({"id": r.id, "step": s.id, "n": at, "of": s.n, "back": back,
                        "open": x.open, "shut": n.shut(&x.steps)});
         self.fact("repair_step", v.clone());
+        // The cover came down over a new unit with the current on: it checks
+        // itself as it does when the current comes back.
+        let r = &self.region.forge.repairs[i];
+        let tried = r.live && n.shut(&r.steps) && r.units.values().any(|u| u == "new");
+        if back && tried && self.diag_house(&r.car, &r.part) {
+            self.repair_test_from(i);
+        }
         Ok(v)
     }
 

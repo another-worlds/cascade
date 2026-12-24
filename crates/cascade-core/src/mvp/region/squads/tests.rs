@@ -1,8 +1,9 @@
 //! The war for the roads: fights end, friends are spared, armour holds, the
 //! convoy arrives with a gunner and with a driver, raids far away are real.
 use super::super::super::World;
-use super::super::super::math::{V3, dist, mad, sub};
+use super::super::super::math::{V3, dist, dot, mad, sub};
 use super::fire::turret_angles;
+use super::jack::At;
 use super::*;
 
 /// The page's world.
@@ -249,20 +250,7 @@ fn convoy_runs(seat: u64) -> World {
                 let r = act(&mut w, "vehicle_leave", json!({}));
                 assert_eq!(r["ok"], true, "{r}");
             }
-            let to = if w.region.squads.convoy.kit {
-                w.convoy_wheel()
-            } else {
-                Some(w.squad_box(apc))
-            };
-            if let Some(p) = to {
-                w.set_person(&[p[0], p[1], p[2], 0.0, 0.0, 0.0, 0.0]);
-                let kind = if w.region.squads.convoy.kit {
-                    "squad_mend"
-                } else {
-                    "squad_kit"
-                };
-                let _ = act(&mut w, kind, json!({}));
-            }
+            by_hand(&mut w);
         }
         if phase == "on" && w.region.fleet.player.is_none() {
             let door = w.squad_door(apc, seat as usize);
@@ -930,6 +918,29 @@ fn who_takes_a_crate_is_one_of_the_raiders_and_wanted() {
     assert_eq!(w.econ.money_sum(), 0);
 }
 
+/// The next thing that a pair of hands does at the roadside.
+fn by_hand(w: &mut World) {
+    let c = &w.region.squads.convoy;
+    let (apc, truck, job, n) = (c.apc, c.trucks[c.hurt], c.mend, c.jack.n);
+    let pad = w.region.squads.cfg.convoy.jack.pad;
+    let all = w.region.squads.cfg.convoy.jack.free + w.region.squads.cfg.convoy.jack.load;
+    let corner = w.region.fleet.cars[truck].to_system([pad[0], 0.35, pad[2]]);
+    let (kit, under) = (c.kit, c.jack.under);
+    let (at, extra, kind) = match (kit, w.jack_at()) {
+        (false, _) => (w.squad_box(apc), json!({}), "squad_kit"),
+        (_, At::Box) => (w.squad_box(apc), json!({}), "jack_take"),
+        (_, At::Hand) => (corner, json!({}), "jack_set"),
+        _ if !under && job >= 5 => (corner, json!({}), "jack_take"),
+        _ if !under => (corner, json!({"on": true}), "jack_slide"),
+        _ if job == 0 && n < all => (corner, json!({}), "jack_pump"),
+        _ if job < 5 => (w.convoy_wheel().unwrap(), json!({}), "squad_mend"),
+        _ if n > 0 => (corner, json!({}), "jack_down"),
+        _ => (corner, json!({"on": false}), "jack_slide"),
+    };
+    w.set_person(&[at[0], at[1], at[2], 0.0, 0.0, 0.0, 0.0]);
+    let _ = act(w, kind, extra);
+}
+
 /// The roadside wheel: the key first, then its motions one after another, none
 /// of them quicker than a hand, and the truck stands on a whole wheel.
 #[test]
@@ -940,38 +951,154 @@ fn the_wheel_is_changed_by_its_own_motions() {
     let jobs = w.region.forge.data.nodes.job("tire").to_vec();
     assert_eq!(jobs.len(), 5);
     for j in &jobs {
-        assert!(
-            !j.open.is_empty() && !j.name.is_empty() && j.s > 1.0,
-            "{}",
-            j.id
-        );
+        let told = !j.open.is_empty() && !j.name.is_empty() && j.s > 1.0;
+        assert!(told, "{}", j.id);
     }
     let i = w.region.squads.convoy.trucks[w.region.squads.convoy.hurt];
-    let at = w.convoy_wheel().unwrap();
+    let cfg = w.region.squads.cfg.convoy.jack.clone();
     let near = |w: &mut World, p: V3| w.set_person(&[p[0], p[1], p[2], 0.0, 0.0, 0.0, 0.0]);
+    let says = |r: &Value, part: &str| {
+        let why = r["reason"].as_str().unwrap_or("");
+        assert!(why.contains(part), "{part}: {r}");
+    };
+    // How high a point of the truck is over the place where it stood.
+    let high = |w: &World, p: V3, from: V3| {
+        let c = &w.region.fleet.cars[i];
+        dot(sub(c.to_system(p), from), c.up())
+    };
+    let hub = [1.18, 0.0, -3.1];
+    let calm = |w: &mut World, s: f64| {
+        for _ in 0..(s / 0.05) as usize {
+            tick(w, 0.05);
+        }
+    };
+    calm(&mut w, 4.0);
+    // Where these points were when the truck came to rest.
+    let (pos, q, _) = w.region.squads.convoy.jack.base.clone().unwrap();
+    let rear = [-1.18, 0.0, 2.6];
+    let (stood, far) = (
+        mad(pos, q.0.rotate(hub), 1.0),
+        mad(pos, q.0.rotate(rear), 1.0),
+    );
+    let (low, level) = {
+        let j = &w.region.squads.convoy.jack;
+        (j.low, j.level)
+    };
+    assert!((0.09..0.15).contains(&(level - low)), "{low} {level}");
+    // The corner hangs on the wheel in rags, the other end stays.
+    assert!((high(&w, hub, stood) - 0.75 * low).abs() < 0.01);
+    assert!(high(&w, rear, far).abs() < 0.03);
+
+    let at = w.convoy_wheel().unwrap();
     near(&mut w, at);
-    let r = act(&mut w, "squad_mend", json!({}));
-    assert!(r["reason"].as_str().unwrap().contains("нужен ключ"), "{r}");
+    says(&act(&mut w, "squad_mend", json!({})), "нужен ключ");
     let kit = w.squad_box(w.region.squads.convoy.apc);
     near(&mut w, kit);
     assert_eq!(act(&mut w, "squad_kit", json!({}))["ok"], true);
+    // The nut turns on the ground; the wheel under the truck's weight stays.
     near(&mut w, at);
-    for (k, j) in jobs.iter().enumerate() {
+    assert_eq!(act(&mut w, "squad_mend", json!({}))["ok"], true);
+    calm(&mut w, 1.0);
+    says(&act(&mut w, "squad_mend", json!({})), "домкрат");
+
+    // Out of the box, before the bracket, under it.
+    let corner = |w: &World| {
+        let c = &w.region.fleet.cars[i];
+        c.to_system([cfg.pad[0], 0.35, cfg.pad[2]])
+    };
+    let p = corner(&w);
+    says(&act(&mut w, "jack_take", json!({})), "в ящике");
+    near(&mut w, kit);
+    let r = act(&mut w, "jack_take", json!({}));
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(w.thing_in_hand().unwrap().kind, "jack");
+    says(&act(&mut w, "jack_set", json!({})), "далеко");
+    near(&mut w, p);
+    assert_eq!(act(&mut w, "jack_set", json!({}))["ok"], true);
+    assert!(w.thing_in_hand().is_none_or(|t| t.kind != "jack"));
+    says(&act(&mut w, "jack_pump", json!({})), "задвиньте");
+    let r = act(&mut w, "jack_slide", json!({"on": true}));
+    assert_eq!(r["ok"], true, "{r}");
+    says(&act(&mut w, "jack_take", json!({})), "под машиной");
+
+    // It rises with every stroke, only while somebody pumps.
+    let mut last = high(&w, hub, stood);
+    for n in 1..=cfg.free + cfg.load {
+        let r = act(&mut w, "jack_pump", json!({}));
+        assert_eq!((&r["ok"], &r["n"]), (&json!(true), &json!(n)), "{r}");
+        calm(&mut w, 0.1);
+        let now = high(&w, hub, stood);
+        assert!(now >= last - 1e-6 && (n > cfg.free || now == last), "{n}");
+        last = now;
+    }
+    calm(&mut w, 1.0);
+    assert!((high(&w, hub, stood) - 0.75 * (level + cfg.clear)).abs() < 0.01);
+    says(&act(&mut w, "jack_pump", json!({})), "выше не нужно");
+    says(&act(&mut w, "jack_slide", json!({"on": false})), "держит");
+
+    for (k, j) in jobs.iter().enumerate().skip(1) {
         assert_eq!(w.region.fleet.cars[i].part(convoy::WHEEL), 0);
+        near(&mut w, at);
         let r = act(&mut w, "squad_mend", json!({}));
         assert_eq!((&r["ok"], &r["job"]), (&json!(true), &json!(k + 1)), "{r}");
         if k + 1 < jobs.len() {
             let r = act(&mut w, "squad_mend", json!({}));
-            assert!(
-                r["reason"].as_str().unwrap().contains("держится"),
-                "{}: {r}",
-                j.id
-            );
+            assert!(r["ok"] == false, "{}: {r}", j.id);
         }
-        w.t += 2.0;
+        // Nothing holds the corner but the jack.
+        near(&mut w, p);
+        if k == 1 || k == 2 {
+            says(&act(&mut w, "jack_down", json!({})), "колеса на оси нет");
+        }
+        calm(&mut w, 1.0);
     }
     assert!(w.region.fleet.cars[i].part(convoy::WHEEL) >= 90);
+    // The truck does not leave from the jack.
+    assert_eq!(w.region.squads.convoy.phase, "mend");
+    says(&act(&mut w, "jack_slide", json!({"on": false})), "держит");
+    assert_eq!(act(&mut w, "jack_down", json!({}))["ok"], true);
+    says(&act(&mut w, "jack_slide", json!({"on": false})), "держит");
+    calm(&mut w, 2.0);
+    assert!((high(&w, hub, stood) - 0.75 * level).abs() < 0.005);
+    let r = act(&mut w, "jack_slide", json!({"on": false}));
+    assert_eq!(r["ok"], true, "{r}");
+    // The truck waits until somebody has it in the hand.
+    tick(&mut w, 0.5);
+    assert_eq!(w.region.squads.convoy.phase, "mend");
+    let r = act(&mut w, "jack_take", json!({}));
+    assert_eq!(r["ok"], true, "{r}");
     tick(&mut w, 0.05);
     assert_eq!(w.region.squads.convoy.phase, "on");
+    // On a good wheel it stands where the jack let it down.
+    calm(&mut w, 0.5);
+    assert!((high(&w, hub, stood) - 0.75 * level).abs() < 0.02);
+    // The box is open for it still.
+    let kit = w.squad_box(w.region.squads.convoy.apc);
+    near(&mut w, kit);
+    assert_eq!(act(&mut w, "jack_stow", json!({}))["ok"], true);
+    assert!(w.region.person.things.iter().all(|t| t.kind != "jack"));
     assert_eq!(w.econ.money_sum(), 0);
+}
+
+/// Nobody comes back to the jack: the driver finishes, nothing of it is left
+/// under the truck, and the truck stands as it stood.
+#[test]
+fn the_driver_ends_the_work_that_was_left() {
+    let mut w = World::new(SEED);
+    w.squads_setup("story_convoy", "mend").unwrap().unwrap();
+    let i = w.region.squads.convoy.trucks[w.region.squads.convoy.hurt];
+    let was = w.region.fleet.cars[i].pos;
+    for _ in 0..60 {
+        tick(&mut w, 0.1);
+        by_hand(&mut w);
+    }
+    assert!(w.region.squads.convoy.jack.n > 0);
+    let mut s = 0.0;
+    while w.region.squads.convoy.phase == "mend" && s < 200.0 {
+        tick(&mut w, 0.1);
+        s += 0.1;
+    }
+    assert!((150.0..190.0).contains(&s), "{s:.0} s");
+    assert!(w.region.person.things.iter().all(|t| t.kind != "jack"));
+    assert!(dist(w.region.fleet.cars[i].pos, was) < 0.02);
 }
