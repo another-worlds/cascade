@@ -1,0 +1,156 @@
+// Samples of the ring lines' look, each on a scene of its own (the city's
+// exterior, step 1). Nothing here is in the game: this page only borrows the
+// game's sky, haze, sun, shadows and kits (src/game/view.mjs), hides the city
+// and puts one sample over the rift. Build and open: dev/look-build.sh.
+//
+//   look.html?scene=raft|barge|way|port|steps|fit[&view=N][&city=1][&fixed=1]
+//
+// Click the picture: walk (WASD, Shift runs, the mouse looks). F flies, C
+// brings the city round the sample and takes it away, 1…9 are the prepared
+// points of view, L draws a lighter picture, H hides the words. The scene `fit`
+// is a try-on: the samples by the plan's points over today's city, on this page only.
+import * as THREE from 'three';
+import {createView} from '../src/game/view.mjs';
+import {loadModels} from '../src/models.mjs';
+import {loadKits} from '../src/kit.mjs';
+import {loadPeople} from '../src/people.mjs';
+import {addLookKits, global, local, SCENES} from './look-scenes.mjs';
+
+const q = new URLSearchParams(location.search);
+const FIXED = q.get('fixed') === '1', name = q.get('scene') in SCENES ? q.get('scene') : 'raft', S = SCENES[name];
+const $ = (id) => document.getElementById(id);
+
+const pkg = new URL('./pkg/', location.href).href;
+const coreMod = await import(/* @vite-ignore */ pkg + 'cascade_web.js');
+await coreMod.default({module_or_path: pkg + 'cascade_web_bg.wasm'});
+const core = new coreMod.MvpWorld(205), places = JSON.parse(core.places());
+addLookKits();
+await Promise.all([loadModels(), loadKits(), loadPeople()]);
+
+const view = createView(core, {city: places.city}, {fov: Number(q.get('fov') ?? 75), preserve: FIXED});
+const city = view.built.city, F = city.frame;
+
+// ---- the stand: of the city only the giants in the haze, the rift and its steam stay
+const KEEP = /^(masses:|city:rift-haze|city:steam)/;
+let around = q.get('city') === '1' || !!S.city;
+const off = new Set();
+const rest = city.group.children.filter((c) => !KEEP.test(c.name));
+const stand = new THREE.Group();
+stand.name = 'look';
+city.group.add(stand);
+const sample = S.build(stand, {env: view.scene.environment, view, city, off});
+const inner = city.update;
+city.update = (dt, eye) => { inner(dt, eye); for (const c of rest) if (!around) c.visible = false; for (const c of off) c.visible = false; };
+function setCity(v) { around = v; if (v) for (const c of rest) c.visible = true; sample.setCity?.(v); }
+setCity(around);
+
+// ---- the eyes: metres of the city
+const eye = {p: [0, 0, 0], yaw: 0, pitch: 0, fly: false, on: null};
+const E = 1.65;
+/** The floor under a point of the sample: {y} or null; `on`: the moving thing it belongs to. */
+function floorAt(p) {
+  let best = null;
+  for (const f of sample.floors()) {
+    const [x, y, z] = local(f, p);
+    for (const [x0, z0, x1, z1, y0, y1 = y0, way = 'x'] of f.walk) {
+      if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+      const h = y0 + (y1 - y0) * (way === 'x' ? (x - x0) / (x1 - x0) : (z - z0) / (z1 - z0));
+      if (y - E - h > -0.9 && (!best || h + f.at[1] > best.y) && h < y - E + 0.75) best = {y: h + f.at[1], on: f};
+    }
+  }
+  return best;
+}
+function look(i) {
+  const v = S.views[i] ?? S.views[0], f = v.on ? sample.floors().find((g) => g.name === v.on) : {at: [0, 0, 0]};
+  eye.p = global(f, v.eye); eye.on = null;
+  const to = global(f, v.to), d = to.map((c, k) => c - eye.p[k]), l = Math.hypot(...d);
+  eye.yaw = Math.atan2(-d[0], -d[2]); eye.pitch = Math.asin(d[1] / l);
+  eye.fly = !!v.fly || !floorAt(eye.p);
+  view.setFov(v.fov ?? 75);
+}
+
+const keys = new Set();
+function move(dt) {
+  if (eye.on) { const g = eye.on; eye.p = global(g, local(g.was, eye.p)); eye.yaw += (g.yaw ?? 0) - (g.was.yaw ?? 0); g.was = {at: g.at.slice(), yaw: g.yaw}; }
+  const run = keys.has('ShiftLeft') || keys.has('ShiftRight'), v = eye.fly ? (run ? 60 : 12) : (run ? 6 : 2.4);
+  const f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), r = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+  const cy = Math.cos(eye.yaw), sy = Math.sin(eye.yaw), n = Math.hypot(f, r) || 1, cp = eye.fly ? Math.cos(eye.pitch) : 1;
+  const to = [eye.p[0] + (-sy * f * cp + cy * r) / n * v * dt, eye.p[1], eye.p[2] + (-cy * f * cp - sy * r) / n * v * dt];
+  if (eye.fly) {
+    to[1] += (Math.sin(eye.pitch) * f / n + (keys.has('KeyE') || keys.has('Space') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0)) * v * dt;
+    eye.p = to; eye.on = null;
+    return;
+  }
+  for (const t of [to, [to[0], to[1], eye.p[2]], [eye.p[0], to[1], to[2]], eye.p]) {
+    const g = floorAt(t);
+    if (!g) continue;
+    const h = g.y + E - t[1];
+    eye.p = [t[0], t[1] + (FIXED ? h : Math.sign(h) * Math.min(Math.abs(h), 4 * dt)), t[2]];
+    if (eye.on !== g.on) { eye.on = g.on; g.on.was = {at: g.on.at.slice(), yaw: g.on.yaw}; }
+    return;
+  }
+}
+
+const world = (p) => [0, 1, 2].map((i) => F.origin[i] + F.x[i] * p[0] + F.y[i] * p[1] + F.z[i] * p[2]);
+const base = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...F.x), new THREE.Vector3(...F.y), new THREE.Vector3(...F.z)));
+const SHIP = {pos: world([-40000, -9000, 0]), q: [1, 0, 0, 0], mode: 0};
+let t = Number(q.get('t') ?? 0);
+function step(dt, budget) {
+  t += dt;
+  sample.update(dt, t, eye.p);
+  move(dt);
+  sample.see(dt, t, eye.p);
+  const cam = world(eye.p), quat = base.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(eye.pitch, eye.yaw, 0, 'YXZ')));
+  view.place(cam, quat, SHIP, t);
+  view.updateSky(cam, budget);
+}
+look(Number(q.get('view') ?? 1) - 1);
+step(0.001, 400);
+$('wait').textContent = 'Готовлю сцену…';
+await view.warm();
+
+// ---- the words beside the sample
+$('name').textContent = S.name;
+$('text').innerHTML = S.text;
+$('views').innerHTML = S.views.map((v, i) => `<button data-i="${i}">${i + 1} · ${v.name}</button>`).join('');
+$('scenes').innerHTML = Object.entries(SCENES).map(([k, s]) => `<a class="${k === name ? 'on' : ''}" href="?scene=${k}">${s.name}</a>`).join('');
+$('views').addEventListener('click', (e) => { const i = e.target.dataset?.i; if (i !== undefined) look(Number(i)); });
+$('wait').remove();
+if (FIXED) document.body.classList.add('bare');
+
+const canvas = view.renderer.domElement;
+canvas.addEventListener('click', () => canvas.requestPointerLock?.());
+document.addEventListener('pointerlockchange', () => { document.body.classList.toggle('walk', document.pointerLockElement === canvas); keys.clear(); });
+addEventListener('mousemove', (e) => {
+  if (document.pointerLockElement !== canvas) return;
+  eye.yaw -= e.movementX * 0.0022; eye.pitch = Math.max(-1.5, Math.min(1.5, eye.pitch - e.movementY * 0.0022));
+});
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'Space') e.preventDefault();
+  if (e.repeat) return;
+  keys.add(e.code);
+  const n = /^Digit([1-9])$/.exec(e.code);
+  if (n && S.views[n[1] - 1]) look(n[1] - 1);
+  if (e.code === 'KeyF') { eye.fly = !eye.fly; if (!eye.fly && !floorAt(eye.p)) look(0); }
+  if (e.code === 'KeyC') setCity(!around);
+  if (e.code === 'KeyL') view.setLite(!view.lite);
+  if (e.code === 'KeyH') document.body.classList.toggle('bare');
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+
+window.look = {
+  view, sample, eye, SCENES, setCity, stand, city,
+  go: look,
+  at(p, to, fov) { eye.p = p.slice(); const d = to.map((c, k) => c - p[k]), l = Math.hypot(...d); eye.yaw = Math.atan2(-d[0], -d[2]); eye.pitch = Math.asin(d[1] / l); eye.fly = true; eye.on = null; if (fov) view.setFov(fov); },
+  /** Frames until the ground under the picture is fine, then one to look at. */
+  shoot(n = 6, dt = 0.05) { const keep = eye.fly; eye.fly = true; for (let i = 0; i < n; i++) { const on = eye.on; step(i ? 0 : dt, 400); eye.on = on; } eye.fly = keep; view.render(); return view.stats(); },
+  tick(dt) { step(dt); view.render(); },
+};
+window.lookReady = true;
+if (!FIXED) {
+  let last = performance.now();
+  const frame = (now) => { requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000); last = now; step(dt); view.render(); };
+  requestAnimationFrame(frame);
+}

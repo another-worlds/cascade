@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Образцы вида кольцевых</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0b0a; color: #efe8da; font: 15px/1.45 Inter, "Segoe UI", "DejaVu Sans", sans-serif; }
+canvas { display: block; }
+#wait { position: fixed; inset: 0; display: grid; place-items: center; font-size: 22px; color: #c9bfae; }
+aside { position: fixed; left: 20px; top: 20px; width: 380px; max-height: calc(100vh - 40px); overflow: auto; background: rgba(14, 13, 12, .82); border-left: 3px solid #e3a02a; padding: 14px 18px 16px; box-sizing: border-box; }
+h1 { font-size: 20px; margin: 0 0 8px; }
+aside p { margin: 0 0 9px; } aside b { color: #f0c878; font-weight: 600; }
+nav, #views { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+nav a, button { font: 600 13px/1 inherit; font-family: inherit; color: #efe8da; background: #2a2622; border: 0; padding: 8px 10px; text-decoration: none; cursor: pointer; }
+nav a.on, nav a:hover, button:hover { background: #e3a02a; color: #17130a; }
+small { color: #b7ab96; display: block; }
+.walk aside, .bare aside { display: none; }
+</style>
+</head>
+<body>
+<div id="wait">Ядро мира запускается…</div>
+<aside>
+<nav id="scenes"></nav>
+<h1 id="name"></h1>
+<div id="views"></div>
+<div id="text"></div>
+<small>Щёлкните по картинке, чтобы ходить: WASD, Shift бегом, мышь смотрит, Esc вернёт эту панель. F летать (E вверх, Q вниз), C город вокруг, цифры меняют точку, L легче картинка, если идёт рывками, H прячет панель.</small>
+</aside>
+<script type="module" src="look-bench.js"></script>
+</body>
+</html>
