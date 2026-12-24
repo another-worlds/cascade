@@ -141,9 +141,9 @@ function trip({dist, v, a, stay, away, from = 0}) {
 
 /** Lights of what flies far away: from a kilometre on a shuttle is a point of light, no hull (Alex, 24.12). */
 function farLights(group, n) {
-  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), g = new THREE.BufferGeometry();
+  const pos = new Float32Array(n * 6), col = new Float32Array(n * 6), g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const m = new THREE.Points(g, new THREE.PointsMaterial({size: 3.2, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false}));
+  const m = new THREE.Points(g, new THREE.PointsMaterial({size: 4, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false}));
   m.name = 'look:far-lights'; m.frustumCulled = false; m.userData.noCast = true; m.userData.keep = true;
   group.add(m);
   // Three roads in the sky, 100 to 150 m over the roofs; on each they go one after another both ways.
@@ -151,9 +151,10 @@ function farLights(group, n) {
   return (t) => {
     R.forEach((q, i) => {
       const w = q.a + q.s * t / q.r;
-      pos.set(at(q.r * Math.cos(w), q.y, q.r * Math.sin(w)), i * 3);
-      const on = 0.75 + 0.25 * Math.sin(t * 5 + q.k * 1.7);
-      col.set(i % 2 ? [1.0 * on, 0.72 * on, 0.38 * on] : [0.9 * on, 0.95 * on, 1.0 * on], i * 3);
+      // White in front, red behind, 16 m between them: a pair that flies reads as a craft before the walls full of lights.
+      const e = w - Math.sign(q.s) * 16 / q.r, on = 0.6 + 0.4 * (Math.sin(t * 5 + q.k * 1.7) > 0);
+      pos.set(at(q.r * Math.cos(w), q.y, q.r * Math.sin(w)), i * 6); pos.set(at(q.r * Math.cos(e), q.y, q.r * Math.sin(e)), i * 6 + 3);
+      col.set([5.0, 5.2, 5.6], i * 6); col.set([4.2 * on, 0.35 * on, 0.18 * on], i * 6 + 3);
     });
     g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true;
   };
@@ -222,7 +223,7 @@ export const SCENES = {
       {name: 'в полёте сзади', on: 'ferry', eye: [-24, 7, 15], to: [2, 0, 0], fov: 52, fly: true, t: 78},
       {name: 'крыша завода', eye: at(48, 30, 56), to: at(-6, -3, 0), fov: 52, fly: true},
       {name: 'против света', eye: at(16, 7, -26), to: at(0, 0, 0), fov: 52, fly: true},
-      {name: 'издали, с огнями', eye: at(-150, 60, 210), to: at(30, 26, -60), fov: 60, fly: true},
+      {name: 'издали, с огнями', eye: at(-120, 52, 46), to: at(120, 24, -4), fov: 60, fly: true},
     ],
     build(group, o) {
       const pad = put(group, 'pad', at(0, 0, 0), o), one = put(group, 'ferry', at(0, 0, 0), o), two = put(group, 'ferry', at(0, 60, 0), {...o, name: 'ferry2', hide: ['hatch-up']}), lights = farLights(group, 34);

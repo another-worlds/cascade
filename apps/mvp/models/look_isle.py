@@ -605,12 +605,55 @@ def head(k):
     k.box((-.10, 22.6, -.10), (.10, 22.85, .10), 'red', 0)
 
 
+def lining(k):
+    """The boxes' level from inside: the collar's ribs, panels between them, the mains that run along the slope."""
+    for s, n in ((1, '+z'), (-1, '-z')):
+        FAR = (0, -2.4, s * 60)                              # what looks away from here looks into the room
+        lo = [p - (0, 0, s * .12) for p in faces(R3, R2)[n]]
+        hi = [p - (0, 0, s * .12) for p in faces(R2, R1)[n]]
+        def across(Q, X, v):                                 # the share of the face's length where x = X at height v
+            a, b = part(Q, 0, 1, v, v + .001)[:2]
+            return (X - a[0]) / (b[0] - a[0])
+        xs = [-7.1, -5.6, -3.9, -2.0, 2.0, 3.9, 5.6, 7.2, 8.8]
+        for i, (a, b) in enumerate(zip(xs, xs[1:])):
+            for Q, v0, v1, mats in ((lo, .36, .96, ('concrete', 'slate', 'concrete', 'dark')), (hi, .05, .95, ('slate', 'cloth', 'slate', None))):
+                m = mats[3] if a < 0 < b else mats[i % 3]
+                if not m:
+                    continue
+                u, w = sorted((across(Q, a, (v0 + v1) / 2), across(Q, b, (v0 + v1) / 2)))
+                P = part(Q, u, w, v0, v1)
+                plate(k, P, FAR, 0, .05, m, .10, .02)
+                if Q is lo and i % 3 == 1:
+                    for j in range(4):
+                        plate(k, part(P, .22, .78, .30 + j * .11, .36 + j * .11), FAR, .05, .09, 'soot', .0, .01)
+        for X in xs:
+            foot, knee, top = [part(Q, across(Q, X, v), 1, v)[0] for Q, v in ((lo, .34), (lo, 1), (hi, .97))]
+            for p, q in ((foot, knee), (knee, top)):
+                k.bar(p - (0, 0, s * .10), q - (0, 0, s * .10), .16, .26, 'dark', up=(0, 0, s), cut=.03, more=.03)
+            k.box(foot - (.17, .02, .22), foot + (.17, .10, .22), 'orange', .02)
+        for a, b in ((-7.1, -2.1), (2.1, 8.8)):
+            for y, z, q, m in ((-2.66, 5.78, .11, 'rust'), (-2.40, 6.02, .06, 'steel'), (-2.90, 5.58, .06, 'teal')):
+                k.tube((a, y, s * z), (b, y, s * z), q, m, n=12, caps=False)
+            for X in (a + 1.2, b - 1.2):
+                k.box((X - .07, -3.0, s * 5.74 - .34), (X + .07, -2.26, s * 5.74 + .34), 'dark', .02)
+
+
 def freight(k, x):
     """Under the floor, three metres high: a box rolls in from the car, the hoist takes it down, a man looks after it."""
     # The floor leaves the lifts' well free; the well has walls of its own.
     for a, b, c, d in ((-7.2, -4.45, -4.6, 4.6), (-1.74, 8.9, -4.6, 4.6), (-4.45, -1.74, -4.6, -2.52), (-4.45, -1.74, 2.52, 4.6)):
-        k.box((a, FL - .22, c), (b, FL, d), 'plate', .01)
-        k.box((a, FL - .40, c + .05), (b, FL - .23, d - .05), 'dark', .01, dens=2)
+        k.box((a, FL - .40, c + .05), (b, FL - .07, d - .05), 'dark', .01, dens=2)
+    HOLE = [(-4.45, -2.52, -1.74, 2.52), (-1.5, -1.5, 1.5, 1.5)]
+    k.plates([-7.2, -5.8, -4.45, -3.1, -1.74, 1.74, 3.4, 5.2, 7.0, 8.9], [-5.3, -3.9, -2.52, -1.2, 1.2, 2.52, 3.9, 5.3], FL, 'concrete', skip=HOLE)
+    # Where a man may walk and where a box moves.
+    for s in (-1, 1):
+        for a, b in ((-1.74, -1.66), (1.66, 1.74)):
+            k.box((a, FL, min(s * 1.7, s * 5.2)), (b, FL + .006, max(s * 1.7, s * 5.2)), 'sand', 0)
+        for i in range(7):
+            k.box((1.9 + i * .9, FL, s * 2.30 - .04), (2.4 + i * .9, FL + .006, s * 2.30 + .04), 'sand', 0)
+    for a, b, c, d in ((-1.74, 1.74, -1.72, -1.56), (-1.74, 1.74, 1.56, 1.72)):
+        k.box((a, FL, c), (b, FL + .008, d), 'hazard', 0)
+    lining(k)
     k.box((-4.55, -8.8, -2.52), (-4.45, -.30, 2.52), 'cloth', .01)
     for s in (-1, 1):
         k.box((-4.55, -8.8, min(s * 2.42, s * 2.52)), (-1.74, -.30, max(s * 2.42, s * 2.52)), 'cloth', .01)

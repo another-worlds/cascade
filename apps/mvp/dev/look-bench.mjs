@@ -68,8 +68,9 @@ function look(i) {
   eye.fly = !!v.fly || !floorAt(eye.p);
   view.setFov(v.fov ?? 75);
 }
-/** A view of something that moves names its moment: the sample goes on from there. */
-function go(i) { const v = S.views[i]; if (v?.t !== undefined) { t = v.t; sample.update(0, t, eye.p); } look(i); }
+/** A view of something that moves names its moment; the other views of such a sample go back to its start. */
+const start = Number(q.get('t') ?? 0), timed = S.views.some((v) => v.t !== undefined);
+function go(i) { const v = S.views[i]; if (v && timed) { t = v.t ?? start; sample.update(0, t, eye.p); } look(i); }
 
 const keys = new Set();
 function move(dt) {

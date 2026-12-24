@@ -24,7 +24,7 @@ from look_berth import rollers
 from look_parts import Extra, wall_at
 from look_raft import Outside
 from look_rooms import citybox, facet
-from look_shell import faces, field, giant, ring8, under
+from look_shell import faces, field, giant, part, plate, ring8, size, under
 from look_train import gain, pierced
 
 PAINT = {**look_leg.PAINT, 'white': (.56, .525, .46), 'pale': (.33, .305, .265), 'cloth': (.36, .335, .29), 'concrete': (.17, .16, .145)}
@@ -89,7 +89,11 @@ def gallery(k, x):
     inner = ring8(y, 4.9, 3.6, 3.6, 2.6)
     for i in range(8):
         j = (i + 1) % 8
-        facet(k, [ring[i], ring[j], inner[j], inner[i]], 'plate', (0, 1, 0))
+        Q = [p - (0, .06, 0) for p in (ring[i], ring[j], inner[j], inner[i])]
+        facet(k, Q, 'dark', (0, 1, 0))
+        wide = 3 if size(Q)[0] > 5 else 2 if size(Q)[0] > 2.6 else 1
+        field(k, part(Q, 0, 1, .13, 1), (0, y - 60, 0), wide, (1.2, 1), ('concrete', 'pale', 'concrete'), (.06,), .02, .012)
+        plate(k, part(Q, 0, 1, .06, .10), (0, y - 60, 0), .0, .06, 'sand', .0, .006)
         facet(k, [p - (0, .34, 0) for p in (ring[i], ring[j], inner[j], inner[i])], 'cloth', (0, -1, 0), 4)
         w = wall_at(k, tuple(ring[i]), tuple(ring[j] - ring[i]), tuple((ring[i] + ring[j]) / 2 * (1, 0, 1)))
         L = float(np.linalg.norm(ring[j] - ring[i]))
@@ -102,7 +106,9 @@ def gallery(k, x):
         k.rail((8.3, y, s * 1.42), (14.0, y, s * 1.42) if s < 0 else (16.6, y, s * 1.42), kind='bars', top='orange')
         for e in (-1, 1):
             k.bar((e * 6.4, y - .3, s * 4.6), (e * 4.0, y - 4.2, s * 2.8), .30, .36, 'cloth', cut=.05)
-    k.box((8.2, y - .10, -1.4), (16.6, y, 1.4), 'plate', .01)
+    k.box((8.2, y - .10, -1.4), (16.6, y - .05, 1.4), 'dark', .0)
+    for X in range(6):
+        k.box((8.2 + X * 1.4 + .015, y - .05, -1.38), (9.6 + X * 1.4 - .015, y, 1.38), 'grate' if X % 2 else 'concrete', .008)
     k.box((8.2, y - .42, -1.45), (16.6, y - .11, -1.20), 'orange', .03)
     k.box((8.2, y - .42, 1.20), (16.6, y - .11, 1.45), 'orange', .03)
     k.box((8.2, y - .30, -1.2), (16.6, y - .11, 1.2), 'cloth', .02)
