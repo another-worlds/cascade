@@ -378,7 +378,10 @@ fn a_person_in_the_way_stops_the_floor_and_the_pallets() {
     // In front of a pallet: it stops before the person, and goes on after.
     let rolls = |w: &World| {
         let h = &w.hangar;
-        (0..h.hulls.len()).find(|i| h.hulls[*i].at == At::Roll && h.pose(*i, 1.0).speed > 2.5)
+        (0..h.hulls.len()).find(|i| {
+            let swaps = h.gates[h.hulls[*i].gate].stage == Stage::Swap;
+            swaps && h.hulls[*i].at == At::Roll && h.pose(*i, 1.0).speed > 2.5
+        })
     };
     until(&mut w, 3_000.0, 0.1, |w| rolls(w).is_some());
     let i = rolls(&w).unwrap();
@@ -391,12 +394,18 @@ fn a_person_in_the_way_stops_the_floor_and_the_pallets() {
     for _ in 0..200 {
         w.hangar.step(&e);
     }
-    let p = w.hangar.pose(i, 1.0).pos;
-    if w.hangar.hulls[i].at == At::Roll {
-        let left = dist([p[0], 0.0, p[2]], [foot[0], 0.0, foot[2]]) - (reach - 9.0);
-        assert!(left > 0.5, "{left}");
+    let (p, g) = (w.hangar.pose(i, 1.0), w.hangar.hulls[i].gate);
+    assert!(w.hangar.hulls[i].at == At::Roll && p.speed == 0.0);
+    let left = dist([p.pos[0], 0.0, p.pos[2]], [foot[0], 0.0, foot[2]]) - (reach - 9.0);
+    assert!(left > 0.5, "{left}");
+    assert_eq!(w.hangar.gates[g].why, Some("человек на пути паллеты"));
+    // The way is free again.
+    let e = env(&w, [-300.0, 21.7, 0.0]);
+    for _ in 0..20 {
+        w.hangar.step(&e);
     }
-    w.hangar.step(&env(&w, [-300.0, 21.7, 0.0]));
+    assert!(w.hangar.gates[g].why.is_none());
+    assert!(dist(w.hangar.pose(i, 1.0).pos, p.pos) > 0.5);
 }
 
 #[test]

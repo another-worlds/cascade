@@ -307,6 +307,11 @@ Star Citizen, с пометкой «решено агентом, Лёша не �
   - Решение: [ADR 0097](../../decisions/0097-the-machine-says-and-the-hands-mend.md), практики:
     [ПВ-052](../../research/2026-12-24-field-diagnostics.md).
 
+- **24.12, вечер. Вращающиеся ангары, шаг 1** (другая сессия, ветка
+  `claude/2026-12-24-rotating-hangars`): у А1 и А2 подвижный пол, под ними этаж боксов, порт
+  принимает и отпускает суда по-настоящему. Лёша не играл. Журнал: [hangars.md](hangars.md),
+  решение: [ADR 0098](../../decisions/0098-the-floor-of-a-hangar-is-a-lift.md).
+
 Как пройти каждую историю по шагам:
 [apps/mvp/README.md](../../../apps/mvp/README.md), «Пять историй округа „Купол“».
 Выводы по образцам: [ПВ-049](../../research/README.md).

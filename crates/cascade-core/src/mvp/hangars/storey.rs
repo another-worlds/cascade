@@ -168,6 +168,13 @@ impl Hangars {
         x.abs() < b.w * 0.5 + 0.7 + dir[0].abs() * k && z.abs() < b.l * 0.5 + 0.7 + dir[1].abs() * k
     }
 
+    /// Does a person hold the change of pallets below this gate: one of its own
+    /// pallets stands, or another one lies across the way of the next?
+    pub(super) fn halted(&self, g: usize) -> bool {
+        let rolls = || self.hulls.iter().filter(|h| h.at == At::Roll);
+        rolls().any(|h| h.halt && (h.gate == g || rolls().all(|h| h.gate != g)))
+    }
+
     pub(super) fn roll_tick(&mut self, i: usize, env: &Env, news: &mut Vec<News>) {
         if self.hulls[i].at != At::Roll {
             return;
@@ -189,6 +196,7 @@ impl Hangars {
         let far = (run.v * run.v / (2.0 * pace.a) + 1.5).min(l - run.x);
         let go = !self.in_the_way(p, dir, far, env);
         self.hulls[i].run.to(l, pace, go);
+        self.hulls[i].halt = !go;
         self.leave_cells(i);
     }
 

@@ -244,6 +244,12 @@ export function buildHangars(place, group, anchors, signs) {
   const moving = new THREE.Group();
   moving.name = 'lifts'; moving.userData = {keep: true, under: true};
   group.add(moving);
+  // The people's lift opens into the technical passage: a plate across it, to be read from both ends.
+  const [px, py, pz] = [35.5, DECK + 2.75, 55.3];
+  signs([1, -1].map((s) => ({pos: [px + s * 0.03, 2.75, pz], facing: [s, 0, 0], w: 1.2, h: 0.42, text: 'БОКСЫ ↓', style: 'box'})), DECK, moving);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 1.26), new THREE.MeshStandardMaterial({color: 0x1c2126, roughness: 0.5, metalness: 0.2}));
+  plate.position.set(px, py, pz); plate.userData.keep = true;
+  moving.add(plate);
   const gates = PLAN.gates.map((g) => {
     const w = PW + GAP + 0.3, l = PL + GAP + 0.3;
     const q = {g, floor: buildPlatform(g), lid: buildLid(g)};

@@ -168,6 +168,8 @@ pub struct Hull {
     yaw: f64,
     off: V3,
     legs: Vec<[f64; 2]>,
+    /// Its pallet stands for a person in the way.
+    halt: bool,
 }
 
 /// One of the gates.
@@ -856,6 +858,7 @@ impl Hangars {
     /// an empty pallet comes out of the magazine.
     fn swap(&mut self, g: usize, env: &Env, secs: i64) {
         let store = self.plan.times.store * HZ;
+        self.gates[g].why = self.halted(g).then_some("человек на пути паллеты");
         if let Some((into, end)) = self.gates[g].shelf {
             if self.tick >= end {
                 let gate = &mut self.gates[g];
@@ -909,7 +912,9 @@ impl Hangars {
                 Some(i) => {
                     let room =
                         i == PLAYER || self.hulls[i].booked || self.sky() < self.plan.sky_max;
-                    self.gates[g].why = (!room).then_some("небо занято: пять судов");
+                    if !room {
+                        self.gates[g].why = Some("небо занято: пять судов");
+                    }
                     if self.hulls[i].at == At::Wait && room && self.send(i, self.lift_cell(g)) {
                         self.hulls[i].booked = i != PLAYER;
                     }
