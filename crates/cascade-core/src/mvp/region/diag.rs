@@ -330,9 +330,7 @@ impl World {
     /// Spares of a unit in a case. A case that no hand has opened is full.
     fn diag_spares(&self, t: &Thing, unit: &str) -> i64 {
         let of = |m: &Value| m["spares"][unit].as_i64().unwrap_or(0);
-        t.module
-            .as_ref()
-            .map_or_else(|| of(&self.diag_full()), of)
+        t.module.as_ref().map_or_else(|| of(&self.diag_full()), of)
     }
 
     /// Take a spare out of the case that stands at a machine.
@@ -379,7 +377,8 @@ impl World {
         let i = self.repair_at(a)?;
         let r = self.region.forge.repairs[i].clone();
         self.diag_needs(&r)?;
-        let c = (self.region.diag.data.codes.get(&r.machine)).ok_or("об этом узле не спрашивают")?;
+        let c =
+            (self.region.diag.data.codes.get(&r.machine)).ok_or("об этом узле не спрашивают")?;
         let id = a["answer"].as_str().ok_or("нет answer")?;
         if !c.ask.answers.iter().any(|x| x.id == id) {
             return Err("такого ответа нет".into());
@@ -418,8 +417,8 @@ impl World {
                 let eye = r.eye.as_ref();
                 let eye = eye.map_or(1, |e| o.eye.get(e).copied().unwrap_or(1).max(1));
                 // A new unit is in its place and the sign is still there.
-                let tried = r.passed == Some(false)
-                    && r.units.get(&x.id).is_some_and(|u| u == "new");
+                let tried =
+                    r.passed == Some(false) && r.units.get(&x.id).is_some_and(|u| u == "new");
                 let w = o.prior.max(1) * eye * read(r.a, x.a) * read(r.b, x.b);
                 if tried { w / 100 } else { w }
             })

@@ -121,7 +121,11 @@ fn the_data_fits_the_machines_and_the_vehicles() {
             assert_eq!(o.eye.values().sum::<i64>(), 100, "{id}/{}", x.id);
             // The code is no answer: it names no unit.
             let sign = c.sign.to_lowercase();
-            assert!(!m.units.iter().any(|u| sign.contains(&u.name.to_lowercase())));
+            assert!(
+                !m.units
+                    .iter()
+                    .any(|u| sign.contains(&u.name.to_lowercase()))
+            );
         }
     }
     assert_eq!(shares(&[1, 1, 1]), vec![34, 33, 33]);
@@ -145,10 +149,16 @@ fn a_hot_rover_is_mended_with_the_case_from_its_box() {
     assert_eq!(m.case().unwrap()["desk"], json!(kit));
     assert_eq!(m.case().unwrap()["cause"], first["cause"]);
     // Unfolded it does not leave its place, and there is one case in the car.
-    assert!(m.no("thing_take", json!({"thing": kit})).contains("сложите"));
+    assert!(
+        m.no("thing_take", json!({"thing": kit}))
+            .contains("сложите")
+    );
     let id = m.id.clone();
     m.yes("diag_box", json!({"car": id, "on": false}));
-    assert_eq!(m.yes("diag_box", json!({"car": id, "on": true}))["kit"], Value::Null);
+    assert_eq!(
+        m.yes("diag_box", json!({"car": id, "on": true}))["kit"],
+        Value::Null
+    );
     let grams = |m: &Man| m.w.thing(&kit).unwrap().g();
     let was = grams(&m);
     // What the probes read points at one cause.
@@ -159,7 +169,12 @@ fn a_hot_rover_is_mended_with_the_case_from_its_box() {
     assert!(best["share"].as_i64().unwrap() >= 90, "{v}");
     assert_eq!(best["unit"], v["cause"]);
     assert_eq!(
-        v["advice"].as_array().unwrap().iter().map(|x| x["share"].as_i64().unwrap()).sum::<i64>(),
+        v["advice"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x["share"].as_i64().unwrap())
+            .sum::<i64>(),
         100
     );
     let unit = best["unit"].as_str().unwrap().to_string();
@@ -201,7 +216,10 @@ fn a_guess_costs_a_spare_and_the_code_stays() {
     m.shut();
     m.run(3.5);
     let v = m.case().unwrap();
-    assert_eq!((v["passed"].clone(), v["code"].clone()), (json!(false), json!("О-21")));
+    assert_eq!(
+        (v["passed"].clone(), v["code"].clone()),
+        (json!(false), json!("О-21"))
+    );
     assert_eq!((v["a"].clone(), v["b"].clone()), (Value::Null, Value::Null));
     assert_eq!(m.health(), 18);
     // The program takes note: the unit that was changed in vain is out of question.
@@ -210,9 +228,15 @@ fn a_guess_costs_a_spare_and_the_code_stays() {
     assert!(vain["share"].as_i64().unwrap() <= 2, "{vain}");
     m.open();
     m.fix("pull", json!({"unit": wrong}));
-    assert!(m.fix_no("put", json!({"unit": wrong})).contains("пополните"));
+    assert!(
+        m.fix_no("put", json!({"unit": wrong}))
+            .contains("пополните")
+    );
     m.fix("put", json!({"unit": wrong, "how": "old"}));
-    assert!(m.no("diag_fill", json!({"kit": kit, "unit": wrong})).contains("мастерской"));
+    assert!(
+        m.no("diag_fill", json!({"kit": kit, "unit": wrong}))
+            .contains("мастерской")
+    );
 }
 
 /// The program believes what it is told: a wrong answer leads it astray, the
@@ -221,14 +245,23 @@ fn a_guess_costs_a_spare_and_the_code_stays() {
 fn the_adviser_weighs_what_it_is_told() {
     let mut m = Man::at(18);
     let id = m.part();
-    assert!(m.no("diag_answer", json!({"id": id, "answer": "runs"})).contains("кейс"));
+    assert!(
+        m.no("diag_answer", json!({"id": id, "answer": "runs"}))
+            .contains("кейс")
+    );
     m.kit();
     m.yes("diag_answer", json!({"id": id, "answer": "runs"}));
     let first = |m: &Man| m.case().unwrap()["advice"][0].clone();
     assert_eq!(first(&m)["unit"], "sensor");
     m.yes("diag_answer", json!({"id": id, "answer": "stands"}));
     assert_eq!(first(&m)["unit"], "fuse");
-    let k = m.w.region.forge.repairs.iter().position(|r| r.id == id).unwrap();
+    let k =
+        m.w.region
+            .forge
+            .repairs
+            .iter()
+            .position(|r| r.id == id)
+            .unwrap();
     m.w.region.forge.repairs[k].cause = "filter".into();
     m.fix("measure", json!({"at": "a"}));
     m.fix("measure", json!({"at": "b"}));
@@ -243,12 +276,17 @@ fn a_healthy_machine_opens_when_one_wants() {
     assert!(m.case().is_none());
     m.open();
     let v = m.case().unwrap();
-    assert_eq!((v["code"].clone(), v["cause"].clone()), (json!(""), json!("")));
+    assert_eq!(
+        (v["code"].clone(), v["cause"].clone()),
+        (json!(""), json!(""))
+    );
     assert_eq!(v["advice"], json!([]));
     m.run(5.0);
     assert!(m.case().is_some(), "an open cover stays open");
     // It breaks while it stands open.
-    m.w.region.fleet.cars[m.car].parts.insert("cooler".into(), 20);
+    m.w.region.fleet.cars[m.car]
+        .parts
+        .insert("cooler".into(), 20);
     m.run(0.5);
     assert_ne!(m.case().unwrap()["cause"], "");
     m.w.fleet_fix(m.car, "cooler", 80);
@@ -265,8 +303,13 @@ fn a_healthy_machine_opens_when_one_wants() {
 fn the_other_machines_do_not_ask_for_the_case() {
     let mut m = Man::at(100);
     let id = format!("{}/wheel_rl", m.id);
-    assert!(m.no("forge_repair_look", json!({"id": id})).contains("исправно"));
-    m.w.region.fleet.cars[m.car].parts.insert("wheel_rl".into(), 18);
+    assert!(
+        m.no("forge_repair_look", json!({"id": id}))
+            .contains("исправно")
+    );
+    m.w.region.fleet.cars[m.car]
+        .parts
+        .insert("wheel_rl".into(), 18);
     m.yes("forge_repair_look", json!({"id": id}));
 }
 
@@ -283,7 +326,12 @@ fn a_locked_car_keeps_its_box_and_the_starts_stand() {
             let id = r["car"].as_str().unwrap();
             let i = m.w.fleet_index(id).unwrap();
             assert_eq!(m.w.region.fleet.cars[i].part("cooler"), 18);
-            let kits = m.w.region.person.things.iter().filter(|t| t.kind == "diagkit");
+            let kits =
+                m.w.region
+                    .person
+                    .things
+                    .iter()
+                    .filter(|t| t.kind == "diagkit");
             assert_eq!(kits.count(), usize::from(*stage == "rover_cooler_kit"));
             if *stage == "rover_cooler_kit" {
                 let at = m.w.repair_pos(id, "cooler").unwrap();
