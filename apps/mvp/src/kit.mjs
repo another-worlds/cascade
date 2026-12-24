@@ -163,7 +163,7 @@ function geometryOf(kit, room) {
       pos.push(q[0] + c[0], q[1] + c[1], q[2] + c[2]);
       nor.push(w[0] * 127, w[1] * 127, w[2] * 127, 0);
       uv.push(u / W * 65535, v / H * 65535);
-      mat.push(m, sun, 0, 0);
+      mat.push(m, sun, 0, kind === BOX ? 0 : 1);
       face?.push(0, 0, 0, 0);
     };
     /** The atlas tile of a slot: from the middle of its first texel to the middle of its last. */
@@ -331,12 +331,13 @@ function kitMaterial(name, turned = false, {rooms = 1, sun = 1, shine = 1e3} = {
       .replace('#include <common>', `#include <common>
 attribute vec2 aLuv; attribute vec4 aMat;
 varying vec3 vKp; varying vec2 vLuv; flat varying vec2 vLuvF; flat varying float vKm; flat varying float vKsun;${turned ? '\nflat varying vec3 vKeye;' : ''}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vKp = position; vLuv = aLuv; vLuvF = aLuv; vKm = aMat.x; vKsun = aMat.y / 255.0;${turned ? '\n  vKeye = transpose(mat3(modelMatrix)) * (cameraPosition - modelMatrix[3].xyz);' : ''}`);
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vKp = position; vLuv = aLuv; vLuvF = aMat.z < 0.5 && aMat.w > 0.5 ? vec2(-1.0) : aLuv; vKm = aMat.x; vKsun = aMat.y / 255.0;${turned ? '\n  vKeye = transpose(mat3(modelMatrix)) * (cameraPosition - modelMatrix[3].xyz);' : ''}`);
     sh.fragmentShader = bakedLight(sh.fragmentShader, '(vKsun * uKitSun)', `
     // On a cut edge the map's coordinate runs from one tile to another: there the edge takes one texel.
+    // A tube, a ball and a net have one tile each (vLuvF below zero): there it only runs fast, over a fold or to a pole.
     vec2 lp = vLuv * vec2(textureSize(uKitLight, 0));
     float du = length(vec2(length(dFdx(lp)), length(dFdy(lp)))), dp = length(vec2(length(dFdx(vKp)), length(dFdy(vKp))));
-    vec3 lm = texture2D(uKitLight, du > 90.0 * dp ? vLuvF : vLuv).rgb;
+    vec3 lm = texture2D(uKitLight, vLuvF.x >= 0.0 && du > 90.0 * dp ? vLuvF : vLuv).rgb;
     lm = lm * lm * ${head.range.toFixed(1)} * uKitDim * (1.0 - 0.89 * uKitOff);
     // The lamps of the page's one mirror room stand in the east: a dark room is not lit by them.
     radiance = min(radiance, vec3(uKitMost));`, `(${id('plate', 'stone', 'field')}) ? 0.2 : 1.1`)
