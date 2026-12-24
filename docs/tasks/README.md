@@ -6,6 +6,7 @@ done stays, with its status line updated.
 
 | Brief | For | Status |
 | --- | --- | --- |
+| [2026-12-24-hangars-handover.md](2026-12-24-hangars-handover.md) | Claude, the session after the rotating hangars: what is done and where, Alex's words, the demo test set, and the next work, the water run (Russian) | open, 2026-12-24 |
 | [2026-12-24-field-diagnostics.md](2026-12-24-field-diagnostics.md) | Claude (the next gameplay session): repair with one's own hands, a diagnostic kit from the vehicle's box, a pack that opens as one stands, screens for the driver and the second, a navigator (Russian) | open, 2026-12-24; the first piece, the cooling of the rover, is built and waits for Alex |
 | [2026-12-24-cooler-and-kit-parts.md](2026-12-24-cooler-and-kit-parts.md) | Claude, the art session: the parts of the first repair by hand (the cooling of the rover, the diagnostic case, its box): sizes, what moves, where the hands hold, the states (Russian) | open, 2026-12-24 |
 | [2026-12-20-mvp-specs-review.md](2026-12-20-mvp-specs-review.md) | Codex (Astra): Claude's review of the MVP specification set (#115, #116), Alex's rulings of 20 Dec and what to detail in briefs 02–13 (Russian) | open, 2026-12-20 |

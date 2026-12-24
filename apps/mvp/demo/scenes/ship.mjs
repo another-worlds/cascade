@@ -29,6 +29,20 @@ export default {
       },
     },
     {
+      id: 'floor-goes-down', name: 'Пол ангара А1 увозит корабль с пилотом вниз, корабль цел, взлететь под землёй нельзя', start: 'city-storey',
+      look: ['apps/mvp/src/hangars.mjs', 'apps/mvp/src/cockpit', 'crates/cascade-core/src/mvp/hangars.rs', 'crates/cascade-core/src/mvp/hangars', 'crates/cascade-core/data/mvp-hangars.json'],
+      play(p) {
+        p.start('city-hangar-1-pad-seat'); // the start above is only there where the floors move
+        const whole = p.hull(), top = p.G.ship.pos.slice(), down = () => Math.hypot(...top.map((v, i) => v - p.G.ship.pos[i]));
+        p.press('KeyT');
+        p.until('пол опускает корабль на 40 метров', () => down() > 39, 60);
+        p.must('пилот сидит в кресле', p.g.seated);
+        p.hold('Space', 1.5);
+        p.must('под землёй корабль не взлетает', p.G.ship.mode === 0, `режим ${p.G.ship.mode}`);
+        p.must('корабль цел', p.hull() >= whole, `худшая часть ${p.hull()} из ${whole}`);
+      },
+    },
+    {
       id: 'landing-help', name: 'Помощь посадки сама сажает корабль целым', start: 'station-d1-approach-150m',
       play(p) {
         const atc = p.W.st.atc, whole = p.hull();

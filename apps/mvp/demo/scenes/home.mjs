@@ -27,8 +27,18 @@ export default {
         const to = {'к поезду': [59.4, -71.6], 'к воротам': [-80.5, -16.6], 'на площадку ангара А1': [3.5, 68], 'на площадку ангара А2': [73.5, 68]};
         for (const s of p.R?.data.shops?.shops ?? []) if (s.place === 'city') to[`к магазину ${s.id}`] = s.stand.at;
         for (const h of p.R?.stores.data?.hatches ?? []) if (h.place === 'city' && h.pos[1] === 20) { const a = h.yaw * Math.PI / 180; to[`к хранилищу «${h.name}»`] = [h.pos[0] - Math.sin(a) * 1.4, h.pos[2] - Math.cos(a) * 1.4]; }
-        for (const t of p.M.places.city.terminals) { const l = p.M.work.terminals.byId[t.id], c = l?.center ?? t.pos, n = l?.n ?? t.facing ?? [0, 0, 1], d = l ? 1.25 : 1.6; to[`к экрану «${t.name}»`] = [c[0] + n[0] * d, c[2] + n[2] * d]; }
+        // The screens of this floor; those of the storey of boxes have a floor of their own and a test of their own (storey-ways).
+        for (const t of p.M.places.city.terminals.filter((x) => (x.floor ?? 20) === 20)) { const l = p.M.work.terminals.byId[t.id], c = l?.center ?? t.pos, n = l?.n ?? t.facing ?? [0, 0, 1], d = l ? 1.25 : 1.6; to[`к экрану «${t.name}»`] = [c[0] + n[0] * d, c[2] + n[2] * d]; }
         for (const [name, at] of Object.entries(to)) p.open(name, at);
+      },
+    },
+    {
+      id: 'storey-ways', name: 'На этаже боксов есть дорога к экранам и к обоим боксам гостя', start: 'city-storey-mouth',
+      look: ['apps/mvp/src/hangars.mjs', 'apps/mvp/models/storey.json', 'crates/cascade-core/data/mvp-hangars.json', 'crates/cascade-core/data/mvp-places.json'],
+      play(p) {
+        const below = p.M.places.city.terminals.filter((x) => x.floor !== undefined && x.floor < 0);
+        p.given('внизу есть экраны', below.length > 0);
+        for (const t of below) { const l = p.M.work.terminals.byId[t.id], c = l?.center ?? t.pos, n = l?.n ?? t.facing ?? [0, 0, 1], d = l ? 1.25 : 1.6; p.open(`к экрану «${t.name}» (${t.id})`, [c[0] + n[0] * d, c[2] + n[2] * d]); }
       },
     },
     {
