@@ -64,3 +64,6 @@ light map, 10 to 20 minutes for every change.
   each. If a place gets much brighter, its neighbours are baked again.
 - The surface drawing needs four numbers more for each vertex, only in the
   city's kits.
+- The wagon (`tram`) is one kit for both lines (ADR 0071), so the station's line
+  runs the city's wagon. The stops are two: `perron` in the city, `halt` on the
+  station.
