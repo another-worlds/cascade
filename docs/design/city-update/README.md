@@ -16,6 +16,7 @@ Nothing in the city or the game is changed here.
 | [transit.md](transit.md) | the schemes of the whole public transport, macro, meso, micro, with passports: who carries whom, rooms of the train, the hold, the station, the depot, the rescue; accepted in the main thing, 2026-12-24 |
 | [local.md](local.md) | the schemes of the local lines, accepted in the main thing, 2026-12-24: five suspended lines and a shift shuttle to where the rings do not go, macro, meso, micro, with passports |
 | [people-look.md](people-look.md) | samples to choose from, waits for Alex: how the platform, the way, the port's station and «Ступени» look, by which art rules and patterns; own frames in [look/](look/README.md) |
+| [local-look.md](local-look.md) | in work: samples of the look of the local car, its stop and the shift shuttle; the samples each one starts from, limits set before the draft |
 
 ---
 
