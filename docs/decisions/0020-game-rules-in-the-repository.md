@@ -1,5 +1,8 @@
 # 0020. The game rules live in the repository, apart from their examples
 
+Amended by [ADR 0055](0055-closed-documents-live-in-git.md), 2026-12-22: the
+draft DEPTH is closed.
+
 Date: 2026-12-14. Status: accepted after Alex's go, 2026-12-14. The rule
 groups BODY and WORLD are accepted; DEPTH is a draft. Research: the Claude
 page «Cascade: как встроить правила и примеры в документацию проекта»,

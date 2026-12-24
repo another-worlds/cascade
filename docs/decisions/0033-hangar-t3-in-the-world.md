@@ -7,6 +7,8 @@ T-3, and it should be «основой» of the workshop part of the loop, «so 
 change is visible in the game itself». Replaces the «separate page» of
 [ADR 0027](0027-hangar-t3-service-hall.md), which broke WORLD-4.
 
+**History** since 2026-12-22: Alex is tearing down the scene this describes. It explains the code while the code is here; do not build from it ([index](README.md)).
+
 ## Context
 
 Hangar T-3 (ADR 0027) is a whole program: the hall, the ship (now «Стриж»,

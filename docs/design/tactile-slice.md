@@ -8,7 +8,7 @@ longer passes through the bay, the bay camera hangs over the bed, the
 engineering screen is not covered, the cockpit door is open from the start),
 with its section «Что переносить в игру» below. Order of work, agreed with
 Mike: this document, then the plan
-([../plans/greybox-end.md](../plans/greybox-end.md), «After stage А»), then
+([../plans/greybox-end.md](../plans/greybox-end.md), «Not yet in the game»), then
 the issues on the project board (#74–#77).
 
 Sources: the slice itself, https://claude.ai/artifact/HjsXe46VV1U9C4Rz4owe6d
@@ -100,7 +100,8 @@ fades.
 - **The mouse.** Look by default (the first click locks the pointer); a work
   cursor on Tab or the right button, the view drifting at the edge; a click on
   the engineering screen brings the camera to it, Q back; Esc lets the mouse
-  go. Constant sensitivity, no smoothing, raw movement where the browser can.
+  go. (In the game the rule wins: BODY-3, an open screen narrows the field of
+  view and does not move the camera.) Constant sensitivity, no smoothing, raw movement where the browser can.
 - **The engineering screen** follows Star Citizen's: tabs «Схема», «Питание»,
   «Предупреждения»; every module has a health bar, a number and a sign; health
   colours as in Star Citizen (green 100–50, yellow 50–20, red under 20, white
@@ -147,9 +148,8 @@ The slice applies 3, 8 and the large simple modules in the ship's bays (ГЕН-1
 ОХЛАДИТЕЛЬ, ЖИЗНЕОБЕСП., ЩИТ, КВАНТ); the inside of СМ-2 on the bench is not
 yet on a rack.
 
-The slice's three levels of repair (base, +1, +2) agree with the frozen
-[module-depth.md](module-depth.md) and with decision 5 of the vision; that note
-stays frozen until the layers are built.
+The slice's three levels of repair (base, +1, +2) agree with the principle
+«Глубина по желанию» of [the vision](../vision.md).
 
 ### What to carry into the game (the slice's own list)
 

@@ -6,6 +6,8 @@ Status: accepted, 2026-12-16. Author: Claude. Product basis: the review of the
 кошелёк, одна масса, один журнал, один ходок тела. Браслет и подсказки зала идут
 на те же устройства, что и в дне»), passed on by the vision session for Alex.
 
+**History** since 2026-12-22: Alex is tearing down the scene this describes. It explains the code while the code is here; do not build from it ([index](README.md)).
+
 ## Context
 
 Hangar Т-3 stands in the world of «Первый день» (ADR 0033), but it kept its own

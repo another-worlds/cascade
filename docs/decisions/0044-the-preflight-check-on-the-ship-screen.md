@@ -7,6 +7,8 @@ Status: accepted, 2026-12-16. Author: Claude. Product basis: the review of the
 иначе одна строка «готов»»), and its exception to the deferred pictures in
 picture: the tile of the bay camera (42°, 384 × 240, 15–20 frames a second).
 
+**History** since 2026-12-22: Alex is tearing down the scene this describes. It explains the code while the code is here; do not build from it ([index](README.md)).
+
 ## Context
 
 The check of the hall (ADR 0027) answered with one sentence on the breaker
