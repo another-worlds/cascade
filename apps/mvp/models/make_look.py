@@ -5,7 +5,8 @@ game does not load them.
 
     blender --background --factory-startup --python apps/mvp/models/make_look.py -- NAME [grey|draft|final]
 
-NAME: raft, barge, gate, fin, quay, steps. The rules each one rests on
+NAME: raft, barge, gate, fin, quay, steps; the second, dense look: train, spine,
+port. The rules each one rests on
 (Г-1…Г-14) and the patterns (ПВ-060) are in docs/design/city-update/people-look.md.
 Writes look-NAME_parts.bin, _parts.json, _light.webp and look_NAME.json.
 """
@@ -18,7 +19,7 @@ sys.path.insert(0, HERE)
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 NAME, MODE = ARGS[0], (ARGS[1:] or ['draft'])[0]
 # The tiles are laid at one density in every mode: a bigger map would stay empty, so the modes differ by samples only.
-SIZE = (2048, 2048) if NAME in ('raft', 'barge', 'quay', 'steps') else (1024, 1024)
+SIZE = (4096, 4096) if NAME in ('train', 'port') else (2048, 2048) if NAME in ('raft', 'barge', 'quay', 'steps') else (1024, 1024)
 SAMPLES = {'grey': 32, 'draft': 160}.get(MODE, 700)
 
 

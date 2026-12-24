@@ -1,4 +1,16 @@
 // The files of the samples (models/make_look.py) for dev/look-bench.mjs.
+import trainParts from '../models/look-train_parts.bin';
+import trainLight from '../models/look-train_light.webp';
+import trainHead from '../models/look-train_parts.json';
+import trainExtra from '../models/look_train.json';
+import spineParts from '../models/look-spine_parts.bin';
+import spineLight from '../models/look-spine_light.webp';
+import spineHead from '../models/look-spine_parts.json';
+import spineExtra from '../models/look_spine.json';
+import portParts from '../models/look-port_parts.bin';
+import portLight from '../models/look-port_light.webp';
+import portHead from '../models/look-port_parts.json';
+import portExtra from '../models/look_port.json';
 import raftParts from '../models/look-raft_parts.bin';
 import raftLight from '../models/look-raft_light.webp';
 import raftHead from '../models/look-raft_parts.json';
@@ -25,6 +37,9 @@ import stepsHead from '../models/look-steps_parts.json';
 import stepsExtra from '../models/look_steps.json';
 
 export const LOOK = {
+  train: {files: [trainParts, trainLight, trainHead], extra: trainExtra},
+  spine: {files: [spineParts, spineLight, spineHead], extra: spineExtra},
+  port: {files: [portParts, portLight, portHead], extra: portExtra},
   raft: {files: [raftParts, raftLight, raftHead], extra: raftExtra},
   barge: {files: [bargeParts, bargeLight, bargeHead], extra: bargeExtra},
   gate: {files: [gateParts, gateLight, gateHead], extra: gateExtra},

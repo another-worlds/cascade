@@ -47,6 +47,15 @@ function put(group, name, p, {env, people = true, yaw = 0, name: called = name, 
     m.renderOrder = 3; m.userData.noCast = true; m.userData.keep = true;
     root.add(m);
   }
+  // Panes that belong to a room (the leaves of the train's doors) are hidden with it.
+  for (const [room, list] of Object.entries(extra.own ?? {})) {
+    if (hide.includes(room)) continue;
+    const s = new Soup();
+    for (const q of list) s.quad(...q);
+    const m = s.mesh(glass(), `look:${name}:${room}`);
+    m.renderOrder = 3; m.userData.noCast = true; m.userData.keep = true;
+    root.add(m);
+  }
   const crowd = people && (extra.stand.length || extra.strolls.length)
     ? makePeople({stand: extra.stand.map((q) => q.map((v) => v ?? undefined)), walk: extra.strolls}, root, {light: (x, y, z) => kit.light(x, y, z)}) : null;
   const walk = {name: called, at: p.slice(), yaw, walk: extra.walk};
@@ -111,8 +120,51 @@ function ringPart(group, id, a, b, o) {
 }
 
 export const SCENES = {
+  train: {
+    name: 'Поезд, версия 2 · плотный',
+    text: '<p><b>Что изменилось.</b> Зал в 12 м заменили два узких салона, между ними рабочая середина: груз, почта, чай, привод. Над ними вторая палуба, под полом контейнеры города.</p><p><b>Образец.</b> Поезд Лорвилля: жёлтые рамы через 3 м, окна в глубоких нишах, потолок 2,45 м. Из корабля Caterpillar взят открытый короб с трубами под потолком.</p><p><b>Своё.</b> Люди и груз города едут вместе, и пассажир это видит: сквозь решётку в полу, сетку и стекло привода.</p>',
+    views: [
+      {name: 'салон', on: 'train', eye: [-18.4, 1.65, 3.9], to: [10, 1.25, 4.0], fov: 70},
+      {name: 'у чая', on: 'train', eye: [-3.3, 1.65, 4.35], to: [1.5, 1.3, 2.1], fov: 70},
+      {name: 'привод за стеклом', on: 'train', eye: [14.2, 1.65, 4.3], to: [19.4, 1.25, 1.6], fov: 70},
+      {name: 'проход между салонами', on: 'train', eye: [-13.5, 1.65, 4.7], to: [-13.0, 1.3, -4], fov: 74},
+      {name: 'вторая палуба', on: 'train', eye: [-3.6, 4.6, 2.6], to: [8, 4.0, 3.6], fov: 72},
+      {name: 'на носу', on: 'train', eye: [27.5, 1.65, 0.9], to: [60, -1.5, 0], fov: 74},
+      {name: 'три четверти снизу', eye: at(64, -9, 40), to: at(30, 1, 0), fov: 62, fly: true},
+      {name: 'борт на солнце', eye: at(40, 4, 50), to: at(36, 1, 0), fov: 65, fly: true},
+      {name: 'борт вблизи', eye: at(47, 2.5, 21), to: at(33, 1.4, 5), fov: 65, fly: true},
+      {name: 'нос в лицо', eye: at(108, 1, 9), to: at(36, 2, 0), fov: 45, fly: true},
+      {name: 'против света', eye: at(-4, 8, -46), to: at(36, 1, 0), fov: 62, fly: true},
+      {name: 'издали', eye: at(260, 60, 120), to: at(0, -10, 0), fov: 50, fly: true},
+    ],
+    build(group, o) { return scene([put(group, 'train', at(36, 0, 0), o), ...way(group, 'spine', -3, 4, o)]); },
+  },
+  dock: {
+    name: 'Порт, версия 2 · плотный',
+    text: '<p><b>Что изменилось.</b> Пустой перрон под крышей в 9 м стал улицей шириной около 3 м и высотой 2,55 м. Над ней ярус для второй палубы поезда, под полом грузовой зал. Нынешний перрон стоит на своём месте.</p><p><b>Образец.</b> CityFlight в Area18: стена нависает над головой на 2,6 м, до ближайшей вещи полтора метра. Из таможни Левски взяты ворота, через которые идут по одному.</p><p><b>Своё.</b> Под ногами сквозь решётку видно, как снимают груз с того же поезда, на котором едешь. Громада вокруг условная.</p>',
+    views: [
+      {name: 'перрон', on: 'port', eye: [-27.4, 1.65, 8.35], to: [10, 1.45, 8.2], fov: 70},
+      {name: 'у двери поезда', on: 'port', eye: [-11.0, 1.65, 9.1], to: [-14.2, 1.35, 5], fov: 72},
+      {name: 'зал у лифтов', on: 'port', eye: [36.6, 1.65, 16.9], to: [14, 1.8, 17.3], fov: 70},
+      {name: 'ворота зала', on: 'port', eye: [10.7, 1.65, 12.95], to: [3.9, 1.2, 11.4], fov: 74},
+      {name: 'верхний ярус', on: 'port', eye: [-28.4, 4.6, 8.35], to: [8, 3.9, 8.0], fov: 72},
+      {name: 'спуск', on: 'port', eye: [34.0, 0.9, 14], to: [22, -8.8, 14], fov: 74},
+      {name: 'грузовой зал', eye: at(-25.6, -2.9, PZ + 7.2), to: at(-2, -3.6, PZ + 9.6), fov: 72, fly: true},
+      {name: 'из поезда на перрон', on: 'train', eye: [6.2, 1.65, 3.7], to: [3.6, 1.4, 14], fov: 74},
+      {name: 'нижний ярус', on: 'port', eye: [-33.2, -10.35, 8.5], to: [6, -10.6, 8.3], fov: 70},
+      {name: 'с Раскола', eye: at(-52, 10, PZ - 62), to: at(4, 1, PZ + 6), fov: 62, fly: true},
+      {name: 'порт вблизи', eye: at(-24, 2, PZ - 26), to: at(4, 1, PZ + 6), fov: 70, fly: true},
+      {name: 'все ярусы', eye: at(30, 14, PZ - 34), to: at(0, -1, PZ + 6), fov: 62, fly: true},
+      {name: 'издали', eye: at(-190, 40, PZ - 170), to: at(6, -6, PZ), fov: 45, fly: true},
+    ],
+    build(group, o) {
+      const L = 72 * 9, f = run(-170, 14, L), low = put(group, 'train', at(0, -12, PZ), {...o, name: 'train2'});
+      return scene([put(group, 'port', at(0, 0, PZ), o), stock(group, 'perron', at(-14, 0, PZ + 10.9), ['gantry', 'body', 'shut'], o), put(group, 'train', at(0, 0, PZ), {...o, hide: ['shut+']}), low,
+        ...way(group, 'spine', -4, -1, o, PZ).map((m, i) => (m.move(at(-75 - i * 72, 0, PZ)), m)), ...way(group, 'spine', 1, 4, o, PZ).map((m, i) => (m.move(at(75 + i * 72, 0, PZ)), m))], (dt, t) => low.move(at(f(t), -12, PZ)));
+    },
+  },
   raft: {
-    name: 'Платформа А · «Подвесная»',
+    name: 'Версия 1 · платформа А «Подвесная»',
     text: '<p><b>Правила.</b> Г-9: форма из работы. Г-10: размер показывают люди, двери, перила. Ц-1: тёмные корпуса, редкий янтарь.</p><p><b>Паттерн.</b> Подвесной паром в Бискайе и дорога в Вуппертале: видно, на чём всё висит (ПВ-060, П-1). Большое спокойно, мелкое собрано в щелях (П-4).</p><p><b>Почему не коробка.</b> Палуба тонкая, 42 см. Тяжёлое сверху: три горба над тележками, между ними крыша сходит на нет. Борта открыты, видно насквозь.</p>',
     views: [
       {name: 'три четверти снизу', eye: at(64, -9, 40), to: at(30, 1, 0), fov: 62, fly: true},
@@ -162,7 +214,7 @@ export const SCENES = {
     },
   },
   port: {
-    name: 'Станция «Порт»',
+    name: 'Версия 1 · станция «Порт»',
     text: '<p><b>Правила.</b> Г-5: открытая платформа и зал внутри. Г-10: глухие стены, щели света. Г-13: квартира, лифт, зал, платформа.</p><p><b>Паттерн.</b> Станция Вестминстер и вокзал Берлина: разрез открыт, ярусы видят друг друга (ПВ-060, П-6). Стрелки у лифтов размером с этаж, как в Левски (К-28).</p><p><b>Почему не коробка.</b> Балки выходят из стены толстыми и сходят на нет, перед платформой ни одной опоры. Нынешний перрон стоит внутри на своём месте, убраны только трубы перед ним. Стена громады вокруг условная.</p>',
     views: [
       {name: 'с Раскола', eye: at(-52, 10, PZ - 62), to: at(4, 1, PZ + 6), fov: 62, fly: true},

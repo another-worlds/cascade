@@ -38,8 +38,9 @@ class Extra:
     def __init__(self):
         self.d = {'panes': [], 'walk': [], 'stand': [], 'strolls': []}
 
-    def pane(self, *pts):
-        self.d['panes'].append([[round(float(v), 3) for v in p] for p in pts])
+    def pane(self, *pts, room=None):
+        """room: the pane belongs to a room the page may hide (the leaves of a door)."""
+        (self.d['panes'] if room is None else self.d.setdefault('own', {}).setdefault(room, [])).append([[round(float(v), 3) for v in p] for p in pts])
 
     def floor(self, x0, z0, x1, z1, y0=0.0, y1=None, way='x'):
         self.d['walk'].append([round(float(v), 3) for v in (x0, z0, x1, z1, y0, y0 if y1 is None else y1)] + [way])

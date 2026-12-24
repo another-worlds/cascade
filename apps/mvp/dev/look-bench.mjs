@@ -83,7 +83,8 @@ function move(dt) {
   }
   for (const t of [to, [to[0], to[1], eye.p[2]], [eye.p[0], to[1], to[2]], eye.p]) {
     const g = floorAt(t);
-    if (!g) continue;
+    // A step never goes down more than a high stair: beyond an edge there is no walking.
+    if (!g || (t !== eye.p && eye.p[1] - E - g.y > 0.8)) continue;
     const h = g.y + E - t[1];
     eye.p = [t[0], t[1] + (FIXED ? h : Math.sign(h) * Math.min(Math.abs(h), 4 * dt)), t[2]];
     if (eye.on !== g.on) { eye.on = g.on; g.on.was = {at: g.on.at.slice(), yaw: g.on.yaw}; }
