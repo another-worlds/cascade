@@ -137,7 +137,7 @@ export function createVehicles(R) {
 
   function doorAt() {
     if (g.seated || g.anim || g.pose || me || g.frame === g.shipFrame) return null;
-    if (R.forge?.busy?.()) return null; // the hands are at a broken part or hold a module for it
+    if (R.forge?.busy?.() || R.diag?.busy?.()) return null; // the hands are at a broken part or hold a module for it
     const eye = game.eyeWorld(), cands = [];
     for (const c of cars) {
       if (!c || has(c, FLAG.hidden) || dist(c.pos, eye) > 9) continue;
@@ -298,7 +298,7 @@ export function createVehicles(R) {
   /** The debugger's start: in the seat at once. */
   function jumpInto(id, seat = 0) {
     drop();
-    read();
+    R.refresh(); read(); slowLook(); // a spare that has just become this one is drawn anew before anybody sits in it
     const c = byId(id);
     if (!c) throw new Error(`нет машины ${id}`);
     const door = toSys(c, [c.def.seats[seat].exit[0], 1.2, c.def.seats[seat].exit[2]]);
@@ -399,12 +399,17 @@ export function createVehicles(R) {
     const east = R.geo.axes(s.x, s.z)[0];
     const heading = Math.atan2(dot(f, east), -dot(f, south)) / D2R;
     const here = R.roads.here;
-    const P = s.parts ?? {}, warn = [];
+    const P = s.parts ?? {}, warn = [], D = R.data.diag, own = R.data.forge?.nodes?.places?.[s.kind] ?? {}, home = R.st.diag?.cars?.[c.id], gone = R.st.diag?.cleared?.[c.id];
     if (s.energy <= 0) warn.push('Батарея пуста'); else if (s.energy < 12) warn.push('Заряд на исходе');
     if (s.hull / s.hull_max < 0.35) warn.push('Корпус повреждён');
-    for (const [k, n] of [['cooler', 'Охлаждение: неисправность'], ['motor', 'Мотор: неисправность'], ['battery', 'Батарея: неисправность'], ['computer', 'Компьютер: неисправность'], ['steer', 'Руль: неисправность'], ['gun', 'Привод башни: неисправность']]) if ((P[k] ?? 100) < 25) warn.push(n);
+    for (const [k, n] of [['cooler', 'Охлаждение: неисправность'], ['motor', 'Мотор: неисправность'], ['battery', 'Батарея: неисправность'], ['computer', 'Компьютер: неисправность'], ['steer', 'Руль: неисправность'], ['gun', 'Привод башни: неисправность']]) {
+      // A machine under its own cover gives the code that its laptop shows, and where to begin (region/diag.mjs).
+      const code = own[k]?.house && D?.codes[k];
+      if ((P[k] ?? 100) < 25) { if (code) warn.push(`${code.code} · ${code.sign}`, `${code.code} · ${code.drive}`); else warn.push(n); }
+    }
     if (Object.entries(P).some(([k, v]) => k.startsWith('wheel') && v < 12)) warn.push('Колесо разбито');
     if (R.vehicles_warn) warn.push(...R.vehicles_warn(c, s));
+    const good = gone ? `${gone.code} снят · ${gone.name}: норма` : '', note = home && !home.home ? 'Кейс диагноста не в ящике' : '';
     const goods = data.goods, items = R.W.st.items ?? [];
     const cargo = (s.cells ?? []).map((x, i) => { const id = x ?? s.load?.[i]; if (!id) return null; const it = items.find((y) => y.id === id); return goods[it?.good ?? id]?.color ?? '#e8752a'; });
     const guide = R.game.g.devices.wrist.guide?.() ?? null;
@@ -414,7 +419,7 @@ export function createVehicles(R) {
       pitch: Math.asin(clamp(dot(f, up), -1, 1)), roll: Math.asin(clamp(dot(r, up), -1, 1)), heading,
       road: here && here.edge < 2 ? here.road.name : has(c, FLAG.road) ? yard(s) : '', cargo, cargo_t: (s.load_g ?? 0) / 1e6, temp: 34 + 30 * (s.heat ?? 0) + Math.abs(c.v) * 0.8 + (100 - (P.cooler ?? 100)) * 0.5,
       dest: guide ? {name: guide.name, dist: guide.dist, turn: bearing(c, guide, s)} : null,
-      turret: c.def.turret ? {heat: s.heat ?? 0, target: R.squads?.aimAt?.(c) ?? null} : null, warn, t: g.t,
+      turret: c.def.turret ? {heat: s.heat ?? 0, target: R.squads?.aimAt?.(c) ?? null} : null, warn, good, note, t: g.t,
     });
   }
   const yard = (s) => { let b = null, bd = 260; for (const n of data.nodes) { const d = Math.hypot(n.pos[0] - s.x, n.pos[1] - s.z); if (d < bd) { bd = d; b = n; } } return b ? `Двор: ${b.short ?? b.name}` : ''; };

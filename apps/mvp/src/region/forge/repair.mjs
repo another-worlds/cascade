@@ -31,7 +31,7 @@ export function createRepair(R) {
   ring.visible = false; ring.userData.noCast = true;
   let look = null, act = null, cur = null, born = 0, auto = null;
   /** What is broken near by; the convoy's wheel at the roadside is a guest among them: its state is in squads/convoy.rs. */
-  const list = () => { const a = R.st.forge?.repairs ?? [], b = R.squads?.mendCase?.(); return b ? [...a, b] : a; };
+  const list = () => { const a = (R.st.forge?.repairs ?? []).filter((r) => !r.house), b = R.squads?.mendCase?.(); /* `house`: diag/module.mjs */ return b ? [...a, b] : a; };
   const now = () => (R.st.forge?.t ?? 0) + Math.max(0, g.t - R.stT);
   const caseOf = (id) => list().find((r) => r.id === id) ?? null;
   const carOf = (x) => R.vehicles?.byId?.(x.car) ?? null;

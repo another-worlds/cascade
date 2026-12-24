@@ -9,6 +9,9 @@ const TOP = 0.158, FACE = 0.062, A = [0.2575, -0.145, 0.046], WING = [0.2575, -0
 export default {
   id: 'cooler', eye: [0, 0.22, 1.06], look: [0, -0.06, 0.08], size: 0.28, tester: [-0.50, 0.02, 0.05],
   tape: {w: 0.29, d: 0.105},
+  // On a vehicle, mended by hand (diag/module.mjs): where the eyes kneel, the
+  // small lamp as it is seen from afar, the line of small print on the wing.
+  house: {eye: [0, 0.44, 1.25], lamp: [0.114, -0.126, 0.0962], strip: {p: [0.165, -0.284, 0.0334], w: 0.13, h: 0.026}},
   feel: {valve: 'twist', wing: 'strut', power: 'roll', lock: 'ratchet'},
   build(B) {
     const {grip} = B;
@@ -39,8 +42,10 @@ export default {
       name(k, 'ПОМПА', 0.062, 0.018, [0.316, 0.119, 0.0312], 'z', {bg: '#2c3238', fg: '#e6eaed'});
       for (const s of [-1, 1]) k.box([s * 0.12 - 0.01, -0.318, -0.02], [s * 0.12 + 0.01, -0.262, 0.018], C.gun, 0.003);
     });
-    const flap = B.group(B.root, [0, -0.371, 0.018], [-0.30, 0, 0]); // low enough for its head to be read under the valves
-    B.mesh('flap', (k) => slab(k, plateOf(0.418, 0.172, 0.014), -0.014, -0.001, C.graph, 0.003), flap); B.table('wide', 0.4, flap, [0, 0, 0.0006]);
+    if (!B.o.house) { // the table of causes; on a vehicle the program on the laptop knows them
+      const flap = B.group(B.root, [0, -0.371, 0.018], [-0.30, 0, 0]); // low enough for its head to be read under the valves
+      B.mesh('flap', (k) => slab(k, plateOf(0.418, 0.172, 0.014), -0.014, -0.001, C.graph, 0.003), flap); B.table('wide', 0.4, flap, [0, 0, 0.0006]);
+    }
     grip.a = B.hand(B.root.children[0], [-0.316, 0.046, 0.042], 0.032); grip.b = B.hand(B.root.children[0], [-0.316, -0.044, 0.042], 0.032);
     // The glass: the coolant, its bubbles and the rotor.
     const pipe = B.mesh('coolant', (k) => { for (const s of [-1, 1]) k.x([[0, 0], [0.0135, 0], [0.0135, 0.109], [0, 0.109]], C.coolant, s < 0 ? -0.145 : 0.036, [-0.225, 0.046], 22); });
@@ -57,7 +62,7 @@ export default {
         k.z([[0, 0], [0.019, 0], [0.019, 0.013], [0.024, 0.016], [0.024, 0.026], [0.02, 0.031], [0, 0.031]], C.graph, 0, [0, 0], 32);
         k.box([-0.047, -0.0125, 0.013], [0.047, 0.0125, 0.029], C.orange, 0.005); k.box([0.02, -0.003, 0.0285], [0.043, 0.003, 0.0303], C.white, 0.0005);
       }, g);
-      grip.steps.push(B.hand(m, [0, 0, 0.032], 0.05));
+      grip.steps.push(B.hand(m, [B.o.house ? 0.036 : 0, 0, 0.032], 0.05)); // a hand that leads it holds the end of its lever
       return g;
     });
     // The wing.

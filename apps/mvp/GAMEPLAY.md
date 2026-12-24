@@ -64,6 +64,7 @@ are poses in the frame of the vehicle or the place.
 | `…/region/shift.rs` | the pump at «Ледник» (find, mend, run) and the sorting shift at «Перевал» |
 | `…/region/forge.rs` | the big bench, modules, weapons, deep repair |
 | `…/region/nodes.rs`, `data/mvp-nodes.json` | the mechanisms of broken units: their motions in order, what each needs, where they sit on every vehicle (ADR 0093) |
+| `…/region/diag.rs`, `data/mvp-diag.json` | the diagnostic case and its box on a vehicle, the codes of machines, the adviser on the laptop (ADR 0097) |
 | `…/region/arms.rs`, `arms/*.rs`, `data/mvp-arms.json` | weapons as things: cells, heat, the racks and the desks, what is thrown, what the fallen leave (ADR 0082) |
 | `…/region/shops.rs`, `data/mvp-shops.json` | the shops of the city, of the main station and of the ring: shelves out of the port's store, tills, theft, one's own sold; their walls lie over `mvp-places.json` (ADR 0092) |
 | `…/region/gunkit.rs`, `data/mvp-gunkit.json` | the length of a weapon by its parts, folding, a weapon in units and the portable micro-bench (ADR 0091) |
@@ -101,6 +102,7 @@ are poses in the frame of the vehicle or the place.
 | `…/src/region/arms.mjs`, `arms/*.mjs`, `forge/long.mjs`, `forge/targets.mjs` | the shotgun, the submachine gun and the rifle in the hands, throws, racks, the desk; their shapes; the targets of both lanes |
 | `…/src/region/shops.mjs`, `shops/*.mjs` | the shops' rooms, shelves, plates, tills, signs and sellers; noodles, buns and cups in the hands |
 | `…/src/region/nodes.mjs`, `nodes/*.mjs`, `forge/repair.mjs` | the seven mechanisms of broken units and the convoy's wheel at the roadside, their signs from outside, the tester beside them, their sounds; the hands that work them |
+| `…/src/region/diag.mjs`, `diag/*.mjs` | repair by hand: the box, the case and its screen, the hand that the mouse leads, the lamp and the line on the cover |
 | `…/src/region/watch.mjs`, `watch/*.mjs` | the cameras on the walls, the boxes that feed them, the frames, the cupboards, the boards with the rule, who is on duty, who steps back from a weapon |
 | `…/src/region/gunkit.mjs`, `gunkit/*.mjs` | folding in the hands, the case that is a bench, units off and on; every weapon as it is now, with its true box, wherever it lies |
 | `…/src/region/dust.mjs`, `cars/driver.mjs`, `cars/sounds.mjs` | dust, smoke, steam and sparks for everybody; the bots' driver; the vehicles' sounds |
@@ -235,6 +237,7 @@ them, in the district and outside it; `s`: so many seconds a thing is on the bel
                     sell: [{id, name, kind, q, price, next} | {…, why}] | null, store: {good, n, cap, k} | null}] },   // within 70 m; sell: at the till; who: the seller's name; alone: they are dead, the till is locked
   gunkit: { turn: {thing, folded, t0, t1} | null,          // a weapon that folds in the hand now; `folded`: what it will be
             benches: {<thing id>: {open, gun: thing | null, cell: [left, holds] | null, missing: name | null}} },   // within 70 m; what the clamps hold, its charge, the unit without which it does not fire
+  diag:   { cars: {<car>: {open, home, kit: thing | null}}, cleared: {<car>: {code, name}} },   // within 70 m: the lid of the box, is the case at home, the case itself; the code that has just gone
   law:    { rep: {org: n}, rank: {org: name}, wanted: {org: 0…3}, fine, crimes: […],
             status: 'free'|'wanted'|'arrest'|'transport'|'prison'|'escaped', sentence_s, left_s,
             price: {org: k}, moved: {org: {d, why, t}}, link, relay_off,       // k: the shops' price for this name
@@ -847,6 +850,24 @@ scenario is `gunkit`: `start`, `open`, `fold`.
 | `R.gunkit.bench.targets()` | the places under the dot: `{what: 'unit'\|'seat'\|'body'\|'test'\|'clamps'\|'case', slot?, p}` |
 | `boxThing(kind, fn)`, `thingBox(kind, data)` (`things.mjs`) | the true box of a thing by its passport: `{size, mid}`; `mid` is the middle of its underside from its own zero. A thing lies by its middle everywhere: on the ground, in a pack, in a case |
 | `addHold(kind, {…, fit(data)})` (`hands/rig.mjs`) | `fit` changes the hold for this very thing when the hand goes to it: a unit of a weapon is held in the fist as it is worked with, any other part lies on the palm |
+
+### What the diagnostic case gives (`R.diag`, the acts `diag_…`)
+
+A machine with a code in `data/mvp-diag.json` is mended by hand ([ADR 0097](../../docs/decisions/0097-the-machine-says-and-the-hands-mend.md)); its
+mechanism carries `house: true`, and `forge/repair.mjs` leaves it alone. So far this is the
+cooling of the rover. Fixed data: `R.data.diag`. The debugger's scenario is `diag`:
+`rover_cooler`, `rover_cooler_kit`; its points are `diag_drive`, `diag_kit`.
+
+| Call | Meaning |
+| --- | --- |
+| `diag_box {car, on?}` | the lid of the service box; the first opening makes the case, a thing like any other |
+| `diag_stow {car}` | the case from the hand into its box |
+| `diag_open {kit, on?}` | the case that stands on the ground rises on its tripod, or is folded |
+| `diag_answer {id, answer}` | what the eyes saw, told to the program |
+| `diag_fill {kit, unit}` | a spare for its price, near a workshop |
+| `R.diag.busy()` | the hands are at the box, the case or the machine: doors do not take E |
+| `R.diag.engine.next(id)` | the next move at the machine: the visor and the bot read this one answer |
+
 
 ### What the people of the places give (`R.folk`, the act `folk_here`)
 

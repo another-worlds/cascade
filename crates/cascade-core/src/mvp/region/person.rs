@@ -117,6 +117,10 @@ pub enum TLoc {
     Car {
         car: String,
     },
+    /// In the service box of a vehicle (diag.rs).
+    Bay {
+        car: String,
+    },
     /// In the person's own store at a place, behind its hatches (store.rs).
     Store {
         place: String,
@@ -737,6 +741,7 @@ impl World {
                 (self.car_bed(i).and_then(|c| self.fleet_cell(i, c)))
                     .unwrap_or(self.region.fleet.cars[i].pos)
             }),
+            TLoc::Bay { car } => self.diag_bay_pos(car),
             _ if t.carried() => self.region.person.eyes,
             _ => None,
         }
@@ -1005,7 +1010,8 @@ impl World {
         if self.thing_def(&t.kind).is_some_and(|d| d.class == "body") {
             return Err("тело остаётся здесь: возьмите вещи".into());
         }
-        if let Some(why) = self.prison_locks(&t.loc).or_else(|| self.gunkit_holds(&t)) {
+        let held = self.prison_locks(&t.loc).or_else(|| self.gunkit_holds(&t));
+        if let Some(why) = held.or_else(|| self.diag_holds(&t)) {
             return Err(why);
         }
         let at = self.thing_pos(&t).ok_or("этой вещи здесь нет")?;

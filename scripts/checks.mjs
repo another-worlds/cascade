@@ -21,7 +21,7 @@ export const EVERY = [
   'route:walk', // the first: the start of the day, out of the flat, down by the lift, to the ship
   'route-map:home', 'route-hands:pack', 'route-touch:canteen', 'route-forge:fit', 'route-gunkit:fold', 'route-cargo:yard', 'route-labour:planter', 'route-shops:sell', 'route-stores:town',
   'route-law:hush', 'route-watch:court', 'route-caught:office', 'raid-road:help', 'route-trade:water', 'route-shift:shift', 'route-pump:valve', 'route-locks:hand',
-  'route-aboard:galley', 'route-ship:start', 'route-near:sound', 'wrist-check:pages', 'route-fight:death', 'route-work:freight', 'jumps',
+  'route-aboard:galley', 'route-ship:start', 'route-near:sound', 'wrist-check:pages', 'route-fight:death', 'route-work:freight', 'route-diag:free', 'jumps',
 ];
 
 /** What the page of the game is made of, and the bots; the rest of the core is the greybox's. */
@@ -37,7 +37,8 @@ export const AREAS = [
   {id: 'life aboard', files: re('region/aboard', 'hab'), quick: ['route-aboard:galley'], bots: ['route-aboard']},
   {id: 'bench and range', files: re('region/forge', 'region/forge'), quick: ['route-forge:fit,module'], bots: ['route-forge', 'story-forge']},
   {id: 'weapons', files: re('region/arms', 'region/arms'), quick: ['route-arms:armoury', 'route-gunkit:fold'], bots: ['route-arms', 'route-gunkit', 'route-hands:pack']},
-  {id: 'broken units', files: re('region/nodes', 'region/nodes', '^apps/mvp/vehicles/'), quick: ['check-nodes', 'route-forge:nodes'], bots: ['check-nodes', 'route-forge', 'story-convoy']},
+  {id: 'broken units', files: re('region/nodes', 'region/nodes', '^apps/mvp/vehicles/'), quick: ['check-nodes', 'route-forge:nodes'], bots: ['check-nodes', 'route-forge', 'route-diag', 'story-convoy']},
+  {id: 'repair by the program and by hand', files: re('region/diag', 'region/diag'), quick: ['route-diag:free'], bots: ['route-diag', 'check-nodes', 'route-forge:nodes']},
   {id: 'folding and the small bench', files: re('region/gunkit', 'region/gunkit'), quick: ['route-gunkit'], bots: ['route-gunkit', 'route-arms:make']},
   {id: 'shops', files: re('region/shops', 'region/shops'), quick: ['route-shops:sell'], bots: ['route-shops', 'route-arms:market']},
   {id: 'own stores', files: re('region/stores', 'region/stores?'), quick: ['route-stores:town'], bots: ['route-stores', 'route-hands:locker']},
@@ -85,6 +86,7 @@ export const BOTS = {
   'route-arms': {parts: {raid: 25, lane: 9, market: 7, throw: 11, armoury: 13, make: 17}},
   'route-cargo': {parts: {gun: 4, hand: 8, yard: 15, give: 11, hard: 6, seal: 4, charge: 4, rack: 33, jobs: 140, bag: 117, cold: 115}},
   'route-caught': {parts: {showers: 28, office: 30, hall: 38, yard: 38, day: 52, road: 54, stash: 64, shaft: 67, patrol: 106}},
+  'route-diag': {parts: {drive: 40, free: 15}},
   'route-fight': {parts: {death: 5, pirate: 11, outpost: 20}, single: true},
   'route-forge': {parts: {texts: 3, stand: 5, range: 9, bench: 16, pistol: 4, fit: 4, arrive: 19, ship: 4, weapon: 10, module: 17, truck: 8, garage: 10, nodes: 18}},
   'route-gunkit': {parts: {fold: 5, bench: 14}},

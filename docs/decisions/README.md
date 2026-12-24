@@ -10,7 +10,7 @@ on 2026-12-15; they stay unused. The Codex chain (0017, 0018, 0021 to 0023)
 was rolled back by [ADR 0028](0028-roll-back-the-codex-chain.md); its files
 stay as a record. The gameplay branch took 0080 to 0084 at once, so that the showcase
 branch, which grows beside it, may go on from 0072; what is left between them
-stays free for the next ones. 0097 to 0099 are left to the branches beside 0100.
+stays free for the next ones. 0098 and 0099 are left to the branches beside 0100.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -94,8 +94,9 @@ stays free for the next ones. 0097 to 0099 are left to the branches beside 0100.
 | [0090](0090-nothing-is-part-of-the-player.md) | Nothing is part of the player: the carbine and the multitool are things, and a length decides where a thing goes | built, the scheme agreed with Alex, 2026-12-24 |
 | [0091](0091-a-long-weapon-is-its-joints-and-its-units.md) | A long weapon is its joints and its units: what folds is folded by hand, the rest goes together on a case that is a bench | built, Alex has not looked, 2026-12-24 |
 | [0092](0092-a-shop-is-a-room-with-things.md) | A shop is a room with real things on its shelves, and the shelves are the port's store | proposed, 2026-12-24 |
-| [0093](0093-every-unit-opens-in-its-own-way.md) | Every kind of broken unit opens in its own way: data in the core, a shape on the page, a motion of the hand | proposed, 2026-12-24 |
+| [0093](0093-every-unit-opens-in-its-own-way.md) | Every kind of broken unit opens in its own way: data in the core, a shape on the page, a motion of the hand | proposed, 2026-12-24; its points 3 and 4 are replaced by 0097 for the machines moved over |
 | [0094](0094-a-place-sees-with-things.md) | A place sees with things: rules about weapons, cameras, frames, and what each of them misses | proposed, 2026-12-24 |
 | [0095](0095-nobody-is-immortal.md) | Nobody is immortal: everyone in a place has health, belongings and somebody who comes after them | built, the numbers not seen by Alex, 2026-12-24 |
 | [0096](0096-the-mine-lies-in-a-crater.md) | The mining outpost lies on the floor of a small crater: a place may have a wall of ground round it | built, not seen by Alex, 2026-12-24 |
+| [0097](0097-the-machine-says-and-the-hands-mend.md) | The machine says what is wrong, the program on a carried laptop advises, the hands mend; replaces 0093 in three points, for the cooling of the rover first | built for one machine, not played by Alex, 2026-12-24 |
 | [0100](0100-one-command-for-the-checks.md) | One command for the checks, three depths: after a change, before a push, before branches are joined; what is played follows from what was touched | built, not seen by Alex, 2026-12-24 |

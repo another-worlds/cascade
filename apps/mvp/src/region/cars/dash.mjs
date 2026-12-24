@@ -160,6 +160,9 @@ function drive(c, w, h, s, kind, C) {
     p.text('!', 48, y0 + 41, 30, '#241703', {align: 'center', weight: 800});
     p.text(warn[i], 88, y0 + 40, 42, COL.amber, {max: w - 200, weight: 700});
     if (warn.length > 1) p.text(`${i + 1}/${warn.length}`, w - 34, y0 + 40, 40, COL.amber, {align: 'right'});
+  } else if (s.good || (s.note && Math.floor((s.t ?? 0) / 3) % 3 === 0)) { // what was mended a moment ago; now and then what is not in its place
+    p.box(14, y0, w - 28, 50, s.good ? '#0f3a26' : COL.panel, 8);
+    p.text(s.good || s.note, 34, y0 + 40, 42, s.good ? COL.green : COL.dim, {max: w - 68, weight: 700});
   } else {
     p.box(14, y0, w - 28, 50, COL.panel, 8);
     const lamp = (x, name, on, col) => { p.box(x, y0 + 17, 26, 16, on ? col : '#24343c', 4); p.text(name, x + 38, y0 + 40, 40, on ? COL.text : COL.faint, {weight: 500}); };
@@ -305,5 +308,5 @@ export function dashKey(s) {
   const near = s.dest ? (s.dest.dist < 995 ? Math.round(s.dest.dist / 5) : 1000 + Math.round(s.dest.dist / 100)) : -1;
   return [q(s.speed, 3.6), q(s.limit, 3.6), q(s.energy, 1), q(s.hull, 1), Object.values(s.parts ?? {}).map((v) => Math.round(v / 5)).join(), !!s.reverse, !!s.handbrake, !!s.lights, !!s.engine,
     q(s.pitch, 57.3), q(s.roll, 57.3), s.dest ? 0 : q(s.heading, 0.5), s.road, s.dest?.name, near, s.dest ? Math.round(s.dest.turn / 4) : 0, (s.cargo ?? []).join(), q(s.cargo_t, 10), q(s.temp, 0.5),
-    s.turret ? q(s.turret.heat, 25) + (s.turret.target ? `${s.turret.target.name}${s.turret.target.foe}${Math.round(s.turret.target.dist / 5)}` : '') : '', (s.warn ?? []).join('|'), warn, sick(s) ? Math.floor((s.t ?? 0) * 7) : ''].join(';');
+    s.turret ? q(s.turret.heat, 25) + (s.turret.target ? `${s.turret.target.name}${s.turret.target.foe}${Math.round(s.turret.target.dist / 5)}` : '') : '', (s.warn ?? []).join('|'), warn, s.good || (s.note ? `${s.note}${Math.floor((s.t ?? 0) / 3) % 3 === 0}` : ''), sick(s) ? Math.floor((s.t ?? 0) * 7) : ''].join(';');
 }
