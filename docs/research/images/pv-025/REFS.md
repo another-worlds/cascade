@@ -1,5 +1,7 @@
 # Cascade mood board: reference visuals (2026-12-16)
 
+**Картинок здесь нет с 2026-12-24.** Репозиторий открытый, чужие картинки из него убраны (Лёша: «Да, убирай картинки»). Осталась опись: что было на картинке, чья она и адрес источника. Слова про копии и файлы ниже относятся к копиям вне репозитория.
+
 **COPYRIGHTED REFERENCES, FOR INTERNAL STUDY ONLY.** Every image in this folder belongs to the studio or publisher named with it. Do not ship, publish, trace, or put any of them in builds, store pages, or public posts. They are here only to study composition, lighting, materials, and UI language.
 
 **Status:** new material, not yet reviewed by the project owner.

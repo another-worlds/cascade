@@ -1,5 +1,7 @@
 # ПВ-037: Star Citizen world scale for the MVP (картинки)
 
+**Картинок здесь нет с 2026-12-24.** Репозиторий открытый, чужие картинки из него убраны (Лёша: «Да, убирай картинки»). Осталась опись: что было на картинке, чья она и адрес источника. Слова про копии и файлы ниже относятся к копиям вне репозитория.
+
 Status: references for ПВ-037, 2026-12-20, not read by Alex. The review itself: [../../research/2026-12-20-sc-world-scale.md](../../2026-12-20-sc-world-scale.md). All images are Cloud Imperium Games / RSI, kept for internal reference; images wider than 1600 px are scaled down to 1600 px in this copy. Credits below, in Russian, as collected.
 
 
