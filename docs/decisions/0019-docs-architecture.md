@@ -1,5 +1,8 @@
 # 0019. One map of the documents, nine fixed sections
 
+Amended by [ADR 0055](0055-closed-documents-live-in-git.md), 2026-12-22: a closed
+document leaves the tree.
+
 Date: 2026-12-14. Status: accepted after Alex's go, 2026-12-14 ("сделаем это
 всё одним PR … я рассчитываю, что у нас будет полнота документов в
 репозитории"). Full Russian text: the Claude page «Cascade: архитектура

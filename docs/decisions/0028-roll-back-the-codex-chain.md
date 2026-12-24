@@ -41,10 +41,10 @@ They are tasks of stage А.
    job `day-one-route` to a job of their own, `hangar-t3`. The fix that makes
    `measure.mjs` find its temporary file on Windows also stays.
 3. **Keep the record.** ADRs 0017, 0018, 0021–0023 stay in the repository,
-   marked superseded by this one. PLAY ([../rules/playability.md](../rules/playability.md))
+   marked superseded by this one. PLAY ([rules/playability.md](https://github.com/another-worlds/cascade/blob/3f82f922fd6d6a29d6959545976e9f37362992e8/docs/rules/playability.md))
    stays a proposal that binds nobody (Alex, 14 December, Q6); its mandatory
    mentions leave `AGENTS.md`, the pull request template and the brief
-   format. The learning proposal ([../design/first-day-learning.md](../design/first-day-learning.md))
+   format. The learning proposal ([design/first-day-learning.md](https://github.com/another-worlds/cascade/blob/3f82f922fd6d6a29d6959545976e9f37362992e8/docs/design/first-day-learning.md))
    stays, marked that its prototype was rolled back. Numbers 0024–0026 of the
    closed Codex pull requests #10 and #14 stay unused.
 4. **Carry ideas, not code.** What is worth keeping is moved by new commits,

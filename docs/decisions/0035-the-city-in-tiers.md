@@ -7,6 +7,8 @@ assignment «Каскад: задание сессии на доводку эт�
 площадке и в каждом лифте… раз в несколько минут над головой проходит
 огромный корабль». Builds on ADR 0012 (the procedural city) and 0013.
 
+**History** since 2026-12-22: Alex is tearing down the scene this describes. It explains the code while the code is here; do not build from it ([index](README.md)).
+
 ## Context
 
 The city of «Первый день» is procedural and cheap (ADR 0012): towers whose

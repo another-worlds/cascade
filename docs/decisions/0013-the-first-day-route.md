@@ -2,6 +2,8 @@
 
 Status: accepted, 2026-12-12. Builds on ADR 0010 and ADR 0012.
 
+**History** since 2026-12-22: Alex is tearing down the scene this describes. It explains the code while the code is here; do not build from it ([index](README.md)).
+
 ## Context
 
 Alex's third review asked for a route that shows the scale of the world:

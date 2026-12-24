@@ -49,9 +49,10 @@ screen" means a narrower field of view or a tilted head, not a moved camera.
 **Check.** Every interface screen in the code refers to a carrier entity in
 the core. Opening an interface does not change the camera position.
 
-**Carriers in Cascade** (Alex, 2026-12-15; ADR 0034): the visor (the lens
+**Carriers so far** (Alex, 2026-12-15; ADR 0034): the visor (the lens
 line, the task, messages, one label by gaze), the wrist device (its apps and
-the map) and the screens of the ship (MFDs). The core knows whether the
+the map) and the screens of the ship (MFDs). This list is an example, not a
+limit: a table, a panel or a hologram of a post in the world is a carrier too. The core knows whether the
 visor is worn and the wrist is up. In CI, `LAYERS_STRICT=1` fails on any
 HTML over the view of «Первый день» but the crosshair and the menus.
 
