@@ -966,6 +966,7 @@ impl World {
     /// The shuttles near the ship, where they are now.
     pub(crate) fn near_shuttles(&mut self) {
         self.near.groups.retain(|g| !g.moves);
+        self.near_hulls(260.0 + len(self.ship.vel) * 4.0);
         let Some((place, frame)) = self.atc.berths.first().and_then(|b| {
             let i = self.places.index(&b.place)?;
             Some((i, self.places.list[i].1.frame.clone()))
@@ -994,6 +995,42 @@ impl World {
                 frame: own,
                 moves: true,
                 boxes: vec![([0.0; 3], SHUTTLE_HALF)],
+                wide: Vec::new(),
+                last_way: false,
+                place,
+            });
+        }
+    }
+
+    /// The hulls of the port near the ship (`hangars.rs`), where they are now.
+    fn near_hulls(&mut self, reach: f64) {
+        if !self.hangar.on {
+            return;
+        }
+        let Some(place) = self.places.index(&self.hangar.plan.place) else {
+            return;
+        };
+        let frame = self.places.list[place].1.frame.clone();
+        if dist(self.ship.pos, frame.origin) > 14_000.0 {
+            return;
+        }
+        for (_, p, q, half, vel) in self.hangar.aloft() {
+            let at = frame.to_system(p);
+            if dist(at, self.ship.pos) > reach {
+                continue;
+            }
+            let axis = |v: V3| frame.dir_to_system(q.rotate(v));
+            let own = Frame {
+                origin: at,
+                x: axis([1.0, 0.0, 0.0]),
+                y: axis([0.0, 1.0, 0.0]),
+                z: axis([0.0, 0.0, 1.0]),
+            };
+            self.near.groups.push(Group {
+                vel: frame.dir_to_system(vel),
+                frame: own,
+                moves: true,
+                boxes: vec![([0.0; 3], half)],
                 wide: Vec::new(),
                 last_way: false,
                 place,

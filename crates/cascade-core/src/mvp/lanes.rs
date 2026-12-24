@@ -254,6 +254,8 @@ pub struct Lanes {
     /// Seconds of the flight between two ports, and whether raiders sit there.
     way: Vec<Vec<Option<(i64, bool)>>>,
     pub boats: Vec<Boat>,
+    /// Boats whose phase may not end yet: the port's lift has their hull.
+    pub hold: Vec<bool>,
     pub ledger: Ledger,
     /// The lanes' clock, whole seconds, and the rest of the world's time.
     pub now: i64,
@@ -696,6 +698,9 @@ impl Lanes {
                     self.note("robbed", Some(k), h);
                     lost.push((k, h));
                 }
+            }
+            if self.boats[k].until <= self.now && self.hold.get(k) == Some(&true) {
+                self.boats[k].until = self.now + 1;
             }
             if self.boats[k].until <= self.now
                 && let Some(h) = self.sail(k, safe)

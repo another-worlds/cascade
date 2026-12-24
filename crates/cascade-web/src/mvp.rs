@@ -108,6 +108,32 @@
 //! `cockpit_power {on, quick?}`, `autoland {on}` (the landing help). At a
 //! repair terminal of the place where the ship stands: `ship_service`.
 //!
+//! ## The rotating hangars (ADR 0098, `cascade_core::mvp::hangars`)
+//!
+//! Acts: `hangar_request` (the pilot in flight; `{granted, gate, box}` or
+//! `{granted: false, why, wait_s, wait_at, instead, text}`), `hangar_cancel`,
+//! `hangar_down` (now, without the pause), `hangar_call` (from the cockpit, a
+//! post or the wristband within 1.5 km of the gates: the ship comes up),
+//! `hangar_info` (the boxes and the ships, fixed). `hangars()` is the changing
+//! part for the boards, `hangar_poses()` the frame's numbers, in metres of the
+//! place `city`: gates, hulls, then 12 numbers a gate, then 14 a hull.
+//!
+//! | gate | value |
+//! | --- | --- |
+//! | 0, 1 | the pallet's top on the lift, y; the turn of its disc, rad |
+//! | 2, 3 | the lid over the shaft, 0 open to 1 closed; the barriers, 0 down to 1 up |
+//! | 4, 5 | a pallet lies on the lift: 1 or 0; one between lift and magazine, 0 below to 1 on the lift, −1 none |
+//! | 6, 7 | stage: 0 top, 1 land, 2 clamp, 3 down, 4 swap, 5 up, 6 launch, 7 clear, 8 keep; its seconds |
+//! | 8, 9, 10 | the hull on the lift, the one that comes, the one that waits below, −1 none |
+//! | 11 | something holds it (`hangars().gates[i].why`): 1 or 0 |
+//!
+//! | hull (0 is the player's) | value |
+//! | --- | --- |
+//! | 0 | 0 away, 1 on its way in, 2 on the lift, 3 rolls, 4 waits before the lift, 5 in a box, 6 on its way out |
+//! | 1–3, 4–7 | origin, m (3.5 over its pallet); quaternion w, x, y, z |
+//! | 8, 9, 10 | speed, m/s; the engines run: 1 or 0; the gear, 0 in to 1 out |
+//! | 11, 12, 13 | on a pallet of its own: 1 or 0; its gate; on its way out: 1 or 0 |
+//!
 //! ## `pirates()`
 //!
 //! `{t, pirates: [{id, name, field, home, pos, vel, q, state: idle|hail|attack|leave,
@@ -268,6 +294,16 @@ impl MvpWorld {
     /// board or the wristband shows it.
     pub fn lanes(&self) -> String {
         self.0.lanes_json().to_string()
+    }
+
+    /// The rotating hangars for the boards: gates, ships, the stopwatch.
+    pub fn hangars(&self) -> String {
+        self.0.hangar.state_json().to_string()
+    }
+
+    /// Everything that moves in the rotating hangars; the layout is above.
+    pub fn hangar_poses(&self) -> Vec<f64> {
+        self.0.hangar.poses()
     }
 
     /// Every ground vehicle as 24 numbers (layout above).

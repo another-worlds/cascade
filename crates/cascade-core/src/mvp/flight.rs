@@ -692,7 +692,11 @@ impl World {
             return;
         }
         // A landed ship that is not taking off only waits: one step will do.
-        let takes_off = input.thrust[1] > 0.05;
+        let mut takes_off = input.thrust[1] > 0.05;
+        if takes_off && self.ship.mode == Mode::Landed && self.hangar.holds_ship() {
+            self.hangar_refuses();
+            takes_off = false;
+        }
         if self.ship.mode == Mode::Landed && !takes_off {
             self.hold_landed();
             let (body, _) = nearest_body(self.ship.pos);
@@ -881,6 +885,7 @@ impl World {
         if self.ship.mode != Mode::Landed {
             self.collide_solids();
             self.collide_shuttles();
+            self.collide_hulls();
         }
         // A contact changed the velocity: the step is taken again with it, so
         // the ship moves exactly its speed times the step (WORLD-2).

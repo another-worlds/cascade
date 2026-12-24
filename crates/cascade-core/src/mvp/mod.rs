@@ -23,6 +23,7 @@ pub mod fight;
 pub mod flight;
 pub mod guard;
 pub mod hab;
+pub mod hangars;
 pub mod impact;
 pub mod lanes;
 pub mod math;
@@ -95,6 +96,8 @@ pub struct World {
     pub region: region::Region,
     /// The trade between the ports, an estimate over the district's.
     pub lanes: lanes::Lanes,
+    /// The rotating hangars of the port (ADR 0098).
+    pub hangar: hangars::Hangars,
     /// World time, seconds (one world second per real second).
     pub t: f64,
     /// The caller's real clock: the sum of every `dt` given to `step`.
@@ -130,6 +133,7 @@ impl World {
         let econ = Economy::new(seed, &places);
         let fight = fight::Fight::new(&places);
         let lanes = lanes::Lanes::new(seed, &places, &region);
+        let hangar = hangars::Hangars::new(seed, &places, &lanes);
         let mut w = World {
             seed,
             terrain,
@@ -151,6 +155,7 @@ impl World {
             hab: hab::Hab::default(),
             region,
             lanes,
+            hangar,
             t: 0.0,
             real: 0.0,
             frame_real: 0.0,
@@ -215,6 +220,7 @@ impl World {
         self.ship.acc = [0.0; 3];
         self.ship.mode = Mode::Landed;
         self.atc.placed();
+        self.hangar_placed();
         self.fact("placed", json!({"place": place, "pad": pad}));
         true
     }
@@ -230,6 +236,7 @@ impl World {
         self.ship.mode = Mode::Flight;
         self.ship.landed = LandedOn::Nothing;
         self.atc.placed();
+        self.hangar_placed();
         self.fact("placed", json!({"pos": pos}));
     }
 

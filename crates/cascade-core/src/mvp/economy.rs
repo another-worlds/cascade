@@ -596,6 +596,7 @@ impl World {
             "" => Err("нет kind".into()),
             other => self
                 .atc_act(other)
+                .or_else(|| self.hangar_act(other, a))
                 .or_else(|| self.impact_act(other, a))
                 .or_else(|| self.systems_act(other, a))
                 .or_else(|| self.region_act(other, a))
