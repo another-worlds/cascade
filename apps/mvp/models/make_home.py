@@ -624,7 +624,7 @@ def locker(k, w):
 
 def desk(k, w):
     """A thick desk with a cut corner, drawers, the small things of a day; over it the screen in a heavy frame."""
-    b = T['desk']
+    b = T['table']
     v, D = k.pane(b, '-z')
     a, c, h = v.t0, v.t1, b[4]
     v.box(a + .02, a + .60, .08, h - .09, .05, D, 'slate', .04)
@@ -686,7 +686,7 @@ def desk(k, w):
 
 def sofa(k, w):
     """A dark sofa in upright pads between two thick arms, a lamp and a bottle on one of them; three posters and a cold line over it."""
-    b = T['sofa']
+    b = T['armchair']
     v, D = k.pane(b, '-z')
     a, c, h = v.t0, v.t1, b[4]
     for s, t in ((1, a), (-1, c - .23)):

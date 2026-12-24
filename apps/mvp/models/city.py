@@ -668,30 +668,64 @@ class City(Dress):
         return self.side(q, s), x1 - x0 if 'x' in face else z1 - z0
 
     def machine(self, b, face, mat='rust', light='cold'):
-        """A street machine, as the red ones of the couriers: slanted head with a lamp, a dark window with goods, a hatch."""
+        """A street machine, as the red ones of the couriers: a heavy head with a lamp, a dark window with goods, a screen, a tray.
+
+        The game sells from it: it draws its cans on the shelves, its prices over the screen and its tray in the
+        hatch, so these three lie where every machine of the page has them (models/dress.py, t_vending)."""
         w, D = self.pane(b, face)
         y0, y1, a, c = b[1], b[4], w.t0, w.t1
-        w.box(a, c, y0 + .1, y1 - .34, .06, D, mat, .04)
+        q = a + (c - a) * .68
+        paint = [self.r.choice(['mustard', 'teal', 'pale', 'ink', 'rust', 'sand']) for _ in range(16)]
+        w.box(a, c, y0 + .1, y1 - .22, .07, D, mat, .03)
         w.box(a + .04, c - .04, y0, y0 + .12, .12, D, 'dark', .02)
-        w.box(a - .02, c + .02, y1 - .32, y1, -.02, D, mat, .06)
-        w.box(a + .08, c - .08, y1 - .22, y1 - .16, -.035, .0, light, 0)
-        q = a + (c - a) * .64
-        w.box(a + .08, q, y0 + .72, y1 - .42, .03, .1, 'soot', .015)
-        for i in range(4):
-            y = y0 + .78 + i * (y1 - y0 - 1.24) / 4
-            w.box(a + .11, q - .03, y, y + .015, .015, .06, 'steel', 0)
-            for j in range(4):
-                t = a + .17 + j * (q - a - .30) / 3
-                w.box(t - .05, t + .05, y + .02, y + .19, .02, .06, self.r.choice(['mustard', 'teal', 'pale', 'ink', 'rust', 'sand']), .01)
-        w.box(a + .1, q - .03, y1 - .47, y1 - .455, .01, .04, light, 0)
-        w.box(q + .06, c - .08, y0 + 1.12, y0 + 1.52, .02, .08, 'soot', .015)
-        w.box(q + .1, c - .12, y0 + 1.28, y0 + 1.46, .012, .04, 'cyan', 0)
+        w.box(a - .02, c + .02, y1 - .26, y1, -.02, D, mat, .06)
+        w.box(a + .08, c - .08, y1 - .17, y1 - .11, -.035, .0, light, 0)
+        for t in (a, c - .055):
+            w.box(t, t + .055, y0 + .1, y1 - .24, .02, .10, mat, .015)
+        # The window: five shelves, a kind of thing on each.
+        w.box(a + .07, q, y0 + .5, y1 - .27, .05, .1, 'soot', .01)
         for i in range(5):
-            w.box(a + .1, q - .02, y0 + .24 + i * .085, y0 + .29 + i * .085, .03, .08, mat, .01)
-        w.box(q + .06, c - .08, y0 + .24, y0 + .62, .02, .08, 'dark', .015)
-        self.hatch(w, a + .1, c - .1, y0 + .66, y0 + .70, 'ink', .12, .052)
+            y = y0 + .56 + i * (y1 - y0 - .78) / 5
+            w.box(a + .1, q - .03, y, y + .015, .035, .07, 'steel', 0)
+            for j in range(5):
+                t = a + .15 + j * (q - a - .26) / 4
+                w.tube((t, y + .015, .055), (t, y + .155, .055), .033, paint[i * 3 if j % 4 else i * 3 + 1], n=8)
+        w.box(a + .1, q - .03, y1 - .295, y1 - .28, .025, .05, light, 0)
+        # The screen and what is under it: a slot for the card, three keys, slits for the air.
+        w.box(q + .05, c - .07, y0 + 1.15, y0 + 1.55, .05, .08, 'dark', .01)
+        w.box(q + .08, c - .1, y0 + 1.3, y0 + 1.5, .045, .06, 'cyan', 0)
+        w.box(q + .09, c - .11, y0 + 1.2, y0 + 1.225, .042, .06, 'amber', 0)
+        w.box(q + .08, c - .1, y0 + .92, y0 + 1.08, .055, .08, 'steel', .008)
+        w.box(q + .11, c - .13, y0 + .99, y0 + 1.005, .050, .06, 'black', 0)
+        for i in range(6):
+            w.box(q + .07, c - .09, y0 + .24 + i * .085, y0 + .28 + i * .085, .055, .09, 'soot', .006)
+        # The hatch where the thing falls, danger marks over it.
+        w.box(a + .1, q - .06, y0 + .18, y0 + .42, .05, .08, 'black', .01)
+        self.hatch(w, a + .1, q - .03, y0 + .445, y0 + .485, 'ink', .12, .062)
 
     # ---- lamps and things
+
+    def shells(self, w, t0, t1, n, y=0.0, deep=.58, mat='orange', frame='steel'):
+        """Moulded seats side by side against a wall: each a bent shell, a bent tube between two of them, as in the train of Lorville."""
+        q = deep / .585
+        prof = [(-.565, .330), (-.585, .365), (-.585, .415), (-.565, .443), (-.53, .456), (-.46, .454), (-.36, .448), (-.27, .454), (-.21, .482), (-.176, .55), (-.15, .65), (-.125, .80), (-.105, .895), (-.08, .930), (-.045, .930), (-.02, .895)]
+        P = np.array([(d * q, v) for d, v in prof])
+        T = np.gradient(P, axis=0)
+        N = np.stack([-T[:, 1], T[:, 0]], 1) / np.linalg.norm(T, axis=1, keepdims=True)
+        w.box(t0 + .03, t1 - .03, y + .12, y + .41, -deep * .80, -.0, 'dark', .02)
+        w.box(t0 + .02, t1 - .02, y + .41, y + .90, -.055, .0, 'dark', .01)
+        for i in range(n):
+            a, b = t0 + (t1 - t0) * i / n + .014, t0 + (t1 - t0) * (i + 1) / n - .014
+            net = []
+            for (d, v), (nd, nv) in zip(P, N):
+                row = [w.p((a + b) / 2 + (b - a) / 2 * u, y + v + nv * .022 * u ** 4, d + nd * .022 * u ** 4) for u in np.linspace(-1, 1, 7)]
+                net.append(row if w.right > 0 else row[::-1])
+            self.sheet(net, mat)
+        for i in range(n + 1):
+            t = t0 + (t1 - t0) * i / n
+            L = [(-.47 * q, .10), *[(d + nd * .012, v + nv * .012) for (d, v), (nd, nv) in zip(P[::2], N[::2])], (-.012, .86)]
+            for (d0, v0), (d1, v1) in zip(L, L[1:]):
+                w.tube((t, y + v0, d0), (t, y + v1, d1), .0135, frame, n=8, caps=False)
 
     def flood(self, p, to, size=.34, mat='cold', stem=None):
         """A flood lamp's body at p that looks at `to`; stem: where its bracket holds."""

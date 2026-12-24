@@ -14,12 +14,13 @@
 //   c-dep     the board of departures: {text, sub: rows «time~where~pad~state» with «|» between them}
 //   c-jobs    the head of the contract board: {text, sub: rows «what~where» with «|» between them}
 //   c-news    a wide screen in a room: {text, sub}
+//   c-way     the lit strip over a train's door: {text: the stop one is at, sub: the stops of the line with «|» between them}
 //   c-sheet   a paper sheet on the wall of a flat: {text, sub, tag: which picture; 'words': the text alone}, painted as the lamp over it lights it
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 const BLACK = '#0d0c0a', YELLOW = '#dd9a22', WHITE = '#e9e2d3', DIM = '#b39f78', RED = '#ff6a35';
 
 /** The styles as lorville.mjs knows them: background, letters, the smaller line, a frame. */
-export const CITY_SIGNS = Object.fromEntries(['c-name', 'c-board', 'c-food', 'c-menu', 'c-poster', 'c-shop', 'c-led', 'c-lines', 'c-dep', 'c-jobs', 'c-news', 'c-sheet'].map((k) => [k, [BLACK, WHITE, DIM, null]]));
+export const CITY_SIGNS = Object.fromEntries(['c-name', 'c-board', 'c-food', 'c-menu', 'c-poster', 'c-shop', 'c-led', 'c-lines', 'c-dep', 'c-jobs', 'c-news', 'c-sheet', 'c-way'].map((k) => [k, [BLACK, WHITE, DIM, null]]));
 /** Pixels in a metre: these are read from nearer than the rest. */
 export const CITY_PX = 300;
 
@@ -309,6 +310,28 @@ const PAINT = {
     g.fillStyle = 'rgba(8,5,3,0.62)';
     for (let x = 0; x < w; x += q) g.fillRect(x, 0, Math.max(1, q * 0.3), h);
     for (let y = 0; y < h; y += q) g.fillRect(0, y, w, Math.max(1, q * 0.3));
+  },
+  'c-way'(g, w, h, s) {
+    // A milky lightbox in a yellow frame: the line in black with a bend before each stop, the stop one stands at in yellow.
+    const f = g.createLinearGradient(0, 0, 0, h); f.addColorStop(0, '#fff3d6'); f.addColorStop(1, '#f2d9a6');
+    g.fillStyle = YELLOW; g.fillRect(0, 0, w, h);
+    const e = h * 0.07; g.fillStyle = f; cut(g, e, e, w - 2 * e, h - 2 * e, h * 0.16, [1, 0, 1, 0]); g.fill();
+    g.fillStyle = BLACK; cut(g, e * 2, e * 2, h * 1.7, h - 4 * e, h * 0.12, [1, 0, 1, 0]); g.fill();
+    g.save(); g.translate(h * 0.60, h * 0.5); MARK.train(g, h * 0.62, YELLOW, BLACK); g.restore();
+    words(g, '1', h * 1.36, h * 0.53, h * 0.62, h * 0.5, WHITE, {weight: 900, align: 'center'});
+    const all = s.sub.split('|'), x0 = h * 2.5, x1 = w - h * 1.0, y = h * 0.66, up = h * 0.17;
+    const at = all.map((_, i) => x0 + (x1 - x0) * (i + 0.18) / (all.length - 0.42));
+    g.strokeStyle = BLACK; g.lineWidth = h * 0.065; g.lineJoin = 'round'; g.beginPath(); g.moveTo(h * 1.95, y + up * 0.7);
+    for (const x of at) { g.lineTo(x - h * 0.62, y + up * 0.7); g.lineTo(x - h * 0.36, y); g.lineTo(x + (x1 - x0) * 0.27, y); g.lineTo(x + (x1 - x0) * 0.27 + h * 0.2, y + up * 0.7); }
+    g.lineTo(w - h * 0.62, y + up * 0.7); g.stroke();
+    arrow(g, w - h * 0.50, y + up * 0.7, h * 0.30, '>', BLACK);
+    all.forEach((t, i) => {
+      const me = t === s.text;
+      g.fillStyle = BLACK; g.beginPath(); g.arc(at[i], y, h * (me ? 0.165 : 0.12), 0, 7); g.fill();
+      g.fillStyle = me ? '#ff9a1e' : '#fff3d6'; g.beginPath(); g.arc(at[i], y, h * (me ? 0.105 : 0.06), 0, 7); g.fill();
+      words(g, t.toUpperCase(), at[i] - h * 0.12, h * 0.32, h * 0.24, (x1 - x0) * 0.42, BLACK, {weight: me ? 900 : 700, space: 0.03});
+      if (me) words(g, 'ВЫ ЗДЕСЬ', at[i] + h * 0.30, y + h * 0.13, h * 0.13, h * 1.4, BLACK, {weight: 700, space: 0.06});
+    });
   },
   'c-lines'(g, w, h, s) {
     // A yellow box of light over the whole wall: arrows at both sides, two framed pictures, a black foot with the way.

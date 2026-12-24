@@ -439,7 +439,7 @@ def strelka():
     for q in blocks:
         x0, y0, z0, x1, y1, z1 = q
         if (x0, z0) == (21, -100):
-            # The stop of the line hangs here (make_stop.py): the wall is under it and over it.
+            # The stop of the line hangs here (make_perron.py): the wall is under it and over it.
             m.box((x0, y0 - 30, z0), (x1, -1.35, z1), 'm_hull', .4)
             m.box((x0, 5.6, z0), (x1, y1, z1), 'm_hull', .4)
             m.clad((x0, 5.6, z0, x1, y1, z1), ('-z',), ribs=11, band=19, lamps=2, y0=6)

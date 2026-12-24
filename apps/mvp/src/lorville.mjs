@@ -673,7 +673,7 @@ export function buildLorville(place, group, batch, detailBatch, colliders, detai
     if (d.kind === 'masses') buildMasses(d, group, {curved: true, depth: true});
     if (d.kind === 'steam') buildSteam(d.list, group);
     if (d.kind === 'metro') buildMetro(d, group, animated);
-    if (d.kind === 'line') anchors.line = buildLine(d, group, anchors.kits.filter((k) => k.name === 'stop'));
+    if (d.kind === 'line') anchors.line = buildLine(d, group, anchors.kits.filter((k) => k.name === 'perron'));
     if (d.kind === 'traffic') buildTraffic(d, group, animated);
     if (d.kind === 'billboards') buildBillboards(d.list, group);
     buildWalk(d, group, detail, animated, anchors);

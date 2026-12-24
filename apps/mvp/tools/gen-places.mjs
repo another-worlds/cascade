@@ -343,7 +343,9 @@ const [COURT, WELL, MARKET, CROSS, TERMINAL, CUSTOMS, BERTH_1, HOUSE] = ['court'
 const HOME = JSON.parse(readFileSync(resolve(here, '../models/home.json'), 'utf8'));
 // The line round the port and its stops (showcase stage 10): the way is kept clear, the stops are boxes with rooms.
 const {comment: _, ...LINE} = JSON.parse(readFileSync(resolve(here, '../models/line.json'), 'utf8'));
+// A stop: the station's halts are STOP, the city's stops PERRON (city stage 8).
 const STOP = JSON.parse(readFileSync(resolve(here, '../models/stop.json'), 'utf8'));
+const PERRON = JSON.parse(readFileSync(resolve(here, '../models/perron.json'), 'utf8'));
 // The ring of the main station, its line and the quarter one walks in (showcase stage 11).
 const RING = JSON.parse(readFileSync(resolve(here, '../models/ring.json'), 'utf8')), QUARTER = JSON.parse(readFileSync(resolve(here, '../models/quarter.json'), 'utf8'));
 const DOCK = JSON.parse(readFileSync(resolve(here, '../models/dock.json'), 'utf8'));
@@ -456,9 +458,9 @@ function buildCity(rng) {
   // The stops of the line: the same box at each, its middle at the stop's point, its edge beside the car.
   const lineWay = createLine(LINE), lineTrack = Array.from({length: Math.floor(lineWay.length / 10)}, (_, i) => lineWay.pose(i * 10).p);
   const stops = lineWay.stops.map((q) => {
-    const p = lineWay.pose(q.s).p, at = [r2(p[0]), r2(p[1]), r2(p[2] - STOP.edge)];
+    const p = lineWay.pose(q.s).p, at = [r2(p[0]), r2(p[1]), r2(p[2] - PERRON.edge)];
     const put6 = ([x0, y0, z0, x1, y1, z1]) => ({min: [x0 + at[0], y0 + at[1], z0 + at[2]], max: [x1 + at[0], y1 + at[1], z1 + at[2]]});
-    return {id: q.id, name: q.name, exit: q.exit, side: q.side, at, box: put6, rooms: STOP.rooms.map((r) => ({...r, ...put6(r.box)})), inside: q.id === 'home'};
+    return {id: q.id, name: q.name, exit: q.exit, side: q.side, at, box: put6, rooms: PERRON.rooms.map((r) => ({...r, ...put6(r.box)})), inside: q.id === 'home'};
   });
   // The stop at the port stands in the strelka's side: its rooms are cut out of the rock with the walk's.
   hub.push(...stops.filter((q) => q.inside).flatMap((q) => q.rooms.map((r) => ({...r, id: `stop_${q.id}_${r.id}`}))));
@@ -468,6 +470,7 @@ function buildCity(rng) {
   for (const r of hub) if (!r.door && r.dress !== false) P.room(`city_${r.id}`, r.kind ?? 'passage', r.min, r.max, r.name ? {name: r.name} : {});
   // Below, the walls of the walk's rooms stand behind the colliders: the tower is drawn clear of them and of the rooms one only looks into.
   const nooks = Object.values(HOUSE.nooks).map(([x0, y0, z0, x1, y1, z1]) => grown([x0, Y + y0, z0], [x1, Y + y1, z1], 0.3));
+  for (const q of stops) if (q.inside) { const b = q.box(PERRON.duty); nooks.push(grown(b.min, b.max, 0.3)); }
   for (const b of carveBlock({min: [T.x0, Y, T.z0], max: [T.x1, Y + 8, T.z1]}, hub)) P.solid('mass', b.min, b.max, {hidden: true});
   for (const b of carveBlock({min: [T.x0, Y, T.z0], max: [T.x1, Y + 8, T.z1]}, [...hub.map((r) => grown(r.min, r.max, 1.2)), ...nooks])) P.solid('hab', b.min, b.max, {style: 'hab7'});
   // Above, the flat's works stand behind its colliders too; the tower's face stays whole round the windows.
@@ -507,14 +510,14 @@ function buildCity(rng) {
   const before = P.solids.length;
   for (const q of stops) {
     const open = q.rooms, id = `city_stop_${q.id}`;
-    for (const b of [...STOP.blocks, ...(q.inside ? [] : [STOP.body])].map(q.box)) for (const c of carveBlock(b, open.concat(q.inside ? hub : []))) P.solid('mass', c.min, c.max, {hidden: true});
+    for (const b of [...PERRON.blocks, ...(q.inside ? [] : [PERRON.body])].map(q.box)) for (const c of carveBlock(b, open.concat(q.inside ? hub : []))) P.solid('mass', c.min, c.max, {hidden: true});
     if (!q.inside) for (const r of open) if (!r.door) P.room(`${id}_${r.id}`, r.kind, r.min, r.max, {name: `${r.name} · ${q.name}`});
     P.floor(`${id}_floor`, q.at[0] - 24, q.at[2], q.at[0] + 17, q.at[2] + 7.2, q.at[1]);
     // The glass before the cars, with a gap at each door (the doors: src/tram.mjs), and the wall over them.
-    const cuts = [-17.6, ...STOP.doors.flatMap((x) => [x - STOP.door_w / 2, x + STOP.door_w / 2]), 17.6];
-    for (let i = 0; i < cuts.length; i += 2) { const b = q.box([cuts[i], 0, -0.06, cuts[i + 1], STOP.door_h, 0.02]); P.solid('glass', b.min, b.max, {id: `${id}_glass_${i / 2}`, hidden: true}); }
-    { const b = q.box([-17.6, STOP.door_h, -0.06, 17.6, 5.5, 0.02]); P.solid('glass', b.min, b.max, {hidden: true}); }
-    for (const t of [...STOP.things, ...STOP.lookout]) { const b = q.box(t.box); P.solid('thing', b.min, b.max, {hidden: true}); }
+    const cuts = [-17.6, ...PERRON.doors.flatMap((x) => [x - PERRON.door_w / 2, x + PERRON.door_w / 2]), 17.6];
+    for (let i = 0; i < cuts.length; i += 2) { const b = q.box([cuts[i], 0, -0.06, cuts[i + 1], PERRON.door_h, 0.02]); P.solid('glass', b.min, b.max, {id: `${id}_glass_${i / 2}`, hidden: true}); }
+    { const b = q.box([-17.6, PERRON.door_h, -0.06, 17.6, 5.5, 0.02]); P.solid('glass', b.min, b.max, {hidden: true}); }
+    for (const t of [...PERRON.things, ...PERRON.lookout]) { const b = q.box(t.box); P.solid('thing', b.min, b.max, {hidden: true}); }
     // Where nothing is behind the stop its way out is a shut door.
     if (!q.inside) { const b = q.box([11.4, 0, 6.42, 15.2, 3.4, 6.6]); P.solid('mass', b.min, b.max, {hidden: true}); }
   }
@@ -803,13 +806,13 @@ function buildCity(rng) {
       [-112.2, 28.2, 3.14, 'work', 'mechanic'], [-159.35, -6.2, 1.57, 'lean', 'coat'], [-163.35, -20.4, 1.57, 'lean', 'woman', 3.9], [-163.35, -22.9, 1.45, 'lean', 'traveller', 3.9],
     ], walk: [{a: [-123.6, -23.2], b: [-157.6, -23.2], n: 1, v: 1.1, up: 3.9}, {a: [-104, 16.75], b: [-151, 16.75], n: 1, v: 1.25}]},
     // The line: its stops first (their people take the stop's light), then the way and the cars.
-    ...stops.map((q) => ({kind: 'kit', name: 'stop', at: q.at, hide: q.inside ? ['body', 'shut'] : [], words: {stop: q.name, exit: q.exit}})),
+    ...stops.map((q) => ({kind: 'kit', name: 'perron', at: q.at, hide: q.inside ? ['body', 'shut'] : [], words: {stop: q.name, exit: q.exit}})),
     ...stops.map((q, i) => ({kind: 'people', y: q.at[1], at: q.at, stand: (i ? [
-      [-20.6, .62, 0, 'lean', 'traveller'], [-2.4, 5.98, 0, 'sit', 'stoker'], [2.9, 5.98, 0, 'sit', 'woman'], [-9.2, 4.9, 3.1, 'work', 'docker'], [9.6, 3.0, 0.4, 'tablet', 'clerk'],
+      [-20.6, .62, 0, 'lean', 'traveller'], [-2.2, 6.08, 0, 'sit', 'stoker'], [2.2, 6.08, 0, 'sit', 'woman'], [-9.5, 4.9, 3.1, 'work', 'docker'], [9.6, 3.6, 0.4, 'tablet', 'clerk'], [5.5, 7.16, -.25, 'work', 'mechanic'],
     ] : [
-      [-21.2, .62, 0, 'lean', 'coat'], [-19.9, .62, .15, 'lean', 'woman'], [-1.0, 5.98, 0, 'sit', 'traveller'], [1.6, 5.98, 0, 'sit', 'docker'], [-13.6, 6.0, 0, 'sit', 'clerk'], [-6.6, 2.2, .3, 'folded', 'mechanic'], [6.4, 2.4, -.2, 'tablet', 'coat'],
+      [-21.2, .62, 0, 'lean', 'coat'], [-19.9, .62, .15, 'lean', 'woman'], [-1.54, 6.08, 0, 'sit', 'traveller'], [1.54, 6.08, 0, 'sit', 'docker'], [-14.15, 6.08, 0, 'sit', 'clerk'], [-6.6, 2.4, .3, 'folded', 'mechanic'], [6.4, 2.6, -.2, 'tablet', 'coat'], [5.5, 7.16, -.25, 'work', 'clerk'],
     ]).map(([x, z, ...r]) => [r2(x + q.at[0]), r2(z + q.at[2]), ...r]), walk: []})),
-    {kind: 'line', ...LINE, stops: LINE.stops.map((s, i) => ({...s, origin: stops[i].at})), stop: {doors: STOP.doors, w: STOP.door_w, h: STOP.door_h, edge: STOP.edge, boards: STOP.boards, map: STOP.map}},
+    {kind: 'line', ...LINE, stops: LINE.stops.map((s, i) => ({...s, origin: stops[i].at})), stop: {doors: PERRON.doors, w: PERRON.door_w, h: PERRON.door_h, glass: PERRON.glass, edge: PERRON.edge, boards: PERRON.boards, map: PERRON.map}},
     {kind: 'billboards', list: [
       {id: 'rings', pos: [78.5, Y + 44, 5.6], facing: [0, 0, -1], w: 24, h: 6},
       {id: 'water', pos: [-2, Y + 52, 5.6], facing: [0, 0, -1], w: 16, h: 8},

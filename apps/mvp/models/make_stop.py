@@ -1,6 +1,10 @@
-"""A stop of the line «Кольцо 1», built and lit in Blender (stage 10).
+"""The first stop of the line «Кольцо 1» (stage 10), now a store of shapes: make_halt.py builds the station's halts with them.
+
+The city's own stop is made anew by make_perron.py (city stage 8). Run alone,
 
     blender --background --factory-startup --python apps/mvp/models/make_stop.py -- [grey|draft|final]
+
+still writes the old stop's files; no page reads them.
 
 A steel box hung on a wall over the drop: a platform 34 m long behind glass
 doors, a lookout under the open sky at its end. The same box stands at every
