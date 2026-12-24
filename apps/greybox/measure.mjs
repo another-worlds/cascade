@@ -143,7 +143,7 @@ let src = mods[mods.length - 1][1]
 // Modules beside the page (ADR 0030) are imported at the top of the wrapper, next to this file.
 const near = src.match(/^import .* from '\.\/[^']+\.mjs';$/gm) || [];
 for (const line of near) src = src.replace(line, '');
-const tmp = path.join(path.dirname(fileURLToPath(import.meta.url)), '.measure-page.mjs');
+const tmp = path.join(path.dirname(fileURLToPath(import.meta.url)), `.measure-page-${process.pid}.mjs`); // two measures may run side by side
 fs.writeFileSync(tmp, `${near.join('\n')}\nexport default async function(THREE, init, Demo, DayWorld, ServiceHall) {\n${src}\n}\n`);
 const page = (await import(pathToFileURL(tmp).href + '?' + Date.now())).default;
 const t0 = performance.now();

@@ -18,6 +18,7 @@
 //!
 //! All numbers are design placeholders for the greybox.
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -433,8 +434,10 @@ pub struct Day {
     pub money: BTreeMap<Account, i64>,
     /// Hangar Т-3 with «Стриж» in it: one core with the day (ADR 0027 in ADR 0030).
     pub hall: service::Hall,
+    /// Shared, not copied: every command is tried on a copy of the day, and a
+    /// copied journal made a long day cost the square of its length.
     #[serde(skip)]
-    journal: Vec<Command>,
+    journal: Arc<Vec<Command>>,
 }
 
 fn refuse<T>(text: impl Into<String>) -> Result<T> {
@@ -533,7 +536,7 @@ impl Day {
                 (Account::Station, 500),
             ]),
             hall: service::Hall::new(),
-            journal: Vec::new(),
+            journal: Arc::default(),
         }
     }
 
@@ -649,8 +652,8 @@ impl Day {
     pub fn apply(&mut self, command: Command) -> Result<()> {
         let mut next = self.clone();
         next.step(command)?;
-        next.journal.push(command);
         *self = next;
+        Arc::make_mut(&mut self.journal).push(command);
         Ok(())
     }
 
