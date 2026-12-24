@@ -6,9 +6,11 @@ No one else's pictures are here.
 
 | Files | What is on them |
 | --- | --- |
-| `raft-*` | variant A of the platform, «Подвесная» |
+| `train-*` | version 2, 24.12: the dense train |
+| `dock-*` | version 2: the dense port; the wall round it is only a sketch |
+| `raft-*` | version 1: variant A of the platform, «Подвесная» |
 | `barge-*` | variant B, «Палуба», and its way |
 | `way-*` | the way of variant A over the rift |
-| `port-*` | the port's station; the wall round it is only a sketch |
+| `port-*` | version 1: the port's station; the wall round it is only a sketch |
 | `steps-*` | the station «Ступени»; the wall round it is only a sketch |
 | `fit-*` | the try-on: the samples over today's city, on the page of the samples only |
