@@ -1,6 +1,6 @@
 # Кадры витрины: починка руками, модели
 
-Status: pictures of the first machine mended by hand, the cooling of the rover, after Alex's first play; all are taken on a bench (headless Chromium), not in the game. Our own pictures only. The earlier ones, with the box and the outer sockets, are in the history, commit `957db39e`. Index: [../README.md](../README.md).
+Status: pictures of the first machine mended by hand, the cooling of the rover, after Alex's first play, and the jack with its tool box; 01 to 13 are taken on a bench (headless Chromium), 14 to 16 in the game by the robots, on a separate copy with the models wired in. Our own pictures only. The earlier ones, with the box and the outer sockets, are in the history, commit `957db39e`. Index: [../README.md](../README.md).
 
 - [01-shut.jpg](01-shut.jpg) — узел закрыт и исправен: гнёзд, жёлтого и синего снаружи нет
 - [02-panel.jpg](02-panel.jpg) — крыло поднято, под ним панель диагностики, щупы в гнёздах А и Б
@@ -12,3 +12,9 @@ Status: pictures of the first machine mended by hand, the cooling of the rover, 
 - [08-rack.jpg](08-rack.jpg) — держатель оружия над стеклом; вместо оружия серый брусок
 - [09-case.jpg](09-case.jpg) — кейс закрытый и раскрытый
 - [10-nests.jpg](10-nests.jpg) — гнёзда запасных пустые: у каждой детали своя форма
+- [11-jack.jpg](11-jack.jpg) — домкрат: опущен и поднят, рычаг внизу
+- [12-toolbox.jpg](12-toolbox.jpg) — ящик инструментов «Рыси» открыт: домкрат в ложементах, ключ под крышкой
+- [13-toolbox-shut.jpg](13-toolbox-shut.jpg) — ящик закрыт, в цвет машины
+- [14-game-probes.jpg](14-game-probes.jpg) — в игре: щупы под крышкой, под прицелом светится одна панель
+- [15-game-jack.jpg](15-game-jack.jpg) — в игре: «Вол» стоит на домкрате
+- [16-game-cab.jpg](16-game-cab.jpg) — в игре: кейс между сиденьями, с места водителя
