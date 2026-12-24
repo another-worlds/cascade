@@ -36,15 +36,15 @@ const die = (text) => { console.error(`check: ${text}`); process.exit(2); };
 for (const k of Object.keys(opt)) if (!['list', 'since', 'again', 'dist'].includes(k)) die(`no such option --${k}`);
 
 // A bot that nobody wrote into the table would never be played.
-for (const f of readdirSync(TOOLS)) if (/^(route|story|raid)[\w-]*\.mjs$/.test(f) && !/-kit\.mjs$|^raid-road/.test(f) && !BOTS[f.slice(0, -4)]) die(`${f} has no line in scripts/checks.mjs`);
+for (const f of readdirSync(TOOLS)) if (/^(route|story|raid|check|jumps|wrist)[\w-]*\.mjs$/.test(f) && !/-kit\.mjs$|^check-air/.test(f) && !BOTS[f.slice(0, -4)]) die(`${f} has no line in scripts/checks.mjs`);
 
 // ---------- what changed ----------
 
 const git = (...a) => execFileSync('git', ['-c', 'core.quotepath=off', ...a], {cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28}).split('\n').filter(Boolean);
+/** What is not committed, and what the commits touched that no remote branch holds; a merge counts by what it changed itself. */
 function changed() {
-  let base = opt.since;
-  if (!base) { const own = git('rev-list', 'HEAD', '--not', '--remotes'); base = own.length ? `${own.at(-1)}^` : 'HEAD'; }
-  return [...new Set([...git('diff', '--name-only', base), ...git('ls-files', '--others', '--exclude-standard')])];
+  const own = opt.since ? git('diff', '--name-only', opt.since) : [...git('log', '--cc', '--format=', '--name-only', 'HEAD', '--not', '--remotes'), ...git('diff', '--name-only', 'HEAD')];
+  return [...new Set([...own, ...git('ls-files', '--others', '--exclude-standard')])];
 }
 
 // ---------- the bots to play ----------
@@ -79,7 +79,12 @@ function choose(files) {
     const game = files.filter((f) => GAME.test(f));
     for (const f of game) {
       const tool = /^apps\/mvp\/tools\/([\w-]+)\.mjs$/.exec(f)?.[1];
-      if (tool && BOTS[tool]) { add(tier === 'quick' && BOTS[tool].quick ? `${tool}:${BOTS[tool].quick}` : tool, 'the bot itself'); continue; }
+      if (tool && BOTS[tool]) { add(tool, 'the bot itself'); continue; }
+      if (tool) {
+        // A helper of bots plays with those that take it in; one of nearly all of them is shared by all.
+        const users = Object.keys(BOTS).filter((b) => closure(join(TOOLS, `${b}.mjs`)).has(join(ROOT, f)));
+        if (users.length < 8) { for (const b of users) add(tier === 'quick' ? EVERY.find((e) => e.split(':')[0] === b) ?? b : b, `takes in ${tool}`); continue; }
+      }
       const areas = AREAS.filter((a) => a.files.test(f));
       // A file that no area names is shared by all: then one bot of every system plays.
       if (!areas.length) for (const id of EVERY) add(id, `shared: ${f}`);
@@ -103,7 +108,11 @@ mkdirSync(join(SHARED, 'slots'), {recursive: true}); mkdirSync(join(SHARED, 'pas
 for (const f of readdirSync(join(SHARED, 'passed'))) { const at = join(SHARED, 'passed', f); try { if (Date.now() - statSync(at).mtimeMs > 14 * 864e5) rmSync(at); } catch { /* another session was faster */ } }
 const held = new Set();
 process.on('exit', () => { for (const f of held) rmSync(f, {force: true}); });
-async function slot() {
+/** The heaviest of ours that waits gets the next free slot: a long bot started last would hold up the end. */
+const waiting = []; let serving = false;
+const slot = (weight) => new Promise((ok) => { waiting.push({weight, ok}); waiting.sort((a, b) => b.weight - a.weight); serve(); });
+async function serve() { if (serving) return; serving = true; while (waiting.length) { const free = await take(); waiting.shift().ok(free); } serving = false; }
+async function take() {
   for (;;) {
     // A page takes about a gigabyte: with less than three free nobody starts one more.
     if (freemem() > 3e9 || !held.size) for (let i = 0; i < SLOTS; i++) {
@@ -118,7 +127,7 @@ async function slot() {
 
 // ---------- running ----------
 
-const PATH = [dirname(process.execPath), process.env.PATH ?? process.env.Path].join(delimiter), kids = new Set(), rows = [];
+const PATH = [dirname(process.execPath), process.env.PATH ?? process.env.Path].join(delimiter), kids = new Set(), rows = [], spent = {};
 const end = () => { for (const p of kids) try { WIN ? execFileSync('taskkill', ['/pid', String(p.pid), '/t', '/f'], {stdio: 'ignore'}) : p.kill('SIGKILL'); } catch { /* gone */ } };
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { end(); process.exit(130); });
 function run(id, cmd, argv, {cwd = ROOT, env = {}, limit = 1800, out = null} = {}) {
@@ -132,7 +141,7 @@ function run(id, cmd, argv, {cwd = ROOT, env = {}, limit = 1800, out = null} = {
     const hear = (d) => { file.write(d); if (out) text += d; };
     p.stdout.on('data', hear); p.stderr.on('data', (d) => file.write(d));
     p.on('error', (e) => { file.write(String(e)); });
-    p.on('close', (code) => { clearTimeout(timer); kids.delete(p); file.end(() => done({id, ok: code === 0 && !late, late, s: secs(at), log, text})); });
+    p.on('close', (code) => { clearTimeout(timer); kids.delete(p); spent[id] = secs(at); file.end(() => done({id, ok: code === 0 && !late, late, s: secs(at), log, text})); });
   });
 }
 /** The lines of a log that say what is wrong. */
@@ -169,16 +178,18 @@ function closure(file, seen = new Set()) {
 }
 const passed = (key) => !opt.again && existsSync(join(SHARED, 'passed', key));
 const remember = (key, id) => writeFileSync(join(SHARED, 'passed', key), `${new Date().toISOString()} ${id}\n`);
-async function once(id, key, job) {
-  if (passed(key)) { rows.push({id, ok: true, kept: true, s: 0}); return; }
-  const free = await slot();
-  try { const r = tell(await job()); if (r.ok) remember(key, id); } finally { free(); }
+async function once(id, key, job, say = tell, weight = 1e4) {
+  if (passed(key)) { const r = {id, ok: true, kept: true, s: 0}; rows.push(r); return r; }
+  const free = await slot(weight);
+  try { const r = say(await job()); if (r.ok) remember(key, id); return r; } finally { free(); }
 }
 
 // ---------- the checks ----------
 
 /** How the core is built for its tests; the checks of overflow and of asserts stay on. */
 const TEST = {CARGO_PROFILE_TEST_OPT_LEVEL: '1', CARGO_PROFILE_TEST_DEBUG: 'line-tables-only', CARGO_PROFILE_TEST_LTO: 'off'};
+/** The core for the browser, optimised as always, but built in pieces: 28 s after a change, not 65. */
+const AGAIN = {CARGO_PROFILE_RELEASE_INCREMENTAL: 'true', CARGO_PROFILE_RELEASE_LTO: 'off'};
 const lint = async (id, cmd, argv) => tell(await run(id, cmd, argv));
 async function core() {
   const b = await run('core-build', 'cargo', ['test', '--all', '--no-run', '--message-format=json'], {out: true, env: TEST});
@@ -200,11 +211,13 @@ let built = null;
 const page = () => (built ??= build());
 async function build() {
   if (opt.dist) return resolve(String(opt.dist));
-  const wasm = await run('core-wasm', 'cargo', ['build', '-p', 'cascade-web', '--release', '--target', 'wasm32-unknown-unknown']);
+  // A folder of its own: neither the tests nor a build by hand wait for it. `full` plays the core as it is shown.
+  const target = join(OUT, 'wasm');
+  const wasm = await run('core-wasm', 'cargo', ['build', '-p', 'cascade-web', '--release', '--target', 'wasm32-unknown-unknown'], {env: {CARGO_TARGET_DIR: target, ...(tier === 'full' ? {} : AGAIN)}});
   if (!wasm.ok) { tell(wasm); return null; }
   const dist = join(OUT, 'dist'), mvp = join(ROOT, 'apps/mvp');
   rmSync(dist, {recursive: true, force: true}); mkdirSync(dist, {recursive: true});
-  const bind = await run('core-bindgen', 'wasm-bindgen', [join(ROOT, 'target/wasm32-unknown-unknown/release/cascade_web.wasm'), '--target', 'web', '--no-typescript', '--out-dir', join(dist, 'pkg')]);
+  const bind = await run('core-bindgen', 'wasm-bindgen', [join(target, 'wasm32-unknown-unknown/release/cascade_web.wasm'), '--target', 'web', '--no-typescript', '--out-dir', join(dist, 'pkg')]);
   if (!bind.ok) { tell(bind); return null; }
   if (!await modules('mvp')) return null;
   try {
@@ -217,12 +230,19 @@ async function build() {
 async function bots(list) {
   const dist = await page();
   if (!dist) return;
-  const bytes = hashOf(dist);
-  await Promise.all(list.map(async (b) => {
+  const bytes = hashOf(dist), one = (b, say, weight = b.s) => {
     const def = BOTS[b.bot], id = b.parts ? `${b.bot}:${b.parts.join(',')}` : b.bot, file = join(TOOLS, `${b.bot}.mjs`), key = !b.parts ? [] : def.ways?.[b.parts[0]]?.slice(1) ?? [`--${def.key ?? 'only'}=${b.parts.join(',')}`];
-    const own = [...closure(file)].map((f) => readFileSync(f));
-    const argv = [file, dist, ...(def.place ? [] : [join(OUT, 'bots', id.replace(/[^\w.-]+/g, '_')), '--node', '--shots=0']), ...(def.args ?? []), ...key];
-    await once(id, sha('bot', bytes, process.version, argv.slice(3).filter((a) => a.startsWith('--')).join(' '), b.bot, ...own), () => run(id, process.execPath, argv, {env: {NOBROWSER: '1'}, limit: Math.max(180, b.s * 5)}));
+    const how = [...(def.place ? [] : ['--node', '--shots=0']), ...(def.args ?? []), ...key];
+    const argv = [file, dist, ...(def.place ? [] : [join(OUT, 'bots', id.replace(/[^\w.-]+/g, '_'))]), ...how];
+    return once(id, sha('bot', bytes, process.version, how.join(' '), b.bot, ...[...closure(file)].map((x) => readFileSync(x))), () => run(id, process.execPath, argv, {env: {NOBROWSER: '1'}, limit: Math.max(180, b.s * 5)}), say, weight);
+  };
+  await Promise.all(list.map(async (b) => {
+    // The first red part may cut off the ones after it: then each part plays alone.
+    if (!(b.parts?.length > 1)) return one(b, tell);
+    const r = await one(b, (x) => x);
+    if (r.ok) { if (!r.kept) rows.push(r); return; }
+    const apart = await Promise.all(b.parts.map((p) => one(play(`${b.bot}:${p}`, b.why), tell, 1e3)));
+    if (apart.every((x) => x.ok)) tell(r);
   }));
 }
 /** The first day by the route bot, the day of the late station, the hangar: as CI plays them. */
@@ -265,6 +285,6 @@ await Promise.all(jobs);
 const red = rows.filter((r) => !r.ok), fresh = red.filter((r) => !r.old), bad = tier === 'full' ? red : fresh, kept = rows.filter((r) => r.kept).length;
 // Only a whole run of a committed state is worth remembering.
 if (tier === 'full' && !opt.dist && !git('status', '--porcelain').length) { const reds = {}; for (const r of red) (reds[group(r.id)] ??= []).push(...r.why.map(plain)); writeFileSync(join(REDS, git('rev-parse', 'HEAD')[0]), JSON.stringify(reds, null, 1)); }
-writeFileSync(join(OUT, 'last.json'), JSON.stringify({tier, s: secs(), rows: rows.map(({id, ok, old, kept, s}) => ({id, ok, old, kept, s}))}, null, 1));
+writeFileSync(join(OUT, 'last.json'), JSON.stringify({tier, s: secs(), spent, rows: rows.map(({id, ok, old, kept, s}) => ({id, ok, old, kept, s}))}, null, 1));
 console.log(`${bad.length ? 'RED' : red.length ? 'GREEN for this change' : 'GREEN'} check ${tier}: ${rows.length - red.length} of ${rows.length} passed${kept ? `, ${kept} of them on this very build before` : ''}${red.length > fresh.length ? `, ${red.length - fresh.length} old red (of ${known.slice(0, 8)})` : ''}, ${secs()} s`);
 process.exit(bad.length ? 1 : 0);

@@ -8,21 +8,22 @@
 // BOTS   every bot with its parts and their seconds on the owner's PC (taken
 //        2026-12-24, eight at a time); OPEN is the start of the page. The
 //        seconds only give the order, the grouping and the time limit (five
-//        times as long). `single`: takes one part at a time; `key`: how a part
-//        is named, `only` if not said; `ways`: runs with arguments of their own,
-//        [seconds, ...arguments]; with `s` a bot has a run from end to end;
-//        `place`: a check of a place, it writes no report.
+//        times as long). `single`: takes one part at a time, or its parts lean
+//        on each other; `key`: how a part is named, `only` if not said; `ways`:
+//        runs with arguments of their own, [seconds, ...arguments]; with `s` a
+//        bot has a run from end to end; `place`: a check of a place, it writes
+//        no report.
 // check.mjs refuses to start when a bot of apps/mvp/tools has no line here.
 
 export const EVERY = [
   'route-map:home', // the first: the start of the day, the page opens without errors
-  'route-hands:pack', 'route-touch:canteen', 'route-forge:fit', 'route-gunkit:fold', 'route-cargo:yard', 'route-labour:planter',
-  'route-law:hush', 'route-caught:office', 'raid-road:help', 'route-trade:water', 'route-shift:shift', 'route-pump:valve', 'route-locks:hand',
+  'route-hands:pack', 'route-touch:canteen', 'route-forge:fit', 'route-gunkit:fold', 'route-cargo:yard', 'route-labour:planter', 'route-shops:sell', 'route-stores:town',
+  'route-law:hush', 'route-watch:court', 'route-caught:office', 'raid-road:help', 'route-trade:water', 'route-shift:shift', 'route-pump:valve', 'route-locks:hand',
   'route-aboard:galley', 'route-ship:start', 'route-near:sound', 'wrist-check:pages', 'route-fight:death', 'route-work:freight', 'jumps',
 ];
 
 /** What the page of the game is made of, and the bots; the rest of the core is the greybox's. */
-export const GAME = /^apps\/mvp\/(?:src|models|tools)\/.*(?<!\.(?:md|py))$|^apps\/mvp\/(?:index\.html|package)|^crates\/cascade-core\/(?:src\/(?:mvp|split|lib)|data\/)|^crates\/cascade-web\/src\/(?:mvp|lib)|^Cargo\./;
+export const GAME = /^apps\/mvp\/(?:src|models|vehicles|tools)\/.*(?<!\.(?:md|py))$|^apps\/mvp\/(?:index\.html|package)|^crates\/cascade-core\/(?:src\/(?:mvp|split|lib)|data\/)|^crates\/cascade-web\/src\/(?:mvp|lib)|^Cargo\./;
 /** The grey page of the first day and its core: a closed stage, played only when touched. */
 export const GREYBOX = /^apps\/greybox\/.*\.(?:m?js|html)$|^crates\/cascade-(?:core|web)\/src\/(?!mvp)[^/]+\.rs$/;
 
@@ -34,10 +35,14 @@ export const AREAS = [
   {id: 'life aboard', files: re('region/aboard', 'hab'), quick: ['route-aboard:galley'], bots: ['route-aboard']},
   {id: 'bench and range', files: re('region/forge', 'region/forge'), quick: ['route-forge:fit,module'], bots: ['route-forge', 'story-forge']},
   {id: 'weapons', files: re('region/arms', 'region/arms'), quick: ['route-arms:armoury', 'route-gunkit:fold'], bots: ['route-arms', 'route-gunkit', 'route-hands:pack']},
+  {id: 'broken units', files: re('region/nodes', 'region/nodes', '^apps/mvp/vehicles/'), quick: ['check-nodes', 'route-forge:nodes'], bots: ['check-nodes', 'route-forge', 'story-convoy']},
   {id: 'folding and the small bench', files: re('region/gunkit', 'region/gunkit'), quick: ['route-gunkit'], bots: ['route-gunkit', 'route-arms:make']},
+  {id: 'shops', files: re('region/shops', 'region/shops'), quick: ['route-shops:sell'], bots: ['route-shops', 'route-arms:market']},
+  {id: 'own stores', files: re('region/stores', 'region/stores?'), quick: ['route-stores:town'], bots: ['route-stores', 'route-hands:locker']},
   {id: 'containers', files: re('region/(?:tare|net/(?:crates|piles))', 'region/tare'), quick: ['route-cargo:yard'], bots: ['route-cargo']},
   {id: 'work at machines', files: re('region/(?:labour|machine)', 'region/labour'), quick: ['route-labour:planter'], bots: ['route-labour', 'story-forge']},
   {id: 'law', files: re('region/law', 'region/law'), quick: ['route-law:hush,desk'], bots: ['route-law', 'route-amends', 'story-prison:led']},
+  {id: 'what a place sees', files: re('region/watch', 'region/watch'), quick: ['route-watch:court'], bots: ['route-watch', 'route-law:hush,shoot', 'route-arms:raid']},
   {id: 'prison', files: re('region/prison', 'region/prison'), quick: ['route-caught:office'], bots: ['route-caught', 'story-prison', 'route-labour:prison']},
   {id: 'network and trade', files: re('region/net', 'region/net'), quick: ['route-trade:water'], bots: ['route-trade', 'story-water']},
   {id: 'squads', files: re('region/squads', 'region/squads|guard'), quick: ['raid-road:help'], bots: ['raid-road', 'story-convoy', 'route-arms:raid']},
@@ -59,6 +64,7 @@ export const AREAS = [
 export const OPEN = 9;
 export const BOTS = {
   'check-bodies': {s: 80, place: true},
+  'check-nodes': {s: 5, place: true},
   'check-plates': {s: 6, place: true},
   'check-seen': {s: 9, place: true},
   'gen-furniture': {s: 1, place: true, args: ['--check']},
@@ -71,10 +77,10 @@ export const BOTS = {
   'route-cargo': {parts: {gun: 4, hand: 8, yard: 15, give: 11, hard: 6, seal: 4, charge: 4, rack: 33, jobs: 49, bag: 117, cold: 115}},
   'route-caught': {parts: {showers: 28, office: 30, hall: 38, yard: 38, day: 52, road: 54, stash: 64, shaft: 67, patrol: 106}},
   'route-fight': {parts: {death: 5, pirate: 11, outpost: 20}, single: true},
-  'route-forge': {parts: {texts: 3, stand: 5, range: 9, bench: 16, pistol: 4, fit: 4, arrive: 19, ship: 4, weapon: 10, module: 17, truck: 8, garage: 10}},
+  'route-forge': {parts: {texts: 3, stand: 5, range: 9, bench: 16, pistol: 4, fit: 4, arrive: 19, ship: 4, weapon: 10, module: 17, truck: 8, garage: 10, nodes: 18}},
   'route-gunkit': {parts: {fold: 5, bench: 14}},
   'route-hands': {parts: {story: 9, pack: 2, locker: 3, tap: 4, box: 6, aside: 3, crate: 10, bed: 15}},
-  'route-labour': {parts: {planter: 4, careless: 5, stand: 5, prison: 6, press: 4, norm: 14, chain: 23}},
+  'route-labour': {parts: {planter: 4, careless: 5, stand: 5, prison: 6, press: 4, norm: 14, chain: 23}, single: true},
   'route-law': {parts: {hush: 5, desk: 3, shoot: 5, run: 23, foot: 38, theft: 57}, ways: {story: [81, '--from=story']}},
   'route-locks': {parts: {town: 1, hand: 5, curtains: 7, all: 61}},
   'route-map': {parts: {others: 3, home: 9, space: 1, moon: 1, away: 6, gate: 16}},
@@ -84,10 +90,13 @@ export const BOTS = {
   'route-seats': {parts: {train: 13, machines: 63, places: 150}},
   'route-shift': {parts: {again: 1, prize: 5, ride: 4, shift: 25}, single: true},
   'route-ship': {parts: {start: 1, corridor: 6, help: 5, hands: 4, shots: 5, struck: 5, rest: 13}},
+  'route-shops': {parts: {city: 38, station: 20, ring: 10, theft: 9, sell: 6}},
   'route-showcase': {s: 55},
+  'route-stores': {parts: {hub: 54, town: 5, city: 12}},
   'route-touch': {parts: {seats: 117, note: 2, wash: 6, canteen: 9, plant: 4, radio: 2, bell: 2, drawer: 2, dice: 5, fire: 5, knock: 5, lean: 18, beds: 37}},
   'route-town': {s: 18},
   'route-trade': {parts: {trade: 36, water: 42}, single: true},
+  'route-watch': {parts: {court: 13, aim: 8, station: 8, post: 7, frame: 6, round: 17, prison: 7, blind: 12, gate: 4}},
   'route-work': {s: 239, ways: {freight: [50, '--until=freight'], mining: [50, '--from=mining', '--until=mining'], risk: [50, '--from=risk']}},
   'story-convoy': {parts: {driver: 82, gunner: 94}, key: 'seat'},
   'story-forge': {s: 158},

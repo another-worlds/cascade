@@ -43,9 +43,23 @@ the bots it remembered, one after another. Measured on the gameplay branch (`aa7
 7. **An old red is told apart from a new one.** `full` on a committed state remembers what is
    red and why. After that `quick` and `push` fail only on what is new against the last such
    ancestor, and still name the old ones. `full` fails on any red.
-8. **A bot without a line in the table stops the command**, so none is forgotten.
-9. **The reason for `day` is gone**, the test is as it was: the journal of `Day` is shared
-   until it is written to.
+8. **Parts of a bot share one page**, for to open it is half of a short part. When such a
+   bundle is red, each of its parts plays again alone, so that the first red one hides
+   nothing. Parts that lean on each other are marked `single` in the table.
+9. **A bot without a line in the table stops the command**, so none is forgotten.
+10. **The reason for `day` is gone**, the test is as it was: the journal of `Day` is shared
+    until it is written to.
+
+## Rules for a session
+
+- After a change `node scripts/check.mjs`, before a push `push`. `full` is played by one
+  session, on the joined branch, not by each on its own.
+- GREEN is enough: nothing is played once more to be sure. The report carries the last line of
+  the command, not its logs.
+- RED is yours. «old red» is not: name it, do not mend it on the way and do not go round it.
+- A new system brings a line in `AREAS` and a short part, up to half a minute, in `EVERY`. A
+  new bot brings its line in `BOTS`. One bot tells one story; edge cases are tests of the core.
+- Bots and whole sets are started by the command, not past it: the slots are for all.
 
 ## What it is not
 
