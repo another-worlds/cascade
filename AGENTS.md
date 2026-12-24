@@ -92,20 +92,20 @@ says.
 
 Rust stable with `rustfmt`, `clippy` and `wasm32-unknown-unknown`; Node.js 22;
 `wasm-bindgen-cli` 0.2.130 for the web build. Once, with the internet:
-`cargo fetch` and `(cd apps/greybox && npm ci)`. CI runs the same checks:
+`cargo fetch` and `(cd apps/greybox && npm ci)`. One command holds the checks
+([ADR 0100](docs/decisions/0100-one-command-for-the-checks.md)):
 
 ```sh
-node scripts/check-docs.mjs
-cargo fmt --all --check
-cargo clippy --all-targets -- -D warnings
-cargo test --all
-cargo build -p cascade-web --target wasm32-unknown-unknown
-sh apps/greybox/build.sh /tmp/greybox
-(cd apps/greybox && node measure.mjs day1.html node_modules/three/build/three.module.js > /dev/null)
+node scripts/check.mjs        # after a change: what it touches
+node scripts/check.mjs push   # before a push: lint, all core tests, the touched systems whole
+node scripts/check.mjs full   # before branches are joined: everything, by one session
 cargo run -p cascade-schema   # only after a change to Passport, Fact or Kind
 ```
 
-Every `THREE.Name` in a page must be exported by `apps/greybox/three-entry.js`.
+GREEN is enough: do not repeat it, and do not start `cargo test --all` or rows of
+bots beside it. RED is yours; «old red» is not: name it. What the command says it
+did not play is not checked. A new bot needs its line in `scripts/checks.mjs`. CI
+plays the core, the lint, the documents and the grey page on every push.
 Done means: the checks pass, a new technical decision has an ADR, an exception to
 a rule is named (EX-n), and `docs/checkpoints.md` is true again.
 

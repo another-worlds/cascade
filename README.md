@@ -64,7 +64,7 @@ core later. The contract is in [`schema/`](schema).
 | `schema/` | JSON Schemas of the passport, the facts and the catalog, with examples. Generated: do not edit by hand |
 | `apps/` | The 2D view (`sim2d`), the grey 3D in the browser (`greybox`), and a Godot client (`scene3d`, not started) |
 | `docs/` | All documents: the map is [docs/README.md](docs/README.md): vision, game rules, decisions, design, lore, plans, research, tasks, checkpoints, glossary |
-| `scripts/` | `check-docs.mjs`: every document is in the map and every link resolves |
+| `scripts/` | `check.mjs`: one command for every check; `check-docs.mjs`: every document is in the map and every link resolves |
 
 ## License
 

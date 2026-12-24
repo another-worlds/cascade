@@ -28,7 +28,7 @@ visible in the greybox" and why. -->
 
 ## Checks
 
-- [ ] The checks of `AGENTS.md` that this change can break, on the newest `main`. Not run, and why:
+- [ ] `node scripts/check.mjs push` on the newest `main`, its last line. Not played, and why:
 
 ## Hot spots touched
 

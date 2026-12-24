@@ -48,6 +48,7 @@ do not build from it and do not cite it as a rule.
 | [0051](0051-every-document-in-the-repository.md) | Every Cascade document lives in the repository, in full | accepted, 2026-12-20 |
 | [0052](0052-the-planet-in-colour-at-star-citizen-scale.md) | The planet, moon, belt and station in colour, at Star Citizen's scale | accepted, 2026-12-20, on Alex's word |
 | [0055](0055-closed-documents-live-in-git.md) | Closed documents live in git history; DEPTH and PLAY are closed | accepted, 2026-12-22 |
+| [0100](0100-one-command-for-the-checks.md) | One command for the checks, three depths: after a change, before a push, before branches are joined; what is played follows from what was touched | built, not seen by Alex, 2026-12-24 |
 
 ## History (История)
 

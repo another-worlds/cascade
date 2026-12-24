@@ -52,6 +52,7 @@ tech (техника), process (процесс).
 
 | ID | Document | What it answers | Domain |
 | --- | --- | --- | --- |
+| ПВ-053 | [2026-12-24-light-checks.md](2026-12-24-light-checks.md) | How to keep the checks of a connected game light and still trust them: how fast suites, game studios and the choosing of tests work elsewhere; what we take (three depths, a table from files to bots, one short part of every system each push, a memory of what passed, slots for the machine, planted faults as the exam) and what we do not (Alex has not read it) | process | the file |
 | ПВ-039 | [2026-12-20-sc-professions.md](2026-12-20-sc-professions.md) | The MVP professions in Star Citizen's live format (Alpha 5.0, 18 Dec 2026): hauling, mining, refining, crafting, repair, interdiction, law, death; corrections to ПВ-020 and ПВ-037 (Alex has not read it) | play (also interface) |
 | ПВ-038 | [2026-12-20-planet-rendering.md](2026-12-20-planet-rendering.md) | A beautiful but light planet, moon, belt and station in the browser, and how trees and the city turn into the view from orbit (Alex has not read it) | tech (also look, play) |
 | ПВ-037 | [2026-12-20-sc-world-scale.md](2026-12-20-sc-world-scale.md) | Star Citizen as the reference for world scale: stations as small towns, quantum beacons, planets, belts, outposts, interdiction, refining, repair; with Astra's 36-frame atlas (Alex has not read it) | look (also play, tech) |
@@ -109,8 +110,8 @@ taken by the open pull requests #119 to #124.
 | play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039; also 009, 011, 023, 028, 030, 031, 032, 035, 036, 037, 038 |
 | look (облик) | 007, 008, 023, 024, 025, 030, 031, 032, 037; also 004, 006, 020, 021, 022, 027, 029, 033, 034, 038 |
 | interface (интерфейс) | 009, 026, 028; also 007, 014, 020, 021, 023, 024, 025, 027, 030, 031, 033, 039 |
-| tech (техника) | 002, 038; also 012, 034, 037 |
-| process (процесс) | 001, 005, 013, 015, 017, 018, 035, 036; also 024 |
+| tech (техника) | 002, 038; also 012, 034, 037, 053 |
+| process (процесс) | 001, 005, 013, 015, 017, 018, 035, 036, 053; also 024 |
 
 ## Other files
 
