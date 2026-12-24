@@ -355,7 +355,7 @@
         {"id": "contact", "name": "Силовой контакт", "price": 12, "s": 1.4, "bolts": 0},
         {"id": "board", "name": "Плата управления", "price": 34, "s": 1.6, "bolts": 2}], "swap": 80}
   },
-  "repair": {"from": 60, "touch_s": 1.0, "power_s": 0.5, "open_s": 0.8, "bolt_s": 0.75, "test_s": 3.0, "patch_s": 20, "patch_to": 40, "kit": {"truck": 4, "apc": 4, "rover": 3, "buggy": 2}},
+  "repair": {"from": 60, "touch_s": 1.0, "power_s": 0.5, "open_s": 0.8, "bolt_s": 0.75, "test_s": 3.0, "patch_s": 20, "patch_to": 40, "kit": 3},
   "jobs": [
     {"id": "fix_rover", "title": "Вездеход на дворе", "text": "Заказчик ждёт у ворот. Одно колесо не тянет. Найти причину и починить.", "pay": 95, "kind": "repair"},
     {

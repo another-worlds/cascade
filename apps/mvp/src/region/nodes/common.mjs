@@ -5,8 +5,10 @@
 // A mechanism's own frame: +z out of the vehicle to the person, +y up, +x to
 // the person's right, metres before its scale; the skin of the vehicle is at
 // z = 0 and hides all that is behind it. The colours mean the same on all of
-// them: red cuts the power, orange is moved by the hand, the yellow socket is
-// А, the blue one is Б.
+// them: red cuts the power, orange is moved by the hand, the socket with a
+// yellow ring is А, the one with a blue ring is Б. From outside one sees its
+// cover, a small lamp and one line of small print (`strip`), and the sign that
+// the eyes read; the sockets are under the cover (ADR 0097).
 import * as THREE from 'three';
 import {Kit, P, lathe, cyl, ring, tube, pull, circle, print, once, solid, lit, glass, FONT} from '../forge/kit.mjs';
 
@@ -39,13 +41,19 @@ export const plateOf = (w, h, cut = 0.012, x0 = 0, y0 = 0) => { const x = w / 2,
 export const slab = (k, pts, z0, z1, paint, b = 0.003, holes = []) => k.add(pull(pts, z1 - z0, b, holes), paint, {p: [0, 0, (z0 + z1) / 2]});
 /** Hexagon heads on a plane at z. */
 export const heads = (k, list, z, r = 0.007, paint = C.steel) => { for (const [x, y] of list) k.z([[0, 0], [r, 0], [r, 0.004], [r * 0.8, 0.0055], [0, 0.0055]], paint, z, [x, y], 6); };
-/** A round test socket that looks along +z, its letter over it (or beside it). */
-export function socket(k, x, y, z, b, label = [0, 0.034]) {
-  const col = b ? C.sky : C.yellow;
-  k.z([[0.007, 0.004], [0.011, 0], [0.019, 0], [0.021, 0.002], [0.021, 0.007], [0.019, 0.009], [0.009, 0.009], [0.007, 0.007], [0.007, 0.004]], col, z, [x, y], 24);
-  k.z([[0, 0], [0.0072, 0], [0.0072, 0.003], [0, 0.003]], C.brass, z, [x, y], 16);
-  if (label) k.mark(print(b ? 'Б' : 'А', {w: 64, h: 64, bg: b ? '#3f93d8' : '#f2c230', fg: b ? '#ffffff' : '#1b2024', size: 58}), 0.022, 0.022, [x + label[0], y + label[1], z + 0.0012]);
+/** The bore of a probe in a face at z that looks along +z: a thin ring tells whose it is, its letter stands beside it. A probe's tip goes to z + 0.004. */
+export function port(k, x, y, z, b, label = [0.032, 0]) {
+  k.z([[0.005, 0], [0.011, 0], [0.011, 0.003], [0.0095, 0.004], [0.005, 0.004], [0.005, 0]], C.steel, z, [x, y], 24);
+  k.z([[0.0088, 0], [0.0106, 0], [0.0106, 0.0006], [0.0088, 0.0006]], b ? C.sky : C.yellow, z + 0.004, [x, y], 24);
+  k.z([[0, 0], [0.0052, 0], [0.0052, 0.0008], [0, 0.0008]], C.bore, z - 0.0002, [x, y], 16);
+  k.mark(print(b ? 'Б' : 'А', {w: 64, h: 64, bg: '#3b4248', fg: '#e6eaed', size: 58}), 0.022, 0.022, [x + label[0], y + label[1], z + 0.0004]);
 }
+/**
+ * What the eyes read off a mechanism (`S.flow`, the core's answers in
+ * mvp-diag.json): 1 is as on a healthy machine, 0, 0.22 and 2 are what goes
+ * wrong there. `is` compares, `flicker` is a light that comes and goes.
+ */
+export const is = (v, w) => Math.abs((v ?? 1) - w) < 0.05, flicker = (t) => Math.sin(t * 7.3) + Math.sin(t * 11.9 + 1) > 0.2;
 /** A bar that a hand takes: from a to b, standing `out` before its feet. */
 export function handle(k, a, b, out, r = 0.009, paint = C.orange, foot = C.graph) {
   const q = (t, o) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t) + o];
@@ -60,39 +68,6 @@ export const flat = (g) => { const x = g.index ? g.toNonIndexed() : g; x.compute
 export const name = (k, text, w, h, p, n = 'z', o = {}) => k.mark(print(text, {w: Math.round(h * 1900 * w / h), h: Math.round(h * 1900), bg: '#cdd4d9', fg: '#1b2024', ...o}), w, h, p, n);
 /** A ring to pull by, standing in the plane of x and y. */
 export const pullRing = (k, p, r = 0.018, t = 0.0032, paint = C.orange, turn = [0, 0, 0]) => k.add(new THREE.TorusGeometry(r, t, 10, 26), paint, {p, r: turn});
-
-const shades = new Map();
-/** The table of causes: one print per machine, `wide` (three columns) or `tall` (two lines a cause). */
-export function tableMaterial(m, id, form) {
-  const key = `${id}:${form}`;
-  if (shades.has(key)) return shades.get(key);
-  if (queue) { queue.push(() => tableMaterial(m, id, form)); return solid(); }
-  const wide = form !== 'tall', c = document.createElement('canvas'), w = c.width = wide ? 1024 : 640, h = c.height = wide ? 392 : 660, g = c.getContext('2d', {willReadFrequently: true});
-  const put = (s, x, y, px, col, max = 1e9, align = 'left') => { g.font = `700 ${px}px ${FONT}`; while (g.measureText(s).width > max && px > 20) g.font = `700 ${--px}px ${FONT}`; g.fillStyle = col; g.textAlign = align; g.fillText(s, x, y); };
-  g.fillStyle = '#eef2f4'; g.fillRect(0, 0, w, h); g.fillStyle = '#26323a'; g.fillRect(0, 0, w, wide ? 92 : 104);
-  const unit = (u) => m.units.find((x) => x.id === u)?.name ?? '';
-  if (wide) {
-    put('А', 26, 68, 62, '#f2c230'); put(m.a.name, 78, 64, 40, '#eaf1f5', 176); put('Б', 276, 68, 62, '#6fc3ff'); put(m.b.name, 328, 64, 40, '#eaf1f5', 176); put('Что менять', 530, 66, 48, '#ffffff');
-    m.causes.forEach((x, i) => {
-      const y = 92 + i * 100;
-      if (i % 2) { g.fillStyle = '#dbe3e8'; g.fillRect(0, y, w, 100); }
-      put(`${x.a} ${m.a.unit}`, 26, y + 70, 58, '#1b2024', 236); put(`${x.b} ${m.b.unit}`, 276, y + 70, 58, '#1b2024', 236); put(unit(x.id), 530, y + 68, 54, '#a83a10', w - 552);
-    });
-  } else {
-    put('А', 24, 76, 66, '#f2c230'); put('Б', 300, 76, 66, '#6fc3ff'); put(m.a.name, 78, 70, 38, '#eaf1f5', 210); put(m.b.name, 354, 70, 38, '#eaf1f5', 262);
-    m.causes.forEach((x, i) => {
-      const y = 104 + i * 185;
-      if (i % 2) { g.fillStyle = '#dbe3e8'; g.fillRect(0, y, w, 185); }
-      put(`${x.a} ${m.a.unit}`, 24, y + 78, 66, '#1b2024', 260); put(`${x.b} ${m.b.unit}`, 300, y + 78, 66, '#1b2024', 320); put(unit(x.id), 24, y + 152, 60, '#a83a10', w - 44);
-    });
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  const mat = new THREE.MeshBasicMaterial({map: t, toneMapped: false});
-  mat.color.setScalar(0.72);
-  shades.set(key, mat);
-  return mat;
-}
 
 const V = new THREE.Vector3();
 /** A mark's place in the mechanism's own frame. */
@@ -121,12 +96,6 @@ export class Build {
   }
   /** A place for the hand on a piece. */
   hand(mesh, p = [0, 0, 0], r = 0.05) { const o = new THREE.Object3D(); o.position.set(...p); mesh.add(o); return {o, mesh, r}; }
-  /** The printed table of causes, `w` metres wide. */
-  table(form, w, parent = this.root, p = [0, 0, 0], r = [0, 0, 0]) {
-    const k = form === 'tall' ? 660 / 640 : 392 / 1024, m = new THREE.Mesh(once(`node:table:${form}:${w}`, () => new THREE.PlaneGeometry(w, w * k)), tableMaterial(this.m, this.id, form));
-    m.position.set(...p); m.rotation.set(...r); m.userData.noCast = true; parent.add(m);
-    return m;
-  }
   /**
    * A unit in its seat. `way`: how it leaves it (metres in the parent's
    * frame), `grab`: where the hand holds it, `lie`: how it is turned on the

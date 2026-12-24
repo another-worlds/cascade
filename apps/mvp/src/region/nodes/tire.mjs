@@ -79,7 +79,7 @@ export function wound(o, yaw) {
 const topple = (u) => (u <= 0 ? 0 : u < 0.7 ? (u / 0.7) ** 2 : 1 - 0.075 * Math.sin(PI * (u - 0.7) / 0.3));
 
 export default {
-  id: 'tire', eye: [0.1, 0.34, 1.34], look: [0.04, -0.06, 0.2], size: 0.6, tester: null, view: 70, always: true, lamp: [0.2, 0.75, 1.35, 3.2],
+  id: 'tire', eye: [0.1, 0.34, 1.34], look: [0.04, -0.06, 0.2], size: 0.6, view: 70, always: true, lamp: [0.2, 0.75, 1.35, 3.2],
   machine: {name: 'Колесо целиком', units: [], causes: []},
   keeps: true, falls: {off: 0.7},
   /** Where it asks for the ground: under the spare, before the hub, where the old wheel falls. */

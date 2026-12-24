@@ -328,7 +328,6 @@ impl World {
             .or_else(|| self.store_setup(scenario, stage))
             .or_else(|| self.labour_setup(scenario, stage))
             .or_else(|| self.shift_setup(scenario, stage))
-            .or_else(|| self.nodes_setup(scenario, stage))
             .or_else(|| self.forge_setup(scenario, stage))
             .or_else(|| self.arms_setup(scenario, stage))
             .or_else(|| self.shops_setup(scenario, stage))

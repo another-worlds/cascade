@@ -1,7 +1,7 @@
 // How the mechanisms sound: every motion has its own voice. A latch jumps
 // over its centre, a cassette rumbles on rollers, petals whisper, a strut
 // breathes out, a drum sings with its motor, a crimp goes by teeth. `CUES`
-// tells the hands (forge/repair.mjs) what is heard at which share of a motion.
+// tells the hands (diag/module.mjs) what is heard at which share of a motion.
 import {SHOTS} from '../../audio/shots.mjs';
 import {VOICES, kit} from '../../audio/voices.mjs';
 import {ramp} from '../../audio/engine.mjs';
@@ -46,8 +46,6 @@ Object.assign(SHOTS, {
   nodeDead(E, t, o) { const d = out(E, o); tone(E, d, t, 'sine', 140, 90, 0.05, 0.3); hiss(E, d, t, 'bandpass', 1200, 800, 2, 0.02, 0.4); hiss(E, d, t + 0.09, 'bandpass', 1000, 700, 2, 0.02, 0.25); },
   /** A unit on the magnet of the shelf. */
   nodeShelf(E, t, o) { const d = out(E, o); tone(E, d, t, 'sine', 190, 80, 0.07, 0.4); hiss(E, d, t, 'bandpass', 2300, 1300, 1.8, 0.03, 0.5); ping(E, d, t, 980, 0.08, 0.24); },
-  /** The tester's foot takes hold, its screen wakes. */
-  nodeTester(E, t, o) { const d = out(E, o); tone(E, d, t, 'sine', 170, 70, 0.08, 0.5); hiss(E, d, t, 'bandpass', 2000, 1200, 1.5, 0.03, 0.45); tone(E, d, t + 0.12, 'triangle', 740, 740, 0.07, 0.09); tone(E, d, t + 0.2, 'triangle', 990, 990, 0.1, 0.09); },
   /** A wheel falls over into the dust: heavy, then its rim once more. */
   nodeThump(E, t, o) { const d = out(E, o); tone(E, d, t, 'sine', 78, 34, 0.34, 1.1); hiss(E, d, t, 'lowpass', 900, 220, 0.8, 0.22, 0.75, 0.004, 'pink'); ping(E, d, t + 0.01, 196, 0.3, 0.28); tone(E, d, t + 0.17, 'sine', 92, 48, 0.16, 0.5); hiss(E, d, t + 0.17, 'lowpass', 1300, 400, 0.8, 0.12, 0.35, 0.004, 'pink'); },
   /** The key clicks: the pull is right. */
@@ -101,11 +99,11 @@ export const CUES = {
   },
   battery: {latch: both([[0.02, 'nodeGrip', 0.5], [0.58, 'nodeSnap', 0.8]]), drawer: both([[0.10, 'nodeFree', 0.8], [0.92, 'nodeStop', 0.8]], [[0.06, 'nodeGrip', 0.6], [0.94, 'nodeStop', 1]], 'nodeRoll'), power: both([[0.4, 'nodeOff', 0.8]], [[0.6, 'nodeOn', 0.8]]), lock: both([[0.02, 'nodeGrip', 0.4], [0.85, 'nodeLock', 0.6]])},
   wheel: {cap: both([[0.02, 'nodeGrip', 0.5], [0.42, 'nodeLock', 0.8], [0.95, 'nodeStop', 0.35]], [[0.5, 'nodeStop', 0.4], [0.95, 'nodeLock', 0.9]]), iris: both([[0.05, 'nodePetals', 0.7], [0.5, 'nodePetals', 0.5]]), power: both([[0.5, 'nodeLock', 0.5], [0.85, 'nodeOff', 0.7]], [[0.4, 'nodeLock', 0.5], [0.9, 'nodeOn', 0.7]], 'nodeScrew'), lock: both([[0.9, 'nodeLock', 0.6]])},
-  motor: {breech: both([[0.2, 'nodeFree', 0.8], [0.95, 'nodeLock', 0.9]]), block: both([[0.08, 'nodeFree', 0.5], [0.45, 'nodeStop', 0.5], [0.95, 'nodeStop', 0.4]], [[0.5, 'nodeStop', 0.4], [0.95, 'nodeStop', 1]], 'nodeRoll'), power: both([[0.45, 'nodeArc', 0.5], [0.62, 'nodeOff', 0.9]], [[0.6, 'nodeSnap', 0.8], [0.7, 'nodeOn', 0.8]]), lock: both([[0.02, 'nodeGrip', 0.4], [0.8, 'nodeSnap', 0.5]])},
+  motor: {flap: both([[0.02, 'nodeGrip', 0.4], [0.58, 'nodeSnap', 0.5]], [[0.02, 'nodeGrip', 0.4], [0.9, 'nodeStop', 0.6]]), breech: both([[0.2, 'nodeFree', 0.8], [0.95, 'nodeLock', 0.9]]), block: both([[0.08, 'nodeFree', 0.5], [0.45, 'nodeStop', 0.5], [0.95, 'nodeStop', 0.4]], [[0.5, 'nodeStop', 0.4], [0.95, 'nodeStop', 1]], 'nodeRoll'), power: both([[0.45, 'nodeArc', 0.5], [0.62, 'nodeOff', 0.9]], [[0.6, 'nodeSnap', 0.8], [0.7, 'nodeOn', 0.8]]), lock: both([[0.02, 'nodeGrip', 0.4], [0.8, 'nodeSnap', 0.5]])},
   cooler: {valve: both([[0.05, 'nodePress', 0.6], [0.9, 'nodeLock', 0.6]], undefined, 'nodeScrew'), wing: both([[0.12, 'nodeFree', 0.6], [0.32, 'nodeGas', 0.7], [0.95, 'nodeStop', 0.35]], [[0.1, 'nodeGrip', 0.5], [0.5, 'nodeGas', 0.4], [0.95, 'nodeStop', 0.9]]), power: both([[0.3, 'nodeGrip', 0.4], [0.9, 'nodeOff', 0.6]], [[0.9, 'nodeOn', 0.6]]), lock: both([[0.9, 'nodeLock', 0.5]])},
   computer: {handle: both([[0.05, 'nodePress', 0.5], [0.4, 'nodeGrip', 0.5], [0.95, 'nodeLock', 0.7]]), drum: both([[0.02, 'nodeSnap', 0.4], [0.97, 'nodeStop', 0.5]], [[0.02, 'nodeSnap', 0.4], [0.97, 'nodeStop', 0.7]], 'nodeServo'), power: both([[0.5, 'nodeOff', 0.8]], [[0.5, 'nodeLock', 0.4], [0.9, 'nodeOn', 0.7]]), lock: both([[0.85, 'nodeLock', 0.6]])},
-  gun: {pin: both([[0.3, 'nodePin', 0.8]], [[0.8, 'nodeSnap', 0.5]]), claw: both([[0.02, 'nodeGrip', 0.5], [0.58, 'nodeSnap', 1]]), clam: both([[0.1, 'nodeFree', 0.7], [0.93, 'nodeStop', 0.5]], [[0.93, 'nodeStop', 0.9]], 'nodeRoll'), power: both([[0.25, 'nodePress', 0.4], [0.7, 'nodeOff', 0.8]], [[0.4, 'nodeOn', 0.8], [0.9, 'nodeSnap', 0.4]]), lock: both([[0.02, 'nodeGrip', 0.4], [0.85, 'nodeSnap', 0.5]])},
-  steer: {stud: both([[0.3, 'nodePin', 0.7]], [[0.8, 'nodeLock', 0.6]]), sleeve: both([[0.1, 'nodeFree', 0.6], [0.4, 'nodeOil', 0.25], [0.95, 'nodeStop', 0.5]], [[0.95, 'nodeStop', 0.8]], 'nodeRoll'), power: both([[0.62, 'nodeOff', 0.7]], [[0.4, 'nodeGrip', 0.4], [0.95, 'nodeOn', 0.7]], 'nodeScrew'), lock: both([[0.9, 'nodeLock', 0.5]])},
+  gun: {door: both([[0.02, 'nodeGrip', 0.4], [0.58, 'nodeSnap', 0.5]], [[0.02, 'nodeGrip', 0.4], [0.9, 'nodeStop', 0.6]]), pin: both([[0.3, 'nodePin', 0.8]], [[0.8, 'nodeSnap', 0.5]]), claw: both([[0.02, 'nodeGrip', 0.5], [0.58, 'nodeSnap', 1]]), clam: both([[0.1, 'nodeFree', 0.7], [0.93, 'nodeStop', 0.5]], [[0.93, 'nodeStop', 0.9]], 'nodeRoll'), power: both([[0.25, 'nodePress', 0.4], [0.7, 'nodeOff', 0.8]], [[0.4, 'nodeOn', 0.8], [0.9, 'nodeSnap', 0.4]]), lock: both([[0.02, 'nodeGrip', 0.4], [0.85, 'nodeSnap', 0.5]])},
+  steer: {hatch: both([[0.02, 'nodeGrip', 0.4], [0.58, 'nodeSnap', 0.5]], [[0.02, 'nodeGrip', 0.4], [0.9, 'nodeStop', 0.6]]), stud: both([[0.3, 'nodePin', 0.7]], [[0.8, 'nodeLock', 0.6]]), sleeve: both([[0.1, 'nodeFree', 0.6], [0.4, 'nodeOil', 0.25], [0.95, 'nodeStop', 0.5]], [[0.95, 'nodeStop', 0.8]], 'nodeRoll'), power: both([[0.62, 'nodeOff', 0.7]], [[0.4, 'nodeGrip', 0.4], [0.95, 'nodeOn', 0.7]], 'nodeScrew'), lock: both([[0.9, 'nodeLock', 0.5]])},
 };
 /** What the hand meets when the power is not as the mechanism asks. */
 export const KICK = {battery: 'nodeArc', wheel: 'nodeMagnet', motor: 'nodeArc', cooler: 'nodeSteam', computer: 'nodeDead', gun: 'nodeKick', steer: 'nodeOil', tire: 'nodeKick'};

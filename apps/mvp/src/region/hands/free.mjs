@@ -11,7 +11,7 @@ import {qYawPitch} from '../../game/math.mjs';
 
 const PI = Math.PI, DEG = PI / 180, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => a - 2 * PI * Math.round(a / (2 * PI));
 /** The drift of the view at the edge, radians; the widest and the narrowest view, degrees; how much of the half of the window is used; how far the eyes may draw back, aside and up, m. */
-const SWAY = 3.4 * DEG, WIDE = 92, CLOSE = 46, USED = 0.94, BACK = [0, 0.1, 0.2, 0.3, 0.42], ASIDE = [0, -0.12, 0.12, -0.24, 0.24, -0.36, 0.36], UP = [0, 0.1, 0.2];
+const SWAY = 3.4 * DEG, WIDE = 92, CLOSE = 46, USED = 0.94, BACK = [0, 0.1, 0.2, 0.3, 0.42, 0.6], ASIDE = [0, -0.12, 0.12, -0.24, 0.24, -0.36, 0.36], UP = [0, 0.1, 0.2];
 
 /** The outermost points of what is drawn under `roots`, in the frame of `base`. */
 export function outline(roots, base) {
@@ -47,15 +47,15 @@ export function createFree(R) {
   }
   /** How wide the view must be for all of `pts` from the eye `e`: {yaw, pitch, need: the tangent of half its height}. */
   function look(e, pts, aspect) {
-    const a0 = Math.atan2(e[0] - pts[0][0], e[2] - pts[0][2]); let yaw = 0, pitch = 0, need = 0;
-    const span = (fn) => { let a = 1e9, b = -1e9; for (const p of pts) { const w = fn(p); a = Math.min(a, w); b = Math.max(b, w); } return [a, b]; };
-    const [y0, y1] = span((p) => wrap(Math.atan2(e[0] - p[0], e[2] - p[2]) - a0)), [t0, t1] = span((p) => Math.atan2(p[1] - e[1], Math.hypot(p[0] - e[0], p[2] - e[2])));
-    yaw = a0 + (y0 + y1) / 2; pitch = (t0 + t1) / 2;
-    for (let i = 0; i < 4; i++) {
+    // The middle of all the ways to them first: a case on the ground may stand almost under the eyes.
+    const m = [0, 0, 0]; for (const p of pts) { const l = Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]) || 1; for (let i = 0; i < 3; i++) m[i] += (p[i] - e[i]) / l; }
+    let yaw = Math.atan2(-m[0], -m[2]), pitch = Math.atan2(m[1], Math.hypot(m[0], m[2])), need = 0;
+    for (let i = 0; i < 8; i++) {
       const q = qYawPitch(yaw, pitch), k = q0.set(q[1], q[2], q[3], q[0]).clone().invert(); let l = 1e9, r = -1e9, d = 1e9, u = -1e9;
       for (const p of pts) { v.set(p[0] - e[0], p[1] - e[1], p[2] - e[2]).applyQuaternion(k); if (v.z > -0.05) return {yaw, pitch, need: 9}; const x = v.x / -v.z, y = v.y / -v.z; l = Math.min(l, x); r = Math.max(r, x); d = Math.min(d, y); u = Math.max(u, y); }
-      need = Math.max((u - d) / 2, (r - l) / 2 / aspect);
-      if (i < 3) { yaw -= Math.atan((l + r) / 2); pitch += Math.atan((d + u) / 2); }
+      need = Math.max(u, -d, r / aspect, -l / aspect);
+      // The eyes turn to the middle of what they see.
+      if (i < 7) { v.set((l + r) / 2, (d + u) / 2, -1).applyQuaternion(k.invert()); yaw = Math.atan2(-v.x, -v.z); pitch = Math.atan2(v.y, Math.hypot(v.x, v.z)); }
     }
     return {yaw, pitch, need};
   }

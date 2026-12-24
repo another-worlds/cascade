@@ -1,7 +1,8 @@
 // The diagnostic case (ADR 0097): a thing that is carried by its handle, put
 // down beside a machine and unfolded: three legs lift it, its lid becomes the
 // screen of the laptop, a tray for old units folds out at its side. On its
-// deck lie two probes on cables, a roll of tape and a spare of every unit.
+// deck lie two probes on cables, a roll of tape and three nests, each with one
+// spare: which ones is the player's choice (`module.nests` of the thing).
 // The shapes here are the first ones, plain boxes in their true sizes; the
 // list of parts for the models: docs/tasks/2026-12-24-cooler-and-kit-parts.md.
 //
@@ -76,8 +77,29 @@ addHold('diagkit', {type: 'grip', R: 0.0118, p: CASE.handle, b: [V(1, 0, 0), V(0
 /** All cases that stand unfolded near by. `shape(machine, unit, bad)`: the drawing of a unit. */
 export function createKits(R, shape) {
   const {store} = R.hands.ctx, D = R.data.diag, T = D.kit, all = new Map(), opening = new Set();
-  /** What the nests hold, in their order. */
-  const units = Object.keys(D.codes).flatMap((id) => R.data.forge.machines[id].units.map((u) => ({...u, machine: id}))).slice(0, 3);
+  /** What the nests of a case hold, in their order: the unit and whose it is, or null. */
+  const read = new Map(), nests = (k) => (k.e.data.module?.nests ?? []).map((key) => {
+    if (!read.has(key)) { const [machine, id] = key.split('/'), u = R.data.forge.machines[machine]?.units.find((q) => q.id === id); read.set(key, u ? {...u, machine} : null); }
+    return read.get(key);
+  });
+  /**
+   * How a unit lies in a bed `l` by `w` metres: its face up (its flattest side,
+   * when it is a thin thing), its length along x, no larger than the bed.
+   */
+  const lain = new WeakMap();
+  function bed(geo, l, w, s0) {
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    let b = lain.get(geo);
+    if (!b) {
+      const {min, max} = geo.boundingBox, d = max.clone().sub(min).toArray(), up = d[2] <= 1.5 * Math.min(...d) ? 2 : d.indexOf(Math.min(...d)), rest = [0, 1, 2].filter((i) => i !== up).sort((i, j) => d[j] - d[i]), ax = (i, n = 1) => V(...[0, 1, 2].map((j) => (j === i ? n : 0)));
+      // The rows of the turn: what of the unit looks along x, up and to the player.
+      const X = ax(rest[0]), Y = ax(up), Z = X.clone().cross(Y), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z).transpose());
+      const c = min.clone().add(max).multiplyScalar(0.5).applyQuaternion(q);
+      lain.set(geo, b = {q, l: d[rest[0]], w: d[rest[1]], c, low: c.y - d[up] / 2});
+    }
+    const s = Math.min(s0, l / b.l, w / b.w);
+    return {q: b.q, s, p: [-b.c.x * s, -b.low * s, -b.c.z * s]};
+  }
   const isOpen = (e) => !!e?.data.module?.open;
   const q0 = new THREE.Quaternion(), a = V(), b = V(), v = V();
 
@@ -88,8 +110,7 @@ export function createKits(R, shape) {
     k.probes = {a: add(probeGeo(false), DOCK.a), b: add(probeGeo(true), DOCK.b)};
     k.tape = add(tapeGeo(), TAPE);
     k.tray = add(once('diagkit:tray', tray), [0.23, TRAY[1], 0]);
-    k.spares = units.map((u, i) => add(shape(u.machine, u.id, false), [SPARE[i], CASE.deck + 0.006, SPARE_Z], top, [-PI / 2, 0, 0]));
-    for (const m of k.spares) m.scale.setScalar(0.78);
+    k.spares = SPARE.map(() => add(tapeGeo(), [0, 0, 0]));
     k.screen = createScreen(SCREEN.w, SCREEN.h); k.screen.mesh.position.set(0, -0.0032, SCREEN.z); k.screen.mesh.rotation.x = PI / 2;
     e.group.add(top); all.set(e.id, k);
     return k;
@@ -101,6 +122,7 @@ export function createKits(R, shape) {
     if (l) { l.rotation.x = 0; l.position.set(...CASE.hinge); }
     k.e.group.userData.thing?.body.position.set(0, 0, 0);
   }
+  const inNest = (geo, s = 0.78) => bed(geo, 0.122, 0.096, s), onTray = (geo, s) => bed(geo, 0.158, 0.09, s);
   const lift = (k) => CASE.rise * ease(line(k.k, 0, 0.55)), turn = (k) => CASE.turn * ease(line(k.k, 0.4, 0.95));
   function pose(k) {
     const u = k.e.group.userData.thing, up = lift(k), open = turn(k), out = ease(line(k.k, 0.62, 1));
@@ -116,8 +138,13 @@ export function createKits(R, shape) {
       m.visible = l > 0.03; m.position.copy(a); m.quaternion.setFromUnitVectors(UP, v.normalize()); m.scale.y = l;
     });
     k.tray.position.x = 0.14 + (TRAY[0] - 0.14) * out; k.tray.visible = out > 0.02;
-    const have = k.e.data.module?.spares ?? {};
-    units.forEach((n, i) => { k.spares[i].visible = (have[n.id] ?? 0) > 0 && k.busy[n.id] !== true; k.spares[i].material = k.hot === `spare:${n.id}` ? lit() : solid(); });
+    const have = nests(k);
+    k.spares.forEach((m, i) => {
+      const n = have[i]; m.visible = !!n && k.busy[i] !== true;
+      if (!m.visible) return;
+      const geo = shape(n.machine, n.id, false); m.material = k.hot === `spare:${i}` ? lit() : solid();
+      if (m.geometry !== geo) { const b = inNest(geo); m.geometry = geo; m.position.set(SPARE[i] + b.p[0], CASE.deck + 0.0046 + b.p[1], SPARE_Z + b.p[2]); m.quaternion.copy(b.q); m.scale.setScalar(b.s); }
+    });
     for (const w of ['a', 'b']) { k.probes[w].visible = !k.busy[w]; k.probes[w].material = k.hot === `probe:${w}` ? lit() : solid(); }
     k.tape.visible = !k.busy.tape; k.tape.material = k.hot === 'tape' ? lit() : solid();
   }
@@ -126,11 +153,16 @@ export function createKits(R, shape) {
   /** Where things are on it, in its own metres. */
   const at = {
     probe: (w) => [DOCK[w][0], DOCK[w][1] + CASE.rise, DOCK[w][2]], cable: (w) => [0.07 + (w === 'b' ? 0.09 : 0), CASE.deck + 0.012 + CASE.rise, 0.08],
-    tape: () => [TAPE[0], TAPE[1] + CASE.rise + 0.013, TAPE[2]], spare: (u) => [SPARE[units.findIndex((x) => x.id === u)] ?? 0, CASE.deck + CASE.rise + 0.02, SPARE_Z],
+    tape: () => [TAPE[0], TAPE[1] + CASE.rise + 0.013, TAPE[2]], spare: (i) => [SPARE[i] ?? 0, CASE.deck + CASE.rise + 0.02, SPARE_Z],
     old: (i) => [TRAY[0], TRAY[1] + CASE.rise + 0.004, OLD[i % 3]], tray: () => [TRAY[0], TRAY[1] + CASE.rise, 0], body: () => [0, CASE.rise + 0.05, 0.12],
     /** A point of the screen, px from its left top corner. */
     screen: (x, y) => { const lx = (x / W - 0.5) * SCREEN.w, d = SCREEN.z + (0.5 - y / H) * SCREEN.h, s = Math.sin(CASE.turn), c = Math.cos(CASE.turn); return [lx, CASE.hinge[1] + CASE.rise + s * d - c * 0.0032, CASE.hinge[2] + c * d + s * 0.0032]; },
   };
+  /** How a unit lies in a nest or on the tray: {p, q, s} in the case's own metres; `s0`: its size on the vehicle. */
+  function lying(where, i, geo, s0) {
+    const b = where === 'nest' ? inNest(geo, Math.min(s0, 0.78)) : onTray(geo, s0), [x, y, z] = where === 'nest' ? [SPARE[i], CASE.deck + CASE.rise + 0.0046, SPARE_Z] : at.old(i);
+    return {p: [x + b.p[0], y + b.p[1], z + b.p[2]], q: b.q, s: b.s};
+  }
   /** Where a look meets the screen: [x, y] px, or null. */
   function onScreen(k, eye, dir) {
     if (k.k < 1) return null;
@@ -142,7 +174,7 @@ export function createKits(R, shape) {
     return u >= 0 && u <= 1 && w >= 0 && w <= 1 ? [u * W, w * H] : null;
   }
   return {
-    all, units, sys, at, onScreen, isOpen, T,
+    all, nests, sys, at, lying, onScreen, isOpen, T,
     entries: () => store.list.filter((e) => e.kind === T.thing),
     get: (id) => all.get(id) ?? null,
     /** The hands unfold it now: it rises, it does not stand there at once. */

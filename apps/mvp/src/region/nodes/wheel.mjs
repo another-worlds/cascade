@@ -2,8 +2,9 @@
 // it swings aside on its arm and shows its inner side: the two sockets and the
 // fuse. Behind it is an iris of ten petals that a ring with a lug opens; deeper
 // the copper of the stator and the ring with three notches that holds the
-// bearing. The red key beside the hub is the power: turned and drawn.
-import {THREE, C, DEG, PI, slab, plateOf, heads, socket, name, lathe, cyl, ring, tube, pull, circle, print, part, line, lerp, clamp} from './common.mjs';
+// bearing. The red key beside the hub is the power: turned and drawn. The rim
+// of the cap tells its trouble to the eyes: clean, sooted or wet with grease.
+import {THREE, C, DEG, PI, slab, plateOf, heads, port, is, name, cyl, ring, tube, pull, circle, print, part, line, lerp, clamp} from './common.mjs';
 
 const N = 10, RP = 0.13, R0 = 0.105, R1 = 0.153, SHUT = 2 * Math.asin(R0 / (2 * RP));
 /** One petal: an arc of the open ring; it closes round its own pin. */
@@ -15,7 +16,7 @@ function petal(k, i) {
   k.z([[0, 0], [0.005, 0], [0.005, 0.003], [0, 0.003]], C.gun, 0, [0, 0], 12);
 }
 export default {
-  id: 'wheel', eye: [0.02, 0.34, 0.92], look: [-0.02, -0.05, 0.06], size: 0.2, tester: [0.42, 0.04, 0.06],
+  id: 'wheel', eye: [0.02, 0.4, 1.12], look: [-0.02, -0.02, 0.06], size: 0.2,
   tape: {w: 0.19, d: 0.095},
   feel: {cap: 'twist', iris: 'ratchet', power: 'twist', lock: 'ratchet'},
   build(B) {
@@ -32,11 +33,7 @@ export default {
       slab(k, plateOf(0.09, 0.075, 0.016, 0.172, -0.142), -0.06, 0.03, C.graph, 0.005);
       k.z([[0.0, 0], [0.026, 0], [0.026, 0.004], [0.02, 0.007], [0.0, 0.007]], C.steel, 0.028, [0.172, -0.142], 26);
       k.box([0.169, -0.156, 0.034], [0.175, -0.128, 0.036], C.bore, 0.0005);
-      // The plate of the table, under the hub.
-      k.box([-0.05, -0.235, -0.04], [0.05, -0.155, -0.012], C.graph, 0.004);
     });
-    const flap = B.group(B.root, [-0.035, -0.292, 0.012], [-0.36, 0, 0]);
-    B.mesh('flap', (k) => slab(k, plateOf(0.418, 0.172, 0.014), -0.014, -0.001, C.graph, 0.003), flap); B.table('wide', 0.4, flap, [0, 0, 0.0006]);
     // Copper of the stator round the bearing.
     B.mesh('stator', (k) => {
       for (let i = 0; i < 12; i++) {
@@ -78,21 +75,34 @@ export default {
       k.z([[0, 0], [0.024, 0], [0.024, 0.006], [0.02, 0.009], [0, 0.009]], C.graph, 0.0385, [0, 0], 30);
       k.mark(print('↺', {w: 72, h: 72, bg: '#2c3238', fg: '#ffb066', size: 70}), 0.03, 0.03, [0, 0, 0.0482]);
       name(k, 'ПРИВОД', 0.09, 0.02, [0, 0.0625, 0.0238], 'z', {bg: '#e6eaed'});
-      name(k, 'КОЛЕСА', 0.09, 0.02, [0, -0.0625, 0.0238], 'z', {bg: '#e6eaed'});
     }, disc);
+    // What comes out from under the rim: soot in tongues, grease that runs down.
+    const soot = B.mesh('soot', (k) => {
+      // Burnt paint over the plug, one smear with a ragged edge: grey, brown in it, black in the middle; the rim stays white.
+      for (const [i, [paint, a0, a1, r0, r1]] of [[{c: 0xb0a79a, r: 0.9}, -8, 196, 0.1, 0.1505], [{c: 0x85796a, r: 0.92}, 14, 170, 0.108, 0.1495], [{c: 0x4e453b, r: 0.94}, 38, 146, 0.116, 0.148], [C.soot, 64, 124, 0.124, 0.146]].entries()) {
+        const n = 26, mid = (r0 + r1) / 2, at = (t, r) => { const q = (a0 + (a1 - a0) * t) * DEG; return [r * Math.cos(q), r * Math.sin(q)]; }, rag = (j) => Math.sin(j * 2.3 + i) * 0.3 + Math.sin(j * 5.1 + i * 2) * 0.25, thin = (t) => Math.sin(PI * t) ** 0.6, pts = [];
+        for (let j = 0; j <= n; j++) pts.push(at(j / n, mid + (r1 - mid) * thin(j / n) * (0.92 + 0.08 * rag(j))));
+        for (let j = n - 1; j > 0; j--) pts.push(at(j / n, mid - (mid - r0) * thin(j / n) * (0.8 + 0.6 * rag(j))));
+        k.add(pull(pts, 0.0004, 0), paint, {p: [0, 0, 0.0362 + i * 0.0004]});
+      }
+    }, disc);
+    const grease = B.mesh('grease', (k) => {
+      for (let i = 0; i < 9; i++) { const a = -PI / 2 + (i - 4) * 0.27, r = 0.158; k.add(new THREE.SphereGeometry(0.0125 + (i * 5 % 3) * 0.0025, 14, 10), C.oil, {p: [r * Math.cos(a), r * Math.sin(a), 0.026], s: [1.25, 0.85, 0.7]}); }
+      for (const [x, y, l] of [[-0.05, -0.176, 0.028], [-0.008, -0.188, 0.04], [0.036, -0.18, 0.022]]) k.add(new THREE.SphereGeometry(0.0062, 12, 9), C.oil, {p: [x, y, 0.02], s: [1, l / 0.0062 / 2, 0.8]});
+    }, hang);
     grip.steps.push(B.hand(cap, [0.075, 0, 0.044], 0.075), B.hand(irisM, [0.132, 0, 0.038], 0.05));
     // What is on the inner side turns with the arm, not with the cap.
     const inner = B.mesh('inner', (k) => {
       // Drawn as one sees it, then turned to look into the hub.
       const c = new k.constructor();
       c.z([[0, 0], [0.142, 0], [0.142, 0.004], [0, 0.004]], C.graph, 0.008, [0, 0], 48);
-      socket(c, -0.052, 0.032, 0.0121, false); socket(c, 0.052, 0.032, 0.0121, true);
+      port(c, -0.052, 0.032, 0.012, false, [0, 0.03]); port(c, 0.052, 0.032, 0.012, true, [0, 0.03]);
       c.box([-0.062, -0.082, 0.0115], [0.062, -0.032, 0.0165], C.clay, 0.003); for (const s of [-1, 1]) for (const d of [-1, 1]) c.box([s * 0.034 - 0.006, -0.057 + d * 0.0115 - 0.002, 0.015], [s * 0.034 + 0.006, -0.057 + d * 0.0115 + 0.002, 0.034], C.copper, 0.001);
       c.add(tube([[-0.052, 0.012, 0.013], [-0.052, -0.012, 0.015], [-0.034, -0.03, 0.017]], 0.0032, 14, 8), C.yellow); c.add(tube([[0.052, 0.012, 0.013], [0.052, -0.012, 0.015], [0.034, -0.03, 0.017]], 0.0032, 14, 8), C.sky);
       heads(c, [[0, 0.115], [0, -0.115], [0.115, 0], [-0.115, 0]], 0.012, 0.006);
       c.all({r: [0, PI, 0]}); k.take(c);
     }, hang);
-    grip.a = B.hand(inner, [0.052, 0.032, -0.022], 0.032); grip.b = B.hand(inner, [-0.052, 0.032, -0.022], 0.032);
+    grip.a = {...B.hand(inner, [0.052, 0.032, -0.016], 0.028), n: [0, 0, -1]}; grip.b = {...B.hand(inner, [-0.052, 0.032, -0.016], 0.028), n: [0, 0, -1]};
     B.unit('fuse', (k, bad) => {
       // A strip under glass with two steel ends.
       k.x([[0, 0], [0.0095, 0], [0.0095, 0.052], [0, 0.052]], bad ? C.soot : C.lens, -0.026); for (const s of [-1, 1]) k.x([[0, 0], [0.0125, 0], [0.0125, 0.02], [0, 0.02]], bad ? C.ash : C.steel, s < 0 ? -0.044 : 0.024);
@@ -131,9 +141,9 @@ export default {
         for (const g of petals) g.rotation.z = g.userData.a + th;
         lockG.rotation.z = -(S.l[0] + S.l[1] + S.l[2]) * 30 * DEG;
         keyG.rotation.z = 90 * DEG * part(off, 0, 0.55); keyG.position.z = 0.034 + 0.052 * part(off, 0.5, 1);
-        inner.visible = cp > 0.4; petals.forEach((g) => { g.visible = cp > 0.4; });
+        soot.visible = is(S.flow, 0.22); grease.visible = is(S.flow, 0); inner.visible = cp > 0.4; petals.forEach((g) => { g.visible = cp > 0.4; });
       },
-      smoke: [0.02, 0.13, 0.08], spark: [0.12, -0.1, 0.06],
+      strip: {on: cap, p: [0, -0.0625, 0.0236], w: 0.122, h: 0.024}, smoke: [0.02, 0.13, 0.08], spark: [0.12, -0.1, 0.06],
     };
   },
 };

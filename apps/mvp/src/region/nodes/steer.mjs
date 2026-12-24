@@ -1,14 +1,15 @@
 // The steering drive: a polished rod between two brackets. A stud is drawn
 // out of the sleeve, the sleeve slides along the rod and bares what works
 // inside: the spool between two crimped collars, a hose, a fuse. The cable is
-// screwed on at the end, and oil shows where it is not whole.
-import {THREE, C, DEG, PI, Cord, slab, plateOf, heads, socket, name, lathe, cyl, tube, pull, pullRing, print, flat, part, line, lerp, clamp} from './common.mjs';
+// screwed on at the end. The rod tells its trouble to the eyes: dry, wet with
+// oil or jerking. The two sockets are in the left bracket under a small hatch.
+import {THREE, C, DEG, PI, Cord, slab, plateOf, heads, port, is, name, lathe, cyl, tube, pull, pullRing, print, flat, part, line, lerp, clamp} from './common.mjs';
 
 const RZ = 0.082, SHUT = 0.125, OPEN = -0.225, HALF = 0.142;
 export default {
-  id: 'steer', eye: [0.17, 0.34, 0.88], look: [0.17, -0.05, 0.08], size: 0.27, tester: [0.61, -0.02, 0.13],
+  id: 'steer', eye: [0.03, 0.42, 1.12], look: [0.03, -0.05, 0.08], size: 0.27,
   tape: {w: 0.2, d: 0.15, at: [0.11, 0, 0]},
-  feel: {stud: 'pull', sleeve: 'roll', power: 'screw', lock: 'ratchet'},
+  feel: {hatch: 'snap', stud: 'pull', sleeve: 'roll', power: 'screw', lock: 'ratchet'},
   build(B) {
     const {grip} = B;
     B.mesh('beam', (k) => {
@@ -17,17 +18,28 @@ export default {
         k.box([s * 0.4 - 0.036, -0.052, 0.0], [s * 0.4 + 0.036, 0.052, 0.124], C.panel, 0.008); k.x([[0.0, 0], [0.034, 0], [0.036, 0.003], [0.036, 0.012], [0.03, 0.016], [0, 0.016]], C.steel, s < 0 ? -0.366 : 0.350, [0, RZ], 34);
         k.box([s * 0.4 - 0.0385, -0.03, 0.03], [s * 0.4 + 0.0385, 0.03, 0.05], C.graph, 0.003);
       }
-      socket(k, -0.4, -0.012, 0.1242, false); socket(k, 0.4, -0.012, 0.1242, true);
+      port(k, -0.415, 0.021, 0.124, false, [0.03, 0]); port(k, -0.415, -0.021, 0.124, true, [0.03, 0]);
       // The rod: polished on the left where the sleeve goes, a cradle on the right.
       k.x([[0, 0], [0.0205, 0], [0.0205, 0.405], [0, 0.405]], C.titan, -0.36, [0, RZ], 32); k.x([[0, 0], [0.0205, 0], [0.0205, 0.105], [0, 0.105]], C.titan, 0.25, [0, RZ], 32);
       k.box([0.045, -0.034, 0.016], [0.255, 0.034, RZ - 0.012], C.gun, 0.004); for (const x of [0.066, 0.226]) { k.box([x - 0.011, -0.03, 0.03], [x + 0.011, 0.03, RZ + 0.002], C.steel, 0.003); }
       k.box([-0.034, -0.026, 0.016], [0.03, 0.026, 0.05], C.clay, 0.003); for (const y of [-0.0125, 0.0125]) for (const x of [-0.021, 0.017]) k.box([x - 0.005, y - 0.002, 0.048], [x + 0.005, y + 0.002, 0.068], C.copper, 0.001);
-      k.mark(print('РУЛЬ', {w: 120, h: 40, bg: '#cdd4d9', fg: '#1b2024'}), 0.058, 0.0193, [-0.4, 0.0395 - 0.001 + 0.0, 0.1243]);
-      for (const s of [-1, 1]) k.box([0.03 + s * 0.12 - 0.011, -0.12, -0.03], [0.03 + s * 0.12 + 0.011, -0.045, 0.012], C.gun, 0.003);
+      // The name under the beam, and the line of small print beside it.
+      slab(k, plateOf(0.29, 0.05, 0.01, 0.03, -0.079), -0.03, 0.018, C.graph, 0.003); name(k, 'РУЛЬ', 0.07, 0.023, [-0.07, -0.08, 0.0186]);
     });
-    const base = B.root.children[0], flap = B.group(B.root, [0.03, -0.178, 0.026], [-0.30, 0, 0]);
-    B.mesh('flap', (k) => slab(k, plateOf(0.438, 0.18, 0.014), -0.014, -0.001, C.graph, 0.003), flap); B.table('wide', 0.42, flap, [0, 0, 0.0006]);
-    grip.a = B.hand(base, [-0.4, -0.012, 0.137], 0.032); grip.b = B.hand(base, [0.4, -0.012, 0.137], 0.032);
+    const base = B.root.children[0];
+    grip.a = B.hand(base, [-0.415, 0.021, 0.128], 0.024); grip.b = B.hand(base, [-0.415, -0.021, 0.128], 0.024);
+    // The hatch over the sockets, on a hinge at its left.
+    const hatchG = B.group(B.root, [-0.436, 0, 0.1315]), hatch = B.mesh('hatch', (k) => {
+      slab(k, plateOf(0.074, 0.096, 0.008, 0.037, 0), 0, 0.005, C.white, 0.002); for (const y of [-0.045, 0.045]) k.box([0.002, y - 0.0025, -0.0075], [0.072, y + 0.0025, 0.001], C.graph, 0.0008); k.box([0.0685, -0.045, -0.0075], [0.0735, 0.045, 0.001], C.graph, 0.0008);
+      k.add(lathe([[0, -0.042], [0.0045, -0.042], [0.0045, 0.042], [0, 0.042]], 14), C.steel); k.box([0.055, -0.022, 0.004], [0.069, 0.022, 0.015], C.orange, 0.003);
+    }, hatchG);
+    grip.steps.push(B.hand(hatch, [0.062, 0, 0.015], 0.04));
+    // Oil on the rod, on the beam under it and in drops below.
+    const oil = B.mesh('oil', (k) => {
+      for (let i = 0; i < 9; i++) k.add(new THREE.SphereGeometry(0.0075 + (i * 7 % 5) * 0.0013, 12, 9), C.oil, {p: [-0.315 + i * 0.034, -0.0185 + (i * 5 % 3) * 0.002, RZ + 0.006 + (i % 2) * 0.006], s: [1.7, 0.75, 1]});
+      for (const [x, y, r] of [[-0.29, -0.02, 0.026], [-0.2, -0.034, 0.034], [-0.1, -0.026, 0.028]]) k.add(new THREE.SphereGeometry(r, 18, 12), C.oil, {p: [x, y, 0.016], s: [1.35, 0.8, 0.07]});
+      for (const [x, y] of [[-0.27, -0.064], [-0.205, -0.078], [-0.13, -0.066]]) k.add(new THREE.SphereGeometry(0.006, 10, 8), C.oil, {p: [x, y, 0.012], s: [0.8, 1.9, 0.8]});
+    });
     // The sleeve and its stud.
     const sleeveG = B.group(B.root, [SHUT, 0, RZ]), sleeve = B.mesh('sleeve', (k) => {
       k.x([[0.0215, 0.0], [0.05, 0], [0.056, 0.005], [0.056, 0.03], [0.0525, 0.034], [0.0525, 0.25], [0.056, 0.254], [0.056, 0.279], [0.05, 0.284], [0.0215, 0.284]], C.white, -HALF, [0, 0], 48);
@@ -74,8 +86,11 @@ export default {
     const cord = new Cord(B.root, 0.0105, C.cord), ca = [0.47, -0.07, 0.0], cb = [0, 0, 0];
     return {
       pose(S) {
-        const [sk, vk] = S.k, h = S.hurt, off = 1 - S.on;
-        sleeveG.position.x = lerp(SHUT, OPEN, vk) - h * 0.034; sleeveG.rotation.x = h * 0.12; sleeveG.rotation.z = h * 0.035;
+        const [hk, sk, vk] = S.k, h = S.hurt, off = 1 - S.on;
+        hatchG.rotation.y = -125 * DEG * hk; oil.visible = is(S.flow, 0.22);
+        // A drive that answers late: it stands, then jumps.
+        const beat = is(S.flow, 2) && S.on > 0.5 ? S.t * 1.6 % 1 : 0, jerk = beat > 0.62 ? 0.02 * Math.sin((beat - 0.62) * 50) * (1 - (beat - 0.62) / 0.38) : 0;
+        sleeveG.position.x = lerp(SHUT, OPEN, vk) - h * 0.034 + jerk; sleeveG.rotation.x = h * 0.12; sleeveG.rotation.z = h * 0.035;
         // The stud: up, then it hangs beside its hole.
         const up = part(sk, 0, 0.6), over = part(sk, 0.5, 1);
         studG.position.set(lerp(-0.088, -0.045, over), lerp(0.063 + 0.062 * up + h * 0.012, 0.03, over), lerp(0, 0.062, over)); studG.rotation.set(over * 0.35, 0, -over * 0.4 + h * 0.2);
@@ -86,7 +101,7 @@ export default {
         const cz = Math.cos(plugG.rotation.z), sz = Math.sin(plugG.rotation.z); cb[0] = plugG.position.x + 0.058 * cz; cb[1] = plugG.position.y + 0.058 * sz; cb[2] = plugG.position.z;
         cord.set(ca, cb, [0.075, -0.06, 0.05], [0.055 * cz, 0.055 * sz, 0]);
       },
-      smoke: [0.1, 0.06, 0.1], spark: [0.02, -0.02, 0.14],
+      strip: {on: base, p: [0.09, -0.08, 0.0186], w: 0.14, h: 0.028}, smoke: [0.1, 0.06, 0.1], spark: [0.02, -0.02, 0.14],
     };
   },
 };

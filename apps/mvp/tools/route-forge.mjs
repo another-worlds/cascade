@@ -1,4 +1,5 @@
-// The bot of the big bench, the range and the deep repair: does with real
+// The bot of the big bench and the range (vehicles are mended in
+// route-diag.mjs, the customer's rover too): does with real
 // input (walking, looking, E, the wheel, the mouse) what a player does.
 //
 //   texts   every page of the bench's screen: no line is cut or leaves it
@@ -17,17 +18,11 @@
 //           unit off, a new one from the shelf, the check, the pay
 //   fit     a ready module onto the own rover and off again
 //   ship    a ready thrust governor into the ship's service hatch
-//           (--mouse: with the free mouse)
-//   nodes   every kind of a broken unit: its own motions, the refusal of a
-//           motion out of order, the two readings, the unit, the test run; and
-//           a battery with E held down and nothing else (--kinds=wheel,gun)
-//   truck   a wounded truck: the same on the convoy's own vehicle
-//   garage  the customer's rover: a patch, then the whole unit; the pay
 //
 // Checks: the core's money sum stays 0, every accepted action was within its
 // reach (BODY-2), the story's keys come, no error on the page.
 //
-// Usage: node apps/mvp/tools/route-forge.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=texts,bench,range,stand,arrive,pistol,module,weapon,fit,ship,nodes,truck,garage]
+// Usage: node apps/mvp/tools/route-forge.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=texts,bench,range,stand,arrive,pistol,module,weapon,fit,ship]
 // --node: the page in Node without a browser (node-page.mjs), no pictures.
 // Writes OUT_DIR/*.png (1920 × 1080) and OUT_DIR/route-forge.json.
 import {createServer} from 'node:http';
@@ -41,8 +36,6 @@ const [build, outDir] = args.filter((a) => !a.startsWith('--'));
 if (!build || !outDir) { console.error('usage: node tools/route-forge.mjs BUILD_DIR OUT_DIR'); process.exit(2); }
 const only = args.find((a) => a.startsWith('--only='))?.slice(7).split(',') ?? null;
 const want = (k) => !only || only.includes(k);
-const one1 = args.find((a) => a.startsWith('--kinds='))?.slice(8).split(',') ?? null; // some of the mechanisms only
-const MOUSE = args.includes('--mouse'); // the mechanisms with the free mouse
 const NODE = args.includes('--node'), SHOTS = !NODE && !args.includes('--shots=0');
 await mkdir(outDir, {recursive: true});
 const root = resolve(build);
@@ -79,7 +72,7 @@ async function open(jump) {
     const {openNodePage} = await import('./node-page.mjs');
     page = await openNodePage(root, '?fixed=1&debug');
     page.errors.length = 0;
-    await ev(installForge); await ev((on) => { window.__freeMouse = on; }, MOUSE);
+    await ev(installForge);
     await ev((j) => { __mvp.debug.jump(j); __mvp.advance(0.5); }, jump);
     return;
   }
@@ -90,29 +83,8 @@ async function open(jump) {
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html?fixed=1&debug`);
   await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 120_000});
   report.renderer ??= await rendererOf(page);
-  await ev(installForge); await ev((on) => { window.__freeMouse = on; }, MOUSE);
+  await ev(installForge);
   await ev((j) => { __mvp.debug.jump(j); __mvp.advance(0.5); }, jump);
-}
-/** The next place in the same page, as one who plays with the debugger goes there. */
-const go = (jump) => (page ? ev((j) => { __mvp.debug.jump(j); __mvp.advance(0.5); }, jump) : open(jump));
-/** Mend a unit by the moves that its mechanism asks for; `at`: pictures at its stages, `wrong`: a motion out of order first. */
-async function mend(id, {at = {}, wrong = false} = {}) {
-  const moves = [], shown = new Set(), pic = async (k) => { if (at[k] && !shown.has(k)) { shown.add(k); await shot(at[k]); } };
-  let bad = null;
-  for (let i = 0; i < 60; i++) {
-    const q = await bot('move', 'move', id);
-    if (q.over) return {over: true, moves, wrong: bad};
-    moves.push(`${q.what}${q.did && !q.did.endsWith('ok') ? '!' : ''}`);
-    if (q.edge) { const e = (report.edges ??= {})[id] ??= [0, 0, q.fov]; e[0] = Math.max(e[0], q.edge[0]); e[1] = Math.max(e[1], q.edge[1]); }
-    if (q.what === 'see' && wrong) bad = await bot('out of order', 'wrong', id);
-    const c = (await bot('state', 'eval', `(F.repair.cases.get(${JSON.stringify(id)})?.r ?? null) && {n: F.repair.cases.get(${JSON.stringify(id)}).r.steps.reduce((x, y) => x + y, 0), of: F.repair.cases.get(${JSON.stringify(id)}).M.length, a: F.repair.cases.get(${JSON.stringify(id)}).r.a, b: F.repair.cases.get(${JSON.stringify(id)}).r.b}`));
-    if (c.a != null && c.b != null) await pic('measured');
-    if (q.what === 'step' && c.n > 0 && c.n < c.of) await pic('half');
-    if (q.what === 'step' && c.n === c.of) { await bot('it settles', 'advance', 0.5); await pic('open'); }
-    if (q.what === 'pull') { await bot('before the eyes', 'advance', 0.6); await pic('out'); }
-    if (q.what === 'put') { await bot('it sits', 'advance', 0.6); await pic('back'); }
-  }
-  throw new Error(`${id} was not mended in 60 moves: ${moves.join(' ')}`);
 }
 /** What the steps of forge-steps.mjs want: the page, the log, the camera. */
 const B = {ev, log, shot};
@@ -263,63 +235,6 @@ try {
     await shot('ship');
     const s = await bot('sums', 'sums');
     report.pass.ship = on.fitted.length === 1 && on.bonus?.ship?.thrust > 1.1 && Math.abs(s.sum) < 1e-6 && s.far.length === 0;
-  }
-  if (want('garage')) {
-    await open('forge_garage'); // a world of its own: the whole unit is dear, the parts before have spent the wallet
-    await bot('at the customer', 'advance', 0.6);
-    const l = await bot('what is broken', 'repairs');
-    const id = l.list.map((x) => x.split(' ')[0]).find((x) => x.endsWith('wheel_rl'));
-    if (!id) throw new Error('no broken wheel near');
-    await shot('garage');
-    await bot('look', 'box', id, 'see');
-    await bot('the patch', 'box', id, 'tape', 0, 0.8);
-    await bot('twenty seconds', 'advance', 21);
-    const half = await bot('patched', 'car', id.split('/')[0]);
-    await shot('patched');
-    await bot('the whole unit', 'box', id, 'tag', 0, 1.4);
-    await bot('it runs', 'advance', 2);
-    const c = await bot('the wheel', 'car', id.split('/')[0]);
-    const s = await bot('sums', 'sums');
-    const jobs = await bot('the job', 'eval', '({jobs: R.st.forge.jobs.map((j) => [j.id, j.status])})');
-    report.pass.garage = half.parts?.wheel_rl === 40 && c.parts?.wheel_rl === 100 && jobs.jobs.find((j) => j[0] === 'fix_rover')?.[1] === 'done' && Math.abs(s.sum) < 1e-6 && s.far.length === 0;
-  }
-  if (want('nodes')) {
-    // Every kind of a broken unit, mended by the moves that its tester asks for.
-    const kinds = one1 ?? (await (async () => { await go('forge_node_wheel'); return Object.keys((await bot('the kinds', 'eval', 'F.data.nodes.kinds'))); })());
-    report.nodes = {};
-    for (const kind of kinds) {
-      await go(`forge_node_${kind}`);
-      await bot(`${kind}: before it`, 'advance', 0.6);
-      const l = await bot('what is broken', 'repairs'), id = l.list.find((x) => x.split(' ')[1] === kind)?.split(' ')[0];
-      if (!id) throw new Error(`no broken ${kind} near`);
-      const was = (await bot('sums', 'sums')).wallet;
-      await shot(`${kind}-hurt`);
-      const m = await mend(id, {wrong: true, at: {measured: `${kind}-probes`, half: `${kind}-half`, open: `${kind}-open`, out: `${kind}-out`}});
-      await shot(`${kind}-mended`);
-      const [car, part] = id.split('/'), c = await bot('the part', 'car', car), s = await bot('sums', 'sums');
-      report.nodes[kind] = {moves: m.moves, health: c.parts?.[part], paid: +(was - s.wallet).toFixed(2), refused: m.wrong?.reason};
-      report.pass[kind] = m.over && c.parts?.[part] === 100 && m.wrong?.ok === false && m.wrong.same && Math.abs(s.sum) < 1e-6 && s.far.length === 0;
-    }
-    // E held down and nothing else: it goes as far as the choice, and closes by itself.
-    await go('forge_node_battery');
-    await bot('before it', 'advance', 0.6);
-    const id = (await bot('what is broken', 'repairs')).list.find((x) => x.includes(' battery '))?.split(' ')[0];
-    await bot('look', 'move', id);
-    const h = await bot('E held', 'alone', id, 16);
-    report.pass.held = h.did.filter((x) => x.startsWith('step')).length >= 1 && h.did.filter((x) => x.startsWith('measure')).length === 2 && h.did.every((x) => x.endsWith(' ok'));
-  }
-  if (want('truck')) {
-    await go('forge_truck');
-    await bot('at the truck', 'advance', 0.6);
-    const l = await bot('what is broken', 'repairs');
-    const id = l.list.map((x) => x.split(' ')[0]).find((x) => x.endsWith('wheel_ml'));
-    if (!id) throw new Error('no broken wheel near');
-    await shot('truck');
-    const m = await mend(id, {at: {measured: 'probe', half: 'half', open: 'open', out: 'pulled', back: 'new'}});
-    await shot('mended');
-    const c = await bot('the wheel', 'car', id.split('/')[0]);
-    const s = await bot('sums', 'sums');
-    report.pass.truck = m.over && c.parts?.wheel_ml === 100 && Math.abs(s.sum) < 1e-6 && s.far.length === 0;
   }
 } catch (e) { failed = e.message; console.error('FAILED', e.message); try { await shot('failed'); } catch { /* the page is gone */ } } finally {
   if (NODE) report.errors.push(...(page?.errors ?? []));

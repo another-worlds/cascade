@@ -102,7 +102,7 @@ are poses in the frame of the vehicle or the place.
 | `…/src/region/net.mjs`, `labour.mjs`, `shift.mjs`, `forge.mjs`, `law.mjs`, `prison.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
 | `…/src/region/arms.mjs`, `arms/*.mjs`, `forge/long.mjs`, `forge/targets.mjs` | the shotgun, the submachine gun and the rifle in the hands, throws, racks, the desk; their shapes; the targets of both lanes |
 | `…/src/region/shops.mjs`, `shops/*.mjs` | the shops' rooms, shelves, plates, tills, signs and sellers; noodles, buns and cups in the hands |
-| `…/src/region/nodes.mjs`, `nodes/*.mjs`, `forge/repair.mjs` | the seven mechanisms of broken units and the convoy's wheel at the roadside, their signs from outside, the tester beside them, their sounds; the hands that work them |
+| `…/src/region/nodes.mjs`, `nodes/*.mjs`, `forge/repair.mjs` | the seven machines of a vehicle and the convoy's wheel at the roadside, their signs from outside, their sounds; `repair.mjs`: the hands at that wheel |
 | `…/src/region/diag.mjs`, `diag/*.mjs` | repair by hand: the case and its screen, the hand that the mouse leads, the lamp and the line on the cover |
 | `…/src/region/cabin.mjs` | the cab for who sits in it: its things, the buttons of the dash, the toggles |
 | `…/src/region/hands/lead.mjs`, `hands/free.mjs` | a motion that the mouse leads and the hand that goes there; the free mouse at a machine |
@@ -754,35 +754,31 @@ In the core others ask `forge_bonus(target, what)` (a factor, 1.0 without a modu
 `forge_gun(kind)` (the numbers of the player's weapon) and `forge_at_range(from, to)`
 (a shot inside the lane troubles nobody).
 
-### What the mechanisms of broken units give (`R.forge.repair`)
+### What the machines of a vehicle are, and the wheel at the roadside (`R.forge.repair`)
 
-A broken part of a vehicle (`battery`, `motor`, `cooler`, `computer`, `steer`, `gun`,
-`wheel_*`) is a mechanism of its own on the body. Its motions are data:
+A part of a vehicle (`battery`, `motor`, `cooler`, `computer`, `steer`, `gun`,
+`wheel_*`) is a machine of its own on the body, whole or broken. Its motions are data:
 `region().forge.nodes` = `{kinds: {kind: {name, power, steps: [{id, name, n, s, power:
 'any'|'off'|'on', why, open, shut}], lock, reads: {a, b}, units: {unit: {open}}}},
-places: {vehicle: {kind: {p, yaw, pitch?, s, hang?}}}, jobs: {tire: {name, steps}}}`.
+places: {vehicle: {kind: {p, yaw, pitch?, s, desk?}}}, jobs: {tire: {name, steps}}}`.
 `reads` and `units.open` count steps. `p` is on the outer face of the body, and for `wheel`
-metres from the wheel's middle outward, clear of the vehicle's own hub; `hang`: the free side
-where the tester goes, in the mechanism's metres (+x to the person's right, +z to him).
+metres from the wheel's middle outward, clear of the vehicle's own hub; `desk`: where the
+diagnostic case stands beside it, `[to the person's right, out from its face, its turn in degrees]`.
+The hands at the machines are `R.diag` (below); `R.forge.repair` has only the convoy's wheel.
 
 | Call | Meaning |
 | --- | --- |
 | `forge_repair_step {id, step?, back?}` | the next motion, or the last one back. The answer and the fact `repair_step`: `{step, n, of, back, open, shut}`. It refuses with the reason: under power, without it, out of order, over an empty seat |
 | `forge_repair_open {id, open}` | all the motions that are left, at once: for the bots and the workshop's men |
-| `.next(id)` | the next move at a mechanism with the cause in it: `{what, say, j, i, unit, which, secret, s, busy, p}`; `secret`: the player reads it off the table himself |
-| `.pointOf(id, what, k)` | the system point of `step`, `lock`, `unit`, `seat`, `power`, `a`, `b`, `tape`, `tag`, `screen` |
 | `squad_mend {}` | the convoy's wheel: the next of the five motions of `jobs.tire` is done, with the key in the hands; from the second on the truck must hang on the jack. State: `squads.convoy.mend = {at, kit_at, job, of, kit}`; the page's case is `R.squads.mendCase()`, id `convoy/wheel` |
 | `.placed(id, o)` | where a piece of a mechanism is now, `{p, q}` in the system: for the one who keeps it after the work |
-| `.knee`, `.act`, `.cur`, `.cases` | on one knee before it (the view narrows to 52°); what the hand works now; the mechanism in reach; all of them |
+| `.knee`, `.act`, `.cur`, `.cases` | on one knee before the wheel; what the hand works now; the wheel in reach; the one there is |
 
-E held works a motion, and E that stays down goes on with the next plain move; the
-mouse along the handle's way makes it quicker. A step stands up. A new kind: a record in
-`mvp-nodes.json`, a file in `region/nodes/` with `build(B)` and its pose, a row in
-`nodes/sounds.mjs` and in `KINDS` of `nodes.mjs`; work with no table goes to `jobs` and `JOBS`.
-
-Debugger: `forge_node_<kind>` «Сломанный узел: …», the scenario `story_forge` with the
-stage `node_<kind>`. Bot: `route-forge.mjs --only=nodes [--kinds=wheel,gun]`. Pictures of
-the mechanisms without the game: `tools/nodes-shots.mjs` over `dev/nodes-bench.html`.
+At the wheel E held works a motion, and E that stays down goes on with the next one; the
+mouse along the handle's way makes it quicker. A step stands up. A new machine: a record in
+`mvp-nodes.json`, a code in `mvp-diag.json`, a file in `region/nodes/` with `build(B)`, its pose
+and its `strip` (the line of print), a row in `nodes/sounds.mjs` and in `KINDS` of `nodes.mjs`;
+work with no instruments goes to `jobs` and `JOBS`. Pictures of the mechanisms without the game: `tools/nodes-shots.mjs` over `dev/nodes-bench.html`.
 
 ### What the weapons give (`R.arms`, the acts `arms_…`)
 
@@ -858,18 +854,20 @@ scenario is `gunkit`: `start`, `open`, `fold`.
 
 ### What the diagnostic case gives (`R.diag`, the acts `diag_…`)
 
-A machine with a code in `data/mvp-diag.json` is mended by hand ([ADR 0097](../../docs/decisions/0097-the-machine-says-and-the-hands-mend.md)); its
-mechanism carries `house: true`, and `forge/repair.mjs` leaves it alone. So far this is the
-cooling of the rover. Fixed data: `R.data.diag`. The debugger's scenario is `diag`:
-`rover_cooler`, `rover_cooler_kit`; its points are `diag_drive`, `diag_kit`.
+Every machine of the rover, the truck, the armoured car and the buggy is mended by hand
+([ADR 0097](../../docs/decisions/0097-the-machine-says-and-the-hands-mend.md)). Fixed data: `R.data.diag`:
+`codes` by the kind of machine, `stock` (whose units lie in a new case), `hints.unit` (does the
+program name the unit to take out: one switch for all). The debugger's scenario is `diag`, its stages
+are `drive` and `<vehicle>_<machine>`; the points are `diag_drive` and `diag_<vehicle>_<machine>`.
+Bot: `route-diag.mjs --only=each [--cars=apc] [--machines=gun]`.
 
 | Call | Meaning |
 | --- | --- |
 | `cabin_take {car, hold}`, `cabin_put {car, hold}` | from the seat: what rides in `dock` (the case), `rack` (a long weapon) or `ring` (a bottle), into the hand and back. A thing there has `loc: {at: 'hold', car, hold}` |
 | `diag_open {kit, on?}` | the case that stands on the ground rises on its tripod, or is folded |
 | `diag_answer {id, answer}` | what the eyes saw, told to the program |
-| `diag_fill {kit, unit}` | a spare for its price, near a workshop |
-| `R.diag.busy()` | the hands are at the case or the machine: doors do not take E |
+| `diag_fill {kit, machine, nest}` | near a workshop: nest 0…2 gets the machine's unit of that number for the difference in price; returns `{unit, paid}`. What lies there: `module.nests` of the case, `cooler/fuse` or an empty line |
+| `R.diag.busy()` | the hands are at work or at the case: doors do not take E. A machine that is only looked at shares the dot with the door, the nearer one has it (`.nearer(door)`), and one that is well and shut is asked last of all parts (`R.diag.last`) |
 | `R.diag.engine.next(id)` | the next move at the machine: the visor and the bot read this one answer |
 
 ### What takes the key E, the free mouse, the jack

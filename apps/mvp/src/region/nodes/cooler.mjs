@@ -4,17 +4,14 @@
 // of its own, are the two sockets of the probes; from outside nothing tells
 // that they are there. The red slider is the pump; two bayonet valves (pressed
 // in, then a quarter turn) shut the pipes before a wet unit comes out.
-import {THREE, C, DEG, PI, slab, plateOf, heads, name, lathe, cyl, ring, tube, handle, print, glass, once, flat, part, line, lerp, clamp} from './common.mjs';
+import {THREE, C, DEG, PI, slab, plateOf, heads, port, name, lathe, cyl, tube, handle, glass, once, flat, part, line, lerp, clamp} from './common.mjs';
 
 const TOP = 0.158, FACE = 0.062, A = [0.2575, -0.145, 0.046], WING = [0.2575, -0.105, 0.012], UP = new THREE.Vector3(0, 1, 0);
 /** The panel under the wing: the middle of its plate, the mouths of the two sockets. */
 const PANEL = [-0.159, -0.071], SOCKET = {a: [-0.174, -0.046, 0.03], b: [-0.174, -0.102, 0.03]};
 export default {
-  id: 'cooler', eye: [0, 0.22, 1.06], look: [0, -0.06, 0.08], size: 0.28, tester: [-0.50, 0.02, 0.05],
+  id: 'cooler', eye: [0, 0.44, 1.25], look: [0, -0.06, 0.08], size: 0.28,
   tape: {w: 0.29, d: 0.105},
-  // On a vehicle, mended by hand (diag/module.mjs): where the eyes kneel, the
-  // small lamp as it is seen from afar, the line of small print on the wing.
-  house: {cover: 0, eye: [0, 0.44, 1.25], lamp: [0.114, -0.126, 0.0962], strip: {p: [0.165, -0.284, 0.0334], w: 0.13, h: 0.026}},
   feel: {valve: 'twist', wing: 'strut', power: 'roll', lock: 'ratchet'},
   build(B) {
     const {grip} = B;
@@ -40,19 +37,12 @@ export default {
       k.z([[0.026, 0.002], [0.028, 0], [0.036, 0], [0.038, 0.003], [0.038, 0.032], [0.035, 0.036], [0.028, 0.036], [0.026, 0.034], [0.026, 0.002]], C.graph, 0.025, [0, -0.225], 44); k.z([[0, 0], [0.027, 0], [0.027, 0.003], [0, 0.003]], C.white, 0.026, [0, -0.225], 30);
       // The panel of the probes in the well, two bores with a thin ring; the plate of the pump at the side.
       slab(k, plateOf(0.082, 0.13, 0.008, PANEL[0], PANEL[1]), 0.004, 0.026, C.graph, 0.002); heads(k, [[-0.036, 0.06], [0.036, 0.06], [-0.036, -0.06], [0.036, -0.06]].map(([x, y]) => [PANEL[0] + x, PANEL[1] + y]), 0.0258, 0.003);
-      for (const [[x, y, z], b] of [[SOCKET.a, false], [SOCKET.b, true]]) {
-        k.z([[0.005, 0], [0.011, 0], [0.011, 0.003], [0.0095, 0.004], [0.005, 0.004], [0.005, 0]], C.steel, 0.026, [x, y], 24); k.z([[0.0088, 0], [0.0106, 0], [0.0106, 0.0006], [0.0088, 0.0006]], b ? C.sky : C.yellow, z, [x, y], 24); k.z([[0, 0], [0.0052, 0], [0.0052, 0.0008], [0, 0.0008]], C.bore, 0.0258, [x, y], 16);
-        k.mark(print(b ? 'Б' : 'А', {w: 64, h: 64, bg: '#3b4248', fg: '#e6eaed', size: 58}), 0.022, 0.022, [-0.142, y, 0.0264]);
-      }
+      for (const [[x, y], b] of [[SOCKET.a, false], [SOCKET.b, true]]) port(k, x, y, 0.026, b);
       slab(k, plateOf(0.074, 0.27, 0.016, 0.316, 0), -0.05, 0.03, C.graph, 0.005);
       k.box([0.311, -0.095, 0.0285], [0.321, 0.095, 0.031], C.bore, 0.0005); for (let i = 0; i < 7; i++) k.box([0.33, -0.0825 + i * 0.0275 - 0.001, 0.0297], [0.342, -0.0825 + i * 0.0275 + 0.001, 0.0308], i === 0 ? C.red : C.white, 0.0002);
       name(k, 'ПОМПА', 0.062, 0.018, [0.316, 0.119, 0.0312], 'z', {bg: '#2c3238', fg: '#e6eaed'});
       for (const s of [-1, 1]) k.box([s * 0.12 - 0.01, -0.318, -0.02], [s * 0.12 + 0.01, -0.262, 0.018], C.gun, 0.003);
     });
-    if (!B.o.house) { // the table of causes; on a vehicle the program on the laptop knows them
-      const flap = B.group(B.root, [0, -0.371, 0.018], [-0.30, 0, 0]); // low enough for its head to be read under the valves
-      B.mesh('flap', (k) => slab(k, plateOf(0.418, 0.172, 0.014), -0.014, -0.001, C.graph, 0.003), flap); B.table('wide', 0.4, flap, [0, 0, 0.0006]);
-    }
     grip.a = B.hand(B.root.children[0], SOCKET.a, 0.028); grip.b = B.hand(B.root.children[0], SOCKET.b, 0.028);
     // The glass: the coolant, its bubbles and the rotor.
     const pipe = B.mesh('coolant', (k) => { for (const s of [-1, 1]) k.x([[0, 0], [0.0135, 0], [0.0135, 0.109], [0, 0.109]], C.coolant, s < 0 ? -0.145 : 0.036, [-0.225, 0.046], 22); });
@@ -69,7 +59,7 @@ export default {
         k.z([[0, 0], [0.019, 0], [0.019, 0.013], [0.024, 0.016], [0.024, 0.026], [0.02, 0.031], [0, 0.031]], C.graph, 0, [0, 0], 32);
         k.box([-0.047, -0.0125, 0.013], [0.047, 0.0125, 0.029], C.orange, 0.005); k.box([0.02, -0.003, 0.0285], [0.043, 0.003, 0.0303], C.white, 0.0005);
       }, g);
-      taps.push(B.hand(m, [B.o.house ? 0.036 : 0, 0, 0.032], 0.05)); // a hand that leads it holds the end of its lever
+      taps.push(B.hand(m, [0.036, 0, 0.032], 0.05)); // the hand holds the end of its lever
       return g;
     });
     // The wing.
@@ -129,7 +119,7 @@ export default {
         rotorG.rotation.z = -turn; bubbles.position.x = (turn * 0.022) % 0.048;
         pipe.visible = true;
       },
-      smoke: [0.08, 0.14, 0.1], spark: [0.2, -0.2, 0.06],
+      strip: {on: skin, p: [0.165, -0.284, 0.0334], w: 0.13, h: 0.026}, smoke: [0.08, 0.14, 0.1], spark: [0.2, -0.2, 0.06],
     };
   },
 };

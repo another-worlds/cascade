@@ -82,7 +82,8 @@ fn what_rides_in_the_cab_is_taken_from_the_seat_and_put_back() {
     let kit = m.yes("cabin_take", "dock")["thing"].clone();
     let t = m.w.thing(kit.as_str().unwrap()).unwrap();
     assert_eq!(t.loc, TLoc::Hand);
-    assert_eq!(t.module.as_ref().unwrap()["spares"]["fuse"], 1);
+    let nests = ["cooler/fuse", "cooler/filter", "cooler/sensor"];
+    assert_eq!(t.module.as_ref().unwrap()["nests"], json!(nests));
     assert!(m.at("dock").is_null(), "there is one case");
     assert!(m.no("cabin_take", "dock").contains("пусто"));
     // Every place takes its own.
