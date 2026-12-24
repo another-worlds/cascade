@@ -2,8 +2,9 @@
 // is drawn by its ring, the claw goes over its centre, the two halves open
 // like a clam; inside a worm stands against its wheel between two clamps, the
 // brushes sit in one half and the fuse in the other. The switch is under a
-// little red hood.
-import {THREE, C, DEG, PI, Cord, slab, plateOf, heads, socket, name, lathe, cyl, tube, pull, pullRing, mirror, print, part, line, lerp, clamp} from './common.mjs';
+// little red hood, the two sockets are under a small door at the left. In the
+// slit between the halves one sees sparks or shavings when it is ill.
+import {THREE, C, DEG, PI, Cord, slab, plateOf, heads, port, is, flicker, name, lathe, cyl, tube, pull, pullRing, mirror, print, part, line, lerp, clamp} from './common.mjs';
 
 const AX = 0.132, RO = 0.1, RI = 0.086, H = 0.098;
 /** Half a tube round the shaft: from angle a0 to a1 (0 = right, 90° = to the person), y0 … y1. */
@@ -16,9 +17,9 @@ function shell(k, r0, r1, a0, a1, y0, y1, paint, b = 0.002) {
 /** Teeth round an upright body. */
 const teeth = (k, r, y0, y1, n, w, paint) => { for (let i = 0; i < n; i++) { k.box([-w, y0, r - 0.002], [w, y1, r + 0.0065], paint, 0.0012); const g = k.list.pop(); g.rotateY(i / n * PI * 2); k.list.push(g); } };
 export default {
-  id: 'gun', eye: [-0.03, 0.17, 0.92], look: [-0.04, -0.05, 0.10], size: 0.25, tester: [-0.52, 0.02, 0.05],
+  id: 'gun', eye: [-0.02, 0.3, 1.08], look: [-0.04, -0.03, 0.10], size: 0.25,
   tape: {w: 0.12, d: 0.265},
-  feel: {pin: 'pull', claw: 'snap', clam: 'roll', power: 'snap', lock: 'twist'},
+  feel: {door: 'snap', pin: 'pull', claw: 'snap', clam: 'roll', power: 'snap', lock: 'twist'},
   build(B) {
     const {grip} = B;
     B.mesh('bracket', (k) => {
@@ -32,14 +33,25 @@ export default {
       const q = new k.constructor(); q.add(lathe([[0.018, 0], [0.036, 0], [0.038, 0.004], [0.038, 0.05], [0.036, 0.054], [0.018, 0.054]], 36), C.brass); teeth(q, 0.037, 0.004, 0.05, 18, 0.0036, C.brass); q.all({p: [0, -0.027, AX]}); k.take(q);
       for (const y of [-0.084, 0.066]) k.box([-0.026, y, AX - 0.02], [0.026, y + 0.018, AX + 0.052], C.graph, 0.003);
       // The sockets at the left, the box of the switch at the right.
-      socket(k, -0.272, 0.002, 0.0162, false, [0, 0.035]); socket(k, -0.205, 0.002, 0.0162, true, [0, 0.035]);
+      port(k, -0.286, -0.012, 0.016, false, [0, 0.029]); port(k, -0.24, -0.012, 0.016, true, [0, 0.029]);
       k.box([0.2, -0.042, 0.015], [0.3, 0.042, 0.03], C.gun, 0.004); k.z([[0, 0], [0.012, 0], [0.012, 0.004], [0.008, 0.007], [0, 0.007]], C.steel, 0.029, [0.25, -0.012], 24);
       k.mark(print('БАШНЯ', {w: 150, h: 40, bg: '#4a525a', fg: '#e6eaed'}), 0.07, 0.0187, [0.25, -0.0305 - 0.0265, 0.0165]);
-      slab(k, plateOf(0.218, 0.226, 0.016, -0.238, -0.185), -0.03, 0.012, C.graph, 0.004); k.box([-0.27, -0.09, -0.03], [-0.206, -0.05, 0.006], C.graph, 0.003);
+      slab(k, plateOf(0.17, 0.044, 0.01, -0.228, -0.078), -0.03, 0.012, C.graph, 0.003); // the line of small print is on it
     });
-    B.table('tall', 0.2, B.root, [-0.238, -0.185, 0.0132]);
     const base = B.root.children[0];
-    grip.a = B.hand(base, [-0.272, 0.002, 0.03], 0.032); grip.b = B.hand(base, [-0.205, 0.002, 0.03], 0.032);
+    grip.a = B.hand(base, [-0.286, -0.012, 0.02], 0.026); grip.b = B.hand(base, [-0.24, -0.012, 0.02], 0.026);
+    // The door over the sockets, on a hinge at its left.
+    const doorG = B.group(B.root, [-0.313, 0, 0.026]), door = B.mesh('door', (k) => {
+      slab(k, plateOf(0.1, 0.088, 0.008, 0.05, 0), 0, 0.005, C.white, 0.002); for (const y of [-0.041, 0.041]) k.box([0.002, y - 0.0025, -0.0095], [0.098, y + 0.0025, 0.001], C.graph, 0.0008); k.box([0.0945, -0.041, -0.0095], [0.0995, 0.041, 0.001], C.graph, 0.0008);
+      k.add(lathe([[0, -0.038], [0.0045, -0.038], [0.0045, 0.038], [0, 0.038]], 14), C.steel); k.box([0.078, -0.02, 0.004], [0.093, 0.02, 0.016], C.orange, 0.003);
+    }, doorG);
+    grip.steps.push(B.hand(door, [0.086, 0, 0.016], 0.042));
+    // In the slit: what jumps there, what hangs out of it.
+    const arcs = B.mesh('arcs', (k) => { for (const [y, l] of [[0.066, 0.016], [0.04, 0.01], [-0.044, 0.012], [-0.072, 0.015]]) { k.box([-0.0028, y - l / 2, 0], [0.0028, y + l / 2, 0.006], C.red_on, 0.001); k.box([-0.0012, y - l, 0.002], [0.0012, y + l, 0.0085], C.ember, 0.0004); } }, B.root, [0, 0, AX + RO - 0.004]);
+    const chips = B.mesh('chips', (k) => {
+      for (let i = 0; i < 13; i++) { const y = -0.088 + (i * 11 % 13) * 0.0145; if (Math.abs(y) < 0.03) continue; k.add(new THREE.TorusGeometry(0.0062 + (i % 3) * 0.0016, 0.0011, 6, 14, 4.4), i % 2 ? C.brass : C.titan, {p: [(i % 3 - 1) * 0.004, y, 0.004 + (i % 2) * 0.003], r: [0.4 + i, i * 1.7, i * 0.9]}); }
+      for (let i = 0; i < 14; i++) k.box([-0.034 + (i * 29 % 68) / 1000, -0.1165, -0.018 + (i * 17 % 40) / 1000], [-0.024 + (i * 29 % 68) / 1000, -0.1135, -0.014 + (i * 17 % 40) / 1000], i % 2 ? C.brass : C.titan, 0.0005);
+    }, B.root, [0, 0, AX + RO]);
     // The two halves, on one hinge at the back.
     const halves = [-1, 1].map((s) => {
       const hinge = B.group(B.root, [s * 0.012, 0, AX - 0.09]), body = B.group(hinge, [-s * 0.012, 0, 0.09]);
@@ -102,7 +114,8 @@ export default {
     grip.power = {...B.hand(base, [0.25, -0.005, 0.05], 0.055), mesh: hood};
     return {
       pose(S) {
-        const [pk, ck, hk] = S.k, h = S.hurt, off = 1 - S.on;
+        const [dk, pk, ck, hk] = S.k, h = S.hurt, off = 1 - S.on;
+        doorG.rotation.y = -125 * DEG * dk; arcs.visible = is(S.flow, 0.22) && S.on > 0.5 && hk < 0.05 && flicker(S.t * 2.1); chips.visible = is(S.flow, 2) && hk < 0.05;
         for (const q of halves) q.hinge.rotation.y = q.s * (80 * DEG * hk + h * (q.s > 0 ? 0.13 : 0.03));
         clawG.rotation.y = -152 * DEG * ck - h * 0.0;
         // The pin: up out of the claw, then it hangs on its wire.
@@ -114,7 +127,7 @@ export default {
         clamps.forEach((q, i) => { q.g.rotation.z = q.s * -100 * DEG * (S.l[i] ?? 0); });
         hoodG.rotation.x = -112 * DEG * part(off, 0, 0.55); togG.rotation.x = lerp(-0.5, 0.55, part(off, 0.5, 1));
       },
-      smoke: [0, 0.2, 0.14], spark: [0.05, 0.02, 0.24],
+      strip: {on: base, p: [-0.228, -0.078, 0.0126], w: 0.15, h: 0.03}, smoke: [0, 0.2, 0.14], spark: [0.05, 0.02, 0.24],
     };
   },
 };

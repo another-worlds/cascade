@@ -1,20 +1,106 @@
 {
-  "about": "Diagnostics by hand (ADR 0097): the case that rides in the cab (mvp-cabin.json), the codes of the machines and what the adviser on the laptop knows. Shares are whole percents.",
+  "about": "Diagnostics by hand (ADR 0097): the case that rides in the cab (mvp-cabin.json), the codes of the machines and what the adviser on the laptop knows. Shares are whole percents. stock: whose units lie in the nests of a case from the factory. hints.unit: does the program name the unit to take out once it has measured (the last lines of the plan, the ring on it, the names in its list)? One place for every machine. answers: what the eyes may see, flow: how the page draws that sign (1: as on a machine that is well).",
   "kit": {"thing": "diagkit", "near": 2.4, "reach": 2.6},
+  "stock": "cooler",
+  "hints": {"unit": true},
   "clear_s": 60,
   "codes": {
     "cooler": {
       "code": "О-21",
       "sign": "Перегрев охлаждения",
-      "drive": "остановитесь, кейс между сиденьями",
+      "drive": "остановитесь, возьмите кейс",
       "ask": {
         "text": "Ротор в стекле:",
-        "answers": [{"id": "stands", "name": "стоит"}, {"id": "crawls", "name": "ползёт"}, {"id": "runs", "name": "крутится"}]
+        "answers": [{"id": "stands", "name": "стоит", "flow": 0}, {"id": "crawls", "name": "ползёт", "flow": 0.22}, {"id": "runs", "name": "крутится", "flow": 1}]
       },
       "causes": {
         "fuse": {"prior": 45, "eye": {"stands": 88, "crawls": 8, "runs": 4}, "why": "помпа без тока"},
         "filter": {"prior": 35, "eye": {"stands": 10, "crawls": 80, "runs": 10}, "why": "поток слабый: забит грязью"},
         "sensor": {"prior": 20, "eye": {"stands": 3, "crawls": 7, "runs": 90}, "why": "поток есть, врёт показание"}
+      }
+    },
+    "battery": {
+      "code": "Б-11",
+      "sign": "Сбой питания",
+      "drive": "остановитесь, возьмите кейс",
+      "ask": {
+        "text": "Полоски заряда:",
+        "answers": [{"id": "dark", "name": "погасли", "flow": 0}, {"id": "blink", "name": "мигают", "flow": 0.22}, {"id": "lit", "name": "горят", "flow": 1}]
+      },
+      "causes": {
+        "fuse": {"prior": 40, "eye": {"dark": 88, "blink": 8, "lit": 4}, "why": "ток не выходит из отсека"},
+        "contact": {"prior": 35, "eye": {"dark": 8, "blink": 82, "lit": 10}, "why": "под нагрузкой проседает"},
+        "cell": {"prior": 25, "eye": {"dark": 3, "blink": 9, "lit": 88}, "why": "греется изнутри"}
+      }
+    },
+    "wheel": {
+      "code": "К-41",
+      "sign": "Сбой мотор-колеса",
+      "drive": "остановитесь, возьмите кейс",
+      "ask": {
+        "text": "Край колпака:",
+        "answers": [{"id": "clean", "name": "чистый", "flow": 1}, {"id": "soot", "name": "в копоти", "flow": 0.22}, {"id": "grease", "name": "в смазке", "flow": 0}]
+      },
+      "causes": {
+        "fuse": {"prior": 40, "eye": {"clean": 88, "soot": 8, "grease": 4}, "why": "до мотора ток не доходит"},
+        "contact": {"prior": 35, "eye": {"clean": 10, "soot": 84, "grease": 6}, "why": "греется там, где входит ток"},
+        "bearing": {"prior": 25, "eye": {"clean": 5, "soot": 7, "grease": 88}, "why": "ступица трёт и греется"}
+      }
+    },
+    "motor": {
+      "code": "М-31",
+      "sign": "Сбой тяги",
+      "drive": "остановитесь, возьмите кейс",
+      "ask": {
+        "text": "Стрелка за стеклом:",
+        "answers": [{"id": "lies", "name": "лежит", "flow": 0}, {"id": "shakes", "name": "дрожит", "flow": 0.22}, {"id": "red", "name": "в красном", "flow": 2}]
+      },
+      "causes": {
+        "fuse": {"prior": 40, "eye": {"lies": 88, "shakes": 8, "red": 4}, "why": "блок без тока"},
+        "contact": {"prior": 35, "eye": {"lies": 8, "shakes": 84, "red": 8}, "why": "ток идёт рывками"},
+        "key": {"prior": 25, "eye": {"lies": 4, "shakes": 8, "red": 88}, "why": "ток не закрывается"}
+      }
+    },
+    "computer": {
+      "code": "В-51",
+      "sign": "Сбой бортового блока",
+      "drive": "остановитесь, возьмите кейс",
+      "ask": {
+        "text": "Окошко блока:",
+        "answers": [{"id": "dark", "name": "тёмное", "flow": 0}, {"id": "snow", "name": "рябит", "flow": 0.22}, {"id": "stuck", "name": "застыло", "flow": 2}]
+      },
+      "causes": {
+        "fuse": {"prior": 40, "eye": {"dark": 88, "snow": 8, "stuck": 4}, "why": "блок без питания"},
+        "contact": {"prior": 35, "eye": {"dark": 8, "snow": 84, "stuck": 8}, "why": "сигнал пропадает"},
+        "board": {"prior": 25, "eye": {"dark": 4, "snow": 8, "stuck": 88}, "why": "питание есть, ответа нет"}
+      }
+    },
+    "steer": {
+      "code": "Р-61",
+      "sign": "Сбой руля",
+      "drive": "остановитесь, возьмите кейс",
+      "ask": {
+        "text": "Тяга под носом:",
+        "answers": [{"id": "dry", "name": "сухая", "flow": 1}, {"id": "oil", "name": "в масле", "flow": 0.22}, {"id": "jerks", "name": "дёргается", "flow": 2}]
+      },
+      "causes": {
+        "fuse": {"prior": 35, "eye": {"dry": 88, "oil": 5, "jerks": 7}, "why": "привод без тока"},
+        "hose": {"prior": 40, "eye": {"dry": 6, "oil": 88, "jerks": 6}, "why": "давление уходит"},
+        "spool": {"prior": 25, "eye": {"dry": 6, "oil": 8, "jerks": 86}, "why": "давление есть, отклик поздний"}
+      }
+    },
+    "gun": {
+      "code": "П-71",
+      "sign": "Сбой привода башни",
+      "drive": "остановитесь, возьмите кейс",
+      "ask": {
+        "text": "Щель хомута:",
+        "answers": [{"id": "dark", "name": "тёмная", "flow": 1}, {"id": "sparks", "name": "искрит", "flow": 0.22}, {"id": "chips", "name": "в стружке", "flow": 2}]
+      },
+      "causes": {
+        "fuse": {"prior": 35, "eye": {"dark": 88, "sparks": 6, "chips": 6}, "why": "мотор без тока"},
+        "brush": {"prior": 40, "eye": {"dark": 7, "sparks": 88, "chips": 5}, "why": "ток до мотора доходит плохо"},
+        "worm": {"prior": 25, "eye": {"dark": 7, "sparks": 5, "chips": 88}, "why": "мотор крутит, зубья не держат"}
       }
     }
   }

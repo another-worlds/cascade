@@ -1,8 +1,8 @@
 // The works «Север» on the page: the big bench (forge/bench.mjs) with its
 // screen (forge/screen.mjs), the firing lane and the test stand
 // (forge/range.mjs), the weapon that was made in the hands (forge/gun.mjs),
-// the deep repair of vehicles (forge/repair.mjs, nodes.mjs), modules on their
-// places (forge/fit.mjs), and the debugger's starts of this part. What the
+// the wheel at the roadside (forge/repair.mjs), modules on their places
+// (forge/fit.mjs), and the debugger's starts of this part. What the
 // acts mean and count is in the core: crates/cascade-core/src/mvp/region/forge.rs.
 import './forge/sounds.mjs';
 import './nodes/sounds.mjs';
@@ -13,8 +13,7 @@ import {createRepair} from './forge/repair.mjs';
 import {createGun} from './forge/gun.mjs';
 import {createFit} from './forge/fit.mjs';
 import {createSidearm} from './forge/sidearm.mjs';
-import {placeOn, KINDS} from './nodes.mjs';
-import {low} from './forge/kit.mjs';
+import {placeOn} from './nodes.mjs';
 
 export function createForge(R) {
   const data = R.data.forge;
@@ -69,8 +68,6 @@ export function createForge(R) {
       {id: 'forge_fit', label: 'Готовый модуль у своего вездехода', group: 'district', scenario: 'story_forge', stage: 'fit', at: (r) => beside(r?.car, 'fit', at(9.6, 14, [7.4, 0.8, 14]))},
       {id: 'forge_ship', label: 'Регулятор тяги у сервисного люка корабля', group: 'district', scenario: 'story_forge', stage: 'ship', at: hatch},
       {id: 'forge_garage', label: 'Наряд: вездеход заказчика', group: 'district', scenario: 'story_forge', stage: 'garage', at: (r) => beside(r?.car, 'wheel_rl', at(-1.2, 12.7, [-2.4, 0.6, 12.7]))},
-      // One vehicle with one broken unit of each kind, the player before it.
-      ...Object.keys(KINDS).map((id) => ({id: `forge_node_${id}`, label: `Сломанный узел: ${low(data.machines[id].name)}`, group: 'district', scenario: 'story_forge', stage: `node_${id}`, at: (r) => beside(r?.car, r?.part, at(8.5, 93, [8.5, 0.9, 90]))})),
     ],
   };
 }

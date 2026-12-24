@@ -135,8 +135,8 @@ pub struct RepairNums {
     pub test_s: f64,
     pub patch_s: f64,
     pub patch_to: i64,
-    /// Spare units in a vehicle's own kit, by its kind.
-    pub kit: BTreeMap<String, i64>,
+    /// Spare units aboard the ship.
+    pub kit: i64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

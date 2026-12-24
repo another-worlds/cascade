@@ -38,8 +38,18 @@ const PLACE_GROUPS = [
  * of the menu. The starts live in their own groups, here they have a short name.
  */
 const FRESH = {id: 'fresh', label: 'Новое 24.12', refs: [
-  ['diag_drive', 'Вездеход: код О-21, починка руками'],
-  ['diag_kit', 'То же, кейс уже раскрыт у узла'],
+  ['diag_drive', 'Вездеход: код О-21, из-за руля'],
+  ['diag_rover_battery', 'Вездеход: батарея, Б-11'],
+  ['diag_rover_wheel', 'Вездеход: мотор-колесо, К-41'],
+  ['diag_rover_motor', 'Вездеход: блок тяги, М-31'],
+  ['diag_rover_computer', 'Вездеход: бортовой блок, В-51'],
+  ['diag_rover_steer', 'Вездеход: рулевой привод, Р-61'],
+  ['diag_truck_cooler', '«Вол»: охлаждение, О-21'],
+  ['diag_truck_wheel', '«Вол»: мотор-колесо, К-41'],
+  ['diag_apc_gun', '«Рысь»: привод башни, П-71'],
+  ['diag_apc_computer', '«Рысь»: бортовой блок, В-51'],
+  ['diag_buggy_gun', 'Багги: привод башни, П-71'],
+  ['diag_buggy_battery', 'Багги: батарея, Б-11'],
   ['sorter-work', 'Зал «Перевала», смена идёт'],
   ['cargo_yard', 'Семь контейнеров: открыть и взять'],
   ['folk_hall', 'Умирает любой: карабин в руках'],
@@ -59,14 +69,7 @@ const FRESH = {id: 'fresh', label: 'Новое 24.12', refs: [
   ['shop-city-arms', 'Город: купить оружие'],
   ['shop-city-modules', 'Город: купить модуль'],
   ['shop-city-food', 'Город: купить и съесть'],
-  ['forge_node_battery', 'Поломка: тяговая батарея'],
-  ['forge_node_wheel', 'Поломка: мотор-колесо'],
-  ['forge_node_motor', 'Поломка: блок тяги'],
-  ['forge_node_cooler', 'Поломка: охлаждение'],
-  ['forge_node_computer', 'Поломка: бортовой блок'],
-  ['forge_node_gun', 'Поломка: привод башни'],
-  ['forge_node_steer', 'Поломка: рулевой привод'],
-  ['convoy-mend', 'Поломка: колесо у обочины'],
+  ['convoy-mend', 'Конвой: колесо у обочины'],
 ].map(([id, label]) => ({id, label}))};
 
 /** The ?start= names of the first debug starts (README), as entry ids. */

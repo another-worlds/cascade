@@ -25,13 +25,15 @@ import {add, sub, mad, dot, cross, qrot, qunrot, dist} from '../game/math.mjs';
 const NEAR = 15;
 /** From the eyes to a screen or a toggle, m. */
 const REACH = 1.0;
-const DOCK = [0, 0.74, 0.03], RACK = [0, 1.70, -0.33], SHELF = 1.67, RING = [0.05, 0.755, -0.27];
+const RACK = [0, 1.70, -0.33], SHELF = 1.67, RING = [0.05, 0.755, -0.27];
+/** The floor of the case's holder: the core knows the middle of the case that stands in it. */
+const floorOf = ([x, y, z]) => [x, y - 0.18, z];
 const V = (...a) => new THREE.Vector3(...a), I = new THREE.Quaternion(), OVER = new THREE.Quaternion(0, 0, 1, 0);
 /** The case stands on its edge along the vehicle: its handle up, its lid to the driver. */
 const STANDS = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 0, -1), V(-1, 0, 0), V(0, 1, 0)));
-/** How a thing rides in each place: {p: under it, q, mid, r: for the dot}. */
+/** How a thing rides in each place `h`: {p: under it, q, mid, r: for the dot}. */
 const RIDES = {
-  dock: () => ({p: [0.055, DOCK[1] + 0.014 + CASE.d / 2, DOCK[2]], q: STANDS, mid: [0, 0.98, DOCK[2]], r: 0.15}),
+  dock: (d, h) => { const [x, y, z] = floorOf(h.p); return {p: [x + 0.055, y + 0.014 + CASE.d / 2, z], q: STANDS, mid: [x, y + 0.24, z], r: 0.15}; },
   // On its side, the barrel to the right, the magazine ahead.
   rack: (d) => ({p: [0, SHELF + thingSize(d.kind, d)[1], RACK[2]], q: OVER, mid: RACK, r: 0.13}),
   ring: (d) => ({p: RING, q: I, mid: [RING[0], RING[1] + thingSize(d.kind, d)[1] * 0.6, RING[2]], r: 0.05}),
@@ -70,10 +72,10 @@ export function createCabin(R) {
 
   // ---- the holders and what is in them
   function make(c, holds) {
-    const root = new THREE.Group(), add1 = (name, p) => { const m = new THREE.Mesh(once(`cab:${name}`, SHAPES[name]), solid()); m.position.set(...p); m.userData.noCast = true; root.add(m); return m; };
+    const root = new THREE.Group(), add1 = (name, p) => { const m = new THREE.Mesh(once(`cab:${name}`, SHAPES[name]), solid()); m.name = name; m.position.set(...p); m.userData.noCast = true; root.add(m); return m; };
     root.name = `cab-${c.id}`;
     const b = {id: c.id, group: c.m.group, holds, root, tag: `cab:${c.id}`, seen: null, let: {}, k: {dock: 0, rack: 0}, latch: null, straps: [], frame: {get q() { return c.q; }, toSys: (p) => toSys(c, p), toLocal: (p) => qunrot(c.q, sub(p, c.pos))}};
-    if (holds.dock) { add1('dock', DOCK); b.latch = add1('latch', [-0.03, DOCK[1] + 0.16, DOCK[2] - 0.243]); } // beside the bottle, not into it
+    if (holds.dock) { const [x, y, z] = floorOf(holds.dock.p); add1('dock', [x, y, z]); b.latch = add1('latch', [x - 0.03, y + 0.16, z - 0.243]); } // beside the bottle, not into it
     if (holds.rack) for (const s of [-1, 1]) { add1('arm', [s * 0.22, 0, 0]); b.straps.push(add1('strap', [s * 0.22, SHELF, -0.46])); }
     c.m.group.add(root); all.set(c.id, b);
     return b;
@@ -86,7 +88,7 @@ export function createCabin(R) {
     for (const hold in b.holds) {
       const d = s[hold];
       if (!d || !RIDES[hold]) continue;
-      items.push({d, ...RIDES[hold](d), f: b.frame, cab: true, may: true, take: ['cabin_take', {car: b.id, hold, ...(isNew(d) ? {was: d.id} : null)}], say: () => [ctx.describe(d), 'E — взять']});
+      items.push({d, ...RIDES[hold](d, b.holds[hold]), f: b.frame, cab: true, may: true, take: ['cabin_take', {car: b.id, hold, ...(isNew(d) ? {was: d.id} : null)}], say: () => [ctx.describe(d), 'E — взять']});
     }
     store.place(b.tag, items);
   }
@@ -96,7 +98,7 @@ export function createCabin(R) {
     const h = ctx.held, c = R.vehicles.byId(b.id);
     if (!h || rig.cur) return true;
     if (st(b.id)?.[hold]) { R.toast('Место занято', b.holds[hold].name); R.sfx('ui', {kind: 'deny', gain: 0.3}); return true; }
-    const o = RIDES[hold](h.data), to = () => ({p: toSys(c, o.p), q: q0.set(c.q[1], c.q[2], c.q[3], c.q[0]).multiply(o.q)});
+    const o = RIDES[hold](h.data, b.holds[hold]), to = () => ({p: toSys(c, o.p), q: q0.set(c.q[1], c.q[2], c.q[3], c.q[0]).multiply(o.q)});
     b.let[hold] = g.t + 0.45;
     return ctx.play(placeMove(rig, {kind: h.kind, data: h.data, release: true, to, s: 0.62, run: () => {
       h.group.updateWorldMatrix(true, false);
@@ -117,7 +119,7 @@ export function createCabin(R) {
   }
   const onDash = (r, x, y) => { const s = r.s, k = BASE[r.id]; return add(s.c, add(s.x.map((v) => v * (x / k - 0.5) * s.w), s.y.map((v) => v * (0.5 - y * r.w / (k * r.h)) * s.h))); };
   const bad = (c) => { const P = R.vehicles.st(c.id)?.parts ?? {}; return Object.entries(P).filter(([, v]) => v < 60).sort((a, b) => a[1] - b[1])[0]?.[0] ?? null; };
-  const nameOf = (id) => PART[id] ?? (id.startsWith('wheel') ? 'Колесо' : id);
+  const nameOf = (id) => PART[id] ?? (id.startsWith('wheel') ? 'Мотор-колесо' : id);
   /** Which side of the vehicle a unit is on, in words. */
   function where(c, id) {
     const w = nodes?.places?.[c.kind]?.[id] ?? null, p = c.m.parts[id]?.center ?? w?.p;
@@ -125,11 +127,13 @@ export function createCabin(R) {
     const x = Math.abs(p[0]) < c.def.wid * 0.22 ? '' : p[0] < 0 ? 'левый борт' : 'правый борт', z = p[2] < -c.def.len * 0.22 ? 'спереди' : p[2] > c.def.len * 0.22 ? 'сзади' : x ? 'посередине' : 'в середине';
     return x ? `${x}, ${z}` : z;
   }
+  /** The code of a machine under its own cover (region/diag.mjs). */
+  const codeOf = (id) => R.data.diag?.codes[id.startsWith('wheel') ? 'wheel' : id] ?? null;
   /** What the small screen says of a unit. */
   function pageOf(c, id, parts) {
-    const v = parts[id] ?? 100, house = nodes?.places?.[c.kind]?.[id]?.house, code = v < 25 && house ? R.data.diag?.codes[id] : null, home = !st(c.id) || !!st(c.id).dock;
+    const v = parts[id] ?? 100, code = v < 25 ? codeOf(id) : null, home = !!st(c.id)?.dock;
     const what = v >= 60 ? 'исправно' : code ? code.sign : v >= 25 ? 'изношено, но работает' : 'не работает';
-    const todo = v >= 60 ? '' : code ? (home ? 'кейс между сиденьями' : 'кейса на месте нет') : id.startsWith('wheel') ? 'меняют снаружи, у колеса' : 'чинят снаружи, у узла';
+    const todo = v >= 60 ? '' : code ? (home ? 'кейс здесь, в кабине' : 'кейса на месте нет') : 'чинят снаружи, у узла';
     return {id, v, name: nameOf(id), code: code?.code ?? '', lines: [what, where(c, id), todo].filter(Boolean)};
   }
   const open = (c, id) => { c.page = id; };
@@ -232,7 +236,7 @@ export function createCabin(R) {
         if (b.latch) b.latch.rotation.x = -70 * DEG * ease(b.k.dock);
         for (const m of b.straps) m.rotation.x = -80 * DEG * ease(b.k.rack);
         const f = R.hands.focus, hot = f?.kind === 'hold' && f.id.startsWith(`${b.id}:`) ? f.id.slice(b.id.length + 1) : '';
-        for (const m of b.root.children) m.material = hot && (hot === 'dock') === (Math.abs(m.position.x) < 0.1 && m.position.y < 1.2) ? lit() : solid();
+        for (const m of b.root.children) m.material = hot && (hot === 'dock') === ['dock', 'latch'].includes(m.name) ? lit() : solid();
       }
     },
   };

@@ -784,6 +784,8 @@ fn a_wounded_truck_is_mended_by_its_readings() {
         let at = repair::part_at(&w.region.forge.data.nodes, "truck", &d, part);
         let eye = w.region.fleet.cars[i].to_system([at[0] * 1.8, 1.2, at[2]]);
         w.set_person(&[eye[0], eye[1], eye[2], 0.0, 0.0, 0.0, 0.0]);
+        w.region.person.things.retain(|t| t.kind != "diagkit");
+        w.diag_beside(i, part).unwrap();
         let r = act(&mut w, eye, json!({"kind": "forge_repair_look", "id": id}));
         assert_eq!(r["ok"], true, "{r}");
         let go = |w: &mut World, a: Value| {
@@ -791,11 +793,10 @@ fn a_wounded_truck_is_mended_by_its_readings() {
             a["id"] = json!(id);
             act(w, eye, a)
         };
-        // The hub shows its points behind the cap, the breech outside.
-        if part == "wheel_ml" {
-            let r = go(&mut w, json!({"kind": "forge_repair_step", "step": "cap"}));
-            assert_eq!(r["ok"], true, "{r}");
-        }
+        // The sockets are under the first cover.
+        let first = if part == "motor" { "flap" } else { "cap" };
+        let r = go(&mut w, json!({"kind": "forge_repair_step", "step": first}));
+        assert_eq!(r["ok"], true, "{r}");
         let bad = read_cause(&mut w, eye, &id);
         // Deeper it does not yield under power.
         assert_eq!(
@@ -858,6 +859,7 @@ fn quick_ways_are_worse_and_the_job_pays() {
     let id = format!("{car}/wheel_rl");
     let eye = w.region.fleet.cars[i].to_system([-2.2, 1.3, 1.3]);
     w.set_person(&[eye[0], eye[1], eye[2], 0.0, 0.0, 0.0, 0.0]);
+    w.diag_beside(i, "wheel_rl").unwrap();
     let have = w.econ.accounts["player"];
     let r = act(&mut w, eye, json!({"kind": "forge_repair_patch", "id": id}));
     assert_eq!(r["ok"], true, "{r}");

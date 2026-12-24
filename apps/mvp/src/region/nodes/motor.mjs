@@ -1,15 +1,19 @@
 // The drive block: a round breech in a heavy housing. A knife switch at its
 // left is the power; the long arm turns the breech out of its threads, the
 // block is drawn and swings aside on its hinge; in the chamber the switch
-// stands between three jaws. The two gauges have round faces of their own.
-import {THREE, C, DEG, PI, slab, plateOf, heads, socket, name, lathe, cyl, tube, pull, circle, print, part, line, lerp, clamp} from './common.mjs';
+// stands between three jaws. A round gauge shows how the block pulls: its
+// needle lies, shakes or stands in the red. Under it a hinged flap covers the
+// two sockets.
+import {THREE, C, DEG, PI, slab, plateOf, heads, port, is, flicker, name, lathe, cyl, tube, pull, circle, print, once, glass, part, line, lerp, clamp} from './common.mjs';
 
 const BX = 0.115, BY = 0, R = 0.135, D = 0.092;
+/** The flap over the sockets: the middle of its box; the gauge; its needle when it lies, stands well, stands in the red, radians from the vertical. */
+const FLAP = [-0.155, -0.085], DIAL = [-0.155, 0.098], LIES = 1.95, WELL = 0.1, RED = -1.72;
 const sector = (r0, r1, a0, a1, n = 8) => { const p = []; for (let i = 0; i <= n; i++) { const a = lerp(a0, a1, i / n); p.push([r1 * Math.cos(a), r1 * Math.sin(a)]); } for (let i = n; i >= 0; i--) { const a = lerp(a0, a1, i / n); p.push([r0 * Math.cos(a), r0 * Math.sin(a)]); } return p; };
 export default {
-  id: 'motor', eye: [-0.07, 0.28, 0.98], look: [-0.07, -0.02, 0.08], size: 0.27, tester: [-0.54, 0.03, 0.05],
+  id: 'motor', eye: [-0.05, 0.38, 1.12], look: [-0.07, -0.02, 0.08], size: 0.27,
   tape: {w: 0.34, d: 0.165},
-  feel: {breech: 'twist', block: 'roll', power: 'snap', lock: 'twist'},
+  feel: {flap: 'snap', breech: 'twist', block: 'roll', power: 'snap', lock: 'twist'},
   build(B) {
     const {grip} = B;
     B.mesh('housing', (k) => {
@@ -22,7 +26,9 @@ export default {
       const at = []; for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * PI * 2; at.push([BX + (R + 0.0245) * Math.cos(a), (R + 0.0245) * Math.sin(a)]); }
       heads(k, at.filter(([x, y]) => x < 0.255 && x > -0.045), D, 0.006);
       heads(k, [[-0.258, 0.165], [-0.258, -0.165], [0.262, 0.145], [0.262, -0.145]], D, 0.0075);
-      // The gauges' plate and the marks of the arm.
+      // The box of the flap: the plate of the sockets and its rim.
+      { const [x, y] = FLAP; slab(k, plateOf(0.214, 0.146, 0.01, x, y), D - 0.004, D + 0.003, C.graph, 0.002); for (const s of [-1, 1]) { k.box([x + s * 0.1 - 0.003, y - 0.066, D], [x + s * 0.1 + 0.003, y + 0.066, D + 0.011], C.gun, 0.001); k.box([x - 0.1, y + s * 0.0645 - 0.003, D], [x + 0.1, y + s * 0.0645 + 0.003, D + 0.011], C.gun, 0.001); } port(k, x - 0.056, y, D + 0.003, false); port(k, x + 0.03, y, D + 0.003, true); }
+      // The marks of the arm.
       name(k, 'ТЯГА', 0.076, 0.024, [0.052, 0.177, D + 0.0008]);
       k.mark(print('ЗАПЕРТО', {w: 150, h: 34, bg: '#cdd4d9', fg: '#26323a'}), 0.075, 0.017, [0.205, -0.172, D + 0.0008]);
       k.mark(print('ОТКРЫТО', {w: 150, h: 34, bg: '#cdd4d9', fg: '#b4500f'}), 0.075, 0.017, [0.205, 0.172, D + 0.0008]);
@@ -33,18 +39,22 @@ export default {
       for (const y of [0.085, -0.045]) { k.box([-0.352, y - 0.015, 0.029], [-0.312, y + 0.015, 0.034], C.copper, 0.002); for (const s of [-1, 1]) k.box([-0.332 + s * 0.0075 - 0.002, y - 0.0125, 0.033], [-0.332 + s * 0.0075 + 0.002, y + 0.0125, 0.058], C.copper, 0.001); }
       heads(k, [[-0.363, 0.142], [-0.301, 0.142], [-0.363, -0.142], [-0.301, -0.142]], 0.03, 0.005);
     });
-    // Two round gauges with sockets under their glasses.
-    for (const [x, b] of [[-0.215, false], [-0.105, true]]) {
-      const m = B.mesh(`gauge${b ? 1 : 0}`, (k) => {
-        k.z([[0.026, 0.004], [0.030, 0], [0.043, 0], [0.047, 0.004], [0.047, 0.018], [0.042, 0.023], [0.0375, 0.022], [0.0365, 0.010], [0, 0.010]], C.graph, D - 0.002, [0, 0], 44);
-        k.z([[0, 0], [0.036, 0], [0.036, 0.0012], [0, 0.0012]], C.white, D + 0.008, [0, 0], 40);
-        for (let i = 0; i < 9; i++) { const a = PI * (1.12 - i * 0.155); k.box([0.0265, -0.0011, D + 0.009], [0.0335, 0.0011, D + 0.0106], i > 6 ? C.red : C.graph, 0.0003); const g = k.list.pop(); g.rotateZ(a); k.list.push(g); }
-        socket(k, 0, -0.008, D + 0.009, b, null);
-        k.mark(print(b ? 'Б' : 'А', {w: 64, h: 64, bg: b ? '#3f93d8' : '#f2c230', fg: b ? '#ffffff' : '#1b2024', size: 58}), 0.021, 0.021, [0, 0.0595, D + 0.0012]);
-      }, B.root, [x, 0.098, 0]);
-      grip[b ? 'b' : 'a'] = B.hand(m, [0, -0.008, D + 0.02], 0.034);
-    }
-    B.table('tall', 0.2, B.root, [-0.155, -0.063, D + 0.0012]);
+    const base = B.root.children[0];
+    grip.a = B.hand(base, [FLAP[0] - 0.056, FLAP[1], D + 0.007], 0.028); grip.b = B.hand(base, [FLAP[0] + 0.03, FLAP[1], D + 0.007], 0.028);
+    // The gauge.
+    B.mesh('gauge', (k) => {
+      k.z([[0.031, 0.004], [0.036, 0], [0.052, 0], [0.056, 0.004], [0.056, 0.02], [0.051, 0.025], [0.046, 0.024], [0.045, 0.011], [0, 0.011]], C.graph, D - 0.002, [0, 0], 48);
+      k.z([[0, 0], [0.0445, 0], [0.0445, 0.0012], [0, 0.0012]], C.white, D + 0.009, [0, 0], 44);
+      for (let i = 0; i < 9; i++) { const a = PI * (1.12 - i * 0.155); k.box([0.032, -0.0013, D + 0.01], [0.041, 0.0013, D + 0.0116], i > 6 ? C.red : C.graph, 0.0003); const g = k.list.pop(); g.rotateZ(a); k.list.push(g); }
+      k.mark(print('ТЯГА', {w: 100, h: 36, bg: '#e6eaed', fg: '#1b2024'}), 0.034, 0.0122, [0, -0.024, D + 0.0106]);
+    }, B.root, [...DIAL, 0]);
+    const needle = B.group(B.root, [...DIAL, D + 0.0122]); B.mesh('needle', (k) => { k.box([-0.0016, -0.009, 0], [0.0016, 0.036, 0.0016], C.red, 0.0004); k.z([[0, 0], [0.0052, 0], [0.0052, 0.003], [0, 0.004]], C.graph, 0, [0, 0], 18); }, needle);
+    const pane = new THREE.Mesh(once('node:motor:pane', () => new THREE.CircleGeometry(0.046, 32)), glass()); pane.position.set(...DIAL, D + 0.021); pane.userData.noCast = true; B.root.add(pane);
+    // The flap on its hinge below.
+    const flapG = B.group(B.root, [FLAP[0], FLAP[1] - 0.066, D + 0.0115]), flap = B.mesh('flap', (k) => {
+      slab(k, plateOf(0.204, 0.13, 0.008, 0, 0.067), 0, 0.006, C.white, 0.002); k.add(cyl(0.005, 0.19, 0.001, 14), C.steel, {p: [0.095, 0, 0.002], r: [0, 0, PI / 2]}); k.box([-0.034, 0.114, 0.005], [0.034, 0.13, 0.016], C.orange, 0.003);
+    }, flapG);
+    grip.steps.push(B.hand(flap, [0, 0.122, 0.016], 0.05));
     // The knife switch: two copper blades and a red grip, on a hinge below.
     const knife = B.group(B.root, [-0.332, -0.045, 0.047]), blade = B.mesh('knife', (k) => {
       k.add(cyl(0.0052, 0.04, 0.001, 14), C.steel, {p: [0.02, 0, 0], r: [0, 0, PI / 2]});
@@ -101,16 +111,21 @@ export default {
       if (bad) { k.add(new THREE.SphereGeometry(0.013, 14, 10), C.bore, {p: [0.0, 0.004, 0.034], s: [1.2, 1, 0.6]}); k.add(new THREE.TorusGeometry(0.013, 0.002, 8, 22), C.ember, {p: [0, 0.004, 0.0385]}); }
       k.add(tube([[-0.017, -0.012, 0.045], [-0.017, -0.012, 0.062], [0, -0.012, 0.069], [0.017, -0.012, 0.062], [0.017, -0.012, 0.045]], 0.004, 24, 10), bad ? C.ash : C.orange);
     }, B.root, [BX + 0.008, -0.012, 0.016], [0, 0, 0.14], {grab: [0, -0.012, 0.066], lie: [-0.35, 0.3, 0], big: 0.05});
+    let at = WELL, was = 0;
     return {
       pose(S) {
-        const [br, bl] = S.k, h = S.hurt;
+        const [fk, br, bl] = S.k, h = S.hurt, dt = clamp(S.t - was, 0, 0.1); was = S.t;
+        flapG.rotation.x = 118 * DEG * fk + h * 0.04;
+        // The needle: down without current, on its way up again and again, or too far.
+        const want = S.on < 0.5 || is(S.flow, 0) ? LIES : is(S.flow, 0.22) ? (flicker(S.t * 1.7) ? 0.2 : 1.15) : is(S.flow, 2) ? RED : WELL;
+        at += (want - at) * Math.min(1, dt * 11); needle.rotation.z = at;
         turn.rotation.z = lerp(-0.42 - h * 0.16, 0.72, br) + h * 0.05 * Math.sin(S.t * 9) * Math.max(0, Math.sin(S.t * 0.9));
         drawn.position.z = -D - 0.014 + part(bl, 0, 0.42) * 0.128 + h * 0.016; drawn.rotation.x = h * 0.05;
         arm.rotation.y = 118 * DEG * part(bl, 0.34, 1);
         knife.rotation.x = lerp(0, 118 * DEG, 1 - S.on);
         jaws.forEach((j, i) => { const k = S.l[i] ?? 0; j.g.position.x = j.x - Math.cos(j.a) * 0.021 * k; j.g.position.y = j.y - Math.sin(j.a) * 0.021 * k; });
       },
-      smoke: [0.12, 0.16, 0.1], spark: [0.2, -0.05, 0.11],
+      strip: {on: flap, p: [0, 0.05, 0.0066], w: 0.17, h: 0.034}, smoke: [0.12, 0.16, 0.1], spark: [0.2, -0.05, 0.11],
     };
   },
 };

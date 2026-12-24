@@ -40,7 +40,9 @@ export function createLoose(E) {
   function docked(x, k, w, p, q) { E.toCar(x, kits.sys(k, kits.at.probe(w)), p); E.kitTurn(x, k, q); }
   function socketAt(x, w, p, q) {
     const m = x.rig.B.grip[w];
-    E.markCar(x, m, p); E.turnOf(x, m.o.parent, q).multiply(Q2.setFromEuler(E3.set(-0.3, w === 'a' ? -0.25 : 0.25, 0)));
+    E.markCar(x, m, p); E.turnOf(x, m.o.parent, q);
+    if (m.n) q.multiply(Q2.setFromUnitVectors(Z1, W3.set(...m.n))); // a socket that does not look along +z
+    q.multiply(Q2.setFromEuler(E3.set(-0.3, w === 'a' ? -0.25 : 0.25, 0)));
   }
   /** Out of its bed or its socket, into the hand. */
   function pickProbe(x, w, kit) {
@@ -88,14 +90,14 @@ export function createLoose(E) {
 
   // ------------------------------------------------------------ units
   const grabOf = (x, unit) => E.proto(x.kind).B.units[unit].hold.o.position;
-  function free(it) { it.mesh.removeFromParent(); items.delete(it); if (it.kit && it.kind === 'new') it.kit.busy[it.unit] = false; if (E.hold?.item === it) E.hold = null; }
+  function free(it) { it.mesh.removeFromParent(); items.delete(it); if (it.kit && it.kind === 'new') it.kit.busy[it.nest] = false; if (E.hold?.item === it) E.hold = null; }
   /** A unit out of its seat or its nest, drawn at p, q (the vehicle's frame). */
   function item(x, unit, kind, bad, p, q) {
-    const mesh = new THREE.Mesh(E.shape(x.kind, unit, bad), solid()), it = {x, unit, kind, bad, mesh, at: 'hand', kit: E.kitOf(x), i: 0, t: 0, p0: p.clone(), q0: q.clone()};
+    const mesh = new THREE.Mesh(E.shape(x.kind, unit, bad), solid()), it = {x, unit, kind, bad, mesh, at: 'hand', kit: E.kitOf(x), nest: null, i: 0, t: 0, p0: p.clone(), q0: q.clone(), s0: x.s};
     mesh.scale.setScalar(x.s); mesh.position.copy(p); mesh.quaternion.copy(q); mesh.userData.noCast = true; x.body.add(mesh); items.add(it);
     return it;
   }
-  const moveTo = (it, at) => { it.at = at; it.t = 0; it.p0.copy(it.mesh.position); it.q0.copy(it.mesh.quaternion); };
+  const moveTo = (it, at) => { it.at = at; it.t = 0; it.p0.copy(it.mesh.position); it.q0.copy(it.mesh.quaternion); it.s0 = it.mesh.scale.x; };
   /** Where a hand holds a unit that stands at p, q. */
   const fist = (x, unit, p, q) => E.sysOf(x, V.copy(grabOf(x, unit)).multiplyScalar(x.s).applyQuaternion(q).add(p));
   /** On its way out of the seat (`w`: the share of it), in the vehicle's frame. */
@@ -104,13 +106,15 @@ export function createLoose(E) {
     p.set(pt[0], pt[1], pt[2]).applyMatrix4(x.mat); E.turnOf(x, U.parent, q).multiply(Q2.setFromEuler(E3.set(...U.r)));
   }
   const fistAtMouth = (x, unit, w) => { mouth(x, unit, w, P1, Q); return fist(x, unit, P1, Q); };
-  function nest(x, k, unit, p, q) { E.toCar(x, kits.sys(k, kits.at.spare(unit)), p); flat(E.kitTurn(x, k, q)); }
+  /** In a nest or on the tray of a case; returns its size there. */
+  function onCase(x, k, where, i, geo, p, q) { const b = kits.lying(where, i, geo, x.s); E.toCar(x, kits.sys(k, b.p), p); E.kitTurn(x, k, q).multiply(b.q); return b.s; }
   /** Where a unit lies: on the tray of the case, or on the ground beside the wheel. */
   function lies(it, p, q) {
     const {x} = it, k = it.kit && kits.get(it.kit.id);
-    if (k) { E.toCar(x, kits.sys(k, kits.at.old(it.i)), p); flat(E.kitTurn(x, k, q)); return; }
+    if (k) return onCase(x, k, 'tray', it.i, it.mesh.geometry, p, q);
     const s = E.sysAt(x, [-0.05 + it.i * 0.14, 0, 0.4]), f = g.frame, l = f.toLocal(s), y = surfaceBelow(f, l, 0.1, 2);
     E.toCar(x, y == null ? s : f.toSys([l[0], y + 0.012, l[2]]), p); flat(q.copy(x.far.quaternion));
+    return x.s;
   }
   function take(it) {
     moveTo(it, 'hand');
@@ -119,7 +123,10 @@ export function createLoose(E) {
   }
   /** Out of the machine: the motion ended, it is in the hand. */
   function out1(x, unit, bad) { mouth(x, unit, 1, P1, Q); take(item(x, unit, 'old', bad, P1, Q)); }
-  function takeSpare(x, k, unit) { k.busy[unit] = true; nest(x, k, unit, P1, Q); const it = item(x, unit, 'new', false, P1, Q); it.kit = k; take(it); }
+  function takeSpare(x, k, nest) {
+    const unit = kits.nests(k)[nest].id, s = onCase(x, k, 'nest', nest, E.shape(x.kind, unit, false), P1, Q); k.busy[nest] = true;
+    const it = item(x, unit, 'new', false, P1, Q); it.mesh.scale.setScalar(s); Object.assign(it, {kit: k, nest}); take(it);
+  }
   const lying = (x, unit) => [...items].find((q) => q.x === x && q.unit === unit && q.at === 'tray') ?? null;
   /** A free place on the tray; a dead unit makes room when there is none. */
   function slot(it) {
@@ -134,8 +141,9 @@ export function createLoose(E) {
       // A good one that is in its seat again by an act of somebody else is no longer here.
       if (!E.all.has(x.id) || !x.rig || (it.kind === 'old' && !it.bad && !a && !out(r, it.unit))) { free(it); continue; }
       it.t = Math.min(1, it.t + dt / 0.26);
-      if (a) mouth(x, it.unit, 1 - E.stick(a.p), P1, Q); else if (it.at === 'hand') inHand(x, P1, Q); else if (it.at === 'nest' && kits.get(it.kit?.id)) nest(x, it.kit, it.unit, P1, Q); else lies(it, P1, Q);
-      const e = ease(it.t);
+      let s = x.s;
+      if (a) mouth(x, it.unit, 1 - E.stick(a.p), P1, Q); else if (it.at === 'hand') inHand(x, P1, Q); else if (it.at === 'nest' && kits.get(it.kit?.id)) s = onCase(x, it.kit, 'nest', it.nest, it.mesh.geometry, P1, Q); else s = lies(it, P1, Q);
+      const e = ease(it.t); it.mesh.scale.setScalar(lerp(it.s0, s, e));
       it.mesh.position.lerpVectors(it.p0, P1, e); it.mesh.quaternion.slerpQuaternions(it.q0, Q, e); it.mesh.material = E.look?.item === it ? lit() : solid();
       if (it.at === 'nest' && it.t >= 1) free(it);
     }

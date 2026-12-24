@@ -6,6 +6,15 @@
       "dock": {"name": "Место кейса", "p": [0.0, 0.92, 0.03], "kinds": ["diagkit"], "gives": "diagkit"},
       "rack": {"name": "Держатель оружия", "p": [0.0, 1.705, -0.33], "slots": ["sling"], "cm": 120},
       "ring": {"name": "Подстаканник", "p": [0.05, 0.86, -0.27], "kinds": ["bottle", "can", "canteen", "cup"], "gives": "bottle"}
+    },
+    "truck": {
+      "dock": {"name": "Место кейса", "p": [-0.1, 1.93, -2.99], "kinds": ["diagkit"], "gives": "diagkit"}
+    },
+    "apc": {
+      "dock": {"name": "Место кейса", "p": [-0.06, 1.29, -0.59], "kinds": ["diagkit"], "gives": "diagkit"}
+    },
+    "buggy": {
+      "dock": {"name": "Место кейса", "p": [0.0, 0.9, 0.11], "kinds": ["diagkit"], "gives": "diagkit"}
     }
   }
 }

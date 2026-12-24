@@ -1,5 +1,5 @@
 {
-  "_": "The mechanisms of the units that are mended by hand (ADR 0093). kinds: machine of mvp-forge.json -> its motions in their order (id, n times, s seconds each, power any | off | on, why it does not yield), the handle of the power, the lock of the deep unit, how many motions stand before a reading and before a unit. plain: a machine without a mechanism of its own. jobs: work with no table of causes, its motions alone (tire: the convoy's wheel at the roadside, counted by region/squads/convoy.rs). places: kind of vehicle -> part -> p in the vehicle's metres on its skin, yaw (0 looks ahead, 90 to the left, -90 to the right, 180 back), for the page alone pitch (its face leans back, degrees), s (its size) and hang (where the tester hangs, when its usual side is taken); wheel: p is counted from the middle of a wheel outward.",
+  "_": "The mechanisms of the units that are mended by hand (ADR 0093). kinds: machine of mvp-forge.json -> its motions in their order (id, n times, s seconds each, power any | off | on, why it does not yield), the handle of the power, the lock of the deep unit, how many motions stand before a reading and before a unit. plain: a machine without a mechanism of its own. jobs: work with no table of causes, its motions alone (tire: the convoy's wheel at the roadside, counted by region/squads/convoy.rs). places: kind of vehicle -> part -> p in the vehicle's metres on its skin, yaw (0 looks ahead, 90 to the left, -90 to the right, 180 back), for the page alone pitch (its face leans back, degrees), s (its size) and desk (where the diagnostic case stands beside it: metres to the right of who faces it, metres out from its face, degrees of its turn); wheel: p is counted from the middle of a wheel outward.",
   "kinds": {
     "battery": {
       "name": "Батарейный отсек",
@@ -9,7 +9,7 @@
         {"id": "drawer", "name": "Кассета", "n": 1, "s": 1.4, "power": "off", "why": "кассета под напряжением: сначала выдерните сервисный разъём", "open": "выкатить кассету", "shut": "задвинуть кассету"}
       ],
       "lock": {"name": "Замок ячейки", "s": 0.55, "open": "повернуть замок ячейки"},
-      "reads": {"a": 0, "b": 0},
+      "reads": {"a": 1, "b": 1},
       "units": {"fuse": {"open": 2}, "contact": {"open": 2}, "cell": {"open": 2}}
     },
     "wheel": {
@@ -27,12 +27,13 @@
       "name": "Затвор блока тяги",
       "power": {"name": "Рубильник", "s": 0.6, "open": "опустить рубильник", "shut": "поднять рубильник"},
       "steps": [
+        {"id": "flap", "name": "Щиток", "n": 1, "s": 0.7, "power": "any", "open": "откинуть щиток", "shut": "закрыть щиток"},
         {"id": "breech", "name": "Рычаг затвора", "n": 1, "s": 0.9, "power": "off", "why": "затвор под напряжением: сначала опустите рубильник", "open": "повернуть рычаг затвора", "shut": "запереть рычаг затвора"},
         {"id": "block", "name": "Затвор", "n": 1, "s": 1.3, "power": "any", "open": "выдвинуть и отвести затвор", "shut": "вернуть затвор на место"}
       ],
       "lock": {"name": "Кулачки", "s": 0.5, "open": "развести кулачки"},
-      "reads": {"a": 0, "b": 0},
-      "units": {"fuse": {"open": 2}, "contact": {"open": 2}, "key": {"open": 2}}
+      "reads": {"a": 1, "b": 1},
+      "units": {"fuse": {"open": 3}, "contact": {"open": 3}, "key": {"open": 3}}
     },
     "cooler": {
       "name": "Крыло радиатора",
@@ -60,24 +61,26 @@
       "name": "Хомут привода башни",
       "power": {"name": "Тумблер под колпачком", "s": 0.7, "open": "выключить тумблер под колпачком", "shut": "включить тумблер под колпачком"},
       "steps": [
+        {"id": "door", "name": "Дверца", "n": 1, "s": 0.7, "power": "any", "open": "открыть дверцу", "shut": "закрыть дверцу"},
         {"id": "pin", "name": "Чека", "n": 1, "s": 0.6, "power": "any", "open": "вытянуть чеку за кольцо", "shut": "вставить чеку"},
         {"id": "claw", "name": "Замок хомута", "n": 1, "s": 0.8, "power": "off", "why": "привод держит башню: сначала выключите тумблер", "open": "перекинуть замок хомута", "shut": "затянуть замок хомута"},
         {"id": "clam", "name": "Половины хомута", "n": 1, "s": 1.1, "power": "any", "open": "раскрыть хомут", "shut": "сомкнуть хомут"}
       ],
       "lock": {"name": "Стопор червяка", "s": 0.55, "open": "отжать стопор червяка"},
-      "reads": {"a": 0, "b": 0},
-      "units": {"fuse": {"open": 3}, "brush": {"open": 3}, "worm": {"open": 3}}
+      "reads": {"a": 1, "b": 1},
+      "units": {"fuse": {"open": 4}, "brush": {"open": 4}, "worm": {"open": 4}}
     },
     "steer": {
       "name": "Тяга руля",
       "power": {"name": "Кабель привода", "s": 0.8, "open": "открутить кабель привода", "shut": "прикрутить кабель привода"},
       "steps": [
+        {"id": "hatch", "name": "Лючок", "n": 1, "s": 0.7, "power": "any", "open": "откинуть лючок", "shut": "закрыть лючок"},
         {"id": "stud", "name": "Палец муфты", "n": 1, "s": 0.6, "power": "any", "open": "вытянуть палец муфты", "shut": "вставить палец муфты"},
         {"id": "sleeve", "name": "Муфта", "n": 1, "s": 1.2, "power": "off", "why": "тяга под давлением: сначала открутите кабель привода", "open": "сдвинуть муфту по тяге", "shut": "надвинуть муфту на место"}
       ],
       "lock": {"name": "Обжимное кольцо", "s": 0.6, "open": "повернуть обжимное кольцо"},
-      "reads": {"a": 0, "b": 0},
-      "units": {"fuse": {"open": 2}, "hose": {"open": 2}, "spool": {"open": 2}}
+      "reads": {"a": 1, "b": 1},
+      "units": {"fuse": {"open": 3}, "hose": {"open": 3}, "spool": {"open": 3}}
     }
   },
   "plain": {
@@ -123,38 +126,38 @@
   },
   "places": {
     "rover": {
-      "battery": {"p": [0.845, 0.59, 0.68], "yaw": -90, "s": 0.78, "hang": [0.55, 0.05, 0.11]},
-      "cooler": {"p": [-0.845, 0.59, 0.62], "yaw": 90, "s": 0.78, "hang": [-0.50, 0.02, 0.12], "house": true, "desk": [-1.30, 0.0, -40]},
+      "battery": {"p": [0.845, 0.59, 0.68], "yaw": -90, "s": 0.78, "desk": [-0.62, 0.75, 50]},
+      "cooler": {"p": [-0.845, 0.59, 0.62], "yaw": 90, "s": 0.78, "desk": [-0.62, 0.455, 50]},
       "motor": {"p": [0.0, 0.66, 1.87], "yaw": 180, "s": 0.95},
-      "computer": {"p": [0.0, 0.95, -1.32], "yaw": 0, "pitch": 9, "s": 0.95},
-      "steer": {"p": [0.0, 0.52, -1.95], "yaw": 0, "s": 0.95},
-      "wheel": {"p": [0.155, 0, 0], "s": 0.95}
+      "computer": {"p": [0.0, 0.95, -1.32], "yaw": 0, "pitch": 9, "s": 0.95, "desk": [-0.7, 1.0, 50]},
+      "steer": {"p": [0.0, 0.52, -1.95], "yaw": 0, "s": 0.95, "desk": [-0.8, 0.5, 50]},
+      "wheel": {"p": [0.155, 0, 0], "s": 0.95, "desk": [0.7, 0.5, -50]}
     },
     "truck": {
-      "battery": {"p": [1.075, 1.52, -1.3], "yaw": -90, "s": 1.25, "hang": [-0.50, 0.05, 0.22]},
-      "cooler": {"p": [-1.03, 1.6, -1.3], "yaw": 90, "s": 1.2, "hang": [0.50, 0.02, 0.05]},
-      "motor": {"p": [-0.93, 0.86, -1.32], "yaw": 90, "s": 0.95, "hang": [-0.54, 0.03, 0.13]},
+      "battery": {"p": [1.075, 1.52, -1.3], "yaw": -90, "s": 1.25},
+      "cooler": {"p": [-1.03, 1.6, -1.3], "yaw": 90, "s": 1.2, "desk": [-0.62, 0.65, 50]},
+      "motor": {"p": [-0.93, 0.86, -1.32], "yaw": 90, "s": 0.95, "desk": [-0.62, 0.75, 50]},
       "computer": {"p": [0.5, 1.13, -4.6], "yaw": 0, "s": 1.0},
-      "steer": {"p": [-0.62, 0.9, -4.62], "yaw": 0, "s": 1.05},
-      "wheel": {"p": [0.23, 0, 0], "s": 1.35}
+      "steer": {"p": [-0.62, 0.9, -4.62], "yaw": 0, "s": 1.05, "desk": [-0.8, 0.5, 50]},
+      "wheel": {"p": [0.23, 0, 0], "s": 1.35, "desk": [0.7, 0.5, -50]}
     },
     "apc": {
       "battery": {"p": [1.33, 0.93, 0.55], "yaw": -90, "s": 1.25},
       "cooler": {"p": [-1.33, 0.93, 0.55], "yaw": 90, "s": 1.2},
       "motor": {"p": [0.9, 1.6, 2.57], "yaw": 180, "pitch": 13, "s": 1.0},
-      "computer": {"p": [0.0, 1.38, -2.1], "yaw": 0, "pitch": 16, "s": 1.05},
-      "steer": {"p": [0.0, 0.8, -3.03], "yaw": 0, "s": 1.05},
-      "gun": {"p": [1.095, 1.75, 0.2], "yaw": -90, "pitch": 32, "s": 1.05, "hang": [-0.46, 0.02, 0.14]},
-      "wheel": {"p": [0.272, 0, 0], "s": 1.2}
+      "computer": {"p": [0.0, 1.38, -2.1], "yaw": 0, "pitch": 16, "s": 1.05, "desk": [-0.62, 0.8, 50]},
+      "steer": {"p": [0.0, 0.8, -3.03], "yaw": 0, "s": 1.05, "desk": [-0.8, 0.5, 50]},
+      "gun": {"p": [1.095, 1.75, 0.2], "yaw": -90, "pitch": 32, "s": 1.05, "desk": [1.1, 0.8, -30]},
+      "wheel": {"p": [0.272, 0, 0], "s": 1.2, "desk": [0.7, 0.5, -50]}
     },
     "buggy": {
-      "battery": {"p": [0.80, 0.72, 0.45], "yaw": -90, "s": 0.92},
+      "battery": {"p": [0.80, 0.72, 0.45], "yaw": -90, "s": 0.92, "desk": [-0.62, 0.75, 50]},
       "cooler": {"p": [-0.80, 0.74, 0.45], "yaw": 90, "s": 0.88},
       "motor": {"p": [0.0, 0.72, 1.89], "yaw": 180, "s": 0.95},
-      "computer": {"p": [0.0, 0.92, -1.3], "yaw": 0, "pitch": 12, "s": 0.95},
-      "steer": {"p": [0.0, 0.62, -2.05], "yaw": 0, "s": 0.95},
-      "gun": {"p": [0.46, 1.45, 0.72], "yaw": -90, "s": 1.05},
-      "wheel": {"p": [0.17, 0, 0], "s": 0.95}
+      "computer": {"p": [0.0, 0.92, -1.3], "yaw": 0, "pitch": 12, "s": 0.95, "desk": [-0.62, 1.05, 50]},
+      "steer": {"p": [0.0, 0.62, -2.05], "yaw": 0, "s": 0.95, "desk": [-0.8, 0.5, 50]},
+      "gun": {"p": [0.46, 1.45, 0.72], "yaw": -90, "s": 1.05, "desk": [0.62, 0.75, -50]},
+      "wheel": {"p": [0.17, 0, 0], "s": 0.95, "desk": [0.7, 0.5, -50]}
     }
   }
 }

@@ -4,7 +4,9 @@ use super::super::data::RegionData;
 use super::super::forge::data::ForgeData;
 use super::super::vehicle::part_names;
 use super::*;
+use crate::mvp::World;
 use crate::mvp::math::dist;
+use serde_json::json;
 
 /// Two to five motions, no two mechanisms with the same ones, plain words for
 /// each; every machine of the table has a mechanism, every unit a seat.
@@ -66,11 +68,7 @@ fn every_mechanism_opens_its_own_way() {
 /// The eyes of a person who stands before a part, vehicle-local.
 fn before(n: &NodesData, kind: &str, d: &VehicleDef, part: &str) -> V3 {
     let a = n.at(kind, d, part).unwrap();
-    let yaw = match wheel_of(d.wheels.len(), part) {
-        Some(k) => -90.0 * d.wheels[k][0].signum(),
-        None => n.places[kind][part].yaw,
-    }
-    .to_radians();
+    let yaw = n.yaw(kind, d, part).unwrap().to_radians();
     [a[0] - yaw.sin() * 1.3, 1.65, a[2] - yaw.cos() * 1.3]
 }
 
@@ -111,9 +109,26 @@ fn every_part_has_a_place_of_its_own_within_reach() {
     }
 }
 
+/// The case stands on the ground beside the body, as far as its cables reach.
+#[test]
+fn the_case_has_a_place_beside_every_part() {
+    let (n, r) = (NodesData::load(), RegionData::load());
+    let near = super::super::diag::Diag::load().data.kit.near;
+    for (kind, d) in &r.vehicles {
+        for p in part_names(d) {
+            let (at, (l, _)) = (n.at(kind, d, p).unwrap(), n.desk(kind, d, p).unwrap());
+            let far = dist(at, [l[0], 0.0, l[2]]);
+            assert!(far < near - 0.15, "{kind}/{p}: {far:.2} m");
+            let out = l[0].abs() > d.wid * 0.5 + 0.1 || l[2].abs() > d.len * 0.5 + 0.1;
+            assert!(out, "{kind}/{p}: the case stands inside the body at {l:?}");
+        }
+    }
+}
+
 /// A hand at one broken unit of a vehicle.
 struct Hand {
     w: World,
+    kit: String,
     id: String,
     car: usize,
     part: String,
@@ -131,12 +146,10 @@ impl Hand {
         let l = before(&w.region.forge.data.nodes, kind, &d, part);
         let eye = w.region.fleet.cars[i].to_system(l);
         w.set_person(&[eye[0], eye[1], eye[2], 0.0, 0.0, 0.0, 0.0]);
-        let machine = if part.starts_with("wheel") {
-            "wheel"
-        } else {
-            part
-        };
+        let machine = machine_of(part);
+        let kit = w.diag_beside(i, part).unwrap();
         Hand {
+            kit,
             id: format!("{}/{part}", w.region.fleet.cars[i].id),
             car: i,
             part: part.into(),
@@ -248,11 +261,11 @@ impl Hand {
     fn health(&self) -> i64 {
         self.w.region.fleet.cars[self.car].part(&self.part)
     }
-    fn kit(&self) -> i64 {
-        let car = &self.w.region.fleet.cars[self.car];
-        let f = &self.w.region.forge;
-        let full = f.data.repair.kit[&car.kind];
-        f.kits.get(&car.id).copied().unwrap_or(full)
+    /// Spares left in the case.
+    fn spares(&self) -> usize {
+        let m = self.w.thing(&self.kit).unwrap().module.unwrap();
+        let nests = m["nests"].as_array().unwrap();
+        nests.iter().filter(|n| *n != "").count()
     }
     fn money(&self) -> i64 {
         self.w.econ.accounts.values().sum()
@@ -330,14 +343,13 @@ fn the_motions_go_in_their_order_and_back() {
     }
 }
 
-/// Every kind is mended by its two readings: one spare leaves the vehicle's
-/// kit, no money moves, a good unit that was looked at goes back, and a wrong
+/// Every kind is mended by its two readings: one spare leaves the case, no
+/// money moves, a good unit that was looked at goes back, and a wrong
 /// spare is spent for nothing.
 #[test]
 fn every_kind_is_mended_by_its_readings_and_no_part_is_lost() {
     for (kind, livery, part) in EACH {
         let mut h = Hand::at(kind, livery, part);
-        let kit = h.kit();
         let things = h.w.region.person.things.len();
         let purse = h.w.econ.accounts["player"];
         h.yes("look", json!({}));
@@ -350,7 +362,7 @@ fn every_kind_is_mended_by_its_readings_and_no_part_is_lost() {
         let good = units.iter().find(|u| **u != bad).unwrap().clone();
         assert!(!h.pull(&good), "{part}: {good} is whole");
         h.yes("put", json!({"unit": good}));
-        assert_eq!(h.kit(), kit - 1);
+        assert_eq!(h.spares(), 2);
         h.shut();
         h.yes("test", json!({}));
         h.no("step", json!({}));
@@ -358,7 +370,7 @@ fn every_kind_is_mended_by_its_readings_and_no_part_is_lost() {
         assert_eq!(h.health(), 18, "{part}: a wrong spare mends nothing");
         assert!(h.pull(&bad), "{part}: {bad} is the cause");
         h.yes("put", json!({"unit": bad}));
-        assert_eq!(h.kit(), kit - 2);
+        assert_eq!(h.spares(), 1);
         h.shut();
         h.yes("test", json!({}));
         h.run(3.5);
@@ -370,7 +382,7 @@ fn every_kind_is_mended_by_its_readings_and_no_part_is_lost() {
     }
 }
 
-/// \`open\` makes all that is left at once and stops where the machine does not
+/// `open` makes all that is left at once and stops where the machine does not
 /// yield; a test ends when the power is cut.
 #[test]
 fn the_old_act_opens_everything_and_a_cut_ends_the_test() {
@@ -414,43 +426,4 @@ fn a_blow_finds_the_drive_that_sits_there() {
     assert_eq!(hit([0.0, d.hei * 0.6, -d.len * 0.5]), "cooler");
     assert_eq!(hit([0.0, d.hei * 0.4, d.len * 0.5]), "battery");
     assert_eq!(hit([d.wid * 0.5, d.hei * 0.5, 0.0]), "motor");
-}
-
-/// Before every kind of broken unit there is a start of the debugger.
-#[test]
-fn the_debugger_stands_one_before_every_kind() {
-    let mut w = World::new(1);
-    // The one from the roadside comes here at once: its wheel waits no more.
-    w.squads_setup("story_convoy", "mend").unwrap().unwrap();
-    let mut seen = Vec::new();
-    for s in STAGES {
-        let r = w.nodes_setup("story_forge", s).unwrap().unwrap();
-        let (car, part) = (r["car"].as_str().unwrap(), r["part"].as_str().unwrap());
-        let i = w.fleet_index(car).unwrap();
-        assert_eq!(w.region.fleet.cars[i].part(part), 18);
-        let d = w.fleet_def(i).cloned().unwrap();
-        let kind = w.region.fleet.cars[i].kind.clone();
-        let l = before(&w.region.forge.data.nodes, &kind, &d, part);
-        let eye = w.region.fleet.cars[i].to_system(l);
-        w.set_person(&[eye[0], eye[1], eye[2], 0.0, 0.0, 0.0, 0.0]);
-        let id = format!("{car}/{part}");
-        let r = w.act(&json!({"kind": "forge_repair_look", "id": id, "actor_pos": eye}));
-        assert_eq!(r["ok"], true, "{s}: {r}");
-        assert!(w.region.squads.convoy.phase.is_empty());
-        assert_eq!(
-            w.region
-                .fleet
-                .cars
-                .iter()
-                .filter(|c| c.name == STAND && !c.hidden)
-                .count(),
-            1,
-            "the last one is gone"
-        );
-        seen.push(w.region.forge.repairs.last().unwrap().machine.clone());
-    }
-    seen.sort();
-    seen.dedup();
-    assert_eq!(seen.len(), w.region.forge.data.nodes.kinds.len());
-    assert!(w.nodes_setup("story_prison", STAGES[0]).is_none());
 }

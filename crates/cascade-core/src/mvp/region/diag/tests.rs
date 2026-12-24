@@ -1,5 +1,6 @@
 //! One breakdown of the rover from the cab to the green strip, as a player's
-//! hands do it: the case is carried, nothing works without it, the adviser
+//! hands do it (the cooling; every other machine goes the same way in
+//! nodes/tests.rs): the case is carried, nothing works without it, the adviser
 //! weighs what it is told, and a healthy machine opens like a broken one.
 use super::*;
 
@@ -116,14 +117,18 @@ fn the_data_fits_the_machines_and_the_vehicles() {
     let r = super::super::data::RegionData::load();
     assert!(r.things.contains_key(&g.data.kit.thing));
     let holds = super::super::cabin::Cabin::load().data.holds;
-    // A machine under a cover is on a vehicle that carries a case, and has a code.
+    // Every vehicle carries a case, every machine of it has a code of its own.
     for (kind, parts) in &f.nodes.places {
-        for (part, _) in parts.iter().filter(|(_, p)| p.house) {
-            let has = |h: &super::super::cabin::HoldDef| h.gives == g.data.kit.thing;
-            assert!(holds[kind].values().any(has), "{kind}");
+        let has = |h: &super::super::cabin::HoldDef| h.gives == g.data.kit.thing;
+        assert!(holds[kind].values().any(has), "{kind}");
+        for part in parts.keys() {
             assert!(g.data.codes.contains_key(part), "{part}");
         }
     }
+    let codes: std::collections::BTreeSet<&str> =
+        g.data.codes.values().map(|c| c.code.as_str()).collect();
+    assert_eq!(codes.len(), g.data.codes.len());
+    assert!(g.data.codes.contains_key(&g.data.stock));
     for (id, c) in &g.data.codes {
         let m = &f.machines[id];
         assert!(!c.code.is_empty() && !c.sign.is_empty() && !c.drive.is_empty());
@@ -199,7 +204,11 @@ fn a_hot_rover_is_mended_with_the_case_from_its_cab() {
         m.fix("bolt", json!({}));
     }
     assert_eq!(m.fix("put", json!({"unit": unit}))["from"], "kit");
-    assert_eq!(m.w.thing(&kit).unwrap().module.unwrap()["spares"][&unit], 0);
+    let nests = |m: &Man| m.w.thing(&kit).unwrap().module.unwrap()["nests"].clone();
+    let left = nests(&m);
+    let left = left.as_array().unwrap();
+    assert_eq!(left.iter().filter(|n| *n == "").count(), 1);
+    assert!(!left.contains(&json!(format!("cooler/{unit}"))));
     // The current comes back over the shut cover: it checks itself.
     m.shut();
     assert!(m.case().unwrap()["test"].is_number());
@@ -246,12 +255,15 @@ fn a_guess_costs_a_spare_and_the_code_stays() {
     m.fix("pull", json!({"unit": wrong}));
     assert!(
         m.fix_no("put", json!({"unit": wrong}))
-            .contains("пополните")
+            .contains("мастерской")
     );
     m.fix("put", json!({"unit": wrong, "how": "old"}));
     assert!(
-        m.no("diag_fill", json!({"kit": kit, "unit": wrong}))
-            .contains("мастерской")
+        m.no(
+            "diag_fill",
+            json!({"kit": kit, "machine": "cooler", "nest": 0})
+        )
+        .contains("мастерской")
     );
 }
 
@@ -339,48 +351,104 @@ fn a_healthy_machine_opens_when_one_wants() {
     assert!(!m.w.facts.iter().any(|f| f.kind == "repair_done"));
 }
 
-/// The other mechanisms of the same rover are as they were.
+/// A spare is one thing: a fuse of the cooling does not mend the battery, and
+/// far from a workshop there is only the tape. In a workshop the nest gets
+/// the other machine's unit for what it costs more.
 #[test]
-fn the_other_machines_do_not_ask_for_the_case() {
+fn the_nests_hold_the_units_of_one_machine() {
     let mut m = Man::at(100);
-    let id = format!("{}/wheel_rl", m.id);
-    assert!(
-        m.no("forge_repair_look", json!({"id": id}))
-            .contains("исправно")
-    );
     m.w.region.fleet.cars[m.car]
         .parts
-        .insert("wheel_rl".into(), 18);
-    m.yes("forge_repair_look", json!({"id": id}));
+        .insert("battery".into(), 18);
+    let c = &m.w.region.fleet.cars[m.car];
+    let at = c.to_system([1.7, 0.3, 1.2]);
+    m.eye = c.to_system([2.0, 1.5, 1.0]);
+    let eye = m.eye;
+    m.w.set_person(&[eye[0], eye[1], eye[2], 0.0, 0.0, 0.0, 0.0]);
+    let full = m.w.diag_full(&m.id);
+    let loc = TLoc::World { pos: at, yaw: 0.0 };
+    let kit = m.w.thing_make("diagkit", json!({"module": full}), loc);
+    m.yes("diag_open", json!({"kit": kit, "on": true}));
+    let id = format!("{}/battery", m.id);
+    m.yes("forge_repair_power", json!({"id": id, "on": false}));
+    m.yes("forge_repair_open", json!({"id": id, "open": true}));
+    m.yes("forge_repair_pull", json!({"id": id, "unit": "fuse"}));
+    let put = json!({"id": id, "unit": "fuse"});
+    assert!(m.no("forge_repair_put", put).contains("мастерской"));
+    let fill = |nest: usize| json!({"kit": kit, "machine": "battery", "nest": nest});
+    assert!(m.no("diag_fill", fill(0)).contains("мастерской"));
+    // The same vehicle before the gate of the works.
+    let r = m.w.diag_setup("diag", "rover_battery").unwrap().unwrap();
+    let (car, kit) = (r["car"].as_str().unwrap(), r["kit"].clone());
+    let i = m.w.fleet_index(car).unwrap();
+    m.eye = m.w.region.fleet.cars[i].to_system([2.0, 1.5, 1.0]);
+    let eye = m.eye;
+    m.w.set_person(&[eye[0], eye[1], eye[2], 0.0, 0.0, 0.0, 0.0]);
+    let have = m.w.econ.accounts["player"];
+    let fill = |machine: &str, nest: usize| json!({"kit": kit, "machine": machine, "nest": nest});
+    assert!(m.no("diag_fill", fill("battery", 0)).contains("на месте"));
+    assert_eq!(m.yes("diag_fill", fill("cooler", 0))["paid"], 0, "8 for 5");
+    assert_eq!(m.yes("diag_fill", fill("battery", 0))["paid"], 3, "5 for 8");
+    assert_eq!(m.w.econ.accounts["player"], have - 3);
+    assert_eq!(m.w.econ.accounts.values().sum::<i64>(), 0);
+    m.no("diag_fill", fill("power_block", 0));
+    m.no("diag_fill", fill("battery", 3));
 }
 
-/// The starts of the debugger stand, one after another.
+/// The starts of the debugger stand, one after another: every machine of every
+/// vehicle once, the cables of the case reach it and its spares are in the nests.
 #[test]
 fn the_starts_stand() {
-    let mut m = Man::at(18);
-    for _ in 0..2 {
-        for stage in STAGES {
-            let r = m.w.diag_setup("diag", stage).unwrap().unwrap();
-            let id = r["car"].as_str().unwrap();
-            let i = m.w.fleet_index(id).unwrap();
-            assert_eq!(m.w.region.fleet.cars[i].part("cooler"), 18);
-            let kits =
-                m.w.region
-                    .person
-                    .things
-                    .iter()
-                    .filter(|t| t.kind == "diagkit");
-            assert_eq!(kits.count(), usize::from(*stage == "rover_cooler_kit"));
-            // What rides in a cab is told to who is near it.
-            let e = m.w.region.fleet.cars[i].to_system([-1.4, 1.5, 0.0]);
-            m.w.set_person(&[e[0], e[1], e[2], 0.0, 0.0, 0.0, 0.0]);
-            let cab = m.w.cabin_json()["cars"][id].clone();
-            assert_eq!(cab["dock"].is_null(), *stage == "rover_cooler_kit");
+    let mut m = Man::at(100);
+    // The one from the roadside comes here at once: its wheel waits no more.
+    m.w.squads_setup("story_convoy", "mend").unwrap().unwrap();
+    let mut seen = std::collections::BTreeSet::new();
+    for stage in STAGES.iter().chain(&STAGES[..2]) {
+        let r = m.w.diag_setup("diag", stage).unwrap().unwrap();
+        assert!(m.w.region.squads.convoy.phase.is_empty());
+        let id = r["car"].as_str().unwrap();
+        let i = m.w.fleet_index(id).unwrap();
+        let named = m.w.region.fleet.cars.iter();
+        let there = named.filter(|c| c.name == STAND && !c.hidden).count();
+        assert_eq!(there, 1, "the last one is gone");
+        let kits =
+            m.w.region
+                .person
+                .things
+                .iter()
+                .filter(|t| t.kind == "diagkit");
+        let drive = *stage == "drive";
+        assert_eq!(kits.count(), usize::from(!drive));
+        // What rides in a cab is told to who is near it.
+        let e = m.w.region.fleet.cars[i].to_system([-1.4, 1.5, 0.0]);
+        m.w.set_person(&[e[0], e[1], e[2], 0.0, 0.0, 0.0, 0.0]);
+        let cab = m.w.cabin_json()["cars"][id].clone();
+        assert_eq!(cab["dock"].is_null(), !drive);
+        let part = r["part"].as_str().unwrap_or("cooler");
+        assert_eq!(m.w.region.fleet.cars[i].part(part), 18, "{stage}");
+        if drive {
             assert_eq!(cab["rack"]["kind"], "carbine");
-            if *stage == "rover_cooler_kit" {
-                let at = m.w.repair_pos(id, "cooler").unwrap();
-                assert!(m.w.diag_desk(at).is_some(), "the cables reach");
-            }
+            continue;
         }
+        let at = m.w.repair_pos(id, part).unwrap();
+        let t =
+            m.w.diag_desk(at)
+                .unwrap_or_else(|| panic!("{stage}: the cables"));
+        assert_eq!(
+            t.module.as_ref().unwrap()["nests"],
+            json!(m.w.diag_set(machine_of(part)))
+        );
+        let kind = &m.w.region.fleet.cars[i].kind;
+        assert!(seen.insert((kind.clone(), machine_of(part).to_string())) || STAGES[1] == *stage);
     }
+    let all: usize =
+        m.w.region
+            .forge
+            .data
+            .nodes
+            .places
+            .values()
+            .map(|p| p.len())
+            .sum();
+    assert_eq!(seen.len(), all, "a start before every machine");
 }

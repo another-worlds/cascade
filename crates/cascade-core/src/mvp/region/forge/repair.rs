@@ -22,7 +22,7 @@ use super::super::super::flight::WearEvent;
 use super::super::super::math::{Quat, V3, dist};
 use super::super::super::noise::hash3;
 use super::super::data::VehicleDef;
-use super::super::nodes::{NodeDef, NodesData, Power};
+use super::super::nodes::{NodeDef, NodesData, Power, machine_of};
 use super::super::person::{TLoc, Thing};
 use super::super::vehicle::{Car, Rot};
 use super::data::MachineDef;
@@ -77,15 +77,6 @@ pub struct Job {
     pub part: String,
     pub until: f64,
     pub n: u64,
-}
-
-/// Which machine a vehicle's part is.
-fn machine_of(part: &str) -> &str {
-    if part.starts_with("wheel") {
-        "wheel"
-    } else {
-        part
-    }
 }
 
 /// Where a vehicle's part is reached, vehicle-local: the place of its
@@ -201,23 +192,10 @@ impl World {
         self.repair_case(&id)
     }
 
-    /// Spares left in a vehicle's own kit.
+    /// Spares left aboard the ship. A vehicle's are in its diagnostic case.
     fn repair_kit(&self, car: &str) -> i64 {
-        if let Some(n) = self.region.forge.kits.get(car) {
-            return *n;
-        }
-        let kind = self
-            .fleet_index(car)
-            .map(|i| self.region.fleet.cars[i].kind.clone())
-            .unwrap_or_default();
-        self.region
-            .forge
-            .data
-            .repair
-            .kit
-            .get(&kind)
-            .copied()
-            .unwrap_or(3)
+        let f = &self.region.forge;
+        f.kits.get(car).copied().unwrap_or(f.data.repair.kit)
     }
 
     /// A workshop near a point: the works or a garage sells units.
@@ -510,8 +488,8 @@ impl World {
     }
 
     /// `forge_repair_put {id, unit, how: "new" | "old"}`: a spare from the
-    /// vehicle's kit, the player's own part, or the workshop; or the old one
-    /// back.
+    /// case that stands by a vehicle (on the ship: from its kit, the player's
+    /// own part, or the workshop); or the old one back.
     fn a_repair_put(&mut self, a: &Value) -> Res<Value> {
         let p = self.actor_pos(a)?;
         let i = self.repair_at(a)?;
@@ -539,7 +517,7 @@ impl World {
             let kit = self.repair_kit(&r.car);
             if self.diag_house(&r.car, &r.part) {
                 let at = self.repair_pos(&r.car, &r.part).unwrap_or(p);
-                self.diag_spend(at, &unit)?;
+                self.diag_spend(at, &r.machine, &unit)?;
             } else if let Some(node) = self.repair_shop(p) {
                 from = "shop";
                 price = u.price;

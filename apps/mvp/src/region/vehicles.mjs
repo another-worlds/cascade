@@ -138,6 +138,7 @@ export function createVehicles(R) {
   };
   const seatName = {driver: 'за руль', passenger: 'на место пассажира', gunner: 'к орудию', rear: 'в десантный отсек'};
 
+  let door = null;
   function doorAt() {
     if (g.seated || g.anim || g.pose || me || g.frame === g.shipFrame) return null;
     if (R.forge?.busy?.() || R.diag?.busy?.()) return null; // the hands are at a broken part or hold a module for it
@@ -404,15 +405,17 @@ export function createVehicles(R) {
     const east = R.geo.axes(s.x, s.z)[0];
     const heading = Math.atan2(dot(f, east), -dot(f, south)) / D2R;
     const here = R.roads.here;
-    const P = s.parts ?? {}, warn = [], D = R.data.diag, own = R.data.forge?.nodes?.places?.[s.kind] ?? {}, gone = R.st.diag?.cleared?.[c.id];
+    const P = s.parts ?? {}, warn = [], ill = [], codes = R.data.diag?.codes ?? {}, gone = R.st.diag?.cleared?.[c.id];
     if (s.energy <= 0) warn.push('Батарея пуста'); else if (s.energy < 12) warn.push('Заряд на исходе');
     if (s.hull / s.hull_max < 0.35) warn.push('Корпус повреждён');
     for (const [k, n] of [['cooler', 'Охлаждение: неисправность'], ['motor', 'Мотор: неисправность'], ['battery', 'Батарея: неисправность'], ['computer', 'Компьютер: неисправность'], ['steer', 'Руль: неисправность'], ['gun', 'Привод башни: неисправность']]) {
-      // A machine under its own cover gives the code that its laptop shows, and where to begin (region/diag.mjs).
-      const code = own[k]?.house && D?.codes[k];
-      if ((P[k] ?? 100) < 25) { if (code) warn.push(`${code.code} · ${code.sign}`, `${code.code} · ${code.drive}`); else warn.push(n); }
+      if ((P[k] ?? 100) >= 25) continue;
+      // A machine gives the code that its laptop shows, and what to do about it (region/diag.mjs).
+      if (codes[k]) ill.push(codes[k]); else warn.push(n);
     }
-    if (Object.entries(P).some(([k, v]) => k.startsWith('wheel') && v < 12)) warn.push('Колесо разбито');
+    if (codes.wheel && Object.entries(P).some(([k, v]) => k.startsWith('wheel') && v < 25)) ill.push(codes.wheel);
+    warn.push(...ill.map((q) => `${q.code} · ${q.sign}`));
+    if (ill.length) warn.push(ill.length > 1 ? ill[0].drive : `${ill[0].code} · ${ill[0].drive}`);
     if (R.vehicles_warn) warn.push(...R.vehicles_warn(c, s));
     const good = gone ? `${gone.code} снят · ${gone.name}: норма` : '', note = R.cabin?.note(c) ?? '';
     const goods = data.goods, items = R.W.st.items ?? [];
@@ -519,6 +522,7 @@ export function createVehicles(R) {
   let slowT = -1;
   function step(dt) {
     if (g.t - slowT > 0.2 || g.t < slowT) { slowT = g.t; slowLook(); }
+    door = doorAt(); // the machines of a vehicle hang beside its doors: the nearer one has the dot (diag/module.mjs)
     // Not only when it is drawn: what is near stops the body.
     const eye = game.eyeWorld();
     for (const c of cars) if (c) c.d = dist(c.pos, eye);
@@ -564,7 +568,7 @@ export function createVehicles(R) {
     }
     if (code !== 'KeyE') return false;
     const h = doorAt();
-    if (!h) return false;
+    if (!h || R.diag?.nearer?.(h)) return false;
     if (R.hands?.full) { R.toast('Руки заняты', 'X — поставить, или в кузов'); return true; }
     enter(h.c, h.seat);
     return true;
@@ -576,7 +580,7 @@ export function createVehicles(R) {
       if (R.hands?.focus || R.hands?.held()) return null; // the hands say what they do in the cab
       const c = cars[me.i], left = g.t - me.t0;
       if (left < 12 && !driver.auto) {
-        if (left > 7 && !gunner(c, me.seat) && sees(c, me.seat)) return ['В кабине: посмотрите и E', c.kind === 'rover' ? 'кейс, бутылка, оружие под потолком, экраны, тумблеры' : 'экраны и тумблеры'];
+        if (left > 7 && !gunner(c, me.seat) && sees(c, me.seat)) return ['В кабине: посмотрите и E', c.kind === 'rover' ? 'кейс, бутылка, оружие под потолком, экраны, тумблеры' : 'кейс, экраны, тумблеры'];
         if (me.seat === 0) return ['W S — ход · A D — руль · Пробел — тормоз', 'Y — выйти · V — пересесть · L — фары · H — гудок'];
         if (gunner(c, me.seat)) return ['Мышь — навести · левая кнопка — огонь', 'Y — выйти · V — пересесть'];
         return ['Y — выйти · V — пересесть', ''];
@@ -584,7 +588,7 @@ export function createVehicles(R) {
       return null;
     }
     const h = doorAt();
-    if (!h) return null;
+    if (!h || R.diag?.nearer?.(h)) return null;
     const s = st(h.c.id), seat = h.c.def.seats[h.seat], mine = s?.rented || s?.owner === 'player';
     if (!s || s.wreck) return [`${h.c.def.name}: разбит`, ''];
     // The convoy's soldier makes room for the player, nobody else does.
@@ -661,6 +665,8 @@ export function createVehicles(R) {
     fresh() { R.refresh(); read(); slowLook(); },
     get gunning() { return !!me && gunner(cars[me.i], me.seat); },
     park(on = null) { if (me && on !== null) me.park = !!on; return !!me?.park; },
+    /** The door under the dot, `score` as R.gaze counts it. */
+    get doorAt() { return door; },
     get riding() { return me ? {...me, car: cars[me.i], kind: cars[me.i].kind} : null; },
     toSys(id, p) { const c = typeof id === 'string' ? byId(id) : id; return c ? toSys(c, p) : null; },
     cellPos(id, cell) { const c = byId(id); return c && c.def.cells[cell] ? toSys(c, c.def.cells[cell]) : null; },
