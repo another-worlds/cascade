@@ -14,7 +14,8 @@
 //        runs with arguments of their own, [seconds, ...arguments]; with `s` a
 //        bot has a run from end to end; `place`: a check of a place, it writes
 //        no report.
-// check.mjs refuses to start when a bot of apps/mvp/tools has no line here.
+// check.mjs refuses to start when a bot of apps/mvp/tools has no line here. The
+// other way round is fine: a bot that is not in this branch yet is left out.
 
 export const EVERY = [
   'route:walk', // the first: the start of the day, out of the flat, down by the lift, to the ship
@@ -60,6 +61,13 @@ export const AREAS = [
   {id: 'places', files: re('places\\.mjs|kit\\.mjs|region/(?:looks?|places|pieces|halls|parts|screens)|outpost\\.mjs|dock\\.mjs|masses\\.mjs', 'places|region/geo|terrain', '^apps/mvp/(?:models/[\\w-]+\\.json|tools/region/)|^crates/cascade-core/data/mvp-region'), quick: ['jumps'], bots: ['jumps', 'check-bodies', 'check-seen', 'check-plates', 'gen-furniture', 'route-seats', 'route-town', 'route-ore', 'route-fight:outpost', 'route-forge:arrive,range,stand', 'route-near:pads-loaded-boost', 'route-ship:help']},
   // Nothing of it can be seen or heard in Node: the page must still open. The look itself needs a browser (ADR 0065).
   {id: 'picture and sound', files: re('audio/|sound\\.mjs|sky\\.mjs|planet\\.mjs|regolith|soup\\.mjs|game/(?:air|haze|lamp-loop|lights|looks|prepare|shadows)|region/(?:machine-sounds|place-sounds|slim)', null, '^apps/mvp/models/.*\\.(?:glb|bin|webp)$'), quick: ['route-map:home'], bots: ['jumps']},
+];
+
+/** Checks without a page: a script that fails by its exit code. With `quick` it goes after every change, else before a push. */
+export const SCRIPTS = [
+  {id: 'locks', file: 'apps/mvp/tools/gen-locks.mjs', args: ['--check'], files: /^crates\/cascade-core\/data\/|^apps\/mvp\/(?:tools\/(?:region|gen-)|models\/.*\.json$)/},
+  {id: 'air', file: 'apps/mvp/tools/check-air.mjs', files: /^crates\/cascade-core\/data\/|^apps\/mvp\/(?:tools\/(?:region|gen-)|models\/.*\.json$)/},
+  {id: 'city-flow', file: 'apps/mvp/blueprint/city/flow-check.mjs', files: /^apps\/mvp\/blueprint\/city\//, quick: true},
 ];
 
 export const OPEN = 9;

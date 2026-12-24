@@ -25,7 +25,7 @@ import {createRequire} from 'node:module';
 import {availableParallelism, constants, freemem, setPriority, tmpdir} from 'node:os';
 import {delimiter, dirname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {AREAS, BOTS, EVERY, GAME, GREYBOX, OPEN} from './checks.mjs';
+import {AREAS, BOTS, EVERY, GAME, GREYBOX, OPEN, SCRIPTS} from './checks.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..'), TOOLS = join(ROOT, 'apps/mvp/tools'), OUT = join(ROOT, 'target/check');
 const SHARED = join(tmpdir(), 'cascade-checks'), WIN = process.platform === 'win32';
@@ -37,7 +37,7 @@ const die = (text) => { console.error(`check: ${text}`); process.exit(2); };
 for (const k of Object.keys(opt)) if (!['list', 'since', 'again', 'dist'].includes(k)) die(`no such option --${k}`);
 
 // A bot that nobody wrote into the table would never be played.
-for (const f of readdirSync(TOOLS)) if (/^(route|story|raid|check|jumps|wrist)[\w-]*\.mjs$/.test(f) && !/-kit\.mjs$|^check-air/.test(f) && !BOTS[f.slice(0, -4)]) die(`${f} has no line in scripts/checks.mjs`);
+for (const f of existsSync(TOOLS) ? readdirSync(TOOLS) : []) if (/^(route|story|raid|check|jumps|wrist)[\w-]*\.mjs$/.test(f) && !/-kit\.mjs$|^check-air/.test(f) && !BOTS[f.slice(0, -4)]) die(`${f} has no line in scripts/checks.mjs`);
 
 // ---------- what changed ----------
 
@@ -50,6 +50,16 @@ function changed() {
 }
 
 // ---------- the bots to play ----------
+
+// The branches are of different ages: a bot of the table may not be in this one yet, or may be so old that it
+// knows only a browser. Such a bot is left out and named; one that was here and is deleted is not left out in silence.
+const HERE = new Set(Object.keys(BOTS).filter((b) => existsSync(join(TOOLS, `${b}.mjs`)))), lost = Object.keys(BOTS).filter((b) => !HERE.has(b));
+if (lost.length) {
+  const paths = lost.map((b) => `apps/mvp/tools/${b}.mjs`), was = [...git('ls-tree', '--name-only', 'HEAD', ...paths), ...git('log', '--diff-filter=D', '--format=', '--name-only', '--', ...paths)];
+  if (was.length) die(`${was[0]} is deleted, but scripts/checks.mjs still plays it: take its line out too and say why`);
+}
+const BROWSER = new Set([...HERE].filter((b) => !BOTS[b].place && ![...closure(join(TOOLS, `${b}.mjs`))].some((f) => /NOBROWSER|node-page/.test(readFileSync(f, 'utf8')))));
+const plays = (bot) => HERE.has(bot) && !BROWSER.has(bot);
 
 /** All that a bot can be asked for, with seconds: its parts, and its ways (played only alone). */
 const partsOf = (b) => ({...b.parts, ...Object.fromEntries(Object.entries(b.ways ?? {}).map(([k, w]) => [k, w[0]]))});
@@ -79,8 +89,8 @@ function short(id) {
   return few.length ? [`${bot}:${few.join(',')}`] : !list && b.s <= 10 ? [bot] : [];
 }
 function choose(files) {
-  const want = new Map(), add = (id, why) => { const [bot, list] = id.split(':'), w = want.get(bot) ?? want.set(bot, {parts: new Set(), whole: false, why: new Set()}).get(bot); w.why.add(why); if (list) for (const p of list.split(',')) w.parts.add(p); else w.whole = true; };
-  if (tier === 'named') for (const n of names) add(n, 'asked');
+  const want = new Map(), add = (id, why) => { const [bot, list] = id.split(':'); if (!plays(bot)) return; const w = want.get(bot) ?? want.set(bot, {parts: new Set(), whole: false, why: new Set()}).get(bot); w.why.add(why); if (list) for (const p of list.split(',')) w.parts.add(p); else w.whole = true; };
+  if (tier === 'named') for (const n of names) { play(n); if (!plays(n.split(':')[0])) die(`${n.split(':')[0]} ${HERE.has(n.split(':')[0]) ? 'of this branch plays only in a browser: start it by hand' : 'is not in this branch'}`); add(n, 'asked'); }
   else if (tier === 'full') for (const b of Object.keys(BOTS)) add(b, 'all');
   else {
     const game = files.filter((f) => GAME.test(f));
@@ -89,7 +99,7 @@ function choose(files) {
       if (tool && BOTS[tool]) { add(tool, 'the bot itself'); continue; }
       if (tool) {
         // A helper of bots plays with those that take it in; one of nearly all of them is shared by all.
-        const users = Object.keys(BOTS).filter((b) => closure(join(TOOLS, `${b}.mjs`)).has(join(ROOT, f)));
+        const users = [...HERE].filter((b) => closure(join(TOOLS, `${b}.mjs`)).has(join(ROOT, f)));
         if (users.length < 8) { for (const b of users) add(tier === 'quick' ? EVERY.find((e) => e.split(':')[0] === b) ?? b : b, `takes in ${tool}`); continue; }
       }
       const areas = AREAS.filter((a) => a.files.test(f));
@@ -104,10 +114,12 @@ function choose(files) {
 // A name in the table that no bot answers to is found now, not on the day its file is touched.
 for (const id of [...EVERY, ...AREAS.flatMap((a) => [...a.quick, ...a.bots])]) play(id);
 // Neither is a part forgotten: those a bot names in its usage and asks for in its text.
-for (const [bot, b] of Object.entries(BOTS)) if (b.parts) {
+for (const [bot, b] of Object.entries(BOTS)) if (b.parts && plays(bot)) {
   const text = readFileSync(join(TOOLS, `${bot}.mjs`), 'utf8'), has = Object.keys(partsOf(b));
   const names = [...[...text.matchAll(new RegExp(`--${b.key ?? 'only'}=([a-z][\\w,|-]+)`, 'g'))].flatMap((m) => m[1].split(/[,|]/)), ...[...text.matchAll(/(?<![.\w])(?:part|on|only|want)\('([a-z][\w-]*)'/g)].map((m) => m[1])];
   for (const n of names) if (n && !has.some((p) => p === n || p.startsWith(`${n}-`))) die(`${bot}.mjs has a part «${n}» that scripts/checks.mjs does not know`);
+  // A bot asked for a part it does not have plays nothing and is content.
+  for (const p of Object.keys(b.parts)) if (!new RegExp(`(?<![\\w-])${p}(?![\\w-])`).test(text)) die(`scripts/checks.mjs asks ${bot}.mjs for a part «${p}» that it does not have`);
 }
 
 // ---------- one set of slots for the machine ----------
@@ -224,25 +236,30 @@ async function modules(app) {
   const r = await run(`npm-${app}`, WIN ? 'cmd' : 'npm', [...(WIN ? ['/c', 'npm'] : []), 'ci', '--no-audit', '--no-fund'], {cwd});
   return r.ok || (tell(r), false);
 }
-let built = null;
-const page = () => (built ??= build());
-async function build() {
-  if (opt.dist) return resolve(String(opt.dist));
+let cored = null, built = null;
+const pkg = () => (cored ??= buildCore()), page = () => (built ??= buildPage()), DIST = opt.dist ? resolve(String(opt.dist)) : join(OUT, 'dist');
+const say = (id, text) => { const log = join(OUT, 'logs', `${id}.log`); writeFileSync(log, text); return tell({id, ok: !text, s: 0, log}); };
+async function buildCore() {
+  if (opt.dist) return join(DIST, 'pkg');
   // A folder of its own: neither the tests nor a build by hand wait for it. `full` plays the core as it is shown.
   const target = join(OUT, 'wasm');
   const wasm = await run('core-wasm', 'cargo', ['build', '-p', 'cascade-web', '--release', '--target', 'wasm32-unknown-unknown'], {env: {CARGO_TARGET_DIR: target, ...(tier === 'full' ? {} : AGAIN)}});
   if (!wasm.ok) { tell(wasm); return null; }
-  const dist = join(OUT, 'dist'), mvp = join(ROOT, 'apps/mvp');
-  rmSync(dist, {recursive: true, force: true}); mkdirSync(dist, {recursive: true});
-  const bind = await run('core-bindgen', 'wasm-bindgen', [join(target, 'wasm32-unknown-unknown/release/cascade_web.wasm'), '--target', 'web', '--no-typescript', '--out-dir', join(dist, 'pkg')]);
-  if (!bind.ok) { tell(bind); return null; }
+  rmSync(DIST, {recursive: true, force: true}); mkdirSync(DIST, {recursive: true});
+  const bind = await run('core-bindgen', 'wasm-bindgen', [join(target, 'wasm32-unknown-unknown/release/cascade_web.wasm'), '--target', 'web', '--no-typescript', '--out-dir', join(DIST, 'pkg')]);
+  return bind.ok ? join(DIST, 'pkg') : (tell(bind), null);
+}
+async function buildPage() {
+  if (!await pkg()) return null;
+  const mvp = join(ROOT, 'apps/mvp');
+  if (opt.dist) return DIST;
   if (!await modules('mvp')) return null;
   try {
     // The same as `npm run bundle` of apps/mvp, into our own folder.
-    await createRequire(join(mvp, 'package.json'))('esbuild').build({absWorkingDir: mvp, entryPoints: ['src/main.mjs'], bundle: true, format: 'esm', minify: true, target: 'es2022', loader: {'.glb': 'file', '.bin': 'file', '.webp': 'file'}, assetNames: 'models/[name]-[hash]', outfile: join(dist, 'main.js'), logLevel: 'error'});
-  } catch (e) { const log = join(OUT, 'logs/page-bundle.log'); writeFileSync(log, String(e.message ?? e)); tell({id: 'page-bundle', ok: false, s: 0, log}); return null; }
-  cpSync(join(mvp, 'index.html'), join(dist, 'index.html'));
-  return dist;
+    await createRequire(join(mvp, 'package.json'))('esbuild').build({absWorkingDir: mvp, entryPoints: ['src/main.mjs'], bundle: true, format: 'esm', minify: true, target: 'es2022', loader: {'.glb': 'file', '.bin': 'file', '.webp': 'file'}, assetNames: 'models/[name]-[hash]', outfile: join(DIST, 'main.js'), logLevel: 'error'});
+  } catch (e) { say('page-bundle', String(e.message ?? e)); return null; }
+  cpSync(join(mvp, 'index.html'), join(DIST, 'index.html'));
+  return DIST;
 }
 async function bots(list) {
   const dist = await page();
@@ -264,12 +281,16 @@ async function bots(list) {
 }
 /** The first day by the route bot, the day of the late station, the hangar: as CI plays them. */
 async function greybox() {
-  const dist = await page(), cwd = join(ROOT, 'apps/greybox');
-  if (!dist || !await modules('greybox')) return;
-  const pkg = join(dist, 'pkg'), own = hashOf(pkg) + sha(...readdirSync(cwd).filter((f) => /\.(m?js|html)$/.test(f)).map((f) => readFileSync(join(cwd, f))));
+  const cwd = join(ROOT, 'apps/greybox'), text = (f) => readFileSync(join(cwd, f), 'utf8');
+  // As its build.sh: every THREE.Name of a page is in the bundle that the site gets.
+  const shown = [...readdirSync(cwd).filter((f) => f.endsWith('.html')), ...new Set([...text('build.sh').matchAll(/\$here\/([\w-]+\.mjs)/g)].map((m) => m[1]))], entry = text('three-entry.js');
+  say('greybox-three', [...new Set(shown.flatMap((f) => [...text(f).matchAll(/THREE\.(\w+)/g)].map((m) => m[1])))].filter((n) => !new RegExp(`\\b${n}\\b`).test(entry)).map((n) => `FAIL three-entry.js does not export ${n}\n`).join(''));
+  const core = await pkg();
+  if (!core || !await modules('greybox')) return;
+  const own = hashOf(core) + sha(...readdirSync(cwd).filter((f) => /\.(m?js|html)$/.test(f)).map((f) => readFileSync(join(cwd, f))));
   const day = ['measure.mjs', 'day1.html', 'node_modules/three/build/three.module.js'];
-  await Promise.all([['day', day, {ROUTE: '1'}], ['late', day, {ROUTE: '1', MECHANIC: '1', SEARCH: '?stationDelay=40'}], ['hangar', ['hangar-check.mjs', pkg], {}]].map(([n, argv, env]) =>
-    once(`greybox-${n}`, sha('greybox', n, own, process.version), () => run(`greybox-${n}`, process.execPath, argv, {cwd, env: {CASCADE_PKG: pkg, ...env}, limit: 600}))));
+  await Promise.all([['day', day, {ROUTE: '1'}], ['late', day, {ROUTE: '1', MECHANIC: '1', SEARCH: '?stationDelay=40'}], ['hangar', ['hangar-check.mjs', core], {}]].map(([n, argv, env]) =>
+    once(`greybox-${n}`, sha('greybox', n, own, process.version), () => run(`greybox-${n}`, process.execPath, argv, {cwd, env: {CASCADE_PKG: core, ...env}, limit: 600}))));
 }
 
 // ---------- the day ----------
@@ -281,27 +302,42 @@ const RUST = /^(crates\/|schema\/|Cargo\.)/, jobs = [];
 const wants = {
   docs: tier !== 'named' && has(/\.md$|^docs\//), fmt: tier !== 'named' && has(/\.rs$/), core: tier !== 'named' && has(RUST),
   greybox: (tier === 'push' || tier === 'full') && has(GREYBOX),
-  clippy: (tier === 'push' || tier === 'full') && has(RUST), data: (tier === 'push' || tier === 'full') && has(/^crates\/cascade-core\/data\/|^apps\/mvp\/(tools\/(region|gen-)|models\/.*\.json$)/),
+  clippy: (tier === 'push' || tier === 'full') && has(RUST),
 };
+const scripts = tier === 'named' ? [] : SCRIPTS.filter((x) => (tier !== 'quick' || x.quick) && has(x.files) && existsSync(join(ROOT, x.file)));
+/** No bot of this branch can look at the page: then it is at least built. */
+const bare = !list.length && tier !== 'named' && has(GAME) && existsSync(join(ROOT, 'apps/mvp/src/main.mjs'));
+/** Said aloud: what changed and nobody looks at, and the bots that could not play. */
+const CODE = /^(?!docs\/|scripts\/|\.github\/).*\.(?:m?js|rs|html|sh|py|json|glsl)$/, blind = (files ?? []).filter((f) => CODE.test(f) && !GAME.test(f) && !RUST.test(f) && !(GREYBOX.test(f) && wants.greybox) && !scripts.some((x) => x.files.test(f)));
+const some = (l, n = 4) => `${l.slice(0, n).join(', ')}${l.length > n ? ` and ${l.length - n} more` : ''}`;
+function aside() {
+  if (blind.length) console.log(`no ${tier === 'push' ? '' : `${tier} `}check looks at ${some(blind)}`);
+  if (BROWSER.size && (list.length || bare)) console.log(`not played, they know only a browser: ${some([...BROWSER], 8)}`);
+}
 if (opt.list) {
-  console.log(`${tier}: ${files ? `${files.length} changed files` : 'everything'}; ${Object.keys(wants).filter((k) => wants[k]).join(', ') || 'no lint and no core tests'}`);
+  console.log(`${tier}: ${files ? `${files.length} changed files` : 'everything'}; ${[...Object.keys(wants).filter((k) => wants[k]), ...scripts.map((x) => x.id), ...(bare ? ['the page is built'] : [])].join(', ') || 'no lint and no core tests'}`);
+  aside();
+  if (lost.length) console.log(`${lost.length} of the ${Object.keys(BOTS).length} bots of the table are not in this branch`);
   for (const b of list) console.log(`${String(b.s).padStart(5)} s  ${b.bot}${b.parts ? `:${b.parts.join(',')}` : ''}  (${b.why})`);
   console.log(`${list.length} bot runs, about ${Math.round(list.reduce((n, b) => n + b.s, 0) / 60)} min of one core`);
   process.exit(0);
 }
-if (!Object.values(wants).some(Boolean) && !list.length) { console.log(files.length ? `check ${tier}: nothing to check in ${files.length} changed files` : `check ${tier}: nothing has changed (--since=REF names another beginning)`); process.exit(0); }
+if (!Object.values(wants).some(Boolean) && !list.length && !scripts.length && !bare) { aside(); console.log(files.length ? `check ${tier}: nothing to check in ${files.length} changed files` : `check ${tier}: nothing has changed (--since=REF names another beginning)`); process.exit(0); }
 rmSync(join(OUT, 'logs'), {recursive: true, force: true}); mkdirSync(join(OUT, 'logs'), {recursive: true});
 if (wants.docs) jobs.push(lint('docs', process.execPath, ['scripts/check-docs.mjs']));
 if (wants.fmt) jobs.push(lint('fmt', 'cargo', ['fmt', '--all', '--check']));
-if (wants.data) for (const [id, ...a] of [['locks', 'gen-locks.mjs', '--check'], ['air', 'check-air.mjs']]) jobs.push(lint(id, process.execPath, [join(TOOLS, a[0]), ...a.slice(1)]));
+for (const x of scripts) jobs.push(lint(x.id, process.execPath, [join(ROOT, x.file), ...(x.args ?? [])]));
 if (wants.core) jobs.push(core());
 if (wants.clippy) jobs.push(lint('clippy', 'cargo', ['clippy', '--all-targets', '--', '-D', 'warnings']));
 if (wants.greybox) jobs.push(greybox());
 if (list.length) jobs.push(bots(list));
+if (bare) jobs.push(page().then((ok) => ok && rows.push({id: 'page-bundle', ok: true, s: 0})));
 await Promise.all(jobs);
 const red = rows.filter((r) => !r.ok), fresh = red.filter((r) => !r.old), bad = tier === 'full' ? red : fresh, kept = rows.filter((r) => r.kept).length;
 // Only a whole run of a committed state is worth remembering.
 if (tier === 'full' && !opt.dist && !git('status', '--porcelain').length) { const reds = {}; for (const r of red) (reds[group(r.id)] ??= []).push(...r.why.map(plain)); writeFileSync(join(REDS, git('rev-parse', 'HEAD')[0]), JSON.stringify(reds, null, 1)); }
 writeFileSync(join(OUT, 'last.json'), JSON.stringify({tier, s: secs(), spent, rows: rows.map(({id, ok, old, kept, s}) => ({id, ok, old, kept, s}))}, null, 1));
+aside();
+if (fresh.length && !known && tier !== 'full') console.log('no «full» has been played on this computer yet: a red may be older than this change');
 console.log(`${bad.length ? 'RED' : red.length ? 'GREEN for this change' : 'GREEN'} check ${tier}: ${rows.length - red.length} of ${rows.length} passed${kept ? `, ${kept} of them on this very build before` : ''}${red.length > fresh.length ? `, ${red.length - fresh.length} old red (of ${known.slice(0, 8)})` : ''}, ${secs()} s`);
 process.exit(bad.length ? 1 : 0);
