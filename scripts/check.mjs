@@ -71,6 +71,11 @@ function pieces({bot, parts, why}, max = 150) {
   }
   return heap.map((h) => play(`${bot}:${h.list.join(',')}`, why));
 }
+/** Of the bots that play a system whole, what takes ten seconds or less is played after every change too. */
+function short(id) {
+  const [bot, list] = id.split(':'), b = BOTS[bot], s = partsOf(b), few = (list?.split(',') ?? wholeOf(b)).filter((p) => s[p] <= 10);
+  return few.length ? [`${bot}:${few.join(',')}`] : !list && b.s <= 10 ? [bot] : [];
+}
 function choose(files) {
   const want = new Map(), add = (id, why) => { const [bot, list] = id.split(':'), w = want.get(bot) ?? want.set(bot, {parts: new Set(), whole: false, why: new Set()}).get(bot); w.why.add(why); if (list) for (const p of list.split(',')) w.parts.add(p); else w.whole = true; };
   if (tier === 'named') for (const n of names) add(n, 'asked');
@@ -88,7 +93,7 @@ function choose(files) {
       const areas = AREAS.filter((a) => a.files.test(f));
       // A file that no area names is shared by all: then one bot of every system plays.
       if (!areas.length) for (const id of EVERY) add(id, `shared: ${f}`);
-      for (const a of areas) for (const id of tier === 'quick' ? a.quick : a.bots) add(id, a.id);
+      for (const a of areas) for (const id of tier === 'quick' ? [...a.quick, ...a.bots.flatMap(short)] : a.bots) add(id, a.id);
     }
     if (game.length) for (const id of tier === 'push' ? EVERY : EVERY.slice(0, 1)) add(id, 'every change');
   }

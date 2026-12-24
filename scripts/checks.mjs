@@ -1,8 +1,9 @@
 // What plays what: the table behind scripts/check.mjs (ADR 0100).
 //
 // AREAS  a system of the game: the files that make it, the short parts that
-//        play it after every change (`quick`), the bots that play it whole
-//        before a push (`bots`). The first look of a new system is a line here.
+//        play it after every change (`quick`; the parts of `bots` that take ten
+//        seconds or less go with them), the bots that play it whole before a
+//        push (`bots`). The first look of a new system is a line here.
 //        A file of the game that no line names is shared by all: then one short
 //        part of every system plays (EVERY).
 // BOTS   every bot with its parts and their seconds on the owner's PC (taken
