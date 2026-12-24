@@ -92,6 +92,12 @@ const MARK = {
       g.fillStyle = b; g.fillRect(s * (q - 0.15), s * 0.02, s * 0.30, s * 0.07);
     }
   },
+  // The cross of a gun sight.
+  sight(g, s, c) {
+    g.strokeStyle = g.fillStyle = c; g.lineWidth = s * 0.09; g.beginPath(); g.arc(0, 0, s * 0.29, 0, 7); g.stroke();
+    for (let i = 0; i < 4; i++) { g.save(); g.rotate(i * Math.PI / 2); g.fillRect(-s * 0.045, -s * 0.48, s * 0.09, s * 0.32); g.restore(); }
+    g.beginPath(); g.arc(0, 0, s * 0.06, 0, 7); g.fill();
+  },
   cross(g, s, c) { g.fillStyle = c; g.fillRect(-s * 0.14, -s * 0.42, s * 0.28, s * 0.84); g.fillRect(-s * 0.42, -s * 0.14, s * 0.84, s * 0.28); },
   // A helmet with its visor: suits and gear.
   helmet(g, s, c, b) {

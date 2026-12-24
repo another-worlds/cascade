@@ -67,3 +67,7 @@ light map, 10 to 20 minutes for every change.
 - The wagon (`tram`) is one kit for both lines (ADR 0071), so the station's line
   runs the city's wagon. The stops are two: `perron` in the city, `halt` on the
   station.
+- The rooms of the gameplay's shops stand in the city's kits (`well`, `market`,
+  `court`). Their sizes and the spots of tills, sellers and shelves are in one
+  file, `models/stores.json`; the city makes rooms and counters from it, the
+  shelves and the goods stay with the gameplay.

@@ -73,6 +73,9 @@ export const CITY_ROOMS = {
   lane: {dust: 0.009, air: [0.170, 0.108, 0.078], lampAir: 0.028, bloom: 0.12, shade: [1.0, 0.985, 0.99], contrast: 1.12, vignette: 0.32, exposure: 1.05},
   // «Проход 2» and the shop: the colours are in the lit signs, the air between them is thin and nearly grey.
   market: {dust: 0.008, air: [0.118, 0.108, 0.086], lampAir: 0.026, bloom: 0.12, shade: [1.0, 0.99, 0.98], contrast: 1.12, vignette: 0.28, exposure: 1.05},
+  // The gameplay's shops: thin cold air, or the goods on the walls drown in it.
+  'market/rezba': {dust: 0.004, air: [0.088, 0.100, 0.108], lampAir: 0.018, bloom: 0.10, shade: [0.99, 1.0, 1.01], contrast: 1.10, vignette: 0.24, exposure: 1.05},
+  'well/kalibr': {dust: 0.005, air: [0.104, 0.094, 0.086], lampAir: 0.018, bloom: 0.10, shade: [1.0, 0.995, 0.99], contrast: 1.12, vignette: 0.26, exposure: 1.05},
   // «Развилка»: green daylight under the fan.
   cross: {dust: 0.012, air: [0.062, 0.112, 0.104], lampAir: 0.028, bloom: 0.12, shade: [0.98, 1.0, 1.0], contrast: 1.12, vignette: 0.28, exposure: 1.05},
   // «Терминал 1»: the engine's fire in the air on one side, cold light at the end.

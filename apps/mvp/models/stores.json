@@ -1,0 +1,44 @@
+{
+  "comment": "The places of the three shops of the gameplay (ADR 0092 of its branch) in the new city: «Калибр» behind the east gate of «Колодец», «Резьба» behind the stall front in «Проход 2», the noodle bar of «Двор 7». Here are the rooms' insides, the counters, and where the gameplay puts its shelves, tills and sellers. The frame of hub.json: y 0 = the port's level (20 in the city's metres), -z = north. `yaw` in degrees as in mvp-shops.json: 0 looks to -z, 90 to -x, 180 to +z, -90 to +x; `at` of a shelf is the middle of its back on the floor. `zone` is the shop's zone for the gameplay (its floor is min y + 0.5). The open air is cut in hub.json (kalibr, kalibr_mouth, rezba, rezba_mouth); gen-places.mjs makes the counters' colliders from this file, stores.py the look of the two rooms, make_court.py the bar. The shelves' own colliders come with the gameplay.",
+  "kalibr": {
+    "shop": "city_arms", "zone": [6.1, -0.5, -22.1, 14.0, 3.6, -16.4], "floor": 0, "kit": "well",
+    "inside": [6.24, 0, -21.5, 13.86, 3.4, -16.54],
+    "entry": {"box": [8.5, 0, -22.1, 12.9, 2.9, -21.5], "from": "-z", "middle": [10.7, -22]},
+    "counter": [12.4, 0, -19.8, 12.95, 1.04, -17.3],
+    "till": {"at": [12.62, 1.04, -17.92], "yaw": 90},
+    "seller": {"at": [13.4, -18.9], "yaw": 90},
+    "stand": {"at": [10.7, -20.4], "look": [8.9, 1.4, -16.6]},
+    "shelves": {
+      "ca_rack": {"at": [9.05, 0, -16.54], "yaw": 0, "box": [6.8, 0, -17.1, 11.3, 2.45, -16.54]},
+      "ca_case": {"at": [8.8, 0, -18.42], "yaw": 0, "box": [7.95, 0, -19.02, 9.65, 1.1, -18.42]},
+      "ca_packs": {"at": [6.24, 0, -18.9], "yaw": -90, "box": [6.24, 0, -20.2, 6.8, 1.95, -17.6]}
+    }
+  },
+  "rezba": {
+    "shop": "city_modules", "zone": [-12.6, -0.5, -35.5, -4.3, 3.6, -28.0], "floor": 0, "kit": "market",
+    "inside": [-12.5, 0, -35.4, -4.4, 3.4, -30.1],
+    "entry": {"box": [-8.33, 0, -30.1, -4.79, 2.5, -28], "from": "+z", "middle": [-6.56, -28]},
+    "counter": [-11.5, 0, -33.2, -10.95, 1.04, -31.3],
+    "till": {"at": [-11.17, 1.04, -32.6], "yaw": -90},
+    "seller": {"at": [-12.0, -31.8], "yaw": -90},
+    "stand": {"at": [-6.6, -31.0], "look": [-7.3, 1.1, -34]},
+    "shelves": {
+      "cm_wall": {"at": [-8.45, 0, -35.4], "yaw": 180, "w": 7.6, "box": [-12.25, 0, -35.4, -4.65, 2.1, -34.86]},
+      "cm_a": {"at": [-9.0, 0, -33.0], "yaw": 180, "box": [-9.31, 0, -33.0, -8.69, 1.65, -32.44]},
+      "cm_b": {"at": [-7.3, 0, -33.0], "yaw": 180, "box": [-7.61, 0, -33.0, -6.99, 1.65, -32.44]},
+      "cm_c": {"at": [-5.6, 0, -33.0], "yaw": 180, "box": [-5.91, 0, -33.0, -5.29, 1.65, -32.44]}
+    }
+  },
+  "noodles": {
+    "shop": "city_food", "zone": [48.4, 0.4, -37.4, 54.2, 4.6, -32.0], "floor": 0.9, "kit": "court",
+    "counter": [48.6, 0.9, -35.06, 54, 1.96, -34.2],
+    "entry": {"box": [43.6, 0.9, -38.92, 48.4, 3, -37.4], "from": "-z", "middle": [46, -37.4]},
+    "till": {"at": [49.42, 1.96, -34.72], "yaw": 0},
+    "seller": {"at": [50.3, -33.65], "yaw": 0},
+    "stand": {"at": [50.1, -36.0], "look": [50.4, 1.95, -34.6]},
+    "clear": [49.0, 51.3],
+    "shelves": {
+      "cf_tray": {"at": [50.6, 1.96, -34.33], "yaw": 0, "box": [50.05, 1.96, -35.0, 51.15, 2.3, -34.33]}
+    }
+  }
+}

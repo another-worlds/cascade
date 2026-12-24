@@ -27,6 +27,7 @@ from city import AMBER, COLD, FLOOD, WARM, City, grid  # noqa: E402
 
 HUB = json.load(open(os.path.join(HERE, 'hub.json'), encoding='utf8'))
 PLAN = json.load(open(os.path.join(HERE, 'court.json'), encoding='utf8'))
+BAR = json.load(open(os.path.join(HERE, 'stores.json'), encoding='utf8'))['noodles']  # where the gameplay's tray, till and cook stand
 MASS = json.load(open(os.path.join(HERE, 'masses.json'), encoding='utf8'))
 MODE = (sys.argv[sys.argv.index('--') + 1:] or ['final'])[0] if '--' in sys.argv else 'final'
 R = {q['id']: q for q in HUB['rooms']}
@@ -334,7 +335,7 @@ def laundry(k, w):
 
 
 def bar(k):
-    """«Лапша у шахты»: a cabin with a deep hood, a counter of steel, hobs, shelves, the menu over the cook's head."""
+    """«Лапша у колодца»: a cabin with a deep hood, a counter of steel, hobs, shelves, the menu over the cook's head. The west end of the counter is for the till and the tray (stores.json), the stools are at the east end."""
     x0, y0, z0, x1, y1, z1 = next(t['box'] for t in HUB['things'] if t['type'] == 'stall')
     r = k.r
     w = k.side([x0, y0, z0, x1, y1, z0], '+z')  # its front: d runs into the cabin
@@ -344,10 +345,16 @@ def bar(k):
     w.box(a, c, y0 + .1, H - .05, .1, .75, 'dark', .02)
     w.box(a - .03, c, H - .05, H, -.06, .8, 'steel', .014)
     w.box(a, c, y0, y0 + .1, .16, .75, 'soot', 0)
-    k.cladding(w, a, c, y0 + .14, H - .16, 6, 1, ('rust', 'rust', 'slate'), .04, .1, cut=.02)
+    p, q = BAR['clear']
+    k.cladding(w, a, q + .2, y0 + .14, H - .16, [1.55, 1.35], 1, ('mustard', 'slate'), .04, .1, cut=.02)
+    k.cladding(w, q + .2, c, y0 + .14, H - .16, 3, 1, 'rust', .04, .1, cut=.02)
+    k.word(w, BAR['till']['at'][0], y0 + .44, .24, 'КАССА', 'soot', .036, wide=.95, dens=60)
+    k.hatch(w, a + 1.75, q, y0 + .46, y0 + .62, 'mustard', .24, .036)
+    # A dark mat under the till and the tray, in a thin yellow edge.
+    w.box(p, q, H, H + .004, .04, .78, 'soot', 0)
+    w.box(p, q, H, H + .006, .025, .04, 'mustard', 0)
     w.box(a + .05, c - .05, H - .1, H - .08, .02, .06, 'warm', 0)
-    for i in range(5):
-        t = a + .55 + i * (c - a - 1.1) / 4
+    for t in (51.75, 52.6, 53.45):
         w.tube((t, y0, -.55), (t, y0 + .03, -.55), .17, 'dark', n=18)
         w.tube((t, y0, -.55), (t, y0 + .64, -.55), .03, 'steel', n=10, caps=False)
         w.tube((t, y0 + .62, -.55), (t, y0 + .7, -.55), .18, 'cloth', n=20)
@@ -361,7 +368,7 @@ def bar(k):
     w.box(a + .15, c - .15, lo + .13, lo + .16, -.6, -.5, 'warm', 0)
     w.box(a + .15, c - .15, lo + .13, lo + .16, .55, .7, 'warm', 0)
     w.box(a + .15, c - .15, lo + .13, lo + .16, 1.7, 1.85, 'warm', 0)
-    k.board(w, (a + c) / 2 + .2, hi + .42, 3.9, .56, 'ЛАПША У ШАХТЫ', 'c-food', d=-.62, spill=(0xff7a30, 9))
+    k.board(w, (a + c) / 2 + .2, hi + .42, 3.9, .56, 'ЛАПША У КОЛОДЦА', 'c-food', d=-.62, spill=(0xff7a30, 9))
     for t in (a + 1.0, c - .6):
         w.box(t - .04, t + .04, hi, hi + .2, -.6, -.5, 'dark', 0)
     # Behind the counter.
@@ -383,10 +390,11 @@ def bar(k):
     w.box(c - 1.5, c - .1, y0 + .95, y0 + 2.2, D - .5, D - .1, 'white', .03)
     w.box(c - 1.42, c - .18, y0 + 1.05, y0 + 2.1, D - .52, D - .48, 'black', .01)
     w.box(c - 1.36, c - .24, y0 + 1.95, y0 + 2.0, D - .54, D - .51, 'cold', 0)
-    k.board(w, a + 1.75, y1 - .33, 3.0, .4, 'РАМЕН 14 · УДОН 12 · БУЛЬОН 6', 'c-menu', d=D - .5)
+    k.board(w, a + 1.75, y1 - .45, 2.6, .30, 'ЛАПША · БУЛЬОН · ЧАЙ', 'c-name', d=D - .5, tag='cup')
     # On the counter.
-    for t, h, m in ((a + .5, .14, 'white'), (a + .72, .1, 'orange'), (a + 1.9, .1, 'white'), (a + 3.0, .24, 'brass'), (a + 3.2, .2, 'teal'), (a + 4.4, .1, 'white')):
+    for t, h, m in ((51.62, .14, 'white'), (51.84, .1, 'orange'), (52.2, .1, 'white'), (52.62, .24, 'brass'), (52.80, .2, 'teal'), (53.35, .1, 'white')):
         w.tube((t, H, .22), (t, H + h, .22), .065 if h < .2 else .045, m, n=14, r2=.085 if h < .12 else None)
+    k.area(w.p((p + q) / 2, y1 - .5, .2), (0, -1, .12), q - p, .12, WARM, 13)
     k.lamp(w.p((a + c) / 2, y1 - .6, -.4), WARM, 10, 7)
     k.lamp(w.p((a + c) / 2, y1 - .6, 1.4), WARM, 9, 7)
     k.jet(w.p(a + 1.9, y0 + 1.3, D - .5), (-.2, 1.6, -.9), .12, .5, (.55, .36, .22), 1.3, speed=.7)

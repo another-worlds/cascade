@@ -341,6 +341,8 @@ const HUB = JSON.parse(readFileSync(resolve(here, '../models/hub.json'), 'utf8')
 // What stands in the main places besides hub.json: decks, stairs, galleries, rails, frames (city stages 1 to 6).
 const [COURT, WELL, MARKET, CROSS, TERMINAL, CUSTOMS, BERTH_1, HOUSE] = ['court', 'well', 'market', 'cross', 'terminal', 'customs', 'pad', 'house'].map((n) => JSON.parse(readFileSync(resolve(here, `../models/${n}.json`), 'utf8')));
 const HOME = JSON.parse(readFileSync(resolve(here, '../models/home.json'), 'utf8'));
+// The gameplay's shops in the city: their counters here, their shelves come with the gameplay (models/stores.json).
+const STORES = JSON.parse(readFileSync(resolve(here, '../models/stores.json'), 'utf8'));
 // The line round the port and its stops (showcase stage 10): the way is kept clear, the stops are boxes with rooms.
 const {comment: _, ...LINE} = JSON.parse(readFileSync(resolve(here, '../models/line.json'), 'utf8'));
 // A stop: the station's halts are STOP, the city's stops PERRON (city stage 8).
@@ -526,6 +528,7 @@ function buildCity(rng) {
   // What stands in the rooms and on the berth's deck.
   for (const t of HUB.things) box6('thing', t.box);
   for (const b of [HOUSE, COURT, WELL, MARKET, CROSS, TERMINAL, CUSTOMS, BERTH_1].flatMap(levels)) box6('mass', b);
+  for (const q of [STORES.kalibr, STORES.rezba]) box6('mass', q.counter);
   P.solid('glass', [HUB.sight.window[0], Y, -21.6], [HUB.sight.window[3], Y + 5, -21.2], {id: 'city_engine_window', hidden: true});
   P.terminal('city_rent', 'rent', [53.7, Y + 1.3, -45.3], [-1, 0, 0], 'Аренда');
   // The contract board in Терминал 1, facing the people who come in.
@@ -760,8 +763,8 @@ function buildCity(rng) {
     ], walk: [{a: [59.6, -94], b: [59.6, -72.4], n: 1, v: 1.3}, {a: [45, -69.7], b: [61.8, -69.7], n: 1, v: 1.1, up: 3.4}]},
     // «Двор 7» on three levels: the last number is the height of the floor under them.
     {kind: 'people', y: Y, kit: 'court', stand: [
-      // at the counter, behind it, on the bench of the deck
-      [50.0, -35.62, 3.1, 'lean', 'docker', 0.9], [51.5, -35.62, 3.2, 'work', 'traveller', 0.9], [51.4, -33.5, 0.05, 'work', 'mechanic', 0.9],
+      // at the east end of the counter, the cook behind the tray (the gameplay's seller), on the bench of the deck
+      [52.17, -35.62, 3.1, 'lean', 'docker', 0.9], [53.02, -35.62, 3.2, 'work', 'traveller', 0.9], [...STORES.noodles.seller.at, 0.05, 'work', 'mechanic', 0.9],
       [44.35, -32.5, 0, 'sit', 'woman', 0.9], [46.75, -32.5, 0.1, 'sit', 'stoker', 0.9],
       // by the mouth of the passage, at the rental corner
       ...pair([40.1, -45.9], [41.0, -46.4], 'talk', 'folded', 'docker', 'clerk'), [52.4, -45.1, -1.45, 'work', 'coat'],
@@ -776,10 +779,12 @@ function buildCity(rng) {
     {kind: 'people', y: Y, kit: 'well', stand: [
       [6.04, -35.3, -1.57, 'lean', 'docker'], [6.06, -34.2, -1.45, 'lean', 'coat'], [12.66, -31, 1.57, 'lean', 'stoker'], [10.6, -26.3, 0, 'work', 'mechanic'],
       ...pair([5.4, -23.7], [6.3, -24.2], 'talk', 'tablet', 'docker', 'clerk'), [8.2, -44.96, 3.14, 'lean', 'coat', 5], [14.96, -38.6, 1.57, 'lean', 'woman', 5],
+      // the guard by the door of «Калибр»; its seller comes with the gameplay
+      [13.5, -20.9, 0.9, 'folded', 'stoker'],
     ], walk: [{a: [1.3, -41], b: [1.3, -29.5], n: 1, v: 1.2}, {a: [15.2, -33.6], b: [15.2, -45], n: 1, v: 1.1, up: 5}]},
     // «Проход 2»: behind the counters, at the tea, on the bench, at the machine and at the chemist's; in the shop the clerk, a buyer, two by the suits, two on the gallery.
     {kind: 'people', y: Y, kit: 'market', stand: [
-      [-2.6, -29.0, 3.14, 'tablet', 'coat'], [-6.5, -29.05, 3.14, 'work', 'mechanic'], [-14.7, -29.1, 3.1, 'work', 'woman'],
+      [-2.6, -29.0, 3.14, 'tablet', 'coat'], [-9.6, -30.75, 0.2, 'tablet', 'mechanic'], [-14.7, -29.1, 3.1, 'work', 'woman'],
       [-14.1, -27.42, 0, 'lean', 'stoker'], [-13.4, -27.42, 0.15, 'lean', 'docker'], [-18.6, -27.68, 3.14, 'sit', 'stoker'], [-22.9, -23.45, 3.14, 'work', 'traveller'], [-16.25, -22.75, 3.1, 'folded', 'coat'], [-16.4, -21.35, 0, 'work', 'clerk'],
       [-8.0, -17.35, 0, 'work', 'clerk'], [-6.6, -19.15, 3.14, 'lean', 'docker'], ...pair([-10.3, -15.3], [-9.5, -15.7], 'talk', 'folded', 'woman', 'traveller').map((q) => [...q, 0.6]),
       [-13.34, -15.4, -1.57, 'lean', 'coat', 3.9], [-3.0, -17.2, -1.57, 'work', 'mechanic', 3.9],

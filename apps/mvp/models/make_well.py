@@ -11,7 +11,8 @@ with thin bright edges, a name with hatched bands over a yellow beam, human
 measure from rails, doors and a stair.
 
 The open air is cut in hub.json (well, well_hatch, sight.shaft), the levels in
-well.json; both make the colliders too (tools/gen-places.mjs).
+well.json; both make the colliders too (tools/gen-places.mjs). The shop behind
+the east gate is stores.py.
 Writes well_parts.bin, well_parts.json and well_light.webp.
 """
 import json
@@ -25,6 +26,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from city import AMBER, COLD, WARM, City, Plane, grid  # noqa: E402
+from stores import kalibr  # noqa: E402
 
 HUB = json.load(open(os.path.join(HERE, 'hub.json'), encoding='utf8'))
 PLAN = json.load(open(os.path.join(HERE, 'well.json'), encoding='utf8'))
@@ -51,7 +53,7 @@ def high():
 
 
 def mouths():
-    return [(x, 1.65, z) for x in (17.5, 20, 24, 29, 35) for z in (-42.8, -41.5, -40.2)] + [(x, 1.65, z) for x in (-1.5, -4, -8, -14) for z in (-26.4, -25, -23.6)]
+    return [(x, 1.65, z) for x in (17.5, 20, 24, 29, 35) for z in (-42.8, -41.5, -40.2)] + [(x, 1.65, z) for x in (9.2, 10.7, 12.2) for z in (-21.2, -19.4, -17.6)] + [(x, 1.65, z) for x in (-1.5, -4, -8, -14) for z in (-26.4, -25, -23.6)]
 
 
 AIR = [(9, 30, -34), (30, 45, -20), (-20, 40, -50), (20, 60, -80), (-30, 70, 20), (60, 90, -30)]
@@ -204,20 +206,29 @@ def rope_line():
 
 
 def south(k, b):
-    """Two freight gates; one stands half open and shows the store. Over them the level's name on tall fields."""
+    """Two freight gates: one is shut, in the other «Калибр» trades (stores.py). Over them the level's name on tall fields."""
     w = k.side(b, '+z')
     A, B = PLAN['gates']
     for a, c, lo, hi in ((X0 - .3, B[0] - .1, -.1, H + .1), (B[0] - .1, B[1] + .1, 3.9, H + .1), (B[1] + .1, X1 + .3, -.1, H + .1)):
-        w.box(a, c, lo, hi, .52, .62, 'dark', 0)
-    for (a, c), n in ((A, '4'), (B, '5')):
+        w.box(a, c, lo, hi, .38, .46, 'dark', 0)
+    for a, c in (A, B):
         k.gate(w, a, c, 3.8, corner=.75, jamb=.5, d0=-.34, d1=.3, lit='warm')
-        k.board(w, (a + c) / 2, 4.74, 3.0, .56, f'СКЛАД {n}', 'c-name', d=-.26, spill=(0xffb43c, 5))
+    k.board(w, sum(A) / 2, 4.74, 3.0, .56, 'СКЛАД 4', 'c-name', d=-.26, spill=(0xffb43c, 5))
+    k.board(w, sum(B) / 2, 4.74, 3.9, .70, 'КАЛИБР', 'c-shop', sub='ОРУЖИЕ · БАТАРЕИ · ЧЕХЛЫ', d=-.26, tag='red|sight', spill=(0xffb48a, 9))
     k.shutter(w, *A, 0, 3.8, 'rust', .12)
     k.word(w, sum(A) / 2, 1.35, 1.25, '4', 'ink', .114, dens=30)
-    k.shutter(w, *B, 2.5, 3.8, 'rust', .12)
-    store(k, w, *B)
+    k.shutter(w, *B, 2.95, 3.8, 'rust', .12)
+    # Two square signs of the shop, for who comes along the shaft from either side.
+    for x in (B[0] - .72, B[1] + .62):
+        k.box((x - .08, 2.72, Z1 - 1.30), (x + .08, 3.68, Z1 - .34), 'dark', .035)
+        for y in (2.725, 3.675):
+            k.box((x - .1, y - .02, Z1 - 1.32), (x + .1, y + .02, Z1 - .32), 'mustard', .01)
+        k.box((x - .03, 3.16, Z1 - .4), (x + .03, 3.24, Z1 + .1), 'dark', .01)
+        for f in (1, -1):
+            k.signs.append({'pos': [round(x + f * .086, 3), 3.2, Z1 - .82], 'facing': [f, 0, 0], 'w': .82, 'h': .82, 'text': '', 'style': 'c-shop', 'tag': 'red|sight'})
+            k.area((x + f * .14, 3.2, Z1 - .82), (f, -.5, -.25), .8, .8, 0xffa884, 2.4)
     # Between and beside them.
-    w.box(.9, 1.9, 0, .45, -.05, .5, 'dark', .04)
+    w.box(.9, 1.9, 0, .45, -.05, .44, 'dark', .04)
     k.cladding(w, .85, 1.95, .5, 5.0, 1, [2.4, 1], ('slate', 'wall'), .06, .4, cut=.04)
     w.box(1.1, 1.7, 1.0, 2.1, -.1, .1, 'dark', .03)
     w.box(1.18, 1.62, 1.55, 2.0, -.115, -.08, 'slate', .02)
@@ -228,7 +239,7 @@ def south(k, b):
         for y in (.8, 2.6, 4.4):
             w.tube((t, y - .05, .05), (t, y + .05, .05), r * 1.18, 'dark', n=16)
     k.cladding(w, 13.5, X1, .5, 5.0, 1, [2.6, 1], ('wall', 'slate'), .06, .4, cut=.04)
-    w.box(13.5, X1, 0, .45, -.05, .5, 'dark', .04)
+    w.box(13.5, X1, 0, .45, -.05, .44, 'dark', .04)
     k.louvre(w, 13.8, 15.7, 3.9, 4.8, -.02, .1, rim='dark')
     k.word(w, 14.75, 1.5, .34, 'ГАЛЕРЕЯ', 'ink', .054, dens=46)
     k.chevron(w, 14.75, 2.35, .4, 'ink', d=.054)
@@ -247,28 +258,6 @@ def south(k, b):
     w.box(13.72, 13.92, 6.2, 9.8, -.05, .3, 'dark', .03)
     w.box(13.79, 13.85, 6.5, 9.5, -.07, .0, 'signal', 0)
     return w
-
-
-def store(k, w, a, c):
-    """Warm shelves behind the half-raised shutter."""
-    D = 3.2
-    w.box(a - .3, c + .3, -.08, .0, .1, D, 'plate', 0)
-    w.box(a - .3, c + .3, 0, 3.9, D, D + .1, 'wall', 0)
-    w.box(a - .3, c + .3, 3.9, 4.0, .3, D, 'dark', 0)
-    for t in (a - .3, c + .2):
-        w.box(t, t + .1, 0, 3.9, .3, D, 'wall', 0)
-    for u in np.arange(a, c + .1, (c - a) / 3):
-        w.box(u - .05, u + .05, 0, 3.3, D - 1.0, D - .9, 'mustard', .01)
-    for y in (.12, 1.1, 2.1, 3.05):
-        w.box(a, c, y - .06, y, D - 1.0, D - .05, 'steel', .008)
-        t = a + .15
-        while t < c - .6:
-            l, h = float(k.r.uniform(.45, 1.1)), float(k.r.uniform(.4, .82))
-            w.box(t, min(t + l, c - .1), y, y + h, D - .95, D - .15, str(k.r.choice(['rust', 'teal', 'slate', 'wall', 'mustard', 'pale'])), .03)
-            t += l + float(k.r.uniform(.06, .3))
-    w.box(a + .5, c - .5, 3.62, 3.68, 1.2, 1.35, 'warm', 0)
-    k.area(w.p((a + c) / 2, 3.55, 1.25), (0, -1, .35), c - a - 1, .3, WARM, 34)
-    k.crate(tuple(min(p, q) for p, q in zip(w.p(a + .3, 0, .8), w.p(a + 1.7, 1.1, 1.8))), tuple(max(p, q) for p, q in zip(w.p(a + .3, 0, .8), w.p(a + 1.7, 1.1, 1.8))), 'teal')
 
 
 def east(k, b):
@@ -653,6 +642,8 @@ def main():
     gallery(k)
     headframe(k)
     furniture(k)
+    kalibr(k, [(x, 1.65, z) for x in (6, 8, 9.5, 11, 12.5, 14) for z in (-23, -25, -27.2)] + [(2.5, 1.65, z) for z in (-27, -32, -38)] + [(9, 1.65, -41.5), (13.4, 1.65, -36), (15.2, UP + 1.65, -38)], DENS)
+    k.group, k.dens = 0, DENS
     lamps(k)
     stuff = [t['box'] for t in HUB['things']] + PLAN['solid']
     for x, y, z in grid([X0, 0, Z0, X1, 0, Z1], 2.0, (1.15,), .5):

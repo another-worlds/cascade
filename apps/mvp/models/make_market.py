@@ -24,6 +24,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from city import COLD, WARM, City, grid  # noqa: E402
+from stores import rezba  # noqa: E402
 
 HUB = json.load(open(os.path.join(HERE, 'hub.json'), encoding='utf8'))
 PLAN = json.load(open(os.path.join(HERE, 'market.json'), encoding='utf8'))
@@ -42,7 +43,7 @@ DENS = 22
 
 
 def way():
-    return grid([X0 + .4, 0, Z0, X1 - .4, 0, Z1], 1.7, (1.65, .9), .7) + [(x, 1.65, z) for x in (1.5, 4, -28, -30.5) for z in (-26.6, -25, -23.4)]
+    return grid([X0 + .4, 0, Z0, X1 - .4, 0, Z1], 1.7, (1.65, .9), .7) + [(x, 1.65, z) for x in (1.5, 4, -28, -30.5) for z in (-26.6, -25, -23.4)] + [(x, 1.65, z) for x in (-7.6, -6.56, -5.5) for z in (-28.6, -30.2, -31.8)]
 
 
 def shop_eyes():
@@ -184,38 +185,6 @@ def pawn(k, w, a, c):
     k.area(w.p((a + c) / 2, 2.84, .9), (0, -1, -.25), c - a - .8, .15, 0xffcf96, 30)
 
 
-def parts_shop(k, w, a, c):
-    """«Запчасти»: an open counter, wheels and hoses on a mesh behind it."""
-    deep = 2.2
-    room_of(k, w, a, c, deep, ('slate', 'dark', 'slate'))
-    w.box(a, c, .1, .96, -.03, .5, 'teal', .03)
-    w.box(a, c, 0, .12, .04, .5, 'dark', .01)
-    w.box(a - .0, c, .96, 1.04, -.11, .58, 'steel', .02)
-    for i in range(3):
-        t = a + (c - a) * (i + .5) / 3
-        w.box(t - .5, t + .5, .28, .80, -.05, .0, 'slate', .03)
-    w.box(a + .1, c - .1, .92, .945, -.06, -.03, 'cold', 0)
-    # On the counter: small cases, a vice, a coil.
-    k.goods(w, a + .15, a + 1.25, (1.05,), .05, .42, ('mustard', 'rust', 'pale'), (.18, .36), (.10, .22), (.05, .12))
-    w.box(c - .9, c - .55, 1.04, 1.12, .1, .4, 'dark', .02)
-    w.box(c - .82, c - .63, 1.12, 1.34, .14, .36, 'rust', .03)
-    w.tube((c - .725, 1.24, -.02), (c - .725, 1.24, .5), .03, 'steel', n=10)
-    # The mesh and what hangs on it.
-    k.netting(w, a + .1, c - .1, 1.0, 2.75, deep - .22, 3, 'grate', 'dark')
-    z = deep - .30
-    for t, y, r, m, s in ((a + .5, 2.2, .30, 'steel', 6), (a + 1.12, 2.32, .20, 'mustard', 5), (a + .92, 1.62, .24, 'rust', 6), (c - 1.45, 2.3, .22, 'steel', 5), (c - .55, 1.7, .26, 'mustard', 6)):
-        k.wheel(w.p(t, y, z), 'z', r, .07, m, s, 18)
-    for t, m in ((a + 1.72, 'soot'), (a + 2.02, 'rust'), (c - .95, 'soot')):
-        for i in range(12):
-            p, q = (2 * math.pi * i / 12 + .2, 2 * math.pi * (i + 1) / 12 + .2)
-            w.tube((t + .17 * math.sin(p), 2.12 + .28 * math.cos(p), z), (t + .17 * math.sin(q), 2.12 + .28 * math.cos(q), z), .028, m, n=8, caps=False)
-    for i in range(6):
-        t = a + 1.5 + i * .14
-        w.box(t - .025, t + .025, 1.3, 1.62 - .03 * i, z - .03, z, ('steel', 'mustard', 'steel', 'rust', 'steel', 'teal')[i], .008)
-    w.box(a + .3, c - .3, 2.87, 2.92, 1.0, 1.12, 'cold', 0)
-    k.area(w.p((a + c) / 2, 2.84, 1.05), (0, -1, -.1), c - a - .8, .15, 0xe6efff, 26)
-
-
 def valves(k, w, a, c):
     """The bay of pipes that feeds the stalls: risers with wheels, a hydrant, the number of the passage."""
     w.box(a, c, 0, 3.06, .34, .5, 'slate', .02)
@@ -311,7 +280,7 @@ def closed(k, w, a, c):
 
 
 def north(k, b):
-    """Six bays between dark posts: four shops, the pipes, the board of the way."""
+    """Six bays between dark posts: four shops (one is walked into), the pipes, the board of the way."""
     w = k.side(b, '-z')
     w.box(X0 - .3, X1 + .1, 3.0, TOP + .1, .52, .62, 'soot', 0, dens=4)
     for i, x in enumerate(POSTS):
@@ -328,8 +297,8 @@ def north(k, b):
     pawn(k, w, a, c)
     head(k, w, a, c, 'ЛОМБАРД', 'olive|stone', 2.35, (0xffd98a, 5))
     a, c = bay(1)
-    parts_shop(k, w, a, c)
-    head(k, w, a, c, 'ЗАПЧАСТИ', 'teal|gear', 2.5, (0xa8e4e0, 5))
+    # «Резьба»: a way into a room (stores.py).
+    head(k, w, a, c, 'РЕЗЬБА', 'teal|gear', 2.5, (0xa8e4e0, 6))
     valves(k, w, *bay(2))
     a, c = bay(3)
     tea(k, w, a, c)
@@ -794,6 +763,8 @@ def main():
     furniture(k)
     lamps(k)
     shop(k)
+    rezba(k, [(x, 1.65, z) for x in (-9.5, -8, -6.5, -5, -3.5) for z in (-27.2, -25.5, -23.4)] + [(-8.5, 1.65, -20.5)], DENS)
+    k.group, k.dens = 0, DENS
     stuff = [t['box'] for t in HUB['things']] + PLAN['solid']
     free = lambda x, z, y=1: not any(t[0] - .04 < x < t[3] + .04 and t[2] - .04 < z < t[5] + .04 and t[1] <= y < t[4] for t in stuff)  # noqa: E731
     for x, y, z in grid([X0, 0, Z0 + .5, X1, 0, Z1 - .4], 1.9, (1.15,), .5) + grid([SX0, 0, SZ0, SX1, 0, -17.6], 1.9, (1.15,), .5):
@@ -802,13 +773,13 @@ def main():
     for x, y, z in grid([SX0, 0, -16.2, SX1, 0, SZ1], 1.9, (1.15,), .5):
         if free(x, z, 1.2):
             k.probe((x, y + DECK, z))
-    for p in [(SX0 + 1.0, UP + 1.15, z) for z in (-20, -17, -14)] + [(SX1 - 1.0, UP + 1.15, z) for z in (-20, -17, -14)] + [(-10, UP + 1.15, SZ1 - 1), (-7, UP + 1.15, SZ1 - 1), (-6.5, 1.15, -29.2), (-15, 1.15, -29.2)]:
+    for p in [(SX0 + 1.0, UP + 1.15, z) for z in (-20, -17, -14)] + [(SX1 - 1.0, UP + 1.15, z) for z in (-20, -17, -14)] + [(-10, UP + 1.15, SZ1 - 1), (-7, UP + 1.15, SZ1 - 1), (-15, 1.15, -29.2)]:
         k.probe(p)
     if MODE != 'nocull':
         k.cull()
     k.pack(*{'grey': (2048, 1024), 'nocull': (2048, 1024)}.get(MODE, (2048, 2048)))
     # What only shades: the port round them.
-    blocks = [[X0 - 1, TOP + .3, Z0 - 6, X1 + 2, 12, Z1 + 14], [X0 - 1, -3, Z0 - 6, X1 + 1, -.7, Z1 + 14], [X0, -1, Z0 - 6, X1 + 1, 12, Z0 - 2.6]]
+    blocks = [[X0 - 1, TOP + .3, Z0 - 6, X1 + 2, 12, Z1 + 14], [X0 - 1, -3, Z0 - 6, X1 + 1, -.7, Z1 + 14], [X0, -1, Z0 - 6, -13.1, 12, Z0 - 2.6], [-3.8, -1, Z0 - 6, X1 + 1, 12, Z0 - 2.6], [-13.1, 3.8, Z0 - 8, -3.8, 12, Z0 - 2.6]]
     k.bake(blocks, samples={'grey': 64, 'nocull': 48, 'draft': 256}.get(MODE, 1200), sky=(.05, .045, .04), sun=0)
     k.write(HERE)
 
