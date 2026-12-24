@@ -1,6 +1,6 @@
 # Pictures of the reviews (картинки разборов)
 
-Status: index, 2026-12-20. Local copies of the pictures that reviews cite, one folder per review, each with its credits (Alex, 2026-12-17: every review keeps a local copy of its pictures). Copies are reduced to at most 1600 px; full-size originals stay in the Claude project folder. Other pictures, sorted by theme rather than by review, are in [../../references/](../../references/README.md).
+Status: index, 2026-12-20. Local copies of the pictures that reviews cite, one folder per review, each with its credits (Alex, 2026-12-17: every review keeps a local copy of its pictures). Copies are reduced to at most 1600 px; full-size originals stay in the Claude project folder. Other examples, sorted by theme rather than by review, are listed with links to their sources in [../../references/](../../references/README.md).
 
 | Folder | Review | Files |
 | --- | --- | --- |
