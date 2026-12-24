@@ -123,3 +123,5 @@ const onNear = R.rings.map((r) => { const t = sum(legs.filter((l) => l.ring === 
 console.log(`Перемычки: ${links.map((l) => `${name(l.a)} — ${name(l.b)} ${(l.metres / 1000).toFixed(1)} км`).join(', ')}`);
 console.log(`\nИтог: ${verdict.map(([id, ok]) => `${id} ${ok ? 'да' : 'НЕТ'}`).join(', ')}`);
 process.exitCode = verdict.every((v) => v[1]) ? 0 : 1;
+// For ../city-transit/transit.mjs: freight, rooms and the depot stand on the same rings.
+export {A, B, D, P, R, SIX, homes, legs, name, net, nodes, perHour, six, all, load};

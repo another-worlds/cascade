@@ -22,3 +22,4 @@ Status: index, 2026-12-20. Working material behind the reviews: research notes, 
 | [planets/](planets/README.md) | Research notes behind ПВ-038 (the planet from the ground to orbit: terrain, atmosphere, clouds and ocean, forests and the city, space and the web budget) |
 | [city-hangars/](city-hangars/README.md) | The run behind the plan of the city's rotating hangars: thresholds, model, results, sources; the check of the passports of six bodies |
 | [city-people/](city-people/README.md) | The run behind the plan of how people move in the city: thresholds, two ring lines, stops, results, sources |
+| [city-transit/](city-transit/README.md) | The run behind the schemes of the whole public transport: rooms of the train, freight, doors, depot, rescue, the girder; limits fixed before the run |
