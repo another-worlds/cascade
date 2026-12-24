@@ -88,7 +88,7 @@ each run.
   to help (`guards.rs:542`), one more jump in the air (`body.mjs:145`), the lid of the pack in
   a wall (`pack.mjs:133`), E on a foreign thing beside a vein, E after a sale at the scales.
 
-  The jump was then played with every bot there is (13 minutes) and the lid with the six bots
+  The jump was then played with every bot there is (13 minutes) and the lid with the four bots
   that open the pack: silent too. So for these two the smaller set lost nothing against the
   whole one; what is missing is a check that looks. The guards and the vein had the whole bots
   of their systems before the push already.
