@@ -1,0 +1,51 @@
+{
+  "about": "The whole public transport of the city: what the schemes of docs/design/city-update/transit.md stand on. Read by transit.mjs, which takes the two rings, the trips and the stops from ../city-people/rings.mjs. Metres, seconds, tonnes. Every number without a source is a guess of the agent.",
+  "train": {
+    "why": "a carrying frame with three gates at the bogies and eight places for rooms that are changed in the depot; a room brings its own outer wall",
+    "gates": 3, "gateWide": 8, "gateStand": [66, 44], "long": 62.4,
+    "doors": {"main": [6, 2.8], "upper": [3, 2.4], "upperAt": ["steps", "steps2", "port"], "bothSidesAt": ["steps", "steps2"]},
+    "flow": 1.2, "dwell": 45, "doorsMove": 8, "roomy": 2.5, "dense": 4,
+    "weights": {"frame": 150, "room": 9, "man": 0.075}
+  },
+  "rooms": {
+    "stand": {"name": "стоячая", "seats": 16, "stand": 85},
+    "saloon": {"name": "салон", "seats": 48, "stand": 45},
+    "tea": {"name": "чайная", "seats": 32, "stand": 12, "staff": 3},
+    "cabins": {"name": "комнаты", "seats": 24, "stand": 18},
+    "hall": {"name": "зал в два этажа", "seats": 16, "stand": 70, "both": true},
+    "shops": {"name": "лавки", "seats": 4, "stand": 45, "staff": 4},
+    "change": {"name": "раздевалка", "seats": 10, "stand": 40},
+    "bow": {"name": "смотровая", "seats": 14, "stand": 35},
+    "aid": {"name": "медпост и почта", "seats": 8, "stand": 20, "staff": 2}
+  },
+  "consists": {
+    "shift": {"name": "Смена", "low": ["bow", "stand", "stand", "saloon"], "up": ["saloon", "change", "saloon", "saloon"]},
+    "city": {"name": "Город", "low": ["bow", "tea", "hall", "shops"], "up": ["saloon", "cabins", null, "saloon"]},
+    "night": {"name": "Ночь", "low": ["bow", "tea", "cabins", "aid"], "up": ["cabins", "cabins", "saloon", "saloon"]}
+  },
+  "day": {"shiftHours": [7, 15, 23], "shiftShare": 0.6, "night": [0, 5], "nightHeadway": 240},
+  "box": {"tons": 4, "size": [2.5, 2.5, 1.25], "fill": 0.8, "peak": 1.43},
+  "hold": {"cells": 3, "places": 12, "free": 2, "hatches": 3, "bothSidesAt": ["store"], "cycle": {"lock": 3, "open": 4, "out": 8, "in": 8, "unlock": 3, "close": 4}, "turnOne": 4},
+  "store": {"days": 3, "shelfHours": 6},
+  "depot": {"spare": 0.1, "visits": 2, "stands": 2, "depots": 2, "cranes": 2, "roomSwap": 300, "inOut": 300, "wash": 4, "roomSpare": 0.25},
+  "rescue": {"push": {"speed": 8, "couple": 180, "away": 120}, "climb": {"hatches": 3, "perHatch": 0.5, "walk": 1.0}, "nose": {"wide": 1.6, "flow": 1.0}, "span": 72},
+  "beam": {"span": 72, "own": 5, "depth": 3, "flange": 3.5, "plate": 0.045, "web": 0.03, "steel": 210000, "strength": 355, "continuous": 0.42},
+  "lift": {"people": 60, "hour": 3061},
+  "limits": {
+    "С1": "whoever gets on or off at the busiest stop at 15:00, the whole city on the rings, does it within the stay with the widest door out",
+    "С2": "a train of rooms carries no less than the plan's platform: 1440 roomy; the shift that comes in half an hour fits the mixed trains, dense",
+    "С3": "the hold: at most 85 % of its places on the tightest leg, by day and at night",
+    "С4": "boxes: every stop gets its boxes with one hatch out, and the exchange fits the stay less 5 s",
+    "С5": "the megadock is shut for a day: the store feeds the city, its hatches manage, with one out",
+    "С6": "the needed box comes to its hatch before the next stop, the shortest leg",
+    "С7": "the depot: every train is there twice a day, one stand out, the stands busy at most 85 %",
+    "С8": "a train that stands over the rift: everybody is on firm ground within 30 min by each of two ways",
+    "С9": "the girder under a full train: at most half of the steel's strength, a sag of at most 1/800 of the span",
+    "С10": "people, freight, machines and ships keep their own heights: no two of them share a height at a station"
+  },
+  "levels": {
+    "why": "metres from the platform; the upper way and the station of the port",
+    "machines": [[5.9, 14]], "people": [[0, 5.3]], "freight": [[-3.4, -0.45]],
+    "second way": {"machines": [[-6.1, -3.5]], "people": [[-12, -6.7]], "freight": [[-15.4, -12.45]]}, "ships": [[-400, -55]]
+  }
+}
