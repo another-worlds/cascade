@@ -102,9 +102,9 @@ try {
     for (const [x, z] of [[2, 81], [72, 81], [-136, 0]]) ships = Math.min(ships, Math.hypot(p[0] - x, p[2] - z));
     over = Math.min(over, p[1] - 12 + 75);
   }
-  // Where the two ways cross, one goes over the other: the least air between them.
-  let gap = 1e9; for (const p of R.rings[0].way) for (const q of R.rings[1].way) if (Math.hypot(p[0] - q[0], p[2] - q[2]) < P.wide + 2) gap = Math.min(gap, Math.abs(p[1] - q[1]) - 19);
-  judge('Т7', !hits.size && gap > 2 && ships >= 150 && over >= 80, `ближе 2 м тел ${hits.size}; ближе всего к местам кораблей ${Math.round(ships)} м; над дорогой кораблей в расколе ${Math.round(over)} м; кольцо 1 проходит над кольцом 2, просвет ${Math.round(gap)} м`);
+  // The two ways only come near each other: the least plan distance between their middles, less a platform's width.
+  let gap = 1e9; for (const p of R.rings[0].way) for (const q of R.rings[1].way) gap = Math.min(gap, Math.hypot(p[0] - q[0], p[2] - q[2]) - P.wide);
+  judge('Т7', !hits.size && gap > 2 && ships >= 150 && over >= 80, `ближе 2 м тел ${hits.size}; ближе всего к местам кораблей ${Math.round(ships)} м; над дорогой кораблей в расколе ${Math.round(over)} м; между кольцами не меньше ${Math.round(gap)} м`);
   for (const [id, [d, q, p]] of hits) console.log(`   ${id} (${q.kind}) ${q.min.map(Math.round)} … ${q.max.map(Math.round)}: ${d.toFixed(1)} м у точки ${p.map(Math.round)}`);
 } catch (e) { judge('Т7', false, `тела города не прочитаны: ${e.message.split('\n')[0]}`); }
 // ---- lifts and doors inside the six: only counted
