@@ -9,6 +9,10 @@
 // the modules on their three places (`fits` of the data) and the diagnostic case on
 // its legs; and nothing of a mechanism may go through them when it opens.
 //
+// It also has to sit in the body and not on it: where a man looks at it no
+// panel of the body may cut through it, shut or open, and shut it stands out
+// before the body round it by no more than a handle does (`PROUD`).
+//
 // Usage: node tools/check-nodes.mjs [--only=tanker,apc] [--all]
 //   --all prints also the places where everything is seen, and how far the
 //   body stands out before the plane of the mechanism
@@ -34,14 +38,14 @@ const view = ([at, bytes], T) => new T(bin.buffer.slice(bin.byteOffset + at, bin
 /** How near a handle a line may end, and how much of the line of print may be covered. */
 const END = 0.012, SHARE = 0.34;
 
-/** The body's triangles in the vehicle's metres, without the driver: a flat list of nine numbers each. */
+/** The body's triangles in the vehicle's metres, without the driver and the torn cables that only a wreck shows: a flat list of nine numbers each. */
 function hull(kind) {
   const out = [];
   for (const layer of ['ext', 'int']) {
     const m = head.kinds[kind].models[layer];
     if (!m) continue;
-    const p = view(m.pos, Int16Array), I = view(m.idx, m.idx[1] === m.tris * 6 ? Uint16Array : Uint32Array);
-    for (let t = (m.crew ?? 0) * 3; t < m.tris * 3; t += 3) for (let k = 0; k < 3; k++) { const i = I[t + k] * 3; out.push(p[i] / head.scale, p[i + 1] / head.scale, p[i + 2] / head.scale); }
+    const torn = new Set(head.kinds[kind].nodes.flatMap((n, i) => (n.name.startsWith('hang_') ? [i] : []))), tag = view(m.tag, Uint8Array), p = view(m.pos, Int16Array), I = view(m.idx, m.idx[1] === m.tris * 6 ? Uint16Array : Uint32Array);
+    for (let t = (m.crew ?? 0) * 3; t < m.tris * 3; t += 3) if (!torn.has(tag[I[t] * 4 + 2])) for (let k = 0; k < 3; k++) { const i = I[t + k] * 3; out.push(p[i] / head.scale, p[i + 1] / head.scale, p[i + 2] / head.scale); }
   }
   return Float32Array.from(out);
 }
@@ -62,6 +66,34 @@ function stop(tris, o, e, end = END) {
   }
   return hit == null ? null : L - hit;
 }
+
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/** Where the edges of the triangle at `i` of A go through the one at `j` of B: points into `to`. */
+function pierce(A, i, B, j, to) {
+  const b = [B[j], B[j + 1], B[j + 2]], e = [B[j + 3] - b[0], B[j + 4] - b[1], B[j + 5] - b[2]], f = [B[j + 6] - b[0], B[j + 7] - b[1], B[j + 8] - b[2]];
+  for (let k = 0; k < 3; k++) {
+    const p = i + k * 3, q = i + ((k + 1) % 3) * 3, d = [A[q] - A[p], A[q + 1] - A[p + 1], A[q + 2] - A[p + 2]], h = cross3(d, f), det = e[0] * h[0] + e[1] * h[1] + e[2] * h[2];
+    if (Math.abs(det) < 1e-12) continue;
+    const s = [A[p] - b[0], A[p + 1] - b[1], A[p + 2] - b[2]], u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / det; if (u < 0 || u > 1) continue;
+    const c = cross3(s, e), v = (d[0] * c[0] + d[1] * c[1] + d[2] * c[2]) / det; if (v < 0 || u + v > 1) continue;
+    const t = (f[0] * c[0] + f[1] * c[1] + f[2] * c[2]) / det; if (t < 0 || t > 1) continue;
+    to.push([A[p] + d[0] * t, A[p + 1] + d[1] * t, A[p + 2] + d[2] * t]);
+  }
+}
+/** Where two bodies go through each other, one point for each square centimetre or so. */
+function cuts(A, B) {
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], cell = 0.03, grid = new Map(), out = new Map();
+  for (let i = 0; i < A.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], A[i + k]); hi[k] = Math.max(hi[k], A[i + k]); }
+  const span = (T, i) => [0, 1, 2].map((k) => { const a = T[i + k], b = T[i + 3 + k], c = T[i + 6 + k]; return [Math.max(lo[k], Math.min(a, b, c)), Math.min(hi[k], Math.max(a, b, c))]; }), box = (T, i, f) => { const s = span(T, i); if (s.some(([a, b]) => a > b)) return; const [x, y, z] = s.map(([a, b]) => [Math.floor(a / cell), Math.floor(b / cell)]); for (let p = x[0]; p <= x[1]; p++) for (let q = y[0]; q <= y[1]; q++) for (let r = z[0]; r <= z[1]; r++) f(p * 73856093 ^ q * 19349663 ^ r * 83492791); };
+  for (let j = 0; j < B.length; j += 9) box(B, j, (k) => { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(j); });
+  for (let i = 0; i < A.length; i += 9) {
+    const met = new Set(); box(A, i, (k) => { for (const j of grid.get(k) ?? []) met.add(j); });
+    for (const j of met) { const p = []; pierce(A, i, B, j, p); pierce(B, j, A, i, p); for (const q of p) out.set(q.map((v) => Math.round(v / 0.012)).join(), q); }
+  }
+  return [...out.values()];
+}
+/** The points of `list` that one sees from one of the `eyes` past both bodies. */
+const inSight = (list, eyes, A, B) => list.filter((p) => eyes.some((e) => stop(B, e, p, 0.006) == null && stop(A, e, p, 0.006) == null));
 
 /** What is drawn of `root`, in the vehicle's metres: nine numbers a triangle. */
 function trisOf(root, skip = null) {
@@ -101,6 +133,8 @@ function caseBy(place) {
 const TOUCH = 0.012;
 /** How near a handle its own piece begins, m: what is nearer is the handle itself. */
 const OWN = 0.045;
+/** How far a shut mechanism may stand out before the body round it, m: a handle, the knob of an arm; the body is looked at so far round it. */
+const PROUD = 0.06, ROUND = 0.3;
 
 let bad = 0;
 const V = new THREE.Vector3(), only = typeof opt.only === 'string' ? opt.only.split(',') : Object.keys(head.kinds);
@@ -160,6 +194,18 @@ for (const body of only) {
     // Half way it is as wide as it gets.
     for (let j = 0; j < M.length; j++) { S.k = M.map((_, i) => (i < j ? 1 : i === j ? 0.5 : 0)); rig.pose(S); touch(); }
     if (hits.size) lost.push(`goes through ${[...hits].join(', ')}`);
+    // The body may not cut through it where a man sees it, shut, open and half way.
+    const T0 = V.set(...rig.eye).clone(), mid = V.set(...rig.look).clone(), back1 = T0.clone().sub(mid), eyes = [T0.toArray(), ...[-0.7, 0.7].map((a) => back1.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a).add(mid).toArray()), mid.clone().add(back1.clone().setY(0).normalize().multiplyScalar(1.5)).setY(1.64).toArray()], cut = (say) => {
+      const c = inSight(cuts(trisOf(rig.root), tris), eyes, trisOf(rig.root), tris);
+      if (c.length) { const m = c.reduce((a, p) => a.map((v, i) => v + p[i] / c.length), [0, 0, 0]); lost.push(`the body cuts through it ${say}: ${c.length} cm² seen round [${m.map((v) => v.toFixed(2)).join(', ')}]`); if (opt.points) console.log(c.map((p) => p.map((v) => v.toFixed(3)).join(' ')).join('\n')); }
+    };
+    for (let j = 0; j < M.length; j++) for (const h of [0.5, 1]) { S.k = M.map((_, i) => (i < j ? 1 : i === j ? h : 0)); rig.pose(S); cut(`with ${M[j].step.id}${M[j].i || ''} ${h < 1 ? 'half ' : ''}open`); }
+    S.k = M.map(() => 0); rig.pose(S); cut('shut');
+    // Nor does it stand out before the body like a box that is glued to it.
+    { rig.root.updateMatrixWorld(true); const q = rig.root.matrixWorld.clone().invert(), own = trisOf(rig.root), b1 = new THREE.Box3(), k = rig.def.flat ? 'y' : 'z', sides = rig.def.flat ? ['x', 'z'] : ['x', 'y'], r = ROUND / rig.s; let near = -9;
+      for (let i = 0; i < own.length; i += 3) b1.expandByPoint(V.set(own[i], own[i + 1], own[i + 2]).applyMatrix4(q));
+      for (let i = 0; i < tris.length; i += 3) { V.set(tris[i], tris[i + 1], tris[i + 2]).applyMatrix4(q); if (sides.every((a) => V[a] > b1.min[a] - r && V[a] < b1.max[a] + r)) near = Math.max(near, rig.def.flat && V.y > b1.max.y ? -9 : V[k]); }
+      const by = (b1.max[k] - near) * rig.s; if (by > PROUD) lost.push(`stands out before the body by ${(by * 100).toFixed(1)} cm`); }
     // The line of print on its cover: the code is read from outside.
     S.k = M.map(() => 0); rig.pose(S);
     let dark = 0; const {on, p: sp, w: sw} = rig.strip;

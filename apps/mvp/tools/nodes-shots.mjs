@@ -4,7 +4,8 @@
 // Usage: node tools/nodes-shots.mjs OUT_DIR [--only=WORD,WORD] [--plan=FILE.json] [--sheet=2] [--cost] [--w=1920 --h=1080]
 //   Without --plan it takes the standard set: every kind of unit shut, broken,
 //   half open and open, from the eyes of the man who mends it. --sheet=N puts
-//   the pictures together, N × N on a sheet, their names over them.
+//   the pictures together, N × N on a sheet, their names over them. An entry
+//   of the plan without a `part` is a whole vehicle (`car` of the bench).
 // Environment: PLAYWRIGHT, CHROME, GPU (tools/browser.mjs). Always headless.
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -52,7 +53,7 @@ try {
     if (opt.cost) for (const [id, [kind, part]] of Object.entries(ON)) { const c = await page.evaluate((o) => window.__bench.cost(o), {kind, part}); console.log(`cost ${id.padEnd(9)} ${c.draws} draws, ${c.triangles} triangles`); }
     else { const taken = [], per = Number(opt.sheet ?? 0) ** 2; for (const s of plan) {
       try {
-        const r = await page.evaluate((o) => window.__bench.shot(o), s);
+        const r = await page.evaluate((o) => window.__bench[o.cam && !o.part ? 'car' : 'shot'](o), s);
         const shot = await page.screenshot(per ? {type: 'jpeg', quality: 88, timeout: SLOW} : {path: join(out, s.name + '.png'), timeout: SLOW});
         if (per) taken.push({name: s.name, url: 'data:image/jpeg;base64,' + shot.toString('base64')});
         console.log(s.name.padEnd(22), `${r.calls} draws with shadows, ${r.triangles} triangles`);

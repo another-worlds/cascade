@@ -5,6 +5,10 @@
 //            cam: 'eye' | [x, y, z] in the mechanism's metres, look, fov, sun,
 //            steer, tape}
 //            The part 'tire' of a truck: its wheel changed at the roadside.
+//   car(o)   a vehicle with all its mechanisms on it, as one meets it:
+//            {kind, livery, cam, look: vehicle's metres, fov, sun: [azimuth,
+//            height], open: {part: state as above}, bare: nothing hangs on it,
+//            only: [parts]}
 //   cost(o)  draws and triangles of one mechanism, open
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -13,7 +17,9 @@ import {createLightPool} from '../src/game/lights.mjs';
 import {buildVehicle, loadVehicles, loosePart, LIVERIES} from '../src/region/vehicle-models.mjs';
 import {JOBS, hubOf, placeOn, makeNode, motionsOf} from '../src/region/nodes.mjs';
 import {bandGeo} from '../src/region/nodes/signs.mjs';
-import {solid} from '../src/region/nodes/common.mjs';
+import {solid, dress} from '../src/region/nodes/common.mjs';
+import {coatOf} from '../src/region/cars/surfaces.mjs';
+import {plate, FONT} from '../src/region/forge/kit.mjs';
 import nodes from '../../../crates/cascade-core/data/mvp-nodes.json';
 import forge from '../../../crates/cascade-core/data/mvp-forge.json';
 
@@ -87,6 +93,33 @@ const bench = {
     x.root.add(lamp); lamp.position.set(L[0], L[1], L[2]); lamp.distance = L[3]; lamp.visible = o.lamp !== false;
     for (const m of extra) m.removeFromParent(); extra.length = 0;
     if (o.tape) { const {w, d, at = [0, 0, 0]} = x.def.tape; for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(bandGeo(w, d), solid()); b.position.set(...at); if (x.def.flat) b.rotation.set(-Math.PI / 2, 0, i * 1.05); else { b.position.y += (i - 1) * 0.085; b.rotation.z = (i - 1) * 0.09; } x.root.add(b); extra.push(b); } }
+    shadows.apply(scene); pool.adopt(scene); draw(); draw();
+    return {calls: renderer.info.render.calls, triangles: renderer.info.render.triangles};
+  },
+  car(o) {
+    const livery = o.livery ?? LIVERIES[o.kind][0], v = car(o.kind, livery), at = nodes.places[o.kind], hung = [], rad = Math.PI / 180;
+    for (const x of made.values()) x.root.removeFromParent();
+    for (const w of v.wheels) { w.pivot.scale.setScalar(1); if (w.steer) w.pivot.rotation.y = (o.steer ?? 0) * rad; }
+    const list = o.bare ? [] : [...Object.keys(at).filter((k) => k !== 'wheel'), ...Object.keys(v.parts).filter((k) => k.startsWith('wheel'))].filter((k) => !o.only || o.only.includes(k));
+    for (const part of list) {
+      const machine = machineOf(part), node = nodes.kinds[machine], M = motionsOf(node), S = o.open?.[part] ?? {}, rig = makeNode(machine, forge.machines[machine], placeOn(nodes, o.kind, part, v.parts[part]?.node));
+      dress(rig.root, coatOf(o.kind, livery)); v.group.add(rig.root); hung.push(rig.root);
+      const n = S.k === 'open' ? M.length : S.n ?? 0, st = {k: Array.isArray(S.k) ? S.k : M.map((_, i) => (i < n ? 1 : 0)), on: S.on ?? 1, l: S.l ?? [0, 0, 0], u: {}, hurt: S.hurt ?? 0, t: 1.3, flow: S.flow ?? 1, live: true};
+      for (let i = 0; i < 40; i++) { st.t += 0.05; rig.pose(st); }
+      const done = st.k.reduce((a, b) => a + b, 0);
+      for (const u of Object.values(rig.B.units)) { u.mesh.visible = done > node.steps.slice(0, node.units[u.id].open).reduce((a, e) => a + e.n, 0) - 0.98 && !S.gone?.includes(u.id); if (S.bad === u.id) u.mesh.geometry = u.shape(true); }
+      // The line of print and its lamp, as diag/module.mjs has them.
+      const {on, p, w, h} = rig.strip, q = plate(w, h, 416, Math.round(416 * h / w)), ill = !!S.hurt; q.mesh.position.set(...p); on.add(q.mesh);
+      q.draw('x', (c, W, H) => { const say = S.say ?? (ill ? 'О-21 · ОТКАЗ' : 'НОРМА'); c.fillStyle = '#11181d'; c.fillRect(0, 0, W, H); let px = Math.round(H * 0.52); c.font = `700 ${px}px ${FONT}`; while (c.measureText(say).width > W - 100 && px > 12) c.font = `700 ${--px}px ${FONT}`; c.fillStyle = ill ? '#ff9d8f' : '#b9d8c4'; c.textBaseline = 'middle'; c.fillText(say, 88, H / 2 + 2); });
+      const l = new THREE.Mesh(new THREE.CircleGeometry(0.0062, 18), new THREE.MeshBasicMaterial({color: ill ? 0xff6a55 : 0x62e08a, toneMapped: false})); l.position.set(p[0] - w / 2 + 0.014, p[1], p[2] + 0.0006); on.add(l);
+    }
+    const [az, h] = [(o.sun?.[0] ?? 0) * rad, (o.sun?.[1] ?? 35) * rad], s = new THREE.Vector3(Math.sin(az) * Math.cos(h), Math.sin(h), Math.cos(az) * Math.cos(h)), q = new THREE.Quaternion().setFromUnitVectors(s, new THREE.Vector3(...SUN));
+    stage.quaternion.copy(q); lamp.visible = false; v.damage(o.damage ?? 0, {});
+    const eye = new THREE.Vector3(...o.cam), look = new THREE.Vector3(...o.look);
+    camera.fov = o.fov ?? 55; camera.updateProjectionMatrix();
+    camera.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, look, new THREE.Vector3(0, 1, 0))).premultiply(q); stage.position.copy(eye).applyQuaternion(q).negate();
+    v.lod(o.lod ?? 5);
+    for (const m of extra) m.removeFromParent(); extra.length = 0; extra.push(...hung);
     shadows.apply(scene); pool.adopt(scene); draw(); draw();
     return {calls: renderer.info.render.calls, triangles: renderer.info.render.triangles};
   },
