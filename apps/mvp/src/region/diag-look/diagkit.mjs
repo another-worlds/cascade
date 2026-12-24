@@ -4,7 +4,7 @@
 // frame: the places, the sizes and the handles are the list's. Drawn after the
 // hand tool carrier of Apollo (a table on thin legs, the tools round it) and
 // the hard cases of a field crew.
-import {THREE, PI, handle, lathe, cyl, ring} from '../nodes/common.mjs';
+import {THREE, PI, plateOf, circle, pull, handle, lathe, cyl, ring} from '../nodes/common.mjs';
 import {L, bar, words} from './paint.mjs';
 
 const W = 0.46, D = 0.33, DECK = 0.0705, LID = 0.04, HW = W / 2, HD = D / 2;
@@ -29,10 +29,15 @@ export function kit_lower(k) {
   // The deck: foam in a steel rim.
   const y = DECK, on = (x0, z0, x1, z1, h, paint, b = 0.0008, from = y - 0.003) => k.box([x0, from, z0], [x1, y + h, z1], paint, b);
   on(-HW + 0.012, -HD + 0.012, HW - 0.012, HD - 0.012, -0.0012, L.gun, 0.001, y - 0.007); on(-HW + 0.016, -HD + 0.016, HW - 0.016, HD - 0.016, 0, L.foam, 0.0005);
-  for (const x of NEST) { // where the spares lie on their backs, half sunk
-    for (const s of [-1, 1]) { on(...(s < 0 ? [x - 0.062, NEST_Z - 0.05, x - 0.055, NEST_Z + 0.05] : [x + 0.055, NEST_Z - 0.05, x + 0.062, NEST_Z + 0.05]), 0.004, L.shell2); on(x - 0.056, NEST_Z + (s < 0 ? -0.05 : 0.043), x + 0.056, NEST_Z + (s < 0 ? -0.043 : 0.05), 0.004, L.shell2); }
-    on(x - 0.055, NEST_Z - 0.043, x + 0.055, NEST_Z + 0.043, 0.0008, L.gum, 0.0003);
-  }
+  // The nests of the spares, each cut by the shape of its own part, so an empty one says what is missing.
+  const flat = (pts, y0, y1, paint, b, x, holes = []) => k.add(pull(pts, y1 - y0, b, holes), paint, {r: [-PI / 2, 0, 0], p: [x, (y0 + y1) / 2, NEST_Z]});
+  const [fuse, filter, sensor] = [circle(0, 0, 0.0262, 28), plateOf(0.1185, 0.052, 0.007), plateOf(0.066, 0.041, 0.006)];
+  [fuse, filter, sensor].forEach((hole, i) => {
+    on(NEST[i] - 0.058, NEST_Z - 0.046, NEST[i] + 0.058, NEST_Z + 0.046, 0.0006, L.pit, 0.0002);
+    flat(plateOf(0.124, 0.100, 0.008), y - 0.002, y + 0.0040, L.shell2, 0.0012, NEST[i], [hole]);
+  });
+  k.add(cyl(0.0165, 0.0058, 0.0008, 24), L.gum, {p: [NEST[0], y, NEST_Z]}); k.add(ring(0.0085, 0.0125, 0.0060, 0.0004, 22), L.brass, {p: [NEST[0], y, NEST_Z]}); // the fuse stands on its contact
+  for (const s of [-1, 1]) { bar(k, [NEST[1] + s * 0.030, y, NEST_Z - 0.021], [NEST[1] + s * 0.024, y + 0.0030, NEST_Z + 0.021], L.gum, 0.0008); bar(k, [NEST[2] + s * 0.027, y, NEST_Z - 0.014], [NEST[2] + s * 0.020, y + 0.0030, NEST_Z + 0.014], L.gum, 0.0008); }
   k.mark(words('ЗАПАСНЫЕ', 0.082, 0.0165, '#23292e', '#dfe7ec'), 0.082, 0.0165, [0.14, y + 0.0008, NEST_Z + 0.062], 'y');
   for (const [x, c] of WAND) { on(x - 0.015, 0.030, x + 0.015, 0.130, 0.0045, L.gum, 0.0015); on(x - 0.015, 0.132, x + 0.015, 0.143, 0.004, L[c], 0.001); on(x - 0.0065, 0.012, x + 0.0065, 0.028, 0.003, L.shell2, 0.001); }
   k.add(ring(0.0445, 0.050, 0.005, 0.001, 36), L.shell2, {p: [ROLL[0], y - 0.002, ROLL[1]]}); k.add(cyl(0.0155, 0.022, 0.003, 24), L.cast, {p: [ROLL[0], y - 0.001, ROLL[1]]}); // a post for the tape

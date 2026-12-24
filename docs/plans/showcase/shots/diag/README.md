@@ -11,3 +11,4 @@ Status: pictures of the first machine mended by hand, the cooling of the rover, 
 - [07-dock-empty.jpg](07-dock-empty.jpg) — гнездо пустое, крюк откинут (бутылка стоит на прежнем месте, её переносит геймплей)
 - [08-rack.jpg](08-rack.jpg) — держатель оружия над стеклом; вместо оружия серый брусок
 - [09-case.jpg](09-case.jpg) — кейс закрытый и раскрытый
+- [10-nests.jpg](10-nests.jpg) — гнёзда запасных пустые: у каждой детали своя форма
