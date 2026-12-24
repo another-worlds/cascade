@@ -8,8 +8,8 @@
 // spare are squads/convoy.rs and squads/wheel.mjs.
 import {THREE, C, PI, DEG, geo, solid, part, line, lerp, ease} from './common.mjs';
 
-/** Where the spare stands and how it leans, where the wheel in rags is rolled to, metres of the mechanism. */
-const SPARE = [1.16, 0.62], LEAN = 0.24, NEAR = 0.44, ASIDE = [-1.0, 0.38], FLAT = 0.84;
+/** Where the spare stands and how it leans, where the wheel in rags is rolled to, metres of the mechanism: past the jack, which stands a metre before the hub (squads/jack.mjs). */
+const SPARE = [-1.16, 0.62], LEAN = 0.24, NEAR = 0.44, ASIDE = [1.95, 0.42], FLAT = 0.84;
 const BELT = [0.34, -0.2, 1.12], CRANK = 0.19;
 
 /** How far a wheel's hub stands out of its middle, metres along the axle (the vehicle's x). */
@@ -121,11 +121,13 @@ export default {
         const [n, o, r, m, t] = S.k, [gs, gh, gf] = S.y ?? [-R, -R, -R];
         // ---- the wheel in rags
         const out = part(o, 0.02, 0.34), roll = ease(line(o, 0.32, 0.7)), th = 90 * DEG * topple(line(o, 0.7, 1));
-        const phi = -roll * ASIDE[0] / (R * 0.92), h = round(phi), g0 = lerp(-R, lerp(gh, gf, roll), out), x = ASIDE[0] * roll, z = ASIDE[1] * out;
-        old.carrier.position.set(x, g0 + h * Math.cos(th) + H * Math.sin(th), z + H - H * Math.cos(th) + h * Math.sin(th));
+        const phi = -roll * ASIDE[0] / (R * 0.92), h = round(phi), x = ASIDE[0] * roll, z = ASIDE[1] * out;
+        // On the axle it hangs by its hub; pulled off, it drops to the ground.
+        const drop = line(o, 0.22, 0.34) ** 2, y0 = lerp(0, lerp(gh, gf, roll) + h, drop);
+        old.carrier.position.set(x, y0 - h + h * Math.cos(th) + H * Math.sin(th), z + H - H * Math.cos(th) + h * Math.sin(th));
         old.carrier.rotation.set(th + 0.05 * (1 - out), 0.05 * Math.sin(out * PI * 3) * (1 - out), 0); old.spin.rotation.z = phi;
         old.carrier.visible = !S.gone;
-        hold[0].position.set(x + 0.3, g0 + h + 0.4 + 0.12 * line(o, 0.72, 0.9), z + 0.1);
+        hold[0].position.set(x - 0.3, y0 + 0.4 + 0.12 * line(o, 0.72, 0.9), z + 0.1);
         // ---- the spare
         const up = part(r, 0, 0.18), go = ease(line(r, 0.15, 0.93)), lean = LEAN * (1 - up), sx = SPARE[0] * (1 - go);
         const lift = part(m, 0, 0.3), push = 1 - (1 - line(m, 0.36, 0.92)) ** 2.2, on = m > 0;
@@ -134,18 +136,19 @@ export default {
         spare.carrier.position.set(sx, on ? lerp(gy, 0, lift) + 0.02 * Math.sin(PI * line(m, 0.05, 0.95)) : gy, on ? lerp(NEAR, 0, push) : lerp(SPARE[1], NEAR, go));
         spare.carrier.rotation.set(-lean, 0, 0); spare.spin.rotation.z = phiS;
         const c = spare.carrier.position;
-        hold[1].position.set(c.x - 0.3, c.y + 0.44, c.z + 0.1); hold[2].position.set(c.x + 0.4, c.y + 0.2, c.z + H);
+        hold[1].position.set(c.x + 0.3, c.y + 0.44, c.z + 0.1); hold[2].position.set(c.x + 0.4, c.y + 0.2, c.z + H);
         // ---- the key and its nut
-        const first = t <= 0, k = first ? n : t, come = part(k, 0, 0.13), leave = first ? part(n, 0.91, 1) : 0, at = come * (1 - leave);
-        const turns = first ? 0.6 * ease(line(n, 0.16, 0.35)) ** 1.6 + 4.6 * PI * line(n, 0.35, 0.91) : -(4 * PI * line(t, 0.15, 0.66) + 66 * DEG * (1 - (1 - line(t, 0.66, 0.95)) ** 2));
+        const first = t <= 0, k = first ? n : t, come = part(k, 0, 0.13), leave = first ? part(n, 0.91, 1) : part(t, 0.93, 1), at = come * (1 - leave);
+        const turns = first ? 0.6 * ease(line(n, 0.16, 0.35)) ** 1.6 + 4.6 * PI * line(n, 0.35, 0.91) : -(4 * PI * line(t, 0.15, 0.66) + 66 * DEG * (1 - (1 - line(t, 0.66, 0.9)) ** 2));
         const nz = z0 + (first ? 0.052 * line(n, 0.2, 0.91) : 0.052 * (1 - line(t, 0.15, 0.66)));
-        key.visible = (n > 0 && n < 1 && first) || t > 0;
+        key.visible = first ? n > 0 && n < 1 : t < 1;
         key.position.set(lerp(BELT[0], 0, at), lerp(BELT[1], 0, at), lerp(BELT[2], nz, at)); key.rotation.set(0, lerp(-0.7, 0, at), turns + lerp(0.5, 0, at));
         // On its thread, or in the cup of the key.
-        nut.visible = n <= 0 || key.visible; if (n <= 0) { nut.position.set(0, 0, z0); nut.rotation.set(0, 0, 0); } else { nut.position.copy(key.position); nut.rotation.copy(key.rotation); }
-        glow.visible = t > 0.95;
+        const home = n <= 0 || t > 0.9;
+        nut.visible = home || key.visible; if (home) { nut.position.set(0, 0, z0); nut.rotation.set(0, 0, n <= 0 ? 0 : turns); } else { nut.position.copy(key.position); nut.rotation.copy(key.rotation); }
+        glow.visible = t > 0.9 && t < 1;
         // Where dust comes from: under the wheel that moves.
-        if (o < 1) { under[0] = x; under[1] = g0 + 0.05; under[2] = z + (th > 0.6 ? 0.9 : 0.1); } else { under[0] = c.x; under[1] = gh + 0.04; under[2] = c.z; }
+        if (o < 1) { under[0] = x; under[1] = y0 - h + 0.05; under[2] = z + (th > 0.6 ? 0.9 : 0.1); } else { under[0] = c.x; under[1] = gh + 0.04; under[2] = c.z; }
       },
       /** The wheel that lies in the dust, for the one who keeps it after the work. */
       fallen: old.turn, under,

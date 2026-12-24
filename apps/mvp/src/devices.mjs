@@ -23,7 +23,7 @@ export function createVisor() {
   lines.append(l1, l2);
   root.append(dot, lines);
   document.body.appendChild(root);
-  let shown = ['', ''];
+  let shown = ['', ''], where = '';
   return {
     /** Two short lines (the second dimmer); empty strings hide them. */
     set(a = '', b = '') {
@@ -43,7 +43,14 @@ export function createVisor() {
     },
     /** Fade the lines (0..1): in the seat they fade out as the gaze goes down to the screens. */
     fade(k) { lines.style.opacity = String(Math.max(0, Math.min(1, k))); },
-    dot(v) { dot.style.display = v ? '' : 'none'; },
+    /** The dot of the look; `at`: where the free mouse has it, −1…1 to the right and up (hands/free.mjs). */
+    dot(v, at = null) {
+      dot.style.display = v ? '' : 'none';
+      const k = at ? `${at[0].toFixed(4)} ${at[1].toFixed(4)}` : '';
+      if (k === where) return;
+      where = k;
+      Object.assign(dot.style, {left: at ? `${50 + at[0] * 50}%` : '50%', top: at ? `${50 - at[1] * 50}%` : '50%', outline: at ? '2px solid rgba(238,243,246,0.55)' : '', outlineOffset: at ? '4px' : ''});
+    },
   };
 }
 

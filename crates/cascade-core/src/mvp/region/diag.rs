@@ -1,10 +1,10 @@
-//! Diagnostics by hand (ADR 0097): the case, its place on the vehicle, the
-//! code of a machine and the adviser on the laptop.
+//! Diagnostics by hand (ADR 0097): the case, the code of a machine and the
+//! adviser on the laptop.
 //!
-//! A vehicle with a service box carries a diagnostic case in it: a laptop on
-//! a tripod with a panel of tools. It is a thing like any other: it is taken
-//! out of the box, carried, put down beside the machine and unfolded there;
-//! without it nothing is measured and there are no spares. A code names what
+//! The diagnostic case rides in the cab, between the seats (cabin.rs): a
+//! laptop on a tripod with a panel of tools. It is a thing like any other: it
+//! is taken from its place, carried, put down beside the machine and unfolded
+//! there; without it nothing is measured and there are no spares. A code names what
 //! the vehicle feels, never the cause; the driver's screen, the strip on the
 //! machine's cover and the laptop say the same code. The adviser weighs three
 //! kinds of evidence (how often a cause happens, what the eyes saw, what the
@@ -18,7 +18,7 @@ use super::person::{TLoc, Thing};
 use super::vehicle::Rot;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 pub const DIAG_JSON: &str = include_str!("../../../data/mvp-diag.json");
 
@@ -41,17 +41,8 @@ pub struct KitDef {
     pub thing: String,
     /// The cables of the open case reach this far from it, metres.
     pub near: f64,
-    /// From the eyes to the case or the box, metres.
+    /// From the eyes to the case, metres.
     pub reach: f64,
-}
-
-/// The service box on a kind of vehicle, in its metres.
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct BoxDef {
-    pub p: V3,
-    pub yaw: f64,
-    pub size: V3,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -95,20 +86,15 @@ pub struct CodeDef {
 #[serde(default)]
 pub struct DiagData {
     pub kit: KitDef,
-    #[serde(rename = "box")]
-    pub boxes: BTreeMap<String, BoxDef>,
     pub clear_s: f64,
     /// Machine → its code.
     pub codes: BTreeMap<String, CodeDef>,
 }
 
-/// The part's state: which boxes stand open, which vehicles have shown their
-/// case once (it is a thing since then), which codes went out lately.
+/// The part's state: which codes went out lately.
 #[derive(Clone, Debug, Default)]
 pub struct Diag {
     pub data: DiagData,
-    pub open: BTreeSet<String>,
-    pub given: BTreeSet<String>,
     /// Vehicle → (code, what is well again, when).
     pub cleared: BTreeMap<String, (String, String, f64)>,
 }
@@ -157,24 +143,6 @@ impl World {
         })
     }
 
-    /// Where the service box of a vehicle is, system frame.
-    fn diag_box_pos(&self, car: &str) -> Option<V3> {
-        let c = &self.region.fleet.cars[self.fleet_index(car)?];
-        let b = self.region.diag.data.boxes.get(&c.kind)?;
-        Some(c.to_system(b.p))
-    }
-
-    /// The case that lies in a vehicle's box.
-    fn diag_in_box(&self, car: &str) -> Option<&Thing> {
-        let here = |t: &&Thing| matches!(&t.loc, TLoc::Bay { car: c } if c == car);
-        self.region.person.things.iter().find(here)
-    }
-
-    /// Where a thing in a box is.
-    pub(crate) fn diag_bay_pos(&self, car: &str) -> Option<V3> {
-        self.diag_box_pos(car)
-    }
-
     /// The unfolded case whose cables reach a point: the nearest one.
     pub(crate) fn diag_desk(&self, at: V3) -> Option<&Thing> {
         let k = &self.region.diag.data.kit;
@@ -191,21 +159,14 @@ impl World {
             .map(|(_, t)| t)
     }
 
-    /// Why a thing cannot leave its place: an unfolded case, a shut box.
+    /// Why a thing cannot leave its place: an unfolded case.
     pub(crate) fn diag_holds(&self, t: &Thing) -> Option<String> {
-        if let TLoc::Bay { car } = &t.loc
-            && !self.region.diag.open.contains(car)
-        {
-            return Some("сначала откройте ящик".into());
-        }
         (t.kind == self.region.diag.data.kit.thing && is_open(t))
             .then(|| "кейс раскрыт: сначала сложите его".into())
     }
 
     pub(crate) fn diag_act(&mut self, kind: &str, a: &Value) -> Option<Res<Value>> {
         Some(match kind {
-            "diag_box" => self.a_diag_box(a),
-            "diag_stow" => self.a_diag_stow(a),
             "diag_open" => self.a_diag_open(a),
             "diag_answer" => self.a_diag_answer(a),
             "diag_fill" => self.a_diag_fill(a),
@@ -213,82 +174,16 @@ impl World {
         })
     }
 
-    /// The box of an act, within the reach of the hands: its vehicle stands
-    /// and is not locked.
-    fn diag_box_at(&self, a: &Value) -> Res<String> {
-        let p = self.actor_pos(a)?;
-        let car = a["car"].as_str().ok_or("нет car")?;
-        let at = self.diag_box_pos(car).ok_or("здесь нет ящика")?;
-        let reach = self.region.diag.data.kit.reach;
-        let d = dist(at, p);
-        if d > reach {
-            return Err(format!("далеко: {d:.1} м, нужно {reach} м"));
-        }
-        let i = self.fleet_index(car).ok_or("нет такой машины")?;
-        let c = &self.region.fleet.cars[i];
-        if c.speed() > 0.4 {
-            return Err("машина едет".into());
-        }
-        if c.locked {
-            return Err("ящик заперт вместе с машиной".into());
-        }
-        Ok(car.into())
-    }
-
-    /// `diag_box {car, on?}`: the lid of the service box.
-    fn a_diag_box(&mut self, a: &Value) -> Res<Value> {
-        let car = self.diag_box_at(a)?;
-        let on = a["on"]
-            .as_bool()
-            .unwrap_or(!self.region.diag.open.contains(&car));
-        if on {
-            self.region.diag.open.insert(car.clone());
-            self.diag_give(&car);
-        } else {
-            self.region.diag.open.remove(&car);
-        }
-        self.fact("diag_box", json!({"car": car, "on": on}));
-        Ok(json!({"car": car, "on": on, "kit": self.diag_in_box(&car).map(|t| t.id.clone())}))
-    }
-
-    /// The case that every such vehicle was built with: a thing of the world
-    /// from the first look into the box.
-    fn diag_give(&mut self, car: &str) {
-        if !self.region.diag.given.insert(car.to_string()) {
-            return;
-        }
-        let mut m = self.diag_full();
-        m["car"] = json!(car);
-        let kind = self.region.diag.data.kit.thing.clone();
-        self.thing_make(&kind, json!({"module": m}), TLoc::Bay { car: car.into() });
-    }
-
-    /// A case as it leaves the factory: folded, one spare of every unit.
-    fn diag_full(&self) -> Value {
+    /// The case of a vehicle as it leaves the factory: folded, one spare of
+    /// every unit.
+    pub(crate) fn diag_full(&self, car: &str) -> Value {
         let mut spares = serde_json::Map::new();
         for m in self.region.diag.data.codes.keys() {
             if let Some(m) = self.region.forge.data.machines.get(m) {
                 spares.extend(m.units.iter().map(|u| (u.id.clone(), json!(1))));
             }
         }
-        json!({"type": "diagkit", "open": false, "spares": spares})
-    }
-
-    /// `diag_stow {car}`: the case from the hand into its box.
-    fn a_diag_stow(&mut self, a: &Value) -> Res<Value> {
-        let car = self.diag_box_at(a)?;
-        let t = self.thing_in_hand().ok_or("в руке ничего нет")?;
-        if t.kind != self.region.diag.data.kit.thing {
-            return Err("в этом ящике место только для кейса".into());
-        }
-        if !self.region.diag.open.contains(&car) {
-            return Err("сначала откройте ящик".into());
-        }
-        if self.diag_in_box(&car).is_some() {
-            return Err("место занято: кейс уже там".into());
-        }
-        self.thing_move(&t.id, TLoc::Bay { car: car.clone() });
-        Ok(json!({"thing": t.id, "car": car}))
+        json!({"type": "diagkit", "open": false, "spares": spares, "car": car})
     }
 
     /// The case of an act: put down, within reach.
@@ -321,7 +216,7 @@ impl World {
     }
 
     fn diag_write(&mut self, id: &str, f: impl Fn(&mut Value)) {
-        let full = self.diag_full();
+        let full = self.diag_full("");
         if let Some(t) = self.region.person.get_mut(id) {
             f(t.module.get_or_insert(full));
         }
@@ -330,7 +225,9 @@ impl World {
     /// Spares of a unit in a case. A case that no hand has opened is full.
     fn diag_spares(&self, t: &Thing, unit: &str) -> i64 {
         let of = |m: &Value| m["spares"][unit].as_i64().unwrap_or(0);
-        t.module.as_ref().map_or_else(|| of(&self.diag_full()), of)
+        t.module
+            .as_ref()
+            .map_or_else(|| of(&self.diag_full("")), of)
     }
 
     /// Take a spare out of the case that stands at a machine.
@@ -480,31 +377,16 @@ impl World {
         self.region.diag.cleared.insert(r.car.clone(), v);
     }
 
-    /// The boxes near by and what is in them; the codes that went out lately.
+    /// The codes that went out lately.
     pub(crate) fn diag_json(&self) -> Value {
         let g = &self.region.diag;
-        let mut cars = serde_json::Map::new();
-        if let Some(e) = self.region.person.eyes {
-            for c in &self.region.fleet.cars {
-                if c.hidden || !g.data.boxes.contains_key(&c.kind) || dist(c.pos, e) > 70.0 {
-                    continue;
-                }
-                let kit = self.diag_in_box(&c.id);
-                cars.insert(
-                    c.id.clone(),
-                    json!({"open": g.open.contains(&c.id),
-                           "home": kit.is_some() || !g.given.contains(&c.id),
-                           "kit": kit.map(|t| self.thing_public(t))}),
-                );
-            }
-        }
         let cleared: serde_json::Map<String, Value> = g
             .cleared
             .iter()
             .filter(|(_, x)| self.t - x.2 < g.data.clear_s)
             .map(|(car, x)| (car.clone(), json!({"code": x.0, "name": x.1})))
             .collect();
-        json!({"cars": cars, "cleared": cleared})
+        json!({"cleared": cleared})
     }
 
     /// `rover_cooler`: a rover before the gate of the works whose cooling just
@@ -534,12 +416,13 @@ impl World {
         c.energy = 86.0;
         c.parts.insert("cooler".into(), 18);
         let id = c.id.clone();
+        self.cabin_load(&id, "rack", "carbine");
         if stage == "rover_cooler" {
             return Some(Ok(json!({"place": place, "car": id, "seat": 0})));
         }
-        self.region.diag.given.insert(id.clone());
-        let mut m = self.diag_full();
-        (m["open"], m["car"]) = (json!(true), json!(id));
+        self.region.cabin.given.insert(format!("{id}/dock"));
+        let mut m = self.diag_full(&id);
+        m["open"] = json!(true);
         let c = &self.region.fleet.cars[i];
         let places = &self.region.forge.data.nodes.places;
         let desk = (places.get(&c.kind))
@@ -562,9 +445,8 @@ impl World {
     /// A vehicle of the last start is gone, and its case with it.
     fn diag_forget(&mut self, i: usize) {
         let id = self.region.fleet.cars[i].id.clone();
-        self.region.diag.open.remove(&id);
         self.region.diag.cleared.remove(&id);
-        self.region.diag.given.remove(&id);
+        self.cabin_forget(&id);
         let kind = self.region.diag.data.kit.thing.clone();
         let its = |t: &Thing| t.module.as_ref().is_some_and(|m| m["car"] == json!(id));
         let things = &mut self.region.person.things;

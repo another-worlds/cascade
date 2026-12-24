@@ -332,9 +332,8 @@ function inside(s) {
     lever(s, 'hand', [-0.05, 0.75, -0.28], [-0.05, 0.835, -0.42], {deg: 34, knob: 'inaccent', r: 0.016});
     s.small(() => {
       s.box('grip', [0.02, 0.775, -0.5], [0.075, 0.012, 0.16], 0.005, [5, 0, 0]);
-      // A bottle in its ring.
-      s.lathe('grip', [[0.044, 0], [0.044, 0.05], [0.038, 0.05], [0.038, 0.01], [0, 0.01]], {p: [0.05, 0.745, -0.14], d: [0, 1, 0], seg: 16});
-      s.lathe('inmetal', [[0.032, 0.01], [0.033, 0.12], [0.018, 0.145], [0.018, 0.165], [0, 0.166]], {p: [0.05, 0.745, -0.14], d: [0, 1, 0], seg: 16});
+      // The ring for a bottle: the bottle in it is a thing of its own (region/cabin.mjs).
+      s.lathe('grip', [[0.044, 0], [0.044, 0.05], [0.038, 0.05], [0.038, 0.01], [0, 0.01]], {p: [0.05, 0.745, -0.27], d: [0, 1, 0], seg: 16});
       // Overhead: a console with lamps, a strip of light, two visors, handles.
       s.box('dash', [0, 1.775, -0.3], [0.34, 0.035, 0.18], 0.012);
       s.box('cabin', [0, 1.755, -0.3], [0.2, 0.006, 0.05], 0.002);

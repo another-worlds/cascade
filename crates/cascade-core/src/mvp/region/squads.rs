@@ -33,6 +33,7 @@ use std::collections::BTreeMap;
 mod ai;
 mod convoy;
 mod fire;
+mod jack;
 mod patrol;
 mod raid;
 mod setup;
@@ -154,6 +155,8 @@ pub struct ConvoyDef {
     /// And back from the gate to its place.
     #[serde(default)]
     pub apc_in: Vec<[f64; 2]>,
+    #[serde(default)]
+    pub jack: jack::JackDef,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -1311,7 +1314,7 @@ impl World {
             "squad_mend" => self.a_squad_mend(a),
             "squad_disarm" => self.a_squad_disarm(a),
             "squad_rob" => self.a_squad_rob(a),
-            _ => return None,
+            _ => return self.jack_act(kind, a),
         })
     }
 

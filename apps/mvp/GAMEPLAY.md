@@ -64,14 +64,15 @@ are poses in the frame of the vehicle or the place.
 | `…/region/shift.rs` | the pump at «Ледник» (find, mend, run) and the sorting shift at «Перевал» |
 | `…/region/forge.rs` | the big bench, modules, weapons, deep repair |
 | `…/region/nodes.rs`, `data/mvp-nodes.json` | the mechanisms of broken units: their motions in order, what each needs, where they sit on every vehicle (ADR 0093) |
-| `…/region/diag.rs`, `data/mvp-diag.json` | the diagnostic case and its box on a vehicle, the codes of machines, the adviser on the laptop (ADR 0097) |
+| `…/region/diag.rs`, `data/mvp-diag.json` | the diagnostic case, the codes of machines, the adviser on the laptop (ADR 0097) |
+| `…/region/cabin.rs`, `data/mvp-cabin.json` | the places of a vehicle's cab where a thing rides: the case, a long weapon, a bottle (ADR 0097) |
 | `…/region/arms.rs`, `arms/*.rs`, `data/mvp-arms.json` | weapons as things: cells, heat, the racks and the desks, what is thrown, what the fallen leave (ADR 0082) |
 | `…/region/shops.rs`, `data/mvp-shops.json` | the shops of the city, of the main station and of the ring: shelves out of the port's store, tills, theft, one's own sold; their walls lie over `mvp-places.json` (ADR 0092) |
 | `…/region/gunkit.rs`, `data/mvp-gunkit.json` | the length of a weapon by its parts, folding, a weapon in units and the portable micro-bench (ADR 0091) |
 | `…/region/law.rs` | reputation, crimes, witnesses, records, fines, wanted, arrest; `law/amends.rs`: work instead of a fine, the way back to a good name |
 | `…/region/watch.rs`, `watch/frames.rs`, `watch/duty.rs`, `data/mvp-watch.json` | what a place sees and minds: its rule about weapons, cameras and their boxes, frames at the entrances, cupboards for weapons, the men on duty (ADR 0094) |
 | `…/region/prison.rs` | the sentence and the work in «Тишина», the way out, the register's hack; `prison/next.rs`: the next step that is true now, what a capture takes and leaves; `prison/day.rs`: the meal, the count, the guard who looks away |
-| `…/region/squads.rs` | raids, patrols, convoys |
+| `…/region/squads.rs`, `squads/jack.rs` | raids, patrols, convoys; the jack under the convoy's truck |
 | `…/region/story.rs`, `crates/cascade-core/data/mvp-stories.json` | the stories' steps |
 | `crates/cascade-core/src/mvp/atc.rs` | ship: the dispatcher of Д1, corridors, warnings, fines, bans, the shuttles |
 | `…/mvp/impact.rs` | ship: where a shot lands and what it does: marks, crates, screens, lamps, people who duck |
@@ -102,7 +103,10 @@ are poses in the frame of the vehicle or the place.
 | `…/src/region/arms.mjs`, `arms/*.mjs`, `forge/long.mjs`, `forge/targets.mjs` | the shotgun, the submachine gun and the rifle in the hands, throws, racks, the desk; their shapes; the targets of both lanes |
 | `…/src/region/shops.mjs`, `shops/*.mjs` | the shops' rooms, shelves, plates, tills, signs and sellers; noodles, buns and cups in the hands |
 | `…/src/region/nodes.mjs`, `nodes/*.mjs`, `forge/repair.mjs` | the seven mechanisms of broken units and the convoy's wheel at the roadside, their signs from outside, the tester beside them, their sounds; the hands that work them |
-| `…/src/region/diag.mjs`, `diag/*.mjs` | repair by hand: the box, the case and its screen, the hand that the mouse leads, the lamp and the line on the cover |
+| `…/src/region/diag.mjs`, `diag/*.mjs` | repair by hand: the case and its screen, the hand that the mouse leads, the lamp and the line on the cover |
+| `…/src/region/cabin.mjs` | the cab for who sits in it: its things, the buttons of the dash, the toggles |
+| `…/src/region/hands/lead.mjs`, `hands/free.mjs` | a motion that the mouse leads and the hand that goes there; the free mouse at a machine |
+| `…/src/region/squads/jack.mjs`, `squads/wheel.mjs` | the jack, the tool box of the armoured car, the wheel at the roadside |
 | `…/src/region/watch.mjs`, `watch/*.mjs` | the cameras on the walls, the boxes that feed them, the frames, the cupboards, the boards with the rule, who is on duty, who steps back from a weapon |
 | `…/src/region/gunkit.mjs`, `gunkit/*.mjs` | folding in the hands, the case that is a bench, units off and on; every weapon as it is now, with its true box, wherever it lies |
 | `…/src/region/dust.mjs`, `cars/driver.mjs`, `cars/sounds.mjs` | dust, smoke, steam and sparks for everybody; the bots' driver; the vehicles' sounds |
@@ -237,7 +241,8 @@ them, in the district and outside it; `s`: so many seconds a thing is on the bel
                     sell: [{id, name, kind, q, price, next} | {…, why}] | null, store: {good, n, cap, k} | null}] },   // within 70 m; sell: at the till; who: the seller's name; alone: they are dead, the till is locked
   gunkit: { turn: {thing, folded, t0, t1} | null,          // a weapon that folds in the hand now; `folded`: what it will be
             benches: {<thing id>: {open, gun: thing | null, cell: [left, holds] | null, missing: name | null}} },   // within 70 m; what the clamps hold, its charge, the unit without which it does not fire
-  diag:   { cars: {<car>: {open, home, kit: thing | null}}, cleared: {<car>: {code, name}} },   // within 70 m: the lid of the box, is the case at home, the case itself; the code that has just gone
+  diag:   { cleared: {<car>: {code, name}} },   // the code that has just gone
+  cabin:  { cars: {<car>: {<hold>: thing | null}} },   // within 40 m; `new:<car>/<hold>`: from the factory, no hand has taken it yet
   law:    { rep: {org: n}, rank: {org: name}, wanted: {org: 0…3}, fine, crimes: […],
             status: 'free'|'wanted'|'arrest'|'transport'|'prison'|'escaped', sentence_s, left_s,
             price: {org: k}, moved: {org: {d, why, t}}, link, relay_off,       // k: the shops' price for this name
@@ -766,7 +771,7 @@ where the tester goes, in the mechanism's metres (+x to the person's right, +z t
 | `forge_repair_open {id, open}` | all the motions that are left, at once: for the bots and the workshop's men |
 | `.next(id)` | the next move at a mechanism with the cause in it: `{what, say, j, i, unit, which, secret, s, busy, p}`; `secret`: the player reads it off the table himself |
 | `.pointOf(id, what, k)` | the system point of `step`, `lock`, `unit`, `seat`, `power`, `a`, `b`, `tape`, `tag`, `screen` |
-| `squad_mend {}` | the convoy's wheel: the next of the five motions of `jobs.tire` is done, with the key in the hands. State: `squads.convoy.mend = {at, kit_at, job, of, kit}`; the page's case is `R.squads.mendCase()`, id `convoy/wheel` |
+| `squad_mend {}` | the convoy's wheel: the next of the five motions of `jobs.tire` is done, with the key in the hands; from the second on the truck must hang on the jack. State: `squads.convoy.mend = {at, kit_at, job, of, kit}`; the page's case is `R.squads.mendCase()`, id `convoy/wheel` |
 | `.placed(id, o)` | where a piece of a mechanism is now, `{p, q}` in the system: for the one who keeps it after the work |
 | `.knee`, `.act`, `.cur`, `.cases` | on one knee before it (the view narrows to 52°); what the hand works now; the mechanism in reach; all of them |
 
@@ -860,13 +865,24 @@ cooling of the rover. Fixed data: `R.data.diag`. The debugger's scenario is `dia
 
 | Call | Meaning |
 | --- | --- |
-| `diag_box {car, on?}` | the lid of the service box; the first opening makes the case, a thing like any other |
-| `diag_stow {car}` | the case from the hand into its box |
+| `cabin_take {car, hold}`, `cabin_put {car, hold}` | from the seat: what rides in `dock` (the case), `rack` (a long weapon) or `ring` (a bottle), into the hand and back. A thing there has `loc: {at: 'hold', car, hold}` |
 | `diag_open {kit, on?}` | the case that stands on the ground rises on its tripod, or is folded |
 | `diag_answer {id, answer}` | what the eyes saw, told to the program |
 | `diag_fill {kit, unit}` | a spare for its price, near a workshop |
-| `R.diag.busy()` | the hands are at the box, the case or the machine: doors do not take E |
+| `R.diag.busy()` | the hands are at the case or the machine: doors do not take E |
 | `R.diag.engine.next(id)` | the next move at the machine: the visor and the bot read this one answer |
+
+### What takes the key E, the free mouse, the jack
+
+| Call | Meaning |
+| --- | --- |
+| `R.gaze(cands, who)`, `R.mine(who)` | a part that wants E at a point names its candidates and itself; the nearest to the dot of all parts wins this step. It answers the key and writes the prompt only while `R.mine(who)`. Names in use: `diag`, `repair`, `fit`, `jack` |
+| `faces(mat, flat, p)` (`nodes.mjs`) | is the point before the face of a mechanism: from behind or through the vehicle it is not taken |
+| `forge.nodes.fits[vehicle][slot]` | where a finished module sits on a vehicle: `{p, yaw, up?}`; `up`: it lies on its back |
+| `R.free.frame({key, home, pts}, dt)` | whoever is on a knee calls it every step: `pts` is all that must stay on the picture (`outline(roots, base)` finds it). `R.free.on`, `.hint`; the right button turns it on and off |
+| `createLead(R)`, `createReach(R)` (`hands/lead.mjs`) | a handle led by the mouse along its way while E is held; the hand that goes to a point and closes there |
+| `jack_take`, `jack_stow`, `jack_set`, `jack_slide {on}`, `jack_pump`, `jack_down` | the convoy's jack: out of the box or from the ground into the hand, back into the box, before the bracket, under it or out, a quarter of a stroke, the valve. State: `squads.convoy.jack = {at: 'box'\|'hand'\|'truck'\|'away', thing, box, pad, out, under, n, free, all, holds, sinks, fixed}` |
+| `R.squads.jack.next()` | the next move with it, for the bots: `box`, `set`, `in`, `pump`, `holds`, `down`, `sinks`, `out`, `take`, `stow`, `away`, `done` |
 
 
 ### What the people of the places give (`R.folk`, the act `folk_here`)

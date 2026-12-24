@@ -14,8 +14,12 @@ export const news = (r) => Object.values(r.units).filter((v) => v === 'new').len
 export const fresh = (x, r) => news(r) > (r.passed === false ? x.tried : 0);
 /** The power is not as a motion asks. */
 export const barred = (s, r) => (s.power === 'off' && r.live) || (s.power === 'on' && !r.live);
+/** So many groups of motions are made, from the first. */
+const deep = (x, r, n) => done(r) >= x.groups.slice(0, n).reduce((a, q) => a + q.n, 0);
 /** Every motion before a unit is made. */
-export const seatOpen = (x, r, u) => done(r) >= x.groups.slice(0, x.node.units[u]?.open ?? x.groups.length).reduce((a, q) => a + q.n, 0);
+export const seatOpen = (x, r, u) => deep(x, r, x.node.units[u]?.open ?? x.groups.length);
+/** The cover over the socket of a probe is off. */
+export const bare = (x, r, w) => deep(x, r, x.node.reads?.[w] ?? 0);
 const unitOf = (x, id) => x.m.units.find((u) => u.id === id), nameOf = (x, id) => low(unitOf(x, id).name);
 
 /** Its line of small print and the colour of its lamp. */
@@ -50,7 +54,7 @@ export function createWords(E) {
     const last = x.on.lastIndexOf(true);
     if (!r.cause || fresh(x, r)) return last >= 0 ? move(last, true) : r.live ? {what: 'none', say: r.cause ? 'Снимите и верните ток: узел проверит себя' : 'Узел в норме'} : power(true);
     if (k && r.live && r.eye == null && !Object.keys(r.units).length) return {what: 'answer', say: 'Ротор в стекле: ответьте на экране'};
-    for (const w of ['a', 'b']) if (k && r.live && r[w] == null) return {what: 'probe', which: w, say: w === 'a' ? 'Жёлтый щуп — в гнездо А' : 'Синий щуп — в гнездо Б'};
+    for (const w of ['a', 'b']) if (k && r.live && r[w] == null) return !bare(x, r, w) ? move(x.on.indexOf(false), false) : {what: 'probe', which: w, say: w === 'a' ? 'Жёлтый щуп — в гнездо А' : 'Синий щуп — в гнездо Б'};
     const unit = r.advice?.find((q) => r.units[q.unit] !== 'new')?.unit ?? x.m.units[0].id, need = unitOf(x, unit);
     if (!seatOpen(x, r, unit)) return move(x.on.indexOf(false), false);
     if (r.live) return power(false);
@@ -93,6 +97,7 @@ export function createWords(E) {
       case 'pull': return [`Вынуть: ${nameOf(x, l.unit)}`, `${HOLDS} к себе`];
       case 'empty': return [`Пустое место: ${nameOf(x, l.unit)}`, 'E — вернуть снятый · новый — в кейсе'];
       case 'put': return [`${E.hold.item.kind === 'new' ? 'Новый' : E.hold.item.bad ? 'Сгоревший' : 'Целый'}: ${nameOf(x, l.unit)}`, `${HOLDS} от себя`];
+      case 'hidden': return ['Гнёзда под крышкой', `X — вернуть щуп, потом: ${x.M[x.on.indexOf(false)].step.open}`];
       case 'socket': return [`Гнездо ${socket(l.which)}: ${low(x.m[l.which].name)}`, 'E — вставить щуп'];
       case 'unplug': return [`Щуп в гнезде ${socket(l.which)}`, 'E — вынуть'];
       case 'tape': return ['Скрутка вокруг узла', done(r) > 0 ? 'сначала закройте крышку' : r.patched || r.health >= T.patch_to ? 'здесь она не нужна' : `${HOLDS} вправо`];

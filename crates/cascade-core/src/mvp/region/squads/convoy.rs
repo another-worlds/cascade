@@ -13,11 +13,14 @@ use super::super::super::World;
 use super::super::super::economy::Res;
 use super::super::super::math::{V3, dist};
 use super::super::roads::{Leg, Route};
+use super::jack::At;
 use super::{Gun, Phase, Pose, Side, SquadOrder, d2, dir2, fire, round1};
 use serde_json::{Value, json};
 
 /// The wheel of the leading truck that is shot through.
 pub const WHEEL: &str = "wheel_fr";
+/// From the eyes to the tool box, the wheel and the jack, metres.
+pub(super) const BOX_REACH: f64 = 2.9;
 /// The jobs at the wheel are the motions of `jobs.tire` in
 /// `data/mvp-nodes.json` (ADR 0093). A quick hand makes one in this share of
 /// its time.
@@ -49,6 +52,7 @@ pub struct Convoy {
     pub mend: u8,
     pub mend_t: f64,
     pub kit: bool,
+    pub jack: super::jack::Jack,
     /// The trucks wait for the player.
     pub wait: bool,
     pub waited: f64,
@@ -241,6 +245,7 @@ impl World {
             "line" => self.convoy_wait_seat(),
             "road" | "fight" | "mend" | "on" => {
                 self.convoy_keep(dt);
+                self.jack_tick(dt);
                 self.convoy_step(dt);
             }
             "home" => self.convoy_home(taken),
@@ -881,13 +886,18 @@ impl World {
                     self.convoy_go_on(false);
                     return;
                 }
-                if self.region.fleet.cars[i].part(WHEEL) >= 60 {
+                if self.region.fleet.cars[i].part(WHEEL) >= 60 && self.jack_away() {
                     self.convoy_go_on(true);
                     return;
                 }
                 // Nobody helps: the driver changes it himself, slowly.
-                let late = t - c.since.max(c.mend_t);
+                let late = t - c.since.max(c.mend_t).max(c.jack.t);
                 if late > 170.0 {
+                    if self.jack_at() == At::Truck {
+                        self.jack_home();
+                    }
+                    let of = self.region.forge.data.nodes.job("tire").len();
+                    self.region.squads.convoy.mend = of as u8;
                     self.fleet_fix(i, WHEEL, 70);
                     self.convoy_say("Водитель Санчес", "Сам управился. Колесо стоит, поехали.");
                 }
@@ -1235,7 +1245,7 @@ impl World {
             return Err("колёса целы".into());
         }
         let box_at = self.squad_box(c.apc);
-        if dist(box_at, p) > 2.9 {
+        if dist(box_at, p) > BOX_REACH {
             return Err("ключ в ящике «Рыси», справа".into());
         }
         self.region.squads.convoy.kit = true;
@@ -1247,7 +1257,11 @@ impl World {
             .any(|t| t.kind == "wrench" && t.carried());
         if !has {
             let id = self.thing_make("wrench", json!({}), super::super::person::TLoc::Gone);
-            if !id.is_empty() {
+            // On the belt first: the jack beside it takes both hands.
+            let belt = self.thing(&id).and_then(|t| self.stow_place(&t));
+            if let Some(to) = belt {
+                self.thing_move(&id, to);
+            } else if !id.is_empty() {
                 self.thing_give(&id);
             }
         }
@@ -1280,7 +1294,7 @@ impl World {
         let p = self.actor_pos(a)?;
         let at = self.convoy_wheel().ok_or("колёса целы")?;
         let far = dist(at, p);
-        if far > 2.9 {
+        if far > BOX_REACH {
             return Err(format!("далеко до колеса: {far:.1} м"));
         }
         let c = &self.region.squads.convoy;
@@ -1296,9 +1310,15 @@ impl World {
         }
         let jobs = self.region.forge.data.nodes.job("tire");
         let of = jobs.len();
+        if usize::from(c.mend) >= of {
+            return Err("колесо уже стоит".into());
+        }
         let least = jobs.get(usize::from(c.mend)).map_or(0.0, |j| j.s * QUICK);
         if self.t - c.mend_t < least && c.mend > 0 {
             return Err("ещё не держится".into());
+        }
+        if jobs.get(usize::from(c.mend)).is_some_and(|j| j.up) && !self.jack_holds() {
+            return Err("колесо под нагрузкой: сначала поднимите машину домкратом".into());
         }
         let i = c.trucks[c.hurt];
         let t = self.t;
@@ -1310,12 +1330,19 @@ impl World {
         if usize::from(n) >= of {
             let have = self.region.fleet.cars[i].part(WHEEL);
             self.fleet_fix(i, WHEEL, 95 - have);
+            if !self.jack_away() {
+                self.convoy_say(
+                    "Водитель Санчес",
+                    "Затянуто! Теперь опустите машину и заберите домкрат.",
+                );
+            }
         }
         Ok(json!({"job": n, "of": of, "done": usize::from(n) >= of}))
     }
 
     /// The column goes on to the works.
     fn convoy_go_on(&mut self, fixed: bool) {
+        self.jack_release();
         if fixed {
             self.story_done("convoy_fixed");
             self.convoy_say(
@@ -1543,6 +1570,7 @@ impl World {
 
     /// Everything of the convoy leaves the world at once.
     pub(super) fn convoy_over(&mut self) {
+        self.jack_release();
         let c = std::mem::take(&mut self.region.squads.convoy);
         for id in c.foes.iter().chain([&c.crew]) {
             self.region.squads.groups.retain(|g| {
@@ -1592,7 +1620,7 @@ impl World {
         });
         json!({"phase": c.phase, "since": c.since, "trucks": trucks, "foes": foes, "wait": c.wait,
             "car": self.region.fleet.cars[c.apc].id, "taken": c.taken, "came": c.came, "paid": c.paid,
-            "mend": mend})
+            "mend": mend, "jack": self.jack_json()})
     }
 }
 

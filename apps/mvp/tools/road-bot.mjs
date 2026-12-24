@@ -94,7 +94,11 @@ function install() {
     M, G, g, R, S, C, story, stop, go, hits: 0, firing: 0,
     where: () => ({frame: g.frame.id, pos: g.body.pos.map((v) => +v.toFixed(2)), riding: V.riding && V.riding.id + '/' + V.riding.seat, phase: C()?.phase, story: story()?.status, visor: M.visorLines?.()}),
     key: (code, hold = 0.1) => { M.input({[code]: true}); go(hold); M.input({[code]: false}); go(0.08); },
-    eyes: (s) => { M.lookAt(s); go(0.05); M.lookAt(s); go(0.05); },
+    /** The eyes on a point; with the free mouse (region/hands/free.mjs) the dot goes there and the look stands. */
+    eyes: (s) => {
+      if (!R.free?.on) { M.lookAt(s); go(0.05); M.lookAt(s); go(0.05); return; }
+      for (let i = 0; i < 4; i++) { const w = R.free.onView(s); if (!w || Math.abs(w[0]) > 1 || Math.abs(w[1]) > 1) stop(`not on the picture: ${JSON.stringify(w)}`); M.input({dx: (w[0] - R.free.x) * innerWidth / 2, dy: -(w[1] - R.free.y) * innerHeight / 2}); go(0.05); }
+    },
     until: (f, max, what, each) => { const t0 = g.t; while (!f()) { if (g.t - t0 > max) stop(`${what}: not in ${max} s: ${JSON.stringify(B.where())} ${JSON.stringify(C())}`); each?.(); go(0.1); } return +(g.t - t0).toFixed(1); },
     /** The way on foot round everything that stops the body: a grid over the frame's own boxes. */
     way: (goal, near = 0.35) => {

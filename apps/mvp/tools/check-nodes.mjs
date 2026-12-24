@@ -5,12 +5,14 @@
 // works and nobody sees at what. Here every kind of unit is hung on every body
 // that carries it, a line goes from the eyes on the knee to each handle, each
 // socket, each unit, the table and the tester, and the triangles of the body
-// may not stop it.
+// may not stop it. Nor may what hangs beside it: the other mechanisms, shut,
+// the modules on their three places (`fits` of the data) and the diagnostic case on
+// its legs; and nothing of a mechanism may go through them when it opens.
 //
 // Usage: node tools/check-nodes.mjs [--only=tanker,apc] [--all]
 //   --all prints also the places where everything is seen, and how far the
 //   body stands out before the plane of the mechanism
-// Exit code 1: something that a hand works is under the body.
+// Exit code 1: something that a hand works is under the body or behind a neighbour.
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
@@ -21,10 +23,12 @@ const nod = new Proxy({}, {get: (t, k) => (k in t ? t[k] : k === 'measureText' ?
 globalThis.document ??= {createElement: () => ({width: 1, height: 1, getContext: () => nod})};
 
 const {THREE, placeOf} = await import('../src/region/nodes/common.mjs');
-const {KINDS, placeOn, makeNode, motionsOf} = await import('../src/region/nodes.mjs');
+const {KINDS, placeOn, makeNode, motionsOf, LOW} = await import('../src/region/nodes.mjs');
+const {wholeOf} = await import('../src/region/forge/parts.mjs');
+const {hangModule} = await import('../src/region/forge/fit.mjs');
 
 const json = (p) => JSON.parse(readFileSync(here(p), 'utf8'));
-const nodes = json('../../../crates/cascade-core/data/mvp-nodes.json'), machines = json('../../../crates/cascade-core/data/mvp-forge.json').machines;
+const nodes = json('../../../crates/cascade-core/data/mvp-nodes.json'), forge = json('../../../crates/cascade-core/data/mvp-forge.json'), {machines} = forge;
 const head = json('../vehicles/vehicles.json'), bin = readFileSync(here('../vehicles/vehicles.bin'));
 const view = ([at, bytes], T) => new T(bin.buffer.slice(bin.byteOffset + at, bin.byteOffset + at + bytes));
 /** How near a handle a line may end, and how much of the table and of the tester may be covered. */
@@ -59,29 +63,90 @@ function stop(tris, o, e, end = END) {
   return hit == null ? null : L - hit;
 }
 
+/** What is drawn of `root`, in the vehicle's metres: nine numbers a triangle. */
+function trisOf(root, skip = null) {
+  const out = [], v = new THREE.Vector3(); root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (!o.isMesh || !o.geometry.attributes.position?.count) return;
+    for (let q = o; q; q = q.parent) if (!q.visible || q === skip) return;
+    const p = o.geometry.attributes.position, ix = o.geometry.index?.array, n = ix ? ix.length : p.count;
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, ix ? ix[i] : i).applyMatrix4(o.matrixWorld); out.push(v.x, v.y, v.z); }
+  });
+  return Float32Array.from(out);
+}
+/** How deep points of one body are in the box of another one, m: the box is the other's own, turned with it. */
+function deep(tris, box, inv) {
+  const v = new THREE.Vector3(); let d = 0;
+  for (let i = 0; i < tris.length; i += 3) {
+    v.set(tris[i], tris[i + 1], tris[i + 2]).applyMatrix4(inv);
+    d = Math.max(d, Math.min(v.x - box.min.x, box.max.x - v.x, v.y - box.min.y, box.max.y - v.y, v.z - box.min.z, box.max.z - v.z));
+  }
+  return d;
+}
+/** A neighbour: its triangles and its box in its own axes. */
+function body1(name, root) {
+  const tris = trisOf(root), inv = root.matrixWorld.clone().invert(), box = new THREE.Box3(), v = new THREE.Vector3();
+  for (let i = 0; i < tris.length; i += 3) box.expandByPoint(v.set(tris[i], tris[i + 1], tris[i + 2]).applyMatrix4(inv));
+  return {name, tris, inv, box};
+}
+/** How much of a neighbour a mechanism may touch, m. */
+const TOUCH = 0.012;
+/** How near a handle its own piece begins, m: what is nearer is the handle itself. */
+const OWN = 0.045;
+
 let bad = 0;
 const V = new THREE.Vector3(), only = typeof opt.only === 'string' ? opt.only.split(',') : Object.keys(head.kinds);
 for (const body of only) {
   const kind = body === 'tanker' ? 'truck' : body, K = head.kinds[body], tris = hull(body), at = nodes.places[kind];
   const wheels = Object.entries(K.parts ?? {}).filter(([k]) => k.startsWith('wheel')).map(([k, v]) => [k, {position: new THREE.Vector3(...K.nodes.find((n) => n.name === v.node).pos), rotation: {y: 0}}]);
   const list = [...Object.keys(at).filter((k) => k !== 'wheel').map((k) => [k, k, null]), ...(at.wheel ? wheels.map(([k, pivot]) => [k, 'wheel', pivot]) : [])];
+  const still = (machine, rig) => ({k: motionsOf(nodes.kinds[machine]).map(() => 0), on: 1, l: rig.B.grip.locks.map(() => 0), u: {}, hurt: 0, live: true, t: 0, flow: 1});
+  const rigOf = (part, machine, pivot) => { const place = placeOn(nodes, kind, part, pivot), m = machines[machine]; return place && m && KINDS[machine] ? makeNode(machine, m, place, place.house ? {house: true} : null) : null; };
+  // Everything that can hang on this vehicle at the same time.
+  const around = [];
+  for (const [part, machine, pivot] of list) { const rig = rigOf(part, machine, pivot); if (rig) { rig.pose(still(machine, rig)); around.push(body1(part, rig.root)); } }
+  for (const [id, m] of Object.entries(forge.modules)) {
+    if (m.target !== 'car') continue;
+    const q = nodes.fits[kind]?.[m.slot], mesh = q && hangModule(new THREE.Mesh(wholeOf(forge, {type: 'module', module: id})), q);
+    if (!mesh) { console.log(`FAIL ${body}: no place for a module in the slot ${m.slot}`); bad++; continue; }
+    const b = body1(`module ${m.slot}`, mesh); around.push(b);
+    // It hangs on the body, in nobody's box; the hands reach it from its own side.
+    const by = around.filter((o) => o !== b && deep(b.tris, o.box, b === o ? null : o.inv) > TOUCH).map((o) => o.name), n = new THREE.Vector3(0, 1, 0).applyQuaternion(mesh.quaternion), eye = [q.p[0] + n.x * 1.2, Math.max(1.5, q.p[1] + n.y * 1.2), q.p[2] + n.z * 1.2], mid = [q.p[0] + n.x * 0.06, q.p[1] + n.y * 0.06, q.p[2] + n.z * 0.06];
+    if (stop(tris, eye, mid) != null) by.push('the body before it');
+    let sunk = 0, seen = 0; for (let i = 0; i < b.tris.length; i += 27) { const e = [b.tris[i], b.tris[i + 1], b.tris[i + 2]]; if (V.set(...e).applyMatrix4(b.inv).y < b.box.max.y * 0.55) continue; seen++; if (stop(tris, eye, e) != null) sunk++; }
+    if (seen && sunk / seen > 0.12) by.push(`the body over ${Math.round(sunk / seen * 100)} % of it`);
+    if (by.length) { bad++; console.log(`FAIL ${body} module ${m.slot}: in the way: ${by.join(', ')}`); } else if (opt.all) console.log(`ok   ${body} module ${m.slot}`);
+  }
   for (const [part, machine, pivot] of list) {
-    const place = placeOn(nodes, kind, part, pivot), m = machines[machine];
-    if (!place || !m || !KINDS[machine]) { console.log(`${body} ${part}: no place`); bad++; continue; }
-    const rig = makeNode(machine, m, place), node = nodes.kinds[machine], M = motionsOf(node), G = rig.B.grip;
-    const S = {k: M.map(() => 0), on: 1, l: G.locks.map(() => 0), u: {}, hurt: 0, live: true, t: 0, flow: 1};
+    const place = placeOn(nodes, kind, part, pivot), m = machines[machine], rig = rigOf(part, machine, pivot);
+    if (!rig) { console.log(`${body} ${part}: no place`); bad++; continue; }
+    if (place.house) { const e = V.set(...rig.def.house.eye).applyMatrix4(rig.root.matrix); rig.eye = [e.x, Math.max(LOW - 0.18, e.y), e.z]; }
+    const node = nodes.kinds[machine], M = motionsOf(node), G = rig.B.grip, next = around.filter((o) => o.name !== part), hits = new Set();
+    const S = still(machine, rig);
     const pt = [0, 0, 0], sys = (o, p = null) => { placeOf(rig.B.root, o, pt, p); return V.set(...pt).applyMatrix4(rig.root.matrix).toArray(); };
     const upTo = (k) => node.steps.slice(0, k).reduce((q, e) => q + e.n, 0), lost = [];
-    const see = (name, o, e = sys(o)) => { const by = stop(tris, rig.eye, e); if (by != null) lost.push(`${name} ${Math.round(by * 100)}`); };
+    // Its own walls, open leaves and units may not hide a handle either; `skip`: the piece that the hand takes.
+    const see = (name, o, skip = null, e = sys(o)) => {
+      const own = stop(trisOf(rig.root, skip), rig.eye, e, OWN); if (own != null) lost.push(`${name} ${Math.round(own * 100)} behind its own wall`);
+      const by = stop(tris, rig.eye, e); if (by != null) lost.push(`${name} ${Math.round(by * 100)}`);
+      for (const q of next) { const b1 = stop(q.tris, rig.eye, e); if (b1 != null) lost.push(`${name} behind ${q.name}`); }
+    };
+    const touch = () => { const t = trisOf(rig.root); for (const q of next) { const d = deep(t, q.box, q.inv); if (d > TOUCH) hits.add(q.name); } };
     rig.pose(S);
-    see('power', G.power.o);
+    see('power', G.power.o, G.power.mesh);
     for (let n = 0; n <= M.length; n++) {
-      S.k = M.map((_, j) => (j < n ? 1 : 0)); rig.pose(S);
-      if (n < M.length) see(`${M[n].step.id}${M[n].i || ''}`, G.steps[n].o);
-      for (const w of ['a', 'b']) if (upTo(node.reads?.[w] ?? 0) === n) see(`socket ${w}`, G[w].o);
-      for (const u of m.units) if (upTo(node.units[u.id]?.open ?? node.steps.length) === n) see(`unit ${u.id}`, rig.B.units[u.id].hold.o);
-      if (n === M.length) G.locks.forEach((l, i) => see(`lock${i}`, l.o));
+      S.k = M.map((_, j) => (j < n ? 1 : 0)); rig.pose(S); touch();
+      if (n < M.length) see(`${M[n].step.id}${M[n].i || ''}`, G.steps[n].o, G.steps[n].mesh);
+      for (const w of ['a', 'b']) if (upTo(node.reads?.[w] ?? 0) === n) see(`socket ${w}`, G[w].o, G[w].mesh);
+      // A unit is taken when its locks are off, a lock is turned after the ones before it.
+      const turned = (k) => { S.l = G.locks.map((_, i) => (i < k ? 1 : 0)); rig.pose(S); };
+      for (const u of m.units) if (upTo(node.units[u.id]?.open ?? node.steps.length) === n) { turned(u.bolts); see(`unit ${u.id}`, rig.B.units[u.id].hold.o, rig.B.units[u.id].mesh); turned(0); }
+      if (n === M.length) G.locks.forEach((l, i) => { turned(i); see(`lock${i}`, l.o, l.mesh); turned(0); });
+      if (n === M.length) { const t = trisOf(rig.root); let y = 9; for (let i = 1; i < t.length; i += 3) y = Math.min(y, t[i]); if (y < 0.03) lost.push(`${Math.round(y * 100)} cm over the ground when it is open`); }
     }
+    // Half way it is as wide as it gets.
+    for (let j = 0; j < M.length; j++) { S.k = M.map((_, i) => (i < j ? 1 : i === j ? 0.5 : 0)); rig.pose(S); touch(); }
+    if (hits.size) lost.push(`goes through ${[...hits].join(', ')}`);
     // The table of causes, by a grid over it.
     S.k = M.map(() => 0); rig.pose(S);
     let cells = 0, dark = 0;
@@ -104,7 +169,7 @@ for (const body of only) {
     }
     out.sort((a, b) => a - b);
     const cm = (v) => (v * rig.s * 100).toFixed(1), stand = out.length ? `body over its plane, cm: max ${cm(out.at(-1))}, middle ${cm(out[out.length >> 1])}, least ${cm(out[0])}` : 'no body behind it';
-    if (lost.length) { bad++; console.log(`FAIL ${body} ${part} (${machine}): under the body (cm): ${lost.join(', ')}\n     ${stand}`); } else if (opt.all) console.log(`ok   ${body} ${part} (${machine}): ${stand}`);
+    if (lost.length) { bad++; console.log(`FAIL ${body} ${part} (${machine}): under the body (cm) or behind a neighbour: ${lost.join(', ')}\n     ${stand}`); } else if (opt.all) console.log(`ok   ${body} ${part} (${machine}): ${stand}`);
   }
 }
 console.log(bad ? `${bad} to mend` : 'every mechanism is seen on every body');

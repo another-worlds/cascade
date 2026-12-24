@@ -4,6 +4,7 @@
 //   squads/shots.mjs    bullets, hits, bursts and their sounds
 //   squads/stones.mjs   the boulders of the ambush places
 //   squads/wheel.mjs    the wheel that is changed at the roadside
+//   squads/jack.mjs     the jack that lifts the truck for it
 // Everything that moves comes from the core in one array a frame
 // (`core.squads()`); what is slow (the convoy's phase, raids, names) comes
 // with `region_state().squads`.
@@ -12,11 +13,12 @@ import {createPeople, POSE} from './squads/people.mjs';
 import {createShots} from './squads/shots.mjs';
 import {createStones} from './squads/stones.mjs';
 import {createWheel} from './squads/wheel.mjs';
+import {createJack} from './squads/jack.mjs';
 import {createBurn} from './squads/burn.mjs';
 
 export function createSquads(R) {
   const {core, g} = R;
-  const people = createPeople(R), shots = createShots(R), stones = createStones(R), wheel = createWheel(R), burn = createBurn(R, shots);
+  const people = createPeople(R), shots = createShots(R), stones = createStones(R), wheel = createWheel(R), jack = createJack(R, wheel), burn = createBurn(R, shots);
   const st = () => R.st.squads ?? {};
   const T = {gunner: null, target: null, at: -1};
   let ready = false;
@@ -44,7 +46,8 @@ export function createSquads(R) {
     if (guest.of !== m) {
       const truck = m && c.trucks.find((t) => t.hurt)?.car;
       guest.of = m;
-      guest.r = truck ? {id: wheel.CASE, guest: true, machine: 'tire', car: truck, part: 'wheel_fr', seen: true, live: false, kit: m.kit, steps: Array.from({length: m.of}, (_, i) => (i < m.job ? 1 : 0)), bolts: 0, units: {}, health: 0, at: m.at, more: wheel.more} : null;
+      const step = R.data.forge.nodes.jobs.tire.steps[m?.job], over = !!m && m.job >= m.of;
+      guest.r = truck ? {id: wheel.CASE, guest: true, machine: 'tire', car: truck, part: 'wheel_fr', seen: true, live: false, kit: m.kit, steps: Array.from({length: m.of}, (_, i) => (i < m.job ? 1 : 0)), bolts: 0, units: {}, health: 0, at: m.at, more: wheel.more, wait: jack.wants(!!step?.up, over)} : null;
     }
     return guest.near ? guest.r : null;
   }
@@ -72,11 +75,12 @@ export function createSquads(R) {
   const HANDS = 2.9, SEEN = 4.5;
 
   function press(code) {
+    if (jack.press(code)) return true;
     if (code !== 'KeyE') return false;
     const t = look();
     if (!t) return false;
     if ((t.kind === 'kit' || t.kind === 'wheel') && t.d > HANDS) return true;
-    if (t.kind === 'kit') { if (R.act('squad_kit', {}, t.p, 2.9).ok) R.sfx('clink', {gain: 0.6, at: t.p}); return true; }
+    if (t.kind === 'kit') { if (R.act('squad_kit', {}, t.p, 2.9).ok) { R.sfx('clink', {gain: 0.6, at: t.p}); R.toast('Силовой ключ у вас', 'домкрат лежит в ящике', 4); } return true; }
     if (t.kind === 'wheel') { R.act('squad_mend', {}, t.p, 2.9); return true; } // no key: the core says where it is
     if (t.kind === 'rob') return R.hold(`rob${t.car}/${t.cell}`, 1.5, () => { if (R.act('squad_rob', {car: t.car, cell: t.cell}, t.p, 3.2).ok) R.sfx('clunk', {gain: 0.7, at: t.p}); }, {keep: () => { const q = look(); return q?.kind === 'rob' && q.cell === t.cell; }});
     if (t.kind === 'disarm') {
@@ -87,9 +91,11 @@ export function createSquads(R) {
     return false;
   }
   function prompt() {
+    const own = jack.prompt();
+    if (own) return own;
     const t = look();
     if (!t) return null;
-    if (t.kind === 'kit') return t.d > HANDS ? ['Ящик «Рыси»: ключ и домкрат', 'подойдите ближе'] : ['E — взять ключ и домкрат', 'ящик «Рыси»'];
+    if (t.kind === 'kit') return t.d > HANDS ? ['Ящик «Рыси»: ключ и домкрат', 'подойдите ближе'] : ['E — открыть ящик и взять ключ', 'домкрат там же'];
     if (t.kind === 'rob') { const k = R.holdK(`rob${t.car}/${t.cell}`); return [`E — снять ящик: ${(R.data.goods?.[t.good]?.name ?? t.good).toLowerCase()}`, k ? R.squares(k) : 'чужой груз']; }
     if (t.kind === 'wheel') {
       return st().convoy.mend.kit ? ['Пробитое колесо', 'подойдите ближе'] : ['Колесо пробито', 'ключ и домкрат — в ящике «Рыси», справа на борту'];
@@ -156,16 +162,16 @@ export function createSquads(R) {
 
   return {
     ahead: 1,
-    people, shots, stones, burn, jumps, press, prompt, fact, aimAt, names, mendCase,
+    people, shots, stones, burn, jack, jumps, press, prompt, fact, aimAt, names, mendCase,
     get state() { return st(); },
     /** Is it the armoured car whose crew rides with the player? */
     mates(id) { const c = st().convoy; return c?.car === id && ['road', 'fight', 'mend', 'on'].includes(c.phase); },
     onGunner(on, car) { T.gunner = on ? car : null; T.target = null; T.at = -1; if (on) R.sfx('powerUp', {gain: 0.25}); },
-    step(dt) { read(); const m = st().convoy?.mend; guest.near = !!m && dist(m.at, R.game.eyeWorld()) < 44; wheel.step(dt); burn.step(dt); shots.step(dt); },
+    step(dt) { read(); const m = st().convoy?.mend; guest.near = !!m && dist(m.at, R.game.eyeWorld()) < 44; wheel.step(dt); jack.step(dt); burn.step(dt); shots.step(dt); },
     draw(eye, camQ, dt) {
       void camQ;
       if (!ready) return;
-      people.draw(eye, dt); shots.draw(eye, dt); burn.draw(eye); stones.draw(eye); wheel.draw(eye);
+      people.draw(eye, dt); shots.draw(eye, dt); burn.draw(eye); stones.draw(eye); wheel.draw(eye); jack.draw(eye);
       if (T.gunner?.m.turret) { const s = R.vehicles.st(T.gunner.id); if (s) T.gunner.m.turret.heat(s.heat ?? 0); }
     },
     /** For the bots: the nearest enemy that stands, in the open. */

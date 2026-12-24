@@ -17,6 +17,7 @@
 //           unit off, a new one from the shelf, the check, the pay
 //   fit     a ready module onto the own rover and off again
 //   ship    a ready thrust governor into the ship's service hatch
+//           (--mouse: with the free mouse)
 //   nodes   every kind of a broken unit: its own motions, the refusal of a
 //           motion out of order, the two readings, the unit, the test run; and
 //           a battery with E held down and nothing else (--kinds=wheel,gun)
@@ -41,6 +42,7 @@ if (!build || !outDir) { console.error('usage: node tools/route-forge.mjs BUILD_
 const only = args.find((a) => a.startsWith('--only='))?.slice(7).split(',') ?? null;
 const want = (k) => !only || only.includes(k);
 const one1 = args.find((a) => a.startsWith('--kinds='))?.slice(8).split(',') ?? null; // some of the mechanisms only
+const MOUSE = args.includes('--mouse'); // the mechanisms with the free mouse
 const NODE = args.includes('--node'), SHOTS = !NODE && !args.includes('--shots=0');
 await mkdir(outDir, {recursive: true});
 const root = resolve(build);
@@ -77,7 +79,7 @@ async function open(jump) {
     const {openNodePage} = await import('./node-page.mjs');
     page = await openNodePage(root, '?fixed=1&debug');
     page.errors.length = 0;
-    await ev(installForge);
+    await ev(installForge); await ev((on) => { window.__freeMouse = on; }, MOUSE);
     await ev((j) => { __mvp.debug.jump(j); __mvp.advance(0.5); }, jump);
     return;
   }
@@ -88,7 +90,7 @@ async function open(jump) {
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html?fixed=1&debug`);
   await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 120_000});
   report.renderer ??= await rendererOf(page);
-  await ev(installForge);
+  await ev(installForge); await ev((on) => { window.__freeMouse = on; }, MOUSE);
   await ev((j) => { __mvp.debug.jump(j); __mvp.advance(0.5); }, jump);
 }
 /** The next place in the same page, as one who plays with the debugger goes there. */
@@ -101,6 +103,7 @@ async function mend(id, {at = {}, wrong = false} = {}) {
     const q = await bot('move', 'move', id);
     if (q.over) return {over: true, moves, wrong: bad};
     moves.push(`${q.what}${q.did && !q.did.endsWith('ok') ? '!' : ''}`);
+    if (q.edge) { const e = (report.edges ??= {})[id] ??= [0, 0, q.fov]; e[0] = Math.max(e[0], q.edge[0]); e[1] = Math.max(e[1], q.edge[1]); }
     if (q.what === 'see' && wrong) bad = await bot('out of order', 'wrong', id);
     const c = (await bot('state', 'eval', `(F.repair.cases.get(${JSON.stringify(id)})?.r ?? null) && {n: F.repair.cases.get(${JSON.stringify(id)}).r.steps.reduce((x, y) => x + y, 0), of: F.repair.cases.get(${JSON.stringify(id)}).M.length, a: F.repair.cases.get(${JSON.stringify(id)}).r.a, b: F.repair.cases.get(${JSON.stringify(id)}).r.b}`));
     if (c.a != null && c.b != null) await pic('measured');

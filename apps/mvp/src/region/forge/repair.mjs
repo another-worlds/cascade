@@ -14,10 +14,11 @@ import {THREE, FEEL, PI, clamp, lerp, ease, placeOf, flatten, inPieces} from '..
 import {dist, qYawPitch, qunrot, sub} from '../../game/math.mjs';
 import {eyeOf} from '../../body.mjs';
 import {Kit, P, solid, lit, once, low} from './kit.mjs';
-import {KINDS, JOBS, placeOn, hubOf, makeNode, stand, motionsOf} from '../nodes.mjs';
+import {KINDS, JOBS, placeOn, hubOf, makeNode, stand, motionsOf, faces} from '../nodes.mjs';
 import {createTester} from '../nodes/tester.mjs';
 import {createSigns, bandGeo} from '../nodes/signs.mjs';
 import {CUES, KICK} from '../nodes/sounds.mjs';
+import {outline} from '../hands/free.mjs';
 
 /** Beyond FAR metres a mechanism is one still body; VIEW: the angle of the eyes that look closely, degrees; MOUSE: radians of a turn per pixel. */
 const FAR = 9, VIEW = 52, MOUSE = 0.0022;
@@ -102,7 +103,7 @@ export function createRepair(R) {
    */
   function plan(x, r) {
     const n = done(r), {M, node, m} = x, W = node.power;
-    if (r.guest) return r.kit && n < M.length ? {what: 'step', j: n, say: cap(M[n].step.open)} : {what: 'wait', say: r.kit ? 'Колесо на месте' : 'Нужен ключ'};
+    if (r.guest) return r.kit && !r.wait && n < M.length ? {what: 'step', j: n, say: cap(M[n].step.open)} : {what: 'wait', say: r.kit ? r.wait || 'Колесо на месте' : 'Нужен ключ'};
     if (!r.seen) return {what: 'see', say: 'Осмотрите узел: клавиша E'};
     if (r.test) return {what: 'wait', say: 'Идёт проверка: три секунды'};
     if (r.patch) return {what: 'wait', say: `Скрутка схватывается: ещё ${Math.max(0, Math.ceil(r.patch - now()))} с`};
@@ -133,7 +134,7 @@ export function createRepair(R) {
     const G = x.rig.B.grip, s = x.rig.s, n = done(r), {M, node} = x;
     const put = (grip, e) => { if (grip) out.push({p: markSys(x, grip), r: (grip.r ?? 0.05) * s, reach: 2.9, x, grip, ...e}); };
     const all = (what) => out.push({p: lookSys(x), r: x.rig.def.size * s, reach: 2.9, x, what});
-    if (r.guest) { if (r.kit && n < M.length) out.push({p: lookSys(x), r: x.rig.def.size, reach: 2.9, x, grip: G.steps[n], what: 'step', j: n}); return; }
+    if (r.guest) { if (r.kit && r.wait) all('wait'); else if (r.kit && n < M.length) out.push({p: lookSys(x), r: x.rig.def.size, reach: 2.9, x, grip: G.steps[n], what: 'step', j: n}); return; }
     if (!r.seen) return all('see');
     if (r.patch || r.test) return all('wait');
     const shut = fresh(x, r), gone = x.m.units.some((u) => r.units[u.id] === 'out');
@@ -207,7 +208,16 @@ export function createRepair(R) {
         return;
       }
     } else if (cases.get(knee.x.id) !== knee.x) rise();
+    if (knee?.k === 1 && !knee.out && freely(knee.x, dt)) return;
     if (knee) g.fovAdd = Math.min(0, (knee.x.rig.def.view ?? VIEW) - knee.fov) * ease(knee.out ? 1 - knee.k : knee.k);
+  }
+  /** The free mouse (hands/free.mjs): the mechanism, open, and the tester beside it are both whole in the picture. */
+  function freely(x, dt) {
+    const body = carOf(x)?.m?.group;
+    if (!body) return false;
+    if (!x.whole) { const {S} = x, was = S.k; x.whole = []; for (const k of [1, 0]) { S.k = was.map(() => k); x.rig.pose(S); x.whole.push(...outline([x.rig.B.root], body)); } S.k = was; x.rig.pose(S); }
+    const t = tester.node === x.rig ? (x.beside ??= outline([tester.root], body)) : [];
+    return R.free.frame({key: `${x.id}:${t.length}`, home: knee.to, pts: [...x.whole, ...t].map((p) => sysOf(x, V.set(...p)))}, dt);
   }
   /** Where a point is for the eyes on the knee: [yaw, pitch, distance]. */
   function angles(p, out) {
@@ -276,7 +286,7 @@ export function createRepair(R) {
     if ((!g.keys.has('KeyE') && !falls) || (knee && (knee.out || knee.x !== a.x)) || !cases.has(a.x.id)) { cancel(); return; }
     if (knee && knee.k === 1) {
       // What the mouse did since the last step is the hand's push, not a look round.
-      const mx = -(g.head.yaw - a.yaw) / MOUSE, my = (g.head.pitch - a.pitch) / MOUSE, push = (mx * a.tan[0] + my * a.tan[1]) / Math.max(dt, 1e-3) / 480;
+      const free = R.free.on, [mx, my] = free ? R.free.take() : [-(g.head.yaw - a.yaw) / MOUSE, (g.head.pitch - a.pitch) / MOUSE], push = (mx * a.tan[0] + my * a.tan[1]) / Math.max(dt, 1e-3) / 480;
       a.push += (clamp(push, -0.85, 3) - a.push) * (1 - Math.exp(-dt * 14));
       const p = target(a);
       if (p) {
@@ -285,7 +295,7 @@ export function createRepair(R) {
         const k = (1 - Math.exp(-dt * (a.t < 0 ? 7 : 4.5))) * 0.85;
         a.yaw = clamp(a.yaw + (A1[0] - a.yaw) * k, -1.35, 1.35); a.pitch = clamp(a.pitch + (A1[1] - a.pitch) * k, -1.3, 0.95);
       }
-      g.head.yaw = a.yaw; g.head.pitch = a.pitch;
+      if (free) R.free.to(p, dt); else { g.head.yaw = a.yaw; g.head.pitch = a.pitch; }
     }
     const was = clamp(a.t / a.s);
     a.t += dt * (a.t < 0 ? 1 : clamp(1 + a.push, 0.15, 4));
@@ -489,7 +499,7 @@ export function createRepair(R) {
   function press(code) {
     if (knee && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC'].includes(code)) { rise(); return true; }
     if (knee && (knee.out || knee.k < 1)) return true;
-    if (code !== 'KeyE' || (!look && !knee)) return false;
+    if (code !== 'KeyE' || (!look && !knee) || (!knee && !act && !R.mine('repair'))) return false;
     if (act) return true;
     if (!look) {
       // Nothing under the dot: the next plain move, or up when all is done.
@@ -519,6 +529,7 @@ export function createRepair(R) {
       const say = {step: () => cap(s.open), back: () => cap(s.shut), power: () => cap(r.live ? W.open : W.shut), lock: () => `${cap(x.node.lock.open)}: ${act.i + 1} из ${lockNeed(x)}`, probe: () => `Щуп в гнезде ${act.which === 'a' ? 'А' : 'Б'}`, pull: () => `Вынуть: ${name}`, put: () => `Поставить: ${name}`, patch: () => 'Скрутка', swap: () => 'Новый узел целиком'}[what]?.() ?? '';
       return [say, bar];
     }
+    if (!knee && !R.mine('repair')) return null;
     if (!look) {
       if (!knee || knee.k < 1 || knee.out) return null;
       const r = caseOf(knee.x.id), q = r ? plan(knee.x, r) : null;
@@ -529,7 +540,7 @@ export function createRepair(R) {
     const name = (id) => low(x.units.get(id).u.name), W = node.power;
     switch (what) {
       case 'see': return [`E — осмотреть: ${low(m.name)}`, `исправность ${r.health} %`];
-      case 'wait': return r.test ? ['Идёт проверка', R.squares(clamp(1 - (r.test - now()) / T.test_s))] : ['Скрутка схватывается', `ещё ${Math.max(0, Math.ceil(r.patch - now()))} с`];
+      case 'wait': return r.guest ? [r.wait, knee ? 'шаг — встать' : ''] : r.test ? ['Идёт проверка', R.squares(clamp(1 - (r.test - now()) / T.test_s))] : ['Скрутка схватывается', `ещё ${Math.max(0, Math.ceil(r.patch - now()))} с`];
       case 'probe': { const q = m[look.which]; return [`Держите E — щуп в гнездо ${look.which === 'a' ? 'А' : 'Б'}`, r.live ? `${low(q.name)}, норма ${q.norm} ${q.unit}` : 'питание снято: прибор промолчит']; }
       case 'power': return [`Держите E — ${r.live ? W.open : W.shut}`, r.live ? 'снять питание' : 'вернуть питание'];
       case 'step': case 'back': {
@@ -627,15 +638,16 @@ export function createRepair(R) {
       // A spare vehicle that comes back as another one is drawn anew (vehicles.mjs): what hung on its old body is hung on the new one in the next step.
       if (!c || c.m.group !== x.body) { drop(x); continue; }
       if (x.pivot) stand(x.root, x.r.guest ? hubOf(x.pivot) : placeOn(nodes, c.kind, x.part, x.pivot));
+      if (x.r.guest && x.rig.def.stands) x.S.y = x.rig.def.stands.map(([a, b]) => groundAt(x, a, b)); // the corner goes up on the jack, the ground does not
       const p = lookSys(x), r = caseOf(x.id);
       x.d = Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]); x.speed = Math.abs(c.v ?? 0); x.vel = c.vel;
       if (r) { x.r = r; x.done = null; } else if (x.r.guest) { drop(x); continue; } else x.done ??= {t: g.t};
       if (x.d > 48 || (x.done && (x.d > 30 || g.t - x.done.t > 240))) { drop(x); continue; }
-      if (r && free && !act && x.d < 3.6 && x.speed < 0.5) candidates(x, r, cands);
+      if (r && free && !act && x.d < 3.6 && x.speed < 0.5 && (knee || faces(x.root.matrix, x.rig.def.flat, toCar(x, eye, V)))) candidates(x, r, cands);
       if (x.d < 3.4 && (r?.seen || x.done) && (knee ? knee.x === x : !best || x.d < best.d)) best = x;
       if (r && !r.guest && !r.patched && done(r) === 0) signs.step(x, r, dt, (q) => sysAt(x, q));
     }
-    if (cands.length) look = R.gaze(cands);
+    if (cands.length) look = R.gaze(cands, 'repair');
     // The tester goes with him from one mechanism to another.
     if (best && !best.r.guest && tester.node !== best.rig) { tester.hang(carOf(best).m.group, best.rig); R.sfx('nodeTester', {gain: 0.5, at: sysOf(best, tester.root.position)}); } else if ((!best || best.r.guest) && tester.node) tester.hang(null);
     cur = best;
