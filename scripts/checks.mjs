@@ -75,7 +75,7 @@ export const BOTS = {
   'route-aboard': {parts: {tank: 4, locker: 3, galley: 8, clamps: 3, bunk: 2, lean: 3, suits: 10, flight: 8}},
   'route-amends': {parts: {garage: 1, desk: 3, wrist: 3, board: 17}},
   'route-arms': {parts: {raid: 25, lane: 9, market: 7, throw: 11, armoury: 13, make: 17}},
-  'route-cargo': {parts: {gun: 4, hand: 8, yard: 15, give: 11, hard: 6, seal: 4, charge: 4, rack: 33, jobs: 49, bag: 117, cold: 115}},
+  'route-cargo': {parts: {gun: 4, hand: 8, yard: 15, give: 11, hard: 6, seal: 4, charge: 4, rack: 33, jobs: 140, bag: 117, cold: 115}},
   'route-caught': {parts: {showers: 28, office: 30, hall: 38, yard: 38, day: 52, road: 54, stash: 64, shaft: 67, patrol: 106}},
   'route-fight': {parts: {death: 5, pirate: 11, outpost: 20}, single: true},
   'route-forge': {parts: {texts: 3, stand: 5, range: 9, bench: 16, pistol: 4, fit: 4, arrive: 19, ship: 4, weapon: 10, module: 17, truck: 8, garage: 10, nodes: 18}},
