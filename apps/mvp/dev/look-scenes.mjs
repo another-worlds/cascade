@@ -47,6 +47,7 @@ function put(group, name, p, {env, people = true, yaw = 0, name: called = name, 
     m.renderOrder = 3; m.userData.noCast = true; m.userData.keep = true;
     root.add(m);
   }
+  const own = {};
   // Panes that belong to a room (the leaves of the train's doors) are hidden with it.
   for (const [room, list] of Object.entries(extra.own ?? {})) {
     if (hide.includes(room)) continue;
@@ -54,13 +55,15 @@ function put(group, name, p, {env, people = true, yaw = 0, name: called = name, 
     for (const q of list) s.quad(...q);
     const m = s.mesh(glass(), `look:${name}:${room}`);
     m.renderOrder = 3; m.userData.noCast = true; m.userData.keep = true;
-    root.add(m);
+    root.add(m); own[room] = m;
   }
   const crowd = people && (extra.stand.length || extra.strolls.length)
     ? makePeople({stand: extra.stand.map((q) => q.map((v) => v ?? undefined)), walk: extra.strolls}, root, {light: (x, y, z) => kit.light(x, y, z)}) : null;
   const walk = {name: called, at: p.slice(), yaw, walk: extra.walk};
   return {
     root, kit, walk,
+    /** A room of the kit that comes and goes: the leaves of a door. */
+    show(room, on) { for (const r of kit.rooms) if (r.name === room && !!r.moved === on) { r.moved = !on; r.mesh.visible = on; } if (own[room]) own[room].visible = on; },
     move(q, y = walk.yaw) { root.position.set(...q); root.rotation.y = y; walk.at = q.slice(); walk.yaw = y; },
     see(dt, t, eye) { const e = local(walk, eye); kit.update(dt, e); crowd?.update(t, e); },
   };
@@ -119,7 +122,149 @@ function ringPart(group, id, a, b, o) {
   return {list: [...list, ...rafts.map((q) => q.s)], go};
 }
 
+// ---- the local lines (models/look_mono.py): the ways 5 m off the middle, at a stop 10.14 m; the straight piece of a stop is 36 m each way
+const WAY = {away: 5, stop: 10.14, half: 36, fan: 72, span: 48};
+const wayZ = (x) => { const f = Math.min(1, Math.max(0, (Math.abs(x) - WAY.half) / WAY.fan)); return WAY.away + (WAY.stop - WAY.away) * (1 - f * f * (3 - 2 * f)); };
+
+/** There and back: `stay` seconds at 0, a ride of `dist` metres, `away` seconds there, the ride back. {x, still}; still: 0 at home, 1 there, -1 on the way. */
+function trip({dist, v, a, stay, away, from = 0}) {
+  const up = v / a, L = v * up, ride = dist > L ? 2 * up + (dist - L) / v : 2 * Math.sqrt(dist / a), T = stay + away + 2 * ride;
+  const go = (u) => { const h = Math.min(up, ride / 2); if (u < h) return a * u * u / 2; if (u > ride - h) return dist - a * (ride - u) ** 2 / 2; return a * h * h / 2 + v * (u - h); };
+  return (t) => {
+    const u = (((t + from) % T) + T) % T;
+    if (u < stay) return {x: 0, still: 0};
+    if (u < stay + ride) return {x: go(u - stay), still: -1};
+    if (u < stay + ride + away) return {x: dist, still: 1};
+    return {x: dist - go(u - stay - ride - away), still: -1};
+  };
+}
+
+/** Lights of what flies far away: from a kilometre on a shuttle is a point of light, no hull (Alex, 24.12). */
+function farLights(group, n) {
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const m = new THREE.Points(g, new THREE.PointsMaterial({size: 3.2, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false}));
+  m.name = 'look:far-lights'; m.frustumCulled = false; m.userData.noCast = true; m.userData.keep = true;
+  group.add(m);
+  // Three roads in the sky, 100 to 150 m over the roofs; on each they go one after another both ways.
+  const R = Array.from({length: n}, (_, i) => ({a: i * 2.399, r: 1150 + 130 * (i % 9), y: 105 + 14 * (i % 5), s: (i % 2 ? 1 : -1) * 45, k: i}));
+  return (t) => {
+    R.forEach((q, i) => {
+      const w = q.a + q.s * t / q.r;
+      pos.set(at(q.r * Math.cos(w), q.y, q.r * Math.sin(w)), i * 3);
+      const on = 0.75 + 0.25 * Math.sin(t * 5 + q.k * 1.7);
+      col.set(i % 2 ? [1.0 * on, 0.72 * on, 0.38 * on] : [0.9 * on, 0.95 * on, 1.0 * on], i * 3);
+    });
+    g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true;
+  };
+}
+
+/** A car of the way s (+1, -1) at x: on the bend it looks along it. */
+function carAt(car, x, s) {
+  const d = (wayZ(x + 2) - wayZ(x - 2)) / 4 * s;
+  car.move(at(x, 0, s * wayZ(x)), (s > 0 ? 0 : Math.PI) - Math.atan(d));
+}
+
 export const SCENES = {
+  stop: {
+    name: 'Остановка на опоре',
+    text: '<p><b>Что это.</b> Та же нога, что держит путь, только толстая. Она проходит сквозь крышу цеха. Наверху остров, вагоны висят с двух сторон. Под полом острова принимают ящики, за стеклом на западной стороне ходят два лифта.</p><p><b>Образец.</b> Станция CityFlight в Area18 (Star Citizen): светлое тело из плит разной глубины. Силуэт: башня Torre de Jaume I в Барселоне.</p><p><b>Пройти самому.</b> Кликни и иди (WASD). Дождись вагона, войди, он отвезёт на 200 м и вернёт. Лифт у стены «ЦЕХ 14» сам везёт вниз на галерею цеха.</p>',
+    views: [
+      {name: 'три четверти', eye: at(40, 9, 46), to: at(-2, -3, 0), fov: 52, fly: true},
+      {name: 'снизу, с крыш', eye: at(-34, -20, 42), to: at(0, -1, 0), fov: 58, fly: true},
+      {name: 'вся остановка и цех', eye: at(-92, 10, 104), to: at(-2, -22, 0), fov: 50, fly: true},
+      {name: 'край острова', on: 'isle', eye: [-6.1, 1.65, 3.7], to: [4, 1.4, 5.6], fov: 74},
+      {name: 'восточный край', on: 'isle', eye: [5.6, 1.65, 4.4], to: [12, 1.2, .4], fov: 74},
+      {name: 'из лифта на остров', on: 'isle', eye: [-3.1, 1.65, 2.75], to: [1.6, 1.35, 7.5], fov: 78},
+      {name: 'где ждут', on: 'isle', eye: [-6.7, 1.65, 1.5], to: [-13.6, 1.0, -.3], fov: 74},
+      {name: 'груз под полом', on: 'isle', eye: [6.9, -1.75, 1.9], to: [-2, -2.35, .4], fov: 74},
+      {name: 'в лифте', on: 'lift1', eye: [.62, 1.65, .5], to: [-9, -1.6, -2.4], fov: 84, t: 22},
+      {name: 'галерея цеха', on: 'works', eye: [-5.7, -34.35, 5.0], to: [-16.5, -39.2, 0], fov: 74},
+      {name: 'пол цеха', on: 'works', eye: [10.6, -44.35, 6.6], to: [-9, -41.5, -5], fov: 74},
+      {name: 'из цеха вверх', on: 'works', eye: [12, -44.35, 7.6], to: [-2, -20, -1], fov: 80},
+      {name: 'против света', eye: at(-30, 6, -50), to: at(0, -3, 0), fov: 52, fly: true},
+      {name: 'издали', eye: at(250, 34, 150), to: at(0, -14, 0), fov: 40, fly: true},
+    ],
+    build(group, o) {
+      const isle = put(group, 'isle', at(0, 0, 0), o), works = put(group, 'works', at(0, 0, 0), o), cars = [put(group, 'car', at(0, 0, WAY.stop), {...o, name: 'car1'}), put(group, 'car', at(0, 0, -WAY.stop), {...o, name: 'car2', yaw: Math.PI})];
+      const lifts = LOOK.lift ? [put(group, 'lift', at(-3.1, 0, 1.2), {...o, name: 'lift1'}), put(group, 'lift', at(-3.1, -36, -1.2), {...o, name: 'lift2'})] : [];
+      const ways = [put(group, 'fan', at(WAY.half, 0, 0), o), put(group, 'fan', at(-WAY.half, 0, 0), {...o, yaw: Math.PI}), ...[0, 1, 2, 3].flatMap((i) => [1, -1].map((e) => put(group, 'mono', at(e * (WAY.half + WAY.fan + 24 + 48 * i), 0, 0), o)))];
+      const run1 = trip({dist: 215, v: 15, a: 1.2, stay: 40, away: 14}), run2 = trip({dist: 215, v: 15, a: 1.2, stay: 30, away: 26, from: 118}), ride = [trip({dist: 36, v: 2.8, a: .9, stay: 16, away: 14}), trip({dist: 36, v: 2.8, a: .9, stay: 16, away: 14, from: 38})];
+      return scene([cars[0], cars[1], ...lifts, isle, works, ...ways], (dt, t) => {
+        [run1(t), run2(t)].forEach((q, i) => {
+          // Each way has its own side of the island; the doors on that side open only while a car stands.
+          const s = i ? -1 : 1, open = q.still === 0;
+          carAt(cars[i], q.x * s, s); cars[i].show('shut-', !open); isle.show(i ? 'shut-' : 'shut+', !open);
+        });
+        lifts.forEach((l, i) => {
+          const q = ride[i](t), s = i ? '-' : '+';
+          l.move(at(-3.1, -q.x, i ? -1.2 : 1.2)); l.show(`shut${s}`, q.still < 0);
+          isle.show(`lift${s}`, q.still !== 0); works.show(`lift${s}`, q.still !== 1);
+        });
+      });
+    },
+  },
+  shuttle: {
+    name: 'Челнок смены',
+    text: '<p><b>Что это.</b> Челнок возит бригаду к дальнему заводу. Посередине тёмные ворота с дверями на оба борта, спереди и сзади ряды лицом друг к другу, на корме два ящика города. Он садится в яму над решёткой, поэтому в дверь входят без ступени.</p><p><b>Образец.</b> Orison Transit Shuttle (Star Citizen, CIG): светлая оболочка поверх тёмного брюха. Нос: Genesis Starliner. Кресла: Valkyrie.</p><p><b>Полететь самому.</b> Кликни, войди с причала и подожди: челнок облетит круг над Расколом и вернётся. Дальние челноки только огни, как решил Лёша.</p>',
+    views: [
+      {name: 'три четверти', eye: at(20, 6, 21), to: at(0, .6, 0), fov: 50, fly: true},
+      {name: 'борт', eye: at(1.5, 3.2, 13.1), to: at(.2, .7, 0), fov: 78, fly: true},
+      {name: 'нос в лицо', eye: at(26, 2.2, 5), to: at(4, .7, 0), fov: 42, fly: true},
+      {name: 'корма', eye: at(-20, 4.4, 14), to: at(-3, .6, 0), fov: 50, fly: true},
+      {name: 'бригада ждёт', on: 'pad', eye: [6.8, 1.65, 12.1], to: [-1.6, 1.3, 3.2], fov: 72},
+      {name: 'причал к двери', on: 'pad', eye: [-1.1, 1.65, 8.2], to: [.4, 1.2, 0], fov: 74},
+      {name: 'внутри, от двери', on: 'ferry', eye: [-1.3, 1.65, 1.5], to: [5, 1.2, 1.2], fov: 78},
+      {name: 'внутри, между рядами', on: 'ferry', eye: [-4.5, 1.65, -1.5], to: [3, 1.0, -1.6], fov: 76},
+      {name: 'место пилота', on: 'ferry', eye: [5.25, 1.65, .7], to: [9.5, .9, -.4], fov: 80},
+      {name: 'в полёте', on: 'ferry', eye: [15, -5.5, 21], to: [0, .4, 0], fov: 50, fly: true, t: 62},
+      {name: 'в полёте сзади', on: 'ferry', eye: [-24, 7, 15], to: [2, 0, 0], fov: 52, fly: true, t: 78},
+      {name: 'крыша завода', eye: at(48, 30, 56), to: at(-6, -3, 0), fov: 52, fly: true},
+      {name: 'против света', eye: at(16, 7, -26), to: at(0, 0, 0), fov: 52, fly: true},
+      {name: 'издали, с огнями', eye: at(-150, 60, 210), to: at(30, 26, -60), fov: 60, fly: true},
+    ],
+    build(group, o) {
+      const pad = put(group, 'pad', at(0, 0, 0), o), one = put(group, 'ferry', at(0, 0, 0), o), two = put(group, 'ferry', at(0, 60, 0), {...o, name: 'ferry2'}), lights = farLights(group, 34);
+      // Up from the pit, a wide round over the rift, down again: 1 150 m at up to 24 m/s.
+      const C = new THREE.CatmullRomCurve3([[0, 0, 0], [0, 7, 0], [6, 22, 0], [60, 38, 6], [170, 50, 40], [280, 58, 20], [300, 62, -70], [200, 62, -112], [40, 60, -118], [-140, 56, -112], [-250, 50, -60], [-250, 44, 40], [-150, 36, 66], [-50, 26, 30], [-8, 18, 2], [0, 7, 0], [0, 0, 0]].map((p) => new THREE.Vector3(...p)), false, 'centripetal');
+      const L = C.getLength(), f = trip({dist: L, v: 24, a: 1.4, stay: 45, away: 0}), g = run(-260, 34, 1900), e = new THREE.Vector3(), d = new THREE.Vector3();
+      const lamp = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3)), new THREE.PointsMaterial({size: 4, sizeAttenuation: false, color: 0xffc070, fog: false, transparent: true, depthWrite: false}));
+      lamp.frustumCulled = false; lamp.userData.noCast = true; lamp.userData.keep = true; group.add(lamp);
+      return scene([one, two, pad], (dt, t, eye) => {
+        const q = f(t % (45 + (L - 24 * 24 / 1.4) / 24 + 2 * 24 / 1.4)), u = Math.min(1, q.x / L);
+        C.getPointAt(u, e); C.getTangentAt(u, d);
+        // Near the pit it keeps its nose along the pit, in the air it looks where it flies.
+        const yaw = Math.min(1, Math.max(0, (e.y - 14) / 14)) * (Math.hypot(d.x, d.z) > 0.05 ? Math.atan2(-d.z, d.x) : 0);
+        one.move(at(e.x, e.y, e.z), yaw);
+        for (const s of ['shut+', 'shut-']) one.show(s, q.still !== 0);
+        const x2 = g(t), p2 = at(x2 + 330, 34 + 26 * Math.cos(x2 / 700), 62), far = Math.hypot(p2[0] - eye[0], p2[1] - eye[1], p2[2] - eye[2]) > 1000;
+        two.move(p2, 0); two.root.visible = !far; lamp.visible = far;
+        lamp.geometry.attributes.position.setXYZ(0, ...p2); lamp.geometry.attributes.position.needsUpdate = true;
+        lights(t);
+      });
+    },
+  },
+  car: {
+    name: 'Местный вагон',
+    text: '<p><b>Что это.</b> Вагон местной линии: посередине тёмные ворота с двумя дверями на борт, под ними два ящика города, по бокам две светлые комнаты. 148 человек, раз в 90 секунд.</p><p><b>Образец.</b> CityFlight в Area18: короткая машина из крупных светлых рам и тёмного стекла. Как висит, взято у подвесной дороги в Дортмунде.</p><p><b>Путь.</b> Две тонкие балки рядом, вагон держится в щели балки. Кольцо узнаётся по путям один под другим, местная линия по путям рядом.</p>',
+    views: [
+      {name: 'борт на солнце', eye: at(6, 2, 27), to: at(0, 1.2, 0), fov: 50, fly: true},
+      {name: 'три четверти', eye: at(17, 4, 17), to: at(1, 1, 4), fov: 50, fly: true},
+      {name: 'три четверти снизу', eye: at(16, -7, 17), to: at(0, .8, 4), fov: 52, fly: true},
+      {name: 'нос в лицо', eye: at(24, 1.8, 7), to: at(4, 1.2, 4.6), fov: 40, fly: true},
+      {name: 'ворота вблизи', eye: at(-4.5, 2.2, 15), to: at(.4, .9, 7), fov: 56, fly: true},
+      {name: 'против света', eye: at(-15, 5, -24), to: at(0, 1.6, 0), fov: 50, fly: true},
+      {name: 'издали', eye: at(150, 26, 95), to: at(0, -10, 0), fov: 45, fly: true},
+      {name: 'в воротах', on: 'car', eye: [-2.6, 1.65, 1.9], to: [3.2, 1.2, -1.2], fov: 78},
+      {name: 'комната с лавками', on: 'car', eye: [3.4, 1.65, .3], to: [8, 1.0, 0], fov: 80},
+      {name: 'стоячая комната', on: 'car', eye: [-3.4, 1.65, .5], to: [-8, .9, -.5], fov: 80},
+      {name: 'в окно пола', on: 'car', eye: [.9, 1.65, .4], to: [0, -.5, 1.3], fov: 74},
+    ],
+    build(group, o) {
+      const L = 48 * 11, f = run(-150, -22, L), two = put(group, 'car', at(0, 0, -WAY.away), {...o, name: 'car2', yaw: Math.PI});
+      return scene([put(group, 'car', at(0, 0, WAY.away), o), two, ...[-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map((i) => put(group, 'mono', at(i * 48 - 24, 0, 0), o))], (dt, t) => two.move(at(f(t), 0, -WAY.away)));
+    },
+  },
   rooms: {
     name: 'Поезд, версия 3 · ворота и комнаты',
     text: '<p><b>Что изменилось.</b> Трое тёмных ворот держат поезд, в них двери, лестницы и груз. Между ними восемь сменных комнат, и у каждой свой борт: чайная, зал в два этажа, комнаты с дверью, лавки, смотровая.</p><p><b>Образец.</b> CityFlight в Area18: светлый корпус крупными кусками на тёмной машине.</p><p><b>Путь.</b> Опора стоит с одной стороны, рука толще у ноги. Сторона к Расколу открыта вся.</p><p><b>Трюм.</b> Под каждыми воротами шесть ящиков города ходят по кольцу к люку.</p>',

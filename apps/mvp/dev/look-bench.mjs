@@ -68,6 +68,8 @@ function look(i) {
   eye.fly = !!v.fly || !floorAt(eye.p);
   view.setFov(v.fov ?? 75);
 }
+/** A view of something that moves names its moment: the sample goes on from there. */
+function go(i) { const v = S.views[i]; if (v?.t !== undefined) { t = v.t; sample.update(0, t, eye.p); } look(i); }
 
 const keys = new Set();
 function move(dt) {
@@ -115,7 +117,7 @@ $('name').textContent = S.name;
 $('text').innerHTML = S.text;
 $('views').innerHTML = S.views.map((v, i) => `<button data-i="${i}">${i + 1} · ${v.name}</button>`).join('');
 $('scenes').innerHTML = Object.entries(SCENES).map(([k, s]) => `<a class="${k === name ? 'on' : ''}" href="?scene=${k}">${s.name}</a>`).join('');
-$('views').addEventListener('click', (e) => { const i = e.target.dataset?.i; if (i !== undefined) look(Number(i)); });
+$('views').addEventListener('click', (e) => { const i = e.target.dataset?.i; if (i !== undefined) go(Number(i)); });
 $('wait').remove();
 if (FIXED) document.body.classList.add('bare');
 
@@ -132,7 +134,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   keys.add(e.code);
   const n = /^Digit([1-9])$/.exec(e.code);
-  if (n && S.views[n[1] - 1]) look(n[1] - 1);
+  if (n && S.views[n[1] - 1]) go(n[1] - 1);
   if (e.code === 'KeyF') { eye.fly = !eye.fly; if (!eye.fly && !floorAt(eye.p)) look(0); }
   if (e.code === 'KeyC') setCity(!around);
   if (e.code === 'KeyL') view.setLite(!view.lite);
@@ -143,7 +145,7 @@ addEventListener('blur', () => keys.clear());
 
 window.look = {
   view, sample, eye, SCENES, setCity, stand, city,
-  go: look,
+  go,
   at(p, to, fov) { eye.p = p.slice(); const d = to.map((c, k) => c - p[k]), l = Math.hypot(...d); eye.yaw = Math.atan2(-d[0], -d[2]); eye.pitch = Math.asin(d[1] / l); eye.fly = true; eye.on = null; if (fov) view.setFov(fov); },
   /** Frames until the ground under the picture is fine, then one to look at. */
   shoot(n = 6, dt = 0.05) { const keep = eye.fly; eye.fly = true; for (let i = 0; i < n; i++) { const on = eye.on; step(i ? 0 : dt, 400); eye.on = on; } eye.fly = keep; view.render(); return view.stats(); },
