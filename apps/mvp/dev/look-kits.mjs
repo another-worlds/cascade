@@ -1,4 +1,16 @@
 // The files of the samples (models/make_look.py) for dev/look-bench.mjs.
+import roomsParts from '../models/look-rooms_parts.bin';
+import roomsLight from '../models/look-rooms_light.webp';
+import roomsHead from '../models/look-rooms_parts.json';
+import roomsExtra from '../models/look_rooms.json';
+import legParts from '../models/look-leg_parts.bin';
+import legLight from '../models/look-leg_light.webp';
+import legHead from '../models/look-leg_parts.json';
+import legExtra from '../models/look_leg.json';
+import berthParts from '../models/look-berth_parts.bin';
+import berthLight from '../models/look-berth_light.webp';
+import berthHead from '../models/look-berth_parts.json';
+import berthExtra from '../models/look_berth.json';
 import trainParts from '../models/look-train_parts.bin';
 import trainLight from '../models/look-train_light.webp';
 import trainHead from '../models/look-train_parts.json';
@@ -37,6 +49,9 @@ import stepsHead from '../models/look-steps_parts.json';
 import stepsExtra from '../models/look_steps.json';
 
 export const LOOK = {
+  rooms: {files: [roomsParts, roomsLight, roomsHead], extra: roomsExtra},
+  leg: {files: [legParts, legLight, legHead], extra: legExtra},
+  berth: {files: [berthParts, berthLight, berthHead], extra: berthExtra},
   train: {files: [trainParts, trainLight, trainHead], extra: trainExtra},
   spine: {files: [spineParts, spineLight, spineHead], extra: spineExtra},
   port: {files: [portParts, portLight, portHead], extra: portExtra},
