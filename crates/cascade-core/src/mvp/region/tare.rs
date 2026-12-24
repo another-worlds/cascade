@@ -1291,7 +1291,7 @@ impl World {
     // ----- the debugger's starts -----
 
     /// A crate of a good that belongs to the player.
-    fn tare_own(&mut self, good: &str, loc: Loc) -> String {
+    pub(crate) fn tare_own(&mut self, good: &str, loc: Loc) -> String {
         let id = self.trade_crate_yard(good, "player", loc);
         if let Some(i) = self.econ.item_mut(&id) {
             i.contract = None;

@@ -2,6 +2,7 @@
 //! hands do it (the cooling; every other machine goes the same way in
 //! nodes/tests.rs): the case is carried, nothing works without it, the adviser
 //! weighs what it is told, and a healthy machine opens like a broken one.
+use super::super::super::economy::Loc;
 use super::*;
 
 /// A person at the left side of a rover far from every workshop.
@@ -474,6 +475,17 @@ fn the_case_stands_on_the_vehicle() {
             .contains("съедет")
     );
     m.no("diag_stand", on(&m.id.clone(), [0.0, 0.94, -1.9], &level));
+    // Not into the crate in that cell; the crate goes to another vehicle.
+    let cell = |car: &str| Loc::Car {
+        car: car.into(),
+        cell: 0,
+    };
+    let crate_ = m.w.tare_own("modules", cell(&m.id));
+    assert!(
+        m.no("diag_stand", on(&m.id.clone(), bed, &level))
+            .contains("занято")
+    );
+    m.w.move_item(&crate_, cell("v_truck2"));
     m.yes("diag_stand", on(&m.id.clone(), bed, &level));
     m.yes("diag_open", json!({"kit": kit, "on": true, "legs": false}));
     let t = m.w.thing(&kit).unwrap();
