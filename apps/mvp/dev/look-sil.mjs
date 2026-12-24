@@ -65,7 +65,7 @@ export function cityOf(name, place) {
   const world = (i, j) => { const a = (i - N / 2) * C, b = (j - N / 2) * C; return [ct * a + st * b, -st * a + ct * b]; };
   const h2 = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
   const noise = (x, z) => { const a = Math.floor(x), b = Math.floor(z), f = x - a, g = z - b, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (h2(a, b) * (1 - u) + h2(a + 1, b) * u) * (1 - v) + (h2(a, b + 1) * (1 - u) + h2(a + 1, b + 1) * u) * v; };
-  const EDGE = [54, 40];
+  const EDGE = [44, 7];
   const edge = (x, z) => 7600 + 3900 * noise(x / 2600 + EDGE[0], z / 2600 + EDGE[1]) + 2600 * Math.exp(-Math.max(0, bed(x, z)) / 900);
   const rim = (x, z) => Math.min(11200, edge(x, z)) - Math.hypot(x, z);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -92,8 +92,8 @@ export function cityOf(name, place) {
   }
   // Smoke: each flue that stands in the list; over the forges a trail some kilometres long, in steps down the wind.
   const plume = [];
-  for (const [n, x, z, yaw, s, sy] of [...V.mids, ...STACKS]) for (const [lx, h, lz] of FLUES[n] ?? []) { const c = Math.cos(yaw), q = Math.sin(yaw), X = x + (c * lx + q * lz) * s, Z = z + (c * lz - q * lx) * s; for (const [d, r] of [[0, 34], [1, 74]]) plume.push([X - 60 * d, Y - drop(x, z) + h * sy + 14 + 130 * d, Z + 30 * d, r, 1]); }
-  if (V.plume) for (const [n, x, z, , , sy] of V.lead) { const q = n === 'c_lead' ? 1 : .6; for (let i = 0; i < 9; i++) plume.push([x - 48 * q * i ** 1.75, Y + {c_lead: 1985, c_two: 1080, c_three: 830}[n] * sy + 175 * q * i ** .8, z + 26 * q * i ** 1.6, (110 + 74 * i) * q, 1]); }
+  for (const [n, x, z, yaw, s, sy] of [...V.mids, ...STACKS]) for (const [lx, h, lz] of FLUES[n] ?? []) { const c = Math.cos(yaw), q = Math.sin(yaw), X = x + (c * lx + q * lz) * s, Z = z + (c * lz - q * lx) * s; for (const [d, r] of [[0, 32], [.7, 58], [1.7, 96]]) plume.push([X + 95 * d, Y - drop(x, z) + h * sy + 14 + 105 * d, Z + 40 * d, r, 1]); }
+  if (V.plume) for (const [n, x, z, , , sy] of V.lead) { const q = n === 'c_lead' ? 1 : .6; for (let i = 0; i < 12; i++) plume.push([x + 60 * q * i ** 1.8, Y + {c_lead: 1985, c_two: 1080, c_three: 830}[n] * sy + 175 * q * i ** .8, z + 26 * q * i ** 1.6, (100 + 60 * i) * q, 1]); }
   return {keep, sil, plume};
 }
 
