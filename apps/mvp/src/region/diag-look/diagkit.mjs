@@ -1,12 +1,11 @@
-// How the diagnostic case and its box on the vehicle look (diag/kit.mjs and
-// diag/box.mjs are how they move). Each function draws one node of
+// How the diagnostic case looks (diag/kit.mjs is how it moves); its place in the
+// cabin is in cabin.mjs. Each function draws one node of
 // docs/tasks/2026-12-24-cooler-and-kit-parts.md into a Kit, in the node's own
 // frame: the places, the sizes and the handles are the list's. Drawn after the
 // hand tool carrier of Apollo (a table on thin legs, the tools round it) and
-// the hard cases of a field crew; the box is a tool crib of an air base: the
-// shape of what belongs there is painted on its wall, so an empty one is seen.
-import {THREE, PI, slab, plateOf, heads, handle, lathe, cyl, ring, tube, pull} from '../nodes/common.mjs';
-import {L, bar, corner, words} from './paint.mjs';
+// the hard cases of a field crew.
+import {THREE, PI, handle, lathe, cyl, ring} from '../nodes/common.mjs';
+import {L, bar, words} from './paint.mjs';
 
 const W = 0.46, D = 0.33, DECK = 0.0705, LID = 0.04, HW = W / 2, HD = D / 2;
 const NEST = [-0.14, 0, 0.14], NEST_Z = -0.086, WAND = [[-0.186, 'yellow'], [-0.146, 'sky']], ROLL = [-0.062, 0.084], CORD = [[0.07, 'yellow'], [0.16, 'sky']], CORD_Z = 0.08, FOOT = [[-0.17, 0.10], [0.17, 0.10], [0, -0.13]];
@@ -20,11 +19,12 @@ export function kit_lower(k) {
   handle(k, [-0.06, 0.04, HD], [0.06, 0.04, HD], 0.032, 0.009, L.orange, L.cast);
   for (const s of [-1, 1]) {
     bar(k, [s * 0.14, 0.03, HD - 0.002], [s * 0.18, DECK - 0.004, HD + 0.006], L.steel, 0.002);
-    for (const z of [-1, 1]) bar(k, [s * 0.078, 0.014, z * (HD - 0.002)], [s * 0.130, 0.052, z * (HD + 0.0018)], L.shell2, 0.002);
+    bar(k, [s * 0.078, 0.014, -HD + 0.002], [s * 0.130, 0.052, -HD - 0.0018], L.shell2, 0.002);
     // The ends: a ribbed grip.
     bar(k, [s * (HW - 0.002), 0.014, -0.085], [s * (HW + 0.0012), 0.058, 0.085], L.shell2, 0.002); for (let i = 0; i < 8; i++) bar(k, [s * HW, 0.019, -0.076 + i * 0.0206], [s * (HW + 0.0026), 0.053, -0.066 + i * 0.0206], L.cast, 0.001);
   }
   k.mark(words('ДИАГНОСТИКА', 0.112, 0.0155, '#24505f', '#eef5f7', {weight: 800}), 0.112, 0.0155, [0, 0.0162, HD + 0.0018]);
+  k.mark(words('5,2 КГ', 0.042, 0.0135, '#b9c2c8', '#2b3339'), 0.042, 0.0135, [0.102, 0.022, HD + 0.0004]);
   for (const [x, z] of FOOT) k.add(ring(0.0125, 0.021, 0.006, 0.001, 26), L.cast, {p: [x, 0, z]});
   // The deck: foam in a steel rim.
   const y = DECK, on = (x0, z0, x1, z1, h, paint, b = 0.0008, from = y - 0.003) => k.box([x0, from, z0], [x1, y + h, z1], paint, b);
@@ -88,47 +88,4 @@ export const probe_a = probe('yellow'), probe_b = probe('sky');
 export function tape(k) {
   k.add(ring(0.0196, 0.043, 0.026, 0.0025, 40), L.shell2); for (const r of [0.027, 0.032, 0.037]) k.add(ring(r, r + 0.0011, 0.0266, 0.0002, 36), L.gun, {p: [0, -0.0003, 0]});
   k.add(ring(0.0165, 0.0198, 0.028, 0.001, 30), L.orange, {p: [0, -0.001, 0]}); k.box([0.018, 0.003, 0.0398], [0.030, 0.023, 0.0415], L.steel, 0.0006);
-}
-
-// ---------- the box on the vehicle: zero in the middle of its underside, +z out of the vehicle ----------
-
-const WALL = 0.012;
-/** What a box stands on. On the rover it is the side board of the bed: its top is 0.165 under the box, 0.06 thick, its middle 0.03 behind the box's own. */
-const ROVER = {x: 0.2, y: -0.165, z: -0.03, half: 0.0305};
-export function box_shell(k, [len, h, d], feet = ROVER) {
-  const x = len / 2, z = d / 2, back = -z + WALL;
-  if (feet) for (const s of [-1, 1]) { // two posts, each with a clamp over the board and a gusset to the front
-    const X = s * feet.x, {y, z: m, half: q} = feet, at = (y0, z0, y1, z1, w, paint, b = 0.002) => k.box([X - w, y0, z0], [X + w, y1, z1], paint, b);
-    at(-0.010, -z + 0.006, 0.004, z - 0.012, 0.028, L.cast); at(y + 0.006, m - 0.014, -0.004, m + 0.014, 0.022, L.cast);
-    at(y - 0.002, m - q - 0.010, y + 0.014, m + q + 0.010, 0.030, L.cast, 0.003); for (const t of [-1, 1]) at(y - 0.032, t < 0 ? m - q - 0.010 : m + q, y + 0.004, t < 0 ? m - q : m + q + 0.010, 0.030, L.cast);
-    k.add(pull([[0, 0], [0, -0.075], [0.012, -0.075], [0.085, -0.012], [0.085, 0]], 0.008, 0.001), L.cast, {p: [X, -0.006, m + 0.012], r: [0, -PI / 2, 0]});
-    for (const v of [-0.030, y + 0.024]) k.z([[0, 0], [0.007, 0], [0.007, 0.003], [0.0056, 0.0042], [0, 0.0042]], L.steel, m + 0.0135, [X + 0.013, v], 6);
-  }
-  k.box([-x, 0, -z], [x, h, back], L.frame, 0.003); k.box([-x, 0, -z], [x, WALL, z], L.frame, 0.003); k.box([-x, h - WALL, -z], [x, h, z - 0.004], L.frame, 0.003);
-  for (const s of [-1, 1]) {
-    bar(k, [s * x, 0, -z], [s * (x - WALL), h, z], L.frame, 0.003);
-    for (let i = 0; i < 5; i++) bar(k, [s * (x - 0.001), 0.10 + i * 0.045, -z + 0.03], [s * (x + 0.0015), 0.122 + i * 0.045, z - 0.035], L.cast, 0.001);
-    bar(k, [s * (x - 0.0128), WALL, back], [s * (x - 0.0115), h - WALL, z - 0.008], L.primer, 0.0003);
-    // The feet of the case stand on rubber, its corners go between two guides.
-    bar(k, [s * 0.138, WALL, back], [s * 0.162, WALL + 0.012, z - 0.03], L.gum, 0.002); bar(k, [s * 0.240, WALL, back], [s * 0.252, 0.075, z - 0.045], L.cast, 0.003);
-    for (const y of [0.032, h - 0.032]) k.x([[0, 0], [0.0075, 0], [0.0075, 0.0025], [0, 0.0025]], L.steel, s > 0 ? x - 0.0005 : -x - 0.002, [y, -z + 0.018], 6);
-  }
-  // Inside: primer, on the back wall the shape of the case with its handle up.
-  k.box([-x + WALL, WALL, back - 0.0005], [x - WALL, h - WALL, back + 0.0010], L.primer, 0.0003); k.box([-x + WALL, h - WALL - 0.0012, back], [x - WALL, h - WALL + 0.0005, z - 0.010], L.primer2, 0.0003); k.box([-x + WALL, WALL - 0.0005, back], [x - WALL, WALL + 0.0010, z - 0.004], L.primer2, 0.0003);
-  slab(k, plateOf(HW * 2, D, 0.02, 0, 0.026 + HD), back + 0.0006, back + 0.0020, L.petrol, 0.0003); slab(k, plateOf(0.15, 0.036, 0.012, 0, 0.026 + D + 0.015), back + 0.0006, back + 0.0020, L.petrol, 0.0003, [plateOf(0.114, 0.017, 0.006, 0, 0.026 + D + 0.0125)]);
-  k.mark(words('КЕЙСА НЕТ', 0.27, 0.056, '#24505f', '#ffd08a', {weight: 800}), 0.27, 0.056, [0, 0.026 + HD, back + 0.0024]);
-  for (const s of [-1, 1]) for (const y of [0.075, 0.310]) k.z([[0, 0], [0.018, 0], [0.018, 0.009], [0.014, 0.012], [0, 0.012]], L.gum, back, [s * 0.185, y], 22); // what stops the case
-  k.box([-0.2, h - WALL - 0.007, 0.030], [0.2, h - WALL - 0.001, 0.040], L.light, 0.001);
-}
-/** The door, zero on its hinge at the top, it hangs along −y. */
-export function box_door(k, [len, h]) {
-  const x = len / 2, y0 = -h + 0.006;
-  slab(k, plateOf(len - 0.004, h - 0.006, 0.022, 0, y0 / 2), 0, 0.014, L.frame, 0.004); slab(k, plateOf(len - 0.09, h - 0.172, 0.016, 0, -0.05 - (h - 0.172) / 2), 0.012, 0.018, L.paint, 0.002);
-  for (const s of [-1, 1]) for (const t of [-1, 1]) corner(k, s * (x - 0.001), t > 0 ? -0.001 : y0 - 0.001, s, t, 0.058, 0.002, 0.0195, 0.024);
-  const mid = -h * 0.42;
-  bar(k, [-x + 0.047, mid - 0.036, 0.017], [x - 0.047, mid + 0.036, 0.0188], L.petrol, 0.0006); k.mark(words('ДИАГНОСТИКА', 0.31, 0.048, '#24505f', '#ffffff', {weight: 800}), 0.31, 0.048, [0, mid, 0.0191]);
-  handle(k, [-0.05, -h + 0.055, 0.014], [0.05, -h + 0.055, 0.014], 0.028, 0.008, L.orange, L.cast);
-  for (const s of [-1, 1]) { k.x([[0, 0], [0.008, 0], [0.008, 0.08], [0, 0.08]], L.steel, s * 0.19 - 0.04, [-0.001, 0.004], 16); bar(k, [s * 0.15, -h + 0.036, 0.013], [s * 0.19, -h + 0.074, 0.020], L.cast, 0.003); bar(k, [s * 0.160, -h + 0.048, 0.0195], [s * 0.180, -h + 0.062, 0.0225], L.steel, 0.001); }
-  // Its back is over the head when it is open.
-  slab(k, plateOf(len - 0.05, h - 0.055, 0.02, 0, y0 / 2), -0.0015, 0.001, L.primer, 0.0005); for (const s of [-1, 1]) bar(k, [s * 0.12, y0 + 0.05, -0.003], [s * 0.132, -0.05, 0], L.primer2, 0.001);
 }
