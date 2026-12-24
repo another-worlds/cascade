@@ -9,6 +9,7 @@ short note marked «закрыто».
 
 | Brief | For | Status |
 | --- | --- | --- |
+| [2026-12-24-reading-trial.md](2026-12-24-reading-trial.md) | Claude (the gameplay session and the documents auditor): a one-day trial of the reading rules: what came from `main`, the numbers before, when it succeeds, when it is rolled back (Russian) | open, 2026-12-24; begins after the current piece of the gameplay session |
 | [2026-12-24-stories-after-play.md](2026-12-24-stories-after-play.md) | Claude (the next gameplay session): Alex played the five stories: audit the bench and the mining, find the compromise for the workshops, propose changes to every story and agree them with Alex before building (Russian) | open, 2026-12-24; nothing begun |
 | [2026-12-24-field-diagnostics.md](2026-12-24-field-diagnostics.md) | Claude (the next gameplay session): repair with one's own hands, a diagnostic kit from the vehicle's box, a pack that opens as one stands, screens for the driver and the second, a navigator (Russian) | open, 2026-12-24; the first piece, the cooling of the rover, is played; his corrections (sockets under the cover, the case in the cab, the jack by hand, the free mouse) are built and wait for him; the queue of what is left is handed over there |
 | [2026-12-24-cooler-and-kit-parts.md](2026-12-24-cooler-and-kit-parts.md) | Claude, the art session: the parts of the first repair by hand (the cooling of the rover, the diagnostic case, its place in the cab, the jack and its box): sizes, what moves, where the hands hold, the states (Russian) | open, 2026-12-24 |
