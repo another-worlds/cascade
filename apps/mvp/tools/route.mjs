@@ -379,6 +379,8 @@ try {
       home_coffee_lift: report.checks.home?.coffee === 'drunk' && report.checks.home?.lift_rides >= 1,
       keys_down_v_brake_x: !!report.checks.keys_down_brake && report.checks.keys_down_brake.after_brake_mps < 1 && report.checks.keys_down_brake.down_m > 5,
     };
+    // Stopped on the way (--until): what comes after was not played, and is not said to have failed.
+    if (opt.until) for (const k of ['moon_A_G_le_30s', 'moon_A_G_in_10_20s', 'mark_survives', 'keys_down_v_brake_x']) delete report.pass[k];
   } catch (e) { report.errors.push({final: String(e)}); }
   report.wall_s = +((Date.now() - t0) / 1000).toFixed(1);
   await writeFile(join(outDir, 'route.json'), JSON.stringify(report, null, 1));

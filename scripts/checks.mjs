@@ -16,8 +16,8 @@
 // check.mjs refuses to start when a bot of apps/mvp/tools has no line here.
 
 export const EVERY = [
-  'route-map:home', // the first: the start of the day, the page opens without errors
-  'route-hands:pack', 'route-touch:canteen', 'route-forge:fit', 'route-gunkit:fold', 'route-cargo:yard', 'route-labour:planter', 'route-shops:sell', 'route-stores:town',
+  'route:walk', // the first: the start of the day, out of the flat, down by the lift, to the ship
+  'route-map:home', 'route-hands:pack', 'route-touch:canteen', 'route-forge:fit', 'route-gunkit:fold', 'route-cargo:yard', 'route-labour:planter', 'route-shops:sell', 'route-stores:town',
   'route-law:hush', 'route-watch:court', 'route-caught:office', 'raid-road:help', 'route-trade:water', 'route-shift:shift', 'route-pump:valve', 'route-locks:hand',
   'route-aboard:galley', 'route-ship:start', 'route-near:sound', 'wrist-check:pages', 'route-fight:death', 'route-work:freight', 'jumps',
 ];
@@ -55,7 +55,7 @@ export const AREAS = [
   {id: 'wristband and map', files: re('wrist/|nav\\.mjs|holo\\.mjs|ui/'), quick: ['wrist-check:pages', 'route-map:home'], bots: ['wrist-check', 'route-map']},
   {id: 'flight and cockpit', files: re('cockpit/|mfd\\.mjs|ship\\.mjs|game/autopilot', 'flight|near|impact|systems|atc|assist|beacons|quantum|lanes'), quick: ['route-ship:rest,start'], bots: ['route-ship', 'route-near:sound,decoupled,help,feel,pads-loaded-boost', 'route', 'route-fight:pirate']},
   {id: 'professions', files: re('work/|belt\\.mjs|depot\\.mjs|devices\\.mjs', 'economy|rocks|pirate|fight'), quick: ['route-ship:hands,shots'], bots: ['route-work:freight,mining,risk', 'route-fight', 'route-ship']},
-  {id: 'city, ring and train', files: re('lorville|home\\.mjs|line|ring|tram|weld\\.mjs'), quick: ['route-map:home,gate'], bots: ['route-map', 'train-ride', 'route-showcase', 'route-seats:train', 'route']},
+  {id: 'city, ring and train', files: re('lorville|home\\.mjs|line|ring|tram|weld\\.mjs'), quick: ['route:walk', 'route-map:home,gate'], bots: ['route-map', 'train-ride', 'route-showcase', 'route-seats:train', 'route']},
   {id: 'places', files: re('places\\.mjs|kit\\.mjs|region/(?:looks?|places|pieces|halls|parts|screens)|outpost\\.mjs|dock\\.mjs|masses\\.mjs', 'places|region/(?:geo|places)|terrain|region-places|region', '^apps/mvp/(?:models/[\\w-]+\\.json|tools/region/)'), quick: ['jumps'], bots: ['jumps', 'check-bodies', 'check-seen', 'check-plates', 'gen-furniture', 'route-seats', 'route-town', 'route-ore', 'route-fight:outpost', 'route-forge:arrive,range,stand', 'route-near:pads', 'route-ship:help']},
   // Nothing of it can be seen or heard in Node: the page must still open. The look itself needs a browser (ADR 0065).
   {id: 'picture and sound', files: re('audio/|sound\\.mjs|sky\\.mjs|planet\\.mjs|regolith|soup\\.mjs|game/(?:air|haze|lamp-loop|lights|looks|prepare|shadows)|region/(?:machine-sounds|place-sounds|slim)'), quick: ['route-map:home'], bots: ['jumps']},
@@ -70,7 +70,7 @@ export const BOTS = {
   'gen-furniture': {s: 1, place: true, args: ['--check']},
   jumps: {s: 37},
   'raid-road': {parts: {help: 17, rob: 20}, key: 'side'},
-  route: {s: 38},
+  route: {s: 38, ways: {walk: [20, '--until=walk-to-ship']}},
   'route-aboard': {parts: {tank: 4, locker: 3, galley: 8, clamps: 3, bunk: 2, lean: 3, suits: 10, flight: 8}},
   'route-amends': {parts: {garage: 1, desk: 3, wrist: 3, board: 17}},
   'route-arms': {parts: {raid: 25, lane: 9, market: 7, throw: 11, armoury: 13, make: 17}},
