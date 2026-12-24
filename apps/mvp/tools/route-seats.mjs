@@ -32,7 +32,9 @@ function installSeats() {
       if (B.full(g.frame, g.body.pos, 0.285, 0.38, 1.7)) return ['comes to it in a solid', B.full(g.frame, g.body.pos, 0.285, 0.38, 1.7).id];
       for (let i = 0; i < 6 && H.focus?.id !== q.spot.id; i++) B.look(sys.map((v, k) => v + up[k] * ((i % 3) * 0.05) + ax[k] * [0, -0.5, 0.5, -0.65, 0, 0][i]));
       if (H.focus?.id !== q.spot.id) return ['the dot does not find it', H.focus?.id ?? null];
-      const said = M.visorLines().join(' | ');
+      let said = M.visorLines().join(' | ');
+      // The words of the law go first: where no weapon may be seen, the carbine on the back is spoken of for five seconds.
+      if (/на виду/.test(said)) { B.wait(5.2); said = M.visorLines().join(' | '); }
       if (!/E — (сесть|лечь)/.test(said)) return ['the visor does not say it', said];
       const want = q.kind;
       B.key('KeyE');
