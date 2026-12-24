@@ -28,7 +28,9 @@ import {fileURLToPath} from 'node:url';
 import {AREAS, BOTS, EVERY, GAME, GREYBOX, OPEN, SCRIPTS} from './checks.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..'), TOOLS = join(ROOT, 'apps/mvp/tools'), OUT = join(ROOT, 'target/check');
-const SHARED = join(tmpdir(), 'cascade-checks'), WIN = process.platform === 'win32';
+const WIN = process.platform === 'win32';
+/** One place for all sessions of this user, also for one that was given a TEMP of its own. */
+const SHARED = join(WIN && process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'Temp') : tmpdir(), 'cascade-checks');
 const args = process.argv.slice(2), names = args.filter((a) => !a.startsWith('--'));
 const opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => { const i = a.indexOf('='); return i < 0 ? [a.slice(2), true] : [a.slice(2, i), a.slice(i + 1)]; }));
 const TIERS = ['quick', 'push', 'full'], tier = names.length === 0 ? 'quick' : TIERS.includes(names[0]) ? names[0] : 'named';
