@@ -140,4 +140,6 @@ reading that fits it or does not. The numbers are the agent's guess.
   second and the navigator are later pieces.
 - Not solved: a unit that was pulled as good and is still good cannot be tried in
   another vehicle; the case has three nests, so it serves one kind of machine for now. The spares for the
-  whole vehicle get a compartment of their own (Alex: «Да, делаем отсек»), not built yet.
+  whole vehicle are the player's choice (Alex, 2026-12-24): a compartment of their own in the bed, which
+  takes the place of the cargo crate, or a mechanic on call, who costs money and time and may not reach
+  a remote place. The numbers are in the brief `2026-12-24-field-diagnostics.md`; neither is built yet.
