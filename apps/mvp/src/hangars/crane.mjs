@@ -52,8 +52,8 @@ function build(root) {
   mark.rotation.x = -Math.PI / 2; mark.renderOrder = 4; group.add(mark);
   // The stand of the controls: a desk with two levers, a plate with their words, a lamp.
   const [cx, cz] = RAIL.post, d = painter(), dl = painter();
-  d.slab(SIDE, [1.0, 0.95, 0.42], [cx, FD + 0.475, cz]).slab(DARK, [1.14, 0.1, 0.6], [cx, FD + 1.0, cz + 0.04], [0.28, 0, 0]).box(ORANGE, [1.02, 0.05, 0.44], [cx, FD + 0.9, cz]);
-  for (const s of [-1, 1]) d.box(DARK, [0.06, 1.5, 0.06], [cx + s * 0.62, FD + 0.75, cz - 0.1]);
+  d.slab(SIDE, [1.0, 0.95, 0.42], [cx, FD + 0.475, cz], [0, 0, 0], 0.03).slab(DARK, [1.14, 0.1, 0.6], [cx, FD + 1.0, cz + 0.04], [0.28, 0, 0], 0.02).box(ORANGE, [1.02, 0.05, 0.44], [cx, FD + 0.9, cz]);
+  for (const s of [-1, 1]) d.box(DARK, [0.06, 1.5, 0.06], [cx + s * 0.62, FD + 0.75, cz - 0.1]).box(DARK, [0.2, 0.05, 0.5], [cx + s * 0.62, FD + 0.025, cz - 0.1]);
   d.box(DARK, [1.3, 0.06, 0.08], [cx, FD + 1.5, cz - 0.1]);
   dl.box(0xffb060, [0.9, 0.02, 0.02], [cx, FD + 1.46, cz - 0.05]).box(0x5fd0ff, [0.5, 0.012, 0.1], [cx, FD + 1.065, cz - 0.08], [0.28, 0, 0]);
   both(d, dl, group);
