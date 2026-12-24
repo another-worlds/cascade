@@ -3,7 +3,7 @@
 // P/PD control. No warps: everything moves through the core and the body.
 import {sub, add, norm, len, dot, qrot, qunrot, clamp, D2R, yawPitchOf, dist} from './math.mjs';
 import {MODE} from './frames.mjs';
-import {detour} from './detour.mjs';
+import {detour, leaning} from './detour.mjs';
 
 export function createAutopilot(game) {
   const g = game.g;
@@ -124,7 +124,7 @@ export function createAutopilot(game) {
         const way = detour(g.frame, p, targetLocal(goal), task.tried);
         if (way) { task.aside = way.map(([x, z]) => ({frame: g.frame.id, p: [x, p[1], z]})); task.stuck = 0; }
       }
-      if (task.stuck > 4) { task.done = true; task.failed = `stuck at ${p.map((x) => x.toFixed(2))} in ${g.frame.id}`; return {walk: {}}; }
+      if (task.stuck > 4) { task.done = true; task.failed = `stuck at ${p.map((x) => x.toFixed(2))} in ${g.frame.id} by ${leaning(g.frame, p)}, to ${tl.map((x) => x.toFixed(1))}`; return {walk: {}}; }
       return {walk: {fwd: Math.abs(err) < 0.6 ? Math.min(1, dd / 0.4 + 0.2) : 0, run: task.run && dd > 2}};
     }
     if (!g.seated) return null;

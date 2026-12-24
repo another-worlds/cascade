@@ -44,18 +44,38 @@ export function waysRound(c, p, t) {
   return best.sort((x, y) => x.all - y.all).map((w) => w.way);
 }
 
+/** What stands near a walker at the height of the body. */
+const round = (f, p) => (f.colliders?.(p[0] - 1, p[2] - 1, p[0] + 1, p[2] + 1) ?? []).filter((s) => s.type !== 'floor'
+  && (s.type === 'obb' ? s.y1 : s.max[1]) > p[1] + 0.3 && (s.type === 'obb' ? s.y0 : s.min[1]) < p[1] + 1.7);
+
+/** What a stopped walker leans on, for the words of a robot that gives up. */
+export function leaning(f, p) {
+  return [...new Set(round(f, p).filter((s) => inSolid(s, p[0], p[2], BODY + 0.06)).map((s) => s.id ?? s.type))].join(', ') || 'nothing';
+}
+
+/** A vehicle is several boxes (the hood, the cabin, the bed): one box over all of them, turned as they are. */
+export function whole(c, list) {
+  let x0 = -c.hx, x1 = c.hx, z0 = -c.hz, z1 = c.hz;
+  for (const s of list) {
+    if (s.type !== 'obb' || s.id !== c.id) continue;
+    const dx = s.x - c.x, dz = s.z - c.z, u = dx * c.cos - dz * c.sin, v = dx * c.sin + dz * c.cos;
+    x0 = Math.min(x0, u - s.hx); x1 = Math.max(x1, u + s.hx);
+    z0 = Math.min(z0, v - s.hz); z1 = Math.max(z1, v + s.hz);
+  }
+  const u = (x0 + x1) / 2, v = (z0 + z1) / 2;
+  return {...c, x: c.x + u * c.cos + v * c.sin, z: c.z - u * c.sin + v * c.cos, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2};
+}
+
 /**
  * A walker who does not get on: is it a vehicle, and which way leads round it?
  * `tried`: how often this vehicle has been gone round already, by its id.
  */
 export function detour(f, p, t, tried) {
-  const c = (f.colliders?.(p[0] - 1, p[2] - 1, p[0] + 1, p[2] + 1) ?? [])
-    .find((s) => s.type === 'obb' && s.y1 > p[1] + 0.3 && s.y0 < p[1] + 1.7 && inSolid(s, p[0], p[2], BODY + 0.25)
-      && (tried.get(s.id) ?? 0) < 4);
+  const l = round(f, p), c = l.find((s) => s.type === 'obb' && inSolid(s, p[0], p[2], BODY + 0.25) && (tried.get(s.id) ?? 0) < 4);
   if (!c) return null;
-  const n = tried.get(c.id) ?? 0, from = [p[0], p[2]];
+  const n = tried.get(c.id) ?? 0, from = [p[0], p[2]], to = [t[0], t[2]];
   tried.set(c.id, n + 1);
-  const ways = waysRound(c, from, [t[0], t[2]]);
+  const all = waysRound(whole(c, l), from, to), ways = all.length ? all : waysRound(c, from, to);
   const free = (w) => w.every((q, i) => i === 0 || wayFree(f, p[1], w[i - 1], q, BODY - 0.05));
   const good = ways.filter(free);
   const list = good.length ? [...good, ...ways.filter((w) => !good.includes(w))] : ways;
