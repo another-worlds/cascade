@@ -1,11 +1,15 @@
 # Frames of the samples (Кадры образцов)
 
-Status: 2026-12-24. Our own frames of the samples described in [people-look.md](../people-look.md),
+Status: 2026-12-24. Our own frames of the samples described in [people-look.md](../people-look.md)
+and [local-look.md](../local-look.md),
 1600 × 900, taken by `apps/mvp/tools/look-shots.mjs` in the branch `claude/2026-12-24-city-people-look`.
 No one else's pictures are here.
 
 | Files | What is on them |
 | --- | --- |
+| `car-*` | the car of the local lines, 24.12 |
+| `stop-*` | the stop on its mast, the works under it |
+| `shuttle-*` | the shift shuttle and its pad on a roof |
 | `rooms-*` | version 3, 24.12: the train of gates and rooms |
 | `berth-*` | version 3: the port with three gates and a freight level; the wall round it is only a sketch |
 | `train-*` | version 2, 24.12: the dense train |
