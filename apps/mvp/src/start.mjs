@@ -26,7 +26,7 @@ const DAY = {
   id: 'day', title: 'День с утра', time: 'без срока',
   text: 'Проснуться у себя в квартире, спуститься в город, взять корабль и лететь: станция, пояс астероидов, Луна.',
 };
-/** Where a story begins and what the hands do in it. */
+/** Where a story begins and what the hands do in it. A story without a line here is found in the world, not on this screen («Помощник на день»). */
 const WHERE = {
   day: ['Город, ваша квартира', 'корабль · полёт · торговля'],
   water: ['Луна, «Ночлежка» над стволом «Купола»', 'водовоз · ремонт насоса · груз'],
@@ -100,7 +100,7 @@ export function createStart({stories, onPick, onClose, onBack}) {
     p.src = PICTURES[id];
   }
   function build() {
-    const list = [DAY, ...stories().map((s) => ({id: s.id, title: s.title, text: s.text, time: `${s.minutes} минут`, pay: s.reward?.credits}))];
+    const list = [DAY, ...stories().filter((s) => WHERE[s.id]).map((s) => ({id: s.id, title: s.title, text: s.text, time: `${s.minutes} минут`, pay: s.reward?.credits}))];
     grid.replaceChildren();
     cards = list.map((s, i) => {
       const box = el('div', {boxSizing: 'border-box', height: '324px', padding: '24px 26px', border: '2px solid #24363e', borderRadius: '10px', cursor: 'pointer', display: 'flex', flexDirection: 'column'});

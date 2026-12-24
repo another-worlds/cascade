@@ -37,6 +37,8 @@ export function createStory(R) {
   function say(a, b, s, o = {}) {
     // A shout does not wait for what was said before it.
     if (o.now) { for (let i = queue.length - 1; i >= 0; i--) if (!queue[i].now) queue.splice(i, 1); if (now && !now.now) now = null; }
+    // Who stands by says what is true now: her older words go.
+    if (o.voice) { for (let i = queue.length - 1; i >= 0; i--) if (queue[i].voice) queue.splice(i, 1); if (now?.voice) now = null; }
     queue.push({a, b, s, t: 0, wait: 0, ...o}); if (queue.length > 6) queue.shift();
   }
 
@@ -44,7 +46,7 @@ export function createStory(R) {
     const d = f.data ?? {};
     if (f.kind === 'message') {
       R.sfx('message', {gain: 0.55});
-      say(d.who ? `${d.who}:` : 'Браслет:', d.text, readTime(`${d.who}${d.text}`), d.now ? {now: true} : {});
+      say(d.who ? `${d.who}:` : 'Браслет:', d.text, readTime(`${d.who}${d.text}`), d.now ? {now: true, voice: !!d.voice} : {});
     } else if (f.kind === 'story_step') {
       R.refresh();
       const s = def(d.story), i = s?.steps.findIndex((x) => x.id === d.step) ?? -1, st = s?.steps[i];
@@ -77,13 +79,19 @@ export function createStory(R) {
 
   return {
     fact,
-    /** The visor's line of news: only when `free`, its time runs only while it is seen. */
-    line(free) {
+    /**
+     * The visor's line of news: only when `free`, its time runs only while it
+     * is seen. A voice near by (`voice`) is heard also while the hands are at a
+     * thing: it takes the first line, the key of the hands keeps the second
+     * (game/play.mjs). It waits for a refusal to be read.
+     */
+    line(quiet) {
       const dt = lastT < 0 || g.t < lastT ? 0 : Math.min(0.2, g.t - lastT);
       lastT = g.t;
       if (!now) now = queue.shift() ?? null;
       if (!now) return null;
-      if (!free) { now.wait += dt; if (now.wait > 12) now = null; return null; }
+      const free = quiet || (now.voice && !(g.toast && g.t < g.toast.until));
+      if (!free) { now.wait += dt; if (now.wait > (now.voice ? 40 : 12)) now = null; return null; }
       now.t += dt;
       if (now.t > now.s) { now = null; return null; }
       return now;

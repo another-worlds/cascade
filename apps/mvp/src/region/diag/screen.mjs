@@ -11,7 +11,7 @@ const INK = '#eaf6ff', DIM = '#a9c8d4', LINE = '#28505e';
 export function createScreen(w, h) {
   const p = plate(w, h, W, H);
   p.mesh.userData.noCast = true;
-  let buttons = [];
+  let buttons = [], said = null;
   const text = (c, s, x, y, px, col, {max = 1e9, align = 'left', min = 30, weight = 700} = {}) => {
     c.font = `${weight} ${px}px ${FONT}`;
     while (c.measureText(s).width > max && px > min) c.font = `${weight} ${--px}px ${FONT}`;
@@ -22,9 +22,10 @@ export function createScreen(w, h) {
 
   /**
    * `x`: {tone, code, sign, health, ask: {text, answers, eye}, gauges: [{key, letter, name, unit, norm, value, note}],
-   * advice: [{name, share, why}], head, say, swap: price | null, hot: the button under the dot}.
+   * advice: [{name, share, why}], head, say, tip: a second line under it | null, swap: price | null, hot: the button under the dot}.
    */
   function show(x) {
+    said = x;
     p.draw(JSON.stringify(x), (c) => {
       buttons = [];
       const [back, tint] = TONE[x.tone ?? 'calm'];
@@ -52,9 +53,12 @@ export function createScreen(w, h) {
       if (x.head) x.head.forEach((s, i) => text(c, s, 30, 200 + i * 66, 48, i ? DIM : INK, {max: W - 60}));
       const wide = x.swap ? W - 420 : W;
       c.fillStyle = '#0a2630'; c.fillRect(0, 690, W, 110); c.fillStyle = tint; c.fillRect(0, 690, 14, 110);
-      text(c, x.say ?? '', 40, 762, 52, tint, {max: wide - 70});
+      if (!x.tip) text(c, x.say ?? '', 40, 762, 52, tint, {max: wide - 70});
+      else { text(c, x.say ?? '', 40, 740, 44, tint, {max: wide - 70}); text(c, x.tip, 40, 786, 36, INK, {max: wide - 70, min: 24}); }
       if (x.swap) button(c, {id: 'swap', name: `Новый целиком · ${x.swap} кр`, x: W - 404, y: 702, w: 388, h: 86}, x.hot === 'swap');
     });
   }
-  return {mesh: p.mesh, show, get buttons() { return buttons; }, hit: (x, y) => buttons.find((b) => x >= b.x - 8 && x <= b.x + b.w + 8 && y >= b.y - 8 && y <= b.y + b.h + 8) ?? null, free() { p.mesh.removeFromParent(); p.mesh.material.map.dispose(); p.mesh.material.dispose(); p.mesh.geometry.dispose(); }};
+  return {mesh: p.mesh, show, get buttons() { return buttons; },
+    /** What it says now, for the bots. */
+    get said() { return said; }, hit: (x, y) => buttons.find((b) => x >= b.x - 8 && x <= b.x + b.w + 8 && y >= b.y - 8 && y <= b.y + b.h + 8) ?? null, free() { p.mesh.removeFromParent(); p.mesh.material.map.dispose(); p.mesh.material.dispose(); p.mesh.geometry.dispose(); }};
 }

@@ -203,6 +203,7 @@ impl World {
             "diag_stand" => self.a_diag_stand(a),
             "diag_answer" => self.a_diag_answer(a),
             "diag_fill" => self.a_diag_fill(a),
+            "diag_card" => self.a_diag_card(a),
             _ => return None,
         })
     }
@@ -224,7 +225,7 @@ impl World {
     }
 
     /// The case of an act: put down, within reach.
-    fn diag_kit_at(&self, a: &Value) -> Res<Thing> {
+    pub(crate) fn diag_kit_at(&self, a: &Value) -> Res<Thing> {
         let p = self.actor_pos(a)?;
         let k = &self.region.diag.data.kit;
         let t = a["kit"]
@@ -331,7 +332,7 @@ impl World {
         Ok(json!({"kit": t.id, "open": on, "legs": legs}))
     }
 
-    fn diag_write(&mut self, id: &str, f: impl Fn(&mut Value)) {
+    pub(crate) fn diag_write(&mut self, id: &str, f: impl Fn(&mut Value)) {
         let full = self.diag_full("");
         if let Some(t) = self.region.person.get_mut(id) {
             f(t.module.get_or_insert(full));
@@ -483,6 +484,7 @@ impl World {
             })
             .collect();
         v["advice"] = json!(list);
+        v["mute"] = json!(self.helper_mute(&r.car));
     }
 
     /// A machine is well again: its code goes out, the driver's screen says so

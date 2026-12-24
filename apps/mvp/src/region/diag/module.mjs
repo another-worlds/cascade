@@ -229,8 +229,10 @@ export function createModules(R, makeKits) {
       });
       for (const it of loose.items) if (it.at === 'tray' && it.kit === k) put(kits.at.old(it.i), 0.045, {what: 'old', item: it, bias: -0.09, small: true});
     }
+    if (!h && (kits.hasCard(k) || carriesCard()) && kits.before(k, eye)) put(kits.at.card(k), kits.hasCard(k) ? 0.09 : 0.06, {what: 'card', has: kits.hasCard(k), bias: -0.12});
     put(kits.at.body(), 0.2, {what: 'case', bias: 0.25});
   }
+  const carriesCard = () => { const p = R.st.person ?? {}; return [p.hand, ...(p.belt ?? []), ...(p.back?.items ?? [])].some((t) => t?.kind === 'faultcard'); };
 
   // ------------------------------------------------------------ a motion led by the hand
   /** The machine as it would stand for a moment: where a handle of it is then. */
@@ -403,6 +405,7 @@ export function createModules(R, makeKits) {
       case 'old': loose.take(l.item); sound('forgeTake'); return true;
       case 'tray': case 'dock': loose.back(); return true;
       case 'button': return button(l);
+      case 'card': { const v = R.act('diag_card', {kit: l.kit.id}, l.p, D.kit.reach); if (v.ok) sound(v.on ? 'gkClamp' : 'forgeTake', 0.4); return true; }
       default: return true;
     }
   }
@@ -590,6 +593,9 @@ export function createModules(R, makeKits) {
       const k = kitOf(x), q = words.plan(x, stateOf(x), k), p = spotOf(x, q, k);
       return {...q, p: p ? sysOf(x, p) : null, kit: k?.id ?? null, hold: E.hold?.what ?? null};
     },
+    /** For the bots: what the player is told of the next move, by the laptop and the visor. */
+    told: (id) => { const x = all.get(id); return x?.rig ? words.shown(x, stateOf(x), kitOf(x)).say.toLowerCase() : ''; },
+    deskOf: (id) => { const x = all.get(id); return x?.rig ? kitOf(x) : null; },
     fact(f) {
       const d = f.data ?? f, x = all.get(d.id);
       if (!x) return;

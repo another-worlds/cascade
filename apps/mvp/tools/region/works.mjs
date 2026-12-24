@@ -160,7 +160,11 @@ export function build() {
   P.npc('works_loader', 29.2, 29.4, 90, 'work', 'грузчица', 'Оля Брандт', {y: 0.16, suit: true});
   P.guard('works_guard', 7.6, 60, 180, 'Пост ворот', {suit: true});
   P.park('park_1', 2, 14, 180); P.park('park_2', 7.4, 14, 180); P.park('park_3', -3.4, 14, 180);
-  for (let i = 0; i < 4; i++) P.deco('stripe', {min: [-6.2 + i * 5.4, 8.4], max: [-6 + i * 5.4, 19.6]});
+  // The fourth place of the row: a vehicle that waits for its turn, the mechanic who teaches at its nose, her case beside her (helper.rs).
+  P.park('park_4', -8.8, 14, 180);
+  P.npc('works_teacher', -6.9, 17.2, 0, 'folded', 'механик', 'Дина Сойка', {suit: true});
+  P.spot('kit', 'works_teacher_kit', [-6.1, 0, 17.9], {yaw: 0});
+  for (let i = -1; i < 4; i++) P.deco('stripe', {min: [-6.2 + i * 5.4, 8.4], max: [-6 + i * 5.4, 19.6]});
   P.charge('charge_1', 4.7, 7.6, 180);
   P.crates('yard_stock', 76, -30, 2, 5, 2, ['metal', 'ore_cu', 'ore_li'], {seed: 15});
   for (const [x, z] of [[0, 36], [64, 46], [-14, 4], [80, -10], [-26, -58]]) P.mast(`mast_${x}_${z}`, x, z, 13);

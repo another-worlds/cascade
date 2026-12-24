@@ -13,6 +13,7 @@ import {addThing, dressThing, bbox, P as THING} from '../things.mjs';
 import {addHold, handQ} from '../hands/rig.mjs';
 import {THREE, Kit, C, PI, DEG, clamp, ease, line, handle, cyl, ring, print, once, solid, lit, lathe} from '../nodes/common.mjs';
 import {createScreen, W, H} from './screen.mjs';
+import {createLid, dressCard, CARD} from './lid.mjs';
 
 export const CASE = {w: 0.46, d: 0.33, deck: 0.0705, lid: 0.04, rise: 0.46, turn: 108 * DEG, hinge: [0, 0.071, -0.163], handle: [0, 0.04, 0.197]};
 export const SCREEN = {w: 0.405, h: 0.27, z: 0.166};
@@ -87,6 +88,7 @@ export const outlineOf = (legs) => once(`diagkit:outline${legs ? 1 : 0}`, () => 
 
 export function createKits(R, shape) {
   const {store} = R.hands.ctx, D = R.data.diag, T = D.kit, all = new Map(), opening = new Set();
+  dressCard(R);
   /** What the nests of a case hold, in their order: the unit and whose it is, or null. */
   const read = new Map(), nests = (k) => (k.e.data.module?.nests ?? []).map((key) => {
     if (!read.has(key)) { const [machine, id] = key.split('/'), u = R.data.forge.machines[machine]?.units.find((q) => q.id === id); read.set(key, u ? {...u, machine} : null); }
@@ -110,7 +112,7 @@ export function createKits(R, shape) {
     const s = Math.min(s0, l / b.l, w / b.w);
     return {q: b.q, s, p: [-b.c.x * s, -b.low * s, -b.c.z * s]};
   }
-  const isOpen = (e) => !!e?.data.module?.open;
+  const isOpen = (e) => !!e?.data.module?.open, hasCard = (k) => !!k.e.data.module?.card;
   const q0 = new THREE.Quaternion(), a = V(), b = V(), v = V();
 
   function dress(e) {
@@ -122,13 +124,14 @@ export function createKits(R, shape) {
     k.tray = add(once('diagkit:tray', tray), [0.23, TRAY[1], 0]);
     k.spares = SPARE.map(() => add(tapeGeo(), [0, 0, 0]));
     k.screen = createScreen(SCREEN.w, SCREEN.h); k.screen.mesh.position.set(0, -0.0032, SCREEN.z); k.screen.mesh.rotation.x = PI / 2;
+    { const l = e.group.userData.thing?.lid; if (l) k.lid = createLid(R, l); }
     e.group.add(top); all.set(e.id, k);
     return k;
   }
   function strip(k) {
     const l = k.e.group.userData.thing?.lid;
     k.top.removeFromParent(); for (const m of k.legs) m.removeFromParent();
-    k.screen.free(); all.delete(k.id);
+    k.screen.free(); k.lid?.free(); all.delete(k.id);
     if (l) { l.rotation.x = 0; l.position.set(...CASE.hinge); }
     k.e.group.userData.thing?.body.position.set(0, 0, 0);
   }
@@ -142,7 +145,7 @@ export function createKits(R, shape) {
     u.body.position.y = up; u.lid.position.set(CASE.hinge[0], CASE.hinge[1] + up, CASE.hinge[2]); u.lid.rotation.x = -open;
     k.top.position.y = up; k.top.visible = open > 0.12;
     if (k.screen.mesh.parent !== u.lid) u.lid.add(k.screen.mesh);
-    k.screen.mesh.visible = open > 0.12;
+    k.screen.mesh.visible = open > 0.12; k.lid?.pose(k.k, hasCard(k));
     k.legs.forEach((m, i) => {
       const [[x, z], [fx, fz]] = LEGS[i], s = up / CASE.rise;
       a.set(x, up + 0.006, z); b.set(x + (fx - x) * s, 0.004, z + (fz - z) * s);
@@ -169,8 +172,12 @@ export function createKits(R, shape) {
     probe: (w) => [DOCK[w][0], DOCK[w][1] + CASE.rise, DOCK[w][2]], cable: (w) => [0.07 + (w === 'b' ? 0.09 : 0), CASE.deck + 0.012 + CASE.rise, 0.08],
     tape: () => [TAPE[0], TAPE[1] + CASE.rise + 0.013, TAPE[2]], spare: (i) => [SPARE[i] ?? 0, CASE.deck + CASE.rise + 0.02, SPARE_Z],
     old: (i) => [TRAY[0], TRAY[1] + CASE.rise + 0.004, OLD[i % 3]], tray: () => [TRAY[0], TRAY[1] + CASE.rise, 0], body: () => [0, CASE.rise + 0.05, 0.12],
+    /** A point of the lid's inside, `d` metres from its hinge. */
+    lid: (lx, d) => { const s = Math.sin(CASE.turn), c = Math.cos(CASE.turn); return [lx, CASE.hinge[1] + CASE.rise + s * d - c * 0.0032, CASE.hinge[2] + c * d + s * 0.0032]; },
     /** A point of the screen, px from its left top corner. */
-    screen: (x, y) => { const lx = (x / W - 0.5) * SCREEN.w, d = SCREEN.z + (0.5 - y / H) * SCREEN.h, s = Math.sin(CASE.turn), c = Math.cos(CASE.turn); return [lx, CASE.hinge[1] + CASE.rise + s * d - c * 0.0032, CASE.hinge[2] + c * d + s * 0.0032]; },
+    screen: (x, y) => at.lid((x / W - 0.5) * SCREEN.w, SCREEN.z + (0.5 - y / H) * SCREEN.h),
+    /** The clip at its side, or the card under it. */
+    card: (k) => at.lid(CARD.x + (hasCard(k) ? CARD.w / 2 : 0.02), CARD.z),
   };
   /** How a unit lies in a nest or on the tray: {p, q, s} in the case's own metres; `s0`: its size on the vehicle. */
   function lying(where, i, geo, s0) {
@@ -187,8 +194,10 @@ export function createKits(R, shape) {
     const u = v.dot(V(X[0] - o[0], X[1] - o[1], X[2] - o[2])) / SCREEN.w ** 2, w = v.dot(V(Y[0] - o[0], Y[1] - o[1], Y[2] - o[2])) / SCREEN.h ** 2;
     return u >= 0 && u <= 1 && w >= 0 && w <= 1 ? [u * W, w * H] : null;
   }
+  /** Are the eyes before the lid, not behind its back? */
+  const before = (k, eye) => { q0.copy(k.e.q).invert(); a.set(eye[0] - k.e.sys[0], eye[1] - k.e.sys[1], eye[2] - k.e.sys[2]).applyQuaternion(q0); a.y += drop(k); const o = at.screen(W / 2, H / 2); return (a.y - o[1]) * -Math.cos(CASE.turn) + (a.z - o[2]) * Math.sin(CASE.turn) > 0.05; };
   return {
-    all, nests, sys, raw, at, lying, onScreen, isOpen, T,
+    all, nests, sys, raw, at, lying, onScreen, before, isOpen, hasCard, T,
     entries: () => store.list.filter((e) => e.kind === T.thing),
     get: (id) => all.get(id) ?? null,
     /** The hands unfold it now: it rises, it does not stand there at once. */

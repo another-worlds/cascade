@@ -36,6 +36,7 @@ pub mod folk;
 pub mod forge;
 pub mod geo;
 pub mod gunkit;
+pub mod helper;
 pub mod labour;
 pub mod law;
 pub mod locks;
@@ -82,6 +83,7 @@ pub struct Region {
     pub arms: arms::Armoury,
     pub gunkit: gunkit::Gunkit,
     pub diag: diag::Diag,
+    pub helper: helper::Helper,
     pub cabin: cabin::Cabin,
     pub squads: squads::Squads,
     pub labour: labour::Labour,
@@ -136,6 +138,7 @@ impl Region {
         r.arms = arms::Armoury::new(seed, &r);
         r.gunkit = gunkit::Gunkit::new(&r);
         r.diag = diag::Diag::load();
+        r.helper = helper::Helper::load();
         r.cabin = cabin::Cabin::load();
         r.squads = squads::Squads::new(seed, &r);
         r.labour = labour::Labour::new(seed, &r, places);
@@ -172,6 +175,7 @@ pub const SCENARIOS: &[(&str, &[&str])] = &[
     ("folk", folk::STAGES),
     ("gunkit", gunkit::STAGES),
     ("diag", diag::STAGES),
+    ("helper", helper::STAGES),
 ];
 
 impl World {
@@ -200,6 +204,7 @@ impl World {
         self.prison_tick(dt);
         self.locks_tick(dt);
         self.squads_tick(dt);
+        self.helper_tick(dt);
         self.story_tick(dt);
     }
 
@@ -225,6 +230,7 @@ impl World {
             .or_else(|| self.shops_act(kind, a))
             .or_else(|| self.gunkit_act(kind, a))
             .or_else(|| self.diag_act(kind, a))
+            .or_else(|| self.helper_act(kind, a))
             .or_else(|| self.cabin_act(kind, a))
             .or_else(|| self.watch_act(kind, a))
             .or_else(|| self.law_act(kind, a))
@@ -294,6 +300,7 @@ impl World {
             "shops": self.shops_state(),
             "gunkit": self.gunkit_json(),
             "diag": self.diag_json(),
+            "helper": self.helper_json(),
             "cabin": self.cabin_json(),
             "law": self.law_json(),
             "watch": self.watch_json(),
@@ -333,6 +340,7 @@ impl World {
             .or_else(|| self.shops_setup(scenario, stage))
             .or_else(|| self.gunkit_setup(scenario, stage))
             .or_else(|| self.diag_setup(scenario, stage))
+            .or_else(|| self.helper_setup(scenario, stage))
             .or_else(|| self.law_setup(scenario, stage))
             .or_else(|| self.watch_setup(scenario, stage))
             .or_else(|| self.prison_setup(scenario, stage))
