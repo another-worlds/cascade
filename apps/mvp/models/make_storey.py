@@ -248,7 +248,7 @@ def box(k, c, row, name):
     for s in (-1, 1):
         for i in range(3):
             z = z0 + (z1 - z0) * (i + .5) / 3
-            lamp(k, x + s * 7.4, z, 8.8, 'warm' if s < 0 or i == 1 else 'cold', 3.2, 'z', .18, power=26 if i == 1 else 0, reach=18)
+            lamp(k, x + s * 7.4, z, 8.8, 'warm' if s < 0 or i == 1 else 'cold', 3.2, 'z', .18, power=38 if i == 1 else 0, reach=20)
             k.tube((x + s * 7.4, 9.1, z), (x + s * 7.4, TOP - .1, z), .03, 'steel', n=6, caps=False)
     # What stands here.
     k.dens = 9
@@ -356,7 +356,7 @@ def way(k):
     for z in (20, 31, 43, 54):
         k.box((36.7, TOP - 1.3, z - .7), (37.3, TOP - 1.2, z + .7), 'dark', .02)
         k.box((36.78, TOP - 1.33, z - .6), (37.22, TOP - 1.3, z + .6), 'warm', 0)
-        k.lamp((37, TOP - 1.8, z), 0xffc98a, 10, 9)
+        k.lamp((37, TOP - 1.8, z), 0xffc98a, 14, 10)
     # The stairs' room.
     b = [kx0 + T, 0, kz0 + T, kx1 - T, TOP - .3, kz1 - T]
     d0, d1 = WAY['doors']
@@ -366,9 +366,10 @@ def way(k):
             for y0, y1, m in ((y + .02, 2.6 if y == 0 else 4.6, 'dark' if y == 0 else 'wall'), (2.64 if y == 0 else 4.64, 7.4, 'wall'), (7.44, 10.6, 'pale'), (10.64, b[4], 'wall')):
                 if c - a > .1:
                     v.box(a + .015, c - .015, y0, y1, .0, .12, m, .015)
-        for y, z in ((1.9, 11), (6.6, 4), (11.9, 11), (11.9, 4)):
+        # Lamps at the height of a raised hand over the steps, so that no flight lies in the shade of the other.
+        for y, z in ((2.6, 10.6), (4.8, 7.4), (7.1, 4), (11.9, 11), (11.9, 4)):
             v.box(z - .7, z + .7, y, y + .1, -.05, .0, 'warm', 0)
-            k.lamp(v.p(z, y, -.6), 0xffc98a, 6, 7)
+            k.lamp(v.p(z, y, -.6), 0xffc98a, 15, 11)
         # The handrail along the flight.
         lo, hi = (mid, GY) if s == '-x' else (0, mid)
         w1, w2 = (hi, lo) if s == '-x' else (lo, hi)
@@ -378,7 +379,7 @@ def way(k):
         for a, c in ((b[0], 37), (37, b[3])):
             v.box(a + .015, c - .015, y0, y1, 0, .12, m, .015)
     v.box(36.2, 37.8, 7.2, 7.3, -.06, 0, 'cold', 0)
-    k.lamp((37, 7, 2.4), 0xdcebff, 8, 8)
+    k.lamp((37, 7, 2.4), 0xdcebff, 16, 11)
     v = Side(k, b, '+z')
     v.box(b[0], b[3], 0, GY - .3, 0, .12, 'wall', .02)
     v.box(b[0], b[3], GY + 2.6, b[4], 0, .12, 'dark', .02)
