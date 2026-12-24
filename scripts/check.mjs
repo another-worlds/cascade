@@ -94,6 +94,8 @@ function choose(files) {
   }
   return [...want].flatMap(([bot, w]) => pieces(play(w.whole || !w.parts.size ? bot : `${bot}:${[...w.parts].join(',')}`, [...w.why].slice(0, 3).join('; '))));
 }
+// A name in the table that no bot answers to is found now, not on the day its file is touched.
+for (const id of [...EVERY, ...AREAS.flatMap((a) => [...a.quick, ...a.bots])]) play(id);
 
 // ---------- one set of slots for the machine ----------
 

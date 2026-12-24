@@ -50,6 +50,21 @@ the bots it remembered, one after another. Measured on the gameplay branch (`aa7
 10. **The reason for `day` is gone**, the test is as it was: the journal of `Day` is shared
     until it is written to.
 
+## What it gives
+
+Measured on the owner's PC (24 cores, 64 GB) on 2026-12-24.
+
+| | Before | After |
+| --- | --- | --- |
+| The core's tests after a change | 408 s to the first red set, seven sets not run | 36 s to build, about 20 s to run all 18 |
+| The set `day` in the same debug build | 315 s | 27 s |
+| The landings from every pad (`route-near`) | 13 min in one line | 2 min, four parts side by side |
+| A change of the page | whatever one remembers | 18 to 27 s |
+| A change of the core | the 408 s, then bots by hand | about 95 s with the build and the bots |
+| Before a push | nobody knew what is enough | about 3.5 min |
+| Everything | 23 min when all of it was started by hand for this measure, 14 bots at once: 7 of the core, 1.5 of a build, 15 of the bots; with the bots one after another over an hour (an estimate) | 12 min on the same base; 16 min on the fresh one with three more bots and all builds from nothing |
+| Everything once more on the same build | the same again | 2 min, only what was red |
+
 ## Rules for a session
 
 - After a change `node scripts/check.mjs`, before a push `push`. `full` is played by one
