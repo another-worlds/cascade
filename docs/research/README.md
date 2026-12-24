@@ -120,4 +120,4 @@ taken by the open pull requests #119 to #124.
 | [template-ru.md](template-ru.md) | The template of a review's full Russian text |
 | [2026-12-16-library-standard.md](2026-12-16-library-standard.md) | The standard of this library with its reasons and sources (full text of the Claude page) |
 | [notes/](notes/README.md) | Working notes behind the reviews: research, critiques of slices, the review of 14 December, slice decision logs, full texts of Claude pages |
-| [images/](images/README.md) | Local copies of the pictures the reviews cite, with credits |
+| [images/](images/README.md) | Credits of the pictures the reviews cite; other people's pictures are not kept here |

@@ -1,6 +1,8 @@
 # ПВ-034. Route and scale of a flight: a target a few AU away, not in a straight line, about 6 minutes (Маршрут и масштаб рейса)
 
-Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed by Alex (Лёша не смотрел). Source: the Claude Doc https://claude.ai/artifact/N27jyq1GKcBhT96owJC5bF; the Doc may grow, and a later addition is copied here too. The text below is the full Russian text, unchanged except that picture paths point to [images/pv-034](images/pv-034/README.md) where copies exist. Explanation, not norm: rules live in [../rules/](../rules/README.md), decisions in [../decisions/](../decisions/README.md); «what we take» is a proposal until Alex's word or an ADR ([README](README.md), rule 6).
+Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed by Alex (Лёша не смотрел). Source: the Claude Doc https://claude.ai/artifact/N27jyq1GKcBhT96owJC5bF; the Doc may grow, and a later addition is copied here too. The text below is the full Russian text, unchanged except for the pictures: links to their sources, and the credits in [images/pv-034](images/pv-034/README.md). Explanation, not norm: rules live in [../rules/](../rules/README.md), decisions in [../decisions/](../decisions/README.md); «what we take» is a proposal until Alex's word or an ADR ([README](README.md), rule 6).
+
+**Картинки, 2026-12-24.** Репозиторий открытый, поэтому чужих картинок в нём нет (Лёша: «Да, убирай картинки»). На месте каждой стоит ссылка на источник. Слова «копия» и имена файлов ниже относятся к копиям, которые теперь хранятся вне репозитория; чья картинка и откуда, записано в папке, на которую ссылается текст.
 
 | Field | Value |
 | --- | --- |
@@ -155,31 +157,31 @@ Dec 17, 2026 · @Alex
 
 **Картинки к отрезкам.** Копии лежат в images/pv-034/, авторство — в CREDITS.md там же. Права у Cloud Imperium Games / Roberts Space Industries; копии только для внутренней работы.
 
-![Карта системы Stanton в mobiGlas](<images/pv-034/R2-1_sc-starmap-stanton-system.jpg>)
+[Картинка у источника: Карта системы Stanton в mobiGlas](https://support.robertsspaceindustries.com/hc/article_attachments/32771597622295)
 
 Отрезок 0. R2-1: карта системы Stanton в mobiGlas. Источник: RSI Knowledge Base «How to Quantum Travel», © CIG / RSI.
 
-![Карточка цели и кнопка Route](<images/pv-034/R2-2_sc-starmap-route-button.png>)
+[Картинка у источника: Карточка цели и кнопка Route](https://support.robertsspaceindustries.com/hc/article_attachments/32771597625239)
 
 Отрезок 0. R2-2: карточка цели и кнопка Route. Источник: RSI Knowledge Base «How to Quantum Travel», © CIG / RSI.
 
-![Корабль на фоне облачной планеты, справа маленькая станция](<images/pv-034/R1-1_sc-ship-near-gas-giant-station.jpg>)
+[Картинка у источника: Корабль на фоне облачной планеты, справа маленькая станция](https://support.robertsspaceindustries.com/hc/article_attachments/32719679805975)
 
 Отрезок 2. R1-1: корабль на фоне облачной планеты, справа маленькая станция; так выглядит отлёт от станции у гиганта. Источник: RSI Knowledge Base «How to Land Your Ship», © CIG / RSI.
 
-![Переключатель NAV на QT](<images/pv-034/R2-4_sc-mfd-nav-qt-mode.png>)
+[Картинка у источника: Переключатель NAV на QT](https://support.robertsspaceindustries.com/hc/article_attachments/32771597627799)
 
 Отрезок 3. R2-4: переключатель NAV → QT на многофункциональном экране. Источник: RSI Knowledge Base «How to Quantum Travel», © CIG / RSI.
 
-![Калибровка прыжка, Hurston с 18,1 Mm](<images/pv-034/R2-5_sc-qt-calibrating-hurston-18mm.png>)
+[Картинка у источника: Калибровка прыжка, Hurston с 18,1 Mm](https://support.robertsspaceindustries.com/hc/article_attachments/32771659884823)
 
 Отрезок 4. R2-5: «CALIBRATING 42%», цель Hurston с 18,1 Mm — заметный диск. Источник: RSI Knowledge Base «How to Quantum Travel», © CIG / RSI.
 
-![Квантовый тоннель из кабины](<images/pv-034/R2-6_sc-qt-tunnel-from-cockpit.jpg>)
+[Картинка у источника: Квантовый тоннель из кабины](https://support.robertsspaceindustries.com/hc/article_attachments/32771659873815)
 
 Отрезок 5. R2-6: квантовый тоннель из кабины. Источник: RSI Knowledge Base «How to Quantum Travel», © CIG / RSI.
 
-![Grim HEX в обломках, позади диск Yela](<images/pv-034/R3-1_sc-grimhex-debris-yela-behind.jpg>)
+[Картинка у источника: Grim HEX в обломках, позади диск Yela](https://media.robertsspaceindustries.com/w3o9r4zgppm77/source.jpg)
 
 Отрезки 6–7. R3-1: грузовик уходит от Grim HEX, вокруг обломки и фермы, позади большой диск Yela. Источник: RSI Comm-Link 16620 «Observist Dark: Grim HEX», © CIG / RSI.
 
@@ -220,7 +222,7 @@ Dec 17, 2026 · @Alex
 
 **5. Числа на экране честные.** Панель кванта показывает игровое расстояние и время: «0h 0m 2s» и «1.94Mm». Игрок видит мегаметры и гигаметры, а не а.е. из лора \[Р2\].
 
-![Панель квантового прыжка: время и расстояние](<images/pv-034/R2-3_sc-qt-panel-time-distance.png>)
+[Картинка у источника: Панель квантового прыжка: время и расстояние](https://support.robertsspaceindustries.com/hc/article_attachments/32771597626647)
 
 R2-3: панель Quantum Travel со временем «0h 0m 2s» и расстоянием «1.94Mm». Источник: RSI Knowledge Base «How to Quantum Travel», © CIG / RSI.
 
@@ -392,15 +394,15 @@ R2-3: панель Quantum Travel со временем «0h 0m 2s» и расс
 
 **Не удалось достать:** Seraphim Station снаружи и изнутри, Crusader с орбиты, кольцо Yela (хост картинок вики закрыт сетью среды, медиа RSI отвечает 403).
 
-![Корабль над краем планеты](<images/pv-034/R1-2_sc-ship-over-planet-limb.jpg>)
+[Картинка у источника: Корабль над краем планеты](https://support.robertsspaceindustries.com/hc/article_attachments/32719684821527)
 
 R1-2: корабль над краем планеты, планета — пол-кадра. Источник: RSI Knowledge Base «How to Land Your Ship», © CIG / RSI.
 
-![Орбитальная станция мала на фоне космоса](<images/pv-034/R3-2_sc-port-tressler-station-in-orbit.jpg>)
+[Кадр взят из ролика: Орбитальная станция мала на фоне космоса](https://media.robertsspaceindustries.com/6u4v9bzbje6rz/source.mp4)
 
 R3-2: орбитальная станция с подвешенным грузовым блоком — мала на фоне космоса. Источник: RSI Comm-Link 19985 «Alpha 3.24: Cargo Empires», кадр ролика на 10-й секунде, © CIG / RSI.
 
-![Станционные конструкции крупно, солнце в кадре](<images/pv-034/R3-3_sc-station-structures-sun-glare.jpg>)
+[Кадр взят из ролика: Станционные конструкции крупно, солнце в кадре](https://media.robertsspaceindustries.com/6u4v9bzbje6rz/source.mp4)
 
 R3-3: станционные конструкции крупно, солнце в кадре. Источник: RSI Comm-Link 19985 «Alpha 3.24: Cargo Empires», кадр ролика на 5-й секунде, © CIG / RSI.
 

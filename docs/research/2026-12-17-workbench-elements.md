@@ -1,6 +1,8 @@
 # ПВ-030. The workbench element by element, with references (Верстак по элементам)
 
-Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed by Alex (Лёша не смотрел). Source: the Claude Doc https://claude.ai/artifact/K6Gix5iqWwe3wB9DSCQu9Y; the Doc may grow, and a later addition is copied here too. The text below is the full Russian text, unchanged except that picture paths point to [images/pv-030](images/pv-030/README.md) where copies exist. Explanation, not norm: rules live in [../rules/](../rules/README.md), decisions in [../decisions/](../decisions/README.md); «what we take» is a proposal until Alex's word or an ADR ([README](README.md), rule 6).
+Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed by Alex (Лёша не смотрел). Source: the Claude Doc https://claude.ai/artifact/K6Gix5iqWwe3wB9DSCQu9Y; the Doc may grow, and a later addition is copied here too. The text below is the full Russian text, unchanged except for the pictures: links to their sources, and the credits in [images/pv-030](images/pv-030/README.md). Explanation, not norm: rules live in [../rules/](../rules/README.md), decisions in [../decisions/](../decisions/README.md); «what we take» is a proposal until Alex's word or an ADR ([README](README.md), rule 6).
+
+**Картинки, 2026-12-24.** Репозиторий открытый, поэтому чужих картинок в нём нет (Лёша: «Да, убирай картинки»). На месте каждой стоит ссылка на источник. Слова «копия» и имена файлов ниже относятся к копиям, которые теперь хранятся вне репозитория; чья картинка и откуда, записано в папке, на которую ссылается текст.
 
 | Field | Value |
 | --- | --- |
@@ -57,26 +59,26 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Референсы:**
   - [Оружейный верстак Southwest Solutions](https://www.southwestsolutions.com/divisions/public-safety/law-enforcement-furniture/armorer-benches-for-law-enforcement/): за изделием стальная перфопанель с шагом 1 дюйм, на ней стойки на 6 винтовок и 5 пистолетов, полки, лотки; столешница глубиной 76 см, высота 107 см стоя. Берём: боковые и задние зоны заняты хранением, а не пустые.
 
-    ![Armorer bench, Southwest Solutions Group](<images/pv-030/A1-1_southwest-armorer-bench.jpg>)
+    [Картинка у источника: Armorer bench, Southwest Solutions Group](https://www.southwestsolutions.com/divisions/public-safety/law-enforcement-furniture/armorer-benches-for-law-enforcement/)
 
     *Armorer bench, Southwest Solutions Group. Источник: [страница](https://www.southwestsolutions.com/divisions/public-safety/law-enforcement-furniture/armorer-benches-for-law-enforcement/), снято 17.12.2026, копия в images/pv-030/A1-1\_southwest-armorer-bench.jpg*
   - [Стол Treston WB815](https://uk.rs-online.com/web/p/workbenches/2840477) и [рейка Treston для света и подвесов](https://www.treston.com/accessories/lighting-and-tool-support/light-and-balancer-rail-esd-m12001200): высота столешницы 700–1100 мм на электроприводе, над столом рейка 1200 мм под свет и инструмент. Берём: стол как машина с приводами, а не мебель.
 
-    ![Treston WB815 electric height-adjustable workbench, RS Components](<images/pv-030/A1-2_treston-wb815.jpg>)
+    [Картинка у источника: Treston WB815 electric height-adjustable workbench, RS Components](https://uk.rs-online.com/web/p/workbenches/2840477)
 
     *Treston WB815 electric height-adjustable workbench, RS Components. Источник: [страница](https://uk.rs-online.com/web/p/workbenches/2840477), снято 17.12.2026, копия в images/pv-030/A1-2\_treston-wb815.jpg*
 
-    ![Treston light and balancer rail ESD M1200, Treston](<images/pv-030/A1-3_treston-light-balancer-rail.jpg>)
+    [Картинка у источника: Treston light and balancer rail ESD M1200, Treston](https://www.treston.com/accessories/lighting-and-tool-support/light-and-balancer-rail-esd-m12001200)
 
     *Treston light and balancer rail ESD M1200, Treston. Источник: [страница](https://www.treston.com/accessories/lighting-and-tool-support/light-and-balancer-rail-esd-m12001200), снято 17.12.2026, копия в images/pv-030/A1-3\_treston-light-balancer-rail.jpg*
   - [Fenrisulfr’s Armory, Bryan Koh](https://bryankohwr.artstation.com/projects/eRLqK6) \[не проверено глазами\]: концепт оружейного хаба по мотивам Cyberpunk 2077, Mass Effect и Metro Exodus, с модельным листом зон. Берём: раскладку места на зоны ремонта, апгрейда и хранения.
 
-    ![Fenrisulfr's Armory, final composition, Bryan Koh (ArtStation)](<images/pv-030/A1-4_bryan-koh-fenrisulfr-armory.jpg>)
+    [Картинка у источника: Fenrisulfr's Armory, final composition, Bryan Koh (ArtStation)](https://bryankohwr.artstation.com/projects/eRLqK6)
 
     *Fenrisulfr’s Armory, final composition, Bryan Koh (ArtStation). Источник: [страница](https://bryankohwr.artstation.com/projects/eRLqK6), снято 17.12.2026, копия в images/pv-030/A1-4\_bryan-koh-fenrisulfr-armory.jpg*
   - [Spaceship Repair Mechanic Bay, Kim Boustead](https://kimboustead.artstation.com/projects/qANexa) \[не проверено глазами\]: компактный отсек ремонта оружия с роборукой. Берём: как sci-fi отсек занимает стены оснасткой.
 
-    ![Spaceship Repair Mechanic Bay, render, Kimberly Boustead (ArtStation)](<images/pv-030/A1-5_kim-boustead-repair-bay.jpg>)
+    [Картинка у источника: Spaceship Repair Mechanic Bay, render, Kimberly Boustead (ArtStation)](https://kimboustead.artstation.com/projects/qANexa)
 
     *Spaceship Repair Mechanic Bay, render, Kimberly Boustead (ArtStation); нижняя полоса с контактом автора обрезана. Источник: [страница](https://kimboustead.artstation.com/projects/qANexa), снято 17.12.2026, копия в images/pv-030/A1-5\_kim-boustead-repair-bay.jpg*
 
@@ -87,17 +89,17 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Референсы:**
   - [Half-Life: Alyx, фабрикатор Combine](https://combineoverwiki.net/wiki/Combine_Fabricator) \[не проверено глазами\]: игрок кладёт оружие в люльку, которая его держит, экран показывает только выбор, смолу закладывают рукой в выдвижной слот. Берём: готовую модель снимают со стенда и кладут в держатель руками.
 
-    ![Half-Life: Alyx, Combine fabricator, screen INSERT WEAPON IN CRADLE](<images/pv-030/A2-1_hla-combine-fabricator-cradle.jpg>)
+    [Картинка у источника: Half-Life: Alyx, Combine fabricator, screen INSERT WEAPON IN CRADLE](https://half-life.fandom.com/wiki/Combine_Fabricator)
 
     *Half-Life: Alyx, фабрикатор Combine: экран просит вставить оружие в люльку, рядом счётчик смолы, люлька открыта. Скриншот Valve через Half-Life Wiki (Fandom). Источник: [страница](https://half-life.fandom.com/wiki/Combine_Fabricator), снято 17.12.2026, копия в images/pv-030/A2-1\_hla-combine-fabricator-cradle.jpg*
   - [Real Avid AR-15 Master Bench Block](https://www.shootingillustrated.com/content/first-look-real-avid-ar-15-master-bench-block/): у каждой детали своё подписанное гнездо, мелочь держат магниты. Берём: модель раскладывается не в кучу, а по своим гнёздам.
 
-    ![Real Avid AR-15 Master Bench Block, Shooting Illustrated](<images/pv-030/A2-2_real-avid-ar15-bench-block.jpg>)
+    [Картинка у источника: Real Avid AR-15 Master Bench Block, Shooting Illustrated](https://www.shootingillustrated.com/content/first-look-real-avid-ar-15-master-bench-block/)
 
     *Real Avid AR-15 Master Bench Block, Shooting Illustrated. Источник: [страница](https://www.shootingillustrated.com/content/first-look-real-avid-ar-15-master-bench-block/), снято 17.12.2026, копия в images/pv-030/A2-2\_real-avid-ar15-bench-block.jpg*
   - [ABB YuMi на заводе Hawa](https://new.abb.com/news/detail/67898/abbs-yumi-robot-at-hawa): камера на захвате сверяет собранный узел с эталоном. Берём: готовая модель на стенде служит эталоном для сверки.
 
-    ![ABB YuMi at Hawa, ABB news](<images/pv-030/A2-3_abb-yumi-hawa.jpg>)
+    [Картинка у источника: ABB YuMi at Hawa, ABB news](https://new.abb.com/news/detail/67898/abbs-yumi-robot-at-hawa)
 
     *ABB YuMi at Hawa, ABB news. Источник: [страница](https://new.abb.com/news/detail/67898/abbs-yumi-robot-at-hawa), снято 17.12.2026, копия в images/pv-030/A2-3\_abb-yumi-hawa.jpg*
 
@@ -108,17 +110,17 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Референсы:**
   - [Лотки Southwest Solutions на перфопанели](https://www.southwestsolutions.com/divisions/public-safety/law-enforcement-furniture/armorer-benches-for-law-enforcement/): контейнеры висят на уровне глаз и снимаются. Берём: детали в пределах вытянутой руки, но вне зоны изделия.
 
-    ![Armorer bench parts bins on louvered panel, Southwest Solutions Group](<images/pv-030/A3-1_southwest-parts-bins.jpg>)
+    [Картинка у источника: Armorer bench parts bins on louvered panel, Southwest Solutions Group](https://www.southwestsolutions.com/divisions/public-safety/law-enforcement-furniture/armorer-benches-for-law-enforcement/)
 
     *Armorer bench parts bins on louvered panel, Southwest Solutions Group. Источник: [страница](https://www.southwestsolutions.com/divisions/public-safety/law-enforcement-furniture/armorer-benches-for-law-enforcement/), снято 17.12.2026, копия в images/pv-030/A3-1\_southwest-parts-bins.jpg*
   - [Ряды лотков Treston на стойках](https://www.treston.com/pdf/node/237): глубина 100 мм, верхние ряды выносят кронштейнами вперёд, чтобы они не уходили от рук. Берём: ступенчатую стопку, наклонённую к игроку, как в ПВ-027.
 
-    ![Treston bin rails on uprights, Treston product sheet](<images/pv-030/A3-2_treston-bin-rails.jpg>)
+    [Картинка у источника: Treston bin rails on uprights, Treston product sheet](https://www.treston.com/pdf/node/237)
 
     *Рейки для лотков на стойках, Treston (первая страница каталожного листа). Источник: [PDF](https://www.treston.com/pdf/node/237), снято 17.12.2026, копия в images/pv-030/A3-2\_treston-bin-rails.jpg*
   - [Real Avid Master Gun Workstation](https://www.brownells.com/tools-cleaning/gun-tools/fixtures-blocks/master-gun-workstation/): магнитный лоток и стойки для инструмента встроены в основание держателя. Берём: стойка живёт на одной базе с изделием.
 
-    ![Real Avid Master Gun Workstation, Brownells product page](<images/pv-030/A3-3_real-avid-master-gun-workstation.jpg>)
+    [Картинка у источника: Real Avid Master Gun Workstation, Brownells product page](https://www.brownells.com/tools-cleaning/gun-tools/fixtures-blocks/master-gun-workstation/)
 
     *Real Avid Master Gun Workstation, Brownells product page. Источник: [страница](https://www.brownells.com/tools-cleaning/gun-tools/fixtures-blocks/master-gun-workstation/), снято 17.12.2026, копия в images/pv-030/A3-3\_real-avid-master-gun-workstation.jpg*
 
@@ -129,12 +131,12 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Референсы:**
   - [Tipton Best Gun Vise](https://www.primaryarms.com/tipton-best-gun-vise-181181): по алюминиевому швеллеру ездят независимые опоры, одна база держит болтовую винтовку, переломное ружьё, AR-15 и пистолет. Берём: держатель не знает роли оружия, он подстраивается под детали.
 
-    ![Tipton Best Gun Vise, Primary Arms product page](<images/pv-030/A4-1_tipton-best-gun-vise.jpg>)
+    [Картинка у источника: Tipton Best Gun Vise, Primary Arms product page](https://www.primaryarms.com/tipton-best-gun-vise-181181)
 
     *Tipton Best Gun Vise, Primary Arms product page. Источник: [страница](https://www.primaryarms.com/tipton-best-gun-vise-181181), снято 17.12.2026, копия в images/pv-030/A4-1\_tipton-best-gun-vise.jpg*
   - [Metro Exodus, интервью с арт-директором](https://www.gameinformer.com/b/features/archive/2018/02/14/the-secret-details-behind-metro-exodus-new-guns.aspx): 4A хотели, чтобы оружие можно было собрать в реальном мире, и сделали чистку частью игры. Берём: корпус как оболочка вокруг реально работающей механики.
 
-    ![Metro Exodus weapon, Game Informer feature (4A Games)](<images/pv-030/A4-2_metro-exodus-gun.jpg>)
+    [Картинка у источника: Metro Exodus weapon, Game Informer feature (4A Games)](https://www.gameinformer.com/b/features/archive/2018/02/14/the-secret-details-behind-metro-exodus-new-guns.aspx)
 
     *Metro Exodus weapon, Game Informer feature (4A Games). Источник: [страница](https://www.gameinformer.com/b/features/archive/2018/02/14/the-secret-details-behind-metro-exodus-new-guns.aspx), снято 17.12.2026, копия в images/pv-030/A4-2\_metro-exodus-gun.jpg*
   - Пробел: реального или игрового примера «корпус формуется вокруг уже собранной механики» я не нашёл, это стоит поискать отдельно.
@@ -146,12 +148,12 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Референсы:**
   - [HoloLens 2 и Dynamics 365 Guides у Toyota](https://news.microsoft.com/source/features/innovation/hololens-2-industrial-metaverse/): шаги записывают и проигрывают голографической инструкцией, обучение короче на 20–50%. Берём: второй путь как проигрывание готовой сборки по шагам.
 
-    ![HoloLens 2 object understanding at Toyota, Microsoft Source](<images/pv-030/A5-1_hololens2-toyota-object-understanding.jpg>)
+    [Картинка у источника: HoloLens 2 object understanding at Toyota, Microsoft Source](https://news.microsoft.com/source/features/innovation/hololens-2-industrial-metaverse/)
 
     *HoloLens 2 object understanding at Toyota, Microsoft Source. Источник: [страница](https://news.microsoft.com/source/features/innovation/hololens-2-industrial-metaverse/), снято 17.12.2026, копия в images/pv-030/A5-1\_hololens2-toyota-object-understanding.jpg*
   - [Gunsmith Simulator](https://store.steampowered.com/app/1101120/Gunsmith_Simulator/) \[не проверено глазами\]: заказы на ремонт и кастомизацию готового оружия. Берём: начинать с готовой вещи, а не с пустого стола.
 
-    ![Gunsmith Simulator, Steam store page art (Accept orders)](<images/pv-030/A5-2_gunsmith-simulator-orders.jpg>)
+    [Картинка у источника: Gunsmith Simulator, Steam store page art (Accept orders)](https://store.steampowered.com/app/1101120/Gunsmith_Simulator/)
 
     *Gunsmith Simulator, Steam store page art (Accept orders). Источник: [страница](https://store.steampowered.com/app/1101120/Gunsmith_Simulator/), снято 17.12.2026, копия в images/pv-030/A5-2\_gunsmith-simulator-orders.jpg*
   - [Half-Life: Alyx, фабрикатор](https://combineoverwiki.net/wiki/Combine_Fabricator): улучшение начинается с готового оружия в руках. Берём: первый путь «взял и потрогал» до любой сборки.
@@ -163,17 +165,17 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Референсы:**
   - [Советы TFB по оружейному столу](https://www.thefirearmblog.com/blog/2021/11/28/tfb-armorers-bench-general-bench-setup-quick-tips/): магнитные лотки держат мелкую сталь, штифты временно держат лентой, мягкий коврик бережёт деталь. Берём: у каждой мелочи своё место.
 
-    ![TFB Armorer's Bench: General Bench Setup Quick Tips, TheFirearmBlog](<images/pv-030/A6-1_tfb-bench-setup-tips.jpg>)
+    [Картинка у источника: TFB Armorer's Bench: General Bench Setup Quick Tips, TheFirearmBlog](https://www.thefirearmblog.com/blog/2021/11/28/tfb-armorers-bench-general-bench-setup-quick-tips/)
 
     *TFB Armorer’s Bench: General Bench Setup Quick Tips, TheFirearmBlog. Источник: [страница](https://www.thefirearmblog.com/blog/2021/11/28/tfb-armorers-bench-general-bench-setup-quick-tips/), снято 17.12.2026, копия в images/pv-030/A6-1\_tfb-bench-setup-tips.jpg*
   - [Матрица штифтов, которая запоминает форму](https://arxiv.org/pdf/2005.09968): штифты принимают контур детали и держат её; если зоны двух деталей перекрываются, общие штифты не держат ни одну. Берём: правило минимального зазора между зонами деталей, иначе держание ломается.
 
-    ![Shape-memorable adaptive pin array fixture, Fig. 11, arXiv 2005.09968](<images/pv-030/A6-2_pin-array-fixture-fig11.jpg>)
+    [Картинка у источника: Shape-memorable adaptive pin array fixture, Fig. 11, arXiv 2005.09968](https://arxiv.org/pdf/2005.09968)
 
     *Рис. 11 статьи: робот кладёт детали в матрицу штифтов, которая запомнила их форму. Shi, Hu, Nagata, Wan, Domae, Harada, «Development of a Shape-memorable Adaptive Pin Array Fixture». Источник: [arXiv 2005.09968](https://arxiv.org/pdf/2005.09968), снято 17.12.2026, копия в images/pv-030/A6-2\_pin-array-fixture-fig11.jpg*
   - [Real Avid Master Bench Block](https://www.shootingillustrated.com/content/first-look-real-avid-ar-15-master-bench-block/): подписанное гнездо под каждую деталь. Берём: гнездо по роли.
 
-    ![Real Avid AR-15 Master Bench Block, Shooting Illustrated](<images/pv-030/A2-2_real-avid-ar15-bench-block.jpg>)
+    [Картинка у источника: Real Avid AR-15 Master Bench Block, Shooting Illustrated](https://www.shootingillustrated.com/content/first-look-real-avid-ar-15-master-bench-block/)
 
     *Real Avid AR-15 Master Bench Block, Shooting Illustrated. Источник: [страница](https://www.shootingillustrated.com/content/first-look-real-avid-ar-15-master-bench-block/), снято 17.12.2026, копия в images/pv-030/A2-2\_real-avid-ar15-bench-block.jpg*
 
@@ -186,11 +188,11 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Что и зачем:** имя и числа оружия выводятся из деталей, рецептов нет (решения 1 и 6). Это совпадает с пунктом А4 и усиливается им.
 - **Референсы:** [Metro Exodus](https://www.gameinformer.com/b/features/archive/2018/02/14/the-secret-details-behind-metro-exodus-new-guns.aspx): реалистичная собираемость; [Tipton](https://www.primaryarms.com/tipton-best-gun-vise-181181): держатель без «типа» оружия.
 
-  ![Metro Exodus weapon, Game Informer feature (4A Games)](<images/pv-030/A4-2_metro-exodus-gun.jpg>)
+  [Картинка у источника: Metro Exodus weapon, Game Informer feature (4A Games)](https://www.gameinformer.com/b/features/archive/2018/02/14/the-secret-details-behind-metro-exodus-new-guns.aspx)
 
   *Metro Exodus weapon, Game Informer feature (4A Games). Источник: [страница](https://www.gameinformer.com/b/features/archive/2018/02/14/the-secret-details-behind-metro-exodus-new-guns.aspx), снято 17.12.2026, копия в images/pv-030/A4-2\_metro-exodus-gun.jpg*
 
-  ![Tipton Best Gun Vise, Primary Arms product page](<images/pv-030/A4-1_tipton-best-gun-vise.jpg>)
+  [Картинка у источника: Tipton Best Gun Vise, Primary Arms product page](https://www.primaryarms.com/tipton-best-gun-vise-181181)
 
   *Tipton Best Gun Vise, Primary Arms product page. Источник: [страница](https://www.primaryarms.com/tipton-best-gun-vise-181181), снято 17.12.2026, копия в images/pv-030/A4-1\_tipton-best-gun-vise.jpg*
 
@@ -199,11 +201,11 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Что и зачем:** крепёж, подача, энергия, сигнал, тепло видны до выстрела, кабели прокладывает игрок (решения 3 и 4).
 - **Референсы:** [роборука Aliens: Dark Descent, Axel Martin](https://axel2048.artstation.com/projects/rJZZaE) \[не проверено глазами\]: гидравлика и открытые шарниры; [Yaskawa SDA10F](https://yaskawa.eu.com/robotics/robots/handling-mounting/productdetail/product/sda10f_714): кабели проложены внутри рук. Берём: руки не должны путаться с кабелями изделия, свои кабели прячут внутрь.
 
-  ![Aliens: Dark Descent mech arms, Axel Martin (ArtStation)](<images/pv-030/B2-1_axel-martin-aliens-mech-arms.jpg>)
+  [Картинка у источника: Aliens: Dark Descent mech arms, Axel Martin (ArtStation)](https://axel2048.artstation.com/projects/rJZZaE)
 
   *Aliens: Dark Descent mech arms, Axel Martin (ArtStation), (c) 2023 20th Century Studios, Tindalos Interactive. Источник: [страница](https://axel2048.artstation.com/projects/rJZZaE), снято 17.12.2026, копия в images/pv-030/B2-1\_axel-martin-aliens-mech-arms.jpg*
 
-  ![Yaskawa Motoman SDA10F, Yaskawa product page](<images/pv-030/B2-2_yaskawa-sda10f.jpg>)
+  [Картинка у источника: Yaskawa Motoman SDA10F, Yaskawa product page](https://yaskawa.eu.com/robotics/robots/handling-mounting/productdetail/product/sda10f_714)
 
   *Yaskawa Motoman SDA10F, Yaskawa product page. Источник: [страница](https://yaskawa.eu.com/robotics/robots/handling-mounting/productdetail/product/sda10f_714), снято 17.12.2026, копия в images/pv-030/B2-2\_yaskawa-sda10f.jpg*
 
@@ -212,7 +214,7 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Что и зачем:** держишь ЛКМ до зелёной зоны, щелчок отрыва биты (решение 7). Это главный тактильный жест среза.
 - **Референсы:** [обзор Real Avid MGW](https://www.thefirearmblog.com/blog/2023/07/16/tfb-armorers-bench-new-real-avid-master-gun-workstation-review/): пластиковая люлька не годится под большой момент, нужны стальные тиски; [ячейка Kawasaki в авиасборке](https://www.assemblymag.com/articles/99368-robots-coordinate-for-aerospace-assembly): одна рука держит основу, вторая прижимает гайку, пока идёт клёпка. Берём: у руки два режима, люлька и жёсткий хват под момент.
 
-  ![TFB Armorer's Bench: Real Avid Master Gun Workstation Review, Sam.S, TheFirearmBlog](<images/pv-030/B3-1_tfb-real-avid-mgw-review.jpg>)
+  [Картинка у источника: TFB Armorer's Bench: Real Avid Master Gun Workstation Review, Sam.S, TheFirearmBlog](https://www.thefirearmblog.com/blog/2023/07/16/tfb-armorers-bench-new-real-avid-master-gun-workstation-review/)
 
   *TFB Armorer’s Bench: Real Avid Master Gun Workstation Review, Sam.S, TheFirearmBlog. Источник: [страница](https://www.thefirearmblog.com/blog/2023/07/16/tfb-armorers-bench-new-real-avid-master-gun-workstation-review/), снято 17.12.2026, копия в images/pv-030/B3-1\_tfb-real-avid-mgw-review.jpg*
 
@@ -221,7 +223,7 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Что и зачем:** линза у винта показывает момент, окно пробы показывает выстрел (решение 11).
 - **Референсы:** [da Vinci, тележка с руками](https://collection.sciencemuseumgroup.org.uk/objects/co8606522/patient-side-cart-from-da-vinci-classic-surgical-system-robotic-surgery-unit): одна из рук держит камеру. Берём: линза может быть камерой на отдельной руке, а не окном из ниоткуда.
 
-  ![da Vinci Classic patient-side cart and console, Science Museum Group Collection](<images/pv-030/B4-1_da-vinci-cart-science-museum.jpg>)
+  [Картинка у источника: da Vinci Classic patient-side cart and console, Science Museum Group Collection](https://collection.sciencemuseumgroup.org.uk/objects/co8606522/patient-side-cart-from-da-vinci-classic-surgical-system-robotic-surgery-unit)
 
   *da Vinci Classic patient-side cart and console, Science Museum Group Collection. Источник: [страница](https://collection.sciencemuseumgroup.org.uk/objects/co8606522/patient-side-cart-from-da-vinci-classic-surgical-system-robotic-surgery-unit), снято 17.12.2026, копия в images/pv-030/B4-1\_da-vinci-cart-science-museum.jpg*
 
@@ -230,7 +232,7 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Что и зачем:** проба 125% называет слабую деталь, клеймо и паспорт делают изделие вещью (решения 13, 22, 23, 36).
 - **Референсы:** [YuMi на Hawa](https://new.abb.com/news/detail/67898/abbs-yumi-robot-at-hawa): годное съезжает вправо, брак уходит в контейнер слева. Берём: видимый маршрут готового изделия после пробы.
 
-  ![ABB YuMi at Hawa, ABB news](<images/pv-030/A2-3_abb-yumi-hawa.jpg>)
+  [Картинка у источника: ABB YuMi at Hawa, ABB news](https://new.abb.com/news/detail/67898/abbs-yumi-robot-at-hawa)
 
   *ABB YuMi at Hawa, ABB news. Источник: [страница](https://new.abb.com/news/detail/67898/abbs-yumi-robot-at-hawa), снято 17.12.2026, копия в images/pv-030/A2-3\_abb-yumi-hawa.jpg*
 
@@ -239,11 +241,11 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Что и зачем:** приглушённые цвета, оранжевый только на опасном, тёмная сталь, полимер и медь, тёплый ключевой свет (решения 18–25, 32, 35).
 - **Референсы:** [Precision Axis, Alejandro Méndez](https://alejandro_xyz.artstation.com/projects/EYLNe4) \[не проверено глазами\]: хром и матовый чёрный у точного инструмента, мягкий рассеянный свет; [TLOU2 Gunsmith Workbench, Pavel Sushchenko](https://crazy_mind.artstation.com/projects/3ER9PY) \[не проверено глазами\]: макросвет и потёртое железо. Берём: руки чище и точнее оружия, это читается материалом.
 
-  ![Precision Axis, Alejandro Méndez (ArtStation)](<images/pv-030/B6-1_alejandro-mendez-precision-axis.jpg>)
+  [Картинка у источника: Precision Axis, Alejandro Méndez (ArtStation)](https://alejandro_xyz.artstation.com/projects/EYLNe4)
 
   *Precision Axis, Alejandro Méndez (ArtStation). Источник: [страница](https://alejandro_xyz.artstation.com/projects/EYLNe4), снято 17.12.2026, копия в images/pv-030/B6-1\_alejandro-mendez-precision-axis.jpg*
 
-  ![TLOU2 Gunsmith Workbench fan art, Pavel Sushchenko (ArtStation)](<images/pv-030/B6-2_pavel-sushchenko-tlou2-workbench.jpg>)
+  [Картинка у источника: TLOU2 Gunsmith Workbench fan art, Pavel Sushchenko (ArtStation)](https://crazy_mind.artstation.com/projects/3ER9PY)
 
   *TLOU2 Gunsmith Workbench fan art, Pavel Sushchenko (ArtStation). Источник: [страница](https://crazy_mind.artstation.com/projects/3ER9PY), снято 17.12.2026, копия в images/pv-030/B6-2\_pavel-sushchenko-tlou2-workbench.jpg*
 
@@ -252,7 +254,7 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Что и зачем:** детали расходятся вдоль осей гнёзд с номерами порядка сборки (решения 27 и 42).
 - **Референсы:** [позиционер ABB IRP L](https://www.abb.com/global/en/areas/robotics/products/equipment/workpiece-positioners/irp-l): изделие поворачивают к инструменту между двумя бабками. Берём: при руках разнос можно делать самими руками, каждая отводит свою деталь, без левитации.
 
-  ![ABB IRP L workpiece positioner, ABB](<images/pv-030/B7-1_abb-irp-l.jpg>)
+  [Картинка у источника: ABB IRP L workpiece positioner, ABB](https://www.abb.com/global/en/areas/robotics/products/equipment/workpiece-positioners/irp-l)
 
   *ABB IRP L workpiece positioner, ABB. Источник: [страница](https://www.abb.com/global/en/areas/robotics/products/equipment/workpiece-positioners/irp-l), снято 17.12.2026, копия в images/pv-030/B7-1\_abb-irp-l.jpg*
 
@@ -261,7 +263,7 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Что и зачем:** длинный объектив 34°, оружие крупно в свободной зоне экрана (решение 41).
 - **Референсы:** [Precision Axis](https://alejandro_xyz.artstation.com/projects/EYLNe4): студийная подача. Берём: тот же язык кадра, только теперь в кадре и руки.
 
-  ![Precision Axis, Alejandro Méndez (ArtStation)](<images/pv-030/B6-1_alejandro-mendez-precision-axis.jpg>)
+  [Картинка у источника: Precision Axis, Alejandro Méndez (ArtStation)](https://alejandro_xyz.artstation.com/projects/EYLNe4)
 
   *Precision Axis, Alejandro Méndez (ArtStation). Источник: [страница](https://alejandro_xyz.artstation.com/projects/EYLNe4), снято 17.12.2026, копия в images/pv-030/B6-1\_alejandro-mendez-precision-axis.jpg*
 
@@ -273,12 +275,12 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Референсы:**
   - [Часовой верстак Otto Frei](https://www.ottofrei.com/collections/otto-frei/products/maple-otto-frei-super-deluxe-adjustable-armrest-double-bank-watchmakers-workbench): высота около 102 см, чтобы мелочь была ближе к глазам, мягкие подлокотники, лоток на ткани ловит упавшее. Берём: свет и инструмент растут из одной мачты, под зоной сборки ловушка.
 
-    ![Otto Frei Super Deluxe watchmaker's workbench, Otto Frei](<images/pv-030/V1-1_otto-frei-watchmakers-bench.jpg>)
+    [Картинка у источника: Otto Frei Super Deluxe watchmaker's workbench, Otto Frei](https://www.ottofrei.com/collections/otto-frei/products/maple-otto-frei-super-deluxe-adjustable-armrest-double-bank-watchmakers-workbench)
 
     *Otto Frei Super Deluxe watchmaker’s workbench, Otto Frei. Источник: [страница](https://www.ottofrei.com/collections/otto-frei/products/maple-otto-frei-super-deluxe-adjustable-armrest-double-bank-watchmakers-workbench), снято 17.12.2026, копия в images/pv-030/V1-1\_otto-frei-watchmakers-bench.jpg*
   - [Real Avid Master Gun Workstation](https://www.brownells.com/tools-cleaning/gun-tools/fixtures-blocks/master-gun-workstation/): около 85 × 29 × 21 см, вся оснастка на одной базе. Берём: компактность.
 
-    ![Real Avid Master Gun Workstation, Brownells product page](<images/pv-030/A3-3_real-avid-master-gun-workstation.jpg>)
+    [Картинка у источника: Real Avid Master Gun Workstation, Brownells product page](https://www.brownells.com/tools-cleaning/gun-tools/fixtures-blocks/master-gun-workstation/)
 
     *Real Avid Master Gun Workstation, Brownells product page. Источник: [страница](https://www.brownells.com/tools-cleaning/gun-tools/fixtures-blocks/master-gun-workstation/), снято 17.12.2026, копия в images/pv-030/A3-3\_real-avid-master-gun-workstation.jpg*
 
@@ -288,26 +290,26 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Референсы:**
   - [Ячейка Kawasaki в авиасборке](https://www.assemblymag.com/articles/99368-robots-coordinate-for-aerospace-assembly): один робот держит и сверлит основу, второй подносит и прижимает гайку, третий наносит герметик, цикл 39 с. Берём: держит одна рука, подносит другая.
 
-    ![Kawasaki vision-guided aerospace nutplate assembly cell](<images/pv-030/V2-1_kawasaki-aero-assembly-cell.jpg>)
+    [Картинка у источника: Kawasaki vision-guided aerospace nutplate assembly cell](https://kawasakirobotics.com/case-studies/one-of-a-kind-vision-guided-assembly-cell/)
 
     *Три робота Kawasaki в ячейке сборки анкерных гаек для авиастроения, интегратор SYSTEMATIX. Это та же ячейка, что в статье assemblymag.com, снятая со страницы Kawasaki. Источник: [страница](https://kawasakirobotics.com/case-studies/one-of-a-kind-vision-guided-assembly-cell/), снято 17.12.2026, копия в images/pv-030/V2-1\_kawasaki-aero-assembly-cell.jpg*
 
-    ![Kawasaki RS010L and RS080N heads meeting to install a rivet](<images/pv-030/V2-1b_kawasaki-heads-marry.jpg>)
+    [Картинка у источника: Kawasaki RS010L and RS080N heads meeting to install a rivet](https://kawasakirobotics.com/case-studies/one-of-a-kind-vision-guided-assembly-cell/)
 
     *Там же: головы двух роботов сходятся в одной точке, один держит, другой ставит заклёпку. Копия в images/pv-030/V2-1b\_kawasaki-heads-marry.jpg*
   - [Kawasaki duAro](https://www.automate.org/robotics/news/kawasaki-robotics-releases-the-duaro-a-first-of-its-kind-collaborative-robot-for-north-american-market/anc): досягаемость 760 мм, 2 кг на руку, место одного человека. Берём: масштаб рук под человека.
 
-    ![Kawasaki duAro dual-arm cobot, Kawasaki Robotics / A3](<images/pv-030/V2-2_kawasaki-duaro.jpg>)
+    [Картинка у источника: Kawasaki duAro dual-arm cobot, Kawasaki Robotics / A3](https://www.automate.org/robotics/news/kawasaki-robotics-releases-the-duaro-a-first-of-its-kind-collaborative-robot-for-north-american-market/anc)
 
     *Kawasaki duAro dual-arm cobot, Kawasaki Robotics / A3 automate.org. Источник: [страница](https://www.automate.org/robotics/news/kawasaki-robotics-releases-the-duaro-a-first-of-its-kind-collaborative-robot-for-north-american-market/anc), снято 17.12.2026, копия в images/pv-030/V2-2\_kawasaki-duaro.jpg*
   - [QuadHands](https://kk.org/cooltools/?p=30729): руки на магнитах ставятся в любое место стальной базы, зажимы поворачиваются на 360°. Берём: рука крепится где нужно, а не в фиксированной точке.
 
-    ![QuadHands helping hands, Cool Tools](<images/pv-030/V2-3_quadhands.jpg>)
+    [Картинка у источника: QuadHands helping hands, Cool Tools](https://kk.org/cooltools/?p=30729)
 
     *QuadHands helping hands, Cool Tools (kk.org). Источник: [страница](https://kk.org/cooltools/?p=30729), снято 17.12.2026, копия в images/pv-030/V2-3\_quadhands.jpg*
   - [Trinity-type Space Handler, Sergio Botero](https://sboterod.artstation.com/projects/28gxxx) \[не проверено глазами\]: точные руки, ловкие кисти и сменные инструменты. Берём: sci-fi язык такой машины.
 
-    ![Trinity handler concept, Sergio Botero (ArtStation)](<images/pv-030/V2-4_sergio-botero-trinity-handler.jpg>)
+    [Картинка у источника: Trinity handler concept, Sergio Botero (ArtStation)](https://sboterod.artstation.com/projects/28gxxx)
 
     *Trinity handler concept, Sergio Botero (ArtStation). Источник: [страница](https://sboterod.artstation.com/projects/28gxxx), снято 17.12.2026, копия в images/pv-030/V2-4\_sergio-botero-trinity-handler.jpg*
 
@@ -317,17 +319,17 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Референсы:**
   - [HoloLens 2 у Toyota](https://news.microsoft.com/source/features/innovation/hololens-2-industrial-metaverse/): подсказка привязана к самой детали, стрелка на болте остаётся на болте с любого ракурса. Берём: призрак и стрелка висят на реальной детали в руке.
 
-    ![HoloLens 2 object understanding at Toyota, Microsoft Source](<images/pv-030/A5-1_hololens2-toyota-object-understanding.jpg>)
+    [Картинка у источника: HoloLens 2 object understanding at Toyota, Microsoft Source](https://news.microsoft.com/source/features/innovation/hololens-2-industrial-metaverse/)
 
     *HoloLens 2 object understanding at Toyota, Microsoft Source. Источник: [страница](https://news.microsoft.com/source/features/innovation/hololens-2-industrial-metaverse/), снято 17.12.2026, копия в images/pv-030/A5-1\_hololens2-toyota-object-understanding.jpg*
   - [Half-Life: Alyx, фабрикатор](https://combineoverwiki.net/wiki/Combine_Fabricator): экран только показывает выбор, всё остальное делают руки. Берём: интерфейс рядом с вещью, а не вместо неё.
   - Световые подсказки LightGuide и OPS Light Guide (контур на месте детали, шаг засчитывается только когда камера видит деталь на месте) описаны в заметках refs-030/b\_notes.md, картинок со светом на детали не нашлось.
 
-    ![Light Guide Systems projecting an instruction onto a bumper assembly](<images/pv-030/V3-1_lightguide-bumper.jpg>)
+    [Картинка у источника: Light Guide Systems projecting an instruction onto a bumper assembly](https://www.engineering.com/first-look-cut-on-the-dotted-line-projected-augmented-reality/)
 
     *Light Guide Systems (OPS Solutions) проецирует на сборку бампера подсказку «проверь, что клипса на месте». Кадр из видео Light Guide Systems. Источник: [engineering.com](https://www.engineering.com/first-look-cut-on-the-dotted-line-projected-augmented-reality/), снято 17.12.2026, копия в images/pv-030/V3-1\_lightguide-bumper.jpg*
 
-    ![Light Guide on HP Sprout projecting a pick instruction onto a work mat](<images/pv-030/V3-2_lightguide-sprout.jpg>)
+    [Картинка у источника: Light Guide on HP Sprout projecting a pick instruction onto a work mat](https://www.engineering.com/first-look-cut-on-the-dotted-line-projected-augmented-reality/)
 
     *Там же: Light Guide на HP Sprout проецирует на коврик «возьми таблетку, 6 штук», courtesy OPS Solutions. Копия в images/pv-030/V3-2\_lightguide-sprout.jpg*
 
@@ -337,12 +339,12 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Референсы:**
   - [«Мстители» (2012), снятие костюма, разбор Sci-fi Interfaces](https://scifiinterfaces.com/2015/09/29/the-mechanized-squire/): кольцо с руками поднимается вокруг героя, каждая рука откручивает свою часть и уносит её на хранение под платформу. Берём: детали уходят и приходят руками, по одной.
 
-    ![The Avengers (2012), кадр снятия костюма](<images/pv-030/V4-1_avengers-suit-off.jpg>)
+    [Картинка у источника: The Avengers (2012), кадр снятия костюма](https://scifiinterfaces.com/2015/09/29/the-mechanized-squire/)
 
     *The Avengers (2012), кадр снятия костюма, via Sci-fi Interfaces, CC BY-SA 3.0 (кадр фильма © Marvel Studios). Источник: [страница](https://scifiinterfaces.com/2015/09/29/the-mechanized-squire/), снято 17.12.2026, копия в images/pv-030/V4-1\_avengers-suit-off.jpg*
   - [YuMi на Hawa](https://new.abb.com/news/detail/67898/abbs-yumi-robot-at-hawa): каждая рука берёт свою деталь и несёт её. Берём: путь детали виден от стойки до гнезда.
 
-    ![ABB YuMi at Hawa, ABB news](<images/pv-030/A2-3_abb-yumi-hawa.jpg>)
+    [Картинка у источника: ABB YuMi at Hawa, ABB news](https://new.abb.com/news/detail/67898/abbs-yumi-robot-at-hawa)
 
     *ABB YuMi at Hawa, ABB news. Источник: [страница](https://new.abb.com/news/detail/67898/abbs-yumi-robot-at-hawa), снято 17.12.2026, копия в images/pv-030/A2-3\_abb-yumi-hawa.jpg*
 
@@ -352,22 +354,22 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Референсы:**
   - [Siegmund, система зажимов на столе с отверстиями](https://www.siegmund.com/en-us/Product-Information/Product-Information/Clamping-system): зажимы, угольники, упоры и призмы ставятся в отверстия стола по единой сетке, оснастку собирают быстро и разбирают. Берём: сетка гнёзд как стандарт, в любое гнездо встаёт держатель.
 
-    ![Siegmund clamping system on a hole-grid table, Bernd Siegmund GmbH](<images/pv-030/V5-1_siegmund-clamping-system.jpg>)
+    [Картинка у источника: Siegmund clamping system on a hole-grid table, Bernd Siegmund GmbH](https://www.siegmund.com/en-us/Product-Information/Product-Information/Clamping-system)
 
     *Siegmund clamping system: стойки в столе с сеткой отверстий, Bernd Siegmund GmbH. Источник: [страница](https://www.siegmund.com/en-us/Product-Information/Product-Information/Clamping-system), снято 17.12.2026, копия в images/pv-030/V5-1\_siegmund-clamping-system.jpg*
   - [POGO, универсальная оснастка в авиастроении](https://saemobilus.sae.org/papers/pogo-flexible-tooling-universal-holding-fixture-cutting-drilling-assembly-aerospace-industry-961887): переставляется автоматически и подходит под следующие программы. Берём: стойки сами встают под форму изделия.
 
-    ![US5249785 Fig. 1, reconfigurable bed-of-nails holding fixture](<images/pv-030/V5-2_bed-of-nails-patent-us5249785.jpg>)
+    [Картинка у источника: US5249785 Fig. 1, reconfigurable bed-of-nails holding fixture](https://patents.google.com/patent/US5249785)
 
     *Патент US5249785 (Boeing, 1993), фиг. 1: стол-оснастка из отдельно выдвигаемых стоек с присосками. На странице SAE про POGO картинки нет, это чертёж такой же переставляемой оснастки, не сам продукт POGO. Источник: [Google Patents](https://patents.google.com/patent/US5249785), снято 17.12.2026, копия в images/pv-030/V5-2\_bed-of-nails-patent-us5249785.jpg*
   - [Матрица штифтов, запоминающая форму](https://arxiv.org/pdf/2005.09968): штифты встают под контур и держат деталь; зоны разных деталей не должны перекрываться. Берём: число рук не ограничено, но у каждой зоны есть минимальный зазор.
 
-    ![Shape-memorable adaptive pin array fixture, Fig. 11, arXiv 2005.09968](<images/pv-030/A6-2_pin-array-fixture-fig11.jpg>)
+    [Картинка у источника: Shape-memorable adaptive pin array fixture, Fig. 11, arXiv 2005.09968](https://arxiv.org/pdf/2005.09968)
 
     *Та же картинка, что в А6: матрица штифтов держит детали по их форме. Копия в images/pv-030/A6-2\_pin-array-fixture-fig11.jpg*
   - [inFORM, MIT Media Lab](https://tangible.media.mit.edu/project/inform): стол из подвижных штифтов меняет форму и двигает предметы по поверхности. Берём: выезд из столешницы как живая поверхность, а не набор отдельных роботов.
 
-    ![inFORM dynamic shape display, MIT Media Lab Tangible Media Group](<images/pv-030/V5-4_mit-inform-shape-display.jpg>)
+    [Картинка у источника: inFORM dynamic shape display, MIT Media Lab Tangible Media Group](https://tangible.media.mit.edu/project/inform/)
 
     *inFORM dynamic shape display, Leithinger, Follmer, Olwal, Hogge, Ishii, MIT Media Lab Tangible Media Group. Источник: [страница](https://tangible.media.mit.edu/project/inform/), снято 17.12.2026, копия в images/pv-030/V5-4\_mit-inform-shape-display.jpg*
 
@@ -431,19 +433,19 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Subnautica:** вторая станция добавляет новый глагол (улучшить модуль), а не быструю копию первой. [Upgrade Modules](https://subnautica.fandom.com/wiki/Upgrade_Modules)
 - **Star Citizen 4.7:** уровней фабрикатора нет, качество предмета задаёт качество сырья (0–1000). Переменная — сырьё, а не станок. [Comm-link](https://api.star-citizen.wiki/comm-links/19652)
 
-![RimWorld: низкотехнологичная колония](<images/pv-030/tiers/rimworld_lowtech_base.jpg>)
+[Картинка у источника: RimWorld: низкотехнологичная колония](https://store.steampowered.com/app/294100/)
 
 *RimWorld, низкий уровень: костры, дерево, грядки. Источник: страница игры в Steam, Ludeon Studios.*
 
-![RimWorld: высокотехнологичная колония](<images/pv-030/tiers/rimworld_hightech_base.jpg>)
+[Картинка у источника: RimWorld: высокотехнологичная колония](https://store.steampowered.com/app/294100/)
 
 *RimWorld, высокий уровень: колония вокруг корабля-реактора. Та же игра, те же действия, другая техника. Steam, Ludeon Studios.*
 
-![Valheim: мастерская обрастает реквизитом](<images/pv-030/tiers/valheim_workshop_corner.jpg>)
+[Картинка у источника: Valheim: мастерская обрастает реквизитом](https://store.steampowered.com/app/892970/)
 
 *Valheim: станок, полка инструментов, наковальня, котёл. Уровень станции читается по реквизиту вокруг. Steam, Iron Gate.*
 
-![Escape from Tarkov: уровни модулей убежища](<images/pv-030/tiers/tarkov_hideout_module_levels.jpg>)
+[Картинка у источника: Escape from Tarkov: уровни модулей убежища](https://store.steampowered.com/app/3932890/)
 
 *Escape from Tarkov: схема убежища, у каждого модуля номер уровня. Steam, Battlestate Games.*
 
@@ -454,11 +456,11 @@ Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed b
 - **Star Citizen, Grim HEX:** выдолбленный астероид, плохо обслуживается, половина коридоров без давления и гравитации. [starcitizen.tools](https://starcitizen.tools/Grim_HEX)
 - **Cyberpunk 2077:** Виктор чинит в подвальной клинике за магазином, корпоративные клиники похожи на «интерьер корабля, скрещённый с дзен-комнатой». [Wiki](https://cyberpunk.fandom.com/wiki/Viktor)
 
-![Cyberpunk 2077: механик варит машину в гараже](<images/pv-030/tiers/cyberpunk_garage_handwork.jpg>)
+[Картинка у источника: Cyberpunk 2077: механик варит машину в гараже](https://store.steampowered.com/app/1091500/)
 
 *Cyberpunk 2077: тёмный гараж, работа руками. Похоже на наш фронтирный верстак. Steam, CD Projekt Red.*
 
-![Cyberpunk 2077: окраина и небоскрёбы](<images/pv-030/tiers/cyberpunk_flooded_edge_vs_towers.jpg>)
+[Картинка у источника: Cyberpunk 2077: окраина и небоскрёбы](https://store.steampowered.com/app/1091500/)
 
 *Cyberpunk 2077: затопленная окраина на фоне корпоративных башен. Контраст центра и края в одном кадре. Steam, CD Projekt Red.*
 
