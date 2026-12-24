@@ -2,8 +2,12 @@
 // low muzzle with two lamps, two aerials laid back like ears, a bare motor at
 // the back, panels from other people's machines (clean, but each in its own
 // colour), a gun on a ring behind the driver. Numbers: data/mvp-region.json,
-// vehicles.buggy.
-import {SIGNS, wheel, suspension, fender, seat, yoke, pedals, lever, lampRound, lampBar, rail, bolts, handle, statusLamp, towHook, bent, torn, charm, screws, rounded, rrect, mad, norm} from './parts.mjs';
+// vehicles.buggy. The machines that are mended by hand are part of the frame
+// (places: data/mvp-nodes.json): the battery and the cooler stand in cradles
+// between the side plates and the rear wheels, the drive block in a cradle at
+// the stern, the gun's drive on the posts of its ring, the control unit in the
+// muzzle, the steering drive under it like a lower jaw.
+import {SIGNS, wheel, suspension, fender, seat, yoke, pedals, lever, lampRound, lampBar, rail, bolts, handle, towHook, bent, torn, charm, screws, rounded, rrect, ngon, mad, norm} from './parts.mjs';
 import {crew} from './crew.mjs';
 import {both, screenBox} from './shapes.mjs';
 
@@ -34,10 +38,14 @@ function cage(s) {
     // From the nose along the belt over the wheel, up the front post, over the head and down behind.
     T([[0.30, 0.62, -1.72], [0.46, 0.90, -1.25], [0.78, 1.0, -0.88], [0.66, 1.80, -0.34], [0.64, 1.86, 0.18], [0.70, 1.10, 0.62], [0.44, 0.92, 1.5]]);
     T([[0.78, 1.0, -0.88], [0.78, 0.94, 0.1], [0.70, 1.10, 0.62]]);
-    T([[0.60, 0.42, -0.5], [0.78, 1.0, -0.88]], 0.022); T([[0.60, 0.42, 0.45], [0.70, 1.10, 0.62]], 0.022);
+    T([[0.60, 0.42, -0.5], [0.78, 1.0, -0.88]], 0.022); T([[0.55, 0.43, 0.88], [0.70, 1.09, 0.64]], 0.022);
     s.small(() => { T([[0.60, 0.42, -0.5], [0.78, 0.94, 0.1]], 0.018, 'dark'); T([[0.44, 0.92, 1.5], [0.34, 0.5, 1.7]], 0.022); T([[0.70, 1.10, 0.62], [0.42, 0.46, 1.2]], 0.02, 'dark'); });
     // Posts of the gun's ring.
-    T([[0.70, 1.10, 0.62], [0.42, 1.52, 0.62]], 0.022, 'dark'); T([[0.46, 0.94, 1.34], [0.32, 1.52, 0.92]], 0.022, 'dark');
+    T([[0.684, 1.30, 0.504], [0.30, 1.51, 0.36]], 0.022, 'dark'); T([[0.46, 0.94, 1.34], [0.28, 1.52, 1.09]], 0.022, 'dark');
+    // The cradle of the battery (right) and of the cooler (left): a tray on the floor's pipe, two uprights to the belt.
+    s.span('dark', [0.46, 0.452, 0.246], [0.756, 0.467, 0.694], 0.004);
+    for (const [z, y] of [[0.240, 0.962], [0.700, 1.050]]) { s.span('dark', [0.700, 0.452, z - 0.008], [0.752, y, z + 0.008], 0.004); }
+    s.small(() => { for (const [z, y] of [[0.240, 0.952], [0.700, 1.040]]) s.box('steel', [0.728, y, z], [0.06, 0.030, 0.034], 0.005); });
   });
   for (const [y, z, w] of [[1.80, -0.34, 0.66], [1.86, 0.18, 0.64], [0.985, -0.88, 0.76], [0.42, -0.5, 0.6], [0.42, 0.5, 0.6], [0.44, 1.25, 0.4]]) s.tube(z === -0.88 ? 'dark' : 'paint', [[-w, y, z], [w, y, z]], 0.024, {seg: 8, caps: false});
   s.box('steel', [0, 0.40, -0.05], [1.14, 0.014, 1.2], 0);
@@ -55,27 +63,33 @@ function muzzle(s) {
   const strip = (i, mat, out) => { const [z, y] = P[i], [z2, y2] = P[(i + 1) % P.length]; F.push({p: [[-f(z), y, z], [f(z), y, z], [f(z2), y2, z2], [-f(z2), y2, z2]], mat, out}); };
   strip(4, 'dark', [0, -1, 0]); strip(5, 'dark', [0, -1, 0]); strip(6, 'dark', [0, 0, -1]); strip(0, 'paint', [0, 1, -1]);
   s.hull(F, {b: 0.014, t: 0.018, smooth: 12, inner: 'dark'});
-  s.node('hood', 'body', [0, 0.975, -0.88]);
+  // The deck before the driver: the control unit lies in it; the lid of the muzzle begins where it ends.
+  const dk = 0.055 / 0.39, up8 = norm([0, 1, -dk]), on = (x, z, l = 0) => mad([x, 0.944 + (z + 1.25) * dk, z], up8, l), AT = -1.055, wd = (z) => f(z) + 0.012;
+  s.panel('paint', [on(-wd(-0.862), -0.862), on(wd(-0.862), -0.862), on(wd(-1.247), -1.247), on(-wd(-1.247), -1.247)], {out: up8, t: 0.014, b: 0.004, inner: 'dark', holes: [ngon(0.157, AT, 0.1665, 36).map(([x, z]) => on(x, z)), rrect(-0.157 - 0.1200, AT - 0.1535, -0.157 + 0.1200, AT + 0.1250, 0.010, 1).map(([x, z]) => on(x, z))]});
+  for (const g of [-1, 1]) s.panel(g < 0 ? 'paint' : 'patch2', [on(g * wd(-0.862), -0.862, -0.001), on(g * wd(-1.247), -1.247, -0.001), on(g * wd(-1.247), -1.247, -0.04), on(g * wd(-0.862), -0.862, -0.04)], {out: [g, 0, 0], t: 0.010, b: 0.002});
+  s.small(() => bolts(s, 'steel', [[-0.40, -0.885], [0.40, -0.885], [-0.335, -1.225], [0.335, -1.225]].map(([x, z]) => on(x, z)), up8, 0.010));
+  s.node('hood', 'body', [0, 0.935, -1.25]);
   (s.meta.doors ??= {}).hood = {node: 'hood', axis: [1, 0, 0], deg: 60};
   s.at('hood', () => {
     const q = (g, i) => [g * (f(up[i][0]) + 0.012), up[i][1] + 0.014, up[i][0]];
-    s.hull([1, 2].map((i) => ({p: [q(-1, i), q(1, i), q(1, i + 1), q(-1, i + 1)], mat: i === 1 ? 'patch3' : 'paint', out: [0, 1, 0]})).concat(both({p: [q(1, 1), q(1, 2), q(1, 3), [q(1, 3)[0], q(1, 3)[1] - 0.04, q(1, 3)[2]], [q(1, 2)[0], q(1, 2)[1] - 0.04, q(1, 2)[2]], [q(1, 1)[0], q(1, 1)[1] - 0.03, q(1, 1)[2]]], mat: 'paint', out: [1, 0, 0]})), {b: 0.01, t: 0.012, smooth: 12, inner: 'dark'});
+    s.hull([1].map((i) => ({p: [q(-1, i), q(1, i), q(1, i + 1), q(-1, i + 1)], mat: 'patch3', out: [0, 1, 0]})).concat(both({p: [q(1, 1), q(1, 2), [q(1, 2)[0], q(1, 2)[1] - 0.04, q(1, 2)[2]], [q(1, 1)[0], q(1, 1)[1] - 0.03, q(1, 1)[2]]], mat: 'paint', out: [1, 0, 0]})), {b: 0.01, t: 0.012, smooth: 12, inner: 'dark'});
     s.small(() => {
       const n1 = norm([0, 1, -0.24]);
       s.sign(SIGNS.jackal, [0, 0.885, -1.53], n1, [0, -0.24, -1].map((v) => v), 0.2, 'inkDark');
       bolts(s, 'steel', [[-0.24, 0.872, -1.66], [0.24, 0.872, -1.66], [-0.32, 0.945, -1.3], [0.32, 0.945, -1.3]], n1, 0.012);
-      for (let k = 0; k < 4; k++) s.box('dark', [0, 0.972 - k * 0.006, -0.96 - k * 0.055], [0.4, 0.01, 0.02], 0, [8, 0, 0]);
       handle(s, [0, 0.845, -1.74], n1, {w: 0.1});
     });
   });
   // Teeth of light: two eyes and a grin under them.
   for (const g of [-1, 1]) lampRound(s, g < 0 ? 'headL' : 'headR', [g * 0.36, 0.86, -1.62], [0, 0.02, -1], 0.082, {bezel: g < 0 ? 'dark' : 'patch1'});
   s.small(() => { for (const g of [-1, 1]) s.tube('dark', [[g * 0.36, 0.84, -1.54], [g * 0.25, 0.8, -1.5]], 0.018, {seg: 7}); });
-  s.tube('dark', [[-0.5, 0.60, -1.78], [-0.30, 0.56, -2.02], [0.30, 0.56, -2.02], [0.5, 0.60, -1.78]], 0.032, {seg: 8, bend: 0.1, k: 3});
-  s.tube('dark', [[-0.24, 0.57, -2.0], [-0.16, 0.86, -1.96], [0.16, 0.86, -1.96], [0.24, 0.57, -2.0]], 0.022, {seg: 8, bend: 0.06, k: 2});
-  s.small(() => { towHook(s, [0.14, 0.56, -2.03], -1); s.box('marker', [-0.44, 0.585, -1.87], [0.05, 0.03, 0.02], 0.003); s.box('marker', [0.44, 0.585, -1.87], [0.05, 0.03, 0.02], 0.003);
-    s.box('dark', [0.13, 0.72, -1.2], [0.22, 0.16, 0.26], 0.01); statusLamp(s, 'lampComputer', [0.18, 0.801, -1.24], [0, 1, 0], 0.012); s.sign(SIGNS.computer, [0.13, 0.8005, -1.15], [0, 1, 0], [0, 0, -1], 0.02, 'ink');
-    s.cyl('steel', [-0.26, 0.70, -1.25], [-0.04, 0.70, -1.25], 0.07, {seg: 12}); });
+  // The lower jaw: a bar over the steering drive, a bar under it, two cheeks that carry both.
+  s.tube('dark', [[-0.52, 0.66, -1.70], [-0.520, 0.614, -2.03], [0.520, 0.614, -2.03], [0.52, 0.66, -1.70]], 0.027, {seg: 8, bend: 0.06, k: 3});
+  s.tube('dark', [[-0.50, 0.42, -1.62], [-0.520, 0.355, -1.95], [0.520, 0.355, -1.95], [0.50, 0.42, -1.62]], 0.022, {seg: 8, bend: 0.06, k: 3});
+  for (const g of [-1, 1]) { s.prism('dark', [[-2.02, 0.44], [-2.05, 0.56], [-2.03, 0.62], [-1.86, 0.63], [-1.82, 0.40], [-1.95, 0.36]], g * 0.520, g * 0.536, {b: 0.003}); s.tube('dark', [[g * 0.34, 0.42, -1.52], [g * 0.515, 0.44, -1.84]], 0.022, {seg: 8, caps: false}); }
+  s.box('black', [0, 0.475, -1.872], [1.038, 0.205, 0.010], 0);
+  s.tube('dark', [[-0.24, 0.60, -2.02], [-0.16, 0.86, -1.97], [0.16, 0.86, -1.97], [0.24, 0.60, -2.02]], 0.022, {seg: 8, bend: 0.06, k: 2});
+  s.small(() => { for (const g of [-1, 1]) { s.box('marker', [g * 0.40, 0.614, -2.058], [0.05, 0.026, 0.012], 0.003); s.box('dark', [g * 0.14, 0.72, -1.36], [0.2, 0.14, 0.2], 0.010); } towHook(s, [0.32, 0.36, -1.95], -1); });
 }
 
 /** Skins from other machines: no two alike. */
@@ -90,13 +104,13 @@ function panels(s) {
       bolts(s, 'steel', [[-0.76, 0.54], [-0.80, 0.86], [-0.06, 0.82], [-0.03, 0.50]].map(([z, y]) => [-(0.751 + (y - 0.6) * 0.1), y, z]), [-1, 0, 0], 0.012);
     });
   });
-  side(-1, [[0.06, 0.46], [0.02, 0.86], [0.50, 1.0], [0.48, 0.5]], 'patch4'); row(-1, [0.10, 0.848], [0.44, 0.948]);
-  s.small(() => { const c = Q(-1, 0.268, 0.685), n = [-1, -0.1, 0], up = norm([0.1, 1, 0.045]); s.sign(SIGNS.solid, c, n, up, 0.27, 'ink', 230 / 300); s.sign(SIGNS.wanted, c, n, up, 0.27, 'inkDark'); });
-  row(1, [-0.72, 0.858], [-0.02, 0.832]); row(1, [-0.68, 0.53], [0.02, 0.50]); row(1, [0.18, 0.848], [0.40, 0.93]);
-  side(1, [[-0.80, 0.50], [-0.86, 0.90], [0.10, 0.86], [0.10, 0.46]], 'patch3'); side(1, [[0.14, 0.46], [0.14, 0.87], [0.50, 1.0], [0.48, 0.5]], 'paint');
+  side(-1, [[0.06, 0.46], [0.02, 0.86], [0.226, 0.915], [0.226, 0.48]], 'patch4');
+  s.small(() => { const c = Q(-1, 0.132, 0.685), n = [-1, -0.1, 0], up = norm([0.1, 1, 0.045]); s.sign(SIGNS.solid, c, n, up, 0.19, 'ink', 230 / 300); s.sign(SIGNS.wanted, c, n, up, 0.19, 'inkDark'); });
+  row(1, [-0.72, 0.858], [-0.02, 0.832]); row(1, [-0.68, 0.53], [0.02, 0.50]);
+  side(1, [[-0.80, 0.50], [-0.86, 0.90], [0.10, 0.86], [0.10, 0.46]], 'patch3'); side(1, [[0.14, 0.46], [0.14, 0.87], [0.226, 0.90], [0.226, 0.48]], 'paint');
   s.small(() => {
     s.sign(SIGNS.num9, [0.7615, 0.70, -0.5], [1, -0.1, 0], [0, 1, 0], 0.26, 'inkDark');
-    for (const g of [-1, 1]) bolts(s, 'steel', [...(g > 0 ? [[-0.76, 0.54], [-0.80, 0.86], [-0.06, 0.82], [-0.03, 0.50]] : []), [0.12, 0.53], [0.45, 0.96]].map(([z, y]) => [g * (0.751 + (y - 0.6) * 0.1), y, z]), [g, 0, 0], 0.012);
+    for (const g of [-1, 1]) bolts(s, 'steel', [...(g > 0 ? [[-0.76, 0.54], [-0.80, 0.86], [-0.06, 0.82], [-0.03, 0.50]] : []), ...(g > 0 ? [[0.183, 0.53], [0.183, 0.84]] : [[0.10, 0.51], [0.17, 0.86]])].map(([z, y]) => [g * (0.751 + (y - 0.6) * 0.1), y, z]), [g, 0, 0], 0.012);
     // A cloth of straps for a roof: two plates and a net between.
     s.panel('patch2', rounded([[-0.5, -0.24], [0.02, -0.24], [0.02, 0.13], [-0.5, 0.13]], 0.05, 2).map(([x, z]) => [x, 1.868 + (z - 0.18) * 0.125, z]), {out: [0, 1, 0], t: 0.014, lift: 0.014, b: 0.006});
     for (let k = 0; k < 4; k++) s.tube('accent', [[0.10 + k * 0.12, 1.81, -0.30], [0.10 + k * 0.12, 1.872, 0.18]], 0.009, {seg: 5, caps: false});
@@ -114,29 +128,32 @@ function motor(s) {
   s.cyl('steel', [-0.24, 0.74, 1.2], [0.24, 0.74, 1.2], 0.17, {seg: 20, b: 0.02});
   s.small(() => {
     for (let k = 0; k < 7; k++) s.lathe('dark', [[0.16, -0.008], [0.19, -0.006], [0.19, 0.006], [0.16, 0.008]], {p: [-0.18 + k * 0.06, 0.74, 1.2], d: [1, 0, 0], seg: 18});
-    s.box('warm', [0, 0.94, 1.2], [0.2, 0.06, 0.18], 0.014); statusLamp(s, 'lampMotor', [0, 0.971, 1.17], [0, 1, 0], 0.014); s.sign(SIGNS.motor, [0, 0.9705, 1.235], [0, 1, 0], [0, 0, -1], 0.03, 'inkDark');
+    s.box('warm', [0, 0.94, 1.2], [0.2, 0.06, 0.18], 0.014); 
     for (const x of [-0.2, -0.07, 0.07, 0.2]) s.tube('warm', [[x, 0.86, 1.30], [x, 1.04, 1.38], [x, 1.085, 1.70]], 0.018, {seg: 7, bend: 0.07, k: 2, caps: false});
     for (let k = 0; k < 13; k++) s.box('metal', [-0.36 + k * 0.06, 1.128, 1.60], [0.007, 0.05, 0.30], 0, [-7, 0, 0]);
   });
   s.box('dark', [0, 1.098, 1.60], [0.80, 0.016, 0.33], 0.004, [-7, 0, 0]);
   s.sides(() => s.tube('dark', [[0.385, 1.10, 1.62], [0.40, 0.92, 1.48]], 0.014, {seg: 6, caps: false}));
-  torn(s, 'motor', [0.05, 0.93, 1.32], [0.3, 0.2, 1], 0.26);
-  torn(s, 'battery', [0.655, 0.80, 1.03], [1, 0, 0], 0.24);
-  torn(s, 'cooler', [-0.63, 0.90, 0.80], [-1, 0, 0], 0.24);
+  torn(s, 'motor', [0.10, 0.74, 1.87], [0, 0.2, 1], 0.26);
+  torn(s, 'battery', [0.76, 0.66, 0.60], [1, 0, 0], 0.24);
+  torn(s, 'cooler', [-0.76, 0.70, 0.42], [-1, 0, 0], 0.24);
   torn(s, 'computer', [0.36, 0.90, -1.2], [1, 0, 0], 0.22);
-  // Battery on the right rail, cooler with its fan on the left.
-  s.box('patch4', [0.56, 0.74, 0.90], [0.18, 0.26, 0.42], 0.018); s.box('dark', [-0.54, 0.78, 0.90], [0.16, 0.36, 0.40], 0.014);
+  // Two canisters on the rails before the rear wheels' arms, each from another machine; cables and a hose from the cradles to the motor.
+  for (const g of [-1, 1]) {
+    s.box(g > 0 ? 'patch4' : 'patch3', [g * 0.53, 0.72, 0.98], [0.15, 0.28, 0.30], 0.020);
+    s.small(() => { rail(s, 'metal', [g * 0.53, 0.86, 0.91], [g * 0.53, 0.86, 1.05], [0, 0.045, 0], {r: 0.010}); s.box('dark', [g * 0.608, 0.72, 0.98], [0.006, 0.05, 0.31], 0.001); s.lathe('dark', [[0.022, 0], [0.022, 0.022], [0, 0.026]], {p: [g * 0.53, 0.86, 0.865], d: [0, 1, 0], seg: 12}); });
+  }
   s.small(() => {
-    s.sign(SIGNS.battery, [0.6505, 0.80, 0.90], [1, 0, 0], [0, 1, 0], 0.045, 'ink'); statusLamp(s, 'lampBattery', [0.65, 0.68, 1.04], [1, 0, 0], 0.015); s.sign(SIGNS.bolt, [0.6505, 0.69, 0.78], [1, 0, 0], [0, 1, 0], 0.08, 'accent'); rail(s, 'metal', [0.56, 0.87, 0.80], [0.56, 0.87, 1.0], [0, 0.05, 0], {r: 0.01});
-    s.tube('cable', [[0.56, 0.84, 1.08], [0.5, 0.95, 1.16], [0.2, 0.92, 1.2]], 0.014, {seg: 6, bend: 0.08, k: 3}); s.tube('cable', [[0.50, 0.70, 0.72], [0.44, 0.6, 0.4], [0.2, 0.5, 0.3]], 0.012, {seg: 6, bend: 0.08, k: 3});
-    s.lathe('steel', [[0.14, 0], [0.14, 0.025], [0.12, 0.025], [0.12, 0.0]], {p: [-0.62, 0.76, 0.90], d: [-1, 0, 0], seg: 20}); s.lathe('black', [[0.12, 0.004], [0, 0.004]], {p: [-0.62, 0.76, 0.90], d: [-1, 0, 0], seg: 16});
-    for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; s.tube('metal', [[-0.632, 0.76, 0.90], [-0.632, 0.76 + Math.sin(a) * 0.12, 0.90 + Math.cos(a) * 0.12]], 0.008, {seg: 5, caps: false}); }
-    s.sign(SIGNS.cooler, [-0.6205, 0.925, 0.90], [-1, 0, 0], [0, 1, 0], 0.03, 'ink'); statusLamp(s, 'lampCooler', [-0.62, 0.64, 1.06], [-1, 0, 0], 0.013);
-    s.tube('hose', [[-0.5, 0.88, 1.06], [-0.42, 0.98, 1.14], [-0.2, 0.9, 1.2]], 0.018, {seg: 6, bend: 0.08, k: 3});
+    s.tube('cable', [[0.52, 0.80, 0.56], [0.44, 0.92, 0.86], [0.2, 0.92, 1.14]], 0.014, {seg: 6, bend: 0.08, k: 3}); s.tube('cable', [[0.50, 0.60, 0.40], [0.40, 0.54, 0.4], [0.2, 0.5, 0.3]], 0.012, {seg: 6, bend: 0.08, k: 3});
+    for (const y of [0.58, 0.82]) s.tube('hose', [[-0.62, y, 0.47], [-0.46, y + 0.02, 0.62], [-0.38, y, 0.92], [-0.2, y, 1.14]], 0.018, {seg: 6, bend: 0.08, k: 3});
   });
-  s.tube('dark', [[-0.62, 0.66, 1.62], [-0.5, 0.62, 1.86], [0.5, 0.62, 1.86], [0.62, 0.66, 1.62]], 0.028, {seg: 8, bend: 0.1, k: 3});
-  lampBar(s, 'tailL', [-0.42, 0.74, 1.84], [0, 0, 1], 0.14, 0.05, {cells: 2}); lampRound(s, 'tailR', [0.42, 0.75, 1.83], [0, 0, 1], 0.045, {bezel: 'patch3'});
-  s.small(() => { towHook(s, [0, 0.6, 1.88], 1); s.panel('patch1', rrect(-0.26, 0.66, 0.26, 0.86, 0.03, 2).map(([x, y]) => [x, y, 1.84]), {out: [0, 0, 1], t: 0.012, b: 0.005, lift: 0.006}); s.sign(SIGNS.jackal, [0, 0.76, 1.8465], [0, 0, 1], [0, 1, 0], 0.13, 'accent'); s.box('reverse', [0.29, 0.62, 1.892], [0.06, 0.03, 0.01], 0.002); });
+  // The stern: a cradle for the drive block between the lamps, a bar under it.
+  s.tube('dark', [[-0.62, 0.62, 1.62], [-0.5, 0.535, 1.875], [0.5, 0.535, 1.875], [0.62, 0.62, 1.62]], 0.026, {seg: 8, bend: 0.1, k: 3});
+  s.span('dark', [-0.345, 0.905, 1.735], [0.345, 0.920, 1.872], 0.004); s.span('dark', [-0.345, 0.560, 1.735], [0.345, 0.574, 1.872], 0.004); for (const g of [-1, 1]) s.span('dark', [g * 0.328, 0.560, 1.735], [g * 0.345, 0.920, 1.872], 0.004);
+  s.sides(() => { s.tube('dark', [[0.336, 0.900, 1.76], [0.44, 0.92, 1.5]], 0.018, {seg: 7, caps: false}); s.tube('dark', [[0.336, 0.580, 1.76], [0.34, 0.50, 1.7]], 0.018, {seg: 7, caps: false}); });
+  s.box('black', [0, 0.74, 1.722], [0.65, 0.33, 0.008], 0);
+  lampBar(s, 'tailL', [-0.45, 0.74, 1.84], [0, 0, 1], 0.14, 0.05, {cells: 2}); lampRound(s, 'tailR', [0.45, 0.75, 1.83], [0, 0, 1], 0.045, {bezel: 'patch3'});
+  s.small(() => { for (const g of [-1, 1]) s.tube('dark', [[g * 0.345, 0.74, 1.80], [g * 0.42, 0.74, 1.80]], 0.012, {seg: 6, caps: false}); towHook(s, [0, 0.52, 1.88], 1); s.sign(SIGNS.jackal, [0, 1.122, 1.768], [0, 0, 1], [0, 1, 0], 0.045, 'accent'); s.box('reverse', [0.29, 0.535, 1.903], [0.06, 0.03, 0.01], 0.002); });
 }
 
 /** The driver's place: a bar with two mismatched screens, a yoke, bare pedals. */
@@ -144,20 +161,20 @@ function inside(s) {
   s.into('int', () => {
     s.box('grip', [-0.4, 0.415, -0.6], [0.44, 0.012, 0.5], 0);
     // The dash is a beam on the cross pipe with boxes on it.
-    s.prism('dash', rounded([[-1.0, 0.95], [-0.90, 1.0], [-0.81, 0.975], [-0.79, 0.90], [-0.88, 0.84], [-1.0, 0.88]], [0.02, 0.03, 0.03, 0.02, 0.02, 0.02], 2), -0.70, 0.70, {b: 0.014, smooth: 40});
+    s.prism('dash', rounded([[-0.866, 0.95], [-0.856, 0.998], [-0.81, 0.975], [-0.79, 0.90], [-0.85, 0.84], [-0.866, 0.88]], [0.004, 0.012, 0.02, 0.02, 0.01, 0.004], 2), -0.70, 0.70, {b: 0.014, smooth: 40});
     s.small(() => {
       s.box('patch2', [0.42, 0.945, -0.795], [0.26, 0.052, 0.016], 0.004, [-8, 0, 0]); rail(s, 'inmetal', [0.24, 0.895, -0.80], [0.56, 0.895, -0.80], [0, -0.01, 0.06], {r: 0.012});
       for (const x of [0.31, 0.42, 0.53]) s.lathe('dashLamp', [[0.02, 0.0], [0.02, 0.006], [0, 0.008]], {p: [x, 0.947, -0.788], d: [0, 0.14, 1], seg: 12});
       s.prism('dash', rounded([[-0.72, 0.44], [-0.70, 0.74], [-0.2, 0.70], [0.1, 0.70], [0.14, 0.44]], [0, 0.04, 0.04, 0.04, 0], 2), -0.09, 0.09, {b: 0.016, smooth: 40});
       s.tube('cable', [[-0.1, 1.0, -0.82], [0.05, 1.08, -0.80], [0.16, 1.0, -0.78]], 0.009, {seg: 6, bend: 0.06, k: 3, caps: false}); s.tube('hose', [[-0.72, 0.93, -0.74], [-0.66, 0.8, -0.72], [-0.62, 0.55, -0.70]], 0.012, {seg: 6, bend: 0.06, k: 2, caps: false});
-      s.box('seat2', [0.44, 1.03, -0.90], [0.1, 0.07, 0.08], 0.02); // a mascot's box
-      s.sign(SIGNS.jackal, [0.44, 1.035, -0.8595], [0, 0, 1], [0, 1, 0], 0.05, 'inkDark');
+      s.box('seat2', [0.44, 1.03, -0.86], [0.1, 0.07, 0.06], 0.02); // a mascot's box
+      s.sign(SIGNS.jackal, [0.44, 1.035, -0.8295], [0, 0, 1], [0, 1, 0], 0.05, 'inkDark');
     });
     screenBox(s, 'main', {eye: EYE, az: 0, el: -28, d: 0.66, w: 0.55, h: 0.174, hood: 0.045, rim: 0.02, chin: ['swLight', 'swEngine', 'swBrake', 'swWarn']});
     screenBox(s, 'side', {eye: EYE, az: 37, el: -24, d: 0.76, w: 0.25, h: 0.167, hood: 0.0, rim: 0.022, turn: 0.75, mat: 'patch4'});
     lever(s, 'gear', [0.0, 0.725, -0.42], [0.0, 0.90, -0.44], {deg: -24, knob: 'inaccent', r: 0.026}); lever(s, 'hand', [0.06, 0.70, -0.22], [0.06, 0.80, -0.35], {deg: 34, r: 0.017});
   });
-  charm(s, [-0.10, 0.985, -0.93], 0.175, ([x, y, z]) => {
+  charm(s, [0.0, 0.994, -0.846], 0.175, ([x, y, z]) => {
     const P = ([a, b, c]) => [x + a * 0.038, y + b * 0.038, z + c * 0.038];
     // The skull, the muzzle to the driver, two ears, eyes.
     s.hull([
@@ -238,14 +255,14 @@ function meta(s) {
     parts: {
       wheel_fl: {center: [-1.1, R, -1.35], normal: [-1, 0, 0], node: 'pivot_0'}, wheel_fr: {center: [1.1, R, -1.35], normal: [1, 0, 0], node: 'pivot_1'},
       wheel_rl: {center: [-1.1, R, 1.35], normal: [-1, 0, 0], node: 'pivot_2'}, wheel_rr: {center: [1.1, R, 1.35], normal: [1, 0, 0], node: 'pivot_3'},
-      battery: {center: [0.66, 0.74, 0.90], normal: [1, 0, 0], node: 'body'}, cooler: {center: [-0.63, 0.76, 0.90], normal: [-1, 0, 0], node: 'body'},
-      motor: {center: [0, 0.98, 1.2], normal: [0, 1, 0], node: 'body'}, computer: {center: [0.13, 0.86, -1.2], normal: [0, 1, 0], node: 'body'},
+      battery: {center: [0.77, 0.70, 0.47], normal: [1, 0, 0], node: 'body'}, cooler: {center: [-0.77, 0.69, 0.47], normal: [-1, 0, 0], node: 'body'},
+      motor: {center: [0, 0.74, 1.87], normal: [0, 0, 1], node: 'body'}, computer: {center: [0, 0.97, -1.055], normal: [0, 1, 0], node: 'body'},
     },
-    anchors: {smoke: [0, 0.98, 1.25], dust: WHEELS.map(([x, z]) => [x, 0.05, z + 0.46]), tow: [0, 0.6, 1.98], charge: [0.66, 0.74, 0.90], plate: [0, 0.76, 1.85]},
+    anchors: {smoke: [0, 0.98, 1.25], dust: WHEELS.map(([x, z]) => [x, 0.05, z + 0.46]), tow: [0, 0.6, 1.98], charge: [0.77, 0.70, 0.47], plate: [0, 0.76, 1.85]},
     crateSlots: [],
     halos: [
       {p: [-0.36, 0.86, -1.66], d: [0, 0, -1], lamp: 'headL', size: 0.55}, {p: [0.36, 0.86, -1.66], d: [0, 0, -1], lamp: 'headR', size: 0.55},
-      {p: [-0.42, 0.74, 1.86], d: [0, 0, 1], lamp: 'tailL', size: 0.26}, {p: [0.42, 0.75, 1.86], d: [0, 0, 1], lamp: 'tailR', size: 0.26},
+      {p: [-0.45, 0.74, 1.86], d: [0, 0, 1], lamp: 'tailL', size: 0.26}, {p: [0.45, 0.75, 1.86], d: [0, 0, 1], lamp: 'tailR', size: 0.26},
       {p: [0.44, 1.93, 0.18], d: [0, 1, 0], lamp: 'beacon', size: 0.6, all: true}, {p: [-0.3, 1.865, -0.36], d: [0, 0, -1], lamp: 'work', size: 0.5}, {p: [0.3, 1.865, -0.36], d: [0, 0, -1], lamp: 'work', size: 0.5},
     ],
     spot: {pos: [0, 0.9, -1.9], target: [0, -0.4, -16]}, work: [0, 1.9, -0.6],

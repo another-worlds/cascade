@@ -88,7 +88,7 @@ export function makeMaterial({hi = 0, cut = null} = {}) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vM.x;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vM.y;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance += diffuseColor.rgb * vM.z;
+totalEmissiveRadiance += diffuseColor.rgb * max(vM.z, 0.0); // below nothing: a slot of a livery (nodes/common.mjs, COAT)
 ${cut ? 'float hot = exp(cutD * 60.0); totalEmissiveRadiance += vec3(1.0, 0.34, 0.06) * hot * 3.2 + vec3(1.0, 0.8, 0.5) * pow(hot, 8.0) * 3.0;' : ''}
 { float hiF = pow(1.0 - clamp(dot(normalize(vViewPosition), normalize(vNormal)), 0.0, 1.0), 2.0);
   totalEmissiveRadiance += uHi * (vec3(1.0, 0.72, 0.42) * (0.05 + 0.6 * hiF) + diffuseColor.rgb * 0.24); }`);

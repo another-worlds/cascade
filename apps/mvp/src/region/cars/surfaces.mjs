@@ -69,4 +69,6 @@ export const LIVERY = {
     rust: {paint: '#c5572f', coat: '#c5572f', stripe: '#f0c04a', paint2: '#33383d', accent: '#f0c04a', rim: '#d8c9a0', seat: '#4a3f38', seat2: '#c5572f', inaccent: '#f0c04a', inkAccent: '#f0c04a', cable: '#5f8fa3'},
   },
 };
+/** The paints that a livery gives to what hangs on the body (nodes/common.mjs, `coated`). */
+export const coatOf = (kind, livery) => ({key: `${kind}/${livery}`, ...Object.fromEntries(['paint', 'paint2', 'accent', 'rim'].map((n) => [n, LIVERY[kind]?.[livery]?.[n] ?? SURFACES[n][0]]))});
 export const LIVERIES = Object.fromEntries(Object.entries(LIVERY).map(([k, v]) => [k, Object.keys(v)]));
