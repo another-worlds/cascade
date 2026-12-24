@@ -1,7 +1,8 @@
 # Rotating hangars of the city (Ротационные ангары города)
 
 Status: step 1 approved by Alex, 2026-12-24 («Да, запускай первый шаг»), built in the branch
-`claude/2026-12-24-rotating-hangars`. The goal is 30 honest ships (Alex, 2026-12-24). Steps 2 and
+`claude/2026-12-24-rotating-hangars`; he has not played it. The stopwatch says 185 s for a gate cycle
+against the planned 170, and at most 4 ships of the port in the sky. The goal is 30 honest ships (Alex, 2026-12-24). Steps 2 and
 3 wait for his word.
 Idea: Alex. Places, numbers and pictures: Claude. The run behind the numbers:
 [notes/city-hangars](../../research/notes/city-hangars/README.md).
