@@ -5,10 +5,11 @@
 // of the body only the page knows.
 import {THREE, PI, DEG, clamp} from '../nodes/common.mjs';
 import {topsOf} from '../vehicle-models.mjs';
+import {outlineOf} from './kit.mjs';
 import {add, dist, qrot, qunrot, qmul, qYawPitch, sub} from '../../game/math.mjs';
 
-/** The square of a height, m; how far one looks for a place; half of the case, and half of what must be under it: its edge may hang over a little; how uneven and how steep it may be. */
-const CELL = 0.03, REACH = 2.5, HALF = [0.23, 0.165], UNDER = [0.175, 0.11], ROUGH = 0.028, STEEP = 17;
+/** The square of a height, m; how far one looks for a place; half of what must be under the case: its edge may hang over a little; how uneven and how steep it may be. */
+const CELL = 0.03, REACH = 2.5, UNDER = [0.175, 0.11], ROUGH = 0.028, STEEP = 17;
 /** The feet of the tripod in the case's own metres (kit.mjs, LEGS), and how steep they stand. */
 const FEET = [[-0.27, 0.24], [0.27, 0.24], [0, -0.30]], FEET_STEEP = 7;
 
@@ -17,6 +18,11 @@ function heights({pos, idx, from, to}, def) {
   const x0 = -def.wid / 2 - 0.15, z0 = -def.len / 2 - 0.3, w = Math.ceil((def.wid + 0.3) / CELL), h = Math.ceil((def.len + 0.6) / CELL), Y = new Float32Array(w * h).fill(-9);
   for (let t = from; t < to; t += 3) {
     const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3, ax = (pos[a] - x0) / CELL, az = (pos[a + 2] - z0) / CELL, bx = (pos[b] - x0) / CELL, bz = (pos[b + 2] - z0) / CELL, cx = (pos[c] - x0) / CELL, cz = (pos[c + 2] - z0) / CELL, area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+    // Its edges too: a board or a rail thinner than a square has no middle of a square in it.
+    for (const [p, q] of [[a, b], [b, c], [c, a]]) {
+      const ux = (pos[p] - x0) / CELL, uz = (pos[p + 2] - z0) / CELL, dx = (pos[q] - x0) / CELL - ux, dz = (pos[q + 2] - z0) / CELL - uz, n = Math.ceil(2 * Math.max(Math.abs(dx), Math.abs(dz))) || 1;
+      for (let e = 0; e <= n; e++) { const i = Math.floor(ux + dx * e / n), j = Math.floor(uz + dz * e / n), y = pos[p + 1] + (pos[q + 1] - pos[p + 1]) * e / n; if (i >= 0 && j >= 0 && i < w && j < h && y > Y[j * w + i]) Y[j * w + i] = y; }
+    }
     if (Math.abs(area) < 1e-6) continue;
     for (let j = Math.max(0, Math.ceil(Math.min(az, bz, cz) - 0.5)), j1 = Math.min(h - 1, Math.floor(Math.max(az, bz, cz) - 0.5)); j <= j1; j++) for (let i = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - 0.5)), i1 = Math.min(w - 1, Math.floor(Math.max(ax, bx, cx) - 0.5)); i <= i1; i++) {
       const px = i + 0.5, pz = j + 0.5, p = ((bx - px) * (cz - pz) - (bz - pz) * (cx - px)) / area, q = ((cx - px) * (az - pz) - (cz - pz) * (ax - px)) / area, s = 1 - p - q;
@@ -38,6 +44,13 @@ function plane(P) {
 /** `machines()`: the machines that hang on the vehicles (module.mjs): nothing is put over their covers. */
 export function createStand(R, machines) {
   const maps = new Map(), mapOf = (c) => { const k = c.kind === 'truck' && c.m.livery === 'water' ? 'tanker' : c.kind; if (!maps.has(k)) maps.set(k, heights(topsOf(k), c.def)); return maps.get(k); };
+  /** The underside of the open case, its lid thrown back and its tray out, square by square: points of its own metres. */
+  const unders = [], under = (legs) => (unders[+legs] ??= (() => {
+    const geo = outlineOf(legs), n = geo.getAttribute('position').count, pos = Float32Array.from(geo.getAttribute('position').array, (y, i) => (i % 3 === 1 ? -y : y)), idx = geo.index?.array ?? Array.from({length: n}, (_, i) => i);
+    const low = heights({pos, idx, from: 0, to: idx.length}, {wid: 1, len: 1}), out = [];
+    for (let x = -0.6; x < 0.6; x += CELL) for (let z = -0.6; z < 0.6; z += CELL) if (low(x, z) > -9) out.push([x, -low(x, z), z]);
+    return out;
+  })());
   const UP = new THREE.Vector3(0, 1, 0), n1 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), v = new THREE.Vector3(), box = new THREE.Box3();
   /** Where the look meets the top of a body: the vehicle's metres, or null. */
   function meets(c, eye, dir) {
@@ -58,18 +71,20 @@ export function createStand(R, machines) {
     const f = plane(P), near = 0.035, level = (p) => [[near, 0], [-near, 0], [0, near], [0, -near]].every(([a, b]) => Math.abs(top(p[0] + a, p[2] + b) - p[1]) < 0.02), steep = Math.acos(clamp(f.n[1])) / DEG;
     if (f.rough > ROUGH || steep > (legs ? FEET_STEEP : STEEP)) return legs ? 'штатив' : 'неровно';
     // Each foot on something flat, and room for the case over what is between them.
-    if (legs && !(P.every(level) && [-1, 0, 1].every((i) => [-1, 0, 1].every((j) => { const p = at([HALF[0] * i, HALF[1] * j]); return p[1] < f.y(p[0], p[2]) + 0.4; })))) return 'штатив';
-    // Nothing of the body stands up into it.
-    if (!legs) for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const p = at([HALF[0] * i / 3, HALF[1] * j / 3]); if (p[1] > f.y(p[0], p[2]) + ROUGH + 0.01) return 'неровно'; }
+    if (legs && !P.every(level)) return 'штатив';
     // It lies on the highest of what is under it, not in it.
     const lift = Math.max(...P.map((p) => p[1] - f.y(p[0], p[2])));
-    // Nor over a cover, a valve, a hatch of a machine.
+    // Nor over a cover, a valve, a hatch of a machine, with its lid thrown back.
+    const over = [-2, -1, 0, 1, 2].flatMap((i) => [-0.27, -0.125, 0.02, 0.165].map((b) => at([0.115 * i, b])));
     for (const m of machines(c.id)) {
       box.copy(m.far.geometry.boundingBox).applyMatrix4(m.mat);
-      if (box.min.y < f.y(x, z) + 0.5 && box.max.y > f.y(x, z) - 0.02 && [...P, [x, 0, z]].some((p) => p[0] > box.min.x - 0.03 && p[0] < box.max.x + 0.03 && p[2] > box.min.z - 0.03 && p[2] < box.max.z + 0.03)) return 'узел';
+      if (box.min.y < f.y(x, z) + 0.5 && box.max.y > f.y(x, z) - 0.02 && [...P, ...over].some((p) => p[0] > box.min.x - 0.03 && p[0] < box.max.x + 0.03 && p[2] > box.min.z - 0.03 && p[2] < box.max.z + 0.03)) return 'узел';
     }
     q1.setFromUnitVectors(UP, n1.set(...f.n)); q2.setFromAxisAngle(UP, yaw);
-    return {p: [x, f.y(x, z) + lift, z], q: q1.clone().multiply(q2)};
+    const q = q1.clone().multiply(q2), y = f.y(x, z) + lift;
+    // Nothing of the body stands up into it: neither into the case nor into its open lid and its tray.
+    for (const u of under(legs)) { v.fromArray(u).applyQuaternion(q); if (top(x + v.x, z + v.z) > y + v.y + (u[1] < 0.02 ? ROUGH + 0.01 : 0.01)) return u[1] < (legs ? 0.4 : 0.02) ? (legs ? 'штатив' : 'неровно') : 'крышка'; }
+    return {p: [x, y, z], q};
   }
   return {
     /**

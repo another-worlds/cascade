@@ -144,7 +144,8 @@ The practices behind the decision: [ПВ-052](../research/2026-12-24-field-diagn
 18. **The case stands on the vehicle too,** on its tripod or without: a hood, a wing, a bed, a
    roof. R switches the tripod while the case is in the hand; the outline shows the open case as
    it will stand, and the visor says which of the two it is. The page knows the shape of the
-   body and offers only a place that is even, free and covers no machine (`diag/stand.mjs`); the
+   body and offers only a place that is even, free, covers no machine and leaves room for the
+   lid thrown back and for the tray (`diag/stand.mjs`); the
    core checks that it is on the vehicle, level and within reach (`diag_stand`, `TLoc::On`). It goes
    where the vehicle goes; a driver does not drive off with it.
 

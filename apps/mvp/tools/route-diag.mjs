@@ -342,6 +342,19 @@ await run(async (first) => {
     check('узел починен с кейса в кузове, а машина с ним не едет', well.health > 90 && well.way < 0.2 && moves.includes('put'), {moves, well});
     const back = await step('сложить, взять, на место в кабину, поехать', (B) => { B.out(); B.calm(); B.stand([1.8, 0, 1.25], 0.3); const a = B.packUp(); B.sit(B.car, 0); B.go(0.6); B.see(); B.place('dock'); const was = B.my().pos.slice(); B.M.input({KeyW: true}); B.go(2); B.M.input({KeyW: false}); const way = Math.hypot(...B.my().pos.map((v, i) => v - was[i])); B.halt(); return {a, way: +way.toFixed(1)}; });
     check('без кейса на кузове машина едет', back.way > 1, back);
+    const busy = await step('фляга в кузове, кейс рядом с ней', (B) => {
+      const L = B.R.diag.engine, lies = () => B.H.store.placed.find((e) => e.tag === `car:${B.car}`), cell = B.my().def.cells.at(-1);
+      B.out(); B.calm(); B.key('Digit3'); B.until(() => B.hand()?.kind === 'canteen', 4, `the flask in the hand (${B.say()})`); B.calm();
+      B.stand([cell[0] + 1.6, 0, cell[2]], 0.3); const put = B.tap(() => B.point([cell[0], cell[1] - 0.55, cell[2]]), 'the bed', () => true); B.until(() => !B.hand() && lies(), 4, `the flask lies in the bed (${B.say()})`); B.calm();
+      B.sit(B.car, 0); B.go(0.6); B.see(); B.take('dock', 'diagkit'); B.out(); B.calm(); B.stand([cell[0] + 1.6, 0, cell[2]], 0.3);
+      if (L.legs) B.key('KeyR');
+      const spot = (q) => { B.eyes(q); B.eyes(q); B.go(0.3); const s = L.spotFor({kind: 'diagkit'}, 0); return s && {ok: s.ok, why: s.why ?? null, say: B.R.prompt()}; }, at = lies().sys.slice(), all = [];
+      const on = spot(at); B.key('KeyF'); B.go(1); const kept = B.hand()?.kind;
+      for (const [x, z] of [[0, 0.45], [0, -0.45], [0.45, 0], [-0.45, 0], [0.4, 0.4], [-0.4, 0.4], [0.4, -0.4], [-0.4, -0.4]]) { const q = B.R.vehicles.toSys(B.car, [cell[0] + x, cell[1] - 0.6, cell[2] + z]); all.push([x, z, spot(q)]); }
+      return {put, lies: lies().kind, on, kept, all};
+    });
+    check('на вещь в кузове кейс не ставится, превью говорит «занято», рядом место есть', busy.on && !busy.on.ok && busy.on.why === 'занято' && busy.kept === 'diagkit' && busy.all.some((a) => a[2]?.ok), busy);
+    await shot('kit-by-thing');
     await honest('кейс на машине');
   }
 

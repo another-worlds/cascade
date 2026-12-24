@@ -76,7 +76,8 @@ inside left the mark on a door that was shut, and nothing gave a bad name back.
     is not worked off.
 12. **A bad name shuts what it says it shuts.** From −300 down the shops, the boards and
     the garage of that organisation refuse, except work of point 11, and each refusal
-    names the way back in one line.
+    names the way back in one line. The others serve him as before: only the organisation
+    that was wronged refuses (Alex, 2026-12-24: «это верно»).
 
 ## Consequences
 
@@ -97,7 +98,8 @@ inside left the mark on a door that was shut, and nothing gave a bad name back.
   loan, and from −300 down the market and the haul board refuse. «Новое тело стоит
   денег и времени, вещи остаются там, где ты погиб»: here a death costs nothing and
   leaves nothing behind, and the ship stands on its pad again (`mvp/fight.rs`).
-  Alex decides which side changes.
+  Alex decided on 24 December: the name stays as it is here (point 12), and death goes the
+  way of the vision; that change comes after the repair.
 - A shot that hits a soldier of the garrison is a `wound` (level 2), one that
   kills him is a `murder` (level 3). A shot among the people of a town is `gunfire`
   (level 1). Who of them is hit sits on their heels for a minute and a half, and that
