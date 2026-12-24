@@ -2,7 +2,7 @@
 
 Status: a proposal by Claude, 2026-12-24. Alex has not seen the schemes. Nothing is built in the city or in the
 game. The way of working, macro, meso and micro schemes for the whole system: Alex, 2026-12-24. It continues
-[the plan of the people](people.md); how it looks is in [people-look.md](people-look.md).
+[the plan of the people](people.md); how it looks is in [people-look.md](people-look.md), its third version is made from these schemes.
 
 ---
 

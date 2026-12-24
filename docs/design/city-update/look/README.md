@@ -6,6 +6,8 @@ No one else's pictures are here.
 
 | Files | What is on them |
 | --- | --- |
+| `rooms-*` | version 3, 24.12: the train of gates and rooms |
+| `berth-*` | version 3: the port with three gates and a freight level; the wall round it is only a sketch |
 | `train-*` | version 2, 24.12: the dense train |
 | `dock-*` | version 2: the dense port; the wall round it is only a sketch |
 | `raft-*` | version 1: variant A of the platform, «Подвесная» |
