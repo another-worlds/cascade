@@ -139,10 +139,13 @@ for every `measure.mjs`. It merges into all six without a conflict and brings fo
 merge `claude/2026-12-24-light-checks` instead brings the whole gameplay, about a thousand commits.
 
 **What it found on the way.** The newest gameplay (`f3e017b2`) turned three parts of the forge
-bot red: `fit` with the diagnostic case (`8cd53684`), `stand` and `range` with the robot that
-walks round vehicles (between `dbf8dccc` and `beedede2`). The last two show a hole of the
-table too: the robot's legs were a matter of the cockpit's bots only. They have a row now, with
-these two parts after every change of them.
+bot red. `fit` is a fault of the game: since `8cd53684` the cooling of the rover takes the E at
+the place of the module, so the module cannot be put on. `stand` and `range` are a fault of the
+test: their starts put the player at the place, and the bot walks the way from the bench, into
+the wall of the fitters' room. Together with `bench` both pass, alone they fail, and this
+table plays them alone. (Corrected the same day: the first version blamed the robot's walk round
+vehicles. With that walk switched off they fail in the same way.) The search showed a hole of
+the table too: the robot's legs were a matter of the cockpit's bots only; they have a row now.
 
 ## What we risk
 
