@@ -6,6 +6,7 @@
 import {PI, slab, pull, cyl} from '../nodes/common.mjs';
 import {L, bar, words} from './paint.mjs';
 
+const HOOK = -0.03;
 /** The dock: zero in the middle of its underside, −z ahead. The case stands in it on its edge, the handle up. */
 export function dock_shell(k) {
   const X = 0.075, Z = 0.25, T = 0.014;
@@ -23,10 +24,10 @@ export function dock_shell(k) {
   // The floor: the foot of the case painted on it. An empty dock says so to both seats, each reads the half that it sees.
   k.box([-X + T, 0.0106, -Z + T], [X - T, 0.0114, Z - T], L.primer2, 0.0002); k.box([-0.055, 0.0110, -0.23], [0.055, 0.0119, 0.23], L.petrol, 0.0002);
   for (const s of [-1, 1]) { k.mark(words('КЕЙСА НЕТ', 0.30, 0.046, '#24505f', '#ffd08a', {weight: 800}), 0.30, 0.046, [s * 0.0285, 0.0122, 0], 'y', undefined, -s * PI / 2); for (const t of [-1, 1]) bar(k, [s * 0.055, 0.0112, t * 0.23], [s * 0.030, 0.0122, t * 0.196], L.gum, 0.0002); }
-  // The ears of the hook.
-  for (const s of [-1, 1]) { bar(k, [s * 0.0165, 0.138, -0.2535], [s * 0.0235, 0.168, -0.2345], L.cast, 0.0025); k.x([[0, 0], [0.0055, 0], [0.0055, 0.002], [0, 0.002]], L.steel, s > 0 ? 0.0233 : -0.0253, [0.16, -0.243], 6); }
+  // The ears of the hook, on the driver's side: leaning forward it passes the bottle.
+  for (const s of [-1, 1]) { bar(k, [HOOK + s * 0.0165, 0.138, -0.2535], [HOOK + s * 0.0235, 0.168, -0.2345], L.cast, 0.0025); k.x([[0, 0], [0.0055, 0], [0.0055, 0.002], [0, 0.002]], L.steel, HOOK + (s > 0 ? 0.0233 : -0.0253), [0.16, -0.243], 6); }
 }
-/** The hook that holds the case by its upper corner; zero on its axis, along x; it leans forward. */
+/** The hook that holds the case by its upper corner, at [−0.03, 0.16, −0.243] of the dock; zero on its axis, along x; it leans forward. */
 export function dock_latch(k) {
   const side = [[-0.0062, -0.006], [0.0062, -0.006], [0.0072, 0.020], [0.0072, 0.176], [0.0100, 0.1905], [0.0420, 0.1905], [0.0420, 0.1955], [0.0360, 0.1995], [0.0020, 0.1995], [-0.0062, 0.190]];
   k.add(pull(side, 0.028, 0.002), L.cast, {r: [0, -PI / 2, 0]}); // drawn in z and y, as thick as x ±0.014
