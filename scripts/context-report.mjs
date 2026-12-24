@@ -133,6 +133,7 @@ const median = (a) => (a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : 
 const full = cycles.filter((c) => c.how === 'compaction');
 const hours = cycles.reduce((a, c) => a + c.active, 0) / 36e5;
 console.log(`cycles ${cycles.length}, ended by a compaction ${full.length}; work ${hours.toFixed(1)} h, a compaction every ${full.length ? Math.round((hours * 60) / full.length) : '-'} min of work`);
+console.log(`context grew by ${k(cycles.reduce((a, c) => a + c.top - c.start, 0) / hours)} an hour of work (comparable when the window of the compaction differs)`);
 console.log(`context at the start of a cycle, median ${k(median(cycles.map((c) => c.start)))}`);
 console.log(`growth in the first 5 min, median ${k(median(cycles.map((c) => c.first - c.start)))}`);
 console.log(`length of a cycle that ended by a compaction, median ${Math.round(median(full.map((c) => c.t1 - c.t0)) / 6e4)} min, of work ${Math.round(median(full.map((c) => c.active)) / 6e4)} min`);
