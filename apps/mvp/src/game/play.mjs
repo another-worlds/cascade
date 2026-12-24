@@ -16,7 +16,7 @@ const DEST_ORDER = ['station', 'city_approach', 'moon_ny', 'settlement', 'outpos
 
 export function createGame({core, places, view, devices, settings, params}) {
   let work = null;
-  const extras = {nav: null, home: null, region: null, tram: null};
+  const extras = {nav: null, home: null, region: null, tram: null, hangars: null};
   const order = placeOrder(places);
   const frames = placeFrames(places, view.built, {planet: view.planet, moon: view.moon});
   const ship = view.ship;
@@ -189,6 +189,7 @@ export function createGame({core, places, view, devices, settings, params}) {
 
   function act() {
     if (extras.home?.act()) return true;
+    if (extras.hangars?.act()) return true;
     const tgt = gazeTarget();
     if (!tgt) return false;
     if (tgt.kind === 'seat') return sit();
@@ -377,6 +378,8 @@ export function createGame({core, places, view, devices, settings, params}) {
     extras.home?.step(dt);
     // The trains of the city go where the clock says (and carry the body).
     extras.tram?.step(dt);
+    // The hangars' floors go up and down, and what stands on them with them.
+    extras.hangars?.step(dt);
     // The body: seated, in a transition, or on its feet.
     if (g.anim) stepAnim(dt);
     else if (g.pose) { /* the frame carries the body: a seat, a bed, a vehicle */ }
@@ -482,6 +485,8 @@ export function createGame({core, places, view, devices, settings, params}) {
       a = extras.home.prompt();
     } else if (!g.seated && extras.tram?.prompt()) {
       a = extras.tram.prompt();
+    } else if (!g.seated && extras.hangars?.prompt()) {
+      a = extras.hangars.prompt();
     } else if (!g.seated && (rgp = extras.region?.prompt())) {
       [a, b] = rgp;
     } else if (wp && !(g.seated && s.mode >= MODE.spool && s.mode <= MODE.travel)) {
@@ -495,6 +500,7 @@ export function createGame({core, places, view, devices, settings, params}) {
         a = d ? `Квант: ${d.name} · ${fmtDist(dist(d.pos, s.pos))}` : 'Квант: выберите цель колесом мыши';
         b = g.lastReason ? g.lastReason : d ? 'удерживайте B — прыжок' : '';
       } else if (s.mode === MODE.landed && ship.state.stair > 0.01) { a = 'Трап поднимается'; }
+      else { const l = extras.hangars?.lines(); if (l) [a, b] = l; }
     } else if (g.t < g.hintUntil && g.movedSinceStart < 25 && !extras.region?.vehicles.riding) {
       a = 'WASD — идти · мышь — смотреть · E — действовать';
       b = nl ? '' : '1 — мультитул · Tab — браслет · Esc — меню';
@@ -515,6 +521,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     devices.visor.fade(devices.wrist.open ? 0 : inSeat ? clamp((g.head.pitch + 0.32) / 0.12, 0, 1) : 1); // the band's own footer shows them
 
     // Quantum marker on the canopy.
+    let port = null;
     const d = g.dests[g.sel];
     if (g.seated && d && (g.qtMode || s.mode === MODE.spool || s.mode === MODE.calib)) {
       let dir = norm(qunrot(s.q, sub(d.pos, s.pos)));
@@ -538,6 +545,12 @@ export function createGame({core, places, view, devices, settings, params}) {
         dir = [Math.sin(max) * side[0], Math.sin(max) * side[1], -Math.cos(max)];
         edge = true;
       }
+      view.marker.show(mad(eyeLocal(), dir, 1.0), eyeLocal(), ang < 1.5 * D2R, edge);
+    } else if (g.seated && (port = extras.hangars?.marker())) {
+      // The hangar that waits for the ship, or the buoy to wait at.
+      let dir = norm(qunrot(s.q, sub(port, s.pos)));
+      const ang = angle(dir, [0, 0, -1]), max = 24 * D2R, edge = ang > max;
+      if (edge) { const side = norm([dir[0], dir[1], 0]); dir = [Math.sin(max) * side[0], Math.sin(max) * side[1], -Math.cos(max)]; }
       view.marker.show(mad(eyeLocal(), dir, 1.0), eyeLocal(), ang < 1.5 * D2R, edge);
     } else view.marker.hide();
 
@@ -625,6 +638,8 @@ export function createGame({core, places, view, devices, settings, params}) {
     setHome(h) { extras.home = h; },
     setRegion(r) { extras.region = r; },
     setTram(t) { extras.tram = t; },
+    setHangars(h) { extras.hangars = h; },
+    get hangars() { return extras.hangars; },
     get tram() { return extras.tram; },
     shipCollidersIn,
   };

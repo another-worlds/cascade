@@ -265,7 +265,8 @@ function buildStorey(P) {
   P.room('city_storey', 'hangar', [x0, Y0, back], [x1, ceiling, south], {name: 'Этаж боксов'});
   // What holds the ceiling, the beams over the boxes' mouths.
   const {z: colZ, half: ch} = STOREY.columns;
-  for (let c = 1; c < grid.cols; c++) { const x = x0 + c * grid.pitch; put('column', [x - ch, Y0, colZ - ch], [x + ch, ceiling, colZ + ch]); }
+  // The post under the people's gallery ends there: it carries it, the way stays free.
+  for (let c = 1; c < grid.cols; c++) { const x = x0 + c * grid.pitch, under = x > people.gallery[0] && x < people.gallery[2]; put('column', [x - ch, Y0, colZ - ch], [x + ch, under ? gy - 0.3 : ceiling, colZ + ch]); }
   for (const b of boxes) {
     // The stairs stand between the two boxes for guests.
     const by = !b.row && b.x - STOREY.half < kx1 && b.x + STOREY.half > kx0;

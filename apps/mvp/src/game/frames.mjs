@@ -74,7 +74,7 @@ export function placeFrames(places, built, bodies) {
     if (body) {
       const centre = body.body.center;
       const Rb = body.body.radius;
-      const cuts = P.cuts?.length ? P.cuts : null; // a way down: no ground of the body there
+      const cuts = P.cuts?.length || P.holes?.length ? [...P.cuts ?? [], ...P.holes ?? []] : null; // a way down: no ground of the body there
       frame.ground = (x, z) => {
         if (cuts?.some((c) => x > c[0] && x < c[2] && z > c[1] && z < c[3])) return -Infinity;
         // The drawn surface under (x, z): sample the core's height along the radial.

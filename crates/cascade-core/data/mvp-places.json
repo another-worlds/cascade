@@ -708,7 +708,7 @@
       {"id":"city_storey_1","kind":"column","min":[-33.8,-20.3,39.7],"max":[-32.2,-6,41.3],"hidden":true},
       {"id":"city_storey_2","kind":"column","min":[-10.47,-20.3,39.7],"max":[-8.87,-6,41.3],"hidden":true},
       {"id":"city_storey_3","kind":"column","min":[12.87,-20.3,39.7],"max":[14.47,-6,41.3],"hidden":true},
-      {"id":"city_storey_4","kind":"column","min":[36.2,-20.3,39.7],"max":[37.8,-6,41.3],"hidden":true},
+      {"id":"city_storey_4","kind":"column","min":[36.2,-20.3,39.7],"max":[37.8,-10.8,41.3],"hidden":true},
       {"id":"city_storey_5","kind":"column","min":[59.53,-20.3,39.7],"max":[61.13,-6,41.3],"hidden":true},
       {"id":"city_storey_6","kind":"column","min":[82.87,-20.3,39.7],"max":[84.47,-6,41.3],"hidden":true},
       {"id":"city_storey_7","kind":"column","min":[106.2,-20.3,39.7],"max":[107.8,-6,41.3],"hidden":true},

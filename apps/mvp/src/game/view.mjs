@@ -143,6 +143,8 @@ export async function createView(world, places, opts = {}) {
   const lastCam = [0, 0, 0];
   // Eyes inside the station's ring: a closed world of its own. Nothing of the outside is drawn (render()).
   let sealed = false;
+  // Eyes in the storey of boxes under the port, with no shaft open over them: the same (hangars.mjs).
+  let buried = false;
   let lastT = 0;
   function place(cameraWorld, camQuat, shipPose, t) {
     let here = null, hereD = Infinity;
@@ -166,6 +168,7 @@ export async function createView(world, places, opts = {}) {
         u.uCut.value.set(...b.cut); u.uCut2.value.set(0, 0, 0, 0); // the second one is of the place that was near last (the prison)
         u.uCutM.value.copy(b.group.matrix).invert();
         if (u.uUnder) { u.uUnder.value = 0; u.uCut2.value.set(0, 0, 0, 0); }
+        if (b.anchors.hangars?.cut) u.uCut2.value.set(...b.anchors.hangars.cut); // the shaft of the nearer hangar lift
       }
       if (b === ways) {
         b.group.updateMatrix();
@@ -255,12 +258,21 @@ export async function createView(world, places, opts = {}) {
     ambient.intensity = 0.1 + 0.05 * (1 - day);
     // The room-light reflections light every floor from above: much less of them in the city.
     scene.environmentIntensity = (0.22 + 0.33 * day) * (1 - 0.5 * low);
+    // Down in the storey of boxes there is no sun and no sky: what moves there gets the light of the halls.
+    const low2 = here?.id === 'city' || here?.id === 'ship' ? built.city?.anchors.hangars : null, deep = low2?.deep ?? 0;
+    buried = !!low2?.buried;
+    if (deep > 0) {
+      sun.intensity *= 1 - deep;
+      hemi.color.lerp(DEEP_SKY, deep); hemi.groundColor.lerp(DEEP_GROUND, deep);
+      hemi.intensity += (0.8 - hemi.intensity) * deep; ambient.intensity += (0.1 - ambient.intensity) * deep;
+      scene.environmentIntensity += (0.3 - scene.environmentIntensity) * deep;
+    }
     if (ring) { hemi.position.set(-airUniform.value[4], -airUniform.value[5], -airUniform.value[6]); hemi.color.setRGB(0.05, 0.05, 0.09); hemi.groundColor.setRGB(1.0, 0.62, 0.42); hemi.intensity = 0.5; ambient.intensity = 0.1; scene.environmentIntensity = 0.16; }
   }
 
   function updateSky(cameraWorld, terrainBudget) {
     // Under the ground, behind shut doors, nobody sees it; the first picture outside calls it again.
-    if (seen.info.dark && !terrainBudget) return;
+    if ((seen.info.dark || buried) && !terrainBudget) return;
     atmo.update(cameraWorld, camera);
     const o = terrainBudget ? {budget: terrainBudget, budgetMs: 1e9} : {};
     planet.update(cameraWorld, camera, o);
@@ -314,9 +326,12 @@ export async function createView(world, places, opts = {}) {
     for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; }
   }
 
+  let wasBuried = false;
   function render() {
     renderer.info.reset();
-    const away = sealed ? [atmo.group, planet.group, moon.group, clouds.group, stars.group, belt.group, ...Object.entries(built).filter(([id]) => id !== 'station').map(([, b]) => b.group), ...built.station.group.children.filter((c) => !c.userData.ring), ...ship.group.position.length() > 400 ? [ship.group] : []].filter((o) => o.visible) : [];
+    if (wasBuried && !buried) updateSky(lastCam);
+    wasBuried = buried;
+    const away = buried ? [atmo.group, planet.group, moon.group, clouds.group, stars.group, belt.group, ...Object.entries(built).filter(([id]) => id !== 'city').map(([, b]) => b.group), ...built.city.group.children.filter((c) => !c.userData.under)].filter((o) => o.visible) : sealed ? [atmo.group, planet.group, moon.group, clouds.group, stars.group, belt.group, ...Object.entries(built).filter(([id]) => id !== 'station').map(([, b]) => b.group), ...built.station.group.children.filter((c) => !c.userData.ring), ...ship.group.position.length() > 400 ? [ship.group] : []].filter((o) => o.visible) : [];
     for (const o of away) o.visible = false;
     seen.before();
     if (seen.info.back) updateSky(lastCam);
@@ -335,6 +350,7 @@ export async function createView(world, places, opts = {}) {
     get lite() { return lite; },
     /** The eyes are inside the ring: only its city is drawn (ADR 0072). */
     get sealed() { return sealed; },
+    get buried() { return buried; },
     stats() {
       return {calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
         planet: {drawn: planet.stats.drawn, pending: planet.stats.pending}, moon: {drawn: moon.stats.drawn}};
@@ -344,6 +360,7 @@ export async function createView(world, places, opts = {}) {
 
 // The sky fill's colours: cool in space and high up, warm in the city.
 const HEMI_SKY = new THREE.Color(0xbcd6ff), HEMI_SKY_WARM = new THREE.Color(0xf2e2cc);
+const DEEP_SKY = new THREE.Color(0xdfe6e8), DEEP_GROUND = new THREE.Color(0x4a4640);
 const HEMI_GROUND = new THREE.Color(0x5a5a4a), HEMI_GROUND_WARM = new THREE.Color(0x6e604c);
 
 /** The selected quantum target as a magenta diamond on the canopy glass. */

@@ -69,7 +69,7 @@ export function createCockpit({core, game, view, devices, work}) {
     if (code === 'Digit4') { ship('power_balance', {}); C.pipT = g.t; sound('pip', 0.4, {n: 1}); return true; }
     const page = {Digit5: 'left', Digit6: 'top', Digit7: 'right', Digit8: 'bottom'}[code];
     if (page) return screens.next(page);
-    if (code === 'KeyT') return askDispatcher();
+    if (code === 'KeyT') return api.port?.press() || askDispatcher(); // in the city's port T is the word to its hangars (hangars.mjs)
     if (code === 'KeyU') return power();
     // The gear carries the ship on the ground: it does not fold under the weight.
     if (code === 'KeyN' && game.ship.mode === MODE.landed) { W.toast('Шасси под нагрузкой', 'убираются только в воздухе', 3); sound('deny'); return true; }
@@ -231,5 +231,6 @@ export function createCockpit({core, game, view, devices, work}) {
     harm.draw(eye, dt);
     hud.draw();
   }
-  return {press, wheel, step, draw, traffic, impacts, screens, hud, alerts, near, controls, harm, C};
+  const api = {press, wheel, step, draw, traffic, impacts, screens, hud, alerts, near, controls, harm, C, port: null};
+  return api;
 }

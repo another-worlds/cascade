@@ -74,6 +74,9 @@ export function createHints({game, work, view, devices, persist = true}) {
       return {id: 'mining', hints: [first, {code: 'Wheel', key: 'Колесо', text: 'мощность'}, {code: 'KeyG', key: 'G', text: 'сбор'}]};
     }
     if (g.qtMode) return {id: 'quantum', hints: [{code: 'Wheel', key: 'Колесо', text: 'цель'}, {code: 'KeyB', key: 'B', text: 'держать: прыжок'}]};
+    // Down in the port's storey of boxes there is no taking off: T is the word to its lifts (hangars.mjs).
+    const down = game.hangars?.where();
+    if (down) return {id: `port-${down.key}`, hints: [{code: 'KeyT', key: 'T', text: down.key}, {code: 'KeyY', key: 'Y', text: 'встать'}]};
     if (S.mode === MODE.landed) {
       const pending = work?.pendingCrates?.().length > 0;
       return {id: 'landed', hints: [...(pending ? [{code: 'KeyF', key: 'F', text: 'принять трюм'}] : []), {code: 'Space', key: 'Space', text: 'взлёт'}, {code: 'KeyY', key: 'Y', text: 'встать'}, {code: 'KeyB', key: 'B', text: 'квант'}].slice(0, ROWS)};

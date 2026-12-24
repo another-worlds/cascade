@@ -146,13 +146,15 @@ def lanes(k, part):
         x = X0 + c * PITCH
         if not x0 <= x < x1 - .1:
             continue
-        k.box((x - h + .06, 0, z - h + .06), (x + h - .06, TOP, z + h - .06), 'wall', .08)
+        # The post under the people's gallery ends there: it carries it, the way stays free.
+        top = GY - .3 if WAY['gallery'][0] < x < WAY['gallery'][2] else TOP
+        k.box((x - h + .06, 0, z - h + .06), (x + h - .06, top, z + h - .06), 'wall', .08)
         k.box((x - h, 0, z - h), (x + h, 1.5, z + h), 'hazard', .05)
-        for y in (1.5, 8.4, TOP - 1.3):
+        for y in (1.5, 8.4) + ((TOP - 1.3,) if top == TOP else ()):
             k.box((x - h - .03, y, z - h - .03), (x + h + .03, y + .3, z + h + .03), 'dark', .03)
         for a in (-1, 1):
             k.box((x - h + .3, 5.0, z + a * h - .05), (x + h - .3, 8.0, z + a * h + .05), 'cold' if c % 2 else 'warm', 0)
-            k.tube((x + a * (h + .14), 1.8, z), (x + a * (h + .14), TOP - 1.2, z), .09, 'steel', n=10)
+            k.tube((x + a * (h + .14), 1.8, z), (x + a * (h + .14), top - (1.2 if top == TOP else .06), z), .09, 'steel', n=10)
             k.lamp((x, 6.5, z + a * 2), 0xdcebff if c % 2 else 0xffc98a, 14, 12)
     # The rock opposite the floors: the wall of the board (src/hangars.mjs draws the board itself).
     for c, row in GRID['solid']:

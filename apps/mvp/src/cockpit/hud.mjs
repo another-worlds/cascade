@@ -275,7 +275,7 @@ export function createHud({game, view, work, C}) {
 
     // ---- modes along the foot
     const chips = [];
-    chips.push(travel ? ['КВАНТ', magenta] : S.mode === MODE.spool || S.mode === MODE.calib ? ['КВАНТ', magenta] : landed ? [S.landedPlace >= 0 ? 'НА ПЛОЩАДКЕ' : 'НА ГРУНТЕ', dim] : S.nav ? ['NAV', cyan] : ['SCM', green]);
+    chips.push(travel ? ['КВАНТ', magenta] : S.mode === MODE.spool || S.mode === MODE.calib ? ['КВАНТ', magenta] : landed ? [game.hangars?.where()?.word ?? (S.landedPlace >= 0 ? 'НА ПЛОЩАДКЕ' : 'НА ГРУНТЕ'), dim] : S.nav ? ['NAV', cyan] : ['SCM', green]);
     if (!landed && !travel) {
       if (g.flight[10] > 0.5) chips.push(['ТОРМОЗ', amber]); else if (!g.coupled) chips.push(['СВОБ', amber]);
       if (g.gearTarget > 0.5) chips.push(['ШАССИ', green]);

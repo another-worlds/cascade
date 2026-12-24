@@ -245,7 +245,7 @@ impl Hangars {
             let name = self.box_name(to);
             news.push(News::Say(
                 format!("Судно в боксе {name}"),
-                "вызвать наверх: пост у лифта или браслет".into(),
+                "вызвать наверх: T в кабине или пост вызова".into(),
                 "ok",
             ));
             news.push(News::Fact("port_player", json!({"box": name, "at": "box"})));

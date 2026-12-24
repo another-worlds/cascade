@@ -305,9 +305,12 @@ ${code}
 
 /** Boxes of a kit's metres that are left out of the picture, [min, max]: the gap in the gallery's net where the inn's bridge starts (mine.json has the same gap for the bodies; region/looks/hostel.mjs frames it). */
 const HOLES = {mine: [[-12.95, 0.012, 349.7], [-11.05, 3.79, 350.8]]};
+/** The same as a test in the shader; a kit that stands in many places may have a hole of its own (`hole` of buildKit). */
+const holeTest = (h) => `if (all(greaterThan(vKp, vec3(${h[0].map((v) => v.toFixed(3)).join(', ')}))) && all(lessThan(vKp, vec3(${h[1].map((v) => v.toFixed(3)).join(', ')})))) discard;`;
 
 /** @param turned the parts are drawn many times, turned: the eyes are found for each of them in the shader, not by the page. */
-function kitMaterial(name, turned = false, {rooms = 1, sun = 1, shine = 1e3} = {}) {
+function kitMaterial(name, turned = false, {rooms = 1, sun = 1, shine = 1e3, hole = null} = {}) {
+  const cutOut = [HOLES[name], hole].filter(Boolean);
   const {head, light} = kits[name], N = head.names;
   const id = (...l) => l.map((n) => `mk == ${N.indexOf(n)}`).join(' || ');
   const uniforms = {
@@ -364,8 +367,8 @@ vec3 kitRoom(vec3 p, vec3 d, vec3 n) {
   return tint * shade * mix(1.0, 0.55, h.z);
 }
 uniform vec3 uKitCol[${N.length}]; uniform vec3 uKitPar[${N.length}];`)
-      .replace('#include <color_fragment>', `#include <color_fragment>${HOLES[name] ? `
-  if (all(greaterThan(vKp, vec3(${HOLES[name][0].map((v) => v.toFixed(3)).join(', ')}))) && all(lessThan(vKp, vec3(${HOLES[name][1].map((v) => v.toFixed(3)).join(', ')})))) discard;` : ''}
+      .replace('#include <color_fragment>', `#include <color_fragment>${cutOut.map((h) => `
+  ${holeTest(h)}`).join('')}
   int mk = int(vKm + 0.5);
   vec3 kn = abs(normalize(cross(dFdx(vKp), dFdy(vKp))));
   vec2 kq = kn.y > 0.6 ? vKp.xz : kn.x > kn.z ? vKp.zy : vKp.xy;
@@ -428,7 +431,7 @@ uniform vec3 uKitCol[${N.length}]; uniform vec3 uKitPar[${N.length}];`)
   m.userData.eye = uniforms.uKitEye.value;
   m.userData.dim = uniforms.uKitDim;
   m.userData.off = uniforms.uKitOff;
-  m.customProgramCacheKey = () => `kit:${name}`;
+  m.customProgramCacheKey = () => `kit:${name}${hole ? `:${hole.flat()}` : ''}`;
   return m;
 }
 
@@ -443,10 +446,10 @@ export function kitRooms(name, {turned = false} = {}) {
 /** The rooms seen from far away: only the ones under the open sky. */
 const SEEN = 90;
 
-/** rooms: how bright the rooms behind its panes are, sun: how much of the sun gets in, shine: the brightest thing its paint and metal mirror. */
-export function buildKit(name, group, {at = [0, 0, 0], env = null, rooms: behind = 1, sun: open = 1, shine} = {}) {
+/** rooms: how bright the rooms behind its panes are, sun: how much of the sun gets in, shine: the brightest thing its paint and metal mirror, hole: a box [min, max] of its own metres that is not drawn. */
+export function buildKit(name, group, {at = [0, 0, 0], env = null, rooms: behind = 1, sun: open = 1, shine, hole = null} = {}) {
   const kit = kits[name], {head} = kit;
-  const mat = kitMaterial(name, false, {rooms: behind, sun: open, shine});
+  const mat = kitMaterial(name, false, {rooms: behind, sun: open, shine, hole});
   mat.envMap = env;
   const root = new THREE.Group();
   root.name = `kit:${name}`;

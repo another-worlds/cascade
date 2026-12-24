@@ -545,7 +545,7 @@ export function buildPlace(placeId, data) {
 
   // --- solids ---
   for (const s of place.solids ?? []) {
-    if (s.far) continue; // the hull of the ring: only ships meet it (the core); the ring is hollow, one walks inside
+    if (s.far || s.lift) continue; // a floor that is a lift: src/hangars.mjs has it; the hull of the ring: only ships meet it (the core); the ring is hollow, one walks inside
     colliders.push({type: 'box', min: s.min.slice(), max: s.max.slice(), id: s.id});
     const st = styleOf(s);
     if (st === 'ring' || s.hidden) continue;
@@ -588,6 +588,7 @@ export function buildPlace(placeId, data) {
   // --- pads: painted markings, edge lights ---
   for (const p of place.pads ?? []) {
     anchors.pads.push({id: p.id, name: p.name, number: p.number, center: p.center.slice(), size: p.size.slice(), hangar: p.hangar ?? null});
+    if ((place.solids ?? []).some((s) => s.lift && s.id === `${p.id}_lift`)) continue; // this pad goes up and down (src/hangars.mjs)
     colliders.push({type: 'floor', min: [p.center[0] - p.size[0] / 2, p.center[2] - p.size[1] / 2], max: [p.center[0] + p.size[0] / 2, p.center[2] + p.size[1] / 2], y: p.center[1], id: p.id});
     if (!p.hangar) batch.box('padplate', std('padplate', 0x4f565e, 0.85, 0.1), [p.center[0] - p.size[0] / 2 - 1, p.center[1] - 0.06, p.center[2] - p.size[1] / 2 - 1], [p.center[0] + p.size[0] / 2 + 1, p.center[1] + 0.02, p.center[2] + p.size[1] / 2 + 1]);
     const paint = floorDecal(padTexture(p), p.center[0], p.center[1] + 0.03, p.center[2], p.size[0], p.size[1]);
@@ -726,6 +727,7 @@ export function buildPlace(placeId, data) {
     anchors.home = lvAnchors.home ?? null;
     anchors.kits = lvAnchors.kits ?? null;
     anchors.line = lvAnchors.line ?? null;
+    anchors.hangars = lvAnchors.hangars ?? null;
   }
   if (placeId === 'station') {
     buildStationExtras(place, group, batch, animated);

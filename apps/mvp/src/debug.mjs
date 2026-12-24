@@ -75,7 +75,7 @@ export const ALIASES = {
   'belt-pad': 'belt-pad-1', 'moon-pad': 'settlement-pad-1',
 };
 
-export function createDebug({core, game, view, work, devices, autopilot, home, region, tram}) {
+export function createDebug({core, game, view, work, devices, autopilot, home, region, tram, hangars}) {
   const g = game.g;
   const places = g.places;
   const dash = (s) => s.replace(/_/g, '-');
@@ -297,6 +297,18 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
       return {frame: 'tram', pos: g.body.pos.slice(), seated: false};
     });
     at('city-service', 'Технический ход · к ангарам А1 и А2', -31.2, -8.5, [-31.2, Y + 1.5, 30]);
+    // The storey of boxes under А1 and А2 (hangars.mjs, ADR 0098).
+    if (hangars) {
+      at('city-storey-lift', 'Технический ход · лифт к боксам', 34, 54.4, [37, Y + 1.4, 56], {after: () => hangars.setCar(0)});
+      at('city-storey', 'Этаж боксов · галерея под потолком', 37, 50, [20, -17, 34], {hint: -10.5, after: () => hangars.setCar(1)});
+      at('city-storey-mouth', 'Этаж боксов · у подъёмника А1', 11, 47, [2, -17, 81], {hint: -20.3});
+      at('city-storey-box', 'Этаж боксов · Б3, бокс для гостей', 33, 21, [24, -17, 12], {hint: -20.3});
+      add_('city', 'city-port-approach', 'Порт · заход, 900 м, ангар по T', () => {
+        const f = g.frames.city, p = f.toSys([-900, 60, 420]);
+        shipInSpace(p, sub(f.toSys([2, 28, 160]), p), f.dirToSys([0, 1, 0]), 'city-port-approach');
+        return {...seat(), shipPos: p};
+      });
+    }
   }
 
   // The deck view of the main station: on Д1 beside the ship, toward the planet.

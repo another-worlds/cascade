@@ -329,7 +329,7 @@ impl Hangars {
                 "at": me.at,
                 "gate": matches!(me.at, At::Pallet | At::Wait)
                     .then(|| self.plan.gates[me.gate].name.clone()),
-                "box": me.cell.map(|c| self.box_name(c)),
+                "box": me.cell.filter(|c| self.is_box(*c)).map(|c| self.box_name(c)),
                 "held": self.holds_ship(),
                 "called": self.call,
                 "asked": self.ask.is_some() || mine.is_some(),

@@ -325,6 +325,13 @@ export function createDirector({game, work, view, home, tram, hints, devices, pl
       }
     }
 
+    // ---- the floors of the hangars, the pallets and the lift to the boxes (hangars.mjs): the motor of a lift, lower
+    const port = game.hangars?.heard(eye);
+    if (port) {
+      if (port.gain > Math.max(0.004, T.lift?.gain ?? 0)) T.lift = {gain: port.gain, pitch: port.pitch};
+      for (const e of port.events) { const k = fall(dist(e.at, eye), 6, 90); if (k > 0.01) fire(e.name, {gain: e.gain * k, pos: toEar(e.at), dur: e.dur}); }
+    }
+
     // ---- footsteps (on foot, grounded), a landing after a jump
     const B = g.body;
     if (!seated && !g.anim) {

@@ -14,6 +14,7 @@ import {C, cached, std, glow, canvasTexture, FONT, icon, placeUniforms, hash1, w
 import {buildMasses, buildRift} from './masses.mjs';
 import {airUniform, HAZE_GLSL} from './game/haze.mjs';
 import {buildKit} from './kit.mjs';
+import {buildHangars} from './hangars.mjs';
 import {makePeople} from './people.mjs';
 import {buildLine} from './tram.mjs';
 
@@ -417,6 +418,7 @@ function buildBillboards(list, group) {
 
 const SIGN = {
   // background, letters, the smaller line, a frame
+  box: ['#14181b', '#f4f6f8', '#f2b03c', '#e8752a'],
   shop: ['#15110d', '#ffd49a', '#c99c68', '#e8752a'], food: ['#d9541c', '#fff3df', '#ffe0bd', null], place: ['#111417', '#f4f6f8', '#f2b03c', '#f2b03c'],
   house: ['#16191c', '#f4efe6', '#f2b03c', '#e8752a'], door: ['#1c4f55', '#f1f6f5', '#bfe0dd', null], warn: ['#f2b929', '#17130a', '#3a2f10', '#17130a'],
   cross: ['#0f3d2e', '#d9fff0', '#8fe0c0', '#5fd3a0'], number: [null, '#eee6d8', '#eee6d8', null], wall: [null, '#e6ddcc', '#e6ddcc', null],
@@ -661,7 +663,7 @@ export function buildWalk(d, group, detail, animated, anchors) {
   if (d.kind === 'line' && d.ring) anchors.line = buildLine(d, group, anchors.kits.filter((k) => k.name === 'halt'), anchors.ring);
   if (d.kind === 'kit') {
     const at = d.at ?? [0, d.y, 0];
-    const kit = buildKit(d.name, group, {at, rooms: d.name === 'quarter' ? 0.5 : 1});
+    const kit = buildKit(d.name, group, {at, rooms: d.name === 'quarter' ? 0.5 : 1, hole: d.hole ?? null});
     anchors.kits.push(kit);
     // A kit that stands in many places: what this one goes without, and its own words.
     for (const r of kit.rooms) if (d.hide?.includes(r.name)) { r.moved = true; r.mesh.visible = false; }
@@ -679,7 +681,10 @@ export function buildWalk(d, group, detail, animated, anchors) {
 /** Everything of the Lorville look that is not a box of the place data. */
 export function buildLorville(place, group, batch, detailBatch, colliders, detail, animated, anchors) {
   anchors.kits = [];
-  for (const d of place.decor ?? []) {
+  const shafts = place.holes ?? [];
+  for (let d of place.decor ?? []) {
+    // A bay over a lift goes without the middle of its floor, the technical passage without a piece of its wall (hangars.mjs).
+    if (d.kind === 'kit' && shafts.length && (d.name === 'bay' || d.name === 'hub')) d = {...d, hole: floorHole(d, shafts)};
     if (d.kind === 'gate') buildGateName(d, group);
     if (d.kind === 'rift') buildRift(place, d, group);
     if (d.kind === 'masses') buildMasses(d, group, {curved: true, depth: true});
@@ -691,4 +696,13 @@ export function buildLorville(place, group, batch, detailBatch, colliders, detai
     buildWalk(d, group, detail, animated, anchors);
     if (d.kind === 'apartment') buildApartment(d, group, detail, anchors);
   }
+  if (shafts.length) buildHangars(place, group, anchors, buildSigns);
+}
+
+/** What a kit goes without for the lifts of the hangars, in its own metres. */
+function floorHole(d, shafts) {
+  const at = d.at ?? [0, d.y, 0];
+  if (d.name === 'hub') { const w = shafts.at(-1); return [[w[0] + 0.3, 0.012, w[1] - 1.9], [w[2] - 0.3, 2.62, w[1] + 0.3]]; }
+  const h = shafts.find((q) => Math.abs((q[0] + q[2]) / 2 - at[0]) < 1 && q[2] - q[0] > 10);
+  return h ? [[h[0] - at[0], -1.5, h[1] - at[2]], [h[2] - at[0], 0.35, h[3] - at[2]]] : null;
 }
