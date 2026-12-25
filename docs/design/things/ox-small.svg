@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 778" font-family="Segoe UI, Open Sans, Arial, sans-serif" role="img" aria-label="Малый чертёж: батарейный отсек «Вола» в четырёх шагах и таблица, что держит форма и что остаётся метке">
+<defs><marker id="a-power" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2d6cb3"/></marker><marker id="a-heat" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#cf3f2b"/></marker><marker id="a-air" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#17898c"/></marker><marker id="a-load" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a6a2f"/></marker><marker id="a-hand" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2d7d4f"/></marker><marker id="a-ask" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7b3fb0"/></marker><marker id="a-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2329"/></marker><marker id="a-bad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c23b2b"/></marker><pattern id="ground" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V10" stroke="#b9bcbb" stroke-width="2"/></pattern></defs><rect width="1240" height="778" fill="#f5f4ef"/>
+<text x="30" y="48" font-size="30" fill="#1d2329" font-weight="600">«Вол», малый чертёж: батарейный отсек в руках</text>
+<text x="30" y="80" font-size="17" fill="#666d75">Порядок движений взят из игры. Брус поперёк защёлок это предложение: сейчас они открываются и под током.</text>
+<circle cx="53" cy="146" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="53" y="151.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">1</text>
+<text x="76" y="152" font-size="17" fill="#1d2329" font-weight="600">Закрыто, под током</text>
+<rect x="40" y="170" width="204.6" height="217.8" rx="8" fill="#dfe1df" stroke="#1d2329" stroke-width="2.4"/>
+<rect x="52.3" y="183.1" width="180" height="191.7" rx="5" fill="#ffffff" stroke="#1d2329" stroke-width="1.6"/>
+<rect x="101.4" y="305" width="81.8" height="21.8" rx="8" fill="#d98324" stroke="#1d2329" stroke-width="1.6"/>
+<rect x="56.4" y="222.3" width="24.6" height="56.6" rx="4" fill="#c9ccca" stroke="#1d2329" stroke-width="1.6"/>
+<rect x="203.7" y="222.3" width="24.6" height="56.6" rx="4" fill="#c9ccca" stroke="#1d2329" stroke-width="1.6"/>
+<rect x="52.3" y="237.5" width="180" height="24" rx="6" fill="#d3402c" stroke="#1d2329" stroke-width="2"/>
+<rect x="117.7" y="226.6" width="49.1" height="45.7" rx="8" fill="#d3402c" stroke="#1d2329" stroke-width="2"/>
+<path d="M74.78200000000001 335.528l-9 17h8l-4 14 13 -20h-8l5 -11z" fill="#1d2329" stroke="#1d2329" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="89.1" y="359.5" font-size="13" fill="#1d2329" font-weight="600">ОТКЛЮЧИ КРАСНЫМ</text>
+<circle cx="343" cy="146" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="343" y="151.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">2</text>
+<text x="366" y="152" font-size="17" fill="#1d2329" font-weight="600">Красный вынут</text>
+<rect x="330" y="170" width="204.6" height="217.8" rx="8" fill="#dfe1df" stroke="#1d2329" stroke-width="2.4"/>
+<rect x="342.3" y="183.1" width="180" height="191.7" rx="5" fill="#ffffff" stroke="#1d2329" stroke-width="1.6"/>
+<rect x="391.4" y="305" width="81.8" height="21.8" rx="8" fill="#d98324" stroke="#1d2329" stroke-width="1.6"/>
+<rect x="346.4" y="222.3" width="24.6" height="56.6" rx="4" fill="#c9ccca" stroke="#1d2329" stroke-width="1.6"/>
+<rect x="493.7" y="222.3" width="24.6" height="56.6" rx="4" fill="#c9ccca" stroke="#1d2329" stroke-width="1.6"/>
+<rect x="411.8" y="233.2" width="40.9" height="32.7" rx="4" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/>
+<circle cx="423.1" cy="249.5" r="5" fill="#ffffff" stroke="#1d2329" stroke-width="1.6"/>
+<circle cx="441.5" cy="249.5" r="5" fill="#ffffff" stroke="#1d2329" stroke-width="1.6"/>
+<path d="M364.782 335.528l-9 17h8l-4 14 13 -20h-8l5 -11z" fill="#1d2329" stroke="#1d2329" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="379.1" y="359.5" font-size="13" fill="#1d2329" font-weight="600">МАССА 290 кг</text>
+<circle cx="633" cy="146" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="633" y="151.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">3</text>
+<text x="656" y="152" font-size="17" fill="#1d2329" font-weight="600">Защёлки откинуты</text>
+<rect x="620" y="170" width="204.6" height="217.8" rx="8" fill="#dfe1df" stroke="#1d2329" stroke-width="2.4"/>
+<rect x="632.3" y="183.1" width="180" height="191.7" rx="5" fill="#ffffff" stroke="#1d2329" stroke-width="1.6"/>
+<rect x="681.4" y="305" width="81.8" height="21.8" rx="8" fill="#d98324" stroke="#1d2329" stroke-width="1.6"/>
+<rect x="636.4" y="204.8" width="24.6" height="56.6" rx="4" fill="#d98324" stroke="#1d2329" stroke-width="1.6"/>
+<rect x="783.7" y="204.8" width="24.6" height="56.6" rx="4" fill="#d98324" stroke="#1d2329" stroke-width="1.6"/>
+<rect x="701.8" y="233.2" width="40.9" height="32.7" rx="4" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/>
+<circle cx="713.1" cy="249.5" r="5" fill="#ffffff" stroke="#1d2329" stroke-width="1.6"/>
+<circle cx="731.5" cy="249.5" r="5" fill="#ffffff" stroke="#1d2329" stroke-width="1.6"/>
+<path d="M654.782 335.528l-9 17h8l-4 14 13 -20h-8l5 -11z" fill="#1d2329" stroke="#1d2329" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="669.1" y="359.5" font-size="13" fill="#1d2329" font-weight="600">МАССА 290 кг</text>
+<path d="M432.3 257.12C432.3 305.036 534.6 322.46000000000004 546.876 379.08799999999997" fill="none" stroke="#2d7d4f" stroke-width="3" marker-end="url(#a-hand)" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="522.3" y="387.8" width="62" height="30" rx="6" fill="#d3402c" stroke="#1d2329" stroke-width="1.6"/>
+<path d="M648.644 283.25600000000003V265.832" fill="none" stroke="#2d7d4f" stroke-width="3" marker-end="url(#a-hand)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M795.956 283.25600000000003V265.832" fill="none" stroke="#2d7d4f" stroke-width="3" marker-end="url(#a-hand)" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="918" cy="146" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="918" y="151.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">4</text>
+<text x="941" y="152" font-size="17" fill="#1d2329" font-weight="600">Кассета выкатилась</text>
+<path d="M905 170h70v217.8h-70" fill="#dfe1df" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="925" y="196" width="171.6" height="155.8" rx="5" fill="#ffffff" stroke="#1d2329" stroke-width="2"/>
+<rect x="939" y="210" width="40" height="125.8" rx="4" fill="#d7e4f3" stroke="#2d6cb3" stroke-width="1.6"/>
+<rect x="987" y="210" width="40" height="125.8" rx="4" fill="#d7e4f3" stroke="#2d6cb3" stroke-width="1.6"/>
+<rect x="1035" y="210" width="40" height="125.8" rx="4" fill="#d7e4f3" stroke="#2d6cb3" stroke-width="1.6"/>
+<rect x="1096.6" y="260" width="16" height="60" rx="6" fill="#d98324" stroke="#1d2329" stroke-width="1.6"/>
+<path d="M925 357.8h207.6" fill="none" stroke="#1d2329" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1120 288h58" fill="none" stroke="#2d7d4f" stroke-width="4" marker-end="url(#a-hand)" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="905" y="413.8" font-size="14" fill="#666d75">Рельс держит вес, руки его не несут</text>
+<text x="40" y="414" font-size="14" fill="#666d75">Красный брус лежит поперёк обеих защёлок</text>
+<text x="330" y="440" font-size="14" fill="#666d75">Ток пропал раньше, чем рука вошла</text>
+<text x="620" y="414" font-size="14" fill="#666d75">Оранжевое берут рукой</text>
+<text x="40" y="480" font-size="15" fill="#666d75" font-weight="600">Чего нельзя допустить</text>
+<text x="310" y="480" font-size="15" fill="#666d75" font-weight="600">Что было бы, если только написать</text>
+<text x="640" y="480" font-size="15" fill="#666d75" font-weight="600">Что делает форма</text>
+<text x="960" y="480" font-size="15" fill="#666d75" font-weight="600">Что остаётся метке</text>
+<rect x="30" y="494" width="1190" height="56" rx="0" fill="#fff" stroke="none" stroke-width="0"/>
+<text x="40" y="516" font-size="15" fill="#1d2329" font-weight="600">Лезть под напряжение</text>
+<text x="310" y="516" font-size="15" fill="#1d2329">«ОТКЛЮЧИТЕ ПИТАНИЕ», и однажды</text><text x="310" y="536" font-size="15" fill="#1d2329">кто-то спешит и не читает</text>
+<text x="640" y="516" font-size="15" fill="#1d2329">Брус не пускает к защёлкам,</text><text x="640" y="536" font-size="15" fill="#1d2329">пока он на месте</text>
+<text x="960" y="516" font-size="15" fill="#1d2329">Молния и два слова</text>
+<rect x="30" y="550" width="1190" height="56" rx="0" fill="none" stroke="none" stroke-width="0"/>
+<text x="40" y="572" font-size="15" fill="#1d2329" font-weight="600">Поставить кассету</text><text x="40" y="592" font-size="15" fill="#1d2329" font-weight="600">не той стороной</text>
+<text x="310" y="572" font-size="15" fill="#1d2329">«ЭТОЙ СТОРОНОЙ ВВЕРХ»</text>
+<text x="640" y="572" font-size="15" fill="#1d2329">Рельсы разной ширины:</text><text x="640" y="592" font-size="15" fill="#1d2329">иначе не войдёт</text>
+<text x="960" y="572" font-size="15" fill="#1d2329">Ничего</text>
+<rect x="30" y="606" width="1190" height="56" rx="0" fill="#fff" stroke="none" stroke-width="0"/>
+<text x="40" y="628" font-size="15" fill="#1d2329" font-weight="600">Уронить её на ногу</text>
+<text x="310" y="628" font-size="15" fill="#1d2329">«ОСТОРОЖНО, ТЯЖЁЛАЯ»</text>
+<text x="640" y="628" font-size="15" fill="#1d2329">Рельс с упором, ручка</text><text x="640" y="648" font-size="15" fill="#1d2329">под две руки</text>
+<text x="960" y="628" font-size="15" fill="#1d2329">Масса: на Луне рука чувствует</text><text x="960" y="648" font-size="15" fill="#1d2329">только 48 кг из 290</text>
+<rect x="30" y="662" width="1190" height="56" rx="0" fill="none" stroke="none" stroke-width="0"/>
+<text x="40" y="684" font-size="15" fill="#1d2329" font-weight="600">Поставить уставшую</text><text x="40" y="704" font-size="15" fill="#1d2329" font-weight="600">ячейку и не знать</text>
+<text x="310" y="684" font-size="15" fill="#1d2329">Ничего: снаружи все одинаковы</text>
+<text x="640" y="684" font-size="15" fill="#1d2329">Не умеет</text>
+<text x="960" y="684" font-size="15" fill="#1d2329">Дата и подпись того, кто чинил</text>
+<text x="30" y="752" font-size="17" fill="#1d2329" font-weight="600">Правило малого чертежа: сначала форма. Метка берёт только то, чего форма сказать не может: массу, дату, чужое имя.</text>
+</svg>

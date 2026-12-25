@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 1160" font-family="Segoe UI, Open Sans, Arial, sans-serif" role="img" aria-label="Большой чертёж грузовика «Вол»: восемь просьб заказчика, что из-за них легло в чертёж, что стало формой и что меткой">
+<defs><marker id="a-power" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2d6cb3"/></marker><marker id="a-heat" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#cf3f2b"/></marker><marker id="a-air" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#17898c"/></marker><marker id="a-load" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a6a2f"/></marker><marker id="a-hand" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2d7d4f"/></marker><marker id="a-ask" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7b3fb0"/></marker><marker id="a-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2329"/></marker><marker id="a-bad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c23b2b"/></marker><pattern id="ground" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V10" stroke="#b9bcbb" stroke-width="2"/></pattern></defs><rect width="1240" height="1160" fill="#f5f4ef"/>
+<text x="30" y="48" font-size="30" fill="#1d2329" font-weight="600">«Вол», большой чертёж: что просили и куда это легло</text>
+<text x="30" y="80" font-size="17" fill="#666d75">Вид слева, 9,0 × 2,8 × 3,3 м, как он стоит в игре сейчас. Фиолетовым то, чего просит чертёж, а на машине этого нет.</text>
+<rect x="60" y="566" width="1120" height="16" rx="0" fill="url(#ground)" stroke="none" stroke-width="0"/>
+<path d="M60 566H1180" fill="none" stroke="#1d2329" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M185 491L185 474L400 468L430 458L970 458L982 469L1062 466L1062 488L970 480L440 480L410 490Z" fill="#dfe1df" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M160 488L160 461L170 450L220 450L220 480L190 490Z" fill="#dfe1df" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M178 436L178 380L220 270L240 254L418 254L418 464L384 464L370 436L252 436Z" fill="#ffffff" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M188 374L225 278L248 274L228 374Z" fill="#cfe0e8" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M234 374L258 274L378 274L378 374Z" fill="#cfe0e8" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M228 416L228 374L252 268L384 268L384 446L365 446L340 424L270 421Z" fill="none" stroke="#1d2329" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M188 267L238 252L238 264L190 272Z" fill="#dfe1df" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M427 461L427 332L439 320L532 320L554 340L554 461Z" fill="#ffffff" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M434 506L434 461L546 461L546 496L540 506Z" fill="#ffffff" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M385 266L378 252L358 224L325 192" fill="none" stroke="#1d2329" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M562 433L562 426L970 426L970 433Z" fill="#dfe1df" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M557 426L557 342L565 342L565 426Z" fill="#dfe1df" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="567.5" y="300.5" width="125" height="125" rx="3" fill="#f3ead7" stroke="#8a6a2f" stroke-width="1.6"/>
+<rect x="702.5" y="300.5" width="125" height="125" rx="3" fill="#f3ead7" stroke="#8a6a2f" stroke-width="1.6"/>
+<rect x="837.5" y="300.5" width="125" height="125" rx="3" fill="#f3ead7" stroke="#8a6a2f" stroke-width="1.6"/>
+<path d="M565 438L565 404L968 404L968 438Z" fill="#ffffff" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="573" y="441" width="68" height="44" rx="2" fill="#ffffff" stroke="#1d2329" stroke-width="1.6"/>
+<circle cx="310" cy="504" r="62" fill="#8d9298" stroke="#1d2329" stroke-width="2"/>
+<circle cx="310" cy="504" r="44.6" fill="#dfe1df" stroke="#1d2329" stroke-width="1.6"/>
+<circle cx="310" cy="504" r="18.6" fill="#ffffff" stroke="#1d2329" stroke-width="1.6"/>
+<circle cx="720" cy="504" r="62" fill="#8d9298" stroke="#1d2329" stroke-width="2"/>
+<circle cx="720" cy="504" r="44.6" fill="#dfe1df" stroke="#1d2329" stroke-width="1.6"/>
+<circle cx="720" cy="504" r="18.6" fill="#ffffff" stroke="#1d2329" stroke-width="1.6"/>
+<circle cx="880" cy="504" r="62" fill="#8d9298" stroke="#1d2329" stroke-width="2"/>
+<circle cx="880" cy="504" r="44.6" fill="#dfe1df" stroke="#1d2329" stroke-width="1.6"/>
+<circle cx="880" cy="504" r="18.6" fill="#ffffff" stroke="#1d2329" stroke-width="1.6"/>
+<rect x="458" y="386" width="64" height="48" rx="3" fill="#d7e4f3" stroke="#2d6cb3" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="490" y="418" font-size="13" fill="#2d6cb3" text-anchor="middle">батарея</text>
+<rect x="458" y="466" width="64" height="32" rx="3" fill="#d7e4f3" stroke="#2d6cb3" stroke-width="1.6"/>
+<text x="490" y="487" font-size="13" fill="#2d6cb3" text-anchor="middle">тяга</text>
+<path d="M490 435L490 463" fill="none" stroke="#2d6cb3" stroke-width="3" marker-end="url(#a-power)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M458 476L420 476L345 498" fill="none" stroke="#2d6cb3" stroke-width="3" marker-end="url(#a-power)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M522 476L565 474L686 500" fill="none" stroke="#2d6cb3" stroke-width="3" marker-end="url(#a-power)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M640 471L800 471L848 494" fill="none" stroke="#2d6cb3" stroke-width="3" marker-end="url(#a-power)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M515 382L515 326" fill="none" stroke="#cf3f2b" stroke-width="3" marker-end="url(#a-heat)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M434 316L540 316" fill="none" stroke="#7b3fb0" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M260 249L410 249" fill="none" stroke="#7b3fb0" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M460 308L460 264" fill="none" stroke="#cf3f2b" stroke-width="3" marker-end="url(#a-heat)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M515 308L515 264" fill="none" stroke="#cf3f2b" stroke-width="3" marker-end="url(#a-heat)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M290 242L290 204" fill="none" stroke="#cf3f2b" stroke-width="3" marker-end="url(#a-heat)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M345 242L345 204" fill="none" stroke="#cf3f2b" stroke-width="3" marker-end="url(#a-heat)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M435 446L410 431L360 406" fill="none" stroke="#17898c" stroke-width="3" marker-end="url(#a-air)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1110 366H969.9999999999999" fill="none" stroke="#8a6a2f" stroke-width="4" marker-end="url(#a-load)" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1112" y="356" font-size="14" fill="#8a6a2f" text-anchor="end">груз сзади</text>
+<rect x="982" y="404" width="78" height="40" rx="4" fill="#fff" stroke="#7b3fb0" stroke-width="2.4"/>
+<text x="1021" y="430" font-size="20" fill="#7b3fb0" font-weight="600" text-anchor="middle">200 м</text>
+<circle cx="765" cy="336" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="765" y="341.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">1</text>
+<circle cx="310" cy="326" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="310" y="331.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">2</text>
+<circle cx="490" cy="358" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="490" y="363.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">3</text>
+<circle cx="880" cy="504" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="880" y="509.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">4</text>
+<circle cx="487" cy="248" r="13" fill="#7b3fb0" stroke="#7b3fb0" stroke-width="1.6"/><text x="487" y="253.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">5</text>
+<circle cx="655" cy="445" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="655" y="450.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">6</text>
+<circle cx="1018" cy="381" r="13" fill="#7b3fb0" stroke="#7b3fb0" stroke-width="1.6"/><text x="1018" y="386.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">7</text>
+<circle cx="175" cy="472" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="175" y="477.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">8</text>
+<path d="M60 616H100" fill="none" stroke="#2d6cb3" stroke-width="3" marker-end="url(#a-power)" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="110" y="621" font-size="15" fill="#2d6cb3">ток</text>
+<path d="M190 616H230" fill="none" stroke="#cf3f2b" stroke-width="3" marker-end="url(#a-heat)" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="240" y="621" font-size="15" fill="#cf3f2b">тепло</text>
+<path d="M320 616H360" fill="none" stroke="#17898c" stroke-width="3" marker-end="url(#a-air)" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="370" y="621" font-size="15" fill="#17898c">воздух</text>
+<path d="M450 616H490" fill="none" stroke="#8a6a2f" stroke-width="3" marker-end="url(#a-load)" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="500" y="621" font-size="15" fill="#8a6a2f">груз</text>
+<text x="600" y="621" font-size="15" fill="#666d75">Что течёт внутри: от этого и зависит, что где стоит.</text>
+<text x="40" y="668" font-size="15" fill="#666d75" font-weight="600"></text>
+<text x="88" y="668" font-size="15" fill="#666d75" font-weight="600">Что просили</text>
+<text x="350" y="668" font-size="15" fill="#666d75" font-weight="600">Что из-за этого в чертеже</text>
+<text x="680" y="668" font-size="15" fill="#666d75" font-weight="600">Что стало формой</text>
+<text x="970" y="668" font-size="15" fill="#666d75" font-weight="600">Что стало меткой</text>
+<rect x="30" y="682" width="1180" height="56" rx="0" fill="#fff" stroke="none" stroke-width="0"/>
+<circle cx="54" cy="710" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="54" y="715.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">1</text>
+<text x="88" y="704" font-size="15" fill="#1d2329" font-weight="600">Шесть стандартных</text><text x="88" y="724" font-size="15" fill="#1d2329" font-weight="600">ящиков за рейс</text>
+<text x="350" y="704" font-size="15" fill="#1d2329">Два ряда по три, ящик 1,25 м.</text><text x="350" y="724" font-size="15" fill="#1d2329">Отсюда ширина и длина машины</text>
+<text x="680" y="704" font-size="15" fill="#1d2329">Плоская платформа, рамка</text><text x="680" y="724" font-size="15" fill="#1d2329">и замок у каждого ящика</text>
+<text x="970" y="704" font-size="15" fill="#1d2329">Номера 1–6, «МАКС. 6 SCU».</text><text x="970" y="724" font-size="15" fill="#1d2329">Нет предела в тоннах</text>
+<rect x="30" y="738" width="1180" height="56" rx="0" fill="none" stroke="none" stroke-width="0"/>
+<circle cx="54" cy="766" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="54" y="771.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">2</text>
+<text x="88" y="760" font-size="15" fill="#1d2329" font-weight="600">Водитель без шлема,</text><text x="88" y="780" font-size="15" fill="#1d2329" font-weight="600">а выходит часто</text>
+<text x="350" y="760" font-size="15" fill="#1d2329">В кабине 40 кПа: на дверь давит</text><text x="350" y="780" font-size="15" fill="#1d2329">сила в 9 земных тонн</text>
+<text x="680" y="760" font-size="15" fill="#1d2329">Толстые стойки, малые стёкла.</text><text x="680" y="780" font-size="15" fill="#1d2329">Дверь наружу спорит с давлением</text>
+<text x="970" y="760" font-size="15" fill="#1d2329">«ШЛЕМ ЗАКРЫТ?» внутри.</text><text x="970" y="780" font-size="15" fill="#1d2329">Снаружи о давлении ни слова</text>
+<rect x="30" y="794" width="1180" height="56" rx="0" fill="#fff" stroke="none" stroke-width="0"/>
+<circle cx="54" cy="822" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="54" y="827.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">3</text>
+<text x="88" y="816" font-size="15" fill="#1d2329" font-weight="600">Чинит один человек,</text><text x="88" y="836" font-size="15" fill="#1d2329" font-weight="600">в перчатках, в поле</text>
+<text x="350" y="816" font-size="15" fill="#1d2329">Каждый узел в своём гнезде,</text><text x="350" y="836" font-size="15" fill="#1d2329">сначала отключил, потом достал</text>
+<text x="680" y="816" font-size="15" fill="#1d2329">Гнёзда на высоте 0,8–1,5 м,</text><text x="680" y="836" font-size="15" fill="#1d2329">ручки под толстую перчатку</text>
+<text x="970" y="816" font-size="15" fill="#1d2329">«БАТАРЕЯ», «ОХЛАДИТЕЛЬ»;</text><text x="970" y="836" font-size="15" fill="#1d2329">«МОТОР» висит не на моторе</text>
+<rect x="30" y="850" width="1180" height="56" rx="0" fill="none" stroke="none" stroke-width="0"/>
+<circle cx="54" cy="878" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="54" y="883.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">4</text>
+<text x="88" y="872" font-size="15" fill="#1d2329" font-weight="600">Не встать от одной</text><text x="88" y="892" font-size="15" fill="#1d2329" font-weight="600">поломки и от камня</text>
+<text x="350" y="872" font-size="15" fill="#1d2329">Шесть моторов в шести колёсах.</text><text x="350" y="892" font-size="15" fill="#1d2329">Колёса без воздуха</text>
+<text x="680" y="872" font-size="15" fill="#1d2329">Широкая ступица с колпаком</text><text x="680" y="892" font-size="15" fill="#1d2329">вместо моста под рамой</text>
+<text x="970" y="872" font-size="15" fill="#1d2329">Красный ключ в ступице.</text><text x="970" y="892" font-size="15" fill="#1d2329">Слов нет, и не нужно</text>
+<rect x="30" y="906" width="1180" height="56" rx="0" fill="#fff" stroke="none" stroke-width="0"/>
+<circle cx="54" cy="934" r="13" fill="#7b3fb0" stroke="#7b3fb0" stroke-width="1.6"/><text x="54" y="939.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">5</text>
+<text x="88" y="928" font-size="15" fill="#1d2329" font-weight="600">Работать лунным днём,</text><text x="88" y="948" font-size="15" fill="#1d2329" font-weight="600">когда воздуха нет</text>
+<text x="350" y="928" font-size="15" fill="#1d2329">Тепло уходит только в небо:</text><text x="350" y="948" font-size="15" fill="#1d2329">нужно 4–9 м² лицом вверх</text>
+<text x="680" y="928" font-size="15" fill="#1d2329">Светлая плита на крыше и на</text><text x="680" y="948" font-size="15" fill="#1d2329">блоке. Сейчас крыло 0,4 м² сбоку</text>
+<text x="970" y="928" font-size="15" fill="#1d2329">«ГОРЯЧО, НЕ НАСТУПАТЬ»</text><text x="970" y="948" font-size="15" fill="#1d2329">у края плиты</text>
+<rect x="30" y="962" width="1180" height="56" rx="0" fill="none" stroke="none" stroke-width="0"/>
+<circle cx="54" cy="990" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="54" y="995.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">6</text>
+<text x="88" y="984" font-size="15" fill="#1d2329" font-weight="600">Сегодня ящики,</text><text x="88" y="1004" font-size="15" fill="#1d2329" font-weight="600">завтра вода</text>
+<text x="350" y="984" font-size="15" fill="#1d2329">Одна рама, сменный верх:</text><text x="350" y="1004" font-size="15" fill="#1d2329">платформа или бак 12 м³</text>
+<text x="680" y="984" font-size="15" fill="#1d2329">Рама видна под грузом,</text><text x="680" y="1004" font-size="15" fill="#1d2329">верх стоит на ней отдельно</text>
+<text x="970" y="984" font-size="15" fill="#1d2329">Капля, «ПИТЬЕВАЯ ВОДА», «ЗАЛИВ»</text><text x="970" y="1004" font-size="15" fill="#1d2329">на крышке: ошибка отравит</text>
+<rect x="30" y="1018" width="1180" height="56" rx="0" fill="#fff" stroke="none" stroke-width="0"/>
+<circle cx="54" cy="1046" r="13" fill="#7b3fb0" stroke="#7b3fb0" stroke-width="1.6"/><text x="54" y="1051.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">7</text>
+<text x="88" y="1040" font-size="15" fill="#1d2329" font-weight="600">Ехать 72 км/ч там, где</text><text x="88" y="1060" font-size="15" fill="#1d2329" font-weight="600">вес в шесть раз меньше</text>
+<text x="350" y="1040" font-size="15" fill="#1d2329">С 72 км/ч он честно встаёт</text><text x="350" y="1060" font-size="15" fill="#1d2329">за 150–200 м, а не за 33</text>
+<text x="680" y="1040" font-size="15" fill="#1d2329">Низкий груз, широкая колея.</text><text x="680" y="1060" font-size="15" fill="#1d2329">Сейчас он высокий и узкий</text>
+<text x="970" y="1040" font-size="15" fill="#1d2329">Самая большая метка на корме:</text><text x="970" y="1060" font-size="15" fill="#1d2329">«ДЕРЖИСЬ ЗА 200 м»</text>
+<rect x="30" y="1074" width="1180" height="56" rx="0" fill="none" stroke="none" stroke-width="0"/>
+<circle cx="54" cy="1102" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="54" y="1107.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">8</text>
+<text x="88" y="1096" font-size="15" fill="#1d2329" font-weight="600">Вытащить своего,</text><text x="88" y="1116" font-size="15" fill="#1d2329" font-weight="600">если он встал</text>
+<text x="350" y="1096" font-size="15" fill="#1d2329">Рама идёт от крюка до крюка,</text><text x="350" y="1116" font-size="15" fill="#1d2329">сила не проходит через кабину</text>
+<text x="680" y="1096" font-size="15" fill="#1d2329">Тяжёлый бампер, крюк,</text><text x="680" y="1116" font-size="15" fill="#1d2329">скоба под домкрат</text>
+<text x="970" y="1096" font-size="15" fill="#1d2329">«ДОМКРАТ» у скобы.</text><text x="970" y="1116" font-size="15" fill="#1d2329">У крюка слова нет: крюк и так ясен</text>
+</svg>
