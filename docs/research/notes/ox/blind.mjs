@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 const dir = process.argv[2], k = 100, r = (n) => Math.round(n * 10) / 10;
 const I = '#1d2329', W = '#fff', D = '#dfe1df', G = '#8d9298', RED = '#d3402c', ORG = '#d98324';
-function view(oy, right, neu) {
+export function view(oy, right, neu) {
   const X = (z) => right ? 1090 - (z + 4.7) * k : 110 + (z + 4.7) * k, Y = (y) => oy - y * k, o = [];
   const poly = (p, f = 'none', w = 1.8) => o.push(`<path d="M${p.map(([z, y]) => `${r(X(z))} ${r(Y(y))}`).join('L')}Z" fill="${f}" stroke="${I}" stroke-width="${w}" stroke-linejoin="round"/>`);
   const box = (z0, z1, y0, y1, f = 'none', w = 1.6) => poly([[z0, y0], [z0, y1], [z1, y1], [z1, y0]], f, w), c = (z, y, q, f = 'none', w = 1.8) => o.push(`<circle cx="${r(X(z))}" cy="${r(Y(y))}" r="${q * k}" fill="${f}" stroke="${I}" stroke-width="${w}"/>`);
@@ -40,4 +40,4 @@ function view(oy, right, neu) {
   for (const z of [-3.1, 1.0, 2.6]) { c(z, 0.62, 0.62, G, 2.4); c(z, 0.62, 0.55, '#f5f4ef'); for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12; line([[z + Math.cos(a) * 0.30, 0.62 + Math.sin(a) * 0.30], [z + Math.cos(a + 0.22) * 0.55, 0.62 + Math.sin(a + 0.22) * 0.55]], 2.2, '#5d6268'); } c(z, 0.62, 0.30, D, 2); c(z, 0.62, 0.24, W, 2); c(z, 0.62, 0.05, RED, 1.4); }
   return o.join('\n');
 }
-for (const [f, neu] of [['a', false], ['b', true]]) writeFileSync(`${dir}/${f}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 980"><rect width="1200" height="980" fill="#f5f4ef"/>${view(450, false, neu)}${view(920, true, neu)}</svg>`);
+if (dir && process.argv[1].endsWith('blind.mjs')) for (const [f, neu] of [['a', false], ['b', true]]) writeFileSync(`${dir}/${f}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 980"><rect width="1200" height="980" fill="#f5f4ef"/>${view(450, false, neu)}${view(920, true, neu)}</svg>`);

@@ -91,11 +91,11 @@
 <text x="670" y="790" font-size="15" fill="#1d2329">Стоят за рамой, удар</text><text x="670" y="810" font-size="15" fill="#1d2329">приходит в неё</text>
 <text x="960" y="790" font-size="15" fill="#1d2329">«ВОЗДУХ», давление,</text><text x="960" y="810" font-size="15" fill="#1d2329">дата проверки</text>
 <rect x="30" y="824" width="1190" height="56" rx="0" fill="#fff" stroke="none" stroke-width="0"/>
-<text x="40" y="846" font-size="15" fill="#1d2329" font-weight="600">Две трубы наверху</text>
-<text x="210" y="846" font-size="15" fill="#1d2329">Без воздуха выхлопа нет,</text><text x="210" y="866" font-size="15" fill="#1d2329">сейчас они ничего не значат</text>
-<text x="440" y="846" font-size="15" fill="#1d2329">Всем рядом при пожаре</text><text x="440" y="866" font-size="15" fill="#1d2329">батареи</text>
-<text x="670" y="846" font-size="15" fill="#1d2329">Газ из отсека уходит вверх,</text><text x="670" y="866" font-size="15" fill="#1d2329">выше головы человека</text>
-<text x="960" y="846" font-size="15" fill="#1d2329">«НЕ ЗАКРЫВАТЬ»</text><text x="960" y="866" font-size="15" fill="#1d2329">у среза трубы</text>
+<text x="40" y="846" font-size="15" fill="#1d2329" font-weight="600">Газ горящей батареи</text>
+<text x="210" y="846" font-size="15" fill="#1d2329">Рвёт отсек, если ему</text><text x="210" y="866" font-size="15" fill="#1d2329">некуда выйти</text>
+<text x="440" y="846" font-size="15" fill="#1d2329">Всем рядом при пожаре</text>
+<text x="670" y="846" font-size="15" fill="#1d2329">Плоские клапаны наверху, газ идёт</text><text x="670" y="866" font-size="15" fill="#1d2329">в небо. Две трубы убрать: они врут</text>
+<text x="960" y="846" font-size="15" fill="#1d2329">«НЕ ЗАКРЫВАТЬ» у клапана</text>
 <rect x="30" y="880" width="1190" height="36" rx="0" fill="none" stroke="none" stroke-width="0"/>
 <text x="40" y="902" font-size="15" fill="#1d2329" font-weight="600">Слабое место</text>
 <text x="210" y="902" font-size="15" fill="#1d2329">Куда бить, чтобы он встал</text>

@@ -56,6 +56,7 @@ for (const [name, [c, s]] of Object.entries(cases)) {
 }
 const wing = 0.638 * 0.672, top = 1.96 * 1.27 * 0.75, heatFlat = (power(0.05, 0) / eff - power(0.05, 0)) * 0.45 + 800;
 say('В-5', wing * side(330, 0) >= heatFlat, `радиатор «Вола» это крыло в левом борту, не больше ${f(wing)} м²; боком при 330 К он отдаёт ${f(side(330, 0), 0)} Вт/м² (лунный день, грунт 380 К), лицом в небо ${f(sky(330, 0.15), 0)} Вт/м²`);
+say('В-5', null, `сейчас он отдаёт ${f(wing * side(330, 0), 0)} Вт, рёбра на крыше блока ещё ${f(12 * 0.7 * 0.05 * sky(330, 0.15), 0)} Вт, а на ровной дороге нужно ${f(heatFlat, 0)} Вт`);
 say('В-5', null, `верх блока за кабиной даёт около ${f(top, 1)} м², крыша кабины ещё ${f(1.84 * 1.3, 1)} м²: вместе ${f((top + 1.84 * 1.3) * sky(360, 0.15) / 1000, 1)} кВт при 360 К`);
 const trip = T.km * 1000 / T.road, Q = heatFlat * trip;
 say('В-5', null, `цистерна может греть воду: за ${f(trip / 60, 0)} минут пути ${f(Q / 1e6, 0)} МДж, это ${f(Q / water / 4186, 1)} градуса на полный бак`);
@@ -72,5 +73,9 @@ out.push(`    каб  воздуха в кабине ${f(air, 1)} кг, стол
 // 8. The side of mending. Traffic keeps right: driver.mjs, convoy.rs.
 const nodes = {батарея: 'право', охладитель: 'лево', 'блок тяги': 'лево', 'бортовой блок': 'корма слева', 'привод руля': 'лоб', ступицы: 'оба борта'};
 for (const [n, s] of Object.entries(nodes)) say('В-7', !s.includes('лево') && !s.includes('слева'), `${n}: ${s}`);
+
+// 9. The open side against the locker under the bed (both judges of the first blind round saw it). truck.mjs: side leaf 0.34 m, hinge at 1.28, 172°.
+const drop = 1.28 - 0.34 * Math.cos(8 * Math.PI / 180), handleY = 1.03, wheelTop = 1.24;
+say('ящик', drop > handleY, `откинутый борт свисает до ${f(drop)} м, ручка ящика под платформой на ${f(handleY)} м, верх колеса на ${f(wheelTop)} м`);
 
 console.log(out.join('\n'));
