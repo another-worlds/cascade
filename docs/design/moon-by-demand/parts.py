@@ -1,0 +1,369 @@
+"""Hard-surface parts for the drafts of the Moon: plates with seams, joints with machinery in them, worn edges.
+
+Everything of one surface goes into one mesh. A frame F is a 4x4 matrix; a wall's frame has x along it, y up it, z out of it.
+"""
+import math
+import random
+
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+R = random.Random(17)
+T, ROT = Matrix.Translation, Matrix.Rotation
+
+
+def move(x=0, y=0, z=0):
+    return T((x, y, z))
+
+
+def spin(a, axis='Z'):
+    return ROT(a, 4, axis)
+
+
+WALL = spin(math.pi / 2, 'X')  # a wall that looks to -y: x along, y up, z out
+
+
+def hexa(h):
+    v = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    return tuple(c / 12.92 if c < .04045 else ((c + .055) / 1.055) ** 2.4 for c in v)
+
+
+# name: colour, roughness, metal, how much its edges are worn, how much dust lies on it
+SURF = {
+    'white': ('#c9c7bf', .46, .0, .8, .5), 'grey': ('#7d8388', .5, .1, .7, .5), 'slate': ('#42474c', .5, .15, .8, .5), 'ochre': ('#b5702a', .5, .0, .9, .5),
+    'army': ('#66705f', .55, .05, 1., .6), 'army2': ('#4a5248', .55, .05, 1., .6), 'bronze': ('#6f5a45', .5, .55, .7, .8), 'bronze2': ('#8a7a66', .55, .35, .8, .8),
+    'dark': ('#23272c', .55, .4, .5, .3), 'black': ('#0c0e10', .7, .1, .0, .2), 'steel': ('#8b9096', .36, .85, .0, .2), 'brass': ('#a08045', .38, .85, .0, .2),
+    'rubber': ('#17191b', .8, .0, .0, .5), 'cable': ('#8c4a1c', .6, .0, .0, .5), 'cloth': ('#8f8a7c', .95, .0, .0, .8), 'slab': ('#4a4a4a', .82, .0, .0, .5),
+    'suit': ('#4d5864', .85, .0, .0, .4), 'visor': ('#0a0c10', .06, .5, .0, .0), 'glassy': ('#0d0e10', .26, .0, .4, .55),
+}
+GLOW = {'warm': ('#ffc58a', 9), 'cold': ('#cfe4ff', 9), 'amber': ('#ff7a18', 5), 'red': ('#ff2a18', 4), 'green': ('#54ff9a', 3), 'cyan': ('#58d8ff', 3.2), 'inside': ('#ffb878', 2.2)}
+
+
+def material(name):
+    m = bpy.data.materials.get(name)
+    if m:
+        return m
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    t = m.node_tree
+    n, l, b = t.nodes, t.links, t.nodes['Principled BSDF']
+    if name in GLOW:
+        c, p = GLOW[name]
+        b.inputs['Base Color'].default_value = (*hexa(c), 1)
+        b.inputs['Emission Color'].default_value = (*hexa(c), 1)
+        b.inputs['Emission Strength'].default_value = p
+        return m
+    c, rough, metal, wear, dust = SURF[name]
+    b.inputs['Metallic'].default_value = metal
+    geo = n.new('ShaderNodeNewGeometry')
+    big, fine = n.new('ShaderNodeTexNoise'), n.new('ShaderNodeTexNoise')
+    big.inputs['Scale'].default_value, big.inputs['Detail'].default_value = 1.3, 8
+    fine.inputs['Scale'].default_value, fine.inputs['Detail'].default_value = 14, 8
+    for q in (big, fine):
+        l.new(geo.outputs['Position'], q.inputs['Vector'])
+
+    def mix(f, a, bb):
+        x = n.new('ShaderNodeMix')
+        x.data_type = 'RGBA'
+        l.new(f, x.inputs['Factor'])
+        for i, v in ((6, a), (7, bb)):
+            if isinstance(v, tuple):
+                x.inputs[i].default_value = (*v, 1)
+            else:
+                l.new(v, x.inputs[i])
+        return x.outputs[2]
+
+    def ramp(v, a, bb, lo=0.0, hi=1.0):
+        x = n.new('ShaderNodeMapRange')
+        for i, q in zip(('From Min', 'From Max', 'To Min', 'To Max'), (a, bb, lo, hi)):
+            x.inputs[i].default_value = q
+        l.new(v, x.inputs['Value'])
+        return x.outputs['Result']
+
+    def math_(op, a, bb):
+        x = n.new('ShaderNodeMath')
+        x.operation, x.use_clamp = op, True
+        for i, v in enumerate((a, bb)):
+            if isinstance(v, (int, float)):
+                x.inputs[i].default_value = v
+            else:
+                l.new(v, x.inputs[i])
+        return x.outputs['Value']
+
+    base = hexa(c)
+    own = n.new('ShaderNodeAttribute')
+    own.attribute_name = 'own'
+    col = mix(own.outputs['Fac'], tuple(v * .82 for v in base), tuple(min(1, v * 1.10) for v in base))
+    col = mix(ramp(big.outputs['Fac'], .35, .75, 0, .35), col, tuple(v * .55 for v in base))
+    ro = ramp(fine.outputs['Fac'], .3, .7, max(.05, rough - .10), min(1, rough + .14))
+    bevel = n.new('ShaderNodeBevel')
+    bevel.samples = 4
+    bevel.inputs['Radius'].default_value = SOFT[0]
+    l.new(bevel.outputs['Normal'], b.inputs['Normal'])
+    if wear:
+        dot = n.new('ShaderNodeVectorMath')
+        dot.operation = 'DOT_PRODUCT'
+        l.new(bevel.outputs['Normal'], dot.inputs[0])
+        l.new(geo.outputs['Normal'], dot.inputs[1])
+        edge = ramp(dot.outputs['Value'], .995, .90)
+        chips = math_('MULTIPLY', math_('MULTIPLY', edge, ramp(fine.outputs['Fac'], .46, .60)), wear)
+        col = mix(chips, col, (.20, .19, .18))
+    if dust:
+        up = n.new('ShaderNodeSeparateXYZ')
+        l.new(geo.outputs['Normal'], up.inputs[0])
+        at = n.new('ShaderNodeSeparateXYZ')
+        l.new(geo.outputs['Position'], at.inputs[0])
+        lie = math_('MULTIPLY', ramp(up.outputs['Z'], .4, .95), ramp(big.outputs['Fac'], .38, .62))
+        low = math_('MULTIPLY', ramp(at.outputs['Z'], 1.5, .05), ramp(fine.outputs['Fac'], .34, .62))
+        k = math_('MULTIPLY', lie if name in ('slab', 'glassy') else math_('ADD', lie, low), dust)
+        col = mix(k, col, (.150, .146, .136))
+        ro = math_('ADD', ro, math_('MULTIPLY', k, .4))
+    l.new(col, b.inputs['Base Color'])
+    l.new(ro, b.inputs['Roughness'])
+    return m
+
+
+# ---- one heap of corners for each surface
+
+SOFT = [.012]     # how round an edge looks, metres; less when the eye is close
+
+HEAP = {}
+STAGE = [0]      # which stage of the base is being built now
+TAKEN = {}       # by stage, for the drawing
+
+
+def put(m, V, faces, F=None, smooth=False, own=None):
+    V = np.asarray(V, float)
+    if F is not None:
+        a = np.array(F)
+        V = V @ a[:3, :3].T + a[:3, 3]
+        if np.linalg.det(a[:3, :3]) < 0:
+            faces = [f[::-1] for f in faces]
+    h = HEAP.setdefault((m, STAGE[0]), dict(v=[], f=[], s=[], o=[], n=0))
+    h['v'].append(V)
+    h['f'] += [tuple(i + h['n'] for i in f) for f in faces]
+    h['s'] += [smooth] * len(faces)
+    h['o'] += [R.random() if own is None else own] * len(V)
+    h['n'] += len(V)
+
+
+def _template():
+    sg = [(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
+    ix = {(s, a): i * 3 + a for i, s in enumerate(sg) for a in range(3)}
+    F = []
+    for a in range(3):
+        b, c = (a + 1) % 3, (a + 2) % 3
+        for s in (-1, 1):
+            q = []
+            for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                k = [0, 0, 0]
+                k[a], k[b], k[c] = s, u, v
+                q.append(ix[(tuple(k), a)])
+            F.append(q if s > 0 else q[::-1])
+        for u in (-1, 1):
+            for v in (-1, 1):
+                k0, k1 = [0, 0, 0], [0, 0, 0]
+                k0[a], k1[a] = -1, 1
+                k0[b] = k1[b] = u
+                k0[c] = k1[c] = v
+                q = [ix[(tuple(k0), b)], ix[(tuple(k1), b)], ix[(tuple(k1), c)], ix[(tuple(k0), c)]]
+                F.append(q if u * v < 0 else q[::-1])
+    for s in sg:
+        q = [ix[(s, 0)], ix[(s, 1)], ix[(s, 2)]]
+        F.append(q if s[0] * s[1] * s[2] > 0 else q[::-1])
+    return np.array(sg, float), F
+
+
+SG, BOXF = _template()
+
+
+def box(m, size, F, c=.012, own=None):
+    """A block round the frame's origin with cut edges."""
+    h = np.array(size) / 2
+    c = min(c, h.min() * .8)
+    V = np.repeat(SG * h, 3, 0)
+    for a in range(3):
+        for b in range(3):
+            if a != b:
+                V[a::3, b] -= SG[:, b] * c
+    put(m, V, BOXF, F, own=own)
+
+
+def slab(m, x0, x1, y0, y1, z0, z1, F, c=.012, own=None):
+    box(m, (x1 - x0, y1 - y0, z1 - z0), F @ move((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), c, own)
+
+
+def prism(m, P, z0, z1, F, smooth=False):
+    """A flat outline pulled from z0 to z1."""
+    n = len(P)
+    area = sum(P[i][0] * P[(i + 1) % n][1] - P[(i + 1) % n][0] * P[i][1] for i in range(n))
+    if area < 0:
+        P = P[::-1]
+    put(m, [(x, y, z0) for x, y in P] + [(x, y, z1) for x, y in P], [tuple(range(n))[::-1], tuple(range(n, 2 * n))], F)
+    put(m, [(x, y, z0) for x, y in P] + [(x, y, z1) for x, y in P], [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], F, smooth)
+
+
+def tube(m, p, q, r, F=None, n=12, r2=None, caps=True):
+    p, q = Vector(p), Vector(q)
+    rot = (q - p).to_track_quat('Z', 'Y').to_matrix()
+    r2 = r if r2 is None else r2
+    ring = [(math.cos(i * math.tau / n), math.sin(i * math.tau / n)) for i in range(n)]
+    V = [tuple(p + rot @ Vector((r * a, r * b, 0))) for a, b in ring] + [tuple(q + rot @ Vector((r2 * a, r2 * b, 0))) for a, b in ring]
+    put(m, V, [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], F, True)
+    if caps:
+        put(m, V, [tuple(range(n))[::-1], tuple(range(n, 2 * n))], F)
+
+
+def hose(m, P, r, F=None, n=8, k=8):
+    """A bent line through the points."""
+    P = [Vector(p) for p in P]
+    P = [P[0] * 2 - P[1]] + P + [P[-1] * 2 - P[-2]]
+    L = []
+    for i in range(1, len(P) - 2):
+        a, b, c, d = P[i - 1:i + 3]
+        for j in range(k):
+            t = j / k
+            L.append(.5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    L.append(P[-2])
+    V, Fc = [], []
+    for i, p in enumerate(L):
+        d = (L[min(i + 1, len(L) - 1)] - L[max(i - 1, 0)]).to_track_quat('Z', 'Y').to_matrix()
+        V += [tuple(p + d @ Vector((r * math.cos(j * math.tau / n), r * math.sin(j * math.tau / n), 0))) for j in range(n)]
+    for i in range(len(L) - 1):
+        Fc += [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for j in range(n)]
+    put(m, V, Fc, F, True)
+
+
+def loft(m, rings, F=None, closed=True, smooth=False, caps=False):
+    n = len(rings[0])
+    V = [v for r in rings for v in r]
+    q = n if closed else n - 1
+    f = [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(len(rings) - 1) for j in range(q)]
+    put(m, V, f, F, smooth)
+    if caps:
+        put(m, V, [tuple(range(n))[::-1], tuple(range(len(V) - n, len(V)))], F)
+
+
+FONT = {}
+
+
+def text(body, size, m, F, align='CENTER'):
+    if not FONT:
+        FONT['f'] = bpy.data.fonts.load('C:/Windows/Fonts/bahnschrift.ttf')
+    c = bpy.data.curves.new('text', 'FONT')
+    c.body, c.size, c.font, c.align_x, c.align_y, c.extrude = body, size, FONT['f'], align, 'CENTER', .0004
+    c.space_character = 1.12
+    c.materials.append(material(m))
+    o = bpy.data.objects.new('text', c)
+    o.matrix_world = F
+    bpy.context.collection.objects.link(o)
+    TAKEN.setdefault(STAGE[0], []).append(o)
+    return o
+
+
+def pour():
+    """Turn the heaps into objects."""
+    for (m, stage), h in HEAP.items():
+        me = bpy.data.meshes.new(f'{m}_{stage}')
+        me.from_pydata(np.concatenate(h['v']).tolist(), [], h['f'])
+        me.materials.append(material(m))
+        me.polygons.foreach_set('use_smooth', h['s'])
+        a = me.attributes.new('own', 'FLOAT', 'POINT')
+        a.data.foreach_set('value', h['o'])
+        o = bpy.data.objects.new(me.name, me)
+        bpy.context.collection.objects.link(o)
+        TAKEN.setdefault(stage, []).append(o)
+    HEAP.clear()
+
+
+# ---- the skin of a wall
+
+def split(r, least, r_):
+    x0, y0, x1, y1 = r
+    w, h = x1 - x0, y1 - y0
+    if max(w, h) < least * 1.7 or (w * h < least * least * 3 and r_.random() < .45):
+        return [r]
+    k = r_.choice((.34, .5, .62, .7))
+    if w * r_.uniform(.8, 1.2) > h:
+        x = x0 + w * k
+        return split((x0, y0, x, y1), least, r_) + split((x, y0, x1, y1), least, r_)
+    y = y0 + h * k
+    return split((x0, y0, x1, y), least, r_) + split((x0, y, x1, y1), least, r_)
+
+
+def bolts(F, x0, y0, x1, y1, z, r=.011):
+    for x in (x0, x1):
+        for y in (y0, y1):
+            tube('steel', (x, y, z - .004), (x, y, z + .006), r, F, 6)
+
+
+def guts(F, x0, y0, x1, y1, z):
+    """Machinery at the bottom of a hole: pipes, a valve block, wires, one small light."""
+    w, h = x1 - x0, y1 - y0
+    slab('black', x0, x1, y0, y1, z - .16, z - .14, F, 0)
+    along = w > h
+    n = R.randint(2, 4)
+    for i in range(n):
+        t = (i + .6) / (n + .2)
+        r = R.uniform(.016, .034)
+        m = R.choice(('steel', 'brass', 'rubber', 'cable', 'grey'))
+        p, q = ((x0, y0 + h * t, z - .08), (x1, y0 + h * t, z - .08)) if along else ((x0 + w * t, y0, z - .08), (x0 + w * t, y1, z - .08))
+        tube(m, p, q, r, F, 10)
+        for j in range(R.randint(1, 3)):
+            k = R.random()
+            c = Vector(p).lerp(Vector(q), k)
+            box('dark' if R.random() < .6 else 'steel', (r * 3, r * 3.2, r * 3), F @ T(c), .006)
+    bw, bh = min(w * .42, .26), min(h * .5, .3)
+    bx, by = x0 + w * R.uniform(.25, .7), y0 + h * R.uniform(.3, .65)
+    box(R.choice(('grey', 'slate', 'dark')), (bw, bh, .10), F @ move(bx, by, z - .08), .012)
+    box('dark', (bw * .6, bh * .3, .02), F @ move(bx, by + bh * .18, z - .025), .004)
+    if R.random() < .6:
+        box(R.choice(('green', 'amber', 'cyan')), (.022, .008, .006), F @ move(bx + bw * .2, by - bh * .3, z - .026), .001)
+
+
+def plate(F, x0, y0, x1, y1, z, m, th):
+    w, h = x1 - x0, y1 - y0
+    slab(m, x0, x1, y0, y1, z - th, z, F, .010)
+    if min(w, h) > .22 and R.random() < .55:
+        bolts(F, x0 + .035, y0 + .035, x1 - .035, y1 - .035, z)
+    if min(w, h) > .34:
+        q = R.random()
+        a, b = x0 + w * .16, y0 + h * .16
+        c, d = x1 - w * .16, y1 - h * .16
+        if q < .30:     # a raised second layer
+            slab(m, a, c, b, d, z - .002, z + .014, F, .008)
+        elif q < .5:    # a line cut across, a small flush lid
+            slab('black', x0 + .02, x1 - .02, y0 + h * .3, y0 + h * .3 + .008, z - .002, z + .0008, F, 0)
+            slab('dark', a, a + min(.16, w * .3), d - .07, d, z - .002, z + .006, F, .003)
+        elif q < .62:   # a hand hold
+            slab('black', (a + c) / 2 - .09, (a + c) / 2 + .09, b, b + .06, z - .004, z + .001, F, 0)
+            tube('steel', ((a + c) / 2 - .07, b + .03, z + .012), ((a + c) / 2 + .07, b + .03, z + .012), .009, F, 8)
+
+
+def skin(F, w, h, pal, least=.42, th=.045, open_=.13, vents=.10, seed=None):
+    """Clothe a wall w by h; the frame's origin is its lower left corner. pal: main, second, accent."""
+    r_ = random.Random(R.random() if seed is None else seed)
+    slab('black', 0, w, 0, h, -.17, -.15, F, 0)
+    for x0, y0, x1, y1 in split((0, 0, w, h), least, r_):
+        g = .011
+        x0, y0, x1, y1 = x0 + g, y0 + g, x1 - g, y1 - g
+        W, H = x1 - x0, y1 - y0
+        k = r_.random()
+        if k < open_ and min(W, H) > .16 and W * H < .22:
+            e = .035
+            for a in ((x0, y0, x1, y0 + e), (x0, y1 - e, x1, y1), (x0, y0 + e, x0 + e, y1 - e), (x1 - e, y0 + e, x1, y1 - e)):
+                slab(pal[1], a[0], a[2], a[1], a[3], -.15, .008, F, .006)
+            guts(F, x0 + e, y0 + e, x1 - e, y1 - e, 0)
+        elif k < open_ + vents and min(W, H) > .2 and W * H < .5:
+            slab('slate', x0, x1, y0, y1, -.09, -.06, F, 0)
+            n = max(3, int(H / .055))
+            for i in range(n):
+                box(pal[1], (W, .008, .055), F @ move((x0 + x1) / 2, y0 + H * (i + .5) / n, -.025) @ spin(.6, 'X'), .002)
+        else:
+            m = pal[0] if k < .86 else pal[1] if k < .97 or W * H > .3 else pal[2]
+            plate(F, x0, y0, x1, y1, r_.choice((0, 0, 0, .012, -.012)), m, th)
+
+
+def stencil(F, x, y, z, s, size=.045, m='black'):
+    text(s, size, m, F @ move(x, y, z), 'LEFT')

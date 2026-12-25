@@ -7,10 +7,11 @@ real demand; he has not read this page. Nothing is built in the game. The brief 
 | Document | What it is |
 | --- | --- |
 | this page | the demand of the district and what comes out of it for the four families |
-| [road.md](road.md) | the first family: the ore road, schemes, samples, a draft |
+| [road.md](road.md) | the first family: the ore road and the post «17», second draft after Alex's remarks |
 | [look/](look/README.md) | our own draft pictures |
 
-Scripts: [demand.py](demand.py) counts the flows, [schemes.py](schemes.py) draws the sheets, [make_road.py](make_road.py) makes the draft.
+Scripts: [demand.py](demand.py) counts the flows, [schemes.py](schemes.py) draws the sheets, [make_post17.py](make_post17.py) builds the post from
+[parts.py](parts.py), [label_stages.py](label_stages.py) writes the names on its drawing.
 
 ---
 
@@ -36,14 +37,33 @@ Scripts: [demand.py](demand.py) counts the flows, [schemes.py](schemes.py) draws
 появляется около 10 тонн в час из ничего. У «Севера» наоборот: около 60 тонн в час входит и нигде не выходит, стружка и обрезь
 не записаны.
 
+## Как росла база
+
+Лёша, 25 декабря: «учтет историю развития лунной базы и какие элементы строились первыми, вторыми и третьими […] тогда мы можем
+объяснить некую неоптимальность в системе».
+
+![Как росла база](growth.svg)
+
+Всё здесь предложение агента. Опора в принятом [лоре](../vision/world.md): стандарт модулей ввели во время войны. Значит, всё, что
+старше войны, ни к чему не подходит, и на стыке стоит переходник. Сколько лет прошло, лор не решил, поэтому лет нет и здесь.
+
+**Как этим пользоваться.** У каждой новой вещи сначала очередь, потом вид:
+
+| Очередь | Как узнать на глаз |
+| --- | --- |
+| **1. Первые** | бурый металл, клёпка, круглое, штучное; наполовину засыпано грунтом |
+| **2. Война** | стандартные ячейки, белое с армейским зелёным, тонкие полевые мачты, плиты наспех |
+| **3. Мир** | серое и синеватое, аккуратно, добавлено сверху: радио, зарядка, карманы |
+| **4. Сейчас** | охра и чёрное стекло шлака, переходники, навесы, заплаты |
+
 ## Четыре семейства
 
 Берём по одному. Всё в таблицах предложение агента, Лёша не выбирал.
 
 ### 1. Дороги: Рудная, от «Горна» до «Рудного-7»
 
-Разобрана целиком: [road.md](road.md). Остальные дороги берут от неё плиту, вал и мачту, а ширину и посты каждая считает от
-своего груза.
+Разобрана целиком: [road.md](road.md). Остальные дороги берут от неё вал, мачты и пост, а ширину, плиту и очередь каждая считает
+от своего груза и своего времени.
 
 ### 2. Новая техника
 
@@ -86,7 +106,7 @@ Scripts: [demand.py](demand.py) counts the flows, [schemes.py](schemes.py) draws
 
 ## Порядок
 
-1. Рудная дорога: черновик готов, ждёт взгляда Лёши.
+1. Рудная дорога и пост «17»: второй черновик готов, ждёт взгляда Лёши.
 2. Рудный состав.
 3. Приёмный двор «Горна» с литьём плит.
 4. Автомат, потом винтовка.

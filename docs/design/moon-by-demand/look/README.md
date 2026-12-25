@@ -1,10 +1,12 @@
 # Draft pictures (Кадры черновиков)
 
-Status: index. Our own renders by [make_road.py](../make_road.py), 2026-12-25, not the game. The truck in them is the «Вол» of the game.
+Status: index. Our own renders by [make_post17.py](../make_post17.py), 2026-12-25, not the game. The truck in them is the «Вол» of the game.
 
 | Picture | What it shows |
 | --- | --- |
-| [road-cab.jpg](road-cab.jpg) | the ore road from the cab of the «Вол», low sun |
-| [road-walk.jpg](road-walk.jpg) | the post «17» on foot: the refuge, the lay-by, the truck |
-| [road-night.jpg](road-night.jpg) | night, thread А is cut before the mast А18 |
-| [road-hand.jpg](road-hand.jpg) | the open box of the mast А17 at arm's length |
+| [post-meso.jpg](post-meso.jpg) | the whole post «17» and forty metres of the ore road |
+| [post-stages.jpg](post-stages.jpg) | the same place as a drawing, coloured by the stage in which each thing was built |
+| [post-door.jpg](post-door.jpg) | the way into the shelter from ten steps |
+| [post-box.jpg](post-box.jpg) | the open box of the mast А17 at arm's length |
+| [post-cab.jpg](post-cab.jpg) | the road from the cab of the «Вол», low sun |
+| [post-night.jpg](post-night.jpg) | night, thread А is cut before the mast А18 |
