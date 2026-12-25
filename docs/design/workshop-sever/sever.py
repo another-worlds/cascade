@@ -31,7 +31,7 @@ VIEW, FAST = _arg[2], '--fast' in _arg
 R = random.Random(4)
 SHOW = VIEW in ('good', 'bad')
 K.SURF.update({'grate': ('#3b4146', .6, .4, 0, 0), 'scale_': ('#2a2624', .75, .35, 0, 0), 'bright': ('#cfd3d8', .30, .9, 0, 0), 'bored': ('#c2c7cc', .33, .9, 0, 0), 'blue_': ('#2f4a8a', .22, .95, 0, 0), 'straw': ('#b98a3a', .22, .95, 0, 0),
-               'purple_': ('#6a3f6e', .22, .95, 0, 0), 'copper_': ('#c06a34', .26, .95, 0, 0), 'floor': ('#6f7477' if VIEW == 'hall' else '#4a4e51', .7 if VIEW != 'eye' else .38, 0, 0, 0), 'wallc': ('#9aa0a3', .8, 0, 0, 0), 'oil': ('#1b1510', .06, 0, 0, 0), 'paint_y': ('#c99a1e', .5, 0, 0, 0),
+               'ash': ('#77808a', .5, .5, 0, 0), 'copper_': ('#c06a34', .26, .95, 0, 0), 'floor': ('#6f7477' if VIEW == 'hall' else '#4a4e51', .7 if VIEW != 'eye' else .38, 0, 0, 0), 'wallc': ('#9aa0a3', .8, 0, 0, 0), 'oil': ('#1b1510', .06, 0, 0, 0), 'paint_y': ('#c99a1e', .5, 0, 0, 0),
                'timber': ('#7d6a52', .7, 0, 0, 0)})
 K.GLOW.update({'hot_a': ('#ff6a00', 2.6), 'hot_b': ('#e03000', .95), 'hot_c': ('#6a1400', .5), 'window_': ('#8fb0d6', .9), 'lamp_g': ('#54ff9a', 6), 'lamp_r': ('#ff2a18', 7)})
 for k, (n, c, w) in S.GROUPS.items():
@@ -112,50 +112,59 @@ def petals(F, r, n=8, off=0.0, shut=.86):
         prism('slate' if i % 2 else 'grey', [(x * 1 + d, y) for x, y in P], 0, .006, F @ spin(a) @ move(0, 0, .002 * (i % 2)) @ spin((1 - shut) * .9 + d * 5), r=.001)
 
 
+def inner(m, r, z0, z1, a0, a1, F, n=30, dip=0.0):
+    """A piece of the inner side that the tool did not reach: it lies a little deeper than the rest."""
+    V, k = [], 9
+    for j in range(k):
+        z = z0 + (z1 - z0) * j / (k - 1)
+        w = .62 + .38 * (1 - abs(2 * j / (k - 1) - 1) ** 2.4)
+        for i in range(n):
+            a = (a0 + a1) / 2 + (a1 - a0) / 2 * (2 * i / (n - 1) - 1) * w * (1 + .07 * math.sin(j * 5 + i * 1.7))
+            V.append(((r - .0014) * math.cos(a), (r - .0014) * math.sin(a), z))
+    put(m, V, [(j * n + i + 1, j * n + i, (j + 1) * n + i, (j + 1) * n + i + 1) for j in range(k - 1) for i in range(n - 1)], F, True)
+
+
 def hub(F, step, bad=False):
-    """step 0 the bar, 1 cut, 2 hot, 3 pressed, 4 turned, 5 bored, 6 hardened, 7 wound, 8 assembled, 9 on the stand."""
+    """step 1 cut, 2 hot, 3 pressed, 4 cold, 5 turned, 6 bored, 7 hardened, 8 wound, 9 assembled."""
     B, H = S.BLANK, S.HUB
     k3 = 3 if SHOW else 1                        # in the row of pictures the error is three times what it is
     e = .009 * k3 if bad else 0.0
     Rr, r, h = H['R'], H['r'], H['h']
     if step <= 2:
-        m = {0: 'scale_', 1: 'scale_', 2: 'hot_a'}[step]
+        m = {1: 'scale_', 2: 'hot_a'}[max(1, step)]
         tube(m, (0, 0, -B['h'] / 2), (0, 0, B['h'] / 2), B['r'], F, 48)
         if step == 1:
             tube('bright', (0, 0, B['h'] / 2), (0, 0, B['h'] / 2 + .001), B['r'] - .004, F, 48)
         return
-    raw = .006 if step == 3 else 0.0
-    m = {3: 'hot_b', 4: 'bright', 5: 'bored', 6: 'bored', 7: 'bored', 8: 'bored', 9: 'bored'}[step]
-    if step == 3:
-        ring('hot_b', Rr + raw, r - raw, -h / 2, h / 2, F, e)
-        ring('hot_c', Rr + .045, Rr - .01, -h / 2, -h / 2 + .030, F)
-        for i in range(26):                      # scale comes off in flakes
-            a = R.uniform(0, math.tau)
+    if step <= 4:
+        a, b = ('hot_b', 'hot_c') if step == 3 else ('scale_', 'scale_')
+        ring(a, Rr + .006, r - .006, -h / 2, h / 2, F, e)
+        ring(b, Rr + .045, Rr - .01, -h / 2, -h / 2 + .030, F)
+        for i in range(26 if step == 3 else 0):  # scale comes off in flakes
+            t = R.uniform(0, math.tau)
             z = R.uniform(-h / 2 + .03, h / 2 - .01)
-            box('scale_', (.004, R.uniform(.015, .05), R.uniform(.01, .04)), F @ spin(a) @ move(Rr + raw + .001, 0, z), .001)
+            box('scale_', (.004, R.uniform(.015, .05), R.uniform(.01, .04)), F @ spin(t) @ move(Rr + .007, 0, z), .001)
         return
-    left = .003 * k3 if bad else 0.0                  # what the lathe could not take away
-    ring(m, Rr, r, -h / 2 + .024, h / 2, F, left)
+    m = 'bright' if step == 5 else 'bored'
+    ring(m, Rr, r, -h / 2 + .024, h / 2, F)
     ring(m, Rr + .040, Rr - .012, -h / 2, -h / 2 + .024, F)
-    if bad:
-        patch('scale_', Rr, -h / 2 + .040, h / 2 - .008, math.pi - .80, math.pi + .80, F)
-    if step >= 5:
+    if bad:                                      # the thin side: the rough hole stood wider than the tool went
+        inner('scale_', r, -h / 2 + .012, h / 2 - .006, -.78, .78, F)
+    if step >= 6:
         for i in range(8):
             a = (i + .5) * math.tau / 8
             p = (math.cos(a) * (Rr + .019), math.sin(a) * (Rr + .019))
             tube('black', (*p, -h / 2 - .0005), (*p, -h / 2 + .0246), .0095, F, 20)
-    if step >= 6:                                # the colours of the heat: straw, then blue; the thin side has run ahead
-        ring('straw', Rr + .0006, r - .0004, h / 2 - .060, h / 2 - .036, F, left)
-        ring('blue_', Rr + .0008, r - .0006, h / 2 - .036, h / 2 + .0004, F, left)
+    if step >= 7:                                # the colours of tempering: straw, then blue; the thin side has gone on to grey
+        ring('straw', Rr + .0006, Rr - .012, h / 2 - .060, h / 2 - .036, F)
+        ring('blue_', Rr + .0008, r + .002, h / 2 - .036, h / 2 + .0004, F)
         if bad:
-            patch('purple_', Rr, h / 2 - .115, h / 2 - .058, -.85, .85, F, .0016)
-            sector('purple_', r, Rr - .003, h / 2 + .0008, -1.15, 1.15, F, left)
-            sector('scale_', r, Rr - .003, h / 2 + .0012, -.50, .50, F, left)
-            patch('scale_', Rr, -h / 2 + .040, h / 2 - .008, math.pi - .80, math.pi + .80, F, .0026)
-    if step >= 7:
-        coils(F, r - .004, h, off=.0)
+            sector('ash', r + .002, Rr - .002, h / 2 + .0012, -.95, .95, F)
+            patch('ash', Rr, h / 2 - .075, h / 2 - .003, -.80, .80, F, .0016)
     if step >= 8:
-        petals(F @ move(0, 0, h / 2 + .004), r + .006, off=(.010 * k3) if bad else 0.0)
+        coils(F, r - .004, h)
+    if step >= 9:
+        petals(F @ move(0, 0, h / 2 + .004), r + .006)
         tube('ochre', (0, 0, h / 2 + .012), (0, 0, h / 2 + .036), .050, F, 40)
         tube('red_paint', (.0, 0, h / 2 + .036), (.0, 0, h / 2 + .060), .010, F, 16)
         slab('red_paint', -.028, .028, -.007, .007, h / 2 + .056, h / 2 + .066, F, .002)
@@ -266,7 +275,7 @@ def lathe(F, w, d, h, long_=True):
     for a in range(3):
         t = a * math.tau / 3 + .4
         box('bright', (.16, .10, .13), F @ move(X + .34, .05 + .24 * math.cos(t), 1.42 + .24 * math.sin(t)) @ spin(t, 'X'), .01)
-    hub(F @ move(X + .52, .05, 1.42) @ spin(math.pi / 2, 'Y'), 4)
+    hub(F @ move(X + .52, .05, 1.42) @ spin(math.pi / 2, 'Y'), 5)
     slab('slate', X + .35, X + .85, -.75, -.25, .95, 1.32, F, .04)                       # the slide with its tool
     slab('bright', X + .52, X + .60, -.30, -.12, 1.38, 1.44, F, .005)
     P = [Vector((X + .56, -.17, 1.42))]
@@ -291,7 +300,7 @@ def borer(F, w, d, h):
     tube('steel', (0, -.45, 1.75), (0, -.45, h - 1.05), .12, F, 24)
     tube('bright', (0, -.45, 1.22), (0, -.45, 1.75), .022, F, 12)
     tube('slate', (.0, -.65, .75), (.0, -.65, .98), .52, F, 48)
-    hub(F @ move(-.0, -.65, 1.07), 5)
+    hub(F @ move(-.0, -.65, 1.07), 6)
     for s in (0, 1, 2):
         a = s * math.tau / 3
         tube('steel', (.7, -.45, 2.0), (.7, -.45 + .28 * math.cos(a), 2.0 + .28 * math.sin(a)), .014, F, 8)
@@ -307,7 +316,7 @@ def harden(F, w, d, h):
         a, b = j * math.tau / 28, (j + 1) * math.tau / 28
         tube('copper_', (.85 + .34 * math.cos(a), -.1 + .34 * math.sin(a), 1.62), (.85 + .34 * math.cos(b), -.1 + .34 * math.sin(b), 1.62), .035, F, 10)
     tube('steel', (.85, -.1, .55), (.85, -.1, 1.36), .10, F, 20)
-    hub(F @ move(.85, -.1, 1.50), 6)
+    hub(F @ move(.85, -.1, 1.50), 7)
     ring('hot_a', .204, .168, 1.585, 1.64, F @ move(.85, -.1, 0))
     slab('white', -w / 2, w / 2, .85, d / 2, .55, h, F, .08)
     slab('white', -w / 2, w / 2, -.4, .9, h - .3, h, F, .08)
@@ -321,7 +330,7 @@ def grinder(F, w, d, h):
     tube('ochre', (-.25, .1, 1.45), (.0, .1, 1.45), .42, F, 48)
     tube('steel', (.9, .1, 1.45), (1.4, .1, 1.45), .15, F, 20)
     slab('white', 1.1, w / 2, -.3, .6, .9, 1.9, F, .08)
-    hub(F @ move(.38, .1, 1.45) @ spin(math.pi / 2, 'Y'), 6)
+    hub(F @ move(.38, .1, 1.45) @ spin(math.pi / 2, 'Y'), 7)
     slab('pane', -.3, 1.2, -d / 2 + .48, -d / 2 + .50, .95, 1.95, F, .004)
     LAMP('AREA', F @ move(.3, -.1, 2.2), 12, (1, .95, .88), size=.4)
 
@@ -357,7 +366,7 @@ def bench(F, w, d, h):
     for x0, x1, y0, y1 in ((-w / 2, w / 2, d / 2 - 1.0, d / 2), (-w / 2, -w / 2 + 1.0, -d / 2 + .2, d / 2 - 1.0), (w / 2 - 1.0, w / 2, -d / 2 + .2, d / 2 - 1.0), (-.5, .5, -d / 2 + .2, d / 2 - 1.0)):
         slab('timber', x0, x1, y0, y1, h - .07, h, F, .02)
         slab('slate', x0 + .1, x1 - .1, y0 + .1, y1 - .1, .1, h - .07, F, .04)
-    for i, st in enumerate((7, 7, 8, 8)):
+    for i, st in enumerate((8, 8, 9, 9)):
         x = (-w / 2 + .5, -1.9, 1.9, w / 2 - .5)[i]
         y = (-.6, d / 2 - .5, d / 2 - .5, -.6)[i]
         hub(F @ move(x, y, h + .11), st)
@@ -389,7 +398,7 @@ def stand(F, w, d, h, bad=False):
     X = -w / 4 - .2
     slab('army', X - .9, X - .35, -.6, .8, .6, 2.1, F, .08)
     tube('steel', (X - .35, .1, 1.6), (X + .1, .1, 1.6), .07, F, 20)
-    hub(F @ move(X + .20, .1, 1.6) @ spin(math.pi / 2, 'Y'), 8, bad)
+    hub(F @ move(X + .20, .1, 1.6) @ spin(math.pi / 2, 'Y'), 9, bad)
     slab('white', .95, w / 2, -.4, d / 2 - .1, .6, h, F, .10)
     dial(F @ wall((w / 4 + .55, -.42, 2.35), (0, -1, 0)), bad)        # the dial is as wide as two arms: it is read from the presses
     tube('lamp_r' if bad else 'lamp_g', (w / 4 + .55, .5, h), (w / 4 + .55, .5, h + .34), .16, F, 24)
@@ -402,10 +411,41 @@ def ready(F, w, d, h):
         for i in range(8):
             for j in range(2):
                 if (i * 3 + j + k * 5) % 5:
-                    hub(F @ move(-w / 2 + .45 + i * .73, -.55 + j * 1.0, .52 + k * .9), 8)
+                    hub(F @ move(-w / 2 + .45 + i * .73, -.35 + j * .70, .52 + k * .9), 9)
     for x in (-w / 2, 0, w / 2):
         for y in (-d / 2 + .4, d / 2 - .4):
             tube('ochre', (x, y, 0), (x, y, h), .06, F, 8)
+
+
+def cool_box(F, w, d, h):
+    """Rows of rings from red to black: a ring lies here half an hour. The fans blow from below."""
+    slab('slate', -w / 2, w / 2, -d / 2, d / 2, 0, .30, F, .05)
+    for y in np.arange(-d / 2 + .2, d / 2, .25):
+        slab('grate', -w / 2 + .1, w / 2 - .1, y, y + .06, .30, .36, F, .01)
+    for i in range(12):
+        for j in range(5):
+            f_ = i / 11
+            x, y = -w / 2 + .5 + i * (w - 1.0) / 11, -d / 2 + .55 + j * .86
+            G_ = F @ move(x, y, .36 + .09)
+            m = 'hot_b' if f_ < .22 else 'hot_c' if f_ < .5 else 'scale_'
+            ring(m, .206, .164, -.09, .09, G_)
+            ring(m if m != 'hot_b' else 'hot_c', .245, .19, -.09, -.06, G_)
+    for x in (-w / 2 + .1, 0, w / 2 - .1):
+        for y in (-d / 2 + .1, d / 2 - .1):
+            tube('paint_y', (x, y, 0), (x, y, h), .05, F, 10)
+    for y in (-d / 2 + .1, d / 2 - .1):
+        tube('paint_y', (-w / 2, y, h), (w / 2, y, h), .04, F, 8)
+    LAMP('AREA', F @ move(-w / 2 + 1.4, 0, 1.3), 50, (1, .35, .10), size=1.4)
+
+
+def mods(F, w, d, h):
+    """Blocks for machines: the box «Ток» and its kin are put together here."""
+    slab('timber', -w / 2, w / 2, -d / 2, d / 2, h - .07, h, F, .02)
+    for x in (-w / 2 + .3, 0, w / 2 - .3):
+        slab('slate', x - .06, x + .06, -d / 2 + .1, d / 2 - .1, 0, h - .07, F, .02)
+    for i in range(9):
+        box(('army', 'white', 'ochre')[i % 3], (.28, .50, .28), F @ move(-w / 2 + .6 + i * .72, .2, h + .14), .02)
+    slab('board', -w / 2, w / 2, d / 2 - .06, d / 2, h, h + 1.1, F, .02)
 
 
 def cell_oven(F, w, d, h):
@@ -497,11 +537,11 @@ def misfits(F, w, d, h):
     slab('cast', -w / 2, w / 2, -d / 2, d / 2, 0, h - .1, F, .06)
     slab('timber', -w / 2 - .05, w / 2 + .05, -d / 2 - .05, d / 2 + .05, h - .1, h, F, .02)
     for i in range(7):
-        hub(F @ move(-w / 2 + .5 + i * .84, 0, h + .20) @ spin(math.pi / 2, 'X') @ spin(R.uniform(0, 6)), (4, 6, 4, 8, 5, 6, 4)[i], True)
+        hub(F @ move(-w / 2 + .5 + i * .84, 0, h + .20) @ spin(math.pi / 2, 'X') @ spin(R.uniform(0, 6)), (5, 7, 5, 9, 6, 7, 5)[i], True)
 
 
 MAKE = dict(bars=bars, saw=saw, heater=heater, press_1=press, press_2=lambda *a: press(*a, hot=3), lathe_1=lathe, lathe_2=lathe, borer=borer, harden=harden, grinder=grinder, winder_1=winder, winder_2=winder, coils=coil_rack, table=bench,
-            stand=stand, shelf=ready, cell_oven=cell_oven, cell_line=cell_line, cell_packer=cell_packer, ammo_table=ammo, ammo_rack=ammo_rack, master=master, misfits=misfits, dies=dies, tools=tools)
+            stand=stand, shelf=ready, cell_oven=cell_oven, cell_line=cell_line, cell_packer=cell_packer, ammo_table=ammo, ammo_rack=ammo_rack, master=master, misfits=misfits, dies=dies, tools=tools, cool=cool_box, mods=mods)
 
 
 def chain():
@@ -511,18 +551,31 @@ def chain():
     pts = [Vector((x, -z, h + .16)) for x, z, h in P]
     for i in range(n):
         tube('paint_y', pts[i], pts[(i + 1) % n], .055, None, 8, None, False)
-    for i in range(0, n, 14):                    # what holds the rail
-        p = pts[i]
-        if VIEW == 'eye':
-            tube('slate', p, p + Vector((0, 0, 11.8 - p.z)), .03, None, 6)
-        else:
-            tube('slate', p, p + Vector((0, 0, .9)), .03, None, 6)
+    mx, mz = (S.LOOP[0] + S.LOOP[1]) / 2, (S.LOOP[2] + S.LOOP[3]) / 2
+    for i in range(6, n, 26):                    # posts on the floor, lower than five metres: over them goes the bridge of the crane
+        x, z, h = P[i]
+        if h > S.LOW + .5:
+            continue
+        a, b = P[i - 1], P[(i + 1) % n]
+        tx, tz = b[0] - a[0], b[1] - a[1]
+        q = math.hypot(tx, tz)
+        nx_, nz_ = -tz / q, tx / q
+        s_ = 1 if (x - mx) * nx_ + (z - mz) * nz_ < 0 else -1          # they stand on the inner side
+        px_, pz_ = x + nx_ * s_ * .62, z + nz_ * s_ * .62
+        tube('slate', (px_, -pz_, 0), (px_, -pz_, h + .55), .06, None, 10)
+        tube('slate', (px_, -pz_, h + .55), (x, -z, h + .20), .045, None, 8)
+    x_a, x_b = S.HOT
+    z_ = S.LOOP[3] - .95                         # the red-hot stretch has a rail: nobody goes under it
+    for k_ in (.55, 1.05):
+        tube('red_paint', (x_b, -z_, k_), (x_a, -z_, k_), .03, None, 8)
+    for x in np.arange(x_b, x_a + .1, 2.4):
+        tube('red_paint', (x, -z_, 0), (x, -z_, 1.05), .035, None, 8)
     L, acc, nxt = S.length(P), 0.0, .4
     # the corner of the loop where the thing starts: before the saw; how far along the loop each machine stands
     def along(x, z):
         return min(range(n), key=lambda i: math.hypot(P[i][0] - x, P[i][1] - z))
     start = along(21.5, S.LOOP[3])
-    order = [('heater', 2), ('press_1', 3), ('lathe_1', 4), ('borer', 5), ('harden', 6), ('winder_1', 7), ('table', 8), ('stand', 8)]
+    order = [('heater', 2), ('press_1', 3), ('cool', 4), ('lathe_1', 5), ('borer', 6), ('harden', 7), ('winder_1', 8), ('table', 9), ('stand', 9)]
     M = {m[0]: m for m in S.MACHINES}
     at_ = [((along(*S.front(M[k])[:2]) - start) % n, st) for k, st in order]
     end = at_[-1][0] + 14
@@ -544,8 +597,8 @@ def chain():
             continue                             # behind the stand the hooks go home empty
         bad = i % 5 == 0 and i > at_[1][0]
         F = Matrix.Translation(p + Vector((0, 0, -.86))) @ spin(math.atan2(pts[(j + 1) % n].y - p.y, pts[(j + 1) % n].x - p.x)) @ spin(math.pi / 2, 'X')
-        hub(F, st, bad and st >= 4)
-        if bad and st == 8:
+        hub(F, st, bad and st >= 5)
+        if bad and st == 9 and i > at_[-1][0]:
             slab('red_paint', -.05, .05, -.09, .09, -.004, .004, F @ move(0, -.30, 0), .003)
 
 
@@ -562,7 +615,7 @@ def paint():
             else:
                 x = x0 if side == 'w' else x1
                 slab('white', x - 1.6 + i * .6 - .16, x - 1.6 + i * .6 + .16, -at - 1.2, -at + 1.2, .0, .014, E4, .002)
-    P = [(22.3, -41.2), (22.3, -37.2), (-4.0, -37.2), (-4.0, -26.6), (-8.4, -26.6)]       # rails of the way back: from the stand past the slab of misfits to the scrap
+    P = [(22.3, -41.2), (22.3, -38.2), (-6.0, -38.2), (-6.0, -34.0)]       # rails of the way back: from the stand past the slab of misfits to the scrap
     for (xa, za), (xb, zb) in zip(P, P[1:]):
         for s in (-.35, .35):
             if xa == xb:
@@ -603,8 +656,11 @@ def hall_():
     x0, x1, z0, z1, H = S.HALL
     cutaway = VIEW == 'hall'
     slab('floor', x0 - .6, x1 + .6, -z1 - .6, -z0 + .6, -.35, 0, E4, .02)
-    for a, b, c, d, h in ((x0 - .5, x0, z0, z1, .35), (x0 - .5, x1 + .5, z0 - .5, z0, .35), (x1, x1 + .5, z0, -44.95, 5.0), (x1, x1 + .5, -43.05, -22.9, 5.0), (x1, x1 + .5, -21.1, z1, 5.0), (x0 - .5, 22.6, z1, z1 + .5, 5.0), (25.4, x1 + .5, z1, z1 + .5, 5.0)) if cutaway else ():
+    for a, b, c, d, h in ((x0 - .5, x0, z0, z1, .35), (x0 - .5, x1 + .5, z0 - .5, z0, .35), (x1, x1 + .5, z0, -44.95, 5.0), (x1, x1 + .5, -43.05, -22.9, 5.0), (x1, x1 + .5, -21.1, z1, 5.0), (x0 - .5, x1 + .5, z1, z1 + .5, 5.0)) if cutaway else ():
         slab('wallc', a, b, -d, -c, 0, h, E4, .03)
+    if cutaway:                                  # the hatch over dock 1
+        slab('ochre', 22.5, 25.5, -z1 - .02, -z1 + .06, 3.5, 4.9, E4, .02)
+        slab('slate', 22.7, 25.3, -z1 + .05, -z1 + .10, 3.7, 4.7, E4, .02)
     for w in S.WALLS:
         slab('wallc' if w[4] < 5 else 'cast', w[0], w[1], -w[3], -w[2], 0, w[4] if not cutaway else 1.1 if w[4] < 5 else 1.5, E4, .03)
     for m in S.MACHINES:                         # the ground of each work has its colour: one sees where one's own ends
@@ -619,7 +675,7 @@ def hall_():
     paint()
     lamps()
     for m in S.MACHINES:
-        if m[0] in ('saw', 'heater', 'press_1', 'lathe_1', 'borer', 'harden', 'grinder', 'winder_1', 'winder_2', 'stand', 'cell_packer', 'ammo_table'):
+        if m[0] in ('saw', 'heater', 'press_1', 'cool', 'mods', 'lathe_1', 'borer', 'harden', 'grinder', 'winder_1', 'winder_2', 'stand', 'cell_packer', 'ammo_table'):
             x, z, a = S.front(m)
             if m[0] == 'press_1':
                 person(x, z + .44, 0, seed=8.5, **PRESSING)
@@ -630,9 +686,9 @@ def hall_():
         person(fx + dx, -44.9, 180, seed=3 + dx)
     for x, z, m, a in ((30.5, -20.2, 'ochre', 0), (31.9, -20.2, 'ochre', 0), (30.5, -21.4, 'white', 4), (29.0, -29.6, 'army', 0), (30.4, -29.6, 'army', 0), (11.4, -58.8, 'ochre', 0), (11.4, -57.6, 'ochre', 3), (15.0, -59.6, 'army', 0)):
         crate(x, z, m, a)
-    cart(4.6, -37.2, 0, 4)
-    cart(27.2, -47.6, 10, 8)
-    person(3.2, -37.2, -90, seed=9.0, lean=.3)
+    cart(4.6, -38.2, 0, 5)
+    cart(27.2, -47.6, 10, 9)
+    person(3.2, -38.2, -90, seed=9.0, lean=.3)
     if VIEW == 'eye':
         person(-5.4, -20.86, 0, seed=8.0, cloth='rust', vest=None, **PRESSING)
     person(-1.4, -30.4, 0, seed=6.0, lean=.35, look=(0, -.2))
@@ -652,9 +708,14 @@ def shed():
         slab('window_', x - 6.5, x + 6.5, -z1 - .42, -z1 - .36, 6.4, 9.4, E4, .02)
         for i in range(6):
             slab('slate', x - 6.5 + i * 2.6 - .05, x - 6.5 + i * 2.6 + .05, -z1 - .34, -z1 - .20, 6.4, 9.4, E4, .01)
+    for z in (-44.0, -22.0):
+        slab('slate', x1 + .2, x1 + .3, -z - 3.0, -z + 3.0, 0, 3.0, E4, .02)
+        slab('ochre', x1 + .1, x1 + .2, -z - .95, -z + .95, 0, 2.3, E4, .02)
     for z in np.arange(z0, z1, 5.5):
         for h in np.arange(0, H, 1.5):
             for X in (x0 - .5, x1 + .08):
+                if X > 0 and h < 2.5 and (abs(z + 2.7 + 44) < 2.8 or abs(z + 2.7 + 22) < 2.8):
+                    continue                     # the doors to the fitters and to the crew
                 slab('cast', X, X + .42, -min(z1, z + 5.34), -z - .16, h + .03, h + 1.47, E4, .05)
     slab('slate', x0 - .5, x1 + .5, -z1 - .5, -z0 + .5, H, H + .3, E4, .05)
     for x in np.arange(x0 + 2.7, x1, 5.5):       # trusses
@@ -662,9 +723,9 @@ def shed():
             tube('army2', (x, -z1, a), (x, -z0, a), b, None, 8)
         for i, z in enumerate(np.arange(z0, z1 - 1, 2.0)):
             tube('army2', (x, -z, H - (.3 if i % 2 else 1.7)), (x, -(z + 2.0), H - (1.7 if i % 2 else .3)), .05, None, 6)
-    for z in (-14.4, -24.0):
-        slab('ochre', x0, x1, -z - .18, -z + .18, 9.2, 9.7, E4, .04)
-    slab('ochre', -9.4, -8.6, 14.4, 24.0, 9.7, 10.4, E4, .06)
+    for z in (-14.0, -60.0):                     # the bridge of the game: the whole width of the hall
+        slab('ochre', x0, x1, -z - .18, -z + .18, 9.0, 9.5, E4, .04)
+    slab('ochre', -9.4, -8.6, 14.0, 60.0, 9.5, 10.3, E4, .06)
     slab('slate', -9.8, -8.2, 17.4, 19.2, 9.0, 9.7, E4, .08)
     for s in (-.2, .2):
         tube('rope', (-9 + s, 18.3, 9.0), (-9 + s, 18.3, 5.2), .02, None, 6)
@@ -688,10 +749,10 @@ elif VIEW == 'eye':
 elif SHOW:
     K.DETAIL[0] = 2
     bad = VIEW == 'bad'
-    for i in range(9):
-        x = -2.4 + i * .60
-        hub(move(x, 0, .19) @ spin(.80, 'X') @ spin(1.95), i + 1 if i < 8 else 8, bad)
-        if i == 8:
+    for i in range(10):
+        x = -2.43 + i * .54
+        hub(move(x, 0, .19) @ spin(.80, 'X') @ spin(1.75), min(9, i + 1), bad)
+        if i == 9:
             dial(move(x + .06, .42, .40) @ spin(1.0, 'X'), bad, .24)
             tube('lamp_r' if bad else 'lamp_g', (x - .17, .42, .40), (x - .17, .42, .46), .034, None, 24)
     slab('floor', -30, 30, -20, 20, -.30, -.045, E4, .02)
@@ -749,7 +810,7 @@ cam = bpy.data.cameras.new('c')
 co = bpy.data.objects.new('c', cam)
 bpy.context.collection.objects.link(co)
 sc.camera = co
-eye, look, ortho, fov, ex = {'hall': ((-34, 128, 88), (5.4, 37.9, 0.0), 72, 30, .45), 'good': ((0, -4.0, 2.3), (0, 0, .27), 5.45, 30, .2), 'bad': ((0, -4.0, 2.3), (0, 0, .27), 5.45, 30, .2), 'eye': ((-12.2, 27.7, 1.66), (1.2, 19.4, 2.0), 0, 70, .75)}[VIEW]
+eye, look, ortho, fov, ex = {'hall': ((-34, 128, 88), (4.6, 37.3, 0.0), 74, 30, .45), 'good': ((0, -4.0, 2.3), (0, 0, .27), 5.45, 30, .2), 'bad': ((0, -4.0, 2.3), (0, 0, .27), 5.45, 30, .2), 'eye': ((-12.2, 27.7, 1.66), (1.2, 19.4, 2.0), 0, 70, .75)}[VIEW]
 cam.clip_start, cam.clip_end, cam.angle = .05, 5000, math.radians(fov)
 co.matrix_world = move(*eye) @ (Vector(look) - Vector(eye)).to_track_quat('-Z', 'Y').to_matrix().to_4x4()
 if ortho:
