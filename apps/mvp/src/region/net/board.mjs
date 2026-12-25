@@ -92,13 +92,13 @@ export function boardPage(R, K) {
     if (!taken) {
       // Pay and conditions: what is known, two in a row.
       const f = [];
-      if (it.pay || it.payNote) f.push(['Оплата', it.pay ? credits(it.pay) : it.payNote, COL.green, it.trip && it.rep ? `+${it.rep[1]} ${K.org(it.rep[0]).short}` : null]);
+      if (it.pay || it.payNote) f.push(['Оплата', it.pay ? credits(it.pay) : it.payNote, COL.green, it.trip && it.rep ? `доверие +${it.rep[1]}` : null]);
       if (it.rep && !it.trip) f.push(['Отношения', `${it.rep[1] > 0 ? '+' : '−'}${Math.abs(it.rep[1])}`, it.rep[1] > 0 ? COL.green : COL.red, K.org(it.rep[0]).short]);
       if (it.trip) {
         const T = it.trip, G = T.units ? K.good(T.good) : null;
         f.push(['Везёт', G ? `${T.units} × ${G.short.toLowerCase()}` : 'порожняком', G ? COL.text : COL.dim, G ? `в «${K.short(T.to)}»` : null]);
         f.push(['Ждёт', span(T.waits), T.waits > 420 ? COL.amber : COL.text]);
-        if (T.way) f.push(['Ехать', metres(T.way), COL.text, `около ${span(Math.max(60, T.ride))}`]);
+        if (T.way) f.push(['Ехать', metres(T.way), COL.text, `≈ ${span(Math.max(60, Math.round(T.ride / 60) * 60))}`]);
       }
       if (it.units) f.push(['Груз', `${it.units} × ${groups(it.kg / it.units)} кг`, COL.text]);
       if (it.len) f.push([cap1(DANGER[it.danger] ?? 'дорога'), metres(it.len), DANGER_COL[it.danger] ?? COL.text]);
@@ -107,9 +107,11 @@ export function boardPage(R, K) {
       f.forEach(([a, b, c, who], i) => {
         const x = PX + (i % 2) * (fw + 14), fy = y0 + Math.floor(i / 2) * 104;
         ui.rect(x, fy, fw, 92, '#0a171e', 10);
-        ui.text(a, x + 20, fy + 36, 28, COL.dim, {weight: 500, min: 26, max: fw - 34});
+        const aw = ui.text(a, x + 20, fy + 36, 28, COL.dim, {weight: 500, min: 26, max: fw - 34});
+        // On the road the short word stands over the number: there is room for all of it.
+        if (who && it.trip) ui.text(who, x + fw - 16, fy + 36, 27, COL.text, {align: 'right', weight: 600, min: 24, max: fw - 48 - aw});
         const w = ui.text(b, x + 20, fy + 78, 38, c, {weight: 700, min: 30, max: fw - 34});
-        if (who) ui.text(who, x + 32 + w, fy + 78, 30, COL.text, {weight: 600, min: 26, max: fw - 46 - w});
+        if (who && !it.trip) ui.text(who, x + 32 + w, fy + 78, 30, COL.text, {weight: 600, min: 26, max: fw - 46 - w});
       });
     } else {
       // The steps, the present one marked; the list keeps it in view.
