@@ -1,4 +1,4 @@
-// Several bots one after another in one process and on one page (ADR 0107).
+// Several bots one after another in one process and on one page (ADR 0108).
 // To open the page is half of a short part, so scripts/check.mjs lets the bots
 // of a push share it, as a player goes on in one world from one place to the
 // next. What is red here says nothing yet: check.mjs plays it again alone.

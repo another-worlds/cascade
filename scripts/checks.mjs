@@ -27,6 +27,9 @@ export const EVERY = [
   'route-aboard:galley', 'route-ship:start', 'route-near:sound', 'wrist-check:pages', 'route-fight:death', 'route-work:freight', 'route-diag:free', 'jumps',
 ];
 
+/** Of these the demo tests do the same in a tenth of the time (out-of-flat, to-the-seat, take-contract, crate-into-ship, loader, truck-goes): where they are, these play when their own place is touched, and in `full`. */
+export const LIKE_DEMO = ['route:walk', 'route-trade:water', 'route-work:freight'];
+
 /** What the page of the game is made of, and the bots; the rest of the core is the greybox's. */
 export const GAME = /^apps\/mvp\/(?:src|models|vehicles|tools)\/.*(?<!\.(?:md|py))$|^apps\/mvp\/(?:index\.html|package)|^crates\/cascade-core\/(?:src\/(?:mvp|split|lib)|data\/)|^crates\/cascade-web\/src\/(?:mvp|lib)|^Cargo\./;
 /** The grey page of the first day and its core: a closed stage, played only when touched. */

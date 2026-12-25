@@ -28,7 +28,7 @@ import {createRequire} from 'node:module';
 import {availableParallelism, constants, freemem, setPriority, tmpdir} from 'node:os';
 import {delimiter, dirname, join, relative, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {AREAS, BOTS, EVERY, GAME, GREYBOX, OPEN, SCRIPTS} from './checks.mjs';
+import {AREAS, BOTS, EVERY, GAME, GREYBOX, LIKE_DEMO, OPEN, SCRIPTS} from './checks.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..'), TOOLS = join(ROOT, 'apps/mvp/tools'), DEMO = join(ROOT, 'apps/mvp/demo'), OUT = join(ROOT, 'target/check');
 const WIN = process.platform === 'win32';
@@ -122,7 +122,7 @@ function choose(files) {
       for (const a of areas) for (const id of [...a.quick, ...a.bots.flatMap(short)]) add(id, a.id);
     }
     // Before a push the demo tests walk out of the flat and to the ship themselves.
-    if (game.length && !(tier === 'push' && existsSync(DEMO))) add(EVERY[0], 'every change');
+    if (game.length && !(tier === 'push' && existsSync(DEMO))) add('route:walk', 'every change');
   }
   return [...want].flatMap(([bot, w]) => pieces(play(w.whole || !w.parts.size ? bot : `${bot}:${[...w.parts].join(',')}`, [...w.why].slice(0, 3).join('; '))));
 }
@@ -142,6 +142,7 @@ function still(id) {
   if (list && left.length < list.split(',').length) behind.push(`${id}: only ${left.join(',') || 'nothing'} of it is there`);
   return !list ? id : left.length ? `${bot}:${left.join(',')}` : null;
 }
+if (existsSync(DEMO)) EVERY.splice(0, EVERY.length, ...EVERY.filter((id) => !LIKE_DEMO.includes(id)));
 for (const l of [EVERY, ...AREAS.flatMap((x) => [x.quick, x.bots])]) l.splice(0, l.length, ...l.map(still).filter(Boolean));
 
 // ---------- one set of slots for the machine ----------
