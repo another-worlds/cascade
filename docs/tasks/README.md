@@ -36,7 +36,8 @@ the game writes "none" in parts 2, 3 and 6.
    [../research/](../research/README.md), each with one to three lines of its «what
    we take» and «what we do not take». Whoever does the task reads these lines, not
    the whole review. An example is inspiration, never a spec. A new kind of thing
-   also names its samples: [Samples](#samples-образцы) below. A new place follows
+   also names its samples: [Samples](#samples-образцы) below. Its drawing and marks have
+   [three levels](#three-levels-of-the-drawing-and-the-marks-макро-мезо-микро). A new place follows
    [its order](#a-place-grows-from-the-world-место-вырастает-из-мира), and whatever is seen passes
    [the test of the century](#it-looks-like-our-century-the-25th-вид-нашего-века).
 7. **Done means.** What can be checked: the checks of `AGENTS.md`, the rule checks,
@@ -153,16 +154,40 @@ The order is Alex's, 25 December 2026; the explanations after the bold words are
 > каждого участника сцены этого региона с работой которая с ним связана. В соответствии с ней детализировать и кастомизировать окружение. Больше,
 > сильно больше разметки где она нужна.» 21:13
 
-1. **Чертёж места:** что где стоит, пути людей и грузов, на чём всё держится.
+1. **Чертёж места** на [трёх уровнях](#three-levels-of-the-drawing-and-the-marks-макро-мезо-микро): что где стоит, пути людей и грузов, на чём всё держится.
 2. **Образец:** по правилам [Samples](#samples-образцы).
 3. **Значение для всей системы:** что сюда приходит, что уходит, кто первым заметит, если место встанет. Числа берут из [модели мира](https://github.com/another-worlds/cascade/blob/b436b2bc/docs/world/README.md).
 4. **История через путь каждого:** кто здесь есть, откуда пришёл, что делает и чья работа зависит от его работы. История берётся из того, что в мире
    случилось. Придуманная заранее годится только как вдохновение.
 5. **Окружение по этой истории:** вещи стоят там, где их оставила работа. Одинаковых панелей везде нет, Лёша назвал это «Копипаст ощущение».
-6. **Метки** последними. Их много там, где они кому-то нужны, и у каждой известно, кто её читает.
+6. **Метки** последними, на тех же [трёх уровнях](#three-levels-of-the-drawing-and-the-marks-макро-мезо-микро). Их много там, где они кому-то нужны, и у каждой известно, кто её читает.
 
 **Not proven yet:** tried on [«Поперечная»](https://github.com/another-worlds/cascade/blob/7e4147cf843e1c1fd411513c9e295697352ce8b0/docs/design/main-station/places.md) of the station and on the doors and the market of the city, on sheets only. No place made in this order
 stands in the game.
+
+## Three levels of the drawing and the marks (Макро, мезо, микро)
+
+Alex asked for the three levels, of the station; Claude extends them to every place and thing.
+
+> «конкретно упоминай микро, мезо и макро уровни разметки, исходя из функционала и задачи» 25 December 2026, 11:00
+
+> «Хочу также больше микро, мезо разметки и макроразметки.» 25 December 2026, 15:55
+
+The day before he turned down the first frames of the stations: «Нету мезо и микросхематики. Видно, что это как будто широкими мазками нарисованная макросхема».
+
+| Уровень | Чертёж показывает | Кто читает метку | Что он делает иначе |
+| --- | --- | --- | --- |
+| **Макро:** место целиком, вещь издалека | куда что идёт, откуда берётся, на какие части делится | пилот или водитель издалека, диспетчер | выбирает, куда лететь или ехать |
+| **Мезо:** участок, двор, зал, борт вещи | пути людей, машин и груза, очередь, где что стыкуется | пилот у ворот, водитель тягача, человек, который идёт через зал | встаёт на своё место, ждёт, объезжает |
+| **Микро:** рабочее место, узел под рукой | что внутри, что к чему подключено, до чего дотянется рука | тот, кто чинит, грузит, открывает | берётся за нужное и не трогает опасное |
+
+1. **Сделаны все три.** Одна макросхема это набросок, одни мелочи это свалка деталей.
+2. **У каждой метки есть читатель и действие.** Никто не сделает иначе, значит, метки нет.
+3. **Имя у места одно** на всех расстояниях: крупно издалека, мелко у руки.
+4. **Уровни сходятся.** Место внизу это точка на чертеже выше, вес и число мест складываются. Подвинули вещь, и метка ушла с ней.
+
+**Examples,** in working branches: [the marks of «Ворота»](https://github.com/another-worlds/cascade/blob/0a6b3c9a49ebea1b5c97a148e9fa372c4061ec59/docs/design/main-station/marks.md), every one with its reader and what he does; [the services of the station on three levels](https://github.com/another-worlds/cascade/blob/0a6b3c9a49ebea1b5c97a148e9fa372c4061ec59/docs/design/main-station/services.md);
+[how the levels nest for a thing, a ship and a city](https://github.com/another-worlds/cascade/blob/6211140e00d8e9fb94581c263c0b44eec3e114b1/docs/design/blueprint/language.md#как-уровни-вкладываются), a draft.
 
 ## It looks like our century, the 25th (Вид нашего века)
 
