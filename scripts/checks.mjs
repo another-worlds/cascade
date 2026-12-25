@@ -15,7 +15,8 @@
 //        runs with arguments of their own, [seconds, ...arguments]; with `s` a
 //        bot has a run from end to end; `place`: a check of a place, it writes
 //        no report; `fresh`: it needs a page that nobody has played on (the others
-//        play one after another on a shared one, tools/many.mjs).
+//        play one after another on a shared one, tools/many.mjs); `last`: it puts
+//        functions of its own into the page, nobody plays there after it.
 // Nothing waits for this table: a bot without a line is played whole, a part
 // that is gone is left out, and check.mjs names both. A bot that is not in this
 // branch yet is left out.
@@ -108,7 +109,7 @@ export const BOTS = {
   'route-labour': {parts: {planter: 4, careless: 5, stand: 5, prison: 6, press: 4, norm: 14, chain: 23}, single: true},
   'route-law': {parts: {hush: 5, desk: 3, shoot: 5, run: 23, foot: 38, theft: 57}, ways: {story: [81, '--from=story']}},
   'route-locks': {parts: {town: 1, hand: 5, curtains: 7, all: 61}},
-  'route-map': {parts: {others: 3, home: 9, space: 1, moon: 1, away: 6, gate: 16}},
+  'route-map': {parts: {others: 3, home: 9, space: 1, moon: 1, away: 6, gate: 16}, fresh: true},
   'route-near': {parts: {sound: 3, decoupled: 3, help: 10, feel: 19, 'pads-empty': 98, 'pads-empty-boost': 98, 'pads-loaded': 98, 'pads-loaded-boost': 98}},
   'route-ore': {s: 43},
   'route-pump': {parts: {bypass: 6, paid: 9, filter: 21, valve: 20, coupling: 22}, single: true},
@@ -117,7 +118,7 @@ export const BOTS = {
   'route-ship': {parts: {start: 1, corridor: 6, help: 5, hands: 4, shots: 5, struck: 5, rest: 13}},
   'route-shops': {parts: {city: 38, station: 20, ring: 10, theft: 9, sell: 6}},
   'route-showcase': {s: 55},
-  'route-stores': {parts: {hub: 59, city: 12}, fresh: true},
+  'route-stores': {parts: {hub: 59, city: 12}},
   'route-touch': {parts: {seats: 117, note: 2, wash: 6, canteen: 9, plant: 4, radio: 2, bell: 2, drawer: 2, dice: 5, fire: 5, knock: 5, lean: 18, beds: 37}},
   'route-town': {s: 18},
   'route-trade': {parts: {trade: 36, water: 42}, single: true},
@@ -129,5 +130,5 @@ export const BOTS = {
   'story-shift': {s: 39},
   'story-water': {s: 228},
   'train-ride': {s: 17},
-  'wrist-check': {parts: {fov: 1, boards: 1, rate: 1, places: 6, towns: 7, steps: 14, pages: 15}},
+  'wrist-check': {parts: {fov: 1, boards: 1, rate: 1, places: 6, towns: 7, steps: 14, pages: 15}, last: true},
 };

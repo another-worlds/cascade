@@ -286,6 +286,15 @@ async function buildPage() {
   cpSync(join(mvp, 'index.html'), join(DIST, 'index.html'));
   return DIST;
 }
+const logOf = (j, how) => join(OUT, 'logs', `${j.id.replace(/[^\w.-]+/g, '_').slice(0, 110)}.${how}.log`);
+/** Bots in a process of their own, in this order on one page: {r, said: id → {code, s, cpu}}. Their time is counted by the processor (tools/patience.mjs). */
+async function onPage(name, jobs, how) {
+  const plan = join(OUT, 'many', `${name.replace(/[^\w.-]+/g, '_').slice(0, 110)}.json`);
+  mkdirSync(dirname(plan), {recursive: true});
+  writeFileSync(plan, JSON.stringify(jobs.map((j) => ({id: j.id, file: j.file, argv: j.argv, log: logOf(j, how), limit: j.limit, fresh: Boolean(j.fresh) || jobs.length === 1}))));
+  const r = await run(name, process.execPath, [join(TOOLS, 'many.mjs'), plan], {env: {NOBROWSER: '1'}, out: true, limit: 3600});
+  return {r, said: new Map(r.text.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l)).map((x) => [x.id, x]))};
+}
 /**
  * Pieces that play one after another on one page (tools/many.mjs): to open it takes as long as a short part plays.
  * Gives back those that were not green there: they play again, each on a page of its own, and only that is a red.
@@ -293,14 +302,12 @@ async function buildPage() {
 async function together(list) {
   const all = list.reduce((n, j) => n + j.s, 0), hosts = Array.from({length: Math.max(1, Math.min(OURS, Math.round(all / 45)))}, () => ({s: 0, jobs: []})), again = [], met = [];
   // The longest first, each to the page that has the least to do; who needs an untouched page begins one.
-  for (const j of [...list].sort((x, y) => (y.fresh ? 1e4 : 0) + y.s - (x.fresh ? 1e4 : 0) - x.s)) { const h = hosts.reduce((p, q) => (q.s < p.s ? q : p)); h.jobs.push(j); h.s += j.s; }
+  const turn = (j) => (j.fresh ? 1e4 : j.last ? -1e4 : 0) + j.s;
+  for (const j of [...list].sort((x, y) => turn(y) - turn(x))) { const h = hosts.reduce((p, q) => (q.s < p.s ? q : p)); h.jobs.push(j); h.s += j.s; }
   await Promise.all(hosts.filter((h) => h.jobs.length).map(async (h, n) => {
-    const free = await slot(1e5 + h.s), plan = join(OUT, 'many', `${n}.json`), log = (j) => join(OUT, 'logs', `${j.id.replace(/[^\w.-]+/g, '_').slice(0, 110)}.shared.log`);
-    mkdirSync(dirname(plan), {recursive: true});
-    writeFileSync(plan, JSON.stringify(h.jobs.map((j) => ({id: j.id, file: j.file, argv: j.argv, log: log(j), limit: j.limit, fresh: Boolean(j.fresh)}))));
-    let r;
-    try { r = await run(`page-${n + 1}`, process.execPath, [join(TOOLS, 'many.mjs'), plan], {env: {NOBROWSER: '1'}, out: true, limit: 1800}); } finally { free(); }
-    const said = new Map(r.text.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l)).map((x) => [x.id, x]));
+    const free = await slot(1e5 + h.s), log = (j) => logOf(j, 'shared');
+    let said;
+    try { said = (await onPage(`page-${n + 1}`, h.jobs, 'shared')).said; } finally { free(); }
     let before = null;
     for (const j of h.jobs) {
       const x = said.get(j.id);
@@ -318,9 +325,13 @@ async function bots(list) {
   const bytes = hashOf(dist), job = (b) => {
     const def = BOTS[b.bot], id = b.parts ? `${b.bot}:${b.parts.join(',')}` : b.bot, file = join(TOOLS, `${b.bot}.mjs`), key = !b.parts ? [] : def.ways?.[b.parts[0]]?.slice(1) ?? [`--${def.key ?? 'only'}=${b.parts.join(',')}`];
     const how = [...(def.place ? [] : ['--node', '--shots=0']), ...(def.args ?? []), ...key];
-    return {id, file, argv: [dist, ...(def.place ? [] : [join(OUT, 'bots', id.replace(/[^\w.-]+/g, '_'))]), ...how], key: sha('bot', bytes, process.version, how.join(' '), b.bot, ...[...closure(file)].map((x) => readFileSync(x))), s: Math.max(1, b.s - OPEN), limit: Math.max(180, b.s * 5), fresh: def.fresh, place: def.place};
+    return {id, file, argv: [dist, ...(def.place ? [] : [join(OUT, 'bots', id.replace(/[^\w.-]+/g, '_'))]), ...how], key: sha('bot', bytes, process.version, how.join(' '), b.bot, ...[...closure(file)].map((x) => readFileSync(x))), s: Math.max(1, b.s - OPEN), limit: Math.max(180, b.s * 5), fresh: def.fresh, last: def.last, place: def.place};
   };
-  const one = (b, say, weight = b.s) => { const j = job(b); return once(j.id, j.key, () => run(j.id, process.execPath, [j.file, ...j.argv], {env: {NOBROWSER: '1'}, limit: j.limit}), say, weight); };
+  const one = (b, say, weight = b.s) => { const j = job(b); return once(j.id, j.key, async () => {
+    if (!existsSync(join(TOOLS, 'many.mjs'))) return run(j.id, process.execPath, [j.file, ...j.argv], {env: {NOBROWSER: '1'}, limit: j.limit});
+    const {r, said} = await onPage(j.id, [j], 'own'), x = said.get(j.id);
+    return {...r, ok: x?.code === 0, late: r.late || /^HUNG/m.test(r.text), log: logOf(j, 'own')};
+  }, say, weight); };
   // `full` gives every bot a page of its own; the checks of a place measure the page as it was opened.
   const share = tier !== 'full' && !opt.apart && existsSync(join(TOOLS, 'many.mjs')) ? list.filter((b) => !BOTS[b.bot].place).map((b) => ({b, ...job(b)})).filter((j) => !passed(j.key)) : [];
   let alone = list, met = [];
@@ -353,13 +364,13 @@ async function demo(only) {
     const id = `demo:${its.join('+')}`, json = join(OUT, 'demo', `${its.join('+')}.json`);
     const key = sha('demo', bytes, process.version, list.map((t) => t.id).join(), ...[...closure(runner), ...its.flatMap((n) => [...closure(join(DEMO, 'scenes', `${n}.mjs`))])].map((x) => readFileSync(x)));
     rmSync(json, {force: true});
-    return once(id, key, () => run(id, process.execPath, ['--enable-source-maps', runner, dist, `--only=${list.map((t) => t.id).join()}`, `--json=${json}`, ...(opt.dist ? ['--foreign'] : [])], {limit: 180}), (r) => {
+    return once(id, key, () => run(id, process.execPath, ['--enable-source-maps', runner, dist, `--only=${list.map((t) => t.id).join()}`, `--json=${json}`, ...(opt.dist ? ['--foreign'] : [])], {limit: 3600}).then((r) => ({...r, late: r.late || /^HUNG/m.test(readFileSync(r.log, 'utf8'))})), (r) => {
       const said = existsSync(json) ? JSON.parse(readFileSync(json, 'utf8')) : null;
       left.push(...said?.left ?? []); old.push(...said?.old ?? []);
       if (r.ok) { rows.push(r); return r; }
       // It hangs or the process has died: the last test it named was the one.
       const last = [...readFileSync(r.log, 'utf8').matchAll(/^… (.+)$/gm)].at(-1)?.[1], t = list.find((x) => x.id === last) ?? {...list[0], id: its[0], name: `Сцена «${list[0].title}» открывается`};
-      const reds = said?.reds ?? [{id: t.id, whose: 'unclear', what: 'тест не кончается', text: report.words({test: t, whose: 'unclear', what: r.late ? `тест завис: остановлен через ${r.s} с` : 'процесс с игрой упал', instead: `игра или тест попали в бесконечный цикл или кончилась память; тесты после него не сыграны (сцены ${its.join(', ')})`}, {...report.stateOf(), foreign: Boolean(opt.dist)})}];
+      const reds = said?.reds ?? [{id: t.id, whose: 'unclear', what: 'тест не кончается', text: report.words({test: t, whose: 'unclear', what: r.late ? 'тест завис: он потратил вдесятеро больше процессорного времени, чем самый длинный' : 'процесс с игрой упал', instead: `игра или тест попали в бесконечный цикл или кончилась память; тесты после него не сыграны (сцены ${its.join(', ')})`}, {...report.stateOf(), foreign: Boolean(opt.dist)})}];
       r.why = reds.map((x) => `FAIL ${x.id} ${x.whose}: ${x.what}`); r.old = r.why.every((l) => before.demo?.includes(plain(l)));
       rows.push(r); console.log(`${r.old ? 'old red' : 'RED'}  ${id} (${r.s} s)  ${relative(ROOT, r.log).replaceAll('\\', '/')}\n\n${reds.map((x) => x.text).join('\n\n')}\n`);
       return r;

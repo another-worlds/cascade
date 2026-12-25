@@ -9,6 +9,7 @@ import {writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {openNodePage} from '../tools/node-page.mjs';
+import {createPatience} from '../tools/patience.mjs';
 import {Fault, createPlayer} from './player.mjs';
 import {lastGreen, oldRed, pick, remember, rememberRed, stateOf, tests, words} from './report.mjs';
 
@@ -20,10 +21,12 @@ function judge(e) {
   const [f, line] = frames[0] ?? [], src = f && `apps/mvp/${f}:${line}`, text = String(e?.message ?? e).split('\n')[0].slice(0, 300);
   return f && !f.startsWith('src') ? {step, whose: 'test', what: 'тест доходит до конца', instead: `ошибка в нём самом: ${text} (${src})`} : {step, whose: 'game', what: 'игра не должна спотыкаться', instead: `${text}${src ? ` (${src})` : ''}`, src: src ?? null};
 }
-async function open(dist) { const page = await openNodePage(dist, '?debug&fixed=1'); page.errors.length = 0; return page; }
+const patience = createPatience(), LONG = 120; // seconds of the processor for a page or a test: ten times what the longest takes
+async function open(dist) { patience(LONG); const page = await openNodePage(dist, '?debug&fixed=1'); page.errors.length = 0; return page; }
 async function play(t, page) {
   const M = globalThis.__mvp;
   let p = null;
+  patience(LONG);
   try {
     if (!M.debug.jump(t.start)) throw new Fault('test', `старт отладчика ${t.start} на месте`, 'такого старта нет');
     p = createPlayer(); p.wait(0.4); M.game.g.toast = null;
