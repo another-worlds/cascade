@@ -57,6 +57,20 @@ export function createLay(w, d, {low = false, gap = 0.008, layers = 3, layerH = 
         a.y = a.layer ? Math.max(y, 0) : 0;
       }
     },
+    /** Would all of these have a place of their own here? What lies here stays. */
+    free(items) {
+      const was = new Map(at), ok = items.every((t) => {
+        if (at.has(t.id)) return true;
+        const f0 = foot(t.kind, t, low, false), f1 = foot(t.kind, t, low, true);
+        if (!((f0.w <= w && f0.d <= d) || (f1.w <= w && f1.d <= d))) return false;
+        const p = find(t.kind, t), here = [...at.values()].filter((a) => a.layer === p.layer);
+        if (p.f.w > w || p.f.d > d || p.layer > 1 || here.some((a) => hit(a, p.x, p.z, p.f))) return false;
+        at.set(t.id, {...p, kind: t.kind});
+        return true;
+      });
+      at.clear(); for (const [k, a] of was) at.set(k, a);
+      return ok;
+    },
     /** The thing's origin and turn in the tray. */
     pose(id, out = {p: new THREE.Vector3(), q: new THREE.Quaternion(), h: 0}) {
       const a = at.get(id);

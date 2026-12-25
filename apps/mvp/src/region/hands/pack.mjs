@@ -1,5 +1,7 @@
-// The backpack, opened for real (key I): the body goes down on a knee, the
-// pack comes over the shoulder onto the lap and opens; who sits at a table
+// The backpack, opened for real (key I), there and as one is: who stands takes
+// it over the shoulder into his hands, the left one holds it by its side, and
+// draws the front panel up; who is down (C), who has a long bag, or no room
+// before his chest goes on a knee and has it on the lap; who sits at a table
 // puts it on the table and leans over it, who sits on a bench or at a table
 // where things stand has it on the lap (turned on the seat to the free side),
 // who lies sits up in the bed and has it over the knees: it opens on every
@@ -7,9 +9,10 @@
 // The world goes on (BODY-1, WORLD-3). Its own small screen in the lid says
 // litres and kilograms (BODY-3).
 import * as THREE from 'three';
-import {Kit, bbox, tube, solidMaterial, P} from '../things.mjs';
+import {Kit, bbox, tube, extr, solidMaterial, thingSize, P} from '../things.mjs';
 import {placeMove} from './moves.mjs';
 import {createLay} from './lay.mjs';
+import {createSeatHands} from '../cars/arms.mjs';
 import {FONT, COL} from '../../ui/panel.mjs';
 import {surfaceBelow} from './ray.mjs';
 import {eyeOf} from '../../body.mjs';
@@ -18,17 +21,20 @@ import {add, mad, clamp, qmul, qrot, qYawPitch, yawPitchOf} from '../../game/mat
 
 const WALL = 0.018, TILT = 0.34;
 /** The open bag from above: width, depth, height. One for long weapons lies across the knees. */
-const BAGS = {backpack: {W: 0.56, D: 0.40, H: 0.15}, gunpack: {W: 1.12, D: 0.30, H: 0.13}};
+const BAGS = {backpack: {W: 0.43, D: 0.52, H: 0.15}, gunpack: {W: 1.12, D: 0.30, H: 0.13}};
 /** The bag that is open now. */
 let {W, D, H} = BAGS.backpack;
 /** From the eyes to the middle of its floor: down, forward. */
 const DOWN = 0.56, AHEAD = 0.45, KNEEL = 1.02;
+/** In the hands of one who stands: a little nearer and higher than on the lap, and laid toward him. */
+const HOLD = {down: 0.53, ahead: 0.45, tilt: 0.62, lid: 1.62};
 /** Who sits at a table straightens up and leans over the pack: the eyes go up and forward. */
 const OVER = {up: 0.17, ahead: 0.19};
 const easeIO = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const F = {c: 0x434d58, r: 0.92}, F2 = {c: 0x37404a, r: 0.92}, IN = {c: 0x707b86, r: 0.95}, IN2 = {c: 0x5e6974, r: 0.95};
 
-function trayGeo() {
+// ---------------------------------------------------------------- the long bag for weapons
+function longTray() {
   const k = new Kit(), w = W + WALL * 2, d = D + WALL * 2;
   k.add(bbox(w, 0.03, d, 0.012), F2, {p: [0, -0.012, 0]});
   k.add(bbox(W + 0.004, 0.006, D + 0.004, 0.002), IN, {p: [0, 0.002, 0]});
@@ -48,7 +54,7 @@ function trayGeo() {
   k.add(bbox(0.014, 0.008, 0.034, 0.003), P.orange, {p: [W / 2 - 0.06, H + 0.001, D / 2 + WALL + 0.010], r: [0.7, 0, 0]});
   return k.merge();
 }
-function lidGeo() {
+function longLid() {
   // Hinge at the far edge: the lid lies over the tray toward the viewer (+z).
   const k = new Kit(), w = W + WALL * 2, d = D + WALL * 2;
   k.add(bbox(w, 0.05, d, 0.022), F, {p: [0, 0.026, d / 2]});
@@ -64,13 +70,92 @@ function lidGeo() {
   return k.merge();
 }
 
+// ---------------------------------------------------------------- the rucksack of cloth
+/** The rucksack's outline from above: the shoulders round, the bottom nearly square; +y is its top (the far end). */
+function outline(w, d, top, low, n = 9) {
+  const out = [], arc = (cx, cy, r, a0) => { for (let i = 0; i <= n; i++) { const a = a0 + i / n * Math.PI / 2; out.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } };
+  arc(w / 2 - top, d / 2 - top, top, 0); arc(-w / 2 + top, d / 2 - top, top, Math.PI / 2); arc(-w / 2 + low, -d / 2 + low, low, Math.PI); arc(w / 2 - low, -d / 2 + low, low, Math.PI * 1.5);
+  return out;
+}
+const UP = {r: [-Math.PI / 2, 0, 0]}; // an outline (x, y) pulled along z lies down: its top looks away, −z
+const TOP = 0.135, LOW = 0.05;
+/** Which part of it is what: the main room, and by its side two pockets for what is small. */
+const ROOMS = () => { const w = W - 0.02, main = w * 0.62, side = w - main - 0.012; return {main: {x: -w / 2 + main / 2, z: 0, w: main, d: D - 0.05}, near: {x: w / 2 - side / 2, z: (D - 0.05) * 0.26, w: side, d: (D - 0.05) * 0.46}, far: {x: w / 2 - side / 2, z: -(D - 0.05) * 0.235, w: side, d: (D - 0.05) * 0.43}}; };
+const CLOTH = {c: 0x44525f, r: 0.95}, CLOTH2 = {c: 0x3a4651, r: 0.95}, LINING = {c: 0x98a1a6, r: 0.96}, LINING2 = {c: 0x828b91, r: 0.96}, NET = {c: 0x20262b, r: 0.9};
+const rim = (o, y, r, n = 90) => tube(o.map(([x, z]) => [x, y, -z]), r, n, 7, true);
+function trayGeo() {
+  const k = new Kit(), w = W + WALL * 2, d = D + WALL * 2, big = outline(w, d, TOP + WALL, LOW + WALL), hole = outline(W, D, TOP, LOW), lin = outline(W - 0.006, D - 0.006, TOP - 0.003, LOW - 0.003);
+  // The back with its padding, the soft wall round it, the lining of another colour.
+  k.add(extr(big, 0.026, 0.008), CLOTH2, {p: [0, -0.014, 0], ...UP});
+  k.add(extr(lin, 0.004, 0.001), LINING, {p: [0, 0.002, 0], ...UP});
+  k.add(extr(big, H, 0.007, [hole.slice().reverse()]), CLOTH, {p: [0, H / 2, 0], ...UP});
+  k.add(extr(hole, H - 0.012, 0.001, [lin.slice().reverse()]), LINING2, {p: [0, H / 2 - 0.003, 0], ...UP});
+  // Piping on its seams, the zip on its rim, two pullers of cord.
+  k.add(rim(outline(w + 0.002, d + 0.002, TOP + WALL, LOW + WALL), 0.018, 0.0042), CLOTH2); k.add(rim(outline(w + 0.003, d + 0.003, TOP + WALL, LOW + WALL), H * 0.72, 0.0034), CLOTH2);
+  k.add(rim(outline(W + WALL, D + WALL, TOP + WALL / 2, LOW + WALL / 2), H + 0.001, 0.0036), P.steel);
+  for (const q of [-1, 1]) { k.add(bbox(0.012, 0.007, 0.022, 0.003), P.steel, {p: [q * (W / 2 + WALL / 2), H + 0.004, D / 2 - 0.07]}); k.add(tube([[q * (W / 2 + WALL / 2), H + 0.005, D / 2 - 0.058], [q * (W / 2 + 0.03), H - 0.004, D / 2 - 0.035], [q * (W / 2 + 0.032), H - 0.03, D / 2 - 0.03]], 0.0034, 12, 6), P.orange); }
+  // The handle at its top, the shoulder straps that hang under it, the belt.
+  k.add(tube([[-0.055, H * 0.62, -d / 2 + 0.004], [-0.045, H * 0.72, -d / 2 - 0.042], [0.045, H * 0.72, -d / 2 - 0.042], [0.055, H * 0.62, -d / 2 + 0.004]], 0.0105, 20, 9), P.strap);
+  for (const q of [-1, 1]) {
+    k.add(tube([[q * 0.07, -0.022, -d / 2 + 0.05], [q * 0.13, -0.085, -d * 0.22], [q * 0.17, -0.115, d * 0.10], [q * 0.19, -0.05, d / 2 - 0.05]], 0.016, 26, 8), P.strap, {s: [1, 0.9, 1]});
+    k.add(bbox(0.03, 0.013, 0.03, 0.004), P.orange, {p: [q * 0.17, -0.105, d * 0.12]});
+    // A pocket on each side: cloth with a rubber edge, and the strap that draws the side in.
+    k.add(bbox(0.044, 0.100, 0.17, 0.021), CLOTH, {p: [q * (w / 2 + 0.010), 0.046, d * 0.24]}); k.add(bbox(0.047, 0.010, 0.172, 0.005), P.orange, {p: [q * (w / 2 + 0.010), 0.098, d * 0.24]});
+    k.add(bbox(0.006, 0.020, 0.16, 0.002), P.strap, {p: [q * (w / 2 + 0.004), H * 0.5, -d * 0.12]}); k.add(bbox(0.012, 0.026, 0.034, 0.004), P.dark, {p: [q * (w / 2 + 0.008), H * 0.5, -d * 0.10]});
+  }
+  // The walls inside: the main room on the left, two pockets on the right with rubber edges.
+  const R0 = ROOMS(), x = R0.main.x + R0.main.w / 2 + 0.006, L = D - 0.03, z = (R0.near.z - R0.near.d / 2 + R0.far.z + R0.far.d / 2) / 2;
+  k.add(bbox(0.007, H * 0.70, L, 0.003), LINING2, {p: [x, H * 0.35, 0]}); k.add(tube([[x, H * 0.70, -L / 2 + 0.004], [x, H * 0.685, 0], [x, H * 0.70, L / 2 - 0.004]], 0.0048, 20, 7), P.orange);
+  k.add(bbox(R0.near.w + 0.008, H * 0.60, 0.007, 0.003), LINING2, {p: [R0.near.x, H * 0.30, z]}); k.add(tube([[R0.near.x - R0.near.w / 2, H * 0.60, z], [R0.near.x, H * 0.575, z], [R0.near.x + R0.near.w / 2, H * 0.60, z]], 0.0045, 14, 7), P.orange);
+  // Loops along the main room, a clip for keys in the near pocket.
+  for (let i = 0; i < 5; i++) k.add(bbox(0.0035, 0.016, 0.030, 0.0012), P.strap, {p: [-W / 2 + 0.005, H * 0.60, -D * 0.30 + i * D * 0.15]});
+  k.add(tube([[W / 2 - 0.006, H * 0.62, R0.near.z], [W / 2 - 0.022, H * 0.50, R0.near.z + 0.01], [W / 2 - 0.02, H * 0.38, R0.near.z]], 0.0024, 12, 6), P.orange);
+  return k.merge();
+}
+function lidGeo() {
+  // The front panel: its hinge is the top of the rucksack, it lies over the rooms toward the viewer (+z).
+  const k = new Kit(), w = W + WALL * 2, d = D + WALL * 2, at = (o) => ({p: [0, 0, d / 2], ...o});
+  k.add(extr(outline(w, d, TOP + WALL, LOW + WALL), 0.030, 0.011), CLOTH, at({p: [0, 0.016, d / 2], ...UP}));
+  // Outside: a deep pocket with its own zip, a small one over it, the straps with their buckles.
+  k.add(extr(outline(w * 0.72, d * 0.42, 0.04, 0.045), 0.034, 0.013), CLOTH2, {p: [0, 0.042, d * 0.70], ...UP}); k.add(tube([[-w * 0.30, 0.060, d * 0.525], [0, 0.063, d * 0.518], [w * 0.30, 0.060, d * 0.525]], 0.0034, 16, 6), P.steel);
+  k.add(extr(outline(w * 0.56, d * 0.20, 0.05, 0.03), 0.026, 0.010), CLOTH2, {p: [0, 0.038, d * 0.30], ...UP}); k.add(tube([[-w * 0.22, 0.052, d * 0.225], [0, 0.054, d * 0.218], [w * 0.22, 0.052, d * 0.225]], 0.003, 16, 6), P.steel);
+  for (const q of [-1, 1]) { k.add(bbox(0.022, 0.005, d - 0.12, 0.002), P.strap, {p: [q * w * 0.36, 0.034, d * 0.52]}); k.add(bbox(0.032, 0.013, 0.040, 0.004), P.dark, {p: [q * w * 0.36, 0.040, d * 0.50]}); }
+  // Inside: the lining, a net pocket held by a rubber edge, the frame of its small screen.
+  k.add(extr(outline(W - 0.004, D - 0.004, TOP, LOW), 0.005, 0.001), LINING, {p: [0, 0.0, d / 2], ...UP});
+  const nw = W - 0.07, n0 = d * 0.52, n1 = d * 0.90;
+  k.add(tube([[-nw / 2, -0.010, n0], [0, -0.016, n0 + 0.006], [nw / 2, -0.010, n0]], 0.0045, 18, 7), P.orange);
+  for (let i = 0; i <= 12; i++) k.add(bbox(0.0022, 0.0022, n1 - n0, 0.0008), NET, {p: [-nw / 2 + i * nw / 12, -0.008, (n0 + n1) / 2]});
+  for (let i = 1; i <= 7; i++) k.add(bbox(nw, 0.0022, 0.0022, 0.0008), NET, {p: [0, -0.008, n0 + (n1 - n0) * i / 7]});
+  k.add(bbox(0.330, 0.016, 0.130, 0.006), P.dark, {p: [0, -0.007, d * 0.27]});
+  return k.merge();
+}
+
+/** The things of the rucksack in its rooms: the small ones find a pocket, the others the main room. */
+function createRooms() {
+  const R0 = ROOMS(), lays = Object.fromEntries(Object.entries(R0).map(([k, r]) => [k, createLay(r.w, r.d, {low: true, layers: 3})])), of = new Map();
+  const SMALL = /^(?:medpen|bandage|ration|can|bun|noodles|bottle|canteen|cup|takecup)/;
+  const pocket = (t) => { const z = thingSize(t.kind, t), m = Math.max(...z); return m > 0.19 || z[0] * z[2] > 0.013 ? null : SMALL.test(t.kind) ? 'near' : 'far'; };
+  return {
+    w: W - 0.02, d: D - 0.02, rooms: R0,
+    /** Which room a thing lies in: main, near, far. */
+    room: (id) => of.get(id) ?? null,
+    sync(items) {
+      const ids = new Set(items.map((t) => t.id));
+      for (const id of of.keys()) if (!ids.has(id)) of.delete(id);
+      for (const t of items) if (!of.has(t.id)) { const q = pocket(t); of.set(t.id, q && lays[q].free([...items.filter((x) => of.get(x.id) === q), t]) ? q : 'main'); }
+      for (const [k, l] of Object.entries(lays)) l.sync(items.filter((t) => of.get(t.id) === k));
+    },
+    pose(id, out) { const k = of.get(id), o = k && lays[k].pose(id, out); if (!o) return null; o.p.x += R0[k].x; o.p.z += R0[k].z; o.mid.x += R0[k].x; o.mid.z += R0[k].z; return o; },
+  };
+}
+
 export function createPack(ctx) {
   const {R, rig, store, g, game} = ctx;
   const root = new THREE.Group(), tray = new THREE.Group(), hinge = new THREE.Group();
   root.name = 'things:pack'; root.visible = false; root.add(tray);
   R.view.scene.add(root);
   const mat = solidMaterial({key: 'pack'});
-  const FORM = Object.fromEntries(Object.entries(BAGS).map(([kind, b]) => { ({W, D, H} = b); return [kind, {...b, tray: trayGeo(), lid: lidGeo(), lay: createLay(W - 0.02, D - 0.02, {low: true, layers: 3})}]; }));
+  const FORM = Object.fromEntries(Object.entries(BAGS).map(([kind, b]) => { ({W, D, H} = b); const long = kind !== 'backpack'; return [kind, {...b, tray: long ? longTray() : trayGeo(), lid: long ? longLid() : lidGeo(), lay: long ? createLay(W - 0.02, D - 0.02, {low: true, layers: 3}) : createRooms()}]; }));
   const base = new THREE.Mesh(FORM.backpack.tray, mat), lid = new THREE.Mesh(FORM.backpack.lid, mat);
   base.name = 'pack:tray'; lid.name = 'pack:lid'; base.receiveShadow = lid.receiveShadow = true; base.castShadow = lid.castShadow = true;
   hinge.add(lid); tray.add(base, hinge);
@@ -113,7 +198,7 @@ export function createPack(ctx) {
   let seen = null, frame = null;
 
   /** Where the pack's floor is for eyes at `eye` looking along `yaw` (the frame's own metres). */
-  const spotOf = (eye, yaw) => add(eye, [-Math.sin(yaw) * AHEAD, -DOWN, -Math.cos(yaw) * AHEAD]);
+  const spotOf = (eye, yaw, h = null) => add(eye, [-Math.sin(yaw) * (h?.ahead ?? AHEAD), -(h?.down ?? DOWN), -Math.cos(yaw) * (h?.ahead ?? AHEAD)]);
   /** The chair or the sofa one sits in, when it is one solid with its back: straight ahead the knees are in it; to the sides are its arms. */
   const under = (c) => {
     const s = g.pose?.kind === 'sit' ? R.rest.spot?.pos : null;
@@ -124,8 +209,8 @@ export function createPack(ctx) {
     || (c.type === 'obb' && c.y0 < y1 && c.y1 > y0 && Math.hypot(c.x - (x0 + x1) / 2, c.z - (z0 + z1) / 2) < Math.max(c.hx, c.hz) + (x1 - x0) / 2));
   const empty = (x, z, r, y0, y1, lap) => !crossed(g.frame, x - r, z - r, x + r, z + r, y0, y1, lap);
   /** Is the floor of the pack free there, and (lid) the air where its lid stands? */
-  function clear(eye, yaw, lidToo, lap) {
-    const p = spotOf(eye, yaw), far = W / 2 - 0.26;
+  function clear(eye, yaw, lidToo, lap, h = null) {
+    const p = spotOf(eye, yaw, h), far = W / 2 - 0.26;
     // A long one asks for its whole length.
     for (const s of far > 0.1 ? [-far, 0, far] : [0]) {
       const x = p[0] + Math.cos(yaw) * s, z = p[2] - Math.sin(yaw) * s;
@@ -190,10 +275,11 @@ export function createPack(ctx) {
     if (g.pose && !(['sit', 'lie'].includes(g.pose.kind) && ['sit', 'lie'].includes(R.rest.state))) return true; // on the way down or up
     if (!g.pose && !g.body.grounded) return true;
     form(p.back.kind);
-    // Who sits or lies: `where`; who stands: on the free side of the floor.
+    // Who sits or lies: `where`; who stands has it in his hands, turned to where there is room; else on a knee.
     let yaw = g.body.yaw;
-    const low = [g.body.pos[0], g.body.pos[1] + KNEEL, g.body.pos[2]], w = g.pose ? where() : null;
-    if (w) yaw = w.yaw; else {
+    const low = [g.body.pos[0], g.body.pos[1] + KNEEL, g.body.pos[2]], w = g.pose ? where() : null, up = eyeOf(g.body);
+    const down = g.crouch || (g.body.crouch ?? 0) > 0.4, free = (x) => clear(up, g.body.yaw + x, false, false, HOLD), tall = !w && !down && p.back.kind === 'backpack' ? TURNS.find((x) => clear(up, g.body.yaw + x, true, false, HOLD)) ?? TURNS.find(free) : undefined;
+    if (w) yaw = w.yaw; else if (tall !== undefined) yaw += tall; else {
       const a = TURNS.find((x) => clear(low, g.body.yaw + x, true)) ?? TURNS.find((x) => clear(low, g.body.yaw + x));
       if (a === undefined) return no('Здесь тесно', 'рюкзак некуда поставить: отойдите на шаг');
       yaw += a;
@@ -201,7 +287,7 @@ export function createPack(ctx) {
     ctx.tools.rest();
     frame = g.frame;
     st.on = true; st.phase = 'in'; st.t = 0; seen = null;
-    st.how = w?.how ?? 'knee'; st.table = st.how === 'table'; st.tilt = w?.tilt ?? TILT; st.off = [0, 0, 0]; st.yaw = yaw; st.kind = g.pose?.kind ?? 'kneel'; st.bed = null;
+    st.how = w?.how ?? (tall !== undefined ? 'hands' : 'knee'); st.table = st.how === 'table'; st.tilt = w?.tilt ?? (st.how === 'hands' ? HOLD.tilt : TILT); st.off = [0, 0, 0]; st.yaw = yaw; st.kind = g.pose?.kind ?? 'kneel'; st.bed = null;
     if (w) {
       st.own = false; st.eye = w.eye; st.off = [0, 1, 2].map((i) => w.eye[i] - g.pose.eye[i]); st.end = w.at;
       if (w.how === 'bed') st.bed = {q: g.pose.q.slice(), limits: g.pose.limits};
@@ -209,8 +295,8 @@ export function createPack(ctx) {
       const v0 = [st.end[0] - st.eye[0], 0, st.end[2] - st.eye[2]];
       st.head = {from: {...g.head}, to: {yaw: near(Math.atan2(-v0[0], -v0[2]) - (st.bed ? yaw : yawPitchOf(qrot(g.pose.q, [0, 0, -1])).yaw)), pitch: -0.78}, back: {...g.head}};
     } else {
-      const eye = eyeOf(g.body);
-      st.own = true; st.eye = low; st.end = spotOf(low, yaw); st.from = {eye, q: qYawPitch(g.body.yaw, g.body.pitch)};
+      const eye = eyeOf(g.body), hands = st.how === 'hands';
+      st.own = true; st.eye = hands ? up.slice() : low; st.end = spotOf(st.eye, yaw, hands ? HOLD : null); st.from = {eye, q: qYawPitch(g.body.yaw, g.body.pitch)};
       g.head = {yaw: 0, pitch: 0}; g.crouch = false; g.body.vel = [0, 0, 0];
       g.pose = {kind: 'kneel', eye: eye.slice(), q: st.from.q, limits: {yaw: 0.6, up: 0.5, down: 0.5}};
     }
@@ -223,6 +309,10 @@ export function createPack(ctx) {
     }));
     return true;
   }
+  /** Where the left hand has it: the soft edge of its left side. */
+  const side = {o: new THREE.Object3D(), r: 0.016}, left = createSeatHands(() => rig);
+  side.o.position.set(-(BAGS.backpack.W / 2 + WALL * 0.5), BAGS.backpack.H - 0.012, -0.03); side.o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0)));
+  tray.add(side.o);
   const v = new THREE.Vector3();
   /** A point of the pack in the camera's frame. */
   const hand = (p) => rig.toCam(sysOf(p), v.clone()).add(new THREE.Vector3(0.02, 0.05, 0.10));
@@ -307,6 +397,8 @@ export function createPack(ctx) {
     },
     prompt() { return st.on && st.phase === 'on' && !ctx.focus ? ['Рюкзак открыт', 'точка на вещь: E — взять · I или шаг — закрыть'] : null; },
     step(dt) {
+      // The left hand holds it by the side while one stands; it lets go for what needs two.
+      left.hold(st.on && st.how === 'hands' && st.phase !== 'out' && st.k > 0.55 ? [side, null] : null, dt);
       if (!st.on) return;
       if (g.frame !== frame || g.pose?.kind !== st.kind || !R.st.person?.back) {
         // Taken away by something stronger (a jump, a death): it is on the back again.
@@ -334,7 +426,7 @@ export function createPack(ctx) {
       root.visible = st.on && st.k > 0.02;
       if (!root.visible) return;
       root.position.set(at.p[0] - eye[0], at.p[1] - eye[1], at.p[2] - eye[2]); root.quaternion.copy(at.q);
-      hinge.rotation.x = -st.lidK * 1.95;
+      hinge.rotation.x = -st.lidK * (st.how === 'hands' ? HOLD.lid : 1.95);
     },
   };
   /** Who sits: the eyes over the pack while it is open, back when it shuts. */

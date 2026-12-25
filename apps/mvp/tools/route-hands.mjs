@@ -142,7 +142,7 @@ await runBot('route-hands', async ({opt, log, check, shot, ev}) => {
       B.key('KeyI'); B.until(() => !B.H.pack.on && !B.g.pose, 4, 'the pack closes'); B.wait(0.3);
       return {out, n: [n0, n1], pose: B.g.pose?.kind ?? null};
     });
-    check('the pack on the floor: things go in, out and back', pack.out.every((x) => x.at(-1) === true) && pack.n[1] >= pack.n[0], pack);
+    check('the pack in the hands: things go in, out and back', pack.out.every((x) => x.at(-1) === true) && pack.n[1] >= pack.n[0], pack);
     const belt = await ev(() => { const B = __bot; B.key('Digit3'); B.idle(); const k = B.held()?.kind, slot = B.person().belt[0]; B.key('KeyG'); B.idle(); return {k, empty: !slot, back: B.person().belt.map((x) => x?.kind ?? null), hand: B.held()?.kind ?? null}; });
     check('the belt: key 3 draws the canteen, G hangs it back', belt.k === 'canteen' && belt.empty && belt.back.includes('canteen') && !belt.hand, belt);
 
@@ -179,6 +179,30 @@ await runBot('route-hands', async ({opt, log, check, shot, ev}) => {
     await shot('pack');
     const w = await ev(() => { const B = __bot, id = B.open().find((x) => x[1] === 'wrench')[0]; B.grab(id); const a = B.held().kind; B.key('KeyW'); B.until(() => !B.H.pack.on, 4, 'a step closes the pack'); const still = B.held()?.kind, sits = B.g.pose?.kind ?? null; B.key('KeyG'); B.idle(); const up = B.up('KeyW'); return {a, still, sits, up}; });
     check('a step closes the pack, the wrench stays in the hand, the next step gets up', w.a === 'wrench' && w.still === 'wrench' && w.sits === 'sit', w);
+  }
+
+  if (part('pack')) {
+    // He stands: it opens in his hands, he does not go down. Down with C: on the knee. A random player: it always opens and shuts, nothing is lost.
+    const s = await ev(() => {
+      const B = __bot, eye = () => B.M.game.camera().eye.slice(), H = B.H.pack, gap = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+      if (B.g.pose) { B.key('KeyS'); B.until(() => !B.g.pose, 4, 'he gets up'); } B.wait(0.4);
+      const n0 = B.person().back.items.length, e0 = eye();
+      B.key('KeyI'); B.until(() => H.on && H.st.phase === 'on', 4, 'the pack opens'); B.wait(0.3);
+      const stands = {how: H.st.how, eye: gap(eye(), e0), left: !!B.H.rig?.seat, rooms: [...new Set(B.person().back.items.map((t) => H.lay.room(t.id)))].sort().join()};
+      const id = B.open()[0][0]; B.grab(id); stands.took = B.held()?.id === id; B.key('KeyG'); B.idle(); stands.back = !B.held();
+      B.key('KeyI'); B.until(() => !H.on && !B.g.pose, 4, 'the pack closes'); B.wait(0.3);
+      B.key('KeyC'); B.wait(0.8); const e1 = eye(); B.key('KeyI'); B.until(() => H.on && H.st.phase === 'on', 4, 'the pack opens down there'); B.wait(0.2);
+      const low = {how: H.st.how, eye: e0[1] - eye()[1], was: gap(e1, e0)};
+      B.key('KeyI'); B.until(() => !H.on && !B.g.pose, 4, 'the pack closes again'); B.wait(0.3);
+      let k = 4242; const rnd = () => { k = (k * 16807) % 2147483647; return k / 2147483647; }, KEYS = ['KeyI', 'KeyI', 'KeyI', 'KeyE', 'KeyG', 'KeyC', 'KeyW', 'KeyA', 'Space'], hows = new Set();
+      for (let i = 0; i < 160; i++) { B.key(KEYS[Math.floor(rnd() * KEYS.length)], 0.05 + rnd() * 0.3); if (rnd() < 0.4) { B.g.head.pitch = -0.2 - rnd() * 0.8; B.g.head.yaw = (rnd() - 0.5) * 0.8; } B.wait(rnd() * 0.6); if (H.on) hows.add(H.st.how); }
+      B.idle(); if (H.on) B.key('KeyI'); B.wait(1); const P = B.person(), all = P.back.items.length + P.belt.filter(Boolean).length + (B.held() ? 1 : 0) + (P.world?.length ?? 0);
+      return {stands, low, hows: [...hows], n0, all, on: H.on, pose: B.g.pose?.kind ?? null};
+    });
+    check('standing the pack opens in the hands and the eyes stay up, small things lie in its pockets', s.stands.how === 'hands' && s.stands.eye < 0.1 && s.stands.left && s.stands.took && s.stands.back && s.stands.rooms === 'far,main,near', s);
+    check('down on the haunches it opens on the knee', s.low.how === 'knee', s.low);
+    check('whatever keys a player presses, the pack shuts and nothing is lost', !s.on && s.all >= s.n0, s);
+    await shot('pack-hands');
   }
 
   if (part('locker')) {
