@@ -77,10 +77,10 @@ const says = (p) => (p.R.st.story.says ?? []).filter((s) => s.who === 'Дина 
 const X = {cooler: {side: [-6.35, 13.4], name: 'О-21'}, battery: {side: [-11.3, 13.4], name: 'Б-11'}};
 /** The task on the wristband speaks of it, and she says something about it within `s` seconds. */
 function told(p, what, todo, words, s = 14) {
-  const n = says(p).length;
+  const since = says(p).at(-1)?.t ?? 0; // the core keeps the last forty words only: by their time, not by their number
   p.until(`${what}: задание на браслете говорит, что делать`, () => todo.test(task(p)), 4);
   let heard = null;
-  try { p.until(what, () => { heard = says(p).slice(Math.max(0, n - 1)).find((x) => words.test(x.text)); return !!heard; }, s); } catch { /* told below with what she did say */ }
+  try { p.until(what, () => { heard = says(p).find((x) => x.t >= since && words.test(x.text)); return !!heard; }, s); } catch { /* told below with what she did say */ }
   p.must(`${what}: механик это видит и говорит`, !!heard, `задание «${task(p)}», последние слова: ${says(p).slice(-2).map((x) => x.text).join(' | ') || 'молчит'}`);
 }
 function start(p) { word(p, /взяться за работу/); p.must('работа взята', step(p) === 'first', step(p)); }
