@@ -113,7 +113,7 @@ export class World {
     let x = null; for (const p of [s, ...this.sources(s, g)]) if ((x = hit(`closed:${p.id}`) || hit(`taken:${p.id}`))) return x;
     if ((x = hit(`late:${s.id}:${g}`) || at(s))) return x;
     for (const l of s.loops) if (l.good === g && (x = hit(`loop:${s.id}:${l.id}`))) return x;
-    if ((x = hit(`raid:${s.id}:${g}`) || hit(`fleet:${g}`))) return x;
+    if ((x = hit(`raid:${s.id}:${g}`) || (this.served?.[g]?.includes(s.id) && hit(`fleet:${g}`)))) return x;
     const from = this.sources(s, g);
     for (const p of from) if ((x = at(p) || this.open.get(`low:${p.id}:${g}`) || this.open.get(`dry:${p.id}`))) return x;
     for (const p of from) if (p.hub?.includes(g) && (x = this.why(p, g, seen))) return x;
@@ -134,7 +134,7 @@ export class World {
   }
   shock(x) {
     const s = this.P[x.at];
-    if (x.kind === 'ships') { const g = this.ships.filter(v => v.f.id === x.fleet).slice(0, x.n); for (const v of g) v.held = this.t + x.days * 24; this.say('суда стоят', x.at, `${s.name}: ${x.name}`, { key: `fleet:${x.good}`, good: x.good, people: s.people }); s.fleet = { until: this.t + x.days * 24, good: x.good }; return; }
+    if (x.kind === 'ships') { const g = this.ships.filter(v => v.f.id === x.fleet).slice(0, x.n); for (const v of g) v.held = this.t + x.days * 24; this.say('суда стоят', x.at, `${s.name}: ${x.name}`, { key: `fleet:${x.good}`, good: x.good, people: s.people }); s.fleet = { until: this.t + x.days * 24, good: x.good }; (this.served ??= {})[x.good] = this.d.fleets.find(f => f.id === x.fleet).routes.map(r => r.split('>')[1]); return; }
     if (x.kind === 'break') { const l = s.lines.find(l => l.id === x.line) || s.loops.find(l => l.id === x.line) || s.gens.find(l => l.id === x.line); this.broke(s, l, x.name, x.days); }
     if (x.kind === 'close') { s.closed = this.t + x.days * 24; this.say('закрыт порт', s.id, `${s.name}: дорога закрыта, ${x.name}`, { key: `closed:${s.id}`, people: s.people, data: { days: x.days } }); }
   }
