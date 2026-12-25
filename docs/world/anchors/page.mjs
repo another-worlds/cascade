@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { read, plain } from '../model.mjs';
 import { C, Sheet } from '../kit.mjs';
 import { here } from './lab.mjs';
-const J = f => JSON.parse(fs.readFileSync(here(f), 'utf8')), F = J('flows.json'), NEW = J('new.json'), PL = J('planet.json'), W = plain(read()), P = Object.fromEntries(W.places.map(p => [p.id, p])), L = (p, l) => P[p].lines.find(x => x.id === l);
+const J = f => JSON.parse(fs.readFileSync(here(f), 'utf8')), F = J('flows.json'), NEW = J('new.json'), PL = J('planet.json'), MO = J('money.json'), W = plain(read()), P = Object.fromEntries(W.places.map(p => [p.id, p])), L = (p, l) => P[p].lines.find(x => x.id === l);
 const n = (x, d = 0) => (x < 0 ? '−' : '') + Math.abs(x).toFixed(d).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' '), big = x => x >= 1e6 ? n(x / 1e6, 2) + ' млн' : x >= 1e4 ? n(x / 1e3) + ' тыс.' : x >= 10 ? n(x) : n(x, 1), m = k => F.chance[k][1], off = (k, i) => Math.round((F.guesses[k][i] / m(k) - 1) * 100), sg = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x);
 // ---- the two anchors taken apart. jobs of the station: people.md; of the city: the sheets of the city
 const jobs = Object.fromEntries(fs.readFileSync(here('../people.md'), 'utf8').split('\n').filter(x => /^\| [^|]+ \| \d[\d\s]* \|/.test(x)).map(x => x.split('|').map(y => y.trim())).map(x => [x[1].split(':')[0], +x[4].replace(/\D/g, '') || 0])), J2 = (...a) => a.reduce((s, k) => { if (jobs[k] === undefined) throw new Error('no service ' + k); return s + jobs[k]; }, 0), G = P.gate, K = P.city, use = (p, g) => p.people * (p.uses[g] || 0) / 1000;
@@ -29,6 +29,7 @@ const cJ = 325000, cW = 148500, cT = 80000, cP = 5200 + 9000 + 5616 + 13500, cit
 ];
 const people = r => r.reduce((a, x) => a + x[1], 0), rows = r => r.map(([a, b, c, d, e]) => `| ${a} | ${b ? n(b) : '–'} | ${c || '–'} | ${d ? n(d) : '–'} | ${e || '–'} |`).join('\n');
 // ---- error and reserve
+const mln = x => (x > 0 ? '' : '−') + n(Math.abs(x) / 1e6, Math.abs(x) < 1e6 ? 2 : 1), purse = (o, l) => l.map(([k, t]) => `| ${t} | ${mln(o[k])} |`).join('\n');
 const FL = [['gate_cass_in', 'Кассеты с гигантов'], ['gate_ship_water', 'Вода в баки у «Ворот»'], ['gate_food_in', 'Еда на «Ворота»'], ['gate_wares_out', 'Товары с «Ворот» вниз'], ['gate_parts_in', 'Детали на «Ворота»'], ['gate_metal_belt', 'Металл пояса'], ['gate_metal_moon', 'Металл Луны'], ['gate_alloy', 'Титановый сплав'], ['gate_hull', 'Корпуса'], ['gate_mw', 'Ток «Ворот», МВт'], ['city_ore', 'Руда города'], ['city_parts', 'Детали города'], ['city_cells', 'Батареи города'], ['city_wares', 'Товары в город'], ['city_food_in', 'Еда в город'], ['city_mw', 'Ток города, МВт'], ['land_food', 'Еда планеты']];
 const margin = k => Math.min(...[0, 2].map(i => Math.max(3, Math.abs(off(k, i)))));
 const cap = { alloy: L('gorn', 'ti').t_day * L('gorn', 'ti').out.alloy, water: L('arch', 'cut').t_day * (L('arch', 'cut').n || 1) * L('arch', 'melt').out.water, food: L('land', 'north').t_day + L('land', 'south').t_day, parts: L('city', 'works').t_day + L('gate', 'shops').t_day, ore: L('quarry', 'dig').t_day, meds: L('land', 'pharm').t_day }, meds = W.places.reduce((a, p) => a + use({ people: p.people || 0, uses: p.uses || {} }, 'meds'), 0), archW = m('arch_ice') * L('arch', 'melt').out.water;
@@ -51,7 +52,8 @@ fs.writeFileSync(here('README.md'), `# Обычные сутки: аудит с 
   у города ${n(ROOM.city)}, на Луне ${n(ROOM.moon)}. Здесь уже двойной запас.
 - **Луна и «Архипелаг» не погрешность, хотя по весу они малы.** Там берут то, чего больше нигде нет: титан и воду кораблям.
 - **«Остальная планета» тоже не погрешность.** 2,8 млн человек это больше обеих опор по отдельности. Чтобы она ею стала, её надо сжать: варианты ниже.
-- **Четыре моих числа далеки от жизни:** ток на детали, ток на сортировку, ток на человека и товары на человека.
+- **В деньгах город живёт не цехами, а станцией.** Его вахтовики привозят ${mln(MO.city.wages)} млн кредитов в сутки, все детали и батареи ${mln(MO.city['+parts'] + MO.city['+cells'])} млн.
+- **Четыре числа модели далеки от жизни:** ток на детали, ток на сортировку, ток на человека и товары на человека.
 
 ## «Ворота» по частям
 
@@ -69,6 +71,20 @@ ${rows(city)}
 
 Живут 671 тыс., работают ${n(people(city) / 1000)} тыс. Работающие в плавке и у воды сидят в других строках: отдельно их на листах города нет. Доля лавок, порта и цехов взята с листов города,
 последняя строка это остаток.
+
+## Чем живут опоры, млн кредитов в сутки
+
+| Каскад | |
+| --- | --- |
+${purse(MO.city, [['wages', 'Зарплата 18 тысяч вахтовиков на «Воротах»'], ['+parts', 'Продаёт детали'], ['+cells', 'Продаёт батареи'], ['+water', 'Наливает фидерам'], ['-wares', 'Покупает товары'], ['-food', 'Покупает еду'], ['-ore', 'Покупает руду']])}
+
+| «Ворота» | |
+| --- | --- |
+${purse(MO.gate, [['+cass_out', 'Кассеты дальше, вместе с платой за сортировку'], ['+water', 'Вода кораблям'], ['+wares', 'Товары вниз'], ['-cass_in', 'Кассеты с гигантов'], ['-water', 'Вода у пояса'], ['wages', 'Зарплата вахтовикам'], ['-food', 'Еда']])}
+
+**Цеха города себя не кормят.** ${n(cW / 1000, 1)} тысяч человек делают деталей и батарей на ${mln(MO.city['+parts'] + MO.city['+cells'])} млн: это ${n((MO.city['+parts'] + MO.city['+cells']) / cW, 1)} кредита в день на каждого при зарплате ${W.passengers[0].wage_cr}. На листе города
+та же тонна деталей стоит 14 тысяч марок, а в игре 400 кредитов. Значит, у города должен быть свой товар, точные детали примерно в тридцать раз дороже лунных.
+Иначе ему незачем держать цеха.
 
 ## Что не сходится с жизнью
 
@@ -145,7 +161,7 @@ ${RES.map(([t, w, a, b, u]) => `| ${t} | ${w} | ${big(a)} | ${big(b)} | ${big(b 
 ## Чего аудит не сделал
 
 - Районов нет ни у города, ни у станции: только службы и отрасли.
-- Деньги по частям не разложены.
+- Деньги разложены по товарам, а не по службам.
 - Правки чисел из таблицы выше не внесены, пока нет слова про планету.
 - Две строки тока «не посчитано»: воздух и холод станции чисел не имеют.
 `);
