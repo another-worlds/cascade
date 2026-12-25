@@ -14,7 +14,7 @@ export const L = place(G, xyz, {way}); export {clock};
 
 // ---- the bell: a wall of revolution from the throat to the mouth, the riser on top
 const prof = (u) => B.throat / 2 + (B.mouth - B.throat) / 2 * Math.sqrt(u); let area = 0; for (let i = 0; i < 400; i++) { const a = i / 400, b = (i + 1) / 400, r = prof((a + b) / 2), d = Math.hypot((b - a) * B.high, prof(b) - prof(a)); area += 2 * Math.PI * r * d; }
-export const bell = area * B.wall * B.ribs * B.dense / 1000, riser = Math.PI / 4 * B.riser[0] ** 2 * B.riser[1] * B.dense / 1000, melt = (bell + riser) * C.loss, share = C.day * melt / 1161;
+export const bell = area * B.wall * B.ribs * B.dense / 1000, riser = Math.PI / 4 * B.riser[0] ** 2 * B.riser[1] * B.dense / 1000, melt = (bell + riser) * C.loss, share = C.day * melt / 1167;
 say(`Колокол: ${f1(B.mouth)} м в раструбе, ${f1(B.high)} м в высоту, стенка ${n0(B.wall * 1000)} мм: ${f1(bell)} т и прибыль ${f1(riser)} т; металла в ковш ${f1(melt)} т`);
 // ---- how long it cools in the sand: both sides of the wall give heat to a half-space of sand
 const b = Math.sqrt(.6 * 1600 * 1100), heat = B.dense * B.wall * (700 * (C.hot - C.cool) + 270000) / 2, drive = (C.hot + C.cool) / 2 - 60; // a slab in endless sand would need half of this: the core inside the bell is warmed from every side and gives nothing away
