@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { World, read, plain } from './model.mjs';
 
-const SEED = 1, WARM = 30, DAYS = 60, here = f => new URL('./' + f, import.meta.url), raw = read(), d = plain(raw);
+const SEED = +(process.argv[2] || 8), WARM = 30, DAYS = 60, here = f => new URL('./' + f, import.meta.url), raw = read(), d = plain(raw);
 const w = new World(raw, { seed: SEED }).warm(WARM).run(DAYS), L = w.ledger();
 if (Object.values(L.gap).some(Boolean) || L.money) throw new Error('the books do not close');
 const E = w.events, by = new Map(E.map(e => [e.id, e])), root = e => { let x = e, n = 0; while (x.cause && by.has(x.cause) && n++ < 50) x = by.get(x.cause); return x.id; };
