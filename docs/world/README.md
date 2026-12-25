@@ -70,6 +70,8 @@
 | [run.json](run.json) | потоки, рейсы, запасы и цены по суткам | игра |
 | [outpost.md](outpost.md) | **девять человек «Рудного-7» и дороги вокруг:** долги, обещания, решения по часам и что каждое стоит. Данные в `outpost.json`, решения в `outpost-people.json` | арт, игра |
 | [dark/](dark/README.md) | **место без закона на планете:** три варианта, мой выбор, кто его кормит, зачем лодки молчат | Лёша, арт |
+| [work.md](work.md) | хватает ли работы и денег рабочему, смене, цеху и порту | игра, Лёша |
+| [signs.md](signs.md) | позывной, тепло, радар: что машина выдаёт о себе и чем платит за молчание | игра, схемы |
 | [books.md](books.md) | все источники и стоки веса, тока и денег | игра |
 | [chronicle-big.md](chronicle-big.md) | восемь больших бед по часам: закрылся пояс, молчат врата, погибли поля | арт: крупные планы |
 | [land.md](land.md) | что обязано быть на остальной планете: города, поля, порты, посчитано от спроса | Лёша, арт |
@@ -82,7 +84,7 @@
 | [moon/](moon/README.md) | паспорта семи мест Луны: план, люди по именам, что приходит, без чего встанет, кто заметит | арт, игра |
 | [metal/](metal/README.md) | металл и налёт до места: рудник «Рудный-7», тревога, военный и теневой поток | арт, игра |
 
-Правят `world.json`, остальное собирается: `node docs/world/build.mjs && node docs/world/ends.mjs && node docs/world/books.mjs && node docs/world/draw.mjs && node docs/world/water/place.mjs && node docs/world/metal/place.mjs && node docs/world/moon/passports.mjs && node docs/world/water/thing.mjs && node docs/world/water/tanker.mjs && node docs/world/big.mjs && node docs/world/people.mjs && node docs/world/land.mjs && node docs/world/outpost.mjs && node docs/world/dark/dark.mjs && node docs/world/pult.mjs`. Проверка `node docs/world/check.mjs`, 10 секунд; `outpost.mjs` и `dark.mjs` считают по 48 и 72 мира, полминуты каждый.
+Правят `world.json`, остальное собирается: `node docs/world/build.mjs && node docs/world/ends.mjs && node docs/world/books.mjs && node docs/world/work.mjs && node docs/world/draw.mjs && node docs/world/water/place.mjs && node docs/world/metal/place.mjs && node docs/world/moon/passports.mjs && node docs/world/water/thing.mjs && node docs/world/water/tanker.mjs && node docs/world/big.mjs && node docs/world/people.mjs && node docs/world/land.mjs && node docs/world/outpost.mjs && node docs/world/dark/dark.mjs && node docs/world/pult.mjs`. Проверка `node docs/world/check.mjs`, 10 секунд; `outpost.mjs` и `dark.mjs` считают по 48 и 72 мира, полминуты каждый.
 
 ## Как читать world.json
 
