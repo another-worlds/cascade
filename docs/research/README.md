@@ -52,6 +52,10 @@ tech (техника), process (процесс).
 
 | ID | Document | What it answers | Domain |
 | --- | --- | --- | --- |
+| ПВ-079 | [2026-12-25-beauty-from-rules.md](2026-12-25-beauty-from-rules.md) | Where beauty comes out of the working of things and where rules kill it: cutaways, Pompidou, Piranesi, Sullivan in the original, Maillart; the working is a check, the image is found apart (Alex has not read it) | look (also process, vision) |
+| ПВ-078 | [2026-12-25-places-in-games.md](2026-12-25-places-in-games.md) | Places in games that stand on rules: the closed loop of Ultima Online that broke, stability that bores, repair in Star Citizen 4.5, the daily way in Lorville, honest jams hidden in Cities: Skylines (Alex has not read it) | play (also process, look) |
+| ПВ-077 | [2026-12-25-places-in-sci-fi.md](2026-12-25-places-in-sci-fi.md) | Places in science fiction thought through before the drawing: Tolkien's map, the blueprints of the Enterprise, Discovery without radiators, Snowpiercer, Silo; one image, traces of the owners, one deliberate break (Alex has not read it) | vision (also look, process) |
+| ПВ-076 | [2026-12-25-rules-in-the-real-world.md](2026-12-25-rules-in-the-real-world.md) | Rules where complex things are built and where they did harm: goal, rule, number, sheet; Grenfell, Brasília, Pullman, Amsterdam, New York 1916; danger is kept apart, people are brought together (Alex has not read it) | process (also look, vision) |
 | ПВ-073 | [2026-12-25-joints-and-nodes.md](2026-12-25-joints-and-nodes.md) | Joints signed by both sides, a path through somebody else's ground only when there is no other way (a detour twice as long), crossing only at a node, node or bridge by cost, what is never joined, how a cut district is measured (Alex has not read it) | process (also look, play) |
 | ПВ-072 | [2026-12-25-checking-plans.md](2026-12-25-checking-plans.md) | How plans are checked before anything is built: work before form, scenarios with failures, the design hour, room for the body in centimetres, a day lived through, one number on all sheets, limits before the run, plan against fact; Heathrow T5, Denver, Edinburgh, Mars Climate Orbiter (Alex has not read it) | process (also play, look) |
 | ПВ-071 | [2026-12-25-one-failure.md](2026-12-25-one-failure.md) | One failure must not stop a system people live in: what counts as one failure, how far the spare is kept from the main, the list of what must live, seconds and hours of emergency power, reduced service in numbers; Heathrow, Carnival Triumph (Alex has not read it) | process (also play, look) |
@@ -103,18 +107,18 @@ one line) and the full Russian text. Reviews marked «Not reviewed by
 Alex» (Лёша не смотрел) stay drafts until he looks. Working notes behind the
 reviews are in [notes/](notes/README.md), their pictures in
 [images/](images/README.md). Next free ID: ПВ-080: ПВ-040 to ПВ-069, ПВ-074 and ПВ-075 are
-taken by other branches and pull requests, ПВ-070 to ПВ-073 are here.
+taken by other branches and pull requests, ПВ-070 to ПВ-073 and ПВ-076 to ПВ-079 are here.
 
 ## By domain
 
 | Domain | Reviews |
 | --- | --- |
-| vision (видение) | 003, 011, 016; also 029, 032, 035, 036 |
-| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039, 070; also 009, 011, 023, 028, 030, 031, 032, 035, 036, 037, 038, 071, 072, 073 |
-| look (облик) | 007, 008, 023, 024, 025, 030, 031, 032, 037; also 004, 006, 020, 021, 022, 027, 029, 033, 034, 038, 070, 071, 072, 073 |
+| vision (видение) | 003, 011, 016, 077; also 029, 032, 035, 036, 076, 079 |
+| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039, 070, 078; also 009, 011, 023, 028, 030, 031, 032, 035, 036, 037, 038, 071, 072, 073 |
+| look (облик) | 007, 008, 023, 024, 025, 030, 031, 032, 037, 079; also 004, 006, 020, 021, 022, 027, 029, 033, 034, 038, 070, 071, 072, 073, 076, 077, 078 |
 | interface (интерфейс) | 009, 026, 028; also 007, 014, 020, 021, 023, 024, 025, 027, 030, 031, 033, 039 |
 | tech (техника) | 002, 038; also 012, 034, 037 |
-| process (процесс) | 001, 005, 013, 015, 017, 018, 035, 036, 071, 072, 073; also 024, 070 |
+| process (процесс) | 001, 005, 013, 015, 017, 018, 035, 036, 071, 072, 073, 076; also 024, 070, 077, 078, 079 |
 
 ## Other files
 
