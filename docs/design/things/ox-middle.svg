@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 946" font-family="Segoe UI, Open Sans, Arial, sans-serif" role="img" aria-label="Средний чертёж: блок за кабиной «Вола» в разрезе, сейчас и по чертежу, и таблица того, что стало формой, меткой или молчит">
-<defs><marker id="a-power" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2d6cb3"/></marker><marker id="a-heat" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#cf3f2b"/></marker><marker id="a-air" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#17898c"/></marker><marker id="a-load" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a6a2f"/></marker><marker id="a-hand" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2d7d4f"/></marker><marker id="a-ask" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7b3fb0"/></marker><marker id="a-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2329"/></marker><marker id="a-bad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c23b2b"/></marker><pattern id="ground" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V10" stroke="#b9bcbb" stroke-width="2"/></pattern></defs><rect width="1240" height="946" fill="#f5f4ef"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 1002" font-family="Segoe UI, Open Sans, Arial, sans-serif" role="img" aria-label="Средний чертёж: блок за кабиной «Вола» в разрезе, сейчас и по чертежу, и таблица того, что стало формой, меткой или молчит">
+<defs><marker id="a-power" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2d6cb3"/></marker><marker id="a-heat" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#cf3f2b"/></marker><marker id="a-air" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#17898c"/></marker><marker id="a-load" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a6a2f"/></marker><marker id="a-hand" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2d7d4f"/></marker><marker id="a-ask" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7b3fb0"/></marker><marker id="a-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2329"/></marker><marker id="a-bad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c23b2b"/></marker><pattern id="ground" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V10" stroke="#b9bcbb" stroke-width="2"/></pattern></defs><rect width="1240" height="1002" fill="#f5f4ef"/>
 <text x="30" y="48" font-size="30" fill="#1d2329" font-weight="600">«Вол», средний чертёж: блок за кабиной</text>
 <text x="30" y="80" font-size="17" fill="#666d75">Разрез поперёк машины, смотрим вперёд по ходу. Движение правостороннее: слева полоса, справа обочина.</text>
 <text x="33" y="122" font-size="20" fill="#1d2329" font-weight="600">Сейчас: два гнезда смотрят на полосу</text>
@@ -70,14 +70,14 @@
 <text x="40" y="622" font-size="15" fill="#1d2329" font-weight="600">Радиатор</text>
 <text x="210" y="622" font-size="15" fill="#1d2329">Жжёт, в тени не видно,</text><text x="210" y="642" font-size="15" fill="#1d2329">горяч ли он</text>
 <text x="440" y="622" font-size="15" fill="#1d2329">Кто полез на крышу</text><text x="440" y="642" font-size="15" fill="#1d2329">за грузом</text>
-<text x="670" y="622" font-size="15" fill="#1d2329">Лежит наверху, край загнут:</text><text x="670" y="642" font-size="15" fill="#1d2329">за него не берутся рукой</text>
-<text x="960" y="622" font-size="15" fill="#1d2329">«ГОРЯЧО» у края плиты</text>
+<text x="670" y="622" font-size="15" fill="#1d2329">Лежит наверху под крышкой: открыта</text><text x="670" y="642" font-size="15" fill="#1d2329">на стоянке, закрыта в пути от пыли</text>
+<text x="960" y="622" font-size="15" fill="#1d2329">«ГОРЯЧО» у открытой плиты</text>
 <rect x="30" y="656" width="1190" height="56" rx="0" fill="none" stroke="none" stroke-width="0"/>
 <text x="40" y="678" font-size="15" fill="#1d2329" font-weight="600">Батарея</text>
 <text x="210" y="678" font-size="15" fill="#1d2329">Бьёт током, горит,</text><text x="210" y="698" font-size="15" fill="#1d2329">в отсеке до 370 л</text>
 <text x="440" y="678" font-size="15" fill="#1d2329">Механику у машины,</text><text x="440" y="698" font-size="15" fill="#1d2329">спасателю после удара</text>
 <text x="670" y="678" font-size="15" fill="#1d2329">Разъём лежит поперёк защёлок:</text><text x="670" y="698" font-size="15" fill="#1d2329">не вынул, не откроешь</text>
-<text x="960" y="678" font-size="15" fill="#1d2329">Молния и «ОТКЛЮЧИ ЗДЕСЬ»,</text><text x="960" y="698" font-size="15" fill="#1d2329">видно с 10 м</text>
+<text x="960" y="678" font-size="15" fill="#1d2329">Молния и «ОТКЛЮЧИ ЗДЕСЬ»</text><text x="960" y="698" font-size="15" fill="#1d2329">на обоих бортах, видно с 10 м</text>
 <rect x="30" y="712" width="1190" height="56" rx="0" fill="#fff" stroke="none" stroke-width="0"/>
 <text x="40" y="734" font-size="15" fill="#1d2329" font-weight="600">Блок тяги</text>
 <text x="210" y="734" font-size="15" fill="#1d2329">Держит заряд и после</text><text x="210" y="754" font-size="15" fill="#1d2329">отключения</text>
@@ -96,10 +96,16 @@
 <text x="440" y="846" font-size="15" fill="#1d2329">Всем рядом при пожаре</text>
 <text x="670" y="846" font-size="15" fill="#1d2329">Плоские клапаны наверху, газ идёт</text><text x="670" y="866" font-size="15" fill="#1d2329">в небо. Две трубы убрать: они врут</text>
 <text x="960" y="846" font-size="15" fill="#1d2329">«НЕ ЗАКРЫВАТЬ» у клапана</text>
-<rect x="30" y="880" width="1190" height="36" rx="0" fill="none" stroke="none" stroke-width="0"/>
-<text x="40" y="902" font-size="15" fill="#1d2329" font-weight="600">Слабое место</text>
-<text x="210" y="902" font-size="15" fill="#1d2329">Куда бить, чтобы он встал</text>
-<text x="440" y="902" font-size="15" fill="#1d2329">Налётчику</text>
-<text x="670" y="902" font-size="15" fill="#1d2329">Молчит: прикрыто рамой</text>
-<text x="960" y="902" font-size="15" fill="#1d2329">Молчит. Это закрытый паспорт</text>
+<rect x="30" y="880" width="1190" height="56" rx="0" fill="none" stroke="none" stroke-width="0"/>
+<text x="40" y="902" font-size="15" fill="#1d2329" font-weight="600">Вся машина</text>
+<text x="210" y="902" font-size="15" fill="#1d2329">Чужой не знает, что где лежит</text>
+<text x="440" y="902" font-size="15" fill="#1d2329">Механику из другого округа,</text><text x="440" y="922" font-size="15" fill="#1d2329">спасателю</text>
+<text x="670" y="902" font-size="15" fill="#1d2329">Одинаковые гнёзда,</text><text x="670" y="922" font-size="15" fill="#1d2329">оранжевое берут рукой</text>
+<text x="960" y="902" font-size="15" fill="#1d2329">Табличка с самим чертежом</text><text x="960" y="922" font-size="15" fill="#1d2329">у рабочего борта</text>
+<rect x="30" y="936" width="1190" height="36" rx="0" fill="#fff" stroke="none" stroke-width="0"/>
+<text x="40" y="958" font-size="15" fill="#1d2329" font-weight="600">Слабое место</text>
+<text x="210" y="958" font-size="15" fill="#1d2329">Куда бить, чтобы он встал</text>
+<text x="440" y="958" font-size="15" fill="#1d2329">Налётчику</text>
+<text x="670" y="958" font-size="15" fill="#1d2329">Молчит: прикрыто рамой</text>
+<text x="960" y="958" font-size="15" fill="#1d2329">Молчит. Это закрытый паспорт</text>
 </svg>

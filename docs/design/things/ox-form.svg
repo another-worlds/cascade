@@ -314,7 +314,7 @@
 <circle cx="360" cy="972" r="5" fill="#d3402c" stroke="#1d2329" stroke-width="1.4"/></g>
 <path d="M560 668L745 756" fill="none" stroke="#7b3fb0" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="745" cy="756" r="3.5" fill="#7b3fb0" stroke="#7b3fb0" stroke-width="1.6"/>
-<text x="554" y="666" font-size="14.5" fill="#7b3fb0" text-anchor="end">радиатор лицом в небо</text>
+<text x="554" y="657" font-size="14.5" fill="#7b3fb0" text-anchor="end">радиатор лицом в небо,</text><text x="554" y="675" font-size="14.5" fill="#7b3fb0" text-anchor="end">в пути под крышкой</text>
 <path d="M1010 640L905 700" fill="none" stroke="#7b3fb0" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="905" cy="700" r="3.5" fill="#7b3fb0" stroke="#7b3fb0" stroke-width="1.6"/>
 <text x="1016" y="638" font-size="14.5" fill="#7b3fb0" text-anchor="start">и на крыше кабины</text>

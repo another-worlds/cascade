@@ -1,0 +1,12 @@
+# Things from a request (Вещи от запроса)
+
+Status: draft by Claude, 2026-12-25. Alex asked for drawings of weapons, machines and ships that begin with a request; he has not read
+these pages. On paper only: nothing in the game follows from them until his word.
+
+| Document | What it is |
+| --- | --- |
+| [idea-audit.md](idea-audit.md) | **start here:** the audit of Alex's idea and of the coordinator's note: where the chain request, drawing, form, mark breaks and what it lacks |
+| [ox.md](ox.md) | the hauler «Вол»: who asked for it, three sheets, the form without a word, nine places where the drawing argues with the truck of the game |
+
+The sheets are drawn by [sheets.mjs](../../research/notes/ox/sheets.mjs), the numbers are counted by
+[ox.mjs](../../research/notes/ox/ox.mjs). Next: the new automatic rifle, then «Кречет».

@@ -82,4 +82,16 @@ say('ящик', drop > handleY, `откинутый борт свисает до
 const joint = 1.465, mid = [1.45 - 0.625, 1.45 + 0.625];
 say('борт', joint < mid[0] || joint > mid[1], `стык двух створок на z ${f(joint)}, средний ящик занимает ${f(mid[0])}…${f(mid[1])}: чтобы снять его вбок, открывают обе`);
 
+// 11. Dust closes the radiator on the move (the Apollo rover drove with the covers shut): the battery keeps the heat, the stop gives it back.
+const cellKg = 286, keep = cellKg * 1000 * 25, plate = top + 1.84 * 1.3, back = plate * sky(330, 0.15); // 1 kJ per kg and degree, 25 degrees allowed: guess
+say('пыль', null, `за рейс ${f(Q / 1e6, 1)} МДж, батарея ${cellKg} кг держит ${f(keep / 1e6, 1)} МДж при нагреве на 25 градусов; на стоянке плиты ${f(plate, 1)} м² отдают это за ${f(Q / back / 60, 0)} минут`);
+
+// 12. Angles against the main sample (HEMTT M978: 41 in front, 45 behind).
+const deg = (y, z) => Math.atan2(y, z) * 180 / Math.PI;
+out.push(`    угол  спереди ${f(deg(0.78, 4.60 - 3.72), 0)}°, сзади по балке ${f(deg(0.76, 4.42 - 3.22), 0)}°, а по ступеньке ${f(deg(0.44, 4.42 - 3.22), 0)}°; у HEMTT 41° и 45°`);
+
+// 13. Letters: ANSI Z535.4, far reading. Good light: feet / 28.6 inches; poor: feet * 0.084 inches.
+const good = (m) => m / 0.3048 / 28.6 * 25.4, poor = (m) => m / 0.3048 * 0.084 * 25.4, from = (mm) => [mm / 25.4 * 28.6 * 0.3048, mm / 25.4 / 0.084 * 0.3048];
+out.push(`    буква  чтобы прочесть с 200 м, нужны цифры ${f(good(200) / 10, 0)}–${f(poor(200) / 10, 0)} см; на борт входит 30 см, их читают с ${from(300).reverse().map((q) => f(q, 0)).join('–')} м; для 10 м нужны ${f(good(10), 0)}–${f(poor(10), 0)} мм`);
+
 console.log(out.join('\n'));

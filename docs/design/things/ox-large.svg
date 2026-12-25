@@ -49,7 +49,8 @@
 <path d="M1110 366H969.9999999999999" fill="none" stroke="#8a6a2f" stroke-width="4" marker-end="url(#a-load)" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="1112" y="356" font-size="14" fill="#8a6a2f" text-anchor="end">груз сзади</text>
 <rect x="982" y="404" width="78" height="40" rx="4" fill="#fff" stroke="#7b3fb0" stroke-width="2.4"/>
-<text x="1021" y="430" font-size="20" fill="#7b3fb0" font-weight="600" text-anchor="middle">200 м</text>
+<text x="1021" y="421" font-size="12" fill="#7b3fb0" font-weight="600" text-anchor="middle">ТОРМОЖУ</text>
+<text x="1021" y="439" font-size="17" fill="#7b3fb0" font-weight="600" text-anchor="middle">200 м</text>
 <circle cx="765" cy="336" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="765" y="341.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">1</text>
 <circle cx="310" cy="326" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="310" y="331.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">2</text>
 <circle cx="490" cy="358" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="490" y="363.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">3</text>
@@ -100,8 +101,8 @@
 <circle cx="54" cy="934" r="13" fill="#7b3fb0" stroke="#7b3fb0" stroke-width="1.6"/><text x="54" y="939.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">5</text>
 <text x="88" y="928" font-size="15" fill="#1d2329" font-weight="600">Работать лунным днём,</text><text x="88" y="948" font-size="15" fill="#1d2329" font-weight="600">когда воздуха нет</text>
 <text x="350" y="928" font-size="15" fill="#1d2329">Тепло уходит только в небо:</text><text x="350" y="948" font-size="15" fill="#1d2329">нужно 4–9 м² лицом вверх</text>
-<text x="680" y="928" font-size="15" fill="#1d2329">Светлая плита на крыше и на</text><text x="680" y="948" font-size="15" fill="#1d2329">блоке. Сейчас крыло 0,4 м² сбоку</text>
-<text x="970" y="928" font-size="15" fill="#1d2329">«ГОРЯЧО, НЕ НАСТУПАТЬ»</text><text x="970" y="948" font-size="15" fill="#1d2329">у края плиты</text>
+<text x="680" y="928" font-size="15" fill="#1d2329">Плиты на крыше и на блоке. В пути</text><text x="680" y="948" font-size="15" fill="#1d2329">закрыты от пыли, на стоянке открыты</text>
+<text x="970" y="928" font-size="15" fill="#1d2329">«ГОРЯЧО», видно только</text><text x="970" y="948" font-size="15" fill="#1d2329">у открытой плиты</text>
 <rect x="30" y="962" width="1180" height="56" rx="0" fill="none" stroke="none" stroke-width="0"/>
 <circle cx="54" cy="990" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="54" y="995.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">6</text>
 <text x="88" y="984" font-size="15" fill="#1d2329" font-weight="600">Сегодня ящики,</text><text x="88" y="1004" font-size="15" fill="#1d2329" font-weight="600">завтра вода</text>
@@ -113,7 +114,7 @@
 <text x="88" y="1040" font-size="15" fill="#1d2329" font-weight="600">Ехать 72 км/ч там, где</text><text x="88" y="1060" font-size="15" fill="#1d2329" font-weight="600">вес в шесть раз меньше</text>
 <text x="350" y="1040" font-size="15" fill="#1d2329">С 72 км/ч он честно встаёт</text><text x="350" y="1060" font-size="15" fill="#1d2329">за 150–200 м, а не за 33</text>
 <text x="680" y="1040" font-size="15" fill="#1d2329">Низкий груз, широкая колея.</text><text x="680" y="1060" font-size="15" fill="#1d2329">Сейчас он высокий и узкий</text>
-<text x="970" y="1040" font-size="15" fill="#1d2329">Самая большая метка на корме:</text><text x="970" y="1060" font-size="15" fill="#1d2329">«ДЕРЖИСЬ ЗА 200 м»</text>
+<text x="970" y="1040" font-size="15" fill="#1d2329">На корме «ТОРМОЖУ 200 м»:</text><text x="970" y="1060" font-size="15" fill="#1d2329">цифры 30 см читают со 100 м</text>
 <rect x="30" y="1074" width="1180" height="56" rx="0" fill="none" stroke="none" stroke-width="0"/>
 <circle cx="54" cy="1102" r="13" fill="#1d2329" stroke="#1d2329" stroke-width="1.6"/><text x="54" y="1107.5" font-size="15" fill="#fff" font-weight="600" text-anchor="middle">8</text>
 <text x="88" y="1096" font-size="15" fill="#1d2329" font-weight="600">Вытащить своего,</text><text x="88" y="1116" font-size="15" fill="#1d2329" font-weight="600">если он встал</text>

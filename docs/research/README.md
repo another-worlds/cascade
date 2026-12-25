@@ -52,6 +52,9 @@ tech (техника), process (процесс).
 
 | ID | Document | What it answers | Domain |
 | --- | --- | --- | --- |
+| ПВ-082 | [2026-12-25-what-a-mark-points-at.md](2026-12-25-what-a-mark-points-at.md) | What a mark points at (a part, its state, a zone, an empty place, a person or a law) and what else gives a drawing away: aircraft, space, weapons; a sign is the last measure, marks that lie (Alex has not read it) | look (also interface, process) |
+| ПВ-081 | [2026-12-25-drawings-in-sci-fi.md](2026-12-25-drawings-in-sci-fi.md) | Do things in Star Citizen and other science fiction look as if they came out of a drawing: Drake Cutlass from two requests, RAFT whose marks outlived the request, marks laid on last, six answers «rule of cool» (Alex has not read it) | look (also play, process) |
+| ПВ-080 | [2026-12-25-from-request-to-marks.md](2026-12-25-from-request-to-marks.md) | From the customer's request to the marks on a real truck: HEMTT, the jeep, the Apollo rover and its dust, 52 places with marks on one tanker, the drawing itself carried outside (Alex has not read it) | process (also look, play) |
 | ПВ-039 | [2026-12-20-sc-professions.md](2026-12-20-sc-professions.md) | The MVP professions in Star Citizen's live format (Alpha 5.0, 18 Dec 2026): hauling, mining, refining, crafting, repair, interdiction, law, death; corrections to ПВ-020 and ПВ-037 (Alex has not read it) | play (also interface) |
 | ПВ-038 | [2026-12-20-planet-rendering.md](2026-12-20-planet-rendering.md) | A beautiful but light planet, moon, belt and station in the browser, and how trees and the city turn into the view from orbit (Alex has not read it) | tech (also look, play) |
 | ПВ-037 | [2026-12-20-sc-world-scale.md](2026-12-20-sc-world-scale.md) | Star Citizen as the reference for world scale: stations as small towns, quantum beacons, planets, belts, outposts, interdiction, refining, repair; with Astra's 36-frame atlas (Alex has not read it) | look (also play, tech) |
@@ -98,19 +101,19 @@ copied from the Claude project is one file: an English header (ID, domain,
 one line) and the full Russian text. Reviews marked «Not reviewed by
 Alex» (Лёша не смотрел) stay drafts until he looks. Working notes behind the
 reviews are in [notes/](notes/README.md), their pictures in
-[images/](images/README.md). Next free ID: ПВ-046: ПВ-040 to ПВ-045 are
-taken by the open pull requests #119 to #124.
+[images/](images/README.md). Next free ID: ПВ-083: ПВ-040 to ПВ-079 are
+taken by other branches and pull requests, ПВ-080 to ПВ-082 are here.
 
 ## By domain
 
 | Domain | Reviews |
 | --- | --- |
 | vision (видение) | 003, 011, 016; also 029, 032, 035, 036 |
-| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039; also 009, 011, 023, 028, 030, 031, 032, 035, 036, 037, 038 |
-| look (облик) | 007, 008, 023, 024, 025, 030, 031, 032, 037; also 004, 006, 020, 021, 022, 027, 029, 033, 034, 038 |
-| interface (интерфейс) | 009, 026, 028; also 007, 014, 020, 021, 023, 024, 025, 027, 030, 031, 033, 039 |
+| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039; also 009, 011, 023, 028, 030, 031, 032, 035, 036, 037, 038, 080, 081 |
+| look (облик) | 007, 008, 023, 024, 025, 030, 031, 032, 037, 081, 082; also 004, 006, 020, 021, 022, 027, 029, 033, 034, 038, 080 |
+| interface (интерфейс) | 009, 026, 028; also 007, 014, 020, 021, 023, 024, 025, 027, 030, 031, 033, 039, 082 |
 | tech (техника) | 002, 038; also 012, 034, 037 |
-| process (процесс) | 001, 005, 013, 015, 017, 018, 035, 036; also 024 |
+| process (процесс) | 001, 005, 013, 015, 017, 018, 035, 036, 080; also 024, 081, 082 |
 
 ## Other files
 
