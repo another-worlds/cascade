@@ -3,7 +3,8 @@
 Status: third draft by Claude (the art session), 2026-12-25, to Alex's words of the same day. He saw the drawing of the first one («Это уже
 неплохо выглядит, но не хватает для стандарта») and asked for marks, working screens and an X-ray of the modules: they are in
 [marks.md](marks.md). After the second one he asked for one thing, «Убери, пожалуйста, крылья у него наверху»: they are gone, flat
-plates on the roof do their work. Then, at 20:01: the visor off, many more polygons, no textures. This draft is the answer, he has not seen it
+plates on the roof do their work. Then, at 20:01: the visor off, many more polygons, no textures; and at 21:00: «Поменяй морду и убери
+крышку. Она выглядят слишком не детализировано». This draft is the answer: the nose and the cab are new, he has not seen it
 yet; what the level means is in [form.md](form.md#качество-чтобы-в-это-можно-было-играть). Nothing in the game follows from it before his word. It is a variant of [the ore train](train.md), part of
 [the Moon by its demand](README.md).
 
