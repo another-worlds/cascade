@@ -11,6 +11,8 @@ const S = {
   land: [1, ['build']], ends: [1, ['build', 'people']], books: [1, ['build']], draw: [1, ['build']], work: [1, ['build', 'push', 'outpost compare']], pult: [1, ['check']],
   'metal/place': [1, ['build']], 'water/place': [1, ['build', 'ends']], 'water/thing': [1, ['build']], 'water/tanker': [1, ['build']], 'moon/passports': [1, ['build']],
 };
+S['places/districts'] = [1, ['build', 'people', ...(quick ? [] : ['anchors/error flows'])]];
+S['places/sheets'] = [1, ['places/districts']];
 S['anchors/page'] = [1, ['build', 'people', 'land', 'books', 'anchors/money', ...Object.keys(S).filter(k => k.startsWith('anchors/error'))]];
 for (const x of Object.values(S)) x[1] = x[1].filter(k => S[k]);
 const done = new Set(), on = new Map(); let free = HALF, bad = null;

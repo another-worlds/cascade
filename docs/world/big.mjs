@@ -12,7 +12,7 @@ const WARM = 25, DAYS = 40, CASES = [
   { title: '«Ворота» закрыты четверо суток', shocks: [{ day: 1, kind: 'close', at: 'gate', days: 4, name: 'тревога гражданской обороны' }] },
   { title: 'Обе половины полей погибли на десять суток', shocks: [{ day: 1, kind: 'break', at: 'land', line: 'north', days: 10, name: 'буря' }, { day: 1, kind: 'break', at: 'land', line: 'south', days: 10, name: 'та же буря' }] },
   { title: '«Рудный-7» держат двадцать суток', shocks: ['fe', 'ti', 'cu'].map(line => ({ day: 1, kind: 'break', at: 'rudny', line, days: 20, name: 'рудник захвачен' })) },
-  { title: 'Луна без тока трое суток', shocks: [{ day: 1, kind: 'break', at: 'kupol', line: 'n1', days: 3, name: 'вспышка на звезде' }, { day: 1, kind: 'break', at: 'kupol', line: 'n2', days: 3, name: 'та же вспышка' }] },
+  { title: 'Луна без тока трое суток', shocks: [{ day: 1, kind: 'break', at: 'kupol', line: 'n1', days: 3, name: 'вспышка на звезде' }, ...['n2', 'n3'].map(line => ({ day: 1, kind: 'break', at: 'kupol', line, days: 3, name: 'та же вспышка' }))] },
 ];
 const over = /^(починили|порт открыт|запас вернулся|линия пошла|норму сняли|очередь прошла|вода кораблям есть|ток есть|отбили|дошёл|суда вернулись)$/;
 const live = shocks => { const w = new World(read(), { hazards: false, shocks }).warm(WARM).run(DAYS), L = w.ledger(); if (Object.values(L.gap).some(Boolean) || L.money) throw new Error('the books do not close'); return { events: w.events, day: w.day, made: Object.fromEntries(Object.values(w.P).flatMap(p => p.lines.map(l => [`${p.id}.${l.id}`, l.sum / 1000]))), giants: w.ships.filter(v => v.f.id === 'giant').reduce((a, v) => a + v.trips, 0) / 2 }; };

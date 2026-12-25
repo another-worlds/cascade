@@ -1,0 +1,302 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1900 985" font-family="'Segoe UI', 'Noto Sans', Arial, sans-serif" role="img" aria-label="«Ворота» по районам">
+<defs><pattern id="h" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#f3e3b4"/><rect width="5" height="10" fill="#b98a1a"/></pattern><marker id="road" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#6b6255"/></marker></defs><rect width="1900" height="985" fill="#f6f4ef"/>
+<text x="28.0" y="36.0" font-size="24" fill="#1b2733" font-weight="700">Лист 7. «Ворота» по районам: кто где живёт, что куда идёт</text>
+<text x="28.0" y="57.0" font-size="14" fill="#5b6b7a">Шестьдесят километров станции в масштабе. Тонны за обычные сутки. Районы это её тридцать секций, собранные по работе; сумма районов равна целому.</text>
+<text x="50.0" y="116.0" font-size="14" fill="#5b6b7a">нос</text>
+<text x="1850.0" y="116.0" font-size="14" fill="#5b6b7a" text-anchor="end">корма</text>
+<rect x="50.0" y="250.0" width="60.0" height="84.0" fill="#dfe6ea" stroke="#1b2733" stroke-width="1.6"/>
+<circle cx="80.0" cy="292.0" r="11" fill="#1b2733"/>
+<text x="80.0" y="297.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<text x="53.0" y="350.0" font-size="13" fill="#5b6b7a">0</text>
+<path d="M80.0 356.0L128.0 420.0" fill="none" stroke="#5b6b7a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4"/>
+<rect x="110.0" y="250.0" width="180.0" height="84.0" fill="#e6dcef" stroke="#1b2733" stroke-width="1.6"/>
+<circle cx="200.0" cy="292.0" r="11" fill="#1b2733"/>
+<text x="200.0" y="297.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<text x="113.0" y="350.0" font-size="13" fill="#5b6b7a">2</text>
+<path d="M200.0 356.0L311.0 420.0" fill="none" stroke="#5b6b7a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4"/>
+<rect x="290.0" y="250.0" width="60.0" height="84.0" fill="#e6dcef" stroke="#1b2733" stroke-width="1.6"/>
+<circle cx="320.0" cy="292.0" r="11" fill="#1b2733"/>
+<text x="320.0" y="297.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<text x="293.0" y="350.0" font-size="13" fill="#5b6b7a">8</text>
+<path d="M320.0 356.0L494.0 420.0" fill="none" stroke="#5b6b7a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4"/>
+<rect x="350.0" y="250.0" width="60.0" height="84.0" fill="#e6dcef" stroke="#1b2733" stroke-width="1.6"/>
+<circle cx="380.0" cy="292.0" r="11" fill="#1b2733"/>
+<text x="380.0" y="297.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">4</text>
+<text x="353.0" y="350.0" font-size="13" fill="#5b6b7a">10</text>
+<path d="M380.0 356.0L677.0 420.0" fill="none" stroke="#5b6b7a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4"/>
+<rect x="410.0" y="250.0" width="180.0" height="84.0" fill="#d8c6e8" stroke="#1b2733" stroke-width="1.6"/>
+<circle cx="500.0" cy="292.0" r="11" fill="#1b2733"/>
+<text x="500.0" y="297.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">5</text>
+<text x="413.0" y="350.0" font-size="13" fill="#5b6b7a">12</text>
+<path d="M500.0 356.0L860.0 420.0" fill="none" stroke="#5b6b7a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4"/>
+<rect x="590.0" y="250.0" width="300.0" height="84.0" fill="#efe2c8" stroke="#1b2733" stroke-width="1.6"/>
+<circle cx="740.0" cy="292.0" r="11" fill="#1b2733"/>
+<text x="740.0" y="297.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">6</text>
+<text x="593.0" y="350.0" font-size="13" fill="#5b6b7a">18</text>
+<path d="M740.0 356.0L1043.0 420.0" fill="none" stroke="#5b6b7a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4"/>
+<rect x="890.0" y="250.0" width="120.0" height="84.0" fill="#cfe3f1" stroke="#1b2733" stroke-width="1.6"/>
+<circle cx="950.0" cy="292.0" r="11" fill="#1b2733"/>
+<text x="950.0" y="297.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">7</text>
+<text x="893.0" y="350.0" font-size="13" fill="#5b6b7a">28</text>
+<path d="M950.0 356.0L1226.0 420.0" fill="none" stroke="#5b6b7a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4"/>
+<rect x="1010.0" y="250.0" width="420.0" height="84.0" fill="#f0dcc8" stroke="#1b2733" stroke-width="1.6"/>
+<circle cx="1220.0" cy="292.0" r="11" fill="#1b2733"/>
+<text x="1220.0" y="297.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">8</text>
+<text x="1013.0" y="350.0" font-size="13" fill="#5b6b7a">32</text>
+<path d="M1220.0 356.0L1409.0 420.0" fill="none" stroke="#5b6b7a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4"/>
+<rect x="1430.0" y="250.0" width="180.0" height="84.0" fill="#eeeeea" stroke="#1b2733" stroke-width="1.6"/>
+<circle cx="1520.0" cy="292.0" r="11" fill="#1b2733"/>
+<text x="1520.0" y="297.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">9</text>
+<text x="1433.0" y="350.0" font-size="13" fill="#5b6b7a">46</text>
+<path d="M1520.0 356.0L1592.0 420.0" fill="none" stroke="#5b6b7a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4"/>
+<rect x="1610.0" y="250.0" width="240.0" height="84.0" fill="#f3e3a8" stroke="#1b2733" stroke-width="1.6"/>
+<circle cx="1730.0" cy="292.0" r="11" fill="#1b2733"/>
+<text x="1730.0" y="297.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">10</text>
+<text x="1613.0" y="350.0" font-size="13" fill="#5b6b7a">52</text>
+<path d="M1730.0 356.0L1775.0 420.0" fill="none" stroke="#5b6b7a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4"/>
+<text x="1850.0" y="350.0" font-size="13" fill="#5b6b7a" text-anchor="end">60 км</text>
+<path d="M680.0 140.0L680.0 222.0" fill="none" stroke="#8a6d3b" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M680.0 246.0L667.0 222.0L693.0 222.0Z" fill="#8a6d3b" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="696.0" y="160.0" font-size="14" fill="#8a6d3b" font-weight="700">кассеты с гигантов 1,86 млн</text>
+<path d="M848.0 246.0L848.0 205.0" fill="none" stroke="#8a6d3b" stroke-width="15" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M848.0 182.0L860.5 205.0L835.5 205.0Z" fill="#8a6d3b" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="830.0" y="206.0" font-size="14" fill="#8a6d3b" font-weight="700" text-anchor="end">обратно 1,77 млн</text>
+<path d="M950.0 140.0L950.0 226.0" fill="none" stroke="#2f7fb8" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M950.0 246.0L939.0 226.0L961.0 226.0Z" fill="#2f7fb8" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="966.0" y="226.0" font-size="14" fill="#2f7fb8" font-weight="700">вода танкерами 730 тыс.</text>
+<path d="M890.0 318.0L650.0 318.0" fill="none" stroke="#2f7fb8" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M650.0 318.0L620.0 318.0" fill="none" stroke="#2f7fb8" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M602.0 318.0L620.0 308.0L620.0 328.0Z" fill="#2f7fb8" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="878.0" y="308.0" font-size="13" fill="#2f7fb8" font-weight="700" text-anchor="end">кораблям 703 тыс.</text>
+<path d="M590.0 266.0L155.0 266.0" fill="none" stroke="#4b8b3b" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M140.0 266.0L155.0 257.5L155.0 274.5Z" fill="#4b8b3b" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="362.0" y="240.0" font-size="14" fill="#4b8b3b" font-weight="700" text-anchor="middle">товары 12 тыс., еда 4 513 домам</text>
+<path d="M1220.0 140.0L1220.0 233.0" fill="none" stroke="#7a4f9a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1220.0 246.0L1212.5 233.0L1227.5 233.0Z" fill="#7a4f9a" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1232.0" y="160.0" font-size="14" fill="#7a4f9a" font-weight="700">металл 1 586, сплав 84: пояс и Луна</text>
+<path d="M1385.0 246.0L1385.0 195.0" fill="none" stroke="#7a4f9a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1385.0 182.0L1392.5 195.0L1377.5 195.0Z" fill="#7a4f9a" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1397.0" y="206.0" font-size="14" fill="#7a4f9a" font-weight="700">корпуса 1 442</text>
+<rect x="40.0" y="420.0" width="176.0" height="400.0" fill="#fff" stroke="#1b2733" stroke-width="1.4" rx="8"/>
+<circle cx="58.0" cy="440.0" r="11" fill="#1b2733"/>
+<text x="58.0" y="445.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<text x="76.0" y="445.0" font-size="15" fill="#1b2733" font-weight="700">Вход</text>
+<text x="50.0" y="474.0" font-size="14" fill="#1b2733">живут 2,0 тыс.</text>
+<rect x="50.0" y="479.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="50.0" y="479.0" width="2.0" height="5.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="2"/>
+<text x="50.0" y="502.0" font-size="14" fill="#1b2733">работают 8,4 тыс.</text>
+<rect x="50.0" y="507.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="50.0" y="507.0" width="2.0" height="5.0" fill="#c0793a" stroke="none" stroke-width="1" rx="2"/>
+<text x="50.0" y="530.0" font-size="13" fill="#4b8b3b" font-weight="700">приходит, т</text>
+<text x="50.0" y="546.0" font-size="13" fill="#1b2733">товары 10</text>
+<text x="50.0" y="562.0" font-size="13" fill="#1b2733">долив питья 8,0</text>
+<text x="50.0" y="578.0" font-size="13" fill="#1b2733">еда 3,0</text>
+<text x="50.0" y="599.0" font-size="13" fill="#8a6d3b" font-weight="700">уходит, т</text>
+<text x="50.0" y="615.0" font-size="13" fill="#1b2733">вода кораблям 226</text>
+<text x="50.0" y="636.0" font-size="13" fill="#5b6b7a">ток 4 МВт</text>
+<rect x="46.0" y="720.0" width="164.0" height="92.0" fill="#fbe3dc" stroke="none" stroke-width="1" rx="6"/>
+<text x="52.0" y="737.0" font-size="13" fill="#b5362b">встал луч досмотра на</text>
+<text x="52.0" y="753.0" font-size="13" fill="#b5362b">кольце м1. Через 1 ч</text>
+<text x="52.0" y="769.0" font-size="13" fill="#b5362b">кончатся места на</text>
+<text x="52.0" y="785.0" font-size="13" fill="#b5362b">подходе, корабли</text>
+<text x="52.0" y="801.0" font-size="13" fill="#b5362b">копятся перед носом</text>
+<rect x="223.0" y="420.0" width="176.0" height="400.0" fill="#fff" stroke="#1b2733" stroke-width="1.4" rx="8"/>
+<circle cx="241.0" cy="440.0" r="11" fill="#1b2733"/>
+<text x="241.0" y="445.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<text x="259.0" y="445.0" font-size="15" fill="#1b2733" font-weight="700">Нижний город,</text>
+<text x="259.0" y="463.0" font-size="15" fill="#1b2733" font-weight="700">носовая часть</text>
+<text x="233.0" y="489.0" font-size="14" fill="#1b2733">живут 974 тыс.</text>
+<rect x="233.0" y="494.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="233.0" y="494.0" width="156.0" height="5.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="2"/>
+<text x="233.0" y="517.0" font-size="14" fill="#1b2733">работают 351 тыс.</text>
+<rect x="233.0" y="522.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="233.0" y="522.0" width="56.2" height="5.0" fill="#c0793a" stroke="none" stroke-width="1" rx="2"/>
+<text x="233.0" y="545.0" font-size="13" fill="#4b8b3b" font-weight="700">приходит, т</text>
+<text x="233.0" y="561.0" font-size="13" fill="#1b2733">товары 4 873</text>
+<text x="233.0" y="577.0" font-size="13" fill="#1b2733">долив питья 4 171</text>
+<text x="233.0" y="593.0" font-size="13" fill="#1b2733">еда 1 784</text>
+<text x="233.0" y="614.0" font-size="13" fill="#8a6d3b" font-weight="700">уходит, т</text>
+<text x="233.0" y="630.0" font-size="13" fill="#1b2733">вода кораблям 626</text>
+<text x="233.0" y="651.0" font-size="13" fill="#5b6b7a">ток 1 949 МВт</text>
+<rect x="229.0" y="736.0" width="164.0" height="76.0" fill="#fbe3dc" stroke="none" stroke-width="1" rx="6"/>
+<text x="235.0" y="753.0" font-size="13" fill="#b5362b">сломалась чистка воды</text>
+<text x="235.0" y="769.0" font-size="13" fill="#b5362b">секции. Через 12 ч</text>
+<text x="235.0" y="785.0" font-size="13" fill="#b5362b">кончатся места в</text>
+<text x="235.0" y="801.0" font-size="13" fill="#b5362b">баках для стоков</text>
+<rect x="406.0" y="420.0" width="176.0" height="400.0" fill="#fff" stroke="#1b2733" stroke-width="1.4" rx="8"/>
+<circle cx="424.0" cy="440.0" r="11" fill="#1b2733"/>
+<text x="424.0" y="445.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<text x="442.0" y="445.0" font-size="15" fill="#1b2733" font-weight="700">Базар</text>
+<text x="416.0" y="474.0" font-size="14" fill="#1b2733">живут 325 тыс.</text>
+<rect x="416.0" y="479.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="416.0" y="479.0" width="52.0" height="5.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="2"/>
+<text x="416.0" y="502.0" font-size="14" fill="#1b2733">работают 119 тыс.</text>
+<rect x="416.0" y="507.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="416.0" y="507.0" width="19.1" height="5.0" fill="#c0793a" stroke="none" stroke-width="1" rx="2"/>
+<text x="416.0" y="530.0" font-size="13" fill="#4b8b3b" font-weight="700">приходит, т</text>
+<text x="416.0" y="546.0" font-size="13" fill="#1b2733">товары 1 624</text>
+<text x="416.0" y="562.0" font-size="13" fill="#1b2733">долив питья 1 391</text>
+<text x="416.0" y="578.0" font-size="13" fill="#1b2733">еда 595</text>
+<text x="416.0" y="599.0" font-size="13" fill="#8a6d3b" font-weight="700">уходит, т</text>
+<text x="416.0" y="615.0" font-size="13" fill="#1b2733">вода кораблям 1 252</text>
+<text x="416.0" y="636.0" font-size="13" fill="#5b6b7a">ток 649 МВт</text>
+<rect x="412.0" y="720.0" width="164.0" height="92.0" fill="#fbe3dc" stroke="none" stroke-width="1" rx="6"/>
+<text x="418.0" y="737.0" font-size="13" fill="#b5362b">встали весы. Через</text>
+<text x="418.0" y="753.0" font-size="13" fill="#b5362b">42 мин кончатся</text>
+<text x="418.0" y="769.0" font-size="13" fill="#b5362b">свободные площадки:</text>
+<text x="418.0" y="785.0" font-size="13" fill="#b5362b">торговец стоит 40</text>
+<text x="418.0" y="801.0" font-size="13" fill="#b5362b">минут</text>
+<rect x="589.0" y="420.0" width="176.0" height="400.0" fill="#fff" stroke="#1b2733" stroke-width="1.4" rx="8"/>
+<circle cx="607.0" cy="440.0" r="11" fill="#1b2733"/>
+<text x="607.0" y="445.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">4</text>
+<text x="625.0" y="445.0" font-size="15" fill="#1b2733" font-weight="700">Пирсы</text>
+<text x="599.0" y="474.0" font-size="14" fill="#1b2733">живут 325 тыс.</text>
+<rect x="599.0" y="479.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="599.0" y="479.0" width="52.0" height="5.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="2"/>
+<text x="599.0" y="502.0" font-size="14" fill="#1b2733">работают 119 тыс.</text>
+<rect x="599.0" y="507.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="599.0" y="507.0" width="19.0" height="5.0" fill="#c0793a" stroke="none" stroke-width="1" rx="2"/>
+<text x="599.0" y="530.0" font-size="13" fill="#4b8b3b" font-weight="700">приходит, т</text>
+<text x="599.0" y="546.0" font-size="13" fill="#1b2733">товары 1 624</text>
+<text x="599.0" y="562.0" font-size="13" fill="#1b2733">долив питья 1 391</text>
+<text x="599.0" y="578.0" font-size="13" fill="#1b2733">еда 595</text>
+<text x="599.0" y="599.0" font-size="13" fill="#8a6d3b" font-weight="700">уходит, т</text>
+<text x="599.0" y="615.0" font-size="13" fill="#1b2733">вода кораблям 9 387</text>
+<text x="599.0" y="636.0" font-size="13" fill="#5b6b7a">ток 649 МВт</text>
+<rect x="595.0" y="736.0" width="164.0" height="76.0" fill="#fbe3dc" stroke="none" stroke-width="1" rx="6"/>
+<text x="601.0" y="753.0" font-size="13" fill="#b5362b">порвался рукав воды к</text>
+<text x="601.0" y="769.0" font-size="13" fill="#b5362b">пирсам. Через 10 ч</text>
+<text x="601.0" y="785.0" font-size="13" fill="#b5362b">кончатся запасы воды</text>
+<text x="601.0" y="801.0" font-size="13" fill="#b5362b">у мест челноков</text>
+<rect x="772.0" y="420.0" width="176.0" height="400.0" fill="#fff" stroke="#1b2733" stroke-width="1.4" rx="8"/>
+<circle cx="790.0" cy="440.0" r="11" fill="#1b2733"/>
+<text x="790.0" y="445.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">5</text>
+<text x="808.0" y="445.0" font-size="15" fill="#1b2733" font-weight="700">Верхний город</text>
+<text x="782.0" y="474.0" font-size="14" fill="#1b2733">живут 841 тыс.</text>
+<rect x="782.0" y="479.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="782.0" y="479.0" width="134.6" height="5.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="2"/>
+<text x="782.0" y="502.0" font-size="14" fill="#1b2733">работают 339 тыс.</text>
+<rect x="782.0" y="507.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="782.0" y="507.0" width="54.3" height="5.0" fill="#c0793a" stroke="none" stroke-width="1" rx="2"/>
+<text x="782.0" y="530.0" font-size="13" fill="#4b8b3b" font-weight="700">приходит, т</text>
+<text x="782.0" y="546.0" font-size="13" fill="#1b2733">товары 4 202</text>
+<text x="782.0" y="562.0" font-size="13" fill="#1b2733">долив питья 3 598</text>
+<text x="782.0" y="578.0" font-size="13" fill="#1b2733">еда 1 539</text>
+<text x="782.0" y="599.0" font-size="13" fill="#8a6d3b" font-weight="700">уходит, т</text>
+<text x="782.0" y="615.0" font-size="13" fill="#1b2733">еда с ферм 799</text>
+<text x="782.0" y="636.0" font-size="13" fill="#5b6b7a">ток 2 432 МВт</text>
+<rect x="778.0" y="736.0" width="164.0" height="76.0" fill="#fbe3dc" stroke="none" stroke-width="1" rx="6"/>
+<text x="784.0" y="753.0" font-size="13" fill="#b5362b">встали трюмы поездов.</text>
+<text x="784.0" y="769.0" font-size="13" fill="#b5362b">Через 2,0 сут</text>
+<text x="784.0" y="785.0" font-size="13" fill="#b5362b">кончатся товары и еда</text>
+<text x="784.0" y="801.0" font-size="13" fill="#b5362b">в лавках</text>
+<rect x="955.0" y="420.0" width="176.0" height="400.0" fill="#fff" stroke="#1b2733" stroke-width="1.4" rx="8"/>
+<circle cx="973.0" cy="440.0" r="11" fill="#1b2733"/>
+<text x="973.0" y="445.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">6</text>
+<text x="991.0" y="445.0" font-size="15" fill="#1b2733" font-weight="700">Груз</text>
+<text x="965.0" y="474.0" font-size="14" fill="#1b2733">живут 10 тыс.</text>
+<rect x="965.0" y="479.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="965.0" y="479.0" width="2.0" height="5.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="2"/>
+<text x="965.0" y="502.0" font-size="14" fill="#1b2733">работают 45 тыс.</text>
+<rect x="965.0" y="507.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="965.0" y="507.0" width="7.2" height="5.0" fill="#c0793a" stroke="none" stroke-width="1" rx="2"/>
+<text x="965.0" y="530.0" font-size="13" fill="#4b8b3b" font-weight="700">приходит, т</text>
+<text x="965.0" y="546.0" font-size="13" fill="#1b2733">кассеты с гигантов</text>
+<text x="965.0" y="562.0" font-size="13" fill="#1b2733">1,86 млн</text>
+<text x="965.0" y="578.0" font-size="13" fill="#1b2733">товары 50</text>
+<text x="965.0" y="594.0" font-size="13" fill="#1b2733">долив питья 42</text>
+<text x="965.0" y="615.0" font-size="13" fill="#8a6d3b" font-weight="700">уходит, т</text>
+<text x="965.0" y="631.0" font-size="13" fill="#1b2733">кассеты на гиганты</text>
+<text x="965.0" y="647.0" font-size="13" fill="#1b2733">1,77 млн</text>
+<text x="965.0" y="663.0" font-size="13" fill="#1b2733">вода кораблям</text>
+<text x="965.0" y="679.0" font-size="13" fill="#1b2733">703 тыс.</text>
+<text x="965.0" y="700.0" font-size="13" fill="#5b6b7a">ток 220 МВт</text>
+<rect x="961.0" y="736.0" width="164.0" height="76.0" fill="#fbe3dc" stroke="none" stroke-width="1" rx="6"/>
+<text x="967.0" y="753.0" font-size="13" fill="#b5362b">закрыта нитка воды к</text>
+<text x="967.0" y="769.0" font-size="13" fill="#b5362b">гигантам. Через 6 ч</text>
+<text x="967.0" y="785.0" font-size="13" fill="#b5362b">кончатся запасы воды</text>
+<text x="967.0" y="801.0" font-size="13" fill="#b5362b">у места гиганта</text>
+<rect x="1138.0" y="420.0" width="176.0" height="400.0" fill="#fff" stroke="#1b2733" stroke-width="1.4" rx="8"/>
+<circle cx="1156.0" cy="440.0" r="11" fill="#1b2733"/>
+<text x="1156.0" y="445.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">7</text>
+<text x="1174.0" y="445.0" font-size="15" fill="#1b2733" font-weight="700">Баки</text>
+<text x="1148.0" y="474.0" font-size="14" fill="#1b2733">живут 4,0 тыс.</text>
+<rect x="1148.0" y="479.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="1148.0" y="479.0" width="2.0" height="5.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="2"/>
+<text x="1148.0" y="502.0" font-size="14" fill="#1b2733">работают 9,9 тыс.</text>
+<rect x="1148.0" y="507.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="1148.0" y="507.0" width="2.0" height="5.0" fill="#c0793a" stroke="none" stroke-width="1" rx="2"/>
+<text x="1148.0" y="530.0" font-size="13" fill="#4b8b3b" font-weight="700">приходит, т</text>
+<text x="1148.0" y="546.0" font-size="13" fill="#1b2733">вода танкерами</text>
+<text x="1148.0" y="562.0" font-size="13" fill="#1b2733">730 тыс.</text>
+<text x="1148.0" y="578.0" font-size="13" fill="#1b2733">товары 20</text>
+<text x="1148.0" y="594.0" font-size="13" fill="#1b2733">долив питья 17</text>
+<text x="1148.0" y="615.0" font-size="13" fill="#5b6b7a">ток 8 МВт</text>
+<rect x="1144.0" y="736.0" width="164.0" height="76.0" fill="#fbe3dc" stroke="none" stroke-width="1" rx="6"/>
+<text x="1150.0" y="753.0" font-size="13" fill="#b5362b">не пришли танкеры.</text>
+<text x="1150.0" y="769.0" font-size="13" fill="#b5362b">Через 3,1 сут</text>
+<text x="1150.0" y="785.0" font-size="13" fill="#b5362b">кончатся запасы воды</text>
+<text x="1150.0" y="801.0" font-size="13" fill="#b5362b">кораблям</text>
+<rect x="1321.0" y="420.0" width="176.0" height="400.0" fill="#fff" stroke="#1b2733" stroke-width="1.4" rx="8"/>
+<circle cx="1339.0" cy="440.0" r="11" fill="#1b2733"/>
+<text x="1339.0" y="445.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">8</text>
+<text x="1357.0" y="445.0" font-size="15" fill="#1b2733" font-weight="700">Верфь и заводы</text>
+<text x="1331.0" y="474.0" font-size="14" fill="#1b2733">живут 14 тыс.</text>
+<rect x="1331.0" y="479.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="1331.0" y="479.0" width="2.2" height="5.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="2"/>
+<text x="1331.0" y="502.0" font-size="14" fill="#1b2733">работают 47 тыс.</text>
+<rect x="1331.0" y="507.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="1331.0" y="507.0" width="7.5" height="5.0" fill="#c0793a" stroke="none" stroke-width="1" rx="2"/>
+<text x="1331.0" y="530.0" font-size="13" fill="#4b8b3b" font-weight="700">приходит, т</text>
+<text x="1331.0" y="546.0" font-size="13" fill="#1b2733">металл 1 586</text>
+<text x="1331.0" y="562.0" font-size="13" fill="#1b2733">детали 219</text>
+<text x="1331.0" y="578.0" font-size="13" fill="#1b2733">титановый сплав 84</text>
+<text x="1331.0" y="599.0" font-size="13" fill="#8a6d3b" font-weight="700">уходит, т</text>
+<text x="1331.0" y="615.0" font-size="13" fill="#1b2733">корпуса 1 442</text>
+<text x="1331.0" y="636.0" font-size="13" fill="#5b6b7a">ток 238 МВт</text>
+<rect x="1327.0" y="720.0" width="164.0" height="92.0" fill="#fbe3dc" stroke="none" stroke-width="1" rx="6"/>
+<text x="1333.0" y="737.0" font-size="13" fill="#b5362b">не пришла лодка со</text>
+<text x="1333.0" y="753.0" font-size="13" fill="#b5362b">сплавом из «Купола».</text>
+<text x="1333.0" y="769.0" font-size="13" fill="#b5362b">Через 47 ч кончатся</text>
+<text x="1333.0" y="785.0" font-size="13" fill="#b5362b">запасы титанового</text>
+<text x="1333.0" y="801.0" font-size="13" fill="#b5362b">сплава</text>
+<rect x="1504.0" y="420.0" width="176.0" height="400.0" fill="#fff" stroke="#1b2733" stroke-width="1.4" rx="8"/>
+<circle cx="1522.0" cy="440.0" r="11" fill="#1b2733"/>
+<text x="1522.0" y="445.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">9</text>
+<text x="1540.0" y="445.0" font-size="15" fill="#1b2733" font-weight="700">Запас</text>
+<text x="1514.0" y="474.0" font-size="14" fill="#1b2733">живут 1,5 тыс.</text>
+<rect x="1514.0" y="479.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="1514.0" y="479.0" width="2.0" height="5.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="2"/>
+<text x="1514.0" y="502.0" font-size="14" fill="#1b2733">работают 11 тыс.</text>
+<rect x="1514.0" y="507.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="1514.0" y="507.0" width="2.0" height="5.0" fill="#c0793a" stroke="none" stroke-width="1" rx="2"/>
+<text x="1514.0" y="530.0" font-size="13" fill="#4b8b3b" font-weight="700">приходит, т</text>
+<text x="1514.0" y="546.0" font-size="13" fill="#1b2733">товары 7,0</text>
+<text x="1514.0" y="562.0" font-size="13" fill="#1b2733">долив питья 6,0</text>
+<text x="1514.0" y="578.0" font-size="13" fill="#1b2733">еда 2,0</text>
+<text x="1514.0" y="599.0" font-size="13" fill="#5b6b7a">ток 3 МВт</text>
+<rect x="1687.0" y="420.0" width="176.0" height="400.0" fill="#fff" stroke="#1b2733" stroke-width="1.4" rx="8"/>
+<circle cx="1705.0" cy="440.0" r="11" fill="#1b2733"/>
+<text x="1705.0" y="445.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">10</text>
+<text x="1723.0" y="445.0" font-size="15" fill="#1b2733" font-weight="700">Энергия</text>
+<text x="1697.0" y="474.0" font-size="14" fill="#1b2733">живут 4,0 тыс.</text>
+<rect x="1697.0" y="479.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="1697.0" y="479.0" width="2.0" height="5.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="2"/>
+<text x="1697.0" y="502.0" font-size="14" fill="#1b2733">работают 26 тыс.</text>
+<rect x="1697.0" y="507.0" width="156.0" height="5.0" fill="#eceae4" stroke="none" stroke-width="1" rx="2"/>
+<rect x="1697.0" y="507.0" width="4.2" height="5.0" fill="#c0793a" stroke="none" stroke-width="1" rx="2"/>
+<text x="1697.0" y="530.0" font-size="13" fill="#4b8b3b" font-weight="700">приходит, т</text>
+<text x="1697.0" y="546.0" font-size="13" fill="#1b2733">товары 20</text>
+<text x="1697.0" y="562.0" font-size="13" fill="#1b2733">долив питья 17</text>
+<text x="1697.0" y="578.0" font-size="13" fill="#1b2733">еда 7,0</text>
+<text x="1697.0" y="599.0" font-size="13" fill="#5b6b7a">ток 8 МВт</text>
+<rect x="1693.0" y="752.0" width="164.0" height="60.0" fill="#fbe3dc" stroke="none" stroke-width="1" rx="6"/>
+<text x="1699.0" y="769.0" font-size="13" fill="#b5362b">отказало одно плечо:</text>
+<text x="1699.0" y="785.0" font-size="13" fill="#b5362b">ничего: второе держит</text>
+<text x="1699.0" y="801.0" font-size="13" fill="#b5362b">всё</text>
+<rect x="40.0" y="840.0" width="1820.0" height="120.0" fill="#fdf8ea" stroke="#b98a1a" stroke-width="1.6" rx="10"/>
+<text x="62.0" y="872.0" font-size="19" fill="#1b2733" font-weight="700">Что видно</text>
+<text x="62.0" y="900.0" font-size="15" fill="#1b2733">Живут в носовой трети: 98,6 % людей на шестнадцати километрах. Дальше к корме идёт работа без домов.</text>
+<text x="62.0" y="921.0" font-size="15" fill="#1b2733">За час игры человек застанет беду там, где запас от четырёх до двенадцати часов: вода у места гиганта (6 ч), вода у пирсов (10 ч), стоки нижнего города (12 ч).</text>
+<text x="62.0" y="942.0" font-size="15" fill="#1b2733">Отслужившие вещи, 14 тыс. т в сутки, пока никуда не уходят: ни одна страница станции не говорит, куда их везут.</text>
+</svg>

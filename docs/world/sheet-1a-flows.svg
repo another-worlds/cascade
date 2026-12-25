@@ -3,49 +3,49 @@
 <text x="40" y="42" font-size="26" fill="#1b2733" font-weight="700">Лист 1а. Все места и рейсы за обычные сутки</text>
 <text x="40" y="68" font-size="15" fill="#5b6b7a">Среднее по двенадцати мирам, по 60 суток каждый. Толщина стрелки растёт с тоннами, цвет показывает груз. Числа из world.json и run.json.</text>
 <path d="M290 385L532.7 385.0" stroke="#8a6d3b" stroke-width="17.3" fill="none" opacity=".75"/><path d="M560 385L532.7 399.6L532.7 370.4Z" fill="#8a6d3b" opacity=".9"/>
-<text x="425" y="350" font-size="14" fill="#8a6d3b" font-weight="700" text-anchor="middle">кассеты прибывшие 1,79 млн т</text>
-<text x="425" y="367" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 9,0, гигант</text>
+<text x="425" y="350" font-size="14" fill="#8a6d3b" font-weight="700" text-anchor="middle">кассеты прибывшие 1,83 млн т</text>
+<text x="425" y="367" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 9,2, гигант</text>
 <path d="M560 465L317.2 465.0" stroke="#8a6d3b" stroke-width="17.2" fill="none" opacity=".75"/><path d="M290 465L317.2 450.4L317.2 479.6Z" fill="#8a6d3b" opacity=".9"/>
-<text x="425" y="502" font-size="14" fill="#8a6d3b" font-weight="700" text-anchor="middle">кассеты на отправку 1,73 млн т</text>
-<text x="425" y="519" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 9,1, гигант</text>
-<path d="M1300 180L984.0 310.1" stroke="#2f7fb8" stroke-width="15.9" fill="none" opacity=".75"/><path d="M960 320L978.6 297.2L989.3 323.0Z" fill="#2f7fb8" opacity=".9"/>
-<text x="1085" y="170" font-size="14" fill="#2f7fb8" font-weight="700" text-anchor="middle">вода 716 тыс. т, металл 1,4 тыс. т</text>
+<text x="425" y="502" font-size="14" fill="#8a6d3b" font-weight="700" text-anchor="middle">кассеты на отправку 1,77 млн т</text>
+<text x="425" y="519" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 9,2, гигант</text>
+<path d="M1300 180L984.0 310.1" stroke="#2f7fb8" stroke-width="15.9" fill="none" opacity=".75"/><path d="M960 320L978.7 297.2L989.3 323.0Z" fill="#2f7fb8" opacity=".9"/>
+<text x="1085" y="170" font-size="14" fill="#2f7fb8" font-weight="700" text-anchor="middle">вода 729 тыс. т, металл 1,3 тыс. т</text>
 <text x="1085" y="187" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 5,3, танкер и фидер</text>
-<path d="M960 380L1287.2 254.9" stroke="#8a6d3b" stroke-width="3.7" fill="none" opacity=".75"/><path d="M1300 250L1290.0 262.2L1284.5 247.6Z" fill="#8a6d3b" opacity=".9"/>
-<text x="1190" y="335" font-size="14" fill="#8a6d3b" font-weight="700" text-anchor="middle">товары 178 т</text>
+<path d="M960 380L1287.2 254.9" stroke="#8a6d3b" stroke-width="3.7" fill="none" opacity=".75"/><path d="M1300 250L1290.0 262.2L1284.4 247.6Z" fill="#8a6d3b" opacity=".9"/>
+<text x="1190" y="335" font-size="14" fill="#8a6d3b" font-weight="700" text-anchor="middle">товары 182 т</text>
 <text x="1190" y="352" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 0,2, фидер</text>
 <path d="M1180 590L975.1 506.2" stroke="#7a4f9a" stroke-width="6.4" fill="none" opacity=".75"/><path d="M960 500L978.6 497.7L971.7 514.7Z" fill="#7a4f9a" opacity=".9"/>
-<text x="1120" y="455" font-size="14" fill="#7a4f9a" font-weight="700" text-anchor="middle">металл 746 т</text>
-<text x="1120" y="472" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 159, лодка</text>
+<text x="1120" y="455" font-size="14" fill="#7a4f9a" font-weight="700" text-anchor="middle">металл 743 т</text>
+<text x="1120" y="472" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 160, лодка</text>
 <path d="M960 560L1168.9 645.5" stroke="#8a6d3b" stroke-width="2.0" fill="none" opacity=".75"/><path d="M1180 650L1166.2 651.9L1171.5 639.0Z" fill="#8a6d3b" opacity=".9"/>
-<text x="1050" y="655" font-size="14" fill="#8a6d3b" font-weight="700" text-anchor="middle">товары 5,4 т</text>
-<text x="1050" y="672" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 0,8, лодка</text>
+<text x="1050" y="655" font-size="14" fill="#8a6d3b" font-weight="700" text-anchor="middle">товары 3,3 т</text>
+<text x="1050" y="672" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 0,5, лодка</text>
 <path d="M1470 520L1470.0 324.4" stroke="#7a4f9a" stroke-width="4.4" fill="none" opacity=".75"/><path d="M1470 310L1478.2 324.4L1461.8 324.4Z" fill="#7a4f9a" opacity=".9"/>
 <text x="1484" y="400" font-size="14" fill="#7a4f9a" font-weight="700" text-anchor="start">детали 219 т</text>
 <text x="1484" y="417" font-size="14" fill="#5b6b7a" text-anchor="start">рейсов в сутки 43, лодка</text>
-<path d="M1390 310L1390.0 507.9" stroke="#2f7fb8" stroke-width="2.1" fill="none" opacity=".75"/><path d="M1390 520L1383.0 507.9L1397.0 507.9Z" fill="#2f7fb8" opacity=".9"/>
-<text x="1378" y="480" font-size="14" fill="#2f7fb8" font-weight="700" text-anchor="end">вода 60 т</text>
-<text x="1378" y="497" font-size="14" fill="#5b6b7a" text-anchor="end">рейсов в сутки 8,6, лодка</text>
+<path d="M1390 310L1390.0 507.8" stroke="#2f7fb8" stroke-width="2.2" fill="none" opacity=".75"/><path d="M1390 520L1382.9 507.8L1397.1 507.8Z" fill="#2f7fb8" opacity=".9"/>
+<text x="1378" y="480" font-size="14" fill="#2f7fb8" font-weight="700" text-anchor="end">вода 65 т</text>
+<text x="1378" y="497" font-size="14" fill="#5b6b7a" text-anchor="end">рейсов в сутки 9,3, лодка</text>
 <path d="M610 600L610.0 782.0" stroke="#8a6d3b" stroke-width="8.0" fill="none" opacity=".75"/><path d="M610 800L600.0 782.0L620.0 782.0Z" fill="#8a6d3b" opacity=".9"/>
 <text x="595" y="690" font-size="14" fill="#8a6d3b" font-weight="700" text-anchor="end">товары 3,4 тыс. т</text>
 <text x="595" y="707" font-size="14" fill="#5b6b7a" text-anchor="end">рейсов в сутки 3,3, фидер</text>
 <path d="M690 800L690.0 615.4" stroke="#7a4f9a" stroke-width="5.4" fill="none" opacity=".75"/><path d="M690 600L698.7 615.4L681.3 615.4Z" fill="#7a4f9a" opacity=".9"/>
-<text x="702" y="700" font-size="14" fill="#7a4f9a" font-weight="700" text-anchor="start">детали 550 т</text>
+<text x="702" y="700" font-size="14" fill="#7a4f9a" font-weight="700" text-anchor="start">детали 542 т</text>
 <text x="702" y="717" font-size="14" fill="#5b6b7a" text-anchor="start">рейсов в сутки 0,7, фидер</text>
 <path d="M890 600L926.0 780.2" stroke="#8a6d3b" stroke-width="10.2" fill="none" opacity=".75"/><path d="M930 800L915.2 782.4L936.9 778.1Z" fill="#8a6d3b" opacity=".9"/>
 <text x="925" y="735" font-size="14" fill="#8a6d3b" font-weight="700" text-anchor="start">товары 15 тыс. т</text>
 <text x="925" y="752" font-size="14" fill="#5b6b7a" text-anchor="start">рейсов в сутки 14, фидер</text>
 <path d="M860 800L814.4 617.5" stroke="#4b8b3b" stroke-width="8.0" fill="none" opacity=".75"/><path d="M810 600L824.1 615.1L804.7 619.9Z" fill="#4b8b3b" opacity=".9"/>
-<text x="822" y="640" font-size="14" fill="#4b8b3b" font-weight="700" text-anchor="end">еда 3,5 тыс. т</text>
-<text x="822" y="657" font-size="14" fill="#5b6b7a" text-anchor="end">рейсов в сутки 3,3, фидер</text>
+<text x="822" y="640" font-size="14" fill="#4b8b3b" font-weight="700" text-anchor="end">еда 3,4 тыс. т</text>
+<text x="822" y="657" font-size="14" fill="#5b6b7a" text-anchor="end">рейсов в сутки 3,4, фидер</text>
 <path d="M430 900L478.9 900.0" stroke="#a4552d" stroke-width="11.1" fill="none" opacity=".75"/><path d="M500 900L478.9 911.5L478.9 888.5Z" fill="#a4552d" opacity=".9"/>
 <text x="330" y="800" font-size="14" fill="#a4552d" font-weight="700" text-anchor="middle">бедная руда 27 тыс. т</text>
-<text x="330" y="817" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 8,5, баржа</text>
+<text x="330" y="817" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 9,3, баржа</text>
 <path d="M850 860L816.2 860.0" stroke="#4b8b3b" stroke-width="6.2" fill="none" opacity=".75"/><path d="M800 860L816.2 850.9L816.2 869.1Z" fill="#4b8b3b" opacity=".9"/>
-<text x="700" y="1034" font-size="14" fill="#4b8b3b" font-weight="700" text-anchor="middle">еда 1,0 тыс. т, лекарства 3,4 т</text>
-<text x="700" y="1051" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 3,6, каботажник</text>
+<text x="700" y="1034" font-size="14" fill="#4b8b3b" font-weight="700" text-anchor="middle">еда 995 т, лекарства 3,3 т</text>
+<text x="700" y="1051" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 3,4, каботажник</text>
 <path d="M800 950L835.1 950.0" stroke="#7a4f9a" stroke-width="4.9" fill="none" opacity=".75"/><path d="M850 950L835.1 958.5L835.1 941.5Z" fill="#7a4f9a" opacity=".9"/>
-<text x="990" y="1034" font-size="14" fill="#7a4f9a" font-weight="700" text-anchor="middle">детали 335 т, батареи 84 т</text>
+<text x="990" y="1034" font-size="14" fill="#7a4f9a" font-weight="700" text-anchor="middle">детали 336 т, батареи 84 т</text>
 <text x="990" y="1051" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 2,4, каботажник</text>
 <rect x="40" y="330" width="250" height="190" rx="8" fill="#ffffff" stroke="#1b2733" stroke-width="1.6"/>
 <text x="56" y="360" font-size="20" fill="#1b2733" font-weight="700">Другие системы</text>
@@ -56,17 +56,17 @@
 <rect x="560" y="250" width="400" height="350" rx="8" fill="#ffffff" stroke="#1b2733" stroke-width="1.6"/>
 <text x="576" y="280" font-size="20" fill="#1b2733" font-weight="700">Станция «Ворота»</text>
 <text x="576" y="301" font-size="14" fill="#5b6b7a">2,5 млн чел. · 405 км над городом</text>
-<text x="576" y="330" font-size="15" fill="#1b2733">сортирует 1,79 млн т кассет в сутки</text>
-<text x="576" y="352" font-size="15" fill="#1b2733">наливает кораблям 698 тыс. т воды</text>
+<text x="576" y="330" font-size="15" fill="#1b2733">сортирует 1,82 млн т кассет в сутки</text>
+<text x="576" y="352" font-size="15" fill="#1b2733">наливает кораблям 710 тыс. т воды</text>
 <text x="576" y="374" font-size="15" fill="#1b2733">строит 1,4 тыс. т корпусов: гигант за 69 суток</text>
-<text x="576" y="396" font-size="15" fill="#1b2733">кормит себя на 18 %, остальную еду везут</text>
+<text x="576" y="396" font-size="15" fill="#1b2733">кормит себя на 19 %, остальную еду везут</text>
 <text x="576" y="418" font-size="15" fill="#1b2733">вода: шаров хватает на 3,3 суток</text>
 <text x="576" y="440" font-size="15" fill="#1b2733">ток: 22 ГВт, занято меньше трети</text>
 <rect x="1300" y="60" width="380" height="250" rx="8" fill="#ffffff" stroke="#1b2733" stroke-width="1.6"/>
 <text x="1316" y="90" font-size="20" fill="#1b2733" font-weight="700">«Архипелаг», пояс у Луны</text>
 <text x="1316" y="111" font-size="14" fill="#5b6b7a">35 000 чел. · десять связок островов</text>
-<text x="1316" y="140" font-size="15" fill="#1b2733">режет 1,13 млн т льда с камнем в сутки</text>
-<text x="1316" y="162" font-size="15" fill="#1b2733">даёт 757 тыс. т воды</text>
+<text x="1316" y="140" font-size="15" fill="#1b2733">режет 1,15 млн т льда с камнем в сутки</text>
+<text x="1316" y="162" font-size="15" fill="#1b2733">даёт 766 тыс. т воды</text>
 <text x="1316" y="184" font-size="15" fill="#1b2733">сепаратор: 1,8 тыс. т металла</text>
 <text x="1316" y="206" font-size="15" fill="#1b2733">ток: 9,2 ГВт, почти весь на плавку льда</text>
 <rect x="1180" y="520" width="500" height="430" rx="8" fill="#ffffff" stroke="#1b2733" stroke-width="1.6"/>
@@ -76,12 +76,12 @@
 <text x="516" y="830" font-size="20" fill="#1b2733" font-weight="700">Город Каскад</text>
 <text x="516" y="851" font-size="14" fill="#5b6b7a">671 000 чел.</text>
 <text x="516" y="880" font-size="15" fill="#1b2733">детали: 909 т в сутки</text>
-<text x="516" y="902" font-size="15" fill="#1b2733">батареи: 144 т</text>
+<text x="516" y="902" font-size="15" fill="#1b2733">батареи: 145 т</text>
 <text x="516" y="924" font-size="15" fill="#1b2733">вода из моря, не из пояса</text>
 <text x="516" y="946" font-size="15" fill="#1b2733">ток: 6,6 ГВт, занята треть</text>
 <rect x="850" y="800" width="280" height="210" rx="8" fill="none" stroke="#1b2733" stroke-width="1.6" stroke-dasharray="10 8"/>
 <text x="866" y="830" font-size="20" fill="#1b2733" font-weight="700">Планета за кадром</text>
-<text x="866" y="851" font-size="14" fill="#5b6b7a">2,8 млн чел. · не показываем</text>
+<text x="866" y="851" font-size="14" fill="#5b6b7a">людей и поля не показываем</text>
 <text x="866" y="880" font-size="15" fill="#1b2733">видно только поток:</text>
 <text x="866" y="902" font-size="15" fill="#1b2733">что ушло вниз и что пришло</text>
 <rect x="200" y="830" width="230" height="150" rx="8" fill="#ffffff" stroke="#1b2733" stroke-width="1.6"/>
@@ -102,31 +102,31 @@
 <circle cx="1114" cy="920" r="14" fill="#d9822b"/>
 <text x="1114" y="926" font-size="17" fill="#fff" font-weight="700" text-anchor="middle">5</text>
 <path d="M1270 846L1430 796" stroke="#a4552d" stroke-width="6.4" opacity=".55"/>
-<text x="1346.8" y="814.4" font-size="12" fill="#5b6b7a" text-anchor="middle">1,6 тыс.</text>
-<path d="M1270 746L1430 796" stroke="#a4552d" stroke-width="5.1" opacity=".55"/>
-<text x="1346.8" y="762.4" font-size="12" fill="#5b6b7a" text-anchor="middle">335</text>
+<text x="1346.8" y="814.4" font-size="12" fill="#5b6b7a" text-anchor="middle">1,5 тыс.</text>
+<path d="M1270 746L1430 796" stroke="#a4552d" stroke-width="5.0" opacity=".55"/>
+<text x="1346.8" y="762.4" font-size="12" fill="#5b6b7a" text-anchor="middle">333</text>
 <path d="M1430 804L1430 694" stroke="#7a4f9a" stroke-width="6.0" opacity=".55"/>
-<text x="1430" y="754.8000000000001" font-size="12" fill="#5b6b7a" text-anchor="middle">973</text>
+<text x="1430" y="754.8000000000001" font-size="12" fill="#5b6b7a" text-anchor="middle">969</text>
 <path d="M1430 804L1590 854" stroke="#7a4f9a" stroke-width="2.9" opacity=".55"/>
-<text x="1506.8" y="831.6" font-size="12" fill="#5b6b7a" text-anchor="middle">28</text>
+<text x="1506.8" y="831.6" font-size="12" fill="#5b6b7a" text-anchor="middle">29</text>
 <path d="M1430 694L1590 854" stroke="#7a4f9a" stroke-width="4.3" opacity=".55"/>
-<text x="1506.8" y="774.4" font-size="12" fill="#5b6b7a" text-anchor="middle">142</text>
+<text x="1506.8" y="774.4" font-size="12" fill="#5b6b7a" text-anchor="middle">141</text>
 <path d="M1590 909L1590 854" stroke="#a4552d" stroke-width="4.9" opacity=".55"/>
-<text x="1590" y="886.2" font-size="12" fill="#5b6b7a" text-anchor="middle">297</text>
+<text x="1590" y="886.2" font-size="12" fill="#5b6b7a" text-anchor="middle">294</text>
 <path d="M1590 846L1430 686" stroke="#7a4f9a" stroke-width="4.9" opacity=".55"/>
-<text x="1513.2" y="761.6" font-size="12" fill="#5b6b7a" text-anchor="middle">290</text>
+<text x="1513.2" y="761.6" font-size="12" fill="#5b6b7a" text-anchor="middle">288</text>
 <path d="M1590 634L1430 694" stroke="#2f7fb8" stroke-width="6.0" opacity=".55"/>
 <text x="1513.2" y="666.4" font-size="12" fill="#5b6b7a" text-anchor="middle">1,0 тыс.</text>
 <path d="M1590 626L1270 646" stroke="#2f7fb8" stroke-width="4.8" opacity=".55"/>
-<text x="1436.4" y="628" font-size="12" fill="#5b6b7a" text-anchor="middle">240</text>
-<path d="M1430 686L1270 646" stroke="#2f7fb8" stroke-width="5.2" opacity=".55"/>
-<text x="1353.2" y="659.1999999999999" font-size="12" fill="#5b6b7a" text-anchor="middle">405</text>
+<text x="1436.4" y="628" font-size="12" fill="#5b6b7a" text-anchor="middle">239</text>
+<path d="M1430 686L1270 646" stroke="#2f7fb8" stroke-width="5.3" opacity=".55"/>
+<text x="1353.2" y="659.1999999999999" font-size="12" fill="#5b6b7a" text-anchor="middle">424</text>
 <path d="M1270 654L1430 694" stroke="#4b8b3b" stroke-width="4.9" opacity=".55"/>
-<text x="1346.8" y="676.8000000000001" font-size="12" fill="#5b6b7a" text-anchor="middle">286</text>
+<text x="1346.8" y="676.8000000000001" font-size="12" fill="#5b6b7a" text-anchor="middle">295</text>
 <path d="M1590 626L1430 796" stroke="#2f7fb8" stroke-width="3.4" opacity=".55"/>
-<text x="1513.2" y="700" font-size="12" fill="#5b6b7a" text-anchor="middle">48</text>
+<text x="1513.2" y="700" font-size="12" fill="#5b6b7a" text-anchor="middle">50</text>
 <path d="M1430 686L1430 796" stroke="#2f7fb8" stroke-width="3.8" opacity=".55"/>
-<text x="1430" y="731.1999999999999" font-size="12" fill="#5b6b7a" text-anchor="middle">80</text>
+<text x="1430" y="731.1999999999999" font-size="12" fill="#5b6b7a" text-anchor="middle">77</text>
 <path d="M1590 846L1430 901" stroke="#a4552d" stroke-width="1.2" opacity=".55"/>
 <text x="1513.2" y="864.8" font-size="12" fill="#5b6b7a" text-anchor="middle">1,4</text>
 <rect x="1216" y="836" width="108" height="28" rx="5" fill="#eef2f5" stroke="#5b6b7a"/>
@@ -149,6 +149,6 @@
 <text x="1430" y="910" font-size="14" fill="#1b2733" text-anchor="middle">Кордон</text>
 <rect x="1536" y="706" width="108" height="28" rx="5" fill="#eef2f5" stroke="#5b6b7a"/>
 <text x="1590" y="725" font-size="14" fill="#1b2733" text-anchor="middle">Перевал</text>
-<text x="40" y="1072" font-size="16" fill="#1b2733" font-weight="700">Мир держат три танкера: 716 тыс. т воды в сутки. Встанут все, и через трое суток гигантам нечего налить.</text>
+<text x="40" y="1072" font-size="16" fill="#1b2733" font-weight="700">Мир держат три танкера: 729 тыс. т воды в сутки. Встанут все, и через трое суток гигантам нечего налить.</text>
 <text x="40" y="1096" font-size="15" fill="#5b6b7a">Синее вода · коричневое кассеты и товары · зелёное еда · лиловое металл, детали, батареи · рыжее руда. На Луне подписаны тонны в сутки. Оранжевые номера: места, где будут играть.</text>
 </svg>

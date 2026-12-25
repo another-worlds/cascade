@@ -99,6 +99,8 @@ export class World {
     if (!this.ways) { this.ways = new Map(); for (const f of this.d.fleets) for (const m of this.menu(f)) for (const x of m.goods) { const k = m.b.id + ':' + x.g; (this.ways.get(k) || this.ways.set(k, new Set()).get(k)).add(m.a); } }
     return [...(this.ways.get(s.id + ':' + g) || [])];
   }
+  /** The open cut of power that this place lives under: its own or that of its network. */
+  cutOf(s) { const at = s.gens.length ? s : Object.values(this.P).find(p => p.power?.grid); return at ? this.open.get(`dark:${at.id}`) || null : null; }
   /** Who waits for the good that this place makes: the shortage that makes a crew hurry. */
   asks(s, g, deep = 0) {
     const own = this.open.get(`low:${s.id}:${g}`); if (own) return own;
@@ -109,7 +111,7 @@ export class World {
   why(s, g, seen = new Set()) {
     if (seen.has(s.id)) return null; seen.add(s.id);
     const hit = k => this.open.get(k) || (this.ended.get(k)?.t > this.t - this.d.rules.echo_h ? this.ended.get(k).id : null);
-    const at = p => { const y0 = hit(`closed:${p.id}`) || hit(`taken:${p.id}`); if (y0) return y0; const all = p.lines.reduce((a, l) => a + (l.out[g] || 0) * l.t_day, 0); for (const l of p.lines) if ((l.out[g] || 0) * l.t_day > all * 0.25) { const x = hit(`stop:${p.id}:${l.id}`); if (x) return x; } for (const x of p.gens) { const y = hit(`gen:${p.id}:${x.id}`); if (y && p.lines.some(l => l.out[g])) return y; } return null; };
+    const at = p => { const y0 = hit(`closed:${p.id}`) || hit(`taken:${p.id}`); if (y0) return y0; const all = p.lines.reduce((a, l) => a + (l.out[g] || 0) * l.t_day, 0); for (const l of p.lines) if ((l.out[g] || 0) * l.t_day > all * 0.25) { const x = hit(`stop:${p.id}:${l.id}`); if (x) return x; } for (const x of p.gens) { const y = hit(`gen:${p.id}:${x.id}`); if (y && p.lines.some(l => l.out[g])) return y; } if (!p.gens.length && p.lines.some(l => l.out[g] && this.grid?.f[l.shed ?? 0] < 0.7)) return this.cutOf(p); return null; };
     let x = null; for (const p of [s, ...this.sources(s, g)]) if ((x = hit(`closed:${p.id}`) || hit(`taken:${p.id}`))) return x;
     if ((x = hit(`late:${s.id}:${g}`) || at(s))) return x;
     for (const l of s.loops) if (l.good === g && (x = hit(`loop:${s.id}:${l.id}`))) return x;
@@ -169,16 +171,16 @@ export class World {
       this.mend(s, l, h); l.did = 0; if (!l.ok || s.taken) { l.avg = (l.avg ?? 1) * (1 - h / 24); continue; }
       // how hard it is pushed: a full store slows it, an empty one makes people hurry
       const out = l.main || Object.keys(l.out)[0], fill = s.cap[out] ? s.stock[out] / s.cap[out] : 0;
-      const goal = l.steady ? 1 : fill > 0.9 ? 0.15 : l.hold ? l.hold : fill > 0.7 ? 1 - (fill - 0.7) * 4.2 : fill < 0.3 ? l.most ?? R.push : 1; // l.most: a foreman who does not want to hurry, l.hold: one who drives it whatever the store says (outpost.mjs)
+      const goal = l.steady ? 1 : fill > 0.9 ? 0.15 : l.hold ? l.hold : (l.can ?? 1) < 0.5 ? 1 : fill > 0.7 ? 1 - (fill - 0.7) * 4.2 : fill < 0.3 ? l.most ?? R.push : 1; // l.most: a foreman who does not want to hurry, l.hold: one who drives it whatever the store says (outpost.mjs)
       l.run += (goal - l.run) * Math.min(1, h / R.crew_h);
       const pk = `push:${s.id}:${l.id}`;
       if (l.run > 1.1 && !this.open.has(pk)) this.say('работа через силу', s.id, `${s.name}: «${l.name}» идёт на ${Math.round(l.run * 100)} % от нормы`, { key: pk, good: out, cause: this.asks(s, out) });
       if (l.run < 1.04) this.open.delete(pk);
-      const need = l.mw * l.run * work; asked += need; if (onNet) grid.by[l.shed ?? 0] += need; const pw = onNet ? grid.f[l.shed ?? 0] : need > 0 ? clamp(left / need, 0, 1) : 1; left -= need * pw;
+      const full = l.mw * l.run * work, need = full * (l.can ?? 1); asked += need; if (onNet) grid.by[l.shed ?? 0] += need; const pw = onNet ? grid.f[l.shed ?? 0] : full > 0 ? clamp(left / (need || full), 0, 1) : 1; left -= need * pw; // a line asks for power only for the work it has material for
       const w = l.run * work * pw; l.due += l.t_day * T * day * w; let q = Math.floor(l.due), lack = null;
       for (const [g, k] of Object.entries(l.in)) { const can = Math.max(0, Math.floor((s.stock[g] - (this.goods[g].vital ? s.folk[g] : 0)) / k)); if (can < q) { q = can; lack = g; } } // the last day of water and food is for people
       for (const [g, k] of Object.entries(l.out)) { if (l.spill?.includes(g)) continue; const can = Math.floor((s.cap[g] - s.stock[g]) / k); if (can < q) { q = Math.max(0, can); lack = 'full'; } }
-      const base = l.t_day * T * day; l.due = Math.min(l.due - q, base * 2); l.did = q / Math.max(1, base);
+      const base = l.t_day * T * day; l.due = Math.min(l.due - q, base * 2); l.did = q / Math.max(1, base); if (!lack) l.can = 1; else if (w > 0) l.can = clamp(q / Math.max(1, base * w), 0, 1);
       let i = 0, o = 0;
       for (const [g, k] of Object.entries(l.in)) { const m = Math.round(q * k); const x = Math.min(m, s.stock[g]); s.stock[g] -= x; led.eaten[g] += x; i += x; }
       const outs = Object.entries(l.out); outs.forEach(([g, k]) => { if (l.flex?.[g]) k *= 1 + l.flex[g] * (1 - 2 * s.stock[g] / s.cap[g]); let m = Math.round(q * k); if (!l.dig) m = Math.min(m, i - o); if (l.spill?.includes(g)) m = Math.max(0, Math.min(m, s.cap[g] - s.stock[g])); s.stock[g] += m; o += m; (l.dig ? led.dug : led.made)[g] += m; });
@@ -186,6 +188,7 @@ export class World {
       l.sum = (l.sum || 0) + o; l.avg = (l.avg ?? 1) * (1 - h / 24) + l.did * h / 24;
       const k = `stop:${s.id}:${l.id}`, isOpen = this.open.has(k);
       if (!isOpen && l.avg < 0.35 && lack && lack !== 'full') this.say('линия встала', s.id, `${s.name}: «${l.name}» стоит, нет: ${this.goods[lack].name}`, { key: k, good: lack, cause: this.open.get(`low:${s.id}:${lack}`) || this.why(s, lack), people: s.people, data: { line: l.id } });
+      else if (!isOpen && l.avg < 0.35 && !lack && pw < 0.5) this.say('линия встала', s.id, `${s.name}: «${l.name}» стоит, нет тока`, { key: k, cause: this.cutOf(s), people: s.people, data: { line: l.id } });
       else if (isOpen && l.ok && l.avg > 0.6) this.close(k, 'линия пошла', s.id, `${s.name}: «${l.name}» снова в работе`);
       if (this.hazards && l.hazard !== 0) { const p = R.hazard_day * (l.hazard ?? 1) * day * (l.run > 1.05 ? R.push_risk : 1); if (this.r() < p) this.broke(s, l, l.run > 1.05 ? 'гнали сверх нормы' : R.accidents[Math.floor(this.r() * R.accidents.length)]); }
     }

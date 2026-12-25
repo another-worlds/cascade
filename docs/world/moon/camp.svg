@@ -122,11 +122,11 @@
 <text x="960.0" y="154.0" font-size="14" fill="#1b2733" font-weight="700">Приходит</text>
 <text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">вода 0,1 т, еда 0,0 т</text>
 <text x="960.0" y="176.0" font-size="14" fill="#1b2733" font-weight="700">Уходит</text>
-<text x="1052.0" y="176.0" font-size="14" fill="#5b6b7a">литиевая соль 203 т, медная руда 94 т</text>
+<text x="1052.0" y="176.0" font-size="14" fill="#5b6b7a">литиевая соль 202 т, медная руда 92 т</text>
 <text x="960.0" y="198.0" font-size="14" fill="#1b2733" font-weight="700">Машин</text>
-<text x="1052.0" y="198.0" font-size="14" fill="#5b6b7a">21: одна в 1,1 ч</text>
+<text x="1052.0" y="198.0" font-size="14" fill="#5b6b7a">21: одна в 1,2 ч</text>
 <text x="960.0" y="220.0" font-size="14" fill="#1b2733" font-weight="700">Работает</text>
-<text x="1052.0" y="220.0" font-size="14" fill="#5b6b7a">«Соляной пласт» 51 %, «Старая жила» 49 %</text>
+<text x="1052.0" y="220.0" font-size="14" fill="#5b6b7a">«Соляной пласт» 51 %, «Старая жила» 48 %</text>
 <text x="960.0" y="254.0" font-size="18" fill="#1b2733" font-weight="700">Без чего встанет раньше</text>
 <text x="960.0" y="278.0" font-size="14" fill="#1b2733" font-weight="700">вода</text>
 <text x="1110.0" y="278.0" font-size="14" fill="#5b6b7a">запас на 34 суток</text>
@@ -136,35 +136,41 @@
 <text x="960.0" y="358.0" font-size="14" fill="#1b2733" font-weight="700">Север: литиевая соль</text>
 <text x="1210.0" y="358.0" font-size="14" fill="#5b6b7a">100 % приходит отсюда, своего запаса на 22 ч</text>
 <text x="960.0" y="380.0" font-size="14" fill="#1b2733" font-weight="700">Север: медная руда</text>
-<text x="1210.0" y="380.0" font-size="14" fill="#5b6b7a">93 % приходит отсюда, своего запаса на 65 ч</text>
+<text x="1210.0" y="380.0" font-size="14" fill="#5b6b7a">92 % приходит отсюда, своего запаса на 65 ч</text>
 <text x="960.0" y="414.0" font-size="18" fill="#1b2733" font-weight="700">Что было за шестьдесят суток</text>
-<text x="960.0" y="438.0" font-size="14" fill="#1b2733">ничего: место тихое</text>
-<text x="960.0" y="471.0" font-size="18" fill="#1b2733" font-weight="700">Кто здесь по именам</text>
-<text x="960.0" y="495.0" font-size="14" fill="#b4561f" font-weight="700">1</text>
-<text x="984.0" y="495.0" font-size="13.5" fill="#1b2733" font-weight="700">Тётя Рут</text>
-<text x="1060.4" y="495.0" font-size="12.5" fill="#5b6b7a">кают-компания</text>
-<text x="960.0" y="514.0" font-size="14" fill="#b4561f" font-weight="700">2</text>
-<text x="984.0" y="514.0" font-size="13.5" fill="#1b2733" font-weight="700">Одноглазый Фин</text>
-<text x="1110.2" y="514.0" font-size="12.5" fill="#5b6b7a">кают-компания</text>
-<text x="960.0" y="533.0" font-size="14" fill="#b4561f" font-weight="700">3</text>
-<text x="984.0" y="533.0" font-size="13.5" fill="#1b2733" font-weight="700">Сёмка Весы</text>
-<text x="1077.0" y="533.0" font-size="12.5" fill="#5b6b7a">двор</text>
-<text x="960.0" y="552.0" font-size="14" fill="#b4561f" font-weight="700">4</text>
-<text x="984.0" y="552.0" font-size="13.5" fill="#1b2733" font-weight="700">Кузьма Рей</text>
-<text x="1077.0" y="552.0" font-size="12.5" fill="#5b6b7a">мастерская</text>
-<text x="960.0" y="571.0" font-size="14" fill="#b4561f" font-weight="700">5</text>
-<text x="984.0" y="571.0" font-size="13.5" fill="#1b2733" font-weight="700">Марфа Гейл</text>
-<text x="1077.0" y="571.0" font-size="12.5" fill="#5b6b7a">двор</text>
-<text x="1335.0" y="495.0" font-size="14" fill="#b4561f" font-weight="700">6</text>
-<text x="1359.0" y="495.0" font-size="13.5" fill="#1b2733" font-weight="700">Юрка Белый</text>
-<text x="1452.0" y="495.0" font-size="12.5" fill="#5b6b7a">двор</text>
-<text x="1335.0" y="514.0" font-size="14" fill="#b4561f" font-weight="700">7</text>
-<text x="1359.0" y="514.0" font-size="13.5" fill="#1b2733" font-weight="700">Гюнтер</text>
-<text x="1418.8" y="514.0" font-size="12.5" fill="#5b6b7a">двор</text>
-<text x="1335.0" y="533.0" font-size="14" fill="#b4561f" font-weight="700">8</text>
-<text x="1359.0" y="533.0" font-size="13.5" fill="#1b2733" font-weight="700">Осип Кельн</text>
-<text x="1452.0" y="533.0" font-size="12.5" fill="#5b6b7a">двор</text>
-<text x="1335.0" y="552.0" font-size="14" fill="#b4561f" font-weight="700">9</text>
-<text x="1359.0" y="552.0" font-size="13.5" fill="#1b2733" font-weight="700">Тоня Бур</text>
-<text x="1435.4" y="552.0" font-size="12.5" fill="#5b6b7a">двор</text>
+<text x="960.0" y="438.0" font-size="14" fill="#1b2733">поломка 3</text>
+<text x="960.0" y="459.0" font-size="14" fill="#1b2733" font-weight="700">16-е, 02:30</text>
+<text x="1060.0" y="459.0" font-size="14" fill="#5b6b7a">«Соляной пласт», остановка, ошибка смены</text>
+<text x="960.0" y="481.0" font-size="14" fill="#1b2733" font-weight="700">25-е, 20:45</text>
+<text x="1060.0" y="481.0" font-size="14" fill="#5b6b7a">«Старая жила», остановка, лопнул шланг</text>
+<text x="960.0" y="503.0" font-size="14" fill="#1b2733" font-weight="700">48-е, 16:00</text>
+<text x="1060.0" y="503.0" font-size="14" fill="#5b6b7a">«Соляной пласт», остановка, ударил груз</text>
+<text x="960.0" y="537.0" font-size="18" fill="#1b2733" font-weight="700">Кто здесь по именам</text>
+<text x="960.0" y="561.0" font-size="14" fill="#b4561f" font-weight="700">1</text>
+<text x="984.0" y="561.0" font-size="13.5" fill="#1b2733" font-weight="700">Тётя Рут</text>
+<text x="1060.4" y="561.0" font-size="12.5" fill="#5b6b7a">кают-компания</text>
+<text x="960.0" y="580.0" font-size="14" fill="#b4561f" font-weight="700">2</text>
+<text x="984.0" y="580.0" font-size="13.5" fill="#1b2733" font-weight="700">Одноглазый Фин</text>
+<text x="1110.2" y="580.0" font-size="12.5" fill="#5b6b7a">кают-компания</text>
+<text x="960.0" y="599.0" font-size="14" fill="#b4561f" font-weight="700">3</text>
+<text x="984.0" y="599.0" font-size="13.5" fill="#1b2733" font-weight="700">Сёмка Весы</text>
+<text x="1077.0" y="599.0" font-size="12.5" fill="#5b6b7a">двор</text>
+<text x="960.0" y="618.0" font-size="14" fill="#b4561f" font-weight="700">4</text>
+<text x="984.0" y="618.0" font-size="13.5" fill="#1b2733" font-weight="700">Кузьма Рей</text>
+<text x="1077.0" y="618.0" font-size="12.5" fill="#5b6b7a">мастерская</text>
+<text x="960.0" y="637.0" font-size="14" fill="#b4561f" font-weight="700">5</text>
+<text x="984.0" y="637.0" font-size="13.5" fill="#1b2733" font-weight="700">Марфа Гейл</text>
+<text x="1077.0" y="637.0" font-size="12.5" fill="#5b6b7a">двор</text>
+<text x="1335.0" y="561.0" font-size="14" fill="#b4561f" font-weight="700">6</text>
+<text x="1359.0" y="561.0" font-size="13.5" fill="#1b2733" font-weight="700">Юрка Белый</text>
+<text x="1452.0" y="561.0" font-size="12.5" fill="#5b6b7a">двор</text>
+<text x="1335.0" y="580.0" font-size="14" fill="#b4561f" font-weight="700">7</text>
+<text x="1359.0" y="580.0" font-size="13.5" fill="#1b2733" font-weight="700">Гюнтер</text>
+<text x="1418.8" y="580.0" font-size="12.5" fill="#5b6b7a">двор</text>
+<text x="1335.0" y="599.0" font-size="14" fill="#b4561f" font-weight="700">8</text>
+<text x="1359.0" y="599.0" font-size="13.5" fill="#1b2733" font-weight="700">Осип Кельн</text>
+<text x="1452.0" y="599.0" font-size="12.5" fill="#5b6b7a">двор</text>
+<text x="1335.0" y="618.0" font-size="14" fill="#b4561f" font-weight="700">9</text>
+<text x="1359.0" y="618.0" font-size="13.5" fill="#1b2733" font-weight="700">Тоня Бур</text>
+<text x="1435.4" y="618.0" font-size="12.5" fill="#5b6b7a">двор</text>
 </svg>
