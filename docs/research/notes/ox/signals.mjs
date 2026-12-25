@@ -6,7 +6,7 @@ const n = (x, d = 0) => (x < 0 ? '−' : '') + Math.abs(x).toFixed(d).replace('.
 const RM = 300e3, SB = 5.67e-8, SUN = 1361, V = 18; // radius of the Moon, speed on the road [game]
 const see = (a, b) => (Math.sqrt(2 * RM * a) + Math.sqrt(2 * RM * b)) / 1000, H = 3.2; // height of the roof [game]
 
-say('1. Горизонт, км');
+say('1. Горизонт гладкой Луны, км; в округе решают холмы, см. signal-bake.mjs');
 for (const [k, a] of [['мачта 50 м «Кордона» [догадка модели мира]', 50], ['мачта 26 м «Рудного-7»', 26], ['другой «Вол», глаз на крыше', H], ['багги «Ржавых», 1,8 м', 1.8], ['человек на ногах, 1,7 м', 1.7]]) say(`   ${k}: ${n(see(a, H), 1)}`);
 const meet = see(H, H); say(`   встречный «Вол» появляется за ${n(meet * 1000 / (2 * V))} с до встречи`);
 const ridge = (d1, d2, mast = 50) => mast - (mast - H) * d1 / (d1 + d2); say(`   гряда в 2 км от мачты 50 м закрывает «Вола» в 1 км за ней, если она не ниже ${n(ridge(2000, 1000) + 2000 * 1000 / 2 / RM * -1, 0)} м`);
@@ -20,6 +20,9 @@ for (const d of [-20, 5, 15, 30, 45, 60, 90]) say(`   солнце ${n(d)}°: з
 const lost = { true: 0, false: 0 }, at = { true: [], false: [] }; for (let m = 0; m < 60; m += 0.05) { const e = Math.PI * m / 60; for (const s of [true, false]) if (Math.abs(ground(e) - side(e, s)) < 10) { lost[s] += 0.05; at[s].push(m); } }
 const span = a => { const o = []; for (const x of a) (o.length && x - o.at(-1)[1] < 0.2) ? o.at(-1)[1] = x : o.push([x, x]); return o.map(([a, b]) => `${n(a, 1)}–${n(b, 1)}`).join(' и '); };
 say(`   сливается с землёй, разница меньше 10 К: борт на солнце ${n(lost.true, 1)} мин за день (${span(at.true)} мин от восхода), борт в тени ${n(lost.false, 1)} мин (${span(at.false)}); день 60 минут из ${DAY}`);
+
+const mass = 400, c = 500, rise = 40, watts = 3600; // kg of units and frame that warm up, J/(kg K) of metal, K that they may gain [guess]; heat of the machine on the road, see ox.mjs
+say(`   крышки радиатора закрыты: до перегрева ${n(mass * c * rise / watts / 60)} мин; борт при этом всё так же теплее ночной земли`);
 
 say('3. Что различит тепловизор с точкой 0,1 мрад [догадка], «Вол» спереди 3,0 м');
 for (const [k, c] of [['что-то есть', 1], ['грузовик, а не багги', 4], ['именно «Вол»', 6.4]]) say(`   ${k}: ${n(3.0 / (2 * c * 1e-4) / 1000, 1)} км`); // 1, 4 and 6.4 line pairs [src]
