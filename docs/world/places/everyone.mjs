@@ -19,7 +19,7 @@ export function trees(w) {
   const grow = e => ({ e, k: (kids.get(e.id) || []).map(grow) }), flat = t => [t.e, ...t.k.flatMap(flat)], roots = E.filter(e => !e.cause && kids.has(e.id)).map(grow);
   return roots.map(t => { const all = flat(t), d = all.filter(e => e.who); return { t, all, who: [...new Set(d.map(e => e.who))], at: [...new Set(all.map(e => e.at))] }; }).filter(x => x.who.length && x.all.some(e => e.t > 0)).sort((a, b) => b.who.length * 3 + b.at.length - a.who.length * 3 - a.at.length);
 }
-const small = w => { const t = trees(w); return { people: Object.keys(w.men).length, said: new Set(w.events.filter(e => e.t > 0 && e.who).map(e => e.who)).size, decisions: w.events.filter(e => e.t > 0 && e.kind === 'решение').length, three: t.filter(x => x.who.length >= 3).length, two: t.filter(x => x.who.length >= 2).length, best: t.slice(0, 4).map(x => [x.who.length, x.at.length, x.all.length]) }; };
+const small = w => { const t = trees(w); return { people: Object.keys(w.men).length, said: new Set(w.events.filter(e => e.t > 0 && e.who).map(e => e.who)).size, decisions: w.events.filter(e => e.t > 0 && e.kind === 'решение').length, three: t.filter(x => x.who.length >= 3).length, two: t.filter(x => x.who.length >= 2).length, best: t.slice(0, 4).map(x => [x.who.length, x.at.length, x.all.length]), tip: w.events.some(e => e.who === 'danila' && e.t > 0 && e.text.includes('называет Зейн час')), taken: t.some(x => x.all.some(e => e.who === 'danila' && e.t > 0 && e.text.includes('называет Зейн час')) && x.all.some(e => e.kind === 'захват' && e.t > 0)) }; };
 if (process.send && process.argv[1]?.endsWith('everyone.mjs')) process.on('message', s => process.send({ seed: s, ...small(live(s)) }, () => process.disconnect()));
 else if (process.argv[2] === 'find') { const r = await pool(fileURLToPath(import.meta.url), Array.from({ length: 40 }, (_, i) => i + 1)); r.sort((a, b) => b.three * 3 + b.two - a.three * 3 - a.two); fs.writeFileSync(here('everyone-find.json'), JSON.stringify(r) + '\n'); for (const x of r.slice(0, 8)) console.log(JSON.stringify(x)); console.log('mean of 40:', ['said', 'decisions', 'two', 'three'].map(k => k + ' ' + (r.reduce((a, x) => a + x[k], 0) / 40).toFixed(1)).join(', ')); }
 else if (process.argv[1]?.endsWith('everyone.mjs')) {
@@ -49,7 +49,7 @@ ${quiet.join(', ')}. У одних нет своего решения в мод�
 
 - Все события мира ${seed} лежат в \`everyone-events.json\`: у каждого \`cause\` это номер события, из-за которого оно случилось.
 - Другой мир: \`node docs/world/places/everyone.mjs 17\`. Поиск богатых миров: \`everyone.mjs find\`.
-- Повторяется ли история, проверяют на других зёрнах. Один мир это случай, а не правило.
+- Повторяется ли история, проверяют на других зёрнах. Цепочку с листа 10 я проверил: Данила продаёт час «Обоза» в ${R.filter(x => x.tip).length} мирах из ${R.length}, и в ${R.filter(x => x.taken).length} из них это доходит до захвата рудника. ${R.filter(x => x.taken).length >= R.filter(x => x.tip).length / 2 ? 'Это свойство мира.' : 'Значит, сам долг это правило, а захват из-за него случай: рассказывать можно, обещать нельзя.'}
 - Тим Морн, Мадам Зейн и Гоша Колесо в двух списках одни и те же люди: здесь каждый из них один.
 `);
   console.log('everyone.md: world', seed, T3.map(x => x.who.length + '/' + x.at.length).join(' '));
