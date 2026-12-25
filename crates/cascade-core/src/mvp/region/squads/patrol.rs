@@ -30,7 +30,8 @@ pub struct Patrol {
 
 impl World {
     pub(super) fn patrols_tick(&mut self, _dt: f64) {
-        if self.region.person.eyes.is_none() {
+        // They drive whether anybody looks or not, as the trucks do.
+        if !self.region.net.placed {
             return;
         }
         self.patrols_make();

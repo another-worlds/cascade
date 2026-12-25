@@ -77,10 +77,14 @@ pub struct CallsData {
     pub gap_s: f64,
     pub first_s: f64,
     pub per_km: f64,
-    /// Near the player, so many metres, it happens so many times oftener: one
-    /// place of `most` is kept for that.
-    pub near_m: f64,
-    pub near_k: f64,
+    /// What a truck has been through since it was looked after: every knock
+    /// and every raid makes the next break so much likelier, up to `worn` of
+    /// them; a dock tightens it up, and `dock` of it is left.
+    pub wear: f64,
+    pub worn: f64,
+    pub dock: f64,
+    /// How fast one gets there on the road, for the boards, m/s.
+    pub ride: f64,
     /// The mechanic of the garage has the rover ready after so long, and who
     /// she is.
     pub ready_s: f64,
@@ -137,6 +141,8 @@ pub struct Call {
     next: f64,
     /// When the garage is asked again.
     ask: f64,
+    /// Metres of road to it from every board that has it.
+    pub ways: BTreeMap<String, f64>,
     mark: String,
     since: f64,
     said: BTreeMap<String, f64>,
@@ -154,6 +160,8 @@ pub struct Calls {
     thanks: BTreeMap<String, (String, i64, String)>,
     /// Metres driven by each truck, and the last throw of the dice.
     odo: BTreeMap<String, f64>,
+    /// What each truck has been through (`CallsData::wear`).
+    worn: BTreeMap<String, f64>,
     n: u64,
     last: Option<f64>,
     seen: usize,
@@ -164,6 +172,15 @@ pub struct Calls {
     ready_at: Option<(String, f64)>,
     /// Seconds since the trucks were looked at.
     acc: f64,
+}
+
+impl Call {
+    /// Is it on the boards for whoever wants it? Not when the garage's man
+    /// drives there, not when it only waits for a part put out of it.
+    pub fn offered(&self) -> bool {
+        let up = self.man.as_ref().is_none_or(|m| m.act != "down");
+        self.leaves.is_none() && self.status != "garage" && !self.pulled && up
+    }
 }
 
 impl Calls {
@@ -299,35 +316,41 @@ impl World {
         }
     }
 
-    /// One throw for fifty metres of a truck.
-    fn calls_dice(&mut self, t: &super::net::NetTruck, n: i64) {
+    /// How likely this truck breaks on the next fifty metres. The road, the
+    /// load and what the machine has been through: never where the player is.
+    fn calls_chance(&self, t: &super::net::NetTruck) -> f64 {
         let g = &self.region.calls;
         let d = &g.data;
-        let rest = g.last.is_none_or(|x| self.t - x > d.gap_s);
-        let here = self.region.person.eyes.map(|e| self.region.geo.xz(e));
-        let near = |p: P2| here.is_some_and(|e| gap(e, p) < d.near_m);
-        let close = near(self.fleet_at(t.idx).0);
-        // Who looks for work finds some near by, and does not wait for it long.
-        let open = g.list.iter().any(|c| near(c.at) && c.status != "garage");
-        let most = d.most - usize::from(!close);
-        let wait = if close { open } else { !rest };
-        if g.list.len() >= most || wait || self.t < d.first_s {
-            return;
-        }
-        let often = if close { d.near_k } else { 1.0 };
         let Some(r) = self.region.roads.index(&t.road) else {
-            return;
+            return 0.0;
         };
         let r = &self.region.roads.list[r];
         // Out on the road only: in a gate or where roads meet there is no
         // shoulder to roll onto.
         if t.s < OPEN || t.s > r.len - OPEN {
-            return;
+            return 0.0;
         }
         let side = if r.class == "main" { 1.0 } else { d.side };
-        let load = if t.units > 0 { 1.0 } else { d.empty };
         let danger = 1.0 + d.danger * r.danger as f64;
-        let p = d.per_km * often * EVERY_M / 1000.0 * side * danger * load;
+        let cells = self.region.fleet.cars[t.idx].load.len().max(1);
+        let full = t.units as f64 / cells as f64;
+        let load = d.empty + (1.0 - d.empty) * full.min(1.0);
+        let worn = 1.0 + d.wear * g.worn.get(&t.id).copied().unwrap_or(0.0).min(d.worn);
+        d.per_km * EVERY_M / 1000.0 * side * danger * load * worn
+    }
+
+    /// One throw for fifty metres of a truck.
+    fn calls_dice(&mut self, t: &super::net::NetTruck, n: i64) {
+        let g = &self.region.calls;
+        let d = &g.data;
+        let rest = g.last.is_none_or(|x| self.t - x > d.gap_s);
+        if g.list.len() >= d.most || !rest || self.t < d.first_s {
+            return;
+        }
+        let p = self.calls_chance(t);
+        if p <= 0.0 {
+            return;
+        }
         let id =
             t.id.bytes()
                 .fold(7i64, |h, b| h * 31 % 100_003 + i64::from(b));
@@ -372,7 +395,11 @@ impl World {
         let far = garage.map_or(0.0, |p| gap(self.region.geo.xz(p.frame.origin), at));
         let pay = d.pay.base + d.pay.per_km * (far / 1000.0).ceil() as i64 + spare;
         let (shot, lasts) = (self.calls_shot(&t.id), d.self_s + 600.0);
+        let ways = self.calls_ways(at);
         let g = &mut self.region.calls;
+        if !t.road.is_empty() {
+            *g.worn.entry(t.id.clone()).or_default() += 1.0;
+        }
         g.n += 1;
         g.last = Some(self.t);
         let id = format!("call{}", g.n);
@@ -390,6 +417,7 @@ impl World {
             units: t.units,
             to: t.to.clone(),
             blame: shot,
+            ways,
             ..Call::default()
         });
         let k = self.region.calls.list.len() - 1;
@@ -400,6 +428,28 @@ impl World {
             "truck_broken",
             json!({"call": id, "truck": t.id, "part": part, "road": t.road}),
         );
+    }
+
+    /// A raid has left its marks on a truck: the next break is nearer.
+    pub(crate) fn calls_worn(&mut self, truck: &str) {
+        *self.region.calls.worn.entry(truck.into()).or_default() += 1.0;
+    }
+
+    /// The way to a point from every board that has the jobs.
+    fn calls_ways(&self, to: P2) -> BTreeMap<String, f64> {
+        (self.region.calls.data.boards.iter())
+            .filter_map(|b| Some((b.clone(), self.calls_way(b, to)?)))
+            .collect()
+    }
+
+    /// Metres of road from a board's place to a point.
+    fn calls_way(&self, board: &str, to: P2) -> Option<f64> {
+        let node = self.region.data.node(board).map(|n| n.gate);
+        let place = || Some(self.region.geo.xz(self.places.get(board)?.frame.origin));
+        let from = node.or_else(place)?;
+        let way = self.squad_way(from, to);
+        let first = way.first().map_or(0.0, |p| gap(from, *p));
+        Some(first + way.windows(2).map(|w| gap(w[0], w[1])).sum::<f64>())
     }
 
     /// Has the player shot at it lately?
@@ -487,7 +537,9 @@ impl World {
         }
         let still = v.v.abs() < 0.2;
         if c.man.is_none() && still {
-            self.region.calls.list[k].at = self.fleet_at(car).0;
+            let there = self.fleet_at(car).0;
+            self.region.calls.list[k].at = there;
+            self.region.calls.list[k].ways = self.calls_ways(there);
             let at = walk::door(self, car);
             let mut m = Man {
                 at,
@@ -837,6 +889,9 @@ impl World {
             .collect();
         let d = self.region.calls.data.clone();
         for id in trips {
+            if let Some(w) = self.region.calls.worn.get_mut(&id) {
+                *w *= d.dock;
+            }
             if let Some((good, n, to)) = self.region.calls.thanks.remove(&id)
                 && n > 0
             {
@@ -1191,10 +1246,27 @@ impl World {
     pub(crate) fn calls_json(&self) -> Value {
         let d = &self.region.calls.data;
         let list = &self.region.calls.list;
+        // Where it stands, what waits on it, how long, and how far it is.
+        let facts = |k: usize| {
+            let c = &list[k];
+            let ways: BTreeMap<&String, i64> =
+                c.ways.iter().map(|(b, m)| (b, m.round() as i64)).collect();
+            json!({"road": self.calls_road(k), "since": c.t, "ways": ways, "ride": d.ride,
+                "good": c.good, "units": c.units, "to": c.to})
+        };
+        // The garage's man is on the way: the board shows it, nobody takes it.
+        let busy: Vec<Value> = (0..list.len())
+            .filter(|k| list[*k].leaves.is_none() && list[*k].status == "garage")
+            .map(|k| {
+                let c = &list[k];
+                json!({"id": c.id, "boards": d.boards, "org": d.org, "status": "garage",
+                    "title": format!("«Вол» встал: {}", self.calls_code(&c.part)),
+                    "text": self.calls_fill(k, "{road}. Водитель: {why}. На щитке {code}. Едет ремонтник гаража «Колесо»."),
+                    "car": c.truck, "x": c.at[0], "z": c.at[1], "road": facts(k)})
+            })
+            .collect();
         let jobs: Vec<Value> = (0..list.len())
-            .filter(|k| list[*k].leaves.is_none() && list[*k].status != "garage")
-            .filter(|k| !list[*k].pulled)
-            .filter(|k| list[*k].man.as_ref().is_none_or(|m| m.act != "down"))
+            .filter(|k| list[*k].offered())
             .map(|k| {
                 let c = &list[k];
                 let taken = c.status == "taken";
@@ -1213,7 +1285,7 @@ impl World {
                     "text": format!("{why} {cargo}"), "pay": c.pay, "rep": d.pay.rep,
                     "status": if taken { "taken" } else { "open" }, "kind": "call",
                     "until": taken.then_some(c.until), "car": c.truck, "part": c.part,
-                    "machine": machine_of(&c.part), "x": c.at[0], "z": c.at[1],
+                    "machine": machine_of(&c.part), "x": c.at[0], "z": c.at[1], "road": facts(k),
                     "steps": [{"id": "do", "text": text, "now": taken, "live": true, "at": at, "done": false}],
                     "act": {"kind": "call_take", "id": c.id},
                     "ready": self.calls_ready_price(k).ok().map(|(a, b)| a + b),
@@ -1231,7 +1303,7 @@ impl World {
             })
             .collect();
         let men: Vec<Value> = men.into_iter().chain(self.oust_men()).collect();
-        json!({"jobs": jobs, "men": men, "limps": self.region.calls.limps})
+        json!({"jobs": jobs, "busy": busy, "men": men, "limps": self.region.calls.limps})
     }
 
     pub(crate) fn calls_setup(&mut self, scenario: &str, stage: &str) -> Option<Res<Value>> {

@@ -6,13 +6,15 @@
 //   st.<part>.jobs = [{id, node, org, title, text, pay, rep?, minutes?,
 //     status: 'open'|'taken'|'done'|'failed', steps?, act: {kind, …},
 //     button?, drop?: {kind, …}}]
-// `node` is a node's id or a subplace's; `boards`: several of them.
+// `node` is a node's id or a subplace's; `boards`: several of them. `road`:
+// where on the roads it is, {road, since, ways: {board: metres}, ride, good,
+// units, to}; `st.<part>.busy`: the same, but somebody is at it already.
 import {COL, icon, goodIcon, credits, groups, metres, span, cap1, DANGER, DANGER_COL} from './kit.mjs';
 
 const PARTS = ['calls', 'labour', 'shift', 'squads', 'forge', 'law', 'prison', 'person'];
 const LX = 24, TOP = 122, LW = 596, ROW = 112, DX = 636, DW = 620, PX = 664, PW = 564;
 const KIND = {story: ['История', 'star', COL.amber], work: ['Работа', 'hand', COL.green], freight: ['Перевозка', 'truck', COL.cyan], salvage: ['Сбор груза', 'box', COL.orange]};
-const STATE = {active: ['Идёт', COL.cyan], taken: ['Взято', COL.cyan], done: ['Сделано', COL.green], failed: ['Сорвано', COL.red], locked: ['Позже', COL.faint]};
+const STATE = {active: ['Идёт', COL.cyan], taken: ['Взято', COL.cyan], done: ['Сделано', COL.green], failed: ['Сорвано', COL.red], locked: ['Позже', COL.faint], garage: ['Едет ремонтник', COL.dim]};
 
 export function boardPage(R, K) {
   const {g} = R;
@@ -27,10 +29,12 @@ export function boardPage(R, K) {
       out.push({key: `s:${s.id}`, kind: 'story', rank: s.asks ? -1 : s.status === 'done' ? 9 : 0, title: s.title, org: s.org, text: s.text, pay: s.reward?.credits ?? 0, rep: rep ? [rep[0], rep[1]] : null, minutes: s.minutes, status: s.asks ? 'open' : s.status === 'active' ? 'active' : s.status === 'done' ? 'done' : 'open', steps: s.steps,
         take: () => { const r = R.act('story_take', {story: s.id}, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, `Взято: ${s.title}. Браслет поведёт`); return r; }});
     }
-    for (const part of PARTS) for (const j of st[part]?.jobs ?? []) {
+    /** On the road: its name, how far from this very board, how long it waits, what it carries. */
+    const onRoad = (r) => { const m = r?.ways?.[t.place] ?? r?.ways?.[node.id]; return r ? {road: r.road, way: m ?? null, ride: m ? m / (r.ride || 15) : null, waits: Math.max(0, st.t - r.since), good: r.good, units: r.units, to: r.to} : null; };
+    for (const part of PARTS) for (const j of [...st[part]?.jobs ?? [], ...st[part]?.busy ?? []]) {
       if (!(j.boards ?? [j.board ?? j.node]).some((b) => here.has(b)) || j.status === 'done' || j.status === 'failed') continue;
       const send = (a, text) => () => { const {kind, ...o} = a; const r = R.act(kind, o, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, r.text ?? text); return r; };
-      out.push({key: `p:${part}:${j.id}`, kind: 'work', rank: j.button ? -1 : j.status === 'taken' || j.status === 'active' ? 1 : 2, title: j.title, org: j.org, text: j.text, pay: j.pay, payNote: j.pay_note, rep: j.rep ? [j.org, j.rep] : null, minutes: j.minutes, until: j.until, status: j.status ?? 'open', steps: j.steps ?? [], button: j.button,
+      out.push({key: `p:${part}:${j.id}`, kind: 'work', rank: j.button ? -1 : j.status === 'taken' || j.status === 'active' ? 1 : j.status === 'garage' ? 5 : 2, trip: onRoad(j.road), title: j.title, org: j.org, text: j.text, pay: j.pay, payNote: j.pay_note, rep: j.rep ? [j.org, j.rep] : null, minutes: j.minutes, until: j.until, status: j.status ?? 'open', steps: j.steps ?? [], button: j.button,
         ready: t.place === 'garage' && j.act && Number.isFinite(j.ready) ? {price: j.ready, take: send({...j.act, ready: true}, `Взято: вездеход собирают`)} : null,
         take: j.act ? send(j.act, `Взято: ${j.title}`) : null, drop: j.drop ? send(j.drop, 'Отказ принят') : null});
     }
@@ -59,7 +63,7 @@ export function boardPage(R, K) {
     ui.text(it.title, x + 90, y + 48, 37, it.status === 'done' ? COL.dim : COL.text, {weight: 650, min: 30, max: w - 120});
     const pay = it.pay ? credits(it.pay) : it.payNote ?? '', pw = pay ? ui.measure(pay, 36, 700) + 26 : 0;
     if (pay) ui.text(pay, x + w - 26, y + 90, 36, COL.green, {align: 'right', weight: 700});
-    const info = [over ? null : word, it.minutes ? `${it.minutes} мин` : null, it.urgent ? 'срочно' : null].filter(Boolean).join(' · ');
+    const T = it.trip, info = (T ? [T.road, T.way ? metres(T.way) : null, `ждёт ${span(T.waits)}`] : [over ? null : word, it.minutes ? `${it.minutes} мин` : null, it.urgent ? 'срочно' : null]).filter(Boolean).join(' · ');
     let cx = x + 90;
     if (over) cx += ui.text(state, cx, y + 88, 31, sc, {weight: 700}) + 14;
     ui.text(info, cx, y + 88, 31, it.urgent && !over ? COL.amber : COL.dim, {weight: 500, min: 26, max: x + w - pw - cx - 16});
@@ -88,6 +92,12 @@ export function boardPage(R, K) {
       const f = [];
       if (it.pay || it.payNote) f.push(['Оплата', it.pay ? credits(it.pay) : it.payNote, COL.green]);
       if (it.rep) f.push(['Отношения', `${it.rep[1] > 0 ? '+' : '−'}${Math.abs(it.rep[1])}`, it.rep[1] > 0 ? COL.green : COL.red, K.org(it.rep[0]).short]);
+      if (it.trip) {
+        const T = it.trip, G = T.units ? K.good(T.good) : null;
+        f.push(['Везёт', G ? `${T.units} × ${G.short.toLowerCase()}` : 'порожняком', G ? COL.text : COL.dim, G ? `в «${K.short(T.to)}»` : null]);
+        f.push(['Ждёт', span(T.waits), T.waits > 420 ? COL.amber : COL.text]);
+        if (T.way) f.push(['Ехать', metres(T.way), COL.text, `около ${span(Math.max(60, T.ride))}`]);
+      }
       if (it.units) f.push(['Груз', `${it.units} × ${groups(it.kg / it.units)} кг`, COL.text]);
       if (it.len) f.push([cap1(DANGER[it.danger] ?? 'дорога'), metres(it.len), DANGER_COL[it.danger] ?? COL.text]);
       if (it.minutes && f.length % 2) f.push(['Займёт', `${it.minutes} мин`, COL.text]);

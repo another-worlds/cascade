@@ -118,6 +118,8 @@ pub struct Go {
     pub back: f64,
     /// Seconds it still stands there, while somebody is before it.
     pub rest: f64,
+    /// Seconds it still pushes its way out of a knot, side against side.
+    pub pushes: f64,
 }
 
 /// A quaternion that is the identity by default.
@@ -1377,6 +1379,7 @@ impl World {
             return;
         }
         let wb = wheelbase(&d);
+        self.fleet_unties(i, dt);
         let ahead = self.fleet_way(i, &d, near);
         let ahead = self.fleet_crossing(i, &d, ahead);
         let head_on = self.fleet_head_on(i, &d);

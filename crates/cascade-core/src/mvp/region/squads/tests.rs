@@ -5,6 +5,7 @@ use super::super::super::math::{V3, dist, dot, mad, sub};
 use super::fire::turret_angles;
 use super::jack::At;
 use super::*;
+use std::collections::BTreeSet;
 
 /// The page's world.
 const SEED: u64 = 205;
@@ -640,6 +641,48 @@ fn a_truck_of_the_network_is_stopped_robbed_and_goes_on() {
 }
 
 /// A raid near the player that has just begun; the truck, the raid.
+/// Raids go where the load, the road and their hunger say, wherever the
+/// player is and when he is nowhere; and only on trucks of the network.
+#[test]
+fn raids_do_not_look_for_the_player() {
+    let mut w = World::new(SEED);
+    stand(&mut w, [0.0, 760.0], 0.0);
+    tick(&mut w, 0.05);
+    let mut same = 0;
+    let (mut places, mut n, mut last) = (BTreeSet::new(), 0, 0);
+    for k in 0..(5 * 3600 * 4) {
+        tick(&mut w, 0.25);
+        if k % 40 == 0 {
+            // The choice is the same with him beside every place in turn.
+            let want = w.raid_wanted().map(|d| d.id);
+            let eyes = w.region.person.eyes;
+            if want.is_some() {
+                same += 1;
+                for s in w.region.squads.cfg.raids.roads.clone() {
+                    let at = w.squad_site_at(&site(&w, &s));
+                    w.region.person.eyes = Some(w.squad_ground(at));
+                    assert_eq!(w.raid_wanted().map(|d| d.id), want, "at {s}");
+                }
+            }
+            w.region.person.eyes = eyes;
+        }
+        if k == 3600 * 4 {
+            w.region.person.eyes = None;
+        }
+        for r in &w.region.squads.raids {
+            if r.id > last {
+                last = r.id;
+                n += 1;
+                assert!(!r.net.is_empty(), "a truck out of nowhere");
+                places.insert(r.site.id.clone());
+            }
+        }
+    }
+    println!("{n} raids at {places:?}, the choice looked at {same} times");
+    assert!(n >= 6 && places.len() >= 3 && same > 5, "{n} at {places:?}");
+    assert_eq!(w.econ.money_sum(), 0);
+}
+
 fn raid_near(w: &mut World) -> (usize, raid::Raid) {
     w.region.squads.raid_next = 1e9;
     stand(w, [0.0, 760.0], 0.0);

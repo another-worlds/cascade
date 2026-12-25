@@ -74,9 +74,10 @@ fn two_hours(seed: u64) {
         count(&w, "aid_done")
     );
     assert_eq!(w.econ.money_sum(), 0);
-    assert!((8..=26).contains(&n), "{n}");
-    // The boards have work for most of the time.
-    assert!(offered > 3000, "{offered} s of 7200");
+    assert!((8..=30).contains(&n), "{n}");
+    // The boards have work nearly always.
+    eprintln!("a job for {offered} s of 7200");
+    assert!(offered > 6300, "{offered} s of 7200");
 }
 
 /// A player on the road with a case, by a truck that stands.
@@ -397,32 +398,124 @@ fn the_garage_makes_a_rover_ready() {
     assert_eq!(h.w.thing_in_hand().unwrap().kind, "diagkit");
 }
 
-/// Whoever looks for work at the garage finds some near by, and soon.
+/// Where the player stands changes no chance: neither of a break nor of a raid
+/// (Alex, 2026-12-25 and 26). The road, the load and the past of a truck do.
 #[test]
-fn there_is_work_near_the_garage() {
+fn where_the_player_is_counts_for_nothing() {
     let mut w = World::new(1);
-    let g = w.places.get("garage").unwrap().frame.clone();
-    let p = g.to_system([-10.5, 1.6, -7.6]);
-    w.set_person(&[p[0], p[1], p[2], 0.0, 0.0, 0.0, 0.0]);
-    let home = w.region.geo.xz(g.origin);
-    let (mut without, mut worst, mut since) = (0, 0, 0);
-    for _ in 0..3600 {
-        run(&mut w, 1.0, 0.25);
-        let near = w
-            .region
-            .calls
-            .list
-            .iter()
-            .any(|c| c.status == "open" && c.leaves.is_none() && gap(c.at, home) < 2_600.0);
-        since = if near { 0 } else { since + 1 };
-        without += i32::from(!near);
-        worst = worst.max(since);
+    at_home(&mut w);
+    let mut seen = 0;
+    for _ in 0..40 {
+        run(&mut w, 30.0, 0.25);
+        for t in w.net_trucks() {
+            let far = w.calls_chance(&t);
+            if far <= 0.0 {
+                continue;
+            }
+            let at = w.region.fleet.cars[t.idx].pos;
+            w.set_person(&[at[0], at[1], at[2], 0.0, 0.0, 0.0, 0.0]);
+            assert_eq!(w.calls_chance(&t), far, "beside {}", t.id);
+            w.region.person.eyes = None;
+            assert_eq!(w.calls_chance(&t), far, "nobody at {}", t.id);
+            at_home(&mut w);
+            seen += 1;
+        }
     }
-    eprintln!("NEAR without {without} s of 3600, at worst {worst} s");
+    assert!(seen > 100, "{seen} looks");
+    // The causes: an empty truck, half a load, a truck that has been through
+    // much, a lonely road.
+    let mut t = (w.net_trucks().into_iter())
+        .find(|t| w.calls_chance(t) > 0.0)
+        .unwrap();
+    (t.road, t.s, t.units) = ("r1".into(), 1_000.0, 6);
+    let full = w.calls_chance(&t);
+    t.units = 3;
+    let half = w.calls_chance(&t);
+    t.units = 0;
+    assert!(full > half && half > w.calls_chance(&t));
+    t.units = 6;
+    t.road = "r5".into();
+    assert!(w.calls_chance(&t) > full * 1.5, "a lonely side road");
+    t.road = "r1".into();
+    w.calls_worn(&t.id);
+    let worn = w.calls_chance(&t);
+    assert!(worn > full);
+    for _ in 0..50 {
+        w.calls_worn(&t.id);
+    }
+    assert!(w.calls_chance(&t) < full * 3.0, "it has a bound");
+}
+
+/// The breaks are over the whole district, the player at the garage or not,
+/// and nobody has to be in the world at all.
+#[test]
+fn they_break_all_over_the_district() {
+    for nobody in [false, true] {
+        let mut w = World::new(1);
+        let g = w.places.get("garage").unwrap().frame.clone();
+        let p = g.to_system([-10.5, 1.6, -7.6]);
+        w.set_person(&[p[0], p[1], p[2], 0.0, 0.0, 0.0, 0.0]);
+        run(&mut w, 1.0, 0.25);
+        if nobody {
+            w.region.person.eyes = None;
+        }
+        let home = w.region.geo.xz(g.origin);
+        let (mut ids, mut roads, mut near) = (BTreeSet::new(), BTreeSet::new(), 0);
+        for _ in 0..14_400 {
+            run(&mut w, 1.0, 0.25);
+            for c in &w.region.calls.list {
+                if ids.insert(c.id.clone()) {
+                    roads.insert(c.road.clone());
+                    near += usize::from(gap(c.at, home) < 2_300.0);
+                }
+            }
+        }
+        let n = ids.len();
+        eprintln!("nobody {nobody}: {n} breaks, {near} near the garage, on {roads:?}");
+        assert!((20..=60).contains(&n), "{n}");
+        assert!(roads.len() >= 6, "{roads:?}");
+        assert!(near * 2 < n, "{near} of {n} near the garage");
+    }
+}
+
+/// The boards say where it stands, what waits on it, how long and how far.
+#[test]
+fn the_boards_have_the_whole_district() {
+    let mut w = World::new(1);
+    at_home(&mut w);
+    let (mut jobs, mut busy) = (0, 0);
+    for _ in 0..720 {
+        run(&mut w, 10.0, 0.25);
+        let v = w.calls_json();
+        for j in v["jobs"].as_array().unwrap() {
+            let r = &j["road"];
+            if r["road"] == "во дворе" {
+                continue;
+            }
+            jobs += 1;
+            let since = r["since"].as_f64().unwrap();
+            assert!((0.0..2_100.0).contains(&(w.t - since)), "{r}");
+            for b in ["garage", "works", "hub"] {
+                let (m, x) = (r["ways"][b].as_f64().unwrap(), j["x"].as_f64().unwrap());
+                let at = [x, j["z"].as_f64().unwrap()];
+                let from = (w.region.data.node(b)).map_or_else(
+                    || w.region.geo.xz(w.places.get(b).unwrap().frame.origin),
+                    |n| n.gate,
+                );
+                let line = gap(from, at);
+                assert!(
+                    m > line * 0.95 && m < line * 3.0 + 900.0,
+                    "{b}: {m} by road, {line} straight"
+                );
+            }
+        }
+        busy += v["busy"].as_array().unwrap().len();
+    }
     assert!(
-        worst < 300 && without < 1_100,
-        "{without} s without, at worst {worst} s"
+        jobs > 300 && busy > 0,
+        "{jobs} jobs, {busy} with a man on the way"
     );
+    assert_eq!(w.econ.money_sum(), 0);
 }
 
 /// Taken with the driver himself: he says what is to be done, and says it

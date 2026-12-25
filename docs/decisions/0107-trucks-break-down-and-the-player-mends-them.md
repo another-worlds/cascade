@@ -20,8 +20,8 @@ The practices: [ПВ-068](../research/2026-12-25-a-call-for-repair.md), with wha
 ## Decision
 
 1. **A break has a cause, never a clock** (ADR 0049). While a loaded truck rolls, each 50 m is one throw of seeded
-   dice: 0.05 breaks per kilometre of a main road (more near the player, point 9), more on side roads and where it is dangerous, a third for an
-   empty one. What a raid leaves broken counts too, but the wheel, which the driver still changes himself.
+   dice: 0.05 breaks per kilometre of a main road for a full truck, more on side roads and where it is dangerous, a third for an
+   empty one, and up to twice as much for a machine that has been through much (point 10). Where the player is counts for nothing. What a raid leaves broken counts too, but the wheel, which the driver still changes himself.
 2. **Nothing is made up for the job.** The truck stands where it broke with its load on it; the network does the
    rest: the receiver's store runs down and the price rises. In the test the same five crates of food are worth
    58 credits a piece in «Купол» when the truck was mended, and 64 when it was not.
@@ -41,14 +41,28 @@ The practices: [ПВ-068](../research/2026-12-25-a-call-for-repair.md), with wha
 8. **The drivers carry no diagnostic case.** Whoever had one would not call for help.
 9. **No empty waiting** (added in the evening of 25 December, after his play: «работа шла очень медленно… Починка и ожидание»).
    The work of the hands stays as it is, what lay between is cut:
-   - near the player a truck breaks 22 times oftener, one place of the list is kept for that: at the garage there is a job within
-     2.6 km for 89 % of the time, at worst after 206 seconds. Before, one waited up to 13 minutes and drove 3.2 km in the middle;
+   - ~~near the player a truck breaks 22 times oftener~~ taken back on 26 December, point 10;
    - «С машиной» on the garage's board: its mechanic gives the rover and lays the right spares into the case, for their price, in
      six seconds instead of 35 of running about (one can still do it oneself);
    - the case is taken through the open door, without sitting down;
    - the test of a machine takes 1.5 s, a tape 8 s, the driver walks back at 2.6 m/s; the repairman on call drives at 21 m/s and makes
      a motion in 1.1 s: he was there in 91 seconds, now in 75.
    The same scene from the board to the truck that drives away: 177 seconds before, 148 now, 101 of them at the wheel.
+10. **The trouble does not look for the player** (26 December). Alex, 25 December, 22:35: «Да, частые поломки рядом с игроком
+   убираем, конечно»; 26 December, 00:55, on raids: «Да, на все».
+   - A break comes from the road (side roads, danger), the load (half a load, half the harm) and the past of the truck: every knock and
+     every raid it has been through makes the next break a third likelier, up to three of them; each dock takes a fifth of that off.
+   - A raid comes from hunger and prey. The band rests 8 to 10 minutes, longer when it is fed; then it looks at the roads every five seconds
+     and takes the load it wants most, on the lonelier road, where no patrol is within 1.1 km. Only trucks of the network: a truck
+     made for the raid is gone. Three more places («Синяя балка» on the ice road, «Соляной уступ» on the rim, «Серый увал» on the prison road), laid
+     out of the measured ones by `examples/mvp_ambushes.rs`. The main roads have none: they are steep there and patrols drive on them.
+   - Raids and patrols go on when nobody is in the district.
+   - The boards show the whole district: the road, what the truck carries and for whom, how long it waits, how far it is from this very board; and
+     those to whom the garage's man drives already.
+   - Measured over 26 hours in five worlds: 247–249 breaks a day on eleven roads (before: 183–230, a third of them within 2.8 km of the player), 53–63 raids at five
+     places (before: 95 at three, of them two thirds near the player), a job on the boards for 98–99 % of the time, at worst 7 minutes without one. The nearest job is
+     3.4 km from the garage in the middle, 5.2 km nine times in ten: that is the price, one drives longer than before.
+   - Found on the way: in one day out of three the trucks tied themselves into a knot at a gate and half the network stood for good. ADR 0110 has the rule.
 
 ## What was weighed
 
@@ -61,7 +75,7 @@ The practices: [ПВ-068](../research/2026-12-25-a-call-for-repair.md), with wha
 
 ## Consequences
 
-- About eight breaks an hour over the whole district. Every one of them ends without the player.
+- About nine breaks an hour over the whole district. Every one of them ends without the player.
 - One of the garage's men serves both the player and the network: when he is out for a truck, the player waits.
 - Found on the way: a truck that was stopped went on when the network laid it a new line, and the garage's man chased it
   round the district. A broken truck is held on every step now, and the test looks at it.

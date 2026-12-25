@@ -544,6 +544,8 @@ pub struct Squads {
     pub convoy: convoy::Convoy,
     pub raids: Vec<raid::Raid>,
     pub raid_next: f64,
+    /// When the rested band looks at the roads again.
+    pub raid_look: f64,
     pub site_rest: BTreeMap<String, f64>,
     pub patrols: Vec<patrol::Patrol>,
     pub hits: u64,

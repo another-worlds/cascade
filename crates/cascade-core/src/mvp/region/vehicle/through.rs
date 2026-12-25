@@ -188,3 +188,51 @@ fn nobody_in_a_dozen_worlds() {
         assert!(l.pairs.is_empty(), "{seed}: {:#?}", l.pairs);
     }
 }
+
+/// A knot of many at a gate stood for good, and half the network with it
+/// (2026-12-26). Who has waited two minutes in a ring pushes the other one
+/// aside, side against side: both go on, and nobody is ever inside anybody.
+#[test]
+fn who_waits_in_a_knot_pushes_his_way_out() {
+    let mut w = World::new(1);
+    let r3 = w.region.roads.index("r3").unwrap();
+    let at = |w: &World, s: f64| w.region.roads.list[r3].pose(s);
+    let (a, b) = (at(&w, 1000.0), at(&w, 1010.0));
+    let p = w.region.geo.point(&w.terrain, a.x + 40.0, a.z, 1.7);
+    w.set_person(&[p[0], p[1], p[2], 0.0, 0.0, 0.0, 0.0]);
+    let i = w.fleet_spawn("truck", "cargo", "pereval", a.x, a.z, a.yaw);
+    let j = w.fleet_spawn("truck", "cargo", "pereval", b.x, b.z, b.yaw + 3.0);
+    let way = |w: &World, from: f64, to: f64| -> Vec<[f64; 2]> {
+        (0..=60)
+            .map(|k| at(w, from + (to - from) * f64::from(k) / 60.0))
+            .map(|p| [p.x, p.z])
+            .collect()
+    };
+    let (go, back) = (way(&w, 1000.0, 1300.0), way(&w, 1010.0, 700.0));
+    w.fleet_go(i, &go, 10.0);
+    w.fleet_go(j, &back, 10.0);
+    for (k, by) in [(i, j), (j, i)] {
+        let g = w.region.fleet.cars[k].go.as_mut().unwrap();
+        (g.jam, g.blocked, g.by) = (400.0, 400.0, Some(by));
+    }
+    w.fleet_unties(i, 0.1);
+    let g = w.region.fleet.cars[i].go.as_ref().unwrap();
+    assert!(g.pushes > 0.0 && g.shoves == Some(j));
+    let (mut worst, mut leap, mut was) = (0.0f64, 0.0f64, w.region.fleet.cars[j].pos);
+    for _ in 0..900 {
+        w.t += 0.1;
+        w.vehicle_tick(0.1);
+        worst = worst.max(deep(&w, i, j));
+        let now = w.region.fleet.cars[j].pos;
+        leap = leap.max(dist(now, was));
+        was = now;
+    }
+    let gap = dist(w.region.fleet.cars[i].pos, w.region.fleet.cars[j].pos);
+    assert!(gap > 60.0, "{gap:.0} m apart after a minute and a half");
+    assert!(worst < 0.15, "{worst:.2} m inside");
+    assert!(leap < 1.5, "a leap of {leap:.1} m in a tenth of a second");
+    assert_eq!(
+        w.facts.iter().filter(|f| f.kind == "knot_pushed").count(),
+        1
+    );
+}

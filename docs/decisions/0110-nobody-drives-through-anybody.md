@@ -23,12 +23,17 @@ A timer let them: after nine seconds of waiting a vehicle did not mind the other
 3. **A truck that breaks down rolls onto the shoulder,** and only out on the road, not in a gate.
 4. **Everybody on foot stops a vehicle,** not only the player: the repairman, the drivers.
 5. **After forty seconds corner at corner** two may scrape past each other by 14 centimetres.
+6. **A knot comes loose** (added on 26 December). In one day of the world out of three, eight to twelve trucks tied themselves up at a gate and
+   half the network stood for good: who was about to turn back was not counted in the ring, so nobody backed up; and sometimes nobody had room.
+   After forty seconds those who turn count too. After two minutes who waits in the ring pushes the one before him aside, side against
+   side, at a walk, as far as there is room there; the other one drives back into his lane. It is point 2's shoving, for one who sits in his cab.
+   Eight days of the world on four seeds after it: not one truck stands for forty minutes. `examples/mvp_chronicle.rs` prints such trucks («JAM»).
 
 ## What was weighed
 
 | Option | Why not |
 | --- | --- |
-| Through each other only when nobody looks | he comes back and finds two trucks in one another; and a rule with a hole is no rule |
+| Through each other only when nobody looks | he comes back and finds two trucks in one another; and a rule with a hole is no rule. Tried again for the knot on 26 December and taken back |
 | Full physics for everybody | thirty bodies on springs for what is mostly driving along a lane |
 | A tow for what stands in the way | the garage's man is one, and it would come too late |
 

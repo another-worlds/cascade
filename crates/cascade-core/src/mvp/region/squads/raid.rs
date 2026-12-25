@@ -90,6 +90,12 @@ pub(super) struct Prey {
     pub units: i64,
 }
 
+/// The band that has rested looks for prey so often, s.
+const LOOK_S: f64 = 5.0;
+/// A patrol closer than this to a place keeps them off it, m.
+const PATROL_M: f64 = 1_100.0;
+/// How much a step of a road's danger adds to what draws them there.
+const LONELY: f64 = 0.2;
 /// How far a hand takes a crate off a truck's bed, m.
 const ROB_REACH: f64 = 3.2;
 /// Half a crate's side: it rests on the ground, m.
@@ -217,38 +223,46 @@ impl World {
         list.retain(|r| !(r.phase == "over" && t > r.until));
         list.append(&mut self.region.squads.raids);
         self.region.squads.raids = list;
-        // The next one: never two at once, never during the story's convoy.
+        // The next one: never two at once, never during the story's convoy,
+        // and only when there are trucks on the roads.
         let busy = !self.region.squads.raids.is_empty()
             || !matches!(self.region.squads.convoy.phase.as_str(), "" | "home")
-            || self.region.person.eyes.is_none();
-        // Who drives past a place that is due meets it.
-        let soon = self.region.fleet.player.is_some() && self.raid_open(420.0, 1_300.0).is_some();
-        if t < self.region.squads.raid_next - if soon { 150.0 } else { 0.0 } || busy {
+            || !self.region.net.placed;
+        let s = &mut self.region.squads;
+        if t < s.raid_next || t < s.raid_look || busy {
             return;
         }
-        let every = self.region.squads.cfg.raids.every_s;
-        self.region.squads.raid_next = t + self.squad_between(every) * self.life_raid_k();
-        self.raid_begin();
+        // The band has rested: it lies in wait for a load that is worth it.
+        s.raid_look = t + LOOK_S;
+        if self.raid_begin() {
+            let every = self.region.squads.cfg.raids.every_s;
+            self.region.squads.raid_next = t + self.squad_between(every) * self.life_raid_k();
+        }
     }
 
-    /// The nearest rested place between two distances from the player.
-    fn raid_open(&self, from: f64, to: f64) -> Option<SiteDef> {
-        let s = &self.region.squads;
-        s.sites
-            .iter()
-            .filter(|x| s.cfg.raids.roads.contains(&x.def.id))
-            .filter(|x| s.site_rest.get(&x.def.id).is_none_or(|v| *v <= self.t))
-            .map(|x| (self.squad_far_from_player(x.frame.origin), &x.def))
-            .filter(|x| (from..to).contains(&x.0))
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|x| x.1.clone())
-    }
-
-    /// The rested place that the load they want most comes to now: what they
-    /// lack, and what is dear.
-    fn raid_wanted(&self) -> Option<SiteDef> {
-        let s = &self.region.squads;
+    /// How much a truck draws them: what they lack, what is dear.
+    fn raid_worth(&self, p: &Prey) -> f64 {
         let net = &self.region.net;
+        (net.trucks.iter().find(|t| t.id == p.net))
+            .and_then(|t| t.load.iter().flatten().next())
+            .map_or(0.0, |g| self.life_greed(&net.goods[*g], p.units))
+    }
+
+    /// Soldiers of a patrol on the road near a place: nobody lies in wait
+    /// under their eyes.
+    fn raid_watched(&self, d: &SiteDef) -> bool {
+        let at = self.squad_site_at(d);
+        let s = &self.region.squads;
+        (s.patrols.iter())
+            .filter(|p| matches!(p.phase.as_str(), "drive" | "stop"))
+            .filter_map(|p| s.groups[s.group(&p.group)?].car)
+            .any(|i| d2(self.fleet_at(i).0, at) < PATROL_M)
+    }
+
+    /// The rested place that the load they want most comes to now. The road,
+    /// the load, their hunger and the patrols: never where the player is.
+    pub(super) fn raid_wanted(&self) -> Option<SiteDef> {
+        let s = &self.region.squads;
         let prey = self.raid_prey();
         (s.sites.iter().map(|x| &x.def))
             .filter(|d| s.cfg.raids.roads.contains(&d.id))
@@ -260,55 +274,23 @@ impl World {
                         self.raid_ahead(p, d.at)
                             .is_some_and(|g| (150.0..1300.0).contains(&g))
                     })
-                    .filter_map(|p| {
-                        let t = net.trucks.iter().find(|t| t.id == p.net)?;
-                        let g = *t.load.iter().flatten().next()?;
-                        Some(self.life_greed(&net.goods[g], p.units))
-                    })
+                    .map(|p| self.raid_worth(p))
                     .fold(0.0, f64::max);
-                (worth > 0.5).then_some((worth, d))
+                // A lonely road is a better place for it.
+                let road = self.region.roads.index(&d.road)?;
+                let danger = self.region.roads.list[road].danger as f64;
+                (worth > 0.5).then_some((worth * (1.0 + LONELY * danger), d))
             })
+            .filter(|x| !self.raid_watched(x.1))
             .max_by(|a, b| a.0.total_cmp(&b.0))
             .map(|x| x.1.clone())
     }
 
-    /// Choose a place that has rested and a truck for it: more often one that
-    /// the player sees or can reach in time. A place whose sender has nothing
-    /// to send is passed by.
-    fn raid_begin(&mut self) {
-        // Hungry raiders go where the thing they lack drives by.
-        if let Some(d) = self.raid_wanted()
-            && self.raid_make(&d, 620.0)
-        {
-            return;
-        }
-        let near = self.raid_open(260.0, 3_200.0);
-        let site = if near.is_some() && self.squad_roll() < 0.7 {
-            near
-        } else {
-            let k = self.squad_roll() * 1e4;
-            self.raid_open(260.0 + k % 4_000.0, 1e12).or(near)
-        };
-        let Some(site) = site.or_else(|| self.raid_open(260.0, 1e12)) else {
-            return;
-        };
-        if self.raid_make(&site, 620.0) {
-            return;
-        }
-        let s = &self.region.squads;
-        let rest: Vec<SiteDef> = s
-            .sites
-            .iter()
-            .map(|x| &x.def)
-            .filter(|d| d.id != site.id && s.cfg.raids.roads.contains(&d.id))
-            .filter(|d| s.site_rest.get(&d.id).is_none_or(|v| *v <= self.t))
-            .cloned()
-            .collect();
-        for d in rest {
-            if self.raid_make(&d, 620.0) {
-                return;
-            }
-        }
+    /// A place that has rested and a loaded truck of the network that comes to
+    /// it: without one there is no raid now.
+    fn raid_begin(&mut self) -> bool {
+        self.raid_wanted()
+            .is_some_and(|d| self.raid_make(&d, 620.0))
     }
 
     /// A raid at a place: `before`: the truck is so many metres before it.
@@ -329,10 +311,11 @@ impl World {
             .raid_prey()
             .into_iter()
             .filter(|p| p.road == site.road)
-            .find(|p| {
+            .filter(|p| {
                 self.raid_ahead(p, site.at)
                     .is_some_and(|g| reach.contains(&g))
-            });
+            })
+            .max_by(|a, b| self.raid_worth(a).total_cmp(&self.raid_worth(b)));
         let (truck, net, to, had, load) = match found {
             Some(p) => (p.car, p.net, p.to, p.units, Vec::new()),
             None => {
@@ -495,6 +478,7 @@ impl World {
                     self.squad_mine(r.truck);
                     self.squad_blow_wheel(r.truck);
                     self.raid_hold(r, true);
+                    self.calls_worn(&r.net);
                     self.squad_wake(&r.foes, woken, at);
                     r.text = format!("{}: нападение на грузовик", r.site.name);
                     r.until = t + cfg.fight_s;

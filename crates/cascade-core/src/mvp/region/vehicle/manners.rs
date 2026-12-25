@@ -33,6 +33,10 @@ pub(super) const SHOVE_V: f64 = 1.1;
 const SHOVE_AFTER: [f64; 2] = [34.0, 12.0];
 /// A crossing is so wide round the point where the roads meet, metres.
 const CROSSING: f64 = 24.0;
+/// Who has waited so long in a ring of those who wait for each other is in a
+/// knot, and pushes for so long, seconds.
+const KNOT_S: f64 = 120.0;
+const PUSH_S: f64 = 20.0;
 /// So deep corners may scrape when there is no other way, metres.
 const SCRAPE: f64 = 0.14;
 /// Backwards it goes at a walk, m/s.
@@ -431,7 +435,8 @@ impl World {
         let shoves = match g.shoves {
             Some(j) => {
                 let near = dist(cars[j].pos, cars[i].pos) < 26.0;
-                (near && !cars[j].hidden && self.fleet_left_there(j)).then_some(j)
+                let may = g.pushes > 0.0 || self.fleet_left_there(j);
+                (near && !cars[j].hidden && may).then_some(j)
             }
             None => ahead
                 .filter(|a| a.asks && !g.hold && g.round.is_none())
@@ -503,6 +508,12 @@ impl World {
         let c = &mut self.region.fleet.cars[j];
         c.pos = s.pos;
         (c.vel, c.w, c.v) = ([0.0; 3], [0.0; 3], 0.0);
+        if let Some(g) = c.go.as_mut() {
+            // He who drives is beside his line now and comes back to it.
+            let by = [q[0] - at[0], q[1] - at[1]];
+            g.aside += by[0] * yaw.cos() - by[1] * yaw.sin();
+            g.at = (g.at - by[0] * yaw.sin() - by[1] * yaw.cos()).max(0.0);
+        }
         true
     }
 
@@ -582,6 +593,62 @@ impl World {
         true
     }
 
+    /// From one who waits to him whom he waits for, and on, until it closes: the
+    /// chain and where its ring begins. `None`: it is only a queue.
+    /// `all`: those too who are about to back up or to turn.
+    fn fleet_ring(&self, i: usize, all: bool) -> Option<(Vec<usize>, usize)> {
+        let link = |k: usize| {
+            let g = self.region.fleet.cars.get(k)?.go.as_ref()?;
+            let still = g.back <= 0.0 && g.at >= g.turn;
+            (g.jam.max(g.blocked) > 4.0 && !g.hold && (all || still))
+                .then_some(g.by)
+                .flatten()
+        };
+        let mut chain = vec![i];
+        loop {
+            let j = link(*chain.last()?)?;
+            if let Some(k) = chain.iter().position(|x| *x == j) {
+                return Some((chain, k));
+            }
+            if chain.len() > 12 {
+                return None;
+            }
+            chain.push(j);
+        }
+    }
+
+    /// A knot of many at a gate may have nobody with room to back up, and then
+    /// the whole district stands behind it for good. Who has waited in the ring
+    /// for minutes pushes the one before him aside, side against side, at a
+    /// walk: the other one gives as far as there is room (`fleet_shove`).
+    pub(super) fn fleet_unties(&mut self, i: usize, dt: f64) {
+        let Some(g) = self.region.fleet.cars[i].go.as_ref() else {
+            return;
+        };
+        let (left, by) = (g.pushes, g.by);
+        if left > 0.0 {
+            if let Some(g) = self.region.fleet.cars[i].go.as_mut() {
+                g.pushes = (left - dt).max(0.0);
+            }
+            return;
+        }
+        let Some(j) = by.filter(|_| g.jam.max(g.blocked) > KNOT_S) else {
+            return;
+        };
+        let ring = self.fleet_ring(i, true);
+        let mine = ring.is_some_and(|(chain, from)| chain[from..].contains(&i));
+        if !mine || self.region.fleet.player.is_some_and(|p| p.0 == j) {
+            return;
+        }
+        let (id, other) = (&self.region.fleet.cars[i].id, &self.region.fleet.cars[j].id);
+        let data = json!({"car": id, "by": other});
+        self.fact("knot_pushed", data);
+        if let Some(g) = self.region.fleet.cars[i].go.as_mut() {
+            (g.pushes, g.shoves, g.jam, g.blocked) = (PUSH_S, Some(j), 0.0, 0.0);
+            g.touch = None;
+        }
+    }
+
     /// Those who drive themselves and wait for each other in a ring: the one of
     /// the highest number that has room behind it backs up and lets the others
     /// go. When nobody in the ring has room enough, everybody gives what he has,
@@ -591,24 +658,9 @@ impl World {
             return;
         }
         let cars = &self.region.fleet.cars;
-        let link = |k: usize| {
-            let g = cars.get(k)?.go.as_ref()?;
-            (g.jam.max(g.blocked) > 4.0 && !g.hold && g.back <= 0.0 && g.at >= g.turn)
-                .then_some(g.by)
-                .flatten()
-        };
-        let mut chain = vec![i];
-        let from = loop {
-            let Some(j) = link(chain[chain.len() - 1]) else {
-                return;
-            };
-            if let Some(k) = chain.iter().position(|x| *x == j) {
-                break k;
-            }
-            if chain.len() > 12 {
-                return;
-            }
-            chain.push(j);
+        let long = (cars[i].go.as_ref()).is_some_and(|g| g.jam.max(g.blocked) > 40.0);
+        let Some((chain, from)) = self.fleet_ring(i, long) else {
+            return;
         };
         let room = |k: usize| {
             let d = self.fleet_def(k)?;

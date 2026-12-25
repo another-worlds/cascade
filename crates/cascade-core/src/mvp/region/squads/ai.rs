@@ -1430,7 +1430,7 @@ impl World {
     // ----- orders -----
 
     /// A way along the roads between two district points: the lane's points.
-    pub(super) fn squad_way(&self, from: [f64; 2], to: [f64; 2]) -> Vec<[f64; 2]> {
+    pub(in crate::mvp::region) fn squad_way(&self, from: [f64; 2], to: [f64; 2]) -> Vec<[f64; 2]> {
         let roads = &self.region.roads;
         let (Some((ra, sa, _)), Some((rb, sb, _))) =
             (roads.nearest(from[0], from[1]), roads.nearest(to[0], to[1]))
