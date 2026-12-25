@@ -357,6 +357,74 @@ fn the_pay_is_for_what_was_done() {
     assert!(h.heard("blame"));
 }
 
+/// Taken at the garage with its rover: the mechanic lays the right spares into
+/// the case, off the shelf and for their price, and it is ready in seconds.
+#[test]
+fn the_garage_makes_a_rover_ready() {
+    let mut h = Hand::at("board");
+    let id = h.call().unwrap().id.clone();
+    let p =
+        h.w.places
+            .get("garage")
+            .unwrap()
+            .frame
+            .to_system([-10.5, 1.6, -7.6]);
+    h.stand(p);
+    let price = h.w.calls_json()["jobs"][0]["ready"].as_i64().unwrap();
+    let cells = |h: &Hand| h.w.region.aid.shelf.cells.values().sum::<i64>();
+    let (was, shelf) = (h.me(), cells(&h));
+    let r = h.act("call_take", json!({"id": id, "ready": true, "wrist": true}));
+    assert_eq!(r["ok"], false, "not over the wristband: {r}");
+    h.yes("call_take", json!({"id": id, "ready": true}));
+    assert_eq!(h.me(), was - price);
+    assert_eq!(h.mark(), "kit", "not at once");
+    h.run(h.w.region.calls.data.ready_s + 1.0);
+    assert_eq!(h.mark(), "go");
+    assert!(h.heard("ready"));
+    assert_eq!(
+        cells(&h),
+        shelf - 3 + 3,
+        "three off it, the cooling's back onto it"
+    );
+    let i = h.w.fleet_index("v_rover1").unwrap();
+    assert!(h.w.region.fleet.cars[i].rented);
+    assert_eq!(h.w.econ.money_sum(), 0);
+    // Out of the cab through the open door, without sitting down.
+    let c = &h.w.region.fleet.cars[i];
+    let eye = c.to_system([-1.75, 1.65, 0.1]);
+    h.stand(eye);
+    h.yes("cabin_take", json!({"car": "v_rover1", "hold": "dock"}));
+    assert_eq!(h.w.thing_in_hand().unwrap().kind, "diagkit");
+}
+
+/// Whoever looks for work at the garage finds some near by, and soon.
+#[test]
+fn there_is_work_near_the_garage() {
+    let mut w = World::new(1);
+    let g = w.places.get("garage").unwrap().frame.clone();
+    let p = g.to_system([-10.5, 1.6, -7.6]);
+    w.set_person(&[p[0], p[1], p[2], 0.0, 0.0, 0.0, 0.0]);
+    let home = w.region.geo.xz(g.origin);
+    let (mut without, mut worst, mut since) = (0, 0, 0);
+    for _ in 0..3600 {
+        run(&mut w, 1.0, 0.25);
+        let near = w
+            .region
+            .calls
+            .list
+            .iter()
+            .any(|c| c.status == "open" && c.leaves.is_none() && gap(c.at, home) < 2_600.0);
+        since = if near { 0 } else { since + 1 };
+        without += i32::from(!near);
+        worst = worst.max(since);
+    }
+    eprintln!("NEAR without {without} s of 3600, at worst {worst} s");
+    assert!(
+        worst < 300 && without < 1_100,
+        "{without} s without, at worst {worst} s"
+    );
+}
+
 /// Taken with the driver himself: he says what is to be done, and says it
 /// again to who asks.
 #[test]

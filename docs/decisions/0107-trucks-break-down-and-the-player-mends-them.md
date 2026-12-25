@@ -20,7 +20,7 @@ The practices: [ПВ-068](../research/2026-12-25-a-call-for-repair.md), with wha
 ## Decision
 
 1. **A break has a cause, never a clock** (ADR 0049). While a loaded truck rolls, each 50 m is one throw of seeded
-   dice: 0.05 breaks per kilometre of a main road, more on side roads and where it is dangerous, a third for an
+   dice: 0.05 breaks per kilometre of a main road (more near the player, point 9), more on side roads and where it is dangerous, a third for an
    empty one. What a raid leaves broken counts too, but the wheel, which the driver still changes himself.
 2. **Nothing is made up for the job.** The truck stands where it broke with its load on it; the network does the
    rest: the receiver's store runs down and the price rises. In the test the same five crates of food are worth
@@ -39,6 +39,16 @@ The practices: [ПВ-068](../research/2026-12-25-a-call-for-repair.md), with wha
 7. **The shelf is used by hand.** With a case in the hand or beside, E lays the spare one looks at into its nest,
    E held all three of that machine; what lay there goes onto the shelf and counts for its price.
 8. **The drivers carry no diagnostic case.** Whoever had one would not call for help.
+9. **No empty waiting** (added in the evening of 25 December, after his play: «работа шла очень медленно… Починка и ожидание»).
+   The work of the hands stays as it is, what lay between is cut:
+   - near the player a truck breaks 22 times oftener, one place of the list is kept for that: at the garage there is a job within
+     2.6 km for 89 % of the time, at worst after 206 seconds. Before, one waited up to 13 minutes and drove 3.2 km in the middle;
+   - «С машиной» on the garage's board: its mechanic gives the rover and lays the right spares into the case, for their price, in
+     six seconds instead of 35 of running about (one can still do it oneself);
+   - the case is taken through the open door, without sitting down;
+   - the test of a machine takes 1.5 s, a tape 8 s, the driver walks back at 2.6 m/s; the repairman on call drives at 21 m/s and makes
+     a motion in 1.1 s: he was there in 91 seconds, now in 75.
+   The same scene from the board to the truck that drives away: 177 seconds before, 148 now, 101 of them at the wheel.
 
 ## What was weighed
 
@@ -51,7 +61,7 @@ The practices: [ПВ-068](../research/2026-12-25-a-call-for-repair.md), with wha
 
 ## Consequences
 
-- About six breaks an hour over the whole district (eight worlds of two hours each: 11 to 13). Every one of them ends without the player.
+- About eight breaks an hour over the whole district. Every one of them ends without the player.
 - One of the garage's men serves both the player and the network: when he is out for a truck, the player waits.
 - Found on the way: a truck that was stopped went on when the network laid it a new line, and the garage's man chased it
   round the district. A broken truck is held on every step now, and the test looks at it.

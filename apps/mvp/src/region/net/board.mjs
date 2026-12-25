@@ -31,6 +31,7 @@ export function boardPage(R, K) {
       if (!(j.boards ?? [j.board ?? j.node]).some((b) => here.has(b)) || j.status === 'done' || j.status === 'failed') continue;
       const send = (a, text) => () => { const {kind, ...o} = a; const r = R.act(kind, o, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, r.text ?? text); return r; };
       out.push({key: `p:${part}:${j.id}`, kind: 'work', rank: j.button ? -1 : j.status === 'taken' || j.status === 'active' ? 1 : 2, title: j.title, org: j.org, text: j.text, pay: j.pay, payNote: j.pay_note, rep: j.rep ? [j.org, j.rep] : null, minutes: j.minutes, until: j.until, status: j.status ?? 'open', steps: j.steps ?? [], button: j.button,
+        ready: t.place === 'garage' && j.act && Number.isFinite(j.ready) ? {price: j.ready, take: send({...j.act, ready: true}, `Взято: вездеход собирают`)} : null,
         take: j.act ? send(j.act, `Взято: ${j.title}`) : null, drop: j.drop ? send(j.drop, 'Отказ принят') : null});
     }
     for (const j of st.net?.jobs ?? []) {
@@ -118,11 +119,12 @@ export function boardPage(R, K) {
     // What can be done with it now.
     const b = [];
     if (it.status === 'open' && it.take) b.push({id: 'take', text: it.button ?? 'Взять', accent: true, w: 1.5, onPress: it.take, hint: `${it.button ?? 'Взять'}: ${it.title}`});
+    if (it.status === 'open' && it.ready) b.push({id: 'ready', text: `С машиной: ${credits(it.ready.price)}`, size: 34, accent: true, w: 2.3, onPress: it.ready.take, hint: 'Взять: вездеход и кейс с нужными запасными соберёт механик'});
     if (it.out) b.push({id: 'out', text: 'Выдать во двор', accent: true, w: 1.5, onPress: it.out, hint: 'Выдать ящики во двор'});
     if (taken && it.drop) b.push({id: 'drop', text: 'Отказаться', w: 1, onPress: it.drop, hint: 'Отказаться от работы'});
     const sum = b.reduce((a, x) => a + x.w, 0), gap = 14, unit = (PW - gap * (b.length - 1)) / Math.max(sum, 1.5);
     let bx = PX;
-    for (const x of b) { ui.button({...x, x: bx, y: by, w: x.w * unit, h: 80, size: 40, align: 'center'}); bx += x.w * unit + gap; }
+    for (const x of b) { ui.button({...x, x: bx, y: by, w: x.w * unit, h: 80, size: x.size ?? 40, align: 'center'}); bx += x.w * unit + gap; }
     if (!b.length) ui.text(it.status === 'done' ? 'Сделано' : it.kind === 'story' ? 'Идёт: дорогу показывает браслет' : 'Условия у бригадира', PX, by + 52, 34, it.status === 'done' ? COL.green : COL.cyan, {weight: 600, min: 27, max: PW});
   }
 

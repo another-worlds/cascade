@@ -40,6 +40,8 @@ const STANDS_S: f64 = 75.0;
 const SHOULDER: f64 = 3.7;
 /// So far from both ends of a road nothing breaks, metres.
 const OPEN: f64 = 140.0;
+/// The garage's rover that is lent with a job.
+const READY: &str = "v_rover1";
 /// The dice are thrown once in so many metres.
 const EVERY_M: f64 = 50.0;
 
@@ -75,6 +77,16 @@ pub struct CallsData {
     pub gap_s: f64,
     pub first_s: f64,
     pub per_km: f64,
+    /// Near the player, so many metres, it happens so many times oftener: one
+    /// place of `most` is kept for that.
+    pub near_m: f64,
+    pub near_k: f64,
+    /// The mechanic of the garage has the rover ready after so long, and who
+    /// she is.
+    pub ready_s: f64,
+    pub ready_who: String,
+    /// How quick the driver walks back to his door, m/s.
+    pub walk: f64,
     pub side: f64,
     pub danger: f64,
     pub empty: f64,
@@ -148,6 +160,8 @@ pub struct Calls {
     ready: bool,
     /// A whole truck that waits by the road at a start, and until when.
     stands: Option<(String, f64)>,
+    /// The job whose rover the mechanic makes ready, and when it is.
+    ready_at: Option<(String, f64)>,
     /// Seconds since the trucks were looked at.
     acc: f64,
 }
@@ -214,6 +228,7 @@ impl World {
                 self.region.calls.stands = None;
             }
         }
+        self.calls_ready_tick();
         self.region.calls.acc += dt;
         if self.region.calls.acc >= 0.25 {
             let dt = std::mem::take(&mut self.region.calls.acc);
@@ -289,9 +304,17 @@ impl World {
         let g = &self.region.calls;
         let d = &g.data;
         let rest = g.last.is_none_or(|x| self.t - x > d.gap_s);
-        if g.list.len() >= d.most || !rest || self.t < d.first_s {
+        let here = self.region.person.eyes.map(|e| self.region.geo.xz(e));
+        let near = |p: P2| here.is_some_and(|e| gap(e, p) < d.near_m);
+        let close = near(self.fleet_at(t.idx).0);
+        // Who looks for work finds some near by, and does not wait for it long.
+        let open = g.list.iter().any(|c| near(c.at) && c.status != "garage");
+        let most = d.most - usize::from(!close);
+        let wait = if close { open } else { !rest };
+        if g.list.len() >= most || wait || self.t < d.first_s {
             return;
         }
+        let often = if close { d.near_k } else { 1.0 };
         let Some(r) = self.region.roads.index(&t.road) else {
             return;
         };
@@ -303,7 +326,8 @@ impl World {
         }
         let side = if r.class == "main" { 1.0 } else { d.side };
         let load = if t.units > 0 { 1.0 } else { d.empty };
-        let p = d.per_km * EVERY_M / 1000.0 * side * (1.0 + d.danger * r.danger as f64) * load;
+        let danger = 1.0 + d.danger * r.danger as f64;
+        let p = d.per_km * often * EVERY_M / 1000.0 * side * danger * load;
         let id =
             t.id.bytes()
                 .fold(7i64, |h, b| h * 31 % 100_003 + i64::from(b));
@@ -633,7 +657,7 @@ impl World {
             return;
         };
         if m.act != "down" {
-            let done = walk::go(self, &mut m, 1.4 * dt);
+            let done = walk::go(self, &mut m, self.region.calls.data.walk * dt);
             m.act = if done { "stand" } else { "walk" }.into();
             let eye = self.region.person.eyes.filter(|e| dist(*e, m.pos) < 24.0);
             if done && let Some(e) = eye {
@@ -858,14 +882,22 @@ impl World {
     /// `call_take {id, wrist?}`: at a board, or on the wristband.
     fn a_call_take(&mut self, a: &Value) -> Res<Value> {
         let p = self.actor_pos(a)?;
+        let mut place = String::new();
         if a["wrist"].as_bool() != Some(true) {
-            self.at_terminal_within(p, "jobs", 2.8)?;
+            place = self.at_terminal_within(p, "jobs", 2.8)?.0;
         }
         let d = self.region.calls.data.clone();
         if let Some(why) = self.law_refuses(&d.org) {
             return Err(why);
         }
         let id = a["id"].as_str().ok_or("нет id")?;
+        let ready = a["ready"].as_bool() == Some(true);
+        if ready && place != "garage" {
+            return Err("вездеход собирают в гараже «Колесо»".into());
+        }
+        if ready {
+            self.calls_can_ready(id)?;
+        }
         let g = &mut self.region.calls;
         if g.list.iter().any(|c| c.status == "taken") {
             return Err("сначала закончите тот, что взяли".into());
@@ -887,6 +919,9 @@ impl World {
             "call_taken",
             json!({"call": id, "truck": truck, "pay": pay}),
         );
+        if ready {
+            self.calls_ready(id)?;
+        }
         Ok(json!({"call": id, "car": truck, "text": "Взято. Браслет ведёт к машине"}))
     }
 
@@ -909,6 +944,111 @@ impl World {
         let word = self.calls_word(k);
         self.calls_say(k, word);
         Ok(json!({"call": id, "word": word}))
+    }
+
+    /// What the garage asks for its rover with the case in it and the right
+    /// spares in the case: (the rent, the spares), or why not.
+    fn calls_ready_price(&self, k: usize) -> Res<(i64, i64)> {
+        let c = &self.region.calls.list[k];
+        let i = self.fleet_index(READY).ok_or("вездехода нет")?;
+        let v = &self.region.fleet.cars[i];
+        let home = self.places.get("garage").ok_or("нет гаража")?.frame.origin;
+        if v.hidden || v.wreck || self.region.fleet.player.is_some_and(|p| p.0 == i) {
+            return Err("вездеход гаража занят".into());
+        }
+        if dist(v.pos, home) > 90.0 || self.fleet_stuck(i) {
+            return Err("вездехода у гаража нет".into());
+        }
+        let rent = self.fleet_def(i).map_or(0, |d| d.rent);
+        let rent = if v.rented {
+            0
+        } else {
+            self.law_fair("settlement", rent)
+        };
+        let machine = machine_of(&c.part);
+        let units = &self.region.forge.data.machines[machine].units;
+        let old = self.calls_dock_nests(i);
+        let mut spares = 0;
+        for (n, u) in units.iter().enumerate().take(3) {
+            let key = format!("{machine}/{}", u.id);
+            if old.get(n) == Some(&key) {
+                continue;
+            }
+            if self.shelf_have("garage", &key) < 1 {
+                return Err(self.shelf_none("garage", &key));
+            }
+            spares += u.price;
+        }
+        Ok((rent, spares))
+    }
+
+    fn calls_dock_nests(&self, i: usize) -> Vec<String> {
+        let id = &self.region.fleet.cars[i].id;
+        self.cabin_thing(id, "dock").map_or_else(
+            || self.cabin_fresh(id).unwrap_or_default(),
+            |t| self.diag_nests(t),
+        )
+    }
+
+    fn calls_can_ready(&self, id: &str) -> Res<()> {
+        let k = self.region.calls.list.iter().position(|c| c.id == id);
+        let (rent, spares) = self.calls_ready_price(k.ok_or("машина уже уехала")?)?;
+        let have = self.econ.accounts.get("player").copied().unwrap_or(0);
+        if have < rent + spares {
+            return Err(format!("не хватает: нужно {} кр", rent + spares));
+        }
+        Ok(())
+    }
+
+    /// The mechanic of the garage lays the spares into the case of the rover and
+    /// brings the key: it is ready some seconds later.
+    fn calls_ready(&mut self, id: &str) -> Res<()> {
+        let k = self.region.calls.list.iter().position(|c| c.id == id);
+        let k = k.ok_or("машина уже уехала")?;
+        let (rent, spares) = self.calls_ready_price(k)?;
+        self.pay_node("settlement", rent + spares, "вездеход и запасные: гараж")?;
+        self.region.calls.ready_at = Some((id.into(), self.t + self.region.calls.data.ready_s));
+        Ok(())
+    }
+
+    fn calls_ready_tick(&mut self) {
+        let Some((id, _)) = self.region.calls.ready_at.clone().filter(|x| self.t >= x.1) else {
+            return;
+        };
+        self.region.calls.ready_at = None;
+        let list = &self.region.calls.list;
+        let (Some(k), Some(i)) = (
+            list.iter().position(|c| c.id == id),
+            self.fleet_index(READY),
+        ) else {
+            return;
+        };
+        let machine = machine_of(&self.region.calls.list[k].part).to_string();
+        let old = self.calls_dock_nests(i);
+        let kind = self.region.diag.data.kit.thing.clone();
+        let there = self.cabin_thing(READY, "dock").map(|t| t.id.clone());
+        let kit = there.unwrap_or_else(|| {
+            self.region.cabin.given.insert(format!("{READY}/dock"));
+            self.cabin_load(READY, "dock", &kind)
+        });
+        let units: Vec<String> = (self.region.forge.data.machines[&machine].units.iter())
+            .take(3)
+            .map(|u| format!("{machine}/{}", u.id))
+            .collect();
+        for (n, key) in units.iter().enumerate() {
+            let was = old.get(n).cloned().unwrap_or_default();
+            if was != *key && self.shelf_take("garage", key, "продано").is_ok() {
+                self.shelf_back("garage", &was);
+            }
+        }
+        self.diag_write(&kit, |m| m["nests"] = json!(units));
+        let c = &mut self.region.fleet.cars[i];
+        (c.rented, c.locked) = (true, false);
+        let d = &self.region.calls.data;
+        let (who, words) = (d.ready_who.clone(), d.lines["ready"].clone());
+        let text = self.calls_fill(k, &words);
+        self.message(&who, &text, "");
+        self.fact("call_ready", json!({"call": id, "car": READY, "kit": kit}));
     }
 
     /// `call_drop {id}`: he is told, and asks the garage.
@@ -1076,6 +1216,7 @@ impl World {
                     "machine": machine_of(&c.part), "x": c.at[0], "z": c.at[1],
                     "steps": [{"id": "do", "text": text, "now": taken, "live": true, "at": at, "done": false}],
                     "act": {"kind": "call_take", "id": c.id},
+                    "ready": self.calls_ready_price(k).ok().map(|(a, b)| a + b),
                     "drop": taken.then(|| json!({"kind": "call_drop", "id": c.id}))})
             })
             .collect();
@@ -1119,8 +1260,13 @@ impl World {
         if stage == "board"
             && let Some(i) = self.fleet_index("v_rover1")
         {
-            self.region.fleet.cars[i].rented = false;
-            self.cabin_forget("v_rover1");
+            let first = super::vehicle::Fleet::new(&self.region, &self.places, &self.terrain);
+            if let Some(c) = first.cars.into_iter().find(|c| c.id == READY) {
+                self.region.fleet.cars[i] = c;
+            }
+            let of = format!("{READY}/");
+            self.region.forge.repairs.retain(|r| !r.id.starts_with(&of));
+            self.cabin_forget(READY);
         }
         self.region.calls.limps.clear();
         self.region.calls.stands = None;

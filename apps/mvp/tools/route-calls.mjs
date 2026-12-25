@@ -1,5 +1,5 @@
 // The jobs of a repairman by real keys, in Node without a picture (ADR 0107):
-//   node tools/route-calls.mjs BUILD_DIR OUT_DIR [--only=job,road,wrong,talk,whole]
+//   node tools/route-calls.mjs BUILD_DIR OUT_DIR [--only=job,road,wrong,talk,whole,ready]
 // `job`: at the garage's board a truck that broke down is taken, a rover is
 // rented, the case out of its cab filled off the shelf, by one and by three.
 // `road`: beside the truck, the case out of the rover, mended, paid, it drives
@@ -7,21 +7,23 @@
 // instead, a part of the pay, it limps. `talk`: the job is given up, taken with
 // the driver himself, and he says again what is to be done. `whole`: all of it in
 // one go, from the board over the road at the wheel to the pay, and the load comes.
+// `ready`: the same with the rover and the case that the mechanic makes ready, the
+// case through the open door: how many seconds the scene takes.
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {openNodePage} from './node-page.mjs';
 import {createPlayer} from '../demo/player.mjs';
 import {kneel, lead} from '../demo/knee.mjs';
-import {caseOut, dockOf, drives, driver, fix, goBy, job, said, setCase, task, told} from './calls-kit.mjs';
+import {caseByDoor, caseOut, dockOf, drives, driver, fix, goBy, job, said, setCase, task, told} from './calls-kit.mjs';
 
-const ALL = ['job', 'road', 'wrong', 'talk', 'whole'];
+const ALL = ['job', 'road', 'wrong', 'talk', 'whole', 'ready'];
 const [build, outDir, ...rest] = process.argv.slice(2);
 if (!build || !outDir) { console.error(`usage: node tools/route-calls.mjs BUILD_DIR OUT_DIR [--only=${ALL}]`); process.exit(2); }
 const only = rest.find((a) => a.startsWith('--only='))?.slice(7).split(',') ?? ALL;
 mkdirSync(outDir, {recursive: true});
 const page = await openNodePage(resolve(build), '?debug&fixed=1'), report = {ok: false, pass: {}, errors: [], numbers: {}};
 
-const START = {job: 'call_board', road: 'call_road', wrong: 'call_wrong', talk: 'call_road', whole: 'call_board'};
+const START = {job: 'call_board', road: 'call_road', wrong: 'call_wrong', talk: 'call_road', whole: 'call_board', ready: 'call_board'};
 const PARTS = {
   job(p) {
     p.wait(1);
@@ -65,6 +67,16 @@ const PARTS = {
     p.press('KeyY'); p.until('игрок вышел', () => !V.riding && !p.g.anim, 8); p.wait(0.6);
     const was = p.money(); setCase(p); fix(p, 'battery'); drives(p, j.car, was, j.pay);
     p.until('груз довезён, водитель пишет об этом', () => { p.R.refresh(); return /Довёз/.test(said(p)); }, 700); report.numbers.all_s = Math.round(p.g.t - t0);
+  },
+  ready(p) {
+    p.wait(1); const t0 = p.g.t, N = report.numbers.ready = {}, V = p.R.vehicles, car = 'v_rover1', mark = (k) => { N[k] = Math.round(p.g.t - t0); };
+    p.button('garage_jobs', '«Вол» встал'); p.button('garage_jobs', 'соберёт механик'); const j = job(p);
+    p.must('наряд взят вместе с вездеходом', j?.status === 'taken', j);
+    goBy(p, car, -2.0, 0.1, 0.5); p.until('механик собрала кейс', () => /Доехать до «Вола»/.test(task(p)), 12); mark('вездеход готов');
+    const c = V.byId(car); p.use(V.toSys(c, [-1.05, 1.15, -0.1]), /за руль/); p.until('игрок сел', () => !!V.riding && !p.g.anim, 6);
+    const [x, z] = p.R.geo.xz(V.toSys(V.byId(j.car), [0.3, 0, 13])); p.must('за рулём можно ехать', V.autoTo({x, z}, {speed: 19}));
+    const gap = () => Math.hypot(...V.byId(j.car).pos.map((v, i) => v - c.pos[i])); p.until('доехал', () => gap() < 24 && Math.abs(c.v) < 0.2, 420); V.autoStop(); mark('доехал');
+    p.press('KeyY'); p.until('вышел', () => !V.riding && !p.g.anim, 8); const was = p.money(); caseByDoor(p, car); setCase(p); fix(p, 'battery'); drives(p, j.car, was, j.pay); mark('«Вол» уехал');
   },
   road(p) {
     const j = job(p), was = p.money();

@@ -172,6 +172,21 @@ export function createCabin(R) {
   }
 
   const touch = (c, id, l, r, say, run, hot = null) => ({kind: 'dash', id: `${c.id}:${id}`, p: toSys(c, l), r, reach: REACH + 0.05, sure: true, hot, keys: ['Mouse0'], lines: () => say, press: (k) => (k === 'KeyE' || (k === 'Mouse0' && !ctx.held) ? finger(c, l, run) : false)});
+  /** What rides in a place, or the place for what the hand holds. */
+  function inPlace(c, b, hold, reach, cands) {
+    const h = b.holds[hold], in_ = st(c.id)?.[hold], t = in_ && store.get(in_.id);
+    if (t?.where === 'placed') cands.push({kind: 'thing', e: t, p: t.mid ?? t.sys, r: t.r, reach, sure: true, lines: t.say, press: (k) => { if (k !== 'KeyE') return false; if (!rig.cur) b.let[hold] = g.t + 0.35; return ctx.soon(() => ctx.takeThing(t)); }});
+    else if (!in_ && ctx.held && fits(h, ctx.held.data)) cands.push({kind: 'hold', id: `${c.id}:${hold}`, p: toSys(c, h.p), r: 0.14, reach, sure: true, lines: () => [h.name, 'E — поставить'], press: (k) => (k === 'KeyE' ? put(b, hold) : false)});
+  }
+  // From the open door the case is reached too: no need to sit down for it.
+  ctx.addFocus((eye, cands) => {
+    if (R.vehicles.riding || g.anim || g.seated || g.pose) return;
+    for (const [id, b] of all) {
+      const c = R.vehicles.byId(id), at = c && b.holds.dock && toSys(c, b.holds.dock.p);
+      if (!at || c.driver === 1 || Math.abs(c.v) > 0.3 || c.flags & R.vehicles.FLAG.locked || dist(at, eye) > D.door) continue;
+      inPlace(c, b, 'dock', D.door, cands);
+    }
+  });
   function pick() {
     const me = R.vehicles.riding;
     if (!me || g.anim || me.kind === undefined || R.vehicles.gunning) return null;
@@ -183,11 +198,7 @@ export function createCabin(R) {
       if (at) { const z = zones(c, r).find((q) => at[0] >= q.x && at[0] <= q.x + q.w && at[1] >= q.y && at[1] <= q.y + q.h); return z ? {...touch(c, `${r.id}:${z.id}`, onDash(r, ...at), 0.05, z.say, z.run, z), d: 0} : null; }
       if (r.id === 'main') for (const t of toggles(c, r)) cands.push(touch(c, t.id, t.l, 0.016, t.say, t.run));
     }
-    if (b) for (const hold in b.holds) {
-      const h = b.holds[hold], in_ = st(c.id)?.[hold], t = in_ && store.get(in_.id);
-      if (t?.where === 'placed') cands.push({kind: 'thing', e: t, p: t.mid ?? t.sys, r: t.r, reach: D.reach, sure: true, lines: t.say, press: (k) => { if (k !== 'KeyE') return false; if (!rig.cur) b.let[hold] = g.t + 0.35; return ctx.soon(() => ctx.takeThing(t)); }});
-      else if (!in_ && ctx.held && fits(h, ctx.held.data)) cands.push({kind: 'hold', id: `${c.id}:${hold}`, p: toSys(c, h.p), r: 0.14, reach: D.reach, sure: true, lines: () => [h.name, 'E — поставить'], press: (k) => (k === 'KeyE' ? put(b, hold) : false)});
-    }
+    if (b) for (const hold in b.holds) inPlace(c, b, hold, D.reach, cands);
     return cands.length ? R.gaze(cands) : null;
   }
 

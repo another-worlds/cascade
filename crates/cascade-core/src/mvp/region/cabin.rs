@@ -46,6 +46,8 @@ impl HoldDef {
 pub struct CabinData {
     /// From the eyes of who sits there, metres.
     pub reach: f64,
+    /// From the open door, standing beside the vehicle.
+    pub door: f64,
     /// Kind of vehicle → its places.
     pub holds: BTreeMap<String, BTreeMap<String, HoldDef>>,
 }
@@ -127,10 +129,16 @@ impl World {
         let hold = a["hold"].as_str().ok_or("нет hold")?;
         let at = self.cabin_pos(car, hold).ok_or("здесь нет такого места")?;
         let i = self.fleet_index(car).ok_or("нет такой машины")?;
-        if self.region.fleet.player.is_none_or(|(k, _)| k != i) {
+        let inside = self.region.fleet.player.is_some_and(|(k, _)| k == i);
+        // The case one reaches from the open door too, when the vehicle stands
+        // and is not shut; what is under the roof only from the seat.
+        let c = &self.region.fleet.cars[i];
+        let door = hold == "dock" && !c.locked && c.speed().abs() < 0.3;
+        if !inside && (!door || self.region.fleet.player.is_some()) {
             return Err("это берут с сиденья: сядьте в машину".into());
         }
-        let reach = self.region.cabin.data.reach;
+        let d = &self.region.cabin.data;
+        let reach = if inside { d.reach } else { d.door };
         let d = dist(at, p);
         if d > reach {
             return Err(format!("далеко: {d:.1} м, нужно {reach} м"));

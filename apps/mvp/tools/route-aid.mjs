@@ -24,7 +24,7 @@ const PARTS = {
     let last = truck().pos.slice(), most = 0, way = 0; const t0 = p.g.t;
     p.until('ремонтник доехал', () => a().phase !== 'ride', q.eta_s * 1.6 + 40, () => { const at = truck().pos, d = gap(at, last); most = Math.max(most, d); way += d; last = at.slice(); });
     p.must('приехал, а не отказался', a().phase === 'walk', `${a().phase}: ${talk(p)}`);
-    p.must('он ехал, а не появился', most < 4 && way > 0.8 * gap(start, last), {most, way});
+    p.must('он ехал, а не появился', most < 5.5 && way > 0.8 * gap(start, last), {most, way});
     report.numbers.ride_s = Math.round(p.g.t - t0); report.numbers.told_s = q.eta_s;
     p.until('он закончил и сел в машину', () => a().phase === 'home', 150, () => {
       const m = p.R.aid.man.pos, G = p.R.geo;

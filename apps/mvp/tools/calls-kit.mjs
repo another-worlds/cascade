@@ -30,6 +30,11 @@ export function goBy(p, car, x, z, near = 0.4) {
 }
 const mine = (p) => p.R.st.vehicles.find((v) => v.mine && v.kind === 'rover' && /на выезде/.test(v.name))?.id;
 export const dockOf = (p, car) => p.R.cabin.at(car, 'dock');
+/** The case out of the dock through the open door, without sitting down. */
+export function caseByDoor(p, car = mine(p)) {
+  p.given('рядом вездеход игрока', !!car); goBy(p, car, -1.75, 0.15, 0.3);
+  p.use(dockOf(p, car), /E — взять/); p.until('кейс из кабины в руке', () => p.hand()?.kind === 'diagkit', 6); p.still();
+}
 /** Into a rover by the driver's door, the case out of its dock, out again. */
 export function caseOut(p, car = mine(p)) {
   const V = p.R.vehicles; p.given('рядом вездеход игрока', !!car);

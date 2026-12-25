@@ -82,7 +82,8 @@ fn he_comes_by_the_road_and_mends() {
     while r.w.region.aid.phase == Phase::Ride {
         r.run(0.5);
         let at = r.w.fleet_at(r.truck).0;
-        assert!(gap(last, at) < 12.0, "{last:?} {at:?}");
+        let most = r.w.region.aid.data.call.speed * 0.6 + 1.0;
+        assert!(gap(last, at) < most, "{last:?} {at:?}");
         last = at;
         assert!(r.w.t - t < 400.0, "{} m left", r.far());
     }

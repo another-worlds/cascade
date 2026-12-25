@@ -2,8 +2,8 @@
   "about": "Trucks that break down on the road (ADR 0107). A truck of the supply network breaks by an event: a stone, a rut, a raid; never by the clock. knocks: which machine takes it, how likely (w), how much is left of it, what the driver says of it (never the dead unit). per_km: how many knocks a loaded truck gets on a kilometre of a main road; a side road, a track and danger make it more, an empty truck gets less. Then it stands with its load, and the receiver waits. The job is for the player; after wait_s the garage's own man goes; after self_s the driver winds a tape round it and limps to the end. pay: credits, from the account of the network. lines: the driver's; todo: the task as the wristband says it, from where the player stands. Numbers and words are the agent's, Alex has not looked.",
   "payer": "hub", "org": "pereval", "who": "Водитель «Вола»",
   "boards": ["garage", "works", "hub"],
-  "most": 2, "gap_s": 170, "first_s": 100, "per_km": 0.05, "side": 1.6, "danger": 0.35, "empty": 0.35,
-  "wait_s": 420, "self_s": 1080, "hold_s": 1200, "limp": 7, "near": 40, "idle_s": 40,
+  "most": 3, "gap_s": 50, "first_s": 15, "per_km": 0.05, "near_m": 2300, "near_k": 22, "ready_s": 6, "ready_who": "Юля Таран, механик", "side": 1.6, "danger": 0.35, "empty": 0.35,
+  "wait_s": 420, "self_s": 1080, "hold_s": 1200, "limp": 7, "walk": 2.6, "near": 40, "idle_s": 40,
   "pay": {"base": 55, "per_km": 8, "tape": 35, "helped": 25, "rep": 6, "rep_drop": -3},
   "knocks": [
     {"part": "wheel_ml", "w": 18, "health": 20, "why": "поймал колесом камень"},
@@ -31,6 +31,7 @@
     "restored": "Поставил обратно сам. Ещё раз увижу вас у машины, вызову патруль.",
     "garage": "Техпомощь уже в пути. Почините раньше, деньги ваши.",
     "self": "Всё, жду слишком долго. Замотаю сам и поползу.",
+    "ready": "Вездеход у ворот, ключ твой. Кейс в кабине, запасные от {code} положила.",
     "thanks": "Довёз: {good} × {n}, «{to}» принял. Спасибо, что не бросили на дороге."
   },
   "todo": {

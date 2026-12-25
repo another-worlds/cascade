@@ -77,7 +77,18 @@ fn what_rides_in_the_cab_is_taken_from_the_seat_and_put_back() {
     assert_eq!(m.at("ring")["kind"], "bottle");
     assert!(m.at("rack").is_null());
     assert_eq!(m.w.region.person.things.len(), n);
+    // The bottle by the seat only from the seat; the case through the open door
+    // too, but not from afar, not out of a shut vehicle and not on the move.
+    assert!(m.no("cabin_take", "ring").contains("сядьте"));
+    m.eyes([-3.2, 1.6, 0.0]);
+    assert!(m.no("cabin_take", "dock").contains("далеко"));
+    m.eyes([-1.75, 1.6, 0.1]);
+    m.w.region.fleet.cars[m.car].locked = true;
     assert!(m.no("cabin_take", "dock").contains("сядьте"));
+    m.w.region.fleet.cars[m.car].locked = false;
+    m.yes("cabin_take", "dock");
+    m.yes("cabin_put", "dock");
+    m.eyes([-1.4, 1.5, -0.1]);
     m.sit();
     let kit = m.yes("cabin_take", "dock")["thing"].clone();
     let t = m.w.thing(kit.as_str().unwrap()).unwrap();
@@ -96,7 +107,12 @@ fn what_rides_in_the_cab_is_taken_from_the_seat_and_put_back() {
     m.yes("cabin_take", "dock");
     m.yes("vehicle_leave", "");
     assert!(m.at("dock").is_null());
+    // Back into it through the door, but not while it drives.
+    m.w.region.fleet.cars[m.car].vel = [3.0, 0.0, 0.0];
     assert!(m.no("cabin_put", "dock").contains("сядьте"));
+    m.w.region.fleet.cars[m.car].vel = [0.0; 3];
+    m.eyes([-1.75, 1.6, 0.1]);
+    m.yes("cabin_put", "dock");
 }
 
 #[test]
