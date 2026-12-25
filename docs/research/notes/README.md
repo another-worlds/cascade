@@ -26,3 +26,4 @@ Status: index, 2026-12-20. Working material behind the reviews: research notes, 
 | [city-local/](city-local/README.md) | The run behind the schemes of the local lines: where 65 thousand trips an hour go past the rings, five lines, a shift shuttle, what failed on the way; limits fixed before the run |
 | [city-mountain/](city-mountain/README.md) | The run behind the mountain by the cleft: how ring 2 and local line 3 pass it, who rides, what happens when a way is shut; limits fixed before the run |
 | [city-net/](city-net/README.md) | The run behind the network of schemes: what the city takes, makes and sends out, power, water, heat and dust, where the places come from, a day of four people; limits fixed before the run |
+| [city-fabric/](city-fabric/README.md) | The run behind the fabric of the city: what every hectare is for, what sews it together, the bases of the business districts, the rush hour and the joints; limits fixed before the run |

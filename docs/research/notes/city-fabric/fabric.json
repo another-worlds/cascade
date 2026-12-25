@@ -1,0 +1,56 @@
+{
+  "about": "Numbers of the fabric of the city (docs/design/city-update/fabric.md). `why`: where a number comes from; [догадка] is ours, Alex has not looked.",
+  "minute": {"at": "15:00", "why": "the change of the second shift: the tightest hour of the rings and lines (local.md) and the ships unload all day"},
+  "cell": 100, "half": 12000,
+  "edge": {"grow": 750, "shrink": 550, "why": "the city is what lies within 750 m of a plot, a stop or a road, with gaps up to 1.1 km closed; beyond is desert [решено агентом]"},
+  "gather": {"near": 1350, "dust": 1.1, "quiet": 350, "why": "the drawing scatters 220 works over 24 km, one by one; those further than 1.35 km from every stop, home and giant move in, to the nearest empty ground. Heavy ones only where the homes breathe no more of them than before [решено агентом]"},
+  "giants": {"why": "footprints of the models: look-sil.mjs, look-grow.mjs", "of": [
+    {"name": "«Раскол»", "x": -1700, "z": 141, "yaw": -2.798, "feet": [[-160, 170, 2210, 1110], [-160, -930, 2210, -170]]},
+    {"name": "нижние ступени «Раскола»", "x": -1500, "z": 70, "yaw": -1.6266, "feet": [[-1040, 200, 60, 840], [-1040, -760, 80, -200]], "dir": "first"},
+    {"name": "Главный дом", "x": 0, "z": 0, "yaw": 0, "feet": [[330, -350, 1500, 320]]}
+  ]},
+  "port": {"box": [-330, -260, 330, 260], "belt": 560},
+  "base": {
+    "why": "business districts stand on their own wide body: freight under, trade in the middle, offices over it, a street on top. Alex: «широкая база, но низкая высота относительно главных мегаструктур». Shapes and heights are ours [решено агентом]",
+    "main": [
+      {"id": "b1", "poly": [[-430, 330], [230, 330], [20, 1120], [-440, 1215]], "levels": [26, 58, 92, 128, 160]},
+      {"id": "b2", "poly": [[310, 330], [760, 520], [1050, 1060], [1690, 1090], [1570, 1365], [730, 1530], [600, 1850], [-60, 1900], [-100, 1265], [105, 1215]], "levels": [30, 66, 104, 146, 190, 236]},
+      {"id": "b3", "poly": [[1540, 1470], [1700, 1590], [2230, 2060], [1900, 2230], [1350, 2300], [540, 2150], [800, 1610]], "levels": [26, 58, 94, 132, 170]},
+      {"id": "b4", "poly": [[1730, 1120], [2130, 1440], [2330, 1960], [1640, 1370]], "levels": [24, 54, 88]}
+    ],
+    "second": {"Северо-запад": [600, 420, [16, 34, 52, 70]], "Восток 4": [560, 380, [16, 32, 50, 66]], "Запад 1": [440, 300, [14, 28, 40, 52]], "Торговый 4": [440, 280, [14, 27, 39, 50]], "Торговый 3": [400, 280, [13, 25, 36, 48]]},
+    "turn": {"Северо-запад": 0.8, "Восток 4": 0.2, "Запад 1": 0.5, "Торговый 4": -0.65, "Торговый 3": 0.34},
+    "work": ["груз и поезда", "рынок и столовые", "мастерские и залы", "конторы", "гостиницы и дома", "улица под небом"],
+    "floors": 2, "net": 0.25, "netWhy": "two floors to a level over the freight one; a quarter of the gross floor is rooms, the rest is halls, ways, light wells, stores [догадка]"
+  },
+  "needs": {
+    "local": 0.2, "whyLocal": "small streets inside the quarters: 17-25 % of a city's ground [поиск]",
+    "why": "square kilometres that the life of 671 thousand people asks for, over the plots of the drawing",
+    "of": {
+      "trade": {"name": "торговля и рынки", "per": 1.0, "unit": "м² пола на человека", "far": 0.8, "why": "daily shops, canteens, repair of things on the ground floors [догадка]"},
+      "simple": {"name": "простые дома", "share": 0.3, "per": 45, "unit": "м² на человека со стенами и лестницами", "far": 1.35, "why": "three in ten live outside the giants, by their own giant, so the trips stay where they were [решено агентом]"},
+      "civic": {"name": "школы, врачи, спорт, сады под стеклом", "per": 9, "unit": "м² земли на человека", "far": 1, "why": "[догадка]"},
+      "craft": {"name": "мастерские и гаражи", "jobs": 60, "unit": "м² земли на место", "far": 1, "why": "the 113 thousand jobs of the yards of the drawing: they were on it as points and were never shown on the map [догадка]"},
+      "farm": {"name": "теплицы", "tons": 258, "yield": 25, "unit": "кг с метра в год", "far": 1, "why": "258 t a day is the city's own food in net.md, but there was no place for it on the map; tomato in Dutch houses gives over 50 [поиск], potato and beans much less [догадка]"},
+      "store": {"name": "склады и контейнеры", "per": 4, "unit": "м² пола на человека", "far": 0.6, "why": "[догадка]"},
+      "ships": {"name": "стоянки малых кораблей", "ships": 700, "pad": 3600, "unit": "м² на корабль", "far": 1, "why": "one small ship to a thousand people [догадка]"},
+      "yard": {"name": "дворы цехов", "of": 0.35, "unit": "от земли цехов", "far": 1, "why": "raw stock, finished goods, waste to take away, a stand of carts; a works covers about two thirds of its ground [догадка]"}
+    }
+  },
+  "ways": {"street": {"name": "улица под линией", "wide": 60}, "cargo": {"name": "грузовая дорога", "wide": 60}, "pipe": {"name": "ток, вода, тепло", "wide": 25}, "belt": {"name": "лента руды и шлака", "wide": 12},
+    "why": "the train goes over the street on legs, shops stand between the legs; freight never crosses the street on its level: it dives under it [решено агентом]; streets take 17-25 % of a city's ground [поиск]"},
+  "void": {"reserve": 0.05, "patch": 25, "heat": 330, "tank": 260, "reasons": {"rift": "раскол", "scarp": "обрыв: стена уступа", "bank": "отвал: стена от ветра", "clear": "чистая полоса у башен и баков", "reserve": "запас: пока рынок выходного дня и стоянка"}},
+  "rush": {
+    "why": "what moves at 15:00. Rings, lines, freight of the gates: city-people, city-local, city-net. Ships of the sky are ours [догадка] except where named",
+    "cleft": 45, "air": 70, "wait": 5,
+    "small": {"name": "малые корабли жителей", "of": 700, "trips": 2, "peak": 0.11, "minutes": 6, "why": "700 ships of the stands, two flights a day, a ninth part of them in the tightest hour [догадка]"},
+    "orbit": {"name": "челноки на «Ворота»", "day": 457, "peak": 1.43, "minutes": 7, "why": "stations.json of the station: 14 thousand workers from the planet and 18 thousand townsmen a day, 70 to a shuttle [вывод]"},
+    "haul": {"name": "грузовые к громадам", "minutes": 11, "why": "8 ships an hour in the peak (net.md), eleven minutes from the edge of the city to the berth [догадка]"},
+    "queue": {"name": "ждут места над морем", "ships": 4, "why": "[догадка]"},
+    "guard": {"name": "дозор", "ships": 2, "why": "[догадка]"},
+    "shift": {"name": "челноки смены", "trips": 25598, "lines": 39442, "flights": 800, "air": 34, "near": 600, "why": "local.md: 400 flights an hour there and back; the works that moved in are served by the lines"},
+    "barge": {"name": "баржи с рудой и отвалом", "tons": 2500, "speed": 5, "why": "40 thousand tonnes of ore in, 39 out to the bank (net.md); a barge of 2,500 t, 5 m/s [догадка]"},
+    "cart": {"name": "поезда тележек", "boxes": 6, "speed": 9, "why": "six boxes of 3.2 t to a train of carts [догадка]"}
+  },
+  "accept": {"built": 0.99, "path": 0.8, "dead": 300, "ratio": 8, "low": 245, "all": 653}
+}

@@ -1,0 +1,138 @@
+// What every hectare of the city is for, and what sews its parts together:  node fabric.mjs [json|bake FILE]
+// Numbers and their reasons: fabric.json. Places of plots, stops, dust and relief: ../city-net/places.mjs. Read by draw.mjs, rush.mjs, the model.
+import {readFileSync, writeFileSync} from 'node:fs'; import {fileURLToPath} from 'node:url';
+import {CITY, N, R, L, breath, cascade, centres, core, dust, flat, ground, group, homes, nodes, rift, sum, clamp, zone} from '../city-net/places.mjs';
+const here = (f) => fileURLToPath(new URL(f, import.meta.url)); export const F = JSON.parse(readFileSync(here('./fabric.json'), 'utf8')); export {CITY, N, R, L, cascade, centres, core, dust, ground, homes, nodes, rift, zone, flat, sum, clamp};
+export const G = F.cell, M = 2 * F.half / G, at = (i) => [(i % M + .5) * G - F.half, (Math.floor(i / M) + .5) * G - F.half], cell = (x, z) => { const a = Math.floor((x + F.half) / G), b = Math.floor((z + F.half) / G); return a < 0 || b < 0 || a >= M || b >= M ? -1 : b * M + a; };
+const near8 = (i) => { const a = i % M, b = Math.floor(i / M), o = []; for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) if ((u || v) && a + u >= 0 && b + v >= 0 && a + u < M && b + v < M) o.push(i + v * M + u); return o; };
+const h2 = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); }, ease = (t) => t * t * (3 - 2 * t), noise = (x, z) => { const a = Math.floor(x), b = Math.floor(z), u = ease(x - a), v = ease(z - b); return (h2(a, b) * (1 - u) + h2(a + 1, b) * u) * (1 - v) + (h2(a, b + 1) * (1 - u) + h2(a + 1, b + 1) * u) * v; };
+export const inPoly = (P, x, z) => { let q = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) q = !q; return q; };
+export const areaOf = (P) => Math.abs(sum(P.map((p, i) => p[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * p[1]))) / 2;
+const turnPoly = ([w, d], [x, z], a) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => { const p = u * w / 2, q = v * d / 2, c = Math.cos(a), s = Math.sin(a); return [x + c * p + s * q, z - s * p + c * q]; });
+/** The bodies of the business districts: the main one of four parts and one at every second centre. */
+export const bases = [...F.base.main.map((b) => ({...b, centre: 'главный'})), ...core.seconds.map((c) => { const [w, d, levels] = F.base.second[c.name]; return {id: c.name, centre: c.name, levels, at: c.at, poly: turnPoly([w, d], c.at, F.base.turn[c.name])}; })];
+const first = {yaw: Math.atan2(-70, -1254)}; F.giants.of[1].yaw = first.yaw; F.giants.of[0].yaw = Math.atan2(-750, -2100);
+const inGiant = (x, z, m = 0) => F.giants.of.findIndex((g) => { const dx = x - g.x, dz = z - g.z, c = Math.cos(g.yaw), q = Math.sin(g.yaw), lx = c * dx - q * dz, lz = q * dx + c * dz; return g.feet.some((f) => lx > f[0] - m && lx < f[2] + m && lz > f[1] - m && lz < f[3] + m); });
+const seg = (a, b, x, z) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
+export const wallAt = (x, z) => Math.min(...N.wall.of.flatMap((P) => P.slice(1).map((q, i) => seg(P[i], q, x, z)))), wallHalf = N.wall.top / 2 + N.wall.high * N.wall.slope;
+
+// ---------- 1. what already stands: giants, plots of the drawing, bases, stations, tanks ----------
+const heavy = new Set(dust.best.l.map((s) => s.id)), kindOf = (p) => heavy.has(p.id) ? 'heavy' : ({home: 'home', works: 'works', power: 'works', store: 'store', trade: 'bridge', desk: 'giant', port: 'port'})[p.use];
+export const plots = CITY.parcels.filter((p) => kindOf(p)).map((p) => ({...p, kind: kindOf(p)}));
+export const use = new Array(M * M).fill(null), plotOf = new Int32Array(M * M).fill(-1), gap = new Float32Array(M * M), slope = new Float32Array(M * M), hi = new Float32Array(M * M);
+const inside = (b, x, z) => x > b[0] && x < b[2] && z > b[1] && z < b[3], K = cascade.best;
+for (let i = 0; i < M * M; i++) {
+  const [x, z] = at(i); gap[i] = rift(x, z).d; hi[i] = ground(x, z); slope[i] = Math.hypot(ground(x + 50, z) - ground(x - 50, z), ground(x, z + 50) - ground(x, z - 50)) / 100;
+  if (gap[i] < 0) { use[i] = 'rift'; continue; }
+  if (inside(K.box, x, z) || inGiant(x, z) >= 0) { use[i] = 'giant'; continue; }
+  if (inside(F.port.box, x, z)) { use[i] = 'port'; continue; }
+  const b = bases.findIndex((q) => inPoly(q.poly, x, z)); if (b >= 0) { use[i] = 'base'; plotOf[i] = b; continue; }
+  if (N.heat.at.some((q) => flat(q, [x, z]) < 150)) { use[i] = 'energy'; continue; }
+  if (N.water.tanks.some((t) => flat(t.at, [x, z]) < 420)) { use[i] = 'tank'; continue; }
+  if (wallAt(x, z) < wallHalf) { use[i] = 'bank'; continue; }
+  const k = plots.findIndex((p) => inside(p.box, x, z)); if (k >= 0) { use[i] = plots[k].kind; plotOf[i] = k; }
+}
+/** The map as it was shown: only homes, heavy works and centres. How many islands it had. */
+export const islands = (ok) => { const seen = new Uint8Array(M * M), out = []; for (let i = 0; i < M * M; i++) { if (seen[i] || !ok(i)) continue; let n = 0; const q = [i]; seen[i] = 1; while (q.length) { const c = q.pop(); n++; for (const j of near8(c)) if (!seen[j] && ok(j)) { seen[j] = 1; q.push(j); } } out.push(n); } return out.sort((a, b) => b - a); };
+const shown = new Set(['home', 'heavy', 'giant', 'base', 'port']); export const before = {was: use.map((u) => !!u && !['rift', 'bank', 'energy', 'tank'].includes(u)), map: islands((i) => shown.has(use[i])), all: islands((i) => use[i] && !['rift', 'bank', 'energy', 'tank'].includes(use[i]))};
+
+// ---------- 2. ways: the street under every line, freight roads, mains ----------
+export const way = new Array(M * M).fill(null); const spread = (src, m) => { const D = new Float32Array(M * M).fill(1e9), q = []; src.forEach((s, i) => { if (s) { D[i] = 0; q.push(i); } }); for (let k = 0; k < q.length; k++) { const i = q[k]; for (const j of near8(i)) { const d = D[i] + (Math.abs(i - j) === 1 || Math.abs(i - j) === M ? G : G * 1.414); if (d < D[j] - 1 && d <= m) { D[j] = d; q.push(j); } } } return D; }; const lines = [...R.rings.flatMap((r) => r.stops.map((s, i) => [s, r.stops[(i + 1) % r.stops.length]]).map(([a, b]) => [a.at, b.at])), ...L.lines.flatMap((l) => l.stops.flatMap((s, i) => (i ? [...(s.via ?? []), s.at] : [s.at])).map((q, i, P) => (i ? [P[i - 1], q] : null)).filter(Boolean))];
+export {lines}; const mark = (a, b, w) => { const n = Math.ceil(flat(a, b) / 40); for (let i = 0; i <= n; i++) { const c = cell(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n); if (c >= 0 && way[c] !== 'street') way[c] = w; } };
+for (const [a, b] of lines) mark(a, b, 'street');
+/** What is one city: near a stop, a home, a giant, a heavy works; not behind the bank. A light works out of it moves in, to the nearest empty ground by a stop. */
+const stopSet = new Set(nodes.map((n) => cell(...n.at))), bone = spread(use.map((u, i) => ['home', 'giant', 'base', 'port'].includes(u) || stopSet.has(i)), 4000), isIn = new Uint8Array(M * M);
+/** Behind the bank: the straight way to the port crosses its line, the gap of the barges closed. */
+const bankLine = [...N.wall.of[0], ...N.wall.of[1]], cut = (a, b, c, d) => { const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])); return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b); }, behind = (x, z) => bankLine.slice(1).some((q, i) => cut([x, z], [-1500, 500], bankLine[i], q));
+{ const q = [cell(-1000, -1500)]; isIn[q[0]] = 1; const ok = (i) => use[i] !== 'bank' && bone[i] < F.gather.near && !behind(...at(i)); while (q.length) for (const j of near8(q.pop())) if (!isIn[j] && ok(j)) { isIn[j] = 1; q.push(j); } }
+export const moved = [], harmOf = {}; { const out = plots.map((p, k) => [p, k]).filter(([p]) => ['works', 'heavy'].includes(p.kind) && !isIn[cell(...mid(p.box))]).sort((a, b) => (b[0].kind === 'heavy') - (a[0].kind === 'heavy') || (b[0].box[2] - b[0].box[0]) * (b[0].box[3] - b[0].box[1]) - (a[0].box[2] - a[0].box[0]) * (a[0].box[3] - a[0].box[1]));
+  for (const [, k] of out) for (let i = 0; i < M * M; i++) if (plotOf[i] === k && ['works', 'heavy'].includes(use[i])) { use[i] = null; plotOf[i] = -1; }
+  // Heavy ones: only where the homes breathe no more of them than on their old ground.
+  const harm = new Float32Array(M * M).fill(-1), harmAt = (i) => (harm[i] < 0 ? (harm[i] = sum(homes.map((o) => o.people * breath(at(i), o.at, N.dust.stack)))) : harm[i]), hOld = plots.filter((p) => p.kind === 'heavy').map((p) => harmAt(cell(...mid(p.box)))), hMean = sum(hOld) / hOld.length; harmOf.at = harmAt; harmOf.old = hMean;
+  const homeNear = spread(use.map((u) => u === 'home'), 600), byHome = (a, b, W, H) => { for (let v = 0; v <= H; v++) for (let u = 0; u <= W; u++) if (homeNear[Math.min(M * M - 1, (b + v) * M + a + u)] < F.gather.quiet) return true; return false; };
+  const bad = (i) => use[i] || way[i] || !isIn[i] || slope[i] > .16 || N.heat.at.some((q) => flat(q, at(i)) < F.void.heat);
+  for (const [p, k] of out) { const w = Math.max(2, Math.round((p.box[2] - p.box[0]) / G)), d = Math.max(2, Math.round((p.box[3] - p.box[1]) / G)); let S = new Int32Array((M + 1) ** 2); for (let b = 0; b < M; b++) for (let a = 0; a < M; a++) S[(b + 1) * (M + 1) + a + 1] = S[b * (M + 1) + a + 1] + S[(b + 1) * (M + 1) + a] - S[b * (M + 1) + a] + (bad(b * M + a) ? 1 : 0); const sumOf = (a, b, c, e) => S[e * (M + 1) + c] - S[b * (M + 1) + c] - S[e * (M + 1) + a] + S[b * (M + 1) + a]; let best = [1e9];
+    for (const [W, H] of [[w, d], [d, w]]) for (let b = 1; b + H < M; b++) for (let a = 1; a + W < M; a++) { if (sumOf(a, b, a + W, b + H)) continue; const x = (a + W / 2) * G - F.half, z = (b + H / 2) * G - F.half, c = cell(x, z), old = mid(p.box), v = (p.kind === 'heavy' ? 1.1 * harmAt(c) / hMean + (harmAt(c) > hMean * F.gather.dust ? 90 : 0) : 0) + bone[c] / 900 + flat(old, [x, z]) / 9000 + .7 * noise(x / 700 + 40, z / 700) + (sumOf(a - 1, b - 1, a + W + 1, b + H + 1) ? 0 : .35); if (v < best[0] && !(p.kind === 'heavy' && byHome(a, b, W, H))) best = [v, a, b, W, H]; }
+    if (best.length < 2) { p.lost = true; continue; } const [, a, b, W, H] = best, box = [a * G - F.half + 8, b * G - F.half + 8, (a + W) * G - F.half - 8, (b + H) * G - F.half - 8]; moved.push({id: p.id, kind: p.kind, from: mid(p.box), to: mid(box), jobs: p.jobs}); p.box = box; for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) { const i = (b + v) * M + a + u; use[i] = p.kind; plotOf[i] = k; } } }
+/** The cheapest way over cells: a road likes to go along a road, does not climb a scarp, goes round plots, crosses the rift only by a bridge. */
+function road(from, goal, w, {hug = .25} = {}) {
+  const D = new Float64Array(M * M).fill(Infinity), P = new Int32Array(M * M).fill(-1), heap = []; const push = (d, i) => { heap.push([d, i]); let c = heap.length - 1; while (c && heap[(c - 1) >> 1][0] > heap[c][0]) { const p = (c - 1) >> 1; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } }, pop = () => { const t = heap[0], e = heap.pop(); if (heap.length) { heap[0] = e; let c = 0; for (;;) { let m = c; for (const q of [2 * c + 1, 2 * c + 2]) if (q < heap.length && heap[q][0] < heap[m][0]) m = q; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return t; };
+  for (const f of from) { D[f] = 0; push(0, f); }
+  while (heap.length) { const [d, i] = pop(); if (d > D[i]) continue; if (goal(i)) { const out = []; for (let c = i; c >= 0; c = P[c]) out.push(c); for (const c of out) if (!way[c]) way[c] = w; return out; }
+    for (const j of near8(i)) { const u = use[j]; let c = way[j] === w ? hug : 1; if (u === 'rift') c += 3; if (u === 'bank' || u === 'giant' || u === 'port') c += 9; if (u && plotOf[j] >= 0 && way[j] !== w) c += u === 'home' ? 8 : 2.2; if (u === 'base') c += 5; c += 14 * Math.max(0, slope[j] - .10); if (way[j] && way[j] !== w) c += .9; const q = d + c * (Math.abs(i - j) === 1 || Math.abs(i - j) === M ? 1 : 1.414); if (q < D[j]) { D[j] = q; P[j] = i; push(q, j); } } }
+  return [];
+}
+const c0 = (p) => cell(...p), boxCells = (b, m = 0) => { const s = new Set(); for (let x = b[0] - m + 50; x < b[2] + m; x += G) for (let z = b[1] - m + 50; z < b[3] + m; z += G) s.add(cell(x, z)); return s; };
+/** Freight: from the harbours of the two giants to every works and store, one road that branches like a river. */
+const gatesAt = {cascade: [K.at[0], K.box[3] + 150], split: [-1500, 1450], splitN: [-1900, -1250], port: [560, -480]}; export {gatesAt};
+export const cargo = []; { const goal = new Set(); const S = [gatesAt.cascade, gatesAt.port, gatesAt.split, gatesAt.splitN].map(c0); for (let i = 1; i < S.length; i++) cargo.push(road([S[0]], (c) => c === S[i], 'cargo')); const roadCells = () => way.map((w, i) => (w === 'cargo' ? i : -1)).filter((i) => i >= 0); const P = plots.filter((p) => ['heavy', 'works', 'store'].includes(p.kind)).sort((a, b) => flat(mid(a.box), [0, 0]) - flat(mid(b.box), [0, 0])); void goal; for (const p of P) { const near = boxCells(p.box, 110); if ([...near].some((c) => way[c] === 'cargo')) continue; cargo.push(road(roadCells(), (c) => near.has(c), 'cargo')); } }
+function mid(b) { return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; }
+/** Streets from each home giant and second centre to the net of streets. */
+export const links = []; for (const h of [...homes.map((q) => q.box), ...bases.filter((b) => b.at).map((b) => [b.at[0] - 100, b.at[1] - 100, b.at[0] + 100, b.at[1] + 100])]) { const near = boxCells(h, 110); if (![...near].some((c) => way[c] === 'street')) links.push(road(way.map((w, i) => (w === 'street' ? i : -1)).filter((i) => i >= 0), (c) => near.has(c), 'street')); }
+/** Mains: the ring of the three stations, the pipes of the two tanks. They run beside the freight road where there is one. */
+export const mains = []; { const S = N.power.arms.map((a) => c0(a.at)); const pipe = new Array(M * M).fill(0); for (const [a, b] of [[S[0], S[1]], [S[1], S[2]], [S[2], S[0]], ...N.water.tanks.map((t, i) => [c0(t.at), i ? c0([700, -4300]) : c0([1500, -4500])]), [c0([1500, -4500]), c0([500, -900])]]) { const keep = way.slice(), l = road([a], (c) => c === b, 'cargo', {hug: .35}); for (let i = 0; i < M * M; i++) way[i] = keep[i]; mains.push(l); l.forEach((c) => { pipe[c] = 1; }); } for (let i = 0; i < M * M; i++) if (pipe[i] && !way[i]) way[i] = 'pipe'; }
+
+// ---------- 3. the border: what lies near a plot, a stop or a road is city, with no bays ----------
+export {spread}; const seedCity = use.map((u, i) => (u && u !== 'rift' && u !== 'bank' && u !== 'tank' && isIn[i]) || way[i] === 'street');
+const grown = spread(seedCity, F.edge.grow), outD = spread(Array.from(grown, (d) => d > F.edge.grow), F.edge.shrink + 200); export const city = new Uint8Array(M * M); for (let i = 0; i < M * M; i++) city[i] = grown[i] <= F.edge.grow && outD[i] > F.edge.shrink || seedCity[i] ? 1 : 0;
+{ const seen = new Uint8Array(M * M), q = [0]; seen[0] = 1; while (q.length) for (const j of near8(q.pop())) if (!seen[j] && !city[j]) { seen[j] = 1; q.push(j); } for (let i = 0; i < M * M; i++) if (!seen[i]) city[i] = 1; }   // no holes
+// Behind the bank is desert: the bank is the border in the west.
+{ const inn = new Uint8Array(M * M), q = [cell(-1000, -1500)]; inn[q[0]] = 1; while (q.length) for (const j of near8(q.pop())) if (!inn[j] && city[j] && use[j] !== 'bank') { inn[j] = 1; q.push(j); } for (let i = 0; i < M * M; i++) if (city[i] && !inn[i] && use[i] !== 'bank') city[i] = plotOf[i] >= 0 || use[i] ? 1 : 0; }
+
+// ---------- 4. the empty hectares: a scarp, a clear strip, or something that the city needs ----------
+export const people = sum(homes.map((h) => h.people)), km2 = (n) => n * G * G / 1e6; const cells = (k) => use.reduce((n, u, i) => n + (city[i] && u === k ? 1 : 0), 0);
+export const want = Object.fromEntries(Object.entries(F.needs.of).map(([k, q]) => [k, (['yard', 'ships', 'farm'].includes(k) ? 1 : 1 / (1 - F.needs.local)) * (k === 'simple' ? people * q.share * q.per / q.far : k === 'craft' ? sum(CITY.yards.map((y) => y[2])) * q.jobs : k === 'farm' ? q.tons * 365e3 / q.yield : k === 'ships' ? q.ships * q.pad : k === 'yard' ? q.of * (cells('works') + cells('heavy')) * G * G : people * q.per / q.far) / 1e6]));
+const dHome = spread(use.map((u) => u === 'home'), 3000), dWorks = spread(use.map((u) => u === 'works' || u === 'heavy'), 1500), dHeavy = spread(use.map((u) => u === 'heavy'), 1500), dStreet = spread(way.map((w) => w === 'street'), 2000), dCargo = spread(way.map((w) => w === 'cargo'), 1500), dStop = spread(use.map(() => 0).map((_, i) => (stopCell().has(i) ? 1 : 0)), 3000), dOut = spread(Array.from(city, (c) => !c), 2500), dBase = spread(use.map((u) => u === 'base'), 2500), dPort = spread(use.map((u) => u === 'port' || u === 'giant'), 2500);
+function stopCell() { return stopCell.s ??= new Set(nodes.map((n) => c0(n.at))); }
+const free = []; for (let i = 0; i < M * M; i++) { if (!city[i] || use[i]) continue; const [x, z] = at(i);
+  if (N.heat.at.some((q) => flat(q, [x, z]) < F.void.heat) || N.water.tanks.some((t) => flat(t.at, [x, z]) < 420 + F.void.tank)) { use[i] = 'clear'; continue; }
+  // Where a street climbs a scarp, shops and lifts stand in its wall; the rest of the cliff stays bare.
+  if (slope[i] > .30) { use[i] = dStreet[i] <= 150 ? 'trade' : 'scarp'; continue; } free.push(i); }
+const lane = (x, z) => seg([-165, -70], [1480, -1950], x, z) < 430, fall = (d, m) => Math.exp(-d / m), n1 = (i, k, s) => { const [x, z] = at(i); return noise(x / s + k * 17.3, z / s + k * 9.1); };
+/** What a use would pay for a hectare: near what it needs, far from what hurts it. Patches come from the luck of who was first. */
+const bid = {
+  trade: (i) => 2.2 * fall(dStreet[i], 110) + 1.1 * fall(dStop[i], 260) + .5 * fall(dBase[i], 400) + .4 * n1(i, 1, 300),
+  simple: (i) => (dStop[i] > 1300 || lane(...at(i)) ? -9 : 0) + 1.2 * fall(dHome[i], 700) + .7 * fall(dStop[i], 600) + .4 * fall(dStreet[i], 300) - 1.3 * fall(dHeavy[i], 350) + .7 * n1(i, 2, 700),
+  civic: (i) => (lane(...at(i)) ? -9 : 0) + 1.0 * fall(dHome[i], 900) + .4 * fall(dStop[i], 700) - 1.1 * fall(dHeavy[i], 450) + 1.0 * n1(i, 3, 420),
+  craft: (i) => .9 * fall(dWorks[i], 300) + .6 * fall(dStreet[i], 350) + .35 * fall(dHome[i], 900) + .8 * n1(i, 4, 480),
+  store: (i) => 1.5 * fall(dCargo[i], 170) + .7 * fall(dPort[i], 900) + .5 * fall(gap[i], 260) + .6 * n1(i, 5, 520),
+  farm: (i) => .8 * fall(dOut[i], 1100) - 1.0 * fall(dHeavy[i], 600) + 1.7 * n1(i, 6, 900) - .3,
+  ships: (i) => (lane(...at(i)) ? .9 : 0) + .5 * fall(dCargo[i], 400) + .5 * fall(dPort[i], 900) + .9 * n1(i, 7, 800) - .5 * fall(dHome[i], 400) - .1,
+  yard: (i) => 1.35 * fall(dWorks[i], 190) + .3 * fall(dCargo[i], 250) + .4 * n1(i, 8, 380),
+};
+for (const i of free) if (way[i]) use[i] = way[i]; const left = free.filter((i) => !way[i]); export const got = Object.fromEntries(Object.keys(want).map((k) => [k, 0]));
+{ const all = []; for (const i of left) for (const k in bid) all.push([bid[k](i) - (k === 'farm' ? 0 : .55 * bone[i] / 1000), i, k]); all.sort((a, b) => b[0] - a[0]); for (const [v, i, k] of all) if (v > -1 && !use[i] && got[k] < want[k]) { use[i] = k; got[k] += .01; } }
+// A lone hectare between strangers joins its neighbours: a quarter is not salt and pepper.
+for (let t = 0; t < 2; t++) for (const i of left) { const c = {}; let own = 0; for (const j of near8(i)) if (bid[use[j]]) { c[use[j]] = (c[use[j]] ?? 0) + 1; if (use[j] === use[i]) own++; } const b = Object.entries(c).sort((p, q) => q[1] - p[1])[0]; if (use[i] && own < 2 && b && b[1] >= 4 && b[0] !== 'trade') { got[use[i]] -= .01; use[i] = b[0]; got[b[0]] += .01; } }
+for (const i of left) if (!use[i]) use[i] = 'reserve';
+// What nobody asked for at the border is not city: it goes back to the desert. Inside it stays, as a reserve with a name.
+{ const soft = (i) => ['reserve', 'scarp', 'clear'].includes(use[i]) && !way[i]; let q = []; for (let i = 0; i < M * M; i++) if (city[i] && soft(i) && near8(i).some((j) => !city[j])) q.push(i); while (q.length) { const i = q.pop(); if (!city[i]) continue; city[i] = 0; if (use[i] === 'reserve') use[i] = null; for (const j of near8(i)) if (city[j] && soft(j)) q.push(j); } }
+export const spare = left.filter((i) => use[i] === 'reserve');
+
+// ---------- 5. checks ----------
+const inC = []; for (let i = 0; i < M * M; i++) if (city[i]) inC.push(i); export const NOT = new Set(['rift', 'scarp', 'bank', 'clear', 'reserve']);
+export const tally = {}; for (const i of inC) tally[use[i] ?? 'нет дела'] = (tally[use[i] ?? 'нет дела'] ?? 0) + .01;
+/** Bridges over the rift: every place where a street or a road crosses it. */
+const crossing = (i) => use[i] === 'rift' && (way[i] || CITY.parcels.some((p) => p.use === 'trade' && inside(p.box, ...at(i)))); const built = (i) => city[i] && use[i] && (!NOT.has(use[i]) || way[i]) || crossing(i);
+export const parts = islands(built), T1 = {none: inC.filter((i) => !use[i]).length, reserve: (tally.reserve ?? 0) / km2(inC.length), patch: islands((i) => city[i] && use[i] === 'reserve')[0] ?? 0};
+/** From a home giant to the nearest centre on foot: over cells, streets first. What stands on both sides. */
+const alive = new Set(['trade', 'simple', 'civic', 'craft', 'home', 'base', 'giant', 'port', 'works', 'farm', 'store', 'yard', 'bridge', 'ships', 'heavy', 'street', 'cargo']);
+const CLOSED = new Set(['works', 'heavy', 'giant', 'yard', 'store', 'tank', 'ships']); // nobody walks to a shop through a works
+export const walks = homes.map((h) => { const goal = bases.map((b) => b.at ?? [b.poly.reduce((s, p) => s + p[0], 0) / b.poly.length, b.poly.reduce((s, p) => s + p[1], 0) / b.poly.length]), D = new Float64Array(M * M).fill(Infinity), P = new Int32Array(M * M).fill(-1), Q = [[0, c0(mid(h.box))]]; D[Q[0][1]] = 0; let end = -1;
+  while (Q.length) { let b = 0; for (let k = 1; k < Q.length; k++) if (Q[k][0] < Q[b][0]) b = k; const [d, i] = Q[b]; Q[b] = Q.at(-1); Q.pop(); if (d > D[i]) continue; if (use[i] === 'base') { end = i; break; } for (const j of near8(i)) { if (!built(j)) continue; const q = d + (way[j] === 'street' ? .5 : way[j] ? 1.2 : CLOSED.has(use[j]) ? 6 : 1) * (Math.abs(i - j) === 1 || Math.abs(i - j) === M ? 1 : 1.414); if (q < D[j]) { D[j] = q; P[j] = i; Q.push([q, j]); } } }
+  void goal; if (end < 0) return {id: h.id, far: Infinity, live: 0, dead: Infinity}; const path = []; for (let c = end; c >= 0; c = P[c]) path.push(c); path.reverse(); let live = 0, dead = 0, worst = 0, street = 0; path.forEach((c, k) => { const n = path[Math.min(k + 1, path.length - 1)], p = path[Math.max(0, k - 1)], [ax, az] = at(p), [bx, bz] = at(n), l = Math.hypot(bx - ax, bz - az) || 1, [x, z] = at(c), side = [1, -1].every((s) => [100, 200].some((m) => { const j = cell(x - s * (bz - az) / l * m, z + s * (bx - ax) / l * m); return j >= 0 && alive.has(use[j]); })); if (way[c] === 'street') street++; if (side) { live++; dead = 0; } else { dead += G; worst = Math.max(worst, dead); } }); return {id: h.id, path, far: path.length * G, live: live / path.length, dead: worst, street: street / path.length}; });
+/** The floor of the bases against the jobs of the centres. */
+const jobsIn = (b) => (b.at ? centres.find((c) => c.name === b.centre)?.mean ?? 0 : 0); export const baseFloor = bases.map((b) => { const A = areaOf(b.poly), n = b.levels.length, share = b.levels.map((_, k) => (k === 0 ? 0 : 1 - .11 * k)), xs = b.poly.map((p) => p[0]), zs = b.poly.map((p) => p[1]); return {id: b.id, centre: b.centre, area: A, high: b.levels.at(-1), levels: n, wide: Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)), floor: A * sum(b.levels.map((h, k) => { return k && h ? F.base.floors * (1 - .11 * k) : 0; })) * F.base.net, jobs: jobsIn(b), share}; });
+export const centreJobs = {main: sum(centres.filter((c) => c.core).map((c) => c.mean)), second: sum(core.seconds.map((c) => c.mean))};
+export const T6 = {main: sum(baseFloor.filter((b) => b.centre === 'главный').map((b) => b.floor)) / N.floor.shop / centreJobs.main, second: sum(baseFloor.filter((b) => b.centre !== 'главный').map((b) => b.floor)) / N.floor.shop / centreJobs.second};
+export const mainBase = (() => { const P = F.base.main.flatMap((b) => b.poly), xs = P.map((p) => p[0]), zs = P.map((p) => p[1]); return {wide: Math.max(...xs) - Math.min(...xs), deep: Math.max(...zs) - Math.min(...zs), high: Math.max(...F.base.main.flatMap((b) => b.levels)), area: sum(F.base.main.map((b) => areaOf(b.poly)))}; })();
+export const outline = inC.filter((i) => near8(i).some((j) => !city[j])).length * G / 1000;
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const f = (v, n = 2) => v.toFixed(n).replace('.', ','), pc = (v) => `${f(v * 100, 1)} %`;
+  if (process.argv[2] === 'bake') { const names = [...new Set(use.filter(Boolean))]; writeFileSync(process.argv[3], JSON.stringify({about: 'Baked from docs/research/notes/city-fabric/fabric.mjs: do not edit by hand.', G, M, half: F.half, names, use: use.map((u, i) => (city[i] || u === 'rift' || u === 'bank' || u === 'tank' ? names.indexOf(u) : -1)), way: way.map((w) => ({street: 1, cargo: 2, pipe: 3}[w] ?? 0)), bases, plots: plots.map((p) => [p.kind, ...p.box.map(Math.round), Math.round(p.high)]), lines, cargo, mains, stops: nodes.map((n) => [n.id, n.name, ...n.at.map(Math.round), n.ring ? 1 : 0]), heat: N.heat.at, tanks: N.water.tanks.map((t) => t.at), rift: CITY.rift, relief: N.relief, wall: N.wall, cascade: K.box, power: N.power.arms.map((a) => a.at), gatesAt})); console.log('записано'); process.exit(); }
+  console.log(`Переехало ${moved.length}: ${moved.filter((m) => m.kind === 'heavy').length} тяжёлых; не нашли места ${plots.filter((p) => p.lost).length}; пыль у людей ${f(100 * sum(plots.filter((p) => p.kind === 'heavy').map((p) => harmOf.at(cell(...mid(p.box))) * (p.box[2] - p.box[0]) * (p.box[3] - p.box[1]))) / sum(plots.filter((p) => p.kind === 'heavy').map((p) => (p.box[2] - p.box[0]) * (p.box[3] - p.box[1]))) / harmOf.old, 0)} % прежней`);
+  console.log(`Черта: ${f(km2(inC.length), 1)} км², длина ${f(outline, 1)} км`); console.log('Земля, км²:', Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${f(v)}`).join(', ')); console.log('Надо / нашлось:', Object.keys(want).map((k) => `${k} ${f(want[k])}/${f(got[k])}`).join(', '));
+  console.log(`Было: на карте ${before.map.length} кусков, самый большой ${pc(before.map[0] / sum(before.map))}; со всеми цехами ${before.all.length}, ${pc(before.all[0] / sum(before.all))}. Стало ${parts.length}: ${pc(parts[0] / sum(parts))}`);
+  console.log(`Т1 ${T1.none === 0 && T1.reserve <= F.void.reserve && T1.patch <= F.void.patch ? 'да' : 'НЕТ'}: без дела ${T1.none}, запас ${pc(T1.reserve)}, кусок ${T1.patch} га`); console.log(`Т2 ${parts[0] / sum(parts) >= F.accept.built ? 'да' : 'НЕТ'}`); const w = walks.filter((q) => q.live < F.accept.path || q.dead > F.accept.dead); console.log(`Т3 ${w.length ? 'НЕТ' : 'да'}: хуже всего ${pc(Math.min(...walks.map((q) => q.live)))}, мёртвый отрезок ${Math.max(...walks.map((q) => q.dead))} м; далеко ${f(Math.max(...walks.map((q) => q.far)) / 1000, 1)} км`, w.map((q) => `${q.id} ${pc(q.live)} ${q.dead}`).join('; '));
+  console.log(`Т5: ${mainBase.wide} × ${mainBase.deep} м, выше всего ${mainBase.high}: ${f(mainBase.wide / mainBase.high, 1)}:1; земля ${f(mainBase.area / 1e6)} км²; малые ${baseFloor.filter((b) => b.centre !== 'главный').map((b) => `${b.id} ${f(b.wide / b.high, 1)}`).join(', ')}`); console.log(`Т6: главный ${pc(T6.main)}, малые ${pc(T6.second)}; мест ${Math.round(centreJobs.main)} и ${Math.round(centreJobs.second)}`);
+}
