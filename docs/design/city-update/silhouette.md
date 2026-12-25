@@ -6,7 +6,7 @@ landmarks and a kit made of them (his words are below). Asked for by Alex: «н�
 Nothing is built in the city or in the game.
 It rests on the art rules Г-1…Г-14 of
 [the visual target](https://github.com/another-worlds/cascade/blob/a893da7b/docs/design/visual-target.md), on the rules of
-work [ОГ-1…ОГ-16](README.md) and on the review [ПВ-063](../../research/2026-12-24-city-silhouette.md).
+work [ОГ-1…ОГ-16](README.md) and on the review [ПВ-067](../../research/2026-12-24-city-silhouette.md).
 
 ---
 

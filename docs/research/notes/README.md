@@ -24,3 +24,4 @@ Status: index, 2026-12-20. Working material behind the reviews: research notes, 
 | [city-people/](city-people/README.md) | The run behind the plan of how people move in the city: thresholds, two ring lines, stops, results, sources |
 | [city-transit/](city-transit/README.md) | The run behind the schemes of the whole public transport: rooms of the train, freight, doors, depot, rescue, the girder; limits fixed before the run |
 | [city-local/](city-local/README.md) | The run behind the schemes of the local lines: where 65 thousand trips an hour go past the rings, five lines, a shift shuttle, what failed on the way; limits fixed before the run |
+| [city-mountain/](city-mountain/README.md) | The run behind the mountain by the cleft: how ring 2 and local line 3 pass it, who rides, what happens when a way is shut; limits fixed before the run |

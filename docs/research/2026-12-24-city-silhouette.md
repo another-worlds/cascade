@@ -1,4 +1,4 @@
-# ПВ-063. What makes a city's silhouette remembered (Что делает силуэт города узнаваемым)
+# ПВ-067. What makes a city's silhouette remembered (Что делает силуэт города узнаваемым)
 
 Status: draft, 2026-12-24; Alex has not read it. A short review for [the city's silhouette](../design/city-update/silhouette.md):
 how Star Citizen, Half-Life 2 and studies of real skylines treat the one main thing and the rest. It adds to ПВ-048
@@ -6,7 +6,7 @@ how Star Citizen, Half-Life 2 and studies of real skylines treat the one main th
 
 | Поле | Значение |
 | --- | --- |
-| ID | ПВ-063 |
+| ID | ПВ-067 |
 | Статус | черновик |
 | Создан | 2026-12-24 |
 | Проверен | 2026-12-24 |

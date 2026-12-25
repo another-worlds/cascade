@@ -2,7 +2,8 @@
 // local.json: the ways, the car, the shuttle. places.json: who works where the rings do not go. The rings and their
 // trips come from ../city-people/rings.mjs, so both kinds of passengers ride in one model.
 import {readFileSync} from 'node:fs';
-const say = console.log, asJson = process.argv[2] === 'json', read = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
+// CITY_LOCAL: another folder with local.json and places.json, for a try (../city-mountain/mountain.mjs).
+const say = console.log, asJson = process.argv[2] === 'json', HOME = process.env.CITY_LOCAL ?? import.meta.url, read = (f) => JSON.parse(readFileSync(new URL(f, HOME), 'utf8'));
 console.log = () => {}; const M = await import('../city-people/rings.mjs'), T = await import('../city-transit/transit.mjs'); console.log = say; process.exitCode = 0;
 const J = read('./local.json'), {places, homes: farHomes, bodies} = read('./places.json'), {homes, legs, nodes, perJob, trips, P: PL, R, part} = M, X = {};
 const sum = (a) => a.reduce((x, y) => x + y, 0), n0 = (v) => Math.round(v).toLocaleString('ru-RU'), pc = (v) => `${Math.round(v * 100)} %`, min = (s) => +(s / 60).toFixed(1), flat = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);

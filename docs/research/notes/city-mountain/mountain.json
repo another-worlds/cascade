@@ -1,0 +1,27 @@
+{
+ "about": "The mountain by the cleft and the trains that pass it. Read by mountain.mjs. The mountain's own metres: x along the main rift to the west, z across it, + the north bank, - the south one; origin and turn below. Heights from the city's zero (the port's deck is y 20). Numbers without a source are the agent's.",
+ "origin": [-1700, 141], "turn": [-750, -2100],
+ "banks": {
+  "why": "both ends stop short of the rings, so that the rings pass outside and look into the cleft",
+  "north": {"x": [400, 2440], "z": [170, 900], "jobs": 10400, "back": "docks at the cliff, stores and offices towards the city"},
+  "south": {"x": [330, 2440], "z": [-880, -170], "jobs": 1100, "back": "furnaces at the cliff, forges behind them"}
+ },
+ "head": {"jobs": 2000, "x": 1395},
+ "gates": {"why": "the two trading giants of the drawing stay and become the mountain's thresholds; legs from and to across the cleft, the belly is 110 m up", "belly": 110, "of": [{"id": "span2", "x": -18, "half": 169, "legs": [175, 351]}, {"id": "span5", "x": 2731, "half": 175, "legs": [175, 351]}]},
+ "ships": {"road": -75, "small": [310, 520]},
+ "ring": {"half": 14, "up": 7, "down": 12, "why": "two ways of platforms 12 m wide side by side"},
+ "line": {"half": 8.5, "up": 4, "down": 8, "why": "two ways of cars 6.4 m wide, 4 m between them"},
+ "far": {"why": "the far arc of ring 2 by the mountain: through the opening between the bank's end and the threshold's wall", "y": 70, "way": [["sw3"], [2700, -1500], [2530, -1150], [2490, -900], [2490, 900], [2530, 1100], ["nw1"]]},
+ "stations": {
+  "why": "two stops of ring 2 stand in the two openings between a threshold and the mountain: one platform serves both and looks into the cleft. They move by 330 and 230 m",
+  "trade": {"at": [224, 420], "line": [280, 420], "door": 73}, "span5": {"at": [2490, -18], "line": [2456, -18], "door": 66}
+ },
+ "L3": {
+  "why": "the ways of line 3 that are compared; its stops from 0 to 5 and from the first after the mountain do not change",
+  "today": {"name": "как было, сквозь оба берега", "stops": [[760, 1247], [1755, 764], ["span5", [2190, 82]], [1538, -694, [2735, -106], [2159, -98]]]},
+  "one": {"name": "галереей, пересадка только на западе", "stops": [[760, 1247], [560, 150, [285, 900], [285, 250], [300, 200], [330, 165], [385, 150]], [1100, 150], [1640, 150], [2180, 150], ["span5", [2420, 150], [2450, 130]], [2050, -920, [2456, -860], [2453, -895], [2435, -915]], [1250, -920]]},
+  "gallery": {"name": "галереей, пересадки с обоих концов", "stops": [[760, 1247], ["trade", [285, 900]], [560, 150, [285, 250], [300, 200], [330, 165], [385, 150]], [1100, 150], [1640, 150], [2180, 150], ["span5", [2420, 150], [2450, 130]], [2050, -920, [2456, -860], [2453, -895], [2435, -915]], [1250, -920]], "y": 70}
+ },
+ "gallery": {"z": 150, "wall": 170, "posts": 135, "roof": 84, "deck": 58, "exits": 120, "from": 400, "to": 2440},
+ "door": 300
+}
