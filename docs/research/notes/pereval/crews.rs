@@ -325,3 +325,76 @@ fn the_table_on_eight_days() {
         println!("CELL {c} бригад {cs} с {rn}: {} || очередь/среднее по дням {}", s.join(" | "), days.join(" "));
     }
 }
+
+/// One loaded truck vanishes. The same network twice from the same second, with the loss and without it: what the receiver, the others and the prices feel.
+#[test]
+fn a_truck_vanishes() {
+    let step = |n: &mut Net, now: &mut f64| { n.clock = *now; n.make(0.5); n.dream(0.5); *now += 0.5; };
+    let starts = std::sync::Mutex::new(vec![]);
+    { let w = World::new(1); let mut n = Net::new(1, &w.region); n.machines(true); let mut now = 0.0; let mut next = 3600.0;
+      while next <= 192.0 * 3600.0 { while now < next { step(&mut n, &mut now); } starts.lock().unwrap().push((now, n.clone())); next += 3600.0; } }
+    let all = starts.into_inner().unwrap();
+    let marks: Vec<usize> = (0..=12).map(|i| i * 1200).collect(); // every ten minutes of half seconds
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let got = std::sync::Mutex::new(vec![]);
+    std::thread::scope(|sc| { for _ in 0..10 { sc.spawn(|| loop {
+        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let Some((t0, n0)) = all.get(i) else { break };
+        let (mut a, mut t) = (n0.clone(), *t0);
+        // the first loaded truck, not a tanker, that is on its way to somebody other than the hub
+        let mut k = None;
+        for _ in 0..7200 { k = (0..a.trucks.len()).find(|k| { let q = &a.trucks[*k]; !q.tank && q.phase == Phase::ToDrop && q.goal != a.hub && q.left > 30.0 && q.load.iter().flatten().count() >= 3 }); if k.is_some() { break; } step(&mut a, &mut t); }
+        let Some(k) = k else { continue };
+        let h = a.trucks[k].haul.unwrap(); let units = a.trucks[k].load.iter().flatten().count();
+        let mut b = a.clone(); let (mut ta, mut tb) = (t, t);
+        { let q = &mut b.trucks[k]; q.phase = Phase::Lost; q.left = NEW_TRUCK_S; q.load.iter_mut().for_each(|c| *c = None); q.haul = None; }
+        let trips = |n: &Net| n.trucks.iter().map(|t| t.trips).sum::<u32>() as f64; let (pa, pb) = (trips(&a), trips(&b));
+        let sh = |n: &Net, x: usize, g: usize| n.nodes[x].stock[g] as f64 / n.nodes[x].cap[g].max(1) as f64 * 100.0;
+        let mut row = vec![];
+        for s in 0..=marks[12] {
+            if marks.contains(&s) {
+                let pr = |n: &Net| n.price_at(h.to, h.good, n.nodes[h.to].stock[h.good]) as f64;
+                let far = (0..a.nodes.len()).filter(|x| *x != h.to).map(|x| (0..a.nodes[x].cap.len()).filter(|g| a.nodes[x].cap[*g] > 0).map(|g| (sh(&b, x, g) - sh(&a, x, g)).abs()).fold(0.0, f64::max)).fold(0.0, f64::max);
+                row.push([sh(&a, h.to, h.good), sh(&b, h.to, h.good), pr(&a), pr(&b), far, trips(&b) - pb - trips(&a) + pa]);
+            }
+            step(&mut a, &mut ta); step(&mut b, &mut tb);
+        }
+        got.lock().unwrap().push((a.nodes[h.to].id.clone(), h.good, units, trips(&a) - pa, row));
+    }); } });
+    let r = got.into_inner().unwrap(); let nn = r.len() as f64;
+    println!("VANISH запусков {}, ящиков в машине {:.1}, рейсов сети за два часа {:.0}", r.len(), r.iter().map(|x| x.2 as f64).sum::<f64>() / nn, r.iter().map(|x| x.3).sum::<f64>() / nn);
+    let p = |name: &str, f: &dyn Fn(&[f64; 6]) -> f64| println!("  {name:<34}{}", (0..13).map(|i| format!("{:>7.1}", r.iter().map(|x| f(&x.4[i])).sum::<f64>() / nn)).collect::<String>());
+    p("мин", &|_| 0.0); p("запас без потери, %", &|v| v[0]); p("запас с потерей, %", &|v| v[1]); p("цена без потери", &|v| v[2]); p("цена с потерей", &|v| v[3]); p("пусто без потери, доля %", &|v| (v[0] < 5.0) as u8 as f64 * 100.0); p("пусто с потерей, доля %", &|v| (v[1] < 5.0) as u8 as f64 * 100.0); p("самое большое изменение у чужих", &|v| v[4]); p("рейсов меньше", &|v| v[5]);
+    let mut by: std::collections::BTreeMap<String, Vec<f64>> = Default::default(); for x in &r { by.entry(x.0.clone()).or_default().push(x.4.iter().map(|v| v[0] - v[1]).fold(0.0, f64::max)); }
+    for (k, v) in by { println!("  к кому ехал {k}: {} раз, провал в среднем {:.0} сотых склада, худший {:.0}", v.len(), v.iter().sum::<f64>() / v.len() as f64, v.iter().cloned().fold(0.0, f64::max)); }
+}
+
+/// Every loaded truck is lost with the same chance, for eight days: from what share do the settlements notice?
+#[test]
+fn a_share_of_trucks_vanishes() {
+    let shares = [0.0, 0.01, 0.02, 0.05, 0.10, 0.12, 0.14, 0.16, 0.18, 0.20, 0.22, 0.25, 0.30, 0.40];
+    let jobs: Vec<(usize, f64, u64)> = shares.iter().enumerate().flat_map(|(i, p)| (1..=4).map(move |s| (i, *p, s))).collect(); let next = std::sync::atomic::AtomicUsize::new(0);
+    let out = std::sync::Mutex::new(vec![]);
+    std::thread::scope(|sc| { for _ in 0..12 { sc.spawn(|| loop {
+        let j = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed); let Some(&(i, p, luck)) = jobs.get(j) else { break };
+        let w = World::new(1); let mut n = Net::new(1, &w.region); n.machines(true);
+        #[allow(unused_mut)] let (mut seed, mut lost, mut sent) = (0x9E37_79B9_7F4A_7C15u64 ^ (i as u64 * 77 + luck * 1_000_003), 0usize, 0usize);
+        let mut doom = vec![0.0f64; n.trucks.len()];
+        let (warm, total) = (7200.0, 7200.0 + 8.0 * 86400.0);
+        let ids = ["settlement", "garrison", "camp", "prison", "works", "smelter"]; let ix: Vec<usize> = ids.iter().map(|s| n.nodes.iter().position(|x| x.id == *s).unwrap()).collect();
+        let (mut low, mut stock, mut price, mut idle, mut lines, mut ticks) = (vec![0.0; 6], vec![0.0; 6], 0.0, 0.0, 0.0, 0.0); let mut tr0 = 0;
+        let mut s = 0usize; let mut now = 0.0;
+        while now < total {
+            n.clock = now; n.make(0.5); let was: Vec<Phase> = n.trucks.iter().map(|t| t.phase).collect(); n.dream(0.5); let on = now >= warm; if s == (warm / 0.5) as usize { tr0 = n.trucks.iter().map(|t| t.trips).sum::<u32>(); }
+            for k in 0..n.trucks.len() {
+                if was[k] == Phase::Load && n.trucks[k].phase == Phase::ToDrop { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; if on { sent += 1; } doom[k] = if (seed >> 11) as f64 / (1u64 << 53) as f64 <= p && p > 0.0 { n.trucks[k].left / 2.0 } else { -1.0 }; }
+                if n.trucks[k].phase == Phase::ToDrop && doom[k] > 0.0 && n.trucks[k].left <= doom[k] { let q = &mut n.trucks[k]; q.phase = Phase::Lost; q.left = NEW_TRUCK_S; q.load.iter_mut().for_each(|c| *c = None); q.haul = None; doom[k] = -1.0; if on { lost += 1; } }
+            }
+            if on && s % 120 == 0 { ticks += 1.0; for (j, x) in ix.iter().enumerate() { let m = [n.water, n.food].iter().map(|g| n.nodes[*x].stock[*g] as f64 / n.nodes[*x].cap[*g].max(1) as f64).fold(9.0, f64::min); stock[j] += m * 100.0; if m < 0.25 { low[j] += 1.0; } } for g in [n.water, n.food] { price += n.price_at(ix[0], g, n.nodes[ix[0]].stock[g]) as f64 / 2.0; } for x in &n.nodes { for l in &x.lines { lines += 1.0; if l.state == LineState::NoInput { idle += 1.0; } } } }
+            now += 0.5; s += 1;
+        }
+        let tr = n.trucks.iter().map(|t| t.trips).sum::<u32>() - tr0;
+        out.lock().unwrap().push((i * 10 + luck as usize, format!("SHARE {:>4.0} % теряется: ушло гружёных {sent}, пропало {lost} ({:.1} в час), рейсов в час {:.1} | мало воды или еды, доля времени: {} | запас: {} | цена воды и еды в «Куполе» {:.1} | линии стоят без сырья {:.0} %", p * 100.0, lost as f64 / 192.0, tr as f64 / 192.0, ids.iter().enumerate().map(|(j, k)| format!("{k} {:.0}", low[j] / ticks * 100.0)).collect::<Vec<_>>().join(", "), ids.iter().enumerate().map(|(j, k)| format!("{k} {:.0}", stock[j] / ticks)).collect::<Vec<_>>().join(", "), price / ticks, idle / lines * 100.0)));
+    }); } });
+    let mut r = out.into_inner().unwrap(); r.sort(); for (_, l) in r { println!("{l}"); }
+}

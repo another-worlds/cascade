@@ -15,6 +15,8 @@ of the game and must not be merged into it.
 | `the_table_on_eight_days` | the table of the page: every number of crews and seconds, eight days in a row, mean, least and most |
 | `a_crew_is_lent` | the hour without a crew, 192 starts, three orders of service |
 | `a_moment` with `SNAP=1` | the minute on the sheet: start 5700, minute 20 |
+| `a_truck_vanishes` | one loaded truck is lost: the same network twice from the same second, 192 times ([ladder](../../../design/things/ladder.md)) |
+| `a_share_of_trucks_vanishes` | a share of all loaded trips is lost, 0 to 40 %, eight days, four runs of luck: where the settlements begin to notice |
 | `crews_at_the_hub`, `three_rules` | the first counts, one run each; do not quote them |
 
 **What went wrong the first time.** The network takes no seed, so eight worlds are one and the same world; only days differ. Its first day is
