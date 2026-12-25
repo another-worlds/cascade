@@ -1,0 +1,16 @@
+{
+  "about": "How far each number of the anchors may be from the truth: [low, high] as a share of the value in world.json, and why. A number that is not named and is marked as a guess gets ×0.67–1.5. Sources: sources.md. Read by lab.mjs.",
+  "guess": [0.67, 1.5],
+  "named": {
+    "wares": [0.31, 1.25, "товары на человека во всех местах сразу: в жизни 3–9 кг в сутки, в модели 16"],
+    "gate.power.kw_person": [0.3, 1.0, "Токио, Гонконг, Сингапур 0,6–1,3 кВт на всё; в модели 4,4"],
+    "gate.uses.metal": [0.7, 2.5, "сталь 0,6–2,3 кг на человека в сутки вместе со стройкой"],
+    "gate.uses.cells": [0.2, 0.8, "Европа 10 г, прогноз на 2035 год 35 г, в модели 50"],
+    "city.uses.cells": [0.2, 0.8, "то же"],
+    "land.uses.cells": [0.2, 0.8, "то же"],
+    "gate.lines.sort.mw": [0.1, 0.5, "порты тратят 14–64 кВт·ч на контейнер, в модели 135"],
+    "city.lines.cells.mw": [1.8, 3.9, "7,5–16 кВт·ч на килограмм батарей, в модели 4"]
+  },
+  "follows": ["land.lines.north", "land.lines.south", "land.lines.rivers", "quarry.berths.barge"],
+  "skip": ["cap", "fill", "hazard", "launch_t", "out", "steady"]
+}

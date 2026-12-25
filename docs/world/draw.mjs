@@ -21,7 +21,7 @@ const T = {
   quarry: ['Рудник города', people(place('quarry').people) + ' · места нет', [`${num(line('quarry', 'dig'))} т бедной руды`]],
   moon: ['Луна, округ «Купол»', d.places.filter(p => p.body === 'moon').reduce((a, p) => a + p.people, 0) + ' чел. в 10 местах', []],
 };
-out.push(`<rect width="${W}" height="${H}" fill="${C.paper}"/>`); t(40, 42, 'Лист 1. Весь мир за обычные сутки', { s: 26, b: 1 }); t(40, 68, `Среднее по двенадцати мирам, по ${r.days} суток каждый. Толщина стрелки растёт с тоннами, цвет показывает груз. Числа из world.json и run.json.`, { c: C.soft });
+out.push(`<rect width="${W}" height="${H}" fill="${C.paper}"/>`); t(40, 42, 'Лист 1а. Все места и рейсы за обычные сутки', { s: 26, b: 1 }); t(40, 68, `Среднее по двенадцати мирам, по ${r.days} суток каждый. Толщина стрелки растёт с тоннами, цвет показывает груз. Числа из world.json и run.json.`, { c: C.soft });
 const mid = b => [b[0] + b[2] / 2, b[1] + b[3] / 2], arrow = (a, b, p1, p2, o = {}) => { const w = ways[a + '>' + b]; if (!w) return; const top = Object.entries(w.goods).sort((x, y) => y[1] - x[1]), col = hue[top[0][0]] || C.mixed, k = Math.max(2, Math.log10(Math.max(10, w.t)) * 3.4 - 4), [x1, y1] = p1, [x2, y2] = p2, len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len, hd = 10 + k;
   out.push(`<path d="M${x1} ${y1}L${(x2 - ux * hd).toFixed(1)} ${(y2 - uy * hd).toFixed(1)}" stroke="${col}" stroke-width="${k.toFixed(1)}" fill="none" opacity=".75"/><path d="M${x2} ${y2}L${(x2 - ux * hd - uy * (k / 2 + 6)).toFixed(1)} ${(y2 - uy * hd + ux * (k / 2 + 6)).toFixed(1)}L${(x2 - ux * hd + uy * (k / 2 + 6)).toFixed(1)} ${(y2 - uy * hd - ux * (k / 2 + 6)).toFixed(1)}Z" fill="${col}" opacity=".9"/>`);
   const [lx, ly] = o.at || [(x1 + x2) / 2, (y1 + y2) / 2 - k / 2 - 24], rows = [top.slice(0, o.n || 2).map(([g, q]) => `${good[g]} ${num(q)} т`).join(', '), `рейсов в сутки ${num(w.trips)}, ${[...(w.ships || [])].join(' и ')}`];
@@ -44,5 +44,5 @@ out.push(`<rect x="866" y="920" width="248" height="64" rx="6" fill="#fdf3e6" st
   for (const [id, [px, py]] of Object.entries(P)) { const n = place(id).short; out.push(`<rect x="${x + px - 54}" y="${y + py - 14}" width="108" height="28" rx="5" fill="#eef2f5" stroke="${C.soft}"/>`); t(x + px, y + py + 5, n, { s: 14, a: 'middle', b: id === 'kupol' }); }
 }
 t(40, H - 48, `Мир держат три танкера: ${num(ways['arch>gate'].goods.water)} т воды в сутки. Встанут все, и через трое суток гигантам нечего налить.`, { s: 16, b: 1 }); t(40, H - 24, 'Синее вода · коричневое кассеты и товары · зелёное еда · лиловое металл, детали, батареи · рыжее руда. На Луне подписаны тонны в сутки. Оранжевые номера: места, где будут играть.', { c: C.soft });
-fs.writeFileSync(here('sheet-1-world.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="'Segoe UI', 'Noto Sans', Arial, sans-serif" role="img" aria-label="Лист 1. Весь мир за обычные сутки: места, потоки, рейсы">\n${out.join('\n')}\n</svg>\n`);
-console.log('sheet-1-world.svg');
+fs.writeFileSync(here('sheet-1a-flows.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="'Segoe UI', 'Noto Sans', Arial, sans-serif" role="img" aria-label="Лист 1. Весь мир за обычные сутки: места, потоки, рейсы">\n${out.join('\n')}\n</svg>\n`);
+console.log('sheet-1a-flows.svg');

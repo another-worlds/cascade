@@ -6,6 +6,8 @@
 
 ![Весь мир за обычные сутки](sheet-1-world.svg)
 
+**Аудит этих суток, погрешность каждого потока и правило нового места: [anchors/](anchors/README.md).** Все рейсы и места разом: [лист 1а](sheet-1a-flows.svg).
+
 ## Простыми словами
 
 - **Мир живёт водой.** Гиганты из других систем берут её в баки. «Ворота» это заправка и сортировка: 93 кассеты из ста с одного гиганта
@@ -66,6 +68,7 @@
 | Файл | Что в нём | Кому |
 | --- | --- | --- |
 | [world.json](world.json) | места, товары, линии, дороги, корабли. У каждого числа пометка и откуда оно | игра, модель |
+| [anchors/](anchors/README.md) | **аудит обычных суток:** «Ворота» и город по службам, погрешность потоков, правило нового места, что делать с остальной планетой | Лёша, все |
 | [model.mjs](model.mjs) | сама модель: шаг 15 минут, вес в целых килограммах, деньги в целых кредитах | |
 | [chronicle.md](chronicle.md) | летопись 60 суток цепочками: что случилось, из-за чего, кого коснулось. Один мир из двенадцати прожитых: в нём рудник держали семнадцать суток, и видно всю волну до станции. Обычно держат три-четыре дня | арт: отсюда брать срезы |
 | [chronicle.json](chronicle.json) | все события с номером причины | арт, игра |
@@ -87,7 +90,7 @@
 | [moon/](moon/README.md) | паспорта семи мест Луны: план, люди по именам, что приходит, без чего встанет, кто заметит | арт, игра |
 | [metal/](metal/README.md) | металл и налёт до места: рудник «Рудный-7», тревога, военный и теневой поток | арт, игра |
 
-Правят `world.json`, остальное собирается: `node docs/world/build.mjs && node docs/world/ends.mjs && node docs/world/books.mjs && node docs/world/push.mjs && node docs/world/work.mjs && node docs/world/waves.mjs && node docs/world/draw.mjs && node docs/world/water/place.mjs && node docs/world/metal/place.mjs && node docs/world/moon/passports.mjs && node docs/world/water/thing.mjs && node docs/world/water/tanker.mjs && node docs/world/big.mjs && node docs/world/people.mjs && node docs/world/land.mjs && node docs/world/outpost.mjs && node docs/world/day.mjs && node docs/world/dark/dark.mjs && node docs/world/pult.mjs`. Проверка `node docs/world/check.mjs`, 10 секунд; `dark.mjs` считает 72 мира за полминуты, `outpost.mjs compare` 144 мира за полторы, его запускать перед `work.mjs`.
+Правят `world.json`, остальное собирается: `node docs/world/build.mjs && node docs/world/ends.mjs && node docs/world/books.mjs && node docs/world/push.mjs && node docs/world/work.mjs && node docs/world/waves.mjs && node docs/world/draw.mjs && for r in flows new planet; do node docs/world/anchors/error.mjs $r; done && node docs/world/anchors/page.mjs && node docs/world/water/place.mjs && node docs/world/metal/place.mjs && node docs/world/moon/passports.mjs && node docs/world/water/thing.mjs && node docs/world/water/tanker.mjs && node docs/world/big.mjs && node docs/world/people.mjs && node docs/world/land.mjs && node docs/world/outpost.mjs && node docs/world/day.mjs && node docs/world/dark/dark.mjs && node docs/world/pult.mjs`. Проверка `node docs/world/check.mjs`, 10 секунд; `dark.mjs` считает 72 мира за полминуты, `outpost.mjs compare` 144 мира за полторы, его запускать перед `work.mjs`.
 
 ## Как читать world.json
 
