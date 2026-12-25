@@ -35,7 +35,7 @@ const FOOT2 = {
 const LAND = [
   ['port', 0, 0, .34, 250],
   ['works', -2300, 1500, .34], ['works', -5200, 350, .34], ['works', -4600, 2700, .34], ['works', -2300, 3500, .1], ['works', -7600, 1500, .28], ['works', -6900, 3600, .28], ['works', -4200, 5300, -.1], ['works', 200, 3000, -.5],
-  ['home', -2300, -2500, .7], ['home', -4600, -1300, .5], ['home', -3300, -4700, .8], ['home', -900, -6200, .1], ['home', 700, -4300, -.1], ['home', -2100, 5900, -.2], ['home', 3500, 4500, -.6],
+  ['home', -2300, -2500, .7], ['home', -4600, -1300, .5], ['home', -3300, -4700, .8], ['home', -900, -6200, .1], ['home', 700, -4300, -.1], ['home', 1700, -2000, .5], ['home', -2100, 5900, -.2], ['home', 3500, 4500, -.6],
   ['yard', 2100, 2300, -.6], ['yard', 1400, 5200, -.5], ['yard', 5200, 2500, -.6], ['yard', 3100, -3700, .85], ['yard', 6000, 5000, -.7],
   ['tank', 7300, 300, 0], ['tank', 8300, -2300, .2], ['tank', 6000, -4400, .4], ['tank', -6900, -3300, .3],
 ];
@@ -75,6 +75,8 @@ const VARIANTS = {
   one: {
     // The megadock's ships go to the docks of the mountain.
     centre: {x: 950, z: 1250, rx: 1750, rz: 1250, crest: [620, 1180], face: 0, most: 104},
+    // Where the second variant has its centre, here is a middle one of homes.
+    more: [['mid_homes', 1900, -2050, .5, 1.15, .95], ['mid_homes', 2350, -2650, .3, .9, .66]],
     blocks: [['one', MAIN.x, MAIN.z, MAIN.yaw], ['one_steps', FIRST.x, FIRST.z, FIRST.yaw]],
     gate: 0, foot: [-2300, 700],
     hill: {big: ['one_north', 'one_south'], north: [[440, 805], [820, 1215], [1230, 1650], [1665, 2200]], south: [[-150, 170], [185, 530], [545, 940], [955, 1390], [1405, 1810], [1825, 2200]], from: 440, to: 2190, sills: [2731], barge: [1935, 1662, -336], stop: false},
@@ -100,7 +102,7 @@ function cityOf(name, place) {
   for (const [n, x, z, yaw] of V.blocks) block(n, x, z, yaw);
   if (V.hill) put(grow, 'one_steps', FIRST.x, FIRST.z, FIRST.yaw, 1, 1);
   // «Каскад» climbs from the port to the south: its steps face the port, its cliff the open side.
-  if (V.low) { const [x, z, yaw] = V.low; put(grow, 'two_low', x, z, yaw, 1, 1); block('two_low', x, z, yaw); }
+  if (V.low) { const [x, z, yaw] = V.low; put(grow, 'two_low', x, z, yaw, 1, .955); block('two_low', x, z, yaw); }
   const hits = (x, z, m) => blocks.some(([f, bx, bz, yaw, s]) => { const dx = x - bx, dz = z - bz, c = Math.cos(yaw), q = Math.sin(yaw), lx = (c * dx - q * dz) / s, lz = (q * dx + c * dz) / s; return lx > f[0] - m && lx < f[2] + m && lz > f[1] - m && lz < f[3] + m; });
   const inC = (x, z, k = 1) => ((x - C.x) / C.rx) ** 2 + ((z - C.z) / C.rz) ** 2 < k * k;
   const clear = (n, x, z, yaw, s) => { const f = FEET[n][0], c = Math.cos(yaw), q = Math.sin(yaw); return [[0, 1], [2, 1], [0, 3], [2, 3], [0, 0]].every(([a, b], i) => { const lx = i === 4 ? 0 : f[a] * s, lz = i === 4 ? 0 : f[b] * s, X = x + c * lx + q * lz, Z = z - q * lx + c * lz; return bed(X, Z) > BANK && !hits(X, Z, 4); }); };
@@ -118,7 +120,7 @@ function cityOf(name, place) {
     const want = k0 * (190 + 620 * Math.exp(-((r / .52) ** 2))) * (.68 + .7 * rng());
     house(n, x, z, C.face + Math.floor(rng() * 4) * Math.PI / 2 + (rng() - .5) * .12, 1.05 + .45 * rng(), Math.max(.42, Math.min(1.35, want / own)));
   }
-  for (const [n, x, z, yaw, s, sy] of BUSHES) if (!inC(x, z, 1.1) && clear(n, x, z, yaw, s)) { put(sil, n, x, z, yaw, s, sy); block(n, x, z, yaw, s); } else console.warn(`${name}: ${n} at ${x},${z} has no room`);
+  for (const [n, x, z, yaw, s, sy] of [...BUSHES, ...V.more ?? []]) if (!inC(x, z, 1.1) && clear(n, x, z, yaw, s)) { put(sil, n, x, z, yaw, s, sy); block(n, x, z, yaw, s); } else console.warn(`${name}: ${n} at ${x},${z} has no room`);
 
   // ---- the ground
   const edge = (x, z) => 7600 + 3900 * noise(x / 2600 + 44, z / 2600 + 7) + 2600 * Math.exp(-Math.max(0, bed(x, z)) / 900), rim = (x, z) => Math.min(11200, edge(x, z)) - Math.hypot(x, z);
@@ -131,7 +133,7 @@ function cityOf(name, place) {
   const S = 75, tiles = [], count = {};
   for (let i = -1; i < LAND.length; i++) {
     // Each district has a net of its own: its grain is not the neighbour's.
-    const [kind, cx, cz, turn] = i < 0 ? ['centre', C.x, C.z, C.face] : LAND[i], c = Math.cos(turn), q = Math.sin(turn), N = kind === 'port' ? 44 : 88, used = new Uint8Array(N * N), world = (a, b) => { const u = (a - N / 2) * S, v = (b - N / 2) * S; return [cx + c * u + q * v, cz - q * u + c * v]; };
+    const [kind, cx, cz, turn] = i < 0 ? ['centre', C.x, C.z, C.face] : LAND[i], c = Math.cos(turn), q = Math.sin(turn), N = kind === 'port' ? 60 : 88, used = new Uint8Array(N * N), world = (a, b) => { const u = (a - N / 2) * S, v = (b - N / 2) * S; return [cx + c * u + q * v, cz - q * u + c * v]; };
     const set = TILES[kind];
     for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
       const [x, z] = world(a + .5, b + .5);
@@ -146,16 +148,16 @@ function cityOf(name, place) {
       const [x, z] = world(a + k / 2, b + k / 2), r = Math.hypot(x, z), wide = k * S / 600, hill = noise(x / 900 + 31, z / 900 + 7), low = Math.min(1, .3 + Math.max(0, rim(x, z)) / 4200);
       // What class stands here: works are heavy by the rift, homes are high by a stop. One in five does not ask.
       const free = rng() < .2, near = Math.min(...STOPS.map(([p, q]) => Math.hypot(p - x, q - z))), by = kind === 'works' ? (bed(x, z) < 900 ? HEAVY : bed(x, z) < 2200 ? MID : LIGHT) : kind === 'home' ? (near < 750 ? HIGH : near < 1500 ? EVEN : LOW) : names;
-      const fit = names.filter((n) => free || k < 4 || by.includes(n)), pool = (fit.length ? fit : names).map((n) => { let d = 1e9; if (k >= 4) for (const t of tiles) if (t[1] === n) d = Math.min(d, Math.hypot(t[2] - x, t[3] - z)); return [d + 700 * rng(), n]; }).sort((a, b) => b[0] - a[0]);
+      const fit = names.filter((n) => free || k < 4 || by.includes(n)), pool = (fit.length ? fit : names).map((n) => { let d = 1e9; if (k >= 4) for (const t of tiles) if (t[1] === n) d = Math.min(d, Math.hypot(t[2] - x, t[3] - z)); return [d + 420 * rng(), n]; }).sort((a, b) => b[0] - a[0]);
       // Of those that fit, the one whose like stands farthest away.
       const n0 = k >= 4 ? pool[0][1] : names[Math.floor(rng() * names.length)], close = kind === 'port' ? r < 760 : kind === 'works' && k <= 2 && bed(x, z) < 330 && r < 1200;
       const kin = r > 4200 && /^(tank)_/.test(n0) ? 'tank_far' : r > 5600 && n0 === 'yard_a' ? 'yard_far' : r > 2600 && /^bit_[ab]$/.test(n0) && k === 1 ? n0.replace('bit', 'lot') : n0, n = close && /^(bit|lot)_/.test(kin) ? (rng() < .5 ? 'bit_near_a' : 'bit_near_b') : kin;
-      put(/^(deck|yard|tank|home|quay|mill|lot|w|h)_/.test(n) ? grow : sil, n, x, z, turn + Math.floor(rng() * 4) * (/^(home|mill|h)_/.test(n) ? Math.PI : Math.PI / 2), /^(deck|home|quay|h)_/.test(n) ? k * S / 300 : wide, (lo + (hi - lo) * (.45 * hill + .55 * rng())) * low * (kind === 'home' && k === 4 ? (near < 750 ? 1.4 : near < 1500 ? 1 : .8) : 1));
+      put(/^(deck|yard|tank|home|quay|mill|lot|w|h)_/.test(n) ? grow : sil, n, x, z, turn + Math.floor(rng() * 4) * (/^(home|mill|h)_/.test(n) ? Math.PI : Math.PI / 2), /^(deck|home|quay|h)_/.test(n) ? k * S / 300 : wide, (lo + (hi - lo) * (.45 * hill + .55 * rng())) * low * (kind === 'home' && k === 4 ? (near < 750 ? 1.55 : near < 1500 ? 1 : .75) : 1));
       count[kind] = (count[kind] ?? 0) + 1; tiles.push([kind, n, x, z, k]);
     }
   }
   const plume = [];
-  for (const [n, x, z, yaw, s, sy] of BUSHES) for (const [lx, h, lz] of FLUES[n] ?? []) { const c = Math.cos(yaw), q = Math.sin(yaw), X = x + (c * lx + q * lz) * s, Z = z + (c * lz - q * lx) * s; for (const [d, r] of [[0, 32], [.7, 58], [1.7, 96]]) plume.push([X + 95 * d, Y - drop(x, z) + h * sy + 14 + 105 * d, Z + 40 * d, r, 1]); }
+  for (const [n, x, z, yaw, s, sy] of [...BUSHES, ...V.more ?? []]) for (const [lx, h, lz] of FLUES[n] ?? []) { const c = Math.cos(yaw), q = Math.sin(yaw), X = x + (c * lx + q * lz) * s, Z = z + (c * lz - q * lx) * s; for (const [d, r] of [[0, 32], [.7, 58], [1.7, 96]]) plume.push([X + 95 * d, Y - drop(x, z) + h * sy + 14 + 105 * d, Z + 40 * d, r, 1]); }
   // The cleft between the banks belongs to the mountain too.
   const giants = [...V.blocks.flatMap(([n, x, z, yaw]) => /steps/.test(n) ? [[n, x, z, yaw]] : [[n, x, z, yaw], ['whole', x, z, yaw]]), ...(V.low ? [['two_low', ...V.low]] : [])];
   const giant = (x, z) => giants.some(([n, bx, bz, yaw]) => FEET[n].some((f) => { const dx = x - bx, dz = z - bz, c = Math.cos(yaw), q = Math.sin(yaw), lx = c * dx - q * dz, lz = q * dx + c * dz; return lx > f[0] - 30 && lx < f[2] + 30 && lz > f[1] - 30 && lz < f[3] + 30; }));
