@@ -17,6 +17,7 @@ short note marked «закрыто».
 | [2026-12-24-field-diagnostics.md](2026-12-24-field-diagnostics.md) | Claude (the next gameplay session): repair with one's own hands, a diagnostic kit from the vehicle's box, a pack that opens as one stands, screens for the driver and the second, a navigator (Russian) | open, 2026-12-24; the cooling of the rover is accepted; all the other machines of the four vehicles are built and wait for him; the queue of what is left is there |
 | [2026-12-24-cooler-and-kit-parts.md](2026-12-24-cooler-and-kit-parts.md) | Claude, the art session: the parts of the first repair by hand (the cooling of the rover, the diagnostic case, its place in the cab, the jack and its box): sizes, what moves, where the hands hold, the states (Russian) | open, 2026-12-24 |
 | [2026-12-20-mvp-specs-review.md](2026-12-20-mvp-specs-review.md) | Codex (Astra): Claude's review of the MVP specification set (#115, #116), Alex's rulings of 20 Dec and what to detail in briefs 02–13 (Russian) | open, 2026-12-20 |
+| [2026-12-26-night-gameplay.md](2026-12-26-night-gameplay.md) | Claude (the gameplay session of the night): what each piece gave, what was measured, own mistakes |
 | [2026-12-15-claude-takeover.md](2026-12-15-claude-takeover.md) | Claude: take over the project, roll back Codex's work, greybox stage А (Russian) | **closed**, 2026-12-22; a short note |
 
 ## How a brief is written
@@ -93,7 +94,6 @@ You: … Alex: …
 ## Samples (Образцы)
 
 Accepted by Alex on 2026-12-24 («Супер, тогда давай берем ее. Правила.»), in the
-- [2026-12-26-night-gameplay.md](2026-12-26-night-gameplay.md): the night of 26 December
 wording of the art session. The text is kept in Russian as it was accepted.
 
 1. Новый вид вещи начинается с одного главного образца и двух-четырёх на детали.
