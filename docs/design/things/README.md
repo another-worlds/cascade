@@ -10,6 +10,7 @@ these pages. On paper only: nothing in the game follows from them until his word
 | [ox-war.md](ox-war.md) | «Вол» in the war: four people who asked for it, the rival «Иноходец», why he stops in 33 m, the breakdown in five pictures, the door with its samples, the marks, two lives |
 | [ox-signals.md](ox-signals.md) | what «Вол» gives away when he speaks and when he is silent: name, heat, radar, the hills that hide him, who pays for the silence, four screens and 46 controls in the cab |
 | [ox-signals-cheap.md](ox-signals-cheap.md) | how to count all that cheaply: what is made once, what is asked once a second, what is only an event, what it costs and where the table is wrong |
+| [crew-and-board-fields.md](crew-and-board-fields.md) | for the gameplay: which fields the navigator, the second seat and the dispatcher's board need, which of them the game already has |
 | [rifle.md](rifle.md) | the automatic rifle «Попутчик» for the patrol that rides with the cargo: five sheets, the delays of the hands, the sight, every mark with its reader, whose paths it crosses |
 
 The sheets are drawn by [sheets.mjs](../../research/notes/ox/sheets.mjs), the numbers are counted by
