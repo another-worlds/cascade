@@ -50,8 +50,9 @@
 | [disputes.md](disputes.md) | где листы и игра спорят и что взято | Лёша, игра |
 | [for-game.md](for-game.md) | ответ геймплею: какие числа взять и почему | игра |
 | [water/](water/README.md) | вода от мира до места: чертёж «Ледника», кто где ходит, вещи и метки | арт, игра |
+| [metal/](metal/README.md) | металл и налёт до места: рудник «Рудный-7», тревога, военный и теневой поток | арт, игра |
 
-Правят `world.json`, остальное собирается: `node docs/world/build.mjs && node docs/world/draw.mjs && node docs/world/water/place.mjs`. Проверка `node docs/world/check.mjs`, 10 секунд.
+Правят `world.json`, остальное собирается: `node docs/world/build.mjs && node docs/world/draw.mjs && node docs/world/water/place.mjs && node docs/world/metal/place.mjs`. Проверка `node docs/world/check.mjs`, 10 секунд.
 
 ## Как читать world.json
 
