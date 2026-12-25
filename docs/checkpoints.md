@@ -9,7 +9,8 @@ Status: живая страница, 2026-12-26, 03:40. Сверху то, чт�
 (Лёша, 25 декабря). Когда demo готово, сказано там же.
 
 **Как работаем:** план держит оркестратор, исполнитель получает ТЗ, в котором есть всё, и план не
-читает (Лёша, 26 декабря). Оркестратор сейчас «Cascade Test». Ближайшие
+читает (Лёша, 26 декабря). Оркестратор сейчас «Cascade Test», ТЗ
+лежат в ветке `claude/2026-12-26-sprint`, папка `docs/tasks/sprint/`. Ближайшие
 два спринта: к 07:50 и к 14:00 26 декабря.
 
 **[MVP, версия 3](plans/mvp-minimum.md) отложен до конца demo** (Лёша, 24 декабря). Он не закрыт:
@@ -24,9 +25,9 @@ Status: живая страница, 2026-12-26, 03:40. Сверху то, чт�
 | Что | Где | Состояние |
 | --- | --- | --- |
 | **Геймплей:** общая сборка demo | [ветка](https://github.com/another-worlds/cascade/tree/claude/2026-12-23-gameplay), [#139](https://github.com/another-worlds/cascade/pull/139), стоит на витрине [#133](https://github.com/another-worlds/cascade/pull/133) и сборке [#126](https://github.com/another-worlds/cascade/pull/126) | округ живёт сутки без игрока; поломки и налёты больше не ищут игрока; у водителя есть навигатор, на нём только те, кто называет себя. [Что не сделано](https://github.com/another-worlds/cascade/blob/claude/2026-12-23-gameplay/docs/plans/gameplay/README.md) |
-| **Мир:** модель от планет до людей | [ветка](https://github.com/another-worlds/cascade/blob/claude/2026-12-25-world-model/docs/world/README.md) | версия 6.1: шестнадцать мест, рейсы, ток, летопись; сейчас щель ангаров |
+| **Мир:** экономика и модель от планет до людей | [ветка](https://github.com/another-worlds/cascade/blob/claude/2026-12-25-world-model/docs/world/README.md) | версия 6.1: шестнадцать мест, рейсы, ток, летопись; сейчас щель ангаров |
 | **Арт:** Луна по спросу | [ветка](https://github.com/another-worlds/cascade/blob/claude/2026-12-25-samples-by-demand/docs/design/moon-by-demand/README.md) | «Рудный-7», вторая версия, Лёше нравится; [что переделать](plans/demo-1.md#играбельные-концы-цепочек): научная фантастика, обжитость, вход, верх, спутники, опасные шахты |
-| **Схемы:** общие экономика и чертежи, диспетчерские и командные пункты | [ветка](https://github.com/another-worlds/cascade/blob/claude/2026-12-26-ox-signatures/docs/tasks/2026-12-26-schemes-night-handover.md) | готовы сигнатуры «Вола», два места в кабине, лист «Перевала», пост «Кордона», одна минута с шести уровней управления |
+| **Схемы:** общие чертежи, диспетчерские и командные пункты | [ветка](https://github.com/another-worlds/cascade/blob/claude/2026-12-26-ox-signatures/docs/tasks/2026-12-26-schemes-night-handover.md) | готовы сигнатуры «Вола», два места в кабине, лист «Перевала», пост «Кордона», одна минута с шести уровней управления |
 | **Станция:** «Ворота» и «Архипелаг» | [ветка](https://github.com/another-worlds/cascade/blob/claude/2026-12-23-station-structure/docs/design/main-station/README.md), [#140](https://github.com/another-worlds/cascade/pull/140) | готовы «Поперечная», ров у Е11, кусок города в кольце, пропасть 2394 м. В игру войдёт после своего полного плана |
 | **Город:** шесть мест вблизи | [ветка](https://github.com/another-worlds/cascade/blob/claude/2026-12-25-city-schemes/docs/tasks/2026-12-26-city-places-handover.md) | готовы дверь «Раскола» и рынок, Лёша их ещё не оценил; начаты стена и пост лоцманов. В игру войдёт после своего полного плана |
 | **Проверки:** общая страница для роботов, почти вдвое быстрее | [ветка](https://github.com/another-worlds/cascade/blob/claude/2026-12-25-faster-checks/docs/tasks/2026-12-25-faster-checks.md) | готово, ждёт слияния в ветку геймплея |
