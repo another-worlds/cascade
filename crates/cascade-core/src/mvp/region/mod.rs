@@ -30,6 +30,7 @@ macro_rules! obj {
 pub mod aid;
 pub mod arms;
 pub mod cabin;
+pub mod calls;
 pub mod daily;
 pub mod data;
 pub mod diag;
@@ -86,6 +87,7 @@ pub struct Region {
     pub diag: diag::Diag,
     pub helper: helper::Helper,
     pub aid: aid::Aid,
+    pub calls: calls::Calls,
     pub cabin: cabin::Cabin,
     pub squads: squads::Squads,
     pub labour: labour::Labour,
@@ -142,6 +144,7 @@ impl Region {
         r.diag = diag::Diag::load();
         r.helper = helper::Helper::load();
         r.aid = aid::Aid::load();
+        r.calls = calls::Calls::load();
         r.cabin = cabin::Cabin::load();
         r.squads = squads::Squads::new(seed, &r);
         r.labour = labour::Labour::new(seed, &r, places);
@@ -180,6 +183,7 @@ pub const SCENARIOS: &[(&str, &[&str])] = &[
     ("diag", diag::STAGES),
     ("helper", helper::STAGES),
     ("aid", aid::STAGES),
+    ("calls", calls::STAGES),
 ];
 
 impl World {
@@ -210,6 +214,7 @@ impl World {
         self.squads_tick(dt);
         self.helper_tick(dt);
         self.aid_tick(dt);
+        self.calls_tick(dt);
         self.story_tick(dt);
     }
 
@@ -237,6 +242,7 @@ impl World {
             .or_else(|| self.diag_act(kind, a))
             .or_else(|| self.helper_act(kind, a))
             .or_else(|| self.aid_act(kind, a))
+            .or_else(|| self.calls_act(kind, a))
             .or_else(|| self.cabin_act(kind, a))
             .or_else(|| self.watch_act(kind, a))
             .or_else(|| self.law_act(kind, a))
@@ -308,6 +314,7 @@ impl World {
             "diag": self.diag_json(),
             "helper": self.helper_json(),
             "aid": self.aid_json(),
+            "calls": self.calls_json(),
             "cabin": self.cabin_json(),
             "law": self.law_json(),
             "watch": self.watch_json(),
@@ -349,6 +356,7 @@ impl World {
             .or_else(|| self.diag_setup(scenario, stage))
             .or_else(|| self.helper_setup(scenario, stage))
             .or_else(|| self.aid_setup(scenario, stage))
+            .or_else(|| self.calls_setup(scenario, stage))
             .or_else(|| self.law_setup(scenario, stage))
             .or_else(|| self.watch_setup(scenario, stage))
             .or_else(|| self.prison_setup(scenario, stage))
@@ -403,6 +411,7 @@ impl World {
             self.squads_ray(o, d, max, skip),
             self.prison_ray(o, d, max),
             self.aid_ray(o, d, max),
+            self.calls_ray(o, d, max),
         ]
         .into_iter()
         .flatten()
@@ -434,6 +443,8 @@ impl World {
             self.folk_hit(target, dmg, at, by);
         } else if target.starts_with("aid:") {
             self.aid_hit(dmg, at, by);
+        } else if target.starts_with("road:") {
+            self.calls_hit(target, dmg, at, by);
         }
     }
 

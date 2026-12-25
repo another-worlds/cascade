@@ -155,11 +155,18 @@ pub fn before(w: &World, i: usize, part: &str) -> P2 {
     w.region.geo.xz(at)
 }
 
-/// Some metres along his path; true at its end.
+/// The repairman some metres along his path; true at its end.
 pub fn step(w: &mut World, metres: f64) -> bool {
-    let Some(mut m) = w.region.aid.man.clone() else {
+    let Some(mut m) = w.region.aid.man.take() else {
         return false;
     };
+    let done = go(w, &mut m, metres);
+    w.region.aid.man = Some(m);
+    done
+}
+
+/// A person some metres along his path; true at its end.
+pub fn go(w: &World, m: &mut Man, metres: f64) -> bool {
     let mut left = metres;
     while let Some(&to) = m.path.first() {
         let l = gap(m.at, to);
@@ -175,16 +182,14 @@ pub fn step(w: &mut World, metres: f64) -> bool {
         }
         m.path.remove(0);
     }
-    let done = m.path.is_empty();
-    stand(w, m);
-    done
+    feet(w, m);
+    m.path.is_empty()
 }
 
 /// His feet on what is under them.
-pub fn stand(w: &mut World, mut m: Man) {
+pub fn feet(w: &World, m: &mut Man) {
     let high = w.region.geo.point(&w.terrain, m.at[0], m.at[1], 1.2);
     m.pos = w.surface_under(high, 0.3).pos;
-    w.region.aid.man = Some(m);
 }
 
 /// He looks at the machine he works at.

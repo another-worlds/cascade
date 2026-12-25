@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 
 mod drill;
 pub mod shelf;
-mod walk;
+pub mod walk;
 
 use shelf::{Shelf, ShelfDef, WorksDef};
 
@@ -151,8 +151,11 @@ pub struct Aid {
     pub quote: Option<Quote>,
     /// Why there is no price: the last answer.
     pub no: String,
-    /// What the running call was agreed for.
+    /// What the running call was agreed for, and whose money it is.
     pub job: Quote,
+    payer: String,
+    /// He has mended something on this call.
+    did: bool,
     /// The machines that are left, the one at hand first.
     left: Vec<String>,
     /// Spares he has with him: `<machine>/<unit>`.
@@ -161,7 +164,7 @@ pub struct Aid {
     used: i64,
     pub man: Option<Man>,
     /// His case.
-    kit: String,
+    pub(super) kit: String,
     next: f64,
     since: f64,
     /// Where the broken vehicle was when the way was made.
@@ -290,8 +293,39 @@ impl World {
         way
     }
 
-    /// What a call would cost now, or why he does not come.
+    /// Is he on a call?
+    pub(crate) fn aid_busy(&self) -> bool {
+        !matches!(
+            self.region.aid.phase,
+            Phase::Idle | Phase::Home | Phase::Lost
+        )
+    }
+
+    /// Was it his hands that mended on this call?
+    pub(crate) fn aid_mended(&self) -> bool {
+        self.region.aid.did && self.aid_busy()
+    }
+
+    /// The network sends him to a truck of its own, for its own money.
+    pub(crate) fn aid_send(&mut self, car: usize, payer: &str) -> bool {
+        let Ok(q) = self.aid_quote(car, payer) else {
+            return false;
+        };
+        self.aid_agree(&q, payer).is_ok()
+    }
+
+    /// What a call would cost the player now, or why he does not come.
     fn aid_price(&self) -> Result<Quote, String> {
+        let org = &self.region.aid.data.call.org;
+        if self.region.aid.phase == Phase::Idle && self.aid_car().is_some() {
+            if let Some(why) = self.law_no_lend(org) {
+                return Err(why);
+            }
+        }
+        self.aid_quote(self.aid_car().unwrap_or(usize::MAX), "player")
+    }
+
+    fn aid_quote(&self, i: usize, payer: &str) -> Result<Quote, String> {
         let a = &self.region.aid;
         let d = &a.data.call;
         if a.phase != Phase::Idle {
@@ -303,11 +337,7 @@ impl World {
         };
         let truck = (self.fleet_index(&d.car).filter(ready))
             .ok_or("машина техпомощи не на ходу: ехать не на чем")?;
-        let i = (self.aid_car()).ok_or("рядом нет вашей сломанной техники")?;
-        if let Some(why) = self.law_no_lend(&d.org) {
-            return Err(why);
-        }
-        let c = &self.region.fleet.cars[i];
+        let c = (self.region.fleet.cars.get(i)).ok_or("рядом нет вашей сломанной техники")?;
         let at = self.fleet_at(i).0;
         if self.aid_shots(c.pos, d.shots_s, d.shots_m) {
             return Err("у вас стреляют: приеду, когда стихнет".into());
@@ -345,8 +375,8 @@ impl World {
         let road = ((metres / 1000.0).ceil() as i64).max(1) * d.per_km;
         let work = d.work * parts.len() as i64;
         let most = d.base + road + work + spare;
-        let have = self.econ.accounts.get("player").copied().unwrap_or(0);
-        if have < most {
+        let have = self.econ.accounts.get(payer).copied().unwrap_or(0);
+        if payer == "player" && have < most {
             return Err(format!("это до {most} кр, а у вас {have} кр"));
         }
         Ok(Quote {
@@ -396,8 +426,15 @@ impl World {
             self.region.aid.quote = Some(q);
             return Err("цена изменилась: посмотрите ещё раз".into());
         }
+        self.aid_agree(&told, "player")?;
+        self.aid_say("ride", &[]);
+        Ok(json!({"eta_s": told.eta_s, "paid": told.most}))
+    }
+
+    /// The money into the till, the spares into his bag, and he drives.
+    fn aid_agree(&mut self, told: &Quote, payer: &str) -> Res<()> {
         let place = self.region.aid.data.call.place.clone();
-        self.pay("player", TILL, told.most, "вызов ремонтника: залог")?;
+        self.pay(payer, TILL, told.most, "вызов ремонтника: залог")?;
         let mut bag = Vec::new();
         for p in &told.parts {
             let m = machine_of(p);
@@ -415,19 +452,21 @@ impl World {
         a.left.clone_from(&told.parts);
         a.bag = bag;
         a.used = 0;
+        a.did = false;
+        a.payer = payer.into();
         a.said.clear();
         a.job = told.clone();
         self.aid_phase(Phase::Ride);
         self.aid_drive();
-        self.fact("aid_call", json!({"car": told.car, "most": told.most}));
-        self.aid_say("ride", &[]);
-        Ok(json!({"eta_s": told.eta_s, "paid": told.most}))
+        let fact = json!({"car": told.car, "most": told.most, "payer": payer});
+        self.fact("aid_call", fact);
+        Ok(())
     }
 
     /// `aid_cancel {}`: he turns back; the call-out stays paid.
     fn a_aid_cancel(&mut self) -> Res<Value> {
-        if self.region.aid.phase != Phase::Ride {
-            return Err("отменить можно, пока он едет".into());
+        if self.region.aid.phase != Phase::Ride || self.region.aid.payer != "player" {
+            return Err("отменить можно свой вызов, пока он едет".into());
         }
         let kept = self.region.aid.data.call.base;
         self.aid_leave("cancel", kept);
@@ -445,6 +484,12 @@ impl World {
     /// Each word once in a call.
     fn aid_say(&mut self, id: &str, with: &[(&str, String)]) {
         if self.region.aid.said.iter().any(|x| x == id) {
+            return;
+        }
+        // For somebody else he speaks only to who stands by.
+        let man = self.region.aid.man.as_ref().map(|m| m.pos);
+        let by = (man.zip(self.region.person.eyes)).is_some_and(|(a, b)| dist(a, b) < 25.0);
+        if self.region.aid.payer != "player" && !by {
             return;
         }
         self.region.aid.said.push(id.into());
@@ -466,7 +511,8 @@ impl World {
             let _ = self.pay(TILL, &to, due, "ремонтник: выезд и работа");
         }
         if held > due {
-            let _ = self.pay(TILL, "player", held - due, "ремонтник: лишнее обратно");
+            let payer = self.region.aid.payer.clone();
+            let _ = self.pay(TILL, &payer, held - due, "ремонтник: лишнее обратно");
         }
         due
     }
@@ -585,14 +631,15 @@ impl World {
             let c = &mut self.region.fleet.cars[i];
             c.go = None;
             c.seats[0] = String::new();
-            let man = Man {
+            let mut man = Man {
                 at: walk::door(self, i),
                 act: "walk".into(),
                 case: true,
                 hp: d.hp,
                 ..Man::default()
             };
-            walk::stand(self, man);
+            walk::feet(self, &mut man);
+            self.region.aid.man = Some(man);
             let kit = self.region.aid.kit.clone();
             self.thing_move(&kit, TLoc::Gone);
             self.aid_say("here", &[]);
@@ -782,6 +829,7 @@ impl World {
                 bag.remove(n);
             }
             self.region.aid.used += unit.map_or(0, |u| u.price);
+            self.region.aid.did = true;
             return Ok(v);
         }
         if r.eye.is_none() && r.live {

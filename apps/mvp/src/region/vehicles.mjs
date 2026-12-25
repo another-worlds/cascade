@@ -597,6 +597,8 @@ export function createVehicles(R) {
     // The car that brought a prisoner is shut: nothing to offer.
     if (s.locked && !mine && R.st.law?.status === 'prison' && s.owner !== 'prison') return null;
     if (s.locked && !mine) return [`${h.c.def.name}: заперт`, s.id === R.st.helper?.car && R.st.helper.step === 'take' ? 'ключ у механика, она рядом' : s.owner === 'garage' ? 'аренда — у стойки гаража' : s.owner === 'prison' ? 'откроет пропуск караула' : 'чужая машина'];
+    // A truck that broke down (region/calls.rs): its driver stands by it.
+    if (seat.id === 'driver' && (R.st.calls?.men ?? []).some((m) => m.car === h.c.id)) return [`${h.c.def.name}: не заводится`, 'водитель рядом, ждёт починки'];
     // Another's wheel: the crime is named before it is done (law.rs, `car_theft`).
     if (seat.id === 'driver' && !mine && !['player', 'raiders', ''].includes(s.owner ?? '')) return [`E — угнать чужой ${{rover: 'вездеход', truck: 'грузовик', apc: 'броневик', buggy: 'багги'}[h.c.kind] ?? 'вездеход'}`, ['prison', 'escaped'].includes(R.st.law?.status) ? 'караул услышит мотор' : 'увидят — патруль и срок на каторге «Тишина»'];
     return [`E — ${seatName[seat.id] ?? 'сесть'}`, mate ? `${mate} уступит место` : `${h.c.def.name} · заряд ${Math.round(s.energy)} %`];

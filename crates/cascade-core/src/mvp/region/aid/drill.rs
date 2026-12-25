@@ -52,6 +52,7 @@ impl World {
         let (kit, data) = (self.region.aid.kit.clone(), Aid::load());
         self.region.aid = data;
         self.region.aid.kit = kit;
+        self.region.aid.payer = "player".into();
         self.aid_ready();
         let d = self.region.aid.data.call.clone();
         for i in 0..self.region.fleet.cars.len() {

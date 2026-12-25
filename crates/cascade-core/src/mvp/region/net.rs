@@ -1044,7 +1044,7 @@ impl Net {
     // ----- news -----
 
     #[allow(clippy::too_many_arguments)]
-    fn news(
+    pub(crate) fn news(
         &mut self,
         kind: &str,
         node: Option<usize>,

@@ -68,6 +68,7 @@ are poses in the frame of the vehicle or the place.
 | `…/region/cabin.rs`, `data/mvp-cabin.json` | the places of a vehicle's cab where a thing rides: the case, a long weapon, a bottle (ADR 0097) |
 | `…/region/helper.rs`, `data/mvp-helper.json` | «Помощник на день»: the mechanic who teaches by questions, her words, the vehicle that waits and drives home (ADR 0103); the page: `region/helper.mjs`, `diag/lid.mjs` |
 | `…/region/aid.rs`, `aid/*.rs`, `data/mvp-aid.json` | the repairman on call and the shelf of spares in the garage (ADR 0106); the page: `region/aid.mjs`, `wrist/apps/ships.mjs` |
+| `…/region/calls.rs`, `data/mvp-calls.json` | the trucks that break down on the road, their drivers, the jobs and who mends them without the player (ADR 0107); the page: `region/calls.mjs`, `region/walker.mjs` (a person on foot whom the core leads) |
 | `…/region/arms.rs`, `arms/*.rs`, `data/mvp-arms.json` | weapons as things: cells, heat, the racks and the desks, what is thrown, what the fallen leave (ADR 0082) |
 | `…/region/shops.rs`, `data/mvp-shops.json` | the shops of the city, of the main station and of the ring: shelves out of the port's store, tills, theft, one's own sold; their walls lie over `mvp-places.json` (ADR 0092) |
 | `…/region/gunkit.rs`, `data/mvp-gunkit.json` | the length of a weapon by its parts, folding, a weapon in units and the portable micro-bench (ADR 0091) |

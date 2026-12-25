@@ -6,10 +6,10 @@
 //   st.<part>.jobs = [{id, node, org, title, text, pay, rep?, minutes?,
 //     status: 'open'|'taken'|'done'|'failed', steps?, act: {kind, …},
 //     button?, drop?: {kind, …}}]
-// `node` is a node's id or a subplace's.
+// `node` is a node's id or a subplace's; `boards`: several of them.
 import {COL, icon, goodIcon, credits, groups, metres, span, cap1, DANGER, DANGER_COL} from './kit.mjs';
 
-const PARTS = ['labour', 'shift', 'squads', 'forge', 'law', 'prison', 'person'];
+const PARTS = ['calls', 'labour', 'shift', 'squads', 'forge', 'law', 'prison', 'person'];
 const LX = 24, TOP = 122, LW = 596, ROW = 112, DX = 636, DW = 620, PX = 664, PW = 564;
 const KIND = {story: ['История', 'star', COL.amber], work: ['Работа', 'hand', COL.green], freight: ['Перевозка', 'truck', COL.cyan], salvage: ['Сбор груза', 'box', COL.orange]};
 const STATE = {active: ['Идёт', COL.cyan], taken: ['Взято', COL.cyan], done: ['Сделано', COL.green], failed: ['Сорвано', COL.red], locked: ['Позже', COL.faint]};
@@ -28,9 +28,9 @@ export function boardPage(R, K) {
         take: () => { const r = R.act('story_take', {story: s.id}, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, `Взято: ${s.title}. Браслет поведёт`); return r; }});
     }
     for (const part of PARTS) for (const j of st[part]?.jobs ?? []) {
-      if (!here.has(j.board ?? j.node) || j.status === 'done' || j.status === 'failed') continue;
+      if (!(j.boards ?? [j.board ?? j.node]).some((b) => here.has(b)) || j.status === 'done' || j.status === 'failed') continue;
       const send = (a, text) => () => { const {kind, ...o} = a; const r = R.act(kind, o, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, r.text ?? text); return r; };
-      out.push({key: `p:${part}:${j.id}`, kind: 'work', rank: j.button ? -1 : j.status === 'taken' || j.status === 'active' ? 1 : 2, title: j.title, org: j.org, text: j.text, pay: j.pay, payNote: j.pay_note, rep: j.rep ? [j.org, j.rep] : null, minutes: j.minutes, status: j.status ?? 'open', steps: j.steps ?? [], button: j.button,
+      out.push({key: `p:${part}:${j.id}`, kind: 'work', rank: j.button ? -1 : j.status === 'taken' || j.status === 'active' ? 1 : 2, title: j.title, org: j.org, text: j.text, pay: j.pay, payNote: j.pay_note, rep: j.rep ? [j.org, j.rep] : null, minutes: j.minutes, until: j.until, status: j.status ?? 'open', steps: j.steps ?? [], button: j.button,
         take: j.act ? send(j.act, `Взято: ${j.title}`) : null, drop: j.drop ? send(j.drop, 'Отказ принят') : null});
     }
     for (const j of st.net?.jobs ?? []) {

@@ -341,7 +341,7 @@ impl World {
 
     /// What the nests of a case hold; an empty one says nothing. A case that
     /// no hand has opened is full.
-    fn diag_nests(&self, t: &Thing) -> Vec<String> {
+    pub(crate) fn diag_nests(&self, t: &Thing) -> Vec<String> {
         let full = || self.diag_set(&self.region.diag.data.stock);
         let of = |m: &Value| serde_json::from_value(m["nests"].clone()).ok();
         t.module.as_ref().and_then(of).unwrap_or_else(full)

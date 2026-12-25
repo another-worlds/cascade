@@ -95,6 +95,18 @@ impl World {
         fresh.then_some(h.gives.as_str())
     }
 
+    /// The nests of a diagnostic case that no hand has taken out yet.
+    pub(crate) fn cabin_fresh(&self, car: &str) -> Option<Vec<String>> {
+        self.cabin_new(car, "dock")?;
+        let full = self.diag_full(car);
+        let nests = full["nests"].as_array()?.iter();
+        Some(
+            nests
+                .filter_map(|n| n.as_str().map(str::to_string))
+                .collect(),
+        )
+    }
+
     /// Is the diagnostic case of this vehicle in its place?
     pub(crate) fn cabin_has(&self, car: &str, hold: &str) -> bool {
         self.cabin_thing(car, hold).is_some() || self.cabin_new(car, hold).is_some()

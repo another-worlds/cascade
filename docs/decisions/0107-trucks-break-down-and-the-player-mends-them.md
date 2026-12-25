@@ -1,0 +1,58 @@
+# 0107. The trucks of the network break down by events, and whoever mends one is paid (Грузовики сети ломаются от событий, и платят тому, кто починил)
+
+Date: 2026-12-25. Status: built by Claude, the second piece of
+[the brief](../tasks/2026-12-24-repair-in-the-world.md). Alex: «С грузовиков», to the question where
+the jobs of a repairman come from (real trucks that carry real goods break; not mended, the load is late and
+the receiver's price goes up). How often, what it pays, how long one waits, the words and the place
+of the board are the agent's; he has not played it yet. The bench of simple modules is the next piece.
+
+The core: `crates/cascade-core/src/mvp/region/calls.rs`, `data/mvp-calls.json`. The page:
+`apps/mvp/src/region/calls.mjs`, `region/walker.mjs`, `region/net/board.mjs`, `wrist/state.mjs`. The robot:
+`apps/mvp/tools/route-calls.mjs`; the demo scene `calls`.
+
+## Context
+
+The network (ADR 0060) has trucks with loads and prices that follow the stores. Since ADR 0106 a repairman
+drives out and the shelf is counted by pieces. The player could mend only his own vehicles and one order.
+
+The practices: [ПВ-068](../research/2026-12-25-a-call-for-repair.md), with what was found on jobs of repair.
+
+## Decision
+
+1. **A break has a cause, never a clock** (ADR 0049). While a loaded truck rolls, each 50 m is one throw of seeded
+   dice: 0.05 breaks per kilometre of a main road, more on side roads and where it is dangerous, a third for an
+   empty one. What a raid leaves broken counts too, but the wheel, which the driver still changes himself.
+2. **Nothing is made up for the job.** The truck stands where it broke with its load on it; the network does the
+   rest: the receiver's store runs down and the price rises. In the test the same five crates of food are worth
+   58 credits a piece in «Купол» when the truck was mended, and 64 when it was not.
+3. **One job, wherever it is taken:** on the boards of the garage, of the works and of the hub, on the wristband,
+   or with the driver himself. Who mends without a job is paid too, less. A tape is worth a third. Who has shot
+   at the truck gets nothing. The money is the network's (`n:hub`), the trust is that of «Перевал».
+4. **The world does not wait for the player.** After 7 minutes the garage sends its own man (ADR 0106) for the
+   network's money and off the same shelf. After 18, if he cannot come, the driver winds a tape round it, limps at 7 m/s
+   to the next dock and is mended there.
+5. **The driver is a person at the roadside.** He gets out, looks at who comes, says what happened and never the
+   dead unit. Hurt, he is hurt as everybody is (ADR 0095): the truck stands until nobody looks.
+6. **From every place there is a word and a task.** Without a case, with the wrong spares, far away, case in the hand,
+   case at the other side, case in place: each has a task on the wristband and a line of his. That is the lesson of
+   the quest of the same morning ([ADR 0103](0103-a-person-teaches-by-questions.md), points 10 and 11).
+7. **The shelf is used by hand.** With a case in the hand or beside, E lays the spare one looks at into its nest,
+   E held all three of that machine; what lay there goes onto the shelf and counts for its price.
+8. **The drivers carry no diagnostic case.** Whoever had one would not call for help.
+
+## What was weighed
+
+| Option | Why not |
+| --- | --- |
+| Breakdowns by a timetable | simpler, but nobody in the world notices them; Alex chose the trucks |
+| A truck made for the job | its load would be nobody's, and the price would not move |
+| Only the player can mend | the network would come to a halt without him |
+| The driver mends at once | then there is no job |
+
+## Consequences
+
+- About six breaks an hour over the whole district (eight worlds of two hours each: 11 to 13). Every one of them ends without the player.
+- One of the garage's men serves both the player and the network: when he is out for a truck, the player waits.
+- Found on the way: a truck that was stopped went on when the network laid it a new line, and the garage's man chased it
+  round the district. A broken truck is held on every step now, and the test looks at it.
+- Not done: no tow; the driver has no voice but the text; he does not get back into the cab by the door, he is gone when he is beside it.

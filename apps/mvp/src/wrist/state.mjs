@@ -240,6 +240,11 @@ export function createModel({core, game, work, region, places}) {
     if (j.status === 'taken') steps[0].now = true;
     return {src: 'shop', part: 'shop', icon: mend ? 'repair' : 'forge', kind: 'Заказ', steps, now: steps.find((s) => s.now) ?? null, target: m.resolve(to), take: j.act ?? null};
   }
+  /** A truck that stands broken on the road (region/calls.rs): the step and its place are the core's. */
+  function callTask(j) {
+    const s = j.steps?.[0] ?? null, on = j.status === 'taken', truck = {car: j.car, label: '«Вол» на дороге'}, away = on && s?.at && Math.hypot(...(m.xz(s.at) ?? [j.x, j.z]).map((v, i) => v - [j.x, j.z][i])) > 60;
+    return {src: 'call', part: 'shop', icon: 'repair', kind: 'Ремонт на дороге', steps: j.steps ?? [], now: on ? s : null, target: away ? m.resolve({label: 'Полка гаража «Колесо»'}, s.at) : m.resolve(truck) ?? m.resolve({x: j.x, z: j.z, label: truck.label}), take: j.act, drop: j.drop ?? null};
+  }
   /** A guilt that is worked off (law/amends.rs): it leads to the work that counts, the one at hand or the nearest on offer. */
   function amendsTask(org, a, all) {
     const also = m.data.law?.amends?.also?.[org] ?? [], D = (t) => (t.target ? m.distTo(t.target) ?? 1e12 : 1e12);
@@ -272,6 +277,7 @@ export function createModel({core, game, work, region, places}) {
     for (const j of m.st.net?.jobs ?? []) out.push({...common(j, `job:${j.id}`), ...haulTask(j)});
     for (const j of m.st.labour?.jobs ?? []) out.push({...common(j, `norm:${j.id}`), ...normTask(j)});
     for (const j of m.st.shift?.jobs ?? []) { const t = {...common(j, `shift:${j.id}`), ...shiftTask(j)}; if (t.claim) t.group = 'active'; out.push(t); }
+    for (const j of m.st.calls?.jobs ?? []) out.push({...common(j, `call:${j.id}`), ...callTask(j)});
     for (const j of m.st.forge?.jobs ?? []) out.push({...common(j, `shop:${j.id}`), ...shopTask(j)});
     for (const [org, a] of Object.entries(m.st.law?.amends ?? {})) out.push(amendsTask(org, a, out));
     const cur = work?.wrist ? work.wrist().task : null;

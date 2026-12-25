@@ -278,6 +278,10 @@ impl World {
                 let l = &r.shift.d.line;
                 job(l.org.clone(), l.rep, "смена на сортировке".into())
             }
+            "call_paid" => {
+                let d = &r.calls.data;
+                job(d.org.clone(), d.pay.rep, "починка на дороге".into())
+            }
             "job_done" => {
                 let j = r.forge.data.jobs.iter().find(|j| d["job"] == j.id)?;
                 job("pereval".into(), USUAL, j.title.clone())

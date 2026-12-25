@@ -915,6 +915,9 @@ impl World {
         if of.starts_with("aid:") {
             return self.aid_lies();
         }
+        if of.starts_with("road:") {
+            return self.calls_lies(of);
+        }
         if let Some(id) = of.strip_prefix("npc:") {
             let mut all = self.fight.outposts.iter().flat_map(|o| &o.npcs);
             return all.any(|n| n.id == id && n.state == "down");

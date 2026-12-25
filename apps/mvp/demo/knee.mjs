@@ -7,7 +7,7 @@ const ARROWS = {'→': [1, 0], '↗': [0.71, 0.71], '↑': [0, 1], '↖': [-0.71
 export function lead(p, at, what) {
   const L = p.R.diag.engine;
   p.look(at()); p.look(at());
-  p.must(`${what}: узел даётся взгляду`, !!L.look?.grip, `визор: ${p.visor().join(' / ')}`);
+  p.must(`${what}: узел даётся взгляду`, !!L.look?.grip || L.look?.what === 'tape', `визор: ${p.visor().join(' / ')}`);
   p.M.input({KeyE: true}); p.wait(0.05);
   for (let i = 0; i < 700 && L.act; i++) { const a = ARROWS[p.R.prompt()?.[1]?.[0]]; if (a) p.M.input({dx: a[0] * 9, dy: -a[1] * 9}); p.M.advance(1 / 60); }
   p.M.input({KeyE: false}); p.wait(0.15);

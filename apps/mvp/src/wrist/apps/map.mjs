@@ -898,12 +898,12 @@ export function createMapApp(X) {
   function events(ui) {
     const c = ui.ctx;
     for (const e of m.st.net?.events ?? []) {
-      if (!Number.isFinite(e.x) || !['raid', 'lost', 'found', 'convoy'].includes(e.kind) || (Number.isFinite(e.until) && e.until < g.t)) continue;
+      if (!Number.isFinite(e.x) || !(['raid', 'lost', 'found', 'convoy'].includes(e.kind) || (e.kind === 'broken' && e.road)) || (Number.isFinite(e.until) && e.until < g.t)) continue;
       const [x, y] = view.px(e.x, e.z);
       if (off(x, y)) continue;
       const col = e.kind === 'raid' ? C.red : e.kind === 'found' ? C.cyan : C.amber, k = (g.t * 0.7) % 1;
       if (e.kind === 'raid') { c.strokeStyle = alpha(col, 0.7 * (1 - k)); c.lineWidth = 4; c.beginPath(); c.arc(x, y, 20 + 30 * k, 0, Math.PI * 2); c.stroke(); }
-      badge(c, x, y, 20, col); icon(c, e.kind === 'raid' ? 'raid' : e.kind === 'found' ? 'pin' : 'warn', x, y, 27, col, 2);
+      badge(c, x, y, 20, col); icon(c, e.kind === 'raid' ? 'raid' : e.kind === 'found' ? 'pin' : e.kind === 'broken' ? 'repair' : 'warn', x, y, 27, col, 2);
       const on = ui.hot({id: `ev:${e.id}`, x: x - 22, y: y - 22, w: 44, h: 44, hint: 'событие', onPress: () => X.go('comm', {key: `e:${e.id}`})});
       occ.push([x - 21, y - 21, x + 21, y + 21]);
       if (on) tip(x, y, e.text);

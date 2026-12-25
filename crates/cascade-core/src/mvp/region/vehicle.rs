@@ -1597,6 +1597,9 @@ impl World {
         {
             return Err("руки заняты: сначала положите то, что несёте".into());
         }
+        if seat == 0 && self.calls_out(&c.id) {
+            return Err("сломана, не заводится: водитель ждёт починки".into());
+        }
         // The convoy's soldiers make room for the player.
         let mates = self.squad_mates(i);
         if !mates && (!c.seats[seat].is_empty() || (c.go.is_some() && seat == 0)) {
@@ -1969,7 +1972,7 @@ impl World {
             let last = c.wheels.len().saturating_sub(1);
             let driver = match c.driver() {
                 "player" => 2.0,
-                "" if c.go.is_none() => 0.0,
+                "" if c.go.is_none() || self.calls_out(&c.id) => 0.0,
                 _ => 1.0,
             };
             let crates = c.load.iter().filter(|l| l.is_some()).count();

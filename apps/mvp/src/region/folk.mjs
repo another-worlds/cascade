@@ -154,7 +154,7 @@ export function createFolk(R) {
     if (!of) return null;
     // Somebody of another part: that part draws him.
     const [part, name] = [of.slice(0, of.indexOf(':')), of.slice(of.indexOf(':') + 1)];
-    return (part === 'squad' ? R.squads?.people?.lying?.(name) : part === 'guard' ? R.prison?.guards?.lying?.(name) : part === 'npc' ? R.W?.fight?.lying?.(name) : part === 'aid' ? R.aid?.lying?.() : null) ?? null;
+    return (part === 'squad' ? R.squads?.people?.lying?.(name) : part === 'guard' ? R.prison?.guards?.lying?.(name) : part === 'npc' ? R.W?.fight?.lying?.(name) : part === 'aid' ? R.aid?.lying?.() : part === 'road' ? R.calls?.lying(name) : null) ?? null;
   }
 
   // ---- nobody walks through those of the district

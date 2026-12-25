@@ -8,12 +8,12 @@ the full Russian text ([README](README.md), ADR 0051).
 | ID | ПВ-068 (never changed, never reused) |
 | Created | 2026-12-25 |
 | Checked | 2026-12-25 |
-| Next check | before the missions of a repairman are built, not later than 2027-03-25 |
+| Next check | before the bench of simple modules is built, not later than 2027-03-25 |
 | Kept by | the gameplay build (branch `claude/2026-12-23-gameplay`) |
 | Domain | play (игра) |
 | Also | — |
 | Tags | repair-and-modules, missions, economy |
-| Links | [The brief](../tasks/2026-12-24-repair-in-the-world.md): Alex's words. [ADR 0106](../decisions/0106-a-repairman-on-call-and-a-shelf-that-empties.md): the decision that rests on this review. [ПВ-052](2026-12-24-field-diagnostics.md): the order in which he works too |
+| Links | [The brief](../tasks/2026-12-24-repair-in-the-world.md): Alex's words. [ADR 0106](../decisions/0106-a-repairman-on-call-and-a-shelf-that-empties.md) and [ADR 0107](../decisions/0107-trucks-break-down-and-the-player-mends-them.md): the decisions that rest on this review. [ПВ-052](2026-12-24-field-diagnostics.md): the order in which he works too |
 
 ---
 
@@ -50,6 +50,10 @@ creation»; маяк можно отменить в любой момент; в�
 **Fuel Rats, Elite Dangerous** (PC Gamer, 22 июня 2022). Спасатели — живые игроки, которые летят сами; одна экспедиция заняла
 600 часов. Прочитана часть статьи.
 
+**Star Citizen, заметки о ремонте корабля** (19 ноября 2015). Замысел студии, а не описание готовой игры. Ремонт в мастерской
+требует «the consumption of the raw construction materials gathered through Mining, Scavenging and Trade»; мастерство
+оператора учитывают, «when pricing jobs». Откуда берутся заказы и что бывает, если никто не приехал, там не сказано.
+
 ## Что берём
 
 | Что | Зачем | Откуда | Куда в Cascade | Статус |
@@ -59,6 +63,7 @@ creation»; маяк можно отменить в любой момент; в�
 | деньги в залог сразу | исполнитель не рискует | маяки Star Citizen | счёт `aid` | в ADR 0106 |
 | под огнём не работает | опасное место опасно и для него | Star Citizen | отказ и разворот | в ADR 0106 |
 | без материала ремонта нет | материал что-то значит | Star Citizen, RMC | полка гаража | в ADR 0106 |
+| заказ на ремонт держится на материале, который кто-то добыл и привёз | ремонт связан с грузами | Star Citizen, заметки 2015 года | запасные с полки гаража, поломки у грузовиков сети | в ADR 0107 |
 
 ## Что не берём
 
@@ -72,12 +77,14 @@ creation»; маяк можно отменить в любой момент; в�
 
 - [ ] Не долго ли ждать: полторы минуты у «Купола», до пяти у дальних мест. Смотреть на Лёше.
 - [ ] Числа цены — догадка агента.
+- [ ] Откуда берут заказы на ремонт другие игры: короткий поиск 25 декабря почти ничего не дал. Поломки настоящих грузовиков — выбор Лёши, а не чужой образец.
 
 ## Источники
 
 | Источник | Автор или студия | Опубликован | Прочитан | Ссылка |
 | --- | --- | --- | --- | --- |
 | Q&A: Alpha 4.8 New Features & Content (первая часть) | Cloud Imperium Games, копия на Star Citizen Wiki | 2026-05-14 | 2026-12-25 | https://starcitizen.tools/Comm-Link:Q%26A_-_Alpha_4.8_New_Features_%26_Content |
+| Design Notes: Ship Repair and Maintenance | Cloud Imperium Games, копия на Star Citizen Wiki | 2015-11-19 | 2026-12-25 | https://starcitizen.tools/Comm-Link:Design_Notes_-_Ship_Repair_and_Maintenance |
 | Service beacon | Star Citizen Wiki | правка 2023-04-18 | 2026-12-25 | https://starcitizen.tools/Service_beacon |
 | Semi Truck Roadside Service | Daniel Summers, LogRock | 2026-02-19 | 2026-12-25 | https://www.logrock.com/commercial-truck-insurance/semi-truck-roadside-service/ |
 | Meet the Fuel Rats (часть) | Wes Fenlon, PC Gamer | 2022-06-22 | 2026-12-25 | https://www.pcgamer.com/meet-the-fuel-rats-the-fearless-space-paramedics-of-elite-dangerous/ |
@@ -89,3 +96,4 @@ creation»; маяк можно отменить в любой момент; в�
 | Дата | Кто | Тип | Что сделано |
 | --- | --- | --- | --- |
 | 2026-12-25 | сессия геймплея | создано | короткий поиск перед ремонтником на вызов |
+| 2026-12-25 | сессия геймплея | дополнено | перед заданиями ремонтника: заметки Star Citizen о ремонте; честно записано, чего не нашли |

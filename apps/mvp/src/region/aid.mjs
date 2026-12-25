@@ -1,16 +1,13 @@
 // The repairman on call and the shelf of spares in the garage «Колесо» (ADR
 // 0106). Where he is, what he does and what lies on the shelf is the core's
-// (region/aid.rs, aid/shelf.rs); here he is drawn between two of its news as a
-// man in a suit with his case, and the shelf cell by cell: a sold spare is an
-// empty place. The price and the call are on the wristband (wrist/apps/ships.mjs).
-import {crowds, makePeople, POSES, DEAD} from '../people.mjs';
-import {dist, sub, clamp} from '../game/math.mjs';
+// (region/aid.rs, aid/shelf.rs); here he is drawn (walker.mjs), and the shelf cell
+// by cell: a sold spare is an empty place. With a diagnostic case in the hand, or
+// folded beside, E lays a spare into it, E held all three of the machine. The
+// price and the call are on the wristband (wrist/apps/ships.mjs).
+import {dist} from '../game/math.mjs';
 import {THREE, Kit, C, once, solid} from './nodes/common.mjs';
 import {plate, FONT} from './forge/kit.mjs';
-import {thingMesh} from './things.mjs';
-
-const TAU = Math.PI * 2, STRIDE = 1.42, WALK = POSES.indexOf('walk'), WORK = POSES.indexOf('work'), STAND = POSES.indexOf('stand');
-const turnTo = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; else if (d < -Math.PI) d += TAU; return d; };
+import {makeWalker} from './walker.mjs';
 
 /** The shelf, metres: seven machines in a row, three units of each one over another. */
 const SHELF = {w: 3.36, h: 1.98, d: 0.40, foot: 0.34, cell: 0.48, row: 0.52, box: [0.128, 0.13, 0.24]};
@@ -19,34 +16,7 @@ const ORDER = ['cooler', 'battery', 'motor', 'wheel', 'computer', 'steer', 'gun'
 export function createAid(R) {
   const {g, view} = R, S = () => R.st.aid, codes = R.data.diag?.codes ?? {}, machines = R.data.forge?.machines ?? {};
 
-  // ------------------------------------------------------------ the man
-  const root = new THREE.Group(); root.name = 'aid:man'; root.visible = false; view.scene.add(root);
-  const crew = makePeople({stand: [[0, 0, 0, 'stand', 'mechanic+suit']]}, root, {y: 0}), p = crew.list[0], M = {pos: null, yaw: 0, v: 0, case: null};
-  { const crowd = crowds.at(-1), i = crowds.indexOf(crowd); if (crowd && i >= 0 && crowd.root === crew.root) crowds.splice(i, 1); } // he belongs to no place
-  let read = -1, period = 0.2;
-  function man(dt) {
-    const m = S()?.man;
-    if (!m) { root.visible = false; M.pos = null; read = -1; p.dead = 0; return; }
-    if (read !== R.stT) {
-      if (read >= 0) period = clamp(R.stT - read, 0.05, 0.5);
-      read = R.stT;
-      const far = !M.pos || dist(M.pos, m.pos) > 5;
-      M.from = far ? m.pos.slice() : M.pos.slice(); M.to = m.pos; M.yaw0 = far ? m.yaw : M.yaw; M.yaw1 = m.yaw; M.t0 = g.t; M.act = m.act;
-      if (far) { M.pos = m.pos.slice(); M.yaw = m.yaw; }
-      if (m.act === 'down' && !p.dead) { p.dead = DEAD.down; p.fall = 0; }
-      if (m.act !== 'down') p.dead = 0;
-    }
-    const k = Math.min(1, (g.t - M.t0) / period), was = M.pos;
-    M.pos = M.from.map((v, i) => v + (M.to[i] - v) * k); M.yaw = M.yaw0 + turnTo(M.yaw0, M.yaw1) * k;
-    const go = dist(M.pos, was), v = dt > 0 ? go / dt : 0;
-    M.v += (Math.min(3, v) - M.v) * Math.min(1, dt * 8);
-    p.ph = (p.ph + go / STRIDE * TAU) % TAU;
-    p.pose = M.v > 0.15 ? WALK : M.act === 'work' ? WORK : STAND; p.amp = p.pose === WALK ? Math.min(1, M.v / 1.2) : 0;
-    root.visible = true;
-    // His case hangs in his right hand on the way.
-    if (m.case && !M.case) { M.case = thingMesh('diagkit'); M.case.traverse((o) => { o.userData.noCast = true; }); root.add(M.case); M.case.rotation.set(Math.PI / 2, 0, Math.PI / 2); }
-    if (M.case) { M.case.visible = !!m.case && !p.dead; M.case.position.set(0.33, 0.62 + 0.012 * p.amp * Math.sin(p.ph * 2), 0.02); }
-  }
+  const man = makeWalker(R, 'aid:man');
 
   // ------------------------------------------------------------ the shelf
   let shelf = null;
@@ -75,7 +45,7 @@ export function createAid(R) {
   }
   const m4 = new THREE.Matrix4();
   /** Which cells there are: {key, i, r, name, n}; the first unit of a machine lies on the top board. */
-  const cells = () => ORDER.flatMap((id, i) => (machines[id]?.units ?? []).slice(0, 3).map((u, r) => ({key: `${id}/${u.id}`, i, r: 2 - r, unit: u, machine: machines[id], n: S()?.shelf?.cells?.[`${id}/${u.id}`] ?? 0})));
+  const cells = () => ORDER.flatMap((id, i) => (machines[id]?.units ?? []).slice(0, 3).map((u, r) => ({key: `${id}/${u.id}`, id, i, r: 2 - r, unit: u, machine: machines[id], n: S()?.shelf?.cells?.[`${id}/${u.id}`] ?? 0})));
   function fill() {
     const st = S()?.shelf; if (!st) return;
     const list = cells(), key = `${list.map((c) => c.n)}|${st.waits}`;
@@ -99,6 +69,21 @@ export function createAid(R) {
     });
   }
   let aim = null;
+  /** The case that is filled here: the one in the hand, else one that stands within reach. */
+  function kit() {
+    const held = R.hands?.held?.();
+    if (held?.kind === 'diagkit') return held.data;
+    const eye = R.eyeDir().eye;
+    for (const k of R.diag?.engine?.kits?.all.values() ?? []) { if (k.e?.sys && k.e.where !== 'hand' && dist(k.e.sys, eye) < 3.6) return k.e.data; }
+    return null;
+  }
+  /** What a spare, and what all three of the machine cost now: less what lies in their nests. */
+  function offer(k) {
+    const nests = k.module?.nests ?? [], price = (key) => { const [m, u] = String(key ?? '').split('/'); return machines[m]?.units.find((x) => x.id === u)?.price ?? 0; };
+    const cost = (u, i) => (nests[i] === `${aim.id}/${u.id}` ? null : Math.max(0, u.price - price(nests[i])));
+    const units = (aim.machine.units ?? []).slice(0, 3), all = units.map(cost);
+    return {one: all[units.indexOf(aim.unit)], whole: all.filter((x) => x != null)};
+  }
   function look() {
     aim = null;
     const F = g.frames.garage; if (!shelf || !F || g.frame !== F || g.seated || g.pose) return;
@@ -114,30 +99,36 @@ export function createAid(R) {
   const beside = (r) => ({xz: r.xz, look: r.look});
   const low = (s) => (s ? s[0].toLowerCase() + s.slice(1) : '');
   return {
-    man: M, cells, get shelf() { return shelf; },
-    /** How he lies, for the hands that search him (folk.mjs). */
-    lying: () => (p.dead && M.pos ? {feet: M.pos.slice(), to: (() => { const xz = R.geo.xz(M.pos), q = R.geo.level(xz[0], xz[1], M.yaw), v = new THREE.Vector3(0, 0, 1).applyQuaternion(new THREE.Quaternion(q[1], q[2], q[3], q[0])); return [v.x, v.y, v.z]; })()} : null),
+    man: man.M, cells, get shelf() { return shelf; }, lying: man.lying,
+    /** Asked before the hands: the case in the hand is what one fills here. */
+    ahead: 1,
     step(dt) {
-      man(dt);
+      man.see(S()?.man, dt);
       shelf ??= buildShelf();
       if (shelf && g.frames.garage && dist(g.frames.garage.toSys(shelf.at), R.eyeDir().eye) < 60) { shelf.group.visible = true; fill(); look(); } else { if (shelf) shelf.group.visible = false; aim = null; }
     },
     prompt() {
       if (!aim) return null;
-      const u = aim.unit, wait = S()?.shelf?.waits;
-      return [`${u.name} · ${low(aim.machine.name)}`, aim.n > 0 ? `на полке ${aim.n} · ${u.price} кр, кладут в кейс: раскройте его рядом` : wait ? 'пусто: на складе «Купола» нет деталей' : 'пусто: ящик деталей уже несут'];
+      const u = aim.unit, name = `${u.name} · ${low(aim.machine.name)}`, wait = S()?.shelf?.waits, k = kit();
+      if (aim.n < 1) return [name, wait ? 'пусто: на складе «Купола» нет деталей' : 'пусто: ящик деталей уже несут'];
+      if (!k) return [name, `на полке ${aim.n} · ${u.price} кр, кладут в диагностический кейс: возьмите его в руку`];
+      const o = offer(k), all = o.whole.reduce((s, x) => s + x, 0);
+      if (!o.whole.length) return [`Запасные ${codes[aim.id]?.code ?? ''} уже в кейсе`, 'все три от этого узла'];
+      return [name, `${o.one == null ? 'этот запасной уже в кейсе' : `E — в кейс: ${o.one} кр`}${o.whole.length > 1 || o.one == null ? ` · держать E — все для ${codes[aim.id]?.code ?? ''}: ${all} кр` : ''}`];
     },
-    draw(eye) {
-      if (!root.visible) return;
-      const xz = R.geo.xz(M.pos), q = R.geo.level(xz[0], xz[1], M.yaw), d = sub(M.pos, eye);
-      root.position.set(d[0], d[1], d[2]); root.quaternion.set(q[1], q[2], q[3], q[0]);
-      const far = Math.hypot(d[0], d[1], d[2]);
-      if (far > 300) { root.visible = false; return; }
-      crew.update(g.t, [0, 1.6, Math.min(70, far)]);
+    press(code) {
+      if (code !== 'KeyE' || !aim || !kit()) return false;
+      const at = aim, buy = (unit) => {
+        const r = R.act('shelf_buy', {machine: at.id, ...(unit ? {unit} : {})}, R.eyeDir().eye, 4);
+        if (r.ok) { R.sfx('forgeSeat', {gain: 0.5}); R.refresh(); }
+        return r;
+      };
+      return R.hold(`shelf:${at.key}`, 0.55, () => buy(null), {tap: () => buy(at.unit.id), keep: () => aim?.id === at.id});
     },
+    draw(eye) { man.draw(eye); },
     fact(f) {
       if (f.kind === 'shelf_crate' && shelf?.group.visible) R.sfx('forgeSeat', {gain: 0.5, at: g.frames.garage.toSys([shelf.at[0], 1, shelf.at[2]])});
-      if (f.kind === 'aid_hit' && M.pos) R.sfx('soft', {gain: 0.6, at: M.pos});
+      if (f.kind === 'aid_hit' && man.M.pos) R.sfx('soft', {gain: 0.6, at: man.M.pos});
     },
     jumps: [
       {id: 'aid', label: 'Ремонтник: вездеход встал на дороге, вызов с браслета', stage: 'road', at: beside},

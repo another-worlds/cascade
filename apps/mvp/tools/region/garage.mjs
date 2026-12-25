@@ -19,6 +19,7 @@ export function build() {
   P.park('aid_stand', -6, 17, -90);
   P.solid('body', [-8.85, 0, -9], [-5.35, 2.1, -8.55], {id: 'spares', style: 'none', hidden: true});
   P.spot('spares', 'garage_spares', [-7.1, 0, -8.98], {yaw: 180});
+  P.terminal('garage_jobs', 'jobs', [-10.5, 1.45, -8.95], 'S', 'Наряды', {wall: true});
   for (const [i, x] of [-13.6, -3.4, 8.6].entries()) {
     P.charge(`charge_${i + 1}`, x, -7.6, 180);
     P.deco('cable', {from: [x, 1.2, -7.3], to: [[-10.4, 0.9, -5.4], [-0.8, 1, -5.8], [6.6, 1, -5.8]][i]});
