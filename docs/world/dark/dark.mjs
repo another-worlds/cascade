@@ -7,7 +7,7 @@ import { World, plain } from '../model.mjs';
 
 const here = p => fileURLToPath(new URL(p, import.meta.url)), raw = JSON.parse(fs.readFileSync(here('../world.json'), 'utf8')), D = plain(JSON.parse(fs.readFileSync(here('dark.json'), 'utf8'))), T = 1000;
 const n = (x, d = 0) => { const s = Math.abs(x).toFixed(d).replace('.', ','), [a, b] = s.split(','); return (x < 0 ? '−' : '') + a.replace(/\B(?=(\d{3})+$)/g, ' ') + (b ? ',' + b : ''); };
-const burn = (full, back) => { const ve = plain(raw).rules.ve_km_s, b = D.boat; return (b.dry_t + full) * (Math.exp(D.dv_down / ve) - 1) + (b.dry_t + back) * (Math.exp(D.dv_up / ve) - 1); };
+const burn = (full, back) => { const ve = plain(raw).rules.ve_km_s, b = D.boat; const up = (b.dry_t + back) * (Math.exp(D.dv_up / ve) - 1); return (b.dry_t + full + up) * (Math.exp(D.dv_down / ve) - 1) + up; }; // the water for the way back is carried down
 
 export class Dark extends World {
   constructor(r, opt) { super(r, opt); this.pad = opt.pad; this.sold = {}; this.earn = 0; this.runs = 0; this.took = {}; this.money['площадка'] = 0; }
@@ -26,7 +26,7 @@ export class Dark extends World {
     super.fence(G);
   }
 }
-const DAYS = 45, WARM = 40, count = w => ({ raids: w.raids, robbed: (w.robbed || 0) / T, caught: w.events.filter(e => e.kind === 'захват' && e.t > 0).length, alloy: w.P.gorn.lines.find(l => l.id === 'ti').sum / T, purse: w.money['«Ржавые»'], dear: w.day.reduce((a, d) => a + d.price.kupol.parts, 0) / w.day.length, trips: w.ships.filter(v => v.f.id === 'boat').reduce((a, v) => a + v.trips, 0), hits: w.events.filter(e => e.kind === 'налёт' && e.t > 0 && /^boat/.test(e.ship || '')).length, runs: w.runs, sold: Object.values(w.sold).reduce((a, b) => a + b, 0) / T, earn: w.earn, gap: Math.max(...Object.values(w.ledger().gap).map(Math.abs)), money: Math.abs(w.ledger().money) });
+const DAYS = 45, WARM = 40, count = w => ({ raids: w.raids, robbed: (w.robbed || 0) / T, caught: w.events.filter(e => e.kind === 'захват' && e.t > 0).length, alloy: w.P.gorn.lines.find(l => l.id === 'ti').sum / T, purse: w.money['«Ржавые»'], dear: w.day.reduce((a, d) => a + d.price.kupol.parts, 0) / w.day.length, trips: w.ships.filter(v => v.f.id === 'boat').reduce((a, v) => a + v.trips, 0), belt: Object.entries(w.trips).filter(([k]) => /^boat:(arch>kupol|kupol>arch)$/.test(k)).reduce((a, x) => a + x[1], 0), hits: w.events.filter(e => e.kind === 'налёт' && e.t > 0 && /^boat/.test(e.ship || '')).length, runs: w.runs, sold: Object.values(w.sold).reduce((a, b) => a + b, 0) / T, earn: w.earn, gap: Math.max(...Object.values(w.ledger().gap).map(Math.abs)), money: Math.abs(w.ledger().money) });
 if (process.send) process.on('message', m => process.send(m.seeds.map(seed => count(new Dark(raw, { seed, pad: m.pad }).warm(WARM).run(DAYS))), () => process.disconnect()));
 else {
   const job = m => new Promise((ok, no) => { const c = fork(fileURLToPath(import.meta.url)); c.on('message', ok); c.on('error', no); c.on('exit', e => e && no(new Error('exit ' + e))); c.send(m); });
@@ -41,7 +41,7 @@ else {
   const see = Math.acos(R / (R + D.station_km)) * R, roof = R * (1 / Math.cos((D.km_from_city - see) / R) - 1), idle = works.t_day - run.lines.find(l => l.at === 'city' && l.line === 'works').t_day;
   const Q = W.places.find(p => p.id === 'quarry').people, spend = k => k * D.wage_cr * D.leisure * (1 - D.goods_part);
   const L = { field: spend(farmers), scrap: feed.n / D.feeder_life_y / 365 * feed.dry_t * D.scrap_part * good.parts.base, shift: idle * D.shift_share * good.parts.base * D.keep, loot: mean(b, 'earn') / DAYS, quarry: spend(Q) }, folk = x => Math.round(x / D.living_cr);
-  const fuel = burn(D.boat.cap_t, 0) * good.water.base, dues = W.rules.dues, risk = mean(a, 'hits') / mean(a, 'trips'), V = { see, roof, idle, fuel, water: burn(D.boat.cap_t, 0), risk, farmers, arc: arc(D.km_from_city), days: DAYS / mean(b, 'runs') };
+  const fuel = burn(D.boat.cap_t, 0) * good.water.base, dues = W.rules.dues, risk = mean(a, 'hits') / mean(a, 'belt'), V = { see, roof, idle, fuel, water: burn(D.boat.cap_t, 0), risk, farmers, arc: arc(D.km_from_city), days: DAYS / mean(b, 'runs') };
   console.log(V, L);
   const pc = k => { const d = mean(b, k) / mean(a, k) - 1; return (d < 0 ? '−' : '+') + n(Math.abs(d) * 100) + ' %'; }, crime = L.scrap + L.shift + L.loot, all3 = L.field + crime;
   fs.writeFileSync(here('README.md'), `# Место без закона на планете: рабочее имя «${D.name}»
@@ -55,8 +55,8 @@ else {
 
 - **Почему там можно.** «Ворота» стоят над городом на ${n(D.station_km)} км и видят землю только на ${n(see)} км вокруг. Полоса стоит в ${n(D.km_from_city)}. Всё, что идёт
   там ниже ${n(roof)} км, для станции не существует. Отсюда имя: диспетчер зовёт этот край слепым.
-- **Почему она вообще есть.** Порт на берегу закрывает буря, и фидерам нужна вторая площадка. По бумагам полоса законная и пустая (догадка: бурь
-  на планете в модели ещё нет).
+- **Почему она вообще есть.** Порт на берегу закрывает буря, и фидерам нужна вторая площадка. По бумагам полоса законная и пустая (догадка: в
+  модели буря бьёт по полям, а порт не закрывает).
 - **Кто её кормит.** Не бандиты. Рядом живут ${n(farmers)} рабочих южных полей с зарплатой. Если они оставляют здесь ${n(D.leisure * 100)} % её, полоса держит около ${n(folk(L.field))}
   человек. Всё незаконное вместе кормит ${n(folk(crime))}.
 - **Кому выгодно, что её не закрывают.** Полям: другого места на случай бури у них нет, и людям есть куда поехать. Мехзаводам города: их
@@ -93,8 +93,8 @@ else {
 ## Лодка без позывного: цена и выгода
 
 - **Сбор обходить незачем.** С полной лодки товаров он ${n(good.wares.base * D.boat.cap_t * dues)} кр, с модулей ${n(good.modules.base * D.boat.cap_t * dues)}. Вода на круг «Луна, полоса, Луна» стоит ${n(fuel)} кр (${n(V.water, 1)} т).
-- **Прятаться от налётчиков почти незачем.** Грабят одну лодку из ${n(1 / risk)}.
-- **Молчать дорого.** Без позывного не пустят в порт «Ворот», и груз уходит за полцены.
+- **От налётчиков прячутся только на линии пояса:** там грабят одну лодку из ${n(1 / risk)}, на остальных линиях ни одной.
+- **Молчать дорого.** Без позывного не пустят в порт «Ворот». Остаётся «Купол» за полцены или полоса, где сверху берут ${n(D.keep * 100)} %.
 - **Значит, молчит только тот, у кого на груз нет бумаги.** Поэтому молчание само по себе улика, и диспетчер прав, когда не верит.
 - **Дешёвое не возят.** Руда и металл стоят меньше воды, которую сожжёт лодка: краденая руда остаётся в «Куполе».
 - **Потолок ${n(roof)} км.** Поднялся выше, и станция видит борт. Заходят из-за планеты, низко, и садятся без света.
@@ -107,8 +107,9 @@ else {
 | --- | --- | --- | --- | --- |
 ${[['Налётов', 'raids', 0], ['Отнято, т', 'robbed', 0], ['Захватов рудника', 'caught', 1], ['Сплава, т', 'alloy', 0], ['Цена деталей в «Куполе», кр', 'dear', 0]].map(([t, k, d]) => `| ${t} | ${n(mean(a, k), d)} | ${n(mean(b, k), d)} | ${pc(k)} | ${up(k)}, ${down(k)} |`).join('\n')}
 
-**Мир её почти не замечает.** На первых двенадцати мирах казалось, что налётов стало меньше на шестую часть; на тридцати шести это растаяло до
-случая. Полоса важна людям, а не хозяйству, и в игре её надо показывать через людей.
+**Мир не замечает лодку с краденым.** В таблице сплава будто бы меньше, а детали дороже, но на следующих тридцати шести мирах (37–72) оба знака
+перевернулись: это случай. На первых двенадцати так же казалось, что налётов меньше на шестую часть. Остального, то есть зарплаты рабочих, ночной смены и старых корпусов, в модели нет: они посчитаны на бумаге, и чего стоит миру вся
+полоса, пока не известно.
 
 ## Что приходит, уходит, кто там
 
@@ -117,8 +118,9 @@ ${[['Налётов', 'raids', 0], ['Отнято, т', 'robbed', 0], ['Захв
   вечер игры её, скорее всего, не увидят, и подгонять под игрока не надо.
 - **Уходит:** детали на поля, люди без бумаг, долги.
 - **Кто живёт:** около ${n(Math.round(folk(all3) / 100) * 100)} человек. Двое из трёх держат кухни, койки и лавки, остальные чинят, лечат, возят и сторожат (догадка).
-- **Что меняется само за час игры:** вечер и пересмена (каждые два часа), буря у порта: тогда на полосу садятся законные фидеры, и всё
-  незаконное на это время прячут. Это главное событие места, и его причина погода, а не игрок.
+- **Что меняется само за час игры:** вечер и пересмена, каждые два часа.
+- **Что бывает редко:** буря у порта. Тогда на полосу садятся законные фидеры, и всё незаконное на это время прячут. В модели буря над полями бывает
+  раз в 110 суток, то есть почти никогда за время демо.
 - **Подробность:** сейчас это лист и потоки. Чертежа территории, людей по именам и вещей нет.
 
 ## Что решить Лёше

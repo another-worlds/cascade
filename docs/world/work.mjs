@@ -3,12 +3,12 @@
 import fs from 'node:fs';
 import { read, plain } from './model.mjs';
 const here = p => new URL(p, import.meta.url), r = JSON.parse(fs.readFileSync(here('run.json'), 'utf8')), W = plain(read()), E = JSON.parse(fs.readFileSync(here('chronicle.json'), 'utf8')).events.filter(e => e.day > 0 || e.day === 0);
-const n = (x, d = 0) => (x < 0 ? '−' : '') + Math.abs(x).toFixed(d).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' '), base = Object.fromEntries(W.goods.map(g => [g.id, g.base])), P = Object.fromEntries(W.places.map(p => [p.id, p])), PLAY = 1, FAST = 12, WAGE = W.passengers[0].wage_cr;
+const n = (x, d = 0) => (x < 0 ? '−' : '') + Math.abs(x).toFixed(d).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' '), base = Object.fromEntries(W.goods.map(g => [g.id, g.base])), P = Object.fromEntries(W.places.map(p => [p.id, p])), CMP = JSON.parse(fs.readFileSync(here('outpost-compare.json'), 'utf8')).map(r => r.reduce((a, x) => a + x.hits, 0) / r.length), PLAY = 1, FAST = 12, WAGE = W.passengers[0].wage_cr;
 const cash = f => r.flow.filter(f).reduce((a, x) => a + x.t_day * base[x.good], 0), tons = f => r.flow.filter(f).reduce((a, x) => a + x.t_day, 0), moon = new Set(W.places.filter(p => p.body === 'moon').map(p => p.id));
 const row = id => { const out = cash(f => f.a === id), inn = cash(f => f.b === id), t = tons(f => f.a === id || f.b === id), p = P[id]; return { id, p, out, inn, add: out - inn, head: (out - inn) / p.people, t }; };
 const R = ['rudny', 'tishina', 'camp', 'ice', 'gorn', 'sever', 'farm'].map(row), G = R.find(x => x.id === 'gorn');
 const seen = E.filter(e => !/^(дошёл|починили|запас вернулся|порт открыт|очередь прошла|линия пошла|отбили|норму сняли|вода кораблям есть|место есть)$/.test(e.kind)), hour = f => seen.filter(f).length / r.days / 24, every = f => { const k = hour(f) * FAST; return k ? `раз в ${n(1 / k, 1)} ч` : 'ни разу'; };
-const push = (W.rules.push - 1) * G.add, mend = W.rules.mend_days, loss = G.add / 2 * mend, bad = (W.rules.push_risk - 1) * W.rules.hazard_day * PLAY / 24 * loss, up = cash(f => moon.has(f.a) && !moon.has(f.b)), down = cash(f => !moon.has(f.a) && moon.has(f.b));
+const Z = JSON.parse(fs.readFileSync(here('push.json'), 'utf8')), g = Z.gorn, more = z => Math.round((z.pushed / z.norm - 1) * 100), mend = W.rules.mend_days, loss = G.add / 2 * mend, up = cash(f => moon.has(f.a) && !moon.has(f.b)), down = cash(f => !moon.has(f.a) && moon.has(f.b));
 fs.writeFileSync(here('work.md'), `# Хватает ли работы и денег на каждом уровне
 
 Статус: **v3, 25 декабря 2026, предложение Клода.** Собрано \`work.mjs\`, руками не править. Лёша, 25 декабря: игрок «мог зависнуть на любом уровне. И
@@ -21,7 +21,8 @@ fs.writeFileSync(here('work.md'), `# Хватает ли работы и ден�
 | --- | --- | --- | --- | --- |
 ${R.map(x => `| ${x.p.name} | ${x.p.people} | ${n(x.add)} | ${n(x.head)} | ${n(x.head / WAGE, 1)} |`).join('\n')}
 
-Перевозка и ток здесь не вычтены. **Денег хватает везде, кроме каторги.** Место может заплатить игроку за срочное или опасное в несколько раз больше
+Перевозка и ток здесь не вычтены. **Денег хватает у всех, кто что-то делает, кроме каторги.** «Кордон» и «Перевал» ничего не продают и живут на казну. Цены здесь обычные; на деле
+«Ледник» и лагерь получают на треть меньше, вывод тот же. Место может заплатить игроку за срочное или опасное в несколько раз больше
 обычной зарплаты и остаться в плюсе.
 
 ## Четыре уровня
@@ -29,14 +30,15 @@ ${R.map(x => `| ${x.p.name} | ${x.p.people} | ${n(x.add)} | ${n(x.head)} | ${n(x
 | Уровень | Что решает | Сколько проходит через его решение за час игры | Чем рискует |
 | --- | --- | --- | --- |
 | **Рабочий** | что везти и чинить первым | зарплата ${n(WAGE * PLAY / 24)} кр, а починка насоса 180; место «Горна» двигает ${n(G.t * PLAY / 24)} т | своим временем |
-| **Смена** | гнать печь или беречь | плюс ${n(push * PLAY / 24)} кр, если гнать на ${n((W.rules.push - 1) * 100)} % | ломается в ${W.rules.push_risk} раза чаще, ремонт ${n(mend, 1)} суток: минус ${n(loss)} кр, если встала половина цеха |
+| **Смена** | гнать печь или беречь | плюс ${n((g.pushed - g.norm) / 24)} кр, если держать «Горн» на 120 % | поломок ${n(g.broke[1], 1)} вместо ${n(g.broke[0], 1)} за 45 суток, ремонт ${n(mend, 1)} суток: минус ${n(loss)} кр, если встала половина цеха |
 | **Цех** | у кого брать, когда продавать, какой держать запас | оборот «Горна» ${n((G.out + G.inn) * PLAY / 24)} кр | сплав дорожает в полтора раза за десять суток без рудника: кто держал запас, тот выиграл |
 | **Порт** | кого пустить к причалу первым | груза на ${n((up + down) * PLAY / 24)} кр, сбор ${n((up + down) * W.rules.dues * PLAY / 24)} кр | очередь: ждут все, кто за ним |
 
 ## Где уровень пуст
 
-- **У смены нет выбора: гнать выгодно всегда.** За час игры это плюс ${n(push * PLAY / 24)} кр против ${n(bad)} кр ожидаемой потери. Чтобы мастер задумался, риск нужен раз в ${n(push * PLAY / 24 / bad)}
-  выше, или печь после форсажа должна терять что-то сразу: ресурс, качество, людей. Частота поломок в модели догадка, а разрыв большой.
+- **У смены почти нет выбора: гнать выгодно.** Двенадцать миров, линии держим на 100 % и на 120 %. «Горн» зарабатывает на ${more(g)} % больше, хотя ломается вчетверо
+  чаще, и это лучше в ${g.better} мирах из ${g.of}. «Север» плюс ${more(Z.sever)} %, лучше в ${Z.sever.better}. Только «Леднику» гнать незачем, плюс ${more(Z.ice)} %: лишней воды никто не просит. Чтобы мастер задумался,
+  печь после форсажа должна терять что-то сразу: ресурс, качество, людей. Частота поломок в модели догадка.
 - **Беды редки.** Даже если беды идут в двенадцать раз быстрее жизни, за час игры во всём мире случается ${n(hour(() => true) * FAST, 1)} события, на всей Луне ${n(hour(e => moon.has(e.at)) * FAST, 1)}. В одном месте: «Купол» ${every(e => e.at === 'kupol')}, «Горн» ${every(e => e.at === 'gorn')}, «Рудный-7» ${every(e => e.at === 'rudny')}, «Ледник» ${every(e => e.at === 'ice')}.
   Лёша решил, что поломок нарочно рядом с игроком нет. Значит, **игра не может держаться на бедах**: держать её должен обычный рейс, смена и торг, а
   беда приходит по радио и на доску, и к ней едут.
@@ -76,7 +78,7 @@ ${H.map(h => `| ${h.f.name} | ${n(h.t / 60)} | ${n(h.mw)} | ${n(h.far / 1e6, 1)}
 ## Что говорит позывной
 
 **Кто, а не куда и с чем.** Если «Обоз» сам говорит в эфир, когда и куда идёт, «Ржавым» не нужен предатель. В [модели с людьми](outpost.md) слово водителя поднимает
-налёты на «Обоз» в 1,7 раза. Маршрут и груз знает диспетчер, остальные слышат имя и класс.
+налёты на «Обоз» в ${n(CMP[0] / CMP[1], 1)} раза. Маршрут и груз знает диспетчер, остальные слышат имя и класс.
 
 Числа посчитаны, последствия предложены мной.
 

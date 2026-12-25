@@ -4,7 +4,7 @@ import { World, read, plain } from './model.mjs';
 const here = p => new URL(p, import.meta.url), T = 1000, DAYS = 60, W = plain(read());
 const n = (x, d) => { const a = Math.abs(x), k = d ?? (a < 1 ? 2 : a < 10 ? 1 : 0); return (x < 0 ? '−' : '') + a.toFixed(k).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' '); };
 class Books extends World { pay(a, b, sum) { const f = this.paid ??= {}, k = `${a}>${b}`; f[k] = (f[k] || 0) + Math.round(sum); super.pay(a, b, sum); } }
-const w = new Books(read(), { seed: 9 }).warm(40); w.paid = {}; w.run(DAYS);
+const SP = JSON.parse(fs.readFileSync(here('run.json'), 'utf8')).spread, w = new Books(read(), { seed: 9 }).warm(30); w.paid = {}; w.run(DAYS);
 const L = w.ledger(); if (Object.values(L.gap).some(Boolean) || L.money || L.waste) throw new Error('the books do not close');
 const good = Object.fromEntries(W.goods.map(g => [g.id, g.name])), name = id => w.P[id]?.name || id, ms = v => n(v / T / DAYS), now = w.held();
 const mass = w.G.map(g => ({ g, made: w.led.made[g], dug: w.led.dug[g], inn: w.led.imported[g], eat: w.led.eaten[g], use: w.led.used[g], burn: w.led.burnt[g], lost: w.led.lost[g], out: w.led.exported[g], store: now[g] - w.start[g] }));
@@ -47,11 +47,12 @@ ${waste.map(([k, v]) => `| Отвал: ${k} | ${ms(v)} | |`).join('\n')}
 
 ## Ток
 
-| Место | Может дать, МВт | Просят в среднем | Запас в худшие сутки |
+| Место | Может дать, МВт | Просят в среднем | Сколько дали в худший час, из двенадцати миров |
 | --- | --- | --- | --- |
-${power.filter(x => x.cap).map(x => `| ${x.p.name} | ${n(x.cap)} | ${n(x.ask)} | ${n(x.min * 100 - 100, 0)} % |`).join('\n')}
+${power.filter(x => x.cap).map(x => `| ${x.p.name} | ${n(x.cap)} | ${n(x.ask)} | ${SP.power_worst[x.p.id] >= 1 ? 'всё' : n(SP.power_worst[x.p.id] * 100, 0) + ' %'} |`).join('\n')}
 
 У «Ворот» два плеча, и каждое тянет всю станцию. Ток не копится: что не взяли, то не сделали. Выходит он теплом там же, где работал.
+У «Купола» два реактора на весь округ: встал один, и ток режут всем.
 
 ## Деньги
 
@@ -64,7 +65,8 @@ ${Array.from({ length: Math.max(Math.min(inn.length, 6), Math.min(out.length, 6)
 
 У кого за ${DAYS} суток прибавилось или убавилось, млн кредитов: ${keep.map(([k, v]) => `${name(k)} ${v > 0 ? '+' : ''}${n(v / 1e6, 1)}`).join(', ')}.
 
-Всего прибавляется ${n((sum(inn) - sum(out)) / 1e6, 1)} млн в сутки, и их никто не тратит: бюджетов в модели нет. Это её слабое место, а не богатство мира.
+Мир ни богатеет, ни беднеет: в двенадцати мирах за сутки остаётся в среднем ${n(SP.money_in_minus_out[0] / 1e6, 1)} млн, от ${n(SP.money_in_minus_out[1] / 1e6, 1)} до ${n(SP.money_in_minus_out[2] / 1e6, 1)}. Бюджетов в модели нет: кто накопил,
+не тратит, кто в минусе, покупает дальше.
 
 Десять самых больших платежей внутри мира, кредитов в сутки:
 

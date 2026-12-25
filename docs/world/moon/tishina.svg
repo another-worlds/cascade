@@ -360,11 +360,11 @@
 <text x="960.0" y="154.0" font-size="14" fill="#1b2733" font-weight="700">Приходит</text>
 <text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">вода 0,4 т, еда 0,1 т</text>
 <text x="960.0" y="176.0" font-size="14" fill="#1b2733" font-weight="700">Уходит</text>
-<text x="1052.0" y="176.0" font-size="14" fill="#5b6b7a">железная руда 491 т</text>
+<text x="1052.0" y="176.0" font-size="14" fill="#5b6b7a">железная руда 353 т</text>
 <text x="960.0" y="198.0" font-size="14" fill="#1b2733" font-weight="700">Машин</text>
-<text x="1052.0" y="198.0" font-size="14" fill="#5b6b7a">36: одна в 0,7 ч</text>
+<text x="1052.0" y="198.0" font-size="14" fill="#5b6b7a">26: одна в 0,9 ч</text>
 <text x="960.0" y="220.0" font-size="14" fill="#1b2733" font-weight="700">Работает</text>
-<text x="1052.0" y="220.0" font-size="14" fill="#5b6b7a">«Забой каторги» 81 %</text>
+<text x="1052.0" y="220.0" font-size="14" fill="#5b6b7a">«Забой каторги» 58 %</text>
 <text x="960.0" y="254.0" font-size="18" fill="#1b2733" font-weight="700">Без чего встанет раньше</text>
 <text x="960.0" y="278.0" font-size="14" fill="#1b2733" font-weight="700">вода</text>
 <text x="1110.0" y="278.0" font-size="14" fill="#5b6b7a">запас на 10 суток</text>
@@ -372,7 +372,7 @@
 <text x="1110.0" y="300.0" font-size="14" fill="#5b6b7a">запас на 16 суток</text>
 <text x="960.0" y="334.0" font-size="18" fill="#1b2733" font-weight="700">Кто заметит, если место встанет</text>
 <text x="960.0" y="358.0" font-size="14" fill="#1b2733" font-weight="700">Горн: железная руда</text>
-<text x="1210.0" y="358.0" font-size="14" fill="#5b6b7a">37 % приходит отсюда, своего запаса на 4 ч</text>
+<text x="1210.0" y="358.0" font-size="14" fill="#5b6b7a">22 % приходит отсюда, своего запаса на 4 ч</text>
 <text x="960.0" y="392.0" font-size="18" fill="#1b2733" font-weight="700">Что было за шестьдесят суток</text>
 <text x="960.0" y="416.0" font-size="14" fill="#1b2733">работа через силу 4</text>
 <text x="960.0" y="449.0" font-size="18" fill="#1b2733" font-weight="700">Кто здесь по именам</text>

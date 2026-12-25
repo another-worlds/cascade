@@ -122,11 +122,11 @@
 <text x="960.0" y="154.0" font-size="14" fill="#1b2733" font-weight="700">Приходит</text>
 <text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">вода 0,1 т, еда 0,0 т</text>
 <text x="960.0" y="176.0" font-size="14" fill="#1b2733" font-weight="700">Уходит</text>
-<text x="1052.0" y="176.0" font-size="14" fill="#5b6b7a">литиевая соль 281 т, медная руда 95 т</text>
+<text x="1052.0" y="176.0" font-size="14" fill="#5b6b7a">литиевая соль 296 т, медная руда 94 т</text>
 <text x="960.0" y="198.0" font-size="14" fill="#1b2733" font-weight="700">Машин</text>
-<text x="1052.0" y="198.0" font-size="14" fill="#5b6b7a">26: одна в 0,9 ч</text>
+<text x="1052.0" y="198.0" font-size="14" fill="#5b6b7a">28: одна в 0,9 ч</text>
 <text x="960.0" y="220.0" font-size="14" fill="#1b2733" font-weight="700">Работает</text>
-<text x="1052.0" y="220.0" font-size="14" fill="#5b6b7a">«Соляной пласт» 70 %, «Старая жила» 50 %</text>
+<text x="1052.0" y="220.0" font-size="14" fill="#5b6b7a">«Соляной пласт» 74 %, «Старая жила» 50 %</text>
 <text x="960.0" y="254.0" font-size="18" fill="#1b2733" font-weight="700">Без чего встанет раньше</text>
 <text x="960.0" y="278.0" font-size="14" fill="#1b2733" font-weight="700">вода</text>
 <text x="1110.0" y="278.0" font-size="14" fill="#5b6b7a">запас на 34 суток</text>
@@ -136,7 +136,7 @@
 <text x="960.0" y="358.0" font-size="14" fill="#1b2733" font-weight="700">Север: литиевая соль</text>
 <text x="1210.0" y="358.0" font-size="14" fill="#5b6b7a">100 % приходит отсюда, своего запаса на 22 ч</text>
 <text x="960.0" y="380.0" font-size="14" fill="#1b2733" font-weight="700">Север: медная руда</text>
-<text x="1210.0" y="380.0" font-size="14" fill="#5b6b7a">94 % приходит отсюда, своего запаса на 65 ч</text>
+<text x="1210.0" y="380.0" font-size="14" fill="#5b6b7a">96 % приходит отсюда, своего запаса на 65 ч</text>
 <text x="960.0" y="414.0" font-size="18" fill="#1b2733" font-weight="700">Что было за шестьдесят суток</text>
 <text x="960.0" y="438.0" font-size="14" fill="#1b2733">поломка 1</text>
 <text x="960.0" y="459.0" font-size="14" fill="#1b2733" font-weight="700">24-е, 11:00</text>

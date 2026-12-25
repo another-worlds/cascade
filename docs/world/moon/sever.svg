@@ -163,15 +163,15 @@
 <text x="960.0" y="132.0" font-size="14" fill="#1b2733" font-weight="700">Людей</text>
 <text x="1052.0" y="132.0" font-size="14" fill="#5b6b7a">30, по именам известны 11</text>
 <text x="960.0" y="154.0" font-size="14" fill="#1b2733" font-weight="700">Приходит</text>
-<text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">литиевая соль 281 т, металл 168 т, медная руда 101 т, титановый сплав 0,8 т,</text>
-<text x="1052.0" y="172.0" font-size="14" fill="#5b6b7a">вода 0,3 т, еда 0,1 т</text>
+<text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">литиевая соль 296 т, металл 164 т, медная руда 98 т, титановый сплав 1,2 т, вода</text>
+<text x="1052.0" y="172.0" font-size="14" fill="#5b6b7a">0,3 т, еда 0,1 т</text>
 <text x="960.0" y="194.0" font-size="14" fill="#1b2733" font-weight="700">Уходит</text>
-<text x="1052.0" y="194.0" font-size="14" fill="#5b6b7a">детали 222 т, батареи 92 т, модули 2,8 т, заряды 1,2 т</text>
+<text x="1052.0" y="194.0" font-size="14" fill="#5b6b7a">детали 216 т, батареи 96 т, модули 2,9 т, заряды 1,2 т</text>
 <text x="960.0" y="216.0" font-size="14" fill="#1b2733" font-weight="700">Машин</text>
-<text x="1052.0" y="216.0" font-size="14" fill="#5b6b7a">61: одна в 23 мин</text>
+<text x="1052.0" y="216.0" font-size="14" fill="#5b6b7a">63: одна в 23 мин</text>
 <text x="960.0" y="238.0" font-size="14" fill="#1b2733" font-weight="700">Работает</text>
-<text x="1052.0" y="238.0" font-size="14" fill="#5b6b7a">«Прессы» 100 %, «Линия батарей» 74 %, «Сборка модулей» 5 %, «Зарядный участок»</text>
-<text x="1052.0" y="256.0" font-size="14" fill="#5b6b7a">57 %</text>
+<text x="1052.0" y="238.0" font-size="14" fill="#5b6b7a">«Прессы» 97 %, «Линия батарей» 78 %, «Сборка модулей» 6 %, «Зарядный участок» 59</text>
+<text x="1052.0" y="256.0" font-size="14" fill="#5b6b7a">%</text>
 <text x="960.0" y="290.0" font-size="18" fill="#1b2733" font-weight="700">Без чего встанет раньше</text>
 <text x="960.0" y="314.0" font-size="14" fill="#1b2733" font-weight="700">литиевая соль</text>
 <text x="1110.0" y="314.0" font-size="14" fill="#5b6b7a">запас на 22 ч</text>
@@ -183,11 +183,11 @@
 <text x="960.0" y="416.0" font-size="14" fill="#1b2733" font-weight="700">Купол: детали</text>
 <text x="1210.0" y="416.0" font-size="14" fill="#5b6b7a">97 % приходит отсюда</text>
 <text x="960.0" y="438.0" font-size="14" fill="#1b2733" font-weight="700">Кордон: детали</text>
-<text x="1210.0" y="438.0" font-size="14" fill="#5b6b7a">85 % приходит отсюда, своего запаса на 8 суток</text>
+<text x="1210.0" y="438.0" font-size="14" fill="#5b6b7a">94 % приходит отсюда, своего запаса на 8 суток</text>
 <text x="960.0" y="460.0" font-size="14" fill="#1b2733" font-weight="700">Купол: батареи</text>
 <text x="1210.0" y="460.0" font-size="14" fill="#5b6b7a">99 % приходит отсюда</text>
 <text x="960.0" y="482.0" font-size="14" fill="#1b2733" font-weight="700">Купол: модули</text>
-<text x="1210.0" y="482.0" font-size="14" fill="#5b6b7a">94 % приходит отсюда</text>
+<text x="1210.0" y="482.0" font-size="14" fill="#5b6b7a">96 % приходит отсюда</text>
 <text x="960.0" y="516.0" font-size="18" fill="#1b2733" font-weight="700">Что было за шестьдесят суток</text>
 <text x="960.0" y="540.0" font-size="14" fill="#1b2733">налёт 11, поломка 3, нехватка 1</text>
 <text x="960.0" y="561.0" font-size="14" fill="#1b2733" font-weight="700">16-е, 23:45</text>

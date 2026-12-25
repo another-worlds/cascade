@@ -6,18 +6,19 @@ import { fileURLToPath } from 'node:url';
 import { World, read, plain } from './model.mjs';
 const T = 1000, D = plain(read()), good = Object.fromEntries(D.goods.map(g => [g.id, g.name])), stop = (at, ...lines) => lines.map(line => ({ day: 0, kind: 'break', at, line, days: 30, name: 'проба' }));
 const CASES = [
-  ['встал рудник и каторга', [...stop('rudny', 'fe', 'ti', 'cu'), ...stop('tishina', 'fe')], 'gorn', 'ore_fe', '«Горн»'],
-  ['встал только рудник', stop('rudny', 'fe', 'ti', 'cu'), 'gorn', 'ore_fe', '«Горн», железо ещё везёт каторга'],
-  ['встал рудник', stop('rudny', 'fe', 'ti', 'cu'), 'gorn', 'ore_ti', '«Горн»'],
+  ['рудник захвачен', [], 'gorn', 'ore_ti', '«Горн»', 'rudny'], ['рудник захвачен', [], 'gorn', 'ore_fe', '«Горн», железо ещё везёт каторга', 'rudny'],
+  ['встали забои рудника и каторги', [...stop('rudny', 'fe', 'ti', 'cu'), ...stop('tishina', 'fe')], 'gorn', 'ore_fe', '«Горн»'],
+  ['встали забои рудника', stop('rudny', 'fe', 'ti', 'cu'), 'gorn', 'ore_fe', '«Горн», железо ещё везёт каторга'],
+  ['встали забои рудника', stop('rudny', 'fe', 'ti', 'cu'), 'gorn', 'ore_ti', '«Горн»'],
   ['встал забой «Ледника»', stop('ice', 'dig'), 'ice', 'ice', 'насос «Ледника»'],
   ['встал насос «Ледника»', stop('ice', 'pump'), 'ice', 'water', 'баки «Ледника»'],
   ['встал насос «Ледника»', stop('ice', 'pump'), 'farm', 'water', '«Оранжереи»'],
   ['встал лагерь соли', stop('camp', 'li', 'cu'), 'sever', 'ore_li', 'батареи «Севера»'],
-  ['встал рудник', stop('rudny', 'fe', 'ti', 'cu'), 'gate', 'alloy', 'стапели «Ворот»'],
+  ['встали забои рудника', stop('rudny', 'fe', 'ti', 'cu'), 'gate', 'alloy', 'стапели «Ворот»'],
   ['закрыт пояс', [{ day: 0, kind: 'close', at: 'arch', days: 30, name: 'проба' }], 'gate', 'water', 'гиганты у «Ворот»'],
 ];
 const n = (x, k = 0) => x.toFixed(k).replace('.', ','), time = h => h >= 48 ? `${n(h / 24, 1)} суток` : `${n(h)} ч`, play = h => h * 5 >= 90 ? `${n(h / 12, 1)} ч` : `${n(h * 5)} мин`;
-const wait = ([, shocks, p, g], k) => { const w = new World(read(), { hazards: false, shocks }).warm(25 + k * 3), s = w.P[p]; for (let i = 0; i < 24 * 4 * 24; i++) { w.step(); if (s.stock[g] <= s.cap[g] * 0.03) return w.t; } return null; };
+const wait = ([, shocks, p, g, , held], k) => { const w = new World(read(), { hazards: false, shocks }).warm(25 + k * 3), s = w.P[p]; if (held) w.P[held].taken = true; for (let i = 0; i < 24 * 4 * 24; i++) { w.step(); if (s.stock[g] <= s.cap[g] * 0.03) return w.t; } return null; };
 if (process.send) process.on('message', m => process.send(wait(CASES[m.c], m.k), () => process.disconnect()));
 else {
 const job = m => new Promise((ok, no) => { const c = fork(fileURLToPath(import.meta.url)); c.on('message', ok); c.on('error', no); c.on('exit', e => e && no(new Error('exit ' + e))); c.send(m); }), all = [];

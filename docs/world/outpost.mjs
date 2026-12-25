@@ -30,11 +30,11 @@ export class Outpost extends World {
       const f = this.flow[`rust>${s.id}:${g}`] ??= { kg: 0, by: {} }; f.kg += kg; f.by.rust = (f.by.rust || 0) + kg; if (z.holds?.[g]) { this.tell('zane', `продаёт ${n(kg / T)} т (${this.goods[g].name}): ${broke ? '«Ржавым» нечего есть' : 'цена поднялась'}`, z.holds[g]); z.holds[g] = null; z.quiet = this.t + 190; } }
   }
   /** The mine: taken as before; how it comes back depends on the sergeant's word, the armourer's secret and money. */
-  gang() { if (!this.steps || !this.P[this.d.gang.takes].taken) this.raidMine(); }
+  gang() { if (!this.steps || !this.P[this.d.gang.takes].taken) this.raidMine(); else this.fence(this.d.gang); }
   raidMine() { if (!this.steps) return super.gang(); this.retake(); }
   retake() {
     const G = this.d.gang, m = this.P[G.takes], post = this.P[G.post], M = this.men, day = this.t / 24, ammo = post.stock.ammo / T;
-    if (!m.taken) { if (day < (this.quiet || 0)) return; const was = this.events.length; super.gang(); if (m.taken) this.word(this.events[was].id, day); return; }
+    if (!m.taken) { if (day < (this.quiet || 0)) return this.fence(G); const was = this.events.length; super.gang(); if (m.taken) this.word(this.events[was].id, day); return; }
     const since = day - this.held_.day; if (M.anna.rest > day || since < 1) return; const late = day > M.anna.word.day, hidden = !M.brock.told && this.off !== 'brock'; let have = ammo - (hidden ? 1 : 0);
     if (hidden && (since >= 4 || (late && ammo < G.fight_t + 1))) { M.brock.told = this.tell('brock', `признаётся, что прятал тонну зарядов на конвой. До этого говорил сержанту, что её нет`, M.anna.word.id); have = ammo; }
     if (have >= G.fight_t || (late && have >= G.fight_t * 0.6)) {
@@ -52,11 +52,11 @@ export class Outpost extends World {
     const M = this.men, K = this.K, day = Math.floor(this.t / 24), g = this.P.gorn, ti = g.lines.find(l => l.id === 'ti'), fe = g.lines.find(l => l.id === 'fe'), O = this.oboz;
     // Darya: the bonus for alloy over the norm, until the furnace breaks under her
     if (who === 'darya') {
-    if (this.broken) { if (M.darya.push) { M.darya.careful = day + K.careful_days; M.darya.push = null; ti.most = fe.most = 1; this.tell('darya', `снимает печь с форсажа на ${K.careful_days} суток: премию не дали`, this.broken); } this.broken = null; }
+    if (this.broken) { if (M.darya.push) { M.darya.careful = day + K.careful_days; M.darya.push = null; ti.hold = fe.hold = null; this.tell('darya', `снимает печь с форсажа на ${K.careful_days} суток: премию не дали`, this.broken); } this.broken = null; }
     const short = M.darya.debt ? M.darya.debt.cr - this.purse('darya') : 0, left = M.darya.debt ? M.darya.debt.day - day : 99;
-    if (!M.darya.push && !(M.darya.careful > day)) { if (short > 0 && left < 12) { ti.most = fe.most = 1.2; M.darya.push = this.tell('darya', `гонит обе печи до 120 %: до срока долга ${left > 0 ? left + ' сут' : 'ноль дней'}, не хватает ${n(short)} кр`, M.darya.last); } else ti.most = fe.most = 1; }
+    if (!M.darya.push && !(M.darya.careful > day)) { ti.most = fe.most = 1; if (short > 0 && left < 12) { ti.hold = fe.hold = 1.2; M.darya.push = this.tell('darya', `гонит обе печи до 120 %: до срока долга ${left > 0 ? left + ' сут' : 'ноль дней'}, не хватает ${n(short)} кр`, M.darya.last); } }
     if (M.darya.push && ti.run > 1.05 && ti.ok) this.pay('kupol', 'darya', 60);
-    if (M.darya.push && !M.darya.debt) { M.darya.push = null; ti.most = fe.most = 1; this.tell('darya', 'возвращает печи к норме: долг закрыт', M.darya.last); } }
+    if (M.darya.push && !M.darya.debt) { M.darya.push = null; ti.hold = fe.hold = null; this.tell('darya', 'возвращает печи к норме: долг закрыт', M.darya.last); } }
     // Danila: the road, the debt and what he says about it
     this.seen = (this.seen || []).filter(x => this.t - x.t < 120);
     if (who === 'danila' && !O.stalled) { const d = M.danila.debt, hit = this.seen.filter(x => x.ship === O.id && this.t - x.t < 24).at(-1), lack = d ? d.cr - this.purse('danila') : 0;
@@ -83,16 +83,17 @@ export function live(seed, days = 45, off = null) { return new Outpost(read(), f
 /** What one world comes to, for the comparison. */
 const count = w => ({ hits: w.events.filter(e => e.t > 0 && e.kind === 'налёт' && e.ship === 'oboz-1').length, days: w.events.filter(e => e.kind === 'захват').reduce((a, e) => a + Math.max(0, ((e.end ?? w.t) - Math.max(0, e.t)) / 24), 0), broke: w.events.filter(e => e.t > 0 && e.kind === 'поломка' && e.at === 'gorn').length, alloy: w.P.gorn.lines.find(l => l.id === 'ti').sum / T, lost: w.events.filter(e => e.kind === 'отбой' && e.t > 0).length });
 if (process.send) process.on('message', m => process.send(m.seeds.map(s => count(live(s, 45, m.off))), () => process.disconnect()));
-else if (process.argv[1]?.endsWith('outpost.mjs')) {
-  const seed = +(process.argv[2] || 2), DAYS = 45, w = live(seed, DAYS), L = w.ledger(); if (Object.values(L.gap).some(Boolean) || L.money) throw new Error('the books do not close ' + JSON.stringify(L));
+else if (process.argv[2] === 'compare' && process.argv[1]?.endsWith('outpost.mjs')) { // the same worlds with one reason taken away at a time
+  const job = m => new Promise((ok, no) => { const c = fork(fileURLToPath(import.meta.url)); c.on('message', ok); c.on('error', no); c.on('exit', e => e && no(new Error('exit ' + e))); c.send(m); }), parts = Array.from({ length: 6 }, (_, k) => Array.from({ length: 6 }, (_, i) => k * 6 + i + 1));
+  const all = await Promise.all([null, 'danila', 'brock', 'darya'].map(async off => (await Promise.all(parts.map(seeds => job({ seeds, off })))).flat())); fs.writeFileSync(here('outpost-compare.json'), `[\n${all.map(r => '[' + r.map(x => JSON.stringify(x)).join(',\n') + ']').join(',\n')}\n]\n`); console.log('outpost-compare.json', all.map(r => (r.reduce((a, x) => a + x.hits, 0) / r.length).toFixed(1)).join(' '));
+} else if (process.argv[1]?.endsWith('outpost.mjs')) {
+  const seed = +(process.argv[2] || 23), DAYS = 45, w = live(seed, DAYS), L = w.ledger(); if (Object.values(L.gap).some(Boolean) || L.money) throw new Error('the books do not close ' + JSON.stringify(L));
   const E = w.events, by = new Map(E.map(e => [e.id, e])), mine = E.filter(e => e.t > 0 && (e.kind === 'решение' || e.kind === 'отбой')), keep = new Set(mine.map(e => e.id)); for (const e of mine) { const c = by.get(e.cause); if (c) keep.add(c.id); } for (const e of E) if (e.t > 0 && by.get(e.cause)?.kind === 'решение') keep.add(e.id); for (const e of E) if (e.t > 0 && /захват|отбили|линия встала/.test(e.kind) && ['rudny', 'gorn', 'gate'].includes(e.at)) keep.add(e.id);
   const list = E.filter(e => keep.has(e.id) && e.t > 0), who = mine.reduce((o, e) => ({ ...o, [e.who || 'бой']: (o[e.who || 'бой'] || 0) + 1 }), {}), tips = E.filter(e => e.kind === 'налёт' && by.get(e.cause)?.who === 'danila').length, taken = E.filter(e => e.kind === 'захват' && e.t > 0).length;
   if (process.argv[3]) { console.log(`seed ${seed}: deciders ${Object.keys(who).length}, decisions ${mine.length} ${JSON.stringify(who)}, raids after a tip ${tips}, captures ${taken}`); if (process.argv[3] === 'show') for (const e of list) console.log(when(e.t).day, when(e.t).time, e.text, e.cause ? '<- ' + e.cause : '', '#' + e.id); }
   else {
-    // the same twelve worlds with one reason taken away at a time: what each decision costs
-    const SEEDS = [[1, 2, 3], [4, 5, 6], [7, 8, 9], [10, 11, 12]], job = m => new Promise((ok, no) => { const c = fork(fileURLToPath(import.meta.url)); c.on('message', ok); c.on('error', no); c.on('exit', e => e && no(new Error('exit ' + e))); c.send(m); });
-    const VAR = [null, 'danila', 'brock', 'darya'], got = await Promise.all(VAR.map(async off => { const r = (await Promise.all(SEEDS.map(seeds => job({ seeds, off })))).flat(); return Object.fromEntries(Object.keys(r[0]).map(k => [k, r.reduce((a, x) => a + x[k], 0) / r.length])); }));
-        const P = w.F.people, last = w.steps.at(-1), last0 = w.steps[0], name = id => P.find(p => p.id === id)?.name, rows = P.map(p => { const m = w.men[p.id]; return `| ${p.name}${p.made_up ? ' *' : ''} | ${p.work} | ${p.need} | ${p.owes ? `${n(p.owes.cr)} кр, ${name(p.owes.to)}` : '–'} | ${n(p.purse_cr)} → ${n(w.purse(p.id))} | ${m.debt ? n(m.debt.cr) + ' кр' : p.owes ? 'закрыт' : '–'} | ${who[p.id] || 0} |`; });
+    const cmp = JSON.parse(fs.readFileSync(here('outpost-compare.json'), 'utf8')), got = cmp.map(r => Object.fromEntries(Object.keys(r[0]).map(k => [k, r.reduce((a, x) => a + x[k], 0) / r.length]))), less = (v, k) => cmp[v].filter((x, i) => x[k] < cmp[0][i][k]).length, more = (v, k) => cmp[v].filter((x, i) => x[k] > cmp[0][i][k]).length, sure = (v, k) => Math.abs(less(v, k) - more(v, k)) / Math.sqrt(Math.max(1, less(v, k) + more(v, k))) > 2.6; // a sign test, one chance in a hundred
+    const P = w.F.people, last = w.steps.at(-1), last0 = w.steps[0], name = id => P.find(p => p.id === id)?.name, rows = P.map(p => { const m = w.men[p.id]; return `| ${p.name}${p.made_up ? ' *' : ''} | ${p.work} | ${p.need} | ${p.owes ? `${n(p.owes.cr)} кр, ${name(p.owes.to)}` : '–'} | ${n(p.purse_cr)} → ${n(w.purse(p.id))} | ${m.debt ? n(m.debt.cr) + ' кр' : p.owes ? 'закрыт' : '–'} | ${who[p.id] || 0} |`; });
     const chain = root => { const hit = new Set([root]); for (const e of E) if (hit.has(e.cause)) hit.add(e.id); return hit; }, first = mine.find(e => e.who === 'danila' && /называет/.test(e.text)), hit = first ? chain(first.id) : new Set();
     const line = e => { const a = when(e.t); return `- **${a.day}-е, ${a.time}.** ${e.text}${e.cause && by.get(e.cause)?.t > 0 ? ` ← ${e.cause}` : ''} \`${e.id}\``; };
     fs.writeFileSync(here('outpost-people.json'), '{\n"about": "What nine people of the ore chain decided in ' + DAYS + ' days of world ' + seed + ' and what came of it. who = the person, cause = the event before. Made by outpost.mjs.",\n"events": [\n' + list.map(e => JSON.stringify({ id: e.id, ...when(e.t), kind: e.kind, at: e.at, who: e.who || null, text: e.text, cause: e.cause, chain: hit.has(e.id) })).join(',\n') + '\n],\n"purses": [\n' + w.steps.map(x => JSON.stringify(x)).join(',\n') + '\n]}\n');
@@ -112,13 +113,13 @@ ${rows.join('\n')}
 
 ## Чего стоят их решения
 
-Те же двенадцать миров по ${DAYS} суток, и каждый раз убрана одна причина. В среднем на мир:
+Те же ${cmp[0].length} миров по ${DAYS} суток, и каждый раз убрана одна причина. В среднем на мир, в скобках в скольких мирах стало меньше и больше:
 
 | | Как есть | Данила не должен Зейн | Брок не прячет заряды | Дарья не должна Гоше |
 | --- | --- | --- | --- | --- |
-${[['Налётов на «Обоз»', 'hits', 1], ['Суток рудник в захвате', 'days', 1], ['Проигранных атак', 'lost', 1], ['Поломок печей', 'broke', 1], ['Сплава, т', 'alloy', 0]].map(([t, k, d]) => `| ${t} | ${got.map(g => d ? g[k].toFixed(d).replace('.', ',') : n(g[k])).join(' | ')} |`).join('\n')}
+${[['Налётов на «Обоз»', 'hits', 1], ['Суток рудник в захвате', 'days', 1], ['Проигранных атак', 'lost', 1], ['Поломок печей', 'broke', 1], ['Сплава, т', 'alloy', 0]].map(([t, k, d]) => `| ${t} | ${got.map((g, v) => (d ? g[k].toFixed(d).replace('.', ',') : n(g[k])) + (v ? ` (${less(v, k)}, ${more(v, k)})` : '')).join(' | ')} |`).join('\n')}
 
-${(() => { const name = ['', 'долг Данилы', 'тонна Брока', 'долг Дарьи'], big = [], flat = []; for (const i of [1, 2, 3]) { const r = [['налётов на «Обоз»', 'hits'], ['суток захвата', 'days'], ['проигранных атак', 'lost'], ['поломок печей', 'broke'], ['сплава', 'alloy']].filter(([, k]) => Math.abs(got[i][k] - got[0][k]) > got[0][k] / 3).map(([t, k]) => `${t} ${got[i][k] < got[0][k] ? 'меньше' : 'больше'} на ${Math.round(Math.abs(1 - got[i][k] / got[0][k]) * 100)} %`); (r.length ? big : flat).push(r.length ? `Убрать ${name[i]}, и ${r.join(', ')}.` : name[i]); } return `**${big.join(' ') || 'Ни одна причина не видна сильнее случая.'}**${flat.length ? ` Остальное (${flat.join(', ')}) в среднем не видно: разница меньше трети, это случай. Для людей эти решения важны, для мира нет.` : ''}`; })()}
+${(() => { const name = ['', 'долг Данилы', 'тонна Брока', 'долг Дарьи'], big = [], flat = []; for (const i of [1, 2, 3]) { const r = [['налётов на «Обоз»', 'hits'], ['суток захвата', 'days'], ['проигранных атак', 'lost'], ['поломок печей', 'broke'], ['сплава', 'alloy']].filter(([, k]) => sure(i, k)).map(([t, k]) => `${t} ${got[i][k] < got[0][k] ? 'меньше' : 'больше'} на ${Math.round(Math.abs(1 - got[i][k] / got[0][k]) * 100)} %`); (r.length ? big : flat).push(r.length ? `Убрать ${name[i]}, и ${r.join(', ')}.` : name[i]); } return `**${big.join(' ') || 'Ни одна причина не видна сильнее случая.'}**${flat.length ? ` Остальное (${flat.join(', ')}) не отличить от случая. Для людей эти решения важны, для мира нет.` : ''}`; })()}
 
 ## Цепочка, которая началась с долга
 
@@ -130,15 +131,15 @@ ${list.map(line).join('\n')}
 
 ## Правила, по которым они решают
 
-- **Дарья** гонит печи, когда до срока долга меньше двенадцати суток, а денег не хватает. Печь сломалась под ней: восемь суток не гонит.
-- **Данила** в срок не может отдать долг: выдаёт Зейн час «Обоза» за триста кредитов. Не должен, а «Обоз» ограбили: полтора суток не едет.
-- **Зейн** держит детали, батареи и сплав, пока цена ниже 115 % обычной. «Ржавым» нечего есть: продаёт сразу.
+- **Дарья** велит держать обе печи на 120 %, когда до срока долга меньше двенадцати суток, а денег не хватает. Печь сломалась под ней: восемь суток не гонит.
+- **Данила** в срок не может отдать долг: выдаёт Зейн час «Обоза» за триста кредитов. Не выдал, а «Обоз» вчера ограбили: полтора суток не едет.
+- **Зейн** держит дорогое (детали, батареи, модули), пока цена ниже 115 % обычной. «Ржавым» нечего есть: продаёт сразу.
 - **Анна** даёт слово отбить рудник за трое суток. Идёт, когда зарядов хватает; просрочила, идёт и с неполным запасом.
-- **Брок** прячет тонну зарядов на конвой. Признаётся на четвёртые сутки захвата.
+- **Брок** прячет тонну зарядов на конвой. Признаётся на пятые сутки захвата или раньше, если слово Анны просрочено.
 - **Эльза** на третьи сутки захвата платит выкуп за брата. Не хватает, занимает у Гоши.
 - **Тим** копит на билет. Накопил, и на руднике на одного меньше.
-- **Гоша** чинит первым того, кто ему должен.
-- **Клим** платит штраф, если сплав на «Воротах» кончается, и закрывает его тем, что списывает детали тёмной лодке.
+- **Гоша** чинит «Обоз» раньше других машин: за простой платит литейная, а если её люди ему должны, то и подавно.
+- **Клим** платит штраф, если сплав на «Воротах» кончается. Когда склад деталей полон, а в кошельке меньше 1 500 кр, списывает три тонны тёмной лодке.
 `); console.log(`outpost.md: decisions ${mine.length}, chain from the debt ${hit.size}`, JSON.stringify(got));
   }
 }

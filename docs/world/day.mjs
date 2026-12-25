@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import { Outpost } from './outpost.mjs';
 import { read } from './model.mjs';
-const here = p => new URL(p, import.meta.url), seed = +(process.argv[2] || 2), DAY = +(process.argv[3] || 9), T = 1000, PLACE = 'rudny';
+const here = p => new URL(p, import.meta.url), seed = +(process.argv[2] || 23), T = 1000, PLACE = 'rudny';
 const n = (x, d = 0) => x.toFixed(d).replace('.', ','), clock = t => { const h = ((t % 24) + 24) % 24; return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`; };
 class Day extends Outpost {
   constructor(...a) { super(...a); this.log = []; }
@@ -17,7 +17,8 @@ class Day extends Outpost {
 }
 const folk = JSON.parse(fs.readFileSync(here('outpost.json'), 'utf8')), w = new Day(read(), folk, { seed }).warm(30).begin().run(45);
 const L = w.ledger(); if (Object.values(L.gap).some(Boolean) || L.money) throw new Error('the books do not close');
-const good = Object.fromEntries(w.d.goods.map(g => [g.id, g.name])), near = new Set(['rudny', 'gorn', 'kordon', 'kupol']), t0 = (DAY - 1) * 24, inside = e => e.t >= t0 && e.t < t0 + 24;
+const good = Object.fromEntries(w.d.goods.map(g => [g.id, g.name])), near = new Set(['rudny', 'gorn', 'kordon', 'kupol']), full = d => w.events.filter(e => e.t >= (d - 1) * 24 && e.t < d * 24 && (near.has(e.at) || e.who)).reduce((a, e) => a + (e.who ? 3 : 1), 0) - (w.log.filter(e => e.t >= (d - 1) * 24 && e.t < d * 24).length ? 0 : 99);
+const DAY = +(process.argv[3] || Array.from({ length: 45 }, (_, i) => i + 1).sort((a, b) => full(b) - full(a))[0]), t0 = (DAY - 1) * 24, inside = e => e.t >= t0 && e.t < t0 + 24;
 const day = w.log.filter(inside), ev = w.events.filter(e => inside(e) && near.has(e.at) || inside(e) && e.who), all = d => w.log.filter(e => e.t >= (d - 1) * 24 && e.t < d * 24);
 const rows = Array.from({ length: 24 }, (_, h) => { const a = t0 + h, x = day.filter(e => e.t >= a && e.t < a + 1), o = x.filter(e => e.what === 'out'), i = x.filter(e => e.what === 'in'), s = w.hours.find(q => q.t === a) || {}, say = ev.filter(e => e.t >= a && e.t < a + 1).map(e => `**${clock(e.t)}** ${e.text}`);
   const ships = o.reduce((m, e) => { const k = e.f === 'oboz' ? '«Обоз»' : '«Вол»'; (m[k] ??= []).push(e.kg / T); return m; }, {});
@@ -56,7 +57,7 @@ fs.writeFileSync(here('day.md'), `# Сутки аванпоста и что зн
 | --- | --- | --- | --- | --- | --- |
 ${rows.join('\n')}
 
-Полный склад «Горна» держит ${n(iron)} т железной руды, это ${n(spell(iron, eat))} часов его работы. Поэтому две утренние потери по десять тонн печь даже не заметила.
+Полный склад «Горна» держит ${n(iron)} т железной руды, это ${n(spell(iron, eat))} часов его работы. Потеря десяти тонн на дороге это ${n(10 / eat * 24 * 60)} минут работы: печь её не замечает.
 `);
 console.log('day.md', day.length, 'moves,', ev.length, 'events; quiet days', quiet);
 if (process.argv[4]) for (let d = 1; d <= 45; d++) console.log(d, w.events.filter(e => e.t >= (d - 1) * 24 && e.t < d * 24 && (near.has(e.at) || e.who)).length, w.events.filter(e => e.who && e.t >= (d - 1) * 24 && e.t < d * 24).length);

@@ -186,7 +186,7 @@ class World {
       this.mend(s, l, h); l.did = 0; if (!l.ok || s.taken) { l.avg = (l.avg ?? 1) * (1 - h / 24); continue; }
       // how hard it is pushed: a full store slows it, an empty one makes people hurry
       const out = l.main || Object.keys(l.out)[0], fill = s.cap[out] ? s.stock[out] / s.cap[out] : 0;
-      const goal = l.steady ? 1 : fill > 0.9 ? 0.15 : fill > 0.7 ? 1 - (fill - 0.7) * 4.2 : fill < 0.3 ? l.most ?? R.push : 1; // l.most: a foreman who does not want to hurry (outpost.mjs)
+      const goal = l.steady ? 1 : fill > 0.9 ? 0.15 : l.hold ? l.hold : fill > 0.7 ? 1 - (fill - 0.7) * 4.2 : fill < 0.3 ? l.most ?? R.push : 1; // l.most: a foreman who does not want to hurry, l.hold: one who drives it whatever the store says (outpost.mjs)
       l.run += (goal - l.run) * Math.min(1, h / R.crew_h);
       const pk = `push:${s.id}:${l.id}`;
       if (l.run > 1.1 && !this.open.has(pk)) this.say('работа через силу', s.id, `${s.name}: «${l.name}» идёт на ${Math.round(l.run * 100)} % от нормы`, { key: pk, good: out, cause: this.asks(s, out) });

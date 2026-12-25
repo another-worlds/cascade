@@ -1,0 +1,42 @@
+{
+ "gorn": {
+  "norm": 24751,
+  "pushed": 26299,
+  "broke": [
+   0.9,
+   3.7
+  ],
+  "better": 10,
+  "of": 12
+ },
+ "rudny+gorn": {
+  "norm": 52466,
+  "pushed": 57600,
+  "broke": [
+   2.2,
+   8.7
+  ],
+  "better": 8,
+  "of": 12
+ },
+ "sever": {
+  "norm": 91994,
+  "pushed": 100909,
+  "broke": [
+   1.8,
+   7.5
+  ],
+  "better": 10,
+  "of": 12
+ },
+ "ice": {
+  "norm": 49236,
+  "pushed": 49998,
+  "broke": [
+   0.8,
+   3.4
+  ],
+  "better": 7,
+  "of": 12
+ }
+}
