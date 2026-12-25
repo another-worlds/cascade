@@ -169,7 +169,7 @@ export class World {
       this.mend(s, l, h); l.did = 0; if (!l.ok || s.taken) { l.avg = (l.avg ?? 1) * (1 - h / 24); continue; }
       // how hard it is pushed: a full store slows it, an empty one makes people hurry
       const out = l.main || Object.keys(l.out)[0], fill = s.cap[out] ? s.stock[out] / s.cap[out] : 0;
-      const goal = l.steady ? 1 : fill > 0.9 ? 0.15 : fill > 0.7 ? 1 - (fill - 0.7) * 4.2 : fill < 0.3 ? R.push : 1;
+      const goal = l.steady ? 1 : fill > 0.9 ? 0.15 : fill > 0.7 ? 1 - (fill - 0.7) * 4.2 : fill < 0.3 ? l.most ?? R.push : 1; // l.most: a foreman who does not want to hurry (outpost.mjs)
       l.run += (goal - l.run) * Math.min(1, h / R.crew_h);
       const pk = `push:${s.id}:${l.id}`;
       if (l.run > 1.1 && !this.open.has(pk)) this.say('работа через силу', s.id, `${s.name}: «${l.name}» идёт на ${Math.round(l.run * 100)} % от нормы`, { key: pk, good: out, cause: this.asks(s, out) });
@@ -306,7 +306,7 @@ export class World {
   raid(v, lane) {
     const R = this.d.rules, c = v.cargo; if (!this.hazards || !lane.danger || v.f.guarded || !c.items.length) return;
     const greed = Math.min(3, c.items.reduce((a, i) => a + i.kg / T * this.goods[i.g].base, 0) / this.d.gang.fat_cr);
-    if (this.r() >= lane.danger * this.hunger() * greed) return; const i = c.items.reduce((a, b) => a.kg > b.kg ? a : b), kg = Math.round(i.kg * R.raid_part), to = this.P[c.to];
+    if (this.r() >= lane.danger * this.hunger() * greed * (v.tip > this.t ? 8 : 1)) return; /* v.tip: somebody told the gang when it goes, outpost.mjs */ const i = c.items.reduce((a, b) => a.kg > b.kg ? a : b), kg = Math.round(i.kg * R.raid_part), to = this.P[c.to];
     i.kg -= kg; c.kg -= kg; to.coming[i.g] -= kg; this.loot[i.g] += kg; this.robbed = (this.robbed || 0) + kg; v.left += R.raid_h * (lane.road ? 0.2 : 1);
     const key = `raid:${c.to}:${i.g}`;
     const id = this.say('налёт', c.to, `${this.P[c.from].short} — ${to.short}: у «${v.name}» отняли ${(kg / T).toFixed(1)} т, ${this.goods[i.g].name}`, { good: i.g, people: to.people, key: kg > (to.needs[i.g] + (to.through?.[i.g] || 0) * T || to.cap[i.g] * 0.4) * 0.05 ? key : null, data: { ship: v.id } });
