@@ -2,6 +2,8 @@
 
 Status: draft, 2026-12-16; copied into the repository 2026-12-20. Source: the Claude Doc https://claude.ai/artifact/W8erQSdiLsbwzH96MnV18X; the Doc may grow, and a later addition is copied here too. The text below is the full Russian text, unchanged except that nothing was changed. Explanation, not norm: rules live in [../rules/](../rules/README.md), decisions in [../decisions/](../decisions/README.md); «what we take» is a proposal until Alex's word or an ADR ([README](README.md), rule 6).
 
+**Картинки, 2026-12-24.** Репозиторий открытый, поэтому чужих картинок в нём нет (Лёша: «Да, убирай картинки»). На месте каждой стоит ссылка на источник. Слова «копия» и имена файлов ниже относятся к копиям, которые теперь хранятся вне репозитория; чья картинка и откуда, записано в папке, на которую ссылается текст.
+
 | Field | Value |
 | --- | --- |
 | ID | ПВ-020 |
@@ -462,22 +464,22 @@ Star Citizen здесь главный образец, потому что Лё�
 
 - Сетка пола трюма SC: плита 0,5 × 1,0 м, тот же рисунок на крышках контейнеров, 1 SCU = куб 1,25 м, замок золотой при фиксации и красный при ошибке. © Cloud Imperium Games, [Cargo design notes](https://robertsspaceindustries.com/en/comm-link/engineering/14677-Car). Файл: hold\_sc\_cargo\_floor\_grid\_lockplates.jpg
 
-![Сетка пола трюма и замки, Star Citizen. © Cloud Imperium Games](<images/pv-025/hold_sc_cargo_floor_grid_lockplates.jpg>)
+[Картинка у источника: Сетка пола трюма и замки, Star Citizen. © Cloud Imperium Games](https://robertsspaceindustries.com/media/bhzktb98l5ie4r/store_large/Cargo_Design_Floor_Grid_Image.jpg)
 - Грузовой отсек Hercules: открытая рампа как огромный софтбокс, 624 SCU, масштаб по людям и машине. © Cloud Imperium Games, [Hercules](https://robertsspaceindustries.com/en/comm-link/transmission/16550-Introducing-The-Hercules-Crusaders-Premier-Tactical-Starlifter). Файл: hold\_sc\_hercules\_cargo\_bay\_concept.jpg
 
-![Грузовой отсек Hercules, Star Citizen. © Cloud Imperium Games](<images/pv-025/hold_sc_hercules_cargo_bay_concept.jpg>)
+[Картинка у источника: Грузовой отсек Hercules, Star Citizen. © Cloud Imperium Games](https://robertsspaceindustries.com/media/djjrypvrwblxir/source/CRUS_Starlifter_Promo_Cargo_SM01-Squashed.jpg)
 - Экран на контейнере: не больше 3 значений крупными цифрами и физический ввод рядом — образец для бирки и терминала трюма. © Cloud Imperium Games, [Cargo design notes](https://robertsspaceindustries.com/en/comm-link/engineering/14677-Car). Файл: ui\_sc\_cargo\_container\_status\_screen.jpg
 
-![Экран на контейнере, Star Citizen. © Cloud Imperium Games](<images/pv-025/ui_sc_cargo_container_status_screen.jpg>)
+[Картинка у источника: Экран на контейнере, Star Citizen. © Cloud Imperium Games](https://robertsspaceindustries.com/media/08ylxdjhmw5l4r/store_small/Container_by_zane_bien.jpg)
 - Причал Shipbreaker: номер причала высотой \~1/5 кадра ведёт к стыковке без маркера. © Blackbird Interactive / Focus Entertainment, [Unity, Shipbreaker](https://unity.com/resources/shipbreaker). Файл: dock\_shipbreaker\_berth\_hands\_visor.jpg
 
-![Причал, руки и визор, Hardspace: Shipbreaker. © Blackbird Interactive / Focus Entertainment](<images/pv-025/dock_shipbreaker_berth_hands_visor.jpg>)
+[Картинка у источника: Причал, руки и визор, Hardspace: Shipbreaker. © Blackbird Interactive / Focus Entertainment](https://unity.com/resources/shipbreaker)
 - Луч Shipbreaker: холодный голубой против тёплого натриевого (≈200° против 45° по кругу), тросы показывают силы. © Blackbird Interactive / Focus Entertainment, [Unity, Shipbreaker](https://unity.com/resources/shipbreaker). Файл: hold\_shipbreaker\_tether\_grapple\_beam.jpg
 
-![Луч-захват и тросы, Hardspace: Shipbreaker. © Blackbird Interactive / Focus Entertainment](<images/pv-025/hold_shipbreaker_tether_grapple_beam.jpg>)
+[Картинка у источника: Луч-захват и тросы, Hardspace: Shipbreaker. © Blackbird Interactive / Focus Entertainment](https://unity.com/resources/shipbreaker)
 - Ангар Starfield: бирюзовый — конструкция, жёлтый — движущаяся техника, красный — груз; номера отсеков читаются из кабины. © Bethesda Game Studios, [TechRadar](https://techradar.com/news/new-starfield-concept-art-gives-us-big-alien-and-fallout-vibes). Файл: dock\_starfield\_hangar\_gantry\_concept.jpg
 
-![Ангар с порталами кранов, Starfield. © Bethesda Game Studios](<images/pv-025/dock_starfield_hangar_gantry_concept.jpg>)
+[Картинка у источника: Ангар с порталами кранов, Starfield. © Bethesda Game Studios](https://cdn.mos.cms.futurecdn.net/UcBE6RKugTVk3vqRYFLECN-960-80.jpg)
 ### Ссылки
 
 Полный референсник облика: [ПВ-025. Референсник облика: груз, пеший бой, верстак](https://claude.ai/artifact/5oJmSqsMXwJRyw7Xx6n42x). Критика трёх срезов: [ПВ-024](https://claude.ai/artifact/S2V96ySMyooBnrA1CdyZvF).

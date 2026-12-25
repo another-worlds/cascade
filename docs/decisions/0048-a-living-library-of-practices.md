@@ -11,6 +11,11 @@ and the index column with the Claude page are dropped. The domain field and the
 question are enough to find a review, and the full text is in the repository
 (ADR 0051).
 
+**Amended** on 2026-12-24, on Alex's word: other people's pictures leave
+`docs/references/` and `docs/research/images/`, because the repository is
+public. The topic folders (item 4) keep the link to each picture, whose it is
+and what we took.
+
 ## Context
 
 Alex asked on 2026-12-15 that every review of good practice and inspiration
