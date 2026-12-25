@@ -1,26 +1,27 @@
 // The jobs of a repairman by real keys, in Node without a picture (ADR 0107):
-//   node tools/route-calls.mjs BUILD_DIR OUT_DIR [--only=job,road,wrong,talk]
+//   node tools/route-calls.mjs BUILD_DIR OUT_DIR [--only=job,road,wrong,talk,whole]
 // `job`: at the garage's board a truck that broke down is taken, a rover is
 // rented, the case out of its cab filled off the shelf, by one and by three.
 // `road`: beside the truck, the case out of the rover, mended, paid, it drives
 // on. `wrong`: the spares of another machine, the case at the wrong side, a tape
 // instead, a part of the pay, it limps. `talk`: the job is given up, taken with
-// the driver himself, and he says again what is to be done.
+// the driver himself, and he says again what is to be done. `whole`: all of it in
+// one go, from the board over the road at the wheel to the pay, and the load comes.
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {openNodePage} from './node-page.mjs';
 import {createPlayer} from '../demo/player.mjs';
 import {kneel, lead} from '../demo/knee.mjs';
-import {caseOut, drives, driver, fix, goBy, job, said, setCase, task, told} from './calls-kit.mjs';
+import {caseOut, dockOf, drives, driver, fix, goBy, job, said, setCase, task, told} from './calls-kit.mjs';
 
-const ALL = ['job', 'road', 'wrong', 'talk'];
+const ALL = ['job', 'road', 'wrong', 'talk', 'whole'];
 const [build, outDir, ...rest] = process.argv.slice(2);
 if (!build || !outDir) { console.error(`usage: node tools/route-calls.mjs BUILD_DIR OUT_DIR [--only=${ALL}]`); process.exit(2); }
 const only = rest.find((a) => a.startsWith('--only='))?.slice(7).split(',') ?? ALL;
 mkdirSync(outDir, {recursive: true});
 const page = await openNodePage(resolve(build), '?debug&fixed=1'), report = {ok: false, pass: {}, errors: [], numbers: {}};
 
-const START = {job: 'call_board', road: 'call_road', wrong: 'call_wrong', talk: 'call_road'};
+const START = {job: 'call_board', road: 'call_road', wrong: 'call_wrong', talk: 'call_road', whole: 'call_board'};
 const PARTS = {
   job(p) {
     p.wait(1);
@@ -44,6 +45,24 @@ const PARTS = {
     p.must('в кейсе все три от Б-11', nests().filter((n) => /^battery\//.test(n)).length === 3, `${nests()} / ${p.visor().join(' / ')}`);
     see(0); p.wait(0.3); p.must('полка говорит, что всё взято', p.says(/уже в кейсе/), p.visor().join(' / '));
     told(p, 'кейс собран', /Доехать до «Вола»/);
+  },
+  whole(p) {
+    PARTS.job(p);
+    const V = p.R.vehicles, j = job(p), car = 'v_rover1', c = V.byId(car), t0 = p.g.t;
+    goBy(p, car, -2.0, 0.1, 0.5); p.use(V.toSys(c, [-1.05, 1.15, -0.1]), /за руль/); p.until('игрок сел с кейсом', () => !!V.riding, 6); p.wait(1.2);
+    p.use(dockOf(p, car), /E — поставить/); p.until('кейс на месте в кабине', () => !p.hand(), 6); p.still();
+    told(p, 'кейс в кабине', /Доехать до «Вола»/);
+    const [x, z] = p.R.geo.xz(V.toSys(V.byId(j.car), [0.3, 0, 17]));
+    p.must('за рулём можно ехать', V.autoTo({x, z}, {speed: 16}));
+    const gap = () => Math.hypot(...V.byId(j.car).pos.map((v, i) => v - c.pos[i]));
+    p.until('вездеход доехал до «Вола»', () => gap() < 26 && Math.abs(c.v) < 0.2, 420);
+    V.autoStop(); p.wait(0.5); report.numbers.way_s = Math.round(p.g.t - t0);
+    told(p, 'подъехал', /Принести диагностический кейс к узлу Б-11/);
+    p.until('водитель заговорил', () => { p.R.refresh(); return /Кейс с собой/.test(said(p)); }, 15);
+    p.use(dockOf(p, car), /E — взять/); p.until('кейс в руке', () => p.hand()?.kind === 'diagkit', 6); p.still();
+    p.press('KeyY'); p.until('игрок вышел', () => !V.riding && !p.g.anim, 8); p.wait(0.6);
+    const was = p.money(); setCase(p); fix(p, 'battery'); drives(p, j.car, was, j.pay);
+    p.until('груз довезён, водитель пишет об этом', () => { p.R.refresh(); return /Довёз/.test(said(p)); }, 700); report.numbers.all_s = Math.round(p.g.t - t0);
   },
   road(p) {
     const j = job(p), was = p.money();
@@ -93,7 +112,7 @@ for (const part of only) {
     if (page.errors.length) throw new Error(page.errors[0]);
     report.pass[part] = true;
   } catch (e) { report.pass[part] = false; report.errors.push(`${part}: ${e.message}${e.more == null ? '' : ` (${typeof e.more === 'string' ? e.more : JSON.stringify(e.more)})`} ${JSON.stringify(p?.scene?.() ?? {})} ${e.more == null && !e.whose ? e.stack?.split('\n').slice(1, 4).join(' ') : ''}`); }
-  console.log(part, report.pass[part] ? 'ok' : 'NOT', `${((Date.now() - t) / 1000).toFixed(1)} s`, p ? `${task(p)} | ${said(p)}`.slice(0, 500) : '');
+  console.log(part, report.pass[part] ? 'ok' : 'NOT', `${((Date.now() - t) / 1000).toFixed(1)} s`, JSON.stringify(report.numbers), p ? `${task(p)} | ${said(p)}`.slice(0, 500) : '');
 }
 report.ok = only.every((x) => report.pass[x]) && !report.errors.length;
 writeFileSync(join(outDir, 'route-calls.json'), JSON.stringify(report, null, 1));

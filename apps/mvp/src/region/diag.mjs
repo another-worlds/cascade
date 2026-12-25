@@ -22,6 +22,8 @@ export function createDiag(R) {
     const a = w.yaw * Math.PI / 180, l = F.toLocal(R.vehicles.toSys(c, w.p)), e = F.toLocal(R.vehicles.toSys(c, [w.p[0] - Math.sin(a) * d, w.p[1], w.p[2] - Math.cos(a) * d]));
     return {place: 'works', x: e[0], z: e[2], look: l};
   }
+  /** Somebody else has the key E here: a door, a person, a desk. With the case in the hand one sees that as without it. */
+  const elsewhere = () => R.parts.some((q) => q && ![R.diag, R.diag.last, R.hands, R.screens].includes(q) && q.prompt?.());
   return {
     engine: E, kits: E.kits,
     /** The hands are at work or at the case: E is ours, not the door's. */
@@ -29,7 +31,7 @@ export function createDiag(R) {
     step(dt) { E.step(dt); },
     press: (code) => E.press(code) || (!inHand() ? false : code === 'KeyF' ? E.setHere() : code === 'KeyR' ? E.tripod() : false),
     spotFor: (d, turn) => E.spotFor(d, turn), outline: (d) => E.outline(d),
-    prompt: () => E.prompt() ?? (inHand() && (!R.hands.focus || R.hands.focus.kind === 'bed') ? [`Кейс диагноста · ${E.legs ? 'на штативе' : 'без штатива'}`, `F — поставить и раскрыть · R — ${E.legs ? 'убрать штатив' : 'на штатив'}`] : null),
+    prompt: () => E.prompt() ?? (inHand() && (!R.hands.focus || R.hands.focus.kind === 'bed') && !elsewhere() ? [`Кейс диагноста · ${E.legs ? 'на штативе' : 'без штатива'}`, `F — поставить и раскрыть · R — ${E.legs ? 'убрать штатив' : 'на штатив'}`] : null),
     /** The dot is nearer to a machine than to this door. */
     nearer: (h) => !!E.look && !E.yields(h),
     /** A machine that is well and shut has E only when nobody else wants it: the last of the parts (index.mjs). */

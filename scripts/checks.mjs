@@ -96,7 +96,7 @@ export const BOTS = {
   'route-fight': {parts: {death: 5, pirate: 11, outpost: 20}, single: true},
   'route-forge': {parts: {texts: 3, stand: 5, range: 9, bench: 16, pistol: 4, fit: 4, arrive: 19, ship: 4, weapon: 10, module: 17}},
   'route-aid': {parts: {call: 55, shelf: 4}},
-  'route-calls': {parts: {job: 12, road: 14, wrong: 19, talk: 5}},
+  'route-calls': {parts: {job: 12, road: 14, wrong: 19, talk: 5, whole: 70}},
   'route-helper': {parts: {clean: 26, mistake: 35, cab: 18, cabday: 26, again: 18, early: 18, wrong: 20, half: 22, board: 20}},
   'route-gunkit': {parts: {fold: 5, bench: 14}},
   'route-hands': {parts: {story: 9, pack: 2, locker: 3, tap: 4, box: 6, aside: 3, crate: 10, bed: 15}},
