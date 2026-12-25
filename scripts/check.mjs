@@ -186,8 +186,9 @@ function run(id, cmd, argv, {cwd = ROOT, env = {}, limit = 1800, out = null} = {
   return new Promise((done) => {
     let text = '', late = false;
     const p = spawn(cmd, argv, {cwd, env: {...process.env, PATH, Path: PATH, CARGO_TERM_COLOR: 'never', ...env}, windowsHide: true}); kids.add(p);
-    // The person at the machine and a build beside us go first.
-    try { setPriority(p.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* it has ended */ }
+    // The person at the machine and a build beside us go before a long run. A short one is waited for by a session:
+    // beside a bake of Blender it would stand for ten minutes.
+    if (tier === 'push' || tier === 'full') try { setPriority(p.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* it has ended */ }
     const timer = setTimeout(() => { late = true; try { WIN ? execFileSync('taskkill', ['/pid', String(p.pid), '/t', '/f'], {stdio: 'ignore'}) : p.kill('SIGKILL'); } catch { /* gone */ } }, limit * 1000);
     const hear = (d) => { file.write(d); if (out) text += d; };
     p.stdout.on('data', hear); p.stderr.on('data', (d) => file.write(d));
