@@ -26,6 +26,7 @@
 | Летопись | [chronicle.md](../world/chronicle.md), [chronicle-big.md](../world/chronicle-big.md) | обычный мир и восемь больших бед |
 | Цепочка до места | [вода](../world/water/README.md): «Ледник», кассета фильтра, место танкера | готова |
 | Спорные числа | [disputes.md](../world/disputes.md) | готовы, четыре ждут Лёшу |
+| Паспорта мест | [moon](../world/moon/README.md): семь мест Луны, собираются скриптом | готовы, чертежей с путями у них нет |
 | Сверх списка | [металл](../world/metal/README.md): «Рудный-7», военный и теневой поток; [живой пульт](../world/pult.html); [кем работают на «Воротах»](../world/people.md); [что обязано быть на планете](../world/land.md); [ответ игре](../world/for-game.md) | готово |
 
 ## Как запускать
@@ -35,7 +36,7 @@ Node в `D:\nodejs`. Правится только `world.json`, остальн�
 ```sh
 export PATH=/d/nodejs:$PATH; cd /d/cascade-work/pc2/world
 node docs/world/check.mjs                      # одиннадцать миров сразу, 10 секунд
-for f in build draw big water/place water/thing water/tanker metal/place pult; do node docs/world/$f.mjs; done
+for f in build draw big water/place water/thing water/tanker metal/place moon/passports people land pult; do node docs/world/$f.mjs; done
 ```
 
 После правки `world.json` числа в текстах сами не меняются, меняются только таблицы между метками и листы. Проверь `README`, `for-game`,
@@ -60,6 +61,7 @@ for f in build draw big water/place water/thing water/tanker metal/place pult; d
 ## Что не сделано
 
 - Бюджеты: у денег нет дна. Люди не ездят и не умирают. «Товары» это один товар, что в кассетах, не решено.
+- «Перевал» в модели не работает как центр: грузы Луны ходят напрямую.
 - Воздуха, мусора и стоков в модели нет: чисел нет ни на одной странице.
 - `disputes.md` спорит с листами города, станции и Луны, но сами листы не правлены: это чужие ветки.
 - Два места (`Рудный-7`, место танкера) сделаны по плану игры и станции, глазами в игре я их не проверял.

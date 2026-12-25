@@ -1,0 +1,192 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1720 980" font-family="'Segoe UI', 'Noto Sans', Arial, sans-serif" role="img" aria-label="Паспорт места: Оранжереи">
+<defs><pattern id="h" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#f3e3b4"/><rect width="5" height="10" fill="#b98a1a"/></pattern><marker id="road" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#6b6255"/></marker></defs><rect width="1720" height="980" fill="#f6f4ef"/>
+<text x="28.0" y="36.0" font-size="24" fill="#1b2733" font-weight="700">Паспорт места. Оранжереи</text>
+<text x="28.0" y="57.0" font-size="14" fill="#5b6b7a">План по данным игры, числа из модели мира. Север сверху, клетка 10 м. Синее: пульты и машины, лиловое: полки, зелёное: шлюзы и грядки.</text>
+<path d="M51.1 84.0L51.1 934.0" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M113.9 84.0L113.9 934.0" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M176.7 84.0L176.7 934.0" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M239.4 84.0L239.4 934.0" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M302.2 84.0L302.2 934.0" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M365.0 84.0L365.0 934.0" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M427.8 84.0L427.8 934.0" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M490.5 84.0L490.5 934.0" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M553.3 84.0L553.3 934.0" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M26.0 111.6L603.5 111.6" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M26.0 174.4L603.5 174.4" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M26.0 237.2L603.5 237.2" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M26.0 300.0L603.5 300.0" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M26.0 362.7L603.5 362.7" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M26.0 425.5L603.5 425.5" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M26.0 488.3L603.5 488.3" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M26.0 551.1L603.5 551.1" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M26.0 613.8L603.5 613.8" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M26.0 676.6L603.5 676.6" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M26.0 739.4L603.5 739.4" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M26.0 802.2L603.5 802.2" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M26.0 864.9L603.5 864.9" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M26.0 927.7L603.5 927.7" fill="none" stroke="#e0dcd2" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="38.6" y="601.3" width="565.0" height="332.7" fill="#e7e3da" stroke="none" stroke-width="1"/>
+<rect x="189.2" y="959.1" width="326.4" height="-25.1" fill="#e7e3da" stroke="none" stroke-width="1"/>
+<rect x="151.6" y="1015.6" width="213.4" height="-81.6" fill="#e7e3da" stroke="none" stroke-width="1"/>
+<rect x="287.8" y="601.3" width="16.3" height="17.6" fill="#fbfaf7" stroke="none" stroke-width="1"/>
+<rect x="67.4" y="517.2" width="146.9" height="77.8" fill="#fbfaf7" stroke="none" stroke-width="1"/>
+<rect x="218.1" y="517.2" width="153.2" height="77.8" fill="#fbfaf7" stroke="none" stroke-width="1"/>
+<rect x="375.0" y="517.2" width="187.1" height="77.8" fill="#fbfaf7" stroke="none" stroke-width="1"/>
+<rect x="95.1" y="124.2" width="87.9" height="389.2" fill="#fbfaf7" stroke="none" stroke-width="1"/>
+<rect x="252.0" y="124.2" width="87.9" height="389.2" fill="#fbfaf7" stroke="none" stroke-width="1"/>
+<rect x="408.9" y="124.2" width="87.9" height="389.2" fill="#fbfaf7" stroke="none" stroke-width="1"/>
+<rect x="285.6" y="601.3" width="2.2" height="19.8" fill="#d8ecd0" stroke="#5b6b7a" stroke-width="1"/>
+<rect x="304.1" y="601.3" width="2.2" height="19.8" fill="#d8ecd0" stroke="#5b6b7a" stroke-width="1"/>
+<rect x="287.8" y="618.9" width="3.8" height="2.2" fill="#d8ecd0" stroke="#5b6b7a" stroke-width="1"/>
+<rect x="300.3" y="618.9" width="3.8" height="2.2" fill="#d8ecd0" stroke="#5b6b7a" stroke-width="1"/>
+<rect x="63.7" y="513.4" width="69.7" height="3.8" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="144.6" y="513.4" width="145.6" height="3.8" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="301.6" y="513.4" width="145.6" height="3.8" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="458.5" y="513.4" width="107.3" height="3.8" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="63.7" y="517.2" width="3.8" height="84.1" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="214.3" y="517.2" width="3.8" height="47.7" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="371.3" y="517.2" width="3.8" height="47.7" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="562.1" y="517.2" width="3.8" height="84.1" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="214.3" y="574.9" width="3.8" height="26.4" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="371.3" y="574.9" width="3.8" height="26.4" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="67.4" y="595.0" width="146.9" height="6.3" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="218.1" y="595.0" width="73.4" height="6.3" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="300.3" y="595.0" width="70.9" height="6.3" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="375.0" y="595.0" width="187.1" height="6.3" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="67.4" y="595.0" width="43.3" height="6.3" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="167.2" y="595.0" width="47.1" height="6.3" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="218.1" y="595.0" width="9.4" height="6.3" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="258.9" y="595.0" width="32.6" height="6.3" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="375.0" y="595.0" width="21.3" height="6.3" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="446.6" y="595.0" width="37.7" height="6.3" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="534.5" y="595.0" width="27.6" height="6.3" fill="#5b6b7a" stroke="#1b2733" stroke-width="0.8"/>
+<rect x="102.9" y="136.7" width="10.7" height="169.5" fill="#8fbf7f" stroke="none" stroke-width="1"/>
+<rect x="102.9" y="327.6" width="10.7" height="154.4" fill="#8fbf7f" stroke="none" stroke-width="1"/>
+<rect x="132.1" y="136.7" width="13.8" height="169.5" fill="#8fbf7f" stroke="none" stroke-width="1"/>
+<rect x="132.1" y="327.6" width="13.8" height="154.4" fill="#8fbf7f" stroke="none" stroke-width="1"/>
+<rect x="164.4" y="136.7" width="10.7" height="169.5" fill="#8fbf7f" stroke="none" stroke-width="1"/>
+<rect x="164.4" y="327.6" width="10.7" height="154.4" fill="#8fbf7f" stroke="none" stroke-width="1"/>
+<rect x="259.8" y="136.7" width="10.7" height="169.5" fill="#8fbf7f" stroke="none" stroke-width="1"/>
+<rect x="259.8" y="327.6" width="10.7" height="154.4" fill="#8fbf7f" stroke="none" stroke-width="1"/>
+<rect x="289.0" y="136.7" width="13.8" height="169.5" fill="#8fbf7f" stroke="none" stroke-width="1"/>
+<rect x="289.0" y="327.6" width="13.8" height="154.4" fill="#8fbf7f" stroke="none" stroke-width="1"/>
+<rect x="321.4" y="136.7" width="10.7" height="169.5" fill="#8fbf7f" stroke="none" stroke-width="1"/>
+<rect x="321.4" y="327.6" width="10.7" height="154.4" fill="#8fbf7f" stroke="none" stroke-width="1"/>
+<rect x="416.8" y="136.7" width="10.7" height="169.5" fill="#8fbf7f" stroke="none" stroke-width="1"/>
+<rect x="416.8" y="327.6" width="10.7" height="154.4" fill="#8fbf7f" stroke="none" stroke-width="1"/>
+<rect x="446.0" y="136.7" width="13.8" height="169.5" fill="#8fbf7f" stroke="none" stroke-width="1"/>
+<rect x="446.0" y="327.6" width="13.8" height="154.4" fill="#8fbf7f" stroke="none" stroke-width="1"/>
+<rect x="478.3" y="136.7" width="10.7" height="169.5" fill="#8fbf7f" stroke="none" stroke-width="1"/>
+<rect x="478.3" y="327.6" width="10.7" height="154.4" fill="#8fbf7f" stroke="none" stroke-width="1"/>
+<rect x="198.6" y="431.8" width="37.7" height="37.7" fill="#e3f0f7" stroke="#5b6b7a" stroke-width="1"/>
+<rect x="198.6" y="369.0" width="37.7" height="37.7" fill="#e3f0f7" stroke="#5b6b7a" stroke-width="1"/>
+<rect x="355.6" y="431.8" width="37.7" height="37.7" fill="#e3f0f7" stroke="#5b6b7a" stroke-width="1"/>
+<rect x="355.6" y="369.0" width="37.7" height="37.7" fill="#e3f0f7" stroke="#5b6b7a" stroke-width="1"/>
+<rect x="253.3" y="542.3" width="32.6" height="11.3" fill="#cdbf9f" stroke="none" stroke-width="1"/>
+<rect x="290.9" y="544.8" width="10.0" height="4.4" fill="#2f7fb8" stroke="none" stroke-width="1"/>
+<rect x="310.4" y="544.2" width="16.3" height="8.8" fill="#cdbf9f" stroke="none" stroke-width="1"/>
+<rect x="218.1" y="525.3" width="3.8" height="18.8" fill="#7a4f9a" stroke="none" stroke-width="1"/>
+<rect x="82.5" y="548.5" width="100.4" height="8.8" fill="#59636d" stroke="none" stroke-width="1"/>
+<rect x="166.6" y="525.3" width="20.1" height="6.3" fill="#cdbf9f" stroke="none" stroke-width="1"/>
+<rect x="72.6" y="575.0" width="7.3" height="7.3" fill="#b98b6a" stroke="none" stroke-width="1"/>
+<rect x="80.9" y="575.0" width="7.3" height="7.3" fill="#b98b6a" stroke="none" stroke-width="1"/>
+<rect x="89.2" y="575.0" width="7.3" height="7.3" fill="#b98b6a" stroke="none" stroke-width="1"/>
+<rect x="97.4" y="575.0" width="7.3" height="7.3" fill="#b98b6a" stroke="none" stroke-width="1"/>
+<rect x="105.7" y="575.0" width="7.3" height="7.3" fill="#b98b6a" stroke="none" stroke-width="1"/>
+<rect x="408.3" y="551.7" width="13.8" height="6.3" fill="#cdbf9f" stroke="none" stroke-width="1"/>
+<rect x="451.3" y="570.8" width="10.7" height="5.6" fill="#cdbf9f" stroke="none" stroke-width="1"/>
+<rect x="326.1" y="758.2" width="15.1" height="125.6" fill="#fff" stroke="#5b6b7a" stroke-width="1"/>
+<rect x="388.9" y="758.2" width="15.1" height="125.6" fill="#fff" stroke="#5b6b7a" stroke-width="1"/>
+<rect x="451.6" y="758.2" width="15.1" height="125.6" fill="#fff" stroke="#5b6b7a" stroke-width="1"/>
+<rect x="389.8" y="831.0" width="3.1" height="5.0" fill="#2f7fb8" stroke="none" stroke-width="1"/>
+<rect x="452.6" y="831.0" width="3.1" height="5.0" fill="#2f7fb8" stroke="none" stroke-width="1"/>
+<rect x="356.2" y="805.3" width="17.6" height="56.5" fill="#fff" stroke="#b98a1a" stroke-width="1.6" stroke-dasharray="5 3"/>
+<rect x="419.0" y="805.3" width="17.6" height="56.5" fill="#fff" stroke="#b98a1a" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="239.4" y="921.4" font-size="12" fill="#5b6b7a" text-anchor="middle">ворота</text>
+<text x="140.9" y="530.2" font-size="11.5" fill="#5b6b7a" text-anchor="middle">Фасовка</text>
+<text x="294.7" y="530.2" font-size="11.5" fill="#5b6b7a" text-anchor="middle">Рассадная</text>
+<text x="468.6" y="530.2" font-size="11.5" fill="#5b6b7a" text-anchor="middle">Общая комната</text>
+<text x="139.0" y="137.2" font-size="11.5" fill="#5b6b7a" text-anchor="middle">Оранжерея 1</text>
+<text x="295.9" y="137.2" font-size="11.5" fill="#5b6b7a" text-anchor="middle">Оранжерея 2</text>
+<text x="452.9" y="137.2" font-size="11.5" fill="#5b6b7a" text-anchor="middle">Оранжерея 3</text>
+<circle cx="312.3" cy="381.6" r="9" fill="#b4561f" stroke="#fff" stroke-width="1.5"/>
+<text x="312.3" y="385.6" font-size="11" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<circle cx="120.8" cy="262.3" r="9" fill="#b4561f" stroke="#fff" stroke-width="1.5"/>
+<text x="120.8" y="266.3" font-size="11" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<circle cx="469.2" cy="438.1" r="9" fill="#b4561f" stroke="#fff" stroke-width="1.5"/>
+<text x="469.2" y="442.1" font-size="11" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<circle cx="331.1" cy="559.8" r="9" fill="#b4561f" stroke="#fff" stroke-width="1.5"/>
+<text x="331.1" y="563.8" font-size="11" fill="#fff" font-weight="700" text-anchor="middle">4</text>
+<circle cx="151.6" cy="562.4" r="9" fill="#b4561f" stroke="#fff" stroke-width="1.5"/>
+<text x="151.6" y="566.4" font-size="11" fill="#fff" font-weight="700" text-anchor="middle">5</text>
+<circle cx="479.2" cy="525.9" r="9" fill="#b4561f" stroke="#fff" stroke-width="1.5"/>
+<text x="479.2" y="529.9" font-size="11" fill="#fff" font-weight="700" text-anchor="middle">6</text>
+<circle cx="533.2" cy="525.9" r="9" fill="#b4561f" stroke="#fff" stroke-width="1.5"/>
+<text x="533.2" y="529.9" font-size="11" fill="#fff" font-weight="700" text-anchor="middle">7</text>
+<circle cx="412.7" cy="560.1" r="9" fill="#b4561f" stroke="#fff" stroke-width="1.5"/>
+<text x="412.7" y="564.1" font-size="11" fill="#fff" font-weight="700" text-anchor="middle">8</text>
+<circle cx="454.1" cy="568.7" r="9" fill="#b4561f" stroke="#fff" stroke-width="1.5"/>
+<text x="454.1" y="572.7" font-size="11" fill="#fff" font-weight="700" text-anchor="middle">9</text>
+<circle cx="397.6" cy="856.2" r="9" fill="#b4561f" stroke="#fff" stroke-width="1.5"/>
+<text x="397.6" y="860.2" font-size="11" fill="#fff" font-weight="700" text-anchor="middle">10</text>
+<text x="960.0" y="108.0" font-size="18" fill="#1b2733" font-weight="700">За обычные сутки</text>
+<text x="960.0" y="132.0" font-size="14" fill="#1b2733" font-weight="700">Людей</text>
+<text x="1052.0" y="132.0" font-size="14" fill="#5b6b7a">20, по именам известны 10</text>
+<text x="960.0" y="154.0" font-size="14" fill="#1b2733" font-weight="700">Приходит</text>
+<text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">вода 666 т</text>
+<text x="960.0" y="176.0" font-size="14" fill="#1b2733" font-weight="700">Уходит</text>
+<text x="1052.0" y="176.0" font-size="14" fill="#5b6b7a">еда 287 т, лекарства 6,7 т</text>
+<text x="960.0" y="198.0" font-size="14" fill="#1b2733" font-weight="700">Машин</text>
+<text x="1052.0" y="198.0" font-size="14" fill="#5b6b7a">90: одна в 16 мин</text>
+<text x="960.0" y="220.0" font-size="14" fill="#1b2733" font-weight="700">Работает</text>
+<text x="1052.0" y="220.0" font-size="14" fill="#5b6b7a">«Теплицы» 95 %, «Лекарственные травы» 92 %</text>
+<text x="960.0" y="254.0" font-size="18" fill="#1b2733" font-weight="700">Без чего встанет раньше</text>
+<text x="960.0" y="278.0" font-size="14" fill="#1b2733" font-weight="700">вода</text>
+<text x="1110.0" y="278.0" font-size="14" fill="#5b6b7a">запас на 16 ч</text>
+<text x="960.0" y="312.0" font-size="18" fill="#1b2733" font-weight="700">Кто заметит, если место встанет</text>
+<text x="960.0" y="336.0" font-size="14" fill="#1b2733" font-weight="700">Купол: еда</text>
+<text x="1210.0" y="336.0" font-size="14" fill="#5b6b7a">99 % приходит отсюда</text>
+<text x="960.0" y="358.0" font-size="14" fill="#1b2733" font-weight="700">Купол: лекарства</text>
+<text x="1210.0" y="358.0" font-size="14" fill="#5b6b7a">100 % приходит отсюда</text>
+<text x="960.0" y="392.0" font-size="18" fill="#1b2733" font-weight="700">Что было за шестьдесят суток</text>
+<text x="960.0" y="416.0" font-size="14" fill="#1b2733">работа через силу 6, поломка 3, налёт 1, сломан в пути 1</text>
+<text x="960.0" y="437.0" font-size="14" fill="#1b2733" font-weight="700">8-е, 01:00</text>
+<text x="1060.0" y="437.0" font-size="14" fill="#5b6b7a">Ледник — «Водовоз 3» встал на 25 ч, везёт 5 т, вода</text>
+<text x="960.0" y="459.0" font-size="14" fill="#1b2733" font-weight="700">25-е, 01:45</text>
+<text x="1060.0" y="459.0" font-size="14" fill="#5b6b7a">«Теплицы», остановка, гнали сверх нормы</text>
+<text x="960.0" y="481.0" font-size="14" fill="#1b2733" font-weight="700">37-е, 20:45</text>
+<text x="1060.0" y="481.0" font-size="14" fill="#5b6b7a">«Лекарственные травы», остановка, ошибка смены</text>
+<text x="960.0" y="503.0" font-size="14" fill="#1b2733" font-weight="700">40-е, 21:45</text>
+<text x="1060.0" y="503.0" font-size="14" fill="#5b6b7a">«Лекарственные травы», остановка, гнали сверх нормы</text>
+<text x="960.0" y="537.0" font-size="18" fill="#1b2733" font-weight="700">Кто здесь по именам</text>
+<text x="960.0" y="561.0" font-size="14" fill="#b4561f" font-weight="700">1</text>
+<text x="984.0" y="561.0" font-size="13.5" fill="#1b2733" font-weight="700">Мия Осон</text>
+<text x="1060.4" y="561.0" font-size="12.5" fill="#5b6b7a">оранжерея 2</text>
+<text x="960.0" y="580.0" font-size="14" fill="#b4561f" font-weight="700">2</text>
+<text x="984.0" y="580.0" font-size="13.5" fill="#1b2733" font-weight="700">Фёдор Линь</text>
+<text x="1077.0" y="580.0" font-size="12.5" fill="#5b6b7a">оранжерея 1</text>
+<text x="960.0" y="599.0" font-size="14" fill="#b4561f" font-weight="700">3</text>
+<text x="984.0" y="599.0" font-size="13.5" fill="#1b2733" font-weight="700">Зоя Кент</text>
+<text x="1060.4" y="599.0" font-size="12.5" fill="#5b6b7a">оранжерея 3</text>
+<text x="960.0" y="618.0" font-size="14" fill="#b4561f" font-weight="700">4</text>
+<text x="984.0" y="618.0" font-size="13.5" fill="#1b2733" font-weight="700">Кора Ши</text>
+<text x="1052.1" y="618.0" font-size="12.5" fill="#5b6b7a">рассадная</text>
+<text x="960.0" y="637.0" font-size="14" fill="#b4561f" font-weight="700">5</text>
+<text x="984.0" y="637.0" font-size="13.5" fill="#1b2733" font-weight="700">Лана Реш</text>
+<text x="1060.4" y="637.0" font-size="12.5" fill="#5b6b7a">фасовка</text>
+<text x="1335.0" y="561.0" font-size="14" fill="#b4561f" font-weight="700">6</text>
+<text x="1359.0" y="561.0" font-size="13.5" fill="#1b2733" font-weight="700">Агния Вест</text>
+<text x="1452.0" y="561.0" font-size="12.5" fill="#5b6b7a">общая комната</text>
+<text x="1335.0" y="580.0" font-size="14" fill="#b4561f" font-weight="700">7</text>
+<text x="1359.0" y="580.0" font-size="13.5" fill="#1b2733" font-weight="700">Пётр Лоу</text>
+<text x="1435.4" y="580.0" font-size="12.5" fill="#5b6b7a">общая комната</text>
+<text x="1335.0" y="599.0" font-size="14" fill="#b4561f" font-weight="700">8</text>
+<text x="1359.0" y="599.0" font-size="13.5" fill="#1b2733" font-weight="700">Илай Гром</text>
+<text x="1443.7" y="599.0" font-size="12.5" fill="#5b6b7a">общая комната</text>
+<text x="1335.0" y="618.0" font-size="14" fill="#b4561f" font-weight="700">9</text>
+<text x="1359.0" y="618.0" font-size="13.5" fill="#1b2733" font-weight="700">Сара Гром</text>
+<text x="1443.7" y="618.0" font-size="12.5" fill="#5b6b7a">общая комната</text>
+<text x="1335.0" y="637.0" font-size="14" fill="#b4561f" font-weight="700">10</text>
+<text x="1359.0" y="637.0" font-size="13.5" fill="#1b2733" font-weight="700">Бен Ортега</text>
+<text x="1452.0" y="637.0" font-size="12.5" fill="#5b6b7a">у дока</text>
+</svg>

@@ -55,9 +55,10 @@
 | [disputes.md](disputes.md) | где листы и игра спорят и что взято | Лёша, игра |
 | [for-game.md](for-game.md) | ответ геймплею: какие числа взять и почему | игра |
 | [water/](water/README.md) | вода от мира до места: чертёж «Ледника», одна кассета фильтра, место танкера у «Ворот» | арт, игра |
+| [moon/](moon/README.md) | паспорта семи мест Луны: план, люди по именам, что приходит, без чего встанет, кто заметит | арт, игра |
 | [metal/](metal/README.md) | металл и налёт до места: рудник «Рудный-7», тревога, военный и теневой поток | арт, игра |
 
-Правят `world.json`, остальное собирается: `node docs/world/build.mjs && node docs/world/draw.mjs && node docs/world/water/place.mjs && node docs/world/metal/place.mjs && node docs/world/water/thing.mjs && node docs/world/water/tanker.mjs && node docs/world/big.mjs && node docs/world/people.mjs && node docs/world/land.mjs && node docs/world/pult.mjs`. Проверка `node docs/world/check.mjs`, 10 секунд.
+Правят `world.json`, остальное собирается: `node docs/world/build.mjs && node docs/world/draw.mjs && node docs/world/water/place.mjs && node docs/world/metal/place.mjs && node docs/world/moon/passports.mjs && node docs/world/water/thing.mjs && node docs/world/water/tanker.mjs && node docs/world/big.mjs && node docs/world/people.mjs && node docs/world/land.mjs && node docs/world/pult.mjs`. Проверка `node docs/world/check.mjs`, 10 секунд.
 
 ## Как читать world.json
 
@@ -103,6 +104,7 @@
 - **У денег нет дна.** Кредиты сходятся, и ни одно место не живёт в долг больше чем на двадцатую часть оборота. Но если деньги всё же
   кончатся, покупать не перестанут: бюджета ни у кого нет.
 - **Люди не ездят, не умирают и не меняют работу.** Челноки посчитаны отдельно: нужно 67 и 86 на две линии.
+- **«Перевал» пуст.** В игре дальний груз идёт через него, в модели напрямую.
 - **«Товары» это один товар.** Что лежит в кассетах, никто ещё не решил.
 - **Шесть чисел из десяти это догадки.** У каждой стоит пометка.
 
