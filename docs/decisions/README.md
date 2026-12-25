@@ -98,6 +98,9 @@ from 0072; what is left between them stays free for the next ones.
 | [0103](0103-a-person-teaches-by-questions.md) | A person in the world teaches to mend, by questions about what the hands have done; she never names the dead unit; the card and the sticker in the lid of the case | built for the quest «Помощник на день»; the lines and the pay are the agent's, Alex has not played it, 2026-12-24 |
 | [0106](0106-a-repairman-on-call-and-a-shelf-that-empties.md) | A repairman on call drives by the road, tells the price before, mends by the same motions; the garage's shelf is counted by pieces and is filled out of the store | built; Alex said «Запускай ремонтника», the numbers are the agent's, he has not played it, 2026-12-25 |
 | [0107](0107-trucks-break-down-and-the-player-mends-them.md) | The trucks of the network break down by events on the road; whoever mends one is paid, and without the player the garage or the driver does it; the receiver's price feels the delay | built; Alex said «С грузовиков», the numbers are the agent's, he has not played it, 2026-12-25 |
+| [0108](0108-what-a-machine-gives-its-vehicle.md) | A machine without its current or with a unit out gives nothing, a broken one a part: one rule for the player and for every driver of the world | built after Alex's play; the numbers are the agent's, 2026-12-25 |
+| [0109](0109-a-driver-put-out-of-his-cab.md) | E held at the door puts a driver out: an assault, or a threat with a weapon; he is a witness, the vehicle stays with its load | built; Alex asked for it, how strict is the agent's, he has not played it, 2026-12-25 |
+| [0110](0110-nobody-drives-through-anybody.md) | No step into another body; whoever waits goes round, backs up, or shoves what was left there; one waits before a crossing | built after Alex's play; adds to 0085, 2026-12-25 |
 
 ## History (История)
 

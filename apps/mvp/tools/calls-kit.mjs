@@ -23,7 +23,11 @@ export function told(p, what, todo, words = null, s = 20) {
 /** A system point as the feet know it: far from the settlement the ground counts from another corner. */
 export const here = (p, sys) => { const l = p.g.frame.toLocal(sys); return [l[0], l[2]]; };
 /** To a point of a vehicle's own metres: right, back. */
-export function goBy(p, car, x, z, near = 0.4) { const V = p.R.vehicles; p.goTo(here(p, V.toSys(V.byId(car), [x, 0, z])), {near}); }
+export function goBy(p, car, x, z, near = 0.4) {
+  const V = p.R.vehicles, goal = () => V.toSys(V.byId(car), [x, 0, z]);
+  // The ground may take another corner while one walks: then the rest of the way is counted anew.
+  for (let i = 0; i < 4; i++) { p.goTo(here(p, goal()), {near}); const l = here(p, goal()); if (p.far(l[0], l[1]) < near + 0.6) return; }
+}
 const mine = (p) => p.R.st.vehicles.find((v) => v.mine && v.kind === 'rover' && /на выезде/.test(v.name))?.id;
 export const dockOf = (p, car) => p.R.cabin.at(car, 'dock');
 /** Into a rover by the driver's door, the case out of its dock, out again. */
