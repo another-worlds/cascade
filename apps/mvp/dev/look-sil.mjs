@@ -11,7 +11,7 @@ const segDist = (a, b, x, z) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = 
 const rand = (seed) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
 /** What a body stands on, in its own metres: [x0, z0, x1, z1]… */
-const FOOT = {
+export const FOOT = {
   a_lead: [[1900, -930, 3700, -640], [1600, -640, 3700, 640], [2000, 640, 3700, 920]],
   b_lead: [[0, 180, 3560, 760], [500, 760, 2800, 1130], [320, -830, 3870, -180], [1900, 900, 3700, 1180]],
   c_lead: [[-330, -330, 330, 330]], c_two: [[-230, -230, 230, 230]], c_three: [[-190, -190, 190, 190]],
@@ -25,7 +25,7 @@ export const MAIN = {x: -1700, z: 141, yaw: Math.atan2(-750, -2100)};
 
 // Rows of flues, the same in every variant; what smokes is in FLUES, in the body's metres (make_sil.py).
 const STACKS = [[-4700, -500, .34], [-4300, 3100, .5], [900, 4300, -.2], [-4600, -4200, .2], [6300, -300, 1.3], [3000, -5200, -.7]].map(([x, z, t]) => ['mid_stacks', x, z, t, 1, 1]);
-const FLUES = {mid_stacks: [[-280, 430, 0], [-140, 560, 0], [0, 500, 0], [140, 610, 0], [280, 390, 0]], mid_plant: [[63, 640, -40], [144, 760, 20], [243, 560, -50], [320, 470, 30]]};
+export const FLUES = {mid_stacks: [[-280, 430, 0], [-140, 560, 0], [0, 500, 0], [140, 610, 0], [280, 390, 0]], mid_plant: [[63, 640, -40], [144, 760, 20], [243, 560, -50], [320, 470, 30]]};
 
 const VARIANTS = {
   // The mountain of 25.12: what is round it stands as in «Раскол»; its own bodies are put by look-mount.mjs.
@@ -106,7 +106,7 @@ export function cityOf(name, place) {
   return {keep, sil, plume};
 }
 
-const VIEWS = [
+export const VIEWS = [
   {name: 'подлёт с орбиты', eye: [-19000, 4200, 9000], to: [-200, 300, 0], fov: 38, fly: true},
   {name: 'с одиннадцати километров', eye: [-9800, 1300, 4900], to: [0, 620, -200], fov: 46, fly: true},
   {name: 'вдоль раскола к порту', eye: [-7600, 420, 2330], to: [-1500, 560, 60], fov: 58, fly: true},

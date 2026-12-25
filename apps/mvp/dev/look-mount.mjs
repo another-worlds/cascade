@@ -13,40 +13,41 @@ import {put, wayZ} from './look-scenes.mjs';
 const R = 1_000_020, co = Math.cos(MAIN.yaw), si = Math.sin(MAIN.yaw);
 const drop = (x, z) => R - Math.sqrt(R * R - x * x - z * z);
 /** From the mountain's metres (x along the rift to the west, y from the city's zero, z across, + north) to the city's. */
-const G = (x, y, z) => { const X = MAIN.x + co * x + si * z, Z = MAIN.z - si * x + co * z; return [X, y - drop(X, Z), Z]; };
+export const G = (x, y, z) => { const X = MAIN.x + co * x + si * z, Z = MAIN.z - si * x + co * z; return [X, y - drop(X, Z), Z]; };
 
 // ---- the numbers of models/make_mount.py
-const NORTH = [[400, 660], [675, 910], [925, 1165], [1180, 1640], [1655, 1960], [1975, 2220], [2235, 2440]], SOUTH = [[330, 620], [635, 1010], [1025, 1290], [1305, 1660], [1675, 1890], [1905, 2240], [2255, 2440]];
-const FORGES = [['forge_a', 822, 250, -610, 1420], ['forge_b', 1482, 250, -600, 1190], ['forge_c', 2072, 250, -575, 980]];
+const NORTH = [[400, 660], [675, 910], [925, 1165], [1180, 1640], [1655, 1960], [1975, 2220], [2235, 2440]], SOUTH = [[330, 620], [635, 1010], [1025, 1290], [1305, 1660], [1675, 1950], [1965, 2240], [2255, 2440]];
 const DECKS = [300, 358, 416, 474], LINE = 70, STOPS = [560, 1100, 1640, 2180];
 const row = (list, step, pad) => list.flatMap(([a, b]) => { const x0 = a + pad, x1 = b - pad, n = Math.floor((x1 - x0) / step), p = (x1 - x0 - n * step) / 2; return Array.from({length: n}, (_, i) => x0 + p + step * (i + .5)); });
 const hash = (n) => { const v = Math.sin(n * 91.7 + 3.1) * 43758.5453; return v - Math.floor(v); };
 
-function bodies() {
+/** The mountain's bodies; `own`: other slices of another mountain on the same banks (look-grow.mjs). */
+export function bodies(own = {north: NORTH, south: SOUTH, from: 410, to: 2430, big: ['north', 'south'], sills: [-18, 2731], barge: [1410, 1206, -185], stop: true}) {
   const list = {}, add = (n, x, y, z, turn = 0, s = 1) => { (list[n] ??= []).push([...G(x, y, z), MAIN.yaw + turn, s, s, s]); };
-  add('north', 0, 0, 0); add('south', 0, 0, 0); add('sill', -18, 0, 0); add('sill', 2731, 0, 0);
-  for (const [n, x, y, z] of FORGES) add(n, x, y, z);
-  row(NORTH, 76, 14).forEach((x, i) => DECKS.forEach((y, j) => { const h = hash(i * 7 + j * 31); add(h < .27 ? 'dock_c' : h < .56 ? 'dock_b' : h < .78 ? 'dock_a' : 'dock_d', x, y, 172); }));
+  for (const n of own.big) add(n, 0, 0, 0);
+  for (const x of own.sills) add('sill', x, 0, 0);
+  row(own.north, 76, 14).forEach((x, i) => DECKS.forEach((y, j) => { const h = hash(i * 7 + j * 31); add(h < .27 ? 'dock_c' : h < .56 ? 'dock_b' : h < .78 ? 'dock_a' : 'dock_d', x, y, 172); }));
   // The furnace's own + is towards the cleft; it stands on the south bank, so its + is the mountain's +.
-  row(SOUTH, 122, 5).forEach((x) => add('furnace', x, 0, -170));
+  row(own.south, 122, 5).forEach((x) => add('furnace', x, 0, -170));
   // The gallery is open at the stop one may walk; the others are drawn as a piece of the wall.
-  add('bay', 1100, LINE, 150);
-  for (let x = 410; x < 2430; x += 60) if (Math.abs(x + 20 - 1100) > 138) add(STOPS.some((s) => Math.abs(s - x - 20) < 31) ? 'walk_stop' : 'walk_way', x + 20, LINE, 150);
+  if (own.stop) add('bay', 1100, LINE, 150);
+  for (let x = own.from; x < own.to; x += 60) if (!own.stop || Math.abs(x + 20 - 1100) > 138) add(STOPS.some((s) => Math.abs(s - x - 20) < 31) ? 'walk_stop' : 'walk_way', x + 20, LINE, 150);
   // The barge the head lifts, one on the road below, one far down the rift.
-  add('barge', 1410, 1206, -185); add('barge', 1900, -128, -30); add('barge', 4300, -128, 20);
+  add('barge', ...own.barge); add('barge', 1900, -128, -30); add('barge', 4300, -128, 20);
   return list;
 }
 
 /** Fires and docks: [x, y, z, softness, r, g, b, stands in the cleft]. */
-const FIRE = [1.0, .36, .09], ICE = [.42, .66, 1.0];
+export const FIRE = [1.0, .36, .09], ICE = [.42, .66, 1.0];
 const LIGHTS = [
   [620, 60, -110, 70, ...FIRE.map((v) => v * 13000), 1], [1130, 60, -110, 70, ...FIRE.map((v) => v * 13000), 1], [1640, 60, -110, 70, ...FIRE.map((v) => v * 13000), 1], [2160, 60, -110, 70, ...FIRE.map((v) => v * 13000), 1],
   [800, 415, 140, 90, ...ICE.map((v) => v * 6500), 1], [1420, 415, 140, 90, ...ICE.map((v) => v * 6500), 1], [2040, 415, 140, 90, ...ICE.map((v) => v * 6500), 1],
-  [822, 1650, -610, 120, ...FIRE.map((v) => v * 12000), 0], [1410, 1810, -330, 60, ...ICE.map((v) => v * 3500), 0],
+  [1410, 1810, -330, 60, ...ICE.map((v) => v * 3500), 0],
 ];
-function setLights() {
+export function setLights(list = LIGHTS) {
   if (!HEARTHS) return;
-  LIGHTS.slice(0, HEARTHS).forEach(([x, y, z, soft, r, g, b, cleft], i) => { hearths.uHeAt.value.set([...G(x, y, z), soft], i * 4); hearths.uHeCol.value.set([r, g, b, cleft], i * 4); });
+  hearths.uHeCol.value.fill(0);
+  list.slice(0, HEARTHS).forEach(([x, y, z, soft, r, g, b, cleft], i) => { hearths.uHeAt.value.set([...G(x, y, z), soft], i * 4); hearths.uHeCol.value.set([r, g, b, cleft], i * 4); });
   hearths.uHeCleft.value.set([MAIN.x, MAIN.z, si, co]);
 }
 
@@ -56,7 +57,7 @@ const DAYS = {
   smoke: {high: 430, thick: 1 / 3000, sky: [.040, .056, .076], sun: [.17, .105, .055], air: [1 / 4200, 1 / 420], top: [.42, .53, .66, .92], key: .42, keyCol: [1, .80, .60], hemi: 1.0, hemiCol: [.62, .78, 1.0], under: [.24, .22, .22], env: .7},
 };
 let day = DAYS.smoke, lights = null;
-function light(view, t, eye) {
+export function light(view, t, eye) {
   lights ??= {sun: view.scene.children.find((o) => o.isDirectionalLight), hemi: view.scene.children.find((o) => o.isHemisphereLight)};
   const A = airUniform.value, D = day;
   if (A[11] > 0) { A[7] = D.high; A[11] = D.thick; A.set(D.sky, 8); A.set(D.sun, 12); }
@@ -67,7 +68,7 @@ function light(view, t, eye) {
 }
 
 /** Lights of small ships in their corridor, 310 to 520 m up, one after another both ways. */
-function traffic(group, n = 26) {
+export function traffic(group, n = 26) {
   const pos = new Float32Array(n * 6), col = new Float32Array(n * 6), g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const m = new THREE.Points(g, new THREE.PointsMaterial({size: 3.4, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false}));
@@ -83,7 +84,7 @@ function traffic(group, n = 26) {
 }
 
 /** Our ship, 1 : 1, at a place of the mountain; `turn` 0 looks along the rift to the east. */
-function parked(group, base, x, y, z, turn) {
+export function parked(group, base, x, y, z, turn) {
   const s = base.group.clone(true); s.position.set(...G(x, y, z)); s.rotation.set(0, MAIN.yaw + turn, 0); s.visible = true; s.name = 'look:ship';
   s.traverse((o) => { o.frustumCulled = true; }); group.add(s); return s;
 }
@@ -105,13 +106,12 @@ const VIEWS = [
 export const MOUNTAIN = {
   mountain: {
     name: 'Гора у щели', city: true, views: VIEWS, light,
-    text: '<p><b>Южный берег плавит.</b> У края раскола печи, над ними три ребристых горна уносят жар. Отсюда весь тёплый свет.</p><p><b>Северный принимает корабли.</b> Ряды доков в стене, выше склады и конторы, наверху голова с краном. Отсюда холодный.</p>',
+    text: '<p><b>Южный берег плавит.</b> У края раскола низкие печи, над ними склады металла. Отсюда весь тёплый свет.</p><p><b>Северный принимает корабли.</b> Ряды доков в стене, выше склады и конторы, наверху голова с краном. Отсюда холодный.</p>',
     build(group, o) {
       const {city, off, place, env} = o;
       for (const c of city.group.children) if (/^masses:|^city:steam|^city:gate-name|nav-?lights/.test(c.name)) off.add(c);
       const {keep, sil, plume} = cityOf('mount', place);
       for (const [file, list] of [['city', keep], ['sil', sil], ['mount', bodies()]]) buildMasses({file, list}, group, {curved: true, depth: true, sector: file === 'mount' ? 500 : 3800});
-      for (const [n, x, , z, H] of FORGES) for (let i = 0; i < 9; i++) { const q = n === 'forge_a' ? 1 : n === 'forge_b' ? .8 : .66, [X, Y, Z] = G(x, 250 + H, z); plume.push([X + 48 * q * i ** 1.75, Y + 120 * q * i ** .85, Z + 20 * q * i ** 1.6, (60 + 40 * i) * q, 1]); }
       buildSteam(plume, group);
       setLights();
       const fly = traffic(group), cars = [], K = {env, people: true};

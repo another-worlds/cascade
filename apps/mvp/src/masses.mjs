@@ -25,6 +25,8 @@ const MATS = {
   m_bronze: [9, 9, 0.12], m_paint: [6, 3, 0.1], m_blue: [6, 3, 0.1], m_ice: [40, 40, 0], m_ore: [40, 40, 0],
   // The mountain of the samples: fire, the light of a dock, walls that stand in the one and in the other.
   m_fire: [1, 1, 0, 0xff7a22, 7.0], m_dock: [1, 1, 0, 0xa6ccff, 3.4], m_washw: [6, 6, 0.1, 0xff6a24, 0.8], m_washc: [8, 6, 0.1, 0xa8c6e6, 0.34], m_line: [1, 1, 0, 0x86bcff, 2.4],
+  // Rows of real windows, cold and warm: a floor each 4.2 m (the pattern is in the shader).
+  m_winc: [8, 4.2, 0.1, 0xa9cdf6, 2.2], m_winw: [6, 3.1, 0.1, 0xffbe7a, 1.5],
 };
 const NAMES = Object.keys(MATS);
 
@@ -114,6 +116,18 @@ vec3 massLamps(vec2 p, vec2 w, float id) {
   ${depth && HEARTHS ? `{
     // Fire is never even: a white heart, an orange skin. A dock's wall is lit from its ceiling (the decks stand every 58 m).
     if (mk == ${NAMES.indexOf('m_fire')}) { float n = massNoise(vMassP.xy / 5.0 + vMassP.zz / 7.0) * 0.7 + 0.3 * massNoise(vMassP.zy / 1.7); totalEmissiveRadiance *= mix(vec3(0.35, 0.16, 0.10), vec3(1.6, 2.6, 3.4), n * n); }
+    if (mk == ${NAMES.indexOf('m_winc')} || mk == ${NAMES.indexOf('m_winw')}) {
+      bool cold = mk == ${NAMES.indexOf('m_winc')};
+      vec3 gn = abs(normalize(cross(dFdx(vMassP), dFdy(vMassP))));
+      vec2 st = cold ? vec2(3.4, 4.2) : vec2(4.6, 3.1), p = gn.y > 0.7 ? vMassP.xz : vec2(gn.x > gn.z ? vMassP.z : vMassP.x, vMassP.y), q = p / st, w = fwidth(q) + 1e-4, i = floor(q), f = abs(fract(q) - 0.5);
+      float busy = 0.25 + 0.75 * massNoise(i / vec2(9.0, 3.0) + vMassId * 40.0), share = cold ? 0.62 : 0.34;
+      float on = step(massHash(i + vMassId * 91.0), share * busy * 1.3) * (0.45 + 0.8 * massHash(i * 1.7 + 3.0));
+      vec2 pane = clamp((vec2(0.40, cold ? 0.30 : 0.26) - f) / w + 0.5, 0.0, 1.0);
+      float near = on * pane.x * pane.y, mean = share * busy * 0.40, far = smoothstep(0.3, 1.1, max(w.x, w.y));
+      totalEmissiveRadiance *= mix(near, mean, far);
+      // A few rooms keep the other light.
+      if (massHash(i + 17.0) > 0.88) totalEmissiveRadiance = mix(totalEmissiveRadiance.bgr, totalEmissiveRadiance, far);
+    }
     if (mk == ${NAMES.indexOf('m_washc')}) { float h = fract((vMassP.y + 58.0 * 9.0 - 299.0) / 58.0); totalEmissiveRadiance *= 0.10 + 1.25 * h * h; }
     // The great fires and the rows of docks on the walls round them; the banks of the cleft stop their light.
     vec3 hn = normalize(cross(dFdx(vMassP), dFdy(vMassP))), he = vec3(0.0);

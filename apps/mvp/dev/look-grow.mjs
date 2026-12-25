@@ -1,0 +1,182 @@
+// Two silhouettes of the city side by side (docs/design/city-update/two-silhouettes.md):
+//   one  «Расколотый каскад»: one mountain, steps from the port to the west, cut in two by the road of ships;
+//        the business centre stands opposite, in the east
+//   two  «Раскол» in the west and «Каскад» in the east, the business centre in the north
+// The ground is no longer one carpet: every district has its tiles, its height, its grain and its light.
+// Nothing here is read by the game: these are samples to choose from.
+import {buildMasses} from '../src/masses.mjs';
+import {buildSteam} from '../src/lorville.mjs';
+import {bodies, FIRE, G, ICE, light, setLights, traffic} from './look-mount.mjs';
+import {FLUES, FOOT, MAIN, VIEWS} from './look-sil.mjs';
+
+const R = 1_000_020, Y = 20, BANK = 24;
+const drop = (x, z) => R - Math.sqrt(R * R - x * x - z * z);
+const segDist = (a, b, x, z) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
+const rand = (seed) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const h2 = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+const noise = (x, z) => { const a = Math.floor(x), b = Math.floor(z), f = x - a, g = z - b, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (h2(a, b) * (1 - u) + h2(a + 1, b) * u) * (1 - v) + (h2(a, b + 1) * (1 - u) + h2(a + 1, b + 1) * u) * v; };
+
+/** The first stretch of the main rift, from the bend back to the port: the low steps of the one mountain stand on it. */
+const FIRST = {x: -1500, z: 70, yaw: Math.atan2(-70, -1254)};
+const FOOT2 = {
+  one: [[-160, 170, 2210, 1110], [-160, -930, 2210, -170]],
+  one_steps: [[-1040, 200, 60, 840], [-1040, -760, 80, -200]],
+  t_blade: [[-130, -100, 130, 100]], t_twin: [[-120, -80, 120, 80]], t_hammer: [[-100, -84, 100, 84]], t_slabs: [[-110, -110, 110, 110]], t_wedge: [[-104, -90, 104, 90]], t_stack: [[-90, -90, 90, 90]], t_low: [[-140, -120, 140, 120]],
+};
+
+/**
+ * The districts grew from the port. Each is a place, what stands there and which way its grain runs; a point belongs to the
+ * nearest one, the borders are torn. `w`: how far it pushes the neighbours away, m.
+ */
+const LAND = [
+  ['port', 0, 0, .34, 250],
+  ['works', -2300, 1500, .34], ['works', -5200, 350, .34], ['works', -4600, 2700, .34], ['works', -2300, 3500, .1], ['works', -7600, 1500, .28], ['works', -6900, 3600, .28], ['works', -4200, 5300, -.1], ['works', 200, 3000, -.5],
+  ['home', -2300, -2500, .7], ['home', -4600, -1300, .5], ['home', -3300, -4700, .8], ['home', -900, -6200, .1], ['home', 700, -4300, -.1], ['home', -2100, 5900, -.2], ['home', 3500, 4500, -.6],
+  ['yard', 2100, 2300, -.6], ['yard', 1400, 5200, -.5], ['yard', 5200, 2500, -.6], ['yard', 3100, -3700, .85], ['yard', 6000, 5000, -.7],
+  ['tank', 7300, 300, 0], ['tank', 8300, -2300, .2], ['tank', 6000, -4400, .4], ['tank', -6900, -3300, .3],
+];
+/** Tiles by district: cells of 75 m in a side, the names, how high (a share of the tile as it was made). */
+const TILES = {
+  port: [[2, ['bit_near_a', 'bit_near_b'], .30, .5], [1, ['bit_near_a', 'bit_near_b'], .16, .3]],
+  works: [[8, ['field_a', 'field_b', 'field_far_a'], .8, 1.5], [4, ['field_far_b', 'field_far_a'], .45, .8], [2, ['bit_a', 'bit_b'], .22, .4], [1, ['bit_a', 'bit_b'], .1, .2]],
+  far: [[16, ['field_big_a', 'field_big_b'], 1.6, 2.6], [8, ['field_big_a', 'field_far_a'], .9, 1.7], [4, ['field_far_b'], .4, .8], [2, ['bit_a', 'bit_b'], .2, .36], [1, ['bit_a', 'bit_b'], .1, .18]],
+  home: [[4, ['home_a', 'home_b', 'home_a'], .8, 1.3], [2, ['home_a', 'home_b'], .42, .62], [1, ['bit_a', 'bit_b'], .08, .14]],
+  yard: [[8, ['yard_a', 'yard_b'], .8, 1.2], [4, ['yard_a', 'yard_b'], .5, .7], [2, ['yard_b'], .3, .4], [1, ['bit_a', 'bit_b'], .06, .1]],
+  tank: [[8, ['tank_a', 'tank_b'], .9, 1.2], [4, ['tank_a', 'tank_b'], .45, .6], [2, ['yard_a'], .3, .4], [1, ['bit_a', 'bit_b'], .06, .12]],
+  centre: [[4, ['deck_a', 'deck_b'], .8, 1.5], [2, ['deck_a', 'deck_b'], .45, .8], [1, ['bit_near_a', 'bit_near_b'], .14, .24]],
+};
+
+/** The bushes of big bodies stand at the stops of the rings: one eldest and its younger kin. [body, x, z, turn, scale, height] */
+const BUSHES = [
+  ['mid_homes', -2150, -2480, .5, 1.25, 1.15], ['mid_homes', -2700, -2950, .75, 1, .8], ['mid_homes', -1560, -2900, .3, .9, .66],
+  ['mid_homes', -4980, -700, .35, 1.2, 1.0], ['mid_homes', -4700, -1500, .5, 1, .74],
+  ['mid_homes', -1050, -6350, .1, 1.2, 1.05], ['mid_homes', 250, -6500, 0, 1, .76],
+  ['mid_plant', -3560, 3950, .3, 1.3, 1.0], ['mid_stacks', -4250, 3500, .4, 1.1, 1.1], ['mid_stacks', -3100, 3350, .2, .9, .82],
+  ['mid_plant', -6300, 900, .34, 1.3, .9], ['mid_stacks', -5700, 1750, .34, 1.1, .95],
+  ['mid_store', 4250, 3950, -.6, 1.3, 1.15], ['mid_store', 3400, 3100, -.6, 1.1, .8],
+  ['mid_stacks', 8200, -1700, .3, 1.3, .9], ['mid_plant', 7300, -900, 0, 1.2, .72],
+  ['mid_store', 3500, -4300, .85, 1.2, .9], ['mid_plant', 900, 3700, -.5, 1.2, .8], ['mid_homes', -1950, 5650, -.2, 1.1, .8],
+];
+
+// ---- the houses of the business centre: a crest, foothills, an edge. [house, x, z, turn, scale, height] by the middle of the centre
+const CREST = [['t_blade', 0, 0, 0, 1.25, 1.05], ['t_twin', 330, -330, .1, 1.2, 1.0], ['t_twin', -120, 400, -.15, 1.15, .92], ['t_hammer', -330, -170, 0, 1.2, 1.08], ['t_slabs', 420, 130, .05, 1.2, 1.1], ['t_hammer', 260, 420, .3, 1.1, .92], ['t_slabs', -40, -480, -.1, 1.1, .98]];
+
+const VARIANTS = {
+  one: {
+    // The megadock's ships go to the docks of the mountain: its place behind the main house is the crest of the centre.
+    centre: {x: 2350, z: -40, rx: 1750, rz: 1450, crest: [1880, -60], face: 0, most: 104},
+    blocks: [['one', MAIN.x, MAIN.z, MAIN.yaw], ['one_steps', FIRST.x, FIRST.z, FIRST.yaw]],
+    gate: 0, east: false, foot: [-2300, 700],
+    hill: {big: ['one_north', 'one_south'], north: [[440, 805], [820, 1215], [1230, 1650], [1665, 2200]], south: [[-150, 170], [185, 530], [545, 940], [955, 1390], [1405, 1810], [1825, 2200]], from: 440, to: 2190, sills: [2731], barge: [1935, 1206, -185], stop: false},
+    lights: [[300, 60, -110], [900, 60, -110], [1500, 60, -110], [2060, 60, -110]], docks: [[800, 415, 140], [1420, 415, 140], [1980, 415, 140]], brow: [1935, 1810, -330],
+  },
+  two: {
+    centre: {x: -60, z: -1560, rx: 1500, rz: 1080, crest: [-230, -1120], face: 0, scale: .86, most: 84},
+    blocks: [['mount', MAIN.x, MAIN.z, MAIN.yaw]], gate: 0, east: .59, foot: [-3000, 600],
+    hill: undefined,
+    lights: [[620, 60, -110], [1130, 60, -110], [1640, 60, -110], [2160, 60, -110]], docks: [[800, 415, 140], [1420, 415, 140], [2040, 415, 140]], brow: [1410, 1810, -330],
+  },
+};
+
+/** The whole city of a variant: lists for buildMasses by file. */
+function cityOf(name, place) {
+  const V = VARIANTS[name], C = V.centre, old = place.decor.find((d) => d.kind === 'masses').list, keep = {}, sil = {}, grow = {}, blocks = [], rng = rand(name === 'one' ? 90001 : 70001), tall = [];
+  const put = (list, n, x, z, yaw, s, sy) => { (list[n] ??= []).push([x, Y - drop(x, z), z, yaw, s, sy, s]); };
+  const FEET = {...FOOT, ...FOOT2}, block = (n, x, z, yaw, s = 1) => { for (const f of FEET[n]) blocks.push([f, x, z, yaw, s]); };
+  const rifts = place.river, bed = (x, z) => { let d = 1e9; for (const r of rifts) for (let i = 1; i < r.points.length; i++) d = Math.min(d, segDist(r.points[i - 1], r.points[i], x, z) - r.width / 2); return d; };
+  for (const [n, l] of Object.entries(old)) if (/^rift_|^strelka$|^cascade$/.test(n)) keep[n] = l;
+  block('cascade', 0, 0, 0);
+  if (V.gate) { keep.gate = old.gate.map(([x, y, z, yaw, sx, , sz]) => [x, y, z, yaw, sx, V.gate, sz]); for (const [x, , z, yaw] of keep.gate) block('gate', x, z, yaw); }
+  for (const [n, x, z, yaw] of V.blocks) block(n, x, z, yaw);
+  if (V.hill) put(grow, 'one_steps', FIRST.x, FIRST.z, FIRST.yaw, 1, 1);
+  if (V.east) { put(sil, 'a_lead', 0, 0, 0, 1, V.east); block('a_lead', 0, 0, 0); }
+  const hits = (x, z, m) => blocks.some(([f, bx, bz, yaw, s]) => { const dx = x - bx, dz = z - bz, c = Math.cos(yaw), q = Math.sin(yaw), lx = (c * dx - q * dz) / s, lz = (q * dx + c * dz) / s; return lx > f[0] - m && lx < f[2] + m && lz > f[1] - m && lz < f[3] + m; });
+  const inC = (x, z, k = 1) => ((x - C.x) / C.rx) ** 2 + ((z - C.z) / C.rz) ** 2 < k * k;
+  const clear = (n, x, z, yaw, s) => { const f = FEET[n][0], c = Math.cos(yaw), q = Math.sin(yaw); return [[0, 1], [2, 1], [0, 3], [2, 3], [0, 0]].every(([a, b], i) => { const lx = i === 4 ? 0 : f[a] * s, lz = i === 4 ? 0 : f[b] * s, X = x + c * lx + q * lz, Z = z - q * lx + c * lz; return bed(X, Z) > BANK && !hits(X, Z, 4); }); };
+
+  // The houses. The crest is drawn by hand; round it they are let in one by one, each keeps its distance and is lower the farther it stands.
+  const house = (n, x, z, yaw, s, sy) => { if (!clear(n, x, z, yaw, s) || tall.some((t) => Math.hypot(t[0] - x, t[1] - z) < 92 * (s + t[2]))) return false; put(grow, n, x, z, yaw, s, sy); block(n, x, z, yaw, s); tall.push([x, z, s, sy]); return true; };
+  const k0 = C.scale ?? 1;
+  let lost = 0;
+  for (const [n, x, z, yaw, s, sy] of CREST) if (![[0, 0], [90, 0], [-90, 60], [0, -120], [160, 90], [-160, -90], [240, 0], [0, 240]].some(([a, b]) => house(n, C.crest[0] + x + a, C.crest[1] + z + b, yaw + C.face, s, sy * k0))) lost++;
+  const kinds = ['t_twin', 't_slabs', 't_hammer', 't_wedge', 't_stack', 't_slabs', 't_wedge', 't_stack', 't_low'];
+  for (let i = 0; i < 6000 && tall.length < C.most; i++) {
+    const a = rng() * Math.PI * 2, q = Math.sqrt(rng()), x = C.x + C.rx * q * Math.cos(a), z = C.z + C.rz * q * Math.sin(a), r = Math.hypot(x - C.crest[0], z - C.crest[1]) / Math.max(C.rx, C.rz);
+    const n = r > .86 ? (rng() < .6 ? 't_low' : 't_stack') : kinds[Math.min(8, Math.floor(rng() * 4 + r * 6))], own = {t_twin: 760, t_slabs: 520, t_hammer: 590, t_wedge: 474, t_stack: 420, t_low: 206}[n];
+    // The hill the houses follow, and how far a neighbour may stray from it.
+    const want = k0 * (190 + 620 * Math.exp(-((r / .52) ** 2))) * (.68 + .7 * rng());
+    house(n, x, z, C.face + Math.floor(rng() * 4) * Math.PI / 2 + (rng() - .5) * .12, 1.05 + .45 * rng(), Math.max(.42, Math.min(1.35, want / own)));
+  }
+  for (const [n, x, z, yaw, s, sy] of BUSHES) if (!inC(x, z, 1.1) && clear(n, x, z, yaw, s)) { put(sil, n, x, z, yaw, s, sy); block(n, x, z, yaw, s); } else console.warn(`${name}: ${n} at ${x},${z} has no room`);
+
+  // ---- the ground
+  const edge = (x, z) => 7600 + 3900 * noise(x / 2600 + 44, z / 2600 + 7) + 2600 * Math.exp(-Math.max(0, bed(x, z)) / 900), rim = (x, z) => Math.min(11200, edge(x, z)) - Math.hypot(x, z);
+  const whose = (x, z) => {
+    if (inC(x + 260 * (noise(x / 300, z / 300) - .5), z + 260 * (noise(x / 300 + 9, z / 300) - .5))) return -1;
+    let best = 0, d0 = 1e9; const X = x + 900 * (noise(x / 900 + 3, z / 900) - .5), Z = z + 900 * (noise(x / 900, z / 900 + 8) - .5);
+    LAND.forEach(([, a, b, , w = 0], i) => { const d = Math.hypot(X - a, Z - b) - w; if (d < d0) { d0 = d; best = i; } });
+    return best;
+  };
+  const S = 75, taken = new Set(), T = {}, count = {};
+  for (let i = -1; i < LAND.length; i++) {
+    // Each district has a net of its own: its grain is not the neighbour's.
+    const [kind, cx, cz, turn] = i < 0 ? ['centre', C.x, C.z, C.face] : LAND[i], c = Math.cos(turn), q = Math.sin(turn), N = kind === 'port' ? 44 : 88, used = new Uint8Array(N * N), world = (a, b) => { const u = (a - N / 2) * S, v = (b - N / 2) * S; return [cx + c * u + q * v, cz - q * u + c * v]; };
+    const far = Math.hypot(cx, cz) > 6300 && kind === 'works', set = TILES[far ? 'far' : kind];
+    for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
+      const [x, z] = world(a + .5, b + .5);
+      if (whose(x, z) !== i || rim(x, z) < 3400 * noise(x / 520 + 3, z / 520 + 5) ** 1.5 + 300 * h2(a >> 1, b >> 1) || (Math.abs(z) < 215 && x > -330 && x < 720) || (x > -330 && x < 0 && Math.abs(z) < 260) || bed(x, z) < BANK + 40 || hits(x, z, 26)) used[b * N + a] = 1;
+    }
+    for (const [k, names, lo, hi] of set) for (let b = 0; b + k <= N; b += 1) for (let a = 0; a + k <= N; a += 1) {
+      if (used[b * N + a]) continue;
+      let ok = true;
+      for (let v = 0; v < k && ok; v++) for (let u = 0; u < k; u++) if (used[(b + v) * N + a + u]) { ok = false; break; }
+      if (!ok) continue;
+      for (let v = 0; v < k; v++) for (let u = 0; u < k; u++) used[(b + v) * N + a + u] = 1;
+      const [x, z] = world(a + k / 2, b + k / 2), r = Math.hypot(x, z), wide = k * S / 600, hill = noise(x / 900 + 31, z / 900 + 7), low = Math.min(1, .3 + Math.max(0, rim(x, z)) / 4200);
+      const n = names[Math.floor(rng() * names.length)], close = kind === 'works' && k <= 2 && bed(x, z) < 330 && r < 5200;
+      put(/^(deck|yard|tank|home)_/.test(n) ? grow : sil, close ? n.replace('bit_', 'bit_near_') : n, x, z, turn + Math.floor(rng() * (kind === 'home' ? 2 : 4)) * (kind === 'home' ? Math.PI : Math.PI / 2), /^(deck|home)_/.test(n) ? k * S / 300 : wide, (lo + (hi - lo) * (.6 * hill + .4 * rng())) * low);
+      count[kind] = (count[kind] ?? 0) + 1; taken.add(kind);
+    }
+  }
+  const plume = [];
+  for (const [n, x, z, yaw, s, sy] of BUSHES) for (const [lx, h, lz] of FLUES[n] ?? []) { const c = Math.cos(yaw), q = Math.sin(yaw), X = x + (c * lx + q * lz) * s, Z = z + (c * lz - q * lx) * s; for (const [d, r] of [[0, 32], [.7, 58], [1.7, 96]]) plume.push([X + 95 * d, Y - drop(x, z) + h * sy + 14 + 105 * d, Z + 40 * d, r, 1]); }
+  void T;
+  return {keep, sil, grow, plume, tall, count, lost, whose, inC, LAND};
+}
+
+const EYES = [
+  {name: 'подлёт с запада, шесть километров', eye: G(6900, 900, -1700), to: G(1300, 760, 0), fov: 36, fly: true},
+  {name: 'с площадки порта, на запад', eye: [-150, 21.7, 8], to: [-1250, 420, 90], fov: 78, fly: true},
+  {name: 'с площадки порта, на восток', eye: [-128, 21.7, 14], to: [1200, 420, -30], fov: 78, fly: true},
+  {name: 'с площадки порта, на север', eye: [-136, 21.7, 60], to: [-180, 560, -1000], fov: 78, fly: true},
+  {name: 'над портом, на запад', eye: [1050, 470, 620], to: [-2300, 560, 160], fov: 58, fly: true},
+  {name: 'над портом, на восток', eye: [-1500, 420, 700], to: [1900, 430, -120], fov: 58, fly: true},
+  {name: 'с одиннадцати километров, с юго-запада', eye: [-9800, 1500, 6900], to: [0, 560, -200], fov: 46, fly: true},
+  {name: 'с юга, вся дуга города', eye: [-400, 1300, 9200], to: [-200, 560, 0], fov: 60, fly: true},
+  {name: 'с востока, из-за города', eye: [9800, 1500, 5200], to: [300, 520, -100], fov: 46, fly: true},
+  {name: 'подлёт с орбиты', eye: [-19000, 5200, 10000], to: [-200, 300, 0], fov: 36, fly: true},
+];
+
+function scene(name, title, text) {
+  const V = VARIANTS[name];
+  return {
+    name: title, text, city: true, views: EYES, light,
+    build(group, {city, off, place}) {
+      for (const c of city.group.children) if (/^masses:|^city:steam|^city:gate-name|nav-?lights/.test(c.name)) off.add(c);
+      const X = cityOf(name, place), hill = bodies(V.hill), mount = {}, grow = X.grow;
+      for (const [n, l] of Object.entries(hill)) (/^one_/.test(n) ? grow : mount)[n] = l;
+      for (const [file, list] of [['city', X.keep], ['sil', X.sil], ['grow', grow], ['mount', mount]]) buildMasses({file, list}, group, {curved: true, depth: true, sector: file === 'mount' ? 700 : 3800});
+      buildSteam(X.plume, group);
+      setLights([...V.lights.map((p) => [...p, 70, ...FIRE.map((v) => v * 13000), 1]), ...V.docks.map((p) => [...p, 90, ...ICE.map((v) => v * 6500), 1]), [...V.brow, 60, ...ICE.map((v) => v * 3500), 0]]);
+      const fly = traffic(group); fly(0);
+      window.growth = {name, tall: X.tall, count: X.count, lost: X.lost, whose: X.whose, inC: X.inC, LAND, C: V.centre};
+      return {floors: () => [], update(dt, t) { fly(t); }, see() {}};
+    },
+  };
+}
+
+export const GROWTH = {
+  one: scene('one', 'Силуэт 1 · «Расколотый каскад»', '<p><b>Моё предложение.</b> Гора поднимается от порта ступенями на запад и расколота надвое дорогой кораблей. Груз сходит вниз по двум светлым спускам.</p><p><b>Напротив</b> деловой центр: высотки вокруг Главного дома. Тёплая гора, холодный центр, порт между ними.</p>'),
+  two: scene('two', 'Силуэт 2 · «Раскол» и «Каскад»', '<p><b>Две громады в разных местах.</b> «Раскол» на западе главный, «Каскад» на востоке ниже.</p><p><b>Деловой центр</b> на севере, между ними.</p>'),
+};
+void VIEWS;

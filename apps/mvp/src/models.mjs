@@ -19,8 +19,9 @@ import items from '../models/items.glb';
 import ship from '../models/ship.glb';
 import sil from '../models/sil.glb'; // samples of the city's silhouette, only for dev/look.html
 import mount from '../models/mount.glb'; // the mountain by the cleft, a sample too
+import grow from '../models/grow.glb'; // two silhouettes of the city, samples too
 
-const FILES = {carbine, gunman, skat, city, station, works, town, rudny, items, ship, sil, mount};
+const FILES = {carbine, gunman, skat, city, station, works, town, rudny, items, ship, sil, mount, grow};
 const loaded = {};
 
 export async function loadModels() {

@@ -149,6 +149,30 @@ window.look = {
   view, sample, eye, SCENES, setCity, stand, city,
   go,
   at(p, to, fov) { eye.p = p.slice(); const d = to.map((c, k) => c - p[k]), l = Math.hypot(...d); eye.yaw = Math.atan2(-d[0], -d[2]); eye.pitch = Math.asin(d[1] / l); eye.fly = true; eye.on = null; if (fov) view.setFov(fov); },
+  /** What bodies of the masses are seen from a point, round the whole horizon and nothing else in the way but the city: {name: [share of the sky's band 0-45 degrees, the highest degree]}. */
+  seen(p, want, px = 1440) {
+    const scene = new THREE.Scene(), inv = city.group.matrixWorld.clone().invert(), m = new THREE.Matrix4(), black = new THREE.MeshBasicMaterial({color: 0, side: THREE.DoubleSide, fog: false, toneMapped: false}), out = {};
+    const mats = Object.fromEntries(Object.keys(want).map((k, i) => [k, new THREE.MeshBasicMaterial({color: new THREE.Color().setRGB((i + 1) * 40 / 255, 0, 0, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide, fog: false, toneMapped: false})]));
+    scene.background = new THREE.Color(0, 0, 0);
+    city.group.updateMatrixWorld(true);
+    city.group.traverse((o) => {
+      if (!o.isMesh || o.isPoints || o.material?.transparent) return;
+      for (let q = o; q; q = q.parent) if (!q.visible) return;
+      const k = Object.keys(want).find((n) => new RegExp(want[n]).test(o.name)), mat = k ? mats[k] : black, c = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, mat, o.count) : new THREE.Mesh(o.geometry, mat);
+      if (o.isInstancedMesh) c.instanceMatrix = o.instanceMatrix; c.frustumCulled = false; c.matrixAutoUpdate = false; c.matrix.multiplyMatrices(inv, o.matrixWorld); scene.add(c);
+    });
+    const rt = new THREE.WebGLRenderTarget(px / 4, px / 4), r = view.renderer, buf = new Uint8Array(px * px / 4), was = r.getRenderTarget(), cam = new THREE.PerspectiveCamera(90, 1, .5, 40000), n = {}, top = {};
+    for (let s = 0; s < 4; s++) {
+      cam.position.set(...p); cam.rotation.set(0, s * Math.PI / 2, 0); cam.updateMatrixWorld();
+      r.setRenderTarget(rt); r.render(scene, cam); r.readRenderTargetPixels(rt, 0, 0, px / 4, px / 4, buf);
+      const w = px / 4; for (let y = w / 2; y < w; y++) for (let x = 0; x < w; x++) { const i = Math.round(buf[(y * w + x) * 4] / 40); if (!i) continue; const u = (x + .5) / w * 2 - 1, v = (y + .5) / w * 2 - 1, e = Math.atan(v / Math.hypot(1, u)) * 180 / Math.PI; n[i] = (n[i] ?? 0) + 1; top[i] = Math.max(top[i] ?? 0, e); }
+    }
+    r.setRenderTarget(was); rt.dispose();
+    Object.keys(want).forEach((k, i) => { out[k] = [+((n[i + 1] ?? 0) / (px * px / 32) * 4 / 4 * 100).toFixed(2), +(top[i + 1] ?? 0).toFixed(1)]; });
+    return out;
+  },
+  /** Triangles and copies by body. */
+  weight() { const t = {}; city.group.traverse((o) => { if (o.isInstancedMesh && /^mass:/.test(o.name)) { const q = t[o.name.slice(5)] ??= [0, 0]; q[0] += o.count; q[1] += o.count * (o.geometry.index?.count ?? 0) / 3; } }); return Object.entries(t).sort((a, b) => b[1][1] - a[1][1]).map(([n, [c, k]]) => `${n} ${c} ${Math.round(k / 1000)}k`).join(', '); },
   /** Frames until the ground under the picture is fine, then one to look at. */
   shoot(n = 6, dt = 0.05) { const keep = eye.fly; eye.fly = true; for (let i = 0; i < n; i++) { const on = eye.on; step(i ? 0 : dt, 400); eye.on = on; } eye.fly = keep; view.render(); return view.stats(); },
   tick(dt) { step(dt); view.render(); },

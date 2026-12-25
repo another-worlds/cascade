@@ -167,7 +167,7 @@ ${HEARTHS ? `  // ---- great fires in the smog: the light of a point, summed alo
     float tb = dot(q, d), h = sqrt(max(dot(q, q) - tb * tb, 0.0) + uHeAt[i].w * uHeAt[i].w);
     float g = (atan((tMax - tb) / h) + atan(tb / h)) / h;
     // The smog between the eyes and the fire dims it; the torn smoke makes it breathe.
-    L += uHeCol[i].rgb * uHeAir.y * g * exp(-uHeAir.x * max(tb, 0.0)) * (0.55 + 0.9 * n3((uEye + d * clamp(tb, 0.0, tMax)) * 0.0011 + uTime * vec3(0.0006, -0.0009, 0.0))) * T;
+    L += uHeCol[i].rgb * uHeAir.y * g * exp(-uHeAir.x * max(tb, 0.0) - h / 420.0) * (0.55 + 0.9 * n3((uEye + d * clamp(tb, 0.0, tMax)) * 0.0011 + uTime * vec3(0.0006, -0.0009, 0.0))) * T;
   }
 ` : ''}
   // ---- steam and smoke: a cone of torn noise that rises and drifts
