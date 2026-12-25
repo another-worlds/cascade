@@ -119,6 +119,24 @@ the links lead to fixed commits of the working branches.
 - The new city: [ПВ-050](https://github.com/another-worlds/cascade/blob/48d1a0f1fb8dd857cd4f2d5954ffc47f6a81dfdf/docs/research/2026-12-23-lorville-walking-path.md), our walk set beside Lorville's, with what we take, what
   we do not take and where ours is worse.
 
+## A thing has a history (У вещи есть история)
+
+Accepted by Alex on 2026-12-25. The thought is his: «у вещи есть история. То есть кем, когда она создавалась и изменялась, в чем ее цель
+была или есть для конкретной ситуации. Но мне кажется, что это и есть спрос». The four points are Claude's wording, corrected by him.
+
+1. **У вещи есть история:** кто и когда её создал, кто и как менял, если менял, какой была или есть её цель в конкретной ситуации. Эта
+   цель и есть спрос. Ситуация сменилась, и спрос стал другим: запиши обе. Если просили несколько человек, запиши, в чём они не сошлись.
+2. **Чертёж отвечает на эту цель:** что внутри, что по вещи течёт, с какой стороны к ней подходят. Чем ближе подходит игрок, тем подробнее.
+3. **Историю видно на самой вещи.** Новая вещь вся новая. Чужие и заменённые детали есть, только если её правда чинили или переделывали.
+   Сначала форма, метка последней: она говорит то, чего форма не сказала, и известно, кто её поставил и кому она помогает. За деталью
+   снаружи всегда что-то стоит внутри.
+4. **Чертёж ищет ошибки в том, что уже есть.** Сверь его с вещью в игре, с рисунком или с образцом и запиши, что не сходится. Пример: у
+   «Вола» в игре две трубы, похожие на выхлоп, но моторы у него электрические, а на Луне нет воздуха. Значит, трубы лишние.
+
+**Not proven yet:** tried on one thing, the hauler «Вол»: [the drawing](https://github.com/another-worlds/cascade/blob/d33c91f67e9ec684e971d976d9adaf74f3b10509/docs/design/things/ox.md), [the war and the two lives](https://github.com/another-worlds/cascade/blob/d33c91f67e9ec684e971d976d9adaf74f3b10509/docs/design/things/ox-war.md). There the
+drawing argued with the truck of the game nine times, and people who had not read the request were played by models, not by players. The
+reasons, and what practice says against it, are in [the audit of the idea](https://github.com/another-worlds/cascade/blob/d33c91f67e9ec684e971d976d9adaf74f3b10509/docs/design/things/idea-audit.md).
+
 ## Handing work over
 
 Claude and Codex must be able to pick up each other's work from a clean
