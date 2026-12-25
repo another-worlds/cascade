@@ -20,3 +20,4 @@ Status: index, 2026-12-20. Working material behind the reviews: research notes, 
 | [workbench-refs/](workbench-refs/README.md) | Notes and picture addresses behind ПВ-030 (the workbench by elements) |
 | [slices/](slices/README.md) | Decision logs of slices built in the Claude project folder (weapon bench v1–v3, the merged slice). Slice material: a proposal, not the vision (CONTRIBUTING.md, «Срезы и общая ветка») |
 | [planets/](planets/README.md) | Research notes behind ПВ-038 (the planet from the ground to orbit: terrain, atmosphere, clouds and ocean, forests and the city, space and the web budget) |
+| [schemes-audit/](schemes-audit/README.md) | Numbers behind the audit of the schemes: the station first |
