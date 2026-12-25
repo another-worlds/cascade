@@ -11,7 +11,7 @@ export function sheet(D, V, L, { good, folk }) {
   // the way of the boat: from behind the planet, low
   const way = [[1078, 984], P(84, 95), P(77, 50), P(70, 26), P(62, 13), P(56, 8), P(V.arc, 3)]; s.path(way, { c: C.red, w: 3.4, d: '3 8' });
   const pin = (p, t, dx, dy, c = C.ink, a) => { s.out.push(`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="7" fill="${c}" stroke="#fff" stroke-width="2"/>`); t.forEach((x, i) => s.text(p[0] + dx, p[1] + dy + i * 18, x, { b: i === 0, c: i ? C.soft : c, s: i ? 14 : 16, a })); };
-  pin(S, ['«Ворота»', `${n(D.station_km)} км над городом`], 14, -8, C.water); pin(P(0), ['Каскад', '671 тысяча человек'], 0, 32, C.ink, 'middle'); pin(P(V.arc), [`«${D.name}»`, `${n(D.km_from_city)} км от города`, 'рядом южные поля'], -18, 24, C.red, 'end');
+  pin(S, ['«Ворота»', `${n(D.station_km)} км над городом`], 14, -8, C.water); pin(P(0), ['Каскад', '671 тысяча человек'], 0, 32, C.ink, 'middle'); pin(P(V.arc), [`«${D.name}»`, `${n(D.km_from_city)} км от города`, 'рабочие едут из-за края'], -18, 24, C.red, 'end');
   const m = P(edge); s.path([m, [m[0] + 150, m[1] - 150]], { c: C.soft, w: 1.2 }); s.text(m[0] + 156, m[1] - 160, `Край зрения станции: ${n(V.see)} км`, { b: 1, c: C.water }); s.text(m[0] + 156, m[1] - 142, `Над полосой она видит только то, что выше ${n(V.roof)} км`, { c: C.soft });
   s.path([[1052, 880], [1192, 880]], { c: C.soft, w: 1.2 }); s.text(1200, 886, 'Здесь станция слепа', { s: 18, b: 1, c: '#3a3f46' }); s.text(1200, 936, 'Лодка без позывного:', { b: 1, c: C.red }); s.text(1200, 955, 'из-за планеты и низко', { c: C.red });
   s.column(1370, 130, 50); s.head('Кто кормит полосу, кредитов в сутки');

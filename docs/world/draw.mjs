@@ -36,7 +36,7 @@ for (const id of Object.keys(B)) box(id);
 // the five places where people will play
 const pin = (x, y, k) => { out.push(`<circle cx="${x}" cy="${y}" r="14" fill="#d9822b"/>`); t(x, y + 6, k, { s: 17, b: 1, c: '#fff', a: 'middle' }); };
 pin(774, 822, 1); pin(934, 272, 2); pin(1654, 82, 3); pin(1206, 850, 4);
-out.push(`<rect x="866" y="920" width="248" height="64" rx="6" fill="#fdf3e6" stroke="#d9822b" stroke-width="1.6" stroke-dasharray="6 4"/>`); t(880, 944, '«Слепая», место без закона', { b: 1 }); t(880, 966, 'около 900 чел. у южных полей', { s: 14, c: C.soft }); pin(1114, 920, 5);
+out.push(`<rect x="866" y="920" width="248" height="64" rx="6" fill="#fdf3e6" stroke="#d9822b" stroke-width="1.6" stroke-dasharray="6 4"/>`); t(880, 944, '«Слепая», место без закона', { b: 1 }); t(880, 966, 'около 900 чел., у края карты', { s: 14, c: C.soft }); pin(1114, 920, 5);
 { // the district inside its box: its own small chain
   const [x, y] = B.moon, q = (a, b, g) => r.flow.filter(f => f.a === a && f.b === b && (!g || f.good === g)).reduce((s, f) => s + f.t_day, 0), P = { rudny: [90, 330], tishina: [90, 230], gorn: [250, 280], sever: [410, 330], camp: [410, 385], ice: [410, 110], farm: [90, 130], kupol: [250, 170], kordon: [250, 385], pereval: [410, 200] };
   const L = [['rudny', 'gorn'], ['tishina', 'gorn'], ['gorn', 'kupol'], ['gorn', 'sever'], ['kupol', 'sever'], ['camp', 'sever'], ['sever', 'kupol'], ['ice', 'kupol'], ['ice', 'farm'], ['kupol', 'farm'], ['farm', 'kupol'], ['ice', 'gorn'], ['kupol', 'gorn'], ['sever', 'kordon']];

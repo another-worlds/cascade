@@ -19,7 +19,7 @@
 <circle cx="896.8" cy="692.7" r="7" fill="#b5362b" stroke="#fff" stroke-width="2"/>
 <text x="878.8" y="716.7" font-size="16" fill="#b5362b" font-weight="700" text-anchor="end">«Слепая»</text>
 <text x="878.8" y="734.7" font-size="14" fill="#5b6b7a" text-anchor="end">900 км от города</text>
-<text x="878.8" y="752.7" font-size="14" fill="#5b6b7a" text-anchor="end">рядом южные поля</text>
+<text x="878.8" y="752.7" font-size="14" fill="#5b6b7a" text-anchor="end">рабочие едут из-за края</text>
 <path d="M862.0 654.0L1012.0 504.0" fill="none" stroke="#5b6b7a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="1018.0" y="494.0" font-size="14" fill="#2f7fb8" font-weight="700">Край зрения станции: 779 км</text>
 <text x="1018.0" y="512.0" font-size="14" fill="#5b6b7a">Над полосой она видит только то, что выше 7 км</text>
