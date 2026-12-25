@@ -1,6 +1,7 @@
 // where the time and the units of a stretch went: node where.mjs FILE_OF_PIECES ; a line: name|from|to|id,id  (local time dd.HH:MM of December 2026)
+import {homedir} from 'node:os'; const HOME_J=homedir().replaceAll('\\','/')+'/.claude/projects/D--cascade/';
 import {createReadStream,readdirSync,existsSync,readFileSync} from 'node:fs'; import {createInterface} from 'node:readline'; import {join} from 'node:path';
-const J='C:/Users/Step/.claude/projects/D--cascade/',P=m=>/haiku/.test(m)?.025:/sonnet/.test(m)?.5:1,T=s=>Date.parse(`2026-12-${s.slice(0,2)}T${s.slice(3)}:00+05:00`);
+const J=HOME_J,P=m=>/haiku/.test(m)?.025:/sonnet/.test(m)?.5:1,T=s=>Date.parse(`2026-12-${s.slice(0,2)}T${s.slice(3)}:00+05:00`);
 const pieces=readFileSync(process.argv[2],'utf8').trim().split('\n').map(l=>{const [name,a,b,ids]=l.split('|');return{name,a:T(a),b:T(b),ids:ids.split(','),u:{},t:{},n:{},sub:0,pics:0,shots:0,back:0,edits:0,ans:0,ctx:0,idle:0,files:new Map()}});
 const full=readdirSync(J).filter(f=>f.endsWith('.jsonl')).map(f=>f.slice(0,-6)),need=new Set(pieces.flatMap(p=>p.ids));
 const kind=(n,i)=>{const c=String(i?.command??''),f=String(i?.file_path??'');if(n==='Read')return /\.(png|jpe?g|webp)$/i.test(f)?'смотрит':'читает';if(/^(Grep|Glob|WebFetch|WebSearch|ToolSearch|ReadNotifications|FetchInboxMessage)$/.test(n))return'читает';if(/^(Edit|Write|NotebookEdit)$/.test(n))return'строит';if(/^(Agent|SendMessage|Skill)$/.test(n))return'помощник';if(/^(Monitor|TaskOutput)$/.test(n))return'ждёт';

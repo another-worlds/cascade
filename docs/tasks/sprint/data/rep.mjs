@@ -1,0 +1,4 @@
+import {homedir} from 'node:os'; const HOME_J=homedir().replaceAll('\\','/')+'/.claude/projects/D--cascade/';
+import {createReadStream} from 'node:fs'; import {createInterface} from 'node:readline'; const [name,id]=process.argv.slice(2); const J=HOME_J; const out=[];
+for await(const l of createInterface({input:createReadStream(J+id+'.jsonl',{highWaterMark:1<<20})})){let e;try{e=JSON.parse(l)}catch{continue} if(e.isSidechain||!/^(user|assistant)$/.test(e.type))continue; const c=e.message?.content; const s=typeof c==='string'?c:(c??[]).filter(x=>x.type==='text').map(x=>x.text).join('\n'); if(s?.trim())out.push([e.timestamp.slice(11,16),e.type,s]);}
+console.log('########',name); for(const [t,k,s] of out) if(k==='assistant') console.log(t+'Z',s.length>1200?s.slice(0,3600):s.slice(0,220).replace(/\n/g,' ')); else if(!/system-reminder|task-notification|Старт теста/.test(s.slice(0,300))) console.log(t+'Z [вход]',s.slice(0,400).replace(/\n/g,' '));

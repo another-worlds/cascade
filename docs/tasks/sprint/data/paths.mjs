@@ -1,0 +1,5 @@
+// every file that an assignment names must be in one of the branches it speaks of
+import {readFileSync,readdirSync} from 'node:fs'; import {execFileSync} from 'node:child_process';
+const D='D:/cascade-work/sprint/docs/tasks/sprint/',B=['claude/2026-12-23-gameplay','claude/2026-12-25-samples-by-demand','claude/2026-12-24-rotating-hangars','claude/2026-12-26-ox-signatures','claude/2026-12-26-demo-1-plan','claude/2026-12-25-city-schemes','claude/2026-12-23-station-structure'].map(b=>'origin/'+b);
+const all=B.map(b=>execFileSync('git',['-C','D:/cascade-work/checks','ls-tree','-r','--name-only',b],{encoding:'utf8',maxBuffer:1<<26}).split('\n'));
+for(const f of readdirSync(D).filter(f=>f.endsWith('.md'))){const s=readFileSync(D+f,'utf8'),n=new Set([...s.matchAll(/`([^`\s]*[\w-]+\.(?:mjs|rs|json|md|py|svg|jpg|sh))`/g)].map(m=>m[1].replace(/^…\//,'')));const bad=[...n].filter(p=>!all.some(l=>l.some(x=>x===p||x.endsWith('/'+p))));console.log(f,'названо',n.size,bad.length?'НЕТ: '+bad.join(', '):'все есть');}
