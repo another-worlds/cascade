@@ -328,7 +328,7 @@ def district(g):
             x, z = n['pos']
             SIGN[k](move(x * U, -z * U, hgt(x, z) * U + .04) @ Matrix.Scale(1.55, 4))
             MARK[k] = (x * U, -z * U, hgt(x, z) * U + 2.4)
-    if g >= 2:
+    if g >= 1:
         under(move(NODES['outpost']['pos'][0] * U, -NODES['outpost']['pos'][1] * U, -.2), g)
     for a, b in (('r5', 'm_r5'), ('r1', 'm_r1'), ('r2', 'm_r2')):
         p = next(r for r in REGION['roads'] if r['id'] == a)['pts']
@@ -491,8 +491,11 @@ def under(F, g):
         w, zt, zb = D.WIDE / 2 * D.girth(x), D.top(x), D.low(x)
         V += [(x, D.YC + w * math.cos(j * math.tau / na), (zt + zb) / 2 + (zt - zb) / 2 * math.sin(j * math.tau / na)) for j in range(na)]
     put('basalt_', V, [(i * na + j, (i + 1) * na + j, (i + 1) * na + (j + 1) % na, i * na + (j + 1) % na) for i in range(nx) for j in range(na)] + [tuple(range(na)), tuple(range(nx * na, nx * na + na))[::-1]], G, True)
-    stage(2)
-    tube('basalt_', (D.SHAFT[0], D.SHAFT[1], 190), (D.SHAFT[0], D.SHAFT[1], -262), 4.2, G, 24)
+    if g >= 2:
+        stage(2)
+        tube('basalt_', (D.SHAFT[0], D.SHAFT[1], 190), (D.SHAFT[0], D.SHAFT[1], -262), 4.2, G, 24)
+    else:                                        # the first people had only the hole
+        tube('basalt_', (D.HOLE[0], D.YC, 190), (D.HOLE[0], D.YC, -15), 7, G, 24)
     late = {5: 4, 4: 3, 3: 3, 2: 2, 1: 1}
     for key, st, c, r, *_ in D.CAVES:
         if late[st] <= g:

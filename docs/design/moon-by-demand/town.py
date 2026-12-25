@@ -2,7 +2,7 @@
 
     blender -b --factory-startup -P town.py -- OUT_DIR TRUCK_DIR VIEW [--fast]
 
-VIEW: cut (the cave opened along its length, by stages), grow1 … grow5 (the same place stage by stage), air (what runs in it), cast (all the emptiness
+VIEW: bar (inside the bar «Дно», town_bar.py), cut (the cave opened along its length, by stages), grow1 … grow5 (the same place stage by stage), air (what runs in it), cast (all the emptiness
 under the ground as one solid body), hall (a picture from the bridge). Rooms, caves and numbers are read from town_data.py.
 """
 import json
@@ -17,7 +17,7 @@ sys.dont_write_bytecode = True
 _arg = sys.argv[sys.argv.index('--') + 1:]
 VIEW_ = _arg[2]
 _old = sys.argv[:]
-sys.argv = _old[:_old.index('--') + 1] + [_arg[0], _arg[1], 'meso' if VIEW_ in ('hall', 'hall2') else 'stages']
+sys.argv = _old[:_old.index('--') + 1] + [_arg[0], _arg[1], 'meso' if VIEW_ in ('hall', 'hall2', 'bar') else 'stages']
 _s = open(os.path.join(ME, 'rudny.py'), encoding='utf8').read()
 exec(compile(_s[:_s.index('# ---- together')], 'rudny.py', 'exec'), globals())      # the yard above is the one that was built before
 sys.argv = _old
@@ -26,7 +26,7 @@ import town_rooms as TR  # noqa: E402
 from bpy_extras.object_utils import world_to_camera_view  # noqa: E402
 
 VIEW, FAST = VIEW_, '--fast' in _arg
-HALL = VIEW in ('hall', 'hall2')
+HALL = VIEW in ('hall', 'hall2', 'bar')
 GROW = int(VIEW[4]) if VIEW.startswith('grow') else 5
 CUT = VIEW in ('cut', 'air') or VIEW.startswith('grow')
 R = random.Random(11)
@@ -574,7 +574,7 @@ def ground_():
 
 def rooms(open_=True):
     for key, st, x0, x1, z, row, h, *_ in D.ROOMS:
-        if have(st) and row != 'm':
+        if have(st) and row != 'm' and not (key == 'bar' and VIEW == 'bar'):
             house(key, st, x0, x1, z, row, h, open_)
 
 
@@ -843,6 +843,7 @@ for kind in ('OPTIX', 'CUDA'):
     except TypeError:
         continue
 sc.cycles.samples, sc.cycles.use_denoising, sc.cycles.max_bounces = (40 if FAST else 170), True, 5
+sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False
 sc.render.resolution_x, sc.render.resolution_y = 1920, 1080
 sc.render.resolution_percentage = 60 if FAST else 100
 sc.view_settings.view_transform, sc.view_settings.look = 'AgX', 'AgX - Medium High Contrast'
@@ -855,6 +856,7 @@ VIEWS = {
     'cut': (*D.CAMERA['cut'][:2], 30, .55, D.CAMERA['cut'][2]),
     'cast': (*D.CAMERA['cast'][:2], 30, .5, D.CAMERA['cast'][2]),
     'hall': ((87.6, 46.6, -24.95), (8.0, 47.6, -33.0), 66, 1.35, 0),
+    'bar': ((67.02, YC + 9.06, -24.44), (63.2, YC + 7.62, -25.02), 78, .75, 0),
     'hall2': ((13.6, 50.6, -29.0), (75, 47.2, -28.6), 74, 1.0, 0),
 }
 for g in ('grow1', 'grow2', 'grow3', 'grow4', 'grow5', 'air'):
@@ -948,8 +950,21 @@ if HALL:                                  # the light of the hall: lamps under t
         a = i * math.tau / 6
         slab('warm', -.6, .6, -.06, .06, -.05, .05, move(hx + 6.4 * math.cos(a), hy + 6.4 * math.sin(a), -8.6) @ spin(a + math.pi / 2), .02)
     G_['lamp']('AREA', move(hx, hy, -9.6), 700, (1, .84, .62), size=5)
+    if VIEW == 'bar':
+        import town_bar
+        K.pour()
+        stage(1)
+        slab('grate', 60, 69.2, YC + 4.1, YC + 6.6, -26.17, -26.05, E4, .02)       # the street before its door
+        rail((60, YC + 4.15, -26.05), (69.2, YC + 4.15, -26.05), 1.0)
+        for x in (61.5, 64.5, 67.5):
+            rope((x, YC + 8.1, -22.4), (x, YC + 8.1, crown(x, YC + 8.1)))
+        stage(0)
+        n_l = len(K.LIGHTS)
+        town_bar.build(move(64.5, YC + 8.1, -26.05))
+        for kind, F_, pw, colour, size in K.LIGHTS[n_l:]:
+            G_['lamp'](kind, F_, pw, colour, size=size)
     # the platform before the scales: one looks from here at the whole street
-    K.DETAIL[0] = 2
+    K.DETAIL[0] = 2 if VIEW != 'bar' else 1
     stage(1)
     z = -26.8
     slats(83.0, 91.0, YC - 3.2, YC + 3.4, z)
@@ -961,7 +976,7 @@ if HALL:                                  # the light of the hall: lamps under t
     stage(0)
     G_['lamp']('AREA', beam((85.6, YC + 3.4, z + 2.9), (-.45, -.85, -.35)), 85, (1, .80, .55), size=.35)
     G_['lamp']('AREA', beam((87.0, YC - 3.6, z + 3.2), (-.65, .6, -.45)), 40, (.75, .87, 1), size=.6)
-    standing(move(83.55, YC - .58, z) @ spin(math.pi / 2 - .25), 2.0, hands=((.26, .33, 1.10), (-.24, .34, 1.10)), lean=.30, look=(-.25, -.12), near=not FAST, cap='knit', beard=False, vest='vest', cloth='overall')
+    standing(move(83.55, YC - .58, z) @ spin(math.pi / 2 - .25), 2.0, hands=((.26, .33, 1.10), (-.24, .34, 1.10)), lean=.30, look=(-.25, -.12), near=not FAST and VIEW != 'bar', cap='knit', beard=False, vest='vest', cloth='overall')
     K.mark('t_drop', wall((83.0 + .05, YC - 2.3, z + .74), (1, 0, 0)))
     K.DETAIL[0] = 1
     for i, (X, Y, Z, a, cl) in enumerate(((70.5, YC + 3.6, -26.8, 1.5, 'overall'), (64.4, YC + 3.7, -26.8, -1.2, 'cloth_a'), (58, YC + 3.3, TB, 1.6, 'overall'), (54, YC + 3.6, TB, -1.6, 'vest'), (49, YC + 3.2, TB, 1.4, 'cloth_b'), (43, YC + 3.6, TB, 1.7, 'overall'),

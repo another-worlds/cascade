@@ -20,6 +20,7 @@ Both trains are shown in the new quality ([form.md](../form.md#качество-
 | [gorn-stages.jpg](gorn-stages.jpg), [gorn-flow.jpg](gorn-flow.jpg) | the yard coloured by stage, and by what runs in it |
 | [series-1-unit.jpg](series-1-unit.jpg), [series-2-oboz.jpg](series-2-oboz.jpg), [series-4-base.jpg](series-4-base.jpg), [series-5-link.jpg](series-5-link.jpg) | the series: the box, the train, the base, the station, by [series.py](../series.py); the third sheet is the town |
 | [town-hall.jpg](town-hall.jpg) | the town «Подвес» under the mine «Рудный-7», from the platform at the scales, by [town.py](../town.py) |
+| [town-bar.jpg](town-bar.jpg) | the bar «Дно» inside a tank of the first boat, the evening before the pay, by [town_bar.py](../town_bar.py) |
 | [town-cut.jpg](town-cut.jpg), [town-grow.jpg](town-grow.jpg) | the cave of the town cut open and coloured by its five stages; the same stage by stage |
 | [town-cast.jpg](town-cast.jpg) | everything that is empty under the ground as one solid: the town, the shaft and nine caves |
 | [town-caves.jpg](town-caves.jpg) | the nine caves, one picture of each, by [caves.py](../caves.py) |

@@ -155,14 +155,14 @@ def total():
     return a + b + ARTEL + CHILDREN + OLD
 
 
-PRICE, SELLS, BUYS, WAGE = {'железная': (1330, 16.7), 'титановая': (239, 31), 'медная': (6.84, 27)}, .85, 1.12, 150        # tonnes a day and credits for a tonne: the model of the world, v5
+PRICE, SUPPLY, WAGE = {'железная': (1292, 14.6, 18898), 'титановая': (245, 21.7, 5307), 'медная': (7.5, 11.1, 83)}, 390, 150        # tonnes a day, credits for a tonne, credits a day: the model of the world, v7, docs/world/places/rudny.md
 
 
 def money():
     """Credits a day: what the ore brings, what goes out, what is left to the owner."""
-    ore = {k: t * p * SELLS for k, (t, p) in PRICE.items()}
+    ore = {k: v for k, (t, p, v) in PRICE.items()}
     _, a, b = people()
-    out = {'зарплата': (a + b) * WAGE, 'еда': 1.83 * total() / 1000 * 184 * BUYS, 'детали': .275 * 400 * BUYS, 'вода': .0288 * 37.5 * BUYS}
+    out = {'зарплата': (a + b) * WAGE, 'товары, еда, детали, вода': SUPPLY}
     return ore, out, sum(ore.values()) - ore['медная'] - sum(out.values())        # the copper belongs to the artel
 
 
@@ -199,4 +199,4 @@ if __name__ == '__main__':
     q = .6 * A * math.sqrt(1.4 * 8.314 * 292 / .0298) * (2 / 2.4) ** 3
     print('дырка 10 см: до 40 кПа за', round(V / q * math.log(1.5) / 3600, 1), 'ч; в модуле 806 м3', round(806 / q * math.log(1.5) / 60, 1), 'мин')
     ore, out, rest = money()
-    print('деньги, кр/сут:', {k: round(v) for k, v in ore.items()}, '=', round(sum(ore.values())), '|', {k: round(v) for k, v in out.items()}, '| владельцу', round(rest), '| артель на человека', round(ore['медная'] / ARTEL, 1), '| осада, 3,5 суток из 18:', round(sum(ore.values()) * 3.5), 'кр')
+    print('деньги, кр/сут:', {k: round(v) for k, v in ore.items()}, '=', round(sum(ore.values())), '|', {k: round(v) for k, v in out.items()}, '| владельцу', round(rest), '| артель на человека', round(ore['медная'] / ARTEL, 1), '| день захвата, по модели: 31 555 кр')
