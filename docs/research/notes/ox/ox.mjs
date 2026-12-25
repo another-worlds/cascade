@@ -78,4 +78,8 @@ for (const [n, s] of Object.entries(nodes)) say('В-7', !s.includes('лево') 
 const drop = 1.28 - 0.34 * Math.cos(8 * Math.PI / 180), handleY = 1.03, wheelTop = 1.24;
 say('ящик', drop > handleY, `откинутый борт свисает до ${f(drop)} м, ручка ящика под платформой на ${f(handleY)} м, верх колеса на ${f(wheelTop)} м`);
 
+// 10. Three crates in a row against two leaves of the side.
+const joint = 1.465, mid = [1.45 - 0.625, 1.45 + 0.625];
+say('борт', joint < mid[0] || joint > mid[1], `стык двух створок на z ${f(joint)}, средний ящик занимает ${f(mid[0])}…${f(mid[1])}: чтобы снять его вбок, открывают обе`);
+
 console.log(out.join('\n'));
