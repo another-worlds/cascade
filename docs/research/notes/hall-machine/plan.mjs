@@ -5,7 +5,9 @@ const json = (p) => JSON.parse(readFileSync(new URL('../../../../' + p, import.m
 export const HALL = {x: [DEEP.hall[0], DEEP.hall[2]], z: [DEEP.hall[1], DEEP.hall[3]], h: DEEP.h, truss: DEEP.h - 3.4, pipes: DEEP.h - 4.1, shelf: DEEP.shelf, field: DEEP.field, bay: DEEP.bay, things: DEEP.things};
 export const PALLET = {w: PORT.pallet.w, l: PORT.pallet.l, h: PORT.pallet.h};
 export const PLACE = {
-  room: [25.33, -54.2], table: [25.33, -81.5], field: [59, -68], ramp: [59, -80.8], plate: [OWN.freight.at[0], OWN.freight.at[2]], bench: [63.6, -92.6], pod: [62.6, -65],
+  room: [25.33, -54.2], table: [25.33, -81.5], field: [59, -68], ramp: [59, -85.4], plate: [OWN.freight.at[0], OWN.freight.at[2]], bench: [63.6, -92.6], pod: [62.6, -65],
+  // From the plate to the ramp round the cart of the workshop and the corner of the ship's pallet.
+  way: [[OWN.freight.at[0], OWN.freight.at[2]], [OWN.freight.at[0], -79.6], [68.5, -79.6], [68.5, -85.4], [59, -85.4]],
   berths: OWN.vault.berths.map((x) => [x, OWN.vault.row - OWN.room.along]),
 };
 // Tonnes: the ship as the core flies it, its pallet and the rover; the module of an engine is a guess.
