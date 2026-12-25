@@ -58,8 +58,8 @@ Pillar: … Its question: … Our answer: …
 The scene: …
 
 ## The links to the world
-From: … (who asked, what they had, where they disagreed) To: … Who notices: …
-How the player sees the result: …
+From: … (who made it and when, who changed it, what it was and is for) To: …
+Who notices: … How the player sees the result: …
 
 ## What the agent decides
 You: … Alex: …
@@ -120,30 +120,29 @@ the links lead to fixed commits of the working branches.
 - The new city: [ПВ-050](https://github.com/another-worlds/cascade/blob/48d1a0f1fb8dd857cd4f2d5954ffc47f6a81dfdf/docs/research/2026-12-23-lorville-walking-path.md), our walk set beside Lorville's, with what we take, what
   we do not take and where ours is worse.
 
-## From a request (От запроса)
+## A thing has a history (У вещи есть история)
 
-**Draft, not accepted.** The thought is Alex's, 2026-12-25: «Нам нужно иметь базовый чертеж, исходящий из базовых потребностей», and
-the marking is a part of the form that grows out of it. The five points are Claude's wording.
+**Draft, not accepted.** The thought is Alex's, 2026-12-25: «у вещи есть история. То есть кем, когда она создавалась и изменялась, в
+чем ее цель была или есть для конкретной ситуации. Но мне кажется, что это и есть спрос». The four points are Claude's wording.
 
-1. Вещь начинается с запроса: кто просил, когда, где и чем располагал. Просили обычно несколько человек; запиши, в чём они не
-   сошлись и чем кончилось.
-2. Чертёж отвечает на запрос: что внутри, что по вещи течёт, с какой стороны к ней подходят. Чем ближе подходит игрок, тем подробнее.
-3. Сначала форма, метка последней. Метка говорит то, чего не сказала форма; известно, кто её поставил и кому она помогает. За деталью
-   снаружи всегда что-то стоит внутри.
-4. Вещь жила: что в ней переделали, кто и почему.
-5. Чертёж должен хоть в чём-то поспорить с тем, что уже есть: с игрой, с образцом или с расчётом. Не поспорил, значит его срисовали
-   с готовой картинки.
+1. **У вещи есть история:** кто и когда её создал, кто и как потом менял, какой была или есть её цель в конкретной ситуации. Эта цель и
+   есть спрос. Ситуация сменилась, и спрос стал другим: запиши обе. Если просили несколько человек, запиши, в чём они не сошлись.
+2. **Чертёж отвечает на эту цель:** что внутри, что по вещи течёт, с какой стороны к ней подходят. Чем ближе подходит игрок, тем подробнее.
+3. **Историю видно на самой вещи.** Сначала форма, потом чужие и заменённые детали, метка последней. Метка говорит то, чего не сказала
+   форма; известно, кто её поставил и кому она помогает. За деталью снаружи всегда что-то стоит внутри.
+4. **Чертёж хоть в чём-то спорит** с тем, что уже есть: с игрой, с образцом или с расчётом. Не поспорил, значит его срисовали с готовой
+   картинки.
 
-**How it goes with the samples.** The order is request, samples, drawing, form, marks. The request says what the thing is for, the
-samples show how others answered, the drawing is our answer. What the thing changes around itself is already part 3 of the brief.
+**How it goes with the samples.** The order is history and purpose, samples, drawing, form, marks. The history says what the thing is
+for, the samples show how others answered, the drawing is our answer. What the thing changes around itself is already part 3 of the brief.
 
 **When it is not needed:** repeats, small things, and whatever has nothing inside.
 
-**Where it is written:** the request in part 3 of the brief, the line «From»; the drawing beside the design of the thing.
+**Where it is written:** the history in part 3 of the brief, the line «From»; the drawing beside the design of the thing.
 
-**Not proven yet:** tried on one thing, [the hauler «Вол»](https://github.com/another-worlds/cascade/blob/0cad95ddc7871845f2b13f564c249da29884d262/docs/design/things/ox.md). There the drawing argued with the truck of the game nine times,
-and people who had not read the request were played by models, not by players. The reasons, and what practice says against it, are in
-[the audit of the idea](https://github.com/another-worlds/cascade/blob/0cad95ddc7871845f2b13f564c249da29884d262/docs/design/things/idea-audit.md).
+**Not proven yet:** tried on one thing, the hauler «Вол»: [the drawing](https://github.com/another-worlds/cascade/blob/d33c91f67e9ec684e971d976d9adaf74f3b10509/docs/design/things/ox.md), [the war and the two lives](https://github.com/another-worlds/cascade/blob/d33c91f67e9ec684e971d976d9adaf74f3b10509/docs/design/things/ox-war.md). There the
+drawing argued with the truck of the game nine times, and people who had not read the request were played by models, not by players. The
+reasons, and what practice says against it, are in [the audit of the idea](https://github.com/another-worlds/cascade/blob/d33c91f67e9ec684e971d976d9adaf74f3b10509/docs/design/things/idea-audit.md).
 
 ## Handing work over
 
