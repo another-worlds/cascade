@@ -133,7 +133,7 @@ function installBot() {
       const mats = {}, fire = (yaw, pitch, n) => {
         M.look(yaw, pitch); M.advance(0.1);
         for (let i = 0; i < n; i++) {
-          M.input({Mouse0: true}); live(0.07); M.input({Mouse0: false}); live(0.3);
+          M.input({Mouse0: true}); live(0.05); M.input({Mouse0: false}); live(0.3); // one round: the next comes after 0.1 s
           for (const f of W.st.facts) if (f.seq > seq) { seq = f.seq; if (f.kind === 'shot' && f.data.by === 'player') shots++; if (f.kind === 'impact') { const k = `${f.data.on}:${f.data.mat}`; mats[k] = (mats[k] ?? 0) + 1; } }
         }
       };

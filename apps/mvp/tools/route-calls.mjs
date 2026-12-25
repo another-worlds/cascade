@@ -47,7 +47,8 @@ const PARTS = {
     p.must('в кейсе одна деталь от Б-11', nests().filter((n) => /^battery\//.test(n)).length === 1 && p.money() <= was, nests());
     see(0); was = p.money(); p.press('KeyE', 0.9); p.wait(0.6);
     p.must('в кейсе все три от Б-11', nests().filter((n) => /^battery\//.test(n)).length === 3, `${nests()} / ${p.visor().join(' / ')}`);
-    see(0); p.wait(0.3); p.must('полка говорит, что всё взято', p.says(/уже в кейсе/), p.visor().join(' / '));
+    // A word of a crate that warms up may stand in the visor for its 3.5 s.
+    p.until('полка говорит, что всё взято', () => { see(0); return p.says(/уже в кейсе/); }, 5);
     told(p, 'кейс собран', /Доехать до «Вола»/);
   },
   whole(p) {

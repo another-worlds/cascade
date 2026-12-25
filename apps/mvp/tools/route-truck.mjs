@@ -63,9 +63,11 @@ const PARTS = {
     p.look(door()); for (let i = 0; i < 12 && !p.says(/E держать — выгнать водителя/); i++) { p.wait(0.25); p.look(door()); }
     p.must('визор предлагает выгнать водителя и говорит, чем это грозит', p.says(armed ? /это угроза/ : /это нападение/), p.visor().join(' / '));
     p.press('KeyE', 0.2); p.wait(0.3); p.must('короткое нажатие его не трогает', V.byId(t.id).driver === 1);
+    // A driver put out in an earlier part may still stand by his own truck: this one is new.
+    const old = new Set(p.R.calls.men.keys()), out = () => [...p.R.calls.men].find(([k]) => k.startsWith('out:') && !old.has(k))?.[1];
     p.look(door()); p.press('KeyE', armed ? 0.6 : 1.2); p.wait(0.6);
-    p.until('водитель вышел', () => V.byId(t.id).driver === 0 && [...p.R.calls.men.keys()].some((k) => k.startsWith('out:')), 4);
-    p.wait(7); const man = [...p.R.calls.men.values()][0];
+    p.until('водитель вышел', () => V.byId(t.id).driver === 0 && !!out(), 4);
+    p.wait(7); const man = out();
     p.must('он стоит рядом', gap(man.w.M.pos, V.byId(t.id).pos) < 16, gap(man.w.M.pos, V.byId(t.id).pos));
     p.must('и говорит, что думает', armed ? /всё видел/.test(says(p)) : /патруль вызову/.test(says(p)), says(p));
     p.R.refresh(); p.must('груз остался на нём', (st(p, t.id).cells ?? []).filter(Boolean).length === load && load > 0, [load, st(p, t.id).cells]);

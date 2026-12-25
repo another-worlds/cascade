@@ -368,7 +368,7 @@ await runBot('route-touch', async ({opt, log, check, shot, ev}) => {
       const s = B.aside('icework', at, 2.6); B.stand('icework', s.feet, s.look); B.H.empty(); B.wait(0.3);
       const t = () => R.st.person.world.filter((x) => x.kind === 'bottle').map((x) => ({id: x.id, ml: x.ml, tip: x.tip, l: f.toLocal(x.pos)})).filter((x) => Math.hypot(x.l[0] - at[0], x.l[2] - at[2]) < 5), before = t(), it = before.sort((a, b) => Math.abs(a.l[0] - at[0]) - Math.abs(b.l[0] - at[0]))[0];
       B.key('Digit2'); B.wait(1.2); const u = G.frameUp(g.frame), p = f.toSys(it.l); B.look(p.map((v, i) => v + u[i] * 0.08));
-      B.key('Mouse0'); B.wait(3); const after = t().find((x) => x.id === it.id); if (W.tool === 'carbine') B.key('Digit2');
+      B.key('Mouse0', 0.05); B.wait(3); const after = t().find((x) => x.id === it.id); if (W.tool === 'carbine') B.key('Digit2');
       return {it, after, feet: s.feet};
     });
     // It stands on a shelf with a wall behind: it hits that and stays there on its side.
