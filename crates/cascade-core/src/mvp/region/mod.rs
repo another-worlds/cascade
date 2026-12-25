@@ -51,6 +51,7 @@ pub mod oust;
 pub mod person;
 pub mod prison;
 pub mod roads;
+pub mod sever;
 pub mod shift;
 pub mod shops;
 pub mod squads;
@@ -93,6 +94,7 @@ pub struct Region {
     pub aid: aid::Aid,
     pub calls: calls::Calls,
     pub voice: voice::Voice,
+    pub sever: sever::Sever,
     pub life: life::Life,
     pub oust: oust::Oust,
     pub cabin: cabin::Cabin,
@@ -224,6 +226,7 @@ impl World {
         self.aid_tick(dt);
         self.calls_tick(dt);
         self.voice_tick(dt);
+        self.sever_tick();
         self.life_tick(dt);
         self.oust_tick(dt);
         self.story_tick(dt);
@@ -328,6 +331,7 @@ impl World {
             "aid": self.aid_json(),
             "calls": self.calls_json(),
             "voice": self.voice_json(),
+            "sever": self.sever_json(),
             "life": self.life_json(),
             "day": self.clock_json(),
             "cabin": self.cabin_json(),

@@ -40,6 +40,7 @@ import {createStory} from './story.mjs';
 import {createHelper} from './helper.mjs';
 import {createAid} from './aid.mjs';
 import {createCalls} from './calls.mjs';
+import {severOf, severLink} from './sever.mjs';
 import {createCrew} from './crew.mjs';
 import {createPlaceSounds} from './place-sounds.mjs';
 import {createLocks} from './locks.mjs';
@@ -181,6 +182,7 @@ export async function createRegion({core, game, view, devices, work, places, pau
   R.helper = createHelper(R);
   R.aid = createAid(R);
   R.calls = createCalls(R);
+  R.sever = severOf(R); severLink(R);
   R.crew = createCrew(R);
   await part('locks', 'Шлюзы', createLocks);
   R.air = createPlaceSounds(R);

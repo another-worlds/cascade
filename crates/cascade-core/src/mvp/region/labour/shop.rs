@@ -271,8 +271,17 @@ impl World {
         let def = self.region.labour.data.press.clone();
         let p = self.region.labour.presses[i].clone();
         let prog = &def.programs[p.program];
-        let ok = b.off.abs() <= prog.off && b.skew.abs() <= prog.skew;
         let node = self.node_of_place(&p.place).unwrap_or_default();
+        if prog.hangs > 0 {
+            // Not a word: it is hung up, and every machine works at it till the stand.
+            self.grams_to_net(&node, "metal", b.g - def.part_g, "обрезь с пресса");
+            let hook = self.sever_hang(&node, b.off, def.part_g, prog.hangs);
+            let q = &mut self.region.labour.presses[i];
+            q.count += 1;
+            q.last = json!({"n": q.count, "ok": true, "hung": hook, "off": b.off, "skew": b.skew, "name": prog.name, "pay": 0});
+            return;
+        }
+        let ok = b.off.abs() <= prog.off && b.skew.abs() <= prog.skew;
         let part = if ok { def.part_g } else { 0 };
         if ok {
             self.grams_to_net(&node, "parts", part, "деталь с пресса");

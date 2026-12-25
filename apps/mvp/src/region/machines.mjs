@@ -354,12 +354,14 @@ const styles = {
   },
   // ----- the workshop
   press(B, s, K) {
+    // `back`: its mouth looks north, what is on the front goes to the other side.
+    const S = (u, v) => (s.back ? [s.min[2] + s.max[2] - v, s.min[2] + s.max[2] - u] : [u, v]);
     const T = B.T, [x0, y0, z0] = s.min, [x1, y1, z1] = s.max, cx = (x0 + x1) / 2, w = 1.15, y = y1 - y0;
     K.set({c: T.accent2 ?? 0x3d5a72, r: 0.42, m: 0.3, p: PAT.panel, q: 1}); for (const [a, b] of [[x0, x0 + w], [x1 - w, x1]]) K.box([a, y0, z0], [b, y0 + y * 0.72, z1], {bevel: 0.08, step: 2}); K.box([x0 - 0.12, y0 + y * 0.72, z0 - 0.12], [x1 + 0.12, y1, z1 + 0.12], {bevel: 0.1, step: 2, faces: 'NSEWTB'});
-    K.set({c: T.trim, r: 0.5, m: 0.4}).box([x0 + w, y0, z0 + 0.4], [x1 - w, y0 + 0.62, z1 + 0.05], {bevel: 0.05}); K.set({c: T.steel, r: 0.3, m: 0.8}).box([x0 + w + 0.1, y0 + 0.62, z0 + 0.6], [x1 - w - 0.1, y0 + 0.78, z1 - 0.1], {bevel: 0.02});
-    K.set({c: T.second, r: 0.5, p: PAT.hazard}).box([x0 + w, y0 + 0.3, z1 + 0.05], [x1 - w, y0 + 0.5, z1 + 0.07]); K.set({c: T.accent, r: 0.45}).box([x0 - 0.14, y0 + y * 0.78, z0 - 0.14], [x1 + 0.14, y0 + y * 0.82, z1 + 0.14]);
-    K.set({c: 0xfff0d0, g: 2.4}).box([x0 + w + 0.1, y0 + y * 0.715, z1 - 0.5], [x1 - w - 0.1, y0 + y * 0.72, z1 - 0.3], {faces: 'B'}); K.set({c: T.steel, r: 0.4, m: 0.6}); for (const q of [-0.8, 0, 0.8]) K.cyl([cx + q, y1, (z0 + z1) / 2], [cx + q, y1 + 0.7, (z0 + z1) / 2], 0.34, 0.34, 18);
-    K.word(`ПРЕСС ${s.n ?? 1}`, {pos: [cx, y0 + y * 0.9, z1 + 0.13], facing: 'S', h: 0.7, color: '#ffffff', glow: 0.9, px: 128});
+    K.set({c: T.trim, r: 0.5, m: 0.4}).box([x0 + w, y0, S(z0 + 0.4, z1 + 0.05)[0]], [x1 - w, y0 + 0.62, S(z0 + 0.4, z1 + 0.05)[1]], {bevel: 0.05}); K.set({c: T.steel, r: 0.3, m: 0.8}).box([x0 + w + 0.1, y0 + 0.62, S(z0 + 0.6, z1 - 0.1)[0]], [x1 - w - 0.1, y0 + 0.78, S(z0 + 0.6, z1 - 0.1)[1]], {bevel: 0.02});
+    K.set({c: T.second, r: 0.5, p: PAT.hazard}).box([x0 + w, y0 + 0.3, S(z1 + 0.05, z1 + 0.07)[0]], [x1 - w, y0 + 0.5, S(z1 + 0.05, z1 + 0.07)[1]], {faces: 'NSEWT'}); K.set({c: T.accent, r: 0.45}).box([x0 - 0.14, y0 + y * 0.78, z0 - 0.14], [x1 + 0.14, y0 + y * 0.82, z1 + 0.14]);
+    K.set({c: 0xfff0d0, g: 2.4}).box([x0 + w + 0.1, y0 + y * 0.715, S(z1 - 0.5, z1 - 0.3)[0]], [x1 - w - 0.1, y0 + y * 0.72, S(z1 - 0.5, z1 - 0.3)[1]], {faces: 'B'}); K.set({c: T.steel, r: 0.4, m: 0.6}); for (const q of [-0.8, 0, 0.8]) K.cyl([cx + q, y1, (z0 + z1) / 2], [cx + q, y1 + 0.7, (z0 + z1) / 2], 0.34, 0.34, 18);
+    K.word(`ПРЕСС ${s.n ?? 1}`, {pos: [cx, y0 + y * 0.9, s.back ? z0 - 0.13 : z1 + 0.13], facing: s.back ? 'N' : 'S', h: 0.7, color: '#ffffff', glow: 0.9, px: 128});
     const up = y0 + 2.4, m = mover(B, `ram_${s.n ?? 1}`, (k) => { k.set({c: T.steel, r: 0.32, m: 0.75}).box([-(x1 - x0) / 2 + w + 0.06, 0, -1.9], [(x1 - x0) / 2 - w - 0.06, 1.1, 1.7], {bevel: 0.05, faces: 'NSEWTB'}); k.set({c: T.trim, r: 0.5, m: 0.4}).box([-0.8, -0.35, -1.2], [0.8, 0, 1.2], {bevel: 0.04, faces: 'NSEWTB'}); for (const q of [-0.7, 0.7]) k.set({c: 0xcfd5da, r: 0.18, m: 0.95}).cyl([q, 1.1, 0], [q, 4, 0], 0.22, 0.22, 16); }, {lit: 0.32, inside: true});
     m.position.set(cx, up, (z0 + z1) / 2);
     if (s.n === 2) { let t = 0; B.K.moving.push((dt) => { if (B.near > 60) return; t = (t + dt) % 6; m.position.y = up - (t < 0.5 ? smooth(t / 0.5) : t < 1 ? 1 : 1 - smooth((t - 1) / 2)) * 1.25; }); }
@@ -553,7 +555,7 @@ const themes = {
   icework: {accent: 0x2fa3c4, accent2: 0x2f7f9c, second: 0xf2c230, shell: 0xa7b1b8, seat: 0x2fa3c4, blanket: 0x3f6f84, line: 0xe6f6ff, aisles: {pump_hall: [[-50.4, -15.2, -22, -13.6]]}, bay: [0.88, 0.96, 1], rooms: {pump_hall: {level: 0.46}}},
   smelter: {accent: 0xd9532a, second: 0xf2b630, shell: 0x8d949b, shell2: 0x62696f, accent2: 0x7a4a34, seat: 0xd9532a, blanket: 0x7a4438, aisles: {melt_hall: [[-44, -15.6, 27, -13.2], [20.8, -48, 23.2, -21]]},
     wash: 0.62, rooms: {melt_hall: {level: 0.3, amb: 0.26, colors: {wall: 0x8f959b, wall2: 0x6f767c, floor: 0x4b5055}, extra: heat([[[-30, 2.4, -31.5], 9, 22], [[-4, 2.4, -31.5], 9, 22], [[-30, 2.6, -25], 3.2, 12], [[-4, 2.6, -25], 3.2, 12], [[-24, 1.8, -18.3], 3, 10], [[-16, 1.8, -18.3], 2.8, 10], [[-8, 1.8, -18.3], 2.3, 10], [[0, 1.8, -18.3], 1.7, 9]])}}},
-  works: {accent: 0xf0a52a, second: 0xf2c230, shell: 0xa2a9b0, accent2: 0x3d5a72, rack: 0x3d5a72, seat: 0x3d5a72, blanket: 0x4e6377, wash: 0.55, aisles: {machine_hall: [[-20, -22.6, 33.4, -20.6], [-5, -42.4, 33.4, -40.4]]}, rooms: {machine_hall: {level: 0.46}, fitters: {level: 0.62}}},
+  works: {accent: 0xf0a52a, second: 0xf2c230, shell: 0xa2a9b0, accent2: 0x3d5a72, rack: 0x3d5a72, seat: 0x3d5a72, blanket: 0x4e6377, wash: 0.55, rooms: {machine_hall: {level: 0.36}, fitters: {level: 0.62}}},
   farm: {accent: 0x5fa84a, second: 0xf2c230, shell: 0xb1b8ae, shell2: 0x848d84, trim: 0x2c352f, seat: 0x5fa84a, blanket: 0x6a8f5a, lamp: [1, 0.94, 0.82], accent2: 0x3f9fd0, wash: 0.55, roomKinds: {vault: {skip: true, level: 0.62, amb: 0.42, lamps: grow, ao: 0.1, sun: true}}},
   settlement: {accent: 0xe8752a, second: 0xf2c230, shell: 0xb7aa94, shell2: 0x8d8372, pool: 0.45},
   outpost: {accent: 0xe8752a, second: 0xf2c230, shell: 0xb7aa94, shell2: 0x8d8372},

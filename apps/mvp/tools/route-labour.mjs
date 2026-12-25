@@ -205,5 +205,26 @@ await runBot('route-labour', async ({opt, log, check, shot, ev}) => {
     log('the press', p);
     check('a straight blank becomes a good part', p.last?.ok && p.made === 1 && p.job?.have === 1, p);
     await shot('press');
+    // The hub: the press says nothing of it, the stand does. Once nine millimetres aside, once straight.
+    const h = await ev(() => {
+      const B = __bot, M = B.M, R = B.R, W = R.labour.handPress, near = (id, i) => { const q = W.point(id, i); if (!q) throw new Error(`nothing for ${id} at the press: ${JSON.stringify(M.visorLines())}`); B.look(q); };
+      const out = {said: []}, cash = () => { R.refresh(); return R.W.st.wallet; };
+      for (let i = 0; i < 80 && (W.X.st.phase !== 0 || W.X.st.guard); i++) { M.advance(0.1); R.refresh(); }
+      const make = (want) => {
+        B.walk([[3.1, -22.35]]); M.advance(0.3); near('prog', 3); B.key('KeyE'); M.advance(0.6); R.refresh(); if (W.X.st.program !== 3) throw new Error(`the die of the hub is not chosen: ${JSON.stringify(M.visorLines())}`); B.walk([[4.9, -21.6]]); M.advance(0.3);
+        near('rack'); B.key('KeyE'); M.advance(1.4); near('die'); B.key('KeyE'); M.advance(1.4); near('blank'); M.input({KeyE: true}); M.advance(0.15);
+        const t0 = B.g.t; while (Math.abs(W.X.off - want) > 0.8 && B.g.t - t0 < 6) { M.input({dx: W.X.off > want ? -2 : 2}); M.advance(0.05); }
+        M.input({KeyE: false}); M.advance(0.3); near('guard'); B.key('KeyE'); M.advance(1.6); const n = W.X.st.count ?? W.X.st.last?.n ?? 0, was = cash();
+        M.input({KeyQ: true, KeyE: true}); const t1 = B.g.t; while ((W.X.st.last?.n ?? 0) === (n || 0) && B.g.t - t1 < 12) M.advance(0.1); M.input({KeyQ: false, KeyE: false}); M.advance(2.5); R.refresh();
+        return {last: W.X.st.last, paid: cash() - was, mine: R.st.sever.mine.map((q) => q.n)};
+      };
+      out.bad = make(9); out.good = make(0); const was = cash(), first = out.bad.last?.hung, second = out.good.last?.hung;
+      const wait = (n) => { const t = B.g.t; while (R.st.sever.last?.n !== n && B.g.t - t < 620) { M.advance(1, {dt: 1 / 20}); R.refresh(); } return {...R.st.sever.last, s: Math.round(B.g.t - t)}; };
+      out.v1 = wait(first); out.pay1 = cash() - was; out.v2 = wait(second); out.pay2 = cash() - was;
+      return out;
+    });
+    log('the hub', h);
+    check('the press is silent about a hub and hangs it on the chain', Number.isInteger(h.bad.last?.hung) && h.bad.paid === 0 && h.good.last?.hung > h.bad.last.hung && h.good.paid === 0, h);
+    check('what was laid nine millimetres aside is found out at the stand, the straight one is paid there', h.v1.ok === false && Math.abs(h.v1.off - 9) < 1.2 && h.pay1 === 0 && h.v2.ok === true && h.pay2 === 9, h);
   }
 });

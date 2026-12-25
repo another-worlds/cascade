@@ -1372,7 +1372,10 @@ impl World {
         self.region.person.things.retain(|t| !ids.contains(&t.id));
         // A loaded one near the garage: the roads go on until one comes by.
         let near = |w: &World, t: &super::net::NetTruck| {
-            let g = w.places.get("garage").map(|g| w.region.geo.xz(g.frame.origin));
+            let g = w
+                .places
+                .get("garage")
+                .map(|g| w.region.geo.xz(g.frame.origin));
             t.units > 0 && g.is_some_and(|g| gap(w.fleet_at(t.idx).0, g) < 2_200.0)
         };
         for _ in 0..1_600 {

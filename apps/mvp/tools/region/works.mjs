@@ -33,30 +33,53 @@ export function build() {
   ]);
   P.sign('МЕХЦЕХ «СЕВЕР»', [6, 11.6, -11.9], 'S', 24, 2.2, {big: true});
 
-  // ----- presses
-  for (const [i, x] of [-13, -3].entries()) {
-    P.solid('machine', [x - 3.2, 0, -52], [x + 3.2, 0.5, -45.4], {id: `press_${i + 1}_base`, style: 'plinth'});
-    P.solid('machine', [x - 2.6, 0.5, -51.4], [x + 2.6, 7.4, -46], {id: `press_${i + 1}`, style: 'press', n: i + 1});
+  // ----- the hall by groups of one work (docs/design/workshop-sever of the art session, 2026-12-26): one thing goes round on a
+  // chain from the bar to the stand; the bodies and the chain are drawn by src/region/sever.mjs
+  const S1 = (id, style, min, max, group, o = {}) => P.solid('machine', min, max, {id, style, ...(group ? {group} : {}), ...o});
+  S1('sever_bars', 'sv_bars', [25, 0, -17.4], [31.5, 2.6, -14.4], 'bar', {yaw: 0});
+  S1('sever_saw', 'sv_saw', [20, 0, -17.6], [23, 1.9, -15], 'bar', {yaw: 0});
+  S1('sever_heater', 'sv_heater', [11.5, 0, -17.6], [17, 2.1, -15.2], 'heat', {yaw: 0});
+  for (const [i, x] of [4.6, -5.4].entries()) {
+    P.solid('machine', [x - 3, 0, -20.3], [x + 3, 0.5, -14.4], {id: `press_${i + 1}_base`, style: 'plinth'});
+    P.solid('machine', [x - 2.6, 0.5, -20.2], [x + 2.6, 7.4, -14.8], {id: `press_${i + 1}`, style: 'press', n: i + 1, back: true, group: 'heat'});
   }
-  P.solid('console', [-11.9, 0, -44.2], [-10.3, 1.05, -43.5], {id: 'press_desk', style: 'desk', yaw: 180});
-  P.spot('machine', 'works_press', [-11.1, 0, -43.8], {machine: 'works_press', type: 'press', panel: [-11.1, 1.2, -43.7], yaw: 180, in: [-14.6, 1, -45.2], out: [-8.6, 1, -45.2], name: 'Пресс 1'});
-  P.spot('intake', 'press_in', [-14.6, 1, -45.2], {goods: ['metal', 'ore_cu'], yaw: 180, machine: 'works_press', name: 'Заготовки'});
-  P.table('press_out', -8, -43.8, [1.8, 1], {h: 0.85, style: 'steel', name: 'Детали', things: [['part', -0.5, 0.1], ['part', 0.1, -0.15], ['part', 0.55, 0.15]]});
-  // ----- the assembly line with arms, the battery line
-  P.solid('belt', [-17, 0, -36.6], [28, 0.85, -35], {id: 'assembly', style: 'belt', dir: 'E', load: 'modules'});
-  for (let i = 0; i < 5; i++) {
-    P.solid('arm', [-12 + i * 8.6, 0, -39], [-10.8 + i * 8.6, 1.1, -37.8], {id: `arm_${i + 1}`, style: 'armbase'});
-    P.deco('arm', {id: `arm_${i + 1}`, pos: [-11.4 + i * 8.6, 1.1, -38.4], to: [-11.4 + i * 8.6, 0.95, -35.8], phase: i * 1.3});
-  }
-  P.solid('belt', [-17, 0, -26], [18, 0.85, -24.6], {id: 'battery_line', style: 'belt', dir: 'E', load: 'cells'});
-  P.solid('machine', [-20.6, 0, -27.4], [-17, 3, -23.2], {id: 'cell_oven', style: 'oven'});
-  P.solid('machine', [18, 0, -27.4], [22, 2.6, -23.2], {id: 'cell_packer', style: 'oven'});
-  P.crates('shop_stock', 26, -20, 4, 3, 2, ['metal', 'alloy', 'parts'], {seed: 5});
-  P.solid('rack', [10, 0, -60.4], [32, 6.4, -58.2], {id: 'shop_rack', style: 'rack', seed: 8, levels: 3, bay: 2.75, along: 'x'});
+  P.solid('console', [2.1, 0, -21.55], [3.5, 1.05, -20.9], {id: 'press_desk', style: 'desk', yaw: 0});
+  P.spot('machine', 'works_press', [2.9, 0, -21.3], {machine: 'works_press', type: 'press', panel: [2.9, 1.2, -21.4], yaw: 0, in: [6.2, 1, -20.6], out: [0.3, 1, -20.6], name: 'Пресс 1'});
+  P.spot('intake', 'press_in', [6.2, 1, -20.6], {goods: ['metal', 'ore_cu'], yaw: 0, machine: 'works_press', name: 'Заготовки'});
+  P.table('press_out', -0.6, -21.2, [1.6, 0.9], {h: 0.85, style: 'steel', name: 'Детали', things: [['part', -0.5, 0.1], ['part', 0.1, -0.15], ['part', 0.55, 0.15]]});
+  S1('sever_cool', 'sv_cool', [-20.2, 0, -19.6], [-11, 1.5, -15], 'cool', {yaw: 0});
+  S1('sever_lathe_1', 'sv_lathe', [-20.4, 0, -25.6], [-17.4, 2.1, -20.6], 'chip', {yaw: 270, n: 1});
+  S1('sever_lathe_2', 'sv_lathe', [-20.4, 0, -32.2], [-17.4, 2.1, -27.2], 'chip', {yaw: 270, n: 2});
+  S1('sever_borer', 'sv_borer', [-20.4, 0, -38.2], [-17.2, 3.1, -34.6], 'chip', {yaw: 270});
+  S1('sever_harden', 'sv_harden', [-20.2, 0, -46], [-16.8, 2.9, -42.4], 'tint', {yaw: 270});
+  S1('sever_grinder', 'sv_grinder', [-13.6, 0, -46.2], [-10, 2.2, -43.4], 'tint', {yaw: 180});
+  S1('sever_winder_1', 'sv_winder', [-7, 0, -46.2], [-3.6, 1.9, -43.4], 'wire', {yaw: 180, n: 1});
+  S1('sever_winder_2', 'sv_winder', [-1.8, 0, -46.2], [1.6, 1.9, -43.4], 'wire', {yaw: 180, n: 2});
+  S1('sever_coils', 'sv_coils', [-7, 0, -49.2], [1.6, 2.2, -48.1], 'wire', {yaw: 180});
+  S1('sever_table_l', 'sv_table', [6, 0, -47.4], [7.2, 0.95, -43.2], 'hand', {yaw: 180, part: 'l'});
+  S1('sever_table', 'sv_table', [7.2, 0, -47.4], [13.8, 0.95, -46.2], 'hand', {yaw: 180, part: 'm'});
+  S1('sever_table_r', 'sv_table', [13.8, 0, -47.4], [15, 0.95, -43.2], 'hand', {yaw: 180, part: 'r'});
+  S1('sever_stand', 'sv_stand', [19.6, 0, -47], [25, 3.3, -43.2], 'spin', {yaw: 180});
+  S1('sever_shelf', 'sv_shelf', [31, 0, -38.6], [33.4, 3, -32.6], 'spin', {yaw: 90});
+  // The battery line behind its low wall, the rounds behind a thick one with one door.
+  P.solid('belt', [-17, 0, -56.2], [5, 0.85, -54.8], {id: 'battery_line', style: 'belt', dir: 'E', load: 'cells'});
+  P.solid('machine', [-20.6, 0, -57.6], [-17, 3, -53.4], {id: 'cell_oven', style: 'oven'});
+  P.solid('machine', [5, 0, -57.6], [9, 2.6, -53.4], {id: 'cell_packer', style: 'oven'});
+  P.table('ammo_table', 22, -56.2, [8, 1.6], {h: 0.95, style: 'steel', name: 'Снаряжение'});
+  P.solid('rack', [28, 0, -60.6], [33, 2.4, -58.8], {id: 'ammo_rack', style: 'rack', seed: 8, levels: 1, bay: 2.5, along: 'x'});
+  for (const [i, [min, max]] of [[[-21, 0, -50.2], [10.4, 2.6, -49.9]], [[13, 0, -61], [13.5, 5, -49.9]], [[13.5, 0, -50.2], [24, 5, -49.7]], [[26.2, 0, -50.2], [34, 5, -49.7]]].entries()) P.solid('wall', min, max, {id: `sever_wall_${i + 1}`, style: 'sv_wall'});
+  // Along the hot stretch nobody passes under the chain.
+  P.solid('rail', [-11.4, 0, -24.3], [17.4, 1.08, -24.2], {id: 'sever_rail', style: 'sv_rail'});
+  // The middle: the master's deck, the slab of what was spoilt, the dies, the tools, the bench of modules.
+  S1('sever_master', 'sv_master', [7, 0, -35], [14, 0.18, -30.6], null, {yaw: 0});
+  S1('sever_misfits', 'sv_misfits', [-3.6, 0, -32.8], [2.4, 0.9, -31.6], null, {yaw: 180});
+  P.solid('rack', [-10.6, 0, -30.4], [-5.8, 2.2, -28.4], {id: 'sever_dies', style: 'sv_dies', yaw: 0});
+  P.solid('rack', [18.6, 0, -30.6], [23.4, 2.4, -28.8], {id: 'sever_tools', style: 'sv_tools', yaw: 0});
+  S1('sever_mods', 'sv_table', [17, 0, -36.4], [24, 0.95, -34.6], 'mods', {yaw: 180, part: 'mods'});
   P.deco('bridgecrane', {id: 'shop_crane', x: [-21, 34], z: [-60, -14], y: 9.6});
-  P.npc('works_presser', -7.2, -42.2, 20, 'work', 'штамповщик', 'Глеб Орт');
-  P.npc('works_assembler', 9.2, -33.8, 0, 'work', 'сборщица', 'Нина Флор');
-  P.npc('works_battery', 1.4, -23.4, 0, 'tablet', 'мастер батарей', 'Хуан Ро');
+  P.npc('works_presser', -5.4, -21.5, 180, 'work', 'штамповщик', 'Глеб Орт');
+  P.npc('works_assembler', 10.5, -45.2, 0, 'work', 'сборщица', 'Нина Флор');
+  P.npc('works_battery', -6, -53.7, 0, 'tablet', 'мастер батарей', 'Хуан Ро');
 
   // ----- the fitters' room: the big bench on the east wall
   P.spot('bench', 'works_bench', [69, 0, -45], {yaw: 90, size: [4, 2.2], name: 'Большой верстак'});

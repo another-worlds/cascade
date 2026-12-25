@@ -363,7 +363,7 @@ fn a_shift_melt_moves_the_shops_grams_and_pays() {
 #[test]
 fn the_press_makes_six_parts_and_scrap_of_a_crooked_blank() {
     let mut w = World::new(1);
-    let eye = at(&w, "works", [-13.0, 1.7, -44.0]);
+    let eye = at(&w, "works", [4.6, 1.7, -21.6]);
     stand(&mut w, eye);
     w.labour_setup("story_forge", "press").unwrap().unwrap();
     let sum = |w: &World| {
@@ -415,7 +415,7 @@ fn the_press_makes_six_parts_and_scrap_of_a_crooked_blank() {
 #[test]
 fn a_blank_comes_off_the_die_with_every_gram() {
     let mut w = World::new(1);
-    let eye = at(&w, "works", [-13.0, 1.7, -44.0]);
+    let eye = at(&w, "works", [4.6, 1.7, -21.6]);
     stand(&mut w, eye);
     w.labour_setup("story_forge", "press").unwrap().unwrap();
     let base = json!({"kind": "labour_press", "place": "works", "spot": "works_press"});

@@ -137,6 +137,10 @@ pub struct ProgramDef {
     pub off: f64,
     pub skew: f64,
     pub quality: i64,
+    /// The press says nothing of it: it goes onto the chain, the stand decides
+    /// (sever.rs), and pays so much.
+    #[serde(default)]
+    pub hangs: i64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]

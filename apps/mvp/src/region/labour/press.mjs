@@ -5,7 +5,8 @@
 // core keeps the metal, the ram and the count (region/labour/shop.rs); the
 // big frame of the press and its ram are the place's own (machines.mjs).
 import * as THREE from 'three';
-import {add, dist, clamp} from '../../game/math.mjs';
+import {add, dist, clamp, qmul} from '../../game/math.mjs';
+import {makeFrame} from '../../game/frames.mjs';
 import {thingMesh} from '../things.mjs';
 import {Build, M, lamp, Screen, plate, rng} from './kit.mjs';
 
@@ -27,6 +28,8 @@ function partGeometry(id) {
     const n = 18, R0 = 0.088, R1 = 0.108;
     for (let i = 0; i < n; i++) for (const [k, r] of [[0, R0], [0.18, R0], [0.32, R1], [0.62, R1], [0.78, R0]]) { const a = (i + k) / n * Math.PI * 2; const p = [Math.cos(a) * r, Math.sin(a) * r]; if (i === 0 && k === 0) s.moveTo(...p); else s.lineTo(...p); }
     s.closePath(); hole(0, 0, 0.028, 28); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; hole(Math.cos(a) * 0.057, Math.sin(a) * 0.057, 0.014); }
+  } else if (id === 'hub') {
+    s.absarc(0, 0, 0.108, 0, Math.PI * 2, false); hole(0, 0, 0.076, 40);
   } else if (id === 'flange') {
     s.absarc(0, 0, 0.104, 0, Math.PI * 2, false); hole(0, 0, 0.044, 32); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; hole(Math.cos(a) * 0.076, Math.sin(a) * 0.076, 0.0095); }
   } else {
@@ -34,7 +37,7 @@ function partGeometry(id) {
     s.moveTo(-w + r, -h); s.lineTo(w - r, -h); s.quadraticCurveTo(w, -h, w, -h + r); s.lineTo(w, h - r); s.quadraticCurveTo(w, h, w - r, h); s.lineTo(-w + r, h); s.quadraticCurveTo(-w, h, -w, h - r); s.lineTo(-w, -h + r); s.quadraticCurveTo(-w, -h, -w + r, -h);
     for (const x of [-0.085, 0.085]) for (const y of [-0.045, 0.045]) hole(x, y, 0.0105); hole(0, 0, 0.032, 28);
   }
-  const g = new THREE.ExtrudeGeometry(s, {depth: id === 'flange' ? 0.022 : 0.014, bevelEnabled: true, bevelSize: 0.0035, bevelThickness: 0.0035, bevelSegments: 2, curveSegments: 40});
+  const g = new THREE.ExtrudeGeometry(s, {depth: id === 'hub' ? 0.05 : id === 'flange' ? 0.022 : 0.014, bevelEnabled: true, bevelSize: 0.0035, bevelThickness: 0.0035, bevelSegments: 2, curveSegments: 40});
   g.rotateX(-Math.PI / 2); g.translate(0, 0.0035, 0);
   return g;
 }
@@ -47,10 +50,12 @@ export function createPress(R, L) {
   const f = R.frameOf(s.place);
   // The mouth: the middle of the press the spot belongs to.
   const solid = R.places[s.place].solids.filter((q) => (q.style ?? q.kind) === 'press').sort((a, b) => Math.abs((a.min[0] + a.max[0]) / 2 - s.spot.pos[0]) - Math.abs((b.min[0] + b.max[0]) / 2 - s.spot.pos[0]))[0];
-  const P0 = [(solid.min[0] + solid.max[0]) / 2, 0, solid.max[2]];
-  const sysOf = (p) => f.toSys(add(P0, p));
+  // A press whose mouth looks the other way (`back`): all of it stands turned half round, in a frame of its own.
+  const back = !!solid.back, P0 = [(solid.min[0] + solid.max[0]) / 2, 0, back ? solid.min[2] : solid.max[2]];
+  const F = makeFrame(`${s.place}:press`, 'local', f.toSys(P0), back ? qmul(f.q, [0, 0, 1, 0]) : f.q);
+  const sysOf = (p) => F.toSys(p), round = (x, z) => (back ? [-x, -z] : [x, z]);
   const say = (extra) => JSON.parse(core.act(JSON.stringify({kind: 'labour_press', actor_pos: game.eyeWorld(), place: s.place, spot: s.spot.id, ...extra})));
-  const root = new THREE.Group(); root.name = 'hand-press'; root.position.set(...P0);
+  const root = new THREE.Group(); root.name = 'hand-press'; root.position.set(...P0); if (back) root.rotation.y = Math.PI;
   const G = view.built[s.place]?.group; (G?.children.find((c) => c.name === 'detail') ?? G ?? view.scene).add(root);
   const shell = M.shell(), gra = M.graphite(), dark = M.dark(), steel = M.steel(), org = M.orange(), br = M.brushed(), yel = M.yellow(), brass = M.brass(), rub = M.rubber();
   const blankMat = new THREE.MeshStandardMaterial({color: 0xaeb7bf, roughness: 0.3, metalness: 0.88});
@@ -115,7 +120,7 @@ export function createPress(R, L) {
   const face = (x, z = 0, h = 0) => { const a = HINGE.back + z, u = Y - HINGE.y + h; return [x, HINGE.y + u * Math.cos(TILT) - a * Math.sin(TILT), OUT - HINGE.back + u * Math.sin(TILT) + a * Math.cos(TILT)]; };
   const TQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), TILT), YQ = new THREE.Quaternion(), UP3 = new THREE.Vector3(0, 1, 0);
   /** How a blank lies on it, turned by the skew. */
-  const lies = (skew) => L.turn(f).multiply(TQ).multiply(YQ.setFromAxisAngle(UP3, -skew * Math.PI / 180));
+  const lies = (skew) => L.turn(F).multiply(TQ).multiply(YQ.setFromAxisAngle(UP3, -skew * Math.PI / 180));
   // The laser cross and the frame of the place, on the die.
   const laser = lamp(0xff3b30, 1.8), okL = lamp(0x5fe08a, 1.6);
   const cross = new THREE.Group(); cross.position.y = Y + 0.0145; table.add(cross);
@@ -158,21 +163,22 @@ export function createPress(R, L) {
   const screen = new Screen(720, 480, 0.67, 0.4467); screen.mesh.position.z = 0.0005; panel.add(screen.mesh);
   // On the desk: the shift's count and three keys, one a program.
   const deskS = R.places[s.place].solids.find((q) => /press_desk/.test(q.id)) ?? {min: [s.spot.pos[0] - 0.8, 0, s.spot.pos[2] - 0.4], max: [s.spot.pos[0] + 0.8, 1.05, s.spot.pos[2] + 0.3]};
-  const desk = new THREE.Group(); desk.position.set((deskS.min[0] + deskS.max[0]) / 2 - P0[0], deskS.max[1], (deskS.min[2] + deskS.max[2]) / 2 - P0[2]); root.add(desk);
+  const desk = new THREE.Group(); { const [dx, dz] = round((deskS.min[0] + deskS.max[0]) / 2 - P0[0], (deskS.min[2] + deskS.max[2]) / 2 - P0[2]); desk.position.set(dx, deskS.max[1], dz); } root.add(desk);
   const keys = [];
   b = new Build();
   b.box(gra, [1.5, 0.06, 0.5], [0, 0.07, 0.03], [0.24, 0, 0], 0.018, 3); b.box(shell, [1.54, 0.03, 0.04], [0, 0.015, 0.275], [0.24, 0, 0], 0.012, 2);
   b.box(gra, [1.0, 0.56, 0.05], [0, 0.5, -0.24], [-0.16, 0, 0], 0.02, 3); b.box(shell, [1.03, 0.03, 0.065], [0, 0.785, -0.286], [-0.16, 0, 0], 0.012, 2); for (const x of [-0.36, 0.36]) b.box(gra, [0.05, 0.3, 0.05], [x, 0.2, -0.2], [-0.16, 0, 0], 0.012, 2);
-  for (let i = 0; i < 3; i++) b.box(dark, [0.36, 0.012, 0.26], [(i - 1) * 0.45, 0.1, 0.035], [0.24, 0, 0], 0.005, 1);
+  const N = def.programs.length, KEY = N > 3 ? 0.36 : 0.45, keyX = (i) => (i - (N - 1) / 2) * KEY;
+  for (let i = 0; i < N; i++) b.box(dark, [KEY - 0.05, 0.012, 0.26], [keyX(i), 0.1, 0.035], [0.24, 0, 0], 0.005, 1);
   b.into(desk, {name: 'press:desk'});
   const deskScreen = new Screen(880, 480, 0.94, 0.5127); deskScreen.mesh.position.set(0, 0.503, -0.2125); deskScreen.mesh.rotation.x = -0.16; desk.add(deskScreen.mesh);
   const partGeo = def.programs.map((p) => partGeometry(p.id));
   def.programs.forEach((p, i) => {
-    const k = new THREE.Group(); k.position.set((i - 1) * 0.45, 0.112, 0.035); k.rotation.x = 0.24; desk.add(k);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.022, 0.23), new THREE.MeshStandardMaterial({color: 0x39424b, roughness: 0.5, emissive: 0xe8752a, emissiveIntensity: 0})); base.position.y = 0.006; base.castShadow = true; k.add(base);
-    const m = new THREE.Mesh(partGeo[i], partMat); m.scale.setScalar(0.72); m.position.set(0, 0.018, -0.022); m.castShadow = true; k.add(m);
-    const t = plate(p.name, 0.29, 0.046, {fg: '#eef4f7', size: 0.82, w: 420}); t.rotation.x = -Math.PI / 2; t.position.set(0, 0.0178, 0.087); k.add(t);
-    keys.push({k, base, p: [desk.position.x + (i - 1) * 0.45, desk.position.y + 0.13, desk.position.z + 0.035]});
+    const k = new THREE.Group(); k.position.set(keyX(i), 0.112, 0.035); k.rotation.x = 0.24; desk.add(k);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(KEY - 0.08, 0.022, 0.23), new THREE.MeshStandardMaterial({color: 0x39424b, roughness: 0.5, emissive: 0xe8752a, emissiveIntensity: 0})); base.position.y = 0.006; base.castShadow = true; k.add(base);
+    const m = new THREE.Mesh(partGeo[i], partMat); m.scale.setScalar(N > 3 ? 0.62 : 0.72); m.position.set(0, 0.018, -0.022); m.castShadow = true; k.add(m);
+    const t = plate(p.name, KEY - 0.1, 0.046, {fg: '#eef4f7', size: 0.82, w: 420}); t.rotation.x = -Math.PI / 2; t.position.set(0, 0.0178, 0.087); k.add(t);
+    keys.push({k, base, p: [desk.position.x + keyX(i), desk.position.y + 0.13, desk.position.z + 0.035]});
   });
 
   // ---- the parts: one that slides down the chute, and those that lie in the bins
@@ -185,7 +191,7 @@ export function createPress(R, L) {
     if (fr !== f) return null;
     const out = [];
     for (const [a, c] of [[[-0.95, 0, 0.02], [0.95, 2.6, 0.2]], [[-0.64, 0, 0.62], [0.64, 1.06, 0.82]], [[RACK[0] - 0.22, 0, RACK[2] - 0.2], [RACK[0] + 0.22, 1.05, RACK[2] + 0.18]], [[BINS[0] - 0.22, 0, BINS[2] - 0.2], [BINS[0] + 0.66, 0.62, BINS[2] + 0.2]]]) {
-      const min = add(P0, a), max = add(P0, c);
+      const p = round(a[0], a[2]), q = round(c[0], c[2]), min = [P0[0] + Math.min(p[0], q[0]), a[1], P0[2] + Math.min(p[1], q[1])], max = [P0[0] + Math.max(p[0], q[0]), c[1], P0[2] + Math.max(p[1], q[1])];
       if (max[0] > x0 && min[0] < x1 && max[2] > z0 && min[2] < z1) out.push({type: 'box', min, max});
     }
     return out;
@@ -211,7 +217,7 @@ export function createPress(R, L) {
   const pick = () => (X.d < 3.6 ? R.gaze(cands()) : null);
   /** Where on the plane of the die the eyes look, metres from the die's middle. */
   function aim() {
-    const {eye, dir} = R.eyeDir(), c = sysOf(face(0)), up = f.dirToSys([0, Math.cos(TILT), Math.sin(TILT)]), rt = f.dirToSys([1, 0, 0]);
+    const {eye, dir} = R.eyeDir(), c = sysOf(face(0)), up = F.dirToSys([0, Math.cos(TILT), Math.sin(TILT)]), rt = F.dirToSys([1, 0, 0]);
     const nd = up[0] * dir[0] + up[1] * dir[1] + up[2] * dir[2];
     if (nd > -0.05) return 0;
     const t = ((c[0] - eye[0]) * up[0] + (c[1] - eye[1]) * up[1] + (c[2] - eye[2]) * up[2]) / nd;
@@ -239,7 +245,7 @@ export function createPress(R, L) {
     if (c.id === 'rack') {
       if (X.st.blank) return true;
       const top = [RACK[0], 0.935 + 8 * 0.0128, RACK[2]];
-      return L.fetch({kind: 'blank'}, f, () => ({p: sysOf(top), q: L.turn(f)}), () => { const r = L.act('labour_press', {...at, do: 'take'}, c.p, 2.6); if (r.ok) { R.sfx('lbThud', {gain: 0.4, k: 0.5, steel: true, at: c.p}); X.lift = 1; } });
+      return L.fetch({kind: 'blank'}, f, () => ({p: sysOf(top), q: L.turn(F)}), () => { const r = L.act('labour_press', {...at, do: 'take'}, c.p, 2.6); if (r.ok) { R.sfx('lbThud', {gain: 0.4, k: 0.5, steel: true, at: c.p}); X.lift = 1; } });
     }
     if (c.id === 'die') {
       // It lies where the eyes led the hands, a little turned: hands are not a ruler.
@@ -269,8 +275,8 @@ export function createPress(R, L) {
       ui.rect(0, 0, 720, 66, '#0c1c24'); ui.text(p.name.toUpperCase(), 22, 47, 40, COL.text, {weight: 800, max: 420}); ui.text(`${p.tons} т`, 698, 47, 40, COL.amber, {align: 'right', weight: 800});
       const last = st.last;
       if (X.hitT < 3 && last?.n) {
-        ui.text(last.ok ? 'ГОДНАЯ' : 'БРАК', 360, 240, 112, last.ok ? COL.green : COL.red, {align: 'center', weight: 800});
-        ui.text(last.ok ? `+${last.pay} кр` : `сдвиг ${Math.abs(last.off).toFixed(0)} мм, поворот ${Math.abs(last.skew).toFixed(1).replace('.', ',')}°`, 360, 316, 48, COL.text, {align: 'center', weight: 700, max: 680});
+        ui.text(last.hung != null ? 'НА ЦЕПИ' : last.ok ? 'ГОДНАЯ' : 'БРАК', 360, 240, 112, last.hung != null ? COL.text : last.ok ? COL.green : COL.red, {align: 'center', weight: 800});
+        ui.text(last.hung != null ? 'решит стенд' : last.ok ? `+${last.pay} кр` : `сдвиг ${Math.abs(last.off).toFixed(0)} мм, поворот ${Math.abs(last.skew).toFixed(1).replace('.', ',')}°`, 360, 316, 48, COL.text, {align: 'center', weight: 700, max: 680});
       } else {
         // The die from above: the cross, the blank as it lies.
         const cx = 210, cy = 236, k = 900;
@@ -328,12 +334,12 @@ export function createPress(R, L) {
     X.ram = 1; X.hitT = 0;
     const p = sysOf([0, Y, IN]);
     R.sfx('lbStrike', {gain: 0.95, at: p});
-    R.dust?.emit({kind: 'spark', p, v: f.dirToSys([0, 0.5, 0.6]), n: 26, spread: 1.3, size: 0.012, life: 0.7, jitter: 0.12});
-    for (const x of [-1.2, 1.2]) R.dust?.emit({kind: 'steam', p: sysOf([x, 2.32, -0.9]), v: f.dirToSys([x * 0.5, 0.2, 0.3]), n: 4, spread: 0.22, size: 0.08, life: 0.8});
+    R.dust?.emit({kind: 'spark', p, v: F.dirToSys([0, 0.5, 0.6]), n: 26, spread: 1.3, size: 0.012, life: 0.7, jitter: 0.12});
+    for (const x of [-1.2, 1.2]) R.dust?.emit({kind: 'steam', p: sysOf([x, 2.32, -0.9]), v: F.dirToSys([x * 0.5, 0.2, 0.3]), n: 4, spread: 0.22, size: 0.08, life: 0.8});
     const geo = partGeo[Math.max(0, def.programs.findIndex((q) => q.name === last.name))];
     X.fly = {t: 0, ok: last.ok, geo, skew: last.skew};
     part.geometry = geo; part.visible = true; blank.visible = false;
-    R.toast(last.ok ? `${last.name}: годная · ${last.pay} кр` : `Брак: ${Math.abs(last.off) > prog().off ? 'сдвиг' : 'поворот'}`, last.ok ? null : 'металл ушёл в лом', 2.2);
+    R.toast(last.hung != null ? 'Ступица повешена на цепь' : last.ok ? `${last.name}: годная · ${last.pay} кр` : `Брак: ${Math.abs(last.off) > prog().off ? 'сдвиг' : 'поворот'}`, last.hung != null ? 'крюк с жёлтой биркой: что вышло, скажет стенд' : last.ok ? null : 'металл ушёл в лом', last.hung != null ? 4 : 2.2);
   }
   function animate(dt) {
     if (!root.visible || X.d > 60) return;
@@ -373,6 +379,6 @@ export function createPress(R, L) {
     X, press, release, wheel, step, animate, sysOf, cands,
     prompt() { const c = pick(); if (ready() && (X.q.left || X.q.right)) return X.q.left && X.q.right ? ['Держите обе кнопки', 'отпустите — молот уйдёт вверх'] : [X.q.left ? 'Держите ещё E' : 'Держите ещё Q', 'молот ждёт обе руки']; if (X.drag) return [straight() ? 'Ровно: отпускайте' : 'Ведите по лазеру', `сдвиг ${Math.abs(X.off).toFixed(0)} мм · поворот ${Math.abs(X.skew).toFixed(1).replace('.', ',')}°, колесо`]; return c?.l1 ? [c.l1, c.l2] : null; },
     voices(T, ear) { if (X.d < 40 && X.phase === 1 && X.ram > 0.02 && X.ram < 1) T.lbRam = {gain: 0.5 / (1 + (X.d / 5) ** 2), pos: ear.toEar(sysOf([0, 2.3, IN])), f: 60 + 40 * X.ram}; },
-    points: {RACK, BTN, OUT, Y}, face, point: (id) => cands().find((c) => c.id === id)?.p ?? null,
+    points: {RACK, BTN, OUT, Y}, face, point: (id, i = null) => cands().find((c) => c.id === id && (i === null || c.i === i))?.p ?? null,
   };
 }
