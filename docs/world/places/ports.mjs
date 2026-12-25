@@ -75,7 +75,7 @@ export class Ports extends Folk {
   yegor(day) {
     const p = this.men.yegor, v = this.barge; if (v.held > this.t) return;
     if (p.debt && this.purse('yegor') < p.debt.cr) { if (!p.skip) p.skip = this.tell('yegor', `не ставит баржу на обслуживание: сутки простоя это ${n(p.wage_cr)} кр, а до срока долга ${Math.max(0, p.debt.day - day)} сут`); if (this.dice() < this.K.barge_risk_day) { v.held = this.t + 96; p.broke = this.say('поломка', 'city', `Баржа Егора Тихого: дизель встал на четверо суток`, { cause: p.skip }); const cost = Math.min(800, this.purse('yegor')); this.pay('yegor', 'city', cost); } }
-    else if (day % 10 === 0 && p.served !== day) { p.served = day; v.held = this.t + 24; if (p.skip) { this.tell('yegor', 'ставит баржу на обслуживание на сутки: долга больше нет', p.last); p.skip = null; } }
+    else if (day % 10 === 0 && p.served !== day) { p.served = day; v.held = this.t + 24; this.pay('yegor', 'city', Math.min(this.purse('yegor'), p.wage_cr)); /* a day without a trip is a day without pay */ if (p.skip) { this.tell('yegor', 'ставит баржу на обслуживание на сутки: долга больше нет', p.last); p.skip = null; } }
   }
   zoya() {
     const p = this.men.zoya, c = this.P.city, l = c.lines.find(x => x.id === 'smelt'), left = c.stock.ore / c.needs.ore; if (this.off === 'zoya') return;
@@ -104,7 +104,7 @@ export const CALM = {
   yegor: { what: 'обычные сутки, долг к восемнадцатому дню', shocks: [], m: { 'Рейсов баржи Егора': w => w.barge.trips, 'Руды в город, тыс. т': w => (w.flow['quarry>city:ore']?.kg || 0) / 1e6 } },
   zoya: { what: 'рудник города стоит пять суток', shocks: [{ day: 5, kind: 'close', at: 'quarry', days: 5, name: 'проба' }], m: { 'Часов печи стояли совсем': w => w.cold || 0 } },
 };
-export function calm(id, off) { const c = CALM[id], w = new Ports(read(), folk, { seed: 1, hazards: false, shocks: c.shocks, off }).warm(30).begin(); w.over = 0; w.cold = 0; w.atCity = [0, 0]; const done = { hook: !c.hook }, sort = w.P.gate.lines.find(l => l.id === 'sort'), smelt = w.P.city.lines.find(l => l.id === 'smelt');
+export function calm(id, off, seed = 1) { const c = CALM[id], w = new Ports(read(), folk, { seed, hazards: false, shocks: c.shocks, off }).warm(30).begin(); w.over = 0; w.cold = 0; w.atCity = [0, 0]; const done = { hook: !c.hook }, sort = w.P.gate.lines.find(l => l.id === 'sort'), smelt = w.P.city.lines.find(l => l.id === 'smelt');
   for (let i = 0; i < DAYS * 24 / w.h; i++) { if (!done.hook && w.t >= 24 * 5) done.hook = c.hook(w); w.step(); if (sort.run > 1.05) w.over += w.h / 24; if (smelt.did < 0.02) w.cold += w.h; for (const v of w.P.city.queue.feeder || []) w.atCity[0] += w.h; } w.atCity[1] = Object.entries(w.trips).filter(([k]) => k.startsWith('feeder:') && k.endsWith('>city')).reduce((a, x) => a + x[1], 0);
   const L = w.ledger(); if (Object.values(L.gap).some(Boolean) || L.money) throw new Error('the books do not close ' + id); return { m: Object.fromEntries(Object.entries(c.m).map(([t, f]) => [t, f(w)])), said: w.events.filter(e => e.kind === 'решение' && e.who === id).map(e => e.text) }; }
 const of = (w, f) => w.ships.filter(v => v.f.id === f), hours = (w, at, good, kind = 'нехватка') => w.events.filter(e => e.kind === kind && e.at === at && e.good === good).reduce((a, e) => a + Math.max(0, (e.end ?? w.t) - Math.max(0, e.t)), 0), wait = (w, f) => of(w, f).reduce((a, v) => a + (v.wait || 0), 0) / Math.max(1, of(w, f).reduce((a, v) => a + v.trips, 0));
@@ -112,8 +112,8 @@ const of = (w, f) => w.ships.filter(v => v.f.id === f), hours = (w, at, good, ki
 const M = { giantWait: ['Гигант ждёт места, ч', 1], giants: ['Рейсов гигантов', 0], smallDry: ['Часов малые суда ждали воду', 0], sortBreaks: ['Поломок сортировки', 1], alloyShort: ['Часов без запаса сплава у верфи', 0], gateFood: ['Самый малый запас еды «Ворот», сут', 2], cityFood: ['Самый малый запас еды города, сут', 2], feederWait: ['Фидер ждёт ворот, ч', 2], ore: ['Руды в город, тыс. т', 0], smelt: ['Металла города, тыс. т', 1], raids: ['Налётов на Луне', 0] };
 const count = w => { const L = w.ledger(); if (Object.values(L.gap).some(Boolean) || L.money) throw new Error('the books do not close'); const min = (p, g) => Math.min(...w.day.map(d => d.stock[p][g])) / w.P[p].needs[g];
   return { giantWait: wait(w, 'giant'), giants: of(w, 'giant').reduce((a, v) => a + v.trips, 0), smallDry: w.stat.dry, sortBreaks: w.events.filter(e => e.t > 0 && e.kind === 'поломка' && e.at === 'gate' && e.line === 'sort').length, alloyShort: hours(w, 'gate', 'alloy'), gateFood: min('gate', 'food'), cityFood: min('city', 'food'), feederWait: wait(w, 'feeder'), ore: (w.flow['quarry>city:ore']?.kg || 0) / 1e6, smelt: w.P.city.lines.find(l => l.id === 'smelt').sum / 1e6, raids: w.events.filter(e => e.t > 0 && e.kind === 'налёт').length, decisions: Object.fromEntries(Object.keys(w.men).map(k => [k, w.events.filter(e => e.kind === 'решение' && e.who === k).length])) }; };
-if (process.send) process.on('message', m => process.send(m.calm ? calm(m.calm, m.off) : m.seeds.map(s => count(live(s, m.off))), () => process.disconnect()));
-else if (process.argv[2] === 'calm') { const ids = Object.keys(CALM), r = await pool(fileURLToPath(import.meta.url), ids.flatMap(id => [{ calm: id, off: null }, { calm: id, off: id }])), out = Object.fromEntries(ids.map((id, i) => [id, { as: r[2 * i], off: r[2 * i + 1] }])); fs.writeFileSync(here('ports-calm.json'), JSON.stringify(out, null, 1) + '\n'); for (const id of ids) console.log(id, JSON.stringify(out[id].as.m), '→', JSON.stringify(out[id].off.m), out[id].as.said.length); }
+if (process.send) process.on('message', m => process.send(m.calm ? calm(m.calm, m.off, m.seed) : m.seeds.map(s => count(live(s, m.off))), () => process.disconnect()));
+else if (process.argv[2] === 'calm') { const ids = Object.keys(CALM), six = [1, 2, 3, 4, 5, 6], r = await pool(fileURLToPath(import.meta.url), ids.flatMap(id => [null, id].flatMap(off => six.map(seed => ({ calm: id, off, seed }))))), out = Object.fromEntries(ids.map((id, i) => [id, { as: r.slice(12 * i, 12 * i + 6), off: r.slice(12 * i + 6, 12 * i + 12) }])); fs.writeFileSync(here('ports-calm.json'), JSON.stringify(out, null, 1) + '\n'); for (const id of ids) for (const t of Object.keys(CALM[id].m)) console.log(id, t, out[id].as.map(x => x.m[t].toFixed(1)).join(' '), '→', out[id].off.map(x => x.m[t].toFixed(1)).join(' ')); }
 else if (process.argv[2] === 'compare') {
   const who = [null, ...Object.keys(OFF)], parts = Array.from({ length: 4 }, (_, k) => Array.from({ length: WORLDS / 4 }, (_, i) => k * WORLDS / 4 + i + 1)), got = await pool(fileURLToPath(import.meta.url), who.flatMap(off => parts.map(seeds => ({ seeds, off })))), all = who.map((_, i) => got.slice(i * 4, i * 4 + 4).flat());
   fs.writeFileSync(here('ports-compare.json'), `[\n${all.map(r => '[' + r.map(x => JSON.stringify(x)).join(',\n') + ']').join(',\n')}\n]\n`); console.log('ports-compare.json');
@@ -131,7 +131,7 @@ if (!process.send && process.argv[1]?.endsWith('ports.mjs') && !['compare', 'cal
   fs.writeFileSync(here('ports.md'), `# Два порта до людей: «Ворота» и город
 
 Статус: **v1, 26 декабря 2026, предложение Клода.** Собрано \`ports.mjs\` из [ports.json](ports.json), руками не править. Способ тот же, что у [аванпоста](../outpost.md): люди живут внутри модели, решают
-раз в сутки, каждый в свой час, и решение двигает суда, ворота и линии. Сценария нет. Деньги людей входят в общий счёт и сходятся. Имена рабочие, нужды и долги догадка.
+каждый в свой час, и решение двигает суда, ворота и линии. Сценария нет. Деньги людей входят в общий счёт и сходятся. Имена рабочие, нужды и долги догадка.
 
 ## Порт «Ворот»
 
@@ -156,18 +156,20 @@ ${w.F.people.filter(p => p.at === 'city').map(row).join('\n')}
 | --- | --- | --- | --- | --- |
 ${seen.map(s => `| ${OFF[s.off]} | ${s.t} | ${n(s.a, s.d)} | ${n(s.b, s.d)} | ${s.up}, ${s.down} |`).join('\n') || '| – | ничего | – | – | – |'}
 
-${none.length ? `**Влияния не видно:** ${none.map(k => OFF[k]).join('; ')}. Решение есть в летописи, но в сумме за 45 суток мир его не отличает от случая.` : '**Каждая из причин видна миру.**'}
+${none.length ? `**Влияния не видно:** ${none.map(k => OFF[k]).join('; ')}. Но ничья тоже считалась против, а решения часто просто не было: Юсуф краденого не купил ни разу, Тамаре пришлось придержать воду не в каждом мире. Где пришлось, малые суда без неё ждали воду дольше: ${all[1].filter((x, i) => x.smallDry > base[i].smallDry + 1e-9).length} миров хуже, ${all[1].filter((x, i) => x.smallDry < base[i].smallDry - 1e-9).length} лучше.
+
+**Нину, Полину и Шаха я не проверял:** их решения двигают деньги и одно судно, в общих числах им взяться неоткуда. Шах сам ничего не решает, он даёт в долг.` : '**Каждая из причин видна миру.**'}
 
 Обычные числа без вмешательства: ${Object.entries(M).map(([k, [t, d]]) => `${t[0].toLowerCase() + t.slice(1)} ${n(mean(base.map(x => x[k])), d)}`).join('; ')}.
 
 ## Тот же вопрос спокойному миру
 
 В случайных мирах слишком много своего шума: порт делает восемьсот рейсов гигантов за полтора месяца. Поэтому второй опыт: спокойный мир и одна беда, которая зовёт решать.
-Порог тоже записан до прогона: сдвиг на 5 % или на час.
+Порог тоже записан до прогона: сдвиг на 5 % или на час. После проверки добавлено второе условие: шесть зёрен, и пять из шести в одну сторону.
 
 | Кто | Беда | Что меряли | Как решает | Без этого | Видно |
 | --- | --- | --- | --- | --- | --- |
-${Object.entries(CALM).flatMap(([id, c]) => Object.keys(c.m).map(t => { const a = quiet[id].as.m[t], b = quiet[id].off.m[t], d = Math.max(Math.abs(a), Math.abs(b)) < 10 ? 2 : 0, yes = moved(a, b, /ч$|^Час/.test(t)); return `| ${first(id).name} | ${c.what} | ${t} | ${n(a, d)} | ${n(b, d)} | ${yes ? 'да' : 'нет'} |`; })).join('\n')}
+${Object.entries(CALM).flatMap(([id, c]) => Object.keys(c.m).map(t => { const xs = quiet[id].as.map(x => x.m[t]), ys = quiet[id].off.map(x => x.m[t]), a = mean(xs), b = mean(ys), agree = Math.max(xs.filter((x, i) => x > ys[i]).length, xs.filter((x, i) => x < ys[i]).length) >= 5, d = Math.max(Math.abs(a), Math.abs(b)) < 10 ? 2 : 0, yes = agree && moved(a, b, /ч$|^Час/.test(t)); return `| ${first(id).name} | ${c.what} | ${t} | ${n(a, d)} | ${n(b, d)} | ${yes ? 'да' : 'нет'} |`; })).join('\n')}
 
 **Что из этого взять.** Один человек не двигает станцию, но двигает конкретное судно: какой корабль ждёт, кому идёт буксир, у кого на полке еда. Это и видно игроку на месте.
 Решения, которые здесь «нет», в игре держать только ради разговора, не ради последствий.

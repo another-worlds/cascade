@@ -172,7 +172,7 @@ export class World {
       // how hard it is pushed: a full store slows it, an empty one makes people hurry
       const out = l.main || Object.keys(l.out)[0], fill = s.cap[out] ? s.stock[out] / s.cap[out] : 0;
       const goal = l.steady ? 1 : fill > 0.9 ? 0.15 : l.hold ? l.hold : (l.can ?? 1) < 0.5 ? 1 : fill > 0.7 ? 1 - (fill - 0.7) * 4.2 : fill < 0.3 ? l.most ?? R.push : 1; // l.most: a foreman who does not want to hurry, l.hold: one who drives it whatever the store says (outpost.mjs)
-      l.run += (goal - l.run) * Math.min(1, h / R.crew_h);
+      l.run += ((l.out.hull ? goal * (s.thrift ?? 1) : goal) - l.run) * Math.min(1, h / R.crew_h); // the yard builds for its own money
       const pk = `push:${s.id}:${l.id}`;
       if (l.run > 1.1 && !this.open.has(pk)) this.say('работа через силу', s.id, `${s.name}: «${l.name}» идёт на ${Math.round(l.run * 100)} % от нормы`, { key: pk, good: out, cause: this.asks(s, out) });
       if (l.run < 1.04) this.open.delete(pk);
@@ -218,7 +218,7 @@ export class World {
   }
   /** People save water and food when the store runs dry: the rule of the game, softened. */
   cut(s, g) {
-    if (!this.d.rules.vital.includes(g)) return s.stock[g] > 0 ? 1 : 0;
+    if (!this.d.rules.vital.includes(g)) return s.stock[g] > 0 ? s.thrift ?? 1 : 0; // a place without money lives more simply
     const days = s.stock[g] / Math.max(1, s.folk[g]), lim = this.d.rules.ration_days, k = `ration:${s.id}:${g}`;
     if (days < lim && !s.ration[g]) { s.ration[g] = true; this.say('норма', s.id, `${s.name}: ${this.goods[g].name} по норме, ${s.people.toLocaleString('ru')} чел.`, { key: k, good: g, people: s.people, cause: this.open.get(`low:${s.id}:${g}`) || this.why(s, g) }); }
     if (days > lim * 2 && s.ration[g]) { s.ration[g] = false; this.close(k, 'норму сняли', s.id, `${s.name}: ${this.goods[g].name} снова без нормы`, { good: g, people: s.people }); }
@@ -382,8 +382,20 @@ export class World {
     for (const s of Object.values(this.P)) { if (s.owner && this.money[s.id] > 0) this.pay(s.id, s.owner, this.money[s.id]); if (s.kept_by && this.money[s.id] < 0) this.pay(s.kept_by, s.id, -this.money[s.id]); }
     for (const p of this.d.passengers) this.pay(p.b, p.a, p.people_day * p.wage_cr);
   }
+  /** What a place has of its own: the money and the transit in its stores, which it only passes on. */
+  own(s) { return this.money[s.id] + this.G.reduce((a, g) => a + (this.goods[g].flat ? s.stock[g] / T * this.goods[g].base : 0), 0); }
+  /** No money, and people buy fewer things and the yard builds more slowly; what they drink and eat is not touched. Those who have an owner or a keeper live on his purse. */
+  budgets() {
+    const R = this.d.rules; if (!R.budget_days) return;
+    for (const s of Object.values(this.P)) {
+      if (s.outside || s.owner || s.kept_by) continue; const spend = this.G.reduce((a, g) => a + (this.goods[g].flat ? 0 : s.needs[g] / T * this.goods[g].base), 0), own = this.own(s); s.saved ??= own - R.budget_reserve * spend; const purse = own - s.saved, k = `poor:${s.id}`;
+      s.thrift = clamp(1 + purse / (R.budget_days * spend), R.budget_floor, 1);
+      if (s.thrift < 0.9 && !this.open.has(k)) this.say('денег нет', s.id, `${s.name}: денег нет, берут на ${Math.round((1 - s.thrift) * 100)} % меньше`, { key: k, people: s.people, cause: this.open.get('closed:out') || this.open.get('closed:arch') || this.open.get(`closed:${s.id}`) || this.ended.get('closed:out')?.id || this.ended.get('closed:arch')?.id || null });
+      else if (s.thrift > 0.97) this.close(k, 'деньги есть', s.id, `${s.name}: деньги снова есть`, { people: s.people });
+    }
+  }
   endDay() {
-    this.payday(); this.gang();
+    this.payday(); this.budgets(); this.gang();
     // what the carriers earned over their reserve goes to the towns by their people, the treasury too
     const all = Object.values(this.P).filter(p => !p.outside), n = all.reduce((a, p) => a + p.people, 0);
     for (const who of ['перевозчики', 'казна']) { const m = Math.trunc(this.money[who] * 0.1); if (m === 0) continue; let left = m; all.forEach((p, i) => { const x = i === all.length - 1 ? left : Math.trunc(m * p.people / n); left -= x; this.pay(who, p.id, x); }); }
@@ -395,7 +407,7 @@ export class World {
   warm(days) {
     const shocks = this.shocks; this.shocks = []; this.run(days); this.shocks = shocks; const old = new Set(this.open.values()), keep = this.events.filter(e => old.has(e.id)), ids = new Map(keep.map((e, i) => [e.id, i + 1]));
     this.before = keep.length; this.events = keep.map(e => ({ ...e, id: ids.get(e.id), t: +(e.t - this.t).toFixed(2), cause: ids.get(e.cause) || null })); for (const [k, v] of this.open) this.open.set(k, ids.get(v));
-    this.ended.clear(); this.robs = []; for (const x of this.fresh || []) x.t -= this.t; for (const p of Object.values(this.P)) { if (p.closed) p.closed -= this.t; for (const q of Object.values(p.queue)) for (const v of q) v.since -= this.t; for (const l of p.lines) l.sum = 0; p.poured = 0; }
+    this.ended.clear(); this.robs = []; for (const x of this.fresh || []) x.t -= this.t; for (const p of Object.values(this.P)) { p.saved = p.thrift = undefined; /* the purse is counted from day 0 */ if (p.closed) p.closed -= this.t; for (const q of Object.values(p.queue)) for (const v of q) v.since -= this.t; for (const l of p.lines) l.sum = 0; p.poured = 0; }
     this.t = 0; this.start = this.held(); for (const k in this.led) this.led[k] = this.zero(); this.sink = {}; this.flow = {}; this.trips = {}; this.day = []; this.raids = 0; this.robbed = 0; this.turn = {}; const purse = this.money['«Ржавые»']; for (const k in this.money) this.money[k] = 0; this.money['«Ржавые»'] = purse; this.money['внешний рынок'] = -purse; for (const v of this.ships) { v.busy = v.idle = v.trips = 0; v.wait = 0; v.dry = 0; }
     return this;
   }

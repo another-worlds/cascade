@@ -163,10 +163,10 @@
 <text x="960.0" y="132.0" font-size="14" fill="#1b2733" font-weight="700">Людей</text>
 <text x="1052.0" y="132.0" font-size="14" fill="#5b6b7a">30, по именам известны 11</text>
 <text x="960.0" y="154.0" font-size="14" fill="#1b2733" font-weight="700">Приходит</text>
-<text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">литиевая соль 202 т, металл 164 т, медная руда 97 т, титановый сплав 1,4 т, вода</text>
+<text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">литиевая соль 202 т, металл 162 т, медная руда 97 т, титановый сплав 1,4 т, вода</text>
 <text x="1052.0" y="172.0" font-size="14" fill="#5b6b7a">0,3 т, еда 0,1 т</text>
 <text x="960.0" y="194.0" font-size="14" fill="#1b2733" font-weight="700">Уходит</text>
-<text x="1052.0" y="194.0" font-size="14" fill="#5b6b7a">детали 214 т, батареи 65 т, модули 3,2 т, заряды 1,2 т</text>
+<text x="1052.0" y="194.0" font-size="14" fill="#5b6b7a">детали 213 т, батареи 65 т, модули 3,1 т, заряды 1,2 т</text>
 <text x="960.0" y="216.0" font-size="14" fill="#1b2733" font-weight="700">Машин</text>
 <text x="1052.0" y="216.0" font-size="14" fill="#5b6b7a">54: одна в 27 мин</text>
 <text x="960.0" y="238.0" font-size="14" fill="#1b2733" font-weight="700">Работает</text>
@@ -187,7 +187,7 @@
 <text x="960.0" y="460.0" font-size="14" fill="#1b2733" font-weight="700">Купол: батареи</text>
 <text x="1210.0" y="460.0" font-size="14" fill="#5b6b7a">99 % приходит отсюда</text>
 <text x="960.0" y="482.0" font-size="14" fill="#1b2733" font-weight="700">Купол: модули</text>
-<text x="1210.0" y="482.0" font-size="14" fill="#5b6b7a">94 % приходит отсюда</text>
+<text x="1210.0" y="482.0" font-size="14" fill="#5b6b7a">93 % приходит отсюда</text>
 <text x="960.0" y="516.0" font-size="18" fill="#1b2733" font-weight="700">Что было за шестьдесят суток</text>
 <text x="960.0" y="540.0" font-size="14" fill="#1b2733">налёт 9, сломан в пути 3, работа через силу 3, поломка 1</text>
 <text x="960.0" y="561.0" font-size="14" fill="#1b2733" font-weight="700">3-е, 01:00</text>

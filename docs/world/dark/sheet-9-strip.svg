@@ -203,8 +203,8 @@
 <rect x="800.0" y="340.0" width="32.5" height="25.0" fill="#fff" stroke="#b5362b" stroke-width="2"/>
 <circle cx="880.0" cy="550.0" r="20.0" fill="#cfc4b0" stroke="#6b6255" stroke-width="1.5"/>
 <path d="M1110.0 310.0L1140.0 300.0L1180.0 297.0L1220.0 300.0L1250.0 310.0" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 7"/>
-<path d="M550.0 540.0L542.5 485.0L542.5 307.5L477.5 307.5L477.5 380.0L477.5 307.5L607.5 307.5L607.5 410.0L607.5 485.0L550.0 540.0" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
-<path d="M550.0 540.0L542.5 485.0L542.5 307.5L477.5 307.5L477.5 380.0L477.5 307.5L607.5 307.5L607.5 410.0L607.5 485.0L550.0 540.0" fill="none" stroke="#4b8b3b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#worker)"/>
+<path d="M550.0 540.0L542.5 485.0L542.5 307.5L560.0 250.0L477.5 307.5L477.5 380.0L477.5 307.5L607.5 307.5L607.5 410.0L607.5 485.0L550.0 540.0" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
+<path d="M550.0 540.0L542.5 485.0L542.5 307.5L560.0 250.0L477.5 307.5L477.5 380.0L477.5 307.5L607.5 307.5L607.5 410.0L607.5 485.0L550.0 540.0" fill="none" stroke="#4b8b3b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#worker)"/>
 <circle cx="477.5" cy="343.8" r="11" fill="#4b8b3b"/>
 <text x="477.5" y="348.8" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">А</text>
 <path d="M412.5 410.0L412.5 485.0L477.5 485.0L477.5 410.0L477.5 485.0L335.0 510.0" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
@@ -213,8 +213,8 @@
 <text x="477.5" y="452.5" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Б</text>
 <path d="M412.5 380.0L412.5 475.0L672.5 475.0L672.5 380.0L672.5 307.5L737.5 307.5L795.0 307.5L795.0 352.5" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
 <path d="M412.5 380.0L412.5 475.0L672.5 475.0L672.5 380.0L672.5 307.5L737.5 307.5L795.0 307.5L795.0 352.5" fill="none" stroke="#7a4f9a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#cutter)"/>
-<circle cx="542.5" cy="475.0" r="11" fill="#7a4f9a"/>
-<text x="542.5" y="480.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">В</text>
+<circle cx="705.0" cy="307.5" r="11" fill="#7a4f9a"/>
+<text x="705.0" y="312.5" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">В</text>
 <path d="M980.0 210.0L980.0 305.0L815.0 305.0L815.0 338.0L815.0 309.0L607.5 309.0L607.5 370.0" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
 <path d="M980.0 210.0L980.0 305.0L815.0 305.0L815.0 338.0L815.0 309.0L607.5 309.0L607.5 370.0" fill="none" stroke="#2f7fb8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#coaster)"/>
 <circle cx="980.0" cy="257.5" r="11" fill="#2f7fb8"/>
@@ -227,10 +227,10 @@
 <path d="M120.0 320.0L120.0 287.5L680.0 287.5L1265.0 287.5" fill="none" stroke="#5b6b7a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#keeper)"/>
 <circle cx="400.0" cy="287.5" r="11" fill="#5b6b7a"/>
 <text x="400.0" y="292.5" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Е</text>
-<path d="M505.0 460.0L542.5 460.0L542.5 485.0L672.5 485.0L672.5 385.0" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
-<path d="M505.0 460.0L542.5 460.0L542.5 485.0L672.5 485.0L672.5 385.0" fill="none" stroke="#1b7f79" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#doctor)"/>
-<circle cx="523.8" cy="460.0" r="11" fill="#1b7f79"/>
-<text x="523.8" y="465.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Ж</text>
+<path d="M528.0 460.0L542.5 460.0L542.5 485.0L672.5 485.0L672.5 385.0" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
+<path d="M528.0 460.0L542.5 460.0L542.5 485.0L672.5 485.0L672.5 385.0" fill="none" stroke="#1b7f79" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#doctor)"/>
+<circle cx="535.3" cy="460.0" r="11" fill="#1b7f79"/>
+<text x="535.3" y="465.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Ж</text>
 <rect x="169.0" y="157.5" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="180.0" y="172.5" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">1</text>
 <rect x="644.0" y="285.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
@@ -284,121 +284,124 @@
 <text x="30.0" y="684.0" font-size="18" fill="#1b2733" font-weight="700">Кто куда ходит: метры и секунды пешком</text>
 <circle cx="40.0" cy="703.0" r="11" fill="#4b8b3b"/>
 <text x="40.0" y="708.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">А</text>
-<text x="60.0" y="708.0" font-size="15" fill="#1b2733" font-weight="700">Рабочий полей (вечер, 60 кр), 1 660 м, 1 277 с</text>
-<text x="60.0" y="726.0" font-size="14" fill="#5b6b7a">машина, кухня, расчётная, машина; если проиграл дорогу, ночует в Коечном</text>
-<circle cx="40.0" cy="743.0" r="11" fill="#c0793a"/>
-<text x="40.0" y="748.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Б</text>
-<text x="60.0" y="748.0" font-size="15" fill="#1b2733" font-weight="700">Кухарка (смена с 16 до 02), 869 м, 669 с</text>
-<text x="60.0" y="766.0" font-size="14" fill="#5b6b7a">койка, кухня, за водой к баку два раза за смену</text>
-<circle cx="40.0" cy="783.0" r="11" fill="#7a4f9a"/>
-<text x="40.0" y="788.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">В</text>
-<text x="60.0" y="788.0" font-size="15" fill="#1b2733" font-weight="700">Резчик (день), 1 380 м, 1 062 с</text>
-<text x="60.0" y="806.0" font-size="14" fill="#5b6b7a">режет корпус по меткам и сдаёт годное на весы</text>
-<circle cx="40.0" cy="823.0" r="11" fill="#2f7fb8"/>
-<text x="40.0" y="828.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Г</text>
-<text x="60.0" y="828.0" font-size="15" fill="#1b2733" font-weight="700">Капитан каботажника (ночь, раз в 6 суток), 1 181 м, 908 с</text>
-<text x="60.0" y="846.0" font-size="14" fill="#5b6b7a">детали ночной смены на весы, деньги в расчётной, уходит до рассвета</text>
-<circle cx="40.0" cy="863.0" r="11" fill="#b5362b"/>
-<text x="40.0" y="868.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Д</text>
-<text x="60.0" y="868.0" font-size="15" fill="#1b2733" font-weight="700">Грузчик тихой лодки (раз в неделю), 942 м, 725 с</text>
-<text x="60.0" y="886.0" font-size="14" fill="#5b6b7a">тележка без огней: от шестого места до весов</text>
-<circle cx="40.0" cy="903.0" r="11" fill="#5b6b7a"/>
-<text x="40.0" y="908.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Е</text>
-<text x="60.0" y="908.0" font-size="15" fill="#1b2733" font-weight="700">Смотритель полосы (единственный на казённой зарплате), 2 355 м, 1 812 с</text>
-<text x="60.0" y="926.0" font-size="14" fill="#5b6b7a">раз в сутки проезжает черту на мопеде и пишет в журнал: «полоса пуста»</text>
-<circle cx="40.0" cy="943.0" r="11" fill="#1b7f79"/>
-<text x="40.0" y="948.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Ж</text>
-<text x="60.0" y="948.0" font-size="15" fill="#1b2733" font-weight="700">Врач без записи (вызов), 585 м, 450 с</text>
-<text x="60.0" y="966.0" font-size="14" fill="#5b6b7a">с нижней палубы коек к резчикам: режут руки чаще, чем болеют</text>
-<text x="30.0" y="1000.0" font-size="18" fill="#1b2733" font-weight="700">Корпуса</text>
-<text x="30.0" y="1024.0" font-size="14" fill="#1b2733" font-weight="700">А. Сердце</text>
-<text x="180.0" y="1024.0" font-size="14" fill="#5b6b7a">реактор на малом ходу: ток, тепло, вода</text>
-<text x="30.0" y="1046.0" font-size="14" fill="#1b2733" font-weight="700">Б. Койки</text>
-<text x="180.0" y="1046.0" font-size="14" fill="#5b6b7a">три палубы коек по часам</text>
-<text x="30.0" y="1068.0" font-size="14" fill="#1b2733" font-weight="700">В. Койки</text>
-<text x="180.0" y="1068.0" font-size="14" fill="#5b6b7a">две палубы жилья, внизу врач</text>
-<text x="30.0" y="1090.0" font-size="14" fill="#1b2733" font-weight="700">Г. Лавки</text>
-<text x="180.0" y="1090.0" font-size="14" fill="#5b6b7a">лавки в трюме, наверху хозяева</text>
-<text x="30.0" y="1112.0" font-size="14" fill="#1b2733" font-weight="700">Д. Расчётная</text>
-<text x="180.0" y="1112.0" font-size="14" fill="#5b6b7a">обмен, долги, игра</text>
-<text x="30.0" y="1134.0" font-size="14" fill="#1b2733" font-weight="700">Е. Режут</text>
-<text x="180.0" y="1134.0" font-size="14" fill="#5b6b7a">снимают провод и насосы</text>
-<text x="30.0" y="1156.0" font-size="14" fill="#1b2733" font-weight="700">Ж. Режут</text>
-<text x="180.0" y="1156.0" font-size="14" fill="#5b6b7a">пришёл весной, баки ещё полные</text>
+<text x="60.0" y="708.0" font-size="15" fill="#1b2733" font-weight="700">Рабочий полей (вечер, 60 кр), 1 851 м, 1 424 с</text>
+<text x="60.0" y="726.0" font-size="14" fill="#5b6b7a">машина, торг на полосе, кухня, расчётная, машина; если проиграл дорогу, ночует</text>
+<text x="60.0" y="744.0" font-size="14" fill="#5b6b7a">в Коечном</text>
+<circle cx="40.0" cy="761.0" r="11" fill="#c0793a"/>
+<text x="40.0" y="766.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Б</text>
+<text x="60.0" y="766.0" font-size="15" fill="#1b2733" font-weight="700">Кухарка (смена с 16 до 02), 869 м, 669 с</text>
+<text x="60.0" y="784.0" font-size="14" fill="#5b6b7a">койка, кухня, за водой к баку два раза за смену</text>
+<circle cx="40.0" cy="801.0" r="11" fill="#7a4f9a"/>
+<text x="40.0" y="806.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">В</text>
+<text x="60.0" y="806.0" font-size="15" fill="#1b2733" font-weight="700">Резчик (день), 1 380 м, 1 062 с</text>
+<text x="60.0" y="824.0" font-size="14" fill="#5b6b7a">режет корпус по меткам и сдаёт годное на весы</text>
+<circle cx="40.0" cy="841.0" r="11" fill="#2f7fb8"/>
+<text x="40.0" y="846.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Г</text>
+<text x="60.0" y="846.0" font-size="15" fill="#1b2733" font-weight="700">Капитан каботажника (ночь, раз в 6 суток), 1 181 м, 908 с</text>
+<text x="60.0" y="864.0" font-size="14" fill="#5b6b7a">детали ночной смены на весы, деньги в расчётной, уходит до рассвета</text>
+<circle cx="40.0" cy="881.0" r="11" fill="#b5362b"/>
+<text x="40.0" y="886.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Д</text>
+<text x="60.0" y="886.0" font-size="15" fill="#1b2733" font-weight="700">Двое с тихой лодки (раз в несколько суток), 942 м, 725 с</text>
+<text x="60.0" y="904.0" font-size="14" fill="#5b6b7a">электротележка на полторы тонны без огней, пять ходок по полчаса</text>
+<circle cx="40.0" cy="921.0" r="11" fill="#5b6b7a"/>
+<text x="40.0" y="926.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Е</text>
+<text x="60.0" y="926.0" font-size="15" fill="#1b2733" font-weight="700">Смотритель полосы (единственный на казённой зарплате), 2 355 м, 1 812 с</text>
+<text x="60.0" y="944.0" font-size="14" fill="#5b6b7a">раз в сутки проезжает черту на мопеде и пишет в журнал: «полоса пуста»</text>
+<circle cx="40.0" cy="961.0" r="11" fill="#1b7f79"/>
+<text x="40.0" y="966.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Ж</text>
+<text x="60.0" y="966.0" font-size="15" fill="#1b2733" font-weight="700">Врач без записи (вызов), 539 м, 415 с</text>
+<text x="60.0" y="984.0" font-size="14" fill="#5b6b7a">с нижней палубы коек к резчикам: режут руки чаще, чем болеют</text>
+<text x="30.0" y="1018.0" font-size="18" fill="#1b2733" font-weight="700">Корпуса</text>
+<text x="30.0" y="1042.0" font-size="14" fill="#1b2733" font-weight="700">А. Сердце</text>
+<text x="180.0" y="1042.0" font-size="14" fill="#5b6b7a">реактор на малом ходу: ток, тепло, вода</text>
+<text x="30.0" y="1064.0" font-size="14" fill="#1b2733" font-weight="700">Б. Койки</text>
+<text x="180.0" y="1064.0" font-size="14" fill="#5b6b7a">три палубы коек по часам</text>
+<text x="30.0" y="1086.0" font-size="14" fill="#1b2733" font-weight="700">В. Койки</text>
+<text x="180.0" y="1086.0" font-size="14" fill="#5b6b7a">две палубы жилья, внизу врач</text>
+<text x="30.0" y="1108.0" font-size="14" fill="#1b2733" font-weight="700">Г. Лавки</text>
+<text x="180.0" y="1108.0" font-size="14" fill="#5b6b7a">лавки в трюме, наверху хозяева</text>
+<text x="30.0" y="1130.0" font-size="14" fill="#1b2733" font-weight="700">Д. Расчётная</text>
+<text x="180.0" y="1130.0" font-size="14" fill="#5b6b7a">обмен, долги, игра</text>
+<text x="30.0" y="1152.0" font-size="14" fill="#1b2733" font-weight="700">Е. Режут</text>
+<text x="180.0" y="1152.0" font-size="14" fill="#5b6b7a">снимают провод и насосы</text>
+<text x="30.0" y="1174.0" font-size="14" fill="#1b2733" font-weight="700">Ж. Режут</text>
+<text x="180.0" y="1174.0" font-size="14" fill="#5b6b7a">пришёл весной, баки ещё полные</text>
+<text x="30.0" y="1196.0" font-size="14" fill="#5b6b7a">Дворы между ними, слева направо: Коечный, Кухонный, Щель, Расчётный, Резной,</text>
+<text x="30.0" y="1217.0" font-size="14" fill="#5b6b7a">Складской.</text>
 <text x="700.0" y="684.0" font-size="18" fill="#1b2733" font-weight="700">Метки: что написано, кто читает, буква по расстоянию</text>
 <rect x="700.0" y="693.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="711.0" y="708.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">1</text>
 <text x="730.0" y="708.0" font-size="14" fill="#1b2733" font-weight="700">Номера мест 1–6, белым; каждую весну подновляют</text>
-<text x="730.0" y="725.0" font-size="13" fill="#5b6b7a">пилот фидера в бурю: куда ему сказали; с 400 м, 2,0 м</text>
+<text x="730.0" y="725.0" font-size="13" fill="#5b6b7a">пилот фидера в бурю: куда ему сказали; видно с 400 м, буква 2,0 м</text>
 <rect x="700.0" y="732.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="711.0" y="747.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">2</text>
 <text x="730.0" y="747.0" font-size="14" fill="#1b2733" font-weight="700">Красная черта вдоль всей полосы</text>
-<text x="730.0" y="764.0" font-size="13" fill="#5b6b7a">жильцы: за черту ставят только на колёсах; с 60 м, 30 см</text>
+<text x="730.0" y="764.0" font-size="13" fill="#5b6b7a">жильцы: за черту ставят только на колёсах; видно с 60 м</text>
 <rect x="700.0" y="771.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="711.0" y="786.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">3</text>
 <text x="730.0" y="786.0" font-size="14" fill="#1b2733" font-weight="700">Жёлтые клетки на бетоне, 110 штук</text>
-<text x="730.0" y="803.0" font-size="13" fill="#5b6b7a">торговец: его место для тележки до сирены; с 15 м, 8 см</text>
+<text x="730.0" y="803.0" font-size="13" fill="#5b6b7a">торговец: его место для тележки до сирены; видно с 15 м</text>
 <rect x="700.0" y="810.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="711.0" y="825.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">4</text>
 <text x="730.0" y="825.0" font-size="14" fill="#1b2733" font-weight="700">Мачта: рыжий огонь и сирена «сорок минут»</text>
-<text x="730.0" y="842.0" font-size="13" fill="#5b6b7a">все: убрать полосу, буря у берега; с 2 500 м, 12,5 м</text>
+<text x="730.0" y="842.0" font-size="13" fill="#5b6b7a">все: убрать полосу, буря у берега; видно с 2 500 м</text>
 <rect x="700.0" y="849.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="711.0" y="864.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">5</text>
 <text x="730.0" y="864.0" font-size="14" fill="#1b2733" font-weight="700">Белые камни дугой, светятся под фарой снизу</text>
-<text x="730.0" y="881.0" font-size="13" fill="#5b6b7a">пилот тихой лодки: заход с востока, без огней; с 700 м, 3,5 м</text>
+<text x="730.0" y="881.0" font-size="13" fill="#5b6b7a">пилот тихой лодки: заход с востока, без огней; видно с 700 м</text>
 <rect x="700.0" y="888.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="711.0" y="903.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">6</text>
 <text x="730.0" y="903.0" font-size="14" fill="#1b2733" font-weight="700">Щит «7», повёрнут к лодкам</text>
-<text x="730.0" y="920.0" font-size="13" fill="#5b6b7a">тот же пилот на взлёте: выше семи километров его увидят; с 90 м, 45 см</text>
+<text x="730.0" y="920.0" font-size="13" fill="#5b6b7a">тот же пилот на взлёте: выше семи километров его увидят; видно с 90 м, буква 45 см</text>
 <rect x="700.0" y="927.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="711.0" y="942.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">7</text>
 <text x="730.0" y="942.0" font-size="14" fill="#1b2733" font-weight="700">Доска у весов: вес, цена, 15 %</text>
-<text x="730.0" y="959.0" font-size="13" fill="#5b6b7a">продавец: сколько останется ему; с 20 м, 10 см</text>
+<text x="730.0" y="959.0" font-size="13" fill="#5b6b7a">продавец: сколько останется ему; видно с 20 м, буква 10 см</text>
 <rect x="700.0" y="966.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="711.0" y="981.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">8</text>
 <text x="730.0" y="981.0" font-size="14" fill="#1b2733" font-weight="700">Часы и строка «последняя в поле 05:20»</text>
-<text x="730.0" y="998.0" font-size="13" fill="#5b6b7a">рабочий: сколько ему ещё можно; с 80 м, 40 см</text>
+<text x="730.0" y="998.0" font-size="13" fill="#5b6b7a">рабочий: сколько ему ещё можно; видно с 80 м, буква 40 см</text>
 <rect x="700.0" y="1005.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="711.0" y="1020.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">9</text>
 <text x="730.0" y="1020.0" font-size="14" fill="#1b2733" font-weight="700">Номер машины на крыше и огонь своей бригады</text>
-<text x="730.0" y="1037.0" font-size="13" fill="#5b6b7a">рабочий в темноте: где его машина; с 120 м, 60 см</text>
+<text x="730.0" y="1037.0" font-size="13" fill="#5b6b7a">рабочий в темноте: где его машина; видно с 120 м, буква 60 см</text>
 <rect x="700.0" y="1044.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="711.0" y="1059.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">10</text>
 <text x="730.0" y="1059.0" font-size="14" fill="#1b2733" font-weight="700">Цена койки по часам, мелом</text>
-<text x="730.0" y="1076.0" font-size="13" fill="#5b6b7a">тот, кто остался ночевать; с 15 м, 8 см</text>
+<text x="730.0" y="1076.0" font-size="13" fill="#5b6b7a">тот, кто остался ночевать; видно с 15 м, буква 8 см</text>
 <rect x="700.0" y="1083.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="711.0" y="1098.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">11</text>
 <text x="730.0" y="1098.0" font-size="14" fill="#1b2733" font-weight="700">Зелёный крест без имени и без часов</text>
-<text x="730.0" y="1115.0" font-size="13" fill="#5b6b7a">раненый: здесь не спросят; с 60 м, 30 см</text>
+<text x="730.0" y="1115.0" font-size="13" fill="#5b6b7a">раненый: здесь не спросят; видно с 60 м, буква 30 см</text>
 <rect x="700.0" y="1122.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="711.0" y="1137.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">12</text>
 <text x="730.0" y="1137.0" font-size="14" fill="#1b2733" font-weight="700">Полосы на корпусе: одна, баки слиты; две, провод снят; три, держит вес, не</text>
 <text x="730.0" y="1154.0" font-size="14" fill="#1b2733" font-weight="700">резать</text>
-<text x="730.0" y="1171.0" font-size="13" fill="#5b6b7a">резчик: что уже можно и чего нельзя; с 40 м, 20 см</text>
+<text x="730.0" y="1171.0" font-size="13" fill="#5b6b7a">резчик: что уже можно и чего нельзя; видно с 40 м, буква 20 см</text>
 <rect x="700.0" y="1178.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="711.0" y="1193.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">13</text>
 <text x="730.0" y="1193.0" font-size="14" fill="#1b2733" font-weight="700">Череп и цифра: сколько топлива в баках</text>
-<text x="730.0" y="1210.0" font-size="13" fill="#5b6b7a">все: здесь не курят и не варят; с 50 м, 25 см</text>
+<text x="730.0" y="1210.0" font-size="13" fill="#5b6b7a">все: здесь не курят и не варят; видно с 50 м, буква 25 см</text>
 <rect x="700.0" y="1217.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="711.0" y="1232.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">14</text>
 <text x="730.0" y="1232.0" font-size="14" fill="#1b2733" font-weight="700">Доска долгов: имя, сумма, бригада</text>
-<text x="730.0" y="1249.0" font-size="13" fill="#5b6b7a">старший машины: кого он не увезёт; с 12 м, 6 см</text>
+<text x="730.0" y="1249.0" font-size="13" fill="#5b6b7a">старший машины: кого он не увезёт; видно с 12 м, буква 6 см</text>
 <rect x="700.0" y="1256.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="711.0" y="1271.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">15</text>
 <text x="730.0" y="1271.0" font-size="14" fill="#1b2733" font-weight="700">Поплавок и шкала на баке воды</text>
-<text x="730.0" y="1288.0" font-size="13" fill="#5b6b7a">кухарки: ниже синей черты суп без стирки; с 70 м, 35 см</text>
+<text x="730.0" y="1288.0" font-size="13" fill="#5b6b7a">кухарки: ниже синей черты варят, но не стирают; видно с 70 м</text>
 <rect x="700.0" y="1295.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="711.0" y="1310.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">16</text>
 <text x="730.0" y="1310.0" font-size="14" fill="#1b2733" font-weight="700">Полосатый рукав ветра</text>
-<text x="730.0" y="1327.0" font-size="13" fill="#5b6b7a">любой пилот; с 500 м, 2,5 м</text>
+<text x="730.0" y="1327.0" font-size="13" fill="#5b6b7a">любой пилот: с какой стороны садиться; видно с 500 м</text>
 <rect x="700.0" y="1334.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="711.0" y="1349.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">17</text>
 <text x="730.0" y="1349.0" font-size="14" fill="#1b2733" font-weight="700">Стрелка «поле» на обе стороны, светится сама</text>
-<text x="730.0" y="1366.0" font-size="13" fill="#5b6b7a">рабочий, который заблудился между корпусами; с 90 м, 45 см</text>
+<text x="730.0" y="1366.0" font-size="13" fill="#5b6b7a">рабочий, который заблудился между корпусами; видно с 90 м, буква 45 см</text>
 <rect x="700.0" y="1373.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
 <text x="711.0" y="1388.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">18</text>
 <text x="730.0" y="1388.0" font-size="14" fill="#1b2733" font-weight="700">Имена фидеров на носах, закрашены не до конца</text>
-<text x="730.0" y="1405.0" font-size="13" fill="#5b6b7a">приёмщик деталей: с какого судна вещь; с 60 м, 30 см</text>
+<text x="730.0" y="1405.0" font-size="13" fill="#5b6b7a">приёмщик деталей: с какого судна вещь; видно с 60 м, буква 30 см</text>
 <text x="1370.0" y="112.0" font-size="18" fill="#1b2733" font-weight="700">Из чего это место</text>
 <text x="1370.0" y="136.0" font-size="15" fill="#1b2733">Фидер служит двадцать лет, потом его дешевле бросить, чем</text>
 <text x="1370.0" y="157.0" font-size="15" fill="#1b2733">разобрать. Полоса принимает такие даром: два-три в год.</text>
@@ -416,8 +419,8 @@
 <text x="1440.0" y="363.0" font-size="14" fill="#5b6b7a">кухни: 305 мест, по сорок минут на каждого</text>
 <text x="1370.0" y="385.0" font-size="14" fill="#1b2733" font-weight="700">23–05</text>
 <text x="1440.0" y="385.0" font-size="14" fill="#5b6b7a">уезжают; ночевать остаётся около 610</text>
-<text x="1370.0" y="407.0" font-size="14" fill="#1b2733" font-weight="700">02–04</text>
-<text x="1440.0" y="407.0" font-size="14" fill="#5b6b7a">раз в неделю тихая лодка, раз в шесть суток</text>
+<text x="1370.0" y="407.0" font-size="14" fill="#1b2733" font-weight="700">02–05</text>
+<text x="1440.0" y="407.0" font-size="14" fill="#5b6b7a">раз в несколько суток тихая лодка, раз в шесть</text>
 <text x="1440.0" y="425.0" font-size="14" fill="#5b6b7a">каботажник</text>
 <text x="1370.0" y="459.0" font-size="18" fill="#1b2733" font-weight="700">Что нужно в сутки</text>
 <text x="1370.0" y="483.0" font-size="14" fill="#1b2733" font-weight="700">Вода</text>
@@ -432,16 +435,17 @@
 <text x="1370.0" y="607.0" font-size="15" fill="#1b2733">Рыжий огонь и сирена. Порт на берегу закрыт, фидеры идут сюда.</text>
 <text x="1370.0" y="628.0" font-size="15" fill="#1b2733">Тележку собирают 12 минут и катят за черту. Последняя уходит</text>
 <text x="1370.0" y="649.0" font-size="15" fill="#1b2733">на 19-й.</text>
-<text x="1370.0" y="670.0" font-size="15" fill="#1b2733">Каботажник взлетает. Тихую лодку накрывают тентом у весов.</text>
-<text x="1370.0" y="691.0" font-size="15" fill="#1b2733">Через сорок минут это законная пустая полоса, и смотритель</text>
-<text x="1370.0" y="712.0" font-size="15" fill="#1b2733">пишет в журнал правду.</text>
-<text x="1370.0" y="745.0" font-size="18" fill="#1b2733" font-weight="700">Проверено</text>
-<text x="1370.0" y="769.0" font-size="14" fill="#5b6b7a">да: ни один путь не идёт сквозь корпус</text>
-<text x="1370.0" y="790.0" font-size="14" fill="#5b6b7a">да: полосу освобождают за 19 мин из сорока: тележку собирают</text>
-<text x="1370.0" y="811.0" font-size="14" fill="#5b6b7a">12, самой дальней катить 7</text>
-<text x="1370.0" y="832.0" font-size="14" fill="#5b6b7a">да: рабочий за вечер проходит 1 660 м, это 21 мин из пяти</text>
-<text x="1370.0" y="853.0" font-size="14" fill="#5b6b7a">часов</text>
-<text x="1370.0" y="874.0" font-size="14" fill="#5b6b7a">да: на койку выходит 58 м² палубы на человека</text>
-<text x="1370.0" y="895.0" font-size="14" fill="#5b6b7a">да: у каждой из 18 меток есть читатель и расстояние</text>
-<text x="1370.0" y="916.0" font-size="14" fill="#5b6b7a">да: корпуса стоят за красной чертой</text>
+<text x="1370.0" y="670.0" font-size="15" fill="#1b2733">Каботажник и тихая лодка уходят первыми, с тем, что успели</text>
+<text x="1370.0" y="691.0" font-size="15" fill="#1b2733">взять: их места нужны фидерам.</text>
+<text x="1370.0" y="712.0" font-size="15" fill="#1b2733">Через сорок минут это законная пустая полоса, и смотритель</text>
+<text x="1370.0" y="733.0" font-size="15" fill="#1b2733">пишет в журнал правду.</text>
+<text x="1370.0" y="766.0" font-size="18" fill="#1b2733" font-weight="700">Проверено</text>
+<text x="1370.0" y="790.0" font-size="14" fill="#5b6b7a">да: ни один путь не идёт сквозь корпус</text>
+<text x="1370.0" y="811.0" font-size="14" fill="#5b6b7a">да: полосу освобождают за 19 мин из сорока: тележку собирают</text>
+<text x="1370.0" y="832.0" font-size="14" fill="#5b6b7a">12, самой дальней катить 7</text>
+<text x="1370.0" y="853.0" font-size="14" fill="#5b6b7a">да: рабочий за вечер проходит 1 851 м, это 24 мин из пяти</text>
+<text x="1370.0" y="874.0" font-size="14" fill="#5b6b7a">часов</text>
+<text x="1370.0" y="895.0" font-size="14" fill="#5b6b7a">да: на койку выходит 58 м² палубы на человека</text>
+<text x="1370.0" y="916.0" font-size="14" fill="#5b6b7a">да: у каждой из 18 меток есть читатель и расстояние</text>
+<text x="1370.0" y="937.0" font-size="14" fill="#5b6b7a">да: корпуса стоят за красной чертой</text>
 </svg>
