@@ -38,6 +38,10 @@ export const LIFTS = [[-1, 1560], [-1, 2650], [-1, 700], [-1, -150], [1, 60], [1
 export const CASCADE = [[1, 1530], [-1, 2180]];          // side, y: where the water of the houses goes down its steps
 export const COLUMNS = [{name: 'К8', x: 268, y: 1708, w: 65, d: 96}, {name: 'опора 5', x: 284, y: 1848, w: 87, d: 83}];          // two houses of the accepted frame stood in the gap: they now rise from the lake; the size is at the water
 export const GANG = {left: [1680, 1782, 1884, 2035], right: [1780, 1920, 2035], wide: 10};          // y of the gangways from the quays to the First; the right bank goes round the two columns
+export const BERTHS = [          // places of work on the quays: [from, to] along y, [from, to] metres out of the wall line; the ground behind them stays free for walkers and for the alarm
+  {id: 'repair', bank: -1, y: [1470, 1514], o: [4, 24], what: 'ремонт перевозного катера: корпус на козлах, сварка, таль', who: 'корабел'},
+  {id: 'unload', bank: -1, y: [1586, 1646], o: [14, 40], what: 'баржа привозит вдоль озера ящики от грузового подъёмника, кран снимает, две тележки развозят по лавкам', who: 'крановщица'},
+];
 export const LIFT = {v: 10, a: 1, stop: 25, r: 5.2, out: 72};          // m/s, m/s2, s at a level, radius of the tube, metres out of the wall [guess]
 export const RIBS = {first: -420, step: 310, each: 13, half: 7, stairs: 2, wide: 1.6, square: 3};          // the thick ribs of both banks, thirteen on each; two flights of stairs inside every one, from the lip to the quay. The first three lead to the rooms under the near square: from there the ship is two kilometres away
 const blocked = (e) => {          // where a rib may not stand on this bank: pipes of the fans, lifts, steps of the water, bridges, the two columns; [from, to] along y
@@ -63,7 +67,7 @@ export const WAYS = (() => {
   return list.map((w) => ({...w, min: w.legs.reduce((a, l) => a + (l.length > 2 ? l[1] / l[2] : l[1]), 0) / 60}));
 })();
 if (typeof process !== 'undefined' && process.argv?.[1]?.endsWith('chasm.mjs')) {
-  const o = {HULL, LIP, FLOOR, BELLY, WALLS, DEPTH, LEVELS, TOWN, FANS, LAKE, SHIP, WATER, heat, shelter, BRIDGES, LIFTS, CASCADE, COLUMNS, GANG, LIFT, DUCT, RIBS, RIBY, alarm, WAYS, all: VOLUME.inside};
+  const o = {HULL, LIP, FLOOR, BELLY, WALLS, DEPTH, LEVELS, TOWN, FANS, LAKE, SHIP, WATER, heat, shelter, BRIDGES, LIFTS, CASCADE, COLUMNS, GANG, BERTHS, LIFT, DUCT, RIBS, RIBY, alarm, WAYS, all: VOLUME.inside};
   if (process.argv[2]) (await import('node:fs')).writeFileSync(process.argv[2], JSON.stringify(o));
   else console.log(JSON.stringify({BELLY, DEPTH, TOWN, heat, shelter, WAYS: WAYS.map((w) => `${w.who}: ${w.min.toFixed(1)} мин`)}, null, 1));
 }
