@@ -479,7 +479,7 @@ impl World {
     }
 
     /// The place whose terminal of `kind` is within `reach` of `p`.
-    fn at_terminal_within(&self, p: V3, kind: &str, reach: f64) -> Res<(String, V3)> {
+    pub(crate) fn at_terminal_within(&self, p: V3, kind: &str, reach: f64) -> Res<(String, V3)> {
         let mut best: Option<(String, V3, f64)> = None;
         for (pid, _, tp) in self.places.terminals_of(kind) {
             let d = dist(tp, p);
@@ -495,14 +495,14 @@ impl World {
     }
 
     /// The place where the ship stands on a pad.
-    fn ship_pad_place(&self) -> Option<String> {
+    pub(crate) fn ship_pad_place(&self) -> Option<String> {
         match (&self.ship.mode, &self.ship.landed) {
             (Mode::Landed, super::flight::LandedOn::Pad { place, .. }) => Some(place.clone()),
             _ => None,
         }
     }
 
-    fn actor_pos(&self, a: &Value) -> Res<V3> {
+    pub(crate) fn actor_pos(&self, a: &Value) -> Res<V3> {
         let p = v3(&a["actor_pos"]).ok_or("нет actor_pos")?;
         Ok(self.local_to_system(a, p))
     }
@@ -567,6 +567,10 @@ impl World {
             "remove_power_block" => self.a_remove_block(a),
             "install_power_block" => self.a_install_block(a),
             "repair_test" => self.a_repair_test(a),
+            "mission_accept" => self.a_mission_accept(a),
+            "carbine_fire" => self.a_carbine_fire(a),
+            "carbine_reload" => self.a_carbine_reload(a),
+            "guns_fire" => self.a_guns_fire(a),
             "debug_warp" => self.a_debug_warp(a),
             "debug_setup" => self.a_debug_setup(a),
             "" => Err("нет kind".into()),

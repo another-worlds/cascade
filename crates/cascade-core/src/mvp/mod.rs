@@ -17,6 +17,7 @@
 pub mod beacons;
 pub mod debug;
 pub mod economy;
+pub mod fight;
 pub mod flight;
 pub mod math;
 pub mod noise;
@@ -64,6 +65,10 @@ pub struct World {
     pub econ: Economy,
     /// NPC pirates with their interdiction fields (ТЗ 10).
     pub pirates: Vec<pirate::Pirate>,
+    /// The ship's nose guns (showcase stage 5).
+    pub guns: pirate::Guns,
+    /// The fight on foot at the captured outpost and its contract (ТЗ 11).
+    pub fight: fight::Fight,
     /// World time, seconds (one world second per real second).
     pub t: f64,
     /// The caller's real clock: the sum of every `dt` given to `step`.
@@ -96,6 +101,7 @@ impl World {
         clear.extend(places.list.iter().map(|(_, p)| p.frame.origin));
         let belt = Belt::new(seed, moon_near, field_at, clear);
         let econ = Economy::new(seed, &places);
+        let fight = fight::Fight::new(&places);
         let mut w = World {
             seed,
             terrain,
@@ -106,6 +112,8 @@ impl World {
             laser: Laser::default(),
             econ,
             pirates: Vec::new(),
+            guns: pirate::Guns::default(),
+            fight,
             t: 0.0,
             real: 0.0,
             frame_real: 0.0,
@@ -364,6 +372,8 @@ impl World {
             "items": items,
             "items_by_place": by_place,
             "pirates": self.pirates_json()["pirates"],
+            "missions": self.fight.missions,
+            "fighter": self.fight.fighter,
             "facts": self.facts[tail..],
         })
     }

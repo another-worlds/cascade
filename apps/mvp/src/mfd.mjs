@@ -274,7 +274,7 @@ export function drawRoute(ctx, w, h, d = {}) {
       }
       py += 40;
     }
-  }, {index: 0, count: 2, alert: d.reason || (d.hail && d.hail.color !== 'cyan'), title: d.hail ? (d.hail.color === 'cyan' ? 'СКАНЕР' : 'СВЯЗЬ') : d.armed ? 'КВАНТ' : undefined,
+  }, {index: 0, count: 2, alert: d.reason || (d.hail && d.hail.color === 'red'), title: d.hail ? (d.hail.color === 'cyan' ? 'СКАНЕР' : d.hail.color === 'green' ? 'ДИСПЕТЧЕР' : 'СВЯЗЬ') : d.armed ? 'КВАНТ' : undefined,
     footLeft: (d.dests ?? []).length > 4 ? `${Math.max(1, (d.dests ?? []).findIndex((x) => x.id === d.selected) + 1)}/${d.dests.length}` : null});
 }
 
@@ -304,8 +304,9 @@ function drawLaserBar(c, l, y) {
 
 /** A call on the comms (the pirate's hail): who, what, how far. */
 function drawHail(c, h) {
-  const col = h.color === 'cyan' ? COL.cyan : COL.red;
-  c.fillStyle = h.color === 'cyan' ? 'rgba(79,214,255,0.10)' : 'rgba(255,75,75,0.12)';
+  // cyan: the scanner; green: the dispatcher (berth Д1, 22.12); red: a hostile call.
+  const col = h.color === 'cyan' ? COL.cyan : h.color === 'green' ? COL.green : COL.red;
+  c.fillStyle = h.color === 'cyan' ? 'rgba(79,214,255,0.10)' : h.color === 'green' ? 'rgba(95,224,138,0.12)' : 'rgba(255,75,75,0.12)';
   c.fillRect(4, 6, MFD_W - 8, 182);
   c.fillStyle = col;
   c.fillRect(4, 6, 6, 182);
@@ -313,7 +314,7 @@ function drawHail(c, h) {
   text(c, fit(c, h.from ?? '', MFD_W - 40), 22, 44, {size: SIZE.text, color: col, weight: 700});
   c.font = font(SIZE.text);
   text(c, fit(c, h.text ?? '', MFD_W - 40), 22, 92, {size: SIZE.text, color: COL.white});
-  text(c, h.state ?? '', 22, 138, {size: SIZE.small, color: COL.amber, weight: 700});
+  text(c, h.state ?? '', 22, 138, {size: SIZE.small, color: h.color === 'green' ? COL.green : COL.amber, weight: 700});
   if (h.distance != null) text(c, fmtDist(h.distance), MFD_W - 16, 138, {size: SIZE.small, color: COL.white, align: 'right'});
   if (h.line) { c.font = font(SIZE.small); text(c, fit(c, h.line, MFD_W - 40), 22, 178, {size: SIZE.small, color: COL.dim}); }
 }

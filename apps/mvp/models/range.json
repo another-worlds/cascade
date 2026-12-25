@@ -1,0 +1,17 @@
+{
+  "comment": "The firing range of the works «Север» (place `works` of the district, room `range`), drawn by make_range.py. Metres of the place: x east, y up, z south. `doors`, `switches`, `note`, `rest`, `boards` repeat the place's own data (tools/region/works.mjs, crates/cascade-core/data/mvp-forge.json): the doors, the paper targets with their holes, the big target on the end wall, the screen and the soft strip on the rest are still drawn by the place; the rest itself by the model, with the same body. The ceiling of the look goes up to 3.9 m: over the room the building is solid. `boards`: [x, y, z, radius, distance]. `baffles`: slanted plates under the ceiling, the first one's front edge at `first`, then one every `step`; each runs `run` metres down the lane from `high` to `low`; the gaps between them hold the lamps and let the two paper targets hang through. `bodies`: what the look adds and nobody may walk through, the same numbers go to the place's plan; every line of fire stays free of them.",
+  "room": [35, 0, -61, 69, 3.9, -54.6],
+  "doors": {"fitters": [37.3, 38.7], "lock": [36.5, 37.9]},
+  "switches": [38.22, 39.02],
+  "note": 35.36,
+  "rest": [40.0, -60.4, 40.7, -56.0, 1.0],
+  "boards": [[48.6, 1.42, -59.75, 0.52, 8], [56.6, 1.42, -56.15, 0.55, 16], [68.38, 1.4, -58.2, 0.8, 28]],
+  "baffles": {"first": 41.02, "step": 2.667, "n": 10, "run": 1.75, "high": 3.42, "low": 2.72},
+  "bodies": {
+    "rng_bench": [35, 0, -59.3, 35.5, 0.46, -56.7],
+    "rng_cells": [35, 0, -56.4, 35.6, 1.92, -54.8],
+    "rng_ears": [35, 0, -60.3, 35.42, 1.92, -59.45],
+    "rng_post_n": [40.2, 0, -60.56, 40.5, 2.8, -60.4],
+    "rng_post_s": [40.2, 0, -56.0, 40.5, 2.8, -55.84]
+  }
+}

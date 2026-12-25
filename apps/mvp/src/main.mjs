@@ -17,6 +17,12 @@ import {createDebug} from './debug.mjs';
 import {createHints} from './hints.mjs';
 import {createNav} from './nav.mjs';
 import {createSound} from './sound.mjs';
+import {createHome} from './home.mjs';
+import {createTram} from './tram.mjs';
+import {loadModels} from './models.mjs';
+import {loadKits} from './kit.mjs';
+import {loadPeople} from './people.mjs';
+import {buildPirateShip} from './work/pirate.mjs';
 import {sub, norm, D2R} from './game/math.mjs';
 
 const params = new URLSearchParams(location.search);
@@ -34,12 +40,12 @@ const coreMod = await import(/* @vite-ignore */ pkg + 'cascade_web.js');
 await coreMod.default({module_or_path: pkg + 'cascade_web_bg.wasm'});
 const core = new coreMod.MvpWorld(Number(params.get('seed') ?? 205));
 const places = JSON.parse(core.places());
-status.remove();
+await Promise.all([loadModels(), loadKits(), loadPeople()]);
 
 // ---- settings (kept between visits)
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem('cascade-mvp-settings') ?? '{}'); } catch { saved = {}; }
-const settings = Object.assign({fov: 75, sens: 1, invertY: false, lite: false, volume: 60}, FIXED ? {} : saved);
+const settings = Object.assign({fov: 75, sens: 1, invertY: false, lite: false, volume: 60, volAmb: 80, volSfx: 90}, FIXED ? {} : saved);
 if (params.get('lite') === '1') settings.lite = true;
 if (params.get('fov')) settings.fov = Number(params.get('fov'));
 
@@ -58,11 +64,20 @@ g.awaitClick = !FIXED;
 addStairPanels(view.ship);
 // Help, the map and sound (Alex, 2026-12-22): context keys in the cockpit and
 // the wristband nudge when stuck (hints.mjs), the place map with targets for
-// the guide signs (nav.mjs, map.mjs), the terminals' hum (sound.mjs).
+// the guide signs (nav.mjs, map.mjs).
 const hints = createHints({game, work, view, devices, persist: !FIXED});
 const nav = createNav({game, view, places, devices});
 game.setNav(nav);
-const sound = createSound(settings);
+// The day starts in the apartment (showcase, Alex 2026-12-22): wake on the
+// bed, coffee, the lift down to the street (home.mjs).
+const home = createHome({game, view, places, work});
+game.setHome(home);
+// The train round the port (showcase stage 10, tram.mjs).
+const tram = createTram({game, view});
+game.setTram(tram);
+// Sound for the whole route and the work (showcase stage 4, sound.mjs,
+// audio/*): WebAudio only, started by the first click.
+const sound = createSound(settings, {game, work, view, home, tram, hints, devices, places});
 
 const menu = createMenu(settings, (key) => {
   if (key === 'hints-reset') { hints.reset(); return; }
@@ -73,7 +88,7 @@ const menu = createMenu(settings, (key) => {
 view.setFov(settings.fov);
 
 // ---- the debugger (ADR 0038): only behind ?debug; ?jump=<id> (or the older ?start=)
-const debug = DEBUG ? createDebug({core, game, view, work, devices, autopilot}) : null;
+const debug = DEBUG ? createDebug({core, game, view, work, devices, autopilot, home, tram}) : null;
 function showMenu(v) {
   menu.show(v);
   debug?.ui.show(v);
@@ -90,6 +105,7 @@ if (debug) {
 }
 const startAt = params.get('jump') ?? params.get('start');
 if (DEBUG && startAt) debugStart(startAt);
+else home?.startDay();
 
 function debugStart(name) {
   if (!debug) return false;
@@ -174,7 +190,7 @@ function frame(dt, {render = true} = {}) {
   work.step(dt);
   nav.step();
   hints.step(dt);
-  sound.update(nearestTerminal(), dt);
+  sound.update(dt);
   // Hold the right mouse button on foot: a narrower field of view (BODY-3: closer to a screen is a narrower view, not a moved camera).
   const fovWant = g.keys.has('Mouse2') && !(g.seated && work.mining.M.on) ? Math.min(40, settings.fov) : settings.fov;
   if (Math.abs(view.camera.fov - fovWant) > 0.05) view.setFov(view.camera.fov + (fovWant - view.camera.fov) * Math.min(1, dt * 10));
@@ -182,18 +198,6 @@ function frame(dt, {render = true} = {}) {
   lastSeated = g.seated;
   if (render) draw(dt);
   else { game.updateDevices(dt); wrist.update(game.camera().q, dt); work.animate(dt); }
-}
-/** Metres from the eyes to the nearest terminal screen of the place the body stands in. */
-function nearestTerminal() {
-  const f = g.frame;
-  if (f.kind !== 'place' || g.seated) return Infinity;
-  const eye = game.eyeLocal();
-  let best = Infinity;
-  for (const t of view.built[f.id]?.anchors?.terminals ?? []) {
-    const c = t.screen?.center ?? t.pos;
-    best = Math.min(best, Math.hypot(c[0] - eye[0], c[1] - eye[1], c[2] - eye[2]));
-  }
-  return best;
 }
 function draw(dt, budget = 0) {
   const cam = game.camera();
@@ -204,6 +208,16 @@ function draw(dt, budget = 0) {
   view.updateSky(cam.eye, budget);
   view.render();
 }
+
+// Every shader, texture and mesh of the world goes to the card now, before the first frame.
+status.textContent = 'Город просыпается…';
+{ const cam = game.camera(); view.place(cam.eye, cam.q, game.ship, g.t); }
+// The pirate comes into the world in the middle of a flight: its shaders are built now, not then (ADR 0057).
+const later = buildPirateShip().group;
+view.scene.add(later);
+await view.warm();
+later.removeFromParent();
+status.remove();
 
 let last = performance.now();
 function loop(now) {
@@ -238,6 +252,8 @@ window.__mvp = {
     if (render) draw(0);
     return this.brief();
   },
+  /** One frame exactly as the live loop runs it: the step and the draw. */
+  liveFrame: (dt = 1 / 60) => frame(dt),
   /** Run until the autopilot's task is done (or `max` seconds). */
   runTask(max = 600, {dt = 1 / 60} = {}) {
     let t = 0;
@@ -256,6 +272,22 @@ window.__mvp = {
     for (let i = 0; i < n; i++) draw(0, 64);
     return view.stats();
   },
+  /** Draw one frame and count the draws by object name (for the draw-call budget). */
+  drawBreakdown(top = 16) {
+    const counts = {};
+    const hooked = [];
+    view.scene.traverse((o) => {
+      if (!o.isMesh && !o.isPoints && !o.isLine) return;
+      let k = o.name || o.parent?.name || '';
+      for (let p = o.parent; !k && p; p = p.parent) k = p.name;
+      const prev = o.onBeforeRender;
+      o.onBeforeRender = function (...a) { counts[k] = (counts[k] ?? 0) + 1; return prev.apply(this, a); };
+      hooked.push([o, prev]);
+    });
+    draw(0, 0);
+    for (const [o, prev] of hooked) o.onBeforeRender = prev;
+    return {calls: view.stats().calls, top: Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, top)};
+  },
   state() {
     const s = game.ship;
     return {
@@ -264,6 +296,8 @@ window.__mvp = {
       checks: g.checks, warps: g.warps, visor: visor.lines, stats: view.stats(),
     };
   },
+  /** The visor's two lines now (for the film of the route). */
+  visorLines: () => visor.lines,
   brief() {
     const s = game.ship;
     return {t: +g.t.toFixed(2), frame: g.frame.id, seated: g.seated, mode: s.mode, alt: Math.round(s.altitude), speed: +s.speed.toFixed(1),
@@ -284,7 +318,19 @@ window.__mvp = {
     g.body.pitch = Math.asin(Math.max(-1, Math.min(1, l[1])));
   },
   wheel: (d) => wheel(d),
-  autopilot, game, core, view, places, work, nav, hints, sound,
+  /** Sound: what plays now (voices with gain and pitch, one-shots of the last `window` s). */
+  audio: (window = 3) => sound.list(window),
+  /** Start the live audio context (as the first click does). */
+  audioStart: () => { sound.start(); return sound.running; },
+  /**
+   * Render `seconds` of the mix offline (OfflineAudioContext), advancing the
+   * world with dt between render quanta (advance: false — only the sound).
+   * Returns peak, RMS, NaN and clipped counts, snapshots of the voices and a
+   * base64 WAV (tools/audio-check.mjs).
+   */
+  audioRender: ({seconds = 3, advance = true, dt = 1 / 30, sampleRate = 44100} = {}) =>
+    sound.render({seconds, dt, sampleRate, step: advance ? (d) => frame(d, {render: false}) : null}),
+  autopilot, game, core, view, places, work, nav, hints, sound, home, tram,
   wrist: (v) => { wrist.toggle(v); game.updateDevices(0, true); },
   menu: (v) => { showMenu(v); menuInfo(); },
   /** Press the Esc menu's «show the hints again» button. */

@@ -11,13 +11,20 @@
 // screens glow (ARCHITECTURE.md). Text lives on physical things: screens of
 // consoles, numbers painted on floors and walls.
 import * as THREE from 'three';
+import {buildOutpostExtras} from './outpost.mjs';
+import {buildLorville, buildWalk, lvLamp} from './lorville.mjs';
+import {buildDock} from './dock.mjs';
+import {buildRingCity} from './ringcity.mjs';
+import {buildMasses, buildDrum} from './masses.mjs';
+import {model} from './models.mjs';
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const R_P = 1_000_000;
 const CITY_Y = 20;
 
 // ---------- palette ----------
 
-const C = {
+export const C = {
   panel: 0xd9dee3,
   panelWarm: 0xe4ddd2,
   graphite: 0x30343a,
@@ -40,7 +47,7 @@ const C = {
 // ---------- materials ----------
 
 const matCache = new Map();
-function cached(key, make) {
+export function cached(key, make) {
   if (!matCache.has(key)) matCache.set(key, make());
   return matCache.get(key);
 }
@@ -61,7 +68,7 @@ export function setDusk(f) {
  * place frame, mullions, lit windows by a hash per cell, clean panel seams.
  * Anti-aliased by fwidth and faded to the average at distance.
  */
-function facadeMaterial(key, o) {
+export function facadeMaterial(key, o) {
   return cached('facade:' + key, () => {
     const m = new THREE.MeshStandardMaterial({color: o.color ?? C.panel, roughness: o.rough ?? 0.62, metalness: o.metal ?? 0.08});
     const U = {
@@ -167,10 +174,10 @@ float facWin = 0.0; float facLit = 0.0;`)
   });
 }
 
-function std(key, color, rough = 0.6, metal = 0.1, extra = {}) {
+export function std(key, color, rough = 0.6, metal = 0.1, extra = {}) {
   return cached('std:' + key, () => new THREE.MeshStandardMaterial({color, roughness: rough, metalness: metal, ...extra}));
 }
-function glow(key, color, intensity = 1) {
+export function glow(key, color, intensity = 1) {
   return cached('glow:' + key, () => {
     const c = new THREE.Color(color).multiplyScalar(intensity);
     return new THREE.MeshBasicMaterial({color: c, toneMapped: true});
@@ -206,7 +213,7 @@ const STYLE = {
   frame: () => STYLE.truss(),
   box: () => STYLE.hullw(),
   ring: null, // drawn as a torus, the chords are only colliders
-  district: (place) => facadeMaterial('district:' + place.id, {color: 0x585e66, winW: 4, floorH: 4, mull: 0.14, sill: 0.3, head: 0.78, lit: 0.4, minH: 3.5, seam: 0.2, seamU: 4, seamV: 4, outer: place.outer, glass: 0x1c2a36, litColor: 0xffe2c0, litInt: 1.8, litMin: 0.35, roof: 0x3a3f46, band: [-14, 0, 1, 0], bandColor: 0x2c3036, metal: 0.25}),
+  district: (place) => facadeMaterial('district:' + place.id, {color: 0x4b4f55, windows: false, seam: 0.2, seamU: 4, seamV: 4, outer: place.outer, roof: 0x3a3f46, metal: 0.1, rough: 0.8}),
   spine: () => STYLE.hullg(),
   arm: () => facadeMaterial('arm', {color: 0x4a5058, windows: false, seam: 0.3, seamU: 4, seamV: 4, band: [9, 12, 1, 0], bandColor: C.orange, metal: 0.4}),
   arm_head: () => facadeMaterial('arm_head', {color: 0xc9ced3, winW: 3, floorH: 5, mull: 0.2, sill: 0.3, head: 0.7, lit: 0.8, minH: 14, seam: 0.15, seamU: 4, seamV: 4, band: [0, 4, 1, 0], bandColor: C.orange, litColor: 0xdff1ff, litMin: 0.6}),
@@ -217,8 +224,8 @@ const STYLE = {
   service: (place) => facadeMaterial('service:' + place.id, {color: 0xb8ad9c, winW: 3, floorH: 4, mull: 0.15, sill: 0.3, head: 0.8, lit: 0.65, litMin: 0.5, litInt: 2.6, minH: 1, seam: 0.12, seamU: 4, seamV: 4, outer: place.outer, roof: 0x5d574f, band: [0, 1.2, 1, 0], bandColor: C.orange, ao: 0.3, aoH: 2}),
   airlock: () => facadeMaterial('airlock', {color: C.panelWarm, windows: false, seam: 0.12, seamU: 3, seamV: 3, band: [0, 1.2, 1, 0], bandColor: C.orange}),
   greenhouse: () => facadeMaterial('greenhouse', {color: 0xbfd8c0, winW: 2, floorH: 10, mull: 0.04, sill: 0.05, head: 0.97, lit: 0.95, minH: 0, glass: 0x2f5a3a, litColor: 0xb8ffbc, litInt: 1.6, litMin: 0.6, seam: 0.05}),
-  quay: () => facadeMaterial('quay', {color: 0xa59a88, windows: false, seam: 0.14, seamU: 3, seamV: 1.5, roof: 0x6e675d, rough: 0.95, metal: 0}),
-  terrace: () => facadeMaterial('terrace', {color: 0xa59a88, windows: false, seam: 0.16, seamU: 1.2, seamV: 0.6, roof: 0x7a7366, ao: 0.3, aoH: 1.5, rough: 0.95, metal: 0}),
+  quay: () => facadeMaterial('quay', {color: 0x4a4d52, windows: false, seam: 0.2, seamU: 14, seamV: 9, roof: 0x46474a, rough: 0.95, metal: 0}),
+  terrace: () => facadeMaterial('terrace', {color: 0x5c5e61, windows: false, seam: 0.16, seamU: 2.4, seamV: 1.2, roof: 0x57585b, ao: 0.3, aoH: 1.5, rough: 0.95, metal: 0}),
   pier: () => facadeMaterial('pier', {color: 0x6d737a, windows: false, seam: 0.15, seamU: 4, seamV: 2, roof: 0x5f656c, rough: 0.92, metal: 0}),
   bank: () => STYLE.quay(),
   pylon: () => STYLE.pier(),
@@ -234,12 +241,38 @@ const STYLE = {
   ice: () => facadeMaterial('ice', {color: 0xe8eff5, windows: false, seam: 0.06, seamU: 6, seamV: 6}),
   water: () => facadeMaterial('water_tank', {color: 0xd9e4ec, windows: false, seam: 0.08, seamU: 4, seamV: 4, band: [2, 4, 1, 0], bandColor: 0x3d86c6}),
   conveyor: () => facadeMaterial('conveyor', {color: 0x6f767e, windows: false, seam: 0.25, seamU: 5, seamV: 14, band: [12, 14, 1, 0], bandColor: C.yellow}),
-  dome: null, // drawn as a glass cap, the voxels are only colliders
+  // The Lorville-like city (showcase, 22.12): warm concrete, graphite and
+  // Hurston khaki masses with sparse warm windows, the dark bronze tower.
+  hab7: (ctx) => facadeMaterial('hab7', {color: 0x55585c, winW: 8, floorH: 10.2, mull: 0.3, sill: 0.46, head: 0.6, lit: 0.45, seam: 0.16, seamU: 8, seamV: 5.1, outer: ctx.towerOuter, glass: 0x1c1e21, litColor: 0xffc98a, roof: 0x33363a, band: [0, 6, 1, 0], bandColor: 0x3a3d41, ao: 0.3, aoH: 6}),
+  lv_block: () => facadeMaterial('lv_block', {color: 0x9c8f7a, winW: 2.2, floorH: 4.4, mull: 0.34, sill: 0.45, head: 0.72, lit: 0.42, seam: 0.16, seamU: 8, seamV: 4.4, glass: 0x26231f, litColor: 0xffbf73, roof: 0x5a5550, band: [0, 3.6, 1, 0], bandColor: 0x5d564c, ao: 0.35, aoH: 6, rough: 0.85}),
+  lv_dark: () => facadeMaterial('lv_dark', {color: 0x4a4a4c, winW: 2.4, floorH: 4, mull: 0.18, sill: 0.35, head: 0.76, lit: 0.55, seam: 0.2, seamU: 6, seamV: 4, glass: 0x1d1c1a, litColor: 0xffc27a, roof: 0x2c2d30, band: [12, 13, 1, 0], bandColor: 0xc8782f, ao: 0.3, aoH: 8, metal: 0.25}),
+  lv_tan: () => facadeMaterial('lv_tan', {color: 0xb39b76, winW: 6, floorH: 6, mull: 0.05, sill: 0.55, head: 0.7, lit: 0.5, seam: 0.15, seamU: 6, seamV: 6, glass: 0x2a2620, litColor: 0xffc98a, roof: 0x6a6258, ao: 0.3, aoH: 8, rough: 0.8}),
+  lv_hab: () => facadeMaterial('lv_hab', {color: 0x7d7468, winW: 1.6, floorH: 3.2, mull: 0.18, sill: 0.3, head: 0.8, lit: 0.6, seam: 0.12, seamU: 9.6, seamV: 3.2, glass: 0x24211d, litColor: 0xffcf8a, roof: 0x3f3c38, ao: 0.3, aoH: 8}),
+  lv_tower: () => facadeMaterial('lv_tower', {color: 0x45413c, winW: 2.0, floorH: 4, mull: 0.1, sill: 0.15, head: 0.9, lit: 0.5, seam: 0.1, glass: 0x2a2620, litColor: 0xffd29a, roof: 0x2f2d2a, ao: 0.25, aoH: 12, metal: 0.3, rough: 0.5}),
+  lv_shops: () => facadeMaterial('lv_shops', {color: 0x8d8170, winW: 5, floorH: 4.6, mull: 0.06, sill: 0.08, head: 0.8, lit: 0.8, minH: 0.2, seam: 0.1, glass: 0x2a2620, litColor: 0xffe2b8, band: [4.6, 5.6, 1, 0], bandColor: 0xd27a30, roof: 0x4f4a44, ao: 0.35, aoH: 5}),
+  hq: () => facadeMaterial('hq', {color: 0x3f3b36, winW: 1.4, floorH: 4.2, mull: 0.24, sill: 0.2, head: 0.86, lit: 0.55, seam: 0.2, seamU: 8.4, seamV: 8.4, glass: 0x231f1a, litColor: 0xffd7a0, litInt: 2.6, roof: 0x2a2724, metal: 0.35, rough: 0.5}),
+  hq_base: () => facadeMaterial('hq_base', {color: 0x6e665a, winW: 6, floorH: 8, mull: 0.1, sill: 0.12, head: 0.88, lit: 0.75, minH: 0.5, seam: 0.15, seamU: 6, seamV: 8, glass: 0x3a3026, litColor: 0xffdcae, litInt: 2.2, litMin: 0.5, roof: 0x3a3632}),
+  hqfin: () => facadeMaterial('hqfin', {color: 0x8a7458, windows: false, seam: 0.15, seamU: 3, seamV: 8.4, roof: 0x6a5842, rough: 0.35, metal: 0.65}),
+  teasa: () => facadeMaterial('teasa', {color: 0x4d4b48, windows: false, seam: 0.22, seamU: 6, seamV: 3, roof: 0x3a3a3c, band: [10.6, 11.6, 1, 0], bandColor: 0xe0902f, metal: 0.2}),
+  teasa_col: () => facadeMaterial('teasa_col', {color: 0x2f3134, windows: false, seam: 0.2, seamU: 1, seamV: 3, roof: 0x2f3134, band: [4, 4.3, 1, 0], bandColor: 0xe0902f, metal: 0.35}),
+  stall: () => std('stall', 0x6b5a46, 0.6, 0.2),
+  ctrl: () => facadeMaterial('ctrl', {color: 0x3b3d40, winW: 2, floorH: 10, mull: 0.05, sill: 0.1, head: 0.92, lit: 0.95, minH: 0, glass: 0x1d2a33, litColor: 0xdff1ff, litMin: 0.6, roof: 0x2a2c2f}),
+  metro: () => facadeMaterial('metro', {color: 0x3d3f42, windows: false, seam: 0.2, seamU: 6, seamV: 1.4, roof: 0x4a4c50, metal: 0.4}),
+  roofunit: () => facadeMaterial('roofunit', {color: 0x6d6a64, windows: false, seam: 0.3, seamU: 1, seamV: 1, roof: 0x55524d}),
+  cooling: () => facadeMaterial('cooling', {color: 0xc9c1b3, windows: false, seam: 0.1, seamU: 6, seamV: 3, band: [44, 47, 1, 0], bandColor: 0xb06a3a, roof: 0x8a8378, rough: 0.9}),
+  stack: () => facadeMaterial('stack', {color: 0xbab3a8, windows: false, seam: 0.12, seamU: 3, seamV: 6, band: [62, 68, 1, 0], bandColor: 0xc2552c, rough: 0.8}),
+  lv_tank: () => facadeMaterial('lv_tank', {color: 0xd2cbbf, windows: false, seam: 0.15, seamU: 4, seamV: 6, band: [12, 14, 1, 0], bandColor: C.orange, rough: 0.45, metal: 0.3}),
+  pipe: () => facadeMaterial('pipe', {color: 0x6a655e, windows: false, seam: 0.2, seamU: 8, seamV: 4, metal: 0.5, rough: 0.4}),
 };
+// A cooling tower: a hyperboloid of light concrete, open at the top (unit size).
+const unitCooling = new THREE.LatheGeometry(Array.from({length: 13}, (_, i) => {
+  const t = i / 12;
+  const r = 0.5 * (0.62 + 0.38 * Math.pow((t - 0.74) / 0.74, 2)) * (t > 0.74 ? 1 + (t - 0.74) * 0.25 : 1);
+  return new THREE.Vector2(Math.min(0.5, r), t - 0.5);
+}), 28);
 
 function styleOf(s) {
   if (s.kind === 'glass') return 'glassSolid';
-  if (s.kind === 'dome') return 'dome';
   if (s.style && STYLE[s.style] !== undefined) return s.style;
   if (STYLE[s.kind] !== undefined) return s.kind;
   if (s.kind === 'hull') return 'belt';
@@ -249,9 +282,9 @@ function styleOf(s) {
 
 // ---------- canvas text and signs ----------
 
-const FONT = '"DejaVu Sans", "Noto Sans", "Segoe UI", Roboto, Arial, sans-serif';
+export const FONT = '"DejaVu Sans", "Noto Sans", "Segoe UI", Roboto, Arial, sans-serif';
 
-function canvasTexture(w, h, draw) {
+export function canvasTexture(w, h, draw) {
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
   const g = cv.getContext('2d');
@@ -265,7 +298,7 @@ function canvasTexture(w, h, draw) {
 }
 
 /** Pictograms of the kit, the same at every place (ТЗ 03). */
-function icon(g, kind, x, y, s, color) {
+export function icon(g, kind, x, y, s, color) {
   g.save();
   g.translate(x, y);
   g.strokeStyle = color; g.fillStyle = color;
@@ -418,8 +451,8 @@ function dropSquareTexture() {
 
 // ---------- geometry helpers ----------
 
-const unitBox = new THREE.BoxGeometry(1, 1, 1);
-const unitCylY = new THREE.CylinderGeometry(0.5, 0.5, 1, 32, 1);
+export const unitBox = new THREE.BoxGeometry(1, 1, 1);
+export const unitCylY = new THREE.CylinderGeometry(0.5, 0.5, 1, 32, 1);
 const unitCylX = unitCylY.clone().rotateZ(Math.PI / 2);
 const unitSphere = new THREE.SphereGeometry(0.5, 32, 16);
 const unitCone = new THREE.ConeGeometry(0.5, 1, 12, 1);
@@ -427,7 +460,7 @@ const unitCone = new THREE.ConeGeometry(0.5, 1, 12, 1);
 const unitVaultZ = new THREE.CylinderGeometry(1, 1, 1, 24, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).scale(0.5, 1, 1);
 
 /** Collects boxes (or other unit shapes) per material and builds one InstancedMesh each. */
-class Batch {
+export class Batch {
   constructor() { this.sets = new Map(); }
   add(key, geom, mat, center, size, color = null) {
     let s = this.sets.get(key);
@@ -460,10 +493,10 @@ class Batch {
   }
 }
 
-function hash1(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+export function hash1(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 
 /** A flat textured plate (a decal) at height y over a rectangle, facing up. */
-function floorDecal(tex, cx, y, cz, w, d, opts = {}) {
+export function floorDecal(tex, cx, y, cz, w, d, opts = {}) {
   const mat = new THREE.MeshStandardMaterial({map: tex, transparent: true, roughness: 0.7, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false, ...opts});
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
   m.rotation.x = -Math.PI / 2;
@@ -473,7 +506,7 @@ function floorDecal(tex, cx, y, cz, w, d, opts = {}) {
 }
 
 /** A wall decal facing `facing` (a horizontal unit vector). */
-function wallDecal(tex, pos, facing, w, h, opts = {}) {
+export function wallDecal(tex, pos, facing, w, h, opts = {}) {
   const mat = new THREE.MeshStandardMaterial({map: tex, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false, ...opts});
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
   m.position.set(pos[0] + facing[0] * 0.03, pos[1], pos[2] + facing[2] * 0.03);
@@ -481,6 +514,7 @@ function wallDecal(tex, pos, facing, w, h, opts = {}) {
   m.renderOrder = 2;
   return m;
 }
+
 
 // ---------- the builder ----------
 
@@ -497,23 +531,27 @@ export function buildPlace(placeId, data) {
   detail.name = 'detail';
   group.add(detail);
   const detailBatch = new Batch();
-  const ctx = {id: placeId, outer: null};
+  const ctx = {id: placeId, outer: null, far: false};
 
   // Outer bounds of carved blocks: windows only on their outside faces.
-  const outerOf = {station: {min: [-300, -14, -260], max: [300, 24, -60]}, belt_station: {min: [-475, -110, -150], max: [475, 30, 150]}, settlement: {min: [-90, 0, 402], max: [90, 18, 442]}};
+  const outerOf = {station: {min: [-300, -14, -260], max: [300, 24, -60]}, belt_station: {min: [-475, -110, -150], max: [475, 30, 150]}};
   ctx.outer = outerOf[placeId] ?? null;
+  ctx.towerOuter = (place.decor ?? []).find((d) => d.kind === 'apartment')?.tower ?? null;
+  const lvAnchors = {};
 
   // --- solids ---
   for (const s of place.solids ?? []) {
+    if (s.far) continue; // the hull of the ring: only ships meet it (the core); the ring is hollow, one walks inside
     colliders.push({type: 'box', min: s.min.slice(), max: s.max.slice(), id: s.id});
     const st = styleOf(s);
-    if (st === 'dome' || st === 'ring') continue;
-    if (placeId === 'city' && (s.kind === 'crane' || s.style === 'containers')) continue;
+    if (st === 'ring' || s.hidden) continue;
+    if (s.style === 'containers' && (placeId === 'city' || s.kind === 'rack')) continue; // drawn box by box (containerStacks)
+    if (placeId === 'city' && s.kind === 'crane') continue;
     const make = STYLE[st];
     const mat = make(ctx);
     let tint = null;
     const r = hash1(Number(String(s.id).replace(/\D/g, '')) || s.min[0] * 0.37 + s.min[2] * 0.11);
-    if (['tower', 'office', 'res', 'glass', 'podium', 'civil', 'cargo', 'block', 'dark', 'hullg', 'habt'].includes(st)) {
+    if (['tower', 'office', 'res', 'glass', 'podium', 'civil', 'cargo', 'block', 'dark', 'hullg', 'habt', 'lv_block', 'lv_dark', 'lv_tan', 'lv_hab', 'lv_tower'].includes(st)) {
       const v = 0.86 + r * 0.2;
       tint = new THREE.Color(v, v * (0.99 + r * 0.02), v * (1.0 + (r - 0.5) * 0.04));
     } else if (st === 'containers') {
@@ -523,32 +561,37 @@ export function buildPlace(placeId, data) {
     if (s.shape === 'cyl_y') batch.add(st + ':cyl', unitCylY, mat, [(s.min[0] + s.max[0]) / 2, (s.min[1] + s.max[1]) / 2, (s.min[2] + s.max[2]) / 2], [s.max[0] - s.min[0], s.max[1] - s.min[1], s.max[2] - s.min[2]], tint);
     else if (s.shape === 'cyl_x') batch.add(st + ':cylx', unitCylX, mat, [(s.min[0] + s.max[0]) / 2, (s.min[1] + s.max[1]) / 2, (s.min[2] + s.max[2]) / 2], [s.max[0] - s.min[0], s.max[1] - s.min[1], s.max[2] - s.min[2]], tint);
     else if (s.shape === 'vault_z') batch.add(st + ':vault', unitVaultZ, mat, [(s.min[0] + s.max[0]) / 2, s.min[1], (s.min[2] + s.max[2]) / 2], [s.max[0] - s.min[0], s.max[1] - s.min[1], s.max[2] - s.min[2]], tint);
+    else if (s.shape === 'cooling') batch.add(st + ':cool', unitCooling, mat, [(s.min[0] + s.max[0]) / 2, (s.min[1] + s.max[1]) / 2, (s.min[2] + s.max[2]) / 2], [s.max[0] - s.min[0], s.max[1] - s.min[1], s.max[2] - s.min[2]], tint);
     else if (s.shape === 'sphere') batch.add(st + ':sph', unitSphere, mat, [(s.min[0] + s.max[0]) / 2, (s.min[1] + s.max[1]) / 2, (s.min[2] + s.max[2]) / 2], [s.max[0] - s.min[0], s.max[1] - s.min[1], s.max[2] - s.min[2]], tint);
     else if (s.kind === 'railing') railing(detailBatch, mat, s.min, s.max);
     else batch.box(st, mat, s.min, s.max, tint);
   }
 
   // --- floors: paving plates over walkable areas ---
-  const floorMat = std('floor', 0x7d776c, 0.95, 0);
   const deckMat = facadeMaterial('deckfloor', {color: 0x5c636b, windows: false, seam: 0.2, roof: 0x5f666e, rough: 0.9, metal: 0.05});
   for (const f of place.floors ?? []) {
     colliders.push({type: 'floor', min: f.min.slice(), max: f.max.slice(), y: f.y, id: f.id});
-    const w = f.max[0] - f.min[0], d = f.max[1] - f.min[1];
-    if (placeId === 'city' && (f.id === 'city_strelka_deck')) continue; // the stone top is the paving
-    if (placeId === 'settlement' && f.id === 'settlement_town') continue;
-    const mat = placeId === 'city' ? floorMat : deckMat;
-    detailBatch.box('floor:' + (placeId === 'city' ? 'paving' : 'deck'), mat, [f.min[0], f.y - 0.04, f.min[1]], [f.max[0], f.y + 0.012, f.max[1]]);
-    void w; void d;
+    if (placeId === 'city') continue; // the walk draws its own floors (kit.mjs)
+    if (placeId === 'outpost' && f.id !== 'outpost_apron') continue; // the rooms draw their own floors; the field is the ground
+    // A `…_floor` is drawn by the room's own model (kit.mjs).
+    if (f.id?.endsWith('_floor')) continue;
+    // The field stops at the walls of a room: inside, the room's own plates are the floor.
+    let left = [[f.min[0], f.min[1], f.max[0], f.max[1]]];
+    if (placeId === 'outpost') for (const r of place.floors) if (r.id.endsWith('_floor')) left = left.flatMap((q) => cutOut(q, [...r.min, ...r.max]));
+    for (const q of left) detailBatch.box('floor:deck', deckMat, [q[0], f.y - 0.04, q[1]], [q[2], f.y + 0.012, q[3]]);
   }
 
   // --- pads: painted markings, edge lights ---
   for (const p of place.pads ?? []) {
     anchors.pads.push({id: p.id, name: p.name, number: p.number, center: p.center.slice(), size: p.size.slice(), hangar: p.hangar ?? null});
     colliders.push({type: 'floor', min: [p.center[0] - p.size[0] / 2, p.center[2] - p.size[1] / 2], max: [p.center[0] + p.size[0] / 2, p.center[2] + p.size[1] / 2], y: p.center[1], id: p.id});
-    batch.box('padplate', std('padplate', 0x4f565e, 0.85, 0.1), [p.center[0] - p.size[0] / 2 - 1, p.center[1] - 0.06, p.center[2] - p.size[1] / 2 - 1], [p.center[0] + p.size[0] / 2 + 1, p.center[1] + 0.02, p.center[2] + p.size[1] / 2 + 1]);
-    group.add(floorDecal(padTexture(p), p.center[0], p.center[1] + 0.03, p.center[2], p.size[0], p.size[1]));
-    // Edge lights every 4 m round an open pad.
-    if (p.open) {
+    if (!p.hangar) batch.box('padplate', std('padplate', 0x4f565e, 0.85, 0.1), [p.center[0] - p.size[0] / 2 - 1, p.center[1] - 0.06, p.center[2] - p.size[1] / 2 - 1], [p.center[0] + p.size[0] / 2 + 1, p.center[1] + 0.02, p.center[2] + p.size[1] / 2 + 1]);
+    const paint = floorDecal(padTexture(p), p.center[0], p.center[1] + 0.03, p.center[2], p.size[0], p.size[1]);
+    // On a hangar's floor the light is baked, the paint has a brightness of its own.
+    if (p.hangar) paint.material = new THREE.MeshBasicMaterial({map: paint.material.map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, color: new THREE.Color(0.34, 0.34, 0.33)});
+    group.add(paint);
+    // Edge lights every 4 m round an open pad (a berth with a dispatcher has its own, dock.mjs).
+    if (p.open && !p.dock) {
       const hx = p.size[0] / 2 + 0.6, hz = p.size[1] / 2 + 0.6;
       const per = [];
       for (let x = -hx; x <= hx + 0.01; x += (2 * hx) / 6) per.push([x, -hz], [x, hz]);
@@ -588,19 +631,15 @@ export function buildPlace(placeId, data) {
     // The hangar number, painted large above the gate (outside) and on the back wall (inside).
     const num = h.label ?? String(h.n);
     group.add(wallDecal(numberTexture(num), [cx + gw / 2 + 6, y0 + 8, zFront], [0, 0, 1], 7, 7));
-    group.add(wallDecal(numberTexture(num, '#1d2024'), [cx, y0 + 9, cz - h.size[1] / 2 + 1.5], [0, 0, 1], 9, 9));
+    // Inside, on the plate of the hangar's model (models/make_bay.py).
+    const numTex = numberTexture(num);
+    group.add(wallDecal(numTex, [cx - 0.9, y0 + 9.8, cz - h.size[1] / 2 + 2.82], [0, 0, 1], 5, 5, {emissive: new THREE.Color(0xffffff), emissiveMap: numTex, emissiveIntensity: 0.45}));
     group.add(wallDecal(signTexture(h.name.toUpperCase(), false, 10, 1.4), [cx - gw / 2 - 6, y0 + 9, zFront], [0, 0, 1], 9, 1.3));
-    // Light strips under the roof.
-    for (let i = -2; i <= 2; i++) {
-      batch.box('strip', glow('strip', C.lampCold, 1.6), [cx + i * 9 - 0.35, y0 + h.size[2] - 0.35, cz - h.size[1] / 2 + 4], [cx + i * 9 + 0.35, y0 + h.size[2] - 0.15, cz + h.size[1] / 2 - 4]);
-    }
-    // A floor stripe at the gate line.
-    detail.add(floorDecal(hz, cx, y0 + 0.025, zFront - 2.2, gw, 0.6));
   }
 
-  // --- rooms: ceiling lights ---
-  for (const r of place.rooms ?? []) {
-    if (r.kind === 'hangar' || r.kind === 'hangar_rec') continue;
+  // --- rooms: ceiling lights (the rooms of a kit bring their own, see kit.mjs) ---
+  for (const r of ['belt_station', 'settlement', 'outpost'].includes(placeId) ? [] : place.rooms ?? []) {
+    if (['hangar', 'hangar_rec', 'apartment', 'home_corridor', 'home_lobby', 'hall', 'passage', 'works'].includes(r.kind)) continue;
     const y = r.max[1] - 0.12;
     const w = r.max[0] - r.min[0], d = r.max[2] - r.min[2];
     if (w > d) {
@@ -620,12 +659,20 @@ export function buildPlace(placeId, data) {
       const x0 = t.pos[0] - pw / 2, x1 = t.pos[0] + pw / 2, z0 = t.pos[2] - pd / 2, z1 = t.pos[2] + pd / 2;
       batch.box('liftplate', std('liftplate', 0x6c737b, 0.55, 0.35), [x0, y - 0.3, z0], [x1, y + 0.01, z1]);
       // Hazard border round the plate.
+      // (The four strips are one mesh: one draw.)
       const hz = hazardTexture();
+      const strips = [];
+      let border = null;
       for (const [cx, cz, w, d] of [[t.pos[0], z0 + 0.2, pw, 0.4], [t.pos[0], z1 - 0.2, pw, 0.4], [x0 + 0.2, t.pos[2], 0.4, pd - 0.8], [x1 - 0.2, t.pos[2], 0.4, pd - 0.8]]) {
         const dec = floorDecal(hz, cx, y + 0.02, cz, w, d);
         if (d > w) dec.rotation.z = Math.PI / 2, dec.geometry = new THREE.PlaneGeometry(d, w);
-        detail.add(dec);
+        dec.updateMatrix();
+        strips.push(dec.geometry.clone().applyMatrix4(dec.matrix));
+        border = dec;
       }
+      border.geometry = mergeGeometries(strips);
+      border.position.set(0, 0, 0); border.rotation.set(0, 0, 0); border.scale.set(1, 1, 1);
+      detail.add(border);
       detail.add(floorDecal(dropSquareTexture(), t.pos[0], y + 0.03, t.pos[2], 3.2, 3.2));
       // Railings on the side away from where people stand, posts at the corners.
       const back = [-f[0], -f[2]];
@@ -644,7 +691,7 @@ export function buildPlace(placeId, data) {
       const side = [f[2], -f[0]];
       const extF = (Math.abs(f[0]) > 0.5 ? pw : pd) / 2, extS = (Math.abs(f[0]) > 0.5 ? pd : pw) / 2;
       const cpos = [t.pos[0] + f[0] * (extF + 0.7) + side[0] * (extS - 0.4), y, t.pos[2] + f[2] * (extF + 0.7) + side[1] * (extS - 0.4)];
-      const screen = consoleAt(detail, detailBatch, t, [cpos[0], y + 1.25, cpos[2]], yaw, false);
+      const screen = consoleAt(detail, t, [cpos[0], y + 1.25, cpos[2]], yaw, false);
       colliders.push({type: 'box', min: [cpos[0] - 0.35, y, cpos[2] - 0.35], max: [cpos[0] + 0.35, y + 1.2, cpos[2] + 0.35], id: t.id + '_post'});
       const kiosk = kioskAt(detail, colliders, t, {pos: [cpos[0], y + 1.25, cpos[2]], floor: y, f, onWall: false});
       kiosks.push(kiosk);
@@ -654,7 +701,7 @@ export function buildPlace(placeId, data) {
     // Wall-mounted if a solid stands right behind the screen.
     const behind = [t.pos[0] - f[0] * 0.45, t.pos[1], t.pos[2] - f[2] * 0.45];
     const onWall = (place.solids ?? []).some((s) => behind.every((v, i) => v >= s.min[i] - 0.01 && v <= s.max[i] + 0.01));
-    const screen = consoleAt(detail, detailBatch, t, t.pos, yaw, onWall);
+    const screen = consoleAt(detail, t, t.pos, yaw, onWall);
     if (!onWall) {
       const p = [t.pos[0] - f[0] * 0.25, t.pos[2] - f[2] * 0.25];
       colliders.push({type: 'box', min: [p[0] - 0.4, t.pos[1] - 1.3, p[1] - 0.4], max: [p[0] + 0.4, t.pos[1] - 0.1, p[1] + 0.4], id: t.id + '_console'});
@@ -668,12 +715,27 @@ export function buildPlace(placeId, data) {
     anchors.terminals.push({id: t.id, kind: t.kind, name: t.name, pos: t.pos.slice(), facing: f.slice(), screen, kiosk});
   }
 
-  // --- place-specific: the city's quays, lamps, trees; station lights; dome ---
-  if (placeId === 'city') buildCityExtras(place, group, batch, detailBatch, colliders, detail);
-  if (placeId === 'station') buildStationExtras(place, group, batch, animated);
-  if (placeId === 'belt_station') buildBeltExtras(place, group, batch, animated);
-  if (placeId === 'settlement') buildSettlementExtras(place, group, batch, detailBatch, animated);
+  // --- place-specific: the city's quays, lamps, trees; station lights; the moon town's field ---
+  if (placeId === 'city') {
+    buildCityExtras(place, group, batch, detailBatch, colliders, detail);
+    buildLorville(place, group, batch, detailBatch, colliders, detail, animated, lvAnchors);
+    anchors.home = lvAnchors.home ?? null;
+    anchors.kits = lvAnchors.kits ?? null;
+    anchors.line = lvAnchors.line ?? null;
+  }
+  if (placeId === 'station') {
+    buildStationExtras(place, group, batch, animated);
+    const dk = (place.decor ?? []).find((d) => d.kind === 'dock');
+    if (dk) buildDock(place, dk, {group, detail, batch, detailBatch, colliders, animated, uTime: placeUniforms.uTime});
+    // The night city inside the ring: drawn only from inside (view.mjs, `sealed`).
+    anchors.ring = buildRingCity(group);
+  }
+  if (placeId !== 'city') for (const d of place.decor ?? []) buildWalk(d, group, detail, animated, anchors);
+  if (placeId === 'belt_station') buildBeltExtras(place, batch);
+  if (placeId === 'settlement') buildSettlementExtras(place, group, batch);
+  if (placeId === 'outpost') anchors.outpost = buildOutpostExtras(place, {group, detail, batch, detailBatch, colliders, animated});
   for (const d of place.decor ?? []) {
+    if (d.kind === 'masses' && placeId !== 'city') buildMasses(d, group);
     if (d.kind === 'navlights' && d.list.length) group.add(navLights(d.list));
     if (d.kind === 'sign') {
       const tex = signTexture(d.text, d.big, d.w, d.h);
@@ -735,13 +797,17 @@ export function buildPlace(placeId, data) {
         const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L;
         if ((d.skip ?? []).some(([a, b]) => x >= a && x <= b)) continue;
         const y0 = d.y ?? (placeId === 'city' ? cityGround(x, z) : 0);
-        lampPost(detailBatch, x, y0, z, d.h);
+        if (d.style === 'lv') lvLamp(detailBatch, x, y0, z, d.h, z < -30 ? 1 : -1);
+        else lampPost(detailBatch, x, y0, z, d.h);
       }
     }
   }
 
   batch.build(group, placeId);
   detailBatch.build(detail, placeId + ':detail');
+  // Static small things (kiosks, consoles, furniture, frames) merged per
+  // material: one draw each instead of one per box.
+  mergeStatic(detail, placeId);
 
   // A few real lights near the walk, everything else glows by itself.
   addLocalLights(placeId, place, group);
@@ -755,15 +821,33 @@ export function buildPlace(placeId, data) {
   const update = (dt, cameraLocal) => {
     t += dt;
     placeUniforms.uTime.value = t;
-    for (const a of animated) a(t);
+    for (const a of animated) a(t, cameraLocal);
+    if (cameraLocal) for (const k of anchors.kits ?? []) k.update(dt, cameraLocal);
+    if (cameraLocal) anchors.ring?.update(cameraLocal, t);
     if (cameraLocal) {
       let best = null, bd = 30;
       for (const k of kiosks) { const d = Math.hypot(k.light[0] - cameraLocal[0], k.light[1] - cameraLocal[1], k.light[2] - cameraLocal[2]); if (d < bd) { bd = d; best = k; } }
-      if (best) { kioskLight.position.set(...best.light); kioskLight.intensity = 7; } else kioskLight.intensity = 0;
+      if (best) { kioskLight.position.set(...best.light); kioskLight.intensity = 3.2; } else kioskLight.intensity = 0;
     }
     if (cameraLocal) {
       const d = Math.hypot(cameraLocal[0], cameraLocal[1], cameraLocal[2]);
       detail.visible = d < (placeId === 'city' ? 2500 : 3000);
+      // The city seen from the main station (405 km) or farther is a few
+      // pixels: its pieces are not drawn at all (berth Д1's draw budget, 22.12).
+      if (placeId === 'city') {
+        const far = d > 350_000;
+        if (far !== ctx.far) {
+          ctx.far = far;
+          for (const c of group.children) {
+            if (far) { c.userData.nearVisible = c.visible; c.visible = false; } else c.visible = c.userData.nearVisible ?? true;
+          }
+        }
+      }
+      const hu = anchors.home?.upper;
+      if (hu) {
+        const [ux, uy, uz] = anchors.home.upperAt;
+        hu.visible = Math.abs(cameraLocal[1] - uy) < 12 && Math.hypot(cameraLocal[0] - ux, cameraLocal[2] - uz) < 90;
+      }
     }
   };
   const dispose = () => {
@@ -798,7 +882,7 @@ function waysignTarget(group, d, w, h) {
   const W = 1024, H = 128;
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
-  const g = cv.getContext('2d');
+  const g = cv.getContext('2d', {willReadFrequently: true}); // drawn by the processor (work/terminals.mjs)
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
@@ -837,6 +921,12 @@ function waysignTarget(group, d, w, h) {
 
 // ---------- kiosks: terminals you find from across a hall (Alex, 2026-12-22) ----------
 
+/** A part of the items' file at a point of its holder; the accent in the kind's colour, the lamp glowing. */
+function itemPart(name, kind) {
+  const {parts} = model('items', {accent: glow('accent:' + kind, kind === 'cargo' ? C.yellow : C.orange, 1.3), lamp: glow('kiosk-lamp', C.lampCold, 2.6)});
+  return parts[name];
+}
+
 /** Kiosk height, m; the name on its sign: letters of SIGN_EM m (18.6 px at 25 m on a 1080-line frame at 75°). */
 export const KIOSK_H = 2.2;
 export const SIGN_EM = 0.66;
@@ -871,10 +961,10 @@ function headerSign(kind) {
 }
 
 /**
- * A kiosk round a terminal's screen: a graphite housing 2.2 m tall behind the
- * screen (on a wall it stands against the wall), glowing side strips in the
- * accent colour, a lamp hood over the screen with a lit underside, and the
- * lit name sign with the kind's pictogram on top. `boardTop`: the terminal
+ * A kiosk round a terminal's screen (models/make_items.py): a cabinet 2.2 m
+ * tall behind the screen (on a wall it stands against the wall), light lines
+ * in the accent colour in its side posts, a hood with a lamp over the screen,
+ * and the lit name sign with the kind's pictogram on top. `boardTop`: the terminal
  * stands at a big board kiosk already; the sign goes on its roof. Returns
  * {light (the lamp's point, place frame), sign: {center, w, h, facing}}.
  */
@@ -884,20 +974,14 @@ function kioskAt(group, colliders, t, {pos, floor, f, onWall, boardTop = null}) 
   holder.position.set(pos[0], floor, pos[2]);
   holder.rotation.y = yaw;
   holder.name = `kiosk:${t.id}`;
-  const accent = glow('accent:' + t.kind, t.kind === 'cargo' ? C.yellow : C.orange, 1.3);
   const graphite = std('graphite', C.graphite, 0.45, 0.4);
-  const warm = std('warm', C.warm, 0.35, 0.8);
   // Local frame: +z toward the reader, the screen at (0, pos.y − floor, 0).
   const back = onWall ? -0.5 : -0.62, front = onWall ? -0.045 : -0.27;
   const box = (mat, c, sz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(...sz), mat); m.position.set(...c); holder.add(m); return m; };
   const local = [];
   if (boardTop == null) {
-    box(graphite, [0, KIOSK_H / 2, (front + back) / 2], [1.1, KIOSK_H, front - back]);
+    holder.add(itemPart(onWall ? 'kiosk_wall' : 'kiosk', t.kind));
     local.push([[-0.55, 0, back], [0.55, KIOSK_H, front]]);
-    for (const sx of [-1, 1]) box(accent, [sx * 0.565, KIOSK_H / 2 + 0.05, front - 0.02], [0.03, KIOSK_H - 0.4, 0.04]);
-    // The hood over the screen, its underside a lamp.
-    box(warm, [0, KIOSK_H + 0.04, front + 0.14 - 0.1], [1.22, 0.08, 0.38]);
-    box(glow('kiosk-lamp', C.lampCold, 2.6), [0, KIOSK_H - 0.005, front + 0.1], [1.0, 0.015, 0.2]);
   }
   const sign = headerSign(t.kind);
   const base = boardTop != null ? boardTop - floor + 0.1 : KIOSK_H + 0.14;
@@ -918,46 +1002,35 @@ function kioskAt(group, colliders, t, {pos, floor, f, onWall, boardTop = null}) 
     const ps = [toPlace(a), toPlace([b[0], a[1], a[2]]), toPlace([a[0], a[1], b[2]]), toPlace(b)];
     colliders.push({type: 'box', min: [Math.min(...ps.map((p) => p[0])), floor, Math.min(...ps.map((p) => p[2]))], max: [Math.max(...ps.map((p) => p[0])), floor + KIOSK_H, Math.max(...ps.map((p) => p[2]))], id: t.id + '_kiosk'});
   }
-  const light = toPlace([0, boardTop != null ? base + sh + 0.3 : KIOSK_H - 0.25, front + 0.95]);
+  const light = toPlace([0, boardTop != null ? base + sh + 0.3 : KIOSK_H - 0.2, front + 0.6]);
   return {light, sign: {center: toPlace([0, base + sh / 2, front]), w: sw, h: sh, em: SIGN_EM, facing: f.slice(), name: sign.name}};
 }
 
-/** A console: a slim graphite pedestal with a tilted screen, or a framed screen on a wall. Returns the screen's anchor. */
-function consoleAt(group, batch, t, pos, yaw, onWall) {
+/** A terminal's screen in its housing with a shelf of keys, tilted on a free post, upright on a wall. Returns the screen's anchor. */
+function consoleAt(group, t, pos, yaw, onWall) {
   const tex = screenTexture(t);
   const sw = 0.6, sh = 0.375;
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({map: tex, toneMapped: false}));
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.08, sh + 0.08, 0.06), std('graphite', C.graphite, 0.45, 0.4));
   const holder = new THREE.Group();
   holder.position.set(...pos);
   holder.rotation.y = yaw;
   const tilt = onWall ? 0 : -0.3;
   const head = new THREE.Group();
   head.rotation.x = tilt;
-  head.add(frame);
+  head.add(itemPart(onWall ? 'head_wall' : 'head', t.kind));
   scr.position.z = 0.032;
   head.add(scr);
   holder.add(head);
-  if (!onWall) {
-    // Pedestal from the floor to the screen.
-    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.34, pos[1] - (pos[1] - 1.3), 0.26), std('graphite', C.graphite, 0.45, 0.4));
-    ped.position.set(0, -0.68, -0.12);
-    holder.add(ped);
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.5), std('warm', C.warm, 0.35, 0.8));
-    foot.position.set(0, -1.27, -0.1);
-    holder.add(foot);
-    const accent = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.025, 0.02), glow('accent:' + t.kind, t.kind === 'cargo' ? C.yellow : C.orange, 1.3));
-    accent.position.set(0, -sh / 2 - 0.06, 0.03);
-    head.add(accent);
-  } else {
-    const accent = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.08, 0.025, 0.03), glow('accent:' + t.kind, t.kind === 'cargo' ? C.yellow : C.orange, 1.3));
-    accent.position.set(0, -sh / 2 - 0.07, 0.02);
-    head.add(accent);
-  }
   group.add(holder);
-  void batch;
   const n = [Math.sin(yaw) * Math.cos(tilt), -Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt)];
   return {center: [pos[0] + n[0] * 0.035, pos[1] + n[1] * 0.035, pos[2] + n[2] * 0.035], normal: n, size: [sw, sh]};
+}
+
+/** What is left of a rectangle [x0, z0, x1, z1] when another one is cut out of it. */
+function cutOut([x0, z0, x1, z1], [a0, b0, a1, b1]) {
+  if (a1 <= x0 || a0 >= x1 || b1 <= z0 || b0 >= z1) return [[x0, z0, x1, z1]];
+  const lo = Math.max(z0, b0), hi = Math.min(z1, b1);
+  return [[x0, z0, x1, lo], [x0, hi, x1, z1], [x0, lo, a0, hi], [a1, lo, x1, hi]].filter((q) => q[2] - q[0] > 1e-3 && q[3] - q[1] > 1e-3);
 }
 
 /** A railing drawn as a top rail, a mid rail and posts every 1.5 m inside its collider box. */
@@ -988,78 +1061,13 @@ function cityGround(x, z) {
 // ---------- the city ----------
 
 function buildCityExtras(place, group, batch, detailBatch, colliders, detail) {
-  // Quays: the stone wall at the waterline, the bank fill up to the plaza
-  // level, a light promenade strip with a glass balustrade, lamps every 30 m.
-  const wallPos = [], wallIdx = [];
-  const fillPos = [], fillIdx = [];
-  const promPos = [], promIdx = [];
-  const railPos = [], railIdx = [];
-  let lampCount = 0;
-  const lamps = [];
-  for (const q of place.quays ?? []) {
-    const pts = q.points;
-    const n = pts.length;
-    // Resample to ≤ 12 m segments so the curvature of the ground follows.
-    const rs = [];
-    for (let i = 0; i + 1 < n; i++) {
-      const [ax, az, aw] = pts[i], [bx, bz, bw] = pts[i + 1];
-      const L = Math.hypot(bx - ax, bz - az), k = Math.max(1, Math.ceil(L / 12));
-      for (let j = 0; j < k; j++) rs.push([ax + (bx - ax) * j / k, az + (bz - az) * j / k, aw + (bw - aw) * j / k]);
-    }
-    rs.push(pts[n - 1]);
-    const side = q.side;
-    const N = [];
-    for (let i = 0; i < rs.length; i++) {
-      const a = rs[Math.max(0, i - 1)], b = rs[Math.min(rs.length - 1, i + 1)];
-      const tx = b[0] - a[0], tz = b[1] - a[1], l = Math.hypot(tx, tz) || 1;
-      N.push([-tz / l * side, tx / l * side]);
-    }
-    const base = wallPos.length / 3, fbase = fillPos.length / 3, pbase = promPos.length / 3, rbase = railPos.length / 3;
-    let acc = 0;
-    for (let i = 0; i < rs.length; i++) {
-      const [x, z, w] = rs[i];
-      const [nx, nz] = N[i];
-      const g = cityGround(x, z);
-      wallPos.push(x, -5, z, x, g + 0.25, z);
-      const fw = Math.max(w + 6, 20);
-      fillPos.push(x + nx * 0.02, g + 0.02, z + nz * 0.02, x + nx * fw, cityGround(x + nx * fw, z + nz * fw) + 0.02, z + nz * fw);
-      promPos.push(x + nx * 0.02, g + 0.06, z + nz * 0.02, x + nx * 12, g + 0.06, z + nz * 12);
-      railPos.push(x + nx * 0.35, g, z + nz * 0.35, x + nx * 0.35, g + 1.1, z + nz * 0.35);
-      if (i > 0) acc += Math.hypot(x - rs[i - 1][0], z - rs[i - 1][1]);
-      if (acc >= 30) { acc = 0; lamps.push([x + nx * 1.2, g, z + nz * 1.2]); lampCount++; }
-      if (i > 0) {
-        const a = i - 1, b = i;
-        wallIdx.push(base + a * 2, base + b * 2, base + a * 2 + 1, base + b * 2, base + b * 2 + 1, base + a * 2 + 1);
-        fillIdx.push(fbase + a * 2, fbase + a * 2 + 1, fbase + b * 2, fbase + b * 2, fbase + a * 2 + 1, fbase + b * 2 + 1);
-        promIdx.push(pbase + a * 2, pbase + a * 2 + 1, pbase + b * 2, pbase + b * 2, pbase + a * 2 + 1, pbase + b * 2 + 1);
-        railIdx.push(rbase + a * 2, rbase + b * 2, rbase + a * 2 + 1, rbase + b * 2, rbase + b * 2 + 1, rbase + a * 2 + 1);
-      }
-    }
-  }
-  const mk = (pos, idx, mat, name) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    const m = new THREE.Mesh(g, mat);
-    m.name = name;
-    group.add(m);
-    return m;
-  };
-  mk(wallPos, wallIdx, cached('quaywall', () => new THREE.MeshStandardMaterial({color: 0x857b6d, roughness: 0.8, side: THREE.DoubleSide})), 'city:quay-wall');
-  mk(fillPos, fillIdx, cached('quayfill', () => new THREE.MeshStandardMaterial({color: 0x8c908e, roughness: 0.92, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1})), 'city:quay-fill');
-  mk(promPos, promIdx, cached('quayprom', () => new THREE.MeshStandardMaterial({color: 0x857d70, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3})), 'city:promenade');
-  const rail = mk(railPos, railIdx, cached('balustrade', () => new THREE.MeshStandardMaterial({color: 0x9fc0d4, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false})), 'city:balustrade');
-  rail.renderOrder = 3;
-  for (const [x, y, z] of lamps) lampPost(detailBatch, x, y, z, 6);
-
   // The square and the promenades: light paving patterns.
   for (const d of place.decor ?? []) {
     if (d.kind === 'square' || d.kind === 'promenade') {
       const [x0, z0, x1, z1] = d.rect;
       const tex = cached('tex:paving:' + d.kind, () => {
         const t = canvasTexture(256, 256, (g) => {
-          g.fillStyle = d.kind === 'square' ? '#7f796e' : '#8a8376'; g.fillRect(0, 0, 256, 256);
+          g.fillStyle = d.kind === 'square' ? '#4a4a4b' : '#67676a'; g.fillRect(0, 0, 256, 256);
           // Stone setts in a running bond, a few darker slabs.
           for (let y = 0; y < 256; y += 32) for (let x = (y / 32) % 2 ? -32 : 0; x < 256; x += 64) {
             const k = ((x * 7 + y * 13) % 5) / 5;
@@ -1067,7 +1075,7 @@ function buildCityExtras(place, group, batch, detailBatch, colliders, detail) {
           }
           g.strokeStyle = 'rgba(70,66,60,0.45)'; g.lineWidth = 2;
           for (let i = 0; i <= 256; i += 128) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); }
-          if (d.kind === 'square') { g.fillStyle = 'rgba(58,63,70,0.55)'; g.fillRect(112, 0, 32, 256); g.fillRect(0, 112, 256, 32); }
+          if (d.kind === 'square') { g.fillStyle = 'rgba(30,28,26,0.6)'; g.fillRect(120, 0, 16, 256); g.fillRect(0, 120, 256, 16); g.fillStyle = 'rgba(232,150,70,0.35)'; g.fillRect(126, 0, 4, 256); }
         });
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
         return t;
@@ -1119,39 +1127,8 @@ function buildCityExtras(place, group, batch, detailBatch, colliders, detail) {
         colliders.push({type: 'box', min: [x - w / 2, d.y, z - dd / 2], max: [x + w / 2, d.y + 0.6, z + dd / 2], id: 'planter'});
       }
     }
-    if (d.kind === 'cranes') {
-      // Ship-to-shore gantries: four legs, sill beams, a portal girder and a
-      // boom out over the water, all thin members in the cargo orange.
-      const om = std('crane', C.orange, 0.5, 0.3);
-      const gm = std('graphite', C.graphite, 0.45, 0.4);
-      for (const c of d.list) {
-        const y = cityGround(c.x, c.z);
-        const x0 = c.x - 9, x1 = c.x + 9, z0 = c.z, z1 = c.z + 30;
-        for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) batch.box('crane', om, [x - 0.8, y, z - 0.8], [x + 0.8, y + 46, z + 0.8]);
-        for (const z of [z0, z1]) batch.box('crane', om, [x0 - 0.8, y + 44, z - 0.9], [x1 + 0.8, y + 47, z + 0.9]);
-        for (const x of [x0, x1]) {
-          batch.box('crane', om, [x - 0.7, y + 44, z0 - 44], [x + 0.7, y + 47, z1 + 14]);
-          batch.box('crane', om, [x - 0.5, y + 14, z0], [x + 0.5, y + 15, z1]);
-          batch.box('crane', gm, [x - 1.2, y, z0 - 1.6], [x + 1.2, y + 1.6, z1 + 1.6]);
-        }
-        batch.box('crane', om, [c.x - 1.2, y + 47, c.z + 6], [c.x + 1.2, y + 62, c.z + 9]);
-        detailBatch.box('cab', gm, [c.x - 2.5, y + 40, c.z - 6], [c.x + 2.5, y + 44, c.z - 1]);
-        batch.box('cranelight', glow('cranelight', 0xff4a3a, 3), [c.x - 0.7, y + 62, c.z + 6.8], [c.x + 0.7, y + 63.4, c.z + 8.2]);
-      }
-    }
   }
-  // Container stacks: single 40-foot boxes in rows and tiers.
-  const pal = [0xc74b2a, 0x2c6fa8, 0xd8a23a, 0x3c8a5e, 0xe8eaec, 0x7b8794, 0xe8752a, 0x2f3f5c];
-  const cm = facadeMaterial('container', {color: 0xffffff, windows: false, seam: 0.35, seamU: 0.6, seamV: 2.6, roof: 0x9aa0a6});
-  for (const so of place.solids ?? []) {
-    if (so.style !== 'containers') continue;
-    const tiers = Math.round((so.max[1] - so.min[1]) / 2.6);
-    let k = so.seed ?? 1;
-    for (let x = so.min[0] + 0.3; x + 12.2 <= so.max[0]; x += 12.5) for (let z = so.min[2] + 0.2; z + 2.44 <= so.max[2]; z += 2.6) {
-      const h = Math.max(1, tiers - Math.floor(hash1(k++) * 2.2));
-      for (let t = 0; t < h; t++) batch.box('container', cm, [x, so.min[1] + t * 2.6, z], [x + 12.2, so.min[1] + t * 2.6 + 2.59, z + 2.44], new THREE.Color(pal[Math.floor(hash1(k++ * 1.7) * pal.length)]));
-    }
-  }
+  containerStacks(place, batch);
   // The contract board's big face: a wide screen over the kiosk.
   const board = (place.solids ?? []).find((s) => s.id === 'city_board');
   if (board) {
@@ -1169,21 +1146,34 @@ function buildCityExtras(place, group, batch, detailBatch, colliders, detail) {
   }
 }
 
+/** Container stacks: single 40-foot boxes in rows and tiers, an aisle after every sixth row. */
+function containerStacks(place, batch) {
+  // Freight colours, faded; a line's boxes stand together, so a roof reads as lots and not as confetti.
+  const pal = [0x565e66, 0x727a80, 0x39434c, 0x7c4230, 0x2f4c63, 0x80878b, 0x49525a, 0x7d6538, 0x34504a, 0x5d656c];
+  const cm = facadeMaterial('container', {color: 0xffffff, windows: false, seam: 0.35, seamU: 0.6, seamV: 2.6, roof: 0x9aa0a6});
+  for (const so of place.solids ?? []) {
+    if (so.style !== 'containers') continue;
+    const tiers = Math.round((so.max[1] - so.min[1]) / 2.6), wide = so.max[2] - so.min[2] > 30;
+    let k = so.seed ?? 1;
+    for (let x = so.min[0] + 0.3; x + 12.2 <= so.max[0]; x += 12.5) for (let z = so.min[2] + 0.2, row = 0; z + 2.44 <= so.max[2]; z += 2.6 + (wide && row % 6 === 0 ? 6 : 0)) {
+      row++;
+      const lot = Math.floor(hash1((so.seed ?? 1) * 0.31 + Math.floor((x - so.min[0]) / 37.5) * 7.3 + Math.floor(row / 8) * 3.1) * pal.length);
+      const h = Math.max(wide ? 0 : 1, tiers - Math.floor(hash1(k++) * (wide ? tiers + 0.8 : 2.2)));
+      for (let t = 0; t < h; t++) batch.box('container', cm, [x, so.min[1] + t * 2.6, z], [x + 12.2, so.min[1] + t * 2.6 + 2.59, z + 2.44], new THREE.Color(pal[hash1(k++ * 1.7) < 0.86 ? lot : Math.floor(hash1(k * 2.3) * pal.length)]));
+    }
+  }
+}
+
 // ---------- the main station ----------
 
 function buildStationExtras(place, group, batch, animated) {
   const lineMat = glow('stationline', 0xdff1ff, 3.2);
+  containerStacks(place, batch);
   for (const s of place.solids ?? []) {
     if (s.kind === 'bridge') batch.box('stationline', lineMat, [s.min[0] - 0.5, s.min[1] - 0.6, s.min[2]], [s.max[0] + 0.5, s.min[1] - 0.1, s.max[2]]);
   }
-  // Pilasters and a light cornice give the district's face a rhythm.
-  const pil = std('pilaster', 0x8a6a4c, 0.4, 0.6);
-  for (let x = -296; x <= 296; x += 24) {
-    if ([-172, -92, 92, 172].some((c) => Math.abs(x - c) < 17) || Math.abs(x) < 3 || Math.abs(x - 32) < 3 || Math.abs(x + 34) < 3) continue;
-    batch.box('pilaster', pil, [x - 0.5, 0, -60], [x + 0.5, 24, -59.4]);
-  }
-  batch.box('cornice', glow('cornice', 0xdff1ff, 2.2), [-300, 22.6, -59.4], [300, 23.2, -59.0]);
-  batch.box('cornice', glow('cornice', 0xdff1ff, 2.2), [-300, 0.0, -40.0], [300, 0.12, -39.8]);
+  // The district's face, the pods and the far group are models (models/make_station.py).
+  for (const [a, b] of [[-300, -34], [34, 300]]) batch.box('cornice', glow('cornice', 0xdff1ff, 2.2), [a, 0.0, -40.0], [b, 0.12, -39.8]);
   // The deck's outer edge: a lit kerb under the railing, so the drop reads.
   batch.box('kerb', glow('kerb', 0xffb46a, 1.6), [25.6, -0.4, -24], [26.05, -0.1, 26]);
   batch.box('kerb', glow('kerb', 0xffb46a, 1.6), [-26.05, -0.4, -24], [-25.6, -0.1, 26]);
@@ -1193,55 +1183,17 @@ function buildStationExtras(place, group, batch, animated) {
     batch.box('floodpost', std('graphite', C.graphite, 0.45, 0.4), [x - 0.3, 0, -41.6], [x + 0.3, 14, -41]);
     batch.box('flood', glow('flood', 0xfff6e8, 3), [x - 1.4, 14, -42], [x + 1.4, 14.8, -40.6]);
   }
-  for (const [x, z] of [[-25, -23], [25, -23], [-25, 25], [25, 25]]) {
-    batch.box('floodpost', std('graphite', C.graphite, 0.45, 0.4), [x - 0.25, 0, z - 0.25], [x + 0.25, 8, z + 0.25]);
-    batch.box('flood', glow('flood', 0xfff6e8, 3), [x - 1, 8, z - 1], [x + 1, 8.6, z + 1]);
-  }
+  // Д1's floodlights stand on its pylons (dock.mjs).
   // Under-deck trusses of Д1 and the gangway, so the platform reads as hung out over space.
   for (const x of [-24, -8, 8, 24]) batch.box('truss', std('graphite', C.graphite, 0.45, 0.4), [x - 0.6, -9, -24], [x + 0.6, -3, 26]);
   batch.box('truss', std('graphite', C.graphite, 0.45, 0.4), [-1, -12, -60], [1, -3, -24]);
   for (const z of [-20, 0, 20]) batch.box('truss', std('graphite', C.graphite, 0.45, 0.4), [-24, -9, z - 0.5], [24, -8, z + 0.5]);
-  // Gangway glass walls.
-  const gl = STYLE.glassSolid();
-  batch.box('gangwayglass', gl, [-3, 0, -40], [-2.9, 2.6, -24]);
-  batch.box('gangwayglass', gl, [2.9, 0, -40], [3, 2.6, -24]);
+  // The gangway is Д1's glass walkway (dock.mjs).
   for (const d of place.decor ?? []) {
-    if (d.kind === 'ring') group.add(ringMesh(d));
+    if (d.kind === 'drum') buildDrum(d, group);
     if (d.kind === 'stencils') group.add(stencilMesh(d.list));
   }
   void animated;
-}
-
-/** The habitat ring: a graphite torus with two lit window lines and a warm rim. */
-function ringMesh(d) {
-  const g = new THREE.Group();
-  g.name = 'station-ring';
-  const tube = new THREE.Mesh(new THREE.TorusGeometry(d.R, d.r, 20, 240), std('ringhull', 0x4a5058, 0.4, 0.45));
-  const lit = glow('ringlit', 0xffd29c, 2.4);
-  const lines = new THREE.Mesh(mergeTori([[d.R, 1.3, d.r + 0.4], [d.R, 1.3, -d.r - 0.4], [d.R + d.r * 0.75, 0.9, d.r * 0.66], [d.R + d.r * 0.75, 0.9, -d.r * 0.66]]), lit);
-  const rim = new THREE.Mesh(mergeTori([[d.R - d.r - 1, 3, 0]]), std('rib', 0xa8825c, 0.35, 0.7));
-  g.add(tube, lines, rim);
-  // Torus axis is local z: turn it to x.
-  g.rotation.y = Math.PI / 2;
-  g.position.set(...d.center);
-  return g;
-}
-
-function mergeTori(list) {
-  const pos = [], nor = [], idx = [];
-  for (const [R, r, off] of list) {
-    const t = new THREE.TorusGeometry(R, r, 6, 240);
-    t.translate(0, 0, off);
-    const base = pos.length / 3;
-    pos.push(...t.attributes.position.array); nor.push(...t.attributes.normal.array);
-    for (const i of t.index.array) idx.push(i + base);
-    t.dispose();
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setIndex(idx);
-  return g;
 }
 
 /** Big painted numbers on hulls: one atlas, one mesh, one draw call. */
@@ -1347,90 +1299,17 @@ export function navLights(list, opts = {}) {
   return pts;
 }
 
-function buildBeltExtras(place, group, batch, animated) {
-  const lineMat = glow('beltline', 0xffd9a0, 3);
+function buildBeltExtras(place, batch) {
+  // The red lamps on the refinery's columns; the rest of the outside is the model works.glb.
   for (const s of place.solids ?? []) {
-    if (s.style === 'refinery' && s.shape === 'cyl_y') {
-      const c = [(s.min[0] + s.max[0]) / 2, (s.min[2] + s.max[2]) / 2], r = (s.max[0] - s.min[0]) / 2;
-      // Glowing rings on the towers.
-      for (let y = s.min[1] + 20; y < s.max[1] - 4; y += 26) batch.add('beltring', unitCylY, lineMat, [c[0], y, c[1]], [r * 2 + 0.8, 1.2, r * 2 + 0.8]);
-      batch.box('nav:w', glow('beltnav', 0xff5040, 4), [c[0] - 1.2, s.max[1], c[1] - 1.2], [c[0] + 1.2, s.max[1] + 2.4, c[1] + 1.2]);
-    }
+    if (s.style !== 'refinery') continue;
+    const c = [(s.min[0] + s.max[0]) / 2, (s.min[2] + s.max[2]) / 2];
+    batch.box('nav:w', glow('beltnav', 0xff5040, 4), [c[0] - 1.2, s.max[1], c[1] - 1.2], [c[0] + 1.2, s.max[1] + 2.4, c[1] + 1.2]);
   }
-  // Hull light lines along the long sides and over the hangar gates.
-  batch.box('beltline', lineMat, [-470, 24, 150], [470, 26, 150.6]);
-  batch.box('beltline', lineMat, [-470, 24, -150.6], [470, 26, -150]);
-  batch.box('beltline', lineMat, [-470, -60, 150], [470, -58, 150.6]);
-  // Struts holding the ice spheres.
-  for (const s of place.solids ?? []) {
-    if (s.shape === 'sphere') {
-      const c = [(s.min[0] + s.max[0]) / 2, (s.min[1] + s.max[1]) / 2, (s.min[2] + s.max[2]) / 2];
-      batch.box('strut', std('graphite', C.graphite, 0.45, 0.4), [c[0] - 2, c[1] - 2, c[2]], [c[0] + 2, c[1] + 2, -150]);
-    }
-  }
-  // Ice chunks in the intake bay.
-  for (const d of place.decor ?? []) {
-    if (d.kind === 'ice_chunks') {
-      const [x0, z0, x1, z1] = d.rect;
-      for (let i = 0; i < d.n; i++) {
-        const a = hash1(i * 3.3), b = hash1(i * 7.1), c = hash1(i * 1.9);
-        const s = 2 + c * 6;
-        batch.add('icechunk', unitSphere, std('icechunk', 0xdbeaf5, 0.25, 0.05), [x0 + a * (x1 - x0), d.y + s * 0.3, z0 + b * (z1 - z0)], [s * 1.2, s * 0.8, s]);
-      }
-    }
-  }
-  void animated; void group;
 }
 
-function buildSettlementExtras(place, group, batch, detailBatch, animated) {
-  const dome = (place.decor ?? []).find((d) => d.kind === 'dome');
-  if (dome) {
-    // The glass cap and its ribs.
-    const theta = Math.asin(dome.a / dome.rho);
-    const capGeo = new THREE.SphereGeometry(dome.rho, 96, 24, 0, Math.PI * 2, 0, theta);
-    const cap = new THREE.Mesh(capGeo, cached('domeglass', () => new THREE.MeshStandardMaterial({color: 0xaecde0, roughness: 0.06, metalness: 0.4, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, emissive: 0xffc890, emissiveIntensity: 0.05})));
-    cap.position.y = dome.cy;
-    cap.renderOrder = 5;
-    group.add(cap);
-    const ribMat = std('rib', 0x3a3f46, 0.5, 0.5);
-    const rib = new THREE.TorusGeometry(dome.rho, 0.9, 6, 160, theta * 2);
-    for (let i = 0; i < 24; i++) {
-      const m = new THREE.Mesh(rib, ribMat);
-      m.position.y = dome.cy;
-      m.rotation.set(0, i / 24 * Math.PI, Math.PI / 2 - theta);
-      group.add(m);
-    }
-    for (let k = 1; k <= 5; k++) {
-      const a = theta * k / 6;
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(dome.rho * Math.sin(a), 0.8, 6, 160), ribMat);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = dome.cy + dome.rho * Math.cos(a);
-      group.add(ring);
-    }
-    const foot = new THREE.Mesh(new THREE.TorusGeometry(dome.a, 3, 8, 180), std('panelwarm', C.panelWarm, 0.6, 0.1));
-    foot.rotation.x = Math.PI / 2; foot.position.y = 1.5;
-    group.add(foot);
-    // Lights along the foot ring.
-    for (let i = 0; i < 64; i++) {
-      const a = i / 64 * Math.PI * 2;
-      batch.box('footlight', glow('footlight', 0xffe0b0, 2.5), [Math.cos(a) * (dome.a + 3.5) - 0.6, 3.2, Math.sin(a) * (dome.a + 3.5) - 0.6], [Math.cos(a) * (dome.a + 3.5) + 0.6, 3.8, Math.sin(a) * (dome.a + 3.5) + 0.6]);
-    }
-  }
-  // The floor inside the dome: a light plaza disc and green beds.
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(dome ? dome.a - 2 : 398, 96), std('domefloor', 0xb9b6ae, 0.85, 0.02));
-  disc.rotation.x = -Math.PI / 2; disc.position.y = 0.03;
-  group.add(disc);
+function buildSettlementExtras(place, group, batch) {
   for (const d of place.decor ?? []) {
-    if (d.kind === 'solar') {
-      const [x0, z0, x1, z1] = d.rect;
-      for (let x = x0; x < x1; x += d.step) for (let z = z0; z < z1; z += 10) {
-        batch.box('solar', std('solar', 0x1b2a44, 0.25, 0.6), [x, 2.4, z], [x + d.step - 4, 2.6, z + 6]);
-        detailBatch.box('solarleg', std('graphite', C.graphite, 0.45, 0.4), [x + d.step / 2 - 2.2, 0, z + 2.8], [x + d.step / 2 - 1.8, 2.4, z + 3.2]);
-      }
-    }
-    if (d.kind === 'heaps') {
-      for (const [x, z, r] of d.list) batch.add('heap', new THREE.ConeGeometry(0.5, 1, 9), std('ore', 0x6b5e55, 0.95, 0.05), [x, r * 0.3, z], [r * 2, r * 0.6, r * 2]);
-    }
     if (d.kind === 'field_lights') {
       const [x0, z0, x1, z1] = d.rect;
       batch.box('fieldslab', facadeMaterial('fieldslab', {color: 0x8d9298, windows: false, seam: 0.15, roof: 0x9a9fa5}), [x0, -1, z0], [x1, 0.01, z1]);
@@ -1456,9 +1335,6 @@ function buildSettlementExtras(place, group, batch, detailBatch, animated) {
       }
     }
   }
-  // Green beds on the town floor.
-  for (let i = 0; i < 6; i++) batch.box('bed', std('bed', 0x4f7a3c, 0.9, 0), [-300 + i * 40, 0.03, 60], [-270 + i * 40, 0.6, 180]);
-  void animated;
 }
 
 function addLocalLights(placeId, place, group) {
@@ -1468,21 +1344,50 @@ function addLocalLights(placeId, place, group) {
     group.add(l);
   };
   if (placeId === 'station') {
-    add([0, 3.4, -75], 0xfff1dc, 120, 40);
-    add([0, 9, 0], 0xfff1dc, 110, 50);
+    // Д1: the floodlights on the pad. The rooms have the lamps of their kits.
+    add([0, 11, 2], 0xfff1dc, 160, 52);
   }
   if (placeId === 'belt_station') {
-    add([-398, 3.4, 55], 0xfff1dc, 120, 40);
     add([-380, 13, 130], 0xe0f0ff, 300, 50);
-    // The workshop (the bench room): two warm ceiling lights under its strips.
-    add([-370, 3.6, 70], 0xffe9c8, 110, 26);
-    add([-358, 3.6, 70], 0xffe9c8, 110, 26);
   }
   if (placeId === 'settlement') {
     add([0, 10, 470], 0xe0f0ff, 300, 60);
-    add([0, 3, 420], 0xfff1dc, 100, 40);
   }
   void place;
+}
+
+/**
+ * Merge the plain meshes under `root` (no texture, not transparent, not
+ * instanced, not marked userData.keep) into one mesh per material, with
+ * their transforms baked in. Moving things keep their own meshes.
+ */
+function mergeStatic(root, name) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const sets = new Map();
+  const drop = [];
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.userData.keep) return;
+    const m = o.material;
+    if (Array.isArray(m) || m.map || m.transparent || m.isShaderMaterial || !o.geometry.index) return;
+    for (let p = o.parent; p && p !== root; p = p.parent) if (p.userData.keep) return;
+    const attrs = Object.keys(o.geometry.attributes).sort().join(',');
+    if (attrs !== 'normal,position,uv' && attrs !== 'color,normal,position') return;
+    const key = m.uuid + attrs;
+    if (!sets.has(key)) sets.set(key, {mat: m, geos: []});
+    const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    sets.get(key).geos.push(g);
+    drop.push(o);
+  });
+  for (const o of drop) o.parent.remove(o);
+  for (const {mat, geos} of sets.values()) {
+    const merged = mergeGeometries(geos, false);
+    for (const g of geos) g.dispose();
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.name = `${name}:merged`;
+    root.add(mesh);
+  }
 }
 
 /** A coarse grid over box colliders for the body: query(x0, z0, x1, z1) → colliders overlapping that rectangle. */

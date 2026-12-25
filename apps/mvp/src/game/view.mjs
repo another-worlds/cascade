@@ -8,13 +8,25 @@ import {createBody as createTerrain, createAtmosphere, createClouds, createStars
 import {createBelt} from '../belt.mjs';
 import {buildPlace, setDusk} from '../places.mjs';
 import {buildShip} from '../ship.mjs';
-import {R_P, MOON_C, R_M} from './frames.mjs';
+import {R_P, MOON_C, R_M, MODE} from './frames.mjs';
 import {dist, norm} from './math.mjs';
+import {createShadows} from './shadows.mjs';
+import {createLightPool} from './lights.mjs';
+import {shipContact} from './contact.mjs';
+import {patchAir, markAdditive, airUniform, sunThroughHaze, NEAR} from './haze.mjs';
+import {createAir} from './air.mjs';
+import {lookOf} from './looks.mjs';
+
+// Reversed depth where the browser can (EXT_clip_control): a point near and a
+// moon far away stand in one buffer, and the card skips what is hidden before
+// it shades it; the logarithmic buffer writes its depth in every shader and
+// loses that. `?depth=log` asks for the old one.
+const DEPTH = !/[?&]depth=log/.test(globalThis.location?.search ?? '') && !!document.createElement('canvas').getContext('webgl2')?.getExtension('EXT_clip_control') ? {reversedDepthBuffer: true} : {logarithmicDepthBuffer: true};
 
 const tq = (q) => new THREE.Quaternion(q[1], q[2], q[3], q[0]);
 
 export function createView(world, places, opts = {}) {
-  const renderer = new THREE.WebGLRenderer({antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: !!opts.preserve});
+  const renderer = new THREE.WebGLRenderer({antialias: false, ...DEPTH, preserveDrawingBuffer: !!opts.preserve});
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -25,6 +37,9 @@ export function createView(world, places, opts = {}) {
   camera.position.set(0, 0, 0);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0, 0, 0);
+  // Three's fog only switches its chunk on: what it does is the smog of
+  // haze.mjs (always there, so no material is rebuilt when it comes and goes).
+  scene.fog = new THREE.FogExp2(0x000000, 0);
 
   let lite = !!opts.lite;
   function resize() {
@@ -34,7 +49,9 @@ export function createView(world, places, opts = {}) {
     renderer.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    air?.resize();
   }
+  let air = null;
   addEventListener('resize', resize);
   resize();
 
@@ -60,7 +77,12 @@ export function createView(world, places, opts = {}) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.4;
+  // From here on every material is made for the light target (haze.mjs, air.mjs).
+  patchAir();
   setDusk(0.3);
+  // The sun's shadows (shadows.mjs): off in the lite mode.
+  const shadows = createShadows({renderer, scene, sun, SUN});
+  let sweepT = -1e9;
 
   // ---- places
   const built = {};
@@ -71,13 +93,22 @@ export function createView(world, places, opts = {}) {
     b.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...F.x), new THREE.Vector3(...F.y), new THREE.Vector3(...F.z)));
     b.origin = F.origin.slice();
     b.frame = F;
+    b.cut = (P.decor ?? []).find((d) => d.kind === 'kit' && d.cut)?.cut ?? null;
+    for (const k of [...b.anchors.kits ?? [], b.anchors.line, b.anchors.ring]) if (k) k.material.envMap = scene.environment;
     scene.add(b.group);
     built[id] = b;
   }
 
   // ---- the ship
   const ship = buildShip();
+  ship.cabin.material.envMap = scene.environment;
   scene.add(ship.group);
+  const contact = shipContact(ship);
+
+  // Every lamp of the places and the ship shines through a fixed set of lights (lights.mjs).
+  const lamps = createLightPool(scene);
+  air = createAir({renderer, camera, lamps});
+  air.resize();
 
   // ---- quantum marker on the canopy glass and speed streaks
   const marker = makeMarker();
@@ -87,24 +118,47 @@ export function createView(world, places, opts = {}) {
 
   // ---- per-frame placement
   const lastCam = [0, 0, 0];
+  // Eyes inside the station's ring: a closed world of its own. Nothing of the outside is drawn (render()).
+  let sealed = false;
   let lastT = 0;
   function place(cameraWorld, camQuat, shipPose, t) {
+    let here = null, hereD = Infinity;
     const dt = Math.max(0, Math.min(0.2, t - lastT));
     lastT = t;
     camera.quaternion.copy(camQuat);
     camera.updateMatrixWorld();
     lastCam[0] = cameraWorld[0]; lastCam[1] = cameraWorld[1]; lastCam[2] = cameraWorld[2];
-    for (const b of Object.values(built)) {
+    for (const [id, b] of Object.entries(built)) {
       const d = dist(b.origin, cameraWorld);
       b.group.visible = d < 1_500_000;
       if (!b.group.visible) continue;
+      for (const c of b.group.children) if (c.userData.lodFar) c.visible = d < c.userData.lodFar;
       b.group.position.set(b.origin[0] - cameraWorld[0], b.origin[1] - cameraWorld[1], b.origin[2] - cameraWorld[2]);
+      if (b.cut) {
+        b.group.updateMatrix();
+        const u = (id === 'settlement' ? moon : planet).material.uniforms;
+        u.uCut.value.set(...b.cut);
+        u.uCutM.value.copy(b.group.matrix).invert();
+      }
       const F = b.frame;
       const r = [cameraWorld[0] - F.origin[0], cameraWorld[1] - F.origin[1], cameraWorld[2] - F.origin[2]];
-      b.update(dt, [r[0] * F.x[0] + r[1] * F.x[1] + r[2] * F.x[2], r[0] * F.y[0] + r[1] * F.y[1] + r[2] * F.y[2], r[0] * F.z[0] + r[1] * F.z[1] + r[2] * F.z[2]]);
+      const eye = [r[0] * F.x[0] + r[1] * F.x[1] + r[2] * F.x[2], r[0] * F.y[0] + r[1] * F.y[1] + r[2] * F.y[2], r[0] * F.z[0] + r[1] * F.z[1] + r[2] * F.z[2]];
+      b.update(dt, eye);
+      if (d < hereD) { hereD = d; here = {id, frame: F, eye, group: b.group, kits: b.anchors.kits ?? [], jets: b.anchors.jets ?? []}; }
     }
     ship.group.position.set(shipPose.pos[0] - cameraWorld[0], shipPose.pos[1] - cameraWorld[1], shipPose.pos[2] - cameraWorld[2]);
+    // Small parts hung on the ship (the service hatch) are not drawn from afar.
+    const shipD = ship.group.position.length();
+    for (const c of ship.group.children) {
+      // Cockpit screens and the cabin's small lamps are not seen from afar
+      // either (the street's draw budget, 22.12).
+      if (c.userData.lodFar === undefined) c.userData.lodFar = /^(mfd-|buttons-|hint-panel$|cell-lamps$)/.test(c.name) ? 80 : 0;
+      if (c.userData.lodFar) c.visible = shipD < c.userData.lodFar;
+    }
+    contact.set(shipPose.mode === MODE.landed);
     ship.group.quaternion.copy(tq(shipPose.q));
+    const inShip = ship.group.position.clone().negate().applyQuaternion(ship.group.quaternion.clone().invert());
+    ship.cabin.update(dt, inShip.toArray());
     // Light: the sun's colour where the eyes are, the sky's fill by daylight.
     const T = atmo.sunTransmittanceAt(cameraWorld);
     const vis = atmo.sunVisible ?? 1;
@@ -113,10 +167,48 @@ export function createView(world, places, opts = {}) {
     // paving and white walls do not burn out (1 under 2 km, 0 above 25 km).
     const alt = Math.hypot(cameraWorld[0], cameraWorld[1], cameraWorld[2]) - R_P;
     const low = 1 - Math.max(0, Math.min(1, (alt - 2_000) / 23_000));
-    sun.color.setRGB(T[0], T[1] * (1 - 0.04 * low), T[2] * (1 - 0.1 * low));
-    sun.intensity = 3.2 * vis * (1 - 0.4 * low);
-    const day = atmo.skyBrightness ?? 0;
-    const up = norm(cameraWorld);
+    const dust = atmo.dust;
+    sun.color.setRGB(T[0] * dust.T[0], T[1] * (1 - 0.04 * low) * dust.T[1], T[2] * (1 - 0.1 * low) * dust.T[2]);
+    sun.intensity = 3.2 * vis * (1 - 0.4 * low) * (1 + 0.5 * dust.k);
+    // Shadows: the box follows the eyes; new things in the world join every second.
+    const sweep = t - sweepT > 1 || t < sweepT;
+    if (sweep) { sweepT = t; lamps.adopt(scene); markAdditive(scene); }
+    lamps.update();
+    // The eyes breathe the air of the ship, of a closed room or of the open place.
+    const q = ship.group.quaternion, inside = ship.cabin.air(inShip.toArray());
+    if (inside) {
+      const ax = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(q).toArray();
+      here = {id: 'ship', frame: {x: ax(1, 0, 0), y: ax(0, 1, 0), z: ax(0, 0, 1)}, eye: inShip.toArray(), group: ship.group, kits: [ship.cabin], jets: []};
+    }
+    // A wagon of the line: a closed room that goes (tram.mjs), its axes are its own.
+    const ring = !inside && here?.id === 'station' && built.station.anchors.ring?.open ? built.station.anchors.ring.ring : null, eyeRing = here?.eye;
+    sealed = !!ring;
+    for (const c of built.station?.group.children ?? []) if (c.userData.ring === 'in') c.visible = sealed;
+    const car = !inside ? built[here?.id]?.anchors.line?.air(here.eye) : null;
+    if (car) {
+      const F = here.frame, ax = (v) => [0, 1, 2].map((i) => F.x[i] * v[0] + F.y[i] * v[1] + F.z[i] * v[2]);
+      here = {id: 'tram', frame: {x: ax(car.x), y: ax(car.y), z: ax(car.z)}, eye: car.eye, group: null, kits: [], jets: []};
+    }
+    const room = inside ?? car?.room ?? here?.kits.map((k) => k.air(here.eye)).find(Boolean) ?? null;
+    const day = atmo.skyBrightness ?? 0, up = norm(cameraWorld);
+    // The day of the smog is the sun's height over the place, however high the eyes are.
+    const sunUp = Math.max(0, Math.min(1, (up[0] * SUN[0] + up[1] * SUN[1] + up[2] * SUN[2] + 0.12) / 0.3));
+    const want = lookOf({place: ring ? 'ring' : here && hereD < 60_000 || inside ? here.id : 'space', room, day: sunUp, smog: dust.k});
+    const A = airUniform.value, S = want.smog;
+    A.set([up[0], up[1], up[2], S.level ? hereD < 60_000 && here.id !== 'ship' && !car ? here.eye[1] : alt - 20 : 0, SUN[0], SUN[1], SUN[2], S.height, ...S.sky, S.density, ...S.sun, room && !room.sun ? 15 : 0, lite ? 0 : NEAR, 0, 0, 0]);
+    sun.intensity *= 0.35 + 0.65 * sunThroughHaze();
+    if (ring) {
+      // The air of the ring is even: no height in it, and what glows is not the sun but the streets below.
+      const F = built.station.frame, u = ring.up(eyeRing), D = [0, 1, 2].map((i) => -(F.x[i] * u[0] + F.y[i] * u[1] + F.z[i] * u[2]));
+      A.set([-D[0], -D[1], -D[2], 1e5, ...D, 1e6, ...S.sky, S.density * 1.105, ...S.sun, room ? 15 : 0, 0, 0, 0, 0]);
+      sun.intensity = 0;
+    }
+    if (here) air.gather(here, {...want, sun: lite ? 0 : want.sun * vis}, {box: room?.box, room: room?.room, beams: here.kits.flatMap((k) => k.beams), jets: here.kits.flatMap((k) => k.jets).concat(here.jets)}, dt, t);
+    if (!lite && !ring) {
+      const am = dist(cameraWorld, MOON_C) - R_M;
+      shadows.update(cameraWorld, am < 100_000 ? moon.altitude(cameraWorld).altitude : alt < 100_000 ? planet.altitude(cameraWorld).altitude : 1e9, t);
+      if (sweep) shadows.apply(scene);
+    }
     hemi.position.set(up[0], up[1], up[2]);
     hemi.color.copy(HEMI_SKY).lerp(HEMI_SKY_WARM, low);
     hemi.groundColor.copy(HEMI_GROUND).lerp(HEMI_GROUND_WARM, low);
@@ -127,6 +219,7 @@ export function createView(world, places, opts = {}) {
     ambient.intensity = 0.1 + 0.05 * (1 - day);
     // The room-light reflections light every floor from above: much less of them in the city.
     scene.environmentIntensity = (0.22 + 0.33 * day) * (1 - 0.5 * low);
+    if (ring) { hemi.position.set(-airUniform.value[4], -airUniform.value[5], -airUniform.value[6]); hemi.color.setRGB(0.05, 0.05, 0.09); hemi.groundColor.setRGB(1.0, 0.62, 0.42); hemi.intensity = 0.5; ambient.intensity = 0.1; scene.environmentIntensity = 0.16; }
   }
 
   function updateSky(cameraWorld, terrainBudget) {
@@ -139,17 +232,50 @@ export function createView(world, places, opts = {}) {
     belt.update(cameraWorld, camera);
   }
 
+  /**
+   * Before the first frame: build every shader of the world and send every
+   * texture and mesh to the card, so nothing on the way stops the picture
+   * (WORLD-1; the live route froze for 1–6 s at each new place without it).
+   * The world must be placed already.
+   */
+  async function warm() {
+    markAdditive(scene);
+    renderer.setRenderTarget(air.target);
+    await renderer.compileAsync(scene, camera);
+    const was = [];
+    scene.traverse((o) => {
+      if (o.isLight) return;
+      was.push([o, o.visible, o.frustumCulled]);
+      o.visible = true; o.frustumCulled = false;
+    });
+    // One draw of everything into a corner of the target, 32 × 18 pixels.
+    air.target.viewport.set(0, 0, 32, 18);
+    renderer.setRenderTarget(air.target);
+    renderer.render(scene, camera);
+    shadows.after();
+    air.finish();
+    air.target.viewport.set(0, 0, air.target.width, air.target.height);
+    for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; }
+  }
+
   function render() {
     renderer.info.reset();
-    renderer.render(scene, camera);
+    const away = sealed ? [atmo.group, planet.group, moon.group, clouds.group, stars.group, belt.group, ...Object.entries(built).filter(([id]) => id !== 'station').map(([, b]) => b.group), ...built.station.group.children.filter((c) => !c.userData.ring), ...ship.group.position.length() > 400 ? [ship.group] : []].filter((o) => o.visible) : [];
+    for (const o of away) o.visible = false;
+    air.render(scene, {after: shadows.after});
+    for (const o of away) o.visible = true;
   }
+  if (lite) shadows.set(false);
 
   return {
     renderer, camera, scene, atmo, planet, moon, clouds, stars, belt, built, ship, marker, streaks, sun,
-    place, updateSky, render,
+    place, updateSky, render, warm, lamps, air,
     setFov(f) { camera.fov = f; camera.updateProjectionMatrix(); },
-    setLite(v) { lite = !!v; clouds.group.visible = !lite; resize(); },
+    setLite(v) { if (!!v !== lite) shadows.set(!v); lite = !!v; clouds.group.visible = !lite; resize(); },
+    shadows,
     get lite() { return lite; },
+    /** The eyes are inside the ring: only its city is drawn (ADR 0072). */
+    get sealed() { return sealed; },
     stats() {
       return {calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
         planet: {drawn: planet.stats.drawn, pending: planet.stats.pending}, moon: {drawn: moon.stats.drawn}};

@@ -26,7 +26,7 @@ use super::terrain::MOON_CENTER;
 use serde_json::{Value, json};
 
 /// The stages the debugger prepares.
-pub const SCENARIOS: [&str; 9] = [
+pub const SCENARIOS: [&str; 11] = [
     "freight",
     "freight_loaded",
     "freight_deliver",
@@ -36,6 +36,8 @@ pub const SCENARIOS: [&str; 9] = [
     "craft",
     "repair",
     "risk",
+    "outpost",
+    "pirate_fight",
 ];
 /// Risk: the ship waits this far before the emitter on the short line, m.
 pub const RISK_LEAD_M: f64 = 3_000_000.0;
@@ -103,6 +105,8 @@ impl World {
             "refining_done" => self.setup_refining_done(),
             "craft" => self.setup_craft(),
             "repair" => self.setup_repair(),
+            "outpost" => self.setup_outpost(a["stage"].as_str().unwrap_or("pad")),
+            "pirate_fight" => self.setup_pirate_fight(),
             _ => self.setup_risk(),
         };
         self.warps += 1;
@@ -138,6 +142,7 @@ impl World {
             "craft" => &[("belt_station", "bench")],
             "repair" => &[("station", "repair")],
             "risk" => &[("belt_station", "cargo"), ("station", "cargo")],
+            "outpost" => &[("settlement", "contracts")],
             _ => &[],
         };
         for (place, kind) in need {
@@ -188,7 +193,12 @@ impl World {
             p.shots = 0;
             p.bolts.clear();
             p.since = t;
+            p.shield = super::pirate::PIRATE_SHIELD;
+            p.hull = super::pirate::PIRATE_HULL;
+            p.wreck = None;
         }
+        self.guns.bolts.clear();
+        self.guns.energy = super::pirate::GUN_CAP;
         if !quieted.is_empty() {
             self.fact(
                 "pirate",
@@ -591,5 +601,66 @@ impl World {
         }
         json!({"contract": cid, "crates": crates, "engaged": engaged,
                "emitter_m": dist(start, home)})
+    }
+
+    /// The outpost's fight (showcase stage 5): the contract taken, every
+    /// gunman at his post, the suit full. `stage`: "approach" — the ship in
+    /// flight 900 m south of the outpost, 150 m over the ground there, nose on it; "pad" — the
+    /// ship on the outpost's pad; "fight" — on the pad, and the two gunmen of
+    /// the yard already shooting at someone by the first concrete screen.
+    fn setup_outpost(&mut self, stage: &str) -> Value {
+        self.debug_ship_ready();
+        self.debug_ship_moves();
+        self.debug_outpost_fresh(true);
+        let Some(p) = self.places.get("outpost").cloned() else {
+            return json!({"outpost": false});
+        };
+        if stage == "approach" {
+            let at = p.frame.to_system([0.0, 0.0, 900.0]);
+            let up = norm(sub(at, MOON_CENTER));
+            let ground = self.terrain.surface_height(super::terrain::MOON, up);
+            let pos = mad(MOON_CENTER, up, super::terrain::R_M + ground + 150.0);
+            let fwd = norm(sub(p.frame.to_system([0.0, 20.0, 0.0]), pos));
+            self.put_in_space(pos, fwd, p.frame.y);
+        } else {
+            let pad = p.pads.first().map(|x| x.id.clone()).unwrap_or_default();
+            self.put_on_pad("outpost", &pad);
+        }
+        if stage == "fight" {
+            self.debug_outpost_alert(&[0, 1], [-6.5, 1.6, 41.0]);
+        }
+        let m = self.fight.missions.first().map(|m| m.id.clone());
+        json!({"stage": stage, "mission": m, "npcs": self.fight.outposts.first().map_or(0, |o| o.npcs.len())})
+    }
+
+    /// The space fight: the ship 1.6 km from the interceptor, nose on it, at
+    /// rest; the interceptor attacking (its first bolt in 3 s).
+    fn setup_pirate_fight(&mut self) -> Value {
+        self.debug_ship_ready();
+        self.debug_ship_moves();
+        let Some(p) = self.pirates.first().cloned() else {
+            return json!({});
+        };
+        let pos = |id: &str| self.destinations.iter().find(|d| d.id == id).map(|d| d.pos);
+        let dir = match (pos("belt_station"), pos("station")) {
+            (Some(a), Some(b)) => norm(sub(b, a)),
+            _ => [0.0, 1.0, 0.0],
+        };
+        let start = mad(p.home, dir, -1_600.0);
+        let up = norm(cross(dir, [0.0, 0.0, 1.0]));
+        self.put_in_space(start, dir, up);
+        let t = self.t;
+        let pr = &mut self.pirates[0];
+        pr.state = "attack".into();
+        pr.since = t;
+        pr.next_shot = t + 3.0;
+        pr.shots = 0;
+        let field = pr.field;
+        self.set_interdictor(field, true);
+        self.fact(
+            "pirate",
+            json!({"pirate": p.id, "state": "attack", "why": "отладка"}),
+        );
+        json!({"pirate": p.id, "distance_m": dist(start, p.home), "pos": start})
     }
 }

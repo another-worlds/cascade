@@ -3,15 +3,16 @@
 //! Heights come from hashed gradient noise sampled on the unit sphere in 3D
 //! (see [`super::noise`]), so they are continuous everywhere and have no
 //! seams at the faces of a cube-sphere. The places shape the ground near
-//! them: the city's land is held flat at 20 m within its flatten radius, its
-//! river is carved to −4 m, a forest stands north-east of it; the moon
-//! settlement sits on a flat floor.
+//! them: the city's land is held flat at 20 m within its flatten radius, dry
+//! rifts cut through it far below the level of the sea, a forest stands
+//! north-east of it; the moon settlement sits on a flat floor round a shaft.
 //!
-//! Heights are metres above the body's radius (sea level on the planet;
-//! water where the height is below 0). The surface class is one of [`class`].
+//! Heights are metres above the body's radius (sea level on the planet).
+//! The planet's ground below 0 is under water, except in a dry rift: the
+//! surface class tells ([`class`], [`Terrain::solid_height`]).
 use super::math::{V3, dot, len, lerp, norm, scale, smoothstep, sub};
 use super::noise::{fbm, hash3, ridged, unit};
-use super::places::{Built, Flatten, Places};
+use super::places::{Built, Flatten, Pit, Places};
 use serde::Serialize;
 
 /// Planet radius, metres.
@@ -101,6 +102,9 @@ struct Crater {
 struct RiverShape {
     points: Vec<[f64; 2]>,
     width: f64,
+    bed: f64,
+    bank: f64,
+    dry: bool,
     min: [f64; 2],
     max: [f64; 2],
 }
@@ -116,6 +120,7 @@ struct Feature {
     cos_reach: f64,
     flatten: Option<Flatten>,
     rivers: Vec<RiverShape>,
+    pit: Option<Pit>,
     /// The city: land around it, a built-up area, fields and a forest.
     city: Option<Built>,
 }
@@ -187,12 +192,15 @@ impl Terrain {
             } else {
                 None
             };
-            if p.flatten.is_none() && p.river.is_empty() && city.is_none() {
+            if p.flatten.is_none() && p.river.is_empty() && p.pit.is_none() && city.is_none() {
                 continue;
             }
             let mut reach: f64 = 0.0;
             if let Some(f) = &p.flatten {
                 reach = reach.max(f.radius + f.blend);
+            }
+            if let Some(q) = &p.pit {
+                reach = reach.max((q.cx * q.cx + q.cz * q.cz).sqrt() + q.radius + q.bank);
             }
             let rivers: Vec<RiverShape> = p
                 .river
@@ -207,10 +215,15 @@ impl Terrain {
                             max[a] = max[a].max(q[a]);
                         }
                     }
-                    let pad = r.width * 1.5 + 1.0;
+                    let width = r.width.max(1.0);
+                    let bank = r.bank.unwrap_or(width).max(1.0);
+                    let pad = width * 0.5 + bank + 1.0;
                     RiverShape {
                         points: r.points.clone(),
-                        width: r.width.max(1.0),
+                        width,
+                        bed: r.bed.unwrap_or(-4.0),
+                        bank,
+                        dry: r.dry,
                         min: [min[0] - pad, min[1] - pad],
                         max: [max[0] + pad, max[1] + pad],
                     }
@@ -235,6 +248,7 @@ impl Terrain {
                 cos_reach: ang.cos(),
                 flatten: p.flatten.clone(),
                 rivers,
+                pit: p.pit.clone(),
                 city,
             });
         }
@@ -288,6 +302,14 @@ impl Terrain {
         self.sample(body, dir).0
     }
 
+    /// Height above the radius of what a body or a ship meets there: the
+    /// ground, or the level of the sea where water covers it. A dry rift
+    /// below the sea's level is ground.
+    pub fn solid_height(&self, body: usize, dir: V3) -> f64 {
+        let (h, c) = self.sample(body, dir);
+        if c == class::WATER { h.max(0.0) } else { h }
+    }
+
     fn planet(&self, dir: V3) -> (f64, u8) {
         let s = self.seed;
         let c = fbm(s ^ 0x11, scale(dir, 1.2), 6) - OCEAN_BIAS;
@@ -322,6 +344,7 @@ impl Terrain {
             }
         };
         let mut zone: Option<u8> = None;
+        let mut dry = false;
         for f in &self.features {
             if f.body != PLANET || dot(dir, f.centre_dir) < f.cos_reach {
                 continue;
@@ -339,12 +362,16 @@ impl Terrain {
                     h = lerp(h, hills.max(8.0), w);
                 }
                 if d < REGION_IN {
-                    let e =
-                        ((x / built.rx).powi(2) + (z / built.rz).powi(2)).sqrt() + 0.06 * jitter;
+                    let e = (((x - built.cx) / built.rx).powi(2)
+                        + ((z - built.cz) / built.rz).powi(2))
+                    .sqrt()
+                        + 0.06 * jitter;
                     // North-east is +x and −z (z points south).
                     let along = (x - z) * std::f64::consts::FRAC_1_SQRT_2;
                     zone = Some(if e < 1.0 {
                         class::CITY
+                    } else if d < built.arid + 600.0 * jitter {
+                        class::SAND
                     } else if along > 3_000.0 + 400.0 * jitter && e > 1.12 {
                         class::FOREST
                     } else if d < 18_000.0 {
@@ -366,13 +393,16 @@ impl Terrain {
                 }
                 let dr = polyline_distance(&r.points, x, z);
                 let half = r.width * 0.5;
-                if dr < half + r.width {
-                    let t = smoothstep(half, half + r.width, dr);
-                    h = lerp(-4.0, h, t);
+                if dr < half + r.bank {
+                    let t = smoothstep(half, half + r.bank, dr);
+                    h = lerp(r.bed, h, t);
+                    dry |= r.dry;
                 }
             }
         }
-        let cls = if h < 0.0 {
+        let cls = if dry {
+            class::CITY
+        } else if h < 0.0 {
             class::WATER
         } else {
             match zone {
@@ -426,10 +456,10 @@ impl Terrain {
             if f.body != MOON || dot(dir, f.centre_dir) < f.cos_reach {
                 continue;
             }
+            let p = scale(dir, R_M);
+            let rel = sub(super::math::add(p, MOON_CENTER), f.origin);
+            let (x, z) = (dot(rel, f.fx), dot(rel, f.fz));
             if let Some(fl) = &f.flatten {
-                let p = scale(dir, R_M);
-                let rel = sub(super::math::add(p, MOON_CENTER), f.origin);
-                let (x, z) = (dot(rel, f.fx), dot(rel, f.fz));
                 let d = (x * x + z * z).sqrt();
                 let t = 1.0 - smoothstep(fl.radius, fl.radius + fl.blend.max(1.0), d);
                 if t > 0.0 {
@@ -437,6 +467,13 @@ impl Terrain {
                     if t > 0.5 {
                         ice = false;
                     }
+                }
+            }
+            if let Some(q) = &f.pit {
+                let d = ((x - q.cx).powi(2) + (z - q.cz).powi(2)).sqrt();
+                let t = 1.0 - smoothstep(q.radius, q.radius + q.bank.max(1.0), d);
+                if t > 0.0 {
+                    h = lerp(h, q.floor, t);
                 }
             }
         }
@@ -470,8 +507,8 @@ impl Terrain {
         let b = &bodies()[body];
         let rel = sub(p, b.center);
         let r = len(rel);
-        let ground = self.surface_height(body, norm(rel));
-        let surface = if body == PLANET {
+        let (ground, c) = self.sample(body, norm(rel));
+        let surface = if c == class::WATER {
             ground.max(0.0)
         } else {
             ground

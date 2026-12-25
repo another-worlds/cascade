@@ -6,49 +6,21 @@
 import * as THREE from 'three';
 import {sub, dist, norm, qrot, qunrot} from '../game/math.mjs';
 import {MODE} from '../game/frames.mjs';
+import {markAdditive} from '../game/haze.mjs';
 import {EYE} from '../ship.mjs';
+import {model, glowing} from '../models.mjs';
 
 const PART_RU = {shield: 'щит', power_block: 'силовой блок', hull: 'корпус'};
 
-/** The interceptor, −z forward, 24 m long, 16 m wide, 8 m tall. */
+/** The interceptor «Скат», −z forward, 24 m long, 16 m wide, 8 m tall (models/make_models.py). */
 export function buildPirateShip() {
   const g = new THREE.Group();
   g.name = 'pirate-interceptor';
-  const hull = new THREE.MeshStandardMaterial({color: 0x3a3f46, roughness: 0.5, metalness: 0.35});
-  const dark = new THREE.MeshStandardMaterial({color: 0x1d2024, roughness: 0.45, metalness: 0.4});
-  const red = new THREE.MeshStandardMaterial({color: 0x8a1c1c, roughness: 0.5, metalness: 0.2});
-  const glass = new THREE.MeshStandardMaterial({color: 0x101820, roughness: 0.1, metalness: 0.6, emissive: 0x401010, emissiveIntensity: 0.6});
-  // Fuselage: a wedge from the blunt tail to a narrow nose.
-  const shape = new THREE.Shape([new THREE.Vector2(-4, -12), new THREE.Vector2(4, -12), new THREE.Vector2(5, 6), new THREE.Vector2(4, 12), new THREE.Vector2(-4, 12), new THREE.Vector2(-5, 6)].map((v) => new THREE.Vector2(v.x * 0.9, v.y)));
-  const fus = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, {depth: 4.2, bevelEnabled: true, bevelSize: 0.6, bevelThickness: 0.6, bevelSegments: 1}), hull);
-  fus.rotation.x = Math.PI / 2;
-  fus.position.y = 2.1;
-  g.add(fus);
-  // Nose cap and canopy.
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(2.6, 5, 6), dark);
-  nose.rotation.x = -Math.PI / 2; nose.position.set(0, 0, -13.5); g.add(nose);
-  const canopy = new THREE.Mesh(new THREE.BoxGeometry(3, 1.2, 4), glass);
-  canopy.position.set(0, 2.6, -6); g.add(canopy);
-  // Side pods with engines; the red band.
-  for (const s of [-1, 1]) {
-    const pod = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.4, 16), hull);
-    pod.position.set(s * 6.4, -0.6, 2.5); g.add(pod);
-    const band = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.6, 16.05), red);
-    band.position.set(s * 6.4, 0.5, 2.5); g.add(band);
-    const eng = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 1.2, 16), dark);
-    eng.rotation.x = Math.PI / 2; eng.position.set(s * 6.4, -0.6, 11); g.add(eng);
-    const glow = new THREE.Mesh(new THREE.CircleGeometry(0.95, 16), new THREE.MeshBasicMaterial({color: new THREE.Color(0xff5a3a).multiplyScalar(3)}));
-    glow.position.set(s * 6.4, -0.6, 11.62); g.add(glow);
-    const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 6, 10), dark);
-    gun.rotation.x = Math.PI / 2; gun.position.set(s * 4.4, -1.6, -9); g.add(gun);
-  }
-  // The interdictor: a dish on a mast on the back.
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 1.6, 10), dark);
-  mast.position.set(0, 3.9, 4); g.add(mast);
-  const dish = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 1.2, 0.6, 24), red);
-  dish.position.set(0, 4.6, 4); g.add(dish);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.12, 8, 32), new THREE.MeshBasicMaterial({color: new THREE.Color(0xff3b30).multiplyScalar(3)}));
-  ring.rotation.x = Math.PI / 2; ring.position.set(0, 4.95, 4); g.add(ring);
+  const {parts} = model('skat', {engine: glowing(1, 0.35, 0.22, 3)});
+  g.add(parts.ship, parts.engines);
+  // The interdictor's ring on the dish of its back.
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.07, 8, 48), glowing(1, 0.23, 0.19, 3));
+  ring.rotation.x = Math.PI / 2; ring.position.set(0, 4.32, 4); g.add(ring);
   // Running lights: sprites that stay a few pixels wide far away.
   const lights = [];
   const tex = (() => {
@@ -58,12 +30,13 @@ export function buildPirateShip() {
     x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
     return new THREE.CanvasTexture(c);
   })();
-  for (const p of [[-8, -0.6, -5.5], [8, -0.6, -5.5], [0, 5.0, 4], [0, -1, 12]]) {
+  for (const p of [[-7.55, 0.1, 0.3], [7.55, 0.1, 0.3], [0, 4.7, 4], [0, 0.4, 10.9]]) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({map: tex, color: 0xff4a3a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}));
     s.position.set(...p);
     g.add(s);
     lights.push(s);
   }
+  markAdditive(g);   // before its first frame, or its lights are built twice
   return {group: g, lights, ring};
 }
 
@@ -105,7 +78,7 @@ export function makeContactMarker() {
   const write = (t) => {
     if (t === shown) return;
     shown = t;
-    const c = cv.getContext('2d');
+    const c = cv.getContext('2d', {willReadFrequently: true});
     c.clearRect(0, 0, cv.width, cv.height);
     c.font = '700 44px Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
     c.textBaseline = 'middle';
@@ -159,7 +132,7 @@ export function createPirates(W) {
   view.ship.group.add(contact.group);
 
   function step() {
-    try { P.list = JSON.parse(core.pirates()).pirates ?? []; } catch { P.list = []; }
+    try { const all = JSON.parse(core.pirates()); P.list = all.pirates ?? []; P.guns = all.guns ?? null; } catch { P.list = []; }
     // A new interruption: the drop-out.
     const S = game.ship;
     const log = W.qtLog;
@@ -189,7 +162,7 @@ export function createPirates(W) {
     const now = game.ship.t;
     const fov = view.camera.fov * Math.PI / 180;
     for (const p of P.list) {
-      const show = p.state !== 'idle' && dist(p.pos, camEye) < 60_000;
+      const show = p.state !== 'idle' && p.state !== 'destroyed' && dist(p.pos, camEye) < 60_000;
       let s = ships.get(p.id);
       if (!s) { s = buildPirateShip(); root.add(s.group); ships.set(p.id, s); }
       s.group.visible = show;
@@ -218,7 +191,7 @@ export function createPirates(W) {
     for (const [id, m] of bolts) if (!seen.has(id)) { root.remove(m); bolts.delete(id); }
     // The contact marker on the canopy for the pilot in the seat.
     const S = game.ship;
-    const p = P.list.find((x) => x.state !== 'idle' && x.state !== 'gone');
+    const p = P.list.find((x) => x.state !== 'idle' && x.state !== 'destroyed');
     if (p && g.seated && S.mode !== MODE.travel && dist(p.pos, S.pos) < 60_000) {
       const eyeSys = [S.pos[0], S.pos[1], S.pos[2]];
       const e = qrot(S.q, EYE);
@@ -235,12 +208,13 @@ export function createPirates(W) {
   /** Data for the devices: the hail, the radar contact. */
   function devices() {
     const S = game.ship;
-    const p = P.list.find((x) => x.state !== 'idle');
+    const p = P.list.find((x) => x.state !== 'idle' && x.state !== 'destroyed');
     if (!p || S.mode === MODE.travel) return {};
-    const stateRu = {hail: 'ВЫЗОВ', attack: 'ОГОНЬ', leave: 'ОТХОДИТ'}[p.state] ?? '';
+    const stateRu = {hail: 'ВЫЗОВ', attack: 'ОГОНЬ', leave: 'ОТХОДИТ', dogfight: 'БОЙ'}[p.state] ?? '';
+    const fightLine = `щит ${p.shield_pct} · корпус ${p.hull_pct} · орудия ${Math.round(P.guns?.energy ?? 100)} %`;
     return {
-      hail: {from: p.name, text: `«${p.hail}»`, state: stateRu, distance: p.distance_m,
-        line: p.field_active ? `помеха: ${W.fmtDist(p.emitter_m)} из 12 км` : 'излучатель выключен'},
+      hail: {from: p.name, text: p.state === 'dogfight' ? fightLine : `«${p.hail}»`, state: stateRu, distance: p.distance_m,
+        line: p.state === 'dogfight' ? 'ЛКМ — орудия · нос на кольцо' : p.field_active ? 'ЛКМ — огонь · поле 12 км' : 'излучатель выключен'},
       blips: [{center: p.pos, kind: 'hostile'}],
     };
   }

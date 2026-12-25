@@ -1,6 +1,7 @@
 // The route bot of stage 1 (ТЗ 01 «Почувствовать масштаб в полёте»): plays
-// the whole route through window.__mvp with real input and no warps — walk
-// from the spawn along the embankment to the ship, up the stair, into the
+// the whole route through window.__mvp with real input and no warps — wake
+// in the apartment, coffee, the lift down (showcase, 22.12, tools/home-walk.mjs),
+// walk through the port's rooms and Терминал 1 to the ship, up the stair, into the
 // seat, take off, climb over the river fork, quantum to the main station,
 // land on Д1, walk out on the deck and back, quantum to the moon's near
 // beacon, fly to the control rock, mark it, fly 45+ km away and back, quantum
@@ -18,8 +19,8 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {resolve, sep, extname, join} from 'node:path';
-import {pathToFileURL} from 'node:url';
-import {existsSync} from 'node:fs';
+import {leaveHome} from './home-walk.mjs';
+import {launchBrowser} from './browser.mjs';
 
 const args = process.argv.slice(2);
 const [build, outDir] = args.filter((a) => !a.startsWith('--'));
@@ -29,12 +30,7 @@ const opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) =>
 }));
 if (!build || !outDir) { console.error('usage: node tools/route.mjs BUILD_DIR OUT_DIR'); process.exit(2); }
 const SHOTS = opt.shots !== '0';
-// Playwright: $PLAYWRIGHT, the cloud's copy, or the package installed next to
-// the app (npm install --no-save playwright). Chromium: $CHROME, the cloud's
-// binary, or Playwright's own (npx playwright install chromium).
-const pw = process.env.PLAYWRIGHT ?? '/home/claude/tools/node_modules/playwright/index.mjs';
-const chrome = process.env.CHROME ?? (existsSync('/tmp/chromium') ? '/tmp/chromium' : undefined);
-const {chromium} = existsSync(pw) ? await import(pathToFileURL(resolve(pw)).href) : await import('playwright');
+// The browser (Playwright, Chromium, the card or software): tools/browser.mjs.
 await mkdir(outDir, {recursive: true});
 
 const root = resolve(build);
@@ -47,7 +43,7 @@ const server = createServer(async (req, res) => {
 });
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
-const browser = await chromium.launch({executablePath: chrome, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--use-gl=angle']});
+const browser = await launchBrowser();
 
 const report = {started: new Date().toISOString(), steps: [], shots: [], checks: {}, pass: {}, errors: []};
 const t0 = Date.now();
@@ -99,13 +95,19 @@ const phase = (name, fn) => phases.push({name, fn});
 // ---------------------------------------------------------------- the route
 
 phase('start', async () => {
-  await shot('spawn-embankment');
+  await shot('wake');
+});
+
+phase('home', async () => {
+  await leaveHome({ev, walk, until, log, fail, shot});
+  report.checks.home = await ev(() => ({coffee: __mvp.home.st.coffee, lift_rides: __mvp.home.st.lift.rides, frame: __mvp.state().frame}));
 });
 
 phase('walk-to-ship', async () => {
   const walkPts = await ev(() => __mvp.places.city.walk.points);
-  await walk('embankment', walkPts.slice(1), {run: false, max: 200});
-  await shot('embankment-ship', () => { const s = __mvp.state(); const p = s.bodyPos; const pad = [-136, 0]; __mvp.look(Math.atan2(-(pad[0] - p[0]), -(pad[1] - p[2])) * 180 / Math.PI, -6); });
+  await shot('court', () => __mvp.look(-60, 4));
+  await walk('port', walkPts.slice(1), {run: false, max: 300});
+  await shot('berth-ship', () => { const s = __mvp.state(); const p = s.bodyPos; const pad = [-136, 0]; __mvp.look(Math.atan2(-(pad[0] - p[0]), -(pad[1] - p[2])) * 180 / Math.PI, -6); });
   // Round the nose to the stair foot (city pad: ship nose along −z).
   await walk('to-stair', [[-129, -13], [-136, -12.5], [-136, -9.6]]);
   await shot('stair-foot', () => __mvp.look(180, -14));
@@ -316,11 +318,11 @@ phase('city-walk-out', async () => {
   await ev(() => { __mvp.input({KeyY: true}); __mvp.input({KeyY: false}); });
   await until('stood-up-city', '!g.seated && !g.anim', 3);
   await until('stair-down-city', 'api.view.ship.state.stair > 0.995', 8);
-  await walk('out-to-embankment', [
+  await walk('out-to-berth', [
     {frame: 'ship', p: [0.68, 0, -4.3]}, {frame: 'ship', p: [0.4, 0, -0.45]}, {frame: 'ship', p: [-0.95, 0, -0.45]},
     {frame: 'ship', p: [-0.95, 0, -3.45]}, {frame: 'ship', p: [0.45, 0, -3.6]}, {frame: 'ship', p: [0.3, 0, -5.6]},
     {frame: 'ship', p: [0, 0, -6.6]}, {frame: 'ship', p: [0, 0, -8.0]}, {frame: 'ship', p: [0, 0, -9.6]},
-    {frame: 'city', p: [-130, 0, -14]}, {frame: 'city', p: [-118, 0, -20]},
+    {frame: 'city', p: [-130, 0, -14]}, {frame: 'city', p: [-106, 0, -15]},
   ], {tol: 0.15});
   const s = await ev(() => __mvp.state());
   if (s.frame !== 'city') fail('city-walk-out', `body in ${s.frame}`);
@@ -335,7 +337,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') report.errors.push({console: m.text()}); });
   page.on('pageerror', (e) => report.errors.push({pageerror: e.message}));
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html?fixed=1`);
-  await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 120000});
+  await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 300_000});
   for (const ph of phases) {
     log('phase', {name: ph.name});
     await ph.fn();
@@ -374,6 +376,7 @@ try {
       moon_A_G_in_10_20s: !!m && m.A_G >= 10 && m.A_G <= 20,
       mark_survives: report.checks.mark_survives === true,
       no_warps: st.warps === 0,
+      home_coffee_lift: report.checks.home?.coffee === 'drunk' && report.checks.home?.lift_rides >= 1,
       keys_down_v_brake_x: !!report.checks.keys_down_brake && report.checks.keys_down_brake.after_brake_mps < 1 && report.checks.keys_down_brake.down_m > 5,
     };
   } catch (e) { report.errors.push({final: String(e)}); }

@@ -98,12 +98,43 @@ pub struct Terminal {
     pub name: String,
 }
 
-/// A river as a polyline in the place's x/z plane.
+/// A gunman's post at a captured outpost (the fight on foot, `fight.rs`).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct NpcPost {
+    pub id: String,
+    pub name: String,
+    /// Feet, place-local.
+    pub pos: V3,
+    /// The way he looks at first (place-local, horizontal).
+    pub face: V3,
+}
+
+/// A river, or a dry rift, as a polyline in the place's x/z plane. It is
+/// carved down to `bed` (metres above the body's radius) across `width` and
+/// climbs back over `bank` metres (its own width when absent). A `dry` one
+/// holds no water however deep it goes: a rift in the city.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct River {
     pub points: Vec<[f64; 2]>,
     pub width: f64,
+    pub bed: Option<f64>,
+    pub bank: Option<f64>,
+    pub dry: bool,
+}
+
+/// A round shaft in a place's ground, centred at (`cx`, `cz`): level with
+/// `floor` (metres above the body's radius) within `radius`, climbing back
+/// over `bank` metres.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Pit {
+    pub cx: f64,
+    pub cz: f64,
+    pub radius: f64,
+    pub bank: f64,
+    pub floor: f64,
 }
 
 /// Terrain held flat at `height` above the body's radius within `radius`,
@@ -116,12 +147,17 @@ pub struct Flatten {
     pub height: f64,
 }
 
-/// The built-up area of a city: an ellipse with half axes along x and z.
+/// The built-up area of a city: an ellipse with half axes along x and z,
+/// centred at (`cx`, `cz`) in the place frame. Within `arid` metres of the
+/// place's origin the land round it is bare ground (sand), not fields.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Built {
     pub rx: f64,
     pub rz: f64,
+    pub cx: f64,
+    pub cz: f64,
+    pub arid: f64,
 }
 
 impl Default for Built {
@@ -130,6 +166,9 @@ impl Default for Built {
         Built {
             rx: 6_000.0,
             rz: 3_000.0,
+            cx: 0.0,
+            cz: 0.0,
+            arid: 0.0,
         }
     }
 }
@@ -149,7 +188,10 @@ pub struct Place {
     pub qt_arrival: Option<V3>,
     pub river: Vec<River>,
     pub flatten: Option<Flatten>,
+    pub pit: Option<Pit>,
     pub built: Option<Built>,
+    /// Gunmen of a captured outpost.
+    pub npcs: Vec<NpcPost>,
 }
 
 /// Every place, in the order of their ids.

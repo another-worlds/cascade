@@ -656,12 +656,7 @@ impl World {
             let p = s.to_system(lp);
             let pr = sub(p, b.center);
             let r = len(pr);
-            let ground = self.terrain.surface_height(body, scale(pr, 1.0 / r));
-            let surf = if body == PLANET {
-                ground.max(0.0)
-            } else {
-                ground
-            };
+            let surf = self.terrain.solid_height(body, scale(pr, 1.0 / r));
             let alt = r - b.radius - surf;
             if alt < lowest.0 || (alt - lowest.0).abs() < 1e-9 && gear {
                 lowest = (alt, gear, mad(b.center, pr, (b.radius + surf) / r));

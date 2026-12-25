@@ -1,0 +1,29 @@
+{
+  "comment": "The hall of the distribution centre «Перевал» (place `hub` of the district), drawn by make_depot.py. Metres of the place: x east, y up, z south; the docks are in the south wall. `room`, `racks`, `lanes`, `belts`, `windows`, `ports` repeat the place's own data (tools/gen-region.mjs): what stops the body is made there, this file only says where the look must keep clear. `stacks`, `box`, `masts`: bodies of the look, the same numbers go to gen-region.mjs.",
+  "room": [-47.4, 0, -71, 74, 18, -9],
+  "door": [-15.9, -14.1, 2.3],
+  "upper_door": [-39.1, -37.7, 4.4, 6.7],
+  "window": [-35.5, -24.5, 5.3, 7.0],
+  "windows": [[-46, -26], [-22, -2], [2, 22], [26, 46], [50, 70]],
+  "window_y": [13, 15.6],
+  "ports": [-31.5, -22.5, -13.5, -4.5, 4.5, 13.5, 22.5, 31.5],
+  "racks": [24, 32.6, 41.2, 49.8, 58.4, 67],
+  "rack": {"w": 2.4, "z": [-66, -20], "levels": 6, "bays": 16, "h": 13.2},
+  "low_racks": [[-42, -37], [-34.4, -29.4], [-26.8, -21.8], [-19.2, -14.2]],
+  "lanes": [[-46.8, -16.4, 22.6, -13.8], [20.2, -68, 22.6, -16.4], [-24.6, -66, -22.2, -16.4]],
+  "zones": [[-35, -27.4, -28, -18.4], [-26, -27.4, -19, -18.4], [-17, -27.4, -10, -18.4], [-8, -27.4, -1, -18.4]],
+  "post": [-1.6, -37, 9.6, -26],
+  "container": [6.1, 2.6, 2.4],
+  "pitch": 2.44,
+  "stacks": [
+    {"id": "stack_a", "at": [-11.5, -70.9], "ends": "+z", "levels": [3, 4, 4, 5, 5, 4, 3, 4, 5, 5, 4, 3]},
+    {"id": "stack_b", "at": [-47.2, -66], "ends": "+x", "levels": [4, 5, 5, 4, 3, 4, 5, 3, 2]},
+    {"id": "stack_c", "at": [-32.9, -51.4], "ends": "+x", "levels": [3, 3, 2]},
+    {"id": "stack_c1", "at": [-39, -51.4], "ends": "+x", "levels": [1, 1, 1]},
+    {"id": "stack_d", "at": [10.5, -62], "ends": "+x", "levels": [3, 5, 4, 3]},
+    {"id": "stack_e", "at": [-36.6, -38.6], "ends": "+x", "levels": [1]}
+  ],
+  "carrier": [-15.8, -54.6, -8.4, -49.8],
+  "yard": [-18.4, -57.6, 1.6, -40.2],
+  "masts": [[-20.6, -44.6], [11.4, -46.4], [-31.4, -58.6]]
+}

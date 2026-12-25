@@ -12,8 +12,7 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {resolve, sep, extname, join} from 'node:path';
-import {pathToFileURL} from 'node:url';
-import {existsSync} from 'node:fs';
+import {launchBrowser} from './browser.mjs';
 
 const args = process.argv.slice(2);
 const [build, outDir] = args.filter((a) => !a.startsWith('--'));
@@ -25,9 +24,6 @@ if (!build || !outDir) { console.error('usage: node tools/jumps.mjs BUILD_DIR OU
 const SHOTS = opt.shots !== '0';
 const FRAMES = Number(opt.frames ?? 4);
 const only = opt.only ? new Set(String(opt.only).split(',')) : null;
-const pw = process.env.PLAYWRIGHT ?? '/home/claude/tools/node_modules/playwright/index.mjs';
-const chrome = process.env.CHROME ?? (existsSync('/tmp/chromium') ? '/tmp/chromium' : undefined);
-const {chromium} = existsSync(pw) ? await import(pathToFileURL(resolve(pw)).href) : await import('playwright');
 await mkdir(outDir, {recursive: true});
 
 const root = resolve(build);
@@ -40,7 +36,7 @@ const server = createServer(async (req, res) => {
 });
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
-const browser = await chromium.launch({executablePath: chrome, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--use-gl=angle']});
+const browser = await launchBrowser();
 const report = {started: new Date().toISOString(), entries: [], errors: []};
 const t0 = Date.now();
 
@@ -150,6 +146,23 @@ function check(id) {
     ok(g.qtMode && g.dests[g.sel]?.id === 'station', 'the route is not on the main station');
     out.interruptions = JSON.parse(M.core.log()).interruptions.length;
   }
+  if (sc === 'outpost') {
+    const F = M.work.fight, o = F.F.data.outposts[0], m = F.F.data.missions[0];
+    ok(m.status === 'accepted', `the contract is ${m.status}`);
+    ok(o.left === 4 && !o.cleared, `gunmen left ${o.left}`);
+    ok(F.F.data.fighter.health === 100 || id === 'outpost-fight', `health ${F.F.data.fighter.health}`);
+    if (id === 'outpost-approach') ok(S.mode === 1 && S.altitude > 100 && S.altitude < 200, `mode ${S.mode}, ${Math.round(S.altitude)} m up`);
+    else ok(F.carbineOn, 'no carbine in the hands');
+    if (id === 'outpost-fight') ok(o.alarm, 'no alarm');
+    out.gunmen = o.npcs.map((n) => n.state).join();
+  }
+  if (sc === 'pirate_fight') {
+    const p = W.pirates.list[0], d = p ? dist(p.pos, S.pos) : 1e9;
+    ok(p?.state === 'attack', `the interceptor is ${p?.state}`);
+    ok(d > 1200 && d < 2600, `it is ${Math.round(d)} m away`);
+    ok(M.work.mfd().right.hail, 'no call on the right MFD');
+    ok((W.pirates.guns?.energy ?? 0) > 90, 'the guns are not charged');
+  }
   out.visor = M.state().visor;
   return {ok: !fails.length, fails, ...out};
 }
@@ -160,7 +173,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') report.errors.push({console: m.text()}); });
   page.on('pageerror', (e) => report.errors.push({pageerror: e.message}));
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1`);
-  await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 120000});
+  await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 300_000});
   const list = await page.evaluate(() => __mvp.debug.list());
   console.log(`${list.length} entries`);
   report.count = list.length;
@@ -172,6 +185,9 @@ try {
     await page.screenshot({path: join(outDir, '00-menu-station.png'), timeout: 180000});
     await page.evaluate(() => __mvp.menu(false));
   }
+  // Every shader is built before the first frame (ADR 0057): one more later, and the live picture stands still.
+  const programs = () => page.evaluate(() => __mvp.view.renderer.info.programs.length);
+  let built = await programs();
   let n = 0;
   for (const e of list) {
     n++;
@@ -190,6 +206,9 @@ try {
       if (warps1 !== warps0 + 1) res.fails.push(`warps ${warps0} → ${warps1}`);
       if (SHOTS) {
         await page.evaluate((k) => __mvp.settle(k), FRAMES);
+        const now = await programs();
+        if (now > built) res.fails.push(`${now - built} shaders were built after the warm-up`);
+        built = now;
         await page.screenshot({path: join(outDir, `${String(n).padStart(2, '0')}-${e.id}.png`), timeout: 180000});
       }
       if (e.expect.scenario === 'risk') {

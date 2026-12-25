@@ -28,8 +28,8 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {resolve, sep, extname, join} from 'node:path';
-import {pathToFileURL} from 'node:url';
-import {existsSync} from 'node:fs';
+import {leaveHome} from './home-walk.mjs';
+import {launchBrowser} from './browser.mjs';
 
 const args = process.argv.slice(2);
 const [build, outDir] = args.filter((a) => !a.startsWith('--'));
@@ -39,12 +39,7 @@ const opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) =>
 }));
 if (!build || !outDir) { console.error('usage: node tools/route-work.mjs BUILD_DIR OUT_DIR'); process.exit(2); }
 const SHOTS = opt.shots !== '0';
-// Playwright: $PLAYWRIGHT, the cloud's copy, or the package installed next to
-// the app (npm install --no-save playwright). Chromium: $CHROME, the cloud's
-// binary, or Playwright's own (npx playwright install chromium).
-const pw = process.env.PLAYWRIGHT ?? '/home/claude/tools/node_modules/playwright/index.mjs';
-const chrome = process.env.CHROME ?? (existsSync('/tmp/chromium') ? '/tmp/chromium' : undefined);
-const {chromium} = existsSync(pw) ? await import(pathToFileURL(resolve(pw)).href) : await import('playwright');
+// The browser (Playwright, Chromium, the card or software): tools/browser.mjs.
 await mkdir(outDir, {recursive: true});
 
 const root = resolve(build);
@@ -57,7 +52,7 @@ const server = createServer(async (req, res) => {
 });
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
-const browser = await chromium.launch({executablePath: chrome, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--use-gl=angle']});
+const browser = await launchBrowser();
 
 const report = {started: new Date().toISOString(), steps: [], shots: [], checks: {}, pass: {}, errors: [], money: []};
 const t0 = Date.now();
@@ -218,6 +213,8 @@ function installBot() {
 // ---------------------------------------------------------------- the route
 
 // Paths (place-local x, z) from the stage 1 bot and the place data.
+/** A way through the belt station's rooms: models/belt.json, `paths`. */
+const beltWay = (name) => ev((n) => __mvp.places.belt_station.paths[n].map(([x, z]) => [x, 0, z]), name);
 const SHIP_OUT = [
   {frame: 'ship', p: [0.68, 0, -4.3]}, {frame: 'ship', p: [0.4, 0, -0.45]}, {frame: 'ship', p: [-0.95, 0, -0.45]},
   {frame: 'ship', p: [-0.95, 0, -3.45]}, {frame: 'ship', p: [0.45, 0, -3.6]}, {frame: 'ship', p: [0.3, 0, -5.6]},
@@ -296,6 +293,14 @@ async function loadCrates(contract, liftEdge, cells, viaToStern = []) {
 
 phase('freight', async () => {
   await shot('city-start');
+  // The day starts in the apartment (showcase, 22.12): coffee, the lift down.
+  if (!opt.from) {
+    await leaveHome({
+      ev, log, fail, shot,
+      walk: (name, pts, o) => step(name, 'walk', [pts, o]),
+      until: async (name, expr, max) => { const r = await ev(([e, m]) => __mvp.runUntil(e, m), [expr, max]); log(name, r); if (!r.ok) fail(name, `not reached in ${max} s: ${expr}`); return r; },
+    });
+  }
   // The wristband's map (Alex, 2026-12-22): Tab, page 3, the wheel to
   // «Контракты», E — the guide signs point there; walking up clears it.
   const map = await ev(() => {
@@ -314,8 +319,10 @@ phase('freight', async () => {
   });
   log('map-target', map);
   if (map.target !== 'city_contracts' || !map.signs.some((t) => t.includes('Контракты'))) fail('map', JSON.stringify(map));
-  // To the contract board along the embankment (the stage 1 path), then close to its screen.
-  await step('walk-to-board', 'walk', [[[-2, 0, -92], [-30, 0, -92], [-57.75, 0, -64.6]], {tol: 0.3}]);
+  // To the contract board in Терминал 1 through the port's rooms, then close to its screen.
+  const way = await ev(() => __mvp.places.city.walk.points.map(([x, z]) => [x, 0, z]));
+  const hall = way.findIndex(([x]) => x < -60);
+  await step('walk-to-board', 'walk', [[...way.slice(0, hall), [-59.75, 0, -14.4]], {tol: 0.3}]);
   await step('stand-at-board', 'toTerminal', ['city_contracts', 0.9]);
   const arrived = await ev(() => ({target: __mvp.nav.target?.id ?? null, signs: __mvp.nav.signs().length}));
   report.checks.map = {...map, arrived_clears: arrived.target === null && arrived.signs === 0};
@@ -329,7 +336,7 @@ phase('freight', async () => {
   await shot('wristband-task', () => { __mvp.wrist(true); __mvp.input({Digit1: true}); __mvp.input({Digit1: false}); __mvp.look(200, -8); __mvp.advance(0.7); });
   await ev(() => { __mvp.wrist(false); __mvp.advance(0.6); });
   // To the ship: the cargo door's button at the stern, the multitool, the lift.
-  await step('walk-to-pad', 'walk', [[[-61.4, 0, -63.2], [-110, 0, -20], [-126, 0, -12], {frame: 'ship', p: [-6.2, 0, -10.5]}, {frame: 'ship', p: [-6.4, 0, 10.8]}, {frame: 'ship', p: [1.9, 0, 10.2]}], {tol: 0.2}]);
+  await step('walk-to-pad', 'walk', [[[-62, 0, -16.5], ...way.slice(hall), [-126, 0, -12], {frame: 'ship', p: [-6.2, 0, -10.5]}, {frame: 'ship', p: [-6.4, 0, 10.8]}, {frame: 'ship', p: [1.9, 0, 10.2]}], {tol: 0.2}]);
   await step('look-cargo-button', 'lookShip', [1.92, -1.95, 8.88]);
   await step('open-cargo-door', 'key', ['KeyE']);
   await ev(() => __mvp.advance(2.6));
@@ -441,7 +448,7 @@ phase('mining', async () => {
   // Back to the station: into Ангар 1.
   await landBelt();
   await step('stand-belt', 'stand');
-  await step('out-belt', 'walk', [[...SHIP_OUT, {frame: 'belt_station', p: [-386, 0, 112]}, [-398, 0, 111.5], [-398, 0, 70], [-390, 0, 56], [-377, 0, 48], [-366, 0, 44]], {tol: 0.25}]);
+  await step('out-belt', 'walk', [[...SHIP_OUT, {frame: 'belt_station', p: [-386, 0, 119]}, [-396, 0, 119], ...await beltWay('refinery')], {tol: 0.25}]);
   await step('at-refinery', 'toTerminal', ['belt_refinery', 0.9]);
   await step('unload', 'clickRow', ['belt_refinery', 'Разгрузить']);
   await money('unloaded');
@@ -461,7 +468,7 @@ phase('mining', async () => {
 });
 
 phase('craft', async () => {
-  await step('to-bench', 'walk', [[[-366, 0, 46], [-377, 0, 48], [-390, 0, 56], [-390, 0, 65], [-377, 0, 65], [-366, 0, 70]], {tol: 0.25}]);
+  await step('to-bench', 'walk', [await beltWay('bench'), {tol: 0.25}]);
   await step('at-bench', 'toTerminal', ['belt_bench', 0.95]);
   await step('craft-start', 'clickRow', ['belt_bench', 'Силовой блок']);
   await money('craft started');
@@ -478,20 +485,20 @@ phase('craft', async () => {
   const s = await ev(() => JSON.parse(__mvp.core.state()).jobs.bench);
   log('crafts', {crafts: s});
   if (!s.some((c) => c.done && c.recipe === 'power_block')) fail('craft', 'no power block');
-  await shot('bench-done', () => { window.__bot.lookPlace(['belt_station', [-365.25, 1.1, 78.4]]); __mvp.advance(0.1); });
+  await shot('bench-done', () => { window.__bot.lookPlace(['belt_station', __mvp.work.benches.find((x) => x.place === 'belt_station').bench.cradle]); __mvp.advance(0.1); });
   await money('crafted');
 });
 
 phase('risk', async () => {
   // Contract D: the short line to the main station (more pay; pirates seen).
-  await step('to-belt-board', 'walk', [[[-366, 0, 70], [-377, 0, 65], [-395, 0, 62]], {tol: 0.3}]);
+  await step('to-belt-board', 'walk', [await beltWay('board'), {tol: 0.3}]);
   await step('at-belt-board', 'toTerminal', ['belt_contracts', 0.9]);
   await step('open-c4', 'clickRow', ['belt_contracts', '→ Главная станция']);
   await step('accept-c4', 'clickRow', ['belt_contracts', 'Принять контракт']);
   await money('c4 accepted');
   const c4 = await ev(() => JSON.parse(__mvp.core.state()).contracts.find((c) => c.from === 'belt_station' && c.to === 'station').id);
   // Load: the lift by Ангар 1, the stern of the ship.
-  await step('walk-to-hangar', 'walk', [[[-398, 0, 62], [-398, 0, 111.5], [-366, 0, 118], [-364.6, 0, 124]], {tol: 0.25}]);
+  await step('walk-to-hangar', 'walk', [[...await beltWay('hangar'), [-396, 0, 119], [-366, 0, 119], [-364.6, 0, 124]], {tol: 0.25}]);
   await step('multitool-3', 'tool');
   await step('to-stern-door', 'walk', [[{frame: 'ship', p: [6.6, 0, 11.2]}, {frame: 'ship', p: [1.9, 0, 10.2]}], {tol: 0.2}]);
   await step('look-cargo-button-3', 'lookShip', [1.92, -1.95, 8.88]);
@@ -590,8 +597,9 @@ phase('risk', async () => {
 });
 
 phase('repair', async () => {
-  // The left MFD's symptom first (from the seat), then the repair shop.
-  await step('walk-to-repair', 'walk', [[[9, 0, 4], [8, 0, -14], [0, 0, -24], [0, 0, -40], [0, 0, -60.7], [-6, 0, -69], [-21, 0, -69], [-27, 0, -69], [-34, 0, -73]], {tol: 0.3}]);
+  // The left MFD's symptom first (from the seat), then the repair shop: the way there is models/dock.json, `paths`.
+  const toRepair = await ev(() => __mvp.places.station.paths.repair.map(([x, z]) => [x, 0, z]));
+  await step('walk-to-repair', 'walk', [[[9, 0, 4], [8, 0, -14], ...toRepair], {tol: 0.3}]);
   await step('at-repair', 'toTerminal', ['station_repair_shop', 0.9]);
   await step('diagnose', 'clickRow', ['station_repair_shop', 'Диагностика']);
   await shot('repair-diagnosis', () => { const t = __mvp.work.terminals.byId.station_repair_shop; window.__bot.look(__mvp.work.terminals.pointOn(t, 320, 200)); __mvp.advance(0.1); });
@@ -599,7 +607,7 @@ phase('repair', async () => {
   await step('power-off', 'clickRow', ['station_repair_shop', 'Выключить питание']);
   await money('diagnosed');
   // To the hatch on the starboard pod; hold E: the block out; hold E: the crafted one in; E: test.
-  await step('to-hatch', 'walk', [[[-34, 0, -73], [-27, 0, -69], [-21, 0, -69], [-6, 0, -69], [0, 0, -60.7], [0, 0, -40], [0, 0, -24], {frame: 'ship', p: [6.6, 0, -9]}, {frame: 'ship', p: [6.0, 0, 1.0]}], {tol: 0.2}]);
+  await step('to-hatch', 'walk', [[...toRepair.toReversed(), {frame: 'ship', p: [6.6, 0, -9]}, {frame: 'ship', p: [6.0, 0, 1.0]}], {tol: 0.2}]);
   await step('look-hatch', 'lookShip', [4.6, 0, 1.0]);
   await ev(() => __mvp.input({KeyE: true}));
   await ev(() => __mvp.advance(1.5));
@@ -637,7 +645,7 @@ try {
   const from = opt.from ?? null;
   const q = from === 'risk' ? '&debug&start=belt-pad' : from === 'mining' ? '&debug&start=station-deck' : '';
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html?fixed=1${q}`);
-  await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 120000});
+  await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 300_000});
   await ev(installBot);
   let on = !from;
   for (const ph of phases) {

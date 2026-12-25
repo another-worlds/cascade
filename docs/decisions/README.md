@@ -62,3 +62,9 @@ stay as a record.
 | [0051](0051-every-document-in-the-repository.md) | Every Cascade document lives in the repository, in full | accepted, 2026-12-20 |
 | [0052](0052-the-planet-in-colour-at-star-citizen-scale.md) | The planet, moon, belt and station in colour, at Star Citizen's scale | accepted, 2026-12-20, on Alex's word |
 | [0054](0054-the-mvp-duet-build.md) | The MVP Duet build: a fresh app `apps/mvp` and a fresh core module | proposed, 2026-12-21 |
+| [0056](0056-models-by-script-and-the-sun-shadows.md) | Models written by a Blender script, sun shadows and a generated ground for the showcase | proposed, 2026-12-22 |
+| [0057](0057-a-fixed-set-of-lights-and-the-warm-up.md) | A fixed set of lights and a warm-up before the first frame | proposed, 2026-12-22 |
+| [0058](0058-dense-rooms-baked-in-blender.md) | Dense rooms inside a machine, their light baked in Blender | proposed, 2026-12-23 |
+| [0070](0070-the-air-and-the-picture.md) | The air has light in it, and the picture is made last | proposed, 2026-12-23 |
+| [0071](0071-the-train-is-the-clock.md) | The train is a function of the clock, and a car is a frame like the ship | proposed, 2026-12-23 |
+| [0072](0072-the-ring-is-a-closed-world.md) | The ring of the station is a closed world of its own, entered by the train | proposed, 2026-12-23 |

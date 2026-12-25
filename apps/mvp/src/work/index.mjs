@@ -9,10 +9,13 @@ import {createItems, CARGO_BUTTON} from './items.mjs';
 import {createTerminals, PLACE_SHORT} from './terminals.mjs';
 import {createMining} from './mining.mjs';
 import {createPirates} from './pirate.mjs';
+import {createFight} from './fight.mjs';
+import {createGuns} from './guns.mjs';
 import {buildBench, buildHatch} from './props.mjs';
 import {add, sub, mad, dot, dist, len, norm, qrot, qunrot} from '../game/math.mjs';
 import {MODE} from '../game/frames.mjs';
 import {fmtDist} from '../mfd.mjs';
+import {atcStep} from '../dock.mjs';
 
 const HATCH = [4.6, 0, 1.0];
 const HAND = 2.5;
@@ -86,6 +89,7 @@ export function createWork({core, game, view, devices}) {
     if (fresh.length) W.lastSeq = fresh[fresh.length - 1].seq;
     for (const f of fresh) {
       W.newFacts.push(f);
+      W.onFact?.(f); // the sound's director (sound.mjs) hears the core's facts
       if (f.kind === 'money' && (f.data.from === 'player' || f.data.to === 'player')) {
         W.ledger.unshift({credits: f.data.to === 'player' ? f.data.credits : -f.data.credits, why: f.data.why, t: f.t});
         if (W.ledger.length > 40) W.ledger.pop();
@@ -98,6 +102,10 @@ export function createWork({core, game, view, devices}) {
   const mining = createMining(W);
   const pirates = createPirates(W);
   W.items = items; W.terminals = terminals; W.miningApi = mining; W.pirateApi = pirates;
+  // The fight on foot at the outpost and the ship's guns (showcase stage 5).
+  const fight = createFight(W);
+  const guns = createGuns(W);
+  W.fightApi = fight; W.gunsApi = guns;
 
   // ---- props: benches and the service hatch
   const benches = [];
@@ -171,6 +179,7 @@ export function createWork({core, game, view, devices}) {
   // ---- keys
   function press(code) {
     if (devices.wrist.open && /^Digit[1-5]$/.test(code)) { devices.wrist.setPage(Number(code.slice(5)) - 1); game.updateDevices(0, true); return true; }
+    if (fight.press(code)) return true;
     if (g.seated) {
       if (code === 'KeyM') return mining.toggle();
       if (code === 'KeyR') return !!mining.ping();
@@ -239,6 +248,8 @@ export function createWork({core, game, view, devices}) {
     terminals.step(dt);
     mining.step(dt);
     pirates.step(dt);
+    fight.step(dt);
+    guns.step(dt);
     target = gaze();
     // Holds of E.
     if (hold.key) {
@@ -260,6 +271,8 @@ export function createWork({core, game, view, devices}) {
     items.draw(camEye, camQ, dt);
     mining.draw(camEye);
     pirates.draw(camEye);
+    fight.draw(camEye, camQ);
+    guns.draw(camEye);
     animate(dt);
   }
 
@@ -303,6 +316,8 @@ export function createWork({core, game, view, devices}) {
       if (pendingCrates().length && game.ship.mode === MODE.landed) return ['F — принять трюм', `в кассете ${pendingCrates().length} новых ящика`];
       return null;
     }
+    const fp = fight.prompt();
+    if (fp) return fp;
     if (items.held.id) {
       if (items.held.snap >= 0) return [`Отпустите ЛКМ — в ячейку ${'АБВ'[(items.held.snap / 2) | 0]}${(items.held.snap % 2) + 1}`, 'колесо — дальше/ближе · R — повернуть'];
       const S = game.ship;
@@ -348,8 +363,13 @@ export function createWork({core, game, view, devices}) {
     const md = mining.devices();
     out.bottom = {cells, storage: (W.st.ship?.storage?.used_g ?? 0) / 1e6, accept: pendingCrates().length > 0, ...md.bottom};
     const pd = pirates.devices();
+    // The dispatcher of berth Д1 (dock.mjs): its call on the right screen, its line on the visor once.
+    const atc = atcStep(game);
+    if (atc.toast) g.toast = {a: atc.toast[0], b: atc.toast[1], until: g.t + 6};
+    if (atc.toast) W.sfx?.('comm', {gain: 0.5}); // the dispatcher's call tone (sound.mjs)
     if (pd.hail) out.right.hail = pd.hail;
     else if (md.scan) out.right.hail = {...md.scan, color: 'cyan'};
+    else if (atc.hail) out.right.hail = atc.hail;
     if (mining.M.on && !pd.hail) out.right.laser = md.bottom.laser;
     const toLocal = (c) => qunrot(S.q, sub(c, S.pos));
     for (const b of [...(md.blips ?? []), ...(pd.blips ?? [])]) { const l = toLocal(b.center); out.top.blips.push({x: l[0], z: l[2], kind: b.kind}); }
@@ -368,7 +388,7 @@ export function createWork({core, game, view, devices}) {
     const S = game.ship;
     const st = W.st;
     const near = nearPlace();
-    const placeHere = g.frame.kind === 'place' ? g.frame.id : W.shipPlace();
+    const placeHere = g.frame.kind !== 'ship' ? g.frame.place ?? g.frame.id : W.shipPlace();
     const store = (st.items ?? []).filter((i) => i.loc?.at === 'storage' && i.loc.place === placeHere)
       .map((i) => `${i.name}${['metal', 'water', 'batch'].includes(i.kind) ? ` · ${Math.round(i.mass_g / 1000)} кг` : ''}`);
     const travel = S.mode === MODE.travel ? S.progress : 0;
@@ -387,7 +407,7 @@ export function createWork({core, game, view, devices}) {
 
   function nearPlace() {
     const S = game.ship;
-    const pos = g.frame.kind === 'place' ? g.frame.toSys(g.body.pos) : S.pos;
+    const pos = g.frame.kind !== 'ship' ? g.frame.toSys(g.body.pos) : S.pos;
     let best = null, bd = Infinity;
     for (const [id, f] of Object.entries(g.frames)) { const d = dist(f.origin, pos); if (d < bd) { bd = d; best = id; } }
     if (S.mode !== MODE.travel) W.lastFrom = bd < 60_000 ? best : W.lastFrom;
@@ -399,6 +419,8 @@ export function createWork({core, game, view, devices}) {
 
   /** The current task as steps (wristband page 1). */
   function task() {
+    const ft = fight.task();
+    if (ft) return ft;
     const st = W.st;
     const c = (st.contracts ?? []).find((x) => x.status === 'accepted');
     if (c) {
@@ -438,6 +460,8 @@ export function createWork({core, game, view, devices}) {
         {text: 'Проверка', done: false},
       ], hint: 'Блок за люком на правой гондоле'};
     }
+    const morning = W.morning?.();
+    if (morning) return morning;
     return {title: 'Работа', steps: [
       {text: 'Перевозка: доска контрактов', done: (st.contracts ?? []).some((x) => x.status === 'done')},
       {text: 'Добыча: поле у поясной станции', done: (st.jobs?.refinery ?? []).length > 0},
@@ -446,5 +470,5 @@ export function createWork({core, game, view, devices}) {
     ], hint: 'Tab — браслет · 1–5 — страницы'};
   }
 
-  return {W, step, draw, animate, press, release, wheel, prompt, mfd, wrist, gaze: () => target, items, terminals, mining, pirates, benches, hatch, hold, pendingCrates, hatchAction};
+  return {W, step, draw, animate, press, release, wheel, prompt, mfd, wrist, setMorning: (f) => { W.morning = f; }, gaze: () => target, items, terminals, mining, pirates, fight, guns, benches, hatch, hold, pendingCrates, hatchAction};
 }

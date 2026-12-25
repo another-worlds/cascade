@@ -13,6 +13,9 @@
 //        scene.add(planet.group); every frame: planet.update(cameraWorld, camera).
 import * as THREE from 'three';
 import {ATMO_GLSL, spherify, noiseTexture3D} from './sky.mjs';
+import {SHADOW_GLSL, shadowUniforms} from './game/shadows.mjs';
+import {HAZE_GLSL, airUniform} from './game/haze.mjs';
+import {REGOLITH_GLSL, regolithTexture} from './regolith.mjs';
 
 export {createAtmosphere, createClouds, createStars, SUN_DIR, sunTransmittance} from './sky.mjs';
 export {createBelt, createBelt as createBeltField} from './belt.mjs';
@@ -78,7 +81,7 @@ const PAL = {
   rock: [0.10, 0.095, 0.085],
   rockRed: [0.13, 0.10, 0.075],
   snow: [0.78, 0.81, 0.86],
-  city: [0.072, 0.071, 0.074],
+  city: [0.026, 0.026, 0.028],
   regolith: [0.125, 0.12, 0.112],
   mare: [0.06, 0.06, 0.063],
   ice: [0.42, 0.50, 0.58],
@@ -116,13 +119,22 @@ function planetAlbedo(cls, h, slope, d, R, sp) {
       c = mix3(c, [0.16, 0.15, 0.14], mid * 0.5);
       break;
     case C.SNOW: c = mix3(PAL.snow, [0.62, 0.65, 0.70], (1 - slope) * 2.5 * mid); break;
-    case C.CITY: c = mix3(PAL.city, [0.105, 0.095, 0.082], small); break;
+    case C.CITY: c = mix3(PAL.city, [0.038, 0.035, 0.032], small); break;
     default: c = PAL.grass;
   }
   // Steep land shows rock.
   if (cls !== C.WATER && cls !== C.CITY) {
     const rocky = sstep(0.9, 0.72, slope);
     if (rocky > 0) c = mix3(c, cls === C.SNOW ? [0.30, 0.30, 0.31] : PAL.rock, rocky);
+    // Two hundred years of works round the city: slag and ash lie on the land in
+    // long uneven tongues, or the core's rings of bare ground and grass show from
+    // the air as a plate (showcase stage 9).
+    const off = Math.hypot(x - 2600, z + 1800);
+    if (y > 0 && off < 42000) {
+      const w1 = vnoise(x / 9000, y / 9000, z / 9000, 91), w2 = vnoise(x / 3100, y / 3100, z / 3100, 93);
+      const ash = 1 - sstep(12500, 27000, off + 21000 * (w1 - 0.5) + 6000 * (w2 - 0.5));
+      if (ash > 0) c = mix3(c, mix3([0.052, 0.045, 0.038], [0.098, 0.080, 0.060], bl(vnoise(x / 900, y / 900, z / 900, 95), 900, sp) * 0.6 + w2 * 0.4), ash * 0.94);
+    }
   }
   return c;
 }
@@ -189,13 +201,18 @@ const TERRAIN_FS = /* glsl */`
 #include <common>
 #include <logdepthbuf_pars_fragment>
 ${ATMO_GLSL}
+${SHADOW_GLSL}
+${REGOLITH_GLSL}
 uniform vec3 uBodyC;
 uniform float uOwnAir;
 uniform vec3 uCamMod;      // camera position modulo 1024 m (system frame)
 uniform float uDebug;      // 1: albedo only, 2: shading only
 uniform float uLocalSun;   // the sun's share where the eyes are (softer in the city)
 uniform vec3 uLocalAmb;    // the sky fill's tint there (warmer in the city)
+${HAZE_GLSL}
 uniform float uPxK;        // pixels per radian of the view (lines / 2 tan(fov/2))
+uniform mat4 uCutM;        // the scene to the frame of the place that stands in a cut
+uniform vec4 uCut;         // the cut in that frame: x0, z0, x1, z1 (empty: none)
 varying vec3 vCol;
 varying vec4 vSurf;
 varying vec3 vN;
@@ -208,6 +225,9 @@ varying float vShadow;
 // Tileable detail noise around the camera: p is (world mod 1024 m).
 float dn(vec3 p, float metres) { return aNoise(p / metres); }
 void main() {
+  // Under the port's body no ground is drawn: its shafts and halls go down there.
+  vec2 cutP = (uCutM * vec4(vView, 1.0)).xz;
+  if (cutP.x > uCut.x && cutP.x < uCut.z && cutP.y > uCut.y && cutP.y < uCut.w) discard;
   #include <logdepthbuf_fragment>
   float dist = length(vView);
   vec3 V = -vView / dist;
@@ -219,8 +239,9 @@ void main() {
   vec3 alb = vCol;
   // Detail near the camera (fades out by 3 km): metre-scale variation.
   vec3 dp = vView + uCamMod;
+  vec3 dpx = dFdx(vView), dpy = dFdy(vView);
   float near = 1.0 - smoothstep(300.0, 3000.0, dist);
-  if (near > 0.0 && water < 0.99) {
+  if (uOwnAir > 0.5 && near > 0.0 && water < 0.99) {
     float n = dn(dp, 1.0) * 0.4 + dn(dp, 8.0) * 0.6;
     alb *= mix(1.0, 0.72 + 0.56 * n, near * (1.0 - water));
   }
@@ -244,51 +265,89 @@ void main() {
   // normal so ridges and valleys read from flight and orbit.
   float ex = mix(1.0, 3.5, smoothstep(3000.0, 120000.0, dist));
   N = normalize(up + (N - up) * ex);
-  // Detail relief as a bump (screen-space derivatives, Mikkelsen 2010): a
-  // few octaves sized to the pixel footprint, strongest on rock and snow.
+  // Detail relief as a bump with the noise's exact gradient (aNoiseD): octaves
+  // from the pixel footprint up. Up close the ground needs them from half a
+  // metre to about a hundred, where the mesh (the core's height) takes over.
   float relief = vSurf.y;
   // Skirts (vSurf.w > 0) take no bump: they would show as seams.
   float bumpK = (1.0 - step(1e-5, vSurf.w)) * (1.0 - water) * (1.0 - city);
   if (uDebug > 3.5) bumpK = 0.0;
   if (bumpK > 0.01) {
-    float fp = dist / uPxK;                      // metres per pixel
-    float lod = log2(max(fp * 10.0, 8.0));
+    // Metres per pixel along the ground: longer where the view grazes it.
+    float fp = dist / uPxK / pow(max(abs(dot(V, up)), 0.05), 0.7);
+    // On the moon the regolith map (below) carries everything under 32 m.
+    float lod = log2(max(fp * 10.0, uOwnAir > 0.5 ? 0.5 : 32.0));
     float S0 = exp2(floor(lod));
     float fade = fract(lod);
     // Height in metres (amplitude grows with the octave size), continuous
-    // across the distance bands where S0 doubles, so its derivatives are too.
+    // across the distance bands where S0 doubles.
     float H = 0.0;
-    float w = 1.0 - fade;
+    vec3 G = vec3(0.0);
     float S = S0;
-    for (int i = 0; i < 4; i++) {
+    float Smax = max(S0 * 16.0, 64.0);
+    for (int i = 0; i < 8; i++) {
+      if (S > Smax * 1.01) break;
       // Small octaves tile with the camera's 1024 m cell (precise), big ones
-      // read the body-fixed position.
-      // The offset follows the octave's size, not its index, so an octave
-      // keeps its pattern when the bands shift with distance.
-      H += (aNoise((S <= 16.0 ? dp : bd) / S + vec3(log2(S) * 7.31)) - 0.5) * S * w;
-      w = 1.0;
+      // read the body-fixed position. The offset follows the octave's size,
+      // not its index, so an octave keeps its pattern when the bands shift.
+      float w = i == 0 ? 1.0 - fade : (S >= Smax * 0.99 && Smax > 64.5 ? fade : 1.0);
+      // Below eight metres the relief is softer: dust, not stones.
+      w *= mix(0.3, 1.0, smoothstep(0.5, 8.0, S));
+      vec4 n = aNoiseD((S <= 16.0 ? dp : bd) / S + vec3(log2(S) * 7.31));
+      H += (n.x - 0.5) * S * w;
+      G += n.yzw * w;
       S *= 2.0;
     }
-    H += (aNoise((S <= 16.0 ? dp : bd) / S + vec3(log2(S) * 7.31)) - 0.5) * S * fade;
-    // The slope scale stays out of the derivative (no seams where it changes).
     float amp = mix(0.035, 0.16, relief) * bumpK;
-    vec3 sX = dFdx(vView), sY = dFdy(vView);
-    vec3 R1 = cross(sY, N), R2 = cross(N, sX);
-    float det = dot(sX, R1);
-    vec3 grad = sign(det) * (dFdx(H) * R1 + dFdy(H) * R2) * amp;
-    // Never tilt more than ~37°: seams and slivers give wild derivatives.
+    // The part of the slope along the surface; never more than ~37°.
+    vec3 grad = (G - N * dot(N, G)) * amp;
     float gl = length(grad);
-    float gmax = abs(det) * 0.75;
-    if (gl > gmax) grad *= gmax / gl;
-    vec3 Nb = abs(det) * N - grad;
-    float nl = length(Nb);
-    // Guard against degenerate derivatives (pixel-sized slivers at seams).
-    if (nl > 1e-12 && !isnan(nl) && !isinf(nl)) N = Nb / nl;
-    alb *= 1.0 + clamp(H / S0 * 0.12, -0.2, 0.2) * relief * bumpK;
+    if (gl > 0.75) grad *= 0.75 / gl;
+    if (uOwnAir < 0.5 && dist < 60000.0) {
+      // Regolith: craters and stones of a 16 m tile, the same at 128 m and 1 km for the larger ones.
+      vec3 w = pow(abs(up), vec3(6.0)); w /= w.x + w.y + w.z;
+      vec3 g = vec3(0.0);
+      float far = 1.0 - smoothstep(4000.0, 12000.0, dist);
+      vec3 g2 = vec3(0.0);
+      float b1 = regolith(dp / 16.0, dpx / 16.0, dpy / 16.0, w, 0.5 * far, g);
+      float b2 = regolith(dp.yzx / 128.0 + 0.37, dpx.yzx / 128.0, dpy.yzx / 128.0, w.yzx, 0.5 * far, g2);
+      g += g2.zxy;
+      // The kilometre tile: what a pilot sees from the approach.
+      vec3 g3 = vec3(0.0);
+      float mid = smoothstep(150.0, 1500.0, dist) * (1.0 - smoothstep(30000.0, 60000.0, dist));
+      float b3 = regolith(dp.zxy / 1024.0 + 0.71, dpx.zxy / 1024.0, dpy.zxy / 1024.0, w.zxy, 0.5 * mid, g3);
+      g += g3.yzx;
+      grad += (g - N * dot(N, g)) * bumpK;
+      // Along the ground one sees the slopes that face the eyes: less contrast.
+      grad *= mix(0.3, 1.0, smoothstep(0.0, 0.22, abs(dot(V, up))));
+      alb *= 1.0 + (b1 * 0.9 + b2 * 0.7) * far + b3 * 0.7 * mid;
+    }
+    N = normalize(N - grad);
+    alb *= 1.0 + clamp(H / max(S0, 8.0) * 0.12, -0.2, 0.2) * relief * bumpK;
   }
   // Grazing views (the limb, the far horizon): aerial perspective per pixel,
   // the per-vertex one bands across the long far triangles.
   vec3 apIn = vIn, apTr = vTr;
+  // The city's ground stands in the same smog as the masses on it
+  // (game/haze.mjs), or it shines like sand between them.
+  float inSmog = smoothstep(1500.0, 300.0, uAir[0].w);
+  float lid = smoothstep(1500.0, 4000.0, uAir[0].w) * smoothstep(23000.0, 7500.0, length(bd.xz - vec2(1800.0, -1200.0)) + 13000.0 * (aNoise(bd / 6100.0) - 0.5) + 3600.0 * (aNoise(bd / 1700.0) - 0.5)) * step(0.0, bd.y);
+  vec4 lidH = vec4(0.0, 0.0, 0.0, 1.0);
+  if (uOwnAir > 0.5 && lid > 0.0) {
+    // From above the sun lies on the smog itself.
+    lidH = airHaze(vView);
+    // Slow banks of smoke in it: the smog over a working city is not one even sheet.
+    float bank = aNoise(bd / 760.0) * 0.6 + aNoise(bd / 260.0) * 0.4;
+    lidH.rgb *= mix(vec3(1.0), vec3(0.86, 0.77, 0.66), smoothstep(2500.0, 9000.0, uAir[0].w)) * (0.72 + 0.62 * bank);
+    lidH.a = mix(lidH.a, sqrt(lidH.a), smoothstep(0.55, 0.25, bank));
+    lidH = mix(vec4(0.0, 0.0, 0.0, 1.0), lidH, lid);
+  }
+  if (uOwnAir > 0.5 && max(city, inSmog) > 0.0) {
+    vec4 h = airHaze(vView);
+    float k = max(city * (1.0 - smoothstep(9000.0, 20000.0, dist)) * (1.0 - lid), inSmog);
+    apTr = mix(apTr, vec3(h.a), k);
+    apIn = mix(apIn, h.rgb, k);
+  }
   if (dist > 15000.0 && abs(dot(V, up)) < 0.3) {
     vec3 L2, T2;
     aAerialJ(vView, 14, 0.35 + 0.3 * aIGN(gl_FragCoord.xy), L2, T2);
@@ -296,6 +355,7 @@ void main() {
     apIn = mix(apIn, L2, k);
     apTr = mix(apTr, T2, k);
   }
+  float sh = dot(N, L) > 0.0 || uOwnAir > 0.5 ? sunShadowAt(vView, up) : 1.0;
   vec3 col;
   if (uOwnAir > 0.5) {
     // Water: flat sea with small waves near the camera, sun glint, fresnel sky.
@@ -311,7 +371,7 @@ void main() {
       N = normalize(mix(N, wn, water));
     }
     float ndl = max(dot(N, L), 0.0);
-    vec3 sunL = uSunE * vSunT * vShadow * uLocalSun;
+    vec3 sunL = uSunE * vSunT * vShadow * uLocalSun * sh;
     float day = smoothstep(-0.25, 0.35, muS);
     vec3 amb = uSunE * vec3(0.040, 0.062, 0.105) * uLocalAmb * day * (0.55 + 0.45 * dot(N, up));
     col = alb * (sunL * ndl + amb) / PI;
@@ -330,6 +390,21 @@ void main() {
       vec3 wcol = col * (1.0 - Fv) + skyRefl * Fv + sunL * spec * 0.9;
       col = mix(col, wcol, water);
     }
+    // Strings of lamps along the ways between the blocks, each with its patch of light: the smog never lets the day down here.
+    if (city > 0.5 && dist < 6000.0) {
+      vec2 g = bd.xz, st = vec2(190.0, 26.0);
+      vec3 lampL = vec3(0.0);
+      for (int a = 0; a < 2; a++) {
+        vec2 q = a == 0 ? g : g.yx + 71.0;
+        float row = floor(q.x / st.x), h1 = fract(sin(row * 12.9898 + float(a) * 4.1) * 43758.5453);
+        float x = q.x - (row + 0.25 + 0.5 * h1) * st.x, k2 = floor(q.y / st.y), y = q.y - (k2 + 0.5) * st.y;
+        float on = step(0.22, fract(sin(dot(vec2(row, k2), vec2(41.3, 289.1))) * 24634.63)), r2 = x * x + y * y;
+        float fw = max(fwidth(q.x), fwidth(q.y)), w = max(0.5, fw * 0.7);
+        vec3 tint = fract(h1 * 7.0) < 0.25 ? vec3(0.62, 0.84, 1.0) : vec3(1.0, 0.56, 0.22);
+        lampL += tint * on * (6.0 * exp(-r2 / (w * w)) * min(1.0, 0.5 / (w * w)) + 0.10 / ((1.0 + r2 / 40.0) * (1.0 + r2 / 40.0)));
+      }
+      col += lampL * city * smoothstep(6000.0, 3000.0, dist);
+    }
     // City lights on the dark side.
     float night = smoothstep(0.02, -0.12, muS);
     if (city > 0.01 && night > 0.0) {
@@ -340,14 +415,17 @@ void main() {
   } else {
     // Airless: lunar-Lambert (flat-looking disc), black sky, faint planetshine.
     float ndl = max(dot(N, L), 0.0);
-    float ndv = max(dot(N, V), 1e-3);
+    // Rough ground does not flare at the horizon: the view term is held up.
+    float ndv = max(mix(dot(up, V), dot(N, V), 0.5), 0.22);
     float ls = 2.0 * ndl / (ndl + ndv);
     float f = mix(ndl, ls, 0.45);
     vec3 toP = normalize(uPlanetC - vView);
     float ps = max(dot(N, toP), 0.0) * 0.012 * max(dot(-toP, L) * 0.5 + 0.5, 0.0);
-    col = alb * uSunE * (f + ps) / PI;
+    // Sunlit ground around gives the shadows a little light back.
+    float back = 0.022 * smoothstep(-0.05, 0.2, muS) * (0.4 + 0.6 * max(dot(N, up), 0.0));
+    col = alb * uSunE * (f * sh * 0.8 + ps + back) / PI;
   }
-  col = col * apTr + apIn;
+  col = (col * lidH.a + lidH.rgb) * apTr + apIn;
   if (uDebug > 2.5 && uDebug < 4.5) col = vSurf.w > 1e-5 ? vec3(1.0, 0.0, 0.0) : (dot(N, L) <= 0.0 ? vec3(0.0, 0.0, 1.0) : vec3(0.3));
   else if (uDebug > 1.5) col = vec3(0.5) * max(dot(N, L), 0.0) + 0.05;
   else if (uDebug > 0.5) col = alb * 4.0;
@@ -402,7 +480,7 @@ export function createBody(world, bodyId, opts = {}) {
   const hRange = isPlanet ? [0, 5200] : [-3200, 1400];
   const clampSea = isPlanet; // the sea is drawn flat at sea level
   // An airless body is all relief and shading: split smooth ground sooner.
-  const minF = opts.minF ?? (isPlanet ? 0.25 : 1.6);
+  const minF = opts.minF ?? (isPlanet ? 0.25 : 0.9);
 
   const atmoU = opts.atmosphere ? opts.atmosphere.uniforms : fallbackUniforms();
   const uniforms = {
@@ -414,6 +492,11 @@ export function createBody(world, bodyId, opts = {}) {
     uPxK: {value: 935},
     uLocalSun: {value: 1},
     uLocalAmb: {value: new THREE.Vector3(1, 1, 1)},
+    uAir: airUniform,
+    uCutM: {value: new THREE.Matrix4()},
+    uCut: {value: new THREE.Vector4(0, 0, 0, 0)},
+    ...shadowUniforms,
+    uRego: {value: isPlanet ? null : regolithTexture()},
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -508,7 +591,7 @@ export function createBody(world, bodyId, opts = {}) {
     let hMin = Infinity, hMax = -Infinity;
     for (let q = 0; q < B * B; q++) {
       let h = res[q * 2];
-      if (clampSea && h < 0) h = 0;
+      if (clampSea && h < 0 && res[q * 2 + 1] === C.WATER) h = 0; // a dry rift goes on down
       const r = R + h;
       P[q * 3] = dirs[q * 3] * r; P[q * 3 + 1] = dirs[q * 3 + 1] * r; P[q * 3 + 2] = dirs[q * 3 + 2] * r;
       const bi = q % B, bj = (q / B) | 0;
@@ -519,11 +602,12 @@ export function createBody(world, bodyId, opts = {}) {
     // vertex and the mean of its even neighbours (what a half-resolution
     // mesh would miss), and whether it mixes surface classes (colour edges).
     let rough = 0;
-    let c0 = -1, mixed = false;
-    const hv = (i, j) => { const h = res[((j + 1) * B + i + 1) * 2]; return clampSea && h < 0 ? 0 : h; };
+    let c0 = -1, mixed = false, urban = true;
+    const hv = (i, j) => { const o = ((j + 1) * B + i + 1) * 2, h = res[o]; return clampSea && h < 0 && res[o + 1] === C.WATER ? 0 : h; };
     for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) {
       const cl = res[((j + 1) * B + i + 1) * 2 + 1];
       if (c0 < 0) c0 = cl; else if (cl !== c0) mixed = true;
+      if (cl !== C.CITY && cl !== C.WATER) urban = false;
       const oi = i & 1, oj = j & 1;
       if (!oi && !oj) continue;
       let a;
@@ -534,6 +618,16 @@ export function createBody(world, bodyId, opts = {}) {
     }
     // Split factor: smooth single-class ground splits later (down to 1/4).
     n.f = Math.max(Math.min(1, Math.max(mixed ? 0.45 : 0.25, rough / (0.25 * n.spacing))), mixed && !isPlanet ? minF * 1.6 : minF);
+    // Flat city ground (one class, held level by the core) is paved and built
+    // over: its shading detail is per pixel, so it needs few vertices (the
+    // showcase city's draw budget, 22.12).
+    // Open sea is clamped flat too.
+    n.flatCity = isPlanet && !mixed && (c0 === C.CITY || c0 === C.WATER) && rough < 0.05;
+    if (n.flatCity) n.f = Math.min(n.f, 0.06);
+    // The moon's ground held level under a town or an outpost: the same. Craters begin where it ends.
+    if (!isPlanet && n.spacing >= 2 && rough < 0.02) n.f = 0.06;
+    // The city's rift: models stand before its banks (masses.mjs), so 6 m will do.
+    n.cityRift = isPlanet && !n.flatCity && urban;
     // The chunk's own centre: middle vertex direction at the mean height.
     const mid = ((G >> 1) + 1) * B + (G >> 1) + 1;
     const cd = [dirs[mid * 3], dirs[mid * 3 + 1], dirs[mid * 3 + 2]];
@@ -718,7 +812,9 @@ export function createBody(world, bodyId, opts = {}) {
     const ux = n.dirC[0], uy = n.dirC[1], uz = n.dirC[2];
     const sinG = L > n.radius * 1.5 ? Math.abs(dx * ux + dy * uy + dz * uz) / L : 1;
     const err = (n.spacing * (n.f ?? 1) * K * (0.35 + 0.65 * Math.min(1, sinG * 1.5))) / dist;
-    const canSplit = n.level < maxLevel;
+    // Flat paved city ground and open sea: no finer than a 12 m vertex step
+    // (both are level); the banks of the city's rift no finer than 6 m.
+    const canSplit = n.level < maxLevel && !(n.flatCity && n.spacing < 12) && !(n.cityRift && n.spacing < 6);
     const want = canSplit && err > tau;
     const keep = canSplit && n.children && err > tau * 0.5;
     if (want || keep) {
@@ -827,7 +923,7 @@ export function createBody(world, bodyId, opts = {}) {
     /** Core height above the radius at a unit direction (cached; ~0.1 m keys). */
     heightAt(dir) { return sample(dir)[0]; },
     /** Height of the drawn surface (the sea flat at 0) at a unit direction. */
-    surfaceHeightAt(dir) { const h = sample(dir)[0]; return clampSea ? Math.max(0, h) : h; },
+    surfaceHeightAt(dir) { const [h, c] = sample(dir); return c === C.WATER ? Math.max(0, h) : h; },
     classAt(dir) { return sample(dir)[1]; },
     /** For a system-frame point: {up, ground (drawn surface height), altitude}. */
     altitude(p) {

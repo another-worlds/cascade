@@ -16,6 +16,9 @@
 import {add, sub, norm, dist, cross, qrot, yawPitchOf} from './game/math.mjs';
 import {BODY} from './body.mjs';
 import {MODE} from './game/frames.mjs';
+import {resetAtc} from './dock.mjs';
+import {stopPlace} from './line.mjs';
+import QUARTER from '../models/quarter.json';
 
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 const R_P = 1_000_000;
@@ -27,6 +30,7 @@ const PLACE_GROUPS = [
   {id: 'station', label: 'Главная станция', place: 'station'},
   {id: 'belt', label: 'Станция пояса', place: 'belt_station'},
   {id: 'moon', label: 'Посёлок на Луне', place: 'settlement'},
+  {id: 'outpost', label: 'Аванпост', place: 'outpost', noHab: true},
 ];
 
 /** The ?start= names of the first debug starts (README), as entry ids. */
@@ -35,7 +39,7 @@ export const ALIASES = {
   'belt-pad': 'belt-pad-1', 'moon-pad': 'settlement-pad-1',
 };
 
-export function createDebug({core, game, view, work, devices, autopilot}) {
+export function createDebug({core, game, view, work, devices, autopilot, home, tram}) {
   const g = game.g;
   const places = g.places;
   const dash = (s) => s.replace(/_/g, '-');
@@ -181,10 +185,10 @@ export function createDebug({core, game, view, work, devices, autopilot}) {
     // The hab's exit (the spawn), facing the way out.
     const sp = P.spawn;
     const out = P.walk?.points?.[1] ?? [sp[0], sp[2] - 10];
-    add_(grp.id, `${pre}-hab`, pid === 'city' ? 'Выход из жилья · начало дня' : 'Выход из жилья', () => {
+    if (pid === 'city' && P.home) cityHome(P);
+    else if (!grp.noHab) add_(grp.id, `${pre}-hab`, 'Выход из жилья', () => {
       shipNear(pid, `${pre}-hab`);
-      const look = pid === 'city' ? [P.pads[0].center[0], sp[1], P.pads[0].center[2] - 60] : [out[0], sp[1], out[1]];
-      return standAt(pid, sp[0], sp[2], look, {hint: sp[1] - 1.8, pitch: -0.05});
+      return standAt(pid, sp[0], sp[2], [out[0], sp[1], out[1]], {hint: sp[1] - 1.8, pitch: -0.05});
     });
     // Every terminal.
     for (const t of P.terminals) {
@@ -200,6 +204,56 @@ export function createDebug({core, game, view, work, devices, autopilot}) {
       add_(grp.id, `${id}-seat`, `${padName(pid, pad)} · в кресле`, () => { shipTo(pid, pad.id, `${id}-seat`); return seat(); }, {pad: [pid, pad.id]});
     }
   }
+  /**
+   * The city's start of the day (showcase, 22.12): the apartment, its window,
+   * the lift, the hall of the house and every room of the walk through the
+   * port to the ship (models/hub.json).
+   */
+  function cityHome(P) {
+    const H = P.home, FY = H.fy, Y = P.walk?.y ?? 20;
+    const hq = (P.decor ?? []).find((d) => d.kind === 'gate');
+    const at = (id, label, x, z, look, o = {}) => add_('city', id, label, () => {
+      shipNear('city', id);
+      if (o.lift != null) home?.setLift(o.lift);
+      if (o.door) home?.openDoor(true);
+      const r = standAt('city', x, z, look, {hint: o.hint ?? Y, pitch: o.pitch});
+      o.after?.();
+      return r;
+    });
+    const w = H.wake;
+    at('city-hab', 'Квартира · начало дня', w.stand[0], w.stand[2], [w.stand[0] + 10, FY + 1.6, w.stand[2] + 0.5], {hint: FY, lift: 1, pitch: -0.04});
+    at('city-home-wake', 'Квартира · проснуться (на кровати)', w.stand[0], w.stand[2], [w.stand[0] + 10, FY + 1.6, w.stand[2] + 0.5], {hint: FY, lift: 1, after: () => home?.startDay()});
+    const [[wx, wz]] = H.paths.window, [[dx, dz]] = H.paths.door;
+    at('city-home-window', 'Квартира · окно, вид на город', wx, wz, [hq.x, FY + 60, hq.z], {hint: FY, lift: 1, pitch: 0.02});
+    at('city-home-kitchen', 'Квартира · от двери: кухня, костюм, кровать', dx, dz, [dx + 4, FY + 1.2, dz - 3], {hint: FY, lift: 1});
+    at('city-home-corridor', 'Ярус 7 · коридор к лифту', 46, -67.7, [66, FY + 1.6, -67.7], {hint: FY, lift: 1, door: true});
+    at('city-lift-top', 'Лифт · кабина наверху (E — вниз)', 67.8, -67.7, [hq.x, FY - 20, hq.z], {hint: FY, lift: 1, door: true, pitch: -0.05});
+    at('city-lobby', 'Вестибюль · у лифта', 62, -67.7, [40, Y + 1.6, -66], {lift: 0});
+    at('city-court', 'Двор 7 · лапша, скамьи, щель в небо', 41, -42.5, [52, Y + 2.4, -34]);
+    at('city-shaft', 'Колодец · грузовая шахта', 14.6, -42.6, [4, Y + 0.6, -28], {pitch: -0.06});
+    at('city-passage', 'Проход 2 · лавки, магазин', -1.5, -25.4, [-20, Y + 1.6, -24.4]);
+    at('city-crossing', 'Развилка · к терминалу и ангарам', -29.4, -26.4, [-32.5, Y + 2, -12]);
+    at('city-hall', 'Терминал 1 · окно в машинный зал', -36, -16.5, [-70, Y + 1.9, -18]);
+    at('city-engine', 'Терминал 1 · у окна, машинный зал', -57, -19.4, [-60, Y - 4, -36], {pitch: -0.2});
+    at('city-gate', 'Досмотр · выход к судам', -80.5, -16.6, [-100, Y + 1.6, -16.5]);
+    at('city-berth', 'Площадка 1 · причал у судна', -103.5, -16.4, [-140, Y + 3, 0]);
+    const line = tram?.of('city');
+    for (const q of line?.line.stops ?? []) {
+      const [x, y, z] = q.origin, name = q.id === 'home' ? '' : `-${q.id}`;
+      at(`city-stop${name}`, `Кольцо 1 · платформа «${q.name}»`, x + 9.6, z + 3.4, [x - 12, y + 1.7, z + 1.2], {hint: y});
+      at(`city-lookout${name}`, `Кольцо 1 · смотровая «${q.name}»`, x - 20.6, z + 1.4, [x - 60, y - 14, z - 90], {hint: y, pitch: -0.12});
+    }
+    if (line) at('city-to-train', 'Проход к поездам', 59.4, -71.6, [59.4, Y + 1.6, -96]);
+    if (line) add_('city', 'city-tram', 'Кольцо 1 · в вагоне', () => {
+      shipNear('city', 'city-tram');
+      g.seated = false; g.anim = null;
+      line.board(0, 0, [0, 0, -5.8]);
+      g.body.yaw = 0; g.body.pitch = -0.02; g.body.grounded = true;
+      return {frame: 'tram', pos: g.body.pos.slice(), seated: false};
+    });
+    at('city-service', 'Технический ход · к ангарам А1 и А2', -31.2, -8.5, [-31.2, Y + 1.5, 30]);
+  }
+
   // The deck view of the main station: on Д1 beside the ship, toward the planet.
   if (places.station) {
     add_('station', 'station-deck-view', 'Палуба Д1 · вид на планету', () => {
@@ -207,6 +261,120 @@ export function createDebug({core, game, view, work, devices, autopilot}) {
       shipOpen();
       return standAt('station', 9.5, -12.5, [60, -8, -16], {pitch: -0.12});
     }, {pad: ['station', 'station_pad_1']});
+    berthD1();
+  }
+  /**
+   * Berth Д1 (showcase stage 3, 22.12): the approach on its corridor (the
+   * dispatcher clears the pad within 3 km), the stair's foot, the glass
+   * walkway, the gallery window, the concourse door, a look from outside.
+   */
+  function berthD1() {
+    const pad = padOf('station', 'station_pad_1');
+    if (!pad) return;
+    const inSpace = (id, label, p, look) => add_('station', id, label, () => {
+      resetAtc();
+      const f = g.frames.station;
+      const pos = f.toSys(p);
+      const fwd = sub(f.toSys(look), pos);
+      shipInSpace(pos, fwd, f.dirToSys([0, 1, 0]), id);
+      return {...seat(), shipPos: pos};
+    });
+    inSpace('station-d1-approach-3km', 'Д1 · заход, 2,9 км (диспетчер)', [-1320, 550, 2540], [0, 30, 0]);
+    inSpace('station-d1-approach-500m', 'Д1 · заход, 500 м по огням', [-30, 200, 470], [0, 20, 0]);
+    inSpace('station-d1-approach-150m', 'Д1 · заход, 150 м над палубой', [0, 80, 150], [0, 8, -10]);
+    inSpace('station-d1-flyby', 'Д1 · вид со стороны', [-150, 60, 140], [0, 4, -22]);
+    const onFoot = (id, label, x, z, look, pitch) => add_('station', id, label, () => {
+      shipTo('station', 'station_pad_1', id);
+      shipOpen();
+      return standAt('station', x, z, look, {pitch});
+    }, {pad: ['station', 'station_pad_1']});
+    onFoot('station-d1-stair', 'Д1 · у трапа, к вестибюлю', 0.9, -12.6, [0, 3.2, -60]);
+    onFoot('station-d1-deck', 'Д1 · между баками и судном', -13.2, 12.5, [-20, 3.4, -14]);
+    onFoot('station-d1-walkway', 'Д1 · стеклянный переход, планета внизу', 1.2, -33.5, [16, -6, -25]);
+    onFoot('station-d1-concourse', 'Станция · вестибюль Д1', 1.6, -41.2, [-1.6, 1.7, -54]);
+    onFoot('station-cafe', 'Станция · столовая «Орбита»', 9.4, -47.2, [17.4, 1.2, -41]);
+    onFoot('station-d1-gallery', 'Станция · галерея, окно на планету', 12.6, -36.4, [80, -22, -14]);
+    onFoot('station-lock', 'Станция · шлюз', -0.8, -53.4, [0.6, 1.8, -70]);
+    onFoot('station-hall', 'Станция · сортировочный зал', 6.9, -78.2, [-1.4, 1.5, -66]);
+    onFoot('station-pit', 'Станция · карусель, вниз', -2.6, -64.9, [0.6, -4.6, -71]);
+    onFoot('station-goods', 'Станция · магазин', 8.2, -66, [12.6, 1.5, -72.4]);
+    onFoot('station-works', 'Станция · цех', -13.6, -72.4, [-21, 1.4, -70.4]);
+    onFoot('station-quarters', 'Станция · жилой ряд', 6.9, -100.2, [6.4, 1.6, -80]);
+    onFoot('station-bunks', 'Станция · капсулы', 5.6, -104.6, [-4, 1.2, -106.8]);
+    onFoot('station-ledge', 'Станция · ход к докам Д2 и Д3', -7.2, -58.2, [-40, 1.7, -58.2]);
+    ringLine(onFoot);
+  }
+  /**
+   * The line «Виток» and the quarter «Полночь» in the station's ring (showcase
+   * stage 11): the halt behind the capsules, a wagon, every room of the
+   * quarter (models/quarter.json) and its two lookouts.
+   */
+  function ringLine(onFoot) {
+    const line = tram?.of('station');
+    if (!line) return;
+    onFoot('station-to-train', 'Проход к поездам', 13.3, -107.6, [13.3, 1.6, -130]);
+    const at = stopPlace(line.line.stops[0]), foot = (x, z) => { const p = at.out([x, 0, z]); return [p[0], p[2]]; };
+    onFoot('station-halt', 'Виток · платформа «Грузовой район»', ...foot(9.6, 3.4), at.out([-12, 1.7, 1.2]));
+    const ride = (id, label, after) => add_('station', id, label, () => {
+      shipTo('station', 'station_pad_1', id);
+      g.seated = false; g.anim = null;
+      // The train that is `after` seconds out of the cargo district now.
+      const k = [...Array(line.line.trains ?? 6).keys()].reduce((b, i) => { const w = (j) => Math.abs(line.line.eta(g.S.t, j, 1) - (line.line.leg(1) - after)); return w(i) < w(b) ? i : b; }, 0);
+      line.board(k, 0, [0, 0, -5.8]);
+      g.body.yaw = 0; g.body.pitch = -0.02; g.body.grounded = true;
+      return {frame: 'tram', pos: g.body.pos.slice(), seated: false};
+    });
+    ride('station-tram', 'Виток · в вагоне, к кольцу', 8);
+    const [qx, Q, qz] = QUARTER.at;
+    const inRing = (id, label, x, z, look, pitch) => add_('station', id, label, () => {
+      shipTo('station', 'station_pad_1', id);
+      return standAt('station', qx + x, qz + z, [qx + look[0], Q + look[1], qz + look[2]], {hint: Q, pitch});
+    }, {pad: ['station', 'station_pad_1']});
+    inRing('ring-platform', 'Кольцо · платформа прибытия', 21.4, 9.2, [24, 1.7, -14]);
+    inRing('ring-back', 'Кольцо · платформа к причалу Д1', -21.4, -9.2, [-24, 1.7, 14]);
+    inRing('ring-square', 'Кольцо · площадь «Полночь»', 4.4, 0.4, [-6, 4.4, -4]);
+    inRing('ring-lane', 'Кольцо · Лапшичный переулок', 0.2, -7.4, [0, 2.6, -30]);
+    inRing('ring-noodle', 'Кольцо · лапшичная «Ким и дочери»', 2.7, -9.9, [8, 1.4, -16.4]);
+    inRing('ring-bar', 'Кольцо · бар «Второй пилот»', -4.9, -19.6, [-14, 1.5, -20.6]);
+    inRing('ring-lookout', 'Кольцо · смотровая «Подъём»', 1.6, -32.4, [2, 16, -200]);
+    inRing('ring-lookout-down', 'Кольцо · смотровая «Подъём», вниз', -4.6, -35.2, [-20, -70, -130]);
+    inRing('ring-lane-south', 'Кольцо · Тихий переулок', 0, 7, [0, 2.4, 30]);
+    inRing('ring-shop', 'Кольцо · лавка старых вещей', 2.7, 14.4, [7.4, 1.4, 11.4]);
+    inRing('ring-arcade', 'Кольцо · аркада «Ринг»', -4.4, 17.5, [-10, 1.4, 17]);
+    inRing('ring-lookout-south', 'Кольцо · смотровая «Спуск»', 1.6, 32.4, [2, 16, 200]);
+  }
+
+  // The outpost «Рудный-7» (showcase stage 5): the landing, the entrance with
+  // the carbine, the fight in progress.
+  if (places.outpost) {
+    const outpost = (stage, name) => {
+      const r = act({kind: 'debug_setup', scenario: 'outpost', stage, name});
+      sync();
+      work.step(0);
+      g.toast = null;
+      return r;
+    };
+    const carbine = () => {
+      const F = work.fight.F;
+      work.W.tool = 'carbine'; F.carbine = true; F.draw = 1; F.aim = 0;
+    };
+    const pad = ['outpost', places.outpost.pads[0].id];
+    add_('outpost', 'outpost-approach', 'Аванпост: посадка', () => {
+      const r = outpost('approach', 'outpost-approach');
+      return {...seat(), shipPos: game.ship.pos.slice(), result: r};
+    }, {scenario: 'outpost', stage: 'approach'});
+    add_('outpost', 'outpost-entrance', 'Аванпост: у входа, карабин в руках', () => {
+      const r = outpost('pad', 'outpost-entrance');
+      shipOpen();
+      carbine();
+      return {...standAt('outpost', 1.5, 47, [-1, 1.4, 12]), result: r};
+    }, {scenario: 'outpost', stage: 'pad', pad});
+    add_('outpost', 'outpost-fight', 'Аванпост: бой идёт', () => {
+      const r = outpost('fight', 'outpost-fight');
+      shipOpen();
+      carbine();
+      return {...standAt('outpost', -3.6, 40.4, [-1, 1.3, 12.4]), result: r};
+    }, {scenario: 'outpost', stage: 'fight', pad});
   }
 
   // ---------------------------------------------------------------- space
@@ -225,6 +393,38 @@ export function createDebug({core, game, view, work, devices, autopilot}) {
     return {...seat(), shipPos: p};
   });
   if (places.settlement) add_('space', 'settlement-approach', 'Купол · подход', () => arrival('settlement', 'settlement-approach'));
+  // The belt station's rooms (models/belt.json): the ship waits in hangar 1.
+  if (places.belt_station) {
+    const inBelt = (id, label, x, z, look, pitch) => add_('belt', id, label, () => {
+      shipTo('belt_station', 'belt_pad_1', id);
+      shipOpen();
+      return standAt('belt_station', x, z, look, {pitch});
+    }, {pad: ['belt_station', 'belt_pad_1']});
+    inBelt('belt-quarters', 'Пояс · каюты смены', -401, 27.6, [-401.6, 1.5, 44]);
+    inBelt('belt-crusher', 'Пояс · зал дробилки', -390.4, 51, [-401, 1.4, 63]);
+    inBelt('belt-pit', 'Пояс · барабаны, вниз', -397.4, 53.8, [-399.4, -4.6, 61]);
+    inBelt('belt-window', 'Пояс · окно в приёмку льда', -406.6, 66.6, [-430, -6, 58]);
+    inBelt('belt-refinery-hall', 'Пояс · переработка', -385.8, 63.1, [-376, 1.6, 67.6]);
+    inBelt('belt-workshop-hall', 'Пояс · мастерская', -376.4, 75.6, [-382.6, 1.3, 82.4]);
+    inBelt('belt-lane', 'Пояс · проход к ангару 1', -396, 74.6, [-396, 1.6, 100]);
+  }
+  // The moon town's rooms (models/mine.json): the ship waits on pad 1.
+  if (places.settlement) {
+    const inMoon = (id, label, x, z, look, pitch) => add_('moon', id, label, () => {
+      shipTo('settlement', 'settlement_pad_1', id);
+      shipOpen();
+      return standAt('settlement', x, z, look, {pitch});
+    }, {pad: ['settlement', 'settlement_pad_1']});
+    inMoon('moon-quarters', 'Купол · каюты смены', -29.4, 361.4, [-29.4, 1.5, 350]);
+    inMoon('moon-shaft', 'Купол · галерея над стволом', -11, 351.4, [-20, -8, 260]);
+    inMoon('moon-shaft-down', 'Купол · ствол, вниз', -30, 351.2, [-8, -90, 300]);
+    inMoon('moon-gallery', 'Купол · галерея вдоль', -34, 354.2, [4, 1.6, 353.4]);
+    inMoon('moon-drill', 'Купол · буровой зал', -6.4, 361.8, [4, 2.2, 374]);
+    inMoon('moon-lane', 'Купол · проход к ангару А1', -17, 391.6, [-46, 1.6, 392.6]);
+    inMoon('moon-lock', 'Купол · шлюз', 0, 395, [0, 1.6, 440]);
+    inMoon('moon-refinery', 'Купол · переработка', -6.4, 409.6, [-24, 1.6, 414]);
+    inMoon('moon-workshop', 'Купол · мастерская', 6.6, 409.6, [22, 1.5, 415]);
+  }
   if (places.belt_station) {
     add_('space', 'belt-arrival', 'Поясная станция · прибытие', () => arrival('belt_station', 'belt-arrival'));
     add_('space', 'belt-field', 'Поле добычи · 1,5 км', () => {
@@ -244,6 +444,15 @@ export function createDebug({core, game, view, work, devices, autopilot}) {
       shipInSpace(p, dir, cross(dir, [0, 0, 1]), 'short-line');
       return {...seat(), shipPos: p};
     });
+  }
+  if (places.belt_station) {
+    add_('space', 'pirate-fight', 'Космос: бой с пиратом', () => {
+      const r = act({kind: 'debug_setup', scenario: 'pirate_fight', name: 'pirate-fight'});
+      sync();
+      work.step(0);
+      g.toast = null;
+      return {...seat(), shipPos: game.ship.pos.slice(), result: r};
+    }, {scenario: 'pirate_fight'});
   }
   /** At the moon's near beacon (−Y), the nose 26° off its centre: the limb across the canopy. */
   function moonBeacon(name) {

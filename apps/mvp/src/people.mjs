@@ -1,0 +1,281 @@
+// The people of the places (stage 7, models/make_people.py): seven figures,
+// each in two sizes (near, far), posed on the graphics card. A vertex knows
+// its limb and how far along the two joints it lies; an instance brings its
+// pose, its colours and the light of the spot it stands at.
+//
+//   makePeople(d, group, {y, light}) → {update(t, eye), count}
+//     d.stand  [[x, z, yaw, pose, figure]]   d.walk  [{a, b, n, v}]
+//     light(x, y, z) → {c: [r, g, b], d: [x, y, z], sun}   the baked light there, or null
+//
+// They stop nobody and the core does not know them: a picture of the port's
+// life. The core's people come with its own rules (ADR 0001).
+import * as THREE from 'three';
+import {cached} from './places.mjs';
+import {bakedLight} from './kit.mjs';
+import {fileBytes} from './files.mjs';
+import binUrl from '../models/people.bin';
+import head from '../models/people.json';
+
+let bin = null;
+/** Fetch the figures, before the places are built. */
+export async function loadPeople() { bin = await fileBytes(binUrl); }
+
+export const POSES = ['stand', 'walk', 'folded', 'sit', 'talk', 'lean', 'work', 'tablet'];
+const TAU = Math.PI * 2;
+/** Metres walked in one full step cycle. */
+const STRIDE = 1.42;
+/** Nearer than this the full figure is drawn. */
+const NEAR = 11, FAR = 75;
+
+// Linear colours; the first four lists are what an instance chooses from.
+const TOPS = [[0.055, 0.06, 0.068], [0.035, 0.055, 0.10], [0.27, 0.10, 0.045], [0.33, 0.215, 0.09], [0.105, 0.11, 0.055], [0.42, 0.375, 0.30], [0.045, 0.125, 0.13], [0.135, 0.08, 0.052], [0.215, 0.215, 0.21], [0.15, 0.032, 0.04]];
+const LEGS = [[0.035, 0.036, 0.04], [0.06, 0.055, 0.05], [0.035, 0.045, 0.07], [0.12, 0.10, 0.075], [0.075, 0.08, 0.06]];
+const SKIN = [[0.50, 0.29, 0.20], [0.40, 0.22, 0.14], [0.27, 0.135, 0.08], [0.13, 0.06, 0.036], [0.58, 0.36, 0.26]];
+const HAIR = [[0.012, 0.010, 0.009], [0.045, 0.024, 0.013], [0.022, 0.013, 0.009], [0.20, 0.19, 0.18], [0.24, 0.14, 0.055], [0.15, 0.042, 0.016]];
+const ACCENT = [[0.66, 0.20, 0.035], [0.60, 0.42, 0.05], [0.55, 0.54, 0.50], [0.05, 0.20, 0.21], [0.35, 0.045, 0.035]];
+// boots, eye, gear, dark, pale
+const FIXED = [[0.06, 0.036, 0.024], [0.012, 0.011, 0.012], [0.26, 0.26, 0.27], [0.026, 0.027, 0.03], [0.62, 0.62, 0.58]];
+const PALETTE = [...TOPS, ...LEGS, ...SKIN, ...HAIR, ...ACCENT, ...FIXED];
+const AT = {legs: TOPS.length};
+AT.skin = AT.legs + LEGS.length; AT.hair = AT.skin + SKIN.length; AT.accent = AT.hair + HAIR.length; AT.fixed = AT.accent + ACCENT.length;
+
+const v3 = (a) => `vec3(${a.map((x) => x.toFixed(4)).join(', ')})`;
+const J = head.joints, STUFF = head.stuff;
+
+const POSE_GLSL = /* glsl */`
+uniform float uPeopleT; uniform vec3 uPeoplePal[${PALETTE.length}];
+attribute vec4 aRig;   // limb, stuff, the weights of the two joints
+attribute vec4 iPal;   // top, trousers, skin, hair
+attribute vec4 iPose;  // pose, phase, accent, how much of the walk
+attribute vec4 iL0;    // the light's colour, the sun's share
+attribute vec3 iL1;    // where it comes from
+varying vec3 vPcol; varying vec3 vPlight; varying float vPsun; varying float vPrough;
+void bendX(inout vec3 p, inout vec3 n, vec3 o, float a) { float c = cos(a), s = sin(a); p -= o; p = o + vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c); n = vec3(n.x, n.y * c - n.z * s, n.y * s + n.z * c); }
+void bendY(inout vec3 p, inout vec3 n, vec3 o, float a) { float c = cos(a), s = sin(a); p -= o; p = o + vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c); n = vec3(n.x * c + n.z * s, n.y, -n.x * s + n.z * c); }
+void bendZ(inout vec3 p, inout vec3 n, vec3 o, float a) { float c = cos(a), s = sin(a); p -= o; p = o + vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z); n = vec3(n.x * c - n.y * s, n.x * s + n.y * c, n.z); }
+void pose(inout vec3 p, inout vec3 n) {
+  int limb = int(aRig.x + 0.5), ps = int(iPose.x + 0.5);
+  float w1 = aRig.z, w2 = aRig.w, side = (limb == 3 || limb == 5) ? 1.0 : -1.0;
+  float ph = iPose.y, amp = iPose.w, t = uPeopleT + ph * 7.0;
+  // What nobody notices until it is missing: breath, a shift of weight, a look aside.
+  float breath = sin(t * 1.5), slow = sin(t * 0.31) + 0.6 * sin(t * 0.17 + 2.0), look = sin(t * 0.23 + 1.0) * sin(t * 0.11);
+  float hip = 0.0, knee = 0.04, sw = 0.05, ab = 0.13, el = 0.24, inn = 0.25, lean = 0.012 * slow, yaw = 0.55 * look, nod = 0.05 * slow, drop = 0.0, tilt = 0.012 * slow;
+  if (ps == 1) {
+    float f = ph + (side > 0.0 ? 0.0 : PI2 * 0.5), c = cos(f), s = sin(f);
+    hip = amp * (0.40 * s + 0.05); knee = 0.05 + amp * (0.10 + 0.95 * pow(max(0.0, c), 1.6));
+    sw = 0.05 - amp * 0.36 * s; el = 0.24 + amp * (0.18 - 0.16 * s); inn = 0.15;
+    lean = -0.045 * amp; yaw = 0.18 * look; drop = -amp * (0.012 + 0.030 * sin(ph) * sin(ph)); tilt = amp * 0.03 * cos(ph);
+  } else if (ps == 2) {
+    // Arms folded.
+    sw = 0.42; ab = 0.10; el = 1.62 + 0.02 * breath; inn = side > 0.0 ? 1.12 : 0.92; lean = 0.03; hip = side * 0.03;
+    if (side < 0.0) sw = 0.50;
+  } else if (ps == 3) {
+    hip = 1.50; knee = 1.45 + side * 0.10; drop = -0.352; sw = 0.52; ab = 0.16; el = 0.95; inn = 0.42; lean = 0.05 + 0.02 * slow; nod = -0.12;
+  } else if (ps == 4) {
+    float g = side > 0.0 ? 1.0 : 0.35;
+    sw = 0.30 + g * 0.22 * sin(t * 2.1) * (0.6 + 0.4 * sin(t * 0.7)); el = 1.25 + g * 0.35 * sin(t * 2.7 + 1.0); inn = 0.35 + 0.3 * g * sin(t * 1.9); ab = 0.18; yaw = 0.15 * look; nod = 0.07 * sin(t * 2.2);
+    if (side < 0.0) { sw = 0.08; el = 0.35; }
+  } else if (ps == 5) {
+    // On a handrail with both forearms.
+    lean = -0.46; sw = 0.86; el = 1.30; inn = 0.55; ab = 0.20; hip = side > 0.0 ? 0.05 : -0.12; knee = side > 0.0 ? 0.24 : 0.03; nod = -0.16 + 0.05 * slow; yaw = 0.5 * look; drop = -0.012;
+  } else if (ps == 6) {
+    sw = 0.36 + 0.05 * sin(t * 1.7 + side); el = 1.18 + 0.12 * sin(t * 2.3 + side * 1.7); inn = 0.32; ab = 0.14; lean = -0.10; nod = -0.22 + 0.04 * slow; yaw = 0.15 * look;
+  } else if (ps == 7) {
+    // A slate on the left forearm.
+    sw = side > 0.0 ? 0.40 + 0.04 * sin(t * 3.0) : 0.30; el = side > 0.0 ? 1.50 + 0.05 * sin(t * 4.1) : 1.45; inn = side > 0.0 ? 0.55 : 0.75; ab = 0.12; nod = -0.34; yaw = 0.05 * look;
+  }
+  if (limb == 4 || limb == 5) {
+    vec3 S = vec3(side * ${J.shoulder[0].toFixed(3)}, ${J.shoulder[1].toFixed(3)}, ${J.shoulder[2].toFixed(3)}), E = vec3(side * ${J.elbow[0].toFixed(3)}, ${J.elbow[1].toFixed(3)}, ${J.elbow[2].toFixed(3)}), un = vec3(0.0);
+    float a = -side * (0.7854 - ab);
+    bendZ(p, n, S, a * w1); bendZ(E, un, S, a);
+    bendX(p, n, E, el * w2); bendY(p, n, E, side * inn * w2);
+    bendX(p, n, S, sw * w1);
+  } else if (limb == 2 || limb == 3) {
+    bendX(p, n, vec3(side * ${J.knee[0].toFixed(3)}, ${J.knee[1].toFixed(3)}, ${J.knee[2].toFixed(3)}), -knee * w2);
+    bendX(p, n, vec3(side * ${J.hip[0].toFixed(3)}, ${J.hip[1].toFixed(3)}, ${J.hip[2].toFixed(3)}), hip * w1);
+  } else if (limb == 1) {
+    bendX(p, n, ${v3(J.neck)}, nod * w2); bendY(p, n, ${v3(J.neck)}, yaw * w2);
+  } else p.z += (p.z > 0.0 ? 1.0 : -1.0) * 0.0025 * breath * smoothstep(1.1, 1.3, p.y);
+  float up = limb == 2 || limb == 3 ? 0.0 : limb == 0 ? smoothstep(0.88, 1.12, p.y) : 1.0;
+  bendX(p, n, vec3(0.0, 0.95, 0.0), lean * up); bendZ(p, n, vec3(0.0, 0.95, 0.0), tilt * up);
+  if (ps == 5 && up < 1.0) p.z += 0.05 * (1.0 - up) * smoothstep(0.2, 0.9, p.y);
+  p.y += drop;
+}`;
+
+/** The figures' geometry, once: [figure][lod]. */
+function geometries() {
+  return cached('geo:people', () => head.figures.map((f) => f.lods.map((l) => {
+    const dv = new DataView(bin.buffer, bin.byteOffset, bin.byteLength), n = l.verts;
+    const pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), rig = new Uint8Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      const o = l.at + i * 16;
+      for (let k = 0; k < 3; k++) { pos[i * 3 + k] = dv.getInt16(o + k * 2, true) / head.scale; nor[i * 4 + k] = dv.getInt8(o + 8 + k); }
+      // Limb and stuff are numbers, the weights are shares of 255: the shader divides.
+      rig[i * 4] = dv.getUint8(o + 6); rig[i * 4 + 1] = dv.getUint8(o + 7); rig[i * 4 + 2] = dv.getUint8(o + 12); rig[i * 4 + 3] = dv.getUint8(o + 13);
+    }
+    const idx = new Uint16Array(l.count);
+    for (let i = 0; i < l.count; i++) idx[i] = dv.getUint16(l.index + i * 2, true);
+    return {pos, nor, rig, idx};
+  })));
+}
+
+const time = {value: 0};
+
+function peopleMaterial(lit) {
+  return cached(`mat:people:${lit}`, () => {
+    const m = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.82, metalness: 0});
+    m.name = 'people';
+    const pal = PALETTE.map((c) => new THREE.Vector3(...c));
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uPeopleT = time;
+      sh.uniforms.uPeoplePal = {value: pal};
+      const is = (n) => `st == ${STUFF.indexOf(n)}`;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', `#include <common>\n${POSE_GLSL.replace('float w1 = aRig.z, w2 = aRig.w', 'float w1 = aRig.z / 255.0, w2 = aRig.w / 255.0')}`)
+        .replace('#include <beginnormal_vertex>', `vec3 pP = position, objectNormal = normal;
+  pose(pP, objectNormal);
+  int st = int(aRig.y + 0.5);
+  float ci = ${is('top')} ? iPal.x : ${is('legs')} ? iPal.y : ${is('skin')} ? iPal.z : ${is('hair')} ? iPal.w : ${is('accent')} ? iPose.z : ${is('boots')} ? ${AT.fixed}.0 : ${is('eye')} ? ${AT.fixed + 1}.0 : ${is('gear')} ? ${AT.fixed + 2}.0 : ${is('dark')} ? ${AT.fixed + 3}.0 : ${AT.fixed + 4}.0;
+  vPcol = uPeoplePal[int(ci + 0.5)];
+  vPrough = ${is('eye')} ? 0.12 : ${is('gear')} ? 0.4 : ${is('skin')} ? 0.55 : ${is('hair')} ? 0.6 : 0.86;`)
+        .replace('#include <begin_vertex>', `vec3 transformed = pP;
+  {
+    vec3 wn = normalize(mat3(instanceMatrix) * objectNormal);
+    // Less light reaches the feet, the armpits and under the chin.
+    float shade = mix(0.72, 1.0, smoothstep(0.0, 0.9, pP.y)) * (0.86 + 0.14 * wn.y);
+    vPlight = iL0.rgb * max(vec3(0.12), vec3(1.0 + dot(iL1, wn))) * shade;
+    vPsun = iL0.a;
+  }`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPcol; varying vec3 vPlight; varying float vPsun; varying float vPrough;')
+        .replace('#include <color_fragment>', 'diffuseColor.rgb = vPcol;')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vPrough;');
+      if (lit) sh.fragmentShader = bakedLight(sh.fragmentShader, 'vPsun', '    vec3 lm = vPlight;');
+    };
+    m.customProgramCacheKey = () => `people:${lit}`;
+    return m;
+  });
+}
+
+/** The soft dark spot under a pair of feet. */
+function spotMaterial() {
+  return cached('mat:people-spot', () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+    r.addColorStop(0, 'rgba(0,0,0,0.75)'); r.addColorStop(0.45, 'rgba(0,0,0,0.42)'); r.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c);
+    return new THREE.MeshBasicMaterial({map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: false});
+  });
+}
+
+const hash = (i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
+
+/** Which figures suit a pose when the place names none. */
+const NAMES = head.figures.map((f) => f.name);
+
+export function makePeople(d, group, {y = 0, light = null} = {}) {
+  const list = [];
+  const pick = (i, l) => Math.floor(hash(i) * l.length);
+  const dress = (i, figure) => {
+    const f = figure ? NAMES.indexOf(figure) : pick(i * 3.7 + 1, NAMES);
+    if (f < 0) throw new Error(`no such figure: ${figure}`);
+    // Workers wear their firms' orange and yellow, the rest what they like.
+    const work = ['docker', 'mechanic', 'stoker'].includes(NAMES[f]);
+    return {f, k: 0.95 + hash(i * 5.1) * 0.09, pal: [pick(i * 1.9 + 2, TOPS), AT.legs + pick(i * 2.3 + 3, LEGS), AT.skin + pick(i * 3.1 + 4, SKIN), AT.hair + pick(i * 4.3 + 5, HAIR)], accent: AT.accent + (work ? pick(i * 6.1 + 6, [0, 1, 2]) : pick(i * 6.1 + 6, ACCENT)), ph: hash(i * 7.7) * TAU};
+  };
+  let i = 0;
+  for (const [x, z, yaw, pose = 'stand', figure] of d.stand ?? []) {
+    const p = POSES.indexOf(pose);
+    if (p < 0) throw new Error(`no such pose: ${pose}`);
+    list.push({...dress(i++ + x, figure), x, z, yaw, pose: p, amp: 0});
+  }
+  for (const w of d.walk ?? []) for (let q = 0; q < w.n; q++) {
+    const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+    // There, a pause with a turn, back, a pause.
+    list.push({...dress(i++ + w.a[0], w.figure), way: w, L, leg: L / w.v, rest: 2.4 + hash(i) * 3, at: (q / w.n + hash(i + 0.5) * 0.12) * 2, side: (hash(i * 9.1) - 0.5) * 0.9, pose: 1, amp: 1});
+  }
+  if (!list.length) return null;
+  const root = new THREE.Group();
+  root.name = 'people';
+  root.position.y = y;
+  root.userData.keep = true;
+  const geos = geometries(), mat = peopleMaterial(!!light);
+  const sets = NAMES.map((name, f) => {
+    const n = list.filter((p) => p.f === f).length;
+    if (!n) return null;
+    return geos[f].map(({pos, nor, rig, idx}, lod) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
+      g.setAttribute('aRig', new THREE.BufferAttribute(rig, 4, false));
+      g.setIndex(new THREE.BufferAttribute(idx, 1));
+      const at = {};
+      for (const [k, s] of [['iPal', 4], ['iPose', 4], ['iL0', 4], ['iL1', 3]]) { at[k] = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s); at[k].setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, at[k]); }
+      const mesh = new THREE.InstancedMesh(g, mat, n);
+      mesh.name = `people:${name}:${lod}`;
+      mesh.frustumCulled = false;
+      mesh.userData.noCast = true;
+      mesh.count = 0;
+      root.add(mesh);
+      return {mesh, at};
+    });
+  });
+  const spotGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const spots = new THREE.InstancedMesh(spotGeo, spotMaterial(), list.length);
+  spots.name = 'people:spots';
+  spots.frustumCulled = false;
+  spots.userData.noCast = true;
+  spots.renderOrder = 1;
+  root.add(spots);
+  group.add(root);
+
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pv = new THREE.Vector3(), sv = new THREE.Vector3();
+  const dark = {c: [0.2, 0.18, 0.16], d: [0, 0.5, 0], sun: 0};
+  const soft = (x) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
+  const step = (p, t) => {
+    const w = p.way, T = 2 * (p.leg + p.rest), u = ((t + p.at * (p.leg + p.rest)) % T + T) % T, back = u >= T / 2, s = back ? u - T / 2 : u;
+    const f = Math.min(1, s / p.leg), k = back ? 1 - f : f;
+    const dx = (w.b[0] - w.a[0]) / p.L, dz = (w.b[1] - w.a[1]) / p.L;
+    p.x = w.a[0] + dx * p.L * k - dz * p.side;
+    p.z = w.a[1] + dz * p.L * k + dx * p.side;
+    const go = Math.atan2(-dx, -dz) + (back ? Math.PI : 0), turn = s > p.leg ? soft((s - p.leg) / 1.3) * Math.PI : 0;
+    p.yaw = go + turn;
+    p.walk = f * p.L / STRIDE * TAU;
+    p.amp = Math.min(soft(s / 0.5), 1 - soft((s - p.leg + 0.35) / 0.5));
+  };
+  let lightAt = -1e9;
+  function update(t, eye) {
+    time.value = t % 10_000;
+    const fresh = t - lightAt > 0.12 || t < lightAt;
+    if (fresh) lightAt = t;
+    for (const s of sets) if (s) for (const l of s) l.mesh.count = 0;
+    let n = 0;
+    for (const p of list) {
+      if (p.way) step(p, t);
+      const D = eye ? Math.hypot(eye[0] - p.x, eye[1] - y - 1, eye[2] - p.z) : 0;
+      if (D > FAR) continue;
+      if (light && (!p.light || (p.way && fresh))) p.light = light(p.x, 1.2, p.z) ?? dark;
+      const {mesh, at} = sets[p.f][D < NEAR ? 0 : 1], j = mesh.count++, l = p.light ?? dark;
+      m4.compose(pv.set(p.x, 0, p.z), q.setFromAxisAngle(up, p.yaw), sv.set(p.k, p.k, p.k));
+      mesh.setMatrixAt(j, m4);
+      at.iPal.setXYZW(j, ...p.pal);
+      at.iPose.setXYZW(j, p.pose, p.way ? p.walk : p.ph, p.accent, p.amp);
+      at.iL0.setXYZW(j, l.c[0], l.c[1], l.c[2], l.sun);
+      at.iL1.setXYZ(j, l.d[0], l.d[1], l.d[2]);
+      const sit = p.pose === 3;
+      spots.setMatrixAt(n++, m4.compose(pv.set(p.x, 0.004, p.z), q, sv.set(sit ? 0.9 : 0.78, 1, sit ? 1.1 : 0.72)));
+    }
+    spots.count = n;
+    spots.instanceMatrix.needsUpdate = true;
+    for (const s of sets) if (s) for (const {mesh, at} of s) {
+      mesh.visible = mesh.count > 0;
+      if (!mesh.count) continue;
+      mesh.instanceMatrix.needsUpdate = true;
+      for (const a of Object.values(at)) a.needsUpdate = true;
+    }
+  }
+  update(0, null);
+  return {update, count: list.length, root};
+}

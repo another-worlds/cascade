@@ -47,12 +47,14 @@ export function placeFrames(places, built, bodies) {
     const cols = built?.[id]?.colliders ?? [];
     const query = colliderGrid(cols, 32);
     const onPlanet = id === 'city';
-    const onMoon = id === 'settlement';
+    const onMoon = Math.hypot(F.origin[0] - MOON_C[0], F.origin[1] - MOON_C[1], F.origin[2] - MOON_C[2]) < R_M + 50_000;
     const frame = makeFrame(id, 'place', F.origin.slice(), q, {
       name: P.name, data: P, gravity: P.gravity ?? 9.81, staticQuery: query, extra: [],
       colliders(x0, z0, x1, z1) {
         const a = query(x0, z0, x1, z1);
-        return this.extra.length ? a.concat(this.extra) : a;
+        // extra: the landed ship's colliders; dynamic: moving things of the place (the lift, a door).
+        const out = this.extra.length ? a.concat(this.extra) : a;
+        return this.dynamic?.length ? out.concat(this.dynamic) : out;
       },
       ground: null,
     });
@@ -64,7 +66,7 @@ export function placeFrames(places, built, bodies) {
         // The drawn surface under (x, z): sample the core's height along the radial.
         const p = frame.toSys([x, 0, z]);
         const up = norm(sub(p, centre));
-        const h = Math.max(onPlanet ? 0 : -1e9, body.heightAt(up));
+        const h = body.surfaceHeightAt(up);
         const s = [centre[0] + up[0] * (Rb + h), centre[1] + up[1] * (Rb + h), centre[2] + up[2] * (Rb + h)];
         return frame.toLocal(s)[1];
       };

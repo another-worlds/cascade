@@ -75,6 +75,8 @@ local metres plus plain data (colliders, anchors); none of them owns the loop.
 | Module | Exports |
 | --- | --- |
 | `planet.mjs` | `createBody({radius, heights, samples, atmosphere, ...})`: chunked cube-sphere LOD terrain fed by the core's height function; `update(cameraWorld, camera)`. `createAtmosphere`, `createClouds`, `createStars`, `createBeltField` |
+| `lorville.mjs` | the showcase city's look (22.12): the wall, the giant tower's lights and name, steam, the metro train, traffic, people, billboards, the hall and the apartment with its lift (called by `places.mjs`) |
+| `home.mjs` | the start of the day: waking on the bed, coffee, the apartment door, the lift (its colliders are the city frame's `dynamic` list; the car carries the body), the morning page of the wristband |
 | `places.mjs` | `buildCity(layout)`, `buildStation(layout)`, `buildBeltStation(layout)`, `buildSettlement(layout)`: groups in the place frame plus walk colliders |
 | `ship.mjs` | `buildShip()`: the universal ship, its interior, seat, MFD screens, cassette grid, landing gear; anchors and colliders in ship-local metres |
 | `body.mjs` | the body on foot: walking, jumping, stairs, collisions against colliders, seat in/out |

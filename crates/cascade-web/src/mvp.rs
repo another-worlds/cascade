@@ -81,11 +81,18 @@
 //! `cascade_core::mvp::economy::CELLS` (ship-local crate centres) and its
 //! service hatch is at ship-local (4.6, 0, 1.0).
 //!
+//! Also: `mission_accept {mission}` (at the contract board of its place),
+//! `carbine_fire {dir}` (from the eyes; the core traces it 40 m against the
+//! gunmen and the outpost's solids), `carbine_reload`, `guns_fire` (actor:
+//! the ship; the nose guns, in flight).
+//!
 //! ## `pirates()`
 //!
 //! `{t, pirates: [{id, name, field, home, pos, vel, q, state: idle|hail|attack|leave,
 //! since, shots, hits, magazine, bolts: [{id, from, to, t0, t1}], distance_m,
-//! emitter_m, field_active, hail}]}`: the NPC pirate of ТЗ 10 on the short
+//! emitter_m, field_active, hail, shield, hull, shield_pct, hull_pct, wreck}],
+//! guns: {energy, next_shot, shots, hits, bolts: [{id, from, to, t0, t1, target}]}}`
+//! (states also `dogfight` once hit, `destroyed`): the NPC pirate of ТЗ 10 on the short
 //! line belt station → main station (`cascade_core::mvp::pirate`). Its field
 //! is active while the ship carries cargo; the spool is refused within 12 km
 //! of an active emitter; hits are wear events (shield, then hull and power
@@ -179,6 +186,23 @@ impl MvpWorld {
     /// The pirates and their bolts (layout above).
     pub fn pirates(&self) -> String {
         self.0.pirates_json().to_string()
+    }
+
+    /// The fight on foot (`cascade_core::mvp::fight`): `{t, fighter: {health,
+    /// armour, battery, spares, reload_until, deaths, ...}, missions,
+    /// outposts: [{place, cleared, alarm, left, npcs: [{id, post, face, health,
+    /// state: idle|alert|down, phase: hide|rise|aim|hold, phase_k, standing,
+    /// aim, muzzle, ...}], bolts: [{id, npc, from, to, t0, t1, blocked}]}],
+    /// body}`. Cheap enough to read every frame.
+    pub fn fight(&self) -> String {
+        self.0.fight_json().to_string()
+    }
+
+    /// The body's eyes this frame, system frame (three numbers), or an empty
+    /// array when the body is not on its feet. The gunmen see and shoot at it.
+    pub fn set_body(&mut self, eyes: &[f64]) {
+        let p = (eyes.len() == 3).then(|| [eyes[0], eyes[1], eyes[2]]);
+        self.0.set_body(p);
     }
 
     /// Add an interdiction field (radius 20 km when `radius` ≤ 0); its id.

@@ -11,12 +11,17 @@
 // the terrain, the clouds, the stars and the belt read them by reference, so
 // the main loop sets the sun once and calls `atmosphere.update` once a frame.
 import * as THREE from 'three';
+import {HAZE_GLSL, airUniform, sunThroughHaze} from './game/haze.mjs';
 
+/** The far plane: reversed depth has it at 0 (game/air.mjs). */
+const FAR_Z = '#ifdef USE_REVERSED_DEPTH_BUFFER\n#define FAR_Z 0.0\n#else\n#define FAR_Z 0.999999\n#endif\n';
 export const SUN_DIR = [0.55, 0.42, 0.72];
 /** Sun irradiance in the renderer's units (the sky and ground are scaled by it). */
 export const SUN_E = 20.0;
 
 const T_W = 256;
+/** Extinction of the city's haze, m⁻¹ (scattering + absorption, as D_BS + D_BA in the shader). */
+const DUST_EXT = [1.60e-4, 1.50e-4, 1.92e-4];
 const T_H = 64;
 // Earth's air (Hillaire 2020): metres⁻¹.
 const BR = [5.802e-6, 13.558e-6, 33.1e-6];
@@ -152,6 +157,7 @@ uniform float uCloudR;      // radius of the cloud layer
 uniform float uCloudCover;  // share of the sky under cloud, 0..1
 uniform float uTime;
 uniform float uDensity;     // air density against Earth's
+uniform float uDust;        // the city's industrial haze, 0..1 (only low and near the city)
 #ifndef PI
 #define PI 3.141592653589793
 #endif
@@ -159,6 +165,15 @@ const vec3 A_BR = vec3(5.802e-6, 13.558e-6, 33.1e-6);
 const float A_BMS = 3.996e-6;
 const float A_BME = 4.40e-6;
 const vec3 A_BO = vec3(0.650e-6, 1.881e-6, 0.085e-6);
+// The haze over the city (Lorville's warm dust, showcase 22.12): ochre
+// scattering, blue absorbed, 1.4 km thick, within ~25 km of the city.
+const vec3 D_BS = vec3(1.55e-4, 0.95e-4, 0.42e-4);
+const vec3 D_BA = vec3(0.05e-4, 0.55e-4, 1.50e-4);
+float aDust(vec3 p, float h) {
+  if (uDust <= 0.0) return 0.0;
+  float arc = acos(clamp(dot(p, uClearDir) / length(p), -1.0, 1.0)) * uRg;
+  return uDust * exp(-max(h, 0.0) / 1400.0) * (1.0 - smoothstep(4500.0, 15000.0, arc));
+}
 
 vec2 aSphere(vec3 o, vec3 d, float R) {
   float b = dot(o, d);
@@ -226,14 +241,16 @@ void aScatterJ(vec3 o, vec3 d, float t0, float t1, int n, float jit, out vec3 L,
     float dR = exp(-h / 8000.0) * uDensity;
     float dM = exp(-h / 1200.0) * uDensity;
     float dO = max(0.0, 1.0 - abs(h - 25000.0) / 15000.0) * uDensity;
-    vec3 ext = A_BR * dR + vec3(A_BME * dM) + A_BO * dO;
+    float dD = aDust(p, h);
+    vec3 ext = A_BR * dR + vec3(A_BME * dM) + A_BO * dO + (D_BS + D_BA) * dD;
     float muS = dot(p, uSunDir) / r;
-    vec3 Ts = aSunT(r, muS);
+    vec3 Ts = aSunT(r, muS) * exp(-(D_BS + D_BA) * uDust * 1400.0 * exp(-max(h, 0.0) / 1400.0) / max(muS, 0.08));
     // Single scattering plus a cheap isotropic stand-in for the multiple
     // scattering that keeps twilight and the shadowed air from going black.
     vec3 sc = A_BR * dR + vec3(A_BMS * dM);
     vec3 S = uSunE * ((A_BR * dR * pR + vec3(A_BMS * dM * pM)) * Ts
-                      + sc * (0.012 * smoothstep(-0.25, 0.35, muS) * (Ts * 0.6 + 0.4)));
+                      + sc * (0.012 * smoothstep(-0.25, 0.35, muS) * (Ts * 0.6 + 0.4))
+                      + D_BS * dD * (aPhaseM(c, 0.6) * Ts + 0.05 * smoothstep(-0.25, 0.35, muS)));
     vec3 Tseg = exp(-ext * ds);
     L += T * (S - S * Tseg) / max(ext, vec3(1e-12));
     T *= Tseg;
@@ -266,6 +283,33 @@ float aNoise(vec3 p) {
   vec3 f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
   return texture(uNoise, (i + f - 0.5) * (1.0 / 64.0)).r;
+}
+// The same noise with its exact gradient: x the value, yzw d(value)/dp.
+// Bump maps take the slope from here: the hardware filter keeps only 8 bits
+// of the weights, so screen-space derivatives of aNoise() close to the eyes
+// turn into black and white grain (seen on the real card, 22.12).
+vec4 aNoiseD(vec3 p) {
+  p += 0.5;
+  vec3 fl = floor(p);
+  vec3 f = p - fl;
+  ivec3 b = ivec3(fl) & 63;
+  ivec3 a = (b + 63) & 63;
+  vec3 u = f * f * (3.0 - 2.0 * f);
+  vec3 du = 6.0 * f * (1.0 - f);
+  float v000 = texelFetch(uNoise, a, 0).r;
+  float v100 = texelFetch(uNoise, ivec3(b.x, a.y, a.z), 0).r;
+  float v010 = texelFetch(uNoise, ivec3(a.x, b.y, a.z), 0).r;
+  float v110 = texelFetch(uNoise, ivec3(b.x, b.y, a.z), 0).r;
+  float v001 = texelFetch(uNoise, ivec3(a.x, a.y, b.z), 0).r;
+  float v101 = texelFetch(uNoise, ivec3(b.x, a.y, b.z), 0).r;
+  float v011 = texelFetch(uNoise, ivec3(a.x, b.y, b.z), 0).r;
+  float v111 = texelFetch(uNoise, b, 0).r;
+  float x00 = mix(v000, v100, u.x), x10 = mix(v010, v110, u.x);
+  float x01 = mix(v001, v101, u.x), x11 = mix(v011, v111, u.x);
+  float y0 = mix(x00, x10, u.y), y1 = mix(x01, x11, u.y);
+  float dx = mix(mix(v100 - v000, v110 - v010, u.y), mix(v101 - v001, v111 - v011, u.y), u.z);
+  float dy = mix(x10 - x00, x11 - x01, u.z);
+  return vec4(mix(y0, y1, u.z), dx * du.x, dy * du.y, (y1 - y0) * du.z);
 }
 // The weather: large-scale cloud tendency at a unit direction.
 float aWeather(vec3 dir) {
@@ -313,14 +357,15 @@ const commonUniforms = (Rg, Rt) => ({
 });
 
 const FULLSCREEN_VS = /* glsl */`
+${FAR_Z}
 uniform mat4 uInvProj;
 uniform mat4 uCamRot;
 varying vec3 vDir;
 void main() {
   vec2 c = position.xy;
-  vec4 v = uInvProj * vec4(c, -1.0, 1.0);
-  vDir = (uCamRot * vec4(v.xyz / v.w, 0.0)).xyz;
-  gl_Position = vec4(c, 1.0, 1.0);
+  // No depth in it: with reversed depth the near plane is not at -1, and the sky would turn upside down.
+  vDir = (uCamRot * vec4(c.x * uInvProj[0][0], c.y * uInvProj[1][1], -1.0, 0.0)).xyz;
+  gl_Position = vec4(c, FAR_Z, 1.0);
 }
 `;
 
@@ -347,6 +392,7 @@ export function createAtmosphere(radius, top = 100_000, sunDir = SUN_DIR, opts =
   const centre = opts.centre ?? [0, 0, 0];
   const uniforms = commonUniforms(Rg, Rt);
   uniforms.uDensity = {value: DENS};
+  uniforms.uDust = {value: 0};
   uniforms.uSunDir.value.set(...norm3(sunDir));
   const group = new THREE.Group();
   group.name = 'atmosphere';
@@ -399,24 +445,22 @@ export function createAtmosphere(radius, top = 100_000, sunDir = SUN_DIR, opts =
   skyPassScene.add(skyPass);
   const skyPassCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const compMat = new THREE.ShaderMaterial({
-    uniforms: {uSky: {value: skyRT.texture}},
-    vertexShader: /* glsl */`
-      varying vec2 vUv;
-      void main() {
-        vUv = position.xy * 0.5 + 0.5;
-        gl_Position = vec4(position.xy, 1.0, 1.0);
-      }`,
+    uniforms: {uSky: {value: skyRT.texture}, uAir: airUniform, uInvProj: skyMat.uniforms.uInvProj, uCamRot: skyMat.uniforms.uCamRot},
+    vertexShader: FULLSCREEN_VS.replace('varying vec3 vDir;', 'varying vec3 vDir; varying vec2 vUv;').replace('void main() {', 'void main() {\n  vUv = position.xy * 0.5 + 0.5;'),
     fragmentShader: /* glsl */`
+      ${HAZE_GLSL}
       uniform sampler2D uSky;
       varying vec2 vUv;
+      varying vec3 vDir;
       void main() {
         vec4 s = texture(uSky, vUv);
-        gl_FragColor = vec4(s.rgb, s.a);
+        // The city's smog lies in front of the sky.
+        vec4 h = mix(airHaze(normalize(vDir) * 1e7), vec4(0.0, 0.0, 0.0, 1.0), smoothstep(3.0, 5.0, uAir[0].w / uAir[1].w));
+        // Under it the high haze is darker: the light comes from the sun's side, not from everywhere.
+        s.rgb *= mix(1.0, 0.52, clamp(uAir[2].w * 1500.0, 0.0, 1.0) * smoothstep(5.0, 3.0, uAir[0].w / uAir[1].w));
+        gl_FragColor = vec4(s.rgb * h.a + h.rgb, s.a * h.a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        // Dither against 8-bit banding in the smooth sky gradients.
-        float dz = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-        gl_FragColor.rgb += (dz - 0.5) / 255.0 * step(0.002, dot(gl_FragColor.rgb, vec3(1.0)));
       }`,
     depthWrite: false,
     depthTest: true,
@@ -463,6 +507,7 @@ export function createAtmosphere(radius, top = 100_000, sunDir = SUN_DIR, opts =
       uSpace: {value: 1},
     },
     vertexShader: /* glsl */`
+      ${FAR_Z}
       uniform vec3 uSunDir;
       uniform float uAspect;
       varying vec2 vOff;
@@ -473,7 +518,7 @@ export function createAtmosphere(radius, top = 100_000, sunDir = SUN_DIR, opts =
         vec2 ndc = c.xy / max(c.w, 1e-6);
         float s = 0.9;
         vOff = position.xy * s;
-        gl_Position = vec4(ndc + position.xy * s * vec2(1.0 / uAspect, 1.0), 0.999999, 1.0);
+        gl_Position = vec4(ndc + position.xy * s * vec2(1.0 / uAspect, 1.0), FAR_Z, 1.0);
       }`,
     fragmentShader: /* glsl */`
       uniform vec3 uColor;
@@ -543,6 +588,8 @@ export function createAtmosphere(radius, top = 100_000, sunDir = SUN_DIR, opts =
     get skyBrightness() { return state.skyBrightness; },
     get sunColor() { return state.sunColor; },
     get sunVisible() { return state.sunVisible; },
+    /** The city's haze at the camera (0..1), its sunlight transmittance (rgb) and the mean density below. */
+    get dust() { return {k: state.dust ?? 0, T: state.dustT ?? [1, 1, 1], avg: state.dustAvg ?? 1}; },
     /** Add a sphere that can hide the sun (the moon): {centre, radius}. */
     addOccluder(o) { occluders.push(o); },
     setSunDirection(v) { sv.set(...norm3(v)); },
@@ -570,10 +617,18 @@ export function createAtmosphere(radius, top = 100_000, sunDir = SUN_DIR, opts =
       const vis = sunVisibility(c);
       state.sunVisible = vis;
       state.sunColor = T;
-      sunMat.uniforms.uColor.value.set(T[0], T[1], T[2]);
+      { const k = sunThroughHaze(); sunMat.uniforms.uColor.value.set(T[0] * k, T[1] * k, T[2] * k); }
       sunMat.uniforms.uGlare.value = vis;
       const h = Math.max(0, r - Rg);
       sunMat.uniforms.uSpace.value = Math.min(1, h / 60000);
+      // The city's haze: full low near the city, none in space or far away.
+      const cd = uniforms.uClearDir.value;
+      const arc = Math.acos(Math.max(-1, Math.min(1, (rel[0] * cd.x + rel[1] * cd.y + rel[2] * cd.z) / r))) * Rg;
+      const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+      uniforms.uDust.value = (opts.dust ?? 1) * (1 - ss(20000, 60000, h)) * (1 - ss(30000, 80000, arc));
+      state.dust = uniforms.uDust.value;
+      state.dustT = [0, 1, 2].map((i) => Math.exp(-DUST_EXT[i] * state.dust * 1400 * Math.exp(-h / 1400) / Math.max(mu, 0.08)));
+      state.dustAvg = h < 1 ? 1 : 1400 / h * (1 - Math.exp(-h / 1400));
       state.skyBrightness = r < Rt
         ? Math.exp(-h / 8000) * Math.min(1, Math.max(0, (mu + 0.12) / 0.3))
         : 0;
@@ -647,6 +702,7 @@ export function createStars(atmosphere, opts = {}) {
   const mat = new THREE.ShaderMaterial({
     uniforms: {uFade: {value: 1}, uScale: {value: 1}},
     vertexShader: /* glsl */`
+      ${FAR_Z}
       attribute float aSize;
       attribute vec3 color;
       uniform float uScale;
@@ -654,7 +710,7 @@ export function createStars(atmosphere, opts = {}) {
       void main() {
         vCol = color;
         vec4 c = projectionMatrix * vec4(mat3(viewMatrix) * position, 0.0);
-        gl_Position = vec4(c.xy, c.w * 0.999999, c.w);
+        gl_Position = vec4(c.xy, c.w * FAR_Z, c.w);
         gl_PointSize = aSize * uScale;
       }`,
     fragmentShader: /* glsl */`
@@ -681,11 +737,12 @@ export function createStars(atmosphere, opts = {}) {
   const glowMat = new THREE.ShaderMaterial({
     uniforms: {uFade: mat.uniforms.uFade, uN: {value: new THREE.Vector3(...bn)}, uU: {value: new THREE.Vector3(...bu)}, uK: {value: opts.bandGlow ?? 0.05}},
     vertexShader: /* glsl */`
+      ${FAR_Z}
       varying vec3 vDir;
       void main() {
         vDir = position;
         vec4 c = projectionMatrix * vec4(mat3(viewMatrix) * position, 0.0);
-        gl_Position = vec4(c.xy, c.w * 0.999999, c.w);
+        gl_Position = vec4(c.xy, c.w * FAR_Z, c.w);
       }`,
     fragmentShader: /* glsl */`
       uniform float uFade; uniform vec3 uN; uniform vec3 uU; uniform float uK;
@@ -797,7 +854,7 @@ export function createClouds(atmosphere, opts = {}) {
   // shell keeps its local coordinates small.
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.01);
   const mat = new THREE.ShaderMaterial({
-    uniforms: {...u, uRadius: {value: R}},
+    uniforms: {...u, uRadius: {value: R}, uAir: airUniform},
     vertexShader: /* glsl */`
       #include <common>
       #include <logdepthbuf_pars_vertex>
@@ -825,6 +882,7 @@ export function createClouds(atmosphere, opts = {}) {
       #include <common>
       #include <logdepthbuf_pars_fragment>
       ${ATMO_GLSL}
+      ${HAZE_GLSL}
       varying vec3 vDir;
       varying vec3 vIn;
       varying vec3 vTr;
@@ -853,7 +911,8 @@ export function createClouds(atmosphere, opts = {}) {
         vec3 sun = uSunE * vSunT * max(muS * 0.6 + 0.4, 0.0) * lit * phase * under / PI;
         vec3 amb = uSunE * vec3(0.10, 0.13, 0.19) * 0.12 * smoothstep(-0.25, 0.3, muS);
         vec3 col = 0.92 * (sun + amb);
-        col = col * vTr + vIn;
+        vec4 hz = airHaze(vView);
+        col = (col * vTr + vIn) * hz.a + hz.rgb;
         gl_FragColor = vec4(col, c * 0.96);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

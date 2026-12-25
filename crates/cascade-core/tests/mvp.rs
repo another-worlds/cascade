@@ -120,26 +120,32 @@ fn ocean_covers_about_55_percent() {
     assert!((2_800.0..5_000.0).contains(&hi), "highest {hi}");
 }
 
+/// Alex, 2026-12-22: not a river but a rift, the city goes down into it.
 #[test]
-fn the_city_stands_on_flat_land_with_a_river_and_a_forest() {
+fn the_city_stands_on_flat_land_over_dry_rifts_with_a_forest_beyond() {
     let places = Places::load();
     let t = Terrain::new(1, &places);
     let city = places.get("city").unwrap();
     let fl = city.flatten.clone().unwrap();
-    let rivers = &city.river;
-    let near_river = |x: f64, z: f64| {
-        rivers.iter().any(|r| {
+    let built = city.built.clone().unwrap();
+    let rifts = &city.river;
+    let near_rift = |x: f64, z: f64| {
+        rifts.iter().any(|r| {
             r.points.windows(2).any(|s| {
                 let (a, b) = ([s[0][0], 0.0, s[0][1]], [s[1][0], 0.0, s[1][1]]);
-                cascade_core::mvp::math::segment_closest(a, b, [x, 0.0, z]).0 < r.width * 2.0
+                cascade_core::mvp::math::segment_closest(a, b, [x, 0.0, z]).0
+                    < r.width * 0.5 + r.bank.unwrap_or(r.width) + 1.0
             })
         })
     };
     let mut checked = 0;
-    for i in -10..=10 {
-        for j in -10..=10 {
-            let (x, z) = (i as f64 * fl.radius / 10.0, j as f64 * fl.radius / 10.0);
-            if (x * x + z * z).sqrt() > fl.radius || near_river(x, z) {
+    for i in -20..=20 {
+        for j in -20..=20 {
+            let (x, z) = (
+                f64::from(i) * fl.radius / 20.0,
+                f64::from(j) * fl.radius / 20.0,
+            );
+            if (x * x + z * z).sqrt() > fl.radius || near_rift(x, z) {
                 continue;
             }
             let (h, c) = t.sample(PLANET, city_dir(x, z));
@@ -148,49 +154,113 @@ fn the_city_stands_on_flat_land_with_a_river_and_a_forest() {
             checked += 1;
         }
     }
-    assert!(checked > 100);
+    assert!(checked > 500, "{checked} spots of level ground");
     assert_eq!(t.sample(PLANET, [0.0, 1.0, 0.0]).1, class::CITY);
-    // The river is water along its whole line.
-    for r in rivers {
+    // The rifts are deep and dry along their whole lines, and a ship meets
+    // their floor, not a sea that is not there.
+    assert!(!rifts.is_empty());
+    for r in rifts {
+        let bed = r.bed.expect("a rift has a floor");
+        assert!(r.dry && bed < fl.height - 400.0, "bed {bed}");
         for s in r.points.windows(2) {
             for k in 0..=10 {
-                let f = k as f64 / 10.0;
+                let f = f64::from(k) / 10.0;
                 let (x, z) = (
                     s[0][0] + (s[1][0] - s[0][0]) * f,
                     s[0][1] + (s[1][1] - s[0][1]) * f,
                 );
                 let (h, c) = t.sample(PLANET, city_dir(x, z));
-                assert!(h < 0.0, "river at {x},{z} is {h}");
-                assert_eq!(c, class::WATER);
+                assert!((h - bed).abs() < 0.01, "rift at {x},{z} is {h}");
+                assert_eq!(c, class::CITY);
+                assert_eq!(t.solid_height(PLANET, city_dir(x, z)), h);
             }
         }
     }
-    // Forest to the north-east beyond the city, fields to the south-west.
-    let ne = [
-        (7_000.0, -7_000.0),
-        (9_000.0, -5_000.0),
-        (5_000.0, -9_000.0),
-    ];
-    for (x, z) in ne {
-        if !near_river(x, z) {
-            assert_eq!(
-                t.sample(PLANET, city_dir(x, z)).1,
-                class::FOREST,
-                "NE {x},{z}"
-            );
-        }
+    // Beyond the city: bare ground round it, a forest to the north-east,
+    // fields to the south-west.
+    let ring = |d: f64| d * std::f64::consts::FRAC_1_SQRT_2;
+    for d in [15_800.0, 16_800.0, 17_600.0] {
+        let (x, z) = (ring(d), -ring(d));
+        assert_eq!(
+            t.sample(PLANET, city_dir(x, z)).1,
+            class::FOREST,
+            "NE {x},{z}"
+        );
+        assert_eq!(
+            t.sample(PLANET, city_dir(-x, -z)).1,
+            class::GRASS,
+            "SW {x},{z}"
+        );
     }
-    assert_eq!(
-        t.sample(PLANET, city_dir(-9_000.0, -1_000.0)).1,
-        class::GRASS
-    );
+    let bare = (built.rx + built.arid) / 2.0;
+    assert_eq!(t.sample(PLANET, city_dir(0.0, bare)).1, class::SAND);
     // Land all around the city.
     for k in 0..36 {
-        let a = k as f64 * 10f64.to_radians();
+        let a = f64::from(k) * 10f64.to_radians();
         let (x, z) = (20_000.0 * a.cos(), 20_000.0 * a.sin());
-        if !near_river(x, z) {
+        if !near_rift(x, z) {
             assert!(t.sample(PLANET, city_dir(x, z)).0 > 0.0, "sea at {x},{z}");
         }
+    }
+}
+
+/// What a ship meets: the sea's level over water, the ground elsewhere.
+#[test]
+fn a_ship_meets_the_sea_or_the_ground() {
+    let t = Terrain::new(1, &Places::load());
+    let (mut sea, mut land) = (0, 0);
+    for i in 0..4_000 {
+        let d = fib(i, 4_000);
+        let (h, c) = t.sample(PLANET, d);
+        let solid = t.solid_height(PLANET, d);
+        if c == class::WATER {
+            assert_eq!(solid, h.max(0.0));
+            sea += 1;
+        } else {
+            assert_eq!(solid, h);
+            land += 1;
+        }
+    }
+    assert!(sea > 1_000 && land > 1_000);
+}
+
+/// A shaft in a place's ground (the moon city's way down): level at its
+/// floor, untouched beyond its bank, and one slope between them.
+#[test]
+fn a_pit_is_a_round_shaft_in_the_ground() {
+    let plain = Places::load();
+    let mut raw = plain.raw.clone();
+    let level = plain
+        .get("settlement")
+        .unwrap()
+        .flatten
+        .clone()
+        .unwrap()
+        .height;
+    raw["settlement"]["pit"] =
+        json!({"cx": 120.0, "cz": -80.0, "radius": 90.0, "bank": 12.0, "floor": level - 260.0});
+    let dug = Places::parse(&raw.to_string()).expect("a place with a pit parses");
+    let (before, after) = (Terrain::new(205, &plain), Terrain::new(205, &dug));
+    let frame = &plain.get("settlement").unwrap().frame;
+    let dir = |d: f64, a: f64| {
+        let p = frame.to_system([120.0 + d * a.cos(), 0.0, -80.0 + d * a.sin()]);
+        norm(sub(p, cascade_core::mvp::terrain::MOON_CENTER))
+    };
+    for k in 0..12 {
+        let a = f64::from(k) / 12.0 * std::f64::consts::TAU;
+        for d in [0.0, 45.0, 89.0] {
+            assert!((after.surface_height(MOON, dir(d, a)) - (level - 260.0)).abs() < 0.05);
+        }
+        for d in [103.0, 300.0] {
+            assert_eq!(
+                after.surface_height(MOON, dir(d, a)),
+                before.surface_height(MOON, dir(d, a))
+            );
+        }
+        let slope: Vec<f64> = (0..=12)
+            .map(|i| after.surface_height(MOON, dir(90.0 + f64::from(i), a)))
+            .collect();
+        assert!(slope.windows(2).all(|w| w[1] >= w[0] - 1e-6), "{slope:?}");
     }
 }
 
@@ -223,6 +293,30 @@ fn the_moon_has_big_craters_on_the_near_side_and_ice() {
 }
 
 // ---------- 2. Places ----------
+
+/// The page opens world 205 (apps/mvp/src/main.mjs): there the settlement and
+/// the outpost must stand on the level of the land around them. The generator
+/// once sampled world 1 and put the outpost in a pit a kilometre deep.
+#[test]
+fn the_moon_places_stand_level_with_the_land_around_them() {
+    let w = World::new(205);
+    for id in ["settlement", "outpost"] {
+        let p = w.places.get(id).expect("a place on the moon");
+        let fl = p.flatten.as_ref().expect("flat ground");
+        let r = fl.radius + fl.blend + 100.0;
+        for k in 0..16 {
+            let a = f64::from(k) / 16.0 * std::f64::consts::TAU;
+            let at = p.frame.to_system([r * a.cos(), 0.0, r * a.sin()]);
+            let dir = norm(sub(at, cascade_core::mvp::terrain::MOON_CENTER));
+            let h = w.terrain.surface_height(MOON, dir);
+            assert!(
+                (h - fl.height).abs() < 260.0,
+                "{id}: the land {r:.0} m away is {:.0} m off its level",
+                h - fl.height
+            );
+        }
+    }
+}
 
 #[test]
 fn places_parse_and_frames_round_trip() {
@@ -1767,4 +1861,214 @@ fn each_debug_stage_leaves_the_world_ready_to_play() {
             .any(|f| f.kind == "item" && f.data["source"] == "debug")
     );
     assert!(w.econ.accounts["debug"] < 0);
+}
+
+// ---------- Showcase stage 5: the outpost on foot and the space fight ----------
+
+/// The outpost's place-local point in the system frame.
+fn outpost_pt(w: &World, p: V3) -> V3 {
+    w.places
+        .get("outpost")
+        .expect("the outpost")
+        .frame
+        .to_system(p)
+}
+
+/// The chest of a gunman (place-local → system), and whether he stands.
+fn npc_chest(w: &World, k: usize) -> (V3, bool, String) {
+    let n = &w.fight.outposts[0].npcs[k];
+    let h = if n.standing() { 1.3 } else { 0.75 };
+    (
+        outpost_pt(w, add(n.post, [0.0, h, 0.0])),
+        n.standing(),
+        n.state.clone(),
+    )
+}
+
+#[test]
+fn the_outpost_contract_pays_once_when_every_gunman_is_down() {
+    let mut w = world();
+    let start = wallet(&w);
+    // The contract at the settlement's board.
+    let board = terminal(&w, "settlement", "contracts");
+    let m = w.fight.missions[0].id.clone();
+    assert_eq!(w.fight.missions[0].target, "outpost");
+    let r = w.act(
+        &json!({"kind": "mission_accept", "mission": m, "actor_pos": add(board, [30.0, 0.0, 0.0])}),
+    );
+    assert_eq!(r["ok"], false, "accepted out of reach");
+    act(
+        &mut w,
+        json!({"kind": "mission_accept", "mission": m, "actor_pos": board}),
+    );
+    assert_eq!(w.fight.fighter.battery, 36);
+    // Stand by each gunman in turn (2.5 m to his side, clear of his cover) and shoot him.
+    land_at(&mut w, "outpost");
+    let mut shots = 0;
+    for k in 0..w.fight.outposts[0].npcs.len() {
+        let post = w.fight.outposts[0].npcs[k].post;
+        let eyes = outpost_pt(&w, add(post, [2.5, 1.6, -0.2]));
+        for _ in 0..4000 {
+            w.set_body(Some(eyes));
+            w.step(&IDLE, 1.0 / 30.0);
+            let (chest, _, state) = npc_chest(&w, k);
+            if state == "down" {
+                break;
+            }
+            if w.fight.fighter.battery < 3 && w.fight.fighter.reload_until.is_none() {
+                act(&mut w, json!({"kind": "carbine_reload", "actor_pos": eyes}));
+            }
+            let r = w.act(
+                &json!({"kind": "carbine_fire", "actor_pos": eyes, "dir": norm(sub(chest, eyes))}),
+            );
+            if r["ok"] == true {
+                shots += 1;
+            }
+        }
+        assert_eq!(
+            w.fight.outposts[0].npcs[k].state, "down",
+            "gunman {k} still up"
+        );
+        assert_eq!(w.econ.money_sum(), 0);
+    }
+    assert!(w.fight.outposts[0].cleared);
+    assert!(shots >= 8, "{shots} shots");
+    assert_eq!(wallet(&w), start + 180);
+    assert_eq!(w.fight.missions[0].status, "done");
+    assert!(w.facts.iter().any(|f| f.kind == "npc_hit"));
+    assert!(w.facts.iter().any(|f| f.kind == "outpost_cleared"));
+    // Once: no second payment for the same result.
+    let r = w.act(&json!({"kind": "mission_accept", "mission": m, "actor_pos": board}));
+    assert_eq!(r["ok"], false);
+    run(&mut w, &IDLE, 5.0, 0.1);
+    assert_eq!(wallet(&w), start + 180);
+    assert_eq!(w.econ.money_sum(), 0);
+    // A shot from somewhere the body is not is refused (BODY-2).
+    w.set_body(Some(outpost_pt(&w, [0.0, 1.6, 30.0])));
+    let r = w.act(&json!({"kind": "carbine_fire", "actor_pos": outpost_pt(&w, [0.0, 1.6, 0.0]), "dir": [0.0, 1.0, 0.0]}));
+    assert_eq!(r["ok"], false);
+}
+
+#[test]
+fn a_gunman_sees_within_35_m_fires_telegraphed_bolts_and_cover_stops_them() {
+    let mut w = world();
+    land_at(&mut w, "outpost");
+    // 50 m south of the first gunman, in the open: not seen.
+    let far = outpost_pt(&w, [-1.0, 1.6, 62.0]);
+    for _ in 0..90 {
+        w.set_body(Some(far));
+        w.step(&IDLE, 1.0 / 30.0);
+    }
+    assert_eq!(w.fight.outposts[0].npcs[0].state, "idle");
+    // 25 m away in the open: seen, and shot at; armour goes first.
+    let near = outpost_pt(&w, [-1.0, 1.6, 37.0]);
+    let mut aimed = false;
+    for _ in 0..(12 * 30) {
+        w.set_body(Some(near));
+        w.step(&IDLE, 1.0 / 30.0);
+        aimed |= w.fight.outposts[0].npcs[0].phase == "aim";
+    }
+    assert_eq!(w.fight.outposts[0].npcs[0].state, "alert");
+    assert!(aimed, "no aim phase (the telegraph)");
+    let hits: Vec<_> = w.facts.iter().filter(|f| f.kind == "player_hit").collect();
+    assert!(!hits.is_empty(), "never hit standing in the open");
+    assert_eq!(hits[0].data["armour"], 5, "the armour takes the first hit");
+    assert_eq!(hits[0].data["health"], 100);
+    // Behind the first concrete screen (2 m tall) the bolts stop on it.
+    let before = w.facts.iter().filter(|f| f.kind == "player_hit").count();
+    let behind = outpost_pt(&w, [-6.5, 1.4, 40.2]);
+    for _ in 0..(10 * 30) {
+        w.set_body(Some(behind));
+        w.step(&IDLE, 1.0 / 30.0);
+    }
+    let after = w.facts.iter().filter(|f| f.kind == "player_hit").count();
+    assert!(
+        after - before <= 1,
+        "hit {} times behind cover",
+        after - before
+    );
+}
+
+#[test]
+fn death_wakes_the_body_in_the_settlement_and_claims_the_ship_counted() {
+    let mut w = world();
+    land_at(&mut w, "outpost");
+    let start = wallet(&w);
+    let open = outpost_pt(&w, [3.0, 1.6, 24.0]);
+    let mut died = false;
+    for _ in 0..(120 * 30) {
+        w.set_body(Some(open));
+        w.step(&IDLE, 1.0 / 30.0);
+        if w.fight.fighter.deaths > 0 {
+            died = true;
+            break;
+        }
+    }
+    assert!(died, "never died standing in the open for 2 minutes");
+    assert_eq!(w.fight.fighter.health, 100);
+    assert_eq!(w.fight.fighter.armour, 20);
+    assert!(w.fight.body.is_none());
+    assert!(
+        matches!(&w.ship.landed, cascade_core::mvp::flight::LandedOn::Pad { place, .. } if place == "settlement"),
+        "the ship was not claimed to the settlement"
+    );
+    let d = w
+        .facts
+        .iter()
+        .rev()
+        .find(|f| f.kind == "death")
+        .expect("a death fact");
+    assert_eq!(d.data["wake"], "settlement");
+    assert_eq!(d.data["ship_claimed"], true);
+    assert!(w.fight.outposts[0].npcs.iter().all(|n| n.state == "idle"));
+    assert_eq!(wallet(&w), start);
+    assert_eq!(w.econ.money_sum(), 0);
+}
+
+#[test]
+fn the_ship_guns_destroy_the_pirate_and_the_bounty_is_paid() {
+    let mut w = world();
+    let start = wallet(&w);
+    debug_setup(&mut w, "pirate_fight");
+    assert_eq!(w.pirates[0].state, "attack");
+    let mut destroyed = false;
+    let mut dogfight = false;
+    for _ in 0..(90 * 60) {
+        // The pilot keeps the nose on the lead point (the gimbal does the rest).
+        let p = w.pirates[0].clone();
+        if p.state == "destroyed" {
+            destroyed = true;
+            break;
+        }
+        dogfight |= p.state == "dogfight";
+        let lead = cascade_core::mvp::pirate::lead_point(w.ship.pos, w.ship.vel, p.pos, p.vel);
+        let f = norm(sub(lead, w.ship.pos));
+        let up = w.ship.up();
+        w.ship.q = cascade_core::mvp::math::Quat::look(f, up);
+        w.ship.w = [0.0; 3];
+        let _ = w.act(&json!({"kind": "guns_fire", "actor": "ship", "actor_pos": w.ship.pos}));
+        w.step(&IDLE, 1.0 / 60.0);
+    }
+    assert!(dogfight, "the pirate never turned to a dogfight");
+    assert!(
+        destroyed,
+        "not destroyed in 90 s: shield {} hull {}",
+        w.pirates[0].shield, w.pirates[0].hull
+    );
+    assert_eq!(wallet(&w), start + 250);
+    assert_eq!(w.econ.money_sum(), 0);
+    assert!(w.facts.iter().any(|f| f.kind == "pirate_destroyed"));
+    assert!(w.guns.hits >= 25);
+    // Its field is off; guns refuse when landed.
+    assert!(
+        !w.qt
+            .fields
+            .iter()
+            .any(|f| f.id == w.pirates[0].field && f.active)
+    );
+    land_at(&mut w, "city");
+    assert_eq!(
+        w.act(&json!({"kind": "guns_fire", "actor_pos": w.ship.pos}))["ok"],
+        false
+    );
 }

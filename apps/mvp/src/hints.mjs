@@ -43,7 +43,7 @@ export function createHints({game, work, view, devices, persist = true}) {
   const [CW, CH] = PANEL.canvas;
   const canvas = document.createElement('canvas');
   canvas.width = CW; canvas.height = CH;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', {willReadFrequently: true}); // drawn by the processor (work/terminals.mjs)
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;

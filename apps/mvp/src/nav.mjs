@@ -11,7 +11,7 @@ import {createMapView} from './map.mjs';
 import {MODE} from './game/frames.mjs';
 import {qrot} from './game/math.mjs';
 
-const PLACE_NAME = {city: 'Город', station: 'Главная станция', belt_station: 'Поясная станция', settlement: 'Купол'};
+const PLACE_NAME = {city: 'Город', station: 'Главная станция', belt_station: 'Поясная станция', settlement: 'Купол', outpost: 'Аванпост «Рудный-7»'};
 const MAP_PAGE = 2;
 /** Arrived: closer than this to a terminal, or this to a pad, m. */
 const ARRIVE = {terminal: 3.5, pad: 9};
@@ -23,7 +23,7 @@ export function createNav({game, view, places, devices}) {
 
   /** The place whose plan the map shows: the body's place, or the place the ship stands at with the body aboard. */
   function placeNow() {
-    if (g.frame.kind === 'place') return g.frame.id;
+    if (g.frame.kind !== 'ship') return g.frame.place ?? g.frame.id;
     const S = game.ship;
     if (S.mode === MODE.landed && S.landedPlace >= 0) return g.order[S.landedPlace] ?? null;
     return null;

@@ -15,7 +15,7 @@ const KINDS = new Set(['contracts', 'cargo', 'refinery', 'bench', 'repair', 'sho
 const TITLE = {contracts: 'Контракты', cargo: 'Грузовой лифт', refinery: 'Переработка', bench: 'Верстак', repair: 'Ремонт', shop: 'Магазин'};
 /** Where the lines start and their pitch on the 640 × 400 screen. */
 const LINE_Y0 = 120, LINE_H = 44, ROW_H = 58;
-export const PLACE_SHORT = {city: 'Город', station: 'Главная станция', belt_station: 'Поясная станция', settlement: 'Купол'};
+export const PLACE_SHORT = {city: 'Город', station: 'Главная станция', belt_station: 'Поясная станция', settlement: 'Купол', outpost: 'Рудный-7'};
 const KIND_RU = {ice: 'лёд', ore: 'руда', stone: 'камень'};
 
 export function createTerminals(W) {
@@ -27,7 +27,8 @@ export function createTerminals(W) {
       if (!KINDS.has(t.kind) || !t.screen) continue;
       const canvas = document.createElement('canvas');
       canvas.width = CW; canvas.height = CH;
-      const ctx = canvas.getContext('2d');
+      // Drawn by the processor, as the ship's screens: a canvas drawn by the card stopped the picture for up to a second when its first page went into the scene.
+      const ctx = canvas.getContext('2d', {willReadFrequently: true});
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 8;
@@ -108,7 +109,19 @@ export function createTerminals(W) {
     const row = (text, right, action, o = {}) => out.rows.push({text, right, action, ...o});
     const line = (text, col) => out.lines.push({text, col});
     const page = t.page;
-    if (t.kind === 'contracts') {
+    const missions = (W.fight?.data?.missions ?? W.st.missions ?? []).filter((m) => m.board === t.place);
+    if (t.kind === 'contracts' && page?.mission) {
+      const m = missions.find((x) => x.id === page.mission);
+      if (!m) { t.page = null; return build(t); }
+      const o = W.fight?.data?.outposts?.find((x) => x.place === m.target);
+      out.title = 'Аванпост «Рудный-7»';
+      line(`Захвачен пиратами: стрелков ${o ? o.left : 4}`, '#ff6a5e');
+      line('Луна · 6,5 км от «Купола» · есть квант', '#b9c6cc');
+      line(`Награда ${m.reward} кр · карабин, 3 батареи`);
+      line('Пешком · бой из-за укрытий', '#7f939b');
+      if (m.status === 'open') row('Принять контракт', `${m.reward} кр`, () => W.act('mission_accept', {mission: m.id}, W.termPos(t), 2.5), {accent: true});
+      row('Назад', '', () => { t.page = null; t.sel = 0; });
+    } else if (t.kind === 'contracts') {
       if (page?.contract) {
         const c = W.st.contracts.find((x) => x.id === page.contract);
         const n = c.crates.length, kg = c.crates.reduce((s, x) => s + x[1], 0) / 1000;
@@ -122,14 +135,19 @@ export function createTerminals(W) {
         row('Назад', '', () => { t.page = null; t.sel = 0; });
       } else {
         const mine = W.st.contracts.filter((c) => c.from === t.place);
-        for (const c of mine.slice(0, 4)) {
+        for (const m of missions) {
+          const label = 'Освободить «Рудный-7»';
+          if (m.status === 'open') row(label, `${m.reward} кр`, () => { t.page = {mission: m.id}; t.sel = 0; }, {accent: true});
+          else row(label, m.status === 'accepted' ? 'взят' : m.status === 'done' ? 'выполнен' : 'закрыт', null, {dim: true});
+        }
+        for (const c of mine.slice(0, 4 - missions.length)) {
           const n = c.crates.length;
           const pay = n * (c.load_pay + c.deliver_pay);
           const label = `${c.crates.map((x) => x[0]).join('/')} → ${placeName(c.to)}`;
           if (c.status === 'open') row(label, `${pay} кр`, () => { t.page = {contract: c.id}; t.sel = 0; });
           else row(label, c.status === 'accepted' ? 'взят' : c.status === 'done' ? 'сдан' : 'сорван', null, {dim: true});
         }
-        if (!mine.length) line('Отсюда грузов сейчас нет', '#7f939b');
+        if (!mine.length && !missions.length) line('Отсюда грузов сейчас нет', '#7f939b');
       }
     } else if (t.kind === 'cargo') {
       const plate = (W.st.items ?? []).filter((i) => i.loc?.at === 'place' && i.loc.place === t.place && W.onPlate(i, t));
@@ -294,11 +312,13 @@ export function createTerminals(W) {
     const h = focus ?? hit();
     if (!h) return false;
     const t = h.t;
-    if (h.reach > 2.6 && t.kind !== 'cargo') { note(t, 'Подойдите ближе к терминалу'); return true; }
+    if (h.reach > 2.6 && t.kind !== 'cargo') { note(t, 'Подойдите ближе к терминалу'); W.sfx?.('ui', {kind: 'deny', gain: 0.4}); return true; }
     const r = t.rows[h.row >= 0 ? h.row : t.sel];
     if (!r?.action) return true;
+    // The screen's press tone (sound.mjs), a low one when it refuses.
+    W.sfx?.('ui', {kind: 'press', gain: 0.6});
     const res = r.action();
-    if (res && res.ok === false) note(t, res.reason);
+    if (res && res.ok === false) { note(t, res.reason); W.sfx?.('ui', {kind: 'deny', gain: 0.45, delay: 0.06}); }
     draw(t, true);
     return true;
   }
@@ -309,6 +329,7 @@ export function createTerminals(W) {
     const t = h.t;
     const n = t.rows.length;
     for (let k = 1; k <= n; k++) { const i = (t.sel + d * k + n * 4) % n; if (t.rows[i]?.action) { t.sel = i; break; } }
+    W.sfx?.('ui', {kind: 'select', gain: 0.35});
     draw(t, true);
     return true;
   }
