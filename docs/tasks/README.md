@@ -167,7 +167,11 @@ stands in the game.
 
 ## Three levels of the drawing and the marks (Макро, мезо, микро)
 
-Alex asked for the three levels, of the station; Claude extends them to every place and thing.
+The three levels, and that they run from a part to a city, are Alex's; the table and the points below it are Claude's wording.
+
+> «Идея была в том, чтобы совместить микро-мезо-макро уровни соответствующими стандартами реальных операций, достигнув уровня разметки на деталях-оружии-кораблях-ангарах/площадях-станциях-городах естественным способом, то есть исходя из планировки. То что я упомянул - примеры.» 24 December 2026, 07:26
+
+Then of the station:
 
 > «конкретно упоминай микро, мезо и макро уровни разметки, исходя из функционала и задачи» 25 December 2026, 11:00
 
