@@ -1,4 +1,4 @@
-//! The room that rides with the pilot's ship (ADR 0103).
+//! The room that rides with the pilot's ship (ADR 0104).
 //!
 //! The stand of the own hangar is not a place in the storey but the floor of a
 //! room. On top it is one of the storey's boxes, with a gate to the lanes and a

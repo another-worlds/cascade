@@ -1,5 +1,5 @@
 //! The bridge crane of the deep hangar and what lies on the floor of the room
-//! that rides (`mvp/hangars/crane.rs`, `room.rs`, ADR 0103): a stack goes up,
+//! that rides (`mvp/hangars/crane.rs`, `room.rs`, ADR 0104): a stack goes up,
 //! over and down again whole, nothing is pushed or dropped, the machine needs a
 //! hand and stops for a person; crates ride with the room.
 use cascade_core::mvp::World;

@@ -5,7 +5,7 @@
 // a person along, and has the people's own lift from the technical passage. The
 // ship terminals and the pilot's ships are ADR 0099: hangars/own.mjs,
 // hangars/terminal.mjs; the room that rides with the ship, the ring shaft and the
-// deep hangar are ADR 0103: hangars/deep.mjs.
+// deep hangar are ADR 0104: hangars/deep.mjs.
 //
 //   buildHangars(place, group, anchors, signs)  the storey's model, the floors, lids, rails, pallets, boards (lorville.mjs)
 //   createHangars({core, game, view, region})  each step: poses, colliders, words, keys

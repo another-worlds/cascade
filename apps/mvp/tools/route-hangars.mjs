@@ -3,7 +3,7 @@
 //
 //   down:   in the seat on А1, T → the floor goes down with the ship, the pallet
 //           takes it to the room, the room rides down the ring shaft into the deep
-//           hangar (ADR 0103), all of it from the cockpit, no loading, no jump
+//           hangar (ADR 0104), all of it from the cockpit, no loading, no jump
 //   stairs: out of the ship, over the balcony into the glass lift, up to the hall, up the
 //           stairs, along the gallery, the people's lift to the technical passage, into А1
 //   up:     «Наверх» on the ship terminal by the door → the ship comes up on its

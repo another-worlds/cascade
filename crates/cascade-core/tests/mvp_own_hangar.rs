@@ -1,6 +1,6 @@
 //! The pilot's own hangar in the deep, the room that rides there, the store of
 //! ships and the ship terminal (`mvp/hangars/room.rs`, `vault.rs`, `own.rs`,
-//! ADR 0099, ADR 0103): the ship rides home from both gates in its room, another
+//! ADR 0099, ADR 0104): the ship rides home from both gates in its room, another
 //! one comes out with its own fuel and cargo, the machines stop for people, and
 //! nothing is made or lost on the way.
 use cascade_core::SplitMix64;

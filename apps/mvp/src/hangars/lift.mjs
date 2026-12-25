@@ -1,7 +1,7 @@
 // A people's lift of the hangars: a car between two floors, its leaves and the
 // leaves of the shaft, call panels, the word for the eyes. Two of them: from the
 // technical passage to the gallery over the boxes (ADR 0098), and from the hall
-// of the stairs along the wall of the ring shaft to the deep hangar (ADR 0103).
+// of the stairs along the wall of the ring shaft to the deep hangar (ADR 0104).
 // Its front looks north. Metres of the place `city`.
 //
 //   const lift = createLift({name, car: [x0, z0, x1, z1], h, v, a, floors: [top, low], names, calls: [[x, y, z], …], glass})

@@ -1,4 +1,4 @@
-// The bridge crane of the deep hangar (ADR 0103): the bridge on its rails, the
+// The bridge crane of the deep hangar (ADR 0104): the bridge on its rails, the
 // trolley, the ropes, the gripper, the light it throws on the floor, and the
 // stand of its controls. The core moves it and counts its load
 // (crates/cascade-core/src/mvp/hangars/crane.rs); here a hand takes the levers:

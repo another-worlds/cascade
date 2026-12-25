@@ -873,7 +873,7 @@ impl World {
                 }
             }
             place_id = Some(pid.clone());
-            // The floor of the room that rides under the port (ADR 0103).
+            // The floor of the room that rides under the port (ADR 0104).
             if *pid == self.hangar.plan.place
                 && let Some(y) = self.hangar.room_floor(l).filter(|y| l[1] >= y - 0.5)
             {

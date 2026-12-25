@@ -1,4 +1,4 @@
-// The room that rides with the ship, the ring shaft, the deep hangar (ADR 0103).
+// The room that rides with the ship, the ring shaft, the deep hangar (ADR 0104).
 //
 // The core says how far down and how far along the room is, and how far its
 // doors are open (`hangar_poses()`); this file draws the room and the machine

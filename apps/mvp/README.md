@@ -1185,7 +1185,7 @@ node apps/mvp/tools/route-amends.mjs /tmp/mvp /tmp/amends --node   # гараж 
 через кольцевой колодец в личный ангар на 140 м ниже. Решения —
 [ADR 0098](../../docs/decisions/0098-the-floor-of-a-hangar-is-a-lift.md),
 [ADR 0099](../../docs/decisions/0099-the-pilots-own-hangar-is-a-store-of-ships.md) и
-[ADR 0103](../../docs/decisions/0103-the-room-rides-with-the-ship.md), журнал с
+[ADR 0104](../../docs/decisions/0104-the-room-rides-with-the-ship.md), журнал с
 известными огрехами — [hangars.md](../../docs/plans/gameplay/hangars.md). Числа — догадка,
 пока секундомер не скажет иначе.
 

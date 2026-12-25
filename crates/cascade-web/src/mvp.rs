@@ -136,7 +136,7 @@
 //!
 //! After the hulls: the gate of the storey to the room, the walls of the room
 //! in the deep hangar, 0 shut to 1 open; the number of the own ship that lives;
-//! the room (ADR 0103): metres down, metres along the bridge, its door to the
+//! the room (ADR 0104): metres down, metres along the bridge, its door to the
 //! hall of the stairs; the crane's gripper, x, y, z, and how many crates it holds.
 //!
 //! Acts of the room, at a ship terminal, its panel or its door: `hangar_room

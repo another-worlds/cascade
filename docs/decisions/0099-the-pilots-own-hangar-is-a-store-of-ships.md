@@ -2,7 +2,7 @@
 
 Date: 2026-12-24. Status: played by Alex the same day. The terminal, the orders and the
 ships are in force; where the ship stands and where the store lies is
-[ADR 0103](0103-the-room-rides-with-the-ship.md) now.
+[ADR 0104](0104-the-room-rides-with-the-ship.md) now.
 
 The core: `crates/cascade-core/src/mvp/hangars/own.rs` (the pilot's ships, the orders),
 `vault.rs` (the store, its gates), `wait.rs` (how long until the ship is up), `data/mvp-hangars.json`, block `private`. The page:

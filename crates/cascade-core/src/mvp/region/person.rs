@@ -815,7 +815,7 @@ impl World {
                     up_to(pd.center[1]);
                 }
             }
-            // The floor of the room that rides under the port (ADR 0103).
+            // The floor of the room that rides under the port (ADR 0104).
             if *pid == self.hangar.plan.place
                 && let Some(y) = self.hangar.room_floor(l)
             {

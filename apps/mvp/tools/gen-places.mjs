@@ -241,7 +241,7 @@ function buildStorey(P) {
   const x0 = colX(0) - grid.pitch / 2, x1 = colX(grid.cols - 1) + grid.pitch / 2, [back, a0, a1, south] = grid.edges;
   const is = (list, c, r) => list.some((q) => q[0] === c && q[1] === r);
   const rooms = [{min: [x0, Y0, a0], max: [x1, ceiling, a1]}], boxes = [];
-  // The pilot's hall by the stairs, beside it the shaft of the room that rides, behind it the way to the lift (ADR 0099, ADR 0103).
+  // The pilot's hall by the stairs, beside it the shaft of the room that rides, behind it the way to the lift (ADR 0099, ADR 0104).
   const {own} = STOREY, {stand, hall, gate: door, front} = PORT.private, sx = colX(stand[0]), ox0 = sx - STOREY.half, ox1 = colX(hall[0]) + STOREY.half;
   const dx0 = sx - door.w / 2, dx1 = sx + door.w / 2, [w0, w1] = own.wall, [px0, px1, py0, py1] = own.pane;
   rooms.push({min: [ox0, Y0, back], max: [ox1, ceiling, a0 + 0.01]});
@@ -357,7 +357,7 @@ function buildStorey(P) {
   return shafts.map((s) => [...s.min, ...s.max]).concat([[cx0, cz0, cx1, cz1]]).map(v2);
 }
 
-/** The deep hangar at the bottom of the ring shaft (ADR 0103): floors, what stands in it, the balcony; what moves is src/hangars/deep.mjs's. */
+/** The deep hangar at the bottom of the ring shaft (ADR 0104): floors, what stands in it, the balcony; what moves is src/hangars/deep.mjs's. */
 function buildDeep(P, put) {
   const FD = DEEP.floor, [x0, z0, x1, z1] = DEEP.hall, [b0, bz, b1] = DEEP.bay, [c0, cz0, c1, cz1] = DEEP.balcony, {lift, shelf} = DEEP;
   P.floor('city_deep_west', x0, z0, b0, z1, FD);
@@ -526,7 +526,7 @@ const RING = JSON.parse(readFileSync(resolve(here, '../models/ring.json'), 'utf8
 // The storey of boxes under the hangars А1 and А2 (ADR 0098): its cells come from the core's plan, what stands in it from the model's.
 const PORT = JSON.parse(readFileSync(resolve(here, '../../../crates/cascade-core/data/mvp-hangars.json'), 'utf8'));
 const STOREY = JSON.parse(readFileSync(resolve(here, '../models/storey.json'), 'utf8'));
-const DEEP = JSON.parse(readFileSync(resolve(here, '../models/deep.json'), 'utf8')); // the ring shaft and the deep hangar (ADR 0103)
+const DEEP = JSON.parse(readFileSync(resolve(here, '../models/deep.json'), 'utf8')); // the ring shaft and the deep hangar (ADR 0104)
 const DOCK = JSON.parse(readFileSync(resolve(here, '../models/dock.json'), 'utf8'));
 /** Two people who talk, turned to each other: [x, z] twice, their poses and figures. */
 const pair = (a, b, pa, pb, fa, fb) => { const y = Math.atan2(a[0] - b[0], a[1] - b[1]); return [[...a, y, pa, fa], [...b, y + Math.PI, pb, fb]]; };

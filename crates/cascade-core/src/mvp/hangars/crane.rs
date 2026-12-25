@@ -1,4 +1,4 @@
-//! The bridge crane of the deep hangar (ADR 0103): the pilot's own tool for
+//! The bridge crane of the deep hangar (ADR 0104): the pilot's own tool for
 //! what no hand lifts. It takes the whole stack of crates that stands under its
 //! gripper, carries it over the hall and sets it down.
 //!

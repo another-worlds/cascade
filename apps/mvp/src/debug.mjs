@@ -305,7 +305,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
       at('city-storey-lift', 'Технический ход · лифт в холл', 34, 54.4, [37, Y + 1.4, 56], {after: () => hangars.setCar(0)});
       at('city-storey', 'Этаж боксов · галерея под потолком', 37, 50, [20, -17, 34], {hint: -10.5, after: () => hangars.setCar(1)});
       at('city-storey-mouth', 'Этаж боксов · у подъёмника А1', 11, 47, [2, -17, 81], {hint: -20.3});
-      // The hall of the stairs; the deep hangar with the ship at home (ADR 0099, ADR 0103).
+      // The hall of the stairs; the deep hangar with the ship at home (ADR 0099, ADR 0104).
       const own = (id, label, x, z, look, o = {}) => add_('city', id, label, () => {
         act({kind: 'debug_warp', place: 'city', pad: 'city_hangar_1_pad', home: true, crates: !!o.crates, name: id}); sync();
         if (o.open) shipOpen();
