@@ -329,7 +329,7 @@
 <text x="1124" y="879" font-size="14.5" fill="#7b3fb0" text-anchor="start">стрелка</text><text x="1124" y="897" font-size="14.5" fill="#7b3fb0" text-anchor="start">давления</text>
 <path d="M230 960L306 905" fill="none" stroke="#7b3fb0" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="306" cy="905" r="3.5" fill="#7b3fb0" stroke="#7b3fb0" stroke-width="1.6"/>
-<text x="224" y="949" font-size="14.5" fill="#7b3fb0" text-anchor="end">верх снимается</text><text x="224" y="967" font-size="14.5" fill="#7b3fb0" text-anchor="end">с четырёх штырей</text>
+<text x="224" y="949" font-size="14.5" fill="#7b3fb0" text-anchor="end">верх снимается</text><text x="224" y="967" font-size="14.5" fill="#7b3fb0" text-anchor="end">со штырей</text>
 <path d="M560 1062L742 905" fill="none" stroke="#7b3fb0" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="742" cy="905" r="3.5" fill="#7b3fb0" stroke="#7b3fb0" stroke-width="1.6"/>
 <text x="554" y="1060" font-size="14.5" fill="#7b3fb0" text-anchor="end">все гнёзда на одной стороне</text>
