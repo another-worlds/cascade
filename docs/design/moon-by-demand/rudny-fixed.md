@@ -1,6 +1,6 @@
 # What does not change in «Рудный-7» (Что в «Рудном-7» не меняется)
 
-Status: ready to build by, Claude (the art session), 2026-12-26, 04:40. Alex's words of 03:38 change the look of the town, the yard over it and the way in; the sizes below stay, so the cave and the
+Status: ready to build by, Claude (the art session), 2026-12-26, 04:30. Alex's words of 03:38 change the look of the town, the yard over it and the way in; the sizes below stay, so the cave and the
 way down can be built now. The same in numbers for a script: `fixed` in [rudny-plan.json](rudny-plan.json), made by [rudny_plan.py](rudny_plan.py) from [town_data.py](town_data.py).
 
 ---
