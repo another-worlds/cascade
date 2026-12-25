@@ -1,4 +1,5 @@
 // A small pen for the sheets of the slit: SVG by hand, Russian labels, one look for all.
+import {readFileSync} from 'node:fs';
 export const C = {paper: '#f6f4ef', ink: '#1d2329', dim: '#6b7178', rock: '#d9d3c6', rock2: '#c6beae', air: '#fbfaf7', wall: '#aeb4b8', dark: '#4a5259', ship: '#2f6db3', cargo: '#c77700', people: '#2e7d4f', red: '#c23b2b', node: '#7a4fb5', warm: '#f3d9a8', steel: '#8d969c', pale: '#e6e9ea'};
 const f = (v) => (Math.round(v * 10) / 10).toString(), esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const st = ({fill = 'none', stroke = 'none', w = 1.5, dash, op, cap}) => `fill="${fill}" stroke="${stroke}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ''}${op != null ? ` opacity="${op}"` : ''}${cap ? ` stroke-linecap="${cap}"` : ''}`;
@@ -29,6 +30,10 @@ export class Sheet {
   ship(x, y, L, W, {rot = 0, fill = C.ship, op = 1} = {}) { const p = [[0, -.5], [.13, -.34], [.15, -.05], [.5, .16], [.5, .36], [.2, .34], [.17, .5], [-.17, .5], [-.2, .34], [-.5, .36], [-.5, .16], [-.15, -.05], [-.13, -.34]], a = rot * Math.PI / 180; return this.poly(p.map(([u, v]) => [x + u * W * Math.cos(a) - v * L * Math.sin(a), y + u * W * Math.sin(a) + v * L * Math.cos(a)]), {fill, stroke: '#fff', w: 1, op}); }
   /** The same ship from the side: x, y is the ground under its middle, the nose to `dir`. */
   side(x, y, L, H, {dir = 1, fill = C.ship} = {}) { const p = [[.5, .42], [.28, .62], [.1, .74], [-.12, .78], [-.3, .8], [-.42, 1], [-.48, 1], [-.42, .7], [-.5, .62], [-.5, .34], [-.3, .24], [.3, .24]]; this.poly(p.map(([u, v]) => [x + u * L * dir, y - v * H]), {fill, stroke: '#fff', w: 1}); for (const u of [-.28, .28]) this.line([[x + u * L, y - H * .25], [x + u * L, y]], {stroke: fill, w: Math.max(1.5, H * .05)}); return this; }
+  /** A line drawing taken from the model (views/): w metres wide on px pixels; gives back the pen's place of a point, metres from the middle of the view. */
+  view(name, x, y, px, w) { const b = readFileSync(new URL(`./views/${name}.png`, import.meta.url)), W = b.readUInt32BE(16), H = b.readUInt32BE(20), h = px * H / W, k = px / w; this.add(`<image x="${f(x)}" y="${f(y)}" width="${f(px)}" height="${f(h)}" href="data:image/png;base64,${b.toString('base64')}"/>`); return Object.assign((u, v) => [x + px / 2 + u * k, y + h / 2 - v * k], {k, h, x, y, px}); }
+  /** The number of a mark on a drawing. */
+  mark(x, y, s, tx = x, ty = y) { if (tx !== x || ty !== y) { this.line([[x, y], [tx, ty]], {stroke: C.red, w: 1.6}); this.circle(x, y, 4, {fill: C.red}); } const w = 16 + s.length * 11; this.rect(tx - w / 2, ty - 15, w, 30, {fill: C.red, stroke: '#fff', w: 2, r: 8}); return this.text(tx, ty + 6.5, s, {size: 18, color: '#fff', bold: true, al: 'middle'}); }
   legend(y, items, x = 48) { for (const [c, s] of items) { this.rect(x, y - 15, 26, 16, {fill: c, r: 3}); this.text(x + 34, y, s, {size: 20}); x += 34 + s.length * 10.6 + 34; } return this; }
   svg() {
     const heads = {ink: C.ink, ship: C.ship, cargo: C.cargo, people: C.people, red: C.red, node: C.node, dim: C.dim};

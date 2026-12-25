@@ -17,6 +17,16 @@ export const P = {
   lifts: {x: [620, 1620, 2570], deck: [260, 88, 18], tower: [15, 30], ends: 141, v: 4, a: 0.2, block: 2000, blocks: 28, gears: 1000, shift: {v: 1, a: 0.1}, own: 12000},
   // The small lift inside a solid bay: crates and parts from the lower street to the cells; the plate as in the game (ADR 0105).
   small: {plate: [11, 6], v: 4, a: 0.8},
+  // How the great lift works. The deck and its counterweight move as a mirror: weight.y = mirror - deck.y. One step of 2000 t is four slabs of 500 t,
+  // one in each tower. While a ship stands in a cell its slabs wait on the shelf of the tower at that mirrored height; the store of free slabs is opposite the road.
+  // `beams`: a ship lies on beams, one each `step`; they ride along the road on end wheels and slide sideways in the channels of the deck.
+  // `load`: tonnes counted for one ship of a class (L is a guess, XL the heaviest we take).
+  weight: {mirror: -1135, slab: {size: [4.6, 25, 0.56], pitch: 0.66}, carriage: 5, pinions: 8, screws: 4, load: {L: 6000, XL: 43896}, beams: {step: 24, w: 4, l: 84, XL: 12, L: 18, rail: 41}},
+  // How a mast works, tonnes: the car, the room, a small ship, the car's own counterweight inside the outer posts; `niche`: where the upper of two cars waits;
+  // `gaps`: metres between two cars: the dispatcher keeps the first, both slow at the second, emergency brakes (`hard`, m/s2) at the third, screws lock at the fourth.
+  masts_: {car: 240, room: 120, ship: 40, weight: 320, power: 15, niche: -56, gaps: [150, 120, 75, 25], hard: 3},
+  // The two lights that Alex compares: the haze per metre everywhere (s0), more of it to the bottom (sL, thinner by e each Hs metres up), the share of the wall's lamps that burn.
+  light: {lit: {s0: 0.0019, sL: 0.0012, Hs: 170, on: 1}, dark: {s0: 0.0050, sL: 0.0110, Hs: 140, on: 0.1}},
   // The lock at the bow stands aside: the lane of the north wall stays free for the rooms, its south side is sunk into the wall.
   bow: {x: [-60, 250], y: [-392, -312], z: [-44, 100], gate: [136, 72], leaf_s: 90, bridge: {x: 262, y: -404}},
   // Cells: the opening along the wall and up, the depth, one step of height.

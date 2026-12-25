@@ -1,0 +1,312 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1726" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Разметка: что вещь обязана сказать тому, кто рядом</title>
+<defs><marker id="aink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2329"/></marker><marker id="aship" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2f6db3"/></marker><marker id="acargo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c77700"/></marker><marker id="apeople" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2e7d4f"/></marker><marker id="ared" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c23b2b"/></marker><marker id="anode" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7a4fb5"/></marker><marker id="adim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6b7178"/></marker><pattern id="rock" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><rect width="16" height="16" fill="#d9d3c6"/><path d="M0 0V16" stroke="#c6beae" stroke-width="2.4"/></pattern><linearGradient id="haze" x1="0" x2="1"><stop offset="0" stop-color="#2f6db3" stop-opacity=".05"/><stop offset="1" stop-color="#2f6db3" stop-opacity=".34"/></linearGradient></defs>
+<rect width="1800" height="1726" fill="#f6f4ef"/>
+<text x="48" y="62" font-size="38" fill="#1d2329" font-weight="700">13. Разметка: что вещь обязана сказать тому, кто рядом</text>
+<text x="48" y="98" font-size="22" fill="#6b7178">Метка это видимый след чертежа, открытый паспорт вещи. У каждой есть настоящая деталь, случай и читатель. Нет случая, нет метки.</text>
+<text x="48" y="160" font-size="21" fill="#1d2329" font-weight="700"></text>
+<text x="130" y="160" font-size="21" fill="#1d2329" font-weight="700"></text>
+<text x="220" y="160" font-size="21" fill="#1d2329" font-weight="700">Что нарисовано</text>
+<text x="640" y="160" font-size="21" fill="#1d2329" font-weight="700">Когда нужна</text>
+<text x="960" y="160" font-size="21" fill="#1d2329" font-weight="700">Кто читает</text>
+<text x="1190" y="160" font-size="21" fill="#1d2329" font-weight="700">Что он сделает</text>
+<rect x="48" y="182" width="1704" height="34" fill="#dcd6c8" stroke="none" stroke-width="1.5"/>
+<text x="60" y="206" font-size="21" fill="#1d2329" font-weight="700">Большой лифт</text>
+<text x="56" y="247" font-size="20" fill="#c23b2b" font-weight="700">Л1</text>
+<rect x="130" y="227" width="52" height="26" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<rect x="130" y="227" width="52" height="4" fill="#e0a800" stroke="none" stroke-width="1.5"/>
+<rect x="130" y="249" width="52" height="4" fill="#e0a800" stroke="none" stroke-width="1.5"/>
+<rect x="135" y="234" width="4" height="12" fill="#8d969c" stroke="none" stroke-width="1.5"/>
+<rect x="143" y="234" width="4" height="12" fill="#8d969c" stroke="none" stroke-width="1.5"/>
+<rect x="151" y="234" width="4" height="12" fill="#8d969c" stroke="none" stroke-width="1.5"/>
+<rect x="159" y="234" width="4" height="12" fill="#8d969c" stroke="none" stroke-width="1.5"/>
+<rect x="167" y="234" width="4" height="12" fill="#8d969c" stroke="none" stroke-width="1.5"/>
+<rect x="175" y="234" width="4" height="12" fill="#8d969c" stroke="none" stroke-width="1.5"/>
+<text x="220" y="247" font-size="17.5" fill="#1d2329">жёлтые края канала, цвет торца: белый XL, синий L</text>
+<text x="640" y="247" font-size="17.5" fill="#1d2329">балка едет поперёк палубы</text>
+<text x="960" y="247" font-size="17.5" fill="#1d2329">палубный</text>
+<text x="1190" y="247" font-size="17.5" fill="#1d2329">не ставит ногу и груз</text>
+<polyline points="48,261 1752,261" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="289" font-size="20" fill="#c23b2b" font-weight="700">Л2</text>
+<rect x="130" y="275" width="10" height="8" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<rect x="140" y="275" width="10" height="8" fill="#fff" stroke="none" stroke-width="1.5"/>
+<rect x="150" y="275" width="10" height="8" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<rect x="160" y="275" width="10" height="8" fill="#fff" stroke="none" stroke-width="1.5"/>
+<rect x="170" y="275" width="10" height="8" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<rect x="180" y="275" width="10" height="8" fill="#fff" stroke="none" stroke-width="1.5"/>
+<rect x="130" y="286" width="60" height="4" fill="#ff5a3c" stroke="none" stroke-width="1.5"/>
+<text x="220" y="289" font-size="17.5" fill="#1d2329">красно-белая черта и полоса огня</text>
+<text x="640" y="289" font-size="17.5" fill="#1d2329">палуба не на замках</text>
+<text x="960" y="289" font-size="17.5" fill="#1d2329">любой человек</text>
+<text x="1190" y="289" font-size="17.5" fill="#1d2329">не заходит за черту</text>
+<polyline points="48,303 1752,303" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="331" font-size="20" fill="#c23b2b" font-weight="700">Л3</text>
+<rect x="130" y="317" width="60" height="14" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<text x="160" y="330" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<text x="220" y="331" font-size="17.5" fill="#1d2329">номер балки и ось</text>
+<text x="640" y="331" font-size="17.5" fill="#1d2329">корабль заводят на балки</text>
+<text x="960" y="331" font-size="17.5" fill="#1d2329">машинист дороги</text>
+<text x="1190" y="331" font-size="17.5" fill="#1d2329">ставит раму корабля точно над балкой</text>
+<polyline points="48,345 1752,345" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="373" font-size="20" fill="#c23b2b" font-weight="700">Л4</text>
+<rect x="130" y="353" width="60" height="5.5" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<rect x="130" y="360" width="60" height="5.5" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<rect x="130" y="367" width="60" height="5.5" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<rect x="130" y="374" width="60" height="5.5" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="160" y="372" font-size="14" fill="#1d2329" font-weight="700" text-anchor="middle">500 Т</text>
+<text x="220" y="373" font-size="17.5" fill="#1d2329">500 Т на торце</text>
+<text x="640" y="373" font-size="17.5" fill="#1d2329">набирают вес</text>
+<text x="960" y="373" font-size="17.5" fill="#1d2329">машинист и все вокруг</text>
+<text x="1190" y="373" font-size="17.5" fill="#1d2329">сверяет массу глазами</text>
+<polyline points="48,387 1752,387" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="415" font-size="20" fill="#c23b2b" font-weight="700">Л5</text>
+<rect x="130" y="415" width="60" height="4" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<text x="160" y="411" font-size="18" fill="#1d2329" font-weight="700" text-anchor="middle">Б3-17</text>
+<text x="220" y="415" font-size="17.5" fill="#1d2329">номер ячейки у полки</text>
+<text x="640" y="415" font-size="17.5" fill="#1d2329">корабль стоит в ячейке</text>
+<text x="960" y="415" font-size="17.5" fill="#1d2329">диспетчер</text>
+<text x="1190" y="415" font-size="17.5" fill="#1d2329">видит, чей вес ждёт на полке</text>
+<polyline points="48,429 1752,429" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="457" font-size="20" fill="#c23b2b" font-weight="700">Л6</text>
+<rect x="150" y="435" width="20" height="30" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<rect x="150" y="438" width="20" height="2" fill="#fff" stroke="none" stroke-width="1.5"/>
+<rect x="150" y="445" width="9" height="2" fill="#fff" stroke="none" stroke-width="1.5"/>
+<rect x="150" y="452" width="9" height="2" fill="#fff" stroke="none" stroke-width="1.5"/>
+<rect x="150" y="459" width="9" height="2" fill="#fff" stroke="none" stroke-width="1.5"/>
+<text x="220" y="457" font-size="17.5" fill="#1d2329">деления через 10 м, число через 100</text>
+<text x="640" y="457" font-size="17.5" fill="#1d2329">лифт едет</text>
+<text x="960" y="457" font-size="17.5" fill="#1d2329">мост диспетчера</text>
+<text x="1190" y="457" font-size="17.5" fill="#1d2329">видит, на какой высоте платформа</text>
+<polyline points="48,471 1752,471" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="499" font-size="20" fill="#c23b2b" font-weight="700">Л7</text>
+<rect x="130" y="479" width="10" height="6" fill="#e0a800" stroke="none" stroke-width="1.5"/>
+<rect x="140" y="479" width="10" height="6" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<rect x="150" y="479" width="10" height="6" fill="#e0a800" stroke="none" stroke-width="1.5"/>
+<rect x="160" y="479" width="10" height="6" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<rect x="170" y="479" width="10" height="6" fill="#e0a800" stroke="none" stroke-width="1.5"/>
+<rect x="180" y="479" width="10" height="6" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<circle cx="160" cy="496" r="9" fill="#8d969c" stroke="#1d2329" stroke-width="2"/>
+<text x="220" y="499" font-size="17.5" fill="#1d2329">жёлто-чёрная рама вокруг зубьев</text>
+<text x="640" y="499" font-size="17.5" fill="#1d2329">осмотр на ходу</text>
+<text x="960" y="499" font-size="17.5" fill="#1d2329">механик</text>
+<text x="1190" y="499" font-size="17.5" fill="#1d2329">не суёт руки: затянет</text>
+<polyline points="48,513 1752,513" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="541" font-size="20" fill="#c23b2b" font-weight="700">Л8</text>
+<circle cx="146" cy="534" r="10" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<circle cx="174" cy="534" r="10" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="220" y="541" font-size="17.5" fill="#1d2329">огонь у винта: зелёный сел, красный висит</text>
+<text x="640" y="541" font-size="17.5" fill="#1d2329">платформа встала</text>
+<text x="960" y="541" font-size="17.5" fill="#1d2329">палубный</text>
+<text x="1190" y="541" font-size="17.5" fill="#1d2329">ждёт зелёного, потом идёт</text>
+<polyline points="48,555 1752,555" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="583" font-size="20" fill="#c23b2b" font-weight="700">Л9</text>
+<rect x="142" y="562" width="36" height="28" fill="none" stroke="#2e7d4f" stroke-width="4"/>
+<circle cx="160" cy="568.6" r="2.6" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<rect x="157.1" y="571.7" width="5.7" height="16.3" rx="1" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="220" y="583" font-size="17.5" fill="#1d2329">зелёная клетка с фигурой</text>
+<text x="640" y="583" font-size="17.5" fill="#1d2329">палуба едет</text>
+<text x="960" y="583" font-size="17.5" fill="#1d2329">палубный</text>
+<text x="1190" y="583" font-size="17.5" fill="#1d2329">стоит здесь</text>
+<polyline points="48,597 1752,597" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="625" font-size="20" fill="#c23b2b" font-weight="700">Л10</text>
+<rect x="130" y="607" width="62" height="22" rx="3" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<text x="161" y="623" font-size="13" fill="#fff" font-weight="700" text-anchor="middle">44 000 Т</text>
+<text x="220" y="625" font-size="17.5" fill="#1d2329">ЛИФТ 1 · ДО 44 000 Т</text>
+<text x="640" y="625" font-size="17.5" fill="#1d2329">корабль просит лифт</text>
+<text x="960" y="625" font-size="17.5" fill="#1d2329">диспетчер, пилот</text>
+<text x="1190" y="625" font-size="17.5" fill="#1d2329">не ведёт корабль тяжелее</text>
+<polyline points="48,639 1752,639" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<rect x="48" y="640" width="1704" height="34" fill="#dcd6c8" stroke="none" stroke-width="1.5"/>
+<text x="60" y="664" font-size="21" fill="#1d2329" font-weight="700">Мачта</text>
+<text x="56" y="705" font-size="20" fill="#c23b2b" font-weight="700">М1</text>
+<rect x="130" y="694" width="60" height="8" rx="3" fill="#ffa21f" stroke="none" stroke-width="1.5"/>
+<text x="220" y="705" font-size="17.5" fill="#1d2329">янтарный огонь по кромке</text>
+<text x="640" y="705" font-size="17.5" fill="#1d2329">платформа проходит мимо</text>
+<text x="960" y="705" font-size="17.5" fill="#1d2329">сосед на площадке</text>
+<text x="1190" y="705" font-size="17.5" fill="#1d2329">не высовывается</text>
+<polyline points="48,719 1752,719" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="747" font-size="20" fill="#c23b2b" font-weight="700">М2</text>
+<rect x="130" y="737" width="60" height="5" fill="#8d969c" stroke="none" stroke-width="1.5"/>
+<rect x="130" y="731" width="60" height="3" fill="#e0a800" stroke="none" stroke-width="1.5"/>
+<rect x="130" y="746" width="60" height="3" fill="#e0a800" stroke="none" stroke-width="1.5"/>
+<text x="220" y="747" font-size="17.5" fill="#1d2329">жёлтые полосы вдоль рельсов</text>
+<text x="640" y="747" font-size="17.5" fill="#1d2329">комната съезжает в горловину</text>
+<text x="960" y="747" font-size="17.5" fill="#1d2329">мачтовик</text>
+<text x="1190" y="747" font-size="17.5" fill="#1d2329">сходит с рельсов</text>
+<polyline points="48,761 1752,761" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="789" font-size="20" fill="#c23b2b" font-weight="700">М3</text>
+<rect x="130" y="777" width="10" height="12" fill="#e0a800" stroke="none" stroke-width="1.5"/>
+<rect x="140" y="777" width="10" height="12" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<rect x="150" y="777" width="10" height="12" fill="#e0a800" stroke="none" stroke-width="1.5"/>
+<rect x="160" y="777" width="10" height="12" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<rect x="170" y="777" width="10" height="12" fill="#e0a800" stroke="none" stroke-width="1.5"/>
+<rect x="180" y="777" width="10" height="12" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<text x="220" y="789" font-size="17.5" fill="#1d2329">полосатый край и огонь</text>
+<text x="640" y="789" font-size="17.5" fill="#1d2329">человек идёт с платформы</text>
+<text x="960" y="789" font-size="17.5" fill="#1d2329">пилот</text>
+<text x="1190" y="789" font-size="17.5" fill="#1d2329">ждёт, пока щиток ляжет</text>
+<polyline points="48,803 1752,803" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="831" font-size="20" fill="#c23b2b" font-weight="700">М4</text>
+<rect x="154" y="809" width="12" height="30" fill="#8d969c" stroke="none" stroke-width="1.5"/>
+<rect x="151" y="820" width="18" height="8" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="220" y="831" font-size="17.5" fill="#1d2329">оранжевый хомут через 8 м</text>
+<text x="640" y="831" font-size="17.5" fill="#1d2329">ремонт на стене</text>
+<text x="960" y="831" font-size="17.5" fill="#1d2329">мачтовик</text>
+<text x="1190" y="831" font-size="17.5" fill="#1d2329">не вешает лестницу на рейку</text>
+<polyline points="48,845 1752,845" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="873" font-size="20" fill="#c23b2b" font-weight="700">М5</text>
+<rect x="130" y="857" width="60" height="20" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<rect x="130" y="862" width="60" height="3" fill="#fff" stroke="none" stroke-width="1.5"/>
+<text x="220" y="873" font-size="17.5" fill="#1d2329">белая черта в метре от края</text>
+<text x="640" y="873" font-size="17.5" fill="#1d2329">рядом едет платформа</text>
+<text x="960" y="873" font-size="17.5" fill="#1d2329">сосед</text>
+<text x="1190" y="873" font-size="17.5" fill="#1d2329">стоит за чертой</text>
+<polyline points="48,887 1752,887" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<rect x="48" y="888" width="1704" height="34" fill="#dcd6c8" stroke="none" stroke-width="1.5"/>
+<text x="60" y="912" font-size="21" fill="#1d2329" font-weight="700">Горловина и стена</text>
+<text x="56" y="953" font-size="20" fill="#c23b2b" font-weight="700">Г1</text>
+<rect x="136" y="932" width="48" height="20" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<rect x="130" y="952" width="10" height="7" fill="#e0a800" stroke="none" stroke-width="1.5"/>
+<rect x="140" y="952" width="10" height="7" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<rect x="150" y="952" width="10" height="7" fill="#e0a800" stroke="none" stroke-width="1.5"/>
+<rect x="160" y="952" width="10" height="7" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<rect x="170" y="952" width="10" height="7" fill="#e0a800" stroke="none" stroke-width="1.5"/>
+<rect x="180" y="952" width="10" height="7" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<text x="220" y="953" font-size="17.5" fill="#1d2329">полосатый порог во всю нишу</text>
+<text x="640" y="953" font-size="17.5" fill="#1d2329">щит катится</text>
+<text x="960" y="953" font-size="17.5" fill="#1d2329">мачтовик</text>
+<text x="1190" y="953" font-size="17.5" fill="#1d2329">не стоит в нише</text>
+<polyline points="48,967 1752,967" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="995" font-size="20" fill="#c23b2b" font-weight="700">Г2</text>
+<rect x="130" y="976" width="60" height="24" fill="#c5cacb" stroke="#1d2329" stroke-width="1"/>
+<text x="160" y="996" font-size="22" fill="#1d2329" font-weight="700" text-anchor="middle">3</text>
+<text x="220" y="995" font-size="17.5" fill="#1d2329">жёлтая дорожка створок, номер 3</text>
+<text x="640" y="995" font-size="17.5" fill="#1d2329">пилот закрывает «Дом»</text>
+<text x="960" y="995" font-size="17.5" fill="#1d2329">гость в зале</text>
+<text x="1190" y="995" font-size="17.5" fill="#1d2329">не стоит между створками</text>
+<polyline points="48,1009 1752,1009" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="1037" font-size="20" fill="#c23b2b" font-weight="700">Г3</text>
+<rect x="130" y="1018" width="62" height="24" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<text x="161" y="1037" font-size="19" fill="#fff" font-weight="700" text-anchor="middle">−500</text>
+<text x="220" y="1037" font-size="17.5" fill="#1d2329">−500 на глухом пролёте</text>
+<text x="640" y="1037" font-size="17.5" fill="#1d2329">человек потерялся</text>
+<text x="960" y="1037" font-size="17.5" fill="#1d2329">любой</text>
+<text x="1190" y="1037" font-size="17.5" fill="#1d2329">знает, где он</text>
+<polyline points="48,1051 1752,1051" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="1079" font-size="20" fill="#c23b2b" font-weight="700">Г4</text>
+<rect x="130" y="1060" width="62" height="24" fill="#39444c" stroke="none" stroke-width="1.5"/>
+<text x="161" y="1079" font-size="19" fill="#fff" font-weight="700" text-anchor="middle">53А4</text>
+<text x="220" y="1079" font-size="17.5" fill="#1d2329">53А4 над дверью</text>
+<text x="640" y="1079" font-size="17.5" fill="#1d2329">комната ищет дверь</text>
+<text x="960" y="1079" font-size="17.5" fill="#1d2329">мачтовик, хозяин</text>
+<text x="1190" y="1079" font-size="17.5" fill="#1d2329">сверяет номер</text>
+<polyline points="48,1093 1752,1093" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<rect x="48" y="1094" width="1704" height="34" fill="#dcd6c8" stroke="none" stroke-width="1.5"/>
+<text x="60" y="1118" font-size="21" fill="#1d2329" font-weight="700">Корабль</text>
+<text x="56" y="1159" font-size="20" fill="#c23b2b" font-weight="700">К1</text>
+<circle cx="160" cy="1152" r="10" fill="none" stroke="#c23b2b" stroke-width="6"/>
+<text x="220" y="1159" font-size="17.5" fill="#1d2329">красное кольцо и ГОРЯЧО</text>
+<text x="640" y="1159" font-size="17.5" fill="#1d2329">двигатель горячий</text>
+<text x="960" y="1159" font-size="17.5" fill="#1d2329">техник, палубный</text>
+<text x="1190" y="1159" font-size="17.5" fill="#1d2329">обходит за чертой</text>
+<polyline points="48,1173 1752,1173" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="1201" font-size="20" fill="#c23b2b" font-weight="700">К2</text>
+<polygon points="148,1206 172,1206 160,1184" fill="#c23b2b" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="220" y="1201" font-size="17.5" fill="#1d2329">красный треугольник у сопла</text>
+<text x="640" y="1201" font-size="17.5" fill="#1d2329">корабль под током</text>
+<text x="960" y="1201" font-size="17.5" fill="#1d2329">человек у борта</text>
+<text x="1190" y="1201" font-size="17.5" fill="#1d2329">не стоит напротив: бьёт без предупреждения</text>
+<polyline points="48,1215 1752,1215" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="1243" font-size="20" fill="#c23b2b" font-weight="700">К3</text>
+<rect x="130" y="1229" width="15" height="14" fill="#f0d9d0" stroke="none" stroke-width="1.5"/>
+<rect x="145" y="1229" width="15" height="14" fill="#c98a78" stroke="none" stroke-width="1.5"/>
+<rect x="160" y="1229" width="15" height="14" fill="#8b3d2c" stroke="none" stroke-width="1.5"/>
+<rect x="175" y="1229" width="15" height="14" fill="#4a1a12" stroke="none" stroke-width="1.5"/>
+<text x="220" y="1243" font-size="17.5" fill="#1d2329">полоса краски, что темнеет в тепле</text>
+<text x="640" y="1243" font-size="17.5" fill="#1d2329">час после посадки</text>
+<text x="960" y="1243" font-size="17.5" fill="#1d2329">техник</text>
+<text x="1190" y="1243" font-size="17.5" fill="#1d2329">не трогает рукой</text>
+<polyline points="48,1257 1752,1257" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="1285" font-size="20" fill="#c23b2b" font-weight="700">К4</text>
+<rect x="130" y="1265" width="60" height="27" fill="#8d969c" stroke="none" stroke-width="1.5"/>
+<polygon points="150,1288 170,1288 160,1270" fill="#fff" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="220" y="1285" font-size="17.5" fill="#1d2329">белый треугольник и номер рамы</text>
+<text x="640" y="1285" font-size="17.5" fill="#1d2329">ставят на балки, на домкрат</text>
+<text x="960" y="1285" font-size="17.5" fill="#1d2329">машинист, механик</text>
+<text x="1190" y="1285" font-size="17.5" fill="#1d2329">опирает только здесь</text>
+<polyline points="48,1299 1752,1299" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="1327" font-size="20" fill="#c23b2b" font-weight="700">К5</text>
+<rect x="147" y="1306" width="22" height="28" fill="none" stroke="#2e7d4f" stroke-width="4"/>
+<polyline points="174,1327 184,1320 174,1312" fill="none" stroke="#2e7d4f" stroke-width="3" stroke-linejoin="round" marker-end="url(#apeople)"/>
+<text x="220" y="1327" font-size="17.5" fill="#1d2329">зелёная рамка, стрелка поворота</text>
+<text x="640" y="1327" font-size="17.5" fill="#1d2329">посадка и авария</text>
+<text x="960" y="1327" font-size="17.5" fill="#1d2329">экипаж, спасатель</text>
+<text x="1190" y="1327" font-size="17.5" fill="#1d2329">находит вход и ручку</text>
+<polyline points="48,1341 1752,1341" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="1369" font-size="20" fill="#c23b2b" font-weight="700">К6</text>
+<rect x="138" y="1351" width="44" height="22" fill="none" stroke="#c79a00" stroke-width="3" stroke-dasharray="6 5"/>
+<text x="220" y="1369" font-size="17.5" fill="#1d2329">пунктирная рамка, мелко</text>
+<text x="640" y="1369" font-size="17.5" fill="#1d2329">люк заклинило</text>
+<text x="960" y="1369" font-size="17.5" fill="#1d2329">спасатель</text>
+<text x="1190" y="1369" font-size="17.5" fill="#1d2329">режет здесь: ни труб, ни проводов</text>
+<polyline points="48,1383 1752,1383" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="1411" font-size="20" fill="#c23b2b" font-weight="700">К7</text>
+<circle cx="139" cy="1404" r="5" fill="none" stroke="#e0b400" stroke-width="4"/>
+<circle cx="154" cy="1404" r="5" fill="none" stroke="#4a5259" stroke-width="4"/>
+<circle cx="169" cy="1404" r="5" fill="none" stroke="#2f6db3" stroke-width="4"/>
+<circle cx="184" cy="1404" r="5" fill="none" stroke="#7a4fb5" stroke-width="4"/>
+<text x="220" y="1411" font-size="17.5" fill="#1d2329">кольцо цвета трубы: ток, воздух, вода, топливо</text>
+<text x="640" y="1411" font-size="17.5" fill="#1d2329">заправка</text>
+<text x="960" y="1411" font-size="17.5" fill="#1d2329">техник</text>
+<text x="1190" y="1411" font-size="17.5" fill="#1d2329">не путает шланги</text>
+<polyline points="48,1425 1752,1425" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="1453" font-size="20" fill="#c23b2b" font-weight="700">К8</text>
+<polygon points="130,1457 190,1457 190,1439" fill="#c5cacb" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
+<polyline points="130,1457 190,1439" fill="none" stroke="#e0a800" stroke-width="5" stroke-dasharray="8 6" stroke-linejoin="round"/>
+<text x="220" y="1453" font-size="17.5" fill="#1d2329">полосатый край и огонь</text>
+<text x="640" y="1453" font-size="17.5" fill="#1d2329">рампа ложится</text>
+<text x="960" y="1453" font-size="17.5" fill="#1d2329">любой</text>
+<text x="1190" y="1453" font-size="17.5" fill="#1d2329">отходит на 4 м</text>
+<polyline points="48,1467 1752,1467" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="1495" font-size="20" fill="#c23b2b" font-weight="700">К9</text>
+<rect x="155" y="1473" width="10" height="26" fill="#fff" stroke="#1d2329" stroke-width="1"/>
+<rect x="155" y="1477" width="10" height="5" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<rect x="155" y="1487" width="10" height="5" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<rect x="146" y="1498" width="28" height="4" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<text x="220" y="1495" font-size="17.5" fill="#1d2329">полосатая нога</text>
+<text x="640" y="1495" font-size="17.5" fill="#1d2329">садится, поднимает опоры</text>
+<text x="960" y="1495" font-size="17.5" fill="#1d2329">палубный</text>
+<text x="1190" y="1495" font-size="17.5" fill="#1d2329">не стоит под опорой</text>
+<polyline points="48,1509 1752,1509" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="1537" font-size="20" fill="#c23b2b" font-weight="700">К10</text>
+<rect x="130" y="1531" width="60" height="12" fill="#46606e" stroke="none" stroke-width="1.5"/>
+<rect x="140" y="1526" width="9" height="6" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<rect x="170" y="1518" width="9" height="14" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="220" y="1537" font-size="17.5" fill="#1d2329">штырь: торчит, значит, открыт</text>
+<text x="640" y="1537" font-size="17.5" fill="#1d2329">грузят кассету</text>
+<text x="960" y="1537" font-size="17.5" fill="#1d2329">грузчик</text>
+<text x="1190" y="1537" font-size="17.5" fill="#1d2329">видит, что замок закрыт</text>
+<polyline points="48,1551 1752,1551" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="1579" font-size="20" fill="#c23b2b" font-weight="700">К11</text>
+<text x="162" y="1578" font-size="14" fill="#1d2329" font-weight="700" text-anchor="middle">ВОСТОК-9</text>
+<text x="220" y="1579" font-size="17.5" fill="#1d2329">имя и номер борта у входа и на корме</text>
+<text x="640" y="1579" font-size="17.5" fill="#1d2329">подход, спор, поиск</text>
+<text x="960" y="1579" font-size="17.5" fill="#1d2329">диспетчер, сосед</text>
+<text x="1190" y="1579" font-size="17.5" fill="#1d2329">зовёт по имени</text>
+<polyline points="48,1593 1752,1593" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="56" y="1621" font-size="20" fill="#c23b2b" font-weight="700">К12</text>
+<circle cx="160" cy="1614" r="13" fill="none" stroke="#e0a800" stroke-width="4"/>
+<polyline points="160,1614 170,1614" fill="none" stroke="#1d2329" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="160,1614 165,1622.7" fill="none" stroke="#1d2329" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="160,1614 155,1622.7" fill="none" stroke="#1d2329" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="160,1614 150,1614" fill="none" stroke="#1d2329" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="160,1614 155,1605.3" fill="none" stroke="#1d2329" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="160,1614 165,1605.3" fill="none" stroke="#1d2329" stroke-width="2" stroke-linejoin="round"/>
+<text x="220" y="1621" font-size="17.5" fill="#1d2329">жёлтое кольцо у винта и воздухозаборника</text>
+<text x="640" y="1621" font-size="17.5" fill="#1d2329">взлёт и посадка на винтах</text>
+<text x="960" y="1621" font-size="17.5" fill="#1d2329">человек на паллете</text>
+<text x="1190" y="1621" font-size="17.5" fill="#1d2329">не подходит: сверху затянет, снизу сдует</text>
+<polyline points="48,1635 1752,1635" fill="none" stroke="#dcd6c8" stroke-width="1" stroke-linejoin="round"/>
+<text x="48" y="1670" font-size="20" fill="#6b7178">Цвет: красный запрещает, жёлто-чёрный прижмёт или затянет, зелёный зовёт человека, белый говорит место и число. Огонь горит, только когда что-то движется.</text>
+<text x="48" y="1696.4" font-size="20" fill="#6b7178">Чего на метках нет: что лежит в кассетах, сколько оно стоит и куда летит. Это закрытый паспорт.</text>
+</svg>
