@@ -242,6 +242,8 @@ export function createLaw(R) {
   return {
     cast, jumps, step, press, voices,
     get locked() { return cuffed(); },
+    /** Is there a weapon in his hands? */
+    get armed() { return armed(); },
     get hunted() { return !!patrol()?.yield; },
     levels: (org) => L().wanted?.[org] ?? 0,
     /** What a shop or a garage of this organisation asks the player for something. */

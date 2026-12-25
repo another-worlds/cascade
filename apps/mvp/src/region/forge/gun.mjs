@@ -54,7 +54,7 @@ export function createGun(R) {
   let shown = null, cellY = 0, bore = -0.77, x3 = false;
   function sync() {
     const s = R.st.forge ?? {}, parts = s.gun_parts ?? factory, gun = s.gun ?? {};
-    F.cost = gun.cost ?? 3; F.hold = gun.hold ?? 0; F.zoom = gun.zoom > 1.5 ? gun.zoom : 1;
+    F.cost = gun.cost ?? 1; F.climb = gun.climb ?? 2.6; F.hold = gun.hold ?? 0; F.zoom = gun.zoom > 1.5 ? gun.zoom : 1;
     const key = JSON.stringify(parts);
     if (key === shown) return;
     shown = key;

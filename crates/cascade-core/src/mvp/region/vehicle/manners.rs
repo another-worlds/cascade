@@ -7,6 +7,7 @@
 use super::super::super::World;
 use super::super::super::math::{V3, dist, dot, len, mad};
 use super::super::data::VehicleDef;
+use super::super::net::Phase as Trip;
 use super::{Go, HEAD_ON, P2, wheelbase};
 use serde_json::json;
 use std::f64::consts::PI;
@@ -30,6 +31,10 @@ pub(super) const SHOVE_V: f64 = 1.1;
 /// It has waited so long and sounded the horn before that, seconds: for a
 /// vehicle that somebody has left there, for a wreck.
 const SHOVE_AFTER: [f64; 2] = [34.0, 12.0];
+/// A crossing is so wide round the point where the roads meet, metres.
+const CROSSING: f64 = 24.0;
+/// So deep corners may scrape when there is no other way, metres.
+const SCRAPE: f64 = 0.14;
 /// Backwards it goes at a walk, m/s.
 const BACK_V: f64 = 1.9;
 /// So much must stay free behind it, metres.
@@ -163,6 +168,17 @@ impl World {
         {
             best = Some((gap, None));
         }
+        // The others on foot by the road: a repairman, a driver out of his cab.
+        for p in self
+            .fleet_walkers()
+            .filter(|p| dist(*p, c.pos) < look + 20.0)
+        {
+            if let Some(gap) = see(p, 0.4)
+                && best.is_none_or(|b| gap < b.0)
+            {
+                best = Some((gap, None));
+            }
+        }
         if let Some((gap, j)) = self.fleet_crossed(i, d)
             && best.is_none_or(|b| gap < b.0)
         {
@@ -177,7 +193,8 @@ impl World {
         // see him, but he is in the way.
         let touched = g.touch.filter(|(j, there, own)| {
             let still = |p: P2, q: P2| (p[0] - q[0]).hypot(p[1] - q[1]) < 0.25;
-            g.shoves != Some(*j)
+            g.jam < 40.0
+                && g.shoves != Some(*j)
                 && still(self.fleet_at(*j).0, *there)
                 && still(self.fleet_at(i).0, *own)
         });
@@ -213,7 +230,7 @@ impl World {
 
     /// Does somebody of the world drive a vehicle, though it may stand now: a
     /// truck of the network at a gate, a patrol? It goes on by itself.
-    fn fleet_minded(&self, j: usize) -> bool {
+    pub(crate) fn fleet_minded(&self, j: usize) -> bool {
         let r = &self.region;
         let c = &r.fleet.cars[j];
         let some = Some(j);
@@ -225,7 +242,7 @@ impl World {
         !c.wreck
             && r.fleet.player.is_none_or(|p| p != (j, 0))
             && (c.go.is_some()
-                || r.net.trucks.iter().any(|t| t.car == some)
+                || (r.net.trucks.iter()).any(|t| t.car == some && t.phase != Trip::Lost)
                 || r.net.guests.iter().any(|g| g.car == j)
                 || r.law.patrol.cars.contains(&j)
                 || r.squads
@@ -260,6 +277,150 @@ impl World {
                     near && super::overlap(body, Self::fleet_body(od, at)).is_some()
                 })
         })
+    }
+
+    /// The next point where roads meet on its line, and the metres to the edge
+    /// of that crossing.
+    fn fleet_meets(&self, i: usize, d: &VehicleDef) -> Option<(P2, f64)> {
+        let g = self.region.fleet.cars[i].go.as_ref()?;
+        let bumper = g.at + (d.len - wheelbase(d)) * 0.5;
+        let k = g.s.partition_point(|s| *s < g.at);
+        // Most of the time there is none near.
+        let at = self.fleet_at(i).0;
+        let far = |p: P2, q: P2| (q[0] - p[0]).hypot(q[1] - p[1]);
+        let list = self.region.roads.list.iter();
+        let near: Vec<P2> = list
+            .flat_map(|r| [r.pts[0], r.pts[r.pts.len() - 1]])
+            .map(|q| [q[0], q[1]])
+            .filter(|q| far(at, *q) < 75.0 + CROSSING + d.len)
+            .collect();
+        if near.is_empty() {
+            return None;
+        }
+        let ends = |p: P2| near.iter().copied().find(|q| far(p, *q) < CROSSING);
+        for n in k..g.pts.len() {
+            if g.s[n] > g.at + 75.0 {
+                return None;
+            }
+            if let Some(m) = ends(g.pts[n]) {
+                return Some((m, (g.s[n] - bumper).max(0.0)));
+            }
+        }
+        None
+    }
+
+    /// Where roads meet nobody drives in while somebody is there whose way
+    /// crosses his own: he waits before the crossing. Those who are in it never
+    /// have to wait for each other then.
+    pub(super) fn fleet_crossing(
+        &mut self,
+        i: usize,
+        d: &VehicleDef,
+        ahead: Option<Ahead>,
+    ) -> Option<Ahead> {
+        let at = self.fleet_at(i).0;
+        let far = |a: P2, b: P2| (a[0] - b[0]).hypot(a[1] - b[1]);
+        let zone = self.region.fleet.cars[i].go.as_ref()?.zone;
+        if let Some(m) = zone {
+            if far(at, m) > CROSSING + d.len
+                && let Some(g) = self.region.fleet.cars[i].go.as_mut()
+                && far(
+                    g.pts[g.s.partition_point(|s| *s < g.at).min(g.pts.len() - 1)],
+                    m,
+                ) > CROSSING
+            {
+                g.zone = None;
+            }
+            return ahead;
+        }
+        let Some((m, gap)) = self.fleet_meets(i, d).filter(|_| !self.fleet_hunts(i)) else {
+            return ahead;
+        };
+        let v = self.region.fleet.cars[i].v;
+        if gap > 8.0 + v * v / (2.0 * d.brake * 0.35) {
+            return ahead;
+        }
+        // The stretch of a line that lies in the crossing, from its tail on.
+        let stretch = |k: usize| -> Vec<P2> {
+            let Some(g) = self.region.fleet.cars[k].go.as_ref() else {
+                return Vec::new();
+            };
+            let mut out = vec![self.fleet_at(k).0];
+            let from = g.s.partition_point(|s| *s < g.at);
+            let near = g.pts[from..].iter().take_while(|p| far(**p, at) < 120.0);
+            out.extend(near.filter(|p| far(**p, m) < CROSSING + 6.0));
+            out
+        };
+        let own = stretch(i);
+        let crosses = |k: usize| {
+            let (other, od) = (stretch(k), self.fleet_def(k));
+            let wide = od.map_or(2.6, |x| x.wid) * 0.5 + d.wid * 0.5 + 0.5;
+            own.windows(2).any(|a| {
+                let u = super::unit2([a[1][0] - a[0][0], a[1][1] - a[0][1]]);
+                other.windows(2).any(|b| {
+                    let w = super::unit2([b[1][0] - b[0][0], b[1][1] - b[0][1]]);
+                    let same = u[0] * w[0] + u[1] * w[1] > 0.75;
+                    !same && (off(a[1], b[0], b[1]) < wide || off(b[1], a[0], a[1]) < wide)
+                })
+            })
+        };
+        let cars = &self.region.fleet.cars;
+        let who = (cars.iter().enumerate())
+            .filter(|(k, o)| *k != i && !o.hidden && dist(o.pos, cars[i].pos) < 130.0)
+            .filter(|(k, o)| {
+                let inside = far(self.fleet_at(*k).0, m) < CROSSING + 2.0;
+                let g = o.go.as_ref();
+                g.is_some_and(|g| !g.hold && (inside || g.zone == Some(m)))
+            })
+            .find(|(k, _)| crosses(*k))
+            .map(|x| x.0);
+        let Some(j) = who else {
+            if let Some(g) = self.region.fleet.cars[i].go.as_mut() {
+                g.zone = Some(m);
+            }
+            return ahead;
+        };
+        // In it already, without having asked: it has to get out.
+        if gap <= 0.0 && far(at, m) < CROSSING - 4.0 {
+            return ahead;
+        }
+        let waits = Ahead {
+            gap,
+            stop: 1.0,
+            who: Some(j),
+            asks: false,
+        };
+        match ahead {
+            Some(a) if a.gap - a.stop <= gap - 1.0 => Some(a),
+            _ => Some(waits),
+        }
+    }
+
+    /// It stands on the shoulder: is anybody between it and its lane, on foot or
+    /// in a vehicle, along its side or right before that?
+    pub(super) fn fleet_beside(&self, i: usize, d: &VehicleDef) -> bool {
+        let c = &self.region.fleet.cars[i];
+        if c.go.as_ref().is_none_or(|g| g.aside < 0.4) {
+            return false;
+        }
+        let strip = |p: V3, r: f64| {
+            let l = c.to_local(p);
+            let side = -l[0] - d.wid * 0.5 - r;
+            side > -0.4 && side < 3.0 && l[2].abs() < d.len * 0.5 + r + 4.0 && l[1].abs() < 4.0
+        };
+        let foot = self
+            .region
+            .person
+            .eyes
+            .filter(|_| self.fleet_feet().is_some());
+        foot.is_some_and(|e| strip(mad(e, c.up(), -1.6), 0.4))
+            || self.fleet_walkers().any(|p| strip(p, 0.4))
+            || (self.region.fleet.cars.iter().enumerate()).any(|(j, o)| {
+                j != i && !o.hidden && o.v.abs() < 0.5 && dist(o.pos, c.pos) < 24.0 && {
+                    let (row, n, r) = self.fleet_row(j);
+                    row[..n].iter().any(|p| strip(*p, r))
+                }
+            })
     }
 
     /// Is there somebody in its way whom nobody drives, for long, and no way
@@ -350,6 +511,10 @@ impl World {
     pub(super) fn fleet_deeper(&self, i: usize, d: &VehicleDef, to: (P2, f64)) -> Option<usize> {
         let cars = &self.region.fleet.cars;
         let from = self.fleet_at(i);
+        // Two that have stood side by side for long, corner at corner: they may
+        // scrape past each other by a palm.
+        let jam = cars[i].go.as_ref().map_or(0.0, |g| g.jam);
+        let palm = |j: usize| jam > 40.0 && self.fleet_minded(j) && cars[j].v.abs() < 0.1;
         (cars.iter().enumerate()).position(|(j, o)| {
             // Over the ground, not through the air: a road may be steep.
             if j == i || o.hidden || dist(o.pos, cars[i].pos) > 60.0 {
@@ -364,7 +529,32 @@ impl World {
             let other = Self::fleet_body(od, there);
             let deep = |p| super::overlap(Self::fleet_body(d, p), other).map_or(0.0, |x| x.1);
             let now = deep(to);
-            now > 0.004 && now > deep(from) + 1e-4
+            let least = if palm(j) { SCRAPE } else { 0.004 };
+            now > least && now > deep(from) + 1e-4
+        })
+    }
+
+    /// Two nose to nose in one lane: the way past the other one, to the right of
+    /// him if nobody is there, else to the left.
+    fn fleet_past(&self, i: usize, ring: &[usize]) -> Option<Round> {
+        let &[a, b] = ring else { return None };
+        let j = if a == i { b } else { a };
+        let cars = &self.region.fleet.cars;
+        if (a != i && b != i) || dot(cars[i].fwd(), cars[j].fwd()) > -0.5 {
+            return None;
+        }
+        let (d, od) = (self.fleet_def(i)?, self.fleet_def(j)?);
+        let g = cars[i].go.as_ref()?;
+        let (s, lat, _) = along(g, self.fleet_at(j).0, g.at - 6.0, g.at + 40.0)?;
+        let need = (d.wid + od.wid) * 0.5 + CLEAR + 0.2;
+        let until = s + (od.len + d.len + wheelbase(d)) * 0.5 + 2.0;
+        let side = [lat + need, lat - need]
+            .into_iter()
+            .find(|x| x.abs() < 5.5 && self.fleet_side_free((i, j), d, *x, until))?;
+        Some(Round {
+            who: j,
+            side,
+            until,
         })
     }
 
@@ -394,8 +584,8 @@ impl World {
 
     /// Those who drive themselves and wait for each other in a ring: the one of
     /// the highest number that has room behind it backs up and lets the others
-    /// go. When nobody in the ring has room, those who have queued up behind it
-    /// back up, the last one first. A queue without a ring just waits.
+    /// go. When nobody in the ring has room enough, everybody gives what he has,
+    /// those who have queued up behind it too. A queue without a ring just waits.
     pub(super) fn fleet_parts(&mut self, i: usize) {
         if self.fleet_wider(i) {
             return;
@@ -426,17 +616,25 @@ impl World {
             (more > 1.2).then_some(more)
         };
         let ring = &chain[from..];
-        let first = ring.iter().filter(|k| room(**k).is_some()).max();
-        let mine = match first {
+        let wide = |k: &&usize| room(**k).is_some_and(|m| m > 5.0);
+        let mine = match ring.iter().filter(wide).max() {
             Some(k) => *k == i,
-            None => !ring.contains(&i),
+            // Nobody has room enough: everybody in turn gives what he has, the
+            // ones behind first, until somebody has.
+            None => {
+                let jam = cars[i].go.as_ref().map_or(0.0, |g| g.jam.max(g.blocked));
+                jam > 6.0 + (i % 6) as f64 * 2.5
+            }
         };
         let Some(more) = room(i).filter(|_| mine) else {
             return;
         };
-        self.fleet_back_up(i, more, None);
+        let past = self.fleet_past(i, ring);
+        self.fleet_back_up(i, more, past);
         if let Some(g) = self.region.fleet.cars[i].go.as_mut() {
-            (g.gives, g.jam) = (9.0, 0.0);
+            // Who goes round him at once need not wait for him.
+            let gives = if past.is_some() { 1.0 } else { 9.0 };
+            (g.gives, g.jam) = (gives + (i % 4) as f64 * 2.0, 0.0);
         }
     }
 
@@ -509,6 +707,15 @@ impl World {
             *p = mad(o.pos, f, t);
         }
         (row, n, w * 0.5)
+    }
+
+    /// Those of the world who are on foot on the roads and still stand.
+    fn fleet_walkers(&self) -> impl Iterator<Item = V3> + '_ {
+        let r = &self.region;
+        let calls = r.calls.list.iter().filter_map(|c| c.man.as_ref());
+        let out = r.oust.men.iter().map(|o| &o.man);
+        let all = calls.chain(out).chain(r.aid.man.as_ref());
+        all.filter(|m| m.act != "down").map(|m| m.pos)
     }
 
     /// Where the player stands on foot, in the district.
@@ -810,6 +1017,16 @@ impl World {
         c.last_a -= c.last_a * (dt * 5.0).min(1.0);
         c.braking = c.v.abs() < 0.05;
         let mid = [at[0] - yaw.sin() * ds, at[1] - yaw.cos() * ds];
+        if ds < 0.0 && self.fleet_deeper(i, d, (mid, yaw)).is_some() {
+            // A corner of it would touch somebody: that is all the room.
+            let c = &mut self.region.fleet.cars[i];
+            c.v = 0.0;
+            if let Some(g) = c.go.as_mut() {
+                (g.at, g.back, g.blocked) = (more, 0.0, 0.0);
+            }
+            self.fleet_stand(i, d, (at, yaw, 0.0), 0.0, near, dt);
+            return true;
+        }
         self.fleet_stand(i, d, (mid, yaw, 0.0), ds, near, dt);
         true
     }

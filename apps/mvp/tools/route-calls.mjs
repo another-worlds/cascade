@@ -27,11 +27,13 @@ const PARTS = {
     p.wait(1);
     p.button('garage_jobs', '«Вол» встал'); p.button('garage_jobs', 'Взять');
     p.must('наряд взят с доски гаража', job(p)?.status === 'taken', job(p));
-    told(p, 'кейса нет', /Взять диагностический кейс/);
+    if (!p.R.st.vehicles.some((v) => v.mine)) told(p, 'кейса нет', /Взять диагностический кейс/);
     // A rover of the garage: its case lies in the cab.
-    p.goTo([12.7, -1.3], {near: 0.4}); const cash = p.money(), at = p.R.screens.pointOf('garage_desk', 'rent:v_rover1');
-    p.must('на стойке есть вездеход', !!at, p.R.screens.buttons('garage_desk')); p.look(at); p.press('KeyE'); p.wait(0.6);
-    p.must('вездеход взят', p.money() < cash, p.visor().join(' / '));
+    if (!p.R.st.vehicles.find((v) => v.id === 'v_rover1').rented) {
+      p.goTo([12.7, -1.3], {near: 0.4}); const cash = p.money(), at = p.R.screens.pointOf('garage_desk', 'rent:v_rover1');
+      p.must('на стойке есть вездеход', !!at, p.R.screens.buttons('garage_desk')); p.look(at); p.press('KeyE'); p.wait(0.6);
+      p.must('вездеход взят', p.money() < cash, p.visor().join(' / '));
+    }
     told(p, 'кейс есть, запасные не те', /Взять в кейс запасные для Б-11/);
     caseOut(p, 'v_rover1');
     // By one, then the rest of the machine at once.

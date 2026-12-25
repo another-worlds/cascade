@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import {add, sub, mad, dist, norm, len, qrot} from '../game/math.mjs';
 import {MODE} from '../game/frames.mjs';
+import {createClimb} from '../game/climb.mjs';
 import {glowSprite} from '../outpost.mjs';
 import {model, glowing} from '../models.mjs';
 
@@ -242,12 +243,13 @@ export function createFight(W) {
     return r;
   }
   let dryUntil = -1e9;
+  const climb = createClimb(g);
   function tryFire(charged = false) {
     const fi = F.data?.fighter;
     if (!fi || !F.carbine || F.draw < 0.8 || F.reloadAnim > 0) return null;
     const now = game.ship.t;
     if (now + 1e-6 < fi.next_shot) return null;
-    if (fi.battery < (F.cost ?? 3)) {
+    if (fi.battery < (F.cost ?? 1)) {
       if (g.t > dryUntil) { W.toast('Батарея пуста', fi.spares > 0 ? 'R — перезарядка' : 'запасных батарей нет'); W.sfx?.('dry', {gain: 0.6}); dryUntil = g.t + 0.6; }
       return null;
     }
@@ -260,7 +262,7 @@ export function createFight(W) {
     if (!r.ok) { F.refused++; return r; }
     F.shots++;
     F.lastShotT = g.t;
-    F.recoil = 1;
+    F.recoil = 1; climb.kick(F.climb ?? 2.6);
     cb.flash.visible = true;
     // The bolt leaves the drawn muzzle and flies to where the core says it hit.
     const muzzleSys = add(eye, qrotTHREE(cam.q, add(carbinePose(), F.muzzle ?? cb.muzzle)));
@@ -270,7 +272,7 @@ export function createFight(W) {
     W.impacts?.shot(r, d / BOLT_VIS); // sparks, dust and the mark (cockpit/impacts.mjs)
     F.log.push({t: +g.t.toFixed(2), hit: r.hit ?? null, d: +r.distance_m.toFixed(1), battery: r.battery});
     if (F.log.length > 200) F.log.shift();
-    W.sfx?.('carbine', {gain: 0.8});
+    W.sfx?.('carbine', {gain: F.hold > 0 ? 0.8 : 0.6});
     return r;
   }
   function qrotTHREE(q, v) {
@@ -333,6 +335,7 @@ export function createFight(W) {
     const aimWant = F.carbine && g.keys.has('Mouse2') && F.reloadAnim === 0 ? 1 : 0;
     F.aim += Math.max(-dt * 6, Math.min(dt * 6, aimWant - F.aim));
     F.recoil = Math.max(0, F.recoil - dt * 9);
+    if (F.carbine && !g.seated) climb.step(dt); else climb.reset();
     if (g.t - F.lastShotT > 0.05) cb.flash.visible = false;
     vignetteK = Math.max(0, vignetteK - dt * 2.2);
     animate(dt);

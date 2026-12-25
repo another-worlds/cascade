@@ -92,6 +92,8 @@ pub struct Go {
     pub gives: f64,
     /// Who is in its way now, by fleet number.
     pub by: Option<usize>,
+    /// Where roads meet, the crossing it has entered (its middle).
+    pub zone: Option<[f64; 2]>,
     /// Whose body it has touched with a corner, where that one stood then and
     /// where it stood itself: he is in its way as long as both stand there.
     pub touch: Option<(usize, [f64; 2], [f64; 2])>,
@@ -1376,6 +1378,7 @@ impl World {
         }
         let wb = wheelbase(&d);
         let ahead = self.fleet_way(i, &d, near);
+        let ahead = self.fleet_crossing(i, &d, ahead);
         let head_on = self.fleet_head_on(i, &d);
         let round = match self.fleet_round(i, &d, ahead) {
             // Too near to go round: first it backs up.
@@ -1392,6 +1395,7 @@ impl World {
             return;
         }
         self.fleet_may_shove(i, ahead);
+        let beside = self.fleet_beside(i, &d);
         let lets = self.fleet_lets(i);
         let able = self.fleet_able(i);
         let push = self.region.fleet.cars[i].v / d.road.max(1.0);
@@ -1468,10 +1472,16 @@ impl World {
         if g.shoves.is_some() {
             want = want.min(manners::SHOVE_V);
         }
+        if beside && !g.hold && g.round.is_none() && g.aside > room {
+            // From the shoulder back into the lane, but past him first.
+            room = g.aside;
+            want = want.min(3.0);
+        }
         if g.round.is_some() || g.aside.abs() > SHOULDER || (g.off > 0.0 && g.hold) {
             step = c.v.max(0.0) * dt * manners::DRIFT;
             back = step;
         }
+        let aside = g.aside;
         g.aside += (room - g.aside).clamp(-back, step);
         let before = c.v;
         c.v = if want > c.v {
@@ -1516,7 +1526,8 @@ impl World {
         let turn = wrap(yaw2 - yaw);
         let wants = want > 0.3;
         // Never a step into the body of another one.
-        if ds > 0.0
+        let moved = ds > 0.0 || (mid[0] - at[0]).hypot(mid[1] - at[1]) > 1e-3;
+        if moved
             && let Some(who) = self.fleet_deeper(i, &d, (mid, yaw2))
             && !self.fleet_shove(i, who, &d, (mid, yaw2))
         {
@@ -1525,7 +1536,7 @@ impl World {
             c.v = 0.0;
             c.braking = true;
             if let Some(g) = c.go.as_mut() {
-                g.at -= ds;
+                (g.at, g.aside) = (g.at - ds, aside);
                 g.jam += dt;
                 g.by = Some(who);
                 g.touch = Some((who, there, at));

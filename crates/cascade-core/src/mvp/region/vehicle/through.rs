@@ -177,12 +177,14 @@ fn nobody_drives_through_anybody() {
 }
 
 #[test]
-#[ignore = "eight worlds, a minute: by hand after a change of the manners"]
-fn nobody_in_eight_worlds() {
+#[ignore = "a dozen worlds, two minutes: by hand after a change of the manners"]
+fn nobody_in_a_dozen_worlds() {
     let gate = Some([2380.0, 2090.0]);
-    for (seed, place) in (1..=8).map(|s| (s, if s % 2 == 0 { gate } else { None })) {
+    for (seed, place) in (1..=12).map(|s| (s, if s % 2 == 0 { gate } else { None })) {
         let l = hour(seed, place, 3600.0);
         eprintln!("{seed}: {} trips, jams {:#?}", l.trips, l.jams);
+        assert!(l.jams.first().is_none_or(|j| j.0 < 240.0), "{:#?}", l.jams);
+        assert!(l.trips >= 36, "{seed}: {} trips", l.trips);
         assert!(l.pairs.is_empty(), "{seed}: {:#?}", l.pairs);
     }
 }

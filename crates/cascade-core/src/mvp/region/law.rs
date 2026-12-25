@@ -880,6 +880,8 @@ impl World {
         }
         // Cameras, the people of the first places, who is on duty (watch.rs).
         out.extend(self.watch_eyes(at, max));
+        let foot = self.oust_eyes().into_iter().map(|w| (dist(w.pos, at), w));
+        out.extend(foot.filter(|x| x.0 <= max));
         let scared = &self.region.law.scared;
         out.retain(|(_, w)| scared.get(&w.id).is_none_or(|t| *t < self.t));
         out.sort_by(|a, b| a.0.total_cmp(&b.0));

@@ -47,6 +47,7 @@ export function createCalls(R) {
     jumps: [
       {id: 'call_board', label: 'Поломка на дороге: наряд на доске гаража', stage: 'board', at: {place: 'garage', x: -10.5, z: -6.6, look: [-10.5, 1.45, -8.95]}},
       {id: 'call_road', label: 'Поломка на дороге: «Вол» встал, кейс в вездеходе', stage: 'road', at: beside},
+      {id: 'truck_stands', label: 'Чужой «Вол» стоит: выгнать водителя, вынуть деталь', stage: 'stands', at: beside},
       {id: 'call_wrong', label: 'Поломка на дороге: в кейсе не те запасные', stage: 'wrong', at: beside},
     ].map((j) => ({group: 'roads', scenario: 'calls', after: () => R.refresh(), ...j})),
   };

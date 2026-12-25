@@ -32,7 +32,7 @@ import {containers, FAR} from './net/crates.mjs';
 addCarSounds(VOICES, SHOTS);
 
 const S = 24;
-export const FLAG = {engine: 1, lights: 2, braking: 4, wreck: 8, mine: 16, road: 32, siren: 64, locked: 128, slip: 256, hidden: 512, air: 1024, horn: 2048};
+export const FLAG = {engine: 1, lights: 2, braking: 4, wreck: 8, mine: 16, road: 32, siren: 64, locked: 128, slip: 256, hidden: 512, air: 1024, horn: 2048, dark: 4096, hot: 8192, hand: 16384};
 const SHOW = 9000;
 const smooth = (k) => k * k * (3 - 2 * k);
 const tq = (q) => new THREE.Quaternion(q[1], q[2], q[3], q[0]);
@@ -416,6 +416,10 @@ export function createVehicles(R) {
     if (codes.wheel && Object.entries(P).some(([k, v]) => k.startsWith('wheel') && v < 25)) ill.push(codes.wheel);
     warn.push(...ill.map((q) => `${q.code} · ${q.sign}`));
     if (ill.length) warn.push(ill.length > 1 ? ill[0].drive : `${ill[0].code} · ${ill[0].drive}`);
+    // What it cannot do now, whatever the reason: a unit is out, the current is off (region/vehicle/able.rs).
+    if (s.dead) warn.unshift(`Не едет: ${{battery: 'нет тока', motor: 'нет тяги', steer: 'нет руля', wheel: 'два колеса без тяги'}[s.dead] ?? s.dead}`);
+    else if (has(c, FLAG.hot)) warn.unshift((s.temp ?? 0) >= 99 || c.wasHot ? 'Перегрев: тяга снижена, дайте остыть' : 'Мотор греется: сбавьте ход');
+    c.wasHot = has(c, FLAG.hot) && ((s.temp ?? 0) >= 99 || c.wasHot);
     if (R.vehicles_warn) warn.push(...R.vehicles_warn(c, s));
     const good = gone ? `${gone.code} снят · ${gone.name}: норма` : '', note = R.cabin?.note(c) ?? '';
     const goods = data.goods, items = R.W.st.items ?? [];
@@ -425,7 +429,7 @@ export function createVehicles(R) {
       speed: c.v, limit: limitOf(c), energy: s.energy, hull: 100 * s.hull / s.hull_max, parts: P,
       throttle: Math.abs(input[0]), brake: input[0] < 0 && c.v > 0.8 ? 1 : input[2], reverse: c.v < -0.3, handbrake: input[6] > 0.5, lights: has(c, FLAG.lights), engine: has(c, FLAG.engine),
       pitch: Math.asin(clamp(dot(f, up), -1, 1)), roll: Math.asin(clamp(dot(r, up), -1, 1)), heading,
-      road: here && here.edge < 2 ? here.road.name : has(c, FLAG.road) ? yard(s) : '', cargo, cargo_t: (s.load_g ?? 0) / 1e6, temp: 34 + 30 * (s.heat ?? 0) + Math.abs(c.v) * 0.8 + (100 - (P.cooler ?? 100)) * 0.5,
+      road: here && here.edge < 2 ? here.road.name : has(c, FLAG.road) ? yard(s) : '', cargo, cargo_t: (s.load_g ?? 0) / 1e6, temp: 36 + 0.86 * (s.temp ?? 0) + Math.abs(c.v) * 0.25, dark: has(c, FLAG.dark), hand: has(c, FLAG.hand),
       dest: guide ? {name: guide.name, dist: guide.dist, turn: bearing(c, guide, s)} : null,
       turret: c.def.turret ? {heat: s.heat ?? 0, target: R.squads?.aimAt?.(c) ?? null} : null, warn, good, note, t: g.t, page: R.cabin?.page(c, P) ?? null, hot: R.cabin?.hot(c) ?? null,
     });
@@ -475,6 +479,12 @@ export function createVehicles(R) {
         R.dust.emit({p: toSys(c, p), v: add(add(c.vel.map((x) => x * 0.45), back.map((x) => x * dir * v * 0.12)), up.map((x) => x * (0.35 + v * 0.10) * k)), spread: 0.25 + v * 0.035, size: (road ? 0.16 : 0.3) + v * 0.012, life: 0.9 + v * 0.07});
       }
     }
+    // It boils: steam where the cooler sits.
+    if (has(c, FLAG.hot) && !has(c, FLAG.wreck) && c.d < 160) {
+      c.steamT = (c.steamT ?? 0) + dt * 9;
+      const at = self.partPoint(c.id, 'cooler')?.pos ?? toSys(c, c.m.anchors.smoke);
+      while (c.steamT > 1) { c.steamT -= 1; const up = qrot(c.q, [0, 1, 0]); R.dust.emit({p: at, v: add(c.vel.map((x) => x * 0.7), up.map((x) => x * 1.3)), spread: 0.35, size: 0.2, life: 1.5, kind: 'steam'}); }
+    }
     const hurt = 1 - c.hull;
     if (hurt > 0.55 || has(c, FLAG.wreck)) {
       c.smokeT = (c.smokeT ?? 0) + dt * (has(c, FLAG.wreck) ? 9 : 16 * (hurt - 0.45));
@@ -498,7 +508,7 @@ export function createVehicles(R) {
       if (c.d < 400) wheels(c);
       doors(c, dt);
       if (c.m.turret) { c.m.turret.yaw.rotation.y = c.turret[0]; c.m.turret.pitch.rotation.x = c.turret[1]; }
-      const s = c.auto = !!st(c.id)?.auto;
+      const auto = c.auto = !!st(c.id)?.auto, s = auto && !has(c, FLAG.dark) && !st(c.id)?.dead; // its own battery is out: no light, no sound
       const wreck = has(c, FLAG.wreck);
       c.m.lamps.head(has(c, FLAG.lights) && !wreck); c.m.lamps.tail((has(c, FLAG.lights) || has(c, FLAG.engine)) && !wreck);
       c.m.lamps.brake(has(c, FLAG.braking) && (has(c, FLAG.engine) || s) && !wreck);
@@ -507,7 +517,7 @@ export function createVehicles(R) {
       if (back && (c.kind === 'truck' || c.kind === 'apc') && c.d < 70 && (g.t >= (c.beeps ?? 0) || c.beeps > g.t + 2)) {
         c.beeps = g.t + 0.95; const own = me?.i === c.idx; R.sfx('carBack', own ? {gain: 0.16, own} : {gain: 0.34, at: c.pos});
       }
-      c.m.lamps.beacon((has(c, FLAG.siren) || (s && c.kind === 'truck')) && !wreck);
+      c.m.lamps.beacon((has(c, FLAG.siren) || (s && c.kind === 'truck')) && !has(c, FLAG.dark) && !wreck);
       c.m.engine((has(c, FLAG.engine) || s) && !wreck);
       // At the wheel: the player's own legs, or a driver.
       c.m.crew?.(me?.i === c.idx && me.seat === 0 ? (g.anim ? 0 : 2) : c.driver === 1 && !manned.has(c.idx) ? 1 : 0);
@@ -532,6 +542,7 @@ export function createVehicles(R) {
       drop();
       if (g.frame === frame) { const f = R.ground.want(feet) ?? R.ground.lay(feet); g.frame = f; g.body.pos = f.toLocal(feet); g.body.pos[1] = Math.max(g.body.pos[1], f.ground?.(g.body.pos[0], g.body.pos[2]) ?? g.body.pos[1]) + 0.02; g.body.vel = [0, 0, 0]; }
     }
+    for (const c of cars) if (c?.shuts && (g.t > c.shuts[1] || g.t < c.shuts[1] - 9)) { c.want[c.shuts[0]] = 0; c.shuts = null; }
     for (const c of cars) if (c && c.d < 260) dust(c, dt);
     R.dust.step(dt);
   }
@@ -570,9 +581,21 @@ export function createVehicles(R) {
     const h = doorAt();
     if (!h || R.diag?.nearer?.(h)) return false;
     if (R.hands?.full) { R.toast('Руки заняты', 'X — поставить, или в кузов'); return true; }
+    if (driven(h) && !R.squads?.mates(h.c.id)) {
+      const c = h.c, at = game.eyeWorld();
+      return R.hold(`oust:${c.id}`, R.law?.armed ? 0.35 : 0.9, () => {
+        const r = R.act('vehicle_oust', {car: c.id, armed: !!R.law?.armed}, at, 3);
+        if (!r.ok) return;
+        const d = doorOf(c, h.seat); if (d) c.want[d] = 1;
+        R.sfx('carDoor', {gain: 0.6, at: c.pos}); R.refresh(); if (d) c.shuts = [d, g.t + 2.6];
+      }, {tap: () => R.toast('За рулём водитель', 'держите E, чтобы выгнать'), keep: () => { const n = doorAt(); return n?.c === c && n.seat === h.seat; }});
+    }
     enter(h.c, h.seat);
     return true;
   }
+  /** Somebody of the world sits at this wheel; one with a weapon does not get out. */
+  const driven = (h) => h.c.def.seats[h.seat].id === 'driver' && h.c.driver === 1 && !has(h.c, FLAG.wreck);
+  const armedCrew = (c, s) => ['garrison', 'raiders', 'prison'].includes(s?.owner) || manned.has(c.idx);
   function prompt() {
     if (me) {
       if (g.anim) return null;
@@ -593,12 +616,13 @@ export function createVehicles(R) {
     if (!s || s.wreck) return [`${h.c.def.name}: разбит`, ''];
     // The convoy's soldier makes room for the player, nobody else does.
     const mate = s.seats[h.seat] && R.squads?.mates(h.c.id) ? s.seats[h.seat] : '';
+    if (!mate && driven(h)) return armedCrew(h.c, s) ? ['За рулём вооружённый', 'из кабины он не выйдет'] : Math.abs(h.c.v) > 1 ? [`${h.c.def.short}: за рулём водитель`, 'дождитесь, пока остановится'] : ['E держать — выгнать водителя', R.law?.armed ? 'под оружием выйдет сразу · это угроза, он расскажет' : 'вытащить руками · это нападение, он вызовет патруль'];
     if (s.seats[h.seat] && !mate) return [`${h.c.def.short}: место занято`, ''];
     // The car that brought a prisoner is shut: nothing to offer.
     if (s.locked && !mine && R.st.law?.status === 'prison' && s.owner !== 'prison') return null;
     if (s.locked && !mine) return [`${h.c.def.name}: заперт`, s.id === R.st.helper?.car && R.st.helper.step === 'take' ? 'ключ у механика, она рядом' : s.owner === 'garage' ? 'аренда — у стойки гаража' : s.owner === 'prison' ? 'откроет пропуск караула' : 'чужая машина'];
     // A truck that broke down (region/calls.rs): its driver stands by it.
-    if (seat.id === 'driver' && (R.st.calls?.men ?? []).some((m) => m.car === h.c.id)) return [`${h.c.def.name}: не заводится`, 'водитель рядом, ждёт починки'];
+    if (seat.id === 'driver' && (R.st.calls?.men ?? []).some((m) => m.car === h.c.id && m.status !== 'out')) return [`${h.c.def.name}: не заводится`, 'водитель рядом, ждёт починки'];
     // Another's wheel: the crime is named before it is done (law.rs, `car_theft`).
     if (seat.id === 'driver' && !mine && !['player', 'raiders', ''].includes(s.owner ?? '')) return [`E — угнать чужой ${{rover: 'вездеход', truck: 'грузовик', apc: 'броневик', buggy: 'багги'}[h.c.kind] ?? 'вездеход'}`, ['prison', 'escaped'].includes(R.st.law?.status) ? 'караул услышит мотор' : 'увидят — патруль и срок на каторге «Тишина»'];
     return [`E — ${seatName[seat.id] ?? 'сесть'}`, mate ? `${mate} уступит место` : `${h.c.def.name} · заряд ${Math.round(s.energy)} %`];

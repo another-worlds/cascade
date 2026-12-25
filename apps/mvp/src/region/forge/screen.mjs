@@ -24,7 +24,7 @@ export function numbersOf(data, kind, parts) {
 }
 /** What a screen says of a weapon: [short name, value, digits, unit, is less better]. */
 const SAY = [
-  ['дальность', (n) => n.range, 0, ' м', 0], ['разброс', (n) => (n.spread + (n.cone ?? 0)) * 5.52, 1, ' см', 1], ['выстрел', (n) => n.every, 2, ' с', 1], ['урон', (n) => Math.max(n.damage, n.charge_dmg) * (n.pellets ?? 1), 0, '', 0],
+  ['дальность', (n) => n.range, 0, ' м', 0], ['разброс', (n) => (n.spread + (n.cone ?? 0)) * 5.52, 1, ' см', 1], ['темп', (n) => 60 / n.every, 0, ' в мин', 0], ['урон', (n) => Math.max(n.damage, n.charge_dmg) * (n.pellets ?? 1), 0, '', 0],
   ['в ячейке', (n) => Math.floor(Math.floor(n.battery) / Math.max(1, n.cost)), 0, '', 0], ['слышно за', (n) => n.heard, 0, ' м', 1], ['вскинуть', (n) => n.draw, 2, ' с', 1],
 ];
 /** What changes most between two sets of numbers: «дальность 40 → 53 м · …». */

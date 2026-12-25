@@ -12,6 +12,7 @@ import {PUMP, foreEnd} from '../forge/long.mjs';
 import {holdOf, grip, handQ, PALM_Y} from '../hands/rig.mjs';
 import {LONG, LIE, inFist} from './shapes.mjs';
 import {glowSprite} from '../../outpost.mjs';
+import {createClimb} from '../../game/climb.mjs';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), ONE = V(1, 1, 1), X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
 const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ease = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
@@ -69,6 +70,7 @@ export function createHeld(R) {
   const near = makeScope('arms:scope3', (bar, red) => { for (const s of [-1, 1]) bar(0.05, 0.0004, s * 0.045, 0); bar(0.0004, 0.05, 0, -0.045); bar(0.009, 0.0004, 0, -0.012); bar(0.006, 0.0004, 0, -0.022); bar(0.0011, 0.0011, 0, 0, red); });
   R.view.scene.add(far, near);
 
+  const climb = createClimb(g);
   const S = {kind: null, id: null, aim: 0, up: 0, run: 0, kick: 0, charge: 0, shot: -1e9, pump: 0, reload: 0, dry: -1e9, since: 0, left: null, fired: 0, owed: 0, climb: 0, pitch: 0, trigger: false, out: false, x: 0, said: -1e9};
   const held = () => { const h = R.hands.held?.(); return h && KIND[h.kind] && !R.W.tool && !R.gunkit?.odd?.(h) ? h : null; };
   const entry = (k) => R.st.arms?.guns?.[k] ?? null;
@@ -126,7 +128,7 @@ export function createHeld(R) {
     const r = JSON.parse(R.core.act(JSON.stringify(a)));
     R.log.push({t: +g.t.toFixed(2), kind: 'carbine_fire', ok: !!r.ok, reason: r.reason ?? null, d: null, reach: 40}); if (R.log.length > 3000) R.log.shift();
     if (!r.ok) { if (r.reason) say(r.reason[0].toUpperCase() + r.reason.slice(1)); return false; }
-    S.left = r.battery; S.shot = g.t; S.kick = 1; S.fired++; S.climb += (n.climb ?? 0) / 1000; S.owed += (n.climb ?? 0) / 1000;
+    S.left = r.battery; S.shot = g.t; S.kick = 1; S.fired++; climb.kick(n.climb);
     if (S.kind === 'shotgun') S.pump = 1e-3;
     R.sfx(K.sound, {gain: S.kind === 'smg' ? 0.55 : 0.85, quiet: (n.heard ?? 60) < 30});
     h.group.updateWorldMatrix(true, false);
@@ -182,16 +184,6 @@ export function createHeld(R) {
     void dt;
   }
 
-  // ---- the climb of the look, and its way back
-  function look(dt) {
-    const b = g.body, moved = b.pitch - S.pitch;
-    if (S.owed > 0 && moved < 0) S.owed = Math.max(0, S.owed + moved); // the player holds it down himself
-    const up = S.climb * Math.min(1, dt * 22); S.climb -= up; let d = up;
-    if (S.climb < 1e-5) S.climb = 0;
-    if (g.t - S.shot > 0.14 && S.owed > 0) { const back = Math.min(S.owed, S.owed * dt * 6 + dt * 0.004); S.owed -= back; d -= back; }
-    b.pitch = cl(b.pitch + d, -1.48, 1.48); S.pitch = b.pitch;
-  }
-
   return {
     S, held, root,
     /** Its place and turn at the hip, for the hands that unfold it (gunkit/fold.mjs). */
@@ -219,8 +211,8 @@ export function createHeld(R) {
     },
     step(dt) {
       const h = held();
-      if (!h) { letGo(); S.pitch = g.body.pitch; return; }
-      if (S.id !== h.id) { letGo(); Object.assign(S, {kind: h.kind, id: h.id, since: g.t, up: R.gunkit?.ready?.(h.id) ? 1 : 0, fired: 0, owed: 0, climb: 0, pitch: g.body.pitch}); }
+      if (!h) { letGo(); climb.reset(); return; }
+      if (S.id !== h.id) { letGo(); Object.assign(S, {kind: h.kind, id: h.id, since: g.t, up: R.gunkit?.ready?.(h.id) ? 1 : 0, fired: 0}); climb.reset(); }
       dress(h);
       if (root.parent !== h.group) h.group.add(root);
       const u = h.group.userData.thing; if (u?.body) u.body.visible = false;
@@ -237,7 +229,7 @@ export function createHeld(R) {
       if (S.charge > 0) { const was = S.charge; if (!free()) S.charge = 0; else { S.charge = Math.min(n.hold, S.charge + dt); if (S.charge >= n.hold && was < n.hold) R.sfx('armFull', {gain: 0.45}); } }
       if (S.trigger && !g.keys.has('Mouse0')) S.trigger = false;
       if (S.trigger && n.auto && free()) fire(false);
-      look(dt); pose(h, dt);
+      climb.step(dt); pose(h, dt);
       // The muzzle: the light of a shot, the charge that gathers, the jacket that glows.
       const age = g.t - S.shot, on = age < 0.05, c = n.hold > 0 ? S.charge / n.hold : 0;
       flash.visible = on || c > 0.02; flash.scale.setScalar(0.12 * (on ? K.flash : 0.3 + 0.75 * c)); flash.material.color.setHex(on ? K.bolt.c : 0xb48cff).multiplyScalar(on ? 3 : 1.7);

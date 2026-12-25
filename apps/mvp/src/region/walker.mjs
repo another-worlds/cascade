@@ -20,6 +20,14 @@ export function makeWalker(R, name, figure = 'mechanic+suit') {
   const crew = makePeople({stand: [[0, 0, 0, 'stand', figure]]}, root, {y: 0}), p = crew.list[0], M = {pos: null, yaw: 0, v: 0, case: null};
   { const crowd = crowds.at(-1), i = crowds.indexOf(crowd); if (crowd && i >= 0 && crowd.root === crew.root) crowds.splice(i, 1); } // he belongs to no place
   let read = -1, period = 0.2;
+  // Nobody walks through him; one who is in him already gets out.
+  R.ground?.addColliders((x0, z0, x1, z1, f) => {
+    if (!M.pos || p.dead || !root.visible) return null;
+    const l = f.toLocal(M.pos), b = g.body.pos;
+    if (l[0] < x0 - 1 || l[0] > x1 + 1 || l[2] < z0 - 1 || l[2] > z1 + 1) return null;
+    if (g.frame === f && Math.abs(l[0] - b[0]) < 0.52 && Math.abs(l[2] - b[2]) < 0.52) return null;
+    return [{type: 'box', min: [l[0] - 0.22, l[1], l[2] - 0.22], max: [l[0] + 0.22, l[1] + 1.78, l[2] + 0.22], id: name}];
+  });
   return {
     M, root,
     see(m, dt) {

@@ -45,6 +45,7 @@ pub mod locks;
 pub mod machines;
 pub mod net;
 pub mod nodes;
+pub mod oust;
 pub mod person;
 pub mod prison;
 pub mod roads;
@@ -88,6 +89,7 @@ pub struct Region {
     pub helper: helper::Helper,
     pub aid: aid::Aid,
     pub calls: calls::Calls,
+    pub oust: oust::Oust,
     pub cabin: cabin::Cabin,
     pub squads: squads::Squads,
     pub labour: labour::Labour,
@@ -215,6 +217,7 @@ impl World {
         self.helper_tick(dt);
         self.aid_tick(dt);
         self.calls_tick(dt);
+        self.oust_tick(dt);
         self.story_tick(dt);
     }
 
@@ -243,6 +246,7 @@ impl World {
             .or_else(|| self.helper_act(kind, a))
             .or_else(|| self.aid_act(kind, a))
             .or_else(|| self.calls_act(kind, a))
+            .or_else(|| self.oust_act(kind, a))
             .or_else(|| self.cabin_act(kind, a))
             .or_else(|| self.watch_act(kind, a))
             .or_else(|| self.law_act(kind, a))
@@ -412,6 +416,7 @@ impl World {
             self.prison_ray(o, d, max),
             self.aid_ray(o, d, max),
             self.calls_ray(o, d, max),
+            self.oust_ray(o, d, max),
         ]
         .into_iter()
         .flatten()
@@ -445,6 +450,8 @@ impl World {
             self.aid_hit(dmg, at, by);
         } else if target.starts_with("road:") {
             self.calls_hit(target, dmg, at, by);
+        } else if target.starts_with("out:") {
+            self.oust_hit(target, dmg, at, by);
         }
     }
 

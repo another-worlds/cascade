@@ -369,7 +369,13 @@ impl World {
     }
 
     /// A new crate of a good.
-    fn trade_crate(&mut self, g: usize, owner: &str, contract: Option<String>, loc: Loc) -> String {
+    pub(crate) fn trade_crate(
+        &mut self,
+        g: usize,
+        owner: &str,
+        contract: Option<String>,
+        loc: Loc,
+    ) -> String {
         let gid = self.region.net.goods[g].clone();
         let (name, kg) = self
             .region

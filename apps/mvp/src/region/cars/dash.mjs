@@ -291,6 +291,8 @@ function slip(ctx, r, s) {
 
 /** Draw a screen's page into its rectangle of the picture. */
 export function drawScreen(ctx, id, r, s, kind, yaw = 0) {
+  // No current: black glass. No computer: the screens say that one drives by hand.
+  if (s.dark || (s.hand && id !== 'sight')) { ctx.save(); ctx.translate(r.x, r.y); if (id === 'sight') ctx.clearRect(0, 0, r.w, r.h); else { ctx.fillStyle = '#020303'; ctx.fillRect(0, 0, r.w, r.h); if (!s.dark) { ctx.font = `700 ${Math.round(Math.min(r.h * 0.16, r.w * 0.075))}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = COL.amber; ctx.fillText('РУЧНОЙ ХОД', r.w / 2, r.h * 0.42); ctx.fillStyle = COL.dim; ctx.fillText('нет бортового блока', r.w / 2, r.h * 0.66); } } ctx.restore(); return; }
   ctx.save();
   ctx.translate(r.x, r.y);
   ctx.beginPath(); ctx.rect(0, 0, r.w, r.h); ctx.clip();
@@ -323,6 +325,7 @@ export function dashKey(s) {
   const q = (v, k) => Math.round((v ?? 0) * k);
   const warn = (s.warn ?? []).length ? Math.floor((s.t ?? 0) * 2) : 0;
   const near = s.dest ? (s.dest.dist < 995 ? Math.round(s.dest.dist / 5) : 1000 + Math.round(s.dest.dist / 100)) : -1;
+  if (s.dark || s.hand) return s.dark ? 'dark' : 'hand';
   return [q(s.speed, 3.6), q(s.limit, 3.6), q(s.energy, 1), q(s.hull, 1), Object.values(s.parts ?? {}).map((v) => Math.round(v / 5)).join(), !!s.reverse, !!s.handbrake, !!s.lights, !!s.engine,
     q(s.pitch, 57.3), q(s.roll, 57.3), s.dest ? 0 : q(s.heading, 0.5), s.road, s.dest?.name, near, s.dest ? Math.round(s.dest.turn / 4) : 0, (s.cargo ?? []).join(), q(s.cargo_t, 10), q(s.temp, 0.5),
     s.turret ? q(s.turret.heat, 25) + (s.turret.target ? `${s.turret.target.name}${s.turret.target.foe}${Math.round(s.turret.target.dist / 5)}` : '') : '', (s.warn ?? []).join('|'), warn, s.good || (s.note ? `${s.note}${Math.floor((s.t ?? 0) / 3) % 3 === 0}` : ''), sick(s) ? Math.floor((s.t ?? 0) * 7) : '', s.hot ? `${s.hot.screen}${s.hot.id}` : '', s.page ? `${s.page.id}${Math.round(s.page.v)}${s.page.lines.join()}` : ''].join(';');

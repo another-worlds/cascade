@@ -30,8 +30,11 @@ type P2 = [f64; 2];
 
 pub const CALLS_JSON: &str = include_str!("../../../data/mvp-calls.json");
 /// The debugger's starts: at the board of the garage with a truck broken down
-/// on the road; beside it with the right spares; with the wrong ones.
-pub const STAGES: &[&str] = &["board", "road", "wrong"];
+/// on the road; beside it with the right spares; with the wrong ones; beside
+/// one that is whole and only waits a while.
+pub const STAGES: &[&str] = &["board", "road", "wrong", "stands"];
+/// A whole truck of a start stands so long before it drives on, seconds.
+const STANDS_S: f64 = 75.0;
 
 /// The driver rolls so far off his lane before he stands, metres.
 const SHOULDER: f64 = 3.7;
@@ -143,6 +146,8 @@ pub struct Calls {
     last: Option<f64>,
     seen: usize,
     ready: bool,
+    /// A whole truck that waits by the road at a start, and until when.
+    stands: Option<(String, f64)>,
     /// Seconds since the trucks were looked at.
     acc: f64,
 }
@@ -200,6 +205,13 @@ impl World {
             for t in self.net_trucks() {
                 let dock = format!("{}/dock", t.id);
                 self.region.cabin.given.insert(dock);
+            }
+        }
+        if let Some((id, until)) = self.region.calls.stands.clone() {
+            let off = self.t > until;
+            self.net_truck_stop(&id, !off);
+            if off || self.region.calls.of(&id).is_some() {
+                self.region.calls.stands = None;
             }
         }
         self.region.calls.acc += dt;
@@ -459,9 +471,9 @@ impl World {
                 hp: 60,
                 ..Man::default()
             };
-            // To the front corner of the cab: he sees who comes.
+            // Before the nose, off the lane: he sees who comes.
             let half = self.fleet_def(car).map_or(4.0, |d| d.len * 0.5);
-            let out = self.region.fleet.cars[car].to_system([-2.3, 0.0, -half - 0.6]);
+            let out = self.region.fleet.cars[car].to_system([-0.7, 0.0, -half - 1.6]);
             m.path = walk::round(self, at, self.region.geo.xz(out));
             walk::feet(self, &mut m);
             self.region.calls.list[k].man = Some(m);
@@ -1077,6 +1089,7 @@ impl World {
                 })
             })
             .collect();
+        let men: Vec<Value> = men.into_iter().chain(self.oust_men()).collect();
         json!({"jobs": jobs, "men": men, "limps": self.region.calls.limps})
     }
 
@@ -1102,7 +1115,15 @@ impl World {
             self.region.forge.repairs.retain(|r| !r.id.starts_with(&of));
             self.net_truck_stop(&c.truck, false);
         }
+        // The garage's rover is there again, not rented, its case in the cab.
+        if stage == "board"
+            && let Some(i) = self.fleet_index("v_rover1")
+        {
+            self.region.fleet.cars[i].rented = false;
+            self.cabin_forget("v_rover1");
+        }
         self.region.calls.limps.clear();
+        self.region.calls.stands = None;
         self.region.calls.last = Some(self.t);
         // The case of the start before this one is gone.
         let (kind, his) = (&self.region.diag.data.kit.thing, &self.region.aid.kit);
@@ -1127,14 +1148,20 @@ impl World {
         if let Some(g) = self.region.fleet.cars[t.idx].go.as_mut() {
             g.aside += SHOULDER;
         }
+        let whole = stage == "stands";
         let c = &mut self.region.fleet.cars[t.idx];
-        c.parts.insert(part.into(), 24);
         // It has stood there for a while already.
         c.v = 0.0;
-        let why = (self.region.calls.data.knocks.iter()).find(|k| k.part == part);
-        let why = why.map(|k| k.why.clone()).unwrap_or_default();
-        self.calls_new(&t, part, &why);
-        let id = self.region.calls.list[0].id.clone();
+        let mut id = String::new();
+        if whole {
+            self.region.calls.stands = Some((t.id.clone(), self.t + STANDS_S));
+        } else {
+            c.parts.insert(part.into(), 24);
+            let why = (self.region.calls.data.knocks.iter()).find(|k| k.part == part);
+            let why = why.map(|k| k.why.clone()).unwrap_or_default();
+            self.calls_new(&t, part, &why);
+            id = self.region.calls.list[0].id.clone();
+        }
         let have = self.econ.accounts.get("player").copied().unwrap_or(0);
         if have < 120 {
             self.pay("n:settlement", "player", 120 - have, "отладка: на дорогу")?;
@@ -1164,8 +1191,10 @@ impl World {
             let nests = ["battery/fuse", "battery/contact", "battery/cell"];
             self.diag_write(&kit, |m| m["nests"] = json!(nests));
         }
-        self.region.calls.list[0].status = "taken".into();
-        self.region.calls.list[0].until = self.t + self.region.calls.data.hold_s;
+        if let Some(c) = self.region.calls.list.first_mut() {
+            c.status = "taken".into();
+            c.until = self.t + self.region.calls.data.hold_s;
+        }
         let c = &self.region.fleet.cars[t.idx];
         let xz = self.region.geo.xz(c.to_system([-4.5, 0.0, 9.0]));
         Ok(

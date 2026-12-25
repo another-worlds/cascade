@@ -326,7 +326,7 @@ pub struct Net {
     pub events: Vec<Event>,
     pub ledger: Ledger,
     pub trade: trade::Trade,
-    hub: usize,
+    pub(crate) hub: usize,
     water: usize,
     food: usize,
     /// Metres by road between nodes.
@@ -1367,6 +1367,16 @@ impl World {
     /// A vehicle was destroyed: when it is a truck of the network, its
     /// crates lie round the wreck and a new truck comes later.
     pub(crate) fn net_truck_lost(&mut self, truck: &str, why: &str) {
+        self.net_truck_gone(truck, why, true);
+    }
+
+    /// Somebody has taken it with its load: the network misses it.
+    pub(crate) fn net_truck_taken(&mut self, truck: &str) {
+        self.net_truck_gone(truck, "угнали", false);
+    }
+
+    /// `spills`: its crates lie round it, and there is a job to bring them.
+    fn net_truck_gone(&mut self, truck: &str, why: &str, spills: bool) {
         let net = &mut self.region.net;
         let Some(k) = net.trucks.iter().position(|t| t.id == truck) else {
             return;
@@ -1415,7 +1425,9 @@ impl World {
             "Грузовик не дошёл до «{}»: {where_}, {what}",
             data.nodes[to].short
         );
-        self.net_spill(car, &load, to);
+        if spills {
+            self.net_spill(car, &load, to);
+        }
         self.region.net.news(
             "lost",
             Some(to),
@@ -1999,6 +2011,12 @@ impl World {
             (x.pos, x.yaw)
         };
         if !self.net_unseen(wreck, 350.0) || !self.net_unseen(p, 350.0) {
+            return;
+        }
+        // Somebody has taken it: not while he sits in it or keeps goods on it.
+        let used = self.region.fleet.player.is_some_and(|p| p.0 == car)
+            || self.fleet_cells(car).iter().any(Option::is_some);
+        if used {
             return;
         }
         let hull = self.fleet_def(car).map_or(180, |d| d.hull);

@@ -38,6 +38,7 @@ const PLACE_GROUPS = [
  * of the menu. The starts live in their own groups, here they have a short name.
  */
 const FRESH = {id: 'fresh', label: 'Новое 25.12', refs: [
+  ['truck_stands', 'Чужой «Вол»: выгнать водителя, вынуть деталь'],
   ['call_board', 'Ремонт на дороге: взять наряд в гараже'],
   ['call_road', 'Ремонт на дороге: «Вол» встал'],
   ['call_wrong', 'Ремонт на дороге: не те запасные'],
