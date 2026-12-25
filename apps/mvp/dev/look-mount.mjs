@@ -22,7 +22,7 @@ const row = (list, step, pad) => list.flatMap(([a, b]) => { const x0 = a + pad, 
 const hash = (n) => { const v = Math.sin(n * 91.7 + 3.1) * 43758.5453; return v - Math.floor(v); };
 
 /** The mountain's bodies; `own`: other slices of another mountain on the same banks (look-grow.mjs). */
-export function bodies(own = {north: NORTH, south: SOUTH, from: 410, to: 2430, big: ['north', 'south'], sills: [-18, 2731], barge: [1410, 1206, -185], stop: true}) {
+export function bodies(own = {north: NORTH, south: SOUTH, from: 410, to: 2430, big: ['north', 'south'], sills: [-18, 2731], barge: [1410, 1662, -336], stop: true}) {
   const list = {}, add = (n, x, y, z, turn = 0, s = 1) => { (list[n] ??= []).push([...G(x, y, z), MAIN.yaw + turn, s, s, s]); };
   for (const n of own.big) add(n, 0, 0, 0);
   for (const x of own.sills) add('sill', x, 0, 0);
@@ -32,7 +32,7 @@ export function bodies(own = {north: NORTH, south: SOUTH, from: 410, to: 2430, b
   // The gallery is open at the stop one may walk; the others are drawn as a piece of the wall.
   if (own.stop) add('bay', 1100, LINE, 150);
   for (let x = own.from; x < own.to; x += 60) if (!own.stop || Math.abs(x + 20 - 1100) > 138) add(STOPS.some((s) => Math.abs(s - x - 20) < 31) ? 'walk_stop' : 'walk_way', x + 20, LINE, 150);
-  // The barge the head lifts, one on the road below, one far down the rift.
+  // The great ship at the arms of the upper port, one on the road below, one far down the rift.
   add('barge', ...own.barge); add('barge', 1900, -128, -30); add('barge', 4300, -128, 20);
   return list;
 }
@@ -54,7 +54,7 @@ export function setLights(list = LIGHTS) {
 /** How the day looks: [the haze's height and its thickness, its own light, the sun's light in it, the sun, the sky]. */
 const DAYS = {
   // The sun stands where the game has it, behind a high smoke: the sky is cold, the smog is warm only towards the sun.
-  smoke: {high: 430, thick: 1 / 3000, sky: [.040, .056, .076], sun: [.17, .105, .055], air: [1 / 4200, 1 / 420], top: [.42, .53, .66, .92], key: .42, keyCol: [1, .80, .60], hemi: 1.0, hemiCol: [.62, .78, 1.0], under: [.24, .22, .22], env: .7},
+  smoke: {high: 430, thick: 1 / 3000, sky: [.022, .033, .048], sun: [.15, .088, .042], air: [1 / 4200, 1 / 420], top: [.20, .28, .38, .92], key: .30, keyCol: [1, .80, .60], hemi: .75, hemiCol: [.62, .78, 1.0], under: [.24, .22, .22], env: .7},
 };
 let day = DAYS.smoke, lights = null;
 export function light(view, t, eye) {
@@ -68,8 +68,11 @@ export function light(view, t, eye) {
 }
 
 /** Lights of small ships in their corridor, 310 to 520 m up, one after another both ways. */
-export function traffic(group, n = 26) {
-  const pos = new Float32Array(n * 6), col = new Float32Array(n * 6), g = new THREE.BufferGeometry();
+export function traffic(group, n = 26, port = [1410, 1795, -95]) {
+  // Ships of the upper port come in from the west, one after another, slow down at the deck, and leave to the east.
+  const ways = 14, all = n + ways;
+
+  const pos = new Float32Array(all * 6), col = new Float32Array(all * 6), g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const m = new THREE.Points(g, new THREE.PointsMaterial({size: 3.4, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false}));
   m.name = 'look:far-lights'; m.frustumCulled = false; m.userData.noCast = true; m.userData.keep = true; group.add(m);
@@ -77,6 +80,11 @@ export function traffic(group, n = 26) {
     for (let i = 0; i < n; i++) {
       const s = i % 2 ? 1 : -1, L = 9000, u = ((i * 977 + s * 55 * t) % L + L) % L - 2600, y = 340 + 34 * (i % 5), z = s * 42 + 12 * Math.sin(i * 2.1), on = .6 + .4 * (Math.sin(t * 5 + i * 1.7) > 0);
       pos.set(G(u, y, z), i * 6); pos.set(G(u - s * 16, y, z), i * 6 + 3);
+      col.set([5, 5.2, 5.6], i * 6); col.set([4.2 * on, .35 * on, .18 * on], i * 6 + 3);
+    }
+    for (let k = 0; k < ways; k++) {
+      const u = ((k / ways + t / 130) % 1) * 2 - 1, far = Math.sign(u) * Math.abs(u) ** 1.5, i = n + k, x = port[0] - far * 5200, y = port[1] - 520 * far * far * (u < 0 ? .5 : 1), z = port[2] - 700 * far * far * Math.sign(-u), on = .6 + .4 * (Math.sin(t * 5 + k * 2.3) > 0);
+      pos.set(G(x, y, z), i * 6); pos.set(G(x + 14, y + 3, z), i * 6 + 3);
       col.set([5, 5.2, 5.6], i * 6); col.set([4.2 * on, .35 * on, .18 * on], i * 6 + 3);
     }
     g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true;

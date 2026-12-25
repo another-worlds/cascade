@@ -27,6 +27,8 @@ const MATS = {
   m_fire: [1, 1, 0, 0xff7a22, 7.0], m_dock: [1, 1, 0, 0xa6ccff, 3.4], m_washw: [6, 6, 0.1, 0xff6a24, 0.8], m_washc: [8, 6, 0.1, 0xa8c6e6, 0.34], m_line: [1, 1, 0, 0x86bcff, 2.4],
   // Rows of real windows, cold and warm: a floor each 4.2 m (the pattern is in the shader).
   m_winc: [8, 4.2, 0.1, 0xa9cdf6, 2.2], m_winw: [6, 3.1, 0.1, 0xffc890, 1.1],
+  // The ground between the houses, lit by its own street: works, homes, the port and the centre.
+  m_strw: [8, 8, 0.1, 0xff8a38, 1.5], m_strh: [8, 8, 0.1, 0xffa860, 0.7], m_strc: [8, 8, 0.1, 0x8cb4ee, 0.75],
 };
 const NAMES = Object.keys(MATS);
 
@@ -128,6 +130,12 @@ vec3 massLamps(vec2 p, vec2 w, float id) {
       // A few rooms keep the other light.
       if (massHash(i + 17.0) > 0.88) totalEmissiveRadiance = mix(totalEmissiveRadiance.bgr, totalEmissiveRadiance, far);
     }
+    if (mk >= ${NAMES.indexOf('m_strw')} && mk <= ${NAMES.indexOf('m_strc')}) {
+      // Whole quarters are brighter than others, and no street is lit evenly.
+      vec2 p = vMassP.xz;
+      float n = massNoise(p / 260.0 + 3.0), m = massNoise(p / 31.0);
+      totalEmissiveRadiance *= (0.12 + 1.1 * n * n) * (0.35 + 1.3 * m * m);
+    }
     if (mk == ${NAMES.indexOf('m_washc')}) { float h = fract((vMassP.y + 58.0 * 9.0 - 299.0) / 58.0); totalEmissiveRadiance *= 0.10 + 1.25 * h * h; }
     // The great fires and the rows of docks on the walls round them; the banks of the cleft stop their light.
     vec3 hn = normalize(cross(dFdx(vMassP), dFdy(vMassP))), he = vec3(0.0);
@@ -146,7 +154,10 @@ vec3 massLamps(vec2 p, vec2 w, float id) {
       totalEmissiveRadiance += massLamps(p, fwidth(p) + 1e-3, vMassId);
       // The light of the works stands at the feet of the walls and comes up from the rift.
       float spot = smoothstep(0.35, 0.9, massNoise(p.xx / vec2(90.0, 35.0) + vMassId * 30.0));
-      totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.44, 0.15) * (1.1 * spot * exp(-abs(vMassP.y - 20.0) / 42.0) + 0.5 * smoothstep(0.0, -260.0, vMassP.y));
+      ${HEARTHS ? `// Warm where they work and live, cold where they trade and where the ships stand.
+      vec2 tw = (vMassP.xz - uHeTown.xy) / max(uHeTown.zw, vec2(1.0));
+      float cool = uHeTown.z > 0.0 ? max(1.0 - smoothstep(0.85, 1.15, length(tw)), 1.0 - smoothstep(750.0, 1150.0, length(vMassP.xz))) : 0.0;
+      totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(1.0, 0.44, 0.15), vec3(0.30, 0.40, 0.56), cool) * ((0.5 + 2.6 * spot) * exp(-abs(vMassP.y - 20.0) / 46.0)) + diffuseColor.rgb * vec3(1.0, 0.44, 0.15) * 0.5 * smoothstep(0.0, -260.0, vMassP.y);` : `totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.44, 0.15) * (1.1 * spot * exp(-abs(vMassP.y - 20.0) / 42.0) + 0.5 * smoothstep(0.0, -260.0, vMassP.y));`}
     }
   }` : ''}`);
     };
