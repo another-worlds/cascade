@@ -1,0 +1,536 @@
+"""The mountain by the cleft, built by script in Blender: a sample to look at.
+
+    blender --background --factory-startup --python apps/mvp/models/make_mount.py -- apps/mvp/models
+
+Writes mount.glb for the page of the samples (dev/look.html), not for the game:
+docs/design/city-update/mountain.md. Two banks of one rift with different work.
+Metres of the mountain: x along the rift to the west, y up from the city's
+zero, z across, + the north bank. The numbers of the banks are those of
+docs/research/notes/city-mountain/mountain.json, so the trains fit.
+
+    north    docks in the cliff, stores, offices, the head with its cranes
+    south    furnaces at the rift's edge, terraces, collars the forges stand in
+    forge    a radiator: blades round a hot core
+    sill     a threshold: the trading giant over the rift, its belly 110 m up
+    dock_*   one dock of the cliff, 72 m wide; furnace: one furnace, 120 m
+    walk_*   60 m of the open gallery where local line 3 runs; barge, hauler: ships
+"""
+import math
+import os
+import random
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import make_models as kit  # noqa: E402
+from make_sil import Big  # noqa: E402
+from make_models import save, start  # noqa: E402
+
+kit.MATS.update({
+    # Glow of the furnaces, light of the docks, and walls that stand in that light (the page gives them their strength).
+    'm_fire': (0xFF7A2A, 0.6, 0.0), 'm_dock': (0xD8E8FF, 0.6, 0.0), 'm_washw': (0x5A4A42, 0.85, 0.0), 'm_washc': (0x5C646C, 0.85, 0.0), 'm_line': (0x9CC8FF, 0.6, 0.0),
+})
+
+NORTH = [(400, 660, 790, 640), (675, 910, 1210, 760), (925, 1165, 1590, 860), (1180, 1640, 1960, 900), (1655, 1960, 1650, 880), (1975, 2220, 1150, 760), (2235, 2440, 720, 620)]
+SOUTH = [(330, 620, 300, 560), (635, 1010, 470, 740), (1025, 1290, 380, 680), (1305, 1660, 520, 740), (1675, 1890, 400, 690), (1905, 2240, 450, 700), (2255, 2440, 270, 520)]
+FORGES = [(822, -610), (1482, -600), (2072, -575)]
+DOCK_ROWS = [300, 358, 416, 474]  # the decks of the docks
+DOCK_TOP = 540
+
+
+def rail(m, a, b, side, h=1.1):
+    """A handrail along x from a to b at height a[1]: two bars and posts, on the edge z."""
+    (x0, y, z), (x1, _, _) = a, b
+    m.box((x0, y + h - .06, z - .04), (x1, y + h, z + .04), 'm_steel')
+    m.box((x0, y + h * .5 - .03, z - .03), (x1, y + h * .5 + .03, z + .03), 'm_steel')
+    n = max(2, int(abs(x1 - x0) / 4))
+    for i in range(n + 1):
+        x = x0 + (x1 - x0) * i / n
+        m.box((x - .04, y, z - .04), (x + .04, y + h, z + .04), 'm_steel')
+
+
+# ------------------------------------------------------------------ the cold bank
+
+def face(y):
+    """Where the cliff of the north bank stands at the height y."""
+    return 176 if y < DOCK_TOP else 176 + (y - DOCK_TOP) * .115
+
+
+def north():
+    m = Big('north', 71)
+    R = m.r
+    for k, (x0, x1, H, deep) in enumerate(NORTH):
+        W = x1 - x0
+        near = lambda j: NORTH[j][2] if 0 <= j < len(NORTH) else 0
+        ends = lambda y1: ('W' if y1 > near(k - 1) * .92 else '') + ('E' if y1 > near(k + 1) * .92 else '')
+        # The foot: a plain wall behind the gallery, then a blind wall. The eye rests here; the docks above get all of it.
+        m.stratum((x0, 176, x1, 170 + deep), (x0 + 4, 176, x1 - 4, 150 + deep), -60, 96, walls='S' + ends(96), roof=0, at={'S': {'mouths': 1, 'lamps': 3}})
+        m.stratum((x0 + 6, 178, x1 - 6, 120 + deep), (x0 + 8, 178, x1 - 8, 70 + deep), 96, DOCK_ROWS[0] - 12, walls='S' + ends(290), roof=0, at={'S': {'mouths': 1, 'lamps': 3}, 'W': {'bay': 120}, 'E': {'bay': 120}})
+        n = max(2, round(W / 118))
+        for i in range(n + 1):
+            x = x0 + 14 + (W - 28) * i / n
+            m.hexa([(x - 13, 92, 152), (x + 13, 92, 152), (x + 13, 92, 184), (x - 13, 92, 184)], [(x - 8, 292, 162), (x + 8, 292, 162), (x + 8, 292, 184), (x - 8, 292, 184)], 'm_hull')
+        for i in range(n):
+            u0, u1 = x0 + 14 + (W - 28) * i / n + 17, x0 + 14 + (W - 28) * (i + 1) / n - 17
+            y = 100
+            for h in R.choice(((96, 70), (60, 110), (174,), (120, 48))):
+                m.box((u0, y, 170), (u1, y + h, 180), R.choice(('m_hull', 'm_hull', 'm_dark')), 0)
+                y += h + 7
+            if R.random() < .34:
+                # A cargo shaft from the docks down to the road of the barges.
+                m.box((u0 + 8, 96, 158), (u0 + 22, 296, 172), 'm_dark')
+                m.box((u0 + 14.6, 104, 157), (u0 + 15.4, R.choice((170, 230)), 158.4), 'm_line')
+        # The docks: a deep shelf cut into the cliff, four decks, fins that carry the wall above.
+        m.box((x0 + 8, DOCK_ROWS[0] - 14, 250), (x1 - 8, DOCK_TOP + 4, 40 + deep), 'm_dark')
+        m.stratum((x0 + 8, 250, x1 - 8, 60 + deep), (x0 + 10, 250, x1 - 10, 20 + deep), DOCK_ROWS[0] - 14, DOCK_TOP, walls='S' + ends(DOCK_TOP), roof=0, at={'S': {'mouths': 1, 'lamps': 3}})
+        for y in DOCK_ROWS + [DOCK_TOP - 8]:
+            m.box((x0 + 6, y - 9, 170), (x1 - 6, y, 252), 'm_hull')
+            m.box((x0 + 6, y - 9.4, 166), (x1 - 6, y - 5, 171), 'm_dark')
+        cells = docks(k)
+        for x in [c - 38 for c in cells[::2]] + [cells[-1] + 38]:
+            m.hexa([(x - 5, 282, 156), (x + 5, 282, 156), (x + 5, 282, 252), (x - 5, 282, 252)], [(x - 5, DOCK_TOP + 14, 166), (x + 5, DOCK_TOP + 14, 166), (x + 5, DOCK_TOP + 14, 252), (x - 5, DOCK_TOP + 14, 252)], 'm_pale' if R.random() < .3 else 'm_hull')
+        # Above the docks: stores, then offices; the cliff leans away, the back goes down to the city in terraces.
+        lv = [DOCK_TOP + 4]
+        while H - lv[-1] > 330:
+            lv.append(lv[-1] + R.uniform(210, 300) * (1.15 if len(lv) == 1 else 1))
+        lv = lv[:-1] + [H] if H - lv[-1] < 130 and len(lv) > 1 else lv + [H]
+        out = 20 + deep
+        for i, (y0, y1) in enumerate(zip(lv, lv[1:])):
+            back = max(face(y1) + 150, out - (.30 + R.uniform(-.05, .09)) * (y1 - y0))
+            tip = 6 + 11 * i
+            m.stratum((x0 + tip, face(y0) + 4 * i, x1 - tip, out), (x0 + tip + 6, face(y1) + 4 * i, x1 - tip - 6, back), y0, y1, walls='NS' + ends(y1), roof=0,
+                      at={'N': {'lamps': 3, 'bay': 92, 'slats': .1}, 'S': {'lamps': 3}, 'W': {'bay': 120, 'lamps': 3}, 'E': {'bay': 120, 'lamps': 3}}, rows=(60, 110, 170, 260), bay=120)
+            step = R.uniform(34, 70)
+            a, b = (back - step, back) if i + 2 < len(lv) else (face(y1) + 14, back)
+            m.plant((x0 + tip + 10, a, x1 - tip - 10, b), y1, 3 if i + 2 < len(lv) else 5)
+            if i + 2 < len(lv) and (i + k) % 2:
+                m.box((x0 + tip + 20, y1 - 3, back - 3), (x1 - tip - 20, y1 + 2, back + 3), 'm_lamp')
+            out = back - step
+        # The edge over the cleft: one cold line, broken where the crest steps.
+        m.box((x0 + 16, H - 5, face(H) - 4), (x1 - 16, H, face(H) + 5), 'm_line')
+    # Ribs by which the foot grows into the city: closed runs of cargo between the works.
+    for x, L, w, h in ((470, 300, 60, 70), (610, 190, 44, 46), (800, 420, 78, 96), (1010, 260, 50, 60), (1240, 470, 84, 120), (1420, 300, 56, 74), (1590, 520, 90, 110), (1810, 330, 60, 80), (2060, 420, 72, 84), (2320, 240, 56, 58)):
+        z = 170 + 640 + min(260, 40 + h)
+        m.hexa([(x - w / 2, -40, 600), (x + w / 2, -40, 600), (x + w * .3, -40, z + L), (x - w * .3, -40, z + L)], [(x - w * .42, h * 1.7, 600), (x + w * .42, h * 1.7, 600), (x + w * .2, h * .35 + 20, z + L), (x - w * .2, h * .35 + 20, z + L)], 'm_hull' if h % 4 else 'm_pale')
+        m.beam((x, h * 1.7 + 2, 620), (x, h * .35 + 22, z + L - 6), 5, 5, 'm_lamp')
+    head(m)
+    bridges(m)
+    m.done()
+
+
+def docks(k):
+    """The middles of the docks of a slice."""
+    x0, x1 = NORTH[k][0] + 14, NORTH[k][1] - 14
+    n = int((x1 - x0) // 76)
+    pad = ((x1 - x0) - n * 76) / 2
+    return [x0 + pad + 76 * (i + .5) for i in range(n)]
+
+
+def head(m):
+    """The tall slice leans out over the cleft: from here they watch the road of ships; under it hang the cranes."""
+    a, b = 1186, 1634
+    lo = [(a, 1400, 430), (a, 1716, -236), (b, 1716, -236), (b, 1400, 430)]
+    hi = [(a, 2004, 430), (a, 1872, -262), (b, 1872, -262), (b, 2004, 430)]
+    m.hexa(lo, hi, 'm_hull')
+    for Q, n, o in (((lo[0], lo[1], hi[1], hi[0]), (-1, 0, 0), {'lamps': 5}), ((lo[2], lo[3], hi[3], hi[2]), (1, 0, 0), {'lamps': 5}), ((lo[0], lo[3], lo[2], lo[1]), (0, -.903, -.429), {'lamps': 2, 'slats': .35})):
+        m.dress(Q, n, **{'bay': 96, 'rows': (60, 110, 190), 'belt': False, **o})
+    # The watch: one long window round the brow, the only great window of the mountain.
+    for y, h, d in ((1758, 13, 7), (1800, 26, 9)):
+        m.box((a - 3, y, -256 - d), (b + 3, y + h, -236), 'm_dark')
+        m.box((a + 6, y + h * .28, -258 - d), (b - 6, y + h * .72, -240), 'm_dock')
+    for x in (a - 6, b - 2):
+        m.box((x, 1806, -250), (x + 8, 1820, 60), 'm_dock')
+    m.box((a + 10, 1868, -276), (b - 10, 1878, -240), 'm_pale')
+    # Crane rails under the belly, two trolleys, cables, a barge that is being lifted.
+    for x in (a + 70, b - 90):
+        m.hexa([(x, 1690, -214), (x + 20, 1690, -214), (x + 20, 1440, 330), (x, 1440, 330)], [(x, 1722, -214), (x + 20, 1722, -214), (x + 20, 1472, 330), (x, 1472, 330)], 'm_steel')
+        m.box((x - 12, 1668, -206), (x + 32, 1700, -164), 'm_pale')
+        for z in (-200, -172):
+            m.box((x + 8.6, 1232, z - .8), (x + 11.4, 1680, z + .8), 'm_dark')
+    m.mast(1300, 1950, 470, 130, 9)
+    m.mast(1540, 1950, 500, 76)
+
+
+def bridges(m):
+    """Three closed runs across the cleft, all over the corridor of small ships: ore to the furnaces, metal back, people."""
+    for x0, x1, y, h, zs in ((946, 1000, 562, 48, -300), (1586, 1636, 640, 60, -320), (1922, 1968, 560, 46, -300)):
+        for z0, z1 in ((zs, 230),):
+            m.box((x0, y, z0), (x1, y + h, z1), 'm_hull')
+            n = 11
+            for i in range(n + 1):
+                z = z0 + (z1 - z0) * i / n
+                m.box((x0 - 3, y - 4, z - 3), (x1 + 3, y + h + 4, z + 3), 'm_dark')
+            for x in (x0 - 1.4, x1 + .2):
+                m.box((x, y + h * .5, z0 + 60), (x + 1.2, y + h * .5 + 2.6, z1 - 60), 'm_line')
+            m.box((x0 + 6, y - 9, z0 + 20), (x1 - 6, y, z1 - 20), 'm_dark')
+            m.stratum((x0 - 26, z0 - 66, x1 + 26, z0 + 26), (x0 - 12, z0 - 56, x1 + 12, z0 + 20), 150, y + h + 34, walls='NSEW', roof=0, bay=40, lamps=2, rows=(40, 80, 130), belt=False)
+            m.box((x0 - 13, y + h + 26, z0 + 18), (x1 + 13, y + h + 31, z0 + 24), 'm_line')
+
+
+# ------------------------------------------------------------------ the hot bank
+
+def south():
+    m = Big('south', 73)
+    R = m.r
+    for k, (x0, x1, H, deep) in enumerate(SOUTH):
+        near = lambda j: SOUTH[j][2] if 0 <= j < len(SOUTH) else 0
+        ends = lambda y1: ('W' if y1 > near(k - 1) * .92 else '') + ('E' if y1 > near(k + 1) * .92 else '')
+        z0 = -170 - deep
+        lv = [-60, 150] + ([H] if H < 420 else [H * .62, H] if H < 660 else [320, 510, H])
+        front, back = -178, z0
+        for i, (y0, y1) in enumerate(zip(lv, lv[1:])):
+            f1 = front - (0 if i == 0 else (y1 - y0) * .26)
+            b1 = min(f1 - 170, back + (y1 - max(y0, 0)) * (.30 + R.uniform(-.04, .08)))
+            tip = 5 + 9 * i
+            m.stratum((x0 + tip, back, x1 - tip, front), (x0 + tip + 5, b1, x1 - tip - 5, f1), y0, y1, walls=('S' if i else '') + 'N' + ends(y1), roof=0,
+                      at={'S': {'lamps': 1, 'bay': 74, 'slats': .42}, 'N': {'lamps': 3, 'mouths': 1 if i == 0 else 0}, 'W': {'bay': 120}, 'E': {'bay': 120}}, rows=(45, 80, 130, 200), bay=115)
+            sf, sb = R.uniform(10, 26), R.uniform(36, 80)
+            if i + 2 < len(lv):
+                m.plant((x0 + tip + 8, b1, x1 - tip - 8, b1 + sb), y1, 3)
+                front, back = f1 - sf, b1 + sb
+                if (i + k) % 2:
+                    m.box((x0 + tip + 20, y1 - 3, b1 - 3), (x1 - tip - 20, y1 + 2, b1 + 3), 'm_lamp')
+            else:
+                m.plant((x0 + tip + 8, b1 + 10, x1 - tip - 8, f1 - 10), y1, 6)
+                m.box((x0 + tip + 10, y1 - 7, f1 - 5), (x1 - tip - 10, y1, f1 + 5), 'm_lamp')
+    # Collars: where a forge goes into the bank, a stepped ring of works holds it.
+    for (x, z), r in zip(FORGES, (268, 236, 214)):
+        for j, (q, y0, y1) in enumerate(((1.0, 250, 560), (.86, 560, 660), (.75, 660, 724))):
+            P = lambda s, y: [(x + s * r * math.cos(math.tau * (i + .5) / 12), y, z + s * r * math.sin(math.tau * (i + .5) / 12)) for i in range(12)]
+            v = P(q, y0) + P(q * .94, y1)
+            m.put('m_hull' if j != 1 else 'm_dark', v, [tuple(range(11, -1, -1)), tuple(range(12, 24))] + [(i, (i + 1) % 12, 12 + (i + 1) % 12, 12 + i) for i in range(12)])
+            for i in range(12):
+                a = math.tau * (i + .5) / 12
+                c, s = math.cos(a), math.sin(a)
+                m.beam((x + c * r * q * 1.0, y0, z + s * r * q * 1.0), (x + c * r * q * .95 + .1, y1 + 8, z + s * r * q * .95), 15 - 3 * j, 16, 'm_pale' if i % 4 == 0 else 'm_hull')
+    # Hot ducts climb from the furnaces to the collars: the one drawing by which the bank explains itself.
+    for i, x in enumerate(furnaces()):
+        fx, fz = min(FORGES, key=lambda q: abs(q[0] - x))
+        r = {822: 268, 1482: 236, 2072: 214}[fx]
+        d = math.copysign(min(abs(x - fx), r * .62), x - fx)
+        z1 = fz + math.sqrt(max(0, (r * .9) ** 2 - d ** 2))
+        for q in (-11, 11):
+            a, b, c = (x + q, 128, -166), (x + q * .9 + (fx + d - x) * .22, 236, -186), (fx + d + q * .8, 430, z1)
+            m.tube(a, b, 9, 'm_dark', 8)
+            m.tube(b, c, 9, 'm_dark', 8)
+            for t in (.25, .5, .75):
+                p = [b[j] + (c[j] - b[j]) * t for j in range(3)]
+                m.box((p[0] - 12, p[1] - 5, p[2] - 12), (p[0] + 12, p[1] + 5, p[2] + 12), 'm_steel')
+    for x, L, w, h in ((420, 220, 54, 60), (700, 360, 76, 90), (930, 240, 50, 64), (1150, 300, 64, 70), (1390, 420, 86, 104), (1570, 260, 54, 60), (1780, 330, 66, 78), (1990, 400, 74, 90), (2170, 220, 50, 56), (2350, 180, 46, 44)):
+        m.hexa([(x - w * .3, -40, -900 - L), (x + w * .3, -40, -900 - L), (x + w / 2, -40, -560), (x - w / 2, -40, -560)], [(x - w * .2, h * .35 + 20, -900 - L), (x + w * .2, h * .35 + 20, -900 - L), (x + w * .42, h * 1.7, -560), (x - w * .42, h * 1.7, -560)], 'm_hull' if h % 4 else 'm_pale')
+        m.beam((x, h * .35 + 22, -894 - L), (x, h * 1.7 + 2, -580), 5, 5, 'm_lamp')
+    m.done()
+
+
+def furnaces():
+    """The middles of the furnaces along the edge."""
+    out = []
+    for x0, x1, H, _ in SOUTH:
+        n = int((x1 - x0 - 10) // 122)
+        pad = (x1 - x0 - n * 122) / 2
+        out += [x0 + pad + 122 * (i + .5) for i in range(n)]
+    return out
+
+
+def furnace():
+    """One furnace: a slot, its hood, a bright channel down to the ladle over the rift. x 0 the middle, z 0 the wall, + the cleft."""
+    m = Big('furnace', 77)
+    # The mouth: 62 × 20 m, deep; hot walls round it.
+    m.box((-60, 0, -8), (60, 22, 34), 'm_deck')
+    for s in (-1, 1):
+        m.hexa([(s * 34, 22, -6), (s * 58, 22, -6), (s * 58, 22, 30), (s * 34, 22, 22)], [(s * 34, 66, -6), (s * 56, 78, -6), (s * 56, 78, 24), (s * 34, 66, 18)], 'm_hull')
+        m.box((s * 31, 22, -6), (s * 34.4, 50, 6), 'm_washw')
+        m.box((s * 31.4, 22, 6), (s * 34.4, 50, 21), 'm_dark')
+    m.box((-34, 22, -7), (34, 50, -3), 'm_fire')
+    m.box((-34, 21.9, -4), (34, 22.6, 5), 'm_washw')
+    for x in (-20, -7, 7, 20):
+        m.box((x - 1.6, 22, -3.4), (x + 1.6, 50, 1), 'm_dark')
+    # The hood, drawn in to the ducts.
+    m.hexa([(-36, 50, -6), (36, 50, -6), (36, 50, 26), (-36, 50, 26)], [(-22, 106, -6), (22, 106, -6), (22, 106, 12), (-22, 106, 12)], 'm_hull')
+    m.box((-34, 49.4, -4), (34, 50.2, 8), 'm_washw')
+    for i in range(5):
+        t = (i + .5) / 5
+        w, z = 36 - 14 * t, 26 - 14 * t
+        m.box((-w - 1, 50 + 56 * t, -5), (w + 1, 52.4 + 56 * t, z + 1.8), 'm_dark')
+    m.box((-24, 104, -8), (24, 132, 15), 'm_dark', 3)
+    # What runs out: a channel in the deck, a lip, a fall into the ladle's tower.
+    m.box((-1.8, 22, 0), (1.8, 22.9, 36), 'm_fire')
+    for s in (-1, 1):
+        m.box((s * 1.8, 22, 0), (s * 4.4, 24, 36), 'm_dark')
+    m.box((-1.3, -26, 35.6), (1.3, 22.8, 36.6), 'm_fire')
+    m.box((-15, -48, 26), (15, -26, 52), 'm_dark', 4)
+    m.box((-11, -26.4, 30), (11, -25.6, 48), 'm_fire')
+    for s in (-1, 1):
+        m.box((s * 15, -60, 30), (s * 19, 30, 34), 'm_steel')
+        m.box((s * 15, -60, 44), (s * 19, 30, 48), 'm_steel')
+    m.box((-20, 27, 29), (20, 31, 49), 'm_steel')
+    # People: decks with rails, a stair tower, cold small lamps.
+    for y in (22, 66):
+        z = 34 if y == 22 else 27
+        for a, b in ((-60, -20), (20, 60)):
+            if y == 66:
+                m.box((a, y - .8, 14), (b, y, z), 'm_steel')
+            rail(m, (a, y, z - .3), (b, y, z - .3), 1)
+            m.box((a + 4, y + 3.2, z - 1.6), (a + 16, y + 3.5, z - 1.2), 'm_line')
+    m.box((46, 22, 26), (54, 92, 33), 'm_dark')
+    for y in range(26, 90, 8):
+        m.box((45.6, y, 32.6), (54.4, y + .5, 33.4), 'm_line')
+    m.done()
+
+
+def forge(name, seed, H, r, fins):
+    """A radiator: a hot core that narrows and opens again, blades round it that carry the heat up and out."""
+    m = Big(name, seed)
+    R = m.r
+    prof = [(-60, 1.0), (.10, .98), (.28, .80), (.52, .62), (.74, .62), (.90, .78), (1.0, 1.0)]
+    Y = [p[0] if p[0] < 0 else p[0] * H for p in prof]
+
+    def q_at(y):
+        t = next(i for i in range(len(Y) - 1) if Y[i] <= y <= Y[i + 1] + 1)
+        return prof[t][1] + (prof[t + 1][1] - prof[t][1]) * (y - Y[t]) / (Y[t + 1] - Y[t])
+    ring = lambda y, q, k=16: [(q * math.cos(math.tau * i / k), y, q * math.sin(math.tau * i / k)) for i in range(k)]
+    tube = lambda y0, q0, y1, q1, mat, k=16: m.put(mat, ring(y0, q0, k) + ring(y1, q1, k), [tuple(range(k - 1, -1, -1)), tuple(range(k, 2 * k))] + [(i, (i + 1) % k, k + (i + 1) % k, k + i) for i in range(k)])
+    for (y0, (_, a)), (y1, (_, b)) in zip(zip(Y, prof), zip(Y[1:], prof[1:])):
+        tube(y0, a * r * .58, y1, b * r * .58, 'm_dark')
+    for f in range(fins):
+        a = math.tau * f / fins
+        c, s = math.cos(a), math.sin(a)
+        big = f % 3 == 0
+        tall = 1.0 if big else R.uniform(.86, .95)
+        ys = sorted({*[y for y in Y if y <= tall * H], tall * H})
+        for y0, y1 in zip(ys, ys[1:]):
+            p, q = q_at(max(y0, Y[0])), q_at(y1)
+            o0, o1 = (1.0 if big else .90) * p * r, (1.0 if big else .90) * q * r
+            w0, w1 = r * (.050 if big else .030), r * (.042 if big else .026)
+            P = lambda i_, o_, w, y: [(c * i_ - s * w, y, s * i_ + c * w), (c * i_ + s * w, y, s * i_ - c * w), (c * o_ + s * w, y, s * o_ - c * w), (c * o_ - s * w, y, s * o_ + c * w)]
+            m.hexa(P(p * r * .5, o0, w0, y0), P(q * r * .5, o1, w1, y1), 'm_hull' if big else 'm_dark')
+            if big:
+                m.hexa(P(o0 - 4, o0 + 9, w0 * 1.9, y0), P(o1 - 4, o1 + 9, w1 * 1.9, y1), 'm_pale' if f % 2 else 'm_hull')
+        # The core glows through the gaps, hottest at the foot, gone above a third.
+        a += math.pi / fins
+        c, s = math.cos(a), math.sin(a)
+        top = R.choice((.30, .36, .42))
+        for y0, y1, w in ((.02 * H + 210 * r / 210, .20 * H, 7), (.215 * H, top * H, 5)):
+            if y1 <= y0:
+                continue
+            i0, i1 = q_at(y0) * r * .585, q_at(y1) * r * .585
+            P = lambda i_, w_, y: [(c * i_ - s * w_, y, s * i_ + c * w_), (c * i_ + s * w_, y, s * i_ - c * w_), (c * (i_ + 5) + s * w_, y, s * (i_ + 5) - c * w_), (c * (i_ + 5) - s * w_, y, s * (i_ + 5) + c * w_)]
+            m.hexa(P(i0, w, y0), P(i1, w * .8, y1), 'm_fire')
+    # Rings that tie the blades; people go round on two of them.
+    for v, h, walk in ((.22, 16, 0), (.36, 12, 1), (.50, 12, 0), (.63, 12, 0), (.76, 12, 1), (.90, 20, 0)):
+        y, k = v * H, 24
+        q = q_at(y) * r
+        o, i_ = q * 1.035 + 4, q * .86
+        V = ring(y, o, k) + ring(y + h, o, k) + ring(y, i_, k) + ring(y + h, i_, k)
+        m.put('m_dark' if walk else 'm_hull', V, [g for i in range(k) for g in ((i, (i + 1) % k, k + (i + 1) % k, k + i), (k + i, k + (i + 1) % k, 3 * k + (i + 1) % k, 3 * k + i), (3 * k + i, 3 * k + (i + 1) % k, 2 * k + (i + 1) % k, 2 * k + i), (2 * k + i, 2 * k + (i + 1) % k, (i + 1) % k, i))])
+        if walk:
+            for i in range(0, k, 2):
+                a = math.tau * (i + .5) / k
+                x, z = (o + .6) * math.cos(a), (o + .6) * math.sin(a)
+                m.box((x - 4, y + h * .4, z - 4), (x + 4, y + h * .4 + 2, z + 4), 'm_line')
+    # The lip: a crown of blades round the throat, the glow deep in it.
+    tube(H - 40, prof[-1][1] * r * .55, H - 34, prof[-1][1] * r * .55, 'm_fire')
+    m.done()
+
+
+# ------------------------------------------------------------------ the thresholds
+
+def sill():
+    """The trading giant that stands over the rift: two feet 524 m apart, a long house between them, ships' gates in the belly."""
+    m = Big('sill', 79)
+    R = m.r
+    for s in (-1, 1):
+        a, b = (262, 351) if s > 0 else (-351, -262)
+        lo = (-150, a - (0 if s > 0 else 26), 150, b + (26 if s > 0 else 0))
+        m.stratum(lo, (-132, a, 132, b), -60, 116, walls='NSEW', roof=0, bay=64, lamps=2, rows=(40, 70, 110), belt=False)
+    m.stratum((-169, -351, 169, 351), (-150, -364, 150, 364), 110, 172, walls='EWNS', roof=0, bay=88, lamps=4, rows=(30, 50), belt=False)
+    m.stratum((-130, -330, 130, 60), (-96, -262, 96, 20), 172, 236, walls='EWNS', roof=4, bay=92, lamps=4, rows=(30, 60), belt=False)
+    # The long window of the halls, both faces; ribs over it.
+    for x in (-166, 166):
+        q = 1 if x > 0 else -1
+        m.box((x - 4, 141, -300), (x + 4, 151, 300), 'm_dark')
+        m.box((x - 4 + q * 1.5, 143, -296), (x + 4 + q * 1.5, 148, 296), 'm_dock')
+        for z in range(-300, 301, 50):
+            m.box((x - 9, 112, z - 4), (x + 9, 170, z + 4), 'm_hull')
+    # The belly: girders across the rift, a warm line where cargo hangs.
+    for z in range(-240, 241, 60):
+        m.box((-160, 98, z - 5), (160, 111, z + 5), 'm_dark')
+    for x in (-110, 0, 110):
+        m.box((x - 5, 94, -255), (x + 5, 100, 255), 'm_steel')
+        m.box((x - 1, 93.4, -240), (x + 1, 94.2, 240), 'm_lamp')
+    m.mast(40, 172, 220, 120, 6)
+    m.plant((-140, 70, 140, 340), 172, 4)
+    m.done()
+
+
+# ------------------------------------------------------------------ what is seen from 300 m and from 60 m
+
+def craft(m, x, y, z, L, seed, turn=1):
+    """A freighter in a dock, by its shape only: a long body, cheeks, two engines. Its nose looks out (-z)."""
+    w, h = L * .20, L * .13
+    z0, z1 = z, z + L
+    m.hexa([(x - w * .34, y + 2.4, z0), (x + w * .34, y + 2.4, z0), (x + w, y + 2, z0 + L * .42), (x - w, y + 2, z0 + L * .42)], [(x - w * .26, y + 2.4 + h * .45, z0 + 1), (x + w * .26, y + 2.4 + h * .45, z0 + 1), (x + w * .7, y + 2 + h, z0 + L * .42), (x - w * .7, y + 2 + h, z0 + L * .42)], 'm_pale')
+    m.hexa([(x - w, y + 2, z0 + L * .42), (x + w, y + 2, z0 + L * .42), (x + w * .9, y + 2.6, z1), (x - w * .9, y + 2.6, z1)], [(x - w * .7, y + 2 + h, z0 + L * .42), (x + w * .7, y + 2 + h, z0 + L * .42), (x + w * .6, y + 2 + h * .9, z1), (x - w * .6, y + 2 + h * .9, z1)], 'm_pale')
+    for s in (-1, 1):
+        m.box((x + s * w * .85, y + 2.4, z0 + L * .5), (x + s * w * 1.5, y + 2.4 + h * .62, z1 - 2), 'm_steel', 1.2)
+        m.box((x + s * w * .6 - .5, y, z0 + L * .3), (x + s * w * .6 + .5, y + 3, z0 + L * .3 + 1), 'm_dark')
+        m.box((x + s * w * .6 - .5, y, z0 + L * .8), (x + s * w * .6 + .5, y + 3, z0 + L * .8 + 1), 'm_dark')
+    m.box((x - w * .2, y + 2.4 + h * .42, z0 + 2), (x + w * .2, y + 2.4 + h * .6, z0 + 5), 'm_dark')
+
+
+def dock(name, seed, kind):
+    """One dock: 72 m wide, 44 m high, 78 deep; x 0 the middle, y 0 the deck, z 0 the lip, + into the cliff."""
+    m = Big(name, seed)
+    R = m.r
+    if kind == 'shut':
+        m.box((-37, 0, 16), (37, 50, 20), 'm_dark')
+        for i in range(9):
+            x = -33 + i * 8.25
+            m.box((x - 1.5, 0, 12.6), (x + 1.5, 48, 17), 'm_hull')
+        for y in (12, 25, 38):
+            m.box((-36, y, 11.6), (36, y + 1.4, 17), 'm_steel')
+        m.box((-36, 47, 9), (36, 50, 17), 'm_dark')
+        m.box((22, 0, 11), (25, 3.2, 12.7), 'm_line')
+        m.box((-30, 6, 11.9), (-10, 6.5, 12.5), 'm_lamp')
+        rail(m, (-36, 0, .5), (36, 0, .5), 1)
+        m.done()
+        return
+    # The box: back wall and ceiling stand in cold light, ribs along the sides.
+    m.box((-37, 0, 74), (37, 49, 78), 'm_washc')
+    m.box((-37, 46.5, 6), (37, 49, 76), 'm_washc')
+    for s in (-1, 1):
+        m.box((s * 35.4, 0, 6), (s * 38, 49, 76), 'm_washc')
+        for z in (10, 28, 46, 64):
+            m.box((s * 32.6, 0, z - 1.6), (s * 36, 47, z + 1.6), 'm_dark')
+    m.box((-37, 38, 0), (37, 49, 5), 'm_dark')
+    m.box((-34, 37.2, 1.2), (34, 38, 3.4), 'm_dock')
+    for z in (18, 36, 54):
+        m.box((-28, 45.4, z - 1.1), (28, 46.4, z + 1.1), 'm_dock')
+        m.box((-33, 42.6, z + 5), (33, 44.6, z + 7), 'm_dark')
+    # The deck runs out over the drop; its edge is marked, a rail but in the middle, where ships go.
+    m.box((-36, -2.6, -14), (36, 0, 8), 'm_deck')
+    m.box((-36, -1.6, -14.5), (36, -.6, -14), 'm_line')
+    for a, b in ((-36, -22), (22, 36)):
+        rail(m, (a, 0, -13.6), (b, 0, -13.6), 1)
+    m.box((-22, .02, -13), (-21.4, .1, 60), 'm_lamp')
+    m.box((21.4, .02, -13), (22, .1, 60), 'm_lamp')
+    # A watch cabin over the left side, a way along the wall with a rail.
+    m.box((-36, 15, 8), (-24, 21, 20), 'm_hull', 1)
+    m.box((-34, 17, 7.6), (-24.6, 19.4, 8.2), 'm_dock')
+    m.box((26, 14, 8), (35, 14.5, 70), 'm_steel')
+    if kind == 'ship':
+        craft(m, R.uniform(-3, 3), 0, 6, 54, seed)
+    else:
+        for i in range(9):
+            x, z, n = -27 + 13.4 * (i % 5), 24 + 17 * (i // 5) + R.uniform(-2, 2), R.randint(1, 3)
+            if abs(x) < 5:
+                continue
+            for j in range(n):
+                m.box((x - 6, 2.7 * j + .1, z - 1.3 - 1.4), (x + 6, 2.7 * j + 2.7, z + 1.3 - 1.4), R.choice(('m_pale', 'm_steel', 'm_hull')))
+        for x in (-31, 31):
+            m.box((x - 1, 0, 24), (x + 1, 33, 26), 'm_steel')
+        m.box((-32, 32, 23), (32, 35.5, 27), 'm_steel')
+        m.box((-6, 24, 23.6), (4, 32, 26.4), 'm_dark')
+    m.done()
+
+
+def walk(name, stop):
+    """60 m of the open gallery: x -30…30, y 0 the line's level (the floor of a car), z 0 the line, + the cliff (at 26). Two beams over the cars, a roof, a floor for people."""
+    m = Big(name, 83)
+    m.box((-30, 11.5, -17), (30, 14.5, 28), 'm_hull')
+    m.box((-30, 9.4, -17.6), (30, 12.4, -15), 'm_dark')
+    m.box((-30, 10.9, -15), (30, 11.5, 27), 'm_washc')
+    for x in (-15, 15):
+        m.hexa([(x - 1.6, -46, 24), (x + 1.6, -46, 24), (x + 1.6, -46, 30), (x - 1.6, -46, 30)], [(x - 1.6, -5, -17), (x + 1.6, -5, -17), (x + 1.6, 0, 30), (x - 1.6, 0, 30)], 'm_dark')
+        m.box((x - 1.1, -5, -17), (x + 1.1, 12, -14.6), 'm_hull')
+        m.box((x - 1.4, 8.6, -15), (x + 1.4, 11, 28), 'm_dark')
+    for z in (-5, 5):
+        m.box((-30, 4.4, z - .7), (30, 6.2, z + .7), 'm_steel')
+        for x in (-15, 15):
+            m.box((x - .5, 6, z - .5), (x + .5, 9, z + .5), 'm_dark')
+    # The people's floor, its edge, the lamps a man walks under, a door each 60 m.
+    e = 9.4 if stop else 16
+    m.box((-30, -1.2, e), (30, 0, 27), 'm_deck')
+    m.box((-30, -1.0, e - .12), (30, -.5, e), 'm_line')
+    if stop:
+        for x in (-22, -8, 6, 20):
+            m.box((x, 0, 17), (x + 5, .45, 17.8), 'm_dark')
+        m.box((-30, 3.4, 20), (30, 3.8, 26), 'm_dark')
+        m.box((-28, 3.2, 20.6), (28, 3.42, 21), 'm_dock')
+        for x in (-20, 0, 20):
+            m.box((x - 2.2, 0, 25.4), (x + 2.2, 3, 26.2), 'm_dock')
+    else:
+        rail(m, (-30, 0, e + .2), (30, 0, e + .2), 1)
+        m.box((-1.2, 0, 25.6), (1.2, 2.5, 26.3), 'm_dock')
+    for x in range(-27, 30, 9):
+        m.box((x - 1.3, 3.0, 24.8), (x + 1.3, 3.16, 25.4), 'm_dock')
+    m.done()
+
+
+def bay():
+    """The open bay of the gallery at a stop: x -110…110, y 0 the line's level, z 0 the line. The stop's leg stands on the ledge; from its lifts one walks into the mountain."""
+    m = Big('bay', 85)
+    R = m.r
+    m.box((-74, -34, -20), (74, -26.6, 30), 'm_hull', 3)
+    m.box((-74, -27.6, -20.4), (74, -26.6, -19.8), 'm_line')
+    rail(m, (-74, -26.6, -19.4), (74, -26.6, -19.4), 1)
+    for x in (-60, -30, 0, 30, 60):
+        m.hexa([(x - 2.4, -50, 22), (x + 2.4, -50, 22), (x + 2.4, -50, 30), (x - 2.4, -50, 30)], [(x - 2.4, -34, -16), (x + 2.4, -34, -16), (x + 2.4, -34, 30), (x - 2.4, -34, 30)], 'm_dark')
+    # The door of the mountain: a deep portal, light on its ceiling, people go in on foot, boxes by the side.
+    m.box((-24, -26.6, 25), (24, -8, 26.2), 'm_washc')
+    for q in (-1, 1):
+        m.box((q * 24, -26.6, 16), (q * 31, -4, 28), 'm_hull', 1.5)
+        m.box((q * 23.4, -24, 17), (q * 24, -10, 17.8), 'm_line')
+    m.box((-31, -8, 14), (31, -1, 28), 'm_hull', 1.5)
+    m.box((-22, -8.5, 17), (22, -7.9, 18.2), 'm_dock')
+    for x in (-15, -5, 5, 15):
+        m.box((x - 3.4, -26.6, 24.6), (x + 3.4, -21.5, 25.4), 'm_dock' if x in (-5, 5) else 'm_dark')
+    # The cheeks that end the roof of the gallery.
+    for q in (-1, 1):
+        m.box((q * 104, -40, -18), (q * 111, 22, 30), 'm_hull', 2)
+        m.box((q * 103.4, -20, -18.6), (q * 111.4, 18, -17.6), 'm_dark')
+    m.box((-104, 20, 22), (104, 24, 30), 'm_dark')
+    for x in range(-92, 100, 23):
+        m.box((x - 1.4, -26, 26), (x + 1.4, 20, 27.6), 'm_dark')
+        m.box((x + 5, 6, 26), (x + 12, 6.5, 26.6), 'm_dock' if R.random() < .5 else 'm_lamp')
+    m.done()
+
+
+def barge():
+    """A barge of the rift, 380 m: nose to +x, y 0 its middle. The mountain is built for these."""
+    m = Big('barge', 87)
+    m.prism([(-36, 0), (-20, -27), (20, -27), (36, 0), (30, 26), (-30, 26)], 'x', -190, 150, 'm_pale')
+    m.hexa([(150, -27, -20), (150, 0, 36), (150, 26, 30), (150, 26, -30)], [(190, -12, -10), (190, 0, 14), (190, 12, 12), (190, 12, -12)], 'm_steel')
+    m.hexa([(150, -27, -20), (150, -27, 20), (150, 0, 36), (150, 0, -36)], [(190, -12, -10), (190, -12, 10), (190, 0, 14), (190, 0, -14)], 'm_steel')
+    for i in range(7):
+        x = -166 + i * 44
+        m.box((x, 24, -25), (x + 34, 38, 25), 'm_dark', 2)
+        m.box((x - 5, -28, -21), (x - 3, 27, 21), 'm_dark')
+    for s in (-1, 1):
+        m.box((-184, -3, s * 34.4), (146, -1.6, s * 36.6), 'm_line')
+        m.box((-206, -16, s * 8), (-186, 12, s * 28), 'm_dark', 4)
+        m.box((-207, -10, s * 12), (-205.6, 6, s * 24), 'm_dock')
+    m.box((112, 26, -9), (140, 42, 9), 'm_hull', 2)
+    m.box((134, 34, -8), (140.6, 38, 8), 'm_dock')
+    m.done()
+
+
+def hauler():
+    """A freighter of 96 m on its way to a dock: nose to -z, y 0 its keel."""
+    m = Big('hauler', 89)
+    craft(m, 0, -2, -48, 96, 5)
+    for s in (-1, 1):
+        m.box((s * 20, 1, 46), (s * 27, 8, 48.6), 'm_dock')
+        m.box((s * 29.6, 4, 8), (s * 30.2, 4.8, 12), 'm_lamp' if s > 0 else 'm_line')
+    m.box((-4, 6.4, -46.6), (4, 7.6, -45.4), 'm_dock')
+    m.done()
+
+
+if __name__ == '__main__':
+    start()
+    north(), south()
+    forge('forge_a', 91, 1420, 214, 24), forge('forge_b', 92, 1190, 188, 21), forge('forge_c', 93, 980, 168, 18)
+    sill(), furnace()
+    dock('dock_a', 5, 'cargo'), dock('dock_b', 6, 'ship'), dock('dock_c', 7, 'shut'), dock('dock_d', 8, 'cargo')
+    walk('walk_way', False), walk('walk_stop', True), bay(), barge(), hauler()
+    save('mount', normals=False)

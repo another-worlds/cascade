@@ -19,6 +19,17 @@ export const NEAR = 900;
 export const airUniform = {value: new Float32Array(20)};
 { const a = airUniform.value; a[1] = 1; a[5] = 1; a[7] = 350; }
 
+/**
+ * Great fires and rows of docks that light the smog and the walls round them. Only for the page of the samples
+ * (dev/look.html sets LOOK_HEARTHS before the modules load); in the game it is 0 and adds no code.
+ * at: metres of the place, w how soft it is; col: its light, w 1: it stands in the cleft, whose banks stop it;
+ * cleft: a point on the cleft's axis [x, z] and the way across it. uHeAir: how fast the smog takes a fire's light, per
+ * metre, and how much it glows. uHeSky: a high smoke over the city, its colour and how much of the sky it covers. uHeEye: the eyes, metres of the place.
+ */
+export const HEARTHS = globalThis.LOOK_HEARTHS ?? 0;
+export const hearths = {uHeAt: {value: new Float32Array(4 * HEARTHS)}, uHeCol: {value: new Float32Array(4 * HEARTHS)}, uHeCleft: {value: new Float32Array(4)}, uHeAir: {value: new THREE.Vector2()}, uHeSky: {value: new THREE.Vector4()}, uHeEye: {value: new THREE.Vector3()}};
+export const HEARTHS_GLSL = HEARTHS ? `uniform vec4 uHeAt[${HEARTHS}], uHeCol[${HEARTHS}], uHeCleft, uHeSky; uniform vec3 uHeEye; uniform vec2 uHeAir;` : '';
+
 export const HAZE_GLSL = /* glsl */`
 uniform vec4 uAir[5];
 /** The smog between the eyes and p (from the eyes, system axes): rgb the light it adds, a what comes through. */

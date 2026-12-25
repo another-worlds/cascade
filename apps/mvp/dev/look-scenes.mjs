@@ -8,6 +8,7 @@ import {cached} from '../src/places.mjs';
 import {createLine} from '../src/line.mjs';
 import {LOOK} from './look-kits.mjs';
 import {SILHOUETTES} from './look-sil.mjs';
+import {MOUNTAIN} from './look-mount.mjs';
 
 /** Where the samples hang: the middle of the main rift, 300 m wide, 490 m to its floor. */
 const O = [-700, 62, 26];
@@ -34,7 +35,7 @@ export function global(f, p) {
 }
 
 /** A sample's kit with its panes and people in a group that may move. */
-function put(group, name, p, {env, people = true, yaw = 0, name: called = name, hide = [], far = Infinity} = {}) {
+export function put(group, name, p, {env, people = true, yaw = 0, name: called = name, hide = [], far = Infinity} = {}) {
   const {extra} = LOOK[name], root = new THREE.Group();
   root.name = `look:${name}`;
   root.position.set(...p); root.rotation.y = yaw;
@@ -125,7 +126,7 @@ function ringPart(group, id, a, b, o) {
 
 // ---- the local lines (models/look_mono.py): the ways 5 m off the middle, at a stop 10.14 m; the straight piece of a stop is 36 m each way
 const WAY = {away: 5, stop: 10.14, half: 36, fan: 72, span: 48};
-const wayZ = (x) => { const f = Math.min(1, Math.max(0, (Math.abs(x) - WAY.half) / WAY.fan)); return WAY.away + (WAY.stop - WAY.away) * (1 - f * f * (3 - 2 * f)); };
+export const wayZ = (x) => { const f = Math.min(1, Math.max(0, (Math.abs(x) - WAY.half) / WAY.fan)); return WAY.away + (WAY.stop - WAY.away) * (1 - f * f * (3 - 2 * f)); };
 
 /** There and back: `stay` seconds at 0, a ride of `dist` metres, `away` seconds there, the ride back. {x, still}; still: 0 at home, 1 there, -1 on the way. */
 function trip({dist, v, a, stay, away, from = 0}) {
@@ -168,7 +169,7 @@ function carAt(car, x, s) {
 }
 
 export const SCENES = {
-  ...SILHOUETTES,
+  ...MOUNTAIN, ...SILHOUETTES,
   stop: {
     name: 'Остановка на опоре',
     text: '<p><b>Что это.</b> Та же нога, что держит путь, только толстая. Она проходит сквозь крышу цеха. Наверху остров, вагоны висят с двух сторон. Под полом острова принимают ящики, за стеклом на западной стороне ходят два лифта.</p><p><b>Образец.</b> Станция CityFlight в Area18 (Star Citizen): светлое тело из плит разной глубины. Силуэт: башня Torre de Jaume I в Барселоне.</p><p><b>Пройти самому.</b> Кликни и иди (WASD). Дождись вагона, войди, он отвезёт на 200 м и вернёт. Лифт у стены «ЦЕХ 14» сам везёт вниз на галерею цеха.</p>',

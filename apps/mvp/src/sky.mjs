@@ -11,7 +11,7 @@
 // the terrain, the clouds, the stars and the belt read them by reference, so
 // the main loop sets the sun once and calls `atmosphere.update` once a frame.
 import * as THREE from 'three';
-import {HAZE_GLSL, airUniform, sunThroughHaze} from './game/haze.mjs';
+import {HAZE_GLSL, HEARTHS, HEARTHS_GLSL, airUniform, hearths, sunThroughHaze} from './game/haze.mjs';
 
 /** The far plane: reversed depth has it at 0 (game/air.mjs). */
 const FAR_Z = '#ifdef USE_REVERSED_DEPTH_BUFFER\n#define FAR_Z 0.0\n#else\n#define FAR_Z 0.999999\n#endif\n';
@@ -445,10 +445,11 @@ export function createAtmosphere(radius, top = 100_000, sunDir = SUN_DIR, opts =
   skyPassScene.add(skyPass);
   const skyPassCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const compMat = new THREE.ShaderMaterial({
-    uniforms: {uSky: {value: skyRT.texture}, uAir: airUniform, uInvProj: skyMat.uniforms.uInvProj, uCamRot: skyMat.uniforms.uCamRot},
+    uniforms: {...hearths, uSky: {value: skyRT.texture}, uAir: airUniform, uInvProj: skyMat.uniforms.uInvProj, uCamRot: skyMat.uniforms.uCamRot},
     vertexShader: FULLSCREEN_VS.replace('varying vec3 vDir;', 'varying vec3 vDir; varying vec2 vUv;').replace('void main() {', 'void main() {\n  vUv = position.xy * 0.5 + 0.5;'),
     fragmentShader: /* glsl */`
       ${HAZE_GLSL}
+      ${HEARTHS_GLSL}
       uniform sampler2D uSky;
       varying vec2 vUv;
       varying vec3 vDir;
@@ -458,6 +459,9 @@ export function createAtmosphere(radius, top = 100_000, sunDir = SUN_DIR, opts =
         vec4 h = mix(airHaze(normalize(vDir) * 1e7), vec4(0.0, 0.0, 0.0, 1.0), smoothstep(3.0, 5.0, uAir[0].w / uAir[1].w));
         // Under it the high haze is darker: the light comes from the sun's side, not from everywhere.
         s.rgb *= mix(1.0, 0.52, clamp(uAir[2].w * 1500.0, 0.0, 1.0) * smoothstep(5.0, 3.0, uAir[0].w / uAir[1].w));
+        ${HEARTHS ? `// A high smoke: grey-blue, thinner towards the sun, where the light still comes through warm.
+        { vec3 v = normalize(vDir); float c = max(dot(v, uAir[1].xyz), 0.0), l = dot(s.rgb, vec3(0.3, 0.55, 0.15));
+          s.rgb = mix(s.rgb, l * uHeSky.rgb, uHeSky.w * (1.0 - 0.75 * c * c * c * c)); }` : ''}
         gl_FragColor = vec4(s.rgb * h.a + h.rgb, s.a * h.a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import {placeUniforms, cached} from './places.mjs';
 import {model} from './models.mjs';
+import {HEARTHS, HEARTHS_GLSL, hearths} from './game/haze.mjs';
 
 const R_P = 1_000_000, CITY_Y = 20;
 
@@ -22,6 +23,8 @@ const MATS = {
   m_lamp: [1, 1, 0, 0xffb060, 3.2], m_cold: [1, 1, 0, 0xcfe4ff, 3.0], m_mouth: [1, 1, 0, 0xff9a48, 1.7],
   m_rose: [1, 1, 0, 0xff4a8f, 2.6], m_cyan: [1, 1, 0, 0x46dcff, 2.2],
   m_bronze: [9, 9, 0.12], m_paint: [6, 3, 0.1], m_blue: [6, 3, 0.1], m_ice: [40, 40, 0], m_ore: [40, 40, 0],
+  // The mountain of the samples: fire, the light of a dock, walls that stand in the one and in the other.
+  m_fire: [1, 1, 0, 0xff7a22, 7.0], m_dock: [1, 1, 0, 0xa6ccff, 3.4], m_washw: [6, 6, 0.1, 0xff6a24, 0.8], m_washc: [8, 6, 0.1, 0xa8c6e6, 0.34], m_line: [1, 1, 0, 0x86bcff, 2.4],
 };
 const NAMES = Object.keys(MATS);
 
@@ -56,7 +59,7 @@ function massMaterial(depth) {
   return cached(`mass:${depth}`, () => {
     const m = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 1, metalness: 1, flatShading: true});
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, uMass);
+      Object.assign(sh.uniforms, uMass, HEARTHS ? hearths : {});
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float aMat; varying vec3 vMassP; flat varying float vMassId; flat varying float vMassM;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -67,6 +70,7 @@ function massMaterial(depth) {
         .replace('#include <common>', `#include <common>
 varying vec3 vMassP; flat varying float vMassId; flat varying float vMassM;
 uniform vec3 uMassCol[${NAMES.length}]; uniform vec3 uMassGlow[${NAMES.length}]; uniform vec2 uMassPar[${NAMES.length}]; uniform vec3 uMassSeam[${NAMES.length}];
+${HEARTHS_GLSL}
 float massHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 24634.6345); }
 ${depth ? `float massNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(massHash(i), massHash(i + vec2(1, 0)), f.x), mix(massHash(i + vec2(0, 1)), massHash(i + vec2(1, 1)), f.x), f.y); }
@@ -107,6 +111,20 @@ vec3 massLamps(vec2 p, vec2 w, float id) {
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uMassPar[mk].y;')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   totalEmissiveRadiance += uMassGlow[mk];
+  ${depth && HEARTHS ? `{
+    // Fire is never even: a white heart, an orange skin. A dock's wall is lit from its ceiling (the decks stand every 58 m).
+    if (mk == ${NAMES.indexOf('m_fire')}) { float n = massNoise(vMassP.xy / 5.0 + vMassP.zz / 7.0) * 0.7 + 0.3 * massNoise(vMassP.zy / 1.7); totalEmissiveRadiance *= mix(vec3(0.35, 0.16, 0.10), vec3(1.6, 2.6, 3.4), n * n); }
+    if (mk == ${NAMES.indexOf('m_washc')}) { float h = fract((vMassP.y + 58.0 * 9.0 - 299.0) / 58.0); totalEmissiveRadiance *= 0.10 + 1.25 * h * h; }
+    // The great fires and the rows of docks on the walls round them; the banks of the cleft stop their light.
+    vec3 hn = normalize(cross(dFdx(vMassP), dFdy(vMassP))), he = vec3(0.0);
+    float side = abs(dot(vMassP.xz - uHeCleft.xy, uHeCleft.zw)), shut = 1.0 - smoothstep(230.0, 420.0, side);
+    for (int i = 0; i < ${HEARTHS}; i++) {
+      vec3 l = uHeAt[i].xyz - vMassP;
+      float r2 = dot(l, l);
+      he += uHeCol[i].rgb * mix(1.0, shut, uHeCol[i].w) * (0.12 + 0.88 * max(dot(hn, l) * inversesqrt(r2 + 1.0), 0.0)) / (r2 + uHeAt[i].w * uHeAt[i].w);
+    }
+    totalEmissiveRadiance += diffuseColor.rgb * he;
+  }` : ''}
   ${depth ? `{
     vec3 gn = abs(normalize(cross(dFdx(vMassP), dFdy(vMassP))));
     vec2 p = vec2(gn.x > gn.z * 1.1 ? vMassP.z : vMassP.x, vMassP.y);

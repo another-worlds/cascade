@@ -16,16 +16,24 @@ const FOOT = {
   b_lead: [[0, 180, 3560, 760], [500, 760, 2800, 1130], [320, -830, 3870, -180], [1900, 900, 3700, 1180]],
   c_lead: [[-330, -330, 330, 330]], c_two: [[-230, -230, 230, 230]], c_three: [[-190, -190, 190, 190]],
   mid_store: [[-470, -230, 480, 230]], mid_homes: [[-430, -190, 430, 190]], mid_plant: [[-420, -240, 430, 240]], mid_office: [[-460, -170, 470, 170]], mid_stacks: [[-370, -110, 370, 110]],
+  // The mountain (make_mount.py): two banks, two thresholds, the openings where ring 2 and line 3 go.
+  mount: [[400, 170, 2440, 1010], [330, -830, 2440, -170], [-200, -390, 170, 390], [2550, -390, 2912, 390], [2430, -1000, 2560, 1000], [165, 380, 410, 900]],
   gate: [[-500, -700, 500, 700]], cascade: [[330, -350, 1500, 320]],
 };
 // The main rift runs from the port to the west, a little to the south; «Раскол» stands along it.
-const MAIN = {x: -1700, z: 141, yaw: Math.atan2(-750, -2100)};
+export const MAIN = {x: -1700, z: 141, yaw: Math.atan2(-750, -2100)};
 
 // Rows of flues, the same in every variant; what smokes is in FLUES, in the body's metres (make_sil.py).
 const STACKS = [[-4700, -500, .34], [-4300, 3100, .5], [900, 4300, -.2], [-4600, -4200, .2], [6300, -300, 1.3], [3000, -5200, -.7]].map(([x, z, t]) => ['mid_stacks', x, z, t, 1, 1]);
 const FLUES = {mid_stacks: [[-280, 430, 0], [-140, 560, 0], [0, 500, 0], [140, 610, 0], [280, 390, 0]], mid_plant: [[63, 640, -40], [144, 760, 20], [243, 560, -50], [320, 470, 30]]};
 
 const VARIANTS = {
+  // The mountain of 25.12: what is round it stands as in «Раскол»; its own bodies are put by look-mount.mjs.
+  mount: {
+    lead: [], base: [['mount', MAIN.x, MAIN.z, MAIN.yaw]], gate: .5, spans: (x) => x > 0,
+    mids: [['mid_office', 610, -900, .1, 1, 1], ['mid_store', 760, 1130, -.28, 1, 1.2], ['mid_homes', -300, -1250, .4, 1, .9], ['mid_homes', -380, 1500, -.4, 1, .8], ['mid_plant', 1950, -2300, .7, 1.2, .9],
+      ['mid_store', 2100, 2500, -.55, 1.3, 1.1], ['mid_homes', 3600, -900, 1.2, 1.1, .85], ['mid_plant', 3700, 1000, -1.0, 1.2, .8], ['mid_office', 200, -2700, -.3, 1.3, .95], ['mid_store', -6100, 300, .34, 1.3, 1.1], ['mid_plant', -900, 2900, .3, 1.2, .85], ['mid_office', -3000, -2500, .34, 1.4, 1]],
+  },
   a: {
     lead: [['a_lead', 0, 0, 0, 1, .95]], gate: 0, spans: () => false,
     // [body, x, z, turn, scale, height]
@@ -58,6 +66,7 @@ export function cityOf(name, place) {
     for (const f of FOOT[n]) blocks.push([f, x, z, yaw, s]);
     if (/^mid/.test(n)) for (const [a, b] of [[0, 1], [0, 3], [2, 1], [2, 3], [0, 0]]) { const f = FOOT[n][0], lx = f[a] * s, lz = f[b === 0 ? 1 : b] * s, c = Math.cos(yaw), q = Math.sin(yaw); if (bed(x + c * lx + q * lz, z - q * lx + c * lz) < BANK) { console.warn(`silhouette ${name}: ${n} at ${x},${z} stands in the rift`); break; } }
   }
+  for (const [n, x, z, yaw] of V.base ?? []) for (const f of FOOT[n]) blocks.push([f, x, z, yaw, 1]);
   const inside = (x, z, m) => blocks.some(([f, bx, bz, yaw, s]) => { const dx = x - bx, dz = z - bz, c = Math.cos(yaw), q = Math.sin(yaw), lx = (c * dx - q * dz) / s, lz = (q * dx + c * dz) / s; return lx > f[0] + m && lx < f[2] - m && lz > f[1] + m && lz < f[3] - m; });
   // The carpet: cells of 75 m, the largest tile that fits is laid first, so no ground is left between them.
   // Its grain runs along the main rift; its edge is torn: it follows the rifts out and lets the plain in between them.
@@ -73,7 +82,7 @@ export function cityOf(name, place) {
     // The last three kilometres crumble: fewer, lower works out on the plain, no rim.
     if (rim(x, z) < 3400 * noise(x / 520 + 3, z / 520 + 5) ** 1.5 + 300 * h2(i >> 1, j >> 1) || (Math.abs(z) < 215 && x > -330 && x < 720) || (x > -330 && x < 0 && Math.abs(z) < 260) || bed(x, z) < BANK + 40 || inside(x, z, 30)) taken[j * N + i] = 1;
   }
-  const leads = V.lead.map(([n, x, z, yaw]) => { const f = FOOT[n], cx = (Math.min(...f.map((q) => q[0])) + Math.max(...f.map((q) => q[2]))) / 2; return [x + Math.cos(yaw) * cx, z - Math.sin(yaw) * cx]; });
+  const leads = [...V.lead, ...V.base ?? []].map(([n, x, z, yaw]) => { const f = FOOT[n], cx = (Math.min(...f.map((q) => q[0])) + Math.max(...f.map((q) => q[2]))) / 2; return [x + Math.cos(yaw) * cx, z - Math.sin(yaw) * cx]; });
   for (const k of [16, 8, 4, 2, 1]) for (let j = 0; j + k <= N; j += k) for (let i = 0; i + k <= N; i += k) {
     const [x, z] = world(i + k / 2, j + k / 2), r = Math.hypot(x, z);
     if (k === 16 && (r < 5600 || bed(x, z) < 1500)) continue;

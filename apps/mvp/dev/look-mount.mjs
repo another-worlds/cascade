@@ -1,0 +1,139 @@
+// The mountain by the cleft on the page of the samples (docs/design/city-update/mountain.md):
+// models/make_mount.py's bodies on the banks of the main rift, the trains that pass it
+// (docs/research/notes/city-mountain), ships for size, and the light where warm and cold
+// argue. Nothing here is read by the game: this is a sample to choose by.
+import * as THREE from 'three';
+import {buildMasses} from '../src/masses.mjs';
+import {buildSteam} from '../src/lorville.mjs';
+import {buildShip} from '../src/ship.mjs';
+import {airUniform, hearths, HEARTHS} from '../src/game/haze.mjs';
+import {cityOf, MAIN} from './look-sil.mjs';
+import {put, wayZ} from './look-scenes.mjs';
+
+const R = 1_000_020, co = Math.cos(MAIN.yaw), si = Math.sin(MAIN.yaw);
+const drop = (x, z) => R - Math.sqrt(R * R - x * x - z * z);
+/** From the mountain's metres (x along the rift to the west, y from the city's zero, z across, + north) to the city's. */
+const G = (x, y, z) => { const X = MAIN.x + co * x + si * z, Z = MAIN.z - si * x + co * z; return [X, y - drop(X, Z), Z]; };
+
+// ---- the numbers of models/make_mount.py
+const NORTH = [[400, 660], [675, 910], [925, 1165], [1180, 1640], [1655, 1960], [1975, 2220], [2235, 2440]], SOUTH = [[330, 620], [635, 1010], [1025, 1290], [1305, 1660], [1675, 1890], [1905, 2240], [2255, 2440]];
+const FORGES = [['forge_a', 822, 250, -610, 1420], ['forge_b', 1482, 250, -600, 1190], ['forge_c', 2072, 250, -575, 980]];
+const DECKS = [300, 358, 416, 474], LINE = 70, STOPS = [560, 1100, 1640, 2180];
+const row = (list, step, pad) => list.flatMap(([a, b]) => { const x0 = a + pad, x1 = b - pad, n = Math.floor((x1 - x0) / step), p = (x1 - x0 - n * step) / 2; return Array.from({length: n}, (_, i) => x0 + p + step * (i + .5)); });
+const hash = (n) => { const v = Math.sin(n * 91.7 + 3.1) * 43758.5453; return v - Math.floor(v); };
+
+function bodies() {
+  const list = {}, add = (n, x, y, z, turn = 0, s = 1) => { (list[n] ??= []).push([...G(x, y, z), MAIN.yaw + turn, s, s, s]); };
+  add('north', 0, 0, 0); add('south', 0, 0, 0); add('sill', -18, 0, 0); add('sill', 2731, 0, 0);
+  for (const [n, x, y, z] of FORGES) add(n, x, y, z);
+  row(NORTH, 76, 14).forEach((x, i) => DECKS.forEach((y, j) => { const h = hash(i * 7 + j * 31); add(h < .27 ? 'dock_c' : h < .56 ? 'dock_b' : h < .78 ? 'dock_a' : 'dock_d', x, y, 172); }));
+  // The furnace's own + is towards the cleft; it stands on the south bank, so its + is the mountain's +.
+  row(SOUTH, 122, 5).forEach((x) => add('furnace', x, 0, -170));
+  // The gallery is open at the stop one may walk; the others are drawn as a piece of the wall.
+  add('bay', 1100, LINE, 150);
+  for (let x = 410; x < 2430; x += 60) if (Math.abs(x + 20 - 1100) > 138) add(STOPS.some((s) => Math.abs(s - x - 20) < 31) ? 'walk_stop' : 'walk_way', x + 20, LINE, 150);
+  // The barge the head lifts, one on the road below, one far down the rift.
+  add('barge', 1410, 1206, -185); add('barge', 1900, -128, -30); add('barge', 4300, -128, 20);
+  return list;
+}
+
+/** Fires and docks: [x, y, z, softness, r, g, b, stands in the cleft]. */
+const FIRE = [1.0, .36, .09], ICE = [.42, .66, 1.0];
+const LIGHTS = [
+  [620, 60, -110, 70, ...FIRE.map((v) => v * 13000), 1], [1130, 60, -110, 70, ...FIRE.map((v) => v * 13000), 1], [1640, 60, -110, 70, ...FIRE.map((v) => v * 13000), 1], [2160, 60, -110, 70, ...FIRE.map((v) => v * 13000), 1],
+  [800, 415, 140, 90, ...ICE.map((v) => v * 6500), 1], [1420, 415, 140, 90, ...ICE.map((v) => v * 6500), 1], [2040, 415, 140, 90, ...ICE.map((v) => v * 6500), 1],
+  [822, 1650, -610, 120, ...FIRE.map((v) => v * 12000), 0], [1410, 1810, -330, 60, ...ICE.map((v) => v * 3500), 0],
+];
+function setLights() {
+  if (!HEARTHS) return;
+  LIGHTS.slice(0, HEARTHS).forEach(([x, y, z, soft, r, g, b, cleft], i) => { hearths.uHeAt.value.set([...G(x, y, z), soft], i * 4); hearths.uHeCol.value.set([r, g, b, cleft], i * 4); });
+  hearths.uHeCleft.value.set([MAIN.x, MAIN.z, si, co]);
+}
+
+/** How the day looks: [the haze's height and its thickness, its own light, the sun's light in it, the sun, the sky]. */
+const DAYS = {
+  // The sun stands where the game has it, behind a high smoke: the sky is cold, the smog is warm only towards the sun.
+  smoke: {high: 430, thick: 1 / 3000, sky: [.040, .056, .076], sun: [.17, .105, .055], air: [1 / 4200, 1 / 420], top: [.42, .53, .66, .92], key: .42, keyCol: [1, .80, .60], hemi: 1.0, hemiCol: [.62, .78, 1.0], under: [.24, .22, .22], env: .7},
+};
+let day = DAYS.smoke, lights = null;
+function light(view, t, eye) {
+  lights ??= {sun: view.scene.children.find((o) => o.isDirectionalLight), hemi: view.scene.children.find((o) => o.isHemisphereLight)};
+  const A = airUniform.value, D = day;
+  if (A[11] > 0) { A[7] = D.high; A[11] = D.thick; A.set(D.sky, 8); A.set(D.sun, 12); }
+  hearths.uHeEye.value.set(...eye); hearths.uHeAir.value.set(...D.air); hearths.uHeSky.value.set(...D.top);
+  lights.sun.intensity *= D.key; lights.sun.color.setRGB(...D.keyCol);
+  lights.hemi.intensity *= D.hemi; lights.hemi.color.setRGB(...D.hemiCol); lights.hemi.groundColor.setRGB(...D.under);
+  view.scene.environmentIntensity *= D.env;
+}
+
+/** Lights of small ships in their corridor, 310 to 520 m up, one after another both ways. */
+function traffic(group, n = 26) {
+  const pos = new Float32Array(n * 6), col = new Float32Array(n * 6), g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const m = new THREE.Points(g, new THREE.PointsMaterial({size: 3.4, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false}));
+  m.name = 'look:far-lights'; m.frustumCulled = false; m.userData.noCast = true; m.userData.keep = true; group.add(m);
+  return (t) => {
+    for (let i = 0; i < n; i++) {
+      const s = i % 2 ? 1 : -1, L = 9000, u = ((i * 977 + s * 55 * t) % L + L) % L - 2600, y = 340 + 34 * (i % 5), z = s * 42 + 12 * Math.sin(i * 2.1), on = .6 + .4 * (Math.sin(t * 5 + i * 1.7) > 0);
+      pos.set(G(u, y, z), i * 6); pos.set(G(u - s * 16, y, z), i * 6 + 3);
+      col.set([5, 5.2, 5.6], i * 6); col.set([4.2 * on, .35 * on, .18 * on], i * 6 + 3);
+    }
+    g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true;
+  };
+}
+
+/** Our ship, 1 : 1, at a place of the mountain; `turn` 0 looks along the rift to the east. */
+function parked(group, base, x, y, z, turn) {
+  const s = base.group.clone(true); s.position.set(...G(x, y, z)); s.rotation.set(0, MAIN.yaw + turn, 0); s.visible = true; s.name = 'look:ship';
+  s.traverse((o) => { o.frustumCulled = true; }); group.add(s); return s;
+}
+
+const V = (name, e, to, fov, more = {}) => ({name, eye: G(...e), to: G(...to), fov, fly: true, ...more});
+const VIEWS = [
+  V('подлёт, шесть километров', [6900, 760, -1500], [1500, 800, 0], 32),
+  V('вход в щель', [3620, 215, 30], [1500, 560, 0], 66),
+  V('внутри щели', [2010, 236, 66], [900, 330, -40], 80),
+  {name: 'с площадки порта', eye: [-150, 21.7, 8], to: [-1250, 420, 90], fov: 78, fly: true},
+  V('из поезда кольца', [2482, 72.2, 40], [1300, 330, 20], 78),
+  V('у доков, 300 метров', [1010, 395, -140], [1330, 392, 210], 58),
+  {name: 'на остановке в галерее', on: 'isle', eye: [-9.5, 1.65, -1.5], to: [8, 1.9, -14], fov: 76},
+  V('у печи', [1367.5, 23.65, -137.6], [1432, 33, -163], 82),
+  V('остановка у стены', [1190, 92, 70], [1085, 62, 165], 62),
+  V('с юга, над городом', [2900, 700, -3100], [1350, 700, -200], 52),
+];
+
+export const MOUNTAIN = {
+  mountain: {
+    name: 'Гора у щели', city: true, views: VIEWS, light,
+    text: '<p><b>Южный берег плавит.</b> У края раскола печи, над ними три ребристых горна уносят жар. Отсюда весь тёплый свет.</p><p><b>Северный принимает корабли.</b> Ряды доков в стене, выше склады и конторы, наверху голова с краном. Отсюда холодный.</p>',
+    build(group, o) {
+      const {city, off, place, env} = o;
+      for (const c of city.group.children) if (/^masses:|^city:steam|^city:gate-name|nav-?lights/.test(c.name)) off.add(c);
+      const {keep, sil, plume} = cityOf('mount', place);
+      for (const [file, list] of [['city', keep], ['sil', sil], ['mount', bodies()]]) buildMasses({file, list}, group, {curved: true, depth: true, sector: file === 'mount' ? 500 : 3800});
+      for (const [n, x, , z, H] of FORGES) for (let i = 0; i < 9; i++) { const q = n === 'forge_a' ? 1 : n === 'forge_b' ? .8 : .66, [X, Y, Z] = G(x, 250 + H, z); plume.push([X + 48 * q * i ** 1.75, Y + 120 * q * i ** .85, Z + 20 * q * i ** 1.6, (60 + 40 * i) * q, 1]); }
+      buildSteam(plume, group);
+      setLights();
+      const fly = traffic(group), cars = [], K = {env, people: true};
+      // Local line 3 in the gallery: a car every 90 s each way, 22 m/s.
+      for (let i = 0; i < 4; i++) cars.push(put(group, 'car', G(1100, LINE, 145), {...K, name: `car${i}`, yaw: MAIN.yaw + (i % 2 ? Math.PI : 0)}));
+      // The accepted stop on its leg, with the ways that open round it (look-scenes.mjs, «Остановка на опоре»).
+      const stop = [put(group, 'isle', G(1100, LINE, 150), {...K, yaw: MAIN.yaw}), ...[0, 1].map((i) => put(group, 'fan', G(1100 + (i ? -36 : 36), LINE, 150), {...K, yaw: MAIN.yaw + i * Math.PI}))];
+      stop[0].show('shut+', false);
+      const L = 2200, away = [[0, 12], [1250, 0], [640, -20], [1760, 20]], car = (t) => cars.forEach((c, i) => { const s = i % 2 ? -1 : 1, u = i === 0 ? 1100 : 360 + ((away[i][0] + s * 20 * t) % L + L) % L; c.move(G(u, LINE, 150 + s * wayZ(u - 1100)), MAIN.yaw + (s < 0 ? Math.PI : 0)); });
+      // Ring 2 goes over the cleft between the bank and the western threshold.
+      const ring = [], at = (z, y = LINE) => G(2490, y, z), turn = MAIN.yaw - Math.PI / 2;
+      for (let i = -5; i <= 5; i++) ring.push(put(group, 'spine', at(i * 72), {...K, yaw: turn}));
+      const trains = [put(group, 'train', at(0), {...K, name: 'train', yaw: turn}), put(group, 'train', at(0, LINE - 12), {...K, name: 'train2', yaw: turn})];
+      const go = (t) => { car(t); fly(t); trains[1].move(at(((180 - 26 * t) % 760 + 760) % 760 - 380, LINE - 12), turn); };
+      go(0);
+      // Ships of the real size: ours by the eyes, in the cleft and at a dock.
+      const base = buildShip(); base.cabin.material.envMap = env;
+      const ships = [[3545, 207, 6, Math.PI / 2], [1968, 226, 38, Math.PI / 2 + .2], [1075, 389, -72, .5]].map((q) => parked(group, base, ...q));
+      void ships;
+      const all = [...cars, ...stop, ...ring, ...trains];
+      return {floors: () => all.map((s) => s.walk), update(dt, t) { go(t); }, see(dt, t, eye) { for (const s of all) s.see(dt, t, eye); }};
+    },
+  },
+};
+window.mountain = {DAYS, set: (d) => { day = {...day, ...d}; }, LIGHTS, setLights, G, hearths};

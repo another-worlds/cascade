@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import {SHADOW_GLSL, shadowUniforms} from './shadows.mjs';
 import {noiseTexture3D} from '../sky.mjs';
-import {HAZE_GLSL, NEAR, airUniform} from './haze.mjs';
+import {HAZE_GLSL, HEARTHS, HEARTHS_GLSL, NEAR, airUniform, hearths} from './haze.mjs';
 
 const DOWN = [0, -1, 0];
 const LAMPS = 24, BEAMS = 8, JETS = 8;
@@ -33,6 +33,7 @@ precision highp sampler3D;
 #include <common>
 ${DEPTH_GLSL}
 ${HAZE_GLSL}
+${HEARTHS_GLSL}
 ${SHADOW_GLSL}
 varying vec2 vUv;
 uniform sampler3D uNoise;
@@ -160,6 +161,15 @@ void main() {
     }
   }
 
+${HEARTHS ? `  // ---- great fires in the smog: the light of a point, summed along the ray by a formula
+  for (int i = 0; i < ${HEARTHS}; i++) {
+    vec3 q = uHeAt[i].xyz - uHeEye;
+    float tb = dot(q, d), h = sqrt(max(dot(q, q) - tb * tb, 0.0) + uHeAt[i].w * uHeAt[i].w);
+    float g = (atan((tMax - tb) / h) + atan(tb / h)) / h;
+    // The smog between the eyes and the fire dims it; the torn smoke makes it breathe.
+    L += uHeCol[i].rgb * uHeAir.y * g * exp(-uHeAir.x * max(tb, 0.0)) * (0.55 + 0.9 * n3((uEye + d * clamp(tb, 0.0, tMax)) * 0.0011 + uTime * vec3(0.0006, -0.0009, 0.0))) * T;
+  }
+` : ''}
   // ---- steam and smoke: a cone of torn noise that rises and drifts
   for (int i = 0; i < ${JETS}; i++) {
     vec4 A = uJa[i], B = uJb[i];         // the foot and its radius; the axis with its length, the top's radius
@@ -392,7 +402,7 @@ export function createAir({renderer, camera, lamps}) {
     uTan: {value: new THREE.Vector2()}, uCam: {value: new THREE.Matrix3()}, uToP: {value: new THREE.Matrix3()}, uEye: {value: new THREE.Vector3()}, uTime: {value: 0},
     uRoom: {value: new THREE.Vector4()}, uBoxA: {value: new THREE.Vector3()}, uBoxB: {value: new THREE.Vector3()},
     uLp: vecs(LAMPS), uLc: vecs(LAMPS), uLa: vecs(LAMPS), uLb: vecs(LAMPS), uLd: vecs(LAMPS), uBa: vecs(BEAMS), uBb: vecs(BEAMS), uBs: vecs(BEAMS), uBc: vecs(BEAMS),
-    uJa: vecs(JETS), uJb: vecs(JETS), uJc: vecs(JETS), uJd: vecs(JETS), uLampAir: {value: 0.03}, uSunOn: {value: 0},
+    uJa: vecs(JETS), uJb: vecs(JETS), uJc: vecs(JETS), uJd: vecs(JETS), uLampAir: {value: 0.03}, uSunOn: {value: 0}, ...hearths,
   };
   const M = {
     air: pass(AIR_FS, U),

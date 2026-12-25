@@ -106,6 +106,7 @@ function step(dt, budget) {
   sample.see(dt, t, eye.p);
   const cam = world(eye.p), quat = base.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(eye.pitch, eye.yaw, 0, 'YXZ')));
   view.place(cam, quat, SHIP, t);
+  S.light?.(view, t, eye.p);
   view.updateSky(cam, budget);
 }
 look(Number(q.get('view') ?? 1) - 1);
