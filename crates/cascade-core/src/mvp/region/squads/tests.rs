@@ -656,16 +656,16 @@ fn raids_do_not_look_for_the_player() {
             // The choice is the same with him beside every place in turn.
             let want = w.raid_wanted().map(|d| d.id);
             let eyes = w.region.person.eyes;
-            if want.is_some() {
+            if let Some(want) = want {
                 same += 1;
                 for s in w.region.squads.cfg.raids.roads.clone() {
                     let at = w.squad_site_at(&site(&w, &s));
                     // A little way off, as one who drives there.
                     w.region.person.eyes = Some(w.squad_ground([at[0], at[1] + 400.0]));
-                    assert_eq!(w.raid_wanted().map(|d| d.id), want, "at {s}");
+                    assert_eq!(w.raid_wanted().map(|d| d.id), Some(want.clone()), "at {s}");
                 }
                 // Before his very eyes they do not set up.
-                let there = site(&w, want.as_ref().unwrap());
+                let there = site(&w, &want);
                 w.region.person.eyes = Some(w.squad_ground(w.squad_site_at(&there)));
                 assert!(w.raid_watched(&there));
             }
