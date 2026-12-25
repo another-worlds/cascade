@@ -13,8 +13,9 @@
 
 ## Где мы сейчас
 
-- [Сейчас и вехи](checkpoints.md): действующий план, что в работе, что ждёт Лёшу и Мишу, что агент решил сам; ниже вехи
-- [MVP, версия 3](plans/mvp-minimum.md): действующий план, мир и профессии со слов Лёши
+- [Сейчас и вехи](checkpoints.md): действующий план, что в работе, что ждёт Лёшу, что агент решил сам; ниже вехи
+- [Demo 1.0](plans/demo-1.md): действующий план, живой мир и истории из него
+- [MVP, версия 3](plans/mvp-minimum.md): отложен до конца demo, мир и профессии со слов Лёши
 - [Задания агентам](tasks/README.md): открытые задания, формат задания, передача работы
 
 ## Что нельзя нарушать
@@ -63,6 +64,7 @@
 | Какое правило нарушено или затронуто | [rules/README.md](rules/README.md): таблица всех правил одной строкой, оттуда в файл группы; у каждого правила есть «Check» и «Exceptions» |
 | Пример это или требование | Примеры лежат только в [rules/examples/](rules/examples/README.md) и помечены «Example, not a spec» |
 | Почему принято решение | [decisions/README.md](decisions/README.md): найти номер, открыть ADR, внизу источники |
+| Что значит «demo готово» | [plans/demo-1.md](plans/demo-1.md), раздел «Когда demo готово» |
 | Что значит «MVP готов» | [plans/mvp-minimum.md](plans/mvp-minimum.md), раздел «Когда MVP готов» |
 | Что агент решил без меня | [checkpoints.md](checkpoints.md), таблица «Решено агентом» |
 | Опирается ли PR на правила | В описании PR разделы «Rules and decisions» и «How to check it in the greybox» (шаблон [.github/pull_request_template.md](../.github/pull_request_template.md); CI их не проверяет) |
