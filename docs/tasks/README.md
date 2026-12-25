@@ -36,7 +36,9 @@ the game writes "none" in parts 2, 3 and 6.
    [../research/](../research/README.md), each with one to three lines of its «what
    we take» and «what we do not take». Whoever does the task reads these lines, not
    the whole review. An example is inspiration, never a spec. A new kind of thing
-   also names its samples: [Samples](#samples-образцы) below.
+   also names its samples: [Samples](#samples-образцы) below. A new place follows
+   [its order](#a-place-grows-from-the-world-место-вырастает-из-мира), and whatever is seen passes
+   [the test of the century](#it-looks-like-our-century-the-25th-вид-нашего-века).
 7. **Done means.** What can be checked: the checks of `AGENTS.md`, the rule checks,
    and how Alex can check it (a page, a place on the route, what to try).
 8. **Do not touch.** Files, branches and hot spots that are out of scope.
@@ -136,6 +138,51 @@ Accepted by Alex on 2026-12-25. The thought is his: «у вещи есть ис�
 **Not proven yet:** tried on one thing, the hauler «Вол»: [the drawing](https://github.com/another-worlds/cascade/blob/d33c91f67e9ec684e971d976d9adaf74f3b10509/docs/design/things/ox.md), [the war and the two lives](https://github.com/another-worlds/cascade/blob/d33c91f67e9ec684e971d976d9adaf74f3b10509/docs/design/things/ox-war.md). There the
 drawing argued with the truck of the game nine times, and people who had not read the request were played by models, not by players. The
 reasons, and what practice says against it, are in [the audit of the idea](https://github.com/another-worlds/cascade/blob/d33c91f67e9ec684e971d976d9adaf74f3b10509/docs/design/things/idea-audit.md).
+
+**A vehicle or a ship has one more passport:** what it tells of itself by its name, its heat and its radar echo, and what silence costs. The form and what Alex
+decided: [../design/signals.md](../design/signals.md).
+
+## A place grows from the world (Место вырастает из мира)
+
+The order is Alex's, 25 December 2026; the explanations after the bold words are Claude's.
+
+> «сначала делаем чертежи модели экономики, всего мира. Делаем их живыми и адекватными. Дальше берем различные срезы этого мира и превращаем их в
+> историю. Исходя из реального контекста этих мест.» 22:04
+
+> «На основе чертежа территории и ее референса и значения относительно всей системы сделать кастомизированную историю к ней на основе агентного пути
+> каждого участника сцены этого региона с работой которая с ним связана. В соответствии с ней детализировать и кастомизировать окружение. Больше,
+> сильно больше разметки где она нужна.» 21:13
+
+1. **Чертёж места:** что где стоит, пути людей и грузов, на чём всё держится.
+2. **Образец:** по правилам [Samples](#samples-образцы).
+3. **Значение для всей системы:** что сюда приходит, что уходит, кто первым заметит, если место встанет. Числа берут из [модели мира](https://github.com/another-worlds/cascade/blob/b436b2bc/docs/world/README.md).
+4. **История через путь каждого:** кто здесь есть, откуда пришёл, что делает и чья работа зависит от его работы. История берётся из того, что в мире
+   случилось. Придуманная заранее годится только как вдохновение.
+5. **Окружение по этой истории:** вещи стоят там, где их оставила работа. Одинаковых панелей везде нет, Лёша назвал это «Копипаст ощущение».
+6. **Метки** последними. Их много там, где они кому-то нужны, и у каждой известно, кто её читает.
+
+**Not proven yet:** tried on [«Поперечная»](https://github.com/another-worlds/cascade/blob/7e4147cf843e1c1fd411513c9e295697352ce8b0/docs/design/main-station/places.md) of the station and on the doors and the market of the city, on sheets only. No place made in this order
+stands in the game.
+
+## It looks like our century, the 25th (Вид нашего века)
+
+Alex said it of several works. On 25 December, of a truck and suits: «Мне кажется, что не хватает сайфайного лука.» On 26 December, of the mine
+«Рудный-7», which he liked as a whole: «То есть сайфай не чувствуется от слова совсем. Это вполне может быть пещера из 19 века.» The points are Claude's wording.
+
+1. **Век видно по форме,** а не по табличке и не по костюму. Проба: вещь чёрным силуэтом. Спутал её с земной, и деталями уже не поможешь.
+2. **Физика не оправдывает земной вид.** Объяснил, почему вещь выглядит по-земному, значит, ищи другую форму для того же дела. Пример: в пещере
+   «Рудного-7» стенам нечего держать, и дома сделали из реек и ткани. Объяснение верное, а вышел старый рудник.
+3. **Восемь признаков** помогают найти форму. Они сняты с техники, скафандров и площадки Star Citizen, все сразу не обязательны:
+   тёмный скелет, на нём цветные панцири со щелью; срезанные углы и кромка в две ступени; пустоты в силуэте; свет полосой или щелью, а не круглой
+   лампой; внутрь видно, там тепло и человек за делом; неровность по делу; разбитое показывает устройство; вдали виден мир. Образцы и земные
+   привычки вместо каждого признака: [страница арта](https://github.com/another-worlds/cascade/blob/cfa68cf74fa9382ace1a9971b73016587d410a96/docs/design/moon-by-demand/form.md#восемь-признаков).
+4. **Настоящая форма вместо нарисованной.** Кромки и дырки сделаны геометрией, грязь и потёртости картинкой не рисуем: «Текстуры на Лоу роли
+   смотрятся всегда крайне дешево» (Лёша, 25 декабря).
+5. **Проверка на черновике,** до чистовой работы. Помощник, который этого не строил, видит черновой кадр рядом с двумя принятыми, [«Обозом»](https://github.com/another-worlds/cascade/blob/cfa68cf74fa9382ace1a9971b73016587d410a96/docs/design/moon-by-demand/look/post-haul.jpg) и
+   [«Поперечной»](https://github.com/another-worlds/cascade/blob/7e4147cf843e1c1fd411513c9e295697352ce8b0/docs/design/main-station/rush-cross.jpg), и не знает, где чей. Вопросы: какой это век и что его выдаёт; зачем это место; обжито ли оно и на чём держится;
+   что хуже всего. Назвал прошлый век, не понял зачем или видит пустоту: меняй форму, а не детали.
+
+**Not proven yet:** two helpers judged five frames blind and agreed with Alex's words 8 times of 8, but the frames were few and the questions were written after his remarks.
 
 ## Handing work over
 
