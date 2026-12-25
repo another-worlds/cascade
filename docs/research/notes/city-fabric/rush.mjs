@@ -1,7 +1,7 @@
 // What moves at 15:00, the change of the second shift, and the joints where one service hands over to another:  node rush.mjs [json]
 // Numbers: fabric.json; loads of rings and lines from ../city-local/local.mjs, of freight, power and water from ../city-net/net.mjs. Nothing is typed twice.
-import {execFileSync} from 'node:child_process'; import {fileURLToPath} from 'node:url';
-import {F, G, L, R, N, at, flat, moved, nodes, plots, sum, use, way, got, homes, bases, people, lines} from './fabric.mjs';
+import {execFileSync} from 'node:child_process'; import {fileURLToPath} from 'node:url'; import {writeFileSync} from 'node:fs';
+import {F, G, L, R, N, at, flat, moved, nodes, plots, sum, use, way, got, homes, bases, people, lines, baked} from './fabric.mjs';
 const run = (f) => JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL(f, import.meta.url)), 'json'], {maxBuffer: 1 << 27})); export const X = run('../city-net/net.mjs'), W = run('../city-local/local.mjs'), Q = F.rush;
 const len = (P) => sum(P.slice(1).map((q, i) => flat(P[i], q))), toBox = (p, b) => Math.hypot(Math.max(b[0] - p[0], 0, p[0] - b[2]), Math.max(b[1] - p[1], 0, p[1] - b[3]));
 // ---- who still needs the shuttle of the shift
@@ -44,6 +44,8 @@ export const joints = [
 export const T8 = {n: joints.length, worst: joints.slice().sort((a, b) => b.broken - a.broken)[0]}; export {ring, cars, cleft, bargeDay, cartDay, cross, markets};
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const f = (v, n = 1) => v.toFixed(n).replace('.', ',');
+  const of = (id) => flows.find((q) => q.id === id).air;
+  if (process.argv[2] === 'bake') { writeFileSync(process.argv[3], JSON.stringify({...baked(), rush: {shift: shift.air, trains: of('train'), cars: of('car'), carts: Math.round(of('cart')), ringLegs: R.rings.reduce((n, r) => n + r.stops.length, 0)}})); console.log('записано'); process.exit(); }
   if (process.argv[2] === 'json') console.log(JSON.stringify({shift, flows, sky, ring, cars, joints, cross}));
   else { console.log(`Челнок смены: рабочих дальше ${Q.shift.near} м от остановки было ${Math.round(j0)}, стало ${Math.round(j1)}; рейсов ${Math.round(shift.flights)} в час, в воздухе ${f(shift.air)}; линиям в ${f(shift.lines, 2)} раза больше людей, самый тесный перегон ${f(.45 * shift.lines * 100, 0)} % просторных мест`);
     for (const q of flows) console.log(`  ${q.name}: ${f(q.hour, 0)} в час, сразу ${f(q.air)} (${q.where})`); console.log(`Настоящих кораблей в небе и в ущелье: ${f(sky)}`);
