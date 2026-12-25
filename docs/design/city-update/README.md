@@ -24,6 +24,8 @@ Nothing in the city or the game is changed here.
 | [fabric.md](fabric.md) | the direction and the frames from the air accepted by Alex, 2026-12-25: what fills the ground between the giants and what sews the city together; the business districts as wide low megastructures, joints, the rush hour, frames |
 | [close.md](close.md) | a proposal, 2026-12-25, Alex answered at 21:13: more drawing, more marks, fewer same panels; the city from eye height, six places without houses and streets: samples, limits, frames, what strangers said, what is still weaker than the sample |
 | [gate.md](gate.md) | a proposal, 2026-12-25, second version 2026-12-26 by Alex's word: the east door of «Раскол», the first of the six places made from its drawing: why the city needs it, plan, section, the path of seventeen people by the minute, 71 marks with their readers, limits, two surveys |
+| [market.md](market.md) | a proposal, 2026-12-26, asked for by Alex, he has not looked: the market «Корзина» under a stop of line 3, the second of the six places made from its drawing: stalls that ride up and down on ropes, the path of seventeen people, 61 kinds of marks, limits, two surveys, one limit not met |
+| [for-game.md](for-game.md) | in work, 2026-12-26: what the game will need from the city, for the gameplay track: entrances, sizes, weight of the scenes, what one can touch and what it changes |
 | [two-silhouettes.md](two-silhouettes.md) | answered by Alex, 2026-12-25: two silhouettes side by side; the base is «Расколотый каскад» by the port, «Каскад» goes elsewhere, first the network of schemes; districts, the business centre, samples and limits |
 
 ---
