@@ -88,6 +88,19 @@
 <text x="216" y="860" font-size="20" fill="#1b2733" font-weight="700">Рудник города</text>
 <text x="216" y="881" font-size="14" fill="#5b6b7a">4 000 чел. · места нет</text>
 <text x="216" y="910" font-size="15" fill="#1b2733">31 тыс. т бедной руды</text>
+<circle cx="774" cy="822" r="14" fill="#d9822b"/>
+<text x="774" y="828" font-size="17" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<circle cx="934" cy="272" r="14" fill="#d9822b"/>
+<text x="934" y="278" font-size="17" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<circle cx="1654" cy="82" r="14" fill="#d9822b"/>
+<text x="1654" y="88" font-size="17" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<circle cx="1206" cy="850" r="14" fill="#d9822b"/>
+<text x="1206" y="856" font-size="17" fill="#fff" font-weight="700" text-anchor="middle">4</text>
+<rect x="866" y="920" width="248" height="64" rx="6" fill="#fdf3e6" stroke="#d9822b" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="880" y="944" font-size="15" fill="#1b2733" font-weight="700">«Слепая», место без закона</text>
+<text x="880" y="966" font-size="14" fill="#5b6b7a">около 900 чел. у южных полей</text>
+<circle cx="1114" cy="920" r="14" fill="#d9822b"/>
+<text x="1114" y="926" font-size="17" fill="#fff" font-weight="700" text-anchor="middle">5</text>
 <path d="M1270 846L1430 796" stroke="#a4552d" stroke-width="6.0" opacity=".55"/>
 <text x="1346.8" y="814.4" font-size="12" fill="#5b6b7a" text-anchor="middle">1,0 тыс.</text>
 <path d="M1270 746L1430 796" stroke="#a4552d" stroke-width="5.4" opacity=".55"/>
@@ -137,5 +150,5 @@
 <rect x="1536" y="706" width="108" height="28" rx="5" fill="#eef2f5" stroke="#5b6b7a"/>
 <text x="1590" y="725" font-size="14" fill="#1b2733" text-anchor="middle">Перевал</text>
 <text x="40" y="1072" font-size="16" fill="#1b2733" font-weight="700">Мир держат три танкера: 766 тыс. т воды в сутки. Встанут все, и через трое суток гигантам нечего налить.</text>
-<text x="40" y="1096" font-size="15" fill="#5b6b7a">Синее вода · коричневое кассеты и товары · зелёное еда · лиловое металл, детали, батареи · рыжее руда. На Луне подписаны тонны в сутки.</text>
+<text x="40" y="1096" font-size="15" fill="#5b6b7a">Синее вода · коричневое кассеты и товары · зелёное еда · лиловое металл, детали, батареи · рыжее руда. На Луне подписаны тонны в сутки. Оранжевые номера: места, где будут играть.</text>
 </svg>
