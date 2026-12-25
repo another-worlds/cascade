@@ -297,10 +297,10 @@ async function onPage(name, jobs, how) {
 }
 /**
  * Pieces that play one after another on one page (tools/many.mjs): to open it takes as long as a short part plays.
- * Gives back those that were not green there: they play again, each on a page of its own, and only that is a red.
+ * Those that were not green there play again at once (`alone`), each on a page of its own, and only that is a red.
  */
-async function together(list) {
-  const all = list.reduce((n, j) => n + j.s, 0), hosts = Array.from({length: Math.max(1, Math.min(OURS, Math.round(all / 45)))}, () => ({s: 0, jobs: []})), again = [], met = [];
+async function together(list, alone) {
+  const all = list.reduce((n, j) => n + j.s, 0), hosts = Array.from({length: Math.max(1, Math.min(OURS, Math.round(all / 45)))}, () => ({s: 0, jobs: []})), met = [];
   // The longest first, each to the page that has the least to do; who needs an untouched page begins one.
   const turn = (j) => (j.fresh ? 1e4 : j.last ? -1e4 : 0) + j.s;
   for (const j of [...list].sort((x, y) => turn(y) - turn(x))) { const h = hosts.reduce((p, q) => (q.s < p.s ? q : p)); h.jobs.push(j); h.s += j.s; }
@@ -309,6 +309,7 @@ async function together(list) {
     let said;
     try { said = (await onPage(`page-${n + 1}`, h.jobs, 'shared')).said; } finally { free(); }
     let before = null;
+    const again = [];
     for (const j of h.jobs) {
       const x = said.get(j.id);
       // Green in no time: the table asks for something that the bot does not play by itself.
@@ -316,8 +317,9 @@ async function together(list) {
       else if (x?.code === 0) { rows.push({id: j.id, ok: true, s: Math.round(x.s)}); spent[j.id] = Math.round(x.s); remember(j.key, j.id); } else { again.push(j); if (x) met.push([j, before]); }
       before = j.id;
     }
+    await Promise.all(again.map((j) => alone(j.b)));
   }));
-  return {again, met};
+  return met;
 }
 async function bots(list) {
   const dist = await page();
@@ -334,16 +336,15 @@ async function bots(list) {
   }, say, weight); };
   // `full` gives every bot a page of its own; the checks of a place measure the page as it was opened.
   const share = tier !== 'full' && !opt.apart && existsSync(join(TOOLS, 'many.mjs')) ? list.filter((b) => !BOTS[b.bot].place).map((b) => ({b, ...job(b)})).filter((j) => !passed(j.key)) : [];
-  let alone = list, met = [];
-  if (share.length > 1) { const r = await Promise.all([together(share), Promise.all(list.filter((b) => !share.some((j) => j.b === b)).map((b) => one(b, tell)))]); alone = r[0].again.map((j) => j.b); met = r[0].met; }
-  await Promise.all(alone.map(async (b) => {
+  const alone = async (b) => {
     // The first red part may cut off the ones after it: then each part plays alone.
     if (!(b.parts?.length > 1)) return one(b, tell);
     const r = await one(b, (x) => x);
     if (r.ok) { if (!r.kept) rows.push(r); return; }
     const apart = await Promise.all(b.parts.map((p) => one(play(`${b.bot}:${p}`, b.why), tell, 1e3)));
     if (apart.every((x) => x.ok)) tell(r);
-  }));
+  };
+  const met = share.length > 1 ? await Promise.all([together(share, alone), ...list.filter((b) => !share.some((j) => j.b === b)).map((b) => one(b, tell, 2e5))]).then((r) => r[0]) : (await Promise.all(list.map(alone)), []);
   // Green alone and red after a neighbour: the bot counts on an untouched world, or the game keeps something of the neighbour's.
   for (const [j, before] of met) if (rows.some((r) => r.ok && r.id === j.id)) console.log(`${j.id} passes on a page of its own, but not ${before ? `after ${before}` : 'on a shared one'}: ${relative(ROOT, join(OUT, 'logs')).replaceAll('\\', '/')}/${j.id.replace(/[^\w.-]+/g, '_').slice(0, 110)}.shared.log`);
 }

@@ -115,7 +115,7 @@ export const BOTS = {
   'route-pump': {parts: {bypass: 6, paid: 9, filter: 21, valve: 20, coupling: 22}, single: true},
   'route-seats': {parts: {train: 13, machines: 63, places: 150}},
   'route-shift': {parts: {again: 1, prize: 5, ride: 4, shift: 25}, single: true},
-  'route-ship': {parts: {start: 1, corridor: 6, help: 5, hands: 4, shots: 5, struck: 5, rest: 13}},
+  'route-ship': {parts: {start: 1, corridor: 6, help: 5, hands: 4, shots: 5, struck: 5, rest: 13}, fresh: true},
   'route-shops': {parts: {city: 38, station: 20, ring: 10, theft: 9, sell: 6}},
   'route-showcase': {s: 55},
   'route-stores': {parts: {hub: 59, city: 12}},
