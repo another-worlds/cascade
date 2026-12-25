@@ -29,6 +29,8 @@ const MATS = {
   m_winc: [8, 4.2, 0.1, 0xa9cdf6, 2.2], m_winw: [6, 3.1, 0.1, 0xffc890, 1.1],
   // The ground between the houses, lit by its own street: works, homes, the port and the centre.
   m_strw: [8, 8, 0.1, 0xff8a38, 2.2], m_strh: [8, 8, 0.1, 0xffa860, 0.7], m_strc: [8, 8, 0.1, 0x8cb4ee, 0.75],
+  // The land itself on the page of the samples (dev/look-relief.mjs): rock in layers, slag.
+  m_rock: [60, 60, 0], m_slag: [60, 60, 0],
 };
 const NAMES = Object.keys(MATS);
 
@@ -65,16 +67,19 @@ function massMaterial(depth) {
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, uMass, HEARTHS ? hearths : {});
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float aMat; varying vec3 vMassP; flat varying float vMassId; flat varying float vMassM;')
+        .replace('#include <common>', '#include <common>\nattribute float aMat; varying vec3 vMassP; flat varying float vMassId; flat varying float vMassM; flat varying float vMassG;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
   vMassP = (instanceMatrix * vec4(position, 1.0)).xyz;
   vMassM = aMat;
+  // The ground this copy stands on: on the page of the samples the land has steps.
+  vMassG = ${HEARTHS ? 'instanceMatrix[3].y > 24.0 ? instanceMatrix[3].y : 20.0' : '20.0'};
   vMassId = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
-varying vec3 vMassP; flat varying float vMassId; flat varying float vMassM;
+varying vec3 vMassP; flat varying float vMassId; flat varying float vMassM; flat varying float vMassG;
 uniform vec3 uMassCol[${NAMES.length}]; uniform vec3 uMassGlow[${NAMES.length}]; uniform vec2 uMassPar[${NAMES.length}]; uniform vec3 uMassSeam[${NAMES.length}];
 ${HEARTHS_GLSL}
+${HEARTHS ? `/** How hot the work is here (uHeMap: a map of 24 km, 1 as it was, 0 homes and offices, over 1 the furnaces). */\nvec3 massWarm(vec2 p) { float w = texture2D(uHeMap, p / 24000.0 + 0.5).r * 2.0; return mix(vec3(0.30, 0.25, 0.21), vec3(1.0, 0.44, 0.15), min(w, 1.0)) * max(w, 1.0); }` : ''}
 float massHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 24634.6345); }
 ${depth ? `float massNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(massHash(i), massHash(i + vec2(1, 0)), f.x), mix(massHash(i + vec2(0, 1)), massHash(i + vec2(1, 1)), f.x), f.y); }
@@ -109,7 +114,24 @@ vec3 massLamps(vec2 p, vec2 w, float id) {
     ${depth ? `// Down in the rift the sky is a narrow strip: it gets dark with depth.
     diffuseColor.rgb *= mix(0.05, 1.0, smoothstep(-330.0, 25.0, vMassP.y));
     // Streaks of the weather down the big walls, darker at the foot.
-    diffuseColor.rgb *= gn.y > 0.7 ? 0.9 : mix(0.62, 1.0, smoothstep(18.0, 120.0, vMassP.y)) * (0.86 + 0.28 * massNoise(vec2((gn.x > gn.z * 1.1 ? vMassP.z : vMassP.x) / 17.0, vMassP.y / 130.0) + vMassId * 50.0));` : ''}
+    diffuseColor.rgb *= gn.y > 0.7 ? 0.9 : mix(0.62, 1.0, smoothstep(18.0, 120.0, vMassP.y - vMassG + 20.0)) * (0.86 + 0.28 * massNoise(vec2((gn.x > gn.z * 1.1 ? vMassP.z : vMassP.x) / 17.0, vMassP.y / 130.0) + vMassId * 50.0));` : ''}
+    ${depth && HEARTHS ? `if (mk == ${NAMES.indexOf('m_rock')} || mk == ${NAMES.indexOf('m_slag')}) {
+      // Rock lies in layers, a little bent; dust on what is level, bare stone on what is steep.
+      bool slag = mk == ${NAMES.indexOf('m_slag')};
+      float up = normalize(cross(dFdx(vMassP), dFdy(vMassP))).y, y = vMassP.y + 150.0 * massNoise(vMassP.xz / 900.0) + 34.0 * massNoise(vMassP.xz / 210.0) + 7.0 * massNoise(vMassP.xz / 45.0);
+      float a = massHash(vec2(floor(y / 23.0), 3.0)), b = massHash(vec2(floor(y / 7.0), 9.0)), wide = fwidth(y);
+      float layer = 1.0 + (0.30 * (a - 0.5) * (1.0 - smoothstep(8.0, 26.0, wide)) + 0.26 * (b - 0.5) * (1.0 - smoothstep(3.5, 10.0, wide))) * (slag ? 0.35 : 1.0);
+      // Gullies run down the face: dark in them.
+      vec3 stone = uMassCol[mk] * layer * (0.55 + 0.60 * massNoise(vec2(vMassP.x + vMassP.z, vMassP.y * 0.22) / 52.0) + 0.25 * massNoise(vec2(vMassP.x - vMassP.z, vMassP.y * 0.3) / 17.0));
+      vec3 dust = uMassCol[mk] * (slag ? vec3(1.05) : vec3(1.12, 1.02, 0.90)) * (0.70 + 0.5 * massNoise(vMassP.xz / 150.0));
+      // Inside the city what is level is paved: dark slabs, stained, with roads between the quarters.
+      float town = slag ? 0.0 : 1.0 - smoothstep(8200.0, 11800.0, length(vMassP.xz) + 1800.0 * massNoise(vMassP.xz / 1300.0));
+      vec2 rd = abs(fract(vMassP.xz / vec2(310.0, 230.0) + 0.13 * massNoise(vMassP.xz / 700.0)) - 0.5) * vec2(310.0, 230.0);
+      float road = max(clamp((8.0 - rd.x) / (fwidth(rd.x) + 1.0) + 0.5, 0.0, 1.0), clamp((8.0 - rd.y) / (fwidth(rd.y) + 1.0) + 0.5, 0.0, 1.0));
+      vec3 slab = vec3(0.052, 0.050, 0.050) * (0.55 + 0.9 * massNoise(vMassP.xz / 90.0)) * (0.8 + 0.4 * massHash(floor(vMassP.xz / 62.0)));
+      dust = mix(dust, mix(slab, vec3(0.020), road * 0.8), town * 0.92);
+      diffuseColor.rgb = mix(stone, dust, smoothstep(0.72, 0.93, abs(up)));
+    }` : ''}
   }`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = uMassPar[mk].x;')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uMassPar[mk].y;')
@@ -137,6 +159,8 @@ vec3 massLamps(vec2 p, vec2 w, float id) {
       vec2 p = vMassP.xz;
       float n = massNoise(p / 260.0 + 3.0), m = massNoise(p / 31.0);
       totalEmissiveRadiance *= (0.12 + 1.1 * n * n) * (0.35 + 1.3 * m * m);
+      // The streets of the furnaces burn, those of the light works hardly glow.
+      if (mk == ${NAMES.indexOf('m_strw')}) { float w = texture2D(uHeMap, p / 24000.0 + 0.5).r * 2.0; totalEmissiveRadiance *= 0.1 + 0.9 * w * w; }
     }
     if (mk == ${NAMES.indexOf('m_washc')}) { float h = fract((vMassP.y + 58.0 * 9.0 - 299.0) / 58.0); totalEmissiveRadiance *= 0.10 + 1.25 * h * h; }
     // The great fires and the rows of docks on the walls round them; the banks of the cleft stop their light.
@@ -159,7 +183,7 @@ vec3 massLamps(vec2 p, vec2 w, float id) {
       ${HEARTHS ? `// Warm where they work and live, cold where they trade and where the ships stand.
       vec2 tw = (vMassP.xz - uHeTown.xy) / max(uHeTown.zw, vec2(1.0));
       float cool = uHeTown.z > 0.0 ? max(1.0 - smoothstep(0.85, 1.15, length(tw)), 1.0 - smoothstep(750.0, 1150.0, length(vMassP.xz))) : 0.0;
-      totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(1.0, 0.44, 0.15), vec3(0.17, 0.21, 0.28), cool) * ((0.7 + 3.4 * spot) * exp(-abs(vMassP.y - 20.0) / 52.0)) + diffuseColor.rgb * vec3(1.0, 0.44, 0.15) * 0.5 * smoothstep(0.0, -260.0, vMassP.y);` : `totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.44, 0.15) * (1.1 * spot * exp(-abs(vMassP.y - 20.0) / 42.0) + 0.5 * smoothstep(0.0, -260.0, vMassP.y));`}
+      totalEmissiveRadiance += diffuseColor.rgb * mix(massWarm(vMassP.xz), vec3(0.17, 0.21, 0.28), cool) * ((0.7 + 3.4 * spot) * exp(-abs(vMassP.y - vMassG) / 52.0)) + diffuseColor.rgb * vec3(1.0, 0.44, 0.15) * 0.5 * smoothstep(0.0, -260.0, vMassP.y);` : `totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.44, 0.15) * (1.1 * spot * exp(-abs(vMassP.y - 20.0) / 42.0) + 0.5 * smoothstep(0.0, -260.0, vMassP.y));`}
     }
   }` : ''}`);
     };
@@ -167,6 +191,9 @@ vec3 massLamps(vec2 p, vec2 w, float id) {
     return m;
   });
 }
+
+/** For the page of the samples: a mesh of one's own drawn with the same material. */
+export const massKit = {material: massMaterial, id: (n) => NAMES.indexOf(n), colour(n, hex, rough, metal) { const k = NAMES.indexOf(n); uMass.uMassCol.value[k].set(hex); uMass.uMassPar.value[k].set(rough, metal); }};
 
 const SECTOR = 3000;
 

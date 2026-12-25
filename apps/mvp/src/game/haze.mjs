@@ -28,8 +28,11 @@ export const airUniform = {value: new Float32Array(20)};
  * metre, and how much it glows. uHeSky: a high smoke over the city, its colour and how much of the sky it covers. uHeEye: the eyes, metres of the place.
  */
 export const HEARTHS = globalThis.LOOK_HEARTHS ?? 0;
-export const hearths = {uHeAt: {value: new Float32Array(4 * HEARTHS)}, uHeCol: {value: new Float32Array(4 * HEARTHS)}, uHeCleft: {value: new Float32Array(4)}, uHeTown: {value: new THREE.Vector4()}, uHeAir: {value: new THREE.Vector2()}, uHeSky: {value: new THREE.Vector4()}, uHeEye: {value: new THREE.Vector3()}};
-export const HEARTHS_GLSL = HEARTHS ? `uniform vec4 uHeAt[${HEARTHS}], uHeCol[${HEARTHS}], uHeCleft, uHeSky, uHeTown; uniform vec3 uHeEye; uniform vec2 uHeAir;` : '';
+export const hearths = {uHeAt: {value: new Float32Array(4 * HEARTHS)}, uHeCol: {value: new Float32Array(4 * HEARTHS)}, uHeCleft: {value: new Float32Array(4)}, uHeTown: {value: new THREE.Vector4()}, uHeAir: {value: new THREE.Vector2()}, uHeSky: {value: new THREE.Vector4()}, uHeEye: {value: new THREE.Vector3()}, uHeMap: {value: null}};
+/** The map of warmth, 1 everywhere until a sample brings its own: size × size numbers from 0 to 2, 24 km across. */
+export function warmMap(data = [1], size = 1) { const t = new THREE.DataTexture(Uint8Array.from(data, (v) => Math.round(Math.min(2, v) * 127.5)), size, size, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; hearths.uHeMap.value = t; }
+if (HEARTHS) warmMap();
+export const HEARTHS_GLSL = HEARTHS ? `uniform vec4 uHeAt[${HEARTHS}], uHeCol[${HEARTHS}], uHeCleft, uHeSky, uHeTown; uniform vec3 uHeEye; uniform vec2 uHeAir; uniform sampler2D uHeMap;` : '';
 
 export const HAZE_GLSL = /* glsl */`
 uniform vec4 uAir[5];

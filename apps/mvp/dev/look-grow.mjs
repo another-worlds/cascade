@@ -237,7 +237,7 @@ function measure(X, C) {
   return {rows, around: +around.toFixed(1), c3: +(rows.centre.mean / around).toFixed(2), peak: Math.round(peak), c4: +(peak / around).toFixed(2), c5: pairs.slice(0, 4), spread, many};
 }
 
-Object.assign(around, {cityOf, VARIANTS});
+Object.assign(around, {cityOf, VARIANTS, stock: {FOOT2, FIRST, LAND, BUSHES, HEAVY, MID, LIGHT, HIGH, EVEN, LOW, STORES, ONE: VARIANTS.one}});
 
 export const GROWTH = {
   one: scene('one', 'Силуэт 1 · «Расколотый каскад»', '<p><b>Моё предложение.</b> Гора поднимается от порта ступенями на запад и расколота надвое дорогой кораблей. Груз сходит вниз по двум светлым спускам.</p><p><b>По другую сторону порта</b> деловой центр, рядом с Главным домом. Тёплая гора, холодный центр, порт между ними.</p>'),

@@ -62,6 +62,7 @@ const DAYS = {
   smoke: {high: 430, thick: 1 / 3000, sky: [.014, .023, .035], sun: [.12, .064, .026], air: [1 / 4200, 1 / 420], top: [.20, .28, .38, .92], key: .30, keyCol: [1, .80, .60], hemi: .75, hemiCol: [.62, .78, 1.0], under: [.24, .22, .22], env: .7, inside: .4},
 };
 let day = DAYS.smoke, lights = null;
+around.day = DAYS.smoke;
 export function light(view, t, eye, D = day) {
   lights ??= {sun: view.scene.children.find((o) => o.isDirectionalLight), hemi: view.scene.children.find((o) => o.isHemisphereLight)};
   const A = airUniform.value;
