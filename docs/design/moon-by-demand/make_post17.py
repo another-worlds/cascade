@@ -2,7 +2,7 @@
 
     blender -b --factory-startup -P make_post17.py -- OUT_DIR TRUCK_DIR VIEW [--fast]
 
-VIEW: meso, door, cab, box, night, stages. x is across the road, y along it to «Рудный-7», z up, metres.
+VIEW: meso, door, mend, cab, box, night, stages; with the ore train: train, joint, plan. x is across the road, y along it to «Рудный-7», z up, metres.
 Stage 1: before the standard. 2: the war, standard modules. 3: peace, trade. 4: now. Only a look: no game file reads it.
 """
 import json
@@ -18,6 +18,9 @@ from mathutils import Matrix, Vector, noise
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import parts as K  # noqa: E402
+import people as men  # noqa: E402
+import soil  # noqa: E402
+import train as ore  # noqa: E402
 from parts import box, guts, hexa, hose, loft, move, prism, put, skin, slab, spin, text, tube  # noqa: E402
 
 ARG = sys.argv[sys.argv.index('--') + 1:]
@@ -80,7 +83,11 @@ def module(F, L, W, H, r, cells, pal, gap=.24, door=None):
         for s in (-1, 1):
             if door and s == -1 and a - .1 < door[1] and b + .1 > door[0]:
                 continue
-            skin(F @ frame((s * W, a if s > 0 else b, r), (s, 0, 0)), step, H - 2 * r, pal)
+            side = F @ frame((s * W, a if s > 0 else b, r), (s, 0, 0))
+            if s == -1 and door:
+                service(side, step, H - 2 * r, c)
+            else:
+                skin(side, step, H - 2 * r, pal)
         skin(F @ frame((W - r, a, H), (0, 0, 1), (-1, 0, 0)), step, 2 * (W - r), (pal[0], 'grey', pal[2]), .6)
         slab('dark', -W + r, W - r, a, b, -.02, .06, F)
         if c < cells - 1:
@@ -98,6 +105,77 @@ def module(F, L, W, H, r, cells, pal, gap=.24, door=None):
                     y = m + (k - 1) * .05
                     hose(R.choice(('rubber', 'cable', 'rubber')), [(x, y, .25), (x + s * .02, y, H * .35), (x, y + .01, H * .62), (x - s * .03, y, H - .35), (x - s * .4, y, H - .02)], .016, F)
             tube('steel', (-W + .5, m, H + .02), (W - .5, m, H + .02), .035, F)
+
+
+def lid(F, x0, y0, x1, y1, m, kind, word=''):
+    """One lid of the service side: what is behind it can be seen from its shape."""
+    g = .011
+    x0, y0, x1, y1 = x0 + g, y0 + g, x1 - g, y1 - g
+    w, h, cx, cy = x1 - x0, y1 - y0, (x0 + x1) / 2, (y0 + y1) / 2
+    if kind in ('niche', 'coil', 'vent'):
+        e = .032
+        for a in ((x0, y0, x1, y0 + e), (x0, y1 - e, x1, y1), (x0, y0 + e, x0 + e, y1 - e), (x1 - e, y0 + e, x1, y1 - e)):
+            slab(m, a[0], a[2], a[1], a[3], -.15, .008, F, .006)
+        if kind == 'niche':
+            guts(F, x0 + e, y0 + e, x1 - e, y1 - e, 0)
+        elif kind == 'vent':
+            n = int((h - 2 * e) / .062)
+            for i in range(n):
+                box('slate', (w - 2 * e, .010, .070), F @ move(cx, y0 + e + (h - 2 * e) * (i + .5) / n, -.030) @ spin(.75, 'X'), .003)
+            for x in (x0 + w * .33, x0 + w * .67):
+                slab(m, x - .012, x + .012, y0 + e, y1 - e, -.03, .004, F, .003)
+        else:      # a coil of the thread, always in sight
+            slab('black', x0, x1, y0, y1, -.16, -.14, F, 0)
+            for i in range(5):
+                q = min(w, h) * (.40 - i * .014)
+                hose('cable', [(cx + q * math.cos(t), cy + q * math.sin(t), -.10 + i * .020) for t in (j * math.tau / 16 for j in range(17))], .015, F)
+            for t in (.6, 2.7, 4.7):
+                box('dark', (.05, .10, .13), F @ move(cx + min(w, h) * .37 * math.cos(t), cy + min(w, h) * .37 * math.sin(t), -.06) @ spin(t), .01)
+    else:
+        slab(m, x0, x1, y0, y1, -.045, 0, F, .010)
+        K.bolts(F, x0 + .035, y0 + .035, x1 - .035, y1 - .035, 0)
+    if kind == 'port':       # a filler: a collar, a cap on a chain, a small dial
+        o = F @ move(cx - w * .16, cy - .02, 0)
+        tube('steel', (0, 0, -.01), (0, 0, .035), .105, o, 28)
+        tube('dark', (0, 0, .03), (0, 0, .055), .088, o, 28)
+        for i in range(4):
+            box('steel', (.030, .205, .022), o @ move(0, 0, .060) @ spin(i * math.pi / 4), .006)
+        hose('steel', [(.09, -.02, .04), (.15, -.09, .02), (.20, -.03, .012)], .006, o)
+        tube('dark', (w * .34, .06, -.01), (w * .34, .06, .022), .040, o, 22)
+        tube('white', (w * .34, .06, .02), (w * .34, .06, .024), .032, o, 22)
+        box('red', (.004, .026, .002), o @ move(w * .34, .068, .026) @ spin(-.7), 0)
+    if kind == 'plug':       # two sockets under a hinged flap
+        slab('dark', x0 + .07, x1 - .07, y0 + .10, y1 - .14, -.002, .020, F, .012)
+        for x in (cx - w * .17, cx + w * .17):
+            tube('steel', (x, cy - .03, .01), (x, cy - .03, .040), .058, F, 24)
+            tube('black', (x, cy - .03, .035), (x, cy - .03, .043), .044, F, 24)
+        slab('ochre', x0 + .06, x1 - .06, y1 - .15, y1 - .12, .0, .13, F, .008)
+    if kind == 'door':       # opened by the hand: hinges, a sunk grip, a lit hair at the lock
+        slab(m, x0 + .05, x1 - .05, y0 + .05, y1 - .05, -.002, .016, F, .010)
+        for y in (y0 + h * .2, y0 + h * .8):
+            tube('steel', (x0 + .012, y - .06, .012), (x0 + .012, y + .06, .012), .016, F, 12)
+        slab('black', x1 - .16, x1 - .08, cy - .10, cy + .10, .010, .017, F, 0)
+        tube('steel', (x1 - .12, cy - .08, .030), (x1 - .12, cy + .08, .030), .010, F, 10)
+        box('green', (.005, .024, .002), F @ move(x1 - .065, cy, .017), 0)
+    if kind == 'rungs':
+        for i in range(int(h / .30) + 1):
+            y = y0 + .10 + i * .30
+            hose('steel', [(cx - .17, y, 0), (cx - .17, y, .09), (cx + .17, y, .09), (cx + .17, y, 0)], .014, F, 8, 4)
+    if word:
+        text(word, .034, 'black' if m in ('white', 'grey') else 'white', F @ move(x0 + .075, y1 - .075, .0172 if kind == 'door' else .0012), 'LEFT')
+
+
+def service(F, w, h, cell):
+    """The two cells that look to the road. The nearer one feeds the shelter, the farther one keeps the tools of the road."""
+    slab('black', 0, w, 0, h, -.17, -.15, F, 0)
+    if cell == 0:
+        P = ((0, 0, .34, .62, 'white', 'port', 'ВОДА'), (.34, 0, .66, .62, 'white', 'port', 'ВОЗДУХ'), (.66, 0, 1, .62, 'grey', 'plug', 'ТОК'),
+             (0, .62, .64, 1.24, 'army', 'vent', ''), (.64, .62, 1, h, 'white', 'door', 'АПТЕЧКА'), (0, 1.24, .22, h, 'army', 'niche', ''), (.22, 1.24, .64, h, 'white', 'plain', ''))
+    else:
+        P = ((0, 0, .30, h, 'army', 'rungs', ''), (.30, 0, .72, .92, 'white', 'coil', ''), (.72, 0, 1, .92, 'white', 'door', 'ВСТАВКИ'),
+             (.30, .92, .78, h, 'grey', 'door', 'ИНСТРУМЕНТ'), (.78, .92, 1, h, 'army', 'niche', ''))
+    for x0, y0, x1, y1, m, kind, word in P:
+        lid(F, x0 * w, y0, x1 * w, y1, m, kind, word)
 
 
 def nose(F, W, H, r, pal, deep=.55, k=.80):
@@ -314,12 +392,14 @@ def crate(F, w, d, h, m='grey', lit=False):
     tube('steel', (-w * .16, -d / 2 - .04, h * .80), (w * .16, -d / 2 - .04, h * .80), .012, F, 8)
 
 
-def beacon(F):
+def beacon(F, lamp_='warm'):
     """The low post at a corner of the yard: seen by a wheel, not by the sky."""
     box('dark', (.42, .42, .10), F @ move(0, 0, .05), .03)
     prism('slate', [(-.11, -.09), (.11, -.09), (.08, .09), (-.08, .09)], .10, .95, F)
     box('grey', (.14, .03, .50), F @ move(0, -.09, .60), .01)
-    box('warm', (.09, .012, .035), F @ move(0, -.108, .78), .003)
+    box(lamp_, (.09, .012, .035), F @ move(0, -.108, .78), .003)
+    if lamp_ == 'amber':
+        box('amber', (.12, .10, .03), F @ move(0, 0, .965), .008)
 
 
 def tile_outline(up, shrink, n=8):
@@ -344,40 +424,6 @@ def tile(F, up, tint=None):
         o, q = tile_outline(up, .022), [p * .36 for p in tile_outline(up, 0)]
         RINGS[up] = [(p.x, p.y, z) for ring, z in ((o, -.06), (o, -.007), ([p * .975 for p in o], 0), ([p * 1.09 for p in q], 0), (q, -.007), (q, -.06)) for p in ring]
     put('glassy', RINGS[up], [(k * n + j, k * n + (j + 1) % n, (k + 1) * n + (j + 1) % n, (k + 1) * n + j) for k in range(5) for j in range(n)], F, own=tint)
-
-
-def suit(F, arms=((.30, .34, 1.20), (-.30, .34, 1.20))):
-    """A person in a work suit, 1.84 m, looks to +y."""
-    for s, lead in ((-1, .05), (1, -.06)):
-        x = s * .12
-        box('rubber', (.13, .32, .11), F @ move(x, lead + .05, .055), .04)
-        tube('suit', (x, lead, .10), (x, lead + .03, .50), .072, F, 14, .085)
-        tube('slate', (x, lead + .02, .44), (x, lead + .035, .58), .095, F, 14)
-        tube('suit', (x, lead + .03, .55), (x * .85, 0, .96), .088, F, 14, .11)
-        box('grey', (.12, .05, .16), F @ move(x, lead + .115, .51), .03)
-    box('suit', (.36, .25, .24), F @ move(0, 0, 1.00), .08)
-    box('slate', (.40, .28, .07), F @ move(0, 0, 1.09), .02)
-    box('suit', (.42, .27, .42), F @ move(0, 0, 1.30), .10)
-    box('white', (.36, .07, .30), F @ move(0, .13, 1.34), .04)
-    box('dark', (.14, .03, .10), F @ move(.06, .175, 1.36), .01)
-    box('grey', (.36, .18, .50), F @ move(0, -.21, 1.30), .05)
-    for s in (-1, 1):
-        tube('white', (s * .10, -.30, 1.10), (s * .10, -.30, 1.50), .055, F, 14)
-        hose('rubber', [(s * .13, -.22, 1.52), (s * .20, -.05, 1.60), (s * .15, .13, 1.46)], .016, F)
-    for hand, s in zip(arms, (1, -1)):
-        a, h = Vector((s * .25, 0, 1.44)), Vector(hand)
-        e = (a + h) / 2 + Vector((s * .08, -.06, -.12))
-        box('white', (.15, .17, .13), F @ T_(a), .05)
-        tube('suit', a, e, .062, F, 12)
-        tube('slate', e - (h - e) * .10, e + (h - e) * .14, .070, F, 12)
-        tube('suit', e, h, .058, F, 12, .046)
-        box('rubber', (.09, .12, .08), F @ T_(h + (h - e).normalized() * .05), .03)
-    tube('dark', (0, 0, 1.50), (0, 0, 1.57), .13, F, 18)
-    for m, r, y, z in (('white', .155, -.01, 1.69), ('visor', .138, .034, 1.69)):
-        L = [[tuple(F @ Vector((r * math.cos(a) * math.cos(t), y + r * 1.06 * math.cos(a) * math.sin(t), z + r * math.sin(a)))) for t in (i * math.tau / 24 for i in range(24))]
-             for a in (-math.pi / 2 + .01 + j * (math.pi - .02) / 14 for j in range(15))]
-        loft(m, L, smooth=True)
-    box('warm', (.025, .02, .018), F @ move(.145, .07, 1.77), .003)
 
 
 def lamp(kind, F, power, color, angle=2.0, size=.05):
@@ -578,7 +624,7 @@ def ground(x, y):
         z += max(0, h)
         crust = max(0, min(1, (.3 - b) / .35)) * min(1, max(0, h / .3)) * .8
     # Heaped over the barrel by the first ones; ruts from the lay-by to the door, the old track that goes off.
-    if side > 0:
+    if side > 0 and VIEW != 'plan':
         q = math.hypot((x - 14.9) / 2.9, max(0, abs(y - 66.8) - 2.0) / 2.0)
         if q < 1:
             z += .95 * (1 - q ** 2) ** .8 * (1 + .25 * noise.noise(p / .8))
@@ -590,11 +636,12 @@ def ground(x, y):
     return z, crust, track
 
 
-def land(x0, x1, y0, y1, st, name):
+def land(x0, x1, y0, y1, st, name, hole=None):
     nx, ny = int((x1 - x0) / st) + 1, int((y1 - y0) / st) + 1
     G = [ground(x0 + i * st, y0 + j * st) for j in range(ny) for i in range(nx)]
     V = [(x0 + (k % nx) * st, y0 + (k // nx) * st, g[0]) for k, g in enumerate(G)]
-    F = [(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i) for j in range(ny - 1) for i in range(nx - 1)]
+    F = [(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i) for j in range(ny - 1) for i in range(nx - 1)
+         if not (hole and hole[0] - .01 < x0 + i * st and x0 + (i + 1) * st < hole[1] + .01 and hole[2] - .01 < y0 + j * st and y0 + (j + 1) * st < hole[3] + .01)]
     me = bpy.data.meshes.new(name)
     me.from_pydata(V, [], F)
     me.polygons.foreach_set('use_smooth', [True] * len(F))
@@ -652,30 +699,6 @@ def dust():
         last = q.outputs['Normal']
     l.new(last, b.inputs['Normal'])
     return m
-
-
-def rocks(n):
-    src = []
-    for k in range(5):
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1)
-        o = bpy.context.object
-        for v in o.data.vertices:
-            q = v.co.normalized()
-            v.co = q * (1 + .55 * noise.noise(q * 1.3 + Vector((k * 9, 0, 0))) + .18 * noise.noise(q * 4 + Vector((k * 5, 1, 0))))
-            v.co.z *= .72
-        o.data.materials.append(dust())
-        o.location = (0, 0, -900)
-        src.append(o)
-    for _ in range(n):
-        x, y = R.uniform(-70, 75), R.uniform(-60, 200)
-        s = R.choice((.05, .06, .08, .1, .14, .2, .3)) * R.uniform(.7, 1.4) * (3.2 if R.random() < .03 else 1)
-        if abs(x) < HALF + .4 or (0 < x < 9 and 30 < y < 82) or (9 < x < 19 and 40 < y < 72 and s > .09):
-            continue
-        o = bpy.data.objects.new('rock', R.choice(src).data)
-        o.location = (x, y, ground(x, y)[0] + s * .1)
-        o.scale = (s * R.uniform(.8, 1.3), s, s * R.uniform(.7, 1.1))
-        o.rotation_euler = (R.uniform(-.4, .4), R.uniform(-.4, .4), R.uniform(0, 6.3))
-        bpy.context.collection.objects.link(o)
 
 
 # ---- the road by its stages
@@ -857,11 +880,50 @@ def yard():
 
 def people():
     stage(0)
-    # The driver stopped because the left side is dark; he charges and looks down the road. Another one is at the bench.
-    suit(move(10.3, 53.0, -.03) @ spin(.55), arms=((.26, .30, 1.02), (-.26, .30, 1.10)))
-    suit(move(14.1, 46.2, -.04) @ spin(.2), arms=((.20, .42, 1.06), (-.22, .42, 1.04)))
-    if VIEW != 'box':
-        suit(move(-MAST_AT - 1.10, 24, 0) @ spin(-math.pi / 2), arms=((.20, .44, 1.26), (-.20, .42, 1.34)))
+    # The driver stopped because the left side is dark: he counts the masts that are out. The second one mends a fuse at the
+    # bench, the third lays a tile where the slab has broken, the fourth is at the mast.
+    men.counting(move(10.2, 52.6, -.05) @ spin(.62))
+    men.at_bench(move(14.0, 46.46, -.05) @ spin(-.05))
+    F = move(3.3, 67.5, .012)
+    men.lifting(F)
+    tile(F @ move(0, .56, .52) @ spin(.12, 'X'), True, .1)
+    for i in range(4):
+        tile(move(4.35 + R.gauss(0, .015), 67.1 + R.gauss(0, .015), .075 + i * .068) @ spin(R.gauss(0, .08)), True, R.random())
+    slab('ochre', 1.95, 2.45, 67.0, 67.35, .012, .30, E4, .03)
+    tube('steel', (2.05, 67.17, .30), (2.35, 67.17, .30), .012)
+    for x, y in ((1.3, 64.9), (4.6, 64.6), (1.2, 72.4)):
+        beacon(move(x, y, .0) @ spin(.1), 'amber')
+    men.at_mast(move(-MAST_AT - 1.12, 24.03, -.03) @ spin(-math.pi / 2), VIEW == 'box')
+
+
+# ---- where they walk and drive
+
+DOOR = (10.05, 57.2)
+BEATEN = (((8.7, 49.6), (9.5, 53.5), DOOR), .85), ((DOOR, (11.7, 52.6), (13.5, 49.4), (13.7, 46.3)), .62), (((13.4, 46.2), (11.6, 44.9), (10.6, 43.4)), .60), (((13.9, 46.0), (15.6, 43.4)), .55), \
+    ((DOOR, (10.9, 61.8), (12.5, 66.0)), .42), (((-13.6, 19.5), (-11.4, 23.0), (-10.75, 24.0), (-11.2, 25.6), (-13.4, 29)), .55)
+STROLLS = (((9.1, 72), (14, 75), (22, 71)), 1), (((18.6, 51), (21, 58), (19, 67)), 2), (((9.3, 60), (9.1, 70), (10.7, 71.4)), 2), (((16.4, 44), (19, 47), (18.6, 52)), 2), (((9.0, 47), (9.4, 57)), 2)
+TYRES = (((8.9, 81), (11.6, 74.5), (11.7, 66), (11.0, 60.6), (9.2, 53.0)), .70, .23, .045), (((8.6, 62.5), (12.3, 70), (17, 77.5), (25, 82)), .70, .23, .040), (((8.7, 38.6), (13, 39.6), (19.5, 41.5), (23.5, 50), (24, 62)), .92, .34, .055)
+
+
+def yard_land(rect, st):
+    steps = []
+    for path, wide in BEATEN:
+        steps += soil.walk(path, 7, wide * .38)
+    for path, n in STROLLS:
+        steps += soil.walk(path, n, .30)
+    steps += [(10.2 + x * math.cos(.62) - y * math.sin(.62), 52.6 + x * math.sin(.62) + y * math.cos(.62), a, q) for x, y, a, q in ((.15, -.10, .27, 1), (-.15, .09, .82, -1))]
+    return soil.yard(*rect, st, ground, steps, [w for w in TYRES], [b_ for b_ in BEATEN], dust())
+
+
+def stones(rect, height, n, far):
+    """Broken rock: strewn round the yard, in heaps at the craters and along the berms."""
+    heaps = [(x + q * .9 * math.cos(t), y + q * .9 * math.sin(t), q * .45) for x, y, q in CR if q < 9 for t in (.7, 2.9, 5.1)]
+    heaps += [(R.choice((-1, 1)) * (BERM_AT + R.uniform(.6, 2.2)), R.uniform(-20, 170), 1.4) for _ in range(60)]
+    heaps += [(12.4, 63.4, 1.0), (12.2, 69.6, 1.2), (17.4, 70.4, 1.5), (19.5, 56, 1.4), (21, 47, 1.6)]
+    free = lambda x, y, q: abs(x) > HALF + .25 + q and not (0 < x < HALF + POCKET_W + .25 + q and POCKET[0] - 1 < y < POCKET[1] + 1) and not (q > .035 and 8.6 < x < 16.8 and 41 < y < 62)
+    at = lambda x, y: (height(x, y) if height and height(x, y) is not None else ground(x, y)[0])
+    soil.scatter(soil.strew(n, rect, at, free, [h_ for h_ in heaps if rect[0] - 2 < h_[0] < rect[1] + 2 and rect[2] - 2 < h_[1] < rect[3] + 2]), dust(), 'near stones')
+    soil.scatter([p for p in soil.strew(far, (-75, 80, -40, 210), lambda x, y: ground(x, y)[0], free, heaps) if p[3] > .05], dust(), 'far stones')
 
 
 # ---- together
@@ -869,11 +931,14 @@ def people():
 bpy.ops.wm.read_factory_settings(use_empty=True)
 if VIEW == 'box':
     K.SOFT[0] = .0025
-near = {'meso': (14, 104), 'door': (30, 84), 'cab': (4, 84), 'box': (18, 34), 'night': (78, 150), 'stages': (22, 90)}[VIEW]
+near = {'meso': (14, 104), 'door': (30, 84), 'mend': (30, 84), 'cab': (4, 84), 'box': (18, 34), 'night': (78, 150), 'stages': (22, 90), 'train': (10, 96), 'joint': (34, 76), 'plan': (26, 78)}[VIEW]
+TRAIN = VIEW in ('train', 'joint', 'plan')
 road(-60, 240, near)
-pocket()
+if VIEW != 'plan':      # the drawing of the train shows the train and its lane
+    pocket()
 threads()
-post()
+if VIEW != 'plan':
+    post()
 stage(4)
 mast_new(24, -1, 'А17', True, VIEW == 'box')
 mast_new(124, -1, 'А18', not NIGHT)
@@ -882,30 +947,50 @@ if VIEW in ('cab', 'night', 'meso'):
 stage(2)
 for s in (88, 174, -14):
     mast_old(s, 1)
-people()
+if VIEW != 'plan':
+    people()
+if TRAIN:      # loaded, on its way to «Горн», with its tail gone dark; its working side looks to the berm
+    ore.train(move(-2.47, 37.0, .012) @ spin(math.pi), 4, 2 if VIEW == 'joint' else None)
+    stage(0)
+    if VIEW == 'joint':
+        men.at_plug(move(-3.68, 54.02, .012) @ spin(-math.pi / 2))
+        men.on_watch(move(-4.95, 49.2, -.04) @ spin(2.7))
+        slab('ochre', -4.62, -4.12, 54.75, 55.05, -.04, .26, E4, .03)
+        for i in range(4):
+            q = .19 + .012 * i
+            hose('cable', [(-4.35 + q * math.cos(t), 53.35 + q * math.sin(t), .02 + i * .035) for t in (j * math.tau / 14 for j in range(15))], .022)
+K.pour()
 stage(0)      # what the truck carries to the mine: food and water
-for i, (x, y) in enumerate(((-.68, -.1), (.68, -.1), (-.68, -1.45), (.68, -1.45))):
+for i, (x, y) in enumerate(() if VIEW == 'plan' else ((-.68, -.1), (.68, -.1), (-.68, -1.45), (.68, -1.45))):
     crate(move(HALF + POCKET_W / 2 + .05 + x, 42.6 + y, 1.42), 1.22, 1.22, 1.16, ('grey', 'white', 'white', 'ochre')[i], i == 2)
 K.pour()
 STOP = move(HALF + POCKET_W / 2 + .05, 42.6, 0)
-truck(STOP)
-if VIEW in ('cab', 'night', 'meso'):
+if VIEW != 'plan':
+    truck(STOP)
+if VIEW in ('cab', 'night', 'meso') and not TRAIN:
     truck(move(-HALF / 2, 150 if VIEW != 'night' else 206, 0) @ spin(math.pi))
 
-fine = .16 if not FAST else .32
-span = {'meso': (-30, 34, 8, 104), 'door': (-14, 30, 28, 84), 'cab': (-26, 32, -4, 92), 'box': (-22, 14, 14, 36), 'night': (-22, 24, 76, 150), 'stages': (-12, 26, 28, 84)}[VIEW]
-land(*span, fine if VIEW != 'box' else .1, 'near')
-if VIEW != 'stages':
+span = {'meso': (-30, 34, 8, 104), 'door': (-14, 30, 28, 84), 'mend': (-14, 30, 28, 84), 'cab': (-26, 32, -4, 92), 'box': (-22, 14, 14, 36), 'night': (-22, 24, 76, 150), 'stages': (-12, 26, 28, 84), 'train': (-30, 34, 4, 104), 'joint': (-16, 30, 28, 84), 'plan': (-12, 14, 14, 92)}[VIEW]
+YARD = {'meso': (8.64, 24.8, 36, 82.08, .034), 'door': (8.64, 21.6, 43.2, 70.08, .021), 'mend': (8.64, 21.6, 43.2, 75.04, .022), 'cab': (8.64, 24.8, 36, 82.08, .06), 'box': (-14.08, -8.32, 20.8, 27.2, .014), 'stages': (8.64, 24.8, 36, 82.08, .06), 'train': (8.64, 24.8, 36, 82.08, .05), 'joint': (8.64, 24.8, 36, 82.08, .06)}.get(VIEW)
+if YARD:
+    if FAST:
+        YARD = (*YARD[:4], YARD[4] * 1.5)
+    height = yard_land(YARD[:4], YARD[4])
+    land(*span, .16, 'near', (YARD[0] + .16, YARD[1] - .16, YARD[2] + .16, YARD[3] - .16))
+else:
+    height = None
+    land(*span, .16, 'near')
+if VIEW not in ('stages', 'plan'):
     a, b, c, d = span    # the far land leaves a hole where the near one lies
     land(-170, a + .5, -90, 330, 1.4, 'w')
     land(b - .5, 170, -90, 330, 1.4, 'o')
     land(a, b, d - .5, 330, .7, 'n')
     land(a, b, -90, c + .5, .7, 's')
-    rocks(2600 if not FAST else 900)
+    stones({'box': (-15, -8.3, 19, 30)}.get(VIEW, (span[0], span[1], span[2], span[3])), height, 14000 if VIEW != 'box' else 2500, 5200)
 
 sun = bpy.data.lights.new('sun', 'SUN')
 sun.energy, sun.angle, sun.color = 4.6 if not NIGHT else 0, .0093, (1, .965, .92)
-az, el = {'meso': (118, 24), 'door': (112, 27), 'cab': (72, 17), 'box': (150, 30), 'night': (0, 20), 'stages': (118, 42)}[VIEW]
+az, el = {'meso': (112, 17), 'door': (108, 18), 'mend': (128, 19), 'cab': (72, 17), 'box': (150, 30), 'night': (0, 20), 'stages': (118, 42), 'train': (128, 20), 'joint': (62, 27), 'plan': (100, 44)}[VIEW]
 az, el = math.radians(az), math.radians(el)
 so = bpy.data.objects.new('sun', sun)
 so.matrix_world = Vector((-math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el))).to_track_quat('Z', 'Y').to_matrix().to_4x4()
@@ -919,7 +1004,7 @@ w.use_nodes = True
 bg = w.node_tree.nodes['Background']
 bg.inputs[0].default_value = (.55, .66, .85, 1)
 lp, mul = w.node_tree.nodes.new('ShaderNodeLightPath'), w.node_tree.nodes.new('ShaderNodeMath')
-mul.operation, mul.inputs[1].default_value = 'MULTIPLY', {'night': .012, 'stages': .5}.get(VIEW, .07)
+mul.operation, mul.inputs[1].default_value = 'MULTIPLY', {'night': .012, 'stages': .5, 'plan': .5}.get(VIEW, .07)
 w.node_tree.links.new(lp.outputs['Is Diffuse Ray'], mul.inputs[0])
 w.node_tree.links.new(mul.outputs['Value'], bg.inputs[1])
 
@@ -949,17 +1034,21 @@ co = bpy.data.objects.new('c', cam)
 bpy.context.collection.objects.link(co)
 sc.camera = co
 eye, look, fov, ex = {
-    'meso': ((-12.5, 28.0, 8.4), (9.8, 54.6, .9), 50, .8),
-    'door': ((4.6, 50.6, 1.72), (14.0, 58.3, 2.1), 64, .6),
+    'meso': ((-12.5, 28.0, 8.4), (9.8, 54.6, .9), 50, 1.0),
+    'door': ((5.0, 49.4, 1.70), (13.0, 57.3, 1.72), 64, .7),
+    'mend': ((-.5, 72.4, 1.85), (6.6, 64.3, .92), 58, .8),
     'cab': ((2.35, 14, 2.42), (2.2, 70, 1.6), 62, 1.25),
-    'box': ((-MAST_AT - 1.22, 24.20, 1.60), (-MAST_AT - .2, 24.13, 1.13), 60, .6),
+    'box': ((-MAST_AT - 1.02, 24.08, 1.66), (-MAST_AT - .3, 24.07, 1.17), 70, .6),
     'night': ((2.3, 98, 2.42), (-1.2, 170, 2.6), 58, 1.7),
     'stages': ((-16, 24, 27), (11.0, 57.0, .4), 30, .2),
+    'train': ((-7.6, 23.5, 3.3), (-.6, 45.0, 1.35), 56, .9),
+    'joint': ((-6.05, 57.0, 2.35), (-3.25, 53.45, 1.22), 62, .8),
+    'plan': ((-30, 24, 24), (-2.6, 51.6, 1.2), 30, .2),
 }[VIEW]
 cam.angle, cam.clip_start, cam.clip_end = math.radians(fov), .03, 3000
 co.matrix_world = move(*eye) @ (Vector(look) - Vector(eye)).to_track_quat('-Z', 'Y').to_matrix().to_4x4()
-if VIEW == 'stages':
-    cam.type, cam.ortho_scale = 'ORTHO', 44
+if VIEW in ('stages', 'plan'):
+    cam.type, cam.ortho_scale = 'ORTHO', 44 if VIEW == 'stages' else 31
     tint = {1: (.30, .055, .045), 2: (.17, .25, .12), 3: (.05, .20, .42), 4: (.70, .30, .02)}
     for st, c in tint.items():
         m = bpy.data.materials.new('st%d' % st)
@@ -972,9 +1061,13 @@ if VIEW == 'stages':
 sc.view_settings.exposure = ex
 sc.render.filepath = os.path.join(OUT, 'post-%s.jpg' % VIEW)
 bpy.ops.render.render(write_still=True)
-if VIEW == 'stages':
+if VIEW in ('stages', 'plan'):
     from bpy_extras.object_utils import world_to_camera_view
     marks = {'barrel': (X0, 65.5, 3.1), 'shelter': (X0, 57, 4.0), 'slab': (2.5, 40, 0), 'tiles': (-2.5, 52, 0), 'charge': (9.3, 41.5, 2.2), 'pocket': (6.8, 68, 0), 'net': (13.4, 46, 2.6),
              'collar': (X0 - 1.6, 61.8, 2.6), 'stump': (10.9, 71.6, .5), 'thread': (-(MAST_AT - .85), 44, .1), 'roof': (X0, 57, 4.6), 'crates': (16, 42.1, 1.2), 'stock': (10.1, 45.6, .6)}
-    json.dump({k: [round(v, 4) for v in world_to_camera_view(sc, co, Vector(p))[:2]] for k, p in marks.items()}, open(os.path.join(OUT, 'marks.json'), 'w'))
+    if VIEW == 'plan':
+        y = lambda q: 37.0 - q     # along the train, from the middle of the tractor
+        marks = {'cab': (-3.3, y(2.3), 2.7), 'bars': (-3.75, y(1.7), 2.4), 'wheel': (-2.8, y(1.5), 3.9), 'battery': (-3.6, y(-1.3), 2.1), 'plates': (-2.9, y(-1.6), 2.75), 'tyre': (-3.85, y(-2.5), .7), 'joint': (-2.5, y(-4.0), .95), 'thread': (-3.1, y(-10.45), 1.0),
+                 'covers': (-2.6, y(-7.2), 2.8), 'bowl': (-3.7, y(-13.0), 2.2), 'bay': (-3.55, y(-13.7), .85), 'other': (-2.6, y(-20.2), 3.0), 'patch': (-3.75, y(-20.9), 2.25), 'lamps': (-3.4, y(-29.5), .95)}
+    json.dump({k: [round(v, 4) for v in world_to_camera_view(sc, co, Vector(p))[:2]] for k, p in marks.items()}, open(os.path.join(OUT, 'marks.json' if VIEW == 'stages' else 'marks-plan.json'), 'w'))
 print('SHOT', VIEW, sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'))

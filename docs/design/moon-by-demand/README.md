@@ -7,11 +7,12 @@ real demand; he has not read this page. Nothing is built in the game. The brief 
 | Document | What it is |
 | --- | --- |
 | this page | the demand of the district and what comes out of it for the four families |
-| [road.md](road.md) | the first family: the ore road and the post «17», second draft after Alex's remarks |
+| [road.md](road.md) | the first family: the ore road and the post «17», third draft |
+| [train.md](train.md) | the second family: the ore train «Обоз», first draft |
 | [look/](look/README.md) | our own draft pictures |
 
-Scripts: [demand.py](demand.py) counts the flows, [schemes.py](schemes.py) draws the sheets, [make_post17.py](make_post17.py) builds the post from
-[parts.py](parts.py), [label_stages.py](label_stages.py) writes the names on its drawing.
+Scripts: [demand.py](demand.py) counts the flows, [schemes.py](schemes.py) draws the sheets, [make_post17.py](make_post17.py) builds the scenes from
+[parts.py](parts.py), [people.py](people.py), [soil.py](soil.py) and [train.py](train.py), [label_stages.py](label_stages.py) writes the names on the drawings.
 
 ---
 
@@ -47,7 +48,8 @@ Scripts: [demand.py](demand.py) counts the flows, [schemes.py](schemes.py) draws
 Всё здесь предложение агента. Опора в принятом [лоре](../vision/world.md): стандарт модулей ввели во время войны. Значит, всё, что
 старше войны, ни к чему не подходит, и на стыке стоит переходник. Сколько лет прошло, лор не решил, поэтому лет нет и здесь.
 
-**Как этим пользоваться.** У каждой новой вещи сначала очередь, потом вид:
+**Как этим пользоваться.** У каждой новой вещи сначала очередь, потом вид. И у каждого нового места или машины свой чертёж сверху, где
+цвет показывает очередь: такой чертёж поста Лёше понравился больше всего.
 
 | Очередь | Как узнать на глаз |
 | --- | --- |
@@ -69,7 +71,7 @@ Scripts: [demand.py](demand.py) counts the flows, [schemes.py](schemes.py) draws
 
 | Машина | Спрос | Что в ней своё |
 | --- | --- | --- |
-| **Рудный состав:** тягач и три-четыре бункера | 15 гружёных «Волов» в час заменяют четыре состава. Он той же ширины, 2,8 м, поэтому дорогу расширять не надо | ток и тормоза идут по проводке через сцепки: перебили кабель, хвост встал |
+| **[Рудный состав «Обоз»](train.md):** тягач и четыре бункера, черновик готов | 15 гружёных «Волов» в час заменяют четыре состава. Он той же ширины, 2,8 м, поэтому дорогу расширять не надо | ток и тормоза идут по проводке через сцепки: перебили кабель, хвост встал |
 | **Тягач с мастерской** | нападают раз в 8–10 минут, а ремонтник сейчас приезжает на легковом «Сурке» | кран, лебёдка, запасные узлы и бухты проводки на борту |
 | **Дорожник** | 35 километров дорог, плиты из шлака | сам кладёт плиту за плитой, за ним остаётся новая чёрная полоса |
 | **Ледоруб** для карьера «Ледника» | 84 тонны льда в час | работает на краю уступа, рядом стоят люди |
@@ -106,8 +108,8 @@ Scripts: [demand.py](demand.py) counts the flows, [schemes.py](schemes.py) draws
 
 ## Порядок
 
-1. Рудная дорога и пост «17»: второй черновик готов, ждёт взгляда Лёши.
-2. Рудный состав.
+1. Рудная дорога и пост «17»: вид Лёше нравится, третий черновик готов.
+2. Рудный состав «Обоз»: первый черновик готов, ждёт взгляда Лёши.
 3. Приёмный двор «Горна» с литьём плит.
 4. Автомат, потом винтовка.
 

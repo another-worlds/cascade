@@ -1,6 +1,6 @@
-"""Write the names on the drawing of the post by stages.
+"""Write the names on the drawings coloured by stages.
 
-    python label_stages.py OUT_DIR     (post-stages.jpg and marks.json made by make_post17.py)
+    python label_stages.py OUT_DIR     (post-stages.jpg, post-plan.jpg and their marks, made by make_post17.py)
 """
 import json
 import os
@@ -9,15 +9,11 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 OUT = sys.argv[1]
-im = Image.open(os.path.join(OUT, 'post-stages.jpg')).convert('RGB')
-M = json.load(open(os.path.join(OUT, 'marks.json')))
-M['stock'] = [.634, .337]     # the reel, the only one of the heap that the truck leaves in sight
-W, H = im.size
-d = ImageDraw.Draw(im)
-f = lambda s, b=False: ImageFont.truetype('C:/Windows/Fonts/segoeui%s.ttf' % ('b' if b else ''), s)
 C = {1: (190, 82, 72), 2: (126, 166, 92), 3: (92, 150, 214), 4: (232, 150, 40)}
 S = {1: '1. Первые', 2: '2. Война', 3: '3. Мир', 4: '4. Сейчас'}
-CALL = (
+
+# key, stage, where the plate stands, its two lines
+POST = (
     ('barrel', 1, 560, 60, 'бочка разведчиков', 'теперь кладовая'),
     ('collar', 4, 1010, 44, 'переходник', 'старое к стандартному'),
     ('roof', 3, 1290, 150, 'радио, радиаторы, воздух', 'добавил «Перевал»'),
@@ -31,19 +27,51 @@ CALL = (
     ('slab', 2, 850, 985, 'военные плиты', 'клали наспех, просели'),
     ('tiles', 4, 60, 860, 'плиты из шлака', 'там, где гружёные разбили дорогу'),
 )
-for key, st, x, y, a, b in CALL:
-    px, py = M[key][0] * W, (1 - M[key][1]) * H
-    w = max(d.textlength(a, f(25, True)), d.textlength(b, f(21)))
-    left = px > x + w
-    d.line([(x + w + 14 if left else x - 14, y + 30), (px, py)], fill=(235, 235, 230), width=2)
-    d.ellipse([px - 6, py - 6, px + 6, py + 6], fill=C[st], outline=(255, 255, 255), width=2)
-    d.rectangle([x - 14, y - 4, x + w + 14, y + 64], fill=(18, 20, 23))
-    d.rectangle([x - 14, y - 4, x - 7, y + 64], fill=C[st])
-    d.text((x, y), a, font=f(25, True), fill=(240, 240, 236))
-    d.text((x, y + 31), b, font=f(21), fill=(190, 192, 192))
-x = 60
-for st in S:
-    d.rectangle([x, H - 48, x + 22, H - 26], fill=C[st])
-    d.text((x + 32, H - 55), S[st], font=f(25, True), fill=(240, 240, 236))
-    x += 190
-im.save(os.path.join(OUT, 'post-stages-named.jpg'), quality=90)
+TRAIN = (
+    ('covers', 3, 1090, 350, 'крышки', 'на Луне руда скачет на каждой кочке'),
+    ('other', 4, 760, 170, 'чужой бункер под сеткой', 'взяли из военного состава вместо сгоревшего'),
+    ('lamps', 3, 60, 70, 'огни и разъём', 'сюда цепляют ещё одно звено'),
+    ('plates', 3, 1550, 500, 'радиаторы смотрят в небо', 'без воздуха иначе не остыть'),
+    ('wheel', 4, 1630, 640, 'запаска на крыше', 'то же колесо, что у «Вола»'),
+    ('cab', 3, 1560, 960, 'кабина и шлюз', 'двое, выходят по одному'),
+    ('bars', 4, 1120, 1008, 'решётки', 'после налётов на Рудном спуске'),
+    ('battery', 2, 820, 900, 'гнёзда стандарта', 'батареи и бортовой блок, как у всех'),
+    ('tyre', 2, 640, 1000, 'мотор в каждом колесе', 'одно пробили, едет на остальных'),
+    ('thread', 3, 60, 960, 'нить тока через сцепку', 'перебили: хвост сам встаёт и зажигает янтарь'),
+    ('bay', 2, 60, 820, 'блок тяги у каждого бункера', 'своя батарея, свои тормоза'),
+    ('patch', 4, 60, 560, 'заплаты', 'дыра в борту ход не останавливает'),
+)
+
+
+def write(picture, marks, calls, out, own=None):
+    im = Image.open(os.path.join(OUT, picture)).convert('RGB')
+    M = json.load(open(os.path.join(OUT, marks)))
+    M.update(own or {})
+    W, H = im.size
+    d = ImageDraw.Draw(im)
+    f = lambda s, b=False: ImageFont.truetype('C:/Windows/Fonts/segoeui%s.ttf' % ('b' if b else ''), s)
+    plates = []
+    for key, st, x, y, a, b in calls:
+        px, py = M[key][0] * W, (1 - M[key][1]) * H
+        w = max(d.textlength(a, f(25, True)), d.textlength(b, f(21)))
+        cx = x - 14 if px < x else x + w + 14 if px > x + w else px
+        cy = y + 30 if not x <= px <= x + w else (y - 4 if py < y else y + 64)
+        d.line([(cx, cy), (px, py)], fill=(235, 235, 230), width=2)
+        d.ellipse([px - 6, py - 6, px + 6, py + 6], fill=C[st], outline=(255, 255, 255), width=2)
+        plates.append((st, x, y, w, a, b))
+    for st, x, y, w, a, b in plates:
+        d.rectangle([x - 14, y - 4, x + w + 14, y + 64], fill=(18, 20, 23))
+        d.rectangle([x - 14, y - 4, x - 7, y + 64], fill=C[st])
+        d.text((x, y), a, font=f(25, True), fill=(240, 240, 236))
+        d.text((x, y + 31), b, font=f(21), fill=(190, 192, 192))
+    x, y = (60, H - 48) if calls is POST else (1180, 40)
+    for st in (S if calls is POST else (2, 3, 4)):
+        d.rectangle([x, y, x + 22, y + 22], fill=C[st])
+        d.text((x + 32, y - 7), S[st], font=f(25, True), fill=(240, 240, 236))
+        x += 190
+    im.save(os.path.join(OUT, out), quality=90)
+
+
+write('post-stages.jpg', 'marks.json', POST, 'post-stages-named.jpg', {'stock': [.634, .337]})   # the reel, the only one of the heap that the truck leaves in sight
+if os.path.exists(os.path.join(OUT, 'post-plan.jpg')):
+    write('post-plan.jpg', 'marks-plan.json', TRAIN, 'post-plan-named.jpg')

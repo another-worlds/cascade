@@ -35,7 +35,8 @@ SURF = {
     'army': ('#66705f', .55, .05, 1., .6), 'army2': ('#4a5248', .55, .05, 1., .6), 'bronze': ('#6f5a45', .5, .55, .7, .8), 'bronze2': ('#8a7a66', .55, .35, .8, .8),
     'dark': ('#23272c', .55, .4, .5, .3), 'black': ('#0c0e10', .7, .1, .0, .2), 'steel': ('#8b9096', .36, .85, .0, .2), 'brass': ('#a08045', .38, .85, .0, .2),
     'rubber': ('#17191b', .8, .0, .0, .5), 'cable': ('#8c4a1c', .6, .0, .0, .5), 'cloth': ('#8f8a7c', .95, .0, .0, .8), 'slab': ('#4a4a4a', .82, .0, .0, .5),
-    'suit': ('#4d5864', .85, .0, .0, .4), 'visor': ('#0a0c10', .06, .5, .0, .0), 'glassy': ('#0d0e10', .26, .0, .4, .55),
+    'glass': ('#070b0e', .05, .2, .0, .15), 'ore': ('#5a3524', .9, .05, .0, .3), 'inked': ('#1c2024', .6, .0, .0, .0),
+    'fabric': ('#b4b1a7', .92, .0, .0, 1.), 'fabric2': ('#54585c', .9, .0, .0, .9), 'gold': ('#c9882f', .07, 1., .0, .0), 'glassy': ('#0d0e10', .26, .0, .4, .55),
 }
 GLOW = {'warm': ('#ffc58a', 9), 'cold': ('#cfe4ff', 9), 'amber': ('#ff7a18', 5), 'red': ('#ff2a18', 4), 'green': ('#54ff9a', 3), 'cyan': ('#58d8ff', 3.2), 'inside': ('#ffb878', 2.2)}
 
@@ -109,6 +110,45 @@ def material(name):
         edge = ramp(dot.outputs['Value'], .995, .90)
         chips = math_('MULTIPLY', math_('MULTIPLY', edge, ramp(fine.outputs['Fac'], .46, .60)), wear)
         col = mix(chips, col, (.20, .19, .18))
+    if wear >= .7 and name not in ('dark',):
+        # Paint gone in patches, down to the primer and the metal; dirt that has settled in the seams.
+        patch = n.new('ShaderNodeTexNoise')
+        patch.inputs['Scale'].default_value, patch.inputs['Detail'].default_value, patch.inputs['Roughness'].default_value = 2.6, 12, .68
+        l.new(geo.outputs['Position'], patch.inputs['Vector'])
+        lost = ramp(patch.outputs['Fac'], .655 - .03 * wear, .672 - .03 * wear)
+        col = mix(math_('MULTIPLY', lost, .85), col, (.115, .085, .060))
+        core = ramp(patch.outputs['Fac'], .690 - .03 * wear, .700 - .03 * wear)
+        col = mix(math_('MULTIPLY', core, .9), col, (.10, .10, .10))
+        ao = n.new('ShaderNodeAmbientOcclusion')
+        ao.samples = 4
+        ao.inputs['Distance'].default_value = .09
+        seam = math_('MULTIPLY', ramp(ao.outputs['AO'], .97, .55), ramp(big.outputs['Fac'], .28, .58, .25, 1.0))
+        col = mix(math_('MULTIPLY', seam, .85), col, (.040, .036, .031))
+    if name == 'slab':
+        # Where the wheels run the dust is swept off and the slab is polished dark; it gathers along the edges and in the middle.
+        at_ = n.new('ShaderNodeSeparateXYZ')
+        l.new(geo.outputs['Position'], at_.inputs[0])
+
+        def m2(op, a, bb):
+            x = n.new('ShaderNodeMath')
+            x.operation = op
+            for i, v in enumerate((a, bb)):
+                if isinstance(v, (int, float)):
+                    x.inputs[i].default_value = v
+                elif v is not None:
+                    l.new(v, x.inputs[i])
+            return x.outputs['Value']
+        a = m2('ABSOLUTE', at_.outputs['X'], None)
+        q = m2('ABSOLUTE', m2('SUBTRACT', m2('ABSOLUTE', m2('SUBTRACT', a, 2.47), None), .98), None)
+        q = m2('ADD', q, m2('MULTIPLY', m2('SUBTRACT', big.outputs['Fac'], .5), .55))
+        free = ramp(q, .16, .60)
+        wide = n.new('ShaderNodeTexNoise')
+        wide.inputs['Scale'].default_value, wide.inputs['Detail'].default_value = .55, 9
+        l.new(geo.outputs['Position'], wide.inputs['Vector'])
+        lay = math_('MULTIPLY', free, ramp(wide.outputs['Fac'], .30, .62, .25, 1.0))
+        col = mix(ramp(q, .30, .02, 0, .6), col, (.040, .040, .041))
+        col = mix(lay, col, (.165, .160, .150))
+        ro = math_('ADD', ro, math_('MULTIPLY', lay, .3))
     if dust:
         up = n.new('ShaderNodeSeparateXYZ')
         l.new(geo.outputs['Normal'], up.inputs[0])
@@ -116,7 +156,7 @@ def material(name):
         l.new(geo.outputs['Position'], at.inputs[0])
         lie = math_('MULTIPLY', ramp(up.outputs['Z'], .4, .95), ramp(big.outputs['Fac'], .38, .62))
         low = math_('MULTIPLY', ramp(at.outputs['Z'], 1.5, .05), ramp(fine.outputs['Fac'], .34, .62))
-        k = math_('MULTIPLY', lie if name in ('slab', 'glassy') else math_('ADD', lie, low), dust)
+        k = math_('MULTIPLY', lie if name in ('slab', 'glassy') else math_('ADD', lie, low), dust if name != 'slab' else .0)
         col = mix(k, col, (.150, .146, .136))
         ro = math_('ADD', ro, math_('MULTIPLY', k, .4))
     l.new(col, b.inputs['Base Color'])
