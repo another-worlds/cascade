@@ -1,6 +1,8 @@
 # The rules under the measure (Правила, из которых выходит мерка)
 
-Status: draft by Claude, 2026-12-25; Alex has not read it. He asked for the rules first: «нам интересны правила, то есть из правил
+Status: draft by Claude, 2026-12-25, **not accepted**. Alex heard the list the same day and asked for a critical audit first: «Пусть
+она проведет комплексный анализ правил документации в реальном мире и в sci-fi, связанные игровые и примеры в искусстве, и сделает
+критический аудит». He asked for the rules first: «нам интересны правила, то есть из правил
 будут вырабатываться стандарты». Eleven rules on one page, then each in detail. The numbers are in [standards.md](standards.md), the
 questions in [the measure](README.md), the practice in ПВ-070 to ПВ-073. Nothing here changes other branches or the game.
 
