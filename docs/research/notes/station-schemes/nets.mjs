@@ -75,7 +75,8 @@ export const POSTS = [
   {id: 'R6', name: 'Р6, танкер отдаёт', kind: 'water', bore: 600, arms: 8, t: null, stay: 360, hand: 'восемь стрел, ведут из будки, рядом стоит человек с кнопкой', where: 'два места снаружи у баков'},
 ];
 export const TANKERS = 3, STORE = 24.5e6;          // tankers a day; tonnes in the twelve balls of shape.mjs
-// the cassettes of the giants do not touch the deck: four openings under every berth, a clip of 24 goes straight down into the store
+// the cassettes of the giants do not touch the deck: four openings under every berth, a clip of 24 goes straight down and leaves a layer of 8 on floor А, on floor Б and on a raft of the river at the bottom (clip.mjs, accepted 26.12)
+export const PIT = {u: 100, v: 60, h: -90, floors: [-28, -57], river: {rafts: 240, places: 675}};          // the open trench of a berth, metres; rafts an hour of the eight berths of one side, places an hour
 export const CLIP = {block: 24, hoists: 4, cycle: 5, work: 22};          // cassettes in a clip; hoists at a berth; minutes for one clip there and back; hours of work of the 24.5 a giant stands
 // ---------------------------------------------------------------- the machines of the deck
 // w, l: m; lane: m for one row; turn: m of the outer wheel; v: km/h; load: t
