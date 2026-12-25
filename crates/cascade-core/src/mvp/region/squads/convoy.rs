@@ -13,6 +13,7 @@ use super::super::super::World;
 use super::super::super::economy::Res;
 use super::super::super::math::{V3, dist};
 use super::super::roads::{Leg, Route};
+use super::super::vehicle::pulls_off;
 use super::jack::At;
 use super::{Gun, Phase, Pose, Side, SquadOrder, d2, dir2, fire, round1};
 use serde_json::{Value, json};
@@ -783,8 +784,9 @@ impl World {
                 s = 12.0;
             }
         }
-        // The last metres before the works' gate: it stops at the road's end.
+        // Before the works' gate it stops beside the road: the trucks go in.
         pts.extend(self.convoy_way(s, None));
+        let pts = pulls_off(&pts, 30.0, 3.8);
         if let Some(e) = pts.last().copied()
             && d2(e, at) > 12.0
         {

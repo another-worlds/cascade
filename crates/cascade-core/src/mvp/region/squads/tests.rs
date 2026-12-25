@@ -372,7 +372,7 @@ fn convoy_without_him(burnt: bool) {
             assert!(
                 b < a - 5.0,
                 "{fight:.1} s: {b:.0} m past {a:.0} m, {:?}",
-                go.map(|g| (g.hold, g.v_max, g.pass, g.blocked))
+                go.map(|g| (g.hold, g.v_max, g.jam, g.blocked))
             );
         }
     }

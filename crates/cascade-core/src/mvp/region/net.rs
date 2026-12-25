@@ -1973,9 +1973,6 @@ impl World {
             return;
         }
         t.still = 20.0;
-        if let Some(g) = self.region.fleet.cars[car].go.as_mut() {
-            g.pass = 10.0;
-        }
     }
 
     /// Nobody closer than `r` metres to a district point.

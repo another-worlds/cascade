@@ -32,6 +32,10 @@ pub const CALLS_JSON: &str = include_str!("../../../data/mvp-calls.json");
 /// on the road; beside it with the right spares; with the wrong ones.
 pub const STAGES: &[&str] = &["board", "road", "wrong"];
 
+/// The driver rolls so far off his lane before he stands, metres.
+const SHOULDER: f64 = 3.7;
+/// So far from both ends of a road nothing breaks, metres.
+const OPEN: f64 = 140.0;
 /// The dice are thrown once in so many metres.
 const EVERY_M: f64 = 50.0;
 
@@ -199,6 +203,9 @@ impl World {
                 // it is broken and stands all the same.
                 let id = c.truck.clone();
                 self.net_truck_stop(&id, true);
+                if let Some(i) = self.fleet_index(&id) {
+                    self.fleet_shoulder(i, SHOULDER);
+                }
             }
             self.calls_man(k, dt);
         }
@@ -261,6 +268,11 @@ impl World {
             return;
         };
         let r = &self.region.roads.list[r];
+        // Out on the road only: in a gate or where roads meet there is no
+        // shoulder to roll onto.
+        if t.s < OPEN || t.s > r.len - OPEN {
+            return;
+        }
         let side = if r.class == "main" { 1.0 } else { d.side };
         let load = if t.units > 0 { 1.0 } else { d.empty };
         let p = d.per_km * EVERY_M / 1000.0 * side * (1.0 + d.danger * r.danger as f64) * load;
@@ -296,6 +308,7 @@ impl World {
     /// It stands: the news, the job, the load that waits.
     fn calls_new(&mut self, t: &super::net::NetTruck, part: &str, why: &str) {
         self.net_truck_stop(&t.id, true);
+        self.fleet_shoulder(t.idx, SHOULDER);
         let at = self.fleet_at(t.idx).0;
         let d = &self.region.calls.data;
         let machine = machine_of(part);
@@ -1067,6 +1080,16 @@ impl World {
         } else {
             "cooler"
         };
+        // It has rolled onto the shoulder already.
+        let (at, yaw) = self.fleet_at(t.idx);
+        let go = self.region.fleet.cars[t.idx].go.clone();
+        let q = [at[0] + yaw.cos() * SHOULDER, at[1] - yaw.sin() * SHOULDER];
+        self.fleet_place(t.idx, q[0], q[1], yaw);
+        self.region.fleet.cars[t.idx].go = go;
+        self.fleet_shoulder(t.idx, SHOULDER);
+        if let Some(g) = self.region.fleet.cars[t.idx].go.as_mut() {
+            g.aside += SHOULDER;
+        }
         let c = &mut self.region.fleet.cars[t.idx];
         c.parts.insert(part.into(), 24);
         // It has stood there for a while already.

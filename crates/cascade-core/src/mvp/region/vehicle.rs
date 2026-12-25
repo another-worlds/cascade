@@ -30,6 +30,8 @@ use std::collections::BTreeMap;
 use std::f64::consts::{PI, TAU};
 
 mod manners;
+#[cfg(test)]
+mod through;
 use manners::Round;
 
 /// The debugger's starts of this part.
@@ -80,8 +82,20 @@ pub struct Go {
     pub hold: bool,
     /// Seconds it has waited for something in its way.
     pub blocked: f64,
-    /// Seconds in which it does not mind other vehicles.
-    pub pass: f64,
+    /// Seconds it has not come on, though it wants to: another one who drives
+    /// himself is in its way and waits for it too.
+    pub jam: f64,
+    /// Seconds it stands to let another one go first.
+    pub gives: f64,
+    /// Who is in its way now, by fleet number.
+    pub by: Option<usize>,
+    /// Whose body it has touched with a corner, where that one stood then and
+    /// where it stood itself: he is in its way as long as both stand there.
+    pub touch: Option<(usize, [f64; 2], [f64; 2])>,
+    /// Whom it shoves off the road: one that nobody drives, a wreck.
+    pub shoves: Option<usize>,
+    /// Told to stand, it rolls so many metres to the right of its lane first.
+    pub off: f64,
     /// The last metres on which the rear wheels steer too, so that it stands
     /// straight at the end (0: only the front ones steer).
     pub square: f64,
@@ -416,6 +430,25 @@ struct Near {
 /// What happened to a vehicle during a tick: damage points, where, why.
 type Blow = (i64, V3, &'static str);
 
+/// A line that ends beside the road and not in the lane: `short` metres before
+/// its end, `off` metres to the right.
+pub(crate) fn pulls_off(pts: &[P2], short: f64, off: f64) -> Vec<P2> {
+    let s = manners::marks(pts);
+    let end = s.last().copied().unwrap_or(0.0) - short;
+    let mut out = Vec::new();
+    for (k, p) in pts.iter().enumerate() {
+        if s[k] > end {
+            break;
+        }
+        let (a, b) = (pts[k.saturating_sub(1)], pts[(k + 1).min(pts.len() - 1)]);
+        let w = unit2([b[0] - a[0], b[1] - a[1]]);
+        let t = ((s[k] - end + 26.0) / 22.0).clamp(0.0, 1.0);
+        let m = off * t * t * (3.0 - 2.0 * t);
+        out.push([p[0] - w[1] * m, p[1] + w[0] * m]);
+    }
+    out
+}
+
 /// An angle between −π and π.
 fn wrap(mut a: f64) -> f64 {
     while a > PI {
@@ -503,7 +536,14 @@ impl World {
                 self.region.fleet.cars.len() - 1
             }
         };
-        self.fleet_place(i, x, z, yaw);
+        // Nobody comes into the world inside another one: a little farther
+        // along then, or back.
+        let (f, d) = ([-yaw.sin(), -yaw.cos()], self.fleet_def(i).cloned());
+        let at = [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0]
+            .map(|k| [x + f[0] * 6.0 * k, z + f[1] * 6.0 * k]);
+        let free = |p: &P2| (d.as_ref()).is_none_or(|d| self.fleet_free_at(i, d, (*p, yaw)));
+        let at = at.into_iter().find(free).unwrap_or([x, z]);
+        self.fleet_place(i, at[0], at[1], yaw);
         i
     }
 
@@ -611,6 +651,15 @@ impl World {
     pub(crate) fn fleet_halt(&mut self, i: usize, hold: bool) {
         if let Some(g) = self.region.fleet.cars[i].go.as_mut() {
             g.hold = hold;
+        }
+    }
+
+    /// The same, but off the lane: so many metres to the right, where there is
+    /// room beside the road.
+    pub(crate) fn fleet_shoulder(&mut self, i: usize, off: f64) {
+        self.fleet_halt(i, true);
+        if let Some(g) = self.region.fleet.cars[i].go.as_mut() {
+            g.off = off;
         }
     }
 
@@ -1341,6 +1390,7 @@ impl World {
         if ahead.is_some_and(|a| a.asks) && self.fleet_turn_again(i, dt) {
             return;
         }
+        self.fleet_may_shove(i, ahead);
         let lets = self.fleet_lets(i);
         let asks = ahead.is_some_and(|a| a.asks && self.fleet_waits(i) > 2.5);
         if asks || head_on.is_some_and(|(gap, close)| gap < close * 3.0) {
@@ -1356,7 +1406,11 @@ impl World {
         let total = g.s.last().copied().unwrap_or(0.0);
         let k = g.s.partition_point(|s| *s < g.at).min(g.pts.len() - 1);
         let mut want = g.v[k].min(g.v_max).max(0.8);
-        if g.at >= total - 0.15 || g.hold {
+        // Who breaks down rolls onto the shoulder before he stands.
+        let rolls = g.hold && g.off > 0.0 && g.aside < g.off - 0.15 && g.at < total - 6.0;
+        if rolls {
+            want = want.min(3.0);
+        } else if g.at >= total - 0.15 || g.hold {
             want = 0.0;
         }
         g.rest = if ahead.is_some() {
@@ -1364,22 +1418,17 @@ impl World {
         } else {
             0.0
         };
-        if g.rest > 0.0 {
+        g.gives = (g.gives - dt).max(0.0);
+        if g.rest > 0.0 || g.gives > 0.0 {
             want = 0.0;
         }
-        g.pass = (g.pass - dt).max(0.0);
         g.round = round;
+        g.by = ahead.and_then(|a| a.who);
         if let Some(a) = ahead {
             let v = (2.0 * d.brake * 0.35 * (a.gap - a.stop).max(0.0)).sqrt();
             want = want.min(v);
             if v < 0.3 && !g.hold {
                 g.blocked += dt;
-                if g.blocked > 9.0 && a.through {
-                    // Two that drive themselves wait for each other: past the
-                    // other one, slowly.
-                    g.pass = 8.0;
-                    g.blocked = 0.0;
-                }
             }
         } else {
             g.blocked = 0.0;
@@ -1404,7 +1453,13 @@ impl World {
             want = want.min(manners::ROUND_V);
             room = r.side;
         }
-        if g.round.is_some() || g.aside.abs() > SHOULDER {
+        if g.off > 0.0 && g.hold {
+            room = g.off;
+        }
+        if g.shoves.is_some() {
+            want = want.min(manners::SHOVE_V);
+        }
+        if g.round.is_some() || g.aside.abs() > SHOULDER || (g.off > 0.0 && g.hold) {
             step = c.v.max(0.0) * dt * manners::DRIFT;
             back = step;
         }
@@ -1450,6 +1505,32 @@ impl World {
         };
         let mid = [front[0] - dir[0] * wb * 0.5, front[1] - dir[1] * wb * 0.5];
         let turn = wrap(yaw2 - yaw);
+        let wants = want > 0.3;
+        // Never a step into the body of another one.
+        if ds > 0.0
+            && let Some(who) = self.fleet_deeper(i, &d, (mid, yaw2))
+            && !self.fleet_shove(i, who, &d, (mid, yaw2))
+        {
+            let there = self.fleet_at(who).0;
+            let c = &mut self.region.fleet.cars[i];
+            c.v = 0.0;
+            c.braking = true;
+            if let Some(g) = c.go.as_mut() {
+                g.at -= ds;
+                g.jam += dt;
+                g.by = Some(who);
+                g.touch = Some((who, there, at));
+            }
+            self.fleet_stand(i, &d, (at, yaw, 0.0), 0.0, near, dt);
+            self.fleet_parts(i);
+            return;
+        }
+        let c = &mut self.region.fleet.cars[i];
+        if let Some(g) = c.go.as_mut() {
+            let stuck = c.v < 0.1 && !g.hold && g.rest + g.gives <= 0.0;
+            let stuck = stuck && (wants || g.blocked > 0.0);
+            g.jam = if stuck { g.jam + dt } else { 0.0 };
+        }
         if ds > 1e-4 {
             let steer = (front_turn / ds * wb).atan().clamp(-0.6, 0.6);
             c.steer += (steer - c.steer) * (dt * 6.0).min(1.0);
@@ -1459,6 +1540,7 @@ impl World {
             c.v = 0.0;
         }
         self.fleet_stand(i, &d, (mid, yaw2, turn), ds, near, dt);
+        self.fleet_parts(i);
     }
 
     /// The body of a vehicle that drives itself after `ds` metres of way, its
@@ -2437,7 +2519,7 @@ mod tests {
         // Shut in from both sides it stands and touches nobody.
         let (deep, _, far) = shut_in("tr1", 1.5, Some(1.5), false);
         assert!(deep < 0.01, "shut in: a touch: {deep:.2} m");
-        assert!(far < 3.0, "shut in: it stands: {far:.1} m");
+        assert!(far < 8.0, "shut in: it stands, then shoves: {far:.1} m");
     }
 
     #[test]
@@ -2513,12 +2595,16 @@ mod tests {
             assert!(deep(&w, i, j) < 0.01, "it drives through him");
         }
         let horns = w.facts[from..].iter().filter(|f| f.kind == "horn").count();
-        assert!((4..12).contains(&horns), "{horns} horns in a minute");
-        // Nobody looks any more: the goods go on.
-        w.set_person(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
-        w.region.person.eyes = None;
-        for _ in 0..60 * 40 {
-            w.fleet_follow(i, 1.0 / 60.0, false);
+        assert!((3..12).contains(&horns), "{horns} horns in a minute");
+        // Nobody comes to drive it away: it is shoved off the road, slowly,
+        // and the goods go on. Never does one drive through the other.
+        let mut last = w.region.fleet.cars[j].pos;
+        for _ in 0..60 * 150 {
+            w.fleet_follow(i, 1.0 / 60.0, true);
+            assert!(deep(&w, i, j) < 0.05, "it drives through him");
+            let now = w.region.fleet.cars[j].pos;
+            assert!(dist(last, now) < 0.05, "it is shoved, not thrown");
+            last = now;
         }
         let gone = dist(w.region.fleet.cars[i].pos, w.region.fleet.cars[j].pos);
         assert!(gone > 60.0, "{gone:.0} m");
