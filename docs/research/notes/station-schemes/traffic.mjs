@@ -1,7 +1,7 @@
 // A day of ships round the gate station, the narrow form 60 x 6 km: node traffic.mjs
 // Every ship is one thing with its own way: from the exit of the jump, 200 km out, to its gate and away again.
 //   node traffic.mjs         the table and the checks, exit code 1 when one fails
-//   node traffic.mjs json    places, ways, hours and one moment (18:05) for the drawings and the model
+//   node traffic.mjs json    places, ways, hours and one moment for the drawings and the model: 18:05, or the minute of the day, json 430
 // km: x to starboard, y from the bow to the stern, z up, 0 is the platform. The rule that keeps the sky simple:
 // everything flows one way, in from the bow, out toward the stern; small ships at the sides, shuttles and traders over the bow to the front of the town, giants high along the middle, out above and below.
 // Speeds, stays and counts are guesses by Claude; ships per day come from stations.json.
@@ -100,7 +100,7 @@ for (const [k, w] of list2) if (w.d < w.need) bad.push(k); for (const [id, lim] 
 if (day) { // the whole day for the dispatcher page: every gate with its two ways, every ship as [gate, enter, land, up] in seconds
   const gates = [], num = new Map(), r3 = (P) => P.map((q) => q.map((v) => +v.toFixed(3))); for (const id of Object.keys(POOL)) for (const g of POOL[id].flat()) { num.set(g, gates.length); gates.push({id, name: g.name + (g.gates > 1 ? '.' + (g.gate + 1) : ''), x: +(g.x ?? (id === 'tanker' ? 0 : g.side * hull(g.z ?? 0))).toFixed(3), y: +g.y.toFixed(3), in: r3(WAY[id].in(g)), out: r3(WAY[id].out(g))}); }
   console.log(JSON.stringify({gates, rings: RINGS, town: {x: TOWN.x, y0: TOWN.y0, y1: TOWN.y1}, mouths: MOUTHS, moves: moves.filter((m) => m.up + m.back.len > 0 && m.enter < DAY).map((m) => [num.get(m.g), Math.round(m.enter), Math.round(m.land), Math.round(m.up)])}));
-} else if (json) { const t = 18 * 3600 + 300, ways = {}; for (const id of Object.keys(POOL)) ways[id] = POOL[id].map((p) => { const g = p[Math.floor(p.length / 2)]; return {to: g.name, in: WAY[id].in(g), out: WAY[id].out(g), tin: timed(WAY[id].in(g)).T, tout: timed(WAY[id].out(g)).T}; });
-  const stand = moves.filter((m) => m.land <= t && m.up > t).map((m) => ({id: m.id, kind: m.kind, at: m.g.name, land: +(m.land / 3600).toFixed(2), up: +(m.up / 3600).toFixed(2)})); console.log(JSON.stringify({mouths: MOUTHS, eplaces: EPLACES, arches: ARCHES, ways, ring: RING.filter((_, i) => i % 3 === 0), stats, hours, peak, moment: {time: '18:05', sky: sky(t), patrol: patrol(t), stand}})); }
+} else if (json) { const min = +(process.argv[3] ?? 1085), t = min * 60, ways = {}; for (const id of Object.keys(POOL)) ways[id] = POOL[id].map((p) => { const g = p[Math.floor(p.length / 2)]; return {to: g.name, in: WAY[id].in(g), out: WAY[id].out(g), tin: timed(WAY[id].in(g)).T, tout: timed(WAY[id].out(g)).T}; });
+  const stand = moves.filter((m) => m.land <= t && m.up > t).map((m) => ({id: m.id, kind: m.kind, at: m.g.name, land: +(m.land / 3600).toFixed(2), up: +(m.up / 3600).toFixed(2)})); console.log(JSON.stringify({mouths: MOUTHS, eplaces: EPLACES, arches: ARCHES, ways, ring: RING.filter((_, i) => i % 3 === 0), stats, hours, peak, moment: {time: `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`, sky: sky(t), patrol: patrol(t), stand}})); }
 else console.log(bad.length ? `\nНЕ СХОДИТСЯ: ${bad.join('; ')}` : '\nвсё сходится');
 process.exitCode = bad.length ? 1 : 0;
