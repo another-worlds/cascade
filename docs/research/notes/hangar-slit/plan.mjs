@@ -7,6 +7,9 @@ export const P = {
   slit: {x: [-60, 2940], y: [-1060, -60], half: 80},
   rift: {bed: -470, arms: [[[4600, -3500], [2500, -1600], [1250, -700], [620, -199], [-120, -199], [-246, 0]], [[4900, 3300], [2500, 1450], [1250, 620], [620, 199], [-120, 199], [-246, 0]]], half: 70, main: 150},
   storey: {y: -20.3, gates: [[2, 81], [72, 81]]},
+  // The gates of the port: `side` 1 is the south bank, -1 the north; z is the middle of the floor. The first two are in the game, the other four are the choice of 25.12.2026.
+  // `cycle`: seconds of a gate for one ship in and one out (measured in the game), `drop`: how a room goes down the shaft, `house`: half its width, its depth.
+  ports: {cycle: 185, drop: {v: 12, a: 1.3}, house: [28, 40], list: [{id: 'А1', side: 1, x: 2, z: 81}, {id: 'А2', side: 1, x: 72, z: 81}, {id: 'А3', side: 1, x: 217, z: 62}, {id: 'Б1', side: -1, x: -18, z: -62}, {id: 'Б2', side: -1, x: 217, z: -62}, {id: 'Б3', side: -1, x: 313, z: -62}]},
   // `pairs`: the masts nearest to the port have two cars, the upper one gives way in a pocket; `ledge`: m/s of a room on the emergency ledge to the next mast.
   // Lanes across the slit: the middle one for giants, one at each wall for the rooms.
   lanes: {middle: 88, side: 36},
