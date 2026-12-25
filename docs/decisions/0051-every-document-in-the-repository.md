@@ -4,6 +4,11 @@ Date: 2026-12-20. Status: accepted, on Alex's word (2026-12-20: «Давай т�
 обязательно для любых документов, чтобы они попадали в репозиторий»).
 Author: Claude. Changes point 5 of [ADR 0019](0019-docs-architecture.md).
 
+**Amended** on 2026-12-24, on Alex's word («Да, убирай картинки»): other
+people's pictures are not kept in the repository, because it is public. A
+review links to each picture at its source, and `docs/research/images/pv-NNN/`
+holds only the credits (points 3, 5 and 6). Our own frames stay.
+
 ## Context
 
 ADR 0019 kept Claude pages outside: the repository held a summary enough to

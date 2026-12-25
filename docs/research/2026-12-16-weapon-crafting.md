@@ -2,6 +2,8 @@
 
 Status: draft, 2026-12-16; copied into the repository 2026-12-20. Source: the Claude Doc https://claude.ai/artifact/X72qPFRH8cqTZm3vnzsC9t; the Doc may grow, and a later addition is copied here too. The text below is the full Russian text, unchanged except that nothing was changed. Explanation, not norm: rules live in [../rules/](../rules/README.md), decisions in [../decisions/](../decisions/README.md); «what we take» is a proposal until Alex's word or an ADR ([README](README.md), rule 6).
 
+**Картинки, 2026-12-24.** Репозиторий открытый, поэтому чужих картинок в нём нет (Лёша: «Да, убирай картинки»). На месте каждой стоит ссылка на источник. Слова «копия» и имена файлов ниже относятся к копиям, которые теперь хранятся вне репозитория; чья картинка и откуда, записано в папке, на которую ссылается текст.
+
 | Field | Value |
 | --- | --- |
 | ID | ПВ-022 |
@@ -423,22 +425,22 @@ Dec 16, 2026 · @Alex
 
 - Tarkov, экран модификации: слоты — выноски к точному месту на оружии; у АК-74 9 точек, с цевьём-рейлом 18. © Battlestate Games, [IMFDb](https://www.imfdb.org/wiki/Escape_from_Tarkov). Файл: bench\_tarkov\_weapon\_modding\_m4.jpg
 
-![Экран модификации оружия, Escape from Tarkov. © Battlestate Games](<images/pv-025/bench_tarkov_weapon_modding_m4.jpg>)
+[Картинка у источника: Экран модификации оружия, Escape from Tarkov. © Battlestate Games](https://www.imfdb.org/images/thumb/0/09/EFT_modding_screen_2.jpg/601px-EFT_modding_screen_2.jpg)
 - Gunsmith Simulator, коврик-чертёж: у каждой детали обведённое гнездо, прогресс n из 24 читается с коврика, 3–4 подписанные зоны. © GameHunters / PlayWay S.A., [Game\*Spark](https://www.gamespark.jp/article/2023/07/23/132319.html). Файл: bench\_gunsmith\_disassembly\_blueprint\_mat.jpg
 
-![Коврик-чертёж разборки, Gunsmith Simulator. © GameHunters / PlayWay S.A.](<images/pv-025/bench_gunsmith_disassembly_blueprint_mat.jpg>)
+[Картинка у источника: Коврик-чертёж разборки, Gunsmith Simulator. © GameHunters / PlayWay S.A.](https://www.gamespark.jp/imgs/zoom/701104.jpg)
 - Взрыв-схема mobiGlas: узлы по одной оси с зазором \~ширина узла, номера в порядке сборки. © Cloud Imperium Games, [Design Notes: mobiGlas](https://robertsspaceindustries.com/en/comm-link/engineering/14466-Design-Notes-MobiGlas). Файл: bench\_sc\_mobiglas\_exploded\_callouts.jpg
 
-![Взрыв-схема mobiGlas, Star Citizen. © Cloud Imperium Games](<images/pv-025/bench_sc_mobiglas_exploded_callouts.jpg>)
+[Картинка у источника: Взрыв-схема mobiGlas, Star Citizen. © Cloud Imperium Games](https://robertsspaceindustries.com/media/u5fk5ba7vwa76r/post/07_mobiglas_components.jpg)
 - Starfield, верстак: один акцентный цвет связывает слот, деталь и изменение характеристики; моноширинные цифры. © Bethesda Game Studios, [Shacknews](https://shacknews.com/article/137064/modify-weapons-starfield). Файл: bench\_starfield\_workbench\_slot\_highlight.jpg
 
-![Подсветка слота на верстаке, Starfield. © Bethesda Game Studios](<images/pv-025/bench_starfield_workbench_slot_highlight.jpg>)
+[Картинка у источника: Подсветка слота на верстаке, Starfield. © Bethesda Game Studios](https://shacknews.com/article/137064/modify-weapons-starfield)
 - Gunsmith Simulator, кадр-награда: готовое оружие крупно на графичном фоне — место для результата пробного выстрела. © GameHunters / PlayWay S.A., [Game\*Spark](https://www.gamespark.jp/article/2023/07/23/132319.html). Файл: bench\_gunsmith\_job\_complete\_hero.jpg
 
-![Кадр-награда за готовую работу, Gunsmith Simulator. © GameHunters / PlayWay S.A.](<images/pv-025/bench_gunsmith_job_complete_hero.jpg>)
+[Картинка у источника: Кадр-награда за готовую работу, Gunsmith Simulator. © GameHunters / PlayWay S.A.](https://www.gamespark.jp/imgs/zoom/701120.jpg)
 - Prey, утилизатор: вход слева, выход справа, одна кнопка между ними, 4 куба по оттенку на ресурс. © Arkane Studios / Bethesda Softworks, [Bethesda](https://bethesda.net/en-US/news/prey-recycle-everything). Файл: bench\_prey\_recycler\_fabricator.jpg
 
-![Утилизатор, Prey. © Arkane Studios / Bethesda Softworks](<images/pv-025/bench_prey_recycler_fabricator.jpg>)
+[Картинка у источника: Утилизатор, Prey. © Arkane Studios / Bethesda Softworks](https://res.cloudinary.com/dewzjk72j/image/authenticated/s--8mxI0WPJ--/c_lfill,w_744/f_auto:image,q_auto/v1/contentful/rporu91m20dc/3dGp8fQ4nCQuca4akcwayS/8f0dfd5a62eb49e15e6b1aea9c6a829b/Prey_Recycler_730x257.jpg)
 ### Ссылки
 
 Полный референсник облика: [ПВ-025. Референсник облика: груз, пеший бой, верстак](https://claude.ai/artifact/5oJmSqsMXwJRyw7Xx6n42x). Критика трёх срезов: [ПВ-024](https://claude.ai/artifact/S2V96ySMyooBnrA1CdyZvF).

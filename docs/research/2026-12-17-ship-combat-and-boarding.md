@@ -1,6 +1,8 @@
 # ПВ-033. Ship combat and boarding of the merged slice against industry practice (Корабельный бой и абордаж слитого среза против практики индустрии)
 
-Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed by Alex (Лёша не смотрел). Source: the Claude Doc https://claude.ai/artifact/W6yJZfbLfGCT6ziBMmWcv4; the Doc may grow, and a later addition is copied here too. The text below is the full Russian text, unchanged except that picture paths point to [images/pv-033](images/pv-033/README.md) where copies exist. Explanation, not norm: rules live in [../rules/](../rules/README.md), decisions in [../decisions/](../decisions/README.md); «what we take» is a proposal until Alex's word or an ADR ([README](README.md), rule 6).
+Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed by Alex (Лёша не смотрел). Source: the Claude Doc https://claude.ai/artifact/W6yJZfbLfGCT6ziBMmWcv4; the Doc may grow, and a later addition is copied here too. The text below is the full Russian text, unchanged except for the pictures: links to their sources, and the credits in [images/pv-033](images/pv-033/README.md). Explanation, not norm: rules live in [../rules/](../rules/README.md), decisions in [../decisions/](../decisions/README.md); «what we take» is a proposal until Alex's word or an ADR ([README](README.md), rule 6).
+
+**Картинки, 2026-12-24.** Репозиторий открытый, поэтому чужих картинок в нём нет (Лёша: «Да, убирай картинки»). На месте каждой стоит ссылка на источник. Слова «копия» и имена файлов ниже относятся к копиям, которые теперь хранятся вне репозитория; чья картинка и откуда, записано в папке, на которую ссылается текст.
 
 | Field | Value |
 | --- | --- |
@@ -317,113 +319,113 @@ Dec 17, 2026 · @Alex
 
 ### Визор и прицел (к Б-5, Б-6)
 
-![Star Citizen, макет HUD Hornet 2014](<images/pv-033/sc_hud_hornet_2014_own_vs_target.jpg>)
+[Картинка у источника: Star Citizen, макет HUD Hornet 2014](https://media.robertsspaceindustries.com/jx5wh99xytx1d/source.jpg)
 
 Star Citizen, журнал Jump Point «The HUD», 2014: своё слева, цели справа, в центре только прицел. © Cloud Imperium Games.
 
-![Star Citizen, прицелы и заметки Криса Робертса](<images/pv-033/sc_hud_reticles_fixed_guns_itts_cr_notes.jpg>)
+[Картинка у источника: Star Citizen, прицелы и заметки Криса Робертса](https://media.robertsspaceindustries.com/vapa4azfkweki/source.jpg)
 
 Там же: для фиксированных пушек проще совмещать крест с маркером упреждения. © Cloud Imperium Games.
 
-![Star Citizen, кольцо захвата из сегментов](<images/pv-033/sc_hud_lock_reticle_levels.jpg>)
+[Картинка у источника: Star Citizen, кольцо захвата из сегментов](https://media.robertsspaceindustries.com/w3lx26z4wb04a/source.jpg)
 
 Там же: прогресс захвата показан числом сегментов кольца, без текста. © Cloud Imperium Games.
 
-![Star Citizen, кабина Hornet со списком целей](<images/pv-033/sc_hud_hornet_cockpit_target_list.jpg>)
+[Картинка у источника: Star Citizen, кабина Hornet со списком целей](https://media.robertsspaceindustries.com/k6fn5p6fafl4e/source.jpg)
 
 Кабина Hornet: оружие слева, цели справа, радар внизу по центру. © Cloud Imperium Games.
 
-![Elite Dangerous, бой у станции](<images/pv-033/ed_combat_hud_station_fight.jpg>)
+[Картинка у источника: Elite Dangerous, бой у станции](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/359320/ss_ae44ddd3966a26c5f5f431472eff949eaef329cd.1920x1080.jpg)
 
 Elite Dangerous: прицел с упреждением в центре, группы оружия по бокам, радар и нагрев внизу. © Frontier Developments.
 
-![Elite Dangerous, кабина с радаром и пипами](<images/pv-033/ed_cockpit_hud_pips_radar.jpg>)
+[Картинка у источника: Elite Dangerous, кабина с радаром и пипами](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/359320/ss_4e5dd596e31a5342497f873068d4d0bd48349548.1920x1080.jpg)
 
 Elite Dangerous: данные цели и свой корабль по краям, центр свободен. © Frontier Developments.
 
 ### Щит и энергия (к Б-2, Б-3, Б-7)
 
-![Star Citizen, попадание в щит Hornet](<images/pv-033/sc_shield_impact_hornet.jpg>)
+[Картинка у источника: Star Citizen, попадание в щит Hornet](https://media.robertsspaceindustries.com/xa28r2s11nw87/source.png)
 
 Star Citizen, «Shields and Management», 2015: щит вспыхивает только в точке удара. © Cloud Imperium Games.
 
-![Star Citizen, MFD граней щита](<images/pv-033/sc_mfd_shield_faces_2015.png>)
+[Картинка у источника: Star Citizen, MFD граней щита](https://media.robertsspaceindustries.com/ti51cieg6uytd/source.png)
 
 Там же: шесть граней щита, пробитая грань красным. © Cloud Imperium Games.
 
-![Star Citizen, концепт экрана энергии](<images/pv-033/sc_shield_power_management_concept_2015.jpg>)
+[Картинка у источника: Star Citizen, концепт экрана энергии](https://media.robertsspaceindustries.com/2leqhp0deu6ko/source.png)
 
 Там же: концепт распределения энергии с пресетами. © Cloud Imperium Games.
 
-![Elite Dangerous, пипы SYS ENG WEP](<images/pv-033/ed_hud_power_pips_sys_eng_wep_srv.jpg>)
+[Картинка у источника: Elite Dangerous, пипы SYS ENG WEP](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/359320/ss_c4293fb1338f0094bf7cc03b83ed4dc74bbd91e4.1920x1080.jpg)
 
 Elite Dangerous: три столбика пипов и сброс в баланс. © Frontier Developments.
 
-![Everspace 2, карточка щита](<images/pv-033/es2_shield_recharge_delay_card.jpg>)
+[Кадр взят из ролика: Everspace 2, карточка щита](https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1128920/extras/2a68915b0c4617949268d420ccf51003.webm)
 
 Everspace 2: задержка перезарядки щита 2,1 с, отключение после пробития 4,2 с. © ROCKFISH Games.
 
-![Everspace 2, карточка брони](<images/pv-033/es2_armor_plating_card.jpg>)
+[Картинка у источника: Everspace 2, карточка брони](https://store.steampowered.com/app/1128920)
 
 Everspace 2: броня как отдельный слой, ремонт как награда за убийство. © ROCKFISH Games.
 
 ### Попадание и повреждения (к Б-2, Б-3)
 
-![Star Citizen, копоть по месту попаданий](<images/pv-033/sc_damage_burn_colour.jpg>)
+[Картинка у источника: Star Citizen, копоть по месту попаданий](https://media.robertsspaceindustries.com/455a80te6nsdg/source.jpg)
 
 Star Citizen, «The New Damage System», 2015: копоть там, куда попали. © Cloud Imperium Games.
 
-![Star Citizen, оторванное крыло](<images/pv-033/sc_damage_part_wing_torn.jpg>)
+[Картинка у источника: Star Citizen, оторванное крыло](https://media.robertsspaceindustries.com/sji9qyzab90pw/source.jpg)
 
 Там же: деталь корабля разрушается отдельно. © Cloud Imperium Games.
 
-![Star Citizen, дыры в обшивке](<images/pv-033/sc_damage_hull_holes_internals.jpg>)
+[Картинка у источника: Star Citizen, дыры в обшивке](https://media.robertsspaceindustries.com/hqtf31dposf21/source.jpg)
 
 Там же: сквозные дыры, видна внутренняя конструкция. © Cloud Imperium Games.
 
-![Star Citizen, вскрытый корпус](<images/pv-033/sc_damage_hull_breach_heavy.jpg>)
+[Картинка у источника: Star Citizen, вскрытый корпус](https://media.robertsspaceindustries.com/iv87768rqlz33/source.jpg)
 
 Там же: тяжёлое повреждение, краска сожжена до металла. © Cloud Imperium Games.
 
-![Star Citizen, точки разрушения на каркасе](<images/pv-033/sc_damage_parts_squib_helpers.jpg>)
+[Картинка у источника: Star Citizen, точки разрушения на каркасе](https://media.robertsspaceindustries.com/r2c91q5pdeow6/source.png)
 
 Там же: точки, где при отрыве детали появятся дыры и искры. © Cloud Imperium Games.
 
-![Elite Dangerous, корабль под огнём](<images/pv-033/ed_ship_hit_explosion.jpg>)
+[Картинка у источника: Elite Dangerous, корабль под огнём](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/359320/ss_102874c71664a658a8bf0c2dfb6782757aabde0c.1920x1080.jpg)
 
 Elite Dangerous: вспышки и обломки, попадания видны снаружи. © Frontier Developments.
 
-![Everspace 2, вспышка попадания](<images/pv-033/es2_impact_flash_rear_view.jpg>)
+[Кадр взят из ролика: Everspace 2, вспышка попадания](https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1128920/extras/6b0236395615fb06ae3f375a9577920e.webm)
 
 Everspace 2: вспышка попадания крупная и яркая. © ROCKFISH Games.
 
-![Everspace 2, взрыв крупного корабля](<images/pv-033/es2_capital_ship_explosion_tracer.jpg>)
+[Картинка у источника: Everspace 2, взрыв крупного корабля](https://store.steampowered.com/app/1128920)
 
 Everspace 2: огненный шар и обломки как награда за победу. © ROCKFISH Games.
 
 ### Огонь врага и пираты (к Б-3, Б-4, Б-8)
 
-![Elite Dangerous, залп носовых орудий](<images/pv-033/ed_ship_weapons_fire.jpg>)
+[Картинка у источника: Elite Dangerous, залп носовых орудий](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/359320/ss_00b2ffcc1a62cb236ca198a4f7702d57890e0d14.1920x1080.jpg)
 
 Elite Dangerous: толстые яркие трассы читаются на расстоянии. © Frontier Developments.
 
-![Everspace 2, цветные трассеры](<images/pv-033/es2_colored_tracers_fire_direction.jpg>)
+[Кадр взят из ролика: Everspace 2, цветные трассеры](https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1128920/extras/9006e0c3dbca9d30d453cf6ae7a97f8c.webm)
 
 Everspace 2: длинные цветные трассеры показывают, откуда стреляют. © ROCKFISH Games.
 
-![Everspace 2, рейдеры атакуют грузовоз](<images/pv-033/es2_raiders_attack_freighter.jpg>)
+[Картинка у источника: Everspace 2, рейдеры атакуют грузовоз](https://store.steampowered.com/app/1128920)
 
 Everspace 2: рейдеры с красными огнями атакуют грузовоз, враг виден по цвету и силуэту. © ROCKFISH Games.
 
-![X4, входящий огонь](<images/pv-033/x4_incoming_tracer_fire.jpg>)
+[Кадр взят из ролика: X4, входящий огонь](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/392160/extras/d369352401cfc9914b10bc93ee6fc806.webm)
 
 X4: Foundations: направление угрозы видно в мире, а не текстом. © Egosoft.
 
-![X4, залп ракет](<images/pv-033/x4_missile_salvo_trails.jpg>)
+[Картинка у источника: X4, залп ракет](https://store.steampowered.com/app/392160)
 
 X4: Foundations: следы ракет показывают угрозу. © Egosoft.
 
-![X4, карта с приказами](<images/pv-033/x4_map_orders_menu.jpg>)
+[Картинка у источника: X4, карта с приказами](https://store.steampowered.com/app/392160)
 
 X4: Foundations: приказы кораблю с карты. © Egosoft.
 
