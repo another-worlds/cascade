@@ -6,6 +6,8 @@ it. The measure judges paper only: it changes no branch and nothing in the game.
 | Document | What it is |
 | --- | --- |
 | this page | the measure: fifteen questions to any scheme, macro, meso, micro |
+| [station.md](station.md) | the station «Ворота»: done, twelve findings, four of them change the form |
+| [city.md](city.md) | the city: first pass, six findings |
 
 ---
 
@@ -17,6 +19,8 @@ it. The measure judges paper only: it changes no branch and nothing in the game.
 
 Хорошая схема отвечает на три вопроса на каждом уровне: **кто здесь работает, чем он живёт и что будет, если одно
 сломалось.** Красоту она не меряет, это решают глаза Лёши.
+
+![Пятнадцать вопросов и ответы станции и города](measure.svg)
 
 ## Мерка
 
