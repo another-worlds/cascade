@@ -67,7 +67,7 @@ function installGunkit() {
       return {said, s: mid};
     },
     /** A trigger of `hold` seconds: how many shots left (the carbine's own are counted by its cell, work/fight.mjs). */
-    fire: (hold = 0.05) => { const n = () => R.log.filter((x) => x.kind === 'carbine_fire' && x.ok).length - Math.floor((R.W.fight.data?.fighter?.battery ?? 0) / 3), a = n(); M.input({Mouse0: true}); go(hold); M.input({Mouse0: false}); go(0.3); return n() - a; },
+    fire: (hold = 0.05) => { const n = () => R.log.filter((x) => x.kind === 'carbine_fire' && x.ok).length - Math.floor((R.W.fight.data?.fighter?.battery ?? 0) / (R.st.forge?.gun?.cost ?? 1)), a = n(); M.input({Mouse0: true}); go(hold); M.input({Mouse0: false}); go(0.3); return n() - a; },
     /** Key 2 until this one is in the hand. */
     two: (kind) => { let n = 0; for (; n < 4 && B.hand()?.kind !== kind; n++) { B.key('Digit2'); go(1.2); B.calm(); } if (B.hand()?.kind !== kind) B.stop(`key 2 does not give ${kind}: ${B.hand()?.kind} ${B.say()}`); return n; },
     end: () => { go(0.4); return {reach: B.reach(), jumps: g.checks?.world2Body ?? null, sum: JSON.parse(M.core.state()).money_sum}; },
