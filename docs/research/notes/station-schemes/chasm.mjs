@@ -28,10 +28,20 @@ export const heat = (() => {
 })();
 export const shelter = Math.round(SHIP.long * SHIP.wide * SHIP.high * .72 * SHIP.room / SHIP.each / 1000) * 1000;          // .72: the hull is round
 export const BRIDGES = [{y: 420, z: -60, w: 26, kind: 'tram'}, {y: 980, z: -170, w: 40, kind: 'market'}, {y: 1480, z: -60, w: 20, kind: 'foot'}, {y: 2330, z: -170, w: 40, kind: 'market'}, {y: 2900, z: -400, w: 34, kind: 'garden'}, {y: 640, z: -400, w: 34, kind: 'garden'}, {y: 1330, z: -640, w: 22, kind: 'crane'}, {y: 2520, z: -640, w: 22, kind: 'crane'}, {y: 3120, z: -60, w: 26, kind: 'tram'}, {y: 1010, z: -1110, w: 9, kind: 'rope'}, {y: 2680, z: -1110, w: 9, kind: 'rope'}];
-export const LIFTS = [[-1, 1560], [-1, 2620], [-1, 700], [1, 1160], [1, 2100], [1, 3000]];          // side, y: glass tubes from the lip to the lake
+export const LIFTS = [[-1, 1560], [-1, 2620], [-1, 700], [1, 1070], [1, 2100], [1, 3000]];          // side, y: glass tubes from the lip to the lake
 export const CASCADE = [[1, 1530], [-1, 2180]];          // side, y: where the water of the houses goes down its steps
+export const RIBS = {first: -420, step: 310, each: 13, stairs: 2, wide: 1.6, square: 3};          // the thick ribs of both banks, thirteen on each; two flights of stairs inside every one, from the lip to the quay. The first three lead to the rooms under the near square: from there the ship is two kilometres away
+export const alarm = (() => {          // the shelter fills from the old town, one level up: people a second for a metre of stairs and of gangway, m/s down the stairs and along the quay [guess]
+  const on = {stairs: 1, flat: 1.2, down: .35, walk: 1.2, cabin: 12, every: 20}, wide = 8.4, ways = 7, seven = ways * wide * on.flat * .8, ribs = (RIBS.each - RIBS.square) * 2 * RIBS.stairs * RIBS.wide * on.stairs, lifts = LIFTS.length * on.cabin / on.every;
+  const down = (LEVELS[5].z - LEVELS[6].z) / on.down, ys = [...Array(RIBS.each)].map((_, i) => RIBS.first + i * RIBS.step).slice(RIBS.square), far = Math.max(...ys.map((y) => Math.min(Math.abs(y - 1680), Math.abs(y - 2035))));
+  return {on, ribs, seven, lifts, down, far, stairs: (shelter / Math.min(ribs, seven) + down + far / on.walk) / 60, byLift: shelter / lifts / 3600};
+})();
+export const DUCT = {r: 15.2, way: [[30, 150, -924], [14, 142, -1030], [-10, 118, -1180], [8, 86, -1300], [null, 52, -1343]], end: 34};          // from the throat to the rim of a fan, two on each side of it: metres out of the wall, metres along from the fan, z; the last point is `end` from its axis
+export const COLUMNS = [{name: 'К8', x: 268, y: 1708, w: 65, d: 96}, {name: 'опора 5', x: 284, y: 1848, w: 87, d: 83}];          // two houses of the accepted frame stood in the gap: they now rise from the lake; the size is at the water
+export const GANG = {left: [1680, 1782, 1884, 2035], right: [1780, 1920, 2035], wide: 8.4};          // y of the gangways from the quays to the First; the right bank goes round the two columns
+export const LIFT = {v: 10, a: 1, stop: 25, r: 5.2, out: 72};          // m/s, m/s2, s at a level, radius of the tube, metres out of the wall [guess]
 if (typeof process !== 'undefined' && process.argv?.[1]?.endsWith('chasm.mjs')) {
-  const o = {HULL, LIP, FLOOR, BELLY, DEPTH, LEVELS, TOWN, FANS, LAKE, SHIP, WATER, heat, shelter, BRIDGES, LIFTS, CASCADE, all: VOLUME.inside};
+  const o = {HULL, LIP, FLOOR, BELLY, DEPTH, LEVELS, TOWN, FANS, LAKE, SHIP, WATER, heat, shelter, BRIDGES, LIFTS, CASCADE, COLUMNS, GANG, LIFT, DUCT, RIBS, alarm, all: VOLUME.inside};
   if (process.argv[2]) (await import('node:fs')).writeFileSync(process.argv[2], JSON.stringify(o));
   else console.log(JSON.stringify({BELLY, DEPTH, TOWN, heat, shelter}, null, 1));
 }

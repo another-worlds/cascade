@@ -72,5 +72,7 @@ with one out against a limit of 90 %, and a stock for 30 days.
 - Berths of shuttles, feeders and giants are counted by a formula (Erlang C), not by a run.
 - The energy of the pumps is the least that physics allows, doubled for losses.
 
-**Пропасть нижнего города, черновик.** `chasm.mjs` держит глубину, семь уровней и три объекта дна, тепло, воздух и воду секции считает
-из `nets.mjs`. `node chasm.mjs` печатает числа, `node chasm.mjs ФАЙЛ` пишет их для сцены. Проверки и листов пока нет, кадров тоже.
+**Пропасть нижнего города.** `chasm.mjs` держит глубину, семь уровней, три объекта дна, мосты, лифты, сходни и трубы; тепло,
+воздух и воду секции считает из `nets.mjs`. `node chasm.mjs` печатает числа, `node chasm.mjs ФАЙЛ` пишет их для сцены.
+`node chasmcheck.mjs` спрашивает, хватает ли винтов и воды и не стоит ли на дне одно в другом. `node chasm-sheets.mjs`
+рисует `chasm-cut.svg`.
