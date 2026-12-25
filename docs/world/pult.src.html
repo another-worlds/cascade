@@ -21,7 +21,7 @@ button{font:inherit;padding:4px 10px;border:1px solid var(--soft);background:#ff
 const DATA = /*DATA*/;
 const $ = id => document.getElementById(id), POS = { out: [70, 330], gate: [430, 290], arch: [860, 90], city: [330, 610], land: [560, 640], quarry: [110, 620], kupol: [860, 380], ice: [1090, 330], pereval: [985, 440], farm: [720, 400], tishina: [690, 520], gorn: [850, 550], rudny: [760, 670], sever: [1010, 600], camp: [1130, 660], kordon: [900, 690] };
 const HUE = { water: '#2f7fb8', ice: '#2f7fb8', food: '#4b8b3b', meds: '#4b8b3b', ore: '#a4552d', ore_fe: '#a4552d', ore_ti: '#a4552d', ore_cu: '#a4552d', ore_li: '#a4552d', metal: '#7a4f9a', alloy: '#7a4f9a', parts: '#7a4f9a', cells: '#7a4f9a', modules: '#7a4f9a', ammo: '#b5362b', wares: '#8a6d3b', cass_in: '#8a6d3b', cass_out: '#8a6d3b' };
-let w, sel = 'gate', good = 'water', speed = 4, run = true, hist = [], chain = null, seed = 8, legs = new Map(), road = new Map(), acc = 0, calm = false;
+let w, sel = 'gate', good = 'water', speed = 4, run = true, hist = [], chain = null, seed = 9, legs = new Map(), road = new Map(), acc = 0, calm = false;
 const good0 = /^(починили|порт открыт|запас вернулся|линия пошла|норму сняли|очередь прошла|вода кораблям есть|ток есть|отбили|дошёл|спуск)$/;
 function fresh() { w = new World(DATA, { seed, hazards: !calm }).warm(20); hist = []; legs.clear(); road.clear(); chain = null; note(); draw(); side(); log(); }
 const nf = x => Math.round(x).toLocaleString('ru'), tons = kg => { const t = kg / 1000; return t >= 1e6 ? (t / 1e6).toFixed(2).replace('.', ',') + ' млн т' : t >= 1e4 ? nf(t / 1000) + ' тыс. т' : t >= 10 ? nf(t) + ' т' : t.toFixed(1).replace('.', ',') + ' т'; };

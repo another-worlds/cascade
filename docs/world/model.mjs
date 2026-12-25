@@ -26,6 +26,7 @@ function rng(seed) { // mulberry32: the same seed gives the same life
   let a = seed >>> 0;
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
+const f_goods = v => v.f.carries;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const T = 1000; // kg in a tonne
 
@@ -109,9 +110,10 @@ export class World {
     if (seen.has(s.id)) return null; seen.add(s.id);
     const hit = k => this.open.get(k) || (this.ended.get(k)?.t > this.t - this.d.rules.echo_h ? this.ended.get(k).id : null);
     const at = p => { const y0 = hit(`closed:${p.id}`) || hit(`taken:${p.id}`); if (y0) return y0; const all = p.lines.reduce((a, l) => a + (l.out[g] || 0) * l.t_day, 0); for (const l of p.lines) if ((l.out[g] || 0) * l.t_day > all * 0.25) { const x = hit(`stop:${p.id}:${l.id}`); if (x) return x; } for (const x of p.gens) { const y = hit(`gen:${p.id}:${x.id}`); if (y && p.lines.some(l => l.out[g])) return y; } return null; };
-    let x = hit(`late:${s.id}:${g}`) || at(s); if (x) return x;
+    let x = null; for (const p of [s, ...this.sources(s, g)]) if ((x = hit(`closed:${p.id}`) || hit(`taken:${p.id}`))) return x;
+    if ((x = hit(`late:${s.id}:${g}`) || at(s))) return x;
     for (const l of s.loops) if (l.good === g && (x = hit(`loop:${s.id}:${l.id}`))) return x;
-    if ((x = hit(`raid:${s.id}:${g}`))) return x;
+    if ((x = hit(`raid:${s.id}:${g}`) || hit(`fleet:${g}`))) return x;
     const from = this.sources(s, g);
     for (const p of from) if ((x = at(p) || this.open.get(`low:${p.id}:${g}`) || this.open.get(`dry:${p.id}`))) return x;
     for (const p of from) if (p.hub?.includes(g) && (x = this.why(p, g, seen))) return x;
@@ -124,6 +126,7 @@ export class World {
     const h = this.h, day = h / 24;
     for (const x of this.shocks) if (!x.done && this.t >= x.day * 24) { x.done = true; this.shock(x); }
     if (this.hazards) for (const x of this.d.weather || []) if (this.r() < day / x.every_days) { const s = this.P[x.at], days = +(x.days[0] + this.r() * (x.days[1] - x.days[0])).toFixed(1); if (!s.closed || x.kind === 'break') this.shock({ ...x, days }); }
+    for (const s of Object.values(this.P)) if (s.fleet && this.t >= s.fleet.until) { this.close(`fleet:${s.fleet.good}`, 'суда вернулись', s.id, `${s.name}: суда снова ходят`); s.fleet = null; }
     for (const s of Object.values(this.P)) if (s.closed && this.t >= s.closed) { s.closed = 0; this.close(`closed:${s.id}`, 'порт открыт', s.id, `${s.name}: дорога снова открыта`); }
     for (const s of Object.values(this.P)) if (!s.outside) this.live(s, h, day);
     this.fly(h); this.dispatch(); this.t += h;
@@ -131,6 +134,7 @@ export class World {
   }
   shock(x) {
     const s = this.P[x.at];
+    if (x.kind === 'ships') { const g = this.ships.filter(v => v.f.id === x.fleet).slice(0, x.n); for (const v of g) v.held = this.t + x.days * 24; this.say('суда стоят', x.at, `${s.name}: ${x.name}`, { key: `fleet:${x.good}`, good: x.good, people: s.people }); s.fleet = { until: this.t + x.days * 24, good: x.good }; return; }
     if (x.kind === 'break') { const l = s.lines.find(l => l.id === x.line) || s.loops.find(l => l.id === x.line) || s.gens.find(l => l.id === x.line); this.broke(s, l, x.name, x.days); }
     if (x.kind === 'close') { s.closed = this.t + x.days * 24; this.say('закрыт порт', s.id, `${s.name}: дорога закрыта, ${x.name}`, { key: `closed:${s.id}`, people: s.people, data: { days: x.days } }); }
   }
@@ -165,7 +169,7 @@ export class World {
       this.mend(s, l, h); l.did = 0; if (!l.ok || s.taken) { l.avg = (l.avg ?? 1) * (1 - h / 24); continue; }
       // how hard it is pushed: a full store slows it, an empty one makes people hurry
       const out = l.main || Object.keys(l.out)[0], fill = s.cap[out] ? s.stock[out] / s.cap[out] : 0;
-      const goal = fill > 0.9 ? 0.15 : fill > 0.7 ? 1 - (fill - 0.7) * 4.2 : fill < 0.3 ? R.push : 1;
+      const goal = l.steady ? 1 : fill > 0.9 ? 0.15 : fill > 0.7 ? 1 - (fill - 0.7) * 4.2 : fill < 0.3 ? R.push : 1;
       l.run += (goal - l.run) * Math.min(1, h / R.crew_h);
       const pk = `push:${s.id}:${l.id}`;
       if (l.run > 1.1 && !this.open.has(pk)) this.say('работа через силу', s.id, `${s.name}: «${l.name}» идёт на ${Math.round(l.run * 100)} % от нормы`, { key: pk, good: out, cause: this.asks(s, out) });
@@ -203,7 +207,7 @@ export class World {
       if (!s.cap[g]) continue; const fill = s.stock[g] / s.cap[g], b = this.goods[g];
       const goal = b.base * (1 + b.swing * (1 - 2 * fill)) * (b.flat ? 1 : s.made.has(g) ? R.maker : s.needs[g] > 0 ? R.taker : 1); s.price[g] += (goal - s.price[g]) * h / R.price_h;
       const need = this.need(s, g); if (need <= 0) continue; const days = s.stock[g] / need, k = `low:${s.id}:${g}`;
-      const low = Math.min(R.low_days, 0.35 * s.cap[g] / need);
+      const low = Math.min(b.low_days ?? R.low_days, 0.35 * s.cap[g] / need);
       s.under[g] = days < low ? (s.under[g] || 0) + h : 0;
       if (!this.open.has(k) && s.under[g] > 6) this.say('нехватка', s.id, `${s.name}: ${b.name}, ${days < 1 / 24 ? 'запас кончился' : 'осталось на ' + (days < 1 ? Math.round(days * 24) + ' ч' : days.toFixed(1) + ' сут')}, цена ${s.price[g] >= b.base ? '+' : '−'}${Math.abs(Math.round((s.price[g] / b.base - 1) * 100))} %`, { key: k, good: g, people: s.people, cause: this.why(s, g), data: { days: +days.toFixed(2), price: Math.round(s.price[g]) } });
       else if (this.open.has(k) && days > low * 1.8) this.close(k, 'запас вернулся', s.id, `${s.name}: ${b.name}, запас снова на ${days.toFixed(1)} сут`, { good: g, people: s.people });
@@ -251,7 +255,7 @@ export class World {
         this.pay(own, s.outside ? 'внешний рынок' : s.id, kg / T * s.price[i.g]);
       }
       c.items = c.items.filter(i => i.kg > 0); c.kg = all; c.on = true;
-      this.tank(v, s, Math.round((v.f.dry_t * T + all) * this.lanes.get(c.from + '>' + c.to).fuel)); v.st = 'load';
+      v.thirst = Math.round((v.f.dry_t * T + all) * this.lanes.get(c.from + '>' + c.to).fuel + (v.f.both_ways ? v.f.dry_t * T * this.lanes.get(c.to + '>' + c.from).fuel : 0)); this.tank(v, s); v.st = 'load';
     } else v.st = 'unload';
     v.left += c.kg / T / th + v.f.dock_h;
   }
@@ -260,39 +264,41 @@ export class World {
     if (q.length >= long && first >= (kind === 'truck' ? 1 : 6) && !this.open.has(k)) this.say('очередь', s.id, `${s.name}: ${q.length} судов ждут причала, ${q[0].f.name}`, { key: k, cause: this.open.get(`closed:${s.id}`) || null, people: 0 });
   }
   /** Water is what ships push themselves with: they fill up where they load. */
-  tank(v, s, kg) {
-    if (kg <= 0) return; const g = 'water';
-    if (s.outside) return;
+  tank(v, s) {
+    const kg = v.thirst, g = 'water'; if (s.outside) v.thirst = 0; if (!v.thirst) return;
     const keep = Math.round(s.folk[g] * 2), q = Math.max(0, Math.min(kg, s.stock[g] - keep));
-    s.stock[g] -= q; this.led.burnt[g] += q; this.pay(this.owner(v), s.id, q / T * s.price[g]); s.poured = (s.poured || 0) + q;
-    if (q < kg * 0.98) { v.late = (1 - q / kg) * 24; v.dry = (v.dry || 0) + 1; if (!this.open.has(`dry:${s.id}`)) this.say('нет воды кораблям', s.id, `${s.name}: «${v.name}» ждёт воду в баки`, { key: `dry:${s.id}`, good: g, cause: this.open.get(`low:${s.id}:${g}`) || this.why(s, g) }); }
-    else this.close(`dry:${s.id}`, 'вода кораблям есть', s.id, `${s.name}: баки снова наливают без ожидания`);
+    s.stock[g] -= q; this.led.burnt[g] += q; this.pay(this.owner(v), s.id, q / T * s.price[g]); s.poured = (s.poured || 0) + q; v.thirst -= q;
+    if (v.thirst > 0) { v.dry = (v.dry || 0) + 1; if (!this.open.has(`dry:${s.id}`)) this.say('нет воды кораблям', s.id, `${s.name}: «${v.name}» ждёт воду в баки`, { key: `dry:${s.id}`, good: g, cause: this.open.get(`low:${s.id}:${g}`) || this.why(s, g) }); }
+    else if (this.open.has(`dry:${s.id}`) && !this.ships.some(x => x.thirst && x.at === s.id)) this.close(`dry:${s.id}`, 'вода кораблям есть', s.id, `${s.name}: баки снова наливают без ожидания`);
   }
   next(v) {
     const c = v.cargo, R = this.d.rules, own = this.owner(v);
     if (v.st === 'empty') { v.at = c.from; v.go = 'load'; v.st = 'ask'; return this.enter(v); }
     if (v.st === 'load') {
-      const s = this.P[v.at]; if (!s.outside) this.leave(s, v.f.berth); const lane = this.lanes.get(c.from + '>' + c.to);
-      v.left += lane.h + (v.f.extra_h || 0) + (v.late || 0); v.late = 0; v.st = 'full'; v.at = null; this.raid(v, lane); this.stall(v); return;
+      const s = this.P[v.at]; if (v.thirst) { this.tank(v, s); if (v.thirst) { v.left = this.h; return; } } if (!s.outside) this.leave(s, v.f.berth); const lane = this.lanes.get(c.from + '>' + c.to);
+      v.left += lane.h + (v.f.extra_h || 0); v.st = 'full'; v.at = null; this.raid(v, lane); this.stall(v); return;
     }
     if (v.st === 'full') { if (v.stalled) { if (this.open.has(v.stalled)) this.close(v.stalled, 'дошёл', c.to, `${this.P[c.to].short}: «${v.name}» дошёл`); v.stalled = null; } v.at = c.to; v.go = 'unload'; v.st = 'ask'; return this.enter(v); }
     if (v.st === 'unload') {
       const s = this.P[c.to];
       for (const i of c.items) {
         if (s.outside) this.led.exported[i.g] += i.kg;
-        else { const room = Math.min(i.kg, s.cap[i.g] - s.stock[i.g]); s.coming[i.g] -= i.kg; s.stock[i.g] += room; if (i.kg > room) this.led.lost[i.g] += i.kg - room; }
+        else { const room = Math.min(i.kg, s.cap[i.g] - s.stock[i.g]); s.coming[i.g] -= room; s.stock[i.g] += room; i.rest = i.kg - room; i.kg = room; }
         const sum = Math.round(i.kg / T * s.price[i.g]); this.pay(s.outside ? 'внешний рынок' : s.id, own, sum); if (!s.outside) this.pay(own, 'казна', sum * R.dues);
         const f = this.flow[`${c.from}>${c.to}:${i.g}`] ??= { kg: 0, by: {} }; f.kg += i.kg; f.by[v.f.id] = (f.by[v.f.id] || 0) + i.kg;
       }
+      const rest = c.items.filter(i => i.rest > 0);
+      if (rest.length) { c.items = rest.map(i => ({ g: i.g, kg: i.rest })); c.kg = c.items.reduce((a, i) => a + i.kg, 0); v.left = this.h; v.full = (v.full || 0) + this.h; const k = `full:${s.id}:${rest[0].g}`; if (v.full > 6 && !this.open.has(k)) this.say('склад полон', s.id, `${s.name}: «${v.name}» не может выгрузиться, ${this.goods[rest[0].g].name}`, { key: k, good: rest[0].g }); return; }
+      if (v.full > 6) for (const g of f_goods(v)) this.close(`full:${s.id}:${g}`, 'место есть', s.id, `${s.name}: «${v.name}» выгрузился`); v.full = 0;
       if (!s.outside) this.leave(s, v.f.berth); s.inb[v.f.berth]--;
       const k = `${v.f.id}:${c.from}>${c.to}`; this.trips[k] = (this.trips[k] || 0) + 1; v.trips++; v.cargo = null; v.st = 'idle'; v.left = Math.min(0, v.left);
     }
   }
   /** A ship breaks down on its way: the load comes, but late. */
   stall(v) {
-    const p = (v.f.break_day ?? this.d.rules.ship_break_day) / Math.max(1, this.trips_day(v)); if (!this.hazards || this.r() >= p || !v.cargo.items.length) return;
+    const p = (v.f.break_day ?? this.d.rules.ship_break_day) / Math.max(0.05, this.trips_day(v)); if (!this.hazards || this.r() >= p || !v.cargo.items.length) return;
     const c = v.cargo, g = c.items.reduce((a, b) => a.kg > b.kg ? a : b).g, h = this.d.rules.ship_mend_h * (0.5 + this.r()), to = this.P[c.to]; v.left += h;
-    v.stalled = `late:${c.to}:${g}`; this.say('сломан в пути', c.to, `${this.P[c.from].short} — ${to.short}: «${v.name}» встал на ${Math.round(h)} ч, везёт ${Math.round(c.kg / T).toLocaleString('ru')} т, ${this.goods[g].name}`, { key: v.stalled, good: g, people: to.people, data: { ship: v.id } });
+    v.stalled = c.kg > (to.needs?.[g] + (to.through?.[g] || 0) * T) * 0.1 ? `late:${c.to}:${g}` : `slow:${v.id}`; this.say('сломан в пути', c.to, `${this.P[c.from].short} — ${to.short}: «${v.name}» встал на ${Math.round(h)} ч, везёт ${Math.round(c.kg / T).toLocaleString('ru')} т, ${this.goods[g].name}`, { key: v.stalled, good: g, people: to.people, data: { ship: v.id } });
   }
   /** 0.2 when the purse of the gang is full, 3 when it is empty. */
   hunger() { const G = this.d.gang; return clamp(3 - 2.8 * this.money['«Ржавые»'] / (G.people * G.cr_day * G.rest_days), 0.2, 3); }
@@ -311,6 +317,8 @@ export class World {
     const R = this.d.rules; this.fresh = (this.fresh || []).filter(x => { if (this.t - x.t < 24) return true; if (this.open.has(x.key)) { this.ended.set(x.key, { id: this.open.get(x.key), t: this.t }); this.open.delete(x.key); } return false; });
     for (const v of this.ships) if (v.st === 'idle' && v.left <= 0) this.pick(v);
   }
+  /** Water for a trip without a load, kg. */
+  empty(v, to) { return v.f.both_ways ? 0 : Math.round(v.f.dry_t * T * this.lanes.get(v.at + '>' + to).fuel); }
   /** What a kind of ship may carry and where: this never changes, so it is found once. */
   menu(f) {
     if (f.menu) return f.menu; const out = [];
@@ -320,37 +328,39 @@ export class World {
         if (a.outside ? !a.sells.includes(g) : !(a.gives[g] || a.hub?.includes(g))) continue;
         if (b.outside ? !b.buys.includes(g) : !b.cap[g] || b.gives[g]) continue;
         if (b.hub?.includes(g) && (a.hub?.includes(g) || (!lane.road && b.needs[g] <= 0))) continue; // a hub gathers from its own roads
-        const need = b.outside ? 1 : b.needs[g] + (b.through?.[g] || 0) * T; if (need > 0) goods.push({ g, need });
+        const need = b.outside ? 1 : b.needs[g] + (b.through?.[g] || 0) * T; if (need > 0) if (!f.never?.includes(`${key}:${g}`)) goods.push({ g, need });
       }
       if (goods.length) out.push({ lane, a, b, goods });
     }
     return f.menu = out;
   }
   pick(v) {
+    if (v.held > this.t) { v.left = 1; return; }
     const R = this.d.rules; {
       let best = null; const f = v.f, full = f.cap_t * T;
       for (const { lane, a, b, goods } of this.menu(f)) {
         if (a.closed || b.closed || a.taken || b.taken || (!b.outside && (b.inb?.[f.berth] || 0) >= (b.berths[f.berth] || 1) * 2 + 1)) continue;
-        const back = v.at === a.id ? 0 : (this.lanes.get(v.at + '>' + a.id)?.h ?? null); if (back === null || (f.liner && back > 0)) continue;
+        const back = v.at === a.id ? 0 : (this.lanes.get(v.at + '>' + a.id)?.h ?? null); if (back === null || (f.liner && back > 0)) continue; if (back > 0) { const s = this.P[v.at]; const fuel = s.outside ? 0 : this.empty(v, a.id); if (fuel > 0 && fuel > s.stock.water - s.folk.water * 2) continue; }
         const list = []; let vital = false, soon = false;
         for (const { g, need } of goods) {
           const want = b.outside ? Infinity : b.cap[g] * 0.92 + need * (lane.h + (f.extra_h || 0) + full / T / f.th) / 24 - b.stock[g] - b.coming[g]; if (want < 1) continue;
           const can = a.outside ? Infinity : a.stock[g] - a.promised[g] - Math.min(a.needs[g] * R.keep_days, a.cap[g] * 0.45); if (can < 1) continue;
           const cover = b.outside ? 99 : (b.stock[g] + b.coming[g]) / need, o = this.goods[g], urge = Math.max(0, 1 - cover / R.urgent_days);
           const worth = b.price[g] - a.price[g] + o.base * urge * (o.vital ? 4 : 1); if (worth <= 0) continue;
-          if (cover < R.urgent_days / 2 && b.needs[g] > 0) { soon = true; if (o.vital) vital = true; }
+          if (b.needs[g] > 0 && cover < Math.min(R.urgent_days / 2, 0.4 * b.cap[g] / need)) { // a small store is not an emergency by itself
+            soon = true; if (o.vital) vital = true; }
           list.push({ g, kg: Math.floor(Math.min(want, can, o.vital || b.outside ? Infinity : Math.max(need * 6, full * 0.2))), worth });
         }
         if (!list.length) continue; list.sort((x, y) => y.worth - x.worth); let left = full, sum = 0; const items = [];
         for (const x of list) { const kg = Math.min(left, x.kg); if (kg < 1) continue; items.push({ g: x.g, kg }); left -= kg; sum += kg / T * x.worth; if (left < 1) break; }
-        const kg = full - left; if (kg < full * (vital ? 0.02 : soon ? 0.1 : R.min_load)) continue;
+        const kg = full - left; if (kg < full * (vital ? 0.02 : soon ? 0.1 : f.min_load ?? R.min_load)) continue;
         const time = back + lane.h + (f.extra_h || 0) + 2 * (f.dock_h + kg / T / f.th) + 0.05, score = (sum - (f.dry_t + kg / T) * lane.fuel * (a.outside ? 0 : a.price.water)) / time * (soon ? 4 : 1);
         if (score > 0 && (!best || score > best.score)) best = { score, lane, items, kg, back };
       }
       if (!best) { v.left = f.cap_t < 30 ? this.h : 1; return; }
       const { lane, items, kg, back } = best; v.cargo = { from: lane.from, to: lane.to, items, kg, on: false }; v.left = 0; { const b = this.P[lane.to]; (b.inb ??= {})[f.berth] = (b.inb[f.berth] || 0) + 1; }
       for (const i of items) { if (!this.P[lane.from].outside) this.P[lane.from].promised[i.g] += i.kg; if (!this.P[lane.to].outside) this.P[lane.to].coming[i.g] += i.kg; }
-      if (back > 0) { this.tank(v, this.P[v.at], Math.round(f.dry_t * T * this.lanes.get(v.at + '>' + lane.from).fuel)); v.left = back; v.st = 'empty'; } else { v.go = 'load'; v.st = 'ask'; this.enter(v); }
+      if (back > 0) { v.thirst = this.empty(v, lane.from); this.tank(v, this.P[v.at]); v.left = back; v.st = 'empty'; } else { v.go = 'load'; v.st = 'ask'; this.enter(v); }
     }
   }
   /** The gang takes a mine when it has robbed well and the post is short of charges; the post takes it back when it has them. */

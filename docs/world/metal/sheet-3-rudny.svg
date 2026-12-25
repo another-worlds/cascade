@@ -195,7 +195,7 @@
 <rect x="281.9" y="1270.8" width="3.0" height="5.2" fill="#b4561f" stroke="none" stroke-width="1"/>
 <text x="283.9" y="1263.0" font-size="12" fill="#1b2733" text-anchor="middle">забойщик</text>
 <text x="1000.0" y="108.0" font-size="18" fill="#1b2733" font-weight="700">За обычные сутки</text>
-<text x="1000.0" y="132.0" font-size="15" fill="#1b2733">Отдаёт 1 080 т железной руды и 196 т титановой. «Обоз» приходит 53 раз, «Вол» 50. Доки заняты на 13 %.</text>
+<text x="1000.0" y="132.0" font-size="15" fill="#1b2733">Отдаёт 828 т железной руды и 215 т титановой. «Обоз» приходит 34 раз, «Вол» 41. Доки заняты на 9 %.</text>
 <text x="1000.0" y="153.0" font-size="15" fill="#1b2733">Руду поднимает копёр. Лента несёт её на запад, в дробилку, а грузят на востоке. Между штабелем и доками</text>
 <text x="1000.0" y="174.0" font-size="15" fill="#1b2733">ленты нет.</text>
 <text x="1000.0" y="207.0" font-size="18" fill="#1b2733" font-weight="700">Кому сколько идти до двери, когда воет сирена</text>
@@ -234,64 +234,65 @@
 <text x="1130.0" y="591.0" font-size="14" fill="#5b6b7a">людей 14, на три смены с выходными нужно 31. Смотреть с копра некому</text>
 <text x="1000.0" y="625.0" font-size="18" fill="#1b2733" font-weight="700">Если рудник захвачен</text>
 <text x="1000.0" y="649.0" font-size="14" fill="#1b2733" font-weight="700">Печь титана</text>
-<text x="1130.0" y="649.0" font-size="14" fill="#5b6b7a">встаёт через двое суток: руда в запасе «Горна» кончилась</text>
+<text x="1130.0" y="649.0" font-size="14" fill="#5b6b7a">гаснет на вторые–пятые сутки: руда в запасе «Горна» кончилась, замены ей нет</text>
 <text x="1000.0" y="671.0" font-size="14" fill="#1b2733" font-weight="700">Печь железа</text>
-<text x="1130.0" y="671.0" font-size="14" fill="#5b6b7a">через трое: почти треть руды даёт каторга «Тишина», её гонят и ломают</text>
+<text x="1130.0" y="671.0" font-size="14" fill="#5b6b7a">идёт на треть: её кормит каторга «Тишина», которую гонят сверх нормы</text>
 <text x="1000.0" y="693.0" font-size="14" fill="#1b2733" font-weight="700">«Ворота»</text>
-<text x="1130.0" y="693.0" font-size="14" fill="#5b6b7a">в пяти мирах из двенадцати металла там остаётся меньше чем на сутки</text>
-<text x="1000.0" y="715.0" font-size="14" fill="#1b2733" font-weight="700">Держат</text>
-<text x="1130.0" y="715.0" font-size="14" fill="#5b6b7a">в среднем четверо суток, пока у «Кордона» не наберётся 2,5 т зарядов</text>
-<text x="1000.0" y="749.0" font-size="18" fill="#1b2733" font-weight="700">Метки: что говорит, кто читает, с какого расстояния</text>
-<rect x="1000.0" y="758.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
-<text x="1011.0" y="773.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">1</text>
-<text x="1030.0" y="773.0" font-size="14" fill="#1b2733" font-weight="700">Щит у въезда: доки 1–2 прямо, ворота правее, буква 60 см</text>
-<text x="1030.0" y="790.0" font-size="13" fill="#5b6b7a">водитель, сворачивая с Рудной дороги; 120 м</text>
-<rect x="1000.0" y="796.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
-<text x="1011.0" y="811.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">2</text>
-<text x="1030.0" y="811.0" font-size="14" fill="#1b2733" font-weight="700">Номер дока и огонь: горит тот, куда заезжать, буква 95 см</text>
-<text x="1030.0" y="828.0" font-size="13" fill="#5b6b7a">водитель «Обоза»: назад ему не сдать; 60 м</text>
-<rect x="1000.0" y="834.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
-<text x="1011.0" y="849.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">3</text>
-<text x="1030.0" y="849.0" font-size="14" fill="#1b2733" font-weight="700">След захвата, косая штриховка вдоль дока</text>
-<text x="1030.0" y="866.0" font-size="13" fill="#5b6b7a">грузчик: ящик идёт над головой; 10 м</text>
-<rect x="1000.0" y="872.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
-<text x="1011.0" y="887.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">4</text>
-<text x="1030.0" y="887.0" font-size="14" fill="#1b2733" font-weight="700">Переход от доков к воротам двора</text>
-<text x="1030.0" y="904.0" font-size="13" fill="#5b6b7a">водитель сбрасывает ход у угла; 30 м</text>
-<rect x="1000.0" y="910.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
-<text x="1011.0" y="925.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">5</text>
-<text x="1030.0" y="925.0" font-size="14" fill="#1b2733" font-weight="700">Черта копра: ближе 6 м не стоять</text>
-<text x="1030.0" y="942.0" font-size="13" fill="#5b6b7a">все: сверху срывается руда; 25 м</text>
-<rect x="1000.0" y="948.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
-<text x="1011.0" y="963.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">6</text>
-<text x="1030.0" y="963.0" font-size="14" fill="#1b2733" font-weight="700">Огонь клети: люди внизу</text>
-<text x="1030.0" y="980.0" font-size="13" fill="#5b6b7a">машинист и слесарь: подъём не обесточивать; 80 м</text>
-<rect x="1000.0" y="986.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
-<text x="1011.0" y="1001.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">7</text>
-<text x="1030.0" y="1001.0" font-size="14" fill="#1b2733" font-weight="700">Под бункером висит руда, буква 10 см</text>
-<text x="1030.0" y="1018.0" font-size="13" fill="#5b6b7a">слесарь: сперва закрыть заслонку, потом лезть; 6 м</text>
-<rect x="1000.0" y="1024.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
-<text x="1011.0" y="1039.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">8</text>
-<text x="1030.0" y="1039.0" font-size="14" fill="#1b2733" font-weight="700">Стрелки к двери модуля, светятся сами, буква 40 см</text>
-<text x="1030.0" y="1056.0" font-size="13" fill="#5b6b7a">любой, кто бежит без света; 40 м</text>
-<rect x="1000.0" y="1062.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
-<text x="1011.0" y="1077.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">9</text>
-<text x="1030.0" y="1077.0" font-size="14" fill="#1b2733" font-weight="700">Счётчик у двери: сколько вошло, буква 15 см</text>
-<text x="1030.0" y="1094.0" font-size="13" fill="#5b6b7a">дежурный: запирать или ждать; 8 м</text>
-<rect x="1000.0" y="1100.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
-<text x="1011.0" y="1115.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">10</text>
-<text x="1030.0" y="1115.0" font-size="14" fill="#1b2733" font-weight="700">Мачта: сирена и огни тревоги</text>
-<text x="1030.0" y="1132.0" font-size="13" fill="#5b6b7a">все: белый моргает раз в секунду; 200 м</text>
-<rect x="1000.0" y="1138.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
-<text x="1011.0" y="1153.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">11</text>
-<text x="1030.0" y="1153.0" font-size="14" fill="#1b2733" font-weight="700">Круг площадки и чистая полоса подлёта, буква 3 м</text>
-<text x="1030.0" y="1170.0" font-size="13" fill="#5b6b7a">пилот и тот, кто идёт пешком; 300 м</text>
-<rect x="1000.0" y="1176.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
-<text x="1011.0" y="1191.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">12</text>
-<text x="1030.0" y="1191.0" font-size="14" fill="#1b2733" font-weight="700">Поле панелей: ток есть и при отключении, буква 10 см</text>
-<text x="1030.0" y="1208.0" font-size="13" fill="#5b6b7a">слесарь: не резать кабель; 10 м</text>
-<rect x="1000.0" y="1214.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
-<text x="1011.0" y="1229.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">13</text>
-<text x="1030.0" y="1229.0" font-size="14" fill="#1b2733" font-weight="700">Полоса забоя: камень скатывается сюда</text>
-<text x="1030.0" y="1246.0" font-size="13" fill="#5b6b7a">старатель с ручным буром; 15 м</text>
+<text x="1130.0" y="693.0" font-size="14" fill="#5b6b7a">до десяти суток не замечают; через две недели сплава меньше чем на день, к двадцатым</text>
+<text x="1130.0" y="711.0" font-size="14" fill="#5b6b7a">суткам встают стапели</text>
+<text x="1000.0" y="733.0" font-size="14" fill="#1b2733" font-weight="700">Держат</text>
+<text x="1130.0" y="733.0" font-size="14" fill="#5b6b7a">в среднем четверо суток, пока у «Кордона» не наберётся 2,5 т зарядов</text>
+<text x="1000.0" y="767.0" font-size="18" fill="#1b2733" font-weight="700">Метки: что говорит, кто читает, с какого расстояния</text>
+<rect x="1000.0" y="776.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="1011.0" y="791.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">1</text>
+<text x="1030.0" y="791.0" font-size="14" fill="#1b2733" font-weight="700">Щит у въезда: доки 1–2 прямо, ворота правее, буква 60 см</text>
+<text x="1030.0" y="808.0" font-size="13" fill="#5b6b7a">водитель, сворачивая с Рудной дороги; 120 м</text>
+<rect x="1000.0" y="814.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="1011.0" y="829.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">2</text>
+<text x="1030.0" y="829.0" font-size="14" fill="#1b2733" font-weight="700">Номер дока и огонь: горит тот, куда заезжать, буква 95 см</text>
+<text x="1030.0" y="846.0" font-size="13" fill="#5b6b7a">водитель «Обоза»: назад ему не сдать; 60 м</text>
+<rect x="1000.0" y="852.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="1011.0" y="867.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">3</text>
+<text x="1030.0" y="867.0" font-size="14" fill="#1b2733" font-weight="700">След захвата, косая штриховка вдоль дока</text>
+<text x="1030.0" y="884.0" font-size="13" fill="#5b6b7a">грузчик: ящик идёт над головой; 10 м</text>
+<rect x="1000.0" y="890.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="1011.0" y="905.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">4</text>
+<text x="1030.0" y="905.0" font-size="14" fill="#1b2733" font-weight="700">Переход от доков к воротам двора</text>
+<text x="1030.0" y="922.0" font-size="13" fill="#5b6b7a">водитель сбрасывает ход у угла; 30 м</text>
+<rect x="1000.0" y="928.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="1011.0" y="943.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">5</text>
+<text x="1030.0" y="943.0" font-size="14" fill="#1b2733" font-weight="700">Черта копра: ближе 6 м не стоять</text>
+<text x="1030.0" y="960.0" font-size="13" fill="#5b6b7a">все: сверху срывается руда; 25 м</text>
+<rect x="1000.0" y="966.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="1011.0" y="981.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">6</text>
+<text x="1030.0" y="981.0" font-size="14" fill="#1b2733" font-weight="700">Огонь клети: люди внизу</text>
+<text x="1030.0" y="998.0" font-size="13" fill="#5b6b7a">машинист и слесарь: подъём не обесточивать; 80 м</text>
+<rect x="1000.0" y="1004.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="1011.0" y="1019.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">7</text>
+<text x="1030.0" y="1019.0" font-size="14" fill="#1b2733" font-weight="700">Под бункером висит руда, буква 10 см</text>
+<text x="1030.0" y="1036.0" font-size="13" fill="#5b6b7a">слесарь: сперва закрыть заслонку, потом лезть; 6 м</text>
+<rect x="1000.0" y="1042.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="1011.0" y="1057.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">8</text>
+<text x="1030.0" y="1057.0" font-size="14" fill="#1b2733" font-weight="700">Стрелки к двери модуля, светятся сами, буква 40 см</text>
+<text x="1030.0" y="1074.0" font-size="13" fill="#5b6b7a">любой, кто бежит без света; 40 м</text>
+<rect x="1000.0" y="1080.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="1011.0" y="1095.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">9</text>
+<text x="1030.0" y="1095.0" font-size="14" fill="#1b2733" font-weight="700">Счётчик у двери: сколько вошло, буква 15 см</text>
+<text x="1030.0" y="1112.0" font-size="13" fill="#5b6b7a">дежурный: запирать или ждать; 8 м</text>
+<rect x="1000.0" y="1118.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="1011.0" y="1133.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">10</text>
+<text x="1030.0" y="1133.0" font-size="14" fill="#1b2733" font-weight="700">Мачта: сирена и огни тревоги</text>
+<text x="1030.0" y="1150.0" font-size="13" fill="#5b6b7a">все: белый моргает раз в секунду; 200 м</text>
+<rect x="1000.0" y="1156.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="1011.0" y="1171.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">11</text>
+<text x="1030.0" y="1171.0" font-size="14" fill="#1b2733" font-weight="700">Круг площадки и чистая полоса подлёта, буква 3 м</text>
+<text x="1030.0" y="1188.0" font-size="13" fill="#5b6b7a">пилот и тот, кто идёт пешком; 300 м</text>
+<rect x="1000.0" y="1194.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="1011.0" y="1209.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">12</text>
+<text x="1030.0" y="1209.0" font-size="14" fill="#1b2733" font-weight="700">Поле панелей: ток есть и при отключении, буква 10 см</text>
+<text x="1030.0" y="1226.0" font-size="13" fill="#5b6b7a">слесарь: не резать кабель; 10 м</text>
+<rect x="1000.0" y="1232.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="1011.0" y="1247.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">13</text>
+<text x="1030.0" y="1247.0" font-size="14" fill="#1b2733" font-weight="700">Полоса забоя: камень скатывается сюда</text>
+<text x="1030.0" y="1264.0" font-size="13" fill="#5b6b7a">старатель с ручным буром; 15 м</text>
 </svg>
