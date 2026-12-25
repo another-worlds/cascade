@@ -1,9 +1,20 @@
 # Two silhouettes of the city, side by side (Два силуэта города рядом)
 
-Status: drawn, 2026-12-25; Alex is to choose. Alex: «Я бы хотел отдельно ее предложение, а отдельно постараться уместить обе мега структуры в город
-в разных местах», and then «Начинай с двух силуэтов рядом, потом гора с кораблём для размера, потом эталоны и конструктор. В игре
-пока не строй». It continues [the city's silhouette](silhouette.md). The two ideas, the samples and the limits below are written
-before the draft. Nothing is built in the city or in the game.
+Status: answered by Alex, 2026-12-25: the base is the first variant, «Расколотый каскад» by the port; «Каскад» goes to another
+place and is to be reworked; first comes [the network of schemes](net.md), and the new silhouette is derived from it. Nothing is
+built in the city or in the game. It continues [the city's silhouette](silhouette.md). The two ideas, the samples and the limits
+below were written before the draft.
+
+> **Ответ Лёши, 25 декабря, голосом.**
+>
+> 12:43, о земле: «одинаковые какие-то кусочки […] одинаковый именно по высоте», в Хёрстоне «ридж […] или есть стена». Ущелье с
+> мостами «крайне понравилось». «Я бы как бы не сокращал мегаструктуры», высотки «разбросать тоже можно», «с учетом какого-то
+> хаоса». «Текущий вид города, он уже шикарен».
+>
+> 12:45: «расколотый каскад рядом с портом, он лучше выглядит […] каскад, его лучше перенести в другое место, и, ну, доработать
+> […] чтобы он игрушечно не выглядел […] хуже всего выглядят огромные окошки». «Пользуйся арт-референсами, и здравым смыслом».
+>
+> 12:47, главное: форма должна выводиться из сети схем. Его слова целиком в [net.md](net.md).
 
 ---
 
