@@ -1,2 +1,3 @@
 - **ПК 2:** `export PATH=/d/nodejs:$PATH`. В новой копии один раз: `cargo fetch`, `(cd apps/mvp && npm ci)`, `(cd apps/greybox && npm ci)`. Сборка не больше 8 потоков (`CARGO_BUILD_JOBS=8`). Видеокарта: `mkdir /d/cascade-work/pc2/gpu-lock` до съёмки, `rmdir` после, до 10 минут, чужой замок не снимать. Чистовых рендеров в этом спринте нет. На D меньше 20 ГБ: стоп и `ВОПРОС`.
+- **Тесты ядра:** между правками только свой модуль, например `cargo test -p cascade-core --lib region::forge` (2 секунды). Весь набор идёт почти 4 минуты: один раз, перед READY.
 - **Проверка игры:** `node scripts/check.mjs` после правки, `demo` перед READY, `push` перед отправкой. Давние красные, не твои: `core-build`, `route-forge:stand`, `route-forge:range`, `route-arms:raid`, `check-plates`.
