@@ -52,6 +52,7 @@ tech (техника), process (процесс).
 
 | ID | Document | What it answers | Domain |
 | --- | --- | --- | --- |
+| ПВ-071 | [2026-12-25-one-failure.md](2026-12-25-one-failure.md) | One failure must not stop a system people live in: what counts as one failure, how far the spare is kept from the main, the list of what must live, seconds and hours of emergency power, reduced service in numbers; Heathrow, Carnival Triumph (Alex has not read it) | process (also play, look) |
 | ПВ-039 | [2026-12-20-sc-professions.md](2026-12-20-sc-professions.md) | The MVP professions in Star Citizen's live format (Alpha 5.0, 18 Dec 2026): hauling, mining, refining, crafting, repair, interdiction, law, death; corrections to ПВ-020 and ПВ-037 (Alex has not read it) | play (also interface) |
 | ПВ-038 | [2026-12-20-planet-rendering.md](2026-12-20-planet-rendering.md) | A beautiful but light planet, moon, belt and station in the browser, and how trees and the city turn into the view from orbit (Alex has not read it) | tech (also look, play) |
 | ПВ-037 | [2026-12-20-sc-world-scale.md](2026-12-20-sc-world-scale.md) | Star Citizen as the reference for world scale: stations as small towns, quantum beacons, planets, belts, outposts, interdiction, refining, repair; with Astra's 36-frame atlas (Alex has not read it) | look (also play, tech) |
