@@ -15,6 +15,7 @@ real demand; he has not read this page. Nothing is built in the game. The brief 
 | [rudny.md](rudny.md) | the main outpost, second version: the town «Подвес» hung in a sealed cave of lava under the yard of the mine «Рудный-7»; 29 rooms, nine caves, five stages of its own, what goes in and out and who pays |
 | [rudny-people.md](rudny-people.md) | twenty people of the mine for the model of the world: work, need, debt, one decision each; who owes whom |
 | [rudny-yard.md](rudny-yard.md) | the yard above it, from the first version: the headframe, the command module, the people in the picture, the tag no. 11 |
+| [arms.md](arms.md) | the rifle «Попутчик» as a model: nine parts that move, the sight, the armoury of the post «Кордон» |
 | [marks.md](marks.md) | marks by danger and need, screens that work, the modules by X-ray and taken apart |
 | [method.md](method.md) | how the «Обоз» was made, step by step, for a session that was not there: the silhouette, what is worth its triangles, the budget, the check before showing |
 | [form.md](form.md) | what makes a thing science fiction: eight marks, the test by a black shape, the quality one can play in and what a browser carries, what stands far away |
@@ -25,7 +26,7 @@ Scripts: [demand.py](demand.py) counts the flows, [schemes.py](schemes.py) draws
 [haul.py](haul.py), [wreck.py](wreck.py) and [far.py](far.py); [study.py](study.py) shows one thing alone and its black shape, [finish.py](finish.py) adds the glow of a
 lens, [label_stages.py](label_stages.py) writes the names on the drawings; [ink.py](ink.py) draws the marks and the screens, [fittings.py](fittings.py) the small
 working parts, [ox.py](ox.py) lays marks on the «Вол», [modules.py](modules.py) lists the modules, [xray.py](xray.py) and
-[label_modules.py](label_modules.py) show them; [gorn.py](gorn.py) builds the yard, [borrow.py](borrow.py) lends it the builders of the post; [rudny.py](rudny.py), [rudny_room.py](rudny_room.py), [label_rudny.py](label_rudny.py) and [rudny_map.py](rudny_map.py) make the yard of the mine; [town.py](town.py), [town_rooms.py](town_rooms.py), [town_bar.py](town_bar.py), [town_data.py](town_data.py), [town_plan.py](town_plan.py), [caves.py](caves.py), [town_people.py](town_people.py) and [label_town.py](label_town.py) make the town under it; [series.py](series.py) and [label_series.py](label_series.py) make the five sheets;
+[label_modules.py](label_modules.py) show them; [gorn.py](gorn.py) builds the yard, [borrow.py](borrow.py) lends it the builders of the post; [rudny.py](rudny.py), [rudny_room.py](rudny_room.py), [label_rudny.py](label_rudny.py) and [rudny_map.py](rudny_map.py) make the yard of the mine; [town.py](town.py), [town_rooms.py](town_rooms.py), [town_bar.py](town_bar.py), [town_data.py](town_data.py), [town_plan.py](town_plan.py), [caves.py](caves.py), [town_people.py](town_people.py) and [label_town.py](label_town.py) make the town under it; [series.py](series.py) and [label_series.py](label_series.py) make the five sheets; [arms.py](arms.py), [arms_rack.py](arms_rack.py), [arms_ink.py](arms_ink.py) and [label_arms.py](label_arms.py) make the rifle;
 [cabin.py](cabin.py) is the cab of both trains, [soft.py](soft.py) the pads, belts and chairs, [body.py](body.py) a man with a face, ten fingers and clothes that fall as cloth, from the open
 data that [make_body.py](make_body.py) reads; [bench/](bench/README.md) carries a train to a test page and counts the milliseconds.
 
@@ -134,6 +135,6 @@ data that [make_body.py](make_body.py) reads; [bench/](bench/README.md) carries 
 4. Тем же способом пост «17», двор «Горна» и звенья состава, у каждого своя конструкция.
 5. Приёмный двор «Горна» с литьём плит: первый черновик, ждёт взгляда.
 6. Рудник [«Рудный-7»](rudny.md), главный аванпост. Первую версию Лёша отклонил: мало и просто. Вторая, город в пещере под двором, ждёт взгляда.
-7. Автомат, потом винтовка.
+7. Автомат [«Попутчик»](arms.md): первая модель по листам сессии схем, ждёт взгляда. Потом винтовка.
 
 Каждую вещь показываю отдельно, не дожидаясь остальных.

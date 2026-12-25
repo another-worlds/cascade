@@ -18,6 +18,8 @@ Both trains are shown in the new quality ([form.md](../form.md#качество-
 | [gorn-yard.jpg](gorn-yard.jpg), [gorn-pit.jpg](gorn-pit.jpg), [gorn-pour.jpg](gorn-pour.jpg) | the yard of «Горн» at night, the pit under the train, the wheel of moulds, by [gorn.py](../gorn.py) |
 | [gorn-stamp.jpg](gorn-stamp.jpg) | a stamp in a tile that is still soft, through the worker's eyes |
 | [gorn-stages.jpg](gorn-stages.jpg), [gorn-flow.jpg](gorn-flow.jpg) | the yard coloured by stage, and by what runs in it |
+| [arms-rack.jpg](arms-rack.jpg) | the armoury of «Кордон»: Brok waits until the barrel of number 07 is cold, by [arms_rack.py](../arms_rack.py) |
+| [arms-right.jpg](arms-right.jpg), [arms-left.jpg](arms-left.jpg), [arms-apart.jpg](arms-apart.jpg), [arms-eye.jpg](arms-eye.jpg) | the rifle «Попутчик» from both sides, taken apart, through its sight, by [arms.py](../arms.py) |
 | [series-1-unit.jpg](series-1-unit.jpg), [series-2-oboz.jpg](series-2-oboz.jpg), [series-4-base.jpg](series-4-base.jpg), [series-5-link.jpg](series-5-link.jpg) | the series: the box, the train, the base, the station, by [series.py](../series.py); the third sheet is the town |
 | [town-hall.jpg](town-hall.jpg) | the town «Подвес» under the mine «Рудный-7», from the platform at the scales, by [town.py](../town.py) |
 | [town-bar.jpg](town-bar.jpg) | the bar «Дно» inside a tank of the first boat, the evening before the pay, by [town_bar.py](../town_bar.py) |
