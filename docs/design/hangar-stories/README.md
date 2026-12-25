@@ -1,6 +1,6 @@
 # Stories of work in one's own hangar (Истории в своём ангаре)
 
-Status: draft by Claude, 2026-12-25, **waits for Alex**. Nothing here is in the game. Brief: [docs/tasks/2026-12-25-hangar-stories.md](../../tasks/2026-12-25-hangar-stories.md).
+Status: **the six stories are accepted by Alex, 2026-12-25; the first is «Домой», in the small hangar**; the rest of the page is a draft by Claude. Nothing here is in the game. Brief: [docs/tasks/2026-12-25-hangar-stories.md](../../tasks/2026-12-25-hangar-stories.md).
 Samples: [ПВ-086](../../research/2026-12-25-work-in-ones-own-hangar.md). Numbers and checks: [notes/hangar-stories](../../research/notes/hangar-stories/README.md).
 It stands on [the machine of the hall](../hall-machine/README.md) and [the slit](../hangar-slit/README.md).
 
@@ -116,6 +116,6 @@ It stands on [the machine of the hall](../hall-machine/README.md) and [the slit]
 
 ## Вопросы Лёше
 
-1. Истории те? Какую делать первой? Совет: «Домой».
+1. ~~Истории те? Какую первой?~~ Те, первая «Домой» в маленьком ангаре: «в целом, конечно, да, включай», 25 декабря.
 2. Начинать игру с маленького ангара и расти, или большой зал сразу у всех? Совет: расти.
 3. Тяговое поле: брать как дорогую насадку моста или пока отложить? Совет: взять, но делать последним.
