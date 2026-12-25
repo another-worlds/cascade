@@ -20,7 +20,8 @@ guess; the model only answers whether the places are enough for that demand.
 | [rush.mjs](rush.mjs) | the busiest and the quietest hour, found by the count, and who stands where in each |
 | [nets-sheets.mjs](nets-sheets.mjs) | draws the four sheets of [nets.md](../../../design/main-station/nets.md) |
 | [marks.mjs](marks.mjs), [markcheck.mjs](markcheck.mjs), [gates.json](gates.json) | 45 kinds of marks on three levels, with who reads each and what they do then; the check asks whether the part exists, whether the letters can be read and whether the addresses are those of the traffic |
-| [place.mjs](place.mjs), [placecheck.mjs](placecheck.mjs), [place-sheets.mjs](place-sheets.mjs) | one place as a territory, the crossing of the port: the stretcher on its line, the path of 22 people at 07:10 and 9 at 02:10, things, 33 kinds of marks. `node placecheck.mjs DAY.json` asks whether everybody gets there in time, whether nobody stands under the ship, whether every thing has a user and every mark a reader, and whether the place agrees with the timetable; the limits were fixed before the first run. Two errors of the check itself were mended after it: the edge of the road and the hour the shuttle lands. DAY.json is `node traffic.mjs day` |
+| [place.mjs](place.mjs), [placecheck.mjs](placecheck.mjs), [place-sheets.mjs](place-sheets.mjs) | one place as a territory, the crossing of the port: the stretcher on its line, the path of 23 people at 07:10 and 9 at 02:10, things, 36 kinds of marks. `node placecheck.mjs DAY.json` asks whether everybody gets there in time, whether nobody stands under the ship, whether every thing has a user and every mark a reader, and whether the place agrees with the timetable; the limits were fixed before the first run. Two errors of the check itself were mended after it: the edge of the road and the hour the shuttle lands. DAY.json is `node traffic.mjs day` |
+| [desk.mjs](desk.mjs) | the desk of the post at the crossing: panels, 85 keys, four live screens drawn from place.mjs and the day of ships. The sheet, the frame and the check read the same data; `node desk.mjs DAY.json OUT.json` writes it for the 3D scene |
 | [marks-sheets.mjs](marks-sheets.mjs), [sheet.mjs](sheet.mjs) | draws the two sheets of [marks.md](../../../design/main-station/marks.md); the pen is shared with the sheets of the pipes |
 | [posts.json](posts.json), [posts.mjs](posts.mjs) | a terminal, a berth of a giant, a quarter and five people at 18:05, checked against the two files above |
 
@@ -42,6 +43,12 @@ out, against 185 in the city.
   ship to ship, 300 m to an arch, 600 m for a giant.
 - **The quarter took more water and food than the balance gave.** Its numbers were corrected to
   the balance, not the other way round.
+
+- **The keys of the cameras were 1.10 m from the shoulder, the limit is 0.78.** The two side panels of
+  the desk were turned round the one who stands at it: 0.77 m. The limit was fixed before the run.
+- **The stretcher blocked the whole cross road: six trains stood.** It got a lane of its own, 48 m nearer
+  to the piers. By the timetable no train then meets the closed road of a pier in those two minutes; the
+  three that wait in the frame came before their time, and the page says so.
 
 ## Limits made stricter after the run
 

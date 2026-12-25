@@ -53,8 +53,8 @@ const POOL = {
   // the terminal is a comb before the bow face of the base: four piers, seven berths on each
   // the terminal is a comb before the bow face of the base: four piers, seven berths on each
   shuttle: [1, -1].map((s) => Array.from({length: 14}, (_, i) => { const c = [0.35, 0.95][Math.floor(i / 7)], e = i % 2 ? 1 : -1; return {name: `${s > 0 ? 'В' : 'Г'}${i + 1}`, service: 'terminals', side: s, x: s * (c + e * 0.1), lane: s * (c + e * 0.27), y: 10.42 + (i % 7) * 0.13, z: 0.12}; })),
-  // small traders stand in the open on the bazaar before the terminal, twelve pads a side
-  trader: [1, -1].map((s) => Array.from({length: 12}, (_, i) => { const c = [0.46, 1.10][Math.floor(i / 6)], e = i % 2 ? 1 : -1; return {name: `Т${(s > 0 ? 0 : 12) + i + 1}`, service: 'bazaar', side: s, x: s * (c + e * 0.16), lane: s * c, y: 8.1 + Math.floor(i % 6 / 2) * 0.2, z: 0.02}; })),
+  // small traders stand in the open on the bazaar before the terminal, twelve pads a side. The outer six stand 20 m nearer to the wall: their edge lay 16.5 m inside the red lane (Alex said yes, 25.12, 21:51)
+  trader: [1, -1].map((s) => Array.from({length: 12}, (_, i) => { const c = [0.46, 1.10][Math.floor(i / 6)], e = i % 2 ? 1 : -1; return {name: `Т${(s > 0 ? 0 : 12) + i + 1}`, service: 'bazaar', side: s, x: s * (c + e * 0.16 + (c > 1 && e > 0 ? 0.02 : 0)), lane: s * c, y: 8.1 + Math.floor(i % 6 / 2) * 0.2, z: 0.02}; })),
   giant: [EPLACES], tanker: [[{name: 'Ж1', y: 29.4}, {name: 'Ж2', y: 31.2}]],
 };
 // the gate itself is busy while the lock works: half of the 299 seconds of run.mjs for one way. a berth is busy for the whole stay

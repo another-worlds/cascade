@@ -90,9 +90,10 @@ export const MACHINES = [
 export const WAYS = [
   {id: 'cross', name: 'Поперечная дорога порта', cls: 'M1', rows: 4, peak: 146, line: [[-1.19, 9.62], [1.19, 9.62]]},
   ...[.95, .35, -.35, -.95].flatMap((p, i) => [-1, 1].map((e) => ({id: `pier${i}${e > 0 ? 'r' : 'l'}`, name: `Дорога пирса ${['В8–14', 'В1–7', 'Г1–7', 'Г8–14'][i]}`, cls: 'M1', rows: 2, peak: 42, line: [[p + e * .17, 9.64], [p + e * .17, 11.36]]}))),
-  {id: 'podium', name: 'Дорога под лицом подиума', cls: 'M1', rows: 2, peak: 60, line: [[-1.15, 11.36], [1.15, 11.36]]},          // no dead ends: a road longer than 46 m must not end blindly, and when a tug closes the cross road the carts go round here
+  {id: 'podium', name: 'Дорога под лицом подиума', cls: 'M1', rows: 2, peak: 60, line: [[-1.15, 11.36], [1.15, 11.36]]},          // no dead ends: a road longer than 46 m must not end blindly, and when a road of a pier is closed for long the carts go round here
   {id: 'scale1', name: 'К весам', cls: 'M2', rows: 2, peak: 22, line: [[-.13, 8.93], [-.13, 9.6]]}, {id: 'scale2', name: 'От весов', cls: 'M2', rows: 2, peak: 22, line: [[.13, 8.93], [.13, 9.6]]},
   {id: 'towR', name: 'Красная полоса, правая', cls: 'M4', rows: 1, peak: 5, line: [[1.205, 3.0], [1.205, 11.4]]}, {id: 'towL', name: 'Красная полоса, левая', cls: 'M4', rows: 1, peak: 3, line: [[-1.205, 7.95], [-1.205, 11.4]]},
+  {id: 'towC', name: 'Красная поперечина', cls: 'M4', rows: 1, peak: 8, line: [[-1.205, 9.668], [1.205, 9.668]]},          // the own lane of the stretcher, 48 m nearer to the piers than the cross road (Alex said yes, 25.12, 21:51): it closes one road of a pier at a time, the cross road stays open
   {id: 'freight', name: 'Грузовая дорога', cls: 'M3', rows: 4, peak: 85, line: [[0, 17.7], [0, 46.8]]}, {id: 'townfeed', name: 'К грузовым воротам города', cls: 'M3', rows: 2, peak: 5, line: [[0, 17.7], [-.6, 17.3], [-.6, 16.6]]}, {id: 'bazfeed', name: 'Базар — груз', cls: 'M3', rows: 2, peak: 8, line: [[-1.1, 8.4], [-1.55, 9.4], [-1.55, 17], [-.1, 17.9]]},
   {id: 'crawl', name: 'Широкий путь', cls: 'M5', rows: 1, peak: .1, line: [[.32, 27.6], [.32, 28.0], [1.25, 28.5], [1.25, 32.6], [.3, 33.2], [.3, 46.8]]},
 ];
