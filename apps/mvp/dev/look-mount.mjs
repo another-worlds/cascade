@@ -7,12 +7,14 @@ import {buildMasses} from '../src/masses.mjs';
 import {buildSteam} from '../src/lorville.mjs';
 import {buildShip} from '../src/ship.mjs';
 import {airUniform, hearths, HEARTHS} from '../src/game/haze.mjs';
-import {cityOf, MAIN} from './look-sil.mjs';
+import {MAIN} from './look-sil.mjs';
 import {put, wayZ} from './look-scenes.mjs';
 
 const R = 1_000_020, co = Math.cos(MAIN.yaw), si = Math.sin(MAIN.yaw);
 const drop = (x, z) => R - Math.sqrt(R * R - x * x - z * z);
 /** From the mountain's metres (x along the rift to the west, y from the city's zero, z across, + north) to the city's. */
+/** The city round the mountain: look-grow.mjs, which stands on this file, puts itself here. */
+export const around = {};
 export const G = (x, y, z) => { const X = MAIN.x + co * x + si * z, Z = MAIN.z - si * x + co * z; return [X, y - drop(X, Z), Z]; };
 
 // ---- the numbers of models/make_mount.py
@@ -57,14 +59,17 @@ export function setLights(list = LIGHTS) {
 /** How the day looks: [the haze's height and its thickness, its own light, the sun's light in it, the sun, the sky]. */
 const DAYS = {
   // The sun stands where the game has it, behind a high smoke: the sky is cold, the smog is warm only towards the sun.
-  smoke: {high: 430, thick: 1 / 3000, sky: [.014, .023, .035], sun: [.12, .064, .026], air: [1 / 4200, 1 / 420], top: [.20, .28, .38, .92], key: .30, keyCol: [1, .80, .60], hemi: .75, hemiCol: [.62, .78, 1.0], under: [.24, .22, .22], env: .7},
+  smoke: {high: 430, thick: 1 / 3000, sky: [.014, .023, .035], sun: [.12, .064, .026], air: [1 / 4200, 1 / 420], top: [.20, .28, .38, .92], key: .30, keyCol: [1, .80, .60], hemi: .75, hemiCol: [.62, .78, 1.0], under: [.24, .22, .22], env: .7, inside: .4},
 };
 let day = DAYS.smoke, lights = null;
-export function light(view, t, eye) {
+export function light(view, t, eye, D = day) {
   lights ??= {sun: view.scene.children.find((o) => o.isDirectionalLight), hemi: view.scene.children.find((o) => o.isHemisphereLight)};
-  const A = airUniform.value, D = day;
+  const A = airUniform.value;
   if (A[11] > 0) { A[7] = D.high; A[11] = D.thick; A.set(D.sky, 8); A.set(D.sun, 12); }
-  hearths.uHeEye.value.set(...eye); hearths.uHeAir.value.set(...D.air); hearths.uHeSky.value.set(...D.top);
+  hearths.uHeEye.value.set(...eye); 
+  // Inside the cleft the smog is thin over the road of the ships, or one sees only the glow and not the walls.
+  const X = eye[0] - MAIN.x, Z = eye[2] - MAIN.z, u = co * X - si * Z, w = Math.abs(si * X + co * Z), off = Math.max(0, w - 180, 300 - u, u - 2700, eye[1] - 700), k = Math.min(1, off / 700);
+  hearths.uHeAir.value.set(D.air[0], D.air[1] * (D.inside + (1 - D.inside) * k * k * (3 - 2 * k))); hearths.uHeSky.value.set(...D.top);
   lights.sun.intensity *= D.key; lights.sun.color.setRGB(...D.keyCol);
   lights.hemi.intensity *= D.hemi; lights.hemi.color.setRGB(...D.hemiCol); lights.hemi.groundColor.setRGB(...D.under);
   view.scene.environmentIntensity *= D.env;
@@ -109,22 +114,26 @@ const VIEWS = [
   V('из поезда кольца', [2482, 72.2, 40], [1300, 330, 20], 78),
   V('у доков, 300 метров', [1010, 395, -140], [1330, 392, 210], 58),
   {name: 'на остановке в галерее', on: 'isle', eye: [-9.5, 1.65, -1.5], to: [8, 1.9, -14], fov: 76},
-  V('у печи', [1367.5, 23.65, -137.6], [1432, 33, -163], 82),
+  V('у печей', [1310, 34, -60], [1440, 40, -175], 70),
   V('остановка у стены', [1190, 92, 70], [1085, 62, 165], 62),
-  V('с юга, над городом', [2900, 700, -3100], [1350, 700, -200], 52),
+  V('у верхнего порта', [1985, 1802, -190], [1660, 1766, -56], 60),
+  V('под верхним портом', [2060, 1640, -430], [1500, 1735, -40], 60),
+  V('с юга, над городом', [1500, 980, -3500], [1400, 860, -200], 46),
 ];
 
 export const MOUNTAIN = {
   mountain: {
-    name: 'Гора у щели', city: true, views: VIEWS, light,
-    text: '<p><b>Южный берег плавит.</b> У края раскола низкие печи, над ними склады металла. Отсюда весь тёплый свет.</p><p><b>Северный принимает корабли.</b> Ряды доков в стене, выше склады и конторы, наверху голова с краном. Отсюда холодный.</p>',
+    // The sky is darker here than over the two silhouettes: the fires and the docks are to be the bright things.
+    name: 'Гора у щели', city: true, views: VIEWS, light: (v, t, e) => light(v, t, e, {...day, sun: [.06, .035, .016], air: [day.air[0], 1 / 320], inside: .32}),
+    text: '<p><b>Южный берег плавит.</b> У края раскола низкие печи, над ними склады металла. Отсюда весь тёплый свет.</p><p><b>Северный принимает корабли.</b> Ряды доков в стене, выше склады и конторы, наверху второй порт города. Отсюда холодный.</p>',
     build(group, o) {
       const {city, off, place, env} = o;
       for (const c of city.group.children) if (/^masses:|^city:steam|^city:gate-name|nav-?lights/.test(c.name)) off.add(c);
-      const {keep, sil, plume} = cityOf('mount', place);
-      for (const [file, list] of [['city', keep], ['sil', sil], ['mount', bodies()]]) buildMasses({file, list}, group, {curved: true, depth: true, sector: file === 'mount' ? 500 : 3800});
-      buildSteam(plume, group);
-      setLights();
+      // The city round it is the second of the two silhouettes (look-grow.mjs).
+      const X = around.cityOf('two', place), C = around.VARIANTS.two.centre;
+      for (const [file, list] of [['city', X.keep], ['sil', X.sil], ['grow', X.grow], ['mount', bodies()]]) buildMasses({file, list}, group, {curved: true, depth: true, sector: file === 'mount' ? 500 : 3800});
+      buildSteam(X.plume, group);
+      setLights(LIGHTS.map((l, i) => (i > 3 && i < 7 ? [...l.slice(0, 4), ...ICE.map((v) => v * 9000), 1] : l))); hearths.uHeTown.value.set(C.x, C.z, C.rx, C.rz);
       const fly = traffic(group), cars = [], K = {env, people: true};
       // Local line 3 in the gallery: a car every 90 s each way, 22 m/s.
       for (let i = 0; i < 4; i++) cars.push(put(group, 'car', G(1100, LINE, 145), {...K, name: `car${i}`, yaw: MAIN.yaw + (i % 2 ? Math.PI : 0)}));
@@ -139,8 +148,9 @@ export const MOUNTAIN = {
       const go = (t) => { car(t); fly(t); trains[1].move(at(((180 - 26 * t) % 760 + 760) % 760 - 380, LINE - 12), turn); };
       go(0);
       // Ships of the real size: ours by the eyes, in the cleft and at a dock.
-      const base = buildShip(); base.cabin.material.envMap = env;
-      const ships = [[3545, 207, 6, Math.PI / 2], [1968, 226, 38, Math.PI / 2 + .2], [1075, 389, -72, .5]].map((q) => parked(group, base, ...q));
+      const base = buildShip(); base.cabin.material.envMap = env; base.set({gear: 1, stair: 1, cargoDoor: 0, landingLights: 1}); const landed = base.group.clone(true); base.set({gear: 0, stair: 0, cargoDoor: 0, bayDoor: 0, thrust: {main: .6, vtol: .3}, landingLights: 1});
+      // The first stands on the landing deck of the upper port: it is the measure.
+      const ships = [[1761, 1743.1, -51, 2.2], [1905, 1800, -330, 2.0], [3545, 207, 6, Math.PI / 2], [1968, 226, 38, Math.PI / 2 + .2], [1075, 389, -72, .5]].map((q, i) => parked(group, i ? base : {group: landed}, ...q));
       void ships;
       const all = [...cars, ...stop, ...ring, ...trains];
       return {floors: () => all.map((s) => s.walk), update(dt, t) { go(t); }, see(dt, t, eye) { for (const s of all) s.see(dt, t, eye); }};

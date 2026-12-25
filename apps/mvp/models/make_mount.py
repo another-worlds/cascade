@@ -28,6 +28,7 @@ from make_models import save, start  # noqa: E402
 kit.MATS.update({
     # Glow of the furnaces, light of the docks, and walls that stand in that light (the page gives them their strength).
     'm_fire': (0xFF7A2A, 0.6, 0.0), 'm_dock': (0xD8E8FF, 0.6, 0.0), 'm_washw': (0x5A4A42, 0.85, 0.0), 'm_washc': (0x5C646C, 0.85, 0.0), 'm_line': (0x9CC8FF, 0.6, 0.0),
+    'm_winc': (0x30363C, 0.5, 0.0), 'm_winw': (0x3A3732, 0.6, 0.0),
 })
 
 NORTH = [(400, 660, 790, 640), (675, 910, 1210, 760), (925, 1165, 1590, 860), (1180, 1640, 1960, 900), (1655, 1960, 1650, 880), (1975, 2220, 1150, 760), (2235, 2440, 720, 620)]
@@ -63,9 +64,32 @@ def lip(m, x, H, za, zb):
         m.box((x - 6, H - 4, p), (x + 3, H + 2, q), 'm_lamp')
 
 
+def floors(m, R, x0, x1, z0, z1, zc, zd, y0, y1, tip, mat, walls, share=1):
+    """Bands of real windows, a floor each four metres: the only thing on the mountain that has a man's size.
+    x0..x1, z0..z1 at the foot of a stratum, tip and zc..zd at its top; walls: which sides get a band."""
+    H = y1 - y0
+    for w in walls:
+        if R.random() > share:
+            continue
+        h0 = y0 + H * R.uniform(.12, .5)
+        h1 = h0 + R.choice((17, 25, 34, 42))
+        t0, t1 = (h0 - y0) / H, (h1 - y0) / H
+        a, b = R.uniform(.06, .3), R.uniform(.55, .94)
+        X = lambda s, t: (x0 + tip * t) + (x1 - x0 - 2 * tip * t) * s
+        Za, Zb = (lambda t: z0 + (zc - z0) * t), (lambda t: z1 + (zd - z1) * t)
+        Z = lambda s, t: Za(t) + (Zb(t) - Za(t)) * s
+        if w in 'NS':
+            f, e = (Zb, 1) if w == 'N' else (Za, -1)
+            p = lambda s, t, y, k: (X(s, t), y, f(t) + e * k)
+        else:
+            e = -1 if w == 'W' else 1
+            p = lambda s, t, y, k: ((x0 + tip * t if w == 'W' else x1 - tip * t) + e * k, y, Z(s, t))
+        m.hexa([p(a, t0, h0, -2), p(b, t0, h0, -2), p(b, t0, h0, 1.2), p(a, t0, h0, 1.2)], [p(a, t1, h1, -2), p(b, t1, h1, -2), p(b, t1, h1, 1.2), p(a, t1, h1, 1.2)], mat)
+
+
 def north_bank(m, NORTH, ribs=(), lips=False):
     """The cold bank: slices along the rift, docks in the cliff, terraces towards the city."""
-    R, steps = m.r, []
+    R, steps, Rw = m.r, [], random.Random(401)
     for k, (x0, x1, H, deep) in enumerate(NORTH):
         W = x1 - x0
         near = lambda j: NORTH[j][2] if 0 <= j < len(NORTH) else 0
@@ -110,6 +134,7 @@ def north_bank(m, NORTH, ribs=(), lips=False):
             tip = 6 + 11 * i
             m.stratum((x0 + tip, face(y0) + 4 * i, x1 - tip, out), (x0 + tip + 6, face(y1) + 4 * i, x1 - tip - 6, back), y0, y1, walls='NS' + ends(y1), roof=0,
                       at={'N': {'lamps': 3, 'bay': 92, 'slats': .1}, 'S': {'lamps': 3}, 'W': {'bay': 120, 'lamps': 3}, 'E': {'bay': 120, 'lamps': 3}}, rows=(60, 110, 170, 260), bay=120)
+            floors(m, Rw, x0 + tip, x1 - tip, face(y0) + 4 * i, out, face(y1) + 4 * i, back, y0, y1, 6, 'm_winc', 'NSNS' + ends(y1) * 3)
             step = R.uniform(34, 70)
             a, b = (back - step, back) if i + 2 < len(lv) else (face(y1) + 14, back)
             m.plant((x0 + tip + 10, a, x1 - tip - 10, b), y1, 3 if i + 2 < len(lv) else 5)
@@ -222,12 +247,24 @@ def head(m, a, b):
                 craft(m, x + w / 2, F0 + 1, 34, (74, 62, 0, 82, 70, 58)[i], i)
             if i % 6 != 4:
                 craft(m, x + w / 2, G0 + 1, 470, (84, 66, 90, 72, 0, 80)[i], i + 9)
+    # The watch and the offices over the bays; boxes of twelve metres in stacks, lanes between them.
+    m.box((a + 6, C - 34, Z1 - 5), (b - 6, C - 13, Z1 - 2.6), 'm_winc')
+    m.box((a + 6, G1 - 30, 432), (b - 6, G1 - 13, 434.6), 'm_winc')
+    m.box((a - 1, 1756, 300), (a + 1, 1790, 420), 'm_winc'), m.box((b - 1, 1756, 300), (b + 1, 1790, 420), 'm_winc')
+    Rb = random.Random(77)
+    for i in range(n):
+        for z in (-222, -216, -26, -19.6) + ((10,) if i % 2 else ()):
+            x = a + 26 + w * i
+            while x < a + 20 + w * (i + 1) - 14:
+                if Rb.random() < .62:
+                    m.box((x, F0 + 1, z), (x + 12, F0 + 1 + 2.6 * Rb.choice((1, 1, 2, 3)), z + 2.5), Rb.choice(('m_pale', 'm_steel', 'm_dark', 'm_pale', 'm_dock' if Rb.random() < .08 else 'm_steel')), 0)
+                x += 12.8
     for z in (-168, -112, -56, 0):
         m.box((a + 10, C - 5, z - 2.6), (b - 10, C - 1, z + 2.6), 'm_dock')
     for z in (480, 540, 600):
         m.box((a + 10, G1 - 5, z - 2.6), (b - 10, G1 - 1, z + 2.6), 'm_dock')
     for z in (-186, -6):
-        m.box((a - 120, F0 + 1, z - 1.6), (b + 120, F0 + 2, z + 1.6), 'm_line')
+        m.box((a - 8, F0 + 1, z - .8), (b + 8, F0 + 1.3, z + .8), 'm_line')
     # Pillars along both open sides: the light is seen from the road below and from the city.
     k = 5
     for i in range(k + 1):
@@ -254,13 +291,14 @@ def head(m, a, b):
             p, q = hi[i], hi[(i + 1) % 4]
             if not (i in out or (i + 1) % 4 in out):
                 continue
-            m.beam((p[0], y + .6, p[1]), (q[0], y + .6, q[1]), 3.2, 3.2, 'm_dock' if i in out and (i + 1) % 4 in out else 'm_line')
+            # Under the edge, not on it: a man on the deck sees the city over it.
+            m.beam((p[0], y - 3.4, p[1]), (q[0], y - 3.4, q[1]), 3.2, 3.2, 'm_dock' if i in out and (i + 1) % 4 in out else 'm_line')
         px, pz = (cx * .5 + (x0 if way == 'x-' else x1 if way == 'x+' else cx) * .5, cz * .5 + (z0 if way == 'z-' else z1 if way == 'z+' else cz) * .5)
         m.tube((px, y, pz), (px, y + 1.6, pz), 42, 'm_dark', 8)
         if L:
             craft(m, px, y + 2, pz - L / 2, L, seed)
     # Out of the ends, where the ways of the ships come in; lower ones from the core.
-    leaf(a - 170, -206, a, 104, F0, 'x-', 74, 7, .62), leaf(b, -206, b + 170, 104, F0, 'x+', 74, 8, .62)
+    leaf(a - 170, -206, a, 104, F0, 'x-', 74, 7, .62), leaf(b, -206, b + 170, 104, F0, 'x+', 0, 8, .62)
     leaf(a - 150, 170, a, 330, 1580, 'x-', 96, 3), leaf(b, 190, b + 160, 350, 1610, 'x+', 104, 4)
     leaf(a - 120, 440, a, 600, G0, 'x-', 82, 5), leaf(b, 440, b + 120, 600, G0, 'x+', 82, 6)
     # Over the cleft and over the city.
@@ -295,7 +333,7 @@ def bridges(m, runs):
 
 def south_bank(m, SOUTH, ribs=(), lips=False):
     """The warm bank: furnaces at the edge, over them stores of metal in terraces towards the city."""
-    R, steps = m.r, []
+    R, steps, Rw = m.r, [], random.Random(402)
     for k, (x0, x1, H, deep) in enumerate(SOUTH):
         near = lambda j: SOUTH[j][2] if 0 <= j < len(SOUTH) else 0
         ends = lambda y1: ('W' if y1 > near(k - 1) * .92 else '') + ('E' if y1 > near(k + 1) * .92 else '')
@@ -314,6 +352,8 @@ def south_bank(m, SOUTH, ribs=(), lips=False):
             tip = 5 + 9 * i
             m.stratum((x0 + tip, back, x1 - tip, front), (x0 + tip + 5, b1, x1 - tip - 5, f1), y0, y1, walls=('S' if i else '') + 'N' + ends(y1), roof=0,
                       at={'S': {'lamps': 1, 'bay': 74, 'slats': .42}, 'N': {'lamps': 3, 'mouths': 1 if i == 0 else 0}, 'W': {'bay': 120}, 'E': {'bay': 120}}, rows=(45, 80, 130, 200), bay=115)
+            if i:
+                floors(m, Rw, x0 + tip, x1 - tip, back, front, b1, f1, y0, y1, 5, 'm_winw', 'SNSN' + ends(y1) * 2, .75)
             sf, sb = R.uniform(4, 14), R.uniform(22, 48)
             if i + 2 < len(lv):
                 m.plant((x0 + tip + 8, b1, x1 - tip - 8, b1 + sb), y1, 3)
