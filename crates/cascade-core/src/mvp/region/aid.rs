@@ -243,12 +243,17 @@ impl World {
     fn aid_ill(&self, car: usize) -> Vec<String> {
         let c = &self.region.fleet.cars[car];
         let from = self.region.forge.data.repair.from;
-        let mut out: Vec<(&String, i64)> = (c.parts.iter())
-            .filter(|(p, h)| **h < from && self.diag_house(&c.id, p))
-            .map(|(p, h)| (p, *h))
+        let names = self
+            .fleet_def(car)
+            .map_or(Vec::new(), super::vehicle::part_names);
+        // Broken, or somebody has taken something out of it.
+        let mut out: Vec<(&str, i64)> = (names.into_iter())
+            .map(|p| (p, c.part(p)))
+            .filter(|(p, h)| *h < from || self.fleet_gives(car, p) <= 0.0)
+            .filter(|(p, _)| self.diag_house(&c.id, p))
             .collect();
         out.sort_by_key(|x| x.1);
-        out.into_iter().map(|x| x.0.clone()).collect()
+        out.into_iter().map(|x| x.0.to_string()).collect()
     }
 
     /// The player's vehicle near by that has something to mend.
@@ -755,7 +760,8 @@ impl World {
         if gap(self.fleet_at(k).0, self.region.aid.goal) > 4.0 {
             return self.aid_away(d, "away");
         }
-        if self.region.fleet.cars[k].part(&part) >= self.region.forge.data.repair.from {
+        let well = self.region.fleet.cars[k].part(&part) >= self.region.forge.data.repair.from;
+        if well && self.fleet_gives(k, &part) > 0.0 {
             self.region.aid.left.remove(0);
             self.aid_fold();
             if !self.region.aid.left.is_empty() {

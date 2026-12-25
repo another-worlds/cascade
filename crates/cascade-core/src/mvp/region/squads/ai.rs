@@ -1116,12 +1116,7 @@ impl World {
     /// Can the vehicle still drive?
     pub(super) fn squad_drives(&self, i: usize) -> bool {
         let c = &self.region.fleet.cars[i];
-        let flat = c
-            .parts
-            .iter()
-            .filter(|(k, v)| k.starts_with("wheel") && **v < 8)
-            .count();
-        !c.wreck && !c.hidden && c.part("motor") > 6 && c.part("battery") > 6 && flat < 2
+        !c.wreck && !c.hidden && !self.fleet_stuck(i)
     }
 
     fn squad_crew(
@@ -1400,7 +1395,7 @@ impl World {
             let b = ai.burst;
             g.men[n].burst = b[0] + (self.squad_roll() * f64::from(b[1] - b[0] + 1)) as u32;
         }
-        if t < next || left > 0.09 {
+        if t < next || left > 0.09 || self.fleet_able(i).gun <= 0.0 {
             return;
         }
         // Along the barrel, nearly at the point.

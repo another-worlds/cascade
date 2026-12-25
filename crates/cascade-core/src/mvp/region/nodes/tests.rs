@@ -420,10 +420,9 @@ fn a_blow_finds_the_drive_that_sits_there() {
         let hurt = c.parts.iter().find(|(_, h)| **h < 100).unwrap();
         hurt.0.clone()
     };
-    let pivot = d.turret.as_ref().unwrap().pivot;
-    assert_eq!(hit([d.wid * 0.5, pivot[1], pivot[2]]), "gun");
-    assert_eq!(hit([0.0, d.hei * 0.3, -d.len * 0.5]), "steer");
-    assert_eq!(hit([0.0, d.hei * 0.6, -d.len * 0.5]), "cooler");
-    assert_eq!(hit([0.0, d.hei * 0.4, d.len * 0.5]), "battery");
-    assert_eq!(hit([d.wid * 0.5, d.hei * 0.5, 0.0]), "motor");
+    // Where each one really hangs on the body, not by thirds of it.
+    let nodes = World::new(1).region.forge.data.nodes.clone();
+    for part in ["gun", "steer", "cooler", "battery", "motor", "computer"] {
+        assert_eq!(hit(nodes.at("buggy", &d, part).unwrap()), part);
+    }
 }

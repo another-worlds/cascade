@@ -239,7 +239,7 @@ impl World {
     /// truck that broke down, one that a raid has stopped? One goes round it.
     fn fleet_held(&self, j: usize) -> bool {
         let c = &self.region.fleet.cars[j];
-        c.still > 2.0 && c.go.as_ref().is_some_and(|g| g.hold)
+        c.still > 2.0 && c.go.as_ref().is_some_and(|g| g.hold || c.ails > 0.0)
     }
 
     /// The body of a vehicle at a place: its middle, its axes, half its sides.

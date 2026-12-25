@@ -614,7 +614,7 @@ impl World {
             return;
         }
         let c = &self.region.fleet.cars[i];
-        if c.wreck || t + 1e-9 < c.next_shot {
+        if c.wreck || t + 1e-9 < c.next_shot || self.fleet_able(i).gun <= 0.0 {
             return;
         }
         let Some(mut s) = self.squad_turret(i, "player", Side::Garrison) else {
@@ -689,11 +689,12 @@ impl World {
 
     /// Turn a vehicle's turret toward a system direction at most so fast;
     /// the angle that is left, radians.
-    pub(super) fn squad_aim_turret(&mut self, i: usize, dir: V3, dt: f64) -> f64 {
+    pub(crate) fn squad_aim_turret(&mut self, i: usize, dir: V3, dt: f64) -> f64 {
+        // A worn drive of the ring turns the gun slower, a dead one not at all.
+        let gun = self.fleet_able(i).gun;
+        let gun = if gun > 0.0 { 0.35 + 0.65 * gun } else { 0.0 };
+        let slew = self.region.squads.cfg.turret.slew * gun;
         let c = &mut self.region.fleet.cars[i];
-        // A worn drive of the ring turns the gun slower.
-        let slew =
-            self.region.squads.cfg.turret.slew * (0.35 + 0.65 * c.part("gun") as f64 / 100.0);
         let want = turret_angles(c.q.0.unrotate(dir));
         let dy = super::wrap(want[0] - c.turret[0]);
         let dp = want[1].clamp(-0.35, 0.9) - c.turret[1];

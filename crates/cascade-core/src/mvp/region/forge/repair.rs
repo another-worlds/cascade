@@ -210,7 +210,36 @@ impl World {
         })
     }
 
+    /// Is it somebody else's machine that nobody asked to be mended: whole,
+    /// no order for it? Taking it apart is damage to another's property.
+    fn repair_harm(&self, a: &Value) -> Option<(String, V3)> {
+        let id = a["id"].as_str()?;
+        let (car, part) = id.split_once('/')?;
+        let c = &self.region.fleet.cars[self.fleet_index(car)?];
+        let mine = c.rented || matches!(c.owner.as_str(), "" | "player" | "raiders" | "customer");
+        let ours = self.region.forge.jobs.iter().any(|j| j.car == car) || car == "v_helper";
+        let well = c.part(part) >= self.region.forge.data.repair.from;
+        let first = !self
+            .region
+            .forge
+            .repairs
+            .iter()
+            .any(|r| r.id == id && !r.live);
+        (!mine && !ours && !c.wreck && well && first).then(|| (self.org_of_owner(&c.owner), c.pos))
+    }
+
     pub(crate) fn repair_act(&mut self, kind: &str, a: &Value) -> Option<Res<Value>> {
+        // The current of another's whole machine goes off: that is seen.
+        let off = kind == "forge_repair_power" && a["on"].as_bool() != Some(true);
+        let harm = if off { self.repair_harm(a) } else { None };
+        let r = self.repair_act_in(kind, a);
+        if let (Some((org, at)), Some(Ok(_))) = (harm, &r) {
+            self.law_crime("damage", &org, at, "разобрана чужая машина");
+        }
+        r
+    }
+
+    fn repair_act_in(&mut self, kind: &str, a: &Value) -> Option<Res<Value>> {
         Some(match kind {
             "forge_repair_look" => self.a_repair_look(a),
             "forge_repair_measure" => self.a_repair_measure(a),

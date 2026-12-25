@@ -29,6 +29,9 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::f64::consts::{PI, TAU};
 
+pub(crate) mod able;
+#[cfg(test)]
+mod every;
 mod manners;
 #[cfg(test)]
 mod through;
@@ -162,6 +165,11 @@ pub struct Car {
     /// Yaw (+ left) and pitch of the turret, radians.
     pub turret: [f64; 2],
     pub heat: f64,
+    /// Of the drive, 0…100; at a hundred it saves itself.
+    pub temp: f64,
+    pub hot: bool,
+    /// Seconds it has stood because a machine of its own does not work.
+    pub ails: f64,
     pub next_shot: f64,
     pub shots: u64,
     pub go: Option<Go>,
@@ -244,31 +252,6 @@ pub(crate) fn part_names(d: &VehicleDef) -> Vec<&'static str> {
         v.push("gun");
     }
     v
-}
-
-/// The part that a blow at a point takes when no wheel is near, by where the
-/// parts sit: the steering low under the nose, the gun's drive high beside its
-/// ring, the rest by thirds of the body.
-fn part_struck(d: &VehicleDef, l: V3) -> &'static str {
-    let ring = d
-        .turret
-        .as_ref()
-        .is_some_and(|t| l[1] > d.hei * 0.72 && (l[2] - t.pivot[2]).abs() < d.len * 0.2);
-    if ring {
-        "gun"
-    } else if l[2] < -d.len * 0.25 {
-        if l[1] < d.hei * 0.38 {
-            "steer"
-        } else {
-            "cooler"
-        }
-    } else if l[2] > d.len * 0.25 {
-        "battery"
-    } else if l[1] > d.hei * 0.55 {
-        "computer"
-    } else {
-        "motor"
-    }
 }
 
 /// The part of a wheel by its number.
@@ -520,7 +503,11 @@ impl World {
             .fleet
             .cars
             .iter()
-            .position(|c| c.hidden && c.kind == kind && c.id.starts_with("sp_"));
+            .enumerate()
+            // One of the column's is still told of by its number.
+            .filter(|(k, _)| !self.region.squads.convoy.trucks.contains(k))
+            .find(|(_, c)| c.hidden && c.kind == kind && c.id.starts_with("sp_"))
+            .map(|(k, _)| k);
         let id = match spare {
             Some(i) => self.region.fleet.cars[i].id.clone(),
             None => format!("nv{}", self.region.fleet.cars.len()),
@@ -711,19 +698,25 @@ impl World {
             return;
         }
         let l = c.to_local(at);
-        // The nearest part takes it: a wheel low down, the rest by where they are.
-        let mut part = "";
-        let mut best = f64::MAX;
-        for (k, w) in d.wheels.iter().enumerate() {
-            let q = dist(l, [w[0], d.radius, w[1]]);
-            if q < d.radius + 0.35 && q < best {
-                best = q;
-                part = wheel_part(d.wheels.len(), k);
+        // The machine that sits nearest to the blow takes it; a wheel is as big
+        // as it is, the others are boxes of a palm or two.
+        let (nodes, kind) = (&self.region.forge.data.nodes, &c.kind);
+        let n = d.wheels.len();
+        let wheel = |k: usize| (0..n).find(|w| wheel_part(n, *w) == part_names(&d)[k]);
+        let far = |k: usize| match wheel(k) {
+            Some(w) => {
+                let [x, z] = d.wheels[w];
+                dist(l, [x, d.radius, z]) - d.radius * 0.7
             }
-        }
-        if part.is_empty() {
-            part = part_struck(&d, l);
-        }
+            None => {
+                let at = super::forge::repair::part_at(nodes, kind, &d, part_names(&d)[k]);
+                dist(l, at) - 0.2
+            }
+        };
+        let part = (0..part_names(&d).len())
+            .min_by(|a, b| far(*a).total_cmp(&far(*b)))
+            .map_or("motor", |k| part_names(&d)[k]);
+        let c = &mut self.region.fleet.cars[i];
         let was = c.hull;
         c.hull = (c.hull - dmg).max(0);
         let share = (dmg * 130 / d.hull.max(1)).clamp(1, 100);
@@ -1030,7 +1023,8 @@ impl World {
         };
         // A case that stands on the body keeps the vehicle where it is.
         let held = driving && self.diag_rides(&c.id);
-        if c.wreck || !c.engine || held {
+        let able = self.fleet_able(i);
+        if c.wreck || !c.engine || held || able.drive <= 0.0 {
             inp.throttle = 0.0;
             inp.boost = false;
         }
@@ -1038,14 +1032,14 @@ impl World {
             inp.boost = false;
         }
         // Worn parts, an empty battery and the load weaken it.
-        let motor = 0.25 + 0.75 * c.part("motor") as f64 / 100.0;
+        let motor = able.drive;
         // A worn steering drive turns the wheels slower and not so far.
-        let helm = c.part("steer") as f64 / 100.0;
+        let helm = able.helm;
         let limp = if c.energy <= 0.0 { 0.12 } else { 1.0 };
         let boost = if inp.boost { 1.0 } else { 0.0 };
         let light = d.mass / m;
         let vmax = (if paved { d.road } else { d.off })
-            * (0.45 + 0.55 * motor)
+            * able.pace
             * limp
             * (1.0 + 0.15 * boost)
             * light.powf(0.25)
@@ -1072,7 +1066,8 @@ impl World {
             let v0 = c.speed();
             // Steering: slower and smaller the faster it goes.
             let safe = (wb * d.grip * 1.5 / (v0 * v0).max(1.0)).atan().max(0.03);
-            let lim = d.steer.to_radians().min(safe) * (0.7 + 0.3 * helm);
+            let turns = if helm > 0.0 { 0.7 + 0.3 * helm } else { 0.0 };
+            let lim = d.steer.to_radians().min(safe) * turns;
             let want = -inp.steer * lim;
             let back = if want.abs() < c.steer.abs() { 1.8 } else { 1.0 };
             let rate = (lim * 3.4 + 0.03) * back * h * (0.35 + 0.65 * helm);
@@ -1255,7 +1250,13 @@ impl World {
             0.0
         };
         let at = c.pos;
+        let push = if driving && c.engine {
+            inp.throttle.abs() * (0.35 + 0.65 * (v / d.road.max(1.0)).min(1.0))
+        } else {
+            0.0
+        };
         self.region.fleet.cars[i] = c;
+        self.fleet_warms(i, &able, push * (1.0 + 0.5 * boost), dt);
         for (dmg, p, why) in blows {
             if dmg > 0 {
                 self.fleet_damage(i, dmg, p, why);
@@ -1392,6 +1393,10 @@ impl World {
         }
         self.fleet_may_shove(i, ahead);
         let lets = self.fleet_lets(i);
+        let able = self.fleet_able(i);
+        let push = self.region.fleet.cars[i].v / d.road.max(1.0);
+        self.fleet_warms(i, &able, 0.2 + 0.8 * push, dt);
+        self.fleet_crew(i, &able, dt);
         let asks = ahead.is_some_and(|a| a.asks && self.fleet_waits(i) > 2.5);
         if asks || head_on.is_some_and(|(gap, close)| gap < close * 3.0) {
             self.fleet_horn(i, if asks { 8.0 } else { 5.0 });
@@ -1405,7 +1410,7 @@ impl World {
         let Some(g) = c.go.as_mut() else { return };
         let total = g.s.last().copied().unwrap_or(0.0);
         let k = g.s.partition_point(|s| *s < g.at).min(g.pts.len() - 1);
-        let mut want = g.v[k].min(g.v_max).max(0.8);
+        let mut want = g.v[k].min(g.v_max * able.pace).max(0.8);
         // Who breaks down rolls onto the shoulder before he stands.
         let rolls = g.hold && g.off > 0.0 && g.aside < g.off - 0.15 && g.at < total - 6.0;
         if rolls {
@@ -1418,6 +1423,10 @@ impl World {
         } else {
             0.0
         };
+        if able.dead.is_some() {
+            // Its own machine does not work: it stands, whatever is ahead.
+            want = 0.0;
+        }
         g.gives = (g.gives - dt).max(0.0);
         if g.rest > 0.0 || g.gives > 0.0 {
             want = 0.0;
@@ -1466,7 +1475,7 @@ impl World {
         g.aside += (room - g.aside).clamp(-back, step);
         let before = c.v;
         c.v = if want > c.v {
-            (c.v + d.accel * 0.55 * dt).min(want)
+            (c.v + d.accel * 0.55 * able.drive.max(0.2) * dt).min(want)
         } else {
             (c.v - d.brake * 0.6 * dt).max(want)
         };
@@ -1527,7 +1536,8 @@ impl World {
         }
         let c = &mut self.region.fleet.cars[i];
         if let Some(g) = c.go.as_mut() {
-            let stuck = c.v < 0.1 && !g.hold && g.rest + g.gives <= 0.0;
+            let waits = g.hold || able.dead.is_some();
+            let stuck = c.v < 0.1 && !waits && g.rest + g.gives <= 0.0;
             let stuck = stuck && (wants || g.blocked > 0.0);
             g.jam = if stuck { g.jam + dt } else { 0.0 };
         }
@@ -1981,7 +1991,8 @@ impl World {
                     "name": c.name, "locked": c.locked, "rented": c.rented,
                     "energy": (c.energy * 10.0).round() / 10.0, "hull": c.hull, "hull_max": max,
                     "cells": self.fleet_cells(i), "load": c.load, "load_g": self.fleet_load_g(i),
-                    "parts": c.parts, "wreck": c.wreck, "seats": c.seats, "engine": c.engine,
+                    "parts": c.parts, "wreck": c.wreck, "temp": c.temp.round(),
+                    "dead": self.fleet_able(i).dead, "seats": c.seats, "engine": c.engine,
                     "lights": c.lights, "siren": c.siren, "charging": c.charging,
                     "auto": c.go.is_some(), "heat": c.heat, "x": xz[0], "z": xz[1], "v": c.v,
                     "mine": c.rented || c.owner == "player",
@@ -2031,19 +2042,23 @@ impl World {
             let q = c.q.0.0;
             let seat = self.region.fleet.player.filter(|p| p.0 == i).map(|p| p.1);
             let mut flags = 0u32;
+            let able = self.fleet_able(i);
             for (bit, on) in [
-                (1, c.engine),
-                (2, c.lights || c.go.is_some()),
+                (1, c.engine && able.drive > 0.0),
+                (2, (c.lights || c.go.is_some()) && able.power),
                 (4, c.braking),
                 (8, c.wreck),
                 (16, seat == Some(0)),
                 (32, c.on_road),
-                (64, c.siren),
+                (64, c.siren && able.power),
                 (128, c.locked),
                 (256, c.wheels.iter().any(|w| w.slip)),
                 (512, c.hidden),
                 (1024, c.wheels.iter().all(|w| !w.contact)),
-                (2048, self.t < c.horn_until),
+                (2048, self.t < c.horn_until && able.power),
+                (4096, !able.power),
+                (8192, c.hot || c.temp > 80.0),
+                (16384, !able.brain),
             ] {
                 if on {
                     flags |= bit;
@@ -2101,7 +2116,7 @@ impl World {
         let gunner = self.fleet_def(i).is_some_and(|d| {
             d.turret.is_some() && d.seats.get(seat).is_some_and(|s| s.id == "gunner")
         });
-        if gunner {
+        if gunner && self.fleet_able(i).gun > 0.0 {
             self.region.fleet.cars[i].turret = [at(4), at(5).clamp(-0.35, 0.9)];
         }
     }

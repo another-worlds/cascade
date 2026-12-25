@@ -21,6 +21,7 @@ use super::aid::{Man, walk};
 use super::net::Phase as Trip;
 use super::nodes::machine_of;
 use super::person::{TLoc, Thing};
+use super::vehicle::part_names;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -83,6 +84,10 @@ pub struct CallsData {
     pub pay: PayDef,
     pub knocks: Vec<KnockDef>,
     pub raid: String,
+    /// Why it stands when somebody has taken something out of it.
+    pub pulled: String,
+    /// The driver puts it back himself after so long.
+    pub back_s: f64,
     pub lines: BTreeMap<String, String>,
     pub todo: BTreeMap<String, String>,
     pub sides: BTreeMap<String, String>,
@@ -108,8 +113,10 @@ pub struct Call {
     pub units: i64,
     pub to: String,
     pub man: Option<Man>,
-    /// Whoever shot at it is not paid for mending it.
+    /// Whoever shot at it, or took it apart, is not paid for mending it.
     pub blame: bool,
+    /// Nothing is broken: a unit is out, or the current is off.
+    pub pulled: bool,
     /// The driver goes back to his door: then it drives.
     leaves: Option<bool>,
     next: f64,
@@ -169,14 +176,18 @@ impl World {
         raids.iter().any(|r| r.truck == car && r.phase != "over")
     }
 
-    /// The first machine of a truck that is broken.
-    fn calls_ill(&self, car: usize) -> Option<String> {
+    /// The first machine of a truck that does not work: which, and whether it
+    /// is whole and only taken apart.
+    fn calls_ill(&self, car: usize) -> Option<(String, bool)> {
         let c = &self.region.fleet.cars[car];
         let from = self.region.forge.data.repair.from;
-        (c.parts.iter())
-            .filter(|(p, h)| **h < from && self.diag_house(&c.id, p))
-            .min_by_key(|x| *x.1)
-            .map(|x| x.0.clone())
+        let names = part_names(self.fleet_def(car)?).into_iter();
+        names
+            .filter(|p| self.diag_house(&c.id, p))
+            .map(|p| (p, c.part(p), self.fleet_gives(car, p)))
+            .filter(|(_, h, gives)| *h < from || *gives <= 0.0)
+            .min_by_key(|x| x.1)
+            .map(|(p, h, _)| (p.to_string(), h >= from))
     }
 
     pub(crate) fn calls_tick(&mut self, dt: f64) {
@@ -201,9 +212,9 @@ impl World {
             if c.leaves.is_none() {
                 // The network lays a new line now and then, a raid lets it go:
                 // it is broken and stands all the same.
-                let id = c.truck.clone();
+                let (id, c_road) = (c.truck.clone(), c.road.clone());
                 self.net_truck_stop(&id, true);
-                if let Some(i) = self.fleet_index(&id) {
+                if let Some(i) = self.fleet_index(&id).filter(|_| !c_road.is_empty()) {
                     self.fleet_shoulder(i, SHOULDER);
                 }
             }
@@ -238,9 +249,14 @@ impl World {
             let (v, id) = (c.v.abs(), t.id.clone());
             let raided = self.calls_raided(t.idx);
             // Whatever has broken a machine of it, it stands.
-            if !raided && let Some(part) = self.calls_ill(t.idx) {
-                let why = self.region.calls.data.raid.clone();
+            if !raided && let Some((part, pulled)) = self.calls_ill(t.idx) {
+                let d = &self.region.calls.data;
+                let why = if pulled { &d.pulled } else { &d.raid }.clone();
                 self.calls_new(&t, &part, &why);
+                if let Some(c) = self.region.calls.list.last_mut() {
+                    c.pulled = pulled;
+                    c.blame |= pulled;
+                }
                 continue;
             }
             if v < 5.0 || t.road.is_empty() {
@@ -308,7 +324,9 @@ impl World {
     /// It stands: the news, the job, the load that waits.
     fn calls_new(&mut self, t: &super::net::NetTruck, part: &str, why: &str) {
         self.net_truck_stop(&t.id, true);
-        self.fleet_shoulder(t.idx, SHOULDER);
+        if !t.road.is_empty() {
+            self.fleet_shoulder(t.idx, SHOULDER);
+        }
         let at = self.fleet_at(t.idx).0;
         let d = &self.region.calls.data;
         let machine = machine_of(part);
@@ -450,8 +468,18 @@ impl World {
         }
         let health = self.region.fleet.cars[car].part(&c.part);
         let from = self.region.forge.data.repair.from;
-        if health >= from {
+        let gives = self.fleet_gives(car, &c.part) > 0.0;
+        if health >= from && gives {
             self.calls_mended(k, car);
+            return false;
+        }
+        if c.pulled && health >= from {
+            // He puts it back himself when nobody stands at it any more.
+            if self.t - c.t > d.back_s && !self.fleet_hands_at(car, &c.part) {
+                self.fleet_restore(car, &c.part);
+                self.calls_say(k, "restored");
+                self.calls_go(k, car, false);
+            }
             return false;
         }
         let taped = self.calls_how(&c).is_some_and(|h| h == "patch");
@@ -503,7 +531,9 @@ impl World {
         let d = self.region.calls.data.clone();
         let c = self.region.calls.list[k].clone();
         let garage = self.region.aid.job.car == c.truck && self.aid_mended();
-        if !garage && self.calls_how(&c).is_some() {
+        if c.pulled {
+            self.calls_say(k, "blame");
+        } else if !garage && self.calls_how(&c).is_some() {
             if c.blame {
                 self.calls_say(k, "blame");
             } else {
@@ -703,6 +733,9 @@ impl World {
         let c = &self.region.calls.list[k];
         // Who has the job is waited for, anybody else is a passer-by.
         let greet = if c.status == "taken" { "hello" } else { "wait" };
+        if c.pulled {
+            return "pulled";
+        }
         match self.calls_stands(k) {
             _ if !c.said.contains_key(greet) => greet,
             _ if c.status == "garage" && !c.said.contains_key("garage") => "garage",
@@ -828,6 +861,9 @@ impl World {
         let c = (g.list.iter_mut().find(|c| c.id == id)).ok_or("машина уже уехала")?;
         if c.leaves.is_some() {
             return Err("машину уже починили".into());
+        }
+        if c.pulled {
+            return Err("здесь ничего не сломано: верните деталь на место".into());
         }
         if c.status == "garage" {
             return Err("техпомощь уже едет. Почините раньше, и деньги ваши".into());
@@ -1005,6 +1041,7 @@ impl World {
         let list = &self.region.calls.list;
         let jobs: Vec<Value> = (0..list.len())
             .filter(|k| list[*k].leaves.is_none() && list[*k].status != "garage")
+            .filter(|k| !list[*k].pulled)
             .filter(|k| list[*k].man.as_ref().is_none_or(|m| m.act != "down"))
             .map(|k| {
                 let c = &list[k];
