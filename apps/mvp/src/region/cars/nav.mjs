@@ -50,7 +50,7 @@ export function createNav(R) {
 export function navKey(M) {
   if (!M) return '';
   const k = ZOOM[M.step], q = (v) => Math.round(v * k / 1.5);
-  return [M.step, M.manual, q(M.at[0]), q(M.at[1]), Math.round(Math.atan2(M.head[0], -M.head[1]) * 57.3), M.cars.map((h) => `${h.id}${q(h.x)},${q(h.z)}`).join(), M.lost.map((h) => h.id + h.min).join(), M.broken.length, M.route?.length ?? 0, Math.round((M.eta ?? 0) / 20), M.need, M.enough].join('|');
+  return [M.step, M.manual, q(M.at[0]), q(M.at[1]), Math.round(Math.atan2(M.head[0], -M.head[1]) * 57.3), M.cars.map((h) => `${h.id}${q(h.x)},${q(h.z)}`).join(), M.lost.map((h) => h.id + h.min).join(), M.broken.length, M.mark ? `${q(M.mark.x)},${q(M.mark.z)}` : '', M.route?.length ?? 0, Math.round((M.eta ?? 0) / 20), M.need, M.enough].join('|');
 }
 
 /** The map into its rectangle of the page. p: the page's pen (dash.mjs), C: the machine's colours. */
@@ -136,6 +136,11 @@ export function drawNav(c, p, r, M, C) {
     word(n.q.short ?? n.q.name, x, y, 36, C.text);
   }
   for (const {h, q} of seen.slice(0, 2)) word(h.name, q[0], q[1], 32, C.dim);
+  // What the second one has shown: the corners of his glass.
+  if (M.mark) {
+    const [x, y] = px(M.mark.x, M.mark.z);
+    if (inside([x, y], -12)) { c.strokeStyle = C.amber; c.lineWidth = 5; for (const i of [-1, 1]) for (const j of [-1, 1]) { c.beginPath(); c.moveTo(x + i * 20, y + j * 9); c.lineTo(x + i * 20, y + j * 20); c.lineTo(x + i * 9, y + j * 20); c.stroke(); } }
+  }
   // One's own arrow, always up.
   c.save(); c.translate(cx, cy); c.beginPath(); c.moveTo(0, -27); c.lineTo(20, 20); c.lineTo(0, 9); c.lineTo(-20, 20); c.closePath(); c.strokeStyle = C.bg; c.lineWidth = 8; c.stroke(); c.fillStyle = C.green; c.fill(); c.restore();
   // The scale's stick, and where the north is.

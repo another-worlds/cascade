@@ -27,6 +27,7 @@ import {SHOTS} from '../audio/shots.mjs';
 import {addCarSounds} from './cars/sounds.mjs';
 import {createDriver} from './cars/driver.mjs';
 import {createNav} from './cars/nav.mjs';
+import {createSecond} from './cars/second.mjs';
 import {createSeatHands} from './cars/arms.mjs';
 import {containers, FAR} from './net/crates.mjs';
 
@@ -426,17 +427,21 @@ export function createVehicles(R) {
     const goods = data.goods, items = R.W.st.items ?? [];
     const cargo = (s.cells ?? []).map((x, i) => { const id = x ?? s.load?.[i]; if (!id) return null; const it = items.find((y) => y.id === id); return goods[it?.good ?? id]?.color ?? '#e8752a'; });
     const guide = R.game.g.devices.wrist.guide?.() ?? null;
+    const hot = R.cabin?.hot(c) ?? null, mk = second.mark, mine = R.geo.xz(c.pos);
+    second.step(c, s, me.seat, hot);
     c.m.dash.draw(c.told = {
       speed: c.v, limit: limitOf(c), energy: s.energy, hull: 100 * s.hull / s.hull_max, parts: P,
       throttle: Math.abs(input[0]), brake: input[0] < 0 && c.v > 0.8 ? 1 : input[2], reverse: c.v < -0.3, handbrake: input[6] > 0.5, lights: has(c, FLAG.lights), engine: has(c, FLAG.engine),
       pitch: Math.asin(clamp(dot(f, up), -1, 1)), roll: Math.asin(clamp(dot(r, up), -1, 1)), heading,
       road: here && here.edge < 2 ? here.road.name : has(c, FLAG.road) ? yard(s) : '', cargo, cargo_t: (s.load_g ?? 0) / 1e6, temp: 36 + 0.86 * (s.temp ?? 0) + Math.abs(c.v) * 0.25, dark: has(c, FLAG.dark), hand: has(c, FLAG.hand),
       dest: guide ? {name: guide.name, dist: guide.dist, turn: bearing(c, guide, s), next: guide.turn} : null,
-      map: c.def.turret ? null : nav.state(c, s, guide), // a gun's glass and heat keep that place
-      turret: c.def.turret ? {heat: s.heat ?? 0, target: R.squads?.aimAt?.(c) ?? null} : null, warn, good, note, t: g.t, page: R.cabin?.page(c, P) ?? null, hot: R.cabin?.hot(c) ?? null,
+      map: c.def.turret ? null : {...nav.state(c, s, guide), mark: mk && mk.x !== null ? {x: mk.x, z: mk.z} : null}, // a gun's glass and heat keep that place
+      turret: c.def.turret ? {heat: s.heat ?? 0, target: R.squads?.aimAt?.(c) ?? null} : null, warn, good, note, t: g.t, page: R.cabin?.page(c, P) ?? null, hot,
+      range: c.def.km ? Math.round((s.energy ?? 0) / 100 * c.def.km) : null,
+      mark: mk && {...mk, age: Math.floor(g.t - mk.t), dist: mk.x === null ? mk.dist : Math.hypot(mk.x - mine[0], mk.z - mine[1])},
     });
   }
-  const nav = createNav(R);
+  const nav = createNav(R), second = createSecond(R);
   const yard = (s) => { let b = null, bd = 260; for (const n of data.nodes) { const d = Math.hypot(n.pos[0] - s.x, n.pos[1] - s.z); if (d < bd) { bd = d; b = n; } } return b ? `Двор: ${b.short ?? b.name}` : ''; };
   /** Where to turn, degrees from the nose (+ right): the next bend when it is near, else the target's way. */
   function bearing(c, guide, s) {
@@ -693,7 +698,7 @@ export function createVehicles(R) {
     /** Every vehicle as the core has it at this moment: a start of the debugger has just made or moved one. */
     fresh() { R.refresh(); read(); slowLook(); },
     get gunning() { return !!me && gunner(cars[me.i], me.seat); },
-    nav,
+    nav, second,
     park(on = null) { if (me && on !== null) me.park = !!on; return !!me?.park; },
     /** A vehicle as a frame for what stands on it. */
     asFrame(id) { const c = () => cars.find((q) => q?.id === id) ?? null, last = {pos: [0, 0, 0], q: [1, 0, 0, 0]}, at = () => { const k = c(); if (k?.pos) { last.pos = k.pos; last.q = k.q; } return last; }; return {get q() { return at().q; }, toSys: (p) => { const k = at(); return add(k.pos, qrot(k.q, p)); }, toLocal: (p) => { const k = at(); return qunrot(k.q, sub(p, k.pos)); }}; },

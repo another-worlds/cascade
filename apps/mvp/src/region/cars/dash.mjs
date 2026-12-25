@@ -5,6 +5,7 @@
 // on the frame; the speed is 150 px here, 62 px tall digits on the frame.
 
 import {drawNav, drawTurn, navKey} from './nav.mjs';
+import {sign} from './second.mjs';
 
 export const PPM = 1700; // canvas pixels to a metre of screen
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
@@ -19,6 +20,7 @@ const FACE = {
 };
 const FACES = Object.fromEntries(Object.entries(FACE).map(([k, v]) => [k, {...COL, ...v}]));
 
+export const faceOf = (kind) => FACES[kind] ?? COL;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, Number.isFinite(v) ? v : a));
 const health = (v) => (v >= 60 ? COL.green : v >= 25 ? COL.amber : COL.red);
 export const PART_RU = {wheel_fl: 'колесо ПЛ', wheel_fr: 'колесо ПП', wheel_rl: 'колесо ЗЛ', wheel_rr: 'колесо ЗП', wheel_ml: 'колесо СЛ', wheel_mr: 'колесо СП', battery: 'батарея', motor: 'мотор', computer: 'компьютер', cooler: 'охладитель', steer: 'руль', gun: 'привод башни'};
@@ -28,7 +30,7 @@ const far = (m) => (!Number.isFinite(m) ? ['—', ''] : m < 995 ? [String(Math.r
 /** Who stands in the gun's glass: {foe} true, false, or not known. A colour, a word. */
 const SIDE = (C, t) => (t.foe === true ? [C.red, 'ВРАГ'] : t.foe === false ? [C.green, 'СВОЙ'] : [C.amber, 'НЕЯСНО']);
 
-function pen(c) {
+export function pen(c) {
   const p = {
     c,
     font(size, weight = 600) { c.font = `${weight} ${size}px ${FONT}`; },
@@ -240,9 +242,26 @@ function unit(c, w, h, s, C) {
   p.text(`${Math.round(u.v)} %`, w - 16, h - 23, 48, col, {align: 'right', weight: 700});
 }
 
+/** What the second one has passed over to the driver: one mark, large. */
+function told(c, w, h, m, C) {
+  const p = pen(c), col = m.sign === 'name' ? C.cyan : m.sign === 'lost' ? C.dim : C.amber;
+  p.text('ОТ ВТОРОГО', 16, 40, 34, C.dim, {weight: 700}); p.text(`${m.age} с`, w - 16, 40, 34, C.dim, {align: 'right'});
+  c.fillStyle = C.line; c.fillRect(14, 54, w - 28, 3);
+  c.save(); c.translate(56, 112); c.scale(2, 2); sign(c, 0, 0, m.sign, col); c.restore();
+  p.text(m.name, 104, 106, 44, col, {weight: 700, max: w - 120}); p.text(`${side(m.a)}, ${m.note}`, 104, 146, 32, C.dim, {weight: 500, max: w - 120});
+  if (m.dist !== null) p.dist(m.dist, 16, h - 84, 74, C.text, w - 32); else p.text('метры не измерены', 16, h - 92, 38, C.text, {max: w - 32});
+  p.box(14, h - 62, 190, 50, C.panel, 8); p.text('убрать', 40, h - 24, 38, C.cyan);
+}
+/** Where from the nose, in a word. */
+const side = (a) => { const d = Math.abs(a) * 180 / Math.PI; return d < 25 ? 'впереди' : d > 150 ? 'сзади' : a < 0 ? (d < 70 ? 'впереди слева' : 'слева') : d < 70 ? 'впереди справа' : 'справа'; };
+
+/** Where the four machines stand on the small screen, for the drawing and for the finger (cabin.mjs): [the first line, the step, the size]. */
+export const works = (kind) => (kind === 'truck' || kind === 'tanker' ? [158, 35, 33] : [56, 58, 41]);
+
 /** The small screen: the vehicle from above with its parts, the cargo in its cells. */
 function plan(c, w, h, s, kind, C, yaw) {
   if (s.page) { unit(c, w, h, s, C); return; }
+  if (s.mark) { told(c, w, h, s.mark, C); return; }
   const COL = C, p = pen(c);
   const P = s.parts ?? {};
   const truck = kind === 'truck' || kind === 'tanker';
@@ -280,13 +299,20 @@ function plan(c, w, h, s, kind, C, yaw) {
   c.restore();
   // The four works, each with its lamp and a number when it is not whole.
   const x = w * (truck ? 0.53 : 0.52);
+  if (truck) {
+    // How far the charge carries it, what lies on it, its body.
+    [['хватит', s.range === null || s.range === undefined ? '—' : `${s.range} км`, (s.energy ?? 0) < 12 ? COL.red : COL.text], ['груз', `${(s.cargo_t ?? 0).toFixed(1).replace('.', ',')} т`, COL.text], ['корпус', `${Math.round(s.hull ?? 0)}`, health(s.hull ?? 0) === COL.green ? COL.text : health(s.hull ?? 0)]].forEach(([a, b, col], i) => {
+      const y = 38 + i * 36; p.text(a, x, y, 33, COL.dim, {weight: 500}); p.text(b, w - 14, y, 36, col, {align: 'right', weight: 700});
+    });
+    c.fillStyle = COL.line; c.fillRect(x, 122, w - x - 14, 3);
+  }
   [['battery', 'батарея'], ['motor', 'мотор'], ['computer', 'компьютер'], ['cooler', 'охлажд.']].forEach(([id, name], i) => {
-    const v = P[id] ?? 100, y = 56 + i * 58, col = health(v);
-    p.box(x, y - 27, 14, 30, col, 4);
-    p.text(name, x + 26, y, 41, v >= 60 ? COL.text : col, {weight: 500, max: w - x - 34});
+    const [y0, dy, size] = works(kind), v = P[id] ?? 100, y = y0 + i * dy, col = health(v);
+    p.box(x, y - size * 0.66, 14, size * 0.73, col, 4);
+    p.text(name, x + 26, y, size, v >= 60 ? COL.text : col, {weight: 500, max: w - x - 34});
   });
   const worst = Object.entries(P).filter(([, v]) => v < 60).sort((a, b) => a[1] - b[1])[0];
-  p.text(worst ? `${PART_RU[worst[0]] ?? worst[0]} ${Math.round(worst[1])} %` : kind === 'buggy' ? 'живём' : 'всё цело', x, h - 26, 41, worst ? health(worst[1]) : COL.green, {weight: 700, max: w - x - 8});
+  p.text(worst ? `${PART_RU[worst[0]] ?? worst[0]} ${Math.round(worst[1])} %` : kind === 'buggy' ? 'живём' : 'всё цело', x, h - (truck ? 12 : 26), truck ? 35 : 41, worst ? health(worst[1]) : COL.green, {weight: 700, max: w - x - 8});
 }
 
 /** The gunner's glass: only lines and digits, the world is seen through it. */
@@ -379,7 +405,7 @@ export function dashKey(s) {
   const warn = (s.warn ?? []).length ? Math.floor((s.t ?? 0) * 2) : 0;
   const near = s.dest ? (s.dest.dist < 995 ? Math.round(s.dest.dist / 5) : 1000 + Math.round(s.dest.dist / 100)) : -1;
   if (s.dark || s.hand) return s.dark ? 'dark' : 'hand';
-  return [navKey(s.map), q(s.speed, 3.6), q(s.limit, 3.6), q(s.energy, 1), q(s.hull, 1), Object.values(s.parts ?? {}).map((v) => Math.round(v / 5)).join(), !!s.reverse, !!s.handbrake, !!s.lights, !!s.engine,
+  return [navKey(s.map), s.mark ? `${s.mark.name}${s.mark.age}${Math.round((s.mark.dist ?? 0) / 5)}` : '', s.range, q(s.speed, 3.6), q(s.limit, 3.6), q(s.energy, 1), q(s.hull, 1), Object.values(s.parts ?? {}).map((v) => Math.round(v / 5)).join(), !!s.reverse, !!s.handbrake, !!s.lights, !!s.engine,
     q(s.pitch, 57.3), q(s.roll, 57.3), s.dest ? 0 : q(s.heading, 0.5), s.road, s.dest?.name, near, s.map && s.dest?.next ? `${s.dest.next.dir}${Math.round((s.dest.next.in ?? 0) / (s.dest.next.in > 995 ? 100 : 5))}` : '', s.dest ? Math.round(s.dest.turn / 4) : 0, (s.cargo ?? []).join(), q(s.cargo_t, 10), q(s.temp, 0.5),
     s.turret ? q(s.turret.heat, 25) + (s.turret.target ? `${s.turret.target.name}${s.turret.target.foe}${Math.round(s.turret.target.dist / 5)}` : '') : '', (s.warn ?? []).join('|'), warn, s.good || (s.note ? `${s.note}${Math.floor((s.t ?? 0) / 3) % 3 === 0}` : ''), sick(s) ? Math.floor((s.t ?? 0) * 7) : '', s.hot ? `${s.hot.screen}${s.hot.id}` : '', s.page ? `${s.page.id}${Math.round(s.page.v)}${s.page.lines.join()}` : ''].join(';');
 }

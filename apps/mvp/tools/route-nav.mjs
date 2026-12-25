@@ -1,17 +1,18 @@
 // The navigator in the cab by real keys, in Node without a picture (ADR 0112):
-//   node tools/route-nav.mjs BUILD_DIR OUT_DIR [--only=way,names,finger,any]
+//   node tools/route-nav.mjs BUILD_DIR OUT_DIR [--only=way,names,finger,second,any]
 // `way`: a target of the wristband, the way along the roads, the distance and the
 // minutes fall while one drives, the next turn is told by its road, it ends there.
 // `names`: only who says his name is on the map, a raider is not, and nobody's
 // goal or load is told. `finger`: the scale by a finger on the map itself, and it
-// chooses again by itself. `any`: a player who presses what he likes for minutes:
+// chooses again by itself. `second`: from the right seat of «Вол» he reads who is
+// near, measures a silent one, passes one mark over, and reads it at the wheel. `any`: a player who presses what he likes for minutes:
 // the screens never break and never say a number that is none.
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {openNodePage} from './node-page.mjs';
 import {createPlayer} from '../demo/player.mjs';
 
-const ALL = ['way', 'names', 'finger', 'any'];
+const ALL = ['way', 'names', 'finger', 'second', 'any'];
 const [build, outDir, ...rest] = process.argv.slice(2);
 if (!build || !outDir) { console.error(`usage: node tools/route-nav.mjs BUILD_DIR OUT_DIR [--only=${ALL}]`); process.exit(2); }
 const only = rest.find((a) => a.startsWith('--only='))?.slice(7).split(',') ?? ALL;
@@ -29,7 +30,7 @@ function sound(v, path = 's') {
   return null;
 }
 
-const START = {way: 'car-truck', names: 'car-truck', finger: 'car-truck', any: 'car-rover'};
+const START = {way: 'car-truck', names: 'car-truck', finger: 'car-truck', second: 'car-truck', any: 'car-truck'};
 const PARTS = {
   way(p) {
     let s = told(p);
@@ -79,6 +80,29 @@ const PARTS = {
     p.must('палец меняет масштаб: двор, дорога, округ', JSON.stringify(seen) === '[[0,true],[1,true],[2,true]]', seen);
     const back = press(); p.must('ещё раз, и масштаб снова сам', !back.manual && back.step === was, [back.step, was]);
   },
+  second(p) {
+    const V = p.R.vehicles, c = V.riding.car, tap = (what) => { const at = p.R.cabin.spot(c.id, what); p.must(`на экране есть ${what}`, !!at); p.look(at); told(p); p.press('KeyE'); p.wait(0.9); told(p); return c.second; };
+    told(p); p.must('за рулём правых экранов не нажать', !p.R.cabin.pick()?.id?.includes(':near:') && !!c.pod);
+    V.changeSeat(1); p.wait(2.5); told(p); p.must('игрок пересел направо', V.riding.seat === 1);
+    p.until('рядом кто-то есть', () => { told(p); return c.second.rows.some((o) => o.hot > 0); }, 120);
+    // One of them falls silent: his name goes, his warmth stays.
+    const core = M().core, was = core.region_state, quiet = c.second.rows.find((o) => o.hot > 0 && o.dist < 1500) ?? c.second.rows.find((o) => o.hot > 0);
+    core.region_state = function () { const s = JSON.parse(was.call(core)); s.voice.heard = s.voice.heard.filter((h) => h.id !== quiet.key); s.voice.warm = s.voice.warm.map((w) => (w.n === quiet.n ? {...w, named: false} : w)); return JSON.stringify(s); };
+    try {
+      p.wait(1.2); told(p);
+      const key = `w${quiet.n}`, row = () => c.second.rows.find((o) => o.key === key);
+      p.must('молчащий стоит первым, без имени и без метров', c.second.rows[0].key === key && row().name === 'без имени' && row().dist === null, c.second.rows);
+      tap(`near:row:${key}`); p.must('стекло наведено на него', c.second.one.key === key && c.second.view.px > 0, c.second.view);
+      const S = tap('near:range'); p.must('дальномер дал метры', row().dist > 0, S.rows);
+      p.must('стекло говорит не больше, чем в нём точек', c.second.view.sure === c.second.view.px >= 39, c.second.view);
+      tap('near:pass'); const m = c.told.mark; p.must('водителю ушла одна отметка: без имени, с метрами', m?.name === 'без имени' && m.dist > 0, m);
+      p.wait(13); told(p); p.must('метры дальномера держатся недолго', row() ? row().dist === null : true, row());
+      tap('heat:air'); p.must('эфир открыт', c.second.page === 'air'); tap('heat:heat'); p.must('и снова тепло', c.second.page === 'heat');
+      V.changeSeat(0); p.wait(2.5); told(p); p.must('за рулём отметка на малом экране', c.told.mark?.age > 10 && V.riding.seat === 0, c.told.mark);
+      tap('side:mark'); p.must('водитель убрал её', !c.told.mark);
+      p.must('и видит свою машину: ход, груз, корпус', c.told.range > 0 && Number.isFinite(c.told.cargo_t), [c.told.range, c.told.cargo_t]);
+    } finally { core.region_state = was; }
+  },
   any(p) {
     let k = 20261226; const rnd = () => { k = (k * 16807) % 2147483647; return k / 2147483647; };
     const KEYS = ['KeyW', 'KeyW', 'KeyW', 'KeyA', 'KeyD', 'KeyS', 'Space', 'KeyL', 'KeyR', 'KeyE'], places = ['smelter', 'hub', 'farm', 'works', 'camp', 'icework'];
@@ -88,6 +112,7 @@ const PARTS = {
       if (rnd() < 0.06) lead(places[Math.floor(rnd() * places.length)]);
       if (rnd() < 0.03) wrist().map.clearTarget();
       if (rnd() < 0.05) p.R.vehicles.nav.zoom();
+      if (rnd() < 0.04) p.R.vehicles.changeSeat(rnd() < 0.5 ? 1 : 0);
       p.press(KEYS[Math.floor(rnd() * KEYS.length)], 0.2 + rnd() * 1.6);
       const s = told(p); if (!s) break;
       const bad = sound(s); p.must('экран цел, что бы игрок ни делал', !bad && !!s.map, bad);

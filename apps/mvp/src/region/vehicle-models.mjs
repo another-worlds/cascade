@@ -628,7 +628,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     colliders: (D.colliders ?? []).map((c) => ({min: c.min.slice(), max: c.max.slice(), kind: c.kind})),
     parts, damage, anchors: structuredClone(D.anchors ?? {}), crateSlots: (D.crateSlots ?? []).map((p) => p.slice()), lod,
     // beyond the agreed API
-    kind, livery, seats, grips, screens: F.rects,
+    kind, livery, seats, grips, screens: F.rects, body: {node: node('body'), at: R.list[R.byName.get('body')].pos},
     engine: lampSwitch('engine'),
     crew(v) { v = v === 1 || v === 2 ? v : 0; if (v !== who) { who = v; seated(); } },
     fill(k) { k = clamp(k); const v = 0.25 + 1.4 * k; set('level', 0.08 * v, 0.7 * v, 1.1 * v); const o = node('level'); if (o) { o.scale.y = Math.max(0.02, k); moved = true; } },

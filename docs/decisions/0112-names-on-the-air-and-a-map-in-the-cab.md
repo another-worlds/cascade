@@ -23,7 +23,16 @@ district was known to the page, the raiders' too.
    schemes, [ox-signals](https://github.com/another-worlds/cascade/blob/claude/2026-12-26-ox-signatures/docs/design/things/ox-signals.md)). The raiders keep silent. Only the aerial of a cab hears: on foot there is no list.
 5. **A hill hides a name**: a straight line between two aerials, 4 km at most, looked at once a second for the player's cab alone. Of whom one does not hear any
    more a crossed triangle stays where he was heard last, with the minutes; after ten minutes it goes.
-6. The machines with a gun keep their old screen, there the heat and the target need the place. The second seat and the lever that silences one's own name come later.
+6. The machines with a gun keep their old screen, there the heat and the target need the place. The lever that silences one's own name comes later.
+7. **The second seat of «Вол» reads what is round them.** Alex, 26 December, 01:34: «пассажир справа с анализом сигнатуры, связью», for «Вол» «упрощенная такая
+   штука». After the drawing of the schemes ([two seats](https://github.com/another-worlds/cascade/blob/claude/2026-12-26-ox-signatures/docs/design/things/two-seats.md)) two screens stand on a shelf before the right seat:
+   - who is near: the name, the warmth, the metres. Metres come from a name only; to a silent one the range finder measures by a finger, and that holds for 12 seconds;
+   - the thermal glass: the picture has as many points as the distance leaves of a machine. Under 14 points it says «тёплое пятно», under 39 «грузовик», then «Вол»: about 770 m
+     for a truck from its side. Or the air: who spoke in the last five minutes and where his line ends.
+   - One mark goes over to the driver: large on the small screen between the seats and as corners on his map, for two minutes. The set never says «враг».
+   - Nobody in the right seat: the screens are dark. Alone one either drives or looks.
+8. **A machine is warm by its motor** and loses half of that in seven minutes; a hill hides warmth too. Who keeps silent is not hidden, only nameless.
+9. **The small screen of «Вол»** says how far the charge carries it, what lies on it in tonnes, its body, its four machines. Its cells show the crates as before.
 
 ## Samples
 
@@ -45,4 +54,4 @@ district was known to the page, the raiders' too.
 
 - Between two road points nearer than 700 m the name is heard in 58 cases of 73, farther (to 11 km) in 623 of 1943: the hills matter.
 - The robot drives to «Горн» by it: 219 seconds were told, it took 194. A player who presses what he likes for four minutes gets no empty number.
-- Not done: the wristband's map still shows vehicles as before; a transponder of one's own has no lever.
+- Not done: a radar and the lamp that somebody's radar shines on us (nobody has a radar yet), a voice to «Кордон», the second seat of the other machines. The wristband's map still shows vehicles as before; a transponder of one's own has no lever.

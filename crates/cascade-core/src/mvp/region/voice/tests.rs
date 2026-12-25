@@ -43,6 +43,13 @@ fn a_truck_says_who_it_is_and_never_where_it_goes() {
     let heard = names(&v, "heard");
     assert!(heard.contains(&id), "{v}");
     assert!(!heard.contains(&foe) && !heard.contains(&own), "{v}");
+    // The silent one is warm: the glass of the second seat has him, nameless.
+    let spot = |v: &Value, n: usize| {
+        let l = v["warm"].as_array().unwrap();
+        l.iter().find(|x| x["n"] == n).cloned()
+    };
+    assert_eq!(spot(&v, bad).unwrap()["named"], false);
+    assert_eq!(spot(&v, i).unwrap()["named"], true);
     let text = v.to_string();
     for word in ["to\"", "goal", "good", "load", "raiders"] {
         assert!(!text.contains(word), "{word} in {text}");
@@ -62,6 +69,17 @@ fn a_truck_says_who_it_is_and_never_where_it_goes() {
         listen(&mut w);
     }
     assert!(!names(&w.voice_json(), "lost").contains(&id), "forgotten");
+    // Its motor off, it is seen for a while and then no more.
+    w.region.fleet.cars[bad].engine = false;
+    w.region.fleet.cars[bad].v = 0.0;
+    for _ in 0..240 {
+        listen(&mut w);
+    }
+    assert!(spot(&w.voice_json(), bad).is_some(), "four minutes: warm yet");
+    for _ in 0..1_800 {
+        listen(&mut w);
+    }
+    assert!(spot(&w.voice_json(), bad).is_none(), "half an hour: cold");
     // Out of the cab nobody listens.
     w.region.fleet.player = None;
     assert_eq!(listen(&mut w)["heard"].as_array().unwrap().len(), 0);

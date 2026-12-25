@@ -8,11 +8,20 @@
 use super::super::World;
 use super::super::math::{V3, dist};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 /// A name is heard so far, metres.
 pub const FAR: f64 = 4_000.0;
 /// The aerial over the ground: on a machine, metres.
 const AERIAL: f64 = 3.4;
+/// The thermal glass of the second seat sees a warm machine so far, metres, and
+/// nothing that is colder than so many degrees over the ground.
+pub const GLASS: f64 = 2_200.0;
+const COLD: f64 = 6.0;
+/// A motor that runs is so warm at least; one that stands loses half of it in
+/// so many seconds.
+const RUNS: f64 = 38.0;
+const HALF_S: f64 = 420.0;
 /// A look along the line at the ground in so many metres.
 const STEP: f64 = 45.0;
 /// Whoever is not heard for so long is lost, and is forgotten after so long.
@@ -32,10 +41,23 @@ pub struct Heard {
     pub t: f64,
 }
 
+/// Something warm in the glass of the second seat: what it is and how far
+/// nobody tells him, the picture does and the range finder.
+#[derive(Clone, Debug, Default)]
+pub struct Warm {
+    /// The fleet number: the same spot is the same line of his list.
+    pub n: usize,
+    pub hot: f64,
+    pub named: bool,
+}
+
 /// The part's state.
 #[derive(Clone, Debug, Default)]
 pub struct Voice {
     pub list: Vec<Heard>,
+    pub warm: Vec<Warm>,
+    /// How warm each machine is by its motor, and when that was looked at.
+    heat: BTreeMap<usize, f64>,
     acc: f64,
 }
 
@@ -77,10 +99,12 @@ impl World {
         if self.region.voice.acc < 1.0 {
             return;
         }
-        self.region.voice.acc = 0.0;
+        let dt = std::mem::take(&mut self.region.voice.acc);
+        self.voice_warms(dt);
         // The aerial is the machine's own: without a cab nobody listens.
         let Some((own, _)) = self.region.fleet.player else {
             self.region.voice.list.clear();
+            self.region.voice.warm.clear();
             return;
         };
         let (t, me) = (self.t, self.region.fleet.cars[own].pos);
@@ -102,9 +126,42 @@ impl World {
                 }
             })
             .collect();
+        // What is warm, whether it speaks or not. A hill hides it too.
+        let warm: Vec<Warm> = (0..self.region.fleet.cars.len())
+            .filter(|i| *i != own && !self.region.fleet.cars[*i].hidden)
+            .filter(|i| dist(self.region.fleet.cars[*i].pos, me) < GLASS)
+            .filter_map(|n| {
+                let hot = self.region.voice.heat.get(&n).copied()?;
+                (hot > COLD).then_some((n, hot))
+            })
+            .filter(|(n, _)| self.voice_clear(me, self.region.fleet.cars[*n].pos))
+            .map(|(n, hot)| Warm {
+                n,
+                hot,
+                named: self.voice_on(n),
+            })
+            .collect();
+        self.region.voice.warm = warm;
         let list = &mut self.region.voice.list;
         list.retain(|h| t - h.t < FORGET_S && !now.iter().any(|n| n.id == h.id));
         list.extend(now);
+    }
+
+    /// A motor that runs warms a machine at once, one that stands cools down.
+    fn voice_warms(&mut self, dt: f64) {
+        let v = &mut self.region.voice;
+        for (i, c) in self.region.fleet.cars.iter().enumerate() {
+            let runs = (c.engine || c.v.abs() > 0.5) && !c.wreck;
+            let now = if runs { RUNS + c.temp * 0.5 } else { 0.0 };
+            let was = v.heat.get(&i).copied().unwrap_or(0.0);
+            let cools = was * 0.5f64.powf(dt / HALF_S);
+            let hot = now.max(cools);
+            if hot > 0.5 {
+                v.heat.insert(i, hot);
+            } else {
+                v.heat.remove(&i);
+            }
+        }
     }
 
     pub(crate) fn voice_json(&self) -> Value {
@@ -117,7 +174,10 @@ impl World {
         let (on, lost): (Vec<&Heard>, Vec<&Heard>) =
             list.iter().partition(|h| self.t - h.t < LOST_S);
         json!({"heard": on.into_iter().map(one).collect::<Vec<_>>(),
-            "lost": lost.into_iter().map(one).collect::<Vec<_>>()})
+            "lost": lost.into_iter().map(one).collect::<Vec<_>>(),
+            "warm": self.region.voice.warm.iter()
+                .map(|w| json!({"n": w.n, "hot": w.hot.round(), "named": w.named}))
+                .collect::<Vec<_>>()})
     }
 }
 

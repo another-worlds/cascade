@@ -16,8 +16,12 @@
 //   R.cabin.page(c, parts), .hot(c), .note(c)   what the dash of a vehicle shows of it
 import {THREE, Kit, C, DEG, clamp, ease, once, solid, lit} from './nodes/common.mjs';
 import {CASE} from './diag/kit.mjs';
-import {BASE, mapRect} from './cars/dash.mjs';
+import {BASE as FRONT, mapRect, works} from './cars/dash.mjs';
+import {SECOND_BASE} from './cars/second.mjs';
 import {ZOOM_RU} from './cars/nav.mjs';
+
+/** How wide the pages of all the screens of a cab are written. */
+const BASE = {...FRONT, ...SECOND_BASE};
 import {placeMove} from './hands/moves.mjs';
 import {thingSize} from './things.mjs';
 import {add, sub, mad, dot, cross, qrot, qunrot, dist} from '../game/math.mjs';
@@ -143,6 +147,7 @@ export function createCabin(R) {
   /** What can be pressed on a screen now: [{id, x, y, w, h, say, run}]. */
   function zones(c, r) {
     const s = c.told, h = r.h * BASE[r.id] / r.w, out = [], put1 = (id, x, y, w, hh, say, run) => out.push({screen: r.id, id, x, y, w, h: hh, say, run});
+    if (SECOND_BASE[r.id]) return R.vehicles.second.zones(c, r);
     if (!s) return out;
     if (r.id === 'main') {
       const low = Math.max(0, 323 - h), y0 = h - 58, b = bad(c);
@@ -152,10 +157,11 @@ export function createCabin(R) {
         put1('light', 14, y0, 190, 50, ['Фары', s.lights ? 'E — выключить' : 'E — включить'], key('KeyL'));
         put1('engine', 208, y0, 210, 50, ['Мотор', s.engine ? 'E — выключить' : 'E — включить'], key('KeyR'));
       }
-    } else if (s.page) put1('back', 14, h - 62, 190, 50, ['Назад', 'E — ко всей машине'], () => open(c, null));
+    } else if (s.mark && !s.page) put1('mark', 14, h - 62, 190, 50, ['Отметка второго', 'E — убрать'], () => R.vehicles.second.drop());
+    else if (s.page) put1('back', 14, h - 62, 190, 50, ['Назад', 'E — ко всей машине'], () => open(c, null));
     else {
       const x = 459 * (c.kind === 'truck' ? 0.53 : 0.52) - 12, b = bad(c);
-      MAIN.forEach((id, i) => put1(id, x, 56 + i * 58 - 42, 459 - x - 4, 56, [PART[id], 'E — подробно'], () => open(c, id)));
+      const [y0, dy] = works(c.kind); MAIN.forEach((id, i) => put1(id, x, y0 + i * dy - dy * 0.72, 459 - x - 4, dy - 2, [PART[id], 'E — подробно'], () => open(c, id)));
       if (b) put1(`bad:${b}`, x, h - 66, 459 - x - 4, 58, [nameOf(b), 'E — подробно'], () => open(c, b));
     }
     return out;
@@ -195,7 +201,7 @@ export function createCabin(R) {
     const c = me.car, b = all.get(c.id), {eye, dir} = R.eyeDir(), driver = me.seat === 0, cands = [];
     const e = qunrot(c.q, sub(eye, c.pos)), d = qunrot(c.q, dir);
     for (const r of c.m.screens ?? []) {
-      if (!BASE[r.id] || (r.id === 'main' && !driver)) continue;
+      if (!BASE[r.id] || (r.id === 'main' && !driver) || (SECOND_BASE[r.id] && me.seat !== 1)) continue;
       const at = onScreen(r, e, d);
       if (at) { const z = zones(c, r).find((q) => at[0] >= q.x && at[0] <= q.x + q.w && at[1] >= q.y && at[1] <= q.y + q.h); return z ? {...touch(c, `${r.id}:${z.id}`, onDash(r, ...at), 0.05, z.say, z.run, z), d: 0} : null; }
       if (r.id === 'main') for (const t of toggles(c, r)) cands.push(touch(c, t.id, t.l, 0.016, t.say, t.run));
