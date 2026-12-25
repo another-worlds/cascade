@@ -18,7 +18,7 @@ Nothing in the city or the game is changed here.
 | [people-look.md](people-look.md) | samples to choose from, waits for Alex: how the platform, the way, the port's station and «Ступени» look, by which art rules and patterns; own frames in [look/](look/README.md) |
 | [local-look.md](local-look.md) | samples accepted by Alex, 2026-12-25: how the local car, its stop and the shift shuttle look, limits and what came out, where they are worse than their samples; own frames in [look/](look/README.md) |
 | [mountain.md](mountain.md) | in work: the mountain by the cleft, its two banks, passport, samples, light, trains through it; limits set before the draft |
-| [silhouette.md](silhouette.md) | answered by Alex, 2026-12-25: a synthesis of «Раскол» and «Горны»; three silhouettes of the city, what is wrong today in numbers, limits and what came out, what strangers said; own frames in [look/](look/README.md) |
+| [silhouette.md](silhouette.md) | in work, 2026-12-25: Alex chose «Каскад» and «Раскол», without «Горны», and asks for the agent's own proposal and, separately, a city with both giants; three silhouettes of the city, what is wrong today in numbers, limits and what came out, what strangers said; own frames in [look/](look/README.md) |
 
 ---
 
