@@ -101,3 +101,15 @@ say('\n7. СМЕНА МЕХАНИКА');
 const P = JSON.parse(show('posts.json')), mech = P.people[0], meal = mech.day.find((d) => /ест/.test(d[2])), hm = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; }, has = hm(meal[1]) - hm(meal[0]); say(`  «${meal[2]}» ${meal[0]}–${meal[1]}: ${has} мин. На его же листе шлюз и скафандр 14 мин, а от квартала до вокзала В поездом 8`);
 verdict(`есть остаётся ${has - 16} мин, если скафандр снимать не надо, и ${has - 16 - 28} мин, если надо туда и обратно`, has - 44 >= 15);
 say(`  все пятеро: ${P.people.map((p) => `${p.who.toLowerCase()} ${ru(p.km, 1)} км, смена ${p.shift.join('–')}`).join('; ')}`);
+
+say('\n8. ЖИЗНЬ СМЕНЫ ПО НОРМАМ ПВ-070, пороги ЖС-1…ЖС-3 в README');
+{ const aft = jobs.filter((j) => j.km >= 18), toKitchen = (km) => Math.min(minutes(Math.abs(km - KITCHEN) * 1000), minutes(foot(km)) + T.interval / 120 + ride(near(km), near(KITCHEN)) + minutes(foot(KITCHEN)));
+  const L1 = aft.map((j) => [toKitchen(j.km), j.n]), in5 = (L) => sum(L.filter(([v]) => v <= 5).map((x) => x[1])) / sum(L.map((x) => x[1])) * 100;
+  verdict(`ЖС-1. за 18-м км до кухни в городе в одну сторону: у половины ${ru(share(L1, .5))} мин, у 95 % ${ru(share(L1, .95))}; за 5 минут успевают ${ru(in5(L1))} % людей (порог 95)`, in5(L1) >= 95);
+  const at = PLACES.repair, L2 = aft.map((j) => [minutes(Math.min(...at.map((k) => Math.abs(k - j.km))) * 1000), j.n]);
+  verdict(`ЖС-2. кухни на 28 постах обхода, пешком вдоль: у половины ${ru(share(L2, .5), 1)} мин, у 95 % ${ru(share(L2, .95), 1)}; за 5 минут успевают ${ru(in5(L2))} % (порог 95)`, in5(L2) >= 95);
+  const step = 2 * 5 * 60 * WALK, rooms = Math.ceil(42000 / step); say(`       чтобы любой за 18-м км дошёл пешком за 5 минут, место, где едят, нужно через каждые ${ru(step)} м, это ${rooms} мест вдоль одного борта`);
+  const g = (c) => sum(D.services.filter((s) => s.group === 'city' === c).map((s) => s.staff)), round = g(false), city = g(true), kids = 38000, guests = G.peoplePerDay?.['рабочие с планеты'] ?? 14000, people = G.residents ?? 200000;
+  const need = round * 5.37 / 3 + city * 7 / 5, have = people - kids + guests;
+  verdict(`ЖС-3. мест ${ru(round + city)}: круглосуточным ${ru(round)} нужно ×1,79, городским ${ru(city)} только с выходными ×1,4, вместе ${ru(need)}; взрослых и приезжих рабочих ${ru(have)}`, need <= have);
+  say(`       если числа станции это уже все люди по списку, а не места, их хватает, но тогда в каждой смене людей меньше трети: ${ru((round * 3 / 5.37 + city * 5 / 7))} на работе в сутки вместо ${ru(round + city)}`); }
