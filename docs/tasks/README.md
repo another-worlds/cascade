@@ -58,8 +58,7 @@ Pillar: … Its question: … Our answer: …
 The scene: …
 
 ## The links to the world
-From: … (who made it and when, who changed it if anyone did, what it was and is for) To: …
-Who notices: … How the player sees the result: …
+From: … To: … Who notices: … How the player sees the result: …
 
 ## What the agent decides
 You: … Alex: …
@@ -122,8 +121,8 @@ the links lead to fixed commits of the working branches.
 
 ## A thing has a history (У вещи есть история)
 
-**Draft, not accepted.** The thought is Alex's, 2026-12-25: «у вещи есть история. То есть кем, когда она создавалась и изменялась, в
-чем ее цель была или есть для конкретной ситуации. Но мне кажется, что это и есть спрос». The four points are Claude's wording.
+Accepted by Alex on 2026-12-25. The thought is his: «у вещи есть история. То есть кем, когда она создавалась и изменялась, в чем ее цель
+была или есть для конкретной ситуации. Но мне кажется, что это и есть спрос». The four points are Claude's wording, corrected by him.
 
 1. **У вещи есть история:** кто и когда её создал, кто и как менял, если менял, какой была или есть её цель в конкретной ситуации. Эта
    цель и есть спрос. Ситуация сменилась, и спрос стал другим: запиши обе. Если просили несколько человек, запиши, в чём они не сошлись.
@@ -133,13 +132,6 @@ the links lead to fixed commits of the working branches.
    снаружи всегда что-то стоит внутри.
 4. **Чертёж ищет ошибки в том, что уже есть.** Сверь его с вещью в игре, с рисунком или с образцом и запиши, что не сходится. Пример: у
    «Вола» в игре две трубы, похожие на выхлоп, но моторы у него электрические, а на Луне нет воздуха. Значит, трубы лишние.
-
-**How it goes with the samples.** The order is history and purpose, samples, drawing, form, marks. The history says what the thing is
-for, the samples show how others answered, the drawing is our answer. What the thing changes around itself is already part 3 of the brief.
-
-**When it is not needed:** repeats, small things, and whatever has nothing inside.
-
-**Where it is written:** the history in part 3 of the brief, the line «From»; the drawing beside the design of the thing.
 
 **Not proven yet:** tried on one thing, the hauler «Вол»: [the drawing](https://github.com/another-worlds/cascade/blob/d33c91f67e9ec684e971d976d9adaf74f3b10509/docs/design/things/ox.md), [the war and the two lives](https://github.com/another-worlds/cascade/blob/d33c91f67e9ec684e971d976d9adaf74f3b10509/docs/design/things/ox-war.md). There the
 drawing argued with the truck of the game nine times, and people who had not read the request were played by models, not by players. The
