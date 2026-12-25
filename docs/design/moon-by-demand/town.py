@@ -66,7 +66,7 @@ def wallpoint(x, a, rough=1.6):
         n += .75 * (abs(noise.noise(Vector((x * .22, y * .22, z * .50)))) * 2 - .5) + .22 * noise.noise(Vector((x * .9, y * .9, z * 1.3))) + .10 * noise.noise(Vector((x * 2.1, y * 2.1, z * 2.6)))
     r_ = Vector((0, y, z - c))
     r_ = r_ + r_.normalized() * n
-    return Vector((x + wob(x + 40, y, z, .09, rough * .5) * abs(s), YC + r_.y, c + r_.z))
+    return Vector((x + wob(x + 40, y, z, .09, rough * .5) * abs(s), YC + r_.y, min(c + r_.z, D.CROWN if abs(y) < 12 else 0)))
 
 
 def cave(back=False, step=.8):
@@ -441,7 +441,7 @@ def shaft():
     for h in np.arange(b, t, 2.05):
         for i in range(24):
             a, c = i * math.tau / 24, (i + 1) * math.tau / 24
-            tube('army2', (x + 2.75 * math.cos(a), y + 2.75 * math.sin(a), h), (x + 2.75 * math.cos(c), y + 2.75 * math.sin(c), h), .14, None, 6)
+            tube('army2' if not HALL else 'hull', (x + 2.75 * math.cos(a), y + 2.75 * math.sin(a), h), (x + 2.75 * math.cos(c), y + 2.75 * math.sin(c), h), .14, None, 6)
     for i in range(8):
         a = (i + .5) * math.tau / 8
         tube('army2', (x + 2.75 * math.cos(a), y + 2.75 * math.sin(a), b), (x + 2.75 * math.cos(a), y + 2.75 * math.sin(a), t), .11, None, 8)
@@ -608,6 +608,10 @@ def yard_small():
         hoist()
     if have(4):
         stage(4)
+        for y in (YC + 2.6, YC + 7.4, YC + 12.5, YC + 17.5):       # the field crosses the hole on beams
+            slab('slate', D.HOLE[0] - 12, D.HOLE[0] + 12, y - .22, y + .22, .02, .60, E4, .03)
+        for x in np.arange(D.HOLE[0] - 10, D.HOLE[0] + 11, 4):
+            slab('slate', x - .12, x + .12, YC + 2.6, YC + 17.5, .10, .45, E4, .02)
         for i in range(5):
             for j in range(3):
                 X, Y = 50 + i * 7.2, YC + 5 + j * 7.5
@@ -935,8 +939,8 @@ if HALL:                                  # the light of the hall: lamps under t
         G_['lamp']('POINT', move(x + 1.6, y - 1.5, z + 1.4), 1500, (.80, .90, 1), size=.4)
     for a in (-.62, -.2, .2, .62):         # thin lines of light on its ribs, and one lamp that goes with the ore
         p = Vector((x + 2.92 * math.cos(a), y + 2.92 * math.sin(a), 0))
-        slab('cold', p.x - .02, p.x + .02, p.y - .035, p.y + .035, D.low(x) + 1, D.top(x) - 1, E4, .01)
-    G_['lamp']('AREA', beam((x + 2.2, y - .6, -23.4), (-.45, 0, -.9)), 420, (1, .86, .70), size=.8)
+        slab('cold', p.x - .03, p.x + .03, p.y - .06, p.y + .06, D.low(x) + 1, D.top(x) - 1, E4, .01)
+    G_['lamp']('AREA', beam((x + 2.2, y - .6, -23.4), (-.45, 0, -.9)), 1600, (1, .82, .62), size=.8)
     for s_ in (-1, 1):
         G_['lamp']('AREA', beam((x + 9, y + s_ * 4.0, D.low(x) + 2.0), (-.42, -s_ * .20, .88)), 1300, (.80, .90, 1), size=.5)
     hx, hy, hr = D.HOLE                   # the lid over the oldest corner
