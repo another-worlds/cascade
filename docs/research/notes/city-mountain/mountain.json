@@ -3,10 +3,15 @@
  "origin": [-1700, 141], "turn": [-750, -2100],
  "banks": {
   "why": "both ends stop short of the rings, so that the rings pass outside and look into the cleft",
-  "north": {"x": [400, 2440], "z": [170, 900], "jobs": 10400, "back": "docks at the cliff, stores and offices towards the city"},
-  "south": {"x": [330, 2440], "z": [-880, -170], "jobs": 1100, "back": "furnaces at the cliff, forges behind them"}
+  "north": {"x": [400, 2440], "z": [170, 900], "jobs": 10400, "back": "docks at the cliff, stores and offices towards the city",
+   "slices": [[400, 660, 790, 640], [675, 910, 1210, 760], [925, 1165, 1590, 860], [1180, 1640, 1960, 900], [1655, 1960, 1650, 880], [1975, 2220, 1150, 760], [2235, 2440, 720, 620]]},
+  "south": {"x": [330, 2440], "z": [-880, -170], "jobs": 1100, "back": "furnaces at the cliff, forges behind them",
+   "slices": [[330, 620, 380, 520], [635, 1010, 640, 640], [1025, 1290, 860, 700], [1305, 1660, 1080, 740], [1675, 1950, 1310, 760], [1965, 2240, 980, 700], [2255, 2440, 560, 560]]},
+  "slice": "from x, to x, height, depth at the foot: the bodies of apps/mvp/models/make_mount.py in the branch of the samples"
  },
- "head": {"jobs": 2000, "x": 1395},
+ "head": {"jobs": 2000, "x": 1395, "why": "the upper port: a terminal across the tall slice, two harbours through it, landing decks, a great ship broadside at either end",
+  "slice": [1186, 1634], "south": {"z": [-236, 130], "y": [1738, 1846]}, "north": {"z": [430, 640], "y": [1700, 1792]}, "ship": {"long": 380, "y": 1682, "z": -52, "off": 206}},
+ "docks": [300, 358, 416, 474], "bridges": [[946, 1000, 562], [1586, 1636, 640], [1922, 1968, 560]],
  "gates": {"why": "the two trading giants of the drawing stay and become the mountain's thresholds; legs from and to across the cleft, the belly is 110 m up", "belly": 110, "of": [{"id": "span2", "x": -18, "half": 169, "legs": [175, 351]}, {"id": "span5", "x": 2731, "half": 175, "legs": [175, 351]}]},
  "ships": {"road": -75, "small": [310, 520]},
  "ring": {"half": 14, "up": 7, "down": 12, "why": "two ways of platforms 12 m wide side by side"},
