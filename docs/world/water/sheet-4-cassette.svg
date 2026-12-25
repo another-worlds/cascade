@@ -1,0 +1,271 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1900 1180" font-family="'Segoe UI', 'Noto Sans', Arial, sans-serif" role="img" aria-label="Лист 4. Кассета фильтра насоса: части, круг мойки, приборы, порядок замены">
+<defs><pattern id="h" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#f3e3b4"/><rect width="5" height="10" fill="#b98a1a"/></pattern><marker id="road" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#6b6255"/></marker></defs><rect width="1900" height="1180" fill="#f6f4ef"/>
+<text x="28.0" y="36.0" font-size="24" fill="#1b2733" font-weight="700">Лист 4. Кассета фильтра: одна вещь «Ледника»</text>
+<text x="28.0" y="57.0" font-size="14" fill="#5b6b7a">1400 г, 16 на 22 см. Вес, приборы и срок взяты из игры (mvp-shift.json), остальное посчитано или придумано [догадка].</text>
+<path d="M40.0 300.0L1130.0 300.0" fill="none" stroke="#5b6b7a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="14 6 3 6"/>
+<path d="M70 188L92 188A33.6 112 0 0 1 92 412L70 412Z" fill="#aeb8c0" stroke="#1b2733" stroke-width="2"/>
+<ellipse cx="70" cy="300" rx="33.6" ry="112" fill="#c9d2da" stroke="#1b2733" stroke-width="2"/>
+<ellipse cx="70" cy="300" rx="13" ry="44" fill="#dff0f8" stroke="#1b2733" stroke-width="2"/>
+<ellipse cx="93.58941926361322" cy="344.03044146541" rx="4" ry="9" fill="#59636d" stroke="#1b2733" stroke-width="1.2"/>
+<ellipse cx="70.63427621261965" cy="391.8144282373094" rx="4" ry="9" fill="#59636d" stroke="#1b2733" stroke-width="1.2"/>
+<ellipse cx="47.04485694900643" cy="347.78398677189944" rx="4" ry="9" fill="#59636d" stroke="#1b2733" stroke-width="1.2"/>
+<ellipse cx="46.41058073638678" cy="255.96955853459002" rx="4" ry="9" fill="#59636d" stroke="#1b2733" stroke-width="1.2"/>
+<ellipse cx="69.36572378738035" cy="208.18557176269059" rx="4" ry="9" fill="#59636d" stroke="#1b2733" stroke-width="1.2"/>
+<ellipse cx="92.95514305099357" cy="252.21601322810056" rx="4" ry="9" fill="#59636d" stroke="#1b2733" stroke-width="1.2"/>
+<path d="M165.0 254.0L171.0 346.0L177.0 254.0L183.0 346.0L189.0 254.0L195.0 346.0L201.0 254.0L207.0 346.0L213.0 254.0L219.0 346.0L225.0 254.0L231.0 346.0L237.0 254.0L243.0 346.0L249.0 254.0" fill="none" stroke="#59636d" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M330 220L354 220A24 80 0 0 1 354 380L330 380Z" fill="#d8a24a" stroke="#1b2733" stroke-width="2"/>
+<ellipse cx="330" cy="300" rx="24" ry="80" fill="#e9bd72" stroke="#1b2733" stroke-width="2"/>
+<ellipse cx="330" cy="300" rx="17.28" ry="58" fill="#fff" stroke="#1b2733" stroke-width="2"/>
+<path d="M322.0 242.0L292.0 266.0L292.0 334.0L322.0 358.0" fill="none" stroke="#d8a24a" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M322.0 242.0L292.0 266.0L292.0 334.0L322.0 358.0" fill="none" stroke="#1b2733" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="343.0" y="252.0" font-size="20" fill="#1b2733" font-weight="700" text-anchor="middle">3</text>
+<path d="M336.0 352.0L336.0 364.0" fill="none" stroke="#1b2733" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M339.0 352.0L339.0 364.0" fill="none" stroke="#1b2733" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M342.0 352.0L342.0 364.0" fill="none" stroke="#1b2733" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M345.0 352.0L345.0 364.0" fill="none" stroke="#1b2733" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M348.0 352.0L348.0 364.0" fill="none" stroke="#1b2733" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M351.0 352.0L351.0 364.0" fill="none" stroke="#1b2733" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M354.0 352.0L354.0 364.0" fill="none" stroke="#1b2733" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430 224L640 224A22.8 76 0 0 1 640 376L430 376Z" fill="#e8eef2" stroke="#1b2733" stroke-width="2"/>
+<path d="M430.0 224.7L643.0 224.7" fill="none" stroke="#8d9aa5" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 226.6L645.9 226.6" fill="none" stroke="#b9c4cc" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 229.8L648.7 229.8" fill="none" stroke="#8d9aa5" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 234.2L651.4 234.2" fill="none" stroke="#b9c4cc" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 239.7L653.9 239.7" fill="none" stroke="#8d9aa5" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 246.3L656.1 246.3" fill="none" stroke="#b9c4cc" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 253.7L658.1 253.7" fill="none" stroke="#8d9aa5" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 262.0L659.7 262.0" fill="none" stroke="#b9c4cc" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 270.9L661.1 270.9" fill="none" stroke="#8d9aa5" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 280.3L662.0 280.3" fill="none" stroke="#b9c4cc" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 290.1L662.6 290.1" fill="none" stroke="#8d9aa5" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 300.0L662.8 300.0" fill="none" stroke="#b9c4cc" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 309.9L662.6 309.9" fill="none" stroke="#8d9aa5" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 319.7L662.0 319.7" fill="none" stroke="#b9c4cc" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 329.1L661.1 329.1" fill="none" stroke="#8d9aa5" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 338.0L659.7 338.0" fill="none" stroke="#b9c4cc" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 346.3L658.1 346.3" fill="none" stroke="#8d9aa5" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 353.7L656.1 353.7" fill="none" stroke="#b9c4cc" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 360.3L653.9 360.3" fill="none" stroke="#8d9aa5" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 365.8L651.4 365.8" fill="none" stroke="#b9c4cc" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 370.2L648.7 370.2" fill="none" stroke="#8d9aa5" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 373.4L645.9 373.4" fill="none" stroke="#b9c4cc" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430.0 375.3L643.0 375.3" fill="none" stroke="#8d9aa5" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="430" cy="300" rx="22.8" ry="76" fill="#d3dde4" stroke="#1b2733" stroke-width="2"/>
+<ellipse cx="430" cy="300" rx="15.959999999999999" ry="53.199999999999996" fill="#7c8a95" stroke="#1b2733" stroke-width="2"/>
+<path d="M578.0 224.0L640.0 224.0L658.0 300.0L640.0 376.0L578.0 376.0Z" fill="#7d5338" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.55"/>
+<text x="618.0" y="305.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">грязь</text>
+<path d="M715 244L915 244A16.8 56 0 0 1 915 356L715 356Z" fill="#c9d2da" stroke="#1b2733" stroke-width="2"/>
+<ellipse cx="737" cy="264" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="737" cy="288" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="737" cy="312" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="737" cy="336" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="758" cy="264" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="758" cy="288" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="758" cy="312" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="758" cy="336" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="779" cy="264" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="779" cy="288" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="779" cy="312" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="779" cy="336" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="800" cy="264" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="800" cy="288" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="800" cy="312" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="800" cy="336" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="821" cy="264" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="821" cy="288" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="821" cy="312" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="821" cy="336" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="842" cy="264" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="842" cy="288" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="842" cy="312" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="842" cy="336" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="863" cy="264" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="863" cy="288" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="863" cy="312" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="863" cy="336" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="884" cy="264" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="884" cy="288" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="884" cy="312" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="884" cy="336" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="905" cy="264" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="905" cy="288" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="905" cy="312" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="905" cy="336" rx="6" ry="7" fill="#7c8a95" stroke="#1b2733" stroke-width="1"/>
+<ellipse cx="715" cy="300" rx="16.8" ry="56" fill="#e8eef2" stroke="#1b2733" stroke-width="2"/>
+<ellipse cx="715" cy="300" rx="13.440000000000001" ry="44.800000000000004" fill="#7c8a95" stroke="#1b2733" stroke-width="2"/>
+<path d="M985 220L1001 220A24 80 0 0 1 1001 380L985 380Z" fill="#59636d" stroke="#1b2733" stroke-width="2"/>
+<ellipse cx="985" cy="300" rx="24" ry="80" fill="#8d9aa5" stroke="#1b2733" stroke-width="2"/>
+<path d="M1001.0 220.0L1018.0 243.0L1025.0 300.0L1018.0 357.0L1001.0 380.0" fill="none" stroke="#b5362b" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="67.0" y="148.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="78.0" y="163.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">1</text>
+<path d="M78.0 169.0L78.0 184.0" fill="none" stroke="#b98a1a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="196.0" y="148.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="207.0" y="163.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">2</text>
+<path d="M207.0 169.0L207.0 250.0" fill="none" stroke="#b98a1a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="319.0" y="148.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="330.0" y="163.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">3</text>
+<path d="M330.0 169.0L330.0 216.0" fill="none" stroke="#b98a1a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="529.0" y="148.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="540.0" y="163.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">4</text>
+<path d="M540.0 169.0L540.0 220.0" fill="none" stroke="#b98a1a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="804.0" y="148.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="815.0" y="163.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">5</text>
+<path d="M815.0 169.0L815.0 240.0" fill="none" stroke="#b98a1a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="989.0" y="148.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="1000.0" y="163.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">6</text>
+<path d="M1000.0 169.0L1000.0 216.0" fill="none" stroke="#b98a1a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1105.0 300.0L1050.0 300.0" fill="none" stroke="#2f7fb8" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1050.0 288.0L1032.0 300.0L1050.0 312.0Z" fill="#2f7fb8" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1080.0" y="278.0" font-size="14" fill="#2f7fb8" font-weight="700" text-anchor="middle">вода</text>
+<path d="M430.0 412.0L640.0 412.0" fill="none" stroke="#5b6b7a" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="535.0" y="432.0" font-size="14" fill="#5b6b7a" text-anchor="middle">22 см</text>
+<rect x="40.0" y="471.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="51.0" y="486.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">1</text>
+<text x="72.0" y="486.0" font-size="15" fill="#1b2733" font-weight="700">Крышка с окном</text>
+<text x="72.0" y="504.0" font-size="14" fill="#5b6b7a">остаётся на насосе; шесть болтов, пять оборотов ключа</text>
+<rect x="585.0" y="471.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="596.0" y="486.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">2</text>
+<text x="617.0" y="486.0" font-size="15" fill="#1b2733" font-weight="700">Пружина</text>
+<text x="617.0" y="504.0" font-size="14" fill="#5b6b7a">прижимает кассету; без неё та стучит</text>
+<rect x="40.0" y="517.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="51.0" y="532.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">3</text>
+<text x="72.0" y="532.0" font-size="15" fill="#1b2733" font-weight="700">Кольцо с ручкой, 340 г</text>
+<text x="72.0" y="550.0" font-size="14" fill="#5b6b7a">ручка под перчатку, 12 см; тут номер и насечки моек</text>
+<rect x="585.0" y="517.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="596.0" y="532.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">4</text>
+<text x="617.0" y="532.0" font-size="15" fill="#1b2733" font-weight="700">Сетка в 48 складок, 480 г</text>
+<text x="617.0" y="550.0" font-size="14" fill="#5b6b7a">площадь 0,48 м²; грязь ложится слоем 1,4 мм</text>
+<rect x="40.0" y="563.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="51.0" y="578.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">5</text>
+<text x="72.0" y="578.0" font-size="15" fill="#1b2733" font-weight="700">Решётка-опора, 420 г</text>
+<text x="72.0" y="596.0" font-size="14" fill="#5b6b7a">держит сетку, когда давит полтонны</text>
+<rect x="585.0" y="563.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="596.0" y="578.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">6</text>
+<text x="617.0" y="578.0" font-size="15" fill="#1b2733" font-weight="700">Донце с уплотнением, 160 г</text>
+<text x="617.0" y="596.0" font-size="14" fill="#5b6b7a">красная кромка: видно её, значит, не села</text>
+<text x="40.0" y="656.0" font-size="18" fill="#1b2733" font-weight="700">Круг четырёх кассет</text>
+<text x="40.0" y="676.0" font-size="14" fill="#5b6b7a">В насосе одна, на полке три гнезда. Если снятую мыть сразу, хватает трёх, четвёртая в запасе.</text>
+<text x="40.0" y="720.0" font-size="14" fill="#1b2733" font-weight="700">Кассета 1</text>
+<rect x="170.0" y="700.0" width="225.0" height="28.0" fill="#2f7fb8" stroke="#fff" stroke-width="1"/>
+<text x="282.5" y="719.0" font-size="13" fill="#fff" text-anchor="middle">в насосе</text>
+<rect x="395.0" y="700.0" width="34.6" height="28.0" fill="#7d5338" stroke="#fff" stroke-width="1"/>
+<rect x="429.6" y="700.0" width="415.4" height="28.0" fill="#d8a24a" stroke="#fff" stroke-width="1"/>
+<text x="637.3" y="719.0" font-size="13" fill="#fff" text-anchor="middle">сохнет</text>
+<rect x="845.0" y="700.0" width="225.0" height="28.0" fill="#dfe6ec" stroke="#fff" stroke-width="1"/>
+<text x="957.5" y="719.0" font-size="13" fill="#1b2733" text-anchor="middle">ждёт на полке</text>
+<text x="40.0" y="760.0" font-size="14" fill="#1b2733" font-weight="700">Кассета 2</text>
+<rect x="170.0" y="740.0" width="225.0" height="28.0" fill="#dfe6ec" stroke="#fff" stroke-width="1"/>
+<text x="282.5" y="759.0" font-size="13" fill="#1b2733" text-anchor="middle">ждёт на полке</text>
+<rect x="395.0" y="740.0" width="225.0" height="28.0" fill="#2f7fb8" stroke="#fff" stroke-width="1"/>
+<text x="507.5" y="759.0" font-size="13" fill="#fff" text-anchor="middle">в насосе</text>
+<rect x="620.0" y="740.0" width="34.6" height="28.0" fill="#7d5338" stroke="#fff" stroke-width="1"/>
+<rect x="654.6" y="740.0" width="415.4" height="28.0" fill="#d8a24a" stroke="#fff" stroke-width="1"/>
+<text x="862.3" y="759.0" font-size="13" fill="#fff" text-anchor="middle">сохнет</text>
+<text x="40.0" y="800.0" font-size="14" fill="#1b2733" font-weight="700">Кассета 3</text>
+<rect x="170.0" y="780.0" width="225.0" height="28.0" fill="#d8a24a" stroke="#fff" stroke-width="1"/>
+<text x="282.5" y="799.0" font-size="13" fill="#fff" text-anchor="middle">сохнет</text>
+<rect x="395.0" y="780.0" width="225.0" height="28.0" fill="#dfe6ec" stroke="#fff" stroke-width="1"/>
+<text x="507.5" y="799.0" font-size="13" fill="#1b2733" text-anchor="middle">ждёт на полке</text>
+<rect x="620.0" y="780.0" width="225.0" height="28.0" fill="#2f7fb8" stroke="#fff" stroke-width="1"/>
+<text x="732.5" y="799.0" font-size="13" fill="#fff" text-anchor="middle">в насосе</text>
+<rect x="845.0" y="780.0" width="34.6" height="28.0" fill="#7d5338" stroke="#fff" stroke-width="1"/>
+<rect x="879.6" y="780.0" width="190.4" height="28.0" fill="#d8a24a" stroke="#fff" stroke-width="1"/>
+<text x="974.8" y="799.0" font-size="13" fill="#fff" text-anchor="middle">сохнет</text>
+<text x="40.0" y="840.0" font-size="14" fill="#1b2733" font-weight="700">Кассета 4</text>
+<rect x="170.0" y="820.0" width="34.6" height="28.0" fill="#7d5338" stroke="#fff" stroke-width="1"/>
+<rect x="204.6" y="820.0" width="415.4" height="28.0" fill="#d8a24a" stroke="#fff" stroke-width="1"/>
+<text x="412.3" y="839.0" font-size="13" fill="#fff" text-anchor="middle">сохнет</text>
+<rect x="620.0" y="820.0" width="225.0" height="28.0" fill="#dfe6ec" stroke="#fff" stroke-width="1"/>
+<text x="732.5" y="839.0" font-size="13" fill="#1b2733" text-anchor="middle">ждёт на полке</text>
+<rect x="845.0" y="820.0" width="225.0" height="28.0" fill="#2f7fb8" stroke="#fff" stroke-width="1"/>
+<text x="957.5" y="839.0" font-size="13" fill="#fff" text-anchor="middle">в насосе</text>
+<path d="M170.0 862.0L170.0 868.0" fill="none" stroke="#5b6b7a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="170.0" y="884.0" font-size="12" fill="#5b6b7a" text-anchor="middle">0 мин</text>
+<path d="M377.7 862.0L377.7 868.0" fill="none" stroke="#5b6b7a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="377.7" y="884.0" font-size="12" fill="#5b6b7a" text-anchor="middle">30 мин</text>
+<path d="M585.4 862.0L585.4 868.0" fill="none" stroke="#5b6b7a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="585.4" y="884.0" font-size="12" fill="#5b6b7a" text-anchor="middle">60 мин</text>
+<path d="M793.1 862.0L793.1 868.0" fill="none" stroke="#5b6b7a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="793.1" y="884.0" font-size="12" fill="#5b6b7a" text-anchor="middle">90 мин</text>
+<path d="M1000.8 862.0L1000.8 868.0" fill="none" stroke="#5b6b7a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1000.8" y="884.0" font-size="12" fill="#5b6b7a" text-anchor="middle">120 мин</text>
+<text x="40.0" y="930.0" font-size="18" fill="#1b2733" font-weight="700">Что видит слесарь</text>
+<path d="M58.0 1030.0L58.5 1021.9L60.1 1014.0L62.7 1006.3L66.3 999.0L70.8 992.3L76.2 986.2L82.3 980.8L89.0 976.3L96.3 972.7L104.0 970.1L111.9 968.5L120.0 968.0L128.1 968.5L136.0 970.1L143.7 972.7L151.0 976.3L157.7 980.8L163.8 986.2L169.2 992.3L173.7 999.0L177.3 1006.3L179.9 1014.0L181.5 1021.9L182.0 1030.0" fill="none" stroke="#c9d2da" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M127.8 968.5L130.7 968.9L133.5 969.5L136.4 970.2L139.2 971.0L141.9 972.0L144.6 973.1L147.3 974.3L149.9 975.7" fill="none" stroke="#8fbf7f" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M120.0 1030.0L137.3 976.7" fill="none" stroke="#4b8b3b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M120.0 1030.0L160.8 991.7" fill="none" stroke="#b5362b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="120" cy="1030" rx="5" ry="5" fill="#1b2733" stroke="#1b2733" stroke-width="2"/>
+<text x="120.0" y="1056.0" font-size="14" fill="#1b2733" font-weight="700" text-anchor="middle">До фильтра</text>
+<text x="120.0" y="1074.0" font-size="14" fill="#5b6b7a" text-anchor="middle">3 → 3,8 бар</text>
+<path d="M273.0 1030.0L273.5 1021.9L275.1 1014.0L277.7 1006.3L281.3 999.0L285.8 992.3L291.2 986.2L297.3 980.8L304.0 976.3L311.3 972.7L319.0 970.1L326.9 968.5L335.0 968.0L343.1 968.5L351.0 970.1L358.7 972.7L366.0 976.3L372.7 980.8L378.8 986.2L384.2 992.3L388.7 999.0L392.3 1006.3L394.9 1014.0L396.5 1021.9L397.0 1030.0" fill="none" stroke="#c9d2da" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M335.0 968.0L337.9 968.1L340.8 968.3L343.7 968.6L346.6 969.1L349.5 969.7L352.3 970.5L355.1 971.3L357.8 972.4" fill="none" stroke="#8fbf7f" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M335.0 1030.0L345.5 975.0" fill="none" stroke="#4b8b3b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M335.0 1030.0L291.9 994.3" fill="none" stroke="#b5362b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="335" cy="1030" rx="5" ry="5" fill="#1b2733" stroke="#1b2733" stroke-width="2"/>
+<text x="335.0" y="1056.0" font-size="14" fill="#1b2733" font-weight="700" text-anchor="middle">После фильтра</text>
+<text x="335.0" y="1074.0" font-size="14" fill="#5b6b7a" text-anchor="middle">2,8 → 1,1 бар</text>
+<path d="M488.0 1030.0L488.5 1021.9L490.1 1014.0L492.7 1006.3L496.3 999.0L500.8 992.3L506.2 986.2L512.3 980.8L519.0 976.3L526.3 972.7L534.0 970.1L541.9 968.5L550.0 968.0L558.1 968.5L566.0 970.1L573.7 972.7L581.0 976.3L587.7 980.8L593.8 986.2L599.2 992.3L603.7 999.0L607.3 1006.3L609.9 1014.0L611.5 1021.9L612.0 1030.0" fill="none" stroke="#c9d2da" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M609.0 1010.8L609.7 1013.2L610.3 1015.5L610.8 1017.9L611.2 1020.3L611.6 1022.7L611.8 1025.1L612.0 1027.6L612.0 1030.0" fill="none" stroke="#8fbf7f" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M550.0 1030.0L606.0 1030.0" fill="none" stroke="#4b8b3b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M550.0 1030.0L606.0 1030.0" fill="none" stroke="#b5362b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="550" cy="1030" rx="5" ry="5" fill="#1b2733" stroke="#1b2733" stroke-width="2"/>
+<text x="550.0" y="1056.0" font-size="14" fill="#1b2733" font-weight="700" text-anchor="middle">Команда клапану</text>
+<text x="550.0" y="1074.0" font-size="14" fill="#5b6b7a" text-anchor="middle">100 → 100 %</text>
+<path d="M703.0 1030.0L703.5 1021.9L705.1 1014.0L707.7 1006.3L711.3 999.0L715.8 992.3L721.2 986.2L727.3 980.8L734.0 976.3L741.3 972.7L749.0 970.1L756.9 968.5L765.0 968.0L773.1 968.5L781.0 970.1L788.7 972.7L796.0 976.3L802.7 980.8L808.8 986.2L814.2 992.3L818.7 999.0L822.3 1006.3L824.9 1014.0L826.5 1021.9L827.0 1030.0" fill="none" stroke="#c9d2da" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M753.4 969.1L756.3 968.6L759.2 968.3L762.1 968.1L765.0 968.0L767.9 968.1L770.8 968.3L773.7 968.6L776.6 969.1" fill="none" stroke="#8fbf7f" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M765.0 1030.0L765.0 974.0" fill="none" stroke="#4b8b3b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M765.0 1030.0L736.5 981.8" fill="none" stroke="#b5362b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="765" cy="1030" rx="5" ry="5" fill="#1b2733" stroke="#1b2733" stroke-width="2"/>
+<text x="765.0" y="1056.0" font-size="14" fill="#1b2733" font-weight="700" text-anchor="middle">Ток мотора</text>
+<text x="765.0" y="1074.0" font-size="14" fill="#5b6b7a" text-anchor="middle">5 → 3,3 А</text>
+<path d="M918.0 1030.0L918.5 1021.9L920.1 1014.0L922.7 1006.3L926.3 999.0L930.8 992.3L936.2 986.2L942.3 980.8L949.0 976.3L956.3 972.7L964.0 970.1L971.9 968.5L980.0 968.0L988.1 968.5L996.0 970.1L1003.7 972.7L1011.0 976.3L1017.7 980.8L1023.8 986.2L1029.2 992.3L1033.7 999.0L1037.3 1006.3L1039.9 1014.0L1041.5 1021.9L1042.0 1030.0" fill="none" stroke="#c9d2da" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M918.0 1030.0L918.4 1022.7L919.7 1015.5L921.8 1008.5L924.8 1001.9L928.4 995.6L932.9 989.7L937.9 984.5L943.6 979.8" fill="none" stroke="#8fbf7f" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M980.0 1030.0L929.8 1005.1" fill="none" stroke="#4b8b3b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M980.0 1030.0L935.4 996.1" fill="none" stroke="#b5362b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="980" cy="1030" rx="5" ry="5" fill="#1b2733" stroke="#1b2733" stroke-width="2"/>
+<text x="980.0" y="1056.0" font-size="14" fill="#1b2733" font-weight="700" text-anchor="middle">Вибрация</text>
+<text x="980.0" y="1074.0" font-size="14" fill="#5b6b7a" text-anchor="middle">2,2 → 3,1 мм/с</text>
+<text x="40.0" y="1110.0" font-size="14" fill="#5b6b7a">Зелёная стрелка: чистая кассета. Красная: забитая. Давление до фильтра растёт, после него падает, мотор легчает: воды нет.</text>
+<text x="1200.0" y="112.0" font-size="18" fill="#1b2733" font-weight="700">Сколько мира проходит через одну кассету</text>
+<text x="1200.0" y="136.0" font-size="15" fill="#1b2733">Насос гонит 17,7 кг воды в секунду. Кассета живёт 33 минут и пропускает 35 т. За</text>
+<text x="1200.0" y="157.0" font-size="15" fill="#1b2733">сутки их меняют 35 раз.</text>
+<text x="1200.0" y="178.0" font-size="14" fill="#1b2733" font-weight="700">Водовозов</text>
+<text x="1300.0" y="178.0" font-size="14" fill="#5b6b7a">7</text>
+<text x="1200.0" y="200.0" font-size="14" fill="#1b2733" font-weight="700">Попить</text>
+<text x="1300.0" y="200.0" font-size="14" fill="#5b6b7a">3 500 человеко-дней на Луне</text>
+<text x="1200.0" y="222.0" font-size="14" fill="#1b2733" font-weight="700">Поесть</text>
+<text x="1300.0" y="222.0" font-size="14" fill="#5b6b7a">8 900 человеко-дней, если вся вода уйдёт в теплицы</text>
+<text x="1200.0" y="244.0" font-size="14" fill="#1b2733" font-weight="700">Выплавить</text>
+<text x="1300.0" y="244.0" font-size="14" fill="#5b6b7a">290 т металла, если вся уйдёт в печь</text>
+<text x="1200.0" y="278.0" font-size="18" fill="#1b2733" font-weight="700">Почему порядок такой</text>
+<text x="1200.0" y="302.0" font-size="14" fill="#1b2733" font-weight="700">1 Ток</text>
+<text x="1300.0" y="302.0" font-size="14" fill="#5b6b7a">красный ключ: мотор не пустят, пока руки внутри</text>
+<text x="1200.0" y="324.0" font-size="14" fill="#1b2733" font-weight="700">2 Вентиль</text>
+<text x="1300.0" y="324.0" font-size="14" fill="#5b6b7a">забитую кассету прижимает 553 кг, чистую 41. Пока вентиль открыт, её</text>
+<text x="1300.0" y="342.0" font-size="14" fill="#5b6b7a">не сдвинуть</text>
+<text x="1200.0" y="364.0" font-size="14" fill="#1b2733" font-weight="700">3 Стрелки</text>
+<text x="1300.0" y="364.0" font-size="14" fill="#5b6b7a">обе на нуле, тогда крышка</text>
+<text x="1200.0" y="386.0" font-size="14" fill="#1b2733" font-weight="700">4 Крышка</text>
+<text x="1300.0" y="386.0" font-size="14" fill="#5b6b7a">шесть болтов, крест-накрест</text>
+<text x="1200.0" y="408.0" font-size="14" fill="#1b2733" font-weight="700">5 Кассета</text>
+<text x="1300.0" y="408.0" font-size="14" fill="#5b6b7a">тянуть за ручку на себя; с грязью и водой в ней до пяти кило</text>
+<text x="1200.0" y="430.0" font-size="14" fill="#1b2733" font-weight="700">6 Новая</text>
+<text x="1300.0" y="430.0" font-size="14" fill="#5b6b7a">стрелкой к насосу; красной кромки не видно, значит, села</text>
+<text x="1200.0" y="452.0" font-size="14" fill="#1b2733" font-weight="700">7 Обратно</text>
+<text x="1300.0" y="452.0" font-size="14" fill="#5b6b7a">крышка, вентиль, ключ, рычаг; восемь секунд смотреть на стрелки</text>
+<text x="1200.0" y="486.0" font-size="18" fill="#1b2733" font-weight="700">Метки на ней самой</text>
+<text x="1200.0" y="510.0" font-size="14" fill="#1b2733" font-weight="700">Стрелка</text>
+<text x="1330.0" y="510.0" font-size="14" fill="#5b6b7a">куда течёт вода: ставят не глядя, на ощупь она выпуклая</text>
+<text x="1200.0" y="532.0" font-size="14" fill="#1b2733" font-weight="700">Номер</text>
+<text x="1330.0" y="532.0" font-size="14" fill="#5b6b7a">1–4, крупно на кольце: слесарь помнит, какая течёт</text>
+<text x="1200.0" y="554.0" font-size="14" fill="#1b2733" font-weight="700">Насечки</text>
+<text x="1330.0" y="554.0" font-size="14" fill="#5b6b7a">одна мойка, одна насечка; на сороковой сетку меняют</text>
+<text x="1200.0" y="576.0" font-size="14" fill="#1b2733" font-weight="700">Красная кромка</text>
+<text x="1330.0" y="576.0" font-size="14" fill="#5b6b7a">видна только у той, что не села</text>
+<text x="1200.0" y="610.0" font-size="18" fill="#1b2733" font-weight="700">Что предлагаю игре</text>
+<text x="1200.0" y="634.0" font-size="15" fill="#1b2733">Два гнезда в насосе вместо одного, как в сдвоенных фильтрах на судах: одна кассета</text>
+<text x="1200.0" y="655.0" font-size="15" fill="#1b2733">работает, вторую моют, рычаг переводит воду. Насос встаёт, только если грязны обе,</text>
+<text x="1200.0" y="676.0" font-size="15" fill="#1b2733">то есть никто не мыл.</text>
+<text x="1200.0" y="697.0" font-size="15" fill="#1b2733">Тогда это не поломка раз в полчаса, а ритм места. Руки смены его держат, а игрок</text>
+<text x="1200.0" y="718.0" font-size="15" fill="#1b2733">видит по насечкам и пустым гнёздам, что держать перестали.</text>
+</svg>

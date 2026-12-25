@@ -1,7 +1,7 @@
 // The model of the whole world: it reads world.json and lives by itself, without a player.
 // Mass is whole kilograms, money is whole credits. Nothing appears or leaves outside a named
 // source or sink; ledger() proves it. How to run and what it shows: README.md beside this file.
-import fs from 'node:fs';
+const fs = globalThis.process?.versions?.node ? (await import('node:fs')).default : null; // pult.html runs this file in a browser
 
 export const TAGS = ['игра', 'источник', 'посчитано', 'лист', 'догадка'];
 const isTagged = v => Array.isArray(v) && v.length >= 2 && typeof v[1] === 'string' && TAGS.includes(v[1]);
@@ -93,6 +93,17 @@ export class World {
     this.events.push(e); if (key) this.open.set(key, e.id); return e.id;
   }
   close(key, kind, at, text, extra = {}) { const c = this.open.get(key); if (!c) return null; this.open.delete(key); this.ended.set(key, { id: c, t: this.t }); const e = this.events[c - 1]; e.end = +this.t.toFixed(2); return this.say(kind, at, text, { ...extra, cause: c }); }
+  /** Who really sends this good here: somebody's ship carries it on that way. */
+  sources(s, g) {
+    if (!this.ways) { this.ways = new Map(); for (const f of this.d.fleets) for (const m of this.menu(f)) for (const x of m.goods) { const k = m.b.id + ':' + x.g; (this.ways.get(k) || this.ways.set(k, new Set()).get(k)).add(m.a); } }
+    return [...(this.ways.get(s.id + ':' + g) || [])];
+  }
+  /** Who waits for the good that this place makes: the shortage that makes a crew hurry. */
+  asks(s, g, deep = 0) {
+    const own = this.open.get(`low:${s.id}:${g}`); if (own) return own;
+    for (const p of Object.values(this.P)) if (!p.outside && this.sources(p, g).includes(s)) { const x = this.open.get(`low:${p.id}:${g}`) || (deep < 2 && p.hub?.includes(g) ? this.asks(p, g, deep + 1) : null); if (x) return x; }
+    return null;
+  }
   /** Why does this place have too little of the good? Follow it back along its way: an open trouble first, then one that ended not long ago. */
   why(s, g, seen = new Set()) {
     if (seen.has(s.id)) return null; seen.add(s.id);
@@ -101,7 +112,7 @@ export class World {
     let x = hit(`late:${s.id}:${g}`) || at(s); if (x) return x;
     for (const l of s.loops) if (l.good === g && (x = hit(`loop:${s.id}:${l.id}`))) return x;
     if ((x = hit(`raid:${s.id}:${g}`))) return x;
-    const from = Object.values(this.P).filter(p => p !== s && this.lanes.has(p.id + '>' + s.id) && (p.gives[g] || p.hub?.includes(g)));
+    const from = this.sources(s, g);
     for (const p of from) if ((x = at(p) || this.open.get(`low:${p.id}:${g}`) || this.open.get(`dry:${p.id}`))) return x;
     for (const p of from) if (p.hub?.includes(g) && (x = this.why(p, g, seen))) return x;
     for (const p of [s, ...from]) for (const q of Object.keys(p.berths || {})) if ((x = this.open.get(`queue:${p.id}:${q}`))) return x;
@@ -157,7 +168,7 @@ export class World {
       const goal = fill > 0.9 ? 0.15 : fill > 0.7 ? 1 - (fill - 0.7) * 4.2 : fill < 0.3 ? R.push : 1;
       l.run += (goal - l.run) * Math.min(1, h / R.crew_h);
       const pk = `push:${s.id}:${l.id}`;
-      if (l.run > 1.1 && !this.open.has(pk)) this.say('работа через силу', s.id, `${s.name}: «${l.name}» идёт на ${Math.round(l.run * 100)} % от нормы`, { key: pk, good: out, cause: this.open.get(`low:${s.id}:${out}`) || this.why(s, out) });
+      if (l.run > 1.1 && !this.open.has(pk)) this.say('работа через силу', s.id, `${s.name}: «${l.name}» идёт на ${Math.round(l.run * 100)} % от нормы`, { key: pk, good: out, cause: this.asks(s, out) });
       if (l.run < 1.04) this.open.delete(pk);
       const need = l.mw * l.run * work; asked += need; const pw = onNet ? grid.f : need > 0 ? clamp(left / need, 0, 1) : 1; left -= need * pw;
       const w = l.run * work * pw; l.due += l.t_day * T * day * w; let q = Math.floor(l.due), lack = null;

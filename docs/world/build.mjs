@@ -20,7 +20,8 @@ const line = (e, c) => `- **${e.day}-е сутки, ${e.time}.** ${e.text}${e.ca
 const md = [`# Летопись: ${DAYS} суток обычного мира`, '', `Собрано \`build.mjs\`, руками не править. Мир прожил ${WARM} суток, потом начался первый день; зерно ${SEED}. Здесь только факты`,
   'модели: где, когда, что, из-за чего. Число в конце строки это номер события в [chronicle.json](chronicle.json), стрелка показывает его причину,', 'если это не первое событие цепочки.', '',
   `Всего событий ${rows.filter(r => r.day > 0).length}: ${Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}.`, '', '## Цепочки', '',
-  'Сначала те, что задели больше мест.', '',
+  'Сначала те, что задели больше мест.', '', '| № | Сутки | С чего началось | Самое дальнее, до чего дошло | Мест | Людей |', '| --- | --- | --- | --- | --- | --- |',
+  ...list.slice(0, 14).map(({ c, bad, places, people }, i) => { const far = bad.filter(e => e.id !== c[0].id).sort((a, b) => ((b.people || 0) - (a.people || 0)) || (b.day - a.day))[0] || c[0]; return `| ${i + 1} | ${c[0].day}–${c.at(-1).day} | ${c[0].text} | ${far.text} | ${places.size} | ${people.toLocaleString('ru')} |`; }), '',
   ...list.slice(0, 14).flatMap(({ c, places, people }, i) => [`### ${i + 1}. ${c[0].text}`, '', `Мест: ${places.size} (${[...places].map(name).join(', ')}). Живут там ${people.toLocaleString('ru')} человек.`, '', ...c.slice(0, 16).map(e => line(e, c)), ...(c.length > 16 ? [`- …и ещё ${c.length - 16}`] : []), ''])];
 fs.writeFileSync(here('chronicle.md'), md.join('\n').trimEnd() + '\n');
 

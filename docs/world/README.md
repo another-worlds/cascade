@@ -47,12 +47,13 @@
 | [chronicle.md](chronicle.md) | летопись 60 суток цепочками: что случилось, из-за чего, кого коснулось. Это восьмой мир из двенадцати: в нём волна с Луны доходит до станции целиком, как в пяти из них | арт: отсюда брать срезы |
 | [chronicle.json](chronicle.json) | все события с номером причины | арт, игра |
 | [run.json](run.json) | потоки, рейсы, запасы и цены по суткам | игра |
+| [pult.html](pult.html) | **живой пульт:** модель идёт на глазах, любую линию можно сломать и смотреть, куда пойдёт волна. Скачать и открыть в браузере, больше ничего не нужно | Лёша, все |
 | [disputes.md](disputes.md) | где листы и игра спорят и что взято | Лёша, игра |
 | [for-game.md](for-game.md) | ответ геймплею: какие числа взять и почему | игра |
 | [water/](water/README.md) | вода от мира до места: чертёж «Ледника», кто где ходит, вещи и метки | арт, игра |
 | [metal/](metal/README.md) | металл и налёт до места: рудник «Рудный-7», тревога, военный и теневой поток | арт, игра |
 
-Правят `world.json`, остальное собирается: `node docs/world/build.mjs && node docs/world/draw.mjs && node docs/world/water/place.mjs && node docs/world/metal/place.mjs`. Проверка `node docs/world/check.mjs`, 10 секунд.
+Правят `world.json`, остальное собирается: `node docs/world/build.mjs && node docs/world/draw.mjs && node docs/world/water/place.mjs && node docs/world/metal/place.mjs && node docs/world/water/thing.mjs && node docs/world/pult.mjs`. Проверка `node docs/world/check.mjs`, 10 секунд.
 
 ## Как читать world.json
 
