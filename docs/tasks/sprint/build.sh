@@ -5,5 +5,5 @@ one() { # file, computer, the common parts in between
   f=$1; pc=$2; shift 2; id=$(sed -n '1s/^# ТЗ \([^ .]*\).*/\1/p' "parts/$f.body.md")
   { cat "parts/$f.body.md"; for p in "$@"; do cat "parts/$p.md"; done; cat parts/rules.md "parts/$pc.md"; } | sed -e "s/@ID@/$id/g" -e "s/@FILE@/$f.md/g" > "${OUT:-drafts}/$f.md"
 }
-one gameplay pc1; one art pc1 thing look; one city pc2-paper thing look; one station pc2-paper thing look; one world pc2-paper; one schemes pc2-paper thing signals
-one build-ready pc2 thing; one build-hangars pc2 signals; one build-sever pc2 thing look; one build-pereval pc2 thing look signals; one build-rudny pc2 thing look
+one gameplay pc1 duty; one art pc1 thing look; one city pc2-paper thing look; one station pc2-paper; one world pc2-paper; one schemes pc2-paper thing signals
+one build-ready pc2 thing builder; one build-hangars pc2 signals builder; one build-sever pc2 thing look builder; one build-pereval pc2 thing look signals builder; one build-rudny pc2 thing look builder

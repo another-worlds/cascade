@@ -4,12 +4,12 @@
 
 **Зачем игроку:** сел, ангар унёс судно вниз, вышел, вызвал машину, загнал её в трюм. Лёша в это играл в отдельной ветке, а в общей сборке этого нет.
 
-**Взять:** ветка `claude/2026-12-24-rotating-hangars` (`6ec88c3d`). От неё новая ветка `claude/2026-12-26-gp-hangars`, в неё влить `origin/claude/2026-12-23-gameplay`.
+**Взять:** ветка `claude/2026-12-24-rotating-hangars` (`6ec88c3d`). Можно взять готовую копию `D:\cascade-work\pc2\rotate`, она чистая, тогда своей не заводи. От неё новая ветка `claude/2026-12-26-gp-hangars`, в неё влить `origin/claude/2026-12-23-gameplay`.
 
 **Спорят** (проверено пробным слиянием на `fe1119ca`): `apps/mvp/src/region/vehicles.mjs`, `crates/cascade-core/data/mvp-region.json`, `crates/cascade-core/src/mvp/mod.rs`, `…/region/vehicle.rs`, `crates/cascade-web/src/mvp.rs`, `docs/decisions/README.md`. Правила о машинах, водителях и поломках бери у геймплея (ADR 0106–0111), движение ангара и свою машину у ангаров (ADR 0098, 0099, 0104, 0105). Обе правки одной строки нужны — оставь обе и напиши тест.
 
 **Сдать:** ветку, где всё собирается, и три строки: что победило в каждом споре и почему.
 
-**Проверка:** `cargo test --all`; робот ангаров по частям, рядом друг с другом: `node scripts/check.mjs route-hangars`, а если таблица его не делит, `node apps/mvp/tools/route-hangars.mjs СБОРКА ПАПКА --only=down,stairs,up`, `own`, `room`, `crane`, `car`, `sky`, `port`; `demo`; ремонт на дороге `route-calls`.
+**Проверка:** `cargo test --all`; `node scripts/check.mjs route-hangars route-calls`, отдельно `node scripts/check.mjs demo`; если робот ангаров упёрся во время, гоняй частями: `node apps/mvp/tools/route-hangars.mjs target/check/dist target/hang --only=down,stairs,up`, потом `own`, `room`, `crane`, `car`, `sky`, `port`. Лист всех: сел, спустился, вызвал машину, загнал в трюм, взлетел.
 
 **Запас:** кадр не дольше 33 мс в глубоком ангаре: замерить и назвать самое тяжёлое.

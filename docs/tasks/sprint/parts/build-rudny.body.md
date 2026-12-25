@@ -7,7 +7,7 @@
 **Взять:**
 - размеры: `docs/design/moon-by-demand/town_data.py`, `rudny.md` в ветке `claude/2026-12-25-samples-by-demand`. Пещера 150 × 46 × 34 м, свод на −14,4 м, пол на −48,4 м, ствол в точке (8; 48), пролом в (74; 48). Там z вверх и y на север, в игре y вверх и z на юг: сверь по копру, прежде чем строить;
 - что из размеров точно не изменится, арт скажет коммитом `READY арт-0` в той же ветке. Нет его за 20 минут — строй по этим;
-- игра: новая копия `D:\cascade-work\pc2\gp-rudny`, ветка `claude/2026-12-26-gp-rudny` от `origin/claude/2026-12-23-gameplay`;
+- игра: ветка `claude/2026-12-26-gp-rudny` от `origin/claude/2026-12-23-gameplay`;
 - место: `apps/mvp/tools/region/outpost.mjs`; образец подземного места со стволом и воздухом: `apps/mvp/tools/region/prison.mjs`; дыра в грунте: поле `cuts`, `apps/mvp/GAMEPLAY.md`, раздел «Places of the district»; вид двора `apps/mvp/src/outpost.mjs`.
 
 **Сдать:**
