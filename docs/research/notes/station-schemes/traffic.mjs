@@ -23,7 +23,7 @@ export const EPLACES = Array.from({length: 16}, (_, i) => ({name: `Е${i + 1}`, 
 // rings, by the words of Alex of 25.12, 13:10: the town stands under a big thick ring; the big rings go round the hull outside; a few thin ones stay.
 // a thick one is a whole ellipse round the hull, inner half axes ax and az, thickness t; a thin one is an arc from edge to edge. each has its own work
 export const RINGS = [
-  {name: 'А', big: true, y: 13.7, w: 1.0, ax: 3.3, az: 3.26, zc: -0.36, t: 0.42, why: 'город под ним; кольцевая линия, диспетчерская наверху, дома с видом'},
+  {name: 'А', big: true, y: 13.7, w: 1.0, ax: 3.3, az: 3.26, zc: -0.36, t: 0.42, why: 'город под ним; кольцевая линия, диспетчерская на плече, дома с видом'},
   {name: 'Б', big: true, y: 39.0, w: 0.5, ax: 3.25, az: 3.1, zc: -0.45, t: 0.3, why: 'кран верфи: тележки несут секции корпусов с борта на борт'},
   {name: 'м1', y: 2.4, w: 0.12, x: 2.1, z: 0.9, top: 2.75, why: 'досмотр: луч проходит по кораблю на ходу'},
   {name: 'м2', y: 17.4, w: 0.10, x: 2.05, z: 1.2, top: 2.75, why: 'смена с борта на борт, связь'},
