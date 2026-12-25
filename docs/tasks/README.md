@@ -9,6 +9,7 @@ short note marked «закрыто».
 
 | Brief | For | Status |
 | --- | --- | --- |
+| [2026-12-25-faster-checks.md](2026-12-25-faster-checks.md) | Claude (the gameplay and the hangars sessions): the faster checks, the check of every unit of a vehicle and what to do when it says «mended», the row of `route-hangars` (Russian) | built, waits to be merged into the gameplay, 2026-12-25 |
 | [2026-12-24-reading-trial.md](2026-12-24-reading-trial.md) | Claude (the gameplay session and the documents auditor): a one-day trial of the reading rules: what came from `main`, the numbers before, when it succeeds, when it is rolled back (Russian) | open, 2026-12-24; begins after the current piece of the gameplay session |
 | [2026-12-24-helper-for-a-day.md](2026-12-24-helper-for-a-day.md) | Claude (the gameplay session): the quest «Помощник на день»: a mechanic of the works teaches to find the cause by a sign and two readings, then the hint that names the unit goes off (Russian) | open, 2026-12-24; the next piece, not begun |
 | [2026-12-24-repair-in-the-world.md](2026-12-24-repair-in-the-world.md) | Claude (the gameplay session): repair as a part of the world: a repairman's missions, a repairman on call, a workshop that spends real materials, its bench for simple modules (Russian) | open, 2026-12-24; not begun, after the quest |

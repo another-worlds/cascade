@@ -23,14 +23,19 @@ demo), which lie on the branch `claude/2026-12-24-light-checks`.
 
 ## Decision
 
-1. **The bots of a push play one after another on one page** (`apps/mvp/tools/many.mjs`), as a player
-   goes on in one world. What is red there says nothing yet: it plays again on a page of its own, and
+1. **The bots of a push play one after another on one page** (`apps/mvp/tools/many.mjs`). Before each the
+   world is put back to its first second: the core lives in one piece of memory, a copy of it taken when
+   the page has opened is the whole world, 34 MB, and is put back in no time (`node-page.mjs`,
+   `firstSecond`). Without that the crimes, the empty purse and the full hands of one bot made eight of
+   thirty red for the next. What is red there says nothing yet: it plays again on a page of its own, and
    only that is a red. Green alone and red after a neighbour is said in one line with both names.
    `full` gives every bot its own page.
 2. **Who ends green in no time has played nothing, and that is a red.**
 3. **The table warns and does not stop.** A bot without a line is played whole, a part that is gone is
    left out, both are named.
-4. **A short check has the normal priority**, only `push` and `full` step back before others.
+4. **Patience is counted by the processor, not by the clock** (`patience.mjs`), and a short check has the
+   normal priority; only `push` and `full` step back before others. Beside a bake a demo scene that only
+   waited its turn was reported as «hung».
 5. **After a change of a shared file** the demo tests play and of the bots only parts of ten seconds or
    less. Three long bots that do what the demo tests do (`LIKE_DEMO`) play at their own place and in `full`.
 6. **Every one of a kind is tried, not one of them**: `vehicle/tests/every_unit.rs` pulls each unit out
