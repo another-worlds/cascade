@@ -1,7 +1,7 @@
 # The ore train «Обоз» (Рудный состав)
 
 Status: fourth draft by Claude (the art session), 2026-12-25. Alex did not take the first one: it lacked the look of science
-fiction. About the second one he said: «сам обоз мне тоже нравится», and later: «Убери, пожалуйста, крылья у него наверху» and «козырек убери». Both are gone, the cab is new, he has not seen it yet. The name was a proposal, he uses it himself. A drawing, samples and
+fiction. About the second one he said: «сам обоз мне тоже нравится», and later: «Убери, пожалуйста, крылья у него наверху» and «козырек убери». Both are gone. The cab is the one of [the long train](haul.md), whose form he took at 23:32. The name was a proposal, he uses it himself. A drawing, samples and
 pictures; nothing in the game follows from it yet. Its variant for long hauls, with a room to live in: [haul.md](haul.md). Part of [the Moon by its demand](README.md); why it looks so: [form.md](form.md).
 
 ---

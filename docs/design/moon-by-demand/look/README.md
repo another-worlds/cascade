@@ -25,6 +25,7 @@ Both trains are shown in the new quality ([form.md](../form.md#качество-
 | [post-home.jpg](post-home.jpg) | its room: the driver on his break |
 | [post-table.jpg](post-table.jpg) | the same minute through his eyes |
 | [post-bridge.jpg](post-bridge.jpg) | its cab from between the chairs |
+| [shapes-nose.jpg](shapes-nose.jpg) | the head as a black shape: with the visor and now |
 | [browser-room.jpg](browser-room.jpg) | the lightened room in a plain browser, by [bench/](../bench/index.html) |
 | [study-long.jpg](study-long.jpg) | its head alone, on a grey floor, with its marks |
 | [study-ox.jpg](study-ox.jpg) | the «Вол» of the game with our marks laid over it |

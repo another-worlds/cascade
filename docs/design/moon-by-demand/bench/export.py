@@ -4,7 +4,7 @@
 
 SCRIPTS: the folder of parts.py. WHAT: head (the long head with its room and two people), shell (the head from outside), car.
 HARD, SOFT: which share of the triangles stays on hard parts and on cloth and skin. The levels of form.md:
-near head 2 .34 .12 | mid shell 1 .25 .10 | far shell 0 .035 .01 | car-near car 2 .25 .15 | car-mid car 1 .4 .2 | car-far car 0 .08 .05 | full head 2 1 1
+near head 2 .15 .06 (cloth and skin by FINE) | mid shell 1 .25 .10 | far shell 0 .035 .01 | car-near car 2 .25 .15 | car-mid car 1 .4 .2 | car-far car 0 .08 .05 | full head 2 1 1
 """
 import json
 import math

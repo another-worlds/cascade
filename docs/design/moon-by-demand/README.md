@@ -9,9 +9,10 @@ real demand; he has not read this page. Nothing is built in the game. The brief 
 | this page | the demand of the district and what comes out of it for the four families |
 | [road.md](road.md) | the first family: the ore road and the post «17», sixth draft |
 | [train.md](train.md) | the second family: the ore train «Обоз», Alex likes it; the visor is off, the cab is new |
-| [haul.md](haul.md) | the long «Обоз»: the same train with a room to live in, and the driver's break in it; the first thing raised to the quality of a game |
+| [haul.md](haul.md) | the long «Обоз»: the same train with a room to live in, and the driver's break in it; Alex took its form |
 | [gorn.md](gorn.md) | the third family: the receiving yard of «Горн», where slag becomes tiles for the roads, first draft |
 | [marks.md](marks.md) | marks by danger and need, screens that work, the modules by X-ray and taken apart |
+| [method.md](method.md) | how the «Обоз» was made, step by step, for a session that was not there: the silhouette, what is worth its triangles, the budget, the check before showing |
 | [form.md](form.md) | what makes a thing science fiction: eight marks, the test by a black shape, the quality one can play in and what a browser carries, what stands far away |
 | [look/](look/README.md) | our own draft pictures |
 
@@ -121,8 +122,8 @@ data that [make_body.py](make_body.py) reads; [bench/](bench/README.md) carries 
 1. Рудная дорога и пост «17»: вид Лёше нравится, шестой черновик он посмотрел, замечаний к нему не было.
 2. Рудный состав «Обоз»: вид Лёше нравится.
 3. Дальний «Обоз» с жилой секцией, разметка, экраны и рентген модулей: Лёша попросил убрать крылья и козырёк, поднять качество и
-   полигоны, убрать текстуры. Сделано на нём одном, [по этим правилам](form.md#качество-чтобы-в-это-можно-было-играть), ждёт взгляда.
-4. Если уровень принят: так же пост «17», двор «Горна» и звенья состава.
+   полигоны, убрать текстуры. Лёша принял форму в 23:32, основной стала облегчённая версия. [Способ](method.md) берём на вооружение.
+4. Тем же способом пост «17», двор «Горна» и звенья состава, у каждого своя конструкция.
 5. Приёмный двор «Горна» с литьём плит: первый черновик, ждёт взгляда.
 6. Автомат, потом винтовка.
 
