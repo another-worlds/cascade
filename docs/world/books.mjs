@@ -14,7 +14,7 @@ if (src !== snk) throw new Error(`mass ${src} ${snk}`);
 const dug = w.d.places.flatMap(p => (p.lines || []).filter(l => !Object.keys(l.in || {}).length).map(l => ({ at: p.name, out: Object.keys(l.out)[0], id: l.id })));
 const paid = Object.entries(w.paid).map(([k, v]) => { const [a, b] = k.split('>'); return { a, b, v: v / DAYS }; }).filter(x => x.v && x.a !== x.b), ext = 'внешний рынок';
 const inn = paid.filter(x => x.a === ext).sort((a, b) => b.v - a.v), out = paid.filter(x => x.b === ext).sort((a, b) => b.v - a.v), sum = r => r.reduce((a, x) => a + x.v, 0), keep = Object.entries(w.money).filter(([k, v]) => k !== ext && Math.abs(v) > 1e4).sort((a, b) => b[1] - a[1]);
-const power = w.d.places.filter(p => p.power).map(p => { const cap = (p.power.gens || []).reduce((a, g) => a + g.mw, 0), r = w.day.map(d => d.mw[p.id]).filter(Boolean), mean = i => r.reduce((a, x) => a + x[i], 0) / (r.length || 1); return { p, cap, ask: mean(0), got: mean(1), min: Math.min(...r.map(x => x[0] ? x[1] / x[0] : 1)) }; });
+const power = w.d.places.filter(p => p.power).map(p => { const cap = (p.power.gens || []).reduce((a, g) => a + g.mw, 0), r = w.day.map(d => d.mw[p.id]).filter(Boolean), mean = i => r.reduce((a, x) => a + x[i], 0) / (r.length || 1); return { p, cap, ask: SP.power_ask[p.id] ?? mean(0), got: mean(1), min: Math.min(...r.map(x => x[2])) }; });
 fs.writeFileSync(here('books.md'), `# Откуда берутся и куда уходят вес, ток и деньги
 
 Статус: **v3, 25 декабря 2026.** Собрано \`books.mjs\` из мира 9 за ${DAYS} суток, руками не править. Правило проекта: вес и деньги не появляются и не

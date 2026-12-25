@@ -360,11 +360,11 @@
 <text x="960.0" y="154.0" font-size="14" fill="#1b2733" font-weight="700">Приходит</text>
 <text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">вода 0,4 т, еда 0,1 т</text>
 <text x="960.0" y="176.0" font-size="14" fill="#1b2733" font-weight="700">Уходит</text>
-<text x="1052.0" y="176.0" font-size="14" fill="#5b6b7a">железная руда 333 т</text>
+<text x="1052.0" y="176.0" font-size="14" fill="#5b6b7a">железная руда 346 т</text>
 <text x="960.0" y="198.0" font-size="14" fill="#1b2733" font-weight="700">Машин</text>
-<text x="1052.0" y="198.0" font-size="14" fill="#5b6b7a">24: одна в 1,0 ч</text>
+<text x="1052.0" y="198.0" font-size="14" fill="#5b6b7a">25: одна в 1,0 ч</text>
 <text x="960.0" y="220.0" font-size="14" fill="#1b2733" font-weight="700">Работает</text>
-<text x="1052.0" y="220.0" font-size="14" fill="#5b6b7a">«Забой каторги» 55 %</text>
+<text x="1052.0" y="220.0" font-size="14" fill="#5b6b7a">«Забой каторги» 57 %</text>
 <text x="960.0" y="254.0" font-size="18" fill="#1b2733" font-weight="700">Без чего встанет раньше</text>
 <text x="960.0" y="278.0" font-size="14" fill="#1b2733" font-weight="700">вода</text>
 <text x="1110.0" y="278.0" font-size="14" fill="#5b6b7a">запас на 10 суток</text>
@@ -372,62 +372,66 @@
 <text x="1110.0" y="300.0" font-size="14" fill="#5b6b7a">запас на 16 суток</text>
 <text x="960.0" y="334.0" font-size="18" fill="#1b2733" font-weight="700">Кто заметит, если место встанет</text>
 <text x="960.0" y="358.0" font-size="14" fill="#1b2733" font-weight="700">Горн: железная руда</text>
-<text x="1210.0" y="358.0" font-size="14" fill="#5b6b7a">20 % приходит отсюда, своего запаса на 7 ч</text>
+<text x="1210.0" y="358.0" font-size="14" fill="#5b6b7a">21 % приходит отсюда, своего запаса на 5 ч</text>
 <text x="960.0" y="392.0" font-size="18" fill="#1b2733" font-weight="700">Что было за шестьдесят суток</text>
-<text x="960.0" y="416.0" font-size="14" fill="#1b2733">работа через силу 3</text>
-<text x="960.0" y="449.0" font-size="18" fill="#1b2733" font-weight="700">Кто здесь по именам</text>
-<text x="960.0" y="473.0" font-size="14" fill="#b4561f" font-weight="700">1</text>
-<text x="984.0" y="473.0" font-size="13.5" fill="#1b2733" font-weight="700">Отто Крамм</text>
-<text x="1077.0" y="473.0" font-size="12.5" fill="#5b6b7a">проходная</text>
-<text x="960.0" y="492.0" font-size="14" fill="#b4561f" font-weight="700">2</text>
-<text x="984.0" y="492.0" font-size="13.5" fill="#1b2733" font-weight="700">Вышка</text>
-<text x="1035.5" y="492.0" font-size="12.5" fill="#5b6b7a">двор</text>
-<text x="960.0" y="511.0" font-size="14" fill="#b4561f" font-weight="700">3</text>
-<text x="984.0" y="511.0" font-size="13.5" fill="#1b2733" font-weight="700">лейтенант Хольм</text>
-<text x="1118.5" y="511.0" font-size="12.5" fill="#5b6b7a">караульная</text>
-<text x="960.0" y="530.0" font-size="14" fill="#b4561f" font-weight="700">4</text>
-<text x="984.0" y="530.0" font-size="13.5" fill="#1b2733" font-weight="700">Вальтер Рау</text>
-<text x="1085.3" y="530.0" font-size="12.5" fill="#5b6b7a">начальник</text>
-<text x="960.0" y="549.0" font-size="14" fill="#b4561f" font-weight="700">5</text>
-<text x="984.0" y="549.0" font-size="13.5" fill="#1b2733" font-weight="700">капрал Освальд</text>
-<text x="1110.2" y="549.0" font-size="12.5" fill="#5b6b7a">приёмная</text>
-<text x="960.0" y="568.0" font-size="14" fill="#b4561f" font-weight="700">6</text>
-<text x="984.0" y="568.0" font-size="13.5" fill="#1b2733" font-weight="700">дядя Мих</text>
-<text x="1060.4" y="568.0" font-size="12.5" fill="#5b6b7a">столовая</text>
-<text x="960.0" y="587.0" font-size="14" fill="#b4561f" font-weight="700">7</text>
-<text x="984.0" y="587.0" font-size="13.5" fill="#1b2733" font-weight="700">Рыжий Эд</text>
-<text x="1060.4" y="587.0" font-size="12.5" fill="#5b6b7a">столовая</text>
-<text x="960.0" y="606.0" font-size="14" fill="#b4561f" font-weight="700">8</text>
-<text x="984.0" y="606.0" font-size="13.5" fill="#1b2733" font-weight="700">Вера Шип</text>
-<text x="1060.4" y="606.0" font-size="12.5" fill="#5b6b7a">столовая</text>
-<text x="960.0" y="625.0" font-size="14" fill="#b4561f" font-weight="700">9</text>
-<text x="984.0" y="625.0" font-size="13.5" fill="#1b2733" font-weight="700">Профессор</text>
-<text x="1068.7" y="625.0" font-size="12.5" fill="#5b6b7a">столовая</text>
-<text x="1335.0" y="473.0" font-size="14" fill="#b4561f" font-weight="700">10</text>
-<text x="1359.0" y="473.0" font-size="13.5" fill="#1b2733" font-weight="700">Братец Тук</text>
-<text x="1452.0" y="473.0" font-size="12.5" fill="#5b6b7a">столовая</text>
-<text x="1335.0" y="492.0" font-size="14" fill="#b4561f" font-weight="700">11</text>
-<text x="1359.0" y="492.0" font-size="13.5" fill="#1b2733" font-weight="700">Молчун</text>
-<text x="1418.8" y="492.0" font-size="12.5" fill="#5b6b7a">забой</text>
-<text x="1335.0" y="511.0" font-size="14" fill="#b4561f" font-weight="700">12</text>
-<text x="1359.0" y="511.0" font-size="13.5" fill="#1b2733" font-weight="700">Тощий Гай</text>
-<text x="1443.7" y="511.0" font-size="12.5" fill="#5b6b7a">забой</text>
-<text x="1335.0" y="530.0" font-size="14" fill="#b4561f" font-weight="700">13</text>
-<text x="1359.0" y="530.0" font-size="13.5" fill="#1b2733" font-weight="700">Старик Лом</text>
-<text x="1452.0" y="530.0" font-size="12.5" fill="#5b6b7a">душевая и насосная</text>
-<text x="1335.0" y="549.0" font-size="14" fill="#b4561f" font-weight="700">14</text>
-<text x="1359.0" y="549.0" font-size="13.5" fill="#1b2733" font-weight="700">Обход коридора</text>
-<text x="1485.2" y="549.0" font-size="12.5" fill="#5b6b7a">тюремный коридор</text>
-<text x="1335.0" y="568.0" font-size="14" fill="#b4561f" font-weight="700">15</text>
-<text x="1359.0" y="568.0" font-size="13.5" fill="#1b2733" font-weight="700">Обход забоя</text>
-<text x="1460.3" y="568.0" font-size="12.5" fill="#5b6b7a">забой</text>
-<text x="1335.0" y="587.0" font-size="14" fill="#b4561f" font-weight="700">16</text>
-<text x="1359.0" y="587.0" font-size="13.5" fill="#1b2733" font-weight="700">Караул откатки</text>
-<text x="1485.2" y="587.0" font-size="12.5" fill="#5b6b7a">откаточный зал</text>
-<text x="1335.0" y="606.0" font-size="14" fill="#b4561f" font-weight="700">17</text>
-<text x="1359.0" y="606.0" font-size="13.5" fill="#1b2733" font-weight="700">Пост ворот</text>
-<text x="1452.0" y="606.0" font-size="12.5" fill="#5b6b7a">у места «Ворота»</text>
-<text x="1335.0" y="625.0" font-size="14" fill="#b4561f" font-weight="700">18</text>
-<text x="1359.0" y="625.0" font-size="13.5" fill="#1b2733" font-weight="700">Обход двора</text>
-<text x="1460.3" y="625.0" font-size="12.5" fill="#5b6b7a">двор</text>
+<text x="960.0" y="416.0" font-size="14" fill="#1b2733">работа через силу 3, поломка 2</text>
+<text x="960.0" y="437.0" font-size="14" fill="#1b2733" font-weight="700">20-е, 23:45</text>
+<text x="1060.0" y="437.0" font-size="14" fill="#5b6b7a">«Забой каторги», остановка, ошибка смены</text>
+<text x="960.0" y="459.0" font-size="14" fill="#1b2733" font-weight="700">58-е, 03:45</text>
+<text x="1060.0" y="459.0" font-size="14" fill="#5b6b7a">«Забой каторги», остановка, гнали сверх нормы</text>
+<text x="960.0" y="493.0" font-size="18" fill="#1b2733" font-weight="700">Кто здесь по именам</text>
+<text x="960.0" y="517.0" font-size="14" fill="#b4561f" font-weight="700">1</text>
+<text x="984.0" y="517.0" font-size="13.5" fill="#1b2733" font-weight="700">Отто Крамм</text>
+<text x="1077.0" y="517.0" font-size="12.5" fill="#5b6b7a">проходная</text>
+<text x="960.0" y="536.0" font-size="14" fill="#b4561f" font-weight="700">2</text>
+<text x="984.0" y="536.0" font-size="13.5" fill="#1b2733" font-weight="700">Вышка</text>
+<text x="1035.5" y="536.0" font-size="12.5" fill="#5b6b7a">двор</text>
+<text x="960.0" y="555.0" font-size="14" fill="#b4561f" font-weight="700">3</text>
+<text x="984.0" y="555.0" font-size="13.5" fill="#1b2733" font-weight="700">лейтенант Хольм</text>
+<text x="1118.5" y="555.0" font-size="12.5" fill="#5b6b7a">караульная</text>
+<text x="960.0" y="574.0" font-size="14" fill="#b4561f" font-weight="700">4</text>
+<text x="984.0" y="574.0" font-size="13.5" fill="#1b2733" font-weight="700">Вальтер Рау</text>
+<text x="1085.3" y="574.0" font-size="12.5" fill="#5b6b7a">начальник</text>
+<text x="960.0" y="593.0" font-size="14" fill="#b4561f" font-weight="700">5</text>
+<text x="984.0" y="593.0" font-size="13.5" fill="#1b2733" font-weight="700">капрал Освальд</text>
+<text x="1110.2" y="593.0" font-size="12.5" fill="#5b6b7a">приёмная</text>
+<text x="960.0" y="612.0" font-size="14" fill="#b4561f" font-weight="700">6</text>
+<text x="984.0" y="612.0" font-size="13.5" fill="#1b2733" font-weight="700">дядя Мих</text>
+<text x="1060.4" y="612.0" font-size="12.5" fill="#5b6b7a">столовая</text>
+<text x="960.0" y="631.0" font-size="14" fill="#b4561f" font-weight="700">7</text>
+<text x="984.0" y="631.0" font-size="13.5" fill="#1b2733" font-weight="700">Рыжий Эд</text>
+<text x="1060.4" y="631.0" font-size="12.5" fill="#5b6b7a">столовая</text>
+<text x="960.0" y="650.0" font-size="14" fill="#b4561f" font-weight="700">8</text>
+<text x="984.0" y="650.0" font-size="13.5" fill="#1b2733" font-weight="700">Вера Шип</text>
+<text x="1060.4" y="650.0" font-size="12.5" fill="#5b6b7a">столовая</text>
+<text x="960.0" y="669.0" font-size="14" fill="#b4561f" font-weight="700">9</text>
+<text x="984.0" y="669.0" font-size="13.5" fill="#1b2733" font-weight="700">Профессор</text>
+<text x="1068.7" y="669.0" font-size="12.5" fill="#5b6b7a">столовая</text>
+<text x="1335.0" y="517.0" font-size="14" fill="#b4561f" font-weight="700">10</text>
+<text x="1359.0" y="517.0" font-size="13.5" fill="#1b2733" font-weight="700">Братец Тук</text>
+<text x="1452.0" y="517.0" font-size="12.5" fill="#5b6b7a">столовая</text>
+<text x="1335.0" y="536.0" font-size="14" fill="#b4561f" font-weight="700">11</text>
+<text x="1359.0" y="536.0" font-size="13.5" fill="#1b2733" font-weight="700">Молчун</text>
+<text x="1418.8" y="536.0" font-size="12.5" fill="#5b6b7a">забой</text>
+<text x="1335.0" y="555.0" font-size="14" fill="#b4561f" font-weight="700">12</text>
+<text x="1359.0" y="555.0" font-size="13.5" fill="#1b2733" font-weight="700">Тощий Гай</text>
+<text x="1443.7" y="555.0" font-size="12.5" fill="#5b6b7a">забой</text>
+<text x="1335.0" y="574.0" font-size="14" fill="#b4561f" font-weight="700">13</text>
+<text x="1359.0" y="574.0" font-size="13.5" fill="#1b2733" font-weight="700">Старик Лом</text>
+<text x="1452.0" y="574.0" font-size="12.5" fill="#5b6b7a">душевая и насосная</text>
+<text x="1335.0" y="593.0" font-size="14" fill="#b4561f" font-weight="700">14</text>
+<text x="1359.0" y="593.0" font-size="13.5" fill="#1b2733" font-weight="700">Обход коридора</text>
+<text x="1485.2" y="593.0" font-size="12.5" fill="#5b6b7a">тюремный коридор</text>
+<text x="1335.0" y="612.0" font-size="14" fill="#b4561f" font-weight="700">15</text>
+<text x="1359.0" y="612.0" font-size="13.5" fill="#1b2733" font-weight="700">Обход забоя</text>
+<text x="1460.3" y="612.0" font-size="12.5" fill="#5b6b7a">забой</text>
+<text x="1335.0" y="631.0" font-size="14" fill="#b4561f" font-weight="700">16</text>
+<text x="1359.0" y="631.0" font-size="13.5" fill="#1b2733" font-weight="700">Караул откатки</text>
+<text x="1485.2" y="631.0" font-size="12.5" fill="#5b6b7a">откаточный зал</text>
+<text x="1335.0" y="650.0" font-size="14" fill="#b4561f" font-weight="700">17</text>
+<text x="1359.0" y="650.0" font-size="13.5" fill="#1b2733" font-weight="700">Пост ворот</text>
+<text x="1452.0" y="650.0" font-size="12.5" fill="#5b6b7a">у места «Ворота»</text>
+<text x="1335.0" y="669.0" font-size="14" fill="#b4561f" font-weight="700">18</text>
+<text x="1359.0" y="669.0" font-size="13.5" fill="#1b2733" font-weight="700">Обход двора</text>
+<text x="1460.3" y="669.0" font-size="12.5" fill="#5b6b7a">двор</text>
 </svg>

@@ -19,7 +19,7 @@ function live({ seed = 1, hazards = true, shock = null }) {
   const w = new World(read(), { seed, hazards, shocks: shock ? [shock] : [] }).warm(WARM).run(DAYS), L = w.ledger();
   const busy = {}; for (const v of w.ships) { const b = busy[v.f.id] ??= { n: 0, busy: 0, all: 0, trips: 0, wait: 0 }; b.n++; b.busy += v.busy; b.all += v.busy + v.idle; b.trips += v.trips; b.wait += v.wait || 0; }
   return { gap: L.gap, waste: L.waste, moneySum: L.money, day: w.day, events: w.events, busy, turn: w.turn, led: w.led, flow: w.flow, money: w.money, raids: w.raids,
-    power: Object.fromEntries(Object.values(w.P).filter(p => p.gens.length).map(p => [p.id, Math.max(...w.day.map(d => d.mw[p.id][0] / d.mw[p.id][1]))])) };
+    power: Object.fromEntries(Object.values(w.P).filter(p => p.gens.length).map(p => [p.id, Math.max(...w.day.map(d => d.mw[p.id][2] < 1 ? 1 / d.mw[p.id][2] : d.mw[p.id][0] / d.mw[p.id][1]))])) };
 }
 if (process.send) process.on('message', job => { process.send(live(job), () => process.disconnect()); });
 else {

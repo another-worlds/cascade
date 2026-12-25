@@ -188,12 +188,12 @@ export class World {
       l.sum = (l.sum || 0) + o; l.avg = (l.avg ?? 1) * (1 - h / 24) + l.did * h / 24;
       const k = `stop:${s.id}:${l.id}`, isOpen = this.open.has(k);
       if (!isOpen && l.avg < 0.35 && lack && lack !== 'full') this.say('линия встала', s.id, `${s.name}: «${l.name}» стоит, нет: ${this.goods[lack].name}`, { key: k, good: lack, cause: this.open.get(`low:${s.id}:${lack}`) || this.why(s, lack), people: s.people, data: { line: l.id } });
-      else if (!isOpen && l.avg < 0.35 && !lack && pw < 0.5) this.say('линия встала', s.id, `${s.name}: «${l.name}» стоит, нет тока`, { key: k, cause: this.cutOf(s), people: s.people, data: { line: l.id } });
-      else if (isOpen && l.ok && l.avg > 0.6) this.close(k, 'линия пошла', s.id, `${s.name}: «${l.name}» снова в работе`);
+      else if (!isOpen && l.avg < 0.35 && !lack && pw < 0.5 && l.run > 0.5 && (l.can ?? 1) > 0.5) this.say('линия встала', s.id, `${s.name}: «${l.name}» стоит, нет тока`, { key: k, cause: this.cutOf(s), people: s.people, data: { line: l.id } });
+      else if (isOpen && l.ok && (l.avg > 0.6 || (pw > 0.9 && this.events[this.open.get(k) - 1]?.text.endsWith('нет тока')))) this.close(k, 'линия пошла', s.id, `${s.name}: «${l.name}» снова в работе`);
       if (this.hazards && l.hazard !== 0) { const p = R.hazard_day * (l.hazard ?? 1) * day * (l.run > 1.05 ? R.push_risk : 1); if (this.r() < p) this.broke(s, l, l.run > 1.05 ? 'гнали сверх нормы' : R.accidents[Math.floor(this.r() * R.accidents.length)]); }
     }
     if (onNet) grid.by[0] += house; else if (s.power.grid) { let have = mw - asked; grid.by.forEach((q, i) => { asked += q; grid.f[i] = clamp(have / Math.max(1, q), 0, 1); have = Math.max(0, have - q); grid.by[i] = 0; }); grid.mw = mw; } // shed 0 is cut last (people, water, food), 3 first
-    s.mw = mw; s.asked = asked;
+    s.mw = mw; s.asked = asked; { const q = s.meter ??= [0, 0, 1]; q[0]++; q[1] += asked; if (asked > 0) q[2] = Math.min(q[2], mw / asked); } // the meter of the day: steps, what was asked, the worst share given
     if (asked > mw * 1.001 && !this.open.has(dark)) this.say('ток режут', s.id, `${s.name}: нужно ${Math.round(asked)} МВт, есть ${Math.round(mw)}`, { key: dark, people: s.people, cause: s.gens.map(g => this.open.get(`gen:${s.id}:${g.id}`)).find(Boolean) || this.why(s, s.gens[0]?.fuel) });
     else if (asked < mw * 0.98) this.close(dark, 'ток есть', s.id, `${s.name}: тока снова хватает`);
     if (s.yard && s.stock.hull >= s.yard.launch_t * T) { const kg = s.yard.launch_t * T; s.stock.hull -= kg; led.exported.hull += kg; this.pay('внешний рынок', s.id, kg / T * this.goods.hull.base); this.say('спуск', s.id, `${s.name}: со стапеля сошёл новый гигант, ${s.yard.launch_t.toLocaleString('ru')} т`, { people: s.people }); }
@@ -388,7 +388,7 @@ export class World {
     const all = Object.values(this.P).filter(p => !p.outside), n = all.reduce((a, p) => a + p.people, 0);
     for (const who of ['перевозчики', 'казна']) { const m = Math.trunc(this.money[who] * 0.1); if (m === 0) continue; let left = m; all.forEach((p, i) => { const x = i === all.length - 1 ? left : Math.trunc(m * p.people / n); left -= x; this.pay(who, p.id, x); }); }
     const row = { day: Math.round(this.t / 24), stock: {}, price: {}, money: { ...this.money }, trips: { ...this.trips }, mw: {}, run: {} };
-    for (const p of all) { row.strain ??= {}; if (p.strain > 0) row.strain[p.id] = +p.strain.toFixed(2); row.stock[p.id] = {}; row.price[p.id] = {}; for (const g of this.G) if (p.cap[g]) { row.stock[p.id][g] = p.stock[g]; row.price[p.id][g] = Math.round(p.price[g]); } row.mw[p.id] = [Math.round(p.asked), Math.round(p.mw)]; for (const l of p.lines) row.run[`${p.id}.${l.id}`] = +(l.avg ?? 0).toFixed(2); }
+    for (const p of all) { row.strain ??= {}; if (p.strain > 0) row.strain[p.id] = +p.strain.toFixed(2); row.stock[p.id] = {}; row.price[p.id] = {}; for (const g of this.G) if (p.cap[g]) { row.stock[p.id][g] = p.stock[g]; row.price[p.id][g] = Math.round(p.price[g]); } { const q = p.meter || [1, 0, 1]; row.mw[p.id] = [Math.round(q[1] / q[0]), Math.round(p.mw), +Math.min(1, q[2]).toFixed(3)]; p.meter = null; } for (const l of p.lines) row.run[`${p.id}.${l.id}`] = +(l.avg ?? 0).toFixed(2); }
     this.day.push(row);
   }
   /** Live for some days first, then call the moment day 0 and open the books anew. */
