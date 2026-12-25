@@ -21,7 +21,7 @@ export const WAYS = {
 /** The push of the riding room (sheet 10 of the slit): the pallet out from under its roof. */
 export const PUSH = {v: 1.5, a: 0.4};
 export const MACHINE = {
-  rail: {y: 21, h: 1.2}, heavy: {span: 58, gauge: 14, girder: 3.2, trolley: [13.5, 21], masts: {x: 5.75, z: 8.6}, sections: 4, retracted: 6.2, cap: 90, own: 110, home: -44},
-  light: {gauge: 4.4, girder: 2.4, mast: 5.6, cap: 20, own: 38, arm: 3.2, home: 88}, margin: 2, gaps: [24, 14, 6, 1.5], hard: 1.2, battery: 40,
+  rail: {y: 21, h: 1.2}, heavy: {span: 58, gauge: 14, girder: 3.2, trolley: [13.5, 21], masts: {x: 4.4, z: 10, pocket: 0.52}, sections: 4, retracted: 6.2, cap: 90, own: 110, home: -44},
+  light: {gauge: 4.4, girder: 2.4, mast: 5.6, cap: 20, own: 38, arm: 3.2, home: 88}, margin: 2, gaps: [24, 14, 7, 1.5], hard: 1.2, battery: 40,
 };
 export const CELL = {w: 21, h: 12.5, deep: 34, rail: 10.4, girder: 0.9, mast: 1.1, cap: 4, reach: [8.6, 14.5]};

@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1640" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Кто ведёт: машина, рука или руль</title>
+<defs><marker id="aink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2329"/></marker><marker id="aship" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2f6db3"/></marker><marker id="acargo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c77700"/></marker><marker id="apeople" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2e7d4f"/></marker><marker id="ared" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c23b2b"/></marker><marker id="anode" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7a4fb5"/></marker><marker id="adim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6b7178"/></marker><pattern id="rock" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><rect width="16" height="16" fill="#d9d3c6"/><path d="M0 0V16" stroke="#c6beae" stroke-width="2.4"/></pattern><linearGradient id="haze" x1="0" x2="1"><stop offset="0" stop-color="#2f6db3" stop-opacity=".05"/><stop offset="1" stop-color="#2f6db3" stop-opacity=".34"/></linearGradient></defs>
+<rect width="1800" height="1640" fill="#f6f4ef"/>
+<text x="48" y="62" font-size="38" fill="#1d2329" font-weight="700">6. Кто ведёт: машина, рука или руль</text>
+<text x="48" y="98" font-size="22" fill="#6b7178">По залу всё везёт машина. Человеку остаётся то, что интересно делать руками.</text>
+<text x="54" y="170" font-size="20" fill="#1d2329" font-weight="700">Что</text>
+<text x="396" y="170" font-size="20" fill="#1d2329" font-weight="700">Кто везёт</text>
+<text x="746" y="170" font-size="20" fill="#1d2329" font-weight="700">Что делает игрок</text>
+<text x="1256" y="170" font-size="20" fill="#1d2329" font-weight="700">Почему так</text>
+<rect x="48" y="185" width="1704" height="46" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<text x="54" y="216" font-size="20" fill="#1d2329" font-weight="700">Корабль в зале</text>
+<text x="396" y="216" font-size="20" fill="#1d2329">тяжёлый мост, по кнопке</text>
+<text x="746" y="216" font-size="20" fill="#1d2329">выбирает место, идёт рядом, может остановить</text>
+<text x="1256" y="216" font-size="20" fill="#1d2329">вести его 97 секунд скучно, смотреть нет</text>
+<text x="54" y="262" font-size="20" fill="#1d2329" font-weight="700">«Сурок» по залу</text>
+<text x="396" y="262" font-size="20" fill="#1d2329">лёгкий мост, лоток, по кнопке</text>
+<text x="746" y="262" font-size="20" fill="#1d2329">идёт рядом или сидит в кабине</text>
+<text x="1256" y="262" font-size="20" fill="#1d2329">пол свободен, на него никто не наедет</text>
+<rect x="48" y="277" width="1704" height="46" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<text x="54" y="308" font-size="20" fill="#2e7d4f" font-weight="700">«Сурок» в трюм и из трюма</text>
+<text x="396" y="308" font-size="20" fill="#2e7d4f">сам игрок, за рулём</text>
+<text x="746" y="308" font-size="20" fill="#2e7d4f">съезжает с лотка на рампу и паркуется</text>
+<text x="1256" y="308" font-size="20" fill="#1d2329">под крышу корабля мост не достаёт</text>
+<text x="54" y="354" font-size="20" fill="#2e7d4f" font-weight="700">«Сурок» своим ходом по залу</text>
+<text x="396" y="354" font-size="20" fill="#2e7d4f">игрок, если хочет</text>
+<text x="746" y="354" font-size="20" fill="#2e7d4f">едет по белой дорожке</text>
+<text x="1256" y="354" font-size="20" fill="#1d2329">это весело, запрещать незачем</text>
+<rect x="48" y="369" width="1704" height="46" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<text x="54" y="400" font-size="20" fill="#1d2329" font-weight="700">Модуль двигателя</text>
+<text x="396" y="400" font-size="20" fill="#1d2329">лёгкий мост, рукой</text>
+<text x="746" y="400" font-size="20" fill="#1d2329">отвернул шпильки, взялся за скобу, повёл сам</text>
+<text x="1256" y="400" font-size="20" fill="#1d2329">точность и вес в руках: это и есть работа</text>
+<text x="54" y="446" font-size="20" fill="#1d2329" font-weight="700">Ящики, до двух</text>
+<text x="396" y="446" font-size="20" fill="#1d2329">руки, скоро тележка</text>
+<text x="746" y="446" font-size="20" fill="#1d2329">несёт сам</text>
+<text x="1256" y="446" font-size="20" fill="#1d2329">быстрее, чем звать мост</text>
+<rect x="48" y="461" width="1704" height="46" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<text x="54" y="492" font-size="20" fill="#1d2329" font-weight="700">Ящики стопкой</text>
+<text x="396" y="492" font-size="20" fill="#1d2329">лёгкий мост</text>
+<text x="746" y="492" font-size="20" fill="#1d2329">ведёт с пульта, как кран сейчас</text>
+<text x="1256" y="492" font-size="20" fill="#1d2329">уже есть в игре</text>
+<text x="54" y="538" font-size="20" fill="#1d2329" font-weight="700">Полёт в зале</text>
+<text x="396" y="538" font-size="20" fill="#c23b2b">никто</text>
+<text x="746" y="538" font-size="20" fill="#c23b2b">двигатели не запустятся</text>
+<text x="1256" y="538" font-size="20" fill="#c23b2b">корабль здесь не летает никогда</text>
+<text x="48" y="640" font-size="26" fill="#1d2329" font-weight="700">Своим ходом, по желанию: где можно</text>
+<rect x="48" y="668" width="788.4" height="313.2" fill="#fffaf0" stroke="#1d2329" stroke-width="3"/>
+<rect x="412.7" y="806.8" width="105.8" height="174.4" fill="#eef4fa" stroke="#2f6db3" stroke-width="1.5"/>
+<rect x="334.2" y="863.5" width="57.2" height="100.4" fill="none" stroke="#aeb4b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="269.4" y="863.5" width="57.2" height="100.4" fill="none" stroke="#aeb4b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="204.6" y="863.5" width="57.2" height="100.4" fill="none" stroke="#aeb4b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="139.8" y="863.5" width="57.2" height="100.4" fill="none" stroke="#aeb4b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="75" y="863.5" width="57.2" height="100.4" fill="none" stroke="#aeb4b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="636.6" y="668" width="124.2" height="24.8" fill="#dcebdf" stroke="none" stroke-width="1.5"/>
+<rect x="723" y="900.2" width="113.4" height="81" fill="#dcebdf" stroke="none" stroke-width="1.5"/>
+<rect x="555.6" y="948.8" width="64.8" height="32.4" fill="#dcebdf" stroke="none" stroke-width="1.5"/>
+<rect x="204.6" y="965" width="32.4" height="16.2" fill="#dcebdf" stroke="none" stroke-width="1.5"/>
+<polyline points="801.3,824.6 774.3,744.7 663.6,744.7" fill="none" stroke="#fff" stroke-width="20" stroke-linejoin="round"/>
+<polyline points="801.3,824.6 774.3,744.7 663.6,744.7" fill="none" stroke="#2e7d4f" stroke-width="4" stroke-dasharray="10 7" stroke-linejoin="round" marker-end="url(#apeople)"/>
+<polyline points="652.8,733.9 474.6,733.9 466,797.6" fill="none" stroke="#2e7d4f" stroke-width="4" stroke-dasharray="10 7" stroke-linejoin="round" marker-end="url(#apeople)"/>
+<rect x="618.8" y="762.5" width="57.2" height="113.4" fill="none" stroke="#2f6db3" stroke-width="3"/>
+<polygon points="647.4,867.8 640.8,852.2 639.8,824.1 622,803.6 622,784.2 637.2,786.2 638.8,770.6 656,770.6 657.6,786.2 672.8,784.2 672.8,803.6 655,824.1 654,852.2" fill="#2f6db3" stroke="#fff" stroke-width="1" opacity="1" stroke-linejoin="round"/>
+<rect x="771.6" y="808.4" width="59.4" height="32.4" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="80.4" y="711.2" font-size="20" fill="#2e7d4f" font-weight="700">белая дорожка: от плиты</text>
+<text x="80.4" y="737.6" font-size="20" fill="#2e7d4f" font-weight="700">до рампы, где бы корабль</text>
+<text x="80.4" y="764" font-size="20" fill="#2e7d4f" font-weight="700">ни стоял</text>
+<text x="80.4" y="808.4" font-size="20" fill="#2e7d4f">зелёным: места людей</text>
+<text x="880" y="690" font-size="21" fill="#1d2329">Обычно «Сурка» несёт лоток. Кто хочет порулить, едет по</text>
+<text x="880" y="717.7" font-size="21" fill="#1d2329">дорожке, кроме одного случая: мост везёт груз, и его рамка</text>
+<text x="880" y="745.4" font-size="21" fill="#1d2329">легла на неё. Тогда у плиты красный, ждать до полутора минут.</text>
+<text x="880" y="773.2" font-size="21" fill="#1d2329"></text>
+<text x="880" y="800.9" font-size="21" fill="#1d2329">Мост в свою очередь ждёт машину: пока на пути человек</text>
+<text x="880" y="828.6" font-size="21" fill="#1d2329">или колёса, он стоит и показывает рамку.</text>
+<text x="880" y="856.3" font-size="21" fill="#1d2329"></text>
+<text x="880" y="884" font-size="21" fill="#1d2329">Рука у груза. Мост чувствует, что за скобу взялись, и едет</text>
+<text x="880" y="911.8" font-size="21" fill="#1d2329">шагом туда, куда её тянут. Отпустил, он встал. Так ставят</text>
+<text x="880" y="939.5" font-size="21" fill="#1d2329">тяжёлые детали на сборке автомобилей: вес держит машина,</text>
+<text x="880" y="967.2" font-size="21" fill="#1d2329">а ведёт человек (ПВ-077).</text>
+<text x="48" y="1040" font-size="26" fill="#1d2329" font-weight="700">Метки машины, по правилам листа 13 щели</text>
+<text x="54" y="1080" font-size="20" fill="#1d2329" font-weight="700"></text>
+<text x="126" y="1080" font-size="20" fill="#1d2329" font-weight="700">Что нарисовано</text>
+<text x="646" y="1080" font-size="20" fill="#1d2329" font-weight="700">Когда нужна</text>
+<text x="966" y="1080" font-size="20" fill="#1d2329" font-weight="700">Кто читает</text>
+<text x="1246" y="1080" font-size="20" fill="#1d2329" font-weight="700">Что он сделает</text>
+<rect x="48" y="1090" width="1704" height="42" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<text x="54" y="1118" font-size="18.5" fill="#c23b2b" font-weight="700">П1</text>
+<text x="126" y="1118" font-size="18.5" fill="#1d2329">красная рамка света, едет вместе с грузом</text>
+<text x="646" y="1118" font-size="18.5" fill="#1d2329">груз едет</text>
+<text x="966" y="1118" font-size="18.5" fill="#1d2329">любой в зале</text>
+<text x="1246" y="1118" font-size="18.5" fill="#1d2329">не заходит в рамку</text>
+<text x="54" y="1160" font-size="18.5" fill="#c23b2b" font-weight="700">П2</text>
+<text x="126" y="1160" font-size="18.5" fill="#1d2329">янтарные стрелки по полу</text>
+<text x="646" y="1160" font-size="18.5" fill="#1d2329">мост собрался ехать</text>
+<text x="966" y="1160" font-size="18.5" fill="#1d2329">любой в зале</text>
+<text x="1246" y="1160" font-size="18.5" fill="#1d2329">видит, куда поедет, и уходит</text>
+<rect x="48" y="1174" width="1704" height="42" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<text x="54" y="1202" font-size="18.5" fill="#c23b2b" font-weight="700">П3</text>
+<text x="126" y="1202" font-size="18.5" fill="#1d2329">огонь на лапе: зелёный закрыт, янтарный нет</text>
+<text x="646" y="1202" font-size="18.5" fill="#1d2329">мост взял паллету</text>
+<text x="966" y="1202" font-size="18.5" fill="#1d2329">пилот с пультом</text>
+<text x="1246" y="1202" font-size="18.5" fill="#1d2329">ждёт четыре зелёных, потом подъём</text>
+<text x="54" y="1244" font-size="18.5" fill="#c23b2b" font-weight="700">П4</text>
+<text x="126" y="1244" font-size="18.5" fill="#1d2329">жёлтые усы вокруг крышки</text>
+<text x="646" y="1244" font-size="18.5" fill="#1d2329">ставят ящики</text>
+<text x="966" y="1244" font-size="18.5" fill="#1d2329">грузчик</text>
+<text x="1246" y="1244" font-size="18.5" fill="#1d2329">не ставит на гнездо</text>
+<rect x="48" y="1258" width="1704" height="42" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<text x="54" y="1286" font-size="18.5" fill="#c23b2b" font-weight="700">П5</text>
+<text x="126" y="1286" font-size="18.5" fill="#1d2329">ТЯЖЁЛЫЙ · 90 Т, ЛЁГКИЙ · 20 Т</text>
+<text x="646" y="1286" font-size="18.5" fill="#1d2329">выбирают мост</text>
+<text x="966" y="1286" font-size="18.5" fill="#1d2329">пилот</text>
+<text x="1246" y="1286" font-size="18.5" fill="#1d2329">не просит лёгкий поднять корабль</text>
+<text x="54" y="1328" font-size="18.5" fill="#c23b2b" font-weight="700">П6</text>
+<text x="126" y="1328" font-size="18.5" fill="#1d2329">числа через 10 м</text>
+<text x="646" y="1328" font-size="18.5" fill="#1d2329">зовут мост голосом</text>
+<text x="966" y="1328" font-size="18.5" fill="#1d2329">пилот, мастер</text>
+<text x="1246" y="1328" font-size="18.5" fill="#1d2329">называет метр</text>
+<rect x="48" y="1342" width="1704" height="42" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<text x="54" y="1370" font-size="18.5" fill="#c23b2b" font-weight="700">П7</text>
+<text x="126" y="1370" font-size="18.5" fill="#1d2329">полосатый борт, красные стопоры</text>
+<text x="646" y="1370" font-size="18.5" fill="#1d2329">машина заезжает на лоток</text>
+<text x="966" y="1370" font-size="18.5" fill="#1d2329">водитель</text>
+<text x="1246" y="1370" font-size="18.5" fill="#1d2329">встаёт колёсами на полосы</text>
+<text x="54" y="1412" font-size="18.5" fill="#c23b2b" font-weight="700">П8</text>
+<text x="126" y="1412" font-size="18.5" fill="#1d2329">белая дорожка от плиты до рампы</text>
+<text x="646" y="1412" font-size="18.5" fill="#1d2329">едут своим ходом</text>
+<text x="966" y="1412" font-size="18.5" fill="#1d2329">водитель и пешеход</text>
+<text x="1246" y="1412" font-size="18.5" fill="#1d2329">один едет, другой не стоит</text>
+<rect x="48" y="1426" width="1704" height="42" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<text x="54" y="1454" font-size="18.5" fill="#c23b2b" font-weight="700">П9</text>
+<text x="126" y="1454" font-size="18.5" fill="#1d2329">зелёная скоба на кисти</text>
+<text x="646" y="1454" font-size="18.5" fill="#1d2329">рука взялась за скобу</text>
+<text x="966" y="1454" font-size="18.5" fill="#1d2329">мастер</text>
+<text x="1246" y="1454" font-size="18.5" fill="#1d2329">ведёт груз рукой, мост идёт шагом</text>
+<text x="48" y="1530" font-size="21" fill="#6b7178">Рамка света нужна и в тёмном ущелье, и в светлой щели: она горит сама и едет вместе с грузом. Настоящие краны рисуют такую же красную черту на полу.</text>
+<text x="48" y="1557.7" font-size="21" fill="#6b7178">Цепочка целиком: мачта, горловина, толкатель, тяжёлый мост, поле. Груз: плита, лёгкий мост или колёса, рампа. Нигде груз не переставляют на пол без замков.</text>
+</svg>

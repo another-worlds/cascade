@@ -52,6 +52,7 @@ tech (техника), process (процесс).
 
 | ID | Document | What it answers | Domain |
 | --- | --- | --- | --- |
+| ПВ-077 | [2026-12-25-moving-things-in-a-hangar.md](2026-12-25-moving-things-in-a-hangar.md) | What carries ships, vehicles and engines inside a hangar: overhead bridges, rails at the sides, clamps in the floor, a whole room on rails; which is best on one scene | play |
 | ПВ-076 | [2026-12-25-lift-mechanics-and-marks.md](2026-12-25-lift-mechanics-and-marks.md) | How great lifts hold their weight, how two cars share one shaft, what real ships and decks write on themselves | play |
 | ПВ-075 | [2026-12-25-ship-size-classes.md](2026-12-25-ship-size-classes.md) | The size classes of Star Citizen with 23 ships in metres and tonnes, its four hangar sizes, and the cells of our slit that hold them | look |
 | ПВ-074 | [2026-12-25-hangar-slit-samples.md](2026-12-25-hangar-slit-samples.md) | What makes a vast shared hangar beautiful and private at once: ship lifts, car towers, blast doors, Sidonia and Elysium; why a ring of windows feels like a panopticon | look |
@@ -105,7 +106,7 @@ copied from the Claude project is one file: an English header (ID, domain,
 one line) and the full Russian text. Reviews marked «Not reviewed by
 Alex» (Лёша не смотрел) stay drafts until he looks. Working notes behind the
 reviews are in [notes/](notes/README.md), their pictures in
-[images/](images/README.md). Next free ID: ПВ-077: ПВ-040 to ПВ-048,
+[images/](images/README.md). Next free ID: ПВ-078: ПВ-040 to ПВ-048,
 ПВ-050, ПВ-051, ПВ-053 to ПВ-058, ПВ-060 to ПВ-062 and ПВ-064 to ПВ-073 are taken by other branches and open pull requests.
 
 ## By domain
@@ -113,8 +114,8 @@ reviews are in [notes/](notes/README.md), their pictures in
 | Domain | Reviews |
 | --- | --- |
 | vision (видение) | 003, 011, 016; also 029, 032, 035, 036 |
-| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039, 049, 052, 076; also 009, 011, 023, 028, 030, 031, 032, 035, 036, 037, 038, 074, 075 |
-| look (облик) | 007, 008, 023, 024, 025, 030, 031, 032, 037, 074, 075; also 076, 004, 006, 020, 021, 022, 027, 029, 033, 034, 038 |
+| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039, 049, 052, 076, 077; also 009, 011, 023, 028, 030, 031, 032, 035, 036, 037, 038, 074, 075 |
+| look (облик) | 007, 008, 023, 024, 025, 030, 031, 032, 037, 074, 075; also 076, 077, 004, 006, 020, 021, 022, 027, 029, 033, 034, 038 |
 | interface (интерфейс) | 009, 026, 028; also 007, 014, 020, 021, 023, 024, 025, 027, 030, 031, 033, 039, 049, 052 |
 | tech (техника) | 002, 038; also 012, 034, 037, 049 |
 | process (процесс) | 001, 005, 013, 015, 017, 018, 035, 036, 059; also 024 |
