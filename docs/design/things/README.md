@@ -7,6 +7,7 @@ these pages. On paper only: nothing in the game follows from them until his word
 | --- | --- |
 | [idea-audit.md](idea-audit.md) | **start here:** the audit of Alex's idea and of the coordinator's note: where the chain request, drawing, form, mark breaks and what it lacks |
 | [ox.md](ox.md) | the hauler «Вол»: who asked for it, three sheets, the form without a word, nine places where the drawing argues with the truck of the game |
+| [ox-war.md](ox-war.md) | «Вол» in the war: four people who asked for it, the rival «Иноходец», why he stops in 33 m, the breakdown in five pictures, two lives |
 
 The sheets are drawn by [sheets.mjs](../../research/notes/ox/sheets.mjs), the numbers are counted by
 [ox.mjs](../../research/notes/ox/ox.mjs). Next: the new automatic rifle, then «Кречет».
