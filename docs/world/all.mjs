@@ -11,7 +11,7 @@ const S = {
   land: [1, ['build']], ends: [1, ['build', 'people']], books: [1, ['build']], draw: [1, ['build']], work: [1, ['build', 'push', 'outpost compare']], pult: [1, ['check']],
   'metal/place': [1, ['build']], 'water/place': [1, ['build', 'ends']], 'water/thing': [1, ['build']], 'water/tanker': [1, ['build']], 'moon/passports': [1, ['build']],
 };
-S['places/ports calm'] = [16, ['check']]; S['places/ports'] = [1, ['places/ports calm', 'places/ports compare']];
+S['places/island calm'] = [16, ['check']]; S['places/island'] = [1, ['places/island calm']]; S['places/ports calm'] = [16, ['check']]; S['places/ports'] = [1, ['places/ports calm', 'places/ports compare']];
 S['metal/rounds'] = [1, ['build']]; S['dark/place'] = [1, ['check']]; S['places/rudny'] = [16, ['check']];
 S['places/districts'] = [1, ['build', 'people', ...(quick ? [] : ['anchors/error flows'])]];
 S['places/sheets'] = [1, ['places/districts']];
