@@ -14,6 +14,9 @@ Status: index. Our own renders by [make_post17.py](../make_post17.py), 2026-12-2
 | [post-train.jpg](post-train.jpg) | the ore train «Обоз» goes loaded past the post |
 | [post-plan.jpg](post-plan.jpg) | the train as a drawing, coloured by the stage in which each part was made |
 | [post-joint.jpg](post-joint.jpg) | the thread between two links is cut, a new cable goes in |
+| [gorn-yard.jpg](gorn-yard.jpg), [gorn-pit.jpg](gorn-pit.jpg), [gorn-pour.jpg](gorn-pour.jpg) | the yard of «Горн» at night, the pit under the train, the wheel of moulds, by [gorn.py](../gorn.py) |
+| [gorn-stamp.jpg](gorn-stamp.jpg) | a stamp in a tile that is still soft, through the worker's eyes |
+| [gorn-stages.jpg](gorn-stages.jpg), [gorn-flow.jpg](gorn-flow.jpg) | the yard coloured by stage, and by what runs in it |
 | [study-head.jpg](study-head.jpg) | the head of the train alone, on a grey floor, by [study.py](../study.py) |
 | [shapes.jpg](shapes.jpg) | people, the head, a link and the first stage as black shapes: the third draft and now |
 | [post-haul.jpg](post-haul.jpg) | the long «Обоз» at the post, the second driver on the ladder |

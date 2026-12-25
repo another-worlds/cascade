@@ -168,6 +168,19 @@ def icon(d, kind, cx, cy, s, c, back=None):
         line([(-.02, .06), (-.10, .26), (-.28, .42)], .085)
         line([(.02, -.18), (.24, -.02)], .065)
         line([(.0, -.18), (-.20, -.02)], .065)
+    elif kind == 'deaf':          # an ear struck out: here one does not hear what comes
+        d.arc([cx - .30 * s, cy - .42 * s, cx + .26 * s, cy + .16 * s], 150, 400, fill=c, width=int(.10 * s))
+        line([(.20, .02), (.06, .22), (.04, .38), (-.12, .42)], .10)
+        d.arc([cx - .14 * s, cy - .24 * s, cx + .12 * s, cy + .04 * s], 160, 380, fill=c, width=int(.07 * s))
+        line([(-.42, .42), (.42, -.42)], .10)
+    elif kind == 'fall':
+        rect(-.46, .02, -.04, .12)
+        rect(-.14, .02, -.04, .46)
+        line([(.10, -.30), (.24, -.02)], .13)
+        dot(.02, -.40, .085)
+        line([(.24, -.02), (.10, .16)], .085)
+        line([(.24, -.02), (.40, .14)], .085)
+        line([(.14, -.22), (.38, -.30)], .065)
     elif kind == 'peak':          # the mark of «Перевал»: a way between two peaks
         poly((-.48, .32), (-.20, -.30), (-.02, .06), (-.14, .32))
         poly((.48, .32), (.20, -.30), (.06, .02), (.16, .32))
@@ -309,7 +322,7 @@ def number(w, h, n, sub):
 
 # ---- the table: id, who reads it, in what situation, what it says, how far it is read; then how it is drawn
 
-TRUCK, POST, OX = 'Дальний «Обоз»', 'Пост «17»', '«Вол» в кармане'
+TRUCK, POST, OX, GORN = 'Дальний «Обоз»', 'Пост «17»', '«Вол» в кармане', 'Двор «Горна»'
 MARKS = {
     # what is outside on the train
     'tape': (TRUCK, 'весь борт понизу', 'обгоняет или едет навстречу ночью', 'водитель другой машины', 'где у состава борт и где он кончается', '100 м', lambda: dashes(1.04, .045)),
@@ -356,6 +369,14 @@ MARKS = {
     'ox_side': (OX, 'замок борта', 'открывает борт снизу', 'грузчик', 'борт падает на руки', '3 м', lambda: plate(.30, .10, 'warn', 'hand', 'БОРТ ПАДАЕТ')),
     'ox_height': (OX, 'козырёк', 'въезжает под крышу поста', 'тот, кто машет водителю', 'высота 3,3 м: под крышу 2,9 нельзя', '20 м', lambda: plate(.34, .11, 'plain', 'height', '3,3 м')),
     'ox_cut': (OX, 'задняя стенка кабины', 'авария, дверь заклинило', 'спасатель', 'резать здесь', '3 м', lambda: corners(.40, .46, ['РЕЗАТЬ', 'ЗДЕСЬ'], 'труб нет')),
+    # the yard of «Горн»
+    'g_silent': (GORN, 'переход через путь состава', 'идёт к воротам спиной к дороге', 'рабочий', 'звука на Луне нет: состав не услышишь, посмотри', '20 м', lambda: plate(.70, .94, 'warn', 'deaf', 'НЕ СЛЫШНО', 'посмотри сам', True)),
+    'g_pit': (GORN, 'край ямы', 'подметает у решётки', 'рабочий', 'яма 4 м, под ней дробилка', '10 м', lambda: plate(.70, .24, 'warn', 'fall', 'ЯМА 4 м', 'внизу дробилка')),
+    'g_tape': (GORN, 'край ямы, край линии', 'то же, в темноте', 'рабочий', 'дальше нельзя', '20 м', lambda: stripes(2.4, .10)),
+    'g_speed': (GORN, 'перед ямой', 'ведёт состав над ямой', 'водитель', 'ехать 2 км/ч и не останавливаться, барабаны откроются сами', '40 м', lambda: plate(.80, .30, 'must', 'turn', '2 км/ч', 'не останавливайся')),
+    'g_black': (GORN, 'конец линии, короб', 'берёт плиту: она уже чёрная', 'грузчик', 'чёрная плита тоже жжёт, ещё 300 градусов', '10 м', lambda: plate(.86, .28, 'warn', 'hot', 'ЧЁРНОЕ ТОЖЕ ЖЖЁТ', 'трогать через час')),
+    'g_walk': (GORN, 'дорожка вдоль линии', 'идёт на смену', 'рабочий', 'здесь ходить можно', '20 м', lambda: plate(.62, .62, 'light', 'walk')),
+    'g_stamp': (GORN, 'сама плита', 'через год плита лопнула под колесом', 'тот, кто чинит дорогу', 'кто её отлил и когда', '1 м', lambda: words(.10, .05, 'Н 12', (30, 12, 8))),
     # the post
     'bay': (POST, 'плиты кармана', 'заезжает', 'водитель', 'место одной машины, длиннее 40 м не войдёт', '40 м', None),
     'stop_line': (POST, 'плиты кармана', 'ищет, где встать под зарядку', 'водитель', 'передние колёса сюда, рука стойки достанет', '20 м', None),
@@ -580,7 +601,47 @@ def s_wrist(d, X, Z, im):
     d.text((X / 2, Z * .84), 'мин', font=font(Z * .22, False), fill=MID, anchor='mm')
 
 
+def s_gorn(d, X, Z, im):
+    """The board over the pit: who pours, who comes, what the works give for it."""
+    d.text((X * .025, Z * .05), 'ПРИЁМ РУДЫ', font=font(Z * .11), fill=LIT)
+    for i, (n, t, c) in enumerate((('ОБ-02', 'сыплет, барабан 2 из 4', CY), ('ОБ-05', 'через 18 минут', LIT), ('ОБ-01', 'через 37 минут', MID))):
+        y = Z * (.24 + i * .17)
+        d.text((X * .025, y), n, font=font(Z * .12), fill=c)
+        d.text((X * .17, y + Z * .015), t, font=font(Z * .10, False), fill=c)
+    d.line([(X * .50, Z * .08), (X * .50, Z * .92)], fill=(34, 46, 50), width=3)
+    for i, (t, v) in enumerate((('руда', '94 т/ч'), ('металл', '49 т/ч'), ('шлак', '45 т/ч'), ('плит в минуту', '29'))):
+        x, y = X * (.53 + (i % 2) * .23), Z * (.08 + (i // 2) * .30)
+        d.text((x, y), t, font=font(Z * .09, False), fill=MID)
+        d.text((x, y + Z * .09), v, font=font(Z * .15), fill=LIT)
+    d.text((X * .53, Z * .72), 'Рудная, левая полоса', font=font(Z * .09, False), fill=MID)
+    bar(d, X * .53, Z * .84, X * .27, Z * .08, .71, CY)
+    d.text((X * .975, Z * .81), '18 часов', font=font(Z * .11), fill=LIT, anchor='ra')
+    d.text((X * .025, Z * .82), 'яма свободна на 60 %', font=font(Z * .10, False), fill=MID)
+
+
+def s_line(d, X, Z, im):
+    """How the line cools: counted for a tile of 26 kilograms that shines with one face."""
+    d.text((X * .05, Z * .05), 'ЛИНИЯ', font=font(Z * .12), fill=LIT)
+    d.text((X * .95, Z * .06), '2,2 м в минуту', font=font(Z * .10, False), fill=MID, anchor='ra')
+    T, P = 1573.0, []
+    for k in range(633):
+        P.append(T - 273)
+        T -= .9 * 5.67e-8 * (T ** 4 - 250 ** 4) * .1559 / (26 * 1050)
+    x0, x1, y0, y1 = X * .16, X * .95, Z * .82, Z * .26
+    pt = [(x0 + (x1 - x0) * i / 632, y0 - (y0 - y1) * (t - 700) / 650) for i, t in enumerate(P)]
+    d.line([(x0, y0), (x1, y0)], fill=DIM, width=2)
+    for a, b in zip(pt, pt[1:]):
+        k = (a[0] - x0) / (x1 - x0)
+        d.line([a, b], fill=(255, int(180 - 120 * k), int(60 - 50 * k)), width=5)
+    for t in (1300, 1000, 800):
+        y = y0 - (y0 - y1) * (t - 700) / 650
+        d.text((x0 - X * .02, y), str(t), font=font(Z * .085, False), fill=MID, anchor='rm')
+    d.text((x0, Z * .86), '0', font=font(Z * .085, False), fill=MID, anchor='ma')
+    d.text((x1, Z * .86), '11 мин', font=font(Z * .085, False), fill=MID, anchor='ra')
+
+
 SCREENS = {
+    'gorn': (5.0, 1.55, s_gorn), 'line': (.56, .34, s_line),
     'route': (.34, .22, s_route), 'train': (.34, .22, s_train), 'life': (.22, .22, s_life), 'eyes': (.40, .24, s_eyes), 'lock': (.15, .26, s_lock), 'air': (.24, .16, s_air), 'heat': (.09, .07, s_heat), 'wash': (.14, .10, s_wash),
     'window': (.30, .11, lambda d, X, Z, im: [d.text((X * (.27 + i * .48), Z * .12), a, font=font(Z * .24, False), fill=MID, anchor='ma') or d.text((X * (.27 + i * .48), Z * .42), b, font=font(Z * .36), fill=LIT, anchor='ma') for i, (a, b) in enumerate((('внутри', '70 кПа'), ('снаружи', '0')))]),
     'node_b': (.30, .034, s_node('Б-11', 'НОРМА · 62 %')), 'node_v': (.30, .034, s_node('В-51', 'НОРМА')), 'node_t': (.26, .034, s_node('М-31', 'НОРМА')), 'node_o': (.30, .034, s_node('О-21', 'НОРМА')),
@@ -604,7 +665,7 @@ def make(out):
         im.convert('RGBA').save(os.path.join(D, k + '.png'))
         sizes[k] = (im.width / PX, im.height / PX)
     for k, (w, h, f) in SCREENS.items():
-        px = 1100 if w > .5 else 2400 if w > .12 else 5000
+        px = 420 if w > 2 else 1100 if w > .5 else 2400 if w > .12 else 5000
         screen(w, h, f, px).save(os.path.join(D, 'scr_' + k + '.png'))
         sizes['scr_' + k] = (w, h)
     json.dump(sizes, open(os.path.join(D, 'sizes.json'), 'w'))
@@ -612,7 +673,7 @@ def make(out):
 
 
 def table():
-    for thing in (TRUCK, POST, OX):
+    for thing in (TRUCK, POST, OX, GORN):
         print('\n### %s\n\n| Где | В какой ситуации | Кто читает | Что узнаёт | Откуда видно |\n| --- | --- | --- | --- | --- |' % thing)
         for k, (t, where, when, who, what, far, _) in MARKS.items():
             if t == thing:

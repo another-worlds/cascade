@@ -15,6 +15,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import borrow  # noqa: E402
 import parts as K  # noqa: E402
 from modules import SYSTEMS  # noqa: E402
 from parts import box, cut, hose, move, prism, shell, slab, spin, tube  # noqa: E402
@@ -394,22 +395,8 @@ def wall_(o, n, v=(0, 0, 1)):
     return Matrix(((u.x, v.x, n.x, o[0]), (u.y, v.y, n.y, o[1]), (u.z, v.z, n.z, o[2]), (0, 0, 0, 1)))
 
 
-def scene_parts():
-    """The builders of the shelter live in the script of the scene: they are read from it, its scene is not built."""
-    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'make_post17.py')
-    s = open(p, encoding='utf8').read()
-    s = s[:s.index('# ---- together')]
-    old = sys.argv
-    sys.argv = old[:old.index('--') + 1] + [OUT, ARG[1], 'door']
-    g = {'__file__': p, '__name__': 'parts_of_the_post'}
-    exec(compile(s, p, 'exec'), g)
-    sys.argv = old
-    K.INK[0] = os.path.join(ARG[1], 'ink') if APART else ''
-    return g
-
-
 def post_scene(a=0.0):
-    g = scene_parts()
+    g = borrow.post(OUT, ARG[1])
     bpy.ops.wm.read_factory_settings(use_empty=True)
     g['lamp'] = lambda *q, **k: None
     F = move(0, 0, .92)
@@ -463,38 +450,9 @@ K.pour()
 sc = bpy.context.scene
 
 
-def glass():
-    """An X-ray: almost nothing where one looks straight through, a bright line where the surface turns away."""
-    m = bpy.data.materials.new('xray')
-    m.use_nodes = True
-    n, l = m.node_tree.nodes, m.node_tree.links
-    t, e, x, w, r = n.new('ShaderNodeBsdfTransparent'), n.new('ShaderNodeEmission'), n.new('ShaderNodeMixShader'), n.new('ShaderNodeLayerWeight'), n.new('ShaderNodeMapRange')
-    e.inputs['Color'].default_value, e.inputs['Strength'].default_value = (.34, .66, .88, 1), .80
-    w.inputs['Blend'].default_value = .35
-    for i, v in (('From Min', .30), ('From Max', 1.0), ('To Min', .012), ('To Max', .30)):
-        r.inputs[i].default_value = v
-    l.new(w.outputs['Facing'], r.inputs['Value'])
-    l.new(r.outputs['Result'], x.inputs['Fac'])
-    l.new(t.outputs['BSDF'], x.inputs[1])
-    l.new(e.outputs['Emission'], x.inputs[2])
-    l.new(x.outputs['Shader'], n['Material Output'].inputs['Surface'])
-    return m
-
-
-def solid(name, c):
-    m = bpy.data.materials.new('sys_' + name)
-    m.use_nodes = True
-    b = m.node_tree.nodes['Principled BSDF']
-    b.inputs['Base Color'].default_value = (*c, 1)
-    b.inputs['Roughness'].default_value = .45
-    b.inputs['Emission Color'].default_value = (*c, 1)
-    b.inputs['Emission Strength'].default_value = .22 if not APART else 0
-    return m
-
-
 if not APART:
-    X = glass()
-    S = {'m_' + k: solid(k, c) for k, (c, _) in SYSTEMS.items()}
+    X = K.glass()
+    S = {'m_' + k: K.solid(k, c, .22 if not APART else 0) for k, (c, _) in SYSTEMS.items()}
     for st, obs in K.TAKEN.items():
         for o in obs:
             if o.type == 'FONT':
@@ -509,7 +467,7 @@ if not APART:
         o.data.materials.append(X)
         o.data.polygons.foreach_set('material_index', [0] * len(o.data.polygons))
 else:
-    S = {'m_' + k: solid(k, c) for k, (c, _) in SYSTEMS.items()}
+    S = {'m_' + k: K.solid(k, c, .22 if not APART else 0) for k, (c, _) in SYSTEMS.items()}
     for st, obs in K.TAKEN.items():
         if st in S:
             for o in obs:

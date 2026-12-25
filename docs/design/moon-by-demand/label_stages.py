@@ -57,6 +57,22 @@ CUT = (
     ('bays', 2, 60, 60, 'гнёзда стандарта', 'батареи и бортовой блок'),
 )
 
+GORN = (
+    ('hall', 2, 60, 90, 'плавильный зал', 'стандарт войны, 75 на 47 метров'),
+    ('roof', 3, 760, 40, 'радиаторы', 'жар печей уходит в небо'),
+    ('gallery', 3, 60, 330, 'галерея', 'поднимает руду к печам'),
+    ('board', 3, 60, 450, 'табло', 'кто сыплет, кто едет'),
+    ('heap', 4, 60, 600, 'гора шлака', 'копилась годами, теперь убывает'),
+    ('pit', 3, 60, 900, 'яма', 'барабан пустеет за 8 секунд'),
+    ('train', 3, 420, 960, '«Обоз»', 'проходит, не останавливаясь'),
+    ('tiles', 4, 830, 990, 'своя дорога', 'из своих же плит'),
+    ('wheel', 4, 1180, 990, 'колесо с формами', '29 плит в минуту'),
+    ('line', 4, 1560, 330, 'линия', 'светится 21 метр, 10 минут'),
+    ('bed', 4, 1560, 450, 'короб', 'час под крышками, не то треснут'),
+    ('old', 1, 1560, 990, 'первая печь', 'сопло корабля первых'),
+    ('office', 3, 1560, 210, 'контора и шлюз', 'здесь работают 24 человека'),
+)
+
 
 def write(picture, marks, calls, out, own=None):
     im = Image.open(os.path.join(OUT, picture)).convert('RGB')
@@ -79,16 +95,19 @@ def write(picture, marks, calls, out, own=None):
         d.rectangle([x - 14, y - 4, x - 7, y + 64], fill=C[st])
         d.text((x, y), a, font=f(25, True), fill=(240, 240, 236))
         d.text((x, y + 31), b, font=f(21), fill=(190, 192, 192))
-    x, y = (60, H - 48) if calls is POST else (1180, 40) if calls is TRAIN else (1340, H - 48)
-    for st in (S if calls is POST else (2, 3, 4)):
+    x, y = (60, H - 48) if calls in (POST, GORN) else (1180, 40) if calls is TRAIN else (1340, H - 48)
+    for st in (S if calls in (POST, GORN) else (2, 3, 4)):
         d.rectangle([x, y, x + 22, y + 22], fill=C[st])
         d.text((x + 32, y - 7), S[st], font=f(25, True), fill=(240, 240, 236))
         x += 190
     im.save(os.path.join(OUT, out), quality=90)
 
 
-write('post-stages.jpg', 'marks.json', POST, 'post-stages-named.jpg', {'stock': [.634, .337]})   # the reel, the only one of the heap that the truck leaves in sight
+if os.path.exists(os.path.join(OUT, 'post-stages.jpg')):
+    write('post-stages.jpg', 'marks.json', POST, 'post-stages-named.jpg', {'stock': [.634, .337]})   # the reel, the only one of the heap that the truck leaves in sight
 if os.path.exists(os.path.join(OUT, 'post-plan.jpg')):
     write('post-plan.jpg', 'marks-plan.json', TRAIN, 'post-plan-named.jpg')
 if os.path.exists(os.path.join(OUT, 'study-cut.jpg')):
     write('study-cut.jpg', 'marks-cut.json', CUT, 'haul-cut-named.jpg')
+if os.path.exists(os.path.join(OUT, 'gorn-stages.jpg')):
+    write('gorn-stages.jpg', 'marks-gorn-stages.json', GORN, 'gorn-stages-named.jpg')

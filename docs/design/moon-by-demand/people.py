@@ -447,6 +447,26 @@ def walking(F, accent=('white', 'ochre')):
            elbows=((.5, -1, 0), (-.5, -1, 0)), curl=(1.1, .4), accent=accent, seed=3.9)
 
 
+def raking(F):
+    """At the wheel: a long bar in both hands, he breaks a tile that has stuck out of its mould. His weight is on the back foot."""
+    person(F, hips=(0, -.10, .92), lean=.22, twist=-.35, hands=((.250, .30, 1.10), (-.120, .56, 1.02)), points=((-.6, .7, -.2), (.7, .6, -.2)), feet=((.20, -.34, 0), (-.14, .22, 0)), toes=(-.60, .10), look=(.25, -.22),
+           elbows=((1, -.6, -.1), (-1, -.2, -.6)), curl=(1.1, 1.1), accent=('ochre', 'slate'), seed=12.1)
+    a, b = Vector((.62, -.10, 1.30)), Vector((-.62, 1.75, .74))
+    tube('steel', a, b, .016, F, 10)
+    tube('dark', a, a.lerp(b, .22), .022, F, 10)
+    slab('slate', -.05, .05, -.02, .02, -.09, .03, F @ Matrix.Translation(b), .006)
+
+
+def stamping(F, own=False):
+    """He leans over the line and presses his mark into a tile while it is still soft."""
+    person(F, own=own, hips=(0, -.08, .95), lean=.36, twist=.12, hands=((.140, .42, .94), (-.300, .36, 1.00)), points=((-.12, .55, -.85), (.1, .9, -.3)), backs=(Vector((.35, .8, .5)), Vector((-.4, 0, .9))), feet=((.16, -.20, 0), (-.16, .08, 0)), toes=(-.30, .15),
+           look=(-.05, -.50), elbows=((1, -.3, .2), (-1, -.4, -.3)), curl=(1.1, .4), accent=('white', 'ochre'), seed=13.7)
+    G = F @ move(.110, .510, .812)
+    tube('steel', (0, 0, .0), (0, 0, .13), .013, G, 10)
+    tube('dark', (0, 0, .07), (0, 0, .17), .021, G, 12)
+    shell(G @ move(0, 0, -.022), cut(.110, .085, .014), .024, 'slate', .005)
+
+
 # ---- out of the suit: overalls, a quilted vest, a knitted cap
 
 def bare_hand(F, wrist, toward, up, curl, side, fine=.0036):

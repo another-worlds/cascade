@@ -9,7 +9,7 @@ short note marked «закрыто».
 
 | Brief | For | Status |
 | --- | --- | --- |
-| [2026-12-25-samples-by-demand.md](2026-12-25-samples-by-demand.md) | Claude, the art session: samples, schemes and drafts of roads, works, vehicles and weapons, from real demand (Russian) | open, 2026-12-25; Alex likes the new forms; he has seen the long train, the shelter, the marks and the X-ray of the modules; next the receiving yard of «Горн» |
+| [2026-12-25-samples-by-demand.md](2026-12-25-samples-by-demand.md) | Claude, the art session: samples, schemes and drafts of roads, works, vehicles and weapons, from real demand (Russian) | open, 2026-12-25; Alex likes the new forms; he has seen the long train, the shelter, the marks and the X-ray of the modules; the receiving yard of «Горн» waits for his look |
 | [2026-12-20-mvp-specs-review.md](2026-12-20-mvp-specs-review.md) | Codex (Astra): Claude's review of the MVP specification set (#115, #116), Alex's rulings of 20 Dec and what to detail in briefs 02–13 (Russian) | open, 2026-12-20 |
 | [2026-12-15-claude-takeover.md](2026-12-15-claude-takeover.md) | Claude: take over the project, roll back Codex's work, greybox stage А (Russian) | **closed**, 2026-12-22; a short note |
 

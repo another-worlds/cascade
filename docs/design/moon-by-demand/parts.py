@@ -43,7 +43,7 @@ SURF = {
     'face': ('#8d6852', .52, .0, .0, .0), 'hair': ('#231a14', .85, .0, .0, .0), 'overall': ('#46525c', .92, .0, .0, .0), 'knit': ('#43201a', .97, .0, .0, .0), 'vest': ('#5c6350', .85, .0, .0, .0),
     'hv': ('#c25a18', .55, .0, .0, .3), 'red_paint': ('#a82a1a', .40, .0, .6, .2), 'water': ('#4f9fc4', .15, .0, .0, .0), 'murk': ('#7a6a48', .25, .0, .0, .0), 'lane': ('#bdb8a8', .85, .0, .0, .9), 'lane_y': ('#b98a22', .85, .0, .0, .9),
 }
-GLOW = {'warm': ('#ffc58a', 9), 'cold': ('#cfe4ff', 9), 'amber': ('#ff7a18', 5), 'red': ('#ff2a18', 4), 'green': ('#54ff9a', 3), 'cyan': ('#58d8ff', 3.2), 'inside': ('#ffb878', 2.2), 'ember': ('#ff4a14', 1.3), 'slat': ('#ffd9a8', 7), 'plasma': ('#7fd4ff', 26), 'port': ('#ffe2b8', 6), 'sign': ('#fff0d8', 2.6), 'way': ('#8fe0a8', .55)}
+GLOW = {'warm': ('#ffc58a', 9), 'cold': ('#cfe4ff', 9), 'amber': ('#ff7a18', 5), 'red': ('#ff2a18', 4), 'green': ('#54ff9a', 3), 'cyan': ('#58d8ff', 3.2), 'inside': ('#ffb878', 2.2), 'ember': ('#ff4a14', 1.3), 'slat': ('#ffd9a8', 7), 'plasma': ('#7fd4ff', 26), 'port': ('#ffe2b8', 6), 'sign': ('#fff0d8', 2.6), 'way': ('#8fe0a8', .55), 'melt': ('#ffa21c', 3.2), 'hot1': ('#ff6a08', .95), 'hot2': ('#f23c04', .46), 'hot3': ('#c82003', .19), 'hot4': ('#7a1002', .07)}
 
 
 def material(name):
@@ -76,7 +76,7 @@ def material(name):
         return m
     if name in GLOW:
         c, p = GLOW[name]
-        b.inputs['Base Color'].default_value = (*hexa(c), 1)
+        b.inputs['Base Color'].default_value = (*hexa(c), 1) if not name.startswith(('melt', 'hot')) else (.02, .02, .02, 1)      # what is hot shines, it does not reflect
         b.inputs['Emission Color'].default_value = (*hexa(c), 1)
         b.inputs['Emission Strength'].default_value = p
         return m
@@ -583,3 +583,32 @@ def lightbar(F, w, h, m='slat', deep=.012):
     prism('dark', cut(w + .05, h + .05, min(h, w) * .35), -.03, deep, F)
     prism('black', cut(w + .015, h + .015, min(h, w) * .30), deep - .002, deep + .001, F)
     prism(m, cut(w, h, min(h, w) * .28), deep, deep + .003, F)
+
+
+def glass():
+    """An X-ray: almost nothing where one looks straight through, a bright line where the surface turns away."""
+    m = bpy.data.materials.new('xray')
+    m.use_nodes = True
+    n, l = m.node_tree.nodes, m.node_tree.links
+    t, e, x, w, r = n.new('ShaderNodeBsdfTransparent'), n.new('ShaderNodeEmission'), n.new('ShaderNodeMixShader'), n.new('ShaderNodeLayerWeight'), n.new('ShaderNodeMapRange')
+    e.inputs['Color'].default_value, e.inputs['Strength'].default_value = (.34, .66, .88, 1), .80
+    w.inputs['Blend'].default_value = .35
+    for i, v in (('From Min', .30), ('From Max', 1.0), ('To Min', .012), ('To Max', .30)):
+        r.inputs[i].default_value = v
+    l.new(w.outputs['Facing'], r.inputs['Value'])
+    l.new(r.outputs['Result'], x.inputs['Fac'])
+    l.new(t.outputs['BSDF'], x.inputs[1])
+    l.new(e.outputs['Emission'], x.inputs[2])
+    l.new(x.outputs['Shader'], n['Material Output'].inputs['Surface'])
+    return m
+
+
+def solid(name, c, light=0):
+    m = bpy.data.materials.new('sys_' + name)
+    m.use_nodes = True
+    b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = (*c, 1)
+    b.inputs['Roughness'].default_value = .45
+    b.inputs['Emission Color'].default_value = (*c, 1)
+    b.inputs['Emission Strength'].default_value = light
+    return m
