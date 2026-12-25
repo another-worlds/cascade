@@ -29,7 +29,7 @@ export const P = {
   // `gaps`: metres between two cars: the dispatcher keeps the first, both slow at the second, emergency brakes (`hard`, m/s2) at the third, screws lock at the fourth.
   masts_: {car: 240, room: 120, ship: 40, weight: 320, power: 15, niche: -56, gaps: [150, 120, 75, 25], hard: 3},
   // The two lights that Alex compares: the haze per metre everywhere (s0), more of it to the bottom (sL, thinner by e each Hs metres up), the share of the wall's lamps that burn.
-  light: {lit: {s0: 0.0019, sL: 0.0012, Hs: 170, on: 1}, dark: {s0: 0.0050, sL: 0.0110, Hs: 140, on: 0.1}},
+  light: {lit: {s0: 0.0019, sL: 0.0012, Hs: 170, on: 1}, dark: {s0: 0.0050, sL: 0.0035, Hs: 140, on: 0.1}},
   // The lock at the bow stands aside: the lane of the north wall stays free for the rooms, its south side is sunk into the wall.
   bow: {x: [-60, 250], y: [-392, -312], z: [-44, 100], gate: [136, 72], leaf_s: 90, bridge: {x: 262, y: -404}},
   // Cells: the opening along the wall and up, the depth, one step of height.

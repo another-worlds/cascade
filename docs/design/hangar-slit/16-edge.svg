@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1840" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Край, который уходит с дороги</title>
+<defs><marker id="aink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2329"/></marker><marker id="aship" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2f6db3"/></marker><marker id="acargo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c77700"/></marker><marker id="apeople" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2e7d4f"/></marker><marker id="ared" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c23b2b"/></marker><marker id="anode" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7a4fb5"/></marker><marker id="adim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6b7178"/></marker><pattern id="rock" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><rect width="16" height="16" fill="#d9d3c6"/><path d="M0 0V16" stroke="#c6beae" stroke-width="2.4"/></pattern><linearGradient id="haze" x1="0" x2="1"><stop offset="0" stop-color="#2f6db3" stop-opacity=".05"/><stop offset="1" stop-color="#2f6db3" stop-opacity=".34"/></linearGradient></defs>
+<rect width="1800" height="1840" fill="#f6f4ef"/>
+<text x="48" y="62" font-size="38" fill="#1d2329" font-weight="700">16. Край, который уходит с дороги</text>
+<text x="48" y="98" font-size="22" fill="#6b7178">Перила стоят всегда. Опускается только тот кусок, через который сейчас едет балка.</text>
+<image x="48" y="150" width="1704" height="397.6" href="data:image/png;base64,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"/>
+<text x="48" y="138" font-size="22" fill="#1d2329" font-weight="700">Снаружи, из щели</text>
+<polyline points="93.4,280.6 93.4,176.6" fill="none" stroke="#1d2329" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="343.4,280.6 343.4,176.6" fill="none" stroke="#1d2329" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="93.4,182.6 343.4,182.6" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="87.4,176.6 99.4,188.6" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="337.4,176.6 349.4,188.6" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="218.4" y="173.6" font-size="20" fill="#1d2329" font-weight="700" text-anchor="middle" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">калитка 4,4 м</text>
+<polyline points="1689.5,280.6 1689.5,212.5" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="1683.5,286.6 1695.5,274.6" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="1683.5,218.5 1695.5,206.5" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="1699.5" y="253.6" font-size="20" fill="#1d2329" font-weight="700" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">1,2 м</text>
+<polyline points="689.8,221 552,583" fill="none" stroke="#1d2329" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="689.8" cy="221" r="4" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<text x="560" y="590" font-size="20" fill="#1d2329" font-weight="700" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">лампа под поручнем: светит</text>
+<text x="560" y="616" font-size="20" fill="#1d2329" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">под ноги, а не в глаза</text>
+<polyline points="1081.8,252.2 952,583" fill="none" stroke="#1d2329" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="1081.8" cy="252.2" r="4" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<text x="960" y="590" font-size="20" fill="#1d2329" font-weight="700" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">прутья до пола и бортик 15 см:</text>
+<text x="960" y="616" font-size="20" fill="#1d2329" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">ключ вниз не улетит</text>
+<polyline points="1524.8,240.9 1362,583" fill="none" stroke="#c23b2b" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="1524.8" cy="240.9" r="4" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="1370" y="590" font-size="20" fill="#c23b2b" font-weight="700" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">красно-белая: уходит вниз,</text>
+<text x="1370" y="616" font-size="20" fill="#c23b2b" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">на неё не опираются</text>
+<polyline points="218.4,337.4 191.2,583" fill="none" stroke="#1d2329" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="218.4" cy="337.4" r="4" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<text x="60" y="590" font-size="20" fill="#1d2329" font-weight="700" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">замок балки</text>
+<text x="60" y="616" font-size="20" fill="#1d2329" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">и его белый флажок</text>
+<text x="48" y="672" font-size="26" fill="#1d2329" font-weight="700">Край в разрезе</text>
+<rect x="64.8" y="860" width="545.2" height="40.6" fill="#8d969c" stroke="#1d2329" stroke-width="2"/>
+<rect x="64.8" y="1022.4" width="545.2" height="81.2" fill="#c3cacd" stroke="#1d2329" stroke-width="2"/>
+<rect x="424.4" y="1283.4" width="185.6" height="17.4" fill="#8d969c" stroke="#1d2329" stroke-width="2"/>
+<rect x="575.2" y="1086.2" width="34.8" height="197.2" fill="#d8dde0" stroke="#4a5259" stroke-width="1.5"/>
+<rect x="588.6" y="790.4" width="8" height="69.6" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<rect x="568.6" y="796.4" width="22" height="7" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<polygon points="572.6,803.4 586.6,803.4 532.6,860 462.6,860" fill="#ffd98a" stroke="none" stroke-width="1.5" opacity="0.55" stroke-linejoin="round"/>
+<rect x="491.1" y="857.1" width="75.4" height="8" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<polyline points="528.8,900.6 528.8,1266" fill="none" stroke="#c77700" stroke-width="4" stroke-dasharray="3 8" stroke-linejoin="round"/>
+<circle cx="470.8" cy="1191.5" r="12.5" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<rect x="457.2" y="1206.1" width="27.1" height="77.3" rx="1" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<circle cx="169.2" cy="768.1" r="12.5" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<rect x="155.6" y="782.7" width="27.1" height="77.3" rx="1" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<polyline points="604.2,1283.4 604.2,1213.8" fill="none" stroke="#c77700" stroke-width="4" stroke-linejoin="round"/>
+<polyline points="633.2,860 633.2,790.4" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="627.2,866 639.2,854" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="627.2,796.4 639.2,784.4" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="643.2" y="832.2" font-size="20" fill="#1d2329" font-weight="700" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">1,2 м</text>
+<polyline points="633.2,1283.4 633.2,860" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="627.2,1289.4 639.2,1277.4" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="627.2,866 639.2,854" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="643.2" y="1078.7" font-size="20" fill="#1d2329" font-weight="700" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">7,3 м</text>
+<polyline points="528.8,854.2 464.8,735" fill="none" stroke="#2e7d4f" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="528.8" cy="854.2" r="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="300" y="742" font-size="20" fill="#2e7d4f" font-weight="700" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">люк в галерею,</text>
+<text x="300" y="768" font-size="20" fill="#2e7d4f" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">зелёный огонь</text>
+<text x="716" y="1110" font-size="20" fill="#2e7d4f">Отсюда палубный видит</text>
+<text x="716" y="1136.4" font-size="20" fill="#2e7d4f">замки балок снизу. Сверху</text>
+<text x="716" y="1162.8" font-size="20" fill="#2e7d4f">сейчас едут 44 тысячи тонн.</text>
+<text x="716" y="1210" font-size="20" fill="#c23b2b" font-weight="700">Бездна: под полом 450 м.</text>
+<text x="1010" y="672" font-size="26" fill="#1d2329" font-weight="700">Стык с ячейкой: была дыра</text>
+<rect x="1693.2" y="695.7" width="67" height="335" fill="#d9d3c6" stroke="none" stroke-width="1.5"/>
+<rect x="1050" y="890" width="160.8" height="40.2" fill="#8d969c" stroke="#1d2329" stroke-width="2"/>
+<rect x="1050" y="930.2" width="160.8" height="16.1" fill="#c3cacd" stroke="#1d2329" stroke-width="1.5"/>
+<polygon points="1217.5,890 1693.2,890 1693.2,1016 1251,942.3 1217.5,930.2" fill="#f3d9a8" stroke="#1d2329" stroke-width="2" stroke-linejoin="round"/>
+<rect x="1103.6" y="872.6" width="455.6" height="36.2" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<polygon points="1157.2,849.8 1505.6,849.8 1532.4,796.2 1478.8,729.2 1184,729.2 1130.4,796.2" fill="#2f6db3" stroke="none" stroke-width="1.5" opacity="0.9" stroke-linejoin="round"/>
+<polyline points="1545.8,809.6 1653,809.6" fill="none" stroke="#2f6db3" stroke-width="5" stroke-linejoin="round" marker-end="url(#aship)"/>
+<text x="1251" y="1044.1" font-size="21" fill="#1d2329" font-weight="700">уступ ячейки, 35 м</text>
+<text x="1068.8" y="983.8" font-size="21" fill="#1d2329" font-weight="700">палуба</text>
+<text x="1331.4" y="780.1" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">корабль</text>
+<text x="1050" y="1110" font-size="20" fill="#1d2329">Палуба кончается в 44 м от середины щели, порог ячейки</text>
+<text x="1050" y="1136.4" font-size="20" fill="#1d2329">был в 73. Балкам пришлось бы ехать через 29 м пустоты.</text>
+<text x="1050" y="1162.8" font-size="20" fill="#1d2329">Теперь пол ячейки выходит уступом: щель 0,5 м.</text>
+<text x="1050" y="1189.2" font-size="20" fill="#1d2329">По дороге балка привстаёт на 1,6 м, иначе её низ идёт сквозь пол.</text>
+<text x="1050" y="1215.6" font-size="20" fill="#1d2329">Крайние каналы упирались в плечо. Одна сетка на всех:</text>
+<text x="1050" y="1242" font-size="20" fill="#1d2329">10 каналов вместо 20.</text>
+<text x="48" y="1360" font-size="26" fill="#1d2329" font-weight="700">Примеры Лёши: что берём и что меняем</text>
+<text x="54" y="1402" font-size="18.5" fill="#1d2329" font-weight="700">Пример</text>
+<text x="222" y="1402" font-size="18.5" fill="#1d2329" font-weight="700">Берём?</text>
+<text x="446" y="1402" font-size="18.5" fill="#1d2329" font-weight="700">Что не так, если поставить просто так</text>
+<text x="1096" y="1402" font-size="18.5" fill="#1d2329" font-weight="700">Как сделано</text>
+<rect x="48" y="1428" width="1704" height="58" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<text x="54" y="1460" font-size="18.5" fill="#1d2329" font-weight="700">Перила</text>
+<text x="222" y="1460" font-size="18.5" fill="#2e7d4f" font-weight="700">да, но подвижные</text>
+<text x="446" y="1451" font-size="18.5" fill="#1d2329">корабль съезжает вбок и въезжает с торца: глухие перила он</text>
+<text x="446" y="1475.4" font-size="18.5" fill="#1d2329">снесёт</text>
+<text x="1096" y="1451" font-size="18.5" fill="#1d2329">куски между каналами стоят всегда, над балкой калитка, торец</text>
+<text x="1096" y="1475.4" font-size="18.5" fill="#1d2329">уходит в пол весь</text>
+<text x="54" y="1518" font-size="18.5" fill="#1d2329" font-weight="700">Лампы</text>
+<text x="222" y="1518" font-size="18.5" fill="#2e7d4f" font-weight="700">да, низкие</text>
+<text x="446" y="1518" font-size="18.5" fill="#1d2329">столбы на палубе собьёт борт, а свет ударит в глаза соседям</text>
+<text x="1096" y="1518" font-size="18.5" fill="#1d2329">под поручнем и в боках балок. Высокие только за торцом</text>
+<rect x="48" y="1544" width="1704" height="58" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<text x="54" y="1576" font-size="18.5" fill="#1d2329" font-weight="700">Освещение</text>
+<text x="222" y="1576" font-size="18.5" fill="#2e7d4f" font-weight="700">да, по работе</text>
+<text x="446" y="1567" font-size="18.5" fill="#1d2329">если горит всегда, пропадает ущелье, которое тоже</text>
+<text x="446" y="1591.4" font-size="18.5" fill="#1d2329">понравилось</text>
+<text x="1096" y="1567" font-size="18.5" fill="#1d2329">едет пустая: дорожки. Работают: прожекторы. Огонь по кромке:</text>
+<text x="1096" y="1591.4" font-size="18.5" fill="#1d2329">не на замках</text>
+<text x="54" y="1634" font-size="18.5" fill="#1d2329" font-weight="700">Инструменты</text>
+<text x="222" y="1634" font-size="18.5" fill="#2e7d4f" font-weight="700">да, но не на палубе</text>
+<text x="446" y="1634" font-size="18.5" fill="#1d2329">забытый ключ попадёт под балку или улетит вниз на 450 м</text>
+<text x="1096" y="1625" font-size="18.5" fill="#1d2329">на плече, у каждого свой силуэт и привязь: пустое место видно</text>
+<text x="1096" y="1649.4" font-size="18.5" fill="#1d2329">сразу</text>
+<rect x="48" y="1660" width="1704" height="58" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<text x="54" y="1692" font-size="18.5" fill="#1d2329" font-weight="700">Сетка за краем</text>
+<text x="222" y="1692" font-size="18.5" fill="#c23b2b" font-weight="700">нет</text>
+<text x="446" y="1683" font-size="18.5" fill="#1d2329">с вертолётных палуб: не пройдёт мимо порогов ячеек, щель там</text>
+<text x="446" y="1707.4" font-size="18.5" fill="#1d2329">полметра</text>
+<text x="1096" y="1692" font-size="18.5" fill="#1d2329">сетка в самих перилах, до пола</text>
+<text x="48" y="1802" font-size="19" fill="#6b7178">Нормы: перила 107 см и поручень посередине на краю дока, OSHA 1915.75; предметы на посадочной палубе не выше 15 см, CAP 437; свет 3 и 5 фут-свечей, OSHA 1915.82. Источники: ПВ-083.</text>
+</svg>

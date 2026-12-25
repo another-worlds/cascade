@@ -53,6 +53,7 @@ tech (техника), process (процесс).
 | ID | Document | What it answers | Domain |
 | --- | --- | --- | --- |
 | ПВ-077 | [2026-12-25-moving-things-in-a-hangar.md](2026-12-25-moving-things-in-a-hangar.md) | What carries ships, vehicles and engines inside a hangar: overhead bridges, rails at the sides, clamps in the floor, a whole room on rails; which is best on one scene | play |
+| ПВ-083 | [2026-12-25-decks-people-work-on.md](2026-12-25-decks-people-work-on.md) | Decks where people work beside a moving giant: rails that sink where a load crosses, light, tools, traces of life; carriers, docks, helidecks | look |
 | ПВ-076 | [2026-12-25-lift-mechanics-and-marks.md](2026-12-25-lift-mechanics-and-marks.md) | How great lifts hold their weight, how two cars share one shaft, what real ships and decks write on themselves | play |
 | ПВ-075 | [2026-12-25-ship-size-classes.md](2026-12-25-ship-size-classes.md) | The size classes of Star Citizen with 23 ships in metres and tonnes, its four hangar sizes, and the cells of our slit that hold them | look |
 | ПВ-074 | [2026-12-25-hangar-slit-samples.md](2026-12-25-hangar-slit-samples.md) | What makes a vast shared hangar beautiful and private at once: ship lifts, car towers, blast doors, Sidonia and Elysium; why a ring of windows feels like a panopticon | look |

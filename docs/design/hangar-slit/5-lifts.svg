@@ -78,13 +78,13 @@
 <rect x="1352" y="134" width="4" height="420" fill="#8d969c" stroke="none" stroke-width="1.5"/>
 <rect x="1146" y="400" width="208" height="19.5" fill="#1d2329" stroke="none" stroke-width="1.5"/>
 <rect x="1146" y="400" width="208" height="4" fill="#c77700" stroke="none" stroke-width="1.5"/>
-<rect x="1185" y="359.4" width="61.8" height="40.6" fill="#eef4fa" stroke="#2f6db3" stroke-width="3"/>
-<polygon points="1200.6,392.9 1209.7,388.3 1211,382.5 1215.9,379.2 1220.8,382.5 1222.1,388.3 1231.2,392.9 1231.2,394.8 1221.4,396.1 1210.4,396.1 1200.6,394.8" fill="#dfe4e6" stroke="#1d2329" stroke-width="1" stroke-linejoin="round"/>
-<polygon points="1212.3,385.7 1215.9,382.5 1219.5,385.7 1218.5,387.7 1213.3,387.7" fill="#1d2329" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
-<polyline points="1204.8,394.2 1204.8,400" fill="none" stroke="#4a5259" stroke-width="2.5" stroke-linejoin="round"/>
-<circle cx="1203.7" cy="393.2" r="1.8" fill="#4a5259" stroke="none" stroke-width="1.5"/>
-<polyline points="1226.9,394.2 1226.9,400" fill="none" stroke="#4a5259" stroke-width="2.5" stroke-linejoin="round"/>
-<circle cx="1228" cy="393.2" r="1.8" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<rect x="1219.1" y="359.4" width="61.8" height="40.6" fill="#eef4fa" stroke="#2f6db3" stroke-width="3"/>
+<polygon points="1234.7,392.9 1243.8,388.3 1245.1,382.5 1250,379.2 1254.9,382.5 1256.2,388.3 1265.3,392.9 1265.3,394.8 1255.5,396.1 1244.5,396.1 1234.7,394.8" fill="#dfe4e6" stroke="#1d2329" stroke-width="1" stroke-linejoin="round"/>
+<polygon points="1246.4,385.7 1250,382.5 1253.6,385.7 1252.6,387.7 1247.4,387.7" fill="#1d2329" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
+<polyline points="1239,394.2 1239,400" fill="none" stroke="#4a5259" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="1237.8" cy="393.2" r="1.8" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<polyline points="1261.1,394.2 1261.1,400" fill="none" stroke="#4a5259" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="1262.2" cy="393.2" r="1.8" fill="#4a5259" stroke="none" stroke-width="1.5"/>
 <polyline points="1146,419.5 1146,447.5" fill="none" stroke="#1d2329" stroke-width="1" stroke-linejoin="round"/>
 <polyline points="1354,419.5 1354,447.5" fill="none" stroke="#1d2329" stroke-width="1" stroke-linejoin="round"/>
 <polyline points="1146,441.5 1354,441.5" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
