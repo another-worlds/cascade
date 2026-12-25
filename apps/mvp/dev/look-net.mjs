@@ -29,7 +29,7 @@ export const kindAt = (x, z, reach) => { const i = plotAt(x, z, reach); return i
 const RANK = {}; for (const k of new Set(D.parcels.map((p) => p[0]))) { const l = D.parcels.map((p, i) => [p[5], i]).filter(([, i]) => D.parcels[i][0] === k).sort((a, b) => a[0] - b[0]); l.forEach(([, i], n) => { RANK[i] = l.length > 1 ? n / (l.length - 1) : .5; }); }
 const plotHigh = (i) => (i < 0 ? .5 : (.42 + 1.5 * RANK[i] ** 1.8) * (.78 + .5 * h2(i, 7)));
 /** The road of ships from the port to «Каскад»: under it nothing is high. */
-const LANE = [[-165, -70], [1480, -1950]], lane = (x, z) => segDist(...LANE, x, z) < 300;
+const LANE = [[-165, -70], [1480, -1950]], lane = (x, z) => segDist(...LANE, x, z) < 430;
 /** The long crest of the business centre: a line on both sides of the port's steps, m, and how high it is there. */
 const CREST = [[-420, 1060, 250], [100, 800, 400], [640, 900, 520], [1130, 660, 800], [1540, 720, 430], [1960, 260, 520], [1780, -330, 700], [1330, -900, 420], [2050, -950, 330]];
 const line = (x, z) => { let best = [1e9, 0]; for (let i = 1; i < CREST.length; i++) { const a = CREST[i - 1], b = CREST[i], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (d < best[0]) best = [d, a[2] + (b[2] - a[2]) * t]; } return best; };
@@ -79,9 +79,11 @@ function cityOf(place) {
     const t = rng() * (CREST.length - 1), k = Math.floor(t), a = CREST[k], b = CREST[k + 1], u = t - k, side = (rng() + rng() + rng() - 1.5) * 420, l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = a[0] + (b[0] - a[0]) * u - (b[1] - a[1]) / l * side, z = a[1] + (b[1] - a[1]) * u + (b[0] - a[0]) / l * side;
     // Near the line they are high, away from it low; one in four does not care.
     const top = a[2] + (b[2] - a[2]) * u, want = top * Math.exp(-((side / 380) ** 2)) * (rng() < .25 ? .35 + .5 * rng() : .72 + .42 * rng()), high = clamp(want, 120, 800), slim = 3.4 + 2.6 * rng();
+    // The scheme's two sides of the centre, a hundred and fifty metres of play.
+    if (!((x > -650 && x < 2550 && z > 100 && z < 2450) || (x > 350 && x < 2250 && z > -1200 && z < 850))) continue;
     house(high < 200 ? kinds[4 + Math.floor(rng() * 2)] : kinds[Math.floor(rng() * 6)], x, z, Math.floor(rng() * 4) * Math.PI / 2 + (rng() - .5) * .5, clamp(high / slim, 44, 96), high, high > 400 ? 1.5 : 1.9);
   }
-  for (const [name, x, z] of D.seconds) { const [n, high] = SECOND[name]; let got = 0; for (let i = 0; i < 400 && got < n; i++) { const a = rng() * 6.283, r = 60 + 330 * Math.sqrt(rng()) * (1 + i / 200), h = high * (got ? .45 + .4 * rng() : 1); if (house(kinds[Math.floor(rng() * 6)], x + r * Math.cos(a), z + r * Math.sin(a), rng() * 3.14, h / (4 + 1.6 * rng()), h, 2.4, name)) got++; } }
+  for (const [name, x, z] of D.seconds) { const [n, high] = SECOND[name]; let got = 0; for (let i = 0; i < 400 && got < n; i++) { const a = rng() * 6.283, r = 30 + 190 * Math.sqrt(rng()) * (1 + i / 160), h = high * (got ? .45 + .4 * rng() : 1); if (house(kinds[Math.floor(rng() * 6)], x + r * Math.cos(a), z + r * Math.sin(a), rng() * 3.14, h / (4 + 1.6 * rng()), h, 2.4, name)) got++; } }
   // Single ones by the stops of rings and lines: homes, a school, a watch over the works. None within a kilometre of another.
   const stops = D.stops.map((p) => [h2(p[0], p[1]), p]).sort((a, b) => a[0] - b[0]);
   let single = 0; for (const [, [x, z]] of stops) { if (single >= 17) break; if (Math.hypot(x, z) < 2300 || tall.some((t) => Math.hypot(t.x - x, t.z - z) < 950)) continue; const h = 150 + 230 * rng() ** 1.4; for (let i = 0; i < 40; i++) if (house(kinds[Math.floor(rng() * 6)], x + 500 * (rng() - .5), z + 500 * (rng() - .5), rng() * 3.14, h / (4 + 1.4 * rng()), h, 2.4, 'single')) { single++; break; } }
