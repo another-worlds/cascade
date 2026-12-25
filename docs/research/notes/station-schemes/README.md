@@ -10,6 +10,9 @@ guess; the model only answers whether the places are enough for that demand.
 | [stations.json](stations.json) | every input: ships and people per day, stays, sizes, and the criteria |
 | [stations.mjs](stations.mjs) | the check: `node stations.mjs` prints what holds, what the grey models got wrong and what the plan breaks; exit code 1 when the plan breaks its own criteria; `json` gives the results for the drawings |
 | [run.mjs](run.mjs) | the docks for small ships, event by event: `node run.mjs`, `size`, `slow` |
+| [services.json](services.json), [services.mjs](services.mjs) | 27 services of the narrow form: what each takes and gives, where, when, with whom; the check closes 13 balances, the people and the trains |
+| [traffic.mjs](traffic.mjs) | a day of ships, one by one, with ways, gates in the hull and two arches: `node traffic.mjs` checks distances, `json` gives the drawings one moment, 18:05 |
+| [posts.json](posts.json), [posts.mjs](posts.mjs) | a terminal, a berth of a giant, a quarter and five people at 18:05, checked against the two files above |
 
 The engine of `run.mjs` is the city's, from `docs/research/notes/city-hangars/run.mjs`
 in the branch `claude/2026-12-24-city-hangars`. New here is the lock: a ship waits for
@@ -23,6 +26,12 @@ out, against 185 in the city.
 - **24 boxes on a dock were all taken in the peak.** Now 36: the cargo row has two floors.
 - **12 berths of a terminal were a little too few with one out.** Now 14.
 - **Four lifts in the tower of the port did not carry a shift with one out.** Now six.
+
+- **Bigger gates put two small ships 124 m apart, the limit is 150.** Hangars Б3–Б5 moved from
+  km 10.3 to 10.7, now it is 257 m. The limits for ships were set before the run: 150 m from
+  ship to ship, 300 m to an arch, 600 m for a giant.
+- **The quarter took more water and food than the balance gave.** Its numbers were corrected to
+  the balance, not the other way round.
 
 ## A criterion changed after the run
 
