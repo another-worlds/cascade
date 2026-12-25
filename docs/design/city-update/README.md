@@ -22,7 +22,8 @@ Nothing in the city or the game is changed here.
 | [net.md](net.md) | a proposal, 2026-12-25, asked for by Alex, he has not looked: the network of schemes of the city, what it takes, makes and sends out, power, water and heat, the day of an ordinary person and what they change; the places on the silhouette are derived from it |
 | [net-silhouette.md](net-silhouette.md) | a sample to judge, 2026-12-25, waits for Alex: the silhouette that follows from the network of schemes, on the base he chose; samples, limits, results |
 | [fabric.md](fabric.md) | the direction and the frames from the air accepted by Alex, 2026-12-25: what fills the ground between the giants and what sews the city together; the business districts as wide low megastructures, joints, the rush hour, frames |
-| [close.md](close.md) | a proposal, 2026-12-25, asked for by Alex, he has not looked: the city from eye height, six places without houses and streets: samples, limits, frames, what strangers said, what is still weaker than the sample |
+| [close.md](close.md) | a proposal, 2026-12-25, Alex answered at 21:13: more drawing, more marks, fewer same panels; the city from eye height, six places without houses and streets: samples, limits, frames, what strangers said, what is still weaker than the sample |
+| [gate.md](gate.md) | a proposal, 2026-12-25, asked for by Alex, he has not looked: the east door of «Раскол», the first of the six places made from its drawing: why the city needs it, plan, section, the path of fourteen people by the minute, 59 marks with their readers, limits |
 | [two-silhouettes.md](two-silhouettes.md) | answered by Alex, 2026-12-25: two silhouettes side by side; the base is «Расколотый каскад» by the port, «Каскад» goes elsewhere, first the network of schemes; districts, the business centre, samples and limits |
 
 ---

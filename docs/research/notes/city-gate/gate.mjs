@@ -1,0 +1,59 @@
+// The east door of «Раскол»: who walks there, how the ship and the people share it, what every mark is for.
+//   node gate.mjs                the limits В1…В6 of docs/design/city-update/gate.md
+//   node gate.mjs marks          the table of the marks for the document
+//   node gate.mjs bake FILE      the minute of the frame for the scene: everyone, everything, every mark
+// gate.json: the place itself. Jobs of the mountain come from ../city-mountain, trains from ../city-local and ../city-people.
+import {readFileSync, writeFileSync} from 'node:fs'; import {fileURLToPath} from 'node:url';
+const read = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')), hyp = Math.hypot;
+export const G = read('./gate.json'), M = read('../city-mountain/mountain.json'), L = read('../city-local/local.json'), R = read('../city-people/rings.json'), N = read('../city-net/net.json');
+export const clock = (t) => `${14 + Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, flat = (a, b) => hyp(a[0] - b[0], a[1] - b[1]), v = G.shift.walk;
+const main = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1], mode = main ? process.argv[2] ?? 'check' : 'lib', say = (s) => { if (main && mode === 'check') console.log(s); }, n0 = (x) => Math.round(x).toLocaleString('ru-RU'), f1 = (x) => x.toFixed(1).replace('.', ',');
+const verdict = [], judge = (id, ok, s) => { verdict.push([id, ok]); say(`${id} ${ok ? 'да' : 'НЕТ'}: ${s}`); };
+
+// ---- who comes through this door: on foot from the ring, or by one stop of line 3 to the next door
+const bank = M.banks.north, perM = bank.jobs / (bank.x[1] - bank.x[0]), stop = 560, toDoor = G.gate ? G.place.wall.y - G.place.ring.y : 0;
+const foot = (x) => (toDoor + x - bank.x[0]) / v, line = (x) => (G.place.line.y - G.place.ring.y) / v + 20 + L.shift.headway / 2 + (stop - 280) / L.car.speed + L.car.dwell + Math.abs(stop - x) / v;
+let reach = bank.x[0]; while (reach < bank.x[1] && foot(reach) < line(reach)) reach++;
+const jobs = (reach - bank.x[0]) * perM, change = jobs / G.shift.of, wave = change / G.shift.waves, squad = Math.round(wave * G.shift.squad / 2);
+export const flow = {reach: reach - bank.x[0], jobs, change, wave, squad, inn: wave / (G.shift.in[1] - G.shift.in[0]), out: wave / (G.shift.out[1] - G.shift.out[0])};
+say(`Дверь: пешком от кольца выгодно до ${n0(flow.reach)} м вглубь, это ${n0(jobs)} мест, за одну пересменку ${n0(change)} внутрь и ${n0(change)} наружу, волной ${n0(wave)}; в бригаде дока ${squad}. До кольца ${toDoor} м, до линии 3 ${G.place.wall.y - G.place.line.y} м, до двора ${n0(yard())} м`);
+function yard() { const yaw = Math.atan2(...M.turn), c = Math.cos(yaw), s = Math.sin(yaw), [x, z] = G.place.mountain; const at = [M.origin[0] + c * x + s * z, M.origin[1] - s * x + c * z]; return flat(at, G.place.cell); }
+
+// ---- the ship: out along the axis, a quarter turn on the spot, away to the north
+const S = G.ship, C = G.circle.at, t0 = G.window.start, out = S.nose + S.long / 2 - C[1], r = hyp(S.long, S.wide) / 2, T1 = out / S.speed / 60, T2 = (Math.PI / 2) * r / S.speed / 60, T3 = (G.circle.r + S.long / 2 + S.zone) / S.speed / 60;
+export const ship = {t0, turn: t0 + T1, away: t0 + T1 + T2, end: t0 + T1 + T2 + T3, r};
+export const shipAt = (t) => t < t0 ? {at: [C[0], S.nose + S.long / 2], a: 0, go: 0} : t < ship.turn ? {at: [C[0], S.nose + S.long / 2 - (t - t0) / T1 * out], a: 0, go: 1} : t < ship.away ? {at: C, a: (t - ship.turn) / T2 * 90, go: 1} : {at: [C[0] + (t - ship.away) * 60 * S.speed, C[1]], a: 90, go: 1};
+// the way from a point to the hull; the nose looks to the viewer at 0 and to the north at 90 degrees
+export const toHull = (p, s) => { const q = s.a * Math.PI / 180, dx = p[0] - s.at[0], dy = p[1] - s.at[1], u = dx * Math.cos(q) + dy * Math.sin(q), w = -dx * Math.sin(q) + dy * Math.cos(q); return hyp(Math.max(0, Math.abs(u) - S.wide / 2), Math.max(0, Math.abs(w) - S.long / 2)); };
+const lanePts = []; for (let y = G.lanes.stop[0]; y <= G.lanes.stop[1]; y++) for (const x of [G.lanes.in[0], G.lanes.in[1], G.lanes.out[0], G.lanes.out[1]]) lanePts.push([x, y]);
+const shut = []; for (let t = t0; t < ship.end; t += .02) if (Math.min(...lanePts.map((p) => toHull(p, shipAt(t)))) < S.zone) shut.push(t);
+export const closed = [shut[0] - .5, shut.at(-1) + .3];                                // the walkers on the lanes need half a minute to leave them
+say(`Корабль: ${n0(S.tons)} т, ход ${f1(S.speed * 3.6)} км/ч. Выходит ${f1(T1)} мин, крутится ${f1(T2)}, уходит ${f1(T3)}; всего с ${clock(t0)} до ${clock(ship.end)}. Дорожки ближе ${S.zone} м от борта с ${clock(shut[0])} до ${clock(shut.at(-1))}, перекрыты ${f1(closed[1] - closed[0])} мин`);
+const held = (flow.inn + flow.out) * (closed[1] - closed[0]), first = held * (closed[1] - closed[0]) / 2 + 2 * squad * (closed[1] - closed[0]), last = S.crew * (t0 - G.now);
+say(`   кто кого ждёт: пустить корабль в ${clock(G.now)} стоит людям ${n0(first)} человеко-минут (стоят ${n0(held)} на дорожках и две бригады), пустить людей стоит корабельным ${n0(last)}`);
+
+// ---- where everyone is at a minute: stands, then walks to be there in time
+export const whereIs = (p, t) => { const s = p.steps; if (t <= s[0][0]) return {at: s[0][1], step: 0, walk: 0}; for (let i = 1; i < s.length; i++) if (t < s[i][0]) { const d = flat(s[i - 1][1], s[i][1]), go = s[i][0] - d / v / 60; if (t < go) return {at: s[i - 1][1], step: i - 1, walk: 0}; const k = (t - go) / (s[i][0] - go), a = s[i - 1][1], b = s[i][1]; return {at: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], step: i, walk: 1, to: b}; } return {at: s.at(-1)[1], step: s.length - 1, walk: 0}; };
+const all = G.folk, bad = []; for (const p of all) { if (p.steps.length < 4) bad.push(`${p.name}: шагов ${p.steps.length}`); if (!p.trace) bad.push(`${p.name}: нет следа`); p.steps.slice(1).forEach((q, i) => { const a = p.steps[i], need = flat(a[1], q[1]) / 1.7 / 60; if (need > q[0] - a[0] + 1e-9) bad.push(`${p.name}: к ${clock(q[0])} не успеть`); }); for (const q of p.steps) if (!G.things[q[4]]) bad.push(`${p.name}: нет вещи ${q[4]}`); }
+judge('В1', !bad.length, bad.length ? bad.join('; ') : `${all.length} человек, у каждого от ${Math.min(...all.map((p) => p.steps.length))} до ${Math.max(...all.map((p) => p.steps.length))} шагов, след и посильный шаг`);
+const used = new Set(all.flatMap((p) => p.steps.map((q) => q[4]))), idle = Object.keys(G.things).filter((k) => !used.has(k)); const farThing = all.flatMap((p) => p.steps.map((q) => [p.name, q[4], flat(q[1], G.things[q[4]][1])])).filter((q) => q[2] > 12 && !['board', 'road', 'axis', 'circle', 'posts', 'floorline', 'stairs', 'horn', 'groove', 'postcart', 'cart'].includes(q[1]));
+judge('В2', !idle.length && !farThing.length && G.frame.every((f) => f[1]), idle.length || farThing.length ? `без дела: ${idle.join(', ')}; далеко: ${farThing.map((q) => q.join(' ')).join(', ')}` : `${Object.keys(G.things).length} вещей, каждую берут в каком-то шаге; ещё ${G.frame.length} частей здания, у каждой записана причина`);
+// ---- the marks: somebody passes near enough, and the letters are as large as that takes
+const track = {flow: [[-39.5, -4], [-39.5, 104], [-52, 28], [-50, -16]], ...Object.fromEntries(G.alarm.map((a) => [a.id, a.way]))}; for (const p of all) track[p.id] = p.steps.map((q) => q[1]);
+const near = (way, p) => Math.min(...way.flatMap((a, i) => { const b = way[i + 1] ?? a; return Array.from({length: 21}, (_, k) => flat([a[0] + (b[0] - a[0]) * k / 20, a[1] + (b[1] - a[1]) * k / 20], p)); }));
+const worse = []; const ids = new Set(); for (const [id, , on, , from, h, at, who, why] of G.marks) { if (ids.has(id)) worse.push(`${id} дважды`); ids.add(id); if (!track[who]) { worse.push(`${id}: некому читать`); continue; } const d = near(track[who], at); if (d > from) worse.push(`${id}: ближе ${n0(d)} м никто не подходит, а читать с ${from}`); if (h && (h < from / 343 - 1e-9 || h > from / 143 * (on === 'floor' ? 4 : 1) + 1e-9)) worse.push(`${id}: буква ${h} м для ${from} м`); if (!/: /.test(why) && !/волна$/.test(why)) worse.push(`${id}: не сказано, что сделает`); }
+judge('В3', !worse.length, worse.length ? worse.join('; ') : `${G.marks.length} видов меток, у каждой читатель, дело и буква по расстоянию`);
+const crew = new Set(['driver', 'spot1', 'spot2']); let close = [1e9]; for (let t = t0; t < ship.end; t += .05) for (const p of all) { const d = toHull(whereIs(p, t).at, shipAt(t)), k = d - (crew.has(p.id) ? 2 : S.zone); if (k < close[0]) close = [k, p.name, t, d]; }
+const waveGap = [G.shift.next[0] - G.shift.out[1], ship.end - t0]; judge('В4', close[0] >= 0 && t0 >= G.shift.out[1] && closed[1] <= G.shift.next[0], `ближе всех к идущему кораблю ${close[1]} в ${clock(close[2])}: ${f1(close[3])} м; между волнами тихо ${f1(waveGap[0])} мин, кораблю надо ${f1(waveGap[1])}`);
+const dens = Math.max(flow.inn, flow.out) / 60 / v / 3, queue = 2 * squad / 2 * 2; judge('В5', dens <= .8 && queue <= 60, `на дорожке ${dens.toFixed(2).replace('.', ',')} человека на метр, две бригады проходят рамы за ${n0(queue)} с`);
+const by = (i) => Object.entries(G.marks.reduce((o, m) => (o[m[i]] = (o[m[i]] ?? 0) + 1, o), {})).map(([k, q]) => `${k} ${q}`).join(', '); judge('В6', G.marks.length >= 40, `видов ${G.marks.length}: ${by(9)}; чем говорят: ${by(3)}`);
+
+// ---- the minute of the frame
+export const crowd = (t) => { let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, list = [], D = G.dots; for (const p of all) { const q = whereIs(p, t); list.push({id: p.id, at: q.at, walk: q.walk, to: q.to, do: p.steps[q.step][2]}); }
+  for (const Q of G.squares) { if (!(t >= G.shift.in[0] && t < G.shift.count + 1.8) || Q.dock > 400) continue; const [x0, y0, x1, y1] = Q.at, cx = (x0 + x1) / 2 - .9, cy = (y0 + y1) / 2; for (let i = 0; i < squad; i++) { const a = i % D.cols, b = Math.floor(i / D.cols), at = [cx + (a - (D.cols - 1) / 2) * D.step, cy + (b - (D.rows - 1) / 2) * D.step]; if (Q.dock === 358 && flat(at, [-49.6, 29.0]) < .9) continue; list.push({id: 'squad', dock: Q.dock, at: [at[0] + (rnd() - .5) * .3, at[1] + (rnd() - .5) * .3], face: [1, 0]}); } }
+  const walkers = (rate, lane, from, to) => { const n = Math.round(rate * Math.abs(to - from) / v / 60); for (let i = 0; i < n; i++) list.push({id: 'walk', at: [lane[0] + .5 + rnd() * (lane[1] - lane[0] - 1), from + (to - from) * (i + .2 + rnd() * .6) / n], walk: 1, face: [0, Math.sign(to - from)]}); };
+  if (t >= G.shift.in[0] && t <= G.shift.in[1]) walkers(flow.inn, G.lanes.in, -6, 104); if (t >= G.shift.out[0] && t <= G.shift.out[1]) walkers(flow.out, G.lanes.out, 104, -6);
+  return list; };
+if (main && mode === 'check') { say(`   в ${clock(G.now)} на площади ${crowd(G.now).length} человек: ${all.length} с именем дела, остальные в двух бригадах и на дорожках`); console.log(`\nИтог: ${verdict.map(([id, ok]) => `${id} ${ok ? 'да' : 'НЕТ'}`).join(', ')}`); process.exitCode = verdict.every((q) => q[1]) ? 0 : 1; }
+if (main && mode === 'marks') { const T = {macro: 'Издалека', mezo: 'С площади', micro: 'У руки'}, P = Object.fromEntries(all.map((p) => [p.id, p.name])); for (const k of Object.keys(T)) { console.log(`\n### ${T[k]}\n\n| Метка | Чем говорит | Читают с | Буква | Кто и что делает |\n| --- | --- | --- | --- | --- |`); for (const [, s, , c, from, h, , , why, z] of G.marks) if (z === k) console.log(`| ${s} | ${c} | ${from} м | ${h ? h >= .1 ? `${f1(h).replace(',0', '')} м`.replace(/^0,(\d) м$/, (_, d) => `${Math.round(h * 100)} см`) : `${+(h * 100).toFixed(1)} см`.replace('.', ',') : ''} | ${why} |`); } }
+if (main && mode === 'bake') { const t = +(process.argv[4] ?? G.now); writeFileSync(process.argv[3], JSON.stringify({about: 'Baked by docs/research/notes/city-gate/gate.mjs: do not edit by hand.', ...G, now: t, squad, ship: {...G.ship, ...shipAt(t)}, times: ship, closed, crowd: crowd(t)})); console.log(`${crowd(t).length} people at ${clock(t)}`); }

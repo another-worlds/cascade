@@ -1,10 +1,15 @@
 # The city near by (Город вблизи: места с высоты глаз)
 
-Status: a proposal, 2026-12-25, asked for by Alex the same day; he has not looked. The samples and the limits were written before
+Status: a proposal, 2026-12-25, asked for by Alex the same day; he answered at 21:13, see below. The samples and the limits were written before
 the draft; the draft, its frames and the results come after them. It replaces the four eye-level frames of
 [the fabric of the city](fabric.md); the frames from the air stay. Nothing is built in the city or in the game.
 
 ---
+
+**Ответ Лёши, 25 декабря, 21:13:** «В целом, под пиво сойдёт, но стоит добавить больше чертежа. […] Больше, сильно больше разметки где
+она нужна. Больше деталей и объектов. У тебя излишнее использование вот этих панелей. Они хороши, но их слишком много везде. Копипаст
+ощущение.» Направление остаётся, кадры не эталон. Каждое место делаем заново от чертежа, первое это [восточная дверь](gate.md): прежние
+ворота стояли не на своём месте, и поездов, идущих в них, нет ни в одной схеме.
 
 ## Что сказал Лёша, 25 декабря, 19:40
 
