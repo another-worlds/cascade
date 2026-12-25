@@ -12,6 +12,7 @@ real demand; he has not read this page. Nothing is built in the game. The brief 
 | [haul.md](haul.md) | the long «Обоз»: the same train with a room to live in, and the driver's break in it; Alex took its form |
 | [gorn.md](gorn.md) | the third family: the receiving yard of «Горн», where slag becomes tiles for the roads, first draft |
 | [rudny.md](rudny.md) | the main outpost, second version: the town «Подвес» hung in a sealed cave of lava under the yard of the mine «Рудный-7»; 29 rooms, nine caves, five stages of its own, what goes in and out and who pays |
+| [rudny-people.md](rudny-people.md) | twenty people of the mine for the model of the world: work, need, debt, one decision each; who owes whom |
 | [rudny-yard.md](rudny-yard.md) | the yard above it, from the first version: the headframe, the command module, the people in the picture, the tag no. 11 |
 | [marks.md](marks.md) | marks by danger and need, screens that work, the modules by X-ray and taken apart |
 | [method.md](method.md) | how the «Обоз» was made, step by step, for a session that was not there: the silhouette, what is worth its triangles, the budget, the check before showing |
@@ -23,7 +24,7 @@ Scripts: [demand.py](demand.py) counts the flows, [schemes.py](schemes.py) draws
 [haul.py](haul.py), [wreck.py](wreck.py) and [far.py](far.py); [study.py](study.py) shows one thing alone and its black shape, [finish.py](finish.py) adds the glow of a
 lens, [label_stages.py](label_stages.py) writes the names on the drawings; [ink.py](ink.py) draws the marks and the screens, [fittings.py](fittings.py) the small
 working parts, [ox.py](ox.py) lays marks on the «Вол», [modules.py](modules.py) lists the modules, [xray.py](xray.py) and
-[label_modules.py](label_modules.py) show them; [gorn.py](gorn.py) builds the yard, [borrow.py](borrow.py) lends it the builders of the post; [rudny.py](rudny.py), [rudny_room.py](rudny_room.py), [label_rudny.py](label_rudny.py) and [rudny_map.py](rudny_map.py) make the yard of the mine; [town.py](town.py), [town_rooms.py](town_rooms.py), [town_data.py](town_data.py), [town_plan.py](town_plan.py), [caves.py](caves.py) and [label_town.py](label_town.py) make the town under it;
+[label_modules.py](label_modules.py) show them; [gorn.py](gorn.py) builds the yard, [borrow.py](borrow.py) lends it the builders of the post; [rudny.py](rudny.py), [rudny_room.py](rudny_room.py), [label_rudny.py](label_rudny.py) and [rudny_map.py](rudny_map.py) make the yard of the mine; [town.py](town.py), [town_rooms.py](town_rooms.py), [town_data.py](town_data.py), [town_plan.py](town_plan.py), [caves.py](caves.py), [town_people.py](town_people.py) and [label_town.py](label_town.py) make the town under it;
 [cabin.py](cabin.py) is the cab of both trains, [soft.py](soft.py) the pads, belts and chairs, [body.py](body.py) a man with a face, ten fingers and clothes that fall as cloth, from the open
 data that [make_body.py](make_body.py) reads; [bench/](bench/README.md) carries a train to a test page and counts the milliseconds.
 
