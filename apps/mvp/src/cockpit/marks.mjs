@@ -6,7 +6,7 @@
 // seat among the black shadows of a low sun. The core keeps the marks in a ring
 // (mvp/impact.rs); a mark's number is the seed of its look (ADR 0004).
 import * as THREE from 'three';
-import {SUN_DIR} from '../planet.mjs';
+import {SUN_NOW} from '../game/day.mjs';
 
 const N = 256; // a cell of the sheet
 const rng = (seed) => { let s = (seed * 2654435761) >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; };
@@ -265,7 +265,7 @@ export function createMarks(parent, max = 256, name = 'marks', soil = null) {
     hot: layer('hot', maps.paint, new THREE.Vector2(4, 1), 24, {blending: THREE.AdditiveBlending}),
   };
   if (soil) {
-    L.pit = layer('pit', null, new THREE.Vector2(1, 1), 64, {vertexShader: PIT_V, fragmentShader: PIT_F, toneMapped: true, uniforms: {uSun: {value: new THREE.Vector3(...SUN_DIR).normalize()}}});
+    L.pit = layer('pit', null, new THREE.Vector2(1, 1), 64, {vertexShader: PIT_V, fragmentShader: PIT_F, toneMapped: true, uniforms: {uSun: {value: SUN_NOW}}});
     L.pit.iTint = new THREE.InstancedBufferAttribute(new Float32Array(64 * 3), 3);
     L.pit.mesh.geometry.setAttribute('iTint', L.pit.iTint);
     L.pit.mesh.renderOrder = 2.15;

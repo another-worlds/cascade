@@ -72,7 +72,7 @@
       "uses": {"water": 0.04, "food": 0.03, "parts": 0.02},
       "recipes": [
         {"id": "dig_fe", "name": "Забой 1", "in": {}, "out": {"ore_fe": 1}, "per_min": 1},
-        {"id": "dig_ti", "name": "Забой 2", "in": {}, "out": {"ore_ti": 1}, "per_min": 0.3},
+        {"id": "dig_ti", "name": "Забой 2", "in": {}, "out": {"ore_ti": 1}, "per_min": 0.5},
         {"id": "dig_cu", "name": "Забой 3", "in": {}, "out": {"ore_cu": 1}, "per_min": 0.3}]},
     {"id": "camp", "place": "camp", "name": "Лагерь «Семь ветров»", "short": "Семь ветров", "kind": "camp", "org": "free", "people": 11, "pos": [4700, 3650], "yaw": -90, "gate": [4650, 3650], "flat": 130,
       "text": "Старатели копают руками: соль, медь, титан и редкие кристаллы.",
@@ -132,7 +132,7 @@
     {"id": "amb7", "name": "Серый увал", "road": "r8", "pos": [-3580, 2194], "side": [0.44, -0.9]}
   ],
   "traffic": {
-    "trucks": 12, "tankers": 4, "truck_units": 6, "speed": 18, "load_s_per_unit": 5, "patrols": 2,
+    "trucks": 13, "tankers": 5, "truck_units": 6, "speed": 18, "load_s_per_unit": 5, "patrols": 2,
     "raid_every_s": 420, "raid_first_s": 240
   },
   "vehicles": {

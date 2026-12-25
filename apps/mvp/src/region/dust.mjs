@@ -5,7 +5,7 @@
 //   R.dust.emit({p: system point, v: velocity, n?, spread?, size?, life?, kind?})
 import * as THREE from 'three';
 import {MOON_C} from '../game/frames.mjs';
-import {SUN_DIR} from '../planet.mjs';
+import {SUN_NOW} from '../game/day.mjs';
 
 const N = 1400, GRAV = 1.62;
 const KINDS = {
@@ -29,7 +29,7 @@ export function createDust(R) {
   geo.setAttribute('aCol', new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage));
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: {uPx: {value: 540}, uSun: {value: new THREE.Vector3(...SUN_DIR).normalize()}},
+    uniforms: {uPx: {value: 540}, uSun: {value: SUN_NOW}},
     vertexShader: /* glsl */`
       #include <common>
       #include <logdepthbuf_pars_vertex>

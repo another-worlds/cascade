@@ -59,7 +59,7 @@ export function createCommApp(X) {
       ui.field(x, b.y, w, b.h, () => {
         ui.rect(x + 28, b.y + 28, 92, 92, alpha(e.tone === 'dim' ? '#8ba3af' : col, 0.14), 20); icon(ui.ctx, e.icon, x + 74, b.y + 74, 58, col, 1.6);
         ui.text(cap1(e.who), x + 144, b.y + 66, T.m, C.text, {weight: 650, max: w - 170});
-        ui.text(`${clock(e.t)} · ${ago(m.t - e.t)}`, x + 144, b.y + 106, T.xs, C.dim, {weight: 500, max: w - 170});
+        ui.text(`${m.t - e.t < 45 ? 'сейчас' : clock(e.t)}`, x + 144, b.y + 106, T.xs, C.dim, {weight: 500, max: w - 170});
         const hh = ui.wrap(e.text, x + 28, b.y + 176, w - 56, T.m, C.text, {weight: 500, lines: 9, lh: 1.32});
         let ly = b.y + 176 + hh + 6;
         const t = m.resolve(e.at);

@@ -209,6 +209,7 @@ uniform vec3 uCamMod;      // camera position modulo 1024 m (system frame)
 uniform float uDebug;      // 1: albedo only, 2: shading only
 uniform float uLocalSun;   // the sun's share where the eyes are (softer in the city)
 uniform vec3 uLocalAmb;    // the sky fill's tint there (warmer in the city)
+uniform float uShine;      // how much of the planet's light the eyes take in a hill's shade
 ${HAZE_GLSL}
 uniform float uPxK;        // pixels per radian of the view (lines / 2 tan(fov/2))
 uniform mat4 uCutM;        // the scene to the frame of the place that stands in a cut
@@ -424,7 +425,7 @@ void main() {
     float ls = 2.0 * ndl / (ndl + ndv);
     float f = mix(ndl, ls, 0.45);
     vec3 toP = normalize(uPlanetC - vView);
-    float ps = max(dot(N, toP), 0.0) * 0.012 * max(dot(-toP, L) * 0.5 + 0.5, 0.0);
+    float ps = max(dot(N, toP), 0.0) * 0.012 * uShine * max(dot(-toP, L) * 0.5 + 0.5, 0.0);
     // Sunlit ground around gives the shadows a little light back.
     float back = 0.022 * smoothstep(-0.05, 0.2, muS) * (0.4 + 0.6 * max(dot(N, up), 0.0));
     col = alb * uSunE * (f * sh * 0.8 + ps + back) / PI;
@@ -496,6 +497,7 @@ export function createBody(world, bodyId, opts = {}) {
     uPxK: {value: 935},
     uLocalSun: {value: 1},
     uLocalAmb: {value: new THREE.Vector3(1, 1, 1)},
+    uShine: {value: 1},
     uAir: airUniform,
     uCutM: {value: new THREE.Matrix4()},
     uCut: {value: new THREE.Vector4(0, 0, 0, 0)},

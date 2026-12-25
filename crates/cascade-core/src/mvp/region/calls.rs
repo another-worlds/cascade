@@ -1370,6 +1370,19 @@ impl World {
         let ids = self.region.person.things.iter().filter(|t| gone(t));
         let ids: BTreeSet<String> = ids.map(|t| t.id.clone()).collect();
         self.region.person.things.retain(|t| !ids.contains(&t.id));
+        // A loaded one near the garage: the roads go on until one comes by.
+        let near = |w: &World, t: &super::net::NetTruck| {
+            let g = w.places.get("garage").map(|g| w.region.geo.xz(g.frame.origin));
+            t.units > 0 && g.is_some_and(|g| gap(w.fleet_at(t.idx).0, g) < 2_200.0)
+        };
+        for _ in 0..1_600 {
+            if self.calls_pick().is_some_and(|t| near(self, &t)) {
+                break;
+            }
+            self.t += 0.25;
+            self.vehicle_tick(0.25);
+            self.net_tick(0.25);
+        }
         let t = self.calls_pick().ok_or("ни один грузовик ещё не в пути")?;
         let part = if stage == "board" {
             "battery"
@@ -1449,7 +1462,8 @@ impl World {
             .filter(|t| !t.road.is_empty() && !self.calls_raided(t.idx))
             .min_by(|a, b| {
                 let far = |t: &super::net::NetTruck| {
-                    let empty = if t.units > 0 { 0.0 } else { 3_000.0 };
+                    // One with a load, wherever it is: somebody waits for it.
+                    let empty = if t.units > 0 { 0.0 } else { 1e6 };
                     gap(self.fleet_at(t.idx).0, home) + empty
                 };
                 far(a).total_cmp(&far(b))

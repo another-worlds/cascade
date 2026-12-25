@@ -22,7 +22,9 @@ use std::collections::BTreeMap;
 pub const LIFE_JSON: &str = include_str!("../../../data/mvp-life.json");
 
 #[derive(Clone, Debug, Default, Deserialize)]
-struct LifeData {
+pub(super) struct LifeData {
+    #[serde(default)]
+    pub(super) day: super::day::DayDef,
     pump: PumpCrew,
     faults: Vec<Fault>,
     parts_from: Vec<String>,
@@ -140,7 +142,9 @@ struct March {
 pub struct Life {
     /// Nobody acts: for the tests of one part alone.
     pub off: bool,
-    d: LifeData,
+    pub(super) d: LifeData,
+    /// The shift that is on, counted since the world began (day.rs).
+    pub(super) shift: Option<i64>,
     acc: f64,
     dice: u64,
     /// The pump stands since then; the crew's next move.
@@ -183,7 +187,14 @@ impl Life {
             ..Life::default()
         }
     }
-    fn say(&mut self, kind: &'static str, node: &str, good: &str, text: String, after: &str) {
+    pub(super) fn say(
+        &mut self,
+        kind: &'static str,
+        node: &str,
+        good: &str,
+        text: String,
+        after: &str,
+    ) {
         self.news.push(Deed {
             kind,
             node: node.into(),
@@ -226,6 +237,7 @@ impl World {
         if l.thirst.is_empty() {
             l.thirst = vec![[0.0; 2]; self.region.net.nodes.len()];
         }
+        self.day_tick();
         self.life_pump();
         self.life_faults(dt);
         self.life_people(dt);

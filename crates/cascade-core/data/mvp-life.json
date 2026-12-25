@@ -1,5 +1,6 @@
 {
-  "about": "What the world does by itself, without the player (region/life.rs): who mends a machine, who takes the mine back, what a dry line breaks, how the port and the district are one store. Seconds, metres, whole crates. The agent's numbers, Alex has not looked; the measurements are in docs/world/game.md.",
+  "about": "What the world does by itself, without the player (region/life.rs): who mends a machine, who takes the mine back, what a dry line breaks, how the port and the district are one store. Seconds, metres, whole crates. The agent's numbers, Alex has not looked; the measurements are in docs/world/game.md. day: the clock, the light and the shifts, two hours a day (Alex, 2026-12-25); trips, hands and stores go as in life (docs/world/day.md). mine: for the demo only: again_s and back_s let «Рудный-7» change hands every four or five hours of the player, in the model of the world it is once in eighteen days (Alex, 2026-12-26).",
+  "day": {"len_s": 7200, "start_h": 7.5, "shifts": [7, 15, 23], "names": ["первая", "вторая", "ночная"], "handover_s": 60},
   "pump": {"first_s": 4200, "wait_s": 600, "taken_s": 3000, "step_s": 32, "good": "parts", "units": 1, "near": 60, "life_k": 5},
   "faults": [
     {"node": "smelter", "line": "smelt_fe", "good": "water", "after_s": 90, "pct": 70, "part": true, "fix_s": 1200, "late_s": 3600,

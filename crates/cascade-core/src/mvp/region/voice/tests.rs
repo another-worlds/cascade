@@ -75,7 +75,10 @@ fn a_truck_says_who_it_is_and_never_where_it_goes() {
     for _ in 0..240 {
         listen(&mut w);
     }
-    assert!(spot(&w.voice_json(), bad).is_some(), "four minutes: warm yet");
+    assert!(
+        spot(&w.voice_json(), bad).is_some(),
+        "four minutes: warm yet"
+    );
     for _ in 0..1_800 {
         listen(&mut w);
     }

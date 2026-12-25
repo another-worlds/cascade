@@ -103,6 +103,7 @@ from 0072; what is left between them stays free for the next ones.
 | [0110](0110-nobody-drives-through-anybody.md) | No step into another body; whoever waits goes round, backs up, or shoves what was left there; one waits before a crossing | built after Alex's play; adds to 0085, 2026-12-25 |
 | [0111](0111-the-world-has-hands.md) | Shifts, crews, the garrison and the raiders act without the player, each from a cause and out of a real store; the port and the settlement are one store; a chronicle writes every change with its cause | built after a day of the world without a player; Alex has not looked, 2026-12-25 |
 | [0112](0112-names-on-the-air-and-a-map-in-the-cab.md) | The driver's own screen has a map with the way ahead up; on it are only those who say their names on the air: a transponder tells who, never where to; the raiders keep silent; a hill hides a name | built by Claude on 2026-12-26, Alex has not looked |
+| [0113](0113-a-day-is-two-hours.md) | The clock, the light and the shifts go twelve times quicker, trips and hands do not; the sun goes round the horizon of the district; the mine changes hands oftener than in the model, for the demo | built by Claude on 2026-12-26, Alex has not looked |
 
 ## History (История)
 

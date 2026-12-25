@@ -9,6 +9,7 @@ import {createBelt} from '../belt.mjs';
 import {buildPlace, setDusk} from '../places.mjs';
 import {buildAnyPlace} from '../region/places.mjs';
 import {buildShip} from '../ship.mjs';
+import {SUN_NOW, dayOf, turnSun} from './day.mjs';
 import {R_P, MOON_C, R_M, MODE} from './frames.mjs';
 import {dist, norm} from './math.mjs';
 import {createShadows} from './shadows.mjs';
@@ -74,7 +75,7 @@ export async function createView(world, places, opts = {}) {
   scene.add(atmo.group, planet.group, moon.group, clouds.group, stars.group, belt.group);
 
   // ---- light: the sun, the sky's fill, reflections
-  const SUN = norm(SUN_DIR);
+  const SUN = SUN_NOW; // it goes round the horizon of the moon (day.mjs)
   const sun = new THREE.DirectionalLight(0xffffff, 3.2);
   sun.position.set(SUN[0] * 1000, SUN[1] * 1000, SUN[2] * 1000);
   sun.target.position.set(0, 0, 0);
@@ -143,11 +144,23 @@ export async function createView(world, places, opts = {}) {
   const lastCam = [0, 0, 0];
   // Eyes inside the station's ring: a closed world of its own. Nothing of the outside is drawn (render()).
   let sealed = false;
-  let lastT = 0;
+  let lastT = 0, polar = false, shade = 0, shadeTo = 0, shadeT = -9;
+  /** How much of the sun is over the hills where the eyes are, 0…1. */
+  function overHills(eye) {
+    let k = 1;
+    for (const d of [120, 260, 520, 900, 1500, 2400, 3800, 6000]) {
+      const p = [0, 1, 2].map((i) => eye[i] + SUN[i] * d), h = moon.altitude(p).altitude;
+      k = Math.min(k, 0.5 + h / (d * 0.02));
+      if (k <= 0) return 0;
+    }
+    return Math.max(0, Math.min(1, k));
+  }
   function place(cameraWorld, camQuat, shipPose, t) {
     let here = null, hereD = Infinity;
     const dt = Math.max(0, Math.min(0.2, t - lastT));
     lastT = t;
+    if (!polar && built.settlement) { polar = true; dayOf(built.settlement.origin.map((v, i) => v - MOON_C[i])); }
+    if (turnSun(t, dist(cameraWorld, MOON_C))) { atmo.uniforms.uSunDir.value.set(...SUN); sun.position.set(SUN[0] * 1000, SUN[1] * 1000, SUN[2] * 1000); }
     camera.quaternion.copy(camQuat);
     camera.updateMatrixWorld();
     lastCam[0] = cameraWorld[0]; lastCam[1] = cameraWorld[1]; lastCam[2] = cameraWorld[2];
@@ -253,6 +266,15 @@ export async function createView(world, places, opts = {}) {
     planet.material.uniforms.uLocalSun.value = 1 - 0.4 * low;
     planet.material.uniforms.uLocalAmb.value.set(1 + 0.9 * low, 1 + 0.45 * low, 1 - 0.1 * low);
     ambient.intensity = 0.1 + 0.05 * (1 - day);
+    // On the moon the sun goes round the horizon, and for a part of the day a hill is before it. The planet stands
+    // over this side of the moon always: in the shade the eyes get used to its light.
+    if (!ring && dist(cameraWorld, MOON_C) < R_M + 20_000) {
+      if (Math.abs(t - shadeT) > 0.25 || t < shadeT) { shadeT = t; shadeTo = 1 - overHills(cameraWorld); if (!dt) shade = shadeTo; }
+      shade += (shadeTo - shade) * (dt ? Math.min(1, dt / 1.6) : 1);
+      moon.material.uniforms.uShine.value = 1 + 24 * shade;
+      hemi.color.copy(HEMI_PLANET).lerp(HEMI_SKY, 1 - shade); hemi.groundColor.copy(HEMI_GROUND).multiplyScalar(0.6);
+      hemi.intensity = Math.max(hemi.intensity, 0.62 * shade); ambient.intensity += 0.16 * shade;
+    }
     // The room-light reflections light every floor from above: much less of them in the city.
     scene.environmentIntensity = (0.22 + 0.33 * day) * (1 - 0.5 * low);
     if (ring) { hemi.position.set(-airUniform.value[4], -airUniform.value[5], -airUniform.value[6]); hemi.color.setRGB(0.05, 0.05, 0.09); hemi.groundColor.setRGB(1.0, 0.62, 0.42); hemi.intensity = 0.5; ambient.intensity = 0.1; scene.environmentIntensity = 0.16; }
@@ -344,6 +366,7 @@ export async function createView(world, places, opts = {}) {
 
 // The sky fill's colours: cool in space and high up, warm in the city.
 const HEMI_SKY = new THREE.Color(0xbcd6ff), HEMI_SKY_WARM = new THREE.Color(0xf2e2cc);
+const HEMI_PLANET = new THREE.Color(0xa9c4f2);
 const HEMI_GROUND = new THREE.Color(0x5a5a4a), HEMI_GROUND_WARM = new THREE.Color(0x6e604c);
 
 /** The selected quantum target as a magenta diamond on the canopy glass. */

@@ -12,9 +12,9 @@
 import * as THREE from 'three';
 import {MODE, MOON_C, R_M} from '../game/frames.mjs';
 import {sub, dot, norm, len, mad, cross, clamp, qrot, dist} from '../game/math.mjs';
-import {SUN_DIR} from '../planet.mjs';
+import {SUN_NOW} from '../game/day.mjs';
 
-const SUN = norm(SUN_DIR);
+const SUN = SUN_NOW;
 /** Metres under the gear where the dust begins to move. */
 export const DUST_FROM = 30;
 /** The sheet: its spokes and rings, its first and last metre, its speed in m/s. */

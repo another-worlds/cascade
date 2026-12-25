@@ -33,6 +33,7 @@ pub mod cabin;
 pub mod calls;
 pub mod daily;
 pub mod data;
+pub mod day;
 pub mod diag;
 pub mod folk;
 pub mod forge;
@@ -328,6 +329,7 @@ impl World {
             "calls": self.calls_json(),
             "voice": self.voice_json(),
             "life": self.life_json(),
+            "day": self.clock_json(),
             "cabin": self.cabin_json(),
             "law": self.law_json(),
             "watch": self.watch_json(),

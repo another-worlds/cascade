@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import './noises.mjs';
 import {add, sub, dist, norm, dot, cross, mad, len, qrot, qunrot, clamp} from '../game/math.mjs';
 import {MOON_C} from '../game/frames.mjs';
-import {SUN_DIR} from '../planet.mjs';
+import {SUN_NOW} from '../game/day.mjs';
 import {glowSprite} from '../outpost.mjs';
 import {crowds} from '../people.mjs';
 import {createParticles} from './particles.mjs';
@@ -17,7 +17,7 @@ import {createMarks} from './marks.mjs';
 import {dustLight} from './plume.mjs';
 import {createDrones} from './drone.mjs';
 
-const SUN = norm(SUN_DIR);
+const SUN = SUN_NOW;
 /** Marks nearer than this to the anchor are drawn, metres. */
 const NEAR = 2_600;
 const rnd = (a = -1, b = 1) => a + Math.random() * (b - a);

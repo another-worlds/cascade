@@ -346,6 +346,8 @@ pub struct Net {
     crate_s: f64,
     /// Hidden places off the network (a stash) that the player has found.
     found: BTreeSet<String>,
+    /// 0 while one shift gives over to the next, else 1 (day.rs).
+    pub rest: f64,
     /// The trucks stand in the world.
     pub placed: bool,
     acc: f64,
@@ -482,6 +484,7 @@ impl Net {
             _ => 2_500,
         };
         let mut net = Net {
+            rest: 1.0,
             base: goods.iter().map(|g| r.data.goods[g].base).collect(),
             swing: goods
                 .iter()
@@ -637,7 +640,7 @@ impl Net {
                     l.need.clear();
                     continue;
                 }
-                let rate = l.per_min / 6.0 * n.hands; // tenths of a batch a second
+                let rate = l.per_min / 6.0 * n.hands * self.rest; // tenths of a batch a second
                 l.due += rate * dt;
                 let mut why = None;
                 while l.due >= 1.0 {

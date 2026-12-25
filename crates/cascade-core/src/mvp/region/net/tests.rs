@@ -99,10 +99,13 @@ fn the_hours_before_the_day_are_quick_and_leave_trucks_on_the_roads() {
         .iter()
         .filter(|t| matches!(t.phase, Phase::ToLoad | Phase::ToDrop | Phase::ToRest))
         .count();
-    assert_eq!(net.trucks.len(), 12);
+    assert_eq!(net.trucks.len(), w.region.data.traffic.trucks);
     assert!(on_road >= 2, "{on_road} trucks are under way");
     assert!(net.trips.len() > 20, "{} trips", net.trips.len());
-    assert_eq!(net.trucks.iter().filter(|t| t.tank).count(), 4);
+    assert_eq!(
+        net.trucks.iter().filter(|t| t.tank).count(),
+        w.region.data.traffic.tankers
+    );
 }
 
 #[test]

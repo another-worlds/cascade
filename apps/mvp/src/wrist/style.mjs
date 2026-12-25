@@ -7,6 +7,7 @@
 // sides, so the smallest text (T.xs, 29 units) reads as 22 px and more
 // (tools/wrist-check.mjs measures it).
 
+import {hourOf} from '../game/day.mjs';
 import {Shape} from '../ui/sheet.mjs';
 
 export const PW = 1600, PH = 1000;
@@ -55,10 +56,9 @@ export function span(s) {
 }
 /** How long ago, in words. */
 export const ago = (s) => (!Number.isFinite(s) ? '' : s < 45 ? 'сейчас' : `${span(s)} назад`);
-/** The devices' clock: the day starts at 07:30, one second of the world is one second. */
-export const DAY_START = 7.5 * 3600;
+/** The devices' clock: the day starts at 07:30 and lasts two hours of the player (game/day.mjs). */
 export function clock(t) {
-  const s = Math.floor((DAY_START + (t || 0)) % 86400);
+  const s = Math.floor(hourOf(t) * 3600 + 1e-6);
   return `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}`;
 }
 export const kg = (g) => (g >= 100_000 ? `${Math.round(g / 1000)} кг` : `${(g / 1000).toFixed(1).replace('.', ',').replace(',0', '')} кг`);

@@ -75,9 +75,10 @@ fn two_hours(seed: u64) {
     );
     assert_eq!(w.econ.money_sum(), 0);
     assert!((10..=36).contains(&n), "{n}");
-    // The boards have work nearly always (over a day 96 to 98 % of the time).
+    // The boards have work nearly always (over a day 96 to 98 % of the time, in the first
+    // two hours of eight worlds 78 to 98 %).
     eprintln!("a job for {offered} s of 7200");
-    assert!(offered > 5400, "{offered} s of 7200");
+    assert!(offered > 5000, "{offered} s of 7200");
 }
 
 /// A player on the road with a case, by a truck that stands.

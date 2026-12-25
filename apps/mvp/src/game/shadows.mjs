@@ -120,9 +120,16 @@ export function createShadows({renderer, scene, sun, SUN}) {
 
   // The light's plane: the axes three's lookAt gives a shadow camera (up = y).
   const Z = SUN;
-  const xl = Math.hypot(Z[2], Z[0]);
-  const X = [Z[2] / xl, 0, -Z[0] / xl];
-  const Y = [Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0]];
+  const X = [0, 0, 0], Y = [0, 0, 0], was = [0, 0, 0];
+  /** The sun goes round (day.mjs): the axes follow it. */
+  function axes() {
+    if (Z[0] === was[0] && Z[1] === was[1] && Z[2] === was[2]) return;
+    const xl = Math.hypot(Z[2], Z[0]);
+    X[0] = Z[2] / xl; X[1] = 0; X[2] = -Z[0] / xl;
+    Y[0] = Z[1] * X[2] - Z[2] * X[1]; Y[1] = Z[2] * X[0] - Z[0] * X[2]; Y[2] = Z[0] * X[1] - Z[1] * X[0];
+    was[0] = Z[0]; was[1] = Z[1]; was[2] = Z[2];
+  }
+  axes();
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
   let on = true, farHalf = 0, at = null, atT = -1e9, last = null;
@@ -144,6 +151,7 @@ export function createShadows({renderer, scene, sun, SUN}) {
   function update(cam, height, t) {
     if (!on) return;
     last = [cam.slice(), height, t];
+    axes();
     aim(near, cam, NEAR_HALF, NEAR_SIZE);
     // The far box in steps, so the map keeps its texels while the eyes climb slowly.
     const want = height < 200 ? 600 : height < 1200 ? 1500 : height < 20_000 ? 4000 : 600;
