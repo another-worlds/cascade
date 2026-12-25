@@ -65,6 +65,7 @@ node draw.mjs       # три листа в docs/design/schemes-audit
 | [joints.mjs](joints.mjs) | кто с кем связан, назвали ли друг друга обе стороны, что идёт сквозь чужой пояс |
 | [hangars.mjs](hangars.mjs) | прогон `run.mjs` города, где плановые секунды заменены замером из игры |
 | [cold-critic.md](cold-critic.md) | критика одиннадцати правил глазами агента, который видел только сами правила |
+| [trial.md](trial.md) | the blind trial of the old and the new list of rules on twelve places, tables of three judges |
 | [draw.mjs](draw.mjs) | рисует листы; ответы читает из таблиц [станции](../../../design/schemes-audit/station.md) и [города](../../../design/schemes-audit/city.md) |
 
 ## Где аудит ошибся по дороге

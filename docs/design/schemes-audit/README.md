@@ -5,8 +5,9 @@ read [rules.md](rules.md) before this page. The measure judges paper only: it ch
 
 | Document | What it is |
 | --- | --- |
-| [rules.md](rules.md) | **start here:** eleven rules on one page, then each in detail: what it asks, why, whose it is |
-| [rules-critique.md](rules-critique.md) | the critique of the eleven rules by real practice, sci-fi, games and art; in work |
+| [rules-new.md](rules-new.md) | **start here:** the proposal for Alex on one page, ten rules next to the old eleven, and what he decides |
+| [rules-critique.md](rules-critique.md) | the critique of the eleven rules by real practice, sci-fi, games and art: a verdict on each, two blind trials, numbers to correct |
+| [rules.md](rules.md) | the old eleven rules in detail, not accepted; this measure still stands on them |
 | [standards.md](standards.md) | every number of the measure, with its rule, its question and what it stands on |
 | this page | the measure: seventeen questions to any scheme, macro, meso, micro |
 | [station.md](station.md) | the station «Ворота»: done, twelve findings, four of them change the form |
