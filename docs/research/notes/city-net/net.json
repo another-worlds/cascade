@@ -5,5 +5,20 @@
   "dust": {"stack": 120, "ways": [0, 0.25, 0.5, 1, 2, 4], "why": "dust leaves at 120 m, from the roofs and the yards of the heavy works [догадка]"},
   "centres": {"near": 520, "want": 0.12, "lunch": 0.06, "alpha": 1.12, "beta": 0.16, "years": 60, "speed": 0.25, "luck": 0.25, "first": 300, "port": 4, "core": 1700, "seconds": 5, "why": "Harris and Wilson 1978. want: jobs of trade and offices a resident asks for (trade and desks of the drawing, 80 thousand of 671 thousand people); the first stalls were at the port [догадка]"},
   "relief": {"steps": [{"at": 900, "wide": 170, "rise": 70}, {"at": 2300, "wide": 260, "rise": 130}, {"at": 4300, "wide": 420, "rise": 190}], "side": {"north": 1, "south": 0.4, "wedge": 0.25}, "wave": 1900, "bend": 330, "why": "steps beside a rift, one side higher [догадка до ПВ-068]"},
-  "cascade": {"half": 930, "long": 1150, "quiet": 700, "deck": 900, "drop": 150, "centre": [-500, 250, 2400, 2300], "centreHigh": 500, "eye": [-160, 0], "whyCentre": "the south by the port is the business centre of the variant Alex took as the base, and he asked for another place for «Каскад»", "weights": {"haul": 1, "stores": 0.7, "noise": 1, "work": 0.8, "slope": 0.7, "look": 1, "ship": 0.4, "beam": 0.7}, "why": "half of the body, silence round homes, the height of the decks [догадка]"}
+  "cascade": {"half": 930, "long": 1150, "quiet": 700, "deck": 900, "drop": 150, "centre": [-500, 250, 2400, 2300], "centreHigh": 500, "eye": [-160, 0], "whyCentre": "the south by the port is the business centre of the variant Alex took as the base, and he asked for another place for «Каскад»", "weights": {"haul": 1, "stores": 0.7, "noise": 1, "work": 0.8, "slope": 0.7, "look": 1, "ship": 0.4, "beam": 0.7}, "why": "half of the body, silence round homes, the height of the decks [догадка]"},
+  "goods": {"onlyWorks": ["metal", "parts"], "why": "passports.md, row 8: metal and parts go to the works only, not to desks"},
+  "gates": {"hours": 14, "peak": 1.43, "ship": 53, "box": 3.2, "of": [{"name": "«Каскад»", "tons": 560}, {"name": "«Раскол»", "tons": 560}, {"name": "порт, склад и малые ворота", "tons": 80}], "why": "14 hours and the peak of 1.43 from passports.json; 480 of 560 tonnes an hour land at the megadock today, 9 ships an hour (passports.md); that both giants take as much is ours [решено агентом]"},
+  "power": {"person": 1.0, "works": 400, "melt": 3000, "farm": 10, "move": 120, "air": 36, "fan": 1.0, "ships": 100, "ice": 130, "unit": 2.2, "good": 0.4, "main": 1.6, "heavy": 3,
+    "arms": [{"name": "Западная", "side": "запад", "at": [-5200, 1420]}, {"name": "Юго-восточная", "side": "юго-восток", "at": [4900, 3300]}, {"name": "Северо-восточная", "side": "северо-восток", "at": [4600, -3500]}],
+    "names": {"homes": "дома", "works": "цеха", "melt": "плавка", "farm": "теплицы", "move": "поезда и лифты", "air": "воздух", "ships": "корабли на стоянке", "ice": "растопить лёд"}},
+  "dark": {"trainLeg": [2600], "train": 476, "speed": 14, "drag": 0.004, "creep": 2, "liftMass": 12, "liftWay": 110, "liftSlow": 1.5, "cell": 0.15, "light": 60, "hours": 3},
+  "water": {"peak": 1.8, "speed": 1.5, "mains": 2, "main": 7000, "tall": 0, "house": 3.6, "tanks": [{"name": "Верхние", "at": [1250, -3950]}, {"name": "Северо-западные", "at": [-3000, -4000]}]},
+  "heat": {"flux": 600, "open": 0.5, "depth": 490, "used": 0.5, "share": 0.4, "tower": 0.9},
+  "people": {"night": 2.5, "walk": 3, "break": 45, "eat": 20, "doctor": 15, "push": 10000, "list": [
+    {"name": "сборщица", "home": "anvil3", "stop": "L3.10", "start": 7, "last": 3, "shelter": 3},
+    {"name": "крановщик", "home": "far_a48", "stop": "L5.11", "start": 15, "last": 4, "shelter": 3},
+    {"name": "наладчик", "home": "far_b44", "stop": "L6.11", "start": 7, "last": 4, "shelter": 4},
+    {"name": "повар", "home": "anvil13", "stop": "steps", "start": 23, "last": 3, "shelter": 3}]},
+  "wall": {"high": 140, "top": 60, "slope": 1.6, "of": [[[-6600, -6300], [-7400, -4300], [-7500, -2200], [-7150, -200], [-6900, 1650]], [[-6500, 2450], [-6700, 3900], [-6200, 5600]]], "reach": 20, "why": "a bank of what was dug from under the works, across the wind; the rift of the ships goes through it [решено агентом]"},
+  "floor": {"home": 30, "work": 14, "shop": 35, "net": 0.7, "step": 4.2, "plate": 3600, "high": 90, "live": 1.2, "stall": 40}
 }
