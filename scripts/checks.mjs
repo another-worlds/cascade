@@ -14,13 +14,15 @@
 //        on each other; `key`: how a part is named, `only` if not said; `ways`:
 //        runs with arguments of their own, [seconds, ...arguments]; with `s` a
 //        bot has a run from end to end; `place`: a check of a place, it writes
-//        no report.
-// check.mjs refuses to start when a bot of apps/mvp/tools has no line here. The
-// other way round is fine: a bot that is not in this branch yet is left out.
+//        no report; `fresh`: it needs a page that nobody has played on (the others
+//        play one after another on a shared one, tools/many.mjs).
+// Nothing waits for this table: a bot without a line is played whole, a part
+// that is gone is left out, and check.mjs names both. A bot that is not in this
+// branch yet is left out.
 
 export const EVERY = [
   'route:walk', // the first: the start of the day, out of the flat, down by the lift, to the ship
-  'route-map:home', 'route-hands:pack', 'route-touch:canteen', 'route-forge:fit', 'route-gunkit:fold', 'route-cargo:yard', 'route-labour:planter', 'route-shops:sell', 'route-stores:town',
+  'route-map:home', 'route-hands:pack', 'route-touch:canteen', 'route-forge:fit', 'route-gunkit:fold', 'route-cargo:yard', 'route-labour:planter', 'route-shops:sell', 'route-stores:city',
   'route-law:hush', 'route-watch:court', 'route-caught:office', 'raid-road:help', 'route-trade:water', 'route-shift:shift', 'route-pump:valve', 'route-locks:hand',
   'route-aboard:galley', 'route-ship:start', 'route-near:sound', 'wrist-check:pages', 'route-fight:death', 'route-work:freight', 'route-diag:free', 'jumps',
 ];
@@ -45,7 +47,7 @@ export const AREAS = [
   {id: 'the day of the helper', files: re('region/helper|region/diag/lid', 'region/helper|data/mvp-helper'), quick: ['route-helper:clean,cab'], bots: ['route-helper']},
   {id: 'folding and the small bench', files: re('region/gunkit', 'region/gunkit'), quick: ['route-gunkit'], bots: ['route-gunkit', 'route-arms:make']},
   {id: 'shops', files: re('region/shops', 'region/shops'), quick: ['route-shops:sell'], bots: ['route-shops', 'route-arms:market']},
-  {id: 'own stores', files: re('region/stores', 'region/stores?'), quick: ['route-stores:town'], bots: ['route-stores', 'route-hands:locker']},
+  {id: 'own stores', files: re('region/stores', 'region/stores?'), quick: ['route-stores:city'], bots: ['route-stores', 'route-hands:locker']},
   {id: 'containers', files: re('region/(?:tare|net/(?:crates|piles))', 'region/tare'), quick: ['route-cargo:yard'], bots: ['route-cargo']},
   {id: 'work at machines', files: re('region/(?:labour|machine)', 'region/labour'), quick: ['route-labour:planter'], bots: ['route-labour', 'story-forge']},
   {id: 'law', files: re('region/law', 'region/law'), quick: ['route-law:hush,desk'], bots: ['route-law', 'route-amends', 'story-prison:led']},
@@ -96,7 +98,7 @@ export const BOTS = {
   'route-fight': {parts: {death: 5, pirate: 11, outpost: 20}, single: true},
   'route-forge': {parts: {texts: 3, stand: 5, range: 9, bench: 16, pistol: 4, fit: 4, arrive: 19, ship: 4, weapon: 10, module: 17}},
   'route-aid': {parts: {call: 55, shelf: 4}},
-  'route-calls': {parts: {job: 12, road: 14, wrong: 19, talk: 5, whole: 70}},
+  'route-calls': {parts: {job: 12, road: 14, wrong: 19, talk: 5, whole: 70}, single: true},
   'route-helper': {parts: {clean: 26, mistake: 35, cab: 18, cabday: 26, again: 18, early: 18, wrong: 20, half: 22, board: 20}},
   'route-gunkit': {parts: {fold: 5, bench: 14}},
   'route-hands': {parts: {story: 9, pack: 2, locker: 3, tap: 4, box: 6, aside: 3, crate: 10, bed: 15}},
@@ -112,7 +114,7 @@ export const BOTS = {
   'route-ship': {parts: {start: 1, corridor: 6, help: 5, hands: 4, shots: 5, struck: 5, rest: 13}},
   'route-shops': {parts: {city: 38, station: 20, ring: 10, theft: 9, sell: 6}},
   'route-showcase': {s: 55},
-  'route-stores': {parts: {hub: 54, town: 5, city: 12}},
+  'route-stores': {parts: {hub: 59, city: 12}, fresh: true},
   'route-touch': {parts: {seats: 117, note: 2, wash: 6, canteen: 9, plant: 4, radio: 2, bell: 2, drawer: 2, dice: 5, fire: 5, knock: 5, lean: 18, beds: 37}},
   'route-town': {s: 18},
   'route-trade': {parts: {trade: 36, water: 42}, single: true},

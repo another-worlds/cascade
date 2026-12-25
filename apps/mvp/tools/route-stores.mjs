@@ -9,7 +9,7 @@
 //   takes it → the city: in at one hatch, out at another; the multitool and the
 //   carbine go in as well, their keys find nothing then
 //
-// Usage: node tools/route-stores.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=hub,town,city]
+// Usage: node tools/route-stores.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=hub,city]
 import {runBot} from './region-bot.mjs';
 import {installStory} from './story-kit.mjs';
 
@@ -132,7 +132,8 @@ await runBot('route-stores', async ({page, opt, log, check, shot, ev}) => {
     }, put.id);
     check('the post is there in the time it told', there.t <= way.way.s + 5 && there.in, {...there, told: way.way.s});
 
-    if (part('town') || !only) {
+    // Not a part of its own: the flask that lies in the town is the one sent from here.
+    {
       const town = await ev((id) => {
         const B = __bot, H = 'settlement_hall'; B.jump('settlement-hab'); B.wait(0.5);
         const s = B.before(H); B.wait(0.4);

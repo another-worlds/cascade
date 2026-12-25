@@ -112,12 +112,12 @@ try {
   }
   if (want('range')) {
     if (!want('bench')) await open('forge_range');
-    const f = await range(B);
+    const f = await range(B, {here: !want('bench')});
     report.pass.range = f.hits >= 3 && !f.wanted && Math.abs(f.sum) < 1e-6 && f.far.length === 0;
   }
   if (want('stand')) {
     if (!want('range') && !want('bench')) await open('forge_stand');
-    const r = await stand(B);
+    const r = await stand(B, {here: !want('range') && !want('bench')});
     report.pass.stand = (r.rows?.length ?? 0) >= 4 && r.far.length === 0;
   }
   if (want('arrive')) {
