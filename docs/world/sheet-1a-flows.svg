@@ -79,11 +79,11 @@
 <text x="516" y="902" font-size="15" fill="#1b2733">батареи: 144 т</text>
 <text x="516" y="924" font-size="15" fill="#1b2733">вода из моря, не из пояса</text>
 <text x="516" y="946" font-size="15" fill="#1b2733">ток: 6,6 ГВт, занята треть</text>
-<rect x="850" y="800" width="280" height="210" rx="8" fill="#ffffff" stroke="#1b2733" stroke-width="1.6"/>
+<rect x="850" y="800" width="280" height="210" rx="8" fill="none" stroke="#1b2733" stroke-width="1.6" stroke-dasharray="10 8"/>
 <text x="866" y="830" font-size="20" fill="#1b2733" font-weight="700">Планета за кадром</text>
 <text x="866" y="851" font-size="14" fill="#5b6b7a">2,8 млн чел. · не показываем</text>
-<text x="866" y="880" font-size="15" fill="#1b2733">поля: 9,4 тыс. т еды в сутки</text>
-<text x="866" y="902" font-size="15" fill="#1b2733">кормит себя, город и «Ворота»</text>
+<text x="866" y="880" font-size="15" fill="#1b2733">видно только поток:</text>
+<text x="866" y="902" font-size="15" fill="#1b2733">что ушло вниз и что пришло</text>
 <rect x="200" y="830" width="230" height="150" rx="8" fill="#ffffff" stroke="#1b2733" stroke-width="1.6"/>
 <text x="216" y="860" font-size="20" fill="#1b2733" font-weight="700">Рудник города</text>
 <text x="216" y="881" font-size="14" fill="#5b6b7a">4 000 чел. · места нет</text>
