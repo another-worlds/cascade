@@ -60,7 +60,7 @@ def ball(c, r, M=None, n=22, m=14):
                   for a in (-math.pi / 2 + .12 + j * (math.pi - .24) / m for j in range(m + 1))])
 
 
-def melt(solids, voxel):
+def melt(solids, voxel, soft=7):
     """Many solids to one skin: corners and faces as arrays."""
     V, F = [], []
     for v, f in solids:
@@ -73,7 +73,7 @@ def melt(solids, voxel):
     a = o.modifiers.new('r', 'REMESH')
     a.mode, a.voxel_size = 'VOXEL', voxel
     b = o.modifiers.new('s', 'SMOOTH')
-    b.factor, b.iterations = .5, 7
+    b.factor, b.iterations = .5, soft
     e = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
     m = e.to_mesh()
     v = np.empty(len(m.vertices) * 3)
@@ -106,6 +106,31 @@ def fold(V, N, bones, deep, seed):
         s = np.sin(t * L * 210 + i + seed)          # ribs, close and even, where the limb bends
         out[m] = np.minimum(1, env) * np.sign(s) * np.abs(s) ** .5
     return V + N * (out * deep)[:, None], which, at
+
+
+def crease(V, N, bones, deep, seed):
+    """Cloth that is worn: creases run across a limb, uneven, most of them where it bends."""
+    from mathutils import noise
+    best, which, at = np.full(len(V), 1e9), np.zeros(len(V), int), np.zeros(len(V))
+    for i, (a, b, *_, r) in enumerate(bones):
+        a, d = np.array(a), np.array(b) - np.array(a)
+        t = np.clip((V - a) @ d / (d @ d), 0, 1)
+        q = np.linalg.norm(V - a - t[:, None] * d, axis=1) / r
+        m = q < best
+        best[m], which[m], at[m] = q[m], i, t[m]
+    out = np.zeros(len(V))
+    for k in range(len(V)):
+        a, b, j0, j1, _ = bones[which[k]]
+        a, b = Vector(a), Vector(b)
+        u = (b - a).normalized()
+        p = Vector(V[k])
+        s = (p - a).dot(u)
+        side = p - a - u * s
+        t = at[k]
+        env = .22 + j0 * math.exp(-(t / .30) ** 2) + j1 * math.exp(-((1 - t) / .30) ** 2)
+        n = noise.noise(side * 9 + u * (s * 34 + 7 * noise.noise(side * 8)) + Vector((seed, which[k] * 3, 0)))
+        out[k] = min(1.1, env) * (1 - abs(n) * 2.6)
+    return V + N * (out * deep)[:, None]
 
 
 def hand(F, wrist, toward, up, curl, side):
@@ -215,7 +240,9 @@ def person(F, hips=(0, 0, .97), lean=0.0, tilt=0.0, twist=0.0, hands=((.34, .16,
         wrap(second, e, w, up, .086, .072, .50, 2, .22, .52, .009, F)
         G = F @ look_at(e.lerp(w, .74) + (up - d * up.dot(d)).normalized() * .081, up, d)
         prism('black', cut(.050, .066, .012), .0, .006, G)
-        if i == 1:
+        if i == 1 and K.INK[0]:       # how long he may still breathe
+            K.sheet('scr_wrist', G @ move(0, 0, .0072), .042, .054, 2.0)
+        elif i == 1:
             prism('cyan', cut(.038, .012, .003, 0, .014), .005, .007, G)
             prism('cyan', cut(.024, .006, .001, -.007, -.006), .005, .007, G)
         for q in (-1, 1):       # the elbow, a hinge as at the knee
@@ -400,3 +427,161 @@ def at_mast(F, own=False):
     """One hand holds the cover, the other pulls the fuse."""
     person(F, own=own, hips=(0, .02, .965), lean=.08, twist=-.06, hands=((.138, .495, 1.262), (-.560, .340, 1.27)), points=((0, 1, -.10), (-.35, .9, .02)), feet=((.15, -.12, 0), (-.13, .12, 0)), toes=(-.28, .18), look=(-.10, -.32),
            elbows=((1, -.45, -.5), (-1, -.5, -.4)), curl=(1.0, .60), accent=('ochre', 'slate'), seed=5.7)
+
+
+def climbing(F):
+    """Up the ladder: both hands on the rails, one foot on the next rung."""
+    person(F, hips=(0, -.04, .98), lean=.06, twist=.10, hands=((.285, .30, 1.62), (-.285, .33, 1.26)), points=((.0, .5, .85), (.0, .5, .85)), backs=(Vector((1, .1, .1)), Vector((-1, .1, .1))), feet=((.11, .13, .0), (-.11, .20, .27)), toes=(-.05, .05),
+           knees=((.1, 1, .1), (-.15, 1, .3)), elbows=((1, -.4, -.6), (-1, -.4, -.6)), look=(.0, .28), curl=(1.0, 1.0), accent=('white', 'ochre'), seed=9.4)
+
+
+def filling(F):
+    """At the shelter's wall: one hand on the valve, the hose of air goes from the wall over his shoulder into the pack."""
+    person(F, lean=.03, twist=-.10, hands=((.170, .40, 1.36), (-.120, .47, 1.62)), points=((-.1, 1, .1), (.1, 1, .2)), feet=((.16, -.08, 0), (-.14, .06, 0)), toes=(-.30, .20), look=(.12, .10),
+           elbows=((1, -.3, -.6), (-1, -.3, -.6)), curl=(.9, .9), accent=('army', 'white'), seed=6.6)
+
+
+def walking(F, accent=('white', 'ochre')):
+    """On his way with a case in the hand."""
+    person(F, hips=(0, 0, .95), lean=.07, hands=((.33, .06, .86), (-.30, .26, 1.02)), points=((0, .1, -1), (.1, .8, -.4)), feet=((.11, .34, .03), (-.11, -.36, .07)), toes=(-.10, .10), knees=((.1, 1, .1), (-.1, 1, 0)), look=(.05, .02),
+           elbows=((.5, -1, 0), (-.5, -1, 0)), curl=(1.1, .4), accent=accent, seed=3.9)
+
+
+# ---- out of the suit: overalls, a quilted vest, a knitted cap
+
+def bare_hand(F, wrist, toward, up, curl, side, fine=.0036):
+    """The same hand without the glove, melted into one skin. curl: one number, or one for each finger."""
+    y = Vector(toward).normalized()
+    z = Vector(up)
+    z = (z - y * z.dot(y)).normalized()
+    x = y.cross(z)
+    M = Matrix(((x.x, y.x, z.x, wrist[0]), (x.y, y.y, z.y, wrist[1]), (x.z, y.z, z.z, wrist[2]), (0, 0, 0, 1)))
+    S = [limb([(M @ Vector((0, -.060, 0)), .027), (M @ Vector((0, .0, 0)), .025)]), ball(M @ Vector((0, .048, -.002)), (.043, .056, .0185), M.to_3x3()), ball(M @ Vector((-side * .026, .028, -.010)), (.018, .034, .016), M.to_3x3())]
+    for i in range(4):
+        q = curl[i] if isinstance(curl, tuple) else curl
+        px = (-.0325 + i * .0215)
+        l0 = (.92, 1.04, 1.0, .84)[i if side > 0 else 3 - i]
+        p, a, P = Vector((px, .092 + (.004 if 0 < i < 3 else 0), 0)), .06, []
+        P.append((M @ Vector((px * .9, .070, 0)), .0110))
+        for k, l in enumerate((.042, .027, .022)):
+            P.append((M @ p, .0104 - k * .0008))
+            a += q * (.75, 1.0, .7)[k]
+            p = p + Vector(((px * .3) * (1 - min(1, q)), math.cos(a), -math.sin(a))) * l * l0
+        P.append((M @ p, .0080))
+        S.append(limb(P, 12))
+    q = curl[4] if isinstance(curl, tuple) else curl
+    p, P = Vector((-side * .036, .020, -.008)), []
+    for k, l in enumerate((.036, .030, .024)):
+        P.append((M @ p, .0125 - k * .0012))
+        a = .25 + q * .45 * k
+        p = p + Vector((-side * math.cos(a) * .75, .72, -math.sin(a) * .7)).normalized() * l
+    P.append((M @ p, .0088))
+    S.append(limb(P, 12))
+    v, n_, f = melt(S, fine, 3)
+    put('face', v, f, F, True, own=.5)
+
+
+def soft(F, hips=(0, 0, .57), lean=0.0, tilt=0.0, twist=0.0, hands=((.2, .35, .8), (-.2, .35, .8)), feet=((.12, .40, 0), (-.12, .40, 0)), toes=(-.1, .1), look=(0.0, 0.0), elbows=((1, -.4, -.5), (-1, -.4, -.5)), knees=((.15, .6, 1), (-.15, .6, 1)),
+         points=(None, None), backs=(None, None), curl=(.5, .5), cloth='overall', vest='vest', cap='knit', beard=True, seed=1.0, own=False, fine=.0036):
+    """A person as at home: same bones as in the suit."""
+    hip = Vector(hips)
+    TR = Matrix.Rotation(twist, 3, 'Z') @ Matrix.Rotation(-lean, 3, 'X') @ Matrix.Rotation(tilt, 3, 'Y')
+    tor = lambda x, y, z: hip + TR @ Vector((x, y, z))
+    sh = [tor(.176, 0, .435), tor(-.176, 0, .435)]
+    hp = [hip + Vector((.095, .02, -.02)), hip + Vector((-.095, .02, -.02))]
+    arms = [(sh[i], *bend(sh[i], hands[i], UPPER, FORE, elbows[i])) for i in (0, 1)]
+    legs = [(hp[i], *bend(hp[i], Vector(feet[i]) + Vector((0, 0, .10)), THIGH, SHIN, knees[i])) for i in (0, 1)]
+    S = [ball(tor(0, 0, .34), (.160, .112, .205), TR), ball(tor(0, .012, .13), (.142, .112, .17), TR), ball(hip + Vector((0, 0, .01)), (.160, .125, .110), Matrix.Rotation(twist * .4, 3, 'Z')), ball(tor(0, -.005, .45), (.165, .084, .075), TR), limb([(tor(-.15, 0, .465), .052), (tor(0, -.012, .515), .062), (tor(.15, 0, .465), .052)])] if not own else []
+    bones = [(tuple(hip), tuple(tor(0, 0, .5)), .5, .1, .20)]
+    for a, e, w in arms:      # sleeves rolled up below the elbow
+        S.append(limb([(a, .060), (a.lerp(e, .45), .055), (e, .049), (e.lerp(w, .26), .050), (e.lerp(w, .32), .052)]))
+        bones += [(tuple(a), tuple(e), .6, 1.0, .08), (tuple(e), tuple(w), 1.0, .2, .07)]
+    for h, k, a in legs if not own else ():
+        S.append(limb([(h, .092), (h.lerp(k, .45), .080), (k, .062), (k.lerp(a, .24), .066), (k.lerp(a, .75), .056)]))
+        bones += [(tuple(h), tuple(k), .8, 1.0, .11), (tuple(k), tuple(a), 1.0, .5, .09)]
+    V, N, Q = melt(S, .0085)
+    V = crease(V, N, bones, .0075, seed)
+    put(cloth, V, Q, F, True, own=.5)
+    for i, (a, e, w) in enumerate(arms):
+        side = 1 if i == 0 else -1
+        d = (w - e).normalized()
+        c = e.lerp(w, .33)
+        tube(cloth, c - d * .022, c + d * .018, .056, F, 24)
+        tube(cloth, c - d * .008, c + d * .026, .053, F, 24)
+        v, n_, q = melt([limb([(e.lerp(w, .25), .042), (e.lerp(w, .5), .040), (e.lerp(w, .85), .030), (w, .026)])], .006, 3)
+        put('face', v, q, F, True, own=.5)
+        bare_hand(F, w, points[i] or d, backs[i] or Vector((0, 0, 1)), curl[i], side, fine)
+    if own:
+        return
+    for i, (h, k, a) in enumerate(legs):       # soft boots, their tops turned down
+        B = move(*feet[i]) @ spin(toes[i])
+        q_ = lambda x, y, z: B @ Vector((x, y, z))
+        v, n_, q = melt([limb([(k.lerp(a, .72), .060), (q_(0, -.02, .12), .052), (q_(0, -.03, .06), .050)]), limb([(q_(0, -.05, .050), .044), (q_(0, .06, .050), .046), (q_(0, .17, .040), .036)])], .008, 5)
+        put('padding2', v, q, F, True, own=.4)
+        prism('rubber', [(.044, -.10), (.050, .02), (.052, .12), (.030, .21), (-.026, .21), (-.050, .12), (-.046, .02), (-.042, -.10)], 0, .018, F @ B)
+        c, d = k.lerp(a, .70), (a - k).normalized()
+        tube('padding2', c - d * .03, c + d * .03, .069, F, 20, .066)
+    if vest:
+        v, n_, q = melt([ball(tor(0, -.004, .33), (.178, .134, .205), TR), ball(tor(0, .012, .15), (.166, .138, .13), TR), ball(tor(0, -.012, .45), (.150, .094, .075), TR)], .0085, 5)
+        up = np.array(TR @ Vector((0, 0, 1)))
+        h_ = (v - np.array(hip)) @ up
+        v = v + n_ * (np.abs(np.sin(h_ * math.pi / .062)) ** .45 * .013 - .010)[:, None]
+        put(vest, v, q, F, True, own=.5)
+        loft('padding2', [ring12(F @ Matrix.Translation(hip) @ TR.to_4x4(), z, f, w, b, 20, dy=-.012) for z, f, w, b in ((.545, .058, .066, .062), (.545, .072, .080, .076), (.490, .086, .104, .092), (.490, .060, .080, .070))], smooth=True)
+    bare_head(F @ Matrix.Translation(tor(0, .024, .640)) @ (TR @ Matrix.Rotation(look[0], 3, 'Z') @ Matrix.Rotation(look[1] + lean * .5, 3, 'X')).to_4x4(), cap, beard)
+
+
+def bare_head(H, cap='knit', beard=True):
+    """Seen from three steps away, mostly from behind: a skull, a nose, ears, a beard, a cap pulled down."""
+    v3 = Vector
+    S = [ball((0, -.004, .030), (.076, .096, .100)), ball((0, .036, -.052), (.054, .056, .058)), ball((0, .066, -.082), (.030, .026, .022)), ball((0, .066, .018), (.056, .030, .018)),
+         limb([(v3((0, .086, .008)), .010), (v3((0, .104, -.018)), .0135), (v3((0, .100, -.028)), .015)], 12), limb([(v3((0, -.020, -.15)), .054), (v3((0, -.014, -.07)), .052)]), ball((0, .070, -.052), (.026, .024, .010))]
+    for s in (-1, 1):
+        S += [ball((s * .078, -.012, -.004), (.009, .020, .031)), ball((s * .036, .058, -.020), (.022, .018, .018))]
+    v, n, f = melt(S, .0042, 5)
+    put('face', v, f, H, True, own=.5)
+    for s in (-1, 1):
+        q, g = ball((s * .030, .083, .000), (.0125, .010, .0060), n=14, m=8)
+        put('hair', q, g, H, True)
+        hose('hair', [(s * .012, .096, .019), (s * .030, .097, .024), (s * .050, .083, .018)], .0045, H, 6, 5)
+    if beard:
+        v, n, f = melt([ball((0, .034, -.062), (.061, .066, .058)), ball((0, .072, -.092), (.036, .030, .028)), ball((-.060, .012, -.030), (.014, .022, .042)), ball((.060, .012, -.030), (.014, .022, .042))], .0045, 4)
+        w = v[:, 2] + .55 * np.maximum(0, v[:, 1] - .070)
+        k = np.array([noise_(p) for p in v])
+        keep = w < -.030 + k * .010
+        put('hair', v + n * (k * .004)[:, None], [q for q in f if all(keep[i] for i in q)], H, True, own=.5)
+        hose('hair', [(-.034, .086, -.050), (-.012, .104, -.040), (.012, .104, -.040), (.034, .086, -.050)], .0075, H, 8, 6)
+    if cap:
+        n_, R_ = 72, []
+        for z, q in ((.030, 1.10), (.022, 1.14), (.030, 1.175), (.058, 1.175), (.066, 1.15), (.069, 1.09), (.090, 1.06), (.112, .97), (.130, .82), (.143, .62), (.151, .38), (.154, .12)):
+            k = 1
+            R_.append([((.078 * q * k + .0022 * (i % 2)) * math.sin(i * math.tau / n_), -.006 + (.097 * q * k + .0022 * (i % 2)) * math.cos(i * math.tau / n_), z + .010 * math.cos(i * math.tau / n_) - .004) for i in range(n_)])
+        loft(cap, R_[::-1], H, smooth=True, caps=True)
+
+
+def noise_(p):
+    from mathutils import noise
+    return noise.noise(Vector((float(p[0]) * 90, float(p[1]) * 90, float(p[2]) * 90)))
+
+
+def at_table(F, z):
+    """The driver on his break, on a stool at a board z high: a mug in both hands, he looks out of the window."""
+    soft(F, hips=(0, -.02, .575), lean=.20, twist=-.10, hands=((.094, .385, z + .098), (-.094, .385, z + .088)), points=((-.34, .93, .0), (.34, .93, .0)), backs=(Vector((1, .30, .16)), Vector((-1, .30, .16))), feet=((.17, .30, .0), (-.16, .22, .0)),
+         toes=(-.25, .20), look=(.12, .06), elbows=((1, .05, -.5), (-1, .05, -.5)), curl=((.75, .75, .8, .85, -.35), (.75, .75, .8, .85, -.35)), seed=2.2)
+    import haul
+    haul.mug(F @ move(0, .470, z + .075) @ spin(-1.2), 'enamel')
+    haul.steam(F @ move(0, .470, z + .17))
+
+
+def own_hands(F, z):
+    """The same minute from his own eyes: only the arms."""
+    soft(F, hips=(0, -.02, .575), lean=.20, twist=-.05, hands=((.096, .412, z + .100), (-.096, .412, z + .090)), points=((-.34, .93, .0), (.34, .93, .0)), backs=(Vector((1, .30, .16)), Vector((-1, .30, .16))), elbows=((1, -.1, -.5), (-1, -.1, -.5)),
+         curl=((.80, .84, .88, .92, -.35), (.80, .84, .88, .92, -.35)), seed=2.2, own=True, fine=.0026)
+    import haul
+    haul.mug(F @ move(.0, .500, z + .078) @ spin(1.57), 'enamel')
+    haul.steam(F @ move(0, .500, z + .175))
+
+
+def sitting(F, cloth='overall', vest='vest', cap='knit', seed=1.0, look=(0.0, 0.0)):
+    """On a bench at a table: elbows on it."""
+    soft(F, hips=(0, 0, .56), lean=.26, hands=((.10, .42, .84), (-.16, .38, .80)), points=((-.5, .6, .3), (.6, .8, 0)), feet=((.14, .34, 0), (-.14, .28, 0)), look=look, curl=(.6, .4), cloth=cloth, vest=vest, cap=cap, seed=seed, beard=seed % 2 < 1)

@@ -1,8 +1,8 @@
 # The ore train «Обоз» (Рудный состав)
 
 Status: second draft by Claude (the art session), 2026-12-25. Alex did not take the first one: it lacked the look of science
-fiction. The form is found anew here, he has not looked at it. The name is a proposal too. A drawing, samples and pictures; nothing
-in the game follows from it before his word. Part of [the Moon by its demand](README.md); why it looks so: [form.md](form.md).
+fiction. About this one he said: «сам обоз мне тоже нравится». The name was a proposal, he uses it himself. A drawing, samples and
+pictures; nothing in the game follows from it yet. Its variant for long hauls, with a room to live in: [haul.md](haul.md). Part of [the Moon by its demand](README.md); why it looks so: [form.md](form.md).
 
 ---
 
@@ -62,7 +62,7 @@ in the game follows from it before his word. Part of [the Moon by its demand](RE
 | **шея** | шланги бьют паром, щит слетел | да, пока хватит запаса |
 | **гондола** | из дыры бьёт воздух | да, пока водитель не ушёл в шлюз |
 
-Гнёзда стандартные, поэтому батарея и бортовой блок те же, что у «Вола».
+Гнёзда стандартные: батарея и бортовой блок задуманы те же, что у «Вола». Размер пока не сходится, [подробно](marks.md#что-не-сходится).
 
 ## Паспорт
 

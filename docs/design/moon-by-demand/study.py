@@ -2,7 +2,8 @@
 
     blender -b --factory-startup -P study.py -- OUT_DIR TRUCK_DIR WHAT [--fast]
 
-WHAT: people, head, car, wreck, ship, tower.
+WHAT: people, head, car, wreck, ship, port, long (the long head), room (its room, nothing outside), soft (a driver out of his suit),
+cut (the long head opened from the right, coloured by the stage in which each part was made), ox, ox-left (the «Вол» of the game with our marks on it).
 """
 import math
 import os
@@ -19,6 +20,7 @@ from parts import move, spin  # noqa: E402
 
 ARG = sys.argv[sys.argv.index('--') + 1:]
 OUT, WHAT, FAST = ARG[0], ARG[2], '--fast' in ARG
+K.INK[0] = os.path.join(ARG[1], 'ink') if os.path.exists(os.path.join(ARG[1], 'ink')) else ''
 bpy.ops.wm.read_factory_settings(use_empty=True)
 eye, look, fov, floor = (0, -6, 2), (0, 0, 1), 40, True
 if WHAT == 'people':
@@ -46,11 +48,46 @@ if WHAT == 'ship':
     far.glows()
     far.ship(Matrix.Identity(4))
     eye, look, fov, floor = (-900, -900, -230), (0, 0, 0), 46, False
-if WHAT == 'tower':
+if WHAT == 'port':
     import far
-    far.tower(Matrix.Identity(4))
-    eye, look, fov = (-260, -420, 40), (0, 0, 130), 40
+    far.glows()
+    far.port(Matrix.Identity(4))
+    eye, look, fov, floor = (300, -6200, 160), (150, 0, 420), 36, False
+if WHAT == 'long':
+    import haul
+    haul.head(Matrix.Identity(4))
+    men.climbing(move(1.62, haul.DOOR, .28) @ spin(math.pi / 2))
+    eye, look, fov = (9.6, 11.2, 2.0), (0, 1.6, 1.95), 44
+if WHAT == 'room':
+    import haul
+    haul.head(Matrix.Identity(4))
+    eye, look, fov = (-.62, .36, 2.52), (.16, 2.6, 2.02), 80
+if WHAT == 'cut':
+    import haul
+    haul.head(Matrix.Identity(4), ('right', 'top'))
+    eye, look = (22, 15.5, 21), (.15, 1.72, 1.72)
+if WHAT in ('ox', 'ox-left'):
+    import ox
+    ox.body(ARG[1], Matrix.Identity(4))
+    ox.marks(Matrix.Identity(4))
+    eye, look, fov = ((9.0, -8.2, 2.6), (0, -.3, 1.45), 46) if WHAT == 'ox' else ((-9.0, 8.6, 2.4), (0, .5, 1.45), 46)
+if WHAT == 'soft':
+    import haul
+    men.at_table(move(-.8, 0, 0) @ spin(math.pi - .5), .755)
+    men.sitting(move(.9, 0, 0) @ spin(.5), seed=2.3)
+    eye, look, fov = (.0, -3.0, 1.35), (0, 0, .85), 40
 K.pour()
+if WHAT == 'cut':
+    tint = {2: (.17, .25, .12), 3: (.05, .20, .42), 4: (.70, .30, .02)}
+    for st, c in tint.items():
+        m = bpy.data.materials.new('st%d' % st)
+        m.use_nodes = True
+        m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*c, 1)
+        m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .7
+        for q in K.TAKEN.get(st, ()):
+            if q.data.materials[0].name != 'pane':
+                q.data.materials.clear()
+                q.data.materials.append(m)
 for kind, F, power, colour, size in K.LIGHTS:
     q = bpy.data.lights.new('l', kind)
     q.energy, q.color = power, colour
@@ -103,13 +140,25 @@ sc.view_settings.look = 'AgX - Medium High Contrast'
 sc.view_settings.exposure = .3
 sc.render.image_settings.file_format = 'JPEG'
 c = bpy.data.cameras.new('c')
-c.angle, c.clip_start, c.clip_end = math.radians(fov), .05, 9000
+c.angle, c.clip_start, c.clip_end = math.radians(fov), .05, 90000
 o = bpy.data.objects.new('c', c)
 o.matrix_world = move(*eye) @ (Vector(look) - Vector(eye)).to_track_quat('-Z', 'Y').to_matrix().to_4x4()
 bpy.context.collection.objects.link(o)
 sc.camera = o
+if WHAT == 'cut':
+    import json
+    from bpy_extras.object_utils import world_to_camera_view
+    c.type, c.ortho_scale = 'ORTHO', 13.4
+    sc.render.resolution_x, sc.render.resolution_y = 1920, 1080
+    w.node_tree.nodes['Background'].inputs[0].default_value = (.62, .66, .72, 1)
+    marks = {'cab': (.52, 5.05, 2.0), 'lock': (.55, 4.0, 2.2), 'wash': (.86, 2.90, 1.83), 'galley': (-.95, 2.55, 2.04), 'plant': (-1.02, 1.95, 2.25), 'table': (.95, 1.62, 1.97), 'seals': (.30, 2.44, 1.9),
+             'bed': (.30, .55, 2.12), 'curtain': (.86, 1.13, 2.5), 'hatch': (0, 1.02, 1.53), 'tanks': (1.16, .75, 1.24), 'ladder': (1.42, 4.06, .55), 'air': (-.90, 1.40, 2.45), 'bays': (1.08, -1.7, 2.0), 'grate': (-.32, 3.3, 1.2)}
+    json.dump({k: [round(v, 4) for v in world_to_camera_view(sc, o, Vector(p))[:2]] for k, p in marks.items()}, open(os.path.join(OUT, 'marks-cut.json'), 'w'))
 sc.render.filepath = os.path.join(OUT, 'study-%s.jpg' % WHAT)
 bpy.ops.render.render(write_still=True)
+if WHAT == 'cut':
+    print('SHOT cut')
+    sys.exit(0)
 # The black shape: the same camera, nothing but the outline.
 black = bpy.data.materials.new('black shape')
 black.use_nodes = True
@@ -118,6 +167,8 @@ b.inputs['Base Color'].default_value = (0, 0, 0, 1)
 b.inputs['Specular IOR Level'].default_value = 0
 for q in bpy.data.objects:
     if q.type == 'LIGHT' or q.name == 'floor':
+        q.hide_render = True
+    elif q.name.startswith('ink'):
         q.hide_render = True
     elif q.type in ('MESH', 'FONT'):
         q.data.materials.clear()

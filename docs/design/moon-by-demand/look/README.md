@@ -6,7 +6,7 @@ Status: index. Our own renders by [make_post17.py](../make_post17.py), 2026-12-2
 | --- | --- |
 | [post-meso.jpg](post-meso.jpg) | the whole post «17» and forty metres of the ore road |
 | [post-stages.jpg](post-stages.jpg) | the same place as a drawing, coloured by the stage in which each thing was built |
-| [post-door.jpg](post-door.jpg) | the way into the shelter; the driver counts the dark masts |
+| [post-door.jpg](post-door.jpg) | what the shelter is for: two eat, one sleeps, one fills his bottles at the wall |
 | [post-mend.jpg](post-mend.jpg) | a worker lays a tile of slag, the post behind him |
 | [post-box.jpg](post-box.jpg) | the open box of the mast А17 at arm's length |
 | [post-cab.jpg](post-cab.jpg) | the road from the cab of the «Вол», low sun |
@@ -16,4 +16,12 @@ Status: index. Our own renders by [make_post17.py](../make_post17.py), 2026-12-2
 | [post-joint.jpg](post-joint.jpg) | the thread between two links is cut, a new cable goes in |
 | [study-head.jpg](study-head.jpg) | the head of the train alone, on a grey floor, by [study.py](../study.py) |
 | [shapes.jpg](shapes.jpg) | people, the head, a link and the first stage as black shapes: the third draft and now |
-| [question-planet.jpg](question-planet.jpg) | a question to Alex, not the draft: a large planet at the horizon, which is untrue by the game's data |
+| [post-haul.jpg](post-haul.jpg) | the long «Обоз» at the post, the second driver on the ladder |
+| [haul-cut.jpg](haul-cut.jpg) | the same, opened from the right and coloured by stage |
+| [post-home.jpg](post-home.jpg) | its room: the driver on his break |
+| [post-table.jpg](post-table.jpg) | the same minute through his eyes |
+| [study-long.jpg](study-long.jpg) | its head alone, on a grey floor, with its marks |
+| [study-ox.jpg](study-ox.jpg) | the «Вол» of the game with our marks laid over it |
+| [x-haul.jpg](x-haul.jpg), [x-post.jpg](x-post.jpg), [x-ox.jpg](x-ox.jpg) | the modules by X-ray: the long head, the shelter, the «Вол» |
+| [x-haul-apart.jpg](x-haul-apart.jpg), [x-post-apart.jpg](x-post-apart.jpg) | the long head and the shelter taken apart |
+| [study-port.jpg](study-port.jpg) | the port that stands on the edge of the land, seen from near |

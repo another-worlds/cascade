@@ -38,8 +38,12 @@ SURF = {
     'under': ('#15171a', .50, .10, .0, .30), 'visor': ('#0a121b', .05, .55, .0, .0), 'rust': ('#8a3f1c', .55, .1, 1., .6), 'hull': ('#a39d90', .5, .35, 1., .7),
     'glass': ('#070b0e', .05, .2, .0, .15), 'ore': ('#5a3524', .9, .05, .0, .3), 'inked': ('#1c2024', .6, .0, .0, .0),
     'fabric': ('#b4b1a7', .92, .0, .0, 1.), 'fabric2': ('#54585c', .9, .0, .0, .9), 'gold': ('#c9882f', .07, 1., .0, .0), 'glassy': ('#0d0e10', .26, .0, .4, .55),
+    'metal': ('#5c6166', .42, .5, .5, .0), 'padding': ('#a39a88', .78, .0, .0, .0), 'padding2': ('#3d4348', .72, .0, .3, .0), 'board': ('#34383b', .42, .1, .6, .0), 'enamel': ('#cfcabd', .22, .0, .3, .0),
+    'broth': ('#a8521a', .12, .0, .0, .0), 'leaf': ('#4c7a35', .55, .0, .0, .0), 'quilt': ('#3d4a50', .95, .0, .0, .0), 'sheet': ('#aca595', .95, .0, .0, .0), 'curtain': ('#4a5a50', .95, .0, .0, .0),
+    'face': ('#8d6852', .52, .0, .0, .0), 'hair': ('#231a14', .85, .0, .0, .0), 'overall': ('#46525c', .92, .0, .0, .0), 'knit': ('#43201a', .97, .0, .0, .0), 'vest': ('#5c6350', .85, .0, .0, .0),
+    'hv': ('#c25a18', .55, .0, .0, .3), 'red_paint': ('#a82a1a', .40, .0, .6, .2), 'water': ('#4f9fc4', .15, .0, .0, .0), 'murk': ('#7a6a48', .25, .0, .0, .0), 'lane': ('#bdb8a8', .85, .0, .0, .9), 'lane_y': ('#b98a22', .85, .0, .0, .9),
 }
-GLOW = {'warm': ('#ffc58a', 9), 'cold': ('#cfe4ff', 9), 'amber': ('#ff7a18', 5), 'red': ('#ff2a18', 4), 'green': ('#54ff9a', 3), 'cyan': ('#58d8ff', 3.2), 'inside': ('#ffb878', 2.2), 'ember': ('#ff4a14', 1.3), 'slat': ('#ffd9a8', 7), 'plasma': ('#7fd4ff', 26), 'port': ('#ffe2b8', 6)}
+GLOW = {'warm': ('#ffc58a', 9), 'cold': ('#cfe4ff', 9), 'amber': ('#ff7a18', 5), 'red': ('#ff2a18', 4), 'green': ('#54ff9a', 3), 'cyan': ('#58d8ff', 3.2), 'inside': ('#ffb878', 2.2), 'ember': ('#ff4a14', 1.3), 'slat': ('#ffd9a8', 7), 'plasma': ('#7fd4ff', 26), 'port': ('#ffe2b8', 6), 'sign': ('#fff0d8', 2.6), 'way': ('#8fe0a8', .55)}
 
 
 def material(name):
@@ -61,6 +65,13 @@ def material(name):
         l.new(f.outputs['Result'], x.inputs['Fac'])
         l.new(a.outputs['BSDF'], x.inputs[1])
         l.new(g.outputs['BSDF'], x.inputs[2])
+        l.new(x.outputs['Shader'], n['Material Output'].inputs['Surface'])
+        return m
+    if name == 'steam':
+        a, g, x = n.new('ShaderNodeBsdfTransparent'), n.new('ShaderNodeEmission'), n.new('ShaderNodeMixShader')
+        g.inputs['Color'].default_value, g.inputs['Strength'].default_value, x.inputs['Fac'].default_value = (1, .92, .82, 1), .35, .10
+        l.new(a.outputs['BSDF'], x.inputs[1])
+        l.new(g.outputs['Emission'], x.inputs[2])
         l.new(x.outputs['Shader'], n['Material Output'].inputs['Surface'])
         return m
     if name in GLOW:
@@ -179,6 +190,88 @@ def material(name):
 
 
 # ---- one heap of corners for each surface
+
+INK = ['']        # where ink.py has drawn the marks and the screens
+_SIZES = {}
+
+
+def _picture(name):
+    if not _SIZES:
+        import json
+        import os
+        _SIZES.update(json.load(open(os.path.join(INK[0], 'sizes.json'))))
+    return _SIZES[name]
+
+
+def _ink(name, lit):
+    m = bpy.data.materials.get('ink ' + name)
+    if m:
+        return m
+    import os
+    m = bpy.data.materials.new('ink ' + name)
+    m.use_nodes = True
+    n, l, b = m.node_tree.nodes, m.node_tree.links, m.node_tree.nodes['Principled BSDF']
+    t = n.new('ShaderNodeTexImage')
+    t.image = bpy.data.images.load(os.path.join(INK[0], name + '.png'), check_existing=True)
+    t.extension = 'EXTEND'
+    l.new(t.outputs['Color'], b.inputs['Base Color'])
+    if lit:
+        l.new(t.outputs['Color'], b.inputs['Emission Color'])
+        b.inputs['Emission Strength'].default_value = lit
+        b.inputs['Roughness'].default_value = .42
+        return m
+    # Paint: rubbed off in specks, thinner where the hands and the dust have been.
+    b.inputs['Roughness'].default_value = .55
+    g, q, r, k = n.new('ShaderNodeNewGeometry'), n.new('ShaderNodeTexNoise'), n.new('ShaderNodeMapRange'), n.new('ShaderNodeMath')
+    q.inputs['Scale'].default_value, q.inputs['Detail'].default_value, q.inputs['Roughness'].default_value = 9, 12, .72
+    l.new(g.outputs['Position'], q.inputs['Vector'])
+    for i, v in (('From Min', .64), ('From Max', .60), ('To Min', .05), ('To Max', .95)):
+        r.inputs[i].default_value = v
+    l.new(q.outputs['Fac'], r.inputs['Value'])
+    k.operation = 'MULTIPLY'
+    l.new(t.outputs['Alpha'], k.inputs[0])
+    l.new(r.outputs['Result'], k.inputs[1])
+    l.new(k.outputs['Value'], b.inputs['Alpha'])
+    return m
+
+
+def sheet(name, F, w=None, h=None, lit=0.0):
+    """A picture of ink.py on a face: F is the middle of it, x to the right hand of who reads, y up, z to him."""
+    if not INK[0]:
+        return None
+    a, b = _picture(name)
+    if w and not h:
+        a, b = w, b * w / a
+    elif w:
+        a, b = w, h
+    me = bpy.data.meshes.new('ink')
+    me.from_pydata([(-a / 2, -b / 2, 0), (a / 2, -b / 2, 0), (a / 2, b / 2, 0), (-a / 2, b / 2, 0)], [], [(0, 1, 2, 3)])
+    u = me.uv_layers.new()
+    for i, c in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
+        u.data[i].uv = c
+    me.materials.append(_ink(name, lit))
+    o = bpy.data.objects.new('ink', me)
+    o.matrix_world = F
+    o.visible_shadow = False       # or the dirt in the seams takes it for a wall
+    bpy.context.collection.objects.link(o)
+    return o
+
+
+def mark(name, F, w=None, h=None):
+    return sheet(name, F @ move(0, 0, .0025), w, h)
+
+
+def display(name, F, w=None, lit=1.5, frame_=.014):
+    """A screen that works: a dark tray, the picture of ink.py behind a hard glass."""
+    if not INK[0]:
+        return
+    a, b = _picture('scr_' + name)
+    if w:
+        a, b = w, b * w / a
+    prism('dark', cut(a + 2 * frame_, b + 2 * frame_, min(a, b) * .10), -.014, .004, F)
+    prism('black', cut(a + frame_ * .6, b + frame_ * .6, min(a, b) * .05), .003, .0045, F)
+    sheet('scr_' + name, F @ move(0, 0, .0062), a, b, lit)
+
 
 SOFT = [.012]     # how round an edge looks, metres; less when the eye is close
 

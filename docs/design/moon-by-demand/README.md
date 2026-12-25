@@ -7,15 +7,19 @@ real demand; he has not read this page. Nothing is built in the game. The brief 
 | Document | What it is |
 | --- | --- |
 | this page | the demand of the district and what comes out of it for the four families |
-| [road.md](road.md) | the first family: the ore road and the post «17», fourth draft |
-| [train.md](train.md) | the second family: the ore train «Обоз», second draft, its form found anew |
+| [road.md](road.md) | the first family: the ore road and the post «17», sixth draft |
+| [train.md](train.md) | the second family: the ore train «Обоз», second draft, Alex likes it |
+| [haul.md](haul.md) | the long «Обоз»: the same train with a room to live in, and the driver's break in it |
+| [marks.md](marks.md) | marks by danger and need, screens that work, the modules by X-ray and taken apart |
 | [form.md](form.md) | what makes a thing science fiction: eight marks, the test by a black shape, what stands far away |
 | [look/](look/README.md) | our own draft pictures |
 
 Scripts: [demand.py](demand.py) counts the flows, [schemes.py](schemes.py) draws the sheets, [make_post17.py](make_post17.py) builds the scenes from
 [parts.py](parts.py), [people.py](people.py), [soil.py](soil.py), [train.py](train.py),
-[wreck.py](wreck.py) and [far.py](far.py); [study.py](study.py) shows one thing alone and its black shape, [finish.py](finish.py) adds the glow of a
-lens, [label_stages.py](label_stages.py) writes the names on the drawings.
+[haul.py](haul.py), [wreck.py](wreck.py) and [far.py](far.py); [study.py](study.py) shows one thing alone and its black shape, [finish.py](finish.py) adds the glow of a
+lens, [label_stages.py](label_stages.py) writes the names on the drawings; [ink.py](ink.py) draws the marks and the screens, [fittings.py](fittings.py) the small
+working parts, [ox.py](ox.py) lays marks on the «Вол», [modules.py](modules.py) lists the modules, [xray.py](xray.py) and
+[label_modules.py](label_modules.py) show them.
 
 ---
 
@@ -48,7 +52,7 @@ lens, [label_stages.py](label_stages.py) writes the names on the drawings.
 
 ![Как росла база](growth.svg)
 
-Всё здесь предложение агента. Опора в принятом [лоре](../vision/world.md): стандарт модулей ввели во время войны. Значит, всё, что
+Всё здесь предложение агента: про сами четыре очереди Лёша прямо не ответил, поэтому они рабочие. Опора в принятом [лоре](../vision/world.md): стандарт модулей ввели во время войны. Значит, всё, что
 старше войны, ни к чему не подходит, и на стыке стоит переходник. Сколько лет прошло, лор не решил, поэтому лет нет и здесь.
 
 **Как этим пользоваться.** У каждой новой вещи сначала очередь, потом вид. И у каждого нового места или машины свой чертёж сверху, где
@@ -111,9 +115,10 @@ lens, [label_stages.py](label_stages.py) writes the names on the drawings.
 
 ## Порядок
 
-1. Рудная дорога и пост «17»: четвёртый черновик, ждёт взгляда Лёши.
-2. Рудный состав «Обоз»: первый вид Лёша не принял, второй ждёт его взгляда.
-3. Приёмный двор «Горна» с литьём плит.
-4. Автомат, потом винтовка.
+1. Рудная дорога и пост «17»: вид Лёше нравится, шестой черновик ждёт взгляда.
+2. Рудный состав «Обоз»: вид Лёше нравится.
+3. Дальний «Обоз» с жилой секцией, разметка, экраны и рентген модулей: ждут взгляда.
+4. Приёмный двор «Горна» с литьём плит.
+5. Автомат, потом винтовка.
 
 Каждую вещь показываю отдельно, не дожидаясь остальных.

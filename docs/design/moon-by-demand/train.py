@@ -9,6 +9,7 @@ import random
 
 from mathutils import Matrix, Vector, noise
 
+import fittings as fit
 import parts as K
 import people as men
 from parts import box, cut, guts, hose, lightbar, loft, move, prism, put, shell, slab, spin, text, tube, wrap
@@ -58,6 +59,15 @@ def drum(F, turn=0.0):
     shell(G, hexa_, .120, 'slate', .020)
     tube('dark', (0, 0, .11), (0, 0, .135), .085, G, 20)
     tube('steel', (0, 0, .13), (0, 0, .142), .040, G, 6)
+    # Twelve bolts, a hair of white paint over each: while the hairs run on over the rim nothing has turned loose.
+    for i in range(12):
+        a = (i + .5) * math.tau / 12
+        c, q = math.cos(a), math.sin(a)
+        tube('steel', (.375 * c, .375 * q, -.004), (.375 * c, .375 * q, .024), .016, G, 6)
+        box('lane', (.030, .007, .002), G @ move(.375 * c, .375 * q, .0252) @ spin(a), 0)
+        box('lane', (.050, .007, .002), G @ move(.340 * c, .340 * q, .0012) @ spin(a), 0)
+    if K.INK[0]:
+        K.mark('wheel', G @ move(0, -.118, .122) @ spin(-turn, 'Z'), .10)
 
 
 def bogie(F, y, main, second, turn=0.0, lean=0):
@@ -71,12 +81,23 @@ def bogie(F, y, main, second, turn=0.0, lean=0):
         tube('slate', (s * .60, 0, WHEEL), (s * .80, 0, WHEEL), .20, B, 8)
         tube('brass', (s * .66, .26, .82), (s * .70, .40, 1.34), .050, B, 14)
         tube('steel', (s * .64, .22, .66), (s * .66, .27, .86), .032, B, 12)
+        for q in (-1, 1):       # the arms that carry the wheel, the orange line that feeds its motor
+            prism('slate', [(.20, -.05), (.74, -.03), (.78, .02), (.74, .05), (.20, .06)], -.030, .030, B @ move(0, q * .30, .74) @ (Matrix.Identity(4) if s > 0 else spin(math.pi)) @ spin(math.pi / 2, 'X'))
+        hose('hv', [(s * .30, -.40, 1.18), (s * .56, -.46, 1.12), (s * .74, -.34, .98), (s * .82, -.12, .86)], .022, B)
+        tube('steel', (s * .56, -.50, 1.10), (s * .56, -.42, 1.14), .030, B, 8)
+        J = B @ move(s * .66, .0, .44)      # where the jack stands
+        box('slate', (.20, .26, .05), J, .012)
+        tube('steel', (0, 0, -.05), (0, 0, -.02), .055, J, 6)
         stage(3 if main != 'army' else 4)
         # The shell over the drum: five planes, a second step on its top.
         a, b = Vector((s * .80, y, WHEEL)), Vector((s * 1.40, y, WHEEL))
         wrap('dark', a, b, (0, 0, 1), .815, .815, (1.42, 1.42), 6, .02, .98, .012, F)
         wrap(main, a, b, (0, 0, 1), .835, .835, (1.32, 1.32), 5, .05, .95, .050, F)
         wrap(second, a, b, (0, 0, 1), .892, .892, (.50, .50), 2, .30, .80, .018, F)
+        for q in range(5):      # where one may set a foot: ribs that hold a boot
+            slab('dark', s * 1.10 - .13, s * 1.10 + .13, y - .19 + q * .085, y - .15 + q * .085, WHEEL + .908, WHEEL + .922, F, .003)
+        K.mark('step', F @ move(s * 1.10, y + .27, WHEEL + .905) @ spin(-.27, 'X') @ spin(0 if s > 0 else math.pi), .10)
+        K.mark('jack', F @ wall((s * 1.418, y + .70, WHEEL + .42), (s, 0, 0)), .10)
         stage(2)
     if lean:
         q = -lean
@@ -88,6 +109,8 @@ def bogie(F, y, main, second, turn=0.0, lean=0):
             P = [(a * s, b) for a, b in K.inset(up, .07)]
             shell(G, P if s > 0 else P[::-1], .050, main, .016)
         lightbar(B @ wall((.325, q * .52, 1.98), (1, 0, 0)) @ spin(-q * .42), .035, .52, 'warm', .012)
+        for s in (-1, 1):       # who thinks of a short cut between the cars reads it before he bends down
+            K.mark('between', B @ wall((s * .334, q * .17, 1.88), (s, 0, 0)), .28)
 
 
 def bay(F, w, h, m, word='', kind='lid'):
@@ -100,11 +123,21 @@ def bay(F, w, h, m, word='', kind='lid'):
     elif kind == 'eye':
         prism('black', cut(w * .5, h * .34, .05, 0, h * .10), .048, .052, F)
         for i in range(3):
-            prism('cyan', cut(w * (.34 - i * .08), .010, .002, -w * .03 * i, h * .16 - i * h * .06), .051, .053, F)
+            prism('cyan' if not K.INK[0] else 'dark', cut(w * (.34 - i * .08), .010, .002, -w * .03 * i, h * .16 - i * h * .06), .049 if K.INK[0] else .051, .051 if K.INK[0] else .053, F)
     else:
         shell(F @ move(0, h * .12, .045), cut(w * .56, h * .36, .045), .016, m, .008)
-    hose('steel', [(-w * .16, -h * .30, .045), (-w * .16, -h * .30, .085), (w * .16, -h * .30, .085), (w * .16, -h * .30, .045)], .010, F, 8, 4)
-    if word:
+    fit.rail(F @ move(0, -h * .32, .046), w * .34, .055, .011)
+    fit.latches(F, w, h, .050, .050 if w > .6 else .036, .016 if w > .6 else .011)
+    for x in (-w * .30, w * .30):
+        fit.hinge(F @ move(x, h / 2 - .004, .040) @ spin(math.pi / 2), .10 if w > .6 else .06)
+    node = {'БАТАРЕЯ': 'node_b', 'БОРТОВОЙ БЛОК': 'node_v', 'ТЯГА': 'node_t', 'ВОЗДУХ': 'node_o'}.get(word)
+    if K.INK[0] and node:
+        K.display(node, F @ move(0, h * .40, .050), min(.30, w * .62), .9, .008)
+        if w > .6 and word == 'БАТАРЕЯ':
+            K.mark('volt', F @ move(w * .27, -h * .32, .050), .21)
+        if kind == 'eye':
+            K.display('train', F @ move(0, h * .10, .054), w * .40, 1.3, .010)
+    elif word:
         prism('dark', cut(.022 * len(word) + .05, .044, .010, 0, h * .40), .046, .052, F)
         text(word, .026, 'white', F @ move(0, h * .40, .053))
 
@@ -145,6 +178,12 @@ def pod(F, main, second, torn=False, seed=1):
         loft('slate', [ring(ins, y + .075), ring(out, y + .075), ring(out, y - .075), ring(ins, y - .075)])
         for a, b in hexagon(POD + .035):
             box('dark', (.16, .20, .16), F @ move(a, y, HANG + b) @ spin(-math.atan2(b, a), 'Y'), .03)
+    for y in (-1.50, 1.50):      # what turns the drum: a motor and a roller under each end hoop, on both sides
+        for s in (-1, 1):
+            fit.roller(F @ move(s * .74, y, HANG - 1.12) @ spin(math.pi / 2) @ spin(-s * .52, 'X'))
+    for s in (-1, 1):
+        K.mark('load', F @ wall((s * (POD * .867 + .036), 1.01, HANG - POD * .5 - .02), (s * .866, 0, -.5)) @ move(0, .06, .032), .42)
+        K.mark('roll', F @ wall((s * (POD * .867 + .036), -1.01, HANG - POD * .5 - .02), (s * .866, 0, -.5)) @ move(0, .02, .032), .24)
     for i in range(6):
         t = math.pi / 6 + i * math.pi / 3
         n = Vector((math.cos(t), 0, math.sin(t)))
@@ -165,6 +204,7 @@ def pod(F, main, second, torn=False, seed=1):
             if torn:
                 m = r.choice(('army', 'army', 'army2', 'white', 'rust'))
             shell(G, cut(1.08, .84, .15), .062, m, .020)
+            fit.latches(G, .96, .82, .062, .060, .016)
             q = r.random()
             if q < .40:
                 shell(G @ move(0, 0, .055), cut(.62, .46, .10), .022, m, .012)
@@ -224,6 +264,12 @@ def car(F, number, kind='own', cut_off=False, live=True):
     text('О-%d' % number, .085, 'white', G @ move(0, -.12, .037))
     socket(F @ move(*PLUG))
     joint(F, cut_off)
+    for s in (-1, 1):       # at night one sees where its side is and where it ends
+        for y in (AXLE, -AXLE):
+            K.mark('tape', F @ wall((s * 1.417, y - .02, WHEEL + .655), (s, 0, 0)), .46, .030)
+        fit.lug(F @ move(s * .30, s * 1.25, 3.47) @ spin(math.pi / 2))
+        fit.junction(F @ wall((s * .30, AXLE + .16, 1.92), (s, 0, 0)), .15, .18)
+    K.mark('tape_red', F @ wall((0, -AXLE - .565, 1.115), (0, -1, 0)), .92, .035)
 
 
 def socket(F):
@@ -235,6 +281,8 @@ def socket(F):
     for x in (-.085, .085):
         tube('steel', (x, -.01, .05), (x, -.01, .105), .062, G, 6)
         tube('black', (x, -.01, .10), (x, -.01, .108), .044, G, 16)
+    K.mark('thread', G @ move(0, -.105, .060), .26)
+    fit.lever(G @ move(.0, .165, .0), .13)
 
 
 def joint(F, cut_off):
@@ -248,6 +296,8 @@ def joint(F, cut_off):
     tube('dark', (0, y0 - .1, .86), (0, y1 + .1, .86), .115, F, 12)
     for y, s in ((y0, 1), (y1, -1)):
         prism('slate', cut(.62, .52, .14, 0, .86), -.07, .07, F @ move(0, y + s * .02, 0) @ spin(math.pi / 2, 'X'))
+        for q in (-1, 1):
+            K.mark('joint_tape', F @ wall((q * .312, y + s * .02, .86), (q, 0, 0)) @ spin(math.pi / 2), .24, .11)
         for a in range(6):
             t = a * math.pi / 3 + .52
             tube('steel', (.21 * math.cos(t), y - .085, .86 + .21 * math.sin(t)), (.21 * math.cos(t), y + .085, .86 + .21 * math.sin(t)), .022, F, 6)
@@ -342,6 +392,15 @@ def engine(F, main, second):
     for s in (-1, 1):
         for i in range(3):
             shell(F @ wall((s * .90, -2.76 + i * 1.06, 2.55), (s * math.cos(k), 0, math.sin(k))), cut(.96, .42, (.04, .04, .13, .13)), .045, main if i != 1 else 'ochre', .014)
+    for s in (-1, 1):        # lifting eyes, a pipe to each blade, the red loop that kills the current
+        for y in (-2.9, -.5):
+            fit.lug(F @ move(s * .62, y, 2.75))
+        for k in range(2):
+            hose('steel' if k else 'hv', [(s * .30, -.45 - k * .16, 2.74), (s * .34, -.70 - k * .16, 2.88), (s * .46, -1.0 - k * .10, 2.92), (s * .52, -1.25, 2.90)], .026, F)
+        X_ = F @ wall((s * 1.065, -.155, 2.06), (s, 0, 0))
+        fit.pull_loop(X_ @ move(0, .04, .0), .085)
+        K.mark('dead', F @ wall((s * .99, -.64, 2.455), (s * .77, 0, .64)) @ move(.0, .0, .062), .30)
+        K.mark('hot', F @ wall((s * .99, -2.76, 2.455), (s * .77, 0, .64)) @ move(.0, .0, .062), .26)
     # The blades, swept back and out; their roots glow.
     for s in (-1, 1):
         B = F @ move(s * .50, -1.55, 2.86) @ spin(s * .78, 'Y') @ wall((0, 0, 0), (s, 0, 0))
@@ -349,6 +408,9 @@ def engine(F, main, second):
         P = [(y * s, z) for y, z in P]
         prism('bronze2', P if s > 0 else P[::-1], -.032, .032, B)
         prism('dark', [(y * s, z) for y, z in ((1.05, -.10), (-.85, -.10), (-.80, .10), (.95, .10))], -.07, .07, B)
+        for q in (-1, 1):
+            K.mark('hot_tape', B @ move(s * .06, .13, q * .034) @ (Matrix.Identity(4) if q > 0 else spin(math.pi, 'Y')), 1.55, .055)
+            K.mark('nostep', B @ move(-s * .75, .95, q * .034) @ (Matrix.Identity(4) if q > 0 else spin(math.pi, 'Y')), .16)
         for j in range(6):
             z = .20 + j * .24
             xs = []
@@ -471,6 +533,7 @@ def gondola(F, main, second):
     G = F @ wall((a + b) / 2, (0, d.z, -d.y), d)
     shell(G, cut(1.30, .52, .12), .060, main, .018)
     text('ОБОЗ', .085, 'inked', G @ move(-.34, .02, .062))
+    fit.lug(F @ wall((.42, 3.52, 1.10), (0, .55, -.83)), .06)
     for s in (-1, 1):
         lightbar(F @ wall((s * .56, 3.30, 1.075), (0, .12, -1), (0, 1, .12)), .30, .045, 'warm', .010)
     tube('steel', (0, 3.62, 1.08), (0, 3.86, .92), .045, F, 10)
@@ -525,5 +588,6 @@ def added(F):
 def train(F, cars=4, cut_at=None):
     """The whole of it on one straight. F: the middle of the head. cut_at: the car whose thread to the one before is torn."""
     tractor(F)
+    K.mark('long', F @ wall((0, -FIRST - (cars - 1) * STEP - AXLE - .57, .86), (0, -1, 0)), .62)
     for i in range(cars):
         car(F @ move(0, -FIRST - i * STEP, 0), i + 2, 'other' if i == 2 else 'own', cut_at == i, not (cut_at is not None and i >= cut_at))

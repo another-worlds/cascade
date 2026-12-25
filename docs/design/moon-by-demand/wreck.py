@@ -8,6 +8,7 @@ import random
 
 from mathutils import Matrix, Vector
 
+import fittings as fit
 import parts as K
 from parts import box, cut, hose, lightbar, loft, move, prism, put, shell, slab, spin, tube
 
@@ -118,6 +119,9 @@ def stern(F, lights=True):
     shell(G @ move(0, .16, .065), cut(.50, .38, .10), .018, 'ochre', .008)
     hose('steel', [(-.16, -.24, .06), (-.16, -.24, .13), (.16, -.24, .13), (.16, -.24, .06)], .014, G, 8, 4)
     lightbar(G @ move(.34, .10, .060), .020, .26, 'warm', .008)
+    K.mark('knock', G @ move(0, .16, .084), .40)
+    fit.latches(G, .86, 1.02, .069, .070, .018)
+    fit.gauge(G @ move(-.33, .38, .069), .66, .040)
     # Wires and pipes that hang out of the tear; what still runs is bound with today's cable.
     for i in range(11):
         x, z = r.uniform(-1.0, 1.0), r.uniform(-.8, .8)

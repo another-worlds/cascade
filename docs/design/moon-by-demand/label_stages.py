@@ -1,6 +1,6 @@
 """Write the names on the drawings coloured by stages.
 
-    python label_stages.py OUT_DIR     (post-stages.jpg, post-plan.jpg and their marks, made by make_post17.py)
+    python label_stages.py OUT_DIR     (post-stages.jpg, post-plan.jpg, study-cut.jpg and their marks, made by make_post17.py and study.py)
 """
 import json
 import os
@@ -17,7 +17,8 @@ POST = (
     ('barrel', 1, 540, 60, 'корма корабля первых', 'в ней ещё держится воздух'),
     ('collar', 4, 1010, 44, 'переходник', 'старое к стандартному'),
     ('roof', 3, 1290, 150, 'радио, радиаторы, воздух', 'добавил «Перевал»'),
-    ('shelter', 2, 1420, 290, 'военный модуль', 'укрытие на четверых'),
+    ('window', 2, 1420, 290, 'укрытие на четверых', 'спят, едят, снимают шлем'),
+    ('pointer', 3, 540, 180, 'указатель', 'койка, воздух, вода, ток'),
     ('net', 4, 1500, 430, 'раскладная крыша, верстак', 'водители привезли сами'),
     ('crates', 4, 1560, 560, 'ящики для рудника', 'ждут своего «Вола»'),
     ('charge', 3, 1500, 790, 'зарядная стойка', 'ставили вместе с карманом'),
@@ -42,6 +43,20 @@ TRAIN = (
     ('pod', 3, 60, 820, 'барабан с рудой', 'люком вверх под погрузку, вниз над ямой'),
 )
 
+CUT = (
+    ('bed', 4, 690, 110, 'койка', 'одна на двоих, спят по очереди'),
+    ('air', 2, 1120, 30, 'очистка воздуха', 'показывает давление'),
+    ('plant', 4, 1330, 122, 'лук и помидор', 'единственная зелень в рейсе'),
+    ('galley', 3, 1500, 216, 'кухня', 'вода, печка, всё пристёгнуто'),
+    ('lock', 2, 1560, 330, 'шлюз', 'щётки снимают пыль'),
+    ('cab', 3, 1560, 860, 'кабина', 'один ведёт, второй спит'),
+    ('ladder', 3, 1250, 950, 'лестница', 'складывается в дорогу'),
+    ('wash', 2, 640, 960, 'душевая', 'сидят на колёсной арке'),
+    ('tanks', 2, 300, 860, 'баки', 'вода, грязная вода, воздух'),
+    ('table', 3, 60, 740, 'стол у окна', 'едят, чинят, смотрят, кто подъехал'),
+    ('bays', 2, 60, 60, 'гнёзда стандарта', 'батареи и бортовой блок'),
+)
+
 
 def write(picture, marks, calls, out, own=None):
     im = Image.open(os.path.join(OUT, picture)).convert('RGB')
@@ -64,7 +79,7 @@ def write(picture, marks, calls, out, own=None):
         d.rectangle([x - 14, y - 4, x - 7, y + 64], fill=C[st])
         d.text((x, y), a, font=f(25, True), fill=(240, 240, 236))
         d.text((x, y + 31), b, font=f(21), fill=(190, 192, 192))
-    x, y = (60, H - 48) if calls is POST else (1180, 40)
+    x, y = (60, H - 48) if calls is POST else (1180, 40) if calls is TRAIN else (1340, H - 48)
     for st in (S if calls is POST else (2, 3, 4)):
         d.rectangle([x, y, x + 22, y + 22], fill=C[st])
         d.text((x + 32, y - 7), S[st], font=f(25, True), fill=(240, 240, 236))
@@ -75,3 +90,5 @@ def write(picture, marks, calls, out, own=None):
 write('post-stages.jpg', 'marks.json', POST, 'post-stages-named.jpg', {'stock': [.634, .337]})   # the reel, the only one of the heap that the truck leaves in sight
 if os.path.exists(os.path.join(OUT, 'post-plan.jpg')):
     write('post-plan.jpg', 'marks-plan.json', TRAIN, 'post-plan-named.jpg', {'fins': [.753, .42]})      # the blade that is seen whole
+if os.path.exists(os.path.join(OUT, 'study-cut.jpg')):
+    write('study-cut.jpg', 'marks-cut.json', CUT, 'haul-cut-named.jpg')

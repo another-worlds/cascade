@@ -1,6 +1,6 @@
-"""What stands and flies far away, so that one sees at once what world this is: a hauler of nine hundred metres, a tower that
-talks to the ships, the stars. Metres, true size. The planet near the horizon is only a question to Alex: in the game it is 60 000 km
-away, less than two degrees wide and 62 degrees up; each is built round its own middle.
+"""What stands and flies far away, so that one sees at once what world this is: a port on the very edge of the land, a hauler of
+nine hundred metres on its way to it, the planet behind, the stars. Metres, true size, each built round its own middle. The large planet
+is a poster's freedom that Alex allowed: in the game it is 60 000 km away, less than two degrees wide and 62 degrees up.
 """
 import math
 import random
@@ -100,40 +100,76 @@ def plume(F):
             tube('plume%d' % k, (444, y, z), (444 + l, y, z), r0, F, 16, r0 * .12, caps=False)
 
 
-def tower(F):
-    """Two hundred and sixty metres: three blades round a dark core, plates that turn to the ships, lights for whoever flies low."""
-    for i in range(3):
-        G = F @ spin(i * math.tau / 3)
-        # A blade: broad below, cut away in the middle, so that the sky is seen through.
-        prism('hull', [(9, 0), (34, 0), (30, 14), (15, 40), (11, 96), (9, 168), (5, 216), (3.6, 216), (4.6, 160), (5.4, 92), (7, 40), (9, 16)], -2.0, 2.0, G @ spin(math.pi / 2, 'X'))
-        for z, w, h in ((52, 5, 22), (84, 4.4, 26), (122, 3.8, 28), (160, 3.2, 26)):
-            for s in (-1, 1):
-                shell(G @ wall((9.8 - z * .022, s * 2.0, z), (0, s, 0)), cut(w, h, 1.2), .8, 'white' if z != 122 else 'rust', .3)
-        for z in (30, 104, 176):
-            tube('slate', (0, 0, z), (10 - z * .03, 0, z + 5), 1.0, G, 6)
-        slab('dark', 27, 37, -5, 5, -1, 4, G, 1)
-        for z in (12, 70, 140, 210):
-            slab('red', 30 - z * .11 if z > 20 else 31, 31.2 - z * .11 if z > 20 else 32, -2.6, 2.6, z, z + 1.2, G, 0)
-    tube('dark', (0, 0, 0), (0, 0, 232), 3.4, F, 8, 1.6)
-    tube('steel', (0, 0, 232), (0, 0, 262), .8, F, 6, .15)
-    slab('red', -.9, .9, -.9, .9, 261, 263, F, 0)
-    # Rings with plates that listen.
-    for z, r, n in ((92, 19, 9), (150, 15, 7), (198, 11, 5)):
-        loft('dark', [[tuple(F @ Vector((q * math.cos(i * math.tau / 24), q * math.sin(i * math.tau / 24), z + h))) for i in range(24)] for q, h in ((r - 2, -1.2), (r, -1.2), (r, 1.2), (r - 2, 1.2))])
-        for i in range(n):
-            a = i * math.tau / n + z
-            if R.random() < .2:
-                continue
-            G = F @ spin(a) @ move(r + 1.5, 0, z + 3)
-            shell(G @ wall((0, 0, 0), (1, 0, R.uniform(-.1, .5))), cut(8.5, 10.5, 2.2), 1.0, R.choice(('white', 'white', 'slate')), .35)
-        for i in range(16):
-            a = i * math.tau / 16
-            if R.random() < .7:
-                slab('port', r - .1, r + .1, -.8, .8, z - .5, z + .5, F @ spin(a), 0)
-    # At the foot: the house of those who keep it.
-    for x, y, w, d, h in ((30, -26, 26, 14, 9), (-34, -20, 18, 18, 7), (6, 36, 34, 12, 11)):
-        shell(F @ move(x, y, 0), cut(w, d, 3), h, 'grey', .8)
-        slab('port', x - w * .3, x + w * .3, y - d / 2 - .1, y - d / 2 + .1, h * .4, h * .4 + 1.2, F, 0)
+def lights(F, x0, x1, y, z, n, w=9, h=4, share=.7):
+    """A row of windows on a face that looks to -y."""
+    for i in range(n):
+        if R.random() < share:
+            x = x0 + (x1 - x0) * (i + .5) / n
+            slab('port', x - w / 2, x + w / 2, y - 2, y + 1, z - h / 2, z + h / 2, F, 0)
+
+
+def gate(F, H, lean, w, dark='slate', side=1):
+    """One wall of the gate: a blade that leans over, cut in tiers, a cleft down its middle with light in it."""
+    c = lambda t: lean * t ** 1.7          # how far it has leaned at the part t of its height
+    P = [(-w * .62, 0), (w * .62, 0)] + [(c(t) + w * k, H * t) for t, k in ((.10, .42), (.42, .34), (.45, .42), (.60, .38), (.63, .27), (.92, .20))] + [(c(1) + w * .10, H), (c(1) - w * .16, H * .985)] + \
+        [(c(t) - w * k, H * t) for t, k in ((.80, .24), (.77, .34), (.55, .38), (.52, .28), (.12, .42))]
+    prism('dark', P, -70, 70, F @ spin(math.pi / 2, 'X'))
+    for t0, t1, a, b in ((.03, .11, -.44, .44), (.13, .27, -.38, -.06), (.13, .27, .04, .36), (.29, .41, -.32, -.05), (.29, .41, .05, .31), (.47, .59, .06, .34), (.56, .61, -.33, -.06), (.64, .76, .05, .22), (.64, .76, -.29, -.05), (.79, .91, -.20, -.02), (.79, .91, .05, .17)):
+        q = [(c(t0) + w * a, H * t0), (c(t0) + w * b, H * t0), (c(t1) + w * b * .94, H * t1), (c(t1) + w * a * .94, H * t1)]
+        for y, m in ((-70, dark), (70, dark)):
+            shell(F @ wall((0, y, 0), (0, 1 if y > 0 else -1, 0)), [(x * (-1 if y > 0 else 1), z) for x, z in (q if y < 0 else q[::-1])], 14, m if R.random() < .8 else 'hull', 4)
+        for k in range(R.randint(1, 3)):
+            z = H * (t0 + (t1 - t0) * R.uniform(.15, .85))
+            x = c(z / H)
+            lights(F, x + w * a * .85, x + w * b * .85, -84, z, int(w * (b - a) / 22) + 1)
+    L = [(c(t) - 5, H * t) for t in (.12, .3, .5, .7, .9)]
+    for (x0, z0), (x1, z1) in zip(L, L[1:]):       # the cleft
+        prism('slat', [(x0 - 3, z0), (x0 + 3, z0), (x1 + 3, z1), (x1 - 3, z1)], 72, 76, F @ spin(math.pi / 2, 'X'))
+    slab('red', c(1) - 7, c(1) + 7, -8, 8, H + 6, H + 20, F, 0)
+
+
+def port(F):
+    """The port on the edge of the land: a gate of two leaning walls, a deck hung between them where the haulers come in, landing plates on stalks,
+    a ramp that throws the freight to the sky. Three kilometres wide, eleven hundred metres high. A proposal, its name is not given."""
+    # The foot: terraces, cut at their ends.
+    for x, w, d, z, h, m in ((0, 3000, 900, -200, 250, 'dark'), (-180, 2350, 760, 50, 45, 'slate'), (-260, 1650, 600, 95, 60, 'dark'), (640, 620, 420, 95, 90, 'slate')):
+        shell(F @ move(x, 0, z), cut(w, d, 130), h, m, 14)
+        for k in range(3):
+            lights(F, x - w * .44, x + w * .44, -d / 2 - 1, z + h * (.3 + .25 * k), int(w / 34), 11, 4, .55)
+    gate(F @ move(-560, 0, 60), 1040, 330, 300)
+    gate(F @ move(420, 60, 60) @ spin(math.pi), 690, 250, 240, 'grey')
+    # The deck between the walls and what is hung on it; a hauler lies in its cradle and tells the size.
+    P = [(-420, 0), (300, 0), (350, 26), (320, 62), (-380, 62), (-440, 34)]
+    prism('slate', P, -150, 130, F @ move(0, 0, 560) @ spin(math.pi / 2, 'X'))
+    lights(F, -380, 290, -131, 590, 26, 14, 7, .8)
+    for i in range(6):
+        slab('dark', -350 + i * 116, -290 + i * 116, -120, 110, 500, 560, F, 8)
+        slab('slat', -340 + i * 116, -300 + i * 116, -122, -118, 512, 518, F, 0)
+    ship(F @ move(-60, -150, 372) @ Matrix.Scale(.62, 4))
+    for x in (-250, -20, 170):
+        prism('dark', [(-14, 0), (14, 0), (26, -120), (10, -150), (-10, -150), (-26, -120)], 100, 140, F @ move(x, 0, 505) @ spin(math.pi / 2, 'X'))
+    # Plates on stalks: whoever is small lands there.
+    for x, y, z, r in ((-1130, -120, 330, 150), (-1390, 90, 210, 120), (930, -60, 400, 135)):
+        G = F @ move(x, y, z)
+        tube('dark', (0, 0, -z), (0, 0, -20), r * .20, G, 8, r * .13)
+        prism('slate', [(-r * .45, -60), (r * .45, -60), (r, 0), (r, 16), (-r, 16), (-r, 0)], -r * .7, r * .7, G @ spin(math.pi / 2, 'X'))
+        shell(G @ move(0, 0, 16), cut(r * 2, r * 1.6, r * .4), 10, 'hull', 5)
+        lights(G, -r * .9, r * .9, -r * .7 - 2, 6, 9, 10, 5, .9)
+    # The ramp: a rail on ribs, rising to the right.
+    a, b = Vector((520, -260, 60)), Vector((2050, -260, 520))
+    d = b - a
+    prism('slate', [(a.x, a.z), (b.x, b.z), (b.x + 30, b.z + 34), (a.x, a.z + 46)], 235, 285, F @ spin(math.pi / 2, 'X'))
+    for i in range(9):
+        p = a + d * ((i + .6) / 9)
+        prism('dark', [(p.x - 34, -200), (p.x - 12, -200), (p.x + 10, p.z), (p.x - 8, p.z)], 240, 280, F @ spin(math.pi / 2, 'X'))
+        slab('slat', p.x - 22, p.x + 22, -288, -284, p.z + 14, p.z + 19, F, 0)
+    # Low houses along the horizon, fewer and fewer.
+    for i in range(46):
+        x = math.copysign(R.uniform(900, 3300), R.random() - .45)
+        h = R.uniform(30, 150) * (1 - abs(x) / 4200)
+        w = R.uniform(40, 150)
+        shell(F @ move(x, R.uniform(-300, 300), -160), cut(w, 80, 16), 160 + h, R.choice(('dark', 'slate')), 6)
+        lights(F, x - w * .4, x + w * .4, -345, h * .6, max(1, int(w / 26)), 9, 5, .6)
 
 
 def country(material, eye):
