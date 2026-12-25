@@ -16,8 +16,8 @@
 <polyline points="720,1130 1110,1130" fill="none" stroke="#c77700" stroke-width="7" stroke-linejoin="round" marker-end="url(#acargo)"/>
 <polyline points="1350,1130 1500,1130 1500,790" fill="none" stroke="#c77700" stroke-width="7" stroke-linejoin="round" marker-end="url(#acargo)"/>
 <rect x="50" y="194" width="220" height="92" rx="8" fill="#fff" stroke="#2f6db3" stroke-width="3"/>
-<text x="160" y="234.2" font-size="21" fill="#1d2329" font-weight="700" text-anchor="middle">Ворота А1, А2</text>
-<text x="160" y="260.5" font-size="21" fill="#1d2329" text-anchor="middle">−20 м</text>
+<text x="160" y="234.2" font-size="21" fill="#1d2329" font-weight="700" text-anchor="middle">Шесть ворот</text>
+<text x="160" y="260.5" font-size="21" fill="#1d2329" text-anchor="middle">А1–А3, Б1–Б3</text>
 <rect x="480" y="194" width="240" height="92" rx="8" fill="#fff" stroke="#2f6db3" stroke-width="3"/>
 <text x="600" y="234.2" font-size="21" fill="#1d2329" font-weight="700" text-anchor="middle">Улица комнат</text>
 <text x="600" y="260.5" font-size="21" fill="#1d2329" text-anchor="middle">−84 м, 17 м/с</text>

@@ -8,4 +8,4 @@ wins.
 | --- | --- | --- |
 | [tactile-slice.md](tactile-slice.md) | What the tactile slice proved (feel, the path from the bench to the ship, the interface in the world, the shapes of units) and how it enters the game | approved by Alex, 2026-12-15 |
 | [vision/](vision/README.md) | The full vision documents of 2026-12-11 | vision base, 2026-12-14 |
-| [hangar-slit/](hangar-slit/README.md) | A slit of hangars under the strelka instead of the ring shaft: thirteen sheets, two lights in pairs of frames, the mechanics of the lifts, marks, nodes, failures | draft by Claude, 2026-12-25; Alex liked the shape, the game waits for his «да» |
+| [hangar-slit/](hangar-slit/README.md) | A slit of hangars under the strelka instead of the ring shaft: fourteen sheets, two lights in pairs of frames, the mechanics of the lifts, marks, nodes, failures | draft by Claude, 2026-12-25; Alex liked the shape, the game waits for his «да» |

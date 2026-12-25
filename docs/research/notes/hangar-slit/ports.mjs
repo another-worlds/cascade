@@ -4,7 +4,8 @@ import {P, column, masts} from './plan.mjs';
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../../../../crates/cascade-core/data/${f}`, import.meta.url), 'utf8')), city = read('mvp-places.json').city, game = read('mvp-hangars.json');
 const leg = (l, {v, a}) => (l = Math.abs(l), l < v * v / a ? 2 * Math.sqrt(l / a) : l / v + v / a), min = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
-const {list: G, cycle, drop, house} = P.ports, H = P.slit.half, lane = H - P.lanes.side / 2, S = P.streets.rooms, out = [], say = (id, ok, t) => out.push([ok, `${ok ? 'да ' : 'НЕТ'}  ${id}  ${t}`]);
+export const {list: G, cycle, drop, house} = P.ports;
+const H = P.slit.half, lane = H - P.lanes.side / 2, S = P.streets.rooms, out = [], say = (id, ok, t) => out.push([ok, `${ok ? 'да ' : 'НЕТ'}  ${id}  ${t}`]);
 
 /** Seconds of a room from the floor of a gate to the street over a mast: down the shaft, across or along; it starts aside as soon as its roof is out of the shaft. */
 export function toMast(g, m) {
@@ -14,6 +15,7 @@ export function toMast(g, m) {
 }
 const own = P.own, deep = leg(own.y - S.y, P.mast), first = P.room.l + 5.5, into = leg(first, P.mast.slide) + leg(own.neck + P.room.l + 2.5 - first, P.mast.slide), locks = own.locks[0] + own.locks[1], me = {side: own.side, x: own.mast};
 /** The whole way home from the touch of the floor: what the game measures, with the ride of the room replaced; and up. */
+export const parts = (g) => ({gate: toMast(g, me), mast: deep, chamber: leg(first, P.mast.slide), locks, hall: into - leg(first, P.mast.slide)});
 export const home = (g) => 115 - 45 + toMast(g, me) + deep + into + locks, away = (g) => 133 - 45 + toMast(g, me) + deep + into + locks;
 const ways = G.map((g) => [g.id, home(g)]).sort((a, b) => a[1] - b[1]);
 say('В4', ways[0][1] <= 180 && away(G.find((g) => g.id === ways[0][0])) <= 210, `домой ${ways.map(([n, t]) => `${n} ${min(t)}`).join(', ')}; наверх к ${ways[0][0]} ${min(away(G.find((g) => g.id === ways[0][0])))}`);
@@ -34,15 +36,15 @@ function hour() {
   }
   wait.sort((a, b) => a - b); return [wait[Math.floor(wait.length / 2)], wait[Math.floor(wait.length * 0.95)]];
 }
-let bad = [0, 0]; for (let k = 1; k <= 5; k++) { seed = 5 + k * 977; const x = hour(); if (x[1] > bad[1]) bad = x; }
+export let bad = [0, 0]; for (let k = 1; k <= 5; k++) { seed = 5 + k * 977; const x = hour(); if (x[1] > bad[1]) bad = x; }
 say('В5', bad[0] <= 240 && bad[1] <= 360, `худший из пяти дней: половина до ${min(bad[0])}, 95 % до ${min(bad[1])}`);
 
 // ----- the flight lines: the line of А1 as the game has it up to the split of the rift, then along the arm
 const dist = (a, b) => Math.hypot(...[0, 1, 2].map((k) => b[k] - a[k]));
-function curve(Q, gap = 6) { const o = [], last = Q.length - 1; for (let i = 0; i < last; i++) { const L = dist(Q[i], Q[i + 1]) || 1e-9, n = Math.max(2, Math.ceil(L / gap)), V = [0, 1, 2], slope = (j) => (j <= 0 || j >= last ? null : V.map((k) => ((Q[j][k] - Q[j - 1][k]) / (dist(Q[j - 1], Q[j]) || 1e-9) + (Q[j + 1][k] - Q[j][k]) / (dist(Q[j], Q[j + 1]) || 1e-9)) / 2)), ch = V.map((k) => (Q[i + 1][k] - Q[i][k]) / L), a = slope(i) ?? ch, b = slope(i + 1) ?? ch; for (let j = 0; j < n; j++) { const t = j / n, t2 = t * t, t3 = t2 * t; o.push(V.map((k) => (2 * t3 - 3 * t2 + 1) * Q[i][k] + (t3 - 2 * t2 + t) * L * a[k] + (3 * t2 - 2 * t3) * Q[i + 1][k] + (t3 - t2) * L * b[k])); } } o.push(Q[last].slice(0, 3)); return o; }
+export function curve(Q, gap = 6) { const o = [], last = Q.length - 1; for (let i = 0; i < last; i++) { const L = dist(Q[i], Q[i + 1]) || 1e-9, n = Math.max(2, Math.ceil(L / gap)), V = [0, 1, 2], slope = (j) => (j <= 0 || j >= last ? null : V.map((k) => ((Q[j][k] - Q[j - 1][k]) / (dist(Q[j - 1], Q[j]) || 1e-9) + (Q[j + 1][k] - Q[j][k]) / (dist(Q[j], Q[j + 1]) || 1e-9)) / 2)), ch = V.map((k) => (Q[i + 1][k] - Q[i][k]) / L), a = slope(i) ?? ch, b = slope(i + 1) ?? ch; for (let j = 0; j < n; j++) { const t = j / n, t2 = t * t, t3 = t2 * t; o.push(V.map((k) => (2 * t3 - 3 * t2 + 1) * Q[i][k] + (t3 - 2 * t2 + t) * L * a[k] + (3 * t2 - 2 * t3) * Q[i + 1][k] + (t3 - t2) * L * b[k])); } } o.push(Q[last].slice(0, 3)); return o; }
 export function line(g) {
   if (g.id === 'А1') return game.lines.in[0]; if (g.id === 'А2') return game.lines.in[1];
-  const s = g.side, base = game.lines.in[0], cut = base.findIndex((p) => p[0] >= -420), far = base.slice(0, cut + 1), Z = Math.abs(g.z), arm = [[-300, -42, 70 * s], [-190, -40, 170 * s]];
+  const s = g.side, base = game.lines.in[0], cut = base.findIndex((p) => p[0] >= -420), far = base.slice(0, cut + 1), Z = Math.abs(g.z), arm = s > 0 ? [[-300, -42, 70], [-190, -40, 170]] : [[-300, -64, -80], [-190, -54, -172]];      // under the deck that hangs at the mouth of the north arm
   if (g.x > 60) arm.push([-90, -38, 199 * s], [g.x - 92, -36, 203 * s]); else arm.push([g.x - 72, -38, 201 * s]);
   return [...far, ...arm, [g.x - 12, -30, 190 * s], [g.x, -12, 172 * s], [g.x, 20, 158 * s], [g.x, 28, 140 * s], [g.x, 27, (Z + 38) * s], [g.x, 25.4, (Z + 5) * s], [g.x, 24.6, Z * s], [g.x, 23.5, Z * s]];
 }

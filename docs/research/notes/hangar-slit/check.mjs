@@ -1,5 +1,6 @@
 // The slit by its thresholds (README.md, Щ1…Щ10, written before the first run): node check.mjs
 import {P, column, count, great, masts, rock} from './plan.mjs';
+import {G, away, bad, home, parts} from './ports.mjs';
 
 const leg = (l, {v, a}) => (l = Math.abs(l), l < v * v / a ? 2 * Math.sqrt(l / a) : l / v + v / a);
 const out = [], say = (id, ok, text) => out.push(`${ok ? 'да ' : 'НЕТ'}  ${id}  ${text}`), min = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
@@ -7,12 +8,9 @@ const p95 = (a, q = 0.95) => a.slice().sort((x, y) => x - y)[Math.min(a.length -
 let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
 
 // ----- the pilot's own way: what the game measures today, with the ride of the room replaced
-const own = P.own, GAME = {down: 115, up: 133, ride: 45};           // docs/plans/gameplay/hangars.md: 1:55, 2:13, 45 s
-// Two slides with a stop between: gates 1 and 2 are never open together, so the room waits in the chamber while one shuts and the other opens.
-const drop = leg(own.y - P.storey.y, P.mast), slide = P.room.l + own.neck + 2.5, first = P.room.l + 5.5, into = leg(first, P.mast.slide) + leg(slide - first, P.mast.slide), locks = own.locks.reduce((a, b) => a + b);
-const ride = drop + into + locks;
-say('Щ1', GAME.down - GAME.ride + ride <= 180, `домой ${min(GAME.down - GAME.ride + ride)}: из них вниз ${drop.toFixed(0)} с, через горловину ${into.toFixed(0)} с, ворота ${locks} с`);
-say('Щ2', GAME.up - GAME.ride + ride <= 210, `наверх ${min(GAME.up - GAME.ride + ride)} обычно`);
+const own = P.own, B1 = G.find((g) => g.id === 'Б1'), A1 = G.find((g) => g.id === 'А1'), way = parts(B1);
+say('Щ1', home(B1) <= 180, `домой через Б1 ${min(home(B1))}: ворота и улица ${way.gate.toFixed(0)} с, мачта ${way.mast.toFixed(0)} с, горловина ${(way.chamber + way.locks + way.hall).toFixed(0)} с; через А1 ${min(home(A1))}`);
+say('Щ2', away(B1) <= 210, `наверх к Б1 ${min(away(B1))} обычно`);
 
 // ----- an hour of the peak: small and medium ships, rooms on the upper street, one car on a mast
 const {fleet: F} = P, S = Math.round(F.people / F.per), moves = Math.round((S + F.M) * F.day * F.peak * 2);
@@ -38,7 +36,7 @@ const worst = masts.map((m, i) => i).filter((i) => masts[i].x > P.own.mast)[8];
 // Five different days, the worst of them counts.
 const days = (run, by) => { let bad = null; for (let k = 1; k <= 5; k++) { seed = 7 + k * 1013; const x = run(); if (!bad || by(x) > by(bad)) bad = x; } return bad; };
 const a = days(() => hour(), (x) => p95(x.wait)), b = days(() => hour({broken: worst}), (x) => p95(x.hit));
-say('Щ3', p95(a.wait, 0.5) <= 240 && p95(a.wait) <= 360, `${moves} движений в час пик: половина до ${min(p95(a.wait, 0.5))}, 95 % до ${min(p95(a.wait))}`);
+say('Щ3', bad[0] <= 240 && bad[1] <= 360, `${moves} движений в час пик, с очередью к шести воротам: половина до ${min(bad[0])}, 95 % до ${min(bad[1])}`);
 say('Щ4', p95(b.hit) <= 720, `одна мачта стоит: её корабли, 95 % до ${min(p95(b.hit))}`);
 say('Щ5', a.street <= 0.85 && a.mast <= 0.85 && a.street * 2 <= 1 && b.mast <= 1, `путь на улице комнат занят до ${Math.round(a.street * 100)} %, мачта до ${Math.round(a.mast * 100)} %; один путь стоит: ${Math.round(a.street * 200)} %, одна мачта стоит: соседняя ${Math.round(b.mast * 100)} %`);
 
@@ -99,7 +97,5 @@ const L_ = P.lifts, all = L_.own + F.heaviest.t; say('Щ12', L_.blocks * L_.bloc
 const spare = Math.max(0, count.L - Math.ceil(F.L / 0.9)) * 2 + Math.max(0, count.XL - Math.ceil(F.XL / 0.9)) * 4, have = {...count, M: count.M + spare};
 const need = {S, M: F.M, L: F.L, XL: F.XL}, full = Object.entries(need).map(([k, n]) => [k, n, have[k] ?? 0, n / (have[k] ?? 0)]);
 say('Щ10', full.every((x) => x[3] <= 0.9), full.map(([k, n, c, r]) => `${k} ${n} из ${c} (${Math.round(r * 100)} %)`).join(', ') + `; ${spare} мест M стоят в больших ячейках`);
-// The joint with the port, which is not ours to decide: one gate today turns a ship in and a ship out in 185 s (docs/plans/gameplay/hangars.md).
-const cycle = 185, gates = Math.ceil(moves / (2 * 3600 / cycle) / 0.85); out.push(`СТЫК С ПОРТОМ, открыт: ${moves} движений в час пик просят ${gates} ворот при загрузке до 85 %, сейчас их ${P.storey.gates.length}`);
 console.log(out.join('\n')); console.log(`мачт ${masts.length}, больших залов как у Лёши ${count.hall}, сквозных проёмов к расколу ${count.gate ?? 0}`);
 process.exitCode = out.some((x) => x.startsWith('НЕТ')) ? 1 : 0;
