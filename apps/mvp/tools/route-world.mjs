@@ -31,6 +31,8 @@ const errors = [];
 async function walk() {
   const M = window.__mvp, w = M.world, g = M.game.g, fails = [], log = [];
   const ok = (cond, why) => { if (!cond) fails.push(why); return cond; };
+  // From the start screen too: it must not stay over the place.
+  M.start.open(true);
   w.show(true);
   ok(w.open, 'the screen does not open');
   w.run(4260);
@@ -49,6 +51,7 @@ async function walk() {
   if (ok(crew, 'nobody mends the pump')) {
     w.goTo(crew.id);
     ok(!w.open && g.frame.id === 'icework', `at ${g.frame.id}`);
+    ok(!M.start.shown && !g.menuOpen, 'the start screen stays over the place');
     M.advance(20);
     const c = M.region.crew, p = c.man?.p, e = g.body.pos;
     if (ok(p && c.at >= 0, 'the fitter is not at a hatch')) ok(Math.hypot(p.x - e[0], p.z - e[2]) < 9, `he is ${Math.hypot(p.x - e[0], p.z - e[2]).toFixed(1)} m away`);

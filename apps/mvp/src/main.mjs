@@ -147,7 +147,7 @@ view.setFov(settings.fov);
 const jumps = createDebug({core, game, view, work, devices, autopilot, home, region, tram});
 const debug = DEBUG ? jumps : null;
 /** The debugger's screen «Мир»: how the world lives without the player. */
-const world = debug && region ? createWorldScreen({core, region, places, travel: debug.travel, leave: () => { showMenu(false); take(); }}) : null;
+const world = debug && region ? createWorldScreen({core, region, places, travel: debug.travel, leave: () => { if (start.open) openStart(true, false); showMenu(false); take(); }}) : null;
 if (world) debug.ui.onWorld = () => world.show(true);
 function showMenu(v) {
   if (v && start.open) return;
