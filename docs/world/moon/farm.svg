@@ -133,13 +133,13 @@
 <text x="960.0" y="132.0" font-size="14" fill="#1b2733" font-weight="700">Людей</text>
 <text x="1052.0" y="132.0" font-size="14" fill="#5b6b7a">20, по именам известны 10</text>
 <text x="960.0" y="154.0" font-size="14" fill="#1b2733" font-weight="700">Приходит</text>
-<text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">вода 648 т</text>
+<text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">вода 645 т</text>
 <text x="960.0" y="176.0" font-size="14" fill="#1b2733" font-weight="700">Уходит</text>
-<text x="1052.0" y="176.0" font-size="14" fill="#5b6b7a">еда 279 т, лекарства 6,7 т</text>
+<text x="1052.0" y="176.0" font-size="14" fill="#5b6b7a">еда 279 т, лекарства 6,6 т</text>
 <text x="960.0" y="198.0" font-size="14" fill="#1b2733" font-weight="700">Машин</text>
-<text x="1052.0" y="198.0" font-size="14" fill="#5b6b7a">90: одна в 16 мин</text>
+<text x="1052.0" y="198.0" font-size="14" fill="#5b6b7a">88: одна в 16 мин</text>
 <text x="960.0" y="220.0" font-size="14" fill="#1b2733" font-weight="700">Работает</text>
-<text x="1052.0" y="220.0" font-size="14" fill="#5b6b7a">«Теплицы» 92 %, «Лекарственные травы» 93 %</text>
+<text x="1052.0" y="220.0" font-size="14" fill="#5b6b7a">«Теплицы» 92 %, «Лекарственные травы» 92 %</text>
 <text x="960.0" y="254.0" font-size="18" fill="#1b2733" font-weight="700">Без чего встанет раньше</text>
 <text x="960.0" y="278.0" font-size="14" fill="#1b2733" font-weight="700">вода</text>
 <text x="1110.0" y="278.0" font-size="14" fill="#5b6b7a">запас на 16 ч</text>
@@ -149,44 +149,40 @@
 <text x="960.0" y="358.0" font-size="14" fill="#1b2733" font-weight="700">Купол: лекарства</text>
 <text x="1210.0" y="358.0" font-size="14" fill="#5b6b7a">100 % приходит отсюда</text>
 <text x="960.0" y="392.0" font-size="18" fill="#1b2733" font-weight="700">Что было за шестьдесят суток</text>
-<text x="960.0" y="416.0" font-size="14" fill="#1b2733">сломан в пути 3, работа через силу 3, поломка 3, налёт 3</text>
-<text x="960.0" y="437.0" font-size="14" fill="#1b2733" font-weight="700">2-е, 12:00</text>
-<text x="1060.0" y="437.0" font-size="14" fill="#5b6b7a">Ледник — «Водовоз 2» встал на 27 ч, везёт 5 т, вода</text>
-<text x="960.0" y="459.0" font-size="14" fill="#1b2733" font-weight="700">2-е, 14:00</text>
-<text x="1060.0" y="459.0" font-size="14" fill="#5b6b7a">Ледник — «Водовоз 5» встал на 25 ч, везёт 5 т, вода</text>
-<text x="960.0" y="481.0" font-size="14" fill="#1b2733" font-weight="700">8-е, 20:30</text>
-<text x="1060.0" y="481.0" font-size="14" fill="#5b6b7a">Купол — «Водовоз 3» встал на 28 ч, везёт 5 т, вода</text>
-<text x="960.0" y="503.0" font-size="14" fill="#1b2733" font-weight="700">9-е, 04:45</text>
-<text x="1060.0" y="503.0" font-size="14" fill="#5b6b7a">«Лекарственные травы», остановка, лопнул шланг</text>
-<text x="960.0" y="537.0" font-size="18" fill="#1b2733" font-weight="700">Кто здесь по именам</text>
-<text x="960.0" y="561.0" font-size="14" fill="#b4561f" font-weight="700">1</text>
-<text x="984.0" y="561.0" font-size="13.5" fill="#1b2733" font-weight="700">Мия Осон</text>
-<text x="1060.4" y="561.0" font-size="12.5" fill="#5b6b7a">оранжерея 2</text>
-<text x="960.0" y="580.0" font-size="14" fill="#b4561f" font-weight="700">2</text>
-<text x="984.0" y="580.0" font-size="13.5" fill="#1b2733" font-weight="700">Фёдор Линь</text>
-<text x="1077.0" y="580.0" font-size="12.5" fill="#5b6b7a">оранжерея 1</text>
-<text x="960.0" y="599.0" font-size="14" fill="#b4561f" font-weight="700">3</text>
-<text x="984.0" y="599.0" font-size="13.5" fill="#1b2733" font-weight="700">Зоя Кент</text>
-<text x="1060.4" y="599.0" font-size="12.5" fill="#5b6b7a">оранжерея 3</text>
-<text x="960.0" y="618.0" font-size="14" fill="#b4561f" font-weight="700">4</text>
-<text x="984.0" y="618.0" font-size="13.5" fill="#1b2733" font-weight="700">Кора Ши</text>
-<text x="1052.1" y="618.0" font-size="12.5" fill="#5b6b7a">рассадная</text>
-<text x="960.0" y="637.0" font-size="14" fill="#b4561f" font-weight="700">5</text>
-<text x="984.0" y="637.0" font-size="13.5" fill="#1b2733" font-weight="700">Лана Реш</text>
-<text x="1060.4" y="637.0" font-size="12.5" fill="#5b6b7a">фасовка</text>
-<text x="1335.0" y="561.0" font-size="14" fill="#b4561f" font-weight="700">6</text>
-<text x="1359.0" y="561.0" font-size="13.5" fill="#1b2733" font-weight="700">Агния Вест</text>
-<text x="1452.0" y="561.0" font-size="12.5" fill="#5b6b7a">общая комната</text>
-<text x="1335.0" y="580.0" font-size="14" fill="#b4561f" font-weight="700">7</text>
-<text x="1359.0" y="580.0" font-size="13.5" fill="#1b2733" font-weight="700">Пётр Лоу</text>
-<text x="1435.4" y="580.0" font-size="12.5" fill="#5b6b7a">общая комната</text>
-<text x="1335.0" y="599.0" font-size="14" fill="#b4561f" font-weight="700">8</text>
-<text x="1359.0" y="599.0" font-size="13.5" fill="#1b2733" font-weight="700">Илай Гром</text>
-<text x="1443.7" y="599.0" font-size="12.5" fill="#5b6b7a">общая комната</text>
-<text x="1335.0" y="618.0" font-size="14" fill="#b4561f" font-weight="700">9</text>
-<text x="1359.0" y="618.0" font-size="13.5" fill="#1b2733" font-weight="700">Сара Гром</text>
-<text x="1443.7" y="618.0" font-size="12.5" fill="#5b6b7a">общая комната</text>
-<text x="1335.0" y="637.0" font-size="14" fill="#b4561f" font-weight="700">10</text>
-<text x="1359.0" y="637.0" font-size="13.5" fill="#1b2733" font-weight="700">Бен Ортега</text>
-<text x="1452.0" y="637.0" font-size="12.5" fill="#5b6b7a">у дока</text>
+<text x="960.0" y="416.0" font-size="14" fill="#1b2733">работа через силу 4, поломка 2, налёт 1</text>
+<text x="960.0" y="437.0" font-size="14" fill="#1b2733" font-weight="700">12-е, 09:15</text>
+<text x="1060.0" y="437.0" font-size="14" fill="#5b6b7a">«Теплицы», остановка, гнали сверх нормы</text>
+<text x="960.0" y="459.0" font-size="14" fill="#1b2733" font-weight="700">56-е, 06:00</text>
+<text x="1060.0" y="459.0" font-size="14" fill="#5b6b7a">«Лекарственные травы», остановка, гнали сверх нормы</text>
+<text x="960.0" y="493.0" font-size="18" fill="#1b2733" font-weight="700">Кто здесь по именам</text>
+<text x="960.0" y="517.0" font-size="14" fill="#b4561f" font-weight="700">1</text>
+<text x="984.0" y="517.0" font-size="13.5" fill="#1b2733" font-weight="700">Мия Осон</text>
+<text x="1060.4" y="517.0" font-size="12.5" fill="#5b6b7a">оранжерея 2</text>
+<text x="960.0" y="536.0" font-size="14" fill="#b4561f" font-weight="700">2</text>
+<text x="984.0" y="536.0" font-size="13.5" fill="#1b2733" font-weight="700">Фёдор Линь</text>
+<text x="1077.0" y="536.0" font-size="12.5" fill="#5b6b7a">оранжерея 1</text>
+<text x="960.0" y="555.0" font-size="14" fill="#b4561f" font-weight="700">3</text>
+<text x="984.0" y="555.0" font-size="13.5" fill="#1b2733" font-weight="700">Зоя Кент</text>
+<text x="1060.4" y="555.0" font-size="12.5" fill="#5b6b7a">оранжерея 3</text>
+<text x="960.0" y="574.0" font-size="14" fill="#b4561f" font-weight="700">4</text>
+<text x="984.0" y="574.0" font-size="13.5" fill="#1b2733" font-weight="700">Кора Ши</text>
+<text x="1052.1" y="574.0" font-size="12.5" fill="#5b6b7a">рассадная</text>
+<text x="960.0" y="593.0" font-size="14" fill="#b4561f" font-weight="700">5</text>
+<text x="984.0" y="593.0" font-size="13.5" fill="#1b2733" font-weight="700">Лана Реш</text>
+<text x="1060.4" y="593.0" font-size="12.5" fill="#5b6b7a">фасовка</text>
+<text x="1335.0" y="517.0" font-size="14" fill="#b4561f" font-weight="700">6</text>
+<text x="1359.0" y="517.0" font-size="13.5" fill="#1b2733" font-weight="700">Агния Вест</text>
+<text x="1452.0" y="517.0" font-size="12.5" fill="#5b6b7a">общая комната</text>
+<text x="1335.0" y="536.0" font-size="14" fill="#b4561f" font-weight="700">7</text>
+<text x="1359.0" y="536.0" font-size="13.5" fill="#1b2733" font-weight="700">Пётр Лоу</text>
+<text x="1435.4" y="536.0" font-size="12.5" fill="#5b6b7a">общая комната</text>
+<text x="1335.0" y="555.0" font-size="14" fill="#b4561f" font-weight="700">8</text>
+<text x="1359.0" y="555.0" font-size="13.5" fill="#1b2733" font-weight="700">Илай Гром</text>
+<text x="1443.7" y="555.0" font-size="12.5" fill="#5b6b7a">общая комната</text>
+<text x="1335.0" y="574.0" font-size="14" fill="#b4561f" font-weight="700">9</text>
+<text x="1359.0" y="574.0" font-size="13.5" fill="#1b2733" font-weight="700">Сара Гром</text>
+<text x="1443.7" y="574.0" font-size="12.5" fill="#5b6b7a">общая комната</text>
+<text x="1335.0" y="593.0" font-size="14" fill="#b4561f" font-weight="700">10</text>
+<text x="1359.0" y="593.0" font-size="13.5" fill="#1b2733" font-weight="700">Бен Ортега</text>
+<text x="1452.0" y="593.0" font-size="12.5" fill="#5b6b7a">у дока</text>
 </svg>

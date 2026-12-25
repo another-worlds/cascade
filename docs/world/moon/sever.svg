@@ -163,12 +163,12 @@
 <text x="960.0" y="132.0" font-size="14" fill="#1b2733" font-weight="700">Людей</text>
 <text x="1052.0" y="132.0" font-size="14" fill="#5b6b7a">30, по именам известны 11</text>
 <text x="960.0" y="154.0" font-size="14" fill="#1b2733" font-weight="700">Приходит</text>
-<text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">литиевая соль 203 т, металл 169 т, медная руда 101 т, титановый сплав 1,3 т,</text>
+<text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">литиевая соль 203 т, металл 169 т, медная руда 101 т, титановый сплав 1,2 т,</text>
 <text x="1052.0" y="172.0" font-size="14" fill="#5b6b7a">вода 0,3 т, еда 0,1 т</text>
 <text x="960.0" y="194.0" font-size="14" fill="#1b2733" font-weight="700">Уходит</text>
-<text x="1052.0" y="194.0" font-size="14" fill="#5b6b7a">детали 221 т, батареи 66 т, модули 3,1 т, заряды 1,1 т</text>
+<text x="1052.0" y="194.0" font-size="14" fill="#5b6b7a">детали 221 т, батареи 66 т, модули 3,2 т, заряды 1,1 т</text>
 <text x="960.0" y="216.0" font-size="14" fill="#1b2733" font-weight="700">Машин</text>
-<text x="1052.0" y="216.0" font-size="14" fill="#5b6b7a">54: одна в 26 мин</text>
+<text x="1052.0" y="216.0" font-size="14" fill="#5b6b7a">55: одна в 26 мин</text>
 <text x="960.0" y="238.0" font-size="14" fill="#1b2733" font-weight="700">Работает</text>
 <text x="1052.0" y="238.0" font-size="14" fill="#5b6b7a">«Прессы» 99 %, «Линия батарей» 53 %, «Сборка модулей» 6 %, «Зарядный участок» 59</text>
 <text x="1052.0" y="256.0" font-size="14" fill="#5b6b7a">%</text>
@@ -183,53 +183,51 @@
 <text x="960.0" y="416.0" font-size="14" fill="#1b2733" font-weight="700">Купол: детали</text>
 <text x="1210.0" y="416.0" font-size="14" fill="#5b6b7a">97 % приходит отсюда</text>
 <text x="960.0" y="438.0" font-size="14" fill="#1b2733" font-weight="700">Кордон: детали</text>
-<text x="1210.0" y="438.0" font-size="14" fill="#5b6b7a">98 % приходит отсюда, своего запаса на 7 суток</text>
+<text x="1210.0" y="438.0" font-size="14" fill="#5b6b7a">95 % приходит отсюда, своего запаса на 7 суток</text>
 <text x="960.0" y="460.0" font-size="14" fill="#1b2733" font-weight="700">Купол: батареи</text>
 <text x="1210.0" y="460.0" font-size="14" fill="#5b6b7a">99 % приходит отсюда</text>
 <text x="960.0" y="482.0" font-size="14" fill="#1b2733" font-weight="700">Купол: модули</text>
-<text x="1210.0" y="482.0" font-size="14" fill="#5b6b7a">93 % приходит отсюда</text>
+<text x="1210.0" y="482.0" font-size="14" fill="#5b6b7a">94 % приходит отсюда</text>
 <text x="960.0" y="516.0" font-size="18" fill="#1b2733" font-weight="700">Что было за шестьдесят суток</text>
-<text x="960.0" y="540.0" font-size="14" fill="#1b2733">налёт 6, сломан в пути 3, работа через силу 2, поломка 2</text>
-<text x="960.0" y="561.0" font-size="14" fill="#1b2733" font-weight="700">1-е, 21:00</text>
-<text x="1060.0" y="561.0" font-size="14" fill="#5b6b7a">Семь ветров — Север: «Вол 1» встал на 29 ч, везёт 7 т, литиевая соль</text>
-<text x="960.0" y="583.0" font-size="14" fill="#1b2733" font-weight="700">2-е, 07:30</text>
-<text x="1060.0" y="583.0" font-size="14" fill="#5b6b7a">Семь ветров — Север: «Вол 3» встал на 26 ч, везёт 7 т, литиевая соль</text>
-<text x="960.0" y="605.0" font-size="14" fill="#1b2733" font-weight="700">25-е, 07:30</text>
-<text x="1060.0" y="605.0" font-size="14" fill="#5b6b7a">«Линия батарей», остановка, камень в приводе</text>
-<text x="960.0" y="627.0" font-size="14" fill="#1b2733" font-weight="700">45-е, 22:00</text>
-<text x="1060.0" y="627.0" font-size="14" fill="#5b6b7a">«Зарядный участок», остановка, ударил груз</text>
-<text x="960.0" y="661.0" font-size="18" fill="#1b2733" font-weight="700">Кто здесь по именам</text>
-<text x="960.0" y="685.0" font-size="14" fill="#b4561f" font-weight="700">1</text>
-<text x="984.0" y="685.0" font-size="13.5" fill="#1b2733" font-weight="700">Глеб Орт</text>
-<text x="1060.4" y="685.0" font-size="12.5" fill="#5b6b7a">станочный зал</text>
-<text x="960.0" y="704.0" font-size="14" fill="#b4561f" font-weight="700">2</text>
-<text x="984.0" y="704.0" font-size="13.5" fill="#1b2733" font-weight="700">Нина Флор</text>
-<text x="1068.7" y="704.0" font-size="12.5" fill="#5b6b7a">станочный зал</text>
-<text x="960.0" y="723.0" font-size="14" fill="#b4561f" font-weight="700">3</text>
-<text x="984.0" y="723.0" font-size="13.5" fill="#1b2733" font-weight="700">Хуан Ро</text>
-<text x="1052.1" y="723.0" font-size="12.5" fill="#5b6b7a">станочный зал</text>
-<text x="960.0" y="742.0" font-size="14" fill="#b4561f" font-weight="700">4</text>
-<text x="984.0" y="742.0" font-size="13.5" fill="#1b2733" font-weight="700">Рия Штольц</text>
-<text x="1077.0" y="742.0" font-size="12.5" fill="#5b6b7a">слесарная</text>
-<text x="960.0" y="761.0" font-size="14" fill="#b4561f" font-weight="700">5</text>
-<text x="984.0" y="761.0" font-size="13.5" fill="#1b2733" font-weight="700">Аким Доу</text>
-<text x="1060.4" y="761.0" font-size="12.5" fill="#5b6b7a">слесарная</text>
-<text x="960.0" y="780.0" font-size="14" fill="#b4561f" font-weight="700">6</text>
-<text x="984.0" y="780.0" font-size="13.5" fill="#1b2733" font-weight="700">Ида Вулф</text>
-<text x="1060.4" y="780.0" font-size="12.5" fill="#5b6b7a">бытовка и контора</text>
-<text x="1335.0" y="685.0" font-size="14" fill="#b4561f" font-weight="700">7</text>
-<text x="1359.0" y="685.0" font-size="13.5" fill="#1b2733" font-weight="700">Марк Теллер</text>
-<text x="1460.3" y="685.0" font-size="12.5" fill="#5b6b7a">бытовка и контора</text>
-<text x="1335.0" y="704.0" font-size="14" fill="#b4561f" font-weight="700">8</text>
-<text x="1359.0" y="704.0" font-size="13.5" fill="#1b2733" font-weight="700">Свен Аар</text>
-<text x="1435.4" y="704.0" font-size="12.5" fill="#5b6b7a">бытовка и контора</text>
-<text x="1335.0" y="723.0" font-size="14" fill="#b4561f" font-weight="700">9</text>
-<text x="1359.0" y="723.0" font-size="13.5" fill="#1b2733" font-weight="700">Оля Брандт</text>
-<text x="1452.0" y="723.0" font-size="12.5" fill="#5b6b7a">у дока</text>
-<text x="1335.0" y="742.0" font-size="14" fill="#b4561f" font-weight="700">10</text>
-<text x="1359.0" y="742.0" font-size="13.5" fill="#1b2733" font-weight="700">Пост ворот</text>
-<text x="1452.0" y="742.0" font-size="12.5" fill="#5b6b7a">двор</text>
-<text x="1335.0" y="761.0" font-size="14" fill="#b4561f" font-weight="700">11</text>
-<text x="1359.0" y="761.0" font-size="13.5" fill="#1b2733" font-weight="700">Дина Сойка</text>
-<text x="1452.0" y="761.0" font-size="12.5" fill="#5b6b7a">двор</text>
+<text x="960.0" y="540.0" font-size="14" fill="#1b2733">налёт 9, поломка 3, работа через силу 3</text>
+<text x="960.0" y="561.0" font-size="14" fill="#1b2733" font-weight="700">11-е, 13:00</text>
+<text x="1060.0" y="561.0" font-size="14" fill="#5b6b7a">«Линия батарей», остановка, скачок тока</text>
+<text x="960.0" y="583.0" font-size="14" fill="#1b2733" font-weight="700">24-е, 23:45</text>
+<text x="1060.0" y="583.0" font-size="14" fill="#5b6b7a">«Зарядный участок», остановка, лопнул шланг</text>
+<text x="960.0" y="605.0" font-size="14" fill="#1b2733" font-weight="700">45-е, 08:45</text>
+<text x="1060.0" y="605.0" font-size="14" fill="#5b6b7a">«Прессы», остановка, гнали сверх нормы</text>
+<text x="960.0" y="639.0" font-size="18" fill="#1b2733" font-weight="700">Кто здесь по именам</text>
+<text x="960.0" y="663.0" font-size="14" fill="#b4561f" font-weight="700">1</text>
+<text x="984.0" y="663.0" font-size="13.5" fill="#1b2733" font-weight="700">Глеб Орт</text>
+<text x="1060.4" y="663.0" font-size="12.5" fill="#5b6b7a">станочный зал</text>
+<text x="960.0" y="682.0" font-size="14" fill="#b4561f" font-weight="700">2</text>
+<text x="984.0" y="682.0" font-size="13.5" fill="#1b2733" font-weight="700">Нина Флор</text>
+<text x="1068.7" y="682.0" font-size="12.5" fill="#5b6b7a">станочный зал</text>
+<text x="960.0" y="701.0" font-size="14" fill="#b4561f" font-weight="700">3</text>
+<text x="984.0" y="701.0" font-size="13.5" fill="#1b2733" font-weight="700">Хуан Ро</text>
+<text x="1052.1" y="701.0" font-size="12.5" fill="#5b6b7a">станочный зал</text>
+<text x="960.0" y="720.0" font-size="14" fill="#b4561f" font-weight="700">4</text>
+<text x="984.0" y="720.0" font-size="13.5" fill="#1b2733" font-weight="700">Рия Штольц</text>
+<text x="1077.0" y="720.0" font-size="12.5" fill="#5b6b7a">слесарная</text>
+<text x="960.0" y="739.0" font-size="14" fill="#b4561f" font-weight="700">5</text>
+<text x="984.0" y="739.0" font-size="13.5" fill="#1b2733" font-weight="700">Аким Доу</text>
+<text x="1060.4" y="739.0" font-size="12.5" fill="#5b6b7a">слесарная</text>
+<text x="960.0" y="758.0" font-size="14" fill="#b4561f" font-weight="700">6</text>
+<text x="984.0" y="758.0" font-size="13.5" fill="#1b2733" font-weight="700">Ида Вулф</text>
+<text x="1060.4" y="758.0" font-size="12.5" fill="#5b6b7a">бытовка и контора</text>
+<text x="1335.0" y="663.0" font-size="14" fill="#b4561f" font-weight="700">7</text>
+<text x="1359.0" y="663.0" font-size="13.5" fill="#1b2733" font-weight="700">Марк Теллер</text>
+<text x="1460.3" y="663.0" font-size="12.5" fill="#5b6b7a">бытовка и контора</text>
+<text x="1335.0" y="682.0" font-size="14" fill="#b4561f" font-weight="700">8</text>
+<text x="1359.0" y="682.0" font-size="13.5" fill="#1b2733" font-weight="700">Свен Аар</text>
+<text x="1435.4" y="682.0" font-size="12.5" fill="#5b6b7a">бытовка и контора</text>
+<text x="1335.0" y="701.0" font-size="14" fill="#b4561f" font-weight="700">9</text>
+<text x="1359.0" y="701.0" font-size="13.5" fill="#1b2733" font-weight="700">Оля Брандт</text>
+<text x="1452.0" y="701.0" font-size="12.5" fill="#5b6b7a">у дока</text>
+<text x="1335.0" y="720.0" font-size="14" fill="#b4561f" font-weight="700">10</text>
+<text x="1359.0" y="720.0" font-size="13.5" fill="#1b2733" font-weight="700">Пост ворот</text>
+<text x="1452.0" y="720.0" font-size="12.5" fill="#5b6b7a">двор</text>
+<text x="1335.0" y="739.0" font-size="14" fill="#b4561f" font-weight="700">11</text>
+<text x="1359.0" y="739.0" font-size="13.5" fill="#1b2733" font-weight="700">Дина Сойка</text>
+<text x="1452.0" y="739.0" font-size="12.5" fill="#5b6b7a">двор</text>
 </svg>

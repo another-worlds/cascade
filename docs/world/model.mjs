@@ -161,7 +161,7 @@ export class World {
     for (const g of s.gens) { this.mend(s, g, h); if (!g.ok) continue; const want = g.mw * h * (g.kg_mwh || 0) * (s.load ?? 1); let part = 1;
       if (g.fuel) { g.owe += want; const q = Math.min(Math.floor(g.owe), s.stock[g.fuel]); part = want > 0 ? clamp(q / Math.max(1, Math.floor(g.owe)), 0, 1) : 1; g.owe = part < 1 ? 0 : g.owe - q; s.stock[g.fuel] -= q; led.burnt[g.fuel] += q; }
       mw += g.mw * part; }
-    const grid = this.grid ??= { f: 1, asked: 0, mw: 0 }, onNet = !s.gens.length; if (onNet) mw = Infinity;
+    const grid = this.grid ??= { f: [1, 1, 1, 1], by: [0, 0, 0, 0], mw: 0 }, onNet = !s.gens.length; if (onNet) mw = Infinity;
     const house = s.people * (s.power?.kw_person || 0) / 1000; let left = mw - house; const work = 1 - 0.6 * s.strain;
     let asked = house;
     const dark = `dark:${s.id}`;
@@ -174,7 +174,7 @@ export class World {
       const pk = `push:${s.id}:${l.id}`;
       if (l.run > 1.1 && !this.open.has(pk)) this.say('работа через силу', s.id, `${s.name}: «${l.name}» идёт на ${Math.round(l.run * 100)} % от нормы`, { key: pk, good: out, cause: this.asks(s, out) });
       if (l.run < 1.04) this.open.delete(pk);
-      const need = l.mw * l.run * work; asked += need; const pw = onNet ? grid.f : need > 0 ? clamp(left / need, 0, 1) : 1; left -= need * pw;
+      const need = l.mw * l.run * work; asked += need; if (onNet) grid.by[l.shed ?? 0] += need; const pw = onNet ? grid.f[l.shed ?? 0] : need > 0 ? clamp(left / need, 0, 1) : 1; left -= need * pw;
       const w = l.run * work * pw; l.due += l.t_day * T * day * w; let q = Math.floor(l.due), lack = null;
       for (const [g, k] of Object.entries(l.in)) { const can = Math.max(0, Math.floor((s.stock[g] - (this.goods[g].vital ? s.folk[g] : 0)) / k)); if (can < q) { q = can; lack = g; } } // the last day of water and food is for people
       for (const [g, k] of Object.entries(l.out)) { if (l.spill?.includes(g)) continue; const can = Math.floor((s.cap[g] - s.stock[g]) / k); if (can < q) { q = Math.max(0, can); lack = 'full'; } }
@@ -189,7 +189,7 @@ export class World {
       else if (isOpen && l.ok && l.avg > 0.6) this.close(k, 'линия пошла', s.id, `${s.name}: «${l.name}» снова в работе`);
       if (this.hazards && l.hazard !== 0) { const p = R.hazard_day * (l.hazard ?? 1) * day * (l.run > 1.05 ? R.push_risk : 1); if (this.r() < p) this.broke(s, l, l.run > 1.05 ? 'гнали сверх нормы' : R.accidents[Math.floor(this.r() * R.accidents.length)]); }
     }
-    if (onNet) grid.asked += asked; else if (s.power.grid) { asked += grid.asked; grid.asked = 0; grid.mw = mw; grid.f = clamp(mw / Math.max(1, asked), 0, 1); }
+    if (onNet) grid.by[0] += house; else if (s.power.grid) { let have = mw - asked; grid.by.forEach((q, i) => { asked += q; grid.f[i] = clamp(have / Math.max(1, q), 0, 1); have = Math.max(0, have - q); grid.by[i] = 0; }); grid.mw = mw; } // shed 0 is cut last (people, water, food), 3 first
     s.mw = mw; s.asked = asked;
     if (asked > mw * 1.001 && !this.open.has(dark)) this.say('ток режут', s.id, `${s.name}: нужно ${Math.round(asked)} МВт, есть ${Math.round(mw)}`, { key: dark, people: s.people, cause: s.gens.map(g => this.open.get(`gen:${s.id}:${g.id}`)).find(Boolean) || this.why(s, s.gens[0]?.fuel) });
     else if (asked < mw * 0.98) this.close(dark, 'ток есть', s.id, `${s.name}: тока снова хватает`);

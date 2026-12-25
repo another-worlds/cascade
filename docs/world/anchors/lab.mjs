@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { World, read, plain } from '../model.mjs';
+import { HALF } from '../jobs.mjs';
 export const WARM = 25, DAYS = 40, T = 1000, TAG = new Set(['игра', 'источник', 'посчитано', 'лист', 'догадка']), here = p => fileURLToPath(new URL(p, import.meta.url));
 const R = JSON.parse(fs.readFileSync(here('ranges.json'), 'utf8')), tagged = v => Array.isArray(v) && v.length >= 2 && TAG.has(v[1]);
 const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -35,7 +36,7 @@ export function live({ seed, shook, add }) {
 }
 if (process.send) process.on('message', jobs => process.send(jobs.map(live), () => process.disconnect()));
 /** Many worlds at once, split over the processes. */
-export async function many(jobs, procs = 24) {
+export async function many(jobs, procs = HALF) {
   const parts = Array.from({ length: Math.min(procs, jobs.length) }, () => []); jobs.forEach((j, i) => parts[i % parts.length].push([i, j])); const out = [];
   await Promise.all(parts.map(p => new Promise((ok, no) => { const c = fork(here('lab.mjs')); c.on('message', x => { x.forEach((y, i) => out[p[i][0]] = y); ok(); }); c.on('error', no); c.on('exit', e => e && no(new Error('exit ' + e))); c.send(p.map(x => x[1])); }))); return out;
 }

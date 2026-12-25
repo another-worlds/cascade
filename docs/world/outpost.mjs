@@ -3,9 +3,9 @@
 // goes into the chronicle with its reason. No stories: only who decided what, why, and what came of it.
 // Writes outpost-people.json (every event) and outpost.md. node docs/world/outpost.mjs [seed]
 import fs from 'node:fs';
-import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { World, read, plain } from './model.mjs';
+import { pool } from './jobs.mjs';
 const here = f => new URL('./' + f, import.meta.url), T = 1000, n = x => Math.round(x).toLocaleString('ru').replace(/ /g, ' ');
 
 export class Outpost extends World {
@@ -84,8 +84,8 @@ export function live(seed, days = 45, off = null) { return new Outpost(read(), f
 const count = w => ({ hits: w.events.filter(e => e.t > 0 && e.kind === 'налёт' && e.ship === 'oboz-1').length, days: w.events.filter(e => e.kind === 'захват').reduce((a, e) => a + Math.max(0, ((e.end ?? w.t) - Math.max(0, e.t)) / 24), 0), broke: w.events.filter(e => e.t > 0 && e.kind === 'поломка' && e.at === 'gorn').length, alloy: w.P.gorn.lines.find(l => l.id === 'ti').sum / T, lost: w.events.filter(e => e.kind === 'отбой' && e.t > 0).length });
 if (process.send) process.on('message', m => process.send(m.seeds.map(s => count(live(s, 45, m.off))), () => process.disconnect()));
 else if (process.argv[2] === 'compare' && process.argv[1]?.endsWith('outpost.mjs')) { // the same worlds with one reason taken away at a time
-  const job = m => new Promise((ok, no) => { const c = fork(fileURLToPath(import.meta.url)); c.on('message', ok); c.on('error', no); c.on('exit', e => e && no(new Error('exit ' + e))); c.send(m); }), parts = Array.from({ length: 6 }, (_, k) => Array.from({ length: 6 }, (_, i) => k * 6 + i + 1));
-  const all = await Promise.all([null, 'danila', 'brock', 'darya'].map(async off => (await Promise.all(parts.map(seeds => job({ seeds, off })))).flat())); fs.writeFileSync(here('outpost-compare.json'), `[\n${all.map(r => '[' + r.map(x => JSON.stringify(x)).join(',\n') + ']').join(',\n')}\n]\n`); console.log('outpost-compare.json', all.map(r => (r.reduce((a, x) => a + x.hits, 0) / r.length).toFixed(1)).join(' '));
+  const parts = Array.from({ length: 6 }, (_, k) => Array.from({ length: 6 }, (_, i) => k * 6 + i + 1));
+  const who = [null, 'danila', 'brock', 'darya'], got = await pool(fileURLToPath(import.meta.url), who.flatMap(off => parts.map(seeds => ({ seeds, off })))), all = who.map((_, i) => got.slice(i * 6, i * 6 + 6).flat()); fs.writeFileSync(here('outpost-compare.json'), `[\n${all.map(r => '[' + r.map(x => JSON.stringify(x)).join(',\n') + ']').join(',\n')}\n]\n`); console.log('outpost-compare.json', all.map(r => (r.reduce((a, x) => a + x.hits, 0) / r.length).toFixed(1)).join(' '));
 } else if (process.argv[1]?.endsWith('outpost.mjs')) {
   const seed = +(process.argv[2] || 23), DAYS = 45, w = live(seed, DAYS), L = w.ledger(); if (Object.values(L.gap).some(Boolean) || L.money) throw new Error('the books do not close ' + JSON.stringify(L));
   const E = w.events, by = new Map(E.map(e => [e.id, e])), mine = E.filter(e => e.t > 0 && (e.kind === 'решение' || e.kind === 'отбой')), keep = new Set(mine.map(e => e.id)); for (const e of mine) { const c = by.get(e.cause); if (c) keep.add(c.id); } for (const e of E) if (e.t > 0 && by.get(e.cause)?.kind === 'решение') keep.add(e.id); for (const e of E) if (e.t > 0 && /захват|отбили|линия встала/.test(e.kind) && ['rudny', 'gorn', 'gate'].includes(e.at)) keep.add(e.id);
