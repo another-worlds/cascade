@@ -206,6 +206,11 @@ impl World {
         l.iter().any(|c| c.truck == car && c.man.is_some())
     }
 
+    /// Does this truck stand broken already?
+    pub(crate) fn calls_has(&self, truck: &str) -> bool {
+        self.region.calls.of(truck).is_some()
+    }
+
     /// Is a truck in the hands of raiders now?
     fn calls_raided(&self, car: usize) -> bool {
         let raids = &self.region.squads.raids;
@@ -236,6 +241,10 @@ impl World {
             for t in self.net_trucks() {
                 let dock = format!("{}/dock", t.id);
                 self.region.cabin.given.insert(dock);
+                // The day does not begin with new machines: each has a past.
+                let id = t.id.bytes().map(i64::from).sum();
+                let past = hash3(self.seed ^ 0x9A57, id, 0, 0) % 4;
+                self.region.calls.worn.insert(t.id, past as f64);
             }
         }
         if let Some((id, until)) = self.region.calls.stands.clone() {
@@ -285,6 +294,10 @@ impl World {
         for t in trucks {
             let c = &self.region.fleet.cars[t.idx];
             if c.wreck || c.hidden || self.region.calls.of(&t.id).is_some() {
+                if c.wreck {
+                    // The next one with this number is a new machine.
+                    self.region.calls.worn.remove(&t.id);
+                }
                 continue;
             }
             if self.region.calls.limps.contains(&t.id) {
@@ -1246,12 +1259,19 @@ impl World {
     pub(crate) fn calls_json(&self) -> Value {
         let d = &self.region.calls.data;
         let list = &self.region.calls.list;
-        // Where it stands, what waits on it, how long, and how far it is.
+        // Where it stands, what waits on it, how long, and how far it is. The
+        // board has cells for all of that, so its words are shorter.
         let facts = |k: usize| {
             let c = &list[k];
+            let mut brief = self.calls_fill(k, "Водитель: {why}. На щитке {code}.");
+            if c.units > 0 {
+                let have = self.net_stock(&c.to, &c.good).round() as i64;
+                brief += &self.calls_fill(k, " В «{to}» такого осталось ");
+                brief += &format!("{have}.");
+            }
             let ways: BTreeMap<&String, i64> =
                 c.ways.iter().map(|(b, m)| (b, m.round() as i64)).collect();
-            json!({"road": self.calls_road(k), "since": c.t, "ways": ways, "ride": d.ride,
+            json!({"road": self.calls_road(k), "brief": brief, "since": c.t, "ways": ways, "ride": d.ride,
                 "good": c.good, "units": c.units, "to": c.to})
         };
         // The garage's man is on the way: the board shows it, nobody takes it.

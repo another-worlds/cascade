@@ -94,6 +94,8 @@ pub(super) struct Prey {
 const LOOK_S: f64 = 5.0;
 /// A patrol closer than this to a place keeps them off it, m.
 const PATROL_M: f64 = 1_100.0;
+/// Nor do they set up before somebody who stands so near, m.
+const STRANGER_M: f64 = 320.0;
 /// How much a step of a road's danger adds to what draws them there.
 const LONELY: f64 = 0.2;
 /// How far a hand takes a crate off a truck's bed, m.
@@ -108,7 +110,7 @@ impl World {
         self.net_trucks()
             .into_iter()
             .filter(|t| !t.road.is_empty() && t.units > 0)
-            .filter(|t| self.squad_drives(t.idx))
+            .filter(|t| self.squad_drives(t.idx) && !self.calls_has(&t.id))
             .map(|t| Prey {
                 car: t.idx,
                 net: t.id,
@@ -248,10 +250,13 @@ impl World {
             .map_or(0.0, |g| self.life_greed(&net.goods[*g], p.units))
     }
 
-    /// Soldiers of a patrol on the road near a place: nobody lies in wait
-    /// under their eyes.
-    fn raid_watched(&self, d: &SiteDef) -> bool {
+    /// Soldiers of a patrol on the road near a place, or somebody at the place
+    /// itself: nobody lies in wait under their eyes.
+    pub(super) fn raid_watched(&self, d: &SiteDef) -> bool {
         let at = self.squad_site_at(d);
+        if self.squad_far_from_player(self.squad_ground(at)) < STRANGER_M {
+            return true;
+        }
         let s = &self.region.squads;
         (s.patrols.iter())
             .filter(|p| matches!(p.phase.as_str(), "drive" | "stop"))
@@ -260,7 +265,7 @@ impl World {
     }
 
     /// The rested place that the load they want most comes to now. The road,
-    /// the load, their hunger and the patrols: never where the player is.
+    /// the load, their hunger and the patrols: they do not look for the player.
     pub(super) fn raid_wanted(&self) -> Option<SiteDef> {
         let s = &self.region.squads;
         let prey = self.raid_prey();

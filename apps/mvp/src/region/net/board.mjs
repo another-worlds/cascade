@@ -30,7 +30,7 @@ export function boardPage(R, K) {
         take: () => { const r = R.act('story_take', {story: s.id}, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, `Взято: ${s.title}. Браслет поведёт`); return r; }});
     }
     /** On the road: its name, how far from this very board, how long it waits, what it carries. */
-    const onRoad = (r) => { const m = r?.ways?.[t.place] ?? r?.ways?.[node.id]; return r ? {road: r.road, way: m ?? null, ride: m ? m / (r.ride || 15) : null, waits: Math.max(0, st.t - r.since), good: r.good, units: r.units, to: r.to} : null; };
+    const onRoad = (r) => { const m = r?.ways?.[t.place] ?? r?.ways?.[node.id]; return r ? {road: r.road, way: m ?? null, ride: m ? m / (r.ride || 15) : null, brief: r.brief ?? null, waits: Math.max(0, st.t - r.since), good: r.good, units: r.units, to: r.to} : null; };
     for (const part of PARTS) for (const j of [...st[part]?.jobs ?? [], ...st[part]?.busy ?? []]) {
       if (!(j.boards ?? [j.board ?? j.node]).some((b) => here.has(b)) || j.status === 'done' || j.status === 'failed') continue;
       const send = (a, text) => () => { const {kind, ...o} = a; const r = R.act(kind, o, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, r.text ?? text); return r; };
@@ -63,7 +63,7 @@ export function boardPage(R, K) {
     ui.text(it.title, x + 90, y + 48, 37, it.status === 'done' ? COL.dim : COL.text, {weight: 650, min: 30, max: w - 120});
     const pay = it.pay ? credits(it.pay) : it.payNote ?? '', pw = pay ? ui.measure(pay, 36, 700) + 26 : 0;
     if (pay) ui.text(pay, x + w - 26, y + 90, 36, COL.green, {align: 'right', weight: 700});
-    const T = it.trip, info = (T ? [T.road, T.way ? metres(T.way) : null, `ждёт ${span(T.waits)}`] : [over ? null : word, it.minutes ? `${it.minutes} мин` : null, it.urgent ? 'срочно' : null]).filter(Boolean).join(' · ');
+    const T = it.trip, info = (T ? [T.way ? metres(T.way) : T.road, over ? null : `ждёт ${span(T.waits)}`] : [over ? null : word, it.minutes ? `${it.minutes} мин` : null, it.urgent ? 'срочно' : null]).filter(Boolean).join(' · ');
     let cx = x + 90;
     if (over) cx += ui.text(state, cx, y + 88, 31, sc, {weight: 700}) + 14;
     ui.text(info, cx, y + 88, 31, it.urgent && !over ? COL.amber : COL.dim, {weight: 500, min: 26, max: x + w - pw - cx - 16});
@@ -86,12 +86,14 @@ export function boardPage(R, K) {
       if (c.now) ui.text(c.now, PX + PW, y + 12, 34, tone, {align: 'right', weight: 700});
       y += 74;
     }
-    if (!taken && it.text) y += ui.wrap(it.text, PX, y, PW, 34, COL.text, {weight: 450, lines: 5, lh: 1.26}) + 6;
+    if (!taken && it.trip) y += ui.wrap(cap1(it.trip.road), PX, y, PW, 34, COL.cyan, {weight: 600, lines: 1, lh: 1.26});
+    const words = it.trip?.brief ?? it.text;
+    if (!taken && words) y += ui.wrap(words, PX, y, PW, 34, COL.text, {weight: 450, lines: it.trip ? 4 : 5, lh: 1.26}) + 6;
     if (!taken) {
       // Pay and conditions: what is known, two in a row.
       const f = [];
-      if (it.pay || it.payNote) f.push(['Оплата', it.pay ? credits(it.pay) : it.payNote, COL.green]);
-      if (it.rep) f.push(['Отношения', `${it.rep[1] > 0 ? '+' : '−'}${Math.abs(it.rep[1])}`, it.rep[1] > 0 ? COL.green : COL.red, K.org(it.rep[0]).short]);
+      if (it.pay || it.payNote) f.push(['Оплата', it.pay ? credits(it.pay) : it.payNote, COL.green, it.trip && it.rep ? `+${it.rep[1]} ${K.org(it.rep[0]).short}` : null]);
+      if (it.rep && !it.trip) f.push(['Отношения', `${it.rep[1] > 0 ? '+' : '−'}${Math.abs(it.rep[1])}`, it.rep[1] > 0 ? COL.green : COL.red, K.org(it.rep[0]).short]);
       if (it.trip) {
         const T = it.trip, G = T.units ? K.good(T.good) : null;
         f.push(['Везёт', G ? `${T.units} × ${G.short.toLowerCase()}` : 'порожняком', G ? COL.text : COL.dim, G ? `в «${K.short(T.to)}»` : null]);
@@ -135,7 +137,7 @@ export function boardPage(R, K) {
     const sum = b.reduce((a, x) => a + x.w, 0), gap = 14, unit = (PW - gap * (b.length - 1)) / Math.max(sum, 1.5);
     let bx = PX;
     for (const x of b) { ui.button({...x, x: bx, y: by, w: x.w * unit, h: 80, size: x.size ?? 40, align: 'center'}); bx += x.w * unit + gap; }
-    if (!b.length) ui.text(it.status === 'done' ? 'Сделано' : it.kind === 'story' ? 'Идёт: дорогу показывает браслет' : 'Условия у бригадира', PX, by + 52, 34, it.status === 'done' ? COL.green : COL.cyan, {weight: 600, min: 27, max: PW});
+    if (!b.length) ui.text(it.status === 'done' ? 'Сделано' : it.status === 'garage' ? 'Ремонтник гаража уже едет туда' : it.kind === 'story' ? 'Идёт: дорогу показывает браслет' : 'Условия у бригадира', PX, by + 52, 34, it.status === 'done' ? COL.green : COL.cyan, {weight: 600, min: 27, max: PW});
   }
 
   return {

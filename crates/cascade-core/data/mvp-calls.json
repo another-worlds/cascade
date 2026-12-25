@@ -2,7 +2,7 @@
   "about": "Trucks that break down on the road (ADR 0107). A truck of the supply network breaks by an event: a stone, a rut, a raid; never by the clock. knocks: which machine takes it, how likely (w), how much is left of it, what the driver says of it (never the dead unit). per_km: how many knocks a loaded truck gets on a kilometre of a main road; a side road, a track and danger make it more, half a load less and an empty truck least of all; wear: every knock and raid it has been through makes the next one likelier (up to worn of them), each dock takes some of that off (dock is what is left). Where the player is counts for nothing (Alex, 2026-12-25). Then it stands with its load, and the receiver waits. The job is for the player; after wait_s the garage's own man goes; after self_s the driver winds a tape round it and limps to the end. pay: credits, from the account of the network. lines: the driver's; todo: the task as the wristband says it, from where the player stands. Numbers and words are the agent's, Alex has not looked.",
   "payer": "hub", "org": "pereval", "who": "Водитель «Вола»",
   "boards": ["garage", "works", "hub"],
-  "most": 3, "gap_s": 50, "first_s": 15, "per_km": 0.05, "wear": 0.35, "worn": 3, "dock": 0.8, "ride": 17, "ready_s": 6, "ready_who": "Юля Таран, механик", "side": 1.6, "danger": 0.35, "empty": 0.35,
+  "most": 6, "gap_s": 0, "first_s": 15, "per_km": 0.03, "wear": 0.35, "worn": 3, "dock": 0.8, "ride": 17, "ready_s": 6, "ready_who": "Юля Таран, механик", "side": 1.6, "danger": 0.35, "empty": 0.35,
   "wait_s": 420, "self_s": 1080, "hold_s": 1200, "limp": 7, "walk": 2.6, "near": 40, "idle_s": 40,
   "pay": {"base": 55, "per_km": 8, "tape": 35, "helped": 25, "rep": 6, "rep_drop": -3},
   "knocks": [

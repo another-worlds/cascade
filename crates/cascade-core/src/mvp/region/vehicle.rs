@@ -1530,10 +1530,7 @@ impl World {
         let wants = want > 0.3;
         // Never a step into the body of another one.
         let moved = ds > 0.0 || (mid[0] - at[0]).hypot(mid[1] - at[1]) > 1e-3;
-        if moved
-            && let Some(who) = self.fleet_deeper(i, &d, (mid, yaw2))
-            && !self.fleet_shove(i, who, &d, (mid, yaw2))
-        {
+        if moved && let Some(who) = self.fleet_stopped_by(i, &d, (mid, yaw2)) {
             let there = self.fleet_at(who).0;
             let c = &mut self.region.fleet.cars[i];
             c.v = 0.0;

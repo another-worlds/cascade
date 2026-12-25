@@ -487,9 +487,19 @@ impl World {
             at[1] + n[1] * (deep + 0.01) + r[1] * side * deep * 0.8,
         ];
         let feet = self.fleet_feet();
-        let foot = feet.is_some_and(|p| (p[0] - q[0]).hypot(p[1] - q[1]) < od.len * 0.5 + 0.8);
-        let away = [q[0] + n[0] * od.wid * 0.5, q[1] + n[1] * od.wid * 0.5];
-        let wall = self.law_free(at, away) < (away[0] - at[0]).hypot(away[1] - at[1]) - 0.05;
+        let close = |p: P2| (p[0] - q[0]).hypot(p[1] - q[1]) < od.len * 0.5 + 0.8;
+        let foot =
+            feet.is_some_and(close) || (self.fleet_walkers()).any(|p| close(self.region.geo.xz(p)));
+        // A wall beside its middle, its nose or its tail.
+        let wall = [-0.45, 0.0, 0.45].iter().any(|k| {
+            let end = [-yaw.sin() * od.len * k, -yaw.cos() * od.len * k];
+            let a = [at[0] + end[0], at[1] + end[1]];
+            let b = [
+                q[0] + end[0] + n[0] * od.wid * 0.5,
+                q[1] + end[1] + n[1] * od.wid * 0.5,
+            ];
+            self.law_free(a, b) < (b[0] - a[0]).hypot(b[1] - a[1]) - 0.05
+        });
         let free = (self.region.fleet.cars.iter().enumerate()).all(|(k, o)| {
             k == j || k == i || o.hidden || dist(o.pos, self.region.fleet.cars[j].pos) > 30.0 || {
                 let Some(kd) = self.fleet_def(k) else {
@@ -515,6 +525,21 @@ impl World {
             g.at = (g.at - by[0] * yaw.sin() - by[1] * yaw.cos()).max(0.0);
         }
         true
+    }
+
+    /// Who does not let it make this step: one that it does not shove, or that
+    /// has no room to give, or another one behind him.
+    pub(super) fn fleet_stopped_by(
+        &mut self,
+        i: usize,
+        d: &VehicleDef,
+        to: (P2, f64),
+    ) -> Option<usize> {
+        let who = self.fleet_deeper(i, d, to)?;
+        if !self.fleet_shove(i, who, d, to) {
+            return Some(who);
+        }
+        self.fleet_deeper(i, d, to)
     }
 
     /// Into whose body this step would bring it, or deeper into one that it

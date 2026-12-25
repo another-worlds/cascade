@@ -26,8 +26,8 @@ A timer let them: after nine seconds of waiting a vehicle did not mind the other
 6. **A knot comes loose** (added on 26 December). In one day of the world out of three, eight to twelve trucks tied themselves up at a gate and
    half the network stood for good: who was about to turn back was not counted in the ring, so nobody backed up; and sometimes nobody had room.
    After forty seconds those who turn count too. After two minutes who waits in the ring pushes the one before him aside, side against
-   side, at a walk, as far as there is room there; the other one drives back into his lane. It is point 2's shoving, for one who sits in his cab.
-   Eight days of the world on four seeds after it: not one truck stands for forty minutes. `examples/mvp_chronicle.rs` prints such trucks («JAM»).
+   side, at a walk, as far as there is room there, never into a wall, a person or a third one; the other one drives back into his lane. It is point 2's shoving, for one who sits in his cab.
+   Twelve days of the world on four seeds after it: not one truck stands for forty minutes; the push was needed once. `examples/mvp_chronicle.rs` prints such trucks («JAM»).
 
 ## What was weighed
 

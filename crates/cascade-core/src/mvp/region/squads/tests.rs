@@ -660,9 +660,14 @@ fn raids_do_not_look_for_the_player() {
                 same += 1;
                 for s in w.region.squads.cfg.raids.roads.clone() {
                     let at = w.squad_site_at(&site(&w, &s));
-                    w.region.person.eyes = Some(w.squad_ground(at));
+                    // A little way off, as one who drives there.
+                    w.region.person.eyes = Some(w.squad_ground([at[0], at[1] + 400.0]));
                     assert_eq!(w.raid_wanted().map(|d| d.id), want, "at {s}");
                 }
+                // Before his very eyes they do not set up.
+                let there = site(&w, want.as_ref().unwrap());
+                w.region.person.eyes = Some(w.squad_ground(w.squad_site_at(&there)));
+                assert!(w.raid_watched(&there));
             }
             w.region.person.eyes = eyes;
         }
@@ -674,6 +679,7 @@ fn raids_do_not_look_for_the_player() {
                 last = r.id;
                 n += 1;
                 assert!(!r.net.is_empty(), "a truck out of nowhere");
+                assert!(!w.calls_has(&r.net), "it stands broken already");
                 places.insert(r.site.id.clone());
             }
         }
