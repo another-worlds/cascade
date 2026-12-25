@@ -93,6 +93,7 @@ You: … Alex: …
 ## Samples (Образцы)
 
 Accepted by Alex on 2026-12-24 («Супер, тогда давай берем ее. Правила.»), in the
+- [2026-12-26-night-gameplay.md](2026-12-26-night-gameplay.md): the night of 26 December
 wording of the art session. The text is kept in Russian as it was accepted.
 
 1. Новый вид вещи начинается с одного главного образца и двух-четырёх на детали.
