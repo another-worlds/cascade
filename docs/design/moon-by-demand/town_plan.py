@@ -9,7 +9,7 @@ import sys
 import town_data as D
 
 C = {1: '#ce584e', 2: '#86ac64', 3: '#a47ce0', 4: '#5c96e0', 5: '#ec9a2c', 0: '#969ca0'}
-W, H = 1640, 1500
+W, H = 1640, 1330
 S = []
 add = S.append
 esc = html.escape
@@ -58,8 +58,12 @@ def floor(ox, oy, k, z, tier, title, sub):
         y0, y1 = (6, 14 if zr == 'F' else 12) if st > 1 else (6, 10.2)
         add(f'<rect x="{X(x0):.1f}" y="{Y(D.YC + y1):.1f}" width="{(x1 - x0) * k:.1f}" height="{(y1 - y0) * k:.1f}" rx="{10 if st == 1 else 1.5}" fill="{C[st]}" fill-opacity=".85" stroke="#14171b"/>')
         words, cx, cy = LABEL.get(key, name).split('|'), X((x0 + x1) / 2), Y(D.YC + (y0 + y1) / 2)
+        size = min(12, ((x1 - x0) * k - 5) / max(map(len, words)) / .60)
+        if size < 9:                       # too narrow for its name: the name stands over it
+            text(cx, Y(D.YC + y1) - 5, ' '.join(words), 11.5, C[st], 'middle', True)
+            words = []
         for i, w in enumerate(words):
-            text(cx, cy + 4 + (i - (len(words) - 1) / 2) * 13, w, 11.5, '#0f1114', 'middle', True)
+            text(cx, cy + 4 + (i - (len(words) - 1) / 2) * 12, w, round(size, 1), '#0f1114', 'middle', True)
     for key, st, x0, x1, zr, h, name in D.SOUTH:
         if zr == tier:
             add(f'<rect x="{X(x0):.1f}" y="{Y(D.YC - 6):.1f}" width="{(x1 - x0) * k:.1f}" height="{6 * k:.1f}" rx="1.5" fill="{C[st]}" fill-opacity=".55" stroke="#14171b"/>')
@@ -75,11 +79,12 @@ def floor(ox, oy, k, z, tier, title, sub):
         text(sx, sy + 9 * k, 'Клетевая', 11.5, '#d8dad6', 'middle', True)
     if tier == 'A':
         add(f'<circle cx="{X(D.HOLE[0]):.1f}" cy="{Y(D.YC):.1f}" r="{9 * k:.1f}" fill="none" stroke="{C[3]}" stroke-dasharray="5 4"/>')
-        text(X(D.HOLE[0]), Y(D.YC - 11), 'крышка над этим', 11.5, C[3], 'middle')
+        text(X(D.HOLE[0]) + 6, Y(D.YC - 3), 'над этим', 11.5, C[3], 'middle')
+        text(X(D.HOLE[0]) + 6, Y(D.YC - 3) + 14, 'крышка', 11.5, C[3], 'middle')
 
 
-LABEL = {'shop': 'Лавка', 'bar': 'Бар', 'artel': 'Артель', 'scale': 'Весы', 'bath': 'Баня', 'homes_1': 'Ряд 1', 'homes_2': 'Ряд 2', 'gauge': 'Давление', 'oxygen': 'Кислородный цех', 'lamps': 'Жетоны', 'bar_a': 'Казарма А', 'bar_b': 'Казарма Б',
-         'arms': 'Оружейная', 'eyes': 'Глаза', 'suits': 'Скафандровая', 'canteen': 'Столовая'}
+LABEL = {'shop': 'Лавка', 'bar': 'Бар', 'artel': 'Артель', 'scale': 'Весы', 'bath': 'Баня', 'homes_1': 'Ряд 1', 'homes_2': 'Ряд 2', 'gauge': 'Давле-|ние', 'oxygen': 'Кислородный|цех', 'lamps': 'Жетоны', 'bar_a': 'Казарма А', 'bar_b': 'Казарма Б',
+         'arms': 'Ору-|жейная', 'eyes': 'Глаза', 'suits': 'Скафанд-|ровая', 'canteen': 'Столовая'}
 
 add(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" font-family="Segoe UI, Arial, sans-serif"><rect width="{W}" height="{H}" fill="#14171b"/>')
 text(40, 44, 'Город «Подвес» под рудником «Рудный-7»: четыре этажа и то, что под ними', 24, '#f0f0ec', b=True)
@@ -93,7 +98,7 @@ floor(40, 460, k, D.TIERS['C'], 'C', 'Нижняя улица, глубина 38
 floor(850, 460, k, None, 'F', 'Дно, глубина 48 м', 'вода, кислород, мастерская, торг; дорога для машин, на полу никто не живёт')
 
 # the workings, seen from above
-m, ox, oy = 3.72, 660, 1340
+m, ox, oy = 3.72, 660, 1240
 X, Y = lambda x: ox + x * m, lambda y: oy - y * m
 text(40, 790, 'Пещеры и забои, вид сверху', 18, '#f0f0ec', b=True)
 text(40, 808, 'число рядом с названием это глубина в метрах; город показан пунктиром', 13, '#a9aca8')
@@ -116,7 +121,7 @@ for a, b, _ in D.KNOTS:
     add(f'<circle cx="{X(a):.1f}" cy="{Y(b):.1f}" r="{3.6 * m:.1f}" fill="{C[1]}"/>')
 add(f'<path d="M{" L".join(f"{a:.1f} {b:.1f}" for a, b in o)}Z" fill="none" stroke="#d8dad6" stroke-width="1.6" stroke-dasharray="7 5"/>')
 add(f'<circle cx="{X(8):.1f}" cy="{Y(48):.1f}" r="{3 * m:.1f}" fill="#0c0e10" stroke="{C[2]}" stroke-width="4"/>')
-TAG = {'frost': (0, 0), 'ribs': (6, -16), 'sun': (0, 0), 'burrow': (30, 34), 'glass': (-4, 0), 'comb': (0, 0), 'bubble': (0, 0), 'mirror': (0, -4), 'silent': (0, 0)}
+TAG = {'frost': (0, 0), 'ribs': (6, -16), 'sun': (0, 0), 'burrow': (32, 22), 'glass': (-8, 4), 'comb': (0, 0), 'bubble': (0, 0), 'mirror': (0, -4), 'silent': (0, -4)}
 for key, st, c, r, name, *_ in D.CAVES:
     dx, dy = TAG[key]
     t = f'{name}, {-c[2]}'
@@ -126,8 +131,8 @@ for key, st, c, r, name, *_ in D.CAVES:
     text(x, y + 4, t, 14, '#f0f0ec', 'middle', True)
 text(X(8), Y(48) + 27, 'ствол', 13, '#f0f0ec', 'middle')
 text(X(-14), Y(74.5), 'город', 13, '#d8dad6', 'middle')
-add(f'<path d="M{X(170):.1f} 1452H{X(220):.1f}" stroke="#d8dad6" stroke-width="3"/>')
-text(X(195), 1442, '50 м', 13, a='middle')
-text(X(236), 1476, 'Рисует town_plan.py по числам town_data.py. Предложение Клода, в игре этого нет.', 12, '#8d918e', 'end')
+add(f'<path d="M{X(170):.1f} 1290H{X(220):.1f}" stroke="#d8dad6" stroke-width="3"/>')
+text(X(195), 1280, '50 м', 13, a='middle')
+text(X(236), 1314, 'Рисует town_plan.py по числам town_data.py. Предложение Клода, в игре этого нет.', 12, '#8d918e', 'end')
 add('</svg>')
 open(sys.argv[1], 'w', encoding='utf8', newline='\n').write('\n'.join(S))

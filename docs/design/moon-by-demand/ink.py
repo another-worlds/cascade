@@ -339,7 +339,7 @@ def number(w, h, n, sub):
 
 # ---- the table: id, who reads it, in what situation, what it says, how far it is read; then how it is drawn
 
-TRUCK, POST, OX, GORN, RUDNY = 'Дальний «Обоз»', 'Пост «17»', '«Вол» в кармане', 'Двор «Горна»', 'Рудник «Рудный-7»'
+TRUCK, POST, OX, GORN, RUDNY, TOWN = 'Дальний «Обоз»', 'Пост «17»', '«Вол» в кармане', 'Двор «Горна»', 'Рудник «Рудный-7»', 'Город «Подвес»'
 MARKS = {
     # what is outside on the train
     'tape': (TRUCK, 'весь борт понизу', 'обгоняет или едет навстречу ночью', 'водитель другой машины', 'где у состава борт и где он кончается', '100 м', lambda: dashes(1.04, .045)),
@@ -421,6 +421,16 @@ MARKS = {
     'r_hang': (RUDNY, 'нога бункера', 'лезет выбивать застрявшую руду', 'слесарь', 'сначала закрыть заслонку, потом лезть', '6 м', lambda: plate(.50, .17, 'warn', 'hand', 'РУДА ВИСИТ', 'закрой заслонку')),
     'r_home': (RUDNY, 'плиты двора, стена у доков', 'тревога, света нет', 'любой', 'к двери модуля сюда: светится без тока', '40 м', lambda: plate(.90, .30, 'safe', 'walk', 'К ДВЕРИ')),
     'r_tally': (RUDNY, 'доска у двери модуля', 'сменяется, уходит вниз или домой', 'все четырнадцать', 'жетон на доске: человек здесь; крючок пуст: он внизу, без него не запирать', '2 м', lambda: plate(.62, .11, 'must', 'one', 'СНЯЛ ЖЕТОН: ТЫ ВНИЗУ', 'вернулся, повесь')),
+    # the town under the mine
+    't_cage': (TOWN, 'перила у каждой лестницы', 'идёт на смену, на улице темно', 'забойщик', 'клеть там', '20 м', lambda: plate(.95, .26, 'safe', 'walk', 'К КЛЕТИ')),
+    't_drop': (TOWN, 'перила всех улиц', 'ставит вещь на край', 'любой', 'под тобой люди: упавший ключ и на Луне бьёт', '6 м', lambda: plate(.95, .26, 'warn', 'drop', 'НЕ РОНЯЙ', 'внизу торг')),
+    't_void': (TOWN, 'труба, на каждой улице', 'несёт груз рядом со стеклом', 'любой', 'за стеклом воздуха нет', '8 м', lambda: plate(1.10, .34, 'fire', 'vacuum', 'ЗА СТЕКЛОМ ПУСТО', 'грузом не задеть')),
+    't_a': (TOWN, 'начало улицы', 'сошёл с лестницы', 'приезжий', 'какая это улица и как она глубоко', '25 м', lambda: words(.80, .80, 'А', W, '24 метра')),
+    't_b': (TOWN, 'то же', 'вышел из клети', 'приезжий', 'то же', '25 м', lambda: words(.80, .80, 'Б', W, '31 метр')),
+    't_row': (TOWN, 'балка над дверью', 'ищет чужой дом', 'врач, почта', 'номер ряда', '15 м', lambda: words(.62, .24, 'РЯД 4', W)),
+    't_home': (TOWN, 'стена в «Норах», у каждой развилки', 'ушёл за жилой и потерял дорогу', 'старатель', 'домой сюда; рисуют рукой, краской', '5 м', lambda: plate(.70, .26, 'light', 'walk', 'ДОМОЙ')),
+    't_never': (TOWN, 'то же', 'видит боковой ход', 'старатель', 'туда не ходи', '5 м', lambda: plate(.62, .24, 'light', 'cross', 'НЕ ХОДИ')),
+    't_max': (TOWN, 'пост давления, оба замка', 'хочет добавить воздуха', 'дежурный', 'выше шестидесяти нельзя: приподнимет кровлю', '4 м', lambda: plate(.95, .34, 'fire', 'up', 'НЕ ВЫШЕ 60 кПа', 'поднимет кровлю')),
 }
 
 # what a crate says of itself: the danger always, the price never
@@ -694,7 +704,21 @@ def s_hoist(d, X, Z, im):
     d.text((X * .32, Z * .88), 'внизу 4', font=font(Z * .085, False), fill=AMB)
 
 
+def s_press(d, X, Z, im):
+    """What the whole town looks at: the pressure of its air."""
+    d.text((X * .05, Z * .07), 'ВОЗДУХ', font=font(Z * .13), fill=LIT)
+    d.text((X * .05, Z * .26), '59,6', font=font(Z * .44), fill=CY)
+    d.text((X * .62, Z * .47), 'кПа', font=font(Z * .16, False), fill=LIT)
+    d.text((X * .62, Z * .30), 'предел 60', font=font(Z * .10, False), fill=AMB)
+    d.line([(X * .05, Z * .80), (X * .95, Z * .80)], fill=DIM, width=2)
+    n = 60
+    d.line([(X * (.05 + .90 * i / n), Z * (.80 - .035 * math.sin(i * .35) - .02 * math.sin(i * .9))) for i in range(n + 1)], fill=CY, width=4)
+    d.text((X * .05, Z * .85), 'кислород 35 %', font=font(Z * .10, False), fill=LIT)
+    d.text((X * .95, Z * .85), 'в городе 131', font=font(Z * .10, False), fill=LIT, anchor='ra')
+
+
 SCREENS = {
+    'press': (2.2, 1.2, s_press),
     'dock': (.56, .34, s_dock), 'tally': (.62, .30, s_tally), 'hoist': (.40, .46, s_hoist),
     'gorn': (5.0, 1.55, s_gorn), 'line': (.56, .34, s_line),
     'route': (.34, .22, s_route), 'train': (.34, .22, s_train), 'life': (.22, .22, s_life), 'eyes': (.40, .24, s_eyes), 'lock': (.15, .26, s_lock), 'air': (.24, .16, s_air), 'heat': (.09, .07, s_heat), 'wash': (.14, .10, s_wash),
@@ -728,7 +752,7 @@ def make(out):
 
 
 def table():
-    for thing in (TRUCK, POST, OX, GORN, RUDNY):
+    for thing in (TRUCK, POST, OX, GORN, RUDNY, TOWN):
         print('\n### %s\n\n| Где | В какой ситуации | Кто читает | Что узнаёт | Откуда видно |\n| --- | --- | --- | --- | --- |' % thing)
         for k, (t, where, when, who, what, far, _) in MARKS.items():
             if t == thing:

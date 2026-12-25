@@ -7,6 +7,7 @@ x east, y north, z up, metres; the shaft and the yard stand by the data of the g
 """
 import math
 import random
+import sys
 
 X0, X1, YC = -50.0, 100.0, 48.0          # the cave: 150 metres along x, its middle line under the headframe
 SHAFT = (8.0, 48.0)
@@ -123,7 +124,7 @@ def _wander(a, b, n, side):
 
 
 WAYS = [(1, 1.25, _wander(KNOTS[a], KNOTS[b], 5, 5.0)) for a, b in LINKS] + [
-    (1, 1.5, _wander((112, 43, -44), KNOTS[0], 4, 4)), (1, 1.6, _wander(KNOTS[11], (70, 96, -100), 3, 3)), (1, 1.6, _wander((40, 96, -108), (8, 60, -120), 5, 6)),
+    (1, 1.5, _wander((112, 43, -44), KNOTS[0], 4, 4)), (1, 1.6, _wander(KNOTS[11], (70, 96, -100), 3, 3)), (1, 1.6, _wander((40, 96, -108), (8, 51, -120), 5, 6)),
     (5, 1.4, _wander(KNOTS[9], (190, 70, -52), 6, 6)),                     # the way of the smugglers
     (2, 2.4, _wander((118, 44, -228), (150, 60, -206), 4, 5)),             # begun after copper in the war and left
     (3, 3.0, [(-49, 48, -36), (-58, 49, -40), (-68, 51, -44)]), (3, 2.0, _wander((-98, 54, -50), (-122, 70, -86), 5, 6)),
@@ -154,12 +155,35 @@ def total():
     return a + b + ARTEL + CHILDREN + OLD
 
 
+PRICE, SELLS, BUYS, WAGE = {'железная': (1330, 16.7), 'титановая': (239, 31), 'медная': (6.84, 27)}, .85, 1.12, 150        # tonnes a day and credits for a tonne: the model of the world, v5
+
+
+def money():
+    """Credits a day: what the ore brings, what goes out, what is left to the owner."""
+    ore = {k: t * p * SELLS for k, (t, p) in PRICE.items()}
+    _, a, b = people()
+    out = {'зарплата': (a + b) * WAGE, 'еда': 1.83 * total() / 1000 * 184 * BUYS, 'детали': .275 * 400 * BUYS, 'вода': .0288 * 37.5 * BUYS}
+    return ore, out, sum(ore.values()) - sum(out.values())
+
+
 def volume(n=600):
     s = (X1 - X0) / n
     return sum(s * math.pi / 4 * WIDE * girth(x) * (top(x) - low(x)) for x in (X0 + (i + .5) * s for i in range(n)))
 
 
+def rooms_table():
+    for st in range(1, 6):
+        print('| **%d. %s** | | |' % (st, STAGES[st]))
+        for r in ROOMS:
+            if r[1] == st:
+                print('| %s | %s | %s |' % (r[7], r[8], r[9]))
+
+
 if __name__ == '__main__':
+    if '--rooms' in sys.argv:
+        sys.stdout.reconfigure(encoding='utf8')
+        rooms_table()
+        raise SystemExit
     r, a, b = people()
     print('круглые сутки', a, r, '| днём', b, '| артель', ARTEL, 'дети', CHILDREN, 'старики', OLD, '| всего', total(), '| мест для сна', beds())
     P = 60e3
@@ -172,3 +196,5 @@ if __name__ == '__main__':
     A = math.pi * .05 ** 2
     q = .6 * A * math.sqrt(1.4 * 8.314 * 292 / .0298) * (2 / 2.4) ** 3
     print('дырка 10 см: до 40 кПа за', round(V / q * math.log(1.5) / 3600, 1), 'ч; в модуле 806 м3', round(806 / q * math.log(1.5) / 60, 1), 'мин')
+    ore, out, rest = money()
+    print('деньги, кр/сут:', {k: round(v) for k, v in ore.items()}, '=', round(sum(ore.values())), '|', {k: round(v) for k, v in out.items()}, '| владельцу', round(rest), '| артель на человека', round(ore['медная'] / ARTEL, 1), '| осада, 3,5 суток из 18:', round(sum(ore.values()) * 3.5), 'кр')

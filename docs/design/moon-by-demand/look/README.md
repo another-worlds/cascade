@@ -18,6 +18,11 @@ Both trains are shown in the new quality ([form.md](../form.md#качество-
 | [gorn-yard.jpg](gorn-yard.jpg), [gorn-pit.jpg](gorn-pit.jpg), [gorn-pour.jpg](gorn-pour.jpg) | the yard of «Горн» at night, the pit under the train, the wheel of moulds, by [gorn.py](../gorn.py) |
 | [gorn-stamp.jpg](gorn-stamp.jpg) | a stamp in a tile that is still soft, through the worker's eyes |
 | [gorn-stages.jpg](gorn-stages.jpg), [gorn-flow.jpg](gorn-flow.jpg) | the yard coloured by stage, and by what runs in it |
+| [town-hall.jpg](town-hall.jpg) | the town «Подвес» under the mine «Рудный-7», from the platform at the scales, by [town.py](../town.py) |
+| [town-cut.jpg](town-cut.jpg), [town-grow.jpg](town-grow.jpg) | the cave of the town cut open and coloured by its five stages; the same stage by stage |
+| [town-cast.jpg](town-cast.jpg) | everything that is empty under the ground as one solid: the town, the shaft and nine caves |
+| [town-caves.jpg](town-caves.jpg) | the nine caves, one picture of each, by [caves.py](../caves.py) |
+| [town-air.jpg](town-air.jpg) | what runs in the town: ore, air, water, food, warmth |
 | [rudny-meso.jpg](rudny-meso.jpg) | the mine «Рудный-7» from the foot of the crater's wall: the docks, the ore face, the headframe, by [rudny.py](../rudny.py) |
 | [rudny-stages.jpg](rudny-stages.jpg), [rudny-flow.jpg](rudny-flow.jpg) | the whole mine coloured by its own stages, and by what runs in it |
 | [rudny-shaft.jpg](rudny-shaft.jpg) | the headframe, the shaft and three faces cut open |

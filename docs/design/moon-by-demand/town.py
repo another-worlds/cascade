@@ -31,8 +31,8 @@ GROW = int(VIEW[4]) if VIEW.startswith('grow') else 5
 CUT = VIEW in ('cut', 'air') or VIEW.startswith('grow')
 R = random.Random(11)
 YC, man = D.YC, TR.man
-K.SURF.update({'basalt': ('#57534f' if not HALL else '#4b4a4a', .93, 0, 0, 0), 'soil': ('#98948c', .97, 0, 0, 0), 'rockcut': ('#6d6863', .95, 0, 0, 0), 'grate': ('#3b4146', .6, .4, 0, 0),
-               'cloth_a': ('#a8452c', .92, 0, 0, 0), 'cloth_b': ('#c79a4a', .92, 0, 0, 0), 'cloth_c': ('#3f6b74', .92, 0, 0, 0), 'cloth_d': ('#b9b2a0', .92, 0, 0, 0), 'timber': ('#8a6a45', .7, 0, 0, 0), 'frost': ('#dfe6ea', .55, 0, 0, 0)})
+K.SURF.update({'basalt': ('#57534f' if not HALL else '#5d5b59', .88, 0, 0, 0), 'soil': ('#98948c', .97, 0, 0, 0), 'rockcut': ('#6d6863', .95, 0, 0, 0), 'grate': ('#3b4146', .6, .4, 0, 0),
+               'cloth_a': ('#a8452c', .92, 0, 0, 0), 'cloth_b': ('#c79a4a', .92, 0, 0, 0), 'cloth_c': ('#3f6b74', .92, 0, 0, 0), 'cloth_d': ('#b9b2a0', .92, 0, 0, 0), 'timber': ('#8a6a45' if not HALL else '#6f5d49', .7, 0, 0, 0), 'frost': ('#dfe6ea', .55, 0, 0, 0)})
 K.CLOTH.update({'cloth_a', 'cloth_b', 'cloth_c', 'cloth_d'})
 K.GLOW['garden_light'] = ('#ffd9f0', 7)
 have = lambda s: s <= GROW
@@ -40,6 +40,7 @@ TA, TB, TC = (D.TIERS[k] for k in 'ABC')
 
 
 def rope(a, b, r=.045, m='rope'):
+    r = r * .45 if HALL else r
     tube(m, a, b, r, None, 6, None, False)
 
 
@@ -61,6 +62,8 @@ def wallpoint(x, a, rough=1.6):
     if q < .5:
         y -= math.copysign(.8 * max(0, math.sin(z * 1.1)) ** 3, s) * min(1, abs(s) * 2)       # the ledges
     n = wob(x, y, z, .11, rough) * (1 if q > -.75 else .55)
+    if HALL:                              # near the eye the rock has shelves and cracks
+        n += .75 * (abs(noise.noise(Vector((x * .22, y * .22, z * .50)))) * 2 - .5) + .22 * noise.noise(Vector((x * .9, y * .9, z * 1.3))) + .10 * noise.noise(Vector((x * 2.1, y * 2.1, z * 2.6)))
     r_ = Vector((0, y, z - c))
     r_ = r_ + r_.normalized() * n
     return Vector((x + wob(x + 40, y, z, .09, rough * .5) * abs(s), YC + r_.y, c + r_.z))
@@ -85,13 +88,42 @@ def cave(back=False, step=.8):
         for j in range(na):
             a = a0 + (a1 - a0) * (j + .5) / na
             y = YC + D.WIDE / 2 * math.sin(a)
-            if math.cos(a) > 0 and (math.hypot(x - D.HOLE[0], y - YC) < D.HOLE[2] or math.hypot(x - SHAFT[0], y - YC) < 2.9):
+            if math.cos(a) > 0 and (math.hypot(x - D.HOLE[0], y - YC) < D.HOLE[2] or (have(2) and math.hypot(x - SHAFT[0], y - YC) < 2.9)):
                 continue
             F.append((i * m + j, i * m + j + 1, (i + 1) * m + j + 1, (i + 1) * m + j))
     put('basalt', V, F, None, True)
     for i in (0, nx):                     # both ends
         x = V[i * m][0]
         put('basalt', [V[i * m + j] for j in range(m)] + [(x, YC, (D.top(x) + D.low(x)) / 2)], [(j, j + 1, m) if i == 0 else (j + 1, j, m) for j in range(na)], None, True)
+
+
+def columns():
+    """Basalt cracks into six-sided columns square to the face that cooled it. Where the smooth crust of the last lava has come off, their ends stand out."""
+    a, k = .64, 0
+    dx = a * 1.5
+    for i in range(int((D.X1 - D.X0 - 6) / dx)):
+        x = D.X0 + 3 + i * dx
+        g = D.girth(x)
+        n = int(2 * 2.35 * 21 * g / (a * math.sqrt(3)))
+        for j in range(n):
+            t = -2.35 + 4.7 * (j + (.5 if i % 2 else 0)) / n
+            if math.cos(t) > 0 and (math.hypot(x - D.HOLE[0], D.WIDE / 2 * g * math.sin(t)) < D.HOLE[2] + 1 or math.hypot(x - SHAFT[0], D.WIDE / 2 * g * math.sin(t)) < 4):
+                continue
+            if noise.noise(Vector((x * .055, t * 1.3, 3.0))) + .35 * noise.noise(Vector((x * .19, t * 4, 7.0))) < -.04:
+                continue
+            p = wallpoint(x, t)
+            u = (wallpoint(x + .5, t) - wallpoint(x - .5, t)).normalized()
+            v = (wallpoint(x, t + .03) - wallpoint(x, t - .03)).normalized()
+            w = v.cross(u).normalized()
+            if w.dot(Vector((x, YC, -31)) - p) < 0:
+                w = -w
+            v = w.cross(u)
+            d = max(-.05, .22 + .55 * noise.noise(Vector((x * .3, t * 6, 1.0))) + R.uniform(-.16, .22))
+            r, own = a * R.uniform(.93, .985), R.random()
+            V = [tuple(p + (u * math.cos(q * math.pi / 3) + v * math.sin(q * math.pi / 3)) * rr + w * h) for rr, h in ((r, -.9), (r, d), (r - .055, d + .05)) for q in range(6)]
+            put('basalt', V, [(b * 6 + q, b * 6 + (q + 1) % 6, b * 6 + 6 + (q + 1) % 6, b * 6 + 6 + q) for b in (0, 1) for q in range(6)] + [tuple(range(12, 18))], None, False, own)
+            k += 1
+    print('columns', k)
 
 
 def arc(c, r, z0, z1, m, half):
@@ -116,6 +148,7 @@ def outway(x):
 
 
 def outways():
+    frost = 'frost' if have(3) else 'basalt'      # no air, no frost
     for a, b, m in ((D.X0 - 26, D.X0 + 1.5, 'frost'), (D.X1 - 1.5, D.X1 + 26, 'basalt')):
         V, na, nx = [], 26, 50
         for i in range(nx + 1):
@@ -126,14 +159,14 @@ def outways():
                 t = math.pi * j / na
                 k = 1 + (.10 * wob(x, 9 * math.sin(t), 9 * math.cos(t), .35, 1.4) if 0 < j < na else 0)
                 V.append((x, YC + r * 1.1 * math.sin(t) * k, c + r * math.cos(t) * k))
-        put(m, V, [(i * (na + 1) + j, i * (na + 1) + j + 1, (i + 1) * (na + 1) + j + 1, (i + 1) * (na + 1) + j) for i in range(nx) for j in range(na)], None, True)
+        put(frost if m == 'frost' else m, V, [(i * (na + 1) + j, i * (na + 1) + j + 1, (i + 1) * (na + 1) + j + 1, (i + 1) * (na + 1) + j) for i in range(nx) for j in range(na)], None, True)
     for i in range(90):                    # frost grows as needles where the wall leaks; in the east basalt hangs in drops
         x, t = D.X0 - R.uniform(3, 25), R.uniform(.1, 2.9)
         lo, hi = outway(x)
         c, r = (lo + hi) / 2, (hi - lo) / 2
         p = Vector((x, YC + r * 1.1 * math.sin(t), c + r * math.cos(t)))
         q = Vector((x + R.uniform(-.4, .4), YC + r * .8 * math.sin(t), c + r * .72 * math.cos(t)))
-        tube('frost', p, p.lerp(q, R.uniform(.4, 1.3)), R.uniform(.12, .3), None, 5, .01)
+        tube(frost, p, p.lerp(q, R.uniform(.4, 1.3)), R.uniform(.12, .3), None, 5, .01)
         x = D.X1 + R.uniform(3, 25)
         lo, hi = outway(x)
         y = R.uniform(.3, 4)
@@ -155,7 +188,7 @@ def cutface():
     def strip(m, lo, hi, X, y=YC):
         k = len(X)
         put(m, [(x, y, lo(x)) for x in X] + [(x, y, hi(x)) for x in X], [(i, i + 1, k + i + 1, k + i) for i in range(k - 1)], None)
-    segs = [[x for x in X if x < sx - r] + [sx - r], [sx + r] + [x for x in X if sx + r < x < hx - hr] + [hx - hr], [hx + hr] + [x for x in X if x > hx + hr]]
+    segs = ([[x for x in X if x < sx - r] + [sx - r], [sx + r] + [x for x in X if sx + r < x < hx - hr] + [hx - hr]] if have(2) else [[x for x in X if x < hx - hr] + [hx - hr]]) + [[hx + hr] + [x for x in X if x > hx + hr]]
     for s in segs:
         strip('soil', soil, zero, s)
         for part in ([x for x in s if x < D.X0] + [D.X0 - .001] if s[0] < D.X0 else [], ([D.X0] if s[0] < D.X0 else []) + [x for x in s if inside(x)] + ([D.X1] if s[-1] > D.X1 else []), [D.X1 + .001] + [x for x in s if x > D.X1] if s[-1] > D.X1 else []):
@@ -163,12 +196,13 @@ def cutface():
                 strip('rockcut', up, soil, part)
     for part in ([x for x in X if x < D.X0] + [D.X0 - .001], [D.X0] + [x for x in X if inside(x)] + [D.X1], [D.X1 + .001] + [x for x in X if x > D.X1]):
         strip('rockcut', lambda x: low_, dn, part)
-    for x0, x1, y0 in ((a, sx - r, YC), (sx + r, hx - hr, YC), (hx + hr, b, YC), (sx - r, sx + r, YC + r), (hx - hr, hx + hr, YC + hr)):
+    for x0, x1, y0 in ((a, sx - r, YC), (sx + r, hx - hr, YC), (hx + hr, b, YC), (sx - r, sx + r, YC + (r if have(2) else 0)), (hx - hr, hx + hr, YC + hr)):
         put('soil', [(x0, y0, 0), (x1, y0, 0), (x1, yb, 0), (x0, yb, 0)], [(0, 1, 2, 3)], None)
     put('rockcut', [(b, YC, low_), (b, yb, low_), (b, yb, 0), (b, YC, 0)], [(0, 1, 2, 3)], None)
     arc((hx, YC), hr, D.top(hx) - 1.5, 0, 'rockcut', True)
-    arc((sx, YC), r, D.top(sx) - 1, 0, 'cast', True)
-    arc((sx, YC), r, low_, D.low(sx) + .5, 'cast', True)
+    if have(2):
+        arc((sx, YC), r, D.top(sx) - 1, 0, 'cast', True)
+        arc((sx, YC), r, low_, D.low(sx) + .5, 'cast', True)
 
 
 def rubble(back):
@@ -212,6 +246,54 @@ def rail(p, q, h=1.0, m='slate', step=1.5):
         tube(m, p + Vector((0, 0, k)), q + Vector((0, 0, k)), .025, None, 6)
 
 
+def awning(x0, x1, y0, y1, z):
+    """Cloth over a house: strips sewn together, it hangs between the beams. It keeps off dust and drops, there is no rain."""
+    pair = R.sample(TR.CLOTHS, 2)
+    n = max(3, int((x1 - x0) / 1.15))
+    for i in range(n):
+        a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
+        k, q = 12, 4
+        V = [(a + (b - a) * u / q, y0 + (y1 - y0) * j / k, z - .20 * math.sin(math.pi * ((j / k * 2) % 1)) - .05 * math.sin(math.pi * u / q)) for j in range(k + 1) for u in range(q + 1)]
+        F = [(j * (q + 1) + u, j * (q + 1) + u + 1, (j + 1) * (q + 1) + u + 1, (j + 1) * (q + 1) + u) for j in range(k) for u in range(q)]
+        put(pair[i % 2], V, F + [f[::-1] for f in F], None, True)
+
+
+def dress(x0, x1, z, h, st, key, y0):
+    """What people have put out before their doors: washing, pots, a stool, a lamp, the number of the row."""
+    stage(0)
+    n = max(2, int((x1 - x0) / 2.5))
+    for i in range(n):
+        a = x0 + (x1 - x0) * i / n
+        k = R.random()
+        if k < .38:                                    # washing on a line: on the Moon it hangs almost without folds
+            y = y0 - 1.55
+            tube('rope', (a + .1, y, z + 2.15), (a + 2.3, y, z + 2.15), .008, None, 6)
+            X = a + .25
+            while X < a + 1.9:
+                w, q = R.uniform(.34, .62), R.uniform(.5, 1.0)
+                m = R.choice(('cloth_a', 'cloth_b', 'cloth_c', 'cloth_d', 'sheet', 'overall'))
+                V = [(X + w * u / 6, y + .05 * math.sin(u * 1.4 + X * 5) * v / 5, z + 2.15 - q * v / 5) for v in range(6) for u in range(7)]
+                F = [(v * 7 + u, v * 7 + u + 1, (v + 1) * 7 + u + 1, (v + 1) * 7 + u) for v in range(5) for u in range(6)]
+                put(m, V, F + [f[::-1] for f in F], None, True)
+                X += w + R.uniform(.06, .2)
+        elif k < .66:                                  # a trough with green
+            slab('white', a + .5, a + 1.7, y0 - 1.78, y0 - 1.45, z, z + .32, E4, .04)
+            for j in range(16):
+                q = R.uniform(.12, .30)
+                box('leaf', (q, q * .5, q * 1.3), move(a + .55 + j * .072, y0 - 1.6 + R.uniform(-.1, .1), z + .34 + q * .5 + R.uniform(0, .25)) @ spin(R.uniform(0, 3)) @ spin(R.uniform(-.7, .7), 'X'), q * .2)
+        elif k < .84:
+            slab('timber', a + .7, a + 1.1, y0 - .7, y0 - .3, z + .42, z + .46, E4, .015)
+            for u in (.74, 1.06):
+                for v in (.66, .34):
+                    tube('slate', (a + u, y0 - v, z), (a + u, y0 - v, z + .42), .016, None, 6)
+            box(R.choice(('rust', 'ochre', 'white')), (.42, .32, .30), move(a + 1.6, y0 - .45, z + .15), .03)
+        if R.random() < .5:
+            tube('slate', (a + .05, y0 - .75, z + h - .45), (a + .05, y0 - .75, z + h - .15), .02, None, 6)
+            tube('warm', (a + .05, y0 - .75, z + h - .60), (a + .05, y0 - .75, z + h - .45), .07, None, 14, .05)
+    if st == 4:
+        K.mark('t_row', wall(((x0 + x1) / 2, y0 - .80, z + h - .33), (0, -1, 0)))
+
+
 def tank(x0, x1, yc, z, h, open_):
     """A tank of a boat on its side; for the drawings it is cut open to the reader."""
     r, n = h / 2, 40
@@ -231,6 +313,29 @@ def tank(x0, x1, yc, z, h, open_):
         for y in (yc - .5, yc + .5):
             rope((X, y, z + h), (X, y, crown(X, y)))
     slab('slate', x0 + 1, x1 - 1, yc - r * .82, yc + r * .82, z + .42, z + .55, E4, .03)
+    if open_:
+        return
+    for X, s in ((x0 + .02, -1), (x1 - .02, 1)):           # the end: a round port, a wheel, pipes that go in
+        F = wall((X, yc, zc + .2), (s, 0, 0))
+        for i in range(24):
+            p, q = i * math.tau / 24, (i + 1) * math.tau / 24
+            tube('steel', (.62 * math.cos(p), .62 * math.sin(p), .02), (.62 * math.cos(q), .62 * math.sin(q), .02), .07, F, 8)
+        tube('inside', (0, 0, -.02), (0, 0, .03), .56, F, 28)
+        for a in (0, math.pi / 2):
+            tube('dark', (-.56 * math.cos(a), -.56 * math.sin(a), .05), (.56 * math.cos(a), .56 * math.sin(a), .05), .03, F, 8)
+        for k in (-1.1, 1.0):
+            hose('steel', [F @ Vector((k, -1.0, -.05)), F @ Vector((k, -1.0, .35)), F @ Vector((k * 1.1, -1.9, .4)), F @ Vector((k * 1.1, -3.0, .4))], .06, None, 10)
+    F = wall(((x0 + x1) / 2 + .8, yc - r - .02, z + 1.65), (0, -1, 0))       # the door that was cut in it
+    slab('inside', -.55, .55, -1.05, 1.0, -.25, -.20, F, .01)
+    for q in ((-.68, -.55, -1.1, 1.15), (.55, .68, -1.1, 1.15), (-.68, .68, 1.0, 1.15)):
+        slab('ochre', *q, -.25, .06, F, .02)
+    for i in range(3):
+        G = wall((x0 + 1.9 + i * .9, yc - r - .02, zc + .5), (0, -1, 0))
+        tube('inside', (0, 0, -.30), (0, 0, .0), .22, G, 20)
+        for k in range(20):
+            a, b = k * math.tau / 20, (k + 1) * math.tau / 20
+            tube('steel', (.26 * math.cos(a), .26 * math.sin(a), .0), (.26 * math.cos(b), .26 * math.sin(b), .0), .05, G, 6)
+    slab('grey', x0 + 1.3, x0 + 2.5, yc - r * .72, yc + .4, z + h - .28, z + h - .02, E4, .06)
 
 
 def house(key, st, x0, x1, z, row, h, open_=True):
@@ -256,6 +361,19 @@ def house(key, st, x0, x1, z, row, h, open_=True):
             hang(x0, x1, y0, y1, z, h, 2 if w < 9 else 3)
         if st == 2:                        # ribbed cells of the army
             slab('army', x0, x1, y0, y1, z + h - .2, z + h, E4, .06)
+            for i in range(int(w / 3.4) if not open_ else 0):            # on its roof stands what has no room inside
+                X, k = x0 + 1.3 + i * 3.3, R.random()
+                if k < .4:
+                    slab('grey', X - .7, X + .7, y0 + 1.2, y0 + 2.6, z + h, z + h + .8, E4, .06)
+                    for q in range(5):
+                        slab('dark', X - .55, X + .55, y0 + 1.17, y0 + 1.22, z + h + .15 + q * .12, z + h + .20 + q * .12, E4, .004)
+                elif k < .75:
+                    tube('white', (X - .9, y1 - 1.6, z + h + .5), (X + .9, y1 - 1.6, z + h + .5), .5, None, 20)
+                else:
+                    for q in range(3):
+                        box(R.choice(('ochre', 'rust', 'white')), (.8, .6, .5), move(X + (q % 2) * .5, y0 + 1.6 + q * .7, z + h + .25) @ spin(R.uniform(-.2, .2)), .05)
+            if not open_:
+                hose('steel', [(x0 + .3, y1 - .6, z + h + .1), (yc * 0 + x0 + w * .5, y1 - .5, z + h + .14), (x1 - .3, y1 - .6, z + h + .1), (x1 + .2, y1 - .6, z + h - .6)], .07, None, 10)
             for i, X in enumerate(np.arange(x0 + .15, x1, .62)):
                 slab('army', X - .14, X + .14, y1 - .16, y1, z, z + h - .2, E4, .04)
                 slab('army2', X + .17, X + .45, y1 - .10, y1 - .04, z, z + h - .2, E4, .02)
@@ -273,9 +391,14 @@ def house(key, st, x0, x1, z, row, h, open_=True):
                 for y in (y0, y1):
                     tube('timber', (X, y, z), (X, y, z + h), .07, None, 8)
                 tube('timber', (X, y0 - .7, z + h - .1), (X, y1, z + h + .15), .06, None, 8)
-            slab('cloth_d', x0 - .1, x1 + .1, y0 - .8, y1 + .1, z + h + .16, z + h + .22, E4, .02)
+            awning(x0 - .1, x1 + .1, y0 - .8, y1 + .1, z + h + .2)
             for q in np.arange(z + .1, z + h - .1, .26):
                 slab('timber', x0, x1, y1 - .05, y1, q, q + .17, E4, .01)
+            for X in (x0 + .03, x1 - .03) if not open_ else ():       # the end wall: slats below, a cloth, a gap one looks out of
+                c = R.choice(TR.CLOTHS)
+                for q in np.arange(z + .1, z + (1.5 if R.random() < .6 else h - .3), .26):
+                    slab('timber', X - .025, X + .025, y0, y1, q, q + .17, E4, .01)
+                slab(c, X - .015, X + .015, y0 + (.1 if R.random() < .5 else 3.1), y0 + (2.9 if R.random() < .5 else 5.8), z + 1.45, z + h - .1, E4, .01)
             for i in range(n if not open_ else 0):
                 a, b, k = x0 + w * i / n + .08, x0 + w * (i + 1) / n - .08, R.random()
                 if k < .55:
@@ -292,11 +415,13 @@ def house(key, st, x0, x1, z, row, h, open_=True):
                     for y in (y0 + .4, yc, y1 - .5):
                         tube('steel', (X - .22, y, z + q), (X + .22, y, z + q), .07, None, 6)
         TR.furnish(key, x0, x1, y0, y1, z, h)
-    if row == 'b' and not floor_:          # a balcony along the front: the street of this tier
+    if row in 'bf' and not floor_:         # a balcony along the front: the street of this tier
         stage(st)
         g = z if st > 1 else z + .55
         slab('grate', x0 - .6, x1 + .6, y0 - 1.9, y0 + (.9 if st == 1 else -.05), g - .12, g, E4, .02)
         rail((x0 - .6, y0 - 1.85, g), (x1 + .6, y0 - 1.85, g))
+    if not open_ and row != 'm' and not floor_ and st > 1:
+        dress(x0, x1, z, h, st, key, y0)
     stage(0)
     if key == 'garden':
         K.LIGHTS.append(('AREA', move((x0 + x1) / 2, y0 - .3, z + h - .4), 160, (.86, .95, 1), 5))
@@ -305,7 +430,7 @@ def house(key, st, x0, x1, z, row, h, open_=True):
     for i in range(n):
         X = x0 + w * (i + .5) / n
         slab('warm', X - .5, X + .5, yc - .06, yc + .06, z + h - .42, z + h - .36, E4, .01)
-        K.LIGHTS.append(('AREA', move(X, yc - .4, z + h - .5), 60 if CUT else 90, (1, .80, .56), 1.6))
+        K.LIGHTS.append(('AREA', move(X, yc - .4, z + h - .5), 60 if CUT else 70, (1, .80, .56) if CUT else (1, .84, .64), 1.6))
 
 
 def shaft():
@@ -457,8 +582,10 @@ def front_row():
     """The south side of the street."""
     for key, st, x0, x1, z, h, _ in D.SOUTH:
         n0 = {k: sum(map(len, v['v'])) for k, v in K.HEAP.items()}
+        f0 = {k: len(v['f']) for k, v in K.HEAP.items()}
         house(key, st, x0, x1, z, 'f', h, False)
         for k, v in K.HEAP.items():        # it was built with its face to -y: turn it to the bridge
+            v['f'][f0.get(k, 0):] = [f[::-1] for f in v['f'][f0.get(k, 0):]]
             seen = n0.get(k, 0)
             at_ = 0
             for i, a in enumerate(v['v']):
@@ -467,6 +594,11 @@ def front_row():
                     a[:, 1] = 2 * (YC - 9.0) - a[:, 1]
                     v['v'][i] = a
                 at_ += len(a)
+        for o in bpy.data.objects:         # the plates with words are turned, not mirrored
+            if o.get('ink') and not o.get('south') and abs(o.matrix_world.translation.y - (YC - 12.8)) < .2:
+                o['south'] = 1
+                p = o.matrix_world.translation
+                o.matrix_world = wall((p.x, 2 * (YC - 9.0) - p.y, p.z), (0, 1, 0))
 
 
 def yard_small():
@@ -658,6 +790,7 @@ elif CUT:
 else:
     K.DETAIL[0] = 1
     cave(False, .5)
+    columns()
     rubble(False)
     shaft()
     rooms(False)
@@ -717,7 +850,7 @@ sc.camera = co
 VIEWS = {
     'cut': (*D.CAMERA['cut'][:2], 30, .55, D.CAMERA['cut'][2]),
     'cast': (*D.CAMERA['cast'][:2], 30, .5, D.CAMERA['cast'][2]),
-    'hall': ((69.5, 51.2, -29.0), (8.0, 47.0, -29.6), 74, 1.0, 0),
+    'hall': ((87.6, 46.6, -24.95), (8.0, 47.6, -33.0), 66, 1.35, 0),
     'hall2': ((13.6, 50.6, -29.0), (75, 47.2, -28.6), 74, 1.0, 0),
 }
 for g in ('grow1', 'grow2', 'grow3', 'grow4', 'grow5', 'air'):
@@ -757,16 +890,101 @@ if VIEW == 'air':
     sc.cycles.transparent_max_bounces = 96
     sc.view_settings.view_transform, sc.view_settings.look = 'Standard', 'None'
     ex = 0
-if HALL:                                  # the light of the hall: lamps on ropes under the crown, the garden, the fires of the plant
-    for i, X in enumerate(range(-34, 88, 15)):
-        z = D.top(X) - 4.0
+def slats(x0, x1, y0, y1, z, step=.075):
+    """A grating one can see through, for what lies near the eye."""
+    for x in np.arange(x0, x1, step):
+        slab('grate', x, x + .012, y0, y1, z - .035, z, E4, .002)
+    for y in np.arange(y0, y1 + .01, .30):
+        slab('grate', x0, x1, y - .010, y + .010, z - .05, z - .01, E4, .002)
+    for y in (y0, y1):
+        slab('ochre', x0, x1, y - .04, y + .04, z - .12, z + .03, E4, .01)
+
+
+def standing(F, seed=1.0, hands=((.24, .30, 1.02), (-.22, .32, 1.02)), lean=.16, look=(0, 0), near=False, **kw):
+    """Somebody without a suit on his feet. Near the eye the cloth is counted, farther off a plain body will do."""
+    keep = body.FILE[0]
+    if not near:
+        body.FILE[0] = ''
+    men.soft(F, hips=(0, 0, .93), lean=lean, hands=hands, feet=((.13, .02, 0), (-.13, -.06, 0)), look=look, elbows=((1, -.5, -.4), (-1, -.5, -.4)), knees=((.1, 1, 0), (-.1, 1, 0)), seed=seed, fine=.0036 if near else .009, **kw)
+    body.FILE[0] = keep
+
+
+beam = lambda o, n: wall(o, tuple(-c for c in n))        # a lamp shines against its own z
+
+
+if HALL:                                  # the light of the hall: lamps under the crown, lamps that wash the rock, the garden, the fires of the plant
+    stage(0)
+    for i, X in enumerate(range(-34, 60, 15)):
+        z = D.top(X) - 3.4
         rope((X, YC - 1.5, z), (X, YC - 1.5, D.top(X) - .2), .04)
         tube('dark', (X, YC - 1.5, z), (X, YC - 1.5, z + .5), .55, None, 20, .2)
-        tube('warm' if i % 3 else 'cold', (X, YC - 1.5, z - .02), (X, YC - 1.5, z), .45, None, 20)
-        G_['lamp']('AREA', move(X, YC - 1.5, z - .1), 1100, (1, .82, .60) if i % 3 else (.80, .90, 1), size=1.0)
+        tube('cold', (X, YC - 1.5, z - .02), (X, YC - 1.5, z), .40, None, 20)
+        G_['lamp']('AREA', move(X, YC - 1.5, z - .1), 520, (.82, .91, 1), size=1.0)
+    for X in range(-40, 92, 11):          # lamps at the foot of both walls: without them nobody would see that this is a cave
+        for s_ in (-1, 1):
+            y = YC + s_ * D.WIDE / 2 * D.girth(X) * .78
+            z = D.low(X) + 6.0
+            G_['lamp']('AREA', beam((X, y, z), (0, s_ * .42, .90)), 250, (.78, .87, 1), size=.8)
+            slab('cold', X - .35, X + .35, y - .03, y + .03, z - .12, z - .08, E4, .01)
     for X in range(-30, 56, 17):
-        G_['lamp']('AREA', move(X, YC + 1, D.low(X) + 5.5), 260, (1, .72, .42), size=.6)
+        G_['lamp']('AREA', move(X, YC + 1, D.low(X) + 5.5), 240, (1, .72, .42), size=.6)
+    x, y = SHAFT
+    for z in np.arange(D.low(x) + 2, D.top(x), 4.1):       # the tube is lit from inside: the skips are the clock of the town
+        for s_ in (-1, 1):
+            slab('cold', x + 1.2 - .05, x + 1.2 + .05, y + s_ * 2.25 - .05, y + s_ * 2.25 + .05, z, z + 2.9, E4, .02)
+        G_['lamp']('POINT', move(x + 1.6, y - 1.5, z + 1.4), 1500, (.80, .90, 1), size=.4)
+    for a in (-.62, -.2, .2, .62):         # thin lines of light on its ribs, and one lamp that goes with the ore
+        p = Vector((x + 2.92 * math.cos(a), y + 2.92 * math.sin(a), 0))
+        slab('cold', p.x - .02, p.x + .02, p.y - .035, p.y + .035, D.low(x) + 1, D.top(x) - 1, E4, .01)
+    G_['lamp']('AREA', beam((x + 2.2, y - .6, -23.4), (-.45, 0, -.9)), 420, (1, .86, .70), size=.8)
+    for s_ in (-1, 1):
+        G_['lamp']('AREA', beam((x + 9, y + s_ * 4.0, D.low(x) + 2.0), (-.42, -s_ * .20, .88)), 1300, (.80, .90, 1), size=.5)
+    hx, hy, hr = D.HOLE                   # the lid over the oldest corner
+    for i in range(6):
+        a = i * math.tau / 6
+        slab('warm', -.6, .6, -.06, .06, -.05, .05, move(hx + 6.4 * math.cos(a), hy + 6.4 * math.sin(a), -8.6) @ spin(a + math.pi / 2), .02)
+    G_['lamp']('AREA', move(hx, hy, -9.6), 700, (1, .84, .62), size=5)
+    # the platform before the scales: one looks from here at the whole street
+    K.DETAIL[0] = 2
+    stage(1)
+    z = -26.8
+    slats(83.0, 91.0, YC - 3.2, YC + 3.4, z)
+    for p, q in (((83.0, YC - 3.2), (83.0, YC + 3.3)), ((83.0, YC - 3.2), (91, YC - 3.2))):
+        rail((*p, z), (*q, z), 1.05, 'slate', 1.3)
+        tube('timber', (*p, z + 1.07), (*q, z + 1.07), .035, None, 16)
+    for X, Y in ((83.1, YC + 3.3), (90.6, YC - 3.1), (90.6, YC + 3.3), (85.2, YC - 3.2)):
+        rope((X, Y, z), (X, Y, crown(X, Y)), .05)
+    stage(0)
+    G_['lamp']('AREA', beam((85.6, YC + 3.4, z + 2.9), (-.45, -.85, -.35)), 85, (1, .80, .55), size=.35)
+    G_['lamp']('AREA', beam((87.0, YC - 3.6, z + 3.2), (-.65, .6, -.45)), 40, (.75, .87, 1), size=.6)
+    standing(move(83.55, YC - .58, z) @ spin(math.pi / 2 - .25), 2.0, hands=((.26, .33, 1.10), (-.24, .34, 1.10)), lean=.30, look=(-.25, -.12), near=not FAST, cap='knit', beard=False, vest='vest', cloth='overall')
+    K.mark('t_drop', wall((83.0 + .05, YC - 2.3, z + .74), (1, 0, 0)))
+    K.DETAIL[0] = 1
+    for i, (X, Y, Z, a, cl) in enumerate(((70.5, YC + 3.6, -26.8, 1.5, 'overall'), (64.4, YC + 3.7, -26.8, -1.2, 'cloth_a'), (58, YC + 3.3, TB, 1.6, 'overall'), (54, YC + 3.6, TB, -1.6, 'vest'), (49, YC + 3.2, TB, 1.4, 'cloth_b'), (43, YC + 3.6, TB, 1.7, 'overall'),
+                                          (61, YC - 4.7, TA, .4, 'cloth_c'), (56, YC - 4.6, TA, -.5, 'overall'), (44, YC - 4.7, TB, .2, 'cloth_a'), (37, YC - 4.6, TB, .5, 'overall'), (47, YC - 4.7, TC, .3, 'overall'), (30, YC - 4.7, TC, -.2, 'cloth_b'))):
+        standing(move(X, Y, Z) @ spin(a), i + 1.0, cloth=cl if cl != 'vest' else 'overall', vest='vest' if i % 2 else None, cap='knit', beard=i % 3 == 0, lean=.05, hands=((.27, .10, .95), (-.27, .12, .95)))
+    K.display('press', wall((SHAFT[0] + 3.6, YC, -19.4), (1, 0, 0)), 3.6, 2.2)
+    for s_ in (-1, 1):
+        K.mark('t_void', wall((SHAFT[0] + 2.9 * math.cos(.5), YC + s_ * 2.9 * math.sin(.5), TB + 1.5), (math.cos(.5), s_ * math.sin(.5), 0)))
+    for i in range(60):                   # goods on the floor along the road: what came down with the cage and waits
+        X, Y = R.uniform(-30, 54), YC - R.uniform(6, 12)
+        q = R.uniform(.7, 1.5)
+        box(R.choice(('ochre', 'white', 'rust', 'army', 'grey')), (q * 1.2, q, q), move(X, Y, D.low(X) + .6 + q / 2) @ spin(R.choice((0, 1.57)) + R.uniform(-.06, .06)), .06)
     K.pour()
+    K.settle()
+    m = bpy.data.materials.new('air')     # a little dust in the air of the town: here it can float, outside it cannot
+    m.use_nodes = True
+    n = m.node_tree.nodes
+    n.remove(n['Principled BSDF'])
+    v = n.new('ShaderNodeVolumeScatter')
+    v.inputs['Density'].default_value, v.inputs['Anisotropy'].default_value = .0014, .45
+    m.node_tree.links.new(v.outputs['Volume'], n['Material Output'].inputs['Volume'])
+    me = bpy.data.meshes.new('air')
+    q = [(a, b, c) for a in (D.X0 + 2, D.X1 + 3) for b in (YC - 22, YC + 22) for c in (D.FLOOR, -9.5)]
+    me.from_pydata(q, [], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
+    me.materials.append(m)
+    bpy.context.collection.objects.link(bpy.data.objects.new('air', me))
+    sc.cycles.volume_step_rate = 4
 sc.view_settings.exposure = ex
 sc.render.filepath = os.path.join(OUT, 'town-%s.jpg' % VIEW)
 bpy.context.view_layer.update()

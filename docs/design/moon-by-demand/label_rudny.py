@@ -1,4 +1,4 @@
-"""Write the names on the drawings of the mine. Its stages are its own: the vein, the shaft, the road, the siege.
+"""Write the names on the drawings of the mine. Its stages are those of the town under it (town_data.py).
 
     python label_rudny.py OUT_DIR LOOK_DIR     (rudny-stages, -shaft, -flow, -room .jpg and their marks, made by rudny.py and rudny_room.py)
 """
@@ -12,7 +12,7 @@ OUT, LOOK = sys.argv[1], sys.argv[2]
 f = lambda s, b=False: ImageFont.truetype('C:/Windows/Fonts/segoeui%s.ttf' % ('b' if b else ''), s)
 C = {1: (190, 82, 72), 2: (126, 166, 92), 3: (92, 150, 214), 4: (232, 150, 40), 5: (236, 236, 230), 'fe': (196, 92, 52), 'ti': (142, 160, 200), 'cu': (90, 176, 142),
      'ore': (240, 150, 80), 'gap': (240, 60, 45), 'hand': (245, 200, 70), 'supply': (90, 180, 245), 'man': (150, 235, 150), 'volt': (205, 140, 245)}
-S = {1: '1. Жила', 2: '2. Ствол', 3: '3. Дорога', 4: '4. Осада', 5: 'чего не хватает'}
+S = {1: '1. Дыра', 2: '2. Ствол', 3: '4. Город', 4: '5. Осада', 5: 'чего не хватает'}       # the third stage, the air, built nothing in the yard
 
 # key, colour, where the plate stands, its two lines
 STAGES = (
@@ -27,7 +27,7 @@ STAGES = (
     ('pad1', 1, 330, 1000, 'первая площадка', 'литой круг, на него садились старатели'),
     ('racks', 2, 60, 820, 'стойки у площадки', 'шланги и баллоны для лодок'),
     ('gate', 4, 60, 920, 'ворота', 'створки из старой палубы'),
-    ('command', 2, 1440, 240, 'командный модуль', 'восемь коек на четырнадцать человек'),
+    ('command', 2, 1440, 240, 'командный модуль', 'восемь коек, место дежурной смены'),
     ('spheres', 3, 1480, 325, 'газ для буров', 'два шара по 16 метров'),
     ('belt', 3, 800, 1000, 'лента через двор', 'дошла до штабеля и там кончилась'),
     ('nobelt', 5, 1480, 420, 'ленты до доков нет', 'последние 30 м руду возят тележкой'),
