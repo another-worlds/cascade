@@ -1,5 +1,7 @@
 # ПВ-039: картинки (Star Citizen, профессии MVP)
 
+**Картинок здесь нет с 2026-12-24.** Репозиторий открытый, чужие картинки из него убраны (Лёша: «Да, убирай картинки»). Осталась опись: что было на картинке, чья она и адрес источника. Слова про копии и файлы ниже относятся к копиям вне репозитория.
+
 Status: references for ПВ-039, 2026-12-20, not read by Alex. The review: [../../2026-12-20-sc-professions.md](../../2026-12-20-sc-professions.md). All images are Cloud Imperium Games / Roberts Space Industries, kept as local copies for internal reference with the source page of each.
 
 ## ПВ-039 · Перевозка и торговля в Star Citizen: авторство картинок (haul_)

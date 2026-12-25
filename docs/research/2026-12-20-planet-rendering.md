@@ -1,5 +1,7 @@
 # ПВ-038: a beautiful, light planet in the browser, from the ground to orbit
 
+**Картинки, 2026-12-24.** Репозиторий открытый, поэтому чужих картинок в нём нет (Лёша: «Да, убирай картинки»). На месте каждой стоит ссылка на источник. Слова «копия» и имена файлов ниже относятся к копиям, которые теперь хранятся вне репозитория; чья картинка и откуда, записано в папке, на которую ссылается текст.
+
 | Field | Value |
 | --- | --- |
 | ID | ПВ-038 |
@@ -52,7 +54,7 @@ Full Russian text below (copied from the Claude project folder, `cascade/practic
 
 ### 1. Геометрия планеты и поверхность
 
-![Квадродерево: деление квадрата на четыре](images/pv-038/terrain/quadtree-point-diagram.png)
+[Картинка у источника: Квадродерево: деление квадрата на четыре](https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Point_quadtree.svg/960px-Point_quadtree.svg.png)
 *Квадродерево — основа CDLOD и chunked LOD: квадрат делится на четыре, пока узел крупный на экране. Wikimedia Commons, авторство в README.md папки.*
 
 - **Что смотрели:** кубосфера, chunked LOD (Ulrich 2002), CDLOD (Strugar 2009), geometry clipmaps (Hoppe), ROAM, CBT (Intel 2024); Outerra, Elite Horizons и Odyssey, No Man's Sky (GDC 2017), Space Engineers, KSP1/KSP2, Proland, Себастьян Лаг; браузерные проекты (World42, PlanetTech, CosmosJourneyer, NASA 3DTilesRenderer, takram). 72 открытых источника, заметка `2026-12-20-terrain.md`.
@@ -70,10 +72,10 @@ Full Russian text below (copied from the Claude project folder, `cascade/practic
 
 ### 2. Атмосфера, небо, солнце и звёзды
 
-![Атмосфера Земли от takram three-atmosphere: МКС на орбите](images/pv-038/atmosphere/takram-iss-orbit.jpg)
+[Картинка у источника: Атмосфера Земли от takram three-atmosphere: МКС на орбите](https://media.githubusercontent.com/media/takram-design-engineering/three-geospatial/main/packages/atmosphere/docs/iss.jpg)
 *Готовая атмосфера для three.js (takram, MIT): вид с орбиты. Сделано в браузере. Источник: репозиторий three-geospatial, авторство в README.md папки.*
 
-![Верхний край атмосферы, снимок с МКС](images/pv-038/atmosphere/nasa-iss013-top-of-atmosphere.jpg)
+[Картинка у источника: Верхний край атмосферы, снимок с МКС](https://commons.wikimedia.org/wiki/File:Top_of_Atmosphere.jpg)
 *Так атмосфера выглядит с орбиты: тонкая светящаяся оболочка у края планеты. NASA, экипаж МКС, Wikimedia Commons, авторство в README.md папки.*
 
 - **Что смотрели:** Nishita 1993, O'Neil (GPU Gems 2), Bruneton 2008/2017, Hillaire 2020, Unreal SkyAtmosphere, Preetham и Hosek–Wilkie, Лаг; takram three-geospatial; экспозиция и автоэкспозиция Unreal, тонмаппинг three.js r186, bloom Call of Duty AW, блики; каталоги звёзд и Млечного Пути; Луна без атмосферы. 57 источников, заметка `2026-12-20-atmosphere-sky.md`.
@@ -92,10 +94,10 @@ Full Russian text below (copied from the Claude project folder, `cascade/practic
 
 ### 3. Облака
 
-![Облака takram three-clouds над Токио](images/pv-038/clouds-ocean/takram-three-clouds-tokyo.jpg)
+[Картинка у источника: Облака takram three-clouds над Токио](https://media.githubusercontent.com/media/takram-design-engineering/three-geospatial/main/packages/clouds/docs/tokyo.jpg)
 *Объёмные облака в браузере (takram three-clouds, MIT). С орбиты пока не работают. Источник: репозиторий three-geospatial.*
 
-![Облака над океаном, снимок с МКС](images/pv-038/clouds-ocean/nasa-iss034-stratocumulus-pacific.jpg)
+[Картинка у источника: Облака над океаном, снимок с МКС](https://commons.wikimedia.org/wiki/File:ISS034E016601_-_Stratocumulus_Clouds_-_Pacific_Ocean.jpg)
 *Так облака выглядят с орбиты: это текстура на сфере, а не объём. NASA, снимок экипажа МКС, Wikimedia Commons.*
 
 - **Что смотрели:** Horizon Zero Dawn 2015, Nubis 2017, Nubis Evolved 2022, Nubis³ 2023, Frostbite 2016, Unreal Volumetric Cloud, KSP2, Star Citizen Gen12, MSFS, 2D-оболочки (EVE для KSP, Scatterer), takram three-clouds. 64 источника, заметка `2026-12-20-clouds-ocean.md`.
@@ -112,7 +114,7 @@ Full Russian text below (copied from the Claude project folder, `cascade/practic
 
 ### 4. Океан
 
-![FFT-океан на three.js (jbouny)](images/pv-038/clouds-ocean/jbouny-fft-ocean-threejs-sunset.jpg)
+[Картинка у источника: FFT-океан на three.js (jbouny)](https://raw.githubusercontent.com/jbouny/fft-ocean/master/visual/sunset_ocean_fft.jpg)
 *Океан по Тессендорфу на three.js (jbouny/fft-ocean, MIT). Вблизи — геометрия волн. Источник: GitHub.*
 
 - **Что смотрели:** Tessendorf FFT, волны Герстнера (GPU Gems 1), Bruneton–Neyret–Holzschuch 2010, Outerra, Crest, Sea of Thieves, океан в браузере (jbouny, web-ocean на WebGPU), Godot (GodotOceanWaves).
@@ -126,13 +128,13 @@ Full Russian text below (copied from the Claude project folder, `cascade/practic
 
 ### 5. Лес и город: от земли до орбиты
 
-![Октаэдрический атлас импостора](images/pv-038/vegetation-city/threejs-ctrlmonster-octahedral-atlas.png)
+[Картинка у источника: Октаэдрический атлас импостора](https://raw.githubusercontent.com/Ctrlmonster/three-octahedral-impostor/main/public/screenshots/atlas.png)
 *Октаэдрический импостор: дерево снято с многих ракурсов в одну текстуру и рисуется одним четырёхугольником. three-octahedral-impostor (Ctrlmonster), GitHub.*
 
-![Лес из 1 400 импосторов (Godot)](images/pv-038/vegetation-city/godot-octahedral-impostor-quality.png)
+[Картинка у источника: Лес из 1 400 импосторов (Godot)](https://raw.githubusercontent.com/wojtekpil/Godot-Octahedral-Impostors/master/screenshots/quality.png)
 *Импосторы вблизи и вдали: сравнение качества. Реализация для Godot, MIT, GitHub.*
 
-![Земля ночью: NASA Black Marble](images/pv-038/vegetation-city/nasa-black-marble-2016-earth-at-night.jpg)
+[Картинка у источника: Земля ночью: NASA Black Marble](https://upload.wikimedia.org/wikipedia/commons/thumb/a/af/BlackMarble20161km.jpg/1280px-BlackMarble20161km.jpg)
 *С орбиты город — это карта огней. NASA Black Marble 2016, около 742 м на пиксель, NASA GSFC.*
 
 - **Что смотрели:** билборды, октаэдрические и полуоктаэдрические импосторы, Amplify; HLOD Unreal, Nanite Foliage; Horizon (расстановка на GPU, GDC 2017), Far Cry 5, Ghost of Tsushima, AC Unity, MSFS; Procworld и Брюнетон–Нейре (лес как полог); Black Marble; Star Citizen, Outerra, KSP2, Elite, NMS; three.js: InstancedMesh2 и octahedral-impostor (agargaro, MIT). 56 источников, заметка `2026-12-20-vegetation-city.md`.
@@ -150,13 +152,13 @@ Full Russian text below (copied from the Claude project folder, `cascade/practic
 
 ### 6. Космос целиком: точность, глубина, прыжок, пояс, спутник, станция, бюджет
 
-![Сатурн и кольца в равноденствие, Cassini](images/pv-038/space/saturn-equinox-cassini-2009.jpg)
+[Картинка у источника: Сатурн и кольца в равноденствие, Cassini](https://commons.wikimedia.org/wiki/File:Saturn_during_Equinox.jpg)
 *Кольцо издалека — это полоса с текстурой плотности, а не тысячи камней. NASA/JPL/Space Science Institute, Cassini, 2009, Wikimedia Commons.*
 
-![Серп Луны с пепельным светом](images/pv-038/space/moon-earthshine-crescent.jpg)
+[Картинка у источника: Серп Луны с пепельным светом](https://commons.wikimedia.org/wiki/File:The_crescent_Moon_and_earthshine.jpg)
 *Ночная сторона спутника подсвечена отражённым светом планеты. Лицензию проверить перед публикацией (см. README.md папки).*
 
-![Планета с орбиты в браузере (CosmosJourneyer)](images/pv-038/space/cosmosjourneyer-planet-orbit.png)
+[Картинка у источника: Планета с орбиты в браузере (CosmosJourneyer)](https://raw.githubusercontent.com/BarthPaleologue/CosmosJourneyer/main/coverImages/space.png)
 *Браузерный движок на Babylon.js: планета с орбиты, бесшовный полёт. Код под AGPL — только идеи. GitHub CosmosJourneyer.*
 
 - **Что смотрели:** floating origin и рисование относительно камеры (SC, UE5, Unity HDRP, KSP, Outerra, Cesium), логарифмическая глубина против reversed-Z, несколько фрустумов Cesium, «scaled space» KSP; стриминг на квантовой скорости (SC, Elite, NMS, CosmosJourneyer); пояса и кольца, процедурные камни, кратеры Лага; станция на фоне планеты; WebGPU в браузерах и three.js. 65 источников, заметка `2026-12-20-space-belt-web.md`.

@@ -2,6 +2,8 @@
 
 Status: draft, 2026-12-16; copied into the repository 2026-12-20. Source: the Claude Doc https://claude.ai/artifact/PdxjMrB8jJhVgMu57i7XvQ; the Doc may grow, and a later addition is copied here too. The text below is the full Russian text, unchanged except that nothing was changed. Explanation, not norm: rules live in [../rules/](../rules/README.md), decisions in [../decisions/](../decisions/README.md); «what we take» is a proposal until Alex's word or an ADR ([README](README.md), rule 6).
 
+**Картинки, 2026-12-24.** Репозиторий открытый, поэтому чужих картинок в нём нет (Лёша: «Да, убирай картинки»). На месте каждой стоит ссылка на источник. Слова «копия» и имена файлов ниже относятся к копиям, которые теперь хранятся вне репозитория; чья картинка и откуда, записано в папке, на которую ссылается текст.
+
 | Field | Value |
 | --- | --- |
 | ID | ПВ-021 |
@@ -344,22 +346,22 @@ PiP-прицел на рейлгане, зонд-камеру под дверь 
 
 - Ready or Not, ADS с RMR: в прицеливании оружие — тёмный силуэт на \~25% нижней части кадра, марка — единственный насыщенный пиксель. © VOID Interactive, [IMFDb](<https://www.imfdb.org/wiki/Ready_Or_Not_(VG)>). Файл: viewmodel\_readyornot\_pistol\_rmr\_ads.jpg
 
-![Пистолет с коллиматором в ADS, Ready or Not. © VOID Interactive](<images/pv-025/viewmodel_readyornot_pistol_rmr_ads.jpg>)
+[Картинка у источника: Пистолет с коллиматором в ADS, Ready or Not. © VOID Interactive](https://www.imfdb.org/images/thumb/d/d8/FluxRaider_RoN_ADS.jpg/600px-FluxRaider_RoN_ADS.jpg)
 - Insurgency: Sandstorm, PiP G36K 1,5×: увеличено только стекло, стенка трубы не меньше 30% диаметра окуляра и тёмная. © New World Interactive / Focus Entertainment, [IMFDb](https://www.imfdb.org/wiki/Insurgency:_Sandstorm). Файл: viewmodel\_sandstorm\_g36\_pip\_scope.jpg
 
-![PiP-прицел G36K, Insurgency: Sandstorm. © New World Interactive / Focus Entertainment](<images/pv-025/viewmodel_sandstorm_g36_pip_scope.jpg>)
+[Картинка у источника: PiP-прицел G36K, Insurgency: Sandstorm. © New World Interactive / Focus Entertainment](https://www.imfdb.org/images/thumb/2/24/Sandstorm_G36K_Scope_Reticle.jpg/600px-Sandstorm_G36K_Scope_Reticle.jpg)
 - Insurgency: Sandstorm, вспышка дула: настоящий свет на 1–2 кадра, освещает руки, оружие и дым. © New World Interactive / Focus Entertainment, [Unreal Engine spotlight](https://www.unrealengine.com/spotlights/how-insurgency-sandstorm-raises-the-bar-for-realistic-first-person-shooters). Файл: weapon\_insurgency\_muzzleflash\_as\_keylight.jpg
 
-![Вспышка дула как ключевой свет, Insurgency: Sandstorm. © New World Interactive / Focus Entertainment](<images/pv-025/weapon_insurgency_muzzleflash_as_keylight.jpg>)
+[Картинка у источника: Вспышка дула как ключевой свет, Insurgency: Sandstorm. © New World Interactive / Focus Entertainment](https://cdn2.unrealengine.com/UnrealEngine%2FSpotlights%2FInsurgency+Sandstorm%2FInsurgency_Sandstorm_6-1920x1200-2c5604293e6935d1d3835385e44d42f8c53044b6.jpg)
 - Ready or Not, перезарядка MPX: наклон 15–30° открывает приёмник камере, руки и оружие \~1/3 кадра на перезарядке. © VOID Interactive, [IMFDb](<https://www.imfdb.org/wiki/Ready_Or_Not_(VG)>). Файл: viewmodel\_readyornot\_mpx\_reload\_canted.jpg
 
-![Перезарядка MPX с наклоном, Ready or Not. © VOID Interactive](<images/pv-025/viewmodel_readyornot_mpx_reload_canted.jpg>)
+[Картинка у источника: Перезарядка MPX с наклоном, Ready or Not. © VOID Interactive](https://www.imfdb.org/images/thumb/0/08/RoN_MPX_reload1.jpg/600px-RoN_MPX_reload1.jpg)
 - Alien: Isolation, датчик движения: поднял прибор — мир уходит в расфокус, данные стоят внимания; образец для браслета. © Creative Assembly / SEGA, [GameSpot](https://www.gamespot.com/articles/baked-in-the-past-the-lo-fi-sci-fi-of-alien-isolation/1100-6418409/). Файл: ui\_alien\_isolation\_motion\_tracker\_focus.jpg
 
-![Датчик движения в руке, Alien: Isolation. © Creative Assembly / SEGA](<images/pv-025/ui_alien_isolation_motion_tracker_focus.jpg>)
+[Картинка у источника: Датчик движения в руке, Alien: Isolation. © Creative Assembly / SEGA](https://www.gamespot.com/wp-content/uploads/original/1197/11970954/2423669-0009.jpg)
 - Escape from Tarkov, склад: один мягкий источник сверху без заполняющего, цвет только у реквизита, остальное серо-коричневое. © Battlestate Games, [PC Gamer](https://pcgamer.com/escape-from-tarkov-guns). Файл: light\_tarkov\_warehouse\_skylight.jpg
 
-![Склад со световым фонарём, Escape from Tarkov. © Battlestate Games](<images/pv-025/light_tarkov_warehouse_skylight.jpg>)
+[Картинка у источника: Склад со световым фонарём, Escape from Tarkov. © Battlestate Games](https://cdn.mos.cms.futurecdn.net/faec0c9b488c9bcedbbbc78296dafebd.png)
 ### Ссылки
 
 Полный референсник облика: [ПВ-025. Референсник облика: груз, пеший бой, верстак](https://claude.ai/artifact/5oJmSqsMXwJRyw7Xx6n42x). Критика трёх срезов: [ПВ-024](https://claude.ai/artifact/S2V96ySMyooBnrA1CdyZvF).
