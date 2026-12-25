@@ -123,9 +123,9 @@ export function createShipsApp(X) {
 
   // ---------------------------------------------------------------- the card
   function head(ui, it, x, y, w) {
-    const room = w - 340 - (canAsk(it) ? 266 : 0); ui.text(it.name, x + 26, y + 54, T.l, C.text, {weight: 650, max: room}); ui.text(cap1(it.sub), x + 26, y + 96, T.s, C.soft, {weight: 500, max: room});
-    if (canAsk(it)) X.button(ui, {id: 'car:aid', x: x + w - 276 - 266, y: y + 22, w: 252, h: 56, text: 'Ремонтник', icon: 'repair', main: aid()?.phase === 'idle', onPress: () => ask(it)});
-    if (it.xz || it.place) X.button(ui, {id: 'car:map', x: x + w - 276, y: y + 22, w: 252, h: 56, text: 'На карте', icon: 'map', onPress: () => X.go('map', {target: it.target()})});
+    const two = canAsk(it), mw = two ? 196 : 252, aw = 214, room = w - 88 - mw - (two ? aw + 12 : 0); ui.text(it.name, x + 26, y + 54, T.l, C.text, {weight: 650, max: room, min: T.s}); ui.text(cap1(it.sub), x + 26, y + 96, T.s, C.soft, {weight: 500, max: room});
+    if (two) X.button(ui, {id: 'car:aid', x: x + w - 24 - mw - 12 - aw, y: y + 22, w: aw, h: 56, text: 'Ремонтник', icon: 'repair', main: aid()?.phase === 'idle', onPress: () => ask(it)});
+    if (it.xz || it.place) X.button(ui, {id: 'car:map', x: x + w - 24 - mw, y: y + 22, w: mw, h: 56, text: 'На карте', icon: 'map', onPress: () => X.go('map', {target: it.target()})});
     // The figure's stand: it turns under the hand.
     atFigure = ui.hot({id: 'holo', x: x + 20, y: y + 110, w: w - 40, h: FIG - 104, onPress: () => { holding = true; }});
   }
