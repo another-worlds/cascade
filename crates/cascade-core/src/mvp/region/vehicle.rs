@@ -140,6 +140,8 @@ pub struct Car {
     /// `player`, `garage`, a node's or an organisation's id.
     pub owner: String,
     pub name: String,
+    /// Its transponder is off: it does not say its name (voice.rs).
+    pub silent: bool,
     /// The middle of the wheels' ground, system frame.
     pub pos: V3,
     pub q: Rot,

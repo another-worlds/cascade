@@ -102,6 +102,7 @@ from 0072; what is left between them stays free for the next ones.
 | [0109](0109-a-driver-put-out-of-his-cab.md) | E held at the door puts a driver out: an assault, or a threat with a weapon; he is a witness, the vehicle stays with its load | built; Alex asked for it, how strict is the agent's, he has not played it, 2026-12-25 |
 | [0110](0110-nobody-drives-through-anybody.md) | No step into another body; whoever waits goes round, backs up, or shoves what was left there; one waits before a crossing | built after Alex's play; adds to 0085, 2026-12-25 |
 | [0111](0111-the-world-has-hands.md) | Shifts, crews, the garrison and the raiders act without the player, each from a cause and out of a real store; the port and the settlement are one store; a chronicle writes every change with its cause | built after a day of the world without a player; Alex has not looked, 2026-12-25 |
+| [0112](0112-names-on-the-air-and-a-map-in-the-cab.md) | The driver's own screen has a map with the way ahead up; on it are only those who say their names on the air: a transponder tells who, never where to; the raiders keep silent; a hill hides a name | built by Claude on 2026-12-26, Alex has not looked |
 
 ## History (История)
 

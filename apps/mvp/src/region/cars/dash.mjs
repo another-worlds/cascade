@@ -4,6 +4,8 @@
 // (1080 lines, field of view 75°): the smallest words are 40 px here, 23 px
 // on the frame; the speed is 150 px here, 62 px tall digits on the frame.
 
+import {drawNav, drawTurn, navKey} from './nav.mjs';
+
 export const PPM = 1700; // canvas pixels to a metre of screen
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 export const COL = {bg: '#04080b', panel: '#0b161c', line: '#1e323c', text: '#eef6fa', dim: '#8fa5b0', faint: '#4d626c', cyan: '#4fd6ff', green: '#5fe08a', amber: '#ffb53d', red: '#ff5a50', blue: '#2f6f8f'};
@@ -91,8 +93,55 @@ function lean(c, p, C, x, y, s, kind) {
   });
 }
 
+/** Where the map lies on the driver's page, for the drawing and for the finger (cabin.mjs). */
+export const mapRect = (h) => ({x: 268, y: 10, w: 492, h: h - 78});
+
+/** A long name by what stands in its quotes: Литейная «Горн» → «Горн». */
+const named = (n) => (n?.length > 13 ? n.match(/«[^»]+»/)?.[0] ?? n : n ?? '');
+
+/** The driver's wide screen with the navigator: his speed, the map, the way on. */
+function way(c, w, h, s, kind, C) {
+  const p = pen(c), M = s.map, r = mapRect(h), low = Math.max(0, 323 - h);
+  const kmh = Math.round(Math.abs(s.speed ?? 0) * 3.6), lim = Math.round((s.limit ?? 0) * 3.6), over = lim > 0 && kmh > lim + 2;
+  // ---- the speed, on the left, under the driver's nose
+  p.text(kmh, 176, 128 - low * 0.3, 138, over ? C.amber : C.text, {weight: 700, align: 'right', max: 160});
+  p.text('км/ч', 184, 128 - low * 0.3, 32, C.dim);
+  const top = kind === 'truck' || kind === 'tanker' ? 90 : 120, by = 150 - low * 0.4, bw = 232;
+  p.box(18, by, bw, 14, C.line, 7); p.box(18, by, Math.max(14, bw * clamp(kmh / top)), 14, over ? C.amber : C.cyan, 7);
+  if (lim > 0) p.box(18 + bw * clamp(lim / top) - 3, by - 7, 6, 28, C.text, 2);
+  if (lim > 0) p.text(`до ${lim}`, 250, by + 48, 34, over ? C.amber : C.dim, {align: 'right'});
+  const mode = s.handbrake ? ['СТОЯНКА', C.amber] : !s.engine ? ['ВЫКЛ', C.faint] : s.reverse ? ['НАЗАД', C.amber] : ['ХОД', C.green];
+  p.chip(mode[0], 18, 249 - low, mode[1], 38);
+  // ---- the map
+  drawNav(c, p, r, M, C);
+  // ---- the way on, on the right
+  const X = r.x + r.w + 18, W = w - 16 - X, d = s.dest;
+  if (d) {
+    const t = d.next ?? {}, bend = t.dir === 'left' || t.dir === 'right', soon = bend && t.in < 200;
+    drawTurn(c, X + 34, 48, 62, t.dir ?? 'ahead', t.angle, soon ? C.amber : C.cyan);
+    p.dist(bend ? t.in : d.dist, X + 78, 66, 62, soon ? C.amber : C.text, W - 80);
+    p.text(bend ? M.turnRoad ?? 'поворот' : t.dir === 'arrive' ? 'место рядом' : s.road || 'прямо', X, 106, 32, C.dim, {max: W, weight: 500});
+    c.fillStyle = C.line; c.fillRect(X, 122, W, 3);
+    p.text(named(d.name), X, 160, 36, C.cyan, {max: W});
+    const min = M.eta === null ? null : Math.max(1, Math.round(M.eta / 60)), mw = min === null ? 0 : p.text(`${min} мин`, w - 16, 200, 36, C.text, {align: 'right', weight: 700});
+    p.dist(d.dist, X, 200, 42, C.text, W - mw - 14);
+  } else {
+    p.text('Цели нет', X, 54, 42, C.text, {max: W, weight: 700});
+    p.text('задаёт браслет', X, 92, 30, C.dim, {max: W, weight: 500});
+    c.fillStyle = C.line; c.fillRect(X, 112, W, 3);
+    if (M.near) { p.text(M.near.name, X, 154, 36, C.cyan, {max: W}); p.dist(M.near.dist, X, 198, 42, C.text, W); }
+  }
+  // The charge, and how much of it the way takes: a mark that must stay left of its end.
+  const e = clamp((s.energy ?? 0) / 100), col = !M.enough ? C.red : e > 0.3 ? C.cyan : e > 0.12 ? C.amber : C.red, y = h - 88;
+  const n = p.text(`${Math.round(e * 100)}`, w - 16, y + 16, 36, col === C.cyan ? C.text : col, {align: 'right', weight: 700});
+  const bx = W - n - 14;
+  p.bar(X, y, bx, 14, e, col, C.line);
+  if (d && M.need > 0) p.box(X + bx * clamp(M.need / 100) - 3, y - 7, 6, 28, C.text, 2);
+}
+
 /** The driver's wide screen. */
 function drive(c, w, h, s, kind, C) {
+  if (s.map) { way(c, w, h, s, kind, C); words(c, w, h, s, kind, C); return; }
   const COL = C, p = pen(c);
   const kmh = Math.round(Math.abs(s.speed ?? 0) * 3.6), lim = Math.round((s.limit ?? 0) * 3.6);
   const over = lim > 0 && kmh > lim + 2;
@@ -150,7 +199,11 @@ function drive(c, w, h, s, kind, C) {
     p.box(C0 + 102, y - 24, 9, 20, COL.dim, 2);
   }
   if (deg) p.text(deg, C1, 236 - low * 0.8, 42, (s.temp ?? 0) > 95 ? COL.red : (s.temp ?? 0) > 75 ? COL.amber : COL.dim, {align: 'right'});
-  // ---- the line of words at the bottom
+  words(c, w, h, s, kind, C);
+}
+/** The line of words at the bottom: what is wrong, or the lamps. */
+function words(c, w, h, s, kind, C) {
+  const COL = C, p = pen(c), d = s.dest;
   const y0 = h - 58;
   const warn = (s.warn ?? []).filter(Boolean);
   if (warn.length) {
@@ -326,7 +379,7 @@ export function dashKey(s) {
   const warn = (s.warn ?? []).length ? Math.floor((s.t ?? 0) * 2) : 0;
   const near = s.dest ? (s.dest.dist < 995 ? Math.round(s.dest.dist / 5) : 1000 + Math.round(s.dest.dist / 100)) : -1;
   if (s.dark || s.hand) return s.dark ? 'dark' : 'hand';
-  return [q(s.speed, 3.6), q(s.limit, 3.6), q(s.energy, 1), q(s.hull, 1), Object.values(s.parts ?? {}).map((v) => Math.round(v / 5)).join(), !!s.reverse, !!s.handbrake, !!s.lights, !!s.engine,
-    q(s.pitch, 57.3), q(s.roll, 57.3), s.dest ? 0 : q(s.heading, 0.5), s.road, s.dest?.name, near, s.dest ? Math.round(s.dest.turn / 4) : 0, (s.cargo ?? []).join(), q(s.cargo_t, 10), q(s.temp, 0.5),
+  return [navKey(s.map), q(s.speed, 3.6), q(s.limit, 3.6), q(s.energy, 1), q(s.hull, 1), Object.values(s.parts ?? {}).map((v) => Math.round(v / 5)).join(), !!s.reverse, !!s.handbrake, !!s.lights, !!s.engine,
+    q(s.pitch, 57.3), q(s.roll, 57.3), s.dest ? 0 : q(s.heading, 0.5), s.road, s.dest?.name, near, s.map && s.dest?.next ? `${s.dest.next.dir}${Math.round((s.dest.next.in ?? 0) / (s.dest.next.in > 995 ? 100 : 5))}` : '', s.dest ? Math.round(s.dest.turn / 4) : 0, (s.cargo ?? []).join(), q(s.cargo_t, 10), q(s.temp, 0.5),
     s.turret ? q(s.turret.heat, 25) + (s.turret.target ? `${s.turret.target.name}${s.turret.target.foe}${Math.round(s.turret.target.dist / 5)}` : '') : '', (s.warn ?? []).join('|'), warn, s.good || (s.note ? `${s.note}${Math.floor((s.t ?? 0) / 3) % 3 === 0}` : ''), sick(s) ? Math.floor((s.t ?? 0) * 7) : '', s.hot ? `${s.hot.screen}${s.hot.id}` : '', s.page ? `${s.page.id}${Math.round(s.page.v)}${s.page.lines.join()}` : ''].join(';');
 }

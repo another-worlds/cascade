@@ -109,7 +109,7 @@ export function boardPage(R, K) {
         ui.rect(x, fy, fw, 92, '#0a171e', 10);
         const aw = ui.text(a, x + 20, fy + 36, 28, COL.dim, {weight: 500, min: 26, max: fw - 34});
         // On the road the short word stands over the number: there is room for all of it.
-        if (who && it.trip) ui.text(who, x + fw - 16, fy + 36, 27, COL.text, {align: 'right', weight: 600, min: 24, max: fw - 48 - aw});
+        if (who && it.trip) ui.text(who, x + fw - 16, fy + 36, 27, COL.text, {align: 'right', weight: 600, min: 21, max: fw - 44 - aw});
         const w = ui.text(b, x + 20, fy + 78, 38, c, {weight: 700, min: 30, max: fw - 34});
         if (who && !it.trip) ui.text(who, x + 32 + w, fy + 78, 30, COL.text, {weight: 600, min: 26, max: fw - 46 - w});
       });

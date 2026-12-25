@@ -426,7 +426,9 @@ export function createWristband() {
     const via = m.route.via; // the target is on another world: the road leads to the ship
     const at = X.routes.along(m.route, p, m.route.at ?? 0);
     const turn = X.routes.turn(m.route, p, at.i) ?? {dir: at.left < 400 ? 'arrive' : 'ahead', in: at.left, angle: 0};
-    return {name: via ? 'Ваше судно' : t.name, dist: at.left, turn, at: via ? m.route.pts[m.route.pts.length - 1] : t.xz, eta: X.routes.time({len: at.left, off: Math.min(m.route.off, at.left)}, X.riding()), road: m.nearRoad(p, 20)?.road.name ?? null, off: at.d};
+    // The road after the turn, by its name.
+    const on = turn.angle ? X.routes.ahead(m.route, p, at.i, turn.in + 45) : null, turnRoad = on ? m.nearRoad(on, 20)?.road.name ?? null : null;
+    return {name: via ? 'Ваше судно' : t.name, dist: at.left, turn, at: via ? m.route.pts[m.route.pts.length - 1] : t.xz, eta: X.routes.time({len: at.left, off: Math.min(m.route.off, at.left)}, X.riding()), road: m.nearRoad(p, 20)?.road.name ?? null, off: at.d, pts: m.route.pts, i: at.i, turnRoad}; // pts, i: for the map of the navigator (region/cars/nav.mjs)
   };
 
   // ---------------------------------------------------------------- for the checks (tools/wrist-check.mjs) and the bots

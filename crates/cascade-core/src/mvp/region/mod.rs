@@ -58,6 +58,7 @@ pub mod story;
 pub mod tare;
 pub mod toss;
 pub mod vehicle;
+pub mod voice;
 pub mod watch;
 
 use super::World;
@@ -90,6 +91,7 @@ pub struct Region {
     pub helper: helper::Helper,
     pub aid: aid::Aid,
     pub calls: calls::Calls,
+    pub voice: voice::Voice,
     pub life: life::Life,
     pub oust: oust::Oust,
     pub cabin: cabin::Cabin,
@@ -220,6 +222,7 @@ impl World {
         self.helper_tick(dt);
         self.aid_tick(dt);
         self.calls_tick(dt);
+        self.voice_tick(dt);
         self.life_tick(dt);
         self.oust_tick(dt);
         self.story_tick(dt);
@@ -323,6 +326,7 @@ impl World {
             "helper": self.helper_json(),
             "aid": self.aid_json(),
             "calls": self.calls_json(),
+            "voice": self.voice_json(),
             "life": self.life_json(),
             "cabin": self.cabin_json(),
             "law": self.law_json(),

@@ -16,7 +16,8 @@
 //   R.cabin.page(c, parts), .hot(c), .note(c)   what the dash of a vehicle shows of it
 import {THREE, Kit, C, DEG, clamp, ease, once, solid, lit} from './nodes/common.mjs';
 import {CASE} from './diag/kit.mjs';
-import {BASE} from './cars/dash.mjs';
+import {BASE, mapRect} from './cars/dash.mjs';
+import {ZOOM_RU} from './cars/nav.mjs';
 import {placeMove} from './hands/moves.mjs';
 import {thingSize} from './things.mjs';
 import {add, sub, mad, dot, cross, qrot, qunrot, dist} from '../game/math.mjs';
@@ -145,6 +146,7 @@ export function createCabin(R) {
     if (!s) return out;
     if (r.id === 'main') {
       const low = Math.max(0, 323 - h), y0 = h - 58, b = bad(c);
+      if (s.map) { const m = mapRect(h), n = s.map; put1('zoom', m.x, m.y, m.w, m.h, [`Карта: ${ZOOM_RU[n.step]}`, n.manual && n.step === 2 ? 'E — масштаб сам' : `E — ${ZOOM_RU[n.manual ? n.step + 1 : 0]}`], () => R.vehicles.nav.zoom()); }
       put1('park', 14, 249 - low - 46, 250, 64, ['Стояночный тормоз', R.vehicles.park() ? 'E — отпустить' : 'E — включить'], park);
       if (s.warn?.length) { if (b) put1('warn', 14, y0, 992, 50, ['Неисправность', 'E — подробно на малом экране'], () => open(c, b)); } else if (!s.good) {
         put1('light', 14, y0, 190, 50, ['Фары', s.lights ? 'E — выключить' : 'E — включить'], key('KeyL'));
