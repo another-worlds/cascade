@@ -196,7 +196,21 @@ impl Hangars {
     /// near that it would touch? One that stands on the pallet rides along.
     /// `far` metres of its way ahead count.
     fn in_the_way(&self, p: V3, dir: [f64; 2], far: f64, env: &Env) -> bool {
-        let (Some(e), b) = (env.eyes, self.plan.pallet) else {
+        let b = self.plan.pallet;
+        // A vehicle in the lane, or half on the pallet.
+        let car = env.cars.iter().any(|(c, r)| {
+            let (x, z) = (
+                c[0] - p[0] - dir[0] * far * 0.5,
+                c[2] - p[2] - dir[1] * far * 0.5,
+            );
+            (c[1] - (p[1] - STAND)).abs() < 3.0
+                && x.abs() < b.w * 0.5 + r + dir[0].abs() * far * 0.5
+                && z.abs() < b.l * 0.5 + r + dir[1].abs() * far * 0.5
+        });
+        if car {
+            return true;
+        }
+        let Some(e) = env.eyes else {
             return false;
         };
         let up = e[1] - (p[1] - STAND);
@@ -245,6 +259,8 @@ impl Hangars {
         let run = self.hulls[i].run;
         let far = (run.v * run.v / (2.0 * pace.a) + 1.5).min(l - run.x);
         let halt = self.in_the_way(self.pose(i, 1.0).pos, dir, far, env);
+        // Its cargo door shuts first.
+        let halt = halt || i == PLAYER && env.open;
         let go = !halt && !self.shut_ahead(p, dir, far);
         self.hulls[i].run.to(l, pace, go);
         self.hulls[i].halt = halt;

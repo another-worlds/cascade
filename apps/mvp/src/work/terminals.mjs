@@ -184,6 +184,18 @@ export function createTerminals(W) {
     } else if (t.kind === 'cargo') {
       const plate = (W.st.items ?? []).filter((i) => i.loc?.at === 'place' && i.loc.place === t.place && W.onPlate(i, t));
       const own = plate.filter((i) => !i.contract);
+      // The lift of the pilot's own hangar brings vehicles too (ADR 0105).
+      const F = JSON.parse(W.core.freight());
+      if (F.terminal === t.id) {
+        if (F.job) line(F.why ? `Плита ждёт: ${F.why}` : `Плита идёт: ${F.left_s} с`, F.why ? '#ffb53d' : '#4fd6ff');
+        for (const c of F.cars) {
+          const say = `${c.energy} %${c.hull < c.hull_max ? ` · корпус ${Math.round(100 * c.hull / c.hull_max)} %` : ''}`;
+          if (F.job) row(`«${c.short}»`, c.says, null, {dim: true});
+          else if (c.at === 'store') row(`▲ Поднять «${c.short}»`, say, () => W.act('freight_call', {car: c.id}, W.termPos(t), W.LIFT_REACH), {accent: true});
+          else if (c.at === 'plate') row(`▼ Убрать «${c.short}»`, say, () => W.act('freight_store', {}, W.termPos(t), W.LIFT_REACH), {accent: true});
+          else row(`«${c.short}»`, c.says, null, {dim: true});
+        }
+      }
       line('Груз по контракту — на жёлтый квадрат', '#b9c6cc');
       line(`На платформе: ${plate.length}`, '#7f939b');
       for (const i of here(t).filter((x) => x.kind !== 'batch' && x.kind !== 'metal').slice(0, 2)) row(`▲ Поднять: ${i.name}`, '', () => W.act('lift_up', {item: i.id}, W.termPos(t), W.LIFT_REACH));

@@ -41,9 +41,11 @@ export const SCU = 1.25;
 export const SERVICE_HATCH = [4.6, 0, 1.0];
 /** The pilot's eyes, seated. */
 export const EYE = [0, 1.05, -5.3];
-/** Cargo door opening in the rear face z = 8.85: x ±1.45, y −2.5 … −0.9. */
+/** Cargo door opening in the rear face z = 8.85: x ±1.45, y −2.5 … −0.3 (ADR 0105, the same numbers in mvp/stern.rs). */
 const CARGO_Z = 8.85;
-const CARGO_DOOR = {x: 1.45, y0: -2.5, y1: -0.9};
+const CARGO_DOOR = {x: 1.45, y0: -2.5, y1: -0.3};
+/** The ramp: from the sill down to what is there; how far the core says (`drop`). */
+export const RAMP = {x: 1.35, z: 8.9, len: 3.56, reach: 3.4};
 /** Crew door in the front face z = −7.0: x ±0.5, y −2.5 … −0.4. */
 const FRONT_Z = -7.0;
 const CREW_DOOR = {x: 0.5, y0: -2.5, y1: -0.4};
@@ -388,7 +390,7 @@ export function buildShell() {
   mats.landing.color.setScalar(0.15); mats.lamp.color.setRGB(0.25, 0.24, 0.22);
   skin().build(mats, group);
   for (const p of Object.values(parts)) group.add(p);
-  parts.stair.rotation.x = 136 * D2R; parts['upper-leaf'].rotation.x = 0; parts['cargo-door'].rotation.x = 0; parts.gear.position.y = 0;
+  parts.stair.rotation.x = 136 * D2R; parts['upper-leaf'].rotation.x = 0; parts['cargo-door'].rotation.x = 0; parts['cargo-ramp'].visible = false; parts.gear.position.y = 0;
   return {group, paint};
 }
 
@@ -422,7 +424,7 @@ export function buildShip(opts = {}) {
   // ---- animated parts.
   const {parts: hull, paint} = painted(mats);
   for (const p of Object.values(hull)) group.add(p);
-  const parts = {groups: {stair: hull.stair, upperLeaf: hull['upper-leaf'], cargoDoor: hull['cargo-door'], gear: hull.gear, bayDoor: hull['bay-door']}};
+  const parts = {groups: {stair: hull.stair, upperLeaf: hull['upper-leaf'], cargoDoor: hull['cargo-door'], ramp: hull['cargo-ramp'], gear: hull.gear, bayDoor: hull['bay-door']}};
 
   // ---- engine and VTOL glow.
   const glow = new Batch();
@@ -482,8 +484,8 @@ export function buildShip(opts = {}) {
   const colliders = makeColliders();
 
   // ---- state.
-  const cur = {stair: 1, upperLeaf: 1, cargoDoor: 0, gear: 1, bayDoor: 1, main: 0, vtol: 0, landingLights: 1, interior: 1};
-  const rate = {stair: 1 / 2.5, upperLeaf: 1 / 1.2, cargoDoor: 1 / 2.5, gear: 1 / 3, bayDoor: 1 / 0.8, main: 3, vtol: 3, landingLights: 5, interior: 5};
+  const cur = {stair: 1, upperLeaf: 1, cargoDoor: 0, drop: 1, gear: 1, bayDoor: 1, main: 0, vtol: 0, landingLights: 1, interior: 1};
+  const rate = {stair: 1 / 2.5, upperLeaf: 1 / 1.2, gear: 1 / 3, bayDoor: 1 / 0.8, main: 3, vtol: 3, landingLights: 5, interior: 5};
   const cells = [false, false, false, false, false, false];
 
   function apply() {
@@ -491,7 +493,12 @@ export function buildShip(opts = {}) {
     parts.groups.stair.rotation.x = (1 - s) * 136 * D2R;
     // The upper leaf opens first and closes last.
     parts.groups.upperLeaf.rotation.x = -90 * D2R * smooth(cur.upperLeaf);
-    parts.groups.cargoDoor.rotation.x = -100 * D2R * smooth(cur.cargoDoor);
+    // First the leaf goes up, then the ramp comes out from under the sill and lies down.
+    parts.groups.cargoDoor.rotation.x = -100 * D2R * smooth(Math.min(1, cur.cargoDoor / 0.55));
+    const out = smooth(Math.min(1, Math.max(0, cur.cargoDoor - 0.45) / 0.33)), low = smooth(Math.max(0, cur.cargoDoor - 0.76) / 0.24), ramp = parts.groups.ramp;
+    ramp.visible = out > 0;
+    ramp.position.set(0, MAIN_DECK - 0.15 * (1 - low), RAMP.z - (RAMP.len - 0.06) * (1 - out));
+    ramp.rotation.x = Math.asin(Math.min(0.6, cur.drop / RAMP.len)) * low;
     parts.groups.gear.position.y = 1.9 * (1 - smooth(cur.gear));
     parts.groups.bayDoor.position.x = 0.95 * smooth(cur.bayDoor);
     mats.glow.opacity = 0.85 * cur.main;
@@ -525,7 +532,9 @@ export function buildShip(opts = {}) {
     if (dt != null) navTime.value += dt;
     const tgt = {};
     if (state.stair != null) { tgt.stair = +state.stair; tgt.upperLeaf = +state.stair; }
-    if (state.cargoDoor != null) tgt.cargoDoor = +state.cargoDoor;
+    // The core moves the cargo door and its ramp: here it only stands where they are.
+    if (state.cargoDoor != null) cur.cargoDoor = +state.cargoDoor;
+    if (state.drop != null) cur.drop = +state.drop;
     if (state.gear != null) tgt.gear = +state.gear;
     if (state.bayDoor != null) tgt.bayDoor = +state.bayDoor;
     if (state.thrust != null) {
@@ -551,7 +560,11 @@ export function buildShip(opts = {}) {
   apply();
 
   /** Colliders that hold in a given state (doors and stair change them). */
-  const activeColliders = (state = {}) => filterColliders(colliders, {...cur, ...state});
+  const activeColliders = (state = {}) => {
+    const v = {...cur, ...state}, out = filterColliders(colliders, v);
+    if (v.cargoDoor > 0.99) out.push(...rampColliders(v.drop));
+    return out;
+  };
 
   return {group, cabin, colliders, activeColliders, anchors, screens, set, paint, state: cur, materials: mats, lights};
 }
@@ -695,6 +708,15 @@ export function filterColliders(colliders, state = {}) {
     gearDown: v('gear', 1) > 0.99,
   };
   return colliders.filter((c) => !c.only || flags[c.only]);
+}
+
+/** The ramp for the feet: slices so thin that one walks it as a slope. */
+function rampColliders(drop) {
+  const n = 28, d = RAMP.reach / n;
+  return Array.from({length: n}, (_, i) => {
+    const y = MAIN_DECK - drop * (i + 0.5) / n, z = CARGO_Z + 0.05 + i * d;
+    return {type: 'box', id: 'ramp', min: [-RAMP.x, y - 0.12, z], max: [RAMP.x, y, z + d]};
+  });
 }
 
 /** Anchors as plain data (no geometry): see buildShip().anchors. */

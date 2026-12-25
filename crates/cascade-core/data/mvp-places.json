@@ -79,7 +79,7 @@
       {"id":"city_cargo_h1","kind":"cargo","pos":[22.5,20,74],"facing":[-1,0,0],"name":"Грузовой лифт · А1","platform":[6,8]},
       {"id":"city_repair","kind":"repair","pos":[-23.4,21.3,74],"facing":[1,0,0],"name":"Ремонт"},
       {"id":"city_cargo_h2","kind":"cargo","pos":[92.5,20,74],"facing":[-1,0,0],"name":"Грузовой лифт · А2","platform":[6,8]},
-      {"id":"city_cargo_b1","kind":"cargo","pos":[90,-160.3,-67],"facing":[-1,0,0],"name":"Грузовой лифт · Личный ангар","platform":[8,6],"floor":-160.3},
+      {"id":"city_cargo_b1","kind":"cargo","pos":[87.5,-160.3,-67],"facing":[-1,0,0],"name":"Грузовой лифт · Личный ангар","platform":[11,6],"floor":-160.3,"plate":true},
       {"id":"city_repair_b1","kind":"repair","pos":[38.5,-159,-38.76],"facing":[0,0,-1],"name":"Ремонт","floor":-160.3},
       {"id":"city_bench_b1","kind":"bench","pos":[86.4,-159.2,-94.6],"facing":[0,0,1],"name":"Верстак · Личный ангар","floor":-160.3}
     ],

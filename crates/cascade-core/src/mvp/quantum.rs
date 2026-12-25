@@ -498,8 +498,11 @@ impl World {
         self.impact_tick();
         self.guard_tick(dt);
         self.systems_tick(dt);
+        self.stern_tick(dt);
         self.region_tick(dt);
         self.hangar_tick(dt);
+        self.freight_tick(dt);
+        self.fleet_carry(dt);
         self.lanes_tick(dt);
     }
 

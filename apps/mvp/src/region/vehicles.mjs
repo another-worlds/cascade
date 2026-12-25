@@ -78,6 +78,13 @@ export function createVehicles(R) {
   const byId = (id) => cars[idx.get(id)] ?? null;
   const toSys = (c, p) => add(c.pos, qrot(c.q, p));
   const has = (c, f) => (c.flags & f) !== 0;
+  // Off the moon a vehicle is the same: its up, its frame and its compass are those of the place (ADR 0105).
+  const onMoon = (p) => R.ground.onMoon(p), city = g.frames.city;
+  const upAt = (p) => (onMoon(p) ? norm(sub(p, [0, 60_000_000, 0])) : qrot(city.q, [0, 1, 0]));
+  /** The frame that a body stands in at its feet; `place` as the core named it. */
+  const frameAt = (feet, place) => (place === 'ship' ? g.shipFrame : onMoon(feet) ? R.ground.want(feet) ?? R.ground.lay(feet) : g.frames[place] ?? city);
+  /** Is the vehicle in the bay of the ship? */
+  const inShip = (c) => { const l = game.shipLocal(c.pos); return Math.abs(l[0]) < 2.2 && l[2] > 1.5 && l[2] < 8.9 && l[1] > -3.2 && l[1] < 0; };
 
   // ---- the head on its neck: a spring that lags behind the seat
   const neck = {p: [0, 0, 0], v: [0, 0, 0], roll: 0, yaw: 0, vel: null, acc: [0, 0, 0], fov: 0};
@@ -140,11 +147,12 @@ export function createVehicles(R) {
 
   let door = null;
   function doorAt() {
-    if (g.seated || g.anim || g.pose || me || g.frame === g.shipFrame) return null;
+    if (g.seated || g.anim || g.pose || me) return null;
+    const inside = g.frame === g.shipFrame && game.shipLocal(game.eyeWorld())[2] < 8.8;
     if (R.forge?.busy?.() || R.diag?.busy?.()) return null; // the hands are at a broken part or hold a module for it
     const eye = game.eyeWorld(), cands = [];
     for (const c of cars) {
-      if (!c || has(c, FLAG.hidden) || dist(c.pos, eye) > 9) continue;
+      if (!c || has(c, FLAG.hidden) || dist(c.pos, eye) > 9 || inShip(c) !== inside) continue;
       c.def.seats.forEach((s, seat) => cands.push({c, seat, p: toSys(c, handle(c, seat)), r: 0.62, reach: 2.5}));
     }
     return R.gaze(cands);
@@ -216,7 +224,7 @@ export function createVehicles(R) {
     if (gunner(c, seat)) R.squads?.onGunner?.(false, c);
     driver.stop();
     const from = g.pose?.eye?.slice() ?? seatEye(c, seat), fromQ = g.pose ? qmul(g.pose.q ?? [1, 0, 0, 0], qYawPitch(g.head.yaw, g.head.pitch)) : [1, 0, 0, 0];
-    const feet = r.feet, up = norm(sub(feet, [0, 60_000_000, 0]));
+    const feet = r.feet, up = r.up ?? upAt(feet);
     const door = doorOf(c, seat);
     if (door) { c.want[door] = 1; R.sfx('carDoor', {gain: 0.5, open: true}); }
     g.pose = null;
@@ -245,7 +253,7 @@ export function createVehicles(R) {
           g.anim = null;
           me = null; calm(); g.rideSpeed = 0;
           c.m.dash.wake(false);
-          const f = R.ground.want(feet) ?? R.ground.lay(feet);
+          const f = frameAt(feet, r.place);
           const b = g.body, yp = yawPitchOf(f.dirToLocal(d));
           g.frame = f;
           b.pos = f.toLocal(feet); b.vel = [0, 0, 0]; b.yaw = yp.yaw; b.pitch = yp.pitch; b.grounded = true; b.air = 0;
@@ -396,15 +404,14 @@ export function createVehicles(R) {
       if (s.kind === 'truck' && s.livery === 'water') c.m.fill((s.cells ?? []).filter((x, i) => x ?? s.load?.[i]).length / 6);
     }
   }
-  const limitOf = (c) => { const r = R.roads.here; return c && r && r.edge < 1 ? (r.road.class === 'main' ? 20 : r.road.class === 'side' ? 15 : 9) : 0; };
+  const limitOf = (c) => { if (c && !onMoon(c.pos)) return 5; const r = R.roads.here; return c && r && r.edge < 1 ? (r.road.class === 'main' ? 20 : r.road.class === 'side' ? 15 : 9) : 0; };
   function dash(c, dt) {
     void dt;
     const s = st(c.id);
     if (!s) return;
-    const [, up, south] = R.geo.axes(s.x, s.z), f = qrot(c.q, [0, 0, -1]), r = qrot(c.q, [1, 0, 0]);
-    const east = R.geo.axes(s.x, s.z)[0];
+    const moon = onMoon(c.pos), [east, up, south] = moon ? R.geo.axes(s.x, s.z) : [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((a) => qrot(city.q, a)), f = qrot(c.q, [0, 0, -1]), r = qrot(c.q, [1, 0, 0]);
     const heading = Math.atan2(dot(f, east), -dot(f, south)) / D2R;
-    const here = R.roads.here;
+    const here = moon ? R.roads.here : null;
     const P = s.parts ?? {}, warn = [], ill = [], codes = R.data.diag?.codes ?? {}, gone = R.st.diag?.cleared?.[c.id];
     if (s.energy <= 0) warn.push('Батарея пуста'); else if (s.energy < 12) warn.push('Заряд на исходе');
     if (s.hull / s.hull_max < 0.35) warn.push('Корпус повреждён');
@@ -425,8 +432,8 @@ export function createVehicles(R) {
       speed: c.v, limit: limitOf(c), energy: s.energy, hull: 100 * s.hull / s.hull_max, parts: P,
       throttle: Math.abs(input[0]), brake: input[0] < 0 && c.v > 0.8 ? 1 : input[2], reverse: c.v < -0.3, handbrake: input[6] > 0.5, lights: has(c, FLAG.lights), engine: has(c, FLAG.engine),
       pitch: Math.asin(clamp(dot(f, up), -1, 1)), roll: Math.asin(clamp(dot(r, up), -1, 1)), heading,
-      road: here && here.edge < 2 ? here.road.name : has(c, FLAG.road) ? yard(s) : '', cargo, cargo_t: (s.load_g ?? 0) / 1e6, temp: 34 + 30 * (s.heat ?? 0) + Math.abs(c.v) * 0.8 + (100 - (P.cooler ?? 100)) * 0.5,
-      dest: guide ? {name: guide.name, dist: guide.dist, turn: bearing(c, guide, s)} : null,
+      road: here && here.edge < 2 ? here.road.name : !moon ? inShip(c) ? 'Трюм судна' : 'Личный ангар' : has(c, FLAG.road) ? yard(s) : '', cargo, cargo_t: (s.load_g ?? 0) / 1e6, temp: 34 + 30 * (s.heat ?? 0) + Math.abs(c.v) * 0.8 + (100 - (P.cooler ?? 100)) * 0.5,
+      dest: guide && moon ? {name: guide.name, dist: guide.dist, turn: bearing(c, guide, s)} : null,
       turret: c.def.turret ? {heat: s.heat ?? 0, target: R.squads?.aimAt?.(c) ?? null} : null, warn, good, note, t: g.t, page: R.cabin?.page(c, P) ?? null, hot: R.cabin?.hot(c) ?? null,
     });
   }
@@ -463,6 +470,8 @@ export function createVehicles(R) {
 
   function dust(c, dt) {
     if (c.d > 260 || has(c, FLAG.air) || has(c, FLAG.hidden)) return;
+    const clean = !onMoon(c.pos); // a swept floor: only a tyre that slips smokes
+    if (clean && !has(c, FLAG.slip) && c.hull > 0.45 && !has(c, FLAG.wreck)) return;
     const v = Math.abs(c.v), slip = has(c, FLAG.slip), road = has(c, FLAG.road);
     if (v > 1.4 || slip) {
       const rate = (road ? 5 : 34) * clamp(v / 11, 0.1, 1.6) * (slip ? 2 : 1) * (c.d > 90 ? 0.5 : 1);
@@ -530,7 +539,7 @@ export function createVehicles(R) {
     if (me && !g.anim && R.st.vehicles && !R.st.vehicles.some((v) => v.idx === me.i && v.player != null) && g.t - me.t0 > 0.5) {
       const c = cars[me.i], feet = toSys(c, c.def.seats[me.seat].exit);
       drop();
-      if (g.frame === frame) { const f = R.ground.want(feet) ?? R.ground.lay(feet); g.frame = f; g.body.pos = f.toLocal(feet); g.body.pos[1] = Math.max(g.body.pos[1], f.ground?.(g.body.pos[0], g.body.pos[2]) ?? g.body.pos[1]) + 0.02; g.body.vel = [0, 0, 0]; }
+      if (g.frame === frame) { const f = frameAt(feet, inShip(c) ? 'ship' : 'city'); g.frame = f; g.body.pos = f.toLocal(feet); g.body.pos[1] = Math.max(g.body.pos[1], f.ground?.(g.body.pos[0], g.body.pos[2]) ?? g.body.pos[1]) + 0.02; g.body.vel = [0, 0, 0]; }
     }
     for (const c of cars) if (c && c.d < 260) dust(c, dt);
     R.dust.step(dt);
@@ -539,9 +548,10 @@ export function createVehicles(R) {
   // ---- the body walks round them
   R.ground.addColliders((x0, z0, x1, z1, f) => {
     let out = null;
+    const ship = f === g.shipFrame;
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r = Math.hypot(x1 - x0, z1 - z0) / 2 + 6;
     for (const c of cars) {
-      if (!c || has(c, FLAG.hidden) || c.d > 120 || me?.i === c.idx) continue;
+      if (!c || has(c, FLAG.hidden) || c.d > 120 || me?.i === c.idx || inShip(c) && !ship) continue;
       const o = f.toLocal(c.pos);
       if (Math.abs(o[0] - cx) > r || Math.abs(o[2] - cz) > r) continue;
       const q = qmul(qconj(f.q), c.q), fw = qrot(q, [0, 0, -1]), yaw = Math.atan2(-fw[0], -fw[2]), cos = Math.cos(yaw), sin = Math.sin(yaw);
@@ -552,7 +562,7 @@ export function createVehicles(R) {
       }
     }
     return out;
-  });
+  }, true);
 
   // ---- keys and words
   function press(code) {
@@ -579,6 +589,10 @@ export function createVehicles(R) {
       if (R.law?.locked) return R.law.lines();
       if (R.hands?.focus || R.hands?.held()) return null; // the hands say what they do in the cab
       const c = cars[me.i], left = g.t - me.t0;
+      // In the locks of the ship's deck, of the riding room, of a plate.
+      const held = st(c.id)?.held;
+      if (held === 'ship' && me.seat === 0) return g.stern.x > 0.99 ? ['Замки палубы держат машину', 'S — снять и съехать задом · Y — выйти'] : ['Замки палубы держат машину', g.S.mode === 0 ? 'Рампа поднята: кнопка «ГРУЗ» у двери · Y — выйти' : 'Y — выйти'];
+      if (held && me.seat === 0) return ['Замки пола держат машину', held === 'room' ? 'платформа едет' : 'плита едет'];
       if (left < 12 && !driver.auto) {
         if (left > 7 && !gunner(c, me.seat) && sees(c, me.seat)) return ['В кабине: посмотрите и E', c.kind === 'rover' ? 'кейс, бутылка, оружие под потолком, экраны, тумблеры' : 'кейс, экраны, тумблеры'];
         if (me.seat === 0) return ['W S — ход · A D — руль · Пробел — тормоз', 'Y — выйти · V — пересесть · L — фары · H — гудок'];
@@ -616,7 +630,7 @@ export function createVehicles(R) {
       const c = byId(f.vehicle), at = c?.pos ?? f.at;
       if (!at) return;
       R.sfx('carWreck', {gain: 1, at});
-      const up = norm(sub(at, [0, 60_000_000, 0]));
+      const up = upAt(at);
       R.dust.emit({p: mad(at, up, 1), v: up.map((x) => x * 4), n: 70, spread: 5, size: 0.09, life: 2.6, kind: 'spark'});
       R.dust.emit({p: mad(at, up, 1), v: up.map((x) => x * 3), n: 60, spread: 3, size: 0.9, life: 3.2, kind: 'smoke'});
       R.dust.emit({p: at, v: up.map((x) => x * 2), n: 60, spread: 4, size: 0.6, life: 2.6});

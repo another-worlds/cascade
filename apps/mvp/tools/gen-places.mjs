@@ -381,7 +381,7 @@ function buildDeep(P, put) {
   for (const x of bx) { put('thing', [x + w + 0.4, FD, row - 1], [x + w + 0.9, FD + 2.1, row + 0.2]); put('stairs', [x - 4, FD, row + l + 0.7], [x + 4, FD + 0.34, row + l + 1.2]); }
   { const [px, pz] = DEEP.crane.post; put('thing', [px - 0.6, FD, pz - 0.25], [px + 0.6, FD + 1.1, pz + 0.3]); }
   // What a hangar has: a freight lift, the repair post by the ship, a bench to build at.
-  P.terminal('city_cargo_b1', 'cargo', [90, FD, -67], [-1, 0, 0], `Грузовой лифт · ${PORT.private.name}`, {platform: [8, 6], floor: FD});
+  { const L = PORT.private.freight; P.terminal('city_cargo_b1', 'cargo', L.at, [-1, 0, 0], `Грузовой лифт · ${PORT.private.name}`, {platform: [L.half[0] * 2, L.half[1] * 2], floor: FD, plate: true}); }
   P.terminal('city_repair_b1', 'repair', [38.5, FD + 1.3, -38.76], [0, 0, -1], 'Ремонт', {floor: FD});
   P.terminal('city_bench_b1', 'bench', [86.4, FD + 1.1, -94.6], [0, 0, 1], `Верстак · ${PORT.private.name}`, {floor: FD});
 }

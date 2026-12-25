@@ -381,8 +381,10 @@ export function createHangars({core, game, view, region}) {
     // The gate of the storey to the room, down to where its leaves are.
     if (y < 0 && y > FLOOR - 4 && Math.abs(x - STAND) < 20) { const c = shut(0); if (c > 0.02) wall([STAND - HOME.gate.w / 2, FLOOR + (1 - c) * HOME.gate.h, HOME.front - 0.3], [STAND + HOME.gate.w / 2, FLOOR + HOME.gate.h, HOME.front + 0.3], 'own_gate'); }
     if (x < 1e5) deep.colliders(D, wall, floor, [x, y, z]);
+    if (y < -100) D.push(...region.ground.around(x - 3, z - 3, x + 3, z + 3, frame)); // vehicles
     A.lift.colliders(D, wall, floor, [x, y, z]);
   }
+  const plateOf = (P = st.poses) => { const o = 2 + nG * NG + nH * NH + 10; return [P[o] ?? 0, P[o + 1] ?? 0, P[o + 2] ?? 0]; };
   const crane = createCrane({core, game, region, frame, root: deep.hall, ask});
   view.prepare(view.built.city.group);
   const inCar = () => { const b = me(); return !!b && lifts.some((l) => l.inCar(b.pos)); };
@@ -470,6 +472,7 @@ export function createHangars({core, game, view, region}) {
     if (shut(0) !== shut(0, st.was)) add([STAND, FLOOR + 5, HOME.front], 1, 1, 10, 0.16, 0.55);
     // Four big motors, low and loud, by how fast the room goes.
     { const a = roomOf(st.was), b = roomOf(), v = Math.hypot(b.y - a.y, b.z - a.z) / st.dt; if (v) add([STAND, deep.at(b)[1], deep.at(b)[2]], v, HOME.room.pace_y.v, 22, 0.34, 0.3); if (a.back !== b.back) add([STAND, deep.at(b)[1] + 5, deep.at(b)[2]], 1, 1, 14, 0.18, 0.5); }
+    { const v = Math.abs(plateOf()[0] - plateOf(st.was)[0]) / Math.max(st.dt, 1e-3); if (v > 0.02) add([deep.freight.at[0], DEEP.floor, deep.freight.at[2]], v, 1.3, 14, 0.26, 0.8); }
     if (crane.st.speed > 0.02) add([crane.st.at[0], DEEP.floor + 18, crane.st.at[2]], crane.st.speed, 3, 16, 0.2, 0.6);
     for (const l of lifts) if (l.car.phase === 'moving') add([l.at[0], l.car.y, l.at[1]], l.car.v, 4, 3, 0.1, 0.9);
     return out;
@@ -531,7 +534,7 @@ export function createHangars({core, game, view, region}) {
     const w = Math.hypot(...sub(eye, PLAN.wait));
     A.buoy.group.visible = w < 9_000; A.buoy.glow.scale.setScalar(clamp(w * 0.03, 14, 120) * (g.t % 2 < 1.2 ? 1 : 0.45));
     A.own.front.set(1 - shut(0));
-    deep.set(roomOf(), g.t); if (deep.hall.visible) crane.draw();
+    deep.set(roomOf(), g.t); if (deep.hall.visible) { crane.draw(); deep.freight.set(plateOf(), g.t); }
     A.lift.draw();
   }
   let turn = 0;
@@ -559,6 +562,13 @@ export function createHangars({core, game, view, region}) {
       if (a.z !== b.z && [0, HOME.room.along].some((e) => a.z === e || b.z === e)) say('clank', 0.7);
       if ((a.back >= 1) !== (b.back >= 1) || (a.back <= 0) !== (b.back <= 0)) say('door', 0.7, HOME.room.wall_s);
       if ((a.side >= 1) !== (b.side >= 1) || (a.side <= 0) !== (b.side <= 0)) say('door', 0.4, HOME.room.side_s);
+    }
+    if (dt > 0) {
+      // The freight lift: its rails, its plate, the leaves over it.
+      const a = plateOf(st.was), b = plateOf(), say = (name, gain, dur) => events.length < 8 && events.push({name, gain, dur, at: frame.toSys(deep.freight.at)});
+      if ((a[1] <= 0) !== (b[1] <= 0) || (a[1] >= 1) !== (b[1] >= 1)) say('clank', 0.5);
+      if ((a[0] <= 0) !== (b[0] <= 0) || (a[0] >= HOME.freight.down) !== (b[0] >= HOME.freight.down)) say('clank', 0.8);
+      if ((a[2] <= 0) !== (b[2] <= 0) || (a[2] >= 1) !== (b[2] >= 1)) say('door', 0.5, HOME.freight.lid_s);
     }
     if (dt > 0) [HOME.front].forEach((z, k) => { const a = shut(k, st.was), b = shut(k); if ((a >= 1) !== (b >= 1) || (a <= 0) !== (b <= 0)) events.push({name: b >= 1 || b <= 0 ? 'clank' : 'door', gain: 0.55, dur: HOME.gate.s, at: frame.toSys([STAND, FLOOR + 3, z])}); });
     const eye = frame.toLocal(game.eyeWorld()), far = Math.hypot(...eye) > 16_000;

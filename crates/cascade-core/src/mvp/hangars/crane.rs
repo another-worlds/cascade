@@ -122,6 +122,17 @@ impl World {
                 see(s.min[0], s.max[0], s.min[2], s.max[2], s.min[1], s.max[1]);
             }
         }
+        // The rails of the freight lift stand round an open hole.
+        let f = &self.hangar.plan.private.freight;
+        if self.freight.rail > 0.0 {
+            let ([x, y, z], [w, d]) = (f.at, f.half);
+            see(x - w, x + w, z - d, z + d, y, y + 1.1);
+        }
+        for i in 0..self.region.fleet.cars.len() {
+            if let Some((a, b)) = self.car_box(i) {
+                see(a[0], b[0], a[2], b[2], a[1], b[1]);
+            }
+        }
         let h = SCU * 0.5;
         for (id, c) in self.crane_crates() {
             if !self.hangar.crane.load.iter().any(|(i, _)| *i == id) {
@@ -129,6 +140,26 @@ impl World {
             }
         }
         (top, hit)
+    }
+
+    /// A vehicle in the hall as a box of the place's axes.
+    fn car_box(&self, i: usize) -> Option<(V3, V3)> {
+        let c = &self.region.fleet.cars[i];
+        let f = &self.places.get(&self.hangar.plan.place)?.frame;
+        if c.hidden || dist(c.pos, f.origin) > 1000.0 {
+            return None;
+        }
+        let d = self.fleet_def(i)?;
+        let (l, r, w) = (
+            f.to_local(c.pos),
+            f.dir_to_local(c.right()),
+            f.dir_to_local(c.fwd()),
+        );
+        let half = |k: usize| r[k].abs() * d.wid * 0.5 + w[k].abs() * d.len * 0.5;
+        Some((
+            [l[0] - half(0), l[1], l[2] - half(2)],
+            [l[0] + half(0), l[1] + d.hei, l[2] + half(2)],
+        ))
     }
 
     /// The crane goes on for `dt` seconds, and its load with it.

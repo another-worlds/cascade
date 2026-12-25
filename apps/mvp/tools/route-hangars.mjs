@@ -14,12 +14,14 @@
 //   room:   on foot: the panel of the room takes it up with whoever stands in it, and down again
 //   crane:  crates come up by the freight lift, the crane of the deep hangar takes them all at
 //           once and sets them down on the field
+//   car:    the freight lift brings the pilot's rover, it drives over the hall, the ramp comes
+//           down, up into the bay, out beside it, the door shuts; the ship goes up and flies with it
 //   sky:    from 900 m, T → the port gives a gate → in through it, down on the
 //           pallet, the clamps, down to the box
 //   port:   twenty minutes of the port alone: ships land and leave, never more
 //           than five in the sky, the stopwatch of the gates
 //
-// Usage: node tools/route-hangars.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=down,stairs,up,own,room,crane,sky,port]
+// Usage: node tools/route-hangars.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=down,stairs,up,own,room,crane,car,sky,port]
 // (`up` needs `down` before it: it is the same ship.)
 import {runBot} from './region-bot.mjs';
 
@@ -37,6 +39,8 @@ function installHangars() {
     ship: (...pts) => pts.map(([x, z]) => ({frame: 'ship', p: [x, 0, z]})),
     city: (...pts) => pts.map((p) => ({frame: 'city', p: p.length === 2 ? [p[0], 0, p[1]] : p})),
     PLAN,
+    /** A direction of the system in the axes of a turn. */
+    unrot: (q, v) => { const [w, x, y, z] = [q[0], -q[1], -q[2], -q[3]], t = [2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])]; return [v[0] + w * t[0] + y * t[2] - z * t[1], v[1] + w * t[1] + z * t[0] - x * t[2], v[2] + w * t[2] + x * t[1] - y * t[0]]; },
     /** A press on a ship terminal: the gaze on the button, E. */
     push: (id, button) => { const p = M.region.screens.pointOf(id, button); if (!p) throw new Error(`no button ${button} on ${id}: ${M.region.screens.buttons(id)}`); B.look(p); const said = M.visorLines(); B.key('KeyE'); return said; },
     own: () => M.hangars.terminals.fresh(0),
@@ -238,7 +242,7 @@ await runBot('route-hangars', async ({page, opt, log, check, shot, ev}) => {
     });
     check('E at the stand takes the levers of the crane, the feet stay', a.on && /взять пульт/.test(a.said ?? ''), {on: a.on, said: a.said, before: a.before});
     const b = await ev(() => {
-      const B = __bot, {M, g} = B, X = window.__crane, C = M.hangars.crane, feet = B.at(); X.to(90, -67); X.fall();
+      const B = __bot, {M, g} = B, X = window.__crane, C = M.hangars.crane, feet = B.at(); X.to(87.5, -67); X.fall();
       B.key('KeyE'); const lifted = C.st.data.load.length, t0 = g.t; X.keys('Space'); M.advance(3); X.keys(); M.advance(1); const up = C.st.data.up;
       return {lifted, up, t0, slid: Math.hypot(...B.at().map((v, i) => v - feet[i])), why: C.st.data.why, at: C.st.at};
     });
@@ -253,6 +257,87 @@ await runBot('route-hangars', async ({page, opt, log, check, shot, ev}) => {
     check('it sets them down on the field, Y lets go of the levers', c.left === 0 && c.down === 4 && !c.on, c);
     await ev(() => { const B = __bot; B.look(B.g.frames.city.toSys([56, -159, -66])); });
     await shot('crane-has-set-down');
+  }
+
+  if (part('car')) {
+    const a = await ev(() => {
+      const B = __bot, {M, g} = B; B.jump('city-own-lift'); M.advance(0.5);
+      const T = M.work.terminals, f = g.frames.city, V = M.region.vehicles, car = () => V.byId('own_rover'), F = () => M.hangars.deep.freight.st;
+      const press = () => { B.look(T.rowPoint('city_cargo_b1', 0)); const said = M.visorLines(); B.key('KeyE'); return said; };
+      /** Drive with the keys to a point of the place, or of the ship (`ship`), at most `v` m/s. */
+      const keys = (...k) => M.input(Object.fromEntries(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].map((c) => [c, k.includes(c)])));
+      const drive = (to, v, {ship = false, max = 60, slow = 0.7} = {}) => {
+        for (let i = 0; i < max * 20; i++) {
+          const c = car(), p = ship ? g.shipFrame.toSys(to) : f.toSys(to), d = p.map((x, k) => x - c.pos[k]), q = c.q, r = B.unrot(q, d);
+          if (r[2] > -slow && Math.abs(r[0]) < 2) { keys('Space'); M.advance(0.6); keys(); return true; }
+          const a = Math.atan2(r[0], -r[2]), k = [];
+          if (a > 0.035) k.push('KeyD'); else if (a < -0.035) k.push('KeyA');
+          const near = Math.min(v, 0.8 + Math.max(0, -r[2] - slow) * 0.8);
+          if (c.v < near) k.push('KeyW'); else if (c.v > near + 0.8) k.push('KeyS');
+          keys(...k); M.advance(0.05);
+        }
+        keys(); throw new Error(`the rover does not reach ${to}: ${f.toLocal(car().pos).map((x) => x.toFixed(1))}, in the ship ${g.shipFrame.toLocal(car().pos).map((x) => x.toFixed(1))}`);
+      };
+      Object.assign(window.__car = {}, {press, drive, car, F, V, f, inShip: () => g.shipFrame.toLocal(car().pos)});
+      const said = press(); M.advance(0.3); return {said, on: F().on || F().rail > 0, hidden: !!(car().flags & 512)};
+    });
+    check('E at the kiosk of the freight lift calls the rover', a.on && a.hidden, a);
+    await ev(() => { const B = __bot; B.M.advance(4); B.look(__car.f.toSys([86, -162, -67])); });
+    await shot('car-the-plate-sinks');
+    const b = await ev(() => {
+      const B = __bot, {M, g} = B, X = __car; const t = B.till('the plate is up', () => !X.F().on, 40), p = X.f.toLocal(X.car().pos);
+      B.walk(B.city([80, -62.6], [86, -62.6], [87.4, -65.0]), {tol: 0.25, max: 40}); B.look(X.V.toSys('own_rover', X.V.handle(X.car(), 0)));
+      const said = M.visorLines(); return {t, p: p.map((v) => +v.toFixed(2)), said, at: B.at()};
+    });
+    check('it brings it up to the floor of the hall', b.t < 20 && Math.abs(b.p[1] + 160.3) < 0.05 && /за руль/.test(String(b.said)), b);
+    await shot('car-on-the-plate');
+    const c = await ev(() => {
+      const B = __bot, {M, g} = B, X = __car; B.key('KeyE'); M.advance(2); const sat = X.V.riding?.seat, t0 = g.t;
+      for (const p of [[70, -160.3, -67], [50, -160.3, -78], [34, -160.3, -87], [26.2, -160.3, -85]]) X.drive(p, 5);
+      const t = +(g.t - t0).toFixed(1), y = X.f.toLocal(X.car().pos)[1]; return {sat, t, y, hull: X.car().hull, at: X.f.toLocal(X.car().pos).map((v) => +v.toFixed(1))};
+    });
+    check('at the wheel, over the whole hall to the ship’s stern', c.sat === 0 && Math.abs(c.y + 160.3) < 0.05 && c.hull === 1, c);
+    await shot('car-in-the-hall');
+    const d = await ev(() => {
+      const B = __bot, {M, g} = B, X = __car; B.key('KeyY'); M.advance(2); const out = g.frame.id;
+      B.walk(B.city([23.2, -79], [23.2, -65.2]), {tol: 0.25, max: 40}); B.look(g.shipFrame.toSys([1.92, -1.95, 8.88])); const said = M.visorLines(); B.key('KeyE');
+      const t = B.till('the ramp', () => g.stern.x === 1, 8); return {out, said, t, drop: g.stern.drop};
+    });
+    check('out of it; the button in the stern lowers the ramp to the floor of the platform', d.out === 'city' && d.t <= 4.5 && Math.abs(d.drop - 1.3) < 0.02, d);
+    await ev(() => { const B = __bot; B.walk(B.city([20.5, -68]), {tol: 0.3, max: 20}); B.look(B.g.shipFrame.toSys([0, -2.4, 9])); });
+    await shot('car-the-ramp');
+    const e = await ev(() => {
+      const B = __bot, {M, g} = B, X = __car, c = X.car(), door = X.f.toLocal(X.V.toSys(c, [-1.6, 0, -0.1]));
+      B.walk(B.city([20.5, -76], [door[0], door[2]]), {tol: 0.25, max: 40}); B.look(X.V.toSys(c, X.V.handle(c, 0))); B.key('KeyE'); M.advance(2);
+      if (!X.V.riding) throw new Error(`not in the seat: ${M.visorLines()}, at ${B.at()}, the door ${door}`);
+      // Back a little, onto the line of the ship, up the ramp.
+      const steps = [[25.33, -160.3, -80], [25.33, -160.3, -72]]; const near = X.f.toLocal(X.car().pos);
+      if (Math.abs(near[0] - 25.33) > 0.6 || near[2] > -84) steps.shift();
+      for (const p of steps) X.drive(p, 2.5);
+      for (const z of [11, 8.5, 7.2]) X.drive([0, -2.5, z], 1.6, {ship: true, slow: 0.4});
+      X.drive([0, -2.5, 5.2], 1.2, {ship: true, slow: 0.4});
+      const p = X.inShip(); M.advance(1.6); return {p: p.map((v) => +v.toFixed(2)), held: X.V.st('own_rover').held, hull: X.car().hull, said: M.visorLines(), whole: B.whole()};
+    });
+    check('up the ramp into the bay, the locks of the deck take it', e.held === 'ship' && Math.abs(e.p[1] + 2.5) < 0.05 && e.hull === 1, e);
+    await shot('car-in-the-bay-seat');
+    const f = await ev(() => {
+      const B = __bot, {M, g} = B, X = __car; B.key('KeyY'); M.advance(2.2); const at = [g.frame.id, ...B.at()];
+      B.walk(B.ship([-1.75, 7.7]), {tol: 0.25, max: 20}); B.look(g.shipFrame.toSys([-2.0, -1.25, 8.67])); const said = M.visorLines(); B.key('KeyE');
+      const t = B.till('the door', () => g.stern.x === 0, 8); return {at, said, t, p: X.inShip().map((v) => +v.toFixed(3))};
+    });
+    check('out of it onto the deck of the bay, the button inside shuts the door', f.at[0] === 'ship' && f.t <= 4.5 && /закрыть/.test(String(f.said)), f);
+    await ev(() => { const B = __bot; B.look(B.g.shipFrame.toSys([0, -1.6, 4])); });
+    await shot('car-in-the-shut-bay');
+    const h = await ev(() => {
+      const B = __bot, {M, g} = B, X = __car, was = X.inShip();
+      B.walk(B.ship([-1.75, 6.5], [-1.75, 2.1], [0, 1.95], [0, 0.6], [0.45, -3.6], [-0.95, -3.45], [-0.95, -0.45], [0.4, -0.45], [0.68, -4.3], [0.68, -4.62]), {tol: 0.18, max: 60});
+      M.sit(); M.runUntil('g.seated && !g.anim', 4); B.key('KeyT');
+      const t = B.till('the ship on top', () => B.me().at === 'pallet' && B.me().gate && M.hangars.st.data.gates.some((q) => q.name === B.me().gate && q.stage === 'keep'), 600);
+      const y0 = g.frames.city.toLocal(B.G.ship.pos)[1]; g.stairTarget = 0; M.advance(3); M.input({Space: true}); M.advance(5); M.input({Space: false}); M.advance(0.5);
+      return {t, mode: B.G.ship.mode, up: +(g.frames.city.toLocal(B.G.ship.pos)[1] - y0).toFixed(1), slid: Math.hypot(...X.inShip().map((v, i) => v - was[i])), held: g.stern.held, whole: B.whole()};
+    });
+    check('the ship goes up to the deck and flies, the rover with it', h.mode === 1 && h.up > 3 && h.slid < 0.01 && h.held === 1 && h.whole.body === 0, h);
+    await shot('car-under-way');
   }
 
   if (part('sky')) {

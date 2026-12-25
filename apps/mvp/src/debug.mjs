@@ -111,7 +111,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
     autopilot?.stop?.();
     g.flight.fill(0); g.flight[7] = 1;
     g.qtMode = false; g.anim = null; g.keys.clear(); g.toast = null;
-    g.cargoDoor = 0;
+    game.setStern(false);
     g.bHeld = 0; g.bFired = false;
     if (devices.wrist.open) devices.wrist.toggle(false);
     if (g.pose) region?.vehicles.drop?.();
@@ -167,14 +167,21 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
     g.stairTarget = 0;
     const landed = game.ship.mode === MODE.landed;
     g.gearTarget = landed ? 1 : 0;
-    view.ship.set({stair: 0, cargoDoor: 0, gear: landed ? 1 : 0});
+    game.setStern(false);
+    view.ship.set({stair: 0, gear: landed ? 1 : 0});
     g.seatHintUntil = g.t + 12;
     return {frame: 'ship', pos: g.body.pos.slice(), seated: true};
   }
+  /** On the deck of the bay, looking along the vehicle that stands there. */
+  function standInBay([x, z]) {
+    g.seated = false; g.anim = null; g.frame = g.shipFrame;
+    Object.assign(g.body, {pos: [x, -2.5, z], vel: [0, 0, 0], yaw: 0.42, pitch: -0.12, grounded: true, air: 0});
+    return {frame: 'ship', pos: g.body.pos.slice(), seated: false};
+  }
   /** The stair down and the gear out: the ship stands open on its pad. */
   function shipOpen(cargo = false) {
-    g.stairTarget = 1; g.gearTarget = 1; g.cargoDoor = cargo ? 1 : 0;
-    view.ship.set({stair: 1, gear: 1, cargoDoor: cargo ? 1 : 0});
+    g.stairTarget = 1; g.gearTarget = 1; game.setStern(cargo);
+    view.ship.set({stair: 1, gear: 1});
   }
   const shipSys = (p) => add(game.ship.pos, qrot(game.ship.q, p));
   const padOf = (place, pad) => places[place].pads.find((p) => p.id === pad);
@@ -310,8 +317,10 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
       at('city-storey-mouth', 'Этаж боксов · у подъёмника А1', 11, 47, [2, -17, 81], {hint: -20.3});
       // The hall of the stairs; the deep hangar with the ship at home (ADR 0099, ADR 0104).
       const own = (id, label, x, z, look, o = {}) => add_('city', id, label, () => {
-        act({kind: 'debug_warp', place: 'city', pad: 'city_hangar_1_pad', home: true, crates: !!o.crates, name: id}); sync();
-        if (o.open) shipOpen();
+        act({kind: 'debug_warp', place: 'city', pad: 'city_hangar_1_pad', home: true, crates: !!o.crates, car: o.car ?? 'store', name: id}); sync();
+        if (o.open) shipOpen(o.open === 'cargo');
+        if (o.drive) return region.vehicles.jumpInto('own_rover', 0);
+        if (o.bay) return standInBay(o.bay);
         if (o.lift != null) hangars.setCar(o.lift, 1);
         return o.seat ? seat() : standAt('city', x, z, look, {hint: o.hint ?? -160.3, pitch: o.pitch});
       });
@@ -320,6 +329,10 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
       own('city-own-terminal', 'Личный ангар · у терминала кораблей', 44.5, -45.4, [44.5, -158.9, -47]);
       own('city-own-shop', 'Личный ангар · мастерская', 72, -86, [64, -158.6, -95]);
       own('city-own-field', 'Личный ангар · пульт крана, ящики на грузовом лифте', 59, -51.6, [59, -159, -54], {crates: true});
+      own('city-own-lift', 'Личный ангар · у киоска грузового лифта, «Сурок» внизу', 80.1, -64.5, [86, -159.3, -65.6]);
+      own('city-own-car', 'Личный ангар · за рулём «Сурка» на плите лифта', 0, 0, null, {car: 'plate', open: 'cargo', drive: true});
+      own('city-own-ramp', 'Личный ангар · за рулём перед рампой судна', 0, 0, null, {car: 'hall', open: 'cargo', drive: true});
+      own('city-own-bay', 'Трюм · «Сурок» в замках палубы', 0, 0, null, {car: 'bay', open: 'cargo', bay: [1.72, 7.6]});
       own('city-own-balcony', 'Личный ангар · балкон над колодцем, лифт в холл', 48, -30, [30, -150, 20], {lift: 1});
       own('city-own-seat', 'Личный ангар · в кресле судна', 0, 0, null, {seat: true});
       at('city-ships-a1', 'Ангар А1 · у терминала кораблей', -17.3, 64.4, [-17.3, Y + 1.4, 62.95]);

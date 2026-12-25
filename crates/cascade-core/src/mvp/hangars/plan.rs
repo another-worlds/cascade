@@ -93,6 +93,7 @@ pub struct Private {
     pub vault: VaultPlan,
     pub room: RoomPlan,
     pub crane: super::crane::CranePlan,
+    pub freight: super::freight::FreightPlan,
     pub posts: Vec<Post>,
     pub own: Vec<OwnPlan>,
 }

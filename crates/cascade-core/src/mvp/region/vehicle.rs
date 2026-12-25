@@ -19,8 +19,9 @@
 use super::super::World;
 use super::super::economy::{Loc, Res, SCU};
 use super::super::math::{Quat, V3, add, cross, dist, dot, len, mad, norm, scale, sub};
-use super::super::places::{Frame, Places};
-use super::super::terrain::{MOON, MOON_CENTER, R_M, Terrain};
+use super::super::places::Places;
+use super::super::stern::{Deck, Held};
+use super::super::terrain::Terrain;
 use super::Region;
 use super::data::VehicleDef;
 use super::roads::{Route, smooth_line};
@@ -29,7 +30,9 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::f64::consts::{PI, TAU};
 
+pub(crate) mod ground;
 mod manners;
+pub(crate) use ground::Near;
 use manners::Round;
 
 /// The debugger's starts of this part.
@@ -162,6 +165,12 @@ pub struct Car {
     pub hidden: bool,
     /// Charging at a post: the node that sells.
     pub charging: Option<String>,
+    /// Stored under the plate of its freight lift, out of the world.
+    pub stored: bool,
+    /// What carries it now: the bay of a ship, the riding room, a lift's plate.
+    pub held: Option<Held>,
+    /// Seconds without a move and without a foot on a pedal.
+    pub idle: f64,
     pub(crate) lag: f64,
     pub(crate) last_a: f64,
 }
@@ -326,6 +335,7 @@ impl Fleet {
                 }
             }
             c.locked = matches!(p.owner.as_str(), "garage" | "garrison" | "prison");
+            (c.stored, c.hidden) = (p.stored, p.stored);
             f.cars.push(c);
         }
         // The network's trucks wait out of the world until `net` sends them.
@@ -402,15 +412,6 @@ fn overlap(a: (P2, [P2; 2], P2), b: (P2, [P2; 2], P2)) -> Option<(P2, f64)> {
         }
     }
     best
-}
-
-/// What a vehicle can touch near it this tick.
-struct Near {
-    frame: Frame,
-    /// Floors: min x, min z, max x, max z, y.
-    floors: Vec<[f64; 5]>,
-    /// Boxes: min, max.
-    solids: Vec<(V3, V3)>,
 }
 
 /// What happened to a vehicle during a tick: damage points, where, why.
@@ -810,6 +811,10 @@ impl World {
             let step = c.lag;
             c.lag = 0.0;
             c.heat = (c.heat - step * 22.0).max(0.0);
+            // What carries it moves it (`World::fleet_carry`).
+            if c.held.is_some() {
+                continue;
+            }
             if c.go.is_some() && !(mine && self.region.fleet.player.is_some_and(|p| p.1 == 0)) {
                 self.fleet_follow(i, step, near || mine);
             } else {
@@ -839,100 +844,6 @@ impl World {
         }
     }
 
-    /// The floors and boxes round a point of the ground.
-    fn fleet_near(&self, p: V3, r: f64) -> Vec<Near> {
-        let mut out = Vec::new();
-        for (_, pl) in &self.places.list {
-            if dist(pl.frame.origin, p) > pl.radius.max(700.0) + 60.0 {
-                continue;
-            }
-            let l = pl.frame.to_local(p);
-            if l[1].abs() > 60.0 {
-                continue;
-            }
-            let hit = |a: [f64; 2], b: [f64; 2]| {
-                b[0] > l[0] - r && a[0] < l[0] + r && b[1] > l[2] - r && a[1] < l[2] + r
-            };
-            let mut floors = Vec::new();
-            for f in pl.floors.iter().filter(|f| hit(f.min, f.max)) {
-                floors.push([f.min[0], f.min[1], f.max[0], f.max[1], f.y]);
-            }
-            for pd in &pl.pads {
-                let (hx, hz) = (pd.size[0] * 0.5, pd.size[1] * 0.5);
-                let a = [pd.center[0] - hx, pd.center[2] - hz];
-                let b = [pd.center[0] + hx, pd.center[2] + hz];
-                if hit(a, b) {
-                    floors.push([a[0], a[1], b[0], b[1], pd.center[1]]);
-                }
-            }
-            let solids: Vec<(V3, V3)> = pl
-                .solids
-                .iter()
-                .filter(|s| {
-                    hit([s.min[0], s.min[2]], [s.max[0], s.max[2]])
-                        && s.min[1] < l[1] + 5.0
-                        && s.max[1] > l[1] - 2.0
-                })
-                .map(|s| (s.min, s.max))
-                .collect();
-            if !floors.is_empty() || !solids.is_empty() {
-                out.push(Near {
-                    frame: pl.frame.clone(),
-                    floors,
-                    solids,
-                });
-            }
-        }
-        // The stones of the ambush places (`squads.rs`).
-        if let Some((frame, solids)) = self.squads_solids(p, r) {
-            out.push(Near {
-                frame,
-                floors: Vec::new(),
-                solids,
-            });
-        }
-        out
-    }
-
-    /// The ground under a point: the moon's, or a floor or a low box above it.
-    fn ground_under(&self, near: &[Near], p: V3, rough: f64) -> V3 {
-        let up = norm(sub(p, MOON_CENTER));
-        let mut h = self.terrain.surface_height(MOON, up);
-        if rough > 0.0 {
-            // Small stones and ruts that the picture does not show, the hands do.
-            let q = scale(up, R_M);
-            let n = (q[0] * 1.9 + q[2] * 1.3).sin() * (q[2] * 2.3 - q[1] * 0.9).sin()
-                + 0.6 * (q[0] * 4.1 - q[2] * 3.7).sin();
-            h += rough * n;
-        }
-        let mut best = mad(MOON_CENTER, up, R_M + h);
-        let mut top = h;
-        for n in near {
-            let l = n.frame.to_local(p);
-            let mut put = |y: f64| {
-                if y <= l[1] + 0.12 {
-                    let g = n.frame.to_system([l[0], y, l[2]]);
-                    let hh = len(sub(g, MOON_CENTER)) - R_M;
-                    if hh > top {
-                        top = hh;
-                        best = g;
-                    }
-                }
-            };
-            for f in &n.floors {
-                if l[0] >= f[0] && l[0] <= f[2] && l[2] >= f[1] && l[2] <= f[3] {
-                    put(f[4]);
-                }
-            }
-            for (a, b) in &n.solids {
-                if l[0] >= a[0] && l[0] <= b[0] && l[2] >= a[2] && l[2] <= b[2] {
-                    put(b[1]);
-                }
-            }
-        }
-        best
-    }
-
     /// A vehicle on its springs, steered by hand (or standing).
     fn fleet_physics(&mut self, i: usize, dt: f64, mine: bool) {
         let Some(d) = self.fleet_def(i).cloned() else {
@@ -945,6 +856,7 @@ impl World {
             c.vel = [0.0; 3];
             c.w = [0.0; 3];
             c.v = 0.0;
+            c.idle += dt;
             c.braking = true;
             return;
         }
@@ -959,12 +871,15 @@ impl World {
         );
         let mut c = self.region.fleet.cars[i].clone();
         let near = self.fleet_near(c.pos, d.len + 14.0);
+        let sky = self.fleet_sky(c.pos);
+        let moon = matches!(sky, ground::Sky::Moon);
         let xz = self.region.geo.xz(c.pos);
-        c.on_road = self
-            .region
-            .roads
-            .nearest(xz[0], xz[1])
-            .is_some_and(|(k, _, s)| s.abs() < self.region.roads.list[k].width * 0.5 + 0.6)
+        c.on_road = !moon
+            || self
+                .region
+                .roads
+                .nearest(xz[0], xz[1])
+                .is_some_and(|(k, _, s)| s.abs() < self.region.roads.list[k].width * 0.5 + 0.6)
             || self.places.list.iter().any(|(_, p)| {
                 !(p.paved.is_empty() && p.lanes.is_empty())
                     && dist(p.frame.origin, c.pos) < 900.0
@@ -1002,11 +917,12 @@ impl World {
             * light.powf(0.25)
             * fast;
         let accel = d.accel * motor * limp * (1.0 + 0.4 * boost) * light.powf(0.7) * quick;
-        let mu = d.grip / (G + CLAMP) * if paved { 1.0 } else { 0.86 };
+        let (weight, clamp) = (sky.weight(), sky.clamp());
+        let mu = d.grip / (weight + clamp) * if paved { 1.0 } else { 0.86 };
         let rough = if paved { 0.0 } else { 0.020 };
         let nw = d.wheels.len() as f64;
         let (k, damp) = (m / nw * SPRING, m / nw * DAMP);
-        let e0 = (G + CLAMP) / SPRING;
+        let e0 = (weight + clamp) / SPRING;
         let com = [0.0, (d.hei * 0.34).max(0.5), 0.0];
         let wb = wheelbase(&d);
         let inertia = [
@@ -1019,7 +935,7 @@ impl World {
         let mut blows: Vec<Blow> = Vec::new();
         let mut knock: f64 = 0.0;
         for _ in 0..n {
-            let up0 = norm(sub(c.pos, MOON_CENTER));
+            let up0 = sky.up(c.pos);
             let v0 = c.speed();
             // Steering: slower and smaller the faster it goes.
             let safe = (wb * d.grip * 1.5 / (v0 * v0).max(1.0)).atan().max(0.03);
@@ -1034,7 +950,7 @@ impl World {
                 .iter()
                 .map(|w| {
                     let p = c.to_system([w[0], d.radius, w[1]]);
-                    (p, self.ground_under(&near, p, rough))
+                    (p, self.ground_under(&sky, &near, p, rough))
                 })
                 .collect();
             let nl = gr.len();
@@ -1054,8 +970,8 @@ impl World {
             // The clamp needs a surface: a car thrown up falls slowly.
             let contacts = c.wheels.iter().filter(|w| w.contact).count() as f64;
             c.hold += (contacts / nw - c.hold) * (h * 9.0).min(1.0);
-            let mut force = scale(up0, -G * m);
-            force = mad(force, nrm, -CLAMP * m * c.hold);
+            let mut force = scale(up0, -weight * m);
+            force = mad(force, nrm, -clamp * m * c.hold);
             let mut torque = [0.0; 3];
             let mut touch = 0;
             for (j, w) in d.wheels.iter().enumerate() {
@@ -1172,7 +1088,7 @@ impl World {
             c.q = Rot(c.q.0.integrate_local(c.w, h));
             c.pos = sub(cg, c.q.0.rotate(com));
             // Never under the ground.
-            let g = self.ground_under(&near, mad(c.pos, up0, 0.5), 0.0);
+            let g = self.ground_under(&sky, &near, mad(c.pos, up0, 0.5), 0.0);
             let below = dot(sub(g, c.pos), up0);
             if below > 0.30 {
                 c.pos = mad(c.pos, up0, below - 0.30);
@@ -1202,6 +1118,11 @@ impl World {
         }
         c.still = if v < 0.06 && len(c.w) < 0.03 && !driving {
             c.still + dt
+        } else {
+            0.0
+        };
+        c.idle = if v < 0.06 && inp.throttle == 0.0 {
+            c.idle + dt
         } else {
             0.0
         };
@@ -1291,11 +1212,6 @@ impl World {
                 };
                 boxes.push((o.pos, o.q.0, [od.wid * 0.5, od.len * 0.5], o.vel, soft));
             }
-        }
-        if self.ship.mode == super::super::flight::Mode::Landed && dist(self.ship.pos, c.pos) < 24.0
-        {
-            // The gear and the belly: a box of its feet.
-            boxes.push((self.ship.pos, self.ship.q, [3.9, 7.4], [0.0; 3], 1.0));
         }
         for (p, q, hb, vel, soft) in boxes {
             let (rx, fx, up) = (c.right(), c.fwd(), c.up());
@@ -1494,7 +1410,7 @@ impl World {
         };
         let sample = |x: f64, z: f64| -> f64 {
             let p = mad(add(base, flat.rotate([x, 0.0, z])), up0, 1.0);
-            geo.height_of(self.ground_under(&floors, p, 0.0))
+            geo.height_of(self.ground_under(&ground::Sky::Moon, &floors, p, 0.0))
         };
         let (hw, hl) = (d.wid * 0.42, wb * 0.5);
         let (h, pitch, roll) = if near {
@@ -1602,7 +1518,7 @@ impl World {
         if !mates && (!c.seats[seat].is_empty() || (c.go.is_some() && seat == 0)) {
             return Err("место занято".into());
         }
-        if len(c.vel) > 2.5 {
+        if c.held.is_none() && len(c.vel) > 2.5 {
             return Err("машина едет".into());
         }
         let mine = c.rented || c.owner == "player";
@@ -1672,7 +1588,7 @@ impl World {
         }
         let d = self.fleet_def(i).cloned().ok_or("нет такой машины")?;
         let c = &self.region.fleet.cars[i];
-        if len(c.vel) > 4.0 {
+        if c.held.is_none() && len(c.vel) > 4.0 {
             return Err("остановите машину".into());
         }
         let sd = d.seats.get(seat).cloned().unwrap_or_default();
@@ -1686,6 +1602,15 @@ impl World {
             [0.0, 0.0, l],
             [0.0, 0.0, -l],
         ];
+        // In the bay of a ship one steps out onto its deck.
+        if self.in_bay(i) {
+            let feet =
+                (self.bay_step(i, &tries)).ok_or("не открыть дверь: в трюме тесно, отъедьте")?;
+            let (id, up) = (c.id.clone(), self.ship.q.rotate([0.0, 1.0, 0.0]));
+            self.fleet_player_out();
+            self.fact("vehicle_leave", json!({"vehicle": id}));
+            return Ok(json!({"car": id, "feet": feet, "place": "ship", "up": up}));
+        }
         let out = tries.iter().find_map(|t| {
             let s = self.surface_under(c.to_system([t[0], t[1] + 1.0, t[2]]), 0.2);
             self.fleet_clear(i, mad(s.pos, s.up, 0.9), 0.4).then_some(s)
@@ -1694,7 +1619,7 @@ impl World {
         let id = c.id.clone();
         self.fleet_player_out();
         self.fact("vehicle_leave", json!({"vehicle": id}));
-        Ok(json!({"car": id, "feet": s.pos, "place": s.place}))
+        Ok(json!({"car": id, "feet": s.pos, "place": s.place, "up": s.up}))
     }
 
     /// The player is no longer in a vehicle (left it, died, was taken out).
@@ -1900,6 +1825,11 @@ impl World {
                     "lights": c.lights, "siren": c.siren, "charging": c.charging,
                     "auto": c.go.is_some(), "heat": c.heat, "x": xz[0], "z": xz[1], "v": c.v,
                     "mine": c.rented || c.owner == "player",
+                    "held": c.held.as_ref().map(|h| match h.by {
+                        Deck::Ship(_) => "ship",
+                        Deck::Room => "room",
+                        Deck::Plate => "plate",
+                    }),
                     "player": self.region.fleet.player.filter(|p| p.0 == i).map(|p| p.1),
                 })
             })
@@ -2064,6 +1994,7 @@ const SHOULDER: f64 = 1.0;
 #[cfg(test)]
 mod tests {
     use super::super::super::World;
+    use super::super::super::terrain::MOON_CENTER;
     use super::*;
 
     fn enter(w: &mut World, id: &str) -> usize {

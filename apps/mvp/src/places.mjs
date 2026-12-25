@@ -666,6 +666,7 @@ export function buildPlace(placeId, data) {
       const [pw, pd] = t.platform ?? [8, 6];
       const y = t.pos[1];
       const x0 = t.pos[0] - pw / 2, x1 = t.pos[0] + pw / 2, z0 = t.pos[2] - pd / 2, z1 = t.pos[2] + pd / 2;
+      if (!t.plate) { // a plate that really goes is drawn by what moves it (hangars/freight.mjs)
       batch.box('liftplate', std('liftplate', 0x6c737b, 0.55, 0.35), [x0, y - 0.3, z0], [x1, y + 0.01, z1]);
       // Hazard border round the plate.
       // (The four strips are one mesh: one draw.)
@@ -695,6 +696,7 @@ export function buildPlace(placeId, data) {
         colliders.push({type: 'box', min: [a, y, b], max: [c, y + 1.1, d], id: t.id + '_rail'});
       }
       for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) detailBatch.box('post', railMat, [x - 0.06, y, z - 0.06], [x + 0.06, y + 1.1, z + 0.06]);
+      }
       colliders.push({type: 'floor', min: [x0, z0], max: [x1, z1], y, id: t.id});
       // The control post with its screen, at the front-right corner, outside the plate.
       const side = [f[2], -f[0]];

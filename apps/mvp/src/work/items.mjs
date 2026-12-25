@@ -15,6 +15,8 @@ const BEAM_MIN = 1.6;
 const SNAP_R = 0.8;
 /** The cargo door's button, ship-local: on the stern beside the door, at eye height from the pad. */
 export const CARGO_BUTTON = [1.92, -1.95, 8.88];
+/** The same button inside the bay, for who has driven in. */
+export const CARGO_BUTTON_IN = [-2.0, -1.25, 8.67];
 
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 
@@ -144,7 +146,9 @@ export function createItems(W) {
     const side = new THREE.MeshStandardMaterial({color: 0x1d2024, roughness: 0.5});
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.03), [side, side, side, side, face, side]);
     m.position.set(...CARGO_BUTTON);
-    view.ship.group.add(m);
+    const inner = m.clone();
+    inner.position.set(...CARGO_BUTTON_IN); inner.rotation.y = Math.PI;
+    view.ship.group.add(m, inner);
   }
 
   // ---- the beam's state

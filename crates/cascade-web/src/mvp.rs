@@ -137,11 +137,20 @@
 //! After the hulls: the gate of the storey to the room, the walls of the room
 //! in the deep hangar, 0 shut to 1 open; the number of the own ship that lives;
 //! the room (ADR 0104): metres down, metres along the bridge, its door to the
-//! hall of the stairs; the crane's gripper, x, y, z, and how many crates it holds.
+//! hall of the stairs; the crane's gripper, x, y, z, and how many crates it holds;
+//! the freight lift (ADR 0105): how deep its plate is, metres, its rails and the
+//! leaves over it, 0 away to 1 there.
 //!
 //! Acts of the room, at a ship terminal, its panel or its door: `hangar_room
 //! {to: top|dock}`. Of the crane, at its stand (2.2 m): `crane_drive {v}` for
-//! half a second, `crane_grip`; `crane()` says what it holds.
+//! half a second, `crane_grip`; `crane()` says what it holds. Of the freight
+//! lift, at its terminal: `freight_call {car}`, `freight_store`; `freight()` says
+//! what it does and where the pilot's vehicles are.
+//!
+//! `stern(want)`: the cargo door of the ship and its ramp: 0 shut it, 1 open it,
+//! 2 and 3 the same at once (the debugger), −1 only look. Its four numbers: it is
+//! to be open, how far it is (0…1: the leaf, then the ramp), how deep the ramp's
+//! end lies under the deck, metres, how many vehicles the deck holds.
 //!
 //! ## The pilot's ships (ADR 0099, `mvp::hangars::{vault, own}`)
 //!
@@ -320,7 +329,7 @@ impl MvpWorld {
 
     /// Everything that moves in the rotating hangars; the layout is above.
     pub fn hangar_poses(&self) -> Vec<f64> {
-        self.0.hangar.poses()
+        self.0.hangar_poses()
     }
 
     /// The pilot's ships for the ship terminal: a few times a second while a
@@ -332,6 +341,21 @@ impl MvpWorld {
     /// The bridge crane of the deep hangar: what it holds and why it stands.
     pub fn crane(&self) -> String {
         self.0.crane_json().to_string()
+    }
+
+    /// The freight lift of the deep hangar and the pilot's vehicles.
+    pub fn freight(&self) -> String {
+        self.0.freight_json().to_string()
+    }
+
+    /// The cargo door of the ship and its ramp; the layout is above.
+    pub fn stern(&mut self, want: i32) -> Vec<f64> {
+        self.0.stern(want)
+    }
+
+    /// Why that door stands still, or nothing.
+    pub fn stern_why(&self) -> String {
+        self.0.stern_why().into()
     }
 
     /// Where the pilot's ships are; the layout is above.

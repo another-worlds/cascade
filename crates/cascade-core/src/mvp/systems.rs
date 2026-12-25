@@ -268,6 +268,7 @@ impl World {
         }
         self.systems.boosting =
             i.boost && len(i.thrust) > 0.05 && self.ship.mode == Mode::Flight && !i.brake;
+        self.stern_gate(&mut i);
         i
     }
 
@@ -285,6 +286,8 @@ impl World {
             })
             .map(|i| i.mass_g)
             .sum();
+        // A vehicle in the bay is a load as any other.
+        let cargo = cargo + (self.bay_kg() * 1000.0) as i64;
         let nav = self.ship.nav;
         let s = &mut self.systems;
         s.load_g = cargo;

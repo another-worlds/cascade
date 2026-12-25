@@ -20,6 +20,7 @@
 //! Decided by the agent, Лёша не смотрел: the numbers of the plan, the flush
 //! pallets, the lid over the open shaft, which freight boats get a hull.
 pub mod crane;
+pub mod freight;
 pub mod own;
 mod plan;
 mod player;
@@ -48,6 +49,8 @@ const H: f64 = 1.0 / HZ as f64;
 const NEVER: i64 = i64::MAX;
 /// The player's ship among the hulls.
 pub const PLAYER: usize = 0;
+/// How the disc of a lift turns a ship, rad/s.
+const TURN: plan::Pace = plan::Pace { v: 0.3, a: 0.12 };
 /// The numbers of one gate and one hull in [`Hangars::poses`].
 pub const GATE_LEN: usize = 12;
 pub const HULL_LEN: usize = 14;
@@ -268,6 +271,10 @@ pub struct Env {
     pub pilot: bool,
     /// A person is in the player's ship.
     pub aboard: bool,
+    /// Vehicles that nothing carries: the middle and half the length.
+    pub cars: Vec<(V3, f64)>,
+    /// The cargo door of the player's ship is not shut.
+    pub open: bool,
     pub boats: Vec<BoatNow>,
 }
 
@@ -789,13 +796,25 @@ impl Hangars {
                 let under = env.eyes.is_some_and(|e| {
                     self.on_platform(g, e) && e[1] < self.gates[g].lift.x && e[1] > low - 1.0
                 });
+                // A ship of the pilot turns on its way down, not on its way up:
+                // in the deep its stern and its ramp look into the hall (ADR 0105).
+                let own = self.gates[g].on.filter(|i| self.vault.own.contains(i));
+                let goal = match own {
+                    Some(i) if self.hulls[i].yaw == 0.0 => PI,
+                    _ => 0.0,
+                };
                 let gate = &mut self.gates[g];
                 gate.why = under.then_some("человек под подъёмником");
                 gate.lift.to(low, lift, !under);
+                gate.turn.to(goal, TURN, gate.lift.x > low + 1.0 && !under);
                 if gate.lift.x < deck - 9.0 {
                     gate.lid.to(1.0, lid, true);
                 }
                 if gate.lift.x == low && gate.lid.x == 1.0 {
+                    if let Some(i) = own {
+                        self.hulls[i].yaw = wrap(self.hulls[i].yaw + self.gates[g].turn.x);
+                        self.gates[g].turn = Drive::put(0.0);
+                    }
                     self.stage(g, Stage::Swap);
                 }
             }
@@ -822,8 +841,7 @@ impl Hangars {
                 } else {
                     PI
                 };
-                let turn = plan::Pace { v: 0.3, a: 0.12 };
-                gate.turn.to(goal, turn, gate.lift.x > low + 1.0);
+                gate.turn.to(goal, TURN, gate.lift.x > low + 1.0);
                 if gate.lift.x == deck && gate.turn.x == goal {
                     self.up_done(g, news);
                 }

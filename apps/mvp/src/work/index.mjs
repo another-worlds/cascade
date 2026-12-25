@@ -5,7 +5,7 @@
 // position (BODY-2) and logs it for the bot, and feeds the devices: the
 // visor's two lines, the MFDs and the wristband (BODY-3).
 import * as THREE from 'three';
-import {createItems, CARGO_BUTTON} from './items.mjs';
+import {createItems, CARGO_BUTTON, CARGO_BUTTON_IN} from './items.mjs';
 import {createTerminals, PLACE_SHORT} from './terminals.mjs';
 import {createMining} from './mining.mjs';
 import {createPirates} from './pirate.mjs';
@@ -139,7 +139,8 @@ export function createWork({core, game, view, devices}) {
     const toSys = (p) => add(S.pos, qrot(S.q, p));
     if (S.mode === MODE.landed) {
       cands.push({kind: 'hatch', p: toSys(HATCH), r: 0.45, reach: HAND});
-      cands.push({kind: 'cargo-door', p: toSys(CARGO_BUTTON), r: 0.22, reach: 2.2});
+      const within = g.frame === g.shipFrame && g.body.pos[2] < 8.8;
+      cands.push({kind: 'cargo-door', p: toSys(within ? CARGO_BUTTON_IN : CARGO_BUTTON), r: 0.22, reach: 2.2});
     }
     for (const b of benches) {
       const craft = (W.st.jobs?.bench ?? []).find((c) => c.place === b.place && !c.done);
@@ -203,7 +204,7 @@ export function createWork({core, game, view, devices}) {
       if (terminals.focus) { if (code === 'Mouse0') W.lmbUsed = true; return terminals.press(); }
       const tg = gaze();
       if (!tg || code !== 'KeyE') return false;
-      if (tg.kind === 'cargo-door') { g.cargoDoor = g.cargoDoor > 0.5 ? 0 : 1; W.toast(g.cargoDoor ? 'Грузовая дверь открыта' : 'Грузовая дверь закрыта'); return true; }
+      if (tg.kind === 'cargo-door') { g.cargoDoor = g.cargoDoor > 0.5 ? 0 : 1; W.toast(g.cargoDoor ? 'Грузовая дверь: рампа выходит' : 'Грузовая дверь закрывается'); return true; }
       if (tg.kind === 'hatch') {
         const a = hatchAction();
         if (!a.hold) { a.run(); return true; }
@@ -248,8 +249,6 @@ export function createWork({core, game, view, devices}) {
     if (g.t - (W.qtT ?? -1) > 0.25) { W.qtLog = JSON.parse(core.log()); W.qtT = g.t; }
     takeFacts();
     const S = game.ship;
-    // The cargo door closes itself when the ship lifts off.
-    if (S.mode !== MODE.landed && g.cargoDoor > 0) g.cargoDoor = 0;
     if (!g.seated && W.tool !== 'beam' && items.held.id) items.release();
     items.step(dt);
     terminals.step(dt);
@@ -304,7 +303,7 @@ export function createWork({core, game, view, devices}) {
     }
     // The ship shows its cells and its cargo door.
     const cells = [0, 1, 2, 3, 4, 5].map((i) => (W.st.items ?? []).some((it) => it.loc?.at === 'cell' && it.loc.cell === i));
-    view.ship.set({cells, cargoDoor: g.cargoDoor}, dt);
+    view.ship.set({cells}, dt);
   }
 
   // ---- devices

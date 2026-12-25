@@ -32,6 +32,7 @@ export function createGround(R) {
       o.computeBoundingSphere();
     }
   }
+  const anywhere = []; // of them those that hold off the moon too: in the ship's bay, in the hangars under the port
   const dynamic = []; // functions (x0, z0, x1, z1, frame) → colliders: vehicles, things, rocks
   const onMoon = (p) => dist(p, MOON_C) < R_M + 6000;
 
@@ -80,7 +81,9 @@ export function createGround(R) {
   return {
     lay, placeAt, near, onMoon,
     /** Things that move give their boxes in the frame that asks. */
-    addColliders(fn) { dynamic.push(fn); },
+    addColliders(fn, everywhere = false) { dynamic.push(fn); if (everywhere) anywhere.push(fn); },
+    /** The boxes of vehicles in a frame that is no place of the moon. */
+    around(x0, z0, x1, z1, f) { const out = []; for (const fn of anywhere) { const c = fn(x0, z0, x1, z1, f); if (c?.length) out.push(...c); } return out; },
     /** The frame the body should stand in at its system position (feet), or null to stay. */
     want(feet) {
       if (!onMoon(feet)) return null;

@@ -34,6 +34,7 @@ pub mod places;
 pub mod quantum;
 pub mod region;
 pub mod rocks;
+pub mod stern;
 pub mod systems;
 pub mod terrain;
 
@@ -98,6 +99,10 @@ pub struct World {
     pub lanes: lanes::Lanes,
     /// The rotating hangars of the port (ADR 0098).
     pub hangar: hangars::Hangars,
+    /// The cargo door of the ship and its ramp (ADR 0105).
+    pub stern: stern::Stern,
+    /// The plate of the freight lift in the deep hangar.
+    pub freight: hangars::freight::Freight,
     /// The pilot's ships that stand, by their numbers; none for the one that
     /// lives in `ship` (ADR 0099).
     pub moored: Vec<Option<hangars::own::Moored>>,
@@ -159,6 +164,8 @@ impl World {
             region,
             lanes,
             moored: hangars::own::first(&hangar, &places),
+            stern: stern::Stern::default(),
+            freight: hangars::freight::Freight::default(),
             hangar,
             t: 0.0,
             real: 0.0,

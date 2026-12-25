@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import {createBody, stepBody, eyeOf, BODY} from '../body.mjs';
 import {EYE, GEAR_Y} from '../ship.mjs';
+
+const RAMP_TOP = -2.5; // the main deck, where the ramp begins
 import {readShip, makeFrame, placeFrames, placeOrder, MODE} from './frames.mjs';
 import {add, sub, mad, norm, len, dist, dot, clamp, qrot, qunrot, qmul, qYawPitch, lookDir, yawPitchOf, angle, D2R, lerp} from './math.mjs';
 import {shipPage, routePage, fmtDist, fmtTime} from '../devices.mjs';
@@ -23,7 +25,10 @@ export function createGame({core, places, view, devices, settings, params}) {
   let S = readShip(core.ship());
   const shipFrame = makeFrame('ship', 'ship', S.pos.slice(), S.q.slice(), {
     name: 'Судно', gravity: 9.81,
-    colliders() { return ship.activeColliders(); },
+    colliders(x0, z0, x1, z1) {
+      const own = ship.activeColliders(), more = extras.region?.ground?.around?.(x0, z0, x1, z1, this); // a vehicle in the bay
+      return more?.length ? own.concat(more) : own;
+    },
     ground: null,
   });
 
@@ -53,6 +58,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     toast: null, // {a, b, until}
     hintUntil: 1e9, movedSinceStart: 0,
     marked: null,
+    cargoDoor: 0, stern: {want: 0, x: 0, drop: 1, held: 0, why: ''},
     // Riding, sitting, lying: the eyes at a point of the frame, {kind, eye, q} (region/).
     pose: null,
   };
@@ -134,10 +140,15 @@ export function createGame({core, places, view, devices, settings, params}) {
     return Math.abs(p[0]) <= ZONE.x + m && p[1] >= ZONE.y0 - m && p[1] <= ZONE.y1 + m && p[2] >= ZONE.z0 - m && p[2] <= ZONE.z1 + m;
   }
 
+  /** On the ramp of the open cargo door one is in the ship's frame already. */
+  const onRamp = (p, m = 0) => g.stern.x > 0.99 && Math.abs(p[0]) < 1.5 + m && p[2] > 8.6 - m && p[2] < 12.3 + m && p[1] > RAMP_TOP - g.stern.drop - 0.3 - m && p[1] < RAMP_TOP + 0.6;
+  const aboard = (p, m = 0) => inZone(p, m) || onRamp(p, m);
+
   function updateFrames() {
     shipFrame.origin = S.pos.slice();
     shipFrame.q = S.q.slice();
-    shipFrame.ground = S.mode === MODE.landed ? () => GEAR_Y : null;
+    // Behind the legs the ground is where the ramp ends: the floor of the riding room lies lower than the pallet.
+    shipFrame.ground = S.mode === MODE.landed ? (x, z) => (z > 9.35 && g.stern.x > 0.5 ? RAMP_TOP - g.stern.drop : GEAR_Y) : null;
     for (const f of Object.values(frames)) f.extra = [];
     const lp = landedPlaceId();
     if (lp && frames[lp] && g.frame === frames[lp] && dist(g.frame.toSys(body.pos), S.pos) < 60) frames[lp].extra = shipCollidersIn(frames[lp]);
@@ -151,11 +162,11 @@ export function createGame({core, places, view, devices, settings, params}) {
     if (extras.tram?.cross()) return;
     if (g.frame !== shipFrame) {
       const feet = g.frame.toSys(body.pos);
-      if (S.mode === MODE.landed && inZone(shipLocal(feet))) { switchFrame(shipFrame); return; }
+      if (S.mode === MODE.landed && aboard(shipLocal(feet))) { switchFrame(shipFrame); return; }
       const to = extras.region?.ground.want(feet);
       if (to) switchFrame(to);
     } else {
-      if (S.mode !== MODE.landed || inZone(body.pos, 0.25)) return;
+      if (S.mode !== MODE.landed || aboard(body.pos, 0.25)) return;
       const lp = landedPlaceId();
       if (lp && frames[lp]) { switchFrame(frames[lp]); return; }
       // Landed on the open ground of the moon: out onto it.
@@ -323,6 +334,14 @@ export function createGame({core, places, view, devices, settings, params}) {
     f[4] = g.rateCmd[1];
   }
 
+  // ---- the cargo door and its ramp: the core moves them (mvp/stern.rs), the page says what is wanted (g.cargoDoor)
+  function stepStern(now = false) {
+    const want = g.cargoDoor > 0.5 ? 1 : 0, a = core.stern(now ? 2 + want : want !== g.stern.want ? want : -1), was = g.stern.why;
+    g.stern = {want: a[0], x: a[1], drop: a[2], held: a[3], why: a[1] > 0 && a[1] < 1 || a[0] < a[1] ? core.stern_why() : ''};
+    g.cargoDoor = a[0]; // the core may shut it by itself: the pilot pulls up, the pallet goes
+    if (g.stern.why && g.stern.why !== was) toast('Рампа не поднимается', g.stern.why, 5);
+  }
+
   // ---- the frame step
   function step(dt, ext = {}) {
     dt = Math.min(0.1, Math.max(0, dt));
@@ -361,6 +380,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     extras.region?.before(dt);
     core.step(g.flight, dt);
     S = g.S = readShip(core.ship());
+    stepStern();
     if (g.settle) S.pos = mad(S.pos, qrot(S.q, [0, 1, 0]), -g.settle); // the legs give at the touch (cockpit/controls.mjs)
     // Refused input after a quantum exit: the core moves to flight at once.
     if (prevMode === MODE.travel && S.mode !== MODE.travel) {
@@ -404,7 +424,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     }
     const thrustMain = Math.max(0, -g.flight[2]) * (S.mode === MODE.flight || S.mode === MODE.spool || S.mode === MODE.calib ? 1 : 0);
     const vtol = S.mode === MODE.landed ? 0 : clamp(0.35 + 0.65 * Math.max(0, g.flight[1]), 0, 1) * (S.altitude < 3000 ? 1 : 0.3);
-    ship.set({stair: g.stairTarget, gear: g.gearTarget, cargoDoor: g.cargoDoor ?? 0, bayDoor: 1, thrust: {main: thrustMain, vtol}, landingLights: g.gearTarget > 0.5 && S.mode !== MODE.landed ? 1 : 0.2, interiorLights: 1}, dt);
+    ship.set({stair: g.stairTarget, gear: g.gearTarget, cargoDoor: g.stern.x, drop: g.stern.drop, bayDoor: 1, thrust: {main: thrustMain, vtol}, landingLights: g.gearTarget > 0.5 && S.mode !== MODE.landed ? 1 : 0.2, interiorLights: 1}, dt);
 
     // Checks: BODY-1 (camera = eyes) and WORLD-2 (no teleport).
     const eye = eyeWorld();
@@ -623,6 +643,8 @@ export function createGame({core, places, view, devices, settings, params}) {
   const api = {
     g, step, camera, look, act, sit, stand, engage, cancel, selectDest, selectById, mark, toast, loadDests, updateDevices,
     eyeWorld, eyeLocal, shipLocal, switchFrame, gazeTarget, heightOverLanding, frameUp,
+    /** Debug: the cargo door with its ramp open or shut at once. */
+    setStern(open) { g.cargoDoor = open ? 1 : 0; stepStern(true); ship.set({cargoDoor: g.stern.x, drop: g.stern.drop}); },
     get ship() { return S; },
     get frame() { return g.frame; },
     toggleQt() {

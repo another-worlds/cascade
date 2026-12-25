@@ -26,6 +26,7 @@ import {addKit, buildKit, kitRooms} from '../kit.mjs';
 import {painter} from '../cockpit/geo.mjs';
 import {canvasTexture} from '../places.mjs';
 import {createLift} from './lift.mjs';
+import {HOLE, createFreight} from './freight.mjs';
 
 addKit('well', [wellParts, wellLight, wellHead]);
 addKit('deep', [deepParts, deepLight, deepHead]);
@@ -122,7 +123,7 @@ export function buildDeep(group, anchors, signs, buildRails) {
   // ---- the hall
   const hall = new THREE.Group();
   hall.name = 'deep:hall'; hall.userData.keep = true; root.add(hall);
-  const kit = buildKit('deep', hall, {at: [0, FD, 0], sun: 0});
+  const kit = buildKit('deep', hall, {at: [0, FD, 0], sun: 0, hole: HOLE}), freight = createFreight({root: hall});
   signs(kit.signs.map((s) => ({...s})), FD, hall);
   anchors.kits.push(kit);
   const rails = buildRails('deep:rails', [[DEEP.bay[0] - 0.2, DEEP.bay[1] - 0.2, DEEP.bay[2] + 0.2, DEEP.bay[1] - 0.2], [DEEP.bay[0] - 0.2, DEEP.bay[1] - 0.2, DEEP.bay[0] - 0.2, -38], [DEEP.bay[2] + 0.2, DEEP.bay[1] - 0.2, DEEP.bay[2] + 0.2, -38]], [0, FD, 0]);
@@ -275,7 +276,8 @@ export function buildDeep(group, anchors, signs, buildRails) {
       D.push({type: 'box', min: [a, FD - DEEP.pit, d], max: [c, FD + 12, d + 0.3], id: 'bay_mouth'});
     }
     lift.colliders(D, wall, floor, p);
+    freight.colliders(wall, p);
   }
   set({}, 0);
-  return {root, hall, shaft, kit, lift, st, set, see, at, inside, gone, colliders, panel, tiers, machine: M};
+  return {root, hall, shaft, kit, lift, freight, st, set, see, at, inside, gone, colliders, panel, tiers, machine: M};
 }

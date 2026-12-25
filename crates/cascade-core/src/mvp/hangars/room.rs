@@ -139,9 +139,23 @@ impl Hangars {
         self.eyes_in(env, self.room_at(1.0))
             .is_some_and(|e| e[0].abs() < w && e[1].abs() < l)
     }
-    /// A person where a wall or a gate of the room comes down.
+    /// A person or a vehicle where a wall or a gate of the room comes down.
     fn on_edge(&self, env: &Env) -> bool {
         let [w, l] = self.plan.private.room.half;
+        let (at, x) = (self.room_at(1.0), self.mid(self.stand()));
+        let car = env.cars.iter().any(|(c, r)| {
+            let (dx, dz) = (
+                (c[0] - at[0] - x[0]).abs() - w,
+                (c[2] - at[2] - x[1]).abs() - l,
+            );
+            (c[1] - at[1] - self.plan.floor).abs() < 3.0
+                && dx < *r
+                && dz < *r
+                && (dx > -r || dz > -r)
+        });
+        if car {
+            return true;
+        }
         self.eyes_in(env, self.room_at(1.0)).is_some_and(|e| {
             let (dx, dz) = (e[0].abs() - w, e[1].abs() - l);
             dx < 0.6 && dz < 0.6 && (dx > -0.6 || dz > -0.6)
@@ -217,13 +231,13 @@ impl Hangars {
         let shut = self.vault.front.x == 0.0 && self.room.side.x == 0.0 && self.vault.back.x == 0.0;
         if (up && top) || (!up && docked) {
             if edge && !shut && (up != top || !up && !docked) {
-                self.room.why = Some("человек в дверях платформы");
+                self.room.why = Some("человек или машина в дверях платформы");
             }
             return;
         }
         if !shut {
             if edge {
-                self.room.why = Some("человек в дверях платформы");
+                self.room.why = Some("человек или машина в дверях платформы");
             }
             return;
         }

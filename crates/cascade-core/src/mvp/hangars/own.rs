@@ -116,6 +116,8 @@ impl World {
             laser: std::mem::replace(&mut self.laser, new.laser),
         };
         self.moored[from] = Some(old);
+        // Every ship stands there with its cargo door shut.
+        self.stern = super::super::stern::Stern::default();
         // A ship of the storey stands where its hull is now.
         if pose != Pose::default() {
             let (p, q) = (frame.to_system(pose.pos), pose.q());

@@ -202,6 +202,8 @@ pub struct ParkedDef {
     pub spot: String,
     pub owner: String,
     pub livery: String,
+    /// It waits under a freight lift until it is called.
+    pub stored: bool,
 }
 
 /// A kind of hand-size thing.

@@ -785,7 +785,7 @@ impl World {
             })
             .collect();
         for (cell, local) in CELLS.iter().enumerate() {
-            if busy.contains(&cell) {
+            if busy.contains(&cell) || self.cell_under_car(cell) {
                 continue;
             }
             if dist(self.ship.to_system(*local), pos) <= CELL_SNAP_M && square(rot) {
@@ -1047,6 +1047,9 @@ impl World {
             }
             if matches!(it.kind, ItemKind::Batch) {
                 return Err("партии добычи идут только в переработку".into());
+            }
+            if let Some(why) = self.freight_busy(&term.id) {
+                return Err(why.into());
             }
             let spots = self.lift_spots(&place, &term);
             let spot = *spots.first().ok_or("платформа лифта занята")?;

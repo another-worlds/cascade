@@ -138,6 +138,7 @@ impl Hangars {
                 until: NEVER,
                 at: At::Stow,
                 cell: Some(berth),
+                yaw: PI,
                 ..Hull::default()
             });
         }
@@ -154,7 +155,7 @@ impl Hangars {
             }
             self.cells[b] = Some(j);
             let h = &mut self.hulls[j];
-            (h.at, h.cell, h.legs, h.yaw) = (At::Stow, Some(b), Vec::new(), 0.0);
+            (h.at, h.cell, h.legs, h.yaw) = (At::Stow, Some(b), Vec::new(), PI);
         }
         if let Some(g) = (0..self.gates.len()).max_by_key(|g| self.gates[*g].store) {
             self.gates[g].store -= 1;
@@ -162,7 +163,8 @@ impl Hangars {
         self.cells[stand] = Some(PLAYER);
         let h = &mut self.hulls[PLAYER];
         (h.at, h.cell, h.legs) = (At::Box, Some(stand), Vec::new());
-        (h.yaw, h.off, h.until) = (0.0, [0.0; 3], NEVER);
+        // The stern to the hall, as the lift turned it.
+        (h.yaw, h.off, h.until) = (PI, [0.0; 3], NEVER);
         self.dock();
     }
 
@@ -246,6 +248,14 @@ impl Hangars {
             Some("в судне человек: выйдите из него")
         } else if on {
             Some("человек на паллете: сойдите с неё")
+        } else if env.cars.iter().any(|(c, r)| {
+            (c[1] - p[1]).abs() < 8.0
+                && (c[0] - p[0]).abs() < b.w * 0.5 + r
+                && (c[2] - p[2]).abs() < b.l * 0.5 + r
+        }) {
+            Some("машина у паллеты: загоните её в трюм или отгоните")
+        } else if env.open {
+            Some("грузовая дверь ещё открыта")
         } else {
             None
         }
@@ -270,7 +280,11 @@ impl Hangars {
         let open = self.vault.back.x == 1.0;
         let rolls = (self.vault.own.iter()).any(|i| self.hulls[*i].at == At::Roll);
         if rolls && self.halted_own() {
-            self.vault.why = Some("человек на пути паллеты");
+            self.vault.why = Some(if env.cars.is_empty() {
+                "человек на пути паллеты"
+            } else {
+                "человек или машина на пути паллеты"
+            });
         }
         // The ship that lives goes into the store.
         if o.goal == Goal::Store || !lives {

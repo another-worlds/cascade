@@ -379,6 +379,8 @@ impl World {
             on_gate,
             pilot: person.mode == 1,
             aboard: !on_foot,
+            cars: self.cars_about(),
+            open: self.stern.x > 0.0,
             boats: Vec::new(),
         }
     }
@@ -537,7 +539,10 @@ impl World {
     /// `hangar_info`, `hangar_request`, `hangar_cancel`, `hangar_call`,
     /// `hangar_down`, `hangar_order`, `hangar_stop`; `None` for other kinds.
     pub(crate) fn hangar_act(&mut self, kind: &str, a: &Value) -> Option<Res<Value>> {
-        if !kind.starts_with("hangar_") && !kind.starts_with("crane_") {
+        if !["hangar_", "crane_", "freight_"]
+            .iter()
+            .any(|p| kind.starts_with(p))
+        {
             return None;
         }
         if !self.hangar.on {
@@ -554,6 +559,8 @@ impl World {
             "hangar_room" => self.own_room(a),
             "crane_drive" => self.crane_drive(a),
             "crane_grip" => self.crane_grip(a),
+            "freight_call" => self.freight_call(a),
+            "freight_store" => self.freight_store(a),
             _ => Err(format!("нет действия {kind}")),
         })
     }

@@ -77,6 +77,9 @@ impl World {
             if home && a["crates"] == true {
                 self.debug_lift_crates();
             }
+            if let Some(at) = a["car"].as_str() {
+                self.debug_own_car(at);
+            }
             json!({"place": place, "pad": pad, "home": home})
         } else if let Some(pos) = v3(&a["pos"]) {
             let fwd = v3(&a["forward"]).unwrap_or([0.0, 0.0, -1.0]);
