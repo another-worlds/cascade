@@ -51,7 +51,7 @@ impl Guest {
     /// How far the loader is with the next crate, 0…1; `None`: it does not
     /// stand in a dock, or it is empty.
     pub fn crate_k(&self) -> Option<f64> {
-        (self.stage == Stage::Stand && !self.done).then(|| 1.0 - self.left / CRATE_S)
+        (self.stage == Stage::Stand && !self.done).then_some(1.0 - self.left / CRATE_S)
     }
 }
 
