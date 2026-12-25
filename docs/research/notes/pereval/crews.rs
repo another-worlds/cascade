@@ -2,6 +2,23 @@
 #[derive(Clone, Copy, PartialEq)]
 enum Rule { Fifo, Urgent, Short }
 
+/// Where a crew is: at its bench or at the sides of the truck in a dock.
+#[derive(Clone, Copy, PartialEq)]
+enum Spot { Home, Dock(usize) }
+/// Seconds from standing at the truck to the first crate moving.
+const SETTLE: f64 = 4.0;
+/// Metres on foot (docs/design/pereval/plan.json): from the side of the truck at z 24.55 to the walk before the noses at z 33.7, along it, and up again. A crew that has been free long enough stands at its bench (z 29.75) already.
+fn way(crews: usize, c: usize, from: Spot, idle: f64, v: f64, to: usize) -> f64 {
+    let x = |d: usize| -31.5 + 9.0 * d as f64;
+    let home = match crews { 1 => 0.0, 2 => [-18.0, 18.0][c], 3 => [-27.0, 0.0, 27.0][c], _ => -27.0 + 18.0 * (c % 4) as f64 };
+    let bench = |t: usize| 3.95 + (x(t) - home).abs() + 9.15;
+    match from {
+        Spot::Dock(d) if d == to => 0.0,
+        Spot::Dock(d) if idle * v < bench(d) => 18.3 + (x(d) - x(to)).abs(),
+        _ => bench(to),
+    }
+}
+
 /// Runs the network for `hours` with `crews` crews at the hub; a crew takes one truck at a time, `lead` seconds to come, `crate_s` a crate.
 fn crews(crews: usize, crate_s: f64, lead: f64, rule: Rule, hours: f64, verbose: bool) { count(0, crews, crate_s, lead, rule, hours, Some(verbose)); }
 
@@ -17,9 +34,14 @@ fn count(day: usize, crews: usize, crate_s: f64, lead: f64, rule: Rule, hours: f
     let mut serving = vec![false; nt];
     let mut order: Vec<usize> = vec![];
     let mut free = vec![0.0f64; crews]; // when each crew is free again
+    let mut free_at = vec![0.0f64; crews];
     let mut mine = vec![usize::MAX; nt];
     let (mut waits, mut visits, mut busy) = (Vec::<f64>::new(), 0usize, 0.0f64);
     let mut most = 0usize;
+    // the real yard: which dock a truck stands in, where every crew is (plan.json), walked at -lead metres a second
+    let mut dock = vec![usize::MAX; nt];
+    let mut pos = vec![Spot::Home; crews];
+    let mut walked = Vec::<f64>::new();
     let warm = 3600.0 + day as f64 * 86400.0;
     let total = warm + hours * 3600.0;
     let mut dry = vec![0.0f64; n.nodes.len()];
@@ -40,7 +62,12 @@ fn count(day: usize, crews: usize, crate_s: f64, lead: f64, rule: Rule, hours: f
         for k in 0..nt {
             let t = &n.trucks[k];
             let comes = matches!(t.phase, Phase::ToLoad | Phase::ToDrop) && t.goal == hub && t.left <= dt;
+            if dock[k] != usize::MAX && matches!(t.phase, Phase::ToLoad | Phase::ToDrop | Phase::ToRest) && t.goal != hub { dock[k] = usize::MAX; }
             if comes && !serving[k] && since[k] < 0.0 {
+                if dock[k] == usize::MAX {
+                    let open: Vec<usize> = (0..8).filter(|d| !dock.contains(d)).collect();
+                    if !open.is_empty() { dock[k] = open[(k * 5 + t.trips as usize * 3) % open.len()]; }
+                }
                 since[k] = now;
                 order.push(k);
                 if on { visits += 1; }
@@ -48,7 +75,7 @@ fn count(day: usize, crews: usize, crate_s: f64, lead: f64, rule: Rule, hours: f
             if since[k] >= 0.0 && !serving[k] { n.trucks[k].left = 1e9; }
         }
         // crews
-        while let Some(c) = free.iter().position(|f| *f <= now) {
+        while let Some(mut c) = free.iter().position(|f| *f <= now) {
             if order.is_empty() { break; }
             let i = match rule {
                 Rule::Fifo => 0,
@@ -70,10 +97,18 @@ fn count(day: usize, crews: usize, crate_s: f64, lead: f64, rule: Rule, hours: f
             if on { waits.push(now - since[k]); }
             let h = n.trucks[k].haul.unwrap();
             serving[k] = true;
+            n.crate_s = crate_s;
+            n.trucks[k].left = if lead >= 0.0 { lead } else {
+                let to = dock[k].min(7);
+                let far = |c: usize| way(crews, c, pos[c], now - free_at[c], -lead, to);
+                c = (0..crews).filter(|c| free[*c] <= now).min_by(|a, b| far(*a).total_cmp(&far(*b))).unwrap();
+                let m = far(c);
+                pos[c] = Spot::Dock(to);
+                if on { walked.push(m); }
+                m / -lead + SETTLE
+            };
             mine[k] = c;
             free[c] = f64::INFINITY;
-            n.crate_s = crate_s;
-            n.trucks[k].left = lead;
             let _ = h;
         }
         n.crate_s = crate_s;
@@ -91,7 +126,7 @@ fn count(day: usize, crews: usize, crate_s: f64, lead: f64, rule: Rule, hours: f
         for k in 0..nt {
             let t = &n.trucks[k];
             let done = serving[k] && t.at == hub && matches!(was[k], Phase::Load | Phase::Unload) && !matches!(t.phase, Phase::Load | Phase::Unload);
-            if done { serving[k] = false; since[k] = -1.0; free[mine[k]] = now; mine[k] = usize::MAX; }
+            if done { serving[k] = false; since[k] = -1.0; free[mine[k]] = now; free_at[mine[k]] = now; mine[k] = usize::MAX; }
         }
         if on { let tr1: u32 = n.trucks.iter().map(|t| t.trips).sum(); trips += (tr1 - tr0) as usize; }
         if on {
@@ -118,7 +153,7 @@ fn count(day: usize, crews: usize, crate_s: f64, lead: f64, rule: Rule, hours: f
     }
     let mean = waits.iter().sum::<f64>() / waits.len().max(1) as f64;
     let id = |s: &str| n.nodes.iter().position(|x| x.id == s).map_or(0.0, |i| low[i] / span * 100.0);
-    vec![(1.0 - hist[0] / span) * 100.0, busy / span / crews as f64 * 100.0, waits.iter().filter(|x| **x > 1.0).count() as f64 / waits.len().max(1) as f64 * 100.0, mean, p(0.95), p(1.0), trips as f64 / hours, visits as f64 / hours, id("settlement"), id("camp")]
+    vec![(1.0 - hist[0] / span) * 100.0, busy / span / crews as f64 * 100.0, waits.iter().filter(|x| **x > 1.0).count() as f64 / waits.len().max(1) as f64 * 100.0, mean, p(0.95), p(1.0), trips as f64 / hours, visits as f64 / hours, id("settlement"), id("camp"), walked.iter().sum::<f64>() / walked.len().max(1) as f64]
 }
 
 /// Runs the network for `hours` with `crews` crews at the hub; a crew takes one truck at a time, `lead` seconds to come, `crate_s` a crate.
@@ -136,9 +171,12 @@ fn away(crews: usize, crate_s: f64, lead: f64, rule: Rule, start: f64, gone: Opt
     let mut serving = vec![false; nt];
     let mut order: Vec<usize> = vec![];
     let mut free = vec![0.0f64; crews]; // when each crew is free again
+    let mut free_at = vec![0.0f64; crews];
     let mut mine = vec![usize::MAX; nt];
     let (mut waits, mut visits, mut busy) = (Vec::<f64>::new(), 0usize, 0.0f64);
     let mut most = 0usize;
+    let mut dock = vec![usize::MAX; nt];
+    let mut pos = vec![Spot::Home; crews];
     let warm = start;
     let total = start + marks[marks.len() - 1] + 1.0;
     let hours = (total - warm) / 3600.0; let verbose = false; let mut mi = 0;
@@ -160,7 +198,12 @@ fn away(crews: usize, crate_s: f64, lead: f64, rule: Rule, start: f64, gone: Opt
         for k in 0..nt {
             let t = &n.trucks[k];
             let comes = matches!(t.phase, Phase::ToLoad | Phase::ToDrop) && t.goal == hub && t.left <= dt;
+            if dock[k] != usize::MAX && matches!(t.phase, Phase::ToLoad | Phase::ToDrop | Phase::ToRest) && t.goal != hub { dock[k] = usize::MAX; }
             if comes && !serving[k] && since[k] < 0.0 {
+                if dock[k] == usize::MAX {
+                    let open: Vec<usize> = (0..8).filter(|d| !dock.contains(d)).collect();
+                    if !open.is_empty() { dock[k] = open[(k * 5 + t.trips as usize * 3) % open.len()]; }
+                }
                 since[k] = now;
                 order.push(k);
                 if on { visits += 1; }
@@ -168,7 +211,9 @@ fn away(crews: usize, crate_s: f64, lead: f64, rule: Rule, start: f64, gone: Opt
             if since[k] >= 0.0 && !serving[k] { n.trucks[k].left = 1e9; }
         }
         // crews
-        while let Some(c) = free.iter().enumerate().position(|(i, f)| *f <= now && !(i == crews - 1 && gone.is_some_and(|(a, b)| now >= warm + a && now < warm + b))) {
+        let gone_now = gone.is_some_and(|(a, b)| now >= warm + a && now < warm + b);
+        if gone_now { pos[crews - 1] = Spot::Home; }
+        while let Some(mut c) = free.iter().enumerate().position(|(i, f)| *f <= now && !(i == crews - 1 && gone_now)) {
             if order.is_empty() { break; }
             // the order of service changes only when the crew leaves: before that every run is one and the same history
             let i = match if on { rule } else { Rule::Fifo } {
@@ -191,10 +236,17 @@ fn away(crews: usize, crate_s: f64, lead: f64, rule: Rule, start: f64, gone: Opt
             if on { waits.push(now - since[k]); }
             let h = n.trucks[k].haul.unwrap();
             serving[k] = true;
+            n.crate_s = crate_s;
+            n.trucks[k].left = if lead >= 0.0 { lead } else {
+                let to = dock[k].min(7);
+                let far = |c: usize| way(crews, c, pos[c], now - free_at[c], -lead, to);
+                c = (0..crews).filter(|c| free[*c] <= now && !(*c == crews - 1 && gone_now)).min_by(|a, b| far(*a).total_cmp(&far(*b))).unwrap();
+                let m = far(c);
+                pos[c] = Spot::Dock(to);
+                m / -lead + SETTLE
+            };
             mine[k] = c;
             free[c] = f64::INFINITY;
-            n.crate_s = crate_s;
-            n.trucks[k].left = lead;
             let _ = h;
         }
         n.crate_s = crate_s;
@@ -212,7 +264,7 @@ fn away(crews: usize, crate_s: f64, lead: f64, rule: Rule, start: f64, gone: Opt
         for k in 0..nt {
             let t = &n.trucks[k];
             let done = serving[k] && t.at == hub && matches!(was[k], Phase::Load | Phase::Unload) && !matches!(t.phase, Phase::Load | Phase::Unload);
-            if done { serving[k] = false; since[k] = -1.0; free[mine[k]] = now; mine[k] = usize::MAX; }
+            if done { serving[k] = false; since[k] = -1.0; free[mine[k]] = now; free_at[mine[k]] = now; mine[k] = usize::MAX; }
         }
         if on { let tr1: u32 = n.trucks.iter().map(|t| t.trips).sum(); trips += (tr1 - tr0) as usize; }
         if on {
@@ -265,10 +317,10 @@ fn a_crew_is_lent() {
         // 192 starts, one every hour of eight days in a row, on ten threads
         let next = std::sync::atomic::AtomicUsize::new(0);
         let got = std::sync::Mutex::new(vec![]);
-        std::thread::scope(|sc| { for _ in 0..10 { sc.spawn(|| loop {
+        std::thread::scope(|sc| { for _ in 0..8 { sc.spawn(|| loop {
             let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             if i >= 192 { break; }
-            let x = away(2, 20.0, 15.0, rule, 3600.0 + i as f64 * 3600.0, gone, &marks);
+            let x = away(2, 15.0, -1.15, rule, 3600.0 + i as f64 * 3600.0, gone, &marks);
             got.lock().unwrap().push(x);
         }); } });
         let r = got.into_inner().unwrap();
@@ -301,14 +353,14 @@ fn three_rules() {
 #[test]
 fn the_table_on_eight_days() {
     let mut jobs: Vec<(usize, f64, f64, Rule)> = vec![];
-    for (cs, lead) in [(5.0, 5.0), (10.0, 15.0), (20.0, 15.0), (30.0, 15.0)] { for c in [1, 2, 3, 4] { jobs.push((c, cs, lead, Rule::Fifo)); } }
-    jobs.push((2, 20.0, 15.0, Rule::Urgent));
-    jobs.push((2, 20.0, 15.0, Rule::Short));
+    for (cs, lead) in [(5.0, 5.0), (10.0, -1.15), (15.0, -1.15), (20.0, -1.15), (30.0, -1.15)] { for c in [1, 2, 3, 4] { jobs.push((c, cs, lead, Rule::Fifo)); } }
+    jobs.push((2, 15.0, -1.15, Rule::Urgent));
+    jobs.push((2, 15.0, -1.15, Rule::Short));
     jobs.push((8, 5.0, 5.0, Rule::Fifo));
     let all: Vec<(usize, usize)> = (0..jobs.len()).flat_map(|j| (0..8).map(move |s| (j, s))).collect();
     let next = std::sync::atomic::AtomicUsize::new(0);
     let out = std::sync::Mutex::new(vec![vec![]; jobs.len()]);
-    std::thread::scope(|sc| { for _ in 0..10 { sc.spawn(|| loop {
+    std::thread::scope(|sc| { for _ in 0..8 { sc.spawn(|| loop {
         let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let Some(&(j, s)) = all.get(i) else { break };
         let (c, cs, lead, r) = jobs[j];
@@ -337,7 +389,7 @@ fn a_truck_vanishes() {
     let marks: Vec<usize> = (0..=12).map(|i| i * 1200).collect(); // every ten minutes of half seconds
     let next = std::sync::atomic::AtomicUsize::new(0);
     let got = std::sync::Mutex::new(vec![]);
-    std::thread::scope(|sc| { for _ in 0..10 { sc.spawn(|| loop {
+    std::thread::scope(|sc| { for _ in 0..8 { sc.spawn(|| loop {
         let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let Some((t0, n0)) = all.get(i) else { break };
         let (mut a, mut t) = (n0.clone(), *t0);
@@ -397,4 +449,27 @@ fn a_share_of_trucks_vanishes() {
         out.lock().unwrap().push((i * 10 + luck as usize, format!("SHARE {:>4.0} % теряется: ушло гружёных {sent}, пропало {lost} ({:.1} в час), рейсов в час {:.1} | мало воды или еды, доля времени: {} | запас: {} | цена воды и еды в «Куполе» {:.1} | линии стоят без сырья {:.0} %", p * 100.0, lost as f64 / 192.0, tr as f64 / 192.0, ids.iter().enumerate().map(|(j, k)| format!("{k} {:.0}", low[j] / ticks * 100.0)).collect::<Vec<_>>().join(", "), ids.iter().enumerate().map(|(j, k)| format!("{k} {:.0}", stock[j] / ticks)).collect::<Vec<_>>().join(", "), price / ticks, idle / lines * 100.0)));
     }); } });
     let mut r = out.into_inner().unwrap(); r.sort(); for (_, l) in r { println!("{l}"); }
+}
+
+/// The same with the real yard: the crew walks from truck to truck at 1.15 m/s (as people of the game do) or at 2 m/s (as the player does).
+#[test]
+fn the_table_on_foot() {
+    let mut jobs: Vec<(usize, f64, f64)> = vec![(2, 20.0, 15.0)];
+    for v in [1.15, 2.0] { for cs in [12.0, 15.0, 20.0] { for c in [2, 3] { jobs.push((c, cs, -v)); } } }
+    let all: Vec<(usize, usize)> = (0..jobs.len()).flat_map(|j| (0..8).map(move |s| (j, s))).collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let out = std::sync::Mutex::new(vec![vec![]; jobs.len()]);
+    std::thread::scope(|sc| { for _ in 0..8 { sc.spawn(|| loop {
+        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let Some(&(j, s)) = all.get(i) else { break };
+        let (c, cs, lead) = jobs[j];
+        let v = count(s, c, cs, lead, Rule::Fifo, 24.0, None);
+        out.lock().unwrap()[j].push(v);
+    }); } });
+    let names = ["очередь %", "занято %", "ждут %", "среднее с", "95% с", "худшее с", "рейсов/ч", "заездов/ч", "Купол мало %", "Семь ветров мало %", "метров пешком"];
+    for (j, (c, cs, l)) in jobs.iter().enumerate() {
+        let v = &out.lock().unwrap()[j];
+        let s: Vec<String> = names.iter().enumerate().map(|(k, nm)| { let x: Vec<f64> = v.iter().map(|a| a[k]).collect(); format!("{nm} {:.1} [{:.1}..{:.1}]", x.iter().sum::<f64>() / x.len() as f64, x.iter().cloned().fold(f64::MAX, f64::min), x.iter().cloned().fold(f64::MIN, f64::max)) }).collect();
+        println!("FOOT {c} бригад {cs} с, {}: {}", if *l < 0.0 { format!("{} м/с", -l) } else { format!("{l} с") }, s.join(" | "));
+    }
 }

@@ -1,0 +1,505 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1720 2420" font-family="Segoe UI, Arial, sans-serif"><rect width="1720" height="2420" fill="#f4f1ea"/>
+<text x="40" y="62" font-size="38" fill="#22303a" text-anchor="start" font-weight="700" >«Перевал»: две бригады и пульт</text>
+<text x="40" y="94" font-size="19" fill="#8b979d" text-anchor="start" >План для строителя. Метры места «hub»: x вправо, z вниз. Серое уже стоит в игре, цветное новое.</text>
+<rect x="40" y="120" width="1636.8" height="1148.4" fill="#fbf9f4" stroke="#c9c2b3"/>
+<rect x="312.6" y="608.4" width="4.6" height="41.6" fill="#cfcabd" />
+<rect x="359.4" y="608.4" width="4.6" height="41.6" fill="#cfcabd" />
+<rect x="317.2" y="645.4" width="11.9" height="4.6" fill="#cfcabd" />
+<rect x="347.6" y="645.4" width="11.9" height="4.6" fill="#cfcabd" />
+<rect x="329.1" y="645.4" width="18.5" height="4.6" fill="#cfcabd" />
+<rect x="317.2" y="608.4" width="42.2" height="37" fill="#cfcabd" />
+<rect x="85.8" y="285" width="0.8" height="92.4" fill="#cfcabd" />
+<rect x="85.8" y="159.6" width="0.8" height="92.4" fill="#cfcabd" />
+<rect x="376.6" y="601.4" width="34.3" height="0.8" fill="#cfcabd" />
+<rect x="79.6" y="120" width="364.3" height="13.2" fill="#cfcabd" />
+<rect x="79.6" y="133.2" width="13.2" height="475.2" fill="#cfcabd" />
+<rect x="430.7" y="133.2" width="13.2" height="370.9" fill="#cfcabd" />
+<rect x="92.8" y="415.7" width="233.6" height="7.9" fill="#cfcabd" />
+<rect x="350.2" y="415.7" width="80.5" height="7.9" fill="#cfcabd" />
+<rect x="238" y="423.6" width="7.9" height="83.2" fill="#cfcabd" />
+<rect x="238" y="525.2" width="7.9" height="83.2" fill="#cfcabd" />
+<rect x="430.7" y="527.9" width="13.2" height="80.5" fill="#cfcabd" />
+<rect x="92.8" y="595.2" width="145.2" height="13.2" fill="#cfcabd" />
+<rect x="245.9" y="595.2" width="83.2" height="13.2" fill="#cfcabd" />
+<rect x="347.6" y="595.2" width="83.2" height="13.2" fill="#cfcabd" />
+<rect x="443.9" y="595.2" width="1232.9" height="13.2" fill="#cfcabd" />
+<rect x="79.6" y="133.2" width="13.2" height="26.4" fill="#cfcabd" />
+<rect x="79.6" y="252" width="13.2" height="33" fill="#cfcabd" />
+<rect x="79.6" y="377.4" width="13.2" height="231" fill="#cfcabd" />
+<rect x="347.6" y="595.2" width="29" height="13.2" fill="#cfcabd" />
+<rect x="410.9" y="595.2" width="19.8" height="13.2" fill="#cfcabd" />
+<rect x="326.4" y="415.7" width="23.8" height="7.9" fill="#cfcabd" />
+<rect x="430.7" y="504.1" width="13.2" height="23.8" fill="#cfcabd" />
+<rect x="238" y="506.8" width="7.9" height="18.5" fill="#cfcabd" />
+<rect x="329.1" y="595.2" width="18.5" height="13.2" fill="#cfcabd" />
+<rect x="376.6" y="595.2" width="34.3" height="13.2" fill="#cfcabd" />
+<rect x="79.6" y="159.6" width="13.2" height="92.4" fill="#cfcabd" />
+<rect x="79.6" y="285" width="13.2" height="92.4" fill="#cfcabd" />
+<rect x="245.9" y="541.1" width="7.9" height="39.6" fill="#cfcabd" />
+<rect x="420.6" y="563.3" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="420.6" y="551.4" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="272.3" y="534.5" width="37" height="11.9" fill="#cfcabd" />
+<rect x="367.4" y="534.5" width="37" height="11.9" fill="#cfcabd" />
+<rect x="245.9" y="465.2" width="25.7" height="6.6" fill="#cfcabd" />
+<rect x="319.2" y="564.2" width="4" height="4" fill="#cfcabd" />
+<rect x="353.5" y="564.2" width="4" height="4" fill="#cfcabd" />
+<rect x="363.4" y="572.1" width="15.8" height="5.3" fill="#cfcabd" />
+<rect x="410.9" y="492.5" width="6.6" height="3.7" fill="#cfcabd" />
+<rect x="410.9" y="535.8" width="6.6" height="3.7" fill="#cfcabd" />
+<rect x="92.8" y="432.8" width="6.9" height="7.9" fill="#cfcabd" />
+<rect x="92.8" y="442.3" width="6.9" height="7.9" fill="#cfcabd" />
+<rect x="92.8" y="451.8" width="6.9" height="7.9" fill="#cfcabd" />
+<rect x="92.8" y="461.4" width="6.9" height="7.9" fill="#cfcabd" />
+<rect x="92.8" y="470.9" width="6.9" height="7.9" fill="#cfcabd" />
+<rect x="92.8" y="480.4" width="6.9" height="7.9" fill="#cfcabd" />
+<rect x="92.8" y="489.9" width="6.9" height="7.9" fill="#cfcabd" />
+<rect x="92.8" y="499.4" width="6.9" height="7.9" fill="#cfcabd" />
+<rect x="92.8" y="508.9" width="6.9" height="7.9" fill="#cfcabd" />
+<rect x="92.8" y="518.4" width="6.9" height="7.9" fill="#cfcabd" />
+<rect x="92.8" y="527.9" width="6.9" height="7.9" fill="#cfcabd" />
+<rect x="92.8" y="537.4" width="6.9" height="7.9" fill="#cfcabd" />
+<rect x="150.9" y="450" width="6.6" height="92.4" fill="#cfcabd" />
+<rect x="161.4" y="588.3" width="7.9" height="6.9" fill="#cfcabd" />
+<rect x="172" y="588.3" width="7.9" height="6.9" fill="#cfcabd" />
+<rect x="150.9" y="448.2" width="6.6" height="96.1" fill="#cfcabd" />
+<rect x="192.3" y="423.6" width="30.1" height="14.3" fill="#cfcabd" />
+<rect x="171.7" y="423.6" width="18.5" height="5.8" fill="#cfcabd" />
+<rect x="136.9" y="424.3" width="12.4" height="7.8" fill="#cfcabd" />
+<rect x="235.6" y="441.8" width="2.4" height="29.3" fill="#cfcabd" />
+<rect x="231.9" y="539.1" width="6.1" height="41.6" fill="#cfcabd" />
+<rect x="160.8" y="330.5" width="22.4" height="11.9" fill="#cfcabd" />
+<rect x="163.8" y="323.1" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="174.4" y="323.1" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="163.8" y="344" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="174.4" y="344" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="240" y="330.5" width="22.4" height="11.9" fill="#cfcabd" />
+<rect x="243" y="323.1" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="253.6" y="323.1" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="243" y="344" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="253.6" y="344" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="160.8" y="246.1" width="22.4" height="11.9" fill="#cfcabd" />
+<rect x="163.8" y="238.7" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="174.4" y="238.7" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="163.8" y="259.5" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="174.4" y="259.5" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="240" y="246.1" width="22.4" height="11.9" fill="#cfcabd" />
+<rect x="243" y="238.7" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="253.6" y="238.7" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="243" y="259.5" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="253.6" y="259.5" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="319.2" y="246.1" width="22.4" height="11.9" fill="#cfcabd" />
+<rect x="322.2" y="238.7" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="332.8" y="238.7" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="322.2" y="259.5" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="332.8" y="259.5" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="319.2" y="330.5" width="22.4" height="11.9" fill="#cfcabd" />
+<rect x="322.2" y="323.1" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="332.8" y="323.1" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="322.2" y="344" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="332.8" y="344" width="5.8" height="5.8" fill="#cfcabd" />
+<rect x="124.5" y="289" width="47.5" height="10.6" fill="#cfcabd" />
+<rect x="206.3" y="289" width="47.5" height="10.6" fill="#cfcabd" />
+<rect x="288.2" y="289" width="47.5" height="10.6" fill="#cfcabd" />
+<rect x="198.4" y="167.5" width="184.8" height="10.6" fill="#cfcabd" />
+<rect x="407.2" y="133.2" width="7.4" height="4.5" fill="#cfcabd" />
+<rect x="92.8" y="162.2" width="9.2" height="87.1" fill="#cfcabd" />
+<rect x="92.8" y="287.6" width="9.2" height="87.1" fill="#cfcabd" />
+<rect x="96.8" y="133.2" width="89.8" height="10.6" fill="#cfcabd" />
+<rect x="189.2" y="392.6" width="2.6" height="23.1" fill="#cfcabd" />
+<rect x="228.8" y="392.6" width="2.6" height="23.1" fill="#cfcabd" />
+<rect x="268.4" y="392.6" width="2.6" height="23.1" fill="#cfcabd" />
+<rect x="308" y="392.6" width="2.6" height="23.1" fill="#cfcabd" />
+<rect x="191.8" y="393.9" width="7.7" height="21.8" fill="#cfcabd" />
+<rect x="221.1" y="393.9" width="7.7" height="21.8" fill="#cfcabd" />
+<rect x="231.4" y="393.9" width="7.7" height="21.8" fill="#cfcabd" />
+<rect x="260.7" y="393.9" width="7.7" height="21.8" fill="#cfcabd" />
+<rect x="271" y="393.9" width="7.7" height="21.8" fill="#cfcabd" />
+<rect x="300.3" y="393.9" width="7.7" height="21.8" fill="#cfcabd" />
+<rect x="205.3" y="395.9" width="10" height="19.8" fill="#cfcabd" />
+<rect x="244.9" y="395.9" width="10" height="19.8" fill="#cfcabd" />
+<rect x="284.5" y="395.9" width="10" height="19.8" fill="#cfcabd" />
+<rect x="112.6" y="408" width="15.4" height="7.7" fill="#cfcabd" />
+<rect x="138.6" y="408" width="16" height="7.7" fill="#cfcabd" />
+<rect x="166.2" y="408" width="15" height="7.7" fill="#cfcabd" />
+<rect x="386.9" y="225.3" width="9.8" height="9.8" fill="#cfcabd" />
+<rect x="386.9" y="292.7" width="9.8" height="9.8" fill="#cfcabd" />
+<rect x="420.2" y="182" width="10.6" height="26.4" fill="#cfcabd" />
+<rect x="425.2" y="226.9" width="5.5" height="58.1" fill="#cfcabd" />
+<rect x="120.5" y="163.6" width="18.5" height="10.6" fill="#cfcabd" />
+<rect x="351.8" y="312.7" width="1.6" height="47.5" fill="#cfcabd" />
+<rect x="351.8" y="228.2" width="1.6" height="47.5" fill="#cfcabd" />
+<rect x="446.6" y="349.7" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="344.9" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="340.2" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="335.4" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="330.7" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="325.9" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="321.2" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="316.4" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="311.7" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="306.9" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="302.2" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="297.4" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="292.7" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="287.9" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="283.2" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="278.4" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="273.6" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="268.9" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="264.1" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="446.6" y="259.4" width="23.8" height="4.8" fill="#cfcabd" />
+<rect x="1139.6" y="296.9" width="18.5" height="295.7" fill="#cfcabd" />
+<rect x="1127.7" y="254.6" width="42.2" height="42.2" fill="#cfcabd" />
+<rect x="858.4" y="266.5" width="269.3" height="18.5" fill="#cfcabd" />
+<rect x="1139.6" y="120" width="18.5" height="134.6" fill="#cfcabd" />
+<rect x="1169.9" y="266.5" width="124.1" height="18.5" fill="#cfcabd" />
+<rect x="1100" y="300.8" width="21.1" height="7.9" fill="#cfcabd" />
+<rect x="1045.8" y="320.6" width="31.7" height="15.8" fill="#cfcabd" />
+<rect x="784.7" y="231.1" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="784.7" y="248.6" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="784.7" y="266" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="784.7" y="283.4" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="802.2" y="231.1" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="802.2" y="248.6" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="802.2" y="266" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="802.2" y="283.4" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="1278.4" y="363.1" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="1278.4" y="380.6" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="1278.4" y="398" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="1278.4" y="415.4" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="1295.8" y="363.1" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="1295.8" y="380.6" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="1295.8" y="398" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="1295.8" y="415.4" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="1386.4" y="120" width="31.7" height="330" fill="#cfcabd" />
+<rect x="1499.9" y="120" width="31.7" height="330" fill="#cfcabd" />
+<rect x="1613.4" y="120" width="31.7" height="330" fill="#cfcabd" />
+<rect x="446.6" y="120" width="80.5" height="13.2" fill="#cfcabd" />
+<rect x="635.3" y="120" width="80.5" height="11.9" fill="#cfcabd" />
+<rect x="554.8" y="120" width="80.5" height="11.9" fill="#cfcabd" />
+<rect x="586.5" y="204.5" width="80.5" height="31.7" fill="#cfcabd" />
+<rect x="793.1" y="120.7" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="796.1" y="123.7" width="3.2" height="3.2" fill="#cfcabd" />
+<rect x="618.4" y="363.1" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="618.4" y="380.6" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="635.8" y="363.1" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="635.8" y="380.6" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="653.3" y="363.1" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="653.3" y="380.6" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="737.2" y="363.1" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="737.2" y="380.6" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="737.2" y="398" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="754.6" y="363.1" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="754.6" y="380.6" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="754.6" y="398" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="984.1" y="363.1" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="1001.5" y="363.1" width="15.3" height="15.3" fill="#cfcabd" />
+<rect x="882.2" y="397.2" width="17.2" height="44.9" fill="#cfcabd" />
+<rect x="480.9" y="186" width="44.9" height="17.2" fill="#cfcabd" />
+<rect x="1283.4" y="125.3" width="17.2" height="44.9" fill="#cfcabd" />
+<rect x="589.8" y="907.4" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="589.8" y="1184.6" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="708.6" y="907.4" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="708.6" y="1184.6" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="827.4" y="907.4" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="827.4" y="1184.6" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="946.2" y="907.4" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="946.2" y="1184.6" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="1065" y="907.4" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="1065" y="1184.6" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="1183.8" y="907.4" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="1183.8" y="1184.6" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="1302.6" y="907.4" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="1302.6" y="1184.6" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="1421.4" y="907.4" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="1421.4" y="1184.6" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="1540.2" y="907.4" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="1540.2" y="1184.6" width="9.2" height="9.2" fill="#cfcabd" />
+<rect x="700.7" y="1051.9" width="6.6" height="10.6" fill="#cfcabd" />
+<rect x="819.5" y="1051.9" width="6.6" height="10.6" fill="#cfcabd" />
+<rect x="938.3" y="1051.9" width="6.6" height="10.6" fill="#cfcabd" />
+<rect x="1057.1" y="1051.9" width="6.6" height="10.6" fill="#cfcabd" />
+<rect x="1175.9" y="1051.9" width="6.6" height="10.6" fill="#cfcabd" />
+<rect x="1294.7" y="1051.9" width="6.6" height="10.6" fill="#cfcabd" />
+<rect x="1413.5" y="1051.9" width="6.6" height="10.6" fill="#cfcabd" />
+<rect x="1532.3" y="1051.9" width="6.6" height="10.6" fill="#cfcabd" />
+<rect x="323.8" y="939.7" width="7.9" height="7.9" fill="#cfcabd" />
+<rect x="181.2" y="939.7" width="7.9" height="7.9" fill="#cfcabd" />
+<rect x="579.9" y="898.8" width="29" height="303.6" fill="#e3ded2" stroke="#c9c2b3" stroke-width="0.8"/>
+<rect x="698.7" y="898.8" width="29" height="303.6" fill="#e3ded2" stroke="#c9c2b3" stroke-width="0.8"/>
+<rect x="817.5" y="898.8" width="29" height="303.6" fill="#e3ded2" stroke="#c9c2b3" stroke-width="0.8"/>
+<rect x="936.3" y="898.8" width="29" height="303.6" fill="#e3ded2" stroke="#c9c2b3" stroke-width="0.8"/>
+<rect x="1055.1" y="898.8" width="29" height="303.6" fill="#e3ded2" stroke="#c9c2b3" stroke-width="0.8"/>
+<rect x="1173.9" y="898.8" width="29" height="303.6" fill="#e3ded2" stroke="#c9c2b3" stroke-width="0.8"/>
+<rect x="1292.7" y="898.8" width="29" height="303.6" fill="#e3ded2" stroke="#c9c2b3" stroke-width="0.8"/>
+<rect x="1411.5" y="898.8" width="29" height="303.6" fill="#e3ded2" stroke="#c9c2b3" stroke-width="0.8"/>
+<rect x="1530.3" y="898.8" width="29" height="303.6" fill="#e3ded2" stroke="#c9c2b3" stroke-width="0.8"/>
+<rect x="589.8" y="907.4" width="9.2" height="9.2" fill="#7d878c" />
+<rect x="589.8" y="1184.6" width="9.2" height="9.2" fill="#7d878c" />
+<rect x="708.6" y="907.4" width="9.2" height="9.2" fill="#7d878c" />
+<rect x="708.6" y="1184.6" width="9.2" height="9.2" fill="#7d878c" />
+<rect x="827.4" y="907.4" width="9.2" height="9.2" fill="#7d878c" />
+<rect x="827.4" y="1184.6" width="9.2" height="9.2" fill="#7d878c" />
+<rect x="946.2" y="907.4" width="9.2" height="9.2" fill="#7d878c" />
+<rect x="946.2" y="1184.6" width="9.2" height="9.2" fill="#7d878c" />
+<rect x="1065" y="907.4" width="9.2" height="9.2" fill="#7d878c" />
+<rect x="1065" y="1184.6" width="9.2" height="9.2" fill="#7d878c" />
+<rect x="1183.8" y="907.4" width="9.2" height="9.2" fill="#7d878c" />
+<rect x="1183.8" y="1184.6" width="9.2" height="9.2" fill="#7d878c" />
+<rect x="1302.6" y="907.4" width="9.2" height="9.2" fill="#7d878c" />
+<rect x="1302.6" y="1184.6" width="9.2" height="9.2" fill="#7d878c" />
+<rect x="1421.4" y="907.4" width="9.2" height="9.2" fill="#7d878c" />
+<rect x="1421.4" y="1184.6" width="9.2" height="9.2" fill="#7d878c" />
+<rect x="1540.2" y="907.4" width="9.2" height="9.2" fill="#7d878c" />
+<rect x="1540.2" y="1184.6" width="9.2" height="9.2" fill="#7d878c" />
+<rect x="245.9" y="186" width="184.8" height="229.7" fill="#dfe9ee" stroke="#2f6f9f" stroke-dasharray="6 4"/>
+<text x="256.5" y="217.7" font-size="17" fill="#2f6f9f" text-anchor="start" >рубка, на 4,4 м выше</text>
+<text x="256.5" y="238.8" font-size="15" fill="#2f6f9f" text-anchor="start" >окно на восток, в зал</text>
+<circle cx="393.8" cy="286.3" r="6" fill="#22303a" />
+<text x="383.2" y="291.6" font-size="16" fill="#22303a" text-anchor="end" >Юна</text>
+<circle cx="393.8" cy="344.4" r="6" fill="#d9641c" />
+<text x="383.2" y="349.7" font-size="16" fill="#d9641c" text-anchor="end" >игрок</text>
+<rect x="404.3" y="252" width="11.9" height="132" fill="#b9c7ce" />
+<text x="256.5" y="522.6" font-size="17" fill="#8b979d" text-anchor="start" >проходная</text>
+<text x="805.6" y="212.4" font-size="22" fill="#8b979d" text-anchor="start" >зал</text>
+<text x="726.4" y="568.8" font-size="16" fill="#8b979d" text-anchor="start" >глухая стена: ворот к докам нет</text>
+<polyline points="1624,714 653.8,714" fill="none" stroke="#b9b2a2" stroke-width="2" stroke-dasharray="14 9"/>
+<text x="1175.2" y="698.2" font-size="16" fill="#8b979d" text-anchor="middle" >← машины заезжают отсюда, сзади</text>
+<rect x="528.4" y="1149.6" width="1032.2" height="18.5" fill="#d9641c" fill-opacity="0.18"/>
+<polyline points="528.4,1149.6 1560.6,1149.6" fill="none" stroke="#d9641c" stroke-width="1.6" />
+<polyline points="528.4,1168.1 1560.6,1168.1" fill="none" stroke="#d9641c" stroke-width="1.6" />
+<rect x="635.3" y="997.8" width="37" height="118.8" fill="#ffffff" stroke="#22303a" stroke-width="1.6"/>
+<rect x="635.3" y="1090.2" width="37" height="26.4" fill="#d5dadc" stroke="#22303a" stroke-width="1"/>
+<text x="653.8" y="1051.9" font-size="26" fill="#22303a" text-anchor="middle" font-weight="700" >1</text>
+<rect x="700.7" y="1051.9" width="6.6" height="10.6" fill="#7d878c" />
+<rect x="708.6" y="1184.6" width="9.2" height="9.2" fill="#22303a" />
+<rect x="754.1" y="997.8" width="37" height="118.8" fill="#ffffff" stroke="#22303a" stroke-width="1.6"/>
+<rect x="754.1" y="1090.2" width="37" height="26.4" fill="#d5dadc" stroke="#22303a" stroke-width="1"/>
+<text x="772.6" y="1051.9" font-size="26" fill="#22303a" text-anchor="middle" font-weight="700" >2</text>
+<rect x="819.5" y="1051.9" width="6.6" height="10.6" fill="#7d878c" />
+<rect x="827.4" y="1184.6" width="9.2" height="9.2" fill="#22303a" />
+<rect x="872.9" y="997.8" width="37" height="118.8" fill="#ffffff" stroke="#22303a" stroke-width="1.6"/>
+<rect x="872.9" y="1090.2" width="37" height="26.4" fill="#d5dadc" stroke="#22303a" stroke-width="1"/>
+<text x="891.4" y="1051.9" font-size="26" fill="#22303a" text-anchor="middle" font-weight="700" >3</text>
+<rect x="938.3" y="1051.9" width="6.6" height="10.6" fill="#7d878c" />
+<rect x="946.2" y="1184.6" width="9.2" height="9.2" fill="#22303a" />
+<rect x="991.7" y="997.8" width="37" height="118.8" fill="#ffffff" stroke="#22303a" stroke-width="1.6"/>
+<rect x="991.7" y="1090.2" width="37" height="26.4" fill="#d5dadc" stroke="#22303a" stroke-width="1"/>
+<text x="1010.2" y="1051.9" font-size="26" fill="#22303a" text-anchor="middle" font-weight="700" >4</text>
+<rect x="1057.1" y="1051.9" width="6.6" height="10.6" fill="#7d878c" />
+<rect x="1065" y="1184.6" width="9.2" height="9.2" fill="#22303a" />
+<rect x="1110.5" y="997.8" width="37" height="118.8" fill="#ffffff" stroke="#22303a" stroke-width="1.6"/>
+<rect x="1110.5" y="1090.2" width="37" height="26.4" fill="#d5dadc" stroke="#22303a" stroke-width="1"/>
+<text x="1129" y="1051.9" font-size="26" fill="#22303a" text-anchor="middle" font-weight="700" >5</text>
+<rect x="1175.9" y="1051.9" width="6.6" height="10.6" fill="#7d878c" />
+<rect x="1183.8" y="1184.6" width="9.2" height="9.2" fill="#22303a" />
+<rect x="1229.3" y="997.8" width="37" height="118.8" fill="#ffffff" stroke="#22303a" stroke-width="1.6"/>
+<rect x="1229.3" y="1090.2" width="37" height="26.4" fill="#d5dadc" stroke="#22303a" stroke-width="1"/>
+<text x="1247.8" y="1051.9" font-size="26" fill="#22303a" text-anchor="middle" font-weight="700" >6</text>
+<rect x="1294.7" y="1051.9" width="6.6" height="10.6" fill="#7d878c" />
+<rect x="1302.6" y="1184.6" width="9.2" height="9.2" fill="#22303a" />
+<rect x="1348.1" y="997.8" width="37" height="118.8" fill="#ffffff" stroke="#22303a" stroke-width="1.6"/>
+<rect x="1348.1" y="1090.2" width="37" height="26.4" fill="#d5dadc" stroke="#22303a" stroke-width="1"/>
+<text x="1366.6" y="1051.9" font-size="26" fill="#22303a" text-anchor="middle" font-weight="700" >7</text>
+<rect x="1413.5" y="1051.9" width="6.6" height="10.6" fill="#7d878c" />
+<rect x="1421.4" y="1184.6" width="9.2" height="9.2" fill="#22303a" />
+<rect x="1466.9" y="997.8" width="37" height="118.8" fill="#ffffff" stroke="#22303a" stroke-width="1.6"/>
+<rect x="1466.9" y="1090.2" width="37" height="26.4" fill="#d5dadc" stroke="#22303a" stroke-width="1"/>
+<text x="1485.4" y="1051.9" font-size="26" fill="#22303a" text-anchor="middle" font-weight="700" >8</text>
+<rect x="1532.3" y="1051.9" width="6.6" height="10.6" fill="#7d878c" />
+<rect x="1540.2" y="1184.6" width="9.2" height="9.2" fill="#22303a" />
+<rect x="820.1" y="1094.2" width="4" height="23.8" fill="#0f8f7c" />
+<rect x="820.6" y="1118.4" width="2.9" height="2.6" fill="#22303a" />
+<circle cx="828.3" cy="1098.1" r="4.5" fill="#0f8f7c" />
+<circle cx="828.3" cy="1106.7" r="4.5" fill="#0f8f7c" />
+<circle cx="828.3" cy="1115.3" r="4.5" fill="#0f8f7c" />
+<polyline points="828.3,1098.1 842.2,1098.1 842.2,1158.8 960,1158.8 960,1074.4 952.1,1067.1" fill="none" stroke="#0f8f7c" stroke-width="2" stroke-dasharray="7 4"/>
+<circle cx="952.1" cy="1067.1" r="5.5" fill="#0f8f7c" />
+<polyline points="828.3,1106.7 842.2,1106.7 842.2,1158.8 863,1158.8 863,1038.1" fill="none" stroke="#0f8f7c" stroke-width="2" stroke-dasharray="7 4"/>
+<circle cx="863" cy="1038.1" r="5.5" fill="#0f8f7c" />
+<polyline points="828.3,1115.3 842.2,1115.3 842.2,1158.8 919.8,1158.8 919.8,1038.1" fill="none" stroke="#0f8f7c" stroke-width="2" stroke-dasharray="7 4"/>
+<circle cx="919.8" cy="1038.1" r="5.5" fill="#0f8f7c" />
+<text x="832" y="1236.7" font-size="18" fill="#0f8f7c" text-anchor="middle" font-weight="700" >Первая бригада, ближе к докам 1–4</text>
+<rect x="1295.3" y="1094.2" width="4" height="23.8" fill="#b06f00" />
+<rect x="1295.8" y="1118.4" width="2.9" height="2.6" fill="#22303a" />
+<circle cx="1303.5" cy="1098.1" r="4.5" fill="#b06f00" />
+<circle cx="1303.5" cy="1106.7" r="4.5" fill="#b06f00" />
+<circle cx="1303.5" cy="1115.3" r="4.5" fill="#b06f00" />
+<polyline points="1303.5,1098.1 1317.4,1098.1 1317.4,1158.8 1554,1158.8 1554,1074.4 1546.1,1067.1" fill="none" stroke="#b06f00" stroke-width="2" stroke-dasharray="7 4"/>
+<circle cx="1546.1" cy="1067.1" r="5.5" fill="#b06f00" />
+<polyline points="1303.5,1106.7 1317.4,1106.7 1317.4,1158.8 1457,1158.8 1457,1038.1" fill="none" stroke="#b06f00" stroke-width="2" stroke-dasharray="7 4"/>
+<circle cx="1457" cy="1038.1" r="5.5" fill="#b06f00" />
+<polyline points="1303.5,1115.3 1317.4,1115.3 1317.4,1158.8 1513.8,1158.8 1513.8,1038.1" fill="none" stroke="#b06f00" stroke-width="2" stroke-dasharray="7 4"/>
+<circle cx="1513.8" cy="1038.1" r="5.5" fill="#b06f00" />
+<text x="1307.2" y="1236.7" font-size="18" fill="#b06f00" text-anchor="middle" font-weight="700" >Вторая бригада, ближе к докам 5–8</text>
+<polyline points="528.4,1158.8 256.5,1158.8 256.5,1049.3" fill="none" stroke="#b06f00" stroke-width="2" stroke-dasharray="7 4"/>
+<polyline points="338.3,661.2 488.8,898.8 528.4,1158.8" fill="none" stroke="#8b979d" stroke-width="2" stroke-dasharray="3 5"/>
+<text x="459.8" y="793.2" font-size="16" fill="#8b979d" text-anchor="start" >со смены</text>
+<rect x="344.9" y="971.4" width="37" height="118.8" fill="#e9e5da" stroke="#8b979d" stroke-width="1.4"/>
+<text x="363.4" y="963.5" font-size="15" fill="#8b979d" text-anchor="middle" >1</text>
+<rect x="278.3" y="1006.4" width="27.7" height="48.8" fill="#f3dcb4" stroke="#b06f00" stroke-width="1.4"/>
+<text x="292.1" y="998.5" font-size="15" fill="#8b979d" text-anchor="middle" >2</text>
+<rect x="207" y="1006.4" width="27.7" height="48.8" fill="#f3dcb4" stroke="#b06f00" stroke-width="1.4"/>
+<text x="220.8" y="998.5" font-size="15" fill="#8b979d" text-anchor="middle" >3</text>
+<rect x="135.7" y="1006.4" width="27.7" height="48.8" fill="#e9e5da" stroke="#8b979d" stroke-width="1.4"/>
+<text x="149.6" y="998.5" font-size="15" fill="#8b979d" text-anchor="middle" >4</text>
+<text x="256.5" y="1194.5" font-size="16" fill="#b06f00" text-anchor="middle" >два вездехода бригады</text>
+<text x="61.1" y="1236.7" font-size="16" fill="#d9641c" text-anchor="start" >камера: мачта на 10 м ниже края листа, x −46, z 52, высота 14 м</text>
+<polyline points="653.8,864.5 772.6,864.5" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="653.8,859.5 653.8,869.5" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="772.6,859.5 772.6,869.5" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<text x="713.2" y="858.5" font-size="15" fill="#2f6f9f" text-anchor="middle" >9 м</text>
+<polyline points="528.4,1255.2 1560.6,1255.2" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="528.4,1250.2 528.4,1260.2" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="1560.6,1250.2 1560.6,1260.2" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<text x="1044.5" y="1247.2" font-size="15" fill="#2f6f9f" text-anchor="middle" >дорожка 78,2 м</text>
+<polyline points="1639.8,608.4 1639.8,898.8" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="1634.8,608.4 1644.8,608.4" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="1634.8,898.8 1644.8,898.8" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<text x="1600.8" y="758.6" font-size="15" fill="#2f6f9f" text-anchor="start" >22 м</text>
+<text x="40" y="1330" font-size="24" fill="#22303a" text-anchor="start" font-weight="700" >Док вблизи, любой из восьми</text>
+<rect x="60" y="1354" width="456" height="950" fill="#fbf9f4" stroke="#c9c2b3"/>
+<rect x="60" y="1392" width="76" height="874" fill="#e3ded2" />
+<rect x="394.4" y="1392" width="83.6" height="874" fill="#e3ded2" />
+<rect x="80.9" y="1416.7" width="26.6" height="26.6" fill="#7d878c" />
+<rect x="80.9" y="2214.7" width="26.6" height="26.6" fill="#7d878c" />
+<rect x="422.9" y="1416.7" width="26.6" height="26.6" fill="#7d878c" />
+<rect x="422.9" y="2214.7" width="26.6" height="26.6" fill="#7d878c" />
+<polyline points="183.5,1563 183.5,2114" fill="none" stroke="#d8a400" stroke-width="5" />
+<polyline points="346.9,1563 346.9,2114" fill="none" stroke="#d8a400" stroke-width="5" />
+<polyline points="185.4,2060.8 345,2060.8" fill="none" stroke="#d8a400" stroke-width="9" />
+<rect x="60" y="2114" width="456" height="53.2" fill="#d9641c" fill-opacity="0.18"/>
+<polyline points="60,2114 516,2114" fill="none" stroke="#d9641c" stroke-width="3" />
+<polyline points="60,2167.2 516,2167.2" fill="none" stroke="#d9641c" stroke-width="3" />
+<rect x="212" y="1677" width="106.4" height="342" fill="#ffffff" stroke="#22303a" stroke-width="2.4"/>
+<rect x="212" y="1939.2" width="106.4" height="79.8" fill="#d5dadc" stroke="#22303a" stroke-width="1.4"/>
+<text x="265.2" y="1988.6" font-size="16" fill="#22303a" text-anchor="middle" >кабина</text>
+<rect x="217.3" y="1822.2" width="44.1" height="44.1" fill="#e7c9ae" stroke="#22303a" stroke-width="1"/>
+<rect x="269" y="1822.2" width="44.1" height="44.1" fill="#e7c9ae" stroke="#22303a" stroke-width="1"/>
+<rect x="217.3" y="1770.9" width="44.1" height="44.1" fill="#e7c9ae" stroke="#22303a" stroke-width="1"/>
+<rect x="269" y="1770.9" width="44.1" height="44.1" fill="#e7c9ae" stroke="#22303a" stroke-width="1"/>
+<rect x="217.3" y="1719.6" width="44.1" height="44.1" fill="#e7c9ae" stroke="#22303a" stroke-width="1"/>
+<rect x="269" y="1719.6" width="44.1" height="44.1" fill="#e7c9ae" stroke="#22303a" stroke-width="1"/>
+<polyline points="265.2,1361.6 265.2,1673.2" fill="none" stroke="#8b979d" stroke-width="2" stroke-dasharray="10 7"/>
+<text x="274.7" y="1452.8" font-size="15" fill="#8b979d" text-anchor="start" >кран несёт</text>
+<text x="274.7" y="1471.8" font-size="15" fill="#8b979d" text-anchor="start" >ящик сзади</text>
+<rect x="400.1" y="1832.8" width="19" height="30.4" fill="#7d878c" />
+<circle cx="440" cy="1817.6" r="9" fill="none" stroke="#d9641c" stroke-width="3"/>
+<polyline points="462.8,2140.6 462.8,1897.4 440,1876.5" fill="none" stroke="#0f8f7c" stroke-width="2.4" stroke-dasharray="8 5"/>
+<circle cx="440" cy="1876.5" r="9" fill="#0f8f7c" />
+<polyline points="183.5,2140.6 183.5,1792.9" fill="none" stroke="#0f8f7c" stroke-width="2.4" stroke-dasharray="8 5"/>
+<circle cx="183.5" cy="1792.9" r="9" fill="#0f8f7c" />
+<circle cx="183.5" cy="1844.2" r="5" fill="none" stroke="#0f8f7c" stroke-width="2"/>
+<circle cx="183.5" cy="1741.6" r="5" fill="none" stroke="#0f8f7c" stroke-width="2"/>
+<polyline points="346.9,2140.6 346.9,1792.9" fill="none" stroke="#0f8f7c" stroke-width="2.4" stroke-dasharray="8 5"/>
+<circle cx="346.9" cy="1792.9" r="9" fill="#0f8f7c" />
+<circle cx="346.9" cy="1844.2" r="5" fill="none" stroke="#0f8f7c" stroke-width="2"/>
+<circle cx="346.9" cy="1741.6" r="5" fill="none" stroke="#0f8f7c" stroke-width="2"/>
+<polyline points="212,1642.8 318.4,1642.8" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="212,1637.8 212,1647.8" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="318.4,1637.8 318.4,1647.8" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<text x="265.2" y="1636.8" font-size="15" fill="#2f6f9f" text-anchor="middle" >2,8 м</text>
+<polyline points="151.2,1677 151.2,2019" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="146.2,1677 156.2,1677" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="146.2,2019 156.2,2019" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<text x="114.2" y="1853" font-size="15" fill="#2f6f9f" text-anchor="start" >9 м</text>
+<polyline points="265.2,2019 265.2,2114" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="260.2,2019 270.2,2019" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="260.2,2114 270.2,2114" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<text x="272.2" y="2071.5" font-size="15" fill="#2f6f9f" text-anchor="start" >2,5 м</text>
+<polyline points="183.5,1593.4 346.9,1593.4" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="183.5,1588.4 183.5,1598.4" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="346.9,1588.4 346.9,1598.4" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<text x="265.2" y="1587.4" font-size="15" fill="#2f6f9f" text-anchor="middle" >4,3 м</text>
+<polyline points="77.1,2114 77.1,2167.2" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="72.1,2114 82.1,2114" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="72.1,2167.2 82.1,2167.2" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<text x="84.1" y="2145.6" font-size="15" fill="#2f6f9f" text-anchor="start" >1,4 м</text>
+<polyline points="136,1544 394.4,1544" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="136,1539 136,1549" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="394.4,1539 394.4,1549" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<text x="265.2" y="1538" font-size="15" fill="#2f6f9f" text-anchor="middle" >между островами 6,8 м</text>
+<text x="532" y="1882.5" font-size="16.5" fill="#0f8f7c" text-anchor="start" >бригадир у пульта дока</text>
+<text x="532" y="1823.6" font-size="16.5" fill="#d9641c" text-anchor="start" >место игрока у того же пульта</text>
+<text x="532" y="1762.8" font-size="16.5" fill="#0f8f7c" text-anchor="start" >двое по бокам, на жёлтых</text>
+<text x="532" y="1781.8" font-size="16.5" fill="#0f8f7c" text-anchor="start" >линиях; кружки: три ряда ящиков</text>
+<text x="532" y="2070.6" font-size="16.5" fill="#a87f00" text-anchor="start" >стоп-линия и жёлтые линии</text>
+<text x="532" y="2089.6" font-size="16.5" fill="#a87f00" text-anchor="start" >уже нарисованы игрой</text>
+<text x="532" y="2142.8" font-size="16.5" fill="#d9641c" text-anchor="start" >дорожка: между доками</text>
+<text x="532" y="2161.8" font-size="16.5" fill="#d9641c" text-anchor="start" >ходят только перед носами</text>
+<text x="532" y="2230.2" font-size="16.5" fill="#22303a" text-anchor="start" >колонна дока со столбом света</text>
+<text x="900" y="1330" font-size="24" fill="#22303a" text-anchor="start" font-weight="700" >Рубка</text>
+<rect x="900" y="1354" width="544" height="625.6" fill="#fbf9f4" stroke="#c9c2b3"/>
+<rect x="917" y="1371" width="476" height="591.6" fill="#e9f0f3" />
+<rect x="1325" y="1541" width="30.6" height="340" fill="#c3ccd0" stroke="#8b979d" stroke-width="0.8"/>
+<rect x="917" y="1418.6" width="28.9" height="180.2" fill="#c3ccd0" stroke="#8b979d" stroke-width="0.8"/>
+<rect x="1102.3" y="1371" width="227.8" height="17" fill="#c3ccd0" stroke="#8b979d" stroke-width="0.8"/>
+<rect x="1075.1" y="1637.9" width="98.6" height="64.6" fill="#c3ccd0" stroke="#8b979d" stroke-width="0.8"/>
+<rect x="1007.1" y="1627.7" width="27.2" height="85" fill="#c3ccd0" stroke="#8b979d" stroke-width="0.8"/>
+<rect x="976.5" y="1660" width="20.4" height="20.4" fill="#c3ccd0" stroke="#8b979d" stroke-width="0.8"/>
+<rect x="1105.7" y="1821.5" width="37.4" height="37.4" fill="#c3ccd0" stroke="#8b979d" stroke-width="0.8"/>
+<rect x="1206" y="1933.7" width="108.8" height="28.9" fill="#c3ccd0" stroke="#8b979d" stroke-width="0.8"/>
+<rect x="1238.3" y="1887.8" width="44.2" height="22.1" fill="#c3ccd0" stroke="#8b979d" stroke-width="0.8"/>
+<rect x="1219.6" y="1491.4" width="95.2" height="4.1" fill="#c3ccd0" stroke="#8b979d" stroke-width="0.8"/>
+<rect x="1393" y="1371" width="34" height="153" fill="#7d878c" />
+<rect x="1393" y="1898" width="34" height="64.6" fill="#7d878c" />
+<rect x="1393" y="1524" width="34" height="374" fill="#a9cfe2" />
+<text x="1410" y="1711" font-size="15" fill="#2f6f9f" text-anchor="middle" transform="rotate(-90 1410 1711)">окно 11 м в зал</text>
+<rect x="1393" y="1401.6" width="34" height="47.6" fill="#ffffff" />
+<text x="1386.2" y="1432.2" font-size="15" fill="#8b979d" text-anchor="end" >дверь</text>
+<polyline points="1346.8,1758.3 1346.8,1799.7" fill="none" stroke="#d9641c" stroke-width="7" />
+<polyline points="1336.6,1802.5 1347.4,1822.2" fill="none" stroke="#d9641c" stroke-width="7" />
+<circle cx="1297.8" cy="1779" r="11" fill="#d9641c" />
+<circle cx="1297.8" cy="1629.4" r="11" fill="#22303a" />
+<text x="1280.8" y="1636.2" font-size="17" fill="#22303a" text-anchor="end" font-weight="700" >Юна Ковач</text>
+<text x="1280.8" y="1785.8" font-size="17" fill="#d9641c" text-anchor="end" font-weight="700" >игрок, кресло 2</text>
+<polyline points="1044.8,1382.9 1088.4,1382.9" fill="none" stroke="#d9641c" stroke-width="8" />
+<text x="1066.6" y="1411.8" font-size="16" fill="#d9641c" text-anchor="middle" >«Пульт РЦ», с него начать</text>
+<text x="1124.4" y="1677" font-size="14" fill="#8b979d" text-anchor="middle" >стол с залом</text>
+<text x="900" y="2009.6" font-size="16" fill="#22303a" text-anchor="start" >Экран в кресле 2: центр x −49,76, y 5,68, z −28; 1,22 × 0,66 м.</text>
+<text x="900" y="2033.6" font-size="16" fill="#22303a" text-anchor="start" >Глаза в 1,44 м от него. Косой экран справа: камера двора.</text>
+<text x="900" y="2075" font-size="24" fill="#22303a" text-anchor="start" font-weight="700" >Место бригады, на острове у второго дока</text>
+<rect x="900" y="2097" width="268.8" height="294" fill="#fbf9f4" stroke="#c9c2b3"/>
+<rect x="979.8" y="2097" width="92.4" height="294" fill="#e3ded2" />
+<rect x="900" y="2323.8" width="268.8" height="58.8" fill="#d9641c" fill-opacity="0.18"/>
+<rect x="988.2" y="2147.4" width="12.6" height="75.6" fill="#0f8f7c" />
+<rect x="989.9" y="2224.7" width="9.2" height="8.4" fill="#22303a" />
+<polyline points="1014.2,2160 1058.3,2160 1058.3,2353.2" fill="none" stroke="#0f8f7c" stroke-width="2" stroke-dasharray="7 4"/>
+<circle cx="1014.2" cy="2160" r="9" fill="#0f8f7c" />
+<polyline points="1014.2,2187.3 1058.3,2187.3 1058.3,2353.2" fill="none" stroke="#0f8f7c" stroke-width="2" stroke-dasharray="7 4"/>
+<circle cx="1014.2" cy="2187.3" r="9" fill="#0f8f7c" />
+<polyline points="1014.2,2214.6 1058.3,2214.6 1058.3,2353.2" fill="none" stroke="#0f8f7c" stroke-width="2" stroke-dasharray="7 4"/>
+<circle cx="1014.2" cy="2214.6" r="9" fill="#0f8f7c" />
+<text x="1186.8" y="2161.8" font-size="16.5" fill="#22303a" text-anchor="start" >перила 1,8 м, высота 1,1 м: на них облокачиваются</text>
+<text x="1186.8" y="2195.4" font-size="16.5" fill="#22303a" text-anchor="start" >Штефан Борн, Лида Карр, Отто Сорин</text>
+<text x="1186.8" y="2235.3" font-size="16.5" fill="#22303a" text-anchor="start" >столбик 3,4 м, на нём табличка «1» и одна полоска</text>
+<text x="1186.8" y="2266.8" font-size="16.5" fill="#22303a" text-anchor="start" >у второй бригады всё то же на острове у шестого дока, x + 36</text>
+<text x="1186.8" y="2359.2" font-size="16.5" fill="#d9641c" text-anchor="start" >дорожка</text>
+<text x="1466" y="1330" font-size="24" fill="#22303a" text-anchor="start" font-weight="700" >Столб света</text>
+<polyline points="1466,1905.8 1690,1905.8" fill="none" stroke="#22303a" stroke-width="2" />
+<rect x="1490" y="1385" width="43.4" height="510.9" fill="#4a555b" />
+<rect x="1506.7" y="1558.6" width="10" height="248" fill="#2b3439" />
+<rect x="1506.7" y="1583.4" width="10" height="223.2" fill="#ffffff" />
+<text x="1511.7" y="1541.9" font-size="34" fill="#ffffff" text-anchor="middle" font-weight="700" >1</text>
+<rect x="1496.2" y="1819" width="31" height="7.4" fill="#43e0c0" />
+<polyline points="1552,1558.6 1552,1806.6" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="1547,1558.6 1557,1558.6" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="1547,1806.6 1557,1806.6" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<text x="1559" y="1687.6" font-size="15" fill="#2f6f9f" text-anchor="start" >4 м = 10 минут</text>
+<polyline points="1552,1512.1 1552,1549.3" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="1547,1512.1 1557,1512.1" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="1547,1549.3 1557,1549.3" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<text x="1559" y="1535.7" font-size="15" fill="#2f6f9f" text-anchor="start" >номер, 0,6 м</text>
+<polyline points="1552,1819 1552,1843.8" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="1547,1819 1557,1819" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<polyline points="1547,1843.8 1557,1843.8" fill="none" stroke="#2f6f9f" stroke-width="1.2" />
+<text x="1559" y="1836.4" font-size="15" fill="#2f6f9f" text-anchor="start" >бригада</text>
+<text x="1564" y="1403.6" font-size="15" fill="#2f6f9f" text-anchor="start" >верх 8,4 м</text>
+<rect x="1636" y="1795.4" width="14" height="110.4" fill="#8b979d" rx="6"/>
+<text x="1618" y="1787.4" font-size="14" fill="#8b979d" text-anchor="start" >человек</text>
+<text x="1466" y="1939.8" font-size="16" fill="#22303a" text-anchor="start" >белая полоса: сколько</text>
+<text x="1466" y="1961.8" font-size="16" fill="#22303a" text-anchor="start" >машина стоит без рук</text>
+<text x="1466" y="1993.8" font-size="16" fill="#8b979d" text-anchor="start" >пример: док 1, 9 минут</text>
+<text x="1466" y="2025.8" font-size="16" fill="#22303a" text-anchor="start" >светит на юг, запад</text>
+<text x="1466" y="2047.8" font-size="16" fill="#22303a" text-anchor="start" >и восток</text>
+</svg>

@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 1590" font-family="Segoe UI, Arial, sans-serif"><rect width="1360" height="1590" fill="#dcd7cb"/>
+<text x="40" y="42" font-size="26" fill="#22303a" text-anchor="start" font-weight="700" >Экран очереди, 1280 × 692. Выбрана машина в третьем доке</text>
+<rect x="40" y="62" width="1280" height="692" fill="#071218" rx="8"/>
+<text x="64" y="122" font-size="46" fill="#eaf6ff" text-anchor="start" font-weight="700" >Доки: кого сначала</text>
+<text x="540" y="120" font-size="30" fill="#93a9b3" text-anchor="start" >сверху следующий</text>
+<text x="1296" y="120" font-size="34" fill="#93a9b3" text-anchor="end" >04:12</text>
+<text x="80" y="188" font-size="26" fill="#93a9b3" text-anchor="start" >ДОК</text>
+<text x="156" y="188" font-size="26" fill="#93a9b3" text-anchor="start" >МАШИНА</text>
+<text x="394" y="188" font-size="26" fill="#93a9b3" text-anchor="start" >ГРУЗ</text>
+<text x="1024" y="188" font-size="26" fill="#93a9b3" text-anchor="end" >ТАМ ХВАТИТ НА</text>
+<text x="1280" y="188" font-size="26" fill="#93a9b3" text-anchor="end" >СТОИТ УЖЕ</text>
+<rect x="64" y="203" width="1232" height="56" fill="#0c1c24" rx="8"/>
+<text x="94" y="243" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >1</text>
+<text x="156" y="243" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >Водовоз 1</text>
+<text x="394" y="243" font-size="34" fill="#eaf6ff" text-anchor="start" >вода ×6 в «Оранжереи»</text>
+<text x="1024" y="243" font-size="34" fill="#ff6a5e" text-anchor="end" font-weight="700" >9 мин</text>
+<rect x="1074" y="209" width="8" height="44" fill="#1f3640" />
+<rect x="1074" y="213.2" width="8" height="39.8" fill="#eaf6ff" />
+<text x="1280" y="243" font-size="34" fill="#eaf6ff" text-anchor="end" font-weight="700" >9:03</text>
+<rect x="64" y="265" width="1232" height="56" fill="#12303c" rx="8"/>
+<rect x="64" y="265" width="7" height="56" fill="#e8752a" />
+<text x="94" y="305" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >3</text>
+<text x="156" y="305" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >Вол 6</text>
+<text x="394" y="305" font-size="34" fill="#eaf6ff" text-anchor="start" >соль ×4 в «Мехцех»</text>
+<text x="1024" y="305" font-size="34" fill="#ff6a5e" text-anchor="end" font-weight="700" >8 мин</text>
+<rect x="1074" y="271" width="8" height="44" fill="#1f3640" />
+<rect x="1074" y="275.6" width="8" height="39.4" fill="#eaf6ff" />
+<text x="1280" y="305" font-size="34" fill="#93a9b3" text-anchor="end" >8:57</text>
+<rect x="64" y="327" width="1232" height="56" fill="#0c1c24" rx="8"/>
+<text x="94" y="367" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >2</text>
+<text x="156" y="367" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >Водовоз 2</text>
+<text x="394" y="367" font-size="34" fill="#eaf6ff" text-anchor="start" >вода ×2 в «Горн»</text>
+<text x="1024" y="367" font-size="34" fill="#ffb53d" text-anchor="end" font-weight="700" >36 мин</text>
+<rect x="1074" y="333" width="8" height="44" fill="#1f3640" />
+<rect x="1074" y="342.7" width="8" height="34.3" fill="#eaf6ff" />
+<text x="1280" y="367" font-size="34" fill="#93a9b3" text-anchor="end" >7:48</text>
+<rect x="64" y="389" width="1232" height="56" fill="#0c1c24" rx="8"/>
+<text x="94" y="429" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >7</text>
+<text x="156" y="429" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >Вол 5</text>
+<text x="394" y="429" font-size="34" fill="#93a9b3" text-anchor="start" >снять: тит. руда ×2</text>
+<text x="1024" y="429" font-size="34" fill="#ff6a5e" text-anchor="end" font-weight="700" >нет на складе</text>
+<rect x="1074" y="395" width="8" height="44" fill="#1f3640" />
+<rect x="1074" y="411.7" width="8" height="27.3" fill="#eaf6ff" />
+<text x="1280" y="429" font-size="34" fill="#93a9b3" text-anchor="end" >6:12</text>
+<rect x="64" y="451" width="1232" height="56" fill="#0c1c24" rx="8"/>
+<text x="94" y="491" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >8</text>
+<text x="156" y="491" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >Вол 9</text>
+<text x="394" y="491" font-size="34" fill="#eaf6ff" text-anchor="start" >еда ×6 в «Купол»</text>
+<text x="1024" y="491" font-size="34" fill="#eaf6ff" text-anchor="end" font-weight="700" >47 мин</text>
+<rect x="1074" y="457" width="8" height="44" fill="#1f3640" />
+<rect x="1074" y="496.4" width="8" height="4.6" fill="#eaf6ff" />
+<text x="1280" y="491" font-size="34" fill="#93a9b3" text-anchor="end" >1:03</text>
+<rect x="64" y="513" width="1232" height="56" fill="#0c1c24" rx="8"/>
+<text x="94" y="553" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >4</text>
+<text x="156" y="553" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >Вол 10</text>
+<text x="394" y="553" font-size="34" fill="#93a9b3" text-anchor="start" >снять: жел. руда ×5</text>
+<text x="1024" y="553" font-size="34" fill="#ff6a5e" text-anchor="end" font-weight="700" >1 мин</text>
+<rect x="1074" y="519" width="8" height="44" fill="#1f3640" />
+<rect x="1074" y="559" width="8" height="4" fill="#eaf6ff" />
+<text x="1280" y="553" font-size="34" fill="#93a9b3" text-anchor="end" >0:55</text>
+<rect x="64" y="580" width="610" height="62" fill="#0c1c24" rx="8"/>
+<rect x="82" y="600" width="34" height="8" fill="#43e0c0" />
+<text x="136" y="622" font-size="31" fill="#eaf6ff" text-anchor="start" >док 5, снимает сплав, ещё 2</text>
+<rect x="686" y="580" width="610" height="62" fill="#0c1c24" rx="8"/>
+<rect x="704" y="599" width="34" height="8" fill="#ffb53d" />
+<rect x="704" y="613" width="34" height="8" fill="#ffb53d" />
+<text x="758" y="622" font-size="31" fill="#eaf6ff" text-anchor="start" >в отъезде, вернётся через 40 мин</text>
+<rect x="64" y="654" width="400" height="84" fill="#123744" rx="8" stroke="#28627a" stroke-width="2"/>
+<text x="264" y="694" font-size="36" fill="#4fd6ff" text-anchor="middle" font-weight="700" >Поставить раньше</text>
+<text x="264" y="725" font-size="26" fill="#93a9b3" text-anchor="middle" >Вол 6 станет первым</text>
+<rect x="480" y="654" width="400" height="84" fill="#0c1c24" rx="8" stroke="#16262e" stroke-width="2"/>
+<text x="680" y="694" font-size="36" fill="#5d7480" text-anchor="middle" font-weight="700" >Послать бригаду</text>
+<text x="680" y="725" font-size="26" fill="#93a9b3" text-anchor="middle" >выберите бригаду</text>
+<rect x="896" y="654" width="400" height="84" fill="#123744" rx="8" stroke="#28627a" stroke-width="2"/>
+<text x="1096" y="694" font-size="36" fill="#4fd6ff" text-anchor="middle" font-weight="700" >Придержать рейс</text>
+<text x="1096" y="725" font-size="26" fill="#93a9b3" text-anchor="middle" >загрузят и оставят</text>
+<text x="40" y="812" font-size="26" fill="#22303a" text-anchor="start" font-weight="700" >То же без связи с округом: свои доки видны, чужие запасы нет</text>
+<rect x="40" y="832" width="1280" height="692" fill="#071218" rx="8"/>
+<text x="64" y="892" font-size="46" fill="#eaf6ff" text-anchor="start" font-weight="700" >Доки: кого сначала</text>
+<text x="540" y="890" font-size="30" fill="#93a9b3" text-anchor="start" >сверху следующий</text>
+<text x="1296" y="890" font-size="34" fill="#ffb53d" text-anchor="end" >нет связи с 04:09</text>
+<text x="80" y="958" font-size="26" fill="#93a9b3" text-anchor="start" >ДОК</text>
+<text x="156" y="958" font-size="26" fill="#93a9b3" text-anchor="start" >МАШИНА</text>
+<text x="394" y="958" font-size="26" fill="#93a9b3" text-anchor="start" >ГРУЗ</text>
+<text x="1024" y="958" font-size="26" fill="#93a9b3" text-anchor="end" >ТАМ ХВАТИТ НА</text>
+<text x="1280" y="958" font-size="26" fill="#93a9b3" text-anchor="end" >СТОИТ УЖЕ</text>
+<rect x="64" y="973" width="1232" height="56" fill="#0c1c24" rx="8"/>
+<text x="94" y="1013" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >1</text>
+<text x="156" y="1013" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >Водовоз 1</text>
+<text x="394" y="1013" font-size="34" fill="#eaf6ff" text-anchor="start" >вода ×6 в «Оранжереи»</text>
+<text x="1024" y="1013" font-size="29" fill="#ffb53d" text-anchor="end" font-weight="700" >нет связи</text>
+<rect x="1074" y="979" width="8" height="44" fill="#1f3640" />
+<rect x="1074" y="983.2" width="8" height="39.8" fill="#eaf6ff" />
+<text x="1280" y="1013" font-size="34" fill="#eaf6ff" text-anchor="end" font-weight="700" >9:03</text>
+<rect x="64" y="1035" width="1232" height="56" fill="#12303c" rx="8"/>
+<rect x="64" y="1035" width="7" height="56" fill="#e8752a" />
+<text x="94" y="1075" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >3</text>
+<text x="156" y="1075" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >Вол 6</text>
+<text x="394" y="1075" font-size="34" fill="#eaf6ff" text-anchor="start" >соль ×4 в «Мехцех»</text>
+<text x="1024" y="1075" font-size="29" fill="#ffb53d" text-anchor="end" font-weight="700" >нет связи</text>
+<rect x="1074" y="1041" width="8" height="44" fill="#1f3640" />
+<rect x="1074" y="1045.6" width="8" height="39.4" fill="#eaf6ff" />
+<text x="1280" y="1075" font-size="34" fill="#93a9b3" text-anchor="end" >8:57</text>
+<rect x="64" y="1097" width="1232" height="56" fill="#0c1c24" rx="8"/>
+<text x="94" y="1137" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >2</text>
+<text x="156" y="1137" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >Водовоз 2</text>
+<text x="394" y="1137" font-size="34" fill="#eaf6ff" text-anchor="start" >вода ×2 в «Горн»</text>
+<text x="1024" y="1137" font-size="29" fill="#ffb53d" text-anchor="end" font-weight="700" >нет связи</text>
+<rect x="1074" y="1103" width="8" height="44" fill="#1f3640" />
+<rect x="1074" y="1112.7" width="8" height="34.3" fill="#eaf6ff" />
+<text x="1280" y="1137" font-size="34" fill="#93a9b3" text-anchor="end" >7:48</text>
+<rect x="64" y="1159" width="1232" height="56" fill="#0c1c24" rx="8"/>
+<text x="94" y="1199" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >7</text>
+<text x="156" y="1199" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >Вол 5</text>
+<text x="394" y="1199" font-size="34" fill="#93a9b3" text-anchor="start" >снять: тит. руда ×2</text>
+<text x="1024" y="1199" font-size="34" fill="#ff6a5e" text-anchor="end" font-weight="700" >нет на складе</text>
+<rect x="1074" y="1165" width="8" height="44" fill="#1f3640" />
+<rect x="1074" y="1181.7" width="8" height="27.3" fill="#eaf6ff" />
+<text x="1280" y="1199" font-size="34" fill="#93a9b3" text-anchor="end" >6:12</text>
+<rect x="64" y="1221" width="1232" height="56" fill="#0c1c24" rx="8"/>
+<text x="94" y="1261" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >8</text>
+<text x="156" y="1261" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >Вол 9</text>
+<text x="394" y="1261" font-size="34" fill="#eaf6ff" text-anchor="start" >еда ×6 в «Купол»</text>
+<text x="1024" y="1261" font-size="29" fill="#ffb53d" text-anchor="end" font-weight="700" >нет связи</text>
+<rect x="1074" y="1227" width="8" height="44" fill="#1f3640" />
+<rect x="1074" y="1266.4" width="8" height="4.6" fill="#eaf6ff" />
+<text x="1280" y="1261" font-size="34" fill="#93a9b3" text-anchor="end" >1:03</text>
+<rect x="64" y="1283" width="1232" height="56" fill="#0c1c24" rx="8"/>
+<text x="94" y="1323" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >4</text>
+<text x="156" y="1323" font-size="34" fill="#eaf6ff" text-anchor="start" font-weight="700" >Вол 10</text>
+<text x="394" y="1323" font-size="34" fill="#93a9b3" text-anchor="start" >снять: жел. руда ×5</text>
+<text x="1024" y="1323" font-size="34" fill="#ff6a5e" text-anchor="end" font-weight="700" >1 мин</text>
+<rect x="1074" y="1289" width="8" height="44" fill="#1f3640" />
+<rect x="1074" y="1329" width="8" height="4" fill="#eaf6ff" />
+<text x="1280" y="1323" font-size="34" fill="#93a9b3" text-anchor="end" >0:55</text>
+<rect x="64" y="1350" width="610" height="62" fill="#0c1c24" rx="8"/>
+<rect x="82" y="1370" width="34" height="8" fill="#43e0c0" />
+<text x="136" y="1392" font-size="31" fill="#eaf6ff" text-anchor="start" >док 5, снимает сплав, ещё 2</text>
+<rect x="686" y="1350" width="610" height="62" fill="#0c1c24" rx="8"/>
+<rect x="704" y="1369" width="34" height="8" fill="#ffb53d" />
+<rect x="704" y="1383" width="34" height="8" fill="#ffb53d" />
+<text x="758" y="1392" font-size="31" fill="#ffb53d" text-anchor="start" >в отъезде, нет связи</text>
+<rect x="64" y="1424" width="400" height="84" fill="#123744" rx="8" stroke="#28627a" stroke-width="2"/>
+<text x="264" y="1464" font-size="36" fill="#4fd6ff" text-anchor="middle" font-weight="700" >Поставить раньше</text>
+<text x="264" y="1495" font-size="26" fill="#93a9b3" text-anchor="middle" >Вол 6 станет первым</text>
+<rect x="480" y="1424" width="400" height="84" fill="#0c1c24" rx="8" stroke="#16262e" stroke-width="2"/>
+<text x="680" y="1464" font-size="36" fill="#5d7480" text-anchor="middle" font-weight="700" >Послать бригаду</text>
+<text x="680" y="1495" font-size="26" fill="#93a9b3" text-anchor="middle" >выберите бригаду</text>
+<rect x="896" y="1424" width="400" height="84" fill="#123744" rx="8" stroke="#28627a" stroke-width="2"/>
+<text x="1096" y="1464" font-size="36" fill="#4fd6ff" text-anchor="middle" font-weight="700" >Придержать рейс</text>
+<text x="1096" y="1495" font-size="26" fill="#93a9b3" text-anchor="middle" >загрузят и оставят</text>
+<text x="40" y="1562" font-size="22" fill="#22303a" text-anchor="start" >Белая полоска справа та же, что на столбе у дока: выше полоса, дольше ждёт.</text>
+</svg>
