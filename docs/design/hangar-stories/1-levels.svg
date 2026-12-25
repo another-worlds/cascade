@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1398" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Ангар растёт модулями</title>
+<defs><marker id="aink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2329"/></marker><marker id="aship" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2f6db3"/></marker><marker id="acargo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c77700"/></marker><marker id="apeople" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2e7d4f"/></marker><marker id="ared" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c23b2b"/></marker><marker id="anode" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7a4fb5"/></marker><marker id="adim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6b7178"/></marker><pattern id="rock" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><rect width="16" height="16" fill="#d9d3c6"/><path d="M0 0V16" stroke="#c6beae" stroke-width="2.4"/></pattern><linearGradient id="haze" x1="0" x2="1"><stop offset="0" stop-color="#2f6db3" stop-opacity=".05"/><stop offset="1" stop-color="#2f6db3" stop-opacity=".34"/></linearGradient></defs>
+<rect width="1800" height="1398" fill="#f6f4ef"/>
+<text x="48" y="62" font-size="38" fill="#1d2329" font-weight="700">1. Ангар растёт модулями</text>
+<text x="48" y="98" font-size="22" fill="#6b7178">Все четыре уровня в одном масштабе, вид сверху, стена щели внизу. Корабль везде один и тот же, 18 м. Плата это догадка, во сколько раз дороже первого.</text>
+<rect x="60" y="418.1" width="112.4" height="181.9" fill="#fbfaf7" stroke="#1d2329" stroke-width="3"/>
+<rect x="60" y="595" width="112.4" height="10" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<text x="116.2" y="628" font-size="17" fill="#6b7178" text-anchor="middle">щель</text>
+<rect x="65.4" y="428.3" width="101.6" height="165.9" fill="#eef4fa" stroke="#2f6db3" stroke-width="2"/>
+<polygon points="116.2,463 122.9,478.4 123.9,506.4 141.9,526.6 141.9,545.9 126.4,543.9 124.9,559.3 107.4,559.3 105.9,543.9 90.5,545.9 90.5,526.6 108.5,506.4 109.5,478.4" fill="#2f6db3" stroke="#fff" stroke-width="1" opacity="1" stroke-linejoin="round"/>
+<rect x="65.4" y="426.7" width="32.1" height="21.4" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5" opacity="0.75"/>
+<circle cx="113.5" cy="436.6" r="1.8" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<rect x="111.5" y="438.8" width="4" height="11.4" rx="1" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<rect x="60" y="372.1" width="154" height="36" rx="7" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="137" y="399.1" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">У1 Встреча</text>
+<rect x="242" y="418.1" width="230.1" height="181.9" fill="#fbfaf7" stroke="#1d2329" stroke-width="3"/>
+<polyline points="357,418.1 357,600" fill="none" stroke="#aeb4b8" stroke-width="1.2" stroke-dasharray="5 7" stroke-linejoin="round"/>
+<rect x="242" y="595" width="112.4" height="10" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<text x="298.2" y="628" font-size="17" fill="#6b7178" text-anchor="middle">щель</text>
+<rect x="247.4" y="428.3" width="101.6" height="165.9" fill="#eef4fa" stroke="#2f6db3" stroke-width="2"/>
+<polygon points="298.2,463 304.9,478.4 305.9,506.4 323.9,526.6 323.9,545.9 308.4,543.9 306.9,559.3 289.4,559.3 287.9,543.9 272.5,545.9 272.5,526.6 290.5,506.4 291.5,478.4" fill="#2f6db3" stroke="#fff" stroke-width="1" opacity="1" stroke-linejoin="round"/>
+<rect x="386.5" y="530.5" width="58.9" height="32.1" fill="#c77700" stroke="none" stroke-width="1.5" opacity="0.5"/>
+<text x="415.9" y="550.8" font-size="17" fill="#1d2329" font-weight="700" text-anchor="middle">плита</text>
+<rect x="453.9" y="493" width="11.8" height="21.4" fill="#46606e" stroke="none" stroke-width="1.5"/>
+<rect x="453.9" y="466.3" width="11.8" height="21.4" fill="#46606e" stroke="none" stroke-width="1.5"/>
+<rect x="453.9" y="439.5" width="11.8" height="21.4" fill="#46606e" stroke="none" stroke-width="1.5"/>
+<polyline points="359.7,431.5 466.7,431.5" fill="none" stroke="#c77700" stroke-width="5" stroke-linejoin="round"/>
+<polyline points="359.7,586.6 466.7,586.6" fill="none" stroke="#c77700" stroke-width="5" stroke-linejoin="round"/>
+<polyline points="423.9,431.5 423.9,586.6" fill="none" stroke="#c77700" stroke-width="3" stroke-linejoin="round"/>
+<rect x="247.4" y="426.7" width="32.1" height="21.4" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5" opacity="0.75"/>
+<circle cx="295.5" cy="436.6" r="1.8" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<rect x="293.5" y="438.8" width="4" height="11.4" rx="1" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<rect x="242" y="372.1" width="167.2" height="36" rx="7" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="325.6" y="399.1" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">У2 Погрузка</text>
+<rect x="512" y="375.3" width="342.4" height="224.7" fill="#fbfaf7" stroke="#1d2329" stroke-width="3"/>
+<polyline points="626.1,375.3 626.1,600" fill="none" stroke="#aeb4b8" stroke-width="1.2" stroke-dasharray="5 7" stroke-linejoin="round"/>
+<polyline points="740.3,375.3 740.3,600" fill="none" stroke="#aeb4b8" stroke-width="1.2" stroke-dasharray="5 7" stroke-linejoin="round"/>
+<rect x="627" y="595" width="112.4" height="10" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<text x="683.2" y="628" font-size="17" fill="#6b7178" text-anchor="middle">щель</text>
+<rect x="632.4" y="428.3" width="101.6" height="165.9" fill="none" stroke="#2f6db3" stroke-width="2" stroke-dasharray="7 5"/>
+<rect x="726" y="396.7" width="85.6" height="128.4" fill="none" stroke="#c23b2b" stroke-width="2.5"/>
+<polygon points="768.8,412.8 775.5,428.2 776.5,456.1 794.5,476.3 794.5,495.6 779.1,493.6 777.5,509.1 760.1,509.1 758.5,493.6 743.1,495.6 743.1,476.3 761.1,456.1 762.1,428.2" fill="#2f6db3" stroke="#fff" stroke-width="1" opacity="1" stroke-linejoin="round"/>
+<polyline points="683.2,460.9 683.2,412.8 768.8,412.8 768.8,402.1" fill="none" stroke="#2f6db3" stroke-width="4" stroke-linejoin="round" marker-end="url(#aship)"/>
+<polyline points="522.7,592.5 843.7,592.5" fill="none" stroke="#c77700" stroke-width="5" stroke-linejoin="round"/>
+<polyline points="522.7,382.8 843.7,382.8" fill="none" stroke="#c77700" stroke-width="5" stroke-linejoin="round"/>
+<rect x="522.7" y="386" width="64.2" height="21.4" fill="#c77700" stroke="none" stroke-width="1.5" opacity="0.5"/>
+<rect x="817" y="386" width="26.8" height="32.1" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<text x="554.8" y="402.1" font-size="16" fill="#1d2329" font-weight="700" text-anchor="middle">плита</text>
+<rect x="533.4" y="555.1" width="32.1" height="21.4" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5" opacity="0.75"/>
+<circle cx="581.6" cy="565" r="1.8" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<rect x="579.5" y="567.2" width="4" height="11.4" rx="1" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<rect x="512" y="329.3" width="140.8" height="36" rx="7" fill="#2f6db3" stroke="none" stroke-width="1.5"/>
+<text x="582.4" y="356.3" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">У3 Ремонт</text>
+<rect x="965" y="289.7" width="781.1" height="310.3" fill="#fbfaf7" stroke="#1d2329" stroke-width="3"/>
+<polyline points="1076.6,289.7 1076.6,600" fill="none" stroke="#aeb4b8" stroke-width="1.2" stroke-dasharray="5 7" stroke-linejoin="round"/>
+<polyline points="1188.2,289.7 1188.2,600" fill="none" stroke="#aeb4b8" stroke-width="1.2" stroke-dasharray="5 7" stroke-linejoin="round"/>
+<polyline points="1299.8,289.7 1299.8,600" fill="none" stroke="#aeb4b8" stroke-width="1.2" stroke-dasharray="5 7" stroke-linejoin="round"/>
+<polyline points="1411.3,289.7 1411.3,600" fill="none" stroke="#aeb4b8" stroke-width="1.2" stroke-dasharray="5 7" stroke-linejoin="round"/>
+<polyline points="1522.9,289.7 1522.9,600" fill="none" stroke="#aeb4b8" stroke-width="1.2" stroke-dasharray="5 7" stroke-linejoin="round"/>
+<polyline points="1634.5,289.7 1634.5,600" fill="none" stroke="#aeb4b8" stroke-width="1.2" stroke-dasharray="5 7" stroke-linejoin="round"/>
+<rect x="1320.8" y="595" width="112.4" height="10" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<text x="1377" y="628" font-size="17" fill="#6b7178" text-anchor="middle">щель</text>
+<rect x="1326.1" y="428.3" width="101.6" height="165.9" fill="none" stroke="#2f6db3" stroke-width="2" stroke-dasharray="7 5"/>
+<rect x="1516.1" y="375.3" width="85.6" height="128.4" fill="none" stroke="#c23b2b" stroke-width="2.5"/>
+<polygon points="1558.9,391.4 1565.5,406.8 1566.6,434.7 1584.5,454.9 1584.5,474.2 1569.1,472.2 1567.6,487.7 1550.1,487.7 1548.6,472.2 1533.2,474.2 1533.2,454.9 1551.1,434.7 1552.2,406.8" fill="#2f6db3" stroke="#fff" stroke-width="1" opacity="1" stroke-linejoin="round"/>
+<polyline points="1377,460.9 1377,327.2 1558.9,327.2 1558.9,380.7" fill="none" stroke="#2f6db3" stroke-width="4" stroke-linejoin="round" marker-end="url(#aship)"/>
+<polyline points="975.7,592.5 1735.4,592.5" fill="none" stroke="#c77700" stroke-width="5" stroke-linejoin="round"/>
+<polyline points="975.7,297.2 1735.4,297.2" fill="none" stroke="#c77700" stroke-width="5" stroke-linejoin="round"/>
+<rect x="991.8" y="471.6" width="56.7" height="101.6" fill="none" stroke="#aeb4b8" stroke-width="1.5"/>
+<rect x="1058.1" y="471.6" width="56.7" height="101.6" fill="none" stroke="#aeb4b8" stroke-width="1.5"/>
+<polygon points="1086.4,474.3 1093.1,489.7 1094.1,517.6 1112.1,537.8 1112.1,557.1 1096.7,555.2 1095.2,570.6 1077.7,570.6 1076.2,555.2 1060.8,557.1 1060.8,537.8 1078.7,517.6 1079.8,489.7" fill="#4a5259" stroke="#fff" stroke-width="1" opacity="0.55" stroke-linejoin="round"/>
+<rect x="1124.4" y="471.6" width="56.7" height="101.6" fill="none" stroke="#aeb4b8" stroke-width="1.5"/>
+<polygon points="1152.8,474.3 1159.5,489.7 1160.5,517.6 1178.5,537.8 1178.5,557.1 1163.1,555.2 1161.5,570.6 1144.1,570.6 1142.5,555.2 1127.1,557.1 1127.1,537.8 1145.1,517.6 1146.1,489.7" fill="#4a5259" stroke="#fff" stroke-width="1" opacity="0.55" stroke-linejoin="round"/>
+<rect x="1190.8" y="471.6" width="56.7" height="101.6" fill="none" stroke="#aeb4b8" stroke-width="1.5"/>
+<rect x="1681.9" y="471.6" width="48.2" height="58.9" fill="#c77700" stroke="none" stroke-width="1.5" opacity="0.5"/>
+<text x="1706" y="506.9" font-size="17" fill="#1d2329" font-weight="700" text-anchor="middle">плита</text>
+<rect x="1542.8" y="295.1" width="139.1" height="26.8" fill="#7a4fb5" stroke="none" stroke-width="1.5" opacity="0.75"/>
+<text x="1612.4" y="314.3" font-size="17" fill="#fff" font-weight="700" text-anchor="middle">станок, чертёж</text>
+<rect x="1168.3" y="309" width="32.1" height="21.4" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5" opacity="0.75"/>
+<circle cx="1216.5" cy="318.9" r="1.8" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<rect x="1214.4" y="321.1" width="4" height="11.4" rx="1" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<rect x="965" y="243.7" width="259.6" height="36" rx="7" fill="#7a4fb5" stroke="none" stroke-width="1.5"/>
+<text x="1094.8" y="270.7" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">У4 Своя мастерская</text>
+<rect x="48" y="645" width="26" height="16" rx="3" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="82" y="660" font-size="20" fill="#1d2329">тёплый угол</text>
+<rect x="232.6" y="645" width="26" height="16" rx="3" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="266.6" y="660" font-size="20" fill="#1d2329">плита и рельсы мостов</text>
+<rect x="523.2" y="645" width="26" height="16" rx="3" fill="#2f6db3" stroke="none" stroke-width="1.5"/>
+<text x="557.2" y="660" font-size="20" fill="#1d2329">корабль и его комната</text>
+<rect x="813.8" y="645" width="26" height="16" rx="3" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="847.8" y="660" font-size="20" fill="#1d2329">черта вокруг корабля</text>
+<rect x="1093.8" y="645" width="26" height="16" rx="3" fill="#7a4fb5" stroke="none" stroke-width="1.5"/>
+<text x="1127.8" y="660" font-size="20" fill="#1d2329">своя мастерская</text>
+<text x="48" y="746" font-size="19" fill="#1d2329" font-weight="700"></text>
+<text x="250" y="746" font-size="19" fill="#2e7d4f" font-weight="700">У1 Встреча</text>
+<text x="640" y="746" font-size="19" fill="#c77700" font-weight="700">У2 Погрузка</text>
+<text x="1020" y="746" font-size="19" fill="#2f6db3" font-weight="700">У3 Ремонт</text>
+<text x="1400" y="746" font-size="19" fill="#7a4fb5" font-weight="700">У4 Своя мастерская</text>
+<rect x="40" y="761" width="1720" height="41" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<text x="48" y="787" font-size="19" fill="#1d2329" font-weight="700">Плата</text>
+<text x="250" y="787" font-size="19" fill="#1d2329">×1</text>
+<text x="640" y="787" font-size="19" fill="#1d2329">×3</text>
+<text x="1020" y="787" font-size="19" fill="#1d2329">×8</text>
+<text x="1400" y="787" font-size="19" fill="#1d2329">×20</text>
+<text x="48" y="828" font-size="19" fill="#1d2329" font-weight="700">Размер</text>
+<text x="250" y="828" font-size="19" fill="#1d2329">21 × 34 × 12,5 м</text>
+<text x="640" y="828" font-size="19" fill="#1d2329">43 × 34 × 12,5 м</text>
+<text x="1020" y="828" font-size="19" fill="#1d2329">64 × 42 × 21 м</text>
+<text x="1400" y="828" font-size="19" fill="#1d2329">146 × 58 × 30 м</text>
+<rect x="40" y="843" width="1720" height="41" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<text x="48" y="869" font-size="19" fill="#1d2329" font-weight="700">Модулей</text>
+<text x="250" y="869" font-size="19" fill="#1d2329">1</text>
+<text x="640" y="869" font-size="19" fill="#1d2329">2</text>
+<text x="1020" y="869" font-size="19" fill="#1d2329">3</text>
+<text x="1400" y="869" font-size="19" fill="#1d2329">12</text>
+<text x="48" y="910" font-size="19" fill="#1d2329" font-weight="700">Корабль</text>
+<text x="250" y="910" font-size="19" fill="#1d2329">стоит в раскрытой комнате</text>
+<text x="640" y="910" font-size="19" fill="#1d2329">стоит в раскрытой комнате</text>
+<text x="1020" y="910" font-size="19" fill="#1d2329">мост ставит на рабочее место</text>
+<text x="1400" y="910" font-size="19" fill="#1d2329">мост ставит на рабочее место или</text>
+<text x="1400" y="935.1" font-size="19" fill="#1d2329">на стоянку</text>
+<rect x="40" y="950" width="1720" height="116" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<text x="48" y="976" font-size="19" fill="#1d2329" font-weight="700">Что появилось</text>
+<text x="250" y="976" font-size="19" fill="#1d2329">корабль дома: свет, провод 400 В,</text>
+<text x="250" y="1001.1" font-size="19" fill="#1d2329">слив, лавка, чайник, терминал</text>
+<text x="640" y="976" font-size="19" fill="#1d2329">плита из города, мост 4 т на</text>
+<text x="640" y="1001.1" font-size="19" fill="#1d2329">боковых рельсах, тележка с</text>
+<text x="640" y="1026.2" font-size="19" fill="#1d2329">домкратом, весы, стеллажи</text>
+<text x="1020" y="976" font-size="19" fill="#1d2329">рабочее место с разметкой по</text>
+<text x="1020" y="1001.1" font-size="19" fill="#1d2329">чертежу корабля, два моста,</text>
+<text x="1020" y="1026.2" font-size="19" fill="#1d2329">стойки, стенд инструмента, шланги</text>
+<text x="1020" y="1051.2" font-size="19" fill="#1d2329">из пола</text>
+<text x="1400" y="976" font-size="19" fill="#1d2329">стол с чертежом, станок, склад</text>
+<text x="1400" y="1001.1" font-size="19" fill="#1d2329">металла, пять стоянок. Это</text>
+<text x="1400" y="1026.2" font-size="19" fill="#1d2329">сегодняшний зал из игры</text>
+<text x="48" y="1092" font-size="19" fill="#1d2329" font-weight="700">Истории</text>
+<text x="250" y="1092" font-size="19" fill="#1d2329">Домой</text>
+<text x="640" y="1092" font-size="19" fill="#1d2329">Шесть ящиков до вечера</text>
+<text x="1020" y="1092" font-size="19" fill="#1d2329">Вентилятор левого борта, Новый</text>
+<text x="1020" y="1117.1" font-size="19" fill="#1d2329">угол, Кривая находка</text>
+<text x="1400" y="1092" font-size="19" fill="#1d2329">Лопасть, которой нет на складе</text>
+<text x="48" y="1188" font-size="26" fill="#1d2329" font-weight="700">Почему модулями</text>
+<text x="48" y="1226" font-size="20.5" fill="#1d2329">Корабль собран из модулей, и ангар тоже. Пол везде один: гнёзда через 2 м и трубы под крышками Т, К, О, П. Модуль (верстак, станок, стеллаж, поле)</text>
+<text x="48" y="1253.1" font-size="20.5" fill="#1d2329">приезжает плитой, мост ставит его на гнёзда, четыре замка держат. Нужно больше места: съехал сосед, стенка между ячейками уходит, и двух ячеек уже</text>
+<text x="48" y="1280.1" font-size="20.5" fill="#1d2329">хватает на погрузку. Переехал: свои модули едут с тобой.</text>
+<text x="48" y="1307.2" font-size="20.5" fill="#1d2329"></text>
+<text x="48" y="1334.2" font-size="20.5" fill="#1d2329">Сегодня в игре у всех сразу четвёртый уровень, почти пустой. Предложение: начинать с первого и расти.</text>
+</svg>

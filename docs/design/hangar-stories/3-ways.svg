@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1650" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Чем возят: от рук до поля</title>
+<defs><marker id="aink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2329"/></marker><marker id="aship" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2f6db3"/></marker><marker id="acargo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c77700"/></marker><marker id="apeople" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2e7d4f"/></marker><marker id="ared" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c23b2b"/></marker><marker id="anode" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7a4fb5"/></marker><marker id="adim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6b7178"/></marker><pattern id="rock" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><rect width="16" height="16" fill="#d9d3c6"/><path d="M0 0V16" stroke="#c6beae" stroke-width="2.4"/></pattern><linearGradient id="haze" x1="0" x2="1"><stop offset="0" stop-color="#2f6db3" stop-opacity=".05"/><stop offset="1" stop-color="#2f6db3" stop-opacity=".34"/></linearGradient></defs>
+<rect width="1800" height="1650" fill="#f6f4ef"/>
+<text x="48" y="62" font-size="38" fill="#1d2329" font-weight="700">3. Чем возят: от рук до поля</text>
+<text x="48" y="98" font-size="22" fill="#6b7178">Одно и то же дело: корабль с паллетой, 52 тонны, от лифта на место. Чем больше платишь, тем быстрее, и тем больше тока.</text>
+<text x="430" y="160" font-size="19" fill="#6b7178">секунд</text>
+<text x="1390" y="160" font-size="19" fill="#6b7178">тока, МДж</text>
+<text x="48" y="210" font-size="23" fill="#1d2329" font-weight="700">Остаётся в комнате</text>
+<text x="48" y="234" font-size="17" fill="#6b7178">с уровня У1</text>
+<rect x="430" y="188" width="59.2" height="34" rx="5" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="501.2" y="214" font-size="23" fill="#1d2329" font-weight="700">8 с</text>
+<rect x="1390" y="188" width="13.3" height="34" rx="5" fill="#2e7d4f" stroke="none" stroke-width="1.5" opacity="0.55"/>
+<text x="1417.3" y="214" font-size="23" fill="#1d2329" font-weight="700">0,1</text>
+<text x="430" y="244" font-size="17.5" fill="#6b7178">створки раскрылись, и всё</text>
+<text x="48" y="284" font-size="23" fill="#1d2329" font-weight="700">Комната ездит</text>
+<text x="48" y="308" font-size="17" fill="#6b7178">с уровня У2</text>
+<rect x="430" y="262" width="510.6" height="34" rx="5" fill="#2f6db3" stroke="none" stroke-width="1.5"/>
+<text x="952.6" y="288" font-size="23" fill="#1d2329" font-weight="700">69 с</text>
+<rect x="1390" y="262" width="32.5" height="34" rx="5" fill="#2f6db3" stroke="none" stroke-width="1.5" opacity="0.55"/>
+<text x="1436.5" y="288" font-size="23" fill="#1d2329" font-weight="700">0,6</text>
+<text x="430" y="318" font-size="17.5" fill="#6b7178">дёшево, но зал пустой: всё на пути надо убрать</text>
+<text x="48" y="358" font-size="23" fill="#1d2329" font-weight="700">Мосты</text>
+<text x="48" y="382" font-size="17" fill="#6b7178">с уровня У3</text>
+<rect x="430" y="336" width="770.3" height="34" rx="5" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="1212.3" y="362" font-size="23" fill="#1d2329" font-weight="700">104 с</text>
+<rect x="1390" y="336" width="42" height="34" rx="5" fill="#c77700" stroke="none" stroke-width="1.5" opacity="0.55"/>
+<text x="1446" y="362" font-size="23" fill="#1d2329" font-weight="700">1</text>
+<text x="430" y="392" font-size="17.5" fill="#6b7178">обычный ход; корабль ни разу не касается пола</text>
+<text x="48" y="432" font-size="23" fill="#1d2329" font-weight="700">Мосты, быстрый ход</text>
+<text x="48" y="456" font-size="17" fill="#6b7178">с уровня У4</text>
+<rect x="430" y="410" width="596.5" height="34" rx="5" fill="#9a5a00" stroke="none" stroke-width="1.5"/>
+<text x="1038.5" y="436" font-size="23" fill="#1d2329" font-weight="700">81 с</text>
+<rect x="1390" y="410" width="67.7" height="34" rx="5" fill="#9a5a00" stroke="none" stroke-width="1.5" opacity="0.55"/>
+<text x="1471.7" y="436" font-size="23" fill="#1d2329" font-weight="700">2,6</text>
+<text x="430" y="466" font-size="17.5" fill="#6b7178">те же мосты, моторы мощнее, шумно</text>
+<text x="48" y="506" font-size="23" fill="#1d2329" font-weight="700">Тяговое поле</text>
+<text x="48" y="530" font-size="17" fill="#6b7178">с уровня У3</text>
+<rect x="430" y="484" width="308.3" height="34" rx="5" fill="#7a4fb5" stroke="none" stroke-width="1.5"/>
+<text x="750.3" y="510" font-size="23" fill="#1d2329" font-weight="700">42 с</text>
+<rect x="1390" y="484" width="276.5" height="34" rx="5" fill="#7a4fb5" stroke="none" stroke-width="1.5" opacity="0.55"/>
+<text x="1680.5" y="510" font-size="23" fill="#1d2329" font-weight="700">43,3</text>
+<text x="430" y="540" font-size="17.5" fill="#6b7178">тихо и быстро, ток идёт всё время, пока держит; железо вокруг убрать</text>
+<text x="1390" y="566" font-size="16" fill="#6b7178">длина полосы по корню, иначе поле не влезет</text>
+<text x="48" y="620" font-size="26" fill="#1d2329" font-weight="700">Как устроено поле</text>
+<rect x="60" y="640" width="680" height="26" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="76" y="659" font-size="17" fill="#fff" font-weight="700">тяжёлый мост</text>
+<rect x="273" y="666" width="14" height="46" fill="#aab0b3" stroke="none" stroke-width="1.5"/>
+<rect x="513" y="666" width="14" height="46" fill="#aab0b3" stroke="none" stroke-width="1.5"/>
+<rect x="230" y="712" width="340" height="24" rx="6" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<circle cx="250" cy="756" r="21" fill="#39444c" stroke="#7a4fb5" stroke-width="4"/>
+<polyline points="241,756 259,756" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="250,780 337,905" fill="none" stroke="#7a4fb5" stroke-width="2" stroke-dasharray="6 7" stroke-linejoin="round"/>
+<circle cx="325" cy="756" r="21" fill="#39444c" stroke="#7a4fb5" stroke-width="4"/>
+<polyline points="316,756 334,756" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="325,780 368.5,905" fill="none" stroke="#7a4fb5" stroke-width="2" stroke-dasharray="6 7" stroke-linejoin="round"/>
+<circle cx="400" cy="756" r="21" fill="#39444c" stroke="#7a4fb5" stroke-width="4"/>
+<polyline points="391,756 409,756" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="400,780 400,905" fill="none" stroke="#7a4fb5" stroke-width="2" stroke-dasharray="6 7" stroke-linejoin="round"/>
+<circle cx="475" cy="756" r="21" fill="#39444c" stroke="#7a4fb5" stroke-width="4"/>
+<polyline points="466,756 484,756" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="475,780 431.5,905" fill="none" stroke="#7a4fb5" stroke-width="2" stroke-dasharray="6 7" stroke-linejoin="round"/>
+<circle cx="550" cy="756" r="21" fill="#39444c" stroke="#7a4fb5" stroke-width="4"/>
+<polyline points="541,756 559,756" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="550,780 463,905" fill="none" stroke="#7a4fb5" stroke-width="2" stroke-dasharray="6 7" stroke-linejoin="round"/>
+<polygon points="304,930 340,896 394,912 450,890 504,926 470,968 380,976 326,962" fill="#2f6db3" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+<text x="400" y="942" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">3,4 т</text>
+<polyline points="60,1040 740,1040" fill="none" stroke="#1d2329" stroke-width="4" stroke-linejoin="round"/>
+<polyline points="190,1040 190,1028" fill="none" stroke="#c23b2b" stroke-width="6" stroke-linejoin="round"/>
+<polyline points="610,1040 610,1028" fill="none" stroke="#c23b2b" stroke-width="6" stroke-linejoin="round"/>
+<circle cx="670" cy="974.9" r="8.9" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<rect x="660.4" y="985.2" width="19.2" height="54.8" rx="1" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<polyline points="550,976 550,1040" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="556,970 544,982" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="556,1034 544,1046" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="560" y="1014.7" font-size="19" fill="#1d2329" font-weight="700" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">1 м</text>
+<text x="70" y="1072" font-size="19" fill="#c23b2b" font-weight="700">железо за черту</text>
+<text x="800" y="660" font-size="20" fill="#1d2329">Это не волшебство, а насадка моста: кольцо вращающихся магнитов. Они гонят в металле вихревые</text>
+<text x="800" y="686.4" font-size="20" fill="#1d2329">токи, и металл сам отталкивается. Так в 2021 году в Юте двигали медь и алюминий, ничего не касаясь.</text>
+<text x="800" y="712.8" font-size="20" fill="#1d2329">Там были мелкие предметы. Тонны и метры это наша выдумка про XXV век.</text>
+<rect x="790" y="762" width="962" height="46" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<text x="804" y="790" font-size="20" fill="#7a4fb5" font-weight="700">Берёт</text>
+<text x="920" y="790" font-size="19" fill="#1d2329">металл любой формы: обломок, погнутый модуль, корабль без паллеты</text>
+<text x="804" y="836" font-size="20" fill="#7a4fb5" font-weight="700">Не берёт</text>
+<text x="920" y="836" font-size="19" fill="#1d2329">дерево, пластик, человека. Ящик держит за стальные углы</text>
+<rect x="790" y="854" width="962" height="46" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<text x="804" y="882" font-size="20" fill="#7a4fb5" font-weight="700">Предел</text>
+<text x="920" y="882" font-size="19" fill="#1d2329">60 т у моста, 250 кг у луча мультитула (предложение: сейчас в игре предела нет)</text>
+<text x="804" y="928" font-size="20" fill="#7a4fb5" font-weight="700">Цена</text>
+<text x="920" y="928" font-size="19" fill="#1d2329">20 кВт на тонну, пока держит (догадка). Находка в 3,4 т: 68 кВт. Забыл выключить: платишь</text>
+<rect x="790" y="946" width="962" height="46" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<text x="804" y="974" font-size="20" fill="#7a4fb5" font-weight="700">Опасно</text>
+<text x="920" y="974" font-size="19" fill="#1d2329">железо в кольце дёргает: ключи за черту. Пропал ток: груз падает, поэтому не выше метра</text>
+<text x="804" y="1020" font-size="20" fill="#7a4fb5" font-weight="700">Где живёт</text>
+<text x="920" y="1020" font-size="19" fill="#1d2329">в богатом порту, как оборудование места. На фронтире болты, кран и тележка (ADR 0050)</text>
+<text x="48" y="1140" font-size="26" fill="#1d2329" font-weight="700">Мелочь: чем берёт человек</text>
+<polyline points="420,1166 420,1500" fill="none" stroke="#d8d4ca" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="420" y="1524" font-size="17" fill="#6b7178" text-anchor="middle">10 кг</text>
+<polyline points="720,1166 720,1500" fill="none" stroke="#d8d4ca" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="720" y="1524" font-size="17" fill="#6b7178" text-anchor="middle">100 кг</text>
+<polyline points="1020,1166 1020,1500" fill="none" stroke="#d8d4ca" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="1020" y="1524" font-size="17" fill="#6b7178" text-anchor="middle">1 т</text>
+<polyline points="1320,1166 1320,1500" fill="none" stroke="#d8d4ca" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="1320" y="1524" font-size="17" fill="#6b7178" text-anchor="middle">10 т</text>
+<polyline points="1620,1166 1620,1500" fill="none" stroke="#d8d4ca" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="1620" y="1524" font-size="17" fill="#6b7178" text-anchor="middle">100 т</text>
+<text x="400" y="1199" font-size="20" fill="#1d2329" font-weight="700" text-anchor="end">руки</text>
+<rect x="420" y="1180" width="119.4" height="26" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<text x="549.4" y="1200" font-size="19" fill="#1d2329" font-weight="700">25 кг</text>
+<text x="400" y="1239" font-size="20" fill="#1d2329" font-weight="700" text-anchor="end">луч мультитула</text>
+<rect x="420" y="1220" width="419.4" height="26" rx="4" fill="#7a4fb5" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<text x="849.4" y="1240" font-size="19" fill="#1d2329" font-weight="700">250 кг</text>
+<text x="400" y="1279" font-size="20" fill="#1d2329" font-weight="700" text-anchor="end">тележка с домкратом</text>
+<rect x="420" y="1260" width="652.8" height="26" rx="4" fill="#c77700" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<text x="1082.8" y="1280" font-size="19" fill="#1d2329" font-weight="700">1,5 т</text>
+<text x="400" y="1319" font-size="20" fill="#1d2329" font-weight="700" text-anchor="end">лебёдка трюма</text>
+<rect x="420" y="1300" width="690.3" height="26" rx="4" fill="#c77700" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<text x="1120.3" y="1320" font-size="19" fill="#1d2329" font-weight="700">2 т</text>
+<text x="400" y="1359" font-size="20" fill="#1d2329" font-weight="700" text-anchor="end">мост 4 т, У2</text>
+<rect x="420" y="1340" width="780.6" height="26" rx="4" fill="#2f6db3" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<text x="1210.6" y="1360" font-size="19" fill="#1d2329" font-weight="700">4 т</text>
+<text x="400" y="1399" font-size="20" fill="#1d2329" font-weight="700" text-anchor="end">лёгкий мост, У3</text>
+<rect x="420" y="1380" width="990.3" height="26" rx="4" fill="#2f6db3" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<text x="1420.3" y="1400" font-size="19" fill="#1d2329" font-weight="700">20 т</text>
+<text x="400" y="1439" font-size="20" fill="#1d2329" font-weight="700" text-anchor="end">поле</text>
+<rect x="420" y="1420" width="1133.4" height="26" rx="4" fill="#7a4fb5" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<text x="1563.4" y="1440" font-size="19" fill="#1d2329" font-weight="700">60 т</text>
+<text x="400" y="1479" font-size="20" fill="#1d2329" font-weight="700" text-anchor="end">тяжёлый мост</text>
+<rect x="420" y="1460" width="1186.3" height="26" rx="4" fill="#2f6db3" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<text x="1616.3" y="1480" font-size="19" fill="#1d2329" font-weight="700">90 т</text>
+<text x="48" y="1580" font-size="20" fill="#1d2329">Правило: чем тяжелее вещь, тем больше машина и тем проще работа рук. Интерес не в том, чтобы тащить, а в том, чтобы понять, за что взять и куда поставить.</text>
+<text x="48" y="1612" font-size="20" fill="#6b7178">Скорость это часть договора: на четвёртом уровне у мостов моторы мощнее, тот же путь за 81 с, но шум и ток.</text>
+</svg>

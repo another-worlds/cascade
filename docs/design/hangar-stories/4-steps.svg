@@ -1,0 +1,271 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 2214" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Шесть историй по минутам</title>
+<defs><marker id="aink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2329"/></marker><marker id="aship" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2f6db3"/></marker><marker id="acargo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c77700"/></marker><marker id="apeople" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2e7d4f"/></marker><marker id="ared" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c23b2b"/></marker><marker id="anode" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7a4fb5"/></marker><marker id="adim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6b7178"/></marker><pattern id="rock" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><rect width="16" height="16" fill="#d9d3c6"/><path d="M0 0V16" stroke="#c6beae" stroke-width="2.4"/></pattern><linearGradient id="haze" x1="0" x2="1"><stop offset="0" stop-color="#2f6db3" stop-opacity=".05"/><stop offset="1" stop-color="#2f6db3" stop-opacity=".34"/></linearGradient></defs>
+<rect width="1800" height="2214" fill="#f6f4ef"/>
+<text x="48" y="62" font-size="38" fill="#1d2329" font-weight="700">4. Шесть историй по минутам</text>
+<text x="48" y="98" font-size="22" fill="#6b7178">Цвет: кто работает. Метка под шагом: что прочёл и из-за чего поступил иначе. Это перечень для геймплея: есть, дописать, новое.</text>
+<rect x="48" y="146" width="46" height="34" rx="7" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="71" y="171" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">У1</text>
+<text x="110" y="170" font-size="25" fill="#1d2329" font-weight="700">1. Домой</text>
+<text x="1752" y="170" font-size="25" fill="#1d2329" font-weight="700" text-anchor="end">2:20</text>
+<text x="110" y="198" font-size="18" fill="#6b7178">Ты, после рейса с посадкой пожёстче обычной: побыть с кораблём: заглушить, обойти, понять, что с ним</text>
+<rect x="110" y="214" width="25.6" height="32" rx="4" fill="#2f6db3" stroke="none" stroke-width="1.5"/>
+<text x="123.3" y="237" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<rect x="138.6" y="214" width="22" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<rect x="163.6" y="214" width="68.4" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="198.3" y="237" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<rect x="235" y="214" width="193.4" height="32" rx="4" fill="#7fb58f" stroke="none" stroke-width="1.5"/>
+<text x="332.2" y="237" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">4</text>
+<rect x="431.4" y="214" width="32.7" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="448.3" y="237" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">5</text>
+<rect x="467.1" y="214" width="139.9" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="537.6" y="237" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">6</text>
+<circle cx="117" cy="268" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="134" y="274" font-size="18.5" fill="#1d2329" font-weight="700">1. Комната раскрывается, как коробка, 52 т</text>
+<text x="134" y="295" font-size="15.5" fill="#6b7178">две створки крыши и передняя стенка расходятся, свет ложится на борт</text>
+<circle cx="117" cy="314" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="134" y="320" font-size="18.5" fill="#1d2329" font-weight="700">2. Закрываешь ворота «Дом», 8 кг</text>
+<text x="134" y="341" font-size="15.5" fill="#6b7178">рычаг, удар замка, гул щели обрывается</text>
+<circle cx="117" cy="360" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="134" y="366" font-size="18.5" fill="#1d2329" font-weight="700">3. Втыкаешь провод в левый борт, 6 кг</text>
+<text x="134" y="387" font-size="15.5" fill="#6b7178">ПИТАНИЕ 400 В: несёшь вилку к левому борту, а не к правому: гнездо там</text>
+<circle cx="947" cy="268" r="7" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="964" y="274" font-size="18.5" fill="#1d2329" font-weight="700">4. Обходишь борт с фонарём</text>
+<text x="964" y="295" font-size="15.5" fill="#6b7178">НЕ НАСТУПАТЬ: смотришь на решётку сбоку, ногу на неё не ставишь</text>
+<circle cx="947" cy="314" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="964" y="320" font-size="18.5" fill="#1d2329" font-weight="700">5. Пишешь мелом «посмотреть», 0,1 кг</text>
+<text x="964" y="341" font-size="15.5" fill="#6b7178">ДВ·Л6: пишешь у шестой рамы: по адресу завтра найдёшь место сразу</text>
+<circle cx="947" cy="360" r="7" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="964" y="366" font-size="18.5" fill="#1d2329" font-weight="700">6. Чайник и лавка, 1 кг</text>
+<text x="964" y="387" font-size="15.5" fill="#6b7178">на стене список: кто заходил, что пришло, что дальше</text>
+<rect x="48" y="446" width="46" height="34" rx="7" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="71" y="471" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">У2</text>
+<text x="110" y="470" font-size="25" fill="#1d2329" font-weight="700">2. Шесть ящиков до вечера</text>
+<text x="1752" y="470" font-size="25" fill="#1d2329" font-weight="700" text-anchor="end">4:49</text>
+<text x="110" y="498" font-size="18" fill="#6b7178">Ты и заказ на чужой груз: уложить 2740 кг так, чтобы корабль взлетел ровно</text>
+<rect x="110" y="514" width="54.1" height="32" rx="4" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<text x="137.6" y="537" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<rect x="167.1" y="514" width="86.3" height="32" rx="4" fill="#7fb58f" stroke="none" stroke-width="1.5"/>
+<text x="210.8" y="537" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<rect x="256.4" y="514" width="25.6" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="269.7" y="537" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<rect x="285" y="514" width="139.9" height="32" rx="4" fill="#7a4fb5" stroke="none" stroke-width="1.5"/>
+<text x="355.4" y="537" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">4</text>
+<rect x="427.9" y="514" width="211.3" height="32" rx="4" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="534" y="537" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">5</text>
+<rect x="642.1" y="514" width="264.9" height="32" rx="4" fill="#b98a4a" stroke="none" stroke-width="1.5"/>
+<text x="775.1" y="537" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">6</text>
+<rect x="910" y="514" width="157.7" height="32" rx="4" fill="#b98a4a" stroke="none" stroke-width="1.5"/>
+<text x="989.4" y="537" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">7</text>
+<rect x="1070.7" y="514" width="68.4" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="1105.4" y="537" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">8</text>
+<circle cx="117" cy="568" r="7" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="134" y="574" font-size="18.5" fill="#1d2329" font-weight="700">1. Плита привозит шесть ящиков, 2,7 т</text>
+<text x="134" y="595" font-size="15.5" fill="#6b7178">пол расступается, снизу поднимается груз</text>
+<circle cx="117" cy="614" r="7" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="134" y="620" font-size="18.5" fill="#1d2329" font-weight="700">2. Читаешь бирки</text>
+<text x="134" y="641" font-size="15.5" fill="#6b7178">900 КГ: откладываешь его: одну клетку он продавит</text>
+<circle cx="117" cy="660" r="7" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="134" y="666" font-size="18.5" fill="#1d2329" font-weight="700">3. Опускаешь рампу</text>
+<text x="134" y="687" font-size="15.5" fill="#6b7178">ДВЕРЬ ИДЁТ ВВЕРХ: отходишь на шаг в сторону</text>
+<circle cx="117" cy="706" r="7" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="134" y="712" font-size="18.5" fill="#1d2329" font-weight="700">4. Лёгкие ведёшь лучом мультитула, 240 кг</text>
+<text x="134" y="733" font-size="15.5" fill="#6b7178">ящик висит перед тобой и слушается колеса</text>
+<circle cx="947" cy="568" r="7" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="964" y="574" font-size="18.5" fill="#1d2329" font-weight="700">5. Мост ставит средние на тележку, 600 кг</text>
+<text x="964" y="595" font-size="15.5" fill="#6b7178">три ходки, ты за пультом</text>
+<circle cx="947" cy="614" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="964" y="620" font-size="18.5" fill="#1d2329" font-weight="700">6. По рампе тянет лебёдка, по трюму катишь сам, 660 кг</text>
+<text x="964" y="641" font-size="15.5" fill="#6b7178">ДО 650 КГ: тяжёлые ставишь по одному на клетку, ближе к середине</text>
+<circle cx="947" cy="660" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="964" y="666" font-size="18.5" fill="#1d2329" font-weight="700">7. Тяжёлый на поддоне через две клетки, 960 кг</text>
+<text x="964" y="687" font-size="15.5" fill="#6b7178">А1 А2: занимаешь две клетки, лёгкий ящик остаётся на стеллаже до завтра</text>
+<circle cx="947" cy="706" r="7" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="964" y="712" font-size="18.5" fill="#1d2329" font-weight="700">8. Пломба и рампа, 0,2 кг</text>
+<text x="964" y="733" font-size="15.5" fill="#6b7178">щёлк, запястье показывает, что корабль стоит ровно</text>
+<rect x="48" y="792" width="46" height="34" rx="7" fill="#2f6db3" stroke="none" stroke-width="1.5"/>
+<text x="71" y="817" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">У3</text>
+<text x="110" y="816" font-size="25" fill="#1d2329" font-weight="700">3. Вентилятор левого борта</text>
+<text x="1752" y="816" font-size="25" fill="#1d2329" font-weight="700" text-anchor="end">6:54</text>
+<text x="110" y="844" font-size="18" fill="#6b7178">Ты, наутро после «Домой»: твоя пометка мелом: под решёткой сажа</text>
+<rect x="110" y="860" width="368.4" height="32" rx="4" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="294.7" y="883" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<rect x="481.4" y="860" width="86.3" height="32" rx="4" fill="#b98a4a" stroke="none" stroke-width="1.5"/>
+<text x="525.1" y="883" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<rect x="570.7" y="860" width="68.4" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="605.4" y="883" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<rect x="642.1" y="860" width="104.1" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="694.7" y="883" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">4</text>
+<rect x="749.3" y="860" width="157.7" height="32" rx="4" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="828.6" y="883" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">5</text>
+<rect x="910" y="860" width="318.4" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="1069.7" y="883" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">6</text>
+<rect x="1231.4" y="860" width="264.9" height="32" rx="4" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="1364.4" y="883" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">7</text>
+<rect x="1499.3" y="860" width="86.3" height="32" rx="4" fill="#2f6db3" stroke="none" stroke-width="1.5"/>
+<text x="1542.9" y="883" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">8</text>
+<circle cx="117" cy="914" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="134" y="920" font-size="18.5" fill="#1d2329" font-weight="700">1. Мост берёт корабль из комнаты, 52 т</text>
+<text x="134" y="941" font-size="15.5" fill="#6b7178">четыре мачты входят сверху, щёлк, 52 тонны плывут в полуметре от пола</text>
+<circle cx="117" cy="960" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="134" y="966" font-size="18.5" fill="#1d2329" font-weight="700">2. Подкатываешь площадку, 90 кг</text>
+<text x="134" y="987" font-size="15.5" fill="#6b7178">ПЛОЩАДКА 2,3 М: поднимаешь её на 2,3 м: так до щитка достают руки</text>
+<circle cx="117" cy="1006" r="7" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="134" y="1012" font-size="18.5" fill="#1d2329" font-weight="700">3. Снимаешь питание, вешаешь свою бирку, 0,2 кг</text>
+<text x="134" y="1033" font-size="15.5" fill="#6b7178">ПИТАНИЕ ОТКЛЮЧАТЬ ЗДЕСЬ: сначала к правому борту: щиток там, на высоте 3,7 м</text>
+<circle cx="117" cy="1052" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="134" y="1058" font-size="18.5" fill="#1d2329" font-weight="700">4. Четыре замка решётки, четверть оборота, 2 кг</text>
+<text x="134" y="1079" font-size="15.5" fill="#6b7178">НЕ НАСТУПАТЬ: стоишь на площадке, тянешься, а не встаёшь на решётку</text>
+<circle cx="947" cy="914" r="7" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="964" y="920" font-size="18.5" fill="#1d2329" font-weight="700">5. Мост поднимает вентилятор, ты ведёшь рукой, 380 кг</text>
+<text x="964" y="941" font-size="15.5" fill="#6b7178">полтора метра железа выходят из гондолы и чуть качаются под ладонью</text>
+<circle cx="947" cy="960" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="964" y="966" font-size="18.5" fill="#1d2329" font-weight="700">6. На стойке меняешь лопасть, 6 кг</text>
+<text x="964" y="987" font-size="15.5" fill="#6b7178">масса лопасти 6,0 КГ: ставишь такую же массу, иначе будет бить</text>
+<circle cx="947" cy="1006" r="7" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="964" y="1012" font-size="18.5" fill="#1d2329" font-weight="700">7. Обратно, замки, питание, 380 кг</text>
+<text x="964" y="1033" font-size="15.5" fill="#6b7178">всё в обратном порядке, силуэты на стенде полны</text>
+<circle cx="947" cy="1052" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="964" y="1058" font-size="18.5" fill="#1d2329" font-weight="700">8. Пробный пуск</text>
+<text x="964" y="1079" font-size="15.5" fill="#6b7178">ВСАСЫВАЕТ: отходишь за жёлтый круг и только потом жмёшь</text>
+<rect x="48" y="1138" width="46" height="34" rx="7" fill="#7a4fb5" stroke="none" stroke-width="1.5"/>
+<text x="71" y="1163" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">У4</text>
+<text x="110" y="1162" font-size="25" fill="#1d2329" font-weight="700">4. Лопасть, которой нет на складе</text>
+<text x="1752" y="1162" font-size="25" fill="#1d2329" font-weight="700" text-anchor="end">4:25</text>
+<text x="110" y="1190" font-size="18" fill="#6b7178">Ты, с треснувшей лопастью в руках: такой не продают до следующей недели, а у тебя рейс</text>
+<rect x="110" y="1206" width="50.6" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="135.8" y="1229" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<rect x="163.6" y="1206" width="139.9" height="32" rx="4" fill="#7fb58f" stroke="none" stroke-width="1.5"/>
+<text x="234" y="1229" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<rect x="306.4" y="1206" width="68.4" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="341.1" y="1229" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<rect x="377.9" y="1206" width="86.3" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="421.5" y="1229" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">4</text>
+<rect x="467.1" y="1206" width="318.4" height="32" rx="4" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="626.9" y="1229" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">5</text>
+<rect x="788.6" y="1206" width="157.7" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="867.9" y="1229" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">6</text>
+<rect x="949.3" y="1206" width="50.6" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="975.1" y="1229" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">7</text>
+<rect x="1002.9" y="1206" width="50.6" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="1028.6" y="1229" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">8</text>
+<circle cx="117" cy="1260" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="134" y="1266" font-size="18.5" fill="#1d2329" font-weight="700">1. Кладёшь лопасть на стол с чертежом, 6 кг</text>
+<text x="134" y="1287" font-size="15.5" fill="#6b7178">вокруг неё проступают линии и размеры</text>
+<circle cx="117" cy="1306" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="134" y="1312" font-size="18.5" fill="#1d2329" font-weight="700">2. Читаешь, где и почему треснуло</text>
+<text x="134" y="1333" font-size="15.5" fill="#6b7178">радиус у корня 4 мм: делаешь 7 мм: тяжелее на 0,4 кг, зато не треснет</text>
+<circle cx="117" cy="1352" r="7" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="134" y="1358" font-size="18.5" fill="#1d2329" font-weight="700">3. Берёшь заготовку с полки, 9 кг</text>
+<text x="134" y="1379" font-size="15.5" fill="#6b7178">качество на торце: берёшь лучшую: на лопасти экономить не станешь</text>
+<circle cx="117" cy="1398" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="134" y="1404" font-size="18.5" fill="#1d2329" font-weight="700">4. Зажимаешь в станке, 9 кг</text>
+<text x="134" y="1425" font-size="15.5" fill="#6b7178">четыре кулачка, лампа зелёная: ровно</text>
+<circle cx="947" cy="1260" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="964" y="1266" font-size="18.5" fill="#1d2329" font-weight="700">5. Станок режет, 9 кг</text>
+<text x="964" y="1287" font-size="15.5" fill="#6b7178">стружка сыплется, за стеклом видна форма</text>
+<circle cx="947" cy="1306" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="964" y="1312" font-size="18.5" fill="#1d2329" font-weight="700">6. Снимаешь фаску, взвешиваешь, 6,4 кг</text>
+<text x="964" y="1333" font-size="15.5" fill="#6b7178">масса 6,4 КГ: делаешь и вторую, напротив: иначе вентилятор забьёт</text>
+<circle cx="947" cy="1352" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="964" y="1358" font-size="18.5" fill="#1d2329" font-weight="700">7. Набиваешь клеймо, 6,4 кг</text>
+<text x="964" y="1379" font-size="15.5" fill="#6b7178">адрес, масса, день, имя: у вещи появился открытый паспорт</text>
+<circle cx="947" cy="1398" r="7" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="964" y="1404" font-size="18.5" fill="#1d2329" font-weight="700">8. Стружку в бункер, 2,6 кг</text>
+<text x="964" y="1425" font-size="15.5" fill="#6b7178">весы бункера прибавили 2,6 кг: её переплавят</text>
+<rect x="48" y="1484" width="46" height="34" rx="7" fill="#2f6db3" stroke="none" stroke-width="1.5"/>
+<text x="71" y="1509" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">У3</text>
+<text x="110" y="1508" font-size="25" fill="#1d2329" font-weight="700">5. Новый угол</text>
+<text x="1752" y="1508" font-size="25" fill="#1d2329" font-weight="700" text-anchor="end">4:06</text>
+<text x="110" y="1536" font-size="18" fill="#6b7178">Ты и друг, у обоих свободный вечер: пришёл новый модуль ангара: свой верстак</text>
+<rect x="110" y="1552" width="54.1" height="32" rx="4" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<text x="137.6" y="1575" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<rect x="167.1" y="1552" width="139.9" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="237.6" y="1575" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<rect x="310" y="1552" width="211.3" height="32" rx="4" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="416.1" y="1575" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<rect x="524.3" y="1552" width="50.6" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="550.1" y="1575" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">4</text>
+<rect x="577.9" y="1552" width="122" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="639.4" y="1575" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">5</text>
+<rect x="702.9" y="1552" width="282.7" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="844.7" y="1575" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">6</text>
+<circle cx="117" cy="1606" r="7" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="134" y="1612" font-size="18.5" fill="#1d2329" font-weight="700">1. Плита поднимает модуль, 3,5 т</text>
+<text x="134" y="1633" font-size="15.5" fill="#6b7178">рама с верстаком, лампой и ящиками, всё под ремнями</text>
+<circle cx="117" cy="1652" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="134" y="1658" font-size="18.5" fill="#1d2329" font-weight="700">2. Выбираешь место по гнёздам в полу, 1 кг</text>
+<text x="134" y="1679" font-size="15.5" fill="#6b7178">гнёзда через 2 м и белые углы: сдвигаешь на гнездо: угол залезал на дорожку людей</text>
+<circle cx="117" cy="1698" r="7" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="134" y="1704" font-size="18.5" fill="#1d2329" font-weight="700">3. Ты за пультом, друг у края, 3,5 т</text>
+<text x="134" y="1725" font-size="15.5" fill="#6b7178">красная рамка на полу: друг отходит на два метра</text>
+<circle cx="947" cy="1606" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="964" y="1612" font-size="18.5" fill="#1d2329" font-weight="700">4. Четыре замка пола, 3 кг</text>
+<text x="964" y="1633" font-size="15.5" fill="#6b7178">рычаг, щёлк, щёлк, щёлк, щёлк</text>
+<circle cx="947" cy="1652" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="964" y="1658" font-size="18.5" fill="#1d2329" font-weight="700">5. Шланги по цветам, 4 кг</text>
+<text x="964" y="1679" font-size="15.5" fill="#6b7178">Т К О П и цвета крышек: не путаешь охлаждение с кислородом</text>
+<circle cx="947" cy="1698" r="7" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="964" y="1704" font-size="18.5" fill="#1d2329" font-weight="700">6. Развешиваешь своё, 5 кг</text>
+<text x="964" y="1725" font-size="15.5" fill="#6b7178">силуэты на стенде пока пустые, лампа, помидоры, фотография</text>
+<rect x="48" y="1784" width="46" height="34" rx="7" fill="#2f6db3" stroke="none" stroke-width="1.5"/>
+<text x="71" y="1809" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">У3</text>
+<text x="110" y="1808" font-size="25" fill="#1d2329" font-weight="700">6. Кривая находка</text>
+<text x="1752" y="1808" font-size="25" fill="#1d2329" font-weight="700" text-anchor="end">4:45</text>
+<text x="110" y="1836" font-size="18" fill="#6b7178">Ты и кусок чужого корабля с орбиты: внутри что-то целое, а взять её мосту не за что</text>
+<rect x="110" y="1852" width="104.1" height="32" rx="4" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="162.6" y="1875" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<rect x="217.1" y="1852" width="122" height="32" rx="4" fill="#b98a4a" stroke="none" stroke-width="1.5"/>
+<text x="278.6" y="1875" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<rect x="342.1" y="1852" width="50.6" height="32" rx="4" fill="#7a4fb5" stroke="none" stroke-width="1.5"/>
+<text x="367.9" y="1875" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<rect x="395.7" y="1852" width="175.6" height="32" rx="4" fill="#7a4fb5" stroke="none" stroke-width="1.5"/>
+<text x="484" y="1875" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">4</text>
+<rect x="574.3" y="1852" width="264.9" height="32" rx="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="707.2" y="1875" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">5</text>
+<rect x="842.1" y="1852" width="247" height="32" rx="4" fill="#7a4fb5" stroke="none" stroke-width="1.5"/>
+<text x="966.1" y="1875" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">6</text>
+<rect x="1092.1" y="1852" width="32.7" height="32" rx="4" fill="#7a4fb5" stroke="none" stroke-width="1.5"/>
+<text x="1109" y="1875" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">7</text>
+<circle cx="117" cy="1906" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="134" y="1912" font-size="18.5" fill="#1d2329" font-weight="700">1. Мост пробует и не может, 3,4 т</text>
+<text x="134" y="1933" font-size="15.5" fill="#6b7178">ни гнезда, ни петли: ремень соскальзывает</text>
+<circle cx="117" cy="1952" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="134" y="1958" font-size="18.5" fill="#1d2329" font-weight="700">2. Убираешь железо за черту, 60 кг</text>
+<text x="134" y="1979" font-size="15.5" fill="#6b7178">ПОЛЕ: ЖЕЛЕЗО ЗА ЧЕРТУ: возвращаешься за ключом, который забыл</text>
+<circle cx="117" cy="1998" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="134" y="2004" font-size="18.5" fill="#1d2329" font-weight="700">3. Включаешь поле, 3,4 т</text>
+<text x="134" y="2025" font-size="15.5" fill="#6b7178">счётчик тока побежал, находка всплыла на метр и висит</text>
+<circle cx="117" cy="2044" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="134" y="2050" font-size="18.5" fill="#1d2329" font-weight="700">4. Поворачиваешь двумя рукоятями, 3,4 т</text>
+<text x="134" y="2071" font-size="15.5" fill="#6b7178">РЕЗАТЬ ЗДЕСЬ на чужой обшивке: режешь по рамке: за ней ни труб, ни проводов</text>
+<circle cx="947" cy="1906" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="964" y="1912" font-size="18.5" fill="#1d2329" font-weight="700">5. Режешь по рамке, 9 кг</text>
+<text x="964" y="1933" font-size="15.5" fill="#6b7178">искры, кусок отходит и остаётся висеть рядом</text>
+<circle cx="947" cy="1952" r="7" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="964" y="1958" font-size="18.5" fill="#1d2329" font-weight="700">6. Целое на полку, остальное в лом, 3,4 т</text>
+<text x="964" y="1979" font-size="15.5" fill="#6b7178">номер и адрес на детали: узнаёшь блок питания и берёшь его первым</text>
+<circle cx="947" cy="1998" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="964" y="2004" font-size="18.5" fill="#1d2329" font-weight="700">7. Опускаешь и гасишь, 2,8 т</text>
+<text x="964" y="2025" font-size="15.5" fill="#6b7178">счёт за ток на пульте</text>
+<rect x="48" y="2125" width="26" height="16" rx="3" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="82" y="2140" font-size="20" fill="#1d2329">есть в игре</text>
+<rect x="232.6" y="2125" width="26" height="16" rx="3" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="266.6" y="2140" font-size="20" fill="#1d2329">дописать</text>
+<rect x="385.4" y="2125" width="26" height="16" rx="3" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="419.4" y="2140" font-size="20" fill="#1d2329">новое</text>
+<rect x="48" y="2161" width="26" height="16" rx="3" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="82" y="2176" font-size="20" fill="#1d2329">руки и глаза</text>
+<rect x="243.2" y="2161" width="26" height="16" rx="3" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="277.2" y="2176" font-size="20" fill="#1d2329">мосты</text>
+<rect x="364.2" y="2161" width="26" height="16" rx="3" fill="#b98a4a" stroke="none" stroke-width="1.5"/>
+<text x="398.2" y="2176" font-size="20" fill="#1d2329">тележка, лебёдка</text>
+<rect x="601.8" y="2161" width="26" height="16" rx="3" fill="#7a4fb5" stroke="none" stroke-width="1.5"/>
+<text x="635.8" y="2176" font-size="20" fill="#1d2329">луч и поле</text>
+<rect x="775.8" y="2161" width="26" height="16" rx="3" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<text x="809.8" y="2176" font-size="20" fill="#1d2329">плита</text>
+<rect x="896.8" y="2161" width="26" height="16" rx="3" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="930.8" y="2176" font-size="20" fill="#1d2329">станок</text>
+<rect x="1028.4" y="2161" width="26" height="16" rx="3" fill="#2f6db3" stroke="none" stroke-width="1.5"/>
+<text x="1062.4" y="2176" font-size="20" fill="#1d2329">комната, корабль</text>
+</svg>
