@@ -1,6 +1,6 @@
 # Сейчас и вехи (Now and checkpoints)
 
-Status: живая страница, 2026-12-26, 03:30. Сверху то, что происходит сейчас: план,
+Status: живая страница, 2026-12-26, 03:40. Сверху то, что происходит сейчас: план,
 работа, что ждёт Лёшу, что агент решил сам. Ниже вехи.
 
 ## Сейчас
@@ -19,10 +19,10 @@ Status: живая страница, 2026-12-26, 03:30. Сверху то, чт�
 
 | Что | Где | Состояние |
 | --- | --- | --- |
-| **Геймплей:** общая сборка demo | [ветка](https://github.com/another-worlds/cascade/tree/claude/2026-12-23-gameplay), [#139](https://github.com/another-worlds/cascade/pull/139), стоит на витрине [#133](https://github.com/another-worlds/cascade/pull/133) и сборке [#126](https://github.com/another-worlds/cascade/pull/126) | округ живёт сутки без игрока; поломки и налёты больше не ищут игрока; сейчас навигатор. [Что не сделано](https://github.com/another-worlds/cascade/blob/claude/2026-12-23-gameplay/docs/plans/gameplay/README.md) |
+| **Геймплей:** общая сборка demo | [ветка](https://github.com/another-worlds/cascade/tree/claude/2026-12-23-gameplay), [#139](https://github.com/another-worlds/cascade/pull/139), стоит на витрине [#133](https://github.com/another-worlds/cascade/pull/133) и сборке [#126](https://github.com/another-worlds/cascade/pull/126) | округ живёт сутки без игрока; поломки и налёты больше не ищут игрока; у водителя есть навигатор, на нём только те, кто называет себя. [Что не сделано](https://github.com/another-worlds/cascade/blob/claude/2026-12-23-gameplay/docs/plans/gameplay/README.md) |
 | **Мир:** модель от планет до людей | [ветка](https://github.com/another-worlds/cascade/blob/claude/2026-12-25-world-model/docs/world/README.md) | версия 6.1: шестнадцать мест, рейсы, ток, летопись; сейчас щель ангаров |
 | **Арт:** Луна по спросу | [ветка](https://github.com/another-worlds/cascade/blob/claude/2026-12-25-samples-by-demand/docs/design/moon-by-demand/README.md) | «Рудный-7», вторая версия, готов на листах, ждёт Лёшу; дальше цех «Север» |
-| **Схемы:** диспетчерские и командные пункты | [ветка](https://github.com/another-worlds/cascade/blob/claude/2026-12-26-ox-signatures/docs/tasks/2026-12-26-schemes-night-handover.md) | готовы сигнатуры «Вола», два места в кабине, лист «Перевала», пост «Кордона»; дальше лестница уровней |
+| **Схемы:** диспетчерские и командные пункты | [ветка](https://github.com/another-worlds/cascade/blob/claude/2026-12-26-ox-signatures/docs/tasks/2026-12-26-schemes-night-handover.md) | готовы сигнатуры «Вола», два места в кабине, лист «Перевала», пост «Кордона», одна минута с шести уровней управления |
 | **Станция:** «Ворота» и «Архипелаг» | [ветка](https://github.com/another-worlds/cascade/blob/claude/2026-12-23-station-structure/docs/design/main-station/README.md), [#140](https://github.com/another-worlds/cascade/pull/140) | готовы «Поперечная», ров у Е11, кусок города в кольце, пропасть 2394 м. В игру войдёт после своего полного плана |
 | **Город:** шесть мест вблизи | [ветка](https://github.com/another-worlds/cascade/blob/claude/2026-12-25-city-schemes/docs/tasks/2026-12-26-city-places-handover.md) | готовы дверь «Раскола» и рынок, Лёша их ещё не оценил; начаты стена и пост лоцманов. В игру войдёт после своего полного плана |
 | **Проверки:** общая страница для роботов, почти вдвое быстрее | [ветка](https://github.com/another-worlds/cascade/blob/claude/2026-12-25-faster-checks/docs/tasks/2026-12-25-faster-checks.md) | готово, ждёт слияния в ветку геймплея |
@@ -96,7 +96,7 @@ Status: живая страница, 2026-12-26, 03:30. Сверху то, чт�
 | 11 | Темп огня: карабин 600, «Оса» 1100, пушка «Рыси» 600, багги 900, судно 800 в минуту | его слова «от 600 до 1100»; урон за секунду почти прежний | [план геймплея](https://github.com/another-worlds/cascade/blob/claude/2026-12-23-gameplay/docs/plans/gameplay/README.md) |
 | 12 | План MVP не закрыт, а отложен до конца demo | Лёша сказал вернуться к MVP после demo; в плане его слова о мире, которых нет больше нигде | [план demo](plans/demo-1.md#что-из-плана-mvp-входит-в-demo) |
 
-Остальные решения сборки, витрины и геймплея живут в ветке геймплея, последний номер 0111, а 0108 занят дважды.
+Остальные решения сборки, витрины и геймплея живут в ветке геймплея, последний номер 0112, а 0108 занят дважды.
 Прежде чем взять новый номер, сверься с ней.
 
 # Вехи (Checkpoints)
