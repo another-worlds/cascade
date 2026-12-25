@@ -310,6 +310,23 @@ def words(w, h, t, c=K_, sub=''):
     return im
 
 
+def road_board():
+    """At the end of the ore road: what is straight on, what is to the right."""
+    im, d = blank(5.0, 2.1)
+    X, Z = im.width, im.height
+    d.text((X * .04, Z * .05), 'РУДНЫЙ-7', font=font(Z * .36), fill=W)
+    d.line([(X * .04, Z * .47), (X * .96, Z * .47)], fill=W, width=int(Z * .012))
+    for i, (t, a) in enumerate((('Доки 1–2, забой', 180), ('Ворота, площадка', 90))):
+        y = Z * (.61 + i * .24)
+        cx, r = X * .075, Z * .085
+        q = math.radians(a)
+        e = (math.cos(q), -math.sin(q))
+        d.line([(cx - e[0] * r, y - e[1] * r), (cx + e[0] * r, y + e[1] * r)], fill=W, width=int(Z * .03))
+        d.polygon([(cx + e[0] * r * 1.5, y + e[1] * r * 1.5), (cx + e[0] * r * .4 - e[1] * r * .8, y + e[1] * r * .4 + e[0] * r * .8), (cx + e[0] * r * .4 + e[1] * r * .8, y + e[1] * r * .4 - e[0] * r * .8)], fill=W)
+        d.text((X * .15, y), t, font=font(Z * .18, False), fill=W, anchor='lm')
+    return im
+
+
 def number(w, h, n, sub):
     """The number of a thing with the mark of its house."""
     im, d = blank(w, h)
@@ -322,7 +339,7 @@ def number(w, h, n, sub):
 
 # ---- the table: id, who reads it, in what situation, what it says, how far it is read; then how it is drawn
 
-TRUCK, POST, OX, GORN = 'Дальний «Обоз»', 'Пост «17»', '«Вол» в кармане', 'Двор «Горна»'
+TRUCK, POST, OX, GORN, RUDNY = 'Дальний «Обоз»', 'Пост «17»', '«Вол» в кармане', 'Двор «Горна»', 'Рудник «Рудный-7»'
 MARKS = {
     # what is outside on the train
     'tape': (TRUCK, 'весь борт понизу', 'обгоняет или едет навстречу ночью', 'водитель другой машины', 'где у состава борт и где он кончается', '100 м', lambda: dashes(1.04, .045)),
@@ -397,6 +414,13 @@ MARKS = {
     'knock': (POST, 'дверь в корме', 'думает, что внутри пусто', 'любой', 'там держится воздух, стучать', '3 м', lambda: plate(.34, .115, 'must', 'air', 'СТУЧИ', 'внутри воздух')),
     'slow': (POST, 'столбики вокруг заплаты', 'едет мимо рабочего', 'водитель', 'люди, 10 км/ч', '40 м', lambda: plate(.15, .22, 'warn', 'walk', '10', '', True)),
     'mast': (POST, 'щиток мачты', 'открывает', 'кто чинит', 'ток высокого напряжения', '2 м', lambda: plate(.12, .12, 'volt', 'bolt')),
+    # the mine «Рудный-7»: situations from sheet 3 of the model of the world
+    'r_board': (RUDNY, 'щит в конце Рудной дороги', 'спускается в кратер, перед ним развилка', 'водитель «Обоза»', 'доки прямо, ворота правее: назад 36 метров не сдать', '120 м', lambda: road_board()),
+    'r_fall': (RUDNY, 'черта вокруг копра', 'идёт коротким путём к подъёму', 'любой', 'сверху падает руда, ближе 6 м не стоять', '25 м', lambda: plate(.70, .94, 'warn', 'fall', 'СВЕРХУ РУДА', '6 метров', True)),
+    'r_below': (RUDNY, 'рубильник подъёма', 'тревога, хочет всё обесточить и бежать', 'машинист, слесарь', 'в клети могут быть люди: сначала поднять', '3 м', lambda: plate(.46, .16, 'fire', 'two', 'ЛЮДИ ВНИЗУ', 'не обесточивать')),
+    'r_hang': (RUDNY, 'нога бункера', 'лезет выбивать застрявшую руду', 'слесарь', 'сначала закрыть заслонку, потом лезть', '6 м', lambda: plate(.50, .17, 'warn', 'hand', 'РУДА ВИСИТ', 'закрой заслонку')),
+    'r_home': (RUDNY, 'плиты двора, стена у доков', 'тревога, света нет', 'любой', 'к двери модуля сюда: светится без тока', '40 м', lambda: plate(.90, .30, 'safe', 'walk', 'К ДВЕРИ')),
+    'r_tally': (RUDNY, 'доска у двери модуля', 'сменяется, уходит вниз или домой', 'все четырнадцать', 'жетон на доске: человек здесь; крючок пуст: он внизу, без него не запирать', '2 м', lambda: plate(.62, .11, 'must', 'one', 'СНЯЛ ЖЕТОН: ТЫ ВНИЗУ', 'вернулся, повесь')),
 }
 
 # what a crate says of itself: the danger always, the price never
@@ -640,7 +664,38 @@ def s_line(d, X, Z, im):
     d.text((x1, Z * .86), '11 мин', font=font(Z * .085, False), fill=MID, anchor='ra')
 
 
+def s_dock(d, X, Z, im):
+    """At the stand of the loader: which drum is under the arm, how much is in it, who comes next."""
+    d.text((X * .05, Z * .06), 'ДОК 1', font=font(Z * .16), fill=LIT)
+    d.text((X * .95, Z * .08), 'барабан 2 из 4', font=font(Z * .10, False), fill=MID, anchor='ra')
+    for i, v in enumerate((1, .5, 0, 0)):
+        bar(d, X * (.05 + i * .235), Z * .34, X * .20, Z * .16, v, CY if v == .5 else MID)
+    d.text((X * .05, Z * .58), 'ящиков 9 из 24', font=font(Z * .13), fill=LIT)
+    d.text((X * .05, Z * .78), 'следом «Вол», 12 минут', font=font(Z * .10, False), fill=MID)
+
+
+def s_tally(d, X, Z, im):
+    """By the door: how many are in, how many are below, what the hoist does."""
+    for i, (a, b, c) in enumerate((('здесь', '9', LIT), ('внизу', '4', AMB), ('не вернулся', '1', CY))):
+        x = X * (.05 + i * .29)
+        d.text((x, Z * .08), a, font=font(Z * .105, False), fill=MID)
+        d.text((x, Z * .20), b, font=font(Z * .42), fill=c)
+    d.line([(X * .05, Z * .70), (X * .95, Z * .70)], fill=(34, 46, 50), width=3)
+    d.text((X * .05, Z * .76), 'клеть внизу · подъём под током', font=font(Z * .13, False), fill=MID)
+
+
+def s_hoist(d, X, Z, im):
+    d.text((X * .06, Z * .05), 'КЛЕТЬ', font=font(Z * .10), fill=LIT)
+    d.rectangle([X * .10, Z * .20, X * .24, Z * .94], outline=DIM, width=3)
+    d.rectangle([X * .10, Z * .20, X * .24, Z * .32], fill=(70, 24, 18))
+    d.rectangle([X * .115, Z * .80, X * .225, Z * .86], fill=CY)
+    d.text((X * .32, Z * .20), 'запас 27 м', font=font(Z * .085, False), fill=AMB)
+    d.text((X * .32, Z * .74), '−240 м', font=font(Z * .13), fill=LIT)
+    d.text((X * .32, Z * .88), 'внизу 4', font=font(Z * .085, False), fill=AMB)
+
+
 SCREENS = {
+    'dock': (.56, .34, s_dock), 'tally': (.62, .30, s_tally), 'hoist': (.40, .46, s_hoist),
     'gorn': (5.0, 1.55, s_gorn), 'line': (.56, .34, s_line),
     'route': (.34, .22, s_route), 'train': (.34, .22, s_train), 'life': (.22, .22, s_life), 'eyes': (.40, .24, s_eyes), 'lock': (.15, .26, s_lock), 'air': (.24, .16, s_air), 'heat': (.09, .07, s_heat), 'wash': (.14, .10, s_wash),
     'window': (.30, .11, lambda d, X, Z, im: [d.text((X * (.27 + i * .48), Z * .12), a, font=font(Z * .24, False), fill=MID, anchor='ma') or d.text((X * (.27 + i * .48), Z * .42), b, font=font(Z * .36), fill=LIT, anchor='ma') for i, (a, b) in enumerate((('внутри', '70 кПа'), ('снаружи', '0')))]),
@@ -673,7 +728,7 @@ def make(out):
 
 
 def table():
-    for thing in (TRUCK, POST, OX, GORN):
+    for thing in (TRUCK, POST, OX, GORN, RUDNY):
         print('\n### %s\n\n| Где | В какой ситуации | Кто читает | Что узнаёт | Откуда видно |\n| --- | --- | --- | --- | --- |' % thing)
         for k, (t, where, when, who, what, far, _) in MARKS.items():
             if t == thing:

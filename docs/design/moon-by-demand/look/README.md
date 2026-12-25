@@ -18,6 +18,11 @@ Both trains are shown in the new quality ([form.md](../form.md#качество-
 | [gorn-yard.jpg](gorn-yard.jpg), [gorn-pit.jpg](gorn-pit.jpg), [gorn-pour.jpg](gorn-pour.jpg) | the yard of «Горн» at night, the pit under the train, the wheel of moulds, by [gorn.py](../gorn.py) |
 | [gorn-stamp.jpg](gorn-stamp.jpg) | a stamp in a tile that is still soft, through the worker's eyes |
 | [gorn-stages.jpg](gorn-stages.jpg), [gorn-flow.jpg](gorn-flow.jpg) | the yard coloured by stage, and by what runs in it |
+| [rudny-meso.jpg](rudny-meso.jpg) | the mine «Рудный-7» from the foot of the crater's wall: the docks, the ore face, the headframe, by [rudny.py](../rudny.py) |
+| [rudny-stages.jpg](rudny-stages.jpg), [rudny-flow.jpg](rudny-flow.jpg) | the whole mine coloured by its own stages, and by what runs in it |
+| [rudny-shaft.jpg](rudny-shaft.jpg) | the headframe, the shaft and three faces cut open |
+| [rudny-dock.jpg](rudny-dock.jpg) | the loader at his stand, the train under the arm |
+| [rudny-room.jpg](rudny-room.jpg), [rudny-tally.jpg](rudny-tally.jpg) | the command module by stages, and Tim at the board of tags, by [rudny_room.py](../rudny_room.py) |
 | [study-head.jpg](study-head.jpg) | the head of the train alone, on a grey floor, by [study.py](../study.py) |
 | [shapes.jpg](shapes.jpg) | people, the head, a link and the first stage as black shapes: the third draft and now |
 | [post-haul.jpg](post-haul.jpg) | the long «Обоз» at the post, the second driver on the ladder |

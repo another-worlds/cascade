@@ -11,6 +11,7 @@ real demand; he has not read this page. Nothing is built in the game. The brief 
 | [train.md](train.md) | the second family: the ore train «Обоз», Alex likes it; the visor is off, the cab is new |
 | [haul.md](haul.md) | the long «Обоз»: the same train with a room to live in, and the driver's break in it; Alex took its form |
 | [gorn.md](gorn.md) | the third family: the receiving yard of «Горн», where slag becomes tiles for the roads, first draft |
+| [rudny.md](rudny.md) | one place on every level: the mine «Рудный-7», its own four stages, one machine, one room, its people; taken from the model of the world, first draft |
 | [marks.md](marks.md) | marks by danger and need, screens that work, the modules by X-ray and taken apart |
 | [method.md](method.md) | how the «Обоз» was made, step by step, for a session that was not there: the silhouette, what is worth its triangles, the budget, the check before showing |
 | [form.md](form.md) | what makes a thing science fiction: eight marks, the test by a black shape, the quality one can play in and what a browser carries, what stands far away |
@@ -21,7 +22,7 @@ Scripts: [demand.py](demand.py) counts the flows, [schemes.py](schemes.py) draws
 [haul.py](haul.py), [wreck.py](wreck.py) and [far.py](far.py); [study.py](study.py) shows one thing alone and its black shape, [finish.py](finish.py) adds the glow of a
 lens, [label_stages.py](label_stages.py) writes the names on the drawings; [ink.py](ink.py) draws the marks and the screens, [fittings.py](fittings.py) the small
 working parts, [ox.py](ox.py) lays marks on the «Вол», [modules.py](modules.py) lists the modules, [xray.py](xray.py) and
-[label_modules.py](label_modules.py) show them; [gorn.py](gorn.py) builds the yard, [borrow.py](borrow.py) lends it the builders of the post;
+[label_modules.py](label_modules.py) show them; [gorn.py](gorn.py) builds the yard, [borrow.py](borrow.py) lends it the builders of the post; [rudny.py](rudny.py), [rudny_room.py](rudny_room.py), [label_rudny.py](label_rudny.py) and [rudny_map.py](rudny_map.py) make the mine;
 [cabin.py](cabin.py) is the cab of both trains, [soft.py](soft.py) the pads, belts and chairs, [body.py](body.py) a man with a face, ten fingers and clothes that fall as cloth, from the open
 data that [make_body.py](make_body.py) reads; [bench/](bench/README.md) carries a train to a test page and counts the milliseconds.
 
@@ -58,6 +59,10 @@ data that [make_body.py](make_body.py) reads; [bench/](bench/README.md) carries 
 
 Четыре очереди предложил агент, Лёша их принял 25 декабря («3, да», ответ на третий вопрос шестого черновика). Опора в принятом [лоре](../vision/world.md): стандарт модулей ввели во время войны. Значит, всё, что
 старше войны, ни к чему не подходит, и на стыке стоит переходник. Сколько лет прошло, лор не решил, поэтому лет нет и здесь.
+
+**У места могут быть свои эпохи.** Лёша, 26 декабря: «не обязательно первые война, мир сейчас […]. Там должна быть именно история […] исходя из контекста
+определенного места». Первый пример [«Рудный-7»](rudny.md#история-места): жила, ствол, дорога, осада. Цвет и время под ними остаются общими, чтобы чертежи читались
+вместе.
 
 **Как этим пользоваться.** У каждой новой вещи сначала очередь, потом вид. И у каждого нового места или машины свой чертёж сверху, где
 цвет показывает очередь: такой чертёж поста Лёше понравился больше всего.
@@ -125,6 +130,7 @@ data that [make_body.py](make_body.py) reads; [bench/](bench/README.md) carries 
    полигоны, убрать текстуры. Лёша принял форму в 23:32, основной стала облегчённая версия. [Способ](method.md) берём на вооружение.
 4. Тем же способом пост «17», двор «Горна» и звенья состава, у каждого своя конструкция.
 5. Приёмный двор «Горна» с литьём плит: первый черновик, ждёт взгляда.
-6. Автомат, потом винтовка.
+6. Рудник [«Рудный-7»](rudny.md) на всех уровнях, из готовой модели мира: первый черновик, ждёт взгляда.
+7. Автомат, потом винтовка.
 
 Каждую вещь показываю отдельно, не дожидаясь остальных.
