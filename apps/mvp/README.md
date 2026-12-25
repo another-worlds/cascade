@@ -843,7 +843,7 @@ N»). Боты маршрута падают, если в их дне есть �
 
 | Группа | id |
 | --- | --- |
-| Город | `city-hab` (квартира, у кровати), `city-home-wake` (проснуться на кровати заново), `city-home-window` (окно, вид на город), `city-lift-top` (в кабине лифта наверху: E — вниз), `city-home-kitchen`, `city-home-corridor`, `city-lobby` (вестибюль у лифта), `city-court` (двор 7), `city-shaft` (колодец), `city-passage`, `city-crossing` (развилка), `city-hall` (Терминал 1), `city-engine`, `city-gate` (досмотр), `city-berth` (выход к судну), `city-service` (технический ход), `city-to-train` (проход к поездам), `city-stop`, `city-lookout` (платформа и смотровая «Блок 7»), `city-stop-gate`, `city-lookout-gate` (они же у ворот), `city-tram` (в вагоне), `city-contracts`, `city-shop`, `city-rent`, `city-repair` (у Ангара А1), `city-cargo` (лифт Площадки 1), `city-cargo-h1`, `city-cargo-h2`, `city-pad-1`, `city-pad-1-seat`, `city-hangar-1-pad`, `city-hangar-1-pad-seat`, `city-hangar-2-pad`, `city-hangar-2-pad-seat`; этаж боксов: `city-storey-lift` (лифт для людей, технический ход), `city-storey` (галерея), `city-storey-mouth` (у подъёмника А1), `city-own-hangar` (личный ангар, вид от стола), `city-own-terminal` (у терминала кораблей), `city-own-seat` (в кресле, судно дома), `city-ships-a1`, `city-ships-a2` (терминалы в ангарах), `city-port-approach` (в кресле, 900 м до ворот) |
+| Город | `city-hab` (квартира, у кровати), `city-home-wake` (проснуться на кровати заново), `city-home-window` (окно, вид на город), `city-lift-top` (в кабине лифта наверху: E — вниз), `city-home-kitchen`, `city-home-corridor`, `city-lobby` (вестибюль у лифта), `city-court` (двор 7), `city-shaft` (колодец), `city-passage`, `city-crossing` (развилка), `city-hall` (Терминал 1), `city-engine`, `city-gate` (досмотр), `city-berth` (выход к судну), `city-service` (технический ход), `city-to-train` (проход к поездам), `city-stop`, `city-lookout` (платформа и смотровая «Блок 7»), `city-stop-gate`, `city-lookout-gate` (они же у ворот), `city-tram` (в вагоне), `city-contracts`, `city-shop`, `city-rent`, `city-repair` (у Ангара А1), `city-cargo` (лифт Площадки 1), `city-cargo-h1`, `city-cargo-h2`, `city-pad-1`, `city-pad-1-seat`, `city-hangar-1-pad`, `city-hangar-1-pad-seat`, `city-hangar-2-pad`, `city-hangar-2-pad-seat`; этаж боксов: `city-storey-lift` (лифт для людей, технический ход), `city-storey` (галерея), `city-storey-mouth` (у подъёмника А1), `city-own-hangar` (личный ангар, вид от стола), `city-own-terminal` (у терминала кораблей), `city-own-lift` (у киоска грузового лифта), `city-own-car` (за рулём на плите), `city-own-ramp` (за рулём перед рампой), `city-own-bay` (в трюме рядом с машиной), `city-own-seat` (в кресле, судно дома), `city-ships-a1`, `city-ships-a2` (терминалы в ангарах), `city-port-approach` (в кресле, 900 м до ворот) |
 | Главная станция | `station-hab`, `station-cargo` (лифт Д1), `station-cargo-h1`…`h4` (доки Д2–Д5), `station-repair` (Док Д2), `station-contracts`, `station-shop`, `station-rent`, `station-repair-shop` (цех ремонта), `station-pad-1` (Д1), `station-pad-1-seat`, `station-hangar-1-pad`…`station-hangar-4-pad` и `…-seat`, `station-deck-view` (палуба Д1, вид на планету), причал Д1: `station-d1-approach-3km`, `-500m`, `-150m`, `station-d1-flyby`, `station-d1-stair`, `station-d1-walkway`, `station-d1-gallery`, `station-d1-concourse` |
 | Станция пояса | `belt-station-hab`, `belt-cargo`, `belt-cargo-h2`, `belt-cargo-h3`, `belt-contracts`, `belt-shop`, `belt-refinery`, `belt-bench`, `belt-repair`, `belt-rent`, `belt-pad-1`…`belt-pad-3` и `…-seat`; комнаты: `belt-quarters`, `belt-crusher`, `belt-pit`, `belt-window` (окно в приёмку льда), `belt-refinery-hall`, `belt-workshop-hall`, `belt-lane` |
 | Посёлок на Луне | `settlement-hab`, `settlement-contracts`, `settlement-shop`, `settlement-rent`, `settlement-refinery`, `settlement-bench`, `settlement-repair`, `settlement-cargo`, `settlement-cargo-h1`, `settlement-cargo-h2`, `settlement-pad-1`, `settlement-hangar-1-pad`, `settlement-hangar-2-pad` и `…-seat`; комнаты: `moon-quarters`, `moon-shaft`, `moon-shaft-down` (вниз, в ствол), `moon-gallery`, `moon-drill`, `moon-lane`, `moon-lock`, `moon-refinery`, `moon-workshop` |
@@ -1199,7 +1199,8 @@ node apps/mvp/tools/route-amends.mjs /tmp/mvp /tmp/amends --node   # гараж 
 через кольцевой колодец в личный ангар на 140 м ниже. Решения —
 [ADR 0098](../../docs/decisions/0098-the-floor-of-a-hangar-is-a-lift.md),
 [ADR 0099](../../docs/decisions/0099-the-pilots-own-hangar-is-a-store-of-ships.md) и
-[ADR 0104](../../docs/decisions/0104-the-room-rides-with-the-ship.md), журнал с
+[ADR 0104](../../docs/decisions/0104-the-room-rides-with-the-ship.md), машина в ангаре и в судне —
+[ADR 0105](../../docs/decisions/0105-a-vehicle-rides-in-the-ship.md), журнал с
 известными огрехами — [hangars.md](../../docs/plans/gameplay/hangars.md). Числа — догадка,
 пока секундомер не скажет иначе.
 
@@ -1211,6 +1212,8 @@ node apps/mvp/tools/route-amends.mjs /tmp/mvp /tmp/amends --node   # гараж 
 | Три приказа | «В ангар», «Наверх», «Убрать»; на кнопке — сколько ждать. Заказ можно снять |
 | Места судов | С1…С5 в западной половине личного ангара. Там стоят «Сапсан» и «Беркут» |
 | Кран | пульт у рабочего поля: `E` — взяться, `WASD` — вести, `Space` и `V` — вверх и вниз, `E` — взять стопку или поставить, `Y` — отойти |
+| Своя машина | киоск грузового лифта: «Поднять «Сурок»», плита уходит вниз и привозит его за 16 секунд. `E` у двери — за руль, `WASD` и пробел — ехать. Обратно: заехать на плиту, выйти, «Убрать» |
+| В корабль на колёсах | кнопка «ГРУЗ» справа в корме открывает дверь, из-под порога выходит рампа. Въехать прямо и встать: замки палубы возьмут машину. Вторая кнопка внутри, слева у двери. Снять с замков — любая педаль при опущенной рампе |
 | Платформа без судна | `E` на стойке у её двери: наверх, в холл, или вниз. Из холла её вызывают у двери |
 | Наверх пешком | с балкона стеклянный лифт в холл, оттуда лестница и лифт с галереи в технический ход, к ангарам |
 | Поднять судно | «Наверх» на терминале или `T` в кабине. Судно поднимется носом к воротам и само опустит трап |
@@ -1222,10 +1225,11 @@ node apps/mvp/tools/route-amends.mjs /tmp/mvp /tmp/amends --node   # гараж 
 
 ```sh
 node apps/mvp/tools/route-hangars.mjs /tmp/mvp /tmp/hangars --node          # всё без браузера, ~2 минуты
-node apps/mvp/tools/route-hangars.mjs /tmp/mvp /tmp/hangars --only=port     # с кадрами; части: down,stairs,up,own,room,crane,sky,port
+node apps/mvp/tools/route-hangars.mjs /tmp/mvp /tmp/hangars --only=port     # с кадрами; части: down,stairs,up,own,room,crane,car,sky,port
+node apps/mvp/tools/check-floors.mjs /tmp/mvp                              # виден ли пол везде, где под портом можно стоять
 node apps/mvp/tools/hangar-ways.mjs --near 60                               # не задевают ли пути судов город
 cargo test --release -p cascade-core --test mvp_hangars                     # ворота, паллеты и деньги за часы игры
-cargo test --release -p cascade-core --test mvp_own_hangar --test mvp_crane  # личный ангар, платформа, кран
+cargo test --release -p cascade-core --test mvp_own_hangar --test mvp_crane --test mvp_own_vehicle  # личный ангар, платформа, кран, машина
 blender --background --factory-startup --python apps/mvp/models/make_storey.py -- grey   # этаж: черновой свет, 2 минуты; final — чистый; так же make_well.py (колодец и платформа) и make_deep.py (зал)
 node apps/mvp/tools/gen-places.mjs --pkg=<папка pkg>                        # после правки mvp-hangars.json, storey.json или deep.json; потом собрать ядро
 ```

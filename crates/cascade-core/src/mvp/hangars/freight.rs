@@ -37,6 +37,13 @@ pub struct FreightPlan {
 /// The hand reaches the screen from this far, metres.
 const R_HAND: f64 = 2.6;
 
+/// The port's crew: credits for a whole vehicle and for a wreck, seconds, and
+/// how far its pilot has to be from it, metres.
+const TOW: i64 = 60;
+const TOW_WRECK: i64 = 140;
+const TOW_S: f64 = 180.0;
+const TOW_FAR: f64 = 120.0;
+
 /// What the plate does.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum Job {
@@ -189,6 +196,7 @@ impl World {
 
     pub(crate) fn freight_tick(&mut self, dt: f64) {
         let p = self.hangar.plan.private.freight.clone();
+        self.tow_tick();
         if !self.hangar.on || self.freight.job == Job::Idle || dt <= 0.0 {
             return;
         }
@@ -230,6 +238,62 @@ impl World {
         if done && was == 6 {
             self.fact("freight", json!({"did": "ready"}));
         }
+    }
+
+    /// What the port's crew has fetched is in the store: not while its pilot
+    /// looks on from near by.
+    fn tow_tick(&mut self) {
+        let (t, eyes) = (self.t, self.region.person.eyes);
+        for i in 0..self.region.fleet.cars.len() {
+            let max = self.fleet_def(i).map_or(100, |d| d.hull);
+            let c = &mut self.region.fleet.cars[i];
+            if c.tow.is_none_or(|x| t < x) || eyes.is_some_and(|e| dist(e, c.pos) < TOW_FAR) {
+                continue;
+            }
+            (c.stored, c.hidden, c.held, c.tow) = (true, true, None, None);
+            (c.engine, c.vel, c.w, c.v) = (false, [0.0; 3], [0.0; 3], 0.0);
+            if c.wreck {
+                // On its wheels again, no more: the rest is mended by hand.
+                (c.wreck, c.hull) = (false, max / 2);
+                for x in c.parts.values_mut() {
+                    *x = (*x).max(40);
+                }
+            }
+            let id = c.id.clone();
+            self.fact("freight", json!({"did": "towed", "vehicle": id}));
+        }
+    }
+
+    /// The price of the crew for this vehicle, or none when it is at hand.
+    fn tow_cost(&self, i: usize) -> Option<i64> {
+        let c = &self.region.fleet.cars[i];
+        let at = self.freight_where(i).0;
+        let here = at != "away" && !(c.wreck && at == "hall");
+        (!here && c.tow.is_none()).then_some(if c.wreck { TOW_WRECK } else { TOW })
+    }
+
+    /// `freight_tow {car}`: the port's crew brings a vehicle home that was left
+    /// outside or is broken.
+    pub(super) fn freight_tow(&mut self, a: &Value) -> Res<Value> {
+        self.freight_hand(a)?;
+        let id = a["car"].as_str().ok_or("нет car")?.to_string();
+        let i = self.fleet_index(&id).ok_or("нет такой машины")?;
+        let c = &self.region.fleet.cars[i];
+        if c.owner != "player" {
+            return Err("это не ваша машина".into());
+        }
+        if c.tow.is_some() {
+            return Err("за машиной уже едут".into());
+        }
+        let cost = self.tow_cost(i).ok_or("машина и так под рукой")?;
+        let name = self.region.fleet.cars[i].name.clone();
+        self.pay("player", "repair", cost, &format!("эвакуация: {name}"))?;
+        self.region.fleet.cars[i].tow = Some(self.t + TOW_S);
+        self.fact(
+            "freight",
+            json!({"did": "tow", "vehicle": id, "cost": cost}),
+        );
+        Ok(json!({"car": id, "cost": cost, "s": TOW_S}))
     }
 
     /// The person's test while the lift is out of the world for a tick.
@@ -349,7 +413,8 @@ impl World {
                     "energy": c.energy.round(), "hull": c.hull, "hull_max": d.map_or(100, |d| d.hull),
                     "wreck": c.wreck, "cells": d.map_or(0, |d| d.cells.len()),
                     "cargo": self.fleet_cells(i).iter().flatten().count(),
-                    "mass": d.map_or(0.0, |d| d.mass)})
+                    "mass": d.map_or(0.0, |d| d.mass), "tow": self.tow_cost(i),
+                    "tow_s": c.tow.map(|x| (x - self.t).max(0.0).ceil())})
             })
             .collect();
         let job = match self.freight.job {

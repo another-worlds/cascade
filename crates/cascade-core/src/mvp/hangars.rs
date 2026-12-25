@@ -49,6 +49,8 @@ const H: f64 = 1.0 / HZ as f64;
 const NEVER: i64 = i64::MAX;
 /// The player's ship among the hulls.
 pub const PLAYER: usize = 0;
+/// Why a floor waits for a vehicle.
+const CAR_ON: &str = "машина на полу: загоните её в трюм или отгоните";
 /// How the disc of a lift turns a ship, rad/s.
 const TURN: plan::Pace = plan::Pace { v: 0.3, a: 0.12 };
 /// The numbers of one gate and one hull in [`Hangars::poses`].
@@ -728,6 +730,17 @@ impl Hangars {
         let deck = self.plan.deck;
         env.eyes
             .is_some_and(|e| self.on_platform(g, e) && (deck..deck + 6.0).contains(&e[1]))
+            || self.car_on(g, env)
+    }
+
+    /// A vehicle that no ship carries stands on the floor of a gate.
+    fn car_on(&self, g: usize, env: &Env) -> bool {
+        let (at, s, deck) = (&self.plan.gates[g], self.plan.platform, self.plan.deck);
+        env.cars.iter().any(|(c, r)| {
+            (c[0] - at.x).abs() < s.w * 0.5 + r
+                && (c[2] - at.z).abs() < s.l * 0.5 + r
+                && (deck - 1.0..deck + 6.0).contains(&c[1])
+        })
     }
 
     /// The player's ship over the shaft or on its lid, not on the lift.
@@ -785,7 +798,10 @@ impl Hangars {
             Stage::Clamp => {
                 let on = self.gates[g].on;
                 let mine = on == Some(PLAYER);
-                if mine && self.down && secs >= 3 || secs >= times.clamp {
+                // The floor does not go from under a vehicle.
+                let car = self.car_on(g, env);
+                self.gates[g].why = car.then_some(CAR_ON);
+                if !car && (mine && self.down && secs >= 3 || secs >= times.clamp) {
                     self.down = self.down && !mine;
                     self.straight(on);
                     self.stage(g, Stage::Down);
@@ -876,7 +892,10 @@ impl Hangars {
                         "warn",
                     ));
                 }
-                if left <= 0 || self.down {
+                let due = left <= 0 || self.down;
+                let car = due && self.car_on(g, env);
+                self.gates[g].why = car.then_some(CAR_ON);
+                if due && !car {
                     self.down = false;
                     self.guest_top();
                     self.stage(g, Stage::Down);

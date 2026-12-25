@@ -10,7 +10,7 @@ use super::super::super::hangars::PLAYER;
 use super::super::super::math::{Quat, V3, dist, dot, len, mad, norm, scale, sub};
 use super::super::super::places::Frame;
 use super::super::super::stern::{BAY, DECK, DOOR_TOP, DOOR_X, RAMP_L, RAMP_X, SILL_Z};
-use super::super::super::terrain::{MOON, MOON_CENTER, R_M};
+use super::super::super::terrain::{MOON, MOON_CENTER, PLANET, R_M, R_P};
 use super::{CLAMP, G};
 
 /// Which way is down for a vehicle, and how strongly.
@@ -245,9 +245,12 @@ impl World {
                 }
                 (mad(MOON_CENTER, up, R_M + h), h)
             }
-            // Nothing at all: far below.
+            // The planet under a town; over nothing at all: far below.
             Sky::Place(..) => {
-                let g = mad(p, up, -60.0);
+                let (d, void) = (norm(p), mad(p, up, -60.0));
+                let land = scale(d, R_P + self.terrain.surface_height(PLANET, d));
+                let under = len(p) < R_P + 60_000.0 && sky.high(land) <= sky.high(p) + 0.12;
+                let g = if under { land } else { void };
                 (g, sky.high(g))
             }
         };

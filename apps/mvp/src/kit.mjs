@@ -309,13 +309,15 @@ const HOLES = {mine: [[-12.95, 0.012, 349.7], [-11.05, 3.79, 350.8]]};
 const holeTest = (h) => `if (all(greaterThan(vKp, vec3(${h[0].map((v) => v.toFixed(3)).join(', ')}))) && all(lessThan(vKp, vec3(${h[1].map((v) => v.toFixed(3)).join(', ')})))) discard;`;
 
 /** @param turned the parts are drawn many times, turned: the eyes are found for each of them in the shader, not by the page. */
-function kitMaterial(name, turned = false, {rooms = 1, sun = 1, shine = 1e3, hole = null} = {}) {
+/** @param cut a test in the shader of a point `q` of the place (`userData.cut`: from the scene to the place's metres; `userData.cutOn`: `uKitCutOn` in the test, for a part of it that holds only sometimes): what it holds for is left out, so that parts which stand many times end at the wall of another room. */
+function kitMaterial(name, turned = false, {rooms = 1, sun = 1, shine = 1e3, hole = null, cut = ''} = {}) {
   const cutOut = [HOLES[name], hole].filter(Boolean);
   const {head, light} = kits[name], N = head.names;
   const id = (...l) => l.map((n) => `mk == ${N.indexOf(n)}`).join(' || ');
   const uniforms = {
     uKitEye: {value: new THREE.Vector3()}, uKitStreet: {value: 1}, uKitRooms: {value: rooms}, uKitSun: {value: sun},
     uKitLight: {value: light}, uKitDim: {value: 1}, uKitOff: {value: 0}, uKitMost: {value: shine}, uKitGloss: {value: 0.75}, uKitNoise: {value: noiseTexture()},
+    uKitCut: {value: new THREE.Matrix4()}, uKitCutOn: {value: 0},
     uKitCol: {value: head.mats.map((m) => new THREE.Vector3(...m[0]))},
     uKitPar: {value: head.mats.map((m, i) => new THREE.Vector3(m[1], m[2], m[3] ? GLOW[N[i]] ?? 1 : 0))},
   };
@@ -427,18 +429,24 @@ uniform vec3 uKitCol[${N.length}]; uniform vec3 uKitPar[${N.length}];`)
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
   if (${id('plate', 'stone', 'field')}) gl_FragColor.a = 1.0 - uKitGloss * smoothstep(0.9, 0.99, normalize(cross(dFdx(vKp), dFdy(vKp))).y * (gl_FrontFacing ? 1.0 : 1.0));`);
 
+    if (cut) {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKw;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vKw = (modelMatrix * vec4(position, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vKw; uniform mat4 uKitCut; uniform float uKitCutOn;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n  { vec3 q = (uKitCut * vec4(vKw, 1.0)).xyz; if (${cut}) discard; }`);
+    }
   };
   m.userData.eye = uniforms.uKitEye.value;
   m.userData.dim = uniforms.uKitDim;
   m.userData.off = uniforms.uKitOff;
-  m.customProgramCacheKey = () => `kit:${name}${hole ? `:${hole.flat()}` : ''}`;
+  m.userData.cut = uniforms.uKitCut.value;
+  m.userData.cutOn = uniforms.uKitCutOn;
+  m.customProgramCacheKey = () => `kit:${name}${hole ? `:${hole.flat()}` : ''}${cut && `:${cut}`}`;
   return m;
 }
 
 /** The rooms of a kit as plain geometry and its material, for code that sets them up itself (ringcity.mjs). */
-export function kitRooms(name, {turned = false} = {}) {
+export function kitRooms(name, {turned = false, cut = ''} = {}) {
   const kit = kits[name];
-  return {head: kit.head, material: kitMaterial(name, turned), rooms: kit.head.rooms.map((r, i) => ({name: r.name, geometry: (kit.made ??= [])[i] ??= geometryOf(kit, i)}))};
+  return {head: kit.head, material: kitMaterial(name, turned, {cut}), rooms: kit.head.rooms.map((r, i) => ({name: r.name, geometry: (kit.made ??= [])[i] ??= geometryOf(kit, i)}))};
 }
 
 // ---------- the place ----------

@@ -1,6 +1,7 @@
 # 0105. A vehicle comes up from the freight lift, drives into the ship and is held by its deck (Машина поднимается грузовым лифтом, въезжает в корабль, и палуба её держит)
 
-Date: 2026-12-25. Status: built on Alex's words of the same day, Alex has not seen it.
+Date: 2026-12-25. Status: built on Alex's words of the same day; he has played it: «Сурок
+заезжает внутрь, супер».
 
 The core: `crates/cascade-core/src/mvp/stern.rs` (the door, the ramp, the locks),
 `mvp/hangars/freight.rs` (the plate), `mvp/region/vehicle/ground.rs` (what a wheel stands on). The
@@ -65,6 +66,7 @@ up the ramp of a ship, and it flies along.
 
 - One can take the rover from the city to the moon and drive off the ramp there.
 - Who loaded crates from the ground right behind the ship now stands on the ramp or beside it.
-- A vehicle left on the moon stays there: no service brings it home yet.
+- A vehicle left outside is brought home by the port's crew, ordered at the kiosk: 3 minutes, 60 credits to the
+  account of the repair, 140 for a wreck, which comes back on its wheels with half its hull.
 - Vehicles still have no way out of the own hangar on their own wheels.
 - Next, in Alex's order: a cart to push, then benches that the player sets up.

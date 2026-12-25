@@ -373,6 +373,7 @@ function buildDeep(P, put) {
   // The posts of the hall stand out of its walls by half a metre, the crane's lie high.
   put('beam', [shelf[0], FD + shelf[4], shelf[1]], [shelf[2], FD + shelf[4] + 0.5, shelf[3]]);
   for (const [x, z] of [[shelf[0] + 0.5, shelf[1] + 0.5], [shelf[0] + 0.5, shelf[3] - 2], [shelf[2] - 8, shelf[1] + 0.5]]) put('column', [x - 0.25, FD, z - 0.25], [x + 0.25, FD + shelf[4], z + 0.25]);
+  for (const [a, b, c, d] of DEEP.jambs) put('wall', [a, FD, b], [c, FD + DEEP.balcony_h, d]);
   // The balcony's rails, with a gap where the lift is.
   const rail = (a, b) => put('railing', [a[0], FD, a[1]], [b[0], FD + 1.1, b[1]]), t = 0.06;
   rail([c0, cz1 - t], [lift.car[0] - 0.12, cz1 + t]); rail([lift.car[2] + 0.12, cz1 - t], [c1, cz1 + t]);

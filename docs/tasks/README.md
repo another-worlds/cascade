@@ -9,7 +9,7 @@ short note marked «закрыто».
 
 | Brief | For | Status |
 | --- | --- | --- |
-| [2026-12-25-own-vehicle.md](2026-12-25-own-vehicle.md) | Claude (the hangars' session): the pilot's own vehicle: up by the freight lift, over the deep hangar, up a ramp into the ship; next a push cart and own benches (Russian) | open, 2026-12-25 |
+| [2026-12-25-own-vehicle.md](2026-12-25-own-vehicle.md) | Claude (the hangars' session): the pilot's own vehicle: up by the freight lift, over the deep hangar, up a ramp into the ship; next a push cart and own benches (Russian) | built, waits for Alex, 2026-12-25 |
 | [2026-12-24-deep-hangar.md](2026-12-24-deep-hangar.md) | Claude: the room rides with the ship through a deep ring shaft into a large own hangar to work in, after Alex played the first one; before the water run (Russian) |
 | [2026-12-24-ship-terminal.md](2026-12-24-ship-terminal.md) | Claude: a ship terminal like ASOP and the pilot's own hangar, where the ship really comes on its pallet; before the water run (Russian) | built, waits for Alex to play it, 2026-12-24 |
 | [2026-12-24-hangars-handover.md](2026-12-24-hangars-handover.md) | Claude, the session after the rotating hangars: what is done and where, Alex's words, the demo test set, and the next work, the water run (Russian) | open, 2026-12-24 |

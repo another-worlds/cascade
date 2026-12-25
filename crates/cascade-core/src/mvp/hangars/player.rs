@@ -561,6 +561,7 @@ impl World {
             "crane_grip" => self.crane_grip(a),
             "freight_call" => self.freight_call(a),
             "freight_store" => self.freight_store(a),
+            "freight_tow" => self.freight_tow(a),
             _ => Err(format!("нет действия {kind}")),
         })
     }

@@ -393,3 +393,74 @@ fn it_rides_with_the_room_and_waits_in_the_stored_ship() {
     let says = w.freight_json()["cars"][0]["says"].clone();
     assert_eq!(says, "в трюме, «Кречет»");
 }
+
+#[test]
+fn a_rover_that_was_left_outside_is_brought_home_for_money() {
+    let mut w = world("plate");
+    let i = (w.region.fleet.cars.iter())
+        .position(|c| c.id == "own_rover")
+        .unwrap();
+    let tow = json!({"kind": "freight_tow", "car": "own_rover"});
+    assert_eq!(
+        act(&mut w, KIOSK, tow.clone())["ok"],
+        false,
+        "it is at hand"
+    );
+    // On the pad of the moon town.
+    let pad = w.places.get("settlement").unwrap();
+    let at = pad.frame.to_system([60.0, 1.0, 60.0]);
+    w.region.fleet.cars[i].pos = at;
+    run(&mut w, 3.0);
+    let (sum, had) = (
+        w.econ.accounts.values().sum::<i64>(),
+        w.econ.accounts["player"],
+    );
+    let r = act(&mut w, KIOSK, tow);
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(w.econ.accounts["player"], had - 60);
+    assert_eq!(w.econ.accounts.values().sum::<i64>(), sum);
+    for _ in 0..170 {
+        w.step(&IDLE, 1.0);
+    }
+    assert!(!rover(&w).stored);
+    for _ in 0..12 {
+        w.step(&IDLE, 1.0);
+    }
+    assert!(rover(&w).stored && rover(&w).hidden);
+}
+
+#[test]
+fn a_floor_does_not_go_from_under_it_and_a_drop_has_a_bottom() {
+    let mut w = World::new(1);
+    let r = w.act(&json!({"kind": "debug_warp", "place": "city", "pad": "city_hangar_1_pad"}));
+    assert_eq!(r["ok"], true);
+    let i = (w.region.fleet.cars.iter())
+        .position(|c| c.id == "own_rover")
+        .unwrap();
+    let on = sys(&w, [9.0, 20.1, 88.0]);
+    {
+        let c = &mut w.region.fleet.cars[i];
+        (c.pos, c.hidden, c.stored) = (on, false, false);
+    }
+    // The pilot in the seat sends the floor down.
+    let p = w.ship.pos;
+    w.set_person(&[p[0], p[1], p[2], 1.0, 0.0, 0.0, 1.0]);
+    let r = w.act(&json!({"kind": "hangar_down"}));
+    assert_eq!(r["ok"], true, "{r}");
+    run(&mut w, 30.0);
+    let l = here(&w, rover(&w).pos);
+    assert!((l[1] - 20.0).abs() < 0.2, "{l:?}");
+    let gate = w.hangar.state_json()["gates"][0].clone();
+    assert!(
+        gate["why"].as_str().is_some_and(|s| s.contains("машина")),
+        "{gate}"
+    );
+    // Over the edge of the town: it falls, and it lies somewhere.
+    let far = sys(&w, [-600.0, 60.0, 900.0]);
+    w.region.fleet.cars[i].pos = far;
+    run(&mut w, 25.0);
+    let a = here(&w, rover(&w).pos)[1];
+    run(&mut w, 5.0);
+    let b = here(&w, rover(&w).pos)[1];
+    assert!((a - b).abs() < 0.5, "it still falls: {a} {b}");
+}

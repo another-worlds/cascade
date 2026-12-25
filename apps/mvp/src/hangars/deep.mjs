@@ -114,7 +114,7 @@ function rope(root, mat, x, z) {
   return (y0, y1) => { m.visible = y1 - y0 > 0.05; m.scale.y = Math.max(0.01, y1 - y0); m.position.y = (y0 + y1) / 2; };
 }
 
-export function buildDeep(group, anchors, signs, buildRails) {
+export function buildDeep(group, anchors, signs, buildRails, frame) {
   const root = new THREE.Group();
   root.name = 'deep'; root.userData = {keep: true, under: true};
   group.add(root);
@@ -128,13 +128,42 @@ export function buildDeep(group, anchors, signs, buildRails) {
   anchors.kits.push(kit);
   const rails = buildRails('deep:rails', [[DEEP.bay[0] - 0.2, DEEP.bay[1] - 0.2, DEEP.bay[2] + 0.2, DEEP.bay[1] - 0.2], [DEEP.bay[0] - 0.2, DEEP.bay[1] - 0.2, DEEP.bay[0] - 0.2, -38], [DEEP.bay[2] + 0.2, DEEP.bay[1] - 0.2, DEEP.bay[2] + 0.2, -38]], [0, FD, 0]);
   const [bx0, , bx1, bz1] = DEEP.balcony;
-  hall.add(rails, buildRails('deep:balcony', [[bx0, bz1, L.car[0] - 0.15, bz1], [L.car[2] + 0.15, bz1, bx1, bz1], [bx0, -34.6, bx0, bz1], [bx1, -31, bx1, bz1]], [0, FD, 0]));
+  // The sill of the opening: the hall's floor ends at its wall, the deck over the shaft begins behind the ring's.
+  {
+    const p = painter(), z0 = DEEP.hall[3] - 0.03, z1 = DEEP.hall[3] + 4.56, x0 = bx0 - 1, x1 = bx1 + 1, w = x1 - x0, cx = (x0 + x1) / 2, l = z1 - z0, cz = (z0 + z1) / 2;
+    p.box(DARK, [w, 0.42, l], [cx, FD - 0.222, cz]);
+    for (let i = 0; i < 7; i++) p.slab(0x6d7277, [w / 7 - 0.03, 0.04, l - 0.62], [x0 + (i + 0.5) * w / 7, FD - 0.018, cz], [0, 0, 0], 0.006);
+    for (const z of [z0 + 0.15, z1 - 0.15]) for (let i = 0; i < 40; i++) p.box(i % 2 ? YELLOW : DARK, [w / 40, 0.03, 0.26], [x0 + (i + 0.5) * w / 40, FD - 0.013, z]);
+    // Its jambs, over the edges of the ring's cheeks, which stand askew, and its ceiling.
+    const h = DEEP.balcony_h;
+    for (const [n, [a, zn, b, zs]] of DEEP.jambs.entries()) {
+      const s = n ? -1 : 1, edge = n ? a : b, L2 = zs - zn, zm = (zn + zs) / 2;
+      p.slab(SIDE, [b - a - 0.04, h, L2], [(a + b) / 2 - s * 0.02, FD + h / 2, zm], [0, 0, 0], 0.02);
+      const q = Math.round(L2 / 2.4), w2 = (L2 - 0.5) / q;
+      for (const y of [0.98, 2.93, 4.68]) for (let i = 0; i < q; i++) p.slab(PLATE, [0.05, y > 4 ? 1.5 : 1.8, w2 - 0.06], [edge - s * 0.025, FD + y, zn + 0.25 + (i + 0.5) * w2], [0, 0, 0], 0.012);
+      p.box(ORANGE, [0.05, 0.08, L2 - 0.3], [edge, FD + 1.955, zm]);
+      for (const z of [zn + 0.12, zs - 0.12]) p.box(YELLOW, [0.05, h, 0.12], [edge - s * 0.015, FD + h / 2, z]);
+    }
+    const [[ja], [, , jb, zs]] = DEEP.jambs, zr = zs - 0.4, zc = (DEEP.hall[3] + 1.2 + zr) / 2, lc = zr - DEEP.hall[3] - 1.2;
+    p.box(SIDE, [jb - ja, 0.4, lc], [(ja + jb) / 2, FD + h + 0.26, zc]);
+    for (let i = 0; i < 5; i++) p.slab(PLATE, [(jb - ja) / 5 - 0.12, 0.05, lc - 0.3], [ja + (i + 0.5) * (jb - ja) / 5, FD + h + 0.05, zc], [0, 0, 0], 0.012);
+    const m = new THREE.Mesh(p.build(), paint);
+    m.receiveShadow = true; m.name = 'deep:sill'; hall.add(m);
+  }
+  hall.add(rails, buildRails('deep:balcony', [[bx0, bz1, L.car[0] - 0.15, bz1], [L.car[2] + 0.15, bz1, bx1, bz1], [bx0, -34.6, bx0, bz1], [bx1, -29.4, bx1, bz1]], [0, FD, 0]));
 
   // ---- the shaft: what was baked once stands in it many times
   const well = kitRooms('well'), geo = Object.fromEntries(well.rooms.map((r) => [r.name, r.geometry]));
   const shaft = new THREE.Group();
   shaft.name = 'deep:shaft'; shaft.userData.keep = true; root.add(shaft);
-  const put = (name, parent = shaft) => { const o = new THREE.Group(), m = new THREE.Mesh(geo[name], well.material); m.position.x = -AT[name]; m.name = `well:${name}`; m.userData.noCast = true; o.add(m); parent.add(o); return o; };
+  // The boxes of the neighbours lie eighteen metres deep behind the ring, two of its tiers beside the hall. From inside the hall they end
+  // behind its wall, which is a metre thick, and the ring's own shell; in its two openings, the bay and the balcony, the ring's own cheeks go on to its line.
+  const wall = DEEP.hall[3], f1 = (v) => v.toFixed(2), open = [[DEEP.bay, ROOM.h + 0.8], [DEEP.balcony, DEEP.balcony_h + 0.4]].map(([[a, , b], h]) => `(q.x > ${f1(a - 1.7)} && q.x < ${f1(b + 1.7)} && q.y < ${f1(FD + h)})`).join(' || ');
+  // The western cheek leans into the way out to the balcony: there the jamb stands instead of it.
+  const [ja, jz, jb, js] = DEEP.jambs[0], cheek = `q.x > ${f1(ja)} && q.x < ${f1(jb + 1.4)} && q.z > ${f1(jz)} && q.z < ${f1(js)} && q.y > ${f1(FD + 0.03)} && q.y < ${f1(FD + DEEP.balcony_h)}`;
+  const ring = kitRooms('well', {cut: `(uKitCutOn > 0.5 && q.z < ${f1(wall + 2.7)} && (q.z < ${f1(wall)} || !(${open}))) || (${cheek})`}).material;
+  const place = new THREE.Matrix4().makeBasis(...['x', 'y', 'z'].map((a) => new THREE.Vector3(...frame[a]))).transpose();
+  const put = (name, parent = shaft) => { const o = new THREE.Group(), m = new THREE.Mesh(geo[name], name === 'ring' || name === 'dock' ? ring : well.material); m.position.x = -AT[name]; m.name = `well:${name}`; m.userData.noCast = true; o.add(m); parent.add(o); return o; };
   const tiers = Array.from({length: W.tiers}, (_, k) => {
     const o = put(k === W.dock ? 'dock' : 'ring');
     o.position.set(W.at[0], W.top - (k + 1) * W.tier, W.at[1]);
@@ -241,6 +270,7 @@ export function buildDeep(group, anchors, signs, buildRails) {
     door.visible = storey || below;
     if (!root.visible) return;
     hall.visible = below && eye[1] < -96;
+    ring.userData.cut.copy(place).setPosition(...eye); ring.userData.cutOn.value = inHall ? 1 : 0;
     for (const [k, o] of tiers.entries()) o.visible = below ? !inHall || Math.abs(k - W.dock) < 3 : k < 5;
     for (const o of mine) o.visible = below ? !inHall || Math.abs(o.userData.k - W.dock) < 3 : o.userData.k < 5;
     for (const o of theirs) o.visible = below && (!inHall || Math.abs(o.userData.k - W.dock) < 2);

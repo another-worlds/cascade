@@ -62,7 +62,7 @@ export const AREAS = [
   // Nearly every bot walks with it: the ones that walk far and among things.
   {id: "the robot's legs", files: re('game/(?:autopilot|detour)|region/folk/way'), quick: ['route-forge:stand,range', 'route:walk', 'route-map:home'], bots: ['route-forge', 'route-map', 'route-town', 'route-ore', 'route-stores', 'route-shops', 'route-cargo:yard', 'route-hands', 'route-labour', 'route-pump:valve', 'route-locks:town,hand,curtains', 'raid-road', 'route-watch:yard']},
   // The ship goes down and up in one run; the parts `down`, `sky` and `port` also stand alone.
-  {id: 'rotating hangars', files: re('hangars', 'hangars|stern', '^apps/mvp/models/(?:storey|deep|well)'), quick: ['route-hangars:down,room,car'], bots: ['route-hangars']},
+  {id: 'rotating hangars', files: re('hangars', 'hangars|stern', '^apps/mvp/models/(?:storey|deep|well)'), quick: ['route-hangars:down,room,car', 'check-floors'], bots: ['route-hangars', 'check-floors']},
   {id: 'professions', files: re('work/|belt\\.mjs|depot\\.mjs|devices\\.mjs', 'economy|rocks|pirate|fight'), quick: ['route-ship:hands,shots'], bots: ['route-work:freight,mining,risk', 'route-fight', 'route-ship']},
   {id: 'city, ring and train', files: re('lorville|home\\.mjs|line|ring|tram|weld\\.mjs'), quick: ['route:walk', 'route-map:home,gate'], bots: ['route-map', 'train-ride', 'route-showcase', 'route-seats:train', 'route']},
   {id: 'places', files: re('places\\.mjs|kit\\.mjs|region/(?:looks?|places|pieces|halls|parts|screens)|outpost\\.mjs|dock\\.mjs|masses\\.mjs', 'places|region/geo|terrain', '^apps/mvp/(?:models/[\\w-]+\\.json|tools/region/)|^crates/cascade-core/data/mvp-region'), quick: ['jumps'], bots: ['jumps', 'check-bodies', 'check-seen', 'check-plates', 'gen-furniture', 'route-seats', 'route-town', 'route-ore', 'route-fight:outpost', 'route-forge:arrive,range,stand', 'route-near:pads-loaded-boost', 'route-ship:help']},
@@ -83,6 +83,7 @@ export const BOTS = {
   'check-nodes': {s: 5, place: true},
   'check-plates': {s: 6, place: true},
   'check-seen': {s: 9, place: true},
+  'check-floors': {s: 12, place: true},
   'gen-furniture': {s: 1, place: true, args: ['--check']},
   jumps: {s: 37},
   'raid-road': {parts: {help: 17, rob: 20}, key: 'side'},

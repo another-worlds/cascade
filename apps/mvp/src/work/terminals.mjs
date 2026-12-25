@@ -193,7 +193,11 @@ export function createTerminals(W) {
           if (F.job) row(`«${c.short}»`, c.says, null, {dim: true});
           else if (c.at === 'store') row(`▲ Поднять «${c.short}»`, say, () => W.act('freight_call', {car: c.id}, ...hand), {accent: true});
           else if (c.at === 'plate') row(`▼ Убрать «${c.short}»`, say, () => W.act('freight_store', {}, ...hand), {accent: true});
-          else row(`«${c.short}»`, c.says, null, {dim: true});
+          else if (c.tow_s != null) row(`«${c.short}»: за ним едут`, c.tow_s > 0 ? fmtTime(c.tow_s) : 'ждут, пока отойдёте', null, {dim: true});
+          else {
+            row(`«${c.short}»`, c.says, null, {dim: true});
+            if (c.tow != null) row(c.wreck ? '↩ Привезти и поднять на колёса' : '↩ Привезти сюда за 3 минуты', `${c.tow} кр`, () => W.act('freight_tow', {car: c.id}, ...hand));
+          }
         }
       }
       line('Груз по контракту — на жёлтый квадрат', '#b9c6cc');

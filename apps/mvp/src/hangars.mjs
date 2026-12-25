@@ -239,7 +239,7 @@ export function buildHangars(place, group, anchors, signs) {
     calls: [[CAR[2] + 0.12, DECK + 1.3, WAY.door - 0.74], [CAR[2] - 0.2, GALLERY + 1.3, CAR[1] - 0.14]], says: ['E — лифт вниз, в холл и к личному ангару', 'E — вызвать лифт наверх, к ангарам']});
   lift.build(root, [root, root]);
   group.add(buoy.group);
-  const own = buildOwn(root, moving), deep = buildDeep(group, anchors, signs, buildRails);
+  const own = buildOwn(root, moving), deep = buildDeep(group, anchors, signs, buildRails, place.frame);
   const hulls = new THREE.Group();
   hulls.name = 'port:ships'; hulls.userData = {keep: true, under: true};
   group.add(hulls);

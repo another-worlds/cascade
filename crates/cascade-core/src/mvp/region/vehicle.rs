@@ -169,6 +169,8 @@ pub struct Car {
     pub stored: bool,
     /// What carries it now: the bay of a ship, the riding room, a lift's plate.
     pub held: Option<Held>,
+    /// The port's crew brings it home: when, world seconds.
+    pub tow: Option<f64>,
     /// Seconds without a move and without a foot on a pedal.
     pub idle: f64,
     pub(crate) lag: f64,

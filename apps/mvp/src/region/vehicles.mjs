@@ -593,6 +593,11 @@ export function createVehicles(R) {
       const held = st(c.id)?.held;
       if (held === 'ship' && me.seat === 0) return g.stern.x > 0.99 ? ['Замки палубы держат машину', 'S — снять и съехать задом · Y — выйти'] : ['Замки палубы держат машину', g.S.mode === 0 ? 'Рампа поднята: кнопка «ГРУЗ» у двери · Y — выйти' : 'Y — выйти'];
       if (held && me.seat === 0) return ['Замки пола держат машину', held === 'room' ? 'платформа едет' : 'плита едет'];
+      // Before the shut stern of the own ship: where its ramp comes from.
+      if (me.seat === 0 && g.S.mode === 0 && !(g.stern.x > 0) && Math.abs(c.v) < 0.5) {
+        const l = game.shipLocal(toSys(c, [0, 0.5, -c.def.len / 2]));
+        if (Math.abs(l[0]) < 3 && l[2] > 8.5 && l[2] < 20 && Math.abs(l[1] + 3) < 1.2) return ['Рампа поднята', 'кнопка «ГРУЗ» справа в корме · Y — выйти'];
+      }
       if (left < 12 && !driver.auto) {
         if (left > 7 && !gunner(c, me.seat) && sees(c, me.seat)) return ['В кабине: посмотрите и E', c.kind === 'rover' ? 'кейс, бутылка, оружие под потолком, экраны, тумблеры' : 'кейс, экраны, тумблеры'];
         if (me.seat === 0) return ['W S — ход · A D — руль · Пробел — тормоз', 'Y — выйти · V — пересесть · L — фары · H — гудок'];
