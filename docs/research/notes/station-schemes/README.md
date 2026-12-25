@@ -81,3 +81,6 @@ with one out against a limit of 90 %, and a stock for 30 days.
 лифты и мосты берёт из `chasm.mjs`. `node yard.mjs ФАЙЛ` пишет числа для сцены. `node yardcheck.mjs` спрашивает, помещается ли
 всё, успевают ли машина, скорая и тележка с горящей батареей, не ходит ли кто под машиной и сквозь чужой стапель.
 `node yard-sheets.mjs` рисует `yard-plan.svg`.
+
+**Винт у носа «Первого», −1350 м.** `wheel.mjs` держит данные и вопросы вместе: `node wheel.mjs` спрашивает, `node wheel.mjs ФАЙЛ`
+пишет числа для сцены. `node wheel-sheets.mjs` рисует `wheel-plan.svg`.
