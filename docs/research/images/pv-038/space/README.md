@@ -1,5 +1,7 @@
 # ПВ-038 pictures: space (картинки и авторство)
 
+**Картинок здесь нет с 2026-12-24.** Репозиторий открытый, чужие картинки из него убраны (Лёша: «Да, убирай картинки»). Осталась опись: что было на картинке, чья она и адрес источника. Слова про копии и файлы ниже относятся к копиям вне репозитория.
+
 Status: credits for the pictures of [ПВ-038](../../../2026-12-20-planet-rendering.md), 2026-12-20, not read by Alex; copied from the Claude project folder (there the file is CREDITS.md). Pictures reduced to at most 1600 px.
 
 

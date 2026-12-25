@@ -1,5 +1,7 @@
 # ПВ-037. Масштаб мира и станции-города Star Citizen как референс MVP
 
+**Картинки, 2026-12-24.** Репозиторий открытый, поэтому чужих картинок в нём нет (Лёша: «Да, убирай картинки»). На месте каждой стоит ссылка на источник. Слова «копия» и имена файлов ниже относятся к копиям, которые теперь хранятся вне репозитория; чья картинка и откуда, записано в папке, на которую ссылается текст.
+
 | Поле | Значение |
 | --- | --- |
 | ID | ПВ-037 |
@@ -39,297 +41,297 @@
 
 ### Станции на орбите (10)
 
-![station_cargo_module_in_orbit.jpg](images/pv-037/station_cargo_module_in_orbit.jpg)
+[Кадр взят из ролика: station_cargo_module_in_orbit.jpg](https://media.robertsspaceindustries.com/6u4v9bzbje6rz/source.mp4)
 
 *station_cargo_module_in_orbit.jpg* — Орбитальная станция с подвешенным грузовым блоком, мелкие корабли вокруг (ролик к 3.24)
 
-![station_freight_elevator_hangar.jpg](images/pv-037/station_freight_elevator_hangar.jpg)
+[Кадр взят из ролика: station_freight_elevator_hangar.jpg](https://media.robertsspaceindustries.com/5h94ocg1fcbkv/source.mp4)
 
 *station_freight_elevator_hangar.jpg* — Грузовой лифт (freight elevator) в стене ангара: проём, надпись FREIGHT, ящики на платформе
 
-![station_hangar_cargo_boxes.jpg](images/pv-037/station_hangar_cargo_boxes.jpg)
+[Кадр взят из ролика: station_hangar_cargo_boxes.jpg](https://media.robertsspaceindustries.com/e05xmll31h0ca/source.mp4)
 
 *station_hangar_cargo_boxes.jpg* — Ящики разных размеров (SCU) стопками на полу ангара
 
-![station_hangar_rover_scale.jpg](images/pv-037/station_hangar_rover_scale.jpg)
+[Кадр взят из ролика: station_hangar_rover_scale.jpg](https://media.robertsspaceindustries.com/3uz00s5m3mnym/source.mp4)
 
 *station_hangar_rover_scale.jpg* — Шестиколёсный ровер в тёмном ангаре; масштаб ангара относительно техники
 
-![station_hullc_docked_cargo_tower.jpg](images/pv-037/station_hullc_docked_cargo_tower.jpg)
+[Кадр взят из ролика: station_hullc_docked_cargo_tower.jpg](https://media.robertsspaceindustries.com/4zn2q9f6e1stc/source.mp4)
 
 *station_hullc_docked_cargo_tower.jpg* — Hull C у станции рядом с башней грузовых контейнеров; станционные конструкции, планета внизу
 
-![station_hullc_spine_at_docking_arm.jpg](images/pv-037/station_hullc_spine_at_docking_arm.jpg)
+[Кадр взят из ролика: station_hullc_spine_at_docking_arm.jpg](https://media.robertsspaceindustries.com/afad0gnwrekas/source.mp4)
 
 *station_hullc_spine_at_docking_arm.jpg* — Хребет Hull C, обвешанный контейнерами, у стыковочной фермы станции (автоматическая погрузка на станциях низкой орбиты)
 
-![station_seraphim_rings_over_crusader.jpg](images/pv-037/station_seraphim_rings_over_crusader.jpg)
+[Кадр взят из ролика: station_seraphim_rings_over_crusader.jpg](https://media.robertsspaceindustries.com/kfwh31tc8aw4a/source.mp4)
 
 *station_seraphim_rings_over_crusader.jpg* — Seraphim Station над Crusader: длинная ось-хребет, кольца и ангары, вдали край планеты. Станция маленькая на фоне газового гиганта
 
-![station_seraphim_silhouette_planet_limb.jpg](images/pv-037/station_seraphim_silhouette_planet_limb.jpg)
+[Кадр взят из ролика: station_seraphim_silhouette_planet_limb.jpg](https://media.robertsspaceindustries.com/kfwh31tc8aw4a/source.mp4)
 
 *station_seraphim_silhouette_planet_limb.jpg* — Та же станция крупнее, силуэтом на фоне края Crusader и солнца; видны модули на оси и мелкие корабли
 
-![station_ship_near_gas_giant_station.jpg](images/pv-037/station_ship_near_gas_giant_station.jpg)
+[Картинка у источника: station_ship_near_gas_giant_station.jpg](https://support.robertsspaceindustries.com/hc/article_attachments/32719679805975)
 
 *station_ship_near_gas_giant_station.jpg* — Корабль на фоне облачной планеты (похожа на газовый гигант), справа маленькая станция, солнце
 
-![station_window_cargo_ui_planet.jpg](images/pv-037/station_window_cargo_ui_planet.jpg)
+[Кадр взят из ролика: station_window_cargo_ui_planet.jpg](https://media.robertsspaceindustries.com/afad0gnwrekas/source.mp4)
 
 *station_window_cargo_ui_planet.jpg* — Панорамное окно станции с видом на планету; на стекле интерфейс заказа груза
 
 ### Города (15)
 
-![city_area18_arccorp_plaza.jpg](images/pv-037/city_area18_arccorp_plaza.jpg)
+[Картинка у источника: city_area18_arccorp_plaza.jpg](https://support.robertsspaceindustries.com/hc/article_attachments/360071877793)
 
 *city_area18_arccorp_plaza.jpg* — ArcCorp Plaza: площадь, голограммы, вывеска AC CityFlight
 
-![city_area18_canyon_towers.jpg](images/pv-037/city_area18_canyon_towers.jpg)
+[Кадр взят из ролика: city_area18_canyon_towers.jpg](https://media.robertsspaceindustries.com/hprdsdy0te9wt/source.mp4)
 
 *city_area18_canyon_towers.jpg* — Area18: каньон между небоскрёбами, оранжевая дымка, корабль в просвете — масштаб города
 
-![city_area18_cityflight_platform.jpg](images/pv-037/city_area18_cityflight_platform.jpg)
+[Картинка у источника: city_area18_cityflight_platform.jpg](https://support.robertsspaceindustries.com/hc/article_attachments/360071880193)
 
 *city_area18_cityflight_platform.jpg* — Платформа поезда CityFlight до космопорта, вывески, люди
 
-![city_area18_spaceport_elevators_lobby.jpg](images/pv-037/city_area18_spaceport_elevators_lobby.jpg)
+[Картинка у источника: city_area18_spaceport_elevators_lobby.jpg](https://support.robertsspaceindustries.com/hc/article_attachments/360071888573)
 
 *city_area18_spaceport_elevators_lobby.jpg* — Космопорт Riker Memorial: зал ожидания, указатель «Elevators», терминал вызова корабля
 
-![city_lorville_metro_train.jpg](images/pv-037/city_lorville_metro_train.jpg)
+[Картинка у источника: city_lorville_metro_train.jpg](https://support.robertsspaceindustries.com/hc/article_attachments/360071849833)
 
 *city_lorville_metro_train.jpg* — Поезд метро Lorville у платформы
 
-![city_lorville_teasa_terminal.jpg](images/pv-037/city_lorville_teasa_terminal.jpg)
+[Картинка у источника: city_lorville_teasa_terminal.jpg](https://support.robertsspaceindustries.com/hc/article_attachments/360071850213)
 
 *city_lorville_teasa_terminal.jpg* — Вход в терминал космопорта Teasa: лестница, табло «Now entering Terminal»
 
-![city_lorville_transit_lines_sign.jpg](images/pv-037/city_lorville_transit_lines_sign.jpg)
+[Картинка у источника: city_lorville_transit_lines_sign.jpg](https://support.robertsspaceindustries.com/hc/article_attachments/360071849553)
 
 *city_lorville_transit_lines_sign.jpg* — Lorville: табло метро с линиями (Perimeter Line, Spaceport Line), станция Metro Center
 
-![city_newbabbage_metroloop_train.jpg](images/pv-037/city_newbabbage_metroloop_train.jpg)
+[Картинка у источника: city_newbabbage_metroloop_train.jpg](https://support.robertsspaceindustries.com/hc/article_attachments/360070892334)
 
 *city_newbabbage_metroloop_train.jpg* — New Babbage: капсула Metroloop у платформы, светлый футуристичный зал
 
-![city_orison_convenience_store.jpg](images/pv-037/city_orison_convenience_store.jpg)
+[Картинка у источника: city_orison_convenience_store.jpg](https://media.robertsspaceindustries.com/mq2jj1jybzepm/source.jpg)
 
 *city_orison_convenience_store.jpg* — Магазин Kel-To изнутри: полки, холодильники «Ice Cold», продавец, игрок в броне
 
-![city_orison_hangar_ship_person.png](images/pv-037/city_orison_hangar_ship_person.png)
+[Картинка у источника: city_orison_hangar_ship_person.png](https://support.robertsspaceindustries.com/hc/article_attachments/32903601840023)
 
 *city_orison_hangar_ship_person.png* — Ангар в Orison: корабль и человек рядом для масштаба
 
-![city_orison_night_overview.jpg](images/pv-037/city_orison_night_overview.jpg)
+[Картинка у источника: city_orison_night_overview.jpg](https://media.robertsspaceindustries.com/000t934xskjxy/source.jpeg)
 
 *city_orison_night_overview.jpg* — Orison ночью сверху: платформы, огни, корабли у посадочных мест
 
-![city_orison_platform_map_labeled.jpg](images/pv-037/city_orison_platform_map_labeled.jpg)
+[Картинка у источника: city_orison_platform_map_labeled.jpg](https://media.robertsspaceindustries.com/nohvdl3kdsvax/source.jpg)
 
 *city_orison_platform_map_labeled.jpg* — Orison: панорама платформ в облаках с подписями (Providence Platform, August Dunlow Spaceport, Cloudview Center и др.) и легендой — карта города-платформ
 
-![city_orison_shuttle_view.png](images/pv-037/city_orison_shuttle_view.png)
+[Картинка у источника: city_orison_shuttle_view.png](https://support.robertsspaceindustries.com/hc/article_attachments/32877108990871)
 
 *city_orison_shuttle_view.png* — Вид из шаттла Orison: игрок в салоне, за окнами платформы
 
-![city_orison_skyline_platforms.jpg](images/pv-037/city_orison_skyline_platforms.jpg)
+[Картинка у источника: city_orison_skyline_platforms.jpg](https://media.robertsspaceindustries.com/s12rotze575qm/source.jpg)
 
 *city_orison_skyline_platforms.jpg* — Orison на закате: башня на переднем плане, вдали цепь парящих платформ над облаками
 
-![city_orison_stratus_shopping.jpg](images/pv-037/city_orison_stratus_shopping.jpg)
+[Картинка у источника: city_orison_stratus_shopping.jpg](https://media.robertsspaceindustries.com/6t43cf15wpxa8/source.jpg)
 
 *city_orison_stratus_shopping.jpg* — Торговая зона «Welcome to Stratus»: люди с пакетами, вывески, сакура — «жилой» хаб с магазинами
 
 ### Жильё (3)
 
-![hab_area18_adira_falls_room.jpg](images/pv-037/hab_area18_adira_falls_room.jpg)
+[Картинка у источника: hab_area18_adira_falls_room.jpg](https://support.robertsspaceindustries.com/hc/article_attachments/360071871133)
 
 *hab_area18_adira_falls_room.jpg* — Комната-хаб в Adira Falls (Area18): кровать-ниша, шкафчики, лифт — точка входа и возрождения
 
-![hab_lorville_l19_commons.jpg](images/pv-037/hab_lorville_l19_commons.jpg)
+[Картинка у источника: hab_lorville_l19_commons.jpg](https://support.robertsspaceindustries.com/hc/article_attachments/360070605134)
 
 *hab_lorville_l19_commons.jpg* — Общий холл жилого дома L19 (Lorville): двери, указатель этажа, выход
 
-![hab_newbabbage_nest_room.jpg](images/pv-037/hab_newbabbage_nest_room.jpg)
+[Картинка у источника: hab_newbabbage_nest_room.jpg](https://support.robertsspaceindustries.com/hc/article_attachments/360070882374)
 
 *hab_newbabbage_nest_room.jpg* — Квартира в The Nest (New Babbage): дверь, тёмный интерьер
 
 ### Администрация и закон (2)
 
-![admin_jurisdiction_law_journal.png](images/pv-037/admin_jurisdiction_law_journal.png)
+[Картинка у источника: admin_jurisdiction_law_journal.png](https://support.robertsspaceindustries.com/hc/article_attachments/39388235934743)
 
 *admin_jurisdiction_law_journal.png* — Журнал mobiGlas: «Jurisdiction: UEE» — список преступлений (felonies / misdemeanors) и штрафы, напр. 40 000 UEC
 
-![admin_legal_fine_terminal.png](images/pv-037/admin_legal_fine_terminal.png)
+[Картинка у источника: admin_legal_fine_terminal.png](https://support.robertsspaceindustries.com/hc/article_attachments/39388235937047)
 
 *admin_legal_fine_terminal.png* — Терминал оплаты штрафов в административном помещении
 
 ### Переработка (3)
 
-![refine_deck_bays_06_07.jpg](images/pv-037/refine_deck_bays_06_07.jpg)
+[Картинка у источника: refine_deck_bays_06_07.jpg](https://media.robertsspaceindustries.com/xzacu89mck4pi/source.jpg)
 
 *refine_deck_bays_06_07.jpg* — Та же палуба, отсеки 06–07: мостки, лестницы, тёплый свет печей
 
-![refine_deck_bays_molten_ore.jpg](images/pv-037/refine_deck_bays_molten_ore.jpg)
+[Картинка у источника: refine_deck_bays_molten_ore.jpg](https://media.robertsspaceindustries.com/3rqjn4k4dtfsw/source.jpg)
 
 *refine_deck_bays_molten_ore.jpg* — Палуба переработки: пронумерованные плавильные отсеки 02–05, жёлоб с расплавом, мостки, терминалы — «Melting Pot»
 
-![refine_work_order_terminals.jpg](images/pv-037/refine_work_order_terminals.jpg)
+[Картинка у источника: refine_work_order_terminals.jpg](https://media.robertsspaceindustries.com/rgpi3yg4poq0i/source.jpg)
 
 *refine_work_order_terminals.jpg* — Два терминала переработки (рабочие заказы) на палубе станции
 
 ### Ремонт и обслуживание (2)
 
-![repair_landing_services_menu.png](images/pv-037/repair_landing_services_menu.png)
+[Картинка у источника: repair_landing_services_menu.png](https://support.robertsspaceindustries.com/hc/article_attachments/32723154429079)
 
 *repair_landing_services_menu.png* — Нижняя панель mobiGlas, выделена вкладка LANDING (сервисы посадки: ремонт, дозаправка, пополнение)
 
-![repair_vms_banner_starfarer.png](images/pv-037/repair_vms_banner_starfarer.png)
+[Картинка у источника: repair_vms_banner_starfarer.png](https://support.robertsspaceindustries.com/hc/article_attachments/360049760834)
 
 *repair_vms_banner_starfarer.png* — Баннер «Vehicle Maintenance Services» с заправщиком Starfarer
 
 ### Аванпосты (8)
 
-![outpost_cargo_bay_atls_loading.jpg](images/pv-037/outpost_cargo_bay_atls_loading.jpg)
+[Картинка у источника: outpost_cargo_bay_atls_loading.jpg](https://media.robertsspaceindustries.com/huwhfjtdvra4r/source.jpg)
 
 *outpost_cargo_bay_atls_loading.jpg* — Грузовой отсек с открытыми воротами наружу (пыльная поверхность): человек и силовой экзоскелет перекладывают ящики. Принадлежность к конкретной статье не указана [не проверено] — картинка висит в зеркале рядом с други…
 
-![outpost_freight_elevator_door.jpg](images/pv-037/outpost_freight_elevator_door.jpg)
+[Кадр взят из ролика: outpost_freight_elevator_door.jpg](https://media.robertsspaceindustries.com/tt6mp2lxx9gwb/source.mp4)
 
 *outpost_freight_elevator_door.jpg* — Вид от первого лица: ворота грузового лифта наземной точки, оранжевый терминал рядом; в углу задача «Deliver 5/14 SCU of Iron (Ore) to HDPC-Cassillo»
 
-![outpost_freight_manager_terminal.jpg](images/pv-037/outpost_freight_manager_terminal.jpg)
+[Кадр взят из ролика: outpost_freight_manager_terminal.jpg](https://media.robertsspaceindustries.com/tt6mp2lxx9gwb/source.mp4)
 
 *outpost_freight_manager_terminal.jpg* — Терминал Freight Manager у грузового лифта: колонки «лифт / склад», заказ Covalex «Direct Local Small Cargo Haul», кнопка «Move to elevator»
 
-![outpost_hurston_distribution_center_pads.jpg](images/pv-037/outpost_hurston_distribution_center_pads.jpg)
+[Кадр взят из ролика: outpost_hurston_distribution_center_pads.jpg](https://media.robertsspaceindustries.com/tt6mp2lxx9gwb/source.mp4)
 
 *outpost_hurston_distribution_center_pads.jpg* — Распределительный центр (HDPC) на Hurston: площадки с кораблями, открытый ангар-бокс, грузовой контейнер на площадке, корабли в небе
 
-![outpost_hurston_outpost_ship_flyover.jpg](images/pv-037/outpost_hurston_outpost_ship_flyover.jpg)
+[Кадр взят из ролика: outpost_hurston_outpost_ship_flyover.jpg](https://media.robertsspaceindustries.com/tt6mp2lxx9gwb/source.mp4)
 
 *outpost_hurston_outpost_ship_flyover.jpg* — Наземная точка на Hurston на закате: низкие модули, фонари, корабль пролетает над ней — масштаб «аванпост посреди равнины»
 
-![outpost_meadow_sunset_horizon.jpg](images/pv-037/outpost_meadow_sunset_horizon.jpg)
+[Кадр взят из ролика: outpost_meadow_sunset_horizon.jpg](https://media.robertsspaceindustries.com/uhwhhi2krwq79/source.mp4)
 
 *outpost_meadow_sunset_horizon.jpg* — Луг с цветами, на горизонте — одинокая наземная точка с вышкой на закате: аванпост как ориентир в пейзаже
 
-![outpost_ship_ramp_at_freight_elevator.jpg](images/pv-037/outpost_ship_ramp_at_freight_elevator.jpg)
+[Кадр взят из ролика: outpost_ship_ramp_at_freight_elevator.jpg](https://media.robertsspaceindustries.com/tt6mp2lxx9gwb/source.mp4)
 
 *outpost_ship_ramp_at_freight_elevator.jpg* — Игрок тянет контейнер лучом-манипулятором (зелёная рамка) от лифта к кораблю на площадке
 
-![outpost_snow_ruins_fps_patrol.jpg](images/pv-037/outpost_snow_ruins_fps_patrol.jpg)
+[Кадр взят из ролика: outpost_snow_ruins_fps_patrol.jpg](https://media.robertsspaceindustries.com/uhwhhi2krwq79/source.mp4)
 
 *outpost_snow_ruins_fps_patrol.jpg* — Пеший бой у заснеженной точки: руины мачты, цистерны, боец впереди, вид от первого лица с оружием
 
 ### Миссии и пеший бой (9)
 
-![mission_covalex_hauling_contract_ui.jpg](images/pv-037/mission_covalex_hauling_contract_ui.jpg)
+[Кадр взят из ролика: mission_covalex_hauling_contract_ui.jpg](https://media.robertsspaceindustries.com/tt6mp2lxx9gwb/source.mp4)
 
 *mission_covalex_hauling_contract_ui.jpg* — Менеджер контрактов (mobiGlas), вкладка Hauling: Covalex «Opportunity for Independent Cargo Hauler» — забрать вольфрам с грузового лифта Everus Harbor и доставить 11 SCU на HDPC-Farnesway (Hurston), награда 3 750 aUEC…
 
-![mission_fps_combat_banner.png](images/pv-037/mission_fps_combat_banner.png)
+[Картинка у источника: mission_fps_combat_banner.png](https://support.robertsspaceindustries.com/hc/article_attachments/16477681110167)
 
 *mission_fps_combat_banner.png* — Баннер «FPS Combat»: перестрелка в коридоре базы, бойцы за укрытиями
 
-![mission_fps_facility_corridor.jpg](images/pv-037/mission_fps_facility_corridor.jpg)
+[Кадр взят из ролика: mission_fps_facility_corridor.jpg](https://media.robertsspaceindustries.com/ozo3dafy8svb6/source.mp4)
 
 *mission_fps_facility_corridor.jpg* — Боец идёт по техническому коридору базы со стойками оборудования
 
-![mission_outlaw_hideout_interior.jpg](images/pv-037/mission_outlaw_hideout_interior.jpg)
+[Кадр взят из ролика: mission_outlaw_hideout_interior.jpg](https://media.robertsspaceindustries.com/ozo3dafy8svb6/source.mp4)
 
 *mission_outlaw_hideout_interior.jpg* — Тёмное логово внутри базы: кабели, ящики, граффити, номера отсеков — интерьер для пеших миссий
 
-![mission_siege_orison_cdf_squad.jpg](images/pv-037/mission_siege_orison_cdf_squad.jpg)
+[Кадр взят из ролика: mission_siege_orison_cdf_squad.jpg](https://media.robertsspaceindustries.com/7nic0tu3lcg7j/source.mp4)
 
 *mission_siege_orison_cdf_squad.jpg* — Отряд ополчения (CDF) в шаттле перед высадкой — событие «Осада Orison»
 
-![mission_siege_orison_platform_fight.jpg](images/pv-037/mission_siege_orison_platform_fight.jpg)
+[Кадр взят из ролика: mission_siege_orison_platform_fight.jpg](https://media.robertsspaceindustries.com/7nic0tu3lcg7j/source.mp4)
 
 *mission_siege_orison_platform_fight.jpg* — Перестрелка на захваченной платформе Orison: укрытия, взрыв, корабль Nine Tails над площадкой
 
-![mission_station_security_alert_attack.jpg](images/pv-037/mission_station_security_alert_attack.jpg)
+[Кадр взят из ролика: mission_station_security_alert_attack.jpg](https://media.robertsspaceindustries.com/6u4v9bzbje6rz/source.mp4)
 
 *mission_station_security_alert_attack.jpg* — Экран на станции: «SECURITY ALERT — ATTACK IN PROGRESS. Use extreme caution during transit» (событие Blockade Runner, 3.24)
 
-![mission_unverified_contracts_ui.png](images/pv-037/mission_unverified_contracts_ui.png)
+[Картинка у источника: mission_unverified_contracts_ui.png](https://support.robertsspaceindustries.com/hc/article_attachments/31287659304343)
 
 *mission_unverified_contracts_ui.png* — Менеджер контрактов с переключателем UNVERIFIED: «серые» заказы на сальваж (MISC Prospector clean up, 13k, таймер 9 мин 15 с)
 
-![mission_xenothreat_station_battle.jpg](images/pv-037/mission_xenothreat_station_battle.jpg)
+[Картинка у источника: mission_xenothreat_station_battle.jpg](https://media.robertsspaceindustries.com/o3ergifqhntvz/source.jpg)
 
 *mission_xenothreat_station_battle.jpg* — Бой у станции над планетой: корабли атакуют станцию R&R («Battle Stations», нападение XenoThreat в 3.12)
 
 ### Квантовый переход (3)
 
-![qt_calibrating_hurston_18mm.png](images/pv-037/qt_calibrating_hurston_18mm.png)
+[Картинка у источника: qt_calibrating_hurston_18mm.png](https://support.robertsspaceindustries.com/hc/article_attachments/32771659884823)
 
 *qt_calibrating_hurston_18mm.png* — HUD «CALIBRATING 42%»: цель Hurston, 18.1 Mm (18 100 км); планета заметным диском
 
-![qt_route_panel_time_distance.png](images/pv-037/qt_route_panel_time_distance.png)
+[Картинка у источника: qt_route_panel_time_distance.png](https://support.robertsspaceindustries.com/hc/article_attachments/32771597626647)
 
 *qt_route_panel_time_distance.png* — Панель квантового перехода: время до цели и расстояние (пример: 2 с, 1.94 Mm)
 
-![qt_tunnel_from_cockpit.png](images/pv-037/qt_tunnel_from_cockpit.png)
+[Картинка у источника: qt_tunnel_from_cockpit.png](https://support.robertsspaceindustries.com/hc/article_attachments/32771659873815)
 
 *qt_tunnel_from_cockpit.png* — Вид из кабины во время кванта: светящийся тоннель впереди (подпись статьи: путь в систему Pyro)
 
 ### Планеты (6)
 
-![planet_crusader_clouds_descent.jpg](images/pv-037/planet_crusader_clouds_descent.jpg)
+[Кадр взят из ролика: planet_crusader_clouds_descent.jpg](https://media.robertsspaceindustries.com/1rzds476vqylv/source.mp4)
 
 *planet_crusader_clouds_descent.jpg* — Объёмные облака Crusader: красно-розовая облачная толща, вход в атмосферу газового гиганта (Cloud Tech, 3.14)
 
-![planet_forest_mountain_wreck_scale.jpg](images/pv-037/planet_forest_mountain_wreck_scale.jpg)
+[Кадр взят из ролика: planet_forest_mountain_wreck_scale.jpg](https://media.robertsspaceindustries.com/i7ze8gbrwnutj/source.mp4)
 
 *planet_forest_mountain_wreck_scale.jpg* — Лесистая долина, гора и разбитый Reclaimer; человек внизу — масштаб корабля и рельефа
 
-![planet_meadow_sunset_vegetation.jpg](images/pv-037/planet_meadow_sunset_vegetation.jpg)
+[Кадр взят из ролика: planet_meadow_sunset_vegetation.jpg](https://media.robertsspaceindustries.com/cjh5xwa2rkja8/source.mp4)
 
 *planet_meadow_sunset_vegetation.jpg* — Луг с цветами и травой на закате, постройка вдали — плотная растительность
 
-![planet_microtech_forest_ship.jpg](images/pv-037/planet_microtech_forest_ship.jpg)
+[Кадр взят из ролика: planet_microtech_forest_ship.jpg](https://media.robertsspaceindustries.com/2fkf1yqhk6x1t/source.mp4)
 
 *planet_microtech_forest_ship.jpg* — Хвойный лес и луг microTech, корабль у кромки леса — процедурная растительность
 
-![planet_orison_platform_from_clouds.jpg](images/pv-037/planet_orison_platform_from_clouds.jpg)
+[Кадр взят из ролика: planet_orison_platform_from_clouds.jpg](https://media.robertsspaceindustries.com/1rzds476vqylv/source.mp4)
 
 *planet_orison_platform_from_clouds.jpg* — Платформа Orison выходит из облаков, корабль пролетает рядом
 
-![planet_ship_over_moon.jpg](images/pv-037/planet_ship_over_moon.jpg)
+[Кадр взят из ролика: planet_ship_over_moon.jpg](https://media.robertsspaceindustries.com/1ib5tdkt8hf2y/source.mp4)
 
 *planet_ship_over_moon.jpg* — Большой корабль над серой луной в кратерах, луна заполняет кадр
 
 ### Пояс и добыча (5)
 
-![belt_asteroid_base_ship.jpg](images/pv-037/belt_asteroid_base_ship.jpg)
+[Кадр взят из ролика: belt_asteroid_base_ship.jpg](https://media.robertsspaceindustries.com/qk4wmi4wxlcpv/source.mp4)
 
 *belt_asteroid_base_ship.jpg* — Огромный астероид с встроенной базой (огни люков), рядом маленький корабль — масштаб камня и базы. Место в ролике не названо
 
-![belt_grimhex_debris_yela.jpg](images/pv-037/belt_grimhex_debris_yela.jpg)
+[Картинка у источника: belt_grimhex_debris_yela.jpg](https://media.robertsspaceindustries.com/w3o9r4zgppm77/source.jpg)
 
 *belt_grimhex_debris_yela.jpg* — Грузовой корабль уходит от Grim HEX: обломки и фермы станции в поясе Yela, позади большой диск луны. Та же картинка есть в ПВ-034 (R3-1)
 
-![belt_nyx_ice_asteroids_ship.jpg](images/pv-037/belt_nyx_ice_asteroids_ship.jpg)
+[Кадр взят из ролика: belt_nyx_ice_asteroids_ship.jpg](https://media.robertsspaceindustries.com/89g4by8n8jldw/source.mp4)
 
 *belt_nyx_ice_asteroids_ship.jpg* — Корабль среди громадных ледяных глыб пояса, перестрелка вдали — масштаб камней
 
-![belt_nyx_nebula_asteroids.jpg](images/pv-037/belt_nyx_nebula_asteroids.jpg)
+[Кадр взят из ролика: belt_nyx_nebula_asteroids.jpg](https://media.robertsspaceindustries.com/89g4by8n8jldw/source.mp4)
 
 *belt_nyx_nebula_asteroids.jpg* — Пояс Glaciem Ring в Nyx: астероиды на фоне голубой туманности, крошечный корабль
 
-![belt_nyx_ship_in_belt.jpg](images/pv-037/belt_nyx_ship_in_belt.jpg)
+[Кадр взят из ролика: belt_nyx_ship_in_belt.jpg](https://media.robertsspaceindustries.com/89g4by8n8jldw/source.mp4)
 
 *belt_nyx_ship_in_belt.jpg* — Корабль летит сквозь поле мелких астероидов, солнце сквозь пыль
 
 ### Масштаб (2)
 
-![scale_hullc_side_grid_model.jpg](images/pv-037/scale_hullc_side_grid_model.jpg)
+[Картинка из брошюры: scale_hullc_side_grid_model.jpg](https://media.robertsspaceindustries.com/pdkcp9mdp73ob/source.pdf)
 
 *scale_hullc_side_grid_model.jpg* — Брошюра MISC Hull C, стр. 1: вид сбоку на сетке, кабина спереди, длинный хребет под контейнеры, двигатели сзади
 
-![scale_player_crowd_hub.jpg](images/pv-037/scale_player_crowd_hub.jpg)
+[Кадр взят из ролика: scale_player_crowd_hub.jpg](https://media.robertsspaceindustries.com/amms24lrypcoj/source.mp4)
 
 *scale_player_crowd_hub.jpg* — Толпа игроков (десятки человек) в круглом зале станции или хаба; показ роста сервера с 50 до ~100 игроков в 3.17.2
 
@@ -985,7 +987,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://robertsspaceindustries.com/i/d0f8ad76a4201fea66312acf6b0eb00fcf69af71/resize%281464%2C1464%2Cinside%2CJLypLpqVPBaNxs8FRN3D3vuTrjntZTaECi8ToQLLZiEgiUjcwEzuY511JgyJBk2nwU4KBWPC3t64FJzEsV4pZ3115niicfbFmPdMUS5QaWQpmurHZ3WHKzyadJqZQx6vgtFyTt8XUjS8iAo56jq8gdZurKMWj37YANsupsdUY37jaBDt73yozVVWpq2gDLFATY%29/4c25b7b6-949c-47cd-9b03-03fac4b82599.png
 - Локальная копия: `atlas_01_area18_plaza.jpg` (прислал Лёша) [агент]
 
-![Area18 · городская площадь](images/pv-037/atlas_01_area18_plaza.jpg)
+[Картинка у источника: Area18 · городская площадь](https://robertsspaceindustries.com/i/d0f8ad76a4201fea66312acf6b0eb00fcf69af71/resize%281464%2C1464%2Cinside%2CJLypLpqVPBaNxs8FRN3D3vuTrjntZTaECi8ToQLLZiEgiUjcwEzuY511JgyJBk2nwU4KBWPC3t64FJzEsV4pZ3115niicfbFmPdMUS5QaWQpmurHZ3WHKzyadJqZQx6vgtFyTt8XUjS8iAo56jq8gdZurKMWj37YANsupsdUY37jaBDt73yozVVWpq2gDLFATY%29/4c25b7b6-949c-47cd-9b03-03fac4b82599.png)
 
 **2. Подход к Port Tressler** — Кадр игрока · RSI.
 
@@ -994,7 +996,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://robertsspaceindustries.com/i/f091e5f03834b317c0984c330911925565aabf0f/JLypLpqVPBaNxs8FRN3D3vuTrjntZTaECi8ToQLLZiEgiUjcwEzuY511JgyJBk2nwU4KBWPC3t64FJzEsV4pZ31169h2KaHd5WUdZ6Hr5cmEdBfNP9PQqLdB6inFoQzaWufkK77LTkiVYWUrcydKqyZHcJZLcKxxzmcACwtE5zG2eRryKHUnuZcywXnPBbTqhg/73b50f95-02c9-4fa1-b6c8-d7e6f8d9388a.jpg
 - Локальная копия: `atlas_02_port_tressler_approach.jpg` (прислал Лёша) [агент]
 
-![Подход к Port Tressler](images/pv-037/atlas_02_port_tressler_approach.jpg)
+[Картинка у источника: Подход к Port Tressler](https://robertsspaceindustries.com/i/f091e5f03834b317c0984c330911925565aabf0f/JLypLpqVPBaNxs8FRN3D3vuTrjntZTaECi8ToQLLZiEgiUjcwEzuY511JgyJBk2nwU4KBWPC3t64FJzEsV4pZ31169h2KaHd5WUdZ6Hr5cmEdBfNP9PQqLdB6inFoQzaWufkK77LTkiVYWUrcydKqyZHcJZLcKxxzmcACwtE5zG2eRryKHUnuZcywXnPBbTqhg/73b50f95-02c9-4fa1-b6c8-d7e6f8d9388a.jpg)
 
 ### 01 Профессии: Свои решения у каждой профессии
 
@@ -1007,7 +1009,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://docs.sc/topics/careers/missions/images/hauling/freight-elevator-cargo.jpg
 - Локальная копия: `atlas_03_freight_elevator_cargo.jpg` (прислал Лёша) [агент]
 
-![Грузовой лифт](images/pv-037/atlas_03_freight_elevator_cargo.jpg)
+[Картинка у источника: Грузовой лифт](https://docs.sc/topics/careers/missions/images/hauling/freight-elevator-cargo.jpg)
 
 **4. Cambio SRT** — Вид модели · Star Citizen Wiki.
 
@@ -1016,7 +1018,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/a/a1/Cambio_SRT_SideView_Salvage_Mode.png
 - Локальная копия: `atlas_04_cambio_srt.jpg` (прислал Лёша) [агент]
 
-![Cambio SRT](images/pv-037/atlas_04_cambio_srt.jpg)
+[Картинка у источника: Cambio SRT](https://media.starcitizen.tools/a/a1/Cambio_SRT_SideView_Salvage_Mode.png)
 
 **5. Prospector** — Промокадр · CIG.
 
@@ -1025,7 +1027,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.robertsspaceindustries.com/m198uvf8na0ns/source.jpg
 - Локальная копия: `atlas_prospector_mining_rock.jpg` [агент]
 
-![Prospector](images/pv-037/atlas_prospector_mining_rock.jpg)
+[Картинка у источника: Prospector](https://media.robertsspaceindustries.com/m198uvf8na0ns/source.jpg)
 
 **6. Item Fabricator** — Из руководства · MMOPIXEL.
 
@@ -1034,7 +1036,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://files.mmopixel.com/tinymce/8c81f001-52a1-4a04-b610-f7b2700d0a50.png
 - Локальная копия: `atlas_06_item_fabricator.jpg` (прислал Лёша) [агент]
 
-![Item Fabricator](images/pv-037/atlas_06_item_fabricator.jpg)
+[Картинка у источника: Item Fabricator](https://files.mmopixel.com/tinymce/8c81f001-52a1-4a04-b610-f7b2700d0a50.png)
 
 **7. Наземный ROC** — Промокадр · Star Citizen Wiki.
 
@@ -1043,7 +1045,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/0/09/3-GRIN_ROC_TractorBeam.jpg
 - Локальная копия: `atlas_07_roc_ground_mining.jpg` (прислал Лёша) [агент]
 
-![Наземный ROC](images/pv-037/atlas_07_roc_ground_mining.jpg)
+[Картинка у источника: Наземный ROC](https://media.starcitizen.tools/0/09/3-GRIN_ROC_TractorBeam.jpg)
 
 **8. Prospector · изометрия** — Вид модели · Star Citizen Wiki.
 
@@ -1052,7 +1054,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/e/e4/Prospector_FF_in_space_-_Isometric.jpg
 - Локальная копия: `atlas_08_prospector_isometric.jpg` (прислал Лёша) [агент]
 
-![Prospector · изометрия](images/pv-037/atlas_08_prospector_isometric.jpg)
+[Картинка у источника: Prospector · изометрия](https://media.starcitizen.tools/e/e4/Prospector_FF_in_space_-_Isometric.jpg)
 
 ### 02 Диспетчер: Рабочее место над цехом
 
@@ -1065,7 +1067,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://wiki.star-citizen.cz/images/thumb/f/fa/Admin_kancelar_01.jpg/1200px-Admin_kancelar_01.jpg
 - Локальная копия: `atlas_09_hur_l1_admin_desk.jpg` [агент]. Это не кадр из атласа: исходник с wiki.star-citizen.cz не скачался ни у меня, ни у Лёши, и Лёша прислал 20.12 вместо него другой кадр административной стойки (стойка с надписью DELIVERIES, сотрудник за ней, жёлтые панели в стиле Hurston). Та ли это стойка HUR-L1, не проверено. Ссылка на исходную страницу выше оставлена.
 
-![HUR-L1 · административная стойка](images/pv-037/atlas_09_hur_l1_admin_desk.jpg)
+[Картинка у источника: HUR-L1 · административная стойка](https://wiki.star-citizen.cz/images/thumb/f/fa/Admin_kancelar_01.jpg/1200px-Admin_kancelar_01.jpg)
 
 **10. Nautilus · пост управления** — Иллюстрация корабля · Star Citizen Wiki.
 
@@ -1074,7 +1076,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/6/67/Nautilus_-_Engineering.jpg
 - Локальная копия: `atlas_10_nautilus_engineering.jpg` (прислал Лёша) [агент]
 
-![Nautilus · пост управления](images/pv-037/atlas_10_nautilus_engineering.jpg)
+[Картинка у источника: Nautilus · пост управления](https://media.starcitizen.tools/6/67/Nautilus_-_Engineering.jpg)
 
 ### 03 География: Пять центров и аванпосты
 
@@ -1087,7 +1089,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/thumb/3/30/ArcCorp-InGame-Hasgaha.png/800px-ArcCorp-InGame-Hasgaha.png.webp
 - Локальная копия: `atlas_11_arccorp_city.jpg` (прислал Лёша) [агент]
 
-![Город · ArcCorp](images/pv-037/atlas_11_arccorp_city.jpg)
+[Картинка у источника: Город · ArcCorp](https://media.starcitizen.tools/thumb/3/30/ArcCorp-InGame-Hasgaha.png/800px-ArcCorp-InGame-Hasgaha.png.webp)
 
 **12. Главная станция · Seraphim** — Внешний вид · Star Citizen Wiki.
 
@@ -1096,7 +1098,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/thumb/9/9f/Seraphim_Station.png/1200px-Seraphim_Station.png
 - Локальная копия: `atlas_12_seraphim_station.jpg` (прислал Лёша) [агент]
 
-![Главная станция · Seraphim](images/pv-037/atlas_12_seraphim_station.jpg)
+[Картинка у источника: Главная станция · Seraphim](https://media.starcitizen.tools/thumb/9/9f/Seraphim_Station.png/1200px-Seraphim_Station.png)
 
 **13. Пояс · Grim HEX** — Внешний вид · Citizen Wiki.
 
@@ -1105,7 +1107,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://cdn-wiki-files.citizenwiki.cn/0/09/Star_Citizen_-_GrimHEX_close-up.png
 - Локальная копия: `atlas_13_grimhex_closeup.jpg` (прислал Лёша) [агент]
 
-![Пояс · Grim HEX](images/pv-037/atlas_13_grimhex_closeup.jpg)
+[Картинка у источника: Пояс · Grim HEX](https://cdn-wiki-files.citizenwiki.cn/0/09/Star_Citizen_-_GrimHEX_close-up.png)
 
 **14. Город переработки · Levski** — Внешний вид · Star Citizen Wiki.
 
@@ -1114,7 +1116,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/b/bc/Levski_-_Above_complex.jpg
 - Локальная копия: `atlas_14_levski_above.jpg` (прислал Лёша) [агент]
 
-![Город переработки · Levski](images/pv-037/atlas_14_levski_above.jpg)
+[Картинка у источника: Город переработки · Levski](https://media.starcitizen.tools/b/bc/Levski_-_Above_complex.jpg)
 
 **15. Фронтир · Pyro** — Иллюстрация · CIG.
 
@@ -1123,7 +1125,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://robertsspaceindustries.com/i/4ed60d0c04af4a5cabfd856ce7d56eece4d57df9/resize%281500%2C643%2Ccover%2Ccrop%283840%2C1646%2C0%2C0%2C4HFqJv9qRjVf8XYVXiXjQvzJo5pwz91h8KjcyDCQUeQuiTot65hz7W6JPZd7TBdKiqD9ps11KntAQTFovrYzitVNFceP8SqoxNHoFgGQKbLu1FZe7qrJ9SA6MYn6ZhBtpn7RTjjYW49zmzufoDFipgcxUwqxJBhqsiN%29%29/85/star-citizen-2025-supply-or-die-pyro-outposts-pyro-4.webp
 - Локальная копия: `atlas_15_pyro_frontier_outposts.jpg` (прислал Лёша) [агент]
 
-![Фронтир · Pyro](images/pv-037/atlas_15_pyro_frontier_outposts.jpg)
+[Картинка у источника: Фронтир · Pyro](https://robertsspaceindustries.com/i/4ed60d0c04af4a5cabfd856ce7d56eece4d57df9/resize%281500%2C643%2Ccover%2Ccrop%283840%2C1646%2C0%2C0%2C4HFqJv9qRjVf8XYVXiXjQvzJo5pwz91h8KjcyDCQUeQuiTot65hz7W6JPZd7TBdKiqD9ps11KntAQTFovrYzitVNFceP8SqoxNHoFgGQKbLu1FZe7qrJ9SA6MYn6ZhBtpn7RTjjYW49zmzufoDFipgcxUwqxJBhqsiN%29%29/85/star-citizen-2025-supply-or-die-pyro-outposts-pyro-4.webp)
 
 **16. Аванпост · Shubin SAL-5** — Кадр · Star Citizen Wiki.
 
@@ -1132,7 +1134,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/0/01/Shubin_Mining_Facility_SAL-5.png
 - Локальная копия: `atlas_16_shubin_sal5_outpost.jpg` (прислал Лёша) [агент]
 
-![Аванпост · Shubin SAL-5](images/pv-037/atlas_16_shubin_sal5_outpost.jpg)
+[Картинка у источника: Аванпост · Shubin SAL-5](https://media.starcitizen.tools/0/01/Shubin_Mining_Facility_SAL-5.png)
 
 ### 04 Станция: От концепта к модели и интерьеру
 
@@ -1145,7 +1147,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/b/bf/Odin-archon-station-concept-01.jpg
 - Локальная копия: `atlas_17_archon_concept.jpg` (прислал Лёша) [агент]
 
-![Archon Base · общий замысел](images/pv-037/atlas_17_archon_concept.jpg)
+[Картинка у источника: Archon Base · общий замысел](https://media.starcitizen.tools/b/bf/Odin-archon-station-concept-01.jpg)
 
 **18. Archon Base · объёмная компоновка** — Рендер черновой модели · Citizen Wiki.
 
@@ -1154,7 +1156,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://cdn-wiki-files.citizenwiki.cn/2/2c/Odin-archon-station-greybox-02.jpg
 - Локальная копия: `atlas_18_archon_greybox.jpg` (прислал Лёша) [агент]
 
-![Archon Base · объёмная компоновка](images/pv-037/atlas_18_archon_greybox.jpg)
+[Картинка у источника: Archon Base · объёмная компоновка](https://cdn-wiki-files.citizenwiki.cn/2/2c/Odin-archon-station-greybox-02.jpg)
 
 **19. HUR-L2 · Rest & Relax** — Вид станции · Star Citizen Wiki.
 
@@ -1163,7 +1165,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/thumb/b/b2/Rest_%26_Relax_at_HUR_L2.jpg/1200px-Rest_%26_Relax_at_HUR_L2.jpg.webp
 - Локальная копия: `atlas_19_hur_l2_rest_stop.jpg` (прислал Лёша) [агент]
 
-![HUR-L2 · Rest & Relax](images/pv-037/atlas_19_hur_l2_rest_stop.jpg)
+[Картинка у источника: HUR-L2 · Rest & Relax](https://media.starcitizen.tools/thumb/b/b2/Rest_%26_Relax_at_HUR_L2.jpg/1200px-Rest_%26_Relax_at_HUR_L2.jpg.webp)
 
 **20. Everus Harbor · еда и торговля** — Кадр · Star Citizen Wiki.
 
@@ -1172,7 +1174,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/1/1d/Everus-Harbor-food-court-HDR.jpg
 - Локальная копия: `atlas_20_everus_food_court.jpg` (прислал Лёша) [агент]
 
-![Everus Harbor · еда и торговля](images/pv-037/atlas_20_everus_food_court.jpg)
+[Картинка у источника: Everus Harbor · еда и торговля](https://media.starcitizen.tools/1/1d/Everus-Harbor-food-court-HDR.jpg)
 
 **21. Everus Harbor · грузовая палуба** — Кадр · Star Citizen Wiki DE.
 
@@ -1181,7 +1183,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://cdn.star-citizen.wiki/images/a/aa/Everus_Harbor_-_Interior_Bild_11_%28Cargo_Deck_Bereich_2%29.jpg
 - Локальная копия: `atlas_21_everus_cargo_deck.jpg` (прислал Лёша) [агент]
 
-![Everus Harbor · грузовая палуба](images/pv-037/atlas_21_everus_cargo_deck.jpg)
+[Картинка у источника: Everus Harbor · грузовая палуба](https://cdn.star-citizen.wiki/images/a/aa/Everus_Harbor_-_Interior_Bild_11_%28Cargo_Deck_Bereich_2%29.jpg)
 
 **22. Палуба переработки** — Иллюстрация · Star Citizen Wiki.
 
@@ -1190,7 +1192,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://starcitizen.tools/images/thumb/6/64/Refinery_01_V2-Min.jpg/1200px-Refinery_01_V2-Min.jpg
 - Локальная копия: `atlas_22_refinery_deck.jpg` (прислал Лёша) [агент]
 
-![Палуба переработки](images/pv-037/atlas_22_refinery_deck.jpg)
+[Картинка у источника: Палуба переработки](https://starcitizen.tools/images/thumb/6/64/Refinery_01_V2-Min.jpg/1200px-Refinery_01_V2-Min.jpg)
 
 **23. Ангар QV Planet Services** — Вид помещения · Star Citizen Wiki.
 
@@ -1199,7 +1201,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/9/9e/Hangar_S_QV_Planet_Services.png
 - Локальная копия: `atlas_23_hangar_qv.jpg` (прислал Лёша) [агент]
 
-![Ангар QV Planet Services](images/pv-037/atlas_23_hangar_qv.jpg)
+[Картинка у источника: Ангар QV Planet Services](https://media.starcitizen.tools/9/9e/Hangar_S_QV_Planet_Services.png)
 
 **24. Levski · грузовые порты** — Внешний вид · Star Citizen Wiki.
 
@@ -1208,7 +1210,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/2/26/Levski_-_Large_cargo_ports.jpg
 - Локальная копия: `atlas_24_levski_cargo_ports.jpg` (прислал Лёша) [агент]
 
-![Levski · грузовые порты](images/pv-037/atlas_24_levski_cargo_ports.jpg)
+[Картинка у источника: Levski · грузовые порты](https://media.starcitizen.tools/2/26/Levski_-_Large_cargo_ports.jpg)
 
 ### 05 Вода: Сырьё в поясе
 
@@ -1221,7 +1223,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/thumb/8/8f/Stanton-crusader-yela-orbit-3.8.0.jpg/1200px-Stanton-crusader-yela-orbit-3.8.0.jpg.webp
 - Локальная копия: `atlas_25_yela_ring.jpg` (прислал Лёша) [агент]
 
-![Yela и кольцо](images/pv-037/atlas_25_yela_ring.jpg)
+[Картинка у источника: Yela и кольцо](https://media.starcitizen.tools/thumb/8/8f/Stanton-crusader-yela-orbit-3.8.0.jpg/1200px-Stanton-crusader-yela-orbit-3.8.0.jpg.webp)
 
 **26. Prospector у астероида** — Иллюстрация · Star Citizen Wiki.
 
@@ -1230,7 +1232,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/2/22/Prospector_-_Mining_in_space_1.png
 - Локальная копия: `atlas_26_prospector_asteroid.jpg` (прислал Лёша) [агент]
 
-![Prospector у астероида](images/pv-037/atlas_26_prospector_asteroid.jpg)
+[Картинка у источника: Prospector у астероида](https://media.starcitizen.tools/2/22/Prospector_-_Mining_in_space_1.png)
 
 ### 06 Перелёт: Ориентиры до разгона и после
 
@@ -1243,7 +1245,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://support.robertsspaceindustries.com/hc/article_attachments/32771597622295
 - Локальная копия: `atlas_qt_starmap_route_stanton.png` [агент]
 
-![Выбор маршрута](images/pv-037/atlas_qt_starmap_route_stanton.png)
+[Картинка у источника: Выбор маршрута](https://support.robertsspaceindustries.com/hc/article_attachments/32771597622295)
 
 **28. Квантовый перелёт** — Иллюстрация RSI.
 
@@ -1252,7 +1254,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://support.robertsspaceindustries.com/hc/article_attachments/360029138993/ScreenShot0057.jpg
 - Локальная копия: `atlas_qt_ship_toward_planet.jpg` [агент]
 
-![Квантовый перелёт](images/pv-037/atlas_qt_ship_toward_planet.jpg)
+[Картинка у источника: Квантовый перелёт](https://support.robertsspaceindustries.com/hc/article_attachments/360029138993/ScreenShot0057.jpg)
 
 ### 07 Риск: Риск на пути и на месте
 
@@ -1265,7 +1267,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/8/84/Star-citizen-rsi-mantis_6079451.jpg
 - Локальная копия: `atlas_29_rsi_mantis.jpg` (прислал Лёша) [агент]
 
-![RSI Mantis](images/pv-037/atlas_29_rsi_mantis.jpg)
+[Картинка у источника: RSI Mantis](https://media.starcitizen.tools/8/84/Star-citizen-rsi-mantis_6079451.jpg)
 
 **30. Сеть наблюдения · ST1-61** — Кадр · Star Citizen Wiki.
 
@@ -1274,7 +1276,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://cdn-wiki-files.citizenwiki.cn/3/38/Hurston-comm-array-3.3.7.png
 - Локальная копия: `atlas_30_comm_array_st1_61.jpg` (прислал Лёша) [агент]
 
-![Сеть наблюдения · ST1-61](images/pv-037/atlas_30_comm_array_st1_61.jpg)
+[Картинка у источника: Сеть наблюдения · ST1-61](https://cdn-wiki-files.citizenwiki.cn/3/38/Hurston-comm-array-3.3.7.png)
 
 **31. Бой у аванпоста** — Промоиллюстрация · CIG.
 
@@ -1283,7 +1285,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://robertsspaceindustries.com/i/9acaa71e925453dad4629b033e61087b4cfa8e85/resize%281000%2C563%2Ccover%2C2YRZBi4FZVHeeMKXByr5zw8B9uRycN1DUSfvjtsZPPatKf6SGHNT68cVH7uQxpqo3fC5zBWP44MhLhtRSz7qTbcdYj9YTeZeyWE%29/75/fight.webp
 - Локальная копия: `atlas_31_outpost_fight.jpg` (прислал Лёша) [агент]
 
-![Бой у аванпоста](images/pv-037/atlas_31_outpost_fight.jpg)
+[Картинка у источника: Бой у аванпоста](https://robertsspaceindustries.com/i/9acaa71e925453dad4629b033e61087b4cfa8e85/resize%281000%2C563%2Ccover%2C2YRZBi4FZVHeeMKXByr5zw8B9uRycN1DUSfvjtsZPPatKf6SGHNT68cVH7uQxpqo3fC5zBWP44MhLhtRSz7qTbcdYj9YTeZeyWE%29/75/fight.webp)
 
 **32. HDPC-Cassillo** — Внешний вид · Star Citizen Wiki.
 
@@ -1292,7 +1294,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/f/f5/HDPC-Cassillo%2C_Hurston.webp?version=0a26e31d4fd92616f0311d8f26955993
 - Локальная копия: `atlas_32_hdpc_cassillo.jpg` (прислал Лёша) [агент]
 
-![HDPC-Cassillo](images/pv-037/atlas_32_hdpc_cassillo.jpg)
+[Картинка у источника: HDPC-Cassillo](https://media.starcitizen.tools/f/f5/HDPC-Cassillo%2C_Hurston.webp?version=0a26e31d4fd92616f0311d8f26955993)
 
 ### 08 Проживание: Два разных возвращения
 
@@ -1305,7 +1307,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/3/3a/EZHab_Apartment_01.jpg
 - Локальная копия: `atlas_33_ezhab_apartment.jpg` (прислал Лёша) [агент]
 
-![Жильё EZ Hab](images/pv-037/atlas_33_ezhab_apartment.jpg)
+[Картинка у источника: Жильё EZ Hab](https://media.starcitizen.tools/3/3a/EZHab_Apartment_01.jpg)
 
 **34. Медотсек Cutlass Red** — Концепт-арт · Star Citizen Wiki.
 
@@ -1314,7 +1316,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://media.starcitizen.tools/e/e4/Medical_Bed_Reawaken_Concept.jpg
 - Локальная копия: `atlas_34_medbed_reawaken.jpg` (прислал Лёша) [агент]
 
-![Медотсек Cutlass Red](images/pv-037/atlas_34_medbed_reawaken.jpg)
+[Картинка у источника: Медотсек Cutlass Red](https://media.starcitizen.tools/e/e4/Medical_Bed_Reawaken_Concept.jpg)
 
 ### 09 Планета: Рельеф и земные ориентиры
 
@@ -1327,7 +1329,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://robertsspaceindustries.com/i/9c51ac746abc14d2bb9cb6c825c9084c6aa1752a/JLypLpqVPBaNxs8FRN3D3vuTrjntZTaECi8ToQLLZiEgiUjcwEzuY511JgyJBk2nwU4KBWPC3t64FJzEsV4pZ3115mS9rq7iVe8TNneBaYJuZxW4a4NLgPsxwt6MWT1SWQEcnu4vfSGyVmSCg6P2jCyLP17m8CM8whfsSazju8F3QSoXhkRoWW4jMF1hsBWani/0286adb3-d345-44f7-8202-442f40155275.png
 - Локальная копия: `atlas_35_microtech_forest.jpg` (прислал Лёша) [агент]
 
-![Лес microTech](images/pv-037/atlas_35_microtech_forest.jpg)
+[Картинка у источника: Лес microTech](https://robertsspaceindustries.com/i/9c51ac746abc14d2bb9cb6c825c9084c6aa1752a/JLypLpqVPBaNxs8FRN3D3vuTrjntZTaECi8ToQLLZiEgiUjcwEzuY511JgyJBk2nwU4KBWPC3t64FJzEsV4pZ3115mS9rq7iVe8TNneBaYJuZxW4a4NLgPsxwt6MWT1SWQEcnu4vfSGyVmSCg6P2jCyLP17m8CM8whfsSazju8F3QSoXhkRoWW4jMF1hsBWani/0286adb3-d345-44f7-8202-442f40155275.png)
 
 **36. Река microTech** — Кадр игрока · RSI.
 
@@ -1336,7 +1338,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - Файл картинки в атласе: https://robertsspaceindustries.com/i/99f413a1c32ee5ad1b9ef20a4da144d8871dbc98/resize%281464%2C1464%2Cinside%2CJLypLpqVPBaNxs8FRN3D3vuTrjntZTaECi8ToQLLZiEgiUjcwEzuY511JgyJBk2nwU4KBWPC3t64FJzEsV4pZ31167tywEc2UJqhpHzKELabYiKfMFKYN8KdFNccnJQCsLLpvRrHuE93ySLXiq3xbENqJWxFSHKCCVaLJ26VQQk9FjzfhbpGx4MqfysQemk4MU%29/e79a8a39-f754-4f44-9a7e-e954259d8957.jpg
 - Локальная копия: `atlas_36_microtech_river.jpg` (прислал Лёша) [агент]
 
-![Река microTech](images/pv-037/atlas_36_microtech_river.jpg)
+[Картинка у источника: Река microTech](https://robertsspaceindustries.com/i/99f413a1c32ee5ad1b9ef20a4da144d8871dbc98/resize%281464%2C1464%2Cinside%2CJLypLpqVPBaNxs8FRN3D3vuTrjntZTaECi8ToQLLZiEgiUjcwEzuY511JgyJBk2nwU4KBWPC3t64FJzEsV4pZ31167tywEc2UJqhpHzKELabYiKfMFKYN8KdFNccnJQCsLLpvRrHuE93ySLXiq3xbENqJWxFSHKCCVaLJ26VQQk9FjzfhbpGx4MqfysQemk4MU%29/e79a8a39-f754-4f44-9a7e-e954259d8957.jpg)
 
 ### Авторы и заметки в конце атласа
 

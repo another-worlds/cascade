@@ -111,7 +111,8 @@ options, the cost of each and your advice.
 3. Every change is a fact, detail comes from seeds, only touched detail is saved
    (ADR 0004).
 4. The passport schema is the contract between the tracks (ADR 0005).
-5. Use proven patterns and cite them in the ADR.
+5. Use proven patterns and cite them in the ADR. A new kind of thing starts from
+   samples: «Образцы» in [docs/tasks/README.md](docs/tasks/README.md).
 
 ## How we work
 

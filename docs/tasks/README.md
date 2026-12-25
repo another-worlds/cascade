@@ -41,8 +41,9 @@ the game writes "none" in parts 2, 3 and 6.
    [../decisions/](../decisions/README.md).
 6. **Practice.** Up to three reviews (ПВ-NNN) from
    [../research/](../research/README.md), each with one to three lines of its «what
-   we take». Whoever does the task reads these lines, not the whole review. An
-   example is inspiration, never a spec.
+   we take» and «what we do not take». Whoever does the task reads these lines, not
+   the whole review. An example is inspiration, never a spec. A new kind of thing
+   also names its samples: [Samples](#samples-образцы) below.
 7. **Done means.** What can be checked: the checks of `AGENTS.md`, the rule checks,
    and how Alex can check it (a page, a place on the route, what to try).
 8. **Do not touch.** Files, branches and hot spots that are out of scope.
@@ -73,7 +74,10 @@ You: … Alex: …
 - BODY-…, WORLD-… (why each applies). ADR ….
 
 ## Practice
-- ПВ-…: we take …
+- ПВ-…: we take … we do not take …
+- Main sample: <link, author>: we take … sizes, or steps and time: …
+- For details, two to four: <link, author>: we take …
+- We avoid: … Our own: …
 
 ## Done means
 - The checks of AGENTS.md and the rule checks pass.
@@ -85,6 +89,42 @@ You: … Alex: …
 ## If stuck
 - …
 ```
+
+## Samples (Образцы)
+
+Accepted by Alex on 2026-12-24 («Супер, тогда давай берем ее. Правила.»), in the
+wording of the art session. The text is kept in Russian as it was accepted.
+
+1. Новый вид вещи начинается с одного главного образца и двух-четырёх на детали.
+   Повторы и мелочи без разбора.
+2. О каждом одна фраза: что берём. У главного ещё размеры, а в игре и интерфейсе
+   шаги и время.
+3. Две строки в конце: чего избегаем и что тут своё. Если «своё» пусто, работу не
+   начинать.
+4. До вида известно, что человек здесь делает, откуда смотрит и что трогает.
+5. Черновик кладём рядом с главным образцом и пишем, чем он хуже. Потом показываем.
+
+**Point 4 is part 2 of the brief,** «The pillar and the scene»
+([How a brief is written](#how-a-brief-is-written)): write it there once, and add
+where the person looks from.
+
+**Where it is written:** the samples of a thing live in its brief, part 6; work that
+goes without a brief of its own writes them in its plan.
+[../references/](../references/README.md) lists only the examples an ADR leans on.
+Other people's pictures come only as a link with the author, never as a file.
+
+**Not proven yet:** the rule grew out of the work on the look. For gameplay and sound
+it has not been tried; whoever uses it there first writes in the pull request what
+helped and what did not.
+
+**Examples.** Alex called these «абсолютно крутейшие вещи». They are older than the
+rule, so they show the result and not every line of the form. They are not in `main`:
+the links lead to fixed commits of the working branches.
+
+- Three rooms of «Перевал»: [the sorting hall](https://github.com/another-worlds/cascade/blob/7a99569879d6222c63709044422fc0970707af3c/docs/plans/showcase/README.md?plain=1#L578), [the entrance](https://github.com/another-worlds/cascade/blob/7a99569879d6222c63709044422fc0970707af3c/docs/plans/showcase/README.md?plain=1#L649) and
+  [the canteen](https://github.com/another-worlds/cascade/blob/7a99569879d6222c63709044422fc0970707af3c/docs/plans/showcase/README.md?plain=1#L691). The canteen says what is taken from its samples.
+- The new city: [ПВ-050](https://github.com/another-worlds/cascade/blob/48d1a0f1fb8dd857cd4f2d5954ffc47f6a81dfdf/docs/research/2026-12-23-lorville-walking-path.md), our walk set beside Lorville's, with what we take, what
+  we do not take and where ours is worse.
 
 ## Handing work over
 
