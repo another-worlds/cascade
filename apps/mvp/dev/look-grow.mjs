@@ -135,7 +135,7 @@ function cityOf(name, place) {
     const set = TILES[kind];
     for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
       const [x, z] = world(a + .5, b + .5);
-      if (whose(x, z) !== i || rim(x, z) < 3400 * noise(x / 520 + 3, z / 520 + 5) ** 1.5 + 300 * h2(a >> 1, b >> 1) || (Math.abs(z) < 215 && x > -330 && x < 720) || (x > -330 && x < 0 && Math.abs(z) < 260) || bed(x, z) < BANK + 40 || hits(x, z, 26)) used[b * N + a] = 1;
+      if (whose(x, z) !== i || rim(x, z) < 3400 * noise(x / 520 + 3, z / 520 + 5) ** 1.5 + 300 * h2(a >> 1, b >> 1) || (Math.abs(z) < 215 && x > -330 && x < 720) || (x > -330 && x < 0 && Math.abs(z) < 260) || bed(x, z) < BANK + 20 || hits(x, z, 26)) used[b * N + a] = 1;
     }
     for (const [k, names, lo, hi] of set) for (let b = 0; b + k <= N; b += 1) for (let a = 0; a + k <= N; a += 1) {
       if (used[b * N + a]) continue;
@@ -148,9 +148,9 @@ function cityOf(name, place) {
       const free = rng() < .2, near = Math.min(...STOPS.map(([p, q]) => Math.hypot(p - x, q - z))), by = kind === 'works' ? (bed(x, z) < 900 ? HEAVY : bed(x, z) < 2200 ? MID : LIGHT) : kind === 'home' ? (near < 750 ? HIGH : near < 1500 ? EVEN : LOW) : names;
       const fit = names.filter((n) => free || k < 4 || by.includes(n)), pool = (fit.length ? fit : names).map((n) => { let d = 1e9; if (k >= 4) for (const t of tiles) if (t[1] === n) d = Math.min(d, Math.hypot(t[2] - x, t[3] - z)); return [d + 700 * rng(), n]; }).sort((a, b) => b[0] - a[0]);
       // Of those that fit, the one whose like stands farthest away.
-      const n0 = k >= 4 ? pool[0][1] : names[Math.floor(rng() * names.length)], close = kind === 'port' ? r < 760 : kind === 'works' && k <= 2 && bed(x, z) < 330 && r < 1900;
+      const n0 = k >= 4 ? pool[0][1] : names[Math.floor(rng() * names.length)], close = kind === 'port' ? r < 760 : kind === 'works' && k <= 2 && bed(x, z) < 330 && r < 1200;
       const kin = r > 4200 && /^(tank)_/.test(n0) ? 'tank_far' : r > 5600 && n0 === 'yard_a' ? 'yard_far' : r > 2600 && /^bit_[ab]$/.test(n0) && k === 1 ? n0.replace('bit', 'lot') : n0, n = close && /^(bit|lot)_/.test(kin) ? (rng() < .5 ? 'bit_near_a' : 'bit_near_b') : kin;
-      put(/^(deck|yard|tank|home|quay|mill|lot|w|h)_/.test(n) ? grow : sil, n, x, z, turn + Math.floor(rng() * 4) * (/^(home|mill|h)_/.test(n) ? Math.PI : Math.PI / 2), /^(deck|home|quay|h)_/.test(n) ? k * S / 300 : wide, (lo + (hi - lo) * (.45 * hill + .55 * rng())) * low);
+      put(/^(deck|yard|tank|home|quay|mill|lot|w|h)_/.test(n) ? grow : sil, n, x, z, turn + Math.floor(rng() * 4) * (/^(home|mill|h)_/.test(n) ? Math.PI : Math.PI / 2), /^(deck|home|quay|h)_/.test(n) ? k * S / 300 : wide, (lo + (hi - lo) * (.45 * hill + .55 * rng())) * low * (kind === 'home' && k === 4 ? (near < 750 ? 1.4 : near < 1500 ? 1 : .8) : 1));
       count[kind] = (count[kind] ?? 0) + 1; tiles.push([kind, n, x, z, k]);
     }
   }

@@ -195,10 +195,23 @@ def dressed(m, x0, z0, x1, z1, y0, y1, ta=(0, 0), tb=(0, 0), slit='x', mat='m_hu
 
 def masts(m, x, z, y, n, h):
     R = m.r
+    n, h = max(1, n // 2), h * .6
     for i in range(n):
         a, b, k = x + R.uniform(-14, 14), z + R.uniform(-10, 10), h * R.uniform(.45, 1)
         m.box((a - 1.6, y - 6, b - 1.6), (a + 1.6, y + k, b + 1.6), 'm_dark')
     m.box((x - 1, y + h, z - 1), (x + 1, y + h + 2, z + 1), 'm_dock')
+
+
+def roof(m, x0, z0, x1, z1, y, h, way, mat='m_pale'):
+    """A slanted head on a house: it climbs by h towards way; a cold line lies under its high edge."""
+    e = 6
+    Y = {'x+': (0, h, h, 0), 'x-': (h, 0, 0, h), 'z+': (0, 0, h, h), 'z-': (h, h, 0, 0)}[way]
+    c = ((x0, z0), (x1, z0), (x1, z1), (x0, z1))
+    m.hexa([(x, y - 2, z) for x, z in c], [(x, y + e + k, z) for (x, z), k in zip(c, Y)], mat)
+    q = {'x+': ((x1, z0), (x1, z1)), 'x-': ((x0, z0), (x0, z1)), 'z+': ((x0, z1), (x1, z1)), 'z-': ((x0, z0), (x1, z0))}[way]
+    (ax, az), (bx, bz) = q
+    n = {'x+': (1, 0), 'x-': (-1, 0), 'z+': (0, 1), 'z-': (0, -1)}[way]
+    m.box((min(ax, bx) + (0 if n[0] < 0 else -.6) - (.7 if n[0] < 0 else 0) + (3 if n[1] else 0), y + h * .55, min(az, bz) + (-.7 if n[1] < 0 else -.6 if n[1] else 3)), (max(ax, bx) + (.7 if n[0] > 0 else .6 if n[0] else -3), y + h * .55 + 5, max(az, bz) + (.7 if n[1] > 0 else .6 if n[1] else -3)), 'm_dock')
 
 
 def foot(m, r, y=34):
@@ -229,7 +242,8 @@ def houses():
     for y, h in ((250, 16), (430, 22), (590, 14)):
         m.box((-34, y, -14), (34, y + h, 14), 'm_dark', 2)
         m.box((-32, y + h * .4, -14.6), (32, y + h * .4 + 3, 14.6), 'm_winc')
-    masts(m, -58, 0, 760, 4, 60), masts(m, 62, 4, 640, 3, 44)
+    roof(m, -78, -30, -24, 28, 760, 62, 'x-'), roof(m, 24, -26, 76, 34, 640, 54, 'x+')
+    masts(m, -70, 0, 800, 2, 40)
     m.done()
     # Heavier on top than at the foot: the halls are upstairs, over the noise and the smog.
     m = Big('t_hammer', 133)
@@ -246,7 +260,7 @@ def houses():
     foot(m, (-110, -110, 110, 110), 40)
     for (z0, z1), h, s in (((-86, -40), 520, 0), ((-26, 20), 410, 22), ((34, 80), 290, -14)):
         dressed(m, -64 + s, z0, 64 + s, z1, 34, h, (0, 0), (0, 6), 'z')
-        masts(m, 40 + s, (z0 + z1) / 2, h, 2, 34)
+        roof(m, -64 + s, z0, 64 + s, z1 - 6, h, (84, 70, 56)[(z0 > -80) + (z0 > 0)], 'x+' if z0 != -26 else 'x-')
     m.done()
     # A wedge: its roof falls to the port, terraces under it.
     m = Big('t_wedge', 135)
@@ -264,13 +278,15 @@ def houses():
     for (w, d), h in zip(((62, 46), (44, 58), (50, 36), (30, 30)), (150, 110, 80, 50)):
         dressed(m, -w + q, -d, w + q, d, y, y + h, (2, 2), (2, 2), 'z' if h > 100 else 'x', bands=False)
         y, q = y + h, -q + 8
-    masts(m, 0, 0, y, 3, 34)
+    roof(m, 8 - q - 28, -28, 8 - q + 28, 28, y, 44, 'x+')
     m.done()
     # The low ones of the edge: long, four to a tile.
     m = Big('t_low', 137)
     foot(m, (-140, -120, 140, 120), 30)
     for x0, z0, x1, z1, h in ((-128, -104, -36, -52, 150), (-14, -108, 46, 12, 206), (64, -100, 126, -30, 118), (-124, -20, -44, 104, 176), (-10, 38, 124, 96, 132)):
         dressed(m, x0, z0, x1, z1, 26, h, (0, 0), (4, 4), 'x' if x1 - x0 < z1 - z0 else 'z', bands=False)
+        if h > 140:
+            roof(m, x0, z0, x1 - 4, z1 - 4, h, .5 * min(x1 - x0, 90), 'x+' if x0 < -20 else 'x-')
     m.done()
 
 
@@ -739,7 +755,7 @@ def h_pair():
             c = lambda t: x + k * t
             for t0, t1 in ((.1, .46), (.54, .92)):
                 pane(m, (c(t0) - 14, h * t0, z(t0)), (c(t0) + 14, h * t0, z(t0)), (c(t1) + 11, h * t1, z(t1)), (c(t1) - 11, h * t1, z(t1)), 'm_winw')
-        lid(m, (x + k - 6, h - 4, -8), (x + k + 6, h + 16, 8), 'm_dark')
+        roof(m, x + k - 15, -22, x + k + 15, 22, h, 30, 'x-' if x < 0 else 'x+', 'm_dark')
     for y in (54, 104, 150):
         m.box((-34, y, -8), (36, y + 9, 8), 'm_dark')
         m.box((-32, y + 3, 7.6), (34, y + 5, 8.4), 'm_lamp')

@@ -54,7 +54,7 @@ export function setLights(list = LIGHTS) {
 /** How the day looks: [the haze's height and its thickness, its own light, the sun's light in it, the sun, the sky]. */
 const DAYS = {
   // The sun stands where the game has it, behind a high smoke: the sky is cold, the smog is warm only towards the sun.
-  smoke: {high: 430, thick: 1 / 3000, sky: [.022, .033, .048], sun: [.15, .088, .042], air: [1 / 4200, 1 / 420], top: [.20, .28, .38, .92], key: .30, keyCol: [1, .80, .60], hemi: .75, hemiCol: [.62, .78, 1.0], under: [.24, .22, .22], env: .7},
+  smoke: {high: 430, thick: 1 / 3000, sky: [.014, .023, .035], sun: [.12, .064, .026], air: [1 / 4200, 1 / 420], top: [.20, .28, .38, .92], key: .30, keyCol: [1, .80, .60], hemi: .75, hemiCol: [.62, .78, 1.0], under: [.24, .22, .22], env: .7},
 };
 let day = DAYS.smoke, lights = null;
 export function light(view, t, eye) {

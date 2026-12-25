@@ -249,8 +249,8 @@ def head(m, a, b):
         m.box((x - 11, 1690, -297), (x + 11, 1693, -285), 'm_line')
     m.box((a + 10, 1868, -276), (b - 10, 1878, -240), 'm_pale')
     m.box((a + 14, 1866, -277), (b - 14, 1868, -262), 'm_dock')
-    m.mast(a + 114, 1950, 470, 130 if a < 1400 else 24, 9)
-    m.mast(b - 94, 1950, 500, 76 if a < 1400 else 20)
+    m.mast(a + 114, 1950, 470, 44 if a < 1400 else 24, 9)
+    m.mast(b - 94, 1950, 500, 34 if a < 1400 else 20)
 
 
 def bridges(m, runs):
