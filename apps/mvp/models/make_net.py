@@ -183,6 +183,10 @@ def slide(m, a, b, w, R):
         t = i / n
         p = [q + (s - q) * t for q, s in zip(a, b)]
         m.box((p[0] - w * .56, p[1] - w * .36, p[2] - 1.6), (p[0] + w * .56, p[1] + w * .36, p[2] + 1.6), 'm_dark')
+        if i % 2 and w > 22:
+            # A load on its way down: a carriage on the slide.
+            q = [u + (s - u) * (t + 13 / math.dist(a, b)) for u, s in zip(a, b)]
+            m.beam((p[0] + w * .12, p[1] + w * .3 + 7, p[2]), (q[0] + w * .12, q[1] + w * .3 + 7, q[2]), w * .5, 10, R.choice(('m_pale', 'm_steel', 'm_pale')))
         if i % 3 == 0 and p[1] - b[1] > 30:
             m.box((p[0] - 4, b[1] - 6, p[2] - 4), (p[0] + 4, p[1] - w * .25, p[2] + 4), 'm_dark')
 
@@ -236,6 +240,21 @@ def cascade():
             else:
                 stacks(m, x0 + 14, x1 - 14, -790, min(a[1], b[1]) - 40, y1, R, 22)
                 stacks(m, x0 + 14, x1 - 14, -1130, -880, y1, R, 8)
+    # The yard at the foot: lanes of boxes, ways between them, sheds at the ends; here the cargo goes on to the stores.
+    for i in range(27):
+        x = -452 + i * 39
+        z = 1130 + R.uniform(10, 40)
+        while z < 1480:
+            d, h = R.choice((14, 26, 26, 40)), R.choice((3, 6, 6, 9, 12))
+            if R.random() < .78:
+                m.box((x, -6, z), (x + 13, h, z + d), R.choice(('m_hull', 'm_steel', 'm_pale', 'm_dark')), 0)
+                if R.random() < .6:
+                    m.box((x + 14.5, -6, z), (x + 27, R.choice((3, 6, 9)), z + d), R.choice(('m_hull', 'm_steel', 'm_pale')), 0)
+            z += d + 4
+        if i % 3 == 0:
+            for q in (1200, 1310, 1420):
+                m.box((x - 5.5, -6, q - .5), (x - 4.5, 27, q + .5), 'm_dark')
+                m.box((x - 7, 27, q - 1.4), (x - 3, 28, q + 1.4), 'm_lamp')
     # The slides: from every deck to the one below, no two alike; the eye reads them as falling water.
     for (x, y, z), (X, Yb, Z), w in (((-196, 900, -330), (-150, 652, 60), 34), ((-150, 900, -334), (-104, 652, 40), 20), ((52, 900, -350), (96, 652, 74), 26), ((404, 881, -494), (430, 625, -120), 24),
                                      ((-330, 640, 170), (-390, 402, 470), 24), ((10, 652, 244), (-34, 414, 600), 36), ((52, 652, 238), (12, 414, 580), 20), ((452, 625, 38), (420, 388, 410), 28),

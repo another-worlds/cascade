@@ -83,7 +83,10 @@ export function traffic(group, n = 26, port = [1410, 1795, -95]) {
 
   const pos = new Float32Array(all * 6), col = new Float32Array(all * 6), g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const m = new THREE.Points(g, new THREE.PointsMaterial({size: 3.4, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false}));
+  // A light is a soft round spot, not a square.
+  const n0 = 32, px = new Uint8Array(n0 * n0 * 4); for (let j = 0; j < n0; j++) for (let i = 0; i < n0; i++) { const r = Math.hypot(i - 15.5, j - 15.5) / 15.5, o = (j * n0 + i) * 4; px[o] = px[o + 1] = px[o + 2] = 255; px[o + 3] = 255 * Math.max(0, 1 - r) ** 1.4; }
+  const soft = new THREE.DataTexture(px, n0, n0); soft.magFilter = soft.minFilter = THREE.LinearFilter; soft.needsUpdate = true;
+  const m = new THREE.Points(g, new THREE.PointsMaterial({size: 6, sizeAttenuation: false, vertexColors: true, map: soft, fog: false, transparent: true, depthWrite: false}));
   m.name = 'look:far-lights'; m.frustumCulled = false; m.userData.noCast = true; m.userData.keep = true; group.add(m);
   return (t) => {
     for (let i = 0; i < n; i++) {

@@ -69,13 +69,13 @@ export function buildRelief(group) {
   mesh('mass:relief', geometry(pos, mat, idx), group);
 
   // The bank: benches of 35 m with a road on each, ends poured out round.
-  const P = [[-1, 0]], B = 4, slag = id('m_slag'), lamp = id('m_lamp'), wp = [], wm = [], wi = [];
-  for (let b = 0; b < B; b++) { const y1 = (b + 1) / B, run = HALF - W.top / 2, at = (y) => -(W.top / 2 + run * (1 - y)); P.push([at(y1 - .04) - 9, y1], [at(y1) + 7, y1]); }
+  const P = [[-1, 0]], STEPS = [.24, .58, .80, 1], B = 4, slag = id('m_slag'), lamp = id('m_lamp'), wp = [], wm = [], wi = [];
+  for (let b = 0; b < B; b++) { const y1 = STEPS[b], run = HALF - W.top / 2, at = (y) => -(W.top / 2 + run * (1 - y)); P.push([at(y1 - .04) - 9, y1], [at(y1) + 7, y1]); }
   const prof = [[-HALF, -.05], ...P.slice(1).map(([a, y]) => [a, y]), ...P.slice(1).map(([a, y]) => [-a, y]).reverse(), [HALF, -.05]];
   for (const L of WALLS) {
     const base = wp.length / 3, n = L.length;
     L.forEach(([x, z], i) => {
-      const a = L[Math.max(0, i - 1)], b = L[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, end = Math.min(i, n - 1 - i) * 45, k = ease(clamp(end / 420 + .04)), g = ground(x, z);
+      const a = L[Math.max(0, i - 1)], b = L[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, end = Math.min(i, n - 1 - i) * 45, k = ease(clamp(end / 420 + .04)) * (.74 + .42 * noise(i / 11, 5)), g = ground(x, z);
       prof.forEach(([u, y], q) => { const v = u * (.35 + .65 * k) * (1 + (y < 1 ? .22 : .05) * (noise(i / 3, q * 3.1) - .5)), X = x + nx * v, Z = z + nz * v, top = y * W.high * k * (1 + .16 * (noise(i / 9 + 4, 1) - .5)) - (y > 0 && y < 1 ? 13 * crest(i / 2.3 + q * .7, q * 1.7) : 0); wp.push(X, 20 - drop(X, Z) + (y < 0 ? Math.min(ground(X, Z), g) - 25 : g + top), Z); wm.push(slag); });
     });
     const m = prof.length;

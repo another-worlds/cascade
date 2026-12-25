@@ -123,6 +123,11 @@ vec3 massLamps(vec2 p, vec2 w, float id) {
       float layer = 1.0 + (0.30 * (a - 0.5) * (1.0 - smoothstep(8.0, 26.0, wide)) + 0.26 * (b - 0.5) * (1.0 - smoothstep(3.5, 10.0, wide))) * (slag ? 0.35 : 1.0);
       // Gullies run down the face: dark in them.
       vec3 stone = uMassCol[mk] * layer * (0.55 + 0.60 * massNoise(vec2(vMassP.x + vMassP.z, vMassP.y * 0.22) / 52.0) + 0.25 * massNoise(vec2(vMassP.x - vMassP.z, vMassP.y * 0.3) / 17.0));
+      if (slag) {
+        // Slag is poured down in tongues, each load its own shade; the newest are the palest.
+        float run = vMassP.x * 0.6 + vMassP.z * 0.8, tongue = massNoise(vec2(run / 34.0, vMassP.y / 90.0)), grit = massNoise(vec2(run / 6.0, vMassP.y / 21.0));
+        stone = uMassCol[mk] * (0.45 + 0.75 * tongue + 0.35 * grit) * mix(vec3(1.0), vec3(1.25, 1.12, 0.98), smoothstep(0.62, 0.85, massNoise(vMassP.xz / 210.0)));
+      }
       vec3 dust = uMassCol[mk] * (slag ? vec3(1.05) : vec3(1.12, 1.02, 0.90)) * (0.70 + 0.5 * massNoise(vMassP.xz / 150.0));
       // Inside the city what is level is paved: dark slabs, stained, with roads between the quarters.
       float town = slag ? 0.0 : 1.0 - smoothstep(8200.0, 11800.0, length(vMassP.xz) + 1800.0 * massNoise(vMassP.xz / 1300.0));
@@ -140,6 +145,14 @@ vec3 massLamps(vec2 p, vec2 w, float id) {
   ${depth && HEARTHS ? `{
     // Fire is never even: a white heart, an orange skin. A dock's wall is lit from its ceiling (the decks stand every 58 m).
     if (mk == ${NAMES.indexOf('m_fire')}) { float n = massNoise(vMassP.xy / 5.0 + vMassP.zz / 7.0) * 0.7 + 0.3 * massNoise(vMassP.zy / 1.7); totalEmissiveRadiance *= mix(vec3(0.35, 0.16, 0.10), vec3(1.6, 2.6, 3.4), n * n); }
+    // A lit wall is a wall of rooms, not a pane as big as a house: frames every 3.4 m, floors every 4.2 m, some rooms dark.
+    if (uHeFine > 0.5 && (mk == ${NAMES.indexOf('m_lamp')} || mk == ${NAMES.indexOf('m_mouth')} || mk == ${NAMES.indexOf('m_cold')})) {
+      vec3 gn = abs(normalize(cross(dFdx(vMassP), dFdy(vMassP))));
+      vec2 p = gn.y > 0.7 ? vMassP.xz : vec2(gn.x > gn.z ? vMassP.z : vMassP.x, vMassP.y), q = p / vec2(3.4, 4.2), w = fwidth(q) + 1e-4, f = abs(fract(q) - 0.5);
+      vec2 pane = clamp((vec2(0.36, 0.30) - f) / w + 0.5, 0.0, 1.0);
+      float room = 0.25 + 1.0 * massHash(floor(q) + vMassId * 77.0), near = 0.10 + pane.x * pane.y * room;
+      totalEmissiveRadiance *= mix(near, 0.42, smoothstep(0.35, 1.1, max(w.x, w.y))) * (mk == ${NAMES.indexOf('m_mouth')} ? 0.4 : 1.0);
+    }
     if (mk == ${NAMES.indexOf('m_winc')} || mk == ${NAMES.indexOf('m_winw')}) {
       bool cold = mk == ${NAMES.indexOf('m_winc')};
       vec3 gn = abs(normalize(cross(dFdx(vMassP), dFdy(vMassP))));
@@ -158,7 +171,12 @@ vec3 massLamps(vec2 p, vec2 w, float id) {
       // Whole quarters are brighter than others, and no street is lit evenly.
       vec2 p = vMassP.xz;
       float n = massNoise(p / 260.0 + 3.0), m = massNoise(p / 31.0);
-      totalEmissiveRadiance *= (0.12 + 1.1 * n * n) * (0.35 + 1.3 * m * m);
+      if (uHeFine > 0.5) {
+        // Pools of light under the lamps of a street, one every 26 m.
+        vec2 q = (fract(p / 26.0) - 0.5) * 26.0;
+        float far = smoothstep(6.0, 16.0, max(fwidth(p.x), fwidth(p.y)));
+        totalEmissiveRadiance *= (0.12 + 1.1 * n * n) * mix(0.10 + 2.1 * exp(-dot(q, q) / 46.0) * step(0.25, massHash(floor(p / 26.0))), 0.42, far);
+      } else totalEmissiveRadiance *= (0.12 + 1.1 * n * n) * (0.35 + 1.3 * m * m);
       // The streets of the furnaces burn, those of the light works hardly glow.
       if (mk == ${NAMES.indexOf('m_strw')}) { float w = texture2D(uHeMap, p / 24000.0 + 0.5).r * 2.0; totalEmissiveRadiance *= 0.1 + 0.9 * w * w; }
     }
