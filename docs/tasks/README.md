@@ -10,6 +10,7 @@ short note marked «закрыто».
 | Brief | For | Status |
 | --- | --- | --- |
 | [2026-12-20-mvp-specs-review.md](2026-12-20-mvp-specs-review.md) | Codex (Astra): Claude's review of the MVP specification set (#115, #116), Alex's rulings of 20 Dec and what to detail in briefs 02–13 (Russian) | open, 2026-12-20 |
+| [2026-12-26-schemes-night-handover.md](2026-12-26-schemes-night-handover.md) | handover of the session of schemes: signatures of «Вол», two seats in a cab, dispatchers and command posts; what is done, what is next, Alex's words (Russian) | open, 2026-12-26 |
 | [2026-12-15-claude-takeover.md](2026-12-15-claude-takeover.md) | Claude: take over the project, roll back Codex's work, greybox stage А (Russian) | **closed**, 2026-12-22; a short note |
 
 ## How a brief is written
