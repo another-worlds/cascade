@@ -27,6 +27,9 @@ export function shape() {
   S.wells = [[3.13, .99, .2], [3.79, -.99, .26], [3.13, -.33, .15], [5.11, 1.32, .16], [6.43, -.33, .18], [7.09, .99, .27], [7.09, -.99, .2], [3.79, .33, .22]]; S.glass = [5.11, 0, .8, .27];
   S.balls = [[29.1, -.9, .09], [29.5, .7, .06], [29.9, -.2, .11], [30.1, 1.1, .05], [30.6, -1.2, .07], [30.8, .4, .1], [31.2, -.5, .05], [31.5, 1.0, .08], [31.9, -1.1, .1], [31.9, .1, .06], [29.3, 1.4, .05], [30.3, -.7, .05]];
   S.hulls = [[34.2, .2], [38.4, .6], [43.2, 1]]; S.parts = [35.5, 40.4, 44.6]; S.wellsOfPower = [[54.6, .7], [54.6, -.7], [56.2, 0], [57.8, .7], [57.8, -.7]];
+  // the floor between the bazaar and the piers: every place of a shuttle has its own road for carts, all meet in one cross road. [y0, y1, x0, x1, half width]
+  S.roads = [[9.62, 9.62, -1.19, 1.19, .0225], ...[.95, .35, -.35, -.95].flatMap((p) => [-1, 1].map((e) => [9.64, 11.32, p + e * .17, p + e * .17, .01])), ...[-.13, .13].map((x) => [8.93, 9.6, x, x, .0125]), ...[-1.205, 1.205].map((x) => [7.95, 11.4, x, x, .02])];
+  S.yards = [['склад пирсов', 9.24, .72, .1, .42], ['спасатели', 9.24, -.98, .08, .23], ['стоянка тележек', 9.24, -.5, .11, .29], ['весы', 8.86, 0, .07, .2]];
   return S;
 }
 if (typeof process !== 'undefined' && process.argv?.[1]?.endsWith('shape.mjs') && process.argv[2]) (await import('node:fs')).writeFileSync(process.argv[2], JSON.stringify(shape(), (k, v) => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v));
