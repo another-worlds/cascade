@@ -16,6 +16,7 @@ real demand; he has not read this page. Nothing is built in the game. The brief 
 | [rudny-people.md](rudny-people.md) | twenty people of the mine for the model of the world: work, need, debt, one decision each; who owes whom |
 | [rudny-yard.md](rudny-yard.md) | the yard above it, from the first version: the headframe, the command module, the people in the picture, the tag no. 11 |
 | [arms.md](arms.md) | the rifle «Попутчик» as a model: nine parts that move, the sight, the armoury of the post «Кордон» |
+| [rudny-fixed.md](rudny-fixed.md) | what does not change in «Рудный-7» while its look is made anew: the cave, the shaft, the streets, in metres of the game; [rudny-plan.json](rudny-plan.json) is the same for a script |
 | [marks.md](marks.md) | marks by danger and need, screens that work, the modules by X-ray and taken apart |
 | [method.md](method.md) | how the «Обоз» was made, step by step, for a session that was not there: the silhouette, what is worth its triangles, the budget, the check before showing |
 | [form.md](form.md) | what makes a thing science fiction: eight marks, the test by a black shape, the quality one can play in and what a browser carries, what stands far away |

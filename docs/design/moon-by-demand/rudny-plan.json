@@ -1,0 +1,140 @@
+{
+ "name": "Рудный-7",
+ "axes": "x east, y up, z south, metres of the game",
+ "fixed": {
+  "cave": {
+   "x": [
+    -50.0,
+    100.0
+   ],
+   "z": -48.0,
+   "wide": 46.0,
+   "high": 34.0,
+   "floor": -48.4,
+   "crown": -14.4,
+   "sections": [
+    {
+     "x": -50.0,
+     "half_width": 12.11,
+     "floor": -43.7,
+     "roof": -21.05
+    },
+    {
+     "x": -40.0,
+     "half_width": 16.08,
+     "floor": -46.12,
+     "roof": -20.02
+    },
+    {
+     "x": -30.0,
+     "half_width": 19.53,
+     "floor": -47.05,
+     "roof": -17.4
+    },
+    {
+     "x": -20.0,
+     "half_width": 22.53,
+     "floor": -47.78,
+     "roof": -15.52
+    },
+    {
+     "x": -10.0,
+     "half_width": 23.0,
+     "floor": -48.83,
+     "roof": -14.46
+    },
+    {
+     "x": 0.0,
+     "half_width": 23.0,
+     "floor": -48.4,
+     "roof": -15.55
+    },
+    {
+     "x": 10.0,
+     "half_width": 23.0,
+     "floor": -47.97,
+     "roof": -15.63
+    },
+    {
+     "x": 20.0,
+     "half_width": 23.0,
+     "floor": -48.84,
+     "roof": -15.85
+    },
+    {
+     "x": 30.0,
+     "half_width": 23.0,
+     "floor": -48.39,
+     "roof": -14.66
+    },
+    {
+     "x": 40.0,
+     "half_width": 23.0,
+     "floor": -47.97,
+     "roof": -14.99
+    },
+    {
+     "x": 50.0,
+     "half_width": 23.0,
+     "floor": -48.84,
+     "roof": -15.22
+    },
+    {
+     "x": 60.0,
+     "half_width": 23.0,
+     "floor": -42.95,
+     "roof": -16.1
+    },
+    {
+     "x": 70.0,
+     "half_width": 22.53,
+     "floor": -37.27,
+     "roof": -15.56
+    },
+    {
+     "x": 80.0,
+     "half_width": 19.53,
+     "floor": -37.56,
+     "roof": -16.95
+    },
+    {
+     "x": 90.0,
+     "half_width": 16.08,
+     "floor": -41.79,
+     "roof": -18.58
+    },
+    {
+     "x": 100.0,
+     "half_width": 12.11,
+     "floor": -43.72,
+     "roof": -21.88
+    }
+   ]
+  },
+  "shaft": {
+   "x": 8.0,
+   "z": -48.0,
+   "round": 5.8,
+   "stops": [
+    -30.6,
+    -120,
+    -138,
+    -178,
+    -232
+   ],
+   "first_stop": "the hall of the cage, street B"
+  },
+  "streets": {
+   "A": -23.6,
+   "B": -30.6,
+   "C": -37.6
+  },
+  "between_streets": 7.0,
+  "hole": {
+   "x": 74.0,
+   "z": -48.0,
+   "radius": 9.0
+  },
+  "yard": "walls, docks, headframe, module, tanks and the road stay by mvp-places.json and mvp-region-places.json"
+ }
+}
