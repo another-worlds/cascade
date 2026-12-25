@@ -13,6 +13,7 @@ Status: index, 2026-12-20. Working material behind the reviews: research notes, 
 | [weapon-craft/](weapon-craft/README.md) | Research notes behind ПВ-022 (making weapons) and ПВ-023 (the look of the workshop) |
 | [critique-2026-12-16/](critique-2026-12-16/README.md) | The critique of three slices of 16 December (ПВ-024): Alex's comments, critiques per slice, web research, wave 5 assignments, the report on screenshots. Screenshots stay in the Claude project folder |
 | [ox/](ox/README.md) | Notes behind the drawing of the hauler «Вол» and ПВ-080 to ПВ-082: limits, the count, the sheets, the blind trial |
+| [pereval/](pereval/README.md) | The count behind the dispatcher of «Перевал»: how many crews make a queue, what the district feels |
 | [rifle/](rifle/README.md) | The count behind the drawing of the automatic rifle «Попутчик» |
 | [pv-039/](pv-039/README.md) | Research notes behind ПВ-039 (the MVP professions in Star Citizen's live format) |
 | [merge-slices/](merge-slices/README.md) | Research notes behind ПВ-029 (merging three slices) |
