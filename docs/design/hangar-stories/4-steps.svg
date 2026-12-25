@@ -33,7 +33,7 @@
 <text x="964" y="274" font-size="18.5" fill="#1d2329" font-weight="700">4. Обходишь борт с фонарём</text>
 <text x="964" y="295" font-size="15.5" fill="#6b7178">НЕ НАСТУПАТЬ: смотришь на решётку сбоку, ногу на неё не ставишь</text>
 <circle cx="947" cy="314" r="7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
-<text x="964" y="320" font-size="18.5" fill="#1d2329" font-weight="700">5. Пишешь мелом «посмотреть», 0,1 кг</text>
+<text x="964" y="320" font-size="18.5" fill="#1d2329" font-weight="700">5. Пишешь карандашом «посмотреть», 0,1 кг</text>
 <text x="964" y="341" font-size="15.5" fill="#6b7178">ДВ·Л6: пишешь у шестой рамы: по адресу завтра найдёшь место сразу</text>
 <circle cx="947" cy="360" r="7" fill="#c77700" stroke="none" stroke-width="1.5"/>
 <text x="964" y="366" font-size="18.5" fill="#1d2329" font-weight="700">6. Чайник и лавка, 1 кг</text>
@@ -87,7 +87,7 @@
 <text x="71" y="817" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">У3</text>
 <text x="110" y="816" font-size="25" fill="#1d2329" font-weight="700">3. Вентилятор левого борта</text>
 <text x="1752" y="816" font-size="25" fill="#1d2329" font-weight="700" text-anchor="end">6:54</text>
-<text x="110" y="844" font-size="18" fill="#6b7178">Ты, наутро после «Домой»: твоя пометка мелом: под решёткой сажа</text>
+<text x="110" y="844" font-size="18" fill="#6b7178">Ты, наутро после «Домой»: твоя пометка на борту: под решёткой сажа</text>
 <rect x="110" y="860" width="368.4" height="32" rx="4" fill="#c77700" stroke="none" stroke-width="1.5"/>
 <text x="294.7" y="883" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">1</text>
 <rect x="481.4" y="860" width="86.3" height="32" rx="4" fill="#b98a4a" stroke="none" stroke-width="1.5"/>
