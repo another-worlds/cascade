@@ -14,8 +14,9 @@ export const P = {
   room: {w: 19, l: 31, h: 12.5},
   // Three streets along the slit, each at its own height.
   streets: {rooms: {y: -84, v: 17, a: 1.3}, giants: {y: -384, v: 3, a: 0.1}, cargo: {y: -752, v: 8, a: 0.8}},
-  lifts: {x: [480, 1530, 2520], deck: [260, 88, 18], tower: [15, 30], ends: 141, v: 4, a: 0.2, block: 2000, blocks: 24, shift: {v: 1, a: 0.1}, own: 12000},
-  bow: {x: [-60, 260], y: [-392, -312], gate: [140, 72], leaf_s: 90},
+  lifts: {x: [620, 1620, 2570], deck: [260, 88, 18], tower: [15, 30], ends: 141, v: 4, a: 0.2, block: 2000, blocks: 24, shift: {v: 1, a: 0.1}, own: 12000},
+  // The lock at the bow stands aside: the lane of the north wall stays free for the rooms, its south side is sunk into the wall.
+  bow: {x: [-60, 250], y: [-392, -312], z: [-44, 100], gate: [136, 72], leaf_s: 90, bridge: {x: 262, y: -404}},
   // Cells: the opening along the wall and up, the depth, one step of height.
   cells: {
     S: {open: [21, 12.5], deep: 34, step: 16, per: 3},
@@ -23,7 +24,7 @@ export const P = {
     L: {open: [132, 34], deep: 84, step: 44, per: 2},
     XL: {open: [264, 62], deep: 134, step: 80, per: 1},
   },
-  own: {mast: 25, side: -1, y: -530, hall: [146, 58, 30], neck: 44, gates: [3, 2, 0.6], chamber: 35, open: [33, 13.5], gallery: {x: 74, w: 3}, window: [12, 1.4]},
+  own: {mast: 25, side: -1, y: -530, hall: [146, 58, 30], neck: 44, gates: [3, 2, 0.6], chamber: 35, open: [21, 13.5], people: -20, lounge: [42, 54], window: [12, 1.4]},
   fleet: {people: 820000, per: 200, M: 260, L: 24, XL: 6, day: 0.2, peak: 0.1, L_h: 2, XL_h: 0.25},
 };
 
@@ -42,15 +43,17 @@ for (const side of [-1, 1]) for (let x = P.mast.first; x < P.slit.x[1] - 32; x +
 export function column({side, x}) {
   const out = [], {S, M} = P.cells, k = Math.round((x - P.mast.first) / P.mast.pitch), own = P.own;
   const deepAt = (y) => { let d = 12; while (d < 140 && [-40, 0, 40].every((q) => [y + 10, y - 26].every((h) => rock(x + q, h, side * (P.slit.half + d)) > 14))) d += 2; return d - 2; };
+  // Under the lock the south wall has no way for a room: the plant of air and power stands there.
+  const end = side > 0 && x < P.bow.x[1] + 34 ? P.bow.y[1] + 6 : P.slit.y[0] + 24;
   let y = P.streets.rooms.y - 14, n = 0;
-  while (y - S.step > P.slit.y[0] + 24) {
+  while (y - S.step > end) {
     const crosses = [P.streets.giants.y, P.streets.cargo.y].find((s) => y > s - 16 && y - S.step < s + 16);
     if (crosses) { y = crosses - 16; continue; }
     if (x === own.mast && side === own.side && y > own.y && y - 34 < own.y + 30 && y - 34 < own.y) { out.push({kind: 'own', y: own.y, h: 34}); y = own.y - 4; continue; }
     const d = deepAt(y - 8);
     // Halls to work in: where it is quiet, under the bed of the rift, every tenth step. Medium ships: where the rock is deep enough for them.
-    if (y < P.rift.bed - 34 && y > P.streets.cargo.y + 60 && (n + k * 2 + (side > 0 ? 3 : 0)) % 10 === 0) { out.push({kind: 'hall', y: y - 34, h: 34}); y -= 34; n++; continue; }
-    if (d >= M.deep && (n * 3 + k + (side > 0 ? 2 : 0)) % 17 < 3) { out.push({kind: 'M', y: y - M.step, h: M.step}); y -= M.step; n++; continue; }
+    if (y < P.rift.bed - 34 && y > P.streets.cargo.y + 60 && (n + k * 2 + (side > 0 ? 3 : 0)) % 11 === 0) { out.push({kind: 'hall', y: y - 34, h: 34}); y -= 34; n++; continue; }
+    if (d >= M.deep && (n * 3 + k + (side > 0 ? 2 : 0)) % 19 < 2) { out.push({kind: 'M', y: y - M.step, h: M.step}); y -= M.step; n++; continue; }
     if (d >= S.deep) out.push({kind: 'S', y: y - S.step, h: S.step}); else out.push({kind: 'gate', y: y - S.step, h: S.step});
     y -= S.step; n++;
   }

@@ -56,17 +56,23 @@ const g = days(() => giants(), p95), h = [0, 1, 2].map((k) => p95(days(() => gia
 say('Щ6', p95(g) <= 1800 && Math.max(...h) <= 3600, `от носовых ворот до ячейки 95 % до ${min(p95(g))}; без одного лифта до ${min(Math.max(...h))}`);
 
 // ----- ways as boxes across the slit: who may be where; a meeting needs a node
-const H = P.slit.half, L = P.lanes;
+const H = P.slit.half, L = P.lanes, B = P.bow, X = P.slit.x, Y = [-1040, -84], lane = (s) => (s < 0 ? [-H, -H + L.side] : [H - L.side, H]);
+// name, x, y, z of the box that its bodies fill
 const ways = [
-  ['комнаты вверх и вниз', 'корабль', [H - L.side, H], [-1040, -84], 'мачта'], ['улица комнат', 'корабль', [H - L.side, H], [-92, -76], 'вдоль'],
-  ['дорога гигантов', 'корабль', [0, H], [-392, -376], 'вдоль'], ['большой лифт', 'корабль', [0, L.middle / 2], [-1040, -80], 'лифт'],
-  ['груз: тыловые шахты', 'груз', [H + 49 - 12 + 200, H + 212], [-1060, -20], 'тыл'], ['груз: нижняя улица', 'груз', [H, H + 8], [-756, -748], 'в стене'],
-  ['люди: лифты в глухом пролёте', 'люди', [H, H + 12], [-1040, -20], 'в стене'], ['люди: галерея', 'люди', [H, H + 4], [-534, -526], 'в стене']];
-const NODES = [['комнаты вверх и вниз', 'улица комнат', 'У2 стрелка мачты'], ['комнаты вверх и вниз', 'дорога гигантов', 'У3 переезд'], ['большой лифт', 'дорога гигантов', 'У4 пересадка гиганта'], ['груз: нижняя улица', 'люди: лифты в глухом пролёте', 'У6 тыл под полом'], ['люди: лифты в глухом пролёте', 'люди: галерея', 'У7 площадка соседей']];
-const over = (p, q) => p[0] < q[1] && q[0] < p[1], meet = [];
-for (let i = 0; i < ways.length; i++) for (let j = i + 1; j < ways.length; j++) if (over(ways[i][2], ways[j][2]) && over(ways[i][3], ways[j][3])) meet.push([ways[i][0], ways[j][0]]);
-const bare = meet.filter(([p, q]) => !NODES.some((n) => n.includes(p) && n.includes(q)));
-say('Щ7', !bare.length, `встреч ${meet.length}, у каждой узел${bare.length ? `; без узла: ${bare.map((x) => x.join(' × ')).join(', ')}` : ''}`);
+  ['комнаты, северная стена', X, Y, lane(-1)], ['комнаты, южная стена', [B.x[1], X[1]], Y, lane(1)], ['комнаты, южная стена над шлюзом', [X[0], B.x[1]], [B.y[1] + 6, -84], lane(1)],
+  ['улица комнат, север', X, [-92, -76], lane(-1)], ['улица комнат, юг', X, [-92, -76], lane(1)],
+  ['носовой шлюз', B.x, B.y, B.z], ['дорога гигантов', [B.x[1], X[1]], [-392, -330], [-64, 64]],
+  ...P.lifts.x.map((x, i) => [`большой лифт ${i + 1}`, [x - 157, x + 157], Y, [-H + 4, H - 4]]),
+  ['груз: тыловые шахты', X, [-1060, -20], [-H - 212, -H - 200]], ['груз: нижняя улица', X, [-756, -748], [-H - 8, -H]],
+  ['люди: лифты в глухом пролёте', [P.own.people - 16, P.own.people + 16], [-1040, -20], [-H - 12, -H]], ['люди: галерея', X, [-534, -526], [-H - 4, -H]]];
+const NODES = [['комнаты, северная', 'улица комнат, север', 'У2 стрелка мачты'], ['комнаты, южная', 'улица комнат, юг', 'У2'], ['комнаты,', 'дорога гигантов', 'У3 переезд'], ['большой лифт', 'дорога гигантов', 'У4 пересадка гиганта'], ['носовой шлюз', 'дорога гигантов', 'У5'], ['улица комнат', 'большой лифт', 'У2: платформа лифта не поднимается выше −110'],
+  ['груз: нижняя улица', 'люди', 'У6 тыл под полом'], ['люди: лифты', 'люди: галерея', 'У7 площадка соседей']];
+const over = (p, q) => p[0] < q[1] - 0.5 && q[0] < p[1] - 0.5, meet = [];
+for (let i = 0; i < ways.length; i++) for (let j = i + 1; j < ways.length; j++) if ([1, 2, 3].every((k) => over(ways[i][k], ways[j][k]))) meet.push([ways[i][0], ways[j][0]]);
+// The lanes of the rooms end where a great lift stands: there are no masts.
+const real = meet.filter(([p, q]) => !(p.startsWith('комнаты,') && q.startsWith('большой лифт') && masts.every((m) => P.lifts.x.every((x) => Math.abs(m.x - x) >= 157 + 32))));
+const bare = real.filter(([p, q]) => !NODES.some(([a, b]) => (p.startsWith(a) && q.startsWith(b)) || (q.startsWith(a) && p.startsWith(b))));
+say('Щ7', !bare.length, `встреч ${real.length}, у каждой узел${bare.length ? `; без узла: ${bare.map((x) => x.join(' × ')).join(', ')}` : ''}`);
 
 let thin = 1e9, where = '';
 const probe = (n, x, y, z) => { const r = rock(x, y, z); if (r < thin) { thin = r; where = n; } };
@@ -79,7 +85,9 @@ const eyes = []; for (const m of masts) { const x = m.x + P.mast.pitch / 2 + (m.
 let near = 1e9; for (const [s, x, y] of eyes) if (s < 0) for (const [t, u, w] of eyes) if (t > 0) { const d = Math.hypot(x - u, y - w), sight = Math.atan2(d, 2 * H) * 180 / Math.PI; if (Math.hypot(d, 2 * H) < 400) near = Math.min(near, sight); }
 say('Щ9', near >= 9, `ближайшее чужое окно в стороне на ${near.toFixed(0)}° от прямого взгляда (узкое окно видит ±8° вбок от своей оси, вниз и вверх сколько угодно)`);
 
-const need = {S, M: F.M, L: F.L, XL: F.XL}, full = Object.entries(need).map(([k, n]) => [k, n, count[k] ?? 0, n / (count[k] ?? 0)]);
-say('Щ10', full.every((x) => x[3] <= 0.9), full.map(([k, n, c, r]) => `${k} ${n} из ${c} (${Math.round(r * 100)} %)`).join(', '));
+// A small ship may stand on a great place (the rule of the city's hangars): a spare L takes two medium ships, a spare XL four.
+const spare = Math.max(0, count.L - Math.ceil(F.L / 0.9)) * 2 + Math.max(0, count.XL - Math.ceil(F.XL / 0.9)) * 4, have = {...count, M: count.M + spare};
+const need = {S, M: F.M, L: F.L, XL: F.XL}, full = Object.entries(need).map(([k, n]) => [k, n, have[k] ?? 0, n / (have[k] ?? 0)]);
+say('Щ10', full.every((x) => x[3] <= 0.9), full.map(([k, n, c, r]) => `${k} ${n} из ${c} (${Math.round(r * 100)} %)`).join(', ') + `; ${spare} мест M стоят в больших ячейках`);
 console.log(out.join('\n')); console.log(`мачт ${masts.length}, больших залов как у Лёши ${count.hall}, сквозных проёмов к расколу ${count.gate ?? 0}`);
 process.exitCode = out.some((x) => x.startsWith('НЕТ')) ? 1 : 0;
