@@ -2,7 +2,7 @@
 
     blender -b --factory-startup -P make_post17.py -- OUT_DIR TRUCK_DIR VIEW [--fast]
 
-VIEW: meso, door, mend, cab, box, night, stages; with the ore train: train, joint, plan; with the long one in the lay-by: haul, home, table.
+VIEW: meso, door, mend, cab, box, night, stages; with the ore train: train, joint, plan; with the long one in the lay-by: haul, home, table, bridge.
 x is across the road, y along it to «Рудный-7», z up, metres.
 Stage 1: before the standard. 2: the war, standard modules. 3: peace, trade. 4: now. Only a look: no game file reads it.
 """
@@ -18,6 +18,7 @@ from mathutils import Matrix, Vector, noise
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import body  # noqa: E402
 import parts as K  # noqa: E402
 import people as men  # noqa: E402
 import soil  # noqa: E402
@@ -33,8 +34,9 @@ ARG = sys.argv[sys.argv.index('--') + 1:]
 OUT, TRUCK, VIEW = ARG[0], ARG[1], ARG[2]
 FAST = '--fast' in ARG
 NIGHT = VIEW == 'night'
-LONG = VIEW in ('haul', 'home', 'table')
+LONG = VIEW in ('haul', 'home', 'table', 'bridge')
 K.INK[0] = os.path.join(TRUCK, 'ink') if os.path.exists(os.path.join(TRUCK, 'ink')) else ''
+body.FILE[0] = os.path.join(TRUCK, 'body.npz') if os.path.exists(os.path.join(TRUCK, 'body.npz')) else ''
 R = random.Random(5)
 E4 = Matrix.Identity(4)
 T_ = Matrix.Translation
@@ -550,7 +552,7 @@ def lamp(kind, F, power, color, angle=2.0, size=.05):
         d.spot_size, d.spot_blend = angle, .6
     o = bpy.data.objects.new('l', d)
     o.matrix_world = F
-    o.visible_camera = False
+    o.visible_camera = o.visible_glossy = False
     bpy.context.collection.objects.link(o)
 
 
@@ -1115,9 +1117,7 @@ def stones(rect, height, n, far):
 # ---- together
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-if VIEW == 'box':
-    K.SOFT[0] = .0025
-near = {'meso': (14, 126), 'door': (30, 84), 'mend': (30, 84), 'cab': (4, 84), 'box': (18, 34), 'night': (78, 150), 'stages': (22, 90), 'train': (10, 96), 'joint': (34, 76), 'plan': (26, 78), 'haul': (24, 80), 'home': (52, 80), 'table': (50, 64)}[VIEW]
+near = {'meso': (14, 126), 'door': (30, 84), 'mend': (30, 84), 'cab': (4, 84), 'box': (18, 34), 'night': (78, 150), 'stages': (22, 90), 'train': (10, 96), 'joint': (34, 76), 'plan': (26, 78), 'haul': (24, 80), 'home': (52, 80), 'table': (50, 64), 'bridge': (50, 76)}[VIEW]
 TRAIN = VIEW in ('train', 'joint', 'plan')
 road(-60, 240, near)
 if VIEW != 'plan':      # the drawing of the train shows the train and its lane
@@ -1153,22 +1153,25 @@ if LONG:
         stage(0)
         men.own_hands(LONG_AT @ move(haul.SEAT[0], haul.SEAT[1], haul.FLOOR) @ spin(-math.pi / 2), 1.955 - haul.FLOOR)
 K.pour()
+K.settle()
 stage(0)      # what the truck carries to the mine: food and water
 for i, (x, y) in enumerate(() if VIEW == 'plan' or LONG else ((-.68, -.1), (.68, -.1), (-.68, -1.45), (.68, -1.45))):
     crate(move(HALF + POCKET_W / 2 + .05 + x, 42.6 + y, 1.42), 1.22, 1.22, 1.16, ('grey', 'white', 'white', 'ochre')[i], i == 2)
 K.pour()
+K.settle()
 for kind, F_, power, colour, size in K.LIGHTS:
-    lamp(kind, F_, power * {'night': 1.4, 'home': 2.2, 'table': 2.2, 'haul': 4.0}.get(VIEW, 1), colour, size=size)
+    lamp(kind, F_, power * {'night': 1.4, 'home': 2.2, 'table': 2.2, 'bridge': 2.2, 'haul': 4.0}.get(VIEW, 1), colour, size=size)
 STOP = move(HALF + POCKET_W / 2 + .05, 42.6, 0)
 if VIEW != 'plan' and not LONG:
     truck(STOP)
     ox.marks(STOP)
     K.pour()
+    K.settle()
 if VIEW in ('cab', 'night') and not TRAIN:
     truck(move(-HALF / 2, 150 if VIEW != 'night' else 206, 0) @ spin(math.pi))
 
-span = {'meso': (-30, 34, 8, 104), 'door': (-14, 30, 28, 84), 'mend': (-14, 30, 28, 84), 'cab': (-26, 32, -4, 92), 'box': (-22, 14, 14, 36), 'night': (-22, 24, 76, 150), 'stages': (-12, 26, 28, 84), 'train': (-30, 34, 4, 104), 'joint': (-16, 30, 28, 84), 'plan': (-12, 14, 14, 92), 'haul': (-24, 34, 12, 88), 'home': (-20, 34, 40, 96), 'table': (-14, 34, 40, 80)}[VIEW]
-YARD = {'meso': (8.64, 24.8, 36, 82.08, .034), 'door': (8.64, 21.6, 43.2, 70.08, .021), 'mend': (8.64, 21.6, 43.2, 75.04, .022), 'cab': (8.64, 24.8, 36, 82.08, .06), 'box': (-14.08, -8.32, 20.8, 27.2, .014), 'stages': (8.64, 24.8, 36, 82.08, .06), 'train': (8.64, 24.8, 36, 82.08, .05), 'joint': (8.64, 24.8, 36, 82.08, .06), 'haul': (8.64, 24.8, 36, 82.08, .026), 'home': (8.64, 24.8, 36, 82.08, .06), 'table': (8.64, 24.8, 36, 82.08, .03)}.get(VIEW)
+span = {'meso': (-30, 34, 8, 104), 'door': (-14, 30, 28, 84), 'mend': (-14, 30, 28, 84), 'cab': (-26, 32, -4, 92), 'box': (-22, 14, 14, 36), 'night': (-22, 24, 76, 150), 'stages': (-12, 26, 28, 84), 'train': (-30, 34, 4, 104), 'joint': (-16, 30, 28, 84), 'plan': (-12, 14, 14, 92), 'haul': (-24, 34, 12, 88), 'home': (-20, 34, 40, 96), 'table': (-14, 34, 40, 80), 'bridge': (-20, 34, 48, 110)}[VIEW]
+YARD = {'meso': (8.64, 24.8, 36, 82.08, .034), 'door': (8.64, 21.6, 43.2, 70.08, .021), 'mend': (8.64, 21.6, 43.2, 75.04, .022), 'cab': (8.64, 24.8, 36, 82.08, .06), 'box': (-14.08, -8.32, 20.8, 27.2, .014), 'stages': (8.64, 24.8, 36, 82.08, .06), 'train': (8.64, 24.8, 36, 82.08, .05), 'joint': (8.64, 24.8, 36, 82.08, .06), 'haul': (8.64, 24.8, 36, 82.08, .026), 'home': (8.64, 24.8, 36, 82.08, .06), 'table': (8.64, 24.8, 36, 82.08, .03), 'bridge': (8.64, 24.8, 36, 82.08, .06)}.get(VIEW)
 if YARD:
     if FAST:
         YARD = (*YARD[:4], YARD[4] * 1.5)
@@ -1187,7 +1190,7 @@ if VIEW not in ('stages', 'plan'):
 
 sun = bpy.data.lights.new('sun', 'SUN')
 sun.energy, sun.angle, sun.color = 4.6 if not NIGHT else 0, .0093, (1, .965, .92)
-az, el = {'meso': (112, 17), 'door': (108, 18), 'mend': (128, 19), 'cab': (72, 17), 'box': (150, 30), 'night': (0, 20), 'stages': (118, 42), 'train': (128, 20), 'joint': (116, 25), 'plan': (100, 44), 'haul': (-24, 21), 'home': (100, 22), 'table': (100, 20)}[VIEW]
+az, el = {'meso': (112, 17), 'door': (108, 18), 'mend': (128, 19), 'cab': (72, 17), 'box': (150, 30), 'night': (0, 20), 'stages': (118, 42), 'train': (128, 20), 'joint': (116, 25), 'plan': (100, 44), 'haul': (-24, 21), 'home': (100, 22), 'table': (100, 20), 'bridge': (62, 17)}[VIEW]
 az, el = math.radians(az), math.radians(el)
 so = bpy.data.objects.new('sun', sun)
 so.matrix_world = Vector((-math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el))).to_track_quat('Z', 'Y').to_matrix().to_4x4()
@@ -1244,6 +1247,7 @@ eye, look, fov, ex = {
     'haul': ((12.5, 65.6, 1.70), (6.5, 58.9, 2.25), 62, .8),
     'home': ((6.18, 54.36, 2.52), (6.99, 56.6, 2.02), 80, .55),
     'table': ((6.76, 55.86, 2.50), (7.98, 55.80, 2.12), 84, .45),
+    'bridge': ((6.82, 58.57, 2.74), (6.77, 60.0, 2.08), 92, .55),
 }[VIEW]
 cam.angle, cam.clip_start, cam.clip_end = math.radians(fov), .03, 300000
 co.matrix_world = move(*eye) @ (Vector(look) - Vector(eye)).to_track_quat('-Z', 'Y').to_matrix().to_4x4()
@@ -1265,7 +1269,7 @@ if VIEW in ('stages', 'plan'):
 FAR = {'meso': dict(port=(-7, .1), ship=(1.5, 4.6), planet=(-9, 13, 5.0)), 'door': dict(port=(-22, -.2), ship=(-25.5, 6.0), planet=None), 'mend': dict(port=(12, .2), ship=(19, 4.8), planet=(9, 24, 11)),
        'cab': dict(port=(-7, 0), ship=(-2.5, 4.6), planet=(-11, 15, 6)), 'train': dict(port=(-19, .1), ship=(-12, 4.4), planet=(-21, 15, 6)), 'joint': dict(port=(-25, 0), ship=(4, 11), planet=None),
        'night': dict(port=(-8, 0), ship=(-1.5, 4.4), planet=(-9.5, 14, 6)), 'haul': dict(port=(16.5, .1), ship=(23.5, 5.2), planet=(17.5, 14, 6.5)), 'home': dict(port=(-14, 0), ship=(-10, 4), planet=(-15, 15, 6)),
-       'table': dict(port=(-14, 0), ship=(-9, 4), planet=None)}.get(VIEW)
+       'table': dict(port=(-14, 0), ship=(-9, 4), planet=None), 'bridge': dict(port=(-9, 0), ship=(-4, 4.4), planet=(12, 15, 7))}.get(VIEW)
 if FAR:
     far.glows()
     g = Vector(look) - Vector(eye)
@@ -1286,6 +1290,7 @@ if FAR:
     far.ship(G)
     far.plume(G)
     K.pour()
+    K.settle()
     far.stars(eye)
     if FAR['planet']:      # a poster's freedom: see far.py
         t, wide, up = FAR['planet']

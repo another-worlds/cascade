@@ -1,6 +1,8 @@
-"""Hard-surface parts for the drafts of the Moon: plates with seams, joints with machinery in them, worn edges.
+"""Hard-surface parts for the drafts of the Moon: rounded edges, crowned shells, real fasteners. All of it is form: no picture and no
+noise lies on a surface, a colour is one clean colour (Alex, 25 December: «Подними качество и полигоны. Текстуры наоборот убери»).
 
 Everything of one surface goes into one mesh. A frame F is a 4x4 matrix; a wall's frame has x along it, y up it, z out of it.
+DETAIL says for whom it is built: 2 for whoever stands beside it, 1 for thirty metres, 0 for the horizon. The same script gives all three.
 """
 import math
 import random
@@ -41,6 +43,7 @@ SURF = {
     'metal': ('#5c6166', .42, .5, .5, .0), 'padding': ('#a39a88', .78, .0, .0, .0), 'padding2': ('#3d4348', .72, .0, .3, .0), 'board': ('#34383b', .42, .1, .6, .0), 'enamel': ('#cfcabd', .22, .0, .3, .0),
     'broth': ('#a8521a', .12, .0, .0, .0), 'leaf': ('#4c7a35', .55, .0, .0, .0), 'quilt': ('#3d4a50', .95, .0, .0, .0), 'sheet': ('#aca595', .95, .0, .0, .0), 'curtain': ('#4a5a50', .95, .0, .0, .0),
     'face': ('#8d6852', .52, .0, .0, .0), 'hair': ('#231a14', .85, .0, .0, .0), 'overall': ('#46525c', .92, .0, .0, .0), 'knit': ('#43201a', .97, .0, .0, .0), 'vest': ('#5c6350', .85, .0, .0, .0),
+    'lip': ('#8a5248', .42, .0, .0, .0), 'nail': ('#b08a78', .30, .0, .0, .0), 'strap': ('#23282c', .80, .0, .0, .0), 'eyeball': ('#d8d2c8', .12, .0, .0, .0), 'iris': ('#4a3a26', .25, .0, .0, .0),
     'hv': ('#c25a18', .55, .0, .0, .3), 'red_paint': ('#a82a1a', .40, .0, .6, .2), 'water': ('#4f9fc4', .15, .0, .0, .0), 'murk': ('#7a6a48', .25, .0, .0, .0), 'lane': ('#bdb8a8', .85, .0, .0, .9), 'lane_y': ('#b98a22', .85, .0, .0, .9),
 }
 GLOW = {'warm': ('#ffc58a', 9), 'cold': ('#cfe4ff', 9), 'amber': ('#ff7a18', 5), 'red': ('#ff2a18', 4), 'green': ('#54ff9a', 3), 'cyan': ('#58d8ff', 3.2), 'inside': ('#ffb878', 2.2), 'ember': ('#ff4a14', 1.3), 'slat': ('#ffd9a8', 7), 'plasma': ('#7fd4ff', 26), 'port': ('#ffe2b8', 6), 'sign': ('#fff0d8', 2.6), 'way': ('#8fe0a8', .55), 'melt': ('#ffa21c', 3.2), 'hot1': ('#ff6a08', .95), 'hot2': ('#f23c04', .46), 'hot3': ('#c82003', .19), 'hot4': ('#7a1002', .07)}
@@ -67,6 +70,14 @@ def material(name):
         l.new(g.outputs['BSDF'], x.inputs[2])
         l.new(x.outputs['Shader'], n['Material Output'].inputs['Surface'])
         return m
+    if name == 'cornea':     # clear, only its shine is seen
+        a, g, x, w = n.new('ShaderNodeBsdfTransparent'), n.new('ShaderNodeBsdfGlossy'), n.new('ShaderNodeMixShader'), n.new('ShaderNodeFresnel')
+        g.inputs['Roughness'].default_value, w.inputs['IOR'].default_value = .02, 1.38
+        l.new(w.outputs['Fac'], x.inputs['Fac'])
+        l.new(a.outputs['BSDF'], x.inputs[1])
+        l.new(g.outputs['BSDF'], x.inputs[2])
+        l.new(x.outputs['Shader'], n['Material Output'].inputs['Surface'])
+        return m
     if name == 'steam':
         a, g, x = n.new('ShaderNodeBsdfTransparent'), n.new('ShaderNodeEmission'), n.new('ShaderNodeMixShader')
         g.inputs['Color'].default_value, g.inputs['Strength'].default_value, x.inputs['Fac'].default_value = (1, .92, .82, 1), .35, .10
@@ -80,113 +91,22 @@ def material(name):
         b.inputs['Emission Color'].default_value = (*hexa(c), 1)
         b.inputs['Emission Strength'].default_value = p
         return m
-    c, rough, metal, wear, dust = SURF[name]
-    b.inputs['Metallic'].default_value = metal
-    geo = n.new('ShaderNodeNewGeometry')
-    big, fine = n.new('ShaderNodeTexNoise'), n.new('ShaderNodeTexNoise')
-    big.inputs['Scale'].default_value, big.inputs['Detail'].default_value = 1.3, 8
-    fine.inputs['Scale'].default_value, fine.inputs['Detail'].default_value = 14, 8
-    for q in (big, fine):
-        l.new(geo.outputs['Position'], q.inputs['Vector'])
-
-    def mix(f, a, bb):
-        x = n.new('ShaderNodeMix')
-        x.data_type = 'RGBA'
-        l.new(f, x.inputs['Factor'])
-        for i, v in ((6, a), (7, bb)):
-            if isinstance(v, tuple):
-                x.inputs[i].default_value = (*v, 1)
-            else:
-                l.new(v, x.inputs[i])
-        return x.outputs[2]
-
-    def ramp(v, a, bb, lo=0.0, hi=1.0):
-        x = n.new('ShaderNodeMapRange')
-        for i, q in zip(('From Min', 'From Max', 'To Min', 'To Max'), (a, bb, lo, hi)):
-            x.inputs[i].default_value = q
-        l.new(v, x.inputs['Value'])
-        return x.outputs['Result']
-
-    def math_(op, a, bb):
-        x = n.new('ShaderNodeMath')
-        x.operation, x.use_clamp = op, True
-        for i, v in enumerate((a, bb)):
-            if isinstance(v, (int, float)):
-                x.inputs[i].default_value = v
-            else:
-                l.new(v, x.inputs[i])
-        return x.outputs['Value']
-
-    base = hexa(c)
-    own = n.new('ShaderNodeAttribute')
-    own.attribute_name = 'own'
-    col = mix(own.outputs['Fac'], tuple(v * .82 for v in base), tuple(min(1, v * 1.10) for v in base))
-    col = mix(ramp(big.outputs['Fac'], .35, .75, 0, .35), col, tuple(v * .55 for v in base))
-    ro = ramp(fine.outputs['Fac'], .3, .7, max(.05, rough - .10), min(1, rough + .14))
-    bevel = n.new('ShaderNodeBevel')
-    bevel.samples = 4
-    bevel.inputs['Radius'].default_value = SOFT[0]
-    l.new(bevel.outputs['Normal'], b.inputs['Normal'])
-    if wear:
-        dot = n.new('ShaderNodeVectorMath')
-        dot.operation = 'DOT_PRODUCT'
-        l.new(bevel.outputs['Normal'], dot.inputs[0])
-        l.new(geo.outputs['Normal'], dot.inputs[1])
-        edge = ramp(dot.outputs['Value'], .995, .90)
-        chips = math_('MULTIPLY', math_('MULTIPLY', edge, ramp(fine.outputs['Fac'], .46, .60)), wear)
-        col = mix(chips, col, (.20, .19, .18))
-    if wear >= .7 and name not in ('dark',):
-        # Paint gone in patches, down to the primer and the metal; dirt that has settled in the seams.
-        patch = n.new('ShaderNodeTexNoise')
-        patch.inputs['Scale'].default_value, patch.inputs['Detail'].default_value, patch.inputs['Roughness'].default_value = 2.6, 12, .68
-        l.new(geo.outputs['Position'], patch.inputs['Vector'])
-        lost = ramp(patch.outputs['Fac'], .655 - .03 * wear, .672 - .03 * wear)
-        col = mix(math_('MULTIPLY', lost, .85), col, (.115, .085, .060))
-        core = ramp(patch.outputs['Fac'], .690 - .03 * wear, .700 - .03 * wear)
-        col = mix(math_('MULTIPLY', core, .9), col, (.10, .10, .10))
-        ao = n.new('ShaderNodeAmbientOcclusion')
-        ao.samples = 4
-        ao.inputs['Distance'].default_value = .09
-        seam = math_('MULTIPLY', ramp(ao.outputs['AO'], .97, .55), ramp(big.outputs['Fac'], .28, .58, .25, 1.0))
-        col = mix(math_('MULTIPLY', seam, .85), col, (.040, .036, .031))
-    if name == 'slab':
-        # Where the wheels run the dust is swept off and the slab is polished dark; it gathers along the edges and in the middle.
-        at_ = n.new('ShaderNodeSeparateXYZ')
-        l.new(geo.outputs['Position'], at_.inputs[0])
-
-        def m2(op, a, bb):
-            x = n.new('ShaderNodeMath')
-            x.operation = op
-            for i, v in enumerate((a, bb)):
-                if isinstance(v, (int, float)):
-                    x.inputs[i].default_value = v
-                elif v is not None:
-                    l.new(v, x.inputs[i])
-            return x.outputs['Value']
-        a = m2('ABSOLUTE', at_.outputs['X'], None)
-        q = m2('ABSOLUTE', m2('SUBTRACT', m2('ABSOLUTE', m2('SUBTRACT', a, 2.47), None), .98), None)
-        q = m2('ADD', q, m2('MULTIPLY', m2('SUBTRACT', big.outputs['Fac'], .5), .55))
-        free = ramp(q, .16, .60)
-        wide = n.new('ShaderNodeTexNoise')
-        wide.inputs['Scale'].default_value, wide.inputs['Detail'].default_value = .55, 9
-        l.new(geo.outputs['Position'], wide.inputs['Vector'])
-        lay = math_('MULTIPLY', free, ramp(wide.outputs['Fac'], .30, .62, .25, 1.0))
-        col = mix(ramp(q, .30, .02, 0, .6), col, (.040, .040, .041))
-        col = mix(lay, col, (.165, .160, .150))
-        ro = math_('ADD', ro, math_('MULTIPLY', lay, .3))
-    if dust:
-        up = n.new('ShaderNodeSeparateXYZ')
-        l.new(geo.outputs['Normal'], up.inputs[0])
-        at = n.new('ShaderNodeSeparateXYZ')
-        l.new(geo.outputs['Position'], at.inputs[0])
-        lie = math_('MULTIPLY', ramp(up.outputs['Z'], .4, .95), ramp(big.outputs['Fac'], .38, .62))
-        low = math_('MULTIPLY', ramp(at.outputs['Z'], 1.5, .05), ramp(fine.outputs['Fac'], .34, .62))
-        k = math_('MULTIPLY', lie if name in ('slab', 'glassy') else math_('ADD', lie, low), dust if name != 'slab' else .0)
-        col = mix(k, col, (.150, .146, .136))
-        ro = math_('ADD', ro, math_('MULTIPLY', k, .4))
-    l.new(col, b.inputs['Base Color'])
-    l.new(ro, b.inputs['Roughness'])
+    c, rough, metal, _, _ = SURF[name]
+    b.inputs['Base Color'].default_value = (*hexa(c), 1)
+    b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value = rough, metal
+    if name in PAINT:        # a coat of lacquer over the paint
+        b.inputs['Coat Weight'].default_value, b.inputs['Coat Roughness'].default_value = .30, .16
+    elif name in CLOTH:      # threads that stand up catch the light at the edge
+        b.inputs['Sheen Weight'].default_value, b.inputs['Sheen Roughness'].default_value = .35, .45
+    elif name in FLESH:
+        b.inputs['Subsurface Weight'].default_value, b.inputs['Subsurface Radius'].default_value, b.inputs['Subsurface Scale'].default_value = .22, (1.0, .32, .18), .010
+        b.inputs['Coat Weight'].default_value, b.inputs['Coat Roughness'].default_value = .12, .38
     return m
+
+
+PAINT = {'white', 'grey', 'slate', 'ochre', 'army', 'army2', 'rust', 'hull', 'red_paint', 'enamel', 'board'}
+CLOTH = {'cloth', 'fabric', 'fabric2', 'padding', 'padding2', 'quilt', 'sheet', 'curtain', 'overall', 'knit', 'vest', 'strap'}
+FLESH = {'face', 'lip', 'nail'}
 
 
 # ---- one heap of corners for each surface
@@ -220,18 +140,8 @@ def _ink(name, lit):
         b.inputs['Emission Strength'].default_value = lit
         b.inputs['Roughness'].default_value = .42
         return m
-    # Paint: rubbed off in specks, thinner where the hands and the dust have been.
-    b.inputs['Roughness'].default_value = .55
-    g, q, r, k = n.new('ShaderNodeNewGeometry'), n.new('ShaderNodeTexNoise'), n.new('ShaderNodeMapRange'), n.new('ShaderNodeMath')
-    q.inputs['Scale'].default_value, q.inputs['Detail'].default_value, q.inputs['Roughness'].default_value = 9, 12, .72
-    l.new(g.outputs['Position'], q.inputs['Vector'])
-    for i, v in (('From Min', .64), ('From Max', .60), ('To Min', .05), ('To Max', .95)):
-        r.inputs[i].default_value = v
-    l.new(q.outputs['Fac'], r.inputs['Value'])
-    k.operation = 'MULTIPLY'
-    l.new(t.outputs['Alpha'], k.inputs[0])
-    l.new(r.outputs['Result'], k.inputs[1])
-    l.new(k.outputs['Value'], b.inputs['Alpha'])
+    b.inputs['Roughness'].default_value = .42
+    l.new(t.outputs['Alpha'], b.inputs['Alpha'])
     return m
 
 
@@ -252,7 +162,8 @@ def sheet(name, F, w=None, h=None, lit=0.0):
     me.materials.append(_ink(name, lit))
     o = bpy.data.objects.new('ink', me)
     o.matrix_world = F
-    o.visible_shadow = False       # or the dirt in the seams takes it for a wall
+    o.visible_shadow = False
+    o['ink'] = 1
     bpy.context.collection.objects.link(o)
     return o
 
@@ -273,7 +184,7 @@ def display(name, F, w=None, lit=1.5, frame_=.014):
     sheet('scr_' + name, F @ move(0, 0, .0062), a, b, lit)
 
 
-SOFT = [.012]     # how round an edge looks, metres; less when the eye is close
+DETAIL = [2]
 
 HEAP = {}
 LIGHTS = []      # lamps that belong to a thing: kind, frame, power, colour, size; the scene lights them
@@ -281,8 +192,13 @@ STAGE = [0]      # which stage of the base is being built now
 TAKEN = {}       # by stage, for the drawing
 
 
+CLIP = [None]    # for the opened drawings: tells of the middle of a face whether it is drawn
+
+
 def put(m, V, faces, F=None, smooth=False, own=None):
     V = np.asarray(V, float)
+    if CLIP[0]:
+        faces = [f for f in faces if CLIP[0](V[list(f)].mean(0))]
     if F is not None:
         a = np.array(F)
         V = V @ a[:3, :3].T + a[:3, 3]
@@ -326,10 +242,66 @@ def _template():
 SG, BOXF = _template()
 
 
+def _round_template(n):
+    """A block whose edges are quarter rounds: for each corner a patch of (n + 1)^2 points, given as the corner's sign and a direction."""
+    sg = [(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
+    key, S, D, F = {}, [], [], []
+
+    def at(s, i, j):
+        """The point (i, j) of the corner's patch: i from x to y, j up to z."""
+        a, b = i / n * math.pi / 2, j / n * math.pi / 2
+        d = (math.cos(a) * math.cos(b), math.sin(a) * math.cos(b), math.sin(b))
+        k = (s, i if j < n else 0, j)
+        if k not in key:
+            key[k] = len(S)
+            S.append(s)
+            D.append(tuple(p * q for p, q in zip(s, d)))
+        return key[k]
+
+    def face(q, s):
+        F.append(tuple(q) if s > 0 else tuple(q[::-1]))
+    for s in sg:
+        o = s[0] * s[1] * s[2]
+        for i in range(n):
+            for j in range(n):
+                q = [at(s, i, j), at(s, i + 1, j), at(s, i + 1, j + 1), at(s, i, j + 1)]
+                q = [v for k, v in enumerate(q) if v not in q[:k]]
+                face(q, o)
+    for x in (-1, 1):         # edges along z, then along y, then along x
+        for y in (-1, 1):
+            for i in range(n):
+                face([at((x, y, -1), i, 0), at((x, y, -1), i + 1, 0), at((x, y, 1), i + 1, 0), at((x, y, 1), i, 0)], x * y)
+    for x in (-1, 1):
+        for z in (-1, 1):
+            for j in range(n):
+                face([at((x, -1, z), 0, j), at((x, 1, z), 0, j), at((x, 1, z), 0, j + 1), at((x, -1, z), 0, j + 1)], x * z)
+    for y in (-1, 1):
+        for z in (-1, 1):
+            for j in range(n):
+                face([at((1, y, z), n, j), at((-1, y, z), n, j), at((-1, y, z), n, j + 1), at((1, y, z), n, j + 1)], y * z)
+    for x in (-1, 1):         # the six flats
+        face([at((x, -1, -1), 0, 0), at((x, 1, -1), 0, 0), at((x, 1, 1), 0, 0), at((x, -1, 1), 0, 0)], x)
+    for y in (-1, 1):
+        face([at((1, y, -1), n, 0), at((-1, y, -1), n, 0), at((-1, y, 1), n, 0), at((1, y, 1), n, 0)], y)
+    for z in (-1, 1):
+        face([at((-1, -1, z), 0, n), at((1, -1, z), 0, n), at((1, 1, z), 0, n), at((-1, 1, z), 0, n)], z)
+    return np.array(S, float), np.array(D), F
+
+
+ROUND = {}
+
+
 def box(m, size, F, c=.012, own=None):
-    """A block round the frame's origin with cut edges."""
+    """A block round the frame's origin with rounded edges."""
     h = np.array(size) / 2
     c = min(c, h.min() * .8)
+    if DETAIL[0] > 1 and c > .0006:
+        n = 2 if max(size) < .05 else 3 if c < .03 else 5
+        if n not in ROUND:
+            ROUND[n] = _round_template(n)
+        sg, d, f = ROUND[n]
+        put(m, sg * (h - c) + d * c, f, F, True, own)
+        return
     V = np.repeat(SG * h, 3, 0)
     for a in range(3):
         for b in range(3):
@@ -342,21 +314,122 @@ def slab(m, x0, x1, y0, y1, z0, z1, F, c=.012, own=None):
     box(m, (x1 - x0, y1 - y0, z1 - z0), F @ move((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), c, own)
 
 
-def prism(m, P, z0, z1, F, smooth=False):
-    """A flat outline pulled from z0 to z1."""
+def ccw(P):
     n = len(P)
-    area = sum(P[i][0] * P[(i + 1) % n][1] - P[(i + 1) % n][0] * P[i][1] for i in range(n))
-    if area < 0:
-        P = P[::-1]
+    a = sum(P[i][0] * P[(i + 1) % n][1] - P[(i + 1) % n][0] * P[i][1] for i in range(n)) / 2
+    return ([tuple(p) for p in P] if a > 0 else [tuple(p) for p in P[::-1]]), abs(a)
+
+
+def fillet(P, r, n=4, d=0.0):
+    """An outline (against the clock) drawn in by d, its corners rounded by r. For one P the number of points does not depend on r and d."""
+    k = len(P)
+    out = []
+    Q = inset(P, d) if d else P
+    for i in range(k):
+        a, b, c = Vector(P[i - 1]), Vector(P[i]), Vector(P[(i + 1) % k])
+        u, v = (b - a), (c - b)
+        if u.length < 1e-7 or v.length < 1e-7:
+            continue
+        lu, lv = u.length, v.length
+        u, v = u / lu, v / lv
+        t = math.atan2(u.x * v.y - u.y * v.x, u.dot(v))
+        q = Vector(Q[i])
+        if abs(t) < .42:                 # it is a point of a curve already
+            out.append(tuple(q))
+            continue
+        e = min(r * abs(math.tan(t / 2)), .46 * lu, .46 * lv)
+        R_ = e / abs(math.tan(t / 2))
+        R_ = max(1e-5, R_ - d if t > 0 else R_ + d)
+        e = R_ * abs(math.tan(t / 2))
+        p0 = q - u * e
+        s = 1 if t > 0 else -1
+        o = p0 + Vector((-u.y, u.x)) * R_ * s
+        for j in range(n + 1):
+            w = t * j / n
+            z = p0 - o
+            out.append((o.x + z.x * math.cos(w) - z.y * math.sin(w), o.y + z.x * math.sin(w) + z.y * math.cos(w)))
+    return out
+
+
+def stack(m, rings, F, bottom=True, top=True):
+    """Rings of the same number of points, one over the other: walls between them, caps at the ends."""
+    n = len(rings[0])
+    V = [v for g in rings for v in g]
+    f = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(len(rings) - 1) for i in range(n)]
+    if bottom:
+        f.append(tuple(range(n))[::-1])
+    if top:
+        f.append(tuple(range(len(V) - n, len(V))))
+    put(m, V, f, F, True)
+
+
+def quarter(k):
+    """A quarter round in k steps: how far in, how far up, from the flat to the wall."""
+    return [(1 - math.sin(i / k * math.pi / 2), 1 - math.cos(i / k * math.pi / 2)) for i in range(k + 1)]
+
+
+def prism(m, P, z0, z1, F, smooth=False, r=None):
+    """A flat outline pulled from z0 to z1, its rims and corners rounded."""
+    P, area = ccw(P)
+    n = len(P)
+    if z1 < z0:
+        z0, z1 = z1, z0
+    t = z1 - z0
+    if DETAIL[0] > 1 and t > .0045:
+        per = sum(math.dist(P[i], P[(i + 1) % n]) for i in range(n))
+        thick = 2 * area / per
+        b = min(.25 * t, .16 * thick, .05) if r is None else min(r, .45 * t, .45 * thick)
+        b = min(b, .007 + .02 * thick)
+        e = min(thick * .30, .010 + .05 * thick)
+        k = 2 if t < .03 else 3
+        q = quarter(k)
+        G = [[(x, y, z0 + b * v) for x, y in fillet(P, e, 4, b * u)] for u, v in q] + [[(x, y, z1 - b * v) for x, y in fillet(P, e, 4, b * u)] for u, v in q[::-1]]
+        stack(m, G, F)
+        return
     put(m, [(x, y, z0) for x, y in P] + [(x, y, z1) for x, y in P], [tuple(range(n))[::-1], tuple(range(n, 2 * n))], F)
     put(m, [(x, y, z0) for x, y in P] + [(x, y, z1) for x, y in P], [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], F, smooth)
 
 
+def rim(m, P, w, z0, z1, F, r=None, rin=None, b=None):
+    """A frame round an opening: the outline P (against the clock or not), w wide inwards, from z0 to z1, all its edges rounded."""
+    P, area = ccw(P)
+    r = w * .9 if r is None else r
+    rin = r if rin is None else rin
+    t = z1 - z0
+    b = min(.30 * t, .30 * w) if b is None else b
+    n = 7
+    q = quarter(3)
+    out = lambda d: fillet(P, r, n, d)
+    I = inset(P, w)
+    ins = lambda d: fillet(I, rin, n, -d) if d else fillet(I, rin, n)
+    G = [[(x, y, z0 + b * v) for x, y in out(b * u)] for u, v in q] + [[(x, y, z1 - b * v) for x, y in out(b * u)] for u, v in q[::-1]]
+    G += [[(x, y, z1 - b * v) for x, y in ins(b * u)] for u, v in q] + [[(x, y, z0 + b * v) for x, y in ins(b * u)] for u, v in q[::-1]]
+    k = len(G[0])
+    V = [v for g in G for v in g]
+    f = [(j * k + i, j * k + (i + 1) % k, ((j + 1) % len(G)) * k + (i + 1) % k, ((j + 1) % len(G)) * k + i) for j in range(len(G)) for i in range(k)]
+    put(m, V, f, F, True)
+
+
 def tube(m, p, q, r, F=None, n=12, r2=None, caps=True):
     p, q = Vector(p), Vector(q)
+    L = (q - p).length
+    if L < 1e-7:
+        return
     rot = (q - p).to_track_quat('Z', 'Y').to_matrix()
     r2 = r if r2 is None else r2
+    fine = DETAIL[0] > 1
+    big = max(r, r2)
+    if fine and not (n <= 6 and big < .05):        # a bolt keeps its six sides, all else is round
+        n = max(n, 14 if big < .006 else 20 if big < .02 else 28 if big < .06 else 40 if big < .25 else 64)
     ring = [(math.cos(i * math.tau / n), math.sin(i * math.tau / n)) for i in range(n)]
+    if fine and caps and min(r, r2) > .0025 and L > .004:
+        b = min(.16 * min(r, r2), .22 * L, .012)
+        w = quarter(2 if big < .02 else 3)
+        S = [(r - b * u, b * v) for u, v in w] + [(r2 - b * u, L - b * v) for u, v in w[::-1]]
+        V = [tuple(p + rot @ Vector((k * a, k * c, z))) for k, z in S for a, c in ring]
+        f = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(len(S) - 1) for i in range(n)]
+        put(m, V, f + [tuple(range(n))[::-1], tuple(range(len(V) - n, len(V)))], F, True)
+        return
     V = [tuple(p + rot @ Vector((r * a, r * b, 0))) for a, b in ring] + [tuple(q + rot @ Vector((r2 * a, r2 * b, 0))) for a, b in ring]
     put(m, V, [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], F, True)
     if caps:
@@ -366,6 +439,9 @@ def tube(m, p, q, r, F=None, n=12, r2=None, caps=True):
 def hose(m, P, r, F=None, n=8, k=8):
     """A bent line through the points."""
     P = [Vector(p) for p in P]
+    if DETAIL[0] > 1:
+        n = max(n, 8 if r < .003 else 12 if r < .012 else 18 if r < .04 else 28)
+        k = max(k, 10) if k > 1 else k
     P = [P[0] * 2 - P[1]] + P + [P[-1] * 2 - P[-2]]
     L = []
     for i in range(1, len(P) - 2):
@@ -374,13 +450,38 @@ def hose(m, P, r, F=None, n=8, k=8):
             t = j / k
             L.append(.5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
     L.append(P[-2])
+    # The ring is carried along the line without a twist.
+    d = (L[1] - L[0]).normalized()
+    u = d.orthogonal().normalized()
     V, Fc = [], []
     for i, p in enumerate(L):
-        d = (L[min(i + 1, len(L) - 1)] - L[max(i - 1, 0)]).to_track_quat('Z', 'Y').to_matrix()
-        V += [tuple(p + d @ Vector((r * math.cos(j * math.tau / n), r * math.sin(j * math.tau / n), 0))) for j in range(n)]
+        e = (L[min(i + 1, len(L) - 1)] - L[max(i - 1, 0)])
+        e = e.normalized() if e.length > 1e-9 else d
+        u = (u - e * u.dot(e)).normalized()
+        w = e.cross(u)
+        d = e
+        V += [tuple(p + (u * math.cos(j * math.tau / n) + w * math.sin(j * math.tau / n)) * r) for j in range(n)]
     for i in range(len(L) - 1):
         Fc += [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for j in range(n)]
-    put(m, V, Fc, F, True)
+    put(m, V, Fc + [tuple(range(n))[::-1], tuple(range(len(V) - n, len(V)))], F, True)
+
+
+def dense(rings, ku=4, kv=4, closed=True):
+    """The same body with ku times more points round it and kv times more rings: a curve through every point that was given."""
+    def curve(P, k, loop):
+        n = len(P)
+        out = []
+        for i in range(n if loop else n - 1):
+            a, b, c, d = (P[(i + q) % n] if loop else P[min(max(i + q, 0), n - 1)] for q in (-1, 0, 1, 2))
+            for j in range(k):
+                t = j / k
+                out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+        if not loop:
+            out.append(P[-1])
+        return np.array(out)
+    A = np.array([curve(np.array(g, float), ku, closed) for g in rings])
+    A = np.array([curve(A[:, i], kv, False) for i in range(A.shape[1])]).transpose(1, 0, 2)
+    return [[tuple(v) for v in g] for g in A]
 
 
 def loft(m, rings, F=None, closed=True, smooth=False, caps=False):
@@ -388,7 +489,7 @@ def loft(m, rings, F=None, closed=True, smooth=False, caps=False):
     V = [v for r in rings for v in r]
     q = n if closed else n - 1
     f = [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(len(rings) - 1) for j in range(q)]
-    put(m, V, f, F, smooth)
+    put(m, V, f, F, smooth or DETAIL[0] > 1)
     if caps:
         put(m, V, [tuple(range(n))[::-1], tuple(range(len(V) - n, len(V)))], F)
 
@@ -421,11 +522,58 @@ def pour():
         a.data.foreach_set('value', h['o'])
         o = bpy.data.objects.new(me.name, me)
         bpy.context.collection.objects.link(o)
+        if DETAIL[0] > 1:        # flats stay flat, only the rounds turn the light: as a game engine would have it
+            me.set_sharp_from_angle(angle=math.radians(40 if m not in CLOTH and m not in FLESH else 100))
+            w = o.modifiers.new('n', 'WEIGHTED_NORMAL')
+            w.keep_sharp, w.weight, w.mode = True, 50, 'FACE_AREA'
         TAKEN.setdefault(stage, []).append(o)
     HEAP.clear()
 
 
 # ---- the skin of a wall
+
+def settle():
+    """The marks go down on what is under them: a panel is bent, paint lies on it without a gap."""
+    ink = [o for o in bpy.data.objects if o.get('ink') and not o.data.materials[0].name.startswith('ink scr_') and not o.get('down')]
+    for o in ink:
+        o.hide_viewport = True
+    bpy.context.view_layer.update()
+    g = bpy.context.evaluated_depsgraph_get()
+    sc = bpy.context.scene
+    for o in ink:
+        M = o.matrix_world
+        n = (M.to_3x3() @ Vector((0, 0, 1))).normalized()
+        w, h = max(v.co.x for v in o.data.vertices), max(v.co.y for v in o.data.vertices)
+        a, b = max(2, min(24, int(w / .012))), max(2, min(24, int(h / .012)))
+        P, U, D = [], [], np.zeros((b + 1, a + 1))
+        for j in range(b + 1):
+            for i in range(a + 1):
+                s, t = i / a, j / b
+                p = M @ Vector(((2 * s - 1) * w, (2 * t - 1) * h, 0))
+                hit, q, *_ = sc.ray_cast(g, p + n * .020, -n, distance=.045)
+                D[j, i] = (q - p).dot(n) if hit else -1
+                P.append(p)
+                U.append((s, t))
+        on = D > -.5
+        mid = float(np.median(D[on])) if on.any() else 0.0
+        D[~on] = mid
+        if max(np.abs(np.diff(D, axis=0)).max(), np.abs(np.diff(D, axis=1)).max()) > .0035:      # over a seam or a bolt it stays a flat plate
+            D[:] = max((v for v in D.ravel() if abs(v - mid) < .005), default=mid)
+        V = [tuple(p + n * (d + .0011)) for p, d in zip(P, D.ravel())]
+        f = [(j * (a + 1) + i, j * (a + 1) + i + 1, (j + 1) * (a + 1) + i + 1, (j + 1) * (a + 1) + i) for j in range(b) for i in range(a)]
+        me = bpy.data.meshes.new('ink')
+        me.from_pydata(V, [], f)
+        uv = me.uv_layers.new()
+        for l in me.loops:
+            uv.data[l.index].uv = U[l.vertex_index]
+        me.polygons.foreach_set('use_smooth', [True] * len(f))
+        me.materials.append(o.data.materials[0])
+        o.data = me
+        o.matrix_world = Matrix.Identity(4)
+        o['down'] = 1
+    for o in ink:
+        o.hide_viewport = False
+
 
 def split(r, least, r_):
     x0, y0, x1, y1 = r
@@ -534,13 +682,33 @@ def inset(P, d):
 
 
 def shell(F, P, t, m, lip=.018, under='dark'):
-    """A plate in two steps: a dark foot, a coloured shell whose rim is cut."""
+    """A plate in two steps: a dark foot of rubber, a coloured shell with a round rim and a crown of a few millimetres."""
+    if DETAIL[0] < 2:
+        n = len(P)
+        Q0, Q1 = inset(P, lip * .5), inset(P, lip * 1.6)
+        prism(under, P, -t * .5, t * .35, F)
+        L = [[(x, y, t * .30) for x, y in Q0], [(x, y, t * .78) for x, y in Q0], [(x, y, t) for x, y in Q1]]
+        V = [v for ring in L for v in ring]
+        put(m, V, [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(2) for j in range(n)] + [tuple(range(2 * n, 3 * n))], F)
+        return
+    P, area = ccw(P)
     n = len(P)
-    Q0, Q1 = inset(P, lip * .5), inset(P, lip * 1.6)
+    per = sum(math.dist(P[i], P[(i + 1) % n]) for i in range(n))
+    thick = 2 * area / per
     prism(under, P, -t * .5, t * .35, F)
-    L = [[(x, y, t * .30) for x, y in Q0], [(x, y, t * .78) for x, y in Q0], [(x, y, t) for x, y in Q1]]
-    V = [v for ring in L for v in ring]
-    put(m, V, [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(2) for j in range(n)] + [tuple(range(2 * n, 3 * n))], F)
+    e = min(thick * .34, .012 + .075 * thick)
+    b = min(lip * 1.15, t * .55, thick * .2)
+    d = lip * .5
+    q = quarter(5)
+    G = [[(x, y, t * .25) for x, y in fillet(P, e, 6, d)]] + [[(x, y, t - b * v) for x, y in fillet(P, e, 6, d + b * u)] for u, v in q[::-1]]
+    out = fillet(P, e, 6, d + b)
+    turns = [(Vector(P[i]) - Vector(P[i - 1])).normalized().cross((Vector(P[(i + 1) % n]) - Vector(P[i])).normalized()) for i in range(n)]
+    if min(turns) > -.02:         # the crown: the light runs over it and does not lie flat
+        c = Vector((sum(x for x, _ in P) / n, sum(y for _, y in P) / n))
+        up = min(.004, .012 * thick)
+        for k in (.10, .24, .42, .64):
+            G.append([(x + (c.x - x) * k, y + (c.y - y) * k, t + up * (1 - (1 - k) ** 2)) for x, y in out])
+    stack(m, G, F, bottom=False)
 
 
 def cut(w, h, c, x=0.0, y=0.0):
@@ -557,7 +725,7 @@ def cut(w, h, c, x=0.0, y=0.0):
 
 
 def wrap(m, a, b, ref, r0, r1, ang, n, t0, t1, th, F=None, back=.0, under='dark'):
-    """A faceted shell round a limb from a to b: it covers `ang` to each side of the direction ref, from t0 to t1 of its length."""
+    """A curved shell round a limb from a to b: it covers `ang` to each side of the direction ref, from t0 to t1 of its length."""
     a, b, ref = Vector(a), Vector(b), Vector(ref)
     d = b - a
     L = d.length
@@ -565,17 +733,28 @@ def wrap(m, a, b, ref, r0, r1, ang, n, t0, t1, th, F=None, back=.0, under='dark'
     x = (ref - u * ref.dot(u)).normalized()
     y = u.cross(x)
     lo, hi = (ang, ang) if not isinstance(ang, tuple) else ang
+    fine = DETAIL[0] > 1
+    N = n * (5 if fine else 1)
+    e = min(.5 * th, .012, .2 * (t1 - t0) * L) if fine else .012
+    prof = [(t0, .0)] + ([(t0 + e * v / L, 1 - e * u_ / th) for u_, v in ((1 - math.sin(i / 3 * math.pi / 2), 1 - math.cos(i / 3 * math.pi / 2)) for i in range(4))][::1] if fine else [(t0 + .012 / L, 1.)])
+    prof = [(t0, .0)] + [(t0 + e * (1 - math.cos(i / 3 * math.pi / 2)) / L, 1 - e * (1 - math.sin(i / 3 * math.pi / 2)) / th) for i in range(4)] if fine else prof
+    full = prof + [(t1 - (t - t0), k) for t, k in prof[::-1]]
 
-    def station(phi, extra, cutaway):
+    def station(phi, cutaway, low):
         c = x * math.cos(phi) + y * math.sin(phi)
         out = []
-        for t, k in ((t0 + cutaway, .0), (t0 + cutaway + .012 / L, 1.), (t1 - cutaway - .012 / L, 1.), (t1 - cutaway, .0)):
-            out.append(a + d * t + c * ((r0 + (r1 - r0) * t) + extra + th * k))
+        for t, k in full:
+            t = t + cutaway if t < (t0 + t1) / 2 else t - cutaway
+            out.append(a + d * t + c * ((r0 + (r1 - r0) * t) + th * k * low))
         for t in (t1 - cutaway, t0 + cutaway):
             out.append(a + d * t + c * ((r0 + (r1 - r0) * t) - .004 + back))
         return [tuple(v) for v in out]
-    S = [station(-lo + (lo + hi) * i / n, 0, .10 * (t1 - t0) if i in (0, n) else 0) for i in range(n + 1)]
-    loft(m, S, F, closed=True, caps=True)
+    S = []
+    for i in range(N + 1):
+        f = i / N
+        g = min(f, 1 - f) * n           # near its two ends the shell is cut back and thinned
+        S.append(station(-lo + (lo + hi) * f, .10 * (t1 - t0) * max(0, 1 - g) ** (1 if not fine else 1.6), 1 if not fine else min(1, .35 + 2.2 * min(f, 1 - f) * n)))
+    loft(m, S[::-1], F, closed=True, caps=True)
 
 
 def lightbar(F, w, h, m='slat', deep=.012):

@@ -1,6 +1,7 @@
 # Draft pictures (Кадры черновиков)
 
 Status: index. Our own renders by [make_post17.py](../make_post17.py), 2026-12-25, not the game. The truck in them is the «Вол» of the game.
+Both trains are shown in the new quality ([form.md](../form.md#качество-чтобы-в-это-можно-было-играть)); the frames without a train, the night, the yard of «Горн» and the shapes are still from the draft before it.
 
 | Picture | What it shows |
 | --- | --- |
@@ -23,6 +24,8 @@ Status: index. Our own renders by [make_post17.py](../make_post17.py), 2026-12-2
 | [haul-cut.jpg](haul-cut.jpg) | the same, opened from the right and coloured by stage |
 | [post-home.jpg](post-home.jpg) | its room: the driver on his break |
 | [post-table.jpg](post-table.jpg) | the same minute through his eyes |
+| [post-bridge.jpg](post-bridge.jpg) | its cab from between the chairs |
+| [browser-room.jpg](browser-room.jpg) | the lightened room in a plain browser, by [bench/](../bench/index.html) |
 | [study-long.jpg](study-long.jpg) | its head alone, on a grey floor, with its marks |
 | [study-ox.jpg](study-ox.jpg) | the «Вол» of the game with our marks laid over it |
 | [x-haul.jpg](x-haul.jpg), [x-post.jpg](x-post.jpg), [x-ox.jpg](x-ox.jpg) | the modules by X-ray: the long head, the shelter, the «Вол» |

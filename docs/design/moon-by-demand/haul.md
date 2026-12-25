@@ -1,9 +1,10 @@
 # The long «Обоз» (Дальний «Обоз»)
 
-Status: second draft by Claude (the art session), 2026-12-25, to Alex's words of the same day. He saw the drawing of the first one («Это уже
+Status: third draft by Claude (the art session), 2026-12-25, to Alex's words of the same day. He saw the drawing of the first one («Это уже
 неплохо выглядит, но не хватает для стандарта») and asked for marks, working screens and an X-ray of the modules: they are in
 [marks.md](marks.md). After the second one he asked for one thing, «Убери, пожалуйста, крылья у него наверху»: they are gone, flat
-plates on the roof do their work. Nothing in the game follows from it before his word. It is a variant of [the ore train](train.md), part of
+plates on the roof do their work. Then, at 20:01: the visor off, many more polygons, no textures. This draft is the answer, he has not seen it
+yet; what the level means is in [form.md](form.md#качество-чтобы-в-это-можно-было-играть). Nothing in the game follows from it before his word. It is a variant of [the ore train](train.md), part of
 [the Moon by its demand](README.md).
 
 ---
@@ -63,6 +64,13 @@ plates on the roof do their work. Nothing in the game follows from it before his
 
 Из каких модулей она собрана, видно на [рентгене](marks.md#рентген-из-каких-модулей-всё-собрано).
 
+## Кабина
+
+![Между креслами, состав стоит у поста](look/post-bridge.jpg)
+
+Стекло обходит нос кругом, над ним больше ничего не нависает. От низкого солнца закрывает мягкий валик над приборами. На экранах то же, что
+снаружи: сколько до «Рудного-7», заряд каждого звена, воздух внутри и вид вперёд, в темноту.
+
 ## Перерыв
 
 ![Водитель за столом, состав стоит у поста](look/post-home.jpg)
@@ -107,7 +115,7 @@ plates on the roof do their work. Nothing in the game follows from it before his
 
 ## Чем черновик хуже главного образца
 
-1. Лицо и руки кукольные, вблизи это видно.
-2. У Vulture темнее и контрастнее, одна лампа делает весь кадр. У нас светло ровно.
-3. Мало износа: пол чистый, края не вытерты, метки стёрты ровно.
-4. Ткань гладкая, без нитки и шва.
+1. У Vulture темнее и контрастнее, одна лампа делает весь кадр. У нас светло ровно.
+2. Мелочей всё ещё меньше: у него полки забиты вещами, у нас их по пальцам.
+3. Ткань падает правильно, но швов и карманов на одежде нет.
+4. Комната чистая, как новая. Износ раньше был нарисован, теперь его нет совсем: возвращать только формой, вмятиной или заплатой.

@@ -161,6 +161,26 @@ def hand(F, wrist, toward, up, curl, side):
         p = q
 
 
+def gloved(F, i, w, toward, up, curl):
+    """The hand of body.py in a glove, put at the wrist w; without the body's file the plain one."""
+    import body
+    if not body.FILE[0]:
+        return hand(F, w, toward, up, curl, 1 if i == 0 else -1)
+    c = curl if isinstance(curl, (tuple, list)) else (curl * .92, curl, curl * 1.04, curl * 1.08)
+    m = sum(c) / 4
+    w = Vector(w)
+    at_ = w + Vector((0, .0, .0))
+    both = lambda q, o: (q, o) if i == 0 else (o, q)
+    G, at = body.pose(hips=(0, 0, .97), hands=both(at_, Vector((-.3 if i == 0 else .3, .1, .9))), points=both(Vector(toward), None), backs=both(Vector(up), None), curl=both(c, (.4,) * 4), thumb=both((.32 - .55 * min(1, m), .20 + .35 * m), (.3, .3)), spread=.12 * max(0, 1 - m))
+    W_, _, w0 = at['hand%d' % i]
+    M = F @ Matrix.Translation(w - W_ @ w0)
+    body.glove(M, G, i)
+    d = Vector(toward).normalized()
+    tube('dark', w - d * .050, w + d * .004, .041, F, 40)
+    for k in range(3):
+        tube('rubber', w - d * (.030 - k * .012), w - d * (.023 - k * .012), .0445 - k * .001, F, 40)
+
+
 def person(F, hips=(0, 0, .97), lean=0.0, tilt=0.0, twist=0.0, hands=((.34, .16, .92), (-.34, .10, .90)), feet=((.13, -.04, 0), (-.14, .08, 0)), toes=(-.18, .22),
            look=(0.0, 0.0), elbows=((.6, -.7, -.3), (-.6, -.7, -.3)), knees=((.12, 1, 0), (-.12, 1, 0)), curl=(.35, .35), points=(None, None), backs=(None, None), accent=('ochre', 'slate'), kneel=None, seed=1.0, own=False):
     """Everything in the person's own metres. hands, feet: right, then left. look: turn and nod of the head. kneel: the foot that rests on its toes. own: seen from his
@@ -233,7 +253,7 @@ def person(F, hips=(0, 0, .97), lean=0.0, tilt=0.0, twist=0.0, hands=((.34, .16,
         side = 1 if i == 0 else -1
         d = (w - e).normalized()
         up = backs[i] or (Vector((0, 0, 1)) if abs(d.z) < .8 else Vector((side, .2, 0)))
-        hand(F, w, points[i] or d, up, curl[i], side)
+        gloved(F, i, w, points[i] or d, up, curl[i])
         up = Vector(up)
         wrap('dark', e, w, up, .066, .052, 2.9, 9, .14, .97, .005, F)
         wrap(main, e, w, up, .070, .056, 1.75, 6, .20, .90, .017, F)
@@ -299,7 +319,8 @@ def trunk(T, main, second):
     """The chest is one hard shell with a cut front; the belly bends; the pack stands off the back on its frame."""
     R_ = lambda z, f, w, b, dy=0.0: ring12(T, z, f, w, b, dy=dy)
     loft('dark', [R_(.150, .130, .165, .125), R_(.200, .165, .195, .135), R_(.330, .175, .205, .140)][::-1], caps=False)
-    loft(main, [R_(.560, .110, .150, .115), R_(.535, .150, .200, .135), R_(.430, .218, .222, .150), R_(.335, .222, .216, .150), R_(.262, .172, .196, .140), R_(.255, .150, .180, .130)])
+    G_ = [R_(.560, .110, .150, .115), R_(.535, .150, .200, .135), R_(.430, .218, .222, .150), R_(.335, .222, .216, .150), R_(.262, .172, .196, .140), R_(.255, .150, .180, .130)]
+    loft(main, K.dense(G_, 3, 4) if K.DETAIL[0] > 1 else G_)
     # A collar round the neck, open ahead.
     loft(second, [ring12(T, z, f, w, b, dy=-.012) for z, f, w, b in ((.640, .098, .152, .150), (.640, .118, .176, .172), (.560, .128, .190, .170), (.555, .100, .150, .130))])
     C = T @ look_at((0, .186, .385), (0, 1, .10), (0, -.10, 1))      # x to his left
@@ -351,7 +372,8 @@ def helmet(H, main, second):
     ring = lambda q, k=0.0: ring12(H, q[0], q[1] + k, q[2] + k, q[3] + k, n)
     tube('dark', (0, -.008, -.185), (0, -.008, -.120), .108, H, 20)
     tube('slate', (0, -.008, -.150), (0, -.008, -.130), .122, H, 20)
-    loft(main, [ring(q) for q in Z[::-1]], caps=True)
+    G_ = [ring(q) for q in Z[::-1]]
+    loft(main, K.dense(G_, 4, 4) if K.DETAIL[0] > 1 else G_, caps=True)
     # The pane goes round the front; its frame is a dark step.
     def band(z0, z1, i0, i1, k, m, taper=0.0):
         S = []
@@ -502,8 +524,14 @@ def bare_hand(F, wrist, toward, up, curl, side, fine=.0036):
 
 
 def soft(F, hips=(0, 0, .57), lean=0.0, tilt=0.0, twist=0.0, hands=((.2, .35, .8), (-.2, .35, .8)), feet=((.12, .40, 0), (-.12, .40, 0)), toes=(-.1, .1), look=(0.0, 0.0), elbows=((1, -.4, -.5), (-1, -.4, -.5)), knees=((.15, .6, 1), (-.15, .6, 1)),
-         points=(None, None), backs=(None, None), curl=(.5, .5), cloth='overall', vest='vest', cap='knit', beard=True, seed=1.0, own=False, fine=.0036):
+         points=(None, None), backs=(None, None), curl=(.5, .5), cloth='overall', vest='vest', cap='knit', beard=True, seed=1.0, own=False, fine=.0036, seat=.22, thumb=((-.5, .25), (-.5, .25))):
     """A person as at home: same bones as in the suit."""
+    import body
+    if body.FILE[0]:
+        P = dict(hips=tuple(hips), lean=lean, tilt=tilt, twist=twist, hands=hands, feet=feet, toes=toes, look=look, elbows=elbows, knees=knees, points=points, backs=backs, curl=tuple(tuple(c[:4]) if isinstance(c, tuple) else c for c in curl), seat=seat, thumb=thumb)
+        import hashlib
+        key = hashlib.md5(repr([(k, [[round(float(q), 4) for q in w] if hasattr(w, '__len__') else round(float(w), 4) if w is not None else None for w in v] if hasattr(v, '__len__') else round(float(v), 4)) for k, v in sorted(P.items())]).encode()).hexdigest()[:10]
+        return body.man(F, key, P, cap, beard, vest, cloth, own)
     hip = Vector(hips)
     TR = Matrix.Rotation(twist, 3, 'Z') @ Matrix.Rotation(-lean, 3, 'X') @ Matrix.Rotation(tilt, 3, 'Y')
     tor = lambda x, y, z: hip + TR @ Vector((x, y, z))
@@ -586,20 +614,20 @@ def noise_(p):
 
 def at_table(F, z):
     """The driver on his break, on a stool at a board z high: a mug in both hands, he looks out of the window."""
-    soft(F, hips=(0, -.02, .575), lean=.20, twist=-.10, hands=((.094, .385, z + .098), (-.094, .385, z + .088)), points=((-.34, .93, .0), (.34, .93, .0)), backs=(Vector((1, .30, .16)), Vector((-1, .30, .16))), feet=((.17, .30, .0), (-.16, .22, .0)),
-         toes=(-.25, .20), look=(.12, .06), elbows=((1, .05, -.5), (-1, .05, -.5)), curl=((.75, .75, .8, .85, -.35), (.75, .75, .8, .85, -.35)), seed=2.2)
+    soft(F, hips=(0, -.02, .575), lean=.20, twist=-.10, hands=((.080, .35, z + .040), (-.080, .35, z + .040)), points=((-.12, .95, .10), (.12, .95, .10)), backs=(Vector((.98, -.1, .25)), Vector((-.98, -.1, .25))), feet=((.17, .34, 0), (-.16, .26, 0)),
+         toes=(-.25, .20), look=(.12, .06), elbows=((1, .05, -.7), (-1, .05, -.7)), curl=((.68, .70, .74, .78), (.68, .70, .74, .78)), thumb=((-.7, .0), (-.7, .0)), seed=2.2)
     import haul
-    haul.mug(F @ move(0, .470, z + .075) @ spin(-1.2), 'enamel')
-    haul.steam(F @ move(0, .470, z + .17))
+    haul.mug(F @ move(0, .480, z + .012) @ spin(1.57), 'enamel')
+    haul.steam(F @ move(0, .480, z + .11))
 
 
 def own_hands(F, z):
     """The same minute from his own eyes: only the arms."""
-    soft(F, hips=(0, -.02, .575), lean=.20, twist=-.05, hands=((.096, .412, z + .100), (-.096, .412, z + .090)), points=((-.34, .93, .0), (.34, .93, .0)), backs=(Vector((1, .30, .16)), Vector((-1, .30, .16))), elbows=((1, -.1, -.5), (-1, -.1, -.5)),
-         curl=((.80, .84, .88, .92, -.35), (.80, .84, .88, .92, -.35)), seed=2.2, own=True, fine=.0026)
+    soft(F, hips=(0, -.02, .575), lean=.20, twist=-.10, hands=((.080, .435, z + .040), (-.080, .435, z + .040)), points=((-.12, .95, .10), (.12, .95, .10)), backs=(Vector((.98, -.1, .25)), Vector((-.98, -.1, .25))), feet=((.17, .34, 0), (-.16, .26, 0)),
+         toes=(-.25, .20), look=(.12, .06), elbows=((1, .05, -.7), (-1, .05, -.7)), curl=((.68, .70, .74, .78), (.68, .70, .74, .78)), thumb=((-.7, .0), (-.7, .0)), seed=2.2, own=True)
     import haul
-    haul.mug(F @ move(.0, .500, z + .078) @ spin(1.57), 'enamel')
-    haul.steam(F @ move(0, .500, z + .175))
+    haul.mug(F @ move(0, .565, z + .012) @ spin(1.57), 'enamel')
+    haul.steam(F @ move(0, .565, z + .11))
 
 
 def sitting(F, cloth='overall', vest='vest', cap='knit', seed=1.0, look=(0.0, 0.0)):

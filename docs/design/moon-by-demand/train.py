@@ -348,18 +348,17 @@ def tractor(F):
 
 
 def back(F, main, second):
-    """The spine: it rises to the front and ends in a brow over the glass."""
+    """The spine: it rises to the front and ends on the roof of the cab; nothing hangs over the glass."""
     stage(3)
-    P = [(-3.42, 3.00), (-3.20, 2.80), (-.20, 2.92), (1.70, 3.42), (3.60, 3.46), (4.36, 3.36), (4.52, 3.44), (4.40, 3.60), (3.40, 3.86), (1.60, 3.86), (-.10, 3.40), (-3.10, 3.30)]
-    prism('dark', P, -.34, .34, F @ SIDE)
+    P = [(-3.42, 3.00), (-3.20, 2.80), (-.20, 2.92), (1.60, 3.38), (2.20, 3.40), (2.36, 3.47), (2.24, 3.58), (1.80, 3.74), (1.45, 3.74), (-.10, 3.40), (-3.10, 3.30)]
+    prism('dark', P, -.34, .34, F @ SIDE, r=.05)
     for s in (-1, 1):
         G = F @ wall((s * .34, 0, 0), (s, 0, 0))
         for q, m in (([(-3.24, 2.98), (-3.10, 2.90), (-1.75, 2.95), (-1.70, 3.24), (-3.06, 3.20)], main), ([(-1.62, 2.96), (-.28, 3.01), (.22, 3.15), (.10, 3.36), (-.14, 3.32), (-1.58, 3.25)], 'ochre'),
-                     ([(.32, 3.18), (1.60, 3.52), (1.56, 3.76), (.20, 3.39)], main), ([(1.72, 3.53), (3.56, 3.55), (4.20, 3.47), (4.30, 3.54), (3.38, 3.76), (1.68, 3.77)], main)):
+                     ([(.32, 3.18), (1.50, 3.47), (1.44, 3.67), (.20, 3.39)], main), ([(1.58, 3.47), (2.16, 3.47), (2.26, 3.50), (1.78, 3.66), (1.54, 3.67)], main)):
             q = [(a * s, b) for a, b in q]
             shell(G, q if s > 0 else q[::-1], .055, m, .014)
-        lightbar(F @ wall((s * .20, 4.46, 3.47), (0, .85, -.52), (0, .52, .85)), .30, .070, 'slat', .012)
-        hose('rubber', [(s * .40, -3.2, 2.86), (s * .42, -1.6, 2.86), (s * .42, -.1, 2.92), (s * .40, 1.6, 3.40), (s * .38, 2.2, 3.44)], .032, F)
+        hose('rubber', [(s * .40, -3.2, 2.86), (s * .42, -1.6, 2.86), (s * .42, -.1, 2.92), (s * .40, 1.6, 3.40), (s * .38, 2.0, 3.42)], .032, F)
     # Eyes on a short mast, only on the left; a whip and an amber lamp on the right.
     H = F @ move(-.10, .62, 3.62)
     tube('slate', (0, 0, -.1), (-.18, 0, .50), .055, H, 6)
@@ -455,105 +454,32 @@ def bars(F, q, w, m='slate', t=.05):
 
 
 def gondola(F, main, second):
-    """The room of the crew: a pod cut out of planes, glass ahead, above and at the corners, warm inside."""
+    """The room of the crew: the same bent body as the long one, a door of the lock on each side."""
+    import cabin as C
     stage(3)
-    P = GONDOLA
-    n = len(P)
-    Q = K.inset(P, .20)
-    x0, x1 = .80, 1.12
-    face = {0: second, 1: 'dark', 2: 'dark', 3: second, 4: None, 5: None, 6: main, 7: main, 8: 'dark'}
-    for i in range(n):
-        a, b = P[i], P[(i + 1) % n]
-        c, d = Q[i], Q[(i + 1) % n]
-        mid = [(x0, *a), (x0, *b), (-x0, *b), (-x0, *a)]
-        if face[i]:
-            put('dark', mid, [(0, 1, 2, 3)], F)
-            pane(F, mid, face[i], .035, .045)
-            if i in (6, 7):
-                pane(F, mid, second, .30, .060)
-        else:
-            bars(F, mid, .075)
-            pane(F, mid, 'pane', .03, .010)
-        for s in (-1, 1):
-            q = [(s * x1, *c), (s * x1, *d), (s * x0, *b), (s * x0, *a)]
-            q = q if s > 0 else q[::-1]
-            if face[i]:
-                put('dark', q, [(0, 1, 2, 3)], F)
-                pane(F, q, main if face[i] != 'dark' else second, .030, .035)
-            else:
-                bars(F, q, .060)
-                pane(F, q, 'pane', .025, .010)
+    dy = -1.95
+    B = C.shellwork(F, dy, 'ОБОЗ', main, second, 'ochre', stage)
+    C.bridge(F, dy)
     for s in (-1, 1):
-        G = F @ wall((s * x1, 0, 0), (s, 0, 0))
-        E = [(y * s, z) for y, z in Q]
-        E = E if s > 0 else E[::-1]
-        # The side: a solid back with the door of the lock, a window in front of it.
-        solid = [(y * s, z) for y, z in ((2.14, 1.56), (2.38, 1.27), (3.44, 1.27), (3.98, 1.63), (4.10, 1.92), (3.02, 1.98), (3.02, 3.17), (2.40, 3.17), (2.14, 2.92))]
-        prism('dark', solid if s > 0 else solid[::-1], -.06, .0, G)
-        low = [(y * s, z) for y, z in ((3.08, 1.34), (3.42, 1.34), (3.92, 1.67), (4.00, 1.86), (3.08, 1.90))]
-        shell(G, low if s > 0 else low[::-1], .050, 'ochre', .014)
-        D_ = G @ move(s * 2.60, 2.22, .0)
-        shell(D_, cut(.80, 1.72, (.20, .10, .10, .22) if s > 0 else (.10, .20, .22, .10)), .060, main, .020)
-        shell(D_ @ move(0, .42, .055), cut(.46, .44, .10), .018, second, .010)
-        prism('visor', cut(.34, .32, .08, 0, .42), .070, .078, D_)
-        lightbar(D_ @ move(-s * .30, -.22, .052), .020, .34, 'warm', .010)
-        hose('steel', [(s * .22, -.44, .05), (s * .22, -.44, .12), (s * .22, -.12, .12), (s * .22, -.12, .05)], .016, D_, 8, 4)
-        win = [(3.02 * s, 1.98), (4.12 * s, 1.92), (4.16 * s, 2.10), (3.90 * s, 2.93), (3.45 * s, 3.17), (3.02 * s, 3.17)]
-        W = win if s > 0 else win[::-1]
-        prism('pane', K.inset(W, .03), -.02, -.012, G)
-        for a, b in zip(W, W[1:] + W[:1]):
-            d = Vector(b) - Vector(a)
-            m_ = (Vector(a) + Vector(b)) / 2
-            box('slate', (d.length + .03, .070, .06), G @ move(m_.x, m_.y, -.005) @ spin(math.atan2(d.y, d.x)), .012)
-        # Steps under the door, a clamp that holds the pod to the spine.
-        for i in range(2):
-            slab('slate', s * .98 - .14, s * .98 + .14, 2.24, 2.96, .52 + i * .28, .57 + i * .28, F, .012)
-            tube('steel', (s * .98, 2.34 + i * .5, .54), (s * .90, 2.34 + i * .5, 1.12), .022, F, 8)
-        prism('slate', [(2.45, 3.20), (3.05, 3.20), (2.95, 3.62), (2.55, 3.62)], s * .52 - .10, s * .52 + .10, F @ SIDE)
-    # The chin: a stack of light on one side, the eye on the other.
-    a, b = Vector((0, *P[3])), Vector((0, *P[4]))
-    d = (b - a).normalized()
-    G = F @ wall((a + b) / 2 + Vector((0, d.z, -d.y)) * .045, (0, d.z, -d.y), d)
-    for i in range(3):
-        lightbar(G @ move(.20 + i * .045, .13 - i * .13, .0), .92 - i * .09, .046, 'slat', .012)
-    shell(G @ move(-.52, 0, 0), cut(.44, .46, (.05, .13, .13, .05)), .055, 'ochre', .016)
-    tube('dark', (-.52, 0, .04), (-.52, 0, .13), .145, G, 6)
-    tube('visor', (-.52, 0, .125), (-.52, 0, .140), .100, G, 20)
-    a, b = Vector((0, *P[2])), Vector((0, *P[3]))
-    d = (b - a).normalized()
-    G = F @ wall((a + b) / 2, (0, d.z, -d.y), d)
-    shell(G, cut(1.30, .52, .12), .060, main, .018)
-    text('ОБОЗ', .085, 'inked', G @ move(-.34, .02, .062))
-    fit.lug(F @ wall((.42, 3.52, 1.10), (0, .55, -.83)), .06)
-    for s in (-1, 1):
-        lightbar(F @ wall((s * .56, 3.30, 1.075), (0, .12, -1), (0, 1, .12)), .30, .045, 'warm', .010)
-    tube('steel', (0, 3.62, 1.08), (0, 3.86, .92), .045, F, 10)
-    inside(F @ move(0, .50, -.50), .92)
-
-
-def inside(F, w):
-    """What one sees through the glass. F puts the floor at 1.70."""
-    K.LIGHTS.append(('AREA', F @ move(0, 2.35, 3.68), 46, (1, .76, .50), 1.0))
-    K.LIGHTS.append(('POINT', F @ move(0, 3.25, 2.35), 7, (.55, .80, 1), .15))
-    slab('dark', -.98, .98, 1.55, 3.10, 1.60, 1.70, F, .02)
-    slab('dark', -.98, .98, 1.50, 1.60, 1.66, 3.80, F, .02)
-    for s in (-1, 1):
-        lightbar(F @ wall((s * .74, 1.61, 2.85), (0, 1, 0)), .036, .90, 'warm', .010)
-        prism('dark', [(1.70, 1.70), (3.05, 1.70), (3.40, 2.02), (3.30, 2.22), (2.70, 2.26), (1.70, 2.06)], s * .82 - .12, s * .82 + .12, F @ SIDE)
-        for i in range(2):
-            G = F @ wall((s * (.56 - i * .02), 3.18 - i * .03, 2.34 + i * .28), (-s * .45, -1, .25))
-            prism('dark', cut(.32, .22, .05), -.03, .008, G)
-            prism('cyan', cut(.25, .014, .004, 0, .055), .008, .010, G)
-            prism('cyan', cut(.16, .010, .003, -.04, .015), .008, .010, G)
-            prism('warm', cut(.10, .010, .003, .06, -.045), .008, .010, G)
-    for i in range(3):
-        slab('slate', -.60, .60, 1.60, 1.66, 2.05 + i * .42, 2.34 + i * .42, F, .03)
-    S = F @ move(0, 2.22, 1.70)
-    box('dark', (.24, .24, .34), S @ move(0, 0, .14), .03)
-    shell(S @ wall((0, .02, .34), (0, 0, 1), (0, 1, 0)), cut(.54, .56, .10), .10, 'slate', .02)
-    shell(S @ wall((0, -.30, .40), (0, 1, .16), (0, -.16, 1)) @ move(0, .42, 0), cut(.52, .84, .12), .11, 'slate', .02)
-    shell(S @ wall((0, -.27, .40), (0, 1, .16), (0, -.16, 1)) @ move(0, .92, .02), cut(.30, .22, .06), .12, 'ochre', .02)
-    men.person(S @ move(0, -.02, .0), hips=(0, .02, .60), lean=-.10, hands=((.26, .50, .86), (-.26, .50, .86)), points=((-.2, 1, .1), (.2, 1, .1)), feet=((.17, .60, .06), (-.17, .60, .06)), toes=(-.1, .1), knees=((.15, .6, 1), (-.15, .6, 1)),
+        G = F @ wall((s * C.SIDE_X, 0, 0), (s, 0, 0))
+        prism('dark', [(y * s, z) for y, z in ((2.14, 1.56), (2.38, 1.27), (3.02, 1.27), (3.02, 3.17), (2.40, 3.17), (2.14, 2.92))][::s], -.06, .0, G)
+        D_ = G @ move(s * 2.45, 2.22, .0)
+        K.rim('ochre', cut(.84, 1.78, (.22, .12, .12, .24) if s > 0 else (.12, .22, .24, .12)), .040, -.010, .034, D_)
+        shell(D_, cut(.76, 1.70, (.20, .10, .10, .22) if s > 0 else (.10, .20, .22, .10)), .062, main, .022)
+        K.rim(second, cut(.42, .40, .10, 0, .42), .036, .052, .084, D_)
+        prism('visor', cut(.35, .33, .07, 0, .42), .056, .066, D_)
+        lightbar(D_ @ move(-s * .28, -.22, .054), .020, .34, 'warm', .010)
+        hose('steel', [(s * .22, -.44, .05), (s * .22, -.44, .12), (s * .22, -.12, .12), (s * .22, -.12, .05)], .016, D_, 8, 8)
+        for y in (-.62, .55):
+            fit.hinge(D_ @ move(s * -.395, y, .055), .16)
+        for i in range(2):         # steps under the door
+            slab('slate', s * .98 - .14, s * .98 + .14, 2.12, 2.80, .52 + i * .28, .57 + i * .28, F, .012)
+            for k in range(7):
+                slab('dark', s * .98 - .11, s * .98 + .11, 2.17 + k * .09, 2.20 + k * .09, .57 + i * .28, .578 + i * .28, F, .002)
+            tube('steel', (s * .98, 2.22 + i * .5, .54), (s * .90, 2.22 + i * .5, 1.12), .022, F, 8)
+        K.mark('tape', F @ wall((s * 1.124, 3.47, 1.305), (s, 0, 0)), .62, .030)
+    put('dark', [(x, 2.02, z) for x, z in ((-1.05, 1.5), (1.05, 1.5), (1.05, 3.05), (-1.05, 3.05))], [(0, 1, 2, 3)], F)
+    men.person(F @ move(-.52, 2.95, 1.20), hips=(0, .02, .62), lean=-.10, hands=((.24, .46, .78), (-.24, .46, .78)), points=((-.2, 1, .1), (.2, 1, .1)), feet=((.13, .52, .06), (-.13, .52, .06)), toes=(-.1, .1), knees=((.15, .6, 1), (-.15, .6, 1)),
                elbows=((1, -.4, -.5), (-1, -.4, -.5)), curl=(.8, .8), look=(.10, .0), accent=('white', 'ochre'), seed=3.3)
 
 

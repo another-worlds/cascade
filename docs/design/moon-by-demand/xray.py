@@ -16,6 +16,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import borrow  # noqa: E402
+import body  # noqa: E402
 import parts as K  # noqa: E402
 from modules import SYSTEMS  # noqa: E402
 from parts import box, cut, hose, move, prism, shell, slab, spin, tube  # noqa: E402
@@ -24,6 +25,7 @@ ARG = sys.argv[sys.argv.index('--') + 1:]
 OUT, WHAT, FAST = ARG[0], ARG[2], '--fast' in ARG
 APART = WHAT.endswith('-apart')
 K.INK[0] = os.path.join(ARG[1], 'ink') if APART else ''
+body.FILE[0] = os.path.join(ARG[1], 'body.npz') if os.path.exists(os.path.join(ARG[1], 'body.npz')) else ''
 E4 = Matrix.Identity(4)
 MARKS = {}
 SOLID = {}          # system: what is drawn solid
@@ -108,7 +110,7 @@ def haul_modules(F, apart=0.0):
                 tag('battery', G, (0, .1, 0))
     if not a:
         for x in (-.16, .16):       # the bus runs along the spine, a branch comes down to each bogie
-            hose('hv', [(x, -3.3, 3.02), (x, -1.5, 3.05), (x, -.3, 3.10), (x, .3, 3.40), (x, 2.0, 3.44), (x, 3.6, 3.55), (x, 5.2, 3.60)], .045, F, 12)
+            hose('hv', [(x, -3.3, 3.02), (x, -1.5, 3.05), (x, -.3, 3.10), (x, .3, 3.40), (x, 2.0, 3.44), (x, 3.4, 3.46), (x, 4.1, 3.47)], .045, F, 12)
         for y in (-2.65, -.90, 2.45):
             hose('hv', [(.16, y - .3, 3.05 if y < 0 else 3.42), (.22, y - .2, 2.6), (.24, y - .05, 1.6), (.12, y, 1.1)], .035, F, 10)
         tag('bus', F, (.16, .9, 3.42))
@@ -124,7 +126,7 @@ def haul_modules(F, apart=0.0):
             tag('brain', G, (0, .1, 0))
     if not a:
         for x in (-.05, .05):
-            hose('ochre', [(x, -3.7, 1.6), (x, -3.3, 2.6), (x, -2.9, 2.96), (x, -.4, 3.00), (x, .3, 3.32), (x, 3.6, 3.48), (x, 5.4, 3.50), (x, 5.75, 2.9), (x, 5.8, 2.0)], .024, F, 8)
+            hose('ochre', [(x, -3.7, 1.6), (x, -3.3, 2.6), (x, -2.9, 2.96), (x, -.4, 3.00), (x, .3, 3.32), (x, 3.6, 3.40), (x, 4.3, 3.40), (x, 4.6, 3.30), (x, 5.40, 3.28), (x, 5.92, 2.98), (x, 6.18, 2.15)], .024, F, 8)
         tag('thread', F, (.05, -3.62, 1.85))
         E = F @ move(-.28, 2.41, 4.22)
         box('ochre', (.60, .18, .26), E, .04)
@@ -447,6 +449,7 @@ elif WHAT == 'ox':
 else:
     post_scene(1.0 if APART else 0.0)
 K.pour()
+K.settle()
 sc = bpy.context.scene
 
 

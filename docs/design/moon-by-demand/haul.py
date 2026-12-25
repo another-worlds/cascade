@@ -10,11 +10,14 @@ import random
 
 from mathutils import Matrix, Vector, noise
 
+import body
+import cabin as C
 import fittings as fit
 import parts as K
 import people as men
+import soft as S
 import train as T
-from parts import box, cut, guts, hose, lightbar, loft, move, prism, put, shell, slab, spin, text, tube
+from parts import box, cut, guts, hose, lightbar, loft, move, prism, put, rim, shell, slab, spin, text, tube
 
 R = random.Random(31)
 FLOOR = 1.20
@@ -53,7 +56,7 @@ def side_frame(e, s, t0, t1, y0, y1, F):
 def panel(F, s, e, y0, y1, t0, t1, m, lining='padding', plates=1, second=None):
     """A solid piece of the side: its bone, what one sees inside, the shell outside."""
     V = [tuple(at(h, e, t, s, y)) for h in (HALF_OUT, HALF_IN) for y, t in ((y0, t0), (y1, t0), (y1, t1), (y0, t1))]
-    put('dark', V, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], F)
+    put('dark', V, [q[::s] for q in ((0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0))], F)
     G, w, h = side_frame(e, s, t0, t1, y0, y1, F)
     if m and min(w, h) > .10:
         for i in range(plates):
@@ -69,7 +72,15 @@ def panel(F, s, e, y0, y1, t0, t1, m, lining='padding', plates=1, second=None):
         q = max(1, round((y1 - y0) / .46))
         for i in range(q):
             p = (y1 - y0) / q
-            shell(L @ move(-(y1 - y0) / 2 + p * (i + .5), 0, .004), cut(p - .012, (b - a).length - .012, .035), .020, lining, .012)
+            H_ = L @ move(-(y1 - y0) / 2 + p * (i + .5), 0, .002)
+            u_, v_ = p - .014, (b - a).length - .014
+            if min(u_, v_) < .05:
+                continue
+            if lining == 'padding':
+                S.pad(H_, u_, v_, .026, 'padding', .030, round_=.022, puff=.12, channels=(0,) if v_ > .42 else (), piping=None)
+            else:
+                shell(H_, cut(u_, v_, .035), .018, lining, .010)
+                fit.latches(H_, u_, v_, .0185, .028, .0060)
 
 
 def window(F, s, e, y0, y1, w0, w1, t0, t1, m):
@@ -88,7 +99,8 @@ def window(F, s, e, y0, y1, w0, w1, t0, t1, m):
         for y in (-1, 1):
             P = [(x * w / 2, y * h / 2), (x * (w / 2 - c), y * h / 2), (x * w / 2, y * (h / 2 - c))]
             prism('slate', P, -.10, .03, G)
-    prism('pane', cut(w, h, .01), -.05, -.042, G)
+    rim('rubber', cut(w + .01, h + .01, c * .9), .020, -.066, -.020, G, .06, .05)
+    put('pane', [(x, y, -.044) for x, y in K.fillet(K.ccw(cut(w, h, c * .9))[0], .06, 6)], [tuple(range(len(K.fillet(K.ccw(cut(w, h, c * .9))[0], .06, 6))))], G, True)
 
 
 def rib(F, p, q, y, w=.13, t=.12, m='slate'):
@@ -142,7 +154,8 @@ def hull(F, skip=()):
             slab('dark', -.74, .74, y0, y1, 3.10, 3.18, F, .01)
             for x in (-.37, .37):
                 shell(F @ wall((x, (y0 + y1) / 2, 3.18), (0, 0, 1), (0, 1, 0)), cut(.70, y1 - y0 - .06, .10), .040, main if y0 != BAYS[1][0] else second, .014)
-            slab('padding', -.67, .67, y0 + .02, y1 - .02, 3.07, 3.10, F, .01)
+            for x in (-.445, 0, .445):
+                S.pad(F @ move(x, (y0 + y1) / 2, 3.098) @ spin(math.pi, 'X'), .430, y1 - y0 - .05, .026, 'padding', .030, round_=.022, puff=.12)
     for s in (1, -1):        # whoever comes to save them cuts here: behind it there is only the bed
         if not (s > 0 and right):
             G, w, h = side_frame(3, s, .42 if s > 0 else .50, 1.0, .12, 1.16, F)
@@ -152,9 +165,15 @@ def hull(F, skip=()):
     slab('dark', -.72, .72, .06, 3.38, 1.02, 1.16, F, .02)
     for i in range(7):       # the floor: grates one lifts by a ring
         y = .16 + i * .455
-        shell(F @ move(0, y + .225, 1.16), cut(1.30, .44, .03), .040, 'metal', .008)
-        for k in range(9):
-            slab('dark', -.52 + k * .125, -.44 + k * .125, y + .08, y + .37, 1.196, 1.203, F, .001)
+        G = F @ move(0, y + .225, 1.16)
+        rim('metal', cut(1.30, .44, .03), .038, .004, .040, G)
+        prism('black', cut(1.24, .38, .02), .001, .003, G)
+        for k in range(27):
+            slab('metal', -.610 + k * .0469 - .0035, -.610 + k * .0469 + .0035, -.185, .185, .010, .038, G, .0015)
+        for z in (-.095, 0, .095):
+            slab('metal', -.612, .612, z - .003, z + .003, .012, .034, G, .001)
+        for s in (-1, 1):
+            hose('steel', [(s * .58 - .02, .195, .040), (s * .58 - .012, .195, .050), (s * .58 + .012, .195, .050), (s * .58 + .02, .195, .040)], .004, G, 10, 6)
     # Behind: a wall to the block that feeds the train, with a hatch in it. Ahead: a wall with the way to the bridge.
     full = mirror(HALF_OUT)
     if right:
@@ -200,82 +219,74 @@ def belly(F):
 
 
 def back(F, skip=()):
-    """The spine, longer: level over the room, then the same brow."""
+    """The spine, longer: level over the room, it ends on the roof of the cab. Nothing hangs over the glass."""
     stage(3)
-    P = [(-3.42, 3.00), (-3.20, 2.80), (-.45, 2.90), (.05, 3.23), (3.50, 3.28), (3.80, 3.40), (5.55, 3.46), (6.31, 3.36), (6.47, 3.44), (6.35, 3.60), (5.35, 3.86), (3.55, 3.86), (3.05, 3.66), (.35, 3.62), (-.20, 3.38), (-3.10, 3.30)]
+    P = [(-3.42, 3.00), (-3.20, 2.80), (-.45, 2.90), (.05, 3.23), (3.50, 3.28), (3.82, 3.38), (4.16, 3.40), (4.30, 3.46), (4.20, 3.55), (3.70, 3.66), (3.05, 3.66), (.35, 3.62), (-.20, 3.38), (-3.10, 3.30)]
     if 'top' in skip:
         P = [(-3.42, 3.00), (-3.20, 2.80), (-.45, 2.90), (-.12, 3.12), (-.20, 3.38), (-3.10, 3.30)]
-    prism('dark', P, -.34, .34, F @ T.SIDE)
+    prism('dark', P, -.34, .34, F @ T.SIDE, r=.05)
     for s in (-1, 1):
         G = F @ wall((s * .34, 0, 0), (s, 0, 0))
         for i, (q, m) in enumerate((([(-3.24, 2.98), (-3.10, 2.90), (-1.75, 2.95), (-1.70, 3.24), (-3.06, 3.20)], 'white'), ([(-1.62, 2.96), (-.52, 2.99), (-.30, 3.14), (-.36, 3.28), (-1.58, 3.25)], 'ochre'),
                                     ([(.10, 3.32), (1.62, 3.34), (1.62, 3.54), (.36, 3.52), (.06, 3.40)], 'white'), ([(1.72, 3.34), (3.36, 3.37), (3.10, 3.56), (1.72, 3.55)], 'slate'),
-                                    ([(3.66, 3.50), (5.51, 3.55), (6.15, 3.47), (6.25, 3.54), (5.33, 3.76), (3.62, 3.77), (3.30, 3.62)], 'white'))):
+                                    ([(3.48, 3.40), (4.10, 3.45), (4.18, 3.48), (3.66, 3.59), (3.24, 3.58)], 'white'))):
             if 'top' in skip and i > 1:
                 continue
             q = [(a * s, b) for a, b in q]
             shell(G, q if s > 0 else q[::-1], .055, m, .014)
         if 'top' not in skip:
-            lightbar(F @ wall((s * .20, 6.41, 3.47), (0, .85, -.52), (0, .52, .85)), .30, .070, 'slat', .012)
-            hose('rubber', [(s * .40, -3.2, 2.86), (s * .42, -1.0, 2.88), (s * .42, .1, 3.26), (s * .40, 3.2, 3.34), (s * .38, 4.0, 3.42)], .032, F)
+            hose('rubber', [(s * .40, -3.2, 2.86), (s * .42, -1.0, 2.88), (s * .42, .1, 3.26), (s * .40, 3.2, 3.34), (s * .38, 3.8, 3.40)], .032, F)
+            for y in (-2.9, -1.0, .9, 2.4):
+                box('slate', (.05, .06, .10), F @ move(s * .40, y, (2.86 if y < 0 else 3.30)), .012)
     if 'top' in skip:
         return
+    for y in (.55, 1.05, 1.95, 2.9, 3.5):          # its back: lids over the lines, a seam of bolts
+        shell(F @ move(0, y, 3.625 if y < 3.3 else 3.655), cut(.50, .42, .06), .026, 'slate', .012)
+        fit.latches(F @ move(0, y, 3.625 if y < 3.3 else 3.655), .50, .42, .028, .050, .013)
     H = F @ move(-.10, 2.35, 3.60)
-    tube('slate', (0, 0, -.1), (-.18, 0, .50), .055, H, 6)
+    tube('slate', (0, 0, -.1), (-.18, 0, .50), .055, H)
+    for z in (.10, .30):
+        tube('dark', (-.18 * (z + .1) / .6, 0, z), (-.18 * (z + .14) / .6, 0, z + .04), .066, H)
     G = H @ move(-.18, .06, .62) @ wall((0, 0, 0), (0, 1, .10))
-    prism('dark', cut(.66, .30, .09), -.20, .02, G)
-    shell(G, cut(.70, .34, .10), .07, 'white', .016)
+    prism('dark', cut(.66, .30, .09), -.20, .02, G, r=.04)
+    shell(G, cut(.70, .34, .10), .07, 'white', .022)
+    ring = lambda r, z, x: [(x + r * math.cos(i * math.tau / 40), r * math.sin(i * math.tau / 40), z) for i in range(40)]
     for x in (-.19, 0, .19):
-        prism('visor', cut(.13, .15, .040, x, 0), .066, .080, G)
-    tube('amber', (.18, 3.30, 3.70), (.18, 3.30, 3.90), .060, F, 6)
-    tube('steel', (.24, .30, 3.5), (.24, .06, 5.3), .012, F, 6, .005)
+        tube('slate', (x, 0, .06), (x, 0, .090), .076, G)
+        K.loft('visor', [ring(.062, .088, x), ring(.056, .094, x), ring(.034, .101, x), ring(.001, .104, x)], G, smooth=True)
+    slab('slate', -.36, .36, .175, .195, .02, .15, G, .008)
+    tube('slate', (.18, 3.02, 3.64), (.18, 3.02, 3.70), .075, F)
+    K.loft('amber', [[(.18 + r * math.cos(i * math.tau / 32), 3.02 + r * math.sin(i * math.tau / 32), z) for i in range(32)] for r, z in ((.056, 3.70), (.056, 3.80), (.048, 3.84), (.026, 3.862), (.001, 3.866))], F, smooth=True)
+    tube('slate', (.24, .30, 3.5), (.24, .28, 3.68), .026, F)
+    tube('steel', (.24, .28, 3.66), (.24, .06, 5.3), .009, F, 12, .003)
     # Panels that drink the sun when the train stands, folded out to the left.
     for i in range(3):
         G = F @ move(-.62 - i * .02, .72 + i * .92, 3.68 + i * .01) @ spin(-.16, 'Y')
-        shell(G, cut(.52, .86, .08), .030, 'glass', .012)
-        for k in range(1, 5):
-            slab('steel', -.24, .24, -.43 + k * .172 - .002, -.43 + k * .172 + .002, .030, .0312, G, 0)
-        slab('steel', -.002, .002, -.41, .41, .030, .0314, G, 0)
+        rim('slate', cut(.52, .86, .08), .020, .0, .034, G)
+        prism('dark', cut(.50, .84, .07), .002, .016, G)
+        for a in range(3):
+            for b in range(5):
+                prism('glass', cut(.150, .150, .012, -.158 + a * .158, -.316 + b * .158), .015, .0205, G)
+        for y in (-.25, .25):
+            tube('steel', (.27, y, -.02), (.34, y, -.10), .016, G)
     fit.eye(F @ wall((.30, -.10, 3.52), (0, -1, -.2)))
-    tube('white', (.02, 1.05, 3.62), (.02, 1.05, 3.72), .13, F, 20, .11)       # the ear that hears the port
-    tube('white', (.02, 1.05, 3.72), (.02, 1.05, 3.77), .11, F, 20, .04)
+    dome = lambda r, z: [(.02 + r * math.cos(i * math.tau / 48), 1.50 + r * math.sin(i * math.tau / 48), z) for i in range(48)]
+    tube('slate', (.02, 1.50, 3.61), (.02, 1.50, 3.645), .165, F)
+    K.loft('white', [dome(.145, 3.64), dome(.142, 3.70), dome(.124, 3.745), dome(.080, 3.782), dome(.030, 3.796), dome(.001, 3.798)], F, smooth=True)       # the ear that hears the port
 
 
 def cab(F, skip=()):
     """The bridge, half a metre longer than the one of the ore train; behind the right seat stands the lock."""
-    main, second = 'white', 'slate'
-    stage(3)
-    P = CAB
-    n = len(P)
-    Q = K.inset(P, .20)
-    x0, x1 = .80, 1.12
     right, top = 'right' in skip, 'top' in skip
-    face = {0: second, 1: 'dark', 2: 'dark', 3: second, 4: None, 5: None, 6: main, 7: main, 8: 'open'}
-    for i in range(n):
-        a, b = P[i], P[(i + 1) % n]
-        c, d = Q[i], Q[(i + 1) % n]
-        mid = [(x0, *a), (x0, *b), (-x0, *b), (-x0, *a)]
-        if face[i] == 'open' or (top and i in (5, 6, 7)):
-            continue
-        if face[i]:
-            put('dark', mid, [(0, 1, 2, 3)], F)
-            T.pane(F, mid, face[i], .035, .045)
-            if i in (6, 7):
-                T.pane(F, mid, second, .30, .060)
-        else:
-            T.bars(F, mid, .075)
-            T.pane(F, mid, 'pane', .03, .010)
-        for s in (-1, 1):
-            if s > 0 and right and i in (4, 5, 6, 7):
-                continue
-            q = [(s * x1, *c), (s * x1, *d), (s * x0, *b), (s * x0, *a)]
-            q = q if s > 0 else q[::-1]
-            if face[i]:
-                put('dark', q, [(0, 1, 2, 3)], F)
-                T.pane(F, q, main if face[i] != 'dark' else second, .030, .035)
-            else:
-                T.bars(F, q, .060)
-                T.pane(F, q, 'pane', .025, .010)
+    if skip:
+        I = F.inverted()
+        K.CLIP[0] = lambda c: not ((right and (I @ Vector(c)).x > .60 and (I @ Vector(c)).z > 1.52) or (top and (I @ Vector(c)).z > 2.96))
+    sides = [s for s in (1, -1) if not (s > 0 and right)]
+    B = C.shellwork(F, 0.0, 'ОБОЗ-Д', stage=stage, sides=sides, top=not top)
+    K.CLIP[0] = None
+    stage(3)
+    x0, x1 = .80, 1.12
+    second, main = 'slate', 'white'
     for s in (-1, 1):
         q = [(s * x1, 3.60, 1.60), (s * x1, 3.60, 2.92), (s * x0, 3.40, 3.02), (s * x0, 3.40, 1.50)]
         if s > 0 and right:
@@ -283,83 +294,18 @@ def cab(F, skip=()):
         put('dark', q, [(0, 1, 2, 3)], F)
         T.pane(F, q if s > 0 else q[::-1], second, .03, .035)
         across('dark', [(x, z) for x, z in ((s * .64 if s < 0 else 0, 1.50), (s * .80, 1.50), (s * .80, 3.02), (s * .64 if s < 0 else 0, 3.02))], 3.39, 3.45, F)
-    for s in (-1, 1):
-        if s > 0 and right:
-            continue
+    for s in sides:
         G = F @ wall((s * x1, 0, 0), (s, 0, 0))
-        solid = [(y * s, z) for y, z in ((3.60, 1.60), (3.82, 1.27), (5.39, 1.27), (5.93, 1.63), (6.05, 1.92), (4.97, 1.98), (4.97, 3.17), (3.80, 3.17), (3.60, 2.92))]
-        prism('dark', solid if s > 0 else solid[::-1], -.06, .0, G)
-        low = [(y * s, z) for y, z in ((4.76, 1.34), (5.37, 1.34), (5.87, 1.67), (5.95, 1.86), (4.76, 1.90))]
-        shell(G, low if s > 0 else low[::-1], .050, 'ochre', .014)
-        K.mark('number', G @ move(5.24 * s, 1.63, .051), .70)
-        fit.eye(G @ move(4.86 * s, 3.02, .02))
-        win = [(4.97 * s, 1.98), (6.07 * s, 1.92), (6.11 * s, 2.10), (5.85 * s, 2.93), (5.40 * s, 3.17), (4.97 * s, 3.17)]
-        W = win if s > 0 else win[::-1]
-        prism('pane', K.inset(W, .03), -.02, -.012, G)
-        for a, b in zip(W, W[1:] + W[:1]):
-            d = Vector(b) - Vector(a)
-            m_ = (Vector(a) + Vector(b)) / 2
-            box('slate', (d.length + .03, .070, .06), G @ move(m_.x, m_.y, -.005) @ spin(math.atan2(d.y, d.x)), .012)
+        K.mark('number', G @ move(5.27 * s, 1.64, .049), .66)
+        K.mark('tape', F @ wall((s * 1.124, 5.42, 1.305), (s, 0, 0)), .62, .030)
         if s < 0:       # the left side has no door: lids over the fans, a hatch for the worst day
-            shell(G @ move(-4.08, 2.60, 0), cut(.78, .92, .16), .055, main, .018)
-            shell(G @ move(-4.08, 2.60, .05), cut(.46, .52, .12), .018, 'rust', .010)
-            hose('steel', [(-4.22, 2.60, .06), (-4.22, 2.60, .12), (-3.94, 2.60, .12), (-3.94, 2.60, .06)], .014, G, 8, 4)
-            T.bay(G @ move(-4.10, 1.74, .02), .74, .56, 'white', 'ВОЗДУХ', 'vent')
-        if 'top' not in skip:
-            prism('slate', [(4.40, 3.20), (5.00, 3.20), (4.90, 3.62), (4.50, 3.62)], s * .52 - .10, s * .52 + .10, F @ T.SIDE)
-    a, b = Vector((0, *P[3])), Vector((0, *P[4]))
-    d = (b - a).normalized()
-    G = F @ wall((a + b) / 2 + Vector((0, d.z, -d.y)) * .045, (0, d.z, -d.y), d)
-    for i in range(3):
-        lightbar(G @ move(.20 + i * .045, .13 - i * .13, .0), .92 - i * .09, .046, 'slat', .012)
-    shell(G @ move(-.52, 0, 0), cut(.44, .46, (.05, .13, .13, .05)), .055, 'ochre', .016)
-    tube('dark', (-.52, 0, .04), (-.52, 0, .13), .145, G, 6)
-    tube('visor', (-.52, 0, .125), (-.52, 0, .140), .100, G, 20)
-    a, b = Vector((0, *P[2])), Vector((0, *P[3]))
-    d = (b - a).normalized()
-    G = F @ wall((a + b) / 2, (0, d.z, -d.y), d)
-    shell(G, cut(1.30, .52, .12), .060, main, .018)
-    text('ОБОЗ-Д', .085, 'inked', G @ move(-.30, .02, .062))
-    K.mark('height', G @ move(.36, .03, .061), .30)
-    fit.seam_bolts(G, 1.10, .42, 6, .060)
-    for s in (-1, 1):
-        fit.lug(F @ wall((s * .46, 5.50, 1.09), (0, .55, -.83)), .06)
-    bridge(F, skip)
-
-
-def seat(S):
-    box('dark', (.24, .24, .34), S @ move(0, 0, .14), .03)
-    shell(S @ wall((0, .02, .34), (0, 0, 1), (0, 1, 0)), cut(.50, .54, .10), .10, 'padding2', .02)
-    shell(S @ wall((0, -.30, .40), (0, 1, .16), (0, -.16, 1)) @ move(0, .42, 0), cut(.48, .84, .12), .11, 'padding2', .02)
-    shell(S @ wall((0, -.27, .40), (0, 1, .16), (0, -.16, 1)) @ move(0, .92, .02), cut(.28, .22, .06), .12, 'ochre', .02)
-    shell(S @ wall((0, -.42, .40), (0, -1, -.16), (0, -.16, 1)) @ move(0, .44, 0), cut(.44, .80, .12), .04, 'slate', .02)
-
-
-def bridge(F, skip=()):
-    slab('dark', -1.0, 1.0, 3.42, 5.62, 1.10, FLOOR, F, .02)
-    K.LIGHTS.append(('AREA', F @ move(-.2, 5.0, 3.26), 14, (1, .80, .58), .6))
-    K.LIGHTS.append(('POINT', F @ move(-.1, 5.72, 1.95), 4, (.55, .80, 1), .12))
-    for x in (-.52, .52):
-        seat(F @ move(x, 4.98, FLOOR))
-    prism('dark', [(5.40, 1.20), (5.72, 1.20), (6.02, 1.60), (5.92, 1.86), (5.62, 1.90), (5.50, 1.64)], -.94, .94, F @ T.SIDE)
-    for i, (x, w, h) in enumerate(((-.68, .34, .22), (-.28, .34, .22), (.12, .30, .20), (.60, .40, .24))):
-        G = F @ wall((x, 5.60, 2.0), (-x * .30, -1, .35))
-        prism('dark', cut(w + .03, h + .03, .05), -.03, .004, G)
-        K.display(('route', 'train', 'life', 'eyes')[i], G @ move(0, 0, .010), (.33, .33, .22, .40)[i], 1.8, .008)
-        for k in range(5):
-            box('slate', (.030, .018, .010), G @ move(-.08 + k * .04, -h / 2 - .035, .012), .003)
-    Q = F @ wall((-.52, 5.46, 1.98), (0, -1, .35))      # the yoke: two grips, a thumb wheel on each
-    tube('slate', (0, 0, -.16), (0, 0, .02), .035, Q, 12)
-    hose('rubber', [(-.17, .10, .05), (-.18, .0, .06), (-.10, -.06, .03), (.10, -.06, .03), (.18, .0, .06), (.17, .10, .05)], .017, Q, 10, 6)
-    for s in (-1, 1):
-        tube('ochre', (s * .165, .085, .075), (s * .165, .085, .090), .012, Q, 12)
-    for k, m in enumerate(('red_paint', 'ochre', 'slate')):      # between the seats: brake, thrust, the lamp over the road
-        fit.lever(F @ move(-.10 + k * .10, 5.10, 1.52), .13, m)
-    slab('dark', -.17, .17, 4.90, 5.30, FLOOR, 1.52, F, .03)
-    for i in range(3):
-        slab('slate', -1.05, -.90, 3.50 + i * .42, 3.86 + i * .42, 2.62, 3.05, F, .03)
-    if 'top' not in skip:
-        lightbar(F @ move(-.32, 4.10, 3.30) @ spin(math.pi, 'X'), .10, 1.0, 'warm', .010)
+            shell(G @ move(-4.22, 2.60, 0), cut(.98, .92, .16), .050, main, .020)
+            S.louvre(G @ move(-4.40, 2.60, .056), .40, .56, 8, 'slate', 'dark', .010)
+            rim('rust', cut(.36, .56, .09, -4.00, 2.60), .030, .040, .066, G)
+            hose('steel', [(-4.08, 2.60, .06), (-4.08, 2.60, .12), (-3.92, 2.60, .12), (-3.92, 2.60, .06)], .012, G, 8, 4)
+            T.bay(G @ move(-4.22, 1.74, .02), .74, .56, 'white', 'ВОЗДУХ', 'vent')
+    K.mark('height', F @ B.frame(-.38, B.u(5.80, 1.31), .043), .26)
+    C.bridge(F, 0.0, top=not top)
 
 
 def lock(F, skip=()):
@@ -462,62 +408,123 @@ def cloth(m, F, w, l, bulge, seed, drop=.0, n=70, k=70, crease=.012):
     put(m, V, Q, F, True, own=.5)
 
 
-def pillow(m, F, w, l, h):
-    v, q = men.ball((0, 0, 0), (1, 1, 1), n=40, m=24)
-    V = []
-    for p in v:
-        x, y, z = p
-        f = lambda c: math.copysign(abs(c) ** .55, c)
-        V.append((f(x) * w / 2, f(y) * l / 2, z * h / 2 * (1 + .25 * noise.noise(Vector((x * 2, y * 2, 3))))))
-    put(m, V, q, F, True, own=.5)
+def pillow(m, F, w, l, h, seed=3.0):
+    """Two pads sewn together at the edge, drawn in at the corners, dented by a head."""
+    for s in (1, -1):
+        S.pad(F @ (Matrix.Identity(4) if s > 0 else spin(math.pi, 'X')), w, l, h * .52, m, min(w, l) * .16, round_=min(w, l) * .42, puff=.05, seed=seed * s,
+              shape=(lambda x, y: -.030 * h / .15 * math.exp(-((x / (w * .24)) ** 2 + (y / (l * .22)) ** 2)) + .006 * noise.noise(Vector((x * 14 + y * 5, y * 11, seed)))) if s > 0 else None, piping=m if s > 0 else None)
 
 
 def mug(F, m='enamel', full=True):
-    tube(m, (0, 0, 0), (0, 0, .092), .036, F, 24, .040, caps=False)
-    tube(m, (0, 0, .001), (0, 0, .005), .036, F, 24)
-    tube(m, (0, 0, .092), (0, 0, .0), .036, F, 24, .033, caps=False)
-    hose(m, [(.036, 0, .078), (.066, 0, .074), (.070, 0, .040), (.036, 0, .022)], .0055, F, 8, 6)
+    """Pressed steel under enamel: a rolled lip, a foot, a handle bent from a strip."""
+    turn = lambda G: [[(r * math.cos(i * math.tau / 56), r * math.sin(i * math.tau / 56), z) for i in range(56)] for r, z in G]
+    loft(m, turn(((.001, .003), (.028, .003), (.030, .0), (.0325, .0), (.0350, .003), (.0362, .010), (.0385, .055), (.0396, .087), (.0412, .0895), (.0418, .0915), (.0410, .0935), (.0392, .0930), (.0380, .0890), (.0370, .055), (.0345, .010), (.0320, .006), (.001, .006))), F, smooth=True)
+    loft('dark', turn(((.0405, .0940), (.0420, .0925), (.0422, .0905), (.0412, .0893))), F, smooth=True)
+    hose(m, [(.036, 0, .077), (.050, 0, .080), (.064, 0, .076), (.071, 0, .060), (.069, 0, .042), (.056, 0, .026), (.034, 0, .022)], .0048, F, 16, 8)
     if full:
-        tube('broth', (0, 0, .07), (0, 0, .074), .036, F, 24)
+        tube('broth', (0, 0, .070), (0, 0, .074), .0365, F, 56)
 
 
 def bowl(F, m='enamel'):
-    ring = lambda r, z: [(r * math.cos(i * math.tau / 32), r * math.sin(i * math.tau / 32), z) for i in range(32)]
-    loft(m, [ring(.001, 0), ring(.045, 0), ring(.072, .030), ring(.082, .062), ring(.078, .062), ring(.066, .030), ring(.040, .010), ring(.001, .010)], F, smooth=True)
-    tube('broth', (0, 0, .036), (0, 0, .040), .069, F, 28)
-    for i in range(16):
+    ring = lambda r, z: [(r * math.cos(i * math.tau / 72), r * math.sin(i * math.tau / 72), z) for i in range(72)]
+    loft(m, [ring(*q) for q in ((.001, .002), (.036, .002), (.038, .0), (.043, .0), (.046, .003), (.060, .014), (.072, .030), (.079, .047), (.0825, .061), (.0835, .064), (.0820, .066), (.0795, .064), (.075, .047), (.067, .030), (.055, .016), (.040, .008), (.001, .008))], F, smooth=True)
+    loft('dark', [ring(*q) for q in ((.0810, .0665), (.0838, .0650), (.0840, .0630), (.0828, .0618))], F, smooth=True)
+    tube('broth', (0, 0, .036), (0, 0, .040), .0695, F, 72)
+    for i in range(22):
         a, r = R.uniform(0, 6.3), R.uniform(0, .055)
-        box(R.choice(('leaf', 'quilt', 'sheet')), (.014, .010, .006), F @ move(r * math.cos(a), r * math.sin(a), .041) @ spin(a * 2), .002)
+        v, q = men.ball((r * math.cos(a), r * math.sin(a), .040), (R.uniform(.005, .009), R.uniform(.004, .007), .0035), n=14, m=8)
+        put(R.choice(('leaf', 'quilt', 'sheet', 'rust')), v, q, F, True)
 
 
 def pouch(F, m, w=.11, h=.15):
-    P = [(-w / 2, 0), (w / 2, 0), (w * .46, h * .5), (w / 2, h), (-w / 2, h), (-w * .46, h * .5)]
-    prism(m, P, -.018, .018, F @ XZ)
-    prism('sheet', [(-w * .3, h * .3), (w * .3, h * .3), (w * .3, h * .62), (-w * .3, h * .62)], .018, .0195, F @ XZ)
+    """A bag of dry food: swollen in the middle, welded flat at both ends."""
+    G = F @ wall((0, 0, h / 2), (0, 1, 0))
+    for s in (1, -1):
+        S.pad(G @ (Matrix.Identity(4) if s > 0 else spin(math.pi, 'Y')), w * .96, h * .80, .017, m, .012, round_=.020, puff=.35, seed=R.random() * 9, n=(22, 26))
+    for s in (-1, 1):
+        box(m, (w, .017, .0022), G @ move(0, s * h * .43, 0), .001)
+        for k in range(3):
+            box(m, (w * .98, .0016, .0032), G @ move(0, s * h * .43 - .005 + k * .005, 0), .0005)
+    prism('sheet', cut(w * .56, h * .26, .006, 0, .004), .0165, .0182, G)
+    prism('inked', cut(w * .40, h * .035, .001, 0, h * .045), .0180, .0186, G)
+    prism('inked', cut(w * .26, h * .025, .001, 0, -h * .015), .0180, .0186, G)
 
 
 def steam(F):
-    """Three thin threads over what is hot."""
+    """Three thin threads over what is hot: they rise, turn and end in nothing."""
     for i in range(3):
-        hose('steam', [(.012 * (i - 1) + .010 * math.sin(k * 1.7 + i * 2), .010 * math.cos(k * 1.3 + i), k * .026) for k in range(6)], .0035, F, 6, 5)
+        G = []
+        for k in range(26):
+            t = k / 25
+            c = Vector((.010 * (i - 1) + .013 * t * math.sin(t * 7 + i * 2.1), .009 * math.cos(t * 6 + i), t * (.10 + .02 * i)))
+            r = .0034 * math.sin(math.pi * min(1, t * 1.02)) ** .8 + .0002
+            G.append([(c.x + r * math.cos(a), c.y + r * .5 * math.sin(a), c.z) for a in (q * math.tau / 10 for q in range(10))])
+        loft('steam', G, F, smooth=True)
 
 
 def plant(F):
     """An onion and a tomato in a cut bottle: the only green thing for a thousand kilometres."""
-    tube('grey', (0, 0, 0), (0, 0, .10), .055, F, 8, .062)
-    tube('ore', (0, 0, .095), (0, 0, .101), .056, F, 8)
-    for i in range(9):
-        a, h = i * 2.4, R.uniform(.16, .34)
+    turn = lambda G: [[(r * math.cos(i * math.tau / 48), r * math.sin(i * math.tau / 48), z) for i in range(48)] for r, z in G]
+    loft('grey', turn(((.001, 0), (.050, 0), (.055, .005), (.0565, .03), (.0545, .036), (.0565, .042), (.060, .098), (.0625, .1005), (.0605, .103), (.0575, .100), (.056, .085))), F, smooth=True)
+    V, Q = [], []
+    for j in range(9):
+        for i in range(36):
+            r, a = .057 * j / 8, i * math.tau / 36
+            V.append((r * math.cos(a), r * math.sin(a), .088 + .008 * noise.noise(Vector((r * 90 * math.cos(a), r * 90 * math.sin(a), 3)))))
+    put('ore', V, [(j * 36 + i, j * 36 + (i + 1) % 36, (j + 1) * 36 + (i + 1) % 36, (j + 1) * 36 + i) for j in range(8) for i in range(36)], F, True)
+
+    def leaf(G, L, w):
+        V, n, k = [], 12, 6
+        for j in range(n + 1):
+            t = j / n
+            half = w * math.sin(math.pi * t ** .75) ** .8 * (1 + .16 * math.sin(t * 34)) + .0004
+            for i in range(-k, k + 1):
+                u = i / k
+                V.append((half * u, L * t, .22 * abs(half * u) - L * .55 * t * t + .0015 * math.cos(u * 6)))
+        c = 2 * k + 1
+        put('leaf', V, [(j * c + i, j * c + i + 1, (j + 1) * c + i + 1, (j + 1) * c + i) for j in range(n) for i in range(2 * k)], G, True)
+    for i in range(10):
+        a, h = i * 2.4, R.uniform(.15, .31)
         b = Vector((math.cos(a), math.sin(a), 0))
-        hose('leaf', [(0, 0, .09), b * .02 + Vector((0, 0, .09 + h * .5)), b * .06 + Vector((0, 0, .09 + h)), b * .12 + Vector((0, 0, .08 + h))], .0045, F, 6, 6)
+        lean = R.uniform(.03, .10)
+        P = [Vector((0, 0, .085)), b * lean * .2 + Vector((0, 0, .09 + h * .5)), b * lean * .6 + Vector((0, 0, .09 + h)), b * lean * 1.3 + Vector((0, 0, .085 + h * 1.04))]
+        hose('leaf', P, .0038 if i % 2 else .0028, F, 10, 10)
         if i % 2:
-            for k in range(4):
-                c = b * (.02 + .02 * k) + Vector((0, 0, .12 + h * (.4 + .16 * k)))
-                G = F @ Matrix.Translation(c) @ spin(a + k * 1.9) @ spin(.5, 'X')
-                put('leaf', [(0, 0, 0), (.026, .030, .004), (0, .078, -.006), (-.026, .030, .004)], [(0, 1, 2, 3)], G)
+            for k in range(6):
+                t = .35 + k * .13
+                c = P[0].lerp(P[1], min(1, t * 2)) if t < .5 else P[1].lerp(P[2], min(1, t * 2 - 1))
+                leaf(F @ Matrix.Translation(c) @ spin(a + k * 2.4) @ spin(.55 - k * .06, 'X'), .075 - k * .006, .022 - k * .002)
     for x, y, z in ((.05, .02, .24), (-.04, .04, .19), (.02, -.05, .28)):
-        v, q = men.ball((x, y, z), (.014, .014, .013), n=12, m=8)
+        v, q = men.ball((x, y, z), (.015, .015, .0135), n=28, m=18)
         put('rust', v, q, F, True)
+        leaf(F @ move(x, y, z + .0135), .012, .004)
+
+
+def blanket(F, z):
+    """Thrown over the bed and not made: a sheet of cloth let fall on the mattress, on the pillow's edge and on what lies under it."""
+    I = Matrix.Identity(4)
+    if not body.FILE[0]:
+        cloth('quilt', F @ move(.22, .62, z + .005), 1.36, .86, .055, 2.0, .16, 110, 80, .034)
+        return
+    def solid(x0, x1, y0, y1, z0, z1):
+        V = [(x, y, q) for x in (x0, x1) for y in (y0, y1) for q in (z0, z1)]
+        return V, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    lump = lambda c, r: (lambda v, f: ([tuple(p) for p in v], f))(*men.ball(c, r, n=24, m=14))
+    things = [solid(-1.09, 1.09, .16, 1.045, z - .16, z + .004), solid(-1.4, 1.4, -.1, .15, z - .3, z + .5), lump((.10, .52, z + .02), (.26, .13, .085)), lump((.55, .66, z + .01), (.22, .16, .070)), lump((-.86, .60, z + .05), (.22, .30, .085))]
+    def fall():
+        a, b = 1.62, 1.18
+        n, m = 118, 86
+        V = []
+        for j in range(m + 1):
+            for i in range(n + 1):
+                x, y = (i / n - .5) * a, (j / m - .5) * b
+                fold = max(0, y - .30)
+                V.append((x * .98 - y * .10 + .20, .78 + y * .92 - fold * 1.7 + x * .05, z + .16 + .05 * math.sin(x * 5 + y * 3) + (fold * .5 if fold else 0) + .02 * noise.noise(Vector((x * 3, y * 3, 1)))))
+        f = [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(m) for i in range(n)]
+        return body.fall(V, f, things, 78)
+    v, f = body.memory('blanket', fall)
+    v, n, f = body.finish(v, f, 1, .007)
+    put('quilt', v, f, F, True, own=.5)
 
 
 def bed(F):
@@ -539,9 +546,8 @@ def bed(F):
         box('steel', (.20, .020, .016), G @ move(0, 0, .075) @ spin(i * math.pi / 3), .004)
     stage(4)
     for x in (-.17, .15):       # gloves dry on its warm pipe
-        box('rubber', (.085, .030, .15), F @ move(x, 1.085, 1.72) @ spin(.1, 'X'), .014)
-        for k in range(4):
-            tube('rubber', (x - .032 + k * .021, 1.087, 1.66), (x - .036 + k * .024, 1.094, 1.585 - (k % 2) * .01), .010, F, 8)
+        body.loose_glove(F @ move(x, 1.095, 1.735) @ spin(.12 * (1 if x > 0 else -1), 'Y') @ Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1))), left=x < 0)
+        prism('ochre', cut(.022, .050, .006), -.012, .012, F @ wall((x, 1.075, 1.805), (0, 1, 0)))
     tube('steel', (-.40, 1.075, 1.815), (.40, 1.075, 1.815), .010, F, 10)
     K.mark('way_out', F @ wall((0, 1.045, 1.52), (0, 1, 0)), .34)
     K.mark('belt', F @ wall((-.70, 1.071, 1.91), (0, 1, 0)), .24)
@@ -551,10 +557,9 @@ def bed(F):
     K.mark('mask', B @ move(0, .0, .100), .27)
     tube('ochre', (-.10, -.13, .09), (.10, -.13, .09), .010, B, 10)
     stage(4)
-    slab('sheet', -1.08, 1.08, .20, 1.01, z, z + .10, F, .04)
-    cloth('quilt', F @ move(.22, .62, z + .105), 1.36, .86, .055, 2.0, .16, 110, 80, .034)
-    cloth('knit', F @ move(.62, .60, z + .165) @ spin(.12), .44, .84, .030, 5.0, .20, 60, 80, .026)
-    pillow('sheet', F @ move(-.86, .60, z + .16) @ spin(.08), .36, .56, .15)
+    S.pad(F @ move(0, .605, z), 2.16, .80, .105, 'sheet', .070, channels=(-.2, 0, .2), across=(-.80, -.48, -.16, .16, .48, .80), round_=.045, puff=.06, piping='slate')
+    pillow('sheet', F @ move(-.86, .60, z + .165) @ spin(.08), .40, .60, .15)
+    blanket(F, z + .10)
     stage(3)
     # A lamp of its own, a shelf in two halves, a net.
     lightbar(F @ wall((-.99, .62, 2.56), (.86, 0, -.50), (.50, 0, .86)), .50, .030, 'inside', .010)
@@ -567,7 +572,7 @@ def bed(F):
     # The curtain: half drawn. Light wakes whoever sleeps while the other drives.
     tube('steel', (-.80, 1.13, 2.93), (.80, 1.13, 2.93), .010, F, 10)
     V, Q = [], []
-    n, k = 90, 14
+    n, k = 260, 40
     for j in range(k + 1):
         for i in range(n + 1):
             u = i / n
@@ -577,55 +582,100 @@ def bed(F):
     for j in range(k):
         Q += [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for i in range(n)]
     put('curtain', V, Q, F, True, own=.5)
+    for i in range(9):
+        tube('steel', (.70 + (i + .5) * .040 - .003, 1.13, 2.922), (.70 + (i + .5) * .040 + .003, 1.13, 2.922), .0165, F, 32)
 
 
 def galley(F, skip=()):
     """Along the left side, over the wheel: water, heat, a shelf with a rail. Everything is held by something, the road is bad."""
     stage(3)
     y0, y1, z = 1.66, 3.24, 2.02
-    slab('metal', -1.24, -.64, y0, y1, z - .035, z, F, .012)
-    slab('slate', -.665, -.635, y0, y1, z - .05, z + .025, F, .008)
+    # The top is one pressed sheet: a lip at its edge, a well for the sink.
+    slab('metal', -1.24, -.655, y0, 2.235, z - .030, z, F, .008)
+    slab('metal', -1.24, -.655, 2.605, y1, z - .030, z, F, .008)
+    slab('metal', -1.24, -1.130, 2.23, 2.61, z - .030, z, F, .006)
+    slab('metal', -.735, -.655, 2.23, 2.61, z - .030, z, F, .006)
+    hose('metal', [(-.652, y0, z - .004), (-.652, 2.0, z - .004), (-.652, 2.8, z - .004), (-.652, y1, z - .004)], .014, F, 18, 4)
+    W = F @ move(-.9325, 2.42, z)
+    P = cut(.395, .375, .05)
+    rim('steel', P, .018, -.004, .004, W, .06, .05)
+    I = K.inset(K.ccw(P)[0], .018)
+    bowl_ = [K.fillet(I, .05, 6)] + [K.fillet(I, .05, 6, d) for d in (.004, .010, .022, .045)]
+    q = [[(x, y, h) for x, y in g] for g, h in zip(bowl_, (.0, -.06, -.115, -.135, -.140))]
+    c = [(x * .16, y * .16, -.146) for x, y, _ in q[-1]]
+    n = len(c)
+    V = [v for g in q + [c] for v in g]
+    put('steel', V, [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n) for j in range(len(q)) for i in range(n)], W, True)
+    tube('dark', (0, 0, -.150), (0, 0, -.1435), .027, W)
+    for i in range(6):
+        tube('black', (.014 * math.cos(i), .014 * math.sin(i), -.145), (.014 * math.cos(i), .014 * math.sin(i), -.1428), .0035, W)
     for i, (m, w) in enumerate((('white', .50), ('ochre', .50), ('white', .50))):
-        G = F @ wall((-.68, y0 + .27 + i * .525, 1.60), (1, 0, 0))
-        shell(G, cut(w, .74, .07), .030, m, .012)
-        prism('dark', cut(.16, .028, .008, 0, .26), .028, .036, G)
+        G = F @ wall((-.672, y0 + .27 + i * .525, 1.60), (1, 0, 0))
+        prism('dark', cut(.515, .76, .06), -.05, -.002, G)
+        shell(G, cut(w, .74, .07), .030, m, .014)
+        rim('slate', cut(.20, .048, .016, 0, .285), .010, .022, .040, G)
+        slab('black', -.090, .090, .266, .304, .026, .0312, G, .002)
+        fit.latch(G @ move(.185, .285, .031), .012)
         if i == 1:
-            prism('dark', cut(.32, .30, .06, 0, -.02), .029, .035, G)
-            for k in range(5):
-                slab('slate', -.13, .13, -.12 + k * .05, -.10 + k * .05, .034, .042, G, .003)
-    # The heater with a lit pane, the tap over a sink one can cover with a board.
-    B = F @ move(-1.0, 2.96, z)
-    shell(B, cut(.40, .46, .05), .30, 'slate', .02)
-    G = F @ wall((-.80, 2.96, z + .16), (1, 0, 0))
-    prism('dark', cut(.34, .22, .04), -.02, .012, G)
-    prism('ember', cut(.24, .14, .03, -.03, 0), .011, .015, G)
-    K.display('heat', G @ move(.128, .015, .014), .072, 1.6, .005)
-    K.mark('heater', G @ move(-.03, -.088, .012), .038)
-    K.mark('drink', F @ wall((-1.075, 2.62, z + .10), (1, 0, .2)), .075)
-    for y_ in (1.80, 2.86):
-        fit.latches(F @ wall((-.648, y_, 1.60), (1, 0, 0)), .44, .70, .0, .045, .011)
-    tube('black', (-.93, 2.42, z - .01), (-.93, 2.42, z + .004), .150, F, 8)
-    tube('steel', (-.93, 2.42, z + .001), (-.93, 2.42, z + .010), .165, F, 8)
-    tube('black', (-.93, 2.42, z + .004), (-.93, 2.42, z + .012), .140, F, 8)
-    hose('steel', [(-1.12, 2.42, z), (-1.12, 2.42, z + .20), (-1.04, 2.42, z + .26), (-.95, 2.42, z + .22)], .013, F)
-    prism('cyan', cut(.012, .05, .003), .0, .004, F @ wall((-1.075, 2.52, z + .13), (1, 0, .2)))
+            S.louvre(G @ move(0, -.04, .040), .34, .34, 7, 'slate', 'dark', .012)
+        else:
+            shell(G @ move(0, -.07, .028), cut(.36, .44, .05), .010, m, .008)
+    # The heater: a door with a pane, behind it the pot shines; a handle that stays cool, two knobs.
+    B = F @ move(-1.0, 2.955, z)
+    prism('slate', cut(.42, .50, .05), .012, .335, B, r=.022)
+    for x in (-.16, .16):
+        for y in (-.19, .19):
+            tube('rubber', (x, y, 0), (x, y, .016), .018, B)
+    G = F @ wall((-.788, 2.955, z + .172), (1, 0, 0))
+    rim('dark', cut(.34, .235, .035, -.040, 0), .026, -.010, .016, G)
+    prism('black', cut(.30, .195, .02, -.040, 0), -.012, -.004, G)
+    prism('ember', cut(.24, .135, .03, -.040, -.004), -.005, -.0025, G)
+    for k in range(5):
+        tube('steel', (-.150 + k * .055, -.075, .000), (-.150 + k * .055, .075, .000), .0018, G)
+    put('pane', [(x - .040, y, .008) for x, y in K.fillet(K.ccw(cut(.29, .185, .02))[0], .02, 4)], [tuple(range(len(K.fillet(K.ccw(cut(.29, .185, .02))[0], .02, 4))))], G, True)
+    hose('steel', [(-.175, .098, .014), (-.175, .100, .046), (.095, .100, .046), (.095, .098, .014)], .0065, G, 14, 8)
+    K.display('heat', G @ move(.176, .066, .004), .074, 1.6, .005)
+    for k in (0, 1):
+        o = G @ move(.176, -.010 - k * .062, .0)
+        tube('dark', (0, 0, -.004), (0, 0, .006), .027, o)
+        tube('ochre' if k else 'white', (0, 0, .004), (0, 0, .024), .020, o, 40, .017)
+        box('dark', (.004, .016, .003), o @ move(0, .006, .0245), .001)
+    S.louvre(B @ move(0, .02, .336), .24, .16, 5, 'dark', 'dark', .010)
+    # The tap: a foot, a neck in one bend, a lever.
+    o = F @ move(-1.130, 2.42, z)
+    tube('steel', (0, 0, 0), (0, 0, .018), .031, o)
+    tube('steel', (0, 0, .015), (0, 0, .070), .0195, o, 40, .0165)
+    hose('steel', [(0, 0, .06), (0, 0, .17), (.030, 0, .235), (.095, 0, .250), (.150, 0, .215), (.160, 0, .175)], .0115, o, 24, 14)
+    tube('dark', (.160, 0, .162), (.160, 0, .178), .0135, o)
+    hose('ochre', [(0, .018, .052), (.004, .040, .062), (.010, .075, .080)], .0065, o)
+    K.mark('drink', F @ wall((-1.122, 2.63, z + .10), (1, 0, .2)), .075)
     if 'top' not in skip:
         lightbar(F @ wall((-1.015, 2.40, 2.60), (.80, 0, -.60), (.60, 0, .80)), 1.30, .026, 'inside', .010)
     K.LIGHTS.append(('AREA', F @ move(-.86, 2.35, 2.72) @ spin(-.25, 'Y'), 11, (1, .78, .52), .5))
     # A shelf on the slope, a rail before it.
-    slab('metal', -.92, -.70, 1.50, 2.42, 2.70, 2.72, F, .006)
-    tube('steel', (-.70, 1.50, 2.77), (-.70, 2.42, 2.77), .007, F, 8)
+    slab('metal', -.92, -.70, 1.50, 2.42, 2.70, 2.718, F, .005)
+    hose('steel', [(-.702, 1.50, 2.718), (-.700, 1.505, 2.775), (-.700, 1.70, 2.782), (-.700, 2.22, 2.782), (-.700, 2.415, 2.775), (-.702, 2.42, 2.718)], .0065, F, 14, 8)
+    for y in (1.60, 2.32):
+        prism('slate', [(-.90, 2.70), (-.72, 2.70), (-.90, 2.60)], -y - .006, -y + .006, F @ XZ)
     stage(4)
     for i in range(6):
         pouch(F @ move(-.80, 1.60 + i * .115, 2.72) @ spin(math.pi / 2) @ spin(R.uniform(-.1, .1), 'Y'), ('ochre', 'army', 'rust', 'ochre', 'grey', 'white')[i], .10, .15)
-    tube('steel', (-.72, 1.62, 2.655), (-.72, 2.12, 2.655), .006, F, 8)
+    tube('steel', (-.72, 1.62, 2.655), (-.72, 2.12, 2.655), .006, F)
+    for y in (1.64, 2.10):
+        tube('steel', (-.72, y, 2.655), (-.72, y, 2.705), .005, F)
     for i in range(3):       # mugs on hooks
+        hose('steel', [(-.72, 1.70 + i * .16, 2.655), (-.727, 1.70 + i * .16, 2.632), (-.742, 1.70 + i * .16, 2.640)], .003, F, 10, 8)
         G = F @ move(-.72 - .045, 1.70 + i * .16, 2.575) @ spin(R.uniform(-.25, .25)) @ spin(math.pi / 2 + .15, 'Y')
         mug(G, ('enamel', 'rust', 'army')[i], False)
     plant(F @ move(-1.06, 1.92, z))
-    slab('sheet', -.90, -.70, 2.12, 2.14, 1.80, 2.06, F, .006)
-    cloth('sheet', F @ wall((-.622, 2.13, 1.88), (1, 0, 0)), .20, .30, .010, 7.0, n=30, k=30)
-    tube('steel', (-1.02, 1.92 + .26, z), (-1.02, 1.92 + .26, z + .15), .048, F, 8, .040)
+    slab('board', -.90, -.70, 2.02, 2.20, z + .001, z + .017, F, .006)       # a board, a knife on it
+    slab('steel', -.86, -.74, 2.075, 2.098, z + .017, z + .0195, F, .001)
+    slab('dark', -.745, -.665, 2.074, 2.099, z + .016, z + .030, F, .006)
+    cloth('sheet', F @ wall((-.622, 2.62, 1.80), (1, 0, 0)), .20, .34, .010, 7.0, n=60, k=80, crease=.009)
+    tube('steel', (-1.02, 2.18, z), (-1.02, 2.18, z + .15), .040, F, 40, .036)
+    tube('ochre', (-1.02, 2.18, z + .15), (-1.02, 2.18, z + .185), .030, F, 40, .027)
+    for y_ in (1.80, 2.86):
+        fit.latches(F @ wall((-.640, y_, 1.60), (1, 0, 0)), .44, .70, .0, .045, .011)
 
 
 def washroom(F, skip=()):
@@ -636,6 +686,16 @@ def washroom(F, skip=()):
         P = [(.0, FLOOR), (.66, FLOOR), (.70, 1.73), (1.16, 1.88), (1.19, 2.0), (.86, 2.06), (.86, 2.68), (.0, 2.68)]
     across('metal', P, 2.44, 2.49, F)
     z1 = 3.10 if 'top' not in skip else 2.30
+    if 'right' not in skip:       # the side that looks into the room: pressed panels, a duct for the lines, a grille
+        o = F @ wall((0, 2.438, 0), (0, -1, 0))
+        shell(o, [(.075, 2.02), (1.155, 2.10), (1.03, 2.36), (.965, 2.50), (.86, 2.72), (.075, 2.72)], .018, 'metal', .010)
+        shell(o, [(.075, 2.75), (.85, 2.75), (.70, 3.04), (.075, 3.04)], .018, 'metal', .010)
+        shell(o, [(.075, 1.25), (.62, 1.25), (.65, 1.68), (1.10, 1.86), (1.13, 2.00), (.075, 1.985)], .018, 'slate', .010)
+        for x, z in ((.115, 2.07), (.115, 2.67), (.83, 2.67), (1.09, 2.14), (.115, 2.80), (.115, 2.99), (.68, 2.99), (.80, 2.80), (.115, 1.30), (.115, 1.93), (.58, 1.30)):
+            fit.latch(o @ move(x, z, .0185), .0085)
+        S.louvre(o @ move(.40, 2.895, .024), .40, .17, 5, 'slate', 'dark', .010)
+        S.wiring(F, [(.040, 2.425, 1.24), (.040, 2.425, 1.9), (.040, 2.425, 2.6), (.040, 2.425, 3.06)], ('hv', 'rubber', 'cable', 'rubber'), .0055, .0125, (1, 0, 0), 5)
+        rim('ochre', cut(.05, 1.86, .012, 0, 2.12), .010, .0, .030, F @ wall((0, 2.425, 0), (0, -1, 0)))
     slab('metal', .0, .045, 2.49, 2.62, FLOOR, z1, F, .008)
     slab('metal', .0, .045, 3.20, 3.32, FLOOR, z1, F, .008)
     if 'top' not in skip:
@@ -682,15 +742,20 @@ def table(F, him=True):
     z = 1.955
     slab('metal', .72, 1.18, 1.32, 2.36, 1.74, z - .04, F, .02)
     P = [(.36, 1.42), (.46, 1.32), (1.20, 1.32), (1.20, 2.38), (.46, 2.38), (.36, 2.28)]
-    prism('board', P, z - .035, z, F)
-    P2 = K.inset(P, -.012)
-    prism('slate', P2, z - .045, z - .012, F)
+    prism('board', K.inset(P, .010), z - .035, z - .001, F, r=.003)
+    rim('slate', K.inset(P, -.016), .026, z - .046, z + .006, F, .05, .045)
+    for y_ in (1.50, 2.20):       # brackets under the board, a seam where it folds
+        prism('slate', [(.72, z - .046), (1.16, z - .046), (1.16, z - .20), (1.08, z - .20)], -y_ - .010, -y_ + .010, F @ XZ, r=.004)
+    slab('dark', .705, .712, 1.35, 2.35, z - .0012, z + .0004, F, 0)
+    fit.hinge(F @ move(.708, 1.40, z), .06)
+    fit.hinge(F @ move(.708, 2.30, z), .06)
     tube('slate', (.70, 1.84, 1.70), (.46, 1.84, 1.90), .022, F, 10)
     x, y = SEAT
     tube('slate', (.40, y, FLOOR + .10), (x + .04, y, FLOOR + .16), .035, F, 10)
     tube('slate', (.40, y, FLOOR), (.40, y, FLOOR + .13), .055, F, 10)
     tube('slate', (x, y, FLOOR + .13), (x, y, FLOOR + .42), .032, F, 12)
-    shell(F @ move(x, y, FLOOR + .41), cut(.36, .38, .09), .055, 'padding2', .018)
+    tube('dark', (x, y, FLOOR + .40), (x, y, FLOOR + .425), .150, F, 56)
+    S.pad(F @ move(x, y, FLOOR + .422), .38, .39, .060, 'padding2', .13, channels=(-.07, .07), round_=.035, puff=.05, piping='dark')
     for y_, what in ((2.10, 'window'), (1.82, 'voice'), (1.50, 'pull')):      # under the window: what is the pressure, the voice of the bridge, the shutter by hand
         G = F @ wall((1.150, y_, 1.985), (-.965, 0, .263))
         if what == 'window':
@@ -699,44 +764,54 @@ def table(F, him=True):
             fit.grille(G, .16, .10, 4)
             tube('ochre', (.115, .0, .0), (.115, .0, .016), .014, G, 12)
         else:
-            K.mark('pull', G @ move(-.05, .0, .0), .22)
+            K.mark('pull', G @ move(-.012, .0, .0), .17)
             fit.lever(G @ move(.12, -.03, .0), .12, 'ochre')
     stage(4)
     on = F @ move(0, 0, z)
     bowl(on @ move(.62, 2.10, 0))
     tube('steel', (.60, 2.165, .066), (.50, 2.235, .012), .0045, on, 8)
-    box('sheet', (.085, .055, .035), on @ move(.60, 1.565, .018) @ spin(.4), .012)
+    o = on @ move(.60, 1.50, 0)                 # a flask, its cap beside it
+    K.loft('army', [[(r * math.cos(i * math.tau / 48), r * math.sin(i * math.tau / 48), h) for i in range(48)] for r, h in ((.001, .0), (.034, .0), (.0375, .004), (.0375, .150), (.036, .160), (.028, .172), (.024, .178), (.024, .196), (.020, .197), (.019, .150))], o, smooth=True)
+    for h in (.018, .140):
+        tube('steel', (0, 0, h), (0, 0, h + .006), .0382, o, 48)
+    tube('army', (.075, .035, 0), (.075, .035, .032), .0275, on @ move(.60, 1.50, 0), 40)
     # The glove he mends: the ring off, a new seal beside it, tape, a small lamp.
-    G = on @ move(.98, 1.56, .03) @ spin(.5)
-    box('rubber', (.095, .11, .045), G, .018)
-    for k in range(4):
-        tube('rubber', (-.036 + k * .024, .05, 0), (-.040 + k * .027, .125 + (k in (1, 2)) * .012, -.008), .0115, G, 10)
-    tube('rubber', (.045, .0, 0), (.082, .045, -.006), .0125, G, 10)
-    tube('ochre', (0, -.055, 0), (0, -.10, 0), .046, G, 20)
+    if body.FILE[0]:
+        body.loose_glove(on @ move(.93, 1.60, .032) @ spin(.75))
+    else:
+        G = on @ move(.98, 1.56, .03) @ spin(.5)
+        box('rubber', (.095, .11, .045), G, .018)
+        tube('ochre', (0, -.055, 0), (0, -.10, 0), .046, G, 20)
     for q, (x_, y_) in enumerate(((.80, 1.50), (.86, 1.44))):
         ring = [(.045 * math.cos(i * math.tau / 24), .045 * math.sin(i * math.tau / 24), .006) for i in range(25)]
-        hose('cable' if q else 'black', ring, .0045, on @ move(x_, y_, 0), 6, 1)
+        hose('cable' if q else 'black', ring, .0045, on @ move(x_, y_, 0), 16, 4)
     tube('steel', (1.09, 1.42, .0), (1.09, 1.42, .025), .040, on, 24)
     # On the floor: his boots of the road, a crate of food that does not fit anywhere, a strap.
     for x_, a in ((-.30, .15), (-.18, -.05)):
         G = F @ move(x_, 1.32, FLOOR) @ spin(a + 2.8)
-        prism('rubber', [(.050, -.12), (.060, .02), (.060, .13), (.030, .22), (-.030, .22), (-.055, .13), (-.052, .02), (-.050, -.12)], 0, .03, G)
-        tube('padding2', (0, -.05, .03), (0, -.05, .25), .056, G, 16, .066)
-        box('padding2', (.095, .20, .085), G @ move(0, .09, .07), .03)
-        box('ochre', (.10, .05, .03), G @ move(0, .175, .05), .012)
+        body.empty_boot(G)
     G = F @ move(.46, 1.62, FLOOR) @ spin(.06)
-    shell(G, cut(.34, .44, .05), .26, 'army', .014)
-    slab('dark', -.19, .19, -.03, .03, -.0, .275, G, .004)
+    shell(G, cut(.34, .44, .05), .25, 'army', .014)
+    rim('slate', cut(.352, .452, .054), .012, .205, .222, G, .03, .025)
+    for x_ in (-.10, .10):
+        S.ribbon('dark', [(x_, -.229, .02), (x_, -.229, .24), (x_, -.20, .262), (x_, .20, .262), (x_, .229, .24), (x_, .229, .02)], .036, .003, G)
+        S.buckle(G @ move(x_, .06, .264) @ Matrix.Scale(.55, 4))
+    S.louvre(G @ move(0, 0, .262), .10, .22, 4, 'slate', 'dark', .006)
     # Seals of the runs, one for each: this is their calendar.
-    W = F @ wall((.47, 2.435, 2.42), (0, -1, 0))
-    prism('dark', cut(.66, .46, .06), -.01, .008, W)
+    W = F @ wall((.47, 2.412, 2.42), (0, -1, 0))
+    prism('dark', cut(.66, .46, .06), -.008, .008, W)
+    rim('slate', cut(.70, .50, .07), .022, -.010, .014, W)
     for j in range(4):
         tube('steel', (-.29, .17 - j * .105, .016), (.29, .17 - j * .105, .016), .003, W, 6)
         for i in range(11):
             if j == 3 and i > 3:
                 break
             G = W @ move(-.27 + i * .054, .140 - j * .105, .018) @ spin(R.uniform(-.12, .12))
-            prism(R.choice(('ochre', 'rust', 'white', 'army', 'grey', 'ochre')), cut(.036, .060, .010), 0, .004, G)
+            prism(R.choice(('ochre', 'rust', 'white', 'army', 'grey', 'ochre')), cut(.036, .060, .010), 0, .0052, G, r=.0016)
+            rim('steel', K.fillet(cut(.012, .012, .003, 0, .021), .004, 4), .0022, .004, .0064, G)
+            hose('steel', [(0, .021, .006), (0, .033, .009), (0, .041, .002), (0, .034, -.004), (0, .022, -.001)], .0011, G, 8, 6)
+            slab('inked', -.010, .010, -.010, -.0075, .0050, .0056, G, 0)
+            slab('inked', -.010, .005, -.017, -.0150, .0050, .0056, G, 0)
     if him:
         stage(0)
         men.at_table(F @ move(SEAT[0], SEAT[1], FLOOR) @ spin(-math.pi / 2), z - FLOOR)
@@ -760,8 +835,11 @@ def locker(F, skip=()):
     stage(4)
     S = F @ move(-.86, 1.30, 1.90)
     shell(S, cut(.10, .08, .02), .03, 'glassy', .006)
-    for z, w in ((.03, .060), (.075, .072), (.12, .050)):
-        box('glassy', (w, w * .7, .050), S @ move(0, 0, z + .02) @ spin(z * 5), .016)
+    L_ = lambda *P: men.limb([(Vector(p), r) for p, r in P], 28)      # a fox that sits, its tail round its feet
+    v, _, q = men.melt([L_(((0, -.010, .040), .024), ((0, -.004, .066), .022), ((0, .006, .092), .014)), L_(((0, .008, .098), .0165), ((0, .030, .094), .009), ((0, .044, .091), .0035)),
+                        L_(((.011, .004, .108), .006), ((.013, .002, .126), .0018)), L_(((-.011, .004, .108), .006), ((-.013, .002, .126), .0018)), L_(((.009, .018, .075), .008), ((.009, .022, .036), .006)), L_(((-.009, .018, .075), .008), ((-.009, .022, .036), .006)),
+                        L_(((-.010, -.026, .038), .008), ((-.034, -.010, .037), .010), ((-.030, .018, .038), .009), ((-.008, .034, .037), .004))], .0016, 6)
+    put('glassy', v, q, S @ spin(-2.2), True)
     helm = F @ move(-.90, 1.50, 2.055) @ spin(-1.9)      # his helmet, within reach
     men.helmet(helm, 'ochre', 'slate')
     stage(3)
@@ -771,7 +849,9 @@ def locker(F, skip=()):
     for x, r in ((.50, .050), (.38, .032)):
         hose('metal', [(x, .20, 3.02), (x, 1.2, 3.02), (x, 2.3, 3.02), (x, 3.30, 3.02)], r, F, 12)
         for y in (.7, 1.7, 2.7):
-            tube('slate', (x, y - .02, 3.02), (x, y + .02, 3.02), r + .008, F, 12)
+            tube('slate', (x, y - .016, 3.02), (x, y + .016, 3.02), r + .007, F, 12)
+            box('slate', (.030, .032, .020), F @ move(x, y, 3.02 + r + .012), .005)
+            tube('steel', (x + r + .004, y, 3.02), (x + r + .020, y, 3.02), .005, F, 6)
     lightbar(F @ move(-.12, 1.75, 3.068) @ spin(math.pi, 'X'), .070, 1.5, 'inside', .010)
     K.LIGHTS.append(('AREA', F @ move(-.10, 1.7, 3.00), 13, (1, .80, .56), .8))
 

@@ -14,6 +14,7 @@ from mathutils import Matrix, Vector
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import body  # noqa: E402
 import parts as K  # noqa: E402
 import people as men  # noqa: E402
 from parts import move, spin  # noqa: E402
@@ -21,6 +22,7 @@ from parts import move, spin  # noqa: E402
 ARG = sys.argv[sys.argv.index('--') + 1:]
 OUT, WHAT, FAST = ARG[0], ARG[2], '--fast' in ARG
 K.INK[0] = os.path.join(ARG[1], 'ink') if os.path.exists(os.path.join(ARG[1], 'ink')) else ''
+body.FILE[0] = os.path.join(ARG[1], 'body.npz') if os.path.exists(os.path.join(ARG[1], 'body.npz')) else ''
 bpy.ops.wm.read_factory_settings(use_empty=True)
 eye, look, fov, floor = (0, -6, 2), (0, 0, 1), 40, True
 if WHAT == 'people':
@@ -77,6 +79,7 @@ if WHAT == 'soft':
     men.sitting(move(.9, 0, 0) @ spin(.5), seed=2.3)
     eye, look, fov = (.0, -3.0, 1.35), (0, 0, .85), 40
 K.pour()
+K.settle()
 if WHAT == 'cut':
     tint = {2: (.17, .25, .12), 3: (.05, .20, .42), 4: (.70, .30, .02)}
     for st, c in tint.items():
@@ -97,7 +100,7 @@ for kind, F, power, colour, size in K.LIGHTS:
         q.shadow_soft_size = size
     o = bpy.data.objects.new('l', q)
     o.matrix_world = F
-    o.visible_camera = False
+    o.visible_camera = o.visible_glossy = False
     bpy.context.collection.objects.link(o)
 sc = bpy.context.scene
 w = sc.world = bpy.data.worlds.new('w')

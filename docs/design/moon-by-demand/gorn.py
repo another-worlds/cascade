@@ -26,6 +26,7 @@ import borrow  # noqa: E402
 import far  # noqa: E402
 import fittings as fit  # noqa: E402
 import ox  # noqa: E402
+import body  # noqa: E402
 import parts as K  # noqa: E402
 import people as men  # noqa: E402
 import soil  # noqa: E402
@@ -38,6 +39,7 @@ OUT, FOLDER, VIEW = ARG[0], ARG[1], ARG[2]
 FAST = '--fast' in ARG
 G_ = borrow.post(OUT, FOLDER)
 K.INK[0] = os.path.join(FOLDER, 'ink')
+body.FILE[0] = os.path.join(FOLDER, 'body.npz') if os.path.exists(os.path.join(FOLDER, 'body.npz')) else ''
 bpy.ops.wm.read_factory_settings(use_empty=True)
 R = random.Random(77)
 E4 = Matrix.Identity(4)
@@ -645,11 +647,13 @@ if VIEW == 'stamp':
     stage(0)
     men.stamping(move(LINE[0] + 6.3, WHEEL[1] - 1.43, .10) @ spin(.02), True)
 K.pour()
+K.settle()
 if VIEW != 'flow':
     q = move(45.5, -13.4, 0) @ spin(-math.pi / 2)
     ox.body(FOLDER, q)
     ox.marks(q)
     K.pour()
+    K.settle()
 if VIEW == 'flow':        # the metal goes out by the far end, the heat by the roof
     flow('metal')
     for i in range(16):
@@ -661,6 +665,7 @@ if VIEW == 'flow':        # the metal goes out by the far end, the heat by the r
         for k in (-3, 0, 3):
             hose('steel', [((a + b) / 2 + k, 7.6, 11.5), ((a + b) / 2 + k * 1.2, 8.5, 16), ((a + b) / 2 + k * 1.6, 9, 20), ((a + b) / 2 + k * 2.0, 8, H + .7)], .22, None, 10)
     K.pour()
+    K.settle()
 country()
 for kind, F_, power, colour, size in K.LIGHTS:
     G_['lamp'](kind, F_, power * {'stages': .2, 'flow': 0}.get(VIEW, 1), colour, size=size)

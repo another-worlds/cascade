@@ -1,7 +1,7 @@
 # The ore train «Обоз» (Рудный состав)
 
-Status: third draft by Claude (the art session), 2026-12-25. Alex did not take the first one: it lacked the look of science
-fiction. About the second one he said: «сам обоз мне тоже нравится», and later: «Убери, пожалуйста, крылья у него наверху». They are gone. The name was a proposal, he uses it himself. A drawing, samples and
+Status: fourth draft by Claude (the art session), 2026-12-25. Alex did not take the first one: it lacked the look of science
+fiction. About the second one he said: «сам обоз мне тоже нравится», and later: «Убери, пожалуйста, крылья у него наверху» and «козырек убери». Both are gone, the cab is new, he has not seen it yet. The name was a proposal, he uses it himself. A drawing, samples and
 pictures; nothing in the game follows from it yet. Its variant for long hauls, with a room to live in: [haul.md](haul.md). Part of [the Moon by its demand](README.md); why it looks so: [form.md](form.md).
 
 ---
@@ -28,7 +28,7 @@ pictures; nothing in the game follows from it yet. Its variant for long hauls, w
 | --- | --- |
 | **кабина-гондола** висит впереди колёс | водитель видит землю прямо под собой: на дороге режут кабель и ставят засады |
 | **просвет** между кабиной и двигателем | попадание в двигатель не достаёт до людей; в шее лаз и шланги |
-| **хребет** поднимается вперёд и нависает козырьком | он держит всё сразу, а козырёк закрывает стекло от низкого солнца |
+| **хребет** поднимается вперёд и кончается на крыше кабины | он держит всё сразу. Раньше он нависал над стеклом козырьком, Лёша попросил его убрать |
 | **плоские радиаторы** на крыше по бокам хребта, горячий край светится | без воздуха тепло уходит только излучением. Раньше это делали два поднятых плавника, Лёша попросил их убрать |
 | **барабан** в обручах | поворачивается люком вверх под погрузку и люком вниз над ямой; крышка нужна, на Луне руда скачет на каждой кочке |
 | **колесо из башмаков,** без резины | лунная ночь резину крошит [догадка] |
@@ -94,9 +94,9 @@ pictures; nothing in the game follows from it yet. Its variant for long hauls, w
 
 ## Чем черновик хуже главного образца
 
-1. У Mule тысячи мелочей: таблички, тросы, царапины по кромкам. У нас крупные плиты чистые.
-2. В гондоле мало приборов, потолок и пол голые.
-3. Краска ложится ровно, без подтёков и сажи у радиаторов.
+1. У Mule тысячи мелочей: таблички, тросы, крепёж. У нас крупные плиты пустоваты.
+2. На новый уровень качества поднята кабина, звенья и двигатель только наполовину.
+3. Износ формой, вмятиной или заплатой, есть лишь на последнем звене.
 4. Рядом с ним «Вол» выглядит земным грузовиком. Его чертёж ведёт другая сессия, поэтому я его не трогал.
 
 ## Чего не знаем

@@ -1,0 +1,58 @@
+<!doctype html><meta charset=utf-8>
+<!-- A test page for form.md, not the game. Next to it lie: js/ (three.module.js, three.core.js, RoomEnvironment.js of three r186), ink/ (the pictures of ink.py), the files of export.py.
+     ?load=near,car-near@-7.4 : what stands and where along y (or x:y); inst=1 draws what repeats at once; eye, at, fov: the camera. The title says the milliseconds. -->
+<style>body{margin:0;background:#000}</style><script type=module>
+import * as THREE from './js/three.module.js'
+import {RoomEnvironment} from './js/RoomEnvironment.js'
+const Q=new URLSearchParams(location.search), W=1920,H=1080
+const r=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:true})
+r.setSize(W,H); r.setPixelRatio(1); document.body.append(r.domElement)
+r.toneMapping=THREE.AgXToneMapping; r.toneMappingExposure=+(Q.get('ex')||1)
+r.shadowMap.enabled=true; r.shadowMap.type=THREE.PCFSoftShadowMap
+const sc=new THREE.Scene()
+const env=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture
+sc.environment=env; sc.environmentIntensity=+(Q.get('env')||.18)
+const L=new THREE.TextureLoader(), mats={}
+async function load(name){
+  const j=await(await fetch(name+'.json')).json(), b=await(await fetch(name+'.bin')).arrayBuffer(), g=new THREE.Group()
+  for(const p of j.parts){
+    const G=new THREE.BufferGeometry(); let a=p.at
+    const take=(n,k)=>{const x=new Float32Array(b,a,n*k); a+=n*k*4; return new THREE.BufferAttribute(x,k)}
+    G.setAttribute('position',take(p.v,3)); G.setAttribute('normal',take(p.v,3)); if(p.uv)G.setAttribute('uv',take(p.v,2))
+    G.setIndex(new THREE.BufferAttribute(new Uint32Array(b,a,p.i),1))
+    let m=mats[p.name]
+    if(!m){
+      if(p.tex){const t=await L.loadAsync('ink/'+p.tex); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=16
+        m=new THREE.MeshStandardMaterial({map:t,roughness:.42,transparent:!p.lit}); if(p.lit){m.emissiveMap=t;m.emissive=new THREE.Color(1,1,1);m.emissiveIntensity=p.lit*.5}}
+      else if(p.clear)m=new THREE.MeshStandardMaterial({color:0x223038,roughness:.05,transparent:true,opacity:p.name=='pane'?.14:.06,depthWrite:false})
+      else{const o={color:new THREE.Color(...p.color),roughness:p.rough,metalness:p.metal}
+        m=p.coat>.2?new THREE.MeshPhysicalMaterial({...o,clearcoat:p.coat,clearcoatRoughness:.16}):p.sheen>.1?new THREE.MeshPhysicalMaterial({...o,sheen:p.sheen,sheenRoughness:.45,sheenColor:new THREE.Color(.5,.5,.5)}):new THREE.MeshStandardMaterial(o)
+        if(p.power>0){m.emissive=new THREE.Color(...p.glow);m.emissiveIntensity=Math.min(p.power,3)}}
+      if(['curtain','quilt','overall','vest','steam','leaf'].includes(p.name))m.side=THREE.DoubleSide
+      mats[p.name]=m}
+    const q=new THREE.Mesh(G,m); q.castShadow=!p.tex&&!p.clear; q.receiveShadow=true; G.computeBoundingSphere(); g.add(q)}
+  g.userData=j; return g}
+const names=(Q.get('load')||'near').split(',')     // name@y or name@x:y
+const groups={}
+const many={}
+if(Q.get('inst')){for(const n of names.splice(0)){const [k,p]=n.split('@'),[x,y]=p?(p.includes(':')?p.split(':').map(Number):[0,+p]):[0,0]; (many[k]??=[]).push([x,y])}
+ for(const k in many){groups[k]=await load(k); for(const c of groups[k].children){ if(many[k].length>4&&c.material.map&&c.material.transparent)continue
+   const q=new THREE.InstancedMesh(c.geometry,c.material,many[k].length); many[k].forEach(([x,y],i)=>q.setMatrixAt(i,new THREE.Matrix4().makeTranslation(x,y,0))); q.castShadow=c.castShadow&&k.includes('near'); q.receiveShadow=true; q.computeBoundingSphere(); sc.add(q)}}}
+for(const n of names){const [k,p]=n.split('@'); groups[k]??=await load(k); const c=groups[k].clone(); const [x,y]=p?(p.includes(':')?p.split(':').map(Number):[0,+p]):[0,0]; c.position.set(x,y,0); sc.add(c)}
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),new THREE.MeshStandardMaterial({color:0x4a4a4c,roughness:.95})); floor.receiveShadow=true; sc.add(floor)
+const sun=new THREE.DirectionalLight(0xfff4ea,+(Q.get('sun')||4)); const sd=(Q.get('sd')||'9,10,8').split(',').map(Number); sun.position.set(...sd).multiplyScalar(3); sun.castShadow=true
+sun.shadow.mapSize.set(4096,4096); Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:1,far:90}); sun.shadow.bias=-.0004; sun.shadow.normalBias=.012; sc.add(sun)
+const first=Object.values(groups)[0].userData
+if(Q.get('lamps')!='0')for(const [k,F,p,c,s] of first.lights){const l=new THREE.PointLight(new THREE.Color(...c),p*(+(Q.get('lamp')||.16)),6,2); l.position.set(F[0][3],F[1][3],F[2][3]); sc.add(l)}
+const cam=new THREE.PerspectiveCamera(+(Q.get('fov')||40),W/H,.03,3000); cam.up.set(0,0,1)
+cam.position.set(...(Q.get('eye')||'5.7,11.6,1.7').split(',').map(Number)); cam.lookAt(...(Q.get('at')||'-.3,4.9,2.25').split(',').map(Number))
+const gl=r.getContext(), px=new Uint8Array(4), sync=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)
+r.compile(sc,cam); for(let i=0;i<12;i++){r.render(sc,cam)} sync()
+const out=[]
+for(let k=0;k<5;k++){const t=performance.now(); for(let i=0;i<40;i++){r.render(sc,cam)} sync(); out.push((performance.now()-t)/40)}
+out.sort((a,b)=>a-b)
+r.info.autoReset=false; r.info.reset(); r.render(sc,cam); sync()
+const d=gl.getExtension('WEBGL_debug_renderer_info')
+document.title=JSON.stringify({ms:+out[2].toFixed(2),min:+out[0].toFixed(2),calls:r.info.render.calls,tris:r.info.render.triangles,gpu:d?gl.getParameter(d.UNMASKED_RENDERER_WEBGL):''})
+window.done=1
+</script>
