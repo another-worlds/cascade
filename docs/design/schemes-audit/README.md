@@ -1,12 +1,13 @@
 # The measure for schemes (Мерка для схем)
 
-Status: draft by Claude, 2026-12-25, for the audit that Alex asked for the same day. He has not read
-it. The measure judges paper only: it changes no branch and nothing in the game.
+Status: draft by Claude, 2026-12-25, not accepted. Alex saw its short form the same day and asked for the rules under it first:
+read [rules.md](rules.md) before this page. The measure judges paper only: it changes no branch and nothing in the game.
 
 | Document | What it is |
 | --- | --- |
-| this page | the measure: fifteen questions to any scheme, macro, meso, micro |
-| [rules.md](rules.md) | the rules the questions come from; in work, joints, paths and nodes are written |
+| [rules.md](rules.md) | **start here:** eleven rules on one page, then each in detail: what it asks, why, whose it is |
+| [standards.md](standards.md) | every number of the measure, with its rule, its question and what it stands on |
+| this page | the measure: seventeen questions to any scheme, macro, meso, micro |
 | [station.md](station.md) | the station «Ворота»: done, twelve findings, four of them change the form |
 | [city.md](city.md) | the city: first pass, six findings |
 
@@ -21,7 +22,7 @@ it. The measure judges paper only: it changes no branch and nothing in the game.
 Хорошая схема отвечает на три вопроса на каждом уровне: **кто здесь работает, чем он живёт и что будет, если одно
 сломалось.** Красоту она не меряет, это решают глаза Лёши.
 
-![Пятнадцать вопросов и ответы станции и города](measure.svg)
+![Семнадцать вопросов и ответы станции и города](measure.svg)
 
 ## Мерка
 
@@ -33,7 +34,7 @@ it. The measure judges paper only: it changes no branch and nothing in the game.
 | --- | --- | --- | --- |
 | **СХ-1** | **Паспорт у каждой службы:** что делает, кто приходит, что входит и выходит, где места, что будет при поломке, какая отсюда форма, что видно издалека | пустых строк нет | ОГ-1 |
 | **СХ-2** | **Сходится в каждой точке, а не только в сумме.** Люди, груз, вода, воздух и ток доведены до каждого пояса, где есть люди | самый тесный участок занят до 85 %, с одной поломкой до 100 % | ОГ-8, пороги М2 и М3 |
-| **СХ-3** | **Человек живёт в каждой секции.** Доехал, поел, умылся, нашёл врача и укрытие, а дежурный ещё и поспал | до остановки у 95 % до 400 м, ни у кого больше 800; от двери до двери у 90 % до 37 минут; поесть за перерыв в 45 минут вместе с дорогой; до укрытия 5 минут; до врача 15 | Лёша 12:25 и 12:27, пороги М1 и М5, еда, укрытие и врач [догадка] |
+| **СХ-3** | **Человек живёт в каждой секции.** Доехал, поел, умылся, нашёл врача и укрытие, а дежурный ещё и поспал | до остановки у 95 % до 400 м, ни у кого больше 800; от двери до двери у 90 % до 37 минут; поесть в 5 минутах от работы в одну сторону; туалет и вода в 75 м; первая помощь за 4 минуты, врач за 15; укрытие до 300 м от опасной работы | [ПР-3](rules.md); числа из ПВ-070, было 45 минут на еду, 5 до укрытия, 15 до врача [догадка] |
 | **СХ-4** | **Сутки целиком.** День, пересменка и ночь: кто работает в 3:00, где ест, на чём едет | на 3:00 отвечено для каждого пояса | порог М8, Лёша 12:25 |
 | **СХ-5** | **Одна поломка не останавливает.** Убираем по одному: линию, шину, трубу, ворота, секцию | ждать до 5 минут у 95 %; никто не остаётся без воздуха, тока и дороги | ОГ-6, порог К3 |
 | **СХ-6** | **Потоки встречаются только в узле, и у ожидания есть место** | где пути скрещиваются, стоит устройство: клапан, стрелка, диспетчер; без узла пути расходятся; каждая очередь стоит на плане; отказ говорит почему, докуда, где ждать и что вместо | поправка Лёши 25.12, [ПР-8](rules.md); ОГ-4, ОГ-5, ОГ-7 |
@@ -61,6 +62,8 @@ it. The measure judges paper only: it changes no branch and nothing in the game.
 | --- | --- | --- | --- |
 | **СХ-14** | **Числа и адреса одни на всех листах** | ни одного спора между листами | ОГ-13 |
 | **СХ-15** | **Проверка умеет краснеть.** Порог записан до прогона, поломка посчитана, догадка помечена. Построили: сверили с секундомером | итог не меняется, если взять другой случайный день | К1–К6; круг ворот по плану 170 с, в игре вышло 185 |
+| **СХ-16** | **Стык записан с двух сторон:** между соседями и между масштабами | связь назвали обе стороны; что, сколько, когда, чьё и что при поломке | [ПР-6](rules.md), слова Лёши 25.12 |
+| **СХ-17** | **У пути есть назначение и причина места** | что и кому несёт; почему именно здесь; второй вариант и чем он дороже; что от этого тем, сквозь кого прошли | [ПР-7](rules.md), слова Лёши 25.12 |
 
 ## Как ставится оценка находке
 
@@ -75,7 +78,8 @@ it. The measure judges paper only: it changes no branch and nothing in the game.
 - Мерка собрана 25 декабря **после** того, как агент увидел листы станции. Чтобы не подгонять, пороги взяты у города, где
   их записали до прогонов: [К1–К6](https://github.com/another-worlds/cascade/blob/claude/2026-12-24-city-hangars/docs/research/notes/city-hangars/README.md),
   [М1–М11](https://github.com/another-worlds/cascade/blob/claude/2026-12-24-city-people/docs/research/notes/city-local/README.md).
-  Три новых порога, еда, укрытие и врач, записаны до первого расчёта аудита.
+  Еду, укрытие и врача аудит сначала назначил сам, потом поправил по нормам, [что изменилось](rules.md#что-поправили-нормы).
+  Находки станции считались по первым числам. СХ-16 и СХ-17 добавлены последними, номера прежних вопросов не сдвинуты.
 - ОГ-1…ОГ-16 это [правила города](https://github.com/another-worlds/cascade/blob/claude/2026-12-24-city-hangars/docs/design/city-update/README.md):
   Лёша принял их в коротком пересказе. [Язык чертежа](https://github.com/another-worlds/cascade/blob/claude/2026-12-24-blueprint-audit/docs/design/blueprint/language.md)
   черновик, целиком он его не читал. Сами числа порогов назначил агент.

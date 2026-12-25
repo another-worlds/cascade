@@ -54,7 +54,7 @@ Not game code. The audited branches are only read, at fixed commits.
 node station.mjs    # станция, коммит 704feb89, около 5 секунд; другой коммит можно дать словом: node station.mjs ВЕТКА
 node joints.mjs     # стыки станции по её же данным, коммит bb48a023, меньше секунды
 node hangars.mjs    # план ангаров города с временем из игры, около секунды
-node draw.mjs       # два листа в docs/design/schemes-audit
+node draw.mjs       # три листа в docs/design/schemes-audit
 ```
 
 Чужие файлы программы берут через `git show` и ничего в них не меняют. Нужен репозиторий с этими ветками.

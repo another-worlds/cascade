@@ -52,6 +52,7 @@ tech (техника), process (процесс).
 
 | ID | Document | What it answers | Domain |
 | --- | --- | --- | --- |
+| ПВ-073 | [2026-12-25-joints-and-nodes.md](2026-12-25-joints-and-nodes.md) | Joints signed by both sides, a path through somebody else's ground only when there is no other way (a detour twice as long), crossing only at a node, node or bridge by cost, what is never joined, how a cut district is measured (Alex has not read it) | process (also look, play) |
 | ПВ-072 | [2026-12-25-checking-plans.md](2026-12-25-checking-plans.md) | How plans are checked before anything is built: work before form, scenarios with failures, the design hour, room for the body in centimetres, a day lived through, one number on all sheets, limits before the run, plan against fact; Heathrow T5, Denver, Edinburgh, Mars Climate Orbiter (Alex has not read it) | process (also play, look) |
 | ПВ-071 | [2026-12-25-one-failure.md](2026-12-25-one-failure.md) | One failure must not stop a system people live in: what counts as one failure, how far the spare is kept from the main, the list of what must live, seconds and hours of emergency power, reduced service in numbers; Heathrow, Carnival Triumph (Alex has not read it) | process (also play, look) |
 | ПВ-070 | [2026-12-25-life-of-a-shift.md](2026-12-25-life-of-a-shift.md) | What a shift needs near its work far from the city: food in five minutes, a toilet in 75 metres, first aid in four minutes, a shelter, a bed for those on duty, the night, how many people one round-the-clock post takes (Alex has not read it) | play (also look, process) |
@@ -101,19 +102,19 @@ copied from the Claude project is one file: an English header (ID, domain,
 one line) and the full Russian text. Reviews marked «Not reviewed by
 Alex» (Лёша не смотрел) stay drafts until he looks. Working notes behind the
 reviews are in [notes/](notes/README.md), their pictures in
-[images/](images/README.md). Next free ID: ПВ-046: ПВ-040 to ПВ-045 are
-taken by the open pull requests #119 to #124.
+[images/](images/README.md). Next free ID: ПВ-074: ПВ-040 to ПВ-069 are
+taken by other branches and pull requests, ПВ-070 to ПВ-073 are here.
 
 ## By domain
 
 | Domain | Reviews |
 | --- | --- |
 | vision (видение) | 003, 011, 016; also 029, 032, 035, 036 |
-| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039; also 009, 011, 023, 028, 030, 031, 032, 035, 036, 037, 038 |
-| look (облик) | 007, 008, 023, 024, 025, 030, 031, 032, 037; also 004, 006, 020, 021, 022, 027, 029, 033, 034, 038 |
+| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039, 070; also 009, 011, 023, 028, 030, 031, 032, 035, 036, 037, 038, 071, 072, 073 |
+| look (облик) | 007, 008, 023, 024, 025, 030, 031, 032, 037; also 004, 006, 020, 021, 022, 027, 029, 033, 034, 038, 070, 071, 072, 073 |
 | interface (интерфейс) | 009, 026, 028; also 007, 014, 020, 021, 023, 024, 025, 027, 030, 031, 033, 039 |
 | tech (техника) | 002, 038; also 012, 034, 037 |
-| process (процесс) | 001, 005, 013, 015, 017, 018, 035, 036; also 024 |
+| process (процесс) | 001, 005, 013, 015, 017, 018, 035, 036, 071, 072, 073; also 024, 070 |
 
 ## Other files
 
