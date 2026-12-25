@@ -35,10 +35,11 @@ SURF = {
     'army': ('#66705f', .55, .05, 1., .6), 'army2': ('#4a5248', .55, .05, 1., .6), 'bronze': ('#6f5a45', .5, .55, .7, .8), 'bronze2': ('#8a7a66', .55, .35, .8, .8),
     'dark': ('#23272c', .55, .4, .5, .3), 'black': ('#0c0e10', .7, .1, .0, .2), 'steel': ('#8b9096', .36, .85, .0, .2), 'brass': ('#a08045', .38, .85, .0, .2),
     'rubber': ('#17191b', .8, .0, .0, .5), 'cable': ('#8c4a1c', .6, .0, .0, .5), 'cloth': ('#8f8a7c', .95, .0, .0, .8), 'slab': ('#4a4a4a', .82, .0, .0, .5),
+    'under': ('#15171a', .50, .10, .0, .30), 'visor': ('#0a121b', .05, .55, .0, .0), 'rust': ('#8a3f1c', .55, .1, 1., .6), 'hull': ('#a39d90', .5, .35, 1., .7),
     'glass': ('#070b0e', .05, .2, .0, .15), 'ore': ('#5a3524', .9, .05, .0, .3), 'inked': ('#1c2024', .6, .0, .0, .0),
     'fabric': ('#b4b1a7', .92, .0, .0, 1.), 'fabric2': ('#54585c', .9, .0, .0, .9), 'gold': ('#c9882f', .07, 1., .0, .0), 'glassy': ('#0d0e10', .26, .0, .4, .55),
 }
-GLOW = {'warm': ('#ffc58a', 9), 'cold': ('#cfe4ff', 9), 'amber': ('#ff7a18', 5), 'red': ('#ff2a18', 4), 'green': ('#54ff9a', 3), 'cyan': ('#58d8ff', 3.2), 'inside': ('#ffb878', 2.2)}
+GLOW = {'warm': ('#ffc58a', 9), 'cold': ('#cfe4ff', 9), 'amber': ('#ff7a18', 5), 'red': ('#ff2a18', 4), 'green': ('#54ff9a', 3), 'cyan': ('#58d8ff', 3.2), 'inside': ('#ffb878', 2.2), 'ember': ('#ff4a14', 1.3), 'slat': ('#ffd9a8', 7), 'plasma': ('#7fd4ff', 26), 'port': ('#ffe2b8', 6)}
 
 
 def material(name):
@@ -49,6 +50,19 @@ def material(name):
     m.use_nodes = True
     t = m.node_tree
     n, l, b = t.nodes, t.links, t.nodes['Principled BSDF']
+    if name == 'pane':       # a window one can see through: a thin shine over nothing
+        a, g, x, w, f = n.new('ShaderNodeBsdfTransparent'), n.new('ShaderNodeBsdfGlossy'), n.new('ShaderNodeMixShader'), n.new('ShaderNodeLayerWeight'), n.new('ShaderNodeMapRange')
+        a.inputs['Color'].default_value = (.80, .86, .88, 1)
+        g.inputs['Roughness'].default_value = .03
+        w.inputs['Blend'].default_value = .5
+        for k, v in (('From Min', .55), ('From Max', 1), ('To Min', .015), ('To Max', .35)):
+            f.inputs[k].default_value = v
+        l.new(w.outputs['Facing'], f.inputs['Value'])
+        l.new(f.outputs['Result'], x.inputs['Fac'])
+        l.new(a.outputs['BSDF'], x.inputs[1])
+        l.new(g.outputs['BSDF'], x.inputs[2])
+        l.new(x.outputs['Shader'], n['Material Output'].inputs['Surface'])
+        return m
     if name in GLOW:
         c, p = GLOW[name]
         b.inputs['Base Color'].default_value = (*hexa(c), 1)
@@ -169,6 +183,7 @@ def material(name):
 SOFT = [.012]     # how round an edge looks, metres; less when the eye is close
 
 HEAP = {}
+LIGHTS = []      # lamps that belong to a thing: kind, frame, power, colour, size; the scene lights them
 STAGE = [0]      # which stage of the base is being built now
 TAKEN = {}       # by stage, for the drawing
 
@@ -364,9 +379,8 @@ def guts(F, x0, y0, x1, y1, z):
 
 def plate(F, x0, y0, x1, y1, z, m, th):
     w, h = x1 - x0, y1 - y0
-    slab(m, x0, x1, y0, y1, z - th, z, F, .010)
-    if min(w, h) > .22 and R.random() < .55:
-        bolts(F, x0 + .035, y0 + .035, x1 - .035, y1 - .035, z)
+    shell(F @ move((x0 + x1) / 2, (y0 + y1) / 2, z - th * .75), cut(w, h, min(w, h) * .17), th * 1.05, m, .010)
+    z += th * .30
     if min(w, h) > .34:
         q = R.random()
         a, b = x0 + w * .16, y0 + h * .16
@@ -407,3 +421,72 @@ def skin(F, w, h, pal, least=.42, th=.045, open_=.13, vents=.10, seed=None):
 
 def stencil(F, x, y, z, s, size=.045, m='black'):
     text(s, size, m, F @ move(x, y, z), 'LEFT')
+
+
+# ---- the two layers of a thing: a dark bone, a coloured shell with cut corners
+
+def inset(P, d):
+    """A convex outline drawn in by d."""
+    n = len(P)
+    area = sum(P[i][0] * P[(i + 1) % n][1] - P[(i + 1) % n][0] * P[i][1] for i in range(n))
+    P = [Vector(p) for p in (P if area > 0 else P[::-1])]
+    out = []
+    for i in range(n):
+        a, b, c = P[i - 1], P[i], P[(i + 1) % n]
+        u, v = (b - a).normalized(), (c - b).normalized()
+        nu, nv = Vector((-u.y, u.x)), Vector((-v.y, v.x))
+        k = 1 + nu.dot(nv)
+        out.append(tuple(b + (nu + nv) * (d / max(.35, k))))
+    return out
+
+
+def shell(F, P, t, m, lip=.018, under='dark'):
+    """A plate in two steps: a dark foot, a coloured shell whose rim is cut."""
+    n = len(P)
+    Q0, Q1 = inset(P, lip * .5), inset(P, lip * 1.6)
+    prism(under, P, -t * .5, t * .35, F)
+    L = [[(x, y, t * .30) for x, y in Q0], [(x, y, t * .78) for x, y in Q0], [(x, y, t) for x, y in Q1]]
+    V = [v for ring in L for v in ring]
+    put(m, V, [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(2) for j in range(n)] + [tuple(range(2 * n, 3 * n))], F)
+
+
+def cut(w, h, c, x=0.0, y=0.0):
+    """A plate's outline with cut corners; c: one cut, or four (lower left, lower right, upper right, upper left)."""
+    a, b, d, e = c if isinstance(c, (tuple, list)) else (c,) * 4
+    w, h = w / 2, h / 2
+    P = [(-w + a, -h), (w - b, -h), (w, -h + b), (w, h - d), (w - d, h), (-w + e, h), (-w, h - e), (-w, -h + a)]
+    out = []
+    for px, py in P:
+        q = (round(px + x, 5), round(py + y, 5))
+        if not out or q != out[-1]:
+            out.append(q)
+    return out if out[0] != out[-1] else out[:-1]
+
+
+def wrap(m, a, b, ref, r0, r1, ang, n, t0, t1, th, F=None, back=.0, under='dark'):
+    """A faceted shell round a limb from a to b: it covers `ang` to each side of the direction ref, from t0 to t1 of its length."""
+    a, b, ref = Vector(a), Vector(b), Vector(ref)
+    d = b - a
+    L = d.length
+    u = d / L
+    x = (ref - u * ref.dot(u)).normalized()
+    y = u.cross(x)
+    lo, hi = (ang, ang) if not isinstance(ang, tuple) else ang
+
+    def station(phi, extra, cutaway):
+        c = x * math.cos(phi) + y * math.sin(phi)
+        out = []
+        for t, k in ((t0 + cutaway, .0), (t0 + cutaway + .012 / L, 1.), (t1 - cutaway - .012 / L, 1.), (t1 - cutaway, .0)):
+            out.append(a + d * t + c * ((r0 + (r1 - r0) * t) + extra + th * k))
+        for t in (t1 - cutaway, t0 + cutaway):
+            out.append(a + d * t + c * ((r0 + (r1 - r0) * t) - .004 + back))
+        return [tuple(v) for v in out]
+    S = [station(-lo + (lo + hi) * i / n, 0, .10 * (t1 - t0) if i in (0, n) else 0) for i in range(n + 1)]
+    loft(m, S, F, closed=True, caps=True)
+
+
+def lightbar(F, w, h, m='slat', deep=.012):
+    """A lamp that is a plane: a dark tray with cut ends, a glowing field sunk in it."""
+    prism('dark', cut(w + .05, h + .05, min(h, w) * .35), -.03, deep, F)
+    prism('black', cut(w + .015, h + .015, min(h, w) * .30), deep - .002, deep + .001, F)
+    prism(m, cut(w, h, min(h, w) * .28), deep, deep + .003, F)

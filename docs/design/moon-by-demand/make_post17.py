@@ -21,7 +21,9 @@ import parts as K  # noqa: E402
 import people as men  # noqa: E402
 import soil  # noqa: E402
 import train as ore  # noqa: E402
-from parts import box, guts, hexa, hose, loft, move, prism, put, skin, slab, spin, text, tube  # noqa: E402
+from parts import box, cut, guts, hexa, hose, lightbar, loft, move, prism, put, shell, skin, slab, spin, text, tube  # noqa: E402
+import far  # noqa: E402
+import wreck  # noqa: E402
 
 ARG = sys.argv[sys.argv.index('--') + 1:]
 OUT, TRUCK, VIEW = ARG[0], ARG[1], ARG[2]
@@ -310,96 +312,73 @@ def roofkit(F, H):
         hose('rubber', [(x, .3, H + .05), (x, 2.4, H + .06), (x + .1, 4.4, H + .06), (x + .1, 6.6, H + .06)], .022, F)
 
 
-# ---- what the first ones left: a barrel that fits nothing
-
-def barrel(F, L, r):
-    """Lies along y; made before the standard: staves, rivets, a round hatch."""
-    n = 14
-
-    def hoop(q, yy, k=36):
-        return [tuple(F @ Vector((q * math.cos(i * math.tau / k), yy, q * math.sin(i * math.tau / k)))) for i in range(k)]
-    tube('black', (0, .02, 0), (0, L - .02, 0), r - .05, F, 28)
-    for i in range(n):
-        t0, t1 = (i + .04) / n * math.tau, (i + .96) / n * math.tau
-        cuts = [0, L * R.choice((.3, .5, .62)), L]
-        for y0, y1 in zip(cuts, cuts[1:]):
-            m = 'bronze' if R.random() < .74 else 'bronze2' if R.random() < .7 else 'grey'
-            P = [[tuple(F @ Vector((q * math.cos(t0 + (t1 - t0) * j / 3), y, q * math.sin(t0 + (t1 - t0) * j / 3)))) for j in range(4)]
-                 for y, q in ((y1 - .01, r - .04), (y1 - .01, r), (y0 + .01, r), (y0 + .01, r - .04))]
-            put(m, [v for p in P for v in p], [(j * 4 + k, j * 4 + k + 1, (j + 1) * 4 + k + 1, (j + 1) * 4 + k) for j in range(3) for k in range(3)], None)
-            for y in np.arange(y0 + .12, y1 - .05, .22):
-                for t in (t0 + .03, t1 - .03):
-                    a = Vector((math.cos(t), 0, math.sin(t)))
-                    tube('bronze2', tuple(a * (r - .005) + Vector((0, y, 0))), tuple(a * (r + .012) + Vector((0, y, 0))), .016, F, 6)
-    for y in (.0, L * .34, L * .67, L):
-        loft('bronze', [hoop(r - .02, y + .07), hoop(r + .05, y + .07), hoop(r + .05, y - .07), hoop(r - .02, y - .07)])
-        for i in range(18):
-            t = i * math.tau / 18
-            tube('steel', ((r + .045) * math.cos(t), y, (r + .045) * math.sin(t)), ((r + .075) * math.cos(t), y, (r + .075) * math.sin(t)), .022, F, 6)
-    dome = [hoop(r * math.cos(a), L + .05 + .55 * math.sin(a), 28)[::-1] for a in (j * math.pi / 2 / 7 for j in range(7))]
-    loft('bronze', dome, smooth=True, caps=True)
-    tube('bronze2', (0, L + .42, -.1), (0, L + .66, -.1), .52, F, 26)
-    tube('dark', (0, L + .60, -.1), (0, L + .69, -.1), .42, F, 26)
-    for i in range(3):
-        a = i * math.tau / 3
-        tube('steel', (0, L + .72, -.1), (.30 * math.cos(a), L + .72, -.1 + .30 * math.sin(a)), .016, F, 8)
-    # A round window to the road, blind now, and a patch welded over a hole.
-    W = F @ frame((-r + .02, L * .5, .18), (-1, 0, 0))
-    tube('bronze2', (0, 0, 0), (0, 0, .09), .30, W, 24)
-    tube('black', (0, 0, .03), (0, 0, .094), .21, W, 24)
-    slab('grey', .82, 1.40, -.42, .06, .02, .06, W @ spin(.06), .01)
-
-
 def collar(F, W, H, r, zr, deep=1.0):
-    """The adapter: square and standard on one side, round and old on the other."""
+    """The adapter: the standard on one side, the hull of the first ones on the other; plates that slide over each other."""
     sq = rrect(W, H, .62, k=.92)
-    L = []
-    for t in (0, .12, .12, .55, .9, 1.0):
+    P = [Vector(p) for p in cut(wreck.W, wreck.H, wreck.C)]
+
+    def hull(a):
+        d = Vector((math.cos(a), math.sin(a)))
+        for p, q in zip(P, P[1:] + P[:1]):
+            e = q - p
+            k = d.x * e.y - d.y * e.x
+            if abs(k) > 1e-9:
+                t, u = (p.x * e.y - p.y * e.x) / k, (p.x * d.y - p.y * d.x) / k
+                if t > 0 and -1e-6 <= u <= 1 + 1e-6:
+                    return d * t
+        return d * r
+
+    def ring(t, k=1.0):
         q = []
         for x, z in sq:
-            a = math.atan2(z - H / 2, x)
-            cx, cz = (r + .02) * math.cos(a), zr + (r + .02) * math.sin(a)
-            k = 0 if t < .13 else (t - .12) / .88
-            q.append(tuple(F @ Vector((x * (1 - k) + cx * k, deep * t, z * (1 - k) + cz * k))))
-        L.append(q[::-1])
-    loft('slate', L[:2])
-    loft('ochre', L[2:])
+            c = hull(math.atan2(z - H / 2, x))
+            m = 0 if t < .13 else (t - .12) / .88
+            q.append(tuple(F @ Vector(((x * (1 - m) + c.x * m) * k, deep * t, (z - H / 2) * (1 - m) * k + H / 2 * (1 - m) + (c.y * k + zr) * m))))
+        return q[::-1]
+    loft('dark', [ring(0, .97), ring(1.0, .97)])
+    for i, m in enumerate(('ochre', 'slate', 'ochre', 'slate')):
+        a = .02 + i * .245
+        loft(m, [ring(a, .97), ring(a, 1.035), ring(a + .20, 1.035), ring(a + .20, .97)])
     for x, z in sq[::2]:
-        box('steel', (.09, .10, .09), F @ move(x * 1.02, .06, (z - H / 2) * 1.02 + H / 2), .015)
-    for i in range(12):
-        a = i * math.tau / 12
-        box('steel', (.08, .20, .08), F @ move((r + .02) * math.cos(a), deep * .98, zr + (r + .02) * math.sin(a)), .015)
+        box('steel', (.09, .10, .09), F @ move(x * 1.04, .06, (z - H / 2) * 1.04 + H / 2), .015)
     for s in (-1, 1):
         for k in range(3):
             z = 1.0 + k * .16
-            hose(('rubber', 'cable', 'rubber')[k], [(s * (W - .02), -.35, z), (s * (W + .16), -.05, z + .05), (s * (W + .10), .5, z - .10), (s * (r + .10), deep + .25, z - .05), (s * (r - .02), deep + .5, z)], .028 - k * .005, F)
+            hose(('rubber', 'cable', 'rubber')[k], [(s * (W - .02), -.35, z), (s * (W + .20), -.05, z + .05), (s * (W + .16), .5, z - .10), (s * (r + .24), deep + .25, z - .05), (s * (r + .04), deep + .5, z)], .028 - k * .005, F)
 
 
 # ---- the small things of a stop
 
 def crate(F, w, d, h, m='grey', lit=False):
-    slab(m, -w / 2, w / 2, -d / 2, d / 2, .04, h, F, .02)
-    for x in (-w / 2, w / 2):
-        for y in (-d / 2, d / 2):
-            box('dark', (.09, .09, h), F @ move(x * .985, y * .985, h / 2 + .01), .02)
-    for z in (.06, h - .02):
-        for y in (-d / 2, d / 2):
-            box('dark', (w, .05, .07), F @ move(0, y, z), .015)
-        for x in (-w / 2, w / 2):
-            box('dark', (.05, d, .07), F @ move(x, 0, z), .015)
-    slab('dark', -w * .28, w * .28, -.012, .002, h * .36, h * .62, F @ move(0, -d / 2, 0), .006)
-    box('cyan' if lit else 'steel', (.10, .008, .02), F @ move(w * .16, -d / 2 - .015, h * .52), .002)
-    tube('steel', (-w * .16, -d / 2 - .04, h * .80), (w * .16, -d / 2 - .04, h * .80), .012, F, 8)
+    """A crate of the standard: a dark bone with cut edges, a shell on each side, locks at the corners."""
+    q = min(w, d, h)
+    c = q * .13
+    prism('dark', cut(w * .97, d * .97, c), .03, h * .985, F)
+    for n, a, b, o in (((0, -1, 0), w, h, (0, -d / 2, h / 2)), ((0, 1, 0), w, h, (0, d / 2, h / 2)), ((1, 0, 0), d, h, (w / 2, 0, h / 2)), ((-1, 0, 0), d, h, (-w / 2, 0, h / 2))):
+        G = F @ frame(o, n)
+        shell(G @ move(0, 0, -.020), cut(a * .84, b * .80, q * .17), q * .045, m, q * .018)
+        prism('dark', cut(a * .40, b * .24, q * .06, 0, b * .10), q * .015, q * .030, G)
+        hose('steel', [(-a * .12, b * .08, q * .02), (-a * .12, b * .08, q * .07), (a * .12, b * .08, q * .07), (a * .12, b * .08, q * .02)], q * .012, G, 6, 4)
+        prism('cyan' if lit else 'black', cut(a * .16, b * .020, .002, a * .22, -b * .26), q * .022, q * .028, G)
+    shell(F @ move(0, 0, h - .015), cut(w * .84, d * .84, q * .17), q * .045, m, q * .018)
+    for x in (-1, 1):
+        for y in (-1, 1):
+            for z in (.07, .93):
+                shell(F @ move(x * (w / 2 - c * .52), y * (d / 2 - c * .52), h * z - q * .06) @ spin(math.pi / 4), cut(c * 1.5, c * 1.5, c * .3), q * .13, 'slate', .006)
 
 
 def beacon(F, lamp_='warm'):
-    """The low post at a corner of the yard: seen by a wheel, not by the sky."""
-    box('dark', (.42, .42, .10), F @ move(0, 0, .05), .03)
-    prism('slate', [(-.11, -.09), (.11, -.09), (.08, .09), (-.08, .09)], .10, .95, F)
-    box('grey', (.14, .03, .50), F @ move(0, -.09, .60), .01)
-    box(lamp_, (.09, .012, .035), F @ move(0, -.108, .78), .003)
+    """The low post at a corner of the yard: a cut blade, a slit of light on the side of the wheels."""
+    shell(F, cut(.42, .42, .11), .10, 'slate', .014)
+    prism('dark', [(-.10, .08), (.10, .08), (.13, .50), (.05, 1.00), (-.05, 1.00), (-.13, .50)], -.055, .055, F @ spin(math.pi / 2, 'X'))
+    for s in (-1, 1):
+        G = F @ frame((0, s * .055, 0), (0, s, 0))
+        shell(G, [(-.085, .14), (.085, .14), (.105, .50), (.075, .66), (-.075, .66), (-.105, .50)], .028, 'grey', .010)
+        prism(lamp_, cut(.075, .030, .008, 0, .80), .0, .006, G)
+        for i in range(2):
+            prism('ochre', [(-.05 + i * .045, .22), (-.02 + i * .045, .22), (.015 + i * .045, .30), (-.015 + i * .045, .30)], .026, .0295, G)
     if lamp_ == 'amber':
-        box('amber', (.12, .10, .03), F @ move(0, 0, .965), .008)
+        prism('amber', cut(.09, .10, .02), 1.0, 1.035, F)
 
 
 def tile_outline(up, shrink, n=8):
@@ -437,6 +416,7 @@ def lamp(kind, F, power, color, angle=2.0, size=.05):
         d.spot_size, d.spot_blend = angle, .6
     o = bpy.data.objects.new('l', d)
     o.matrix_world = F
+    o.visible_camera = False
     bpy.context.collection.objects.link(o)
 
 
@@ -570,26 +550,25 @@ def cabinet(F, name, opened):
 
 
 def mast_old(s, side):
-    """Stage 2: a thin field mast, one of its stays is gone."""
-    F = move(side * (MAST_AT + .2), s, 0) @ spin(0 if side < 0 else math.pi) @ spin(.035, 'X')
-    box('army2', (.6, .6, .12), F @ move(0, 0, .06), .02)
-    a = .15
-    C = [(-a, -a), (a, -a), (0, a)]
-    for x, y in C:
-        tube('army', (x, y, .1), (x * .45, y * .45, 6.2), .024, F, 8)
-    for i in range(14):
-        k0, k1 = 1 - .55 * i / 14, 1 - .55 * (i + 1) / 14
-        z0, z1 = .2 + i * .42, .2 + (i + 1) * .42
-        for j in range(3):
-            p, q = C[j], C[(j + 1) % 3]
-            tube('army', (p[0] * k0, p[1] * k0, z0), (q[0] * k1, q[1] * k1, z1), .010, F, 6)
-    tube('army', (0, 0, 6.1), (1.1, 0, 6.25), .022, F, 8)
-    box('army2', (.42, .22, .12), F @ move(1.2, 0, 6.2), .03)
-    box('cold', (.26, .10, .008), F @ move(1.2, 0, 6.135), .002)
-    lamp('SPOT', F @ move(1.2, 0, 6.08) @ spin(-.2, 'Y'), 260 if not NIGHT else 6000, (.80, .90, 1), 1.9, .08)
-    tube('steel', (0, .06, 4.6), (-1.5, 1.6, .05), .008, F, 6)
-    slab('army2', -.22, -.10, -.16, .16, 1.0, 1.5, F, .02)
-    hose('rubber', [(-.16, 0, 1.0), (-.18, .02, .6), (-.05, .3, .14), (.4, .5, .05), (.85, .4, .05)], .02, F)
+    """Stage 2: a field mast that unfolds from a case: three legs, cut tubes one in another, a ring of light."""
+    F = move(side * (MAST_AT + .2), s, 0) @ spin(0 if side < 0 else math.pi) @ spin(.030, 'X')
+    for i in range(3):
+        G = F @ spin(i * math.tau / 3 + .5)
+        prism('army', [(.10, .92), (.20, .98), (.82, .10), (.92, .0), (.70, .0), (.62, .10)], -.045, .045, G @ spin(math.pi / 2, 'X'))
+        shell(G @ move(.82, 0, -.02), cut(.30, .26, .07), .06, 'army2', .012)
+    for z0, z1, q in ((.55, 2.5, .13), (2.4, 4.3, .100), (4.2, 5.9, .072)):
+        tube('army', (0, 0, z0), (0, 0, z1), q, F, 6)
+        tube('dark', (0, 0, z1 - .12), (0, 0, z1 + .02), q * 1.28, F, 6)
+    case = F @ frame((-.14, 0, 1.32), (-1, 0, 0))
+    shell(case, cut(.36, .58, .08), .14, 'army', .014)
+    prism('amber' if False else 'cyan', cut(.10, .012, .003, 0, .16), .138, .142, case)
+    H = F @ move(.30, 0, 5.92)
+    prism('dark', [(-.34, -.07), (.10, -.16), (.42, -.12), (.42, .12), (.10, .16), (-.34, .07)], -.05, .05, H)
+    ring = lambda q, z: [tuple(H @ Vector((.62 + q * math.cos(i * math.tau / 8 + .39), q * math.sin(i * math.tau / 8 + .39), z))) for i in range(8)]
+    loft('army2', [ring(.22, -.05), ring(.36, -.05), ring(.36, .06), ring(.22, .06)])
+    loft('cold', [ring(.255, -.056), ring(.325, -.056)][::-1])
+    lamp('SPOT', H @ move(.62, 0, -.14) @ spin(-.2, 'Y'), 260 if not NIGHT else 6000, (.80, .90, 1), 1.9, .08)
+    hose('rubber', [(-.20, 0, 1.0), (-.24, .02, .6), (-.05, .3, .14), (.4, .5, .05), (.85, .4, .05)], .02, F)
 
 
 # ---- the ground
@@ -772,79 +751,74 @@ def post():
     stage(3)
     roofkit(F, 3.0)
     stage(1)
-    barrel(move(X0, Y0 + 8.75, 1.62), 4.6, 1.38)
-    lattice(move(X0 + .6, Y0 + 11.3, 2.85), 4.8)
+    wreck.stern(move(X0, Y0 + 8.72, 1.62) @ spin(-.045, 'X'))
+    wreck.blade(move(X0 + .75, Y0 + 10.7, 2.72))
     stage(4)
     collar(F @ move(0, 7.62, 0), 1.7, 3.0, 1.38, 1.62 - LIFT, 1.05)
     yard()
-
-
-def lattice(F, h):
-    a = .20
-    C = [(-a, -a), (a, -a), (a, a), (-a, a)]
-    B = F @ spin(-.05, 'Y')
-    for x, y in C:
-        tube('bronze', (x, y, 0), (x, y, h), .022, B, 6)
-    for i in range(int(h / .4)):
-        for j in range(4):
-            p, q = C[j], C[(j + 1) % 4]
-            tube('bronze', (*p, i * .4), (*q, i * .4 + .4), .010, B, 5)
-    tube('bronze2', (0, 0, h - .2), (0, -.5, h + .1), .035, B, 8)
-    D = B @ move(0, -.55, h + .12) @ spin(1.15, 'X')
-    L = [[(r * math.cos(t), r * math.sin(t), z) for t in (i * math.tau / 24 for i in range(24))] for r, z in ((.05, 0), (.28, .04), (.48, .12), (.60, .22), (.58, .22), (.46, .10), (.05, -.03))]
-    loft('bronze2', [[tuple(D @ Vector(v)) for v in r] for r in L], smooth=True)
 
 
 def yard():
     """What the drivers brought: a net on poles, a bench, tiles and a reel, the post that charges."""
     stage(3)      # the charging post at the edge of the lay-by, its arm over to the truck
     C = move(HALF + POCKET_W + .75, 41.5, 0) @ spin(math.pi)
-    box('dark', (.9, .8, .12), C @ move(0, 0, .06), .03)
-    slab('slate', -.22, .22, -.20, .20, .12, 2.05, C, .05)
-    skin(C @ frame((.262, -.20, .2), (1, 0, 0)), .40, 1.75, ('grey', 'slate', 'ochre'), .2, .045, .25)
+    shell(C, cut(.95, .85, .20), .12, 'slate', .02)
+    side_on = C @ spin(math.pi / 2, 'X')
+    body = [(-.20, .10), (.24, .10), (.32, .60), (.26, 1.60), (.34, 2.05), (.10, 2.30), (-.24, 2.30), (-.30, 1.20)]
+    prism('dark', body, -.24, .24, side_on)
     for s in (-1, 1):
-        skin(C @ frame((.2 * s, s * .242, .2), (0, s, 0)), .40, 1.75, ('white', 'grey', 'ochre'), .28, .045)
-    slab('dark', -.27, .27, -.25, .25, 1.96, 2.08, C, .03)
-    box('cyan', (.004, .12, .05), C @ move(.29, .0, 1.62), .001)
-    tube('steel', (0, 0, 2.0), (0, 0, 2.5), .07, C)
-    tube('steel', (0, 0, 2.42), (1.05, 0, 2.62), .05, C)
-    box('dark', (.16, .16, .18), C @ move(1.05, 0, 2.58), .03)
-    hose('rubber', [(1.05, 0, 2.5), (1.12, -.1, 1.9), (1.05, -.5, 1.05), (1.1, -1.0, .85), (1.02, -1.55, 1.12)], .034, C)
+        G = C @ frame((0, s * .24, 0), (0, s, 0))
+        shell(G, [(-x * s, z) for x, z in K.inset(body, .05)][::(1 if s < 0 else -1)], .045, 'white', .016)
+        shell(G @ move(0, 1.05, .040), cut(.30, .62, .08), .018, 'ochre', .008)
+    G = C @ frame((.30, 0, 1.30), (1, 0, .05))
+    prism('black', cut(.30, .34, .06), -.02, .010, G)
+    for i, w_ in enumerate((.22, .16, .19)):
+        prism('cyan', cut(w_, .014, .003, -.01 * i, .08 - i * .06), .009, .012, G)
+    lightbar(C @ frame((.335, 0, 1.98), (1, 0, -.2)), .30, .040, 'slat', .010)
+    prism('slate', [(-.10, 2.24), (.10, 2.24), (1.10, 2.66), (1.22, 2.60), (1.22, 2.74), (1.06, 2.84), (.0, 2.42)], -.07, .07, side_on)
+    shell(C @ move(1.14, 0, 2.50), cut(.24, .24, .06), .16, 'ochre', .012)
+    hose('rubber', [(1.14, 0, 2.5), (1.16, -.1, 1.9), (1.05, -.5, 1.05), (1.1, -1.0, .85), (1.02, -1.55, 1.12)], .034, C)
     stage(4)
-    # The net: four poles, a sagging sheet, small lamps on a wire.
+    # A roof of hard plates that slid out of one case: two bent arms hold it from behind, the light comes from under it.
     G = move(13.4, 45.4, 0)
-    P = [(-2.2, -2.0, 2.65), (2.3, -2.1, 2.4), (2.5, 3.4, 2.75), (-2.3, 3.5, 2.95)]
-    for x, y, h in P:
-        tube('army', (x, y, -.05), (x * .98, y * .98, h), .032, G, 8)
-        box('dark', (.24, .24, .06), G @ move(x, y, .02), .01)
-        tube('steel', (x * .98, y * .98, h), (x * 1.45, y * 1.38, .02), .006, G, 5)
-    n, V = 14, []
-    P = [Vector(p) for p in P]
-    for j in range(n + 1):
-        for i in range(n + 1):
-            u, v = i / n, j / n
-            w = (P[0] * (1 - u) + P[1] * u) * (1 - v) + (P[3] * (1 - u) + P[2] * u) * v
-            w.z -= .55 * math.sin(math.pi * u) * max(0, math.sin(math.pi * v)) ** .8 + .05 * noise.noise(Vector((u * 7, v * 7, 0)))
-            V.append(tuple(w))
-    put('cloth', V, [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(n) for i in range(n)], G, True)
-    hose('rubber', [(-2.2, -2.0, 2.6), (-2.2, .8, 2.42), (-2.3, 3.4, 2.9), (-1.2, 6.2, 3.3), (-.3, 8.3, 3.9)], .012, G)
-    for y, z in ((-.6, 2.44), (.8, 2.34), (2.2, 2.50)):
-        box('warm', (.045, .045, .06), G @ move(-2.22, y, z), .01)
-    lamp('POINT', G @ move(-1.6, .8, 2.2), 14 if not NIGHT else 30, (1, .74, .46), size=.05)
-    # The bench: a vice, a case, a kettle that somebody left.
+    for x in (-1.75, 1.75):
+        A_ = G @ move(x, 3.55, 0) @ spin(-math.pi / 2)        # +x to the road side of the roof: it reaches forward
+        shell(A_, cut(.72, .56, .16), .10, 'slate', .02)
+        arm = [(-.20, .08), (.16, .08), (.02, 1.10), (.10, 2.10), (.62, 2.74), (4.90, 2.98), (4.90, 3.06), (.42, 2.98), (-.14, 2.30), (-.24, 1.10)]
+        prism('dark', arm, -.065, .065, A_ @ spin(math.pi / 2, 'X'))
+        for q in (-1, 1):
+            W_ = A_ @ frame((0, q * .065, 0), (0, q, 0))
+            shell(W_, [(-u * q, v) for u, v in ((-.15, .30), (.08, .30), (-.03, 1.05), (.05, 2.10), (-.09, 2.20), (-.19, 1.10))][::(1 if q < 0 else -1)], .030, 'army', .010)
+        tube('steel', (.10, 0, 1.20), (.95, 0, 2.72), .032, A_, 10)
+    for i in range(5):
+        P_ = G @ move(0, 3.05 - i * .98, 2.93 + i * .055) @ spin(-.050, 'X')
+        shell(P_, cut(4.9 - i * .10, 1.10, (.10, .10, .22, .22) if i == 0 else (.26, .26, .06, .06) if i == 4 else .06), .055, ('white', 'white', 'rust', 'white', 'white')[i], .020)
+        for x in (-1.9, 0, 1.9):
+            slab('slate', x - .035, x + .035, -.46, .46, -.075, -.02, P_, .010)
+        if i in (1, 3):
+            for x in (-.95, .95):
+                lightbar(P_ @ move(x, 0, -.030) @ spin(math.pi, 'X'), 1.10, .034, 'slat', .008)
+    lamp('AREA', G @ move(0, 1.0, 2.76), 46 if not NIGHT else 70, (1, .78, .54), size=2.6)
+    # The bench unfolds from a case; over it stands the drawing of the fuse, made of light.
     B = G @ move(.9, 1.9, 0)
-    slab('grey', -1.0, 1.0, -.35, .35, .84, .92, B, .015)
-    for x in (-.9, .9):
-        slab('dark', x - .05, x + .05, -.30, .30, 0, .84, B, .01)
-    slab('dark', -.85, .85, -.25, .28, .30, .34, B, .01)
-    crate(B @ move(-.45, .02, .34), .5, .4, .32, 'ochre')
-    crate(B @ move(.35, .02, .34), .6, .42, .26, 'slate')
-    slab('slate', .55, .78, -.16, .16, .92, 1.06, B, .02)
-    tube('steel', (.66, -.30, .99), (.66, .22, .99), .018, B)
-    box('dark', (.44, .30, .10), B @ move(-.42, .03, .97), .02)
-    box('cyan', (.20, .004, .05), B @ move(-.42, -.122, .985), .001)
-    tube('steel', (.08, .05, .92), (.08, .05, 1.08), .07, B, 18, .055)
-    tube('white', (-.02, -.18, .92), (-.02, -.18, 1.01), .035, B, 14)
+    prism('dark', [(-1.05, .80), (1.05, .80), (1.12, .86), (1.05, .93), (-1.05, .93), (-1.12, .86)], -.36, .36, B @ spin(math.pi / 2, 'X'))
+    shell(B @ move(0, 0, .915), cut(2.02, .66, .08), .030, 'grey', .010)
+    for x in (-.80, .80):
+        prism('slate', [(-.28, .0), (.28, .0), (.20, .10), (.07, .30), (.10, .82), (-.10, .82), (-.07, .30), (-.20, .10)], x - .05, x + .05, B @ spin(math.pi / 2, 'Z') @ spin(math.pi / 2, 'X'))
+    crate(B @ move(-.42, .05, .10), .56, .44, .42, 'ochre', True)
+    crate(B @ move(.30, .05, .10), .62, .44, .34, 'white')
+    Q = B @ move(.62, .06, .945)
+    shell(Q, cut(.36, .32, .07), .10, 'slate', .012)
+    prism('cyan', cut(.24, .20, .05), .100, .103, Q)
+    for z, w_ in ((.22, .20), (.30, .24), (.38, .24), (.46, .18)):
+        P = cut(w_, w_ * .62, .04)
+        hose('cyan', [(x, y, z) for x, y in P + P[:1]], .0022, Q, 4, 1)
+    for x, y in ((-.09, -.06), (.09, -.06), (.09, .06), (-.09, .06)):
+        tube('cyan', (x, y, .22), (x * .9, y * .9, .46), .0018, Q, 4)
+    shell(B @ move(-.55, .02, .945), cut(.46, .34, .07), .09, 'ochre', .012)
+    prism('black', cut(.34, .22, .05, -.55, .02), 1.03, 1.037, B)
+    tube('steel', (.08, .06, .945), (.08, .06, 1.10), .065, B, 6, .050)
+    tube('white', (-.08, -.16, .945), (-.08, -.16, 1.04), .035, B, 8)
     # Tiles on a pallet, some fresh and some broken; the reel; crates of the last truck.
     Q = G @ move(-3.35, -.6, 0) @ spin(.08)
     for y in (-.42, 0, .42):
@@ -870,8 +844,11 @@ def yard():
     # A stump of the first field mast and its cable, cut and left.
     stage(2)
     S = move(10.9, 71.6, 0)
-    box('army2', (.6, .6, .12), S @ move(0, 0, .04), .02)
-    tube('army', (0, 0, .08), (.03, .02, .82), .05, S, 8)
+    for i in range(3):
+        g = S @ spin(i * math.tau / 3)
+        prism('army', [(.06, .62), (.16, .66), (.66, .08), (.74, .0), (.54, .0)], -.045, .045, g @ spin(math.pi / 2, 'X'))
+    tube('army', (0, 0, .30), (.03, .02, .96), .12, S, 6)
+    tube('black', (.03, .02, .95), (.03, .02, .965), .095, S, 6)
     hose('rubber', [(.05, 0, .55), (.35, .1, .5), (.5, .5, .08), (1.3, .9, .05), (2.2, .4, .05)], .024, S)
     stage(4)
     for x, y in ((9.6, 57.6), (17.9, 50.3), (18.3, 63.4)):
@@ -889,8 +866,7 @@ def people():
     tile(F @ move(0, .56, .52) @ spin(.12, 'X'), True, .1)
     for i in range(4):
         tile(move(4.35 + R.gauss(0, .015), 67.1 + R.gauss(0, .015), .075 + i * .068) @ spin(R.gauss(0, .08)), True, R.random())
-    slab('ochre', 1.95, 2.45, 67.0, 67.35, .012, .30, E4, .03)
-    tube('steel', (2.05, 67.17, .30), (2.35, 67.17, .30), .012)
+    crate(move(2.2, 67.2, .012) @ spin(.2), .52, .36, .32, 'ochre', True)
     for x, y in ((1.3, 64.9), (4.6, 64.6), (1.2, 72.4)):
         beacon(move(x, y, .0) @ spin(.1), 'amber')
     men.at_mast(move(-MAST_AT - 1.12, 24.03, -.03) @ spin(-math.pi / 2), VIEW == 'box')
@@ -920,7 +896,7 @@ def stones(rect, height, n, far):
     heaps = [(x + q * .9 * math.cos(t), y + q * .9 * math.sin(t), q * .45) for x, y, q in CR if q < 9 for t in (.7, 2.9, 5.1)]
     heaps += [(R.choice((-1, 1)) * (BERM_AT + R.uniform(.6, 2.2)), R.uniform(-20, 170), 1.4) for _ in range(60)]
     heaps += [(12.4, 63.4, 1.0), (12.2, 69.6, 1.2), (17.4, 70.4, 1.5), (19.5, 56, 1.4), (21, 47, 1.6)]
-    free = lambda x, y, q: abs(x) > HALF + .25 + q and not (0 < x < HALF + POCKET_W + .25 + q and POCKET[0] - 1 < y < POCKET[1] + 1) and not (q > .035 and 8.6 < x < 16.8 and 41 < y < 62)
+    free = lambda x, y, q: abs(x) > HALF + .25 + q and not (0 < x < HALF + POCKET_W + .25 + q and POCKET[0] - 1 < y < POCKET[1] + 1) and not (q > .035 and 8.6 < x < 16.8 and 41 < y < 62) and not (q > .30 and abs(x) < 11)
     at = lambda x, y: (height(x, y) if height and height(x, y) is not None else ground(x, y)[0])
     soil.scatter(soil.strew(n, rect, at, free, [h_ for h_ in heaps if rect[0] - 2 < h_[0] < rect[1] + 2 and rect[2] - 2 < h_[1] < rect[3] + 2]), dust(), 'near stones')
     soil.scatter([p for p in soil.strew(far, (-75, 80, -40, 210), lambda x, y: ground(x, y)[0], free, heaps) if p[3] > .05], dust(), 'far stones')
@@ -931,7 +907,7 @@ def stones(rect, height, n, far):
 bpy.ops.wm.read_factory_settings(use_empty=True)
 if VIEW == 'box':
     K.SOFT[0] = .0025
-near = {'meso': (14, 104), 'door': (30, 84), 'mend': (30, 84), 'cab': (4, 84), 'box': (18, 34), 'night': (78, 150), 'stages': (22, 90), 'train': (10, 96), 'joint': (34, 76), 'plan': (26, 78)}[VIEW]
+near = {'meso': (14, 126), 'door': (30, 84), 'mend': (30, 84), 'cab': (4, 84), 'box': (18, 34), 'night': (78, 150), 'stages': (22, 90), 'train': (10, 96), 'joint': (34, 76), 'plan': (26, 78)}[VIEW]
 TRAIN = VIEW in ('train', 'joint', 'plan')
 road(-60, 240, near)
 if VIEW != 'plan':      # the drawing of the train shows the train and its lane
@@ -949,25 +925,29 @@ for s in (88, 174, -14):
     mast_old(s, 1)
 if VIEW != 'plan':
     people()
+if VIEW == 'meso':      # the train comes from the mine
+    ore.train(move(-2.47, 86, .012) @ spin(math.pi), 4)
 if TRAIN:      # loaded, on its way to «Горн», with its tail gone dark; its working side looks to the berm
-    ore.train(move(-2.47, 37.0, .012) @ spin(math.pi), 4, 2 if VIEW == 'joint' else None)
+    ore.train(move(-2.47, 34.5, .012) @ spin(math.pi), 4, 2 if VIEW == 'joint' else None)
     stage(0)
     if VIEW == 'joint':
-        men.at_plug(move(-3.68, 54.02, .012) @ spin(-math.pi / 2))
-        men.on_watch(move(-4.95, 49.2, -.04) @ spin(2.7))
-        slab('ochre', -4.62, -4.12, 54.75, 55.05, -.04, .26, E4, .03)
+        men.at_plug(move(-4.14, 52.52, .012) @ spin(-math.pi / 2))
+        men.on_watch(move(-4.95, 57.4, -.04) @ spin(-.35))
+        crate(move(-4.75, 53.65, -.04) @ spin(.3), .56, .38, .34, 'ochre', True)
         for i in range(4):
             q = .19 + .012 * i
-            hose('cable', [(-4.35 + q * math.cos(t), 53.35 + q * math.sin(t), .02 + i * .035) for t in (j * math.tau / 14 for j in range(15))], .022)
+            hose('cable', [(-4.70 + q * math.cos(t), 51.65 + q * math.sin(t), .02 + i * .035) for t in (j * math.tau / 14 for j in range(15))], .022)
 K.pour()
 stage(0)      # what the truck carries to the mine: food and water
 for i, (x, y) in enumerate(() if VIEW == 'plan' else ((-.68, -.1), (.68, -.1), (-.68, -1.45), (.68, -1.45))):
     crate(move(HALF + POCKET_W / 2 + .05 + x, 42.6 + y, 1.42), 1.22, 1.22, 1.16, ('grey', 'white', 'white', 'ochre')[i], i == 2)
 K.pour()
+for kind, F_, power, colour, size in K.LIGHTS:
+    lamp(kind, F_, power * (1 if not NIGHT else 1.4), colour, size=size)
 STOP = move(HALF + POCKET_W / 2 + .05, 42.6, 0)
 if VIEW != 'plan':
     truck(STOP)
-if VIEW in ('cab', 'night', 'meso') and not TRAIN:
+if VIEW in ('cab', 'night') and not TRAIN:
     truck(move(-HALF / 2, 150 if VIEW != 'night' else 206, 0) @ spin(math.pi))
 
 span = {'meso': (-30, 34, 8, 104), 'door': (-14, 30, 28, 84), 'mend': (-14, 30, 28, 84), 'cab': (-26, 32, -4, 92), 'box': (-22, 14, 14, 36), 'night': (-22, 24, 76, 150), 'stages': (-12, 26, 28, 84), 'train': (-30, 34, 4, 104), 'joint': (-16, 30, 28, 84), 'plan': (-12, 14, 14, 92)}[VIEW]
@@ -990,7 +970,7 @@ if VIEW not in ('stages', 'plan'):
 
 sun = bpy.data.lights.new('sun', 'SUN')
 sun.energy, sun.angle, sun.color = 4.6 if not NIGHT else 0, .0093, (1, .965, .92)
-az, el = {'meso': (112, 17), 'door': (108, 18), 'mend': (128, 19), 'cab': (72, 17), 'box': (150, 30), 'night': (0, 20), 'stages': (118, 42), 'train': (128, 20), 'joint': (62, 27), 'plan': (100, 44)}[VIEW]
+az, el = {'meso': (112, 17), 'door': (108, 18), 'mend': (128, 19), 'cab': (72, 17), 'box': (150, 30), 'night': (0, 20), 'stages': (118, 42), 'train': (128, 20), 'joint': (116, 25), 'plan': (100, 44)}[VIEW]
 az, el = math.radians(az), math.radians(el)
 so = bpy.data.objects.new('sun', sun)
 so.matrix_world = Vector((-math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el))).to_track_quat('Z', 'Y').to_matrix().to_4x4()
@@ -1034,21 +1014,21 @@ co = bpy.data.objects.new('c', cam)
 bpy.context.collection.objects.link(co)
 sc.camera = co
 eye, look, fov, ex = {
-    'meso': ((-12.5, 28.0, 8.4), (9.8, 54.6, .9), 50, 1.0),
-    'door': ((5.0, 49.4, 1.70), (13.0, 57.3, 1.72), 64, .7),
+    'meso': ((-12.8, 25.5, 6.0), (6.6, 56.0, 3.4), 56, 1.0),
+    'door': ((4.4, 48.6, 1.60), (12.6, 57.6, 2.35), 66, .7),
     'mend': ((-.5, 72.4, 1.85), (6.6, 64.3, .92), 58, .8),
     'cab': ((2.35, 14, 2.42), (2.2, 70, 1.6), 62, 1.25),
     'box': ((-MAST_AT - 1.02, 24.08, 1.66), (-MAST_AT - .3, 24.07, 1.17), 70, .6),
     'night': ((2.3, 98, 2.42), (-1.2, 170, 2.6), 58, 1.7),
     'stages': ((-16, 24, 27), (11.0, 57.0, .4), 30, .2),
-    'train': ((-7.6, 23.5, 3.3), (-.6, 45.0, 1.35), 56, .9),
-    'joint': ((-6.05, 57.0, 2.35), (-3.25, 53.45, 1.22), 62, .8),
-    'plan': ((-30, 24, 24), (-2.6, 51.6, 1.2), 30, .2),
+    'train': ((-7.4, 21.0, 2.5), (-.4, 42.0, 2.7), 58, .9),
+    'joint': ((-7.1, 48.9, 2.0), (-3.35, 53.3, 1.62), 60, .8),
+    'plan': ((-30, 20.6, 24), (-2.6, 48.2, 1.2), 30, .2),
 }[VIEW]
-cam.angle, cam.clip_start, cam.clip_end = math.radians(fov), .03, 3000
+cam.angle, cam.clip_start, cam.clip_end = math.radians(fov), .03, 300000
 co.matrix_world = move(*eye) @ (Vector(look) - Vector(eye)).to_track_quat('-Z', 'Y').to_matrix().to_4x4()
 if VIEW in ('stages', 'plan'):
-    cam.type, cam.ortho_scale = 'ORTHO', 44 if VIEW == 'stages' else 31
+    cam.type, cam.ortho_scale = 'ORTHO', 44 if VIEW == 'stages' else 35
     tint = {1: (.30, .055, .045), 2: (.17, .25, .12), 3: (.05, .20, .42), 4: (.70, .30, .02)}
     for st, c in tint.items():
         m = bpy.data.materials.new('st%d' % st)
@@ -1058,16 +1038,43 @@ if VIEW in ('stages', 'plan'):
         for o in K.TAKEN.get(st, ()):
             o.data.materials.clear()
             o.data.materials.append(m)
+# What is far: where it stands in the picture is said by the angle from the way one looks, its size is true.
+FAR = {'meso': dict(ship=(-13, 6400, 1050, 38, .06), tower=(19, 2300), planet=(24, 15, 9)), 'door': dict(ship=(23, 5200, 1500, 150, .05), tower=(-29, 1900), planet=None),
+       'mend': dict(ship=(24, 4300, 1000, 30, .05), tower=(-4, 2600), planet=(9, 24, 13)), 'cab': dict(ship=(-13, 5600, 900, 60, .04), tower=(6.5, 2500), planet=(-17, 21, 13)),
+       'train': dict(ship=(-17, 4700, 1000, 25, .05), tower=(-26, 2300), planet=(24, 17, 9)), 'joint': dict(ship=(12, 5200, 1250, 160, .05), tower=(-20, 2100), planet=None),
+       'night': dict(ship=(-15, 4300, 760, 40, .05), tower=(9, 2100), planet=(-4, 22, 13))}.get(VIEW)
+if FAR:
+    far.glows()
+    g = Vector(look) - Vector(eye)
+    face = math.atan2(g.y, g.x)
+
+    def way(turn, up=0.0):
+        a = face - math.radians(turn)
+        return Vector((math.cos(a) * math.cos(up), math.sin(a) * math.cos(up), math.sin(up)))
+    far.country(dust(), eye)
+    t, d, h, yaw, roll = FAR['ship']
+    p = Vector(eye) + way(t) * d
+    far.ship(move(p.x, p.y, h) @ spin(face - math.radians(t) + math.pi / 2 + math.radians(yaw)) @ spin(roll, 'X'))
+    far.plume(move(p.x, p.y, h) @ spin(face - math.radians(t) + math.pi / 2 + math.radians(yaw)) @ spin(roll, 'X'))
+    t, d = FAR['tower']
+    p = Vector(eye) + way(t) * d
+    far.tower(move(p.x, p.y, -6) @ spin(.4))
+    K.pour()
+    far.stars(eye)
+    if FAR['planet'] and '--planet' in ARG:      # a question, not the world: see far.py
+        t, wide, up = FAR['planet']
+        D_ = 120000
+        far.planet(Vector(eye) + way(t, math.radians(up)) * D_, D_ * math.tan(math.radians(wide / 2)), so.matrix_world.to_3x3() @ Vector((0, 0, 1)) if not NIGHT else way(t + 42, .10))
 sc.view_settings.exposure = ex
 sc.render.filepath = os.path.join(OUT, 'post-%s.jpg' % VIEW)
 bpy.ops.render.render(write_still=True)
 if VIEW in ('stages', 'plan'):
     from bpy_extras.object_utils import world_to_camera_view
-    marks = {'barrel': (X0, 65.5, 3.1), 'shelter': (X0, 57, 4.0), 'slab': (2.5, 40, 0), 'tiles': (-2.5, 52, 0), 'charge': (9.3, 41.5, 2.2), 'pocket': (6.8, 68, 0), 'net': (13.4, 46, 2.6),
+    marks = {'barrel': (X0, 65.5, 3.1), 'shelter': (X0, 57, 4.0), 'slab': (2.5, 40, 0), 'tiles': (-2.5, 52, 0), 'charge': (9.3, 41.5, 2.2), 'pocket': (6.8, 68, 0), 'net': (13.4, 46, 3.05),
              'collar': (X0 - 1.6, 61.8, 2.6), 'stump': (10.9, 71.6, .5), 'thread': (-(MAST_AT - .85), 44, .1), 'roof': (X0, 57, 4.6), 'crates': (16, 42.1, 1.2), 'stock': (10.1, 45.6, .6)}
     if VIEW == 'plan':
-        y = lambda q: 37.0 - q     # along the train, from the middle of the tractor
-        marks = {'cab': (-3.3, y(2.3), 2.7), 'bars': (-3.75, y(1.7), 2.4), 'wheel': (-2.8, y(1.5), 3.9), 'battery': (-3.6, y(-1.3), 2.1), 'plates': (-2.9, y(-1.6), 2.75), 'tyre': (-3.85, y(-2.5), .7), 'joint': (-2.5, y(-4.0), .95), 'thread': (-3.1, y(-10.45), 1.0),
-                 'covers': (-2.6, y(-7.2), 2.8), 'bowl': (-3.7, y(-13.0), 2.2), 'bay': (-3.55, y(-13.7), .85), 'other': (-2.6, y(-20.2), 3.0), 'patch': (-3.75, y(-20.9), 2.25), 'lamps': (-3.4, y(-29.5), .95)}
+        y = lambda q: 34.5 - q     # along the train, from the middle of the head
+        marks = {'cab': (-3.45, y(3.6), 2.6), 'plates': (-3.5, y(.92), 2.15), 'battery': (-3.58, y(-1.70), 1.97), 'fins': (-3.75, y(-2.7), 3.75), 'mast': (-2.29, y(.62), 4.28), 'shoe': (-3.85, y(-2.65), .8), 'neck': (-2.6, y(-11.4), 1.0),
+                 'thread': (-3.57, y(-10.9), 1.45), 'spine': (-2.6, y(-7.8), 3.45), 'pod': (-3.45, y(-14.7), 2.3), 'bay': (-2.8, y(-17.1), 1.5), 'torn': (-3.45, y(-21.6), 2.3), 'lamps': (-3.0, y(-31.4), 1.0)}
     json.dump({k: [round(v, 4) for v in world_to_camera_view(sc, co, Vector(p))[:2]] for k, p in marks.items()}, open(os.path.join(OUT, 'marks.json' if VIEW == 'stages' else 'marks-plan.json'), 'w'))
 print('SHOT', VIEW, sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'))

@@ -7,12 +7,15 @@ real demand; he has not read this page. Nothing is built in the game. The brief 
 | Document | What it is |
 | --- | --- |
 | this page | the demand of the district and what comes out of it for the four families |
-| [road.md](road.md) | the first family: the ore road and the post «17», third draft |
-| [train.md](train.md) | the second family: the ore train «Обоз», first draft |
+| [road.md](road.md) | the first family: the ore road and the post «17», fourth draft |
+| [train.md](train.md) | the second family: the ore train «Обоз», second draft, its form found anew |
+| [form.md](form.md) | what makes a thing science fiction: eight marks, the test by a black shape, what stands far away |
 | [look/](look/README.md) | our own draft pictures |
 
 Scripts: [demand.py](demand.py) counts the flows, [schemes.py](schemes.py) draws the sheets, [make_post17.py](make_post17.py) builds the scenes from
-[parts.py](parts.py), [people.py](people.py), [soil.py](soil.py) and [train.py](train.py), [label_stages.py](label_stages.py) writes the names on the drawings.
+[parts.py](parts.py), [people.py](people.py), [soil.py](soil.py), [train.py](train.py),
+[wreck.py](wreck.py) and [far.py](far.py); [study.py](study.py) shows one thing alone and its black shape, [finish.py](finish.py) adds the glow of a
+lens, [label_stages.py](label_stages.py) writes the names on the drawings.
 
 ---
 
@@ -53,10 +56,10 @@ Scripts: [demand.py](demand.py) counts the flows, [schemes.py](schemes.py) draws
 
 | Очередь | Как узнать на глаз |
 | --- | --- |
-| **1. Первые** | бурый металл, клёпка, круглое, штучное; наполовину засыпано грунтом |
+| **1. Первые** | обломки их корабля: вырванная обшивка, рёбра, светлый обгоревший металл; наполовину засыпано |
 | **2. Война** | стандартные ячейки, белое с армейским зелёным, тонкие полевые мачты, плиты наспех |
-| **3. Мир** | серое и синеватое, аккуратно, добавлено сверху: радио, зарядка, карманы |
-| **4. Сейчас** | охра и чёрное стекло шлака, переходники, навесы, заплаты |
+| **3. Мир** | белые и рыжие панцири на тёмном скелете, всё висит под хребтами: радио, зарядка, «Обоз» |
+| **4. Сейчас** | чужие плиты, щиты, переходники, чёрное стекло шлака, заплаты |
 
 ## Четыре семейства
 
@@ -108,8 +111,8 @@ Scripts: [demand.py](demand.py) counts the flows, [schemes.py](schemes.py) draws
 
 ## Порядок
 
-1. Рудная дорога и пост «17»: вид Лёше нравится, третий черновик готов.
-2. Рудный состав «Обоз»: первый черновик готов, ждёт взгляда Лёши.
+1. Рудная дорога и пост «17»: четвёртый черновик, ждёт взгляда Лёши.
+2. Рудный состав «Обоз»: первый вид Лёша не принял, второй ждёт его взгляда.
 3. Приёмный двор «Горна» с литьём плит.
 4. Автомат, потом винтовка.
 

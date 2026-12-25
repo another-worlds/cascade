@@ -1,22 +1,26 @@
-"""The ore train «Обоз» for the drafts of the Moon: a tractor and hoppers that drive, brake and steer each for itself.
+"""The ore train «Обоз» for the drafts of the Moon, second form: everything hangs under a spine, the drums of ore and the cab alike.
 
-A car stands in a frame F: y is where it goes, x its right hand, z up, 0 the ground. Metres. Stage 2 is what the war left (the
-wheel, the frame, the bays of the standard, the joint), stage 3 what «Перевал» ordered, stage 4 what the raids have added.
+A car stands in a frame F: y is where it goes, x its right hand, z up, 0 the ground. Metres. Dark bone, coloured shells, light
+that is a plane. Stage 2 is what the war left (the bogies, the joints, the bays of the standard), stage 3 what «Перевал»
+ordered (the head, the drums), stage 4 what the raids have added.
 """
 import math
 import random
 
-import numpy as np
 from mathutils import Matrix, Vector, noise
 
 import parts as K
-from parts import WALL, bolts, box, guts, hose, loft, move, prism, put, skin, slab, spin, text, tube
+import people as men
+from parts import box, cut, guts, hose, lightbar, loft, move, prism, put, shell, slab, spin, text, tube, wrap
 
 R = random.Random(23)
-WHEEL = .62                       # the wheel of the «Вол»: one tyre for the whole district
-HEAD, CAR, STEP = 7.0, 5.6, 6.5   # tractor, hopper, from hopper to hopper
-FIRST = HEAD / 2 + .9 + CAR / 2   # from the middle of the tractor to the middle of the first hopper
-UP = spin(math.pi / 2, 'X') @ spin(math.pi / 2, 'Y')
+WHEEL, WIDE = .78, .60
+AXLE = 2.35                        # a bogie from the middle of a car
+STEP = 6.9                         # from car to car
+HEAD = 7.9
+FIRST = 3.25 + 2.2 + AXLE          # from the middle of the head to the middle of the first car
+PLUG = (1.10, -AXLE - .74, 1.52)   # where the threads are joined: at the side, at the height of the hands
+SIDE = spin(math.pi / 2, 'Z') @ spin(math.pi / 2, 'X')     # an outline in (y, z), pulled along x
 
 
 def stage(i):
@@ -30,448 +34,496 @@ def wall(o, n, v=(0, 0, 1)):
     return Matrix(((u.x, v.x, n.x, o[0]), (u.y, v.y, n.y, o[1]), (u.z, v.z, n.z, o[2]), (0, 0, 0, 1)))
 
 
-def wheel(F, turn=0.0):
-    """x goes out of the car. A tyre with cut lugs, a closed cap over the motor: the cap says there is something in it."""
+def drum(F, turn=0.0):
+    """A wheel without air: a smooth barrel with fine cuts, a deep face, a motor under a cut cap. x goes out."""
     F = F @ spin(turn, 'X')
-    n = 44
+    n = 48
 
     def ring(x, r):
         return [tuple(F @ Vector((x, r * math.cos(i * math.tau / n), r * math.sin(i * math.tau / n)))) for i in range(n)]
-    loft('rubber', [ring(x, r) for x, r in ((-.17, .36), (-.21, .43), (-.215, .52), (-.19, .575), (-.12, .588), (.12, .588), (.19, .575), (.215, .52), (.21, .43), (.17, .36))], smooth=True)
-    for i in range(24):
-        a = i * math.tau / 24
-        for s in (-1, 1):
-            G = F @ spin(a + (s * .065), 'X') @ move(s * .108, 0, WHEEL - .024) @ spin(s * .42)
-            box('rubber', (.205, .070, .052), G, .010)
-        box('rubber', (.030, .055, .075), F @ spin(a, 'X') @ move(.200, 0, .545), .008)
-    loft('dark', [ring(.165, .372), ring(.185, .365), ring(.150, .335), ring(.105, .325)])
-    loft('grey', [ring(.105, .328), ring(.135, .318), ring(.150, .285), ring(.150, .0001)])
-    for i in range(3):
-        P = []
-        for j in range(7):
-            t = i * math.tau / 3 + .14 + j * (math.tau / 3 - .28) / 6
-            P.append((.255 * math.cos(t), .255 * math.sin(t)))
-        for j in range(6, -1, -1):
-            t = i * math.tau / 3 + .22 + j * (math.tau / 3 - .44) / 6
-            P.append((.125 * math.cos(t), .125 * math.sin(t)))
-        prism('slate', P, .148, .166, F @ UP)
-    tube('dark', (.14, 0, 0), (.180, 0, 0), .078, F, 24)
+    P = [(-.28, .46), (-.285, .62), (-.25, .690), (.25, .690), (.285, .62), (.28, .46)]
+    loft('dark', [ring(x, r) for x, r in P], smooth=False)
+    for i in range(18):       # hard shoes instead of rubber: each one gives a little on its own spring
+        for x, q in ((-.150, 0), (.150, .5)):
+            G = F @ spin((i + q) * math.tau / 18, 'X') @ move(x, 0, .755)
+            box('slate', (.272, .236, .062), G, .030)
+            box('dark', (.180, .100, .020), G @ move(0, 0, .030), .008)
+            box('dark', (.05, .05, .10), G @ move(.10 if x > 0 else -.10, 0, -.06), .01)
+    loft('dark', [ring(.30, .475), ring(.312, .455), ring(.250, .430), ring(.150, .400), ring(.150, .0001)])
     for i in range(6):
-        a = i * math.tau / 6
-        tube('steel', (.178, .052 * math.cos(a), .052 * math.sin(a)), (.186, .052 * math.cos(a), .052 * math.sin(a)), .009, F, 6)
-    slab('ochre', .1655, .1675, -.012, .012, .165, .235, F, 0)
+        G = F @ spin(i * math.tau / 6, 'X') @ move(.150, 0, .315) @ wall((0, 0, 0), (1, 0, 0))
+        shell(G, cut(.190, .125, (.030, .030, .045, .045)), .060, 'slate' if i % 3 else 'ochre', .012)
+    hexa_ = [(.205 * math.cos(i * math.tau / 6), .205 * math.sin(i * math.tau / 6)) for i in range(6)]
+    G = F @ move(.150, 0, 0) @ wall((0, 0, 0), (1, 0, 0))
+    shell(G, hexa_, .120, 'slate', .020)
+    tube('dark', (0, 0, .11), (0, 0, .135), .085, G, 20)
+    tube('steel', (0, 0, .13), (0, 0, .142), .040, G, 6)
 
 
-def leg(F, s):
-    """How a wheel hangs on the frame: a fork, a spring, the cable to its motor. F at the wheel's middle, s: the side."""
-    prism('dark', [(-.20, .30), (.20, .30), (.14, -.06), (.05, -.11), (-.05, -.11), (-.14, -.06)], -.055, .055, F @ move(-s * .33, 0, 0) @ UP)
-    box('slate', (.20, .30, .26), F @ move(-s * .42, 0, .30), .03)
-    tube('brass', (-s * .40, .17, .10), (-s * .46, .24, .52), .042, F, 16)
-    tube('steel', (-s * .38, .15, -.02), (-s * .40, .17, .12), .026, F, 14)
-    hose('cable', [(-s * .30, -.05, .02), (-s * .34, -.22, .12), (-s * .44, -.28, .34), (-s * .56, -.20, .46)], .016, F)
-
-
-def guard(F, s, m, wide=.50, r=.735, a0=-1.05, a1=1.05):
-    """A bent wing over the wheel."""
-    n = 9
-    L = []
-    for i in range(n):
-        a = a0 + (a1 - a0) * i / (n - 1)
-        c, q = math.sin(a), math.cos(a)
-        L.append([tuple(F @ Vector((x, k * c, k * q))) for x, k in ((-wide / 2, r), (wide / 2, r), (wide / 2, r + .045), (-wide / 2, r + .045))])
-    loft(m, L if s > 0 else L[::-1], caps=True)
-    for a in (a0, a1):
-        box('dark', (wide + .02, .05, .10), F @ move(0, r * math.sin(a), r * math.cos(a)) @ spin(-a, 'X'), .012)
-
-
-def axle(F, y, m=None, turn=0.0, rear=False):
+def bogie(F, y, main, second, turn=0.0, lean=0):
+    """Two drums, the bone between them, the shells over them, the pylon that goes up to the spine (lean: to which side, 0 none)."""
+    B = F @ move(0, y, 0)
+    stage(2)
+    prism('dark', [(-.52, .62), (-.34, .46), (.34, .46), (.52, .62), (.46, 1.16), (.26, 1.30), (-.26, 1.30), (-.46, 1.16)], -.76, .76, B @ SIDE)
     for s in (-1, 1):
-        G = F @ move(s * 1.18, y, WHEEL)
+        G = B @ move(s * 1.09, 0, WHEEL)
+        drum(G @ (spin(math.pi) if s < 0 else Matrix.Identity(4)), turn + .4 * s)
+        tube('slate', (s * .60, 0, WHEEL), (s * .80, 0, WHEEL), .20, B, 8)
+        tube('brass', (s * .66, .26, .82), (s * .70, .40, 1.34), .050, B, 14)
+        tube('steel', (s * .64, .22, .66), (s * .66, .27, .86), .032, B, 12)
+        stage(3 if main != 'army' else 4)
+        # The shell over the drum: five planes, a second step on its top.
+        a, b = Vector((s * .80, y, WHEEL)), Vector((s * 1.40, y, WHEEL))
+        wrap('dark', a, b, (0, 0, 1), .815, .815, (1.42, 1.42), 6, .02, .98, .012, F)
+        wrap(main, a, b, (0, 0, 1), .835, .835, (1.32, 1.32), 5, .05, .95, .050, F)
+        wrap(second, a, b, (0, 0, 1), .892, .892, (.50, .50), 2, .30, .80, .018, F)
         stage(2)
-        wheel(G @ (spin(math.pi) if s < 0 else Matrix.Identity(4)), turn + .5 * s)
-        leg(G, s)
-        if m:
-            stage(3)
-            guard(G, s, m)
-    stage(2)
-    tube('dark', (-.80, y, WHEEL + .30), (.80, y, WHEEL + .30), .085, F, 16)
-
-
-def flank(F, y0, y1, z0, z1, s, pal, seed, word=''):
-    """A side of the frame between the wheels: a bay of the standard with its lid."""
-    o = F @ wall((s * 1.05, y0 if s > 0 else y1, z0), (s, 0, 0))
-    w, h = y1 - y0, z1 - z0
-    slab('dark', 0, w, 0, h, -.30, -.18, o, .02)
-    skin(o, w, h, pal, .30, seed=seed)
-    if word:
-        slab('dark', .06, .06 + .030 * len(word) + .06, h - .115, h - .050, .012, .020, o, .004)
-        text(word, .040, 'white', o @ move(.09, h - .083, .0212), 'LEFT')
-
-
-# ---- the hopper
-
-BOWL = [(-.52, 1.22), (.52, 1.22), (1.18, 1.86), (1.34, 2.62), (-1.34, 2.62), (-1.18, 1.86)]
-
-
-def bowl(F, L, m, second, least, seed):
-    """The tub: thick walls, ribs, a belt; it lies on the frame by two hinges on the right and tips to the right."""
-    n = len(BOWL)
-    side_on = F @ spin(math.pi / 2, 'X')     # x across, y up, z to the back
-    inner = [(x * .93, 1.30 + (z - 1.22) * .97) for x, z in BOWL]
-    for y in (-1, 1):                         # the end walls lean out
-        S = [(x * (1 if z > 2 else .98), z) for x, z in BOWL]
-        prism(m, S, -y * L / 2 - .035, -y * L / 2 + .035, side_on)
-        for x in (-.62, 0, .62):
-            slab('slate', x - .045, x + .045, y * (L / 2 + .02) - .045, y * (L / 2 + .02) + .045, 1.30, 2.56, F, .015)
-        slab('slate', -1.22, 1.22, y * (L / 2 + .02) - .05, y * (L / 2 + .02) + .05, 1.98, 2.10, F, .015)
-    for i in range(n):
-        if i == 3:
-            continue
-        a, b = Vector(BOWL[i]), Vector(BOWL[(i + 1) % n])
-        c, d = Vector(inner[i]), Vector(inner[(i + 1) % n])
-        q = [(a.x, a.y), (b.x, b.y), (d.x, d.y), (c.x, c.y)]
-        prism(m if i in (1, 2, 4, 5) else 'dark', q, -L / 2, L / 2, side_on)
-    r = random.Random(seed)
-    k = 6
-    for j in range(k + 1):
-        y = -L / 2 + .06 + j * (L - .12) / k
+    if lean:
+        q = -lean
+        up = [(q * .38, 1.16), (-q * .42, 1.16), (-q * .30, 1.62), (q * .62, 2.98), (q * 1.30, 2.98), (q * 1.18, 2.52), (q * .62, 1.60)]
+        stage(3 if main != 'army' else 4)
+        prism('dark', up, -.27, .27, B @ SIDE)
         for s in (-1, 1):
-            for (x0, z0), (x1, z1) in (((.52, 1.22), (1.18, 1.86)), ((1.18, 1.86), (1.34, 2.62))):
-                d = Vector((x1 - x0, 0, z1 - z0))
-                nrm = Vector((d.z, 0, -d.x)).normalized()
-                p = Vector(((x0 + x1) / 2, y, (z0 + z1) / 2)) + nrm * .035
-                A = Matrix(((s * nrm.x, 0, s * d.normalized().x, s * p.x), (0, 1, 0, y), (nrm.z, 0, d.normalized().z, p.z), (0, 0, 0, 1)))
-                box('slate' if j % 3 else 'dark', (.075, .085, d.length + .02), F @ A, .015)
-        if j < k:
-            w = (L - .12) / k - .11
-            for s in (-1, 1):
-                d = Vector((.16, 0, .76)).normalized()
-                nrm = Vector((d.z * s, 0, -d.x))
-                o = F @ wall((s * 1.185, y + (.055 if s > 0 else .055 + w), 1.90), nrm, (d.x * s, 0, d.z))
-                skin(o, w, .66, (m, second, 'grey'), least, .03, open_=0, vents=0, seed=r.random())
-    # The rim, worn by the shovel, and the belt.
-    for s in (-1, 1):
-        slab('steel', s * 1.34 - .055, s * 1.34 + .055, -L / 2 - .05, L / 2 + .05, 2.58, 2.68, F, .02)
-        slab('dark', s * 1.195 - .03, s * 1.195 + .05, -L / 2, L / 2, 1.82, 1.90, F, .012)
-    for y in (-1, 1):
-        slab('steel', -1.34, 1.34, y * L / 2 - .055, y * L / 2 + .055, 2.58, 2.68, F, .02)
+            G = B @ wall((s * .27, 0, 0), (s, 0, 0))
+            P = [(a * s, b) for a, b in K.inset(up, .07)]
+            shell(G, P if s > 0 else P[::-1], .050, main, .016)
+        lightbar(B @ wall((.325, q * .52, 1.98), (1, 0, 0)) @ spin(-q * .42), .035, .52, 'warm', .012)
 
 
-def covers(F, L, m, open_=(0, 0)):
-    """Two leaves over the ore: where a stone weighs a sixth, a bump throws it out."""
-    for s, a in zip((-1, 1), open_):
-        G = F @ move(s * 1.30, 0, 2.70) @ spin((math.pi if s > 0 else 0)) @ spin(-.10 - a, 'Y')
-        slab(m, .0, 1.30, -L / 2 + .02, L / 2 - .02, 0, .045, G, .015)
-        for i in range(5):
-            y = -L / 2 + .25 + i * (L - .5) / 4
-            slab('slate', .04, 1.24, y - .04, y + .04, .04, .085, G, .014)
-            tube('steel', (-.02, y - .10, .02), (-.02, y + .10, .02), .035, G, 14)
-        slab('dark', 1.20, 1.30, -L / 2 + .02, L / 2 - .02, -.01, .075, G, .015)
-        for y in (-1.2, 1.2):
-            slab('ochre', .55, .78, y - .16, y + .16, .044, .056, G, .006)
-
-
-def ore(F, L, seed, stone_mat='ore'):
-    """A heap of ore under a net."""
-    n, m = 44, 22
-    V = []
-    for i in range(n + 1):
-        for j in range(m + 1):
-            y, x = -L / 2 + .1 + i * (L - .2) / n, -1.24 + j * 2.48 / m
-            h = .46 * (1 - (x / 1.24) ** 2) * (1 - (2 * abs(y) / L) ** 4) + .16 * noise.noise(Vector((x * 2.2, y * 2.2, seed))) + .13 * abs(noise.noise(Vector((x * 6, y * 6, seed)))) + .05 * noise.noise(Vector((x * 15, y * 15, seed)))
-            V.append((x, y, 2.50 + max(-.1, h)))
-    put(stone_mat, V, [(i * (m + 1) + j, i * (m + 1) + j + 1, (i + 1) * (m + 1) + j + 1, (i + 1) * (m + 1) + j)[::-1] for i in range(n) for j in range(m)], F)
-
-
-def net(F, L, seed):
-    for i in range(9):
-        y = -L / 2 + .3 + i * (L - .6) / 8
-        hose('rubber', [(-1.38, y, 2.52), (-1.1, y, 2.80), (-.4, y + .05, 3.05), (.4, y - .05, 3.05), (1.1, y, 2.80), (1.38, y, 2.52)], .012, F, 6, 5)
-    for x, z in ((-1.0, 2.86), (-.5, 3.03), (0, 3.08), (.5, 3.03), (1.0, 2.86)):
-        hose('rubber', [(x, -L / 2, 2.62), (x, -L / 2 + .5, z), (x, 0, z + .02), (x, L / 2 - .5, z), (x, L / 2, 2.62)], .012, F, 6, 6)
-
-
-def hopper(F, number, kind='own', cut=False, live=True):
-    """kind: own (ordered by «Перевал») or other (taken from another train, no covers, a net). cut: its cable forward is torn off."""
-    L = 4.9
-    m, second = ('ochre', 'grey') if kind == 'own' else ('army', 'army2')
-    stage(2)
-    slab('dark', -.30, .30, -CAR / 2 + .1, CAR / 2 - .1, .78, 1.10, F, .03)
-    for y in (-2.45, -.9, .9, 2.45):
-        slab('slate', -1.0, 1.0, y - .09, y + .09, .90, 1.08, F, .02)
-    for s in (-1, 1):
-        slab('dark', s * .92 - .07, s * .92 + .07, -CAR / 2 + .25, CAR / 2 - .25, .96, 1.12, F, .02)
-    axle(F, 1.75, 'grey' if kind == 'own' else 'army2', .3)
-    axle(F, -1.75, 'grey' if kind == 'own' else 'army2', .9)
-    stage(2)
-    pal = ('white', 'slate', 'ochre')
-    flank(F, -.92, .92, .50, 1.14, 1, pal, number * 3 + 1, 'ТЯГА')
-    flank(F, -.92, .92, .50, 1.14, -1, ('grey', 'slate', 'grey'), number * 3 + 2)
-    stage(3 if kind == 'own' else 4)
-    bowl(F, L, m, second, .5, number)
-    # The hinges on the right, the rams on the left.
-    for s in (-1, 1):      # small lamps on the frame; they burn only when the car has lost its thread
-        for y in (-2.62, 2.62):
-            box('dark', (.05, .20, .09), F @ move(s * 1.01, y, 1.04), .012)
-            box('dark' if live else 'amber', (.012, .13, .040), F @ move(s * 1.038, y, 1.04), .004)
-    for y in (-1.5, 0, 1.5):
-        box('steel', (.22, .20, .20), F @ move(.78, y, 1.20), .03)
-        tube('dark', (.78, y - .16, 1.20), (.78, y + .16, 1.20), .05, F, 14)
-    for y in (-1.1, 1.1):
-        tube('grey', (-.72, y, .98), (-1.02, y, 1.62), .072, F, 18)
-        tube('steel', (-.98, y, 1.54), (-1.12, y, 1.86), .042, F, 14)
-    if kind == 'own':
-        covers(F, L, 'grey')
+def bay(F, w, h, m, word='', kind='lid'):
+    """A bay of the standard: the frame F at the middle of its face."""
+    prism('dark', cut(w + .06, h + .06, .09), -.16, -.01, F)
+    shell(F, cut(w, h, .080), .050, m, .014)
+    if kind == 'vent':
+        for i in range(4):
+            slab('dark', -w * .32, w * .32, -h * .24 + i * h * .14, -h * .24 + i * h * .14 + h * .055, .045, .056, F, .004)
+    elif kind == 'eye':
+        prism('black', cut(w * .5, h * .34, .05, 0, h * .10), .048, .052, F)
+        for i in range(3):
+            prism('cyan', cut(w * (.34 - i * .08), .010, .002, -w * .03 * i, h * .16 - i * h * .06), .051, .053, F)
     else:
-        ore(F, L, number)
-        net(F, L, number)
-        slab('grey', -.55, .25, -L / 2 - .10, -L / 2 - .075, 2.12, 2.50, F @ spin(.02, 'Y'), .008)      # a patch, welded askew
-        slab('ochre', 1.24, 1.30, .35, 1.15, 2.05, 2.45, F @ move(.02, 0, 0), .008)
-    # Behind: lamps in the frame, rungs, the number, the socket for the next one.
-    stage(3)
-    y = -CAR / 2 + .02
-    slab('slate', -1.18, 1.18, y - .10, y + .10, .80, 1.06, F, .03)
-    for s in (-1, 1):
-        slab('dark', s * .92 - .20, s * .92 + .20, y - .125, y - .09, .86, 1.00, F, .015)
-        box('red' if live else 'black', (.26, .008, .028), F @ move(s * .92, y - .128, .95), .003)
-        box('dark' if live else 'amber', (.10, .008, .028), F @ move(s * .74, y - .128, .895), .003)
-    for i in range(4):
-        hose('steel', [(-1.08, y + .02, 1.18 + i * .30), (-1.08, y - .10, 1.18 + i * .30), (-.78, y - .10, 1.18 + i * .30), (-.78, y + .02, 1.18 + i * .30)], .013, F, 8, 4)
-    o = F @ wall((.88, -L / 2 - .075, 2.30), (0, -1, 0))
-    slab('dark', -.26, .0, -.09, .09, .02, .032, o, .006)
-    text('О-%d' % number, .105, 'white', o @ move(-.13, 0, .034))
-    socket(F @ move(.62, y - .10, 1.24), True)
-    joint(F, cut)
+        shell(F @ move(0, h * .12, .045), cut(w * .56, h * .36, .045), .016, m, .008)
+    hose('steel', [(-w * .16, -h * .30, .045), (-w * .16, -h * .30, .085), (w * .16, -h * .30, .085), (w * .16, -h * .30, .045)], .010, F, 8, 4)
+    if word:
+        prism('dark', cut(.022 * len(word) + .05, .044, .010, 0, h * .40), .046, .052, F)
+        text(word, .026, 'white', F @ move(0, h * .40, .053))
 
 
-def socket(F, plugged):
-    """Where the cable of the next car goes in: a flap, two sleeves, a light that says the thread is whole. Looks to -y."""
-    slab('slate', -.17, .17, -.02, .16, -.15, .15, F, .02)
-    slab('ochre', -.18, .18, -.10, .06, .145, .170, F, .008)
-    for x in (-.075, .075):
-        tube('steel', (x, -.01, -.01), (x, -.055, -.01), .058, F, 22)
-        tube('black', (x, -.05, -.01), (x, -.058, -.01), .044, F, 22)
+# ---- a drum of ore
+
+POD = 1.06            # half of the drum across its planes: 12 cubic metres in three metres, six crates of ore
+HANG = 1.90           # the height of its axis
 
 
-def plug(F, x, m):
-    tube('dark', (x, -.05, -.01), (x, -.20, -.02), .050, F, 20)
-    tube(m, (x, -.10, -.013), (x, -.15, -.017), .056, F, 20)
+def hexagon(r):
+    c = r / math.cos(math.pi / 6)
+    return [(c * math.cos(math.pi / 3 * i), c * math.sin(math.pi / 3 * i)) for i in range(6)]
 
 
-def joint(F, cut):
-    """The joint forward: a fork, a ball, a bellows; the two threads hang in a bow beside it, a chain under it."""
-    stage(2)
-    y0, y1 = CAR / 2 - .15, CAR / 2 + .88
-    for s in (-1, 1):
-        tube('slate', (s * .62, y0, .95), (s * .07, y1 - .16, .92), .062, F, 16)
-        box('dark', (.22, .22, .24), F @ move(s * .62, y0, .95), .03)
-    tube('slate', (0, y0, .92), (0, y1 - .10, .92), .085, F, 18)
-    for i in range(7):
-        tube('rubber', (0, y0 + .12 + i * .062, .92), (0, y0 + .155 + i * .062, .92), .125, F, 22)
-    tube('steel', (0, y1 - .13, .80), (0, y1 - .13, 1.04), .105, F, 22)
-    tube('dark', (0, y1 - .13, 1.03), (0, y1 - .13, 1.08), .070, F, 18)
-    hose('steel', [(-.28, y0, .78), (-.22, y0 + .35, .56), (-.18, y0 + .72, .54), (-.16, y1 + .06, .80)], .016, F)
-    stage(4 if cut else 3)
-    G = F @ move(.62, y1 - .02, 1.24)      # the socket of the car before
-    for x, m in ((-.075, 'ochre'), (.075, 'white')):
-        root = Vector((.62 + x * .8, y0 + .12, 1.02))
-        if cut and x > 0:
-            hose('cable', [root, root + Vector((.02, .16, -.10)), root + Vector((.05, .26, -.34)), root + Vector((.04, .30, -.62)), root + Vector((.10, .42, -.86))], .030, F)
-            for i in range(5):
-                a = i * math.tau / 5
-                e = root + Vector((.10, .42, -.86))
-                tube('brass', e, e + Vector((.03 * math.cos(a), .07, .03 * math.sin(a) - .02)), .006, F, 6)
-            continue
-        plug(G, x, m)
-        hose('cable' if x > 0 else 'rubber', [G.translation * 0 + Vector((.62 + x, y1 - .22, 1.22)), Vector((.62 + x, y1 - .40, 1.10)), Vector((.62 + x, y1 - .58, .92)), Vector((.62 + x, y0 + .30, .90)), root], .030, F)
-
-
-# ---- the tractor
-
-def tractor(F, name='О-1'):
-    stage(2)
-    slab('dark', -.42, .42, -HEAD / 2 + .2, HEAD / 2 - .5, .72, 1.12, F, .04)
-    for y in (2.15, .3, -.95, -2.3):
-        slab('slate', -1.0, 1.0, y - .10, y + .10, .92, 1.12, F, .02)
-    axle(F, 2.12, 'grey', .1)
-    axle(F, -1.05, 'grey', .5)
-    axle(F, -2.52, 'grey', 1.2)
-    cab(F)
-    power(F)
-    # Steps, the bumper with its winch, lamps deep in the frame.
-    stage(3)
-    y = HEAD / 2
-    P = [(-1.24, .62), (1.24, .62), (1.30, .82), (1.24, 1.20), (-1.24, 1.20), (-1.30, .82)]
-    prism('slate', P, -y - .02, -y + .34, F @ spin(math.pi / 2, 'X'))
-    slab('dark', -.52, .52, y - .02, y + .06, .74, 1.10, F, .03)
-    tube('steel', (-.24, y + .02, .92), (.24, y + .02, .92), .085, F, 22)
-    for i in range(9):
-        tube('grey', (-.21 + i * .050, y + .02, .92), (-.18 + i * .050, y + .02, .92), .096, F, 22)
-    for s in (-1, 1):
-        slab('black', s * .90 - .23, s * .90 + .23, y - .01, y + .025, .80, 1.08, F, .02)
-        slab('grey', s * .90 - .26, s * .90 + .26, y, y + .05, 1.07, 1.13, F, .015)
-        for k in range(2):
-            tube('dark', (s * .90 + (k - .5) * .20, y + .01, .95), (s * .90 + (k - .5) * .20, y + .035, .95), .080, F, 24)
-            tube('cold', (s * .90 + (k - .5) * .20, y + .030, .95), (s * .90 + (k - .5) * .20, y + .038, .95), .050, F, 24)
-        box('amber', (.05, .02, .022), F @ move(s * 1.19, y + .0, .93), .004)
-        tube('ochre', (s * .70, y + .03, .72), (s * .70, y + .13, .72), .035, F, 14)
-        # The cage: the same tube goes from the bumper over the cab to the deck.
-        hose('dark', [(s * .92, y + .02, 1.16), (s * .90, y - .02, 1.78), (s * .76, y - .90, 3.12), (s * .74, y - 1.28, 3.47), (s * .80, y - 2.62, 3.47), (s * 1.02, y - 3.00, 2.90), (s * 1.10, y - 3.08, 1.90)], .042, F, 12, 9)
-    tube('dark', (-.75, y - 1.34, 3.47), (.75, y - 1.34, 3.47), .036, F, 12)
-    slab('dark', -.62, .62, y - 1.36, y - 1.22, 3.42, 3.55, F, .02)
+def pod(F, main, second, torn=False, seed=1):
+    """It rolls in its hoops: hatch up under the shovel, hatch down over the pit."""
+    r = random.Random(seed)
+    A = F @ move(0, 0, HANG) @ spin(math.pi / 2, 'X')       # x across, y up, z to the back
+    prism('dark', hexagon(POD * .94), -1.55, 1.55, A)
+    for y in (-1, 1):
+        L = [[tuple(F @ Vector((a * k, y * q, HANG + b * k))) for a, b in hexagon(POD)] for q, k in ((1.52, .97), (1.60, .97), (1.86, .62), (1.90, .56))]
+        loft('slate', L if y < 0 else [g[::-1] for g in L], caps=True)
+        G = F @ wall((0, y * 1.90, HANG), (0, y, 0))
+        shell(G, hexagon(.42), .060, main, .024)
+        tube('dark', (0, 0, .05), (0, 0, .13), .17, G, 6)
+        tube('steel', (0, 0, .12), (0, 0, .145), .075, G, 12)
+        for i in range(6):      # petals over the end: they open like a flower when the drum is emptied
+            t = math.pi / 6 + i * math.pi / 3
+            c = Vector((math.cos(t), 0, math.sin(t)))
+            nrm = (c * .26 + Vector((0, y * .37, 0))).normalized()
+            o = Vector((0, y * 1.735, HANG)) + c * (POD * .795)
+            P_ = wall(o, nrm, c)
+            shell(F @ P_, [(-.46, -.20), (.46, -.20), (.56, .16), (.50, .20), (-.50, .20), (-.56, .16)][::1], .055, main if i % 2 else second, .016)
+    for y in (-1.50, -.52, .52, 1.50):
+        out, ins = hexagon(POD + .060), hexagon(POD * .93)
+        ring = lambda P, q: [tuple(F @ Vector((a, q, HANG + b))) for a, b in P]
+        loft('slate', [ring(ins, y + .075), ring(out, y + .075), ring(out, y - .075), ring(ins, y - .075)])
+        for a, b in hexagon(POD + .035):
+            box('dark', (.16, .20, .16), F @ move(a, y, HANG + b) @ spin(-math.atan2(b, a), 'Y'), .03)
     for i in range(6):
-        box('cold', (.13, .006, .045), F @ move(-.45 + i * .18, y - 1.217, 3.485), .003)
-    # What the raids have added: bars before the glass and the door, a wheel on the roof, a box of tools.
-    stage(4)
+        t = math.pi / 6 + i * math.pi / 3
+        n = Vector((math.cos(t), 0, math.sin(t)))
+        for j, y in enumerate((-1.01, 0, 1.01)):
+            G = F @ wall(Vector((0, y, HANG)) + n * (POD - .015), n, (0, 1, 0))
+            if torn and (i, j) in ((0, 1), (5, 2), (1, 0), (2, 1), (4, 1)):
+                # Torn open: bones, wires, the ore behind them, a rag of the shell that is still held.
+                prism('ore', cut(1.02, .72, .10), -.05, -.02, G)
+                for k in range(26):
+                    q = r.uniform(.04, .11)
+                    box('ore', (q, q * 1.3, q), G @ move(r.uniform(-.46, .46), r.uniform(-.32, .32), -.01) @ spin(r.uniform(0, 3)) @ spin(r.uniform(0, 3), 'X'), q * .3)
+                for x in (-.34, 0, .34):
+                    slab('dark', x - .028, x + .028, -.44, .44, -.02, .040, G, .008)
+                slab('dark', -.52, .52, -.03, .03, -.02, .045, G, .008)
+                shell(G @ move(-.30, .20, .035) @ spin(-.22, 'Y') @ spin(.12), [(-.24, -.18), (.10, -.24), (.24, -.05), (.12, .06), (.20, .16), (-.06, .22), (-.24, .18)], .040, 'rust', .012)
+                continue
+            m = main if r.random() < .80 else second
+            if torn:
+                m = r.choice(('army', 'army', 'army2', 'white', 'rust'))
+            shell(G, cut(1.08, .84, .15), .062, m, .020)
+            q = r.random()
+            if q < .40:
+                shell(G @ move(0, 0, .055), cut(.62, .46, .10), .022, m, .012)
+            elif q < .62:
+                for k in range(3):
+                    prism('dark', cut(.50, .030, .010, 0, -.16 + k * .10), .060, .066, G)
+            elif q < .80:
+                prism('dark', cut(.24, .18, .05, .28, .16), .060, .067, G)
+                prism('black', cut(.18, .12, .04, .28, .16), .066, .069, G)
+
+
+def spine(F, main, second):
+    """The beam over the drum: it carries, it feeds, it lights the work under it."""
+    P = [(-.26, 2.98), (.26, 2.98), (.40, 3.10), (.40, 3.26), (.22, 3.42), (-.22, 3.42), (-.40, 3.26), (-.40, 3.10)]
+    prism('dark', P, -1.62, 1.62, F @ spin(math.pi / 2, 'X'))
+    for y in (-1.05, 0, 1.05):
+        shell(F @ wall((0, y, 3.42), (0, 0, 1), (0, 1, 0)), cut(.52, .92, .11), .050, main if y else second, .016)
+        for s in (-1, 1):
+            shell(F @ wall((s * .40, y, 3.18), (s, 0, 0)), cut(.92, .20, .05), .035, main, .010)
+            tube('slate', (s * .20, y, 3.00), (s * .30, y, 2.88), .05, F, 8)
     for s in (-1, 1):
-        o = F @ wall((s * 1.27, (y - 2.62) if s > 0 else (y - 1.02), 1.98), (s, 0, .20))
-        for q in ((0, 1.60, 0, .035), (0, 1.60, .92, .955), (0, .035, 0, .955), (1.565, 1.60, 0, .955)):
-            slab('army2', q[0], q[1], q[2], q[3], 0, .04, o, .008)
-        for i in range(8):
-            slab('army', .03, 1.57, .10 + i * .105, .125 + i * .105, .0, .055, o, .005)
-        for x in (.10, 1.50):
-            for z in (.05, .90):
-                tube('steel', (x, z, 0), (x, z, -.18), .016, o, 8)
-    wheel(F @ move(.32, y - 2.02, 3.62) @ spin(-math.pi / 2, 'Y'), .4)
-    hose('rubber', [(-.45, y - 2.02, 3.44), (-.2, y - 2.02, 3.84), (.32, y - 2.02, 3.92), (.85, y - 2.02, 3.84), (.98, y - 2.02, 3.46)], .018, F)
-    slab('ochre', -.86, -.38, y - 2.50, y - 1.72, 3.44, 3.70, F, .03)
+        lightbar(F @ wall((s * .33, 0, 3.035), (s * .70, 0, -.72), (s * .72, 0, .70)), 2.4, .040, 'slat', .010)
+        hose('rubber', [(s * .47, -1.7, 3.05), (s * .47, -.6, 3.02), (s * .47, .6, 3.02), (s * .47, 1.7, 3.05)], .030, F)
 
 
-def pane(F, q, m, inset, out, rim=None):
+def car(F, number, kind='own', cut_off=False, live=True):
+    main, second = ('ochre', 'slate') if kind == 'own' else ('army', 'army2')
+    for y, lean in ((AXLE, 1), (-AXLE, -1)):
+        bogie(F, y, main, second, .3 + number + y, lean)
+    stage(2)
+    slab('dark', -.20, .20, -AXLE, AXLE, .56, .74, F, .04)         # the low bone that keeps the bogies apart
+    for s in (-1, 1):
+        hose('rubber', [(s * .30, -1.8, .80), (s * .30, -.6, .72), (s * .30, .6, .72), (s * .30, 1.8, .80)], .035, F)
+    stage(3 if kind == 'own' else 4)
+    spine(F, main, second)
+    pod(F, main, second, kind != 'own', number * 7 + 1)
+    stage(2)
+    for y in (AXLE, -AXLE):
+        for s in (-1, 1):
+            G = F @ wall((s * .30, y + (.10 if y > 0 else -.10), 1.42), (s, 0, .0))
+            if s > 0:
+                bay(G @ move(0, .04, .04), .46, .36, 'white', 'ТЯГА' if y > 0 else 'БАТАРЕЯ', 'vent' if y < 0 else 'lid')
+    stage(3)
+    for y in (AXLE, -AXLE):      # lamps on the shells: they burn when the car has lost its thread
+        for s in (-1, 1):
+            G = F @ wall((s * 1.405, y + .52, 1.36), (s, 0, 0))
+            prism('dark', cut(.16, .060, .016), -.03, .010, G)
+            prism('black' if live else 'amber', cut(.12, .026, .008), .009, .012, G)
+    y = -AXLE - .30
+    for s in (-1, 1):
+        G = F @ wall((s * .52, -AXLE - .53, 1.00), (0, -1, 0))
+        prism('dark', cut(.34, .15, .04), -.05, .020, G)
+        prism('red' if live else 'black', cut(.27, .035, .010, 0, .025), .019, .023, G)
+        prism('black' if live else 'amber', cut(.27, .035, .010, 0, -.030), .019, .023, G)
+    G = F @ wall((0, -AXLE - .02, 1.90), (0, -1, .55))
+    prism('dark', cut(.30, .15, .04), .0, .335, G @ move(0, -.12, -.30))
+    text('О-%d' % number, .085, 'white', G @ move(0, -.12, .037))
+    socket(F @ move(*PLUG))
+    joint(F, cut_off)
+
+
+def socket(F):
+    """Where the threads of the next car go in, on an arm that brings it out to the hands. Looks to -y."""
+    prism('dark', [(-.70, -.62), (-.45, -.70), (.10, -.12), (.10, .10), (-.14, .10)], -.05, .05, F @ move(0, .06, 0) @ spin(math.pi / 2, 'X'))
+    G = F @ wall((0, 0, 0), (0, -1, 0))
+    shell(G, cut(.40, .26, .05), .060, 'slate', .012)
+    slab('ochre', -.20, .20, .125, .150, .0, .13, G, .008)
+    for x in (-.085, .085):
+        tube('steel', (x, -.01, .05), (x, -.01, .105), .062, G, 6)
+        tube('black', (x, -.01, .10), (x, -.01, .108), .044, G, 16)
+
+
+def joint(F, cut_off):
+    """The neck to the car before: a fork, bellows in a cut sleeve, two threads in a bow beside it."""
+    stage(2)
+    y0, y1 = AXLE + .44, STEP - AXLE - .48
+    for i in range(9):
+        t = i / 9
+        y = y0 + .10 + (y1 - y0 - .20) * t
+        tube('rubber', (0, y, .86), (0, y + .075, .86), .185 if i % 2 else .160, F, 8)
+    tube('dark', (0, y0 - .1, .86), (0, y1 + .1, .86), .115, F, 12)
+    for y, s in ((y0, 1), (y1, -1)):
+        prism('slate', cut(.62, .52, .14, 0, .86), -.07, .07, F @ move(0, y + s * .02, 0) @ spin(math.pi / 2, 'X'))
+        for a in range(6):
+            t = a * math.pi / 3 + .52
+            tube('steel', (.21 * math.cos(t), y - .085, .86 + .21 * math.sin(t)), (.21 * math.cos(t), y + .085, .86 + .21 * math.sin(t)), .022, F, 6)
+    for s in (-1, 1):
+        tube('slate', (s * .34, y0, .62), (s * .10, y1, .62), .045, F, 8)
+    stage(4 if cut_off else 3)
+    S = Vector((PLUG[0], STEP + PLUG[1], PLUG[2]))          # the socket of the car before
+    prism('dark', [(-.62, -.52), (-.36, -.60), (.12, -.10), (.12, .10), (-.12, .10)], -.05, .05, F @ move(PLUG[0], AXLE + .66, 1.36) @ spin(math.pi / 2, 'X'))
+    for x, m in ((.085, 'ochre'), (-.085, 'slate')):
+        a = S + Vector((x, -.10, -.01))
+        root = Vector((PLUG[0] + x, AXLE + .70, 1.38))
+        if cut_off and x < 0:
+            e = root + Vector((.14, .26, -1.12))
+            hose('cable', [root, root + Vector((.03, .14, -.06)), root + Vector((.07, .20, -.45)), root + Vector((.10, .22, -.85)), e], .036, F)
+            for i in range(6):
+                t = i * math.tau / 6
+                tube('brass', e, e + Vector((.035 * math.cos(t), .08, .035 * math.sin(t) - .02)), .006, F, 6)
+            prism('black', cut(.14, .10, .03), .0, .03, F @ wall(root + Vector((0, .02, 0)), (0, 1, 0)))
+            continue
+        tube('dark', a, a + Vector((0, -.17, 0)), .056, F, 8)
+        tube(m, a + Vector((0, -.05, 0)), a + Vector((0, -.11, 0)), .066, F, 6)
+        hose('rubber' if x < 0 else 'cable', [a + Vector((0, -.16, 0)), a + Vector((.02, -.27, -.10)), a + Vector((.03, -.42, -.36)), root + Vector((.02, .16, -.16)), root], .036, F)
+
+
+# ---- the head
+
+GONDOLA = [(1.95, 1.50), (2.28, 1.08), (3.50, 1.08), (4.16, 1.52), (4.38, 2.06), (4.06, 3.06), (3.52, 3.36), (2.32, 3.36), (1.95, 3.00)]
+
+
+def tractor(F):
+    """A spine on three bogies. Aft it carries the block that feeds the train, ahead the gondola; between them one sees the sky."""
+    main, second = 'white', 'slate'
+    for y, a, lean in ((.95, .1, -1), (-.90, .6, 0), (-2.65, 1.3, -1)):
+        bogie(F, y, main, 'ochre', a, lean)
+    stage(2)
+    slab('dark', -.40, .40, -3.10, 1.45, .58, 1.10, F, .06)
+    back(F, main, second)
+    engine(F, main, second)
+    neck(F)
+    gondola(F, main, second)
+    added(F)
+    socket(F @ move(PLUG[0], -3.25 - .36, PLUG[2]))
+    stage(3)
+    for s in (-1, 1):
+        G = F @ wall((s * .52, -3.24, 1.00), (0, -1, 0))
+        prism('dark', cut(.34, .15, .04), -.08, .020, G)
+        prism('red', cut(.27, .035, .010, 0, .025), .019, .023, G)
+
+
+def back(F, main, second):
+    """The spine: it rises to the front and ends in a brow over the glass."""
+    stage(3)
+    P = [(-3.42, 3.00), (-3.20, 2.80), (-.20, 2.92), (1.70, 3.42), (3.60, 3.46), (4.36, 3.36), (4.52, 3.44), (4.40, 3.60), (3.40, 3.86), (1.60, 3.86), (-.10, 3.40), (-3.10, 3.30)]
+    prism('dark', P, -.34, .34, F @ SIDE)
+    for s in (-1, 1):
+        G = F @ wall((s * .34, 0, 0), (s, 0, 0))
+        for q, m in (([(-3.24, 2.98), (-3.10, 2.90), (-1.75, 2.95), (-1.70, 3.24), (-3.06, 3.20)], main), ([(-1.62, 2.96), (-.28, 3.01), (.22, 3.15), (.10, 3.36), (-.14, 3.32), (-1.58, 3.25)], 'ochre'),
+                     ([(.32, 3.18), (1.60, 3.52), (1.56, 3.76), (.20, 3.39)], main), ([(1.72, 3.53), (3.56, 3.55), (4.20, 3.47), (4.30, 3.54), (3.38, 3.76), (1.68, 3.77)], main)):
+            q = [(a * s, b) for a, b in q]
+            shell(G, q if s > 0 else q[::-1], .055, m, .014)
+        lightbar(F @ wall((s * .20, 4.46, 3.47), (0, .85, -.52), (0, .52, .85)), .30, .070, 'slat', .012)
+        hose('rubber', [(s * .40, -3.2, 2.86), (s * .42, -1.6, 2.86), (s * .42, -.1, 2.92), (s * .40, 1.6, 3.40), (s * .38, 2.2, 3.44)], .032, F)
+    # Eyes on a short mast, only on the left; a whip and an amber lamp on the right.
+    H = F @ move(-.10, .62, 3.62)
+    tube('slate', (0, 0, -.1), (-.18, 0, .50), .055, H, 6)
+    G = H @ move(-.18, .06, .62) @ wall((0, 0, 0), (0, 1, .10))
+    prism('dark', cut(.66, .30, .09), -.20, .02, G)
+    shell(G, cut(.70, .34, .10), .07, main, .016)
+    for x in (-.19, 0, .19):
+        prism('visor', cut(.13, .15, .040, x, 0), .066, .080, G)
+    tube('amber', (.18, 1.35, 3.80), (.18, 1.35, 3.93), .060, F, 6)
+    tube('steel', (.24, -.20, 3.3), (.24, -.42, 5.0), .012, F, 6, .005)
+
+
+def engine(F, main, second):
+    """The block under the spine: the bays of the standard in its sides, two blades that throw its heat at the sky."""
+    stage(3)
+    y0, y1 = -3.30, -.10
+    P = [(-.78, 1.32), (.78, 1.32), (1.06, 1.58), (1.06, 2.36), (.74, 2.74), (-.74, 2.74), (-1.06, 2.36), (-1.06, 1.58)]
+    prism('dark', P, -y1, -y0, F @ spin(math.pi / 2, 'X'))
+    for y, n in ((y1, 1), (y0, -1)):
+        G = F @ wall((0, y, 2.03), (0, n, 0))
+        shell(G, cut(1.50, 1.10, .30), .05, second, .02)
+        for i in range(4):
+            prism('dark', cut(.90, .07, .02, 0, -.24 + i * .16), .048, .056, G)
+    stage(2)
+    for s in (-1, 1):
+        for i, (word, kind, m) in enumerate((('БАТАРЕЯ', 'vent', 'white'), ('БАТАРЕЯ', 'vent', 'white'), ('БОРТОВОЙ БЛОК', 'eye', 'slate'))):
+            bay(F @ wall((s * 1.065, -2.76 + i * 1.06, 1.97), (s, 0, 0)), .94, .76, m, word, kind)
+    stage(3)
+    k = math.atan2(.38, .32)
+    for s in (-1, 1):
+        for i in range(3):
+            shell(F @ wall((s * .90, -2.76 + i * 1.06, 2.55), (s * math.cos(k), 0, math.sin(k))), cut(.96, .42, (.04, .04, .13, .13)), .045, main if i != 1 else 'ochre', .014)
+    # The blades, swept back and out; their roots glow.
+    for s in (-1, 1):
+        B = F @ move(s * .50, -1.55, 2.86) @ spin(s * .78, 'Y') @ wall((0, 0, 0), (s, 0, 0))
+        P = [(.95, 0), (-.75, 0), (-1.55, 1.30), (-1.62, 1.72), (-1.05, 1.80), (.35, .62)]      # y, height
+        P = [(y * s, z) for y, z in P]
+        prism('bronze2', P if s > 0 else P[::-1], -.032, .032, B)
+        prism('dark', [(y * s, z) for y, z in ((1.05, -.10), (-.85, -.10), (-.80, .10), (.95, .10))], -.07, .07, B)
+        for j in range(6):
+            z = .20 + j * .24
+            xs = []
+            for a, b in zip(P, P[1:] + P[:1]):
+                if (a[1] - z) * (b[1] - z) < 0:
+                    xs.append(a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]))
+            if len(xs) == 2:
+                x0, x1 = min(xs) + .10, max(xs) - .10
+                for w in (-.040, .032):
+                    slab('dark', x0, x1, z - .016, z + .016, w, w + .008, B, .002)
+                    if j < 2:
+                        slab('ember', x0 + .05, x1 - .05, z + .050, z + .062, w + (.001 if w < 0 else .002), w + (.005 if w < 0 else .007), B, 0)
+
+
+def neck(F):
+    """The way through: a tube a man can crawl in, bellows at its ends, the hoses beside it."""
+    stage(3)
+    a, b = Vector((0, -.12, 2.10)), Vector((0, 2.02, 2.20))
+    d = b - a
+    for i in range(12):
+        p, q = a + d * (i / 12), a + d * ((i + .82) / 12)
+        tube('rubber' if i in (0, 1, 10, 11) else 'dark' if i % 3 else 'slate', p, q, .40 if i % 2 else .37, F, 8)
+    for x, z, r_, m in ((.46, 2.42, .045, 'rubber'), (.52, 2.20, .035, 'cable'), (-.46, 2.42, .045, 'rubber'), (-.52, 2.22, .055, 'steel'), (-.50, 1.98, .035, 'cable'), (.50, 1.96, .050, 'rubber')):
+        hose(m, [(x * .8, -.16, z), (x, .30, z - .10), (x * 1.04, 1.0, z - .14), (x, 1.6, z - .04), (x * .85, 2.04, z)], r_, F)
+
+
+def pane(F, q, m, inset, out):
     """A pane on four corners, going round as seen from outside: drawn in from its edges, raised by `out`."""
     q = [Vector(p) for p in q]
     n = (q[1] - q[0]).cross(q[3] - q[0]).normalized()
-    c = sum(q, Vector()) / 4
     P = []
     for i in range(4):
         a, b = (q[i - 1] - q[i]).normalized(), (q[(i + 1) % 4] - q[i]).normalized()
-        k = max(.25, a.cross(b).length)
-        P.append(q[i] + (a + b) * inset / k)
-    V = [tuple(p - n * .02) for p in P] + [tuple(p + n * out) for p in P]
-    put(m, V, [(4, 5, 6, 7)] + [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)], F)
-    return n, c
+        P.append(q[i] + (a + b) * inset / max(.25, a.cross(b).length))
+    V = [tuple(p + n * (out - .012)) for p in P] + [tuple(p + n * out) for p in P]
+    put(m, V, [(3, 2, 1, 0), (4, 5, 6, 7)] + [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)], F)
 
 
-def cab(F):
-    """Faces and edges: the corners are cut, the nose is low, the sides lean in; two rooms, the driver and the air lock behind him."""
+def bars(F, q, w, m='slate', t=.05):
+    """Bones along the edges of a face, w wide."""
+    q = [Vector(p) for p in q]
+    n = (q[1] - q[0]).cross(q[-1] - q[0]).normalized()
+    c = sum(q, Vector()) / len(q)
+    for a, b in zip(q, q[1:] + q[:1]):
+        d = b - a
+        o = (a + b) / 2
+        inw = (c - o) - d.normalized() * (c - o).dot(d.normalized())
+        o = o + inw.normalized() * w * .45
+        M = Matrix((d.normalized(), inw.normalized(), n)).transposed().to_4x4()
+        box(m, (d.length + w * .3, w, t), F @ Matrix.Translation(o) @ M, .012)
+
+
+def gondola(F, main, second):
+    """The room of the crew: a pod cut out of planes, glass ahead, above and at the corners, warm inside."""
     stage(3)
-    f = HEAD / 2
-    back, cut = f - 2.95, .62
-    levels = ((1.12, f - .16, 1.13, .30), (1.40, f - .02, 1.17, .36), (1.68, f - .06, 1.17, .36), (1.90, f - .26, 1.14, .38), (3.10, f - .98, .97, .30), (3.38, f - 1.30, .86, .26))
-
-    def ring(i):
-        z, y, w, c = levels[i]
-        return [(-w, back, z), (-w, y - cut, z), (-w + c, y, z), (w - c, y, z), (w, y - cut, z), (w, back, z)]
-    G = [ring(i) for i in range(len(levels))]
-    for i, m in ((0, 'slate'), (1, 'grey'), (2, 'grey'), (3, 'white'), (4, 'white')):
-        q = [[tuple(F @ Vector(p)) for p in g[::-1]] for g in (G[i], G[i + 1])]
-        loft(m, q)
-    put('white', G[-1], [(5, 4, 3, 2, 1, 0)][::1], F)
-    put('dark', [(x, y + .001, z) for x, y, z in (G[0][0], G[0][5], G[3][5], G[5][5], G[5][0], G[3][0])], [(0, 1, 2, 3, 4, 5)], F)
-    # The glass: one pane ahead, one on each cut corner; the frame is thick, the brow carries a shade.
-    lo, hi = G[3], G[4]
-    for j0, j1 in ((3, 2), (4, 3), (2, 1)):
-        q = [lo[j0], lo[j1], hi[j1], hi[j0]]
-        pane(F, q, 'dark', .03, .030)
-        n, c = pane(F, q, 'glass', .115, .040)
-    b_, t_ = Vector(lo[3]).lerp(Vector(lo[2]), .5), Vector(hi[3]).lerp(Vector(hi[2]), .5)
-    d = (t_ - b_).normalized()
-    n = Vector((0, d.z, -d.y))
-    o = F @ wall((.70, b_.y, b_.z), n, d)
-    L = (t_ - b_).length
-    slab('dark', .68, .72, .08, L - .06, .03, .064, o, .012)
-    tube('steel', (.30, .13, .055), (.62, .58, .060), .010, o, 8)
-    prism('slate', [(-.02, L - .20), (1.42, L - .20), (1.38, L + .05), (.02, L + .05)], .03, .13, o)
-    for i in range(5):
-        slab('dark', .14 + i * .24, .28 + i * .24, L - .16, L - .02, .125, .136, o, .006)
-    # The nose: a grille of the cooler, two lids, the name on a small plate.
-    a_, b2 = Vector(G[1][3]), Vector(G[2][3])
-    o = F @ wall((.80, a_.y, 1.40), (0, 1, .10), (0, -.1, 1))
-    slab('dark', .28, 1.32, .02, .24, -.03, .020, o, .015)
-    for i in range(4):
-        slab('slate', .32, 1.28, .045 + i * .048, .066 + i * .048, .01, .034, o, .005)
-    for x in (.02, 1.36):
-        slab('white', x, x + .22, .03, .23, 0, .026, o, .012)
-        bolts(o, x + .03, .06, x + .19, .20, .026)
-    o = F @ wall((.72, f - .20, 1.78), (0, .75, .66), (0, -.66, .75))
-    slab('dark', .50, .94, -.055, .055, .0, .055, o, .010)
-    text('ОБОЗ', .070, 'white', o @ move(.72, 0, .0565))
-    for s in (-1, 1):
-        w0, w1 = levels[3][2], levels[4][2]
-        k = math.atan2(w0 - w1, 1.20)
-        y1 = f - .26 - cut
-        q = F @ wall((s * w0, back if s > 0 else y1, 1.90), (s * math.cos(k), 0, math.sin(k)))
-        W = y1 - back
-        u = (lambda p, r: (p, r)) if s > 0 else (lambda p, r: (W - r, W - p))
-        # From the back: the lock with its door, then the driver's window.
-        c = u(.08, 1.00)
-        slab('dark', c[0] - .03, c[1] + .03, -.66, 1.18, -.03, .012, q, .02)
-        prism('white', [(c[0] + .12, -.62), (c[1] - .12, -.62), (c[1], -.50), (c[1], 1.03), (c[1] - .12, 1.15), (c[0] + .12, 1.15), (c[0], 1.03), (c[0], -.50)], .0, .045, q)
-        slab('glass', c[0] + .28, c[1] - .28, .62, .94, .04, .050, q, .02)
-        slab('grey', c[0] + .16, c[1] - .16, -.40, .28, .04, .056, q, .02)
-        tube('dark', ((c[0] + c[1]) / 2, .43, .04), ((c[0] + c[1]) / 2, .43, .075), .090, q, 24)
-        slab('ochre', (c[0] + c[1]) / 2 - .075, (c[0] + c[1]) / 2 + .075, .415, .445, .07, .09, q, .006)
-        c = u(1.12, W - .03)
-        P = [(c[0], .14), (c[1], .14), (c[1] - (.10 if s > 0 else 0), 1.02), (c[0] + (0 if s > 0 else .10), 1.02)]
-        mid = Vector((sum(x for x, _ in P) / 4, sum(z for _, z in P) / 4))
-        prism('dark', P, .0, .030, q)
-        prism('glass', [tuple(mid + (Vector(p) - mid) * .86) for p in P], .02, .037, q)
-        for i in range(3):
-            slab('dark', s * 1.05 - .16, s * 1.05 + .16, back + .10, back + 1.0, .44 + i * .26, .48 + i * .26, F, .01)
-        # Mirrors that are cameras, a grip along the edge.
-        tube('dark', (s * 1.10, y1 + .10, 2.55), (s * 1.42, y1 + .22, 2.60), .020, F, 10)
-        box('slate', (.12, .16, .22), F @ move(s * 1.46, y1 + .23, 2.60), .03)
-        box('glass', (.07, .004, .10), F @ move(s * 1.46, y1 + .312, 2.60), .003)
-
-
-def power(F):
-    """Behind the cab: the block that feeds the whole train. The bays are on both sides, the plates that shed its heat look at the sky."""
-    stage(3)
-    y1, y0 = HEAD / 2 - 3.15, -HEAD / 2 + .12
-    L = y1 - y0
-    slab('dark', -.98, .98, y0, y1, 1.36, 2.62, F, .04)
-    stage(2)
-    for s in (-1, 1):
-        for i, (word, seed) in enumerate((('БАТАРЕЯ', 11), ('БАТАРЕЯ', 12), ('БОРТОВОЙ БЛОК', 15))):
-            w = L / 3 - .05
-            a = y0 + .03 + i * L / 3
-            o = F @ wall((s * 1.13, a if s > 0 else a + w, 1.42), (s, 0, 0))
-            slab('slate', -.02, w + .02, -.03, 1.13, -.18, -.02, o, .02)
-            slab('white' if i < 2 else 'grey', .03, w - .03, .02, 1.08, -.02, .035, o, .02)
-            slab('dark', .10, w - .10, .60, .92, .03, .040, o, .012)
-            if i < 2:
-                for k in range(5):
-                    slab('slate', .13, w - .13, .635 + k * .055, .660 + k * .055, .036, .052, o, .004)
-            else:
-                guts(o, .13, .63, w - .13, .89, .20)
-            tube('steel', (w / 2 - .16, .20, .075), (w / 2 + .16, .20, .075), .014, o, 10)
-            for x in (-.16, .16):
-                tube('steel', (w / 2 + x, .20, .03), (w / 2 + x, .20, .075), .012, o, 8)
-            bolts(o, .07, .06, w - .07, 1.04, .035)
-            box('green', (.022, .006, .003), o @ move(w - .10, 1.0, .037), .001)
-            text(word, .036, 'inked', o @ move(.08, .995, .0362), 'LEFT')
-    stage(3)
-    for i in range(3):       # the plates: six leaves, half open while the train stands
-        a = y0 + .06 + i * L / 3
+    P = GONDOLA
+    n = len(P)
+    Q = K.inset(P, .20)
+    x0, x1 = .80, 1.12
+    face = {0: second, 1: 'dark', 2: 'dark', 3: second, 4: None, 5: None, 6: main, 7: main, 8: 'dark'}
+    for i in range(n):
+        a, b = P[i], P[(i + 1) % n]
+        c, d = Q[i], Q[(i + 1) % n]
+        mid = [(x0, *a), (x0, *b), (-x0, *b), (-x0, *a)]
+        if face[i]:
+            put('dark', mid, [(0, 1, 2, 3)], F)
+            pane(F, mid, face[i], .035, .045)
+            if i in (6, 7):
+                pane(F, mid, second, .30, .060)
+        else:
+            bars(F, mid, .075)
+            pane(F, mid, 'pane', .03, .010)
         for s in (-1, 1):
-            G = F @ move(s * .06, a, 2.68) @ spin(-s * .16, 'Y')
-            slab('bronze2', *sorted((s * .02, s * 1.0)), 0, L / 3 - .08, 0, .035, G, .008)
-            for k in range(6):
-                slab('dark', *sorted((s * .06, s * .96)), .07 + k * .15, .085 + k * .15, .034, .040, G, 0)
-    slab('dark', -.05, .05, y0, y1, 2.60, 2.78, F, .015)
-    tube('steel', (-.82, y1 - .02, 2.60), (-.82, y1 - .02, 4.75), .016, F, 8, .006)
-    tube('dark', (.80, y1 - .05, 2.60), (.80, y1 - .05, 3.62), .030, F, 12)
-    tube('amber', (.80, y1 - .05, 3.62), (.80, y1 - .05, 3.72), .055, F, 18)
-    # The tail: the plate of the joint, the socket, lamps.
-    yb = -HEAD / 2
-    slab('slate', -1.18, 1.18, yb - .02, yb + .18, .78, 1.10, F, .03)
+            q = [(s * x1, *c), (s * x1, *d), (s * x0, *b), (s * x0, *a)]
+            q = q if s > 0 else q[::-1]
+            if face[i]:
+                put('dark', q, [(0, 1, 2, 3)], F)
+                pane(F, q, main if face[i] != 'dark' else second, .030, .035)
+            else:
+                bars(F, q, .060)
+                pane(F, q, 'pane', .025, .010)
     for s in (-1, 1):
-        box('red', (.26, .008, .028), F @ move(s * .92, yb - .024, .95), .003)
-    socket(F @ move(.62, yb - .02, 1.24), True)
+        G = F @ wall((s * x1, 0, 0), (s, 0, 0))
+        E = [(y * s, z) for y, z in Q]
+        E = E if s > 0 else E[::-1]
+        # The side: a solid back with the door of the lock, a window in front of it.
+        solid = [(y * s, z) for y, z in ((2.14, 1.56), (2.38, 1.27), (3.44, 1.27), (3.98, 1.63), (4.10, 1.92), (3.02, 1.98), (3.02, 3.17), (2.40, 3.17), (2.14, 2.92))]
+        prism('dark', solid if s > 0 else solid[::-1], -.06, .0, G)
+        low = [(y * s, z) for y, z in ((3.08, 1.34), (3.42, 1.34), (3.92, 1.67), (4.00, 1.86), (3.08, 1.90))]
+        shell(G, low if s > 0 else low[::-1], .050, 'ochre', .014)
+        D_ = G @ move(s * 2.60, 2.22, .0)
+        shell(D_, cut(.80, 1.72, (.20, .10, .10, .22) if s > 0 else (.10, .20, .22, .10)), .060, main, .020)
+        shell(D_ @ move(0, .42, .055), cut(.46, .44, .10), .018, second, .010)
+        prism('visor', cut(.34, .32, .08, 0, .42), .070, .078, D_)
+        lightbar(D_ @ move(-s * .30, -.22, .052), .020, .34, 'warm', .010)
+        hose('steel', [(s * .22, -.44, .05), (s * .22, -.44, .12), (s * .22, -.12, .12), (s * .22, -.12, .05)], .016, D_, 8, 4)
+        win = [(3.02 * s, 1.98), (4.12 * s, 1.92), (4.16 * s, 2.10), (3.90 * s, 2.93), (3.45 * s, 3.17), (3.02 * s, 3.17)]
+        W = win if s > 0 else win[::-1]
+        prism('pane', K.inset(W, .03), -.02, -.012, G)
+        for a, b in zip(W, W[1:] + W[:1]):
+            d = Vector(b) - Vector(a)
+            m_ = (Vector(a) + Vector(b)) / 2
+            box('slate', (d.length + .03, .070, .06), G @ move(m_.x, m_.y, -.005) @ spin(math.atan2(d.y, d.x)), .012)
+        # Steps under the door, a clamp that holds the pod to the spine.
+        for i in range(2):
+            slab('slate', s * .98 - .14, s * .98 + .14, 2.24, 2.96, .52 + i * .28, .57 + i * .28, F, .012)
+            tube('steel', (s * .98, 2.34 + i * .5, .54), (s * .90, 2.34 + i * .5, 1.12), .022, F, 8)
+        prism('slate', [(2.45, 3.20), (3.05, 3.20), (2.95, 3.62), (2.55, 3.62)], s * .52 - .10, s * .52 + .10, F @ SIDE)
+    # The chin: a stack of light on one side, the eye on the other.
+    a, b = Vector((0, *P[3])), Vector((0, *P[4]))
+    d = (b - a).normalized()
+    G = F @ wall((a + b) / 2 + Vector((0, d.z, -d.y)) * .045, (0, d.z, -d.y), d)
+    for i in range(3):
+        lightbar(G @ move(.20 + i * .045, .13 - i * .13, .0), .92 - i * .09, .046, 'slat', .012)
+    shell(G @ move(-.52, 0, 0), cut(.44, .46, (.05, .13, .13, .05)), .055, 'ochre', .016)
+    tube('dark', (-.52, 0, .04), (-.52, 0, .13), .145, G, 6)
+    tube('visor', (-.52, 0, .125), (-.52, 0, .140), .100, G, 20)
+    a, b = Vector((0, *P[2])), Vector((0, *P[3]))
+    d = (b - a).normalized()
+    G = F @ wall((a + b) / 2, (0, d.z, -d.y), d)
+    shell(G, cut(1.30, .52, .12), .060, main, .018)
+    text('ОБОЗ', .085, 'inked', G @ move(-.34, .02, .062))
+    for s in (-1, 1):
+        lightbar(F @ wall((s * .56, 3.30, 1.075), (0, .12, -1), (0, 1, .12)), .30, .045, 'warm', .010)
+    tube('steel', (0, 3.62, 1.08), (0, 3.86, .92), .045, F, 10)
+    inside(F @ move(0, .50, -.50), .92)
+
+
+def inside(F, w):
+    """What one sees through the glass. F puts the floor at 1.70."""
+    K.LIGHTS.append(('AREA', F @ move(0, 2.35, 3.68), 46, (1, .76, .50), 1.0))
+    K.LIGHTS.append(('POINT', F @ move(0, 3.25, 2.35), 7, (.55, .80, 1), .15))
+    slab('dark', -.98, .98, 1.55, 3.10, 1.60, 1.70, F, .02)
+    slab('dark', -.98, .98, 1.50, 1.60, 1.66, 3.80, F, .02)
+    for s in (-1, 1):
+        lightbar(F @ wall((s * .74, 1.61, 2.85), (0, 1, 0)), .036, .90, 'warm', .010)
+        prism('dark', [(1.70, 1.70), (3.05, 1.70), (3.40, 2.02), (3.30, 2.22), (2.70, 2.26), (1.70, 2.06)], s * .82 - .12, s * .82 + .12, F @ SIDE)
+        for i in range(2):
+            G = F @ wall((s * (.56 - i * .02), 3.18 - i * .03, 2.34 + i * .28), (-s * .45, -1, .25))
+            prism('dark', cut(.32, .22, .05), -.03, .008, G)
+            prism('cyan', cut(.25, .014, .004, 0, .055), .008, .010, G)
+            prism('cyan', cut(.16, .010, .003, -.04, .015), .008, .010, G)
+            prism('warm', cut(.10, .010, .003, .06, -.045), .008, .010, G)
+    for i in range(3):
+        slab('slate', -.60, .60, 1.60, 1.66, 2.05 + i * .42, 2.34 + i * .42, F, .03)
+    S = F @ move(0, 2.22, 1.70)
+    box('dark', (.24, .24, .34), S @ move(0, 0, .14), .03)
+    shell(S @ wall((0, .02, .34), (0, 0, 1), (0, 1, 0)), cut(.54, .56, .10), .10, 'slate', .02)
+    shell(S @ wall((0, -.30, .40), (0, 1, .16), (0, -.16, 1)) @ move(0, .42, 0), cut(.52, .84, .12), .11, 'slate', .02)
+    shell(S @ wall((0, -.27, .40), (0, 1, .16), (0, -.16, 1)) @ move(0, .92, .02), cut(.30, .22, .06), .12, 'ochre', .02)
+    men.person(S @ move(0, -.02, .0), hips=(0, .02, .60), lean=-.10, hands=((.26, .50, .86), (-.26, .50, .86)), points=((-.2, 1, .1), (.2, 1, .1)), feet=((.17, .60, .06), (-.17, .60, .06)), toes=(-.1, .1), knees=((.15, .6, 1), (-.15, .6, 1)),
+               elbows=((1, -.4, -.5), (-1, -.4, -.5)), curl=(.8, .8), look=(.10, .0), accent=('white', 'ochre'), seed=3.3)
+
+
+def added(F):
+    """What the raids have added: a plate on each side of the neck, one of them hit; a coil of thread and a box on the spine."""
+    stage(4)
+    for s in (-1, 1):
+        G = F @ wall((s * .98, .92, 2.12), (s, 0, .06))
+        shell(G, cut(.98, .62, .17), .045, 'army' if s > 0 else 'army2', .016)
+        for a in (-.30, .30):
+            tube('steel', (a, .16, 0), (a * .8, .16, -.44), .022, G, 8)
+        if s < 0:
+            for k in range(7):
+                t = k * math.tau / 7
+                shell(G @ move(.16, -.05, .040) @ spin(t) @ move(.075, 0, 0) @ spin(-.6, 'Y'), [(-.02, -.035), (.075, -.004), (-.02, .035)], .010, 'steel', .002)
+            tube('black', (.16, -.05, .03), (.16, -.05, .050), .062, G, 12)
+    shell(F @ move(0, -.62, 3.30), cut(.52, .70, .10), .26, 'ochre', .03)
+    for i in range(4):
+        q = .19 + i * .012
+        hose('cable', [(q * math.cos(t), -2.30 + q * math.sin(t), 3.32 + i * .045) for t in (j * math.tau / 14 for j in range(15))], .026, F)
 
 
 def train(F, cars=4, cut_at=None):
-    """The whole of it on one straight. F: the middle of the tractor. cut_at: the car whose cable forward is torn."""
+    """The whole of it on one straight. F: the middle of the head. cut_at: the car whose thread to the one before is torn."""
     tractor(F)
     for i in range(cars):
-        hopper(F @ move(0, -FIRST - i * STEP, 0), i + 2, 'other' if i == 2 else 'own', cut_at == i, not (cut_at is not None and i >= cut_at))
+        car(F @ move(0, -FIRST - i * STEP, 0), i + 2, 'other' if i == 2 else 'own', cut_at == i, not (cut_at is not None and i >= cut_at))
