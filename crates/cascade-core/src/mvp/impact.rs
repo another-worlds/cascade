@@ -702,7 +702,8 @@ impl World {
         let lost = if broken {
             it.mass_g
         } else if bulk || matches!(it.kind, ItemKind::Water | ItemKind::Batch) {
-            it.mass_g / CRATE_LEAK
+            // As much as the hole is big.
+            it.mass_g * dmg.min(25) / (25 * CRATE_LEAK)
         } else {
             0
         };

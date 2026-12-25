@@ -636,7 +636,9 @@ impl World {
         self.squad_fire(muzzle, dir, 0.12, &s);
         let hot = self.region.squads.cfg.turret.hot;
         let c = &mut self.region.fleet.cars[i];
-        c.next_shot = t + 1.0 / td.rate.max(0.1);
+        let every = 1.0 / td.rate.max(0.1);
+        let held = t - c.next_shot < every;
+        c.next_shot = if held { c.next_shot } else { t } + every;
         c.heat += td.heat;
         c.shots += 1;
         let (id, heat, shots) = (c.id.clone(), c.heat, c.shots);

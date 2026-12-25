@@ -58,12 +58,18 @@ fn draw(w: &mut World, p: V3) {
 }
 
 fn fire(w: &mut World, p: V3, to: V3) {
+    round(w, p, to);
+    run(w, 0.4);
+}
+
+/// One round of a burst: the next one a tenth of a second later.
+fn round(w: &mut World, p: V3, to: V3) {
     let r = act(
         w,
         json!({"kind": "carbine_fire", "actor_pos": p, "dir": norm(sub(to, p))}),
     );
     assert_eq!(r["ok"], true, "{r}");
-    run(w, 0.5);
+    run(w, 0.1);
 }
 
 /// What lies in a body: the kinds.
@@ -99,7 +105,7 @@ fn everybody_whom_the_pictures_show_is_known() {
 }
 
 #[test]
-fn three_bolts_kill_and_the_body_has_what_the_person_had() {
+fn a_burst_kills_and_the_body_has_what_the_person_had() {
     let mut w = World::new(205);
     let p = stand(&mut w, "farm", YARD);
     run(&mut w, 0.3);
@@ -107,15 +113,18 @@ fn three_bolts_kill_and_the_body_has_what_the_person_had() {
     let chest = over(&w, LOADER, 1.2);
     fire(&mut w, p, chest);
     let i = w.region.folk.find(LOADER).unwrap();
-    assert_eq!(w.region.folk.who[&i].hp, 35);
+    assert_eq!(w.region.folk.who[&i].hp, 52);
     assert_eq!((kinds(&w, "person_hit"), kinds(&w, "person_down")), (1, 0));
     // Low on the heels now: the same line goes over the head.
     fire(&mut w, p, chest);
-    assert_eq!(w.region.folk.who[&i].hp, 35);
+    assert_eq!(w.region.folk.who[&i].hp, 52);
+    // Seven more of these light rounds, less than a second of a burst.
     let low = over(&w, LOADER, 0.5);
-    fire(&mut w, p, low);
-    fire(&mut w, p, low);
-    assert_eq!((kinds(&w, "person_hit"), kinds(&w, "person_down")), (1, 1));
+    for _ in 0..7 {
+        assert_eq!(kinds(&w, "person_down"), 0);
+        round(&mut w, p, low);
+    }
+    assert_eq!(kinds(&w, "person_down"), 1);
     let o = w.region.folk.who[&i].clone();
     assert!(o.dead.is_some() && !o.body.is_empty());
     let deed = &w.region.law.deeds[0];

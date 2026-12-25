@@ -144,11 +144,11 @@
     "apc": {"name": "Броневик «Рысь»", "short": "Рысь", "class": "combat", "mass": 6200, "len": 5.6, "wid": 2.6, "hei": 2.5, "road": 24, "off": 15, "accel": 4.0, "brake": 8, "steer": 32, "grip": 5.0, "energy": 100, "km": 50, "hull": 420, "armour": 12, "price": 7800, "rent": 0,
       "wheels": [[-1.08, -1.75], [1.08, -1.75], [-1.08, 1.7], [1.08, 1.7]], "radius": 0.58, "steered": 2,
       "seats": [{"id": "driver", "eye": [-0.5, 1.74, -0.95], "exit": [-2.1, 0, -0.6]}, {"id": "gunner", "eye": [0, 2.62, 0.42], "exit": [2.1, 0, 0.8]}, {"id": "rear", "eye": [0.55, 1.6, 1.4], "exit": [0, 0, 3.6]}],
-      "cells": [], "turret": {"pivot": [0, 2.35, 0.25], "muzzle": 1.5, "damage": 34, "rate": 3.2, "range": 420, "speed": 380, "heat": 9}},
+      "cells": [], "turret": {"pivot": [0, 2.35, 0.25], "muzzle": 1.5, "damage": 18, "rate": 10, "range": 420, "speed": 380, "heat": 3.2}},
     "buggy": {"name": "Багги «Шакал»", "short": "Шакал", "class": "combat", "mass": 1300, "len": 3.9, "wid": 2.2, "hei": 2.0, "road": 27, "off": 20, "accel": 5.6, "brake": 8, "steer": 35, "grip": 5.0, "energy": 100, "km": 35, "hull": 140, "price": 1500, "rent": 0,
       "wheels": [[-0.95, -1.35], [0.95, -1.35], [-0.95, 1.35], [0.95, 1.35]], "radius": 0.48, "steered": 2,
       "seats": [{"id": "driver", "eye": [-0.4, 1.4, -0.2], "exit": [-1.8, 0, -0.1]}, {"id": "gunner", "eye": [0, 2.02, 1.12], "exit": [0, 0, 2.6]}],
-      "cells": [], "turret": {"pivot": [0, 1.75, 0.6], "muzzle": 1.0, "damage": 12, "rate": 5, "range": 260, "speed": 320, "heat": 7}}
+      "cells": [], "turret": {"pivot": [0, 1.75, 0.6], "muzzle": 1.0, "damage": 5, "rate": 15, "range": 260, "speed": 320, "heat": 2.5}}
   },
   "parked": [
     {"id": "v_rover1", "kind": "rover", "place": "garage", "spot": "park_1", "owner": "garage", "livery": "civil"},

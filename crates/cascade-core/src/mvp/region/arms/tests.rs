@@ -170,7 +170,7 @@ fn a_burst_heats_the_smg_until_it_stops() {
     let to = at(&w, "works", [40.6, 1.6, -72.6]);
     let mut n = 0;
     let why = loop {
-        w.t += 0.09;
+        w.t += 0.056;
         let r = fire(&mut w, eye, "smg", to, false);
         if r["ok"] != true {
             break r["reason"].as_str().unwrap().to_string();

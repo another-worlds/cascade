@@ -280,9 +280,9 @@ fn quality_is_a_formula_without_luck() {
     };
     let n = |b: &str, q: i64| numbers(&d, "carbine", &spec(b, q));
     for (q, range, every, cell, dmg) in [
-        (0, 34.0, 0.448, 30.6, 45.0),
-        (500, 40.0, 0.4, 36.0, 50.0),
-        (1000, 46.0, 0.352, 41.4, 55.0),
+        (0, 34.0, 0.112, 30.6, 45.0),
+        (500, 40.0, 0.1, 36.0, 50.0),
+        (1000, 46.0, 0.088, 41.4, 55.0),
     ] {
         let x = n("barrel_std", q);
         for (k, v) in [
@@ -302,7 +302,7 @@ fn quality_is_a_formula_without_luck() {
     assert_eq!(r, [28.0, 40.0, 50.0]);
     // A factory weapon is the plain numbers of the fight.
     let f = numbers(&d, "carbine", &Value::Null);
-    assert_eq!((f["range"], f["every"], f["battery"]), (40.0, 0.4, 36.0));
+    assert_eq!((f["range"], f["every"], f["battery"]), (40.0, 0.1, 36.0));
     // The masses of the factory's parts are the thing's mass.
     let g: i64 = d.weapons["carbine"]
         .factory
@@ -975,4 +975,52 @@ fn a_customers_carbine_is_mended_by_its_gauges_and_paid() {
     assert_eq!(act(&mut w, term, job("forge_job_drop"))["ok"], true);
     assert!(w.region.forge.order.is_none());
     assert_eq!(money(&w), 0);
+}
+
+/// Alex, 25 December: every automatic weapon fires 600 to 1100 rounds a minute.
+/// The player's with every coil and every quality, the squads', the guns of the
+/// vehicles and of the ship; and a held trigger keeps that beat at any frame.
+#[test]
+fn every_automatic_weapon_fires_600_to_1100_a_minute() {
+    let ok = |what: &str, every: f64| {
+        let rpm = 60.0 / every;
+        assert!((599.0..=1101.0).contains(&rpm), "{what}: {rpm:.0} a minute");
+    };
+    let d = ForgeData::load();
+    let mut autos = 0;
+    for (kind, w) in &d.weapons {
+        let coils = &w.slots.iter().find(|s| s.slot == "coil").unwrap().opts;
+        for coil in coils {
+            for q in [500, 1000] {
+                let n = numbers(&d, kind, &json!({"coil": {"id": coil, "q": q}}));
+                if n.get("auto").copied().unwrap_or(0.0) > 0.0 {
+                    autos += 1;
+                    ok(&format!("{kind}/{coil} at {q}"), n["every"]);
+                }
+            }
+        }
+    }
+    assert!(autos >= 10, "{autos}");
+    let w = World::new(1);
+    for gun in ["carbine", "smg"] {
+        ok(gun, 1.0 / w.region.squads.cfg.guns[gun].rate);
+    }
+    for (kind, v) in &w.region.data.vehicles {
+        if let Some(t) = &v.turret {
+            ok(kind, 1.0 / t.rate);
+        }
+    }
+    ok("the ship", crate::mvp::pirate::GUN_EVERY);
+    // Twenty rounds at the frames of a slow computer: the beat is kept.
+    for fps in [40.0, 60.0, 144.0] {
+        let (every, mut t, mut next, mut shots) = (0.055f64, 0.0, 0.0, 0);
+        while t < 2.0 {
+            if t + 1e-9 >= next {
+                next = if t - next < every { next } else { t } + every;
+                shots += 1;
+            }
+            t += 1.0 / fps;
+        }
+        assert!((34..=38).contains(&shots), "{shots} at {fps} frames");
+    }
 }

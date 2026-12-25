@@ -73,7 +73,7 @@ pub const CRUISE: f64 = 0.2;
 pub const HEAT_IDLE: f64 = 18.0;
 pub const HEAT_BOOST: f64 = 4.4;
 pub const HEAT_COOL: f64 = 3.0;
-pub const HEAT_SHOT: f64 = 1.3;
+pub const HEAT_SHOT: f64 = 0.55;
 pub const HEAT_HIT: f64 = 5.0;
 pub const COOL_AT: f64 = 55.0;
 /// The empty ship, grams: what the cargo's mass is weighed against.

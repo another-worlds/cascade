@@ -34,11 +34,11 @@ pub const HEALTH: i64 = 100;
 pub const ARMOUR: i64 = 20;
 /// The carbine's battery: units, and units a bolt.
 pub const BATTERY: i64 = 36;
-pub const SHOT_COST: i64 = 3;
+pub const SHOT_COST: i64 = 1;
 /// Spare batteries the player carries.
 pub const SPARES: i64 = 3;
-pub const CARBINE_DMG: i64 = 25;
-pub const CARBINE_EVERY: f64 = 0.4;
+pub const CARBINE_DMG: i64 = 8;
+pub const CARBINE_EVERY: f64 = 0.1;
 pub const CARBINE_RANGE: f64 = 40.0;
 pub const RELOAD_S: f64 = 1.6;
 pub const NPC_HEALTH: i64 = 50;
@@ -450,7 +450,13 @@ impl World {
         self.arms_set_cell(&kind, battery);
         let heat = self.arms_heat_up(&gun);
         let f = &mut self.fight.fighter;
-        f.next_shot = now + gun.every;
+        // A held trigger keeps its beat, whatever the frames are.
+        let beat = if gun.auto && now - f.next_shot < gun.every {
+            f.next_shot
+        } else {
+            now
+        };
+        f.next_shot = beat + gun.every;
         f.shots += 1;
         // One trace for every needle against everything there is (`impact.rs`).
         let reach = REACH.max(gun.range * 1.3);

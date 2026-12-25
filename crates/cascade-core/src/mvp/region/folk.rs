@@ -73,8 +73,10 @@ const ONE_DEED_S: f64 = 20.0;
 pub struct Numbers {
     pub hp: i64,
     pub guard_hp: i64,
-    /// What a hit into the head is multiplied by.
+    /// What a hit into the head is multiplied by, and what it takes at least:
+    /// a light round into a bare head is as deadly as a heavy one.
     pub head: f64,
+    pub head_least: f64,
     /// Seconds on the heels after a wound; seconds of fear after a death.
     pub hurt_s: f64,
     pub fear_s: f64,
@@ -553,12 +555,12 @@ impl World {
         let l = pl.frame.to_local(at);
         let push = sub(feet, [l[0], feet[1], l[2]]);
         let head = l[1] - feet[1] > tall - HEAD;
-        let k = if head {
-            self.region.folk.data.numbers.head
+        let n = &self.region.folk.data.numbers;
+        let dmg = if head {
+            (dmg as f64 * n.head).max(n.head_least).round() as i64
         } else {
-            1.0
+            dmg
         };
-        let dmg = (dmg as f64 * k).round() as i64;
         self.folk_wound(i, dmg, push, at, by, "");
     }
 

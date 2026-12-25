@@ -3,7 +3,7 @@
   "numbers": {
     "hp": 60,
     "guard_hp": 110,
-    "head": 2.6,
+    "head": 2.6, "head_least": 62,
     "hurt_s": 90,
     "fear_s": 45,
     "body_s": 180,

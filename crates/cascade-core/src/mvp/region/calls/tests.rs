@@ -630,17 +630,31 @@ fn a_fuse_out_of_a_strangers_battery() {
     let id = json!(format!("{}/battery", h.truck));
     let r = h.act("forge_repair_power", json!({"id": id, "on": false}));
     assert_eq!(r["ok"], true, "{r}");
-    let k = h.w.region.forge.repairs.iter().position(|r| r.car == h.truck).unwrap();
-    h.w.region.forge.repairs[k].units.insert("fuse".into(), "out".into());
+    let k =
+        h.w.region
+            .forge
+            .repairs
+            .iter()
+            .position(|r| r.car == h.truck)
+            .unwrap();
+    h.w.region.forge.repairs[k]
+        .units
+        .insert("fuse".into(), "out".into());
     let crimes = h.w.facts.iter().filter(|f| f.kind == "crime").count();
     assert!(crimes > 0, "it is seen: {:?}", h.w.region.law.status);
     h.w.net_truck_stop(&h.truck.clone(), false);
     let at = h.w.fleet_at(h.car).0;
     h.run(40.0);
-    assert!(gap(at, h.w.fleet_at(h.car).0) < 0.5, "without its fuse it stands");
+    assert!(
+        gap(at, h.w.fleet_at(h.car).0) < 0.5,
+        "without its fuse it stands"
+    );
     assert!(!h.w.fleet_able(h.car).power);
     assert!(h.heard("pulled"));
-    assert!(h.w.calls_json()["jobs"].as_array().unwrap().is_empty(), "no job of it");
+    assert!(
+        h.w.calls_json()["jobs"].as_array().unwrap().is_empty(),
+        "no job of it"
+    );
     let was = h.me();
     h.away();
     h.run(45.0);

@@ -17,7 +17,7 @@
 //! behind it. The spool is blocked within 12 km of an active emitter.
 //!
 //! The ship can fight back (showcase stage 5, as Star Citizen): two guns in
-//! the nose (LMB in the seat, out of mining), a bolt every 0.18 s from a
+//! the nose (LMB in the seat, out of mining), a bolt every 0.075 s (800 a minute) from a
 //! capacitor of 100 (5 a bolt, 18 back a second), 1 400 m/s plus the ship's
 //! own speed, 2.5 km. Within 5° of the lead point the guns gimbal onto it.
 //! A bolt hits when the interceptor is within 14 m of where the core
@@ -71,8 +71,8 @@ pub const SHIELD_DOWN: i64 = 55;
 /// The hail on the comms.
 pub const HAIL: &str = "Сбросьте груз или…";
 /// The ship's guns.
-pub const GUN_EVERY: f64 = 0.18;
-pub const GUN_COST: f64 = 5.0;
+pub const GUN_EVERY: f64 = 0.075;
+pub const GUN_COST: f64 = 2.1;
 pub const GUN_CAP: f64 = 100.0;
 pub const GUN_REGEN: f64 = 18.0;
 pub const GUN_BOLT: f64 = 1_400.0;
@@ -83,7 +83,7 @@ pub const MUZZLES: [V3; 2] = [[-1.9, -0.9, -8.8], [1.9, -0.9, -8.8]];
 /// A predicted hit within this of the interceptor's centre; judged again on arrival within PIRATE_HIT_R.
 pub const PIRATE_R: f64 = 10.0;
 pub const PIRATE_HIT_R: f64 = 14.0;
-pub const GUN_DMG: f64 = 8.0;
+pub const GUN_DMG: f64 = 3.4;
 pub const PIRATE_SHIELD: f64 = 100.0;
 pub const PIRATE_HULL: f64 = 100.0;
 pub const SHIELD_BACK_AFTER: f64 = 4.0;
@@ -544,7 +544,8 @@ impl World {
         }
         let g = &mut self.guns;
         g.energy -= GUN_COST;
-        g.next_shot = now + GUN_EVERY;
+        let held = now - g.next_shot < GUN_EVERY;
+        g.next_shot = if held { g.next_shot } else { now } + GUN_EVERY;
         g.side = 1 - side;
         g.shots += 1;
         g.next_bolt += 1;

@@ -1413,7 +1413,9 @@ impl World {
             .and_then(|d| d.turret.clone())
             .unwrap_or_default();
         let c = &mut self.region.fleet.cars[i];
-        c.next_shot = t + 1.0 / td.rate.max(0.2);
+        let every = 1.0 / td.rate.max(0.2);
+        let held = t - c.next_shot < every;
+        c.next_shot = if held { c.next_shot } else { t } + every;
         c.heat += td.heat;
         c.shots += 1;
         let hot = heat > 85.0;

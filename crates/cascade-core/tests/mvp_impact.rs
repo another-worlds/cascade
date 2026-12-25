@@ -2,7 +2,8 @@
 //! нет повреждений»): marks by material, crates, terminals, lamps, people,
 //! the law and its drone, the ship's guns, the ship's own sectors.
 use cascade_core::mvp::World;
-use cascade_core::mvp::impact::{CRATE_LEAK, MARKS, SCREEN_FIX_S};
+use cascade_core::mvp::fight::CARBINE_DMG;
+use cascade_core::mvp::impact::{CRATE_HP, CRATE_LEAK, MARKS, SCREEN_FIX_S};
 use cascade_core::mvp::math::{V3, add, dist, dot, len, mad, norm, scale, sub};
 use cascade_core::mvp::terrain::{MOON_CENTER, R_M};
 use serde_json::{Value, json};
@@ -184,9 +185,12 @@ fn a_crate_leaks_breaks_and_its_contract_fails() {
         "{r}"
     );
     let now = w.econ.items.iter().find(|i| i.id == id).unwrap().mass_g;
-    assert_eq!(now, item.mass_g - item.mass_g / CRATE_LEAK);
-    assert_eq!(w.impact.spilled_g, item.mass_g / CRATE_LEAK);
-    for _ in 0..3 {
+    let leak = item.mass_g * CARBINE_DMG / (25 * CRATE_LEAK);
+    assert_eq!(now, item.mass_g - leak);
+    assert_eq!(w.impact.spilled_g, leak);
+    // It holds as much as before: a short burst of light rounds.
+    let more = (CRATE_HP + CARBINE_DMG - 1) / CARBINE_DMG - 1;
+    for _ in 0..more {
         shoot(&mut w, eye, down);
     }
     // Broken: every gram of it is accounted for, the contract is lost.
