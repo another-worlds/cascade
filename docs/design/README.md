@@ -7,4 +7,5 @@ wins.
 | Document | What it is | Status |
 | --- | --- | --- |
 | [tactile-slice.md](tactile-slice.md) | What the tactile slice proved (feel, the path from the bench to the ship, the interface in the world, the shapes of units) and how it enters the game | approved by Alex, 2026-12-15 |
+| [moon-by-demand/](moon-by-demand/README.md) | What the roads of the Moon carry, and the roads, works, vehicles and weapons that follow from it: schemes, samples, drafts (Russian) | draft by Claude, 2026-12-25, not read by Alex |
 | [vision/](vision/README.md) | The full vision documents of 2026-12-11 | vision base, 2026-12-14 |
