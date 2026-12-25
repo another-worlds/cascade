@@ -24,8 +24,9 @@ export default {
         p.must('луч берёт ящик', I.held.id === crate.id, `визор: ${p.visor().join(' / ')}`);
         const cell = p.g.shipFrame.toSys([0.7, -1.875, 5.5]), reel = (d) => { for (let i = 0; i < 40 && Math.abs(I.held.dist - d) > 0.2; i++) p.M.wheel(I.held.dist > d ? 1 : -1); };
         reel(2.5);
-        const f = p.g.frames.station, at = f.toLocal(p.g.shipFrame.toSys([0, 0, 10.9]));
-        p.goTo([at[0], at[2]], {near: 0.3, run: false});
+        // Behind the open door lies its ramp: round to its end, then up it.
+        const f = p.g.frames.station, at = (z) => { const q = f.toLocal(p.g.shipFrame.toSys([0, 0, z])); return [q[0], q[2]]; };
+        p.goTo(at(14), {near: 0.3, run: false}); p.hold('KeyW', 0.01); p.look(p.g.shipFrame.toSys([0, -1.4, 5])); p.hold('KeyW', 1.5);
         reel(far(cell)); p.look(cell); p.wait(1.4);
         p.M.input({Mouse0: false}); p.wait(0.3);
         const now = p.state().items.find((i) => i.id === crate.id);

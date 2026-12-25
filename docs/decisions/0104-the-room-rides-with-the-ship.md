@@ -1,4 +1,4 @@
-# 0103. The room rides with the ship through a ring shaft into a deep own hangar (Комната едет вместе с судном через кольцевой колодец в глубокий личный ангар)
+# 0104. The room rides with the ship through a ring shaft into a deep own hangar (Комната едет вместе с судном через кольцевой колодец в глубокий личный ангар)
 
 Date: 2026-12-24. Status: built on Alex's words of the same day, Alex has not seen it. It
 overrules «The room stands, the ship moves» of [ADR 0099](0099-the-pilots-own-hangar-is-a-store-of-ships.md)
@@ -69,5 +69,5 @@ Alex played the first own hangar: «Комната должна ехать с к
 - The way home is longer: 1:55 from the floor of А1 to the deep hangar, 45 s of it in the shaft.
   Up it is 2:13 as a rule, because the ride overlaps with the wait for a gate.
 - Whatever has to go down whole goes by the room: a vehicle, a second hull, a big container.
-- Not here yet: vehicles in the city, a vehicle inside a ship, a cart to push, benches that the
-  player sets up. Vehicles drive only on the moon so far.
+- Vehicles in the city and inside a ship came with
+  [ADR 0105](0105-a-vehicle-rides-in-the-ship.md); a cart to push and benches that the player sets up are next.

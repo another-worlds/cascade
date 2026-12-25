@@ -91,8 +91,9 @@ function check(id) {
   }
   if (e.expect.terminal) {
     const t = M.work.terminals.byId[e.expect.terminal];
-    const tp = t ? W.termPos(t) : g.frames[last.frame].toSys(g.frames[last.frame].data.terminals.find((x) => x.id === e.expect.terminal).pos);
-    const reach = t?.kind === 'cargo' ? 7 : 2.5;
+    const [hand, far] = t?.kind === 'cargo' ? W.liftHand(t) : [];
+    const tp = hand ?? (t ? W.termPos(t) : g.frames[last.frame].toSys(g.frames[last.frame].data.terminals.find((x) => x.id === e.expect.terminal).pos));
+    const reach = far ?? 2.5;
     const d = dist(G.eyeWorld(), tp);
     out.terminal = +d.toFixed(2);
     ok(d <= reach, `${d.toFixed(2)} m from the terminal (reach ${reach})`);

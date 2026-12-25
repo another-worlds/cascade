@@ -1024,7 +1024,11 @@ impl World {
     /// onto the platform; down takes a thing on the platform into storage.
     fn a_lift(&mut self, a: &Value, up: bool) -> Res<Value> {
         let p = self.actor_pos(a)?;
-        let (place, _) = self.at_terminal_within(p, "cargo", LIFT_REACH)?;
+        let place = if self.freight_at_hand(p) {
+            self.hangar.plan.place.clone()
+        } else {
+            self.at_terminal_within(p, "cargo", LIFT_REACH)?.0
+        };
         let pl = self.places.get(&place).cloned().ok_or("нет места")?;
         let term = pl
             .terminals

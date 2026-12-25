@@ -6,7 +6,7 @@
 //! store puts a vehicle on it or takes one off, the leaves open and the plate
 //! comes up. It waits for a person on it and takes no vehicle on top of a crate.
 use super::super::World;
-use super::super::economy::{LIFT_REACH, Loc, Res};
+use super::super::economy::{Loc, Res};
 use super::super::math::{Quat, V3, dist};
 use super::super::region::vehicle::{Near, Rot, Wheel};
 use super::Hangars;
@@ -20,6 +20,8 @@ pub struct FreightPlan {
     /// The cargo terminal it belongs to, the middle of the plate.
     pub terminal: String,
     pub at: V3,
+    /// Its screen, where a hand works it.
+    pub post: V3,
     /// Half the plate, x and z.
     pub half: [f64; 2],
     /// How deep it goes, and how fast.
@@ -31,6 +33,9 @@ pub struct FreightPlan {
     pub lid_s: f64,
     pub swap_s: f64,
 }
+
+/// The hand reaches the screen from this far, metres.
+const R_HAND: f64 = 2.6;
 
 /// What the plate does.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -356,6 +361,19 @@ impl World {
             "left_s": self.freight_s().ceil(), "why": self.freight.why, "cars": cars})
     }
 
+    /// Metres from a point to the screen of the lift.
+    fn freight_reach(&self, p: V3) -> f64 {
+        (self.places.get(&self.hangar.plan.place)).map_or(f64::MAX, |x| {
+            dist(x.frame.to_local(p), self.hangar.plan.private.freight.post)
+        })
+    }
+    /// A hand is at its screen: the plate is wide, its middle is out of reach.
+    pub(crate) fn freight_at_hand(&self, p: V3) -> bool {
+        self.hangar.on
+            && !self.hangar.plan.private.freight.terminal.is_empty()
+            && self.freight_reach(p) <= R_HAND
+    }
+
     /// A hand at the terminal of the lift.
     fn freight_hand(&self, a: &Value) -> Res<FreightPlan> {
         let p = self.hangar.plan.private.freight.clone();
@@ -363,12 +381,11 @@ impl World {
             return Err("здесь нет лифта для техники".into());
         }
         let at = self.actor_pos(a)?;
-        let e = (self.places.get(&self.hangar.plan.place))
-            .map(|x| x.frame.to_local(at))
-            .ok_or("здесь нет лифта для техники")?;
-        let d = dist(e, p.at);
-        if d > LIFT_REACH + 1.5 {
-            return Err(format!("далеко до грузового лифта: {d:.1} м"));
+        let d = self.freight_reach(at);
+        if d > R_HAND {
+            return Err(format!(
+                "далеко до экрана грузового лифта: {d:.1} м, нужно {R_HAND} м"
+            ));
         }
         if self.freight.job != Job::Idle {
             return Err("плита занята: дождитесь её".into());

@@ -58,6 +58,32 @@ export default {
       },
     },
     {
+      id: 'own-car-lift', name: 'Грузовой лифт личного ангара поднимает «Сурка», и в него можно сесть', start: 'city-own-lift',
+      look: ['apps/mvp/src/hangars/freight.mjs', 'apps/mvp/src/work/terminals.mjs', 'apps/mvp/src/region/vehicles.mjs', 'crates/cascade-core/src/mvp/hangars/freight.rs'],
+      play(p) {
+        const V = p.R.vehicles, car = () => V.byId('own_rover'), plate = () => p.M.hangars.deep.freight.st;
+        p.look(p.M.work.terminals.rowPoint('city_cargo_b1', 0)); p.press('KeyE'); p.wait(0.4);
+        p.must('плита должна пойти', plate().rail > 0 || plate().y > 0);
+        p.until('плита должна вернуться с машиной', () => !plate().on && !(car().flags & V.FLAG.hidden), 30);
+        p.open('к двери водителя', [87.4, -65.0]); p.put([87.4, -160.3, -65.0]);
+        p.look(V.toSys('own_rover', V.handle(car(), 0))); p.press('KeyE'); p.wait(2);
+        p.must('водитель должен сидеть за рулём', V.riding?.id === 'own_rover' && V.riding.seat === 0, String(p.M.visorLines()));
+      },
+    },
+    {
+      id: 'own-car-bay', name: 'Машина въезжает по рампе в корабль, замки её держат, из неё можно выйти', start: 'city-own-ramp',
+      look: ['apps/mvp/src/ship.mjs', 'apps/mvp/src/region/vehicles.mjs', 'crates/cascade-core/src/mvp/stern.rs', 'crates/cascade-core/src/mvp/region/vehicle'],
+      play(p) {
+        const V = p.R.vehicles, z = () => p.G.shipLocal(V.byId('own_rover').pos)[2];
+        p.until('машина должна въехать в трюм', () => z() < 6.4, 25, () => p.M.input({KeyW: V.byId('own_rover').v < 1.8}));
+        p.M.input({KeyW: false}); p.hold('Space', 1);
+        p.until('замки палубы должны взять машину', () => V.st('own_rover')?.held === 'ship', 4);
+        p.press('KeyY'); p.wait(2);
+        p.must('водитель должен выйти на палубу трюма', p.g.frame.id === 'ship' && Math.abs(p.g.body.pos[1] + 2.5) < 0.05, `${p.g.frame.id} ${p.g.body.pos.map((v) => v.toFixed(1))}`);
+        p.look(p.g.shipFrame.toSys([-2.0, -1.25, 8.67]));
+      },
+    },
+    {
       id: 'map-lifts', name: 'Карта знает лифты под портом и ведёт через них от ангара А1 в личный ангар', start: 'city-own-balcony',
       look: ['apps/mvp/src/wrist/map/walk.mjs', 'apps/mvp/src/wrist/map/town.mjs', 'crates/cascade-core/data/mvp-places.json'],
       play(p) {

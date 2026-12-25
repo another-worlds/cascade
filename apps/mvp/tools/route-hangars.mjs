@@ -101,7 +101,7 @@ await runBot('route-hangars', async ({page, opt, log, check, shot, ev}) => {
     if (part('stairs')) {
       const e = await ev((OUT) => {
         const B = __bot, {M, g} = B; B.key('KeyY'); M.runUntil('!g.seated && !g.anim', 4); M.runUntil('api.view.ship.state.stair > 0.995', 8);
-        B.walk([...B.ship(...OUT), ...B.city([30, -65.5], [37.6, -65.5], [38.4, -52])], {tol: 0.2, max: 120});
+        B.walk([...B.ship(...OUT), ...B.city([33.2, -43.6], [38.4, -46.5], [38.4, -52])], {tol: 0.2, max: 120});
         return {frame: g.frame.id, at: B.at()};
       }, OUT);
       check('out of the ship and out of the room, onto the floor of the deep hangar', e.frame === 'city' && Math.abs(e.at[1] + 160.3) < 0.05, e);
@@ -183,7 +183,7 @@ await runBot('route-hangars', async ({page, opt, log, check, shot, ev}) => {
     const c = await ev((OUT) => {
       const B = __bot, {M, g} = B;
       // The ship has let its stair down for the pilot.
-      B.walk(B.city([40, -45.6], [38.4, -52], [37.6, -65.5], [30, -65.5]), {tol: 0.25, max: 60}); const stair = M.view.ship.state.stair;
+      B.walk(B.city([40, -45.6], [38.4, -46.5], [33.2, -43.6], [26, -42.6]), {tol: 0.25, max: 60}); const stair = M.view.ship.state.stair;
       B.walk(B.ship(...OUT.slice().reverse(), [0.68, -4.62]), {tol: 0.18, max: 90});
       M.sit(); M.runUntil('g.seated && !g.anim', 4); M.runUntil('api.view.ship.state.stair < 0.01', 10); M.advance(0.5);
       const said = M.visorLines(), low = g.frames.city.toLocal(B.G.ship.pos)[1]; B.key('KeyT'); M.advance(0.6); const promised = M.hangars.st.data.player.up_s, glass = M.hangars.lines();
@@ -230,13 +230,23 @@ await runBot('route-hangars', async ({page, opt, log, check, shot, ev}) => {
   if (part('crane')) {
     const a = await ev(() => {
       const B = __bot, {M, g} = B; B.jump('city-own-field'); M.advance(0.5);
-      const f = g.frames.city, C = M.hangars.crane, items = () => M.region.W.st.items.filter((i) => i.loc?.at === 'place' && i.loc.place === 'city');
+      const f = g.frames.city, C = M.hangars.crane, P_CRANE = {v: 3, a: 1.2}, items = () => M.region.W.st.items.filter((i) => i.loc?.at === 'place' && i.loc.place === 'city');
       // The jump leaves four crates of the pilot on the plate of the freight lift, as an order from the store does.
       M.region.W.refresh(); const before = items().length;
       B.walk(B.city([59, -52.7]), {tol: 0.2, max: 60}); B.look(f.toSys([59, -159.2, -53.9]));
       const said = M.hangars.gaze()?.text; B.key('KeyE');
       const keys = (...k) => { M.input(Object.fromEntries(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyV'].map((c) => [c, k.includes(c)]))); };
-      const to = (x, z) => { for (let i = 0; i < 900; i++) { const [cx, , cz] = C.st.at, k = []; if (Math.abs(x - cx) > 0.12) k.push(x > cx ? 'KeyD' : 'KeyA'); if (Math.abs(z - cz) > 0.12) k.push(z > cz ? 'KeyS' : 'KeyW'); keys(...(i % (Math.hypot(x - cx, z - cz) < 2 ? 6 : 1) ? [] : k)); if (!k.length && C.st.speed < 0.01) break; M.advance(0.1); } keys(); M.advance(1); };
+      // One axis after the other: the lever over for as long as half the way needs, off, and wait till the crane stands.
+      const to = (x, z) => {
+        for (let n = 0; n < 24; n++) {
+          const [cx, , cz] = C.st.at, dx = x - cx, dz = z - cz;
+          if (Math.abs(dx) < 0.12 && Math.abs(dz) < 0.12) break;
+          const wide = Math.abs(dx) >= 0.12, d = Math.abs(wide ? dx : dz), stop = P_CRANE.v * P_CRANE.v / P_CRANE.a;
+          keys(wide ? dx > 0 ? 'KeyD' : 'KeyA' : dz > 0 ? 'KeyS' : 'KeyW'); M.advance(d > stop ? P_CRANE.v / P_CRANE.a + (d - stop) / P_CRANE.v : Math.sqrt(d / P_CRANE.a));
+          keys(); B.till('the crane stands', () => C.st.speed < 0.005, 6);
+        }
+        M.advance(1);
+      };
       const fall = () => { let last = 1e9; for (let i = 0; i < 300; i++) { keys('KeyV'); M.advance(0.1); if (i > 12 && Math.abs(C.st.at[1] - last) < 1e-4) break; last = C.st.at[1]; } keys(); M.advance(1); };
       return Object.assign(window.__crane = {keys, to, fall, items}, {before, said, on: C.on, at: B.at()});
     });
@@ -251,8 +261,8 @@ await runBot('route-hangars', async ({page, opt, log, check, shot, ev}) => {
     await shot('crane-with-a-load');
     const c = await ev(() => {
       const B = __bot, {M, g} = B, X = window.__crane, C = M.hangars.crane, f = g.frames.city; X.to(56, -66); X.fall(); B.key('KeyE'); const left = C.st.data.load.length; M.region.W.refresh();
-      const down = X.items().map((i) => f.toLocal(i.loc.pos)).filter((p) => Math.abs(p[0] - 56) < 1.6 && Math.abs(p[2] + 66) < 1.6 && Math.abs(p[1] + 160.3 - 0.625) < 0.02).length;
-      B.key('KeyY'); B.walk(B.city([57, -51.6]), {tol: 0.3}); return {left, down, on: C.on, at: B.at()};
+      const down = (window.__p = X.items().map((i) => f.toLocal(i.loc.pos))).filter((p) => Math.abs(p[0] - 56) < 1.6 && Math.abs(p[2] + 66) < 1.6 && Math.abs(p[1] + 160.3 - 0.625) < 0.02).length;
+      B.key('KeyY'); B.walk(B.city([57, -51.6]), {tol: 0.3}); return {left, down, on: C.on, at: B.at(), crates: window.__p, hook: C.st.at, why: C.st.data.why};
     });
     check('it sets them down on the field, Y lets go of the levers', c.left === 0 && c.down === 4 && !c.on, c);
     await ev(() => { const B = __bot; B.look(B.g.frames.city.toSys([56, -159, -66])); });

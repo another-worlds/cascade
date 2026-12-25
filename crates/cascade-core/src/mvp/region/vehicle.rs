@@ -1740,11 +1740,13 @@ impl World {
         if len(c.vel) > 1.0 {
             return Err("машина едет".into());
         }
-        let (at, yaw) = self.fleet_at(i);
-        let q = self.region.geo.level(at[0], at[1], yaw);
-        let up = self.region.geo.dir(at[0], at[1]);
+        // Level, its nose where it was.
+        let up = self.fleet_sky(c.pos).up(c.pos);
+        let f = c.fwd();
+        let f = norm(mad(f, up, -dot(f, up)));
+        let q = Quat::from_basis(cross(f, up), up, scale(f, -1.0));
         let c = &mut self.region.fleet.cars[i];
-        c.q = Rot(q);
+        c.q = Rot(q.normalized());
         c.pos = mad(c.pos, up, 0.15);
         c.w = [0.0; 3];
         c.still = 0.0;

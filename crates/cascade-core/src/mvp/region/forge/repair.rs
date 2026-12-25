@@ -24,6 +24,7 @@ use super::super::super::noise::hash3;
 use super::super::data::VehicleDef;
 use super::super::nodes::{NodeDef, NodesData, Power, machine_of};
 use super::super::person::{TLoc, Thing};
+use super::super::vehicle::ground::on_moon;
 use super::super::vehicle::{Car, Rot};
 use super::data::MachineDef;
 use serde::Serialize;
@@ -1050,7 +1051,9 @@ impl World {
             return Ok(json!({"place": place, "car": self.region.forge.jobs[i].car}));
         }
         if stage == "fit" {
-            let own = |c: &Car| c.owner == "player" && c.kind == "rover";
+            // Not the one that waits in the hangar of the city (ADR 0105).
+            let own =
+                |c: &Car| c.owner == "player" && c.kind == "rover" && !c.stored && on_moon(c.pos);
             let i = match self.region.fleet.cars.iter().position(own) {
                 Some(i) => i,
                 None => self.fleet_spawn("rover", "civil", "player", 0.0, 900.0, 0.0),

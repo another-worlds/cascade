@@ -172,10 +172,11 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
     g.seatHintUntil = g.t + 12;
     return {frame: 'ship', pos: g.body.pos.slice(), seated: true};
   }
-  /** On the deck of the bay, looking along the vehicle that stands there. */
-  function standInBay([x, z]) {
+  /** On the deck of the bay or on its ramp, looking forward. */
+  function standInBay([x, z], yaw = 0.42, pitch = -0.12) {
     g.seated = false; g.anim = null; g.frame = g.shipFrame;
-    Object.assign(g.body, {pos: [x, -2.5, z], vel: [0, 0, 0], yaw: 0.42, pitch: -0.12, grounded: true, air: 0});
+    const low = Math.max(0, z - 0.3 - 8.9) / 3.4 * g.stern.drop; // on the ramp
+    Object.assign(g.body, {pos: [x, -2.5 - low, z], vel: [0, 0, 0], yaw, pitch, grounded: true, air: 0});
     return {frame: 'ship', pos: g.body.pos.slice(), seated: false};
   }
   /** The stair down and the gear out: the ship stands open on its pad. */
@@ -580,10 +581,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
     shipOpen(true);
     tool('multitool');
     // At the stern, the beam on the crates in the cassette's front row.
-    const f = g.frames.city;
-    const spot = f.toLocal(shipSys([0.3, -2, 9.8]));
-    const crate = f.toLocal(shipSys([0, -1.9, 3.2]));
-    return {...standAt('city', spot[0], spot[2], crate, {hint: padOf('city', 'city_pad_1').center[1]}), result: r};
+    return {...standInBay([0.3, 10.4], 0.02, 0.02), result: r};
   }, {scenario: 'freight_deliver'});
   stage('stage-mining', 'Добыча: в поле, руда и лёд перед носом', () => {
     const r = setup('mining', 'stage-mining');

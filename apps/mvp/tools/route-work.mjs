@@ -230,9 +230,10 @@ const SHIP_IN = [
   {frame: 'ship', p: [0.4, 0, -0.45]}, {frame: 'ship', p: [0.68, 0, -4.3]}, {frame: 'ship', p: [0.68, 0, -4.62]},
 ];
 // Round the ship from its bow to the stern (ship-local, on the pad), and back.
-const BOW_TO_STERN = [{frame: 'ship', p: [-6.2, 0, -10.5]}, {frame: 'ship', p: [-6.4, 0, 10.8]}, {frame: 'ship', p: [0, 0, 10.9]}];
+const BOW_TO_STERN = [{frame: 'ship', p: [-6.2, 0, -10.5]}, {frame: 'ship', p: [-6.4, 0, 10.8]}, {frame: 'ship', p: [0, 0, 13.4]}, {frame: 'ship', p: [0, 0, 10.3]}];
 const STERN_TO_BOW = [{frame: 'ship', p: [-6.4, 0, 10.8]}, {frame: 'ship', p: [-6.2, 0, -10.5]}, {frame: 'ship', p: [0, 0, -10.2]}];
-const STERN = {frame: 'ship', p: [0, 0, 10.9]};
+/** Behind the open cargo door one stands on its ramp: round to its end, then up. */
+const STERN = [{frame: 'ship', p: [0, 0, 13.6]}, {frame: 'ship', p: [0, 0, 10.3]}];
 
 async function quantum(name, dest, opts = {}) {
   await ev((d) => __mvp.autopilot.quantum(d), dest);
@@ -285,11 +286,11 @@ async function loadCrates(contract, liftEdge, cells, viaToStern = []) {
   const crates = (await bot('things', contract)).filter((x) => x.loc.at === 'place');
   for (let k = 0; k < crates.length; k++) {
     const c = crates[k];
-    await step(`to-lift-${c.id}`, 'walk', [[liftEdge], {tol: 0.2}]);
+    await step(`to-lift-${c.id}`, 'walk', [[...(k ? viaToStern : []), liftEdge], {tol: 0.2}]); // off the ramp first, not through the hold
     await step(`grab-${c.id}`, 'grab', c.id);
     await step(`carry-short-${c.id}`, 'wheelTo', 2.4);
     if (k === 0) await shot('freight-crate-in-beam', () => __mvp.advance(0.3));
-    await step(`carry-${c.id}`, 'walk', [[...viaToStern, STERN], {tol: 0.15}]);
+    await step(`carry-${c.id}`, 'walk', [[...viaToStern, ...STERN], {tol: 0.15}]);
     if (k === 0) await shot('freight-beam-at-the-hold', () => { const b = window.__bot; b.lookShip([0, -1.9, 4.5]); __mvp.advance(0.4); });
     await step(`lock-${c.id}`, 'putCell', cells[k]);
   }
@@ -376,7 +377,7 @@ phase('freight', async () => {
   await step('multitool-2', 'tool');
   const mine = (await bot('things', c2)).filter((x) => x.loc.at === 'cell');
   for (let k = 0; k < mine.length; k++) {
-    await step(`to-stern-${k}`, 'walk', [[STERN], {tol: 0.15}]);
+    await step(`to-stern-${k}`, 'walk', [STERN, {tol: 0.15}]);
     await step(`grab-out-${k}`, 'grab', mine[k].id);
     await step(`short-${k}`, 'wheelTo', 2.4);
     await step(`carry-to-lift-${k}`, 'walk', [[{frame: 'station', p: [8, 0, 11]}, {frame: 'station', p: [13.4, 0, 10]}], {tol: 0.2}]);
@@ -524,7 +525,7 @@ phase('risk', async () => {
     await ev(() => __mvp.advance(1));
     await step('grab-block', 'grab', block.id);
     await step('short-block', 'wheelTo', 2.4);
-    await step('carry-block', 'walk', [[{frame: 'ship', p: [6.6, 0, 11.2]}, STERN], {tol: 0.15}]);
+    await step('carry-block', 'walk', [[{frame: 'ship', p: [6.6, 0, 11.2]}, ...STERN], {tol: 0.15}]);
     await step('lock-block', 'putCell', 4);
   } else await step('from-lift-post', 'walk', [[[-366, 0, 118], {frame: 'ship', p: [6.6, 0, 11.2]}], {tol: 0.2}]);
   await step('to-button-3', 'walk', [[{frame: 'ship', p: [1.9, 0, 10.2]}], {tol: 0.15}]);
@@ -590,7 +591,7 @@ phase('risk', async () => {
   await step('multitool-5', 'tool');
   const inCells = (await bot('things')).filter((x) => x.loc.at === 'cell');
   for (let k = 0; k < inCells.length; k++) {
-    await step(`to-stern-5-${k}`, 'walk', [[STERN], {tol: 0.15}]);
+    await step(`to-stern-5-${k}`, 'walk', [STERN, {tol: 0.15}]);
     await step(`grab-5-${k}`, 'grab', inCells[k].id);
     await step(`short-5-${k}`, 'wheelTo', 2.4);
     await step(`carry-5-${k}`, 'walk', [[{frame: 'station', p: [8, 0, 11]}, {frame: 'station', p: [13.4, 0, 10]}], {tol: 0.2}]);

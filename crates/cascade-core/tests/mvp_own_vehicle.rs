@@ -10,7 +10,7 @@ const IDLE: [f64; 12] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 
 const FD: f64 = -160.3;
 const DT: f64 = 1.0 / 60.0;
 /// At the terminal of the lift, eyes.
-const KIOSK: V3 = [81.0, FD + 1.65, -71.5];
+const KIOSK: V3 = [80.2, FD + 1.65, -64.5];
 
 fn world(car: &str) -> World {
     let mut w = World::new(1);
@@ -172,7 +172,7 @@ fn the_lift_brings_the_rover_and_takes_it_back() {
     w.econ.items.retain(|i| i.id != "test-1");
     // It waits for who stands on it.
     stand(&mut w, [86.0, FD + 1.65, -67.0]);
-    let r = act(&mut w, [86.0, FD + 1.65, -67.0], call);
+    let r = act(&mut w, KIOSK, call);
     assert_eq!(r["ok"], true, "{r}");
     run(&mut w, 5.0);
     assert_eq!(w.freight.y, 0.0);

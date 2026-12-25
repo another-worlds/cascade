@@ -62,7 +62,7 @@ export const AREAS = [
   // Nearly every bot walks with it: the ones that walk far and among things.
   {id: "the robot's legs", files: re('game/(?:autopilot|detour)|region/folk/way'), quick: ['route-forge:stand,range', 'route:walk', 'route-map:home'], bots: ['route-forge', 'route-map', 'route-town', 'route-ore', 'route-stores', 'route-shops', 'route-cargo:yard', 'route-hands', 'route-labour', 'route-pump:valve', 'route-locks:town,hand,curtains', 'raid-road', 'route-watch:yard']},
   // The ship goes down and up in one run; the parts `down`, `sky` and `port` also stand alone.
-  {id: 'rotating hangars', files: re('hangars', 'hangars', '^apps/mvp/models/(?:storey|deep|well)'), quick: ['route-hangars:down,room'], bots: ['route-hangars']},
+  {id: 'rotating hangars', files: re('hangars', 'hangars|stern', '^apps/mvp/models/(?:storey|deep|well)'), quick: ['route-hangars:down,room,car'], bots: ['route-hangars']},
   {id: 'professions', files: re('work/|belt\\.mjs|depot\\.mjs|devices\\.mjs', 'economy|rocks|pirate|fight'), quick: ['route-ship:hands,shots'], bots: ['route-work:freight,mining,risk', 'route-fight', 'route-ship']},
   {id: 'city, ring and train', files: re('lorville|home\\.mjs|line|ring|tram|weld\\.mjs'), quick: ['route:walk', 'route-map:home,gate'], bots: ['route-map', 'train-ride', 'route-showcase', 'route-seats:train', 'route']},
   {id: 'places', files: re('places\\.mjs|kit\\.mjs|region/(?:looks?|places|pieces|halls|parts|screens)|outpost\\.mjs|dock\\.mjs|masses\\.mjs', 'places|region/geo|terrain', '^apps/mvp/(?:models/[\\w-]+\\.json|tools/region/)|^crates/cascade-core/data/mvp-region'), quick: ['jumps'], bots: ['jumps', 'check-bodies', 'check-seen', 'check-plates', 'gen-furniture', 'route-seats', 'route-town', 'route-ore', 'route-fight:outpost', 'route-forge:arrive,range,stand', 'route-near:pads-loaded-boost', 'route-ship:help']},
@@ -97,7 +97,7 @@ export const BOTS = {
   'route-forge': {parts: {texts: 3, stand: 5, range: 9, bench: 16, pistol: 4, fit: 4, arrive: 19, ship: 4, weapon: 10, module: 17}},
   'route-helper': {parts: {clean: 26, mistake: 35}},
   'route-gunkit': {parts: {fold: 5, bench: 14}},
-  'route-hangars': {s: 200, ways: {down: [19, '--only=down'], room: [25, '--only=room'], crane: [18, '--only=crane'], own: [42, '--only=own'], sky: [11, '--only=sky'], port: [47, '--only=port']}},
+  'route-hangars': {s: 200, ways: {down: [19, '--only=down'], room: [25, '--only=room'], crane: [18, '--only=crane'], car: [24, '--only=car'], own: [42, '--only=own'], sky: [11, '--only=sky'], port: [47, '--only=port']}},
   'route-hands': {parts: {story: 9, pack: 2, locker: 3, tap: 4, box: 6, aside: 3, crate: 10, bed: 15}},
   'route-labour': {parts: {planter: 4, careless: 5, stand: 5, prison: 6, press: 4, norm: 14, chain: 23}, single: true},
   'route-law': {parts: {hush: 5, desk: 3, shoot: 5, run: 23, foot: 38, theft: 57}, ways: {story: [81, '--from=story']}},

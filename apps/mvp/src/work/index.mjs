@@ -44,6 +44,8 @@ export function createWork({core, game, view, devices}) {
   W.lanes = (now = false) => { if (!lanes || now || Math.abs(g.t - lanesT) >= 1) { lanes = JSON.parse(core.lanes()); lanesT = g.t; } return lanes; };
   W.placeQ = (place) => g.frames[place]?.q ?? [1, 0, 0, 0];
   W.termPos = (t) => g.frames[t.place].toSys(t.pos);
+  /** Where the hand is at a cargo lift and how far it reaches: the plate of the own hangar is wide, there it is at the screen. */
+  W.liftHand = (t) => (t.plate ? [g.frames[t.place].toSys(t.center), 2.6] : [W.termPos(t), W.LIFT_REACH]);
   W.part = (key) => W.st.ship?.parts?.find((p) => p.key === key);
   W.storageKg = () => Math.round((W.st.ship?.storage?.used_g ?? 0) / 1000);
   W.shipPlace = () => { const S = game.ship; return S.mode === MODE.landed && S.landedPlace >= 0 ? game.g.order?.[S.landedPlace] ?? orderOf(S.landedPlace) : null; };

@@ -406,6 +406,21 @@ impl Hangars {
         leg(s[1] - v.lane) + leg(s[0] - b[0]) + leg(v.lane - b[1])
     }
 
+    /// Seconds that a pallet still rolls to where it goes.
+    fn roll_rest_s(&self, i: usize) -> f64 {
+        let (h, pace) = (&self.hulls[i], self.plan.private.vault.roll);
+        (h.legs.windows(2).enumerate())
+            .map(|(k, w)| {
+                let l = (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
+                if k == 0 {
+                    super::wait::rest(l - h.run.x, h.run.v, pace)
+                } else {
+                    super::wait::leg(l, pace)
+                }
+            })
+            .sum()
+    }
+
     /// Seconds until an order would be done: an estimate for the terminal.
     pub fn order_s(&self, ship: usize, goal: Goal) -> f64 {
         let me = &self.hulls[PLAYER];
@@ -429,7 +444,9 @@ impl Hangars {
         if goal == Goal::Store || !lives {
             s += match me.at {
                 At::Away | At::Stow => 0.0,
-                At::Roll if me.cell.is_some_and(|c| self.is_berth(c).is_some()) => 6.0,
+                At::Roll if me.cell.is_some_and(|c| self.is_berth(c).is_some()) => {
+                    self.roll_rest_s(PLAYER)
+                }
                 _ => to_stand + self.roll_s(near),
             };
             if goal == Goal::Store {

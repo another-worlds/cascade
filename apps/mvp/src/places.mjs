@@ -706,7 +706,7 @@ export function buildPlace(placeId, data) {
       colliders.push({type: 'box', min: [cpos[0] - 0.35, y, cpos[2] - 0.35], max: [cpos[0] + 0.35, y + 1.2, cpos[2] + 0.35], id: t.id + '_post'});
       const kiosk = kioskAt(detail, colliders, t, {pos: [cpos[0], y + 1.25, cpos[2]], floor: y, f, onWall: false});
       kiosks.push(kiosk);
-      anchors.terminals.push({id: t.id, kind: t.kind, name: t.name, pos: t.pos.slice(), facing: f.slice(), platform: [pw, pd], screen, kiosk});
+      anchors.terminals.push({id: t.id, kind: t.kind, name: t.name, pos: t.pos.slice(), facing: f.slice(), platform: [pw, pd], plate: !!t.plate, screen, kiosk});
       continue;
     }
     // Wall-mounted if a solid stands right behind the screen.
