@@ -179,7 +179,7 @@ export const NET = {
       // The harbours of «Каскад»: cold light from under three decks.
       [[-120, 742, -400, 1], [60, 505, 170, 1.1], [-60, 262, 660, 1]].forEach(([x, y, z, k], i) => { const j = (HEARTHS - 3 + i) * 4; if (j < 36) return; hearths.uHeAt.value.set([kx + x, Y - drop(kx, kz) + y, kz + z, 130], j); hearths.uHeCol.value.set([...ICE.map((v) => v * 10500 * k), 0], j); });
       const fly = traffic(group, 26, [1935, 1795, -95]); fly(0);
-      window.growth = {name: 'net', tall: X.tall, count: X.count, lost: X.lost, land, tiles: X.tiles, ground, zone, kindAt};
+      window.growth = {name: 'net', lists: {...X.lists, mount}, tall: X.tall, count: X.count, lost: X.lost, land, tiles: X.tiles, ground, zone, kindAt};
       return {floors: () => [], update(dt, t) { fly(t); }, see() { }};
     },
   },
