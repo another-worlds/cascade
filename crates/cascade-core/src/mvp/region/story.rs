@@ -510,6 +510,15 @@ impl World {
                             v["at"] = json!(n.at.or_else(|| self.story_target(&n.target)));
                             v["text"] = json!(n.text);
                             v["target"] = n.target;
+                        } else if let Some((text, at)) = (now && d.id == "helper")
+                            .then(|| self.helper_next())
+                            .flatten()
+                        {
+                            // Where the player stands with it, not only the step.
+                            v["at"] = json!(at.or_else(|| self.story_target(&st.target)));
+                            v["text"] = json!(text);
+                            // It changes within the step: one message, kept true.
+                            v["live"] = json!(true);
                         } else if now {
                             v["at"] = json!(self.story_target(&st.target));
                         }

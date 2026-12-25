@@ -1,6 +1,6 @@
 # 0103. A person in the world teaches to mend, by questions about what the hands have done (Чинить учит человек, вопросами о сделанном)
 
-Date: 2026-12-24. Status: built by Claude for the quest «Помощник на день». Alex agreed to the
+Date: 2026-12-24, points 10 and 11 of 2026-12-25. Status: built by Claude for the quest «Помощник на день». Alex agreed to the
 quest («геймплей - 1)», 24 December); the lines, the pay, the case as a gift, the card and the
 hint for who is stuck are the agent's choice, he has not played it yet. It builds on
 [ADR 0097](0097-the-machine-says-and-the-hands-mend.md) and changes none of its points.
@@ -48,6 +48,16 @@ The practices: [ПВ-063](../research/2026-12-24-teaching-in-the-world.md).
    player has done the quest.
 9. **The quest is found in the world:** by the mechanic, the board of the works, the wristband's list of jobs, the
    sticker. It has no card on the start screen and locks nothing.
+
+10. **No turn leaves the player alone.** Alex, 25 December: «Я попытался зайти в машину, и вытащить оттуда свой
+   диагностический кейс. Я его вытащил, и ничего дальше не произошло». She knew one way only: her own case, straight to the
+   machine. Now the core always has a mark for where the player stands (in the cab, with the case in the hand, open too
+   far or at the wrong side, folded half way, the current off, a tape on), and every mark has two texts in the data: hers and
+   the task of the wristband, which changes with it. She says it within seconds and again to who stands still. Any case will
+   do, hers or the one of the cab; to take hers before a word is no theft, and the locked door says who has the key.
+11. **The check goes where a player goes.** A random player does ninety things in a row, and from wherever he is there must be
+   a task, a word within two minutes and a way to the end (two hundred of them once, sixteen in every run). The robot goes seven
+   other ways by real keys besides the straight one. The old robot knew only the straight way and was green.
 
 The money: 40 credits after the first machine, 80 at the end, from the account of the works. The advance is
 there so that nobody stands before the second machine without 12 credits for the right spare.

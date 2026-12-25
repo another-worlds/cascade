@@ -376,7 +376,7 @@ export function createModel({core, game, work, region, places}) {
         const step = (it.steps ?? []).find((x) => x.now), target = m.resolve(step?.target, step?.at);
         if (it.status === 'done') push(`${k}:done`, {t: g.t, icon: 'check', tone: 'ok', text: `Выполнено: ${it.title}`, who: src === 'story' ? 'История' : 'Работа', kind: 'task', task: k});
         else if (it.status === 'failed' && src === 'story') push(`${k}:failed`, {t: g.t, icon: 'cross', tone: 'bad', text: `Сорвано: ${it.title}`, who: 'История', kind: 'task', task: k});
-        else if (nowText) push(`${k}:${nowText}`, {t: g.t, icon: 'tasks', tone: 'info', text: nowText, who: it.title, kind: 'task', task: k, at: target ? {place: target.place ?? undefined, x: target.xz?.[0], z: target.xz?.[1], label: target.name} : null});
+        else if (nowText) push(`${k}:${step?.live ? step.id : nowText}`, {t: g.t, icon: 'tasks', tone: 'info', text: nowText, who: it.title, kind: 'task', task: k, at: target ? {place: target.place ?? undefined, x: target.xz?.[0], z: target.xz?.[1], label: target.name} : null});
       }
       steps.set(k, cur);
     }

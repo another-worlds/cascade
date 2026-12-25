@@ -5,7 +5,10 @@
 //! of the world. The first one is mended together: the mechanic looks at what
 //! the hands have done (the case, the answer of the eyes, the two readings,
 //! what was pulled out) and asks the next question; she never names the dead
-//! unit and never touches a thing. The second one the player mends alone, she
+//! unit and never touches a thing. Before that she sees where the case is (in
+//! the cab, in the hand, open too far away) and says the step from there: who
+//! went another way than the straight one is never left without a word, and
+//! the task on the wristband says the same. The second one the player mends alone, she
 //! only answers the test. A repair that did not help sends back to the sign
 //! that speaks against it. The work itself is the ordinary one (diag.rs,
 //! forge/repair.rs); the steps are those of a story (story.rs), the words are
@@ -14,12 +17,15 @@
 //! drives home.
 use super::super::World;
 use super::super::economy::Res;
-use super::super::math::dist;
+use super::super::math::{V3, dist};
 use super::forge::repair::Repair;
 use super::person::{TLoc, Thing};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+
+/// A line is said again only after so many seconds.
+const AGAIN: f64 = 20.0;
 
 /// The debugger's starts: before the mechanic; the first machine is mended;
 /// both are, and the card waits; long after.
@@ -37,6 +43,8 @@ pub struct TaskDef {
     pub key: String,
     /// She asks at every step; else she only answers the test.
     pub taught: bool,
+    /// Where on the vehicle it is, for who looks for it.
+    pub side: String,
     pub lines: BTreeMap<String, String>,
     /// A unit that was changed in vain → the sign that speaks against it; an
     /// empty name: nothing was changed.
@@ -64,6 +72,8 @@ pub struct HelperData {
     pub near: f64,
     pub settle_s: f64,
     pub idle_s: f64,
+    /// Who mends alone is let think for so long.
+    pub alone_s: f64,
     pub leave_s: f64,
     pub hello_s: f64,
     pub unseen: f64,
@@ -72,6 +82,7 @@ pub struct HelperData {
     pub again: Vec<String>,
     pub tasks: Vec<TaskDef>,
     pub lines: BTreeMap<String, String>,
+    pub todo: BTreeMap<String, String>,
 }
 
 /// What she waits for now.
@@ -80,7 +91,7 @@ struct Mark {
     task: usize,
     id: String,
     since: f64,
-    /// 0: not said yet, 1: said, 2: said once more to who stands idle.
+    /// How many times she spoke of it to who stands there.
     said: u8,
 }
 
@@ -93,8 +104,8 @@ pub struct Helper {
     /// Her case, lent for the work and then the player's.
     pub kit: String,
     mark: Mark,
-    /// Lines that were said: `<task>/<mark>`.
-    said: BTreeSet<String>,
+    /// When a line was said last: `<task>/<mark>`.
+    said: BTreeMap<String, f64>,
     /// The machines that are mended.
     pub done: BTreeSet<usize>,
     /// When the vehicle may leave; it is on its way; it is gone.
@@ -146,21 +157,15 @@ impl World {
         }
         if let Some((s, pos)) = self.spot(&d.place, &d.kit_spot) {
             let yaw = s["yaw"].as_f64().unwrap_or(0.0).to_radians();
-            let org = self.org_of_owner(&d.node);
-            let extra =
-                json!({"module": self.diag_full(""), "owner": org, "name": "Кейс механика"});
+            // It stands there for who helps: to take it is no theft.
+            let extra = json!({"module": self.diag_full(""), "name": "Кейс механика"});
             let kind = self.region.diag.data.kit.thing.clone();
             self.region.helper.kit = self.thing_make(&kind, extra, TLoc::World { pos, yaw });
         }
     }
 
-    /// The work is taken: the vehicle is open to the player, the case is lent.
+    /// The work is taken: she begins with the first question.
     pub(crate) fn helper_begin(&mut self) {
-        let kit = self.region.helper.kit.clone();
-        if let Some(t) = self.region.person.get_mut(&kit) {
-            t.owner = None;
-            t.stolen = false;
-        }
         self.region.helper.mark = Mark::default();
     }
 
@@ -198,55 +203,118 @@ impl World {
         })
     }
 
-    /// Where the player is with a machine: the question that comes next. An
-    /// empty one: she waits and says nothing.
+    /// Where a diagnostic case is for the machine of a task: `desk`: open and
+    /// its cables reach; `cab`: the player sits in the vehicle and it lies
+    /// between the seats; `cab_has`: he took it there; `carry`; `far`: open,
+    /// but too far; `folded`: put down at the machine; `come`: none is near.
+    fn helper_case(&self, k: usize) -> &'static str {
+        let d = &self.region.helper.data;
+        let at = self.repair_pos(&d.car, &d.tasks[k].part);
+        let desk = at.and_then(|p| self.diag_desk(p));
+        // The cables may reach under the vehicle, the eyes do not: the case
+        // has to stand at the same side.
+        let across = |t: &Thing| {
+            let car = self.fleet_index(&d.car).map(|i| &self.region.fleet.cars[i]);
+            let x = |p: V3| car.map_or(0.0, |c| c.to_local(p)[0]);
+            let (a, b) = (at.map_or(0.0, x), self.thing_pos(t).map_or(0.0, x));
+            a.abs() > 0.4 && a * b < 0.0 && b.abs() > 0.8
+        };
+        if desk.is_some_and(|t| !across(t)) {
+            return "desk";
+        }
+        let kind = &self.region.diag.data.kit.thing;
+        let its = || self.region.person.things.iter().filter(|t| t.kind == *kind);
+        let has = its().any(Thing::carried);
+        let car = self.fleet_index(&d.car);
+        if car.is_some() && car == self.region.fleet.player.map(|p| p.0) {
+            return match (has, self.cabin_has(&d.car, "dock")) {
+                (true, _) => "cab_has",
+                (_, true) => "cab",
+                _ => "come",
+            };
+        }
+        if has {
+            return "carry";
+        }
+        let near = |t: &&Thing, m: f64| {
+            let lies = matches!(t.loc, TLoc::World { .. } | TLoc::On { .. });
+            lies && (self.thing_pos(t).zip(at)).is_some_and(|(a, b)| dist(a, b) < m)
+        };
+        let open = |t: &&Thing| t.module.as_ref().is_some_and(|m| m["open"] == true);
+        if its().any(|t| open(&t) && near(&t, d.near)) {
+            return "far";
+        }
+        if its().any(|t| !open(&t) && near(&t, 2.6)) {
+            return "folded";
+        }
+        "come"
+    }
+
+    /// Where the player stands with a machine: a mark that has her words and
+    /// the words of the task (`lines` and `todo` of the data). There is one
+    /// always: a turn she does not know leaves the player alone with it.
     fn helper_stands(&self, k: usize) -> String {
         let h = &self.region.helper;
         let t = &h.data.tasks[k];
         let id = format!("{}/{}", h.data.car, t.part);
         let r = self.region.forge.repairs.iter().find(|r| r.id == id);
-        if !t.taught {
-            // She is silent, but for the word of the machine.
-            return match r {
-                Some(r) if r.passed == Some(false) && r.test.is_none() && !is_out(r) => {
-                    miss(r, &t.cause)
-                }
-                _ => "start".into(),
-            };
-        }
-        let at = self.repair_pos(&h.data.car, &t.part);
-        let desk = at.is_some_and(|p| self.diag_desk(p).is_some());
+        let case = self.helper_case(k);
         let Some(r) = r else {
-            return if desk { "kit" } else { "come" }.into();
+            return match case {
+                "desk" if t.taught => "kit",
+                "desk" => "alone",
+                c => c,
+            }
+            .into();
         };
-        if r.test.is_some() {
-            return String::new();
-        }
         let state = |u: &str| r.units.get(u).map_or("", String::as_str);
-        let measured = r.eye.is_some() && r.a.is_some() && r.b.is_some();
-        if is_out(r) {
-            return if state(&t.cause) == "out" {
-                "right"
-            } else if measured {
-                "wrong"
+        if r.test.is_some() {
+            return "test".into();
+        }
+        let fixed = state(&t.cause) == "new" && !is_out(r);
+        if !fixed && r.passed == Some(false) && !is_out(r) {
+            // A test over nothing new (the current off and on) is told once:
+            // then the signs go on. So does the case that was carried off.
+            let id = miss(r, &t.cause);
+            let told = h.said.contains_key(&format!("{k}/{id}"));
+            if !told || (id != "miss:" && case == "desk") {
+                return id;
+            }
+        }
+        if !t.taught {
+            // She is silent, but for the word of the machine and the case.
+            return if case == "desk" || fixed {
+                "alone"
             } else {
-                "guess"
+                case
             }
             .into();
         }
-        if state(&t.cause) == "new" {
+        if fixed {
             return "shut".into();
         }
-        if r.passed == Some(false) {
-            return miss(r, &t.cause);
+        let measured = r.eye.is_some() && r.a.is_some() && r.b.is_some();
+        if is_out(r) && state(&t.cause) != "out" {
+            return if measured { "wrong" } else { "guess" }.into();
         }
-        match &r.eye {
-            _ if !desk => "come",
-            None => "kit",
-            Some(e) if *e != self.helper_sign(k) => "eye_wrong",
-            _ if r.a.is_none() => "eye",
-            _ if r.b.is_none() => "a",
-            _ => "b",
+        if case != "desk" {
+            return case.into();
+        }
+        if is_out(r) {
+            return "right".into();
+        }
+        if r.patched && !h.said.contains_key(&format!("{k}/tape")) {
+            return "tape".into();
+        }
+        let sign = self.helper_sign(k);
+        let wrong = r.eye.as_ref().is_some_and(|e| *e != sign);
+        match (&r.eye, r.a, r.b) {
+            (Some(_), Some(_), Some(_)) => "b",
+            _ if !r.live => "dark",
+            (None, ..) => "kit",
+            _ if wrong => "eye_wrong",
+            (_, None, _) => "eye",
+            _ => "a",
         }
         .into()
     }
@@ -257,12 +325,43 @@ impl World {
         self.diag_sign(&t.part, &t.cause)
     }
 
-    /// The words of a mark.
+    /// The words of a mark: the task's own go before the common ones.
     fn helper_words(&self, k: usize, mark: &str) -> String {
+        let d = &self.region.helper.data;
+        let t = &d.tasks[k];
+        let words = match mark.strip_prefix("miss:") {
+            Some(u) => t.miss.get(u),
+            None => t.lines.get(mark).or_else(|| d.lines.get(mark)),
+        };
+        self.helper_fill(k, words)
+    }
+
+    /// The machine and its side put into a line.
+    fn helper_fill(&self, k: usize, words: Option<&String>) -> String {
         let t = &self.region.helper.data.tasks[k];
-        match mark.strip_prefix("miss:") {
-            Some(u) => t.miss.get(u).cloned().unwrap_or_default(),
-            None => t.lines.get(mark).cloned().unwrap_or_default(),
+        let code = (self.region.diag.data.codes.get(&t.part)).map_or("", |c| c.code.as_str());
+        let words = words.map_or("", String::as_str);
+        words.replace("{code}", code).replace("{side}", &t.side)
+    }
+
+    /// What there is to do now, for the wristband, and where.
+    pub(crate) fn helper_next(&self) -> Option<(String, Option<V3>)> {
+        let d = &self.region.helper.data;
+        let her = || self.spot(&d.place, &d.npc).map(|x| x.1);
+        let kit = || (self.thing(&self.region.helper.kit)).and_then(|t| self.thing_pos(&t));
+        let of = |id: &str| d.todo.get(id).cloned();
+        match self.helper_step() {
+            "teach" | "alone" => {
+                let k = self.helper_task()?;
+                let id = self.helper_stands(k);
+                let kind = id.split(':').next().unwrap_or_default();
+                let at = self.repair_pos(&d.car, &d.tasks[k].part);
+                let to = if id == "come" { kit().or(at) } else { at };
+                Some((self.helper_fill(k, d.todo.get(kind)), to))
+            }
+            "card" => Some((of("card")?, her())),
+            "lid" => Some((of("lid")?, kit().or_else(her))),
+            _ => None,
         }
     }
 
@@ -298,11 +397,17 @@ impl World {
         } else if !self.region.helper.done.is_empty() {
             self.helper_home();
             self.helper_greets();
+        } else if self.helper_step() == "take" {
+            self.helper_calls();
         }
     }
 
     /// Is the player near the vehicle, or near her?
     fn helper_near(&self) -> bool {
+        self.helper_close(self.region.helper.data.near)
+    }
+
+    fn helper_close(&self, m: f64) -> bool {
         let d = &self.region.helper.data;
         let Some(e) = self.region.person.eyes else {
             return false;
@@ -311,21 +416,28 @@ impl World {
             .fleet_index(&d.car)
             .map(|i| self.region.fleet.cars[i].pos);
         let her = self.spot(&d.place, &d.npc).map(|x| x.1);
-        [car, her]
-            .into_iter()
-            .flatten()
-            .any(|p| dist(p, e) < d.near)
+        [car, her].into_iter().flatten().any(|p| dist(p, e) < m)
     }
 
-    /// A question when the hands have come to it; once more to who stands
-    /// before it for long.
+    /// A question when the hands have come to it, and once more from time to
+    /// time to who stands before it for long.
     fn helper_teach(&mut self) {
         let Some(k) = self.helper_task().filter(|_| self.helper_near()) else {
             return;
         };
-        let id = self.helper_stands(k);
         let t = self.t;
-        let m = &self.region.helper.mark;
+        let h = &self.region.helper;
+        let (taught, start) = (h.data.tasks[k].taught, format!("{k}/start"));
+        if !taught && !h.said.contains_key(&start) {
+            if t > h.hush {
+                self.region.helper.said.insert(start, t);
+                let words = self.helper_words(k, "start");
+                self.helper_say(&words);
+            }
+            return;
+        }
+        let id = self.helper_stands(k);
+        let m = &h.mark;
         if m.id != id || m.task != k {
             self.region.helper.mark = Mark {
                 task: k,
@@ -335,28 +447,48 @@ impl World {
             };
             return;
         }
-        let d = &self.region.helper.data;
-        let wait = if m.said == 0 { d.settle_s } else { d.idle_s };
-        if id.is_empty() || m.said > 1 || t - m.since < wait {
-            return;
-        }
-        let key = format!("{k}/{id}");
+        let d = &h.data;
         let kind = id.split(':').next().unwrap_or_default();
         let again = d.again.iter().any(|x| x == kind);
         // A mistake is answered at once; a question waits until the last words
         // are read, and is then the one that is true at that moment.
-        if !again && t < self.region.helper.hush {
+        if (!again && t < h.hush) || id == "test" {
             return;
         }
-        let fresh = again || !self.region.helper.said.contains(&key);
-        // Alone with a machine one is not asked twice.
-        let speaks = fresh || (m.said == 1 && d.tasks[k].taught);
+        let wait = match (m.said, id.as_str()) {
+            (_, "alone") => d.alone_s,
+            (0, _) if taught || again => d.settle_s,
+            (0 | 1, _) => d.idle_s,
+            _ => d.idle_s * 2.0,
+        };
+        if t - m.since < wait {
+            return;
+        }
+        let key = format!("{k}/{id}");
+        let fresh = again || h.said.get(&key).is_none_or(|x| t - x > AGAIN);
+        let words = self.helper_words(k, if id == "alone" { "ask" } else { &id });
         let h = &mut self.region.helper;
         h.mark.since = t;
-        h.mark.said += 1;
-        if speaks {
-            h.said.insert(key);
-            let words = self.helper_words(k, &id);
+        h.mark.said = h.mark.said.saturating_add(1);
+        if fresh {
+            h.said.insert(key, t);
+            self.helper_say(&words);
+        }
+    }
+
+    /// Who comes near before the work is taken is called; who takes her case
+    /// is asked what for.
+    fn helper_calls(&mut self) {
+        let h = &self.region.helper;
+        let early = self.thing(&h.kit).is_some_and(|t| t.carried());
+        let wait = if early { 40.0 } else { 120.0 };
+        let since = self.t - h.hello;
+        let word = if early { "kit_early" } else { "call" };
+        let new = early && !h.said.contains_key(word);
+        if (since > wait || new) && self.helper_close(9.0) {
+            self.region.helper.hello = self.t;
+            self.region.helper.said.insert(word.into(), self.t);
+            let words = self.helper_line(word);
             self.helper_say(&words);
         }
     }
@@ -489,15 +621,15 @@ impl World {
                 let k = self.helper_task().unwrap_or(0);
                 let id = self.helper_stands(k);
                 let t = self.t;
-                self.region.helper.said.insert(format!("{k}/{id}"));
+                self.region.helper.said.insert(format!("{k}/{id}"), t);
                 self.region.helper.mark = Mark {
                     task: k,
                     id: id.clone(),
                     since: t,
                     said: 1,
                 };
-                let words = self.helper_words(k, &id);
-                if step == "alone" && !id.starts_with("miss:") || words.is_empty() {
+                let words = self.helper_words(k, if id == "alone" { "ask" } else { &id });
+                if words.is_empty() {
                     self.helper_line("ask")
                 } else {
                     words
@@ -559,7 +691,7 @@ impl World {
         let card = self.helper_card().map(|c| c.id.clone());
         let card = card.ok_or("карточки у вас нет")?;
         if m["car"] == json!(self.region.helper.data.car) {
-            return Err("этот кейс уедет с машиной: вложите в свой".into());
+            return Err("этот кейс уедет с машиной: вложите в кейс механика".into());
         }
         self.thing_move(&card, TLoc::Box { id: t.id.clone() });
         self.diag_write(&t.id, |m| m["card"] = json!(card));
@@ -573,7 +705,7 @@ impl World {
         let d = &h.data;
         json!({"step": self.helper_step(), "npc": format!("{}/{}", d.place, d.npc),
             "there": self.folk_there(&d.place, &d.npc), "name": self.helper_who(), "car": d.car, "kit": h.kit,
-            "asks": h.mark.id, "gone": h.gone})
+            "asks": h.mark.id, "gone": h.gone, "todo": self.helper_next().map(|x| x.0)})
     }
 
     pub(crate) fn helper_setup(&mut self, scenario: &str, stage: &str) -> Option<Res<Value>> {
@@ -594,7 +726,10 @@ impl World {
         let kit = self.region.helper.kit.clone();
         let inside = TLoc::Box { id: kit.clone() };
         let things = &mut self.region.person.things;
-        things.retain(|t| t.id != kit && t.loc != inside && t.kind != d.card);
+        // The case of its cab too, wherever the last day has left it.
+        let its = json!(d.car);
+        let cab = |t: &Thing| t.module.as_ref().is_some_and(|m| m["car"] == its);
+        things.retain(|t| t.id != kit && t.loc != inside && t.kind != d.card && !cab(t));
         self.region.helper = Helper::load();
         if let Some(k) = self.region.story.index(&d.story) {
             self.region.story.runs[k] = super::story::Run {

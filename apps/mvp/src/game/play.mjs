@@ -14,6 +14,9 @@ const RATE = 60 * D2R;
 /** Order of destinations on the route page: places first, then the moon's near beacon. */
 const DEST_ORDER = ['station', 'city_approach', 'moon_ny', 'settlement', 'outpost', 'belt_station'];
 
+/** A line of the visor that names a key: «E — за руль», «держать E и вести мышью», «↗ мышь вверх». */
+const KEYED = /(?:^|· |, )(?:[A-Z]{1,5}|Пробел|Shift|ЛКМ|ПКМ|WASD|W S|[0-9]) — |держ\S* E|мышь /;
+
 export function createGame({core, places, view, devices, settings, params}) {
   let work = null;
   const extras = {nav: null, home: null, region: null, tram: null};
@@ -502,8 +505,8 @@ export function createGame({core, places, view, devices, settings, params}) {
     }
     // News of a story, a voice on the radio: only where nothing else is written.
     const news = g.awaitClick || g.startOpen ? null : extras.region?.story.line?.(!a);
-    // A voice near by leaves the key of what the hands do in the second line.
-    if (news) { if (news.voice && (a || b)) { b = b || a; a = `${news.a} ${news.b}`; } else { a = news.a; b = news.b; } }
+    // A voice near by leaves the key of what the hands do in the second line, whichever of the two had it.
+    if (news) { if (news.voice && (a || b)) { b = !KEYED.test(b) && KEYED.test(a) ? `${a}${b ? ` · ${b}` : ''}` : b || a; a = `${news.a} ${news.b}`; } else { a = news.a; b = news.b; } }
     // When stuck on foot: one line toward the wristband (hints.mjs); a map
     // target: the arrow from the eyes (nav.mjs), on a free line.
     if (g.nudge && !g.seated) { if (!a) a = g.nudge; else if (!b || !rgp) b = g.nudge; } // never over the key of what the eyes are on

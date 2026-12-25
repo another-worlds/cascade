@@ -1,7 +1,7 @@
 // «Помощник на день» (ADR 0103): the mechanic in the yard teaches to mend. The
 // whole day, clean and with mistakes, is played by tools/route-helper.mjs.
 import {kneel, mend} from '../knee.mjs';
-import {begin, listen, step, word} from '../../tools/helper-kit.mjs';
+import {begin, listen, step, TURNS, word} from '../../tools/helper-kit.mjs';
 
 const look = ['apps/mvp/src/region/helper.mjs', 'apps/mvp/src/region/story.mjs', 'apps/mvp/src/region/diag', 'crates/cascade-core/src/mvp/region/helper.rs', 'crates/cascade-core/data/mvp-helper.json'];
 export default {
@@ -21,6 +21,7 @@ export default {
         ear.silent(x);
       },
     },
+    {id: 'helper-cab', name: 'Кейс из кабины вездехода ведёт дальше так же, как кейс механика', start: 'helper', look, play: (p) => TURNS.cab(p)},
     {
       id: 'helper-card', name: 'Карточку берут у механика и вкладывают в крышку кейса, расчёт приходит', start: 'helper_card', look,
       play(p) {

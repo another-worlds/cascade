@@ -750,7 +750,7 @@ impl World {
     }
 
     /// The next motion at a machine.
-    fn aid_hand(&mut self, id: &str, eye: V3, d: &CallDef) -> Res<Value> {
+    pub(super) fn aid_hand(&mut self, id: &str, eye: V3, d: &CallDef) -> Res<Value> {
         let i = self.repair_at(&json!({"id": id, "actor_pos": eye}))?;
         let r = self.region.forge.repairs[i].clone();
         if r.test.is_some() {

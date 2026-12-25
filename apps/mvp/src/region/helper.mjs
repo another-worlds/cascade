@@ -20,6 +20,8 @@ export function createHelper(R) {
     take: 'E — взяться за работу: две поломки, 120 кр', teach: 'E — спросить, что дальше', alone: 'E — спросить', card: 'E — взять карточку', lid: 'E — спросить про карточку', done: 'E — поздороваться',
   };
   return {
+    /** Asked before the hands: with a case in the hand one can talk to her too, and sees it. */
+    ahead: 1,
     /** She is a person to talk to before she is anything else, but a vehicle's door may be nearer. */
     step(dt) {
       aim = null;

@@ -1,7 +1,7 @@
 //! The whole day by the hands of a player: from the word with the mechanic to
 //! the card in the lid, with one mistake at each machine, and what she never
 //! says.
-use super::super::super::math::V3;
+
 use super::*;
 
 struct Day {
@@ -36,9 +36,7 @@ impl Day {
     /// Before a machine, with her case unfolded beside it.
     fn go_part(&mut self, part: &str) {
         let kit = self.w.region.helper.kit.clone();
-        if (self.w.thing(&kit).unwrap().module.unwrap())["open"] == true {
-            self.yes("diag_open", json!({"kit": kit, "on": false}));
-        }
+        self.w.diag_write(&kit, |m| m["open"] = json!(false));
         let def = self.w.fleet_def(self.car).unwrap().clone();
         let c = &self.w.region.fleet.cars[self.car];
         let (at, _) = (self.w.region.forge.data.nodes.desk(&c.kind, &def, part)).unwrap();
@@ -204,14 +202,14 @@ fn a_day_from_the_first_word_to_the_card_in_the_lid() {
     assert!(d.w.region.fleet.cars[d.car].locked);
     assert_eq!(d.case("cooler")["code"], "О-21");
     assert_eq!(d.case("battery")["code"], "Б-11");
-    assert!(d.said().is_empty());
+    // Who comes near is called once, and her case is nobody's bait.
+    assert_eq!(d.said(), vec![d.w.helper_line("call")]);
     let kit = d.w.region.helper.kit.clone();
-    assert!(d.w.thing(&kit).unwrap().owner.is_some());
+    assert!(d.w.thing(&kit).unwrap().owner.is_none());
 
     let r = d.yes("helper_talk", json!({}));
     assert_eq!(r["step"], "take");
     assert_eq!(d.step_id(), "first");
-    assert!(d.w.thing(&kit).unwrap().owner.is_none());
     assert_eq!(d.last(), d.words(0, "come"));
 
     // The first machine together: every find brings the next question.
@@ -241,13 +239,15 @@ fn a_day_from_the_first_word_to_the_card_in_the_lid() {
     // The second one alone: she says where, and then only answers the test.
     d.go_part("battery");
     assert_eq!(d.last(), d.words(1, "start"));
-    let n = d.said().len();
+    let ask = d.w.helper_line("ask");
+    let spoke = |d: &Day| d.said().iter().filter(|x| **x != ask).count();
+    let n = spoke(&d);
     let id = json!("v_helper/battery");
     d.yes("diag_answer", json!({"id": id, "answer": "dark"}));
     d.measure("battery", "a");
     d.measure("battery", "b");
     d.run(60.0);
-    assert_eq!(d.said().len(), n, "{:?}", d.last());
+    assert_eq!(spoke(&d), n, "{:?}", d.last());
     for nest in 0..3 {
         d.yes(
             "diag_fill",
@@ -353,5 +353,307 @@ fn the_day_waits_and_starts_anew() {
         let kits = d.w.region.person.things.iter();
         assert_eq!(kits.filter(|t| t.name == "Кейс механика").count(), 1);
         assert_eq!(d.w.econ.money_sum(), 0);
+    }
+}
+
+// ----- how a living player goes: not the straight way -----
+
+impl Day {
+    fn todo(&self) -> String {
+        self.w.helper_next().map(|x| x.0).unwrap_or_default()
+    }
+    fn mark(&self) -> String {
+        self.w.helper_stands(self.w.helper_task().unwrap())
+    }
+    /// She speaks to who stands so, soon, and the task says the same step.
+    fn hears(&mut self, mark: &str, within: f64) {
+        assert_eq!(self.mark(), mark, "{}", self.todo());
+        let k = self.w.helper_task().unwrap();
+        let kind = mark.split(':').next().unwrap();
+        let d = &self.w.region.helper.data;
+        let todo = self.w.helper_fill(k, d.todo.get(kind));
+        assert!(!todo.is_empty() && !todo.contains('{'), "{mark}: {todo}");
+        assert_eq!(self.todo(), todo);
+        let words = self.words(k, if mark == "alone" { "ask" } else { mark });
+        assert!(!words.contains('{'), "{words}");
+        let t = self.w.t;
+        while self.last() != words {
+            self.run(0.5);
+            assert!(
+                self.w.t - t < within,
+                "{mark}: silent, last «{}»",
+                self.last()
+            );
+        }
+    }
+    fn sit(&mut self) {
+        let c = &self.w.region.fleet.cars[self.car];
+        let (door, seat) = (
+            c.to_system([-1.6, 1.4, -0.1]),
+            c.to_system([-0.42, 1.42, -0.12]),
+        );
+        self.at(door);
+        self.yes("vehicle_enter", json!({"car": "v_helper", "seat": 0}));
+        self.eye = seat;
+        (self.w).set_person(&[seat[0], seat[1], seat[2], 2.0, 0.0, 0.0, 0.0]);
+        self.run(0.5);
+    }
+    fn out(&mut self) {
+        self.yes("vehicle_leave", json!({}));
+        let c = &self.w.region.fleet.cars[self.car];
+        let eye = c.to_system([-2.0, 1.4, 0.0]);
+        self.at(eye);
+    }
+    /// What the hand holds is put down at a point of the vehicle's metres.
+    fn lay(&mut self, at: [f64; 3], open: bool) {
+        let t = self.w.thing_in_hand().expect("a case in the hand");
+        let c = &self.w.region.fleet.cars[self.car];
+        let pos = self.w.surface_under(c.to_system(at), 0.4).pos;
+        self.w.thing_move(&t.id, TLoc::World { pos, yaw: 0.0 });
+        self.w.diag_write(&t.id, |m| m["open"] = json!(open));
+        self.run(0.5);
+    }
+}
+
+/// Alex, 25 December: he got into the vehicle, took the case out of its cab,
+/// and nothing happened. Every place where a case can be has its own words.
+#[test]
+fn the_case_out_of_the_cab_is_as_good_as_hers() {
+    let mut d = Day::new();
+    d.yes("helper_talk", json!({}));
+    d.hears("come", 12.0);
+    d.sit();
+    d.hears("cab", 12.0);
+    d.yes("cabin_take", json!({"car": "v_helper", "hold": "dock"}));
+    d.hears("cab_has", 12.0);
+    // Back into its place and out again: she follows.
+    d.yes("cabin_put", json!({"car": "v_helper", "hold": "dock"}));
+    d.run(25.0);
+    d.hears("cab", 12.0);
+    d.yes("cabin_take", json!({"car": "v_helper", "hold": "dock"}));
+    d.run(25.0);
+    d.hears("cab_has", 12.0);
+    d.out();
+    d.hears("carry", 12.0);
+    // Open in the middle of the yard, then folded beside the machine.
+    d.lay([-6.0, 0.4, -6.0], true);
+    d.hears("far", 12.0);
+    let kit = (d.w.region.person.things.iter())
+        .find(|t| {
+            t.kind == "diagkit" && t.id != d.w.region.helper.kit && t.name != "Кейс ремонтника"
+        })
+        .unwrap()
+        .id
+        .clone();
+    d.w.diag_write(&kit, |m| m["open"] = json!(false));
+    d.w.thing_move(&kit, TLoc::Hand);
+    d.lay([-1.7, 0.4, 0.2], false);
+    d.hears("folded", 12.0);
+    d.w.diag_write(&kit, |m| m["open"] = json!(true));
+    d.go_eye("cooler");
+    d.hears("kit", 12.0);
+    // Without the current nobody sees anything.
+    d.fix("cooler", "power", json!({"on": false}));
+    d.hears("dark", 12.0);
+    d.fix("cooler", "power", json!({"on": true}));
+    // The tape is no repair here.
+    d.yes(
+        "diag_answer",
+        json!({"id": "v_helper/cooler", "answer": "crawls"}),
+    );
+    d.hears("eye", 14.0);
+    // The case is folded half way and carried off: she sees it.
+    d.w.diag_write(&kit, |m| m["open"] = json!(false));
+    d.w.thing_move(&kit, TLoc::Hand);
+    d.run(25.0);
+    d.hears("carry", 12.0);
+    d.lay([-1.7, 0.4, 0.2], true);
+    d.mend("cooler");
+    assert_eq!(d.step_id(), "second");
+    // The first machine is done, the case stands at the wrong side now.
+    d.hears("far", 60.0);
+    d.w.diag_write(&kit, |m| m["open"] = json!(false));
+    d.w.thing_move(&kit, TLoc::Hand);
+    d.lay([1.7, 0.4, 0.2], true);
+    d.go_eye("battery");
+    d.hears("alone", 100.0);
+    d.mend("battery");
+    assert_eq!(d.step_id(), "card");
+}
+
+impl Day {
+    /// Before a machine, whatever stands there.
+    fn go_eye(&mut self, part: &str) {
+        let side = if part == "cooler" { -2.0 } else { 2.0 };
+        let c = &self.w.region.fleet.cars[self.car];
+        let eye = c.to_system([side, 1.4, 0.7]);
+        self.at(eye);
+    }
+    /// From where it is to the end, by hands that know what to do.
+    fn mend(&mut self, part: &str) {
+        self.go_eye(part);
+        let id = format!("v_helper/{part}");
+        let call = self.w.region.aid.data.call.clone();
+        for _ in 0..80 {
+            let at = self.w.repair_pos("v_helper", part).unwrap();
+            let kit = self
+                .w
+                .diag_desk(at)
+                .expect("a case at the machine")
+                .id
+                .clone();
+            let cause = if part == "cooler" {
+                "cooler/filter"
+            } else {
+                "battery/cell"
+            };
+            let nests = self.w.thing(&kit).unwrap().module.unwrap()["nests"].clone();
+            let new = self.case(part)["units"][cause.split('/').nth(1).unwrap()] == "new";
+            if !new && !nests.as_array().unwrap().contains(&json!(cause)) {
+                let nest = if part == "cooler" { 1 } else { 2 };
+                self.yes(
+                    "diag_fill",
+                    json!({"kit": kit, "machine": part, "nest": nest}),
+                );
+            }
+            let _ = self.w.aid_hand(&id, self.eye, &call);
+            self.run(1.0);
+            if self.w.region.fleet.cars[self.car].part(part) >= 60 {
+                self.run(1.0);
+                return;
+            }
+        }
+        panic!("{part} does not come to an end: {}", self.case(part));
+    }
+}
+
+/// A player who does whatever comes to his mind, a hundred things in a row.
+/// Never is there nothing to do and never a silence of two minutes, and from
+/// wherever he is the day can be brought to its end.
+#[test]
+fn from_every_turn_there_is_a_way_to_the_end() {
+    for seed in 1..=16u64 {
+        let mut d = Day::new();
+        let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        let mut dice = |n: u64| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x % n
+        };
+        let mut log: Vec<String> = Vec::new();
+        d.yes("helper_talk", json!({}));
+        let units = |p: &str| match p {
+            "cooler" => ["fuse", "filter", "sensor"],
+            _ => ["fuse", "contact", "cell"],
+        };
+        for _ in 0..90 {
+            if d.w.helper_task().is_none() {
+                break;
+            }
+            let part = ["cooler", "battery"][dice(2) as usize];
+            let id = json!(format!("v_helper/{part}"));
+            let unit = units(part)[dice(3) as usize];
+            let what = dice(17);
+            let inside = d.w.region.fleet.player.is_some();
+            log.push(format!("{what}:{part}/{unit}"));
+            match what {
+                0 if inside => d.out(),
+                0 => d.sit(),
+                1 => drop(d.act("cabin_take", json!({"car": "v_helper", "hold": "dock"}))),
+                2 => drop(d.act("cabin_put", json!({"car": "v_helper", "hold": "dock"}))),
+                _ if inside => {}
+                3 | 4 => d.go_eye(part),
+                5 | 6 if d.w.thing_in_hand().is_some_and(|t| t.kind == "diagkit") => {
+                    let side = if part == "cooler" { -1.7 } else { 1.7 };
+                    let far = dice(4) == 0;
+                    d.lay([if far { side * 4.0 } else { side }, 0.4, 0.2], dice(3) > 0);
+                }
+                5 | 6 => {
+                    // Some case that lies about, folded and taken.
+                    let lies =
+                        |t: &&Thing| t.kind == "diagkit" && matches!(t.loc, TLoc::World { .. });
+                    let kit = (d.w.region.person.things.iter())
+                        .find(lies)
+                        .map(|t| t.id.clone());
+                    if let Some(kit) = kit.filter(|_| d.w.thing_in_hand().is_none()) {
+                        d.w.diag_write(&kit, |m| m["open"] = json!(false));
+                        d.w.thing_move(&kit, TLoc::Hand);
+                    }
+                }
+                7 => {
+                    let words = &d.w.region.diag.data.codes[part].ask.answers;
+                    let a = words[dice(3) as usize].id.clone();
+                    drop(d.act("diag_answer", json!({"id": id, "answer": a})));
+                }
+                8 => drop(d.act("forge_repair_measure", json!({"id": id, "at": "a"}))),
+                9 => drop(d.act("forge_repair_measure", json!({"id": id, "at": "b"}))),
+                10 => drop(d.act("forge_repair_step", json!({"id": id}))),
+                11 => drop(d.act("forge_repair_step", json!({"id": id, "back": true}))),
+                12 => {
+                    let on = dice(2) == 0;
+                    drop(d.act("forge_repair_power", json!({"id": id, "on": on})));
+                }
+                13 => drop(d.act("forge_repair_pull", json!({"id": id, "unit": unit}))),
+                14 => {
+                    let how = ["old", "new"][dice(2) as usize];
+                    let a = json!({"id": id, "unit": unit, "how": how});
+                    drop(d.act("forge_repair_put", a));
+                }
+                15 => drop(d.act("forge_repair_patch", json!({"id": id}))),
+                _ => d.run(12.0),
+            }
+            assert!(!d.todo().is_empty(), "{seed}: {log:?}");
+            assert!(!d.todo().contains('{'), "{seed}: {}", d.todo());
+        }
+        // Whoever stands there for long hears a word, whatever he has done.
+        if d.w.helper_task().is_some() {
+            let n = d.said().len();
+            d.run(130.0);
+            assert!(
+                d.said().len() > n,
+                "{seed}: silent at {}: {log:?}",
+                d.mark()
+            );
+        }
+        if d.w.region.fleet.player.is_some() {
+            d.out();
+        }
+        if let Some(t) = d.w.thing_in_hand() {
+            let pos = d.w.surface_under(d.eye, 0.3).pos;
+            d.w.thing_move(&t.id, TLoc::World { pos, yaw: 0.0 });
+        }
+        let have = d.w.econ.accounts["player"];
+        d.w.econ.accounts.insert("player".into(), have.max(80));
+        for part in ["cooler", "battery"] {
+            if d.w.region.fleet.cars[d.car].part(part) < 60 {
+                d.go_part(part);
+                d.mend(part);
+            }
+        }
+        assert_eq!(d.step_id(), "card", "{seed}: {log:?}");
+        d.go_her();
+        d.yes("helper_talk", json!({}));
+        assert_eq!(d.step_id(), "lid", "{seed}");
+        assert!(d.todo().contains("кейс механика"));
+    }
+}
+
+/// Nothing of the data is missing: each mark has words and a task.
+#[test]
+fn every_mark_has_words_and_a_task() {
+    let w = World::new(1);
+    let d = &w.region.helper.data;
+    let marks = "come cab cab_has carry folded far dark tape kit eye_wrong eye a b guess wrong right shut test";
+    for id in marks.split(' ') {
+        assert!(!w.helper_words(0, id).is_empty(), "{id}");
+        assert!(!w.helper_words(0, id).contains('{'), "{id}");
+        assert!(d.todo.contains_key(id), "{id}");
+    }
+    for id in ["miss", "alone", "card", "lid"] {
+        assert!(d.todo.contains_key(id), "{id}");
+    }
+    for x in d.todo.values().chain(d.lines.values()) {
+        assert!(x.chars().count() <= 125, "{x}");
     }
 }
