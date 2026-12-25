@@ -1,0 +1,9 @@
+{
+  "about": "Numbers of the network of schemes (docs/design/city-update/net.md). `why`: where a number comes from; [догадка] is ours, Alex has not looked.",
+  "drawing": "d292a29b",
+  "wind": {"to": 0.401, "speed": 6, "rose": [[0, 0.4], [25, 0.14], [-25, 0.14], [60, 0.08], [-60, 0.08], [100, 0.04], [-100, 0.04], [140, 0.03], [-140, 0.03], [180, 0.02]], "why": "the way the game carries steam, rules.mjs of the drawing: [0.92, 0.39]; the rose round it is ours [догадка]"},
+  "dust": {"stack": 120, "ways": [0, 0.25, 0.5, 1, 2, 4], "why": "dust leaves at 120 m, from the roofs and the yards of the heavy works [догадка]"},
+  "centres": {"near": 520, "want": 0.12, "lunch": 0.06, "alpha": 1.12, "beta": 0.16, "years": 60, "speed": 0.25, "luck": 0.25, "first": 300, "port": 4, "core": 1700, "seconds": 5, "why": "Harris and Wilson 1978. want: jobs of trade and offices a resident asks for (trade and desks of the drawing, 80 thousand of 671 thousand people); the first stalls were at the port [догадка]"},
+  "relief": {"steps": [{"at": 900, "wide": 170, "rise": 70}, {"at": 2300, "wide": 260, "rise": 130}, {"at": 4300, "wide": 420, "rise": 190}], "side": {"north": 1, "south": 0.4, "wedge": 0.25}, "wave": 1900, "bend": 330, "why": "steps beside a rift, one side higher [догадка до ПВ-068]"},
+  "cascade": {"half": 930, "long": 1150, "quiet": 700, "deck": 900, "drop": 150, "centre": [-500, 250, 2400, 2300], "centreHigh": 500, "eye": [-160, 0], "whyCentre": "the south by the port is the business centre of the variant Alex took as the base, and he asked for another place for «Каскад»", "weights": {"haul": 1, "stores": 0.7, "noise": 1, "work": 0.8, "slope": 0.7, "look": 1, "ship": 0.4, "beam": 0.7}, "why": "half of the body, silence round homes, the height of the decks [догадка]"}
+}
