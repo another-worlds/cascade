@@ -14,9 +14,10 @@ export const LEVELS = [
   {id: 'throat', z: -880, name: 'Горло', out: [62, 62], back: [10, 10], what: 'решётки забирают тёплый воздух, водяные колёса крутят винты', who: 'смотритель решёток', light: [1, .5, .26]},
   {id: 'old', z: -1110, name: 'Старый город', out: [30, 34], back: [88, 88], what: 'дома-капсулы первых жителей, стоят друг на друге', who: 'старожилы', light: [1, .78, .5]},
   {id: 'lake', z: FLOOR, name: 'Озеро', out: [40, 40], back: [88, 88], what: 'набережная, Первый, винты, холодная вода', who: 'лодочница', light: [.62, .95, 1]}];
-const S = sections()[2];          // one section of the lower town, 2 km
-export const TOWN = {people: S.people, mw: S.mw, drink: S.drink, belly: S.belly};
-export const FANS = {n: 4, d: 110, v: 1.5, at: [[84, 1240], [216, 1240], [84, 2420], [216, 2420]], pa: 60, eff: .65};          // two pairs, one at each end of the ship; m/s of the air through them; the pull they need [guess]
+export const WALLS = [-600, 3330];          // the shields that close the chasm at both ends; the gates in them stand open
+const S = sections().slice(2, 2 + Math.round((WALLS[1] - WALLS[0]) / 1000 / VOLUME.km)), sum = (k) => S.reduce((a, q) => a + q[k], 0);          // two sections of the lower town, 2 km each, share one chasm
+export const TOWN = {sections: S.length, people: sum('people'), mw: sum('mw'), drink: sum('drink')};
+export const FANS = {n: 4, d: 110, v: 2, at: [[84, 1240], [216, 1240], [84, 2420], [216, 2420]], pa: 80, eff: .65};          // two pairs, one at each end of the ship; m/s of the air through them; the pull they need [guess]
 export const LAKE = {x: [-64, 364], y: [900, 2760], deep: 6};
 export const SHIP = {name: 'Первый', long: 620, wide: 92, high: 74, x: 150, y: 1830, room: .5, each: 16};          // lies on its cradle along the chasm; the share of the inside that is free, m3 for one in the shelter
 export const WATER = {steps: LEVELS.length - 1, eff: .85};
@@ -40,8 +41,18 @@ export const DUCT = {r: 15.2, way: [[30, 150, -924], [14, 142, -1030], [-10, 118
 export const COLUMNS = [{name: 'К8', x: 268, y: 1708, w: 65, d: 96}, {name: 'опора 5', x: 284, y: 1848, w: 87, d: 83}];          // two houses of the accepted frame stood in the gap: they now rise from the lake; the size is at the water
 export const GANG = {left: [1680, 1782, 1884, 2035], right: [1780, 1920, 2035], wide: 8.4};          // y of the gangways from the quays to the First; the right bank goes round the two columns
 export const LIFT = {v: 10, a: 1, stop: 25, r: 5.2, out: 72};          // m/s, m/s2, s at a level, radius of the tube, metres out of the wall [guess]
+// how four people get where they work or rest: legs of [what, metres, m/s] or [what, seconds]; places are the ones above, so a moved lift or gangway changes the time
+export const WAYS = (() => {
+  const ride = (m) => m / LIFT.v + LIFT.v / LIFT.a + LIFT.stop, walk = (s, m) => [s, m, 1.2], bank = Math.abs(SHIP.x - 66 - (LIP.x[0] + 40)), hull = 82, L1 = LIFTS[0][1], G = GANG.left, off = 20;
+  const list = [
+    {who: 'семья с кромки', why: 'поесть на улице «Первого»', legs: [['лифт с кромки до воды', ride(-FLOOR)], walk('по набережной до сходен 1', Math.abs(G[0] - L1) + off), walk('по сходням', bank), ['подъёмник на спину корабля', hull / 3 + 15]]},
+    {who: 'лодочница', why: 'перевозит с берега на берег вокруг носа', legs: [['посадка 22 человек', 60], ['лодкой вокруг носа', LIP.x[1] - LIP.x[0] - 80 + 2 * (G[0] - (SHIP.y - SHIP.long / 2 - 30)), 2.5], ['высадка', 40]]},
+    {who: 'смотритель винта', why: 'раз в вахту проходит к оси и слушает подшипник', legs: [walk('с набережной до обода', 30), walk('по мостику над лопастями до оси', FANS.d / 2)]},
+    {who: 'жилец старого города', why: 'по тревоге в убежище', legs: [['лестницей в ребре вниз', LEVELS[5].z - LEVELS[6].z, alarm.on.down], walk('по набережной, самый далёкий', alarm.far), walk('по сходням', bank)]}];
+  return list.map((w) => ({...w, min: w.legs.reduce((a, l) => a + (l.length > 2 ? l[1] / l[2] : l[1]), 0) / 60}));
+})();
 if (typeof process !== 'undefined' && process.argv?.[1]?.endsWith('chasm.mjs')) {
-  const o = {HULL, LIP, FLOOR, BELLY, DEPTH, LEVELS, TOWN, FANS, LAKE, SHIP, WATER, heat, shelter, BRIDGES, LIFTS, CASCADE, COLUMNS, GANG, LIFT, DUCT, RIBS, alarm, all: VOLUME.inside};
+  const o = {HULL, LIP, FLOOR, BELLY, WALLS, DEPTH, LEVELS, TOWN, FANS, LAKE, SHIP, WATER, heat, shelter, BRIDGES, LIFTS, CASCADE, COLUMNS, GANG, LIFT, DUCT, RIBS, alarm, WAYS, all: VOLUME.inside};
   if (process.argv[2]) (await import('node:fs')).writeFileSync(process.argv[2], JSON.stringify(o));
-  else console.log(JSON.stringify({BELLY, DEPTH, TOWN, heat, shelter}, null, 1));
+  else console.log(JSON.stringify({BELLY, DEPTH, TOWN, heat, shelter, WAYS: WAYS.map((w) => `${w.who}: ${w.min.toFixed(1)} мин`)}, null, 1));
 }

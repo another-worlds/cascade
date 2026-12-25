@@ -6,6 +6,7 @@ ok(`глубина от вагона ${Q.DEPTH.now} м вместо ${Q.DEPTH.wa
 ok(`под дном до внешней обшивки ${Q.BELLY} м, нужно не меньше 300 (плиты, насосы, щит)`, Q.BELLY >= 300);
 ok(`уровней ${L.length}, шаг ${L.slice(1).map((q, i) => L[i].z - q.z).join(', ')} м; у каждого своё дело и свой человек`, new Set(L.map((q) => q.what)).size === L.length && new Set(L.map((q) => q.who)).size === L.length);
 // ---- heat
+ok(`между щитами ${n((Q.WALLS[1] - Q.WALLS[0]) / 1000, 2)} км, это ${Q.TOWN.sections} секции по 2 км; людей ${n(Q.TOWN.people / 1000)} тысяч, тепла ${n(Q.TOWN.mw)} МВт`, Math.abs((Q.WALLS[1] - Q.WALLS[0]) / 2000 - Q.TOWN.sections) < .1);
 ok(`воздух уносит ${n(H.air)} МВт и греется на ${n(H.dT, 1)} °, порог 6`, H.dT < 6);
 ok(`колёса дают ${n(H.wheels, 1)} МВт, винтам нужно ${n(H.pull, 1)}`, H.wheels > H.pull);
 ok(`плиты встали: озеро ${n(H.lake / 1e6, 1)} млн т за сутки теплеет на ${n(H.warm, 1)} °, порог 5`, H.warm < 5);
@@ -25,6 +26,7 @@ for (const [e, y] of Q.CASCADE) { const m = Math.min(...Q.BRIDGES.map((b) => Mat
 for (const b of Q.BRIDGES) ok(`мост y ${b.y} на ${b.z}: ${b.z > -100 ? 'с кромки' : 'с уровня ' + (L.find((q) => q.z === b.z)?.name ?? '—')}`, b.z > -100 || L.some((q) => q.z === b.z));
 // ---- the way of a person
 { const t = (m) => m / Q.LIFT.v + Q.LIFT.v / Q.LIFT.a, down = t(-Q.FLOOR), stops = L.slice(1).reduce((a, q, i) => a + t(L[i].z - q.z), 0) + (L.length - 2) * Q.LIFT.stop, walk = Math.max(...[...Array(35)].map((_, i) => Math.min(...Q.LIFTS.map((q) => Math.abs(q[1] - i * 100))))); ok(`с кромки до озера: ${n(down / 60, 1)} мин без остановок, ${n(stops / 60, 1)} со всеми; порог 8`, stops / 60 <= 8); ok(`от любого места кромки до лифта вдоль стены не дальше ${n(walk)} м (мосты есть), порог 700`, walk <= 700); }
-ok(`убежище «Первого»: ${n(Q.shelter / 1000)} тысяч, это ${n(Q.shelter / Q.TOWN.people * 100)} % секции; остальных держат отсеки домов`, Q.shelter / Q.TOWN.people > .2);
+ok(`убежище «Первого»: ${n(Q.shelter / 1000)} тысяч, это ${n(Q.shelter / Q.TOWN.people * 100)} % двух секций; остальных держат отсеки домов`, Q.shelter / Q.TOWN.people > .1);
+for (const w of Q.WAYS) ok(`${w.who}, ${w.why}: ${n(w.min, 1)} мин (${w.legs.map((l) => l[0] + (l.length > 2 ? ' ' + n(l[1]) + ' м' : '')).join(' → ')})`, w.min < 40);
 { const A = Q.alarm; ok(`тревога: лестницами в рёбрах и по семи сходням убежище полно за ${n(A.stairs)} мин, порог 60; одними лифтами вышло бы ${n(A.byLift, 1)} ч`, A.stairs <= 60); ok(`сходен ${Q.GANG.left.length + Q.GANG.right.length}, столько и в расчёте тревоги`, Q.GANG.left.length + Q.GANG.right.length === 7); }
 console.log(bad ? `НЕ СХОДИТСЯ: ${bad}` : 'всё сходится'); process.exitCode = bad ? 1 : 0;
