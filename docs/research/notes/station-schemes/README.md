@@ -10,8 +10,12 @@ guess; the model only answers whether the places are enough for that demand.
 | [stations.json](stations.json) | every input: ships and people per day, stays, sizes, and the criteria |
 | [stations.mjs](stations.mjs) | the check: `node stations.mjs` prints what holds, what the grey models got wrong and what the plan breaks; exit code 1 when the plan breaks its own criteria; `json` gives the results for the drawings |
 | [run.mjs](run.mjs) | the docks for small ships, event by event: `node run.mjs`, `size`, `slow` |
-| [services.json](services.json), [services.mjs](services.mjs) | 27 services of the narrow form: what each takes and gives, where, when, with whom; the check closes 13 balances, the people and the trains |
-| [traffic.mjs](traffic.mjs) | a day of ships, one by one, with ways, gates in the hull and two arches: `node traffic.mjs` checks distances, `json` gives the drawings one moment, 18:05 |
+| [services.json](services.json), [services.mjs](services.mjs) | 30 services of the narrow form: what each takes and gives, where, when, with whom; the check closes 13 balances, the people and the trains |
+| [system.json](system.json), [system.mjs](system.mjs) | the plan of 25 December, 13:10: ten belts, sixteen pieces of wall, 19 joints with barriers, 17 flows. `node system.mjs` breaks one channel of every joint in turn and says whether the queue still fits its limit |
+| [flow.mjs](flow.mjs) | the live model behind it, minute by minute, with no imports |
+| [shape.mjs](shape.mjs) | where houses, wells, bridges and balls stand; the page and the 3D model read the same shape |
+| [traffic.mjs](traffic.mjs) | a day of ships, one by one, with ways, gates and seven rings: `node traffic.mjs` checks distances, `json` gives one moment, 18:05, `day` gives the whole day for the page |
+| [pult.src.html](pult.src.html), [pult.mjs](pult.mjs) | the page of the dispatcher: `node pult.mjs` builds [pult.html](../../../design/main-station/pult.html) |
 | [posts.json](posts.json), [posts.mjs](posts.mjs) | a terminal, a berth of a giant, a quarter and five people at 18:05, checked against the two files above |
 
 The engine of `run.mjs` is the city's, from `docs/research/notes/city-hangars/run.mjs`
