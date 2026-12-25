@@ -55,6 +55,7 @@ export function cached(key, make) {
 
 /** Shared uniforms: the dusk factor lights windows, the blink drives nav lights. */
 export const placeUniforms = {
+  uHot: {value: new THREE.Vector2(1, 1)}, // how hot the two furnaces of «Горн» are (region/trouble.mjs)
   uDusk: {value: 0.55},
   uTime: {value: 0},
 };

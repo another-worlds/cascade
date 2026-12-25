@@ -14,6 +14,7 @@ import {Look, register} from './pieces.mjs';
 import './parts.mjs';
 import './machines.mjs';
 import './sever.mjs';
+import './trouble.mjs';
 import './walls.mjs';
 import './halls.mjs';
 import {LOOKS2, buildLook2} from './look2.mjs';

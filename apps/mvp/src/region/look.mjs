@@ -53,7 +53,7 @@ vAlb = aCol.rgb * aCol.rgb; vLit = vec4(aLit.rgb * aLit.rgb * ${BMAX.toFixed(1)}
 vPm = vec4(aMat.rg, floor(aMat.b * 255.0 + 0.5), floor(aMat.a * 255.0 + 0.5)); vIn = aCol.a; vM = aUv;`;
 const FRAG_HEAD = /* glsl */`
 varying vec3 vAlb; varying vec4 vLit; varying vec4 vPm; varying vec2 vM; varying float vIn;
-uniform float uTime;
+uniform float uTime; uniform vec2 uHot;
 float rgH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float rgN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rgH(i), rgH(i + vec2(1, 0)), f.x), mix(rgH(i + vec2(0, 1)), rgH(i + vec2(1, 1)), f.x), f.y); }
 // How much of a pixel f wide a line w wide covers whose middle is d away.
@@ -143,6 +143,8 @@ const FRAG_MADE = /* glsl */`
       // Hot metal: slow light running through it.
       float n = rgN(vM * 1.6 - vec2(uTime * (pq == 1 ? 0.8 : 0.12), uTime * 0.07)) * 0.6 + rgN(vM * 4.3 + uTime * 0.21) * 0.4;
       rgGlow *= 0.62 + 0.76 * n; c *= mix(vec3(1.0, 0.62, 0.35), vec3(1.0), smoothstep(0.35, 0.75, n));
+      // A furnace that stands goes dark (trouble.mjs): 2 and 3 are the two of «Горн», the rest goes with the hotter one.
+      float hk = pq == 2 ? uHot.x : pq == 3 ? uHot.y : max(uHot.x, uHot.y); rgGlow *= hk; c *= mix(vec3(0.10, 0.085, 0.08), vec3(1.0, 0.55 + 0.45 * hk, 0.4 + 0.6 * hk), smoothstep(0.0, 0.35, hk));
     } else if (pt == 13) {
       float P = pq == 1 ? 0.22 : 0.09, g = fract(vM.y / P), k = 1.0 - smoothstep(0.2, 0.55, f.y / P);
       c *= mix(0.55, mix(0.16, 1.1, smoothstep(0.2, 0.75, g)), k); rgTilt.y -= 0.35 * k;
@@ -225,7 +227,7 @@ export function placeMaterial(kind = 'solid', atlas = null) {
     if (kind === 'shade') Object.assign(m, {transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1});
     if (kind === 'two') m.side = THREE.DoubleSide;
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = placeUniforms.uTime; Object.assign(sh.uniforms, DARK);
+      sh.uniforms.uTime = placeUniforms.uTime; sh.uniforms.uHot = placeUniforms.uHot; Object.assign(sh.uniforms, DARK);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + VERT_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>' + VERT_BODY);
       if (atlas) sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', 'vMapUv = aUv;');
       // The lamps of the pool light people and things; here their light is baked, so they must not add to it.
