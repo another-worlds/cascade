@@ -1300,7 +1300,7 @@ if VIEW in ('stages', 'plan'):
              'window': (X0 - .4, Y0 - .55, LIFT + 1.6), 'pointer': (9.45, 61.3, 2.0), 'collar': (X0 - 1.6, 61.8, 2.6), 'stump': (10.9, 71.6, .5), 'thread': (-(MAST_AT - .85), 44, .1), 'roof': (X0, 57, 4.6), 'crates': (16, 42.1, 1.2), 'stock': (10.1, 45.6, .6)}
     if VIEW == 'plan':
         y = lambda q: 34.5 - q     # along the train, from the middle of the head
-        marks = {'cab': (-3.45, y(3.6), 2.6), 'plates': (-3.5, y(.92), 2.15), 'battery': (-3.58, y(-1.70), 1.97), 'fins': (-3.75, y(-2.7), 3.75), 'mast': (-2.29, y(.62), 4.28), 'shoe': (-3.85, y(-2.65), .8), 'neck': (-2.6, y(-11.4), 1.0),
+        marks = {'cab': (-3.45, y(3.6), 2.6), 'plates': (-3.5, y(.92), 2.15), 'battery': (-3.58, y(-1.70), 1.97), 'fins': (-3.21, y(-1.9), 2.88), 'mast': (-2.29, y(.62), 4.28), 'shoe': (-3.85, y(-2.65), .8), 'neck': (-2.6, y(-11.4), 1.0),
                  'thread': (-3.57, y(-10.9), 1.45), 'spine': (-2.6, y(-7.8), 3.45), 'pod': (-3.45, y(-14.7), 2.3), 'bay': (-2.8, y(-17.1), 1.5), 'torn': (-3.45, y(-21.6), 2.3), 'lamps': (-3.0, y(-31.4), 1.0)}
     json.dump({k: [round(v, 4) for v in world_to_camera_view(sc, co, Vector(p))[:2]] for k, p in marks.items()}, open(os.path.join(OUT, 'marks.json' if VIEW == 'stages' else 'marks-plan.json'), 'w'))
 print('SHOT', VIEW, sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'))

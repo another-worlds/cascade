@@ -373,7 +373,7 @@ def back(F, main, second):
 
 
 def engine(F, main, second):
-    """The block under the spine: the bays of the standard in its sides, two blades that throw its heat at the sky."""
+    """The block under the spine: the bays of the standard in its sides, flat plates on its roof that throw its heat at the sky."""
     stage(3)
     y0, y1 = -3.30, -.10
     P = [(-.78, 1.32), (.78, 1.32), (1.06, 1.58), (1.06, 2.36), (.74, 2.74), (-.74, 2.74), (-1.06, 2.36), (-1.06, 1.58)]
@@ -392,37 +392,28 @@ def engine(F, main, second):
     for s in (-1, 1):
         for i in range(3):
             shell(F @ wall((s * .90, -2.76 + i * 1.06, 2.55), (s * math.cos(k), 0, math.sin(k))), cut(.96, .42, (.04, .04, .13, .13)), .045, main if i != 1 else 'ochre', .014)
-    for s in (-1, 1):        # lifting eyes, a pipe to each blade, the red loop that kills the current
-        for y in (-2.9, -.5):
+    for s in (-1, 1):        # lifting eyes, pipes to the plates on the roof, the red loop that kills the current
+        for y in (-3.24, -.17):
             fit.lug(F @ move(s * .62, y, 2.75))
         for k in range(2):
-            hose('steel' if k else 'hv', [(s * .30, -.45 - k * .16, 2.74), (s * .34, -.70 - k * .16, 2.88), (s * .46, -1.0 - k * .10, 2.92), (s * .52, -1.25, 2.90)], .026, F)
+            hose('steel' if k else 'hv', [(s * (.44 + k * .10), -.12, 2.52), (s * (.46 + k * .10), -.08, 2.70), (s * (.52 + k * .10), -.16, 2.81), (s * (.58 + k * .10), -.34, 2.83)], .026, F)
         X_ = F @ wall((s * 1.065, -.155, 2.06), (s, 0, 0))
         fit.pull_loop(X_ @ move(0, .04, .0), .085)
         K.mark('dead', F @ wall((s * .99, -.64, 2.455), (s * .77, 0, .64)) @ move(.0, .0, .062), .30)
         K.mark('hot', F @ wall((s * .99, -2.76, 2.455), (s * .77, 0, .64)) @ move(.0, .0, .062), .26)
-    # The blades, swept back and out; their roots glow.
+    # Flat plates on the roof beside the spine: they look only at the sky, their hot end glows in the slits.
     for s in (-1, 1):
-        B = F @ move(s * .50, -1.55, 2.86) @ spin(s * .78, 'Y') @ wall((0, 0, 0), (s, 0, 0))
-        P = [(.95, 0), (-.75, 0), (-1.55, 1.30), (-1.62, 1.72), (-1.05, 1.80), (.35, .62)]      # y, height
-        P = [(y * s, z) for y, z in P]
-        prism('bronze2', P if s > 0 else P[::-1], -.032, .032, B)
-        prism('dark', [(y * s, z) for y, z in ((1.05, -.10), (-.85, -.10), (-.80, .10), (.95, .10))], -.07, .07, B)
-        for q in (-1, 1):
-            K.mark('hot_tape', B @ move(s * .06, .13, q * .034) @ (Matrix.Identity(4) if q > 0 else spin(math.pi, 'Y')), 1.55, .055)
-            K.mark('nostep', B @ move(-s * .75, .95, q * .034) @ (Matrix.Identity(4) if q > 0 else spin(math.pi, 'Y')), .16)
-        for j in range(6):
-            z = .20 + j * .24
-            xs = []
-            for a, b in zip(P, P[1:] + P[:1]):
-                if (a[1] - z) * (b[1] - z) < 0:
-                    xs.append(a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]))
-            if len(xs) == 2:
-                x0, x1 = min(xs) + .10, max(xs) - .10
-                for w in (-.040, .032):
-                    slab('dark', x0, x1, z - .016, z + .016, w, w + .008, B, .002)
-                    if j < 2:
-                        slab('ember', x0 + .05, x1 - .05, z + .050, z + .062, w + (.001 if w < 0 else .002), w + (.005 if w < 0 else .007), B, 0)
+        G = F @ move(s * .74, -1.73, 2.82) @ spin(s * .05, 'Y')
+        shell(G, cut(.60, 2.86, .12), .050, 'bronze2', .014)
+        for i in range(13):
+            y = -1.26 + i * .205
+            slab('dark', -.245, .245, y - .062, y + .062, .046, .060, G, .004)
+            if i > 6:
+                slab('ember', -.235, .235, y + .084, y + .096, .050, .0545, G, 0)
+        for y in (-1.30, 0, 1.30):
+            tube('slate', (s * .74, -1.73 + y, 2.70), (s * .74, -1.73 + y, 2.81), .035, F, 8)
+        K.mark('hot_tape', F @ wall((s * 1.044, -1.73, 2.815), (s, 0, 0)), 2.56, .050)
+        K.mark('nostep', G @ move(0, 1.335, .052) @ spin(-s * math.pi / 2), .11)
 
 
 def neck(F):

@@ -32,7 +32,7 @@ TRAIN = (
     ('lamps', 3, 60, 70, 'огни и разъём', 'сюда цепляют ещё одно звено'),
     ('torn', 4, 640, 60, 'чужой барабан, рваный', 'взяли из военного состава вместо сгоревшего'),
     ('spine', 3, 1080, 330, 'хребет', 'на нём висит всё, по нему идёт ток'),
-    ('fins', 3, 1240, 470, 'плавники', 'светятся: тепло уходит в небо'),
+    ('fins', 3, 1240, 470, 'радиаторы', 'плоские, тепло уходит в небо'),
     ('mast', 3, 1560, 560, 'глаза', 'три камеры над дорогой'),
     ('cab', 3, 1540, 985, 'гондола', 'двое, стекло до самой земли'),
     ('plates', 4, 1090, 1000, 'щиты на шее', 'после налётов на Рудном спуске'),
@@ -89,6 +89,6 @@ def write(picture, marks, calls, out, own=None):
 
 write('post-stages.jpg', 'marks.json', POST, 'post-stages-named.jpg', {'stock': [.634, .337]})   # the reel, the only one of the heap that the truck leaves in sight
 if os.path.exists(os.path.join(OUT, 'post-plan.jpg')):
-    write('post-plan.jpg', 'marks-plan.json', TRAIN, 'post-plan-named.jpg', {'fins': [.753, .42]})      # the blade that is seen whole
+    write('post-plan.jpg', 'marks-plan.json', TRAIN, 'post-plan-named.jpg')
 if os.path.exists(os.path.join(OUT, 'study-cut.jpg')):
     write('study-cut.jpg', 'marks-cut.json', CUT, 'haul-cut-named.jpg')

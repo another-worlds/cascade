@@ -2,7 +2,8 @@
 
 Status: second draft by Claude (the art session), 2026-12-25, to Alex's words of the same day. He saw the drawing of the first one («Это уже
 неплохо выглядит, но не хватает для стандарта») and asked for marks, working screens and an X-ray of the modules: they are in
-[marks.md](marks.md). Nothing in the game follows from it before his word. It is a variant of [the ore train](train.md), part of
+[marks.md](marks.md). After the second one he asked for one thing, «Убери, пожалуйста, крылья у него наверху»: they are gone, flat
+plates on the roof do their work. Nothing in the game follows from it before his word. It is a variant of [the ore train](train.md), part of
 [the Moon by its demand](README.md).
 
 ---
@@ -30,6 +31,7 @@ Status: second draft by Claude (the art session), 2026-12-25, to Alex's words of
 | **между кабиной и двигателем** | лаз со шлангами | жилая секция: верхняя половина барабана, те же обручи и тот же хребет |
 | **длина головы** | 7,9 м | 9,9 м, передняя тележка на 1,5 м дальше |
 | **дверь** | прямо в кабину | в шлюз, под ней откидная лестница |
+| **крыша** | плоские радиаторы по бокам хребта | те же |
 | **ширина** | 2,8 м | 2,8 м, дорогу не расширять |
 | **весь состав с четырьмя звеньями** | 36 м | 38 м, в карман на 40 м входит [счёт] |
 
