@@ -1,9 +1,9 @@
 #!/bin/sh
 # Puts every assignment together: the body, the common parts, the names. sh build.sh
 cd "$(dirname "$0")" || exit 1
-one() { # file, part of the computer, look or -
-  id=$(sed -n '1s/^# ТЗ \([^ .]*\).*/\1/p' "parts/$1.body.md")
-  { cat "parts/$1.body.md"; [ "$3" = look ] && cat parts/look.md; cat parts/rules.md "parts/$2.md"; } | sed -e "s/@ID@/$id/g" -e "s/@FILE@/$1.md/g" > "${OUT:-drafts}/$1.md"
+one() { # file, computer, the common parts in between
+  f=$1; pc=$2; shift 2; id=$(sed -n '1s/^# ТЗ \([^ .]*\).*/\1/p' "parts/$f.body.md")
+  { cat "parts/$f.body.md"; for p in "$@"; do cat "parts/$p.md"; done; cat parts/rules.md "parts/$pc.md"; } | sed -e "s/@ID@/$id/g" -e "s/@FILE@/$f.md/g" > "${OUT:-drafts}/$f.md"
 }
-one gameplay pc1 -; one art pc1 look; one city pc2-paper -; one station pc2-paper -; one world pc2-paper -; one schemes pc2-paper -
-one build-ready pc2 -; one build-hangars pc2 -; one build-sever pc2 look; one build-pereval pc2 look; one build-rudny pc2 look
+one gameplay pc1; one art pc1 thing look; one city pc2-paper thing; one station pc2-paper thing look; one world pc2-paper; one schemes pc2-paper thing signals
+one build-ready pc2 thing; one build-hangars pc2 signals; one build-sever pc2 thing look; one build-pereval pc2 thing look signals; one build-rudny pc2 thing look
