@@ -19,6 +19,8 @@ guess; the model only answers whether the places are enough for that demand.
 | [nets.mjs](nets.mjs), [netcheck.mjs](netcheck.mjs) | the approved volume and what follows from it: six kinds of pipes, fuelling points, five classes of machines and their roads, trains, thirty sections. `node netcheck.mjs` tears every pipe in turn, takes one arm, one row and one track away, and lists where the count and the approved volume disagree |
 | [rush.mjs](rush.mjs) | the busiest and the quietest hour, found by the count, and who stands where in each |
 | [nets-sheets.mjs](nets-sheets.mjs) | draws the four sheets of [nets.md](../../../design/main-station/nets.md) |
+| [marks.mjs](marks.mjs), [markcheck.mjs](markcheck.mjs), [gates.json](gates.json) | 45 kinds of marks on three levels, with who reads each and what they do then; the check asks whether the part exists, whether the letters can be read and whether the addresses are those of the traffic |
+| [marks-sheets.mjs](marks-sheets.mjs), [sheet.mjs](sheet.mjs) | draws the two sheets of [marks.md](../../../design/main-station/marks.md); the pen is shared with the sheets of the pipes |
 | [posts.json](posts.json), [posts.mjs](posts.mjs) | a terminal, a berth of a giant, a quarter and five people at 18:05, checked against the two files above |
 
 The engine of `run.mjs` is the city's, from `docs/research/notes/city-hangars/run.mjs`

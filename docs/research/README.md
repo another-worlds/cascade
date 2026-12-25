@@ -52,6 +52,8 @@ tech (техника), process (процесс).
 
 | ID | Document | What it answers | Domain |
 | --- | --- | --- | --- |
+| ПВ-085 | [2026-12-25-port-fluids-machines-rush.md](2026-12-25-port-fluids-machines-rush.md) | Pipes, fuelling, deck machines and the rush hour of a big port in numbers: hydrant fuelling, loading arms, water mains, roads of machines, crowds, sections that live alone; where the main station disagrees with practice (Alex has not read it) | tech (also play, look) |
+| ПВ-084 | [2026-12-25-marks-star-citizen.md](2026-12-25-marks-star-citizen.md) | How Star Citizen marks its places and machines from the approach to the valve: one address at several distances, the freight lift as the best marked place, signs redone city by city because players got lost; one rule for colour on our station (Alex has not read it) | look (also interface, play) |
 | ПВ-039 | [2026-12-20-sc-professions.md](2026-12-20-sc-professions.md) | The MVP professions in Star Citizen's live format (Alpha 5.0, 18 Dec 2026): hauling, mining, refining, crafting, repair, interdiction, law, death; corrections to ПВ-020 and ПВ-037 (Alex has not read it) | play (also interface) |
 | ПВ-038 | [2026-12-20-planet-rendering.md](2026-12-20-planet-rendering.md) | A beautiful but light planet, moon, belt and station in the browser, and how trees and the city turn into the view from orbit (Alex has not read it) | tech (also look, play) |
 | ПВ-037 | [2026-12-20-sc-world-scale.md](2026-12-20-sc-world-scale.md) | Star Citizen as the reference for world scale: stations as small towns, quantum beacons, planets, belts, outposts, interdiction, refining, repair; with Astra's 36-frame atlas (Alex has not read it) | look (also play, tech) |
@@ -91,7 +93,6 @@ tech (техника), process (процесс).
 | ПВ-003 | [2026-12-14-ambitious-space-games-risks.md](2026-12-14-ambitious-space-games-risks.md) | The risks that sank or slowed ambitious space sims and sandbox MMOs, and what follows for Cascade; text in English. | vision |
 | ПВ-002 | [2026-12-14-one-simulation-architecture.md](2026-12-14-one-simulation-architecture.md) | Why the world lives in one simulation core and a web page is only its shell; text in English. | tech |
 | ПВ-001 | [2026-12-14-docs-adr-agents.md](2026-12-14-docs-adr-agents.md) | How good projects keep documents, ADRs, code owners and rules that agents can execute (the basis of the 14 December review); text in English. | process |
-| ПВ-085 | [2026-12-25-port-fluids-machines-rush.md](2026-12-25-port-fluids-machines-rush.md) | Pipes, fuelling, deck machines and the rush hour of a big port in numbers: hydrant fuelling, loading arms, water mains, roads of machines, crowds, sections that live alone; where the main station disagrees with practice (Alex has not read it) | tech (also play, look) |
 
 Every review is in this folder in full (copied 2026-12-20,
 [ADR 0051](../decisions/0051-every-document-in-the-repository.md)). A review
@@ -107,9 +108,9 @@ taken by the open pull requests #119 to #124.
 | Domain | Reviews |
 | --- | --- |
 | vision (видение) | 003, 011, 016; also 029, 032, 035, 036 |
-| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039; also 009, 011, 023, 028, 030, 031, 032, 035, 036, 037, 038 |
-| look (облик) | 007, 008, 023, 024, 025, 030, 031, 032, 037; also 004, 006, 020, 021, 022, 027, 029, 033, 034, 038 |
-| interface (интерфейс) | 009, 026, 028; also 007, 014, 020, 021, 023, 024, 025, 027, 030, 031, 033, 039 |
+| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039; also 009, 011, 023, 028, 030, 031, 032, 035, 036, 037, 038, 084, 085 |
+| look (облик) | 007, 008, 023, 024, 025, 030, 031, 032, 037, 084; also 004, 006, 020, 021, 022, 027, 029, 033, 034, 038, 085 |
+| interface (интерфейс) | 009, 026, 028; also 007, 014, 020, 021, 023, 024, 025, 027, 030, 031, 033, 039, 084 |
 | tech (техника) | 002, 038, 085; also 012, 034, 037 |
 | process (процесс) | 001, 005, 013, 015, 017, 018, 035, 036; also 024 |
 
