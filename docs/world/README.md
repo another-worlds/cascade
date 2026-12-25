@@ -49,6 +49,7 @@
 | [chronicle.json](chronicle.json) | все события с номером причины | арт, игра |
 | [run.json](run.json) | потоки, рейсы, запасы и цены по суткам | игра |
 | [chronicle-big.md](chronicle-big.md) | восемь больших бед по часам: закрылся пояс, молчат врата, погибли поля | арт: крупные планы |
+| [land.md](land.md) | что обязано быть на остальной планете: города, поля, порты, посчитано от спроса | Лёша, арт |
 | [people.md](people.md) | кем работают 2,5 млн человек «Ворот» | арт: кто в кадре |
 | [pult.html](pult.html) | **живой пульт:** модель идёт на глазах, любую линию можно сломать и смотреть, куда пойдёт волна. Скачать и открыть в браузере, больше ничего не нужно | Лёша, все |
 | [disputes.md](disputes.md) | где листы и игра спорят и что взято | Лёша, игра |
@@ -56,7 +57,7 @@
 | [water/](water/README.md) | вода от мира до места: чертёж «Ледника», одна кассета фильтра, место танкера у «Ворот» | арт, игра |
 | [metal/](metal/README.md) | металл и налёт до места: рудник «Рудный-7», тревога, военный и теневой поток | арт, игра |
 
-Правят `world.json`, остальное собирается: `node docs/world/build.mjs && node docs/world/draw.mjs && node docs/world/water/place.mjs && node docs/world/metal/place.mjs && node docs/world/water/thing.mjs && node docs/world/water/tanker.mjs && node docs/world/big.mjs && node docs/world/people.mjs && node docs/world/pult.mjs`. Проверка `node docs/world/check.mjs`, 10 секунд.
+Правят `world.json`, остальное собирается: `node docs/world/build.mjs && node docs/world/draw.mjs && node docs/world/water/place.mjs && node docs/world/metal/place.mjs && node docs/world/water/thing.mjs && node docs/world/water/tanker.mjs && node docs/world/big.mjs && node docs/world/people.mjs && node docs/world/land.mjs && node docs/world/pult.mjs`. Проверка `node docs/world/check.mjs`, 10 секунд.
 
 ## Как читать world.json
 
