@@ -19,7 +19,10 @@
   арт рисует и создаёт истории, геймплей строит и тестирует.
 - 21:13, в пересказе: «Больше, сильно больше разметки где она нужна. Больше деталей и объектов».
 
-Что из сделанного он видел: ничего. Все решения здесь мои.
+Что из сделанного он видел: лист 1 до переделки. Все решения здесь мои.
+
+- 23:34, про лист 1: «аудит весь мир за обычные сутки… наибольший уровень детализации, чтобы был на городе и главной станции», остальное «становится
+  погрешностью», и новое место не должно пересоздавать весь спрос. Ответ: [anchors/](../world/anchors/README.md).
 
 ## Что готово
 
@@ -30,6 +33,7 @@
 | Летопись | [chronicle.md](../world/chronicle.md), [chronicle-big.md](../world/chronicle-big.md) | обычный мир и восемь больших бед |
 | Цепочка до места | [вода](../world/water/README.md): «Ледник», кассета фильтра, место танкера | готова |
 | Спорные числа | [disputes.md](../world/disputes.md) | готовы, четыре ждут Лёшу |
+| Аудит обычных суток | [anchors/](../world/anchors/README.md), новый [лист 1](../world/sheet-1-world.svg), старый стал 1а | две опоры по службам, погрешность, правило нового места, деньги; районов нет, правки чисел не внесены |
 | Аванпост с людьми | [outpost.md](../world/outpost.md), [day.md](../world/day.md) | девять человек, долги и решения внутри модели; одни сутки час за часом |
 | Место без закона | [dark/](../world/dark/README.md) | три варианта, мой выбор «Слепая», потоки и лист 6. Чертежа места нет |
 | Пять играбельных мест | таблица в [README](../world/README.md), номера на листе 1 | подробно только «Рудный-7», остальные отмечены |
@@ -47,7 +51,7 @@ Node в `D:\nodejs`. Правится только `world.json`, остальн�
 export PATH=/d/nodejs:$PATH; cd /d/cascade-work/pc2/world
 node docs/world/check.mjs                      # одиннадцать миров сразу, 10 секунд
 for f in build ends books push; do node docs/world/$f.mjs; done; node docs/world/outpost.mjs compare   # 144 мира, полторы минуты
-for f in work waves draw big water/place water/thing water/tanker metal/place moon/passports people land outpost day dark/dark pult; do node docs/world/$f.mjs; done
+for f in work waves draw anchors/money anchors/page big water/place water/thing water/tanker metal/place moon/passports people land outpost day dark/dark pult; do node docs/world/$f.mjs; done
 ```
 
 После правки `world.json` числа в текстах сами не меняются, меняются только таблицы между метками и листы. Проверь `README`, `for-game`,
@@ -72,7 +76,7 @@ for f in work waves draw big water/place water/thing water/tanker metal/place mo
 ## Что решает Лёша
 
 1. Сколько воды держат «Ворота»: месяц (так на листе) или трое суток (так в модели, и тогда пояс слышно).
-2. Кто живёт на остальной планете: по кассетам там 2,8 млн человек, на картах их нет.
+2. Кто живёт на остальной планете: 2,8 млн человек (третья опора) или 280 тысяч, а еда идёт через врата. Мой совет второе.
 3. Чей «Архипелаг»: без его денег станция живёт в долг.
 4. Откуда вода у города: из моря, как в модели, или лёд из пояса, как на листе.
 5. «Слепая»: подходит ли роль, город соседей без закона, а не база бандитов, и какое имя.
@@ -91,6 +95,8 @@ for f in work waves draw big water/place water/thing water/tanker metal/place mo
 
 ## Следующие шаги
 
+0. После слова Лёши про остальную планету внеси правки из таблицы «Что не сходится с жизнью» в `world.json` одним заходом: товары 5 кг, ток, люди верфи и
+   груза, цена деталей города. Потом `error.mjs` и `page.mjs` заново.
 1. Прочти ответ геймплея: `docs/world/game.md` в ветке `claude/2026-12-23-gameplay`. До 23:40 новой версии не было, ответ на v0 лежит в
    [for-game.md](../world/for-game.md). Что у него не играется, поправь в `world.json`.
 2. После слова Лёши про воду поставь `gate.goods.water.cap` и пересобери всё.
