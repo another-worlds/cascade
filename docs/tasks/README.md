@@ -9,6 +9,7 @@ short note marked «закрыто».
 
 | Brief | For | Status |
 | --- | --- | --- |
+| [2026-12-26-city-night.md](2026-12-26-city-night.md) | Claude: the night of the city, order, hours, the lock of the video card (Russian) | open, 2026-12-26 |
 | [2026-12-26-city-places-handover.md](2026-12-26-city-places-handover.md) | Claude: the six places of the city near by, each from its drawing; the door is done, the market is half way, four are not begun (Russian) | open, 2026-12-26 |
 | [2026-12-20-mvp-specs-review.md](2026-12-20-mvp-specs-review.md) | Codex (Astra): Claude's review of the MVP specification set (#115, #116), Alex's rulings of 20 Dec and what to detail in briefs 02–13 (Russian) | open, 2026-12-20 |
 | [2026-12-15-claude-takeover.md](2026-12-15-claude-takeover.md) | Claude: take over the project, roll back Codex's work, greybox stage А (Russian) | **closed**, 2026-12-22; a short note |
