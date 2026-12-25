@@ -912,6 +912,9 @@ impl World {
         if let Some(id) = of.strip_prefix("guard:") {
             return self.prison_down(id);
         }
+        if of.starts_with("aid:") {
+            return self.aid_lies();
+        }
         if let Some(id) = of.strip_prefix("npc:") {
             let mut all = self.fight.outposts.iter().flat_map(|o| &o.npcs);
             return all.any(|n| n.id == id && n.state == "down");

@@ -96,6 +96,7 @@ from 0072; what is left between them stays free for the next ones.
 | [0097](0097-the-machine-says-and-the-hands-mend.md) | The machine says what is wrong, the program on a carried laptop advises, the hands mend; replaces 0093 in three points, for the cooling of the rover first; the hands in the cab, the jack, the free mouse, one judge for the key E | built for one machine; Alex played the first build, his corrections are in and not played yet, 2026-12-24 |
 | [0102](0102-a-machine-lies-in-a-bay-of-the-body.md) | A machine lies in a bay of the body and wears the vehicle's own paint; the check sees where a body cuts through it and where it stands out | built; Alex agreed to the two moves and has not played it yet, 2026-12-24 |
 | [0103](0103-a-person-teaches-by-questions.md) | A person in the world teaches to mend, by questions about what the hands have done; she never names the dead unit; the card and the sticker in the lid of the case | built for the quest «Помощник на день»; the lines and the pay are the agent's, Alex has not played it, 2026-12-24 |
+| [0106](0106-a-repairman-on-call-and-a-shelf-that-empties.md) | A repairman on call drives by the road, tells the price before, mends by the same motions; the garage's shelf is counted by pieces and is filled out of the store | built; Alex said «Запускай ремонтника», the numbers are the agent's, he has not played it, 2026-12-25 |
 
 ## History (История)
 

@@ -37,7 +37,12 @@ const PLACE_GROUPS = [
  * What the newest build brought, in the order it was asked for: the first group
  * of the menu. The starts live in their own groups, here they have a short name.
  */
-const FRESH = {id: 'fresh', label: 'Новое 24.12', refs: [
+const FRESH = {id: 'fresh', label: 'Новое 25.12', refs: [
+  ['aid', 'Ремонтник: встали на дороге, вызвать с браслета'],
+  ['aid_near', 'Ремонтник: уже подъезжает'],
+  ['aid_work', 'Ремонтник: выходит и чинит'],
+  ['aid_shelf', 'Гараж «Колесо»: полка запасных'],
+  ['aid_empty', 'Гараж «Колесо»: деталей не привезли'],
   ['helper', 'Помощник на день: механик во дворе'],
   ['helper_second', 'Помощник на день: вторая поломка'],
   ['helper_card', 'Помощник на день: карточка'],

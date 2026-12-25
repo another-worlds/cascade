@@ -251,14 +251,10 @@ impl World {
         .into()
     }
 
-    /// What the eyes see with the cause of a task: the likeliest answer.
+    /// What the eyes see with the cause of a task.
     fn helper_sign(&self, k: usize) -> String {
         let t = &self.region.helper.data.tasks[k];
-        let code = self.region.diag.data.codes.get(&t.part);
-        let odds = code.and_then(|c| c.causes.get(&t.cause));
-        odds.and_then(|o| o.eye.iter().max_by_key(|x| x.1))
-            .map(|x| x.0.clone())
-            .unwrap_or_default()
+        self.diag_sign(&t.part, &t.cause)
     }
 
     /// The words of a mark.

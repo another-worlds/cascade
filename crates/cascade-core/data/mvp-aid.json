@@ -1,0 +1,31 @@
+{
+  "about": "Repair as a part of the world (ADR 0106): the shelf of spare units in the garage «Колесо» and the repairman on call. shelf: one cell for every unit of every machine; a crate of the good is opened when `gives` cells have room or a cell is empty; the crate comes out of the node's store and only while more than `keep` units are left there. works: the plant sells out of its own store, `per` units of the good for one spare. call: credits, metres, seconds. The price is told before one agrees and is never more than told; the money lies in the garage's till («aid») until the work is done. Numbers and words are the agent's, Alex has not looked.",
+  "shelf": {"place": "garage", "node": "settlement", "good": "parts", "start": 2, "cap": 3, "units": 0.2, "gives": 6, "every_s": 40, "keep": 1.0},
+  "works": {"place": "works", "node": "works", "good": "parts", "per": 0.033},
+  "call": {
+    "org": "kupol", "node": "settlement", "place": "garage", "car": "v_aid", "car_name": "Техпомощь «Колесо»",
+    "stand": [-6, 17, -90],
+    "out": [[-0.5, 18.5], [2.5, 23], [2.5, 30], [2.5, 40]],
+    "in": [[2, 40], [1, 28], [-1, 19.5]],
+    "who": "Рем Дорош",
+    "near": 60, "road": 300, "speed": 15, "pace": 12,
+    "base": 20, "per_km": 6, "work": 20,
+    "quote_s": 90, "short": 9, "walk": 1.5, "beat_s": 1.7, "look_s": 3.2, "stuck_s": 40,
+    "shots_s": 75, "shots_m": 450, "raiders_m": 900, "hp": 60,
+    "lines": {
+      "offer": "Встали? Ремонтник приедет: браслет, «Транспорт», ваша машина, «Ремонтник». Цену назовём сразу.",
+      "ride": "Принял, выезжаю. Еду по дороге, ждите у машины.",
+      "here": "Вижу вас. Отойдите на шаг, дайте подойти.",
+      "look": "Так, {code}. Сначала глаза, потом щупы.",
+      "found": "Вот она, причина: {unit}. Запасная с собой.",
+      "test": "Закрываю и даю ток. Последнее слово за машиной.",
+      "done": "Готово. С вас {paid} кр, лишнее вернул. Звоните, если что.",
+      "well": "А тут уже всё работает. Возьму только за дорогу, {paid} кр.",
+      "shots": "Стреляют! Я разворачиваюсь. Деньги верну, кроме выезда.",
+      "lost": "Не проехать к вам. Деньги вернул, кроме выезда.",
+      "away": "Вы уехали, за вами не гоняюсь. Деньги вернул, кроме выезда.",
+      "cancel": "Понял, отбой. Деньги вернул, кроме выезда.",
+      "kit": "Кейс мой не трогайте, без него не починю. Уезжаю."
+    }
+  }
+}

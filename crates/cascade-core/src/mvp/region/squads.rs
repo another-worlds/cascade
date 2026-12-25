@@ -598,7 +598,7 @@ fn man_of(target: &str) -> Option<(&str, usize)> {
 
 /// A ray against a person: a cylinder of radius `r` and height `h` that
 /// stands on `feet` along `up`.
-fn ray_man(o: V3, d: V3, feet: V3, up: V3, h: f64, r: f64, max: f64) -> Option<f64> {
+pub(crate) fn ray_man(o: V3, d: V3, feet: V3, up: V3, h: f64, r: f64, max: f64) -> Option<f64> {
     let rel = sub(o, feet);
     let (ou, du) = (dot(rel, up), dot(d, up));
     let op = mad(rel, up, -ou);

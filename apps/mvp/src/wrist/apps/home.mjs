@@ -153,7 +153,9 @@ export function createHomeApp(X) {
   function alarm(ui, x, y, w) {
     const l = m.law();
     if (!l.wanted && l.status === 'free' && !l.report) {
-      const r = m.raids().find((q) => q.live);
+      const r = m.raids().find((q) => q.live), a = m.st?.aid;
+      // The repairman whom one waits for: how long still.
+      if (!r && a && ['ride', 'walk', 'work'].includes(a.phase)) return strip(ui, x, y, w, {id: 'home:aid', ic: 'repair', col: C.cyan, ink: C.text, s: a.phase === 'ride' ? `Ремонтник едет${Number.isFinite(a.eta_s) ? `: ${span(a.eta_s)}` : ''}` : 'Ремонтник у вашей машины', go: () => X.go('ships', {id: a.job?.car, aid: true})});
       if (!r) return 0;
       const me = m.where().xz, d = me ? Math.hypot(r.xz[0] - me[0], r.xz[1] - me[1]) : NaN;
       return strip(ui, x, y, w, {id: 'home:raid', ic: 'raid', col: C.amber, ink: '#ffe3b8', s: `${r.name}: ${r.word.replace(/^(.)/, (q) => q.toLowerCase())}${Number.isFinite(d) ? ` · ${fmt(d)}` : ''}`, go: () => X.go('map', {target: m.resolve({x: r.xz[0], z: r.xz[1], label: r.name})})});

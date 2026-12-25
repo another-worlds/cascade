@@ -161,7 +161,8 @@
     {"id": "v_rover3", "kind": "rover", "place": "prison", "spot": "park_1", "owner": "prison", "livery": "guard"},
     {"id": "v_rover4", "kind": "rover", "place": "prison", "spot": "park_2", "owner": "prison", "livery": "guard"},
     {"id": "v_buggy1", "kind": "buggy", "place": "raiders", "spot": "park_1", "owner": "raiders", "livery": "rust"},
-    {"id": "v_helper", "kind": "rover", "place": "works", "spot": "park_4", "owner": "customer", "livery": "civil"}
+    {"id": "v_helper", "kind": "rover", "place": "works", "spot": "park_4", "owner": "customer", "livery": "civil"},
+    {"id": "v_aid", "kind": "rover", "place": "garage", "spot": "aid_stand", "owner": "settlement", "livery": "civil"}
   ],
   "things": {
     "bottle": {"name": "Бутылка воды", "class": "drink", "vol": 0.7, "cm": 23, "g": 120, "ml": 500, "price": 6, "slot": "belt"},

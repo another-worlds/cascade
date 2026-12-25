@@ -385,9 +385,15 @@ impl World {
         let node = self
             .repair_shop(p)
             .ok_or("запасные берут в мастерской: в мехцехе или в гараже")?;
+        let shop = self.shelf_near(p).unwrap_or("works");
+        if self.shelf_have(shop, &key) < 1 {
+            return Err(self.shelf_none(shop, &key));
+        }
         if paid > 0 {
             self.pay_node(&node, paid, &u.name.to_lowercase())?;
         }
+        self.shelf_take(shop, &key, "продано")?;
+        self.shelf_back(shop, &was);
         self.diag_write(&t.id, |m| m["nests"][k] = json!(key));
         self.fact(
             "diag_fill",
@@ -410,6 +416,15 @@ impl World {
         self.region.forge.repairs[i].eye = Some(id.into());
         self.fact("diag_answer", json!({"id": r.id, "answer": id}));
         Ok(json!({"answer": id}))
+    }
+
+    /// What the eyes see at a machine with this cause: the likeliest answer.
+    pub(crate) fn diag_sign(&self, machine: &str, cause: &str) -> String {
+        let code = self.region.diag.data.codes.get(machine);
+        let odds = code.and_then(|c| c.causes.get(cause));
+        odds.and_then(|o| o.eye.iter().max_by_key(|x| x.1))
+            .map(|x| x.0.clone())
+            .unwrap_or_default()
     }
 
     /// The tools of the case are at hand, or a word of what is missing.

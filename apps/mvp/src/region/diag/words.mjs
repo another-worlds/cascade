@@ -59,6 +59,7 @@ export function createWords(E) {
       if (it && !it.bad) return {what: 'old', unit, say: 'Снятый целый: верните его на место'};
       if (nest >= 0) return {what: 'spare', unit, nest, say: `Возьмите запасной: ${low(gone.name)}`};
       const i = x.m.units.indexOf(gone), has = k ? E.kits.nests(k)[i] : null, price = Math.max(0, gone.price - (has?.price ?? 0));
+      if (r.shop && r.shelf?.[i] === 0) return {what: 'none', say: `Запасного нет и на полке: ${low(gone.name)}, ждут детали`};
       return r.shop ? {what: 'fill', unit, nest: i, say: `Запасного нет: ${has ? 'обменяйте' : 'возьмите'} в мастерской, ${price > 0 ? `${price} кр` : 'без доплаты'}`} : {what: 'none', say: 'Запасного нет: верните снятый и закройте узел под скрутку'};
     }
     const last = x.on.lastIndexOf(true);
@@ -99,7 +100,8 @@ export function createWords(E) {
       case 'fill': {
         const {x, has} = l, r = x && E.stateOf(x), to = x && x.m.units[l.nest], price = to && Math.max(0, to.price - (has?.price ?? 0));
         if (!x) return ['Пустое гнездо', 'пополняют в мастерской'];
-        const what = has ? `${has.name}: для другого узла` : `${to.name}: запасного нет`;
+        const what = has ? `${has.name}: для другого узла` : `${to.name}: запасного нет`, n = r.shelf?.[l.nest];
+        if (r.shop && n === 0) return [what, `${low(to.name)}: на полке пусто, ждут детали`];
         return [what, r.shop ? (has ? `E — обменять: ${low(to.name)}, ${price > 0 ? `${price} кр` : 'без доплаты'}` : `E — взять в мастерской, ${price} кр`) : has ? 'обменивают в мастерской' : 'пополняют в мастерской'];
       }
       case 'old': return [`Снятый: ${nameOf(l.item.x, l.item.unit)}`, l.item.bad ? 'негодный · E — взять' : 'целый · E — взять'];

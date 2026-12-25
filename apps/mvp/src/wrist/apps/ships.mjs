@@ -3,7 +3,7 @@
 // same shape the world draws: a worn part glows amber or red on it, a part
 // under the cursor lights up. Under it are the numbers that matter and every
 // part with its state.
-import {C, T, icon, alpha, dist as fmt, groups, credits, cap1} from '../style.mjs';
+import {C, T, icon, alpha, dist as fmt, span, groups, credits, cap1} from '../style.mjs';
 import {shellOf} from '../holo.mjs';
 
 const PART = {
@@ -28,7 +28,7 @@ const ROW = 104, LEFT = 470, FIG = 396;
 
 export function createShipsApp(X) {
   const {m} = X;
-  let sel = 'ship', over = null, shown = null, shell = null, fig = null, holding = false, atFigure = false, goal = null;
+  let sel = 'ship', over = null, shown = null, shell = null, fig = null, holding = false, atFigure = false, goal = null, help = false;
 
   const col = (k) => (k < 0.35 ? C.red : k < 0.7 ? C.amber : C.green);
   const shipAt = () => { const S = m.game.ship; return S.mode === 0 ? (S.landedPlace >= 0 ? m.placeShort(m.g.order?.[S.landedPlace]) : 'на грунте') : S.mode === 4 ? 'квантовый прыжок' : 'в полёте'; };
@@ -77,9 +77,54 @@ export function createShipsApp(X) {
     return {key: it.id, geo: s.geo, size: [sp.wid ?? 2.2, sp.hei ?? 2, sp.len ?? 4.2], up: 0, parts, at, color: it.v.wreck ? '#c65a50' : undefined};
   }
 
+  // ---------------------------------------------------------------- the repairman on call (ADR 0106)
+  const aid = () => m.st?.aid ?? null, busy = () => !!aid() && aid().phase !== 'idle';
+  /** A vehicle of the player that has something to mend, or the one he is on his way to. */
+  const canAsk = (it) => !!it.v && !!aid() && (aid().job?.car === it.v.id || (it.mine && !it.v.wreck && !busy() && Object.values(it.v.parts ?? {}).some((n) => n < 60)));
+  function ask() { help = true; if (!busy()) X.act('aid_ask', {}); X.sfx('select'); X.dirty(); }
+  const NAMES = (parts) => parts.map((id) => (PART[id] ?? 'узел').toLowerCase()).join(', ');
+  const PHASE = {ride: 'едет к вам', walk: 'приехал, идёт к узлу', work: 'чинит', back: 'закончил, идёт к своей машине', home: 'возвращается в гараж', lost: 'не отвечает'};
+  function aidCard(ui, x, y, w, h) {
+    const a = aid(), q = a.phase === 'idle' ? a.quote : a.job, top = X.card(ui, {x, y, w, h, title: 'Ремонтник гаража «Колесо»', icon: 'repair'});
+    let ty = top + 40;
+    const row = (name, value, color = C.text, weight = 600) => ui.field(x, ty - 34, w, 50, () => { const vw = ui.text(value, x + w - 30, ty, T.s, color, {align: 'right', weight}); ui.text(name, x + 28, ty, T.s, C.soft, {weight: 500, max: w - vw - 84}); });
+    const line = (step = 54) => { ty += step; };
+    const by = y + h - 84, half = (w - 56 - 14) / 2;
+    // While he drives «К машине» stands where «Вызвать» was: a second click must not cost the call-out.
+    const right = x + 28 + half + 14, back = () => X.button(ui, {id: 'aid:back', x: a.phase === 'ride' ? right : x + 28, y: by, w: half, h: 56, text: 'К машине', onPress: () => { help = false; X.sfx('select'); X.dirty(); }});
+    if (a.phase !== 'idle') {
+      row(a.who, PHASE[a.phase] ?? '', a.phase === 'lost' ? C.red : C.cyan); line();
+      if (a.phase === 'ride' && Number.isFinite(a.eta_s)) { row('Будет через', span(a.eta_s), C.text, 650); line(); row('Осталось по дороге', fmt(a.left_m)); line(); }
+      if (q?.parts?.length) { row('Чинит', NAMES(q.parts)); line(); row('Залог, не больше этого', credits(q.most), C.amber, 650); line(); }
+      ui.wrap(a.phase === 'ride' ? 'Лишнее вернёт, когда закончит. Отмена сейчас стоит только выезда.' : a.phase === 'home' ? 'Новый вызов примет, когда вернётся и возьмёт детали с полки.' : 'Отойдите от узла на шаг и смотрите: он чинит тем же порядком.', x + 28, ty + 6, w - 56, T.xs, C.dim, {weight: 500});
+      back();
+      if (a.phase === 'ride') X.button(ui, {id: 'aid:cancel', x: x + 28, y: by, w: half, h: 56, text: `Отменить: −${credits(q?.base ?? 0)}`, onPress: () => { const r = X.act('aid_cancel', {}); if (r?.ok) X.toast('Вызов отменён', `за выезд ${credits(r.kept)}`); X.dirty(); }});
+      return;
+    }
+    if (!q) {
+      icon(ui.ctx, 'warn', x + 46, ty - 10, 34, C.amber, 2);
+      ui.wrap(cap1(a.no || 'спросите цену'), x + 78, ty, w - 108, T.s, C.text, {weight: 600});
+      ui.wrap('Чинить можно и самому: кейс лежит в кабине, между сиденьями.', x + 28, ty + 118, w - 56, T.xs, C.dim, {weight: 500});
+      back();
+      X.button(ui, {id: 'aid:ask', x: right, y: by, w: half, h: 56, text: 'Спросить ещё раз', onPress: () => ask()});
+      return;
+    }
+    row('Чинить', NAMES(q.parts)); line();
+    row('Приедет через', `${span(q.eta_s)} · ${fmt(q.metres)}`, C.text, 650); line(64);
+    row('Выезд', credits(q.base)); line();
+    row('Дорога', credits(q.road)); line();
+    row('Работа', credits(q.work)); line();
+    row('Деталь, самая дорогая из возможных', credits(q.spare)); line(62);
+    row('Не больше', credits(q.most), C.amber, 700); line(50);
+    ui.wrap('Деньги лежат в залоге, лишнее он вернёт на месте.', x + 28, ty, w - 56, T.xs, C.dim, {weight: 500});
+    back();
+    X.button(ui, {id: 'aid:call', x: right, y: by, w: half, h: 56, text: 'Вызвать', icon: 'credit', main: true, onPress: () => { const r = X.act('aid_call', {}); if (r?.ok) X.toast('Ремонтник едет', `залог ${credits(r.paid)}`); X.dirty(); }});
+  }
+
   // ---------------------------------------------------------------- the card
   function head(ui, it, x, y, w) {
-    ui.text(it.name, x + 26, y + 54, T.l, C.text, {weight: 650, max: w - 340}); ui.text(cap1(it.sub), x + 26, y + 96, T.s, C.soft, {weight: 500, max: w - 340});
+    const room = w - 340 - (canAsk(it) ? 266 : 0); ui.text(it.name, x + 26, y + 54, T.l, C.text, {weight: 650, max: room}); ui.text(cap1(it.sub), x + 26, y + 96, T.s, C.soft, {weight: 500, max: room});
+    if (canAsk(it)) X.button(ui, {id: 'car:aid', x: x + w - 276 - 266, y: y + 22, w: 252, h: 56, text: 'Ремонтник', icon: 'repair', main: aid()?.phase === 'idle', onPress: () => ask(it)});
     if (it.xz || it.place) X.button(ui, {id: 'car:map', x: x + w - 276, y: y + 22, w: 252, h: 56, text: 'На карте', icon: 'map', onPress: () => X.go('map', {target: it.target()})});
     // The figure's stand: it turns under the hand.
     atFigure = ui.hot({id: 'holo', x: x + 20, y: y + 110, w: w - 40, h: FIG - 104, onPress: () => { holding = true; }});
@@ -151,7 +196,7 @@ export function createShipsApp(X) {
   return {
     id: 'ships', title: 'Транспорт', icon: 'ship',
     /** At the wheel it opens on the vehicle one sits in. */
-    open(o = {}) { sel = o.id ?? X.region?.vehicles?.riding?.id ?? sel; X.dirty(); },
+    open(o = {}) { help = !!o.aid; sel = o.id ?? X.region?.vehicles?.riding?.id ?? sel; X.dirty(); },
     /** The figure of light that hangs over the page now (index.mjs asks each frame). */
     figure: () => fig,
     drag(dx) { if (holding) X.holo.turn(dx * 0.0062); },
@@ -161,7 +206,7 @@ export function createShipsApp(X) {
       const rows = list(), cur = rows.find((r) => r.id === sel) ?? rows[0];
       over = null;
       ui.list('ships', b.x, b.y, LEFT, b.h, rows, ROW, (r, x, y, w, h) => {
-        const on = r === cur, hv = ui.hot({id: `veh:${r.id}`, x, y: y + 4, w: w - 8, h: h - 8, onPress: () => { sel = r.id; X.sfx('select'); X.dirty(); }, hint: r.name});
+        const on = r === cur, hv = ui.hot({id: `veh:${r.id}`, x, y: y + 4, w: w - 8, h: h - 8, onPress: () => { sel = r.id; help = false; X.sfx('select'); X.dirty(); }, hint: r.name});
         ui.rect(x, y + 4, w - 8, h - 8, on ? C.cyanSoft : hv ? C.card2 : C.card, 12);
         if (on) ui.rect(x, y + 14, 5, h - 28, C.cyan, 2);
         icon(ui.ctx, r.icon, x + 50, y + h / 2, 52, r.mine ? C.cyan : C.soft, 1.6);
@@ -173,6 +218,8 @@ export function createShipsApp(X) {
       const x = b.x + LEFT + 16, w = b.w - LEFT - 16;
       if (rows.length === 1) ui.wrap('Своих машин пока нет. Вездеход и грузовик сдаёт гараж в «Куполе».', b.x + 12, b.y + ROW + 46, LEFT - 30, T.xs, C.dim, {weight: 500});
       X.card(ui, {x, y: b.y, w, h: b.h});
+      if (help && (!cur.v || !canAsk(cur))) help = false;
+      if (help) { aidCard(ui, x, b.y, w, b.h); goal = null; fig = null; shown = ''; atFigure = false; return; }
       if (cur.ship) shipCard(ui, cur, x, b.y, w, b.h); else carCard(ui, cur, x, b.y, w, b.h);
       goal = !cur.here && (cur.xz || cur.place) ? cur.target() : null;
       // The figure is told anew only when what it shows has changed.
@@ -180,6 +227,7 @@ export function createShipsApp(X) {
       if (key !== shown || !fig) { shown = key; fig = figureOf(cur, {x: x + 130, y: b.y + 76, w: w - 150, h: FIG - 84}); }
     },
     leadTo: () => goal,
-    sig: () => `${sel}|${Math.floor(m.t)}`,
+    back() { if (help) { help = false; X.dirty(); return true; } return false; },
+    sig: () => `${sel}|${help}|${aid()?.phase}|${aid()?.quote?.most}|${aid()?.no}|${Math.floor(m.t)}`,
   };
 }

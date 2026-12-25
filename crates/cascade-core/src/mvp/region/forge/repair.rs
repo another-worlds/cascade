@@ -25,7 +25,7 @@ use super::super::data::VehicleDef;
 use super::super::nodes::{NodeDef, NodesData, Power, machine_of};
 use super::super::person::{TLoc, Thing};
 use super::super::vehicle::{Car, Rot};
-use super::data::MachineDef;
+use super::data::{MachineDef, UnitDef};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -605,7 +605,20 @@ impl World {
             .machine(&r)
             .map(|m| (m.swap, m.name.to_lowercase()))
             .ok_or("это чинят не здесь")?;
+        // A whole one is put together of what lies on the shelf.
+        let shop = self.shelf_near(p).unwrap_or("works");
+        let keys: Vec<String> = (self.machine(&r))
+            .filter(|_| self.diag_house(&r.car, &r.part))
+            .map(|m| m.units.iter().map(|u| format!("{}/{}", r.machine, u.id)))
+            .map(Iterator::collect)
+            .unwrap_or_default();
+        if let Some(key) = keys.iter().find(|k| self.shelf_have(shop, k) < 1) {
+            return Err(self.shelf_none(shop, key));
+        }
         self.pay_node(&node, price, &format!("новый узел: {name}"))?;
+        for key in &keys {
+            self.shelf_take(shop, key, "новый узел")?;
+        }
         self.repair_heal(i, 100, "swap");
         Ok(json!({"paid": price}))
     }
@@ -740,6 +753,11 @@ impl World {
             v["health"] = json!(health);
             v["kit"] = json!(self.repair_kit(car));
             v["shop"] = json!(self.repair_shop(eye).is_some());
+            // How many spares of each unit lie on the shelf of that workshop.
+            if let Some(shop) = self.shelf_near(eye).filter(|_| self.diag_house(car, part)) {
+                let have = |u: &UnitDef| self.shelf_have(shop, &format!("{}/{}", r.machine, u.id));
+                v["shelf"] = json!(m.units.iter().map(have).collect::<Vec<i64>>());
+            }
             if self.diag_house(car, part) {
                 self.diag_case(r, health, &mut v);
             } else if !r.seen {
