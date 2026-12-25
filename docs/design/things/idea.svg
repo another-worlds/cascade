@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 710" font-family="Segoe UI, Open Sans, Arial, sans-serif" role="img" aria-label="Цепочка запрос, чертёж, форма, метка: как она была записана и как выглядит после аудита, с несколькими заказчиками, жизнью вещи и миром вокруг">
+<defs><marker id="a-power" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2d6cb3"/></marker><marker id="a-heat" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#cf3f2b"/></marker><marker id="a-air" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#17898c"/></marker><marker id="a-load" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a6a2f"/></marker><marker id="a-hand" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2d7d4f"/></marker><marker id="a-ask" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7b3fb0"/></marker><marker id="a-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2329"/></marker><marker id="a-bad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c23b2b"/></marker><pattern id="ground" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V10" stroke="#b9bcbb" stroke-width="2"/></pattern></defs><rect width="1240" height="710" fill="#f5f4ef"/>
+<text x="30" y="48" font-size="30" fill="#1d2329" font-weight="600">Откуда берётся вид вещи</text>
+<text x="30" y="84" font-size="17" fill="#666d75">Как записал координатор</text>
+<rect x="30" y="100" width="230" height="98" rx="8" fill="#fff" stroke="#1d2329" stroke-width="2"/>
+<text x="145" y="130" font-size="19" fill="#1d2329" font-weight="600" text-anchor="middle">Запрос</text>
+<text x="145" y="154" font-size="14" fill="#666d75" text-anchor="middle">кто, когда, для чего</text>
+<rect x="330" y="100" width="230" height="98" rx="8" fill="#fff" stroke="#1d2329" stroke-width="2"/>
+<text x="445" y="130" font-size="19" fill="#1d2329" font-weight="600" text-anchor="middle">Чертёж</text>
+<text x="445" y="154" font-size="14" fill="#666d75" text-anchor="middle">части и что</text><text x="445" y="173" font-size="14" fill="#666d75" text-anchor="middle">через них идёт</text>
+<path d="M268 149L324 149" fill="none" stroke="#1d2329" stroke-width="2.6" marker-end="url(#a-ink)" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="630" y="100" width="230" height="98" rx="8" fill="#fff" stroke="#1d2329" stroke-width="2"/>
+<text x="745" y="130" font-size="19" fill="#1d2329" font-weight="600" text-anchor="middle">Форма</text>
+<text x="745" y="154" font-size="14" fill="#666d75" text-anchor="middle">внешний вид чертежа</text>
+<path d="M568 149L624 149" fill="none" stroke="#1d2329" stroke-width="2.6" marker-end="url(#a-ink)" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="930" y="100" width="230" height="98" rx="8" fill="#fff" stroke="#1d2329" stroke-width="2"/>
+<text x="1045" y="130" font-size="19" fill="#1d2329" font-weight="600" text-anchor="middle">Метка</text>
+<text x="1045" y="154" font-size="14" fill="#666d75" text-anchor="middle">что знать стоящему</text><text x="1045" y="173" font-size="14" fill="#666d75" text-anchor="middle">рядом</text>
+<path d="M868 149L924 149" fill="none" stroke="#1d2329" stroke-width="2.6" marker-end="url(#a-ink)" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="30" y="252" font-size="17" fill="#666d75">После аудита. Фиолетовым то, чего в цепочке не было</text>
+<rect x="30" y="330" width="230" height="136" rx="8" fill="#fff" stroke="#7b3fb0" stroke-width="2"/>
+<text x="145" y="360" font-size="19" fill="#7b3fb0" font-weight="600" text-anchor="middle">Запросы</text>
+<text x="145" y="384" font-size="14" fill="#666d75" text-anchor="middle">их всегда несколько,</text><text x="145" y="403" font-size="14" fill="#666d75" text-anchor="middle">и они спорят;</text><text x="145" y="422" font-size="14" fill="#666d75" text-anchor="middle">чем располагал тот,</text><text x="145" y="441" font-size="14" fill="#666d75" text-anchor="middle">кто отвечал</text>
+<rect x="330" y="330" width="230" height="136" rx="8" fill="#fff" stroke="#1d2329" stroke-width="2"/>
+<text x="445" y="360" font-size="19" fill="#1d2329" font-weight="600" text-anchor="middle">Чертёж</text>
+<text x="445" y="384" font-size="14" fill="#666d75" text-anchor="middle">части, что течёт,</text><text x="445" y="403" font-size="14" fill="#666d75" text-anchor="middle">откуда подходит</text><text x="445" y="422" font-size="14" fill="#666d75" text-anchor="middle">человек</text>
+<rect x="630" y="330" width="230" height="136" rx="8" fill="#fff" stroke="#1d2329" stroke-width="2"/>
+<text x="745" y="360" font-size="19" fill="#1d2329" font-weight="600" text-anchor="middle">Форма</text>
+<text x="745" y="384" font-size="14" fill="#666d75" text-anchor="middle">держит, пускает</text><text x="745" y="403" font-size="14" fill="#666d75" text-anchor="middle">и не пускает</text><text x="745" y="422" font-size="14" fill="#666d75" text-anchor="middle">без единого слова</text>
+<rect x="930" y="330" width="230" height="136" rx="8" fill="#fff" stroke="#1d2329" stroke-width="2"/>
+<text x="1045" y="360" font-size="19" fill="#1d2329" font-weight="600" text-anchor="middle">Метка</text>
+<text x="1045" y="384" font-size="14" fill="#666d75" text-anchor="middle">только то, чего форма</text><text x="1045" y="403" font-size="14" fill="#666d75" text-anchor="middle">сказать не может;</text><text x="1045" y="422" font-size="14" fill="#666d75" text-anchor="middle">у каждой есть автор</text>
+<path d="M266 398L324 398" fill="none" stroke="#1d2329" stroke-width="2.6" marker-end="url(#a-ink)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M566 398L624 398" fill="none" stroke="#1d2329" stroke-width="2.6" marker-end="url(#a-ink)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M866 398L924 398" fill="none" stroke="#1d2329" stroke-width="2.6" marker-end="url(#a-ink)" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="330" y="540" width="230" height="98" rx="8" fill="#fff" stroke="#7b3fb0" stroke-width="2"/>
+<text x="445" y="570" font-size="19" fill="#7b3fb0" font-weight="600" text-anchor="middle">Жизнь</text>
+<text x="445" y="594" font-size="14" fill="#666d75" text-anchor="middle">чинили, переделали,</text><text x="445" y="613" font-size="14" fill="#666d75" text-anchor="middle">сменился хозяин</text>
+<rect x="930" y="540" width="230" height="98" rx="8" fill="#fff" stroke="#7b3fb0" stroke-width="2"/>
+<text x="1045" y="570" font-size="19" fill="#7b3fb0" font-weight="600" text-anchor="middle">Мир вокруг</text>
+<text x="1045" y="594" font-size="14" fill="#666d75" text-anchor="middle">дорога, рампа, гараж</text><text x="1045" y="613" font-size="14" fill="#666d75" text-anchor="middle">подстроились под вещь</text>
+<path d="M1045 468V534" fill="none" stroke="#7b3fb0" stroke-width="2.6" marker-end="url(#a-ask)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M745 468C745 580 640 589 568 589" fill="none" stroke="#7b3fb0" stroke-width="2.6" marker-end="url(#a-ask)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M328 589H145V472" fill="none" stroke="#7b3fb0" stroke-width="2.6" marker-end="url(#a-ask)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1045 640V680H90V472" fill="none" stroke="#7b3fb0" stroke-width="2.6" marker-end="url(#a-ask)" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="152" y="580" font-size="14" fill="#7b3fb0">новый запрос</text>
+<text x="600" y="672" font-size="14" fill="#7b3fb0" text-anchor="middle">чертёж вещи становится запросом для того, что больше неё</text>
+</svg>
