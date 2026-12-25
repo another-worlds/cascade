@@ -14,8 +14,8 @@ by deep web research with sources, never from memory (Alex, 2026-12-12).
 ## How to add to it
 
 1. **Look here first.** Whoever writes a brief on a design question picks up to
-   three reviews that fit and copies their «What we take» into the brief; whoever
-   does the brief reads that, not the whole review.
+   three reviews that fit and copies their «What we take» and «What we do not
+   take» into the brief; whoever does the brief reads that, not the whole review.
 2. **One review, one design question.** Same question: add to the existing
    review (new source in its section, with the date). New question: a new
    review with the next free ID, from [template.md](template.md), and a row
