@@ -1,0 +1,220 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1240" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Поперёк щели, у зала Лёши</title>
+<defs><marker id="aink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2329"/></marker><marker id="aship" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2f6db3"/></marker><marker id="acargo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c77700"/></marker><marker id="apeople" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2e7d4f"/></marker><marker id="ared" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c23b2b"/></marker><marker id="anode" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7a4fb5"/></marker><marker id="adim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6b7178"/></marker><pattern id="rock" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><rect width="16" height="16" fill="#d9d3c6"/><path d="M0 0V16" stroke="#c6beae" stroke-width="2.4"/></pattern><linearGradient id="haze" x1="0" x2="1"><stop offset="0" stop-color="#2f6db3" stop-opacity=".05"/><stop offset="1" stop-color="#2f6db3" stop-opacity=".34"/></linearGradient></defs>
+<rect width="1800" height="1240" fill="#f6f4ef"/>
+<text x="48" y="62" font-size="38" fill="#1d2329" font-weight="700">2. Поперёк щели, у зала Лёши</text>
+<text x="48" y="98" font-size="22" fill="#6b7178">Смотрим вдоль щели на восток. Слева всё от города до дна, справа крупно дорога корабля в зал.</text>
+<clipPath id="cr"><rect x="48" y="150" width="664" height="1050"/></clipPath><g clip-path="url(#cr)">
+<rect x="48" y="160" width="664" height="1100" fill="url(#rock)" stroke="none" stroke-width="1.5"/>
+<rect x="48" y="150" width="664" height="10" fill="#e8eef2" stroke="none" stroke-width="1.5"/>
+<rect x="121.8" y="160" width="134.4" height="451.2" fill="#5b6b79" stroke="none" stroke-width="1.5"/>
+<text x="189" y="400" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">раскол</text>
+<rect x="503.8" y="160" width="134.4" height="451.2" fill="#5b6b79" stroke="none" stroke-width="1.5"/>
+<text x="571" y="400" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">раскол</text>
+<rect x="303.2" y="217.6" width="153.6" height="960" fill="#fbfaf7" stroke="#1d2329" stroke-width="2.5"/>
+<rect x="270.6" y="256" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="271.4" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="286.7" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="302.1" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="317.4" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="332.8" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="348.2" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="363.5" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="378.9" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="394.2" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="409.6" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="425" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="440.3" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="455.7" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="471" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="486.4" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="545.9" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="561.3" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="576.6" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="256.2" y="593" width="47" height="9.6" fill="#fbfaf7" stroke="none" stroke-width="1.5"/>
+<rect x="270.6" y="607.4" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="256.2" y="623.7" width="47" height="9.6" fill="#fbfaf7" stroke="none" stroke-width="1.5"/>
+<rect x="270.6" y="638.1" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="674.6" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="689.9" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="705.3" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="720.6" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="736" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="751.4" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="766.7" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="782.1" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="797.4" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="262.9" y="812.8" width="40.3" height="21.1" fill="#7894ad" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="836.8" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="852.2" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="899.2" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="914.6" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="929.9" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="262.9" y="945.3" width="40.3" height="21.1" fill="#7894ad" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="969.3" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="984.6" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="1000" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="1015.4" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="1030.7" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="1046.1" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="1061.4" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="1076.8" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="1092.2" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="1107.5" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="1122.9" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="270.6" y="1138.2" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="456.8" y="256" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="456.8" y="271.4" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="456.8" y="286.7" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="456.8" y="302.1" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="456.8" y="317.4" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="456.8" y="332.8" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="456.8" y="348.2" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="456.8" y="363.5" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="456.8" y="378.9" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="456.8" y="394.2" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="456.8" y="409.6" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="456.8" y="425" width="32.6" height="12.5" fill="#9fb3c6" stroke="#fff" stroke-width="1"/>
+<rect x="261" y="655.8" width="42.2" height="13" fill="#f3d9a8" stroke="#c23b2b" stroke-width="2"/>
+<rect x="205.3" y="640" width="55.7" height="28.8" fill="#f3d9a8" stroke="#c23b2b" stroke-width="3"/>
+<rect x="303.2" y="240.6" width="34.6" height="7" fill="#2f6db3" stroke="none" stroke-width="1.5"/>
+<rect x="422.2" y="240.6" width="34.6" height="7" fill="#2f6db3" stroke="none" stroke-width="1.5"/>
+<rect x="337.8" y="459.5" width="138.2" height="76.8" fill="#e6e9ea" stroke="#1d2329" stroke-width="2.5"/>
+<rect x="295.5" y="878.1" width="7.7" height="7.7" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<rect x="99.7" y="179.2" width="11.5" height="998.4" fill="#c77700" stroke="none" stroke-width="1.5" opacity="0.75"/>
+<rect x="291.7" y="179.2" width="6" height="969.6" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<rect x="298.4" y="252.2" width="5" height="902.4" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<polyline points="99.7,881.9 299.4,881.9" fill="none" stroke="#c77700" stroke-width="5" stroke-linejoin="round" marker-end="url(#acargo)"/>
+<polyline points="128.5,651.5 203.4,651.5" fill="none" stroke="#c77700" stroke-width="4" stroke-linejoin="round" marker-end="url(#acargo)"/>
+<rect x="399.2" y="166" width="53.8" height="13.4" fill="#2f6db3" stroke="none" stroke-width="1.5"/>
+<polyline points="426.1,181.1 426.1,227.2 320.5,234.9 320.5,659.2 264.8,663" fill="none" stroke="#2f6db3" stroke-width="5" stroke-linejoin="round" marker-end="url(#aship)"/>
+</g>
+<polyline points="303.2,1123.8 456.8,1123.8" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="297.2,1117.8 309.2,1129.8" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="450.8,1117.8 462.8,1129.8" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="380" y="1114.8" font-size="22" fill="#1d2329" font-weight="700" text-anchor="middle" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">160 м</text>
+<polyline points="303.2,1062.4 337.8,1062.4" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="297.2,1056.4 309.2,1068.4" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="331.8,1056.4 343.8,1068.4" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="320.5" y="1053.4" font-size="20" fill="#1d2329" font-weight="700" text-anchor="middle" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">36</text>
+<polyline points="337.8,1062.4 422.2,1062.4" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="331.8,1056.4 343.8,1068.4" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="416.2,1056.4 428.2,1068.4" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="380" y="1053.4" font-size="20" fill="#1d2329" font-weight="700" text-anchor="middle" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">88</text>
+<polyline points="422.2,1062.4 456.8,1062.4" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="416.2,1056.4 428.2,1068.4" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="450.8,1056.4 462.8,1068.4" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="439.5" y="1053.4" font-size="20" fill="#1d2329" font-weight="700" text-anchor="middle" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">36</text>
+<text x="380" y="918.4" font-size="20" fill="#1d2329" text-anchor="middle">полосы:</text>
+<text x="380" y="944.8" font-size="20" fill="#1d2329" text-anchor="middle">комнаты,</text>
+<text x="380" y="971.2" font-size="20" fill="#1d2329" text-anchor="middle">гиганты,</text>
+<text x="380" y="997.6" font-size="20" fill="#1d2329" text-anchor="middle">комнаты</text>
+<polyline points="466.4,497.9 552,655.1" fill="none" stroke="#1d2329" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="466.4" cy="497.9" r="4" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<text x="560" y="662.1" font-size="20" fill="#1d2329" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">шлюз гигантов</text>
+<polyline points="437.6,173.4 512,133" fill="none" stroke="#2f6db3" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="437.6" cy="173.4" r="4" fill="#2f6db3" stroke="none" stroke-width="1.5"/>
+<text x="520" y="140" font-size="20" fill="#2f6db3" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">ворота А1, А2</text>
+<text x="312.8" y="611.2" font-size="22" fill="#c23b2b" font-weight="700" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">−530</text>
+<text x="60" y="1187.2" font-size="20" fill="#1d2329" font-weight="700" stroke="#d9d3c6" stroke-width="6" paint-order="stroke" stroke-linejoin="round">дно −1060</text>
+<text x="60" y="624.6" font-size="20" fill="#1d2329" font-weight="700" stroke="#d9d3c6" stroke-width="6" paint-order="stroke" stroke-linejoin="round">дно раскола −470</text>
+<polyline points="105.4,1004.8 112,1021.8" fill="none" stroke="#c77700" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="105.4" cy="1004.8" r="4" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="120" y="1028.8" font-size="20" fill="#c77700" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">шахты груза</text>
+<polyline points="294.6,1110.4 221.2,1103.4" fill="none" stroke="#2e7d4f" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="294.6" cy="1110.4" r="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="90" y="1110.4" font-size="20" fill="#2e7d4f" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">лифты людей</text>
+<polyline points="197.6,881.9 191.2,825" fill="none" stroke="#c77700" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="197.6" cy="881.9" r="4" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="60" y="832" font-size="20" fill="#c77700" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">улица груза</text>
+<polyline points="476,736 552,767.4" fill="none" stroke="#1d2329" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="476" cy="736" r="4" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<text x="560" y="774.4" font-size="20" fill="#1d2329" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">ячейки</text>
+<rect x="770" y="200" width="982" height="470" fill="url(#rock)" stroke="#1d2329" stroke-width="2"/>
+<rect x="1556.1" y="201" width="194.9" height="468" fill="#fbfaf7" stroke="none" stroke-width="1.5"/>
+<text x="790" y="188" font-size="26" fill="#1d2329" font-weight="700">Дорога корабля в зал, −530 м</text>
+<rect x="1112.4" y="389.5" width="252.3" height="130.5" fill="#fffaf0" stroke="#1d2329" stroke-width="3"/>
+<rect x="1364.7" y="461.3" width="191.4" height="58.7" fill="#fffaf0" stroke="#1d2329" stroke-width="3"/>
+<rect x="1543.1" y="461.3" width="13.1" height="58.7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<circle cx="1549.6" cy="439.5" r="17" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="1549.6" y="446.5" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<rect x="1390.8" y="461.3" width="8.7" height="58.7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<circle cx="1395.2" cy="439.5" r="17" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="1395.2" y="446.5" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<rect x="1364.7" y="461.3" width="5" height="58.7" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<circle cx="1366" cy="439.5" r="17" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="1366" y="446.5" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<rect x="1556.1" y="520" width="156.6" height="60.9" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<rect x="1564.8" y="465.6" width="134.9" height="54.4" fill="#eef4fa" stroke="#2f6db3" stroke-width="3"/>
+<polygon points="1677.9,508.3 1658.8,502.7 1643.1,499.4 1624,498.3 1608.3,497.7 1597.9,492.2 1592.6,492.2 1597.9,500.5 1590.9,502.7 1590.9,510.5 1608.3,513.3 1660.5,513.3" fill="#2f6db3" stroke="#fff" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="1610,513 1610,520" fill="none" stroke="#2f6db3" stroke-width="1.5" stroke-linejoin="round"/>
+<polyline points="1658.8,513 1658.8,520" fill="none" stroke="#2f6db3" stroke-width="1.5" stroke-linejoin="round"/>
+<polyline points="1634.4,205 1634.4,463.5" fill="none" stroke="#2f6db3" stroke-width="4" stroke-dasharray="9 6" stroke-linejoin="round" marker-end="url(#aship)"/>
+<polygon points="1343,508.3 1323.8,502.7 1308.2,499.4 1289,498.3 1273.4,497.7 1262.9,492.2 1257.7,492.2 1262.9,500.5 1256,502.7 1256,510.5 1273.4,513.3 1325.6,513.3" fill="#2f6db3" stroke="#fff" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="1275.1,513 1275.1,520" fill="none" stroke="#2f6db3" stroke-width="1.5" stroke-linejoin="round"/>
+<polyline points="1323.8,513 1323.8,520" fill="none" stroke="#2f6db3" stroke-width="1.5" stroke-linejoin="round"/>
+<rect x="1203.8" y="509.6" width="21.8" height="8.3" rx="5" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<rect x="1129.8" y="433" width="226.2" height="6.1" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<rect x="1173.3" y="439.1" width="13.1" height="6.1" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<polyline points="1179.8,439.1 1179.8,480.9" fill="none" stroke="#1d2329" stroke-width="2" stroke-linejoin="round"/>
+<rect x="1171.1" y="480.9" width="17.4" height="14.8" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<rect x="1116.8" y="520" width="30.4" height="18.3" fill="#f3d9a8" stroke="#c77700" stroke-width="2"/>
+<circle cx="1251.6" cy="509" r="1.5" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<rect x="1250" y="510.7" width="3.3" height="9.3" rx="1" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<circle cx="1241.2" cy="509" r="1.5" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<rect x="1239.5" y="510.7" width="3.3" height="9.3" rx="1" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<circle cx="1347.3" cy="509" r="1.5" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<rect x="1345.7" y="510.7" width="3.3" height="9.3" rx="1" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<polyline points="1112.4,520 1112.4,570" fill="none" stroke="#1d2329" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="1364.7,520 1364.7,570" fill="none" stroke="#1d2329" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="1112.4,564 1364.7,564" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="1106.4,558 1118.4,570" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="1358.7,558 1370.7,570" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="1238.6" y="592" font-size="22" fill="#1d2329" font-weight="700" text-anchor="middle" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">58 м</text>
+<polyline points="1364.7,520 1364.7,570" fill="none" stroke="#1d2329" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="1556.1,520 1556.1,570" fill="none" stroke="#1d2329" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="1364.7,564 1556.1,564" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="1358.7,558 1370.7,570" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="1550.1,558 1562.1,570" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="1460.4" y="592" font-size="22" fill="#1d2329" font-weight="700" text-anchor="middle" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">44 м</text>
+<polyline points="1556.1,520 1556.1,626" fill="none" stroke="#1d2329" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="1712.7,520 1712.7,626" fill="none" stroke="#1d2329" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="1556.1,620 1712.7,620" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="1550.1,614 1562.1,626" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="1706.7,614 1718.7,626" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="1634.4" y="648" font-size="22" fill="#1d2329" font-weight="700" text-anchor="middle" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">36 м</text>
+<polyline points="1112.4,520 1092.4,520" fill="none" stroke="#1d2329" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="1112.4,389.5 1092.4,389.5" fill="none" stroke="#1d2329" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="1098.4,520 1098.4,389.5" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="1092.4,526 1104.4,514" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="1092.4,395.5 1104.4,383.5" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="1088.4" y="462.5" font-size="22" fill="#1d2329" font-weight="700" text-anchor="end" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">30 м</text>
+<text x="1238.6" y="413.4" font-size="26" fill="#1d2329" font-weight="700" text-anchor="middle">зал</text>
+<text x="1464.8" y="496.5" font-size="20" fill="#1d2329" text-anchor="middle">камера 35 м</text>
+<text x="1660.5" y="232" font-size="26" fill="#1d2329" font-weight="700" text-anchor="middle">щель</text>
+<text x="770" y="716" font-size="26" fill="#1d2329" font-weight="700">Почему зал здесь</text>
+<text x="770" y="754" font-size="22" fill="#1d2329">1. Ниже дна раскола (−470 м) вокруг только скала: тише и есть куда расти.</text>
+<text x="770" y="783" font-size="22" fill="#1d2329">2. Мачта 25 ближе всех к воротам порта: домой 2:41. Сейчас в игре 1:55.</text>
+<text x="770" y="812.1" font-size="22" fill="#1d2329">3. Второй вариант: выше, −200 м. Домой 2:14, но там рукав раскола стоит</text>
+<text x="770" y="841.1" font-size="22" fill="#1d2329">    в 49 м за стеной щели: горловина и зал в скалу не влезают.</text>
+<text x="770" y="892" font-size="26" fill="#1d2329" font-weight="700">Почему щель 160 м</text>
+<text x="770" y="930" font-size="22" fill="#1d2329">По бокам по 36 м: там ездят платформы с комнатами, у каждой стены свои.</text>
+<text x="770" y="959" font-size="22" fill="#1d2329">Посередине 88 м: там идут большие корабли, вдоль, носом вперёд.</text>
+<text x="770" y="988.1" font-size="22" fill="#1d2329">Гигант шире 88 м просит комнаты уйти в карманы. Таких 6 на весь порт.</text>
+<text x="770" y="1040" font-size="26" fill="#1d2329" font-weight="700">Что держит стены</text>
+<text x="770" y="1078" font-size="22" fill="#1d2329">Глухой пролёт 32 м через каждые 64 м: рёбра скалы, трубы, окна, лестницы.</text>
+<text x="770" y="1107" font-size="22" fill="#1d2329">Между щелью и рукавом везде от 15 м скалы. Кроме 64 нарочных окон,</text>
+<text x="770" y="1136.1" font-size="22" fill="#1d2329">сквозь них из щели виден раскол.</text>
+<rect x="48" y="1207" width="26" height="16" rx="3" fill="#2f6db3" stroke="none" stroke-width="1.5"/>
+<text x="82" y="1222" font-size="20" fill="#1d2329">корабли и комнаты</text>
+<rect x="296.2" y="1207" width="26" height="16" rx="3" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="330.2" y="1222" font-size="20" fill="#1d2329">груз</text>
+<rect x="406.6" y="1207" width="26" height="16" rx="3" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="440.6" y="1222" font-size="20" fill="#1d2329">люди</text>
+<rect x="517" y="1207" width="26" height="16" rx="3" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="551" y="1222" font-size="20" fill="#1d2329">ворота и зал Лёши</text>
+<rect x="765.2" y="1207" width="26" height="16" rx="3" fill="#9fb3c6" stroke="none" stroke-width="1.5"/>
+<text x="799.2" y="1222" font-size="20" fill="#1d2329">ячейки</text>
+<rect x="896.8" y="1207" width="26" height="16" rx="3" fill="#5b6b79" stroke="none" stroke-width="1.5"/>
+<text x="930.8" y="1222" font-size="20" fill="#1d2329">раскол</text>
+</svg>

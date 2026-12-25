@@ -8,7 +8,8 @@ let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 214748364
 
 // ----- the pilot's own way: what the game measures today, with the ride of the room replaced
 const own = P.own, GAME = {down: 115, up: 133, ride: 45};           // docs/plans/gameplay/hangars.md: 1:55, 2:13, 45 s
-const drop = leg(own.y - P.storey.y, P.mast), slide = P.room.l + own.neck + 2.5, into = leg(slide, P.mast.slide), locks = 4;
+// Two slides with a stop between: gates 1 and 2 are never open together, so the room waits in the chamber while one shuts and the other opens.
+const drop = leg(own.y - P.storey.y, P.mast), slide = P.room.l + own.neck + 2.5, first = P.room.l + 5.5, into = leg(first, P.mast.slide) + leg(slide - first, P.mast.slide), locks = own.locks.reduce((a, b) => a + b);
 const ride = drop + into + locks;
 say('Щ1', GAME.down - GAME.ride + ride <= 180, `домой ${min(GAME.down - GAME.ride + ride)}: из них вниз ${drop.toFixed(0)} с, через горловину ${into.toFixed(0)} с, ворота ${locks} с`);
 say('Щ2', GAME.up - GAME.ride + ride <= 210, `наверх ${min(GAME.up - GAME.ride + ride)} обычно`);
@@ -64,9 +65,11 @@ const ways = [
   ['носовой шлюз', B.x, B.y, B.z], ['дорога гигантов', [B.x[1], X[1]], [-392, -330], [-64, 64]],
   ...P.lifts.x.map((x, i) => [`большой лифт ${i + 1}`, [x - 157, x + 157], Y, [-H + 4, H - 4]]),
   ['груз: тыловые шахты', X, [-1060, -20], [-H - 212, -H - 200]], ['груз: нижняя улица', X, [-756, -748], [-H - 8, -H]],
-  ['люди: лифты в глухом пролёте', [P.own.people - 16, P.own.people + 16], [-1040, -20], [-H - 12, -H]], ['люди: галерея', X, [-534, -526], [-H - 4, -H]]];
+  ['люди: лифты в глухом пролёте', [P.own.people + 1, P.own.people + 16], [-1040, -20], [-H - 12, -H]],
+  // Behind the upper cells runs the rift: their cargo comes round it, along the lower street and up inside the solid bay.
+  ['груз: малые лифты в глухом пролёте', [P.own.people - 16, P.own.people - 1], [-1040, -96], [-H - 12, -H - 5]], ['люди: галерея', X, [-534, -526], [-H - 4, -H]]];
 const NODES = [['комнаты, северная', 'улица комнат, север', 'У2 стрелка мачты'], ['комнаты, южная', 'улица комнат, юг', 'У2'], ['комнаты,', 'дорога гигантов', 'У3 переезд'], ['большой лифт', 'дорога гигантов', 'У4 пересадка гиганта'], ['носовой шлюз', 'дорога гигантов', 'У5'], ['улица комнат', 'большой лифт', 'У2: платформа лифта не поднимается выше −110'],
-  ['груз: нижняя улица', 'люди', 'У6 тыл под полом'], ['люди: лифты', 'люди: галерея', 'У7 площадка соседей']];
+  ['груз: нижняя улица', 'груз: малые', 'У6 пересадка груза'], ['груз: нижняя улица', 'люди', 'У6 тыл под полом'], ['люди: лифты', 'люди: галерея', 'У7 площадка соседей']];
 const over = (p, q) => p[0] < q[1] - 0.5 && q[0] < p[1] - 0.5, meet = [];
 for (let i = 0; i < ways.length; i++) for (let j = i + 1; j < ways.length; j++) if ([1, 2, 3].every((k) => over(ways[i][k], ways[j][k]))) meet.push([ways[i][0], ways[j][0]]);
 // The lanes of the rooms end where a great lift stands: there are no masts.
@@ -85,9 +88,18 @@ const eyes = []; for (const m of masts) { const x = m.x + P.mast.pitch / 2 + (m.
 let near = 1e9; for (const [s, x, y] of eyes) if (s < 0) for (const [t, u, w] of eyes) if (t > 0) { const d = Math.hypot(x - u, y - w), sight = Math.atan2(d, 2 * H) * 180 / Math.PI; if (Math.hypot(d, 2 * H) < 400) near = Math.min(near, sight); }
 say('Щ9', near >= 9, `ближайшее чужое окно в стороне на ${near.toFixed(0)}° от прямого взгляда (узкое окно видит ±8° вбок от своей оси, вниз и вверх сколько угодно)`);
 
+// Found while the frame was drawn, after the thresholds were set: the open shield of the first gate must cover neither the window nor the neighbours' deck.
+const shield = [own.mast + own.shield * 20.5 - 11.7, own.mast + own.shield * 20.5 + 11.7], clear = (a, b) => shield[1] <= a || shield[0] >= b;
+say('Щ11', clear(...own.lounge) && clear(...own.stage), `(добавлен после прогона) открытый щит стоит на x ${shield.map((x) => x.toFixed(0)).join('…')}, окно ${own.lounge.join('…')}, площадка ${own.stage.join('…')}`);
+
+// Added too: the counterweight and the gears hold the heaviest ship of the classes we take.
+const L_ = P.lifts, all = L_.own + F.heaviest.t; say('Щ12', L_.blocks * L_.block >= all - L_.gears, `(добавлен после прогона) ${F.heaviest.name} ${F.heaviest.t} т и платформа ${L_.own} т: ${Math.round(all / L_.block)} блоков из ${L_.blocks}, шестерням остаётся ${Math.abs(all - Math.round(all / L_.block) * L_.block)} т из ${L_.gears}`);
+
 // A small ship may stand on a great place (the rule of the city's hangars): a spare L takes two medium ships, a spare XL four.
 const spare = Math.max(0, count.L - Math.ceil(F.L / 0.9)) * 2 + Math.max(0, count.XL - Math.ceil(F.XL / 0.9)) * 4, have = {...count, M: count.M + spare};
 const need = {S, M: F.M, L: F.L, XL: F.XL}, full = Object.entries(need).map(([k, n]) => [k, n, have[k] ?? 0, n / (have[k] ?? 0)]);
 say('Щ10', full.every((x) => x[3] <= 0.9), full.map(([k, n, c, r]) => `${k} ${n} из ${c} (${Math.round(r * 100)} %)`).join(', ') + `; ${spare} мест M стоят в больших ячейках`);
+// The joint with the port, which is not ours to decide: one gate today turns a ship in and a ship out in 185 s (docs/plans/gameplay/hangars.md).
+const cycle = 185, gates = Math.ceil(moves / (2 * 3600 / cycle) / 0.85); out.push(`СТЫК С ПОРТОМ, открыт: ${moves} движений в час пик просят ${gates} ворот при загрузке до 85 %, сейчас их ${P.storey.gates.length}`);
 console.log(out.join('\n')); console.log(`мачт ${masts.length}, больших залов как у Лёши ${count.hall}, сквозных проёмов к расколу ${count.gate ?? 0}`);
 process.exitCode = out.some((x) => x.startsWith('НЕТ')) ? 1 : 0;

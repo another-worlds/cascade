@@ -52,6 +52,8 @@ tech (техника), process (процесс).
 
 | ID | Document | What it answers | Domain |
 | --- | --- | --- | --- |
+| ПВ-075 | [2026-12-25-ship-size-classes.md](2026-12-25-ship-size-classes.md) | The size classes of Star Citizen with 23 ships in metres and tonnes, its four hangar sizes, and the cells of our slit that hold them | look |
+| ПВ-074 | [2026-12-25-hangar-slit-samples.md](2026-12-25-hangar-slit-samples.md) | What makes a vast shared hangar beautiful and private at once: ship lifts, car towers, blast doors, Sidonia and Elysium; why a ring of windows feels like a panopticon | look |
 | ПВ-063 | [2026-12-24-teaching-in-the-world.md](2026-12-24-teaching-in-the-world.md) | How to teach work with the hands without a sign over the view: an offer one may refuse, a person who asks about what the hands have done, together and then alone, a mistake sent back to the sign that speaks against it, a card to come back to. Not read by Alex. | play (also interface) |
 | ПВ-059 | [2026-12-24-context-use.md](2026-12-24-context-use.md) | Why sessions compact so often and what they should read: our own numbers (63% of the code is opened again after a compaction, documents are about 4%) and eight sources; read by the place, hand over, start clean; no map of the code (Alex has not read it) | process |
 | ПВ-052 | [2026-12-24-field-diagnostics.md](2026-12-24-field-diagnostics.md) | How a person finds and mends a fault with their own hands while a program advises: a code that names the sign and not the part, one question to the eyes, probes, advice with its reasons, a handle led by the mouse; why a key that mends by itself and a program that names the part at once are not taken (Alex has not read it) | play (also interface) |
@@ -102,16 +104,16 @@ copied from the Claude project is one file: an English header (ID, domain,
 one line) and the full Russian text. Reviews marked «Not reviewed by
 Alex» (Лёша не смотрел) stay drafts until he looks. Working notes behind the
 reviews are in [notes/](notes/README.md), their pictures in
-[images/](images/README.md). Next free ID: ПВ-064: ПВ-040 to ПВ-048,
-ПВ-050, ПВ-051, ПВ-053 to ПВ-058 and ПВ-060 to ПВ-062 are taken by other branches and open pull requests.
+[images/](images/README.md). Next free ID: ПВ-076: ПВ-040 to ПВ-048,
+ПВ-050, ПВ-051, ПВ-053 to ПВ-058, ПВ-060 to ПВ-062 and ПВ-064 to ПВ-073 are taken by other branches and open pull requests.
 
 ## By domain
 
 | Domain | Reviews |
 | --- | --- |
 | vision (видение) | 003, 011, 016; also 029, 032, 035, 036 |
-| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039, 049, 052; also 009, 011, 023, 028, 030, 031, 032, 035, 036, 037, 038 |
-| look (облик) | 007, 008, 023, 024, 025, 030, 031, 032, 037; also 004, 006, 020, 021, 022, 027, 029, 033, 034, 038 |
+| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039, 049, 052; also 009, 011, 023, 028, 030, 031, 032, 035, 036, 037, 038, 074, 075 |
+| look (облик) | 007, 008, 023, 024, 025, 030, 031, 032, 037, 074, 075; also 004, 006, 020, 021, 022, 027, 029, 033, 034, 038 |
 | interface (интерфейс) | 009, 026, 028; also 007, 014, 020, 021, 023, 024, 025, 027, 030, 031, 033, 039, 049, 052 |
 | tech (техника) | 002, 038; also 012, 034, 037, 049 |
 | process (процесс) | 001, 005, 013, 015, 017, 018, 035, 036, 059; also 024 |

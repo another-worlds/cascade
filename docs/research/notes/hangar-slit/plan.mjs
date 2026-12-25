@@ -14,7 +14,9 @@ export const P = {
   room: {w: 19, l: 31, h: 12.5},
   // Three streets along the slit, each at its own height.
   streets: {rooms: {y: -84, v: 17, a: 1.3}, giants: {y: -384, v: 3, a: 0.1}, cargo: {y: -752, v: 8, a: 0.8}},
-  lifts: {x: [620, 1620, 2570], deck: [260, 88, 18], tower: [15, 30], ends: 141, v: 4, a: 0.2, block: 2000, blocks: 24, shift: {v: 1, a: 0.1}, own: 12000},
+  lifts: {x: [620, 1620, 2570], deck: [260, 88, 18], tower: [15, 30], ends: 141, v: 4, a: 0.2, block: 2000, blocks: 28, gears: 1000, shift: {v: 1, a: 0.1}, own: 12000},
+  // The small lift inside a solid bay: crates and parts from the lower street to the cells; the plate as in the game (ADR 0105).
+  small: {plate: [11, 6], v: 4, a: 0.8},
   // The lock at the bow stands aside: the lane of the north wall stays free for the rooms, its south side is sunk into the wall.
   bow: {x: [-60, 250], y: [-392, -312], z: [-44, 100], gate: [136, 72], leaf_s: 90, bridge: {x: 262, y: -404}},
   // Cells: the opening along the wall and up, the depth, one step of height.
@@ -24,8 +26,9 @@ export const P = {
     L: {open: [132, 34], deep: 84, step: 44, per: 2},
     XL: {open: [264, 62], deep: 134, step: 80, per: 1},
   },
-  own: {mast: 25, side: -1, y: -530, hall: [146, 58, 30], neck: 44, gates: [3, 2, 0.6], chamber: 35, open: [21, 13.5], people: -20, lounge: [42, 54], window: [12, 1.4]},
-  fleet: {people: 820000, per: 200, M: 260, L: 24, XL: 6, day: 0.2, peak: 0.1, L_h: 2, XL_h: 0.25},
+  // `shield`: the side the first gate rolls to, away from the window; `stage`: the deck of the neighbours, `lounge` and its window, in x; `locks`: seconds the room waits in the chamber: gate 1 shuts, gate 2 opens.
+  own: {mast: 25, side: -1, y: -530, hall: [146, 58, 30], neck: 44, gates: [3, 2, 0.6], chamber: 35, locks: [3, 3], open: [21, 13.5], people: -20, lounge: [42, 54], window: [12, 1.4], shield: -1, stage: [-39, -8.2]},
+  fleet: {people: 820000, per: 200, M: 260, L: 24, XL: 6, day: 0.2, peak: 0.1, L_h: 2, XL_h: 0.25, heaviest: {name: '890 Jump', t: 43896}},
 };
 
 /** The rock between a point and the nearest arm of the rift, metres; under its bed there is only rock. */

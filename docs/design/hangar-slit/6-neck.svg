@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1340" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Горловина: три двери между миром и домом</title>
+<defs><marker id="aink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2329"/></marker><marker id="aship" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2f6db3"/></marker><marker id="acargo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c77700"/></marker><marker id="apeople" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2e7d4f"/></marker><marker id="ared" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c23b2b"/></marker><marker id="anode" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7a4fb5"/></marker><marker id="adim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6b7178"/></marker><pattern id="rock" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><rect width="16" height="16" fill="#d9d3c6"/><path d="M0 0V16" stroke="#c6beae" stroke-width="2.4"/></pattern><linearGradient id="haze" x1="0" x2="1"><stop offset="0" stop-color="#2f6db3" stop-opacity=".05"/><stop offset="1" stop-color="#2f6db3" stop-opacity=".34"/></linearGradient></defs>
+<rect width="1800" height="1340" fill="#f6f4ef"/>
+<text x="48" y="62" font-size="38" fill="#1d2329" font-weight="700">6. Горловина: три двери между миром и домом</text>
+<text x="48" y="98" font-size="22" fill="#6b7178">Вид сверху, один масштаб. Щель справа, зал слева. Ворота 1 и 2 никогда не открыты вместе.</text>
+<rect x="48" y="150" width="1704" height="989.2" fill="url(#rock)" stroke="#1d2329" stroke-width="2"/>
+<rect x="1344.4" y="151" width="406.6" height="987.2" fill="#fbfaf7" stroke="none" stroke-width="1.5"/>
+<rect x="49" y="151" width="873" height="987.2" fill="#fffaf0" stroke="none" stroke-width="1.5"/>
+<polyline points="922,150 922,1139.2" fill="none" stroke="#1d2329" stroke-width="4" stroke-linejoin="round"/>
+<polyline points="1344.4,150 1344.4,1139.2" fill="none" stroke="#1d2329" stroke-width="4" stroke-linejoin="round"/>
+<rect x="922" y="692.8" width="422.4" height="201.6" fill="#fffaf0" stroke="#1d2329" stroke-width="3"/>
+<rect x="920" y="956.8" width="393.6" height="115.2" fill="#f3d9a8" stroke="none" stroke-width="1.5"/>
+<polyline points="922,956.8 1344.4,956.8" fill="none" stroke="#1d2329" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="922,1072 1344.4,1072" fill="none" stroke="#1d2329" stroke-width="3" stroke-linejoin="round"/>
+<rect x="922" y="347.2" width="422.4" height="28.8" fill="#dcebdf" stroke="#2e7d4f" stroke-width="2"/>
+<rect x="1358.4" y="486.4" width="329.6" height="614.4" fill="#d8dde0" stroke="#4a5259" stroke-width="2"/>
+<rect x="1370.4" y="702.4" width="297.6" height="182.4" fill="#eef4fa" stroke="#2f6db3" stroke-width="4"/>
+<polygon points="1613.2,793.6 1585.6,805.3 1535.4,807.1 1499.2,838.7 1464.6,838.7 1468,811.6 1440.4,808.9 1440.4,778.3 1468,775.6 1464.6,748.5 1499.2,748.5 1535.4,780.1 1585.6,781.9" fill="#2f6db3" stroke="#fff" stroke-width="1" opacity="1" stroke-linejoin="round"/>
+<rect x="1004.6" y="702.4" width="297.6" height="182.4" fill="none" stroke="#2f6db3" stroke-width="3" stroke-dasharray="10 7"/>
+<polyline points="1382.8,793.6 935.4,793.6" fill="none" stroke="#2f6db3" stroke-width="6" stroke-linejoin="round" marker-end="url(#aship)"/>
+<rect x="1344.4" y="179.2" width="192" height="295.7" fill="#e9d9b8" stroke="#c77700" stroke-width="3"/>
+<circle cx="1421.2" cy="419.2" r="7" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<circle cx="1440.4" cy="448" r="7" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<circle cx="1382.8" cy="246.4" r="7" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="1440.4" y="313.6" font-size="21" fill="#1d2329" font-weight="700" text-anchor="middle">площадка</text>
+<text x="1440.4" y="341.3" font-size="21" fill="#1d2329" font-weight="700" text-anchor="middle">соседей</text>
+<rect x="1315.6" y="692.8" width="28.8" height="201.6" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<circle cx="1330" cy="920.3" r="20" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="1330" y="927.3" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<rect x="979.6" y="692.8" width="19.2" height="201.6" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<circle cx="989.2" cy="663" r="20" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="989.2" y="670" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<rect x="922" y="692.8" width="7" height="201.6" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<circle cx="924.9" cy="663" r="20" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="924.9" y="670" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<rect x="1306" y="484.5" width="38.4" height="205.4" fill="#fbfaf7" stroke="#1d2329" stroke-width="2"/>
+<rect x="1309.8" y="488.3" width="26.9" height="163.2" fill="#f3d6cf" stroke="#c23b2b" stroke-width="3" stroke-dasharray="8 6"/>
+<text x="1296.4" y="553.6" font-size="20" fill="#c23b2b" text-anchor="end" stroke="#d9d3c6" stroke-width="6" paint-order="stroke" stroke-linejoin="round">ниша в стене:</text>
+<text x="1296.4" y="580" font-size="20" fill="#c23b2b" text-anchor="end" stroke="#d9d3c6" stroke-width="6" paint-order="stroke" stroke-linejoin="round">сюда уходит щит,</text>
+<text x="1296.4" y="606.4" font-size="20" fill="#c23b2b" text-anchor="end" stroke="#d9d3c6" stroke-width="6" paint-order="stroke" stroke-linejoin="round">позади рельсов</text>
+<rect x="1345.4" y="483.3" width="11" height="12" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<rect x="1345.4" y="686.8" width="11" height="12" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<rect x="1345.4" y="888.4" width="11" height="12" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<rect x="1345.4" y="1091.9" width="11" height="12" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<rect x="1311.8" y="959.8" width="30.7" height="109.2" fill="#9fd0ff" stroke="#1d2329" stroke-width="2"/>
+<text x="1114" y="1024" font-size="24" fill="#1d2329" font-weight="700" text-anchor="middle">комната отдыха</text>
+<text x="1382.8" y="1001" font-size="21" fill="#1d2329" font-weight="700">окно в щель,</text>
+<text x="1382.8" y="1028.7" font-size="21" fill="#1d2329" font-weight="700">12 × 1,4 м, со ставнем</text>
+<text x="1133.2" y="403.8" font-size="20" fill="#2e7d4f" text-anchor="middle" stroke="#d9d3c6" stroke-width="6" paint-order="stroke" stroke-linejoin="round">коридор от площадки к своей двери</text>
+<text x="1152.4" y="931.8" font-size="22" fill="#1d2329" text-anchor="middle" stroke="#d9d3c6" stroke-width="6" paint-order="stroke" stroke-linejoin="round">камера 35 м</text>
+<text x="1620" y="214" font-size="32" fill="#1d2329" font-weight="700">Щель</text>
+<circle cx="898" cy="921.3" r="9" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<polyline points="922,1123.8 1344.4,1123.8" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="916,1117.8 928,1129.8" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="1338.4,1117.8 1350.4,1129.8" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="1133.2" y="1114.8" font-size="22" fill="#1d2329" font-weight="700" text-anchor="middle" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">горловина 44 м</text>
+<polyline points="1344.4,1125.8 1690,1125.8" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="1338.4,1119.8 1350.4,1131.8" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="1684,1119.8 1696,1131.8" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="1517.2" y="1116.8" font-size="22" fill="#1d2329" font-weight="700" text-anchor="middle" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">полоса комнат 36 м</text>
+<polyline points="1267.6,692.8 1267.6,894.4" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="1273.6,686.8 1261.6,698.8" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="1273.6,888.4 1261.6,900.4" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="1257.6" y="801.3" font-size="22" fill="#1d2329" font-weight="700" text-anchor="end" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">21 м</text>
+<text x="84" y="214" font-size="32" fill="#1d2329" font-weight="700">Зал</text>
+<text x="84" y="280" font-size="24" fill="#c23b2b" font-weight="700">1 «Щит», 3 м стали</text>
+<text x="84" y="312" font-size="22" fill="#1d2329">Держит воздух зала, если щель свой потеряла: тогда на проём</text>
+<text x="84" y="341" font-size="22" fill="#1d2329">давит 2900 т. Снаружи он говорит: «здесь живут».</text>
+<text x="84" y="398" font-size="24" fill="#c23b2b" font-weight="700">2 «Тишина», 2 м</text>
+<text x="84" y="430" font-size="22" fill="#1d2329">Ждёт, пока закроются первые. Шум и ветер щели остаются</text>
+<text x="84" y="459" font-size="22" fill="#1d2329">в камере.</text>
+<text x="84" y="516" font-size="24" fill="#c23b2b" font-weight="700">3 «Дом», 0,6 м</text>
+<text x="84" y="548" font-size="22" fill="#1d2329">Две створки. Их закрывает сам пилот, рычагом у стены.</text>
+<text x="84" y="577" font-size="22" fill="#1d2329">С этой минуты его никто не видит и не слышит.</text>
+<text x="84" y="680" font-size="21" fill="#6b7178">Второй вариант: одна дверь прямо в щель, как у колодца. Дорога</text>
+<text x="84" y="707.7" font-size="21" fill="#6b7178">короче, но тишины нет, а поломка одной двери запирает корабль</text>
+<text x="84" y="735.4" font-size="21" fill="#6b7178">или выпускает воздух. Образец: Шайенн-Маунтин, ПВ-074.</text>
+<polyline points="898,921.3 728.2,922.2" fill="none" stroke="#2e7d4f" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="898" cy="921.3" r="4" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="560" y="929.9" font-size="22" fill="#2e7d4f" font-weight="700" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">рычаг ворот 3</text>
+<polyline points="902.8,1014.4 848.3,1035.5" fill="none" stroke="#1d2329" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="902.8" cy="1014.4" r="4" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<text x="520" y="1043.2" font-size="22" fill="#1d2329" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">отсюда видно щель насквозь</text>
+<text x="48" y="1195.2" font-size="26" fill="#1d2329" font-weight="700">От верхней улицы до пола зала 1:31. Вся дорога домой 2:41, сейчас в игре 1:55</text>
+<rect x="48" y="1215.2" width="621.7" height="42" rx="3" fill="#2f6db3" stroke="none" stroke-width="1.5"/>
+<text x="360.4" y="1243.2" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">52 с</text>
+<text x="48" y="1285.2" font-size="20" fill="#1d2329">по мачте вниз</text>
+<rect x="672.7" y="1215.2" width="189.3" height="42" rx="3" fill="#2f6db3" stroke="none" stroke-width="1.5"/>
+<text x="768.9" y="1243.2" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">16 с</text>
+<text x="672.7" y="1285.2" font-size="20" fill="#1d2329">в камеру</text>
+<rect x="865.1" y="1215.2" width="69.5" height="42" rx="3" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="901.3" y="1243.2" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">6 с</text>
+<text x="901.3" y="1315.2" font-size="20" fill="#1d2329" text-anchor="middle">ворота 1 закрылись, 2 открылись</text>
+<rect x="937.6" y="1215.2" width="207.4" height="42" rx="3" fill="#2f6db3" stroke="none" stroke-width="1.5"/>
+<text x="1042.8" y="1243.2" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">17 с</text>
+<text x="1148" y="1285.2" font-size="20" fill="#1d2329" text-anchor="end">в зал</text>
+<text x="1240" y="1195.2" font-size="26" fill="#1d2329" font-weight="700">Тишина ступенями (догадка)</text>
+<rect x="1330" y="1215.2" width="270" height="28" rx="3" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<text x="1318" y="1236.2" font-size="20" fill="#1d2329" text-anchor="end">щель</text>
+<text x="1610" y="1236.2" font-size="20" fill="#1d2329" font-weight="700">75 дБ</text>
+<rect x="1330" y="1251.2" width="180" height="28" rx="3" fill="#8d969c" stroke="none" stroke-width="1.5"/>
+<text x="1318" y="1272.2" font-size="20" fill="#1d2329" text-anchor="end">камера</text>
+<text x="1520" y="1272.2" font-size="20" fill="#1d2329" font-weight="700">50 дБ</text>
+<rect x="1330" y="1287.2" width="108" height="28" rx="3" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="1318" y="1308.2" font-size="20" fill="#1d2329" text-anchor="end">зал</text>
+<text x="1448" y="1308.2" font-size="20" fill="#1d2329" font-weight="700">30 дБ</text>
+</svg>

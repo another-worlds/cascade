@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1450" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Зал Лёши: сам большой, снаружи маленький</title>
+<defs><marker id="aink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2329"/></marker><marker id="aship" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2f6db3"/></marker><marker id="acargo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c77700"/></marker><marker id="apeople" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2e7d4f"/></marker><marker id="ared" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c23b2b"/></marker><marker id="anode" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7a4fb5"/></marker><marker id="adim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6b7178"/></marker><pattern id="rock" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><rect width="16" height="16" fill="#d9d3c6"/><path d="M0 0V16" stroke="#c6beae" stroke-width="2.4"/></pattern><linearGradient id="haze" x1="0" x2="1"><stop offset="0" stop-color="#2f6db3" stop-opacity=".05"/><stop offset="1" stop-color="#2f6db3" stop-opacity=".34"/></linearGradient></defs>
+<rect width="1800" height="1450" fill="#f6f4ef"/>
+<text x="48" y="62" font-size="38" fill="#1d2329" font-weight="700">7. Зал Лёши: сам большой, снаружи маленький</text>
+<text x="48" y="98" font-size="22" fill="#6b7178">Вид сверху. Зал из игры, 146 × 58 × 30 м, переносим как есть. Новое: горловина, комната отдыха с окном, коридор людей.</text>
+<rect x="48" y="140" width="1704" height="1240" fill="url(#rock)" stroke="none" stroke-width="1.5"/>
+<rect x="128" y="196" width="1606" height="638" fill="#fffaf0" stroke="#1d2329" stroke-width="5"/>
+<rect x="859.5" y="834" width="231" height="484" fill="#fffaf0" stroke="#1d2329" stroke-width="4"/>
+<rect x="1162" y="831" width="132" height="451" fill="#f3d9a8" stroke="#1d2329" stroke-width="4"/>
+<rect x="463.5" y="834" width="33" height="484" fill="#dcebdf" stroke="#2e7d4f" stroke-width="3"/>
+<rect x="48" y="1318" width="1704" height="62" fill="#fbfaf7" stroke="none" stroke-width="1.5"/>
+<polyline points="48,1318 1752,1318" fill="none" stroke="#1d2329" stroke-width="4" stroke-linejoin="round"/>
+<rect x="870.9" y="478.7" width="215.6" height="355.3" fill="#eef4fa" stroke="#2f6db3" stroke-width="4"/>
+<polygon points="978.3,754.8 964.9,723.1 962.8,665.7 926.6,624.1 926.6,584.5 957.6,588.5 960.7,556.8 995.9,556.8 999,588.5 1030,584.5 1030,624.1 993.8,665.7 991.7,723.1" fill="#2f6db3" stroke="#fff" stroke-width="1" opacity="1" stroke-linejoin="round"/>
+<rect x="964" y="518.3" width="30.8" height="39.6" fill="#4a5259" stroke="none" stroke-width="1.5"/>
+<rect x="707.7" y="581" width="123.2" height="231" fill="none" stroke="#2f6db3" stroke-width="2.5" stroke-dasharray="9 6"/>
+<text x="769.3" y="571.1" font-size="20" fill="#2f6db3" font-weight="700" text-anchor="middle" stroke="#fffaf0" stroke-width="6" paint-order="stroke" stroke-linejoin="round">С1</text>
+<rect x="575.7" y="581" width="123.2" height="231" fill="none" stroke="#2f6db3" stroke-width="2.5" stroke-dasharray="9 6"/>
+<text x="637.3" y="571.1" font-size="20" fill="#2f6db3" font-weight="700" text-anchor="middle" stroke="#fffaf0" stroke-width="6" paint-order="stroke" stroke-linejoin="round">С2</text>
+<rect x="443.7" y="581" width="123.2" height="231" fill="none" stroke="#2f6db3" stroke-width="2.5" stroke-dasharray="9 6"/>
+<polygon points="505.3,795.5 491.9,763.8 489.8,706.4 453.6,664.8 453.6,625.2 484.6,629.2 487.7,597.5 522.9,597.5 526,629.2 557,625.2 557,664.8 520.8,706.4 518.7,763.8" fill="#59636c" stroke="#fff" stroke-width="1" opacity="1" stroke-linejoin="round"/>
+<text x="505.3" y="571.1" font-size="20" fill="#2f6db3" font-weight="700" text-anchor="middle" stroke="#fffaf0" stroke-width="6" paint-order="stroke" stroke-linejoin="round">С3</text>
+<rect x="311.7" y="581" width="123.2" height="231" fill="none" stroke="#2f6db3" stroke-width="2.5" stroke-dasharray="9 6"/>
+<polygon points="373.3,795.5 359.9,763.8 357.8,706.4 321.6,664.8 321.6,625.2 352.6,629.2 355.7,597.5 390.9,597.5 394,629.2 425,625.2 425,664.8 388.8,706.4 386.7,763.8" fill="#b8a27e" stroke="#fff" stroke-width="1" opacity="1" stroke-linejoin="round"/>
+<text x="373.3" y="571.1" font-size="20" fill="#2f6db3" font-weight="700" text-anchor="middle" stroke="#fffaf0" stroke-width="6" paint-order="stroke" stroke-linejoin="round">С4</text>
+<rect x="179.7" y="581" width="123.2" height="231" fill="none" stroke="#2f6db3" stroke-width="2.5" stroke-dasharray="9 6"/>
+<text x="241.3" y="571.1" font-size="20" fill="#2f6db3" font-weight="700" text-anchor="middle" stroke="#fffaf0" stroke-width="6" paint-order="stroke" stroke-linejoin="round">С5</text>
+<polyline points="953,355.5 241.3,355.5" fill="none" stroke="#2f6db3" stroke-width="4" stroke-dasharray="12 8" stroke-linejoin="round" marker-end="url(#aship)"/>
+<text x="436" y="343.5" font-size="20" fill="#2f6db3" font-weight="700" text-anchor="middle">дорожка паллет: свои корабли ждут на стоянках</text>
+<rect x="1206" y="372" width="286" height="264" fill="none" stroke="#c77700" stroke-width="3" stroke-dasharray="12 8"/>
+<text x="1349" y="493" font-size="21" fill="#1d2329" font-weight="700" text-anchor="middle">поле для работы</text>
+<text x="1349" y="520.7" font-size="21" fill="#1d2329" font-weight="700" text-anchor="middle">с большими вещами</text>
+<rect x="1113.6" y="251" width="580.8" height="528" fill="none" stroke="#c77700" stroke-width="2"/>
+<rect x="1404" y="251" width="26.4" height="528" fill="#c77700" stroke="none" stroke-width="1.5" opacity="0.5"/>
+<text x="1124.6" y="767" font-size="20" fill="#c77700">кран на 20 т: вся рамка</text>
+<rect x="1346.8" y="196" width="105.6" height="9.9" fill="#4a5259" stroke="#8d8574" stroke-width="1"/>
+<rect x="1481" y="196" width="77" height="9.9" fill="#c9c2b2" stroke="#8d8574" stroke-width="1"/>
+<rect x="1724.1" y="211.4" width="9.9" height="99" fill="#4a5259" stroke="#8d8574" stroke-width="1"/>
+<rect x="1184" y="196" width="132" height="41.8" fill="#c9c2b2" stroke="#8d8574" stroke-width="1"/>
+<rect x="1580" y="273" width="26.4" height="26.4" fill="#c9c2b2" stroke="#8d8574" stroke-width="1"/>
+<rect x="1122.4" y="202.6" width="44" height="28.6" fill="#c9c2b2" stroke="#8d8574" stroke-width="1"/>
+<rect x="1692.2" y="339" width="41.8" height="99" fill="#c9c2b2" stroke="#8d8574" stroke-width="1"/>
+<rect x="141.2" y="209.2" width="107.8" height="41.8" fill="#c9c2b2" stroke="#8d8574" stroke-width="1"/>
+<rect x="128" y="335.7" width="39.6" height="103.4" fill="#c9c2b2" stroke="#8d8574" stroke-width="1"/>
+<rect x="1525" y="328" width="45.1" height="19.8" fill="#c9c2b2" stroke="#8d8574" stroke-width="1"/>
+<rect x="1514" y="570" width="55" height="28.6" fill="#c9c2b2" stroke="#8d8574" stroke-width="1"/>
+<rect x="1624" y="820.8" width="88" height="8.8" fill="#c9c2b2" stroke="#8d8574" stroke-width="1"/>
+<rect x="1657" y="781.2" width="19.8" height="19.8" fill="#c9c2b2" stroke="#8d8574" stroke-width="1"/>
+<rect x="1569" y="757" width="19.8" height="19.8" fill="#c9c2b2" stroke="#8d8574" stroke-width="1"/>
+<rect x="1507.4" y="686.6" width="66" height="7.7" fill="#c9c2b2" stroke="#8d8574" stroke-width="1"/>
+<rect x="1624" y="686.6" width="66" height="7.7" fill="#c9c2b2" stroke="#8d8574" stroke-width="1"/>
+<rect x="1724.1" y="719.6" width="9.9" height="77" fill="#c9c2b2" stroke="#8d8574" stroke-width="1"/>
+<rect x="1342.4" y="824.1" width="77" height="8.8" fill="#c9c2b2" stroke="#8d8574" stroke-width="1"/>
+<text x="1470" y="237.8" font-size="22" fill="#1d2329" font-weight="700" text-anchor="middle">мастерская</text>
+<rect x="1503" y="669" width="231" height="165" fill="#f3d9a8" stroke="none" stroke-width="1.5" opacity="0.45"/>
+<text x="1618.5" y="741.6" font-size="21" fill="#1d2329" font-weight="700" text-anchor="middle">тёплый угол</text>
+<rect x="1602" y="482" width="121" height="66" fill="#f0c98a" stroke="#c77700" stroke-width="4"/>
+<text x="1662.5" y="513" font-size="20" fill="#1d2329" font-weight="700" text-anchor="middle">грузовая</text>
+<text x="1662.5" y="539.4" font-size="20" fill="#1d2329" font-weight="700" text-anchor="middle">плита</text>
+<polyline points="1597.6,504 1509.6,438 1509.6,352.2 986,352.2 979.4,471" fill="none" stroke="#c77700" stroke-width="6" stroke-linejoin="round" marker-end="url(#acargo)"/>
+<rect x="1184" y="335.2" width="55" height="35.2" rx="8" fill="#c77700" stroke="#fff" stroke-width="2"/>
+<text x="1118" y="326.2" font-size="20" fill="#c77700" font-weight="700" text-anchor="middle" stroke="#fffaf0" stroke-width="6" paint-order="stroke" stroke-linejoin="round">«Сурок»: с плиты по залу и в корабль</text>
+<rect x="859.5" y="834" width="231" height="8.8" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<circle cx="838.6" cy="838.4" r="18" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="838.6" y="845.4" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<rect x="859.5" y="900" width="231" height="22" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<circle cx="838.6" cy="911" r="18" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="838.6" y="918" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<rect x="859.5" y="1285" width="231" height="33" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<circle cx="838.6" cy="1301.5" r="18" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="838.6" y="1308.5" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<polyline points="480,1296 480,823 849.6,823 849.6,680" fill="none" stroke="#2e7d4f" stroke-width="5" stroke-linejoin="round" marker-end="url(#apeople)"/>
+<text x="513" y="1054" font-size="21" fill="#2e7d4f" font-weight="700" stroke="#d9d3c6" stroke-width="6" paint-order="stroke" stroke-linejoin="round">коридор</text>
+<text x="513" y="1081.7" font-size="21" fill="#2e7d4f" font-weight="700" stroke="#d9d3c6" stroke-width="6" paint-order="stroke" stroke-linejoin="round">от площадки</text>
+<text x="513" y="1109.4" font-size="21" fill="#2e7d4f" font-weight="700" stroke="#d9d3c6" stroke-width="6" paint-order="stroke" stroke-linejoin="round">соседей</text>
+<rect x="1166" y="1279" width="124" height="14" fill="#9fd0ff" stroke="#1d2329" stroke-width="2"/>
+<text x="1228" y="1032" font-size="24" fill="#1d2329" font-weight="700" text-anchor="middle">комната</text>
+<text x="1228" y="1063.7" font-size="24" fill="#1d2329" font-weight="700" text-anchor="middle">отдыха</text>
+<polyline points="1272,1285 1352,1222.7" fill="none" stroke="#1d2329" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="1272" cy="1285" r="4" fill="#1d2329" stroke="none" stroke-width="1.5"/>
+<text x="1360" y="1230" font-size="21" fill="#1d2329" font-weight="700" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">окно 12 × 1,4 м:</text>
+<text x="1360" y="1257.3" font-size="21" fill="#1d2329" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">щель видна, тебя нет,</text>
+<text x="1360" y="1284.6" font-size="21" fill="#1d2329" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">ставень закрывает его за 8 с</text>
+<text x="975" y="1076" font-size="24" fill="#1d2329" font-weight="700" text-anchor="middle">камера</text>
+<text x="1624" y="1362" font-size="32" fill="#1d2329" font-weight="700">щель</text>
+<circle cx="1123.5" cy="796.9" r="2.9" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<rect x="1120.4" y="800.2" width="6.2" height="17.8" rx="1" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="1135.6" y="811.4" font-size="20" fill="#2e7d4f" font-weight="700">рычаг</text>
+<polyline points="128,178 1734,178" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="122,172 134,184" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="1728,172 1740,184" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="931" y="169" font-size="24" fill="#1d2329" font-weight="700" text-anchor="middle" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">146 м</text>
+<polyline points="110,196 110,834" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="116,190 104,202" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="116,828 104,840" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="100" y="522.7" font-size="22" fill="#1d2329" font-weight="700" text-anchor="end" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">58 м</text>
+<polyline points="859.5,1120 1090.5,1120" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="853.5,1114 865.5,1126" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="1084.5,1114 1096.5,1126" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="975" y="1111" font-size="22" fill="#1d2329" font-weight="700" text-anchor="middle" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">21 м</text>
+<polyline points="777,834 777,1318" fill="none" stroke="#1d2329" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="783,828 771,840" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<polyline points="783,1312 771,1324" fill="none" stroke="#1d2329" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="767" y="1083.7" font-size="22" fill="#1d2329" font-weight="700" text-anchor="end" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" stroke-linejoin="round">44 м</text>
+<rect x="48" y="1405" width="26" height="16" rx="3" fill="#2f6db3" stroke="none" stroke-width="1.5"/>
+<text x="82" y="1420" font-size="20" fill="#1d2329">корабли</text>
+<rect x="190.2" y="1405" width="26" height="16" rx="3" fill="#c77700" stroke="none" stroke-width="1.5"/>
+<text x="224.2" y="1420" font-size="20" fill="#1d2329">груз и машина</text>
+<rect x="396" y="1405" width="26" height="16" rx="3" fill="#2e7d4f" stroke="none" stroke-width="1.5"/>
+<text x="430" y="1420" font-size="20" fill="#1d2329">люди</text>
+<rect x="506.4" y="1405" width="26" height="16" rx="3" fill="#c23b2b" stroke="none" stroke-width="1.5"/>
+<text x="540.4" y="1420" font-size="20" fill="#1d2329">трое ворот</text>
+<rect x="680.4" y="1405" width="26" height="16" rx="3" fill="#eef4fa" stroke="none" stroke-width="1.5"/>
+<text x="714.4" y="1420" font-size="20" fill="#1d2329">пол платформы</text>
+<rect x="886.2" y="1405" width="26" height="16" rx="3" fill="#f3d9a8" stroke="none" stroke-width="1.5"/>
+<text x="920.2" y="1420" font-size="20" fill="#1d2329">где живут</text>
+</svg>
