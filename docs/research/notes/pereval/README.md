@@ -1,6 +1,6 @@
 # Notes behind the dispatcher of «Перевал» (Записки к диспетчеру)
 
-Status: working notes, 2026-12-26, by Claude. The result is in [docs/design/pereval](../../../design/pereval/README.md).
+Status: working notes, 2026-12-26, by Claude. The result is in [whom first](../../../design/pereval/dispatcher.md).
 
 | File | What it is |
 | --- | --- |

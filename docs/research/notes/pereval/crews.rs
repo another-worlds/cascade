@@ -170,7 +170,8 @@ fn away(crews: usize, crate_s: f64, lead: f64, rule: Rule, start: f64, gone: Opt
         // crews
         while let Some(c) = free.iter().enumerate().position(|(i, f)| *f <= now && !(i == crews - 1 && gone.is_some_and(|(a, b)| now >= warm + a && now < warm + b))) {
             if order.is_empty() { break; }
-            let i = match rule {
+            // the order of service changes only when the crew leaves: before that every run is one and the same history
+            let i = match if on { rule } else { Rule::Fifo } {
                 Rule::Fifo => 0,
                 Rule::Short => {
                     let work = |k: usize| { let t = &n.trucks[k]; if t.phase == Phase::ToDrop { t.load.iter().flatten().count() } else { t.haul.map_or(0, |h| h.n) } };
@@ -260,7 +261,7 @@ fn crews_at_the_hub() {
 fn a_crew_is_lent() {
     let marks: Vec<f64> = (0..=12).map(|i| i as f64 * 600.0).collect();
     let ids: Vec<String> = Net::new(1, &World::new(1).region).nodes.iter().map(|x| x.id.clone()).collect();
-    for (name, rule, gone) in [("обе на месте", Rule::Fifo, None), ("одна ушла на 20 мин, по порядку", Rule::Fifo, Some((0.0, 1200.0))), ("одна ушла на 60 мин, по порядку", Rule::Fifo, Some((0.0, 3600.0))), ("одна ушла на 60 мин, срочные вперёд", Rule::Urgent, Some((0.0, 3600.0))), ("одна ушла на 60 мин, короткие вперёд", Rule::Short, Some((0.0, 3600.0)))] {
+    for (name, rule, gone) in [("обе на месте", Rule::Fifo, None), ("одна ушла на 20 мин, по порядку", Rule::Fifo, Some((0.0, 1200.0))), ("обе на месте, срочные вперёд", Rule::Urgent, None), ("одна ушла на 60 мин, по порядку", Rule::Fifo, Some((0.0, 3600.0))), ("одна ушла на 60 мин, срочные вперёд", Rule::Urgent, Some((0.0, 3600.0))), ("одна ушла на 60 мин, короткие вперёд", Rule::Short, Some((0.0, 3600.0)))] {
         // 192 starts, one every hour of eight days in a row, on ten threads
         let next = std::sync::atomic::AtomicUsize::new(0);
         let got = std::sync::Mutex::new(vec![]);
