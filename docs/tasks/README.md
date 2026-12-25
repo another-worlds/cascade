@@ -97,9 +97,14 @@ wording of the art session. The text is kept in Russian as it was accepted.
 4. До вида известно, что человек здесь делает, откуда смотрит и что трогает.
 5. Черновик кладём рядом с главным образцом и пишем, чем он хуже. Потом показываем.
 
-**Where it is written:** in part 6 of the brief; work that goes without a brief of
-its own writes it in its plan. Other people's pictures come only as a link with the
-author, never as a file ([../references/](../references/README.md)).
+**Point 4 is part 2 of the brief,** «The pillar and the scene»
+([How a brief is written](#how-a-brief-is-written)): write it there once, and add
+where the person looks from.
+
+**Where it is written:** the samples of a thing live in its brief, part 6; work that
+goes without a brief of its own writes them in its plan.
+[../references/](../references/README.md) lists only the examples an ADR leans on.
+Other people's pictures come only as a link with the author, never as a file.
 
 **Not proven yet:** the rule grew out of the work on the look. For gameplay and sound
 it has not been tried; whoever uses it there first writes in the pull request what

@@ -6,7 +6,9 @@ assignment «доводка этапа А», «Библиотека рефере
 are not kept in this folder: the repository is public (Alex, 2026-12-24). The
 analyses are in [../research/](../research/README.md); a decision cites them in
 its ADR. A new example gets a row in its topic's README: a link to
-the picture at its source, whose it is and the page, not the file.
+the picture at its source, whose it is and the page, not the file. The samples
+of one thing live in its brief or plan, not here: «Образцы» in
+[../tasks/README.md](../tasks/README.md).
 
 | Topic | What is in it |
 | --- | --- |
