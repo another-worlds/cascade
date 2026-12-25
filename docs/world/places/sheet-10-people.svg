@@ -1,0 +1,285 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1900 1440" font-family="'Segoe UI', 'Noto Sans', Arial, sans-serif" role="img" aria-label="Сорок шесть человек: долги и одна цепочка">
+<defs><pattern id="h" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#f3e3b4"/><rect width="5" height="10" fill="#b98a1a"/></pattern><marker id="road" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#6b6255"/></marker></defs><rect width="1900" height="1440" fill="#f6f4ef"/>
+<text x="28.0" y="36.0" font-size="24" fill="#1b2733" font-weight="700">Лист 10. Сорок шесть человек одного мира: кто кому должен и куда доходит один долг</text>
+<text x="28.0" y="57.0" font-size="14" fill="#5b6b7a">Все живут в одной модели. Долги, нужды и имена придуманы, цепочка внизу вышла сама: мир 12, сценария нет.</text>
+<rect x="40.0" y="84.0" width="350.0" height="658.0" fill="#fff" stroke="#7a4f9a" stroke-width="1.8" rx="10"/>
+<text x="54.0" y="110.0" font-size="16" fill="#7a4f9a" font-weight="700">«Рудный-7», двор и город под ним</text>
+<circle cx="60.0" cy="132.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="136.0" font-size="14" fill="#1b2733" font-weight="700">Савва Брагин</text>
+<text x="74.0" y="149.0" font-size="11" fill="#5b6b7a">машинист подъёма</text>
+<circle cx="60.0" cy="162.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="166.0" font-size="14" fill="#1b2733" font-weight="700">Вера Орлова</text>
+<text x="74.0" y="179.0" font-size="11" fill="#5b6b7a">дежурная двора</text>
+<circle cx="60.0" cy="192.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="196.0" font-size="14" fill="#1b2733" font-weight="700">Пауль Келлер</text>
+<text x="74.0" y="209.0" font-size="11" fill="#5b6b7a">дробильщик</text>
+<circle cx="60.0" cy="222.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="226.0" font-size="14" fill="#1b2733" font-weight="700">Агата Вердер</text>
+<text x="74.0" y="239.0" font-size="11" fill="#5b6b7a">управляющая</text>
+<circle cx="60.0" cy="252.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="256.0" font-size="14" fill="#1b2733" font-weight="700">Кейко Сато</text>
+<text x="74.0" y="269.0" font-size="11" fill="#5b6b7a">дежурная поста давления</text>
+<circle cx="60.0" cy="282.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="286.0" font-size="14" fill="#1b2733" font-weight="700">Рохан Дев</text>
+<text x="74.0" y="299.0" font-size="11" fill="#5b6b7a">аппаратчик кислородного цеха</text>
+<circle cx="60.0" cy="312.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="316.0" font-size="14" fill="#1b2733" font-weight="700">Марен Фальк</text>
+<text x="74.0" y="329.0" font-size="11" fill="#5b6b7a">стволовая, вторая смена</text>
+<circle cx="60.0" cy="342.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="346.0" font-size="14" fill="#1b2733" font-weight="700">Ян Прус</text>
+<text x="74.0" y="359.0" font-size="11" fill="#5b6b7a">слесарь скафандров</text>
+<circle cx="60.0" cy="372.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="376.0" font-size="14" fill="#1b2733" font-weight="700">Карла Нуньес</text>
+<text x="74.0" y="389.0" font-size="11" fill="#5b6b7a">фельдшер</text>
+<circle cx="60.0" cy="402.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="406.0" font-size="14" fill="#1b2733" font-weight="700">Лейф Берг</text>
+<text x="74.0" y="419.0" font-size="11" fill="#5b6b7a">маркшейдер</text>
+<circle cx="60.0" cy="432.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="436.0" font-size="14" fill="#1b2733" font-weight="700">Рамон Кид</text>
+<text x="74.0" y="449.0" font-size="11" fill="#5b6b7a">весовщик</text>
+<circle cx="60.0" cy="462.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="466.0" font-size="14" fill="#1b2733" font-weight="700">Фома Гай</text>
+<text x="74.0" y="479.0" font-size="11" fill="#5b6b7a">старшина артели</text>
+<circle cx="60.0" cy="492.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="496.0" font-size="14" fill="#1b2733" font-weight="700">Лада Гай</text>
+<text x="74.0" y="509.0" font-size="11" fill="#5b6b7a">носит, что велит отец</text>
+<circle cx="60.0" cy="522.0" r="5.0" fill="#b5362b" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="526.0" font-size="14" fill="#1b2733" font-weight="700">Зоя Марш</text>
+<text x="74.0" y="539.0" font-size="11" fill="#5b6b7a">хозяйка лавки</text>
+<circle cx="60.0" cy="552.0" r="5.0" fill="#b5362b" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="556.0" font-size="14" fill="#1b2733" font-weight="700">Бруно Вальд</text>
+<text x="74.0" y="569.0" font-size="11" fill="#5b6b7a">бармен</text>
+<circle cx="60.0" cy="582.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="586.0" font-size="14" fill="#1b2733" font-weight="700">Нонна Рябко</text>
+<text x="74.0" y="599.0" font-size="11" fill="#5b6b7a">кладовщица</text>
+<circle cx="60.0" cy="612.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="616.0" font-size="14" fill="#1b2733" font-weight="700">Олег Стриж</text>
+<text x="74.0" y="629.0" font-size="11" fill="#5b6b7a">крепильщик в «Сотах»</text>
+<circle cx="60.0" cy="642.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="646.0" font-size="14" fill="#1b2733" font-weight="700">Питер Оланд</text>
+<text x="74.0" y="659.0" font-size="11" fill="#5b6b7a">сторож западного замка</text>
+<circle cx="60.0" cy="672.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="676.0" font-size="14" fill="#1b2733" font-weight="700">Юна Оланд</text>
+<text x="74.0" y="689.0" font-size="11" fill="#5b6b7a">учительница</text>
+<circle cx="60.0" cy="702.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
+<text x="74.0" y="706.0" font-size="14" fill="#1b2733" font-weight="700">Тим Морн</text>
+<text x="74.0" y="719.0" font-size="11" fill="#5b6b7a">забойщик «Рудного-7»</text>
+<rect x="412.0" y="84.0" width="350.0" height="322.0" fill="#fff" stroke="#b4561f" stroke-width="1.8" rx="10"/>
+<text x="426.0" y="110.0" font-size="16" fill="#b4561f" font-weight="700">Дорога, «Горн», «Кордон», «Купол»</text>
+<circle cx="432.0" cy="132.0" r="5.0" fill="#b4561f" stroke="none" stroke-width="1.5"/>
+<text x="446.0" y="136.0" font-size="14" fill="#1b2733" font-weight="700">Дарья Коваль</text>
+<text x="446.0" y="149.0" font-size="11" fill="#5b6b7a">мастер печей «Горна»</text>
+<circle cx="432.0" cy="165.0" r="5.0" fill="#b4561f" stroke="none" stroke-width="1.5"/>
+<text x="446.0" y="169.0" font-size="14" fill="#1b2733" font-weight="700">Данила Рош</text>
+<text x="446.0" y="182.0" font-size="11" fill="#5b6b7a">водитель «Обоза»</text>
+<circle cx="432.0" cy="198.0" r="5.0" fill="#b4561f" stroke="none" stroke-width="1.5"/>
+<text x="446.0" y="202.0" font-size="14" fill="#1b2733" font-weight="700">Эльза Морн</text>
+<text x="446.0" y="215.0" font-size="11" fill="#5b6b7a">контора «Горна»</text>
+<circle cx="432.0" cy="231.0" r="5.0" fill="#b4561f" stroke="none" stroke-width="1.5"/>
+<text x="446.0" y="235.0" font-size="14" fill="#1b2733" font-weight="700">сержант Анна Рид</text>
+<text x="446.0" y="248.0" font-size="11" fill="#5b6b7a">дежурная «Кордона»</text>
+<circle cx="432.0" cy="264.0" r="5.0" fill="#b4561f" stroke="none" stroke-width="1.5"/>
+<text x="446.0" y="268.0" font-size="14" fill="#1b2733" font-weight="700">старшина Брок</text>
+<text x="446.0" y="281.0" font-size="11" fill="#5b6b7a">оружейник «Кордона»</text>
+<circle cx="432.0" cy="297.0" r="5.0" fill="#b5362b" stroke="none" stroke-width="1.5"/>
+<text x="446.0" y="301.0" font-size="14" fill="#1b2733" font-weight="700">Мадам Зейн</text>
+<text x="446.0" y="314.0" font-size="11" fill="#5b6b7a">скупщица «Ржавых»</text>
+<circle cx="432.0" cy="330.0" r="5.0" fill="#b5362b" stroke="none" stroke-width="1.5"/>
+<text x="446.0" y="334.0" font-size="14" fill="#1b2733" font-weight="700">Гоша Колесо</text>
+<text x="446.0" y="347.0" font-size="11" fill="#5b6b7a">хозяин гаража в «Куполе»</text>
+<circle cx="432.0" cy="363.0" r="5.0" fill="#b4561f" stroke="none" stroke-width="1.5"/>
+<text x="446.0" y="367.0" font-size="14" fill="#1b2733" font-weight="700">Клим Садко</text>
+<text x="446.0" y="380.0" font-size="11" fill="#5b6b7a">мастер порта «Купола»</text>
+<rect x="784.0" y="84.0" width="350.0" height="256.0" fill="#fff" stroke="#2f7fb8" stroke-width="1.8" rx="10"/>
+<text x="798.0" y="110.0" font-size="16" fill="#2f7fb8" font-weight="700">Порт «Ворот»</text>
+<circle cx="804.0" cy="132.0" r="5.0" fill="#2f7fb8" stroke="none" stroke-width="1.5"/>
+<text x="818.0" y="136.0" font-size="14" fill="#1b2733" font-weight="700">Тамара Кош</text>
+<text x="818.0" y="149.0" font-size="11" fill="#5b6b7a">водяной мастер, места танкеров Ж</text>
+<circle cx="804.0" cy="165.0" r="5.0" fill="#2f7fb8" stroke="none" stroke-width="1.5"/>
+<text x="818.0" y="169.0" font-size="14" fill="#1b2733" font-weight="700">Гордей Мотыль</text>
+<text x="818.0" y="182.0" font-size="11" fill="#5b6b7a">бригадир сортировки</text>
+<circle cx="804.0" cy="198.0" r="5.0" fill="#b5362b" stroke="none" stroke-width="1.5"/>
+<text x="818.0" y="202.0" font-size="14" fill="#1b2733" font-weight="700">Майя Ордынцева</text>
+<text x="818.0" y="215.0" font-size="11" fill="#5b6b7a">старшая по местам гигантов Е</text>
+<circle cx="804.0" cy="231.0" r="5.0" fill="#2f7fb8" stroke="none" stroke-width="1.5"/>
+<text x="818.0" y="235.0" font-size="14" fill="#1b2733" font-weight="700">Степан Вольт</text>
+<text x="818.0" y="248.0" font-size="11" fill="#5b6b7a">старшина буксиров</text>
+<circle cx="804.0" cy="264.0" r="5.0" fill="#2f7fb8" stroke="none" stroke-width="1.5"/>
+<text x="818.0" y="268.0" font-size="14" fill="#1b2733" font-weight="700">Юсуф Дан</text>
+<text x="818.0" y="281.0" font-size="11" fill="#5b6b7a">закупщик верфи</text>
+<circle cx="804.0" cy="297.0" r="5.0" fill="#2f7fb8" stroke="none" stroke-width="1.5"/>
+<text x="818.0" y="301.0" font-size="14" fill="#1b2733" font-weight="700">Нина Арбат</text>
+<text x="818.0" y="314.0" font-size="11" fill="#5b6b7a">досмотрщица ворот фидеров Д</text>
+<rect x="1156.0" y="84.0" width="350.0" height="256.0" fill="#fff" stroke="#4b8b3b" stroke-width="1.8" rx="10"/>
+<text x="1170.0" y="110.0" font-size="16" fill="#4b8b3b" font-weight="700">Порт города</text>
+<circle cx="1176.0" cy="132.0" r="5.0" fill="#4b8b3b" stroke="none" stroke-width="1.5"/>
+<text x="1190.0" y="136.0" font-size="14" fill="#1b2733" font-weight="700">Вера Лунь</text>
+<text x="1190.0" y="149.0" font-size="11" fill="#5b6b7a">кладовщица Главного склада</text>
+<circle cx="1176.0" cy="165.0" r="5.0" fill="#4b8b3b" stroke="none" stroke-width="1.5"/>
+<text x="1190.0" y="169.0" font-size="14" fill="#1b2733" font-weight="700">Рустам Гай</text>
+<text x="1190.0" y="182.0" font-size="11" fill="#5b6b7a">диспетчер ворот «Каскада»</text>
+<circle cx="1176.0" cy="198.0" r="5.0" fill="#4b8b3b" stroke="none" stroke-width="1.5"/>
+<text x="1190.0" y="202.0" font-size="14" fill="#1b2733" font-weight="700">Егор Тихий</text>
+<text x="1190.0" y="215.0" font-size="11" fill="#5b6b7a">шкипер баржи 1</text>
+<circle cx="1176.0" cy="231.0" r="5.0" fill="#4b8b3b" stroke="none" stroke-width="1.5"/>
+<text x="1190.0" y="235.0" font-size="14" fill="#1b2733" font-weight="700">Зоя Мак</text>
+<text x="1190.0" y="248.0" font-size="11" fill="#5b6b7a">мастер плавки</text>
+<circle cx="1176.0" cy="264.0" r="5.0" fill="#4b8b3b" stroke="none" stroke-width="1.5"/>
+<text x="1190.0" y="268.0" font-size="14" fill="#1b2733" font-weight="700">Полина Рей</text>
+<text x="1190.0" y="281.0" font-size="11" fill="#5b6b7a">капитан каботажника 1</text>
+<circle cx="1176.0" cy="297.0" r="5.0" fill="#b5362b" stroke="none" stroke-width="1.5"/>
+<text x="1190.0" y="301.0" font-size="14" fill="#1b2733" font-weight="700">Аркадий Шах</text>
+<text x="1190.0" y="314.0" font-size="11" fill="#5b6b7a">торговец у порта, даёт в долг</text>
+<rect x="1528.0" y="84.0" width="350.0" height="256.0" fill="#fff" stroke="#1b7f79" stroke-width="1.8" rx="10"/>
+<text x="1542.0" y="110.0" font-size="16" fill="#1b7f79" font-weight="700">«Архипелаг», один остров</text>
+<circle cx="1548.0" cy="132.0" r="5.0" fill="#1b7f79" stroke="none" stroke-width="1.5"/>
+<text x="1562.0" y="136.0" font-size="14" fill="#1b2733" font-weight="700">Ася Колодина</text>
+<text x="1562.0" y="149.0" font-size="11" fill="#5b6b7a">старшая по шлюзам «Порта»</text>
+<circle cx="1548.0" cy="165.0" r="5.0" fill="#1b7f79" stroke="none" stroke-width="1.5"/>
+<text x="1562.0" y="169.0" font-size="14" fill="#1b2733" font-weight="700">Рута Линд</text>
+<text x="1562.0" y="182.0" font-size="11" fill="#5b6b7a">бригадир резчиков «Ледника», связка 1</text>
+<circle cx="1548.0" cy="198.0" r="5.0" fill="#1b7f79" stroke="none" stroke-width="1.5"/>
+<text x="1562.0" y="202.0" font-size="14" fill="#1b2733" font-weight="700">Фома Репин</text>
+<text x="1562.0" y="215.0" font-size="11" fill="#5b6b7a">кладовщик запчастей</text>
+<circle cx="1548.0" cy="231.0" r="5.0" fill="#1b7f79" stroke="none" stroke-width="1.5"/>
+<text x="1562.0" y="235.0" font-size="14" fill="#1b2733" font-weight="700">Пауль Дрейк</text>
+<text x="1562.0" y="248.0" font-size="11" fill="#5b6b7a">капитан танкера 1</text>
+<circle cx="1548.0" cy="264.0" r="5.0" fill="#b5362b" stroke="none" stroke-width="1.5"/>
+<text x="1562.0" y="268.0" font-size="14" fill="#1b2733" font-weight="700">Тихон Бур</text>
+<text x="1562.0" y="281.0" font-size="11" fill="#5b6b7a">торговец на грузовом этаже, даёт в долг</text>
+<circle cx="1548.0" cy="297.0" r="5.0" fill="#1b7f79" stroke="none" stroke-width="1.5"/>
+<text x="1562.0" y="301.0" font-size="14" fill="#1b2733" font-weight="700">Лев Озеров</text>
+<text x="1562.0" y="314.0" font-size="11" fill="#5b6b7a">мастер налива, восемь шаров «Воды»</text>
+<path d="M748 132 C785.72 136 785.72 334 750 330" fill="none" stroke="#b5362b" stroke-width="2.333333333333333" opacity="0.6" marker-end="url(#owe)"/>
+<text x="742.0" y="135.0" font-size="11" fill="#b5362b" text-anchor="end">2 000</text>
+<path d="M748 165 C776.48 169 776.48 301 750 297" fill="none" stroke="#b5362b" stroke-width="2" opacity="0.6" marker-end="url(#owe)"/>
+<text x="742.0" y="168.0" font-size="11" fill="#b5362b" text-anchor="end">1 500</text>
+<path d="M1120 165 C1140 165 1140 297 1160 297" fill="none" stroke="#b5362b" stroke-width="3" opacity="0.6" marker-end="url(#owe)"/>
+<text x="1114.0" y="168.0" font-size="11" fill="#b5362b" text-anchor="end">3 000</text>
+<path d="M1120 231 C1134.62 235 1134.62 202 1122 198" fill="none" stroke="#b5362b" stroke-width="2.333333333333333" opacity="0.6" marker-end="url(#owe)"/>
+<text x="1114.0" y="234.0" font-size="11" fill="#b5362b" text-anchor="end">2 000</text>
+<path d="M1120 297 C1140 297 1140 297 1160 297" fill="none" stroke="#b5362b" stroke-width="1.8" opacity="0.6" marker-end="url(#owe)"/>
+<text x="1114.0" y="300.0" font-size="11" fill="#b5362b" text-anchor="end">1 200</text>
+<path d="M1492 198 C1515.86 202 1515.86 301 1494 297" fill="none" stroke="#b5362b" stroke-width="2.666666666666667" opacity="0.6" marker-end="url(#owe)"/>
+<text x="1486.0" y="201.0" font-size="11" fill="#b5362b" text-anchor="end">2 500</text>
+<path d="M1864 231 C1878.62 235 1878.62 268 1866 264" fill="none" stroke="#b5362b" stroke-width="5" opacity="0.6" marker-end="url(#owe)"/>
+<text x="1858.0" y="234.0" font-size="11" fill="#b5362b" text-anchor="end">6 000</text>
+<path d="M376 132 C444.8 136 444.8 556 378 552" fill="none" stroke="#b5362b" stroke-width="1.4" opacity="0.6" marker-end="url(#owe)"/>
+<text x="370.0" y="135.0" font-size="11" fill="#b5362b" text-anchor="end">600</text>
+<path d="M376 192 C396 192 396 330 416 330" fill="none" stroke="#b5362b" stroke-width="1.8" opacity="0.6" marker-end="url(#owe)"/>
+<text x="370.0" y="195.0" font-size="11" fill="#b5362b" text-anchor="end">1 200</text>
+<path d="M376 282 C419.6 286 419.6 526 378 522" fill="none" stroke="#b5362b" stroke-width="1.6" opacity="0.6" marker-end="url(#owe)"/>
+<text x="370.0" y="285.0" font-size="11" fill="#b5362b" text-anchor="end">900</text>
+<path d="M376 342 C415.4 346 415.4 556 378 552" fill="none" stroke="#b5362b" stroke-width="1.2666666666666666" opacity="0.6" marker-end="url(#owe)"/>
+<text x="370.0" y="345.0" font-size="11" fill="#b5362b" text-anchor="end">400</text>
+<path d="M376 402 C396 402 396 297 416 297" fill="none" stroke="#b5362b" stroke-width="2" opacity="0.6" marker-end="url(#owe)"/>
+<text x="370.0" y="405.0" font-size="11" fill="#b5362b" text-anchor="end">1 500</text>
+<path d="M376 432 C396 432 396 297 416 297" fill="none" stroke="#b5362b" stroke-width="1.4666666666666668" opacity="0.6" marker-end="url(#owe)"/>
+<text x="370.0" y="435.0" font-size="11" fill="#b5362b" text-anchor="end">700</text>
+<path d="M376 462 C394.4 466 394.4 526 378 522" fill="none" stroke="#b5362b" stroke-width="3" opacity="0.6" marker-end="url(#owe)"/>
+<text x="370.0" y="465.0" font-size="11" fill="#b5362b" text-anchor="end">3 000</text>
+<path d="M376 522 C396 522 396 330 416 330" fill="none" stroke="#b5362b" stroke-width="1.5333333333333332" opacity="0.6" marker-end="url(#owe)"/>
+<text x="370.0" y="525.0" font-size="11" fill="#b5362b" text-anchor="end">800</text>
+<path d="M376 612 C394.4 616 394.4 556 378 552" fill="none" stroke="#b5362b" stroke-width="1.4666666666666668" opacity="0.6" marker-end="url(#owe)"/>
+<text x="370.0" y="615.0" font-size="11" fill="#b5362b" text-anchor="end">700</text>
+<defs><marker id="owe" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#b5362b"/></marker></defs>
+<text x="412.0" y="452.0" font-size="18" fill="#1b2733" font-weight="700">Как читать</text>
+<text x="412.0" y="476.0" font-size="14" fill="#1b2733">Красная линия это долг, от того, кто должен, к тому, кто дал; число в кредитах. Красная точка: даёт в долг.</text>
+<text x="412.0" y="497.0" font-size="14" fill="#1b2733">Почти все долги порта держит один человек, Аркадий Шах; на руднике дают двое, лавка Марш и бар Вальда.</text>
+<text x="412.0" y="518.0" font-size="14" fill="#1b2733">Мадам Зейн скупает краденое, и должны ей на дороге и под землёй: водитель «Обоза», маркшейдер, весовщик.</text>
+<text x="412.0" y="590.0" font-size="14" fill="#5b6b7a">За 60 суток решали 34 человека из 46. Решений 114, счёт денег и тонн сошёлся.</text>
+<rect x="40.0" y="768.0" width="1820.0" height="628.0" fill="#fdf8ea" stroke="#b98a1a" stroke-width="1.6" rx="10"/>
+<text x="62.0" y="798.0" font-size="19" fill="#1b2733" font-weight="700">Один долг: Данила Рош должен скупщице. Что вышло за 16 суток</text>
+<path d="M200.0 894.0L1850.0 894.0" fill="none" stroke="#e2d9bf" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="56.0" y="892.0" font-size="14" fill="#1b2733" font-weight="700">Дорога и рудник</text>
+<path d="M200.0 982.0L1850.0 982.0" fill="none" stroke="#e2d9bf" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="56.0" y="980.0" font-size="14" fill="#1b2733" font-weight="700">Данила Рош</text>
+<text x="56.0" y="996.0" font-size="11" fill="#5b6b7a">водитель «Обоза»</text>
+<path d="M200.0 1070.0L1850.0 1070.0" fill="none" stroke="#e2d9bf" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="56.0" y="1068.0" font-size="14" fill="#1b2733" font-weight="700">Анна Рид</text>
+<text x="56.0" y="1084.0" font-size="11" fill="#5b6b7a">дежурная «Кордона»</text>
+<path d="M200.0 1158.0L1850.0 1158.0" fill="none" stroke="#e2d9bf" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="56.0" y="1156.0" font-size="14" fill="#1b2733" font-weight="700">Брок</text>
+<text x="56.0" y="1172.0" font-size="11" fill="#5b6b7a">оружейник «Кордона»</text>
+<path d="M200.0 1246.0L1850.0 1246.0" fill="none" stroke="#e2d9bf" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="56.0" y="1244.0" font-size="14" fill="#1b2733" font-weight="700">Эльза Морн</text>
+<text x="56.0" y="1260.0" font-size="11" fill="#5b6b7a">контора «Горна»</text>
+<path d="M200.0 1334.0L1850.0 1334.0" fill="none" stroke="#e2d9bf" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="56.0" y="1332.0" font-size="14" fill="#1b2733" font-weight="700">Тим Морн</text>
+<text x="56.0" y="1348.0" font-size="11" fill="#5b6b7a">забойщик «Рудного-7»</text>
+<text x="210.0" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">9</text>
+<text x="306.5" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">10</text>
+<text x="402.9" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">11</text>
+<text x="499.4" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">12</text>
+<text x="595.9" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">13</text>
+<text x="692.4" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">14</text>
+<text x="788.8" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">15</text>
+<text x="885.3" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">16</text>
+<text x="981.8" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">17</text>
+<text x="1078.2" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">18</text>
+<text x="1174.7" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">19</text>
+<text x="1271.2" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">20</text>
+<text x="1367.6" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">21</text>
+<text x="1464.1" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">22</text>
+<text x="1560.6" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">23</text>
+<text x="1657.1" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">24</text>
+<text x="1753.5" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">25</text>
+<text x="1850.0" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">26</text>
+<text x="150.0" y="828.0" font-size="11" fill="#5b6b7a">сутки</text>
+<path d="M230.09803921568633 982 C254.09803921568633 938 329.7009803921569 938 353.7009803921569 894" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M230.09803921568633 982 C254.09803921568633 938 388.9901960784313 938 412.9901960784313 894" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M413.0 894.0L595.9 894.0" fill="none" stroke="#1b2733" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.55"/>
+<path d="M595.8823529411765 894 C619.8823529411765 982 571.8823529411765 982 595.8823529411765 1070" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M595.9 1070.0L704.4 1070.0" fill="none" stroke="#1b2733" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.55"/>
+<path d="M704.4117647058823 1070 C728.4117647058823 982 680.4117647058823 982 704.4117647058823 894" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M595.8823529411765 894 C619.8823529411765 1070 817.078431372549 1070 841.078431372549 1246" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M230.1 982.0L873.2 982.0" fill="none" stroke="#1b2733" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.55"/>
+<path d="M595.8823529411765 1070 C619.8823529411765 1114 969.8235294117648 1114 993.8235294117648 1158" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M993.8235294117648 1158 C1017.8235294117648 1114 969.8235294117648 1114 993.8235294117648 1070" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M993.8235294117648 1070 C1017.8235294117648 982 969.8235294117648 982 993.8235294117648 894" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M841.1 1246.0L1066.2 1246.0" fill="none" stroke="#1b2733" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.55"/>
+<path d="M1066.1764705882354 1246 C1090.1764705882354 1290 1227.0784313725492 1290 1251.0784313725492 1334" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M1066.2 1246.0L1741.5 1246.0" fill="none" stroke="#1b2733" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.55"/>
+<text x="239.1" y="961.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">называет Зейн час, когда</text>
+<text x="239.1" y="974.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">пойдёт «Обоз»</text>
+<text x="362.7" y="873.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">у «Обоз 1» отняли 5.2 т,</text>
+<text x="362.7" y="886.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">железная руда</text>
+<text x="422.0" y="912.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">у «Обоз 1» отняли 6.4 т,</text>
+<text x="422.0" y="925.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">железная руда</text>
+<text x="604.9" y="873.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">захвачен «Ржавыми» после 12</text>
+<text x="604.9" y="886.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">налётов за десять суток</text>
+<text x="604.9" y="1049.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">обещает Эльзе Морн отбить</text>
+<text x="604.9" y="1062.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">рудник за трое суток</text>
+<text x="713.4" y="1088.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">ведёт людей на рудник,</text>
+<text x="713.4" y="1101.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">зарядов 2,5 т</text>
+<text x="713.4" y="912.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">атаку отбили, двое раненых</text>
+<text x="850.1" y="1225.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">платит Зейн 900 кр, чтобы</text>
+<text x="850.1" y="1238.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">брата выпустили с рудника</text>
+<text x="882.2" y="961.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">отдаёт долг, 1 200 кр,</text>
+<text x="882.2" y="974.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">получает Мадам Зейн</text>
+<text x="1002.8" y="1137.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">признаётся, что прятал</text>
+<text x="1002.8" y="1150.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">тонну зарядов на конвой</text>
+<text x="1002.8" y="1049.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">ведёт людей на рудник,</text>
+<text x="1002.8" y="1062.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">зарядов 2,5 т</text>
+<text x="1002.8" y="873.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">«Кордон» отбил рудник на</text>
+<text x="1002.8" y="886.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">5-е сутки</text>
+<text x="1075.2" y="1238.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">не может отдать долг в срок</text>
+<text x="1260.1" y="1326.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">возвращается на рудник</text>
+<text x="1732.5" y="1225.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke" text-anchor="end">отдаёт долг, 226 кр,</text>
+<text x="1732.5" y="1238.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke" text-anchor="end">получает Гоша Колесо</text>
+<circle cx="230.1" cy="982.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<circle cx="353.7" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
+<circle cx="413.0" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
+<circle cx="595.9" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
+<circle cx="595.9" cy="1070.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<circle cx="704.4" cy="1070.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<circle cx="704.4" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
+<circle cx="841.1" cy="1246.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<circle cx="873.2" cy="982.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<circle cx="993.8" cy="1158.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<circle cx="993.8" cy="1070.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<circle cx="993.8" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
+<circle cx="1066.2" cy="1246.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<circle cx="1251.1" cy="1334.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<circle cx="1741.5" cy="1246.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+</svg>

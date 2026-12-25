@@ -33,6 +33,8 @@ else if (process.argv[1]?.endsWith('everyone.mjs')) {
 
 За ${DAYS} суток в среднем по сорока мирам решают ${n(mean('said'))} человек из ${Object.keys(w.men).length}, всего ${n(mean('decisions'))} решений. Бед, которые заставили решать двоих и больше, ${n(mean('two'), 1)}, троих и больше ${n(mean('three'), 1)}. Ниже мир ${seed}: в нём таких больше всего.
 
+![Кто кому должен и куда доходит один долг](sheet-10-people.svg)
+
 ${T3.map((x, i) => `## ${i + 1}. ${x.all[0].text.split(':')[0]}: ${x.who.length} чел., мест ${x.at.length}
 
 Решали: ${x.who.map(name).join(', ')}. Места: ${x.at.map(P).join(', ')}.

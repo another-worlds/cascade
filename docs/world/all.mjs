@@ -13,7 +13,7 @@ const S = {
 };
 S['places/island calm'] = [16, ['check']]; S['places/island'] = [1, ['places/island calm']]; S['places/ports calm'] = [16, ['check']]; S['places/ports'] = [1, ['places/ports calm', 'places/ports compare']];
 S['metal/rounds'] = [1, ['build']]; S['dark/place'] = [1, ['check']]; S['answers collect'] = [12, ['build']]; S.answers = [1, ['answers collect']]; S['places/rudny'] = [16, ['check']];
-S['places/everyone'] = [1, ['places/everyone find']];
+S['places/everyone'] = [1, ['places/everyone find']]; S['places/sheet-people'] = [1, ['places/everyone find']];
 S['places/districts'] = [1, ['build', 'people', ...(quick ? [] : ['anchors/error flows'])]];
 S['places/sheets'] = [1, ['places/districts']];
 S['anchors/page'] = [1, ['build', 'people', 'land', 'books', 'anchors/money', ...Object.keys(S).filter(k => k.startsWith('anchors/error'))]];
