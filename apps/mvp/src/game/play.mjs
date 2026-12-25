@@ -508,7 +508,8 @@ export function createGame({core, places, view, devices, settings, params}) {
     }
     // News of a story, a voice on the radio: only where nothing else is written.
     const news = g.awaitClick || g.startOpen ? null : extras.region?.story.line?.(!a);
-    if (news) { a = news.a; b = news.b; }
+    // A voice near by leaves the key of what the hands do in the second line.
+    if (news) { if (news.voice && (a || b)) { b = b || a; a = `${news.a} ${news.b}`; } else { a = news.a; b = news.b; } }
     // When stuck on foot: one line toward the wristband (hints.mjs); a map
     // target: the arrow from the eyes (nav.mjs), on a free line.
     if (g.nudge && !g.seated) { if (!a) a = g.nudge; else if (!b || !rgp) b = g.nudge; } // never over the key of what the eyes are on

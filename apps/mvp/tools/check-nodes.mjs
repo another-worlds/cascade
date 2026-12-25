@@ -184,7 +184,7 @@ for (const body of only) {
     for (let n = 0; n <= M.length; n++) {
       S.k = M.map((_, j) => (j < n ? 1 : 0)); rig.pose(S); touch();
       if (n < M.length) see(`${M[n].step.id}${M[n].i || ''}`, G.steps[n].o, G.steps[n].mesh);
-      for (const w of ['a', 'b']) if (upTo(node.reads?.[w] ?? 0) === n) see(`socket ${w}`, G[w].o, G[w].mesh);
+      for (const w of ['a', 'b']) if (upTo(node.reads?.[w] ?? 0) <= n) see(`socket ${w}${n > upTo(node.reads[w]) ? ` at step ${n}` : ''}`, G[w].o, G[w].mesh);
       // A unit is taken when its locks are off, a lock is turned after the ones before it.
       const turned = (k) => { S.l = G.locks.map((_, i) => (i < k ? 1 : 0)); rig.pose(S); };
       for (const u of m.units) if (upTo(node.units[u.id]?.open ?? node.steps.length) === n) { turned(u.bolts); see(`unit ${u.id}`, rig.B.units[u.id].hold.o, rig.B.units[u.id].mesh); turned(0); }

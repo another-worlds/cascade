@@ -15,8 +15,9 @@
 //! the eyes were.
 use super::super::World;
 use super::super::economy::Res;
-use super::super::math::{Quat, V3, dist};
+use super::super::math::{Quat, V3, dist, sub};
 use super::forge::repair::Repair;
+use super::local3;
 use super::nodes::machine_of;
 use super::person::{TLoc, Thing};
 use super::vehicle::Rot;
@@ -199,8 +200,10 @@ impl World {
     pub(crate) fn diag_act(&mut self, kind: &str, a: &Value) -> Option<Res<Value>> {
         Some(match kind {
             "diag_open" => self.a_diag_open(a),
+            "diag_stand" => self.a_diag_stand(a),
             "diag_answer" => self.a_diag_answer(a),
             "diag_fill" => self.a_diag_fill(a),
+            "diag_card" => self.a_diag_card(a),
             _ => return None,
         })
     }
@@ -222,7 +225,7 @@ impl World {
     }
 
     /// The case of an act: put down, within reach.
-    fn diag_kit_at(&self, a: &Value) -> Res<Thing> {
+    pub(crate) fn diag_kit_at(&self, a: &Value) -> Res<Thing> {
         let p = self.actor_pos(a)?;
         let k = &self.region.diag.data.kit;
         let t = a["kit"]
@@ -230,8 +233,11 @@ impl World {
             .and_then(|id| self.thing(id))
             .filter(|t| t.kind == k.thing)
             .ok_or("здесь нет кейса")?;
-        if !matches!(t.loc, TLoc::World { .. } | TLoc::Aboard { .. }) {
-            return Err("сначала поставьте кейс на землю".into());
+        if !matches!(
+            t.loc,
+            TLoc::World { .. } | TLoc::Aboard { .. } | TLoc::On { .. }
+        ) {
+            return Err("сначала поставьте кейс".into());
         }
         let d = dist(self.thing_pos(&t).ok_or("здесь нет кейса")?, p);
         if d > k.reach {
@@ -240,17 +246,93 @@ impl World {
         Ok(t)
     }
 
-    /// `diag_open {kit, on}`: the case rises on its tripod, its lid becomes
-    /// the screen; or it is folded again.
+    /// `diag_stand {car, pos, turn}`: the case out of the hand onto the
+    /// outside of a vehicle that stands, in the vehicle's metres. The page
+    /// knows the shape of the body, the core that the place is on it, level
+    /// enough, free and within reach.
+    fn a_diag_stand(&mut self, a: &Value) -> Res<Value> {
+        let p = self.actor_pos(a)?;
+        let kind = &self.region.diag.data.kit.thing;
+        let t = (self.thing_in_hand())
+            .filter(|t| t.kind == *kind)
+            .ok_or("в руке нет кейса")?;
+        let car = a["car"].as_str().unwrap_or_default().to_string();
+        let i = self.fleet_index(&car).ok_or("нет такой машины")?;
+        let d = self.fleet_def(i).ok_or("нет такой машины")?;
+        let pos = local3(&a["pos"]).ok_or("нет pos")?;
+        let turn: [f64; 4] = serde_json::from_value(a["turn"].clone()).map_err(|_| "нет turn")?;
+        let c = &self.region.fleet.cars[i];
+        if c.hidden || c.v.abs() > 0.3 {
+            return Err("машина едет".into());
+        }
+        let on = pos[0].abs() < d.wid * 0.5 + 0.1
+            && pos[2].abs() < d.len * 0.5 + 0.1
+            && pos[1] > 0.3
+            && pos[1] < d.hei + 0.1;
+        if !on {
+            return Err("это не на машине".into());
+        }
+        let n = turn.iter().map(|x| x * x).sum::<f64>();
+        let up = 1.0 - 2.0 * (turn[1] * turn[1] + turn[3] * turn[3]) / n.max(1e-9);
+        if (n - 1.0).abs() > 0.01 || up < SLOPE.to_radians().cos() {
+            return Err("здесь кейс съедет".into());
+        }
+        let far = dist(c.to_system(pos), p);
+        if far > self.region.diag.data.kit.reach {
+            return Err(format!("далеко: {far:.1} м"));
+        }
+        let cargo = (d.cells.iter().zip(self.fleet_cells(i))).any(|(at, load)| {
+            let q = sub(*at, pos);
+            load.is_some() && q[0].abs() < 0.8 && q[2].abs() < 0.8
+        });
+        let other = (self.region.person.things.iter())
+            .any(|x| matches!(&x.loc, TLoc::On { car: k, pos: q, .. } if *k == car && dist(*q, pos) < 0.45));
+        if cargo || other {
+            return Err("здесь занято".into());
+        }
+        self.thing_move(&t.id, TLoc::On { car, pos, turn });
+        Ok(json!({"thing": t.id}))
+    }
+
+    /// Does a case stand on this vehicle: it does not drive off with it.
+    pub(crate) fn diag_rides(&self, car: &str) -> bool {
+        (self.region.person.things.iter())
+            .any(|t| matches!(&t.loc, TLoc::On { car: c, .. } if c == car))
+    }
+
+    /// A vehicle leaves the world: what stood on it lies on the ground.
+    pub(crate) fn diag_fall(&mut self, i: usize) {
+        let car = self.region.fleet.cars[i].id.clone();
+        let its: Vec<Thing> = (self.region.person.things.iter())
+            .filter(|t| matches!(&t.loc, TLoc::On { car: c, .. } if *c == car))
+            .cloned()
+            .collect();
+        for t in its {
+            if let Some(at) = self.thing_pos(&t) {
+                let pos = self.surface_under(at, 0.1).pos;
+                self.thing_move(&t.id, TLoc::World { pos, yaw: 0.0 });
+            }
+        }
+    }
+
+    /// `diag_open {kit, on, legs?}`: the case rises on its tripod, its lid
+    /// becomes the screen; `legs: false`: it opens where it lies. Or it is
+    /// folded again.
     fn a_diag_open(&mut self, a: &Value) -> Res<Value> {
         let t = self.diag_kit_at(a)?;
         let on = a["on"].as_bool().unwrap_or(!is_open(&t));
-        self.diag_write(&t.id, |m| m["open"] = json!(on));
-        self.fact("diag_open", json!({"kit": t.id, "on": on}));
-        Ok(json!({"kit": t.id, "open": on}))
+        let legs = a["legs"].as_bool().unwrap_or(true);
+        self.diag_write(&t.id, |m| {
+            m["open"] = json!(on);
+            if on {
+                m["legs"] = json!(legs);
+            }
+        });
+        self.fact("diag_open", json!({"kit": t.id, "on": on, "legs": legs}));
+        Ok(json!({"kit": t.id, "open": on, "legs": legs}))
     }
 
-    fn diag_write(&mut self, id: &str, f: impl Fn(&mut Value)) {
+    pub(crate) fn diag_write(&mut self, id: &str, f: impl Fn(&mut Value)) {
         let full = self.diag_full("");
         if let Some(t) = self.region.person.get_mut(id) {
             f(t.module.get_or_insert(full));
@@ -402,6 +484,7 @@ impl World {
             })
             .collect();
         v["advice"] = json!(list);
+        v["mute"] = json!(self.helper_mute(&r.car));
     }
 
     /// A machine is well again: its code goes out, the driver's screen says so
@@ -521,6 +604,8 @@ impl World {
     }
 }
 
+/// How steep a place on a vehicle may be for the case, degrees.
+const SLOPE: f64 = 20.0;
 /// What is said when the tools are not at hand.
 const NO_KIT: &str = "нужен диагностический кейс: раскройте его рядом";
 

@@ -35,6 +35,8 @@ pub struct StepDef {
 #[serde(default)]
 pub struct RewardDef {
     pub credits: i64,
+    /// Of them a part has already paid on the way (an advance).
+    pub early: i64,
     pub from: String,
     pub rep: BTreeMap<String, i64>,
 }
@@ -231,6 +233,14 @@ impl World {
         self.message_put(v);
     }
 
+    /// Somebody who stands by speaks while the hands work: the visor shows it
+    /// also over the line of what the dot is on, but never over a motion.
+    pub(crate) fn message_voice(&mut self, who: &str, text: &str, story: &str) {
+        let v = json!({"t": self.t, "who": who, "text": text, "story": story,
+            "now": true, "voice": true});
+        self.message_put(v);
+    }
+
     fn message_put(&mut self, v: Value) {
         self.region.story.says.push(v.clone());
         let n = self.region.story.says.len();
@@ -382,7 +392,7 @@ impl World {
             let _ = self.pay(
                 &d.reward.from,
                 "player",
-                d.reward.credits,
+                d.reward.credits - d.reward.early,
                 &format!("«{}»", d.title),
             );
         }
@@ -442,11 +452,15 @@ impl World {
     }
 
     /// What a story lends when it is taken.
-    fn story_kit(&mut self, id: &str) {
+    pub(crate) fn story_kit(&mut self, id: &str) {
+        if id == "helper" {
+            self.helper_begin();
+        }
         let lend = match id {
             "water" => vec!["v_truck1"],
             "forge" => vec!["v_rover2"],
             "convoy" => vec!["v_apc1"],
+            "helper" => vec!["v_helper"],
             _ => vec![],
         };
         for car in lend {

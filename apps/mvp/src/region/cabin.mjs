@@ -205,7 +205,7 @@ export function createCabin(R) {
     },
     page: (c, parts) => (c.page ? pageOf(c, c.page, parts) : null),
     hot: (c) => { const f = R.hands.focus; return f?.kind === 'dash' && f.hot && f.id.startsWith(`${c.id}:`) ? f.hot : null; },
-    note: (c) => { const s = st(c.id); return s && D.holds[c.kind]?.dock && !s.dock && ctx.held?.kind !== KIT ? 'Кейс не на месте' : ''; },
+    note: (c) => { const s = st(c.id); if ((R.st.person?.world ?? []).some((d) => d.on?.car === c.id)) return 'На машине стоит кейс: она не поедет'; return s && D.holds[c.kind]?.dock && !s.dock && ctx.held?.kind !== KIT ? 'Кейс не на месте' : ''; },
     /** A place of a cab in the system frame (the bots). */
     at: (id, hold) => { const c = R.vehicles.byId(id), h = c && D.holds[c.kind]?.[hold]; return h ? toSys(c, h.p) : null; },
     /** Where to look to press a part of a screen or a toggle: the vehicle's metres (the bots). */

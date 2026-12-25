@@ -138,6 +138,9 @@ impl World {
 
     /// A cause of this world, this part and this time.
     pub(crate) fn repair_cause(&self, id: &str, machine: &str) -> String {
+        if let Some(cause) = self.helper_cause(id) {
+            return cause.into();
+        }
         let Some(def) = self.region.forge.data.machines.get(machine) else {
             return String::new();
         };
@@ -869,7 +872,7 @@ impl World {
     }
 
     /// Stand a vehicle at a spot of a place, at rest.
-    fn stand_at_spot(&mut self, i: usize, place: &str, spot: &str) {
+    pub(crate) fn stand_at_spot(&mut self, i: usize, place: &str, spot: &str) {
         let Some((s, at)) = self.spot(place, spot) else {
             return;
         };

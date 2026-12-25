@@ -75,12 +75,12 @@ export function createWords(E) {
     if (r.live) return {...power(false), secret};
     return r.bolts < need.bolts ? {what: 'lock', i: r.bolts, secret, say: `${cap(node.lock.open)}: ${r.bolts + 1} из ${need.bolts}`} : {what: 'pull', unit, secret, say: `Выньте: ${low(need.name)}`};
   }
-  /** Does the program name the unit to take out? One switch for every machine: `hints.unit` of mvp-diag.json. */
-  const named = () => D.hints?.unit !== false;
+  /** Does the program name the unit to take out? One switch for every machine: `hints.unit` of mvp-diag.json; `mute`: the mechanic who teaches has switched it off on this vehicle (helper.rs). */
+  const named = (r) => D.hints?.unit !== false && !r.mute;
   /** The next move as the player is told of it: with the switch off a secret one is only that the choice is the player's. */
   function shown(x, r, k) {
     const q = plan(x, r, k);
-    return !q.secret ? q : named() ? {...q, secret: false} : {what: 'choose', secret: true, say: 'Приборы сняты: решите, что менять'};
+    return !q.secret ? q : named(r) ? {...q, secret: false} : {what: 'choose', secret: true, say: 'Приборы сняты: решите, что менять'};
   }
 
   // ------------------------------------------------------------ the visor
@@ -106,13 +106,14 @@ export function createWords(E) {
       case 'tray': return ['Лоток для снятого', 'E — положить'];
       case 'dock': return ['Кейс диагноста', 'E — положить обратно'];
       case 'button': return ['Ноутбук', 'E — нажать'];
+      case 'card': return ['Карточка «примета — причина»', l.has ? 'E — вынуть из зажима' : 'E — вложить в крышку'];
       default: return ['Кейс диагноста', E.hold ? 'X — положить обратно' : 'F — сложить'];
     }
   }
   function atMachine(l) {
     const {x} = l, r = E.stateOf(x), W = x.node.power, head = `${x.m.name} · ${title(r)}`, s = l.j != null ? x.M[l.j].step : null;
     switch (l.what) {
-      case 'stand': return [head, 'E — поставить кейс рядом'];
+      case 'stand': return [head, `E — поставить кейс рядом ${E.legs ? 'на штативе' : 'без штатива'} · R — ${E.legs ? 'без штатива' : 'на штатив'}`];
       case 'module': return [head, 'E — присесть к узлу'];
       case 'wait': return r.test ? ['Узел проверяет себя', R.squares(clamp(1 - (r.test - E.now()) / T.test_s))] : ['Скрутка схватывается', `ещё ${left(r.patch)} с`];
       case 'step': return [cap(s.open), HOLDS];
@@ -136,7 +137,7 @@ export function createWords(E) {
     if (act) return atWork(act);
     if (knee.on && knee.moving) return null;
     if (look) return look.kit ? atCase(look) : atMachine(look);
-    if (!hold && knee.on) { const x = E.cur, r = x && E.stateOf(x), k = x && E.kitOf(x); return x && [`${x.m.name} · ${title(r)}`, k ? shown(x, r, k).say : 'беритесь за ручки · W — встать']; }
+    if (!hold && knee.on) { const x = E.cur, r = x && E.stateOf(x), k = x && E.kitOf(x); return x && [`${x.m.name} · ${title(r)}`, k ? shown(x, r, k).say : 'беритесь за ручки · W A S D — ближе, вбок · C — встать']; }
     return hold ? [hold.what === 'unit' ? cap(nameOf(hold.x, hold.item.unit)) : hold.what === 'probe' ? probe(hold.which) : 'Скрутка', 'X — положить обратно'] : null;
   }
 
@@ -149,7 +150,7 @@ export function createWords(E) {
     const gauge = (w, letter) => { const m = x.m[w]; return {letter, name: m.name, unit: m.unit, norm: m.norm, value: (well ? x.last[w] : r[w]) ?? null, note: E.loose.plugged(x, w) && !r.live ? 'нет тока' : '—'}; };
     const say = {tone: r.test ? 'calm' : well ? 'ok' : failed ? 'bad' : 'warn', code: well ? '' : r.code, sign: well ? `${x.m.name}: норма` : failed ? 'Не помогло: причина другая' : code.sign, health: r.health, gauges: [gauge('a', 'А'), gauge('b', 'Б')], hot, say: q.say};
     if (well) { k.screen.show({...say, head: ['Кода нет, узел исправен']}); return; }
-    k.screen.show({...say, ask: {text: code.ask.text, answers: code.ask.answers, eye: r.eye}, advice: (r.advice ?? []).map((a) => { const why = r.units[a.unit] === 'new' ? 'уже новый' : a.why; return named() ? {name: unitOf(x, a.unit).name, share: a.share, why} : {name: cap(why), share: a.share, why: ''}; }), swap: r.shop && !r.test ? x.m.swap : null});
+    k.screen.show({...say, ask: {text: code.ask.text, answers: code.ask.answers, eye: r.eye}, advice: (r.advice ?? []).map((a) => { const why = r.units[a.unit] === 'new' ? 'уже новый' : a.why; return named(r) ? {name: unitOf(x, a.unit).name, share: a.share, why} : {name: cap(why), share: a.share, why: ''}; }), swap: r.shop && !r.test ? x.m.swap : null, tip: failed && !r.mute && R.st.helper?.step !== 'done' ? '«Север» учит чинить: спросите механика' : null});
   }
   return {plan, shown, prompt, report};
 }

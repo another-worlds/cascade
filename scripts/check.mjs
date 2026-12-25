@@ -302,7 +302,7 @@ async function demo(only) {
   for (const x of scenes) { const to = groups.length < 4 ? null : groups.reduce((p, q) => (q.s < p.s ? q : p)); if (to) { to.names.push(x.n); to.list.push(...x.list); to.s += x.s; } else groups.push({names: [x.n], list: x.list, s: x.s}); }
   await Promise.all(groups.map(({names: its, list}) => {
     const id = `demo:${its.join('+')}`, json = join(OUT, 'demo', `${its.join('+')}.json`);
-    const key = sha('demo', bytes, process.version, list.map((t) => t.id).join(), ...[...closure(runner), ...its.map((n) => join(DEMO, 'scenes', `${n}.mjs`))].map((x) => readFileSync(x)));
+    const key = sha('demo', bytes, process.version, list.map((t) => t.id).join(), ...[...closure(runner), ...its.flatMap((n) => [...closure(join(DEMO, 'scenes', `${n}.mjs`))])].map((x) => readFileSync(x)));
     rmSync(json, {force: true});
     return once(id, key, () => run(id, process.execPath, ['--enable-source-maps', runner, dist, `--only=${list.map((t) => t.id).join()}`, `--json=${json}`, ...(opt.dist ? ['--foreign'] : [])], {limit: 180}), (r) => {
       const said = existsSync(json) ? JSON.parse(readFileSync(json, 'utf8')) : null;

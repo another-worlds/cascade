@@ -48,7 +48,7 @@ export function createForge(R) {
   return {
     bench, range, repair, fit, sidearm, data,
     /** The dot is on a service box or a module's place: E is ours there. */
-    busy: () => !!(repair.look || repair.knee || fit.look),
+    busy: () => !!(repair.look || repair.knee.on || fit.look),
     step(dt) { for (const p of parts) p.step?.(dt); },
     draw(eye, q, dt) { for (const p of parts) p.draw?.(eye, q, dt); },
     press: (code) => !!first('press', code),

@@ -97,6 +97,7 @@ from 0072; what is left between them stays free for the next ones.
 | [0098](0098-the-floor-of-a-hangar-is-a-lift.md) | The floor of a hangar is a lift: rotating hangars А1 and А2, a storey of boxes under them, first the box and then the landing, a stopwatch for the gates | step 1 built on Alex's word, not played by him, 2026-12-24 |
 | [0099](0099-the-pilots-own-hangar-is-a-store-of-ships.md) | The pilot's own hangar is a store of ships, with a terminal: the lift takes the ship and its pilot home, the other ships stand in berths behind it, a list with filters orders them up or away | built on Alex's word, not played by him, 2026-12-24 |
 | [0102](0102-a-machine-lies-in-a-bay-of-the-body.md) | A machine lies in a bay of the body and wears the vehicle's own paint; the check sees where a body cuts through it and where it stands out | built; Alex agreed to the two moves and has not played it yet, 2026-12-24 |
+| [0103](0103-a-person-teaches-by-questions.md) | A person in the world teaches to mend, by questions about what the hands have done; she never names the dead unit; the card and the sticker in the lid of the case | built for the quest «Помощник на день»; the lines and the pay are the agent's, Alex has not played it, 2026-12-24 |
 | [0104](0104-the-room-rides-with-the-ship.md) | The room rides with the ship: a machine with gears takes the platform with the ship, its pilot and what lies there down a ring shaft into a deep own hangar with a crane; a glass lift for people | built, Alex has not seen it |
 
 ## History (История)

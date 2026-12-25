@@ -3,8 +3,8 @@
 Date: 2026-12-24. Status: proposed by Claude, built for every machine of the
 rover, the truck, the armoured car and the buggy. Alex played the first machine (the
 cooling of the rover), then his corrections (points 1, 4 and 9 to 12): «Это получилось
-очень хорошо, мне очень понравилось». The other machines (points 13 to 15) he has not
-played yet.
+очень хорошо, мне очень понравилось». He played the other machines too (points 13 to 15);
+his three remarks are points 16 to 18, those he has not played yet.
 It replaces
 [ADR 0093](0093-every-unit-opens-in-its-own-way.md) in three points: the tester
 that hangs beside a unit (its point 3), the motion that runs by itself while E is
@@ -131,6 +131,23 @@ The practices behind the decision: [ПВ-052](../research/2026-12-24-field-diagn
    and leave the choice to the player: `hints.unit` in `mvp-diag.json`, for all machines at
    once. It is on while Alex tries the machines; it goes off when something in the world
    teaches the work instead (his idea: a quest nobody has to take).
+
+16. **What is looked at is what is taken.** Of the handles, sockets and units of a machine the
+   one has the dot that is nearest to it on the picture, not the one that is nearer to the eyes.
+   Alex: «у сурка при выдвижении батареи невозможно попасть синим щупом в гнездо»: the
+   sockets hung one before the other, and the nearer one won. Sixteen places were like that;
+   the robot now tries every one of 460.
+17. **A step does not end the work.** On the knee W A S D move the body, slowly and round what
+   stands in the way; the eyes, the thing in the hand and the free mouse stay. Along a vehicle one
+   comes to its next machine. C or Space stand up, and so does walking away from it. The same
+   holds at the jack, at the wheel at the roadside and at the micro-bench (`gunkit/knee.mjs`).
+18. **The case stands on the vehicle too,** on its tripod or without: a hood, a wing, a bed, a
+   roof. R switches the tripod while the case is in the hand; the outline shows the open case as
+   it will stand, and the visor says which of the two it is. The page knows the shape of the
+   body and offers only a place that is even, free, covers no machine and leaves room for the
+   lid thrown back and for the tray (`diag/stand.mjs`); the
+   core checks that it is on the vehicle, level and within reach (`diag_stand`, `TLoc::On`). It goes
+   where the vehicle goes; a driver does not drive off with it.
 
 The shares are whole percents and are counted in the core. The prior share of a cause
 is multiplied by how often it gives the answer the player gave, and by 97 or 1 for a

@@ -18,7 +18,7 @@ import {shapeHit} from '../hands/ray.mjs';
 import {CASE, SCREEN, lieOf} from './things.mjs';
 import {thingBox} from '../things.mjs';
 import {createBenchScreen} from './screen.mjs';
-import {createKnee} from './knee.mjs';
+import {createKnee, STEPS, RISE} from './knee.mjs';
 import {WAYS, ORDER, BACK, wayM, gripOf} from './ways.mjs';
 import {lookOf, unitOf, piecesOf, jointAt, restOf, ease, buttGeo} from './shapes.mjs';
 import {wholeOf} from '../forge/parts.mjs';
@@ -587,7 +587,8 @@ export function createBench(R) {
     S, knee, next, units: () => units, targets: () => { const l = []; if (S.id) targets(R.eyeDir().eye, l); return l; },
     get job() { return job; }, sysOf, onCase, carried, missing,
     press(code) {
-      if (knee.on && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC'].includes(code)) { if (job) { job = null; fly.visible = false; look(); rig.stop(); } S.wait = null; knee.up(); return true; }
+      if (knee.on && STEPS.includes(code)) return true;
+      if (knee.on && RISE.includes(code)) { if (job) { job = null; fly.visible = false; look(); rig.stop(); } S.wait = null; knee.up(); return true; }
       if (knee.on && knee.moving) return ['KeyE', 'KeyF', 'KeyI'].includes(code);
       if (knee.on && code === 'KeyI') { if (!job) { S.wait = {pack: true, t: g.t}; knee.up(); } return true; } // the pack is put down before who stands
       if (!ctx.free() || g.pose?.kind === 'ride') return false;
@@ -603,7 +604,7 @@ export function createBench(R) {
       return false;
     },
     step(dt) {
-      knee.step(dt);
+      knee.step(dt, !job);
       // The nearest open one is worked on.
       let best = null, d1 = 70;
       const eye = R.game.eyeWorld();

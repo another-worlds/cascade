@@ -115,7 +115,7 @@ export function createStore(R) {
         if (e.where !== 'world' || !e.sys || e.yaw !== d.yaw || e.f || d.aboard || e.tip !== !!d.tip || dist(e.at, d.pos) > 1e-4) {
           (e.q0 ??= new THREE.Quaternion()).copy(e.q); e.sys0 = e.sys;
           e.at = d.pos; e.yaw = d.yaw; e.f = d.aboard ? g.shipFrame : null;
-          if (e.f) { const q = qYawPitch(d.yaw ?? 0, 0); e.mid = null; e.tip = !!d.tip; e.l = rest(e, d.aboard, new THREE.Quaternion(q[1], q[2], q[3], q[0])); carry(e); } else lie(e, d);
+          if (d.on && R.vehicles?.byId(d.on.car)) { const [w, x, y, z] = d.on.turn; e.f = R.vehicles.asFrame(d.on.car); e.mid = null; e.tip = false; e.l = {p: d.on.pos, q: new THREE.Quaternion(x, y, z, w), mid: null}; carry(e); } else if (e.f) { const q = qYawPitch(d.yaw ?? 0, 0); e.mid = null; e.tip = !!d.tip; e.l = rest(e, d.aboard, new THREE.Quaternion(q[1], q[2], q[3], q[0])); carry(e); } else lie(e, d);
           if (e.group.parent !== root) { root.add(e.group); e.group.scale.set(1, 1, 1); }
         }
         // What it was in a pack or a box is over: it is taken as a thing of the world again.

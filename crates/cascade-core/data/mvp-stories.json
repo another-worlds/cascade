@@ -84,6 +84,23 @@
         {"id": "pay", "text": "Закрыть смену на доске нарядов в проходной", "when": {"key": "shift_paid"}, "target": {"place": "hub", "terminal": "hub_jobs"}}
       ],
       "end": "Смена закрыта. Ваши ящики уже едут по дорогам, их видно на карте."
+    },
+    {
+      "id": "helper",
+      "title": "Помощник на день",
+      "org": "pereval",
+      "boards": ["works"],
+      "text": "Механику во дворе «Севера» не хватает рук: у вездехода две поломки. Первую чинят вместе, вторую чините вы. Уметь ничего не надо.",
+      "minutes": 15,
+      "reward": {"credits": 120, "early": 40, "from": "n:works", "rep": {"pereval": 20}},
+      "steps": [
+        {"id": "take", "text": "Поговорить с механиком во дворе «Севера»", "when": {"key": "take:helper"}, "target": {"place": "works", "spot": "works_teacher"}},
+        {"id": "first", "text": "Починить перегрев вместе с механиком", "when": {"key": "helper_first"}, "target": {"car": "v_helper"}},
+        {"id": "second", "text": "Починить батарею без подсказок", "when": {"key": "helper_second"}, "target": {"car": "v_helper"}},
+        {"id": "card", "text": "Взять у механика карточку", "when": {"key": "helper_card"}, "target": {"place": "works", "spot": "works_teacher"}},
+        {"id": "lid", "text": "Вложить карточку в крышку своего кейса", "when": {"key": "helper_lid"}, "target": {"place": "works", "spot": "works_teacher_kit"}}
+      ],
+      "end": "Расчёт на счёте, кейс с карточкой ваш. Другие вездеходы ждут на доске нарядов."
     }
   ]
 }

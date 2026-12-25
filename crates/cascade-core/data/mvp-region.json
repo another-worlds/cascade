@@ -160,7 +160,8 @@
     {"id": "v_apc2", "kind": "apc", "place": "garrison", "spot": "park_2", "owner": "garrison", "livery": "army"},
     {"id": "v_rover3", "kind": "rover", "place": "prison", "spot": "park_1", "owner": "prison", "livery": "guard"},
     {"id": "v_rover4", "kind": "rover", "place": "prison", "spot": "park_2", "owner": "prison", "livery": "guard"},
-    {"id": "v_buggy1", "kind": "buggy", "place": "raiders", "spot": "park_1", "owner": "raiders", "livery": "rust"}
+    {"id": "v_buggy1", "kind": "buggy", "place": "raiders", "spot": "park_1", "owner": "raiders", "livery": "rust"},
+    {"id": "v_helper", "kind": "rover", "place": "works", "spot": "park_4", "owner": "customer", "livery": "civil"}
   ],
   "things": {
     "bottle": {"name": "Бутылка воды", "class": "drink", "vol": 0.7, "cm": 23, "g": 120, "ml": 500, "price": 6, "slot": "belt"},
@@ -202,6 +203,7 @@
     "part": {"name": "Деталь", "class": "part", "vol": 1.5, "cm": 12, "g": 1200, "price": 0, "slot": "pack"},
     "module": {"name": "Модуль", "class": "module", "vol": 18, "cm": 47, "g": 14000, "price": 0, "slot": "hands"},
     "keycard": {"name": "Пропуск", "class": "key", "vol": 0.05, "cm": 9, "g": 20, "price": 0, "slot": "belt"},
+    "faultcard": {"name": "Карточка «примета — причина»", "class": "key", "vol": 0.1, "cm": 20, "g": 40, "price": 0, "slot": "belt"},
     "chip": {"name": "Ключ реестра", "class": "key", "vol": 0.05, "cm": 6, "g": 20, "price": 150, "slot": "belt"},
     "extinguisher": {"name": "Огнетушитель", "class": "tool", "vol": 5, "cm": 45, "g": 3800, "price": 0, "slot": "pack"},
     "parcel": {"name": "Посылка", "class": "goods", "vol": 6, "cm": 30, "g": 3000, "price": 0, "slot": "hands"},

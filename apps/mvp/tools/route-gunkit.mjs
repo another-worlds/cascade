@@ -132,7 +132,7 @@ await run(async (first) => {
     const done = await step('проверка и выстрел', (B) => {
       const K = B.R.gunkit.bench; B.at('body'); B.key('KeyE'); const refused = !B.hand();
       const h = B.hold('test', null, () => !K.S.gun.module.loose); const tap = B.at('unit', 'barrel'); B.key('KeyE'); B.until(() => B.hand()?.kind === 'rifle', 5, `the rifle in the hand (${B.say()})`); B.calm();
-      B.key('KeyW', 0.3); B.calm(); B.go(1.2); const d = B.hand(), shots = B.fire(1.4);
+      B.key('KeyC'); B.calm(); B.go(1.2); const d = B.hand(), shots = B.fire(1.4);
       return {refused, ...h, tap, id: d.id, g: d.g, q: d.quality, cm: d.cm, parts: d.module.parts, off: d.module.off ?? null, shots, knee: K.knee.on, last: B.R.log.at(-1)};
     });
     check('без проверки из зажимов не взять; после неё стреляет', done.refused && done.shots === 1, done);

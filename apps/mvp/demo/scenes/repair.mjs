@@ -1,26 +1,7 @@
 // Scene 6: the rover is mended and made better.
 
-const ARROWS = {'→': [1, 0], '↗': [0.71, 0.71], '↑': [0, 1], '↖': [-0.71, 0.71], '←': [-1, 0], '↙': [-0.71, -0.71], '↓': [0, -1], '↘': [0.71, -0.71]};
-/** A handle led as a player does it: E held and the mouse the way of the visor's arrow, until the motion is made. */
-function lead(p, at, what) {
-  const L = p.R.diag.engine;
-  p.look(at()); p.look(at());
-  p.must(`${what}: узел даётся взгляду`, !!L.look?.grip, `визор: ${p.visor().join(' / ')}`);
-  p.M.input({KeyE: true}); p.wait(0.05);
-  for (let i = 0; i < 700 && L.act; i++) { const a = ARROWS[p.R.prompt()?.[1]?.[0]]; if (a) p.M.input({dx: a[0] * 9, dy: -a[1] * 9}); p.M.advance(1 / 60); }
-  p.M.input({KeyE: false}); p.wait(0.15);
-}
-/** Down on a knee before the broken machine of this start. */
-function kneel(p, kind) {
-  const L = p.R.diag.engine; p.R.refresh();
-  const id = p.R.st.forge.repairs.find((r) => r.machine === kind && r.code)?.id, x = L.all.get(id);
-  p.given('рядом сломанный узел', !!x, p.R.st.forge.repairs.map((r) => r.id));
-  p.look(L.middle(x)); p.look(L.middle(x));
-  p.must('визор предлагает взяться за узел', !!L.look && p.visor().length > 0, p.visor().join(' / '));
-  p.press('KeyE');
-  p.until('игрок присел к узлу', () => L.knee.ready && !L.knee.moving, 4); p.wait(0.4);
-  return x;
-}
+import {kneel, lead, mend} from '../knee.mjs';
+
 export default {
   title: 'Ремонт вездехода',
   s: 9, // about so many seconds, for the grouping
@@ -43,20 +24,8 @@ export default {
     {
       id: 'broken-wheel', name: 'Сломанное колесо чинится руками по ходам ноутбука до конца', start: 'diag_rover_wheel', look: ['apps/mvp/src/region/diag', 'apps/mvp/src/region/nodes', 'crates/cascade-core/src/mvp/region/diag.rs', 'crates/cascade-core/src/mvp/region/forge/repair.rs', 'crates/cascade-core/src/mvp/region/nodes.rs', 'crates/cascade-core/data/mvp-diag.json', 'crates/cascade-core/data/mvp-nodes.json'],
       play(p) {
-        const L = p.R.diag.engine, K = L.kits, x = kneel(p, 'wheel'), r = () => { p.R.refresh(); return L.stateOf(x); }, at = () => L.next(x.id).p, steps = [];
-        const tap = (point, what) => { p.look(point()); p.look(point()); p.must(`ход «${what}» даётся взгляду`, !!L.look, `визор: ${p.visor().join(' / ')}`); p.press('KeyE'); p.wait(0.5); };
-        for (let i = 0; ; i++) {
-          const q = L.next(x.id), was = JSON.stringify([r().steps, r().bolts, r().units, r().live, r().a, r().b, r().eye, L.hold?.what]);
-          if (q.what === 'none') break;
-          p.must('починка когда-то кончается', i < 60, steps.slice(-6).join(', '));
-          if (q.what === 'wait') { p.wait(0.5); continue; }
-          steps.push(q.what);
-          if (q.what === 'answer') {
-            const k = K.get(q.kit), {answers} = p.R.data.diag.codes.wheel.ask, want = answers.reduce((a, c) => (Math.abs(c.flow - x.S.flow) < Math.abs(a.flow - x.S.flow) ? c : a)).id, b = k.screen.buttons.find((y) => y.id === `answer:${want}`);
-            p.must('на экране ноутбука есть ответ', !!b, k.screen.buttons.map((y) => y.id)); tap(() => K.sys(k, K.at.screen(b.x + b.w / 2, b.y + b.h / 2)), q.say);
-          } else if (q.what === 'probe') { if (q.hold !== 'probe') tap(at, q.say); tap(at, q.say); p.wait(0.8); } else if (['spare', 'tray', 'old', 'fill'].includes(q.what)) tap(at, q.say); else lead(p, at, q.say);
-          p.must(`узел слушается руки на шаге «${q.say}»`, JSON.stringify([r().steps, r().bolts, r().units, r().live, r().a, r().b, r().eye, L.hold?.what]) !== was, `визор говорит «${p.visor().join(' / ')}»`);
-        }
+        const x = kneel(p, 'wheel');
+        mend(p, x);
         p.R.refresh();
         const [car, part] = x.id.split('/'), health = p.R.st.vehicles.find((v) => v.id === car)?.parts[part];
         p.must('колесо как новое', health === 100, `здоровье ${health}`);
@@ -85,7 +54,7 @@ export default {
         lead(p, () => L.markSys(x, grip.power), 'выключить питание');
         lead(p, () => L.markSys(x, grip.steps[0]), 'поднять крыло');
         p.must('крыло поднято рукой', steps()[0] > was[0], `шаги узла: ${steps()}`);
-        p.press('KeyS', 0.2); p.wait(2);
+        p.press('KeyC', 0.2); p.wait(2);
         p.must('игрок снова на ногах', !L.knee.on, `визор: ${p.visor().join(' / ')}`);
       },
     },

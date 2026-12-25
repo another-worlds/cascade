@@ -66,6 +66,7 @@ are poses in the frame of the vehicle or the place.
 | `…/region/nodes.rs`, `data/mvp-nodes.json` | the mechanisms of broken units: their motions in order, what each needs, where they sit on every vehicle (ADR 0093) |
 | `…/region/diag.rs`, `data/mvp-diag.json` | the diagnostic case, the codes of machines, the adviser on the laptop (ADR 0097) |
 | `…/region/cabin.rs`, `data/mvp-cabin.json` | the places of a vehicle's cab where a thing rides: the case, a long weapon, a bottle (ADR 0097) |
+| `…/region/helper.rs`, `data/mvp-helper.json` | «Помощник на день»: the mechanic who teaches by questions, her words, the vehicle that waits and drives home (ADR 0103); the page: `region/helper.mjs`, `diag/lid.mjs` |
 | `…/region/arms.rs`, `arms/*.rs`, `data/mvp-arms.json` | weapons as things: cells, heat, the racks and the desks, what is thrown, what the fallen leave (ADR 0082) |
 | `…/region/shops.rs`, `data/mvp-shops.json` | the shops of the city, of the main station and of the ring: shelves out of the port's store, tills, theft, one's own sold; their walls lie over `mvp-places.json` (ADR 0092) |
 | `…/region/gunkit.rs`, `data/mvp-gunkit.json` | the length of a weapon by its parts, folding, a weapon in units and the portable micro-bench (ADR 0091) |
@@ -864,9 +865,13 @@ Bot: `route-diag.mjs --only=each [--cars=apc] [--machines=gun]`.
 | Call | Meaning |
 | --- | --- |
 | `cabin_take {car, hold}`, `cabin_put {car, hold}` | from the seat: what rides in `dock` (the case), `rack` (a long weapon) or `ring` (a bottle), into the hand and back. A thing there has `loc: {at: 'hold', car, hold}` |
-| `diag_open {kit, on?}` | the case that stands on the ground rises on its tripod, or is folded |
+| `diag_open {kit, on?, legs?}` | the case that was put down opens on its tripod (`legs: false`: where it lies), or is folded |
+| `diag_stand {car, pos, turn}` | the case out of the hand onto the outside of a vehicle that stands, its metres and its turn (w, x, y, z). The thing has `loc: {at: 'on', car, pos, turn}` and in `person.world` the key `on`; `R.vehicles.asFrame(id)` carries it |
+| `R.diag.spotFor(d, turn)`, `.outline(d)` | where the case in the hand would stand on a vehicle (null: on none, hands.mjs asks the ground) and the shape of its outline |
 | `diag_answer {id, answer}` | what the eyes saw, told to the program |
 | `diag_fill {kit, machine, nest}` | near a workshop: nest 0…2 gets the machine's unit of that number for the difference in price; returns `{unit, paid}`. What lies there: `module.nests` of the case, `cooler/fuse` or an empty line |
+| `diag_card {kit}` | the card «sign → cause» (`faultcard`) from the person under the clip of an open lid, or out of it into the hand → `{on}`. The thing lies in the case (`TLoc::Box`), `module.card` is its id |
+| `helper_talk {}` | a word with the mechanic within 3.2 m → `{who, text, step}`: takes the work, repeats the question that is true now, gives the card. State `region_state().helper`: `{step: take, teach, alone, card, lid or done, npc, name, there, car, kit, asks, gone}`; a case on her vehicle has `mute: true`: the program names no unit there. Her words are facts `message` with `voice: true`: they take the first line of the visor, the key of the hands keeps the second. Starts: scenario `helper`, stages `start`, `second`, `card`, `after` |
 | `R.diag.busy()` | the hands are at work or at the case: doors do not take E. A machine that is only looked at shares the dot with the door, the nearer one has it (`.nearer(door)`), and one that is well and shut is asked last of all parts (`R.diag.last`) |
 | `R.diag.engine.next(id)` | the next move at the machine: the visor and the bot read this one answer |
 
@@ -878,6 +883,7 @@ Bot: `route-diag.mjs --only=each [--cars=apc] [--machines=gun]`.
 | `faces(mat, flat, p)` (`nodes.mjs`) | is the point before the face of a mechanism: from behind or through the vehicle it is not taken |
 | `forge.nodes.fits[vehicle][slot]` | where a finished module sits on a vehicle: `{p, yaw, up?}`; `up`: it lies on its back |
 | `R.free.frame({key, home, pts}, dt)` | whoever is on a knee calls it every step: `pts` is all that must stay on the picture (`outline(roots, base)` finds it). `R.free.on`, `.hint`; the right button turns it on and off |
+| `createKnee(R)` (`gunkit/knee.mjs`) | one knee for all who work low: `.down(id, at, aim)`, `.up()`, `.shift(id, at, aim)` to the thing beside, `.step(dt, walk)`: W A S D move it unless the hands are at a motion. Whoever kneels takes `STEPS` as done and stands up by `RISE` |
 | `createLead(R)`, `createReach(R)` (`hands/lead.mjs`) | a handle led by the mouse along its way while E is held; the hand that goes to a point and closes there |
 | `jack_take`, `jack_stow`, `jack_set`, `jack_slide {on}`, `jack_pump`, `jack_down` | the convoy's jack: out of the box or from the ground into the hand, back into the box, before the bracket, under it or out, a quarter of a stroke, the valve. State: `squads.convoy.jack = {at: 'box'\|'hand'\|'truck'\|'away', thing, box, pad, out, under, n, free, all, holds, sinks, fixed}` |
 | `R.squads.jack.next()` | the next move with it, for the bots: `box`, `set`, `in`, `pump`, `holds`, `down`, `sinks`, `out`, `take`, `stow`, `away`, `done` |

@@ -68,7 +68,7 @@ export function createFree(R) {
       const half = (w.need + SWAY) / USED, cost = Math.max(half, Math.tan(CLOSE * DEG / 2)) + b * 0.45 + Math.abs(s) * 0.35 + u * 0.4;
       if (!best || cost < best.cost) best = {...w, eye, cost, fov: clamp(2 * Math.atan(half) / DEG, CLOSE, WIDE)};
     }
-    return {...best, key, n: pts.length, aspect};
+    return {...best, key, n: pts.length, aspect, home: home.slice(), t: g.t};
   }
   return {
     get on() { return on(); }, get offered() { return offered(); }, get x() { return S.x; }, get y() { return S.y; }, get plan() { return S.plan; }, onView,
@@ -81,9 +81,11 @@ export function createFree(R) {
         if (S.back) { let d = 0; for (let i = 0; i < 3; i++) { e[i] += (home[i] - e[i]) * k; d += Math.abs(home[i] - e[i]); } if (d < 0.003) S.back = false; }
         S.plan = null; return false;
       }
-      if (S.plan?.key !== key || S.plan.n !== pts.length || Math.abs(S.plan.aspect - (cam()?.aspect ?? 16 / 9)) > 0.01) S.plan = plan(key, home, pts);
+      // Who moves on the knee takes the picture along; it is chosen anew now and then.
+      const moved = S.plan ? Math.hypot(home[0] - S.plan.home[0], home[1] - S.plan.home[1], home[2] - S.plan.home[2]) : 0;
+      if (S.plan?.key !== key || S.plan.n !== pts.length || Math.abs(S.plan.aspect - (cam()?.aspect ?? 16 / 9)) > 0.01 || (moved > 0.02 && g.t - S.plan.t > 0.25)) S.plan = plan(key, home, pts);
       const P = S.plan, turn = 2 * Math.atan2(g.pose.q[2], g.pose.q[0]), yaw = wrap(P.yaw - turn) - S.x * SWAY, pitch = P.pitch + S.y * SWAY; S.back = true;
-      for (let i = 0; i < 3; i++) e[i] += (P.eye[i] - e[i]) * k;
+      for (let i = 0; i < 3; i++) e[i] += (P.eye[i] + home[i] - P.home[i] - e[i]) * k;
       g.head.yaw += (yaw - g.head.yaw) * k; g.head.pitch += (pitch - g.head.pitch) * k;
       const base = g.fovBase ?? 75; g.fovAdd = (g.fovAdd ?? 0) + (P.fov - base - (g.fovAdd ?? 0)) * k;
       // While the picture opens the dot stays on what it was on.

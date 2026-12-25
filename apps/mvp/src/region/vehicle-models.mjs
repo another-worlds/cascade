@@ -51,6 +51,9 @@ export async function loadVehicles() { file = await fileBytes(binUrl); }
 const view = ([at, bytes], T) => new T(file.buffer, file.byteOffset + at, bytes / T.BYTES_PER_ELEMENT);
 const BALL = new THREE.Sphere(new THREE.Vector3(0, 1.4, 0), 6.2);
 const shapes = new Map();
+/** The outside of a body without its driver, as triangles in the vehicle's metres: {pos, idx, from, to}. */
+export function topsOf(kind) { const g = shape(kind, 'ext'), X = head.kinds[kind].models.ext; return {pos: g.getAttribute('position').array, idx: g.index.array, from: X.crew * 3, to: X.tris * 3}; }
+
 /**
  * The shape of a layer. 'ext' holds the simple model for further away too, so
  * each pass draws the stretch of triangles it needs: the driver's first, then

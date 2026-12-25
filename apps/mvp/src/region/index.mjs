@@ -37,6 +37,7 @@ import {createWatch} from './watch.mjs';
 import {createPrison} from './prison.mjs';
 import {createSquads} from './squads.mjs';
 import {createStory} from './story.mjs';
+import {createHelper} from './helper.mjs';
 import {createPlaceSounds} from './place-sounds.mjs';
 import {createLocks} from './locks.mjs';
 import {JUMPS as VIEWS} from './look2.mjs';
@@ -174,10 +175,11 @@ export async function createRegion({core, game, view, devices, work, places, pau
   await part('prison', 'Каторга «Тишина»', createPrison);
   await part('squads', 'Люди', createSquads);
   R.story = createStory(R);
+  R.helper = createHelper(R);
   await part('locks', 'Шлюзы', createLocks);
   R.air = createPlaceSounds(R);
   // Keys go through the parts in this order, prompts too.
-  R.parts = [R.screens, R.diag, R.cabin, R.vehicles, R.prison, R.law, R.folk, R.watch, R.squads, R.gunkit, R.arms, R.shops, R.forge, R.shift, R.labour, R.rest, R.seats, R.vending, R.hands, R.stores, R.daily, R.aboard, R.net, R.piles, R.tare, R.lean, R.story, R.roads, R.ground, R.locks, R.air, R.diag.last];
+  R.parts = [R.screens, R.diag, R.cabin, R.vehicles, R.prison, R.law, R.folk, R.watch, R.squads, R.gunkit, R.arms, R.shops, R.forge, R.shift, R.labour, R.rest, R.seats, R.vending, R.hands, R.stores, R.daily, R.aboard, R.net, R.piles, R.tare, R.lean, R.helper, R.story, R.roads, R.ground, R.locks, R.air, R.diag.last];
   // The parts' own starts for the debugger (GAMEPLAY.md, `jumps`).
   R.jumpList = () => [...R.parts.flatMap((p) => (typeof p?.jumps === 'function' ? p.jumps() : p?.jumps) ?? []), ...VIEWS, ...HALLS];
   /** What is under the feet there, for the footsteps: null when it is not ours. */

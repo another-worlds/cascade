@@ -665,6 +665,8 @@ export function createVehicles(R) {
     fresh() { R.refresh(); read(); slowLook(); },
     get gunning() { return !!me && gunner(cars[me.i], me.seat); },
     park(on = null) { if (me && on !== null) me.park = !!on; return !!me?.park; },
+    /** A vehicle as a frame for what stands on it. */
+    asFrame(id) { const c = () => cars.find((q) => q?.id === id) ?? null, last = {pos: [0, 0, 0], q: [1, 0, 0, 0]}, at = () => { const k = c(); if (k?.pos) { last.pos = k.pos; last.q = k.q; } return last; }; return {get q() { return at().q; }, toSys: (p) => { const k = at(); return add(k.pos, qrot(k.q, p)); }, toLocal: (p) => { const k = at(); return qunrot(k.q, sub(p, k.pos)); }}; },
     /** The door under the dot, `score` as R.gaze counts it. */
     get doorAt() { return door; },
     get riding() { return me ? {...me, car: cars[me.i], kind: cars[me.i].kind} : null; },

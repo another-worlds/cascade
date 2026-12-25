@@ -52,6 +52,7 @@ tech (техника), process (процесс).
 
 | ID | Document | What it answers | Domain |
 | --- | --- | --- | --- |
+| ПВ-063 | [2026-12-24-teaching-in-the-world.md](2026-12-24-teaching-in-the-world.md) | How to teach work with the hands without a sign over the view: an offer one may refuse, a person who asks about what the hands have done, together and then alone, a mistake sent back to the sign that speaks against it, a card to come back to. Not read by Alex. | play (also interface) |
 | ПВ-059 | [2026-12-24-context-use.md](2026-12-24-context-use.md) | Why sessions compact so often and what they should read: our own numbers (63% of the code is opened again after a compaction, documents are about 4%) and eight sources; read by the place, hand over, start clean; no map of the code (Alex has not read it) | process |
 | ПВ-052 | [2026-12-24-field-diagnostics.md](2026-12-24-field-diagnostics.md) | How a person finds and mends a fault with their own hands while a program advises: a code that names the sign and not the part, one question to the eyes, probes, advice with its reasons, a handle led by the mouse; why a key that mends by itself and a program that names the part at once are not taken (Alex has not read it) | play (also interface) |
 | ПВ-049 | [2026-12-23-gameplay-layer.md](2026-12-23-gameplay-layer.md) | How the systems around the player are built in Star Citizen and in other good games, and what the gameplay build of 23 December took, with its real numbers: law, reputation, prison and escape; wristband, map and instruments; supply network, prices, roads, raids and cars; hands, water, bench, quality and deep repair; of the afternoon containers, weapons of the hands, the ship near walls and everyday things (Alex has not read it) | play (also interface, tech) |
@@ -101,8 +102,8 @@ copied from the Claude project is one file: an English header (ID, domain,
 one line) and the full Russian text. Reviews marked «Not reviewed by
 Alex» (Лёша не смотрел) stay drafts until he looks. Working notes behind the
 reviews are in [notes/](notes/README.md), their pictures in
-[images/](images/README.md). Next free ID: ПВ-060: ПВ-040 to ПВ-048,
-ПВ-050, ПВ-051 and ПВ-053 to ПВ-058 are taken by other branches and open pull requests.
+[images/](images/README.md). Next free ID: ПВ-064: ПВ-040 to ПВ-048,
+ПВ-050, ПВ-051, ПВ-053 to ПВ-058 and ПВ-060 to ПВ-062 are taken by other branches and open pull requests.
 
 ## By domain
 

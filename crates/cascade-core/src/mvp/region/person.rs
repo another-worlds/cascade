@@ -122,6 +122,13 @@ pub enum TLoc {
         car: String,
         hold: String,
     },
+    /// On the outside of a vehicle, in its own metres: it goes where the
+    /// vehicle goes (the case of diag.rs). `turn`: w, x, y, z.
+    On {
+        car: String,
+        pos: V3,
+        turn: [f64; 4],
+    },
     /// In the person's own store at a place, behind its hatches (store.rs).
     Store {
         place: String,
@@ -753,6 +760,9 @@ impl World {
                     .unwrap_or(self.region.fleet.cars[i].pos)
             }),
             TLoc::Hold { car, hold } => self.cabin_pos(car, hold),
+            TLoc::On { car, pos, .. } => {
+                (self.fleet_index(car)).map(|i| self.region.fleet.cars[i].to_system(*pos))
+            }
             _ if t.carried() => self.region.person.eyes,
             _ => None,
         }
@@ -1756,6 +1766,11 @@ impl World {
             v["pos"] = json!(pos);
             v["yaw"] = json!(yaw);
         }
+        if let TLoc::On { car, pos, turn } = &t.loc {
+            v["pos"] = json!(self.thing_pos(t));
+            v["yaw"] = json!(0.0);
+            v["on"] = json!({"car": car, "pos": pos, "turn": turn});
+        }
         self.hab_mark(t, &mut v);
         v
     }
@@ -1813,7 +1828,7 @@ impl World {
             for t in &p.things {
                 let at = match &t.loc {
                     TLoc::World { pos, .. } => Some(*pos),
-                    TLoc::Aboard { .. } => self.thing_pos(t),
+                    TLoc::Aboard { .. } | TLoc::On { .. } => self.thing_pos(t),
                     _ => None,
                 };
                 if at.is_some_and(|q| dist(q, e) < 70.0) {
