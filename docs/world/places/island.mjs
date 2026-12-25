@@ -6,9 +6,9 @@ import { read } from '../model.mjs';
 import { Folk, moved, n } from './folk.mjs';
 import { pool } from '../jobs.mjs';
 const here = f => new URL('./' + f, import.meta.url), T = 1000, DAYS = 45, folk = JSON.parse(fs.readFileSync(here('island.json'), 'utf8')), WAY = new Set(['kupol>arch', 'arch>kupol']);
-export class Island extends Folk {
-  constructor(raw, opt) { super(raw, folk, opt, { 6: 'foma', 7: 'ruta', 8: 'asya', 10: 'lev', 13: 'paul', 15: 'tikhon', 21: 'debts' }); }
-  begin() { super.begin(); this.tanker = this.ships.find(v => v.f.id === 'tanker'); this.hits = []; this.stat = { hits: 0, back: 0, waited: 0, struck: 0 }; return this; }
+export const withIsland = Base => class extends Base {
+  constructor(raw, opt) { super(raw, opt); this.add(folk, { 6: 'foma', 7: 'ruta', 8: 'asya', 10: 'lev', 13: 'paul', 15: 'tikhon', 21: 'debts' }); }
+  begin() { super.begin(); this.tanker = this.ships.find(v => v.f.id === 'tanker'); this.hits = []; this.stat = { ...this.stat, hits: 0, back: 0, waited: 0, struck: 0 }; return this; }
   raid(v, lane) {
     if (!this.steps || !WAY.has(`${lane.from}>${lane.to}`)) return super.raid(v, lane); const was = this.raids || 0, d = lane.danger;
     if (this.convoy) { lane.danger = d * this.K.convoy_risk; v.left += this.K.convoy_wait_h; this.stat.waited += this.K.convoy_wait_h; } super.raid(v, lane); lane.danger = d; if ((this.raids || 0) > was) { this.hits.push(this.t); this.hit = this.events.at(-1).id; this.stat.hits++; }
@@ -45,7 +45,8 @@ export class Island extends Folk {
     const g = this.P.gate, left = g.stock.water / T / 715000; if (this.off === 'lev' || this.fast > this.t || left > 1.2 || this.P.arch.closed) return;
     this.fast = this.t + 96; this.tell('lev', `открывает все рукава сразу на четверо суток: у «Ворот» воды на ${n(left * 24)} ч. Уплотнения этого не любят`, this.why(g, 'water') || this.open.get('low:gate:water'));
   }
-}
+};
+export class Island extends withIsland(Folk) {}
 const hours = (w, f) => w.events.filter(f).reduce((a, e) => a + Math.max(0, (e.end ?? w.t) - Math.max(0, e.t)), 0), quiet = raw => { raw.rules.hazard_day[0] = 0; raw.rules.ship_break_day[0] = 0; raw.weather = []; return raw; }; // raids go on, nothing else breaks
 const thirst = w => w.day.filter(d => d.stock.gate.water / T < 715000 * 0.5).length, water = w => (w.flow['arch>gate:water']?.kg || 0) / 1e9;
 export const CALM = {
@@ -58,7 +59,7 @@ export const CALM = {
 };
 export function calm(id, off, seed) { const c = CALM[id], raw = c.raids ? quiet(read()) : read(), w = new Island(raw, { seed, hazards: !!c.raids, shocks: c.shocks || [], off }).warm(30).begin().run(DAYS), L = w.ledger(); if (Object.values(L.gap).some(Boolean) || L.money) throw new Error('the books do not close ' + id); return { m: Object.fromEntries(Object.entries(c.m).map(([t, f]) => [t, f(w)])), said: w.events.filter(e => e.kind === 'решение' && e.who === id).map(e => e.text) }; }
 const clock = t => { const m = Math.round(t * 60), r = ((m % 1440) + 1440) % 1440; return { day: Math.floor(m / 1440) + 1, time: `${String(Math.floor(r / 60)).padStart(2, '0')}:${String(r % 60).padStart(2, '0')}` }; };
-if (process.send) process.on('message', m => process.send(calm(m.id, m.off, m.seed), () => process.disconnect()));
+if (process.send && process.argv[1]?.endsWith('island.mjs')) process.on('message', m => process.send(calm(m.id, m.off, m.seed), () => process.disconnect()));
 else if (process.argv[2] === 'calm') {
   const jobs = Object.entries(CALM).flatMap(([id, c]) => Array.from({ length: c.raids ? 8 : 1 }, (_, i) => i + 1).flatMap(seed => [{ id, off: null, seed }, { id, off: id, seed }])), r = await pool(fileURLToPath(import.meta.url), jobs), out = {}; jobs.forEach((j, i) => ((out[j.id] ??= { as: [], off: [] })[j.off ? 'off' : 'as'][j.seed - 1] = r[i]));
   fs.writeFileSync(here('island-calm.json'), JSON.stringify(out) + '\n'); for (const [id, x] of Object.entries(out)) for (const t of Object.keys(x.as[0].m)) console.log(id, t, x.as.map(y => y.m[t].toFixed(2)).join(' '), '→', x.off.map(y => y.m[t].toFixed(2)).join(' '), 'said', x.as[0].said.length);
