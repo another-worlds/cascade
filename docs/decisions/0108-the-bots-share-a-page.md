@@ -45,3 +45,35 @@ demo), which lie on the branch `claude/2026-12-24-light-checks`.
 7. **What does not work yet stands in a list in the test, and the list may only grow shorter.** A new
    gap is red; a gap that is mended is red too until its line is taken out. So the check is there before
    the repair, blocks nobody, and tells the session that mends when it is done.
+
+## What it gives
+
+The 33 bots of one real push of the gameplay (`7c904abd`…`661453f5`), on the owner's PC, within
+three quarters of an hour of each other. Other sessions baked light in Blender all day, so the seconds
+of the processor say more than the clock.
+
+| | Clock | Processor |
+| --- | --- | --- |
+| Each on a page of its own, as before | 298 s | 2671 s |
+| On shared pages | 246 s | 1842 s |
+| And three long bots left to `full` | 201 s | 1477 s |
+| And who is red plays again at once, the checks of places begin first | 161 s | 1311 s |
+
+The whole push with the build was 366 s before. After, it has not been measured on a quiet computer: the
+one try stood beside a bake that held fifty cores.
+
+**Alex's three finds.** The first run of `every_unit.rs` was red for all of them: a truck without a fuse
+of the battery goes 130 m in ten seconds; a truck drives 5.9 m deep into another after 27 s; and it is
+not two units but all 78 in 26 machines of four vehicles that nobody misses. To see that the list tells
+when a gap is closed, the game was changed for a minute so that a missing unit of the battery or the
+motor stops the vehicle: the test named exactly those eight lines.
+
+## What we risk
+
+- A world put back is not a page opened anew. What the page itself remembers beside the core may cross
+  over: the bots found one that puts functions of its own into the page (`last` in the table) and two that
+  need an untouched one (`fresh`). A false red costs a second run. A false green is possible in
+  principle; `full` gives each its own page for that.
+- The lists of gaps are green. Who does not read them does not know that 78 units mean nothing yet.
+- `every_unit.rs` counts any change of a tenth as «noticed»: it does not say that the change is right.
+
