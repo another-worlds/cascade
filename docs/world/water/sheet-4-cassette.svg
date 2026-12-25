@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1900 1180" font-family="'Segoe UI', 'Noto Sans', Arial, sans-serif" role="img" aria-label="Лист 4. Кассета фильтра насоса: части, круг мойки, приборы, порядок замены">
-<defs><pattern id="h" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#f3e3b4"/><rect width="5" height="10" fill="#b98a1a"/></pattern><marker id="road" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#6b6255"/></marker></defs><rect width="1900" height="1180" fill="#f6f4ef"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1900 1200" font-family="'Segoe UI', 'Noto Sans', Arial, sans-serif" role="img" aria-label="Лист 4. Кассета фильтра насоса: части, круг мойки, приборы, порядок замены">
+<defs><pattern id="h" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#f3e3b4"/><rect width="5" height="10" fill="#b98a1a"/></pattern><marker id="road" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#6b6255"/></marker></defs><rect width="1900" height="1200" fill="#f6f4ef"/>
 <text x="28.0" y="36.0" font-size="24" fill="#1b2733" font-weight="700">Лист 4. Кассета фильтра: одна вещь «Ледника»</text>
 <text x="28.0" y="57.0" font-size="14" fill="#5b6b7a">1400 г, 16 на 22 см. Вес, приборы и срок взяты из игры (mvp-shift.json), остальное посчитано или придумано [догадка].</text>
 <path d="M40.0 300.0L1130.0 300.0" fill="none" stroke="#5b6b7a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="14 6 3 6"/>
@@ -268,4 +268,25 @@
 <text x="1200.0" y="676.0" font-size="15" fill="#1b2733">то есть никто не мыл.</text>
 <text x="1200.0" y="697.0" font-size="15" fill="#1b2733">Тогда это не поломка раз в полчаса, а ритм места. Руки смены его держат, а игрок</text>
 <text x="1200.0" y="718.0" font-size="15" fill="#1b2733">видит по насечкам и пустым гнёздам, что держать перестали.</text>
+<text x="1200.0" y="751.0" font-size="18" fill="#1b2733" font-weight="700">История и спрос [догадка]</text>
+<text x="1200.0" y="775.0" font-size="14" fill="#1b2733" font-weight="700">Сделана</text>
+<text x="1330.0" y="775.0" font-size="14" fill="#5b6b7a">в войну, по единому стандарту: фильтр охлаждения корабля. Спрос:</text>
+<text x="1330.0" y="793.0" font-size="14" fill="#5b6b7a">сменить в темноте, в перчатках, не учась</text>
+<text x="1200.0" y="815.0" font-size="14" fill="#1b2733" font-weight="700">На корабле</text>
+<text x="1330.0" y="815.0" font-size="14" fill="#5b6b7a">вода чистая, кассету меняли раз в месяц. Отсюда ручка под</text>
+<text x="1330.0" y="833.0" font-size="14" fill="#5b6b7a">перчатку, выпуклая стрелка, красная кромка</text>
+<text x="1200.0" y="855.0" font-size="14" fill="#1b2733" font-weight="700">На «Леднике»</text>
+<text x="1330.0" y="855.0" font-size="14" fill="#5b6b7a">тот же насос с корабля, а вода с камнем: 36 замен в сутки вместо</text>
+<text x="1330.0" y="873.0" font-size="14" fill="#5b6b7a">одной в месяц</text>
+<text x="1200.0" y="895.0" font-size="14" fill="#1b2733" font-weight="700">Что добавили</text>
+<text x="1330.0" y="895.0" font-size="14" fill="#5b6b7a">номера и насечки: это уже руки слесарей</text>
+<text x="1200.0" y="917.0" font-size="14" fill="#1b2733" font-weight="700">Не сошлись</text>
+<text x="1330.0" y="917.0" font-size="14" fill="#5b6b7a">слесарю нужна лёгкая, чтобы унести в одной руке; начальнице</text>
+<text x="1330.0" y="935.0" font-size="14" fill="#5b6b7a">большая, чтобы менять реже</text>
+<text x="1200.0" y="969.0" font-size="18" fill="#1b2733" font-weight="700">Что по ней видно</text>
+<text x="1200.0" y="993.0" font-size="15" fill="#1b2733">Кольцо старое, ручка вытерта до металла, краска кромки наложена кистью поверх</text>
+<text x="1200.0" y="1014.0" font-size="15" fill="#1b2733">заводской. Сетка новее кольца: её меняли. У новой кассеты с «Севера» насечек нет.</text>
+<text x="1200.0" y="1047.0" font-size="18" fill="#1b2733" font-weight="700">Где не сходится с местом</text>
+<text x="1200.0" y="1071.0" font-size="15" fill="#1b2733">Чтобы кассета прожила полчаса, воду надо отстоять до 29 г грязи на тонну.</text>
+<text x="1200.0" y="1092.0" font-size="15" fill="#1b2733">Отстойника между дробилкой и насосом нет.</text>
 </svg>

@@ -85,7 +85,7 @@ export class World {
     return q + (s.bunker?.[g] || 0) * T;
   }
   moneyEvery() { for (const k of ['перевозчики', 'казна', 'внешний рынок', '«Ржавые»']) this.money[k] ??= 0; }
-  pay(from, to, sum) { sum = Math.round(sum); this.money[from] -= sum; this.money[to] += sum; }
+  pay(from, to, sum) { sum = Math.round(sum); this.money[from] -= sum; this.money[to] += sum; const t = this.turn ??= {}; t[from] = (t[from] || 0) + sum; t[to] = (t[to] || 0) + sum; }
   held() { const h = { ...this.loot }; for (const p of Object.values(this.P)) for (const g of this.G) h[g] += p.stock[g]; for (const s of this.ships) if (s.cargo?.on) for (const i of s.cargo.items) h[i.g] += i.kg; return h; }
 
   // ----- the journal -----
@@ -252,7 +252,7 @@ export class World {
         const kg = s.outside ? i.kg : Math.min(i.kg, s.stock[i.g]);
         if (!s.outside) s.promised[i.g] -= i.kg; if (!to.outside) to.coming[i.g] += kg - i.kg; i.kg = kg; all += kg;
         if (s.outside) this.led.imported[i.g] += kg; else s.stock[i.g] -= kg;
-        this.pay(own, s.outside ? 'внешний рынок' : s.id, kg / T * s.price[i.g]);
+        this.pay(own, s.outside ? 'внешний рынок' : s.id, kg / T * s.price[i.g]); if (s.fee?.[i.g]) this.pay(own, s.id, kg / T * s.fee[i.g]);
       }
       c.items = c.items.filter(i => i.kg > 0); c.kg = all; c.on = true;
       v.thirst = Math.round((v.f.dry_t * T + all) * this.lanes.get(c.from + '>' + c.to).fuel + (v.f.both_ways ? v.f.dry_t * T * this.lanes.get(c.to + '>' + c.from).fuel : 0)); this.tank(v, s); v.st = 'load';
@@ -374,8 +374,13 @@ export class World {
     const s = this.P[G.fence]; this.pay('«Ржавые»', s.id, Math.min(this.money['«Ржавые»'], G.people * G.cr_day));
     for (const g of this.G) { const kg = Math.min(this.loot[g], Math.max(0, s.cap[g] - s.stock[g])); if (kg <= 0) continue; this.loot[g] -= kg; s.stock[g] += kg; this.pay(s.id, '«Ржавые»', kg / T * s.price[g] * G.half); const f = this.flow[`rust>${s.id}:${g}`] ??= { kg: 0, by: {} }; f.kg += kg; f.by.rust = (f.by.rust || 0) + kg; }
   }
+  /** Money that goes by itself every day: the profit to the owner, the wages of those who fly to work. */
+  payday() {
+    for (const s of Object.values(this.P)) { if (s.owner && this.money[s.id] > 0) this.pay(s.id, s.owner, this.money[s.id]); if (s.kept_by && this.money[s.id] < 0) this.pay(s.kept_by, s.id, -this.money[s.id]); }
+    for (const p of this.d.passengers) this.pay(p.b, p.a, p.people_day * p.wage_cr);
+  }
   endDay() {
-    this.gang();
+    this.payday(); this.gang();
     // what the carriers earned over their reserve goes to the towns by their people, the treasury too
     const all = Object.values(this.P).filter(p => !p.outside), n = all.reduce((a, p) => a + p.people, 0);
     for (const who of ['перевозчики', 'казна']) { const m = Math.trunc(this.money[who] * 0.1); if (m === 0) continue; let left = m; all.forEach((p, i) => { const x = i === all.length - 1 ? left : Math.trunc(m * p.people / n); left -= x; this.pay(who, p.id, x); }); }
@@ -388,7 +393,7 @@ export class World {
     const shocks = this.shocks; this.shocks = []; this.run(days); this.shocks = shocks; const old = new Set(this.open.values()), keep = this.events.filter(e => old.has(e.id)), ids = new Map(keep.map((e, i) => [e.id, i + 1]));
     this.before = keep.length; this.events = keep.map(e => ({ ...e, id: ids.get(e.id), t: +(e.t - this.t).toFixed(2), cause: ids.get(e.cause) || null })); for (const [k, v] of this.open) this.open.set(k, ids.get(v));
     this.ended.clear(); this.robs = []; for (const x of this.fresh || []) x.t -= this.t; for (const p of Object.values(this.P)) { if (p.closed) p.closed -= this.t; for (const q of Object.values(p.queue)) for (const v of q) v.since -= this.t; for (const l of p.lines) l.sum = 0; p.poured = 0; }
-    this.t = 0; this.start = this.held(); for (const k in this.led) this.led[k] = this.zero(); this.sink = {}; this.flow = {}; this.trips = {}; this.day = []; this.raids = 0; this.robbed = 0; const purse = this.money['«Ржавые»']; for (const k in this.money) this.money[k] = 0; this.money['«Ржавые»'] = purse; this.money['внешний рынок'] = -purse; for (const v of this.ships) { v.busy = v.idle = v.trips = 0; v.wait = 0; v.dry = 0; }
+    this.t = 0; this.start = this.held(); for (const k in this.led) this.led[k] = this.zero(); this.sink = {}; this.flow = {}; this.trips = {}; this.day = []; this.raids = 0; this.robbed = 0; this.turn = {}; const purse = this.money['«Ржавые»']; for (const k in this.money) this.money[k] = 0; this.money['«Ржавые»'] = purse; this.money['внешний рынок'] = -purse; for (const v of this.ships) { v.busy = v.idle = v.trips = 0; v.wait = 0; v.dry = 0; }
     return this;
   }
   run(days) { const n = Math.round(days * 24 / this.h); for (let i = 0; i < n; i++) this.step(); return this; }

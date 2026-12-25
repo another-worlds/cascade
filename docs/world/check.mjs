@@ -18,7 +18,7 @@ const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
 function live({ seed = 1, hazards = true, shock = null }) {
   const w = new World(read(), { seed, hazards, shocks: shock ? [shock] : [] }).warm(WARM).run(DAYS), L = w.ledger();
   const busy = {}; for (const v of w.ships) { const b = busy[v.f.id] ??= { n: 0, busy: 0, all: 0, trips: 0, wait: 0 }; b.n++; b.busy += v.busy; b.all += v.busy + v.idle; b.trips += v.trips; b.wait += v.wait || 0; }
-  return { gap: L.gap, waste: L.waste, moneySum: L.money, day: w.day, events: w.events, busy, led: w.led, flow: w.flow, money: w.money, raids: w.raids,
+  return { gap: L.gap, waste: L.waste, moneySum: L.money, day: w.day, events: w.events, busy, turn: w.turn, led: w.led, flow: w.flow, money: w.money, raids: w.raids,
     power: Object.fromEntries(Object.values(w.P).filter(p => p.gens.length).map(p => [p.id, Math.max(...w.day.map(d => d.mw[p.id][0] / d.mw[p.id][1]))])) };
 }
 if (process.send) process.on('message', job => { process.send(live(job), () => process.disconnect()); });
@@ -36,6 +36,8 @@ else {
   say(all.every(r => Object.values(r.gap).every(x => x === 0) && r.waste === 0), `масса сходится до килограмма, ${all.length} миров по ${DAYS} суток`);
   say(all.every(r => r.moneySum === 0), 'деньги сходятся до кредита');
   say(Object.values(calm.power).every(x => x <= 1), `тока хватает: самый большой спрос ${Math.round(Math.max(...Object.values(calm.power)) * 100)} % от станций`);
+  const debt = Object.entries(calm.money).filter(([k]) => calm.turn[k] > 0).map(([k, v]) => [k, v / calm.turn[k]]).sort((a, b) => a[1] - b[1]), nm = k => d.places.find(p => p.id === k)?.short || k;
+  say(debt[0][1] > -0.05, `никто не живёт в долг: хуже всех «${nm(debt[0][0])}», ${(debt[0][1] * 100).toFixed(1).replace('.', ',')} % оборота`);
   // alive: every line of the world works some of the time, and nobody lives on a ration in a calm world
   const last = calm.day.at(-1), still = Object.entries(last.run).filter(([, v]) => v < 0.02).map(x => x[0]);
   say(still.length <= 1, `мир не замирает: стоят ${still.length ? still.join(', ') : 'ни одной линии'}`);
