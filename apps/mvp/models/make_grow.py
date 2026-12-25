@@ -7,8 +7,9 @@ docs/design/city-update/two-silhouettes.md. Metres, y 0 the city's ground.
 
     one_*     «Расколотый каскад»: one mountain, steps from the port, cut in two by the road of ships
               (one_steps stands on the first stretch of the rift, one_north and one_south on the second)
+    two_low   «Каскад» of the second variant, south of the port
     t_*       houses of the business centre: dark slabs, one slit of light, cold floors at the foot
-    deck_*    300 m of the centre's common decks; yard_*, tank_*, home_*: tiles of the other districts
+    deck_*    300 m of the centre's common decks; quay_*, mill_*, home_*, yard_*, tank_*: tiles of the other districts
 """
 import math
 import os
@@ -31,23 +32,31 @@ N = [(-150, 95, 330, 600), (110, 425, 540, 660), (440, 805, 810, 760), (820, 121
 S = [(-150, 170, 290, 500), (185, 530, 450, 580), (545, 940, 660, 660), (955, 1390, 900, 720), (1405, 1810, 1150, 760), (1825, 2200, 1390, 740)]
 
 
-def falls(m, side, a, b, z, w):
-    """A great fall: cargo goes down the steps in one closed run, a straight line of light from the top to the port."""
-    m.beam((a[0], a[1], side * z), (b[0], b[1], side * z), w, 40, 'm_pale')
-    for e in (-1, 1):
-        m.beam((a[0], a[1] + 14, side * z + e * w * .52), (b[0], b[1] + 14, side * z + e * w * .52), 5, 28, 'm_dark')
-    m.beam((a[0], a[1] + 24, side * z), (b[0], b[1] + 24, side * z), 7, 6, 'm_lamp')
-    n = int(abs(a[0] - b[0]) // 150)
-    for i in range(n):
-        t = (i + .5) / n
-        x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
-        m.box((x - 9, y - 190, side * z - w * .4), (x + 9, y - 14, side * z + w * .4), 'm_dark', 3)
+def falls(m, z, w, steps, y0, end):
+    """A great fall: cargo goes down the mountain step by step. On every wall a lit shaft of lifts, on every deck a bright
+    channel to the next edge. steps: (x of the wall's foot, height of its deck, how far the wall leans), from the port up."""
+    P = lambda x, y, a, b, d: [(x, y, z + a), (x + d, y, z + a), (x + d, y, z + b), (x, y, z + b)]
+    for i, (x, H, lean) in enumerate(steps):
+        far = steps[i + 1][0] if i + 1 < len(steps) else end
+        a, b, h = x - 9, x + lean - 9, H - y0
+        m.hexa(P(a + 7, y0 - 8, -w / 2, w / 2, 40), P(b + 7, H + 4, -w / 2, w / 2, 40), 'm_dark')
+        for s in (-1, 1):
+            m.hexa(P(a - 5, y0 - 8, s * w / 2 - 5, s * w / 2 + 5, 46), P(b - 5, H + 16, s * w / 2 - 5, s * w / 2 + 5, 46), 'm_pale')
+        m.hexa(P(a + 5, y0 + 6, -w * .16, w * .16, 8), P(b + 5, H - 10, -w * .16, w * .16, 8), 'm_lamp')
+        n = max(1, round(h / 62))
+        for k in range(n + 1):
+            t = k / n
+            m.box((a + lean * t - 3, y0 + h * t - 4, z - w / 2), (a + lean * t + 12, y0 + h * t + 3, z + w / 2), 'm_dark')
+        for s in (-1, 1):
+            m.box((b + 30, H - 2, z + s * w * .36 - 3), (far + 4, H + 7, z + s * w * .36 + 3), 'm_pale')
+        m.box((b + 30, H - 2, z - 3), (far, H + 2.6, z + 3), 'm_lamp')
+        y0 = H
 
 
 def one_north():
     m = Big('one_north', 121)
-    mt.north_bank(m, N, ((200, 260, 60, 60), (520, 300, 70, 74), (760, 200, 50, 56), (1000, 420, 80, 96), (1340, 300, 60, 70), (1560, 460, 86, 104), (1900, 360, 70, 84), (2110, 240, 54, 60)), True)
-    falls(m, 1, (1740, 1560), (-150, 246), 470, 48)
+    steps = mt.north_bank(m, N, ((200, 260, 60, 60), (520, 300, 70, 74), (760, 200, 50, 56), (1000, 420, 80, 96), (1340, 300, 60, 70), (1560, 460, 86, 104), (1900, 360, 70, 84), (2110, 240, 54, 60)), True)
+    falls(m, 430, 46, steps, 236, 2040)
     mt.head(m, 1700, 2170)
     mt.bridges(m, ((1130, 1184, 562, 48, -300), (1540, 1590, 700, 60, -320), (1960, 2006, 900, 60, -330)))
     m.done()
@@ -55,8 +64,8 @@ def one_north():
 
 def one_south():
     m = Big('one_south', 122)
-    mt.south_bank(m, S, ((60, 200, 54, 56), (360, 300, 64, 70), (640, 240, 56, 60), (900, 380, 76, 90), (1200, 260, 58, 64), (1480, 420, 84, 100), (1760, 300, 60, 70), (2060, 340, 70, 84)), True)
-    falls(m, -1, (1500, 1190), (-150, 216), 430, 42)
+    steps = mt.south_bank(m, S, ((60, 200, 54, 56), (360, 300, 64, 70), (640, 240, 56, 60), (900, 380, 76, 90), (1200, 260, 58, 64), (1480, 420, 84, 100), (1760, 300, 60, 70), (2060, 340, 70, 84)), True)
+    falls(m, -420, 40, steps, 208, 2040)
     m.done()
 
 
@@ -70,8 +79,48 @@ def one_steps():
             z0, z1 = min(a, b), max(a, b)
             m.stratum((x0, z0, x1, z1), (x0 + 12, z0 + (4 if side > 0 else 40), x1, z1 - (40 if side > 0 else 4)), -60, H, walls='NSW', roof=0, bay=84, rows=(30, 50, 80), lamps=3, belt=False, at={'W': {'mouths': 2 if H > 100 else 1, 'lamps': 4}})
             m.plant((x0 + 40, z0 + 30, x1 - 20, z1 - 50), H, 8)
-            m.box((x0 + 6, H - 3, z0 + 20), (x0 + 13, H + 3, z1 - 60), 'm_lamp')
-        falls(m, side, (60, 260), (-1010, 56), 470 if side > 0 else 430, 48 if side > 0 else 42)
+            mt.lip(m, x0 + 15, H, z0 + 10, z1 - 50)
+        falls(m, side * (430 if side > 0 else 420), 46 if side > 0 else 40, [(s[0], s[2], 12) for s in S_], 26, 200)
+    m.done()
+
+
+def steps_low():
+    """«Каскад» of the second variant: the port at x 0, five decks up to 1150 m, a cliff for the ships behind. Wide and level
+    where the cleft mountain is narrow and torn: the two are not to be taken for each other."""
+    m = Big('two_low', 124)
+    R = m.r
+    X, H = [0, 390, 770, 1160, 1560], [180, 400, 640, 890, 1150]
+    for k, (z0, z1, n, late) in enumerate(((-905, -655, 3, 330), (-635, -405, 4, 110), (-385, -172, 5, -20), (172, 372, 5, 30), (392, 640, 4, 0), (660, 900, 3, 420))):
+        y, steps = -60, []
+        cut = (0, 130, 40, 80, 190, 60)[k]
+        for i in range(n):
+            x = X[i] + late + R.uniform(-30, 30)
+            if i and x < X[0] + late + 120:
+                x = X[0] + late + 120
+            y1 = H[i] * (1 if n == 5 else .96 if n == 4 else .92) + R.uniform(-12, 12)
+            b0, b1 = 2140 - cut + 26 * i, 2160 - cut + 26 * i
+            lean = .34 * (y1 - max(y, 0))
+            m.stratum((x, z0, b0, z1), (x + lean, z0 + 5, b1, z1 - 5), y, y1, walls='WE' + ('N' if k < 4 else '') + ('S' if k > 1 else ''),
+                      roof=0, at={'W': {'mouths': 2 if i < 4 else 1, 'lamps': 4}, 'E': {'mouths': 1, 'slats': .1}, 'N': {'bay': 110}, 'S': {'bay': 110}}, rows=(45, 80, 130), bay=110)
+            nx = (X[i + 1] + late if i + 1 < n else b1) - 40
+            m.plant((x + lean + 60, z0 + 10, nx, z1 - 10), y1, 4)
+            mt.lip(m, x + lean + 2, y1, z0, z1)
+            steps.append((x, y1, lean))
+            y = y1
+        if n == 5:
+            falls(m, (z0 + z1) / 2, 44, steps, 26, 2080)
+    # The throat between the two middle blocks: the ships' way through, its lintels and lit edges.
+    for x0, x1, y0, y1 in ((820, 2080, 380, 640), (1210, 2110, 640, 880), (1600, 2150, 880, 1110)):
+        m.stratum((x0, -180, x1, 180), (x0 + 80, -180, x1, 180), y0, y1, walls='WE', roof=2, at={'W': {'mouths': 1, 'lamps': 5}})
+        mt.lip(m, x0 + 84, y1, -170, 170)
+    for z in (-168, 168):
+        m.box((500, 368, z - 4), (2080, 375, z + 4), 'm_cold')
+        for x in range(540, 2040, 170):
+            m.box((x, 30, z - 5), (x + 9, 350, z + 5), 'm_dark')
+    # The dock's cranes over the edge of the cliff.
+    for z in (-250, 130):
+        m.beam((1840, 1168, z), (2420, 1168, z), 26, 26, 'm_steel')
+        m.stratum((1900, z - 32, 1990, z + 32), (1912, z - 24, 1978, z + 24), 1120, 1168, walls='', roof=0, mat='m_dark')
     m.done()
 
 
@@ -214,6 +263,75 @@ def houses():
 
 # ------------------------------------------------------------------ the ground of the districts
 
+def lid(m, a, b, mat):
+    """A box nobody sees from below."""
+    (x0, y0, z0), (x1, y1, z1) = a, b
+    m.put(mat, [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1), (x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], [(4, 5, 6, 7)] + [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)])
+
+
+def pane(m, a, b, c, d, mat):
+    """One flat sheet, seen from both sides by the page's materials."""
+    m.put(mat, [a, b, c, d], [(0, 1, 2, 3)])
+
+
+def quay(name, seed):
+    """300 m of the old port: halls with lit gates round an apron, a landing place or two with a ship, a watch tower."""
+    m = Big(name, seed)
+    R = m.r
+    lid(m, (-149, -60, -149), (149, 6, 149), 'm_deck')
+    big = R.random() < .5
+    halls = [(-146, -146, 40, -70), (62, -146, 146, 20), (-146, 74, 146, 146)] if big else [(-146, -146, -60, 146), (-40, -146, 146, -84), (54, -62, 146, 60)]
+    for x0, z0, x1, z1 in halls:
+        h, wide = R.uniform(34, 70), x1 - x0 > z1 - z0
+        d = 7
+        m.hexa([(x0, 0, z0), (x1, 0, z0), (x1, 0, z1), (x0, 0, z1)], [(x0 + d, h, z0 + d), (x1 - d, h, z0 + d), (x1 - d, h, z1 - d), (x0 + d, h, z1 - d)], 'm_hull')
+        L = (x1 - x0) if wide else (z1 - z0)
+        n = max(2, round(L / 44))
+        for i in range(n):
+            t0, t1 = (i + .12) / n, (i + .88) / n
+            # The gate looks to the apron: a dark frame, cold light behind it, ships are there; every third is shut.
+            if i % 3 != R.randrange(3):
+                g = h * .46
+                if wide:
+                    z = z1 if abs(z1) < abs(z0) else z0
+                    s = 1 if z == z1 else -1
+                    q = lambda y: z + s * (1.2 - d * y / h)
+                    pane(m, (x0 + L * t0, 7, q(7)), (x0 + L * t1, 7, q(7)), (x0 + L * t1, 7 + g, q(7 + g)), (x0 + L * t0, 7 + g, q(7 + g)), 'm_washc')
+                    lid(m, (x0 + L * t0, 7 + g, z - 3), (x0 + L * t1, 10 + g, z + 3), 'm_line')
+                else:
+                    x = x1 if abs(x1) < abs(x0) else x0
+                    s = 1 if x == x1 else -1
+                    q = lambda y: x + s * (1.2 - d * y / h)
+                    pane(m, (q(7), 7, z0 + L * t0), (q(7), 7, z0 + L * t1), (q(7 + g), 7 + g, z0 + L * t1), (q(7 + g), 7 + g, z0 + L * t0), 'm_washc')
+                    lid(m, (x - 3, 7 + g, z0 + L * t0), (x + 3, 10 + g, z0 + L * t1), 'm_line')
+            # Ribs over the roof: the hall is one span.
+            c = (i + .5) / n
+            if wide:
+                lid(m, (x0 + L * c - 3, h - 1, z0 + 6), (x0 + L * c + 3, h + 5, z1 - 6), 'm_dark')
+            else:
+                lid(m, (x0 + 6, h - 1, z0 + L * c - 3), (x1 - 6, h + 5, z0 + L * c + 3), 'm_dark')
+    for x, z, r in (((-70, 0, 30), (6, 18, 24)) if big else ((0, -22, 30), (6, 94, 34))):
+        m.tube((x, 5, z), (x, 9, z), r, 'm_dark', 8, r - 2)
+        for i in range(8):
+            a = math.tau * (i + .5) / 8
+            lid(m, (x + (r - 5) * math.cos(a) - 1.4, 8.6, z + (r - 5) * math.sin(a) - 1.4), (x + (r - 5) * math.cos(a) + 1.4, 9.8, z + (r - 5) * math.sin(a) + 1.4), 'm_dock')
+        if R.random() < .8:
+            # A ship at rest: a wedge, its engines, a keel light.
+            y, L = 13, r * .78
+            m.hexa([(x - L, y, z - 5), (x + L * .5, y, z - 9), (x + L * .5, y, z + 9), (x - L, y, z + 5)], [(x - L * .7, y + 5, z - 3), (x + L * .5, y + 11, z - 6), (x + L * .5, y + 11, z + 6), (x - L * .7, y + 5, z + 3)], 'm_pale')
+            for e in (-1, 1):
+                m.box((x + L * .1, y + 1, z + e * 13 - 4), (x + L * .8, y + 9, z + e * 13 + 4), 'm_steel')
+    for _ in range(5):
+        x, z = R.uniform(-60, 40), R.uniform(-70, 60)
+        lid(m, (x, 6, z), (x + 12.4, 6 + R.choice((2.6, 5.2, 7.8)), z + 5), R.choice(('m_steel', 'm_pale', 'm_dark')))
+    x, z = (112, 50) if big else (-20, -60)
+    h = R.uniform(86, 124)
+    m.box((x - 6, 0, z - 6), (x + 6, h, z + 6), 'm_dark', 2)
+    m.box((x - 11, h, z - 11), (x + 11, h + 4, z + 11), 'm_dock', 3)
+    m.box((x - 12, h + 4, z - 12), (x + 12, h + 11, z + 12), 'm_hull', 3)
+    m.done()
+
+
 def deck(name, seed):
     """300 m of the centre: common decks over one another, cold light between them, low halls on top."""
     m = Big(name, seed)
@@ -238,26 +356,29 @@ def yard(name, seed):
     m.box((-299, -60, -299), (299, 6, 299), 'm_dark')
     z = -290
     while z < 240:
-        d = R.choice((90, 120, 150))
+        d = R.choice((120, 120, 160))
         d = min(d, 290 - z)
         c = R.uniform(-160, 160)
         for a, b in ((-292, c - 9), (c + 9, 292)):
             h = R.uniform(22, 38)
-            m.box((a, 0, z), (b, h, z + d - 26), R.choice(('m_hull', 'm_pale', 'm_hull')), 0)
-            n = max(1, int((b - a) / 70))
+            lid(m, (a, 0, z), (b, h, z + d - 26), R.choice(('m_pale', 'm_pale', 'm_hull')))
+            n = max(1, int((b - a) / 120))
             for i in range(n):
                 u = a + (b - a) * (i + .5) / n
-                m.box((u - 3, h - .6, z + 6), (u + 3, h + 2.4, z + d - 32), 'm_dark')
+                pane(m, (u - 5, h + 2.2, z + 5), (u + 5, h + 2.2, z + 5), (u + 5, h + 2.2, z + d - 31), (u - 5, h + 2.2, z + d - 31), 'm_dark')
             if R.random() < .5:
                 m.box((a + 20, 7, z + d - 26.6), (a + 20 + R.uniform(30, 90), 12, z + d - 25), 'm_line')
         # The rails and what stands on them.
-        for i in range(R.randint(2, 4)):
+        for i in range(R.randint(1, 2)):
             x = R.uniform(-270, 240)
-            m.box((x, 6, z + d - 22), (x + R.uniform(30, 70), 6 + R.choice((5.4, 8.1, 13)), z + d - 6), R.choice(('m_steel', 'm_pale', 'm_dark')))
+            lid(m, (x, 6, z + d - 22), (x + R.uniform(30, 70), 6 + R.choice((5.4, 8.1, 13)), z + d - 6), R.choice(('m_steel', 'm_pale', 'm_dark')))
         x = R.uniform(-250, 250)
+        if R.random() < .5:
+            z += d
+            continue
         for e in (-24, -4):
-            m.box((x - 2, 6, z + d + e), (x + 2, 52, z + d + e + 3), 'm_steel')
-        m.box((x - 4, 50, z + d - 40), (x + 4, 57, z + d + 12), 'm_steel')
+            lid(m, (x - 2, 6, z + d + e), (x + 2, 52, z + d + e + 3), 'm_steel')
+        lid(m, (x - 4, 50, z + d - 40), (x + 4, 57, z + d + 12), 'm_steel')
         z += d
     m.done()
 
@@ -273,48 +394,156 @@ def tank(name, seed):
             k = R.random()
             if k < .6:
                 r, h = R.uniform(48, 74), R.uniform(38, 72)
-                m.tube((x, 0, z), (x, h, z), r, R.choice(('m_pale', 'm_hull', 'm_pale')), 14)
-                m.tube((x, h, z), (x, h + 7, z), r, 'm_dark', 14, r * .3)
-                m.tube((x, h * .6, z), (x, h * .6 + 3, z), r + 2, 'm_dark', 14)
+                m.tube((x, 0, z), (x, h, z), r, R.choice(('m_pale', 'm_hull', 'm_pale')), 12)
+                m.tube((x, h, z), (x, h + 7, z), r + 1.5, 'm_dark', 12, r * .3)
             elif k < .85:
                 for a, b in ((-38, -38), (38, -38), (-38, 38), (38, 38)):
                     r = 27
-                    m.tube((x + a, 10, z + b), (x + a, 10 + r, z + b), r * .55, 'm_pale', 10, r)
-                    m.tube((x + a, 10 + r, z + b), (x + a, 10 + 2 * r, z + b), r, 'm_pale', 10, r * .5)
+                    m.tube((x + a, 10, z + b), (x + a, 10 + r, z + b), r * .55, 'm_pale', 8, r)
+                    m.tube((x + a, 10 + r, z + b), (x + a, 10 + 2 * r, z + b), r, 'm_pale', 8, r * .5)
             else:
                 m.stratum((x - 60, z - 60, x + 60, z + 60), (x - 40, z - 40, x + 40, z + 40), 0, R.uniform(70, 110), walls='', roof=3)
                 m.tube((x, 80, z), (x, 250, z), 5, 'm_steel', 6, 3)
                 m.box((x - 5, 250, z - 5), (x + 5, 268, z + 5), 'm_fire')
     for z in (-100, 100):
         for e in (-6, 0, 6):
-            m.tube((-299, 20 + abs(e) * .4, z + e), (299, 20 + abs(e) * .4, z + e), 2.4, 'm_steel', 6)
+            m.box((-299, 18 + abs(e) * .4, z + e - 2), (299, 22 + abs(e) * .4, z + e + 2), 'm_steel')
+    m.done()
+
+
+def mill(name, seed):
+    """600 m of works: long halls side by side, all along the rift, each with a lantern on its ridge that glows; ducts on
+    trestles run across them, a stack or two and a bunch of silos stand between."""
+    m = Big(name, seed)
+    R = m.r
+    lid(m, (-299, -60, -299), (299, 5, 299), 'm_dark')
+    z, rows = -292, []
+    while z < 236:
+        w = min(R.choice((72, 96, 128)), 288 - z)
+        cuts = [-292, R.uniform(-150, 150), 292] if R.random() < .7 else [-292, 292]
+        for a, b in zip(cuts, cuts[1:]):
+            x0, x1, h = a + 7, b - 7, R.uniform(34, 62) * (w / 96) ** .5 * R.choice((1, 1, 1.7))
+            z0, z1, c, e = z, z + w, z + w / 2, w * R.choice((.2, .3, .3))
+            mat = R.choice(('m_hull', 'm_pale', 'm_hull', 'm_dark'))
+            k = h * .7
+            # Walls, a roof that leans in from both sides, the lantern.
+            m.put(mat, [(x0, 0, z0), (x1, 0, z0), (x1, 0, z1), (x0, 0, z1), (x0 + 3, k, z0 + 5), (x1 - 3, k, z0 + 5), (x1 - 3, k, z1 - 5), (x0 + 3, k, z1 - 5), (x0 + 12, h, c - e), (x1 - 12, h, c - e), (x1 - 12, h, c + e), (x0 + 12, h, c + e)],
+                  [(i + o, (i + 1) % 4 + o, 4 + (i + 1) % 4 + o, 4 + i + o) for o in (0, 4) for i in range(4)] + [(8, 9, 10, 11)])
+            lid(m, (x0 + 26, h - 1, c - e * .55), (x1 - 26, h + 9, c + e * .55), 'm_dark')
+            L = x1 - x0 - 60
+            for s in (-1, 1):
+                for u, v in ((R.uniform(0, .1), R.uniform(.3, .5)), (R.uniform(.55, .7), 1)):
+                    if R.random() < .6:
+                        p, q, y, zz = x0 + 30 + L * u, x0 + 30 + L * v, h + 2.5, c + s * (e * .55 + .5)
+                        pane(m, (p, y, zz), (q, y, zz), (q, y + 4, zz), (p, y + 4, zz), 'm_mouth')
+                # Bays: dark strips down the long walls.
+                for i in range(1, max(2, round((x1 - x0) / 74))):
+                    x = x0 + (x1 - x0) * i / max(2, round((x1 - x0) / 74))
+                    zf, zt = (z0 - 1.2, z0 + 3.8) if s < 0 else (z1 + 1.2, z1 - 3.8)
+                    m.put('m_dark', [(x - 4, 0, zf), (x + 4, 0, zf), (x + 4, k, zt), (x - 4, k, zt)], [(0, 1, 2, 3)])
+            for x, s in ((x0, -1), (x1, 1)):
+                if R.random() < .4:
+                    pane(m, (x + s * .8, 6, c - w * .2), (x + s * .8, 6, c + w * .2), (x - s * 1, k * .7, c + w * .2), (x - s * 1, k * .7, c - w * .2), 'm_mouth')
+            rows.append((x0, x1, z0, z1, h))
+        z += w + R.choice((14, 22, 30))
+    for x in (R.uniform(-240, -40), R.uniform(40, 240)):
+        y, w = R.uniform(70, 100), R.uniform(5, 9)
+        a, b = R.uniform(-290, -160), R.uniform(140, 290)
+        m.box((x - w, y, a), (x + w, y + w * 1.3, b), R.choice(('m_steel', 'm_dark', 'm_steel')))
+        for i in range(4):
+            q = a + (b - a) * (i + .5) / 4
+            lid(m, (x - w * .8, 0, q - 3), (x + w * .8, y, q + 3), 'm_dark')
+    for _ in range(R.choice((1, 2, 2))):
+        x, q, h, r = R.uniform(-250, 250), R.uniform(-250, 250), R.uniform(130, 235), R.uniform(8, 13)
+        lid(m, (x - 26, 0, q - 26), (x + 26, 52, q + 26), 'm_dark')
+        m.tube((x, 50, q), (x, h, q), r, 'm_pale', 8, r * .72)
+        m.tube((x, h - 14, q), (x, h - 7, q), r * 1.1, 'm_dark', 8)
+        m.box((x - 2, h, q - 2), (x + 2, h + 3, q + 2), 'm_lamp')
+    x, q = R.uniform(-240, 180), R.uniform(-240, 240)
+    for i in range(R.choice((3, 4, 5))):
+        m.tube((x + 31 * i, 0, q), (x + 31 * i, 74, q), 14, 'm_pale', 8)
+        m.tube((x + 31 * i, 74, q), (x + 31 * i, 84, q), 14, 'm_dark', 8, 5)
     m.done()
 
 
 def home(name, seed, H):
-    """300 m of homes: long thin combs round yards, windows in rows, stairs of roofs."""
+    """300 m of homes: four long combs round yards. The roofs go down in stairs, the walls lean back, two or three floors
+    in ten are blind: rows of windows lie in bands."""
     m = Big(name, seed)
     R = m.r
-    m.box((-149, -60, -149), (149, 8, 149), 'm_dark')
+    lid(m, (-149, -60, -149), (149, 8, 149), 'm_dark')
     for k, z in enumerate((-112, -38, 38, 112)):
-        h = H * R.uniform(.7, 1.25)
-        a, b = -142 + R.uniform(0, 26), 142 - R.uniform(0, 26)
-        n = 3
-        for i in range(n):
-            x0, x1 = a + (b - a) * i / n, a + (b - a) * (i + 1) / n - 3
-            y = h * (1 - .16 * abs(i - (k % 3)))
-            m.hexa([(x0, 0, z - 17), (x1, 0, z - 17), (x1, 0, z + 17), (x0, 0, z + 17)], [(x0, y, z - 11), (x1, y, z - 11), (x1, y, z + 13), (x0, y, z + 13)], R.choice(('m_hull', 'm_pale', 'm_hull')))
+        h, a, b = H * R.uniform(.72, 1.2), -145 + R.uniform(0, 18), 145 - R.uniform(0, 18)
+        up = R.random() < .5
+        mat = 'm_hull' if k % 3 else 'm_dark'
+        for i, t in enumerate((1, .74, .5)):
+            # Three lengths over one another: the long one low, the short one on top, all from the same end.
+            L = (b - a) * (1, .68, .36)[i]
+            x0, x1 = (a, a + L) if up else (b - L, b)
+            y0, y1 = h * (0, .5, .76)[i], h * (.5, .76, 1)[i]
+            w0, w1 = 18 - 7 * y0 / h, 18 - 7 * y1 / h
+            m.put(mat, [(x0, y0, z - w0), (x1, y0, z - w0), (x1, y0, z + w0), (x0, y0, z + w0), (x0, y1, z - w1), (x1, y1, z - w1), (x1, y1, z + w1), (x0, y1, z + w1)], [(4, 5, 6, 7)] + [(j, (j + 1) % 4, 4 + (j + 1) % 4, 4 + j) for j in range(4)])
             for s in (-1, 1):
-                q = lambda t: z + s * 17 - (s * 17 - (13 if s > 0 else -11)) * t
-                m.hexa([(x0 + 4, y * .12, q(.12) - 1), (x1 - 4, y * .12, q(.12) - 1), (x1 - 4, y * .12, q(.12) + s * .5), (x0 + 4, y * .12, q(.12) + s * .5)] if s > 0 else [(x0 + 4, y * .12, q(.12) + 1), (x1 - 4, y * .12, q(.12) + 1), (x1 - 4, y * .12, q(.12) - .5), (x0 + 4, y * .12, q(.12) - .5)],
-                       [(x0 + 4, y * .92, q(.92) - 1), (x1 - 4, y * .92, q(.92) - 1), (x1 - 4, y * .92, q(.92) + s * .5), (x0 + 4, y * .92, q(.92) + s * .5)] if s > 0 else [(x0 + 4, y * .92, q(.92) + 1), (x1 - 4, y * .92, q(.92) + 1), (x1 - 4, y * .92, q(.92) - .5), (x0 + 4, y * .92, q(.92) - .5)], 'm_winw')
-            m.box((x1 - 9, 0, z - 14), (x1 - 1, y + 9, z + 15), 'm_dark')
+                q = lambda t: z + s * (w0 + (w1 - w0) * t + .6)
+                for u, v in (((.30, .88),) if i else ((.26, .56), (.68, .92))):
+                    pane(m, (x0 + 5, y0 + (y1 - y0) * u, q(u)), (x1 - 5, y0 + (y1 - y0) * u, q(u)), (x1 - 5, y0 + (y1 - y0) * v, q(v)), (x0 + 5, y0 + (y1 - y0) * v, q(v)), 'm_winw')
+        x = a + 4 if up else b - 14
+        lid(m, (x, 0, z - 13), (x + 10, h + 10, z + 13), 'm_dark')
     m.done()
+
+
+def far(seed):
+    """The same districts from afar: beyond four kilometres from the port a tile keeps its outline, its tone and its light."""
+    m = Big('home_far', seed)
+    R = m.r
+    lid(m, (-149, -60, -149), (149, 8, 149), 'm_dark')
+    for k, z in enumerate((-112, -38, 38, 112)):
+        h, up, a, b = 90 * R.uniform(.72, 1.2), k % 2, -140, 140
+        for i in range(2):
+            L = (b - a) * (1, .56)[i]
+            x0, x1 = (a, a + L) if up else (b - L, b)
+            y0, y1 = h * (0, .6)[i], h * (.6, 1)[i]
+            lid(m, (x0, y0, z - 16 + 4 * i), (x1, y1, z + 16 - 4 * i), 'm_hull' if k % 3 else 'm_dark')
+            for s in (-1, 1):
+                q = z + s * (16.6 - 4 * i)
+                pane(m, (x0 + 5, y0 + (y1 - y0) * .3, q), (x1 - 5, y0 + (y1 - y0) * .3, q), (x1 - 5, y0 + (y1 - y0) * .85, q), (x0 + 5, y0 + (y1 - y0) * .85, q), 'm_winw')
+    m.done()
+    m = Big('yard_far', seed + 1)
+    R = m.r
+    lid(m, (-299, -60, -299), (299, 6, 299), 'm_dark')
+    for i, z in enumerate((-290, -168, -46, 76, 190)):
+        c = R.uniform(-160, 160)
+        for a, b in ((-292, c - 9), (c + 9, 292)):
+            h = R.uniform(22, 38)
+            lid(m, (a, 0, z), (b, h, z + (96 if i < 4 else 84)), 'm_pale' if R.random() < .7 else 'm_hull')
+            u = (a + b) / 2
+            pane(m, (u - 6, h + 2.2, z + 4), (u + 6, h + 2.2, z + 4), (u + 6, h + 2.2, z + 80), (u - 6, h + 2.2, z + 80), 'm_dark')
+    m.done()
+    m = Big('tank_far', seed + 2)
+    R = m.r
+    lid(m, (-299, -60, -299), (299, 6, 299), 'm_dark')
+    for i in range(9):
+        x, z = -200 + 200 * (i % 3) + R.uniform(-8, 8), -200 + 200 * (i // 3) + R.uniform(-8, 8)
+        r, h = R.uniform(48, 74), R.uniform(38, 72)
+        if i in (2, 6):
+            m.tube((x, 0, z), (x, 250, z), 7, 'm_steel', 4, 3)
+            m.box((x - 5, 250, z - 5), (x + 5, 268, z + 5), 'm_fire')
+        else:
+            m.tube((x, 0, z), (x, h, z), r, R.choice(('m_pale', 'm_hull', 'm_pale')), 8, r * .96)
+    m.done()
+    for n, k in (('lot_a', 3), ('lot_b', 4)):
+        # 75 m of anything small: two low blocks and a yard between them.
+        m = Big(n, seed + k)
+        R = m.r
+        x = R.uniform(-8, 10)
+        lid(m, (-296, -60, -296), (x * 8, 420, 296), 'm_hull')
+        lid(m, (x * 8 + 56, -60, -296), (296, 270, 296), 'm_dark')
+        m.done()
 
 
 if __name__ == '__main__':
     start()
-    one_north(), one_south(), one_steps(), houses()
+    one_north(), one_south(), one_steps(), steps_low(), houses()
     deck('deck_a', 141), deck('deck_b', 142), yard('yard_a', 143), yard('yard_b', 144), tank('tank_a', 145), tank('tank_b', 146)
-    home('home_a', 147, 74), home('home_b', 148, 108)
+    home('home_a', 147, 74), home('home_b', 148, 108), quay('quay_a', 152), quay('quay_b', 155), quay('quay_c', 161), mill('mill_a', 171), mill('mill_b', 174), mill('mill_c', 178), far(190)
     save('grow', normals=False)

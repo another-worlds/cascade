@@ -23,7 +23,7 @@ try {
   const p = await browser.newPage({viewport: {width: 640, height: 360}});
   p.on('pageerror', (e) => console.log('ERR', e.message));
   await p.goto(`http://127.0.0.1:${server.address().port}/look.html?fixed=1&scene=${scene}`);
-  await p.waitForFunction(() => window.lookReady === true, null, {timeout: 120000});
+  await p.waitForFunction(() => window.lookReady === true, null, {timeout: 420000});
   const save = async (file, o) => writeFile(join(out, file), Buffer.from((await p.evaluate((o) => look.mask(o), o)).split(',')[1], 'base64'));
   for (let az = 0; az < 360; az += 45) await save(`${name}-${String(az).padStart(3, '0')}.png`, {az, centre: [cx, 20, cz]});
   await save(`${name}-top.png`, {top: true, wide: 12000, px: 2400, centre: [cx, 20, cz]});

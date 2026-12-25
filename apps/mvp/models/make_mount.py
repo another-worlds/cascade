@@ -65,13 +65,13 @@ def lip(m, x, H, za, zb):
 
 def north_bank(m, NORTH, ribs=(), lips=False):
     """The cold bank: slices along the rift, docks in the cliff, terraces towards the city."""
-    R = m.r
+    R, steps = m.r, []
     for k, (x0, x1, H, deep) in enumerate(NORTH):
         W = x1 - x0
         near = lambda j: NORTH[j][2] if 0 <= j < len(NORTH) else 0
         ends = lambda y1: ('W' if y1 > near(k - 1) * .92 else '') + ('E' if y1 > near(k + 1) * .92 else '')
         if H < DOCK_TOP + 60:
-            low_slice(m, 1, k, NORTH)
+            steps.append((x0, H, low_slice(m, 1, k, NORTH)))
             continue
         # The foot: a plain wall behind the gallery, then a blind wall. The eye rests here; the docks above get all of it.
         m.stratum((x0, 176, x1, 170 + deep), (x0 + 4, 176, x1 - 4, 150 + deep), -60, 96, walls='S' + ends(96), roof=0, at={'S': {'mouths': 1, 'lamps': 3}})
@@ -116,6 +116,7 @@ def north_bank(m, NORTH, ribs=(), lips=False):
             if i + 2 < len(lv) and (i + k) % 2:
                 m.box((x0 + tip + 20, y1 - 3, back - 3), (x1 - tip - 20, y1 + 2, back + 3), 'm_lamp')
             out = back - step
+        steps.append((x0, H, 11 * (len(lv) - 2) + 12))
         if lips:
             lip(m, x0 + 6 + 11 * (len(lv) - 2) + 8, H, face(H), back)
         # The edge over the cleft: one cold line, broken where the crest steps.
@@ -125,6 +126,7 @@ def north_bank(m, NORTH, ribs=(), lips=False):
         z = 170 + 640 + min(260, 40 + h)
         m.hexa([(x - w / 2, -40, 600), (x + w / 2, -40, 600), (x + w * .3, -40, z + L), (x - w * .3, -40, z + L)], [(x - w * .42, h * 1.7, 600), (x + w * .42, h * 1.7, 600), (x + w * .2, h * .35 + 20, z + L), (x - w * .2, h * .35 + 20, z + L)], 'm_hull' if h % 4 else 'm_pale')
         m.beam((x, h * 1.7 + 2, 620), (x, h * .35 + 22, z + L - 6), 5, 5, 'm_lamp')
+    return steps
 
 
 def low_slice(m, side, k, S):
@@ -145,6 +147,7 @@ def low_slice(m, side, k, S):
         out = o1 - R.uniform(24, 60)
     m.plant((x0 + 26, min(side * 190, side * (out - 20)), x1 - 26, max(side * 190, side * (out - 20))), H, 6)
     lip(m, x0 + 5 + 8 * (n - 1) + 5, H, side * 190, side * o1)
+    return 8 * (n - 1) + 10
 
 
 NORTH_RIBS = ((470, 300, 60, 70), (610, 190, 44, 46), (800, 420, 78, 96), (1010, 260, 50, 60), (1240, 470, 84, 120), (1420, 300, 56, 74), (1590, 520, 90, 110), (1810, 330, 60, 80), (2060, 420, 72, 84), (2320, 240, 56, 58))
@@ -211,13 +214,13 @@ def bridges(m, runs):
 
 def south_bank(m, SOUTH, ribs=(), lips=False):
     """The warm bank: furnaces at the edge, over them stores of metal in terraces towards the city."""
-    R = m.r
+    R, steps = m.r, []
     for k, (x0, x1, H, deep) in enumerate(SOUTH):
         near = lambda j: SOUTH[j][2] if 0 <= j < len(SOUTH) else 0
         ends = lambda y1: ('W' if y1 > near(k - 1) * .92 else '') + ('E' if y1 > near(k + 1) * .92 else '')
         z0 = -170 - deep
         if H < 330:
-            low_slice(m, -1, k, SOUTH)
+            steps.append((x0, H, low_slice(m, -1, k, SOUTH)))
             continue
         lv = [-60, 150]
         while H - lv[-1] > 330:
@@ -239,11 +242,13 @@ def south_bank(m, SOUTH, ribs=(), lips=False):
             else:
                 m.plant((x0 + tip + 8, b1 + 10, x1 - tip - 8, f1 - 10), y1, 6)
                 m.box((x0 + tip + 10, y1 - 7, f1 - 5), (x1 - tip - 10, y1, f1 + 5), 'm_lamp')
+                steps.append((x0, H, tip + 5))
                 if lips:
                     lip(m, x0 + tip + 7, H, b1, f1)
     for x, L, w, h in ribs:
         m.hexa([(x - w * .3, -40, -900 - L), (x + w * .3, -40, -900 - L), (x + w / 2, -40, -560), (x - w / 2, -40, -560)], [(x - w * .2, h * .35 + 20, -900 - L), (x + w * .2, h * .35 + 20, -900 - L), (x + w * .42, h * 1.7, -560), (x - w * .42, h * 1.7, -560)], 'm_hull' if h % 4 else 'm_pale')
         m.beam((x, h * .35 + 22, -894 - L), (x, h * 1.7 + 2, -580), 5, 5, 'm_lamp')
+    return steps
 
 
 def south():

@@ -26,7 +26,7 @@ try {
   p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   p.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await p.goto(`http://127.0.0.1:${server.address().port}/look.html?fixed=1&scene=${scene}&t=${opt.t ?? 0}${opt.city ? '&city=1' : ''}`);
-  await p.waitForFunction(() => window.lookReady === true, null, {timeout: 120000}).catch((e) => errors.push(e.message));
+  await p.waitForFunction(() => window.lookReady === true, null, {timeout: 420000}).catch((e) => errors.push(e.message));
   const shots = opt.at ? String(opt.at).split(';').map((s, i) => [`at${i + 1}`, s.split(',').map(Number)])
     : (opt.views ? String(opt.views).split(',').map(Number) : await p.evaluate(() => look.SCENES[new URLSearchParams(location.search).get('scene')].views.map((_, i) => i + 1))).map((n) => [`${n}`, n]);
   if (opt.eval) console.log(await p.evaluate(String(opt.eval)));

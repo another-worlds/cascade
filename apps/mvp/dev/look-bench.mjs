@@ -149,30 +149,59 @@ window.look = {
   view, sample, eye, SCENES, setCity, stand, city,
   go,
   at(p, to, fov) { eye.p = p.slice(); const d = to.map((c, k) => c - p[k]), l = Math.hypot(...d); eye.yaw = Math.atan2(-d[0], -d[2]); eye.pitch = Math.asin(d[1] / l); eye.fly = true; eye.on = null; if (fov) view.setFov(fov); },
-  /** What bodies of the masses are seen from a point, round the whole horizon and nothing else in the way but the city: {name: [share of the sky's band 0-45 degrees, the highest degree]}. */
-  seen(p, want, px = 1440) {
-    const scene = new THREE.Scene(), inv = city.group.matrixWorld.clone().invert(), m = new THREE.Matrix4(), black = new THREE.MeshBasicMaterial({color: 0, side: THREE.DoubleSide, fog: false, toneMapped: false}), out = {};
-    const mats = Object.fromEntries(Object.keys(want).map((k, i) => [k, new THREE.MeshBasicMaterial({color: new THREE.Color().setRGB((i + 1) * 40 / 255, 0, 0, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide, fog: false, toneMapped: false})]));
+  /** What is seen from a point over the horizon, with the whole city in the way. want: {name: pattern of the bodies' names}, three at most. Gives {name: [share of the sky's band 0-45 degrees, %, the highest degree, where: [from, to] in degrees, 0 north, 90 east]}; `line`: how high the rest of the city stands, every ten degrees. */
+  seen(p, want, w = 720) {
+    // Stand there first: what is near comes in with its fine detail.
+    window.look.at(p, [p[0] - 100, p[1], p[2]]); window.look.shoot(2);
+    const scene = new THREE.Scene(), inv = city.group.matrixWorld.clone().invert(), names = Object.keys(want), flat = (r, g, b) => new THREE.MeshBasicMaterial({color: new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide, fog: false, toneMapped: false});
+    // Up to three bodies: red, blue, both; the rest of the city is green.
+    const rest = flat(0, 1, 0), mats = names.map((_, i) => flat(i === 1 ? 0 : 1, 0, i ? 1 : 0));
     scene.background = new THREE.Color(0, 0, 0);
     city.group.updateMatrixWorld(true);
     city.group.traverse((o) => {
-      if (!o.isMesh || o.isPoints || o.material?.transparent) return;
+      if (!o.isMesh || o.material?.transparent) return;
       for (let q = o; q; q = q.parent) if (!q.visible) return;
-      const k = Object.keys(want).find((n) => new RegExp(want[n]).test(o.name)), mat = k ? mats[k] : black, c = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, mat, o.count) : new THREE.Mesh(o.geometry, mat);
-      if (o.isInstancedMesh) c.instanceMatrix = o.instanceMatrix; c.frustumCulled = false; c.matrixAutoUpdate = false; c.matrix.multiplyMatrices(inv, o.matrixWorld); scene.add(c);
+      const k = names.findIndex((n) => new RegExp(want[n]).test(o.name)), mat = k < 0 ? rest : mats[k], c = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, mat, o.count) : new THREE.Mesh(o.geometry, mat);
+      if (o.isInstancedMesh) c.instanceMatrix = o.instanceMatrix;
+      c.frustumCulled = false; c.matrixAutoUpdate = false; c.matrix.multiplyMatrices(inv, o.matrixWorld); scene.add(c);
     });
-    const rt = new THREE.WebGLRenderTarget(px / 4, px / 4), r = view.renderer, buf = new Uint8Array(px * px / 4), was = r.getRenderTarget(), cam = new THREE.PerspectiveCamera(90, 1, .5, 40000), n = {}, top = {};
+    const rt = new THREE.WebGLRenderTarget(w, w), r = view.renderer, buf = new Uint8Array(w * w * 4), was = r.getRenderTarget(), cam = new THREE.PerspectiveCamera(90, 1, .5, 40000), D = 180 / Math.PI, n = names.map(() => 0), top = names.map(() => 0), az = names.map(() => new Set()), line = Array(36).fill(0);
+    let all = 0;
     for (let s = 0; s < 4; s++) {
-      cam.position.set(...p); cam.rotation.set(0, s * Math.PI / 2, 0); cam.updateMatrixWorld();
-      r.setRenderTarget(rt); r.render(scene, cam); r.readRenderTargetPixels(rt, 0, 0, px / 4, px / 4, buf);
-      const w = px / 4; for (let y = w / 2; y < w; y++) for (let x = 0; x < w; x++) { const i = Math.round(buf[(y * w + x) * 4] / 40); if (!i) continue; const u = (x + .5) / w * 2 - 1, v = (y + .5) / w * 2 - 1, e = Math.atan(v / Math.hypot(1, u)) * 180 / Math.PI; n[i] = (n[i] ?? 0) + 1; top[i] = Math.max(top[i] ?? 0, e); }
+      cam.position.set(...p); cam.rotation.set(0, -s * Math.PI / 2, 0); cam.updateMatrixWorld();
+      r.setRenderTarget(rt); r.render(scene, cam); r.readRenderTargetPixels(rt, 0, 0, w, w, buf);
+      for (let y = w / 2; y < w; y++) for (let x = 0; x < w; x++) {
+        const u = (x + .5) / w * 2 - 1, v = (y + .5) / w * 2 - 1, e = Math.atan(v / Math.hypot(1, u)) * D, a = (s * 90 + Math.atan(u) * D + 360) % 360, j = (y * w + x) * 4, da = 1 / Math.pow(1 + u * u + v * v, 1.5);
+        if (e > 45) continue;
+        all += da;
+        const red = buf[j] > 60, blue = buf[j + 2] > 60, i = red ? (blue ? 2 : 0) : blue ? 1 : -1;
+        if (i >= 0) { n[i] += da; top[i] = Math.max(top[i], e); az[i].add(Math.floor(a / 5) * 5); } else if (buf[j + 1]) line[Math.floor(a / 10)] = Math.max(line[Math.floor(a / 10)], e);
+      }
     }
     r.setRenderTarget(was); rt.dispose();
-    Object.keys(want).forEach((k, i) => { out[k] = [+((n[i + 1] ?? 0) / (px * px / 32) * 4 / 4 * 100).toFixed(2), +(top[i + 1] ?? 0).toFixed(1)]; });
+    const out = Object.fromEntries(names.map((k, i) => [k, [+(n[i] / all * 100).toFixed(2), +top[i].toFixed(1), [...az[i]].sort((a, b) => a - b).join(' ')]]));
+    out.line = line.map((v) => Math.round(v)).join(' ');
     return out;
   },
+  /** The roofs from above: how high the city stands at every point of a square net, metres over the city's ground (0 where nothing stands). */
+  roofs({half = 6000, step = 10, top = 2400} = {}) {
+    const n = Math.round(2 * half / step), scene = new THREE.Scene(), inv = city.group.matrixWorld.clone().invert(), mat = new THREE.ShaderMaterial({side: THREE.DoubleSide, vertexShader: 'varying float vY; void main(){ vec4 p = vec4(position, 1.0);\n#ifdef USE_INSTANCING\np = instanceMatrix * p;\n#endif\np = modelMatrix * p; vY = p.y + dot(p.xz, p.xz) / 2000040.0 - 20.0; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: 'varying float vY; void main(){ gl_FragColor = vec4(max(vY, 0.0), 0.0, 0.0, 1.0); }'});
+    scene.background = new THREE.Color(0, 0, 0);
+    city.group.updateMatrixWorld(true);
+    city.group.traverse((o) => {
+      if (!o.isInstancedMesh || !/^mass:/.test(o.name)) return;
+      for (let q = o; q; q = q.parent) if (!q.visible) return;
+      const c = new THREE.InstancedMesh(o.geometry, mat, o.count);
+      c.instanceMatrix = o.instanceMatrix; c.frustumCulled = false; c.matrixAutoUpdate = false; c.matrix.multiplyMatrices(inv, o.matrixWorld); scene.add(c);
+    });
+    const cam = new THREE.OrthographicCamera(-half, half, half, -half, 1, 9000), rt = new THREE.WebGLRenderTarget(n, n, {type: THREE.FloatType}), r = view.renderer, buf = new Float32Array(n * n * 4), was = r.getRenderTarget(), out = new Float32Array(n * n);
+    cam.position.set(0, top + 4000, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+    r.setRenderTarget(rt); r.render(scene, cam); r.readRenderTargetPixels(rt, 0, 0, n, n, buf); r.setRenderTarget(was); rt.dispose();
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) out[y * n + x] = buf[((n - 1 - y) * n + x) * 4];
+    return {n, step, half, at: (x, z) => { const i = Math.floor((x + half) / step), j = Math.floor((z + half) / step); return i < 0 || j < 0 || i >= n || j >= n ? 0 : out[j * n + i]; }, out};
+  },
   /** Triangles and copies by body. */
-  weight() { const t = {}; city.group.traverse((o) => { if (o.isInstancedMesh && /^mass:/.test(o.name)) { const q = t[o.name.slice(5)] ??= [0, 0]; q[0] += o.count; q[1] += o.count * (o.geometry.index?.count ?? 0) / 3; } }); return Object.entries(t).sort((a, b) => b[1][1] - a[1][1]).map(([n, [c, k]]) => `${n} ${c} ${Math.round(k / 1000)}k`).join(', '); },
+  weight() { const t = {}; city.group.traverse((o) => { for (let q = o; q; q = q.parent) if (!q.visible) return; if (o.isInstancedMesh && /^mass:/.test(o.name)) { const q = t[o.name.slice(5)] ??= [0, 0]; q[0] += o.count; q[1] += o.count * (o.geometry.index?.count ?? 0) / 3; } }); return Object.entries(t).sort((a, b) => b[1][1] - a[1][1]).map(([n, [c, k]]) => `${n} ${c} ${Math.round(k / 1000)}k`).join(', '); },
   /** Frames until the ground under the picture is fine, then one to look at. */
   shoot(n = 6, dt = 0.05) { const keep = eye.fly; eye.fly = true; for (let i = 0; i < n; i++) { const on = eye.on; step(i ? 0 : dt, 400); eye.on = on; } eye.fly = keep; view.render(); return view.stats(); },
   tick(dt) { step(dt); view.render(); },

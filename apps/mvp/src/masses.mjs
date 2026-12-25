@@ -26,7 +26,7 @@ const MATS = {
   // The mountain of the samples: fire, the light of a dock, walls that stand in the one and in the other.
   m_fire: [1, 1, 0, 0xff7a22, 7.0], m_dock: [1, 1, 0, 0xa6ccff, 3.4], m_washw: [6, 6, 0.1, 0xff6a24, 0.8], m_washc: [8, 6, 0.1, 0xa8c6e6, 0.34], m_line: [1, 1, 0, 0x86bcff, 2.4],
   // Rows of real windows, cold and warm: a floor each 4.2 m (the pattern is in the shader).
-  m_winc: [8, 4.2, 0.1, 0xa9cdf6, 2.2], m_winw: [6, 3.1, 0.1, 0xffbe7a, 1.5],
+  m_winc: [8, 4.2, 0.1, 0xa9cdf6, 2.2], m_winw: [6, 3.1, 0.1, 0xffc890, 1.1],
 };
 const NAMES = Object.keys(MATS);
 

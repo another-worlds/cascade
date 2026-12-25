@@ -1,7 +1,8 @@
 // Two silhouettes of the city side by side (docs/design/city-update/two-silhouettes.md):
 //   one  «Расколотый каскад»: one mountain, steps from the port to the west, cut in two by the road of ships;
-//        the business centre stands opposite, in the east
-//   two  «Раскол» in the west and «Каскад» in the east, the business centre in the north
+//        the business centre stands on the other side of the port, in the south-east (the port's own towers shut the east)
+//   two  «Раскол» in the west and «Каскад» in the south, the business centre in the north (from the port's landing place
+//        the towers of the port itself shut the east)
 // The ground is no longer one carpet: every district has its tiles, its height, its grain and its light.
 // Nothing here is read by the game: these are samples to choose from.
 import {buildMasses} from '../src/masses.mjs';
@@ -21,6 +22,8 @@ const FIRST = {x: -1500, z: 70, yaw: Math.atan2(-70, -1254)};
 const FOOT2 = {
   one: [[-160, 170, 2210, 1110], [-160, -930, 2210, -170]],
   one_steps: [[-1040, 200, 60, 840], [-1040, -760, 80, -200]],
+  whole: [[-160, -1120, 2470, 1120]],
+  two_low: [[300, -930, 2260, -640], [-50, -640, 2260, 640], [400, 640, 2260, 930]],
   t_blade: [[-130, -100, 130, 100]], t_twin: [[-120, -80, 120, 80]], t_hammer: [[-100, -84, 100, 84]], t_slabs: [[-110, -110, 110, 110]], t_wedge: [[-104, -90, 104, 90]], t_stack: [[-90, -90, 90, 90]], t_low: [[-140, -120, 140, 120]],
 };
 
@@ -37,13 +40,13 @@ const LAND = [
 ];
 /** Tiles by district: cells of 75 m in a side, the names, how high (a share of the tile as it was made). */
 const TILES = {
-  port: [[2, ['bit_near_a', 'bit_near_b'], .30, .5], [1, ['bit_near_a', 'bit_near_b'], .16, .3]],
-  works: [[8, ['field_a', 'field_b', 'field_far_a'], .8, 1.5], [4, ['field_far_b', 'field_far_a'], .45, .8], [2, ['bit_a', 'bit_b'], .22, .4], [1, ['bit_a', 'bit_b'], .1, .2]],
-  far: [[16, ['field_big_a', 'field_big_b'], 1.6, 2.6], [8, ['field_big_a', 'field_far_a'], .9, 1.7], [4, ['field_far_b'], .4, .8], [2, ['bit_a', 'bit_b'], .2, .36], [1, ['bit_a', 'bit_b'], .1, .18]],
+  port: [[4, ['quay_a', 'quay_b', 'quay_c'], .85, 1.2], [2, ['bit_a', 'bit_b'], .15, .27], [1, ['bit_a', 'bit_b'], .09, .17]],
+  works: [[8, ['mill_a', 'mill_b', 'mill_c'], .85, 1.35], [4, ['mill_a', 'mill_b', 'mill_c'], .6, .95], [2, ['bit_a', 'bit_b'], .22, .4], [1, ['bit_a', 'bit_b'], .1, .2]],
+  far: [[8, ['mill_a', 'mill_b', 'mill_c'], 1.0, 1.6], [4, ['mill_a', 'mill_b', 'mill_c'], .65, 1.0], [2, ['bit_a', 'bit_b'], .2, .36], [1, ['bit_a', 'bit_b'], .1, .18]],
   home: [[4, ['home_a', 'home_b', 'home_a'], .8, 1.3], [2, ['home_a', 'home_b'], .42, .62], [1, ['bit_a', 'bit_b'], .08, .14]],
   yard: [[8, ['yard_a', 'yard_b'], .8, 1.2], [4, ['yard_a', 'yard_b'], .5, .7], [2, ['yard_b'], .3, .4], [1, ['bit_a', 'bit_b'], .06, .1]],
   tank: [[8, ['tank_a', 'tank_b'], .9, 1.2], [4, ['tank_a', 'tank_b'], .45, .6], [2, ['yard_a'], .3, .4], [1, ['bit_a', 'bit_b'], .06, .12]],
-  centre: [[4, ['deck_a', 'deck_b'], .8, 1.5], [2, ['deck_a', 'deck_b'], .45, .8], [1, ['bit_near_a', 'bit_near_b'], .14, .24]],
+  centre: [[4, ['deck_a', 'deck_b'], 1.4, 2.3], [2, ['deck_a', 'deck_b'], .9, 1.4], [1, ['bit_near_a', 'bit_near_b'], .14, .24]],
 };
 
 /** The bushes of big bodies stand at the stops of the rings: one eldest and its younger kin. [body, x, z, turn, scale, height] */
@@ -52,10 +55,10 @@ const BUSHES = [
   ['mid_homes', -4980, -700, .35, 1.2, 1.0], ['mid_homes', -4700, -1500, .5, 1, .74],
   ['mid_homes', -1050, -6350, .1, 1.2, 1.05], ['mid_homes', 250, -6500, 0, 1, .76],
   ['mid_plant', -3560, 3950, .3, 1.3, 1.0], ['mid_stacks', -4250, 3500, .4, 1.1, 1.1], ['mid_stacks', -3100, 3350, .2, .9, .82],
-  ['mid_plant', -6300, 900, .34, 1.3, .9], ['mid_stacks', -5700, 1750, .34, 1.1, .95],
+  ['mid_plant', -6150, -250, .34, 1.3, .9], ['mid_stacks', -6700, 520, .34, 1.1, .95],
   ['mid_store', 4250, 3950, -.6, 1.3, 1.15], ['mid_store', 3400, 3100, -.6, 1.1, .8],
   ['mid_stacks', 8200, -1700, .3, 1.3, .9], ['mid_plant', 7300, -900, 0, 1.2, .72],
-  ['mid_store', 3500, -4300, .85, 1.2, .9], ['mid_plant', 900, 3700, -.5, 1.2, .8], ['mid_homes', -1950, 5650, -.2, 1.1, .8],
+  ['mid_store', 3500, -4300, .85, 1.2, .9], ['mid_plant', 1900, 3750, -.5, 1.2, .8], ['mid_homes', -1950, 5650, -.2, 1.1, .8],
 ];
 
 // ---- the houses of the business centre: a crest, foothills, an edge. [house, x, z, turn, scale, height] by the middle of the centre
@@ -63,16 +66,16 @@ const CREST = [['t_blade', 0, 0, 0, 1.25, 1.05], ['t_twin', 330, -330, .1, 1.2, 
 
 const VARIANTS = {
   one: {
-    // The megadock's ships go to the docks of the mountain: its place behind the main house is the crest of the centre.
-    centre: {x: 2350, z: -40, rx: 1750, rz: 1450, crest: [1880, -60], face: 0, most: 104},
+    // The megadock's ships go to the docks of the mountain.
+    centre: {x: 950, z: 1250, rx: 1750, rz: 1250, crest: [620, 1180], face: 0, most: 104},
     blocks: [['one', MAIN.x, MAIN.z, MAIN.yaw], ['one_steps', FIRST.x, FIRST.z, FIRST.yaw]],
-    gate: 0, east: false, foot: [-2300, 700],
+    gate: 0, foot: [-2300, 700],
     hill: {big: ['one_north', 'one_south'], north: [[440, 805], [820, 1215], [1230, 1650], [1665, 2200]], south: [[-150, 170], [185, 530], [545, 940], [955, 1390], [1405, 1810], [1825, 2200]], from: 440, to: 2190, sills: [2731], barge: [1935, 1206, -185], stop: false},
     lights: [[300, 60, -110], [900, 60, -110], [1500, 60, -110], [2060, 60, -110]], docks: [[800, 415, 140], [1420, 415, 140], [1980, 415, 140]], brow: [1935, 1810, -330],
   },
   two: {
-    centre: {x: -60, z: -1560, rx: 1500, rz: 1080, crest: [-230, -1120], face: 0, scale: .86, most: 84},
-    blocks: [['mount', MAIN.x, MAIN.z, MAIN.yaw]], gate: 0, east: .59, foot: [-3000, 600],
+    centre: {x: -60, z: -1560, rx: 1500, rz: 1080, crest: [-230, -1120], face: 0, scale: .95, most: 104},
+    blocks: [['mount', MAIN.x, MAIN.z, MAIN.yaw]], gate: 0, low: [120, 1180, -Math.PI / 2], foot: [-3000, 600],
     hill: undefined,
     lights: [[620, 60, -110], [1130, 60, -110], [1640, 60, -110], [2160, 60, -110]], docks: [[800, 415, 140], [1420, 415, 140], [2040, 415, 140]], brow: [1410, 1810, -330],
   },
@@ -89,13 +92,14 @@ function cityOf(name, place) {
   if (V.gate) { keep.gate = old.gate.map(([x, y, z, yaw, sx, , sz]) => [x, y, z, yaw, sx, V.gate, sz]); for (const [x, , z, yaw] of keep.gate) block('gate', x, z, yaw); }
   for (const [n, x, z, yaw] of V.blocks) block(n, x, z, yaw);
   if (V.hill) put(grow, 'one_steps', FIRST.x, FIRST.z, FIRST.yaw, 1, 1);
-  if (V.east) { put(sil, 'a_lead', 0, 0, 0, 1, V.east); block('a_lead', 0, 0, 0); }
+  // «Каскад» climbs from the port to the south: its steps face the port, its cliff the open side.
+  if (V.low) { const [x, z, yaw] = V.low; put(grow, 'two_low', x, z, yaw, 1, 1); block('two_low', x, z, yaw); }
   const hits = (x, z, m) => blocks.some(([f, bx, bz, yaw, s]) => { const dx = x - bx, dz = z - bz, c = Math.cos(yaw), q = Math.sin(yaw), lx = (c * dx - q * dz) / s, lz = (q * dx + c * dz) / s; return lx > f[0] - m && lx < f[2] + m && lz > f[1] - m && lz < f[3] + m; });
   const inC = (x, z, k = 1) => ((x - C.x) / C.rx) ** 2 + ((z - C.z) / C.rz) ** 2 < k * k;
   const clear = (n, x, z, yaw, s) => { const f = FEET[n][0], c = Math.cos(yaw), q = Math.sin(yaw); return [[0, 1], [2, 1], [0, 3], [2, 3], [0, 0]].every(([a, b], i) => { const lx = i === 4 ? 0 : f[a] * s, lz = i === 4 ? 0 : f[b] * s, X = x + c * lx + q * lz, Z = z - q * lx + c * lz; return bed(X, Z) > BANK && !hits(X, Z, 4); }); };
 
   // The houses. The crest is drawn by hand; round it they are let in one by one, each keeps its distance and is lower the farther it stands.
-  const house = (n, x, z, yaw, s, sy) => { if (!clear(n, x, z, yaw, s) || tall.some((t) => Math.hypot(t[0] - x, t[1] - z) < 92 * (s + t[2]))) return false; put(grow, n, x, z, yaw, s, sy); block(n, x, z, yaw, s); tall.push([x, z, s, sy]); return true; };
+  const house = (n, x, z, yaw, s, sy) => { if (!clear(n, x, z, yaw, s) || tall.some((t) => Math.hypot(t[0] - x, t[1] - z) < 80 * (s + t[2]))) return false; put(grow, n, x, z, yaw, s, sy); block(n, x, z, yaw, s); tall.push([x, z, s, sy]); return true; };
   const k0 = C.scale ?? 1;
   let lost = 0;
   for (const [n, x, z, yaw, s, sy] of CREST) if (![[0, 0], [90, 0], [-90, 60], [0, -120], [160, 90], [-160, -90], [240, 0], [0, 240]].some(([a, b]) => house(n, C.crest[0] + x + a, C.crest[1] + z + b, yaw + C.face, s, sy * k0))) lost++;
@@ -133,24 +137,27 @@ function cityOf(name, place) {
       if (!ok) continue;
       for (let v = 0; v < k; v++) for (let u = 0; u < k; u++) used[(b + v) * N + a + u] = 1;
       const [x, z] = world(a + k / 2, b + k / 2), r = Math.hypot(x, z), wide = k * S / 600, hill = noise(x / 900 + 31, z / 900 + 7), low = Math.min(1, .3 + Math.max(0, rim(x, z)) / 4200);
-      const n = names[Math.floor(rng() * names.length)], close = kind === 'works' && k <= 2 && bed(x, z) < 330 && r < 5200;
-      put(/^(deck|yard|tank|home)_/.test(n) ? grow : sil, close ? n.replace('bit_', 'bit_near_') : n, x, z, turn + Math.floor(rng() * (kind === 'home' ? 2 : 4)) * (kind === 'home' ? Math.PI : Math.PI / 2), /^(deck|home)_/.test(n) ? k * S / 300 : wide, (lo + (hi - lo) * (.6 * hill + .4 * rng())) * low);
+      const n0 = names[Math.floor(rng() * names.length)], close = kind === 'port' ? r < 760 : kind === 'works' && k <= 2 && bed(x, z) < 330 && r < 2900;
+      const kin = r > 4200 && /^(home|yard|tank)_/.test(n0) ? n0.replace(/_.$/, '_far') : r > 2600 && /^bit_/.test(n0) && k === 1 ? n0.replace('bit', 'lot') : n0, n = close ? kin.replace(/^(bit|lot)_/, 'bit_near_') : kin;
+      put(/^(deck|yard|tank|home|quay|mill|lot)_/.test(n) ? grow : sil, n, x, z, turn + Math.floor(rng() * 4) * (/^(home|mill)/.test(n) ? Math.PI : Math.PI / 2), /^(deck|home|quay)_/.test(n) ? k * S / 300 : wide, (lo + (hi - lo) * (.6 * hill + .4 * rng())) * low);
       count[kind] = (count[kind] ?? 0) + 1; taken.add(kind);
     }
   }
   const plume = [];
   for (const [n, x, z, yaw, s, sy] of BUSHES) for (const [lx, h, lz] of FLUES[n] ?? []) { const c = Math.cos(yaw), q = Math.sin(yaw), X = x + (c * lx + q * lz) * s, Z = z + (c * lz - q * lx) * s; for (const [d, r] of [[0, 32], [.7, 58], [1.7, 96]]) plume.push([X + 95 * d, Y - drop(x, z) + h * sy + 14 + 105 * d, Z + 40 * d, r, 1]); }
   void T;
-  return {keep, sil, grow, plume, tall, count, lost, whose, inC, LAND};
+  // The cleft between the banks belongs to the mountain too.
+  const giants = [...V.blocks.flatMap(([n, x, z, yaw]) => /steps/.test(n) ? [[n, x, z, yaw]] : [[n, x, z, yaw], ['whole', x, z, yaw]]), ...(V.low ? [['two_low', ...V.low]] : [])];
+  const giant = (x, z) => giants.some(([n, bx, bz, yaw]) => FEET[n].some((f) => { const dx = x - bx, dz = z - bz, c = Math.cos(yaw), q = Math.sin(yaw), lx = c * dx - q * dz, lz = q * dx + c * dz; return lx > f[0] - 30 && lx < f[2] + 30 && lz > f[1] - 30 && lz < f[3] + 30; }));
+  return {keep, sil, grow, plume, tall, count, lost, whose, inC, giant};
 }
 
-const EYES = [
+const eyes = (own, over) => [
   {name: 'подлёт с запада, шесть километров', eye: G(6900, 900, -1700), to: G(1300, 760, 0), fov: 36, fly: true},
   {name: 'с площадки порта, на запад', eye: [-150, 21.7, 8], to: [-1250, 420, 90], fov: 78, fly: true},
-  {name: 'с площадки порта, на восток', eye: [-128, 21.7, 14], to: [1200, 420, -30], fov: 78, fly: true},
-  {name: 'с площадки порта, на север', eye: [-136, 21.7, 60], to: [-180, 560, -1000], fov: 78, fly: true},
-  {name: 'над портом, на запад', eye: [1050, 470, 620], to: [-2300, 560, 160], fov: 58, fly: true},
-  {name: 'над портом, на восток', eye: [-1500, 420, 700], to: [1900, 430, -120], fov: 58, fly: true},
+  ...own,
+  {name: 'из окна квартиры', eye: [58, 141.65, -106], to: [-1300, 330, -420], fov: 75, fly: true},
+  ...over,
   {name: 'с одиннадцати километров, с юго-запада', eye: [-9800, 1500, 6900], to: [0, 560, -200], fov: 46, fly: true},
   {name: 'с юга, вся дуга города', eye: [-400, 1300, 9200], to: [-200, 560, 0], fov: 60, fly: true},
   {name: 'с востока, из-за города', eye: [9800, 1500, 5200], to: [300, 520, -100], fov: 46, fly: true},
@@ -160,23 +167,60 @@ const EYES = [
 function scene(name, title, text) {
   const V = VARIANTS[name];
   return {
-    name: title, text, city: true, views: EYES, light,
+    name: title, text, city: true, views: eyes(PAD[name], OVER[name]), light,
     build(group, {city, off, place}) {
       for (const c of city.group.children) if (/^masses:|^city:steam|^city:gate-name|nav-?lights/.test(c.name)) off.add(c);
       const X = cityOf(name, place), hill = bodies(V.hill), mount = {}, grow = X.grow;
       for (const [n, l] of Object.entries(hill)) (/^one_/.test(n) ? grow : mount)[n] = l;
-      for (const [file, list] of [['city', X.keep], ['sil', X.sil], ['grow', grow], ['mount', mount]]) buildMasses({file, list}, group, {curved: true, depth: true, sector: file === 'mount' ? 700 : 3800});
+      for (const [file, list] of [['city', X.keep], ['sil', X.sil], ['grow', grow], ['mount', mount]]) buildMasses({file, list}, group, {curved: true, depth: true, sector: file === 'mount' ? 700 : 5200});
       buildSteam(X.plume, group);
       setLights([...V.lights.map((p) => [...p, 70, ...FIRE.map((v) => v * 13000), 1]), ...V.docks.map((p) => [...p, 90, ...ICE.map((v) => v * 6500), 1]), [...V.brow, 60, ...ICE.map((v) => v * 3500), 0]]);
       const fly = traffic(group); fly(0);
-      window.growth = {name, tall: X.tall, count: X.count, lost: X.lost, whose: X.whose, inC: X.inC, LAND, C: V.centre};
+      window.growth = {name, tall: X.tall, count: X.count, lost: X.lost, measure: () => measure(X, V.centre)};
       return {floors: () => [], update(dt, t) { fly(t); }, see() {}};
     },
   };
 }
 
+/** The places on the port's pad from where the sky is open: its south-west corner, its north-west corner. */
+const SOUTH = [-160, 21.7, 50], NORTH = [-165, 21.7, -70];
+const PAD = {
+  one: [{name: 'с площадки порта, на юго-восток', eye: SOUTH, to: [500, 440, 1100], fov: 78, fly: true}, {name: 'с площадки порта, на север', eye: NORTH, to: [-300, 420, -1000], fov: 78, fly: true}],
+  two: [{name: 'с площадки порта, на юг', eye: SOUTH, to: [60, 400, 1000], fov: 78, fly: true}, {name: 'с площадки порта, на север', eye: NORTH, to: [-150, 460, -1000], fov: 78, fly: true}],
+};
+const OVER = {
+  one: [{name: 'над портом, на запад', eye: [1000, 520, -330], to: [-2300, 560, 160], fov: 58, fly: true}, {name: 'над портом, на юго-восток', eye: [-1500, 480, -500], to: [900, 420, 1250], fov: 58, fly: true}],
+  two: [{name: 'над портом, на запад', eye: [1050, 470, 620], to: [-2300, 560, 160], fov: 58, fly: true}, {name: 'над портом, на юг', eye: [-1500, 480, -500], to: [260, 400, 2000], fov: 58, fly: true}],
+};
+
+/** The districts in numbers, by the roofs seen from above (limits С3-С5 of two-silhouettes.md). A tower: what stands over 150 m by itself. */
+function measure(X, C) {
+  const {n, step, half, out} = look.roofs(), kinds = ['centre', 'port', 'works', 'home', 'yard', 'tank'], of = new Int8Array(n * n).fill(-1), D = kinds.map(() => ({cells: 0, sum: 0, sq: 0, towers: 0, ground: 0})), near = {cells: 0, sum: 0}, seen = new Uint8Array(n * n);
+  let peak = 0;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = (i + .5) * step - half, z = (j + .5) * step - half, h = out[j * n + i];
+    if (Math.hypot(x, z) > half - 200) continue;
+    const w = X.whose(x, z), k = w < 0 ? 0 : kinds.indexOf(LAND[w][0]);
+    if (k === 0) peak = Math.max(peak, h);
+    if (h > 4) { const a = Math.sqrt(((x - C.x) / C.rx) ** 2 + ((z - C.z) / C.rz) ** 2), over = (a - 1) * Math.min(C.rx, C.rz); if (k !== 0 && over > 0 && over < 1000) { near.cells++; near.sum += h; } }
+    if (X.giant(x, z)) continue;
+    of[j * n + i] = k; D[k].ground++;
+    if (h > 4) { D[k].cells++; D[k].sum += h; D[k].sq += h * h; }
+  }
+  for (let q = 0; q < n * n; q++) {
+    if (seen[q] || out[q] < 150 || of[q] < 0) continue;
+    const stack = [q]; let size = 0; seen[q] = 1;
+    while (stack.length) { const c = stack.pop(); size++; for (const d of [c - 1, c + 1, c - n, c + n]) if (d >= 0 && d < n * n && !seen[d] && out[d] >= 150) { seen[d] = 1; stack.push(d); } }
+    if (size >= 4) D[of[q]].towers++;
+  }
+  const rows = Object.fromEntries(kinds.map((k, i) => { const d = D[i], m = d.sum / d.cells; return [k, {km2: +(d.ground * step * step / 1e6).toFixed(1), built: Math.round(d.cells / d.ground * 100), mean: +m.toFixed(1), spread: +Math.sqrt(d.sq / d.cells - m * m).toFixed(1), towers: +(d.towers / (d.ground * step * step / 1e6)).toFixed(2)}]; })), around = near.sum / near.cells, pairs = [];
+  for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) { const a = rows[kinds[i]], b = rows[kinds[j]], r = ['mean', 'spread', 'towers'].map((k) => Math.max(a[k], b[k]) / Math.max(.05, Math.min(a[k], b[k]))); pairs.push([kinds[i] + '/' + kinds[j], +Math.max(...r).toFixed(2)]); }
+  pairs.sort((a, b) => a[1] - b[1]);
+  return {rows, around: +around.toFixed(1), c3: +(rows.centre.mean / around).toFixed(2), peak: Math.round(peak), c4: +(peak / around).toFixed(2), c5: pairs.slice(0, 4)};
+}
+
 export const GROWTH = {
-  one: scene('one', 'Силуэт 1 · «Расколотый каскад»', '<p><b>Моё предложение.</b> Гора поднимается от порта ступенями на запад и расколота надвое дорогой кораблей. Груз сходит вниз по двум светлым спускам.</p><p><b>Напротив</b> деловой центр: высотки вокруг Главного дома. Тёплая гора, холодный центр, порт между ними.</p>'),
-  two: scene('two', 'Силуэт 2 · «Раскол» и «Каскад»', '<p><b>Две громады в разных местах.</b> «Раскол» на западе главный, «Каскад» на востоке ниже.</p><p><b>Деловой центр</b> на севере, между ними.</p>'),
+  one: scene('one', 'Силуэт 1 · «Расколотый каскад»', '<p><b>Моё предложение.</b> Гора поднимается от порта ступенями на запад и расколота надвое дорогой кораблей. Груз сходит вниз по двум светлым спускам.</p><p><b>По другую сторону порта</b> деловой центр, рядом с Главным домом. Тёплая гора, холодный центр, порт между ними.</p>'),
+  two: scene('two', 'Силуэт 2 · «Раскол» и «Каскад»', '<p><b>Две громады в разных местах.</b> «Раскол» на западе главный, «Каскад» на юге ниже.</p><p><b>Деловой центр</b> на севере, порт между всеми тремя.</p>'),
 };
 void VIEWS;
