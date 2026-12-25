@@ -101,6 +101,9 @@ struct PortData {
     start: BTreeMap<String, f64>,
     makes: Vec<MakerData>,
     uses: BTreeMap<String, f64>,
+    /// What the district behind the port takes when it runs short.
+    #[serde(default)]
+    fetches: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -110,6 +113,9 @@ struct MakerData {
     /// It works as hard as the line of the same good at this node.
     #[serde(default)]
     follows: Option<String>,
+    /// It is not made here: it comes out of the district's store (life.rs).
+    #[serde(default)]
+    comes: bool,
     /// The least power, whatever that line does.
     #[serde(default)]
     least: f64,
@@ -292,10 +298,16 @@ impl Lanes {
             let (cap, uses) = (list(&p.cap), list(&p.uses));
             let mut makes = vec![false; goods.len()];
             let mut needs: Vec<bool> = uses.iter().map(|u| *u > 0).collect();
+            for g in p.fetches.iter().filter_map(|g| gi(g)) {
+                needs[g] = true;
+            }
             let mut makers = Vec::new();
             for m in &p.makes {
                 let Some(good) = gi(&m.good) else { continue };
                 makes[good] = true;
+                if m.comes {
+                    continue;
+                }
                 let input: Vec<(usize, i64, i64)> = m
                     .input
                     .iter()
@@ -430,6 +442,54 @@ impl Lanes {
             - l.fed[g]
             - have
             - fly
+    }
+
+    // ----- the quay: the port and the district behind it -----
+
+    /// Whole crates that a port still has room for.
+    pub(crate) fn room(&self, port: &str, good: &str) -> i64 {
+        match (self.port(port), self.good(good)) {
+            (Some(p), Some(g)) => (self.ports[p].cap[g] - self.ports[p].stock[g]).max(0) / U,
+            _ => 0,
+        }
+    }
+    /// Crates of the district come into the port's store.
+    pub(crate) fn dock_in(&mut self, port: &str, good: &str, n: i64) {
+        if let (Some(p), Some(g)) = (self.port(port), self.good(good)) {
+            self.ports[p].stock[g] += n * U;
+            self.ledger.given[g] += n * U;
+        }
+    }
+    /// Thousandths that went on to the district.
+    pub(crate) fn dock_out(&mut self, port: &str, good: &str, milli: i64) {
+        if let (Some(p), Some(g)) = (self.port(port), self.good(good)) {
+            self.ports[p].stock[g] -= milli;
+            self.ledger.fed[g] += milli;
+        }
+    }
+    /// What lies in a port: (good, whole crates).
+    pub(crate) fn dock_has(&self, port: &str) -> Vec<(String, i64)> {
+        let Some(p) = self.port(port) else {
+            return Vec::new();
+        };
+        let stock = self.goods.iter().zip(&self.ports[p].stock);
+        stock.map(|(g, s)| (g.clone(), s / U)).collect()
+    }
+    /// Who makes a good and of what: (port, the goods that go into it).
+    pub(crate) fn sources(&self, g: usize) -> Vec<(&str, Vec<&str>)> {
+        (self.ports.iter().filter(|p| p.makes[g]))
+            .map(|p| {
+                let of = p.makers.iter().filter(|m| m.good == g);
+                let of = of.flat_map(|m| m.input.iter().map(|i| self.goods[i.0].as_str()));
+                (p.id.as_str(), of.collect())
+            })
+            .collect()
+    }
+    /// A port begins to ask for a good, or stops.
+    pub(crate) fn wants(&mut self, port: &str, good: &str, on: bool) {
+        if let (Some(p), Some(g)) = (self.port(port), self.good(good)) {
+            self.ports[p].needs[g] = on;
+        }
     }
 
     // ----- prices -----
@@ -758,6 +818,10 @@ impl World {
                 self.fact("lane_robbed", data);
             }
             for (k, h) in came {
+                let l = &self.lanes;
+                let data = json!({"boat": l.boats[k].name, "good": l.goods[h.good],
+                    "units": h.n, "from": l.ports[h.from].id, "to": l.ports[h.to].id});
+                self.fact("lane_landed", data);
                 self.lanes_feed(k, h);
             }
             let p = self.lanes.now.rem_euclid(5) as usize;

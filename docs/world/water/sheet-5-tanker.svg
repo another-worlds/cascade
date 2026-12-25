@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1900 1330" font-family="'Segoe UI', 'Noto Sans', Arial, sans-serif" role="img" aria-label="Лист 5. Место танкера у баков «Ворот»: план шаров, танкер под восемью стрелами, стрела рядом с человеком">
+<defs><pattern id="h" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#f3e3b4"/><rect width="5" height="10" fill="#b98a1a"/></pattern><marker id="road" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#6b6255"/></marker></defs><rect width="1900" height="1330" fill="#f6f4ef"/>
+<text x="28.0" y="36.0" font-size="24" fill="#1b2733" font-weight="700">Лист 5. Место танкера у баков «Ворот»</text>
+<text x="28.0" y="57.0" font-size="14" fill="#5b6b7a">Самое узкое место всего мира: через два причала проходит вся вода, которую пьют корабли. Шары стоят по плану станции, причалы у бортов поставлены на глаз [догадка].</text>
+<rect x="62.4" y="176.8" width="932.8" height="614.8" fill="#ece8df" stroke="#1b2733" stroke-width="1.6"/>
+<path d="M62.4 145.0L62.4 823.4" fill="none" stroke="#b5362b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M995.2 145.0L995.2 823.4" fill="none" stroke="#b5362b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="70.9" y="162.0" font-size="12" fill="#b5362b">пожарная завеса</text>
+<path d="M20.0 208.6L910.4 208.6" fill="none" stroke="#2f7fb8" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" opacity="0.7"/>
+<path d="M20.0 759.8L910.4 759.8" fill="none" stroke="#2f7fb8" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" opacity="0.7"/>
+<path d="M232.0 293.4L232.0 208.6" fill="none" stroke="#2f7fb8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.5"/>
+<path d="M316.8 632.6L316.8 759.8" fill="none" stroke="#2f7fb8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.5"/>
+<path d="M401.6 441.8L401.6 208.6" fill="none" stroke="#2f7fb8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.5"/>
+<path d="M444.0 717.4L444.0 759.8" fill="none" stroke="#2f7fb8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.5"/>
+<path d="M550.0 229.8L550.0 208.6" fill="none" stroke="#2f7fb8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.5"/>
+<path d="M592.4 569.0L592.4 759.8" fill="none" stroke="#2f7fb8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.5"/>
+<path d="M677.2 378.2L677.2 208.6" fill="none" stroke="#2f7fb8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.5"/>
+<path d="M740.8 696.2L740.8 759.8" fill="none" stroke="#2f7fb8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.5"/>
+<path d="M825.6 251.0L825.6 208.6" fill="none" stroke="#2f7fb8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.5"/>
+<path d="M825.6 505.4L825.6 759.8" fill="none" stroke="#2f7fb8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.5"/>
+<path d="M274.4 781.0L274.4 759.8" fill="none" stroke="#2f7fb8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.5"/>
+<path d="M486.4 335.8L486.4 208.6" fill="none" stroke="#2f7fb8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.5"/>
+<circle cx="232.0" cy="293.4" r="19.1" fill="#d6e8f2" stroke="#1b2733" stroke-width="1.5"/>
+<circle cx="232.0" cy="293.4" r="8.1" fill="#2f7fb8" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<circle cx="316.8" cy="632.6" r="12.7" fill="#d6e8f2" stroke="#1b2733" stroke-width="1.5"/>
+<circle cx="316.8" cy="632.6" r="8.1" fill="#2f7fb8" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<circle cx="401.6" cy="441.8" r="23.3" fill="#d6e8f2" stroke="#1b2733" stroke-width="1.5"/>
+<circle cx="401.6" cy="441.8" r="8.1" fill="#2f7fb8" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<circle cx="444.0" cy="717.4" r="10.6" fill="#d6e8f2" stroke="#1b2733" stroke-width="1.5"/>
+<circle cx="444.0" cy="717.4" r="8.1" fill="#2f7fb8" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<circle cx="550.0" cy="229.8" r="14.8" fill="#d6e8f2" stroke="#1b2733" stroke-width="1.5"/>
+<circle cx="550.0" cy="229.8" r="8.1" fill="#2f7fb8" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<circle cx="592.4" cy="569.0" r="21.2" fill="#d6e8f2" stroke="#1b2733" stroke-width="1.5"/>
+<circle cx="592.4" cy="569.0" r="8.1" fill="#2f7fb8" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<circle cx="677.2" cy="378.2" r="10.6" fill="#d6e8f2" stroke="#1b2733" stroke-width="1.5"/>
+<circle cx="677.2" cy="378.2" r="8.1" fill="#2f7fb8" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<circle cx="740.8" cy="696.2" r="17.0" fill="#d6e8f2" stroke="#1b2733" stroke-width="1.5"/>
+<circle cx="740.8" cy="696.2" r="8.1" fill="#2f7fb8" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<circle cx="825.6" cy="251.0" r="21.2" fill="#d6e8f2" stroke="#1b2733" stroke-width="1.5"/>
+<circle cx="825.6" cy="251.0" r="8.1" fill="#2f7fb8" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<circle cx="825.6" cy="505.4" r="12.7" fill="#d6e8f2" stroke="#1b2733" stroke-width="1.5"/>
+<circle cx="825.6" cy="505.4" r="8.1" fill="#2f7fb8" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<circle cx="274.4" cy="781.0" r="10.6" fill="#d6e8f2" stroke="#1b2733" stroke-width="1.5"/>
+<circle cx="274.4" cy="781.0" r="8.1" fill="#2f7fb8" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<circle cx="486.4" cy="335.8" r="10.6" fill="#d6e8f2" stroke="#1b2733" stroke-width="1.5"/>
+<circle cx="486.4" cy="335.8" r="8.1" fill="#2f7fb8" stroke="none" stroke-width="1.5" opacity="0.85"/>
+<path d="M295.6 141.0L395.2 141.0L405.8 145.0L395.2 149.0L295.6 149.0Z" fill="#2f7fb8" stroke="#1b2733" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="339.7" y="115.0" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="350.7" y="130.0" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">Ж1</text>
+<path d="M613.6 819.4L713.2 819.4L723.8 823.4L713.2 827.4L613.6 827.4Z" fill="#2f7fb8" stroke="#1b2733" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="657.7" y="833.4" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="668.7" y="848.4" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">Ж2</text>
+<text x="528.8" y="480.0" font-size="14" fill="#1b2733"></text>
+<text x="28.0" y="880.6" font-size="14" fill="#5b6b7a">Борт станции, 4,4 км. Синяя точка: шар в 76 м, трое суток запаса на двенадцать таких. Круг вокруг: шар по плану, вместе на месяц.</text>
+<text x="-5.4" y="766.2" font-size="14" fill="#1b2733"></text>
+<text x="851.0" y="195.9" font-size="12" fill="#2f7fb8" text-anchor="end">к гигантам и городу ←</text>
+<text x="28.0" y="926.0" font-size="18" fill="#1b2733" font-weight="700">Танкер у места: 520 м, восемь стрел</text>
+<text x="28.0" y="945.0" font-size="14" fill="#5b6b7a">Чтобы увезти 274 тыс. т, корпусу такой длины хватает 29 м в поперечнике: это игла.</text>
+<path d="M40.0 992.0L146.8 984.3L894.4 984.3L965.6 1010.0L894.4 1035.7L146.8 1035.7L40.0 1028.0Z" fill="#dfe9ef" stroke="#1b2733" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M146.8 984.3L146.8 1035.7" fill="none" stroke="#5b6b7a" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M253.6 984.3L253.6 1035.7" fill="none" stroke="#5b6b7a" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M360.4 984.3L360.4 1035.7" fill="none" stroke="#5b6b7a" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M467.2 984.3L467.2 1035.7" fill="none" stroke="#5b6b7a" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M574.0 984.3L574.0 1035.7" fill="none" stroke="#5b6b7a" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M680.8 984.3L680.8 1035.7" fill="none" stroke="#5b6b7a" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M787.6 984.3L787.6 1035.7" fill="none" stroke="#5b6b7a" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="155.7" y="1012.6" width="729.8" height="21.8" fill="#2f7fb8" stroke="none" stroke-width="1" opacity="0.55"/>
+<text x="82.7" y="1015.0" font-size="12" fill="#1b2733" text-anchor="middle">ход</text>
+<rect x="26.0" y="1081.7" width="961.2" height="16.0" fill="#59636d" stroke="none" stroke-width="1"/>
+<text x="44.0" y="1115.7" font-size="12" fill="#5b6b7a">борт станции</text>
+<path d="M200.2 1081.7L188.2 1057.7L200.2 1035.7" fill="none" stroke="#e0a33a" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="180.2" y="1073.7" width="40.0" height="8.0" fill="url(#h)" stroke="none" stroke-width="1"/>
+<circle cx="226.2" cy="1089.65049214637" r="4" fill="#ffd76a" stroke="#1b2733"/>
+<path d="M289.2 1081.7L277.2 1057.7L289.2 1035.7" fill="none" stroke="#e0a33a" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="269.2" y="1073.7" width="40.0" height="8.0" fill="url(#h)" stroke="none" stroke-width="1"/>
+<circle cx="315.20000000000005" cy="1089.65049214637" r="4" fill="#ffd76a" stroke="#1b2733"/>
+<path d="M378.2 1081.7L366.2 1057.7L378.2 1035.7" fill="none" stroke="#e0a33a" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="358.2" y="1073.7" width="40.0" height="8.0" fill="url(#h)" stroke="none" stroke-width="1"/>
+<circle cx="404.2" cy="1089.65049214637" r="4" fill="#ffd76a" stroke="#1b2733"/>
+<path d="M467.2 1081.7L455.2 1057.7L467.2 1035.7" fill="none" stroke="#e0a33a" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="447.2" y="1073.7" width="40.0" height="8.0" fill="url(#h)" stroke="none" stroke-width="1"/>
+<circle cx="493.2" cy="1089.65049214637" r="4" fill="#ffd76a" stroke="#1b2733"/>
+<path d="M556.2 1081.7L544.2 1057.7L556.2 1035.7" fill="none" stroke="#e0a33a" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="536.2" y="1073.7" width="40.0" height="8.0" fill="url(#h)" stroke="none" stroke-width="1"/>
+<circle cx="582.2" cy="1089.65049214637" r="4" fill="#ffd76a" stroke="#1b2733"/>
+<path d="M645.2 1081.7L633.2 1057.7L645.2 1035.7" fill="none" stroke="#e0a33a" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="625.2" y="1073.7" width="40.0" height="8.0" fill="url(#h)" stroke="none" stroke-width="1"/>
+<circle cx="671.2" cy="1089.65049214637" r="4" fill="#b5362b" stroke="#1b2733"/>
+<path d="M734.2 1081.7L722.2 1057.7L734.2 1035.7" fill="none" stroke="#e0a33a" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="714.2" y="1073.7" width="40.0" height="8.0" fill="url(#h)" stroke="none" stroke-width="1"/>
+<circle cx="760.2" cy="1089.65049214637" r="4" fill="#ffd76a" stroke="#1b2733"/>
+<path d="M823.2 1081.7L811.2 1057.7L823.2 1035.7" fill="none" stroke="#e0a33a" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="803.2" y="1073.7" width="40.0" height="8.0" fill="url(#h)" stroke="none" stroke-width="1"/>
+<circle cx="849.2" cy="1089.65049214637" r="4" fill="#ffd76a" stroke="#1b2733"/>
+<rect x="506.4" y="1057.7" width="26.0" height="24.0" fill="#fff" stroke="#1b2733" stroke-width="1.6"/>
+<rect x="508.4" y="1111.7" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="519.4" y="1126.7" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">1</text>
+<rect x="189.2" y="1111.7" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="200.2" y="1126.7" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">2</text>
+<rect x="634.2" y="1111.7" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="645.2" y="1126.7" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">3</text>
+<rect x="927.9" y="1055.7" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="938.9" y="1070.7" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">4</text>
+<rect x="34.0" y="1055.7" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
+<text x="45.0" y="1070.7" font-size="13" fill="#1b2733" font-weight="700" text-anchor="middle">5</text>
+<text x="28.0" y="1166.0" font-size="18" fill="#1b2733" font-weight="700">Одна стрела рядом с человеком</text>
+<path d="M60.0 1300.0L960.0 1300.0" fill="none" stroke="#1b2733" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="100.0" y="1204.0" width="27.0" height="96.0" fill="#e0a33a" stroke="#1b2733" stroke-width="1"/>
+<path d="M114.0 1210.0L310.0 1192.0L480.0 1252.0" fill="none" stroke="#1b2733" stroke-width="25.599999999999998" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M114.0 1210.0L310.0 1192.0L480.0 1252.0" fill="none" stroke="#e0a33a" stroke-width="21.599999999999998" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M172.8 1193.6L172.8 1215.6" fill="none" stroke="#2f7fb8" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M196.3 1191.4L196.3 1213.4" fill="none" stroke="#2f7fb8" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="465.0" y="1241.5" width="30.0" height="28.5" fill="#59636d" stroke="#1b2733" stroke-width="1"/>
+<rect x="496.0" y="1222.0" width="12.0" height="72.0" fill="#dfe9ef" stroke="#1b2733" stroke-width="1"/>
+<text x="516.0" y="1234.0" font-size="13" fill="#1b2733">горловина танкера</text>
+<circle cx="620" cy="1250.5" r="5" fill="#1b2733"/>
+<path d="M620.0 1255.0L620.0 1276.0L614.0 1300.0" fill="none" stroke="#1b2733" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M620.0 1276.0L627.0 1300.0" fill="none" stroke="#1b2733" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M620.0 1261.0L642.0 1264.0" fill="none" stroke="#1b2733" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="644.0" y="1259.5" width="10.0" height="40.5" fill="#fff" stroke="#1b2733" stroke-width="1"/>
+<circle cx="649" cy="1258" r="7" fill="#b5362b"/>
+<text x="664.0" y="1267.0" font-size="13" fill="#1b2733">человек с кнопкой: шов отстрелит стрелы за секунду</text>
+<text x="120.0" y="1243.0" font-size="13" fill="#2f7fb8">проход 60 см, двойной синий пояс</text>
+<text x="1010.0" y="108.0" font-size="18" fill="#1b2733" font-weight="700">Что это в сравнении</text>
+<text x="1010.0" y="132.0" font-size="14" fill="#1b2733" font-weight="700">Поток</text>
+<text x="1100.0" y="132.0" font-size="14" fill="#5b6b7a">18 т воды в секунду: четыре водовоза. В стреле 8 м/с</text>
+<text x="1010.0" y="154.0" font-size="14" fill="#1b2733" font-weight="700">Танкер</text>
+<text x="1100.0" y="154.0" font-size="14" fill="#5b6b7a">274 000 т, это 221 суток работы «Ледника» и три с половиной гиганта</text>
+<text x="1010.0" y="176.0" font-size="14" fill="#1b2733" font-weight="700">Стоянка</text>
+<text x="1100.0" y="176.0" font-size="14" fill="#5b6b7a">4,2 ч под стрелами, 3,3 танкера в сутки, места заняты на 36 %</text>
+<text x="1010.0" y="198.0" font-size="14" fill="#1b2733" font-weight="700">Отдача</text>
+<text x="1100.0" y="198.0" font-size="14" fill="#5b6b7a">вода отталкивает корабль с силой 15 т: держат захваты, а не канаты</text>
+<text x="1010.0" y="220.0" font-size="14" fill="#1b2733" font-weight="700">Касание</text>
+<text x="1100.0" y="220.0" font-size="14" fill="#5b6b7a">10 см/с, а гасить 1,7 МДж: 334 тыс. т не останавливаются руками</text>
+<text x="1010.0" y="254.0" font-size="18" fill="#1b2733" font-weight="700">Кто здесь работает</text>
+<text x="1010.0" y="278.0" font-size="14" fill="#1b2733" font-weight="700">1 Будка</text>
+<text x="1138.0" y="278.0" font-size="14" fill="#5b6b7a">оператор стрел: ведёт все восемь, видит давление в каждой</text>
+<text x="1010.0" y="300.0" font-size="14" fill="#1b2733" font-weight="700">2 Кнопка</text>
+<text x="1138.0" y="300.0" font-size="14" fill="#5b6b7a">один человек снаружи, рядом со стрелами. Его дело одно: увидеть течь и нажать</text>
+<text x="1010.0" y="322.0" font-size="14" fill="#1b2733" font-weight="700">3 Обходчик</text>
+<text x="1138.0" y="322.0" font-size="14" fill="#5b6b7a">слушает стрелы рукой: дрожит, значит, в ней лёд</text>
+<text x="1010.0" y="344.0" font-size="14" fill="#1b2733" font-weight="700">4 Швартовщики</text>
+<text x="1138.0" y="344.0" font-size="14" fill="#5b6b7a">двое, нос и корма: сводят захваты, снимают последними</text>
+<text x="1010.0" y="366.0" font-size="14" fill="#1b2733" font-weight="700">5 Вахта танкера</text>
+<text x="1138.0" y="366.0" font-size="14" fill="#5b6b7a">следит, чтобы своя вода осталась: на обратную дорогу 2 100 т</text>
+<text x="1010.0" y="388.0" font-size="14" fill="#1b2733" font-weight="700">Шары</text>
+<text x="1138.0" y="388.0" font-size="14" fill="#5b6b7a">дежурный: какой шар наливать, какой отдаёт</text>
+<text x="1010.0" y="410.0" font-size="14" fill="#1b2733" font-weight="700">Всего</text>
+<text x="1138.0" y="410.0" font-size="14" fill="#5b6b7a">шесть на смене, 27 человек на три смены с выходными</text>
+<text x="1010.0" y="444.0" font-size="18" fill="#1b2733" font-weight="700">Метки</text>
+<text x="1010.0" y="468.0" font-size="14" fill="#1b2733" font-weight="700">Ж1, 30 м</text>
+<text x="1138.0" y="468.0" font-size="14" fill="#5b6b7a">пилот танкера читает за 6 км, подходя бортом (лист станции)</text>
+<text x="1010.0" y="490.0" font-size="14" fill="#1b2733" font-weight="700">Ряд огней</text>
+<text x="1138.0" y="490.0" font-size="14" fill="#5b6b7a">на подходе горят все восемь и показывают борт; стрела сцепилась, огонь погас; красный:</text>
+<text x="1138.0" y="508.0" font-size="14" fill="#5b6b7a">эту не открывать</text>
+<text x="1010.0" y="530.0" font-size="14" fill="#1b2733" font-weight="700">Штриховка</text>
+<text x="1138.0" y="530.0" font-size="14" fill="#5b6b7a">след каждой стрелы на борту: здесь не стоят, пока огонь не погас</text>
+<text x="1010.0" y="552.0" font-size="14" fill="#1b2733" font-weight="700">Синий пояс</text>
+<text x="1138.0" y="552.0" font-size="14" fill="#5b6b7a">двойной: питьё. По нему бьют мороз и рука обходчика, краска стёрта с одной стороны</text>
+<text x="1010.0" y="574.0" font-size="14" fill="#1b2733" font-weight="700">Риска на корпусе</text>
+<text x="1138.0" y="574.0" font-size="14" fill="#5b6b7a">«свой запас»: ниже неё не сливать. В модели без этого правила мир встал навсегда</text>
+<text x="1010.0" y="596.0" font-size="14" fill="#1b2733" font-weight="700">Рейка на шаре</text>
+<text x="1138.0" y="596.0" font-size="14" fill="#5b6b7a">деления по часам, а не по тоннам: сколько ещё протянут гиганты</text>
+<text x="1010.0" y="630.0" font-size="18" fill="#1b2733" font-weight="700">Если сломается</text>
+<text x="1010.0" y="654.0" font-size="14" fill="#1b2733" font-weight="700">Стрела</text>
+<text x="1138.0" y="654.0" font-size="14" fill="#5b6b7a">семь отдают за 4,8 ч: не заметит никто</text>
+<text x="1010.0" y="676.0" font-size="14" fill="#1b2733" font-weight="700">Место</text>
+<text x="1138.0" y="676.0" font-size="14" fill="#5b6b7a">второе занято на 71 %: хватает</text>
+<text x="1010.0" y="698.0" font-size="14" fill="#1b2733" font-weight="700">Труба</text>
+<text x="1138.0" y="698.0" font-size="14" fill="#5b6b7a">задвижки закрывают 45 секунд, вытечет до 2 077 т: лёд по всему борту (лист станции)</text>
+<text x="1010.0" y="720.0" font-size="14" fill="#1b2733" font-weight="700">Два танкера</text>
+<text x="1138.0" y="720.0" font-size="14" fill="#5b6b7a">десять суток: вода дорожает в два с половиной раза, не приходят три гиганта</text>
+<text x="1010.0" y="742.0" font-size="14" fill="#1b2733" font-weight="700">Пояс, 3 суток</text>
+<text x="1138.0" y="742.0" font-size="14" fill="#5b6b7a">не приходят два гиганта: запас только-только хватил</text>
+<text x="1010.0" y="764.0" font-size="14" fill="#1b2733" font-weight="700">Пояс, 8 суток</text>
+<text x="1138.0" y="764.0" font-size="14" fill="#5b6b7a">не приходят 45 гигантов, город пьёт по норме три с половиной дня, встают фермы и стапели</text>
+<text x="1010.0" y="798.0" font-size="18" fill="#1b2733" font-weight="700">Чего на листах нет</text>
+<text x="1010.0" y="822.0" font-size="15" fill="#1b2733">Сколько всего танкеров, как они называются и чьи. Где именно стоят оба места. Кто решает, кому наливать</text>
+<text x="1010.0" y="843.0" font-size="15" fill="#1b2733">первому, когда воды мало: гиганту, который платит, или секциям, которые пьют.</text>
+</svg>

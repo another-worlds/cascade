@@ -3,7 +3,7 @@
   "warm_s": 5400,
   "spread_bp": 500,
   "boat": {"crates": 6, "load_s": 40, "unload_s": 40, "rest_s": 25, "wait_s": 15},
-  "rob": {"pct": 20, "safe_s": 1200},
+  "rob": {"pct": 4, "safe_s": 1200},
   "offer": {"crates": 2, "ports": 2, "every_s": 45, "stands_s": 480, "deadline_s": 1800, "load_pay": 20, "base_pay": 20, "danger_pay": 40, "min": 40, "max": 140, "low_pct": 50, "gone_pct": 66},
   "feed": {"crates": 2, "to_pct": 75},
   "goods": ["water", "food", "meds", "metal", "alloy", "parts", "cells", "modules"],
@@ -17,7 +17,7 @@
         {"good": "meds", "per_min": 0.46},
         {"good": "cells", "per_min": 0.6, "in": {"metal": 0.5}}
       ],
-      "uses": {"metal": 0.45, "alloy": 0.18, "parts": 0.4, "modules": 0.12}
+      "uses": {"metal": 0.45, "alloy": 0.05, "parts": 0.4, "modules": 0.12}
     },
     {
       "id": "station", "name": "Главная станция", "short": "Станция",
@@ -25,7 +25,7 @@
       "start": {"parts": 17, "modules": 7, "metal": 12, "alloy": 6, "cells": 6, "food": 13, "water": 13, "meds": 5},
       "makes": [
         {"good": "parts", "per_min": 1.05, "in": {"metal": 1}},
-        {"good": "modules", "per_min": 0.34, "in": {"alloy": 1, "cells": 0.5}}
+        {"good": "modules", "per_min": 0.34, "in": {"alloy": 0.2, "cells": 0.2}}
       ],
       "uses": {"food": 1.2, "water": 0.85, "meds": 0.18, "cells": 0.06}
     },
@@ -41,11 +41,12 @@
     },
     {
       "id": "settlement", "name": "Порт «Купола»", "short": "Купол", "feeds": "settlement",
-      "cap": {"alloy": 20, "meds": 10, "cells": 10, "modules": 8},
-      "start": {"alloy": 11, "meds": 4, "cells": 4, "modules": 3},
+      "cap": {"alloy": 20, "meds": 10, "cells": 10, "modules": 8, "food": 12, "metal": 8, "parts": 8, "water": 12},
+      "start": {"alloy": 6, "meds": 4, "cells": 4, "modules": 3, "food": 6, "metal": 4, "parts": 4},
       "makes": [
-        {"good": "alloy", "per_min": 0.7, "follows": "smelter", "least": 0.4}
+        {"good": "alloy", "per_min": 0, "comes": true}
       ],
+      "fetches": ["food", "metal", "parts"],
       "uses": {"meds": 0.13, "cells": 0.1, "modules": 0.09}
     }
   ],

@@ -71,6 +71,8 @@ are poses in the frame of the vehicle or the place.
 | `…/region/vehicle/able.rs`, `vehicle/manners.rs` | what the machines give a vehicle, the same for everybody (ADR 0108); how vehicles meet without driving through each other (ADR 0110) |
 | `…/region/oust.rs` | a driver put out of his cab (ADR 0109); the page: the door in `region/vehicles.mjs`, the man in `region/calls.mjs` |
 | `…/region/calls.rs`, `data/mvp-calls.json` | the trucks that break down on the road, their drivers, the jobs and who mends them without the player (ADR 0107); the page: `region/calls.mjs`, `region/walker.mjs` (a person on foot whom the core leads) |
+| `…/region/life.rs`, `data/mvp-life.json` | who acts without the player: the crews, the garrison and the raiders at the mine, hungry shifts, the port as the store of the settlement (ADR 0111); the page: `region/crew.mjs` |
+| `…/mvp/chronicle.rs` | what happened, where, from what and to whom; the debugger's screen «Мир» (F8): `src/world-screen.mjs`; printed by `cargo run --release -p cascade-core --example mvp_chronicle -- 26 1 home` |
 | `…/region/arms.rs`, `arms/*.rs`, `data/mvp-arms.json` | weapons as things: cells, heat, the racks and the desks, what is thrown, what the fallen leave (ADR 0082) |
 | `…/region/shops.rs`, `data/mvp-shops.json` | the shops of the city, of the main station and of the ring: shelves out of the port's store, tills, theft, one's own sold; their walls lie over `mvp-places.json` (ADR 0092) |
 | `…/region/gunkit.rs`, `data/mvp-gunkit.json` | the length of a weapon by its parts, folding, a weapon in units and the portable micro-bench (ADR 0091) |

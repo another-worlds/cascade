@@ -1053,6 +1053,8 @@ impl World {
                 // A shot turns every head, and a driver looks round when it is
                 // his own load that somebody takes.
                 let own = d.kind == "theft" && w.kind == "driver" && dist(w.pos, d.at) < 10.0;
+                // Who was put out of his cab looks at whoever did it.
+                let own = own || w.id.starts_with("out:") && dist(w.pos, d.at) < 14.0;
                 if (loud || own)
                     && w.kind != "camera"
                     && let Some((p, _)) = shape

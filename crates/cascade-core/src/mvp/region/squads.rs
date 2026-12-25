@@ -39,6 +39,7 @@ mod raid;
 mod setup;
 
 pub use fire::{Bullet, Event};
+pub(crate) use raid::boxes;
 
 /// The debugger's starts of this part: at the garrison's board; in the
 /// armoured car before the ambush (gunner, driver); after the fight at the

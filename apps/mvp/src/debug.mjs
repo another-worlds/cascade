@@ -602,6 +602,8 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
   // ---------------------------------------------------------------- the moon's district (GAMEPLAY.md)
 
   const DISTRICT = [{id: 'stories', label: 'Истории'}, {id: 'district', label: 'Округ «Купол»'}, {id: 'roads', label: 'Техника и дороги'}];
+  /** Put the body at `at` (the same words as in a part's entry) by one named warp: the screen «Мир» goes so. */
+  let travel = () => null;
   if (region) {
     /**
      * An entry of a part: {id, label, group, scenario?, stage?, pad?, at, after?};
@@ -648,6 +650,22 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
       void r;
       return standAt(at.place, at.x, at.z, at.look, {hint: at.hint ?? 0, pitch: at.pitch});
     };
+    travel = (at, name) => {
+      quiet();
+      region.hands?.empty?.();
+      act({kind: 'debug_warp', name});
+      sync();
+      region.refresh();
+      work.step(0);
+      g.toast = null;
+      const r = goTo(at, null, name);
+      g.warps = JSON.parse(core.state()).warps;
+      g.checks.log.push({t: +g.t.toFixed(2), ev: 'debug-warp', name});
+      g.lastEye = null; g.frameNo = 0; g.rideSpeed = 0; g.ridePrev = 0;
+      game.updateDevices(0, true);
+      last = {id: name, ...r};
+      return last;
+    };
     for (const e of region.jumpList()) {
       add_(e.group ?? 'district', e.id, e.label, () => {
         region.hands?.empty?.(); // what was held goes to the belt or the pack
@@ -691,7 +709,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
   let onPick = null;
 
   return {
-    entries, groups, byId, jump, ui,
+    entries, groups, byId, jump, ui, travel: (at, name) => travel(at, name),
     get last() { return last; },
     set onPick(f) { onPick = f; },
     list: () => entries.map((e) => ({id: e.id, group: e.group, label: e.label, expect: e.expect})),
@@ -710,7 +728,14 @@ function createPanel(groups, entries, pick) {
   Object.assign(title.style, {fontSize: '24px', fontWeight: '700', display: 'flex', justifyContent: 'space-between'});
   const tl = document.createElement('span'); tl.textContent = 'Отладчик · перенос';
   const count = document.createElement('span'); Object.assign(count.style, {color: '#f0b45a', fontWeight: '600'});
-  title.append(tl, count);
+  // The world's own screen (src/world-screen.mjs) opens from here or by F8.
+  const world = document.createElement('button');
+  world.textContent = 'Мир: что происходит (F8)';
+  world.dataset.do = 'world';
+  Object.assign(world.style, {font: `700 20px ${FONT}`, color: '#0a1013', background: '#f0b45a', border: '0', borderRadius: '6px', padding: '6px 16px', cursor: 'pointer'});
+  world.addEventListener('click', () => { world.blur(); onWorld?.(); });
+  let onWorld = null;
+  title.append(tl, world, count);
   const hint = document.createElement('div');
   hint.textContent = '↑ ↓ — строка · ← → — группа · Enter или щелчок — перенести';
   Object.assign(hint.style, {color: '#8fa3ab', margin: '6px 0 14px', fontSize: '20px'});
@@ -773,6 +798,7 @@ function createPanel(groups, entries, pick) {
     get open() { return root.style.display !== 'none'; },
     show(v) { root.style.display = v ? '' : 'none'; if (v) render(); },
     count(n) { count.textContent = `переносов: ${n}`; },
+    set onWorld(f) { onWorld = f; },
     /** Keys while the menu is open; true when used. */
     key(code) {
       const n = eEls.length;

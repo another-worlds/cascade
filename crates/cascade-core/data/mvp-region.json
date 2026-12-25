@@ -22,9 +22,9 @@
   "nodes": [
     {"id": "settlement", "place": "settlement", "name": "Посёлок «Купол»", "short": "Купол", "kind": "settlement", "org": "kupol", "people": 240, "pos": [0, 0], "gate": [0, 760],
       "text": "Посёлок под куполом: жильё, работа, ремонт. Воду и еду привозят.",
-      "cap": {"water": 18, "food": 30, "parts": 16, "modules": 8, "meds": 8, "metal": 8, "cells": 8},
+      "cap": {"water": 18, "food": 30, "parts": 16, "modules": 8, "meds": 8, "metal": 8, "cells": 8, "alloy": 8},
       "start": {"water": 2.5, "food": 14, "parts": 6, "modules": 2.5, "meds": 4, "metal": 3, "cells": 3},
-      "uses": {"water": 0.16, "food": 0.26, "parts": 0.08, "modules": 0.03, "meds": 0.02, "cells": 0.03, "metal": 0.03}, "recipes": []},
+      "ships": {"alloy": 0.12}, "uses": {"water": 0.16, "food": 0.26, "parts": 0.08, "modules": 0.03, "meds": 0.02, "cells": 0.03, "metal": 0.03}, "recipes": []},
     {"id": "hub", "place": "hub", "name": "РЦ «Перевал»", "short": "Перевал", "kind": "hub", "org": "pereval", "people": 60, "pos": [2500, 1950], "yaw": -45, "gate": [2415, 2035], "flat": 210,
       "text": "Распределительный центр округа: склад всех товаров, погрузка, сортировка.",
       "cap": {"ice": 16, "ore_fe": 24, "ore_ti": 18, "ore_cu": 18, "ore_li": 16, "crystal": 10, "water": 40, "food": 40, "metal": 30, "alloy": 18, "parts": 30, "cells": 20, "modules": 16, "ammo": 16, "meds": 14},
@@ -32,8 +32,8 @@
       "uses": {"water": 0.03, "food": 0.04}, "recipes": []},
     {"id": "icework", "place": "icework", "name": "Водозавод «Ледник»", "short": "Ледник", "kind": "plant", "org": "pereval", "people": 18, "pos": [4900, 500], "yaw": -60, "gate": [4839, 535], "flat": 170,
       "text": "Карьер льда и водозавод. Лёд режут рядом, воду увозят водовозы.",
-      "cap": {"ice": 40, "water": 24, "food": 8, "parts": 8},
-      "start": {"ice": 40, "water": 16, "food": 4, "parts": 3},
+      "cap": {"ice": 40, "water": 96, "food": 8, "parts": 8},
+      "start": {"ice": 40, "water": 30, "food": 4, "parts": 3},
       "uses": {"food": 0.03, "parts": 0.02},
       "recipes": [
         {"id": "dig_ice", "name": "Карьер", "in": {}, "out": {"ice": 1}, "per_min": 2},
@@ -45,7 +45,7 @@
       "uses": {"food": 0.03, "water": 0.03},
       "recipes": [
         {"id": "smelt_fe", "name": "Печь 1", "in": {"ore_fe": 3, "water": 0.3}, "out": {"metal": 2}, "per_min": 0.36},
-        {"id": "smelt_ti", "name": "Печь 2", "in": {"ore_ti": 2, "water": 0.2}, "out": {"alloy": 1}, "per_min": 0.12}]},
+        {"id": "smelt_ti", "name": "Печь 2", "in": {"ore_ti": 2, "water": 0.2}, "out": {"alloy": 1}, "per_min": 0.24}]},
     {"id": "works", "place": "works", "name": "Мехцех «Север»", "short": "Мехцех", "kind": "works", "org": "pereval", "people": 30, "pos": [2150, 4050], "yaw": -135, "gate": [2101, 4001], "flat": 170,
       "text": "Станки, большой верстак и стенд. Детали, модули, батареи, заряды.",
       "cap": {"metal": 24, "alloy": 14, "ore_cu": 14, "ore_li": 16, "crystal": 6, "parts": 24, "cells": 16, "modules": 14, "ammo": 16, "water": 8, "food": 8},
@@ -58,8 +58,8 @@
         {"id": "ammo", "name": "Зарядный участок", "in": {"metal": 1, "cells": 1}, "out": {"ammo": 2}, "per_min": 0.07}]},
     {"id": "farm", "place": "farm", "name": "Оранжереи", "short": "Оранжереи", "kind": "plant", "org": "kupol", "people": 20, "pos": [-2250, 1250], "yaw": 90, "gate": [-2180, 1250], "flat": 170,
       "text": "Теплицы под стеклом. Из воды и света делают еду для округа.",
-      "cap": {"water": 16, "food": 30, "parts": 6, "meds": 8},
-      "start": {"water": 5, "food": 15, "parts": 3, "meds": 3},
+      "cap": {"water": 48, "food": 30, "parts": 6, "meds": 8},
+      "start": {"water": 14, "food": 15, "parts": 3, "meds": 3},
       "uses": {"parts": 0.02},
       "recipes": [
         {"id": "grow", "name": "Теплицы", "in": {"water": 2}, "out": {"food": 3}, "per_min": 0.28},

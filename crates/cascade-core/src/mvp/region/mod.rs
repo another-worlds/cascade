@@ -41,6 +41,7 @@ pub mod gunkit;
 pub mod helper;
 pub mod labour;
 pub mod law;
+pub mod life;
 pub mod locks;
 pub mod machines;
 pub mod net;
@@ -89,6 +90,7 @@ pub struct Region {
     pub helper: helper::Helper,
     pub aid: aid::Aid,
     pub calls: calls::Calls,
+    pub life: life::Life,
     pub oust: oust::Oust,
     pub cabin: cabin::Cabin,
     pub squads: squads::Squads,
@@ -147,6 +149,7 @@ impl Region {
         r.helper = helper::Helper::load();
         r.aid = aid::Aid::load();
         r.calls = calls::Calls::load();
+        r.life = life::Life::new();
         r.cabin = cabin::Cabin::load();
         r.squads = squads::Squads::new(seed, &r);
         r.labour = labour::Labour::new(seed, &r, places);
@@ -217,6 +220,7 @@ impl World {
         self.helper_tick(dt);
         self.aid_tick(dt);
         self.calls_tick(dt);
+        self.life_tick(dt);
         self.oust_tick(dt);
         self.story_tick(dt);
     }
@@ -319,6 +323,7 @@ impl World {
             "helper": self.helper_json(),
             "aid": self.aid_json(),
             "calls": self.calls_json(),
+            "life": self.life_json(),
             "cabin": self.cabin_json(),
             "law": self.law_json(),
             "watch": self.watch_json(),

@@ -522,7 +522,7 @@ impl World {
     }
 
     /// The first node that is bad (or missing).
-    fn pump_bad(&self) -> Option<usize> {
+    pub(crate) fn pump_bad(&self) -> Option<usize> {
         (0..3).find(|i| self.pump_in(*i).is_none_or(|n| n.1))
     }
 
@@ -580,6 +580,74 @@ impl World {
             (p.frame.to_system(l), -std::f64::consts::FRAC_PI_2)
         });
         TLoc::World { pos, yaw }
+    }
+
+    /// The shift's own fitter has the pump in hand (life.rs): the job is off
+    /// the board.
+    pub(crate) fn pump_job_closed(&mut self) {
+        let p = &mut self.region.shift.pump;
+        if p.job == "open" {
+            p.job = String::new();
+        }
+    }
+
+    /// One move of the fitter, the same moves as the player's: mains off, the
+    /// lid, the bad node out, a sound one in, the lid, mains on, the lever.
+    pub(crate) fn pump_crew_step(&mut self, life_k: f64) {
+        let d = self.region.shift.d.pump.clone();
+        let Some(i) = self.pump_bad() else {
+            let life = self.pump_life(self.region.shift.pump.breaks) * life_k.max(1.0);
+            let p = &mut self.region.shift.pump;
+            p.main = true;
+            p.valve = true;
+            p.bypass = false;
+            p.trip = false;
+            // Mended as it should be, whoever pulls the lever: the operator
+            // may be quicker (`pump_care`).
+            p.work = 0.0;
+            p.life = life;
+            if let Some(h) = p.hatches.iter_mut().find(|h| h.open) {
+                *h = Hatch::default();
+                self.fact("pump_crew", json!({"place": d.place, "life": life.round()}));
+            } else if p.press > 2.0 && !p.lever {
+                p.lever = true;
+            }
+            return;
+        };
+        let p = &mut self.region.shift.pump;
+        if !p.hatches[i].open {
+            p.main = false;
+            p.valve = false;
+            p.lever = false;
+            if p.press < 0.2 {
+                p.hatches[i].bolts = [true; 4];
+                p.hatches[i].open = true;
+                self.fact(
+                    "pump_lid",
+                    json!({"node": d.nodes[i].id, "open": true, "by": "crew"}),
+                );
+            }
+            return;
+        }
+        if let Some((t, _)) = self.pump_in(i) {
+            self.thing_gone(&t.id, "в ремонт");
+            return;
+        }
+        // The sound one off the shelf; without one `pump_care` brings it.
+        let at = self.spot(&d.place, &d.shelf).map(|s| s.1);
+        let spare = (self.region.person.things.iter())
+            .find(|x| {
+                self.pump_kind(x) == Some((i, false))
+                    && matches!((&x.loc, at), (TLoc::World { pos, .. }, Some(s)) if dist(s, *pos) < 60.0)
+            })
+            .map(|x| x.id.clone());
+        if let Some(id) = spare {
+            let to = TLoc::Spot {
+                place: d.place.clone(),
+                id: d.nodes[i].hatch.clone(),
+            };
+            self.thing_move(&id, to);
+        }
     }
 
     /// Tell the network whether the line «Насос и очистка» has its machine.
@@ -706,7 +774,7 @@ impl World {
         self.pump_tell(true);
         self.fact(
             "pump_runs",
-            json!({"place": d.place, "power": self.pump_rate()}),
+            json!({"place": d.place, "power": self.pump_rate(), "crew": self.region.life.pump_crew}),
         );
         for k in ["pump_found", "pump_fixed", "pump_runs"] {
             self.story_done(k);
@@ -722,7 +790,9 @@ impl World {
         } else {
             "Пошла вода. Стрелки в зелёном, бак наливается. Спасибо."
         };
-        self.message("Инга Соль, оператор", text, "water");
+        if !self.region.life.pump_crew {
+            self.message("Инга Соль, оператор", text, "water");
+        }
     }
 
     /// Wear comes only from work done (ADR 0049): after its life something

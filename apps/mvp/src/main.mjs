@@ -16,6 +16,7 @@ import {createAutopilot} from './game/autopilot.mjs';
 import {createVisor, createWristband, createMenu} from './devices.mjs';
 import {createWork} from './work/index.mjs';
 import {createDebug} from './debug.mjs';
+import {createWorldScreen} from './world-screen.mjs';
 import {createHints} from './hints.mjs';
 import {createNav} from './nav.mjs';
 import {createSound} from './sound.mjs';
@@ -145,6 +146,9 @@ view.setFov(settings.fov);
 // ---- the debugger (ADR 0038): only behind ?debug; ?jump=<id> (or the older ?start=)
 const jumps = createDebug({core, game, view, work, devices, autopilot, home, region, tram});
 const debug = DEBUG ? jumps : null;
+/** The debugger's screen «Мир»: how the world lives without the player. */
+const world = debug && region ? createWorldScreen({core, region, places, travel: debug.travel, leave: () => { showMenu(false); take(); }}) : null;
+if (world) debug.ui.onWorld = () => world.show(true);
 function showMenu(v) {
   if (v && start.open) return;
   menu.show(v);
@@ -221,6 +225,8 @@ function wheel(d) {
 }
 addEventListener('keydown', (e) => {
   if (!ready) return;
+  if (world && e.code === 'F8') { e.preventDefault(); if (locked) document.exitPointerLock?.(); world.show(!world.open); return; }
+  if (world?.open && world.key(e.code)) { e.preventDefault(); return; }
   if (!locked) {
     if (start.open ? start.key(e.code) : debug?.ui.open && debug.ui.key(e.code)) e.preventDefault();
     return;
@@ -461,6 +467,8 @@ window.__mvp = {
     click(id) { showMenu(true); menuInfo(); const el = debug.ui.select(id); if (!el) return null; el.click(); return debug.last; },
     key: (code) => debug.ui.key(code),
   },
+  /** The debugger's screen «Мир». */
+  world,
 };
 window.__mvpReady = true;
 

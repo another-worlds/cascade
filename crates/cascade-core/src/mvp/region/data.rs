@@ -68,6 +68,8 @@ pub struct NodeDef {
     pub start: BTreeMap<String, f64>,
     /// Units a minute that the people use.
     pub uses: BTreeMap<String, f64>,
+    /// Units a minute that leave the district through its port.
+    pub ships: BTreeMap<String, f64>,
     pub recipes: Vec<RecipeDef>,
 }
 

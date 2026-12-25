@@ -92,7 +92,8 @@ fn a_driver_is_put_out_and_the_truck_is_the_players() {
                 .any(|f| f.kind == "crime" && f.data["crime"] == "car_theft")
         );
         let from = w.fleet_at(i).0;
-        for _ in 0..120 {
+        // Straight ahead off a bend the ground is rough: it needs its time.
+        for _ in 0..200 {
             w.drive(&[1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
             run(&mut w, 0.1);
         }

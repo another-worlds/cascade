@@ -1,0 +1,18 @@
+{
+  "about": "What the world does by itself, without the player (region/life.rs): who mends a machine, who takes the mine back, what a dry line breaks, how the port and the district are one store. Seconds, metres, whole crates. The agent's numbers, Alex has not looked; the measurements are in docs/world/game.md.",
+  "pump": {"first_s": 4200, "wait_s": 600, "taken_s": 3000, "step_s": 32, "good": "parts", "units": 1, "near": 60, "life_k": 5},
+  "faults": [
+    {"node": "smelter", "line": "smelt_fe", "good": "water", "after_s": 90, "pct": 70, "part": true, "fix_s": 1200, "late_s": 3600,
+      "broke": "печь остыла без воды, футеровка треснула", "wait": "для печи нет деталей ни в одном цехе", "fixed": "футеровку переложили, печь греется"},
+    {"node": "smelter", "line": "smelt_ti", "good": "water", "after_s": 240, "pct": 50, "part": true, "fix_s": 1500, "late_s": 3600,
+      "broke": "печь остыла без воды, индуктор прогорел", "wait": "для печи нет деталей ни в одном цехе", "fixed": "индуктор поставили, печь греется"},
+    {"node": "farm", "line": "grow", "good": "water", "after_s": 1200, "pct": 100, "part": false, "fix_s": 1500, "late_s": 1500,
+      "broke": "без воды всходы засохли", "wait": "ждут воды, чтобы сеять", "fixed": "посеяли заново, зелень пошла"}
+  ],
+  "parts_from": ["works", "hub", "settlement", "outpost", "farm"],
+  "hungry": {"after_s": 900, "k": 0.65},
+  "mine": {"place": "outpost", "node": "outpost", "from": "garrison", "first_s": 10800, "again_s": 4500, "back_s": 9000, "min_ammo": 5, "ammo": 4, "way_s": 280, "fight_s": 150, "far": 1600, "win_pct": 70, "loot": ["food", "water", "parts"]},
+  "raids": {"needs": ["water", "food", "ammo", "meds"], "empty_k": 0.8, "full_k": 4.0, "low": 0.3, "rich": 600, "sell_s": 2700, "fence": "hub"},
+  "fights": {"ammo": 0.25},
+  "port": {"node": "settlement", "port": "settlement", "out": ["alloy"], "fetch_pct": 30, "every_s": 20, "water_dry_s": 3600, "water_ok_pct": 60}
+}

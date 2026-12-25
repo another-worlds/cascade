@@ -422,6 +422,7 @@ fn a_player_who_leaves_the_convoy_does_not_hang_the_story() {
 #[test]
 fn the_crates_of_our_own_trucks_are_somebodys() {
     let mut w = World::new(SEED);
+    w.region.life.off = true;
     w.region.squads.raid_next = 1e9;
     stand(&mut w, [0.0, 760.0], 0.0);
     tick(&mut w, 0.05);

@@ -92,6 +92,28 @@ impl World {
         Ok(json!({"warps": self.warps, "to": to}))
     }
 
+    /// `debug_run {s}`: the world lives `s` seconds (at most half an hour)
+    /// while the body stands where it is: nobody thirsts or falls meanwhile.
+    pub(crate) fn a_debug_run(&mut self, a: &Value) -> Res<Value> {
+        let s = a["s"].as_f64().ok_or("нет s")?.clamp(0.0, 1_800.0);
+        let (ship, qt) = (self.ship.clone(), self.qt.clone());
+        let (water, air) = (self.region.person.water, self.region.person.air_s);
+        let health = self.fight.fighter.health;
+        let idle = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+        for _ in 0..(s * 4.0).round() as usize {
+            self.step(&idle, 0.25);
+            let p = &mut self.region.person;
+            (p.water, p.air_s) = (water, air);
+            self.fight.fighter.health = health;
+        }
+        if ship.mode != Mode::Landed {
+            (self.ship, self.qt) = (ship, qt);
+        }
+        self.warps += 1;
+        self.fact("debug_run", json!({"warp": self.warps, "s": s}));
+        Ok(json!({"warps": self.warps, "t": self.t}))
+    }
+
     /// `debug_setup`: a stage ready to play.
     pub(crate) fn a_debug_setup(&mut self, a: &Value) -> Res<Value> {
         let sc = a["scenario"].as_str().ok_or("нет scenario")?.to_string();

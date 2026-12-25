@@ -721,6 +721,37 @@ impl World {
         }
     }
 
+    /// The garrison has taken a mine back without the player (life.rs).
+    pub(crate) fn fight_free(&mut self, i: usize) {
+        let now = self.t;
+        for n in &mut self.fight.outposts[i].npcs {
+            n.state = "down".into();
+            n.health = 0;
+            n.down_t = now;
+        }
+        self.check_cleared(i);
+    }
+
+    /// Raiders hold it again: fresh men at their posts, and work on the board.
+    pub(crate) fn fight_falls(&mut self, i: usize) {
+        let place = self.fight.outposts[i].place.clone();
+        let Some(npcs) = (self.places.get(&place)).map(|p| p.npcs.iter().map(fresh_npc).collect())
+        else {
+            return;
+        };
+        let o = &mut self.fight.outposts[i];
+        o.npcs = npcs;
+        o.cleared = false;
+        o.cleared_t = None;
+        o.alarm = false;
+        o.bolts.clear();
+        for m in self.fight.missions.iter_mut().filter(|m| m.target == place) {
+            m.status = "open".into();
+            m.accepted_at = None;
+        }
+        self.fact("outpost_taken", json!({"place": place}));
+    }
+
     /// The fight for one frame of `dt` seconds.
     pub(crate) fn fight_tick(&mut self, dt: f64) {
         let now = self.t;

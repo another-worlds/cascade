@@ -68,7 +68,7 @@ pub struct Raid {
 }
 
 /// «1 ящик», «3 ящика», «6 ящиков».
-pub(super) fn boxes(n: i64) -> String {
+pub(crate) fn boxes(n: i64) -> String {
     let (a, b) = (n % 10, n % 100);
     let w = if a == 1 && b != 11 {
         "ящик"
@@ -112,6 +112,16 @@ impl World {
                 units: t.units,
             })
             .collect()
+    }
+
+    /// A raid for the chronicle: the place, who waits for the load, the good
+    /// and how many crates.
+    pub(crate) fn raid_seen(&self, id: u64) -> Option<(String, String, String, i64)> {
+        let list = &self.region.squads.raids;
+        let r = list.iter().find(|r| u64::from(r.id) == id)?;
+        let load = &self.region.fleet.cars[r.truck].load;
+        let good = load.iter().flatten().next().cloned().unwrap_or_default();
+        Some((r.site.name.clone(), r.to.clone(), good, r.had))
     }
 
     /// Metres that a truck still has to a place on its road; `None`: it
@@ -217,7 +227,7 @@ impl World {
             return;
         }
         let every = self.region.squads.cfg.raids.every_s;
-        self.region.squads.raid_next = t + self.squad_between(every);
+        self.region.squads.raid_next = t + self.squad_between(every) * self.life_raid_k();
         self.raid_begin();
     }
 
@@ -234,10 +244,44 @@ impl World {
             .map(|x| x.1.clone())
     }
 
+    /// The rested place that the load they want most comes to now: what they
+    /// lack, and what is dear.
+    fn raid_wanted(&self) -> Option<SiteDef> {
+        let s = &self.region.squads;
+        let net = &self.region.net;
+        let prey = self.raid_prey();
+        (s.sites.iter().map(|x| &x.def))
+            .filter(|d| s.cfg.raids.roads.contains(&d.id))
+            .filter(|d| s.site_rest.get(&d.id).is_none_or(|v| *v <= self.t))
+            .filter_map(|d| {
+                let worth = (prey.iter())
+                    .filter(|p| p.road == d.road)
+                    .filter(|p| {
+                        self.raid_ahead(p, d.at)
+                            .is_some_and(|g| (150.0..1300.0).contains(&g))
+                    })
+                    .filter_map(|p| {
+                        let t = net.trucks.iter().find(|t| t.id == p.net)?;
+                        let g = *t.load.iter().flatten().next()?;
+                        Some(self.life_greed(&net.goods[g], p.units))
+                    })
+                    .fold(0.0, f64::max);
+                (worth > 0.5).then_some((worth, d))
+            })
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|x| x.1.clone())
+    }
+
     /// Choose a place that has rested and a truck for it: more often one that
     /// the player sees or can reach in time. A place whose sender has nothing
     /// to send is passed by.
     fn raid_begin(&mut self) {
+        // Hungry raiders go where the thing they lack drives by.
+        if let Some(d) = self.raid_wanted()
+            && self.raid_make(&d, 620.0)
+        {
+            return;
+        }
         let near = self.raid_open(260.0, 3_200.0);
         let site = if near.is_some() && self.squad_roll() < 0.7 {
             near
@@ -637,6 +681,10 @@ impl World {
         }
         r.called = true;
         let v = self.region.squads.cfg.raids.patrol_v;
+        if !self.life_rounds() {
+            self.fact("patrol_stays", json!({"site": r.site.id}));
+            return;
+        }
         if let Some(id) = self.patrol_call(r.at, v) {
             r.help.push(id);
         }

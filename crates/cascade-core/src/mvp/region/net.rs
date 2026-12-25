@@ -201,9 +201,18 @@ pub struct Node {
     pub docks: Vec<Dock>,
     /// A shortage of this good was announced.
     low: Vec<bool>,
+    /// How hard the shift works: 1, less without water or food (life.rs).
+    pub hands: f64,
     /// What the player's name adds to the price here, basis points: below
     /// zero a discount (law.rs, `law_prices`).
     pub terms: i64,
+}
+
+impl Node {
+    /// Do people here use the good up?
+    pub fn uses_any(&self, g: usize) -> bool {
+        self.uses[g] > 0.0
+    }
 }
 
 /// One trip: units of a good from a node to a node.
@@ -382,6 +391,9 @@ impl Net {
                 .map(|g| d.uses.get(g).copied().unwrap_or(0.0))
                 .collect();
             let mut demand = per_min.clone();
+            for (g, v) in goods.iter().zip(&mut demand) {
+                *v += d.ships.get(g).copied().unwrap_or(0.0);
+            }
             let mut makes = vec![false; n_goods];
             let mut own = vec![false; n_goods];
             let part = |m: &BTreeMap<String, f64>| -> Vec<(usize, i64)> {
@@ -431,6 +443,7 @@ impl Net {
                 keep,
                 docks: Vec::new(),
                 low: vec![false; n_goods],
+                hands: 1.0,
                 terms: 0,
             });
         }
@@ -624,7 +637,7 @@ impl Net {
                     l.need.clear();
                     continue;
                 }
-                let rate = l.per_min / 6.0; // tenths of a batch a second
+                let rate = l.per_min / 6.0 * n.hands; // tenths of a batch a second
                 l.due += rate * dt;
                 let mut why = None;
                 while l.due >= 1.0 {

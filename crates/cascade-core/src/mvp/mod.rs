@@ -17,6 +17,7 @@
 pub mod assist;
 pub mod atc;
 pub mod beacons;
+pub mod chronicle;
 pub mod debug;
 pub mod economy;
 pub mod fight;
@@ -95,6 +96,8 @@ pub struct World {
     pub region: region::Region,
     /// The trade between the ports, an estimate over the district's.
     pub lanes: lanes::Lanes,
+    /// What happened, where, from what and to whom.
+    pub chronicle: chronicle::Chronicle,
     /// World time, seconds (one world second per real second).
     pub t: f64,
     /// The caller's real clock: the sum of every `dt` given to `step`.
@@ -151,6 +154,7 @@ impl World {
             hab: hab::Hab::default(),
             region,
             lanes,
+            chronicle: chronicle::Chronicle::default(),
             t: 0.0,
             real: 0.0,
             frame_real: 0.0,

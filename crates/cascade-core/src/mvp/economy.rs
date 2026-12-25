@@ -593,6 +593,7 @@ impl World {
             "guns_fire" => self.a_guns_fire(a),
             "debug_warp" => self.a_debug_warp(a),
             "debug_setup" => self.a_debug_setup(a),
+            "debug_run" => self.a_debug_run(a),
             "" => Err("нет kind".into()),
             other => self
                 .atc_act(other)

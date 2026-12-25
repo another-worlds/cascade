@@ -270,6 +270,12 @@ impl MvpWorld {
         self.0.lanes_json().to_string()
     }
 
+    /// What happened in the world after entry `from`, with its causes
+    /// (`cascade_core::mvp::chronicle`): for the debugger's screen «Мир».
+    pub fn chronicle(&self, from: f64) -> String {
+        self.0.chronicle_json(from.max(0.0) as u64).to_string()
+    }
+
     /// Every ground vehicle as 24 numbers (layout above).
     pub fn vehicles(&self) -> Vec<f64> {
         self.0.vehicles_array()

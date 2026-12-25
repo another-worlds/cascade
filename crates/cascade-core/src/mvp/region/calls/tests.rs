@@ -578,6 +578,8 @@ fn the_shelf_fills_the_case() {
 #[test]
 fn the_driver_can_be_hurt() {
     let mut h = Hand::at("road");
+    // One breakdown at a time: the same truck may meet another stone.
+    h.w.region.calls.data.per_km = 0.0;
     let m = h.call().unwrap().man.clone().unwrap();
     let ax = h.w.region.geo.axes(m.at[0], m.at[1]);
     let o = [0, 1, 2].map(|k| m.pos[k] + ax.1[k] * 1.2 + ax.0[k] * 4.0);
@@ -612,6 +614,8 @@ fn from_every_turn_it_can_be_mended() {
         let mut h = Hand::at(stage);
         h.w.region.calls.data.wait_s = 1e9;
         h.w.region.calls.data.self_s = 1e9;
+        // One breakdown at a time: the same truck may meet another stone.
+        h.w.region.calls.data.per_km = 0.0;
         let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
         let mut dice = |n: u64| {
             x ^= x << 13;
