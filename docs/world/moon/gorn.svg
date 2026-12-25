@@ -137,39 +137,39 @@
 <text x="960.0" y="132.0" font-size="14" fill="#1b2733" font-weight="700">Людей</text>
 <text x="1052.0" y="132.0" font-size="14" fill="#5b6b7a">24, по именам известны 8</text>
 <text x="960.0" y="154.0" font-size="14" fill="#1b2733" font-weight="700">Приходит</text>
-<text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">железная руда 1 613 т, титановая руда 240 т, вода 126 т, еда 0,0 т</text>
+<text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">железная руда 1 648 т, титановая руда 239 т, вода 128 т, еда 0,0 т</text>
 <text x="960.0" y="176.0" font-size="14" fill="#1b2733" font-weight="700">Уходит</text>
-<text x="1052.0" y="176.0" font-size="14" fill="#5b6b7a">металл 895 т, титановый сплав 87 т</text>
+<text x="1052.0" y="176.0" font-size="14" fill="#5b6b7a">металл 913 т, титановый сплав 85 т</text>
 <text x="960.0" y="198.0" font-size="14" fill="#1b2733" font-weight="700">Машин</text>
 <text x="1052.0" y="198.0" font-size="14" fill="#5b6b7a">157: одна в 9 мин</text>
 <text x="960.0" y="220.0" font-size="14" fill="#1b2733" font-weight="700">Работает</text>
-<text x="1052.0" y="220.0" font-size="14" fill="#5b6b7a">«Печь 1» 86 %, «Печь 2» 63 %</text>
+<text x="1052.0" y="220.0" font-size="14" fill="#5b6b7a">«Печь 1» 88 %, «Печь 2» 62 %</text>
 <text x="960.0" y="254.0" font-size="18" fill="#1b2733" font-weight="700">Без чего встанет раньше</text>
 <text x="960.0" y="278.0" font-size="14" fill="#1b2733" font-weight="700">железная руда</text>
-<text x="1110.0" y="278.0" font-size="14" fill="#5b6b7a">запас на 4 ч</text>
+<text x="1110.0" y="278.0" font-size="14" fill="#5b6b7a">запас на 8 ч</text>
 <text x="960.0" y="300.0" font-size="14" fill="#1b2733" font-weight="700">титановая руда</text>
-<text x="1110.0" y="300.0" font-size="14" fill="#5b6b7a">запас на 12 ч</text>
+<text x="1110.0" y="300.0" font-size="14" fill="#5b6b7a">запас на 21 ч</text>
 <text x="960.0" y="322.0" font-size="14" fill="#1b2733" font-weight="700">вода</text>
 <text x="1110.0" y="322.0" font-size="14" fill="#5b6b7a">запас на 27 ч</text>
 <text x="960.0" y="356.0" font-size="18" fill="#1b2733" font-weight="700">Кто заметит, если место встанет</text>
 <text x="960.0" y="380.0" font-size="14" fill="#1b2733" font-weight="700">Купол: металл</text>
 <text x="1210.0" y="380.0" font-size="14" fill="#5b6b7a">100 % приходит отсюда</text>
 <text x="960.0" y="402.0" font-size="14" fill="#1b2733" font-weight="700">Север: металл</text>
-<text x="1210.0" y="402.0" font-size="14" fill="#5b6b7a">18 % приходит отсюда, своего запаса на 53 ч</text>
+<text x="1210.0" y="402.0" font-size="14" fill="#5b6b7a">16 % приходит отсюда, своего запаса на 55 ч</text>
 <text x="960.0" y="424.0" font-size="14" fill="#1b2733" font-weight="700">Купол: титановый сплав</text>
 <text x="1210.0" y="424.0" font-size="14" fill="#5b6b7a">100 % приходит отсюда</text>
 <text x="960.0" y="446.0" font-size="14" fill="#1b2733" font-weight="700">Север: титановый сплав</text>
-<text x="1210.0" y="446.0" font-size="14" fill="#5b6b7a">4 % приходит отсюда, своего запаса на 9 суток</text>
+<text x="1210.0" y="446.0" font-size="14" fill="#5b6b7a">5 % приходит отсюда, своего запаса на 10 суток</text>
 <text x="960.0" y="480.0" font-size="18" fill="#1b2733" font-weight="700">Что было за шестьдесят суток</text>
-<text x="960.0" y="504.0" font-size="14" fill="#1b2733">налёт 15, нехватка 8, работа через силу 8, поломка 3, линия встала 3, сломан в пути 1</text>
-<text x="960.0" y="525.0" font-size="14" fill="#1b2733" font-weight="700">2-е, 00:00</text>
-<text x="1060.0" y="525.0" font-size="14" fill="#5b6b7a">«Печь 2», остановка, лопнул шланг</text>
-<text x="960.0" y="547.0" font-size="14" fill="#1b2733" font-weight="700">3-е, 01:00</text>
-<text x="1060.0" y="547.0" font-size="14" fill="#5b6b7a">железная руда, запас кончился, цена +13 %</text>
-<text x="960.0" y="569.0" font-size="14" fill="#1b2733" font-weight="700">4-е, 07:45</text>
-<text x="1060.0" y="569.0" font-size="14" fill="#5b6b7a">титановая руда, осталось на 4 ч, цена +15 %</text>
-<text x="960.0" y="591.0" font-size="14" fill="#1b2733" font-weight="700">5-е, 02:00</text>
-<text x="1060.0" y="591.0" font-size="14" fill="#5b6b7a">«Печь 2» стоит, нет: титановая руда</text>
+<text x="960.0" y="504.0" font-size="14" fill="#1b2733">налёт 15, сломан в пути 5, работа через силу 4, нехватка 3, линия встала 2, поломка 1</text>
+<text x="960.0" y="525.0" font-size="14" fill="#1b2733" font-weight="700">1-е, 19:15</text>
+<text x="1060.0" y="525.0" font-size="14" fill="#5b6b7a">Ледник — Горн: «Водовоз 1» встал на 28 ч, везёт 5 т, вода</text>
+<text x="960.0" y="547.0" font-size="14" fill="#1b2733" font-weight="700">2-е, 08:45</text>
+<text x="1060.0" y="547.0" font-size="14" fill="#5b6b7a">Рудный-7 — Горн: «Обоз 1» встал на 21 ч, везёт 24 т, железная руда</text>
+<text x="960.0" y="569.0" font-size="14" fill="#1b2733" font-weight="700">4-е, 05:30</text>
+<text x="1060.0" y="569.0" font-size="14" fill="#5b6b7a">титановая руда, осталось на 4 ч, цена +16 %</text>
+<text x="960.0" y="591.0" font-size="14" fill="#1b2733" font-weight="700">7-е, 23:00</text>
+<text x="1060.0" y="591.0" font-size="14" fill="#5b6b7a">Рудный-7 — Горн: «Обоз 1» встал на 24 ч, везёт 22 т, железная руда</text>
 <text x="960.0" y="625.0" font-size="18" fill="#1b2733" font-weight="700">Кто здесь по именам</text>
 <text x="960.0" y="649.0" font-size="14" fill="#b4561f" font-weight="700">1</text>
 <text x="984.0" y="649.0" font-size="13.5" fill="#1b2733" font-weight="700">Дарья Коваль</text>

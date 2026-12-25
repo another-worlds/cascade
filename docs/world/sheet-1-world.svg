@@ -4,18 +4,18 @@
 <text x="28.0" y="57.0" font-size="14" fill="#5b6b7a">Тонны и мегаватты за сутки. Процент это наша погрешность: насколько поток плавает, если догадки сдвинуть. Меньше неё можно строить новое, не трогая мир.</text>
 <rect x="40.0" y="250.0" width="830.0" height="760.0" fill="#fff" stroke="#1b2733" stroke-width="3" rx="10"/>
 <text x="58.0" y="284.0" font-size="26" fill="#1b2733" font-weight="700">Станция «Ворота»</text>
-<text x="58.0" y="308.0" font-size="15" fill="#5b6b7a">2,5 млн человек · 13 тыс. МВт из 22 тысяч · внутри каждая служба</text>
+<text x="58.0" y="308.0" font-size="15" fill="#5b6b7a">2,5 млн человек · 5 970 МВт из 22 тысяч · внутри каждая служба</text>
 <text x="62.0" y="346.0" font-size="16" fill="#1b2733" font-weight="700">Дома</text>
-<text x="848.0" y="346.0" font-size="14" fill="#5b6b7a" text-anchor="end">11 тыс. МВт</text>
+<text x="848.0" y="346.0" font-size="14" fill="#5b6b7a" text-anchor="end">5 000 МВт</text>
 <rect x="62.0" y="353.0" width="786.0" height="6.0" fill="#eceae4" stroke="none" stroke-width="1" rx="3"/>
-<text x="62.0" y="376.0" font-size="14" fill="#1b2733">берут товаров 40 тыс. т, еды 4 575 т, деталей 625 т, батарей 125 т; пьют из круга 535 тыс. т воды,</text>
-<text x="62.0" y="393.0" font-size="14" fill="#1b2733">доливают 11 тыс.</text>
+<text x="62.0" y="376.0" font-size="14" fill="#1b2733">берут товаров 13 тыс. т, еды 4 575 т, деталей 625 т, батарей 75 т; пьют из круга 535 тыс. т воды, доливают</text>
+<text x="62.0" y="393.0" font-size="14" fill="#1b2733">11 тыс.</text>
 <text x="62.0" y="420.0" font-size="16" fill="#1b2733" font-weight="700">Порт и сортировка</text>
-<text x="848.0" y="420.0" font-size="14" fill="#5b6b7a" text-anchor="end">60 тыс. работают · 900 МВт</text>
+<text x="848.0" y="420.0" font-size="14" fill="#5b6b7a" text-anchor="end">40 тыс. работают · 200 МВт</text>
 <rect x="62.0" y="427.0" width="786.0" height="6.0" fill="#eceae4" stroke="none" stroke-width="1" rx="3"/>
-<rect x="62.0" y="427.0" width="145.6" height="6.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="3"/>
-<text x="62.0" y="450.0" font-size="14" fill="#1b2733">принимает 1,85 млн т, отдаёт 1,73 млн т, 9,3 гиганта; наливает 701 тыс. т воды. С планеты, пояса и Луны:</text>
-<text x="62.0" y="467.0" font-size="14" fill="#1b2733">воды 730 тыс. т, еды 3 750 т, металла 2 071 т, деталей 543 т. Вниз товаров 56 тыс. т</text>
+<rect x="62.0" y="427.0" width="97.2" height="6.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="3"/>
+<text x="62.0" y="450.0" font-size="14" fill="#1b2733">принимает 1,84 млн т, отдаёт 1,75 млн т, 9,2 гиганта; наливает 710 тыс. т воды. С планеты, пояса и Луны:</text>
+<text x="62.0" y="467.0" font-size="14" fill="#1b2733">воды 705 тыс. т, еды 3 775 т, металла 2 054 т, деталей 552 т. Вниз товаров 18 тыс. т</text>
 <text x="62.0" y="494.0" font-size="16" fill="#1b2733" font-weight="700">Лавки и мастерские</text>
 <text x="848.0" y="494.0" font-size="14" fill="#5b6b7a" text-anchor="end">325 тыс. работают</text>
 <rect x="62.0" y="501.0" width="786.0" height="6.0" fill="#eceae4" stroke="none" stroke-width="1" rx="3"/>
@@ -25,7 +25,7 @@
 <text x="848.0" y="551.0" font-size="14" fill="#5b6b7a" text-anchor="end">175 тыс. работают · 750 МВт</text>
 <rect x="62.0" y="558.0" width="786.0" height="6.0" fill="#eceae4" stroke="none" stroke-width="1" rx="3"/>
 <rect x="62.0" y="558.0" width="423.2" height="6.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="3"/>
-<text x="62.0" y="581.0" font-size="14" fill="#1b2733">растит 835 т, варит и раздаёт 4 575 т</text>
+<text x="62.0" y="581.0" font-size="14" fill="#1b2733">растит 810 т, варит и раздаёт 4 575 т</text>
 <text x="62.0" y="608.0" font-size="16" fill="#1b2733" font-weight="700">Врачи, школы, управа</text>
 <text x="848.0" y="608.0" font-size="14" fill="#5b6b7a" text-anchor="end">213 тыс. работают</text>
 <rect x="62.0" y="615.0" width="786.0" height="6.0" fill="#eceae4" stroke="none" stroke-width="1" rx="3"/>
@@ -47,23 +47,23 @@
 <rect x="62.0" y="786.0" width="179.0" height="6.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="3"/>
 <text x="62.0" y="809.0" font-size="14" fill="#1b2733"></text>
 <text x="62.0" y="836.0" font-size="16" fill="#1b2733" font-weight="700">Верфь и цеха</text>
-<text x="848.0" y="836.0" font-size="14" fill="#5b6b7a" text-anchor="end">13 тыс. работают · 210 МВт</text>
+<text x="848.0" y="836.0" font-size="14" fill="#5b6b7a" text-anchor="end">18 тыс. работают · 210 МВт</text>
 <rect x="62.0" y="843.0" width="786.0" height="6.0" fill="#eceae4" stroke="none" stroke-width="1" rx="3"/>
-<rect x="62.0" y="843.0" width="30.2" height="6.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="3"/>
-<text x="62.0" y="866.0" font-size="14" fill="#1b2733">корпусов 1 431 т, деталей 294 т, модулей 61 т. Берут металла 1 578 т, деталей 215 т, сплава 84 т, весь с</text>
+<rect x="62.0" y="843.0" width="42.3" height="6.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="3"/>
+<text x="62.0" y="866.0" font-size="14" fill="#1b2733">корпусов 1 438 т, деталей 290 т, модулей 60 т. Берут металла 1 581 т, деталей 216 т, сплава 85 т, весь с</text>
 <text x="62.0" y="883.0" font-size="14" fill="#1b2733">Луны</text>
 <rect x="1010.0" y="250.0" width="850.0" height="620.0" fill="#fff" stroke="#1b2733" stroke-width="3" rx="10"/>
 <text x="1028.0" y="284.0" font-size="26" fill="#1b2733" font-weight="700">Город Каскад</text>
-<text x="1028.0" y="308.0" font-size="15" fill="#5b6b7a">671 тысяча человек · 2 593 МВт из 6 600 · внутри каждая отрасль</text>
+<text x="1028.0" y="308.0" font-size="15" fill="#5b6b7a">671 тысяча человек · 2 127 МВт из 6 600 · внутри каждая отрасль</text>
 <text x="1032.0" y="346.0" font-size="16" fill="#1b2733" font-weight="700">Дома</text>
-<text x="1838.0" y="346.0" font-size="14" fill="#5b6b7a" text-anchor="end">671 МВт</text>
+<text x="1838.0" y="346.0" font-size="14" fill="#5b6b7a" text-anchor="end">168 МВт</text>
 <rect x="1032.0" y="353.0" width="806.0" height="6.0" fill="#eceae4" stroke="none" stroke-width="1" rx="3"/>
-<text x="1032.0" y="376.0" font-size="14" fill="#1b2733">берут товаров 11 тыс. т, еды 1 228 т, воды 3 154 т</text>
+<text x="1032.0" y="376.0" font-size="14" fill="#1b2733">берут товаров 3 355 т, еды 1 228 т, воды 3 154 т</text>
 <text x="1032.0" y="403.0" font-size="16" fill="#1b2733" font-weight="700">Мастерские и цеха</text>
-<text x="1838.0" y="403.0" font-size="14" fill="#5b6b7a" text-anchor="end">149 тыс. работают · 2 260 МВт</text>
+<text x="1838.0" y="403.0" font-size="14" fill="#5b6b7a" text-anchor="end">149 тыс. работают · 2 370 МВт</text>
 <rect x="1032.0" y="410.0" width="806.0" height="6.0" fill="#eceae4" stroke="none" stroke-width="1" rx="3"/>
 <rect x="1032.0" y="410.0" width="806.0" height="6.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="3"/>
-<text x="1032.0" y="433.0" font-size="14" fill="#1b2733">деталей 907 т, батарей 230 т; металла берут 1 253 т</text>
+<text x="1032.0" y="433.0" font-size="14" fill="#1b2733">деталей 908 т, батарей 145 т; металла берут 1 161 т</text>
 <text x="1032.0" y="460.0" font-size="16" fill="#1b2733" font-weight="700">Лавки и конторы</text>
 <text x="1838.0" y="460.0" font-size="14" fill="#5b6b7a" text-anchor="end">80 тыс. работают</text>
 <rect x="1032.0" y="467.0" width="806.0" height="6.0" fill="#eceae4" stroke="none" stroke-width="1" rx="3"/>
@@ -73,50 +73,50 @@
 <text x="1838.0" y="517.0" font-size="14" fill="#5b6b7a" text-anchor="end">33 тыс. работают</text>
 <rect x="1032.0" y="524.0" width="806.0" height="6.0" fill="#eceae4" stroke="none" stroke-width="1" rx="3"/>
 <rect x="1032.0" y="524.0" width="180.8" height="6.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="3"/>
-<text x="1032.0" y="547.0" font-size="14" fill="#1b2733">руды 30 тыс. т баржами, 5,7 фидера в сутки; вывоз: деталей 904 т, батарей 199 т</text>
+<text x="1032.0" y="547.0" font-size="14" fill="#1b2733">руды 27 тыс. т баржами, 2,0 фидера в сутки; вывоз: деталей 910 т, батарей 124 т</text>
 <text x="1032.0" y="574.0" font-size="16" fill="#1b2733" font-weight="700">Плавка</text>
 <text x="1838.0" y="574.0" font-size="14" fill="#5b6b7a" text-anchor="end">200 МВт</text>
 <rect x="1032.0" y="581.0" width="806.0" height="6.0" fill="#eceae4" stroke="none" stroke-width="1" rx="3"/>
-<text x="1032.0" y="604.0" font-size="14" fill="#1b2733">из 30 тыс. т бедной руды 1 253 т металла, остальное в стену шлака</text>
+<text x="1032.0" y="604.0" font-size="14" fill="#1b2733">из 27 тыс. т бедной руды 1 161 т металла, остальное в стену шлака</text>
 <text x="1032.0" y="631.0" font-size="16" fill="#1b2733" font-weight="700">Вода и теплицы</text>
 <text x="1838.0" y="631.0" font-size="14" fill="#5b6b7a" text-anchor="end">100 МВт</text>
 <rect x="1032.0" y="638.0" width="806.0" height="6.0" fill="#eceae4" stroke="none" stroke-width="1" rx="3"/>
-<text x="1032.0" y="661.0" font-size="14" fill="#1b2733">из моря 6 974 т, половина в баки фидеров; своей еды 208 т</text>
+<text x="1032.0" y="661.0" font-size="14" fill="#1b2733">из моря 4 824 т, из них 1 306 т в баки фидеров; своей еды 205 т</text>
 <text x="1032.0" y="688.0" font-size="16" fill="#1b2733" font-weight="700">Школы, врачи, поезда, службы</text>
 <text x="1838.0" y="688.0" font-size="14" fill="#5b6b7a" text-anchor="end">63 тыс. работают</text>
 <rect x="1032.0" y="695.0" width="806.0" height="6.0" fill="#eceae4" stroke="none" stroke-width="1" rx="3"/>
 <rect x="1032.0" y="695.0" width="342.9" height="6.0" fill="#7a4f9a" stroke="none" stroke-width="1" rx="3"/>
 <text x="1032.0" y="718.0" font-size="14" fill="#1b2733">лекарств 3,4 т</text>
 <rect x="62.0" y="926.0" width="786.0" height="74.0" fill="#e6f0dd" stroke="#6f9a4a" stroke-width="1" rx="8"/>
-<text x="76.0" y="954.0" font-size="16" fill="#456a28" font-weight="700">Без пересчёта поместится новое место до 40 тысяч человек</text>
-<text x="76.0" y="978.0" font-size="14" fill="#456a28">в сутки: еды 150 т, деталей 130 т, металла 173 т, корпусов 129 т</text>
+<text x="76.0" y="954.0" font-size="16" fill="#456a28" font-weight="700">Без пересчёта поместится новое место до 30 тысяч человек</text>
+<text x="76.0" y="978.0" font-size="14" fill="#456a28">в сутки: еды 113 т, деталей 143 т, металла 321 т, корпусов 158 т</text>
 <rect x="1032.0" y="776.0" width="806.0" height="74.0" fill="#e6f0dd" stroke="#6f9a4a" stroke-width="1" rx="8"/>
-<text x="1046.0" y="804.0" font-size="16" fill="#456a28" font-weight="700">Без пересчёта поместится новое место до 16 тысяч человек</text>
-<text x="1046.0" y="828.0" font-size="14" fill="#456a28">в сутки: еды 61 т, товаров 1 397 т, деталей 127 т, тока 78 МВт</text>
+<text x="1046.0" y="804.0" font-size="16" fill="#456a28" font-weight="700">Без пересчёта поместится новое место до 11 тысяч человек</text>
+<text x="1046.0" y="828.0" font-size="14" fill="#456a28">в сутки: еды 41 т, товаров 827 т, деталей 154 т, тока 511 МВт</text>
 <rect x="40.0" y="92.0" width="400.0" height="110.0" fill="#fff" stroke="#1b2733" stroke-width="2" rx="10"/>
 <text x="58.0" y="126.0" font-size="18" fill="#1b2733" font-weight="700">Другие системы</text>
-<text x="58.0" y="146.0" font-size="15" fill="#5b6b7a">9,3 гиганта в сутки</text>
-<text x="58.0" y="172.0" font-size="15" fill="#1b2733">привозят 1,85 млн т, −11 … +10 %</text>
+<text x="58.0" y="146.0" font-size="15" fill="#5b6b7a">9,2 гиганта в сутки</text>
+<text x="58.0" y="172.0" font-size="15" fill="#1b2733">привозят 1,84 млн т, −13 … +9 %</text>
 <path d="M240.0 202.0L240.0 225.0" fill="none" stroke="#8a6d3b" stroke-width="16" stroke-linejoin="round" stroke-linecap="round" opacity="0.75"/>
 <path d="M240.0 250.0L226.0 225.0L254.0 225.0Z" fill="#8a6d3b" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <rect x="480.0" y="92.0" width="530.0" height="110.0" fill="#fff" stroke="#1b2733" stroke-width="2" rx="10"/>
 <text x="498.0" y="126.0" font-size="18" fill="#1b2733" font-weight="700">«Архипелаг», 35 тысяч человек</text>
-<text x="498.0" y="146.0" font-size="15" fill="#5b6b7a">даёт кораблям 761 тыс. т воды, −11 … +12 %</text>
+<text x="498.0" y="146.0" font-size="15" fill="#5b6b7a">даёт кораблям 751 тыс. т воды, −13 … +8 %</text>
 <rect x="498.0" y="164.0" width="367.6" height="24.0" fill="#fbe3dc" stroke="#b5362b" stroke-width="1" rx="12"/>
 <text x="507.0" y="181.0" font-size="14" fill="#b5362b" font-weight="700">не погрешность: вся вода кораблей, три танкера</text>
 <path d="M660.0 202.0L660.0 227.0" fill="none" stroke="#2f7fb8" stroke-width="14" stroke-linejoin="round" stroke-linecap="round" opacity="0.75"/>
 <path d="M660.0 250.0L647.0 227.0L673.0 227.0Z" fill="#2f7fb8" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M870.0 420.0L992.0 420.0" fill="none" stroke="#8a6d3b" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" opacity="0.75"/>
 <path d="M1010.0 420.0L992.0 430.5L992.0 409.5Z" fill="#8a6d3b" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="940.0" y="400.0" font-size="14" fill="#8a6d3b" font-weight="700" text-anchor="middle">товары 11 тыс. т</text>
+<text x="940.0" y="400.0" font-size="14" fill="#8a6d3b" font-weight="700" text-anchor="middle">товары 3 445 т</text>
 <path d="M1010.0 500.0L885.0 500.0" fill="none" stroke="#7a4f9a" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.75"/>
 <path d="M870.0 500.0L885.0 491.0L885.0 509.0Z" fill="#7a4f9a" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="940.0" y="484.0" font-size="14" fill="#7a4f9a" font-weight="700" text-anchor="middle">детали 539 т</text>
-<text x="940.0" y="446.0" font-size="13" fill="#5b6b7a" text-anchor="middle">−60 … +13 %</text>
-<text x="940.0" y="526.0" font-size="13" fill="#5b6b7a" text-anchor="middle">−24 … +43 %</text>
+<text x="940.0" y="484.0" font-size="14" fill="#7a4f9a" font-weight="700" text-anchor="middle">детали 553 т</text>
+<text x="940.0" y="446.0" font-size="13" fill="#5b6b7a" text-anchor="middle">−24 … +62 %</text>
+<text x="940.0" y="526.0" font-size="13" fill="#5b6b7a" text-anchor="middle">−26 … +34 %</text>
 <rect x="1050.0" y="92.0" width="380.0" height="110.0" fill="#fff" stroke="#1b2733" stroke-width="2" rx="10"/>
 <text x="1068.0" y="126.0" font-size="18" fill="#1b2733" font-weight="700">Луна, 477 человек</text>
-<text x="1068.0" y="146.0" font-size="15" fill="#5b6b7a">металл 738 т, сплав 84 т</text>
+<text x="1068.0" y="146.0" font-size="15" fill="#5b6b7a">металл 715 т, сплав 85 т</text>
 <rect x="1068.0" y="164.0" width="215.6" height="24.0" fill="#fbe3dc" stroke="#b5362b" stroke-width="1" rx="12"/>
 <text x="1077.0" y="181.0" font-size="14" fill="#b5362b" font-weight="700">не погрешность: весь титан</text>
 <path d="M1050.0 212.0L1030.0 226.0L820.0 226.0" fill="none" stroke="#7a4f9a" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
@@ -124,26 +124,31 @@
 <path d="M820.0 250.0L812.0 237.0L828.0 237.0Z" fill="#7a4f9a" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <rect x="1470.0" y="92.0" width="390.0" height="110.0" fill="#fff" stroke="#1b2733" stroke-width="2" rx="10"/>
 <text x="1488.0" y="126.0" font-size="18" fill="#1b2733" font-weight="700">Рудник города, 4 тысячи</text>
-<text x="1488.0" y="146.0" font-size="15" fill="#5b6b7a">бедная руда 30 тыс. т, −22 … +11 %</text>
+<text x="1488.0" y="146.0" font-size="15" fill="#5b6b7a">бедная руда 27 тыс. т, −20 … +18 %</text>
 <rect x="1488.0" y="164.0" width="162.4" height="24.0" fill="#fbe3dc" stroke="#b5362b" stroke-width="1" rx="12"/>
 <text x="1497.0" y="181.0" font-size="14" fill="#b5362b" font-weight="700">место не нарисовано</text>
 <path d="M1660.0 202.0L1660.0 232.0" fill="none" stroke="#cfc4b0" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" opacity="0.75"/>
 <path d="M1660.0 250.0L1649.5 232.0L1670.5 232.0Z" fill="#cfc4b0" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="1010.0" y="910.0" width="850.0" height="100.0" fill="#fff" stroke="#1b2733" stroke-width="2" rx="10"/>
-<text x="1028.0" y="944.0" font-size="18" fill="#1b2733" font-weight="700">Остальная планета, 2,8 млн человек</text>
-<text x="1028.0" y="964.0" font-size="15" fill="#5b6b7a">еда 9 821 т, товары 45 тыс. т, −59 … +15 %</text>
-<rect x="1420.0" y="932.0" width="268.8" height="24.0" fill="#fbe3dc" stroke="#b5362b" stroke-width="1" rx="12"/>
-<text x="1429.0" y="949.0" font-size="14" fill="#b5362b" font-weight="700">пока не погрешность: ждёт решения</text>
-<path d="M1200.0 910.0L1200.0 885.0" fill="none" stroke="#4b8b3b" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.75"/>
-<path d="M1200.0 870.0L1209.0 885.0L1191.0 885.0Z" fill="#4b8b3b" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M1010.0 950.0L886.0 950.0" fill="none" stroke="#4b8b3b" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" opacity="0.75"/>
-<path d="M870.0 950.0L886.0 940.5L886.0 959.5Z" fill="#4b8b3b" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="940.0" y="932.0" font-size="14" fill="#4b8b3b" font-weight="700" text-anchor="middle">еда 3 750 т</text>
+<path d="M1010.0 912.0L1860.0 912.0" fill="none" stroke="#5b6b7a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
+<text x="1032.0" y="938.0" font-size="16" fill="#1b2733" font-weight="700">Край карты. За ним планета: 2,8 млн человек, их не показываем</text>
+<text x="1032.0" y="962.0" font-size="15" fill="#1b2733">Вниз: товары 14 тыс. т, детали 333 т, батареи 84 т</text>
+<text x="1032.0" y="984.0" font-size="15" fill="#1b2733">Вверх: еда 3 775 т на «Ворота» и 1 023 т в город, лекарства 9 т</text>
+<text x="1032.0" y="1006.0" font-size="14" fill="#5b6b7a">Товары могут плавать на −26 … +63 %, еда на −9 … +7 %</text>
+<path d="M1700.0 926.0L1700.0 885.0" fill="none" stroke="#4b8b3b" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.75"/>
+<path d="M1700.0 870.0L1709.0 885.0L1691.0 885.0Z" fill="#4b8b3b" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1760.0 870.0L1760.0 910.0" fill="none" stroke="#8a6d3b" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" opacity="0.75"/>
+<path d="M1760.0 926.0L1750.5 910.0L1769.5 910.0Z" fill="#8a6d3b" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1010.0 940.0L886.0 940.0" fill="none" stroke="#4b8b3b" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" opacity="0.75"/>
+<path d="M870.0 940.0L886.0 930.5L886.0 949.5Z" fill="#4b8b3b" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M870.0 985.0L992.0 985.0" fill="none" stroke="#8a6d3b" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" opacity="0.75"/>
+<path d="M1010.0 985.0L992.0 995.5L992.0 974.5Z" fill="#8a6d3b" stroke="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="940.0" y="924.0" font-size="14" fill="#4b8b3b" font-weight="700" text-anchor="middle">еда 3 775 т</text>
+<text x="940.0" y="1010.0" font-size="14" fill="#8a6d3b" font-weight="700" text-anchor="middle">товары 14 тыс. т</text>
 <rect x="40.0" y="1050.0" width="1820.0" height="210.0" fill="#fdf8ea" stroke="#b98a1a" stroke-width="1.6" rx="10"/>
 <text x="62.0" y="1084.0" font-size="20" fill="#1b2733" font-weight="700">Правило нового места</text>
-<text x="62.0" y="1112.0" font-size="15" fill="#1b2733">Маленькое место прячется в погрешности: до 80 тысяч человек у полей планеты, 40 у «Ворот», 16 у города. Запас один на</text>
+<text x="62.0" y="1112.0" font-size="15" fill="#1b2733">Маленькое место прячется в погрешности: до 80 тысяч человек у края планеты, 30 у «Ворот», 11 у города. Запас один на</text>
 <text x="62.0" y="1133.0" font-size="15" fill="#1b2733">всех: построил, вычти.</text>
-<text x="62.0" y="1154.0" font-size="15" fill="#1b2733">Незаменимое считаем отдельно, по остатку: титана свободно 23 т в сутки, воды кораблям 169 тыс. т, тока у «Купола» 78</text>
+<text x="62.0" y="1154.0" font-size="15" fill="#1b2733">Незаменимое считаем отдельно, по остатку: титана свободно 29 т в сутки, воды кораблям 179 тыс. т, тока у «Купола» 78</text>
 <text x="62.0" y="1175.0" font-size="15" fill="#1b2733">МВт.</text>
 <text x="62.0" y="1196.0" font-size="15" fill="#1b2733">Место само даёт то, что было незаменимым: пересчёт всегда.</text>
 <text x="1060.0" y="1084.0" font-size="18" fill="#1b2733" font-weight="700">Проверено на модели</text>
@@ -155,8 +160,8 @@
 <text x="1069.0" y="1155.0" font-size="14" fill="#456a28" font-weight="700">верфь на 10 т сплава: погрешность</text>
 <rect x="1440.0" y="1138.0" width="246.0" height="24.0" fill="#fbe3dc" stroke="#b5362b" stroke-width="1" rx="12"/>
 <text x="1449.0" y="1155.0" font-size="14" fill="#b5362b" font-weight="700">верфь на 30 т сплава: пересчёт</text>
-<rect x="1060.0" y="1174.0" width="215.6" height="24.0" fill="#fbe3dc" stroke="#b5362b" stroke-width="1" rx="12"/>
-<text x="1069.0" y="1191.0" font-size="14" fill="#b5362b" font-weight="700">город, 600 тысяч: пересчёт</text>
+<rect x="1060.0" y="1174.0" width="246.0" height="24.0" fill="#fbe3dc" stroke="#b5362b" stroke-width="1" rx="12"/>
+<text x="1069.0" y="1191.0" font-size="14" fill="#b5362b" font-weight="700">ещё город, 600 тысяч: пересчёт</text>
 <rect x="1440.0" y="1174.0" width="268.8" height="24.0" fill="#fbe3dc" stroke="#b5362b" stroke-width="1" rx="12"/>
 <text x="1449.0" y="1191.0" font-size="14" fill="#b5362b" font-weight="700">город на Луне, 30 тысяч: пересчёт</text>
 <text x="1060.0" y="1236.0" font-size="14" fill="#5b6b7a">Подробно по всем местам и рейсам: лист 1а.</text>

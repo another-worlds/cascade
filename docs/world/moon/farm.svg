@@ -133,31 +133,31 @@
 <text x="960.0" y="132.0" font-size="14" fill="#1b2733" font-weight="700">Людей</text>
 <text x="1052.0" y="132.0" font-size="14" fill="#5b6b7a">20, по именам известны 10</text>
 <text x="960.0" y="154.0" font-size="14" fill="#1b2733" font-weight="700">Приходит</text>
-<text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">вода 657 т</text>
+<text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">вода 648 т</text>
 <text x="960.0" y="176.0" font-size="14" fill="#1b2733" font-weight="700">Уходит</text>
-<text x="1052.0" y="176.0" font-size="14" fill="#5b6b7a">еда 283 т, лекарства 6,7 т</text>
+<text x="1052.0" y="176.0" font-size="14" fill="#5b6b7a">еда 279 т, лекарства 6,7 т</text>
 <text x="960.0" y="198.0" font-size="14" fill="#1b2733" font-weight="700">Машин</text>
-<text x="1052.0" y="198.0" font-size="14" fill="#5b6b7a">89: одна в 16 мин</text>
+<text x="1052.0" y="198.0" font-size="14" fill="#5b6b7a">90: одна в 16 мин</text>
 <text x="960.0" y="220.0" font-size="14" fill="#1b2733" font-weight="700">Работает</text>
-<text x="1052.0" y="220.0" font-size="14" fill="#5b6b7a">«Теплицы» 94 %, «Лекарственные травы» 92 %</text>
+<text x="1052.0" y="220.0" font-size="14" fill="#5b6b7a">«Теплицы» 92 %, «Лекарственные травы» 93 %</text>
 <text x="960.0" y="254.0" font-size="18" fill="#1b2733" font-weight="700">Без чего встанет раньше</text>
 <text x="960.0" y="278.0" font-size="14" fill="#1b2733" font-weight="700">вода</text>
 <text x="1110.0" y="278.0" font-size="14" fill="#5b6b7a">запас на 16 ч</text>
 <text x="960.0" y="312.0" font-size="18" fill="#1b2733" font-weight="700">Кто заметит, если место встанет</text>
 <text x="960.0" y="336.0" font-size="14" fill="#1b2733" font-weight="700">Купол: еда</text>
-<text x="1210.0" y="336.0" font-size="14" fill="#5b6b7a">99 % приходит отсюда</text>
+<text x="1210.0" y="336.0" font-size="14" fill="#5b6b7a">100 % приходит отсюда</text>
 <text x="960.0" y="358.0" font-size="14" fill="#1b2733" font-weight="700">Купол: лекарства</text>
 <text x="1210.0" y="358.0" font-size="14" fill="#5b6b7a">100 % приходит отсюда</text>
 <text x="960.0" y="392.0" font-size="18" fill="#1b2733" font-weight="700">Что было за шестьдесят суток</text>
-<text x="960.0" y="416.0" font-size="14" fill="#1b2733">работа через силу 6, поломка 3, налёт 1, сломан в пути 1</text>
-<text x="960.0" y="437.0" font-size="14" fill="#1b2733" font-weight="700">8-е, 01:00</text>
-<text x="1060.0" y="437.0" font-size="14" fill="#5b6b7a">Ледник — «Водовоз 3» встал на 25 ч, везёт 5 т, вода</text>
-<text x="960.0" y="459.0" font-size="14" fill="#1b2733" font-weight="700">25-е, 01:45</text>
-<text x="1060.0" y="459.0" font-size="14" fill="#5b6b7a">«Теплицы», остановка, гнали сверх нормы</text>
-<text x="960.0" y="481.0" font-size="14" fill="#1b2733" font-weight="700">37-е, 20:45</text>
-<text x="1060.0" y="481.0" font-size="14" fill="#5b6b7a">«Лекарственные травы», остановка, ошибка смены</text>
-<text x="960.0" y="503.0" font-size="14" fill="#1b2733" font-weight="700">40-е, 21:45</text>
-<text x="1060.0" y="503.0" font-size="14" fill="#5b6b7a">«Лекарственные травы», остановка, гнали сверх нормы</text>
+<text x="960.0" y="416.0" font-size="14" fill="#1b2733">сломан в пути 3, работа через силу 3, поломка 3, налёт 3</text>
+<text x="960.0" y="437.0" font-size="14" fill="#1b2733" font-weight="700">2-е, 12:00</text>
+<text x="1060.0" y="437.0" font-size="14" fill="#5b6b7a">Ледник — «Водовоз 2» встал на 27 ч, везёт 5 т, вода</text>
+<text x="960.0" y="459.0" font-size="14" fill="#1b2733" font-weight="700">2-е, 14:00</text>
+<text x="1060.0" y="459.0" font-size="14" fill="#5b6b7a">Ледник — «Водовоз 5» встал на 25 ч, везёт 5 т, вода</text>
+<text x="960.0" y="481.0" font-size="14" fill="#1b2733" font-weight="700">8-е, 20:30</text>
+<text x="1060.0" y="481.0" font-size="14" fill="#5b6b7a">Купол — «Водовоз 3» встал на 28 ч, везёт 5 т, вода</text>
+<text x="960.0" y="503.0" font-size="14" fill="#1b2733" font-weight="700">9-е, 04:45</text>
+<text x="1060.0" y="503.0" font-size="14" fill="#5b6b7a">«Лекарственные травы», остановка, лопнул шланг</text>
 <text x="960.0" y="537.0" font-size="18" fill="#1b2733" font-weight="700">Кто здесь по именам</text>
 <text x="960.0" y="561.0" font-size="14" fill="#b4561f" font-weight="700">1</text>
 <text x="984.0" y="561.0" font-size="13.5" fill="#1b2733" font-weight="700">Мия Осон</text>

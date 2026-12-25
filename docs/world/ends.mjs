@@ -8,10 +8,10 @@ const sum = (key, id, not = []) => { const o = {}; for (const f of r.flow) if (f
 const often = (id, speed, not = []) => { const o = {}; for (const t of r.trips) if ((t.a === id || t.b === id) && !not.includes(t.a) && !not.includes(t.b)) (o[t.ship] ??= { in: 0, out: 0 })[t.b === id ? 'in' : 'out'] += t.per_day; return Object.entries(o).map(([s, x]) => [s, Math.max(x.in, x.out) / 24 * speed]).filter(x => x[1] >= 0.04 * speed / FAST).sort((a, b) => b[1] - a[1]).map(([s, k]) => `${fleet[s]} ${60 / k >= 90 ? `раз в ${num(1 / k)} ч` : 60 / k >= 1.5 ? `раз в ${num(60 / k)} мин` : `${num(k / 60)} в минуту`}`).join(', '); };
 const rows = [
   ['1', 'Порт города', sum('b', 'city', ['quarry']), sum('a', 'city', ['quarry']), '18 тысяч вахтовиков в сутки туда и обратно', often('city', 1, ['quarry']), often('city', FAST, ['quarry']), 'потоки'],
-  ['2', 'Порт «Ворот» и части станции', sum('b', 'gate'), sum('a', 'gate'), 'в порту каждый пятнадцатый из 1,09 млн работающих ([кто они](people.md))', often('gate', 1), often('gate', FAST), 'потоки и [место танкера](water/README.md)'],
+  ['2', 'Порт «Ворот» и части станции', sum('b', 'gate'), sum('a', 'gate'), 'в порту каждый двадцатый из 1,08 млн работающих ([кто они](people.md))', often('gate', 1), often('gate', FAST), 'потоки и [место танкера](water/README.md)'],
   ['3', '«Архипелаг»', sum('b', 'arch'), sum('a', 'arch'), '35 000 на десяти связках островов', often('arch', 1), often('arch', FAST), 'потоки'],
   ['4', 'Аванпост «Рудный-7»', 'вода, еда и детали, вместе полтонны', sum('a', 'rudny'), '14 забойщиков, вокруг девять человек по именам', often('rudny', 1), 'нельзя: дорога и машины не ускорятся', '**территория, пути, люди, решения**: [лист](metal/README.md), [люди](outpost.md)'],
-  ['5', '«Слепая», новое место без закона', 'зарплата полей, детали без бумаги, добыча с Луны', 'детали, долги', 'около 900 человек', 'лодка раз в 3,4 суток', 'рабочие полей каждый вечер, раз в 2 ч', '[место, роль, потоки](dark/README.md)'],
+  ['5', '«Слепая», новое место без закона', 'зарплата полей, детали без бумаги, добыча с Луны', 'детали, долги', 'около 900 человек', 'лодка с Луны раз в неделю или реже', 'рабочие полей каждый вечер, раз в 2 ч', '[место, роль, потоки](dark/README.md)'],
 ];
 if (process.argv[2] === 'show') console.log(rows.map(x => x.join(' | ')).join('\n'));
 const F = here('README.md'), s = fs.readFileSync(F, 'utf8'), a = '<!-- ends: made by ends.mjs -->\n', b = '<!-- /ends -->', i = s.indexOf(a), j = s.indexOf(b); if (i < 0 || j < 0) throw new Error('no marks in README.md');

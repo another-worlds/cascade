@@ -163,7 +163,7 @@
 <text x="960.0" y="132.0" font-size="14" fill="#1b2733" font-weight="700">Людей</text>
 <text x="1052.0" y="132.0" font-size="14" fill="#5b6b7a">26, по именам известны 10</text>
 <text x="960.0" y="154.0" font-size="14" fill="#1b2733" font-weight="700">Приходит</text>
-<text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">заряды 1,2 т, детали 0,3 т, вода 0,2 т, еда 0,1 т</text>
+<text x="1052.0" y="154.0" font-size="14" fill="#5b6b7a">заряды 1,1 т, детали 0,3 т, вода 0,2 т, еда 0,1 т</text>
 <text x="960.0" y="176.0" font-size="14" fill="#1b2733" font-weight="700">Уходит</text>
 <text x="1052.0" y="176.0" font-size="14" fill="#5b6b7a">ничего</text>
 <text x="960.0" y="198.0" font-size="14" fill="#1b2733" font-weight="700">Машин</text>
@@ -174,11 +174,11 @@
 <text x="960.0" y="278.0" font-size="14" fill="#1b2733" font-weight="700">заряды</text>
 <text x="1110.0" y="278.0" font-size="14" fill="#5b6b7a">запас на 6 суток</text>
 <text x="960.0" y="300.0" font-size="14" fill="#1b2733" font-weight="700">детали</text>
-<text x="1110.0" y="300.0" font-size="14" fill="#5b6b7a">запас на 8 суток</text>
+<text x="1110.0" y="300.0" font-size="14" fill="#5b6b7a">запас на 7 суток</text>
 <text x="960.0" y="322.0" font-size="14" fill="#1b2733" font-weight="700">вода</text>
 <text x="1110.0" y="322.0" font-size="14" fill="#5b6b7a">запас на 20 суток</text>
 <text x="960.0" y="356.0" font-size="18" fill="#1b2733" font-weight="700">Что было за шестьдесят суток</text>
-<text x="960.0" y="380.0" font-size="14" fill="#1b2733">ничего: место тихое</text>
+<text x="960.0" y="380.0" font-size="14" fill="#1b2733">налёт 1</text>
 <text x="960.0" y="413.0" font-size="18" fill="#1b2733" font-weight="700">Кто здесь по именам</text>
 <text x="960.0" y="437.0" font-size="14" fill="#b4561f" font-weight="700">1</text>
 <text x="984.0" y="437.0" font-size="13.5" fill="#1b2733" font-weight="700">сержант Анна Рид</text>
