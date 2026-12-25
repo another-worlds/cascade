@@ -20,7 +20,7 @@ Nothing in the city or the game is changed here.
 | [mountain.md](mountain.md) | drawn, 2026-12-25, Alex has not answered: the mountain by the cleft, its two banks and the upper port, plan and section, passport, samples, light, trains through it; limits set before the draft |
 | [silhouette.md](silhouette.md) | in work, 2026-12-25: Alex chose «Каскад» and «Раскол», without «Горны», and asks for the agent's own proposal and, separately, a city with both giants; three silhouettes of the city, what is wrong today in numbers, limits and what came out, what strangers said; own frames in [look/](look/README.md) |
 | [net.md](net.md) | a proposal, 2026-12-25, asked for by Alex, he has not looked: the network of schemes of the city, what it takes, makes and sends out, power, water and heat, the day of an ordinary person and what they change; the places on the silhouette are derived from it |
-| [net-silhouette.md](net-silhouette.md) | in work, 2026-12-25: the silhouette that follows from the network of schemes, on the base Alex chose; samples and limits set before the draft |
+| [net-silhouette.md](net-silhouette.md) | a sample to judge, 2026-12-25, waits for Alex: the silhouette that follows from the network of schemes, on the base he chose; samples, limits, results |
 | [two-silhouettes.md](two-silhouettes.md) | answered by Alex, 2026-12-25: two silhouettes side by side; the base is «Расколотый каскад» by the port, «Каскад» goes elsewhere, first the network of schemes; districts, the business centre, samples and limits |
 
 ---
