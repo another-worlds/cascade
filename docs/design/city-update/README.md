@@ -16,8 +16,8 @@ Nothing in the city or the game is changed here.
 | [transit.md](transit.md) | the schemes of the whole public transport, macro, meso, micro, with passports: who carries whom, rooms of the train, the hold, the station, the depot, the rescue; accepted in the main thing, 2026-12-24 |
 | [local.md](local.md) | the schemes of the local lines, accepted in the main thing, 2026-12-24: five suspended lines and a shift shuttle to where the rings do not go, macro, meso, micro, with passports |
 | [people-look.md](people-look.md) | samples to choose from, waits for Alex: how the platform, the way, the port's station and «Ступени» look, by which art rules and patterns; own frames in [look/](look/README.md) |
-| [local-look.md](local-look.md) | samples to choose from, wait for Alex: how the local car, its stop and the shift shuttle look, limits and what came out, where they are worse than their samples; own frames in [look/](look/README.md) |
-| [silhouette.md](silhouette.md) | samples to choose from, wait for Alex: three silhouettes of the city, what is wrong today in numbers, limits and what came out, what strangers said; own frames in [look/](look/README.md) |
+| [local-look.md](local-look.md) | samples accepted by Alex, 2026-12-25: how the local car, its stop and the shift shuttle look, limits and what came out, where they are worse than their samples; own frames in [look/](look/README.md) |
+| [silhouette.md](silhouette.md) | answered by Alex, 2026-12-25: a synthesis of «Раскол» and «Горны»; three silhouettes of the city, what is wrong today in numbers, limits and what came out, what strangers said; own frames in [look/](look/README.md) |
 
 ---
 

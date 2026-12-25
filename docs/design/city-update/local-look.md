@@ -1,6 +1,6 @@
 # How the local car, its stop and the shift shuttle look (Как выглядят местный вагон, остановка и челнок смены)
 
-Status: samples made, wait for Alex, 2026-12-24. He asked for them: «Делай образцы вагона, остановки и челнока». The
+Status: accepted by Alex, 2026-12-25: «Вагон, остановка и челнок годятся». He asked for them: «Делай образцы вагона, остановки и челнока». The
 work of each thing is accepted in [the schemes of the local lines](local.md). Nothing is built in the city or in the
 game. It rests on the art rules Г-1…Г-14 of
 [the visual target](https://github.com/another-worlds/cascade/blob/a893da7b/docs/design/visual-target.md) and continues
