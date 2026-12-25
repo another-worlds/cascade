@@ -22,11 +22,11 @@ export const breath = (from, to, h) => sum(rose.map(([w, s]) => s * puff(from, t
 /** People × share for a source: how much of it is breathed by the whole city. */
 const harm = (at, h) => sum(homes.map((o) => o.people * breath(at, o.at, h)));
 export const heavy = CITY.parcels.filter((p) => p.use === 'power').map((p) => ({id: p.id, at: mid(p.box), h: p.high * .5, jobs: p.jobs, area: (p.box[2] - p.box[0]) * (p.box[3] - p.box[1])}));
-const sites = CITY.parcels.filter((p) => ['power', 'works'].includes(p.use)).map((p) => ({id: p.id, at: mid(p.box), now: p.use === 'power', area: (p.box[2] - p.box[0]) * (p.box[3] - p.box[1]), high: p.high}));
+const sites = CITY.parcels.filter((p) => ['power', 'works'].includes(p.use) && !N.dust.taken.some((b) => b[0] < p.box[2] && b[2] > p.box[0] && b[1] < p.box[3] && b[3] > p.box[1])).map((p) => ({id: p.id, at: mid(p.box), now: p.use === 'power', area: (p.box[2] - p.box[0]) * (p.box[3] - p.box[1]), high: p.high}));
 const gates = [[mid(byId.get('strelka0').box), 1 / 7], [mid(byId.get('gate0').box), 6 / 7]];
 const D = N.dust, haul = (at) => Math.min(...gates.map(([g]) => flat(g, at))), stack = D.stack;
 for (const s of sites) { s.harm = harm(s.at, stack); s.haul = haul(s.at); s.rift = rift(...s.at); }
-const nowHeavy = sites.filter((s) => s.now), want = sum(nowHeavy.map((s) => s.area));
+const nowHeavy = heavy.map((h) => ({...h, now: true, harm: harm(h.at, stack), haul: haul(h.at)})), want = sum(nowHeavy.map((s) => s.area));
 /** Takes the best places until the floor of the heavy works is there; `k`: how dear a kilometre of the way is against dust. */
 const choose = (k) => { const hm = sum(sites.map((s) => s.harm)) / sites.length, hh = sum(sites.map((s) => s.haul)) / sites.length, out = []; let a = 0; for (const s of [...sites].sort((p, q) => (p.harm / hm + k * p.haul / hh) - (q.harm / hm + k * q.haul / hh))) { if (a >= want) break; out.push(s); a += s.area; } return out; };
 const mean = (l, f) => sum(l.map((s) => s[f] * s.area)) / sum(l.map((s) => s.area));
@@ -79,7 +79,7 @@ export {group};
 // ---------- 4. relief: the steps beside the rift, and the wall ----------
 const F = N.relief, wob = (x, z, k) => Math.sin(x / F.wave + k * 2.1) * Math.cos(z / F.wave * .8 - k) * F.bend;
 /** Height of the ground over the port's deck: the north side is broken into high steps, the south is a gentle slope, the wedge in the east is lowest. */
-export function ground(x, z) { const {d} = rift(x, z), s = zone(x, z); return sum(F.steps.map((q, k) => { const e = q.at * (s === 'wedge' ? 1.35 : 1) + wob(x, z, k), t = clamp((d - e) / q.wide, 0, 1); return q.rise * F.side[s] * t * t * (3 - 2 * t); })); }
+export function ground(x, z) { const {d} = rift(x, z), s = zone(x, z); return sum(F.steps.map((q, k) => { if (q.only && q.only !== s) return 0; const e = q.at * (s === 'wedge' ? 1.35 : 1) + wob(x, z, k), t = clamp((d - e) / q.wide, 0, 1); return q.rise * F.side[s] * t * t * (3 - 2 * t); })); }
 export const zone = (x, z) => { const a = Math.atan2(z, x) * 180 / Math.PI; return a > -37 && a < 33 ? 'wedge' : a <= -37 || a > 175 ? 'north' : 'south'; };
 
 // ---------- 5. the place of «Каскад» ----------
@@ -111,7 +111,7 @@ for (const c of [ok[0], ...cascade.next]) c.share = sum([...wins].map(([b, n]) =
 { const g = cands.filter((c) => flat(c.at, [1930, 0]) < 200)[0]; if (g) cascade.old = {...g, why: g.no}; }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const n0 = (v) => Math.round(v).toLocaleString('ru-RU'), pc = (v) => `${Math.round(v * 100)} %`, S = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${pc(v)}`).join(', ');
-  console.log(`пыль: чертёж ${dust.now.harm.toExponential(2)} везти ${n0(dust.now.haul)} м; ${dust.tries.map((t) => `вес пути ${t.k}: ${pc(t.harm / dust.now.harm)} пыли, ${n0(t.haul)} м`).join('; ')}`); console.log(`взято ${dust.best.k}: переставить ${dust.moved} из ${dust.best.n}; было ${S(dust.sidesNow)}; стало ${S(dust.sides)}`);
+  console.log(`пыль: чертёж ${dust.now.harm.toExponential(2)} везти ${n0(dust.now.haul)} м; ${dust.tries.map((t) => `вес пути ${t.k}: ${pc(t.harm / dust.now.harm)} пыли, ${n0(t.haul)} м`).join('; ')}`); console.log(`взято ${dust.best.k}: на новых местах ${dust.moved} из ${dust.best.n}; было ${S(dust.sidesNow)}; стало ${S(dust.sides)}`);
   console.log('дома с самой большой пылью:', homeDust.sort((a, b) => b.now - a.now).slice(0, 6).map((h) => `${h.id} ${side(h.at)} ${pc(h.then / h.now)}`).join(', '));
   console.log('центры:', centres.slice(0, 18).map((c) => `${c.name} [${c.at}] ${n0(c.mean)} главный ${pc(c.top)} ${c.core ? 'ядро' : `второй ${pc(c.second)}`}, от ${n0(c.spread[0])} до ${n0(c.spread[1])}`).join('\n   '));
   const row = (c) => `[${c.at}] ступени ${c.way}, уступ ${c.up.toFixed(0)} м, ${c.stop} ${c.far} м; ${c.score?.toFixed(2)}; побед ${pc(c.share ?? 0)}; ${keys.map((k) => `${k} ${c.cost[k].toFixed(1)}`).join(' ')} ${c.no.join()}`; console.log(`«Каскад»: годных клеток ${cascade.ok}\n  ` + [cascade.best, ...cascade.next].map(row).join('\n  ') + (cascade.old ? '\n  прежний мегадок ' + row(cascade.old) : ''));
