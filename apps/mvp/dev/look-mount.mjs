@@ -22,7 +22,7 @@ const row = (list, step, pad) => list.flatMap(([a, b]) => { const x0 = a + pad, 
 const hash = (n) => { const v = Math.sin(n * 91.7 + 3.1) * 43758.5453; return v - Math.floor(v); };
 
 /** The mountain's bodies; `own`: other slices of another mountain on the same banks (look-grow.mjs). */
-export function bodies(own = {north: NORTH, south: SOUTH, from: 410, to: 2430, big: ['north', 'south'], sills: [-18, 2731], barge: [1410, 1662, -336], stop: true}) {
+export function bodies(own = {north: NORTH, south: SOUTH, from: 410, to: 2430, big: ['north', 'south'], sills: [-18, 2731], port: [1186, 1634], stop: true}) {
   const list = {}, add = (n, x, y, z, turn = 0, s = 1) => { (list[n] ??= []).push([...G(x, y, z), MAIN.yaw + turn, s, s, s]); };
   for (const n of own.big) add(n, 0, 0, 0);
   for (const x of own.sills) add('sill', x, 0, 0);
@@ -32,8 +32,11 @@ export function bodies(own = {north: NORTH, south: SOUTH, from: 410, to: 2430, b
   // The gallery is open at the stop one may walk; the others are drawn as a piece of the wall.
   if (own.stop) add('bay', 1100, LINE, 150);
   for (let x = own.from; x < own.to; x += 60) if (!own.stop || Math.abs(x + 20 - 1100) > 138) add(STOPS.some((s) => Math.abs(s - x - 20) < 31) ? 'walk_stop' : 'walk_way', x + 20, LINE, 150);
-  // The great ship at the arms of the upper port, one on the road below, one far down the rift.
-  add('barge', ...own.barge); add('barge', 1900, -128, -30); add('barge', 4300, -128, 20);
+  // A great ship lies broadside at either end of the upper port, freighters come to its decks; one great ship is on the road below, one far down the rift.
+  const [a, b] = own.port;
+  add('barge', a - 206, 1682, -52, Math.PI / 2); add('barge', b + 206, 1682, -52, -Math.PI / 2);
+  for (const [x, y, z, turn, s] of [[a - 420, 1800, -40, 1.5, 1], [a - 760, 1740, 150, 1.75, 1.2], [b + 470, 1810, -80, -1.5, 1.1], [b + 900, 1760, -260, -1.3, 1], [a + 120, 1790, -560, .5, 1.1], [b - 60, 1700, 960, 2.8, 1]]) add('hauler', x, y, z, turn, s);
+  add('barge', 1900, -128, -30); add('barge', 4300, -128, 20);
   return list;
 }
 
@@ -42,7 +45,7 @@ export const FIRE = [1.0, .36, .09], ICE = [.42, .66, 1.0];
 const LIGHTS = [
   [620, 60, -110, 70, ...FIRE.map((v) => v * 13000), 1], [1130, 60, -110, 70, ...FIRE.map((v) => v * 13000), 1], [1640, 60, -110, 70, ...FIRE.map((v) => v * 13000), 1], [2160, 60, -110, 70, ...FIRE.map((v) => v * 13000), 1],
   [800, 415, 140, 90, ...ICE.map((v) => v * 6500), 1], [1420, 415, 140, 90, ...ICE.map((v) => v * 6500), 1], [2040, 415, 140, 90, ...ICE.map((v) => v * 6500), 1],
-  [1410, 1810, -330, 60, ...ICE.map((v) => v * 3500), 0],
+  ...[1110, 1710].map((x) => [x, 1800, -60, 60, ...ICE.map((v) => v * 1500), 0]),
 ];
 export function setLights(list = LIGHTS) {
   if (!HEARTHS) return;
@@ -83,7 +86,7 @@ export function traffic(group, n = 26, port = [1410, 1795, -95]) {
       col.set([5, 5.2, 5.6], i * 6); col.set([4.2 * on, .35 * on, .18 * on], i * 6 + 3);
     }
     for (let k = 0; k < ways; k++) {
-      const u = ((k / ways + t / 130) % 1) * 2 - 1, far = Math.sign(u) * Math.abs(u) ** 1.5, i = n + k, x = port[0] - far * 5200, y = port[1] - 520 * far * far * (u < 0 ? .5 : 1), z = port[2] - 700 * far * far * Math.sign(-u), on = .6 + .4 * (Math.sin(t * 5 + k * 2.3) > 0);
+      const u = ((k / ways + .05 * hash(k * 5) + t / 130) % 1) * 2 - 1, far = Math.sign(u) * Math.abs(u) ** 1.5, i = n + k, x = port[0] - far * 5200, y = port[1] - 520 * far * far * (u < 0 ? .5 : 1), z = port[2] - 700 * far * far * Math.sign(-u), on = .6 + .4 * (Math.sin(t * 5 + k * 2.3) > 0);
       pos.set(G(x, y, z), i * 6); pos.set(G(x + 14, y + 3, z), i * 6 + 3);
       col.set([5, 5.2, 5.6], i * 6); col.set([4.2 * on, .35 * on, .18 * on], i * 6 + 3);
     }

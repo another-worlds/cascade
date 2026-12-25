@@ -79,14 +79,14 @@ const VARIANTS = {
     more: [['mid_homes', 1900, -2050, .5, 1.15, .95], ['mid_homes', 2350, -2650, .3, .9, .66]],
     blocks: [['one', MAIN.x, MAIN.z, MAIN.yaw], ['one_steps', FIRST.x, FIRST.z, FIRST.yaw]],
     gate: 0, foot: [-2300, 700],
-    hill: {big: ['one_north', 'one_south'], north: [[440, 805], [820, 1215], [1230, 1650], [1665, 2200]], south: [[-150, 170], [185, 530], [545, 940], [955, 1390], [1405, 1810], [1825, 2200]], from: 440, to: 2190, sills: [2731], barge: [1935, 1662, -336], stop: false},
-    lights: [[300, 60, -110], [900, 60, -110], [1500, 60, -110], [2060, 60, -110]], docks: [[800, 415, 140], [1420, 415, 140], [1980, 415, 140]], brow: [1935, 1800, -300],
+    hill: {big: ['one_north', 'one_south'], north: [[440, 805], [820, 1215], [1230, 1650], [1665, 2200]], south: [[-150, 170], [185, 530], [545, 940], [955, 1390], [1405, 1810], [1825, 2200]], from: 440, to: 2190, sills: [2731], port: [1700, 2170], stop: false},
+    lights: [[300, 60, -110], [900, 60, -110], [1500, 60, -110], [2060, 60, -110]], docks: [[800, 415, 140], [1420, 415, 140], [1980, 415, 140]], brow: [[1624, 1800, -60], [2246, 1800, -60]],
   },
   two: {
     centre: {x: -60, z: -1560, rx: 1500, rz: 1080, crest: [-230, -1120], face: 0, scale: 1, most: 104},
     blocks: [['mount', MAIN.x, MAIN.z, MAIN.yaw]], gate: 0, low: [120, 1180, -Math.PI / 2], foot: [-3000, 600],
     hill: undefined,
-    lights: [[620, 60, -110], [1130, 60, -110], [1640, 60, -110], [2160, 60, -110]], docks: [[800, 415, 140], [1420, 415, 140], [2040, 415, 140]], brow: [1410, 1800, -300],
+    lights: [[620, 60, -110], [1130, 60, -110], [1640, 60, -110], [2160, 60, -110]], docks: [[800, 415, 140], [1420, 415, 140], [2040, 415, 140]], brow: [[1110, 1800, -60], [1710, 1800, -60]],
   },
 };
 
@@ -186,7 +186,7 @@ function scene(name, title, text) {
       for (const [n, l] of Object.entries(hill)) (/^one_/.test(n) ? grow : mount)[n] = l;
       for (const [file, list] of [['city', X.keep], ['sil', X.sil], ['grow', grow], ['mount', mount]]) buildMasses({file, list}, group, {curved: true, depth: true, sector: file === 'mount' ? 900 : 7000});
       buildSteam(X.plume, group);
-      setLights([...V.lights.map((p) => [...p, 70, ...FIRE.map((v) => v * 13000), 1]), ...V.docks.map((p) => [...p, 90, ...ICE.map((v) => v * 6500), 1]), [...V.brow, 60, ...ICE.map((v) => v * 3500), 0]]);
+      setLights([...V.lights.map((p) => [...p, 70, ...FIRE.map((v) => v * 13000), 1]), ...V.docks.map((p) => [...p, 90, ...ICE.map((v) => v * 6500), 1]), ...V.brow.map((p) => [...p, 60, ...ICE.map((v) => v * 1500), 0])]);
       hearths.uHeTown.value.set(V.centre.x, V.centre.z, V.centre.rx, V.centre.rz);
       const fly = traffic(group, 26, [name === 'one' ? 1935 : 1410, 1795, -95]); fly(0);
       window.growth = {name, tall: X.tall, count: X.count, lost: X.lost, measure: () => measure(X, V.centre)};

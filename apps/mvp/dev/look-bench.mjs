@@ -189,7 +189,7 @@ window.look = {
     scene.background = new THREE.Color(0, 0, 0);
     city.group.updateMatrixWorld(true);
     city.group.traverse((o) => {
-      if (!o.isInstancedMesh || !/^mass:/.test(o.name)) return;
+      if (!o.isInstancedMesh || !/^mass:(?!hauler|barge)/.test(o.name)) return; // a ship is not a building
       for (let q = o; q; q = q.parent) if (!q.visible) return;
       const c = new THREE.InstancedMesh(o.geometry, mat, o.count);
       c.instanceMatrix = o.instanceMatrix; c.frustumCulled = false; c.matrixAutoUpdate = false; c.matrix.multiplyMatrices(inv, o.matrixWorld); scene.add(c);
@@ -211,7 +211,7 @@ window.look = {
     scene.background = new THREE.Color(1, 1, 1);
     city.group.updateMatrixWorld(true);
     city.group.traverse((o) => {
-      if (!o.isInstancedMesh || !/^mass:/.test(o.name)) return;
+      if (!o.isInstancedMesh || !/^mass:(?!hauler|barge)/.test(o.name)) return; // a ship is not a building
       for (let q = o; q; q = q.parent) if (!q.visible) return;
       const c = new THREE.InstancedMesh(o.geometry, black, o.count);
       c.instanceMatrix = o.instanceMatrix; c.frustumCulled = false; c.matrixAutoUpdate = false;

@@ -171,31 +171,43 @@ def docks(S):
 
 
 def head(m, a, b):
-    """The upper port: the tall slice leans out over the cleft and opens like a jaw. A harbour 120 m high goes right through it
-    from the west to the east and looks into the cleft too; ships stand in its bays in cold light, landing decks run out at both
-    ends, and a great ship lies under the brow, held by three arms. No ropes: big ships never go down into the rift."""
-    F0, C, Z0, Z1 = 1738, 1858, -236, 130
-    belly = lambda z: 1716 - (z - Z0) * 316 / 666
-    roof = lambda z: 1872 + (z + 262) * 132 / 692
-    brow = lambda y: Z0 - 26 * (y - 1716) / 156
-    P = lambda x, l: [(x, y, z) for y, z in l]
-    def body(l0, l1, mat='m_hull'):
-        """A prism along x: its section by corners (y, z), the lower pair and the upper pair."""
-        (p, q), (r, s) = l0, l1
-        m.hexa([(a, *p), (a, *q), (b, *q), (b, *p)], [(a, *r), (a, *s), (b, *s), (b, *r)], mat)
-    # The lower jaw, the back, the upper jaw.
-    body(((belly(Z1), Z1), (1716, Z0)), ((F0, Z1), (F0, brow(F0))))
-    body(((1400, 430), (belly(Z1), Z1)), ((roof(430), 430), (roof(Z1), Z1)))
-    body(((C, Z1), (C, brow(C))), ((roof(Z1), Z1), (1872, -262)))
+    """The upper port. A terminal lies across the tall slice like a bar, over the cleft on one side and over the city on the
+    other; it grows out of the slice in steps, as the mountain does, upside down. Two harbours go right through it from the
+    west to the east in cold light. Landing decks run out at five heights, a great ship lies broadside at either end (the
+    page puts them there, make_mount.py's barge). No boom, no ropes: ships land, stand and leave."""
+    F0, C, Z0, Z1, G0, G1 = 1738, 1846, -236, 130, 1700, 1792
+    def body(l0, l1, mat='m_hull', inn=0, foot=False):
+        """A prism along x: its section by corners (y, z), the lower pair and the upper pair, the greater z first."""
+        (p, q), (r, s), x0, x1 = l0, l1, a + inn, b - inn
+        m.hexa([(x0, *p), (x0, *q), (x1, *q), (x1, *p)], [(x0, *r), (x0, *s), (x1, *s), (x1, *r)], mat)
+        # A cold line at the foot of the step, on both end walls.
+        for x, e in ((x0, -1), (x1, 1)) if foot else ():
+            y = max(p[0], q[0]) + 5
+            m.box((min(x, x + e * 3), y, min(p[1], q[1]) + 8), (max(x, x + e * 3), y + 3, max(p[1], q[1]) - 8), 'm_line')
+    # The slice itself goes on up: the core between the two harbours, the watch over the roofs.
+    body(((1400, 430), (1480, Z1)), ((1884, 430), (1884, Z1)))
+    body(((1884, 428), (1884, 236)), ((1982, 408), (1982, 286)), 'm_hull', 26)
+    m.hexa([(a + 20, 1936, 432), (a + 20, 1936, 258), (b - 20, 1936, 258), (b - 20, 1936, 432)], [(a + 20, 1956, 428), (a + 20, 1956, 262), (b - 20, 1956, 262), (b - 20, 1956, 428)], 'm_dark')
+    m.box((a + 18, 1941, 256), (b - 18, 1951, 434), 'm_dock')
     for x, n in ((a, -1), (b, 1)):
-        Q = [(x, 1400, 430), (x, belly(Z1), Z1), (x, roof(Z1), Z1), (x, roof(430), 430)]
+        Q = [(x, 1400, 430), (x, 1480, Z1), (x, 1884, Z1), (x, 1884, 430)]
         m.dress(Q if n < 0 else [Q[1], Q[0], Q[3], Q[2]], (n, 0, 0), bay=96, rows=(60, 110, 190), belt=False, lamps=5)
-    Q = [(a, 1400, 430), (b, 1400, 430), (b, 1716, Z0), (a, 1716, Z0)]
-    m.dress(Q, (0, -.903, -.429), bay=96, rows=(60, 110, 190), belt=False, lamps=2, slats=.35)
-    # The harbour: the lit back wall and ceiling, walls between the bays, a ship in most of them.
+    # Steps under the terminal, three to the cleft, two to the city.
+    body(((1480, Z1), (1556, -14)), ((F0, Z1), (F0, -22)), foot=True)
+    body(((1626, -14), (1652, -122)), ((F0, -14), (F0, -130)), 'm_dark', 16)
+    body(((1700, -122), (1706, -230)), ((F0, -122), (F0, Z0)), foot=True)
+    body(((1586, 520), (1500, 430)), ((G0, 528), (G0, 430)), foot=True)
+    body(((1664, 640), (1640, 520)), ((G0, 648), (G0, 520)), 'm_dark', 16)
+    # The two roofs.
+    body(((C, Z1), (C, -258)), ((1884, Z1), (1872, -266)))
+    body(((G1, 656), (G1, 430)), ((1812, 662), (1828, 430)))
+    # The harbours: the lit back walls and ceilings, walls between the bays, ships in most of them.
     m.box((a + 4, F0, Z1 - 3), (b - 4, C, Z1 + 1), 'm_washc')
     m.box((a + 4, C - 1.6, -200), (b - 4, C + 1, Z1), 'm_washc')
-    m.box((a - 2, F0 - 1, brow(F0) + 2), (b + 2, F0 + 1, Z1), 'm_deck')
+    m.box((a - 2, F0 - 1, Z0 + 2), (b + 2, F0 + 1, Z1), 'm_deck')
+    m.box((a + 4, G0, 429), (b - 4, G1, 433), 'm_washc')
+    m.box((a + 4, G1 - 1.6, 430), (b - 4, G1 + 1, 616), 'm_washc')
+    m.box((a - 2, G0 - 1, 430), (b + 2, G0 + 1, 646), 'm_deck')
     n = 6
     w = (b - a - 40) / n
     for i in range(n + 1):
@@ -208,49 +220,59 @@ def head(m, a, b):
             m.box((x + w - 10, F0 + 1, 24), (x + w - 8, F0 + 1.8, 120), 'm_dock')
             if i % 6 != 2:
                 craft(m, x + w / 2, F0 + 1, 34, (74, 62, 0, 82, 70, 58)[i], i)
-    # The ceiling's rows of light over the way of the ships; the way itself is marked on the floor.
+            if i % 6 != 4:
+                craft(m, x + w / 2, G0 + 1, 470, (84, 66, 90, 72, 0, 80)[i], i + 9)
     for z in (-168, -112, -56, 0):
         m.box((a + 10, C - 5, z - 2.6), (b - 10, C - 1, z + 2.6), 'm_dock')
+    for z in (480, 540, 600):
+        m.box((a + 10, G1 - 5, z - 2.6), (b - 10, G1 - 1, z + 2.6), 'm_dock')
     for z in (-186, -6):
         m.box((a - 120, F0 + 1, z - 1.6), (b + 120, F0 + 2, z + 1.6), 'm_line')
-    # Pillars to the cleft: the brow is open between them, so the light is seen from the road below.
+    # Pillars along both open sides: the light is seen from the road below and from the city.
     k = 5
     for i in range(k + 1):
         x = a + 14 + (b - a - 28) * i / k
         t = 13 if i in (0, k) else 8
-        m.hexa([(x - t, F0, brow(F0) + 5), (x + t, F0, brow(F0) + 5), (x + t, F0, brow(F0) + 40), (x - t, F0, brow(F0) + 40)], [(x - t, C, brow(C) + 5), (x + t, C, brow(C) + 5), (x + t, C, brow(C) + 56), (x - t, C, brow(C) + 56)], 'm_hull')
-        m.box((x - 1, F0 + 6, brow(F0) - 4), (x + 1, C - 8, brow(F0) + 7), 'm_line')
-    # The rim of the mouth: a thick dark lip, light under the upper one.
-    m.box((a - 7, C - 1, brow(C) - 5), (b + 7, C + 11, brow(C) + 12), 'm_dark')
-    m.box((a + 4, C - 4, brow(C) - 2), (b - 4, C - 1, brow(C) + 6), 'm_dock')
-    m.box((a - 7, F0 - 10, brow(F0) - 5), (b + 7, F0, brow(F0) + 10), 'm_dark')
-    for x, e in ((a, -1), (b, 1)):
-        m.box((min(x, x + e * 8), C - 1, -250), (max(x, x + e * 8), C + 12, Z1 + 16), 'm_dark')
-        m.box((min(x + e * 1, x + e * 6), C - 4, -236), (max(x + e * 1, x + e * 6), C - 1, Z1), 'm_dock')
-        m.box((min(x, x + e * 9), F0 - 12, Z1), (max(x, x + e * 9), C + 12, Z1 + 20), 'm_dark')
-        # The landing deck that meets the ships: it narrows outwards, a row of lights leads in.
-        x1 = x + e * 170
-        lo = [(x, F0 - 34, -206), (x1, F0 - 12, -150), (x1, F0 - 12, 30), (x, F0 - 34, 96)]
-        hi = [(x, F0, -214), (x1, F0, -156), (x1, F0, 36), (x, F0, 104)]
-        if e < 0:
-            lo, hi = lo[::-1], hi[::-1]
-        m.hexa(lo, hi, 'm_hull')
-        for i in range(5):
-            m.box((x + e * (18 + 34 * i) - 5, F0 + 1, -97), (x + e * (18 + 34 * i) + 5, F0 + 2, -95), 'm_dock')
-        m.box((min(x1, x1 + e * 3), F0 - 6, -152), (max(x1, x1 + e * 3), F0 - 2, 32), 'm_dock')
-        m.tube((x + e * 96, F0, 44), (x + e * 96, F0 + 2, 44), 40, 'm_dark', 8)
-        craft(m, x + e * 96, F0 + 2, 12, 62, 7)
-        for z in (-120, 20):
-            m.beam((x + e * 6, F0 - 120, z), (x + e * 120, F0 - 24, z), 12, 14, 'm_dark')
-    # Three arms hold the ship that is too big for the harbour (the page puts it there, make_mount.py's barge).
-    for x in (a + 80, (a + b) / 2, b - 80):
-        m.beam((x, 1716, -214), (x, 1674, -288), 20, 18, 'm_steel')
-        m.box((x - 15, 1642, -298), (x + 15, 1692, -284), 'm_dark')
-        m.box((x - 11, 1690, -297), (x + 11, 1693, -285), 'm_line')
-    m.box((a + 10, 1868, -276), (b - 10, 1878, -240), 'm_pale')
-    m.box((a + 14, 1866, -277), (b - 14, 1868, -262), 'm_dock')
-    m.mast(a + 114, 1950, 470, 44 if a < 1400 else 24, 9)
-    m.mast(b - 94, 1950, 500, 34 if a < 1400 else 20)
+        m.hexa([(x - t, F0, Z0 + 4), (x + t, F0, Z0 + 4), (x + t, F0, Z0 + 36), (x - t, F0, Z0 + 36)], [(x - t, C, Z0 - 14), (x + t, C, Z0 - 14), (x + t, C, Z0 + 40), (x - t, C, Z0 + 40)], 'm_hull')
+        m.hexa([(x - t, G0, 612), (x + t, G0, 612), (x + t, G0, 642), (x - t, G0, 642)], [(x - t, G1, 606), (x + t, G1, 606), (x + t, G1, 652), (x - t, G1, 652)], 'm_hull')
+    # The rims of the mouths: thick dark lips, light under the upper ones.
+    m.box((a - 7, C - 1, Z0 - 28), (b + 7, C + 11, Z0 - 10), 'm_dark')
+    m.box((a + 4, C - 4, Z0 - 24), (b - 4, C - 1, Z0 - 14), 'm_dock')
+    m.box((a - 7, G1 - 1, 650), (b + 7, G1 + 10, 668), 'm_dark')
+    m.box((a + 4, G1 - 4, 654), (b - 4, G1 - 1, 662), 'm_dock')
+
+    def leaf(x0, z0, x1, z1, y, way, L=0, seed=0, thin=.8):
+        """A landing deck: thick at the mountain, thin outside, a cold line round its edge, a disc, a ship across the way."""
+        cx, cz, h = (x0 + x1) / 2, (z0 + z1) / 2, 34
+        c = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+        out = {'x-': (0, 3), 'x+': (1, 2), 'z-': (0, 1), 'z+': (2, 3)}[way]
+        pull = lambda q, i, k_: ((q[0], cz + (q[1] - cz) * k_) if way[0] == 'x' else (cx + (q[0] - cx) * k_, q[1])) if i in out else q
+        hi = [pull(q, i, thin) for i, q in enumerate(c)]
+        lo = [pull(q, i, thin - .1) for i, q in enumerate(c)]
+        m.hexa([(p[0], y - (9 if i in out else h), p[1]) for i, p in enumerate(lo)], [(p[0], y, p[1]) for p in hi], 'm_hull')
+        for i in range(4):
+            p, q = hi[i], hi[(i + 1) % 4]
+            if not (i in out or (i + 1) % 4 in out):
+                continue
+            m.beam((p[0], y + .6, p[1]), (q[0], y + .6, q[1]), 3.2, 3.2, 'm_dock' if i in out and (i + 1) % 4 in out else 'm_line')
+        px, pz = (cx * .5 + (x0 if way == 'x-' else x1 if way == 'x+' else cx) * .5, cz * .5 + (z0 if way == 'z-' else z1 if way == 'z+' else cz) * .5)
+        m.tube((px, y, pz), (px, y + 1.6, pz), 42, 'm_dark', 8)
+        if L:
+            craft(m, px, y + 2, pz - L / 2, L, seed)
+    # Out of the ends, where the ways of the ships come in; lower ones from the core.
+    leaf(a - 170, -206, a, 104, F0, 'x-', 74, 7, .62), leaf(b, -206, b + 170, 104, F0, 'x+', 74, 8, .62)
+    leaf(a - 150, 170, a, 330, 1580, 'x-', 96, 3), leaf(b, 190, b + 160, 350, 1610, 'x+', 104, 4)
+    leaf(a - 120, 440, a, 600, G0, 'x-', 82, 5), leaf(b, 440, b + 120, 600, G0, 'x+', 82, 6)
+    # Over the cleft and over the city.
+    leaf(a + 26, -420, a + 176, Z0, 1722, 'z-', 92, 2), leaf(b - 190, -372, b - 40, -130, 1652, 'z-', 100, 1)
+    leaf(a + 40, 648, a + 190, 830, G0, 'z+', 96, 4), leaf(b - 200, 528, b - 40, 770, 1610, 'z+', 104, 2)
+    # Short thick arms that hold the great ship at either end.
+    for x, e in ((a - 170, -1), (b + 170, 1)):
+        for z in (-140, -50, 40):
+            m.box((min(x - e * 30, x + e * 16), F0 - 42, z - 9), (max(x - e * 30, x + e * 16), F0 - 10, z + 9), 'm_dark')
+            m.box((min(x + e * 2, x + e * 14), F0 - 9.6, z - 7), (max(x + e * 2, x + e * 14), F0 - 7, z + 7), 'm_line')
+    m.mast(a + 114, 1950, 350, 44 if a < 1400 else 24, 9)
+    m.mast(b - 94, 1950, 360, 34 if a < 1400 else 20)
 
 
 def bridges(m, runs):

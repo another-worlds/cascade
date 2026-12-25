@@ -428,7 +428,7 @@ void main() {
   }
   col = (col * lidH.a + lidH.rgb) * apTr + apIn;
   ${HEARTHS ? `// Under the high smoke of the samples the far plain is as grey as the sky over it.
-  if (uOwnAir > 0.5) { float far = smoothstep(4000.0, 12000.0, dist) * smoothstep(9000.0, 3000.0, uAir[0].w), s4 = max(-dot(V, uAir[1].xyz), 0.0); s4 *= s4; col = mix(col, dot(col, vec3(0.3, 0.55, 0.15)) * uHeSky.rgb * 0.8, far * uHeSky.w * (1.0 - 0.75 * s4 * s4)); }` : ''}
+  if (uOwnAir > 0.5) { float far = smoothstep(4000.0, 12000.0, dist) * smoothstep(9000.0, 3000.0, uAir[0].w), s4 = max(-dot(V, uAir[1].xyz), 0.0); s4 *= s4; col = mix(col, dot(col, vec3(0.3, 0.55, 0.15)) * uHeSky.rgb * 0.8, far * uHeSky.w * (1.0 - 0.45 * s4 * s4)); col *= 1.0 - 0.62 * far * uHeSky.w * smoothstep(13000.0, 30000.0, dist); }` : ''}
   if (uDebug > 2.5 && uDebug < 4.5) col = vSurf.w > 1e-5 ? vec3(1.0, 0.0, 0.0) : (dot(N, L) <= 0.0 ? vec3(0.0, 0.0, 1.0) : vec3(0.3));
   else if (uDebug > 1.5) col = vec3(0.5) * max(dot(N, L), 0.0) + 0.05;
   else if (uDebug > 0.5) col = alb * 4.0;

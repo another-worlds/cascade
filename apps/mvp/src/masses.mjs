@@ -123,12 +123,14 @@ vec3 massLamps(vec2 p, vec2 w, float id) {
       vec3 gn = abs(normalize(cross(dFdx(vMassP), dFdy(vMassP))));
       vec2 st = cold ? vec2(3.4, 4.2) : vec2(4.6, 3.1), p = gn.y > 0.7 ? vMassP.xz : vec2(gn.x > gn.z ? vMassP.z : vMassP.x, vMassP.y), q = p / st, w = fwidth(q) + 1e-4, i = floor(q), f = abs(fract(q) - 0.5);
       float busy = 0.25 + 0.75 * massNoise(i / vec2(9.0, 3.0) + vMassId * 40.0), share = cold ? 0.62 : 0.34;
-      float on = step(massHash(i + vMassId * 91.0), share * busy * 1.3) * (0.45 + 0.8 * massHash(i * 1.7 + 3.0));
+      // Offices and homes are lit by floors: a run of rooms along one floor, a dark room here and there.
+      vec2 run = vec2(floor((i.x + 11.0 * massHash(vec2(i.y, 5.0))) / (cold ? 9.0 : 5.0)), i.y);
+      float on = step(massHash(run + vMassId * 91.0), share * busy * 1.45) * step(massHash(i + 7.0), 0.88) * (0.45 + 0.8 * massHash(run * 1.7 + 3.0));
       vec2 pane = clamp((vec2(0.40, cold ? 0.30 : 0.26) - f) / w + 0.5, 0.0, 1.0);
       float near = on * pane.x * pane.y, mean = share * busy * 0.40, far = smoothstep(0.3, 1.1, max(w.x, w.y));
       totalEmissiveRadiance *= mix(near, mean, far);
       // A few rooms keep the other light.
-      if (massHash(i + 17.0) > 0.88) totalEmissiveRadiance = mix(totalEmissiveRadiance.bgr, totalEmissiveRadiance, far);
+      if (massHash(run + 17.0) > 0.90) totalEmissiveRadiance = mix(totalEmissiveRadiance.bgr, totalEmissiveRadiance, far);
     }
     if (mk >= ${NAMES.indexOf('m_strw')} && mk <= ${NAMES.indexOf('m_strc')}) {
       // Whole quarters are brighter than others, and no street is lit evenly.
