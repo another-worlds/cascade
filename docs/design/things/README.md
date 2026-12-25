@@ -12,6 +12,7 @@ these pages. On paper only: nothing in the game follows from them until his word
 | [ox-signals-cheap.md](ox-signals-cheap.md) | how to count all that cheaply: what is made once, what is asked once a second, what is only an event, what it costs and where the table is wrong |
 | [crew-and-board-fields.md](crew-and-board-fields.md) | for the gameplay: which fields the navigator, the second seat and the dispatcher's board need, which of them the game already has |
 | [two-seats.md](two-seats.md) | two people in one cab: the driver of «Вол» and «Рысь» drives, the second reads the surroundings; who holds the lever, three phrases, what one person alone loses |
+| [command-post.md](command-post.md) | the map table of «Кордон»: the commander sees the last news, not the district; the age of a token, who hears an order and when, three orders and their price |
 | [rifle.md](rifle.md) | the automatic rifle «Попутчик» for the patrol that rides with the cargo: five sheets, the delays of the hands, the sight, every mark with its reader, whose paths it crosses |
 
 The sheets are drawn by [sheets.mjs](../../research/notes/ox/sheets.mjs), the numbers are counted by
