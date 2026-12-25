@@ -102,7 +102,7 @@ copied from the Claude project is one file: an English header (ID, domain,
 one line) and the full Russian text. Reviews marked «Not reviewed by
 Alex» (Лёша не смотрел) stay drafts until he looks. Working notes behind the
 reviews are in [notes/](notes/README.md), their pictures in
-[images/](images/README.md). Next free ID: ПВ-074: ПВ-040 to ПВ-069 are
+[images/](images/README.md). Next free ID: ПВ-080: ПВ-040 to ПВ-069, ПВ-074 and ПВ-075 are
 taken by other branches and pull requests, ПВ-070 to ПВ-073 are here.
 
 ## By domain
