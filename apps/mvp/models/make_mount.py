@@ -173,7 +173,7 @@ def docks(S):
 def head(m, a, b):
     """The upper port. A terminal lies across the tall slice like a bar, over the cleft on one side and over the city on the
     other; it grows out of the slice in steps, as the mountain does, upside down. Two harbours go right through it from the
-    west to the east in cold light. Landing decks run out at five heights, a great ship lies broadside at either end (the
+    west to the east in cold light. Landing decks run out at several heights, a great ship lies broadside at either end (the
     page puts them there, make_mount.py's barge). No boom, no ropes: ships land, stand and leave."""
     F0, C, Z0, Z1, G0, G1 = 1738, 1846, -236, 130, 1700, 1792
     def body(l0, l1, mat='m_hull', inn=0, foot=False):
