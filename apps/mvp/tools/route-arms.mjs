@@ -228,9 +228,10 @@ await run(async (first) => {
 
   if (await part('lane')) {
     await step('открытое стрельбище, винтовка', (B) => { B.jump('arms_lane'); return {hand: B.hand()?.kind, sling: B.R.st.person.sling?.kind ?? null}; });
-    const scope = await step('прицел', (B) => { const to = B.in('works', [140.6, 1.9, -71]); B.aim(to, 1); return {zoom: B.R.arms.zoom, fov: +B.M.view.camera.fov.toFixed(1), prompt: B.R.prompt()}; });
+    const scope = await step('прицел', (B) => { const to = B.in('works', [140.6, 1.9, -71]); B.aim(to, 1); return {zoom: B.R.arms.zoom, fov: +B.M.view.camera.fov.toFixed(1), prompt: B.R.prompt(), seen: B.R.arms.seen}; });
     await shot('scope');
     check('прицел приближает вшестеро', scope.zoom === 6 && scope.fov < 16, scope);
+    check('в стекле метры до щита и что это', scope.seen?.name === 'щит' && Math.abs(scope.seen.dist - 150) < 3, scope);
     const early = await step('короткое нажатие не стреляет', (B) => { const n = B.count('carbine_fire'); B.key('Mouse0', 0.12); return {fired: B.count('carbine_fire') - n, say: B.say()}; });
     check('винтовка стреляет только заряженной', early.fired === 0, early);
     const far = await step('три выстрела на 150 метров', (B) => { const to = B.in('works', [140.6, 1.9, -71]); for (let i = 0; i < 3; i++) { B.aim(to, 1.3); B.shot(to, 0.75); } B.go(0.6); return {...B.series('l150'), left: B.R.st.arms.guns.rifle.left}; });

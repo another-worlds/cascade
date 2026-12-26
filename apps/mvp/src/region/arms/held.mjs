@@ -70,15 +70,19 @@ export function createHeld(R) {
   const near = makeScope('arms:scope3', (bar, red) => { for (const s of [-1, 1]) bar(0.05, 0.0004, s * 0.045, 0); bar(0.0004, 0.05, 0, -0.045); bar(0.009, 0.0004, 0, -0.012); bar(0.006, 0.0004, 0, -0.022); bar(0.0011, 0.0011, 0, 0, red); });
   R.view.scene.add(far, near);
   // What the glass knows of whom it is on: metres, how fast he goes, and who he is if he says so.
-  const facts = plate(0.042, 0.021, 336, 168); facts.mesh.position.set(0.0315, -0.040, 0.0006); facts.mesh.frustumCulled = false; facts.mesh.renderOrder = 62;
+  const facts = plate(0.042, 0.021, 336, 168); facts.mesh.visible = false; facts.mesh.frustumCulled = false; facts.mesh.renderOrder = 62;
   Object.assign(facts.mesh.material, {transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false});
   let seekT = -1, on = null;
-  function glass(scope) {
-    if (facts.mesh.parent !== scope) scope.add(facts.mesh);
-    if (Math.abs(g.t - seekT) > 0.1) { seekT = g.t; const {eye, dir} = R.eyeDir(); on = R.squads?.seek?.(eye, dir, R.game.frameUp(g.frame)) ?? null; }
+  /** Who is on the line of the eyes; ten times a second at most. */
+  function find() { if (Math.abs(g.t - seekT) > 0.1) { seekT = g.t; const {eye, dir} = R.eyeDir(); on = R.squads?.seek?.(eye, dir, R.game.frameUp(g.frame)) ?? null; } return on; }
+  /** On the glass of the scope, or, smaller, low in the window of the open sight. */
+  const LOW = {far: [0.0315, -0.040, 0.0006, 1], open: [0.0078, 0.1088, -0.088, 0.62]};
+  function glass(scope, [px, py, pz, k]) {
+    if (facts.mesh.parent !== scope) { scope.add(facts.mesh); facts.mesh.position.set(px, py, pz); facts.mesh.scale.setScalar(k); }
+    find();
     const m = on ? Math.round(on.dist) : 0, v = on ? Math.round(on.v) : 0;
     facts.draw(on ? `${m}|${v}|${on.name}` : '-', (x, w, h) => {
-      x.clearRect(0, 0, w, h); x.textBaseline = 'alphabetic'; x.textAlign = 'left'; const say = (s, px, X, Y, c) => { x.font = `700 ${px}px ${FONT}`; x.lineWidth = 9; x.strokeStyle = 'rgba(4,10,14,0.85)'; x.strokeText(s, X, Y); x.fillStyle = c; x.fillText(s, X, Y); return x.measureText(s).width; };
+      x.clearRect(0, 0, w, h); x.textBaseline = 'alphabetic'; x.textAlign = 'left'; const say = (s, px, X, Y, c) => { x.font = `700 ${px}px ${FONT}`; x.lineWidth = 9; x.lineJoin = 'round'; x.strokeStyle = 'rgba(4,10,14,0.85)'; x.strokeText(s, X, Y); x.fillStyle = c; x.fillText(s, X, Y); return x.measureText(s).width; };
       if (!on) { say('— м', 58, 12, 70, '#9fb4bd'); return; }
       const a = say(`${m}`, 78, 12, 72, '#eaf7ff'); say('м', 44, 22 + a, 72, '#9fb4bd');
       say(on.name ?? 'не назвался', 42, 12, 118, on.name ? '#7fe0ff' : '#ffb53d'); if (v > 0) say(`${v} м/с`, 38, 12, 158, '#9fb4bd');
@@ -97,6 +101,14 @@ export function createHeld(R) {
 
   // ---- what is drawn: the body without its cell (and its fore-end), both apart
   let shown = null, seat = V(), bore = -0.8, line = BARE, scoped = null;
+  /**
+   * Through which glass he looks: `far`, the scope; `own`, the open sight of a weapon of this file; `carbine`, the same sight on the carbine,
+   * which work/fight.mjs draws; or null.
+   */
+  function aiming() {
+    if (held()) return S.reload > 0 ? null : scoped ? (S.aim > 0.9 && S.up > 0.9 ? 'far' : null) : line === SIGHT.sight_std && S.aim > 0.7 ? 'own' : null;
+    return F?.carbine && F.model?.group.visible && F.model.dot[1].visible && F.aim > 0.7 && !(F.reloadAnim > 0) ? 'carbine' : null;
+  }
   const T = new THREE.Matrix4(); // from the weapon's pose to the wrist's
   const hip = {p: V(), q: new THREE.Quaternion()}, ads = V();
   function dress(h) {
@@ -204,6 +216,7 @@ export function createHeld(R) {
     /** Its place and turn at the hip, for the hands that unfold it (gunkit/fold.mjs). */
     hip: (kind) => KIND[kind]?.hip ?? null,
     /** How many times the sight of what is in the hand brings nearer; 1 — none. */
+    get seen() { return aiming() ? find() : null; },
     get zoom() { const n = held() && S.reload === 0 && !unpaid(S.id) ? gun() : null; return n && n.zoom > 1.5 ? n.zoom : 1; },
     get armed() { return !!held() && (S.aim > 0.15 || g.t - S.shot < 2 || S.reload > 0); },
     press(code) {
@@ -257,12 +270,13 @@ export function createHeld(R) {
       const z = this.zoom; g.lookK = S.aim > 0.5 && z > 1 ? cl(1.7 / z, 0.2, 1) : 1;
     },
     draw(eye, cq) {
-      const at = !!(held() && scoped && S.aim > 0.9 && S.up > 0.9 && S.reload === 0);
+      const q = aiming(), at = q === 'far';
       R.hands.rig.hide = at;
+      facts.mesh.visible = !!q; if (q && !at) glass(q === 'own' ? root : F.model.group, LOW.open);
       for (const s of [far, near]) s.visible = at && s === scoped;
       if (!at) { root.visible = !!S.id; return; }
       const z = Math.tan(R.view.camera.fov * Math.PI / 360) / Math.tan(14.4 * Math.PI / 180);
-      glass(scoped);
+      glass(scoped, LOW.far);
       scoped.quaternion.copy(cq); scoped.position.set(0, 0, -0.32 / z).applyQuaternion(cq);
     },
     prompt() {

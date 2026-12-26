@@ -32,6 +32,8 @@ export function createArms(R) {
   return {
     held, throws, racks,
     get zoom() { return held.zoom; },
+    /** What the glass of the sight says now: {name, dist, v}, or null. */
+    get seen() { return held.seen; },
     /** Both hands are busy with a weapon or a throw: the wristband's arm waits. */
     get armed() { return held.armed || throws.busy; },
     step(dt) { for (const p of parts) p.step?.(dt); },
