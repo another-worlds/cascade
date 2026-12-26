@@ -213,7 +213,8 @@ await runBot('route-labour', async ({opt, log, check, shot, ev}) => {
       const make = (want) => {
         B.walk([[3.1, -22.35]]); M.advance(0.3); near('prog', 3); B.key('KeyE'); M.advance(0.6); R.refresh(); if (W.X.st.program !== 3) throw new Error(`the die of the hub is not chosen: ${JSON.stringify(M.visorLines())}`); B.walk([[4.9, -21.6]]); M.advance(0.3);
         near('rack'); B.key('KeyE'); M.advance(1.4); near('die'); B.key('KeyE'); M.advance(1.4); near('blank'); M.input({KeyE: true}); M.advance(0.15);
-        const t0 = B.g.t; while (Math.abs(W.X.off - want) > 0.8 && B.g.t - t0 < 6) { M.input({dx: W.X.off > want ? -2 : 2}); M.advance(0.05); }
+        // The hand has weight: it is let go only when the blank has come to rest where it is wanted.
+        const t0 = B.g.t; for (let calm = 0; calm < 6 && B.g.t - t0 < 9;) { const e = W.X.off - want; if (Math.abs(e) > 0.8) { calm = 0; M.input({dx: e > 0 ? -1 : 1}); } else calm++; M.advance(0.05); }
         M.input({KeyE: false}); M.advance(0.3); near('guard'); B.key('KeyE'); M.advance(1.6); const n = W.X.st.count ?? W.X.st.last?.n ?? 0, was = cash();
         M.input({KeyQ: true, KeyE: true}); const t1 = B.g.t; while ((W.X.st.last?.n ?? 0) === (n || 0) && B.g.t - t1 < 12) M.advance(0.1); M.input({KeyQ: false, KeyE: false}); M.advance(2.5); R.refresh();
         return {last: W.X.st.last, paid: cash() - was, mine: R.st.sever.mine.map((q) => q.n)};

@@ -32,6 +32,8 @@ pub use drill::STAGES;
 
 /// The account where the money of a call waits, and who sits at the wheel.
 const TILL: &str = "aid";
+/// A broken vehicle that a truck has shoved aside is still the same call, metres.
+const SHOVED_M: f64 = 15.0;
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
@@ -669,6 +671,8 @@ impl World {
         let (Some(part), Some(k)) = (part, self.fleet_index(&a.job.car)) else {
             return;
         };
+        // Where it stands now: a truck may have shoved it off the road since the call (ADR 0110).
+        self.region.aid.goal = self.fleet_at(k).0;
         let to = walk::before(self, k, &part);
         self.aid_path(to);
     }
@@ -757,7 +761,14 @@ impl World {
         let Some(k) = self.fleet_index(&job.car) else {
             return self.aid_away(d, "away");
         };
-        if gap(self.fleet_at(k).0, self.region.aid.goal) > 4.0 {
+        let moved = gap(self.fleet_at(k).0, self.region.aid.goal);
+        if moved > 1.5 && moved < SHOVED_M && self.region.fleet.cars[k].v.abs() < 0.2 {
+            // Shoved a few metres while he worked: he folds his case and goes after it.
+            self.aid_fold();
+            self.aid_phase(Phase::Walk);
+            return self.aid_to_machine();
+        }
+        if moved > 4.0 {
             return self.aid_away(d, "away");
         }
         let well = self.region.fleet.cars[k].part(&part) >= self.region.forge.data.repair.from;

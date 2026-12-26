@@ -2,6 +2,7 @@
 // the machine hall; the fitters' room with the big bench and the test stand,
 // a firing lane behind it; the crew's room; three bays in front. The road to
 // the camp leaves north-west past the hall.
+import {RAIL} from '../../src/region/sever-chain.mjs';
 import {readFileSync} from 'node:fs';
 import {Place} from './kit.mjs';
 
@@ -70,6 +71,17 @@ export function build() {
   for (const [i, [min, max]] of [[[-21, 0, -50.2], [10.4, 2.6, -49.9]], [[13, 0, -61], [13.5, 5, -49.9]], [[13.5, 0, -50.2], [24, 5, -49.7]], [[26.2, 0, -50.2], [34, 5, -49.7]]].entries()) P.solid('wall', min, max, {id: `sever_wall_${i + 1}`, style: 'sv_wall'});
   // Along the hot stretch nobody passes under the chain.
   P.solid('rail', [-11.4, 0, -24.3], [17.4, 1.08, -24.2], {id: 'sever_rail', style: 'sv_rail'});
+  // Where the chain hangs low, what it carries stops a person; one passes where it rises.
+  const low = RAIL.map(([x, y, z]) => ({x, y, z})), runs = [];
+  for (let i = 1; i < low.length; i++) {
+    const a = low[i - 1], b = low[i]; if (a.y > 2.9 || b.y > 2.9) continue;
+    const r = runs.at(-1), dir = Math.abs(b.z - a.z) < 0.01 ? 'x' : Math.abs(b.x - a.x) < 0.01 ? 'z' : null;
+    if (r && r.to === i - 1 && dir && r.dir === dir) Object.assign(r, {b, to: i}); else runs.push({a, b, dir, to: i});
+  }
+  runs.forEach(({a, b, dir}, i) => {
+    const w = dir ? 0.12 : 0.05, lo = (k) => +(Math.min(a[k], b[k]) - (dir === k ? 0 : w)).toFixed(2), hi = (k) => +(Math.max(a[k], b[k]) + (dir === k ? 0 : w)).toFixed(2);
+    P.solid('body', [lo('x'), 1.12, lo('z')], [hi('x'), 1.62, hi('z')], {id: `sever_low_${i + 1}`, style: 'none', hidden: true});
+  });
   // The middle: the master's deck, the slab of what was spoilt, the dies, the tools, the bench of modules.
   S1('sever_master', 'sv_master', [7, 0, -35], [14, 0.18, -30.6], null, {yaw: 0});
   S1('sever_misfits', 'sv_misfits', [-3.6, 0, -32.8], [2.4, 0.9, -31.6], null, {yaw: 180});

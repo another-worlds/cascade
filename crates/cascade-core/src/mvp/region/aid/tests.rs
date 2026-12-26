@@ -167,6 +167,33 @@ fn he_mends_every_machine() {
     }
 }
 
+/// A truck shoves the broken rover off the road (ADR 0110) while he drives, and
+/// once more while he works: he goes after it and mends it.
+#[test]
+fn a_rover_that_was_shoved_aside_is_mended_too() {
+    let mut r = Road::at("road");
+    r.w.econ.accounts.insert("player".into(), 600);
+    let sum = r.w.econ.money_sum();
+    r.w.a_aid_ask().unwrap();
+    r.w.a_aid_call().unwrap();
+    let shove = |r: &mut Road, m: f64| {
+        let (at, yaw) = r.w.fleet_at(r.car);
+        let q = [at[0] + yaw.cos() * m, at[1] - yaw.sin() * m];
+        r.w.fleet_place(r.car, q[0], q[1], yaw);
+    };
+    shove(&mut r, 4.3);
+    let (at, yaw) = r.w.fleet_at(r.car);
+    let q = [at[0] + yaw.sin() * 14.0, at[1] + yaw.cos() * 14.0];
+    r.w.fleet_place(r.truck, q[0], q[1], yaw);
+    r.w.aid_drive();
+    r.until("works", 260.0, |w| w.region.aid.phase == Phase::Work);
+    r.run(4.0);
+    shove(&mut r, 3.0);
+    r.until("mended", 260.0, |w| w.region.aid.phase == Phase::Home);
+    assert_eq!(r.w.region.fleet.cars[r.car].part("cooler"), 100);
+    assert_eq!(r.w.econ.money_sum(), sum);
+}
+
 /// He says why he does not come, at once and for nothing.
 #[test]
 fn he_does_not_come_everywhere() {

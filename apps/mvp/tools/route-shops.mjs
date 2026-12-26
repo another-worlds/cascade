@@ -44,9 +44,10 @@ function installShops() {
       const p = S.pointOf(id, f, i), ex = H.store.get(it.id) ?? B.stop(`${it.name} is not drawn`), k = ex.size.indexOf(Math.max(...ex.size)), v = ex.group.position.clone().set(0, 0, 0).setComponent(k, ex.size[k] / 2).applyQuaternion(ex.q);
       for (const c of [0, 0.4, -0.4, 0.8, -0.8]) { B.look([p[0] + v.x * c, p[1] + v.y * c, p[2] + v.z * c]); if (H.focus?.e?.id === it.id) break; }
       const said = M.visorLines(); if (H.focus?.e?.id !== it.id) B.stop(`the eyes are not on ${it.name}: ${JSON.stringify(said)} at ${g.body.pos.map((q) => q.toFixed(2))}`);
+      const price = B.shop(id).goods.find((q) => q.id === it.id)?.price; // as the tag says now, not as it was before the walk
       B.key('KeyE'); B.idle();
       if (B.held()?.id !== it.id) B.stop(`${it.name} did not come into the hand: ${JSON.stringify(M.visorLines())} ${JSON.stringify(R.log.at(-1))}`);
-      return {name: it.name, price: it.price, said, id: it.id, f, i};
+      return {name: it.name, price, said, id: it.id, f, i};
     },
     /** Back on its shelf. */
     back: (id, f, i) => { const h = B.held().id; B.look(S.pointOf(id, f, i)); const said = M.visorLines(); B.key('KeyE'); B.idle(); if (B.held() || !B.shop(id).goods.some((q) => q.id === h)) B.stop(`not back: ${JSON.stringify(said)} ${JSON.stringify(R.log.at(-1))}`); return said; },
