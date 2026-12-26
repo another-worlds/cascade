@@ -350,6 +350,8 @@ export function createMapApp(X) {
     if (f) { const d = f.dirToLocal(qrot(S.q, [0, 0, -1])); it.yaw = Math.atan2(d[0], -d[2]); }
     return it.pos || it.xz ? it : null;
   }
+  /** What was left where the player fell (state.mjs, `fellTask`). */
+  const fellItems = () => m.tasks().filter((t) => t.src === 'fell' && t.target).map((t) => ({id: t.target.id, kind: 'fell', icon: 'things', name: 'Ваши вещи', cat: 'order', color: C.route, place: t.target.place, pos: t.target.pos, xz: t.target.xz, room: 'там, где вы упали', text: t.text}));
   /** «Планета · северный маяк» → «Северный маяк»: the body stands on the second line. */
   const beaconName = (s) => cap1(String(s).replace(/^(Планета|Луна)\s*[·:]\s*/, '').replace('экваториальный ', '').replace(/ \(.*\)$/, ''));
   function build() {
@@ -362,7 +364,7 @@ export function createMapApp(X) {
           body: d.pos[1] > 30_000_000 ? 'Луна' : 'Планета', d: Math.hypot(d.pos[0] - S.pos[0], d.pos[1] - S.pos[1], d.pos[2] - S.pos[2])});
       }
       out.sort((a, b) => (known.indexOf(a.id) + 1 || 99) - (known.indexOf(b.id) + 1 || 99));
-    } else if (s === 'district' && town()) return townView.items(town(), {me: feetIn(cam.base), points: surface.points(cam.base), ship: shipItem(cam.base)}); else if (s === 'district') {
+    } else if (s === 'district' && town()) return townView.items(town(), {me: feetIn(cam.base), points: [...fellItems().filter((f) => f.place === cam.base && f.pos).map((f) => ({...f, part: town().partOf(f.pos)})), ...surface.points(cam.base)], ship: shipItem(cam.base)}); else if (s === 'district') {
       const me = here?.xz;
       for (const n of m.nodes()) out.push({id: n.id, kind: 'node', node: n, name: n.short, icon: nodeIcon(n), xz: n.pos, goal: n.gate ?? n.pos, color: tone(!n.status || n.status === 'ok' ? 'info' : n.status), status: n.status});
       for (const sp of m.data.subplaces ?? []) if (sp.node !== 'settlement' && m.nodeKnown(sp)) out.push({id: sp.id, kind: 'sub', name: sp.short, icon: nodeIcon(sp), xz: sp.pos, goal: sp.gate ?? sp.pos, color: C.soft});
@@ -370,13 +372,15 @@ export function createMapApp(X) {
       if (ship?.xz) out.push({...ship, pos: null, goal: ship.xz});
       for (const v of m.vehicles()) if (v.mine && v.xz) out.push({id: `v:${v.id}`, kind: 'vehicle', vehicle: v, name: v.spec.short ?? v.name, icon: v.icon, xz: v.xz, goal: v.xz, color: C.green});
       for (const r of m.raids()) if (r.live) out.push({id: `raid:${r.id}`, kind: 'raid', raid: r, name: r.name, icon: 'raid', xz: r.xz, goal: r.xz, color: C.red});
+      for (const f of fellItems()) if (f.xz) out.push({...f, place: null, pos: null, goal: f.xz});
       for (const it of out) it.d = me ? Math.hypot(it.xz[0] - me[0], it.xz[1] - me[1]) : null;
-      out.sort((a, b) => (b.kind === 'raid') - (a.kind === 'raid') || (me ? a.d - b.d : 0));
+      out.sort((a, b) => (b.kind === 'raid') - (a.kind === 'raid') || (b.kind === 'fell') - (a.kind === 'fell') || (me ? a.d - b.d : 0));
     } else {
       const id = curPlace();
       if (!id) return out;
       const list = surface.points(id), ship = shipItem(id);
       if (ship?.pos) list.unshift(ship);
+      list.unshift(...fellItems().filter((f) => f.place === id && f.pos));
       const me = here?.place === id ? here.local : null, t = town(id)?.ready ? town(id) : null;
       for (const it of list) {
         if (t && t.partOf(it.pos) !== cam.part) continue; // the plan is of one level
@@ -384,7 +388,7 @@ export function createMapApp(X) {
         it.name = it.name.replace(` «${m.placeShort(id)}»`, '') || it.name;
         it.at = surface.toBase(id, cam.base, it.pos[0], it.pos[2]);
         it.d = me ? Math.hypot(it.pos[0] - me[0], it.pos[2] - me[2]) : null;
-        it.color = it.id === 'ship' ? C.green : {water: '#4fd6ff', trade: '#f2c230', work: '#ff9a4d', rest: '#b9a5ff', order: '#ff8f84', move: '#b9cdd6'}[it.cat] ?? C.soft;
+        it.color = it.id === 'ship' ? C.green : it.kind === 'fell' ? C.route : {water: '#4fd6ff', trade: '#f2c230', work: '#ff9a4d', rest: '#b9a5ff', order: '#ff8f84', move: '#b9cdd6'}[it.cat] ?? C.soft;
         out.push(it);
       }
       const v = (q) => (t && q.kind === 'vend' ? 1 : 0); // a town has many machines: the nearest first, after all else
@@ -1172,7 +1176,8 @@ export function createMapApp(X) {
       if (Number.isFinite(v.hull)) out.rows.push(['Корпус', `${Math.round(v.hull)} из ${Math.round(v.hull_max ?? v.hull)}`]);
       out.buttons.push([isTarget(it) ? 'Снять цель' : 'Проложить путь', () => lead(it), true, 'lead']);
     } else {
-      out.sub = it.kind === 'sub' ? 'Место округа' : it.id === 'ship' ? 'Стоит на площадке' : CAT[it.cat] ?? '';
+      if (it.kind === 'fell') out.text = it.text;
+      out.sub = it.kind === 'fell' ? 'Там, где вы упали' : it.kind === 'sub' ? 'Место округа' : it.id === 'ship' ? 'Стоит на площадке' : CAT[it.cat] ?? '';
       if (Number.isFinite(it.d) && !(isTarget(it) && X.onWay())) out.rows.push(['Отсюда', fmt(it.d)]);
       if (it.pos && here?.place === it.place && Number.isFinite(here.feet) && !(isTarget(it) && X.onWay())) { const dy = it.pos[1] - here.feet; if (Math.abs(dy) > 4) out.rows.push(['Уровень', `${Math.abs(Math.round(dy))} м ${dy > 0 ? 'выше' : 'ниже'}`]); }
       if (town(it.place)?.ready) {

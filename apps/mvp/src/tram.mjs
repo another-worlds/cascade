@@ -357,6 +357,8 @@ export function createTram({game, view}) {
     step(dt) { for (const q of lines) q.step(dt); },
     cross: () => { for (const q of lines) if (q.cross()) return true; return false; },
     prompt: () => me().prompt(), riding: () => lines.some((q) => q.riding()),
+    /** For who is in a wagon: the platform of the nearest stop, a system point over its floor; what falls in a wagon would lie on the track. */
+    platform: () => lines.find((q) => q.riding())?.platform() ?? null,
     board: (...a) => me().board(...a), nextStop: () => me().nextStop(), eta: (s) => me().eta(s),
   };
 }
@@ -501,6 +503,11 @@ function createRide({game, view, id}) {
   return {
     st, frame, step, cross, prompt, line, city,
     riding: () => g.frame === frame,
+    /** The middle of the platform of the nearest stop, a head's height over its floor (system). */
+    platform() {
+      const l = city.toLocal(frame.origin), far = (s) => Math.hypot(...sub(s.origin, l));
+      return city.toSys(A.stops.reduce((a, b) => (far(b) < far(a) ? b : a)).at.out([0, 1.6, 2.6]));
+    },
     /** Debug: stand in the train that is at (or comes next to) a stop, `after` seconds from now. */
     board(k = 0, no = 0, p = [0, 0, 0.8]) { st.train = k; st.no = no; st.trains = Array.from({length: d.trains}, (_, i) => line.at(g.S.t, i)); setFrame(); g.frame = frame; g.body.pos = p.slice(); g.body.vel = [0, 0, 0]; },
     nextStop: () => nextOf(), eta,

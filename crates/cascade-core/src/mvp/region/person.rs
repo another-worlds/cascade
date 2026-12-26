@@ -209,6 +209,8 @@ pub struct Person {
     pub crouch: bool,
     /// Inside the ship.
     pub aboard: bool,
+    /// In a wagon: its nearest stop. What is let go there would lie on the track.
+    pub stop: Option<V3>,
     pub lamp: bool,
     /// The last time a tap gave water, and what it owes its node, by node.
     pub tap_t: f64,
@@ -236,6 +238,7 @@ impl Default for Person {
             run: false,
             crouch: false,
             aboard: false,
+            stop: None,
             lamp: false,
             tap_t: -1e9,
             tap_ml: Default::default(),
@@ -1942,7 +1945,8 @@ impl World {
 
     /// Where the person is this frame: eyes (system frame), mode (0 on foot,
     /// 1 in the pilot's seat, 2 in a vehicle, 3 sitting, 4 lying, 5 leaning), running,
-    /// crouching, aboard the ship.
+    /// crouching, aboard the ship; three more in a wagon: the point of its
+    /// nearest stop (system frame).
     pub fn set_person(&mut self, v: &[f64]) {
         if v.len() < 7 || !v.iter().all(|x| x.is_finite()) {
             return;
@@ -1953,6 +1957,7 @@ impl World {
         p.run = v[4] > 0.5;
         p.crouch = v[5] > 0.5;
         p.aboard = v[6] > 0.5;
+        p.stop = (v.len() >= 10).then(|| [v[7], v[8], v[9]]);
     }
 }
 

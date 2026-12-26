@@ -218,7 +218,7 @@ export async function createRegion({core, game, view, devices, work, places, pau
     const e = game.eyeWorld();
     const mode = g.seated ? 1 : g.pose?.kind === 'ride' ? 2 : g.pose?.kind === 'lie' ? 4 : g.pose?.kind === 'lean' ? 5 : g.pose ? 3 : 0;
     const run = mode === 0 && (g.keys.has('ShiftLeft') || g.running) && Math.hypot(g.body.vel[0], g.body.vel[2]) > 2.5 ? 1 : 0;
-    core.set_person(new Float64Array([e[0], e[1], e[2], mode, run, g.body.crouch ? 1 : 0, g.frame === g.shipFrame ? 1 : 0]));
+    core.set_person(new Float64Array([e[0], e[1], e[2], mode, run, g.body.crouch ? 1 : 0, g.frame === g.shipFrame ? 1 : 0, ...(game.tram?.platform() ?? [])]));
   }
 
   return Object.assign(R, {

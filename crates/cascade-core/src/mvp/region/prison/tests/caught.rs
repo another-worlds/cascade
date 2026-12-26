@@ -376,3 +376,70 @@ fn a_second_term_begins_with_what_was_learnt() {
     assert!(text.contains("4 винта"), "{text}");
     assert_eq!(w.econ.money_sum(), 0);
 }
+
+/// Who has put a thing of one's own into the work bag has it when the bag is
+/// handed in, at the gate and by the debugger; the bag left on the road stays.
+#[test]
+fn the_work_bag_takes_nothing_of_ones_own_with_it() {
+    let has = |w: &World, id: &str| w.thing(id).is_some_and(|t| t.carried());
+    let bag = |w: &World| w.region.prison.kit[0].clone();
+    let mut w = held();
+    let mine = w.thing_make("wrench", Value::Null, TLoc::Pack);
+    let work = bag(&w);
+    w.region.prison.left_s = 0.05;
+    run(&mut w, 0.2);
+    stand(&mut w, "prison", [-2.4, -8.0, -37.0]);
+    let r = act(&mut w, "prison_things", json!({}));
+    assert_eq!(r["ok"], true, "{r}");
+    assert!(w.thing(&work).is_none(), "the bag is handed in");
+    assert!(has(&w, &mine), "{:?}", w.thing(&mine));
+
+    let mut w = held();
+    let mine = w.thing_make("wrench", Value::Null, TLoc::Pack);
+    let work = bag(&w);
+    w.prison_forget();
+    assert!(w.thing(&work).is_none());
+    assert!(has(&w, &mine), "{:?}", w.thing(&mine));
+
+    let mut w = held();
+    let mine = w.thing_make("wrench", Value::Null, TLoc::Pack);
+    let work = bag(&w);
+    let pos = sys(&w, "stash", [0.0, 0.1, 30.0]);
+    w.thing_move(&work, TLoc::World { pos, yaw: 0.0 });
+    w.prison_forget();
+    assert!(
+        w.thing(&work).is_some(),
+        "what lies on the road stays there"
+    );
+    assert_eq!(w.thing(&mine).unwrap().loc, TLoc::Box { id: work });
+}
+
+/// The key of the register was left on the way: the step leads to it, and to
+/// the box again as soon as it lies there.
+#[test]
+fn the_step_leads_to_the_key_wherever_it_lies() {
+    let mut w = start("stash", [0.0, 0.0, 70.0]);
+    let keys: Vec<String> = (w.region.person.things.iter())
+        .filter(|t| t.kind == "chip")
+        .map(|t| t.id.clone())
+        .collect();
+    let at = sys(&w, "prison", [0.0, 0.1, 150.0]);
+    for id in &keys {
+        w.thing_move(id, TLoc::World { pos: at, yaw: 0.0 });
+    }
+    let (_, text, to) = step(&w);
+    assert!(text.contains("там, где он остался"), "{text}");
+    assert_eq!(to["label"], "Ключ реестра");
+    let c = w.region.prison.cfg.clone();
+    let home = w.spot(&c.stash.place, &c.stash.keys).unwrap().1;
+    w.thing_move(
+        &keys[0],
+        TLoc::World {
+            pos: home,
+            yaw: 0.0,
+        },
+    );
+    let (_, text, to) = step(&w);
+    assert!(text.contains("в ящике схрона"), "{text}");
+    assert_eq!(to["spot"], json!(c.stash.keys));
+}

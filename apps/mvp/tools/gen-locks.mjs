@@ -37,7 +37,7 @@ const NAMES = {
 const PLATE = {w: 0.64, h: 0.58, y: 1.36};
 /** What only the look draws (pipes, a map, a shelf of bottles) is not in the data: here the other hand, other vents;
  *  a plate on rough rock or over a pilaster stands `off` the wall on a bracket. Found by tools/check-plates.mjs. */
-const OTHER_HAND = ['hub/lobby_lock/room', 'garrison/main_lock/room'], FARTHER = {'raiders/main_lock/room': 0.8}, VENTS_AT = {'prison/far_lock': [0.12, 0.86]};
+const OTHER_HAND = ['hub/lobby_lock/room', 'garrison/main_lock/room', 'prison/far_lock/out'], FARTHER = {'raiders/main_lock/room': 0.8, 'works/range_lock/room': 0.56}, VENTS_AT = {'prison/far_lock': [0.12, 0.86]};
 const OFF = {'prison/far_lock/room': 0.2, 'prison/far_lock/out': 0.2, 'works/range_lock/out': 0.125, 'hub/lobby_lock/room': 0.11};
 /** A face of a door that is a model of its own has a jamb, a beam and a sign where the light would hang (models/hard.py, `doorway`): the light lies
  *  on them. `jamb`: metres outside of the opening, out of the wall, over the floor; `bars`: along, up, width, height, out of the wall. */
@@ -104,8 +104,9 @@ function facesOf(P, s, n) {
   throw new Error(`no opening for the door ${s.id}`);
 }
 
-/** A free piece of wall for a plate: `n` out of the wall, `at(u)` the point of its face at u metres. */
-function plate(P, n, at, us) {
+/** A free piece of wall for a plate: `n` out of the wall, `at(u)` the point of its face at u metres.
+ *  `off`: it stands out of the wall by so much, over the rough of the rock; a body that is this rough itself is not in its way. */
+function plate(P, n, at, us, off = 0) {
   const na = n[0] ? 0 : 2, ua = 2 - na, sg = n[na], solid = (P.solids ?? []).filter((s) => !s.ghost);
   const doors = (P.spots ?? []).filter((s) => s.kind === 'door' && s.min), uses = (P.spots ?? []).filter((s) => s.kind === 'use' && s.pos);
   for (const u of us) {
@@ -117,7 +118,8 @@ function plate(P, n, at, us) {
     lo[ua] -= PLATE.w / 2 + 0.02; hi[ua] += PLATE.w / 2 + 0.02; hi[1] = p[1] + PLATE.h / 2;
     lo[1] = p[1] - 0.85;
     lo[na] = Math.min(p[na] + sg * 0.01, p[na] + sg * 0.6); hi[na] = Math.max(p[na] + sg * 0.01, p[na] + sg * 0.6);
-    if (solid.some((s) => cuts(s, lo, hi)) || doors.some((s) => cuts(s, lo, hi))) continue;
+    const rough = (s) => off > 0 && s.kind === 'body' && Math.max(sg * (s.min[na] - p[na]), sg * (s.max[na] - p[na])) < off + 0.12;
+    if (solid.some((s) => cuts(s, lo, hi) && !rough(s)) || doors.some((s) => cuts(s, lo, hi))) continue;
     // Nor on a switch, a radio, a hook.
     if (uses.some((s) => { const h = s.use === 'switch' ? 0.08 : 0.3; return Math.abs(s.pos[na] - p[na]) < 0.5 && Math.abs(s.pos[ua] - p[ua]) < PLATE.w / 2 + h && Math.abs(s.pos[1] - p[1]) < PLATE.h / 2 + h; })) continue;
     return {pos: v3(p), n};
@@ -142,7 +144,7 @@ function chambers(id, P) {
       const d = doors[i], face = d.faces[sg[i] > 0 ? 1 : 0], right = n === 2 ? sg[i] : -sg[i], half = (d.max[u] - d.min[u]) / 2;
       const at = (k) => { const p = [0, y + PLATE.y, 0]; p[n] = face; p[u] = mid(d, u) + k * right; return p; }, nv = [0, 0, 0]; nv[n] = sg[i];
       const side = i ? 'out' : 'room', near = [0.46, 0.56, 0.66, 0.42, 0.8, 1, 1.25, 1.5, 1.8].filter((q) => q >= (FARTHER[`${id}/${name}/${side}`] ?? 0)).map((q) => half + q), off = OFF[`${id}/${name}/${side}`] ?? 0;
-      const q = plate(P, nv, at, near.flatMap((k) => (OTHER_HAND.includes(`${id}/${name}/${side}`) ? [-k] : [k, -k])));
+      const q = plate(P, nv, at, near.flatMap((k) => (OTHER_HAND.includes(`${id}/${name}/${side}`) ? [-k] : [k, -k])), off);
       if (!q) throw new Error(`${id}/${name}: no free wall by the door ${d.id}`);
       if (off) { q.pos = v3(q.pos.map((v, a) => v + nv[a] * off)); q.off = off; }
       const trim = TRIM[`${id}/${name}/${side}`];

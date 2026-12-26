@@ -40,7 +40,7 @@ export function createTownView({X, view, off, label, badge, tip, take}) {
         out.push({id: q.id, kind: 'part', part: q, mine: q === mine, name: q.name, icon: q.icon, at: [p[0], p[2], p[1]], color: q.home ? COLOR.rest : C.text, first: lead ?? list[0] ?? null, d, up,
           body: q === mine ? 'вы здесь' : [d > 300 ? fmt(d) : '', up].filter(Boolean).join(' · ') || (d !== null && d > 0 ? fmt(d) : what)});
       }
-      for (const it of list) out.push({...it, at: [it.pos[0], it.pos[2], it.pos[1]], d: me ? Math.hypot(it.pos[0] - me[0], it.pos[1] - me[1], it.pos[2] - me[2]) : null, color: it.id === 'ship' ? C.green : COLOR[it.cat] ?? C.soft,
+      for (const it of list) out.push({...it, at: [it.pos[0], it.pos[2], it.pos[1]], d: me ? Math.hypot(it.pos[0] - me[0], it.pos[1] - me[1], it.pos[2] - me[2]) : null, color: it.id === 'ship' ? C.green : it.kind === 'fell' ? C.route : COLOR[it.cat] ?? C.soft,
         body: it.kind === 'stop' ? 'Остановка поезда' : it.room && it.room !== it.name ? it.room : CAT[it.cat] ?? ''});
     }
     return out;

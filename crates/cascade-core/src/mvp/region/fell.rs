@@ -29,7 +29,9 @@ pub struct Fall {
     pub eyes: V3,
     /// In this vehicle, on this seat.
     pub ride: Option<(usize, usize)>,
-    pub aboard: bool,
+    /// In the ship: the eyes in its own frame. The insurance moves it before
+    /// the things are laid.
+    pub aboard: Option<V3>,
 }
 
 /// One death's things.
@@ -58,10 +60,12 @@ impl World {
         let p = &self.region.person;
         let ride = self.region.fleet.player;
         let seat = ride.map(|(i, _)| self.region.fleet.cars[i].pos);
+        let eyes = p.eyes.or(seat).unwrap_or(at);
         Fall {
-            eyes: p.eyes.or(seat).unwrap_or(at),
+            // Who rides a train falls at its stop: a wagon keeps nothing.
+            eyes: p.stop.filter(|_| ride.is_none()).unwrap_or(eyes),
             ride,
-            aboard: p.aboard || p.mode == 1,
+            aboard: (p.aboard || p.mode == 1).then(|| self.ship.to_local(eyes)),
         }
     }
 
@@ -122,8 +126,7 @@ impl World {
     /// `n` places for things round a fallen one, the first is the pack's.
     fn fell_spots(&self, f: &Fall, n: usize) -> Vec<TLoc> {
         let turn = |k: usize| k as f64 / (n.max(2) - 1) as f64 * std::f64::consts::TAU;
-        if f.aboard {
-            let eye = self.ship.to_local(f.eyes);
+        if let Some(eye) = f.aboard {
             let lay = |k: usize| {
                 let r = if k == 0 { 0.0 } else { ROUND * 0.7 };
                 let (s, c) = turn(k).sin_cos();
@@ -171,7 +174,7 @@ impl World {
 
     /// The place's name for the band.
     fn fell_name(&self, f: &Fall, at: &TLoc) -> String {
-        if f.aboard {
+        if f.aboard.is_some() {
             return "на борту вашего судна".into();
         }
         let p = match at {
@@ -185,20 +188,24 @@ impl World {
         (self.places.get(&place)).map_or("открытый космос".into(), |p| p.name.clone())
     }
 
-    /// A thing of this kind among those that lie where the player fell: where.
-    pub(crate) fn fell_has(&self, kind: &str) -> Option<V3> {
-        let mine =
-            |id: &str| (self.region.fell.list.iter()).any(|m| m.things.iter().any(|x| x.0 == id));
-        let things = &self.region.person.things;
-        let t = things.iter().find(|t| {
-            t.kind == kind
-                && !t.carried()
-                && match &t.loc {
-                    TLoc::Box { id } => mine(id),
-                    _ => mine(&t.id),
-                }
-        })?;
-        self.thing_pos(t)
+    /// The place that a point is in as the feet know it: the smallest one round
+    /// it on the moon, the nearest one off it.
+    fn fell_place(&self, at: V3) -> Option<(&str, &super::super::places::Place)> {
+        let moon = World::on_moon(at);
+        let size = |p: &super::super::places::Place| match p.radius {
+            r if r > 0.0 => r,
+            _ if !moon => 30_000.0,
+            _ => p.flatten.as_ref().map_or(0.0, |f| f.radius * 0.96),
+        };
+        (self.places.list.iter())
+            .map(|(id, p)| (id.as_str(), p, size(p), dist(p.frame.origin, at)))
+            .filter(|x| x.3 < x.2)
+            .min_by(|a, b| {
+                (a.2, a.3)
+                    .partial_cmp(&(b.2, b.3))
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .map(|x| (x.0, x.1))
     }
 
     /// Those of a mark's things that still lie there: a foot may have pushed one
@@ -272,11 +279,8 @@ impl World {
             let names: Vec<&str> = left.iter().map(|t| t.name.as_str()).collect();
             let aboard = matches!(left[0].loc, TLoc::Aboard { .. });
             // In a place the band shows its floor, on the open ground the map.
-            let near = |p: &&(String, super::super::places::Place)| {
-                dist(p.1.frame.origin, at) < p.1.radius.max(300.0)
-            };
-            let place = (self.places.list.iter().filter(near))
-                .min_by(|a, b| dist(a.1.frame.origin, at).total_cmp(&dist(b.1.frame.origin, at)))
+            let place = self
+                .fell_place(at)
                 .map(|(id, p)| json!({"id": id, "pos": p.frame.to_local(at)}));
             Some(json!({
                 "no": m.no, "t": m.t, "name": m.name, "car": m.car, "at": at,
@@ -331,7 +335,7 @@ impl World {
             let fall = Fall {
                 eyes: eyes(self, there),
                 ride: None,
-                aboard: false,
+                aboard: None,
             };
             self.fell_lay(&fall);
         } else {

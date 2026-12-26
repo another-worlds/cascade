@@ -1279,6 +1279,7 @@ impl World {
         };
         self.region.fleet.cars[i] = c;
         self.fleet_warms(i, &able, push * (1.0 + 0.5 * boost), dt);
+        let deaths = self.fight.fighter.deaths;
         for (dmg, p, why) in blows {
             if dmg > 0 {
                 self.fleet_damage(i, dmg, p, why);
@@ -1287,7 +1288,8 @@ impl World {
         if knock > 0.0 {
             self.tare_jolt(i, knock);
         }
-        if mine && knock > 8.5 {
+        // Whom the blast has killed already is in a bed, not in the seat.
+        if mine && knock > 8.5 && self.fight.fighter.deaths == deaths {
             self.hurt_player("удар в машине", ((knock - 8.5) * 5.0) as i64 + 4, at);
         }
     }

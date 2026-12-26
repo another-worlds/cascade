@@ -199,7 +199,7 @@ runBot('route-caught', async (bot) => {
     });
     log('stash: a death outside', b);
     check('stash: who dies there wakes free, not in the cell', b.phase === 'escaped' && b.frame !== 'prison', b);
-    check('stash: the next step is still the register, by way of its key when it is lost', b.step === 'clean' && b.to === (b.chip ? 'stash_registry' : 'stash_box') && b.at !== null, b);
+    check('stash: the next step is still the register, by way of its key when it is lost', b.step === 'clean' && (b.to === (b.chip ? 'stash_registry' : 'stash_box') || (!b.chip && /остался/.test(b.text ?? ''))) && b.at !== null, b);
   }
 
   if (on('day')) {

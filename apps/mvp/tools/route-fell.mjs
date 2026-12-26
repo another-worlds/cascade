@@ -51,7 +51,11 @@ const PARTS = {
     p.must('точка там, где он упал', Math.hypot(at[0] - where[0], at[1] - where[1]) < 3, [at, where]);
     p.until('браслет пишет, где вещи', () => wrist().state.messages(5).some((x) => /остались там, где вы упали: Главный тракт/.test(x.text)), 5);
     p.must('задание «Ваши вещи» ведёт туда', wrist().state.trackedTask()?.src === 'fell' || !!task()?.target, task());
-    p.wait(6); p.press('KeyE'); p.until('он встал', () => !p.g.pose && !p.g.anim, 6);
+    // The map of the district has it too, whatever job the band leads to.
+    const W = wrist(); p.press('Tab'); p.wait(0.6); p.press('KeyM'); p.wait(0.6);
+    W.map.openBase('district'); p.wait(0.8); p.must('точка есть и на карте округа', W.map.items.some((x) => x.kind === 'fell'), W.map.items.map((x) => x.kind).slice(0, 12));
+    p.press('Tab'); p.wait(5);
+    p.press('KeyE'); p.until('он встал', () => !p.g.pose && !p.g.anim, 6);
     p.walk([[-2.6, 1], [-1.2, -0.4], [1.6, -0.4], [3.2, 1.6], [1.9, 3.4]].map(([x, z]) => ({frame: 'hostel', p: [x, 0, z]})), {tol: 0.25});
     const at3 = (frame) => ([x, z]) => ({frame, p: [x, 0, z]});
     p.walk([...[...TOWN, ...FIELD].map(at3('settlement')), ...[[3.2, 14], [3.2, 4]].map(at3('garage'))], {tol: 0.6, run: true, max: 300, from: 30});

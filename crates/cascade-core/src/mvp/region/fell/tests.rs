@@ -151,26 +151,77 @@ fn from_a_vehicle_they_lie_at_its_door() {
 #[test]
 fn in_the_ship_they_lie_on_its_deck_and_go_with_it() {
     let (mut w, _) = loaded();
-    assert!(w.put_on_pad("station", "station_pad_1"));
-    // In the pilot's seat, and on the feet in the middle of the ship.
-    for mode in [1.0, 0.0] {
+    // In the middle of the ship on one's feet, and in the pilot's seat. The
+    // insurance takes the ship home from the station and from the outpost.
+    for (place, mode, l) in [
+        ("station", 0.0, [0.4, 1.45, -0.5]),
+        ("outpost", 0.0, [0.4, 1.45, -3.0]),
+        ("outpost", 1.0, [0.68, 1.3, -5.6]),
+    ] {
+        let pad = w.places.get(place).unwrap().pads[0].id.clone();
+        assert!(w.put_on_pad(place, &pad));
         for kind in ["backpack", "canteen", "wrench"] {
             w.person_has(kind);
         }
-        let e = w.ship.to_system([0.4, 1.7, -0.5]);
+        let e = w.ship.to_system(l);
         w.set_person(&[e[0], e[1], e[2], mode, 0.0, 0.0, 1.0]);
         let was = all(&w);
         die(&mut w, e);
+        assert_eq!(w.ship_pad_place().as_deref(), Some("settlement"));
         assert_eq!(all(&w), was);
         assert!(carried(&w).is_empty());
         for (id, loc) in &w.region.fell.list.last().unwrap().things {
-            assert!(matches!(loc, TLoc::Aboard { .. }), "{loc:?}");
+            let TLoc::Aboard { pos, .. } = loc else {
+                panic!("{loc:?}")
+            };
+            let off = (pos[0] - l[0]).hypot(pos[2] - l[2]);
+            assert!(off < 1.6, "{place}: {pos:?} from {l:?}");
             let at = w.thing_pos(&w.thing(id).unwrap()).unwrap();
-            assert!(dist(at, w.ship.pos) < 15.0, "it went with the ship");
+            assert!(dist(at, w.ship.to_system(l)) < 4.0, "it went with the ship");
         }
         let m = &w.fell_json()[0];
         assert_eq!(m["name"], "на борту вашего судна", "{m}");
     }
+}
+
+/// The band can lead to it wherever it is: in the towns by their own metres, on
+/// the open ground by the map; in a wagon it lies at the stop.
+#[test]
+fn the_band_knows_the_place_everywhere() {
+    for (id, l) in [
+        ("belt_station", None),
+        ("station", None),
+        ("city", None),
+        ("settlement", Some([-29.4, 1.6, 361.4])),
+        ("settlement", Some([0.0, 1.6, 448.5])),
+        ("hub", None),
+    ] {
+        let (mut w, _) = loaded();
+        let p = w.places.get(id).unwrap().clone();
+        let eye = p.frame.to_system(l.unwrap_or(p.spawn));
+        stand(&mut w, eye);
+        die(&mut w, eye);
+        let m = w.fell_json()[0].clone();
+        assert_eq!(m["place"]["id"], id, "{m}");
+        let q = local(&m["place"]["pos"]);
+        assert!(dist(p.frame.to_system(q), eye) < 3.0, "{m}");
+    }
+    let (mut w, eye) = loaded();
+    die(&mut w, eye);
+    assert_eq!(w.fell_json()[0]["place"], Value::Null, "the open road");
+    // In a wagon between two stops.
+    let (mut w, _) = loaded();
+    let c = w.places.get("city").unwrap().clone();
+    let (eye, stop) = (add(c.spawn, [300.0, 20.0, 0.0]), c.spawn);
+    let (eye, stop) = (c.frame.to_system(eye), c.frame.to_system(stop));
+    let v = [
+        eye[0], eye[1], eye[2], 0.0, 0.0, 0.0, 0.0, stop[0], stop[1], stop[2],
+    ];
+    w.set_person(&v);
+    die(&mut w, eye);
+    assert!(dist(local(&w.fell_json()[0]["at"]), stop) < 3.0);
+    stand(&mut w, eye);
+    assert!(w.region.person.stop.is_none(), "out of the wagon");
 }
 
 #[test]
@@ -207,7 +258,7 @@ fn in_every_place_a_hand_reaches_all_of_it() {
             let fall = Fall {
                 eyes,
                 ride: None,
-                aboard: false,
+                aboard: None,
             };
             let feet = w.surface_under(eyes, 0.2).pos;
             // Nobody stands there: the place's own way out of a seat is shut.

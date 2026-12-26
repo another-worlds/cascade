@@ -18,7 +18,7 @@ use super::super::World;
 use super::super::economy::Res;
 use super::super::math::{V3, dist, len, norm, sub};
 use super::super::places::Solid;
-use super::person::{REACH, TLoc};
+use super::person::{REACH, TLoc, Thing};
 use super::{Region, local3};
 pub(super) use guards::Duty;
 use guards::Guard;
@@ -563,6 +563,46 @@ impl World {
         self.message(&who, &text, "prison");
     }
 
+    /// The work bag off the back, so that one's own pack has its place there;
+    /// what is in it stays in it. Answers its id.
+    fn prison_bag_off(&mut self) -> Option<String> {
+        let on = |id: &&String| self.thing(id).is_some_and(|t| t.loc == TLoc::Back);
+        let id = self.region.prison.kit.iter().find(on).cloned()?;
+        self.thing_move(&id, TLoc::Gone);
+        Some(id)
+    }
+
+    /// A thing of the prison's own is handed in. What somebody has put into it
+    /// is not the prison's: it goes onto the person, or to the feet. One that
+    /// was carried off and lies on the road stays there, with all that is in it.
+    fn prison_kit_back(&mut self, id: &str) {
+        let Some(t) = self.thing(id) else { return };
+        let walls = self.places.get(&self.region.prison.cfg.place);
+        let here = t.carried()
+            || walls.is_some_and(|p| {
+                let at = self.thing_pos(&t);
+                at.is_none_or(|q| dist(p.frame.origin, q) < p.radius + 30.0)
+            });
+        if !here {
+            return;
+        }
+        let lies = matches!(t.loc, TLoc::World { .. }).then(|| t.loc.clone());
+        self.thing_move(id, TLoc::Gone);
+        let bag = TLoc::Box { id: id.into() };
+        let of = |t: &&Thing| t.loc == bag;
+        let list: Vec<Thing> = (self.region.person.things.iter().filter(of).cloned()).collect();
+        for x in list {
+            let to = lies.clone().or_else(|| self.stow_place(&x)).or_else(|| {
+                let pos = self.surface_under(self.region.person.eyes?, 0.3).pos;
+                Some(TLoc::World { pos, yaw: 0.0 })
+            });
+            if let Some(to) = to {
+                self.thing_move(&x.id, to);
+            }
+        }
+        self.thing_gone(id, "сдано");
+    }
+
     /// Everything as before anybody came: guards at their posts, the grate in
     /// its frame, no alarm, no chase.
     fn prison_calm(&mut self) {
@@ -573,9 +613,7 @@ impl World {
             }
         }
         for id in std::mem::take(&mut self.region.prison.kit) {
-            if self.thing(&id).is_some() {
-                self.thing_gone(&id, "сдано");
-            }
+            self.prison_kit_back(&id);
         }
         let s = &mut self.region.prison;
         let health = s.cfg.guard.health;
@@ -608,10 +646,11 @@ impl World {
         if s.phase == Phase::None {
             return;
         }
-        self.prison_calm();
+        self.prison_bag_off();
         for l in ["intake_locker", "gate_things"] {
             self.thing_take_all_from("prison", l);
         }
+        self.prison_calm();
         let max = self.region.data.needs.suit_air_min * 60.0;
         let p = &mut self.region.person;
         p.air_max_s = max;
@@ -1146,18 +1185,19 @@ impl World {
             return Err(why);
         }
         // The work bag stays here when there is a pack of one's own.
+        let bag = self.prison_bag_off();
         let kit = std::mem::take(&mut self.region.prison.kit);
-        let bag = kit
-            .iter()
-            .find(|id| self.thing(id).is_some_and(|t| t.loc == TLoc::Back))
-            .cloned();
-        if let Some(id) = &bag {
-            self.thing_move(id, TLoc::Gone);
-        }
         let n = self.thing_take_all_from(&cfg.place, &locker);
         if let Some(id) = bag {
             if self.region.person.back().is_some() {
-                self.thing_gone(&id, "сдано");
+                // The mug that came with the bag goes with it.
+                let at = TLoc::Box { id: id.clone() };
+                for x in kit.iter().filter(|x| **x != id) {
+                    if self.thing(x).is_some_and(|t| t.loc == at) {
+                        self.thing_gone(x, "сдано");
+                    }
+                }
+                self.prison_kit_back(&id);
             } else {
                 self.thing_move(&id, TLoc::Back);
             }

@@ -8,7 +8,7 @@
 //! that is shut now. This file also keeps what a capture takes and what it
 //! leaves ([`World::prison_taken`]): the way itself is never lost.
 use super::super::super::World;
-use super::super::super::math::V3;
+use super::super::super::math::{V3, dist};
 use super::super::law::many;
 use super::super::person::TLoc;
 use super::guards::flat;
@@ -170,16 +170,34 @@ impl World {
                 &c.stash.terminal,
                 "Стереть запись в реестре схрона",
             )
-        } else if let Some(at) = self.fell_has(&c.hack.chip) {
-            // It lies where the player fell (fell.rs), not in the box again.
+        } else if let Some(at) = self.prison_key_strays() {
             Next {
-                text: "Забрать «Ключ реестра» там, где вы упали".into(),
-                target: json!({"label": "Ваши вещи"}),
+                text: "Забрать «Ключ реестра» там, где он остался".into(),
+                target: json!({"label": "Ключ реестра"}),
                 at: Some(at),
             }
         } else {
             stash("spot", &c.stash.keys, "Взять «Ключ реестра» в ящике схрона")
         })
+    }
+
+    /// The register's key lies somewhere on the way (where the player fell with
+    /// it, fell.rs) and no other is in its box: where.
+    fn prison_key_strays(&self) -> Option<V3> {
+        let c = &self.region.prison.cfg;
+        let home = self.spot(&c.stash.place, &c.stash.keys)?.1;
+        let mut all = Vec::new();
+        for t in &self.region.person.things {
+            if t.kind == c.hack.chip
+                && let Some(at) = self.thing_pos(t)
+            {
+                all.push((dist(at, home), at));
+            }
+        }
+        if all.iter().any(|x| x.0 < 3.0) {
+            return None;
+        }
+        (all.into_iter().min_by(|a, b| a.0.total_cmp(&b.0))).map(|x| x.1)
     }
 
     /// The guards' vehicle nearest to the player that stands in the yard.
