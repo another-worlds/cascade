@@ -1,14 +1,17 @@
 # Game rules (Правила мира)
 
-Status: BODY and WORLD **accepted** by Alex, 2026-12-14. DEPTH is a
-**draft**. PLAY is a proposal and binds nobody (decision of 2026-12-14,
-Q6). Decision: [ADR 0020](../decisions/0020-game-rules-in-the-repository.md).
+Status: BODY and WORLD **accepted** by Alex, 2026-12-14. The drafts DEPTH and
+PLAY were never accepted and are closed, 2026-12-22
+([ADR 0055](../decisions/0055-closed-documents-live-in-git.md)). Decision:
+[ADR 0020](../decisions/0020-game-rules-in-the-repository.md).
 Full Russian text with the reasoning: the Claude page «Cascade: правила мира и
 примеры к ним», https://claude.ai/artifact/96muu6Qk4TvCvDJtECHzag. If the
 page and these files differ, these files win for agents; tell Alex.
 
 These rules say how the player is tied to the world. Every agent follows
-them in every task that changes what the player sees or does.
+them in every task that changes what the player sees or does. They forbid; what
+the game is for is in [the vision](../vision.md): depth, and the question each
+pillar asks, live there.
 
 The key words MUST, MUST NOT, SHOULD and MAY in the rule files are to be
 read as in BCP 14 ([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119),
@@ -35,8 +38,6 @@ requirements) and ГОСТ 1.5-2001; see
 | --- | --- | --- | --- |
 | BODY (тело) | The player reaches the world only through the body of their character | [body.md](body.md) | accepted |
 | WORLD (мир) | The world is one and does not stop | [world.md](world.md) | accepted |
-| PLAY (обучение) | Players can discover actions and understand outcomes | [playability.md](playability.md) | proposed, not binding |
-| DEPTH (глубина) | The depth of systems is open to everyone but unfolds in layers | [depth.md](depth.md) | frozen draft |
 
 | Rule | Name | One line |
 | --- | --- | --- |
@@ -47,13 +48,6 @@ requirements) and ГОСТ 1.5-2001; see
 | WORLD-2 | Continuous movement (Непрерывное движение) | Accelerate as much as you like; never teleport |
 | WORLD-3 | The world does not pause (Мир не встаёт на паузу) | No interface stops the world |
 | WORLD-4 | One world at real scale (Один мир в реальном масштабе) | Every scene is a place in one world, one coordinate system, real metrics |
-| PLAY-1 | Lesson and recovery | State what the player should learn and observe |
-| PLAY-2 | Discoverable help | Explain the next goal and provide a way back to play |
-| PLAY-3 | Visual language | Physical cues and states read at working distances |
-| PLAY-4 | Evidence | Record automated checks and first-time player observation |
-| DEPTH-1 | Simple layer by default (Простой слой по умолчанию) | The base profession works end to end in the default layer (draft) |
-| DEPTH-2 | Automation by default (Автоматика по умолчанию) | Every deep parameter has an automatic value (draft) |
-| DEPTH-3 | Depth without level locks (Глубина без замков по уровню) | Only world properties limit depth, never the player's level (draft) |
 
 ## Exceptions (Исключения)
 
@@ -84,21 +78,8 @@ The same numbers are used in tests, error messages and code comments.
   free number in its group.
 - A retired rule stays in its file, marked **retired**, with the ADR that
   retired it.
-- A new group comes with its own principle, code and ADR.
-
-Old numbers from the first drafts (Claude pages of 2026-12-14):
-
-| Old | New |
-| --- | --- |
-| П1 Глаза | BODY-1 |
-| П3 Действие | BODY-2 |
-| П2 Интерфейс (carrier) | BODY-3 |
-| П4 (loading) | WORLD-1 |
-| П4 (movement) | WORLD-2 |
-| П2 Интерфейс (pause) | WORLD-3 |
-| П5 Один мир | WORLD-4 |
-| П6 Глубина слоями | DEPTH-1 to DEPTH-3 |
-| И1–И4 | EX-1 to EX-4 |
+- A new group comes with its own principle, code and ADR. The codes DEPTH and
+  PLAY are not used again.
 
 ## How a rule is checked
 

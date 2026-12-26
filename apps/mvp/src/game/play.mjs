@@ -14,9 +14,12 @@ const RATE = 60 * D2R;
 /** Order of destinations on the route page: places first, then the moon's near beacon. */
 const DEST_ORDER = ['station', 'city_approach', 'moon_ny', 'settlement', 'outpost', 'belt_station'];
 
+/** A line of the visor that names a key: «E — за руль», «держать E и вести мышью», «↗ мышь вверх». */
+const KEYED = /(?:^|· |, )(?:[A-Z]{1,5}|Пробел|Shift|ЛКМ|ПКМ|WASD|W S|[0-9]) — |держ\S* E|мышь /;
+
 export function createGame({core, places, view, devices, settings, params}) {
   let work = null;
-  const extras = {nav: null, home: null, tram: null};
+  const extras = {nav: null, home: null, region: null, tram: null};
   const order = placeOrder(places);
   const frames = placeFrames(places, view.built, {planet: view.planet, moon: view.moon});
   const ship = view.ship;
@@ -46,13 +49,15 @@ export function createGame({core, places, view, devices, settings, params}) {
     rateCmd: [0, 0], coupled: true,
     stairTarget: 1, gearTarget: 1, gearAuto: true,
     qtMode: false, dests: [], sel: -1, selInfo: null, bHeld: 0, bFired: false, lastReason: null,
-    flight: new Float64Array(11),
+    flight: new Float64Array(12),
     t: 0, frameNo: 0, warps: 0,
     lastEye: null, lastShipPos: S.pos.slice(), lastShipSpeed: 0,
     checks: {frames: 0, body1: 0, body1Max: 0, world2Body: 0, world2Ship: 0, worstBody: 0, worstShip: 0, refusedAfterExit: 0, log: []},
     toast: null, // {a, b, until}
     hintUntil: 1e9, movedSinceStart: 0,
     marked: null,
+    // Riding, sitting, lying: the eyes at a point of the frame, {kind, eye, q} (region/).
+    pose: null,
   };
   g.flight[7] = 1;
 
@@ -75,14 +80,17 @@ export function createGame({core, places, view, devices, settings, params}) {
   function frameUp(f) { return qrot(f.q, [0, 1, 0]); }
   function eyeLocal() {
     if (g.anim) return g.anim.eye;
-    if (g.seated) return EYE.slice();
-    return eyeOf(body);
+    if (g.seated) return g.sway ? add(EYE, g.sway.p) : EYE.slice(); // the head gives way to the acceleration (cockpit/controls.mjs)
+    if (g.pose) return g.pose.eye;
+    const e = eyeOf(body);
+    return g.lean ? add(e, g.lean) : e; // the body gives a little after the hand (region/hands.mjs)
   }
   /** Eyes and look in the system frame. */
   function eyeWorld() { return g.frame.toSys(eyeLocal()); }
   function lookLocalQ() {
     if (g.anim) return g.anim.q;
-    if (g.seated) return qYawPitch(g.head.yaw, g.head.pitch);
+    if (g.seated) return g.sway ? qmul(g.sway.q, qYawPitch(g.head.yaw, g.head.pitch)) : qYawPitch(g.head.yaw, g.head.pitch);
+    if (g.pose) return g.pose.q ? qmul(g.pose.q, qYawPitch(g.head.yaw, g.head.pitch)) : qYawPitch(g.head.yaw, g.head.pitch);
     return qYawPitch(body.yaw, body.pitch);
   }
   function cameraQ() { return qmul(g.frame.q, lookLocalQ()); }
@@ -136,28 +144,34 @@ export function createGame({core, places, view, devices, settings, params}) {
     for (const f of Object.values(frames)) f.extra = [];
     const lp = landedPlaceId();
     if (lp && frames[lp] && g.frame === frames[lp] && dist(g.frame.toSys(body.pos), S.pos) < 60) frames[lp].extra = shipCollidersIn(frames[lp]);
+    // On the open ground of the moon (region/ground.mjs) or in another place's frame.
+    if (g.frame !== shipFrame && g.frame !== frames[lp]) g.frame.extra = S.mode === MODE.landed && dist(g.frame.toSys(body.pos), S.pos) < 60 ? shipCollidersIn(g.frame) : [];
   }
 
   function maybeSwitch() {
-    if (g.seated || g.anim) return;
+    if (g.seated || g.anim || g.pose) return;
     // Through the doors of a wagon and back (tram.mjs).
     if (extras.tram?.cross()) return;
-    if (g.frame.kind === 'place') {
-      const lp = landedPlaceId();
-      if (lp !== g.frame.id) return;
-      const p = shipLocal(g.frame.toSys(body.pos));
-      if (inZone(p)) switchFrame(shipFrame);
+    if (g.frame !== shipFrame) {
+      const feet = g.frame.toSys(body.pos);
+      if (S.mode === MODE.landed && inZone(shipLocal(feet))) { switchFrame(shipFrame); return; }
+      const to = extras.region?.ground.want(feet);
+      if (to) switchFrame(to);
     } else {
+      if (S.mode !== MODE.landed || inZone(body.pos, 0.25)) return;
       const lp = landedPlaceId();
-      if (!lp || !frames[lp]) return;
-      if (!inZone(body.pos, 0.25)) switchFrame(frames[lp]);
+      if (lp && frames[lp]) { switchFrame(frames[lp]); return; }
+      // Landed on the open ground of the moon: out onto it.
+      const feet = shipFrame.toSys(body.pos);
+      const to = extras.region?.ground.want(feet);
+      if (to) switchFrame(to);
     }
   }
 
   // ---- interactions (gaze + E)
   const STAIR_PANELS = [[0.62, -1.25, -6.96], [0.85, -2.55, -7.04]];
   function gazeTarget() {
-    if (g.seated || g.anim) return null;
+    if (g.seated || g.anim || g.pose) return null;
     // Everything here is in the ship frame.
     const eye = shipLocal(eyeWorld());
     const dir = qunrot(S.q, g.frame.dirToSys(lookDirLocal()));
@@ -334,6 +348,8 @@ export function createGame({core, places, view, devices, settings, params}) {
       g.flight[10] = 0;
     }
     g.mouse.dx = 0; g.mouse.dy = 0;
+    // The gear out is the landing mode of the core: finer speeds, a soft sink, levelling.
+    g.flight[11] = g.gearTarget > 0.5 ? 1 : 0;
 
     // Quantum key B: tap toggles the mode or cancels a spool; hold 1 s engages.
     if (g.seated) {
@@ -344,8 +360,10 @@ export function createGame({core, places, view, devices, settings, params}) {
     }
 
     const before = S.mode;
+    extras.region?.before(dt);
     core.step(g.flight, dt);
     S = g.S = readShip(core.ship());
+    if (g.settle) S.pos = mad(S.pos, qrot(S.q, [0, 1, 0]), -g.settle); // the legs give at the touch (cockpit/controls.mjs)
     // Refused input after a quantum exit: the core moves to flight at once.
     if (prevMode === MODE.travel && S.mode !== MODE.travel) {
       g.checks.log.push({t: +g.t.toFixed(2), ev: 'qt-exit', mode: S.mode});
@@ -356,6 +374,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     void before;
 
     updateFrames();
+    extras.region?.vehicles.moved?.(dt);
 
     // The apartment's lift and door move (and the car carries the body).
     extras.home?.step(dt);
@@ -363,8 +382,12 @@ export function createGame({core, places, view, devices, settings, params}) {
     extras.tram?.step(dt);
     // The body: seated, in a transition, or on its feet.
     if (g.anim) stepAnim(dt);
+    else if (g.pose) { /* the frame carries the body: a seat, a bed, a vehicle */ }
     else if (!g.seated) {
-      const intent = ext.walk ?? (g.menuOpen ? {} : walkIntent());
+      // `g.lead`: somebody leads the person by the arm (region/law); the eyes stay free.
+      const intent = g.lead ?? (ext.walk ? {crouch: !!g.crouch, ...ext.walk} : g.menuOpen ? {crouch: !!g.crouch} : walkIntent());
+      if (!ext.walk && !g.lead) extras.region?.hands?.gait?.(intent, dt); // load and thirst slow the body
+      if (g.crouch && (intent.jump || intent.run)) g.crouch = false;
       const env = {colliders: (a, b, c, d) => g.frame.colliders(a, b, c, d), ground: g.frame.ground, g: g.frame.gravity};
       const p0 = body.pos.slice();
       stepBody(body, dt, intent, env);
@@ -388,7 +411,9 @@ export function createGame({core, places, view, devices, settings, params}) {
     if (prevEye && g.frameNo > 1) {
       const d = dist(eye, prevEye);
       const vShip = Math.max(prevSpeed, S.speed, prevQt, S.qtSpeed);
-      const bound = (BODY.vMax + Math.max(vShip * 1.02, g.frame.speed ?? 0)) * dt + 0.06;
+      const vRide = Math.max(g.rideSpeed ?? 0, g.ridePrev ?? 0);
+      g.ridePrev = g.rideSpeed ?? 0;
+      const bound = (BODY.vMax + Math.max(vShip * 1.02, vRide * 1.02, g.frame.speed ?? 0)) * dt + 0.06;
       const r = d / Math.max(bound, 1e-9);
       g.checks.worstBody = Math.max(g.checks.worstBody, r);
       if (d > bound) { g.checks.world2Body++; g.checks.log.push({t: +g.t.toFixed(2), ev: 'world2-body', d, bound}); }
@@ -405,7 +430,9 @@ export function createGame({core, places, view, devices, settings, params}) {
   function walkIntent() {
     const k = g.keys;
     const ax = (a, b) => (k.has(a) ? 1 : 0) - (k.has(b) ? 1 : 0);
-    return {fwd: ax('KeyW', 'KeyS'), right: ax('KeyD', 'KeyA'), run: k.has('ShiftLeft') || k.has('ShiftRight'), jump: k.has('Space')};
+    // Reading the band: slowly, no running.
+    if (devices.wrist.open) return {fwd: ax('KeyW', 'KeyS') * 0.6, right: ax('KeyD', 'KeyA') * 0.6, crouch: !!g.crouch};
+    return {fwd: ax('KeyW', 'KeyS'), right: ax('KeyD', 'KeyA'), run: k.has('ShiftLeft') || k.has('ShiftRight'), jump: k.has('Space'), crouch: !!g.crouch && !k.has('Space')};
   }
 
   /** Height of the gear over the nearest pad (within 60 m sideways) or the ground. */
@@ -423,8 +450,16 @@ export function createGame({core, places, view, devices, settings, params}) {
 
   // ---- mouse look on foot
   function look(dx, dy) {
-    const sens = settings.sens ?? 1, inv = settings.invertY ? -1 : 1;
+    if (devices.wrist.look?.(dx, dy)) return; // the raised band: the mouse moves the cursor on its panel
+    const sens = (settings.sens ?? 1) * (g.lookK ?? 1), inv = settings.invertY ? -1 : 1; // lookK: slower behind a strong scope
     if (g.seated || g.anim) { g.mouse.dx += dx; g.mouse.dy += dy; return; }
+    if (g.pose) {
+      if (extras.region?.free?.look(dx, dy, sens)) return; // the free mouse at a broken unit: the dot goes, the look stands
+      const L = g.pose.limits ?? {yaw: 115 * D2R, up: 70 * D2R, down: 60 * D2R};
+      g.head.yaw = clamp(g.head.yaw - dx * 0.0022 * sens, -L.yaw, L.yaw);
+      g.head.pitch = clamp(g.head.pitch - inv * dy * 0.0022 * sens, -L.down, L.up);
+      return;
+    }
     body.yaw -= dx * 0.0022 * sens;
     body.pitch = clamp(body.pitch - inv * dy * 0.0022 * sens, -85 * D2R, 85 * D2R);
   }
@@ -440,7 +475,10 @@ export function createGame({core, places, view, devices, settings, params}) {
     const tgt = gazeTarget();
     const wp = work ? work.prompt() : null;
     const wm = work ? work.mfd() : null;
-    if (g.awaitClick) { a = 'Щёлкните мышью по игре, чтобы начать'; b = 'WASD — идти · мышь — смотреть · E — действовать'; }
+    const nl = extras.nav?.visorLine(); // the way to the map's target: it takes a free line below
+    let rgp = null;
+    if (g.startOpen) { /* the start screen is over the view (start.mjs) */ }
+    else if (g.awaitClick) { a = 'Щёлкните мышью по игре, чтобы начать'; b = 'WASD — идти · мышь — смотреть · E — действовать'; }
     else if (g.toast && g.t < g.toast.until) { a = g.toast.a; b = g.toast.b; }
     else if (tgt) {
       a = tgt.kind === 'seat' ? 'E — сесть в кресло пилота' : g.stairTarget > 0.5 ? 'E — поднять трап' : 'E — опустить трап';
@@ -448,6 +486,8 @@ export function createGame({core, places, view, devices, settings, params}) {
       a = extras.home.prompt();
     } else if (!g.seated && extras.tram?.prompt()) {
       a = extras.tram.prompt();
+    } else if (!g.seated && (rgp = extras.region?.prompt())) {
+      [a, b] = rgp;
     } else if (wp && !(g.seated && s.mode >= MODE.spool && s.mode <= MODE.travel)) {
       [a, b] = wp;
     } else if (g.seated) {
@@ -459,20 +499,25 @@ export function createGame({core, places, view, devices, settings, params}) {
         a = d ? `Квант: ${d.name} · ${fmtDist(dist(d.pos, s.pos))}` : 'Квант: выберите цель колесом мыши';
         b = g.lastReason ? g.lastReason : d ? 'удерживайте B — прыжок' : '';
       } else if (s.mode === MODE.landed && ship.state.stair > 0.01) { a = 'Трап поднимается'; }
-    } else if (g.t < g.hintUntil && g.movedSinceStart < 25) {
+    } else if (g.t < g.hintUntil && g.movedSinceStart < 25 && !extras.region?.vehicles.riding) {
       a = 'WASD — идти · мышь — смотреть · E — действовать';
-      b = '1 — мультитул · Tab — браслет · Esc — меню';
+      b = nl ? '' : '1 — мультитул · Tab — браслет · Esc — меню';
     }
+    // News of a story, a voice on the radio: only where nothing else is written.
+    const news = g.awaitClick || g.startOpen ? null : extras.region?.story.line?.(!a);
+    // A voice near by leaves the key of what the hands do in the second line, whichever of the two had it.
+    if (news) { if (news.voice && (a || b)) { b = !KEYED.test(b) && KEYED.test(a) ? `${a}${b ? ` · ${b}` : ''}` : b || a; a = `${news.a} ${news.b}`; } else { a = news.a; b = news.b; } }
     // When stuck on foot: one line toward the wristband (hints.mjs); a map
     // target: the arrow from the eyes (nav.mjs), on a free line.
-    if (g.nudge && !g.seated) { if (!a) a = g.nudge; else b = g.nudge; }
-    const nl = extras.nav?.visorLine();
+    if (g.nudge && !g.seated) { if (!a) a = g.nudge; else if (!b || !rgp) b = g.nudge; } // never over the key of what the eyes are on
     if (nl && !g.awaitClick) { if (!a) a = nl; else if (!b) b = nl; }
     devices.visor.set(a, b);
     const inSeat = g.seated || g.anim?.kind === 'sit';
-    devices.visor.seated(inSeat);
+    // At a vehicle's wheel too: its dash is where the lines stand on foot.
+    devices.visor.seated(inSeat || (!!extras.region?.vehicles.riding && !g.anim));
     // Never over a screen: looking down at the MFDs fades the lines out.
-    devices.visor.fade(inSeat ? clamp((g.head.pitch + 0.32) / 0.12, 0, 1) : 1);
+    { const f = extras.region?.free; devices.visor.dot(!devices.wrist.open, f?.on ? [f.x, f.y] : null); }
+    devices.visor.fade(devices.wrist.open ? 0 : inSeat ? clamp((g.head.pitch + 0.32) / 0.12, 0, 1) : 1); // the band's own footer shows them
 
     // Quantum marker on the canopy.
     const d = g.dests[g.sel];
@@ -486,7 +531,7 @@ export function createGame({core, places, view, devices, settings, params}) {
         dir = [Math.sin(max) * side[0], Math.sin(max) * side[1], -Math.cos(max)];
         edge = true;
       }
-      view.marker.show(mad(EYE, dir, 1.0), EYE, s.aligned && (s.mode === MODE.calib || s.mode === MODE.spool), edge);
+      view.marker.show(mad(eyeLocal(), dir, 1.0), eyeLocal(), s.aligned && (s.mode === MODE.calib || s.mode === MODE.spool), edge);
     } else if (g.seated && wm?.marker) {
       // Mining: the nearest pinged rock on the canopy (as SC's scan markers).
       let dir = norm(qunrot(s.q, sub(wm.marker.center, s.pos)));
@@ -498,7 +543,7 @@ export function createGame({core, places, view, devices, settings, params}) {
         dir = [Math.sin(max) * side[0], Math.sin(max) * side[1], -Math.cos(max)];
         edge = true;
       }
-      view.marker.show(mad(EYE, dir, 1.0), EYE, ang < 1.5 * D2R, edge);
+      view.marker.show(mad(eyeLocal(), dir, 1.0), eyeLocal(), ang < 1.5 * D2R, edge);
     } else view.marker.hide();
 
     // Speed streaks in quantum travel.
@@ -545,13 +590,13 @@ export function createGame({core, places, view, devices, settings, params}) {
       if (dist(f.origin, S.pos) > range * 4) continue;
       for (const pad of f.data.pads ?? []) {
         const l = shipLocal(f.toSys(pad.center));
-        blips.push({x: l[0], z: l[2], kind: 'place'});
+        blips.push({x: l[0], y: l[1], z: l[2], kind: 'place'});
       }
     }
     if (S.mode !== MODE.travel) {
       try {
         const rocks = JSON.parse(core.rocks_near(S.pos[0], S.pos[1], S.pos[2], range));
-        for (const r of rocks.slice(0, 30)) { const l = shipLocal(r.center); blips.push({x: l[0], z: l[2], kind: r.marked ? 'beacon' : 'rock'}); }
+        for (const r of rocks.slice(0, 30)) { const l = shipLocal(r.center); blips.push({x: l[0], y: l[1], z: l[2], kind: r.marked ? 'beacon' : 'rock'}); }
       } catch { /* no rocks */ }
     }
     const fwd = qrot(S.q, [0, 0, -1]);
@@ -583,7 +628,10 @@ export function createGame({core, places, view, devices, settings, params}) {
     setWork(w) { work = w; },
     setNav(n) { extras.nav = n; },
     setHome(h) { extras.home = h; },
+    setRegion(r) { extras.region = r; },
     setTram(t) { extras.tram = t; },
+    get tram() { return extras.tram; },
+    shipCollidersIn,
   };
   return api;
 }

@@ -1,10 +1,11 @@
 # First-day vision intake (Реестр ввода видения: первый день)
 
-Status: open, 2026-12-17; temporary. It serves the assembly of the first day;
-Alex closes it together with the stage, alone, and then it is frozen and kept
-as it is. The rule: section «Срезы и общая ветка», the same text in
-[AGENTS.md](../../../AGENTS.md) and [CONTRIBUTING.md](../../../CONTRIBUTING.md).
-In Russian, for Alex and Misha.
+Status: **closed**, 2026-12-22, by Alex together with the first-day stage: the
+plan is now the [MVP, version 3](../mvp-minimum.md), and the scene of the first
+day with «Стриж» is being torn down. Kept as it is, nothing is added. A find from
+a slice now goes as a pull request into the vision or the MVP plan
+([CONTRIBUTING.md](../../../CONTRIBUTING.md), «Срезы и общая ветка»). In Russian,
+for Alex and Misha.
 
 Сюда записывают, что перенести из срезов в первый день. Это единственное, что
 агент вносит в общую ветку без ОК Лёши и Миши. Перенести запись в видение или в
@@ -56,9 +57,16 @@ In Russian, for Alex and Misha.
 - Статус: открыта, ГГГГ-ММ-ДД
 ```
 
-Следующий номер: ВВ-002.
 
-## Открытые (1 из 20)
+## Открытые
+
+Пока нет.
+
+## Принятые и перенесённые
+
+Пока нет.
+
+## Архив
 
 ### ВВ-001. Строка «Сейчас» на экране у места работы
 
@@ -87,12 +95,6 @@ In Russian, for Alex and Misha.
   между ПВ нет.
 - ОК Лёши: —
 - ОК Миши: —
-- Статус: открыта, 2026-12-17
-
-## Принятые и перенесённые
-
-Пока нет.
-
-## Архив
-
-Пока нет.
+- Статус: в архиве, 2026-12-22: этап закрыт, а Ангар Т-3 и «Стриж», куда её
+  переносили, сносятся. Сама идея (строка у места работы вместо подсказки поверх
+  вида) от сцены не зависит и годится для ТЗ на ремонт в MVP.

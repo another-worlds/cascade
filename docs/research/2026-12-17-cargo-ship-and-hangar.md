@@ -1,6 +1,8 @@
 # ПВ-031. The cargo ship and hangar: shape, beauty, touch, cockpit (Грузовой корабль и ангар: форма, красота, тактильность, кабина)
 
-Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed by Alex (Лёша не смотрел). Source: the Claude Doc https://claude.ai/artifact/Rjub5BfGsCtVNciWUJp8mk; the Doc may grow, and a later addition is copied here too. The text below is the full Russian text, unchanged except that picture paths point to [images/pv-031](images/pv-031/README.md) where copies exist. Explanation, not norm: rules live in [../rules/](../rules/README.md), decisions in [../decisions/](../decisions/README.md); «what we take» is a proposal until Alex's word or an ADR ([README](README.md), rule 6).
+Status: draft, 2026-12-17; copied into the repository 2026-12-20. Not reviewed by Alex (Лёша не смотрел). Source: the Claude Doc https://claude.ai/artifact/Rjub5BfGsCtVNciWUJp8mk; the Doc may grow, and a later addition is copied here too. The text below is the full Russian text, unchanged except for the pictures: links to their sources, and the credits in [images/pv-031](images/pv-031/README.md). Explanation, not norm: rules live in [../rules/](../rules/README.md), decisions in [../decisions/](../decisions/README.md); «what we take» is a proposal until Alex's word or an ADR ([README](README.md), rule 6).
+
+**Картинки, 2026-12-24.** Репозиторий открытый, поэтому чужих картинок в нём нет (Лёша: «Да, убирай картинки»). На месте каждой стоит ссылка на источник. Слова «копия» и имена файлов ниже относятся к копиям, которые теперь хранятся вне репозитория; чья картинка и откуда, записано в папке, на которую ссылается текст.
 
 | Field | Value |
 | --- | --- |
@@ -156,27 +158,27 @@ Dec 17, 2026 · @Alex
 
 **Референсы.**
 
-![Картинка S1-1](<images/pv-031/S1-1_sc-hercules-landed-34.jpg>)
+[Картинка у источника: Картинка S1-1](https://media.robertsspaceindustries.com/ewnl5naa2foc9/source.jpg)
 
 *Картинка S1-1. Crusader Hercules на земле, три четверти спереди: длинный «птичий» силуэт, кабина вынесена вперёд и вверх, широкое брюхо-трюм. Владелец: Cloud Imperium Games / RSI. Источник: comm-link 18128 «Crusader Hercules Starlifter», https://robertsspaceindustries.com/comm-link/transmission/18128. Скачано 2026-12-17.*
 
-![Картинка S1-2](<images/pv-031/S1-2_sc-hercules-landed-front.jpg>)
+[Картинка у источника: Картинка S1-2](https://media.robertsspaceindustries.com/5iagnuj7hx18t/source.jpg)
 
 *Картинка S1-2. Hercules прямо спереди: широкий низкий нос, опоры шасси, крыло «чайкой». Владелец: CIG / RSI. Источник: comm-link 18128. Скачано 2026-12-17.*
 
-![Картинка S1-3](<images/pv-031/S1-3_sc-hercules-top-plan.jpg>)
+[Картинка у источника: Картинка S1-3](https://media.robertsspaceindustries.com/b4w7bdxsk6s2q/source.png)
 
 *Картинка S1-3. Hercules сверху: стреловидный план, кабина на «шее», трюм по оси. Владелец: CIG / RSI. Источник: comm-link 18128. Скачано 2026-12-17.*
 
-![Картинка S1-4](<images/pv-031/S1-4_sc-hercules-top-plan-interior.jpg>)
+[Картинка у источника: Картинка S1-4](https://media.robertsspaceindustries.com/y3cuy0ixlov0m/source.png)
 
 *Картинка S1-4. Тот же план с интерьером: трюм по оси, жилая зона и кабина впереди. Владелец: CIG / RSI. Источник: comm-link 18128. Скачано 2026-12-17.*
 
-![Картинка S1-6](<images/pv-031/S1-6_sc-hercules-flight-34.jpg>)
+[Картинка у источника: Картинка S1-6](https://media.robertsspaceindustries.com/with234upk2cu/source.jpg)
 
 *Картинка S1-6. Hercules в полёте, три четверти спереди: читаются кабина, брюхо, крыло с гондолами. Владелец: CIG / RSI. Источник: comm-link 18128. Скачано 2026-12-17.*
 
-![Картинка S3-3](<images/pv-031/S3-3_sc-starlancer-max-front-face.jpg>)
+[Картинка из брошюры: Картинка S3-3](https://media.robertsspaceindustries.com/39sb1asijlk6f/source.pdf)
 
 *Картинка S3-3. «Лицо» MISC Starlancer спереди — ориентир для кабины-«головы». Владелец: CIG / RSI. Источник: брошюра к comm-link 20214 «MISC Starlancer MAX», https://robertsspaceindustries.com/comm-link/transmission/20214. Скачано 2026-12-17.*
 
@@ -206,31 +208,31 @@ Dec 17, 2026 · @Alex
 
 **Референсы.**
 
-![Картинка S3-1](<images/pv-031/S3-1_sc-starlancer-max-side-top-grid.jpg>)
+[Картинка из брошюры: Картинка S3-1](https://media.robertsspaceindustries.com/39sb1asijlk6f/source.pdf)
 
 *Картинка S3-1. MISC Starlancer MAX сбоку и сверху на сетке: модули на хребте, гондолы по углам. Владелец: CIG / RSI. Источник: брошюра к comm-link 20214, стр. 9. Скачано 2026-12-17.*
 
-![Картинка S3-2](<images/pv-031/S3-2_sc-starlancer-max-front-specs.jpg>)
+[Картинка из брошюры: Картинка S3-2](https://media.robertsspaceindustries.com/39sb1asijlk6f/source.pdf)
 
 *Картинка S3-2. Starlancer MAX спереди и сзади, характеристики. Владелец: CIG / RSI. Источник: брошюра к comm-link 20214, стр. 8. Скачано 2026-12-17.*
 
-![Картинка S3-4](<images/pv-031/S3-4_sc-starlancer-max-hangar-top.jpg>)
+[Картинка у источника: Картинка S3-4](https://media.robertsspaceindustries.com/0mnxyl5c5vp37/source.jpg)
 
 *Картинка S3-4. Starlancer MAX в ангаре, вид сверху. Владелец: CIG / RSI. Источник: comm-link 20214. Скачано 2026-12-17.*
 
-![Картинка S4-1](<images/pv-031/S4-1_sc-hull-c-side-grid.jpg>)
+[Картинка из брошюры: Картинка S4-1](https://media.robertsspaceindustries.com/pdkcp9mdp73ob/source.pdf)
 
 *Картинка S4-1. MISC Hull C: кабина впереди, хребет-шпиндель с грузом, двигательный блок сзади. Владелец: CIG / RSI. Источник: брошюра к comm-link 18766 «MISC Hull C: Expand Your Cargo Empire», https://robertsspaceindustries.com/comm-link/transmission/18766. Скачано 2026-12-17.*
 
-![Картинка S4-3](<images/pv-031/S4-3_sc-hull-c-orthographic-specs.jpg>)
+[Картинка из брошюры: Картинка S4-3](https://media.robertsspaceindustries.com/pdkcp9mdp73ob/source.pdf)
 
 *Картинка S4-3. Hull C, ортогональные виды и характеристики. Владелец: CIG / RSI. Источник: брошюра к comm-link 18766, стр. 6. Скачано 2026-12-17.*
 
-![Картинка S5-3](<images/pv-031/S5-3_expanse-rocinante-exterior.jpg>)
+[Картинка у источника: Картинка S5-3](https://cdn.artstation.com/magazine/uploads/2016/01/160126_NorthFront_EXT_rocinante_09d-layout.jpg)
 
 *Картинка S5-3. «Росинант» из The Expanse: виды со всех сторон, палубы этажами. Владелец: Northfront / Alcon Entertainment. Источник: ArtStation Magazine «Behind the scenes: the concept art of The Expanse», https://magazine.artstation.com/?p=6721. Скачано 2026-12-17.*
 
-![Картинка S6-1](<images/pv-031/S6-1_sc-rsi-zeus-mk2-orthographic.jpg>)
+[Картинка из брошюры: Картинка S6-1](https://media.robertsspaceindustries.com/mv2982zfnjuwo/source.pdf)
 
 *Картинка S6-1. RSI Zeus Mk II: три роли на одном корпусе — пример «одна база, разный обвес». Владелец: CIG / RSI. Источник: брошюра к comm-link 19446 «Introducing the RSI Zeus MK II», https://robertsspaceindustries.com/comm-link/transmission/19446. Скачано 2026-12-17.*
 
@@ -256,19 +258,19 @@ Dec 17, 2026 · @Alex
 
 **Референсы.**
 
-![Картинка S2-1](<images/pv-031/S2-1_sc-drake-cutter-tech-sheet.jpg>)
+[Картинка из брошюры: Картинка S2-1](https://media.robertsspaceindustries.com/t6b4ip5ypoot8/source.pdf)
 
 *Картинка S2-1. Брошюра Drake Cutter: виды сбоку, сверху, спереди. Язык Drake: рубленые плиты, открытая механика. Владелец: CIG / RSI. Источник: брошюра к comm-link 18790 (Drake Cutter), https://robertsspaceindustries.com/comm-link/transmission/18790. Скачано 2026-12-17.*
 
-![Картинка S2-2](<images/pv-031/S2-2_sc-drake-vulture-tech-sheet.jpg>)
+[Картинка из брошюры: Картинка S2-2](https://media.robertsspaceindustries.com/s1wimt8kbt1gw/source.pdf)
 
 *Картинка S2-2. Брошюра Drake Vulture: ортогональные виды, манипуляторы на носу. Владелец: CIG / RSI. Источник: брошюра к comm-link 18736 (Drake Vulture), https://robertsspaceindustries.com/comm-link/transmission/18736. Скачано 2026-12-17.*
 
-![Картинка S4-2](<images/pv-031/S4-2_sc-hull-c-spine-extended-collapsed.jpg>)
+[Картинка из брошюры: Картинка S4-2](https://media.robertsspaceindustries.com/pdkcp9mdp73ob/source.pdf)
 
 *Картинка S4-2. Hull C: хребет выдвинут и сложен — груз задаёт длину корабля. Владелец: CIG / RSI. Источник: брошюра к comm-link 18766, стр. 7. Скачано 2026-12-17.*
 
-![Картинка S5-2](<images/pv-031/S5-2_expanse-canterbury-ice-hauler.jpg>)
+[Картинка у источника: Картинка S5-2](https://cdn.artstation.com/magazine/uploads/2016/02/160202_NorthFront_EXT_Canterbury_05-design_D-v2.jpg)
 
 *Картинка S5-2. Ледовоз «Кентербери» из The Expanse: грубый рабочий корабль, палубы вдоль тяги. Владелец: Northfront / Alcon Entertainment. Источник: ArtStation Magazine, https://magazine.artstation.com/?p=6721. Скачано 2026-12-17.*
 
@@ -293,7 +295,7 @@ Dec 17, 2026 · @Alex
 4. **Процесс до любого кода:** три белые коробки (А, Б, В) без текстур, каждая в четырёх видах (бок, верх, перед, три четверти спереди) чёрным силуэтом на белом. Лист показать Лёше, он выбирает. Так закрывается и его претензия «не разобрана на критике», и принцип П1.
 5. **Запасной путь.** Если размах 18.6 м не влезает в ангар, а складное крыло не нравится — В как основа с теми же заимствованиями.
 
-![Картинка S5-1](<images/pv-031/S5-1_expanse-rocinante-design-process.jpg>)
+[Картинка у источника: Картинка S5-1](https://cdn.artstation.com/magazine/uploads/2016/02/160202_NorthFront_Rocinante_concepts.jpg)
 
 *Картинка S5-1. Лист процесса «Росинанта» из The Expanse: эскизы-силуэты → виды → перспектива → доработка → графика. Так же предлагаем начать и нам. Владелец: Northfront / Alcon Entertainment; статья Ryan Dening, Tim Warnock. Источник: ArtStation Magazine, https://magazine.artstation.com/?p=6721. Скачано 2026-12-17.*
 
@@ -305,7 +307,7 @@ Dec 17, 2026 · @Alex
 
 ### Его референс и наш кадр
 
-![Картинка Л-1](<images/pv-031/lesha-1_sc-cutter-cockpit.jpg>)
+Картинки здесь нет: это скриншот Лёши из Star Citizen, отдельной страницы-источника у него нет.
 
 *Картинка Л-1. Референс Лёши: кабина Drake Cutter в Star Citizen. Экраны одного размера стоят по нижней кромке стекла слева, по центру и справа, ниже ещё ряд; тумблеры и кнопки — по бокам и снизу, ничем не закрыты; центр стекла свободен, HUD тонкими линиями. Владелец: Cloud Imperium Games / RSI. Скриншот прислал Лёша (файл slices/merged/refs-mfd-sc-cutter.png), 2026-12-17.*
 
@@ -346,35 +348,35 @@ Dec 17, 2026 · @Alex
 - В Alpha 3.24.2 (18.10.2024) экраны переделали: пять стилей производителей, страница настроек на самом экране, клавиши «выбрать экран», «сменить страницу», короткое и длинное нажатие \[К4\]\[К12\]. Итог, по словам студии, — «полёт чище и менее загромождён» \[К10\].
 - Отдельной схемы экранов именно Drake Cutter в открытых источниках нет \[К19\]; поэтому опираемся на скриншот Лёши и общую раскладку из базы знаний RSI.
 
-![Картинка L1-1](<images/pv-031/L1-1_sc-cockpit-four-mfd-layout-comms.jpg>)
+[Картинка у источника: Картинка L1-1](https://support.robertsspaceindustries.com/hc/article_attachments/32719679810583)
 
 *Картинка L1-1. Кабина лёгкого корабля в Star Citizen, вид пилота: четыре MFD в одинаковых рамках (слева состояние, вверху радар, справа связь, внизу мощность), стрелки страниц ‹ ›, ряды крупных кнопок под боковыми экранами, тумблеры на стекле. Владелец: CIG / RSI. Источник: RSI Knowledge Base «How to Land Your Ship», https://support.robertsspaceindustries.com/hc/en-us/articles/360020925254. Скачано 2026-12-17.*
 
-![Картинка L1-2](<images/pv-031/L1-2_sc-mfd-self-status-speed-closeup.jpg>)
+[Картинка у источника: Картинка L1-2](https://support.robertsspaceindustries.com/hc/article_attachments/32719684838423)
 
 *Картинка L1-2. Крупно: левый экран и шкала скорости — как читается экран с места пилота. Владелец: CIG / RSI. Источник: там же. Скачано 2026-12-17.*
 
-![Картинка L1-3](<images/pv-031/L1-3_sc-cockpit-docking-view-mfd.jpg>)
+[Картинка у источника: Картинка L1-3](https://support.robertsspaceindustries.com/hc/article_attachments/32719679831703)
 
 *Картинка L1-3. Вид из кабины при стыковке: экраны внизу, центр стекла свободен. Владелец: CIG / RSI. Источник: там же. Скачано 2026-12-17.*
 
-![Картинка L1-4](<images/pv-031/L1-4_sc-mfd-power-management-nav-qt-mode.png>)
+[Картинка у источника: Картинка L1-4](https://support.robertsspaceindustries.com/hc/article_attachments/32771597627799)
 
 *Картинка L1-4. Экран мощности и переключатель режимов NAV / QT рядом. Владелец: CIG / RSI. Источник: RSI Knowledge Base «How to Quantum Travel», https://support.robertsspaceindustries.com/hc/en-us/articles/360019449994. Скачано 2026-12-17.*
 
-![Картинка L2-1](<images/pv-031/L2-1_sc-cockpit-hud-two-mfd-center.jpg>)
+[Кадр взят из ролика: Картинка L2-1](https://media.robertsspaceindustries.com/6u4v9bzbje6rz/source.mp4)
 
 *Картинка L2-1. Кадр ролика 3.24: кабина в бою, два экрана низко по центру, HUD на стекле. Владелец: CIG / RSI. Источник: comm-link 19985 «Alpha 3.24: Cargo Empires», https://robertsspaceindustries.com/comm-link/transmission/19985, кадр 11 с. Снято 2026-12-17.*
 
-![Картинка L2-2](<images/pv-031/L2-2_sc-cockpit-mfd-sides-planet-limb.jpg>)
+[Кадр взят из ролика: Картинка L2-2](https://media.robertsspaceindustries.com/6u4v9bzbje6rz/source.mp4)
 
 *Картинка L2-2. Кадр ролика 3.24: экраны слева и справа внизу, край планеты за стеклом. Владелец: CIG / RSI. Источник: comm-link 19985, кадр 12 с. Снято 2026-12-17.*
 
-![Картинка L2-3](<images/pv-031/L2-3_sc-cockpit-combat-hud-mfd.jpg>)
+[Кадр взят из ролика: Картинка L2-3](https://media.robertsspaceindustries.com/6u4v9bzbje6rz/source.mp4)
 
 *Картинка L2-3. Кадр ролика 3.24: задание на стекле справа вверху, экраны по нижнему краю. Владелец: CIG / RSI. Источник: comm-link 19985, кадр 13 с. Снято 2026-12-17.*
 
-![Картинка L3-1](<images/pv-031/L3-1_sc-isc-3-24-2-zeus-and-mfds-thumb.jpg>)
+[Картинка у источника: Картинка L3-1](https://i.ytimg.com/vi/zHYhi7se4F8/maxresdefault.jpg)
 
 *Картинка L3-1. Обложка выпуска Inside Star Citizen «Alpha 3.24.2 — Zeus and MFDs», где показали новые экраны (на обложке самих экранов нет). Владелец: CIG. Источник: https://youtu.be/zHYhi7se4F8. Скачано 2026-12-17.*
 
@@ -434,71 +436,71 @@ Dec 17, 2026 · @Alex
 
 ### Референсы
 
-![Картинка H1-1](<images/pv-031/H1-1_sc-spaceport-hangars-sign.jpg>)
+[Картинка у источника: Картинка H1-1](https://support.robertsspaceindustries.com/hc/article_attachments/25841036447255)
 
 *Картинка H1-1. Космопорт: жёлтая вывеска «HANGARS» со стрелкой над проходом, читается издалека. Владелец: CIG / RSI. Источник: RSI Knowledge Base «Hangar FAQs», https://support.robertsspaceindustries.com/hc/en-us/articles/115013325128. Скачано 2026-12-17.*
 
-![Картинка H1-2](<images/pv-031/H1-2_sc-hangar-request-completed-marker.jpg>)
+[Картинка у источника: Картинка H1-2](https://support.robertsspaceindustries.com/hc/article_attachments/32719679818903)
 
 *Картинка H1-2. Подлёт к городу: маленькая плашка HUD «Hangar Request Completed» справа вверху и метка ангара (обведены красным). Владелец: CIG / RSI. Источник: RSI Knowledge Base «How to Land Your Ship», https://support.robertsspaceindustries.com/hc/en-us/articles/360020925254. Скачано 2026-12-17.*
 
-![Картинка H1-3](<images/pv-031/H1-3_sc-hangar-pad-topdown-landing.jpg>)
+[Картинка у источника: Картинка H1-3](https://support.robertsspaceindustries.com/hc/article_attachments/32719684841623)
 
 *Картинка H1-3. Шахта ангара сверху: корабль на площадке, светлая разметка по периметру. Владелец: CIG / RSI. Источник: там же. Скачано 2026-12-17.*
 
-![Картинка H1-4](<images/pv-031/H1-4_sc-hangar-ship-landed-person-scale.jpg>)
+[Картинка у источника: Картинка H1-4](https://support.robertsspaceindustries.com/hc/article_attachments/32719679824663)
 
 *Картинка H1-4. Большой ангар: человек рядом с кораблём, огромные номера уровней 05/04/03/02 на стене и маленькая табличка «DRONE REPAIR», свет полосами. Владелец: CIG / RSI. Источник: там же. Скачано 2026-12-17.*
 
-![Картинка H1-5](<images/pv-031/H1-5_sc-restricted-area-impound-warning.png>)
+[Картинка у источника: Картинка H1-5](https://support.robertsspaceindustries.com/hc/article_attachments/32719679809431)
 
 *Картинка H1-5. Единственная крупная плашка HUD — тревога «RESTRICTED AREA» с таймером. Владелец: CIG / RSI. Источник: там же. Скачано 2026-12-17.*
 
-![Картинка H2-1](<images/pv-031/H2-1_sc-fleet-manager-asop-screen.jpg>)
+[Кадр взят из ролика: Картинка H2-1](https://media.robertsspaceindustries.com/3uz00s5m3mnym/source.mp4)
 
 *Картинка H2-1. Терминал вызова корабля «Fleet Manager» с жёлтой рамкой. Владелец: CIG / RSI. Источник: ролик к comm-link 19985 «Alpha 3.24: Cargo Empires», https://robertsspaceindustries.com/comm-link/transmission/19985, кадр 1 с. Снято 2026-12-17.*
 
-![Картинка H2-2](<images/pv-031/H2-2_sc-hangar-overhead-caution-markings.jpg>)
+[Кадр взят из ролика: Картинка H2-2](https://media.robertsspaceindustries.com/3uz00s5m3mnym/source.mp4)
 
 *Картинка H2-2. Ангар сверху: «CAUTION» и жёлто-чёрные полосы на полу, зелёный крест на стене. Владелец: CIG / RSI. Источник: comm-link 19985, кадр 5 с. Снято 2026-12-17.*
 
-![Картинка H2-3](<images/pv-031/H2-3_sc-hangar-rover-light-cues.jpg>)
+[Кадр взят из ролика: Картинка H2-3](https://media.robertsspaceindustries.com/3uz00s5m3mnym/source.mp4)
 
 *Картинка H2-3. Ровер в ангаре: тёмный зал, тёплые точечные огни, светящийся круг на полу. Владелец: CIG / RSI. Источник: comm-link 19985, кадр 9 с. Снято 2026-12-17.*
 
-![Картинка H3-1](<images/pv-031/H3-1_sc-freight-elevator-closed-sign.jpg>)
+[Кадр взят из ролика: Картинка H3-1](https://media.robertsspaceindustries.com/5h94ocg1fcbkv/source.mp4)
 
 *Картинка H3-1. Грузовой лифт закрыт: трафарет «FREIGHT» на створке, красные огни по бокам. Владелец: CIG / RSI. Источник: comm-link 19985, кадр ролика. Снято 2026-12-17.*
 
-![Картинка H3-2](<images/pv-031/H3-2_sc-freight-manager-kiosk.jpg>)
+[Кадр взят из ролика: Картинка H3-2](https://media.robertsspaceindustries.com/5h94ocg1fcbkv/source.mp4)
 
 *Картинка H3-2. Киоск «Freight Manager» у лифта: оранжевая рама, вкладки ELEVATOR / WAREHOUSE, плитки ящиков. Владелец: CIG / RSI. Источник: comm-link 19985, кадр ролика. Снято 2026-12-17.*
 
-![Картинка H3-3](<images/pv-031/H3-3_sc-freight-elevator-cage-cargo.jpg>)
+[Кадр взят из ролика: Картинка H3-3](https://media.robertsspaceindustries.com/6u4v9bzbje6rz/source.mp4)
 
 *Картинка H3-3. Грузовой лифт изнутри: сетчатая клеть, ящик на платформе, «CARGO» вертикально на раме. Владелец: CIG / RSI. Источник: comm-link 19985, кадр 19 с. Снято 2026-12-17.*
 
-![Картинка H3-4](<images/pv-031/H3-4_sc-hangar-cargo-boxes-floor.jpg>)
+[Кадр взят из ролика: Картинка H3-4](https://media.robertsspaceindustries.com/6u4v9bzbje6rz/source.mp4)
 
 *Картинка H3-4. Ящики разных размеров на полу ангара — мерило масштаба. Владелец: CIG / RSI. Источник: comm-link 19985, кадр 17 с. Снято 2026-12-17.*
 
-![Картинка H3-5](<images/pv-031/H3-5_sc-outpost-cargo-elevator-big-sign.jpg>)
+[Кадр взят из ролика: Картинка H3-5](https://media.robertsspaceindustries.com/tt6mp2lxx9gwb/source.mp4)
 
 *Картинка H3-5. Грузовой лифт аванпоста: огромное «CARGO» трафаретом на стене, оранжевый киоск. Владелец: CIG / RSI. Источник: comm-link 19985, кадр 17 с другого ролика. Снято 2026-12-17.*
 
-![Картинка H4-1](<images/pv-031/H4-1_sc-hangar-mouth-exit-to-planet.jpg>)
+[Кадр взят из ролика: Картинка H4-1](https://media.robertsspaceindustries.com/6u4v9bzbje6rz/source.mp4)
 
 *Картинка H4-1. Открытый зев ангара станции: за ним край планеты; на стене «FREIGHT ELEVATOR» и номер «02»; огни в полу ведут к выходу. Владелец: CIG / RSI. Источник: comm-link 19985, кадр 14 с. Снято 2026-12-17.*
 
-![Картинка H4-2](<images/pv-031/H4-2_sc-ship-under-hangar-ceiling.jpg>)
+[Кадр взят из ролика: Картинка H4-2](https://media.robertsspaceindustries.com/6u4v9bzbje6rz/source.mp4)
 
 *Картинка H4-2. Корабль над полом ангара, низкий потолок, рельсы в полу. Владелец: CIG / RSI. Источник: comm-link 19985, кадр 15 с. Снято 2026-12-17.*
 
-![Картинка H5-1](<images/pv-031/H5-1_sc-isc-3-24-hangars-and-freight-thumb.jpg>)
+[Картинка у источника: Картинка H5-1](https://i.ytimg.com/vi/pQUTUFYYqNA/maxresdefault.jpg)
 
 *Картинка H5-1. Обложка Inside Star Citizen «Alpha 3.24 — Hangars and Freight»: обжитой личный ангар (стол, кресла) и корабль. Владелец: CIG. Источник: https://youtu.be/pQUTUFYYqNA. Скачано 2026-12-17.*
 
-![Картинка H5-2](<images/pv-031/H5-2_sc-alpha-3-24-cargo-empires-key-art.jpg>)
+[Картинка у источника: Картинка H5-2](https://media.robertsspaceindustries.com/jt1fhlyyokzl8/source.jpg)
 
 *Картинка H5-2. Ключевой арт патча 3.24: грузчик с ящиком, грузовые корабли, ящики разных размеров. Владелец: CIG / RSI. Источник: comm-link 19985. Скачано 2026-12-17.*
 
@@ -620,11 +622,11 @@ Dec 17, 2026 · @Alex
 - **Обжитой трюм с вертикальной погрузкой** (пожелание Лёши, волна 5). Стеллажи в 2–3 яруса, кран или луч по рельсу под потолком, пост управления погрузкой на галерее. Внизу — разметка слотов на полу, полосы опасности у рампы.
 - **Следы жизни.** Кружка на посту, куртка на крюке, выключатель у двери, одна лампа мигает (приёмы 10, 21, 22).
 
-![Картинка S1-5](<images/pv-031/S1-5_sc-hercules-hold-aisle.jpg>)
+[Картинка у источника: Картинка S1-5](https://media.robertsspaceindustries.com/vei3yyw7jpz0d/source.jpg)
 
 *Картинка S1-5. Трюм Hercules: стены стандартных ящиков SCU слева и справа, проход посередине, человек для масштаба. Владелец: CIG / RSI. Источник: comm-link 18128 (Hercules), https://media.robertsspaceindustries.com/vei3yyw7jpz0d/source.jpg. Скачано 2026-12-17.*
 
-![Картинка S1-7](<images/pv-031/S1-7_sc-hercules-hold-tank.jpg>)
+[Картинка у источника: Картинка S1-7](https://media.robertsspaceindustries.com/aadcmyhln2dx8/source.jpg)
 
 *Картинка S1-7. Танк Nova в трюме Hercules, экипаж рядом: масштаб трюма и рампы. Владелец: CIG / RSI. Источник: comm-link 18128, https://media.robertsspaceindustries.com/aadcmyhln2dx8/source.jpg. Скачано 2026-12-17.*
 

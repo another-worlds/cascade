@@ -6,6 +6,8 @@ Status: accepted, 2026-12-16. Author: Claude. Product basis: the review of the
 ворота, полёт на СТ-400 как сейчас. Б-12 остаётся без починки»), passed on by
 the vision session for Alex.
 
+**History** since 2026-12-22: Alex is tearing down the scene this describes. It explains the code while the code is here; do not build from it ([index](README.md)).
+
 ## Context
 
 After ADR 0041 the hall of «Стриж» is part of the day's core, but the day still

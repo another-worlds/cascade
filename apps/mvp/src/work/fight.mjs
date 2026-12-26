@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import {add, sub, mad, dist, norm, len, qrot} from '../game/math.mjs';
 import {MODE} from '../game/frames.mjs';
+import {createClimb} from '../game/climb.mjs';
 import {glowSprite} from '../outpost.mjs';
 import {model, glowing} from '../models.mjs';
 
@@ -22,7 +23,8 @@ const SIGHT_Y = 0.128; // the sight's line above the grip, m
 function buildCarbine() {
   const g = new THREE.Group();
   g.name = 'carbine';
-  const {parts} = model('carbine');
+  // The sleeve is of the suit's cloth, as on the other arms (region/hands/model.mjs).
+  const {parts} = model('carbine', {sleeve: new THREE.MeshStandardMaterial({color: 0x59636e, roughness: 0.76, metalness: 0.02})});
   const battery = parts.battery; // under the receiver, slides out on reload
   g.add(parts.body, parts.hands, battery);
   g.traverse((o) => { o.userData.noCast = true; });
@@ -62,7 +64,8 @@ function buildCarbine() {
   flash.visible = false;
   g.add(flash);
   for (const o of g.children) o.renderOrder = 4;
-  return {group: g, battery, flash, ringMat, counter, muzzle: [0, 0.03, -0.77]};
+  // `old`, `dot`, `screen`: what a weapon drawn by its parts takes the place of or moves (region/forge/gun.mjs).
+  return {group: g, battery, flash, ringMat, counter, screen, muzzle: [0, 0.03, -0.77], old: [parts.body, ring], dot: [pane, sightDot]};
 }
 
 // ---------------------------------------------------------------- a gunman
@@ -119,6 +122,10 @@ export function createFight(W) {
   const cb = buildCarbine();
   cb.group.visible = false;
   view.scene.add(cb.group);
+  F.model = cb;
+  /** A bolt of another weapon in the hands (region/forge/sidearm.mjs), from its own muzzle. */
+  F.bolt = (from, r, look = null) => { const s = dist(from, r.to) / BOLT_VIS; addBolt('player', from, r.to, g.t, g.t + s, {hit: r.hit, solid: r.solid, look}); W.impacts?.shot(r, s); };
+  F.toggle = toggle;
 
   // ---- the gunmen in the outpost's group
   const root = new THREE.Group();
@@ -152,6 +159,7 @@ export function createFight(W) {
   const nBoltGeo = new THREE.CylinderGeometry(0.03, 0.03, 1.3, 8);
   nBoltGeo.rotateX(Math.PI / 2);
   const nBoltMat = new THREE.MeshBasicMaterial({color: new THREE.Color(1, 0.42, 0.2), toneMapped: false});
+  const boltMats = new Map(), boltOf = (c) => { if (!boltMats.has(c)) boltMats.set(c, new THREE.MeshBasicMaterial({color: new THREE.Color(c).multiplyScalar(3), toneMapped: false})); return boltMats.get(c); };
   const live = []; // {kind, from, to, t0, t1, mesh, glow, after}
   const flashes = []; // {pos, t0, life, sprite, vel}
   function addFlash(pos, color, size, life = 0.25, sparks = 0) {
@@ -170,6 +178,8 @@ export function createFight(W) {
   function addBolt(kind, from, to, t0, t1, extra = {}) {
     const mesh = new THREE.Mesh(kind === 'player' ? pBoltGeo : nBoltGeo, kind === 'player' ? pBoltMat : nBoltMat);
     const gl = glowSprite(kind === 'player' ? new THREE.Color(0x8ff6ff) : new THREE.Color(1, 0.35, 0.15), kind === 'player' ? 0.6 : 1.1, 0.9);
+    const k = extra.look; // {r, l, glow, c}: thinner, longer, of another colour (region/arms/held.mjs)
+    if (k) { mesh.material = boltOf(k.c); mesh.scale.set(k.r, k.r, k.l); gl.material.color.setHex(k.c); gl.scale.multiplyScalar(k.glow); }
     fx.add(mesh, gl);
     live.push({kind, from, to, t0, t1, mesh, glow: gl, ...extra});
   }
@@ -196,10 +206,19 @@ export function createFight(W) {
   Object.assign(vignette.style, {position: 'fixed', inset: '0', pointerEvents: 'none', opacity: '0', background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(190,20,12,0.55) 100%)'});
   document.body.appendChild(vignette);
   let vignetteK = 0;
+  // A death: the light goes out at once, then the eyes open in a bed (EX-4).
+  const lids = document.createElement('div');
+  Object.assign(lids.style, {position: 'fixed', inset: '0', pointerEvents: 'none', opacity: '0', background: '#000'});
+  document.body.appendChild(lids);
+  const LIDS = [[0, 1], [1.5, 1], [2.1, 0.45], [2.4, 0.85], [3.4, 0.25], [3.7, 0.45], [4.8, 0]]; // s after the death, how dark
+  const dark = (t) => { for (let i = 1; i < LIDS.length; i++) if (t < LIDS[i][0]) { const [a, b] = [LIDS[i - 1], LIDS[i]], k = (t - a[0]) / (b[0] - a[0]); return a[1] + (b[1] - a[1]) * k * k * (3 - 2 * k); } return 0; };
 
   // ---- input
+  /** The carbine is a thing of the hands (region/hands/tools.mjs); without the district the page keeps it itself. */
+  const things = () => W.region?.hands?.tools ?? null;
   function toggle(v) {
     if (g.seated) return false;
+    if (things()) return things().long(v ?? !F.carbine);
     F.carbine = v ?? !F.carbine;
     if (F.carbine && W.tool === 'beam') { if (W.items.held.id) W.items.release(); }
     W.tool = F.carbine ? 'carbine' : null;
@@ -209,10 +228,12 @@ export function createFight(W) {
   }
   function press(code) {
     if (g.seated) return false;
-    if (code === 'Digit2') return toggle();
-    if (code === 'Digit1' && F.carbine) { F.carbine = false; return false; } // the multitool takes the hands
+    if (!things()) {
+      if (code === 'Digit2') return toggle();
+      if (code === 'Digit1' && F.carbine) { F.carbine = false; return false; } // the multitool takes the hands
+    }
     if (!F.carbine) return false;
-    if (code === 'Mouse0') { tryFire(); return true; }
+    if (code === 'Mouse0') { if (F.hold > 0) F.charge = 1e-3; else tryFire(); return true; }
     if (code === 'KeyR') { reload(); return true; }
     return false;
   }
@@ -222,12 +243,13 @@ export function createFight(W) {
     return r;
   }
   let dryUntil = -1e9;
-  function tryFire() {
+  const climb = createClimb(g);
+  function tryFire(charged = false) {
     const fi = F.data?.fighter;
     if (!fi || !F.carbine || F.draw < 0.8 || F.reloadAnim > 0) return null;
     const now = game.ship.t;
     if (now + 1e-6 < fi.next_shot) return null;
-    if (fi.battery < 3) {
+    if (fi.battery < (F.cost ?? 1)) {
       if (g.t > dryUntil) { W.toast('Батарея пуста', fi.spares > 0 ? 'R — перезарядка' : 'запасных батарей нет'); W.sfx?.('dry', {gain: 0.6}); dryUntil = g.t + 0.6; }
       return null;
     }
@@ -235,20 +257,22 @@ export function createFight(W) {
     const d3 = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.q);
     const dir = [d3.x, d3.y, d3.z];
     const eye = game.eyeWorld();
-    const r = W.act('carbine_fire', {dir}, eye, 40);
+    W.region?.folk?.tell?.(); // where those are who walk near (ADR 0095)
+    const r = W.act('carbine_fire', charged ? {dir, charged} : {dir}, eye, 40);
     if (!r.ok) { F.refused++; return r; }
     F.shots++;
     F.lastShotT = g.t;
-    F.recoil = 1;
+    F.recoil = 1; climb.kick(F.climb ?? 2.6);
     cb.flash.visible = true;
     // The bolt leaves the drawn muzzle and flies to where the core says it hit.
-    const muzzleSys = add(eye, qrotTHREE(cam.q, add(carbinePose(), cb.muzzle)));
+    const muzzleSys = add(eye, qrotTHREE(cam.q, add(carbinePose(), F.muzzle ?? cb.muzzle)));
     const to = r.to;
     const d = dist(muzzleSys, to);
     addBolt('player', muzzleSys, to, g.t, g.t + d / BOLT_VIS, {hit: r.hit, solid: r.solid});
+    W.impacts?.shot(r, d / BOLT_VIS); // sparks, dust and the mark (cockpit/impacts.mjs)
     F.log.push({t: +g.t.toFixed(2), hit: r.hit ?? null, d: +r.distance_m.toFixed(1), battery: r.battery});
     if (F.log.length > 200) F.log.shift();
-    W.sfx?.('carbine', {gain: 0.8});
+    W.sfx?.('carbine', {gain: F.hold > 0 ? 0.8 : 0.6});
     return r;
   }
   function qrotTHREE(q, v) {
@@ -274,7 +298,11 @@ export function createFight(W) {
     if (W.tool !== 'carbine' && F.carbine) F.carbine = false;
     const fi = F.data?.fighter;
     // Hold the left button: fire at the carbine's rate.
-    if (F.carbine && g.keys.has('Mouse0') && !g.seated) tryFire();
+    // A coil with a crystal: the button held gathers a charge, let go fires it.
+    if (F.hold > 0) {
+      if (F.charge > 0 && F.carbine && g.keys.has('Mouse0')) F.charge = Math.min(F.hold, F.charge + dt);
+      else if (F.charge > 0) { const full = F.charge >= F.hold; F.charge = 0; if (F.carbine) tryFire(full); }
+    } else if (F.carbine && g.keys.has('Mouse0') && !g.seated) tryFire();
     // Facts: hits on the gunmen and on the player, the alarm, clearing, pay, death.
     for (const f of W.newFacts) {
       const d = f.data ?? {};
@@ -307,18 +335,22 @@ export function createFight(W) {
     const aimWant = F.carbine && g.keys.has('Mouse2') && F.reloadAnim === 0 ? 1 : 0;
     F.aim += Math.max(-dt * 6, Math.min(dt * 6, aimWant - F.aim));
     F.recoil = Math.max(0, F.recoil - dt * 9);
+    if (F.carbine && !g.seated) climb.step(dt); else climb.reset();
     if (g.t - F.lastShotT > 0.05) cb.flash.visible = false;
     vignetteK = Math.max(0, vignetteK - dt * 2.2);
     animate(dt);
   }
 
-  /** Death: the body wakes in the settlement (counted, like SC's respawn). */
+  /** Death: the body wakes in a bed: the hostel's, or the cell's for who serves a term (EX-4). */
   function onDeath(d) {
     F.deaths++;
     F.carbine = false;
+    F.downT = g.t; vignetteK = 0;
     if (W.tool === 'carbine') W.tool = null;
-    const f = g.frames.settlement;
-    if (f) {
+    const f = g.frames.settlement, R = W.region;
+    R?.vehicles?.drop?.();
+    const inBed = !!d.bed && !!R?.rest?.wakeIn?.(d.bed.place, d.bed.spot);
+    if (!inBed && f) {
       g.seated = false; g.anim = null;
       g.frame = f;
       const sp = f.data.spawn;
@@ -331,7 +363,11 @@ export function createFight(W) {
     g.lastEye = null;
     g.checks.deaths = (g.checks.deaths ?? 0) + 1;
     g.checks.log.push({t: +g.t.toFixed(2), ev: 'respawn', deaths: d.deaths, ship_claimed: d.ship_claimed});
-    W.toast('Вы очнулись в «Куполе»', d.ship_claimed ? 'судно возвращено страховкой на Площадку 1' : 'костюм восстановлен', 7);
+    if (inBed && d.bed.place === 'prison') W.toast('Вы очнулись в камере', 'врач каторги своё дело знает · срок идёт дальше', 9);
+    else {
+      const ship = d.ship_claimed ? 'судно возвращено страховкой на Площадку 1' : null, things = d.left ? 'вещи остались там, где вы упали · точка на браслете' : R ? 'скафандр цел' : 'вещи при вас, скафандр цел';
+      W.toast(inBed ? 'Вы очнулись на своей койке' : 'Вы очнулись в «Куполе»', [ship ?? (d.left ? null : 'вас нашли и довезли'), things].filter(Boolean).join(' · '), 9);
+    }
   }
 
   // ---- drawing (and the animation that runs drawn or not)
@@ -432,7 +468,7 @@ export function createFight(W) {
       // An unblocked gunman's bolt flies on past its aim for a while.
       const over = b.kind === 'npc' && !b.blocked ? 1.6 : 1;
       if (k >= over || k < -0.5) {
-        if (b.kind === 'player' || b.blocked) {
+        if (!W.impacts && (b.kind === 'player' || b.blocked)) {
           const c = b.kind === 'player' ? new THREE.Color(0x9ff4ff) : new THREE.Color(1, 0.45, 0.2);
           if (!(b.kind === 'player' && b.hit)) addFlash(b.to, c, b.kind === 'player' ? 0.7 : 1.0, 0.22, 5);
           if (b.kind === 'player' && !b.hit) W.sfx?.('impact', {gain: 0.4, at: b.to});
@@ -444,7 +480,13 @@ export function createFight(W) {
       }
       k = Math.max(0, k);
       const L = dist(b.from, b.to);
-      const p = mad(b.from, dir, L * k);
+      let p = mad(b.from, dir, L * k);
+      if (b.kind === 'player') {
+        // It is born a hand from the eyes: near them it is no bigger than it looks seven metres away, and its tail stays before the muzzle.
+        const s = Math.min(1, Math.max(0.03, dist(p, camEye) / 7)), size = (b.size ??= b.mesh.scale.clone()), glow = (b.glowSize ??= b.glow.scale.x);
+        b.mesh.scale.copy(size).multiplyScalar(s); b.glow.scale.setScalar(glow * s);
+        p = mad(p, dir, Math.min(0.7 * size.z * s, L * (1 - k)));
+      }
       b.mesh.position.set(p[0] - camEye[0], p[1] - camEye[1], p[2] - camEye[2]);
       b.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(dir[0], dir[1], dir[2]));
       b.glow.position.copy(b.mesh.position);
@@ -463,7 +505,7 @@ export function createFight(W) {
     }
     // The visor's edge.
     const fi = F.data?.fighter;
-    const inFight = F.carbine || (fi && (fi.health < 100 || fi.armour < 20)) || (F.lastHit && g.t - F.lastHit.t < 8);
+    const inFight = F.carbine || W.region?.arms?.armed || (fi && (fi.health < 100 || fi.armour < 20)) || (F.lastHit && g.t - F.lastHit.t < 8);
     edge.style.opacity = !g.seated && fi && inFight ? '1' : '0';
     if (fi) {
       hpBar.fill.style.width = `${fi.health}%`;
@@ -474,6 +516,7 @@ export function createFight(W) {
     }
     const low = fi && !g.seated && fi.health < 35 ? 0.35 + 0.15 * Math.sin(g.t * 4) : 0;
     vignette.style.opacity = String(Math.min(1, Math.max(vignetteK, low)));
+    if (F.downT != null) { const t = g.t - F.downT; lids.style.opacity = String(t < 0 ? 0 : +dark(t).toFixed(3)); if (t < 0 || t > 5) { F.downT = null; lids.style.opacity = '0'; } }
   }
 
   /** The wristband's suit data (page 1 during the contract). */
@@ -519,7 +562,13 @@ export function createFight(W) {
     });
   }
 
-  return {F, step, draw, animate, press, toggle, tryFire, reload, vitals, task, prompt, targets, carbinePose, get carbineOn() { return F.carbine; }};
+  /** How one who fell lies (region/folk.mjs). */
+  function lying(id) {
+    const f = frame(), n = F.data?.outposts?.[0]?.npcs.find((x) => x.id === id && x.state === 'down');
+    return n && f ? {feet: f.toSys(n.post), to: f.dirToSys([0, 0, 1]), up: f.dirToSys([0, 1, 0])} : null;
+  }
+
+  return {F, step, draw, animate, press, toggle, tryFire, reload, vitals, task, prompt, targets, lying, carbinePose, get carbineOn() { return F.carbine; }};
 }
 
 export {qrot};

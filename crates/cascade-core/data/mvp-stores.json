@@ -1,0 +1,37 @@
+{
+ "note": "The person's own stores (region/store.rs, ADR 0089). litres and cm: the room of one store and the longest thing its hatch takes. size: the cabinet across, up and out of the wall, metres; open: the bed of the opening over the floor, its width and height. hatches: the foot of the wall behind, metres of the place; yaw out of the wall (0 looks along -z, + left); way: metres of belt to the vault. The district's hatches are spots `store` of its places (apps/mvp/tools/region).",
+ "litres": 1000,
+ "cm": 150,
+ "size": [1.6, 2.16, 0.74],
+ "open": [0.66, 1.52, 0.46],
+ "belt": {
+  "a": 12, "v": 120,
+  "pick_s": 0.8, "gap_s": 1.6,
+  "out_s": 1.3, "in_s": 1.1,
+  "near_m": 14, "alone_s": 90
+ },
+ "post": {
+  "road_ms": 17,
+  "load_s": 20, "road_wait_s": 60, "boat_wait_s": 45, "late_s": 180,
+  "road": 3, "km": 1, "boat": 20, "minute": 3, "litre": 0.4
+ },
+ "stores": {
+  "city": {"name": "Город Каскад", "short": "Город", "port": "city"},
+  "station": {"name": "Главная станция", "short": "Станция", "port": "station"},
+  "belt_station": {"name": "Поясная станция", "short": "Пояс", "port": "belt_station"},
+  "settlement": {"name": "Поселение «Купол»", "short": "Купол", "port": "settlement", "node": "settlement"},
+  "hub": {"name": "Распределительный центр «Перевал»", "short": "Перевал", "node": "hub"},
+  "works": {"name": "Мехцех «Север»", "short": "Мехцех", "node": "works"},
+  "garrison": {"name": "Застава «Кордон»", "short": "Кордон", "node": "garrison"},
+  "farm": {"name": "Оранжереи", "short": "Оранжереи", "node": "farm"},
+  "camp": {"name": "Лагерь «Семь ветров»", "short": "Семь ветров", "node": "camp"}
+ },
+ "hatches": [
+  {"id": "city_port", "store": "city", "place": "city", "name": "Ангар А1", "pos": [-3.75, 20, 62.3], "yaw": 180, "way": 90},
+  {"id": "city_port_2", "store": "city", "place": "city", "name": "Ангар А2", "pos": [66.25, 20, 62.3], "yaw": 180, "way": 140},
+  {"id": "city_home", "store": "city", "place": "city", "name": "Жилой блок 7", "pos": [50.4, 20, -62.5], "yaw": 90, "way": 60},
+  {"id": "station_hall", "store": "station", "place": "station", "name": "Зал прибытия", "pos": [-6.9, 0, -42.2], "yaw": -90, "way": 90},
+  {"id": "belt_hall", "store": "belt_station", "place": "belt_station", "name": "Зал прибытия", "pos": [-389.6, 0, 49.1], "yaw": 180, "way": 70},
+  {"id": "settlement_hall", "store": "settlement", "place": "settlement", "name": "Зал прибытия", "pos": [5.3, 0, 360.1], "yaw": 180, "way": 50}
+ ]
+}

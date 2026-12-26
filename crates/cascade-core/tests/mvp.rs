@@ -828,10 +828,23 @@ fn a_mark_needs_reach_and_survives_leaving() {
 
 // ---------- 7. Economy and professions ----------
 
+/// A thing that the person carries goes into the hand.
+fn draw(w: &mut World, kind: &str, eye: V3) {
+    let p = &w.region.person;
+    if p.in_hand().is_some_and(|t| t.kind == kind) {
+        return;
+    }
+    let t = p.things.iter().find(|t| t.kind == kind && t.carried());
+    let id = t.expect("it is on the person").id.clone();
+    let r = w.act(&json!({"kind": "thing_draw", "actor_pos": eye, "thing": id}));
+    assert_eq!(r["ok"], true, "{kind}: {r}");
+}
+
 /// Carry an item by beam: grab where it is, release at `to`.
 fn beam(w: &mut World, item: &str, to: V3) -> Value {
     let it = w.econ.items.iter().find(|i| i.id == item).unwrap().clone();
     let at = w.item_pos(&it).unwrap();
+    draw(w, "multitool", add(at, [0.0, 0.0, 3.0]));
     act(
         w,
         json!({"kind": "beam_grab", "actor_pos": add(at, [0.0, 0.0, 3.0]), "item": item}),
@@ -1363,6 +1376,7 @@ fn an_empty_ship_passes_the_ambush_and_a_loaded_one_is_caught() {
         contract: None,
         passport: None,
         history: Vec::new(),
+        good: None,
     });
     run(&mut w, &IDLE, 0.1, 0.05);
     short_line_jump(&mut w);
@@ -1477,7 +1491,7 @@ fn the_lift_is_worked_from_its_post_and_a_scan_can_be_stopped() {
 fn a_nose_up_take_off_never_moves_faster_than_its_speed() {
     let mut contacts = 0;
     // (seconds straight up first, up thrust, pitch, forward, roll, frame time)
-    for (lift, up, pitch, fwd, roll, dt) in [
+    let cases = [
         (0.4, 0.2, 1.0, 0.0, 0.0, 1.0 / 60.0),
         (0.6, 0.0, 1.0, 0.0, 0.0, 1.0 / 60.0),
         (0.8, 0.1, 1.0, -0.3, 0.0, 1.0 / 60.0),
@@ -1485,7 +1499,14 @@ fn a_nose_up_take_off_never_moves_faster_than_its_speed() {
         (0.6, 0.0, 1.0, 0.0, 1.0, 1.0 / 30.0),
         (0.5, 0.0, 0.7, 0.0, 0.0, 1.0 / 144.0),
         (1.0, -0.2, 1.0, 0.0, 0.0, 1.0 / 60.0),
-    ] {
+        (0.6, -1.0, 1.0, 0.0, 0.0, 1.0 / 60.0),
+        (0.9, -1.0, -0.6, 0.0, 0.5, 1.0 / 30.0),
+    ];
+    // Coupled, the ship keeps off the ground and the walls by itself (ADR
+    // 0072); decoupled, it strikes them.
+    for ((lift, up, pitch, fwd, roll, dt), coupled) in
+        (cases.iter().map(|c| (*c, 1.0))).chain(cases.iter().map(|c| (*c, 0.0)))
+    {
         let mut w = world();
         let mut prev_pos = w.ship.pos;
         let mut prev_v = len(w.ship.vel);
@@ -1494,9 +1515,9 @@ fn a_nose_up_take_off_never_moves_faster_than_its_speed() {
         for i in 0..n {
             let t = i as f64 * dt;
             let input = if t < lift {
-                [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+                [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, coupled, 0.0]
             } else {
-                [0.0, up, fwd, pitch, 0.0, roll, 0.0, 1.0, 0.0]
+                [0.0, up, fwd, pitch, 0.0, roll, 0.0, coupled, 0.0]
             };
             let wear = w.ship.component("hull").unwrap().history.len();
             w.step(&input, dt);
@@ -1509,7 +1530,7 @@ fn a_nose_up_take_off_never_moves_faster_than_its_speed() {
             worst = worst.max(d / bound);
             assert!(
                 d <= bound,
-                "lift {lift} pitch {pitch} roll {roll} dt {dt}: frame {i} moved {d:.3} m, bound {bound:.3} m (speed {prev_v:.2} → {v:.2}), mode {:?}",
+                "lift {lift} pitch {pitch} roll {roll} dt {dt} coupled {coupled}: frame {i} moved {d:.3} m, bound {bound:.3} m (speed {prev_v:.2} → {v:.2}), mode {:?}",
                 w.ship.mode
             );
             prev_pos = w.ship.pos;
@@ -1908,6 +1929,8 @@ fn the_outpost_contract_pays_once_when_every_gunman_is_down() {
     for k in 0..w.fight.outposts[0].npcs.len() {
         let post = w.fight.outposts[0].npcs[k].post;
         let eyes = outpost_pt(&w, add(post, [2.5, 1.6, -0.2]));
+        w.set_body(Some(eyes));
+        draw(&mut w, "carbine", eyes);
         for _ in 0..4000 {
             w.set_body(Some(eyes));
             w.step(&IDLE, 1.0 / 30.0);

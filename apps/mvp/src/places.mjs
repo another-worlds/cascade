@@ -16,6 +16,7 @@ import {buildLorville, buildWalk, lvLamp} from './lorville.mjs';
 import {buildDock} from './dock.mjs';
 import {buildRingCity} from './ringcity.mjs';
 import {buildMasses, buildDrum} from './masses.mjs';
+import {slimTexture} from './region/slim.mjs';
 import {model} from './models.mjs';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -54,6 +55,7 @@ export function cached(key, make) {
 
 /** Shared uniforms: the dusk factor lights windows, the blink drives nav lights. */
 export const placeUniforms = {
+  uHot: {value: new THREE.Vector2(1, 1)}, // how hot the two furnaces of «Горн» are (region/trouble.mjs)
   uDusk: {value: 0.55},
   uTime: {value: 0},
 };
@@ -169,7 +171,7 @@ float facWin = 0.0; float facLit = 0.0;`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   totalEmissiveRadiance += uLitColor * facLit * uLitInt * max(uLitMin, 0.04 + 0.96 * uDusk * uDusk);`);
     };
-    m.customProgramCacheKey = () => 'facade:' + key;
+    m.customProgramCacheKey = () => 'facade'; // one code for all of them, only the numbers differ
     return m;
   });
 }
@@ -294,7 +296,8 @@ export function canvasTexture(w, h, draw) {
   t.anisotropy = 8;
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;
-  return t;
+  // Painted once: the canvas goes when it is on the card. Small tiles stay, they are cloned.
+  return w * h > 256 * 256 ? slimTexture(t) : t;
 }
 
 /** Pictograms of the kit, the same at every place (ТЗ 03). */
@@ -341,7 +344,9 @@ export function icon(g, kind, x, y, s, color) {
   g.restore();
 }
 
-const KIND_RU = {contracts: 'Контракты', cargo: 'Груз', shop: 'Магазин', refinery: 'Переработка', bench: 'Верстак', repair: 'Ремонт', rent: 'Аренда', dispatch: 'Диспетчер'};
+const KIND_RU = {contracts: 'Контракты', cargo: 'Груз', shop: 'Магазин', refinery: 'Переработка', bench: 'Верстак', repair: 'Ремонт', rent: 'Аренда', dispatch: 'Диспетчер',
+  // The moon's district (src/region/).
+  market: 'Рынок', jobs: 'Работа', vend: 'Вода и еда', garage: 'Гараж', forge: 'Мастерская', law: 'Закон', prison: 'Каторга', registry: 'Реестр', plant: 'Пульт'};
 const KIND_LINES = {
   contracts: ['Доставка · добыча', 'Ремонт · сборка'],
   cargo: ['Груз — на жёлтый', 'квадрат платформы'],
@@ -377,7 +382,7 @@ function screenTexture(t) {
 }
 
 /** A painted pad: border, corner marks, the big stencilled number, the name. */
-function padTexture(p) {
+export function padTexture(p) {
   const W = 512, H = Math.round(512 * p.size[1] / p.size[0]);
   return canvasTexture(W, H, (g) => {
     g.clearRect(0, 0, W, H);
@@ -408,7 +413,7 @@ function padTexture(p) {
   });
 }
 
-function signTexture(text, big, w, h) {
+export function signTexture(text, big, w, h) {
   const W = 1024, H = Math.max(64, Math.round(1024 * h / w));
   return canvasTexture(W, H, (g) => {
     g.clearRect(0, 0, W, H);
@@ -421,7 +426,7 @@ function signTexture(text, big, w, h) {
   });
 }
 
-function numberTexture(text, color = '#f4f6f8', bg = null) {
+export function numberTexture(text, color = '#f4f6f8', bg = null) {
   return canvasTexture(256, 256, (g) => {
     g.clearRect(0, 0, 256, 256);
     if (bg) { g.fillStyle = bg; g.fillRect(0, 0, 256, 256); }
@@ -431,7 +436,7 @@ function numberTexture(text, color = '#f4f6f8', bg = null) {
   });
 }
 
-function hazardTexture() {
+export function hazardTexture() {
   return cached('tex:hazard', () => canvasTexture(256, 32, (g) => {
     g.fillStyle = '#f2c230'; g.fillRect(0, 0, 256, 32);
     g.fillStyle = '#1d2024';
@@ -968,7 +973,7 @@ function headerSign(kind) {
  * stands at a big board kiosk already; the sign goes on its roof. Returns
  * {light (the lamp's point, place frame), sign: {center, w, h, facing}}.
  */
-function kioskAt(group, colliders, t, {pos, floor, f, onWall, boardTop = null}) {
+export function kioskAt(group, colliders, t, {pos, floor, f, onWall, boardTop = null}) {
   const yaw = Math.atan2(f[0], f[2]);
   const holder = new THREE.Group();
   holder.position.set(pos[0], floor, pos[2]);
@@ -1007,7 +1012,7 @@ function kioskAt(group, colliders, t, {pos, floor, f, onWall, boardTop = null}) 
 }
 
 /** A terminal's screen in its housing with a shelf of keys, tilted on a free post, upright on a wall. Returns the screen's anchor. */
-function consoleAt(group, t, pos, yaw, onWall) {
+export function consoleAt(group, t, pos, yaw, onWall) {
   const tex = screenTexture(t);
   const sw = 0.6, sh = 0.375;
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({map: tex, toneMapped: false}));
@@ -1361,7 +1366,7 @@ function addLocalLights(placeId, place, group) {
  * instanced, not marked userData.keep) into one mesh per material, with
  * their transforms baked in. Moving things keep their own meshes.
  */
-function mergeStatic(root, name) {
+export function mergeStatic(root, name) {
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const sets = new Map();

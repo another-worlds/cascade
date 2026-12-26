@@ -33,13 +33,66 @@ const PLACE_GROUPS = [
   {id: 'outpost', label: 'Аванпост', place: 'outpost', noHab: true},
 ];
 
+/**
+ * What the newest build brought, in the order it was asked for: the first group
+ * of the menu. The starts live in their own groups, here they have a short name.
+ */
+const FRESH = {id: 'fresh', label: 'Новое 26.12', refs: [
+  ['fell_air', 'Гибель на дороге: воздух кончается'],
+  ['fell_road', 'После гибели: вещи лежат у дороги'],
+  ['truck_stands', 'Чужой «Вол»: выгнать водителя, вынуть деталь'],
+  ['call_board', 'Ремонт на дороге: взять наряд в гараже'],
+  ['call_road', 'Ремонт на дороге: «Вол» встал'],
+  ['call_wrong', 'Ремонт на дороге: не те запасные'],
+  ['aid', 'Ремонтник: встали на дороге, вызвать с браслета'],
+  ['aid_near', 'Ремонтник: уже подъезжает'],
+  ['aid_work', 'Ремонтник: выходит и чинит'],
+  ['aid_shelf', 'Гараж «Колесо»: полка запасных'],
+  ['aid_empty', 'Гараж «Колесо»: деталей не привезли'],
+  ['helper', 'Помощник на день: механик во дворе'],
+  ['helper_second', 'Помощник на день: вторая поломка'],
+  ['helper_card', 'Помощник на день: карточка'],
+  ['diag_drive', 'Вездеход: код О-21, из-за руля'],
+  ['diag_rover_battery', 'Вездеход: батарея, Б-11'],
+  ['diag_rover_wheel', 'Вездеход: мотор-колесо, К-41'],
+  ['diag_rover_motor', 'Вездеход: блок тяги, М-31'],
+  ['diag_rover_computer', 'Вездеход: бортовой блок, В-51'],
+  ['diag_rover_steer', 'Вездеход: рулевой привод, Р-61'],
+  ['diag_truck_cooler', '«Вол»: охлаждение, О-21'],
+  ['diag_truck_wheel', '«Вол»: мотор-колесо, К-41'],
+  ['diag_apc_gun', '«Рысь»: привод башни, П-71'],
+  ['diag_apc_computer', '«Рысь»: бортовой блок, В-51'],
+  ['diag_buggy_gun', 'Багги: привод башни, П-71'],
+  ['diag_buggy_battery', 'Багги: батарея, Б-11'],
+  ['sorter-work', 'Зал «Перевала», смена идёт'],
+  ['cargo_yard', 'Семь контейнеров: открыть и взять'],
+  ['folk_hall', 'Умирает любой: карабин в руках'],
+  ['folk_body', 'Обыскать тело'],
+  ['hands_pack', 'Свои вещи: рюкзак открыт'],
+  ['watch-court', 'Оружие на людях: двор 7'],
+  ['watch-gate', 'Рамка: в сумке запрещённый чип'],
+  ['watch-blind', 'Камера и её щит'],
+  ['store_city_home', 'Хранилище: дюжина вещей'],
+  ['outpost-entrance', 'Рудник «Рудный-7» в кратере'],
+  ['map_city', 'Карта города'],
+  ['map_station', 'Карта станции'],
+  ['lock_out', 'Шлюз: изнутри наружу'],
+  ['lock_in', 'Шлюз: снаружи внутрь'],
+  ['gunkit_fold', 'Складное оружие: F'],
+  ['gunkit', 'Микроверстак из рюкзака'],
+  ['shop-city-arms', 'Город: купить оружие'],
+  ['shop-city-modules', 'Город: купить модуль'],
+  ['shop-city-food', 'Город: купить и съесть'],
+  ['convoy-mend', 'Конвой: колесо у обочины'],
+].map(([id, label]) => ({id, label}))};
+
 /** The ?start= names of the first debug starts (README), as entry ids. */
 export const ALIASES = {
   'city-pad': 'city-pad-1', seat: 'city-pad-1-seat', 'station-deck': 'station-pad-1',
   'belt-pad': 'belt-pad-1', 'moon-pad': 'settlement-pad-1',
 };
 
-export function createDebug({core, game, view, work, devices, autopilot, home, tram}) {
+export function createDebug({core, game, view, work, devices, autopilot, home, region, tram}) {
   const g = game.g;
   const places = g.places;
   const dash = (s) => s.replace(/_/g, '-');
@@ -60,6 +113,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, t
     W.qtLog = JSON.parse(core.log()); W.qtT = g.t;
     work.step(0);
     if (work.items.held.id) work.items.release();
+    region?.hands?.tools?.rest(); // what the hand works with goes where it is worn
     W.tool = null;
     const M = work.mining.M;
     if (M.collecting || M.firing) { M.collecting = null; M.firing = false; }
@@ -71,6 +125,13 @@ export function createDebug({core, game, view, work, devices, autopilot, home, t
     g.cargoDoor = 0;
     g.bHeld = 0; g.bFired = false;
     if (devices.wrist.open) devices.wrist.toggle(false);
+    if (g.pose) region?.vehicles.drop?.();
+    g.pose = null; g.crouch = false; g.body.crouch = 0;
+  }
+  /** The multitool or the carbine in the hand, ready. */
+  function tool(kind) {
+    region?.refresh();
+    if (region?.hands?.tools && !region.hands.tools.raise(kind)) throw new Error(`нет при себе: ${kind}`);
   }
   /** The ship moved in the core: read it and move the frames along. */
   function sync() {
@@ -84,6 +145,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, t
     const r = BODY.radius - 0.05;
     let best = -Infinity;
     for (const c of f.colliders(x - 0.4, z - 0.4, x + 0.4, z + 0.4)) {
+      if (c.type === 'obb') continue;
       const [x0, z0, x1, z1] = c.type === 'box' ? [c.min[0], c.min[2], c.max[0], c.max[2]] : [c.min[0], c.min[1], c.max[0], c.max[1]];
       if (!(x + r > x0 && x - r < x1 && z + r > z0 && z - r < z1)) continue;
       const top = c.type === 'box' ? c.max[1] : c.y;
@@ -356,7 +418,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, t
     };
     const carbine = () => {
       const F = work.fight.F;
-      work.W.tool = 'carbine'; F.carbine = true; F.draw = 1; F.aim = 0;
+      tool('carbine'); F.draw = 1; F.aim = 0;
     };
     const pad = ['outpost', places.outpost.pads[0].id];
     add_('outpost', 'outpost-approach', 'Аванпост: посадка', () => {
@@ -476,7 +538,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, t
   stage('stage-freight', 'Перевозка: контракт взят, ящики на лифте Д1', () => {
     const r = setup('freight', 'stage-freight');
     shipOpen(true);
-    work.W.tool = 'beam';
+    tool('multitool');
     const t = places.station.terminals.find((x) => x.id === 'station_cargo');
     return {...standAt('station', t.pos[0] - 4.6, t.pos[2], [t.pos[0], 0.7, t.pos[2]], {pitch: -0.28}), result: r};
   }, {scenario: 'freight'});
@@ -487,7 +549,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, t
   stage('stage-freight-deliver', 'Перевозка: сели в городе, у двери «ГРУЗ»', () => {
     const r = setup('freight_deliver', 'stage-freight-deliver');
     shipOpen(true);
-    work.W.tool = 'beam';
+    tool('multitool');
     // At the stern, the beam on the crates in the cassette's front row.
     const f = g.frames.city;
     const spot = f.toLocal(shipSys([0.3, -2, 9.8]));
@@ -539,8 +601,93 @@ export function createDebug({core, game, view, work, devices, autopilot, home, t
   }, {pad: ['station', 'station_pad_1']});
   stage('stage-scale-moon', 'Масштаб: у ближнего маяка Луны', () => moonBeacon('stage-scale-moon'));
 
+  // ---------------------------------------------------------------- the moon's district (GAMEPLAY.md)
+
+  const DISTRICT = [{id: 'stories', label: 'Истории'}, {id: 'district', label: 'Округ «Купол»'}, {id: 'roads', label: 'Техника и дороги'}];
+  /** Put the body at `at` (the same words as in a part's entry) by one named warp: the screen «Мир» goes so. */
+  let travel = () => null;
+  if (region) {
+    /**
+     * An entry of a part: {id, label, group, scenario?, stage?, pad?, at, after?};
+     * pad: [place, pad] — the ship comes there with the body.
+     * at: {place, terminal} | {place, spot, d?, look?} | {place, x, z, look,
+     * hint?, pitch?} | {car, seat?} | {xz: [x, z], yaw?} (open ground) |
+     * {lie: [place, bed]} | {aboard: [x, y, z], look, pad: [place, pad]} (in
+     * the ship) | {done: {frame, pos, seated}}. The parts give them as `jumps`.
+     */
+    const goTo = (at, r, id) => {
+      if (!at) return {};
+      if (at.car) return region.vehicles.jumpInto(at.car, at.seat ?? 0);
+      if (at.xz) {
+        g.seated = false; g.anim = null;
+        const f = region.ground.lay(region.geo.point(at.xz[0], at.xz[1]));
+        const want = region.ground.placeAt(region.geo.point(at.xz[0], at.xz[1]), -8);
+        g.frame = want?.frame ?? f;
+        const p = g.frame.toLocal(region.geo.point(at.xz[0], at.xz[1]));
+        const b = g.body;
+        b.pos = [p[0], (g.frame.ground?.(p[0], p[2]) ?? p[1]) + 0.02, p[2]]; b.vel = [0, 0, 0]; b.grounded = true; b.air = 0;
+        b.yaw = (at.yaw ?? 0) * Math.PI / 180; b.pitch = at.pitch ?? -0.05;
+        if (at.look) { const l = sub(g.frame.toLocal(region.geo.point(...at.look)), [b.pos[0], b.pos[1] + BODY.eye, b.pos[2]]); const yp = yawPitchOf(l); b.yaw = yp.yaw; b.pitch = yp.pitch; }
+        return {frame: g.frame.id, pos: b.pos.slice(), seated: false};
+      }
+      if (at.lie) { const s = region.spot(at.lie[0], at.lie[1]); const q = standAt(at.lie[0], ...(s?.spot.exit ? [s.spot.exit[0], s.spot.exit[2]] : [s.spot.pos[0], s.spot.pos[2]]), s.spot.pos, {hint: (s.spot.exit ?? s.spot.pos)[1]}); region.rest.wakeIn?.(at.lie[0], at.lie[1]); return q; }
+      if (at.terminal) return atTerminal(at.place, at.terminal);
+      if (at.done) return at.done; // the part has put the body there itself (a wagon of the train)
+      if (at.aboard) { // in the ship on a pad: the feet and the look in its own metres
+        shipTo(at.pad[0], at.pad[1], id); shipOpen();
+        g.seated = false; g.anim = null; g.frame = g.shipFrame;
+        const b = g.body, yp = yawPitchOf(sub(at.look, [at.aboard[0], at.aboard[1] + BODY.eye, at.aboard[2]]));
+        b.pos = at.aboard.slice(); b.vel = [0, 0, 0]; b.grounded = true; b.air = 0; b.yaw = yp.yaw; b.pitch = yp.pitch;
+        return {frame: 'ship', pos: b.pos.slice(), seated: false};
+      }
+      if (at.spot) {
+        const s = region.spot(at.place, at.spot)?.spot;
+        if (!s) throw new Error(`нет точки ${at.place}/${at.spot}`);
+        const yaw = (s.yaw ?? 0) * Math.PI / 180, d = at.d ?? 1.6;
+        const n = s.normal ?? (s.panel ? null : null);
+        const stand = s.exit ? [s.exit[0], s.exit[2]] : n ? [s.pos[0] + n[0] * d, s.pos[2] + n[2] * d] : [s.pos[0] + Math.sin(yaw) * d, s.pos[2] + Math.cos(yaw) * d];
+        const look = at.look ?? s.panel ?? [s.pos[0], s.pos[1] + (['npc', 'guard'].includes(s.kind) ? 1.5 : 0.2), s.pos[2]];
+        return standAt(at.place, stand[0], stand[1], look, {hint: at.hint ?? (s.exit ? s.exit[1] : s.pos[1])});
+      }
+      void r;
+      return standAt(at.place, at.x, at.z, at.look, {hint: at.hint ?? 0, pitch: at.pitch});
+    };
+    travel = (at, name) => {
+      quiet();
+      region.hands?.empty?.();
+      act({kind: 'debug_warp', name});
+      sync();
+      region.refresh();
+      work.step(0);
+      g.toast = null;
+      const r = goTo(at, null, name);
+      g.warps = JSON.parse(core.state()).warps;
+      g.checks.log.push({t: +g.t.toFixed(2), ev: 'debug-warp', name});
+      g.lastEye = null; g.frameNo = 0; g.rideSpeed = 0; g.ridePrev = 0;
+      game.updateDevices(0, true);
+      last = {id: name, ...r};
+      return last;
+    };
+    for (const e of region.jumpList()) {
+      add_(e.group ?? 'district', e.id, e.label, () => {
+        region.hands?.empty?.(); // what was held goes to the belt or the pack
+        // One start is one warp: that of a start in the ship is the ship's own, to its pad.
+        const r = e.scenario ? act({kind: 'debug_setup', scenario: e.scenario, stage: e.stage ?? 'start', name: e.id}) : null;
+        if (!e.scenario && !e.at?.aboard) act({kind: 'debug_warp', name: e.id, ...(e.pad ? {place: e.pad[0], pad: e.pad[1]} : {})});
+        sync();
+        region.refresh();
+        work.step(0);
+        g.toast = null;
+        const at = typeof e.at === 'function' ? e.at(r) : e.at ?? r?.at;
+        const out = {...goTo(at, r, e.id), result: r};
+        e.after?.(r);
+        return out;
+      }, {scenario: e.scenario, stage: e.stage, region: true, ...(e.pad ? {pad: e.pad} : {})});
+    }
+  }
+
   const byId = Object.fromEntries(entries.map((e) => [e.id, e]));
-  const groups = [...PLACE_GROUPS.filter((p) => places[p.place]).map((p) => ({id: p.id, label: p.label})), {id: 'space', label: 'Космос'}, {id: 'stages', label: 'Этапы'}];
+  const groups = [...(region ? [FRESH, ...DISTRICT] : []), ...PLACE_GROUPS.filter((p) => places[p.place]).map((p) => ({id: p.id, label: p.label})), {id: 'space', label: 'Космос'}, {id: 'stages', label: 'Этапы'}];
 
   /** Jump to an entry (or an alias). Returns where the body was put, or null. */
   function jump(id) {
@@ -551,6 +698,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home, t
     g.warps = JSON.parse(core.state()).warps;
     g.checks.log.push({t: +g.t.toFixed(2), ev: 'debug-warp', name: e.id});
     g.lastEye = null; g.frameNo = 0;
+    g.rideSpeed = 0; g.ridePrev = 0;
     game.updateDevices(0, true);
     last = {id: e.id, ...r};
     return last;
@@ -563,10 +711,12 @@ export function createDebug({core, game, view, work, devices, autopilot, home, t
   let onPick = null;
 
   return {
-    entries, groups, byId, jump, ui,
+    entries, groups, byId, jump, ui, travel: (at, name) => travel(at, name),
     get last() { return last; },
     set onPick(f) { onPick = f; },
     list: () => entries.map((e) => ({id: e.id, group: e.group, label: e.label, expect: e.expect})),
+    /** The groups of the menu; one with `refs` names starts of the others. */
+    groupList: () => groups.map((x) => ({id: x.id, label: x.label, refs: x.refs?.map((r) => r.id)})),
   };
 }
 
@@ -580,7 +730,14 @@ function createPanel(groups, entries, pick) {
   Object.assign(title.style, {fontSize: '24px', fontWeight: '700', display: 'flex', justifyContent: 'space-between'});
   const tl = document.createElement('span'); tl.textContent = 'Отладчик · перенос';
   const count = document.createElement('span'); Object.assign(count.style, {color: '#f0b45a', fontWeight: '600'});
-  title.append(tl, count);
+  // The world's own screen (src/world-screen.mjs) opens from here or by F8.
+  const world = document.createElement('button');
+  world.textContent = 'Мир: что происходит (F8)';
+  world.dataset.do = 'world';
+  Object.assign(world.style, {font: `700 20px ${FONT}`, color: '#0a1013', background: '#f0b45a', border: '0', borderRadius: '6px', padding: '6px 16px', cursor: 'pointer'});
+  world.addEventListener('click', () => { world.blur(); onWorld?.(); });
+  let onWorld = null;
+  title.append(tl, world, count);
   const hint = document.createElement('div');
   hint.textContent = '↑ ↓ — строка · ← → — группа · Enter или щелчок — перенести';
   Object.assign(hint.style, {color: '#8fa3ab', margin: '6px 0 14px', fontSize: '20px'});
@@ -609,7 +766,7 @@ function createPanel(groups, entries, pick) {
   let eEls = [];
   function render() {
     gEls.forEach((b, i) => Object.assign(b.style, {background: i === gi ? '#1f4a5a' : 'transparent', color: i === gi ? '#ffffff' : '#c7d3d8'}));
-    const list = entries.filter((e) => e.group === groups[gi].id);
+    const list = groups[gi].refs ?? entries.filter((e) => e.group === groups[gi].id);
     // Long groups (a place: 14–22 points) in two columns, read down then across.
     const cols = list.length > 13 ? 2 : 1;
     Object.assign(ecol.style, {gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${Math.ceil(list.length / cols)}, auto)`});
@@ -643,6 +800,7 @@ function createPanel(groups, entries, pick) {
     get open() { return root.style.display !== 'none'; },
     show(v) { root.style.display = v ? '' : 'none'; if (v) render(); },
     count(n) { count.textContent = `переносов: ${n}`; },
+    set onWorld(f) { onWorld = f; },
     /** Keys while the menu is open; true when used. */
     key(code) {
       const n = eEls.length;

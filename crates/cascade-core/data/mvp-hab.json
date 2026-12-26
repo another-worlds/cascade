@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "about": "Living in the ship (mvp/hab.rs, src/region/aboard.mjs): the points of its inside in the ship's own frame (metres, -z forward, +x starboard; each stands on what models/make_cabin.py shows), its decks and what a thing can stand on (src/ship.mjs), its water and oxygen in whole grams and what the line of a pad gives. Decided by the agent, Alex has not looked (2026-12-23).",
+  "tank_g": 60000,
+  "start_g": 22000,
+  "dry_g": 300,
+  "oxy_g": 1500,
+  "oxy_start_g": 900,
+  "suit_s_g": 60,
+  "line": {"g_s": 4000, "oxy_g_s": 150, "step_g": 10000},
+  "price": {"node": 1, "city": 1, "station": 2, "belt_station": 4},
+  "decks": [
+    {"id": "main-deck", "min": [-1.4, -7.0], "max": [1.4, 1.55], "y": -2.5},
+    {"id": "bay-floor", "min": [-2.2, 1.55], "max": [2.2, 8.85], "y": -2.5},
+    {"id": "cockpit-nose", "min": [-1.5, -8.3], "max": [1.5, -7.0], "y": -0.2},
+    {"id": "upper-front", "min": [-2.2, -7.0], "max": [2.2, -3.3], "y": -0.2},
+    {"id": "upper-well-stbd", "min": [-0.5, -3.3], "max": [2.2, -0.76], "y": -0.2},
+    {"id": "upper-well-port", "min": [-2.2, -3.3], "max": [-1.4, -0.76], "y": -0.2},
+    {"id": "upper-hab", "min": [-2.2, -0.76], "max": [2.2, 1.45], "y": -0.2}
+  ],
+  "solids": [
+    {"id": "istair-1", "min": [-1.4, -2.5, -3.0], "max": [-0.5, -2.2125, -2.68]},
+    {"id": "istair-2", "min": [-1.4, -2.5, -2.68], "max": [-0.5, -1.925, -2.36]},
+    {"id": "istair-3", "min": [-1.4, -2.5, -2.36], "max": [-0.5, -1.6375, -2.04]},
+    {"id": "istair-4", "min": [-1.4, -2.5, -2.04], "max": [-0.5, -1.35, -1.72]},
+    {"id": "istair-5", "min": [-1.4, -2.5, -1.72], "max": [-0.5, -1.0625, -1.4]},
+    {"id": "istair-6", "min": [-1.4, -2.5, -1.4], "max": [-0.5, -0.775, -1.08]},
+    {"id": "istair-7", "min": [-1.4, -2.5, -1.08], "max": [-0.5, -0.4875, -0.76]},
+    {"id": "console", "min": [-1.5, -0.2, -8.3], "max": [1.5, 0.72, -6.15]},
+    {"id": "side-console-port", "min": [-0.84, -0.2, -5.85], "max": [-0.48, 0.42, -5.05]},
+    {"id": "side-console-stbd", "min": [0.48, -0.2, -5.85], "max": [0.84, 0.42, -5.05]},
+    {"id": "seat", "min": [-0.3, -0.2, -5.42], "max": [0.3, 0.26, -4.86]},
+    {"id": "seat-back", "min": [-0.3, 0.26, -4.9], "max": [0.3, 1.35, -4.74]},
+    {"id": "bunk", "min": [-1.95, -0.2, 0.62], "max": [-0.05, 0.38, 1.38]},
+    {"id": "locker", "min": [1.45, -0.2, -0.3], "max": [1.95, 1.8, 0.9]}
+  ],
+  "spots": [
+    {"id": "ship_tap", "kind": "tap", "name": "Вода", "free": true, "pos": [1.87, 0.84, -3.037], "yaw": 90},
+    {"id": "ship_tea", "kind": "use", "use": "tea", "name": "Кружки", "price": 0, "rack": 4, "pos": [2.0, 0.72, -2.06], "yaw": 90},
+    {"id": "ship_heater", "kind": "use", "use": "stove", "name": "Разогрев", "pos": [1.91, 0.78, -2.637], "yaw": 90},
+    {"id": "ship_valve", "kind": "valve", "name": "Бак воды", "pos": [1.99, 0.82, -0.766], "yaw": 90},
+    {"id": "ship_locker_1", "kind": "locker", "owner": "player", "name": "Шкаф, левая дверь", "pos": [1.45, 0.8, 0.0], "yaw": 90, "things": [{"kind": "ration"}, {"kind": "ration"}, {"kind": "medpen"}]},
+    {"id": "ship_locker_2", "kind": "locker", "owner": "player", "name": "Шкаф, правая дверь", "pos": [1.45, 0.8, 0.6], "yaw": 90, "things": [{"kind": "battery"}]},
+    {"id": "ship_suit_1", "kind": "suit", "name": "Стойка скафандра", "pos": [1.54, -1.24, -6.1825], "yaw": 90},
+    {"id": "ship_suit_2", "kind": "suit", "name": "Стойка скафандра", "pos": [-1.54, -1.24, -4.7875], "yaw": -90},
+    {"id": "ship_fire_1", "kind": "use", "use": "fire", "store": 5, "holds": "extinguisher", "name": "Огнетушитель", "pos": [2.0, 0.08, -5.86], "yaw": 90, "things": [{"kind": "extinguisher"}]},
+    {"id": "ship_fire_2", "kind": "use", "use": "fire", "store": 5, "holds": "extinguisher", "name": "Огнетушитель", "pos": [-2.0, 0.08, -5.86], "yaw": -90, "things": [{"kind": "extinguisher"}]},
+    {"id": "ship_air_1", "kind": "use", "use": "clamp", "store": 2, "holds": "air", "name": "Баллон воздуха", "pos": [2.0, 0.08, -5.68], "yaw": 90, "things": [{"kind": "air"}]},
+    {"id": "ship_air_2", "kind": "use", "use": "clamp", "store": 2, "holds": "air", "name": "Баллон воздуха", "pos": [-2.0, 0.08, -5.68], "yaw": -90, "things": [{"kind": "air"}]},
+    {"id": "ship_wrench", "kind": "use", "use": "clamp", "store": 1.5, "holds": "wrench", "name": "Силовой ключ", "pos": [1.55, -1.02, -1.896], "yaw": 90, "things": [{"kind": "wrench"}]},
+    {"id": "ship_tester", "kind": "use", "use": "clamp", "store": 1, "holds": "tester", "name": "Тестер", "pos": [1.5, -1.55, -2.1], "yaw": 90, "things": [{"kind": "tester"}]}
+  ]
+}

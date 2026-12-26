@@ -5,7 +5,7 @@
 //   contract  «Купол»: walk to the board, take «Освободить «Рудный-7»»
 //   flight    to the ship, take off, 6.5 km over the moon, land at the outpost
 //   fight     the carbine: four gunmen from cover, reloads, the pay
-//   death     (a new page) stand in the open: the body wakes in «Купол»
+//   death     (a new page) stand in the open: the body wakes on the bunk of the inn (EX-4)
 //   pirate    (a new page) the nose on the lead ring, the guns: the bounty
 //
 // Checks: the core's money sum stays 0, the pay comes from the outpost's
@@ -138,7 +138,15 @@ function installBot() {
       const r = M.runUntil('api.work.fight.F.deaths > 0', 120);
       if (!r.ok) return {failed: 'alive after 120 s in the open'};
       M.advance(0.5);
-      return {t: r.t, frame: g.frame.id, body: g.body.pos.map((x) => +x.toFixed(1)), health: fighter().health, wallet: [before, st().wallet], claimed: st().facts.filter((f) => f.kind === 'death').map((f) => f.data.ship_claimed)};
+      return {t: r.t, frame: g.frame.id, pose: g.pose?.kind ?? null, body: g.body.pos.map((x) => +x.toFixed(1)), health: fighter().health, wallet: [before, st().wallet], claimed: st().facts.filter((f) => f.kind === 'death').map((f) => f.data.ship_claimed)};
+    },
+    /** E gets the body up from the bunk, two steps prove that the legs work. */
+    getUp: () => {
+      M.input({KeyE: true}); M.advance(0.2); M.input({KeyE: false}); M.advance(2.5);
+      const a = g.body.pos.slice(), pose = g.pose?.kind ?? null;
+      let walked = 0;
+      for (const yaw of [0, 90, 180, 270]) { M.look(yaw, 0); M.input({KeyW: true}); M.advance(0.8); M.input({KeyW: false}); M.advance(0.2); walked = Math.max(walked, Math.hypot(g.body.pos[0] - a[0], g.body.pos[2] - a[2])); }
+      return {pose, walked: +walked.toFixed(2), frame: g.frame.id};
     },
     /** The nose follows the lead ring; fire while it is within the gimbal. */
     dogfight: (max = 180) => {
@@ -245,10 +253,12 @@ async function death() {
   await open('outpost-fight');
   await bot('to-the-open', 'walk', [[-2, 0, 30]], {tol: 0.4});
   const d = await bot('death', 'die');
-  await shot('woke-in-the-dome');
+  await shot('woke-on-the-bunk');
+  const up = await bot('up', 'getUp');
   const c = await bot('checks', 'checks');
   report.death = {...d, checks: c};
-  report.pass.death_wakes_in_settlement = d.frame === 'settlement' && d.health === 100 && d.wallet[0] === d.wallet[1] && c.sum === 0;
+  report.pass.death_wakes_in_bed = d.frame === 'hostel' && d.pose === 'lie' && d.health === 100 && d.wallet[0] === d.wallet[1] && c.sum === 0;
+  report.pass.gets_up_after_it = up.pose === null && up.walked > 0.5;
 }
 
 async function pirate() {

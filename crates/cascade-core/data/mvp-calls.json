@@ -1,0 +1,51 @@
+{
+  "about": "Trucks that break down on the road (ADR 0107). A truck of the supply network breaks by an event: a stone, a rut, a raid; never by the clock. knocks: which machine takes it, how likely (w), how much is left of it, what the driver says of it (never the dead unit). per_km: how many knocks a loaded truck gets on a kilometre of a main road; a side road, a track and danger make it more, half a load less and an empty truck least of all; wear: every knock and raid it has been through makes the next one likelier (up to worn of them), each dock takes some of that off (dock is what is left). Where the player is counts for nothing (Alex, 2026-12-25). Then it stands with its load, and the receiver waits. The job is for the player; after wait_s the garage's own man goes; after self_s the driver winds a tape round it and limps to the end. pay: credits, from the account of the network. lines: the driver's; todo: the task as the wristband says it, from where the player stands. Numbers and words are the agent's, Alex has not looked.",
+  "payer": "hub", "org": "pereval", "who": "Водитель «Вола»",
+  "boards": ["garage", "works", "hub"],
+  "most": 6, "gap_s": 0, "first_s": 15, "per_km": 0.018, "wear": 0.35, "worn": 3, "dock": 0.8, "ride": 17, "ready_s": 6, "ready_who": "Юля Таран, механик", "side": 1.6, "danger": 0.35, "empty": 0.35,
+  "wait_s": 420, "self_s": 1080, "hold_s": 1200, "limp": 7, "walk": 2.6, "near": 40, "idle_s": 40,
+  "pay": {"base": 55, "per_km": 8, "tape": 35, "helped": 25, "rep": 6, "rep_drop": -3},
+  "knocks": [
+    {"part": "wheel_ml", "w": 18, "health": 20, "why": "поймал колесом камень"},
+    {"part": "wheel_mr", "w": 14, "health": 20, "why": "поймал колесом камень"},
+    {"part": "cooler", "w": 24, "health": 24, "why": "щебень хлестнул по решётке, и пошёл перегрев"},
+    {"part": "steer", "w": 16, "health": 26, "why": "камень ударил под нос, руль не слушается"},
+    {"part": "battery", "w": 10, "health": 28, "why": "тряхнуло на колее, и моргнула батарея"},
+    {"part": "motor", "w": 10, "health": 28, "why": "провалился в яму под грузом, тяга пропала"},
+    {"part": "computer", "w": 8, "health": 30, "why": "тряхнуло на колее, бортовой блок погас"}
+  ],
+  "raid": "под огнём досталось",
+  "pulled": "кто-то вынул деталь", "back_s": 25,
+  "lines": {
+    "wait": "Встал я: {why}. На щитке {code}. Техпомощь позвал, жду.",
+    "hello": "Приехали! {Why}. На щитке {code}, это {side}. Кейс с собой?",
+    "carry": "Неси кейс к {code}: {side}. Поставь рядом, он раскроется.",
+    "far": "Отсюда не дотянешься. Кейс надо к {code}: {side}.",
+    "spares": "В кейсе запасные не от этого узла. Нужны от {code}. Или замотай скруткой, потихоньку доползу.",
+    "work": "Не тороплю, но «{to}» ждёт груз: {good}.",
+    "done": "Заработало! Держи {pay} кр. Повёз дальше.",
+    "tape": "Скрутка? Потихоньку доползу. Держи {pay} кр, за полный ремонт дали бы больше.",
+    "helped": "Выручили и без наряда! Держите {pay} кр, повёз дальше.",
+    "blame": "Сначала сами ломаете, потом чините? За это не платят.",
+    "pulled": "Эй! Кто вынул деталь из {code}? Верните на место, у меня груз.",
+    "restored": "Поставил обратно сам. Ещё раз увижу вас у машины, вызову патруль.",
+    "garage": "Техпомощь уже в пути. Почините раньше, деньги ваши.",
+    "self": "Всё, жду слишком долго. Замотаю сам и поползу.",
+    "ready": "Вездеход у ворот, ключ твой. Кейс в кабине, запасные от {code} положила.",
+    "thanks": "Довёз: {good} × {n}, «{to}» принял. Спасибо, что не бросили на дороге."
+  },
+  "todo": {
+    "kit": "Взять диагностический кейс: он в кабине каждого вездехода, аренда в гараже «Колесо»",
+    "spares": "Взять в кейс запасные для {code}: полка гаража «Колесо»",
+    "go": "Доехать до «Вола»: {road}",
+    "case": "Принести диагностический кейс к узлу {code}: {side}",
+    "carry": "Поставить кейс у узла {code}: {side}",
+    "far": "Сложить кейс (F) и поставить у узла {code}: {side}",
+    "wrong": "Запасные не от {code}: съездить к полке гаража или замотать скруткой",
+    "work": "Починить {code}: глаза, два щупа, руки"
+  },
+  "sides": {
+    "wheel_ml": "среднее колесо слева", "wheel_mr": "среднее колесо справа", "cooler": "слева за кабиной", "battery": "справа за кабиной",
+    "motor": "слева внизу за кабиной", "computer": "сзади, на корме", "steer": "спереди под носом"
+  }
+}

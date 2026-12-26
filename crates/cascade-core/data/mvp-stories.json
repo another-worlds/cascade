@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "about": "The five stories of the district: steps, what completes them, where the guide leads. A step is done when its `when` holds: `key` a part reported story_done(key) since the story began; `fact` + `with` a fact of the world; `near` {place|node, spot?, r}; `mode` + `car` the pose; `stock` {node, good, min}; `all` / `any` lists. `target`: {place, spot} | {place, terminal} | {car} | {node} | {x, z}. `say`: a message on the wristband when the step begins. Each story's owner may change its entry. Decided by the agent, Alex has not looked (2026-12-23).",
+  "stories": [
+    {
+      "id": "water", "title": "Сухой кран", "org": "kupol", "boards": ["hostel", "settlement", "hub"],
+      "text": "На «Леднике» встал насос, в «Куполе» кончается вода. Довезти воду может любой, кто сядет за руль водовоза.",
+      "minutes": 30, "reward": {"credits": 260, "from": "n:settlement", "rep": {"kupol": 60, "pereval": 30}},
+      "steps": [
+        {"id": "wake", "text": "Встать с койки", "when": {"mode": 0}, "target": {"place": "hostel", "spot": "hostel_bed_1"}},
+        {"id": "tap", "text": "Напиться из крана", "when": {"any": [{"key": "tap_dry"}, {"key": "take:water"}]}, "target": {"place": "hostel", "spot": "hostel_tap"}},
+        {"id": "take", "text": "Взять наряд на доске у выхода", "when": {"key": "take:water"}, "target": {"place": "hostel", "terminal": "hostel_jobs"},
+          "say": {"who": "Совет Купола", "text": "Воды осталось на полчаса. Насос на «Леднике» стоит, водовоз пустой, водителя нет."}},
+        {"id": "truck", "text": "Сесть за руль водовоза у гаража «Колесо»", "when": {"mode": 2, "car": "v_truck1"}, "target": {"car": "v_truck1"},
+          "say": {"who": "Гараж «Колесо»", "text": "Водовоз заряжен и открыт. Главный тракт, потом Ледовая дорога."}},
+        {"id": "drive", "text": "Доехать до водозавода «Ледник»", "when": {"near": {"node": "icework", "r": 130}}, "target": {"place": "icework", "spot": "icework_pump"}},
+        {"id": "find", "text": "Найти, что остановило насос", "when": {"key": "pump_found"}, "target": {"place": "icework", "spot": "icework_pump"},
+          "say": {"who": "Инга Соль, оператор", "text": "Насос встал сам. Синяя линия ведёт от налива к пульту: приборы живые, посмотрите, что они говорят."}},
+        {"id": "fix", "text": "Заменить неисправный узел", "when": {"key": "pump_fixed"}, "target": {"place": "icework", "spot": "pump_shelf"}},
+        {"id": "run", "text": "Запустить насос", "when": {"key": "pump_runs"}, "target": {"place": "icework", "spot": "icework_pump"}},
+        {"id": "fill", "text": "Встать под налив и набрать воды", "when": {"key": "water_loaded"}, "target": {"place": "icework", "spot": "dock_1"}},
+        {"id": "back", "text": "Сдать воду на грузовом дворе «Купола»", "when": {"key": "water_home"}, "target": {"place": "settlement", "spot": "dock_2"},
+          "say": {"who": "Совет Купола", "text": "Видим вас на карте. Ворота двора открыты, ждём."}},
+        {"id": "drink", "text": "Напиться из крана", "when": {"key": "tap_runs"}, "target": {"place": "hostel", "spot": "hostel_tap"}}
+      ],
+      "end": "Кран течёт, вода в автомате снова стоит шесть кредитов. В «Куполе» вас запомнили."
+    },
+    {
+      "id": "forge", "title": "Из камня в ствол", "org": "free", "boards": ["camp", "hub", "works"],
+      "text": "Добыть титановую руду руками, переплавить в «Горне» и собрать на большом верстаке ствол, какого нет в магазине.",
+      "minutes": 25, "reward": {"credits": 60, "from": "n:camp", "rep": {"free": 40, "pereval": 20}},
+      "steps": [
+        {"id": "take", "text": "Взять бур и вездеход у старателей", "when": {"key": "take:forge"}, "target": {"place": "camp", "terminal": "camp_jobs"}},
+        {"id": "mine", "text": "Добыть четыре куска титановой руды", "when": {"key": "chunks_ready"}, "target": {"place": "camp", "spot": "face_5"},
+          "say": {"who": "Старшая лагеря", "text": "Бур держите в зелёном, жила любит терпение. Четыре куска хватит на ствол."}},
+        {"id": "ride", "text": "Доехать до литейной «Горн»", "when": {"near": {"node": "smelter", "r": 130}}, "target": {"place": "smelter", "spot": "smelter_2"}},
+        {"id": "melt", "text": "Переплавить свою руду в слитки", "when": {"key": "own_melt"}, "target": {"place": "smelter", "spot": "smelter_2"}},
+        {"id": "north", "text": "Отвезти слитки в мехцех «Север»", "when": {"near": {"node": "works", "r": 130}}, "target": {"place": "works", "terminal": "works_forge"}},
+        {"id": "make", "text": "Собрать ствол на большом верстаке", "when": {"key": "own_made"}, "target": {"place": "works", "spot": "works_bench"}},
+        {"id": "test", "text": "Проверить оружие на стрельбище", "when": {"key": "own_tested"}, "target": {"place": "works", "spot": "works_stand"}}
+      ],
+      "end": "Ствол из камня, который вы добыли сами. В паспорте записаны жила, плавка и руки."
+    },
+    {
+      "id": "convoy", "title": "Конвой", "org": "garrison", "boards": ["garrison", "hub"],
+      "text": "Проводить два грузовика через дорогу, где ждут «Ржавые». Платят за каждый ящик, который дошёл.",
+      "minutes": 15, "reward": {"credits": 120, "from": "n:garrison", "rep": {"garrison": 60, "rust": -80}},
+      "steps": [
+        {"id": "take", "text": "Записаться в охрану конвоя", "when": {"key": "take:convoy"}, "target": {"place": "garrison", "terminal": "garrison_jobs"}},
+        {"id": "seat", "text": "Сесть в броневик «Рысь»", "when": {"mode": 2, "car": "v_apc1"}, "target": {"car": "v_apc1"},
+          "say": {"who": "Капитан заставы", "text": "Место стрелка наверху, место водителя впереди. Что возьмёте вы, второе займёт мой человек."}},
+        {"id": "road", "text": "Вести конвой по Патрульной дороге", "when": {"key": "convoy_ambush"}, "target": {"node": "works"}},
+        {"id": "fight", "text": "Отбить засаду", "when": {"key": "convoy_clear"}},
+        {"id": "mend", "text": "Починить раненый грузовик на обочине", "when": {"key": "convoy_fixed"}},
+        {"id": "arrive", "text": "Довести грузовики до мехцеха", "when": {"key": "convoy_done"}, "target": {"node": "works"}}
+      ],
+      "end": "Груз принят. Заряды с этого конвоя пойдут на соседние посты."
+    },
+    {
+      "id": "prison", "title": "Тишина", "org": "garrison", "boards": [],
+      "text": "За то, что увидели и записали, отвечают. Отработать срок или уйти через старую выработку.",
+      "minutes": 25, "reward": {"credits": 0, "from": "world", "rep": {}},
+      "steps": [
+        {"id": "crime", "text": "Нарушить закон при свидетеле", "when": {"key": "law_wanted"}},
+        {"id": "arrest", "text": "Встретить патруль: сдаться или уходить", "when": {"key": "law_arrest"}},
+        {"id": "cell", "text": "Доехать до каторги «Тишина»", "when": {"any": [{"key": "law_cell"}, {"key": "law_away"}]}, "target": {"node": "prison"}},
+        {"id": "choice", "text": "Отработать срок в забое или найти выход", "when": {"any": [{"key": "law_free"}, {"key": "law_grate"}, {"key": "law_out"}, {"key": "law_away"}]}, "target": {"place": "prison", "terminal": "prison_desk"}},
+        {"id": "tunnel", "text": "Пройти старую выработку", "when": {"any": [{"key": "law_free"}, {"key": "law_out"}, {"key": "law_away"}]}, "target": {"place": "prison", "spot": "office_desk"}},
+        {"id": "ride", "text": "Уйти от погони", "when": {"any": [{"key": "law_free"}, {"key": "law_away"}]}, "target": {"place": "stash", "terminal": "stash_registry"}},
+        {"id": "clean", "text": "Стереть запись в реестре", "when": {"any": [{"key": "law_free"}, {"key": "law_clean"}]}, "target": {"place": "stash", "terminal": "stash_registry"}}
+      ],
+      "end": "Реестр чист. Но в лицо вас всё-таки помнят."
+    },
+    {
+      "id": "shift", "title": "Смена на Перевале", "org": "pereval", "boards": ["hub", "settlement"],
+      "text": "Одна смена на сортировке распределительного центра. Платят за каждый ящик, который ушёл в свою сторону.",
+      "minutes": 8, "reward": {"credits": 40, "from": "n:hub", "rep": {"pereval": 30}},
+      "steps": [
+        {"id": "take", "text": "Взять смену на доске нарядов «Перевала»", "when": {"key": "take:shift"}, "target": {"place": "hub", "terminal": "hub_jobs"}},
+        {"id": "start", "text": "Встать за пост сортировки в большом зале", "when": {"key": "shift_start"}, "target": {"place": "hub", "spot": "hub_sorter"},
+          "say": {"who": "Вера Лис, нарядчица", "text": "Пост в большом зале. Идите по жёлтой линии на полу, она ведёт до самого пульта."}},
+        {"id": "work", "text": "Отработать смену: двадцать посылок", "when": {"key": "shift_done"}, "target": {"place": "hub", "spot": "hub_sorter"},
+          "say": {"who": "Гай Мерц, старший", "text": "Читайте ярлык и жмите свою ленту. Порванные берите в руки, текущие несите на стол возврата."}},
+        {"id": "pay", "text": "Закрыть смену на доске нарядов в проходной", "when": {"key": "shift_paid"}, "target": {"place": "hub", "terminal": "hub_jobs"}}
+      ],
+      "end": "Смена закрыта. Ваши ящики уже едут по дорогам, их видно на карте."
+    },
+    {
+      "id": "helper",
+      "title": "Помощник на день",
+      "org": "pereval",
+      "boards": ["works"],
+      "text": "Механику во дворе «Севера» не хватает рук: у вездехода две поломки. Первую чинят вместе, вторую чините вы. Уметь ничего не надо.",
+      "minutes": 15,
+      "reward": {"credits": 120, "early": 40, "from": "n:works", "rep": {"pereval": 20}},
+      "steps": [
+        {"id": "take", "text": "Поговорить с механиком во дворе «Севера»", "when": {"key": "take:helper"}, "target": {"place": "works", "spot": "works_teacher"}},
+        {"id": "first", "text": "Починить перегрев вместе с механиком", "when": {"key": "helper_first"}, "target": {"car": "v_helper"}},
+        {"id": "second", "text": "Починить батарею без подсказок", "when": {"key": "helper_second"}, "target": {"car": "v_helper"}},
+        {"id": "card", "text": "Взять у механика карточку", "when": {"key": "helper_card"}, "target": {"place": "works", "spot": "works_teacher"}},
+        {"id": "lid", "text": "Вложить карточку в крышку своего кейса", "when": {"key": "helper_lid"}, "target": {"place": "works", "spot": "works_teacher_kit"}}
+      ],
+      "end": "Расчёт на счёте, кейс с карточкой ваш. Другие вездеходы ждут на доске нарядов."
+    }
+  ]
+}

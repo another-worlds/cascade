@@ -11,6 +11,7 @@
 node scripts/check.mjs demo              # весь набор, около минуты и сборка
 node scripts/check.mjs demo:shops        # одна сцена
 node scripts/check.mjs demo:noodles      # один тест
+node scripts/check.mjs demo:repair route-diag:free     # тесты и роботы вместе
 node apps/mvp/demo/past.mjs HEAD~3 noodles        # тот же тест на игре прошлого коммита
 node apps/mvp/demo/past.mjs --when=noodles        # какая правка его сломала, делением пополам
 ```
@@ -26,6 +27,9 @@ node apps/mvp/demo/past.mjs --when=noodles        # какая правка ег
 | Груз и работа | `scenes/work.mjs` | контракт, ящик, грузовик, погрузчик, бур |
 | Магазины | `scenes/shops.mjs` | взять, вернуть, оплатить, продать, хранилище |
 | Ремонт вездехода | `scenes/repair.mjs` | модуль, колесо, охлаждение, тир, стенд |
+| Помощник на день | `scenes/helper.mjs` | работа у механика, карточка в кейс, намёк после «не помогло» |
+| Ремонтник на вызов | `scenes/aid.mjs` | цена и вызов с браслета, починка, пустая полка |
+| Ремонт на дороге | `scenes/calls.mjs` | наряд на доске гаража, починка «Вола» и плата водителя |
 | Закон и тюрьма | `scenes/law.mjs` | оружие на людях, арест, штраф, лестницы тюрьмы |
 
 ## Прочесть отчёт

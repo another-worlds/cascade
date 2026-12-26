@@ -2,6 +2,8 @@
 
 Status: draft, 2026-12-16; copied into the repository 2026-12-20. Source: the Claude Doc https://claude.ai/artifact/S452332e5m5QhW8vY414n3; the Doc may grow, and a later addition is copied here too. The text below is the full Russian text, unchanged except that nothing was changed. Explanation, not norm: rules live in [../rules/](../rules/README.md), decisions in [../decisions/](../decisions/README.md); «what we take» is a proposal until Alex's word or an ADR ([README](README.md), rule 6).
 
+**Картинки, 2026-12-24.** Репозиторий открытый, поэтому чужих картинок в нём нет (Лёша: «Да, убирай картинки»). На месте каждой стоит ссылка на источник. Слова «копия» и имена файлов ниже относятся к копиям, которые теперь хранятся вне репозитория; чья картинка и откуда, записано в папке, на которую ссылается текст.
+
 | Field | Value |
 | --- | --- |
 | ID | ПВ-023 |
@@ -243,22 +245,22 @@ Status: draft, 2026-12-16; copied into the repository 2026-12-20. Source: the Cl
 
 - Starfield, сварочная: один горячий источник (искры), красная дымка и холодные синие предметы для контраста — для станочного поста среднего верстака. © Bethesda Game Studios, [TechRadar](https://techradar.com/news/new-starfield-concept-art-gives-us-big-alien-and-fallout-vibes). Файл: bench\_starfield\_welding\_room\_concept.jpg
 
-![Сварочная, Starfield. © Bethesda Game Studios](<images/pv-025/bench_starfield_welding_room_concept.jpg>)
+[Картинка у источника: Сварочная, Starfield. © Bethesda Game Studios](https://cdn.mos.cms.futurecdn.net/9rzwNG9usKXeAC4hic6QQN-960-80.jpg)
 - Alien: Isolation, скафандры в полосе света: жёсткий узорный свет на главном предмете, \~80% кадра в тени — для витрины готовой вещи. © Creative Assembly / SEGA, [PC Gamer](https://www.pcgamer.com/why-i-love-the-low-fi-tech-of-alien-isolation). Файл: light\_alien\_isolation\_suits\_blue\_slit.jpg
 
-![Скафандры в полосе синего света, Alien: Isolation. © Creative Assembly / SEGA](<images/pv-025/light_alien_isolation_suits_blue_slit.jpg>)
+[Картинка у источника: Скафандры в полосе синего света, Alien: Isolation. © Creative Assembly / SEGA](https://cdn.mos.cms.futurecdn.net/ZTa93QMzRePViMt9JdtRVm.jpg)
 - Коридор в духе Dead Space: один трим-лист на набор, металл на двух UV, маски износа, синеватые тени в грейде. Автор окружения на 80.lv; IP Electronic Arts, [80.lv](https://80.lv/articles/making-the-dead-space-inspired-ue-powered-sci-fi-corridor). Файл: light\_80lv\_deadspace\_corridor\_trimsheet.jpg
 
-![Коридор в духе Dead Space на трим-листе, 80.lv. Автор окружения на 80.lv; IP Electronic Arts](<images/pv-025/light_80lv_deadspace_corridor_trimsheet.jpg>)
+[Картинка у источника: Коридор в духе Dead Space на трим-листе, 80.lv. Автор окружения на 80.lv; IP Electronic Arts](https://cdn.80.lv/api/upload/meta/18048/images/61bb0d000b107/contain_1200x630.jpg)
 - Gunsmith Simulator, инструменты на синьке: палитра синька, сталь и красная правка; красное отмечает следующее действие. © GameHunters / PlayWay S.A., [Steam](https://store.steampowered.com/app/1101120/Gunsmith_Simulator/). Файл: bench\_gunsmith\_tools\_blueprint\_palette.jpg
 
-![Инструменты на синьке, Gunsmith Simulator. © GameHunters / PlayWay S.A.](<images/pv-025/bench_gunsmith_tools_blueprint_palette.jpg>)
+[Картинка у источника: Инструменты на синьке, Gunsmith Simulator. © GameHunters / PlayWay S.A.](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1101120/extras/85278d7e2c11dd1edb4a2a758fbb0572.avif?t=1793297861)
 - Shipbreaker, постобработка HDRP: порог bloom 0,8, грязь на линзе 0,91, не больше 4–5 тенящих ламп на ангар. © Blackbird Interactive / Unity Technologies, [Unity](https://unity.com/resources/shipbreaker). Файл: light\_shipbreaker\_hdrp\_post\_settings.jpg
 
-![Настройки постобработки HDRP, Hardspace: Shipbreaker. © Blackbird Interactive / Unity Technologies](<images/pv-025/light_shipbreaker_hdrp_post_settings.jpg>)
+[Картинка у источника: Настройки постобработки HDRP, Hardspace: Shipbreaker. © Blackbird Interactive / Unity Technologies](https://unity.com/resources/shipbreaker)
 - Gunsmith Simulator, детали на коврике: масленка и ветошь по краю, рабочая зона в центре свободна (\~60% кадра). © GameHunters / PlayWay S.A., [Game\*Spark](https://www.gamespark.jp/article/2023/07/23/132319.html). Файл: bench\_gunsmith\_parts\_laid\_on\_mat.jpg
 
-![Детали разложены по коврику, Gunsmith Simulator. © GameHunters / PlayWay S.A.](<images/pv-025/bench_gunsmith_parts_laid_on_mat.jpg>)
+[Картинка у источника: Детали разложены по коврику, Gunsmith Simulator. © GameHunters / PlayWay S.A.](https://www.gamespark.jp/imgs/zoom/701107.jpg)
 ### Ссылки
 
 Полный референсник облика: [ПВ-025. Референсник облика: груз, пеший бой, верстак](https://claude.ai/artifact/5oJmSqsMXwJRyw7Xx6n42x). Критика трёх срезов: [ПВ-024](https://claude.ai/artifact/S2V96ySMyooBnrA1CdyZvF).

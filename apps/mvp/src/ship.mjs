@@ -376,7 +376,6 @@ export function buildShip(opts = {}) {
   }
   // ---- the inside: decks, cockpit, corridor and hold are the kit «cabin»
   // (models/make_cabin.py), its light is baked with it.
-  buildControls(st);
 
   st.build(mats, group);
 
@@ -559,31 +558,8 @@ export function facing(az, el, d) {
   return {pos, normal: n.toArray(), up: up.toArray(), matrix, quaternion};
 }
 
-/** The stick, the throttle and the pedals, at rest (the consoles under them are the kit «cabin»). */
-function buildControls(st) {
-  const y = UPPER_DECK + 0.62;
-  // The stick at the right hand: a boot, a shaft, a grip with its trigger and hat.
-  st.cyl('graphite', [0.56, y, -5.58], [0.56, y + 0.045, -5.58], 0.052, 0.026, 20);
-  st.cyl('metal', [0.56, y + 0.03, -5.58], [0.56, y + 0.18, -5.585], 0.014, 0.014, 14);
-  st.cyl('graphite', [0.56, y + 0.165, -5.575], [0.56, y + 0.30, -5.60], 0.027, 0.023, 18);
-  st.cyl('graphite', [0.56, y + 0.155, -5.574], [0.56, y + 0.17, -5.576], 0.037, 0.034, 18);
-  st.box('graphite', [0.56, y + 0.318, -5.605], [0.062, 0.042, 0.066], 0.016, [0.2, 0, 0]);
-  st.box('accent', [0.56, y + 0.268, -5.628], [0.015, 0.032, 0.014], 0.004, [0.2, 0, 0]);
-  st.cyl('accent', [0.572, y + 0.336, -5.607], [0.572, y + 0.347, -5.609], 0.008, 0.007, 12);
-  st.cyl('metal', [0.545, y + 0.336, -5.607], [0.545, y + 0.346, -5.609], 0.010, 0.008, 12);
-  // The throttle at the left hand: a rail and a grip that slides on it.
-  st.box('graphite', [-0.58, y + 0.011, -5.54], [0.078, 0.022, 0.27], 0.007);
-  st.box('metal', [-0.58, y + 0.025, -5.54], [0.012, 0.010, 0.23], 0.002);
-  st.box('graphite', [-0.58, y + 0.055, -5.52], [0.042, 0.06, 0.048], 0.012);
-  st.cyl('graphite', [-0.635, y + 0.105, -5.525], [-0.525, y + 0.105, -5.525], 0.027, 0.027, 18);
-  st.box('accent', [-0.56, y + 0.132, -5.528], [0.034, 0.008, 0.018], 0.003);
-  // Pedals: a plate with two ribs on an arm.
-  for (const sx of [-1, 1]) {
-    st.box('graphite', [sx * 0.18, UPPER_DECK + 0.13, -6.05], [0.12, 0.028, 0.25], 0.010, [0.5, 0, 0]);
-    for (const [py, pz] of [[0.175, -6.10], [0.153, -6.06], [0.131, -6.02]]) st.box('metal', [sx * 0.18, UPPER_DECK + py, pz], [0.10, 0.008, 0.014], 0.003, [0.5, 0, 0]);
-    st.box('metal', [sx * 0.18, UPPER_DECK + 0.07, -6.12], [0.03, 0.14, 0.03], 0.006, [-0.3, 0, 0]);
-  }
-}
+// The stick, the throttle and the pedals move: cockpit/controls.mjs (the consoles
+// under them are the kit «cabin»).
 
 // ------------------------------------------------------------ screens
 

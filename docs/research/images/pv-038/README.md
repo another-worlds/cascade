@@ -1,8 +1,8 @@
 # ПВ-038: rendering the planet from the ground to orbit (картинки)
 
-Status: references for ПВ-038, 2026-12-20, not read by Alex. The review: [../../2026-12-20-planet-rendering.md](../../2026-12-20-planet-rendering.md). Copies are reduced to at most 1600 px; full-size originals stay in the Claude project folder `cascade/practices/images/ПВ-038/`. Each subfolder has its own README.md with credits (Russian): file, what it shows, source page, author, date, licence where known. Copies are for internal work on the game; check each licence before any publication.
+Status: references for ПВ-038, 2026-12-20, not read by Alex. The review: [../../2026-12-20-planet-rendering.md](../../2026-12-20-planet-rendering.md). The pictures are not here since 2026-12-24: the repository is public, and other people's pictures were taken out of it (Alex). Each subfolder has its own README.md with credits (Russian): file, what it shows, source page, author, date, licence where known. The copies are kept outside the repository.
 
-| Folder | Topic | Files |
+| Folder | Topic | Pictures listed |
 | --- | --- | --- |
 | [terrain/](terrain/README.md) | quadtree diagrams, a heightmap, a mipmap pyramid, Earth by day and at night | 6 |
 | [atmosphere/](atmosphere/README.md) | takram three-atmosphere renders, a GLSL atmosphere, NASA photos of the atmosphere's edge | 8 |

@@ -1,0 +1,59 @@
+{
+  "version": "cascade-labour/1",
+  "drill": {
+    "reach": 2.5, "push": 40, "cool": 10, "jerk": 40,
+    "layer": 0.08, "own": 0.1, "res_min": 0.04, "res_max": 0.64,
+    "seam_w": 0.05, "seam_soft": 0.2, "seam_rate": 0.35,
+    "hot_rate": 1.5, "hot_loss": 80, "even_gain": 14, "even_max": 110,
+    "lumps": 6, "regrow_s": 240, "regrow_far": 18
+  },
+  "ores": {
+    "ice": {"name": "Лёд", "res": 0.2, "jerk": 0.0, "green": [40, 70], "burst": 90, "hold": 8.4, "thing": "chunk", "note": "чистый, колется пластами"},
+    "ore_fe": {"name": "Железная", "res": 0.4, "jerk": 0.1, "green": [45, 65], "burst": 85, "hold": 7.2, "thing": "chunk", "note": "вязкая, прощает ошибки"},
+    "ore_ti": {"name": "Титановая", "res": 0.52, "jerk": 0.1, "green": [45, 65], "burst": 85, "hold": 6.4, "thing": "chunk", "note": "твёрдая, греется долго"},
+    "ore_cu": {"name": "Медная", "res": 0.3, "jerk": 0.15, "green": [45, 63], "burst": 82, "hold": 7.8, "thing": "chunk", "note": "мягкая, окно уже"},
+    "ore_li": {"name": "Литиевая соль", "res": 0.12, "jerk": 0.25, "green": [45, 65], "burst": 80, "hold": 8.6, "thing": "chunk", "note": "хрупкая, заряд скачет"},
+    "crystal": {"name": "Фазовый кристалл", "res": 0.3, "jerk": 0.35, "green": [47, 61], "burst": 74, "hold": 8.4, "thing": "crystal", "note": "лопается, давить мягко"}
+  },
+  "buy": {"by_weight": 10, "crystal": 14, "merit": 60, "merit_rich": 150},
+  "melt": {
+    "metals": {
+      "ore_ti": {"metal": "alloy", "name": "Титан", "melts": 1670, "band": [1690, 1810], "burns": 1850},
+      "ore_fe": {"metal": "metal", "name": "Железо", "melts": 1540, "band": [1560, 1680], "burns": 1720}
+    },
+    "cold": 600, "base": 300, "span": 1900, "tau_up": 6.5, "tau_down": 8.0,
+    "flare": 260, "chill": 180, "melt_s": 11, "clean_s": 16,
+    "yield_fast": 0.45, "yield_clean": 0.57, "burn_s": 0.012, "dirt_cost": 0.3, "even_gain": 70,
+    "chunks": 4, "flow": 1500, "tilt_s": 0.9, "back_s": 1.6,
+    "mould": 6000, "mould_max": 6600, "ingot_min": 3000, "cool_s": 4.5, "touch": 260,
+    "shift_g": 36000, "shift_pay": 14, "shift_best": 8
+  },
+  "press": {
+    "blank_metal": 1400, "blank_cu": 200, "part_g": 1200, "pay": 3, "hands_s": 0.35, "up_s": 0.7,
+    "programs": [
+      {"id": "plate", "name": "Кронштейн", "tons": 160, "down_s": 0.8, "off": 9, "skew": 5.0, "quality": 520},
+      {"id": "flange", "name": "Фланец", "tons": 240, "down_s": 1.1, "off": 6, "skew": 3.5, "quality": 580},
+      {"id": "gear", "name": "Зубчатка", "tons": 320, "down_s": 1.5, "off": 4, "skew": 2.0, "quality": 660},
+      {"id": "hub", "name": "Ступица", "tons": 280, "down_s": 1.3, "off": 6, "skew": 90, "quality": 620, "hangs": 9}
+    ]
+  },
+  "plant": {"tray_g": 900, "full": 2000, "good": [1700, 2050], "flow": 900, "over": 2300, "slots": 6, "pay": 3, "grow_s": 150},
+  "stands": {
+    "note": "Hand drills by the faces that have no shelf of tools near: two on each stand",
+    "shelves": [0.62, 1.08],
+    "at": [
+      {"place": "icework", "pos": [-28.5, 0, -71.3], "yaw": 0},
+      {"place": "outpost", "pos": [77.3, 0, 72.25], "yaw": -90}
+    ]
+  },
+  "jobs": [
+    {"id": "camp_salt", "node": "camp", "board": "camp", "kind": "ore", "good": "ore_li", "need": 20000, "unit": "g", "title": "20 кг соли с жилы", "text": "Литиевая соль для батарей. Сдать на весы лагеря, куски возьмём любые.", "pay": 34, "rep": 6},
+    {"id": "camp_copper", "node": "camp", "board": "camp", "kind": "ore", "good": "ore_cu", "need": 27000, "unit": "g", "title": "27 кг медной руды", "text": "«Северу» нужна медь на обмотки. Жилы справа от прохода, весы у бункера.", "pay": 38, "rep": 6},
+    {"id": "camp_crystal", "node": "camp", "board": "camp", "kind": "ore", "good": "crystal", "need": 2, "unit": "n", "title": "Два целых кристалла", "text": "Давить мягко: лопнувший не берём в счёт.", "pay": 46, "rep": 10},
+    {"id": "ice_ice", "node": "icework", "board": "icework", "kind": "ore", "good": "ice", "need": 36000, "unit": "g", "title": "36 кг льда руками", "text": "Комбайн стоит на осмотре, приёмка пустует. Забой за корпусом, буры там же на стойке.", "pay": 32, "rep": 6},
+    {"id": "outpost_iron", "node": "outpost", "board": "hub", "kind": "ore", "good": "ore_fe", "need": 36000, "unit": "g", "title": "36 кг железной руды с карьера", "text": "Карьер к востоку от ворот рудника, за доками. Буры на стойке у жил. Сдать на весы карьера.", "pay": 42, "rep": 8},
+    {"id": "smelter_melts", "node": "smelter", "board": "smelter", "kind": "melt", "need": 2, "unit": "n", "title": "Две плавки у печи", "text": "Руда цеха, металл цеха. Держать температуру в полосе, шлак выдувать.", "pay": 40, "rep": 10},
+    {"id": "works_parts", "node": "works", "board": "works", "kind": "part", "need": 6, "unit": "n", "title": "Шесть деталей на прессе", "text": "Заготовки на стойке. Кривые не считаем: металл уйдёт в лом.", "pay": 26, "rep": 8},
+    {"id": "farm_trays", "node": "farm", "board": "farm", "kind": "tray", "need": 6, "unit": "n", "title": "Шесть кассет рассады", "text": "Взять с полки, залить по черту, поставить на стойку поста.", "pay": 24, "rep": 8}
+  ]
+}

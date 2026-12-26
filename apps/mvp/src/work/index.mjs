@@ -39,6 +39,9 @@ export function createWork({core, game, view, devices}) {
   // ---- helpers for the modules
   W.toast = (a, b = '', s = 3) => game.toast(a, b, s);
   W.refresh = () => { W.st = JSON.parse(core.state()); W.stT = g.t; };
+  /** The ports and the boats between them (mvp/lanes.rs): asked once a second, and only while a board or the band shows them. */
+  let lanes = null, lanesT = -9;
+  W.lanes = (now = false) => { if (!lanes || now || Math.abs(g.t - lanesT) >= 1) { lanes = JSON.parse(core.lanes()); lanesT = g.t; } return lanes; };
   W.placeQ = (place) => g.frames[place]?.q ?? [1, 0, 0, 0];
   W.termPos = (t) => g.frames[t.place].toSys(t.pos);
   W.part = (key) => W.st.ship?.parts?.find((p) => p.key === key);
@@ -65,6 +68,7 @@ export function createWork({core, game, view, devices}) {
     const actorPos = actor === 'ship' ? game.ship.pos.slice() : game.eyeWorld();
     const r = JSON.parse(core.act(JSON.stringify({kind, actor_pos: actorPos, ...extra})));
     W.refresh();
+    lanesT = -9;
     const tgt = target2 ?? target;
     const d = tgt ? dist(actorPos, tgt) : null;
     W.log.push({t: +g.t.toFixed(2), kind, actor, ok: !!r.ok, reason: r.reason ?? null, d: d == null ? null : +d.toFixed(3), reach,
@@ -83,6 +87,8 @@ export function createWork({core, game, view, devices}) {
     W.toast(rc.late ? 'Сдано с опозданием: без оплаты' : `Сдано: +${rc.paid} кр`, rc.done ? 'контракт выполнен · Tab — Счёт' : 'положите остальные ящики', 5);
   };
 
+  /** Hear the core's facts now, not at the next look at its state (0.2 s). */
+  W.hear = () => { W.refresh(); takeFacts(); };
   function takeFacts() {
     const facts = W.st.facts ?? [];
     const fresh = facts.filter((f) => f.seq > W.lastSeq);
@@ -90,6 +96,7 @@ export function createWork({core, game, view, devices}) {
     for (const f of fresh) {
       W.newFacts.push(f);
       W.onFact?.(f); // the sound's director (sound.mjs) hears the core's facts
+      W.region?.fact(f); // and the parts of the moon's district
       if (f.kind === 'money' && (f.data.from === 'player' || f.data.to === 'player')) {
         W.ledger.unshift({credits: f.data.to === 'player' ? f.data.credits : -f.data.credits, why: f.data.why, t: f.t});
         if (W.ledger.length > 40) W.ledger.pop();
@@ -186,7 +193,7 @@ export function createWork({core, game, view, devices}) {
       if (code === 'KeyF') return acceptHold();
       return false;
     }
-    if (code === 'Digit1') { W.tool = W.tool === 'beam' ? null : 'beam'; if (!W.tool && items.held.id) items.release(); W.toast(W.tool ? 'Мультитул: луч' : 'Мультитул убран', W.tool ? 'ЛКМ (держать) — взять · колесо — дальше/ближе · R — повернуть' : ''); return true; }
+    if (code === 'Digit1' && !W.region?.hands?.tools) { W.tool = W.tool === 'beam' ? null : 'beam'; if (!W.tool && items.held.id) items.release(); W.toast(W.tool ? 'Мультитул: луч' : 'Мультитул убран', W.tool ? 'ЛКМ (держать) — взять · колесо — дальше/ближе · R — повернуть' : ''); return true; }
     if (code === 'KeyR') return items.rotate();
     if (code === 'ArrowUp') return terminals.arrow(-1);
     if (code === 'ArrowDown') return terminals.arrow(1);
@@ -250,6 +257,7 @@ export function createWork({core, game, view, devices}) {
     pirates.step(dt);
     fight.step(dt);
     guns.step(dt);
+    W.impacts?.step(dt); // what shots did (cockpit/impacts.mjs)
     target = gaze();
     // Holds of E.
     if (hold.key) {
@@ -364,15 +372,17 @@ export function createWork({core, game, view, devices}) {
     out.bottom = {cells, storage: (W.st.ship?.storage?.used_g ?? 0) / 1e6, accept: pendingCrates().length > 0, ...md.bottom};
     const pd = pirates.devices();
     // The dispatcher of berth Д1 (dock.mjs): its call on the right screen, its line on the visor once.
-    const atc = atcStep(game);
-    if (atc.toast) g.toast = {a: atc.toast[0], b: atc.toast[1], until: g.t + 6};
-    if (atc.toast) W.sfx?.('comm', {gain: 0.5}); // the dispatcher's call tone (sound.mjs)
+    const atc = atcStep(game, W.st.atc);
+    if (atc.said) {
+      g.toast = {a: atc.said[0], b: atc.said[1], until: g.t + 6};
+      W.sfx?.(atc.tone === 'ok' ? 'comm' : 'alarm', {gain: 0.5}); // the dispatcher's call tone (sound.mjs)
+    }
     if (pd.hail) out.right.hail = pd.hail;
     else if (md.scan) out.right.hail = {...md.scan, color: 'cyan'};
     else if (atc.hail) out.right.hail = atc.hail;
     if (mining.M.on && !pd.hail) out.right.laser = md.bottom.laser;
     const toLocal = (c) => qunrot(S.q, sub(c, S.pos));
-    for (const b of [...(md.blips ?? []), ...(pd.blips ?? [])]) { const l = toLocal(b.center); out.top.blips.push({x: l[0], z: l[2], kind: b.kind}); }
+    for (const b of [...(md.blips ?? []), ...(pd.blips ?? [])]) { const l = toLocal(b.center); out.top.blips.push({x: l[0], y: l[1], z: l[2], kind: b.kind}); }
     if (md.blips?.length) {
       const nearest = Math.min(...md.blips.map((b) => dist(b.center, S.pos)));
       out.top.range = md.range ?? (nearest < 1800 ? 2000 : nearest < 7000 ? 8000 : 14000);
@@ -388,7 +398,7 @@ export function createWork({core, game, view, devices}) {
     const S = game.ship;
     const st = W.st;
     const near = nearPlace();
-    const placeHere = g.frame.kind !== 'ship' ? g.frame.place ?? g.frame.id : W.shipPlace();
+    const placeHere = g.frame.kind === 'place' ? g.frame.id : g.frame.place ?? W.shipPlace();
     const store = (st.items ?? []).filter((i) => i.loc?.at === 'storage' && i.loc.place === placeHere)
       .map((i) => `${i.name}${['metal', 'water', 'batch'].includes(i.kind) ? ` · ${Math.round(i.mass_g / 1000)} кг` : ''}`);
     const travel = S.mode === MODE.travel ? S.progress : 0;
@@ -407,7 +417,7 @@ export function createWork({core, game, view, devices}) {
 
   function nearPlace() {
     const S = game.ship;
-    const pos = g.frame.kind !== 'ship' ? g.frame.toSys(g.body.pos) : S.pos;
+    const pos = g.frame.kind === 'place' || g.frame.place ? g.frame.toSys(g.body.pos) : S.pos;
     let best = null, bd = Infinity;
     for (const [id, f] of Object.entries(g.frames)) { const d = dist(f.origin, pos); if (d < bd) { bd = d; best = id; } }
     if (S.mode !== MODE.travel) W.lastFrom = bd < 60_000 ? best : W.lastFrom;

@@ -10,10 +10,15 @@ How we work: AGENTS.md. Rules: docs/rules/README.md. -->
 
 <!-- In plain words, for Alex: what changes for the player or the project. -->
 
+## Which pillar it moves
+
+<!-- The pillar of docs/vision.md and the answer to its question, for example:
+who in the world notices the result, and through what? "none" for work that does
+not change the game. -->
+
 ## Rules and decisions
 
-<!-- The rules (BODY-n, WORLD-n, DEPTH-n, EX-n) and ADRs this work
-relies on, and how each was checked: a test, a check, a review. A change to
+<!-- The rules (BODY-n, WORLD-n, EX-n) and ADRs this work relies on, and how each was checked: a test, a check, a review. A change to
 what the player sees or does names its rules, or writes "none apply" and why. -->
 
 ## How to check it in the greybox
@@ -23,15 +28,12 @@ visible in the greybox" and why. -->
 
 ## Checks
 
-- [ ] `node scripts/check-docs.mjs`
-- [ ] `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --all`
-- [ ] `cargo build -p cascade-web --target wasm32-unknown-unknown`
-- [ ] `sh apps/greybox/build.sh /tmp/greybox` and `measure.mjs` on `day1.html`, if the greybox changed
-- [ ] Rebased on the newest `main`
+- [ ] The checks of `AGENTS.md` that this change can break, on the newest `main`. Not run, and why:
 
 ## Hot spots touched
 
-<!-- day1.html, docs/checkpoints.md, README status, an ADR number, lock files, schema/, workflows, AGENTS.md. Write "none" if none. -->
+<!-- day1.html, docs/checkpoints.md, README status, an ADR number, lock files, schema/, workflows, AGENTS.md: the list is in
+CONTRIBUTING.md, «Горячие места». Write "none" if none. -->
 
 ## ADR
 

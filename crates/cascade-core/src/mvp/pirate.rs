@@ -17,7 +17,7 @@
 //! behind it. The spool is blocked within 12 km of an active emitter.
 //!
 //! The ship can fight back (showcase stage 5, as Star Citizen): two guns in
-//! the nose (LMB in the seat, out of mining), a bolt every 0.18 s from a
+//! the nose (LMB in the seat, out of mining), a bolt every 0.075 s (800 a minute) from a
 //! capacitor of 100 (5 a bolt, 18 back a second), 1 400 m/s plus the ship's
 //! own speed, 2.5 km. Within 5° of the lead point the guns gimbal onto it.
 //! A bolt hits when the interceptor is within 14 m of where the core
@@ -30,6 +30,7 @@ use super::World;
 use super::economy::Loc;
 use super::economy::Res;
 use super::flight::Mode;
+use super::impact::{Arms, GUN_HARD_DMG, Trace};
 use super::math::{Quat, V3, add, dist, dot, len, mad, norm, scale, sub};
 use super::noise::{hash3, unit};
 use serde::Serialize;
@@ -70,8 +71,8 @@ pub const SHIELD_DOWN: i64 = 55;
 /// The hail on the comms.
 pub const HAIL: &str = "Сбросьте груз или…";
 /// The ship's guns.
-pub const GUN_EVERY: f64 = 0.18;
-pub const GUN_COST: f64 = 5.0;
+pub const GUN_EVERY: f64 = 0.075;
+pub const GUN_COST: f64 = 2.1;
 pub const GUN_CAP: f64 = 100.0;
 pub const GUN_REGEN: f64 = 18.0;
 pub const GUN_BOLT: f64 = 1_400.0;
@@ -82,7 +83,7 @@ pub const MUZZLES: [V3; 2] = [[-1.9, -0.9, -8.8], [1.9, -0.9, -8.8]];
 /// A predicted hit within this of the interceptor's centre; judged again on arrival within PIRATE_HIT_R.
 pub const PIRATE_R: f64 = 10.0;
 pub const PIRATE_HIT_R: f64 = 14.0;
-pub const GUN_DMG: f64 = 8.0;
+pub const GUN_DMG: f64 = 3.4;
 pub const PIRATE_SHIELD: f64 = 100.0;
 pub const PIRATE_HULL: f64 = 100.0;
 pub const SHIELD_BACK_AFTER: f64 = 4.0;
@@ -106,6 +107,9 @@ pub struct GunBolt {
     pub t1: f64,
     /// The pirate it is predicted to hit, if any.
     pub target: Option<u32>,
+    /// What stands in its way.
+    #[serde(skip)]
+    pub ends: Option<Trace>,
 }
 
 /// The ship's two nose guns.
@@ -446,17 +450,7 @@ impl World {
             );
             return;
         }
-        let at = self.ship.pos;
-        let shield = self.ship.component("shield").map_or(0, |c| c.health());
-        let cause = format!("попадание: {}", p.name);
-        let part = if shield > SHIELD_DOWN {
-            self.record_wear("shield", HIT_WEAR, &cause, at);
-            "shield"
-        } else {
-            self.record_wear("hull", 5, &cause, at);
-            self.record_wear("power_block", HIT_WEAR, &cause, at);
-            "power_block"
-        };
+        let part = self.ship_struck(b.from, HIT_WEAR, &format!("попадание: {}", p.name));
         self.fact(
             "hit",
             json!({"pirate": p.id, "bolt": b.id, "part": part, "absorbed": part == "shield"}),
@@ -501,6 +495,10 @@ impl World {
         if self.guns.energy < GUN_COST {
             return Err("нет энергии орудий".into());
         }
+        if self.systems.hot {
+            return Err("перегрев: орудия остывают".into());
+        }
+        self.heat_shot();
         let side = self.guns.side;
         let muzzle = self.ship.to_system(MUZZLES[side]);
         let fwd = self.ship.forward();
@@ -537,9 +535,17 @@ impl World {
                 hit = Some(id);
             }
         }
+        // A wall, the ground or a rock before that stops it.
+        let v = len(vb);
+        let ends = self.trace_still(muzzle, norm(vb), v * t_end);
+        if let Some(tr) = &ends {
+            t_end = tr.t / v;
+            hit = None;
+        }
         let g = &mut self.guns;
         g.energy -= GUN_COST;
-        g.next_shot = now + GUN_EVERY;
+        let held = now - g.next_shot < GUN_EVERY;
+        g.next_shot = if held { g.next_shot } else { now } + GUN_EVERY;
         g.side = 1 - side;
         g.shots += 1;
         g.next_bolt += 1;
@@ -550,23 +556,53 @@ impl World {
             t0: now,
             t1: now + t_end,
             target: hit,
+            ends,
         };
         let id = b.id;
         g.bolts.push(b);
+        self.shot_reported(muzzle, "огонь из орудий судна");
+        // By the station it is a violation, unless a pirate is on the ship.
+        if target.is_none() {
+            self.atc_fired(muzzle);
+        }
         Ok(
-            json!({"bolt": id, "side": side, "gimbal": gimbal, "predicted_hit": hit.is_some(), "energy": g.energy}),
+            json!({"bolt": id, "side": side, "gimbal": gimbal, "predicted_hit": hit.is_some(), "energy": self.guns.energy}),
         )
     }
 
     /// The guns' capacitor and the bolts that arrived.
     fn guns_tick(&mut self, dt: f64) {
         let now = self.t;
-        self.guns.energy = (self.guns.energy + GUN_REGEN * dt).min(GUN_CAP);
+        let back = GUN_REGEN * self.systems.k_guns() * dt;
+        self.guns.energy = (self.guns.energy + back).min(GUN_CAP);
         let bolts = std::mem::take(&mut self.guns.bolts);
         let mut keep = Vec::new();
         for b in bolts {
+            // What moves and stands in its way this frame: a vehicle, a person,
+            // a drone, a shuttle.
+            let span = (b.t1 - b.t0).max(1e-9);
+            let at = |t: f64| {
+                mad(
+                    b.from,
+                    sub(b.to, b.from),
+                    ((t - b.t0) / span).clamp(0.0, 1.0),
+                )
+            };
+            let (p0, p1) = (at(now - dt), at(now));
+            let l = dist(p0, p1);
+            if l > 1e-6
+                && let Some(tr) = self.trace_movers(p0, norm(sub(p1, p0)), l, true)
+            {
+                self.shot_lands(&tr, Arms::ShipGun, GUN_HARD_DMG, "player");
+                continue;
+            }
             if now < b.t1 {
                 keep.push(b);
+                continue;
+            }
+            if let Some(tr) = &b.ends {
+                self.shot_lands(tr, Arms::ShipGun, GUN_HARD_DMG, "player");
+                self.shot_reported(tr.at, "огонь из орудий судна");
                 continue;
             }
             let Some(pid) = b.target else {
@@ -622,6 +658,7 @@ impl World {
             let (field, name) = (p.field, p.name.clone());
             self.set_interdictor(field, false);
             self.fact("pirate_destroyed", json!({"pirate": id, "at": pos}));
+            self.lanes_safe();
             let why = format!("награда: {name}");
             let _ = self.pay("bounty", "player", BOUNTY, &why);
         }

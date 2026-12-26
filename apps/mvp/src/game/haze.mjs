@@ -71,15 +71,21 @@ export function patchAir() {
   // The scene is drawn in light, not in screen values; the last pass brings it
   // to the screen. A screen of the world (toneMapped: false) is painted in
   // screen values: here it gets the light that the last pass turns back into them.
+  // A strong pure colour (the cyan of the wristband, a green lamp) needs less
+  // than no light in one channel: it is kept, or cyan would come back as pale blue.
+  // What only adds light (a halo, a beam) was painted for the screen too: its
+  // strength is turned, so over the dark it looks as it was painted.
   S.tonemapping_fragment = /* glsl */`
-#if ! defined( TONE_MAPPING )
+#if ! defined( TONE_MAPPING ) && defined( AIR_ADDS )
+  gl_FragColor.a = pow( gl_FragColor.a, 2.2 );
+#elif ! defined( TONE_MAPPING )
   {
     vec3 y = gl_FragColor.rgb;
     float top = max(1.0, max(y.r, max(y.g, y.b)));
     y = max(mat3(0.643038, 0.059269, 0.005962, 0.311187, 0.931436, 0.063929, 0.045775, 0.009295, 0.930118) * (y / top * 0.94), 0.0);
     vec3 A = 1.0 - 0.983729 * y, B = 0.0245786 - 0.4329510 * y, C = 0.000090537 + 0.238081 * y;
     y = (sqrt(B * B + 4.0 * A * C) - B) / (2.0 * A);
-    gl_FragColor.rgb = max(mat3(1.764741, -0.147028, -0.036337, -0.675778, 1.160252, -0.162436, -0.088963, -0.013224, 1.198773) * y, 0.0) * 0.6 * top;
+    gl_FragColor.rgb = mat3(1.764741, -0.147028, -0.036337, -0.675778, 1.160252, -0.162436, -0.088963, -0.013224, 1.198773) * y * 0.6 * top;
   }
 #endif
 `;

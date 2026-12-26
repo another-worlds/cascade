@@ -19,11 +19,12 @@
 //! | 8 | the pilot's speed limit, m/s (0: none) |
 //! | 9 | mining laser power, 0..1 (optional) |
 //! | 10 | space brake held, 0 or 1 (optional): rest in the local frame with full thrust, coupled or decoupled |
+//! | 11 | landing mode, 0 or 1 (optional; the gear is out): finer speeds, «down» along the pad's down, levelling to the pad |
 //!
 //! `dt` is the frame's real time in seconds (at most 1 s is used per call);
 //! world time moves by the same amount and the core substeps internally.
 //!
-//! ## `ship()`: the output array (34 numbers)
+//! ## `ship()`: the output array (58 numbers)
 //!
 //! | index | value |
 //! | --- | --- |
@@ -52,6 +53,21 @@
 //! | 31 | real clock (sum of `dt`), s |
 //! | 32 | mining storage used, grams (of 1 000 000) |
 //! | 33 | ship power on: 1 or 0 |
+//! | 34, 35, 36 | the thrusters' push in the ship frame, m/s² (without the lift that holds gravity off) |
+//! | 37, 38 | the speed limits now: forward, other axes, m/s |
+//! | 39 | height of the gear over the pad or the ground under the ship, m |
+//! | 40 | the pad under the ship: place index × 100 + pad index, −1 for none |
+//! | 41 | the boost's store, 0..100 |
+//! | 42 | heat of the engines and guns, 0..100 |
+//! | 43 | flags: 1 the boost pushes now, 2 its store is spent (it answers again from 15), 4 too hot (no boost, no guns), 8 the cockpit is on, 16 the landing help flies |
+//! | 44 | seconds to the end of the cockpit's start (0 ready, −1 off) |
+//! | 45 | the power's six pips: engines × 100 + weapons × 10 + systems |
+//! | 46 | the guns' energy, 0..100 |
+//! | 47 | the engines' share by the pips and the cargo's weight, 1 at two pips and an empty hold |
+//! | 48–53 | the free way of the hull, m: right, left, up, down (of the gear), back, ahead; 999: nothing within 60 m |
+//! | 54, 55 | the strike ahead on this line that the ship cannot stop before: seconds until then (−1: none), m/s |
+//! | 56 | near solids: 1 the help brakes, 2 held between two solids, 4 the asked side has no room, 8…256 the sides that touch, from 512 on the asked side's number + 1 |
+//! | 57 | the nearest solid from the hull, m |
 //!
 //! ## `terrain(body, dirs)`
 //!
@@ -82,9 +98,15 @@
 //! service hatch is at ship-local (4.6, 0, 1.0).
 //!
 //! Also: `mission_accept {mission}` (at the contract board of its place),
-//! `carbine_fire {dir}` (from the eyes; the core traces it 40 m against the
-//! gunmen and the outpost's solids), `carbine_reload`, `guns_fire` (actor:
-//! the ship; the nose guns, in flight).
+//! `carbine_fire {dir}` (from the eyes; the core traces it 160 m against
+//! people, vehicles, things, walls and the ground), `carbine_reload`,
+//! `guns_fire` (actor: the ship; the nose guns, in flight).
+//!
+//! From the pilot's seat (actor: the ship; `cascade_core::mvp::{atc, systems,
+//! assist}`): `atc_request`, `atc_cancel` (the dispatcher and the pad),
+//! `power_pip {to: engines|weapons|systems}`, `power_balance`,
+//! `cockpit_power {on, quick?}`, `autoland {on}` (the landing help). At a
+//! repair terminal of the place where the ship stands: `ship_service`.
 //!
 //! ## `pirates()`
 //!
@@ -97,6 +119,32 @@
 //! is active while the ship carries cargo; the spool is refused within 12 km
 //! of an active emitter; hits are wear events (shield, then hull and power
 //! block). Cheap enough to read every frame.
+//!
+//! ## The district (`apps/mvp/GAMEPLAY.md`)
+//!
+//! `region()` the fixed part (data, graded roads, the fleet), `region_state()`
+//! the changing part (read about five times a second), `vehicles()` every
+//! ground vehicle as 24 numbers for the frame, `drive(input)` the driver's
+//! input, `set_person([x, y, z, mode, running, crouched, aboard])` where the
+//! person's eyes are.
+//!
+//! `vehicles()`, 24 numbers each, in the order of `region().fleet`:
+//!
+//! | index | value |
+//! | --- | --- |
+//! | 0, 1, 2 | position of the local origin (the middle of the wheels' ground), system frame, m |
+//! | 3, 4, 5, 6 | orientation quaternion w, x, y, z (−z forward, +y up) |
+//! | 7 | speed forward, m/s |
+//! | 8 | steering angle of the front wheels, rad (+ left) |
+//! | 9 | wheels' turn, rad |
+//! | 10, 11, 12, 13 | travel of the springs at the first four wheels, m (+ up, into the body) |
+//! | 14 | energy, 0..100 |
+//! | 15 | hull, 0..1 |
+//! | 16 | flags: 1 motor on, 2 lights, 4 braking, 8 destroyed, 16 the player drives, 32 on a road, 64 siren, 128 locked, 256 wheels slip, 512 out of the world, 1024 in the air, 2048 horn |
+//! | 17, 18 | turret yaw (+ left) and pitch, rad |
+//! | 19 | driver: 0 nobody, 1 an NPC, 2 the player |
+//! | 20 | crates aboard |
+//! | 21, 22, 23 | velocity, system frame, m/s |
 use cascade_core::mvp::World;
 use wasm_bindgen::prelude::*;
 
@@ -131,7 +179,7 @@ impl MvpWorld {
         self.0.beacons_json().to_string()
     }
 
-    /// The ship and the drive as 34 numbers (layout above).
+    /// The ship and the drive as 58 numbers (layout above).
     pub fn ship(&self) -> Vec<f64> {
         self.0.ship_array()
     }
@@ -205,6 +253,67 @@ impl MvpWorld {
         self.0.set_body(p);
     }
 
+    /// The district's fixed part: the data, the graded roads, the fleet.
+    pub fn region(&self) -> String {
+        self.0.region_json().to_string()
+    }
+
+    /// The district's changing part (about five times a second).
+    pub fn region_state(&self) -> String {
+        self.0.region_state_json().to_string()
+    }
+
+    /// The ports of the system, the freight boats between them and the last
+    /// news (`cascade_core::mvp::lanes`): asked about once a second while a
+    /// board or the wristband shows it.
+    pub fn lanes(&self) -> String {
+        self.0.lanes_json().to_string()
+    }
+
+    /// What happened in the world after entry `from`, with its causes
+    /// (`cascade_core::mvp::chronicle`): for the debugger's screen «Мир».
+    pub fn chronicle(&self, from: f64) -> String {
+        self.0.chronicle_json(from.max(0.0) as u64).to_string()
+    }
+
+    /// Every ground vehicle as 24 numbers (layout above).
+    pub fn vehicles(&self) -> Vec<f64> {
+        self.0.vehicles_array()
+    }
+
+    /// The groups' people and shots for smooth drawing (region/squads.rs):
+    /// `[men, 16, shots, 12, events, 12]`, then per man `[group, number, side
+    /// (1 raiders), x, y, z (feet, system), yaw, pitch, pose, health 0..1,
+    /// speed, gun (1 launcher), flags (1 aims, 2 hit now, 4 carries a crate, 8 disarmed),
+    /// seconds since he fell, seat or −1, vehicle or −1]`, per shot `[id, gun
+    /// (0 rifle, 1 rocket, 2 light, 3 heavy), position 3, direction 3, speed,
+    /// side, player's, metres flown]`, per event of the last 1.5 s `[id, kind
+    /// (1 flash, 2 dust, 3 spark, 4 body, 5 blast, 6 wreck, 7 stone), at 3,
+    /// normal 3, gun, side, player's, time]`.
+    pub fn squads(&self) -> Vec<f64> {
+        self.0.squads_array()
+    }
+
+    /// The driver's input: throttle −1..1, steer −1..1 (+ right), brake 0..1,
+    /// boost 0 or 1, turret yaw and pitch (radians), hand brake 0 or 1, the
+    /// gunner's trigger 0 or 1.
+    pub fn drive(&mut self, input: &[f64]) {
+        self.0.drive(input);
+    }
+
+    /// Where the person is: eyes (system frame), mode (0 on foot, 1 in the
+    /// pilot's seat, 2 in a vehicle, 3 sitting, 4 lying), running, crouching,
+    /// aboard the ship.
+    pub fn set_person(&mut self, p: &[f64]) {
+        self.0.set_person(p);
+    }
+
+    /// How far a line goes from `o` along `d` before a wall, a floor or the
+    /// ground stops it, metres; `max` when nothing does.
+    pub fn clear_way(&self, o: &[f64], d: &[f64], max: f64) -> f64 {
+        self.0.clear_way(o, d, max)
+    }
+
     /// Add an interdiction field (radius 20 km when `radius` ≤ 0); its id.
     pub fn add_interdictor(&mut self, x: f64, y: f64, z: f64, radius: f64) -> u32 {
         self.0.add_interdictor([x, y, z], radius)
@@ -245,7 +354,7 @@ mod tests {
     #[test]
     fn the_wrapper_answers_in_its_documented_shapes() {
         let mut w = MvpWorld::new(1);
-        assert_eq!(w.ship().len(), 34);
+        assert_eq!(w.ship().len(), 58);
         assert_eq!(w.terrain(0, &[0.0, 1.0, 0.0, 1.0, 0.0, 0.0]).len(), 4);
         w.step(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], 1.0 / 60.0);
         let bad: serde_json::Value = serde_json::from_str(&w.act("{")).unwrap();

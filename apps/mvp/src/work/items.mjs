@@ -1,6 +1,6 @@
 // Things you can hold with the multitool's tractor beam (ТЗ 02, 04; SC 5.0
 // freight): 1 SCU crates and boxed parts, drawn where the core says they are
-// (on a place, in a cassette cell, in the beam), the multitool in the right
+// (on a place, in a cassette cell, on a truck, in the beam), the multitool in the right
 // hand (key 1), the beam itself, the ghosts of free cells, and the cargo
 // door's button at the stern. The page never moves a thing by itself: the
 // beam's lag is only how it looks; the core takes `beam_grab` and
@@ -21,7 +21,7 @@ const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 function labelTexture(top, bottom, accent) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
-  const x = c.getContext('2d');
+  const x = c.getContext('2d', {willReadFrequently: true});
   x.fillStyle = '#d9dee2'; x.fillRect(0, 0, 256, 256);
   x.fillStyle = accent; x.fillRect(0, 0, 256, 30); x.fillRect(0, 226, 256, 30);
   x.fillStyle = '#1d2024';
@@ -56,11 +56,15 @@ const labels = (() => {
   return g;
 })();
 
+const looks = new Map(); // the same goods share a label and a colour
 /** A 1 SCU crate (models/make_items.py): its straps in the cargo's colour, its name on four sides. */
-function crateMesh(label, sub, accent = '#e8752a') {
+export function crateMesh(label, sub, accent = '#e8752a') {
+  const key = `${label}|${sub}|${accent}`;
+  let l = looks.get(key);
+  if (!l) looks.set(key, l = {accent: new THREE.MeshStandardMaterial({color: accent, roughness: 0.5, metalness: 0.05}), face: new THREE.MeshStandardMaterial({map: labelTexture(label, sub, accent), roughness: 0.55, metalness: 0.05})});
   const g = new THREE.Group();
-  g.add(model('items', {accent: new THREE.MeshStandardMaterial({color: accent, roughness: 0.5, metalness: 0.05})}).parts.crate);
-  g.add(new THREE.Mesh(labels, new THREE.MeshStandardMaterial({map: labelTexture(label, sub, accent), roughness: 0.55, metalness: 0.05})));
+  g.add(model('items', {accent: l.accent}).parts.crate);
+  g.add(new THREE.Mesh(labels, l.face));
   return g;
 }
 
@@ -93,14 +97,16 @@ export function createItems(W) {
   const TOOL_POSE = new THREE.Vector3(0.2, -0.185, -0.42);
 
   // ---- the beam: a thin glowing line from the tool's head to the thing
-  const beamMat = new THREE.MeshBasicMaterial({color: new THREE.Color(0x4fd6ff).multiplyScalar(2.2), transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending});
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.03, 1, 8, 1, true), beamMat);
+  const beamMat = new THREE.MeshBasicMaterial({color: new THREE.Color(0x4fd6ff).multiplyScalar(2.2), transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false});
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.011, 1, 8, 1, true), beamMat);
   beam.visible = false;
   view.scene.add(beam);
 
   // ---- ghosts of free cells (ship-local, on the ship group)
-  const ghostMat = new THREE.MeshBasicMaterial({color: 0x5fe08a, transparent: true, opacity: 0.12, depthWrite: false});
-  const ghostEdge = new THREE.LineBasicMaterial({color: 0x5fe08a, transparent: true, opacity: 0.6});
+  // The scene is mixed in light (ADR 0070): a bright plate that is to look faint is far clearer than its look.
+  const ghostMat = new THREE.MeshBasicMaterial({color: 0x5fe08a, transparent: true, opacity: 0.015, depthWrite: false});
+  const ghostEdge = new THREE.LineBasicMaterial({color: 0x5fe08a, transparent: true, opacity: 0.25});
+  const ghostLook = (m, hot) => { m.children[0].material.opacity = hot ? 0.035 : 0.015; m.children[1].material.opacity = hot ? 1 : 0.25; };
   const ghosts = CELLS.map((c) => {
     const gg = new THREE.Group();
     const s = SCU - 0.06;
@@ -112,11 +118,21 @@ export function createItems(W) {
     return gg;
   });
 
+  // The same over the free cells of a truck.
+  const carGhosts = Array.from({length: 6}, () => {
+    const gg = new THREE.Group(), s = SCU - 0.06;
+    gg.add(new THREE.Mesh(new THREE.BoxGeometry(s, s, s), ghostMat.clone()));
+    gg.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(s, s, s)), ghostEdge.clone()));
+    gg.visible = false;
+    view.scene.add(gg);
+    return gg;
+  });
+
   // ---- the cargo door's button on the stern
   {
     const c = document.createElement('canvas');
     c.width = 128; c.height = 160;
-    const x = c.getContext('2d');
+    const x = c.getContext('2d', {willReadFrequently: true});
     x.fillStyle = '#1d2024'; x.fillRect(0, 0, 128, 160);
     x.fillStyle = '#f2c230'; x.fillRect(14, 14, 100, 92);
     x.fillStyle = '#1d2024'; x.fillRect(34, 34, 60, 52);
@@ -132,7 +148,7 @@ export function createItems(W) {
   }
 
   // ---- the beam's state
-  const held = {id: null, pos: null, dist: 4, rot: 0, snap: -1, kind: null};
+  const held = {id: null, pos: null, dist: 4, rot: 0, snap: -1, car: null, kind: null};
   W.beam = held;
 
   function eyeAndDir() {
@@ -146,7 +162,27 @@ export function createItems(W) {
     if (it.id === held.id && held.pos) return held.pos;
     if (it.loc?.at === 'cell') return add(game.ship.pos, qrot(game.ship.q, CELLS[it.loc.cell]));
     if (it.loc?.at === 'place') return it.loc.pos;
+    if (it.loc?.at === 'car') return W.region?.vehicles.cellPos?.(it.loc.car, it.loc.cell) ?? null;
     return null;
+  }
+  /** How a thing on a place is turned: with the place, on open ground level. */
+  const standQ = (loc) => { const q = g.frames[loc.place]?.q, G = W.region?.geo; if (q || !G) return q ?? [1, 0, 0, 0]; return G.level(...G.xz(loc.pos)); };
+  /** Where a thing stands and how it is turned (region/tare.mjs asks for the containers). */
+  function poseOf(it) {
+    const p = itemPos(it), at = it.loc?.at;
+    return p && {p, q: at === 'cell' ? game.ship.q : at === 'car' ? W.region?.vehicles.byId(it.loc.car)?.q ?? [1, 0, 0, 0] : standQ(it.loc)};
+  }
+  const handsFree = () => !g.seated && !g.anim && !g.pose;
+
+  /** The free cells of the vehicles around a point: [{car, cell, pos, q}]. */
+  function carCells(p, r = 14) {
+    const V = W.region?.vehicles, out = [];
+    for (const c of V?.near?.(p, r) ?? []) {
+      const s = V.st(c.id);
+      if (!c.def.cells.length || !s || s.wreck || s.livery === 'water') continue;
+      c.def.cells.forEach((_, i) => { if (!s.cells?.[i] && !s.load?.[i] && !(i === c.def.cells.length - 1 && (W.region.bay?.has?.(c.id) || W.region.st.person?.cars?.[c.id]?.length))) out.push({car: c.id, cell: i, pos: V.cellPos(c.id, i), q: c.q}); });
+    }
+    return out;
   }
 
   /** The thing under the gaze within the beam's reach. */
@@ -154,7 +190,7 @@ export function createItems(W) {
     const {eye, dir} = eyeAndDir();
     let best = null;
     for (const it of W.st.items ?? []) {
-      if (!['place', 'cell'].includes(it.loc?.at)) continue;
+      if (!['place', 'cell', 'car'].includes(it.loc?.at)) continue;
       const p = itemPos(it);
       if (!p) continue;
       const v = sub(p, eye);
@@ -180,7 +216,7 @@ export function createItems(W) {
     const r = W.act('beam_grab', {item: p.it.id}, p.p, BEAM_REACH);
     if (!r.ok) return false;
     const {eye} = eyeAndDir();
-    held.id = p.it.id; held.kind = p.it.kind; held.pos = p.p.slice(); held.dist = Math.max(BEAM_MIN, Math.min(BEAM_REACH - 0.3, dist(eye, p.p))); held.rot = 0; held.snap = -1;
+    held.id = p.it.id; held.kind = p.it.kind; held.pos = p.p.slice(); held.dist = Math.max(BEAM_MIN, Math.min(BEAM_REACH - 0.3, dist(eye, p.p))); held.rot = 0; held.snap = -1; held.car = null;
     return true;
   }
 
@@ -191,22 +227,25 @@ export function createItems(W) {
     if (held.snap >= 0) {
       pos = add(S.pos, qrot(S.q, CELLS[held.snap]));
       rot = S.q.slice();
+    } else if (held.car) {
+      pos = held.car.pos; rot = held.car.q.slice();
     } else {
       rot = qmul(g.frame.q, [Math.cos(held.rot / 2), 0, Math.sin(held.rot / 2), 0]);
     }
     const r = W.act('beam_release', {pos, rot}, pos, BEAM_REACH);
-    W.lastRelease = {pos: pos.slice(), ok: r.ok, rest: r.pos ?? null, cell: r.cell ?? null, t: g.t};
+    W.lastRelease = {pos: pos.slice(), ok: r.ok, rest: r.pos ?? null, cell: r.cell ?? null, car: r.car ?? null, t: g.t};
     if (!r.ok) return false;
     const id = held.id;
-    held.id = null; held.pos = null; held.snap = -1;
-    if (r.cell != null) W.toast(`Ячейка ${'АБВ'[(r.cell / 2) | 0]}${(r.cell % 2) + 1}: груз закреплён`);
+    held.id = null; held.pos = null; held.snap = -1; held.car = null;
+    if (r.car) { W.region?.sfx('carDoor', {gain: 0.5, at: pos}); W.toast(`Кузов, место ${r.cell + 1}: груз закреплён`); }
+    else if (r.cell != null) W.toast(`Ячейка ${'АБВ'[(r.cell / 2) | 0]}${(r.cell % 2) + 1}: груз закреплён`);
     if (r.receipt) W.onReceipt(r.receipt, id);
     return r;
   }
 
   function step(dt) {
     const S = game.ship;
-    const on = W.tool === 'beam' && !g.seated && !g.anim;
+    const on = W.tool === 'beam' && handsFree();
     const mouse = g.keys.has('Mouse0');
     if (on && mouse && !held.id && !W.lmbUsed) { W.lmbUsed = true; grab(); }
     if (!mouse) W.lmbUsed = false;
@@ -228,6 +267,11 @@ export function createItems(W) {
           if (d < bd) { bd = d; held.snap = i; }
         }
       }
+      held.car = null;
+      if (held.snap < 0) {
+        let bd = SNAP_R;
+        for (const c of carCells(held.pos)) { const d = dist(c.pos, held.pos); if (d < bd) { bd = d; held.car = c; } }
+      }
       if (dist(eye, held.pos) > BEAM_REACH + 1.2) { W.toast('Луч сорвался: груз дальше 8 м'); release(); }
     }
   }
@@ -241,27 +285,23 @@ export function createItems(W) {
 
   /** Draw: called after the view placed the world for the eyes. */
   function draw(camEye, camQ, dt) {
-    const S = game.ship;
+    const S = game.ship, T = W.region?.tare;
     const seen = new Set();
+    T?.frame();
     for (const it of W.st.items ?? []) {
       const at = it.loc?.at;
-      if (!['place', 'cell', 'beam'].includes(at)) continue;
+      if (!['place', 'cell', 'beam', 'car'].includes(at)) continue;
+      if (at === 'car' && W.region?.vehicles.byId(it.loc.car)?.livery === 'water') continue; // it is in the tank
       let p = itemPos(it);
       if (!p) continue;
-      seen.add(it.id);
-      let m = meshes.get(it.id);
-      if (!m) {
-        const [a, b, c] = itemLabel(it);
-        m = {group: crateMesh(a, b, c)};
-        root.add(m.group);
-        meshes.set(it.id, m);
-      }
       let q;
       if (at === 'cell') q = S.q;
+      else if (at === 'car') q = W.region?.vehicles.byId(it.loc.car)?.q ?? [1, 0, 0, 0];
       else if (it.id === held.id) {
         if (held.snap >= 0) { q = S.q; p = add(p, sub(add(S.pos, qrot(S.q, CELLS[held.snap])), p).map((x) => x * 0.6)); }
+        else if (held.car) { q = held.car.q; p = add(p, sub(held.car.pos, p).map((x) => x * 0.6)); }
         else q = qmul(g.frame.q, [Math.cos(held.rot / 2), 0, Math.sin(held.rot / 2), 0]);
-      } else q = W.placeQ(it.loc.place);
+      } else q = standQ(it.loc);
       // The lift brings new contract crates up through the plate.
       let lift = 0;
       if (at === 'place' && it.contract) {
@@ -271,14 +311,24 @@ export function createItems(W) {
       }
       const up = qrot(q, [0, 1, 0]);
       const pp = mad(p, up, lift);
+      // The region's goods travel in containers of seven kinds (region/tare.mjs).
+      if (T && it.good && W.region.data.goods[it.good]) { T.put(it, pp, q, camEye); continue; }
+      seen.add(it.id);
+      let m = meshes.get(it.id);
+      if (!m) {
+        m = {group: crateMesh(...itemLabel(it))};
+        root.add(m.group);
+        meshes.set(it.id, m);
+      }
       m.group.position.set(pp[0] - camEye[0], pp[1] - camEye[1], pp[2] - camEye[2]);
       m.group.quaternion.set(q[1], q[2], q[3], q[0]);
       m.group.visible = dist(pp, camEye) < 3000;
     }
     for (const [id, m] of meshes) if (!seen.has(id)) { root.remove(m.group); meshes.delete(id); }
+    T?.shown(dt);
 
     // The multitool and its beam.
-    const show = W.tool === 'beam' && !g.seated && !g.anim;
+    const show = W.tool === 'beam' && handsFree() && !W.region?.hands?.busy;
     tool.visible = show;
     if (show) {
       tool.position.copy(TOOL_POSE.clone().applyQuaternion(camQ));
@@ -300,14 +350,20 @@ export function createItems(W) {
     const free = freeCells();
     for (let i = 0; i < 6; i++) {
       ghosts[i].visible = !!near && free[i];
-      const hot = held.snap === i;
-      ghosts[i].children[0].material.opacity = hot ? 0.3 : 0.1;
-      ghosts[i].children[1].material.opacity = hot ? 1 : 0.5;
+      ghostLook(ghosts[i], held.snap === i);
     }
-    void dt;
+    const spots = held.id ? carCells(held.pos) : [];
+    carGhosts.forEach((m, i) => {
+      const c = spots[i];
+      m.visible = !!c;
+      if (!c) return;
+      m.position.set(c.pos[0] - camEye[0], c.pos[1] - camEye[1], c.pos[2] - camEye[2]);
+      m.quaternion.set(c.q[1], c.q[2], c.q[3], c.q[0]);
+      ghostLook(m, held.car && held.car.car === c.car && held.car.cell === c.cell);
+    });
   }
 
-  return {step, draw, grab, release, wheel, rotate, pick, itemPos, held, freeCells};
+  return {carCells, step, draw, grab, release, wheel, rotate, pick, itemPos, poseOf, held, freeCells};
 }
 
 export {norm, D2R};

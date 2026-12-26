@@ -9,7 +9,7 @@ export const R_P = 1_000_000;
 export const R_M = 300_000;
 export const MOON_C = [0, 60_000_000, 0];
 
-/** The ship array (34 numbers) as named fields. */
+/** The ship array (58 numbers, `cascade_web::MvpWorld::ship`) as named fields. */
 export function readShip(a) {
   return {
     pos: [a[0], a[1], a[2]], q: [a[3], a[4], a[5], a[6]], vel: [a[7], a[8], a[9]], w: [a[10], a[11], a[12]],
@@ -17,6 +17,15 @@ export function readShip(a) {
     qtSpeed: a[19], fuel: a[20], body: a[21], altitude: a[22], speed: a[23], nav: a[24] > 0.5,
     landedPlace: a[25], power: a[26], thrust: a[27], laserEnergy: a[28], laserGreen: a[29],
     t: a[30], real: a[31], storage: a[32], powerOn: a[33] > 0.5,
+    acc: [a[34], a[35], a[36]], limitFwd: a[37], limitOther: a[38], clear: a[39], over: a[40],
+    // The ship's systems (mvp/systems.rs): the boost's store, the heat, flags, seconds to the end of the
+    // cockpit's start (−1: off), the pips, the guns' charge, the engines' share.
+    boost: a[41], heat: a[42], boosting: (a[43] & 1) > 0, spent: (a[43] & 2) > 0, hot: (a[43] & 4) > 0, awake: (a[43] & 8) > 0, assist: (a[43] & 16) > 0,
+    start: a[44], pips: [Math.floor(a[45] / 100), Math.floor(a[45] / 10) % 10, a[45] % 10], gunEnergy: a[46], push: a[47],
+    // What stands near the hull (mvp/near.rs): the free metres right, left, up, down (of the gear), back, ahead
+    // (999: nothing near), the strike ahead (−1: none), the help's flags, the nearest solid.
+    free: [a[48], a[49], a[50], a[51], a[52], a[53]], strikeT: a[54], strikeV: a[55],
+    holds: (a[56] & 1) > 0, wedged: (a[56] & 2) > 0, touch: (a[56] >> 3) & 63, blocked: (a[56] >> 9) - 1, gap: a[57],
   };
 }
 export const MODE = {landed: 0, flight: 1, spool: 2, calib: 3, travel: 4, exit: 5};
@@ -33,6 +42,9 @@ export function makeFrame(id, kind, origin, q, extra = {}) {
     ...extra,
   };
 }
+
+/** Does a frame go through the world with what is in it: the ship, a vehicle, a wagon of the line? */
+export const goes = (f) => f.kind === 'ship' || f.kind === 'car';
 
 /**
  * Place frames with their walk colliders and ground.
@@ -62,7 +74,9 @@ export function placeFrames(places, built, bodies) {
     if (body) {
       const centre = body.body.center;
       const Rb = body.body.radius;
+      const cuts = P.cuts?.length ? P.cuts : null; // a way down: no ground of the body there
       frame.ground = (x, z) => {
+        if (cuts?.some((c) => x > c[0] && x < c[2] && z > c[1] && z < c[3])) return -Infinity;
         // The drawn surface under (x, z): sample the core's height along the radial.
         const p = frame.toSys([x, 0, z]);
         const up = norm(sub(p, centre));

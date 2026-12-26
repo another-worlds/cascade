@@ -12,8 +12,10 @@
 //! surface class tells ([`class`], [`Terrain::solid_height`]).
 use super::math::{V3, dot, len, lerp, norm, scale, smoothstep, sub};
 use super::noise::{fbm, hash3, ridged, unit};
-use super::places::{Built, Flatten, Pit, Places};
+use super::places::{Built, Flatten, Pit, Places, Rim};
+use super::region::roads::RoadField;
 use serde::Serialize;
+use std::sync::Arc;
 
 /// Planet radius, metres.
 pub const R_P: f64 = 1_000_000.0;
@@ -131,6 +133,8 @@ pub struct Terrain {
     seed: u64,
     features: Vec<Feature>,
     craters: Vec<Crater>,
+    /// The roads of the moon's district, cut and banked into its ground.
+    roads: Option<Arc<RoadField>>,
 }
 
 /// A smooth maximum (polynomial, Quilez) with blend width `k`.
@@ -173,6 +177,28 @@ fn polyline_distance(points: &[[f64; 2]], x: f64, z: f64) -> f64 {
     best
 }
 
+/// The height of a crater's wall over the ground at (x, z) of its place,
+/// whose flat floor ends at `floor`. `rough` is −1 … 1 and changes from place
+/// to place: the foot of the wall wanders outward by up to 10 m, the crest up
+/// and down.
+fn rim_height(r: &Rim, floor: f64, x: f64, z: f64, rough: f64) -> f64 {
+    let d = x.hypot(z) - 5.0 * (1.0 + rough);
+    if d <= floor || d > r.reach() {
+        return 0.0;
+    }
+    let shape = if d < r.crest {
+        smoothstep(floor, r.crest, d)
+    } else {
+        (-((d - r.crest) / r.fall.max(1.0)).powi(2)).exp()
+    };
+    let pass = r
+        .ways
+        .iter()
+        .map(|w| smoothstep(r.pass, r.pass * 2.5, polyline_distance(w, x, z)))
+        .fold(1.0, f64::min);
+    r.height * (1.0 + 0.33 * rough) * shape * pass
+}
+
 impl Terrain {
     /// The ground for `seed`, shaped by `places`.
     pub fn new(seed: u64, places: &Places) -> Terrain {
@@ -198,6 +224,7 @@ impl Terrain {
             let mut reach: f64 = 0.0;
             if let Some(f) = &p.flatten {
                 reach = reach.max(f.radius + f.blend);
+                reach = reach.max(f.rim.as_ref().map_or(0.0, Rim::reach));
             }
             if let Some(q) = &p.pit {
                 reach = reach.max((q.cx * q.cx + q.cz * q.cz).sqrt() + q.radius + q.bank);
@@ -252,6 +279,10 @@ impl Terrain {
                 city,
             });
         }
+        // Wide flats first: a small place keeps its own level where a wide one
+        // fades out (the district's farm stands in the settlement's slope).
+        let flat = |f: &Feature| f.flatten.as_ref().map_or(f64::INFINITY, |q| q.radius);
+        features.sort_by(|a, b| flat(b).total_cmp(&flat(a)));
         // The big craters of the moon: six on the side that faces the planet
         // (−Y), so they show from the planet and the station, and eight
         // elsewhere. A third of them hold ice on their floors.
@@ -283,7 +314,13 @@ impl Terrain {
             seed,
             features,
             craters,
+            roads: None,
         }
+    }
+
+    /// Lay the district's roads into the moon's ground.
+    pub fn set_roads(&mut self, roads: Arc<RoadField>) {
+        self.roads = Some(roads);
     }
 
     /// Height above the radius and surface class at the unit direction `dir`
@@ -463,10 +500,24 @@ impl Terrain {
                 let d = (x * x + z * z).sqrt();
                 let t = 1.0 - smoothstep(fl.radius, fl.radius + fl.blend.max(1.0), d);
                 if t > 0.0 {
-                    h = lerp(h, fl.height, t);
+                    let level = if fl.plane {
+                        let c = dot(dir, f.centre_dir).max((fl.radius / R_M).cos());
+                        (R_M + fl.height) / c - R_M
+                    } else {
+                        fl.height
+                    };
+                    h = lerp(h, level, t);
                     if t > 0.5 {
                         ice = false;
                     }
+                }
+                if let Some(r) = &fl.rim
+                    && d > fl.radius
+                    && d < r.reach() + 10.0
+                {
+                    // A hump is some 70 m long, a notch in it 18 m.
+                    let rough = (fbm(s ^ 9, scale(dir, 4_200.0), 3) * 1.6).clamp(-1.0, 1.0);
+                    h += rim_height(r, fl.radius, x, z, rough);
                 }
             }
             if let Some(q) = &f.pit {
@@ -476,6 +527,11 @@ impl Terrain {
                     h = lerp(h, q.floor, t);
                 }
             }
+        }
+        if let Some(r) = &self.roads
+            && r.near(dir)
+        {
+            h = r.shape(dir, h).0;
         }
         (h, if ice { class::ICE } else { class::REGOLITH })
     }

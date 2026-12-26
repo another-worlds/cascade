@@ -31,19 +31,21 @@ const ROOMS = {
 const RING = {exposure: 1.08, bloom: 0.13, vignette: 0.24, contrast: 1.08, shade: [0.90, 0.95, 1.12], room: [0, 0, 0, 0], lampAir: 0.012, sun: 0,
   smog: {level: false, height: 1e6, density: 1 / 520, sky: [0.046, 0.034, 0.078], sun: [0.16, 0.066, 0.058]}};
 
-export function lookOf({place, room, day, smog}) {
+/** `open`: what a kit says of the ground outside its rooms (region/air.mjs). */
+export function lookOf({place, room, day, smog, open}) {
   if (place === 'ring') { smog = 0; day = 0; }
   const k = 0.12 + 0.88 * day;
   // The city: thick warm smog that glows toward the low sun, darker and colder overhead.
   const S = smog > 0 ? {level: true, height: 360, density: smog / 1500, sky: [0.150 * k, 0.118 * k, 0.092 * k], sun: [0.62 * k, 0.36 * k, 0.17 * k]} : NONE;
   const look = place === 'ring' ? {...RING} : {...SPACE, smog: S};
   if (smog > 0) Object.assign(look, {exposure: 1 - 0.1 * smog, bloom: 0.05 + 0.05 * smog, vignette: 0.12 + 0.1 * smog, contrast: 1 + 0.06 * smog, shade: [1 - 0.07 * smog, 1 - 0.02 * smog, 1 + 0.05 * smog], lampAir: 0.004 + 0.02 * smog, sun: smog});
-  const r = room && !room.sun && ROOMS[room.kit];
+  const r = room && !room.sun && (room.look ?? ROOMS[room.kit]);   // the district's rooms bring their own (region/air.mjs)
   if (r) {
     const {dust, ...rest} = r, c = room.light?.c ?? [0.2, 0.18, 0.15];
     // The dust takes the light of the room round it, held within reason.
     const l = Math.max(0.02, 0.3 * c[0] + 0.55 * c[1] + 0.15 * c[2]), g = Math.min(0.30, Math.max(0.05, l)) / l * 0.8;
     Object.assign(look, rest, {room: [c[0] * g, c[1] * g, c[2] * g, dust]});
   }
+  else if (open) Object.assign(look, open);
   return look;
 }

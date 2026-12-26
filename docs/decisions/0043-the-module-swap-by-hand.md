@@ -9,6 +9,8 @@ numbers of the tactile slice (`docs/design/tactile-slice.md`): the cart up to
 1.2 m/s loaded and 1.6 m/s empty, accelerating at 1.8 and 2.8 m/s², a response
 within 0.1 s.
 
+**History** since 2026-12-22: Alex is tearing down the scene this describes. It explains the code while the code is here; do not build from it ([index](README.md)).
+
 ## Context
 
 The field swap of Hangar Т-3 (ADR 0027) moved the 43 kg module between the cart

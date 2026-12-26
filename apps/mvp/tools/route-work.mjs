@@ -22,7 +22,11 @@
 // every frame BODY-1 and WORLD-2 as stage 1 does.
 //
 // Usage: node tools/route-work.mjs BUILD_DIR OUT_DIR [--until=PHASE] [--shots=0]
-//        [--from=risk] (a debug start on the belt station's pad, ADR 0038)
+// Debug starts (ADR 0038), each goes on to the end:
+//   --from=mining  on Д1 beside the ship
+//   --from=craft   at the bench with 90 kg of metal: the short way to the end
+//   --from=risk    in the belt station's hangar; there is no crafted block, so
+//                  nothing to install either: it ends with the delivery
 // Writes OUT_DIR/*.png (1920 × 1080) and OUT_DIR/route-work.json.
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -202,7 +206,7 @@ function installBot() {
       return {actions: L.length, accepted: L.filter((e) => e.ok).length, refused: L.filter((e) => !e.ok).map((e) => `${e.kind}: ${e.reason}`).slice(0, 30),
         reach_checked: L.filter((e) => e.ok && e.reach > 0 && e.d != null).length, reach_violations: reachBad, money_violations: sumBad.length,
         worst_reach: L.filter((e) => e.ok && e.reach > 0 && e.d != null).map((e) => ({kind: e.kind, d: e.d, reach: e.reach})).sort((a, b) => b.d / b.reach - a.d / a.reach).slice(0, 5),
-        frames: c.frames, world2Body: c.world2Body, world2Ship: c.world2Ship, refusedAfterExit: c.refusedAfterExit, warps: g.warps,
+        frames: c.frames, world2Body: c.world2Body, world2Ship: c.world2Ship, world2Log: c.log.filter((x) => x.ev.startsWith('world2')).slice(0, 12), refusedAfterExit: c.refusedAfterExit, warps: g.warps,
         body1: (() => { const cam = G.camera(); const e = G.eyeWorld(); return Math.hypot(cam.eye[0] - e[0], cam.eye[1] - e[1], cam.eye[2] - e[2]); })()};
     },
   };
@@ -468,7 +472,7 @@ phase('mining', async () => {
 });
 
 phase('craft', async () => {
-  await step('to-bench', 'walk', [await beltWay('bench'), {tol: 0.25}]);
+  if (opt.from !== 'craft') await step('to-bench', 'walk', [await beltWay('bench'), {tol: 0.25}]); // a debug start stands there
   await step('at-bench', 'toTerminal', ['belt_bench', 0.95]);
   await step('craft-start', 'clickRow', ['belt_bench', 'Силовой блок']);
   await money('craft started');
@@ -491,7 +495,9 @@ phase('craft', async () => {
 
 phase('risk', async () => {
   // Contract D: the short line to the main station (more pay; pirates seen).
-  await step('to-belt-board', 'walk', [await beltWay('board'), {tol: 0.3}]);
+  const board = await beltWay('board');
+  // The way begins at the bench; a debug start (--from=risk) stands in the hangar behind the wall.
+  await step('to-belt-board', 'walk', [opt.from === 'risk' ? [[-386, 0, 119], [-396, 0, 119], ...board.slice(3)] : board, {tol: 0.3}]);
   await step('at-belt-board', 'toTerminal', ['belt_contracts', 0.9]);
   await step('open-c4', 'clickRow', ['belt_contracts', '→ Главная станция']);
   await step('accept-c4', 'clickRow', ['belt_contracts', 'Принять контракт']);
@@ -510,15 +516,17 @@ phase('risk', async () => {
   log('belt-cargo-post', post);
   await step('to-lift-post', 'walk', [[{frame: 'ship', p: [6.6, 0, 11.2]}, [-366, 0, 118]], {tol: 0.25}]);
   await step('at-lift-post', 'toTerminal', ['belt_cargo', 0.9]);
-  await step('lift-up-block', 'clickRow', ['belt_cargo', 'Поднять: Силовой']);
-  const block = (await bot('things')).find((x) => x.name.startsWith('Силовой') && x.loc.at === 'place');
-  if (!block) fail('lift-up', 'no block on the plate');
-  await step('to-plate', 'walk', [[[-364.6, 0, 124]], {tol: 0.2}]);
-  await ev(() => __mvp.advance(1));
-  await step('grab-block', 'grab', block.id);
-  await step('short-block', 'wheelTo', 2.4);
-  await step('carry-block', 'walk', [[{frame: 'ship', p: [6.6, 0, 11.2]}, STERN], {tol: 0.15}]);
-  await step('lock-block', 'putCell', 4);
+  if (opt.from !== 'risk') {
+    await step('lift-up-block', 'clickRow', ['belt_cargo', 'Поднять: Силовой']);
+    const block = (await bot('things')).find((x) => x.name.startsWith('Силовой') && x.loc.at === 'place');
+    if (!block) fail('lift-up', 'no block on the plate');
+    await step('to-plate', 'walk', [[[-364.6, 0, 124]], {tol: 0.2}]);
+    await ev(() => __mvp.advance(1));
+    await step('grab-block', 'grab', block.id);
+    await step('short-block', 'wheelTo', 2.4);
+    await step('carry-block', 'walk', [[{frame: 'ship', p: [6.6, 0, 11.2]}, STERN], {tol: 0.15}]);
+    await step('lock-block', 'putCell', 4);
+  } else await step('from-lift-post', 'walk', [[[-366, 0, 118], {frame: 'ship', p: [6.6, 0, 11.2]}], {tol: 0.2}]);
   await step('to-button-3', 'walk', [[{frame: 'ship', p: [1.9, 0, 10.2]}], {tol: 0.15}]);
   await step('close-door-3', 'lookShip', [1.92, -1.95, 8.88]);
   await step('close-cargo-door-3', 'key', ['KeyE']);
@@ -591,12 +599,13 @@ phase('risk', async () => {
   }
   await step('tool-away-5', 'key', ['Digit1']);
   await step('to-station-post', 'toTerminal', ['station_cargo', 0.9]);
-  await step('lift-down-block', 'clickRow', ['station_cargo', 'На склад']);
+  if (opt.from !== 'risk') await step('lift-down-block', 'clickRow', ['station_cargo', 'На склад']);
   await money('delivered after the fight');
   log('after-risk', await bot('state'));
 });
 
 phase('repair', async () => {
+  if (opt.from === 'risk') { log('repair', {skipped: 'no crafted block after this debug start'}); return; }
   // The left MFD's symptom first (from the seat), then the repair shop: the way there is models/dock.json, `paths`.
   const toRepair = await ev(() => __mvp.places.station.paths.repair.map(([x, z]) => [x, 0, z]));
   await step('walk-to-repair', 'walk', [[[9, 0, 4], [8, 0, -14], ...toRepair], {tol: 0.3}]);
@@ -643,7 +652,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') report.errors.push({console: m.text()}); });
   page.on('pageerror', (e) => report.errors.push({pageerror: e.message}));
   const from = opt.from ?? null;
-  const q = from === 'risk' ? '&debug&start=belt-pad' : from === 'mining' ? '&debug&start=station-deck' : '';
+  const q = from === 'craft' ? '&debug&start=stage-craft' : from === 'risk' ? '&debug&start=belt-pad' : from === 'mining' ? '&debug&start=station-deck' : '';
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html?fixed=1${q}`);
   await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 300_000});
   await ev(installBot);

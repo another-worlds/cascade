@@ -8,6 +8,9 @@
 //   GPU         1 — draw on the real video card (the default on Windows),
 //               0 — in software (SwiftShader; the default elsewhere, for CI
 //               and cloud machines without a card)
+//   NOBROWSER   1 — no browser at all: the built page runs in this very Node
+//               (node-page.mjs). Everything but the pictures works, faster
+//               than the clock; a picture that a bot takes is skipped.
 import {existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -26,8 +29,33 @@ async function playwright() {
 const SOFT = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--use-gl=angle'];
 const HARD = [`--use-angle=${process.platform === 'win32' ? 'd3d11' : 'default'}`, '--ignore-gpu-blocklist', '--enable-gpu', '--force_high_performance_gpu'];
 
+/** The stand-in of NOBROWSER=1: the few calls of a page that the bots use. */
+async function nodeBrowser() {
+  const {openNodePage} = await import('./node-page.mjs');
+  // The bots take the build's folder as their first plain argument and serve it themselves.
+  const build = process.argv.slice(2).find((a) => !a.startsWith('--'));
+  const plain = (r) => { try { return structuredClone(r); } catch { return JSON.parse(JSON.stringify(r) ?? 'null'); } };
+  return {
+    async newPage() {
+      const heard = {console: [], pageerror: []};
+      let node = null, told = 0;
+      const tell = () => { for (; told < node.errors.length; told++) for (const f of heard.console) f({type: () => 'error', text: () => node.errors[told]}); };
+      return {
+        on: (what, f) => { (heard[what] ??= []).push(f); },
+        goto: async (url) => { node = await openNodePage(build, new URL(url).search); },
+        waitForFunction: async () => {},
+        evaluate: async (f, a) => { const r = plain(await node.evaluate(f, plain(a))); tell(); return r; },
+        screenshot: async () => {},
+        close: async () => {},
+      };
+    },
+    close: async () => {},
+  };
+}
+
 /** A headless Chromium; `extra` are more command-line flags. */
 export async function launchBrowser(extra = []) {
+  if (process.env.NOBROWSER === '1') return nodeBrowser();
   const {chromium} = await playwright();
   const chrome = process.env.CHROME ?? (existsSync('/tmp/chromium') ? '/tmp/chromium' : undefined);
   const browser = await chromium.launch({headless: true, executablePath: chrome, args: [...(GPU ? HARD : SOFT), ...extra]});

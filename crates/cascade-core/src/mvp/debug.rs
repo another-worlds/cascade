@@ -66,6 +66,7 @@ impl World {
     /// `debug_warp`: a teleport of the ship, or of the body alone.
     pub(crate) fn a_debug_warp(&mut self, a: &Value) -> Res<Value> {
         let name = a["name"].clone();
+        self.systems.wake();
         let to = if let Some(place) = a["place"].as_str() {
             let pad = a["pad"].as_str().ok_or("нет pad")?;
             self.pad_exists(place, pad)?;
@@ -81,6 +82,8 @@ impl World {
         } else {
             json!({"body": true})
         };
+        self.law_before_warp();
+        self.region.daily.off.clear(); // every room is lit
         self.warps += 1;
         self.fact(
             "debug_warp",
@@ -89,13 +92,55 @@ impl World {
         Ok(json!({"warps": self.warps, "to": to}))
     }
 
+    /// `debug_run {s}`: the world lives `s` seconds (at most half an hour)
+    /// while the body stands where it is: nobody thirsts or falls meanwhile.
+    pub(crate) fn a_debug_run(&mut self, a: &Value) -> Res<Value> {
+        let s = a["s"].as_f64().ok_or("нет s")?.clamp(0.0, 1_800.0);
+        let (ship, qt) = (self.ship.clone(), self.qt.clone());
+        let (water, air) = (self.region.person.water, self.region.person.air_s);
+        let health = self.fight.fighter.health;
+        let idle = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+        for _ in 0..(s * 4.0).round() as usize {
+            self.step(&idle, 0.25);
+            let p = &mut self.region.person;
+            (p.water, p.air_s) = (water, air);
+            self.fight.fighter.health = health;
+        }
+        if ship.mode != Mode::Landed {
+            (self.ship, self.qt) = (ship, qt);
+        }
+        self.warps += 1;
+        self.fact("debug_run", json!({"warp": self.warps, "s": s}));
+        Ok(json!({"warps": self.warps, "t": self.t}))
+    }
+
     /// `debug_setup`: a stage ready to play.
     pub(crate) fn a_debug_setup(&mut self, a: &Value) -> Res<Value> {
         let sc = a["scenario"].as_str().ok_or("нет scenario")?.to_string();
+        // The district's starts (stories): each part prepares its own.
+        let stage = a["stage"].as_str().unwrap_or("start").to_string();
+        self.region.daily.off.clear(); // every room is lit
+        if let Some(r) = self.region_setup(&sc, &stage) {
+            let mut v = r?;
+            self.warps += 1;
+            self.fact(
+                "debug_setup",
+                json!({"warp": self.warps, "scenario": sc, "stage": stage, "result": v.clone()}),
+            );
+            v["warps"] = json!(self.warps);
+            v["scenario"] = json!(sc);
+            return Ok(v);
+        }
         if !SCENARIOS.contains(&sc.as_str()) {
             return Err(format!("нет такого этапа: {sc}"));
         }
         self.debug_needs(&sc)?;
+        self.law_before_warp();
+        if self.region.on {
+            for kind in ["carbine", "multitool"] {
+                self.person_has(kind);
+            }
+        }
         let out = match sc.as_str() {
             "freight" => self.setup_freight(0),
             "freight_loaded" => self.setup_freight(1),
@@ -172,6 +217,8 @@ impl World {
     fn debug_ship_moves(&mut self) {
         self.qt_reset();
         self.laser = Laser::default();
+        self.atc.forget();
+        self.systems.wake();
         self.debug_pirates_home();
         if self.ship.fuel_g < FUEL_TANK_G / 4 {
             self.ship.fuel_g = FUEL_TANK_G;
@@ -207,7 +254,7 @@ impl World {
         }
     }
 
-    fn debug_land(&mut self, place: &str) {
+    pub(crate) fn debug_land(&mut self, place: &str) {
         let pad = self.places.get(place).map(|p| p.pads[0].id.clone());
         self.debug_ship_moves();
         if let Some(pad) = pad {
@@ -216,7 +263,7 @@ impl World {
     }
 
     /// The player's wallet at least `min` credits, topped up from `debug`.
-    fn debug_credits(&mut self, min: i64) {
+    pub(crate) fn debug_credits(&mut self, min: i64) {
         let have = self.econ.accounts.get("player").copied().unwrap_or(0);
         if have < min {
             let _ = self.pay("debug", "player", min - have, "отладка");
@@ -332,9 +379,7 @@ impl World {
             status: "accepted".into(),
             // Accepted 2.5 s ago: the lift has brought the crates up already.
             accepted_at: Some(self.t - 2.5),
-            items: Vec::new(),
-            loaded: Vec::new(),
-            delivered: Vec::new(),
+            ..Contract::default()
         };
         self.econ.contracts.push(c);
         self.fact(

@@ -11,6 +11,10 @@ use std::collections::BTreeMap;
 
 /// The place data compiled into the core.
 pub const PLACES_JSON: &str = include_str!("../../data/mvp-places.json");
+/// The places of the moon's district (`apps/mvp/tools/gen-region.mjs`), read
+/// after the first file; a place of the same id adds its spots, terminals,
+/// solids and floors to the first one.
+pub const REGION_PLACES_JSON: &str = include_str!("../../data/mvp-region-places.json");
 
 /// A place frame: origin and unit axes in the system frame.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -145,6 +149,37 @@ pub struct Flatten {
     pub radius: f64,
     pub blend: f64,
     pub height: f64,
+    /// The flat ground is the plane of the place (its floors), not a cap of
+    /// the sphere: at 700 m from the centre the two are 0.8 m apart.
+    pub plane: bool,
+    /// A wall round the flat ground, if the place lies on a crater's floor.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rim: Option<Rim>,
+}
+
+/// The wall of the small crater a place lies in: it rises from the edge of
+/// the flat ground to a crest and falls back to the ground outside. Who comes
+/// by land comes through a pass.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Rim {
+    /// The crest over the floor, metres; it wanders by a third of this.
+    pub height: f64,
+    /// From the place's origin to the crest.
+    pub crest: f64,
+    /// How soon the wall falls outside the crest.
+    pub fall: f64,
+    /// The passes: lines in the place's x/z plane, free of the wall for
+    /// `pass` metres to each side.
+    pub ways: Vec<Vec<[f64; 2]>>,
+    pub pass: f64,
+}
+
+impl Rim {
+    /// How far from the place's origin the wall can be felt at all.
+    pub fn reach(&self) -> f64 {
+        self.crest + 2.6 * self.fall + 10.0
+    }
 }
 
 /// The built-up area of a city: an ellipse with half axes along x and z,
@@ -192,6 +227,77 @@ pub struct Place {
     pub built: Option<Built>,
     /// Gunmen of a captured outpost.
     pub npcs: Vec<NpcPost>,
+    /// A place of the district (built by `src/region/places.mjs`).
+    pub region: bool,
+    /// The radius of the place's own frame on foot, metres.
+    pub radius: f64,
+    /// Points of use: seats, taps, docks, machines, people (`{id, kind, pos,
+    /// ...}`, place-local; `apps/mvp/GAMEPLAY.md`).
+    pub spots: Vec<serde_json::Value>,
+    /// Boxes with a meaning: `{id, kind: air|cell|work|..., min, max}`.
+    pub zones: Vec<serde_json::Value>,
+    /// The slab of the yard: rectangles `[x0, z0, x1, z1]` on the ground.
+    pub paved: Vec<[f64; 4]>,
+    /// Paved ways of the yard.
+    pub lanes: Vec<Lane>,
+    /// Holes in the moon's ground (stairs down): rectangles `[x0, z0, x1, z1]`.
+    pub cuts: Vec<[f64; 4]>,
+}
+
+/// A paved way `w` metres wide along a line of place-local points.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Lane {
+    pub w: f64,
+    pub pts: Vec<[f64; 2]>,
+}
+
+impl Place {
+    /// Is a place-local point on the slab of the yard?
+    pub fn on_slab(&self, l: V3) -> bool {
+        l[1].abs() < 4.0
+            && (self
+                .paved
+                .iter()
+                .any(|r| l[0] >= r[0] && l[0] <= r[2] && l[2] >= r[1] && l[2] <= r[3])
+                || self.lanes.iter().any(|w| {
+                    w.pts.windows(2).any(|p| {
+                        let (dx, dz) = (p[1][0] - p[0][0], p[1][1] - p[0][1]);
+                        let l2 = (dx * dx + dz * dz).max(1e-9);
+                        let (qx, qz) = (l[0] - p[0][0], l[2] - p[0][1]);
+                        let t = ((qx * dx + qz * dz) / l2).clamp(0.0, 1.0);
+                        (qx - dx * t).hypot(qz - dz * t) <= w.w * 0.5
+                    })
+                }))
+    }
+}
+
+/// Lay one file of places over another: a place of the same id adds its lists
+/// to the first one's.
+fn lay(raw: &mut serde_json::Value, more: &serde_json::Value) {
+    let (Some(base), Some(add)) = (raw.as_object_mut(), more.as_object()) else {
+        return;
+    };
+    for (id, v) in add {
+        let Some(p) = v.as_object() else { continue };
+        match base.get_mut(id).and_then(|b| b.as_object_mut()) {
+            None => {
+                base.insert(id.clone(), v.clone());
+            }
+            Some(b) => {
+                for (k, x) in p {
+                    match (b.get_mut(k), x) {
+                        (Some(serde_json::Value::Array(old)), serde_json::Value::Array(new)) => {
+                            old.extend(new.iter().cloned());
+                        }
+                        _ => {
+                            b.insert(k.clone(), x.clone());
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// Every place, in the order of their ids.
@@ -203,9 +309,15 @@ pub struct Places {
 }
 
 impl Places {
-    /// The compiled place data.
+    /// The compiled place data, with the walls and the counters of the shops
+    /// and the bodies of the stores' hatches.
     pub fn load() -> Places {
-        Places::parse(PLACES_JSON).expect("data/mvp-places.json parses")
+        let read = |s: &str| serde_json::from_str(s).expect("the place data parses");
+        let mut raw: serde_json::Value = read(PLACES_JSON);
+        lay(&mut raw, &read(REGION_PLACES_JSON));
+        lay(&mut raw, &super::region::shops::places());
+        lay(&mut raw, &super::region::store::bodies());
+        Places::parse(&raw.to_string()).expect("the place data parses")
     }
 
     /// Place data from JSON text.

@@ -31,6 +31,8 @@ export const COL = {
 
 // Smallest text 31, working text 34, big values 40 (logical px).
 export const SIZE = {small: 32, text: 35, big: 40};
+/** The page's place among the pages of its screen (cockpit/screens.mjs sets it). */
+export const PAGING = {index: 0, count: 0};
 const FAMILY = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 const font = (px, weight = 600) => `${weight} ${px}px ${FAMILY}`;
 
@@ -57,7 +59,7 @@ export function fmtTime(s) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-function text(ctx, str, x, y, {size = SIZE.text, color = COL.white, align = 'left', weight = 600, base = 'alphabetic'} = {}) {
+export function text(ctx, str, x, y, {size = SIZE.text, color = COL.white, align = 'left', weight = 600, base = 'alphabetic'} = {}) {
   ctx.font = font(size, weight);
   ctx.fillStyle = color;
   ctx.textAlign = align;
@@ -66,14 +68,14 @@ function text(ctx, str, x, y, {size = SIZE.text, color = COL.white, align = 'lef
 }
 
 /** Shrink a string with an ellipsis until it fits `max` px at the current font. */
-function fit(ctx, str, max) {
+export function fit(ctx, str, max) {
   if (ctx.measureText(str).width <= max) return str;
   let s = str;
   while (s.length > 1 && ctx.measureText(s + '…').width > max) s = s.slice(0, -1);
   return s + '…';
 }
 
-function bar(ctx, x, y, w, h, value, color, {zones = [], marker = null} = {}) {
+export function bar(ctx, x, y, w, h, value, color, {zones = [], marker = null} = {}) {
   ctx.fillStyle = COL.panel;
   ctx.fillRect(x, y, w, h);
   for (const z of zones) {
@@ -101,6 +103,7 @@ function bar(ctx, x, y, w, h, value, color, {zones = [], marker = null} = {}) {
  */
 export function drawPage(ctx, w, h, title, body, {index = 0, count = 1, alert = null, title: override, footLeft = null} = {}) {
   if (override) title = override;
+  if (PAGING.count) ({index, count} = PAGING);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = COL.bg;
@@ -266,7 +269,7 @@ export function drawRoute(ctx, w, h, d = {}) {
     for (const [label, v, active] of phases) {
       const done = clamp01(v) >= 1;
       text(c, label, 16, py + 32, {size: SIZE.small, color: active ? COL.white : COL.dim});
-      bar(c, 112, py + 8, 250, 28, v, done ? COL.green : COL.magenta);
+      bar(c, 124, py + 8, 238, 28, v, done ? COL.green : COL.magenta);
       if (active && label === 'ПРЫЖ' && Number.isFinite(d.eta)) {
         text(c, fmtTime(d.eta), MFD_W - 14, py + 32, {size: SIZE.small, align: 'right'});
       } else {
@@ -274,7 +277,7 @@ export function drawRoute(ctx, w, h, d = {}) {
       }
       py += 40;
     }
-  }, {index: 0, count: 2, alert: d.reason || (d.hail && d.hail.color === 'red'), title: d.hail ? (d.hail.color === 'cyan' ? 'СКАНЕР' : d.hail.color === 'green' ? 'ДИСПЕТЧЕР' : 'СВЯЗЬ') : d.armed ? 'КВАНТ' : undefined,
+  }, {index: 0, count: 2, alert: d.reason || (d.hail && d.hail.color === 'red'), title: d.hail ? (d.hail.color === 'cyan' ? 'СКАНЕР' : d.hail.from?.startsWith('Диспетчер') ? 'ДИСПЕТЧЕР' : 'СВЯЗЬ') : d.armed ? 'КВАНТ' : undefined,
     footLeft: (d.dests ?? []).length > 4 ? `${Math.max(1, (d.dests ?? []).findIndex((x) => x.id === d.selected) + 1)}/${d.dests.length}` : null});
 }
 
@@ -305,8 +308,8 @@ function drawLaserBar(c, l, y) {
 /** A call on the comms (the pirate's hail): who, what, how far. */
 function drawHail(c, h) {
   // cyan: the scanner; green: the dispatcher (berth Д1, 22.12); red: a hostile call.
-  const col = h.color === 'cyan' ? COL.cyan : h.color === 'green' ? COL.green : COL.red;
-  c.fillStyle = h.color === 'cyan' ? 'rgba(79,214,255,0.10)' : h.color === 'green' ? 'rgba(95,224,138,0.12)' : 'rgba(255,75,75,0.12)';
+  const col = COL[h.color] ?? COL.red;
+  c.fillStyle = h.color === 'cyan' ? 'rgba(79,214,255,0.10)' : h.color === 'green' ? 'rgba(95,224,138,0.12)' : h.color === 'amber' ? 'rgba(255,181,61,0.14)' : 'rgba(255,75,75,0.12)';
   c.fillRect(4, 6, MFD_W - 8, 182);
   c.fillStyle = col;
   c.fillRect(4, 6, 6, 182);

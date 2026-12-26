@@ -3,6 +3,7 @@
 // P/PD control. No warps: everything moves through the core and the body.
 import {sub, add, norm, len, dot, qrot, qunrot, clamp, D2R, yawPitchOf, dist} from './math.mjs';
 import {MODE} from './frames.mjs';
+import {detour, leaning} from './detour.mjs';
 
 export function createAutopilot(game) {
   const g = game.g;
@@ -10,14 +11,15 @@ export function createAutopilot(game) {
   const flight = new Float64Array(10);
   flight[7] = 1;
 
-  /** Walk through points [{frame: id|'ship', p: [x, y?, z]}] or [x, z] in the current frame. */
+  /** Walk through points [{frame: id|'ship', p: [x, y?, z]}], {sys: a system point} or [x, z] in the current frame. */
   function walk(points, opts = {}) {
     const pts = points.map((p) => (Array.isArray(p) ? {frame: null, p: p.length === 2 ? [p[0], 0, p[1]] : p} : p));
-    task = {kind: 'walk', pts, i: 0, run: !!opts.run, tol: opts.tol ?? 0.25, t: 0, timeout: opts.timeout ?? 180, done: false, stuck: 0, last: null};
+    task = {kind: 'walk', pts, i: 0, run: !!opts.run, tol: opts.tol ?? 0.25, t: 0, timeout: opts.timeout ?? 180, done: false, stuck: 0, last: null, aside: [], tried: new Map()};
   }
 
   function targetLocal(pt) {
     const f = g.frame;
+    if (pt.sys) return f.toLocal(pt.sys);
     if (!pt.frame || pt.frame === f.id) return pt.p;
     const src = pt.frame === 'ship' ? g.shipFrame : g.frames[pt.frame];
     return f.toLocal(src.toSys(pt.p));
@@ -46,7 +48,8 @@ export function createAutopilot(game) {
   function attitude(fwd, up) {
     const S = game.ship;
     const f = norm(qunrot(S.q, fwd));
-    const pe = Math.atan2(f[1], -f[2]);
+    // The pitch by the height of the aim: a turn to what lies behind is flat, not a loop.
+    const pe = Math.atan2(f[1], Math.hypot(f[0], f[2]));
     const ye = Math.atan2(f[0], -f[2]);
     let re = 0;
     if (up) {
@@ -66,10 +69,13 @@ export function createAutopilot(game) {
   function velocity(vWorld, boost) {
     const S = game.ship;
     const v = qunrot(S.q, vWorld);
-    const fwdMax = boost ? (S.nav ? 1200 : 300) : 220;
-    const other = boost ? 200 : 150;
+    // The core's own limits (they fall near the ground, a pad and a station).
+    const fwdMax = Math.max(1, boost ? (S.limitFwd > 220 ? S.limitFwd : 300) : Math.min(220, S.limitFwd));
+    const other = Math.max(1, S.limitOther);
     flight[0] = clamp(v[0] / other, -1, 1);
     flight[1] = clamp(v[1] / other, -1, 1);
+    // A ship on its pad has the limits of its last flight: it lifts off first.
+    if (S.mode === MODE.landed && v[1] > 0.1) flight[1] = Math.max(flight[1], 0.2);
     flight[2] = clamp(v[2] < 0 ? v[2] / fwdMax : v[2] / other, -1, 1);
     flight[6] = boost ? 1 : 0;
     flight[8] = 0;
@@ -90,12 +96,13 @@ export function createAutopilot(game) {
     const S = game.ship;
     if (task.kind === 'walk') {
       if (g.seated) { task.done = true; return null; }
-      const pt = task.pts[task.i];
-      if (!pt) { task.done = true; return {walk: {}}; }
+      const goal = task.pts[task.i], pt = task.aside[0] ?? goal;
+      if (!goal) { task.done = true; return {walk: {}}; }
       const tl = targetLocal(pt);
       const p = g.body.pos;
       const dx = tl[0] - p[0], dz = tl[2] - p[2];
       const dd = Math.hypot(dx, dz);
+      if (dd < task.tol && task.aside.length) { task.aside.shift(); return {walk: {fwd: 0}}; }
       if (dd < task.tol) {
         task.i++;
         if (task.i >= task.pts.length) { task.done = true; return {walk: {}}; }
@@ -112,7 +119,12 @@ export function createAutopilot(game) {
       // Stuck detection.
       if (task.last && Math.hypot(p[0] - task.last[0], p[2] - task.last[2]) < 0.002 * (task.run ? 2 : 1)) task.stuck += dt; else task.stuck = 0;
       task.last = p.slice();
-      if (task.stuck > 4) { task.done = true; task.failed = `stuck at ${p.map((x) => x.toFixed(2))} in ${g.frame.id}`; return {walk: {}}; }
+      if (g.waits) task.stuck = 0; // a chamber takes its time (region/locks.mjs)
+      if (task.stuck > 0.6) { // a vehicle on the way: round it
+        const way = detour(g.frame, p, targetLocal(goal), task.tried);
+        if (way) { task.aside = way.map(([x, z]) => ({frame: g.frame.id, p: [x, p[1], z]})); task.stuck = 0; }
+      }
+      if (task.stuck > 4) { task.done = true; task.failed = `stuck at ${p.map((x) => x.toFixed(2))} in ${g.frame.id} by ${leaning(g.frame, p)}, to ${tl.map((x) => x.toFixed(1))}`; return {walk: {}}; }
       return {walk: {fwd: Math.abs(err) < 0.6 ? Math.min(1, dd / 0.4 + 0.2) : 0, run: task.run && dd > 2}};
     }
     if (!g.seated) return null;
@@ -134,7 +146,8 @@ export function createAutopilot(game) {
       // Forward flight only once the nose is roughly on the line (SC: you fly where you look).
       const boost = !!o.boost && err < 10 * D2R;
       velocity(err < 25 * D2R || d < 400 || o.strafe ? v : v.map((x) => x * 0.15), boost);
-      if (d < (o.tol ?? 20) && S.speed < (o.stopSpeed ?? 5)) task.done = true;
+      // There, and turned the way that was asked: the next leg may lead through a gate.
+      if (d < (o.tol ?? 20) && S.speed < (o.stopSpeed ?? 5) && (!Array.isArray(o.face) || err < 10 * D2R)) task.done = true;
       return {flight};
     }
     if (task.kind === 'land') {

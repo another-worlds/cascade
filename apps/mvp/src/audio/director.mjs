@@ -121,18 +121,20 @@ export function createDirector({game, work, view, home, tram, hints, devices, pl
     const anim = g.anim?.kind ?? null;
     const inShip = f === g.shipFrame || seated || anim === 'sit' || anim === 'stand';
     const landedAt = S.mode === MODE.landed && S.landedPlace >= 0 ? g.order?.[S.landedPlace] : null;
-    const place = f.kind !== 'ship' ? f.place ?? f.id : landedAt;
-    const eyeL = f.kind !== 'ship' ? game.eyeLocal() : null;
+    // A wagon of the line (tram.mjs) is a frame of its own that knows its place.
+    const place = f.kind === 'place' ? f.id : f === g.shipFrame ? landedAt : f.place ?? null;
+    const eyeL = f.kind === 'place' || f.place ? game.eyeLocal() : null;
     const inCar = !!home?.inCar?.();
     let room = eyeL ? roomAt(f.id, eyeL) : null;
     if (inCar) room = 'lift';
-    if (f.kind === 'car') room = 'car'; // a wagon of the line (tram.mjs)
+    if (f.id === 'tram') room = 'car';
     st.place = place; st.room = inShip ? (seated ? 'cockpit' : 'ship') : room;
 
     // ---- the place's reverb
     let verb = [0, 0];
     if (inShip) verb = seated ? [0.04, 0] : [0.12, 0];
     else if (place && VERB[place]) verb = VERB[place][room] ?? VERB[place]._;
+    else if (place) verb = W?.region?.air?.verb(place, room) ?? verb;
     st.verb = verb;
     if (eng) {
       const key = verb.join(',');
@@ -331,7 +333,7 @@ export function createDirector({game, work, view, home, tram, hints, devices, pl
       const dx = B.pos[0] - st.foot[0], dz = B.pos[2] - st.foot[2];
       const h = Math.hypot(dx, dz);
       st.foot = B.pos.slice();
-      const surface = inShip || inCar ? 'metal' : (SURFACE[place]?.[room] ?? SURFACE[place]?._ ?? 'metal');
+      const surface = inShip || inCar ? 'metal' : (W?.region?.surface?.(place, B.pos) ?? SURFACE[place]?.[room] ?? SURFACE[place]?._ ?? 'metal');
       st.surface = surface;
       const speed = dt > 0 ? h / dt : 0;
       if (B.grounded && h < 2 && speed > 0.4) {
@@ -379,8 +381,9 @@ export function createDirector({game, work, view, home, tram, hints, devices, pl
       if (gain > 1e-4) T.engine = {gain, thr: clamp(thr, 0, 1), pitch: 0.85 + 0.25 * clamp(thr, 0, 1) + 0.7 * sp, lp, pos: toEar(engP), d: +engD.toFixed(1)};
       const vt = view.ship.state.vtol ?? 0;
       if (flying && !travel && vt > 0.02 && S.altitude < 20_000) T.vtol = {gain: pk * vt * 0.14 * clamp(1.4 - S.altitude / 5000, 0, 1) * (inShip ? 1 : fall(engD, 8, 400)), k: vt};
-      const rcsIn = flying && !travel ? clamp(0.6 * (Math.abs(fl[3]) + Math.abs(fl[4]) + 0.6 * Math.abs(fl[5])) + 0.5 * Math.abs(fl[0]), 0, 1) : 0;
-      if (rcsIn > 0.02) T.rcs = {gain: pk * rcsIn * 0.05};
+      const rcsIn = flying && !travel ? clamp(0.6 * (Math.abs(fl[3]) + Math.abs(fl[4]) + 0.6 * Math.abs(fl[5])) + 0.5 * (Math.abs(fl[0]) + 0.6 * Math.abs(fl[1])), 0, 1) : 0;
+      // The jet stands on the side the ship is pushed from.
+      if (rcsIn > 0.02) T.rcs = {gain: pk * rcsIn * 0.05, pos: [-fl[0] - 0.6 * fl[4], -fl[1], 0.6]};
       if (rcsIn > 0.25 && st.rcsIn <= 0.25 && g.t - st.lastPuff > 0.2) { st.lastPuff = g.t; fire('puff', {gain: 0.35 * pk, pos: [rcsIn > 0 && fl[4] < 0 ? 1 : -1, 0, 0.5]}); }
       st.rcsIn = rcsIn;
     }
@@ -555,6 +558,9 @@ export function createDirector({game, work, view, home, tram, hints, devices, pl
     }
     st.termLevel = near < 6 ? (1 - near / 6) ** 1.5 : 0;
     if (st.termLevel > 0) T.term = {gain: 0.05 * st.termLevel, pos: toEar(f.toSys(np)), d: +near.toFixed(2)};
+
+    // ---- the moon's district: its parts set their own voices (GAMEPLAY.md)
+    W?.region?.voices?.(T, {eye, toEar, fall, doppler, dt, fire, inShip, eng: !!eng});
 
     // ---- apply
     if (eng) {

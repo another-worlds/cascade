@@ -1,0 +1,94 @@
+{
+  "about": "The people of the places (ADR 0095): how much they bear, how long they lie, what they have on them. A set of belongings goes by the role of a person (roles: a part of the word) or, for somebody of a crowd, by the figure that is drawn. An entry of a set: k the kind of the thing, p how likely, n how many (m: at most), with: what else is known of it. Decided by the agent, nobody has checked the numbers in play.",
+  "numbers": {
+    "hp": 60,
+    "guard_hp": 110,
+    "head": 2.6, "head_least": 62,
+    "hurt_s": 90,
+    "fear_s": 45,
+    "body_s": 180,
+    "far": 60,
+    "most": 14,
+    "next_s": 260,
+    "car_from": 2.6,
+    "car_k": 13
+  },
+  "sets": {
+    "office": [
+      {"k": "jacket"}, {"k": "keycard", "p": 0.55, "with": {"name": "Служебный пропуск"}}, {"k": "can", "p": 0.5, "with": {"ml": 330}},
+      {"k": "ration", "p": 0.3}, {"k": "medpen", "p": 0.2}
+    ],
+    "hand": [
+      {"k": "overalls"}, {"k": "gloves", "p": 0.9}, {"k": "bottle", "p": 0.6}, {"k": "wrench", "p": 0.35}, {"k": "ration", "p": 0.4}
+    ],
+    "fitter": [
+      {"k": "overalls"}, {"k": "gloves", "p": 0.75}, {"k": "tester", "p": 0.5}, {"k": "wrench", "p": 0.6}, {"k": "part", "p": 0.35},
+      {"k": "multitool", "p": 0.15}, {"k": "can", "p": 0.4, "with": {"ml": 330}}
+    ],
+    "miner": [
+      {"k": "overalls"}, {"k": "helmet"}, {"k": "gloves", "p": 0.9}, {"k": "air", "p": 0.5, "with": {"charge": 60}}, {"k": "canteen", "p": 0.6, "with": {"ml": 700}},
+      {"k": "chunk", "p": 0.45, "with": {"good": "ore_fe", "quality": 520}}, {"k": "drill", "p": 0.15}
+    ],
+    "cook": [
+      {"k": "jacket", "with": {"name": "Куртка повара"}}, {"k": "ration", "n": 1, "m": 3}, {"k": "can", "p": 0.7, "with": {"ml": 330}}, {"k": "gloves", "p": 0.4}
+    ],
+    "farmer": [
+      {"k": "overalls"}, {"k": "gloves", "p": 0.8}, {"k": "ration", "p": 0.7}, {"k": "bottle", "p": 0.7}
+    ],
+    "trader": [
+      {"k": "jacket"}, {"k": "keycard", "p": 0.4, "with": {"name": "Служебный пропуск"}}, {"k": "medpen", "p": 0.4}, {"k": "battery", "p": 0.35},
+      {"k": "can", "p": 0.5, "with": {"ml": 330}}
+    ],
+    "gunsmith": [
+      {"k": "jacket"}, {"k": "gloves", "p": 0.5}, {"k": "battery", "n": 1, "m": 2}, {"k": "tester", "p": 0.6}, {"k": "multitool", "p": 0.4},
+      {"k": "medpen", "p": 0.4}, {"k": "can", "p": 0.4, "with": {"ml": 330}}
+    ],
+    "guest": [
+      {"k": "jacket"}, {"k": "bottle", "p": 0.5}, {"k": "ration", "p": 0.35}, {"k": "medpen", "p": 0.15}, {"k": "gloves", "p": 0.2}
+    ],
+    "guard": [
+      {"k": "vest"}, {"k": "helmet", "p": 0.6}, {"k": "pistol"}, {"k": "battery", "n": 1, "m": 2}, {"k": "medpen", "p": 0.8},
+      {"k": "keycard", "p": 0.6, "with": {"name": "Пропуск охраны"}}, {"k": "stun", "p": 0.25}
+    ],
+    "warder": [
+      {"k": "vest"}, {"k": "helmet"}, {"k": "pistol"}, {"k": "battery", "n": 1, "m": 2}, {"k": "medpen", "p": 0.8},
+      {"k": "keycard", "with": {"name": "Пропуск караула «Тишины»", "module": {"place": "prison"}}}, {"k": "stun", "p": 0.3}
+    ],
+    "soldier": [
+      {"k": "vest"}, {"k": "helmet"}, {"k": "gloves", "p": 0.7}, {"k": "battery", "n": 1, "m": 3}, {"k": "medpen", "p": 0.8}, {"k": "ration", "p": 0.6},
+      {"k": "smoke", "p": 0.3}, {"k": "stun", "p": 0.3}
+    ],
+    "raider": [
+      {"k": "jacket", "with": {"name": "Куртка «Ржавых»"}}, {"k": "vest", "p": 0.45}, {"k": "battery", "n": 1, "m": 2}, {"k": "medpen", "p": 0.45},
+      {"k": "can", "p": 0.5, "with": {"ml": 330}}, {"k": "frag", "p": 0.22}, {"k": "smoke", "p": 0.22}, {"k": "chip", "p": 0.05}
+    ],
+    "convict": [
+      {"k": "overalls", "with": {"name": "Роба каторжника"}}, {"k": "cup", "p": 0.5}, {"k": "ration", "p": 0.3}, {"k": "gloves", "p": 0.4}
+    ]
+  },
+  "roles": [
+    {"is": ["охран", "караул", "дозор", "оружейник"], "set": "guard"},
+    {"is": ["боец", "капрал", "сержант"], "set": "soldier"},
+    {"is": ["продавец оружия"], "set": "gunsmith"},
+    {"is": ["каторжн", "заключ"], "set": "convict"},
+    {"is": ["барыга", "хакер", "стрелок", "связн"], "set": "raider"},
+    {"is": ["повар", "кашевар"], "set": "cook"},
+    {"is": ["торгов", "скупщик", "лавочник", "ларёчник", "снабжен", "бармен"], "set": "trader"},
+    {"is": ["агроном", "садов", "рассад", "фасов", "общин", "поселен"], "set": "farmer"},
+    {"is": ["старатель", "проходчик", "ледоруб", "артел", "шахт"], "set": "miner"},
+    {"is": ["слесар", "механик", "мастер", "техник", "сталевар", "горнов", "разлив", "формов", "штамп", "сборщи", "токар", "оператор", "крановщик", "гараж", "продавец модулей"], "set": "fitter"},
+    {"is": ["грузч", "водител", "кладовщик", "сортиров", "курьер", "погрузк", "заправщ", "приёмщик", "двора"], "set": "hand"},
+    {"is": ["нарядч", "диспетчер", "учётчик", "дежурн", "начальник", "смотрител"], "set": "office"}
+  ],
+  "figures": {
+    "docker": {"role": "грузчик", "set": "hand"},
+    "mechanic": {"role": "механик", "set": "fitter"},
+    "clerk": {"role": "служащий", "set": "office"},
+    "traveller": {"role": "пассажир", "set": "guest"},
+    "coat": {"role": "прохожий", "set": "guest"},
+    "stoker": {"role": "рабочий", "set": "hand"},
+    "woman": {"role": "прохожая", "set": "guest"}
+  },
+  "first": ["Лина", "Марк", "Ян", "Ида", "Олег", "Сона", "Тим", "Вера", "Данила", "Рут", "Эмиль", "Кай", "Зоя", "Амир", "Нора", "Юрген", "Мила", "Пак", "Роза", "Стефан", "Ива", "Лукас", "Аня", "Ким", "Фаина", "Отто"],
+  "last": ["Вейс", "Лехт", "Ча", "Бруно", "Оуэн", "Хан", "Рид", "Моро", "Дюваль", "Ито", "Сато", "Нильс", "Фукс", "Ортега", "Коваль", "Берг", "Сантос", "Вальд", "Мацуда", "Грин", "Штерн", "Лоренц", "Абара", "Климт", "Салас", "Вуд"]
+}

@@ -53,11 +53,19 @@ function check(id) {
   const ok = (cond, why) => { if (!cond) fails.push(why); };
   ok(st.money_sum === 0, `money sum ${st.money_sum}`);
   ok(g.warps === st.warps, `page warps ${g.warps} ≠ core ${st.warps}`);
-  ok(g.frame.id === last.frame, `frame ${g.frame.id}, want ${last.frame}`);
+  // Two places may share a floor (the inn over the town's shaft): the spot in the world decides, not the name of the frame.
+  const spot = last.seated || !last.pos ? null : g.frames[last.frame]?.toSys(last.pos);
+  const ride = M.region?.vehicles?.riding ?? null;
+  if (!ride) ok(g.frame.id === last.frame || (spot && dist(g.frame.toSys(g.body.pos), spot) < 3), `frame ${g.frame.id}, want ${last.frame}`);
   ok(g.seated === !!last.seated, `seated ${g.seated}`);
   const out = {frame: g.frame.id, seated: g.seated, warps: st.warps, mode: S.mode};
-  if (!last.seated) {
-    const d = dist(g.body.pos, last.pos);
+  if (ride) {
+    // In a vehicle the body goes with its seat: it must sit in it, wherever the road has led by now.
+    out.ride = {car: ride.id, seat: ride.seat, v: +(ride.car.v ?? 0).toFixed(1)};
+    ok(g.pose?.kind === 'ride', `in ${ride.id}, but not on a seat`);
+    ok(dist(G.eyeWorld(), ride.car.pos) < 7, `the eyes are ${dist(G.eyeWorld(), ride.car.pos).toFixed(1)} m from ${ride.id}`);
+  } else if (!last.seated) {
+    const d = g.frame.id === last.frame || !spot ? dist(g.body.pos, last.pos) : dist(g.frame.toSys(g.body.pos), spot);
     out.body = g.body.pos.map((x) => +x.toFixed(2));
     out.moved = +d.toFixed(2);
     ok(d < 3, `the body is ${d.toFixed(2)} m from its spot`);
@@ -177,6 +185,21 @@ try {
   const list = await page.evaluate(() => __mvp.debug.list());
   console.log(`${list.length} entries`);
   report.count = list.length;
+  // Every start that the player's list names is there (README.md, the tables with «Точка»).
+  const known = new Set(list.map((e) => e.id)), lost = [];
+  let col = -1, named = 0;
+  for (const l of (await readFile(new URL('../README.md', import.meta.url), 'utf8')).split(/\r?\n/)) {
+    const cells = l.startsWith('|') ? l.split('|').slice(1, -1).map((x) => x.trim()) : null;
+    if (!cells) { col = -1; continue; }
+    if (cells.includes('Точка')) { col = cells.indexOf('Точка'); continue; }
+    if (col >= 0) for (const [, id] of (cells[col] ?? '').matchAll(/`([\w-]+)`/g)) { named++; if (!known.has(id)) lost.push(id); }
+  }
+  console.log(`${lost.length ? 'FAIL' : 'ok  '} ${named} starts are named in README.md${lost.length ? `, these are not there: ${lost}` : ''}`);
+  if (lost.length || !named) { failed++; report.errors.push({lost, named}); }
+  // A group of the menu may name starts of the others («Новое»): each is there.
+  const refs = (await page.evaluate(() => __mvp.debug.groups())).flatMap((x) => x.refs ?? []), gone = refs.filter((id) => !known.has(id));
+  console.log(`${gone.length ? 'FAIL' : 'ok  '} ${refs.length} starts stand in the first group too${gone.length ? `, these are not there: ${gone}` : ''}`);
+  if (gone.length) { failed++; report.errors.push({gone}); }
   // The menu itself, on the stages group.
   if (SHOTS) {
     await page.evaluate(() => { __mvp.menu(true); for (let i = 0; i < 5; i++) __mvp.debug.key('ArrowRight'); __mvp.debug.key('ArrowDown'); __mvp.settle(2); });

@@ -288,9 +288,7 @@ export function bakedLight(text, sun, code, shine = '1.3') {
     .replace('#include <lights_fragment_begin>', begin
       .replace(spot, `reflectedLight.directDiffuse = vec3(0.0);\n${spot}`)
       .replace(/(#if \( NUM_SPOT_LIGHTS > 0 \) && defined\( RE_Direct \)[\s\S]*?RE_Direct\( directLight[^;]*;)/, (q) => `${q}
-		#if UNROLLED_LOOP_INDEX < ${CONES}
-		reflectedLight.directDiffuse = vec3(0.0);
-		#endif
+		if ( i < ${CONES} ) reflectedLight.directDiffuse = vec3(0.0); // lamps are a loop: game/lamp-loop.mjs
 `)
       .replace(dir, `vec3 kDiff = reflectedLight.directDiffuse, kSpec = reflectedLight.directSpecular;\n${dir}`)
       .replace(rect, `reflectedLight.directDiffuse = mix(kDiff, reflectedLight.directDiffuse, ${sun});\nreflectedLight.directSpecular = mix(kSpec, reflectedLight.directSpecular, ${sun});\n${rect}`))
@@ -304,6 +302,9 @@ ${code}
     radiance *= mix(vec3(lum), lm, 0.6) * (${shine});
   }`);
 }
+
+/** Boxes of a kit's metres that are left out of the picture, [min, max]: the gap in the gallery's net where the inn's bridge starts (mine.json has the same gap for the bodies; region/looks/hostel.mjs frames it). */
+const HOLES = {mine: [[-12.95, 0.012, 349.7], [-11.05, 3.79, 350.8]]};
 
 /** @param turned the parts are drawn many times, turned: the eyes are found for each of them in the shader, not by the page. */
 function kitMaterial(name, turned = false, {rooms = 1, sun = 1, shine = 1e3} = {}) {
@@ -363,7 +364,8 @@ vec3 kitRoom(vec3 p, vec3 d, vec3 n) {
   return tint * shade * mix(1.0, 0.55, h.z);
 }
 uniform vec3 uKitCol[${N.length}]; uniform vec3 uKitPar[${N.length}];`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
+      .replace('#include <color_fragment>', `#include <color_fragment>${HOLES[name] ? `
+  if (all(greaterThan(vKp, vec3(${HOLES[name][0].map((v) => v.toFixed(3)).join(', ')}))) && all(lessThan(vKp, vec3(${HOLES[name][1].map((v) => v.toFixed(3)).join(', ')})))) discard;` : ''}
   int mk = int(vKm + 0.5);
   vec3 kn = abs(normalize(cross(dFdx(vKp), dFdy(vKp))));
   vec2 kq = kn.y > 0.6 ? vKp.xz : kn.x > kn.z ? vKp.zy : vKp.xy;

@@ -120,19 +120,30 @@ export function createShadows({renderer, scene, sun, SUN}) {
 
   // The light's plane: the axes three's lookAt gives a shadow camera (up = y).
   const Z = SUN;
-  const xl = Math.hypot(Z[2], Z[0]);
-  const X = [Z[2] / xl, 0, -Z[0] / xl];
-  const Y = [Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0]];
+  const X = [0, 0, 0], Y = [0, 0, 0], was = [0, 0, 0];
+  // Whole texels are counted from here. While the sun stands: from the middle of the system, as ever. When it goes round,
+  // from a point near the eyes: far away a hair of a turn would move every edge anew each time.
+  let O = [0, 0, 0], turns = false;
+  /** The sun goes round (day.mjs): the axes follow it. */
+  function axes() {
+    if (Z[0] === was[0] && Z[1] === was[1] && Z[2] === was[2]) return;
+    turns = was.some((v) => v !== 0);
+    const xl = Math.hypot(Z[2], Z[0]);
+    X[0] = Z[2] / xl; X[1] = 0; X[2] = -Z[0] / xl;
+    Y[0] = Z[1] * X[2] - Z[2] * X[1]; Y[1] = Z[2] * X[0] - Z[0] * X[2]; Y[2] = Z[0] * X[1] - Z[1] * X[0];
+    was[0] = Z[0]; was[1] = Z[1]; was[2] = Z[2];
+  }
+  axes();
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-  let on = true, farHalf = 0, at = null, atT = -1e9;
+  let on = true, farHalf = 0, at = null, atT = -1e9, last = null;
   const M0 = new THREE.Matrix4(), T = new THREE.Matrix4();
   let redraw = false;
 
   /** Point a cascade at the eyes, moved to whole texels so edges do not crawl. */
   function aim(l, cam, half, size) {
     const tx = 2 * half / size;
-    const a = dot(cam, X), b = dot(cam, Y);
+    const c = turns ? [cam[0] - O[0], cam[1] - O[1], cam[2] - O[2]] : cam, a = dot(c, X), b = dot(c, Y);
     const da = Math.round(a / tx) * tx - a, db = Math.round(b / tx) * tx - b;
     const o = [X[0] * da + Y[0] * db, X[1] * da + Y[1] * db, X[2] * da + Y[2] * db];
     l.target.position.set(o[0], o[1], o[2]);
@@ -143,6 +154,9 @@ export function createShadows({renderer, scene, sun, SUN}) {
   /** Each frame before the draw: `cam` the eyes (system frame, f64), `height` above the ground, m. */
   function update(cam, height, t) {
     if (!on) return;
+    last = [cam.slice(), height, t];
+    axes();
+    if (turns && Math.hypot(cam[0] - O[0], cam[1] - O[1], cam[2] - O[2]) > 120) O = cam.slice();
     aim(near, cam, NEAR_HALF, NEAR_SIZE);
     // The far box in steps, so the map keeps its texels while the eyes climb slowly.
     const want = height < 200 ? 600 : height < 1200 ? 1500 : height < 20_000 ? 4000 : 600;
@@ -171,6 +185,8 @@ export function createShadows({renderer, scene, sun, SUN}) {
       sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
     }
   }
+  /** Draw both maps anew in this frame: they were left alone for a while (region/seen.mjs). */
+  function renew() { if (!last) return; at = null; update(...last); }
   /** After the draw: the maps exist now, and a redrawn far map has its matrix. */
   function after() {
     if (!on) return;
@@ -202,5 +218,5 @@ export function createShadows({renderer, scene, sun, SUN}) {
     if (!on) { shadowUniforms.uShOn.value = 0; shadowUniforms.uShNear.value = shadowUniforms.uShFar.value = NO_MAP; }
     scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
   }
-  return {near, update, after, apply, set, get on() { return on; }};
+  return {near, update, renew, after, apply, set, get on() { return on; }};
 }
