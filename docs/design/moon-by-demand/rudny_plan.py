@@ -2,42 +2,68 @@
 
     python rudny_plan.py
 
-x east, y up, z south (the game's axes; the drawings use x, -z, y). `fixed` does not change any more; the rest is a proposal.
+x east, y up, z south (the game's axes; the drawings use x, -z, y). `fixed` does not change any more; `way_in`, `top` and `streets` are proposals.
 """
 import json
 import os
 
 import town_data as D
+import town_top as U
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 r = lambda v: round(v, 2)
+NAMES = {'A': 'А', 'B': 'Б', 'C': 'В'}
 
 
-def tube_of_cave(step=10):
+def sections(step=10):
     n = int((D.X1 - D.X0) / step)
     return [{'x': r(x), 'half_width': r(D.WIDE * D.girth(x) / 2), 'floor': r(D.low(x)), 'roof': r(D.top(x))} for x in (D.X0 + i * step for i in range(n + 1))]
 
 
 def fixed():
     return {
-        'cave': {'x': [D.X0, D.X1], 'z': -D.YC, 'wide': D.WIDE, 'high': D.HIGH, 'floor': r(D.FLOOR), 'crown': r(D.CROWN), 'sections': tube_of_cave()},
-        'shaft': {'x': D.SHAFT[0], 'z': -D.SHAFT[1], 'round': 5.8, 'stops': list(D.STOPS), 'first_stop': 'the hall of the cage, street B'},
-        'streets': {k: v for k, v in D.TIERS.items()},
-        'between_streets': 7.0,
+        'cave': {'x': [D.X0, D.X1], 'z': -D.YC, 'wide': D.WIDE, 'high': D.HIGH, 'floor': r(D.FLOOR), 'crown': r(D.CROWN), 'sections': sections()},
+        'shaft': {'x': D.SHAFT[0], 'z': -D.SHAFT[1], 'round': 5.8, 'stops': list(D.STOPS), 'first_stop': 'the hall of the cage, street Б'},
+        'streets': {NAMES[k]: v for k, v in D.TIERS.items()},
         'hole': {'x': D.HOLE[0], 'z': -D.HOLE[1], 'radius': D.HOLE[2]},
         'yard': 'walls, docks, headframe, module, tanks and the road stay by mvp-places.json and mvp-region-places.json',
     }
 
 
-def plan():
-    return {'name': 'Рудный-7', 'axes': 'x east, y up, z south, metres of the game', 'fixed': fixed()}
+def capsules(x0, x1):
+    """A house is a row of capsules: how many and where each begins (the same sum as in town_kit.py)."""
+    n = max(1, round((x1 - x0) / 7.4))
+    c = (x1 - x0 - .34 * (n - 1)) / n
+    return [[r(x0 + i * (c + .34)), r(x0 + i * (c + .34) + c)] for i in range(n)]
+
+
+def streets():
+    out = []
+    rows = [(k, st, x0, x1, z, 'north', h, nm) for k, st, x0, x1, z, row, h, nm, *_ in D.ROOMS if row == 'b'] + [(k, st, x0, x1, z, 'south', h, nm) for k, st, x0, x1, z, h, nm in D.SOUTH]
+    for k, st, x0, x1, z, side, h, nm in rows:
+        if z == 'F':
+            y, a, b, on = D.low((x0 + x1) / 2) + .6, 6.0, 14.0, 'floor'
+        else:
+            y, a, b, on = D.TIERS.get(z, z) if isinstance(z, str) else z, 6.0, 12.0, NAMES.get(z, 'the scales') if isinstance(z, str) else 'the scales'
+        zz = sorted((-(D.YC + a), -(D.YC + b))) if side == 'north' else sorted((-(D.YC - a), -(D.YC - b)))
+        door = -(D.YC + a) if side == 'north' else -(D.YC - a)
+        q = {'id': k, 'name': nm, 'stage': st, 'street': on, 'side': side, 'min': [x0, r(y), r(zz[0])], 'max': [x1, r(y + h), r(zz[1])], 'front_z': r(door)}
+        if on != 'floor' and st > 1:
+            q['capsules'] = capsules(x0, x1)
+        if on != 'floor':
+            q['deck_z'] = sorted((r(door), r(door + (1.95 if side == 'north' else -1.95))))
+        out.append(q)
+    return {'houses': out, 'bridges': [{'x': [a, b], 'y': z, 'z': [r(-(D.YC + 4.15)), r(-(D.YC + q))]} for a, b, z, q in ((-27, 1.4, D.TIERS['B'], 2.6), (14.6, 69, D.TIERS['B'], 2.6), (-16, 60, D.TIERS['A'], 3.4), (-12, 69, D.TIERS['C'], 3.4), (60, 74.2, U.LAND, 3.4), (83, 92, U.LAND, 3.4))],
+            'crossings': [{'x': x, 'y': D.TIERS[k], 'z': [r(-(D.YC + 3.4)), r(-(D.YC - 4.1))], 'wide': 2.0, 'high': 2.7} for x, k in ((36, 'A'), (24, 'C'), (-10, 'B'))],
+            'stairs': [{'x': x, 'from': a, 'to': b, 'z': [r(-(D.YC + 3.2)), r(-(D.YC + 2.0))]} for x, a, b in ((27.5, -30.6, -23.6), (53, -37.6, -30.6), (-4.5, -30.6, -23.6), (15.5, -37.6, -30.6))],
+            'ribs_x': [-40, -28, -16, -3.6, 19.5, 31.5, 43.5, 59.3, 63.8], 'light_keel': {'y': -19.4, 'z': -D.YC, 'x': [[-34, 2.4], [13.6, 62]]}}
 
 
 if __name__ == '__main__':
-    try:
-        import town_top as U
-        more = U.plan()
-    except ImportError:
-        more = {}
+    p = {'name': 'Рудный-7', 'axes': 'x east, y up, z south, metres of the game', 'about': 'A proposal of the art session. What it looks like and why: rudny-look.md. Made by rudny_plan.py.', 'fixed': fixed(), **U.plan(), 'streets': streets()}
     with open(os.path.join(HERE, 'rudny-plan.json'), 'w', encoding='utf8', newline='\n') as f:
-        json.dump({**plan(), **more}, f, ensure_ascii=False, indent=1)
+        json.dump(p, f, ensure_ascii=False, indent=1)
+    lift = p['way_in']['lift']
+    hit = [h['name'] for h in p['streets']['houses'] if h['min'][0] < lift['x'] + lift['radius'] and h['max'][0] > lift['x'] - lift['radius'] and h['street'] != 'floor'
+           and min(abs(q - lift['z']) for q in h.get('deck_z', [99])) < lift['radius'] and h['max'][1] > lift['stop']]
+    print('домов', len(p['streets']['houses']), 'частей наверху', len(p['top']['parts']), '| Диск задевает:', hit or 'ничего')

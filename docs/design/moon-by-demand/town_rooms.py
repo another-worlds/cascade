@@ -77,7 +77,8 @@ def homes(x0, x1, y0, y1, z, h):
     for i in range(n):
         a = x0 + w * i / n
         if i:
-            slab(CLOTHS[i % 4], a - .04, a + .04, y0 + .3, y1, z, z + h - .3, E4, .02)
+            slab('lining', a - .04, a + .04, y0 + 1.6, y1 - .3, z, z + h - .5, E4, .02)
+            slab(CLOTHS[i % 4], a - .02, a + .02, y0 + .7, y0 + 1.5, z + .1, z + h - .9, E4, .01)
         bunk(a + 1.25, y1 - .6, z, 2)
         box(R.choice(('rust', 'white', 'ochre')), (.7, .6, .9), move(a + .6, y0 + 1.9, z + .45), .05)
         if i % 2:

@@ -21,7 +21,10 @@ Both trains are shown in the new quality ([form.md](../form.md#качество-
 | [arms-rack.jpg](arms-rack.jpg) | the armoury of «Кордон»: Brok waits until the barrel of number 07 is cold, by [arms_rack.py](../arms_rack.py) |
 | [arms-right.jpg](arms-right.jpg), [arms-left.jpg](arms-left.jpg), [arms-apart.jpg](arms-apart.jpg), [arms-eye.jpg](arms-eye.jpg) | the rifle «Попутчик» from both sides, taken apart, through its sight, by [arms.py](../arms.py) |
 | [series-1-unit.jpg](series-1-unit.jpg), [series-2-oboz.jpg](series-2-oboz.jpg), [series-4-base.jpg](series-4-base.jpg), [series-5-link.jpg](series-5-link.jpg) | the series: the box, the train, the base, the station, by [series.py](../series.py); the third sheet is the town |
-| [town-hall.jpg](town-hall.jpg) | the town «Подвес» under the mine «Рудный-7», from the platform at the scales, by [town.py](../town.py) |
+| [town-hall.jpg](town-hall.jpg) | the town «Подвес» under the mine «Рудный-7», from the platform at the scales, by [town.py](../town.py) and [town_kit.py](../town_kit.py) |
+| [town-hall-first.jpg](town-hall-first.jpg), [town-hall-pair.jpg](town-hall-pair.jpg) | the same picture as it was before Alex's words of 26 December, 03:38; both side by side |
+| [rudny-top.jpg](rudny-top.jpg), [rudny-top-stages.jpg](rudny-top-stages.jpg) | the way in, the lift «Диск», from the lane; the yard grown to the edge of its crater, by stages: [rudny_top.py](../rudny_top.py) |
+| [rudny-shapes.jpg](rudny-shapes.jpg) | the outlines of a house of the town before and after, and of the lift |
 | [town-bar.jpg](town-bar.jpg) | the bar «Дно» inside a tank of the first boat, the evening before the pay, by [town_bar.py](../town_bar.py) |
 | [town-cut.jpg](town-cut.jpg), [town-grow.jpg](town-grow.jpg) | the cave of the town cut open and coloured by its five stages; the same stage by stage |
 | [town-cast.jpg](town-cast.jpg) | everything that is empty under the ground as one solid: the town, the shaft and nine caves |

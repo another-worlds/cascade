@@ -31,7 +31,7 @@ GROW = int(VIEW[4]) if VIEW.startswith('grow') else 5
 CUT = VIEW in ('cut', 'air') or VIEW.startswith('grow')
 R = random.Random(11)
 YC, man = D.YC, TR.man
-K.SURF.update({'basalt': ('#57534f' if not HALL else '#5d5b59', .88, 0, 0, 0), 'soil': ('#98948c', .97, 0, 0, 0), 'rockcut': ('#6d6863', .95, 0, 0, 0), 'grate': ('#3b4146', .6, .4, 0, 0),
+K.SURF.update({'lining': ('#b7b1a4', .7, 0, 0, 0), 'basalt': ('#57534f' if not HALL else '#5d5b59', .88, 0, 0, 0), 'soil': ('#98948c', .97, 0, 0, 0), 'rockcut': ('#6d6863', .95, 0, 0, 0), 'grate': ('#3b4146', .6, .4, 0, 0),
                'cloth_a': ('#a8452c', .92, 0, 0, 0), 'cloth_b': ('#c79a4a', .92, 0, 0, 0), 'cloth_c': ('#3f6b74', .92, 0, 0, 0), 'cloth_d': ('#b9b2a0', .92, 0, 0, 0), 'timber': ('#8a6a45' if not HALL else '#6f5d49', .7, 0, 0, 0), 'frost': ('#dfe6ea', .55, 0, 0, 0)})
 K.CLOTH.update({'cloth_a', 'cloth_b', 'cloth_c', 'cloth_d'})
 K.GLOW['garden_light'] = ('#ffd9f0', 7)
@@ -572,6 +572,9 @@ def ground_():
             slab('metal', x - .3, x + .3, YC + (.2 if CUT else -3), YC + 5, D.low(x) + .4, D.low(x) + 2.4, E4, .08)
 
 
+OLD_LOOK = '--old' in _arg             # the look of 26 December, 02:47, kept to compare
+
+
 def rooms(open_=True):
     for key, st, x0, x1, z, row, h, *_ in D.ROOMS:
         if have(st) and row != 'm' and not (key == 'bar' and VIEW == 'bar'):
@@ -580,10 +583,14 @@ def rooms(open_=True):
 
 def front_row():
     """The south side of the street."""
-    for key, st, x0, x1, z, h, _ in D.SOUTH:
+    rows = [lambda q=q: house(q[0], q[1], q[2], q[3], q[4], 'f', q[5], False) for q in D.SOUTH]
+    if not OLD_LOOK:
+        rows += [lambda q=q: mains(q[0], q[1], YC - 12, q[2], 3.5) for q in ((-30.4, 66.4, TA), (-16.4, 48.4, TB), (-32.4, 52.4, TC))]
+    for build in rows:
+        was = set(bpy.data.objects)
         n0 = {k: sum(map(len, v['v'])) for k, v in K.HEAP.items()}
         f0 = {k: len(v['f']) for k, v in K.HEAP.items()}
-        house(key, st, x0, x1, z, 'f', h, False)
+        build()
         for k, v in K.HEAP.items():        # it was built with its face to -y: turn it to the bridge
             v['f'][f0.get(k, 0):] = [f[::-1] for f in v['f'][f0.get(k, 0):]]
             seen = n0.get(k, 0)
@@ -599,6 +606,9 @@ def front_row():
                 o['south'] = 1
                 p = o.matrix_world.translation
                 o.matrix_world = wall((p.x, 2 * (YC - 9.0) - p.y, p.z), (0, 1, 0))
+        for o in set(bpy.data.objects) - was:
+            if not o.get('ink') and o.type == 'FONT':
+                o.location.y = 2 * (YC - 9.0) - o.location.y
 
 
 def yard_small():
@@ -627,6 +637,19 @@ def light_strings():
             if have(4) or (z == TB and x < 4 and have(2)):
                 box('warm', (.10, .10, .10), move(x, YC + 4.1, z + 2.5), .03)
                 tube('slate', (x, YC + 4.1, z), (x, YC + 4.1, z + 2.5), .02, None, 5)
+
+
+def standing(F, seed=1.0, hands=((.24, .30, 1.02), (-.22, .32, 1.02)), lean=.16, look=(0, 0), near=False, **kw):
+    """Somebody without a suit on his feet. Near the eye the cloth is counted, farther off a plain body will do."""
+    keep = body.FILE[0]
+    if not near:
+        body.FILE[0] = ''
+    men.soft(F, hips=(0, 0, .93), lean=lean, hands=hands, feet=((.13, .02, 0), (-.13, -.06, 0)), look=look, elbows=((1, -.5, -.4), (-1, -.5, -.4)), knees=((.1, 1, 0), (-.1, 1, 0)), seed=seed, fine=.0036 if near else .009, **kw)
+    body.FILE[0] = keep
+
+
+if not OLD_LOOK:
+    exec(compile(open(os.path.join(ME, 'town_kit.py'), encoding='utf8').read(), 'town_kit.py', 'exec'), globals())
 
 
 # ---- the emptiness as one body
@@ -759,8 +782,8 @@ def runs():
     way('air', [(-8, f + 2, -33.5), (24, f + 2, -33.5), (66, f + 2, -33.5)], .40)
     way('air', [(-44, f, -35), (-56, f, -36), (-70, f, -40)], .30)
     way('raw', [(x - 3, f, -44.5), (-6, f + 1, -44.5)], .45)
-    way('supply', [(x + 1.6, f, 10), (x + 1.6, f, -29)], .45)
-    way('supply', [(x + 3, f, -29.2), (30, f, -29.2), (46, f + 1, -29.2)], .40)
+    way('supply', [(78.6, f, 18), (78.6, f, -25)], .45)                    # goods and guests come by the lift
+    way('supply', [(74, f, -27.6), (66, f, -29.2), (44, f + 1, -29.2)], .40)
     way('water', [(-33, f + 2, -42), (-33, f + 2, -39.6), (52, f + 2, -39.6)], .34)
     way('water', [(52, f + 1.4, -46.0), (-30, f + 1.4, -46.0)], .30)
     way('heat', [(-14, f + 3, -36), (-14, f + 1, -34.8), (44, f + 1, -34.8)], .28)
@@ -782,6 +805,10 @@ elif CUT:
     if have(2):
         shaft()
     rooms(True)
+    if not OLD_LOOK:
+        ribs()
+        light_keel()
+        way_down()
     bridges()
     plug()
     if have(3):
@@ -799,6 +826,10 @@ else:
     shaft()
     rooms(False)
     front_row()
+    if not OLD_LOOK:
+        ribs()
+        light_keel()
+        way_down()
     bridges()
     plug()
     locks()
@@ -906,26 +937,18 @@ def slats(x0, x1, y0, y1, z, step=.075):
         slab('ochre', x0, x1, y - .04, y + .04, z - .12, z + .03, E4, .01)
 
 
-def standing(F, seed=1.0, hands=((.24, .30, 1.02), (-.22, .32, 1.02)), lean=.16, look=(0, 0), near=False, **kw):
-    """Somebody without a suit on his feet. Near the eye the cloth is counted, farther off a plain body will do."""
-    keep = body.FILE[0]
-    if not near:
-        body.FILE[0] = ''
-    men.soft(F, hips=(0, 0, .93), lean=lean, hands=hands, feet=((.13, .02, 0), (-.13, -.06, 0)), look=look, elbows=((1, -.5, -.4), (-1, -.5, -.4)), knees=((.1, 1, 0), (-.1, 1, 0)), seed=seed, fine=.0036 if near else .009, **kw)
-    body.FILE[0] = keep
-
-
 beam = lambda o, n: wall(o, tuple(-c for c in n))        # a lamp shines against its own z
 
 
 if HALL:                                  # the light of the hall: lamps under the crown, lamps that wash the rock, the garden, the fires of the plant
     stage(0)
-    for i, X in enumerate(range(-34, 60, 15)):
+    for i, X in enumerate(range(-30, 62, 12)):
         z = D.top(X) - 3.4
-        rope((X, YC - 1.5, z), (X, YC - 1.5, D.top(X) - .2), .04)
-        tube('dark', (X, YC - 1.5, z), (X, YC - 1.5, z + .5), .55, None, 20, .2)
-        tube('cold', (X, YC - 1.5, z - .02), (X, YC - 1.5, z), .40, None, 20)
-        G_['lamp']('AREA', move(X, YC - 1.5, z - .1), 520, (.82, .91, 1), size=1.0)
+        if OLD_LOOK:
+            rope((X, YC - 1.5, z), (X, YC - 1.5, D.top(X) - .2), .04)
+            tube('dark', (X, YC - 1.5, z), (X, YC - 1.5, z + .5), .55, None, 20, .2)
+            tube('cold', (X, YC - 1.5, z - .02), (X, YC - 1.5, z), .40, None, 20)
+        G_['lamp']('AREA', move(X, YC - (1.5 if OLD_LOOK else 0), z - .1 if OLD_LOOK else -19.9), 470, (.82, .91, 1), size=1.0)
     for X in range(-40, 92, 11):          # lamps at the foot of both walls: without them nobody would see that this is a cave
         for s_ in (-1, 1):
             y = YC + s_ * D.WIDE / 2 * D.girth(X) * .78
@@ -970,19 +993,27 @@ if HALL:                                  # the light of the hall: lamps under t
     slats(83.0, 91.0, YC - 3.2, YC + 3.4, z)
     for p, q in (((83.0, YC - 3.2), (83.0, YC + 3.3)), ((83.0, YC - 3.2), (91, YC - 3.2))):
         rail((*p, z), (*q, z), 1.05, 'slate', 1.3)
-        tube('timber', (*p, z + 1.07), (*q, z + 1.07), .035, None, 16)
+        if OLD_LOOK:
+            tube('timber', (*p, z + 1.07), (*q, z + 1.07), .035, None, 16)
     for X, Y in ((83.1, YC + 3.3), (90.6, YC - 3.1), (90.6, YC + 3.3), (85.2, YC - 3.2)):
         rope((X, Y, z), (X, Y, crown(X, Y)), .05)
     stage(0)
     G_['lamp']('AREA', beam((85.6, YC + 3.4, z + 2.9), (-.45, -.85, -.35)), 85, (1, .80, .55), size=.35)
     G_['lamp']('AREA', beam((87.0, YC - 3.6, z + 3.2), (-.65, .6, -.45)), 40, (.75, .87, 1), size=.6)
-    standing(move(83.55, YC - .58, z) @ spin(math.pi / 2 - .25), 2.0, hands=((.26, .33, 1.10), (-.24, .34, 1.10)), lean=.30, look=(-.25, -.12), near=not FAST and VIEW != 'bar', cap='knit', beard=False, vest='vest', cloth='overall')
+    if not OLD_LOOK:                       # an old digger who has just come up from the burrows: still in his suit
+        F = move(83.62, YC - .62, z) @ spin(math.pi / 2 - .25)
+        men.person(F, lean=.20, hands=((.30, .42, 1.13), (-.28, .42, 1.13)), points=((0, 1, -.35), (0, 1, -.35)), feet=((.15, -.10, 0), (-.14, .10, 0)), toes=(-.25, .2), look=(-.2, -.12), elbows=((1, -.5, -.3), (-1, -.5, -.3)), curl=(1.0, 1.0),
+                   accent=('white', 'ochre'), seed=4.2)
+    else:
+        standing(move(83.55, YC - .58, z) @ spin(math.pi / 2 - .25), 2.0, hands=((.26, .33, 1.10), (-.24, .34, 1.10)), lean=.30, look=(-.25, -.12), near=not FAST and VIEW != 'bar', cap='knit', beard=False, vest='vest', cloth='overall')
     K.mark('t_drop', wall((83.0 + .05, YC - 2.3, z + .74), (1, 0, 0)))
     K.DETAIL[0] = 1
     for i, (X, Y, Z, a, cl) in enumerate(((70.5, YC + 3.6, -26.8, 1.5, 'overall'), (64.4, YC + 3.7, -26.8, -1.2, 'cloth_a'), (58, YC + 3.3, TB, 1.6, 'overall'), (54, YC + 3.6, TB, -1.6, 'vest'), (49, YC + 3.2, TB, 1.4, 'cloth_b'), (43, YC + 3.6, TB, 1.7, 'overall'),
-                                          (61, YC - 4.7, TA, .4, 'cloth_c'), (56, YC - 4.6, TA, -.5, 'overall'), (44, YC - 4.7, TB, .2, 'cloth_a'), (37, YC - 4.6, TB, .5, 'overall'), (47, YC - 4.7, TC, .3, 'overall'), (30, YC - 4.7, TC, -.2, 'cloth_b'))):
+                                          (61, YC - 4.7, TA, .4, 'cloth_c'), (56, YC - 4.6, TA, -.5, 'overall'), (44, YC - 4.7, TB, .2, 'cloth_a'), (37, YC - 4.6, TB, .5, 'overall'), (47, YC - 4.7, TC, .3, 'overall'), (30, YC - 4.7, TC, -.2, 'cloth_b')) + (() if OLD_LOOK else (
+                                          (64.5, YC - 4.6, TA, .2, 'cloth_a'), (59, YC - 4.7, TA, -.4, 'sheet'), (47.2, YC - 4.6, TB, .1, 'cloth_b'), (42, YC - 4.7, TB, -.3, 'sheet'), (69.4, YC + 3.75, -26.8, -1.4, 'cloth_a'), (66.8, YC + 3.7, -26.8, 1.7, 'sheet'),
+                                          (56, YC + 4.7, TA, 3.0, 'cloth_b'), (50, YC + 4.7, TA, 2.8, 'cloth_a'), (74, YC + 4.9, -22.25, 3.3, 'cloth_c'), (78.6, YC + 4.8, -22.25, 2.9, 'sheet')))):
         standing(move(X, Y, Z) @ spin(a), i + 1.0, cloth=cl if cl != 'vest' else 'overall', vest='vest' if i % 2 else None, cap='knit', beard=i % 3 == 0, lean=.05, hands=((.27, .10, .95), (-.27, .12, .95)))
-    K.display('press', wall((SHAFT[0] + 3.6, YC, -19.4), (1, 0, 0)), 3.6, 2.2)
+    K.display('press', wall((SHAFT[0] + (3.6 if OLD_LOOK else 3.75), YC, -19.4 if OLD_LOOK else -25.6), (1, 0, 0)), 3.6 if OLD_LOOK else 4.4, 2.2)
     for s_ in (-1, 1):
         K.mark('t_void', wall((SHAFT[0] + 2.9 * math.cos(.5), YC + s_ * 2.9 * math.sin(.5), TB + 1.5), (math.cos(.5), s_ * math.sin(.5), 0)))
     for i in range(60):                   # goods on the floor along the road: what came down with the cage and waits
