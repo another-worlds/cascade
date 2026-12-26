@@ -20,7 +20,7 @@ The practices: [ПВ-068](../research/2026-12-25-a-call-for-repair.md), with wha
 ## Decision
 
 1. **A break has a cause, never a clock** (ADR 0049). While a loaded truck rolls, each 50 m is one throw of seeded
-   dice: 0.03 breaks per kilometre of a main road for a full truck, more on side roads and where it is dangerous, a third for an
+   dice: 0.018 breaks per kilometre of a main road for a full truck, more on side roads and where it is dangerous, a third for an
    empty one, and up to twice as much for a machine that has been through much (point 10). Where the player is counts for nothing. What a raid leaves broken counts too, but the wheel, which the driver still changes himself.
 2. **Nothing is made up for the job.** The truck stands where it broke with its load on it; the network does the
    rest: the receiver's store runs down and the price rises. In the test the same five crates of food are worth
@@ -65,7 +65,10 @@ The practices: [ПВ-068](../research/2026-12-25-a-call-for-repair.md), with wha
      them on the main road by the garage), 52–57 raids at five places (before: 95 at three), a job on the boards for 96–98 % of the time, three at once, at worst
      ten minutes without one; in the first two hours 84–98 %. The nearest job is 2.1 km from the garage in the middle, 4.7 km nine times in ten.
      With nobody there it is the same as with a person at home. A step of the core takes what it took, 0.19 ms.
-   - The price: the furnaces, presses and greenhouses work about a tenth less than before, for three trucks stand on the roads at any time.
+   - The price: the furnaces, presses and greenhouses worked about a tenth less than before, for three trucks stood on the roads at any time.
+     So the same night the number went from 0.03 breaks per kilometre to 0.018, as the model of the world advised: 237–258 breaks in 26 hours, the
+     furnaces work 38–40 and 49–63 % of the time (31–34 and 46–56 with 0.03), a job is on the boards for 88–92 % of the time, two at once, at worst
+     twenty minutes without one; in the first three hours of eight worlds 70–88 %, and once half an hour without one.
    - Found on the way: in one day out of three the trucks tied themselves into a knot at a gate and half the network stood for good. ADR 0110 has the rule.
 
 ## What was weighed

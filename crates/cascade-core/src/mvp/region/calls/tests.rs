@@ -75,10 +75,11 @@ fn two_hours(seed: u64) {
     );
     assert_eq!(w.econ.money_sum(), 0);
     assert!((10..=36).contains(&n), "{n}");
-    // The boards have work nearly always (over a day 96 to 98 % of the time, in the first
-    // two hours of eight worlds 78 to 98 %).
+    // The boards have work more often than not, even in the first hours (over a day 88 to 92 %
+    // of the time, in the first three hours of eight worlds 70 to 88 %). It was more with 0.03
+    // breaks per kilometre, but the district stood without iron and titanium then.
     eprintln!("a job for {offered} s of 7200");
-    assert!(offered > 5000, "{offered} s of 7200");
+    assert!(offered > 3600, "{offered} s of 7200");
 }
 
 /// A player on the road with a case, by a truck that stands.
