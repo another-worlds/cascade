@@ -29,8 +29,9 @@ judge('З5', coolH <= lay && cap >= C.day, `остывает ${f1(coolH)} ч, л
 judge('З6', G.marks.length >= 50, `видов ${G.marks.length}: ${L.by(9)}; чем говорят: ${L.by(3)}`);
 // ---- while the bell hangs only its own people come near; while metal runs only three stand by the pit
 const own = new Set(['master', 'ear', 'sling', 'appr', 'insp']), three = new Set(['master', 'ladle', 'moulder']); let near = [9e9, ''], hot = [9e9, '']; const cup = xyz(['p', 1, 0, 0, 0]);
-for (let t = 139; t <= 168; t += .25) for (const p of G.folk) { const a = L.whereIs(p, t).at; if (a[2] > 5) continue; const d = dist(a) - B.mouth / 2, e = Math.hypot(a[0] - cup[0], a[1] - cup[1]); if (!own.has(p.id) && !(p.id === 'mech' && t > 153) && t < 162 && d < near[0]) near = [d, `${p.name} в ${clock(t)}`]; if (t >= C.at && !three.has(p.id) && e < hot[0]) hot = [e, `${p.name} в ${clock(t)}`]; }
-judge('З7', near[0] >= G.quiet.white && hot[0] >= 5, `к висящему колоколу чужие не ближе ${f1(near[0])} м (${near[1]}); к струе в ${clock(C.at)} не ближе ${f1(hot[0])} м (${hot[1]})`);
+const from4 = xyz(['p', 4, 0, 0, 0]), way4 = Math.hypot(from4[0], from4[1]), hangs = (t) => { const k = Math.max(0, 1 - Math.max(0, t - 139) * 30 / way4); return [from4[0] * k, from4[1] * k]; };   // out of the pit at 16:08, half a metre a second to the middle from 16:19
+for (let t = C.dug; t <= 168; t += .25) for (const p of G.folk) { const a = L.whereIs(p, t).at; if (a[2] > 5) continue; const h = hangs(t), d = Math.hypot(a[0] - h[0], a[1] - h[1]) - B.mouth / 2, e = Math.hypot(a[0] - cup[0], a[1] - cup[1]); if (!own.has(p.id) && !(p.id === 'mech' && t > 153) && t < 162 && d < near[0]) near = [d, `${p.name} в ${clock(t)}`]; if (t >= C.at && !three.has(p.id) && e < hot[0]) hot = [e, `${p.name} в ${clock(t)}`]; }
+judge('З7', near[0] >= G.quiet.white && hot[0] >= 5, `с 16:08 к висящему колоколу чужие, кроме бортмеханика после креста, не ближе ${f1(near[0])} м (${near[1]}); к струе в ${clock(C.at)} не ближе ${f1(hot[0])} м (${hot[1]})`);
 // ---- the minute of the frame
 export const crowd = (t) => G.folk.map((p) => { const k = L.whereIs(p, t); return {id: p.id, at: k.at, walk: k.walk, to: k.to, do: p.steps[k.step][2]}; });
 if (main && mode === 'marks') console.log(L.table({macro: 'Издалека и через весь зал', mezo: 'С пола', micro: 'У руки'}));
