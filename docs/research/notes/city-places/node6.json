@@ -1,0 +1,10 @@
+{
+ "about": "The node at stop 6 of line 3, made anew after Alex withdrew the market (2026-12-26, 04:18). Read by node6.mjs (limits) and node6-draw.mjs (sheets). Metres of the city; numbers without a source are guesses of the agent.",
+ "place": {"at": [-3060, -1540], "line": "L3", "stop": 5, "platform": 44, "beam": 51, "near": 300, "why": "the stop is the sixth, number 5 in ../city-local/local.json; the heights are rays in the model of the city"},
+ "works": {"names": {"comb6": "цех «Гребень 6»", "far_b40": "печной корпус", "far_c71": "дальний корпус"}, "why": "the plots of the drawing within 400 m of the stop"},
+ "craft": {"m2": 60, "why": "ground for one job, ../city-fabric/fabric.json"},
+ "world": {"version": "9.4, fd7c64c0", "jobs": 126539, "metal": 1009, "parts": 773, "cells": 145, "worn": 3382, "why": "docs/world/places/README.md, the row of light works and workshops; worn: used things of all homes, 2435 + 872 + 75 t a day, all of it goes to the wall"},
+ "box": {"tons": 3.2, "lift": 30, "hours": 17, "why": "the box of the city and its thirty seconds, ../city-local/local.json"},
+ "shift": {"peak": 0.85, "why": "with one of two broken a lift, a shaft or a road may be busy to 85 %, as everywhere in the city"},
+ "limits": {"У1": "дело узла выведено из потоков: каждое число приходит из схем города или модели мира, у догадок стоит метка", "У2": "один лифт из двух стоит: второй занят не больше 85 % в пересменку, вместе с людьми мастерских", "У3": "шахта груза успевает за сутки, даже если всё отслужившее, что приходится на эти мастерские, пойдёт через неё", "У4": "у каждого человека не меньше четырёх шагов, известно откуда, куда и что он держит", "У5": "метки на трёх уровнях, на каждом не меньше восьми; у каждой читатель, его дело и буква по расстоянию", "У6": "у каждой палубы, трубы и крана на разрезе видно, на чём они держатся; у каждого места показано, как туда попадает человек", "У7": "ни ткани, ни плетёнки, ни тентов, ни дерева, ни флажков", "У8": "черновой кадр без надписей рядом с двумя принятыми Лёшей: посторонний говорит «годится», фантастика и обжитость не ниже, чем у худшего из двух"}
+}
