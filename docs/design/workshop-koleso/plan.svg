@@ -1,0 +1,181 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1780" height="1290" viewBox="0 0 1780 1290" font-family="Segoe UI, Arial, sans-serif">
+<rect width="1780" height="1290" fill="#f6f3ec"/>
+<text x="40" y="52" font-size="30" fill="#1f2a30" text-anchor="start" font-weight="700">Верстак простых узлов в гараже «Колесо»</text>
+<text x="40" y="80" font-size="16" fill="#6b7880" text-anchor="start">План угла, стол глазами мастера и разрез. Метры гаража: x на восток, z на юг. Серое стоит в игре, цветное новое.</text>
+<text x="40" y="112" font-size="18" fill="#1f2a30" text-anchor="start" font-weight="700">1. Угол гаража</text>
+<rect x="40" y="169.6" width="669.6" height="1116" rx="0" fill="#ece8de" stroke="none" stroke-width="1.5"/>
+<rect x="40" y="132.4" width="706.8" height="37.2" rx="0" fill="#cfd2d0" stroke="#8b9498" stroke-width="1"/>
+<rect x="709.6" y="169.6" width="37.2" height="682" rx="0" fill="#cfd2d0" stroke="#8b9498" stroke-width="1"/>
+<rect x="89.6" y="1198.8" width="37.2" height="37.2" rx="0" fill="#cfd2d0" stroke="#8b9498" stroke-width="1"/>
+<rect x="709.6" y="1198.8" width="37.2" height="37.2" rx="0" fill="#cfd2d0" stroke="#8b9498" stroke-width="1"/>
+<rect x="331.4" y="237.8" width="37.2" height="37.2" rx="0" fill="#cfd2d0" stroke="#8b9498" stroke-width="1"/>
+<rect x="467.8" y="169.6" width="210.8" height="37.2" rx="0" fill="#cfd2d0" stroke="#8b9498" stroke-width="1"/>
+<rect x="517.4" y="374.2" width="161.2" height="62" rx="0" fill="#cfd2d0" stroke="#8b9498" stroke-width="1"/>
+<rect x="584.36" y="472.16" width="27.28" height="27.28" rx="0" fill="#cfd2d0" stroke="#8b9498" stroke-width="1"/>
+<rect x="102" y="349.4" width="173.6" height="558" rx="8" fill="none" stroke="#6b7880" stroke-width="1.2" stroke-dasharray="7 5"/>
+<text x="188.8" y="653.2" font-size="14" fill="#6b7880" text-anchor="middle">место park_3</text>
+<text x="188.8" y="672.2" font-size="14" fill="#6b7880" text-anchor="middle">«Вол» носом во двор</text>
+<text x="573.2" y="193.16" font-size="13" fill="#1f2a30" text-anchor="middle">стеллаж «Инструмент»</text>
+<text x="707.12" y="318.4" font-size="13" fill="#6b7880" text-anchor="end">шкафы</text>
+<text x="703.4" y="532.3" font-size="13" fill="#6b7880" text-anchor="end">чай</text>
+<text x="703.4" y="659.4" font-size="13" fill="#6b7880" text-anchor="end">аренда</text>
+<polyline points="412,1285.6 412,467.2 474,343.2" fill="none" stroke="#d9701c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="9 6"/>
+<polyline points="474,343.2 598,352.5" fill="none" stroke="#d9701c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><polygon points="598,352.5 588.22,347.47 587.58,356.01" fill="#d9701c" stroke="none" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="598,352.5 474,318.4 412,206.8" fill="none" stroke="#3b8f5a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="9 6"/>
+<polyline points="412,206.8 46.2,209.9" fill="none" stroke="#3b8f5a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><polygon points="46.2,209.9 56.37,214.1 56.3,205.53" fill="#3b8f5a" stroke="none" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="449.2,1285.6 449.2,591.2 633.34,591.2" fill="none" stroke="#2f7fb8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="9 6"/>
+<polyline points="633.34,591.2 633.34,461" fill="none" stroke="#2f7fb8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><polygon points="633.34,461 629.06,471.13 637.62,471.13" fill="#2f7fb8" stroke="none" stroke-width="1" stroke-linejoin="round"/>
+<rect x="517.4" y="374.2" width="161.2" height="62" rx="0" fill="#ffffff" stroke="#1f2a30" stroke-width="2"/>
+<rect x="589.32" y="384.12" width="17.36" height="14.88" rx="0" fill="#d9701c" stroke="#d9701c" stroke-width="1"/>
+<rect x="549.64" y="376.06" width="24.8" height="14.88" rx="0" fill="#f0c79f" stroke="#d9701c" stroke-width="1"/>
+<rect x="549.64" y="391.56" width="24.8" height="4.96" rx="0" fill="#f0c79f" stroke="#d9701c" stroke-width="1"/>
+<rect x="616.6" y="374.82" width="22.32" height="59.52" rx="0" fill="#f0c79f" stroke="#d9701c" stroke-width="1"/>
+<rect x="590.56" y="412.64" width="14.88" height="7.44" rx="0" fill="#f0c79f" stroke="#d9701c" stroke-width="1"/>
+<rect x="520.5" y="439.3" width="37.2" height="24.8" rx="0" fill="#cfe0ec" stroke="#2f7fb8" stroke-width="1.5"/>
+<text x="517.4" y="488.9" font-size="13" fill="#2f7fb8" text-anchor="end">ящик «На «Север»»</text>
+<circle cx="598" cy="352.5" r="14.88" fill="#fff" stroke="#d9701c" stroke-width="2.5"/><polyline points="598,352.5 598,378.54" fill="none" stroke="#d9701c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><text x="598" y="330.5" font-size="14" fill="#d9701c" text-anchor="middle" font-weight="600">мастер</text>
+<circle cx="598" cy="485.8" r="14.88" fill="#fff" stroke="#6b7880" stroke-width="2.5"/><polyline points="598,485.8 598,459.76" fill="none" stroke="#6b7880" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><text x="578" y="509.8" font-size="14" fill="#6b7880" text-anchor="end" font-weight="600">водитель ждёт</text>
+<circle cx="616.6" cy="752.4" r="14.88" fill="#fff" stroke="#6b7880" stroke-width="2.5"/><polyline points="616.6,752.4 594.05,765.42" fill="none" stroke="#6b7880" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><text x="638.6" y="757.4" font-size="14" fill="#6b7880" text-anchor="start" font-weight="600">Гоша</text>
+<circle cx="633.34" cy="461" r="14.88" fill="#fff" stroke="#2f7fb8" stroke-width="2.5"/><polyline points="633.34,461 633.34,434.96" fill="none" stroke="#2f7fb8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><text x="653.34" y="467" font-size="14" fill="#2f7fb8" text-anchor="start" font-weight="600">Рем</text>
+<polygon points="598,352.5 275.6,554 275.6,907.4 58.6,1285.6 759.2,1285.6 709.6,851.6 709.6,495.1" fill="#d9701c18" stroke="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="511.2" y="1012.8" font-size="14" fill="#d9701c" text-anchor="middle">что видит мастер</text>
+<text x="46.2" y="161.2" font-size="14" fill="#3b8f5a" text-anchor="start" font-weight="600">к полке запасных: 21 м</text>
+<text x="399.6" y="1136.8" font-size="14" fill="#d9701c" text-anchor="end" font-weight="600">игрок</text>
+<text x="461.6" y="1242.2" font-size="14" fill="#2f7fb8" text-anchor="start" font-weight="600">Рем с лотком снятых</text>
+<text x="399.6" y="1307.6" font-size="14" fill="#6b7880" text-anchor="middle">край навеса, дальше двор и дорога</text>
+<polyline points="495.7,374.2 495.7,206.8" fill="none" stroke="#6b7880" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><polyline points="490.7,374.2 500.7,374.2" fill="none" stroke="#6b7880" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><polyline points="490.7,206.8 500.7,206.8" fill="none" stroke="#6b7880" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><text x="487.7" y="295.5" font-size="14" fill="#6b7880" text-anchor="end">2,7</text>
+<polyline points="517.4,296.7 678.6,296.7" fill="none" stroke="#6b7880" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><polyline points="517.4,291.7 517.4,301.7" fill="none" stroke="#6b7880" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><polyline points="678.6,291.7 678.6,301.7" fill="none" stroke="#6b7880" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><text x="598" y="288.7" font-size="14" fill="#6b7880" text-anchor="middle">2,6</text>
+<text x="770" y="112" font-size="18" fill="#1f2a30" text-anchor="start" font-weight="700">2. Стол глазами мастера: юг сверху, правая рука справа</text>
+<text x="1737.2" y="112" font-size="14" fill="#6b7880" text-anchor="end">край столешницы 0,9 м от пола</text>
+<rect x="770" y="150" width="967.2" height="372" rx="4" fill="#e3e6e5" stroke="#1f2a30" stroke-width="2"/>
+<rect x="1008.08" y="161.16" width="133.92" height="357.12" rx="0" fill="#d5dad9" stroke="#6b7880" stroke-width="1"/>
+<rect x="1008.08" y="358.32" width="133.92" height="156.24" rx="5" fill="#ffffff" stroke="#1f2a30" stroke-width="2"/>
+<rect x="1014.78" y="367.25" width="58.4" height="43.52" rx="4" fill="#e9ecea" stroke="#9aa4a8" stroke-width="1"/>
+<rect x="1014.78" y="413.75" width="58.4" height="43.52" rx="4" fill="#e9ecea" stroke="#9aa4a8" stroke-width="1"/>
+<rect x="1014.78" y="460.25" width="58.4" height="43.52" rx="4" fill="#e9ecea" stroke="#9aa4a8" stroke-width="1"/>
+<rect x="1076.16" y="367.25" width="58.4" height="43.52" rx="4" fill="#e9ecea" stroke="#9aa4a8" stroke-width="1"/>
+<rect x="1076.16" y="413.75" width="58.4" height="43.52" rx="4" fill="#e9ecea" stroke="#9aa4a8" stroke-width="1"/>
+<rect x="1076.16" y="460.25" width="58.4" height="43.52" rx="4" fill="#e9ecea" stroke="#9aa4a8" stroke-width="1"/>
+<rect x="1008.08" y="168.6" width="133.92" height="156.24" rx="5" fill="#f3f5f4" stroke="#6b7880" stroke-width="2"/>
+<rect x="1014.78" y="177.53" width="58.4" height="43.52" rx="4" fill="#e9ecea" stroke="#9aa4a8" stroke-width="1"/>
+<rect x="1014.78" y="224.03" width="58.4" height="43.52" rx="4" fill="#e9ecea" stroke="#9aa4a8" stroke-width="1"/>
+<rect x="1014.78" y="270.53" width="58.4" height="43.52" rx="4" fill="#e9ecea" stroke="#9aa4a8" stroke-width="1"/>
+<rect x="1076.16" y="177.53" width="58.4" height="43.52" rx="4" fill="#e9ecea" stroke="#9aa4a8" stroke-width="1"/>
+<rect x="1076.16" y="224.03" width="58.4" height="43.52" rx="4" fill="#e9ecea" stroke="#9aa4a8" stroke-width="1"/>
+<rect x="1076.16" y="270.53" width="58.4" height="43.52" rx="4" fill="#e9ecea" stroke="#9aa4a8" stroke-width="1"/>
+<rect x="1029.1" y="381.94" width="32.74" height="17.11" rx="3" fill="#e9b98a" stroke="#1f2a30" stroke-width="1"/><polyline points="1048.83,387.94 1057.83,387.94" fill="none" stroke="#1f2a30" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1048.83,387.94 1057.83,387.94" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1092.71" y="378.97" width="28.27" height="23.06" rx="3" fill="#e9b98a" stroke="#1f2a30" stroke-width="1"/><polyline points="1107.98,384.97 1116.98,384.97" fill="none" stroke="#1f2a30" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1107.98,384.97 1116.98,384.97" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1017.94" y="422.68" width="55.06" height="28.64" rx="3" fill="#4a423b" stroke="#1f2a30" stroke-width="1"/>
+<rect x="1090.48" y="428.44" width="32.74" height="17.11" rx="3" fill="#4a423b" stroke="#1f2a30" stroke-width="1"/>
+<rect x="1033.19" y="471.78" width="24.55" height="23.44" rx="3" fill="#4a423b" stroke="#1f2a30" stroke-width="1"/>
+<rect x="1201.52" y="373.2" width="104.16" height="89.28" rx="5" fill="#c4cccf" stroke="#1f2a30" stroke-width="2"/>
+<rect x="1225.7" y="406.68" width="55.8" height="22.32" rx="3" fill="#4a423b" stroke="#1f2a30" stroke-width="1.5"/>
+<rect x="1216.4" y="401.1" width="8.18" height="33.48" rx="0" fill="#d9701c" stroke="#1f2a30" stroke-width="1.5"/>
+<rect x="1282.62" y="401.1" width="8.18" height="33.48" rx="0" fill="#d9701c" stroke="#1f2a30" stroke-width="1.5"/>
+<rect x="1313.12" y="373.2" width="22.32" height="37.2" rx="3" fill="#d9701c" stroke="#1f2a30" stroke-width="1.5"/>
+<circle cx="1253.6" cy="269.04" r="27.9" fill="#fbfaf6" stroke="#1f2a30" stroke-width="2"/><path d="M 1232.63 276.67 A 22.32 22.32 0 0 1 1261.23 248.07" fill="none" stroke="#c9c4b8" stroke-width="2.5109999999999997"/><path d="M 1261.96 248.35 A 22.32 22.32 0 0 1 1274.29 260.68" fill="none" stroke="#3b8f5a" stroke-width="3.627"/><polyline points="1253.6,269.04 1235.72,258.72" fill="none" stroke="#6b7880" stroke-width="1.995" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="3 3"/><polyline points="1253.6,269.04 1252.88,248.41" fill="none" stroke="#6b7880" stroke-width="1.995" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="3 3"/><polyline points="1253.6,269.04 1242.97,251.34" fill="none" stroke="#1f2a30" stroke-width="1.995" stroke-linejoin="round" stroke-linecap="round"/><circle cx="1253.6" cy="269.04" r="2.23" fill="#1f2a30" stroke="#1f2a30" stroke-width="1.5"/>
+<rect x="1208.96" y="246.72" width="89.28" height="44.64" rx="0" fill="none" stroke="#6b7880" stroke-width="1"/>
+<circle cx="1365.2" cy="484.8" r="20.46" fill="#20262a" stroke="#6b7880" stroke-width="3"/>
+<circle cx="1179.2" cy="490.38" r="11.16" fill="#fff" stroke="#1f2a30" stroke-width="1.5"/>
+<rect x="1394.96" y="421.56" width="37.2" height="44.64" rx="2" fill="#fff" stroke="#1f2a30" stroke-width="1.2"/>
+<rect x="1401.56" y="435.96" width="24" height="8.4" rx="1.7999999999999998" fill="#dff1f4" stroke="#1f2a30" stroke-width="0.96"/><rect x="1399.16" y="435.36" width="5.4" height="9.6" rx="1.2" fill="#d8a24a" stroke="#1f2a30" stroke-width="0.96"/><rect x="1422.56" y="435.36" width="5.4" height="9.6" rx="1.2" fill="#d8a24a" stroke="#1f2a30" stroke-width="0.96"/><polyline points="1404.56,440.16 1409.36,438.36 1413.56,441.96 1417.76,438.36 1422.56,440.16" fill="none" stroke="#c05a20" stroke-width="0.96" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1413.56" y="463.22" font-size="8.5" fill="#1f2a30" text-anchor="middle">вставка</text>
+<rect x="1432.16" y="421.56" width="37.2" height="44.64" rx="2" fill="#fff" stroke="#1f2a30" stroke-width="1.2"/>
+<rect x="1438.76" y="435.96" width="24" height="8.4" rx="1.7999999999999998" fill="#dff1f4" stroke="#1f2a30" stroke-width="0.96"/><rect x="1436.36" y="435.36" width="5.4" height="9.6" rx="1.2" fill="#d8a24a" stroke="#1f2a30" stroke-width="0.96"/><rect x="1459.76" y="435.36" width="5.4" height="9.6" rx="1.2" fill="#d8a24a" stroke="#1f2a30" stroke-width="0.96"/><polyline points="1441.76,440.16 1446.56,438.36 1450.76,441.96 1454.96,438.36 1459.76,440.16" fill="none" stroke="#c05a20" stroke-width="0.96" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1450.76" y="463.22" font-size="8.5" fill="#1f2a30" text-anchor="middle">вставка</text>
+<rect x="1469.36" y="421.56" width="37.2" height="44.64" rx="2" fill="#fff" stroke="#1f2a30" stroke-width="1.2"/>
+<polygon points="1484.96,431.16 1477.76,431.16 1477.76,443.76 1481.36,449.16 1484.96,443.76" fill="#d98442" stroke="#1f2a30" stroke-width="0.96" stroke-linejoin="round"/><polygon points="1490.96,431.16 1498.16,431.16 1498.16,443.76 1494.56,449.16 1490.96,443.76" fill="#d98442" stroke="#1f2a30" stroke-width="0.96" stroke-linejoin="round"/>
+<text x="1487.96" y="463.22" font-size="8.5" fill="#1f2a30" text-anchor="middle">медь</text>
+<rect x="1506.56" y="421.56" width="37.2" height="44.64" rx="2" fill="#fff" stroke="#1f2a30" stroke-width="1.2"/>
+<polyline points="1519.16,431.16 1531.16,432.66 1519.16,434.16 1531.16,435.66 1519.16,437.16 1531.16,438.66 1519.16,440.16 1531.16,441.66 1519.16,443.16 1531.16,444.66 1519.16,446.16 1531.16,447.66 1519.16,449.16" fill="none" stroke="#7d8a92" stroke-width="1.92" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1525.16" y="463.22" font-size="8.5" fill="#1f2a30" text-anchor="middle">пружина</text>
+<rect x="1394.96" y="466.2" width="37.2" height="44.64" rx="2" fill="#fff" stroke="#1f2a30" stroke-width="1.2"/>
+<rect x="1402.76" y="475.8" width="21.6" height="18" rx="1.2" fill="#eef3f3" stroke="#1f2a30" stroke-width="1.536"/><polyline points="1406.36,475.8 1406.36,493.8" fill="none" stroke="#9fb0b5" stroke-width="0.9" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1402.76,479.4 1424.36,479.4" fill="none" stroke="#9fb0b5" stroke-width="0.9" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1409.96,475.8 1409.96,493.8" fill="none" stroke="#9fb0b5" stroke-width="0.9" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1402.76,483 1424.36,483" fill="none" stroke="#9fb0b5" stroke-width="0.9" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1413.56,475.8 1413.56,493.8" fill="none" stroke="#9fb0b5" stroke-width="0.9" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1402.76,486.6 1424.36,486.6" fill="none" stroke="#9fb0b5" stroke-width="0.9" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1417.16,475.8 1417.16,493.8" fill="none" stroke="#9fb0b5" stroke-width="0.9" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1402.76,490.2 1424.36,490.2" fill="none" stroke="#9fb0b5" stroke-width="0.9" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1420.76,475.8 1420.76,493.8" fill="none" stroke="#9fb0b5" stroke-width="0.9" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1413.56" y="507.86" font-size="8.5" fill="#1f2a30" text-anchor="middle">сетка</text>
+<rect x="1432.16" y="466.2" width="37.2" height="44.64" rx="2" fill="#fff" stroke="#1f2a30" stroke-width="1.2"/>
+<rect x="1437.56" y="481.2" width="26.4" height="7.2" rx="3.5999999999999996" fill="#3a4147" stroke="#1f2a30" stroke-width="0.96"/><polyline points="1438.76,481.2 1441.16,488.4" fill="none" stroke="#a9b4ba" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1442.36,481.2 1444.76,488.4" fill="none" stroke="#a9b4ba" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1445.96,481.2 1448.36,488.4" fill="none" stroke="#a9b4ba" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1449.56,481.2 1451.96,488.4" fill="none" stroke="#a9b4ba" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1453.16,481.2 1455.56,488.4" fill="none" stroke="#a9b4ba" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1456.76,481.2 1459.16,488.4" fill="none" stroke="#a9b4ba" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1460.36,481.2 1462.76,488.4" fill="none" stroke="#a9b4ba" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1450.76" y="507.86" font-size="8.5" fill="#1f2a30" text-anchor="middle">трубка</text>
+<rect x="1469.36" y="466.2" width="37.2" height="44.64" rx="2" fill="#fff" stroke="#1f2a30" stroke-width="1.2"/>
+<ellipse cx="1487.96" cy="484.8" rx="8.4" ry="8.4" fill="none" stroke="#e0b020" stroke-width="3"/>
+<text x="1487.96" y="507.86" font-size="8.5" fill="#1f2a30" text-anchor="middle">кольцо</text>
+<rect x="1506.56" y="466.2" width="37.2" height="44.64" rx="2" fill="#fff" stroke="#1f2a30" stroke-width="1.2"/>
+<rect x="1516.16" y="475.8" width="7.2" height="5.4" rx="0" fill="#c99a4a" stroke="#1f2a30" stroke-width="0.96"/><rect x="1516.16" y="481.2" width="7.2" height="12" rx="0" fill="#2b2b2d" stroke="#1f2a30" stroke-width="0.96"/><rect x="1526.96" y="475.8" width="7.2" height="5.4" rx="0" fill="#c99a4a" stroke="#1f2a30" stroke-width="0.96"/><rect x="1526.96" y="481.2" width="7.2" height="12" rx="0" fill="#2b2b2d" stroke="#1f2a30" stroke-width="0.96"/>
+<text x="1525.16" y="507.86" font-size="8.5" fill="#1f2a30" text-anchor="middle">угли</text>
+<rect x="1394.96" y="388.08" width="148.8" height="29.76" rx="3" fill="#8f999e" stroke="#1f2a30" stroke-width="1"/>
+<circle cx="1421" cy="402.96" r="7" fill="#d9701c" stroke="#1f2a30" stroke-width="1"/>
+<circle cx="1465.64" cy="402.96" r="7" fill="#d9701c" stroke="#1f2a30" stroke-width="1"/>
+<circle cx="1510.28" cy="402.96" r="7" fill="#d9701c" stroke="#1f2a30" stroke-width="1"/>
+<rect x="1320.56" y="254.16" width="89.28" height="29.76" rx="2" fill="#c9b27a" stroke="#1f2a30" stroke-width="1"/>
+<text x="1365.2" y="274.04" font-size="12" fill="#1f2a30" text-anchor="middle">памятка</text>
+<rect x="1435.88" y="231.84" width="81.84" height="59.52" rx="0" fill="#fdfdf6" stroke="#6b7880" stroke-width="1"/>
+<text x="1476.8" y="265.6" font-size="11" fill="#6b7880" text-anchor="middle">записка</text>
+<rect x="866.72" y="425.28" width="93" height="44.64" rx="3" fill="#cfd2d0" stroke="#6b7880" stroke-width="1"/>
+<text x="913.22" y="451.6" font-size="11" fill="#6b7880" text-anchor="middle">радио</text>
+<circle cx="918.8" cy="261.6" r="13" fill="#cfd2d0" stroke="#6b7880" stroke-width="1"/>
+<circle cx="1692.56" cy="187.2" r="7" fill="#f0c040" stroke="#1f2a30" stroke-width="1.2"/>
+<polyline points="1692.56,187.2 1253.6,336" fill="none" stroke="#d0a020" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"/>
+<rect x="1160.6" y="313.68" width="186" height="44.64" rx="0" fill="none" stroke="#d0a020" stroke-width="1.6" stroke-dasharray="6 5"/>
+<circle cx="1026.68" cy="341.58" r="12" fill="#1f2a30" stroke="#fff" stroke-width="1.5"/><text x="1026.68" y="346.58" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">1</text>
+<circle cx="784" cy="562" r="12" fill="#1f2a30" stroke="#fff" stroke-width="1.5"/><text x="784" y="567" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">1</text>
+<text x="804" y="562" font-size="15" fill="#1f2a30" text-anchor="start" font-weight="600">Лоток на шесть узлов</text>
+<text x="804" y="580" font-size="13" fill="#6b7880" text-anchor="start">0,36 × 0,42; въезжает со двора, уходит на полку</text>
+<circle cx="1216.4" cy="384.36" r="12" fill="#1f2a30" stroke="#fff" stroke-width="1.5"/><text x="1216.4" y="389.36" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">2</text>
+<circle cx="1119" cy="562" r="12" fill="#1f2a30" stroke="#fff" stroke-width="1.5"/><text x="1119" y="567" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">2</text>
+<text x="1139" y="562" font-size="15" fill="#1f2a30" text-anchor="start" font-weight="600">Держатель</text>
+<text x="1139" y="580" font-size="13" fill="#6b7880" text-anchor="start">губки до 0,17 м; центр на высоте 1,1</text>
+<circle cx="1365.2" cy="484.8" r="12" fill="#1f2a30" stroke="#fff" stroke-width="1.5"/><text x="1365.2" y="489.8" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">3</text>
+<circle cx="1454" cy="562" r="12" fill="#1f2a30" stroke="#fff" stroke-width="1.5"/><text x="1454" y="567" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">3</text>
+<text x="1474" y="562" font-size="15" fill="#1f2a30" text-anchor="start" font-weight="600">Дыра «Лом»</text>
+<text x="1474" y="580" font-size="13" fill="#6b7880" text-anchor="start">⌀ 0,11, ведро под столом</text>
+<circle cx="1562.36" cy="466.2" r="12" fill="#1f2a30" stroke="#fff" stroke-width="1.5"/><text x="1562.36" y="471.2" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">4</text>
+<circle cx="784" cy="612" r="12" fill="#1f2a30" stroke="#fff" stroke-width="1.5"/><text x="784" y="617" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">4</text>
+<text x="804" y="612" font-size="15" fill="#1f2a30" text-anchor="start" font-weight="600">Ящик малых деталей</text>
+<text x="804" y="630" font-size="13" fill="#6b7880" text-anchor="start">восемь ячеек 0,1 × 0,12, 42 места</text>
+<circle cx="1562.36" cy="402.96" r="12" fill="#1f2a30" stroke="#fff" stroke-width="1.5"/><text x="1562.36" y="407.96" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">5</text>
+<circle cx="1119" cy="612" r="12" fill="#1f2a30" stroke="#fff" stroke-width="1.5"/><text x="1119" y="617" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">5</text>
+<text x="1139" y="612" font-size="15" fill="#1f2a30" text-anchor="start" font-weight="600">Рейка</text>
+<text x="1139" y="630" font-size="13" fill="#6b7880" text-anchor="start">отвёртка, крючок, ключ; не выше 1,15</text>
+<circle cx="1324.28" cy="354.6" r="12" fill="#1f2a30" stroke="#fff" stroke-width="1.5"/><text x="1324.28" y="359.6" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">6</text>
+<circle cx="1454" cy="612" r="12" fill="#1f2a30" stroke="#fff" stroke-width="1.5"/><text x="1454" y="617" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">6</text>
+<text x="1474" y="612" font-size="15" fill="#1f2a30" text-anchor="start" font-weight="600">Рычаг «Проба»</text>
+<text x="1474" y="630" font-size="13" fill="#6b7880" text-anchor="start">держать полторы секунды</text>
+<circle cx="1194.08" cy="269.04" r="12" fill="#1f2a30" stroke="#fff" stroke-width="1.5"/><text x="1194.08" y="274.04" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">7</text>
+<circle cx="784" cy="662" r="12" fill="#1f2a30" stroke="#fff" stroke-width="1.5"/><text x="784" y="667" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">7</text>
+<text x="804" y="662" font-size="15" fill="#1f2a30" text-anchor="start" font-weight="600">Стрелка</text>
+<text x="804" y="680" font-size="13" fill="#6b7880" text-anchor="start">⌀ 0,16, наклон 20°, высота 1,04</text>
+<circle cx="1179.2" cy="458.76" r="12" fill="#1f2a30" stroke="#fff" stroke-width="1.5"/><text x="1179.2" y="463.76" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">8</text>
+<circle cx="1119" cy="662" r="12" fill="#1f2a30" stroke="#fff" stroke-width="1.5"/><text x="1119" y="667" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">8</text>
+<text x="1139" y="662" font-size="15" fill="#1f2a30" text-anchor="start" font-weight="600">Метка мастера</text>
+<text x="1139" y="680" font-size="13" fill="#6b7880" text-anchor="start">белой эмалью на годном узле: чья рука</text>
+<circle cx="1655.36" cy="209.52" r="12" fill="#1f2a30" stroke="#fff" stroke-width="1.5"/><text x="1655.36" y="214.52" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">9</text>
+<circle cx="1454" cy="662" r="12" fill="#1f2a30" stroke="#fff" stroke-width="1.5"/><text x="1454" y="667" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">9</text>
+<text x="1474" y="662" font-size="15" fill="#1f2a30" text-anchor="start" font-weight="600">Лампа</text>
+<text x="1474" y="680" font-size="13" fill="#6b7880" text-anchor="start">горит, пока есть что чинить; низ 1,93</text>
+<text x="770" y="760" font-size="18" fill="#1f2a30" text-anchor="start" font-weight="700">3. Разрез: мастер смотрит на юг, во двор</text>
+<polyline points="800,1218 1716.7,1218" fill="none" stroke="#1f2a30" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="978" y="1057.8" width="178" height="10.68" rx="0" fill="#d5dad9" stroke="#1f2a30" stroke-width="1.5"/>
+<polyline points="992.24,1068.48 992.24,1218" fill="none" stroke="#6b7880" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1141.76,1068.48 1141.76,1218" fill="none" stroke="#6b7880" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1006.48" y="1018.64" width="42.72" height="39.16" rx="0" fill="#d9701c" stroke="#1f2a30" stroke-width="1.2"/>
+<rect x="1088.36" y="1011.52" width="21.36" height="46.28" rx="0" fill="#fff" stroke="#1f2a30" stroke-width="1.2"/>
+<rect x="1056.32" y="865.56" width="21.36" height="8.9" rx="0" fill="#f0c040" stroke="#1f2a30" stroke-width="1.2"/>
+<rect x="981.56" y="1146.8" width="56.96" height="62.3" rx="0" fill="#8f999e" stroke="#1f2a30" stroke-width="1.2"/>
+<polyline points="1138.2,1057.8 1138.2,865.56 1067,865.56" fill="none" stroke="#1f2a30" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="915.7,924.3 1716.8,783.04 1716.7,1218 1129.14,1218.07" fill="#d9701c18" stroke="none" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="915.7,924.3 1722.06,782.12" fill="none" stroke="#d9701c" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"/>
+<polyline points="915.7,924.3 1129.14,1218.07" fill="none" stroke="#d9701c" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"/>
+<polyline points="915.7,924.3 1716.7,924.3" fill="none" stroke="#6b7880" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="3 5"/>
+<circle cx="915.7" cy="920.74" r="23.14" fill="#fff" stroke="#1f2a30" stroke-width="2"/>
+<polyline points="915.7,943.88 915.7,1057.8" fill="none" stroke="#d8d2c4" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="915.7,1057.8 906.8,1218" fill="none" stroke="#d8d2c4" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="915.7,965.24 965.54,1013.3 1018.94,1018.64" fill="none" stroke="#b9b2a2" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1707.8" y="918.3" font-size="13" fill="#6b7880" text-anchor="end">горизонт</text>
+<text x="1707.8" y="780.3" font-size="14" fill="#d9701c" text-anchor="end">верх кадра: 10° над горизонтом</text>
+<text x="1396.3" y="1004.4" font-size="14" fill="#1f2a30" text-anchor="start">лоток, стрелка и двор видны вместе</text>
+<rect x="1259.24" y="1136.12" width="78.32" height="81.88" rx="0" fill="#e3e6e5" stroke="#6b7880" stroke-width="1"/>
+<text x="1298.4" y="1182.4" font-size="13" fill="#6b7880" text-anchor="middle">табурет</text>
+<polyline points="915.7,1234.02 978,1234.02" fill="none" stroke="#6b7880" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><polyline points="915.7,1229.02 915.7,1239.02" fill="none" stroke="#6b7880" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><polyline points="978,1229.02 978,1239.02" fill="none" stroke="#6b7880" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><text x="946.85" y="1254.02" font-size="14" fill="#6b7880" text-anchor="middle">0,35</text>
+<polyline points="978,1234.02 1156,1234.02" fill="none" stroke="#6b7880" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><polyline points="978,1229.02 978,1239.02" fill="none" stroke="#6b7880" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1156,1229.02 1156,1239.02" fill="none" stroke="#6b7880" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><text x="1067" y="1254.02" font-size="14" fill="#6b7880" text-anchor="middle">1,0</text>
+<polyline points="1170.24,1218 1170.24,1057.8" fill="none" stroke="#6b7880" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1165.24,1218 1175.24,1218" fill="none" stroke="#6b7880" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><polyline points="1165.24,1057.8 1175.24,1057.8" fill="none" stroke="#6b7880" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><text x="1178.24" y="1142.9" font-size="14" fill="#6b7880" text-anchor="start">0,9</text>
+<text x="1102.6" y="851.32" font-size="13" fill="#6b7880" text-anchor="middle">лампа 1,93</text>
+</svg>

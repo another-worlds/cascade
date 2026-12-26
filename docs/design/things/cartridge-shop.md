@@ -2,7 +2,7 @@
 
 Status: draft by Claude, 2026-12-26, for Alex. [«Попутчик»](rifle.md) shoots cartridges and nobody makes them: this page says where they come
 from, who works there and why the place is dug into the ground. How powder is made is not written here and not needed: it is brought. Nothing in
-the game changes from this page.
+the game changes from this page. On 26 December Alex took the essence of the sheets; **the look of this shop is to be remade**, do not build by the picture.
 
 ---
 
