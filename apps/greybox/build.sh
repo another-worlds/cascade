@@ -11,6 +11,10 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 out=${1:-$here/dist}
 pkg=${2:-}
+# The script changes directory below: make relative paths absolute first, so
+# the commands in README.md work from the repository root.
+case "$out" in /*) ;; *) out="$(pwd)/$out" ;; esac
+case "$pkg" in /* | "") ;; *) pkg="$(pwd)/$pkg" ;; esac
 
 # The page and the bundle must agree: every THREE.Name in the page is
 # exported by three-entry.js.
