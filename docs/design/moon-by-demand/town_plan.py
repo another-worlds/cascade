@@ -7,6 +7,7 @@ import math
 import sys
 
 import town_data as D
+import town_top as U
 
 C = {1: '#ce584e', 2: '#86ac64', 3: '#a47ce0', 4: '#5c96e0', 5: '#ec9a2c', 0: '#969ca0'}
 W, H = 1640, 1330
@@ -41,8 +42,20 @@ def floor(ox, oy, k, z, tier, title, sub):
     text(ox, oy - 8, sub, 13, '#a9aca8')
     sx, sy = X(D.SHAFT[0]), Y(D.SHAFT[1])
     if tier != 'F':
-        for x0, x1, y0, y1 in {'A': [(-16, 60, 3.4, 4.2)], 'B': [(-27, 69, 2.6, 4.2), (60, 92, 3.4, 4.2)], 'C': [(-12, 69, 3.4, 4.2)]}[tier]:
+        for x0, x1, y0, y1 in {'A': [(-16, 60, 3.4, 4.2)], 'B': [(-27, 1.4, 2.6, 4.2), (14.6, 69, 2.6, 4.2), (60, 74.2, 3.4, 4.2), (83, 92, -3.2, 4.2)], 'C': [(-12, 69, 3.4, 4.2)]}[tier]:
             add(f'<rect x="{X(x0):.1f}" y="{Y(D.YC + y1):.1f}" width="{(x1 - x0) * k:.1f}" height="{(y1 - y0) * k:.1f}" fill="#4a5258"/>')
+        for x, t in ((36, 'B'), (24, 'C'), (-10, 'B')):        # the roofed bridges across, the stairs, the ribs
+            if t == tier:
+                add(f'<rect x="{X(x - 1.3):.1f}" y="{Y(D.YC + 3.4):.1f}" width="{2.6 * k:.1f}" height="{7.5 * k:.1f}" fill="#5c96e0" fill-opacity=".8" stroke="#14171b"/>')
+        for x, t in ((27.5, 'B'), (-4.5, 'B'), (53, 'C'), (15.5, 'C'), (57.5, 'B')):
+            if t == tier:
+                for i in range(6):
+                    add(f'<line x1="{X(x + i * .5):.1f}" y1="{Y(D.YC + 3.2):.1f}" x2="{X(x + i * .5):.1f}" y2="{Y(D.YC + 2.0):.1f}" stroke="#d8dad6" stroke-width="1.2"/>')
+        for x in (-40, -31.4, -16.6, -3.6, 19.5, 31.5, 43.5, 59.3, 63.8):
+            for s in (-1, 1):
+                y = half(x, zz(x)) - .9
+                if y > 2:
+                    add(f'<rect x="{X(x) - 3:.1f}" y="{Y(D.YC + s * y) - 4:.1f}" width="6" height="8" fill="#5c96e0"/>')
     else:
         a = [(X(x), Y(D.YC)) for x in range(-40, 58, 4)]
         add(f'<path d="M{" L".join(f"{p:.1f} {q:.1f}" for p, q in a)}" stroke="#4a5258" stroke-width="{5.8 * k:.0f}" fill="none"/>')
@@ -79,8 +92,11 @@ def floor(ox, oy, k, z, tier, title, sub):
         text(sx, sy + 9 * k, 'Клетевая', 11.5, '#d8dad6', 'middle', True)
     if tier == 'A':
         add(f'<circle cx="{X(D.HOLE[0]):.1f}" cy="{Y(D.YC):.1f}" r="{9 * k:.1f}" fill="none" stroke="{C[3]}" stroke-dasharray="5 4"/>')
-        text(X(D.HOLE[0]) + 6, Y(D.YC - 3), 'над этим', 11.5, C[3], 'middle')
-        text(X(D.HOLE[0]) + 6, Y(D.YC - 3) + 14, 'крышка', 11.5, C[3], 'middle')
+        text(X(68.6), Y(D.YC - 1), 'крышка', 11, C[3], 'middle')
+    if tier in 'AB':                       # the lift: it goes past the upper street and stands at the scales
+        dx, dy = X(U.DISC[0]), Y(-U.DISC[1])
+        add(f'<circle cx="{dx:.1f}" cy="{dy:.1f}" r="{U.DISC[2] * k:.1f}" fill="#5c96e0" fill-opacity="{.25 if tier == "A" else .75}" stroke="#ec9a2c" stroke-width="3" stroke-dasharray="6 5"/>')
+        text(dx, dy + 4, 'Диск', 12, '#f0f0ec' if tier == 'A' else '#0f1114', 'middle', True)
 
 
 LABEL = {'shop': 'Лавка', 'bar': 'Бар', 'artel': 'Артель', 'scale': 'Весы', 'bath': 'Баня', 'homes_1': 'Семейный ряд', 'homes_2': 'Нижний ряд', 'gauge': 'Давле-|ние', 'oxygen': 'Кислородный|цех', 'lamps': 'Жетоны', 'bar_a': 'Казарма А', 'bar_b': 'Казарма Б',
@@ -93,7 +109,7 @@ for i, s in enumerate((1, 2, 3, 4, 5)):
     text(1032 + i * 118, 42, f'{s}. {D.STAGES[s]}', 15, '#d8dad6', b=True)
 k = 5.05
 floor(40, 120, k, D.TIERS['A'], 'A', 'Верхняя улица, глубина 24 м', 'школа, контора, семьи; за перилами семь метров до следующей улицы')
-floor(850, 120, k, D.TIERS['B'], 'B', 'Клетевая улица, глубина 31 м', 'сюда приходит клеть: жетоны, скафандры, лазарет, столовая')
+floor(850, 120, k, D.TIERS['B'], 'B', 'Клетевая улица, глубина 31 м', 'сюда приходят клеть и, четырьмя метрами выше, Диск: жетоны, скафандры, лазарет, столовая')
 floor(40, 460, k, D.TIERS['C'], 'C', 'Нижняя улица, глубина 38 м', 'баня, огород и всё, что пристроила осада; по концам замки')
 floor(850, 460, k, None, 'F', 'Дно, глубина 48 м', 'вода, кислород, мастерская, торг; дорога для машин, на полу никто не живёт')
 

@@ -19,7 +19,7 @@ real demand; he has not read this page. Nothing is built in the game. The brief 
 | [rudny-look.md](rudny-look.md) | why «Рудный-7» looked like the nineteenth century, the new look of the town, the lift «Диск», the yard grown to the edge of the crater, the marks; [rudny-top.svg](rudny-top.svg) is its plan |
 | [rudny-bubble.md](rudny-bubble.md) | the cave «Пузырь» as a working place: the store on twelve legs, the wheel of cassettes, who holds it |
 | [rudny-dangers.md](rudny-dangers.md) | workings that open and fall in by themselves, and a sheet of dangers: the sign before, what the hand does, what it costs |
-| [rudny-around.md](rudny-around.md) | nine small places round the mine, each explains something in it: a list |
+| [rudny-around.md](rudny-around.md) | nine small places round the mine, each explains something in it; [rudny-around.svg](rudny-around.svg) is their map, by [around_map.py](around_map.py) |
 | [rudny-fixed.md](rudny-fixed.md) | what does not change in «Рудный-7» while its look is made anew: the cave, the shaft, the streets, in metres of the game; [rudny-plan.json](rudny-plan.json) is the same for a script |
 | [marks.md](marks.md) | marks by danger and need, screens that work, the modules by X-ray and taken apart |
 | [method.md](method.md) | how the «Обоз» was made, step by step, for a session that was not there: the silhouette, what is worth its triangles, the budget, the check before showing |
