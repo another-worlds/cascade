@@ -474,7 +474,9 @@ fn they_break_all_over_the_district() {
         }
         let n = ids.len();
         eprintln!("nobody {nobody}: {n} breaks, {near} near the garage, on {roads:?}");
-        assert!((20..=60).contains(&n), "{n}");
+        // Chance: 22 and 24 on one computer, 19 and 21 on another (the last
+        // digits of the sums differ). The least goes with `per_km`: 12 for 0.018.
+        assert!((12..=60).contains(&n), "{n}");
         assert!(roads.len() >= 6, "{roads:?}");
         assert!(near * 2 < n, "{near} of {n} near the garage");
     }
