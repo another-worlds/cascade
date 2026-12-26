@@ -11,6 +11,7 @@
 node scripts/check.mjs demo              # весь набор, около минуты и сборка
 node scripts/check.mjs demo:shops        # одна сцена
 node scripts/check.mjs demo:noodles      # один тест
+node scripts/check.mjs demo:repair route-diag:free     # тесты и роботы вместе
 node apps/mvp/demo/past.mjs HEAD~3 noodles        # тот же тест на игре прошлого коммита
 node apps/mvp/demo/past.mjs --when=noodles        # какая правка его сломала, делением пополам
 ```

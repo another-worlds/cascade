@@ -106,6 +106,7 @@ from 0072; what is left between them stays free for the next ones.
 | [0113](0113-a-day-is-two-hours.md) | The clock, the light and the shifts go twelve times quicker, trips and hands do not; the sun goes round the horizon of the district; the mine changes hands oftener than in the model, for the demo | built by Claude on 2026-12-26, Alex has not looked |
 | [0114](0114-one-thing-goes-round-the-workshop.md) | The hall of «Север» by groups of one work; a hub goes round on a chain and looks as each machine left it; the press is silent, the stand finds the mistake; the untouched hooks come out of the seed | built by Claude on 2026-12-26, Alex has not looked |
 | [0115](0115-a-box-of-spares-in-the-bed.md) | A box of spares in the bed of the rover: eighteen nests, put in at a workshop, it feeds the diagnostic case | built by Claude on 2026-12-26, Alex has not looked |
+| [0116](0116-the-bots-share-a-page.md) | The bots of a push share a page whose world is put back to its first second between them; patience is counted by the processor; every unit of every machine is pulled out, and today's gaps stand in lists that may only grow shorter | built, 2026-12-25 |
 
 ## History (История)
 

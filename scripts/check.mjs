@@ -6,12 +6,13 @@
 //   node scripts/check.mjs demo:home demo:noodles    a scene or a test of it by name (apps/mvp/demo/README.md)
 //   node scripts/check.mjs push       before a push: lint, all core tests, the demo tests, short parts of the touched areas
 //   node scripts/check.mjs full       before branches are joined or the build is shown: everything
-//   node scripts/check.mjs route-hands:box route-law    these by name
+//   node scripts/check.mjs route-hands:box route-law demo:shops    these by name
 //
 //   --list         say what would run and why, run nothing
 //   --since=REF    the change begins at REF (the default: after a change what is not committed, or else
 //                  the last commit; before a push all that no remote branch holds yet)
 //   --again        run also what has passed on the very same build
+//   --apart        every bot on a page of its own, as `full` does
 //   --dist=DIR     play this built page, build nothing
 //
 // A check that passed is not run again while its inputs are the same bytes: the
@@ -27,7 +28,7 @@ import {createRequire} from 'node:module';
 import {availableParallelism, constants, freemem, setPriority, tmpdir} from 'node:os';
 import {delimiter, dirname, join, relative, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {AREAS, BOTS, EVERY, GAME, GREYBOX, OPEN, SCRIPTS} from './checks.mjs';
+import {AREAS, BOTS, EVERY, GAME, GREYBOX, LIKE_DEMO, OPEN, SCRIPTS} from './checks.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..'), TOOLS = join(ROOT, 'apps/mvp/tools'), DEMO = join(ROOT, 'apps/mvp/demo'), OUT = join(ROOT, 'target/check');
 const WIN = process.platform === 'win32';
@@ -35,13 +36,17 @@ const WIN = process.platform === 'win32';
 const SHARED = join(WIN && process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'Temp') : tmpdir(), 'cascade-checks');
 const args = process.argv.slice(2), names = args.filter((a) => !a.startsWith('--'));
 const opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => { const i = a.indexOf('='); return i < 0 ? [a.slice(2), true] : [a.slice(2, i), a.slice(i + 1)]; }));
-const TIERS = ['quick', 'demo', 'push', 'full'], tier = names.length === 0 ? 'quick' : TIERS.includes(names[0]) ? names[0] : names.every((n) => n.startsWith('demo:')) ? 'demo' : 'named';
+const TIERS = ['quick', 'demo', 'push', 'full'], tier = names.length === 0 ? 'quick' : TIERS.includes(names[0]) && names.length === 1 ? names[0] : names.every((n) => /^demo(:|$)/.test(n)) ? 'demo' : 'named';
+/** What of the demo set is asked for by name; an empty list with `demo` among the names is all of it. */
+const DEMOS = names.filter((n) => /^demo(:|$)/.test(n)).map((n) => n.slice(5)).filter(Boolean), BOTNAMES = names.filter((n) => !/^demo(:|$)/.test(n));
 const t0 = Date.now(), secs = (t = t0) => Math.round((Date.now() - t) / 1000);
 const die = (text) => { console.error(`check: ${text}`); process.exit(2); };
-for (const k of Object.keys(opt)) if (!['list', 'since', 'again', 'dist'].includes(k)) die(`no such option --${k}`);
+for (const k of Object.keys(opt)) if (!['list', 'since', 'again', 'apart', 'dist'].includes(k)) die(`no such option --${k}`);
 
-// A bot that nobody wrote into the table would never be played.
-for (const f of tier !== 'demo' && existsSync(TOOLS) ? readdirSync(TOOLS) : []) if (/^(route|story|raid|check|jumps|wrist)[\w-]*\.mjs$/.test(f) && !/-kit\.mjs$|^check-air/.test(f) && !BOTS[f.slice(0, -4)]) die(`${f} has no line in scripts/checks.mjs`);
+/** Where the table is behind the bots. It is said and what can be played is played: a push does not wait for a line of a table. */
+const behind = [];
+// A bot that nobody wrote into the table is played whole, as one of a minute.
+for (const f of existsSync(TOOLS) ? readdirSync(TOOLS) : []) if (/^(route|story|raid|check|jumps|wrist)[\w-]*\.mjs$/.test(f) && !/-kit\.mjs$|^check-air/.test(f) && !BOTS[f.slice(0, -4)]) { BOTS[f.slice(0, -4)] = {s: 60}; behind.push(`${f} has no line, it is played whole`); }
 
 // ---------- what changed ----------
 
@@ -60,7 +65,7 @@ function changed() {
 const HERE = new Set(Object.keys(BOTS).filter((b) => existsSync(join(TOOLS, `${b}.mjs`)))), lost = Object.keys(BOTS).filter((b) => !HERE.has(b));
 if (lost.length) {
   const paths = lost.map((b) => `apps/mvp/tools/${b}.mjs`), was = [...git('ls-tree', '--name-only', 'HEAD', ...paths), ...git('log', '--diff-filter=D', '--format=', '--name-only', '--', ...paths)];
-  if (was.length) die(`${was[0]} is deleted, but scripts/checks.mjs still plays it: take its line out too and say why`);
+  if (was.length) behind.push(`${was[0]} is deleted: take its line out too and say why`);
 }
 const BROWSER = new Set([...HERE].filter((b) => !BOTS[b].place && ![...closure(join(TOOLS, `${b}.mjs`))].some((f) => /NOBROWSER|node-page/.test(readFileSync(f, 'utf8')))));
 const plays = (bot) => HERE.has(bot) && !BROWSER.has(bot);
@@ -92,14 +97,17 @@ function short(id) {
   const [bot, list] = id.split(':'), b = BOTS[bot], s = partsOf(b), few = (list?.split(',') ?? wholeOf(b)).filter((p) => s[p] <= 10);
   return few.length ? [`${bot}:${few.join(',')}`] : !list && b.s <= 10 ? [bot] : [];
 }
+/** Files of the game that all systems share: after a change of one the demo set plays too. */
+const commons = [];
 function choose(files) {
   const want = new Map(), add = (id, why) => { const [bot, list] = id.split(':'); if (!plays(bot)) return; const w = want.get(bot) ?? want.set(bot, {parts: new Set(), whole: false, why: new Set()}).get(bot); w.why.add(why); if (list) for (const p of list.split(',')) w.parts.add(p); else w.whole = true; };
   if (tier === 'demo') return [];
-  if (tier === 'named') for (const n of names) { play(n); if (!plays(n.split(':')[0])) die(`${n.split(':')[0]} ${HERE.has(n.split(':')[0]) ? 'of this branch plays only in a browser: start it by hand' : 'is not in this branch'}`); add(n, 'asked'); }
+  if (tier === 'named') for (const n of BOTNAMES) { play(n); if (!plays(n.split(':')[0])) die(`${n.split(':')[0]} ${HERE.has(n.split(':')[0]) ? 'of this branch plays only in a browser: start it by hand' : 'is not in this branch'}`); add(n, 'asked'); }
   else if (tier === 'full') for (const b of Object.keys(BOTS)) add(b, 'all');
   else {
     const game = files.filter((f) => GAME.test(f));
     for (const f of game) {
+      if (tier === 'quick' && existsSync(DEMO) && !AREAS.some((a) => a.files.test(f)) && !/^apps\/mvp\/tools\//.test(f)) commons.push(f);
       const tool = /^apps\/mvp\/tools\/([\w-]+)\.mjs$/.exec(f)?.[1];
       if (tool && BOTS[tool]) { add(tool, 'the bot itself'); continue; }
       if (tool) {
@@ -109,25 +117,33 @@ function choose(files) {
       }
       const areas = AREAS.filter((a) => a.files.test(f));
       // A file that no area names is shared by all: then one bot of every system plays.
-      if (!areas.length) for (const id of EVERY) add(id, `shared: ${f}`);
+      // After a change the demo tests look at them all in a minute, and the bots only for ten seconds each.
+      if (!areas.length) for (const id of tier === 'quick' && existsSync(DEMO) ? EVERY.flatMap(short) : EVERY) add(id, `shared: ${f}`);
       for (const a of areas) for (const id of [...a.quick, ...a.bots.flatMap(short)]) add(id, a.id);
     }
     // Before a push the demo tests walk out of the flat and to the ship themselves.
-    if (game.length && !(tier === 'push' && existsSync(DEMO))) add(EVERY[0], 'every change');
+    if (game.length && !(tier === 'push' && existsSync(DEMO))) add('route:walk', 'every change');
   }
   return [...want].flatMap(([bot, w]) => pieces(play(w.whole || !w.parts.size ? bot : `${bot}:${[...w.parts].join(',')}`, [...w.why].slice(0, 3).join('; '))));
 }
-// A name in the table that no bot answers to is found now, not on the day its file is touched.
-for (const id of [...EVERY, ...AREAS.flatMap((a) => [...a.quick, ...a.bots])]) play(id);
-// Neither is a part forgotten: those a bot names in its usage and, if they go by the common name, asks for in its text.
-// The demo tests play no bot: a table that is behind does not stop them.
-if (tier !== 'demo') for (const [bot, b] of Object.entries(BOTS)) if (b.parts && plays(bot)) {
+// The table and the bots drift apart: what a bot has lost is not asked for, what the table does not know is named.
+for (const [bot, b] of Object.entries(BOTS)) if (b.parts && plays(bot)) {
   const text = readFileSync(join(TOOLS, `${bot}.mjs`), 'utf8'), has = Object.keys(partsOf(b));
-  const names = [...[...text.matchAll(new RegExp(`--${b.key ?? 'only'}=([a-z][\\w,|-]+)`, 'g'))].flatMap((m) => m[1].split(/[,|]/)), ...(b.key ? [] : [...text.matchAll(/(?<![.\w])(?:part|on|only|want)\('([a-z][\w-]*)'/g)].map((m) => m[1]))];
-  for (const n of names) if (n && !has.some((p) => p === n || p.startsWith(`${n}-`))) die(`${bot}.mjs has a part «${n}» that scripts/checks.mjs does not know`);
+  const asked = [...[...text.matchAll(new RegExp(`--${b.key ?? 'only'}=([a-z][\\w,|-]+)`, 'g'))].flatMap((m) => m[1].split(/[,|]/)), ...(b.key ? [] : [...text.matchAll(/(?<![.\w])(?:part|on|only|want)\('([a-z][\w-]*)'/g)].map((m) => m[1]))];
+  for (const n of new Set(asked)) if (n && !has.some((p) => p === n || p.startsWith(`${n}-`))) behind.push(`${bot} has a part «${n}» that the table does not know`);
   // A bot asked for a part it does not have plays nothing and is content.
-  for (const p of Object.keys(b.parts)) if (!new RegExp(`(?<![\\w-])${p}(?![\\w-])`).test(text)) die(`scripts/checks.mjs asks ${bot}.mjs for a part «${p}» that it does not have`);
+  for (const p of Object.keys(b.parts)) if (!new RegExp(`(?<![\\w-])${p}(?![\\w-])`).test(text)) { delete b.parts[p]; behind.push(`${bot} has no part «${p}» any more`); }
 }
+/** A name of the table without the parts and bots that are gone; null: nothing is left of it. */
+function still(id) {
+  const [bot, list] = id.split(':'), b = BOTS[bot];
+  if (!b) { behind.push(`no bot «${bot}», asked for by ${id}`); return null; }
+  const left = list?.split(',').filter((p) => p in partsOf(b));
+  if (list && left.length < list.split(',').length) behind.push(`${id}: only ${left.join(',') || 'nothing'} of it is there`);
+  return !list ? id : left.length ? `${bot}:${left.join(',')}` : null;
+}
+if (existsSync(DEMO)) EVERY.splice(0, EVERY.length, ...EVERY.filter((id) => !LIKE_DEMO.includes(id)));
+for (const l of [EVERY, ...AREAS.flatMap((x) => [x.quick, x.bots])]) l.splice(0, l.length, ...l.map(still).filter(Boolean));
 
 // ---------- one set of slots for the machine ----------
 
@@ -171,8 +187,9 @@ function run(id, cmd, argv, {cwd = ROOT, env = {}, limit = 1800, out = null} = {
   return new Promise((done) => {
     let text = '', late = false;
     const p = spawn(cmd, argv, {cwd, env: {...process.env, PATH, Path: PATH, CARGO_TERM_COLOR: 'never', ...env}, windowsHide: true}); kids.add(p);
-    // The person at the machine and a build beside us go first.
-    try { setPriority(p.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* it has ended */ }
+    // The person at the machine and a build beside us go before a long run. A short one is waited for by a session:
+    // beside a bake of Blender it would stand for ten minutes.
+    if (tier === 'push' || tier === 'full') try { setPriority(p.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* it has ended */ }
     const timer = setTimeout(() => { late = true; try { WIN ? execFileSync('taskkill', ['/pid', String(p.pid), '/t', '/f'], {stdio: 'ignore'}) : p.kill('SIGKILL'); } catch { /* gone */ } }, limit * 1000);
     const hear = (d) => { file.write(d); if (out) text += d; };
     p.stdout.on('data', hear); p.stderr.on('data', (d) => file.write(d));
@@ -194,7 +211,7 @@ const known = git('rev-list', '--max-count=3000', 'HEAD').find((c) => existsSync
 function tell(r) {
   rows.push(r);
   if (r.ok) return r;
-  r.why = why(r);
+  r.why ??= why(r);
   r.old = !r.late && r.why.every((l) => before[group(r.id)]?.includes(plain(l)));
   console.log(`${r.old ? 'old red' : 'RED'}  ${r.id} (${r.s} s)  ${relative(ROOT, r.log).replaceAll('\\', '/')}${r.old ? '' : `\n${r.why.slice(0, 4).map((l) => `     ${l.slice(0, 260)}`).join('\n')}`}`);
   return r;
@@ -269,23 +286,67 @@ async function buildPage() {
   cpSync(join(mvp, 'index.html'), join(DIST, 'index.html'));
   return DIST;
 }
+const logOf = (j, how) => join(OUT, 'logs', `${j.id.replace(/[^\w.-]+/g, '_').slice(0, 110)}.${how}.log`);
+/** Bots in a process of their own, in this order on one page: {r, said: id → {code, s, cpu}}. Their time is counted by the processor (tools/patience.mjs). */
+async function onPage(name, jobs, how) {
+  const plan = join(OUT, 'many', `${name.replace(/[^\w.-]+/g, '_').slice(0, 110)}.json`);
+  mkdirSync(dirname(plan), {recursive: true});
+  writeFileSync(plan, JSON.stringify(jobs.map((j) => ({id: j.id, file: j.file, argv: j.argv, log: logOf(j, how), limit: j.limit, fresh: Boolean(j.fresh) || jobs.length === 1}))));
+  const r = await run(name, process.execPath, [join(TOOLS, 'many.mjs'), plan], {env: {NOBROWSER: '1'}, out: true, limit: 3600});
+  return {r, said: new Map(r.text.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l)).map((x) => [x.id, x]))};
+}
+/**
+ * Pieces that play one after another on one page (tools/many.mjs): to open it takes as long as a short part plays.
+ * Those that were not green there play again at once (`alone`), each on a page of its own, and only that is a red.
+ */
+async function together(list, alone) {
+  const all = list.reduce((n, j) => n + j.s, 0), hosts = Array.from({length: Math.max(1, Math.min(OURS, Math.round(all / 45)))}, () => ({s: 0, jobs: []})), met = [];
+  // The longest first, each to the page that has the least to do; who needs an untouched page begins one.
+  const turn = (j) => (j.fresh ? 1e4 : j.last ? -1e4 : 0) + j.s;
+  for (const j of [...list].sort((x, y) => turn(y) - turn(x))) { const h = hosts.reduce((p, q) => (q.s < p.s ? q : p)); h.jobs.push(j); h.s += j.s; }
+  await Promise.all(hosts.filter((h) => h.jobs.length).map(async (h, n) => {
+    const free = await slot(1e5 + h.s), log = (j) => logOf(j, 'shared');
+    let said;
+    try { said = (await onPage(`page-${n + 1}`, h.jobs, 'shared')).said; } finally { free(); }
+    let before = null;
+    const again = [];
+    for (const j of h.jobs) {
+      const x = said.get(j.id);
+      // Green in no time: the table asks for something that the bot does not play by itself.
+      if (x?.code === 0 && x.s < 0.3) tell({id: j.id, ok: false, s: 0, log: log(j), why: ['FAIL it has played nothing: scripts/checks.mjs asks for a part that does not play by itself']});
+      else if (x?.code === 0) { rows.push({id: j.id, ok: true, s: Math.round(x.s)}); spent[j.id] = Math.round(x.s); remember(j.key, j.id); } else { again.push(j); if (x) met.push([j, before]); }
+      before = j.id;
+    }
+    await Promise.all(again.map((j) => alone(j.b)));
+  }));
+  return met;
+}
 async function bots(list) {
   const dist = await page();
   if (!dist) return;
-  const bytes = hashOf(dist), one = (b, say, weight = b.s) => {
+  const bytes = hashOf(dist), job = (b) => {
     const def = BOTS[b.bot], id = b.parts ? `${b.bot}:${b.parts.join(',')}` : b.bot, file = join(TOOLS, `${b.bot}.mjs`), key = !b.parts ? [] : def.ways?.[b.parts[0]]?.slice(1) ?? [`--${def.key ?? 'only'}=${b.parts.join(',')}`];
     const how = [...(def.place ? [] : ['--node', '--shots=0']), ...(def.args ?? []), ...key];
-    const argv = [file, dist, ...(def.place ? [] : [join(OUT, 'bots', id.replace(/[^\w.-]+/g, '_'))]), ...how];
-    return once(id, sha('bot', bytes, process.version, how.join(' '), b.bot, ...[...closure(file)].map((x) => readFileSync(x))), () => run(id, process.execPath, argv, {env: {NOBROWSER: '1'}, limit: Math.max(180, b.s * 5)}), say, weight);
+    return {id, file, argv: [dist, ...(def.place ? [] : [join(OUT, 'bots', id.replace(/[^\w.-]+/g, '_'))]), ...how], key: sha('bot', bytes, process.version, how.join(' '), b.bot, ...[...closure(file)].map((x) => readFileSync(x))), s: Math.max(1, b.s - OPEN), limit: Math.max(180, b.s * 5), fresh: def.fresh, last: def.last, place: def.place};
   };
-  await Promise.all(list.map(async (b) => {
+  const one = (b, say, weight = b.s) => { const j = job(b); return once(j.id, j.key, async () => {
+    if (!existsSync(join(TOOLS, 'many.mjs'))) return run(j.id, process.execPath, [j.file, ...j.argv], {env: {NOBROWSER: '1'}, limit: j.limit});
+    const {r, said} = await onPage(j.id, [j], 'own'), x = said.get(j.id);
+    return {...r, ok: x?.code === 0, late: r.late || /^HUNG/m.test(r.text), log: logOf(j, 'own')};
+  }, say, weight); };
+  // `full` gives every bot a page of its own; the checks of a place measure the page as it was opened.
+  const share = tier !== 'full' && !opt.apart && existsSync(join(TOOLS, 'many.mjs')) ? list.filter((b) => !BOTS[b.bot].place).map((b) => ({b, ...job(b)})).filter((j) => !passed(j.key)) : [];
+  const alone = async (b) => {
     // The first red part may cut off the ones after it: then each part plays alone.
     if (!(b.parts?.length > 1)) return one(b, tell);
     const r = await one(b, (x) => x);
     if (r.ok) { if (!r.kept) rows.push(r); return; }
     const apart = await Promise.all(b.parts.map((p) => one(play(`${b.bot}:${p}`, b.why), tell, 1e3)));
     if (apart.every((x) => x.ok)) tell(r);
-  }));
+  };
+  const met = share.length > 1 ? await Promise.all([together(share, alone), ...list.filter((b) => !share.some((j) => j.b === b)).map((b) => one(b, tell, 2e5))]).then((r) => r[0]) : (await Promise.all(list.map(alone)), []);
+  // Green alone and red after a neighbour: the bot counts on an untouched world, or the game keeps something of the neighbour's.
+  for (const [j, before] of met) if (rows.some((r) => r.ok && r.id === j.id)) console.log(`${j.id} passes on a page of its own, but not ${before ? `after ${before}` : 'on a shared one'}: ${relative(ROOT, join(OUT, 'logs')).replaceAll('\\', '/')}/${j.id.replace(/[^\w.-]+/g, '_').slice(0, 110)}.shared.log`);
 }
 /**
  * The demo tests; what is red speaks in the player's words (ADR 0101). The scenes share four pages:
@@ -304,13 +365,13 @@ async function demo(only) {
     const id = `demo:${its.join('+')}`, json = join(OUT, 'demo', `${its.join('+')}.json`);
     const key = sha('demo', bytes, process.version, list.map((t) => t.id).join(), ...[...closure(runner), ...its.flatMap((n) => [...closure(join(DEMO, 'scenes', `${n}.mjs`))])].map((x) => readFileSync(x)));
     rmSync(json, {force: true});
-    return once(id, key, () => run(id, process.execPath, ['--enable-source-maps', runner, dist, `--only=${list.map((t) => t.id).join()}`, `--json=${json}`, ...(opt.dist ? ['--foreign'] : [])], {limit: 180}), (r) => {
+    return once(id, key, () => run(id, process.execPath, ['--enable-source-maps', runner, dist, `--only=${list.map((t) => t.id).join()}`, `--json=${json}`, ...(opt.dist ? ['--foreign'] : [])], {limit: 3600}).then((r) => ({...r, late: r.late || /^HUNG/m.test(readFileSync(r.log, 'utf8'))})), (r) => {
       const said = existsSync(json) ? JSON.parse(readFileSync(json, 'utf8')) : null;
       left.push(...said?.left ?? []); old.push(...said?.old ?? []);
       if (r.ok) { rows.push(r); return r; }
       // It hangs or the process has died: the last test it named was the one.
       const last = [...readFileSync(r.log, 'utf8').matchAll(/^… (.+)$/gm)].at(-1)?.[1], t = list.find((x) => x.id === last) ?? {...list[0], id: its[0], name: `Сцена «${list[0].title}» открывается`};
-      const reds = said?.reds ?? [{id: t.id, whose: 'unclear', what: 'тест не кончается', text: report.words({test: t, whose: 'unclear', what: r.late ? `тест завис: остановлен через ${r.s} с` : 'процесс с игрой упал', instead: `игра или тест попали в бесконечный цикл или кончилась память; тесты после него не сыграны (сцены ${its.join(', ')})`}, {...report.stateOf(), foreign: Boolean(opt.dist)})}];
+      const reds = said?.reds ?? [{id: t.id, whose: 'unclear', what: 'тест не кончается', text: report.words({test: t, whose: 'unclear', what: r.late ? 'тест завис: он потратил вдесятеро больше процессорного времени, чем самый длинный' : 'процесс с игрой упал', instead: `игра или тест попали в бесконечный цикл или кончилась память; тесты после него не сыграны (сцены ${its.join(', ')})`}, {...report.stateOf(), foreign: Boolean(opt.dist)})}];
       r.why = reds.map((x) => `FAIL ${x.id} ${x.whose}: ${x.what}`); r.old = r.why.every((l) => before.demo?.includes(plain(l)));
       rows.push(r); console.log(`${r.old ? 'old red' : 'RED'}  ${id} (${r.s} s)  ${relative(ROOT, r.log).replaceAll('\\', '/')}\n\n${reds.map((x) => x.text).join('\n\n')}\n`);
       return r;
@@ -344,7 +405,7 @@ const list = choose(files ?? []).sort((a, b) => b.s - a.s);
 const OWN = /^apps\/mvp\/demo\/.*\.mjs$/, scenesOf = () => { const own = files.filter((f) => OWN.test(f)).map((f) => /\/scenes\/([\w-]+)\.mjs$/.exec(f)?.[1]); return own.includes(undefined) ? [] : own; };
 const RUST = /^(crates\/|schema\/|Cargo\.)/, jobs = [];
 const wants = {
-  demo: tier === 'demo' || (tier === 'full' || tier === 'push' ? has(GAME) || has(OWN) : tier === 'quick' && has(OWN)) && existsSync(DEMO),
+  demo: tier === 'demo' || tier === 'named' && names.length > BOTNAMES.length || (tier === 'full' || tier === 'push' ? has(GAME) || has(OWN) : tier === 'quick' && (has(OWN) || commons.length > 0)) && existsSync(DEMO),
   docs: tier !== 'named' && has(/\.md$|^docs\//), fmt: tier !== 'named' && has(/\.rs$/), core: tier !== 'named' && has(RUST),
   greybox: (tier === 'push' || tier === 'full') && has(GREYBOX),
   clippy: (tier === 'push' || tier === 'full') && has(RUST),
@@ -356,6 +417,7 @@ const bare = !list.length && !wants.demo && tier !== 'named' && has(GAME) && exi
 const CODE = /^(?!docs\/|scripts\/|\.github\/).*\.(?:m?js|rs|html|sh|py|json|glsl)$/, blind = (files ?? []).filter((f) => CODE.test(f) && !GAME.test(f) && !OWN.test(f) && !RUST.test(f) && !(GREYBOX.test(f) && wants.greybox) && !scripts.some((x) => x.files.test(f)));
 const some = (l, n = 4) => `${l.slice(0, n).join(', ')}${l.length > n ? ` and ${l.length - n} more` : ''}`;
 function aside() {
+  if (behind.length && (list.length || bare)) console.log(`scripts/checks.mjs is behind, nothing waits for it: ${some([...new Set(behind)], 6)}`);
   if (blind.length) console.log(`no ${tier === 'push' ? '' : `${tier} `}check looks at ${some(blind)}`);
   if (BROWSER.size && (list.length || bare)) console.log(`not played, they know only a browser: ${some([...BROWSER], 8)}`);
 }
@@ -368,6 +430,8 @@ if (opt.list) {
   process.exit(0);
 }
 if (!Object.values(wants).some(Boolean) && !list.length && !scripts.length && !bare) { aside(); console.log(files.length ? `check ${tier}: nothing to check in ${files.length} changed files` : `check ${tier}: nothing has changed (--since=REF names another beginning)`); process.exit(0); }
+if (wants.demo && !existsSync(join(ROOT, 'apps/mvp/src/main.mjs'))) die('this branch has no game (apps/mvp/src): there is nothing for the demo tests to play');
+if (wants.demo && !existsSync(DEMO)) die('this branch has no demo tests (apps/mvp/demo)');
 rmSync(join(OUT, 'logs'), {recursive: true, force: true}); mkdirSync(join(OUT, 'logs'), {recursive: true});
 if (wants.docs) jobs.push(lint('docs', process.execPath, ['scripts/check-docs.mjs']));
 if (wants.fmt) jobs.push(lint('fmt', 'cargo', ['fmt', '--all', '--check']));
@@ -376,7 +440,7 @@ if (wants.core) jobs.push(core());
 if (wants.clippy) jobs.push(lint('clippy', 'cargo', ['clippy', '--all-targets', '--', '-D', 'warnings']));
 if (wants.greybox) jobs.push(greybox());
 if (list.length) jobs.push(bots(list));
-if (wants.demo) { if (!existsSync(DEMO)) die('this branch has no demo tests (apps/mvp/demo)'); jobs.push(demo(tier === 'demo' ? names.filter((n) => n !== 'demo').map((n) => n.replace(/^demo:/, '')) : tier === 'quick' ? scenesOf() : [])); }
+if (wants.demo) jobs.push(demo(tier === 'demo' || tier === 'named' ? DEMOS : tier === 'quick' && !commons.length ? scenesOf() : []));
 if (bare) jobs.push(page().then((ok) => ok && rows.push({id: 'page-bundle', ok: true, s: 0})));
 await Promise.all(jobs);
 const red = rows.filter((r) => !r.ok), fresh = red.filter((r) => !r.old), bad = tier === 'full' ? red : fresh, kept = rows.filter((r) => r.kept).length;

@@ -2179,6 +2179,8 @@ mod tests {
     use super::super::super::World;
     use super::*;
 
+    mod every_unit;
+
     fn enter(w: &mut World, id: &str) -> usize {
         let i = w.fleet_index(id).unwrap();
         let c = &mut w.region.fleet.cars[i];

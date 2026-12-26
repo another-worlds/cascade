@@ -22,10 +22,10 @@ export const install = (B) => B.ev(installForge);
 export const enter = (B) => run(B, IN);
 /** The carbine out of two own ingots, by hand; it ends in the hands. */
 export async function bench(B) { await run(B, BENCH); return end(B); }
-/** From the bench to the lane, three bolts into the target. */
-export async function range(B) { await run(B, LANE); const r = await one(B, 'three shots', 'fire', [68.38, 1.4, -58.2], 3); await B.shot?.('target'); return {...r, ...(await end(B))}; }
+/** From the bench to the lane, three bolts into the target; `here`: a start has put the player there, there is no way to walk. */
+export async function range(B, {here = false} = {}) { if (!here) await run(B, LANE); const r = await one(B, 'three shots', 'fire', [68.38, 1.4, -58.2], 3); await B.shot?.('target'); return {...r, ...(await end(B))}; }
 /** From the lane to the stand and the measured numbers. */
-export async function stand(B) { await one(B, 'holster', 'holster'); await run(B, STAND); const r = await one(B, 'measured', 'rows'); await B.shot?.('stand'); await one(B, 'off the stand', 'stand'); return {...r, ...(await end(B))}; }
+export async function stand(B, {here = false} = {}) { await one(B, 'holster', 'holster'); await run(B, here ? STAND.slice(1) : STAND); const r = await one(B, 'measured', 'rows'); await B.shot?.('stand'); await one(B, 'off the stand', 'stand'); return {...r, ...(await end(B))}; }
 
 const end = async (B) => ({...(await one(B, 'in the hands', 'hands')), ...(await one(B, 'sums', 'sums'))});
 

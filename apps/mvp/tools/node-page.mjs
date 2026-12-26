@@ -123,17 +123,57 @@ function install(dist, query) {
   return (stubs = {errors, doc, events});
 }
 
-let opened = 0;
+let opened = 0, last = null, handed = false, clean = true, keeps = false;
+/** The next bot of this process (many.mjs) may take the page of the one before, its world as on the first second; `fresh`: it needs a page of its own. */
+export function nextBot(fresh = false) { handed = !fresh; clean = true; keeps = true; }
+/**
+ * The core lives in one piece of memory. A copy of it, taken when the page has opened, is the whole world:
+ * money, things, crimes, people. Put back, it is the first second again. What the page itself remembers beside
+ * it is put right by hand: its clock, the last fact it has heard, its counters.
+ */
+async function firstSecond(dir) {
+  const {memory} = await (await import(pathToFileURL(join(dir, 'pkg/cascade_web.js')).href)).default(), M = globalThis.__mvp, {g} = M.game, W = M.work.W;
+  const was = new Uint8Array(memory.buffer).slice(), t = g.t, seq = W.lastSeq;
+  // On one's feet, nothing open, nothing in the hands.
+  const calm = () => { M.debug?.jump('city-court'); M.advance(0.5); };
+  return () => {
+    calm(); // still in the old world: what the page held of it, it puts down there
+    new Uint8Array(memory.buffer).set(was);
+    g.t = t; W.lastSeq = seq; W.newFacts.length = 0; W.log.length = 0; W.ledger.length = 0;
+    if (M.region) M.region.log.length = 0;
+    localStorage.clear();
+    W.refresh(); M.region?.refresh();
+    calm();
+    W.lastSeq = Math.max(seq, W.st.facts?.at(-1)?.seq ?? 0);
+  };
+}
 /** The page of a build folder; a second one replaces `window.__mvp`. */
 export async function openNodePage(dist, query = '?debug&fixed=1') {
-  const dir = resolve(dist), s = install(dir, query);
+  const dir = resolve(dist), key = [dir, ...[...new URLSearchParams(query)].map((x) => x.join('=')).sort()].join('|'), take = handed && last?.key === key;
+  handed = false; // whoever opens a second one himself wants a new one
+  if (take) {
+    const M = globalThis.__mvp;
+    M.input(Object.fromEntries([...M.game.g.keys].map((k) => [k, false]))); M.autopilot.stop();
+    last.rewind();
+    // What the page has counted so far is not of the next bot.
+    const c = M.game.g.checks; for (const k in c) if (typeof c[k] === 'number') c[k] = 0; else if (Array.isArray(c[k])) c[k].length = 0;
+    M.game.g.warps = 0;
+    last.page.errors.length = 0; clean = false;
+    return last.page;
+  }
+  last = null;
+  const s = install(dir, query);
+  if (clean) s.errors.length = 0; // of a page that the same bot opens again they stay
+  clean = false;
   globalThis.__mvpReady = false;
   s.doc.body.replaceChildren();
   await import(pathToFileURL(join(dir, 'main.js')).href + `?n=${++opened}`);
   if (!globalThis.__mvpReady) throw new Error('the page did not get ready');
-  return {
+  const page = {
     errors: s.errors, node: true,
     evaluate: async (f, a) => (typeof f === 'string' ? (0, eval)(f) : f(a)),
     async close() {},
   };
+  last = keeps ? {key, page, rewind: await firstSecond(dir)} : null;
+  return page;
 }
