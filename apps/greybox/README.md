@@ -145,3 +145,195 @@ A person is 1.8 m tall, eyes at 1.65 m, 0.6 m wide. A step up is at most
 fixed 60 Hz without drawing. A headless browser uses it to check: through
 the door, the window holds, step up 25 cm, jump onto 50 cm but not 75 cm,
 the stairs to 1.44 m, the 0.8 m doorway. They join CI with checkpoint 1.0.
+
+## Combat slice B: the orbit (`combat-orbital.html`)
+
+A slice for a playtest, on branch `misha/slice-combat-orbital` (Миша, voice,
+2026-12-16). It is one of two opposite readings of immersion in space combat;
+the other, on branch `misha/slice-combat-arcade`, is combat through the body,
+in a cockpit. The question both test: which one pulls you to play. A feel
+prototype, not a design: nothing here talks to the core, the numbers are tuned
+by hand.
+
+Immersion through mechanics that behave the way you expect, in the manner of
+Children of a Dead Earth. Two ships orbit one planet under honest two-body
+gravity (one plane, kilometres and seconds). The engine changes the orbit; the
+map shows where and when the paths meet. The gun reaches hundreds of
+kilometres and its slugs fly for a minute or two, each one a body on its own
+orbit; the target sees the volley and burns out of its way while it has fuel
+for that. Missiles steer themselves over thousands of kilometres, and the
+target's close defence shoots down a slow one. The enemy fires back the same
+way: a volley is announced with its time to arrival, and a burn in any
+direction lets it pass. You never see the enemy with your eyes: a mark on the
+map, a speck in the telescope, numbers and a log. Three views: the strategic
+map, a camera on a boom of your own ship, a telescope on the target. Time can
+be sped up to ×500, never through a volley in flight.
+
+After the first playtest (Миша, 2026-12-16):
+
+- The telescope zooms from two degrees of sky down to the enemy hull: the
+  wheel, two fingers, or + and − held; «цель» fits the hull in the frame.
+- Time in a fight: without leave the clock is held to ×20 near the enemy and
+  ×1 while shots fly. A fight is long, so the console offers a special
+  permission for this fight: up to ×100, a burn up to ×20, and a volley at
+  us drops the clock to ×5 instead of ×1. The permission lapses when the
+  ships part.
+- Thrust you can see: the hull turns toward the burn at about 40°/s with
+  thrusters puffing, the plume breathes, exhaust leaves the nozzle, the
+  engine lights the hull and rumbles; on the map an arrow shows each
+  ship's burn and the orbit line redraws ten times a second while burning.
+- A phone: the thrust is a pad of buttons to hold, the map and the
+  telescope zoom with two fingers, and the console moves under the view
+  in portrait (to the side in landscape) with the controls first.
+
+The crew (Миша, 2026-12-16; for a computer, not a phone): the slice now
+starts in first person. The captain of the «Вереск» wakes to the alarm in
+the crew quarters, walks the corridor to the armoured capsule in the middle
+of the ship, where three of the crew already sit (navigator, gunner,
+engineer), and takes the raised commander's seat. From the seat:
+
+- Tab gives the tactical console (the map, the cameras, the telescope as
+  before) and back; the commander's own screen shows the fight in short.
+- V turns the capsule's walls into one screen stitched from 125 hull
+  cameras: the bridge seems to hang in space, with the own radiators, the
+  ring and the guns around it and the target marked on the screen.
+- A kinetic hit shakes the capsule, flickers the lights, knocks out the
+  cameras on that side (their panel breaks into static, then goes dark
+  with «НЕТ СИГНАЛА») and sets the hull burning there for half a minute.
+  Enemy hits do it for real; H plays a drill hit that costs no hull.
+- The crew speak the log in subtitles. On a touch screen the slice skips
+  straight to the tactical console.
+
+### The sensors, the point defence and the scenario
+
+After the second playtest the capsule grew into a real combat information
+centre:
+
+- **The tactical table.** The seats stand in an arc behind a holographic
+  table at the front of the capsule; the whole crew faces it and the ship's
+  nose, so thrust presses them into their seats. The table shows the fight
+  from above: the planet, both orbits, the ships, missiles (ours amber, theirs
+  red and pulsing), volleys and the next pass, turned so that the own ship is
+  on the commander's side.
+- **Callouts on the camera walls.** In glass mode every tracked object gets a
+  bracket and a cut from the hull camera that sees it: radar far off, heat at
+  middle range, optics close (the thresholds differ for a ship, a missile
+  burning or coasting, and a volley). The most dangerous object gets a full
+  window: the picture, its numbers (range, closing, time to arrival, fuel,
+  point defence state) and an X-ray breakdown of what it is. Several missiles
+  close together read «ВНИМАНИЕ: ГРУППА РАКЕТ ×N».
+- **Point defence on both ships.** Lasers hold a missile from 250 km and
+  burn it slowly; inside 40 km the guns open up, with tracers led onto the
+  missile. The enemy now fires missiles too: a group of three when in reach,
+  then one at a time.
+- **Sensor fusion.** When twelve or more cameras are lost, the computer
+  fills their panels with a reconstruction from radar, lidar and heat (a grid
+  with the corvet drawn as a wire hull); its confidence falls with the damage.
+- **The intercom** plays an English alarm («Alert. All hands to battle
+  stations»), generated once with a speech model and passed through a radio
+  filter with hiss, crackle and dropouts.
+- **The scenario «Внезапная атака»** (first button of the start card). The
+  player is the junior sensor operator, not the captain: the alarm, the walk
+  to the capsule, then the corvet appears 300 km ahead, in front of the
+  eyes (at first it was behind, and our own hull stood between the eye and
+  the fight). The player has small
+  jobs (walls to cameras, confirm a track with F); the crew fight. A volley
+  hits the ship, the second slug passes through the capsule above the crew,
+  molten metal hangs along its path; the captain burns the engine and the
+  drops drift aft and set on the wall. Then a group of missiles: lasers, then
+  guns. Last, our own volley ends the corvet.
+
+After the third playtest:
+
+- **Voices.** The crew speak: about forty lines made once with ElevenLabs
+  voices (through Higgsfield) and kept inside the page as small mp3 files.
+  Rough male voices for the captain Руденко and the engineer Ося, a male
+  gunner Тимур, a female navigator Ким, and the player-operator's own lines
+  («Захват подтверждаю»). They play one at a time through a light radio
+  filter, and the subtitle shows while the line plays; the short calls of a
+  fight («Ракеты противника!», «Лазер взял ракету», «Сбили!») follow the log.
+- **The scope.** In the scenario a large window at the top left shows the
+  one object the fight is about: the corvet in the telescope, a missile under
+  the point defence seen from the side (rebuilt from radar and lidar, so the
+  beams and the tracers show), the wreck in the heat camera. The eye turns to
+  it by itself unless the mouse moved in the last seconds.
+- **The kill.** A hit that ends the corvet no longer just removes it: the
+  slugs go through the hull, it splits into five pieces that drift and turn,
+  the stern breaks away, the reactor flashes, then the pieces cool until the
+  heat camera loses them («ТЕПЛОВОЙ СЛЕД ПОТЕРЯН»). The crew close the task
+  («Задача выполнена. Отбой боевой тревоги. Продолжаем курс.») and only then
+  the end card comes. This works in free play too.
+- **The briefing film** (first button). About a minute, made in the engine
+  for a future interactive video: the mission on the map, one long move down
+  to the «Вереск» and around it with tags on its systems, the corvet, then a
+  model of the fight: the corvet fires, our hull takes hits from outside, the
+  same seen from the sensor seat; the title; then the scenario starts. Space
+  skips it. With the box ticked the film records itself to a `.webm` file
+  with its sound (the picture and the interface, 1280 × 720).
+
+After the fourth playtest (Миша, voice, 2026-12-17):
+
+- **American voices.** All 46 lines were made again in American English with
+  an expressive speech model (ElevenLabs v4 through Higgsfield): a low, calm
+  captain, a fast navigator, a gunner, an engineer and the operator, each a
+  different voice, spoken as in the middle of a fight. The Russian audio is
+  gone; the subtitles stay Russian. Each line opens and closes with a breath
+  of static, runs over a thin hiss and has a short room behind it.
+- **Music.** One instrumental track (generated once, kept in the page as an
+  mp3) plays under the film and, quietly, under the fight; it drops under
+  every spoken line.
+- **Ships.** The two hulls differ: the frigate «Вереск» is round, with two
+  flat radiators, a ring, missile silos on the back and a sensor mast; the
+  corvet is faceted, with swept radiators, two tanks and flank launchers.
+  Both carry small working parts in the manner of Children of a Dead Earth:
+  a laser dome of the point defence, a close-in gun, the main gun in the
+  nose. The beams and the tracers of the point defence start at those parts.
+- **The window follows the aim.** The large scope at the top left is gone.
+  Look at a mark and its window grows: the picture, the numbers, the X-ray
+  and, under them, a **tactical camera**: a side view rebuilt from radar and
+  lidar that shows our ship on the left, the object on the right, the range
+  and the closing speed between them and the planet's edge below.
+- **Groups.** Marks that stand within 80 px of each other on the wall join
+  into one window (missiles and the corvet that fired them, the corvet and
+  our volley): one header, the pictures side by side, one table, one
+  tactical camera for the whole group. They part again at 124 px.
+- **The table.** The holotable is level, with the orbit map on its glass
+  in the ship's frame and a tilted plot above it: range rings that scale to
+  the fight, the reach of the lasers (250 km) and of the guns (40 km), both
+  ships, the line of sight, the relative velocity, missiles with their
+  tracks, volleys with their miss distance, the planet's limb. Four cards
+  around it give our ship, the target, the threats and the orbit in numbers.
+- **The briefing film, again** (first button), now in the manner of a staff
+  briefing video and 87 s long: black space, the hulls lit white, thin tags,
+  a clock, the captain's words as subtitles in « << … >> ». One unbroken move
+  of the camera: the order types itself out; the orbit on a grid with the
+  station the corvet is after; down to the «Вереск» and around it, part by
+  part; along the line of sight; around the corvet, with its heat picture;
+  up to the plan of the fight, drawn step by step on a 50 km grid; down
+  through the hull into the operator's seat, in colour. The film is the
+  source for a later pass through a video model, so its frames are kept
+  clean: one object, one tag, no noise.
+- **The stage** (the row of buttons at the foot of the start card). Six
+  directed shots of 24 s each, with no interface at all, made as sources
+  for a video model: `burn` (the «Вереск» turns and lights its engine),
+  `launch` (the corvet fires four missiles, then its gun), `pd` (lasers,
+  then guns, stop four incoming missiles), `gun` (five shots of the main
+  gun and the far hits), `kill` (the corvet is shot through and breaks up)
+  and `capsule` (the slug goes through the crew's capsule). One slow move
+  of the camera in each, one hard sun with a dim blue fill, the planet's
+  limb kept in the frame; flashes and thruster puffs are soft sprites, so
+  that a frame reads as a plain picture. <kbd>Esc</kbd> leaves a shot.
+
+`__orbital.frames(seconds)` plays frames by hand for checks in a hidden tab;
+`__orbital.crew` has `pierce`, `scn`, `confirm`, `fusion`, `drops`, `salvo`,
+`wreck`, `voice`, `scope` (what the aimed window shows), `groups`, `table`
+and `gaze`; `__orbital.cine` starts, skips and reads the film;
+`__orbital.stage` has `list()`, `start(id, loop)`, `state()` and `stop()`
+for the directed shots.
+
+Run it: `sh apps/greybox/build.sh`, then serve `apps/greybox/dist` (for
+example `python -m http.server -d apps/greybox/dist 8012`) and open
+`http://localhost:8012/combat-orbital.html`. The keys are on the start card.
+
+`window.__orbital.simulate(seconds, {thrust})`, `.fire()` and `.missile()`
+drive the fight for a check without a hand on the keys.
