@@ -1,9 +1,10 @@
 {
-  "about": "Diagnostics by hand (ADR 0097): the case that rides in the cab (mvp-cabin.json), the codes of the machines and what the adviser on the laptop knows. Shares are whole percents. stock: whose units lie in the nests of a case from the factory. hints.unit: does the program name the unit to take out once it has measured (the last lines of the plan, the ring on it, the names in its list)? One place for every machine. answers: what the eyes may see, flow: how the page draws that sign (1: as on a machine that is well).",
+  "about": "Diagnostics by hand (ADR 0097): the case that rides in the cab (mvp-cabin.json), the codes of the machines and what the adviser on the laptop knows. Shares are whole percents. stock: whose units lie in the nests of a case from the factory. hints.unit: does the program name the unit to take out once it has measured (the last lines of the plan, the ring on it, the names in its list)? One place for every machine. bay: the compartment of spares in the bed (bay.rs): which vehicle takes it and where its floor is, the price of the empty box, what it takes of the bed. answers: what the eyes may see, flow: how the page draws that sign (1: as on a machine that is well).",
   "kit": {"thing": "diagkit", "near": 2.4, "reach": 2.6},
   "stock": "cooler",
   "hints": {"unit": true},
   "clear_s": 60,
+  "bay": {"cars": {"rover": [0, 0.803, 1.59]}, "price": 45, "litres": 66, "reach": 2.6, "machines": ["cooler", "computer", "steer", "wheel", "motor", "battery"]},
   "codes": {
     "cooler": {
       "code": "О-21",

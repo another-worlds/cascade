@@ -53,7 +53,7 @@ pub const THROW: f64 = 9.0;
 /// Litres in a locker.
 pub const LOCKER_L: f64 = 120.0;
 /// Litres of hand things in the bed of a vehicle (one cargo cell).
-const BED_L: f64 = 480.0;
+pub(crate) const BED_L: f64 = 480.0;
 /// The longest thing that goes into such a bed, centimetres.
 const BED_CM: i64 = 200;
 /// The two mounts for long things, on the back beside the pack.
@@ -770,12 +770,21 @@ impl World {
         (n > 0 && self.region.fleet.cars[i].livery != "water").then(|| n - 1)
     }
 
-    /// Do hand things lie in this cell of this vehicle?
+    /// Litres of hand things in the bed of a vehicle.
+    pub(crate) fn car_bed_used(&self, car: &str) -> f64 {
+        (self.region.person.things.iter())
+            .filter(|x| matches!(&x.loc, TLoc::Car { car: c } if c == car))
+            .map(|x| self.thing_vol(x))
+            .sum()
+    }
+
+    /// Do hand things lie in this cell of this vehicle, or the box of spares?
     pub(crate) fn car_bed_busy(&self, i: usize, cell: usize) -> bool {
         let id = &self.region.fleet.cars[i].id;
         self.car_bed(i) == Some(cell)
-            && (self.region.person.things.iter())
-                .any(|t| matches!(&t.loc, TLoc::Car { car } if car == id))
+            && (self.region.bay.on.contains_key(id)
+                || (self.region.person.things.iter())
+                    .any(|t| matches!(&t.loc, TLoc::Car { car } if car == id)))
     }
 
     /// The highest surface under `p` (its floors, solids and pads up to
@@ -1277,12 +1286,9 @@ impl World {
                 return Err(why);
             }
             let vol = self.thing_vol(&t);
-            let used: f64 = (self.region.person.things.iter())
-                .filter(|x| matches!(&x.loc, TLoc::Car { car: c } if c == car))
-                .map(|x| self.thing_vol(x))
-                .sum();
-            if used + vol > BED_L + 1e-9 {
-                return Err(full_box(vol, BED_L - used));
+            let (used, room) = (self.car_bed_used(car), BED_L - self.bay_litres(car));
+            if used + vol > room + 1e-9 {
+                return Err(full_box(vol, room - used));
             }
             self.thing_move(&t.id, TLoc::Car { car: car.into() });
             return Ok(json!({"thing": t.id, "car": car}));

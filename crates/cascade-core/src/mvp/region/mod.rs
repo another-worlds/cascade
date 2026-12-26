@@ -29,6 +29,7 @@ macro_rules! obj {
 
 pub mod aid;
 pub mod arms;
+pub mod bay;
 pub mod cabin;
 pub mod calls;
 pub mod daily;
@@ -95,6 +96,7 @@ pub struct Region {
     pub calls: calls::Calls,
     pub voice: voice::Voice,
     pub sever: sever::Sever,
+    pub bay: bay::Bay,
     pub life: life::Life,
     pub oust: oust::Oust,
     pub cabin: cabin::Cabin,
@@ -191,6 +193,7 @@ pub const SCENARIOS: &[(&str, &[&str])] = &[
     ("folk", folk::STAGES),
     ("gunkit", gunkit::STAGES),
     ("diag", diag::STAGES),
+    ("bay", bay::STAGES),
     ("helper", helper::STAGES),
     ("aid", aid::STAGES),
     ("calls", calls::STAGES),
@@ -227,6 +230,7 @@ impl World {
         self.calls_tick(dt);
         self.voice_tick(dt);
         self.sever_tick();
+        self.bay_tick();
         self.life_tick(dt);
         self.oust_tick(dt);
         self.story_tick(dt);
@@ -254,6 +258,7 @@ impl World {
             .or_else(|| self.shops_act(kind, a))
             .or_else(|| self.gunkit_act(kind, a))
             .or_else(|| self.diag_act(kind, a))
+            .or_else(|| self.bay_act(kind, a))
             .or_else(|| self.helper_act(kind, a))
             .or_else(|| self.aid_act(kind, a))
             .or_else(|| self.calls_act(kind, a))
@@ -327,6 +332,7 @@ impl World {
             "shops": self.shops_state(),
             "gunkit": self.gunkit_json(),
             "diag": self.diag_json(),
+            "bay": self.bay_json(),
             "helper": self.helper_json(),
             "aid": self.aid_json(),
             "calls": self.calls_json(),
@@ -373,6 +379,7 @@ impl World {
             .or_else(|| self.shops_setup(scenario, stage))
             .or_else(|| self.gunkit_setup(scenario, stage))
             .or_else(|| self.diag_setup(scenario, stage))
+            .or_else(|| self.bay_setup(scenario, stage))
             .or_else(|| self.helper_setup(scenario, stage))
             .or_else(|| self.aid_setup(scenario, stage))
             .or_else(|| self.calls_setup(scenario, stage))

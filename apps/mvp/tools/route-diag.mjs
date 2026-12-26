@@ -37,7 +37,7 @@
 // Checks: every accepted act was within the reach of the hands (BODY-2), the
 // eyes never jumped (WORLD-2), the money's sum, no error on the page.
 //
-// Usage: node apps/mvp/tools/route-diag.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=drive,cab,mouse,free,order,walk,car,reach,each]
+// Usage: node apps/mvp/tools/route-diag.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=drive,cab,mouse,free,order,walk,car,bay,reach,each]
 import {argsOf, createBot} from './road-bot.mjs';
 
 const {build, out, opt} = argsOf('usage: node tools/route-diag.mjs BUILD_DIR OUT_DIR [--only=drive,free] [--node]');
@@ -356,6 +356,38 @@ await run(async (first) => {
     check('на вещь в кузове кейс не ставится, превью говорит «занято», рядом место есть', busy.on && !busy.on.ok && busy.on.why === 'занято' && busy.kept === 'diagkit' && busy.all.some((a) => a[2]?.ok), busy);
     await shot('kit-by-thing');
     await honest('кейс на машине');
+  }
+
+  if (await part('bay')) {
+    // The box of spares (region/bay.mjs): bought, filled for the money there is, opened, a part into the case and back, then taken out.
+    const buy = await step('пустой кузов у мастерской: поставить отсек', (B, j) => {
+      const r = B.jump(j); B.car = r.car; B.go(0.8);
+      const p0 = B.R.vehicles.toSys(B.car, [0, 0.86, 1.62]); B.eyes(p0); B.go(0.3); const said = B.R.prompt(); B.key('KeyE'); B.go(0.5);
+      return {said, on: B.R.st.bay.on[B.car], price: B.R.st.bay.price};
+    }, 'bay_shop');
+    check('отсек ставят взглядом на кузов у мастерской, цена сказана', /45 кр/.test(buy.said?.[1] ?? '') && Array.isArray(buy.on), buy);
+    const fill = await step('держать E: докупить на сколько хватает денег', (B) => {
+      B.eyes(B.R.bay.point(B.car)); B.go(0.3); const said = B.R.prompt(); B.key('KeyE', 0.9); B.go(0.5);
+      return {said, n: B.R.st.bay.on[B.car].length, dear: B.R.st.bay.fill[B.car]?.dear};
+    });
+    check('запасные докупают с полки, лишнего не спишут', fill.n > 6 && fill.n + (fill.dear ?? 0) === 18, fill);
+    await honest('отсек куплен');
+    const take = await step('полный отсек: выдвинуть, деталь в кейс', (B, j) => {
+      const r = B.jump(j); B.car = r.car; B.go(0.8); const n0 = B.R.st.bay.on[B.car].length;
+      const c = B.R.vehicles.byId(B.car); B.eyes(B.R.bay.point(B.car)); B.go(0.3); const shut = B.R.prompt(); B.key('KeyE'); B.go(1);
+      const open = B.R.bay.boxes.get(B.car).k, seen = [];
+      for (const key of B.R.st.bay.on[B.car]) { B.eyes(B.R.bay.point(B.car, key)); B.go(0.12); if (B.R.bay.aim?.key !== key) seen.push(key); }
+      const key = 'motor/key'; B.eyes(B.R.bay.point(B.car, key)); B.go(0.2); const said = B.R.prompt(); B.key('KeyE'); B.go(0.4);
+      const nests = () => [...B.R.diag.engine.kits.all.values()][0]?.e.data.module.nests, had = nests(), left = B.R.st.bay.on[B.car].includes(key), n1 = B.R.st.bay.on[B.car].length, lid = B.R.bay.boxes.get(B.car).lid.filter((m) => m.visible).length;
+      B.eyes(B.R.bay.point(B.car, key)); B.go(0.2); const back = B.R.prompt(); B.key('KeyE'); B.go(0.4);
+      return {shut, open, seen, said, had, left, lid, n0, n1, back, now: B.R.st.bay.on[B.car].length, nests: nests(), kind: c.kind};
+    }, 'bay_full');
+    check('каждое гнездо даётся взгляду', take.open > 0.99 && !take.seen.length, take);
+    check('деталь ушла в кейс, прежняя легла на крышку, потом своя вернулась в гнездо', take.lid === 1 && take.n0 === take.n1 && take.had.includes('motor/key') && !take.left && !take.nests.includes('motor/key') && /вернуть/.test(take.back?.[1] ?? '') && take.now >= take.n1, take);
+    await shot('bay-open');
+    const off = await step('держать E на открытом ящике: снять отсек', (B) => { B.eyes(B.R.bay.point(B.car)); B.go(0.3); const said = B.R.prompt(); B.key('KeyE', 0.9); B.go(0.5); return {said, on: !!B.R.st.bay.on[B.car], kept: B.R.st.bay.kept, gone: !B.R.bay.boxes.has(B.car)}; });
+    check('снятый отсек ждёт в мастерской', !off.on && off.kept === 1 && off.gone, off);
+    await honest('отсек');
   }
 
   if (want('reach')) {

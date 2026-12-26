@@ -9,6 +9,8 @@ import {add, dist, qrot} from '../../game/math.mjs';
 
 /** Side of a cargo cell and the clear square on its floor, m; what it holds, litres. */
 const CELL = 1.25, W = 1.16, CAP = 480;
+/** What the box of spares leaves of it (region/bay.mjs): how deep, and how far to the cab the middle is. */
+const LEFT = 0.72, FWD = 0.235;
 
 export function createBeds(ctx) {
   const {R, rig, store, g} = ctx;
@@ -17,9 +19,10 @@ export function createBeds(ctx) {
   const things = (id) => R.st.person?.cars?.[id] ?? [];
   const used = (id) => things(id).reduce((s, t) => s + (t.vol ?? 0), 0);
   const cellOf = (c) => (c && c.def.cells.length && c.livery !== 'water' ? c.def.cells[c.def.cells.length - 1] : null);
-  const layOf = (id) => { let l = lays.get(id); if (!l) lays.set(id, (l = createLay(W, W, {low: true, layers: 3, gap: 0.012}))); return l; };
+  const bay = (id) => !!R.bay?.has?.(id), capOf = (id) => CAP - (bay(id) ? R.bay.litres : 0);
+  const layOf = (id) => { const key = bay(id) ? `${id}+` : id; let l = lays.get(key); if (!l) lays.set(key, (l = createLay(W, bay(id) ? LEFT : W, {low: true, layers: 3, gap: 0.012}))); return l; };
   /** The middle of the bed's floor at that cell, in the car's metres. */
-  const floor = (c) => { const p = cellOf(c); return [p[0], p[1] - CELL / 2 + 0.012, p[2]]; };
+  const floor = (c) => { const p = cellOf(c); return [p[0], p[1] - CELL / 2 + 0.012, p[2] - (bay(c.id) ? FWD : 0)]; };
   const sysOf = (c, p) => add(c.pos, qrot(c.q, p));
   function standsAt(c, id, out = {}) {
     const o = layOf(c.id).pose(id, P0), f = floor(c);
@@ -58,7 +61,7 @@ export function createBeds(ctx) {
     const h = ctx.held;
     if (!h || rig.cur) return !!h;
     const vol = h.data.vol ?? 0;
-    if (used(c.id) + vol > CAP) { R.toast('Не помещается', `свободно ${ctx.litres(CAP - used(c.id))}`); R.sfx('ui', {kind: 'deny', gain: 0.3}); return true; }
+    if (used(c.id) + vol > capOf(c.id)) { R.toast('Не помещается', `свободно ${ctx.litres(capOf(c.id) - used(c.id))}`); R.sfx('ui', {kind: 'deny', gain: 0.3}); return true; }
     layOf(c.id).sync([...things(c.id), h.data]);
     const to = () => standsAt(c, h.id), at = to();
     ctx.leanFor(at.p, 1);
@@ -76,7 +79,7 @@ export function createBeds(ctx) {
     for (const c of R.vehicles.cars) {
       if (!c || dist(c.pos, eye) > 8 || Math.abs(c.v) > 0.3 || !cellOf(c)) continue;
       const f = floor(c);
-      out.push({kind: 'bed', id: c.id, p: sysOf(c, [f[0], f[1] + 0.18, f[2]]), r: 0.58, reach: 3.0, bias: 0.2, sure: true, keys: ['KeyX', 'KeyG'], lines: () => [`Кузов · ${c.def.name} · ${ctx.litres(used(c.id))} из ${CAP} л`, 'E — положить в кузов'], press: (code) => (['KeyE', 'KeyX'].includes(code) ? putIn(c) : false)});
+      out.push({kind: 'bed', id: c.id, p: sysOf(c, [f[0], f[1] + 0.18, f[2]]), r: 0.58, reach: 3.0, bias: 0.2, sure: true, keys: ['KeyX', 'KeyG'], lines: () => [`Кузов · ${c.def.name} · ${ctx.litres(used(c.id))} из ${capOf(c.id)} л`, 'E — положить в кузов'], press: (code) => (['KeyE', 'KeyX'].includes(code) ? putIn(c) : false)});
     }
   });
   return {things, used, cellOf, sync, step: sync};

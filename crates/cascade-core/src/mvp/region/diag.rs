@@ -123,6 +123,8 @@ pub struct DiagData {
     /// The machine whose units lie in a case from the factory.
     pub stock: String,
     pub clear_s: f64,
+    /// The compartment of spares in the bed (bay.rs).
+    pub bay: super::bay::BayData,
     /// Machine → its code.
     pub codes: BTreeMap<String, CodeDef>,
 }
