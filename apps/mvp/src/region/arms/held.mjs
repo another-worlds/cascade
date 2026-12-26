@@ -69,6 +69,21 @@ export function createHeld(R) {
   });
   const near = makeScope('arms:scope3', (bar, red) => { for (const s of [-1, 1]) bar(0.05, 0.0004, s * 0.045, 0); bar(0.0004, 0.05, 0, -0.045); bar(0.009, 0.0004, 0, -0.012); bar(0.006, 0.0004, 0, -0.022); bar(0.0011, 0.0011, 0, 0, red); });
   R.view.scene.add(far, near);
+  // What the glass knows of whom it is on: metres, how fast he goes, and who he is if he says so.
+  const facts = plate(0.042, 0.021, 336, 168); facts.mesh.position.set(0.0315, -0.040, 0.0006); facts.mesh.frustumCulled = false; facts.mesh.renderOrder = 62;
+  Object.assign(facts.mesh.material, {transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false});
+  let seekT = -1, on = null;
+  function glass(scope) {
+    if (facts.mesh.parent !== scope) scope.add(facts.mesh);
+    if (Math.abs(g.t - seekT) > 0.1) { seekT = g.t; const {eye, dir} = R.eyeDir(); on = R.squads?.seek?.(eye, dir, R.game.frameUp(g.frame)) ?? null; }
+    const m = on ? Math.round(on.dist) : 0, v = on ? Math.round(on.v) : 0;
+    facts.draw(on ? `${m}|${v}|${on.name}` : '-', (x, w, h) => {
+      x.clearRect(0, 0, w, h); x.textBaseline = 'alphabetic'; x.textAlign = 'left'; const say = (s, px, X, Y, c) => { x.font = `700 ${px}px ${FONT}`; x.lineWidth = 9; x.strokeStyle = 'rgba(4,10,14,0.85)'; x.strokeText(s, X, Y); x.fillStyle = c; x.fillText(s, X, Y); return x.measureText(s).width; };
+      if (!on) { say('— м', 58, 12, 70, '#9fb4bd'); return; }
+      const a = say(`${m}`, 78, 12, 72, '#eaf7ff'); say('м', 44, 22 + a, 72, '#9fb4bd');
+      say(on.name ?? 'не назвался', 42, 12, 118, on.name ? '#7fe0ff' : '#ffb53d'); if (v > 0) say(`${v} м/с`, 38, 12, 158, '#9fb4bd');
+    });
+  }
 
   const climb = createClimb(g);
   const S = {kind: null, id: null, aim: 0, up: 0, run: 0, kick: 0, charge: 0, shot: -1e9, pump: 0, reload: 0, dry: -1e9, since: 0, left: null, fired: 0, owed: 0, climb: 0, pitch: 0, trigger: false, out: false, x: 0, said: -1e9};
@@ -247,6 +262,7 @@ export function createHeld(R) {
       for (const s of [far, near]) s.visible = at && s === scoped;
       if (!at) { root.visible = !!S.id; return; }
       const z = Math.tan(R.view.camera.fov * Math.PI / 360) / Math.tan(14.4 * Math.PI / 180);
+      glass(scoped);
       scoped.quaternion.copy(cq); scoped.position.set(0, 0, -0.32 / z).applyQuaternion(cq);
     },
     prompt() {
