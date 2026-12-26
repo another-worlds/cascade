@@ -1,6 +1,6 @@
 # The water lift (Кабина «Коромысло», место от чертежа до кадра)
 
-Status: a proposal, 2026-12-26, asked for by Alex the same day; he has not looked. The last of the six places of
+Status: on hold until the node at stop 6 is made anew (Alex, 2026-12-26, 04:18); a proposal, 2026-12-26, asked for by Alex the same day; he has not looked. The last of the six places of
 [the city near by](close.md) made again in his order: drawing, sample, why, story, the path of each, things and marks, then the frame. The
 limits were written before the first draft and have not changed. Nothing is built in the city or in the game.
 
