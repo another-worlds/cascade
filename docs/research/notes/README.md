@@ -18,5 +18,6 @@ Status: index, 2026-12-20. Working material behind the reviews: research notes, 
 | [combat-critique/](combat-critique/README.md) | Research notes behind ПВ-033 (ship combat and boarding) and the report on 45 frames. The frames stay in the Claude project folder; the chosen ones are in images/pv-033 |
 | [slice-critique/](slice-critique/README.md) | Research notes behind ПВ-035 (how to review a slice; the loop of three slices) |
 | [workbench-refs/](workbench-refs/README.md) | Notes and picture addresses behind ПВ-030 (the workbench by elements) |
+| [station-schemes/](station-schemes/README.md) | The numbers and the model behind the schemes of the two demo stations |
 | [slices/](slices/README.md) | Decision logs of slices built in the Claude project folder (weapon bench v1–v3, the merged slice). Slice material: a proposal, not the vision (CONTRIBUTING.md, «Срезы и общая ветка») |
 | [planets/](planets/README.md) | Research notes behind ПВ-038 (the planet from the ground to orbit: terrain, atmosphere, clouds and ocean, forests and the city, space and the web budget) |
