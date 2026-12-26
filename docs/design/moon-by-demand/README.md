@@ -17,6 +17,7 @@ real demand; he has not read this page. Nothing is built in the game. The brief 
 | [rudny-yard.md](rudny-yard.md) | the yard above it, from the first version: the headframe, the command module, the people in the picture, the tag no. 11 |
 | [arms.md](arms.md) | the rifle «Попутчик» as a model: nine parts that move, the sight, the armoury of the post «Кордон» |
 | [rudny-look.md](rudny-look.md) | why «Рудный-7» looked like the nineteenth century, the new look of the town, the lift «Диск», the yard grown to the edge of the crater, the marks; [rudny-top.svg](rudny-top.svg) is its plan |
+| [rudny-around.md](rudny-around.md) | nine small places round the mine, each explains something in it: a list |
 | [rudny-fixed.md](rudny-fixed.md) | what does not change in «Рудный-7» while its look is made anew: the cave, the shaft, the streets, in metres of the game; [rudny-plan.json](rudny-plan.json) is the same for a script |
 | [marks.md](marks.md) | marks by danger and need, screens that work, the modules by X-ray and taken apart |
 | [method.md](method.md) | how the «Обоз» was made, step by step, for a session that was not there: the silhouette, what is worth its triangles, the budget, the check before showing |
@@ -136,7 +137,8 @@ data that [make_body.py](make_body.py) reads; [bench/](bench/README.md) carries 
    полигоны, убрать текстуры. Лёша принял форму в 23:32, основной стала облегчённая версия. [Способ](method.md) берём на вооружение.
 4. Тем же способом пост «17», двор «Горна» и звенья состава, у каждого своя конструкция.
 5. Приёмный двор «Горна» с литьём плит: первый черновик, ждёт взгляда.
-6. Рудник [«Рудный-7»](rudny.md), главный аванпост. Первую версию Лёша отклонил: мало и просто. Вторая, город в пещере под двором, ждёт взгляда.
+6. Рудник [«Рудный-7»](rudny.md), главный аванпост. Первую версию Лёша отклонил: мало и просто. Вторую, город в пещере под двором, он посмотрел в 03:38:
+   рудник и схема понравились, вид, вход и пустой верх нет. [Новый вид](rudny-look.md) ждёт взгляда.
 7. Автомат [«Попутчик»](arms.md): первая модель по листам сессии схем, ждёт взгляда. Потом винтовка.
 
 Каждую вещь показываю отдельно, не дожидаясь остальных.

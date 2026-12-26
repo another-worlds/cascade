@@ -1,0 +1,163 @@
+"""The cave «Пузырь» as a working place: read by caves.py for its view `bubble`.
+
+A ball of gas in the lava has no floor, so the store stands in the middle of it on six legs that press on the wall. Crystals come up from «Соты» on a sled to the lower deck, are sorted by lamp,
+go into cassettes and hang in a wheel round the mast: 24 places, each with its own tag and no name. The wheel turns the wanted cassette to the arm, the arm gives it to the lift, the lift goes out
+through the hole in the top to «Иней». The metres are those of the ball: its middle is 0, its radii are 17, 17 and 13.5.
+"""
+import town_data as D  # noqa: E402
+import town_rooms as TR  # noqa: E402
+
+_k = {q: v for q, v in globals().items() if not q.startswith('__')}
+_k.update({'__file__': os.path.join(ME, 'town_kit.py'), '__name__': 'kit', 'D': D, 'TR': TR, 'YC': D.YC, 'VIEW': 'hall', 'HALL': True, 'CUT': False, 'GROW': 5, 'have': lambda s: True, 'TA': 0, 'TB': 0, 'TC': 0, 'OLD_LOOK': False, 'standing': lambda *a, **q: None, 'crown': lambda x, y: 0})
+exec(compile(open(os.path.join(ME, 'town_kit.py'), encoding='utf8').read(), 'town_kit.py', 'exec'), _k)
+leg, krail, frame_x = _k['leg'], _k['rail'], _k['frame_x']
+K.GLOW.update({'crystal': ('#7df0d8', 3.4), 'crystal2': ('#b9fff0', 1.4), 'tag': ('#8fe8ff', 5), 'violet_l': ('#9a7bff', 9)})
+K.SURF.update({'smooth': ('#3d3a3a', .22, 0, 0, 0), 'gem': ('#5fd8c0', .06, .1, 0, 0)})
+RX, RZ = 17.0, 13.5
+
+
+def on_wall(a, z, inside=0.0):
+    r = RX * math.sqrt(max(0, 1 - (z / RZ) ** 2)) - inside
+    return Vector((r * math.cos(a), r * math.sin(a), z))
+
+
+def gems(F, n, wide, big=.16):
+    for _ in range(n):
+        q = R.uniform(.4, 1) * big
+        G = F @ move(R.uniform(-wide, wide), R.uniform(-wide, wide) * .7, 0) @ spin(R.uniform(0, 3)) @ spin(R.uniform(-.5, .5), 'X') @ spin(R.uniform(-.5, .5), 'Y')
+        P = [(q * .28 * math.cos(i * math.tau / 6), q * .28 * math.sin(i * math.tau / 6)) for i in range(6)]
+        loft('crystal' if R.random() < .35 else 'gem', [[(x, y, 0) for x, y in P], [(x, y, q * 1.3) for x, y in P], [(x * .08, y * .08, q * 1.75) for x, y in P]], G, closed=True, caps=True)
+
+
+def cassette(F, full=True, lid=True, m='white'):
+    """What crystals travel in: a box with cut corners, a slit that shows whether there is something inside."""
+    prism('slate', cut(1.5, 1.15, .26), 0, 1.25, F)
+    for y, s in ((-.585, -1), (.585, 1)):
+        shell(F @ wall((0, y, .62), (0, s, 0)), cut(1.12, .95, .16), .07, m, .02)
+        if full:
+            prism('crystal', cut(.62, .07, .02, 0, .22), .07, .078, F @ wall((0, y, .62), (0, s, 0)))
+    for x, s in ((-.76, -1), (.76, 1)):
+        shell(F @ wall((x, 0, .62), (s, 0, 0)), cut(.72, .95, .14), .06, 'ochre' if m == 'white' else 'grey', .02)
+    if lid:
+        prism('dark', cut(1.4, 1.05, .24), 1.25, 1.36, F)
+
+
+def bubble():
+    n, k = 200, 100
+    r = (RX, RX, RZ)
+    hole = lambda i, j: j < 9 or (j > 84 and 118 < i < 148 and j < 93)                     # the way out above, the gate of «Соты» below
+    V = [(r[0] * math.sin(math.pi * j / k) * math.cos(math.tau * i / n), r[1] * math.sin(math.pi * j / k) * math.sin(math.tau * i / n), r[2] * math.cos(math.pi * j / k)) for j in range(k + 1) for i in range(n)]
+    put('smooth', V, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(k) for i in range(n) if not hole(i, j)], None, True)
+    V8 = lambda q, o=.5: [(q * math.cos((i + o) * math.tau / 8), q * math.sin((i + o) * math.tau / 8)) for i in range(8)]
+    ZA, ZB = -4.6, -11.0                   # the wheel's deck, the deck where one sorts
+    # the mast, its lift, the light in its corners
+    for px, py in V8(1.15):
+        a = math.atan2(py, px)
+        prism('slate', [(-.10, -.09), (.12, -.09), (.12, .09), (-.10, .09)], -13.3, 13.2, move(px, py) @ spin(a))
+        slab('line', .12, .135, -.02, .02, -12.5, 12.5, move(px, py) @ spin(a), .002)
+    for z in np.arange(-12.5, 13, 2.4):
+        K.rim('grey', V8(1.42), .32, z, z + .30, E4, .05, .05, .04)
+    prism('ochre', V8(.95), 3.4, 3.6, E4)
+    prism('ochre', V8(.95), 5.7, 5.9, E4)
+    cassette(move(0, 0, 3.6) @ Matrix.Scale(.8, 4))
+    # six legs that press on the wall; a gauge on each: the ball gives a sound when the load moves
+    for i in range(6):
+        a = (i + .5) * math.tau / 6
+        for z0, z1 in ((ZA - .3, -9.2), (ZA + 5.0, 8.2)):
+            p, q = Vector((5.0 * math.cos(a), 5.0 * math.sin(a), z0)), on_wall(a, z1, .35)
+            leg([p, p.lerp(q, .55), q], .44, .44)
+            shell(wall(p.lerp(q, .5) + Vector((0, 0, .26)), (0, 0, 1), (math.cos(a), math.sin(a), 0)), cut(.40, (q - p).length * .5, .10), .07, 'white' if i % 3 else 'ochre', .02)
+            nrm = Vector((q.x / RX ** 2, q.y / RX ** 2, q.z / RZ ** 2)).normalized()
+            F = wall(q + nrm * .1, -nrm)
+            prism('slate', cut(1.9, 1.9, .55), -.1, .16, F)
+            prism('rubber', cut(1.6, 1.6, .45), -.25, -.1, F)
+            prism('green' if i != 2 else 'amber', cut(.34, .10, .03, 0, .62), .16, .17, F)
+    # the wheel: a ring of places on the deck, it turns
+    K.rim('deck', V8(9.8), 3.6, ZA - .14, ZA, E4, .2, .2, .03)
+    K.rim('slate', V8(9.95), .35, ZA - .42, ZA + .04, E4, .1, .1, .06)
+    K.rim('slate', V8(6.4), .30, ZA - .42, ZA + .04, E4, .1, .1, .06)
+    for i in range(8):
+        a, b = V8(9.7)[i], V8(9.7)[(i + 1) % 8]
+        krail((*a, ZA), (*b, ZA), 1.05)
+        m = (i + 1) * math.tau / 8
+        lightbar(wall((9.24 * math.cos(m), 9.24 * math.sin(m), ZA - .2), (math.cos(m), math.sin(m), 0)), 6.2, .08, 'line', .02)
+        for t in (i * math.tau / 8 + math.pi / 8,):
+            leg([Vector((1.3 * math.cos(t), 1.3 * math.sin(t), ZA - 1.4)), Vector((6.3 * math.cos(t), 6.3 * math.sin(t), ZA - .3))], .34, .40)
+    for z in (ZA + 5.2, ZA + 2.1):
+        K.rim('slate', [(4.9 * math.cos(i * math.tau / 24), 4.9 * math.sin(i * math.tau / 24)) for i in range(24)], .34, z, z + .30, E4, .1, .1, .06)
+        K.rim('ochre', [(4.98 * math.cos(i * math.tau / 24), 4.98 * math.sin(i * math.tau / 24)) for i in range(24)], .08, z + .06, z + .22, E4, .02, .02, .01)
+    gone = {(5, 0), (9, 0), (10, 0), (17, 0), (6, 1), (7, 1), (15, 1), (19, 1), (20, 1), (2, 1)}
+    for row, z in enumerate((ZA + .55, ZA + 3.55)):
+        for i in range(12):
+            a = (i + .5 * row) * math.tau / 12
+            F = move(4.15 * math.cos(a), 4.15 * math.sin(a), z) @ spin(a + math.pi / 2)
+            for s in (-1, 1):              # the arms of the place
+                leg([F @ Vector((s * .84, .5, 1.62)), F @ Vector((s * .84, -.2, 1.45)), F @ Vector((s * .84, -.55, .55))], .09, .14, 'steel')
+            tag = F @ wall((0, -.66, 1.56), (0, -1, 0))
+            prism('dark', cut(.62, .22, .05), -.03, .0, tag)
+            if (i + row * 12, row) in gone or (i, row) in gone:
+                prism('red', cut(.50, .03, .008), .0, .004, tag)
+                continue
+            prism('tag', cut(.50, .12, .02), .0, .004, tag)
+            text(str(11 + (i * 37 + row * 53) % 88), .11, 'black', tag @ move(0, 0, .006))
+            cassette(F, True, True, ('white', 'white', 'army', 'white', 'grey')[(i * 3 + row) % 5])
+    # the arm that takes a cassette out of the wheel
+    A = [Vector((1.4, -1.0, ZA + 7.4)), Vector((3.6, -3.4, ZA + 8.0)), Vector((6.5, -4.6, ZA + 6.2)), Vector((6.9, -4.7, ZA + 4.0))]
+    for p, q in zip(A, A[1:]):
+        leg([p, q], .36, .42, 'white')
+        prism('ochre', cut(.6, .6, .16), -.28, .28, Matrix.Translation(q) @ spin(math.pi / 2, 'X'))
+    G = Matrix.Translation(A[-1]) @ spin(.6)
+    for s in (-1, 1):
+        leg([G @ Vector((s * .1, 0, -.2)), G @ Vector((s * .85, 0, -.35)), G @ Vector((s * .85, 0, -1.3))], .10, .16, 'steel')
+    cassette(G @ move(0, 0, -1.75), True, True, 'white')
+    lightbar(G @ wall((0, -.3, -.12), (0, -1, 0)), .5, .09, 'amber', .02)
+    # the open cassette by the rail and who looks at it
+    C = move(5.9, -6.3, ZA) @ spin(.75)
+    cassette(C, True, False)
+    prism('dark', cut(1.4, 1.05, .24), .0, .11, C @ move(-1.15, .1, .52) @ spin(1.1, 'Y'))
+    gems(C @ move(0, 0, 1.12), 60, .5, .30)
+    LAMP('POINT', C @ move(0, 0, 1.75), 24, (.45, 1, .86), size=.25)
+    # the lower deck: the sled from «Соты», the table with the violet lamp
+    prism('deck', V8(6.4), ZB - .15, ZB, E4)
+    K.rim('slate', V8(6.55), .35, ZB - .45, ZB + .03, E4, .1, .1, .06)
+    for i in range(8):
+        if i in (4, 5):
+            continue
+        a, b = V8(6.35)[i], V8(6.35)[(i + 1) % 8]
+        krail((*a, ZB), (*b, ZB), 1.0)
+    for i in range(6):
+        prism('ochre' if i % 2 else 'black', cut(.9, .22, .05, -3.6 + i * .3, -5.7 + i * .1), ZB, ZB + .012, E4)
+    T_ = move(2.9, -2.6, ZB) @ spin(.7)
+    prism('slate', cut(2.6, 1.0, .2), 0, .82, T_)
+    prism('grey', cut(2.7, 1.1, .22), .82, .92, T_)
+    gems(T_ @ move(-.4, 0, .92), 34, .5, .20)
+    gems(T_ @ move(.8, 0, .92), 12, .2, .16)
+    leg([T_ @ Vector((-1.1, .4, .9)), T_ @ Vector((-1.1, .4, 2.0)), T_ @ Vector((-.2, .1, 2.2))], .07, .09, 'slate')
+    lightbar(T_ @ wall((-.1, .0, 2.14), (0, 0, -1), (0, 1, 0)), .8, .16, 'violet_l', .02)
+    LAMP('AREA', T_ @ move(-.1, 0, 2.1), 130, (.60, .45, 1), size=.7)
+    for i, (x, y) in enumerate(((-2.6, -2.9), (-3.6, -1.5), (-1.2, 3.9), (.4, 4.4), (1.9, 4.1))):
+        cassette(move(x, y, ZB) @ spin(i * .5), i < 2, i != 0, ('grey', 'white', 'army')[i % 3])
+    # who lives here: a tent under the wheel, a lamp, a hood of air, the tally on the mast
+    W = move(-7.9, 1.0, ZA) @ spin(math.pi / 2 + .1)
+    loft('hv', [[(x, y, z) for x, z in ((-.95, 0), (-.85, .75), (-.45, 1.25), (.45, 1.25), (.85, .75), (.95, 0))] for y in (-1.5, -1.4, 1.4, 1.5)], W, closed=True, caps=True)
+    prism('line_w', cut(.7, .8, .2, 0, .52), 1.502, 1.51, W @ wall((0, 0, 0), (0, 1, 0)))
+    for y in (-1.0, 0, 1.0):
+        tube('slate', (-1.0, y, .02), (-.47, y, 1.30), .03, W, 6)
+        tube('slate', (-.47, y, 1.30), (.47, y, 1.30), .03, W, 6)
+        tube('slate', (.47, y, 1.30), (1.0, y, .02), .03, W, 6)
+    prism('red_paint', cut(.46, .62, .09), 0, .16, move(-8.9, -2.3, ZA + .4) @ wall((0, 0, 0), (1, .2, 0)))
+    for q in range(3):
+        hose('hv' if q == 0 else 'cable', [on_wall(2.7, -7.5, .1), on_wall(2.7, -5.0, .6), Vector((-9.4, 3.4, ZA + .2 + q * .05)), Vector((-6.8, 2.6 + q * .1, ZA + .06))], .05 - q * .01, None, 8)
+    # people: one at the open box, one with a gun at the rail, one sorts, one goes up
+    suit(move(5.0, -7.35, ZA) @ spin(-.55), men.counting, 60)
+    suit(move(8.55, .9, ZA) @ spin(-math.pi / 2 - .3), men.on_watch, 200)
+    suit(T_ @ move(-.2, -1.0, 0), men.at_bench, 20)
+    suit(move(-3.0, -4.4, ZB) @ spin(2.2), men.walking, 40, accent=('army', 'slate'))
+    suit(move(-6.6, -3.4, ZA) @ spin(1.0), men.walking, 40, accent=('white', 'ochre'))
+    # light: from the mast on to the smooth wall, from the gate below
+    for i in range(6):
+        a = i * math.tau / 6
+        LAMP('AREA', beam((1.9 * math.cos(a), 1.9 * math.sin(a), 9.5), (math.cos(a), math.sin(a), -.25)), 420, (.80, .90, 1), size=1.2)
+        LAMP('AREA', beam((5.6 * math.cos(a), 5.6 * math.sin(a), ZA + 5.6), (math.cos(a) * .6, math.sin(a) * .6, -1)), 170, (1, .90, .76), size=1.0)
+        LAMP('AREA', beam((8.0 * math.cos(a), 8.0 * math.sin(a), ZA - .6), (math.cos(a) * .3, math.sin(a) * .3, -1)), 150, (1, .82, .60), size=1.0)
+    return (8.5, -7.9, ZA + 1.74), (-1.6, 1.7, ZA + 1.75), 86, 1.25

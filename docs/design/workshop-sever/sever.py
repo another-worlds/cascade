@@ -737,6 +737,10 @@ def shed():
             LAMP('AREA', move(x, -z, 8.1), 230, (1, .88, .72), size=1.6)
 
 
+if '--old' not in _arg:                          # the first look, a works of the old Earth, is kept to compare
+    exec(compile(open(os.path.join(ME, 'sever_kit.py'), encoding='utf8').read(), 'sever_kit.py', 'exec'), globals())
+    MAKE.update({'press_1': press, 'press_2': press, 'heater': heater, 'saw': saw})
+
 # ---- together
 
 if VIEW == 'hall':

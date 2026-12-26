@@ -24,6 +24,7 @@ Both trains are shown in the new quality ([form.md](../form.md#качество-
 | [town-hall.jpg](town-hall.jpg) | the town «Подвес» under the mine «Рудный-7», from the platform at the scales, by [town.py](../town.py) and [town_kit.py](../town_kit.py) |
 | [town-hall-first.jpg](town-hall-first.jpg), [town-hall-pair.jpg](town-hall-pair.jpg) | the same picture as it was before Alex's words of 26 December, 03:38; both side by side |
 | [rudny-top.jpg](rudny-top.jpg), [rudny-top-stages.jpg](rudny-top-stages.jpg) | the way in, the lift «Диск», from the lane; the yard grown to the edge of its crater, by stages: [rudny_top.py](../rudny_top.py) |
+| [town-ride.jpg](town-ride.jpg) | the town from the lift on its way down, by [town.py](../town.py) |
 | [rudny-shapes.jpg](rudny-shapes.jpg) | the outlines of a house of the town before and after, and of the lift |
 | [town-bar.jpg](town-bar.jpg) | the bar «Дно» inside a tank of the first boat, the evening before the pay, by [town_bar.py](../town_bar.py) |
 | [town-cut.jpg](town-cut.jpg), [town-grow.jpg](town-grow.jpg) | the cave of the town cut open and coloured by its five stages; the same stage by stage |

@@ -421,7 +421,7 @@ def house(key, st, x0, x1, z, row, h, open_=True):
             canopy(x0, x1, y0, y1, z, h, st)
         TR.furnish(key, x0, x1, y0, y1, z, h)
     else:
-        n = max(1, round(w / 7.4))
+        n = math.ceil((w + .34) / 8.34 - 1e-6)
         g = .34
         c = (w - g * (n - 1)) / n
         for i in range(n):
@@ -492,7 +492,7 @@ def smooth_wall(X, a, d):
     return Vector((X, YC + v.y, c + v.z))
 
 
-RIB_X = (-40, -28, -16, -3.6, 19.5, 31.5, 43.5, 59.3, 63.8)
+RIB_X = (-40, -31.4, -16.6, -3.6, 19.5, 31.5, 43.5, 59.3, 63.8)
 
 
 def ribs():
@@ -505,12 +505,12 @@ def ribs():
         c = Vector((X, YC, D.low(X) + (D.top(X) - D.low(X)) * .42))
         G = []
         for a in A:
-            p = smooth_wall(X, a, 1.9)
+            p = smooth_wall(X, a, 1.30)
             u = (p - c).normalized()
             G.append([tuple(p + Vector((x, 0, 0)) + u * y) for x, y in cut(.95, .80, .22)])
         loft('slate', G, None, closed=True, caps=True)
         for i in range(len(A) - 1):
-            p, q = smooth_wall(X, A[i], 2.32), smooth_wall(X, A[i + 1], 2.32)
+            p, q = smooth_wall(X, A[i], 1.72), smooth_wall(X, A[i + 1], 1.72)
             m, d = (p + q) / 2, q - p
             F = wall(m, (c - m).normalized(), d.normalized())
             L = d.length
@@ -536,7 +536,7 @@ def light_keel():
         return
     stage(4)
     z = -19.4
-    for a, b in ((-34, 2.4), (13.6, 62)):
+    for a, b in ((-34, 2.4), (13.6, 66.0)):
         n = round((b - a) / 6)
         for i in range(n):
             u, v = a + (b - a) * i / n, a + (b - a) * (i + 1) / n
@@ -565,6 +565,22 @@ def light_keel():
             prism(m if k else 'white', cut(2.3, 1.5, .22), 0, 1.18, F)
             prism('slate', cut(2.38, 1.58, .24), 1.02, 1.24, F)
             lightbar(F @ wall((1.17, 0, .55), (1, 0, 0)), .5, .08, 'line_w', .01)
+
+
+def welcome():
+    """At the end of the light, before whoever comes down: the name of the town, how many live here, its air, and where the three streets go."""
+    stage(4)
+    F = wall((66.4, YC, -18.35), (1, 0, 0)) @ Matrix.Scale(.66, 4)
+    prism('slate', cut(6.6, 1.9, .40), -.22, .05, F)
+    prism('black', cut(6.3, 1.6, .32), .05, .06, F)
+    text('ПОДВЕС', .82, 'name', F @ move(-1.15, .16, .065))
+    text('144 ЧЕЛОВЕКА · ВОЗДУХ 60 кПа', .19, 'name', F @ move(-1.15, -.50, .065))
+    for i, (a, b) in enumerate((('А', 'ШКОЛА'), ('Б', 'СТОЛОВАЯ'), ('В', 'ТОРГ'))):
+        G = F @ move(1.35, .47 - i * .47, .06)
+        prism('ochre', cut(.36, .36, .07), 0, .005, G)
+        text(a, .24, 'black', G @ move(0, 0, .008))
+        text(b, .23, 'name', G @ move(.32, 0, .005), 'LEFT')
+    lightbar(F @ move(0, -.82, .05), 5.4, .05, 'line_w', .01)
 
 
 def shaft():
@@ -639,10 +655,10 @@ def bridges():
     if not have(4):
         return
     stage(4)
-    for X, z0, z1 in ((27.5, TB, TA), (53, TC, TB), (-4.5, TB, TA), (15.5, TC, TB), (26, D.low(26) + .6, TC)):
+    for X, z0, z1 in ((27.5, TB, TA), (53, TC, TB), (-4.5, TB, TA), (15.5, TC, TB), (26, D.low(26) + .6, TC), (57.5, TB, -26.8), (67.4, -26.8, -22.25)):
         stairs(X, z0, z1, YC + 2.0, YC + 3.2)
     if not CUT:
-        for X, z in ((36.0, TA), (24.0, TC), (-10.0, TB)):
+        for X, z in ((36.0, TB), (24.0, TC), (-10.0, TB)):
             crossing(X, z)
     stage(0)
     for i in range(18):
@@ -700,7 +716,8 @@ def disc():
     at_ = lambda a, r, h: Vector((X + r * math.cos(a), Y + r * math.sin(a), h))
     prof = ((5.75, -.4), (5.75, 2.6), (6.6, 5.6), (8.9, 9.6), (9.6, 12.4), (8.3, 15.2))
     for i, a in enumerate(V):
-        P = [at_(a, r, h) for r, h in prof]
+        west = math.cos(a) < -.5              # the panels of the sun stand there
+        P = [at_(a, r if not (west and h < 3) else 5.2, h if not (west and h == 2.6) else 3.3) for r, h in prof]
         leg(P, .95, .85)
         c = Vector((X, Y, 0))
         for j in range(1, len(P) - 1):
@@ -723,16 +740,17 @@ def disc():
         F = wall((X + 8.95 * c, Y + 8.95 * s, 15.55), (c, s, 0))
         if i in (5,):
             prism('dark', cut(7.6, 2.3, .4), -.05, .12, F @ move(0, .35, 0))
-            text('ПОДВЕС', 1.35, 'name', F @ move(-.9, .42, .13))
+            text('ПОДВЕС', 1.25, 'name', F @ move(-.9, .58, .13))
+            text('СПУСК В ГОРОД', .46, 'name', F @ move(-.9, -.32, .13))
             prism('amber', [(-.52, .42), (.0, -.42), (.52, .42)][::-1], .12, .16, F @ move(2.95, .44, 0))       # an arrow down: the town is under it
-            lightbar(F @ move(0, -.62, .13), 6.4, .10, 'line_w', .02)
+            lightbar(F @ move(0, -.72, .13), 6.4, .08, 'line_w', .02)
         else:
             lightbar(F, 5.0, .14, 'line', .02)
     for i, a in enumerate(V):               # the drive: a drum on eight arms, four ropes go down to the edge of the lift
         leg([at_(a, 8.0, 15.5), at_(a, 4.6, 15.9), at_(a, 1.6, 17.2)], .60, .70)
         F = wall(at_(a, 5.6, 16.25), (math.cos(a) * .12, math.sin(a) * .12, 1), (math.cos(a), math.sin(a), 0))
         shell(F, cut(.52, 3.6, .14), .10, 'white' if i % 4 else 'ochre', .03)
-        if i % 2:
+        if i % 2 == 0:
             for k in (-.12, .12):
                 tube('steel', at_(a + k * .2, 4.15, 15.6), at_(a + k * .2, 4.15, 5.9), .05, None, 8)
             prism('ochre', cut(.7, .7, .18), -.35, .35, move(*at_(a, 4.15, 15.6)) @ spin(a))
@@ -746,7 +764,7 @@ def disc():
     box('beacon', (.3, .3, .24), move(X + .6, Y, 23.6), .05)
     # the car: the floor has four posts, a roof ring the ropes hold, and a glazed walk for people on each side of the lane
     for i, a in enumerate(V):
-        if i % 2:
+        if i % 2 == 0:
             leg([at_(a, 4.12, .0), at_(a, 4.12, 4.7), at_(a, 3.9, 5.5)], .34, .34, 'ochre')
     K.rim('slate', [(4.35 * math.cos(q), 4.35 * math.sin(q)) for q in V], .62, 5.3, 5.8, move(X, Y, 0), .1, .1, .08)
     K.rim('white', [(4.45 * math.cos(q), 4.45 * math.sin(q)) for q in V], .26, 5.4, 6.0, move(X, Y, 0), .1, .1, .06)
@@ -777,25 +795,25 @@ def disc():
         c, s = math.cos(m), math.sin(m)
         w = 2 * 4.7 * math.tan(math.pi / 8) - .25
         if i == 5:                         # the southern one lies down and is the way on to the lift
-            F = wall((X + 6.5 * c, Y + 6.5 * s, .10), (0, 0, 1), (c, s, 0))
-            prism('slate', cut(3.9, 3.3, .2), -.12, .0, F)
+            F = wall((X + 7.0 * c, Y + 7.0 * s, .10), (0, 0, 1), (c, s, 0))
+            prism('slate', [(-1.95, -2.45), (1.95, -2.45), (1.55, 2.45), (-1.55, 2.45)], -.12, .0, F)
             for k in range(6):
                 prism('ochre' if k % 2 else 'black', [(-1.7 + k * .58, -1.55), (-1.4 + k * .58, -1.55), (-1.1 + k * .58, -1.15), (-1.4 + k * .58, -1.15)], .0, .012, F)
             for q in (-1.85, 1.85):
                 lightbar(F @ move(q, 0, .0), .08, 3.0, 'line_w', .02)
             continue
         low_ = c > -.3                     # to the west stand the panels: there the petals stay upright
-        p, q = Vector((X + 5.0 * c, Y + 5.0 * s, .35)), Vector((X + (8.3 if low_ else 5.55) * c, Y + (8.3 if low_ else 5.55) * s, 2.5 if low_ else 4.3))
+        p, q = Vector((X + 5.0 * c, Y + 5.0 * s, .35)), Vector((X + (9.1 if low_ else 5.55) * c, Y + (9.1 if low_ else 5.55) * s, 3.0 if low_ else 5.2))
         d = q - p
         n = Vector((-c, -s, 0))
         n = (n - d.normalized() * n.dot(d.normalized())).normalized()
         F = wall((p + q) / 2, n, d.normalized())
         L = d.length
-        prism('slate', [(-w / 2, -L / 2), (w / 2, -L / 2), (w * .20, L / 2), (-w * .20, L / 2)], -.16, .10, F)
-        shell(F @ move(0, -.25, .10), [(-w * .42, -L * .38), (w * .42, -L * .38), (w * .20, L * .36), (-w * .20, L * .36)], .08, 'hull', .03)
-        shell(F @ move(0, -.25, -.16) @ spin(math.pi, 'Y'), [(-w * .42, -L * .38), (w * .42, -L * .38), (w * .20, L * .36), (-w * .20, L * .36)], .08, 'white' if i % 3 else 'ochre', .03)
+        prism('slate', [(-w / 2, -L / 2), (w / 2, -L / 2), (w * .06, L / 2), (-w * .06, L / 2)], -.16, .10, F)
+        shell(F @ move(0, -.25, .10), [(-w * .42, -L * .38), (w * .42, -L * .38), (w * .13, L * .34), (-w * .13, L * .34)], .08, 'hull', .03)
+        shell(F @ move(0, -.25, -.16) @ spin(math.pi, 'Y'), [(-w * .42, -L * .38), (w * .42, -L * .38), (w * .13, L * .34), (-w * .13, L * .34)], .08, 'white' if i % 3 else 'ochre', .03)
         for e in (-1, 1):
-            tube('red_paint', F @ Vector((e * w * .47, -L * .46, .10)), F @ Vector((e * w * .19, L * .47, .10)), .05, None, 8)
+            tube('red_paint', F @ Vector((e * w * .47, -L * .46, .10)), F @ Vector((e * w * .05, L * .48, .10)), .05, None, 8)
     K.rim('cast', ring(5.5), .95, -.6, .16, move(X, Y, 0), .1, .1, .05)
     # the lift: a hatched edge says it moves, a lamp in its floor, somebody waits with a case
     n = 48
@@ -820,6 +838,46 @@ def disc():
         lightbar(F @ move(0, 1.05, .18), .40, .08, w_, .01)
 
 
+def riders(F):
+    """On the way down: the edge that moves, a car of the train with goods, those who go home. The guide posts of the car stand where the ropes hold them."""
+    for a in (22.5, 112.5, 202.5, 292.5):
+        a = math.radians(a)
+        c, s = math.cos(a), math.sin(a)
+        leg([F @ Vector((4.12 * c, 4.12 * s, 0)), F @ Vector((4.12 * c, 4.12 * s, 4.7)), F @ Vector((3.9 * c, 3.9 * s, 5.5))], .30, .30, 'ochre')
+    for i in range(8):                     # a low rail that folds away when the lift stands
+        a, b = (i + .5) * math.tau / 8, (i + 1.5) * math.tau / 8
+        p, q = F @ Vector((4.15 * math.cos(a), 4.15 * math.sin(a), 0)), F @ Vector((4.15 * math.cos(b), 4.15 * math.sin(b), 0))
+        rail(p, q, 1.0)
+    keep, K.DETAIL[0] = K.DETAIL[0], 2
+    T.car(F @ move(1.55, .0, .01), 3)
+    men.person(F @ move(-3.40, -1.25, .01) @ spin(math.pi / 2 - .15), lean=.20, hands=((.30, .42, 1.06), (-.28, .42, 1.06)), points=((0, 1, -.35), (0, 1, -.35)), feet=((.15, -.10, 0), (-.14, .10, 0)), look=(.25, -.15), elbows=((1, -.5, -.3), (-1, -.5, -.3)), curl=(1.0, 1.0), accent=('white', 'ochre'), seed=4.2)
+    men.on_watch(F @ move(-2.75, 2.35, .01) @ spin(math.pi / 2 + .35))
+    K.DETAIL[0] = keep
+    for i, (x, y, q) in enumerate(((-1.9, 3.1, .2), (1.6, 2.2, 0))):
+        prism(('white', 'ochre')[i], cut(1.1, .8, .14, x, y), .02, .78, F)
+        prism('slate', cut(1.15, .85, .15, x, y), .68, .82, F)
+    K.LIGHTS.append(('AREA', F @ move(0, 0, 5.0), 260, (.92, .95, 1), 2.0))
+
+
+def man_near(x, y, z, a=0.0, m='overall', pose='stand', big=1.0):
+    """In the picture who sits near the lift is a body, farther off a figure will do."""
+    if x < 44 or m in ('face', 'army', 'rust'):
+        return man_plain(x, y, z, a, m, pose, big)
+    F = move(x, y, z) @ spin(a) @ Matrix.Scale(big, 4)
+    keep, body.FILE[0] = body.FILE[0], ''
+    c = m if m != 'vest' else 'overall'
+    if pose == 'sit':
+        men.sitting(F, cloth=c, vest='vest' if m == 'vest' else None, cap='knit', seed=x % 7 + 1)
+    else:
+        standing(F, x % 7 + 1, cloth=c, vest='vest' if m == 'vest' else None, cap='knit', lean=.06, hands=((.26, .16, .98), (-.26, .18, .98)))
+    body.FILE[0] = keep
+
+
+if HALL and VIEW != 'bar' and TR.man.__name__ == 'man':
+    man_plain = TR.man
+    TR.man = man_near
+
+
 def way_down():
     """The lift «Диск» between the yard and the street of the scales: four guides, the chamber of the lock under the lid, the round floor that closes the street when it is down."""
     if not have(4):
@@ -838,13 +896,15 @@ def way_down():
             prism('grey', cut(.28, .26, .06, .05, 0), z - .10, z + .10, F)
     n = 48
     c = [(r * math.cos(i * math.tau / n), r * math.sin(i * math.tau / n)) for i in range(n)]
-    z = -18.5 if CUT else -12.6           # in the picture it has just gone up; in the drawing it is on its way
+    z = -18.5 if CUT else -21.4 if VIEW == 'ride' else -12.6           # in the picture of the hall it has just gone up; in the others it is on its way
     F = move(x, y, z)
     prism('deck', c, -.5, 0, F)
     for i in range(n):
         a, b = c[i], c[(i + 1) % n]
         prism('ochre' if i % 2 else 'black', [(a[0] * 1.0, a[1] * 1.0), (b[0] * 1.0, b[1] * 1.0), (b[0] * .92, b[1] * .92), (a[0] * .92, a[1] * .92)], 0, .012, F)
     K.rim('line', V8(3.4), .10, -.53, -.50, F, .02, .02, .005)
+    if VIEW == 'ride':
+        riders(F)
     if CUT:
         man(x - 1.5, y + .5, z, .4, 'white')
         man(x + 1.2, y - .6, z, 2.0, 'ochre')
@@ -860,8 +920,8 @@ def way_down():
         m = (i + 1) * math.tau / 8
         if CUT and math.sin(m) < -.2:
             continue
-        F = wall((x + 5.0 * math.cos(m), y + 5.0 * math.sin(m), hi - 1.7), (math.cos(m), math.sin(m), 0))
-        shell(F, [(-1.8, 1.6), (-.8, -1.6), (.8, -1.6), (1.8, 1.6)], .16, 'white' if i % 3 else 'ochre', .03)
+        F = wall((x + 5.0 * math.cos(m), y + 5.0 * math.sin(m), hi - 2.5), (math.cos(m), math.sin(m), 0))
+        shell(F, [(-1.9, 2.4), (-.12, -2.4), (.12, -2.4), (1.9, 2.4)], .16, 'white' if i % 3 else 'ochre', .03)
 
 
 def light_strings():

@@ -1,6 +1,6 @@
 # The workshop «Север», grouped by work (Цех «Север»: станки одной работы вместе)
 
-Status: draft by Claude (the art session), 2026-12-26, for the gameplay session. Alex has not looked at it. The walls, doors and docks are the game's data; tonnes are the
+Status: draft by Claude (the art session), 2026-12-26, for the gameplay session. Alex has not looked at it. The look was made anew at 05:20 after his words about «Рудный-7»; the plan, the steps and the numbers did not change. The walls, doors and docks are the game's data; tonnes are the
 [model of the world](https://github.com/another-worlds/cascade/tree/06facc36/docs/world), version 5. The groups, the chain and the history are proposals. Nothing here is built in the game.
 
 | File | What it is |
@@ -9,9 +9,9 @@ Status: draft by Claude (the art session), 2026-12-26, for the gameplay session.
 | [sheet.jpg](sheet.jpg) | the sheet: the hall by groups, one hub in ten steps, the same hub with a mistake |
 | [plan.svg](plan.svg) | the plan with sizes in the game's metres |
 | [plan.json](plan.json) | the same numbers for the game: machines, places of people, the chain by points, the steps |
-| [eye.jpg](eye.jpg) | the hall by the presses, from a person's height |
+| [eye.jpg](eye.jpg) | the hall by the presses, from a person's height; what was wrong with the first one is [below](#вид) |
 
-Scripts: [sever_data.py](sever_data.py) holds the numbers and checks that nothing overlaps, [sever.py](sever.py) builds the pictures from the kit of [the Moon](../moon-by-demand/README.md),
+Scripts: [sever_data.py](sever_data.py) holds the numbers and checks that nothing overlaps, [sever.py](sever.py) and [sever_kit.py](sever_kit.py) build the pictures from the kit of [the Moon](../moon-by-demand/README.md),
 [label_sever.py](label_sever.py) writes the names and draws the plan.
 
 ---
@@ -79,6 +79,23 @@ Scripts: [sever_data.py](sever_data.py) holds the numbers and checks that nothin
 - **Стенд** смотрит на прессы. Циферблат шириной больше метра, поэтому приговор видно через весь зал.
 - **Батареи** за низкой стеной, вход с восточного конца. **Заряды** за толстой, дверь одна, крыша на пяти метрах: над ней проходит кран.
 - **Самые узкие места** 2,4 м, тележка проходит везде, кроме катушек меди и полки готового: там 1,9.
+
+## Вид
+
+Первый кадр этой страницы был земным заводом: четыре полированные колонны пресса, жёлтая труба на фонарных столбах, красные перила из трубы и голубое небо в окнах, которого на Луне нет. Ошибка та же, что в
+[«Рудном-7»](../moon-by-demand/rudny-look.md): каждая вещь объяснима, а вместе прошлый век. План при этом верный, он остался.
+
+| Что | Как теперь | Зачем такое |
+| --- | --- | --- |
+| **Пресс** | восемь рёбер держат корону, в ней между катушками висит боёк | боёк ничего не касается, поэтому сдвиг всегда ошибка рук, а не станка |
+| **Рельс цепи** | плоская балка со светом в кромке, стойки с наклоном | по светлой линии видно весь круг от двери |
+| **Крюк** | слово осталось, крюка нет: под кареткой катушка, вещь висит под ней сама и ничего не касается | токи в катушке держат любой металл, и раскалённый тоже; так сегодня [плавят металл без тигля](https://patents.google.com/patent/US5014769A/en) [ист], правда, помалу. На Луне вес вшестеро меньше, и за четыре века научились держать восемьдесят килограммов [догадка]. Оборвался ток, и вещь падает: под цепью не стоят |
+| **Перила у жара** | щиты, под поручнем красная линия | горит, пока на крюках красное; погасла, можно проходить |
+| **Стены** | рёбра и панцири войны, в щели между ними трубы | это корпус: за ним вакуум; вместо окон узкая щель |
+| **Табло над проходом** | шаг цепи и последние десять ступиц со стенда | брак видят все, а не один контролёр |
+| **Тележка** | низкая, со светом по борту, сама едет к слесарям | готовое уходит на глазах |
+
+У горячих прессов работают в скафандре: жар и окалина. Остальные в комбинезонах.
 
 ## У цеха есть история
 

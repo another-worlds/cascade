@@ -69,19 +69,19 @@ def lane():
 def stable():
     """The stable of the ore trucks: the roof of the market below, stands with current, one of them with its wheel off."""
     st(4)
-    canopy(92.0, 112.0, -1.0, 25.0, 0.0, 6.6, 4)
-    slab('slab', 92, 112, -1, 25, -.1, .03, E4, .03)
+    canopy(88.0, 108.0, -24.0, -1.0, 0.0, 6.6, 4)
+    slab('slab', 88, 108, -24, -1, -.1, .03, E4, .03)
     for i in range(3):
-        x = 95.2 + i * 6.8
-        slab('lane_y', x - 2.4, x - 2.3, 2, 14, .03, .036, E4, 0)
-        slab('lane_y', x + 2.3, x + 2.4, 2, 14, .03, .036, E4, 0)
-        F = wall((x, 17.0, 1.3), (0, -1, 0))
+        x = 91.2 + i * 6.8
+        slab('lane_y', x - 2.4, x - 2.3, -22, -10, .03, .036, E4, 0)
+        slab('lane_y', x + 2.3, x + 2.4, -22, -10, .03, .036, E4, 0)
+        F = wall((x, -7.0, 1.3), (0, -1, 0))
         prism('grey', cut(1.1, 2.6, .2), -.4, .4, F)
         lightbar(F @ move(0, 1.0, .40), .8, .10, 'green' if i != 1 else 'amber', .02)
-        hose('hv', [(x + .3, 16.5, 1.6), (x + .5, 15.6, .9), (x + .6, 14.8, .5), (x + .5, 13.9, 1.1)], .06, None, 8)
-        K.LIGHTS.append(('AREA', move(x, 9, 6.4), 300, (1, .86, .68), 1.5))
+        hose('hv', [(x + .3, -7.5, 1.6), (x + .5, -8.4, .9), (x + .6, -9.2, .5), (x + .5, -10.1, 1.1)], .06, None, 8)
+        K.LIGHTS.append(('AREA', move(x, -14, 6.4), 300, (1, .86, .68), 1.5))
     for i in range(8):
-        prism(('ochre', 'white', 'grey')[i % 3], cut(1.2, .9, .14, 93.5 + (i % 4) * 1.4, 21.5 + (i // 4) * 1.2), .05, .95, E4)
+        prism(('ochre', 'white', 'grey')[i % 3], cut(1.2, .9, .14, 89.5 + (i % 4) * 1.4, -4.5 + (i // 4) * 1.2), .05, .95, E4)
 
 
 def waiting():
@@ -125,7 +125,9 @@ def board():
     prism('slate', cut(4.4, 3.5, .35), -.16, .06, F)
     prism('black', cut(4.1, 3.2, .28), .06, .07, F)
     G = F @ move(0, 0, .075)
-    text('ПОДВЕС  ▼  27 м', .34, 'name', G @ move(0, 1.25, 0))
+    text('ГОРОД', .36, 'name', G @ move(-.95, 1.25, 0))
+    prism('amber', [(-.17, .13), (0, -.15), (.17, .13)][::-1], 0, .004, G @ move(.08, 1.25, 0))
+    text('27 м', .36, 'name', G @ move(.95, 1.25, 0))
     prism('line_w', cut(3.6, .035, .01, 0, .82), 0, .004, G)                                      # the ground
     prism('cyan', [(-1.75, -.95), (-1.75, -.35), (-1.2, .05), (1.2, .05), (1.75, -.35), (1.75, -.95), (1.2, -1.2), (-1.2, -1.2)][::-1], 0, .003, G)
     prism('black', [(-1.70, -.92), (-1.70, -.37), (-1.18, .01), (1.18, .01), (1.70, -.37), (1.70, -.92), (1.18, -1.16), (-1.18, -1.16)][::-1], .003, .006, G)
@@ -144,6 +146,7 @@ def pads():
     """Two raised pads for boats: legs, a hatched edge that says it is hot, the number on the side."""
     st(4)
     for x, y, num in ((-19.0, 88.0, '2'), (18.0, 91.0, '3')):
+        st(4 if num == '2' else 5)
         P = [(11.6 * math.cos((i + .5) * math.tau / 8), 11.6 * math.sin((i + .5) * math.tau / 8)) for i in range(8)]
         F = move(x, y)
         prism('slate', K.inset(P, .5), 2.2, 2.9, F)
@@ -179,8 +182,8 @@ def fins():
         slab('red_paint', -101.0, -83.0, y - .20, y + .20, 2.55, 2.85, E4, .06)
     for x, m in ((-81.4, 'red_paint'), (-80.6, 'water')):
         tube(m, (x, 13, .8), (x, 51, .8), .28, None, 14)
-    tube('red_paint', (-81.4, 48, .8), (2, 60, .8), .22, None, 12)
-    tube('water', (-80.6, 47, .8), (2, 59.3, .8), .22, None, 12)
+    for m, x, y0, y1 in (('red_paint', -81.4, 48, 60), ('water', -80.6, 47, 59.3)):        # under the road the pipes lie in the ground
+        hose(m, [(x, y0, .8), (x + 1.2, y0 + .2, -.1), (-71.6, y0 + 1.4, -.1), (-70.4, y0 + 1.6, .8), (2, y1, .8)], .22, None, 12, 6)
 
 
 def watch_row():
@@ -338,7 +341,7 @@ if WHAT != 'shape':
         K.DETAIL[0] = 2
         T.car(move(X, Y - .3, .07), 1)                                          # one car of the train, with goods for the town
         K.DETAIL[0] = 1
-        T.car(move(X - .4, 25.0, .03), 2)
+        T.car(move(X - .1, 25.6, .03), 2)
         cart(move(91.2, 33.2, 0) @ spin(1.9), True)
         for i, (x, y, q) in enumerate(((94.6, 37.8, 0), (96.0, 38.3, .3), (94.9, 39.2, .1), (95.4, 38.3, 0))):
             F = move(x, y, .0 if i < 3 else .95) @ spin(q)
@@ -348,7 +351,7 @@ if WHAT != 'shape':
     K.DETAIL[0] = 1
     K.pour()
     K.settle()
-    for q in ((66.0, 27.4, 0), (102.0, -8.0, 0)):
+    for q in ((66.0, 27.4, 0), (98.0, 16.0, 0)):
         F = at(*q)
         ox.body(FOLDER, F)
         ox.marks(F)
@@ -362,7 +365,7 @@ if WHAT != 'shape':
         G_['land'](near[1] - .5, 260, -240, 240, 1.4, 'o')
         G_['land'](near[0], near[1], -240, near[2] + .5, 1.2, 's')
         G_['land'](near[0], near[1], near[3] - .5, 240, 1.2, 'n')
-        free = lambda x, y, s: not (74 < x < 83 and -22 < y < 56) and not (45 < x < 87.5 and -98 < y < -20) and not (87 < x < 111 and -2 < y < 27) and off_way(x, -y) > 5 + s and not (x < 46) and math.hypot(x - 84, y - 18) > 5 + s and not (83 < x < 105 and 27 < y < 59)
+        free = lambda x, y, s: not (74 < x < 83 and -22 < y < 56) and not (45 < x < 87.5 and -98 < y < -20) and not (87 < x < 109 and -25 < y < 0) and off_way(x, -y) > 5 + s and not (x < 46) and math.hypot(x - 84, y - 18) > 5 + s and not (83 < x < 105 and 27 < y < 59)
         soil.scatter(soil.strew(9000, near, lambda x, y: ground(x, y)[0], free, []), G_['dust'](), 'stones')
     else:
         G_['ground'] = ground
@@ -415,7 +418,7 @@ cam = bpy.data.cameras.new('c')
 co = bpy.data.objects.new('c', cam)
 bpy.context.collection.objects.link(co)
 sc.camera = co
-eye, look, fov, ex = {'top': ((84.4, 15.5, 1.75), (80.3, 47.4, 8.4), 72, 1.15), 'topmap': ((-60, -330, 235), (22, -6, 0), 30, .2), 'shape': ((68, -60, 15), (68, 40, 8.2), 30, 0)}[WHAT]
+eye, look, fov, ex = {'top': ((84.5, 12.6, 1.75), (80.7, 47.4, 9.0), 72, 1.15), 'topmap': ((-60, -330, 235), (22, -6, 0), 30, .2), 'shape': ((68, -60, 15), (68, 40, 8.2), 30, 0)}[WHAT]
 cam.angle, cam.clip_start, cam.clip_end = math.radians(fov), .05, 300000
 co.matrix_world = move(*eye) @ (Vector(look) - Vector(eye)).to_track_quat('-Z', 'Y').to_matrix().to_4x4()
 if WHAT != 'top':

@@ -17,7 +17,7 @@ sys.dont_write_bytecode = True
 _arg = sys.argv[sys.argv.index('--') + 1:]
 VIEW_ = _arg[2]
 _old = sys.argv[:]
-sys.argv = _old[:_old.index('--') + 1] + [_arg[0], _arg[1], 'meso' if VIEW_ in ('hall', 'hall2', 'bar') else 'stages']
+sys.argv = _old[:_old.index('--') + 1] + [_arg[0], _arg[1], 'meso' if VIEW_ in ('hall', 'hall2', 'bar', 'ride') else 'stages']
 _s = open(os.path.join(ME, 'rudny.py'), encoding='utf8').read()
 exec(compile(_s[:_s.index('# ---- together')], 'rudny.py', 'exec'), globals())      # the yard above is the one that was built before
 sys.argv = _old
@@ -26,7 +26,7 @@ import town_rooms as TR  # noqa: E402
 from bpy_extras.object_utils import world_to_camera_view  # noqa: E402
 
 VIEW, FAST = VIEW_, '--fast' in _arg
-HALL = VIEW in ('hall', 'hall2', 'bar')
+HALL = VIEW in ('hall', 'hall2', 'bar', 'ride')
 GROW = int(VIEW[4]) if VIEW.startswith('grow') else 5
 CUT = VIEW in ('cut', 'air') or VIEW.startswith('grow')
 R = random.Random(11)
@@ -528,7 +528,8 @@ def plug():
         put('cast', [(x + s * q, y - .02, h) for s in (-1, 1) for q, h in ((r + .2, z), (r + .2, z + 1.4), (r - 2, z + 2.6), (r - 5, z + 3.2), (.05, z + 3.4), (.05, z + 2.0), (r - 5, z + 1.8), (r - 2, z + 1.2))],
             [tuple(range(8))[::-1], tuple(range(8, 16))], None)
     stage(1)
-    rope((x + 1, y + .6, z + 1.7), (x + 1, y + .6, D.low(x) + 1.2), .09)
+    x_ = x + 1 if GROW < 4 or OLD_LOOK else x - 4.6              # the lift took its place, the rope was hung aside: nobody would take it down
+    rope((x_, y + .6, z + 1.7), (x_, y + .6, D.low(x_) + 1.2), .09)
 
 
 def locks():
@@ -809,6 +810,8 @@ elif CUT:
         ribs()
         light_keel()
         way_down()
+        if HALL:
+            welcome()
     bridges()
     plug()
     if have(3):
@@ -830,6 +833,8 @@ else:
         ribs()
         light_keel()
         way_down()
+        if HALL:
+            welcome()
     bridges()
     plug()
     locks()
@@ -888,6 +893,7 @@ VIEWS = {
     'cast': (*D.CAMERA['cast'][:2], 30, .5, D.CAMERA['cast'][2]),
     'hall': ((87.6, 46.6, -24.95), (8.0, 47.6, -33.0), 66, 1.35, 0),
     'bar': ((67.02, YC + 9.06, -24.44), (63.2, YC + 7.62, -25.02), 78, .75, 0),
+    'ride': ((77.55, 47.7, -19.60), (20.0, 47.9, -30.4), 78, 1.4, 0),
     'hall2': ((13.6, 50.6, -29.0), (75, 47.2, -28.6), 74, 1.0, 0),
 }
 for g in ('grow1', 'grow2', 'grow3', 'grow4', 'grow5', 'air'):

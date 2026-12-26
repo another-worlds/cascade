@@ -340,6 +340,8 @@ def mirror():
 
 
 K.SURF['grate'] = ('#3b4146', .6, .4, 0, 0)
+if VIEW == 'bubble' and '--old' not in _arg:
+    exec(compile(open(os.path.join(ME, 'cave_bubble.py'), encoding='utf8').read(), 'cave_bubble.py', 'exec'), globals())
 eye, look, fov, ex = globals()[VIEW]()
 K.pour()
 K.settle()
