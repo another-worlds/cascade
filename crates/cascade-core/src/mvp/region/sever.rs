@@ -38,7 +38,8 @@ pub struct Sever {
     pub mine: Vec<Hung>,
     /// The last verdicts on the player's things: (hook, off, good).
     pub last: Option<(i64, f64, bool, f64)>,
-    seen: i64,
+    /// The last hook the stand has looked at; `None`: not yet.
+    seen: Option<i64>,
     /// How many the stand let pass and how many it did not, since the world began.
     pub good: i64,
     pub bad: i64,
@@ -84,13 +85,11 @@ impl World {
     pub(crate) fn sever_tick(&mut self) {
         // The hooks that have come to the stand since the last look.
         let now = hook_at(self.t, STAND) - 1;
-        let from = self.region.sever.seen;
-        if from == 0 || now - from > 200 {
-            self.region.sever.seen = now;
-            return;
-        }
+        // The first look counts what hangs there already as passed; what the
+        // player hung is never left out, however long the world went on alone.
+        let from = self.region.sever.seen.unwrap_or(now);
+        self.region.sever.seen = Some(now);
         for n in from + 1..=now {
-            self.region.sever.seen = n;
             let off = self.sever_off(n);
             let ok = off <= TAKES;
             if ok {
@@ -182,6 +181,26 @@ mod tests {
             assert!(grams(&w) >= was, "the grams come back as parts or metal");
             assert!(w.region.sever.mine.is_empty());
         }
+    }
+
+    /// Whenever it is hung, from the first second on, it comes to the stand.
+    #[test]
+    fn no_hub_is_lost_whenever_it_was_hung() {
+        let mut w = World::new(1);
+        let mut hung = 0;
+        for k in 0..900 {
+            w.t = f64::from(k);
+            w.sever_tick();
+            if k % 7 == 0 && k < 400 {
+                w.sever_hang("works", 1.0, 1_000, 1);
+                hung += 1;
+            }
+        }
+        // Then the world goes on by itself for an hour in one step.
+        w.t += 3_600.0;
+        w.sever_tick();
+        let said = w.facts.iter().filter(|f| f.kind == "sever_stand").count();
+        assert_eq!((said, w.region.sever.mine.len()), (hung, 0));
     }
 
     #[test]

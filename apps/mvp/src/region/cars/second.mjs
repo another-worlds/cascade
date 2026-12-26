@@ -32,7 +32,7 @@ const SHAPE = {
 const RANGE_S = 12, SPAN_S = 300, MARK_S = 120;
 
 export function createSecond(R) {
-  const {data, g} = R;
+  const {g} = R, pods = new Set();
   let sel = null, page = 'heat', ranged = null, mark = null, air = new Map(), airT = -1;
 
   // ---- the housing: a frame, a hood, two feet, screws and the lamp of the aerial
@@ -67,9 +67,9 @@ export function createSecond(R) {
       G.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...x), new THREE.Vector3(...y), new THREE.Vector3(...n)));
       const o = c.m.body.at; G.position.set(P.c[0] - o[0], P.c[1] - o[1], P.c[2] - o[2]);
       c.m.body.node.add(G);
-      return {r, G, ctx: cv.getContext('2d'), tex, key: ''};
+      return {r, G, glass, ctx: cv.getContext('2d'), tex, key: ''};
     });
-    c.pod = own; c.m.screens = [...c.m.screens, ...own.map((o) => o.r)];
+    pods.add(c); c.pod = own; c.m.screens = [...c.m.screens, ...own.map((o) => o.r)];
   }
 
   /** Everybody near as plain lines, the silent ones first, then by metres. */
@@ -84,13 +84,13 @@ export function createSecond(R) {
     const word = (a, v, yaw) => { if (v < 0.4) return 'стоит'; const h = Math.cos(yaw + nose); return h > 0.5 ? (Math.abs(a) < 1.6 ? 'туда же' : 'едет за нами') : h < -0.5 ? (Math.abs(a) < 1.6 ? 'навстречу' : 'уехал назад') : 'поперёк'; };
     const cars = R.vehicles.cars, warm = new Map((V.warm ?? []).map((w) => [w.n, w])), out = [];
     const row = (o) => out.push({...o, sel: sel === o.key});
-    for (const h of V.heard) { const n = cars.findIndex((q) => q?.id === h.id), a = turn(h.x, h.z), w = warm.get(n); warm.delete(n); row({key: h.id, n, name: h.name, sign: 'name', a, note: word(a, Math.abs(h.v), h.yaw), named: true, hot: w?.hot ?? 0, dist: Math.hypot(h.x - me[0], h.z - me[1])}); }
+    for (const h of V.heard) { const n = cars.findIndex((q) => q?.id === h.id), a = turn(h.x, h.z), w = warm.get(n); warm.delete(n); row({key: h.id, n, name: h.name, sign: 'name', a, note: word(a, Math.abs(h.v), h.yaw), named: true, hot: w?.hot ?? 0, dist: Math.hypot(h.x - me[0], h.z - me[1]), xz: [h.x, h.z]}); }
     for (const w of warm.values()) {
       const q = cars[w.n]; if (!q) continue;
-      const p = R.geo.xz(q.pos), a = turn(...p), key = `w${w.n}`, got = ranged?.key === key && t - ranged.t < RANGE_S ? ranged.dist : null, fw = qrot(q.q, [0, 0, -1]), yaw = Math.atan2(-dot(fw, e), -dot(fw, so));
-      row({key, n: w.n, name: 'без имени', sign: 'none', a, note: word(a, Math.abs(q.v), yaw), named: false, hot: w.hot, dist: got});
+      const p = R.geo.xz(q.pos), a = turn(...p), key = `w${w.n}`, got = ranged?.key === key && t - ranged.t < RANGE_S ? ranged : null, fw = qrot(q.q, [0, 0, -1]), yaw = Math.atan2(-dot(fw, e), -dot(fw, so));
+      row({key, n: w.n, name: 'без имени', sign: 'none', a, note: word(a, Math.abs(q.v), yaw), named: false, hot: w.hot, dist: got?.dist ?? null, xz: got?.xz ?? null});
     }
-    for (const h of V.lost.slice(0, 2)) row({key: `l${h.id}`, n: -1, name: h.name, sign: 'lost', a: turn(h.x, h.z), note: `пропал ${Math.max(1, Math.round((R.st.t - h.t) / 60))} мин назад`, named: false, hot: 0, dist: Math.hypot(h.x - me[0], h.z - me[1])});
+    for (const h of V.lost.slice(0, 2)) row({key: `l${h.id}`, n: -1, name: h.name, sign: 'lost', a: turn(h.x, h.z), note: `пропал ${Math.max(1, Math.round((R.st.t - h.t) / 60))} мин назад`, named: false, hot: 0, dist: Math.hypot(h.x - me[0], h.z - me[1]), xz: [h.x, h.z]});
     const rank = (o) => (o.sign === 'none' ? 0 : o.sign === 'name' ? 1 : 2);
     out.sort((p, q) => rank(p) - rank(q) || (p.dist ?? 0) - (q.dist ?? 0));
     if (!out.some((o) => o.sel)) sel = out[0]?.key ?? null;
@@ -102,7 +102,6 @@ export function createSecond(R) {
       const wide = side * q.def.len + along * q.def.wid, px = wide / d * POINTS, W = WHAT[q.kind] ?? ['машина', 'машина'];
       view = {kind: q.kind, px, high: q.def.hei / d * POINTS, side, flip: dot(qrot(c.q, [1, 0, 0]), fw) > 0, hot: one.hot, moves: Math.abs(q.v) > 0.5, what: px >= NAME_AT ? W[1] : px >= CLASS_AT ? W[0] : 'тёплое пятно', sure: px >= NAME_AT};
     }
-    if (mark && t - mark.t > MARK_S) mark = null;
     return {rows: out.slice(0, 5), more: Math.max(0, out.length - 5), one, view, page, dist: one?.dist ?? null, t,
       air: [...air].map(([name, l]) => ({name, l})).sort((a, b) => b.l.length - a.l.length).slice(0, 6), now: Math.floor(t / 5), silent: out.filter((o) => o.sign === 'none').length};
   }
@@ -110,12 +109,12 @@ export function createSecond(R) {
   const ring = () => {
     const S = R.vehicles.riding?.car.second, o = S?.one, q = o && o.n >= 0 ? R.vehicles.cars[o.n] : null;
     if (!q || !(o.hot > 0)) { R.sfx('ui', {kind: 'deny', gain: 0.3}); return; }
-    ranged = {key: o.key, dist: len(sub(q.pos, R.vehicles.riding.car.pos)), t: g.t}; R.sfx('ui', {kind: 'confirm', gain: 0.35});
+    ranged = {key: o.key, dist: len(sub(q.pos, R.vehicles.riding.car.pos)), xz: R.geo.xz(q.pos), t: g.t}; R.sfx('ui', {kind: 'confirm', gain: 0.35});
   };
   const pass = () => {
     const S = R.vehicles.riding?.car.second, o = S?.one, q = o && o.n >= 0 ? R.vehicles.cars[o.n] : null;
     if (!o) { R.sfx('ui', {kind: 'deny', gain: 0.3}); return; }
-    const at = o.dist !== null && q ? R.geo.xz(q.pos) : null;
+    const at = o.xz; // where he was heard or measured, not where he is
     mark = {name: o.name, sign: o.sign, note: o.note, dist: o.dist, a: o.a, x: at?.[0] ?? null, z: at?.[1] ?? null, t: g.t}; R.sfx('ui', {kind: 'confirm', gain: 0.45});
   };
   /** What a finger can press on them: the same list for the drawing's frame. */
@@ -134,8 +133,19 @@ export function createSecond(R) {
   }
   return {
     fit, zones,
-    get mark() { return mark; },
+    get mark() { if (mark && (g.t - mark.t > MARK_S || g.t < mark.t)) mark = null; return mark; },
     drop() { mark = null; },
+    /** Each frame: nobody sits in the others, their screens are dark; far away and on a wreck they are not there. */
+    rest(own, wreck) {
+      for (const c of pods) {
+        for (const o of c.pod) {
+          o.G.visible = c.d < 60 && !wreck(c);
+          if (c !== own && o.key !== 'off') { o.key = 'off'; o.ctx.fillStyle = '#030506'; o.ctx.fillRect(0, 0, o.r.w, o.r.h); o.tex.needsUpdate = true; }
+        }
+      }
+    },
+    /** The vehicle is built anew: what hung in it goes. */
+    free(c) { if (!pods.delete(c)) return; for (const o of c.pod) { o.G.removeFromParent(); o.G.traverse((m) => m.geometry?.dispose()); o.glass.material.dispose(); o.tex.dispose(); } c.pod = null; },
     /** Each frame for the truck he rides: the screens before the right seat are lit when somebody sits there. */
     step(c, s, seat, hot) {
       if (c.kind !== 'truck') return;

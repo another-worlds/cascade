@@ -389,7 +389,7 @@ export function createVehicles(R) {
       c.owner = s.owner; c.name = s.name;
       if (c.livery !== s.livery || c.kind !== s.kind) {
         // A spare that came back as something else.
-        c.m.dispose(); idx.delete(c.id);
+        second.free(c); c.m.dispose(); idx.delete(c.id);
         const n = grow(s.idx, s); Object.assign(n, {pos: c.pos, q: c.q, flags: c.flags});
         continue;
       }
@@ -531,6 +531,7 @@ export function createVehicles(R) {
       c.m.crew?.(me?.i === c.idx && me.seat === 0 ? (g.anim ? 0 : 2) : c.driver === 1 && !manned.has(c.idx) ? 1 : 0);
     }
     if (me && !g.anim) dash(cars[me.i], dt);
+    second.rest(me ? cars[me.i] : null, (c) => !!st(c.id)?.wreck);
     const sat = me && !g.anim ? cars[me.i] : null;
     seatHands.hold(sat?.m.grips?.[sat.def.seats[me.seat].id] ?? null, dt);
     drawLoads(eye);

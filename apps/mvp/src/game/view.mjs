@@ -160,7 +160,8 @@ export async function createView(world, places, opts = {}) {
     const dt = Math.max(0, Math.min(0.2, t - lastT));
     lastT = t;
     if (!polar && built.settlement) { polar = true; dayOf(built.settlement.origin.map((v, i) => v - MOON_C[i])); }
-    if (turnSun(t, dist(cameraWorld, MOON_C))) { atmo.uniforms.uSunDir.value.set(...SUN); sun.position.set(SUN[0] * 1000, SUN[1] * 1000, SUN[2] * 1000); }
+    // The sun goes by the world's time, as the clocks do: the core may have lived on without the page.
+    if (turnSun(shipPose?.t ?? t, dist(cameraWorld, MOON_C))) { atmo.uniforms.uSunDir.value.set(...SUN); sun.position.set(SUN[0] * 1000, SUN[1] * 1000, SUN[2] * 1000); }
     camera.quaternion.copy(camQuat);
     camera.updateMatrixWorld();
     lastCam[0] = cameraWorld[0]; lastCam[1] = cameraWorld[1]; lastCam[2] = cameraWorld[2];
@@ -268,7 +269,10 @@ export async function createView(world, places, opts = {}) {
     ambient.intensity = 0.1 + 0.05 * (1 - day);
     // On the moon the sun goes round the horizon, and for a part of the day a hill is before it. The planet stands
     // over this side of the moon always: in the shade the eyes get used to its light.
-    if (!ring && dist(cameraWorld, MOON_C) < R_M + 20_000) {
+    const low0 = !ring && dist(cameraWorld, MOON_C) < R_M + 20_000;
+    if (!low0) { shade = shadeTo = 0; moon.material.uniforms.uShine.value = 1; }
+    // Behind walls and under the ground the lamps light people and things, not the planet.
+    if (low0 && !room) {
       if (Math.abs(t - shadeT) > 0.25 || t < shadeT) { shadeT = t; shadeTo = 1 - overHills(cameraWorld); if (!dt) shade = shadeTo; }
       shade += (shadeTo - shade) * (dt ? Math.min(1, dt / 1.6) : 1);
       moon.material.uniforms.uShine.value = 1 + 24 * shade;

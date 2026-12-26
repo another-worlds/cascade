@@ -1376,7 +1376,23 @@ impl World {
                 .places
                 .get("garage")
                 .map(|g| w.region.geo.xz(g.frame.origin));
-            t.units > 0 && g.is_some_and(|g| gap(w.fleet_at(t.idx).0, g) < 2_200.0)
+            let at = w.fleet_at(t.idx).0;
+            // Nobody close to it: the player's rover comes to stand behind it.
+            let mut cars = w.region.fleet.cars.iter().enumerate();
+            let alone =
+                cars.all(|(i, c)| i == t.idx || c.hidden || gap(w.fleet_at(i).0, at) > 70.0);
+            // And level ground there: on a bank the rover slides away.
+            let c = &w.region.fleet.cars[t.idx];
+            let high = |x: f64, z: f64| {
+                let p = w.region.geo.xz(c.to_system([x, 0.0, z]));
+                w.region.geo.height(&w.terrain, p[0], p[1])
+            };
+            let spots = [(1.0, 13.0), (7.0, 13.0), (1.0, 17.0), (7.0, 17.0)];
+            let h = spots.map(|(x, z)| high(x, z));
+            let flat = h.iter().fold(f64::MIN, |a, b| a.max(*b))
+                - h.iter().fold(f64::MAX, |a, b| a.min(*b))
+                < 0.45;
+            flat && alone && t.units > 0 && g.is_some_and(|g| gap(at, g) < 2_200.0)
         };
         for _ in 0..1_600 {
             if self.calls_pick().is_some_and(|t| near(self, &t)) {

@@ -22,7 +22,7 @@ const HEATS = 45, COOLS = 210, EMBERS = 0.05;
 export const heat = [1, 1];
 let seenT = null;
 function furnaces() {
-  const t = R?.g?.t; if (t === undefined || !R.st?.net) return;
+  const t = R?.now?.(); if (t === undefined || !R.st?.net) return;
   // Come from afar, or another start: as it has long been.
   const dt = seenT === null || t < seenT || t - seenT > 30 ? 1e3 : t - seenT; seenT = t;
   ['smelt_fe', 'smelt_ti'].forEach((id, i) => {
@@ -39,7 +39,7 @@ function beds(B) {
   if (!list.length) return;
   const by = {grow: {wilt: 0, dead: 0, up: 1}, herbs: {wilt: 0, dead: 0, up: 1}}, A = new THREE.Matrix4(), T = new THREE.Matrix4(); let last = null;
   B.K.moving.push(() => {
-    const t = R?.g?.t; if (t === undefined || B.near > 170) return;
+    const t = R?.now?.(); if (t === undefined || B.near > 170) return;
     const dt = last === null || t < last || t - last > 30 ? 1e3 : t - last; last = t;
     for (const [id, q] of Object.entries(by)) {
       const l = line('farm', id), dry = l?.state === 'no_input', gone = l?.state === 'broken';

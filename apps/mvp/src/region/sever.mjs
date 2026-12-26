@@ -351,7 +351,7 @@ function chain(B) {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), One = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0), n = new Map();
   const place = (m, x, y, z, yaw) => { const i = n.get(m) ?? 0; if (i >= m.instanceMatrix.count) return; m.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, yaw), One)); n.set(m, i + 1); };
   function draw() {
-    const R = LINK.R, S = R?.st?.sever, t = (R?.g?.t ?? 0) / (S?.every_s ?? 10), off = new Map(S?.off ?? []), own = new Set((S?.mine ?? []).map((q) => q.n)); n.clear();
+    const R = LINK.R, S = R?.st?.sever, t = (R?.now?.() ?? 0) / (S?.every_s ?? 10), off = new Map(S?.off ?? []), own = new Set((S?.mine ?? []).map((q) => q.n)); n.clear();
     for (let i = Math.floor(t), k = 0; k < HOOKS; i--, k++) {
       const s = (t - i) * STEP; if (s >= LEN) break;
       const q = railAt(s), [x, y, z] = q.p, bad = off.has(i), v = viewAt(s); place(hooks, x, y, z, q.yaw);
@@ -368,7 +368,7 @@ function chain(B) {
 export function severOf(R) {
   return {
     at: railAt, viewAt, STEP, LEN, STAND,
-    spun() { const S = R.st?.sever, E = S?.every_s ?? 10, x = (R.g.t ?? 0) / E - STAND / STEP, n = Math.floor(x), last = S?.last; return {n, off: last?.n === n ? last.off : new Map(S?.off ?? []).get(n) ?? 1.2, age: (x - n) * E}; },
+    spun() { const S = R.st?.sever, E = S?.every_s ?? 10, x = R.now() / E - STAND / STEP, n = Math.floor(x), last = S?.last; return {n, off: last?.n === n ? last.off : new Map(S?.off ?? []).get(n) ?? 1.2, age: (x - n) * E}; },
   };
 }
 

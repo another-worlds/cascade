@@ -63,6 +63,8 @@ export async function createRegion({core, game, view, devices, work, places, pau
   R.toast = (a, b = '', s = 3) => game.toast(a, b, s);
   R.sfx = (name, o) => R.W.sfx?.(name, o);
   R.refresh = () => { R.st = JSON.parse(core.region_state()); R.stT = g.t; };
+  /** The world's own time now: the page's clock does not know what the core has lived through alone. */
+  R.now = () => (R.st.t ?? 0) + Math.max(0, Math.min(1, g.t - R.stT));
   /** Send an action to the core, the eyes as its executor. `target` (system point) and `reach` go to the bot's log. */
   R.act = (kind, extra = {}, target = null, reach = 2.5, {quiet = false} = {}) => {
     const eye = game.eyeWorld();
