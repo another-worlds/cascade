@@ -1,6 +1,6 @@
-# ADR 0115: a box of spares in the bed
+# 0115. A box of spares in the bed (Отсек запасных в кузове)
 
-Status: accepted, 2026-12-26.
+Date: 2026-12-26. Status: built by Claude in the gameplay branch, Alex has not looked.
 
 ## Context
 
