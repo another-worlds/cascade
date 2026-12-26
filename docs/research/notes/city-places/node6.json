@@ -38,7 +38,7 @@
  ],
  "standsWhy": "how many things come is a guess: no scheme and no row of the world model tells it",
  "ways": {"west": [[-20, 0], [-40, 0]], "east": [[20, -13], [60, -42]], "cart": [[210, -190], [110, -190], [13, -92], [13, 0]], "why": "the workshops of ../city-fabric begin at x = -40 in the west and at 60, -40 in the south-east; the cart goes by the cells of the street, a trade plot shuts the straight way east"},
- "engine": {"kg": 2410, "ring": 38, "layers": ["кожух", "турбина насоса", "насос", "коллектор", "камера", "рубашка", "кольцо охлаждения", "сопло"], "closed": 4.2, "open": 14, "why": "an engine of a shift shuttle, 40 seats; the weight is a guess"},
+ "engine": {"kg": 2410, "ring": 38, "layers": ["кожух", "турбина насоса", "насос", "коллектор", "камера", "рубашка", "кольцо охлаждения", "сопло"], "closed": 4.2, "open": 14, "shape": [[-6.2, 0.6, 0.8, 0.8], [-4.4, 0.2, 0.35, 0.35], [-2.9, 0.25, 0.45, 0.45], [-1.4, 0.18, 0.6, 0.6], [0.4, 0.35, 0.5, 0.42], [2.4, 0.3, 0.62, 0.62], [4.9, 0.1, 0.8, 0.8], [6.6, 0.6, 0.5, 1.0]], "why": "an engine of a shift shuttle, 40 seats; the weight is a guess"},
  "things": {
   "tag": ["бирка 214 на стойке стенда", [-7.9, -12.2, 13.4]],
   "light": ["ручной свет приёмщицы", [-3.4, -12.4, 13.3]],

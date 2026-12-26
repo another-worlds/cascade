@@ -1,10 +1,11 @@
 // The node at stop 6 of line 3: what the city wants from this place, who is where, what every mark is for.
 //   node node6.mjs [json]      the limits У1…У6 and the later checks П1…П4 of docs/design/city-update/node6.md
 //   node node6.mjs marks       the table of the marks for the document
+//   node node6.mjs bake FILE   the minute of the frame for the private scene
 // Nothing is typed twice: people from ../city-local, ground from ../city-fabric, tonnes from docs/world (node6.json names the version).
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {read, place, clock, n0, f1, far} from './place.mjs';
+import {read, place, clock, n0, f1, far, bake} from './place.mjs';
 export const G = read('./node6.json', import.meta.url);
 const main = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href, asJson = process.argv[2] === 'json', say = console.log;
 const run = (f) => JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL(f, import.meta.url)), 'json'], {maxBuffer: 1 << 27}));
@@ -38,7 +39,9 @@ const order = () => G.order.flatMap(([name, ch]) => ch.flatMap(([id, t], i) => [
 const wall = (p, q) => { const L0 = far(p, q), k = Math.max(0, 1 - .25 / L0), e = p.map((v, i) => v + (q[i] - v) * k); for (const [name, b] of Object.entries(G.solid)) { let lo = 0, hi = 1; for (let i = 0; i < 3; i++) { const d = e[i] - p[i], u = b[2 * i], v = b[2 * i + 1]; if (Math.abs(d) < 1e-9) { if (p[i] <= u || p[i] >= v) { hi = -1; break; } continue; } const s = [(u - p[i]) / d, (v - p[i]) / d].sort((a, b) => a - b); lo = Math.max(lo, s[0]); hi = Math.min(hi, s[1]); } if (hi - lo > 1e-6) return name; } return null; };
 const eyes = (who) => { const s = G.folk.find((q) => q.id === who)?.steps; if (!s) return G.reader[who]; const E = []; s.forEach((q, i) => { const W = i && Math.abs(q[1][2] - s[i - 1][1][2]) < 1 ? way(s[i - 1][1], q[1]) : [q[1]]; const L0 = PL.long(W); for (let k = 0; k <= 24; k++) E.push(PL.along(W, L0 * k / 24)); }); return E.map(([x, y, z]) => [x, y, z + 1.6]); };
 const sight = () => G.marks.flatMap(([id, , , , from, , at, who]) => { const E = eyes(who).filter((e) => far(e, at) <= from); if (!E.length) return [`${id}: ближе ${from} м глаза нет`]; const B = E.map((e) => wall(e, at)); return B.some((b) => !b) ? [] : [`${id}: закрывает ${[...new Set(B)].join(', ')}`]; });
-if (main && asJson) say(JSON.stringify(R)); else if (main && process.argv[2] === 'marks') say(PL.table({macro: 'Издалека', mezo: 'На палубе и на острове', micro: 'У руки'})); else if (main) {
+if (main && asJson) say(JSON.stringify(R));
+else if (main && process.argv[2] === 'bake') bake(process.argv[3], 'node6.mjs', {now: G.now, crowd: crowd(G.now), things: G.things, marks: G.marks, engine: G.engine, elbow: elbow([13, 0, 17]).at});
+else if (main && process.argv[2] === 'marks') say(PL.table({macro: 'Издалека', mezo: 'На палубе и на острове', micro: 'У руки'})); else if (main) {
   const v = [], judge = (id, ok, s) => { v.push([id, ok]); say(`${id} ${ok ? 'да' : 'НЕТ'}: ${s}`); };
   say(`Остановка ${P.stop + 1}: в пересменку ${n0(here.use)} человек в час, это ${R.rank}-е место с конца из ${R.of} остановок линии между кольцами`);
   say(`Вокруг, до ${P.near} м: мастерских ${n0(ha)} га, это ${n0(jobs)} мест, ${(share * 100).toFixed(1).replace('.', ',')} % лёгких цехов и мастерских города; клетки ${JSON.stringify(R.cells)}`);

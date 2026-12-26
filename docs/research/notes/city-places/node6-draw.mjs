@@ -14,7 +14,7 @@ const hatchOf = (x, y, w, h, id, step = 14) => `<clipPath id="${id}"><rect x="${
 /** a word at its true height: h metres of the capital letter */
 const word = (x, y, s, h, S, o = {}) => text(x, y, s, {size: +(h * S / .7).toFixed(2), bold: 1, at: 'middle', ...o});
 /** the eight layers of the engine along the stand: middle, half length, radius at the left, radius at the right, all in metres */
-export const LAYERS = [[-6.2, .6, .8, .8], [-4.4, .2, .35, .35], [-2.9, .25, .45, .45], [-1.4, .18, .6, .6], [.4, .35, .5, .42], [2.4, .3, .62, .62], [4.9, .1, .8, .8], [6.6, .6, .5, 1]];
+const LAYERS = G.engine.shape;
 const layer = (q, i, X, Z, z, w = 1.4) => poly([[X(q[0] - q[1]), Z(z - q[2])], [X(q[0] - q[1]), Z(z + q[2])], [X(q[0] + q[1]), Z(z + q[3])], [X(q[0] + q[1]), Z(z - q[3])]], LAY[i], DARK, w);
 { // ---- the section from the south: the accepted stop above, what is new below
   const S = 11.2, X = (x) => 452 + x * S, Z = (z) => 872 - z * S, box = (a, b, u, v, f, s = DARK, w = 1.2, m = '') => rect(X(a), Z(v), (b - a) * S, (v - u) * S, f, s, w, m), man = (x, z, c = K.man) => figure(X(x), Z(z), S, c), mir = (L) => [...L.map(([z, x]) => [X(x), Z(z)]), ...L.slice().reverse().map(([z, x]) => [X(-x), Z(z)])];
