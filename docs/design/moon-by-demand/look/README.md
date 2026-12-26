@@ -29,6 +29,7 @@ Both trains are shown in the new quality ([form.md](../form.md#качество-
 | [town-bar.jpg](town-bar.jpg) | the bar «Дно» inside a tank of the first boat, the evening before the pay, by [town_bar.py](../town_bar.py) |
 | [town-cut.jpg](town-cut.jpg), [town-grow.jpg](town-grow.jpg) | the cave of the town cut open and coloured by its five stages; the same stage by stage |
 | [town-cast.jpg](town-cast.jpg) | everything that is empty under the ground as one solid: the town, the shaft and nine caves |
+| [bubble-cut.jpg](bubble-cut.jpg), [bubble.jpg](bubble.jpg), [bubble-deck.jpg](bubble-deck.jpg) | the cave «Пузырь» cut open, its lower deck, its wheel: [cave_bubble.py](../cave_bubble.py) |
 | [town-caves.jpg](town-caves.jpg) | the nine caves, one picture of each, by [caves.py](../caves.py) |
 | [town-people.jpg](town-people.jpg) | twenty people of the town, who owes whom, by [town_people.py](../town_people.py) |
 | [town-air.jpg](town-air.jpg) | what runs in the town: ore, air, water, food, warmth |

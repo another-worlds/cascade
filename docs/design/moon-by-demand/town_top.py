@@ -110,7 +110,7 @@ def plan():
     """The parts for rudny-plan.json."""
     box = lambda p: {'id': p[0], 'name': p[7], 'stage': p[1], 'min': [p[2], 0, p[4]], 'max': [p[3], p[6], p[5]], 'for': p[8], 'why': p[9], **({'on': 'the crest of the crater: set it on the ground, about 10 to 14 metres up'} if p[0] in ('post_nw', 'post_sw', 'gate') else {}), **({'shape': 'eight sides'} if p[0] in ('disc', 'pad_1', 'pad_2') else {})}
     return {
-        'top': {'parts': [box(p) for p in PARTS], 'ring_road': [list(p) for p in RING], 'ring_width': 7, 'marks': [{**dict(zip(('level', 'mark', 'reader', 'does', 'from'), m)), 'at': a} for m, a in zip(MARKS, WHERE)]},
+        'top': {'parts': [box(p) for p in PARTS], 'pipes': {'from': 'the wing to the shaft', 'line': [[-81.4, .8, -48], [-80.2, -.1, -48.2], [-71.6, -.1, -49.4], [-70.4, .8, -49.6], [2, .8, -60]], 'about': 'two pipes of 0.44 m, hot and cold; under the ring road they lie in the ground'}, 'ring_road': [list(p) for p in RING], 'ring_width': 7, 'marks': [{**dict(zip(('level', 'mark', 'reader', 'does', 'from'), m)), 'at': a} for m, a in zip(MARKS, WHERE)]},
         'way_in': {'lift': {'x': DISC[0], 'z': DISC[1], 'radius': DISC[2], 'top': 0, 'stop': LAND}, 'lock': {'upper_gate': LOCK[0], 'lower_gate': LOCK[1], 'radius': 4.7, 'petals': 8, 'petal_length': 4.9, 'fill_s': 30, 'pump_s': 180},
                    'crown': {'corners': 8, 'claws': 'one at every corner, 22.5 degrees from the axes', 'radius_and_height': [[5.75, -.4], [5.75, 2.6], [6.6, 5.6], [8.9, 9.6], [9.6, 12.4], [8.3, 15.2]], 'ring': {'radius': 9.6, 'y': [14.8, 16.3]}, 'drum': {'radius': 2.7, 'y': [15.6, 17.9]},
                              'ropes': {'radius': 4.15, 'pairs': 4}, 'car': {'posts_radius': 4.12, 'height': 6.0}, 'west_claws_below_3_m': 5.2},

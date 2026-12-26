@@ -12,7 +12,7 @@ _k.update({'__file__': os.path.join(ME, 'town_kit.py'), '__name__': 'kit', 'D': 
 exec(compile(open(os.path.join(ME, 'town_kit.py'), encoding='utf8').read(), 'town_kit.py', 'exec'), _k)
 leg, krail, frame_x = _k['leg'], _k['rail'], _k['frame_x']
 K.GLOW.update({'crystal': ('#7df0d8', 3.4), 'crystal2': ('#b9fff0', 1.4), 'tag': ('#8fe8ff', 5), 'violet_l': ('#9a7bff', 9)})
-K.SURF.update({'smooth': ('#3d3a3a', .22, 0, 0, 0), 'gem': ('#5fd8c0', .06, .1, 0, 0)})
+K.SURF.update({'smooth': ('#453f3d', .20, 0, 0, 0), 'gem': ('#5fd8c0', .06, .1, 0, 0)})
 RX, RZ = 17.0, 13.5
 
 
@@ -43,10 +43,23 @@ def cassette(F, full=True, lid=True, m='white'):
 
 
 def bubble():
-    n, k = 200, 100
+    n, k = 420, 210                        # the lava ran down the inside of the ball and froze in folds; small bubbles left dents
+    dents = [(R.uniform(0, math.tau), R.uniform(-.75, .9), R.uniform(.05, .16)) for _ in range(46)]
+
+    def skin_(i, j):
+        a, t = math.tau * i / n, math.pi * j / k
+        p = Vector((math.sin(t) * math.cos(a), math.sin(t) * math.sin(a), math.cos(t)))
+        q = 1 + .010 * math.sin(26 * t + 5 * N(p.x, p.y, p.z, 1.6)) + .012 * N(p.x, p.y, p.z, 3.0)
+        for b, z, w in dents:
+            c = Vector((math.sqrt(1 - z * z) * math.cos(b), math.sqrt(1 - z * z) * math.sin(b), z))
+            d = (p - c).length / w
+            if d < 1:
+                q += w * .42 * (1 - d * d) ** .5
+        return q
     r = (RX, RX, RZ)
-    hole = lambda i, j: j < 9 or (j > 84 and 118 < i < 148 and j < 93)                     # the way out above, the gate of «Соты» below
-    V = [(r[0] * math.sin(math.pi * j / k) * math.cos(math.tau * i / n), r[1] * math.sin(math.pi * j / k) * math.sin(math.tau * i / n), r[2] * math.cos(math.pi * j / k)) for j in range(k + 1) for i in range(n)]
+    hole = lambda i, j: j < 19 or (j > 176 and 248 < i < 311 and j < 195)                     # the way out above, the gate of «Соты» below
+    S_ = [[skin_(i, j) for i in range(n)] for j in range(k + 1)]
+    V = [(S_[j][i] * r[0] * math.sin(math.pi * j / k) * math.cos(math.tau * i / n), S_[j][i] * r[1] * math.sin(math.pi * j / k) * math.sin(math.tau * i / n), S_[j][i] * r[2] * math.cos(math.pi * j / k)) for j in range(k + 1) for i in range(n)]
     put('smooth', V, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(k) for i in range(n) if not hole(i, j)], None, True)
     V8 = lambda q, o=.5: [(q * math.cos((i + o) * math.tau / 8), q * math.sin((i + o) * math.tau / 8)) for i in range(8)]
     ZA, ZB = -4.6, -11.0                   # the wheel's deck, the deck where one sorts
@@ -60,13 +73,25 @@ def bubble():
     prism('ochre', V8(.95), 3.4, 3.6, E4)
     prism('ochre', V8(.95), 5.7, 5.9, E4)
     cassette(move(0, 0, 3.6) @ Matrix.Scale(.8, 4))
+    for a, word, way_up in ((-1.05, 'ИНЕЙ', True), (-2.2, 'СОТЫ', False), (.4, 'ИНЕЙ', True)):       # where the lift goes: a plate on the mast at the height of the eyes
+        F = wall((1.62 * math.cos(a), 1.62 * math.sin(a), ZA + 2.75), (math.cos(a), math.sin(a), 0))
+        prism('slate', cut(1.5, 1.05, .2), -.12, .04, F)
+        prism('black', cut(1.38, .93, .17), .04, .05, F)
+        text('ИНЕЙ', .20, 'name', F @ move(-.20, .22, .055))
+        prism('tag', [(-.12, -.09), (.12, -.09), (0, .12)], .05, .055, F @ move(.45, .22, 0))
+        text('СОТЫ', .20, 'name', F @ move(-.20, -.10, .055))
+        prism('amber', [(-.12, .09), (0, -.12), (.12, .09)], .05, .055, F @ move(.45, -.10, 0))
+        text('17 ИЗ 24', .13, 'name', F @ move(0, -.36, .055))
     # six legs that press on the wall; a gauge on each: the ball gives a sound when the load moves
     for i in range(6):
         a = (i + .5) * math.tau / 6
         for z0, z1 in ((ZA - .3, -9.2), (ZA + 5.0, 8.2)):
             p, q = Vector((5.0 * math.cos(a), 5.0 * math.sin(a), z0)), on_wall(a, z1, .35)
             leg([p, p.lerp(q, .55), q], .44, .44)
-            shell(wall(p.lerp(q, .5) + Vector((0, 0, .26)), (0, 0, 1), (math.cos(a), math.sin(a), 0)), cut(.40, (q - p).length * .5, .10), .07, 'white' if i % 3 else 'ochre', .02)
+            e = (q - p).normalized()
+            up = (Vector((0, 0, 1)) - e * e.z).normalized()
+            for s in (1, -1):
+                shell(wall(p.lerp(q, .5) + up * s * .23, up * s, e), cut(.46, (q - p).length * .5, .10), .07, 'white' if i % 3 else 'ochre', .02)
             nrm = Vector((q.x / RX ** 2, q.y / RX ** 2, q.z / RZ ** 2)).normalized()
             F = wall(q + nrm * .1, -nrm)
             prism('slate', cut(1.9, 1.9, .55), -.1, .16, F)
@@ -102,7 +127,7 @@ def bubble():
             text(str(11 + (i * 37 + row * 53) % 88), .11, 'black', tag @ move(0, 0, .006))
             cassette(F, True, True, ('white', 'white', 'army', 'white', 'grey')[(i * 3 + row) % 5])
     # the arm that takes a cassette out of the wheel
-    A = [Vector((1.4, -1.0, ZA + 7.4)), Vector((3.6, -3.4, ZA + 8.0)), Vector((6.5, -4.6, ZA + 6.2)), Vector((6.9, -4.7, ZA + 4.0))]
+    A = [Vector((1.4, -1.0, ZA + 7.4)), Vector((3.6, -3.4, ZA + 8.0)), Vector((5.6, -4.9, ZA + 7.0)), Vector((5.9, -4.9, ZA + 5.4))]
     for p, q in zip(A, A[1:]):
         leg([p, q], .36, .42, 'white')
         prism('ochre', cut(.6, .6, .16), -.28, .28, Matrix.Translation(q) @ spin(math.pi / 2, 'X'))
@@ -112,11 +137,11 @@ def bubble():
     cassette(G @ move(0, 0, -1.75), True, True, 'white')
     lightbar(G @ wall((0, -.3, -.12), (0, -1, 0)), .5, .09, 'amber', .02)
     # the open cassette by the rail and who looks at it
-    C = move(5.9, -6.3, ZA) @ spin(.75)
+    C = move(6.55, -4.5, ZA) @ spin(.62)
     cassette(C, True, False)
-    prism('dark', cut(1.4, 1.05, .24), .0, .11, C @ move(-1.15, .1, .52) @ spin(1.1, 'Y'))
+    prism('dark', cut(1.4, 1.05, .24), .0, .11, C @ move(1.15, .1, .52) @ spin(-1.1, 'Y'))
     gems(C @ move(0, 0, 1.12), 60, .5, .30)
-    LAMP('POINT', C @ move(0, 0, 1.75), 24, (.45, 1, .86), size=.25)
+    LAMP('POINT', C @ move(0, 0, 1.85), 75, (.40, 1, .84), size=.25)
     # the lower deck: the sled from «Соты», the table with the violet lamp
     prism('deck', V8(6.4), ZB - .15, ZB, E4)
     K.rim('slate', V8(6.55), .35, ZB - .45, ZB + .03, E4, .1, .1, .06)
@@ -138,26 +163,104 @@ def bubble():
     for i, (x, y) in enumerate(((-2.6, -2.9), (-3.6, -1.5), (-1.2, 3.9), (.4, 4.4), (1.9, 4.1))):
         cassette(move(x, y, ZB) @ spin(i * .5), i < 2, i != 0, ('grey', 'white', 'army')[i % 3])
     # who lives here: a tent under the wheel, a lamp, a hood of air, the tally on the mast
-    W = move(-7.9, 1.0, ZA) @ spin(math.pi / 2 + .1)
+    W = move(6.3, 4.6, ZA) @ spin(math.pi - .1)
     loft('hv', [[(x, y, z) for x, z in ((-.95, 0), (-.85, .75), (-.45, 1.25), (.45, 1.25), (.85, .75), (.95, 0))] for y in (-1.5, -1.4, 1.4, 1.5)], W, closed=True, caps=True)
     prism('line_w', cut(.7, .8, .2, 0, .52), 1.502, 1.51, W @ wall((0, 0, 0), (0, 1, 0)))
     for y in (-1.0, 0, 1.0):
         tube('slate', (-1.0, y, .02), (-.47, y, 1.30), .03, W, 6)
         tube('slate', (-.47, y, 1.30), (.47, y, 1.30), .03, W, 6)
         tube('slate', (.47, y, 1.30), (1.0, y, .02), .03, W, 6)
-    prism('red_paint', cut(.46, .62, .09), 0, .16, move(-8.9, -2.3, ZA + .4) @ wall((0, 0, 0), (1, .2, 0)))
+    prism('red_paint', cut(.46, .62, .09), 0, .16, move(8.3, 2.0, ZA + .4) @ wall((0, 0, 0), (-1, -.3, 0)))
     for q in range(3):
         hose('hv' if q == 0 else 'cable', [on_wall(2.7, -7.5, .1), on_wall(2.7, -5.0, .6), Vector((-9.4, 3.4, ZA + .2 + q * .05)), Vector((-6.8, 2.6 + q * .1, ZA + .06))], .05 - q * .01, None, 8)
     # people: one at the open box, one with a gun at the rail, one sorts, one goes up
-    suit(move(5.0, -7.35, ZA) @ spin(-.55), men.counting, 60)
-    suit(move(8.55, .9, ZA) @ spin(-math.pi / 2 - .3), men.on_watch, 200)
+    suit(move(7.55, -3.35, ZA) @ spin(2.45), men.counting, 60)
+    suit(move(8.35, .5, ZA) @ spin(-math.pi / 2 - .5), men.on_watch, 200)
     suit(T_ @ move(-.2, -1.0, 0), men.at_bench, 20)
     suit(move(-3.0, -4.4, ZB) @ spin(2.2), men.walking, 40, accent=('army', 'slate'))
-    suit(move(-6.6, -3.4, ZA) @ spin(1.0), men.walking, 40, accent=('white', 'ochre'))
+    suit(move(-1.6, -7.9, ZA) @ spin(1.9), men.walking, 40, accent=('white', 'ochre'))
+    for a, z in ((.55, -1.0), (1.05, 1.5), (.15, 2.5), (1.5, -2.5)):            # lamps low on the wall: they show its folds
+        p = on_wall(a, z, .5)
+        t = Vector((-math.sin(a), math.cos(a), 0))
+        lightbar(wall(p, (-math.cos(a), -math.sin(a), 0)), 1.2, .14, 'line', .03)
+        LAMP('AREA', beam(tuple(p - Vector((math.cos(a), math.sin(a), 0)) * .5), (t.x + math.cos(a) * .35, t.y + math.sin(a) * .35, .5)), 130, (.55, .84, 1), size=.5)
     # light: from the mast on to the smooth wall, from the gate below
     for i in range(6):
         a = i * math.tau / 6
-        LAMP('AREA', beam((1.9 * math.cos(a), 1.9 * math.sin(a), 9.5), (math.cos(a), math.sin(a), -.25)), 420, (.80, .90, 1), size=1.2)
-        LAMP('AREA', beam((5.6 * math.cos(a), 5.6 * math.sin(a), ZA + 5.6), (math.cos(a) * .6, math.sin(a) * .6, -1)), 170, (1, .90, .76), size=1.0)
-        LAMP('AREA', beam((8.0 * math.cos(a), 8.0 * math.sin(a), ZA - .6), (math.cos(a) * .3, math.sin(a) * .3, -1)), 150, (1, .82, .60), size=1.0)
-    return (8.5, -7.9, ZA + 1.74), (-1.6, 1.7, ZA + 1.75), 86, 1.25
+        LAMP('AREA', beam((1.9 * math.cos(a), 1.9 * math.sin(a), 9.5), (math.cos(a), math.sin(a), -.25)), 520 if i in (0, 1, 3) else 160, (.62, .80, 1), size=1.6)
+        LAMP('AREA', beam((5.6 * math.cos(a), 5.6 * math.sin(a), ZA + 5.6), (math.cos(a) * .6, math.sin(a) * .6, -1)), 230, (1, .90, .76), size=1.0)
+        LAMP('AREA', beam((8.0 * math.cos(a), 8.0 * math.sin(a), ZA - .6), (math.cos(a) * .5, math.sin(a) * .5, -1)), 260, (1, .70, .42), size=1.2)
+    return (2.6, -8.45, ZA + 1.80), (4.0, 1.0, ZA + 2.55), 100, 1.45
+
+
+def work(ZB=-11.0):
+    """What tells the way of the thing on the lower deck: raw rock on the sled by the gate, the table, a cassette half full, the lift that waits, the board on the mast."""
+    # the board on the mast, turned to the table
+    a = -.55
+    F = wall((1.75 * math.cos(a), 1.75 * math.sin(a), ZB + 2.75), (math.cos(a), math.sin(a), .08))
+    prism('slate', cut(2.5, 1.45, .28), -.16, .05, F)
+    prism('black', cut(2.34, 1.29, .24), .05, .06, F)
+    text('КРИСТАЛЛЫ', .24, 'name', F @ move(0, .42, .065))
+    for i in range(24):                    # the wheel as lamps: full, empty
+        prism('tag' if i % 24 not in (2, 5, 9, 10, 15, 17, 20) else 'dark', cut(.135, .16, .03, -.97 + (i % 12) * .176, .13 - (i // 12) * .21), .06, .064, F)
+    text('ИНЕЙ', .17, 'name', F @ move(-.72, -.42, .065))
+    prism('tag', [(-.09, -.07), (.09, -.07), (0, .09)], .06, .065, F @ move(-.28, -.42, 0))
+    text('СОТЫ', .17, 'name', F @ move(.42, -.42, .065))
+    prism('amber', [(-.09, .07), (0, -.09), (.09, .07)], .06, .065, F @ move(.86, -.42, 0))
+    # the lift stands at the deck with a cassette on it
+    V = [(1.02 * math.cos((i + .5) * math.tau / 8), 1.02 * math.sin((i + .5) * math.tau / 8)) for i in range(8)]
+    prism('ochre', V, ZB + .02, ZB + .16, E4)
+    cassette(move(0, 0, ZB + .16) @ spin(.3), True, True, 'white')
+    # a cassette by the table, half full, its lid against it
+    C = move(4.35, -1.15, ZB) @ spin(.75)
+    cassette(C, True, False, 'white')
+    gems(C @ move(0, 0, 1.05), 26, .42, .24)
+    prism('dark', cut(1.4, 1.05, .24), .0, .11, C @ move(.05, .78, .50) @ spin(-1.25, 'X'))
+    # the sled from «Соты» with lumps of rock, crystals in them
+    S_ = move(-3.3, -4.0, ZB + .10) @ spin(.35)
+    for s in (-.55, .55):
+        leg([S_ @ Vector((-1.6, s, .35)), S_ @ Vector((-1.3, s, .02)), S_ @ Vector((1.3, s, .02)), S_ @ Vector((1.7, s, .30))], .12, .10, 'steel')
+    prism('ochre', cut(2.7, 1.4, .2), .10, .24, S_)
+    for i in range(16):
+        q = R.uniform(.25, .60)
+        box('dark_rock', (q, q * .8, q * .7), S_ @ move(R.uniform(-1.0, 1.0), R.uniform(-.45, .45), .30 + q * .3 + (i > 9) * .30) @ spin(R.uniform(0, 3)) @ spin(R.uniform(-.5, .5), 'X'), q * .12)
+    gems(S_ @ move(0, 0, .55), 22, .8, .20)
+    # tools and the bin for the empty rock
+    prism('grey', cut(1.1, .9, .15, 1.0, -4.9), ZB, ZB + .75, E4)
+    for i in range(14):
+        q = R.uniform(.12, .28)
+        box('dark_rock', (q, q * .8, q * .7), move(1.0 + R.uniform(-.35, .35), -4.9 + R.uniform(-.25, .25), ZB + .78 + q * .2) @ spin(R.uniform(0, 3)), q * .1)
+    T_ = move(2.9, -2.6, ZB) @ spin(.7)
+    for i, (x, m) in enumerate(((.35, 'ochre'), (.52, 'steel'), (.66, 'red_paint'))):
+        prism(m, cut(.06, .38, .01, x, -.32), .92, .96, T_)
+    for q in range(3):                     # pipes of the lift go down one corner of the mast
+        tube(('hv', 'water', 'steel')[q], (1.45, .55 + q * .12, ZB), (1.45, .55 + q * .12, 13), .05, None, 8)
+    suit(move(-2.2, -3.1, ZB) @ spin(-1.9), men.at_bench, 60, accent=('ochre', 'slate'))
+    LAMP('AREA', beam((-3.4, -3.4, ZB + 3.6), (0, -.1, -1)), 150, (1, .82, .60), size=.8)
+    LAMP('AREA', beam((3.9, -1.0, ZB + 3.8), (0, 0, -1)), 110, (1, .88, .72), size=.8)
+
+
+def bubble_cut():
+    """The same place with the near half of the stone taken away: who holds what."""
+    bubble()
+    work()
+    for (m, s), v in K.HEAP.items():
+        if m == 'smooth':
+            V = np.concatenate(v['v'])
+            v['f'] = [f for f in v['f'] if V[list(f)][:, 1].mean() > -.2]
+    n = 96                                  # the stone round it, cut flat
+    ring = lambda q: [(q * RX * math.cos(i * math.tau / n), -.25, q * RZ * math.sin(i * math.tau / n)) for i in range(n)]
+    a, b = ring(1.0), ring(1.16)
+    gap = lambda i: (22 <= i <= 25) or (64 <= i <= 67)          # the ways: up to «Иней», down to «Соты»
+    put('cutrock', a + b, [(i, (i + 1) % n, n + (i + 1) % n, n + i)[::-1] for i in range(n) if not gap(i)], None)
+    return None
+
+
+K.SURF['cutrock'] = ('#8c857d', .95, 0, 0, 0)
+
+
+def bubble_low():
+    """From the deck where one sorts: the sled from «Соты», the table, the wheel overhead, the mast that goes out through the top."""
+    bubble()
+    work()
+    return (5.45, -3.25, -11.0 + 1.85), (-1.2, .3, -11.0 + 3.0), 100, 1.75

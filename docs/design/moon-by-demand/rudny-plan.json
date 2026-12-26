@@ -398,6 +398,37 @@
     "on": "the crest of the crater: set it on the ground, about 10 to 14 metres up"
    }
   ],
+  "pipes": {
+   "from": "the wing to the shaft",
+   "line": [
+    [
+     -81.4,
+     0.8,
+     -48
+    ],
+    [
+     -80.2,
+     -0.1,
+     -48.2
+    ],
+    [
+     -71.6,
+     -0.1,
+     -49.4
+    ],
+    [
+     -70.4,
+     0.8,
+     -49.6
+    ],
+    [
+     2,
+     0.8,
+     -60
+    ]
+   ],
+   "about": "two pipes of 0.44 m, hot and cold; under the ring road they lie in the ground"
+  },
   "ring_road": [
    [
     104,

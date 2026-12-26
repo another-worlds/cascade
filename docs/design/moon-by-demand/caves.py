@@ -340,9 +340,9 @@ def mirror():
 
 
 K.SURF['grate'] = ('#3b4146', .6, .4, 0, 0)
-if VIEW == 'bubble' and '--old' not in _arg:
+if VIEW in ('bubble', 'bubble_cut', 'bubble_low') and '--old' not in _arg:
     exec(compile(open(os.path.join(ME, 'cave_bubble.py'), encoding='utf8').read(), 'cave_bubble.py', 'exec'), globals())
-eye, look, fov, ex = globals()[VIEW]()
+eye, look, fov, ex = globals()[VIEW]() or ((14, -70, 22), (0, 0, -1.0), 30, 1.1)
 K.pour()
 K.settle()
 sc = bpy.context.scene
@@ -362,7 +362,8 @@ for kind in ('OPTIX', 'CUDA'):
     except TypeError:
         continue
 sc.cycles.samples, sc.cycles.use_denoising, sc.cycles.max_bounces, sc.cycles.glossy_bounces = (48 if FAST else 220), True, 8, 6
-sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 1280, 720, 50 if FAST else 100
+sc.render.resolution_x, sc.render.resolution_y = (1920, 1080) if VIEW in ('bubble', 'bubble_cut', 'bubble_low') else (1280, 720)
+sc.render.resolution_percentage = 50 if FAST else 100
 sc.view_settings.view_transform, sc.view_settings.look, sc.view_settings.exposure = 'AgX', 'AgX - Medium High Contrast', ex
 sc.render.image_settings.file_format, sc.render.image_settings.quality = 'JPEG', 92
 cam = bpy.data.cameras.new('c')
@@ -371,6 +372,15 @@ bpy.context.collection.objects.link(co)
 sc.camera = co
 cam.angle, cam.clip_start, cam.clip_end = math.radians(fov), .05, 2000
 co.matrix_world = move(*eye) @ (Vector(look) - Vector(eye)).to_track_quat('-Z', 'Y').to_matrix().to_4x4()
+if VIEW == 'bubble_cut':
+    cam.type, cam.ortho_scale = 'ORTHO', 62
+    for x, y, z, e in ((-30, -60, 40, 9000), (40, -50, 10, 4500)):
+        LAMP('AREA', beam((x, y, z), (-x, -y, -z)), e * 4, (1, .96, .90), size=14)
+    from bpy_extras.object_utils import world_to_camera_view
+    import json
+    bpy.context.view_layer.update()
+    P = {'wheel': (-4.6, -1.5, -1.0), 'mast': (0, 0, 9.0), 'leg': (-10.8, 0, 3.8), 'pad': (14.6, 0, 8.2), 'arm': (5.8, -4.9, 1.6), 'open': (6.55, -4.5, -3.2), 'tent': (6.3, 4.6, -3.6), 'sort': (2.9, -2.6, -9.9), 'up': (0, 0, 13.3), 'down': (-7.0, -1.0, -12.4), 'cable': (-9.6, 3.4, -4.4)}
+    json.dump({k: [round(q, 4) for q in world_to_camera_view(sc, co, Vector(v))[:2]] for k, v in P.items()}, open(os.path.join(OUT, 'marks-bubble.json'), 'w'))
 sc.render.filepath = os.path.join(OUT, 'caves-%s.jpg' % VIEW)
 bpy.ops.render.render(write_still=True)
 print('SHOT', sc.render.filepath, sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'))
