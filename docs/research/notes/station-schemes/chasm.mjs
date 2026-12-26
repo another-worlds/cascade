@@ -41,6 +41,7 @@ export const GANG = {left: [1680, 1782, 1884, 2035], right: [1780, 1920, 2035], 
 export const BERTHS = [          // places of work on the quays: [from, to] along y, [from, to] metres out of the wall line; the ground behind them stays free for walkers and for the alarm
   {id: 'repair', bank: -1, y: [1470, 1514], o: [4, 24], what: 'ремонт перевозного катера: корпус на козлах, сварка, таль', who: 'корабел'},
   {id: 'unload', bank: -1, y: [1586, 1646], o: [14, 40], what: 'баржа привозит вдоль озера ящики от грузового подъёмника, кран снимает, две тележки развозят по лавкам', who: 'крановщица'},
+  {id: 'nets', bank: -1, y: [1455.4, 1467.4], o: [17, 33], what: 'сети рыбаков: после ночного улова их сушат на стойках и чинят, ящики уходят на тележке в лавку «Рыба»', who: 'рыбак'},
 ];
 export const LIFT = {v: 10, a: 1, stop: 25, r: 5.2, out: 72};          // m/s, m/s2, s at a level, radius of the tube, metres out of the wall [guess]
 export const RIBS = {first: -420, step: 310, each: 13, half: 7, stairs: 2, wide: 1.6, square: 3};          // the thick ribs of both banks, thirteen on each; two flights of stairs inside every one, from the lip to the quay. The first three lead to the rooms under the near square: from there the ship is two kilometres away

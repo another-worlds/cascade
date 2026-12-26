@@ -84,3 +84,10 @@ with one out against a limit of 90 %, and a stock for 30 days.
 
 **Винт у носа «Первого», −1350 м.** `wheel.mjs` держит данные и вопросы вместе: `node wheel.mjs` спрашивает, `node wheel.mjs ФАЙЛ`
 пишет числа для сцены. `node wheel-sheets.mjs` рисует `wheel-plan.svg`.
+
+**Корзины рынка, −170 м.** `baskets.mjs` держит данные и вопросы вместе, как винт: `node baskets.mjs` спрашивает, `node baskets.mjs ФАЙЛ`
+пишет числа для сцены. `node baskets-sheets.mjs` рисует `baskets-plan.svg`.
+
+**Место челнока В12, двадцать минут от касания до взлёта.** `berth.mjs` держит цепочку дел, лифты, шланги, груз, уборку,
+людей с путями, вещи, метки, доску «Восемь дел» и точки двух кадров, и сам же спрашивает: `node berth.mjs`. `node berth.mjs ФАЙЛ`
+пишет числа для сцены, `node berth-sheets.mjs` рисует `berth-plan.svg`.
