@@ -7,7 +7,7 @@
 use super::super::World;
 use super::super::economy::Res;
 use super::super::math::{V3, dist};
-use super::person::Thing;
+use super::person::{TLoc, Thing};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -37,8 +37,8 @@ pub struct BayData {
 pub struct Bay {
     /// In which vehicle it stands, and what lies in it: `<machine>/<unit>`.
     pub on: BTreeMap<String, Vec<String>>,
-    /// Bought, but out of a vehicle: they wait at the workshop as they were.
-    pub kept: Vec<Vec<String>>,
+    /// Bought, but out of a vehicle: (the workshop where it waits, what lies in it).
+    pub kept: Vec<(String, Vec<String>)>,
 }
 
 impl World {
@@ -106,7 +106,8 @@ impl World {
         let id = self.region.fleet.cars[i].id.clone();
         if !a["on"].as_bool().unwrap_or(true) {
             let had = (self.region.bay.on.remove(&id)).ok_or("отсека в кузове нет")?;
-            self.region.bay.kept.push(had);
+            let shop = self.shelf_near(p).unwrap_or("garage").to_string();
+            self.region.bay.kept.push((shop, had));
             self.fact("bay_out", json!({"car": id}));
             return Ok(json!({"car": id, "on": false}));
         }
@@ -123,7 +124,8 @@ impl World {
                 "в кузове много вещей: оставьте не больше {room:.0} л"
             ));
         }
-        let kept = self.region.bay.kept.pop();
+        let here = self.bay_kept(p);
+        let kept = here.map(|k| self.region.bay.kept.remove(k).1);
         let paid = if kept.is_some() {
             0
         } else {
@@ -140,6 +142,12 @@ impl World {
         Ok(json!({"car": id, "on": true, "paid": paid}))
     }
 
+    /// The box of his that waits at the workshop near this point.
+    fn bay_kept(&self, p: V3) -> Option<usize> {
+        let shop = self.shelf_near(p)?;
+        self.region.bay.kept.iter().position(|k| k.0 == shop)
+    }
+
     /// What fills the empty nests here for the money that he has: (the keys,
     /// their price together, how many the shelf has not, how many are too dear).
     fn bay_wants(&self, p: V3, car: &str, one: Option<&str>) -> (Vec<String>, i64, [usize; 2]) {
@@ -151,7 +159,13 @@ impl World {
             if have.contains(&key) || one.is_some_and(|k| k != key) {
                 continue;
             }
-            if self.shelf_have(shop, &key) < 1 {
+            // The works make all of them out of one store of parts.
+            let taken = if shop == "works" {
+                keys.len() as i64
+            } else {
+                0
+            };
+            if self.shelf_have(shop, &key) <= taken {
                 none[0] += 1;
                 continue;
             }
@@ -200,15 +214,16 @@ impl World {
         Ok(json!({"n": n, "paid": paid, "none": none[0], "dear": none[1]}))
     }
 
-    /// The case that takes a spare: in the hand, else put down within reach.
+    /// The case that takes a spare: his own, in the hand, else put down within
+    /// reach. Not the repairman's, not one that rides in its place in a cab.
     fn bay_kit(&self, p: V3) -> Res<Thing> {
         let d = &self.region.diag.data;
         let near = |t: &&Thing| {
+            let stands = matches!(t.loc, TLoc::World { .. } | TLoc::On { .. });
+            let far = |q| dist(q, p) >= d.bay.reach + 0.8;
             t.kind == d.kit.thing
-                && (t.carried()
-                    || self
-                        .thing_pos(t)
-                        .is_some_and(|q| dist(q, p) < d.bay.reach + 0.8))
+                && t.id != self.region.aid.kit
+                && (t.carried() || stands && !self.thing_pos(t).is_none_or(far))
         };
         let things = &self.region.person.things;
         let hand = things.iter().filter(near).find(|t| t.carried());
@@ -275,7 +290,7 @@ impl World {
         Ok(json!({"unit": key, "out": one.is_some(), "kit": kit.id}))
     }
 
-    /// A rented vehicle went back: its box waits at the workshop.
+    /// A rented vehicle went back: its box waits at the garage.
     pub(crate) fn bay_tick(&mut self) {
         let mine = |id: &String| {
             (self.fleet_index(id)).is_some_and(|i| {
@@ -289,7 +304,7 @@ impl World {
             .collect();
         for id in gone {
             if let Some(had) = self.region.bay.on.remove(&id) {
-                self.region.bay.kept.push(had);
+                self.region.bay.kept.push(("garage".into(), had));
                 self.fact("bay_out", json!({"car": id}));
             }
         }
@@ -325,12 +340,13 @@ impl World {
         } else {
             BTreeMap::new()
         };
-        let price = if b.kept.is_empty() {
+        let here = usize::from(shop && self.bay_kept(p).is_some());
+        let price = if here == 0 {
             self.region.diag.data.bay.price
         } else {
             0
         };
-        json!({"on": b.on, "kept": b.kept.len(), "shop": shop, "price": price, "fill": asks})
+        json!({"on": b.on, "kept": here, "kit": self.bay_kit(p).ok().map(|t| t.id), "shop": shop, "price": price, "fill": asks})
     }
 }
 

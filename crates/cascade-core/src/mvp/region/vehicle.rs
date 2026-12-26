@@ -801,6 +801,21 @@ impl World {
         Some(self.region.fleet.cars[i].to_system(l))
     }
 
+    /// The cells where a crate can stand: nothing in them, nor the box of spares.
+    pub(crate) fn fleet_free(&self, i: usize) -> Vec<usize> {
+        let box_in = (self
+            .region
+            .bay
+            .on
+            .contains_key(&self.region.fleet.cars[i].id))
+        .then(|| self.car_bed(i))
+        .flatten();
+        (self.fleet_cells(i).iter().enumerate())
+            .filter(|(k, x)| x.is_none() && box_in != Some(*k))
+            .map(|(k, _)| k)
+            .collect()
+    }
+
     /// The items in a vehicle's cells.
     pub(crate) fn fleet_cells(&self, i: usize) -> Vec<Option<String>> {
         let Some(d) = self.fleet_def(i) else {
@@ -2008,7 +2023,7 @@ impl World {
                     "dead": self.fleet_able(i).dead, "seats": c.seats, "engine": c.engine,
                     "lights": c.lights, "siren": c.siren, "charging": c.charging,
                     "auto": c.go.is_some(), "heat": c.heat, "x": xz[0], "z": xz[1], "v": c.v,
-                    "mine": c.rented || c.owner == "player",
+                    "mine": c.rented || c.owner == "player", "says": self.voice_on(i),
                     "player": self.region.fleet.player.filter(|p| p.0 == i).map(|p| p.1),
                 })
             })

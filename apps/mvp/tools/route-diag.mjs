@@ -385,6 +385,13 @@ await run(async (first) => {
     check('каждое гнездо даётся взгляду', take.open > 0.99 && !take.seen.length, take);
     check('деталь ушла в кейс, прежняя легла на крышку, потом своя вернулась в гнездо', take.lid === 1 && take.n0 === take.n1 && take.had.includes('motor/key') && !take.left && !take.nests.includes('motor/key') && /вернуть/.test(take.back?.[1] ?? '') && take.now >= take.n1, take);
     await shot('bay-open');
+    const motor = await step('ящик задвинут: блок тяги под ним', (B) => {
+      B.eyes(B.R.bay.point(B.car)); B.go(0.3); B.key('KeyE'); B.go(1); const L = B.R.diag.engine, x = L.all.get(`${B.car}/motor`), shut = !B.R.bay.boxes.get(B.car).want;
+      const tries = [[0, 0, 3.05], [0, 0, 2.75]].map((at) => { B.stand(at, 0.2); B.eyes(L.middle(x)); B.go(0.3); return {box: B.R.bay.aim?.what ?? null, say: B.R.prompt()?.[0]}; });
+      B.stand([0, 0, 3.05], 0.2); return {shut, tries};
+    });
+    check('с отсеком в кузове к блоку тяги подойти можно', motor.shut && motor.tries.every((t) => !t.box && /блок тяги|щиток/i.test(t.say ?? '')), motor);
+    await step('снова выдвинуть', (B) => { B.eyes(B.R.bay.point(B.car)); B.go(0.3); B.key('KeyE'); B.go(1); return {}; });
     const off = await step('держать E на открытом ящике: снять отсек', (B) => { B.eyes(B.R.bay.point(B.car)); B.go(0.3); const said = B.R.prompt(); B.key('KeyE', 0.9); B.go(0.5); return {said, on: !!B.R.st.bay.on[B.car], kept: B.R.st.bay.kept, gone: !B.R.bay.boxes.has(B.car)}; });
     check('снятый отсек ждёт в мастерской', !off.on && off.kept === 1 && off.gone, off);
     await honest('отсек');

@@ -611,6 +611,7 @@ impl World {
     fn diag_forget(&mut self, i: usize) {
         let id = self.region.fleet.cars[i].id.clone();
         self.region.diag.cleared.remove(&id);
+        self.region.bay.on.remove(&id);
         self.cabin_forget(&id);
         let kind = self.region.diag.data.kit.thing.clone();
         let its = |t: &Thing| t.module.as_ref().is_some_and(|m| m["car"] == json!(id));

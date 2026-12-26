@@ -308,6 +308,12 @@ impl MvpWorld {
         self.0.set_person(p);
     }
 
+    /// How far a line goes from `o` along `d` before a wall, a floor or the
+    /// ground stops it, metres; `max` when nothing does.
+    pub fn clear_way(&self, o: &[f64], d: &[f64], max: f64) -> f64 {
+        self.0.clear_way(o, d, max)
+    }
+
     /// Add an interdiction field (radius 20 km when `radius` ≤ 0); its id.
     pub fn add_interdictor(&mut self, x: f64, y: f64, z: f64, radius: f64) -> u32 {
         self.0.add_interdictor([x, y, z], radius)

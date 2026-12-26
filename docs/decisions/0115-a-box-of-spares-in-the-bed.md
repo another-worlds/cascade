@@ -14,8 +14,8 @@ the road one could mend one machine out of six.
 1. **The box is a thing of the core** (`region/bay.rs`): in which vehicle it stands and which spares lie in it, each one a thing. A spare is
    bought off the shelf of a workshop and is somewhere from then on: in a nest, on the lid, in the case, or in a machine.
 2. **A workshop puts it in and takes it out**, for the rover only. The empty box costs 45 credits, the spares what they cost on the shelf. With it no
-   crate of 1 SCU stands in the bed, and of loose things 414 litres go in, not 480. Taken out, it waits at the workshop with all that lies in it;
-   the box of a rented rover that went back waits there too.
+   crate of 1 SCU stands in the bed, and of loose things 414 litres go in, not 480. Taken out, it waits at that very workshop with all that
+   lies in it; the box of a rented rover that went back waits at the garage.
 3. **It feeds the case, the case feeds the machine.** A spare goes from the drawer into the nest of the case that is its own, and what lay there
    comes back into the drawer. When its nest is full, it lies on the lid, three at most. So the repair stays one and the same everywhere:
    by the case at the machine.

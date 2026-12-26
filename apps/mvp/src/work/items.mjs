@@ -180,7 +180,7 @@ export function createItems(W) {
     for (const c of V?.near?.(p, r) ?? []) {
       const s = V.st(c.id);
       if (!c.def.cells.length || !s || s.wreck || s.livery === 'water') continue;
-      c.def.cells.forEach((_, i) => { if (!s.cells?.[i] && !s.load?.[i]) out.push({car: c.id, cell: i, pos: V.cellPos(c.id, i), q: c.q}); });
+      c.def.cells.forEach((_, i) => { if (!s.cells?.[i] && !s.load?.[i] && !(i === c.def.cells.length - 1 && (W.region.bay?.has?.(c.id) || W.region.st.person?.cars?.[c.id]?.length))) out.push({car: c.id, cell: i, pos: V.cellPos(c.id, i), q: c.q}); });
     }
     return out;
   }

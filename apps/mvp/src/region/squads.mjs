@@ -108,20 +108,21 @@ export function createSquads(R) {
   const KIND = {truck: 'Вол', apc: 'Рысь', buggy: 'Шакал', rover: 'Пчела'};
   /**
    * Who is on the line from the eye of a hand-held glass: {name, dist, v (m/s)} or null. It measures metres and
-   * speed; a name it has only from who says one: our soldiers and the vehicles whose transponder works (region/voice.rs).
+   * speed of what it sees, not through a wall or a hill; a name it has only from who says one: our soldiers and the
+   * vehicles whose transponder works (region/voice.rs).
    */
   function seek(o, d, up, reach = 900) {
     let best = null, score = 0.012;
     const test = (at, r, name, v) => {
       const q = sub(at, o), L = len(q); if (L < 3 || L > reach || dot(q, d) <= 0) return;
       const off = Math.max(0, len(sub(q, d.map((x) => x * dot(q, d)))) - r) / L; if (off >= score) return;
-      score = off + 1e-6; best = {name, dist: L, v};
+      score = off + 1e-6; best = {name, dist: L, v, to: q.map((x) => x / L), r};
     };
     for (const m of people.list) { if (m.pose === POSE.down || m.pose === POSE.giveUp || m.car >= 0) continue; test(mad(m.pos, up, 0.95), 0.55, m.side > 0.5 ? null : 'свой', m.v ?? 0); }
-    for (const v of R.vehicles.cars) { if (!v || (v.flags & R.vehicles.FLAG.hidden) || v.idx === R.vehicles.riding?.i) continue; const mute = v.owner === 'raiders' || v.livery === 'rust' || (v.flags & R.vehicles.FLAG.wreck); test(add(v.pos, qrot(v.q, [0, 1.2, 0])), 1.6, mute ? null : R.st.vehicles?.find((x) => x.id === v.id)?.name || v.def.short, len(v.vel ?? [0, 0, 0])); }
+    for (const v of R.vehicles.cars) { if (!v || (v.flags & R.vehicles.FLAG.hidden) || v.idx === R.vehicles.riding?.i) continue; const s = R.st.vehicles?.find((x) => x.id === v.id); test(add(v.pos, qrot(v.q, [0, 1.2, 0])), 1.6, s?.says ? s.name || v.def.short : null, len(v.vel ?? [0, 0, 0])); }
     // The shields of the open lane: something to try a glass on.
     const F = g.frames.works; if (F && dist(F.origin, o) < 300) for (const t of R.data.forge?.targets ?? []) test(F.toSys(t.c), t.r * 0.6, 'щит', 0);
-    return best;
+    return best && R.core.clear_way(new Float64Array(o), new Float64Array(best.to), best.dist) < best.dist - best.r - 0.8 ? null : best;
   }
   /** What the barrel of a vehicle points at: {name, dist, foe} or null. Ten times a second at most. */
   function aimAt(c) {

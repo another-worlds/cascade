@@ -477,6 +477,12 @@ impl World {
         }
     }
 
+    /// How far one sees along a line: to the first wall, floor or ground.
+    pub fn clear_way(&self, o: &[f64], d: &[f64], max: f64) -> f64 {
+        let v = |a: &[f64]| [0, 1, 2].map(|k| a.get(k).copied().unwrap_or(0.0));
+        self.wall_ray(v(o), v(d), max).map_or(max, |r| r.0)
+    }
+
     /// The first wall, floor or ground that a ray meets within `max`:
     /// (metres, the surface's normal in the system frame).
     pub(crate) fn wall_ray(&self, o: V3, d: V3, max: f64) -> Option<(f64, V3)> {

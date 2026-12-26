@@ -44,15 +44,12 @@ export function createBay(R) {
     return {id, root, tray, rail, latch, cells, lid, k: 0, want: 0, lift: 0};
   }
   const carOf = (id) => R.vehicles.byId(id), seatOf = (c) => D.cars[c?.kind];
-  const mine = (c) => c && (c.owner === 'player' || R.st.vehicles?.find?.((v) => v.id === c.id)?.rented || S()?.on?.[c.id]);
-  const things = (id) => R.st.person?.cars?.[id] ?? [];
+  const mine = (c) => c && (R.st.vehicles?.find((v) => v.id === c.id)?.mine);
 
-  /** The case that a spare goes into: the one in the hand, else one that stands within reach. */
+  /** The case that a spare goes into: the one in the hand, else the core's choice: his own, put down within reach. */
   function kit() {
     const held = R.hands?.held?.(); if (held?.kind === 'diagkit') return held.data;
-    const eye = R.eyeDir().eye;
-    for (const k of R.diag.engine.kits.all.values()) if (k.e?.sys && k.e.where !== 'hand' && dist(k.e.sys, eye) < D.reach + 0.8) return k.e.data;
-    return null;
+    return R.diag.engine.kits.entries().find((e) => e.id === S().kit)?.data ?? null;
   }
 
   let aim = null;
@@ -66,7 +63,7 @@ export function createBay(R) {
       if (Math.hypot(o[0], o[2]) > D.reach || o[2] < 0) continue;
       /** How far the look goes by a point of the box, metres; behind the eyes: far. */
       const by = (p) => { const v = sub(p, o), t = v[0] * d[0] + v[1] * d[1] + v[2] * d[2]; return t > 0 ? Math.hypot(...v.map((x, i) => x - d[i] * t)) : 9; };
-      if (!have) { if (S().shop && mine(c) && !things(c.id).length && !R.hands.held?.() && by([0, 0.05, 0.05]) < 0.30) aim = {what: 'fit', c}; continue; }
+      if (!have) { if (S().shop && mine(c) && !R.hands.held?.() && by([0, 0.05, 0.05]) < 0.30) aim = {what: 'fit', c}; continue; }
       if (!b) continue;
       const out = b.k * OUT;
       if (b.k > 0.85) {
@@ -75,7 +72,7 @@ export function createBay(R) {
         let best = 0.055; if (t > 0 && z < 0.20) NESTS.forEach((n, i) => { const l = Math.hypot(x - n[2], z - n[3]); if (l < best) { best = l; aim = {what: 'nest', c, i, key: keyOf(n), full: have.includes(keyOf(n))}; } });
         if (aim) return;
       }
-      if (by(add(BAR, [0, 0, out])) < (b.k > 0.85 ? 0.10 : 0.22)) aim = {what: 'bar', c, b};
+      if (by(add(BAR, [0, 0, out])) < (b.k > 0.85 ? 0.10 : 0.12)) aim = {what: 'bar', c, b};
     }
   }
   const act = (kind, a, sound) => { const r = R.act(kind, a, R.eyeDir().eye, D.reach + 1); if (r.ok) { R.sfx(sound, {gain: 0.5}); R.refresh(); } return r; };

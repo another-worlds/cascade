@@ -20,13 +20,13 @@ const OLIVE = 0x5b6854, OLIVE2 = 0x4a5546, IVORY = 0xd6d5cb, IRON = 0x33383c, ST
 const GROUP = {bar: 0x8f979c, heat: 0xd8562f, cool: 0xa8483c, chip: 0x5f93cf, tint: 0x8d6bc9, wire: 0xcf8a3a, hand: 0x6fae5c, mods: 0x5fa39a, spin: 0xd9c24a};
 
 // ---------- the thing itself: its axis along z, its middle at zero ----------
-const HOT = {c: 0xff4a18, r: 0.75, g: 0.95}, WHITE = {c: 0xffa468, r: 0.6, g: 1.9}, BLACK = {c: SCALE, r: 0.85, m: 0.2}, TURNED = {c: BRIGHT, r: 0.24, m: 0.9};
+const HOT = {c: 0xff5a1a, r: 0.75, g: 0.62}, WHITE = {c: 0xff9a48, r: 0.7, g: 1.05}, BLACK = {c: SCALE, r: 0.85, m: 0.2}, TURNED = {c: BRIGHT, r: 0.24, m: 0.9};
 const flat = (k, z, r0, r1, n, o = {}) => k.cyl([0, 0, z], [0, 0, z + (n > 0 ? 1e-4 : -1e-4)], r0, r1, o.seg ?? 30, {caps: '', from: o.from ?? 0, to: o.to ?? PI * 2});
 /** A ring: outside, inside, both faces. */
 function ring(k, R, r, z0, z1, paint, seg = 30) {
   k.set(paint).cyl([0, 0, z0], [0, 0, z1], R, R, seg, {caps: ''});
   k.cyl([0, 0, z0], [0, 0, z1], r, r, seg, {caps: '', inside: true});
-  flat(k, z1, R, r, 1, {seg}); flat(k, z0, r, R, -1, {seg});
+  flat(k, z1, R, r, 1, {seg}); flat(k, z0, R, r, -1, {seg});
 }
 /** The hub as one machine leaves it. `bad`: it was laid nine millimetres aside under the press. */
 function hub(k, view, bad = false) {

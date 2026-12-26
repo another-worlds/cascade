@@ -82,7 +82,7 @@ The practices: [ПВ-068](../research/2026-12-25-a-call-for-repair.md), with wha
 
 ## Consequences
 
-- About thirteen breaks an hour over the whole district. Every one of them ends without the player.
+- Nine or ten breaks an hour over the whole district. Every one of them ends without the player.
 - One of the garage's men serves both the player and the network: when he is out for a truck, the player waits.
 - Found on the way: a truck that was stopped went on when the network laid it a new line, and the garage's man chased it
   round the district. A broken truck is held on every step now, and the test looks at it.

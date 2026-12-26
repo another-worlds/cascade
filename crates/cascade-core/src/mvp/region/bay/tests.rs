@@ -119,6 +119,7 @@ fn with_a_box_no_crate_stands_in_the_bed_and_less_goes_in() {
     assert!(!w.car_bed_busy(i, cell));
     assert_eq!(act(&mut w, eye, "bay_fit", json!({"car": car}))["ok"], true);
     assert!(w.car_bed_busy(i, cell), "the bed is taken");
+    assert!(w.fleet_free(i).is_empty(), "no loader puts a crate there");
     assert_eq!(w.bay_litres(&car), 66.0);
     // Out of the vehicle it waits as it was, and the next time costs nothing.
     act(&mut w, eye, "bay_fill", json!({"car": car}));
@@ -133,4 +134,58 @@ fn with_a_box_no_crate_stands_in_the_bed_and_less_goes_in() {
     (c.rented, c.owner) = (false, "garage".into());
     w.bay_tick();
     assert_eq!((w.region.bay.on.len(), w.region.bay.kept.len()), (0, 1));
+    assert_eq!(
+        w.region.bay.kept[0].0, "garage",
+        "it waits where it was rented"
+    );
+}
+
+#[test]
+fn a_poor_store_of_parts_sells_what_it_has_and_no_more() {
+    let (mut w, car, _, eye) = at_works();
+    assert_eq!(act(&mut w, eye, "bay_fit", json!({"car": car}))["ok"], true);
+    let d = w.region.aid.data.works.clone();
+    let have = w.net_stock(&d.node, &d.good);
+    let gone = have - d.per * 3.5;
+    w.net_take(&d.node, &d.good, gone, "тест").unwrap();
+    let money = w.econ.accounts["player"];
+    let r = act(&mut w, eye, "bay_fill", json!({"car": car}));
+    assert_eq!(
+        (r["n"].clone(), r["none"].clone()),
+        (json!(3), json!(15)),
+        "{r}"
+    );
+    assert_eq!(w.region.bay.on[&car].len(), 3);
+    assert_eq!(
+        w.econ.accounts["player"],
+        money - r["paid"].as_i64().unwrap()
+    );
+    let no = act(&mut w, eye, "bay_fill", json!({"car": car}));
+    assert_eq!(no["ok"], false, "{no}");
+    assert_eq!(
+        w.econ.accounts["player"],
+        money - r["paid"].as_i64().unwrap()
+    );
+}
+
+#[test]
+fn the_repairmans_case_and_one_in_the_cab_are_not_taken_for_it() {
+    let (mut w, car, kit, eye) = at_works();
+    act(&mut w, eye, "bay_fit", json!({"car": car}));
+    act(&mut w, eye, "bay_fill", json!({"car": car}));
+    let take = json!({"car": car, "unit": "motor/fuse"});
+    let hold = TLoc::Hold {
+        car: car.clone(),
+        hold: "dock".into(),
+    };
+    let was = w.thing(&kit).unwrap().loc.clone();
+    w.thing_move(&kit, hold);
+    let no = act(&mut w, eye, "bay_take", take.clone());
+    assert!(no["reason"].as_str().unwrap().contains("кейс"), "{no}");
+    w.thing_move(&kit, was);
+    let his = std::mem::replace(&mut w.region.aid.kit, kit.clone());
+    let no = act(&mut w, eye, "bay_take", take.clone());
+    assert!(no["reason"].as_str().unwrap().contains("кейс"), "{no}");
+    w.region.aid.kit = his;
+    assert_eq!(act(&mut w, eye, "bay_take", take)["ok"], true);
 }

@@ -299,7 +299,7 @@ impl World {
 
     /// The first free cell of a vehicle that no loader is filling.
     fn trade_cell(&self, car: usize) -> Option<usize> {
-        self.fleet_cells(car).iter().position(Option::is_none)
+        self.fleet_free(car).first().copied()
     }
 
     /// Free places for a crate by a dock's loader, place-local, the crate's
@@ -907,7 +907,7 @@ impl World {
                 }
                 let out = j.items.len();
                 if j.from == n && j.wreck.is_none() && out < j.units {
-                    let free = self.fleet_cells(car).iter().filter(|c| c.is_none()).count();
+                    let free = self.fleet_free(car).len();
                     let have = (self.region.net.nodes[n].stock[j.good] / U).max(0) as usize;
                     let left = (j.units - out).min(free).min(have);
                     if left > 0 && self.region.net.gives(n, j.good) {
@@ -1474,11 +1474,7 @@ impl World {
                 .filter(|o| o.car == Some(c.2) && o.to == At::Car)
                 .map(|o| o.left)
                 .sum();
-            self.fleet_cells(c.2)
-                .iter()
-                .filter(|x| x.is_none())
-                .count()
-                .saturating_sub(coming)
+            self.fleet_free(c.2).len().saturating_sub(coming)
         });
         let in_car = units.min(free);
         let fee = FEE * in_car as i64;
@@ -1787,7 +1783,7 @@ impl World {
             });
             return Ok(json!({"units": left, "credits": 0, "to": "car"}));
         }
-        let free = self.fleet_cells(car).iter().filter(|c| c.is_none()).count();
+        let free = self.fleet_free(car).len();
         let lies: Vec<String> = self
             .trade_on_yard(n)
             .into_iter()
@@ -1995,9 +1991,7 @@ impl World {
             return Value::Null;
         };
         let car = self.trade_parked().into_iter().find(|x| x.0 == i);
-        let free = car.map_or(0, |c| {
-            self.fleet_cells(c.2).iter().filter(|x| x.is_none()).count()
-        });
+        let free = car.map_or(0, |c| self.fleet_free(c.2).len());
         let mut mine: Map<String, Value> = Map::new();
         // What is not whole among them: the crates of a good in their order.
         let mut worn: Map<String, Value> = Map::new();
